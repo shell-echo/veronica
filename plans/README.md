@@ -10,7 +10,7 @@
 
 | ID | 状态 | 目标 | 计划 |
 |---|---|---|---|
-| `PC01` | `in_progress` | 删除仓库专用校验脚本并简化当前仓库治理；正在修正第一版审查发现的 ROADMAP 旧派发语义 | [简化 Repository ProjectControl](PC01_SIMPLIFY_REPOSITORY_PROJECT_CONTROL.md) |
+| `PC01` | `accepted` | 已删除仓库专用校验脚本，并以标准 Git 检查、相关验证和按风险审查替代旧流程 | [简化 Repository ProjectControl](PC01_SIMPLIFY_REPOSITORY_PROJECT_CONTROL.md) |
 
 ## 状态规则
 
@@ -61,7 +61,7 @@ BP00-BP05 依次形成 Blueprint Candidate。每个切片只消费已 `accepted`
 
 | ID | 阶段 | 状态 | 交付边界 | 计划 | 依赖 |
 |---|---|---|---|---|---|
-| `BP00` | Blueprint Candidate | `planned` | 项目权威与稳定内核基线 | [项目权威与稳定内核基线](BP00_MINIMUM_ARCHITECTURE_BASELINE.md) | ReadinessRevision `35f243fab01fb25120e62d08102987ee16398290` 因 PC01 前向修改治理输入而停止消费；待 PC01 完成后重新建立就绪依据 |
+| `BP00` | Blueprint Candidate | `planned` | 项目权威与稳定内核基线 | [项目权威与稳定内核基线](BP00_MINIMUM_ARCHITECTURE_BASELINE.md) | PC01=`accepted`；待独立 readiness 提交记录新的基线 Commit 后进入 `ready` |
 | `BP01` | Blueprint Candidate | `planned` | Agent 执行、Context、Workspace、多 Agent | [Agent 执行与多 Agent](BP01_AGENT_EXECUTION_CONTEXT_AND_MULTI_AGENT.md) | BP00=`accepted` 及精确交付 Commit 与 Digest |
 | `BP02` | Blueprint Candidate | `planned` | Extension、Provider、Module、Model | [扩展与 Provider 模型](BP02_EXTENSION_PROVIDER_MODULE_AND_MODEL.md) | BP01=`accepted` 及精确交付 Commit 与 Digest |
 | `BP03` | Blueprint Candidate | `planned` | Business、安全、多租户、数据治理 | [安全与数据治理](BP03_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md) | BP02=`accepted` 及精确交付 Commit 与 Digest |

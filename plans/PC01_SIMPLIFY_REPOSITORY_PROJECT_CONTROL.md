@@ -94,5 +94,9 @@
 - 独立审查：对精确 Commit `6f692d6f12a310c46baf96796efb28f769ebed02` 的结论为 `blocked`。P1 是 `ROADMAP.md` 仍将已退役的 ProjectControl Gate/Evidence、AcceptanceRevision 和 DeliveryRevision 作为当前 Blueprint 退出及后继派发条件；P2 是 `AGENTS.md` 的“自定义提交脚本”不能准确指代被删除的仓库专用校验脚本。
 - 偏差：第一版计划把 `ROADMAP.md` 列为 Non-goal，但独立审查证明该文件包含与本切片目标直接冲突的当前规则；因此停止复用旧验证结果，并通过独立计划更正提交扩大 Scope 和所有权边界。
 - 计划更正：Commit `d353ae123cb695ca5df910685582ee5a73726aa4` 将 `ROADMAP.md` 纳入 Scope 和所有权边界，并记录第一版审查结论；恢复条件已经满足。
-- 当前状态：`in_progress`。正在修正 `ROADMAP.md` 与 `AGENTS.md`；新的精确交付 Commit 仍需完成标准验证和独立只读审查。BP00 保持 `planned`。
+- 最终交付：Commit `13a3a173a8f7a56a12fe5c58d40fa0cee27e2963`，Tree `67e59c2e6e91b98586dd313e9218d2881aba3a34`，Parent `d353ae123cb695ca5df910685582ee5a73726aa4`。
+- 最终实际范围：相对基线共 14 个路径，即 `AGENTS.md`、`ROADMAP.md`、`STATUS.md`、`TERMINOLOGY.md`、`plans/README.md`、PC00、PC01、BP00-BP05，以及删除 `scripts/validate-project-control.sh`；全部位于更正后的所有权边界。
+- 最终标准验证：基线祖先、`git diff --check`、完整 14 路径、Non-goals、脚本删除、当前规则残留引用、Markdown 本地链接、工作树、暂存区和未跟踪文件检查于 `2026-08-05T17:32:43+08:00` 全部 exit `0`。
+- 最终独立审查：对精确 Commit `13a3a173a8f7a56a12fe5c58d40fa0cee27e2963` 的结论为 `accepted`，无 P0、P1 或 P2 finding；审查确认 `ROADMAP.md` 只替换 Repository ProjectControl 语义，Veronica 平台 Contract Gate/Evidence 和成熟度链未修改。
+- 当前状态：`accepted`。PC01 已关闭；BP00 保持 `planned`，直到后继独立 readiness 提交以本关闭记录所在 Commit 作为新基线。
 - 剩余风险：删除全量内容 Manifest 后不再机械证明整个仓库快照；未来只有出现明确的 CI、外部审计或发布合规需求时才评估通用自动化检查。

@@ -61,7 +61,7 @@ BP00-BP05 依次形成 Blueprint Candidate。每个切片只消费已 `accepted`
 
 | ID | 阶段 | 状态 | 交付边界 | 计划 | 依赖 |
 |---|---|---|---|---|---|
-| `BP00` | Blueprint Candidate | `planned` | 项目权威与稳定内核基线 | [项目权威与稳定内核基线](BP00_MINIMUM_ARCHITECTURE_BASELINE.md) | PC01=`accepted`；待独立 readiness 提交记录新的基线 Commit 后进入 `ready` |
+| `BP00` | Blueprint Candidate | `ready` | 项目权威与稳定内核基线 | [项目权威与稳定内核基线](BP00_MINIMUM_ARCHITECTURE_BASELINE.md) | PC01=`accepted`；基线 Commit `849e62e2b1fd4b380a6670d6b11f4291361b8551` |
 | `BP01` | Blueprint Candidate | `planned` | Agent 执行、Context、Workspace、多 Agent | [Agent 执行与多 Agent](BP01_AGENT_EXECUTION_CONTEXT_AND_MULTI_AGENT.md) | BP00=`accepted` 及精确交付 Commit 与 Digest |
 | `BP02` | Blueprint Candidate | `planned` | Extension、Provider、Module、Model | [扩展与 Provider 模型](BP02_EXTENSION_PROVIDER_MODULE_AND_MODEL.md) | BP01=`accepted` 及精确交付 Commit 与 Digest |
 | `BP03` | Blueprint Candidate | `planned` | Business、安全、多租户、数据治理 | [安全与数据治理](BP03_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md) | BP02=`accepted` 及精确交付 Commit 与 Digest |

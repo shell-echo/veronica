@@ -24,8 +24,9 @@
 ## 权威输入与就绪条件
 
 - 根文档：`AGENTS.md`、`README.md`、`TERMINOLOGY.md`、`ROADMAP.md`、`STATUS.md`、`REFERENCES.md`。
-- 当前计划、`plans/README.md` 和根文档必须位于同一个干净 Git Commit；基线 Commit、路径白名单和验证命令必须在开始修改前记录。
-- PC01 完成并确认当前规则不再依赖自定义校验器后，BP00 可以进入 `ready`。进入实际 Blueprint 修改前仍需记录执行主体和开始时间。
+- 基线 Commit：`849e62e2b1fd4b380a6670d6b11f4291361b8551`。该 Commit 已将 PC01 标记为 `accepted`，并包含 BP00 就绪前的根文档、计划和索引；后继范围检查从该 Commit 开始，包含本次就绪记录。
+- 当前计划、`plans/README.md` 和根文档必须位于同一个干净 HEAD；路径白名单和验证命令已经明确。进入实际 Blueprint 修改前仍需记录执行主体和开始时间。
+- PC01 已完成，当前规则不再依赖仓库专用校验脚本；BP00 当前为 `ready`，但尚未开始 Blueprint 修改。
 - PC00、BootstrapRevision candidate 和 ReadinessRevision `35f243fab01fb25120e62d08102987ee16398290` 仅为历史证据；其 validator、Manifest 与 ProjectControl Evidence 不作为当前派发条件。
 
 ## 阶段与成熟度

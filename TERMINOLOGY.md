@@ -357,7 +357,7 @@ BP02 Blueprint 必须为五类 CapabilityPort 的每项操作定义路由：形�
 
 ## Gate、Evidence 与 Revision
 
-本节区分两个不可互换的 authority domain：`repository_project_control` 由根 `AGENTS.md` 作为 trust root、仓库所有者作为 Authority，负责 Git-anchored 计划交付；`veronica_contract` 由 Blueprint 指导的 Contract 拥有平台 Gate 与 Evidence。前者可以只读审查后者的 Repository Artifact，但 Contract 不导入 ProjectControl Schema，任何无前缀类型都不能作为 ProjectControl 类型的别名。本地校验器和独立审查只产生 ProjectControl Evidence，不能替代仓库所有者授权。
+本节区分两个不可互换的边界：根 `AGENTS.md` 管理仓库计划、Git 变更和验证记录；`veronica_contract` 由 Blueprint 指导的 Contract 拥有平台 Gate 与 Evidence。仓库记录可以只读引用 Contract Artifact，但不能成为 Contract 类型、平台事实或成熟度证据。
 
 | 术语 | 最低语义 |
 |---|---|
@@ -417,50 +417,26 @@ BP02 Blueprint 必须为五类 CapabilityPort 的每项操作定义路由：形�
 | `EvidenceBundle` | 支撑 GateResult 的语义无序、不可变证据集合；具有稳定 Bundle 身份、按 Contract 规范排序的成员身份与 Digest，以及集合 Digest。 |
 | `EvidenceManifest` | 绑定 GateDefinitionRevision、EvidenceInputRefSetRevision、GateSubjectRef、精确 EvidenceBundle 身份、成员 Digest 清单、Bundle Digest 和结果 Digest 的清单；typed Profile、Suite、Dataset、Environment 与其他 Gate 输入均通过 EvidenceInputRef 表达并由拥有目标类型的后继 Contract 切片验证解析，CT00 不导入其 Schema。成员按 Contract 稳定键规范排序，不适用字段必须省略。 |
 
-在 `veronica_contract` authority domain 中，Manifest 必须限定为 `ContractManifest`、`ModuleManifest`、`WorkOrderExecutionManifest` 或 `EvidenceManifest`；Repository ProjectControl 的 `ProjectControlEvidenceManifest` 属于独立 authority domain，不进入该平台白名单。
+在 `veronica_contract` authority domain 中，Manifest 必须限定为 `ContractManifest`、`ModuleManifest`、`WorkOrderExecutionManifest` 或 `EvidenceManifest`。仓库变更记录不是平台 Manifest。
 
 Profile 必须限定为 `ConformanceProfile`（包括其 `RuntimeCoordinationConformanceProfile` 子 Profile）、`ProviderStateMigrationProfileRevision`、`DeploymentProfile`、`TrustProfile`、`IsolationProfile`、`ReliabilityProfile`、`SecurityProfile`、`EvolutionProfile`、`EvaluationProfile` 或 `ProductionReadinessProfile`。Workspace 共享与合并使用 `WorkspaceSharingPolicy` 和 `WorkspaceMergePolicy`，不使用裸 Profile。
 
 所有名称以 `Set` 或 `SetRevision` 结尾的正式类型均为语义无序集合；序列化和 Digest 计算前必须按 Contract 定义的稳定成员键规范排序，单纯重排不构成语义变化。需要顺序或优先级的类型必须使用显式 precedence 与组合规则，不能借用 Set 的序列化位置表达。
 
-任何 passed GateResult 只有同时具有有效 EvidenceBundle 和 EvidenceManifest，才可被下游消费。只要 GateSubjectRef、Gate 输入、typed Profile、Suite、Dataset、Environment、阈值、脚本或结果发生变化，就必须重新执行 Gate 并产生新的 GateResult、EvidenceBundle 和 EvidenceManifest；Repository ProjectControl 的验证或审查证据不能复用或改变 Veronica Contract Gate 证据。
+任何 passed GateResult 只有同时具有有效 EvidenceBundle 和 EvidenceManifest，才可被下游消费。只要 GateSubjectRef、Gate 输入、typed Profile、Suite、Dataset、Environment、阈值、脚本或结果发生变化，就必须重新执行 Gate 并产生新的 GateResult、EvidenceBundle 和 EvidenceManifest；仓库验证或审查记录不能复用或改变 Veronica Contract Gate 证据。
 
 GateResult 的 `blocked` 与计划状态 `blocked` 不是同一事实：前者只说明一次 Gate 无法完成，后者说明实施切片命中停止条件。
 
-Repository ProjectControl 使用以下独立术语，全部固定 `authority_domain=repository_project_control`，且不获得 CT00-CT03 fact owner：
+仓库协作只使用普通文档和 Git 概念，不建立 ProjectControl Schema：
 
 | 术语 | 最低语义 |
 |---|---|
-| `RepositoryArtifactRef` | ProjectControl 对精确 Commit、仓库相对路径、内容 Digest、Artifact kind 与可选父 Revision 的只读引用；不能由路径别名或工作树内容替代已绑定 Commit。 |
-| `ProjectControlSliceAcceptanceGate` | 验证一个已索引仓库切片的范围、权威输入、交付物、验证结果、停止条件和剩余风险；只关闭该切片，不形成平台成熟度。 |
-| `ProjectControlArchitectureAcceptanceGate` | 聚合 BP00-BP05 ProjectControl 关闭结果，验证 Blueprint 候选的事实所有权、边界、决策和 Contract 输入是否完整；其 passed 结果只允许规划 CT00，不是 Veronica Contract GateResult。 |
-| `ProjectControlGateDefinitionRevision` | ProjectControl Gate 标准、RepositoryArtifactRef 输入、验证命令和判定规则的不可变版本。 |
-| `ProjectControlGateResult` | ProjectControl Gate 对锁定 Repository Artifact 的 `passed`、`failed` 或 `blocked` 结果；不得转换为无前缀 GateResult。 |
-| `ProjectControlEvidenceSubjectRevision` | 被 ProjectControlGateResult 验证的 Git-anchored BootstrapRevision、DeliveryRevision 或其他列明 Repository Artifact 主体。 |
-| `ProjectControlEvidenceBundle` | 支撑 ProjectControlGateResult 的语义无序、不可变 Repository Artifact 证据集合；成员按 ProjectControl 规范稳定排序并绑定 Digest。 |
-| `ProjectControlEvidenceManifest` | 绑定 ProjectControlGateDefinitionRevision、ProjectControlEvidenceSubjectRevision、全部 RepositoryArtifactRef 输入、精确 ProjectControlEvidenceBundle、成员/集合 Digest 和 ProjectControlGateResult Digest 的不可变清单。 |
-| `ProjectControlGateBindingSetRevision` | 对切片全部 required ProjectControl Gate 的 Definition、Result、Manifest 与 Bundle 绑定形成的语义无序、不可变集合；每个 required Gate 恰好一个 passed 成员，遗漏、重复、额外或跨域成员 fail closed，单 Gate 切片也形成单成员集合。 |
-| `ProjectControlValidationEvidence` | 确定性本地校验器对 staged snapshot 或精确 Git Commit 产生的机械验证证据；绑定主体、校验器 Digest、稳定文件 Manifest、命令、时间、退出码和输出 Digest。它不能判断架构合理性、授予消费资格或替代仓库所有者授权。 |
-| `ProjectControlIndependentReviewEvidence` | 独立只读审查者对精确 BootstrapRevision 或 DeliveryRevision 形成的验收证据；绑定计划 ID、主体 Commit、审查范围、输入与路径 Digest、发现、时间和结论。存在未关闭阻塞发现时不能形成可消费的 ReadinessRevision 或 AcceptanceRevision。 |
-| `ProjectControlOwnerAuthorization` | 仓库所有者对精确计划、上游 Revision、交付范围和后继消费资格作出的显式授权记录；绑定主体、范围、来源和时间。它是 Repository ProjectControl Authority 记录，不是 Veronica 平台授权、ApprovalDecision 或生产批准。 |
+| `RepositoryChangePlan` | `plans/README.md` 中已索引的实施切片；包含基线 Commit、Scope、Non-goals、所有权边界、验证、停止条件、Rollback 和剩余风险。 |
+| `RepositoryValidationRecord` | 对精确基线和变更范围执行的标准命令、相关测试、退出码与结果摘要；不能替代平台 GateResult。 |
+| `RepositoryReviewRecord` | 对精确 Commit 或 diff 的审查范围、发现和结论；是否要求独立审查由变更风险决定。 |
+| `RepositoryChangeCommit` | 保存计划或交付的普通 Git Commit；可以被后继计划引用，但不是 Veronica 平台 Revision。 |
 
-以下 Git-anchored Repository Revision 同样属于 ProjectControl authority domain，不是 Veronica Contract 平台事实：
-
-| 术语 | 最低语义 |
-|---|---|
-| `ReadinessRevision` | 包含已补齐计划、全部权威输入、上游 BootstrapRevision 或 AcceptanceRevision、ProjectControlValidationEvidence、ProjectControlIndependentReviewEvidence、ProjectControlOwnerAuthorization 和 `ready` 状态的干净 Revision。它终止启动或上游消费确认链，由所在 Git Commit 锚定且不记录自身 Commit SHA。 |
-| `DispatchRevision` | 派发时包含计划、全部权威输入、派发主体、范围和时间的干净 Revision；由所在 Git Commit 锚定，不记录或引用自身 Commit SHA。 |
-| `BootstrapRevision` | 首个 ReadinessRevision 前建立仓库根文档、计划和治理规则的干净 candidate Revision；root commit 或绑定前一 candidate 与阻塞发现的 `bootstrap_correction` Commit 都可形成 candidate。更早 candidate 保留为不可消费历史，只有被首个 ReadinessRevision 精确绑定的最新 candidate 成为启动基线。任何 candidate 都不记录自身 Commit SHA。 |
-| `BlueprintRevision` | Blueprint 权威文档的不可变版本。 |
-| `DeliveryRevision` | 实现或文档交付物冻结后的 Revision。 |
-| `FailureSubjectRevision` | `delivery_write` 命中停止条件时，在原 delivery 白名单内冻结部分结果的不可变审查主体；不表示交付完成，不能作为 passed ProjectControlGateResult、AcceptanceRevision 或下游输入。 |
-| `RollbackRevision` | `rollback_write` 在任务已由 CorrectionRevision 标记为 blocked 后，按原 delivery 白名单反转该切片精确变更形成的不可变 Revision；不删除 FailureSubjectRevision、DeliveryRevision 或 AcceptanceRevision 历史。 |
-| `AcceptanceRevision` | `control_closeout` 在 DeliveryRevision 经过机械验证和独立只读审查后，写入完整 ProjectControlGateBindingSetRevision、ProjectControlValidationEvidence、ProjectControlIndependentReviewEvidence、ProjectControlOwnerAuthorization、风险和 `accepted` 状态的 Revision；不得用单个 Gate 结果代替计划要求的完整集合。它终止普通切片治理链并可被下游消费，由所在 Git Commit 锚定且不记录自身 Commit SHA。 |
-| `CorrectionRevision` | `exception_control` 在输入失效、停止条件、恢复、替代、提交后机械验证失败或已记录审查证据失效后形成的不可变更正记录；它引用被纠正 Revision、原因、诊断证据、恢复条件和新状态，不改写既有 Revision。 |
-
-首个 ReadinessRevision 形成前，`bootstrap_correction` 只能由 PC00 在独立审查阻塞后执行，并只能修改 PC00 白名单内的治理文件；它绑定前一 BootstrapRevision candidate、全部阻塞发现和修正范围后形成新的 candidate，不创建常规任务状态或平台事实。`readiness_control` 只能补齐当前计划的上游 BootstrapRevision 或 AcceptanceRevision、Digest、ProjectControlValidationEvidence、ProjectControlIndependentReviewEvidence、ProjectControlOwnerAuthorization、`ready` 状态，以及 `plans/README.md` 和计划明确列明的 `STATUS.md` 字段，提交后形成 ReadinessRevision。其直接父提交必须是从所绑定上游沿允许的 CorrectionRevision 或 bootstrap correction 链得到的最新干净控制 Revision；所绑定上游必须是该父提交的祖先，不要求在发生更正后改写历史。ReadinessRevision 经 `dispatch_control` 仅更新当前计划、`plans/README.md` 的派发状态和计划明确列明的 `STATUS.md` 当前状态字段后形成 DispatchRevision；DispatchRevision 由其所在 Commit 锚定，不能记录自身 SHA，并且必须是 DeliveryRevision 或 FailureSubjectRevision 的祖先。DeliveryRevision 形成后先执行机械验证和独立只读审查；只有全部 required ProjectControl Gate passed、Evidence 完整、审查无阻塞发现且仓库所有者明确授权，`control_closeout` 才能形成 AcceptanceRevision。AcceptanceRevision 必须是 DeliveryRevision 的后继，二者之间只能修改 `control_closeout` 白名单，并在提交时包含 `accepted` 状态；它形成后即可被下游消费，不要求后继 consumption decision、Ledger 或递归审计。FailureSubjectRevision 形成后只能进入 `exception_control` 并由 CorrectionRevision 标记为 `blocked`，不能进入 `control_closeout` 或直接成为新 ReadinessRevision 的输入。任何 Revision 都不能写入自身 Commit ID。
-
-计划状态 `accepted` 表示 AcceptanceRevision 已关闭该切片并允许下游消费，但不代表 Blueprint 冻结、Contract 通过、平台成熟或生产批准。正常执行阶段依次为 `readiness_control`、`dispatch_control`、`delivery_write` 和 `control_closeout`；`exception_control` 只处理失效、阻塞、恢复、替代和证据更正，`rollback_write` 只处理已记录异常的可恢复反转，两者都不属于正常交付路径。
+计划状态 `accepted` 只表示仓库切片已提交、验证并关闭，不代表 Blueprint 冻结、Contract 通过、平台成熟或生产批准。PC00 使用的 BootstrapRevision、ReadinessRevision、DispatchRevision、DeliveryRevision、AcceptanceRevision 和 ProjectControl Evidence 术语仅属于其历史记录，不再约束 PC01 之后的前向流程。
 
 `ModuleAdmissionDecision` 只能消费 ModuleAdmissionGate 的 passed GateResult、有效 EvidenceBundle 和 EvidenceManifest，并绑定精确 ModulePackageRevision、ContractRevision、ProviderConformanceCoverageSetRevision、Gate 验证的同一 ProviderBindingProfilePairSetRevision、兼容范围、DeploymentProfile 约束和准入条件，不绑定某个精确 DeploymentProfile，也不覆盖 PairSet 或 CoverageSet 外 Pair。ProductionReadinessProfile 必须验证 ModuleAdmissionDecisionSet 的全部约束均被其精确 DeploymentProfile 满足。`KernelFreezeDecision` 绑定 KernelFreezeGate 的 passed GateResult、有效 EvidenceBundle、EvidenceManifest 和一个 KernelBaselineRevision，使该基线正式冻结并激活其中列明的 PublicExtensionPort；GateResult 和 ExtensionPortQualificationDecision 本身都不产生兼容承诺。`ProductionApprovalDecision` 只能在 ProductionReadinessGate 产生 passed GateResult、有效 EvidenceBundle 和 EvidenceManifest 后，由获授权主体对指定 ProductionReadinessProfile 作出，并记录有效期。ExtensionPortQualificationDecision、ModuleAdmissionDecision、KernelFreezeDecision 与 ProductionApprovalDecision 不能互相推导。
 

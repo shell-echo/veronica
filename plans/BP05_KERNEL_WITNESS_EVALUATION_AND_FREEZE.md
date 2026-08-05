@@ -2,7 +2,7 @@
 
 ## 目标
 
-聚合 BP00-BP04，形成可指导 Contract 的 Kernel v1 Blueprint Candidate、Witness Matrix 和 ProjectControlArchitectureAcceptanceGate。
+聚合 BP00-BP04，形成可指导 Contract 的 Kernel v1 Blueprint Candidate、Witness Matrix 和架构完整性审查记录。
 
 ## Scope
 
@@ -13,7 +13,7 @@
 - 将第二 BusinessApplication 及其独立 ClientApplication/Tenant/Principal、Principal 私有 Skill 与租户自带 MCP Server 纳入作用域见证；显式拒绝交叉 Intent/Grant 发行者和跨谱系输入。验证 CapabilityExposurePolicyBindingSetRevision、ModuleInstallationRequest/Decision、ModuleEnablementRequest/Decision、ProviderConfigurationRevision 与 ProviderConfigurationLifecycleDecision、ProviderBindingActivationRequest/Decision、SkillInstallationRequest/Decision、SkillActivationRequest/Decision、ExecutionCapabilityResolutionDecision 和 ExecutionCapabilitySetRevision 不会跨 CapabilityScopeRef 泄漏，并验证所有安装、启用与激活 Request/Decision 沿用同一 OperationActorRef、最终授权、幂等和 CAS，全部作用域只可沿同谱系收缩。
 - 定义故障注入、升级/并存/回滚、Tenant 隔离、Credential、数据删除，以及 WorkerLeaseLifecycleDecision、ProviderLeaseLifecycleDecision、RuntimeResourceLifecycleDecision 和由 ReconciliationRecord 提供证据的资源回收矩阵；覆盖 Inbox `reserved` 崩溃窗口、Outbox 响应丢失、平台技术操作 unknown Outcome 和配置撤销传播。
 - 定义 Evaluation Fixture、Evaluator、模型、Prompt、AgentRuntime、ProviderBindingRevision、EvaluationProfile、环境、重复次数、随机性、方差、漂移和阈值治理。
-- 通过 ProjectControlArchitectureAcceptanceGate 聚合验证，确认所有未决问题已关闭或明确阻塞 Contract；该 ProjectControl 结果只允许规划 CT00，不是 Veronica GateResult。Kernel Freeze 后的 ModuleAdmissionDecision 必须由绑定同一 formal ModuleAdmissionAuthorityRef 的全新安装、启用、配置 active 与激活链消费，ProductionReadinessProfile 通过 FormalProviderActivationSetRevision 证明当前运行资格，测试 authority 记录不能复用且 ProductionApprovalDecision 前不得承载生产流量。
+- 通过独立架构完整性审查确认所有未决问题已关闭或明确阻塞 Contract；该仓库审查结论只允许规划 CT00，不是 Veronica GateResult。Kernel Freeze 后的 ModuleAdmissionDecision 必须由绑定同一 formal ModuleAdmissionAuthorityRef 的全新安装、启用、配置 active 与激活链消费，ProductionReadinessProfile 通过 FormalProviderActivationSetRevision 证明当前运行资格，测试 authority 记录不能复用且 ProductionApprovalDecision 前不得承载生产流量。
 
 ## Non-goals
 
@@ -25,8 +25,8 @@
 
 ## 权威输入与就绪绑定
 
-- 必须消费已 `accepted` 且可消费的 BP00-BP04 全部 AcceptanceRevision 与 BlueprintRevision Digest，以及本计划所在的干净 DispatchRevision。
-- 上游 AcceptanceRevision 与 Digest：`PENDING_BP04_ACCEPTANCE`。存在占位符时保持 `planned`。
+- 必须消费状态为 `accepted` 的 BP00-BP04 计划及其精确 Blueprint 交付 Commit 与 Digest。
+- BP04 交付 Commit 与 Digest：`PENDING_BP04_ACCEPTED_COMMIT`。存在占位符时保持 `planned`。
 
 ## 阶段与成熟度
 
@@ -34,12 +34,9 @@
 
 ## 所有权边界
 
-- `readiness_control`：仅补齐本计划的上游 AcceptanceRevision 与 Digest、将本计划及 `plans/README.md` 中 BP05 状态改为 `ready`，并更新 `STATUS.md` 中 BP05 当前状态字段。
-- `dispatch_control`：仅本计划的派发状态字段、`plans/README.md` 中 BP05 状态和 `STATUS.md` 中 BP05 当前状态字段。
-- `delivery_write`：`blueprint/docs/06_KERNEL_V1_WITNESS_AND_EVALUATION.md`、`blueprint/docs/13_ARCHITECTURE_ACCEPTANCE.md`、`blueprint/docs/14_EXTENSION_FREEZE_GATE.md`、`blueprint/START_HERE.md`、`blueprint/docs/README.md`、`blueprint/docs/DECISIONS.md`。
-- `control_closeout`：形成 DeliveryRevision 后，仅回写本计划 ProjectControlGateBindingSetRevision、风险记录、`plans/README.md` 中 BP05 状态和 `STATUS.md` 中 BP05 当前状态字段。
-- `exception_control`：仅可回写本计划的失效输入、停止条件、ProjectControlGateResult、诊断证据、恢复条件、CorrectionRevision 和状态，以及 `plans/README.md` 与 `STATUS.md` 中 BP05 对应状态。
-- `rollback_write`：仅可在 CorrectionRevision 已将 BP05 标为 `blocked` 后，按 `delivery_write` 白名单反转 BP05 的精确变更并形成 RollbackRevision。
+- 状态与记录：本计划、`plans/README.md` 和 `STATUS.md`。
+- Blueprint 交付：`blueprint/docs/06_KERNEL_V1_WITNESS_AND_EVALUATION.md`、`blueprint/docs/13_ARCHITECTURE_ACCEPTANCE.md`、`blueprint/docs/14_EXTENSION_FREEZE_GATE.md`、`blueprint/START_HERE.md`、`blueprint/docs/README.md`、`blueprint/docs/DECISIONS.md`。
+- 关闭记录：本计划、`plans/README.md` 和 `STATUS.md`，用于填写交付 Commit、验证结果、独立架构审查、偏差和剩余风险。
 - 其他路径只读。
 
 ## 验证
@@ -59,11 +56,11 @@
 
 ## 证据
 
-形成 DeliveryRevision 后，由 `control_closeout` 将 ProjectControlSliceAcceptanceGate 与 ProjectControlArchitectureAcceptanceGate 各自的 ProjectControlGateDefinitionRevision、passed ProjectControlGateResult、有效 ProjectControlEvidenceBundle 和 ProjectControlEvidenceManifest 组成同一个 ProjectControlGateBindingSetRevision；该集合绑定计划 required ProjectControl GateDefinition 集合 Digest、DispatchRevision、DeliveryRevision、ProjectControlEvidenceSubjectRevision、ProjectControlValidationEvidence、ProjectControlIndependentReviewEvidence 与 ProjectControlOwnerAuthorization，并附跨文档追溯矩阵、Witness Matrix、偏差和剩余风险。只有集合恰好包含两个 required ProjectControl Gate、成员均为 passed、独立审查无阻塞发现且仓库所有者明确授权，才在 AcceptanceRevision 中写入 `accepted` 并允许规划 CT00；否则进入 `exception_control`。
+交付后记录精确 Commit、跨文档追溯矩阵、Witness Matrix、验证命令与结果、独立架构完整性审查、偏差和剩余风险。只有审查无阻塞发现且所有 Contract 输入具有明确 Blueprint authority，BP05 才可标记 `accepted` 并允许规划 CT00。
 
 ## 停止条件
 
-- 任一 BP00-BP04 未验收或绑定漂移。
+- 任一 BP00-BP04 未标记 `accepted`、交付 Commit 缺失或绑定漂移。
 - WitnessScenarioRevision 依赖完整场景 Module 才能暴露 Kernel 边界。
 - PublicExtensionPortCandidate 没有两个 IndependentRealThinImplementation 且未保持 KernelInternalPort 或 ExperimentalExtensionPort。
 - 真实 Witness ModulePackageRevision 无法通过受限 ModuleTestAdmissionGate，或必须依赖正式业务/生产流量才能完成见证。
@@ -79,7 +76,7 @@
 
 ## Rollback
 
-尚未进入 `delivery_write` 且未触发需要审计的异常时，可以撤销当前控制阶段的未提交修改。`delivery_write` 一旦产生修改并命中停止条件或输入失效，必须先形成 FailureSubjectRevision，再由 `exception_control` 形成 CorrectionRevision；之后才可由 `rollback_write` 在原 delivery 白名单内形成 RollbackRevision。已被下游消费的 AcceptanceRevision 必须由新的已索引回滚切片处理；不得修改已验收 BP00-BP04 历史、删除失败证据或重写共享历史。
+提交前可以撤销本切片未提交修改。提交后使用新的显式 Commit 回滚；若 BP05 已被后继计划引用，则必须建立新的已索引回滚切片，不修改已验收 BP00-BP04 历史、删除失败证据或重写共享历史。
 
 ## 剩余风险
 

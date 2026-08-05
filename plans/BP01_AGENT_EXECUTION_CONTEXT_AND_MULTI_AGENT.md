@@ -24,8 +24,8 @@
 
 ## 权威输入与就绪绑定
 
-- 必须消费已 `accepted` 且可消费的 BP00 AcceptanceRevision、BlueprintRevision Digest、Architecture Decision Record Digest 和本计划所在的干净 DispatchRevision。
-- BP00 AcceptanceRevision 与 Digest：`PENDING_BP00_ACCEPTANCE`。存在占位符时保持 `planned`。
+- 必须消费状态为 `accepted` 的 BP00 计划、精确 Blueprint 交付 Commit 和 Architecture Decision Record Digest。
+- BP00 交付 Commit 与 Digest：`PENDING_BP00_ACCEPTED_COMMIT`。存在占位符时保持 `planned`。
 
 ## 阶段与成熟度
 
@@ -33,12 +33,9 @@
 
 ## 所有权边界
 
-- `readiness_control`：仅补齐本计划的上游 AcceptanceRevision 与 Digest、将本计划及 `plans/README.md` 中 BP01 状态改为 `ready`，并更新 `STATUS.md` 中 BP01 当前状态字段。
-- `dispatch_control`：仅本计划的派发状态字段、`plans/README.md` 中 BP01 状态和 `STATUS.md` 中 BP01 当前状态字段。
-- `delivery_write`：`blueprint/docs/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md`、`blueprint/START_HERE.md`、`blueprint/docs/README.md`、`blueprint/docs/DECISIONS.md`。
-- `control_closeout`：形成 DeliveryRevision 后，仅回写本计划 ProjectControlGateBindingSetRevision、风险记录、`plans/README.md` 中 BP01 状态和 `STATUS.md` 中 BP01 当前状态字段。
-- `exception_control`：仅可回写本计划的失效输入、停止条件、ProjectControlGateResult、诊断证据、恢复条件、CorrectionRevision 和状态，以及 `plans/README.md` 与 `STATUS.md` 中 BP01 对应状态。
-- `rollback_write`：仅可在 CorrectionRevision 已将 BP01 标为 `blocked` 后，按 `delivery_write` 白名单反转 BP01 的精确变更并形成 RollbackRevision。
+- 状态与记录：本计划、`plans/README.md` 和 `STATUS.md`。
+- Blueprint 交付：`blueprint/docs/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md`、`blueprint/START_HERE.md`、`blueprint/docs/README.md`、`blueprint/docs/DECISIONS.md`。
+- 关闭记录：本计划、`plans/README.md` 和 `STATUS.md`，用于填写交付 Commit、验证结果、审查结论、偏差和剩余风险。
 - 其他路径只读。
 
 ## 验证
@@ -55,7 +52,7 @@
 
 ## 证据
 
-形成 DeliveryRevision 后，由 `control_closeout` 将 ProjectControlSliceAcceptanceGate 的 ProjectControlGateDefinitionRevision、passed ProjectControlGateResult、有效 ProjectControlEvidenceBundle 与 ProjectControlEvidenceManifest 组成单成员 ProjectControlGateBindingSetRevision，绑定 DispatchRevision、DeliveryRevision、ProjectControlEvidenceSubjectRevision、ProjectControlValidationEvidence、ProjectControlIndependentReviewEvidence、ProjectControlOwnerAuthorization、状态与控制矩阵、Workspace 并发矩阵、偏差与剩余风险，才可在 AcceptanceRevision 中写入 `accepted` 并允许后继切片消费；ProjectControlGateResult 非 passed、集合不穷尽、审查存在阻塞发现或缺少授权时进入 `exception_control`。
+交付后记录精确 Commit、状态与控制矩阵、Workspace 并发矩阵、验证命令与结果、独立架构审查、偏差和剩余风险。审查存在阻塞发现时状态保持 `blocked`，不得标记 `accepted`。
 
 ## 停止条件
 
@@ -77,7 +74,7 @@
 
 ## Rollback
 
-尚未进入 `delivery_write` 且未触发需要审计的异常时，可以撤销当前控制阶段的未提交修改。`delivery_write` 一旦产生修改并命中停止条件或输入失效，必须先形成 FailureSubjectRevision，再由 `exception_control` 形成 CorrectionRevision；之后才可由 `rollback_write` 在原 delivery 白名单内形成 RollbackRevision。已被下游消费的 AcceptanceRevision 必须由新的已索引回滚切片处理；不得修改已验收 BP00 内容、删除失败证据或重写共享历史。
+提交前可以撤销本切片未提交修改。提交后使用新的显式 Commit 回滚；若 BP01 已被后继计划引用，则必须建立新的已索引回滚切片，不修改已验收 BP00、删除失败证据或重写共享历史。
 
 ## 剩余风险
 

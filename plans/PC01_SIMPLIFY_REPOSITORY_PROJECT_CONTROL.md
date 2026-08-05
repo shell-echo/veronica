@@ -85,4 +85,11 @@
 
 ## 完成记录
 
-交付验证完成后填写提交、命令结果、实际路径、审查结论、偏差、剩余风险和 BP00 当前状态。
+- 基线 Commit：`50d4c27a35cd5ecb575e19da23fdd9d45a5eac2a`。
+- 交付主体：本记录所在 Commit 自然锚定，不记录自身 SHA。
+- 实际范围：`AGENTS.md`、`TERMINOLOGY.md`、`STATUS.md`、`plans/README.md`、PC00、PC01、BP00-BP05，以及删除 `scripts/validate-project-control.sh`，共 13 个路径，全部位于所有权边界。
+- 标准验证：`git diff --check`、基线到工作树的路径核对、Markdown 本地链接检查、当前规则残留引用检查、Non-goals 只读路径检查均于 `2026-08-05T17:16:40+08:00` exit `0`。
+- 语义自检：平台 Contract Gate/Evidence、README、REFERENCES、ROADMAP、Blueprint、Contract、Application 和 `modules/` 均未修改；历史 PC00 证据已明确限定于历史 Commit；没有平台成熟度提升。
+- 偏差：无。
+- 当前状态：`in_progress`；等待精确交付 Commit 的独立只读审查和提交后标准复验。BP00 保持 `planned`。
+- 剩余风险：删除全量内容 Manifest 后不再机械证明整个仓库快照；未来只有出现明确的 CI、外部审计或发布合规需求时才评估通用自动化检查。

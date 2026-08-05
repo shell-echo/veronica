@@ -1,5 +1,7 @@
 # PC00 Git-native Repository ProjectControl 启动解锁
 
+> 历史记录：本计划只描述截至 ReadinessRevision `35f243fab01fb25120e62d08102987ee16398290` 的 Bootstrap 过程。PC01 已移除其中的自定义校验器和多段控制 Revision 要求；下列历史命令不再是当前仓库入口。
+
 ## 目标
 
 在首个 ReadinessRevision 尚不存在时，以仓库所有者的明确授权建立并修正 BootstrapRevision candidate，解除 Repository ProjectControl 对不存在的外部 Authority、Ledger 和递归审计链的依赖，使后继 Blueprint 切片能够通过 Git-native 生命周期被派发和消费。

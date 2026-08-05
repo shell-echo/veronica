@@ -93,5 +93,6 @@
 - 第一版标准验证：`git diff --check`、基线到交付候选的路径核对、Markdown 本地链接检查、当前规则残留引用检查、Non-goals 只读路径检查均于 `2026-08-05T17:16:40+08:00` exit `0`。
 - 独立审查：对精确 Commit `6f692d6f12a310c46baf96796efb28f769ebed02` 的结论为 `blocked`。P1 是 `ROADMAP.md` 仍将已退役的 ProjectControl Gate/Evidence、AcceptanceRevision 和 DeliveryRevision 作为当前 Blueprint 退出及后继派发条件；P2 是 `AGENTS.md` 的“自定义提交脚本”不能准确指代被删除的仓库专用校验脚本。
 - 偏差：第一版计划把 `ROADMAP.md` 列为 Non-goal，但独立审查证明该文件包含与本切片目标直接冲突的当前规则；因此停止复用旧验证结果，并通过独立计划更正提交扩大 Scope 和所有权边界。
-- 当前状态：`blocked`。恢复条件是先提交本计划更正，再修正 `ROADMAP.md` 与 `AGENTS.md`，对新的精确交付 Commit 完成标准验证和独立只读审查。BP00 保持 `planned`。
+- 计划更正：Commit `d353ae123cb695ca5df910685582ee5a73726aa4` 将 `ROADMAP.md` 纳入 Scope 和所有权边界，并记录第一版审查结论；恢复条件已经满足。
+- 当前状态：`in_progress`。正在修正 `ROADMAP.md` 与 `AGENTS.md`；新的精确交付 Commit 仍需完成标准验证和独立只读审查。BP00 保持 `planned`。
 - 剩余风险：删除全量内容 Manifest 后不再机械证明整个仓库快照；未来只有出现明确的 CI、外部审计或发布合规需求时才评估通用自动化检查。

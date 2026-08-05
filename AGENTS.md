@@ -10,7 +10,7 @@
 
 `AGENTS.md` 是独立于 Veronica Blueprint、Contract 和 Application 的仓库协作规则。仓库所有者负责授权本地提交与外部操作；Git Commit 负责保存不可变历史。Repository ProjectControl 只管理计划、修改范围、验证记录、审查结论和当前状态，不定义 Veronica 领域事实。
 
-仓库不要求自定义提交脚本、全量内容 Manifest、ProjectControl Gate/Evidence Schema 或多段控制 Revision。每个实施切片使用标准 Git 命令、与变更相关的测试或文档检查，并在计划中记录实际结果、偏差和剩余风险。跨领域、共享契约、安全、可靠性或不可逆变更需要独立审查；低风险文档维护可以由提交者自检。
+仓库不要求仓库专用校验脚本、全量内容 Manifest、ProjectControl Gate/Evidence Schema 或多段控制 Revision。每个实施切片使用标准 Git 命令、与变更相关的测试或文档检查，并在计划中记录实际结果、偏差和剩余风险。跨领域、共享契约、安全、可靠性或不可逆变更需要独立审查；低风险文档维护可以由提交者自检。
 
 PC00 和 ReadinessRevision `35f243fab01fb25120e62d08102987ee16398290` 是历史 Bootstrap 记录，不是当前流程模板。PC01 之后的仓库验证记录不能转换成平台 GateResult、Blueprint 冻结、Contract 通过或生产成熟度。无前缀 `GateDefinitionRevision`、`GateResult`、`EvidenceBundle`、`EvidenceManifest` 和各具名成熟度 Gate 仍只属于 Veronica Contract 权威域。
 

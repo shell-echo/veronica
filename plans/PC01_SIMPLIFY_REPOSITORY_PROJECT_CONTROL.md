@@ -8,20 +8,21 @@
 
 - 仓库：`/Users/echo/Projects/shell-echo/veronica`，分支 `main`。
 - 起点 ReadinessRevision：`35f243fab01fb25120e62d08102987ee16398290`。
-- 仓库所有者已在当前 Codex 任务中明确同意移除自定义校验脚本并同步简化 ProjectControl 文档。
+- 仓库所有者已在当前 Codex 任务中明确同意移除仓库专用校验脚本并同步简化 ProjectControl 文档。
 - PC00 与既有 ReadinessRevision 中记录的 validator/Manifest 只描述对应历史 Commit，不因本切片而失效，也不约束本切片完成后的前向流程。
 
 ## Scope
 
 - 删除 `scripts/validate-project-control.sh`。
 - 从当前治理规则、术语、计划索引和 BP00-BP05 中删除对自定义校验器、校验器 Digest 和稳定文件 Manifest 的强制依赖。
+- 将 `ROADMAP.md` 中 Blueprint 退出条件和后继仓库切片派发条件改为当前 Repository ProjectControl 规则。
 - 保留计划先行、精确范围、标准验证、必要审查、停止条件、Rollback、剩余风险和 Git Commit 锚定。
 - 将 PC00 标记为历史 Bootstrap 记录，避免其历史命令被解释为当前入口。
 - 在本切片完成后重新记录 BP00 的当前就绪依据；不复用已经失效的旧 ReadinessRevision。
 
 ## Non-goals
 
-- 不修改 README、REFERENCES、ROADMAP 或 Veronica 的产品定位。
+- 不修改 README、REFERENCES 或 Veronica 的产品定位。
 - 不修改 Blueprint、Contract、Application、`modules/` 或任何运行时代码。
 - 不弱化 Blueprint -> Contract -> Application 的权威顺序和成熟度边界。
 - 不建立 CI、pre-commit hook 或新的自定义校验框架。
@@ -32,6 +33,7 @@
 允许修改：
 
 - `AGENTS.md`
+- `ROADMAP.md`
 - `TERMINOLOGY.md`
 - `STATUS.md`
 - `plans/README.md`
@@ -63,7 +65,7 @@
 - `git diff --name-status <计划提交> HEAD`，结果必须完全落入所有权边界
 - 检查 Markdown 本地链接存在
 - 检查当前规则不再要求 `scripts/validate-project-control.sh`、校验器 Digest 或稳定文件 Manifest
-- 检查 `README.md`、`REFERENCES.md`、`ROADMAP.md`、Blueprint、Contract、Application 和 `modules/` 无变更
+- 检查 `README.md`、`REFERENCES.md`、Blueprint、Contract、Application 和 `modules/` 无变更
 - 人工审查历史证据仍明确限定于历史 Commit，且没有成熟度提升
 
 ## 停止条件
@@ -86,10 +88,10 @@
 ## 完成记录
 
 - 基线 Commit：`50d4c27a35cd5ecb575e19da23fdd9d45a5eac2a`。
-- 交付主体：本记录所在 Commit 自然锚定，不记录自身 SHA。
-- 实际范围：`AGENTS.md`、`TERMINOLOGY.md`、`STATUS.md`、`plans/README.md`、PC00、PC01、BP00-BP05，以及删除 `scripts/validate-project-control.sh`，共 13 个路径，全部位于所有权边界。
-- 标准验证：`git diff --check`、基线到工作树的路径核对、Markdown 本地链接检查、当前规则残留引用检查、Non-goals 只读路径检查均于 `2026-08-05T17:16:40+08:00` exit `0`。
-- 语义自检：平台 Contract Gate/Evidence、README、REFERENCES、ROADMAP、Blueprint、Contract、Application 和 `modules/` 均未修改；历史 PC00 证据已明确限定于历史 Commit；没有平台成熟度提升。
-- 偏差：无。
-- 当前状态：`in_progress`；等待精确交付 Commit 的独立只读审查和提交后标准复验。BP00 保持 `planned`。
+- 第一版交付候选：Commit `6f692d6f12a310c46baf96796efb28f769ebed02`，Tree `c095ebbf3eadfe74f8da7832072cce1561d8e782`。
+- 第一版实际范围：`AGENTS.md`、`TERMINOLOGY.md`、`STATUS.md`、`plans/README.md`、PC00、PC01、BP00-BP05，以及删除 `scripts/validate-project-control.sh`，共 13 个路径，全部位于当时的所有权边界。
+- 第一版标准验证：`git diff --check`、基线到交付候选的路径核对、Markdown 本地链接检查、当前规则残留引用检查、Non-goals 只读路径检查均于 `2026-08-05T17:16:40+08:00` exit `0`。
+- 独立审查：对精确 Commit `6f692d6f12a310c46baf96796efb28f769ebed02` 的结论为 `blocked`。P1 是 `ROADMAP.md` 仍将已退役的 ProjectControl Gate/Evidence、AcceptanceRevision 和 DeliveryRevision 作为当前 Blueprint 退出及后继派发条件；P2 是 `AGENTS.md` 的“自定义提交脚本”不能准确指代被删除的仓库专用校验脚本。
+- 偏差：第一版计划把 `ROADMAP.md` 列为 Non-goal，但独立审查证明该文件包含与本切片目标直接冲突的当前规则；因此停止复用旧验证结果，并通过独立计划更正提交扩大 Scope 和所有权边界。
+- 当前状态：`blocked`。恢复条件是先提交本计划更正，再修正 `ROADMAP.md` 与 `AGENTS.md`，对新的精确交付 Commit 完成标准验证和独立只读审查。BP00 保持 `planned`。
 - 剩余风险：删除全量内容 Manifest 后不再机械证明整个仓库快照；未来只有出现明确的 CI、外部审计或发布合规需求时才评估通用自动化检查。

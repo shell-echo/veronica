@@ -5,7 +5,7 @@
 Veronica 当前处于项目初始化和架构治理加固阶段。
 
 - 根治理规则、路线图和 BP00-BP05 Blueprint 切片计划已形成草案，尚未发布；
-- PC00 Bootstrap 与 ReadinessRevision `35f243fab01fb25120e62d08102987ee16398290` 保留为历史记录；PC01 正在移除自定义校验器并简化当前 Repository ProjectControl，交付 Commit 与独立审查尚未关闭；
+- PC00 Bootstrap 与 ReadinessRevision `35f243fab01fb25120e62d08102987ee16398290` 保留为历史记录；PC01 已删除仓库专用校验脚本，但第一版交付 Commit `6f692d6f12a310c46baf96796efb28f769ebed02` 的独立审查因 `ROADMAP.md` 仍保留旧 Repository ProjectControl 派发语义而标记为 `blocked`；
 - PC01 对治理输入的前向修改使 BP00 退回 `planned`；BP00 从未形成 DispatchRevision 或进入 `delivery_write`，BP01-BP05 继续保持 `planned`；
 - 独立审查发现的 OperationActorRef、ControlAuthority、Credential/Secret Ref、KernelInternalPort、ProviderResolution 首次激活、ApprovalGrant 并发消费和 ROADMAP 权威边界问题保持未解决，必须在 Contract 前由 BP00-BP02 收敛；
 - 尚未发布 BlueprintRevision 或 ContractRevision；

@@ -10,7 +10,7 @@
 
 | ID | 状态 | 目标 | 计划 |
 |---|---|---|---|
-| `PC01` | `in_progress` | 删除自定义校验脚本并简化当前仓库治理 | [简化 Repository ProjectControl](PC01_SIMPLIFY_REPOSITORY_PROJECT_CONTROL.md) |
+| `PC01` | `blocked` | 删除仓库专用校验脚本并简化当前仓库治理；第一版交付审查发现 ROADMAP 仍保留旧派发语义 | [简化 Repository ProjectControl](PC01_SIMPLIFY_REPOSITORY_PROJECT_CONTROL.md) |
 
 ## 状态规则
 

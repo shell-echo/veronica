@@ -109,6 +109,7 @@
 ## 审查与更正记录
 
 - `9aeafd9874c04b713125ad2a9edb8807a72b1923`：独立审查 `blocked`。PC00 阻塞发现包括状态事实失真、Dispatch 自引用、Readiness 恢复父链不可实现、缺少 bootstrap correction 路径、ProjectControl Gate 前缀冲突、Manifest 白名单未分域、只读基线证据不足和 readiness 必填记录不完整。
+- `65f60f4df05c1567ac31f6b909afd3fd64e1d45c`（tree `b41d40f0ce29f63e91f319eee7139f6accbac2ec`）：2026-08-05T16:25:14+08:00 独立只读审查 `blocked`。旧 8 项 PC00 阻塞均已关闭；新增阻塞为 BP00 仍将 BootstrapRevision 限定为首个 Git Commit，以及停止条件未按阶段区分 candidate、ReadinessRevision 与 DispatchRevision。机械验证通过，validator SHA-256=`bd91a6e6bbccae613ed6b55f6812352ebdf51df4b978eb7e152c73ca15cbde82`，Manifest SHA-256=`e914f45f99d196bd05ea2bff852661d13f3af9334da298b1a4609761a8626c75`；该 candidate 不可消费。
 - 上述审查同时发现 OperationActorRef、ControlAuthority、Credential/Secret Ref、KernelInternalPort、ProviderResolution 首次激活、ApprovalGrant 并发消费及 ROADMAP 权威边界等 Blueprint/Contract 问题；它们不属于 PC00 修改范围，但在进入 Contract 前必须由 BP00-BP02 收敛。
 
 ## 完成记录

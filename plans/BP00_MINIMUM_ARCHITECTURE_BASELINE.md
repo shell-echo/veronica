@@ -24,10 +24,10 @@
 ## 权威输入与就绪绑定
 
 - 根文档：`AGENTS.md`、`README.md`、`TERMINOLOGY.md`、`ROADMAP.md`、`STATUS.md`、`REFERENCES.md`。
-- 本计划与 `plans/README.md` 必须存在于同一个干净、不可变的 BootstrapRevision。
-- BootstrapRevision 由首个 Git Commit 形成；该 Revision 不记录自身 Commit SHA，由后继 `readiness_control` 精确绑定。
-- `readiness_control` 必须对 BootstrapRevision 运行确定性校验，绑定稳定文件 Manifest、校验器 Digest、ProjectControlValidationEvidence 和无阻塞发现的 ProjectControlIndependentReviewEvidence。
-- ProjectControlOwnerAuthorization 必须记录仓库所有者、BP00 就绪范围、授权来源和时间。缺少任一证据、授权、Digest 或精确 BootstrapRevision 时，本任务保持 `planned`，不得派发。
+- 本计划与 `plans/README.md` 必须存在于同一个干净、不可变的 BootstrapRevision candidate。
+- BootstrapRevision candidate 由 root commit 或受限 `bootstrap_correction` Commit 形成；candidate 不记录自身 Commit SHA。`readiness_control` 只能精确绑定最新且无阻塞发现的 candidate，更早 candidate 保留为不可消费历史。
+- `readiness_control` 必须对所选 BootstrapRevision candidate 运行确定性校验，绑定稳定文件 Manifest、校验器 Digest、ProjectControlValidationEvidence 和无阻塞发现的 ProjectControlIndependentReviewEvidence。
+- ProjectControlOwnerAuthorization 必须记录仓库所有者、BP00 就绪范围、授权来源和时间。缺少任一证据、授权、Digest 或精确所选 BootstrapRevision candidate 时，本任务保持 `planned`，不得派发。
 - `readiness_control` 同步更新本计划、`plans/README.md`、`STATUS.md` 与 PC00 完成记录后形成 ReadinessRevision；`dispatch_control` 再形成 DispatchRevision。任一 Revision 都不得记录自身 Commit SHA。
 
 | 文件 | SHA-256 |
@@ -36,7 +36,7 @@
 | `README.md` | `1f9b38fb5f84a5e59436239a1e77cd5332d1bec7de17177c17267c641c9bf3b1` |
 | `TERMINOLOGY.md` | `d65b719a0b26cdd11ac8245bcb6f60b972091483fe1436c4779b0f8279cf2405` |
 | `ROADMAP.md` | `38bc58b51fc95704e193c2c8b27eb9af45e26c3ba4e04a72bb4dfdad67cbbf8e` |
-| `STATUS.md` | `86f3b8be24d908f74b7320525aac14a7c01c0ae504d281d8cde94bfb141f6627` |
+| `STATUS.md` | `c8e151fd80823f5dbe32dea3ad079911eab57263f106ce1f192f4e303dee7ffd` |
 | `REFERENCES.md` | `01fb330f0519eaf0dc7ef36c332100d10f98f0d9db146f1ff2e94a04251cbeab` |
 
 ## 阶段与成熟度
@@ -66,7 +66,9 @@
 
 ## 停止条件
 
-- BootstrapRevision、ProjectControlValidationEvidence、ProjectControlIndependentReviewEvidence、ProjectControlOwnerAuthorization、ReadinessRevision 或 DispatchRevision 不存在或不满足对应阶段要求，或任一根文档、计划、Manifest、校验器 Digest 不匹配。
+- `readiness_control` 形成提交前，最新 BootstrapRevision candidate、ProjectControlValidationEvidence、无阻塞发现的 ProjectControlIndependentReviewEvidence 或 ProjectControlOwnerAuthorization 不存在或不匹配。
+- `dispatch_control` 形成提交前，ReadinessRevision 不存在或不满足派发要求；`delivery_write` 或 `control_closeout` 开始前，DispatchRevision 不存在或不满足对应阶段要求。
+- 任一阶段绑定的根文档、计划、Manifest 或校验器 Digest 不匹配。
 - 无法唯一解释正式术语或事实所有权。
 - BusinessApplication 与 Veronica 对授权、TechnicalUsageEntry 或结算事实存在双重权威。
 - 逻辑基础设施角色只能依赖某个候选产品私有对象成立。

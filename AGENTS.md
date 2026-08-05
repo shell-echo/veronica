@@ -12,6 +12,8 @@
 
 首个 BootstrapRevision 不能记录自身最终 Commit SHA；后继 ReadinessRevision 必须绑定该 Commit、稳定文件 Manifest、校验器 Digest、独立审查证据和仓库所有者授权，才可使 BP00 进入 `ready`。普通切片由 DispatchRevision 锁定派发输入，DeliveryRevision 冻结交付物，AcceptanceRevision 绑定 DeliveryRevision、完整 ProjectControl Gate/Evidence 集合、独立审查证据、剩余风险和仓库所有者授权后终止治理链并允许下游消费。ReadinessRevision 和 AcceptanceRevision 都由其所在 Git Commit 自然锚定，不记录自身 SHA，也不要求另一个消费决定、Ledger 或对审查结果继续审查。
 
+首个 ReadinessRevision 形成前，PC00 可以在独立审查阻塞时执行受限 `bootstrap_correction`：它只能修改 PC00 所有权白名单内的治理文件，必须绑定前一 BootstrapRevision candidate、全部阻塞发现和精确修正范围，并形成新的 candidate。更早 candidate 保留为不可消费历史；只有最新 candidate 通过机械验证与独立审查后，`readiness_control` 才能选择并绑定它。首个 ReadinessRevision 形成后，该例外永久终止。
+
 BP00-BP05 及后续仓库切片只能使用带 `ProjectControl` 前缀的 Gate、Result 和 Evidence 类型完成项目控制。无前缀 `GateDefinitionRevision`、`GateResult`、`EvidenceBundle`、`EvidenceManifest` 和各具名成熟度 Gate 属于 Veronica Contract 权威域，在相应 Contract 形成前不得实例化。两域都必须记录 `authority_domain`，禁止省略前缀、建立别名或把 `ProjectControlGateResult=passed` 转换成平台 GateResult、Blueprint 冻结、Contract 通过或生产成熟度。跨域只允许 ProjectControl 以 Commit、路径与 Digest 只读审查 Contract/Application Artifact；Contract 不导入 ProjectControl Schema。未来只有出现独立消费者、跨仓库治理、自动化派发或外部审计等真实需求时，才可通过独立 ADR 评估外部 ProjectControl；它不是预设目标或 Veronica Kernel 默认组成部分，且只能前向采用，不得追溯否定既有 Git Revision。
 
 ## 必读顺序

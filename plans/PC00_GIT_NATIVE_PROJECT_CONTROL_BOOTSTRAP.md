@@ -2,11 +2,11 @@
 
 ## 目标
 
-在首个 Git Commit 尚不存在时，以仓库所有者的明确授权执行一次性 pre-R0 治理修复，解除 Repository ProjectControl 对不存在的外部 Authority、Ledger 和递归审计链的依赖，使后继 Blueprint 切片能够通过 Git-native 生命周期被派发和消费。
+在首个 ReadinessRevision 尚不存在时，以仓库所有者的明确授权建立并修正 BootstrapRevision candidate，解除 Repository ProjectControl 对不存在的外部 Authority、Ledger 和递归审计链的依赖，使后继 Blueprint 切片能够通过 Git-native 生命周期被派发和消费。
 
-## Pre-R0 例外
+## Bootstrap 例外
 
-本计划是首个 BootstrapRevision 形成前唯一允许执行的治理切片。它只用于建立可执行的 Repository ProjectControl trust root，不是常规任务状态、Veronica 平台事实或成熟度声明，也不能被后继任务复用为绕过 ReadinessRevision、DispatchRevision、DeliveryRevision 或 AcceptanceRevision 的依据。
+本计划是首个 ReadinessRevision 形成前唯一允许执行的治理切片。root commit 形成首个 BootstrapRevision candidate；独立审查阻塞时，本计划可执行受限 `bootstrap_correction`，绑定前一 candidate、全部阻塞发现和精确修正范围后形成新的 candidate。它只用于建立可执行的 Repository ProjectControl trust root，不是常规任务状态、Veronica 平台事实或成熟度声明，也不能被后继任务复用为绕过 ReadinessRevision、DispatchRevision、DeliveryRevision 或 AcceptanceRevision 的依据。更早 candidate 保留为不可消费历史；首个 ReadinessRevision 形成后，本例外永久终止。
 
 仓库所有者已明确授权直接在 `main` 修改并创建必要的本地提交；未授权 push、PR、部署、生产写入或外部发布。
 
@@ -30,14 +30,16 @@
 ## 权威输入
 
 - 仓库：`/Users/echo/Projects/shell-echo/veronica`。
-- 分支：`main`，当前尚无 Commit。
+- 分支：`main`。
 - 仓库所有者授权：当前 Codex 任务中对直接修改 `main` 和创建必要本地提交的明确授权。
-- 已有 Bootstrap 内容：当前暂存的根文档与 BP00-BP05 计划；`README.md` 和 `REFERENCES.md` 在本切片中只读。
+- 首个 BootstrapRevision candidate：`9aeafd9874c04b713125ad2a9edb8807a72b1923`；独立审查结论为 `blocked`，不得被 ReadinessRevision 消费。
+- 已有 Bootstrap 内容：root commit 中的根文档与 BP00-BP05 计划；`README.md` 和 `REFERENCES.md` 在本切片中只读。
+- Pre-PC00 只读基线证据：任务开始时 staged snapshot 中 `README.md` SHA-256=`1f9b38fb5f84a5e59436239a1e77cd5332d1bec7de17177c17267c641c9bf3b1`、Git blob=`aedf54a8765e1970a964b6bc661bb2ace2abd9a9`；`REFERENCES.md` SHA-256=`01fb330f0519eaf0dc7ef36c332100d10f98f0d9db146f1ff2e94a04251cbeab`、Git blob=`d415d54fe6f06e53caee95186dc6a518dfdb38b1`。两者与 root commit 完全一致；该证据来自 pre-R0 任务记录而非更早 Git Commit，此限制保留为剩余风险。
 - 讨论结论：Authority、Git anchor、validator evidence、independent review evidence 四者不得互换。
 
 ## 阶段与成熟度
 
-本切片只建立 Repository ProjectControl 的可执行治理基线。首个提交形成 BootstrapRevision；独立只读审查通过后，后继提交形成 ReadinessRevision 并使 BP00 具备派发资格。两者都不是 Veronica 平台 GateResult 或 BlueprintRevision。
+本切片只建立 Repository ProjectControl 的可执行治理基线。root commit 或受限 `bootstrap_correction` 形成 BootstrapRevision candidate；独立只读审查通过后，后继提交形成 ReadinessRevision 并使 BP00 具备派发资格。更早 candidate 不可消费；任一 candidate 与 ReadinessRevision 都不是 Veronica 平台 GateResult 或 BlueprintRevision。
 
 ## 所有权边界
 
@@ -57,6 +59,8 @@
 - `plans/BP05_KERNEL_WITNESS_EVALUATION_AND_FREEZE.md`
 - `scripts/validate-project-control.sh`
 
+`bootstrap_correction` 只能修改上述路径，必须在 Commit message 和本计划审查记录中绑定前一 candidate、阻塞发现与修正范围；不能改变 Scope 或 Non-goals。
+
 只读但纳入 BootstrapRevision：
 
 - `README.md`
@@ -70,14 +74,14 @@
 - `git diff --cached --check`
 - `git diff --cached --name-status`
 - `git diff --cached` 人工范围与语义检查
-- 首次提交后运行 `bash scripts/validate-project-control.sh revision HEAD`
-- 对 BootstrapRevision 执行独立只读审查，检查范围、残留外部强依赖、递归终止、自引用、成熟度和 Non-goals。
+- candidate 提交后运行 `bash scripts/validate-project-control.sh revision HEAD`
+- 对每个最新 BootstrapRevision candidate 执行独立只读审查，检查范围、残留外部强依赖、递归终止、自引用、成熟度和 Non-goals。
 
 ## 证据
 
 - staged 与 BootstrapRevision 的稳定排序 SHA-256 Manifest。
 - 本地验证命令、退出码和输出摘要。
-- BootstrapRevision Commit。
+- 全部 BootstrapRevision candidate Commit 及其可消费/不可消费结论。
 - 独立只读审查的主体 Commit、审查范围、结论和发现。
 - ReadinessRevision 中记录的仓库所有者、授权范围、授权来源、时间、BootstrapRevision 和审查证据引用。
 
@@ -93,13 +97,19 @@
 
 ## Rollback
 
-BootstrapRevision 形成前，停止并保留可审查的 staged/working diff，不覆盖用户已有 Bootstrap 内容。BootstrapRevision 形成后，任何反转都必须通过新的显式 Git Revision 完成，不重写或删除历史。若独立审查失败，不形成 ReadinessRevision；先修正发现并形成新的 Bootstrap 候选 Revision 后重新审查。
+首个 candidate 形成前，停止并保留可审查的 staged/working diff，不覆盖用户已有 Bootstrap 内容。candidate 形成后，任何反转都必须通过新的显式 Git Revision 完成，不重写或删除历史。若独立审查失败，不形成 ReadinessRevision；在 `bootstrap_correction` 白名单内绑定失败 candidate 与全部阻塞发现，形成新的 candidate 后重新审查。首个 ReadinessRevision 形成后，不得再使用本例外。
 
 ## 剩余风险
 
 - Git-native 治理依赖仓库所有者授权和独立审查纪律，不等于外部合规认证。
 - 本地验证脚本只证明机械规则，不能代替架构语义审查。
+- Pre-PC00 README/REFERENCES 只读基线来自任务记录而非更早 Git Commit，只能由仓库所有者与独立审查共同接受，不能提升为外部审计证明。
 - Kernel、Interaction、并发和数据边界仍需在 Contract 前由后继 Blueprint 切片收敛。
+
+## 审查与更正记录
+
+- `9aeafd9874c04b713125ad2a9edb8807a72b1923`：独立审查 `blocked`。PC00 阻塞发现包括状态事实失真、Dispatch 自引用、Readiness 恢复父链不可实现、缺少 bootstrap correction 路径、ProjectControl Gate 前缀冲突、Manifest 白名单未分域、只读基线证据不足和 readiness 必填记录不完整。
+- 上述审查同时发现 OperationActorRef、ControlAuthority、Credential/Secret Ref、KernelInternalPort、ProviderResolution 首次激活、ApprovalGrant 并发消费及 ROADMAP 权威边界等 Blueprint/Contract 问题；它们不属于 PC00 修改范围，但在进入 Contract 前必须由 BP00-BP02 收敛。
 
 ## 完成记录
 

@@ -32,11 +32,11 @@
 
 | 文件 | SHA-256 |
 |---|---|
-| `AGENTS.md` | `a01e56ed0cd33b9881c00433c5c47aa478565f125d60b53bb2fe8c579fd15de8` |
+| `AGENTS.md` | `185063eae9d821a5af03817fa12a695f62686d2136789b55e96ad30c8bef5e9d` |
 | `README.md` | `1f9b38fb5f84a5e59436239a1e77cd5332d1bec7de17177c17267c641c9bf3b1` |
-| `TERMINOLOGY.md` | `dc91cf1340d764c18391d71e9086023f7df3e9c7813547c8b2f9511b1158fb45` |
-| `ROADMAP.md` | `4fc26e032cb7e1e7ba9ea005b4a03e30b535d9d03feb55bb8aa55b1cdd32c6ac` |
-| `STATUS.md` | `4994a45dcd63d2390b1175232f25ab82369f00e58caa91608720a5a06f2e5ae1` |
+| `TERMINOLOGY.md` | `d65b719a0b26cdd11ac8245bcb6f60b972091483fe1436c4779b0f8279cf2405` |
+| `ROADMAP.md` | `38bc58b51fc95704e193c2c8b27eb9af45e26c3ba4e04a72bb4dfdad67cbbf8e` |
+| `STATUS.md` | `86f3b8be24d908f74b7320525aac14a7c01c0ae504d281d8cde94bfb141f6627` |
 | `REFERENCES.md` | `01fb330f0519eaf0dc7ef36c332100d10f98f0d9db146f1ff2e94a04251cbeab` |
 
 ## 阶段与成熟度
@@ -62,7 +62,7 @@
 
 ## 证据
 
-`readiness_control`、`dispatch_control` 和 `delivery_write` 不得修改本节。形成 DeliveryRevision 后，由 `control_closeout` 将 ProjectSliceAcceptanceGate 的 ProjectControlGateDefinitionRevision、passed ProjectControlGateResult、有效 ProjectControlEvidenceBundle 与 ProjectControlEvidenceManifest 组成单成员 ProjectControlGateBindingSetRevision，绑定 DispatchRevision、DeliveryRevision、ProjectControlEvidenceSubjectRevision、ProjectControlValidationEvidence、ProjectControlIndependentReviewEvidence、ProjectControlOwnerAuthorization、最终路径并集、偏差和剩余风险，才可在 AcceptanceRevision 中将状态写为 `accepted` 并允许后继切片消费；ProjectControlGateResult 非 passed、集合不穷尽、审查存在阻塞发现或缺少授权时进入 `exception_control`。
+`readiness_control`、`dispatch_control` 和 `delivery_write` 不得修改本节。形成 DeliveryRevision 后，由 `control_closeout` 将 ProjectControlSliceAcceptanceGate 的 ProjectControlGateDefinitionRevision、passed ProjectControlGateResult、有效 ProjectControlEvidenceBundle 与 ProjectControlEvidenceManifest 组成单成员 ProjectControlGateBindingSetRevision，绑定 DispatchRevision、DeliveryRevision、ProjectControlEvidenceSubjectRevision、ProjectControlValidationEvidence、ProjectControlIndependentReviewEvidence、ProjectControlOwnerAuthorization、最终路径并集、偏差和剩余风险，才可在 AcceptanceRevision 中将状态写为 `accepted` 并允许后继切片消费；ProjectControlGateResult 非 passed、集合不穷尽、审查存在阻塞发现或缺少授权时进入 `exception_control`。
 
 ## 停止条件
 

@@ -51,6 +51,8 @@ if test "$mode" = staged
 then
   git diff --cached --check
   test -z "$(git ls-files --unmerged)"
+  test -z "$(git diff --name-only)"
+  test -z "$(git ls-files --others --exclude-standard)"
 
   for required_path in "${required_paths[@]}"
   do

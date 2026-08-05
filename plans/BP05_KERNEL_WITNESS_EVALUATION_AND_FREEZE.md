@@ -2,7 +2,7 @@
 
 ## 目标
 
-聚合 BP00-BP04，形成可指导 Contract 的 Kernel v1 Blueprint Candidate、Witness Matrix 和 ProjectArchitectureAcceptanceGate。
+聚合 BP00-BP04，形成可指导 Contract 的 Kernel v1 Blueprint Candidate、Witness Matrix 和 ProjectControlArchitectureAcceptanceGate。
 
 ## Scope
 
@@ -13,7 +13,7 @@
 - 将第二 BusinessApplication 及其独立 ClientApplication/Tenant/Principal、Principal 私有 Skill 与租户自带 MCP Server 纳入作用域见证；显式拒绝交叉 Intent/Grant 发行者和跨谱系输入。验证 CapabilityExposurePolicyBindingSetRevision、ModuleInstallationRequest/Decision、ModuleEnablementRequest/Decision、ProviderConfigurationRevision 与 ProviderConfigurationLifecycleDecision、ProviderBindingActivationRequest/Decision、SkillInstallationRequest/Decision、SkillActivationRequest/Decision、ExecutionCapabilityResolutionDecision 和 ExecutionCapabilitySetRevision 不会跨 CapabilityScopeRef 泄漏，并验证所有安装、启用与激活 Request/Decision 沿用同一 OperationActorRef、最终授权、幂等和 CAS，全部作用域只可沿同谱系收缩。
 - 定义故障注入、升级/并存/回滚、Tenant 隔离、Credential、数据删除，以及 WorkerLeaseLifecycleDecision、ProviderLeaseLifecycleDecision、RuntimeResourceLifecycleDecision 和由 ReconciliationRecord 提供证据的资源回收矩阵；覆盖 Inbox `reserved` 崩溃窗口、Outbox 响应丢失、平台技术操作 unknown Outcome 和配置撤销传播。
 - 定义 Evaluation Fixture、Evaluator、模型、Prompt、AgentRuntime、ProviderBindingRevision、EvaluationProfile、环境、重复次数、随机性、方差、漂移和阈值治理。
-- 通过 ProjectArchitectureAcceptanceGate 聚合验证，确认所有未决问题已关闭或明确阻塞 Contract；该 ProjectControl 结果只允许规划 CT00，不是 Veronica GateResult。Kernel Freeze 后的 ModuleAdmissionDecision 必须由绑定同一 formal ModuleAdmissionAuthorityRef 的全新安装、启用、配置 active 与激活链消费，ProductionReadinessProfile 通过 FormalProviderActivationSetRevision 证明当前运行资格，测试 authority 记录不能复用且 ProductionApprovalDecision 前不得承载生产流量。
+- 通过 ProjectControlArchitectureAcceptanceGate 聚合验证，确认所有未决问题已关闭或明确阻塞 Contract；该 ProjectControl 结果只允许规划 CT00，不是 Veronica GateResult。Kernel Freeze 后的 ModuleAdmissionDecision 必须由绑定同一 formal ModuleAdmissionAuthorityRef 的全新安装、启用、配置 active 与激活链消费，ProductionReadinessProfile 通过 FormalProviderActivationSetRevision 证明当前运行资格，测试 authority 记录不能复用且 ProductionApprovalDecision 前不得承载生产流量。
 
 ## Non-goals
 
@@ -59,7 +59,7 @@
 
 ## 证据
 
-形成 DeliveryRevision 后，由 `control_closeout` 将 ProjectSliceAcceptanceGate 与 ProjectArchitectureAcceptanceGate 各自的 ProjectControlGateDefinitionRevision、passed ProjectControlGateResult、有效 ProjectControlEvidenceBundle 和 ProjectControlEvidenceManifest 组成同一个 ProjectControlGateBindingSetRevision；该集合绑定计划 required ProjectControl GateDefinition 集合 Digest、DispatchRevision、DeliveryRevision、ProjectControlEvidenceSubjectRevision、ProjectControlValidationEvidence、ProjectControlIndependentReviewEvidence 与 ProjectControlOwnerAuthorization，并附跨文档追溯矩阵、Witness Matrix、偏差和剩余风险。只有集合恰好包含两个 required ProjectControl Gate、成员均为 passed、独立审查无阻塞发现且仓库所有者明确授权，才在 AcceptanceRevision 中写入 `accepted` 并允许规划 CT00；否则进入 `exception_control`。
+形成 DeliveryRevision 后，由 `control_closeout` 将 ProjectControlSliceAcceptanceGate 与 ProjectControlArchitectureAcceptanceGate 各自的 ProjectControlGateDefinitionRevision、passed ProjectControlGateResult、有效 ProjectControlEvidenceBundle 和 ProjectControlEvidenceManifest 组成同一个 ProjectControlGateBindingSetRevision；该集合绑定计划 required ProjectControl GateDefinition 集合 Digest、DispatchRevision、DeliveryRevision、ProjectControlEvidenceSubjectRevision、ProjectControlValidationEvidence、ProjectControlIndependentReviewEvidence 与 ProjectControlOwnerAuthorization，并附跨文档追溯矩阵、Witness Matrix、偏差和剩余风险。只有集合恰好包含两个 required ProjectControl Gate、成员均为 passed、独立审查无阻塞发现且仓库所有者明确授权，才在 AcceptanceRevision 中写入 `accepted` 并允许规划 CT00；否则进入 `exception_control`。
 
 ## 停止条件
 

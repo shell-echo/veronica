@@ -417,7 +417,7 @@ BP02 Blueprint 必须为五类 CapabilityPort 的每项操作定义路由：形�
 | `EvidenceBundle` | 支撑 GateResult 的语义无序、不可变证据集合；具有稳定 Bundle 身份、按 Contract 规范排序的成员身份与 Digest，以及集合 Digest。 |
 | `EvidenceManifest` | 绑定 GateDefinitionRevision、EvidenceInputRefSetRevision、GateSubjectRef、精确 EvidenceBundle 身份、成员 Digest 清单、Bundle Digest 和结果 Digest 的清单；typed Profile、Suite、Dataset、Environment 与其他 Gate 输入均通过 EvidenceInputRef 表达并由拥有目标类型的后继 Contract 切片验证解析，CT00 不导入其 Schema。成员按 Contract 稳定键规范排序，不适用字段必须省略。 |
 
-Manifest 必须限定为 `ContractManifest`、`ModuleManifest`、`WorkOrderExecutionManifest` 或 `EvidenceManifest`。
+在 `veronica_contract` authority domain 中，Manifest 必须限定为 `ContractManifest`、`ModuleManifest`、`WorkOrderExecutionManifest` 或 `EvidenceManifest`；Repository ProjectControl 的 `ProjectControlEvidenceManifest` 属于独立 authority domain，不进入该平台白名单。
 
 Profile 必须限定为 `ConformanceProfile`（包括其 `RuntimeCoordinationConformanceProfile` 子 Profile）、`ProviderStateMigrationProfileRevision`、`DeploymentProfile`、`TrustProfile`、`IsolationProfile`、`ReliabilityProfile`、`SecurityProfile`、`EvolutionProfile`、`EvaluationProfile` 或 `ProductionReadinessProfile`。Workspace 共享与合并使用 `WorkspaceSharingPolicy` 和 `WorkspaceMergePolicy`，不使用裸 Profile。
 
@@ -432,8 +432,8 @@ Repository ProjectControl 使用以下独立术语，全部固定 `authority_dom
 | 术语 | 最低语义 |
 |---|---|
 | `RepositoryArtifactRef` | ProjectControl 对精确 Commit、仓库相对路径、内容 Digest、Artifact kind 与可选父 Revision 的只读引用；不能由路径别名或工作树内容替代已绑定 Commit。 |
-| `ProjectSliceAcceptanceGate` | 验证一个已索引仓库切片的范围、权威输入、交付物、验证结果、停止条件和剩余风险；只关闭该切片，不形成平台成熟度。 |
-| `ProjectArchitectureAcceptanceGate` | 聚合 BP00-BP05 ProjectControl 关闭结果，验证 Blueprint 候选的事实所有权、边界、决策和 Contract 输入是否完整；其 passed 结果只允许规划 CT00，不是 Veronica Contract GateResult。 |
+| `ProjectControlSliceAcceptanceGate` | 验证一个已索引仓库切片的范围、权威输入、交付物、验证结果、停止条件和剩余风险；只关闭该切片，不形成平台成熟度。 |
+| `ProjectControlArchitectureAcceptanceGate` | 聚合 BP00-BP05 ProjectControl 关闭结果，验证 Blueprint 候选的事实所有权、边界、决策和 Contract 输入是否完整；其 passed 结果只允许规划 CT00，不是 Veronica Contract GateResult。 |
 | `ProjectControlGateDefinitionRevision` | ProjectControl Gate 标准、RepositoryArtifactRef 输入、验证命令和判定规则的不可变版本。 |
 | `ProjectControlGateResult` | ProjectControl Gate 对锁定 Repository Artifact 的 `passed`、`failed` 或 `blocked` 结果；不得转换为无前缀 GateResult。 |
 | `ProjectControlEvidenceSubjectRevision` | 被 ProjectControlGateResult 验证的 Git-anchored BootstrapRevision、DeliveryRevision 或其他列明 Repository Artifact 主体。 |
@@ -449,8 +449,8 @@ Repository ProjectControl 使用以下独立术语，全部固定 `authority_dom
 | 术语 | 最低语义 |
 |---|---|
 | `ReadinessRevision` | 包含已补齐计划、全部权威输入、上游 BootstrapRevision 或 AcceptanceRevision、ProjectControlValidationEvidence、ProjectControlIndependentReviewEvidence、ProjectControlOwnerAuthorization 和 `ready` 状态的干净 Revision。它终止启动或上游消费确认链，由所在 Git Commit 锚定且不记录自身 Commit SHA。 |
-| `DispatchRevision` | 派发时包含计划和全部权威输入的干净 Revision。 |
-| `BootstrapRevision` | 首次建立仓库根文档和计划、但尚不能派发实施切片的初始 Revision。 |
+| `DispatchRevision` | 派发时包含计划、全部权威输入、派发主体、范围和时间的干净 Revision；由所在 Git Commit 锚定，不记录或引用自身 Commit SHA。 |
+| `BootstrapRevision` | 首个 ReadinessRevision 前建立仓库根文档、计划和治理规则的干净 candidate Revision；root commit 或绑定前一 candidate 与阻塞发现的 `bootstrap_correction` Commit 都可形成 candidate。更早 candidate 保留为不可消费历史，只有被首个 ReadinessRevision 精确绑定的最新 candidate 成为启动基线。任何 candidate 都不记录自身 Commit SHA。 |
 | `BlueprintRevision` | Blueprint 权威文档的不可变版本。 |
 | `DeliveryRevision` | 实现或文档交付物冻结后的 Revision。 |
 | `FailureSubjectRevision` | `delivery_write` 命中停止条件时，在原 delivery 白名单内冻结部分结果的不可变审查主体；不表示交付完成，不能作为 passed ProjectControlGateResult、AcceptanceRevision 或下游输入。 |
@@ -458,7 +458,7 @@ Repository ProjectControl 使用以下独立术语，全部固定 `authority_dom
 | `AcceptanceRevision` | `control_closeout` 在 DeliveryRevision 经过机械验证和独立只读审查后，写入完整 ProjectControlGateBindingSetRevision、ProjectControlValidationEvidence、ProjectControlIndependentReviewEvidence、ProjectControlOwnerAuthorization、风险和 `accepted` 状态的 Revision；不得用单个 Gate 结果代替计划要求的完整集合。它终止普通切片治理链并可被下游消费，由所在 Git Commit 锚定且不记录自身 Commit SHA。 |
 | `CorrectionRevision` | `exception_control` 在输入失效、停止条件、恢复、替代、提交后机械验证失败或已记录审查证据失效后形成的不可变更正记录；它引用被纠正 Revision、原因、诊断证据、恢复条件和新状态，不改写既有 Revision。 |
 
-`readiness_control` 只能补齐当前计划的上游 BootstrapRevision 或 AcceptanceRevision、Digest、ProjectControlValidationEvidence、ProjectControlIndependentReviewEvidence、ProjectControlOwnerAuthorization、`ready` 状态，以及 `plans/README.md` 和计划明确列明的 `STATUS.md` 字段，提交后形成 ReadinessRevision。ReadinessRevision 经 `dispatch_control` 仅更新当前计划、`plans/README.md` 的派发状态和计划明确列明的 `STATUS.md` 当前状态字段后形成 DispatchRevision；DispatchRevision 必须是 DeliveryRevision 或 FailureSubjectRevision 的祖先。DeliveryRevision 形成后先执行机械验证和独立只读审查；只有全部 required ProjectControl Gate passed、Evidence 完整、审查无阻塞发现且仓库所有者明确授权，`control_closeout` 才能形成 AcceptanceRevision。AcceptanceRevision 必须是 DeliveryRevision 的后继，二者之间只能修改 `control_closeout` 白名单，并在提交时包含 `accepted` 状态；它形成后即可被下游消费，不要求后继 consumption decision、Ledger 或递归审计。FailureSubjectRevision 形成后只能进入 `exception_control` 并由 CorrectionRevision 标记为 `blocked`，不能进入 `control_closeout` 或直接成为新 ReadinessRevision 的输入。任何 Revision 都不能写入自身 Commit ID。
+首个 ReadinessRevision 形成前，`bootstrap_correction` 只能由 PC00 在独立审查阻塞后执行，并只能修改 PC00 白名单内的治理文件；它绑定前一 BootstrapRevision candidate、全部阻塞发现和修正范围后形成新的 candidate，不创建常规任务状态或平台事实。`readiness_control` 只能补齐当前计划的上游 BootstrapRevision 或 AcceptanceRevision、Digest、ProjectControlValidationEvidence、ProjectControlIndependentReviewEvidence、ProjectControlOwnerAuthorization、`ready` 状态，以及 `plans/README.md` 和计划明确列明的 `STATUS.md` 字段，提交后形成 ReadinessRevision。其直接父提交必须是从所绑定上游沿允许的 CorrectionRevision 或 bootstrap correction 链得到的最新干净控制 Revision；所绑定上游必须是该父提交的祖先，不要求在发生更正后改写历史。ReadinessRevision 经 `dispatch_control` 仅更新当前计划、`plans/README.md` 的派发状态和计划明确列明的 `STATUS.md` 当前状态字段后形成 DispatchRevision；DispatchRevision 由其所在 Commit 锚定，不能记录自身 SHA，并且必须是 DeliveryRevision 或 FailureSubjectRevision 的祖先。DeliveryRevision 形成后先执行机械验证和独立只读审查；只有全部 required ProjectControl Gate passed、Evidence 完整、审查无阻塞发现且仓库所有者明确授权，`control_closeout` 才能形成 AcceptanceRevision。AcceptanceRevision 必须是 DeliveryRevision 的后继，二者之间只能修改 `control_closeout` 白名单，并在提交时包含 `accepted` 状态；它形成后即可被下游消费，不要求后继 consumption decision、Ledger 或递归审计。FailureSubjectRevision 形成后只能进入 `exception_control` 并由 CorrectionRevision 标记为 `blocked`，不能进入 `control_closeout` 或直接成为新 ReadinessRevision 的输入。任何 Revision 都不能写入自身 Commit ID。
 
 计划状态 `accepted` 表示 AcceptanceRevision 已关闭该切片并允许下游消费，但不代表 Blueprint 冻结、Contract 通过、平台成熟或生产批准。正常执行阶段依次为 `readiness_control`、`dispatch_control`、`delivery_write` 和 `control_closeout`；`exception_control` 只处理失效、阻塞、恢复、替代和证据更正，`rollback_write` 只处理已记录异常的可恢复反转，两者都不属于正常交付路径。
 

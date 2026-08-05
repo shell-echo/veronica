@@ -2,9 +2,9 @@
 
 只有本索引中的任务可以修改 Blueprint、Contract、Application 或 `modules/`。同一所有权边界只允许一个写任务；只读研究可以并行，但不能修改交付物或权威输入。
 
-## Pre-R0 治理解锁
+## Bootstrap 治理解锁
 
-首个 BootstrapRevision 形成前，只有仓库所有者明确授权的 [PC00 Git-native Repository ProjectControl 启动解锁](PC00_GIT_NATIVE_PROJECT_CONTROL_BOOTSTRAP.md) 可以修改根治理规则。该一次性例外只建立可执行的 Repository ProjectControl trust root，不属于常规任务状态，也不能形成任何 Veronica 平台成熟度声明。BootstrapRevision 形成后，所有任务恢复使用下述 Git-native 状态与 Revision 生命周期。
+首个 ReadinessRevision 形成前，只有仓库所有者明确授权的 [PC00 Git-native Repository ProjectControl 启动解锁](PC00_GIT_NATIVE_PROJECT_CONTROL_BOOTSTRAP.md) 可以修改根治理规则。root commit 形成首个 BootstrapRevision candidate；独立审查阻塞时，PC00 可在同一白名单内执行 `bootstrap_correction`，绑定前一 candidate、阻塞发现和修正范围后形成新的 candidate。更早 candidate 永久保持不可消费；只有最新 candidate 通过机械验证与独立审查后才能由首个 ReadinessRevision 绑定。该例外不属于常规任务状态，也不能形成任何 Veronica 平台成熟度声明，并在首个 ReadinessRevision 形成后永久终止。
 
 ## 状态规则
 
@@ -19,8 +19,8 @@
 
 | 起点 | 终点 | 控制阶段 | 必须记录 |
 |---|---|---|---|
-| `planned` | `ready` | `readiness_control` | 全部权威绑定、Digest、路径白名单和验证命令 |
-| `ready` | `in_progress` | `dispatch_control` | ReadinessRevision 与 DispatchRevision 引用 |
+| `planned` | `ready` | `readiness_control` | 上游 Revision、全部权威绑定与 Digest、路径白名单、验证命令、ProjectControlValidationEvidence、ProjectControlIndependentReviewEvidence 和 ProjectControlOwnerAuthorization |
+| `ready` | `in_progress` | `dispatch_control` | ReadinessRevision、派发主体、范围和时间；DispatchRevision 由当前 Commit 锚定且不记录自身 SHA |
 | `ready` 或 `in_progress` | `planned` | `exception_control` | delivery 路径无修改；失效输入、原 Revision、退回原因和 CorrectionRevision；之后必须重新执行 `readiness_control` |
 | `ready` 或 `in_progress` | `blocked` | `exception_control` | 命中的停止条件、最新不可变主体、诊断证据、恢复条件和 CorrectionRevision；delivery 路径有修改时先形成 FailureSubjectRevision；ProjectControl Gate 已运行时记录其 ProjectControlGateResult、ProjectControlEvidenceBundle 和 ProjectControlEvidenceManifest，适用平台 Gate 另以无前缀类型记录 |
 | `blocked` | `planned` | `exception_control` | 已满足的恢复条件、新上游 Revision 或 Architecture Decision Record，以及记录恢复的 CorrectionRevision；不得以未回滚的 FailureSubjectRevision 为新 Readiness 输入 |
@@ -61,11 +61,11 @@ test -z "$untracked_check_output"
 } | LC_ALL=C sort -u
 ```
 
-任务还必须按计划执行语义验证，并确认禁止目录和只读权威输入无变更。`readiness_control` 提交后确认其唯一父提交为绑定的上游 BootstrapRevision 或 AcceptanceRevision，并形成由 Git Commit 锚定的 ReadinessRevision；`dispatch_control` 提交后确认其唯一父提交为 ReadinessRevision，再形成 DispatchRevision；`delivery_write` 和 `control_closeout` 均以该 DispatchRevision 重新运行范围检查。`delivery_write` 中途停止且交付路径有修改时，先在 delivery 白名单内形成 FailureSubjectRevision；该 Revision 不能进入 `control_closeout`。`exception_control` 提交后确认其唯一父提交为进入异常控制前的最新干净 Revision 并形成 CorrectionRevision；`rollback_write` 提交后形成 RollbackRevision，再由新的 `exception_control` 记录回滚结果。DeliveryRevision 形成后必须运行确定性机械验证和独立只读审查；AcceptanceRevision 在提交时写入 `accepted`，并绑定完整 ProjectControlGateBindingSetRevision、ProjectControlValidationEvidence、ProjectControlIndependentReviewEvidence、ProjectControlOwnerAuthorization 和剩余风险。AcceptanceRevision 是终止控制记录并可被下游直接消费，不要求后继 consumption decision、Ledger 或递归审计。已被下游消费的 AcceptanceRevision 只能由新的已索引回滚切片处理。
+任务还必须按计划执行语义验证，并确认禁止目录和只读权威输入无变更。`readiness_control` 提交前确认所绑定的 BootstrapRevision candidate 或 AcceptanceRevision 是当前父提交的祖先，且当前父提交是沿允许的 `bootstrap_correction` 或 CorrectionRevision 链得到的最新干净控制 Revision；提交后形成由 Git Commit 锚定的 ReadinessRevision，不要求更正后改写历史。`dispatch_control` 提交后确认其唯一父提交为 ReadinessRevision，再形成由当前 Commit 锚定且不记录自身 SHA 的 DispatchRevision；`delivery_write` 和 `control_closeout` 均以该 DispatchRevision 重新运行范围检查。`delivery_write` 中途停止且交付路径有修改时，先在 delivery 白名单内形成 FailureSubjectRevision；该 Revision 不能进入 `control_closeout`。`exception_control` 提交后确认其唯一父提交为进入异常控制前的最新干净 Revision 并形成 CorrectionRevision；`rollback_write` 提交后形成 RollbackRevision，再由新的 `exception_control` 记录回滚结果。DeliveryRevision 形成后必须运行确定性机械验证和独立只读审查；AcceptanceRevision 在提交时写入 `accepted`，并绑定完整 ProjectControlGateBindingSetRevision、ProjectControlValidationEvidence、ProjectControlIndependentReviewEvidence、ProjectControlOwnerAuthorization 和剩余风险。AcceptanceRevision 是终止控制记录并可被下游直接消费，不要求后继 consumption decision、Ledger 或递归审计。已被下游消费的 AcceptanceRevision 只能由新的已索引回滚切片处理。
 
 ## Blueprint 基线切片
 
-首个 BootstrapRevision 包含 `AGENTS.md`、根文档、当前计划和本地校验器，但不能记录自身 Commit SHA。首次提交后，对该精确 Commit 运行机械验证和独立只读审查；`readiness_control` 记录 BootstrapRevision、稳定文件 Manifest、校验器 Digest、ProjectControlValidationEvidence、ProjectControlIndependentReviewEvidence 和 ProjectControlOwnerAuthorization，同步更新 `STATUS.md` 与任务状态后形成 ReadinessRevision。`dispatch_control` 再形成 DispatchRevision。后继切片在上游 AcceptanceRevision 已形成并可消费后补齐精确 Revision 与 Digest。
+BootstrapRevision candidate 包含 `AGENTS.md`、根文档、当前计划和本地校验器，但不能记录自身 Commit SHA。root commit 或受限 `bootstrap_correction` 形成 candidate 后，对该精确 Commit 运行机械验证和独立只读审查；`readiness_control` 只选择最新且无阻塞发现的 candidate，记录其精确 Commit、稳定文件 Manifest、校验器 Digest、ProjectControlValidationEvidence、ProjectControlIndependentReviewEvidence 和 ProjectControlOwnerAuthorization，同步更新 `STATUS.md` 与任务状态后形成 ReadinessRevision。`dispatch_control` 再形成 DispatchRevision。后继切片在上游 AcceptanceRevision 已形成并可消费后补齐精确 Revision 与 Digest。
 
 | ID | 阶段 | 状态 | `delivery_write` 边界 | 计划 | 依赖 |
 |---|---|---|---|---|---|

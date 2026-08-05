@@ -2,7 +2,7 @@
 
 ## 状态
 
-`planned`。PC02 架构计划加固和独立审查尚未关闭，旧 BP00 readiness 前提已失效；Blueprint 尚未开始。
+`ready`。PC01 与 PC02 均为 `accepted`，本计划已精确绑定 PC02 closeout Git Commit `e707ebc3177427dcee4c6b11b9a681eff0ca802e`，输入、范围和验证命令可执行；Blueprint 尚未开始，只有用户明确派发后才能进入 `in_progress`。
 
 ## 目标
 
@@ -35,9 +35,9 @@
 
 - 根文档：`AGENTS.md`、`README.md`、`TERMINOLOGY.md`、`ROADMAP.md`、`STATUS.md`、`REFERENCES.md`。
 - PC01 已完成且保持 `accepted`；当前规则不依赖仓库专用校验脚本。
-- PC02 必须先经独立审查无阻塞结论并标记为 `accepted`。Repository ProjectControl 基线 Git Commit：`PENDING_PC02_CLOSEOUT_GIT_COMMIT`；该占位符存在时 BP00 保持 `planned`。
+- PC02 已经普通独立审查确认无阻塞并标记为 `accepted`。Repository ProjectControl 基线 Git Commit：`e707ebc3177427dcee4c6b11b9a681eff0ca802e`；该 Commit 是本 readiness 记录的精确父基线，只锚定仓库计划治理，不形成 Blueprint 或 Contract authority。
 - BP00 是首个 Blueprint 切片，不消费此前不存在的 BlueprintRevision。其交付必须首次形成精确 BlueprintRevision identity + canonical Digest，并为实际作出的架构决定形成精确 ADR Decision Revision + canonical Digest；Git Commit 只锚定仓库交付，不替代两类架构身份。
-- 当前计划、`plans/README.md` 和根文档必须位于同一个干净 HEAD；路径白名单和验证命令必须在后继独立 readiness Commit 中以 PC02 closeout Commit 为基线重新确认。进入实际 Blueprint 修改前仍需记录执行主体和开始时间。
+- 当前计划、`plans/README.md` 和根文档在 PC02 closeout 父基线 `e707ebc3177427dcee4c6b11b9a681eff0ca802e` 上一致；本独立 readiness 记录重新确认路径白名单和验证命令。进入实际 Blueprint 修改前仍需由用户明确派发，并记录执行主体、开始时间及未漂移的 readiness 基线。
 - PC00、BootstrapRevision candidate 和 ReadinessRevision `35f243fab01fb25120e62d08102987ee16398290` 仅为历史证据；其 validator、Manifest 与 ProjectControl Evidence 不作为当前派发条件。
 
 ## 阶段与成熟度

@@ -11,7 +11,7 @@
 | ID | 状态 | 目标 | 计划 |
 |---|---|---|---|
 | `PC01` | `accepted` | 已删除仓库专用校验脚本，并以标准 Git 检查、相关验证和按风险审查替代旧流程 | [简化 Repository ProjectControl](PC01_SIMPLIFY_REPOSITORY_PROJECT_CONTROL.md) |
-| `PC02` | `accepted` | 第四版 Git 交付候选 `7ad7a0b22c7d8e956c66d25237e504c41abbb25b` 验证通过，普通独立审查结论为 blocker=`0`、major=`0`、minor=`0`；ROADMAP finding 与 4 类 producer/事务问题仍留给责任 BP | [加固架构切片计划](PC02_HARDEN_ARCHITECTURE_PLANS.md) |
+| `PC02` | `accepted` | closeout Git Commit `e707ebc3177427dcee4c6b11b9a681eff0ca802e` 记录第四版候选 `7ad7a0b22c7d8e956c66d25237e504c41abbb25b` 的验证和 blocker=`0`、major=`0`、minor=`0` 普通独立审查；ROADMAP finding 与 4 类 producer/事务问题仍留给责任 BP | [加固架构切片计划](PC02_HARDEN_ARCHITECTURE_PLANS.md) |
 
 ## 状态规则
 
@@ -62,7 +62,7 @@ BP00-BP05 依次形成 Blueprint Candidate。Repository ProjectControl 调度只
 
 | ID | 阶段 | 状态 | 交付边界 | 计划 | 依赖 |
 |---|---|---|---|---|---|
-| `BP00` | Blueprint Candidate | `planned` | 项目权威与稳定内核基线 | [项目权威与稳定内核基线](BP00_MINIMUM_ARCHITECTURE_BASELINE.md) | PC01=`accepted`；PC02=`accepted`；后继独立 readiness Commit 尚未精确绑定 PC02 closeout Git Commit，Blueprint 未开始 |
+| `BP00` | Blueprint Candidate | `ready` | 项目权威与稳定内核基线 | [项目权威与稳定内核基线](BP00_MINIMUM_ARCHITECTURE_BASELINE.md) | PC01=`accepted`；PC02=`accepted`；精确 PC02 closeout Git Commit `e707ebc3177427dcee4c6b11b9a681eff0ca802e`；Blueprint 未开始，等待用户明确派发 |
 | `BP01` | Blueprint Candidate | `planned` | Agent 执行、Context、Workspace、多 Agent | [Agent 执行与多 Agent](BP01_AGENT_EXECUTION_CONTEXT_AND_MULTI_AGENT.md) | BP00=`accepted`；精确 BP00 Git 交付 Commit；精确 BP00 BlueprintRevision identity + canonical Digest；适用 ADR Decision Revision + canonical Digest |
 | `BP02` | Blueprint Candidate | `planned` | Extension、Provider、Module、Model | [扩展与 Provider 模型](BP02_EXTENSION_PROVIDER_MODULE_AND_MODEL.md) | BP01=`accepted`；精确 BP01 Git 交付 Commit；精确累计 BlueprintRevision identity + canonical Digest；适用 ADR Decision Revision + canonical Digest |
 | `BP03` | Blueprint Candidate | `planned` | Business、安全、多租户、数据治理 | [安全与数据治理](BP03_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md) | BP02=`accepted`；精确 BP02 Git 交付 Commit；精确累计 BlueprintRevision identity + canonical Digest；适用 ADR Decision Revision + canonical Digest |

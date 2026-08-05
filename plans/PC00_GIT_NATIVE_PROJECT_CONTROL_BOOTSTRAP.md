@@ -114,4 +114,8 @@
 
 ## 完成记录
 
-由形成 ReadinessRevision 的控制提交填写 BootstrapRevision、validator Digest、Manifest Digest、独立审查引用、仓库所有者授权记录和最终状态；本 BootstrapRevision 不记录自身 Commit SHA。
+- 所选 BootstrapRevision candidate：Commit `fd4cf121cd44b0a4ac0cfda7d2c05c90a2734666`，tree `b290fc6427fc9736f22b67dd1453d505efecc7a9`；更早 candidates 保持不可消费。
+- ProjectControlValidationEvidence：`authority_domain=repository_project_control`；`bash scripts/validate-project-control.sh revision fd4cf121cd44b0a4ac0cfda7d2c05c90a2734666` 于 `2026-08-05T16:28:56+08:00` exit `0`；validator SHA-256=`bd91a6e6bbccae613ed6b55f6812352ebdf51df4b978eb7e152c73ca15cbde82`；稳定文件 Manifest SHA-256=`fac66e22bdda691300931d0ab9ba7fd752cf2af35938082f0e5dd89fad973497`；输出 SHA-256=`97aec83db0372bd073a6a08d61c5eda0e535ff5abbb0ac113e0b767117c36368`。
+- ProjectControlIndependentReviewEvidence：独立只读 Codex 任务 `/root/governance_terms` 对所选 candidate 及同一 Manifest 完成 PC00-01 至 PC00-10、Revision 终止性、自引用、路径、authority domain、成熟度与 Evidence 复审；完成时间 `2026-08-05T16:31:13+08:00`；结论 `passed`，无 PC00 阻塞发现。延后的 Blueprint/Contract 问题仍未关闭。
+- ProjectControlOwnerAuthorization：当前 Codex 任务中的仓库所有者授权直接在 `main` 创建必要本地提交，完成 PC00 并使 BP00 进入 `ready`；来源为用户消息“直接在main分支修改即可”、提交授权及本轮“可以”，授权日期 `2026-08-05`，记录时间 `2026-08-05T16:31:13+08:00`；不包含 push、PR、部署、生产写入或外部发布。
+- 最终状态：本记录所在 Commit 自然锚定 ReadinessRevision，不记录自身 SHA；PC00 Bootstrap 例外终止，BP00=`ready`，DispatchRevision 尚未形成。该结果只提供仓库派发资格，不形成 BlueprintRevision、Contract GateResult、Kernel Freeze 或生产成熟度。

@@ -30,6 +30,8 @@
 - ProjectControlOwnerAuthorization 必须记录仓库所有者、BP00 就绪范围、授权来源和时间。缺少任一证据、授权、Digest 或精确所选 BootstrapRevision candidate 时，本任务保持 `planned`，不得派发。
 - `readiness_control` 同步更新本计划、`plans/README.md`、`STATUS.md` 与 PC00 完成记录后形成 ReadinessRevision；`dispatch_control` 再形成 DispatchRevision。任一 Revision 都不得记录自身 Commit SHA。
 
+以下根文档 Digest 绑定所选 BootstrapRevision candidate `fd4cf121cd44b0a4ac0cfda7d2c05c90a2734666`：
+
 | 文件 | SHA-256 |
 |---|---|
 | `AGENTS.md` | `185063eae9d821a5af03817fa12a695f62686d2136789b55e96ad30c8bef5e9d` |
@@ -38,6 +40,16 @@
 | `ROADMAP.md` | `38bc58b51fc95704e193c2c8b27eb9af45e26c3ba4e04a72bb4dfdad67cbbf8e` |
 | `STATUS.md` | `c8e151fd80823f5dbe32dea3ad079911eab57263f106ce1f192f4e303dee7ffd` |
 | `REFERENCES.md` | `01fb330f0519eaf0dc7ef36c332100d10f98f0d9db146f1ff2e94a04251cbeab` |
+
+### Readiness control 记录
+
+| 记录 | 绑定 |
+|---|---|
+| 所选 BootstrapRevision candidate | Commit `fd4cf121cd44b0a4ac0cfda7d2c05c90a2734666`；tree `b290fc6427fc9736f22b67dd1453d505efecc7a9`；parent `65f60f4df05c1567ac31f6b909afd3fd64e1d45c`。更早 candidates `9aeafd9874c04b713125ad2a9edb8807a72b1923` 与 `65f60f4df05c1567ac31f6b909afd3fd64e1d45c` 保留为不可消费历史。 |
+| ProjectControlValidationEvidence | `authority_domain=repository_project_control`；主体为所选 candidate；命令 `bash scripts/validate-project-control.sh revision fd4cf121cd44b0a4ac0cfda7d2c05c90a2734666`；记录时间 `2026-08-05T16:28:56+08:00`；exit `0`；validator SHA-256 `bd91a6e6bbccae613ed6b55f6812352ebdf51df4b978eb7e152c73ca15cbde82`；稳定文件 Manifest SHA-256 `fac66e22bdda691300931d0ab9ba7fd752cf2af35938082f0e5dd89fad973497`；输出 SHA-256 `97aec83db0372bd073a6a08d61c5eda0e535ff5abbb0ac113e0b767117c36368`。 |
+| ProjectControlIndependentReviewEvidence | `authority_domain=repository_project_control`；审查者为独立只读 Codex 任务 `/root/governance_terms`；计划 `PC00`；主体为所选 candidate 及同一 Manifest；范围覆盖 PC00-01 至 PC00-10、Revision 终止性、自引用、路径、authority domain、成熟度和 Evidence；完成时间 `2026-08-05T16:31:13+08:00`；结论 `passed`，PC00 阻塞发现为空。延后的 Blueprint/Contract 问题不由本结论关闭。 |
+| ProjectControlOwnerAuthorization | `authority_domain=repository_project_control`；主体为当前 Codex 任务中的仓库所有者；计划 `PC00` 与 `BP00`；上游为所选 candidate；范围仅限直接在 `main` 形成必要本地提交、完成 Repository ProjectControl bootstrap 并使 BP00 进入 `ready`；来源为用户消息“直接在main分支修改即可”、提交授权及本轮“可以”；授权日期 `2026-08-05`，消息级秒值未由会话界面暴露，记录时间 `2026-08-05T16:31:13+08:00`；不授权 push、PR、部署、生产写入或外部发布。 |
+| ReadinessRevision | 本记录所在 Commit 以所选 candidate 为直接父提交并自然锚定 ReadinessRevision，不记录自身 SHA。BP00 状态为 `ready`；DispatchRevision 尚未形成，`delivery_write` 尚未开始。 |
 
 ## 阶段与成熟度
 

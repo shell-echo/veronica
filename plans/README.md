@@ -69,7 +69,7 @@ BootstrapRevision candidate 包含 `AGENTS.md`、根文档、当前计划和本�
 
 | ID | 阶段 | 状态 | `delivery_write` 边界 | 计划 | 依赖 |
 |---|---|---|---|---|---|
-| `BP00` | Blueprint Candidate | `planned` | 项目权威与稳定内核基线 | [项目权威与稳定内核基线](BP00_MINIMUM_ARCHITECTURE_BASELINE.md) | BootstrapRevision；验证与独立审查 Evidence；ProjectControlOwnerAuthorization；根文档/计划/校验器 Digest 匹配 |
+| `BP00` | Blueprint Candidate | `ready` | 项目权威与稳定内核基线 | [项目权威与稳定内核基线](BP00_MINIMUM_ARCHITECTURE_BASELINE.md) | BootstrapRevision candidate `fd4cf121cd44b0a4ac0cfda7d2c05c90a2734666`；验证、独立审查、ProjectControlOwnerAuthorization 与 Digest 已绑定；DispatchRevision 尚未形成 |
 | `BP01` | Blueprint Candidate | `planned` | Agent 执行、Context、Workspace、多 Agent | [Agent 执行与多 Agent](BP01_AGENT_EXECUTION_CONTEXT_AND_MULTI_AGENT.md) | BP00 AcceptanceRevision 与 Digest |
 | `BP02` | Blueprint Candidate | `planned` | Extension、Provider、Module、Model | [扩展与 Provider 模型](BP02_EXTENSION_PROVIDER_MODULE_AND_MODEL.md) | BP01 AcceptanceRevision 与 Digest |
 | `BP03` | Blueprint Candidate | `planned` | Business、安全、多租户、数据治理 | [安全与数据治理](BP03_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md) | BP02 AcceptanceRevision 与 Digest |

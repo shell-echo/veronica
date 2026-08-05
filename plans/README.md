@@ -6,6 +6,12 @@
 
 首个 ReadinessRevision 形成前，只有仓库所有者明确授权的 [PC00 Git-native Repository ProjectControl 启动解锁](PC00_GIT_NATIVE_PROJECT_CONTROL_BOOTSTRAP.md) 可以修改根治理规则。root commit 形成首个 BootstrapRevision candidate；独立审查阻塞时，PC00 可在同一白名单内执行 `bootstrap_correction`，绑定前一 candidate、阻塞发现和修正范围后形成新的 candidate。更早 candidate 永久保持不可消费；只有最新 candidate 通过机械验证与独立审查后才能由首个 ReadinessRevision 绑定。该例外不属于常规任务状态，也不能形成任何 Veronica 平台成熟度声明，并在首个 ReadinessRevision 形成后永久终止。
 
+## Repository ProjectControl 维护
+
+| ID | 状态 | 目标 | 计划 |
+|---|---|---|---|
+| `PC01` | `planned` | 删除自定义校验脚本并简化当前仓库治理 | [简化 Repository ProjectControl](PC01_SIMPLIFY_REPOSITORY_PROJECT_CONTROL.md) |
+
 ## 状态规则
 
 - `planned`：计划可评审，允许存在明确的上游 AcceptanceRevision 与 Digest 占位符，不可派发。
@@ -69,7 +75,7 @@ BootstrapRevision candidate 包含 `AGENTS.md`、根文档、当前计划和本�
 
 | ID | 阶段 | 状态 | `delivery_write` 边界 | 计划 | 依赖 |
 |---|---|---|---|---|---|
-| `BP00` | Blueprint Candidate | `ready` | 项目权威与稳定内核基线 | [项目权威与稳定内核基线](BP00_MINIMUM_ARCHITECTURE_BASELINE.md) | BootstrapRevision candidate `fd4cf121cd44b0a4ac0cfda7d2c05c90a2734666`；验证、独立审查、ProjectControlOwnerAuthorization 与 Digest 已绑定；DispatchRevision 尚未形成 |
+| `BP00` | Blueprint Candidate | `planned` | 项目权威与稳定内核基线 | [项目权威与稳定内核基线](BP00_MINIMUM_ARCHITECTURE_BASELINE.md) | ReadinessRevision `35f243fab01fb25120e62d08102987ee16398290` 因 PC01 前向修改治理输入而停止消费；待 PC01 完成后重新建立就绪依据 |
 | `BP01` | Blueprint Candidate | `planned` | Agent 执行、Context、Workspace、多 Agent | [Agent 执行与多 Agent](BP01_AGENT_EXECUTION_CONTEXT_AND_MULTI_AGENT.md) | BP00 AcceptanceRevision 与 Digest |
 | `BP02` | Blueprint Candidate | `planned` | Extension、Provider、Module、Model | [扩展与 Provider 模型](BP02_EXTENSION_PROVIDER_MODULE_AND_MODEL.md) | BP01 AcceptanceRevision 与 Digest |
 | `BP03` | Blueprint Candidate | `planned` | Business、安全、多租户、数据治理 | [安全与数据治理](BP03_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md) | BP02 AcceptanceRevision 与 Digest |

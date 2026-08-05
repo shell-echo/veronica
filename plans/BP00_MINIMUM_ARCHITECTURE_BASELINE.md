@@ -51,6 +51,10 @@
 | ProjectControlOwnerAuthorization | `authority_domain=repository_project_control`；主体为当前 Codex 任务中的仓库所有者；计划 `PC00` 与 `BP00`；上游为所选 candidate；范围仅限直接在 `main` 形成必要本地提交、完成 Repository ProjectControl bootstrap 并使 BP00 进入 `ready`；来源为用户消息“直接在main分支修改即可”、提交授权及本轮“可以”；授权日期 `2026-08-05`，消息级秒值未由会话界面暴露，记录时间 `2026-08-05T16:31:13+08:00`；不授权 push、PR、部署、生产写入或外部发布。 |
 | ReadinessRevision | 本记录所在 Commit 以所选 candidate 为直接父提交并自然锚定 ReadinessRevision，不记录自身 SHA。BP00 状态为 `ready`；DispatchRevision 尚未形成，`delivery_write` 尚未开始。 |
 
+### PC01 治理更正
+
+仓库所有者随后决定移除自定义校验器并简化 Repository ProjectControl。该变更会修改 BP00 的治理输入，因此 ReadinessRevision `35f243fab01fb25120e62d08102987ee16398290` 自 PC01 计划提交形成后停止后继消费；BP00 退回 `planned`，且从未形成 DispatchRevision 或进入 `delivery_write`。PC01 完成后必须基于新的当前规则重新记录 BP00 就绪依据。
+
 ## 阶段与成熟度
 
 只产生 Blueprint Candidate 输入，不发布 Contract，不形成组件、集成、可靠性、安全、冻结或生产批准结论。

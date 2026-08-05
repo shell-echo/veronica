@@ -11,7 +11,7 @@
 | ID | 状态 | 目标 | 计划 |
 |---|---|---|---|
 | `PC01` | `accepted` | 已删除仓库专用校验脚本，并以标准 Git 检查、相关验证和按风险审查替代旧流程 | [简化 Repository ProjectControl](PC01_SIMPLIFY_REPOSITORY_PROJECT_CONTROL.md) |
-| `PC02` | `in_progress` | 第一版 Git 候选审查发现 `3 major + 1 minor`，当前修订候选 pending re-review；复审与关闭前不恢复 BP00 readiness | [加固架构切片计划](PC02_HARDEN_ARCHITECTURE_PLANS.md) |
+| `PC02` | `in_progress` | 第二版 Git 候选复审发现 `1 major`，当前第三版候选 pending another re-review；再次复审与关闭前不恢复 BP00 readiness | [加固架构切片计划](PC02_HARDEN_ARCHITECTURE_PLANS.md) |
 
 ## 状态规则
 

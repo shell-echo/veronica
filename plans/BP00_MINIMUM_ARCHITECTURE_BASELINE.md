@@ -1,0 +1,83 @@
+# BP00 项目权威与稳定内核基线
+
+## 目标
+
+建立 Veronica 自有的术语、事实所有权和稳定内核候选，为后继 Blueprint 切片提供唯一、可验收的架构起点。
+
+## Scope
+
+- 创建 Blueprint 阅读顺序、文档索引、架构基线和决策记录。
+- 定义 Business Application、Veronica 与 Provider 的事实及控制权边界。
+- 固定项目级命名规则，以及 ClientApplicationServicePrincipal、FactVersionRef、PlannedTargetRef、ExecutionIntent、ExecutionGrantSnapshot、ExecutionGrantStatusSnapshot、CapabilityScopeRef、WorkOrder、WorkflowRun、AgentRun、CapabilityInvocation、InvocationAttempt 等对象的最低定义；四类 CapabilityScopeRef 使用互斥谱系字段矩阵，既有事实版本与 expected-absent planned target 使用互斥信封，禁止无类型限定的 `Run` 或自由文本事实版本。
+- 固定 Conversation、ConversationBranch、WorkspaceRevision、Artifact、TechnicalUsageEntry、SettlementEvidence 和 NoUsageAttestation 的权威类别与最低归属，不提前定义完整生命周期。
+- 定义稳定内核纳入/排除标准、逻辑基础设施角色和技术选型 ADR 状态。
+- 固定 Kernel v1 WitnessScenarioRevision 的高层输入、输出和阶段边界，不展开具体 AgentRuntime 或 Module 语义。
+
+## Non-goals
+
+- 不设计 Prompt 组装、ExecutionContextRevision、长期 Memory、RecoveryCheckpoint、多 Agent 协调或 Workspace 合并细节。
+- 不设计 Provider、Module、Model、Tool、Skill 或 Sandbox 具体 Port。
+- 不完成安全、可靠性、SLO、Evaluation 或 Extension Freeze 细节。
+- 不创建或修改 Contract、Application、`modules/` 或任何实现。
+- 不把 PostgreSQL、Temporal、Redis 或候选 Agent 框架直接确定为已准入依赖。
+
+## 权威输入与就绪绑定
+
+- 根文档：`AGENTS.md`、`README.md`、`TERMINOLOGY.md`、`ROADMAP.md`、`STATUS.md`、`REFERENCES.md`。
+- 本计划与 `plans/README.md` 必须存在于同一个干净、不可变的 BootstrapRevision。
+- BootstrapRevision 由首个 Git Commit 形成；该 Revision 不记录自身 Commit SHA，由后继 `readiness_control` 精确绑定。
+- `readiness_control` 必须对 BootstrapRevision 运行确定性校验，绑定稳定文件 Manifest、校验器 Digest、ProjectControlValidationEvidence 和无阻塞发现的 ProjectControlIndependentReviewEvidence。
+- ProjectControlOwnerAuthorization 必须记录仓库所有者、BP00 就绪范围、授权来源和时间。缺少任一证据、授权、Digest 或精确 BootstrapRevision 时，本任务保持 `planned`，不得派发。
+- `readiness_control` 同步更新本计划、`plans/README.md`、`STATUS.md` 与 PC00 完成记录后形成 ReadinessRevision；`dispatch_control` 再形成 DispatchRevision。任一 Revision 都不得记录自身 Commit SHA。
+
+| 文件 | SHA-256 |
+|---|---|
+| `AGENTS.md` | `a01e56ed0cd33b9881c00433c5c47aa478565f125d60b53bb2fe8c579fd15de8` |
+| `README.md` | `1f9b38fb5f84a5e59436239a1e77cd5332d1bec7de17177c17267c641c9bf3b1` |
+| `TERMINOLOGY.md` | `dc91cf1340d764c18391d71e9086023f7df3e9c7813547c8b2f9511b1158fb45` |
+| `ROADMAP.md` | `4fc26e032cb7e1e7ba9ea005b4a03e30b535d9d03feb55bb8aa55b1cdd32c6ac` |
+| `STATUS.md` | `4994a45dcd63d2390b1175232f25ab82369f00e58caa91608720a5a06f2e5ae1` |
+| `REFERENCES.md` | `01fb330f0519eaf0dc7ef36c332100d10f98f0d9db146f1ff2e94a04251cbeab` |
+
+## 阶段与成熟度
+
+只产生 Blueprint Candidate 输入，不发布 Contract，不形成组件、集成、可靠性、安全、冻结或生产批准结论。
+
+## 所有权边界
+
+- `readiness_control`：仅补齐本计划的 BootstrapRevision、根文档/计划/校验器 Digest、ProjectControlValidationEvidence、ProjectControlIndependentReviewEvidence 和 ProjectControlOwnerAuthorization，将本计划及 `plans/README.md` 中 BP00 状态改为 `ready`，更新 `STATUS.md` 中 BP00 的就绪绑定字段，并填写 `plans/PC00_GIT_NATIVE_PROJECT_CONTROL_BOOTSTRAP.md` 的完成记录。
+- `dispatch_control`：仅本计划的派发状态字段、`plans/README.md` 中 BP00 状态和 `STATUS.md` 中 BP00 当前状态字段。
+- `delivery_write`：仅 `blueprint/AGENTS.md`、`blueprint/START_HERE.md`、`blueprint/docs/README.md`、`blueprint/docs/00_ARCHITECTURE_BASELINE.md`、`blueprint/docs/01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md`、`blueprint/docs/DECISIONS.md`。
+- `control_closeout`：形成 DeliveryRevision 后，仅可回写本计划的 ProjectControlGateBindingSetRevision、风险记录、`plans/README.md` 中 BP00 状态和 `STATUS.md` 中 BP00 当前状态字段。
+- `exception_control`：仅可回写本计划的失效输入、停止条件、ProjectControlGateResult、诊断证据、恢复条件、CorrectionRevision 和状态，以及 `plans/README.md` 与 `STATUS.md` 中 BP00 对应状态。
+- `rollback_write`：仅可在 CorrectionRevision 已将 BP00 标为 `blocked` 后，按 `delivery_write` 白名单反转 BP00 的精确变更并形成 RollbackRevision。
+- 其他根文档、任务计划、Contract、Application 和 `modules/` 全程只读。
+
+## 验证
+
+- 运行 `plans/README.md` 的统一范围验证，逐项将当前执行阶段基线到 `HEAD`、working、staged、untracked 的完整路径并集与本计划所有权白名单比较。
+- 确认 `contract/`、`application/` 和 `modules/` 无变更。
+- 检查正式术语、事实所有权、Business、Platform、Provider 边界和逻辑基础设施角色无冲突；所有跨切片中性引用使用 FactVersionRef，后继切片不能修改早期信封。
+- 检查任何具体技术采用都进入 Decision 状态机，候选项未被提前写成既成事实。
+
+## 证据
+
+`readiness_control`、`dispatch_control` 和 `delivery_write` 不得修改本节。形成 DeliveryRevision 后，由 `control_closeout` 将 ProjectSliceAcceptanceGate 的 ProjectControlGateDefinitionRevision、passed ProjectControlGateResult、有效 ProjectControlEvidenceBundle 与 ProjectControlEvidenceManifest 组成单成员 ProjectControlGateBindingSetRevision，绑定 DispatchRevision、DeliveryRevision、ProjectControlEvidenceSubjectRevision、ProjectControlValidationEvidence、ProjectControlIndependentReviewEvidence、ProjectControlOwnerAuthorization、最终路径并集、偏差和剩余风险，才可在 AcceptanceRevision 中将状态写为 `accepted` 并允许后继切片消费；ProjectControlGateResult 非 passed、集合不穷尽、审查存在阻塞发现或缺少授权时进入 `exception_control`。
+
+## 停止条件
+
+- BootstrapRevision、ProjectControlValidationEvidence、ProjectControlIndependentReviewEvidence、ProjectControlOwnerAuthorization、ReadinessRevision 或 DispatchRevision 不存在或不满足对应阶段要求，或任一根文档、计划、Manifest、校验器 Digest 不匹配。
+- 无法唯一解释正式术语或事实所有权。
+- BusinessApplication 与 Veronica 对授权、TechnicalUsageEntry 或结算事实存在双重权威。
+- 逻辑基础设施角色只能依赖某个候选产品私有对象成立。
+- 实际路径超出所有权白名单。
+
+## Rollback
+
+尚未进入 `delivery_write` 且未触发需要审计的异常时，可以撤销当前控制阶段的未提交修改。`delivery_write` 一旦产生修改并命中停止条件或输入失效，必须先形成 FailureSubjectRevision，再由 `exception_control` 形成 CorrectionRevision；之后才可由 `rollback_write` 在原 delivery 白名单内形成 RollbackRevision。已被下游消费的 AcceptanceRevision 必须由新的已索引回滚切片处理；任何路径都不得删除失败证据或重写共享历史。
+
+## 剩余风险
+
+- 后继执行、安全或可靠性设计可能暴露需要修订稳定事实边界的问题。
+- 技术基础尚未完成版本、许可证、安全、供应链、升级和替代评估。
+- 见证场景只有高层轮廓，必须由 BP05 聚合验证后才可进入 Contract。

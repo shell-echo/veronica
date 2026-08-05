@@ -5,8 +5,8 @@
 Veronica 当前处于项目初始化和架构治理加固阶段。
 
 - 根治理规则、路线图和 BP00-BP05 Blueprint 切片计划已形成草案，尚未发布；
-- PC00 Bootstrap 与 ReadinessRevision `35f243fab01fb25120e62d08102987ee16398290` 保留为历史记录；PC01 已删除仓库专用校验脚本，最终交付 Commit `13a3a173a8f7a56a12fe5c58d40fa0cee27e2963` 的标准验证和独立审查均已通过，当前为 `accepted`；
-- PC02 已完成跨 BP00-BP05 的计划加固和本地验证，当前为 `in_progress`、pending independent review；独立审查完成前不得关闭；
+- PC00 Bootstrap 与 ReadinessRevision `35f243fab01fb25120e62d08102987ee16398290` 保留为历史记录；PC01 已删除仓库专用校验脚本，最终 Git 交付 Commit `13a3a173a8f7a56a12fe5c58d40fa0cee27e2963` 的标准验证和独立审查均已通过，当前为 `accepted`；
+- PC02 第一版 Git 交付候选 `d04adbc1960f6ca022238493def06080f4f76f2e` 的独立审查结论为无 blocker、`3 major + 1 minor`；当前为 `in_progress`、pending re-review，复审和关闭流程完成前不得关闭；
 - 新审查已推翻 BP00 的旧 readiness 前提，BP00 已退回 `planned` 且尚未开始 Blueprint 修改；BP01-BP05 继续保持 `planned`；
 - OperationActorRef、ControlAuthority、Credential/Secret Ref、KernelInternalPort、ProviderResolution 首次激活、ApprovalGrant 并发消费和 ROADMAP 权威边界七项历史 finding，以及逻辑权威/事务/一致性边界、活跃 WorkOrder 追加输入、取消意图、denied Decision 并发语义、数据删除边界、评价分层和交付身份类型等新增事项均保持未关闭；关闭必须具有责任 BP 的验收判据和类型化证据，不能以术语出现替代；
 - 尚未发布 BlueprintRevision 或 ContractRevision；

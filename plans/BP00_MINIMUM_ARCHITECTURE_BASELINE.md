@@ -49,7 +49,7 @@
 - 状态与记录：本计划、`plans/README.md` 和 `STATUS.md`。
 - Blueprint 交付：仅 `blueprint/AGENTS.md`、`blueprint/START_HERE.md`、`blueprint/docs/README.md`、`blueprint/docs/00_ARCHITECTURE_BASELINE.md`、`blueprint/docs/01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md`、`blueprint/docs/DECISIONS.md`。
 - 根文档同步：仅在 Blueprint 已形成对应权威内容后，允许同步修改 `ROADMAP.md` 与 `TERMINOLOGY.md`，删除或降级其越界的 Blueprint/Contract 规范语义并保留项目级阶段、职责、规范命名和最低防冲突边界；不得用根文档反向补充 Blueprint 或 Contract。
-- 关闭记录：本计划、`plans/README.md` 和 `STATUS.md`，用于填写交付 Commit、验证结果、审查结论、偏差和剩余风险。
+- 关闭记录：本计划、`plans/README.md` 和 `STATUS.md`，用于填写 Git 交付 Commit、验证结果、审查结论、偏差和剩余风险。
 - `AGENTS.md`、`README.md`、`REFERENCES.md`、其他任务计划、Contract、Application 和 `modules/` 全程只读。
 
 ## 验证

@@ -40,7 +40,7 @@
 
 - 状态与记录：本计划、`plans/README.md` 和 `STATUS.md`。
 - Blueprint 交付：`blueprint/docs/04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md`、`blueprint/START_HERE.md`、`blueprint/docs/README.md`、`blueprint/docs/DECISIONS.md`。
-- 关闭记录：本计划、`plans/README.md` 和 `STATUS.md`，用于填写交付 Commit、验证结果、审查结论、偏差和剩余风险。
+- 关闭记录：本计划、`plans/README.md` 和 `STATUS.md`，用于填写 Git 交付 Commit、验证结果、审查结论、偏差和剩余风险。
 - 其他路径只读。
 
 ## 验证

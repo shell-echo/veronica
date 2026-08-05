@@ -2,7 +2,7 @@
 
 ## 状态
 
-`in_progress`，当前为 `pending another re-review`。第二版 Git 交付候选的独立复审发现 `1 major`，本修订形成第三版 Git 交付候选；BP00 在再次复审和关闭流程完成前保持 `planned`。
+`in_progress`，当前为 `pending fourth review`。第三版 Git 交付候选的独立复审发现 `1 major + 1 minor`，本修订形成第四版 Git 交付候选；BP00 在第四轮复审和关闭流程完成前保持 `planned`。
 
 ## 目标
 
@@ -24,7 +24,7 @@
 - 创建并索引 PC02，记录跨 BP00-BP05 的计划加固范围、验证、审查和关闭流程。
 - 将 BP00 从 `ready` 退回 `planned`；新审查已推翻当前 readiness 前提，Blueprint 仍未开始。
 - 加固 BP00，使其明确要求后续 Blueprint 交付逻辑上下文、权威写入边界、事务边界、跨边界一致性模型，区分 Authoritative State、Audit、Recording、Telemetry，并将候选能力分为 Kernel Core、Platform Governance 与 Post-freeze；不强制采用 DDD Bounded Context 或 Aggregate Root 名称。
-- 加固 BP01，使其拥有活跃 WorkOrder 的澄清/追加输入协议，以及精确状态操作与单调 reduction-only 取消意图的区分；把并发语义显式拆为三件事：A 是 state-update compare-and-write CAS，仅由成功/应用结果比较 expected-current 并原子写入新的 State Revision、generation 或 current slot，denied 绝不执行 A；B 是 denied 形成拒绝结论时是否必须或允许执行不写状态的 compare-only expected-current 并发检查；C 是 denied 是否进入以及如何排序 Decision audit sequence。B/C 必须分别由 BP01 ADR 与并发 Fixture 决定，计划不得预判 shared sequence 错误。
+- 加固 BP01，使其拥有活跃 WorkOrder 的澄清/追加输入协议，以及精确状态操作与单调 reduction-only 取消意图的区分；把并发语义显式拆为三件事：A 是 state-update compare-and-write CAS，由适用 Blueprint/ADR 列明的成功/应用路径比较 expected-absent 或 expected-current，并原子写入新的 State Revision、generation 或 current slot，分别覆盖首次创建和后继更新，denied 绝不执行 A；B 是 denied 形成拒绝结论时是否必须或允许执行不写状态的 compare-only expected-current 并发检查；C 是 denied 是否进入以及如何排序 Decision audit sequence。B/C 必须分别由 BP01 ADR 与并发 Fixture 决定，计划不得预判 shared sequence 错误。
 - 加固 BP03，使其明确不可变事实元数据与可物理删除或加密擦除的 Payload、Blob、Object 边界和删除证明，保留已经存在的 Artifact 删除路径，不作“完全没有删除设计”的错误断言。
 - 加固 BP05，使 Kernel 语义、契约、可靠性、安全和兼容性评价与模型效果、任务质量、时延、成本等场景或产品评价分层，保留各自适用的 Evaluation，而不是无条件删除 Evaluation。
 - 将无类型的“交付 Commit 与 Digest”改为按实际阶段可消费的身份：RepositoryChangePlan 依赖精确 Git Commit；Blueprint 依赖 BlueprintRevision identity 与 canonical Digest；架构决定依赖 ADR Decision Revision 与 canonical Digest；Contract 后继阶段依赖具体 Contract Artifact 的内容 Digest。每个 BP 只要求实际适用类型。
@@ -46,7 +46,7 @@
 
 1. **计划提交**：创建 PC02、更新索引、将 BP00 退回 `planned` 并同步状态；不修改 BP00-BP05 正文。
 2. **计划加固**：在白名单内修改 BP00-BP05，必要时只为收敛项目级职责而修改 `ROADMAP.md`、`TERMINOLOGY.md`，并持续保持 PC01=`accepted`、BP00-BP05=`planned`。
-3. **交付候选**：运行全部范围和语义验证，记录精确计划提交、Git 交付候选 Commit、实际路径、命令、结果、偏差和剩余风险；PC02 保持 `in_progress` 并明确 `pending independent review`、`pending re-review` 或 `pending another re-review`，BP00 保持 `planned`。
+3. **交付候选**：运行全部范围和语义验证，记录精确计划提交、Git 交付候选 Commit、实际路径、命令、结果、偏差和剩余风险；PC02 保持 `in_progress` 并明确 `pending independent review`、`pending re-review`、`pending another re-review` 或 `pending fourth review`，BP00 保持 `planned`。
 4. **独立审查**：由未参与修改的审查者只读检查精确 Git 交付候选 Commit。审查前不把 PC02 标记为 `accepted`，不把 BP00 标记为 `ready`。
 5. **条件关闭**：只有收到总控继续指令且独立审查无阻塞发现时，先形成记录精确 Git 候选 Commit 和审查结论的 PC02 closeout Commit，此时 BP00 仍为 `planned`；再形成独立 BP00 readiness Commit，以前一个 closeout Commit 为新基线。若有阻塞发现，PC02 保持 `blocked` 或 `in_progress`，BP00 保持 `planned`，更正后重新验证和审查。
 
@@ -83,7 +83,7 @@
 | Authoritative State、Audit、Recording、Telemetry 分层 | BP00，BP04 消费运维层次 | 四层的权威性、可重建性、保留和禁止替代关系明确 | 精确 BlueprintRevision identity + canonical Digest；后继存储/事件 Contract Artifact 内容 Digest |
 | 活跃 WorkOrder 澄清和追加输入协议 | BP01 | 覆盖请求/回复关联、接受/拒绝、幂等、并发排序、原任务恢复与后继 WorkOrder 分界、终态输入处理 | 精确 BlueprintRevision identity + canonical Digest；协议 ADR Decision Revision + canonical Digest；后继状态机和并发 Fixture 内容 Digest |
 | 精确状态操作与 reduction-only 取消意图 | BP01 | 精确操作绑定 expected-current 状态；单调取消意图在状态漂移后仍只能缩减，并定义重试与对账 | 精确 BlueprintRevision identity + canonical Digest；控制 ADR Decision Revision + canonical Digest；后继竞态 Fixture 内容 Digest |
-| denied 的 state-update、compare-only 与 audit sequence 边界 | BP01 | A：只有成功/应用结果执行 state-update compare-and-write CAS 并产生精确新 State Revision、generation 或 current slot，denied 永不写状态；B：ADR/Fixture 决定 denied 是否必须或允许执行 compare-only expected-current 并发检查；C：ADR/Fixture 独立决定 denied 是否进入及如何排序 Decision audit sequence。B/C 不得合并，计划不得预判 shared sequence 错误 | 精确 BlueprintRevision identity + canonical Digest；必须具有分别回答 A/B/C 的 ADR Decision Revision + canonical Digest；后继并发 Fixture 内容 Digest |
+| denied 的 state-update、compare-only 与 audit sequence 边界 | BP01 | A：适用 Blueprint/ADR 列明的成功/应用路径比较 expected-absent 或 expected-current，并原子写入精确新 State Revision、generation 或 current slot；denied 永不写状态。B：ADR/Fixture 决定 denied 是否必须或允许执行 compare-only expected-current 并发检查；C：ADR/Fixture 独立决定 denied 是否进入及如何排序 Decision audit sequence。B/C 不得合并，计划不得预判 shared sequence 错误；根文档不得为 parent 未明确的类型新增成功 producer 或事务配对 | 精确 BlueprintRevision identity + canonical Digest；必须具有分别回答 A/B/C 及成功 producer/事务边界的 ADR Decision Revision + canonical Digest；后继并发 Fixture 内容 Digest |
 | 不可变事实元数据与可删除/可擦除内容 | BP03 | 列出必须保留的事实/Decision/audit 元数据和可物理删除或加密擦除的 Payload、Blob、Object；定义删除授权、状态、证明、备份/副本传播与失败结果 | 精确 BlueprintRevision identity + canonical Digest；删除 ADR Decision Revision + canonical Digest；后继删除/恢复 Contract Fixture 内容 Digest |
 | Kernel 评价与场景/产品评价分层 | BP05，BP04 提供可靠性口径 | Kernel 语义/契约/可靠性/安全/兼容性评价不被模型质量替代；任务质量、时延、成本等只在锁定场景/Profile 下评价 | 精确 BlueprintRevision identity + canonical Digest；评价 ADR Decision Revision + canonical Digest；后继各自适用 Contract Artifact/Profile 内容 Digest |
 | 交付身份和 Digest 类型 | BP00-BP05 各自依赖段，PC02 做一致性验证 | Repository 依赖写精确 Git Commit；Blueprint 依赖写 BlueprintRevision identity + canonical Digest；ADR 依赖写 Decision Revision + canonical Digest；Contract 阶段只写具体 Contract Artifact 内容 Digest | 本切片精确 Git 交付候选 Commit 与无残留检查；后继按类型形成的实际身份和 Digest |
@@ -102,7 +102,9 @@
 - 检查 BP00-BP05 和索引中不存在无类型限定的“交付 Commit 与 Digest”或“交付 Commit 和 Digest”，并逐项确认实际依赖使用适用的精确 Git Commit、BlueprintRevision identity + canonical Digest、ADR Decision Revision + canonical Digest 或具体 Contract Artifact 内容 Digest。
 - 检查七项历史 finding 与本次新增事项均在责任计划的 Scope/验证/停止条件中得到可执行映射，并在本矩阵中具有验收判据和关闭证据；仅出现术语不算通过。ROADMAP 权威 finding 必须保持未关闭，免责声明、本计划或仓库检查通过都不能充当关闭证据。
 - 若修改 `ROADMAP.md` 或 `TERMINOLOGY.md`，人工核对改动只收敛项目级阶段、职责、命名和最低语义边界，没有发布 Blueprint 事实所有权、状态机字段矩阵或 Contract 规范；同时如实列出尚待 BP00 逐节处理的越界语义，不得声称根文档已经只剩阶段或命名边界。
-- 扫描 `TERMINOLOGY.md`、`ROADMAP.md` 和 BP00-BP05，对每个相关 Decision 分别回答四问：哪个成功/应用结果或配对事实执行 A 并产生新状态；denied 是否写状态（必须为否）；denied 的 B compare-only expected-current 检查是否已经决定（必须为否）；denied 的 C Decision audit sequence 是否已经决定（必须为否）。任何“denied 是否参与状态 CAS”或把 A/B/C 合并为同一 CAS 的表述都失败；B/C 必须分别保留给 BP01 ADR 与并发 Fixture。
+- 检查 `TERMINOLOGY.md` 顶层定义与本计划 Scope/矩阵一致：A 必须比较 expected-absent 或 expected-current，并在同一原子写入中产生新 State Revision、generation 或 current slot，分别覆盖首次创建和后继更新；denied 永不执行 A。
+- 扫描 `TERMINOLOGY.md`、`ROADMAP.md` 和 BP00-BP05，对每个相关 Decision 分别回答四问：成功状态由谁产生；denied 是否写状态（必须为否）；denied 的 B compare-only expected-current 检查是否已经决定（必须为否）；denied 的 C Decision audit sequence 是否已经决定（必须为否）。第一问必须同时给出权威来源：若 parent `1a451cb1083e0ae355a4668e5a027ec7476783bb` 已明确 producer 或配对事务，本轮只能补充 A/B/C 名称；若 parent 未明确，根 `TERMINOLOGY.md`/`ROADMAP.md` 必须回答“由责任 BP/ADR 待决”，不得选择 producer 或原子配对。任何“denied 是否参与状态 CAS”或把 A/B/C 合并为同一 CAS 的表述都失败；B/C 必须分别保留给 BP01 ADR 与并发 Fixture。
+- 对第三版相对 parent 的全部 27 类 Decision 执行 parent-diff 权威检查：每个新增的 producer、current slot 或原子配对句必须逐字或同义追溯到 parent 已有语义，否则必须降级为责任 BP/ADR 的待决验收问题。ProviderStateMigrationDecision、ApprovalDecision、TechnicalUsageAdjustmentDecision 与 BudgetLedgerAdjustmentDecision 不得从 parent 的含混 CAS 表述推导具体 Result、Grant 或 Entry producer。
 - 检查不存在仓库专用 PascalCase 审查类型；Repository ProjectControl 只记录绑定精确 Git Commit 的普通独立审查范围、发现和结论。
 - Git 交付候选形成后记录所有验证命令、退出码、实际路径、偏差和剩余风险；文档在验证后如有实质修改，必须重跑受影响验证，不复用旧结果。
 
@@ -113,7 +115,8 @@
 - PC01 不能保持 `accepted`，或当前流程再次依赖已删除的仓库专用校验脚本。
 - Scope、Non-goals、输入、验证或停止条件发生实质变化而本计划尚未先更新。
 - 无法为 finding 指定唯一主要责任计划、可执行验收判据和类型化关闭证据，或必须由根文档预先决定 Blueprint/Contract 语义。
-- 无法证明 denied 绝不执行 A 或写入新 State Revision/generation/current slot；B compare-only expected-current 与 C Decision audit sequence 无法作为两个独立问题保留给 BP01 ADR 与并发 Fixture；或只能用含混“denied 是否参与 CAS”预判结论。
+- 无法证明 A 覆盖 expected-absent 首次创建和 expected-current 后继更新，或 denied 绝不执行 A、写入新 State Revision/generation/current slot；B compare-only expected-current 与 C Decision audit sequence 无法作为两个独立问题保留给 BP01 ADR 与并发 Fixture；或只能用含混“denied 是否参与 CAS”预判结论。
+- 第三版相对 parent 新增的 producer、current slot 或原子配对结论无法追溯到 parent 已有语义，且未降级为责任 BP/ADR 待决；或根文档替 ProviderStateMigrationDecision、ApprovalDecision、TechnicalUsageAdjustmentDecision、BudgetLedgerAdjustmentDecision 选择具体成功 producer/事务边界。
 - 数据删除方案必须删除不可变事实/Decision/audit 身份才能成立，或无法区分内容删除与事实元数据保留。
 - Kernel 评价与场景/产品评价无法分层，或任一评价被另一类结果隐式替代。
 - 任一范围、链接、状态、禁区、残留短语或映射完整性验证失败。
@@ -131,6 +134,9 @@
 - 第二轮独立复审沿用 threadId=`019fd173-40b3-7833-8e09-c3ebf7794c5d`、hostId=`local`，审查对象为第二版 Git 交付候选 Commit `1a451cb1083e0ae355a4668e5a027ec7476783bb`；结论为 blocker=`0`、major=`1`、minor=`0`。
 - 第二轮复审确认第一轮 major 1（ROADMAP finding 误关闭）、major 3（仓库专用审查类型）和 minor（验证时间）已经关闭；第一轮 major 2 的 CAS 语义仍未关闭，因为第二版把 A state-update 写入 CAS 与 B compare-only 检查继续称为同一“状态 CAS”。
 - 第二轮恢复条件：第三版候选必须完成 A/B/C 三分法、逐项回答四问、对冻结 Commit 重跑不可复用的完整验证，并获得新的无阻塞独立复审；在此之前不得 closeout 或恢复 BP00 readiness。
+- 第三轮独立复审沿用 threadId=`019fd173-40b3-7833-8e09-c3ebf7794c5d`、hostId=`local`，审查对象为第三版 Git 交付候选 Commit `95cc1efd11859e0094785c790dc8b2de715bc45f`；结论为 blocker=`0`、major=`1`、minor=`1`。
+- 第三轮复审确认第二轮 denied A/B/C 矛盾已关闭，27/27 类均明确 denied 不写状态，B compare-only 与 C audit sequence 分别待决；新 `major` 是第三版在 root `TERMINOLOGY.md`/`ROADMAP.md` 为 parent 未明确的类型选择成功 producer 与事务边界，新 `minor` 是 A 的总定义只写 expected-current、遗漏 expected-absent 首次创建。
+- 第三轮恢复条件：第四版必须统一 A 的 expected-absent/current 定义，撤回无法追溯到 parent 的 producer/事务结论，对 27 类执行 parent-diff 权威检查并对冻结 Commit 从头重跑完整验证；第四轮独立复审无阻塞且收到总控继续指令前不得 closeout 或恢复 BP00 readiness。
 
 ## Rollback
 
@@ -143,6 +149,8 @@
 - 本次修订的第一次聚合语义检查中，状态断言错误假设 PC01 计划在独立顶层状态行记录 `accepted`，finding 检查错误要求责任 BP 逐字复述矩阵标题，denied/CAS 启发式还把 Request 拒绝条件与同一行的正常 CAS 混合匹配，三项均 exit `1`，未计为通过。检查同时暴露 ROADMAP、BP01、BP04 的汇总句仍把 CAS 绑定到整个 Decision，正文据此继续降级；随后状态断言改为检查 PC01 实际关闭记录，finding 检查改为责任语义标记，denied/CAS 检查限定到 27 类具体 Decision 和已知冲突模式，并对完整范围重跑通过。
 - 第二版所谓“27 类 Decision denied/CAS 残留为零”只是词法检查，未区分 A state-update 写入 CAS 与 B compare-only expected-current 检查，第二轮复审据此判定语义仍自相矛盾。该结果不能作为第三版语义证据；第三版改用逐 Decision 四问检查并从头重跑。
 - 第三版验证有两次批量调用在工具编排层因未转义 Markdown backtick 而发生 JavaScript 解析失败，没有执行 Ruby 或仓库命令、没有修改文件，也不计为验证结果；去除命令模板中的 backtick 后实际执行。提交前 finding 映射检查的首次有效运行又因检查命令沿用旧标题 `Credential 与 Secret Ref`、而矩阵实际标题为 `Credential、Secret 与引用信封边界` 退出 `1`；内容并未缺失，改用矩阵精确标题后对 15 项 finding 与 6 份责任 BP 重跑并 exit `0`。最终结果只取修正命令的完整重跑，冻结验证仍将从头执行。
+- 第三版 27/27 四问检查只能证明 denied 写状态=`no`、B compare-only=`undecided`、C audit sequence=`undecided`；它把“state producer 明确”误当成权威已满足，没有验证新 producer/current slot/原子配对句能否追溯到 parent。第三轮复审据此发现 root producer/事务越权；该 producer 结论和旧四问通过记录不得复用为第四版权威证据。
+- 第四版首次聚合提交前检查中，命令换行拼接错误把 `ruby` 打印为文本而未执行 27 类语义脚本，随后 ROADMAP 权威断言使用了与 BP00 实际同义但不逐字相同的短语并提前退出；单独修正后的语义脚本首次运行又因主机 Ruby 2.6 不支持 `filter_map` 而退出。三次均未修改仓库、不得计为通过；改用 `each_with_object` 和 BP00 精确措辞后，27 类表及 ROADMAP 未关闭断言实际执行通过，最终冻结验证仍从头重跑全部检查。
 - 第一版候选错误地把 ROADMAP 权威 finding 的验收写成根文档已只保留阶段边界，并把免责声明作为实质收敛；独立审查推翻该结论。本修订不扩大 PC02 为根文档重写任务，而是恢复 finding 未关闭状态并把逐节关闭责任留给 BP00。
 - 若后续所有权边界、输入或验证发生实质变化，立即停止并在本节记录原因、影响和恢复条件；旧验证结果失效。
 
@@ -151,14 +159,16 @@
 - 本切片只能加固计划，不能证明后续 Blueprint 的架构结论正确或 Contract 可执行。
 - `ROADMAP.md` 当前仍承载大量候选 obligation、字段、状态、CAS 与生命周期断言；该 finding 明确未关闭。BP00 必须在对应 Blueprint authority 形成后逐节删除、迁移或降级，PC02 的免责声明和验证不能代替该工作。
 - denied 的 compare-only expected-current 并发检查和 Decision audit sequence、逻辑上下文划分及删除实现仍需后续 Blueprint ADR 与 Contract Fixture 验证；A/B/C 三分法只防止计划自相矛盾，不替代最终架构决定。
-- 第二版候选的独立复审已经执行并产生 `1 major`；第三版候选尚待再次复审。在新候选获得无阻塞结论且总控派发继续指令前，PC02 不能 `accepted`，BP00 不能 `ready`。
+- Provider 状态迁移/恢复、ApprovalGrant 形成与消费、TechnicalUsage/Budget 调整的成功 producer 和事务边界仍是责任 BP/ADR 待决问题；第四版只撤回 root 文档越权结论，不证明任何候选设计正确。
+- 第三版候选的独立复审已经执行并产生 `1 major + 1 minor`；第四版候选尚待第四轮复审。在新候选获得无阻塞结论且总控派发继续指令前，PC02 不能 `accepted`，BP00 不能 `ready`。
 
 ## 交付记录
 
 - 计划提交：`f9ecca373e681334b96b7d479ca9272c433baeb8`。
 - 第一版 Git 交付候选 Commit：`d04adbc1960f6ca022238493def06080f4f76f2e`，parent=`f9ecca373e681334b96b7d479ca9272c433baeb8`，提交时间 `2026-08-05T18:18:31+08:00`。
 - 第二版 Git 交付候选 Commit：`1a451cb1083e0ae355a4668e5a027ec7476783bb`，parent=`d04adbc1960f6ca022238493def06080f4f76f2e`，提交时间 `2026-08-05T18:57:36+08:00`。
-- 第三版 Git 交付候选 Commit：`PENDING_THIRD_DELIVERY_CANDIDATE_COMMIT`。Commit identity 只能在本记录提交后由 Git 确定；本任务向总控报告精确值，再次复审后的 PC02 closeout Commit 再将其写回，避免候选 Commit 自引用。
+- 第三版 Git 交付候选 Commit：`95cc1efd11859e0094785c790dc8b2de715bc45f`，parent=`1a451cb1083e0ae355a4668e5a027ec7476783bb`，提交时间 `2026-08-05T19:39:40+08:00`。
+- 第四版 Git 交付候选 Commit：`PENDING_FOURTH_DELIVERY_CANDIDATE_COMMIT`。Commit identity 只能在本记录提交后由 Git 确定；本任务向总控报告精确值，第四轮复审后的 PC02 closeout Commit 再将其写回，避免候选 Commit 自引用。
 - 实际路径：相对派发基线的 committed、working、staged、untracked 路径并集共 11 条：`ROADMAP.md`、`STATUS.md`、`TERMINOLOGY.md`、`plans/README.md`、`plans/PC02_HARDEN_ARCHITECTURE_PLANS.md` 和 BP00-BP05 六份计划；全部位于白名单。`AGENTS.md`、`README.md`、`REFERENCES.md` 无变更，四个禁止目录不存在。
 - 计划提交范围：`git show --format='%H%n%P%n%s' --name-only f9ecca373e681334b96b7d479ca9272c433baeb8` 确认 parent 为派发基线，且第一提交仅修改 `STATUS.md`、`plans/README.md`、`plans/PC02_HARDEN_ARCHITECTURE_PLANS.md`，未修改 BP00-BP05 正文。
 - 统一范围与空白验证：以 `SLICE_BASE_REV=312c5b14d9039a1997e26227a2c139efb740aea2` 执行基线存在/祖先检查、`git diff --check "$SLICE_BASE_REV" HEAD`、`git diff --check`、`git diff --cached --check` 和四来源路径并集比较，最终均 exit `0`。
@@ -171,4 +181,6 @@
 - 修订版候选提交前验证：`2026-08-05T18:55:22+08:00` 对派发基线、branch/HEAD、三类 diff check、四来源路径并集与白名单、全部 tracked Markdown 本地链接、状态、禁区/只读边界/validator、类型化消费、finding 映射和 denied/CAS 残留执行完整重跑，全部 exit `0`。路径并集为本节记录的 11 条；链接检查覆盖 16 份 Markdown、12 个本地链接；finding 检查覆盖 15 项矩阵事项和 6 份责任 BP；denied/CAS 检查覆盖 27 类 Decision，仓库专用 PascalCase 审查类型为零。
 - 第二版候选冻结验证：`2026-08-05T18:59:53+08:00` 对精确 Commit `1a451cb1083e0ae355a4668e5a027ec7476783bb` 重跑范围、diff、链接、状态、边界、类型和 finding 检查并报告 exit `0`；其中“27 类 denied/CAS 残留为零”已被第二轮复审证明语义不足，不得复用。
 - 第三版候选提交前验证：`2026-08-05T19:33:30+08:00` 至 `2026-08-05T19:36:47+08:00` 对派发基线与 branch/HEAD、三类 diff check、四来源路径并集和白名单、全部 tracked Markdown 本地链接、状态、禁区/只读边界/validator、类型化消费、finding 映射、ROADMAP 未关闭责任、仓库专用审查类型残留、含混 denied/CAS 残留及精确 27 类 Decision 四问执行完整有效重跑，修正后的各项均 exit `0`。路径并集 11 条；链接检查覆盖 16 份 Markdown、12 个本地链接；finding 检查覆盖 15 项矩阵事项和 6 份责任 BP；四问结果为 state producer 明确、denied 写状态=`no`、denied compare-only=`undecided`、denied audit sequence=`undecided`。
-- 第三版候选冻结验证与再次复审：写入上述记录后，对最终 staged 快照以及候选形成后的冻结 Git Commit 从头重跑完整验证和四问语义检查；精确时间、命令和退出码由本任务向总控报告。第三版候选尚待绑定其精确 Git Commit 的普通独立复审结论；在复审无阻塞且总控继续指令前，本切片不得 `accepted`，BP00 不得 `ready`。
+- 第三版候选冻结验证与复审：最终 staged 快照和冻结 Commit 的范围、链接、状态、边界、类型、finding 与 27 类 A/B/C 检查由第三版任务从头重跑并向总控报告；第三轮复审确认 denied/B/C 结论，但推翻 producer 权威结论，故旧检查不能用于第四版关闭。
+- 第四版候选提交前验证：`2026-08-05T20:11:31+08:00` 至 `2026-08-05T20:11:32+08:00` 对派发基线与 branch/HEAD、三类 diff check、四来源路径并集和白名单、全部 tracked Markdown 本地链接、状态、禁区/只读边界/validator、类型化消费、15 项 finding/6 份责任 BP、含混 denied/CAS 残留、ROADMAP 未关闭责任以及 27 类 parent-diff 权威四问执行完整重跑，全部 exit `0`。路径并集 11 条；链接检查覆盖 16 份 Markdown、12 个本地链接；27 类结果为 parent 已明确 producer/配对事务 23 类、责任 ADR 待决 4 类、denied 写状态=`no` 27/27、B compare-only=`undecided` 27/27、C audit sequence=`undecided` 27/27。
+- 第四版候选 staged 与冻结验证：写入上述记录后，对最终 staged 快照以及候选形成后的冻结 Git Commit 从头重跑完整验证、27 类四问和 parent-diff 权威检查；精确时间、命令和退出码由本任务向总控报告。第四版候选尚待绑定其精确 Git Commit 的普通独立复审结论；在第四轮复审无阻塞且总控继续指令前，本切片不得 `accepted`，BP00 不得 `ready`。

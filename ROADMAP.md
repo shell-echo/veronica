@@ -2,7 +2,7 @@
 
 > 最后更新：2026-08-05
 
-本文件只描述阶段顺序和阶段边界，不是可直接派发的实施计划。项目定位与总体架构以 `README.md` 为准，当前进度以 `STATUS.md` 为准；每个可执行切片必须在 `plans/README.md` 中索引，并拥有独立计划。
+本文件只描述阶段顺序、阶段边界和当前候选交付清单，不是可直接派发的实施计划。当前尚未形成 BlueprintRevision；下文稳定事实清单、字段/状态示例、Witness 约束和带“必须”的详细语句是供 BP00-BP05 审核的候选 obligation 与风险清单，不是已接受 Blueprint 或 Contract authority。项目定位与总体架构以 `README.md` 为准，当前进度以 `STATUS.md` 为准；每个可执行切片必须在 `plans/README.md` 中索引，并拥有独立计划。Contract 只能追溯到精确 BlueprintRevision 和适用 ADR Decision Revision，不能直接以本路线图补齐语义。
 
 ## 治理顺序
 
@@ -96,7 +96,7 @@ WitnessScenarioRevision 只覆盖暴露内核边界所需的最小能力，不�
 - 每次 Spawn 必须形成 AgentRunSpawnRequest/Decision 和可审计的 role=child AgentRun，固化 actor、最终授权、父 AgentRun、expected-current 状态、目标、输入引用、AgentRunCapabilityGrant、Budget/容量分配、并发/深度限制、Workspace 访问范围、幂等身份、CAS 和结果回传方式。
 - AgentRunSpawnRequest/Decision、AgentRunHandoffRequest/Decision 和 Tool CapabilityInvocation 分别建模；BP01 Blueprint 定义 AgentRunHandoffDecision 的 `child` 与 `successor` 模式和状态转换，v1 两种模式都只允许把责任交给 source 的直接 child，祖先、sibling、无关后代和跨分支目标必须拒绝。WorkOrderExecutionManifest 锁定允许模式，RuntimeCoordinationConformanceProfile 只声明和验证实现支持范围。
 - WorkOrderControlCommand 控制整个 WorkOrder；AgentRunSubtreeControlCommand 只控制同 Tenant、同 WorkOrder 内的目标 AgentRun 及明确传播范围，绑定显式 ControlAuthority、OperationAuthorizationDecision 和 CAS/command sequence。来源 AgentRun 默认只能控制其后代；跨 Tenant、跨 WorkOrder、child 控制祖先或兄弟必须拒绝。子树命令不能恢复被 WorkOrderControlCommand 暂停或取消的子树；SystemSafetyInterventionDecision 的缩减结果优先于两类普通控制。
-- AgentRuntime 可以不声明计划，也可以在 AgentStep 边界提交 AgentPlanTransitionRequest。initialize 使用 expected-absent 并提出 generation=1，replan 才绑定唯一当前 AgentExecutionPlanRevision 和 expected-current generation。AgentPlanTransitionDecision 对 applied/denied 结果使用同一全局前序链与单调 sequence；先有 denied 时首个成功 initialize 的 transition sequence 可以大于 1。AgentStepPlanBinding 将每一步连接到唯一当前计划节点；重规划不能删除历史事实，也不能扩大 WorkOrderExecutionManifest、当前 ExecutionGrantStatusSnapshot、Capability Grant、ExecutionPolicyBindingSetRevision 或 BudgetEnvelopeRevision。超出边界必须暂停当前 WorkOrder，并以带 WorkOrderContinuationRef 的新 WorkOrderAdmissionRequest 创建后继 WorkOrder 与新 WorkOrderExecutionManifest。
+- AgentRuntime 可以不声明计划，也可以在 AgentStep 边界提交 AgentPlanTransitionRequest。initialize 使用 expected-absent 并提出 generation=1，replan 才绑定唯一当前 AgentExecutionPlanRevision 和 expected-current generation。BP01 必须通过 ADR 与并发 Fixture 决定 applied/denied 是否共享 Decision audit sequence、denied 是否参与 current-plan CAS，以及该序列如何与 Plan generation 分离；本路线图不预判。AgentStepPlanBinding 将每一步连接到唯一当前计划节点；重规划不能删除历史事实，也不能扩大 WorkOrderExecutionManifest、当前 ExecutionGrantStatusSnapshot、Capability Grant、ExecutionPolicyBindingSetRevision 或 BudgetEnvelopeRevision。超出边界必须暂停当前 WorkOrder，并以带 WorkOrderContinuationRef 的新 WorkOrderAdmissionRequest 创建后继 WorkOrder 与新 WorkOrderExecutionManifest。
 - role=child AgentRun 默认从父 AgentRun 的不可变 WorkspaceRevision source cut 开始；父 WorkspaceRevision 只能只读共享，写入发生在隔离 WorkspaceFork。WorkspaceSharingPolicy、WorkspaceMergePolicy 和冲突必须显式；合并使用 WorkspaceMergeRequest、OperationAuthorizationDecision、WorkspaceMergeDecision 与目标 WorkspaceRevision 的 CAS 检查，只有成功决定原子产生新目标 Revision。BP01 只定义 Workspace 与 AgentRun 产生的 ArtifactRevision 来源及 ArtifactPromotionRequest，不拥有 Artifact 核心状态机。
 - ExecutionContextRevision 通过有序 ExecutionContextSourceRef 表达带来源、Budget 水位与 Revision 的受治理执行输入；Prompt 组装可以由 AgentRuntime 实现，但派发前必须生成 ModelInvocationSnapshot 或受数据策略约束的 ModelInputAttestation。Provider 完整响应或已观测部分流先形成 ModelInvocationOutputSnapshot；succeeded Outcome 必须引用 complete Snapshot，failed/cancelled 只有观测到部分输出时才引用 partial Snapshot，未观测输出或 unknown 不伪造可消费结果。
 - Conversation、ConversationBranch、ConversationMessage，Workspace 与 WorkspaceRevision，AgentRun 临时 ExecutionContextRevision，以及可选长期 Memory 分层治理。ExecutionOriginRef 与 ExecutionResultRef 连接可选会话入口与执行结果；非会话入口不伪造 ConversationTurn。长期 Memory 不隐式成为所有 AgentRun 的共享事实。
@@ -140,11 +140,11 @@ Veronica 是事实权威；ControlPlane 执行准入、调度、ProviderResoluti
 
 Kernel v1 可以只实现单区域 DeploymentProfile，但 Blueprint 必须定义故障域、容量与排队、滚动升级、配置与密钥轮换、备份恢复、可观测性、告警和降级边界。Blueprint 先固定 Availability、RTO、RPO、排队时延和孤儿资源回收的测量口径及候选目标；RL00 使用独立校准实验形成锁定 ReliabilityProfile，再以分离的验收试验验证最终阈值。阈值变化会使原 Reliability EvidenceBundle 失效并要求重跑 RL00。EVAL00 只锁定任务质量、时延、成本和运维评价阈值，不反向修改 ReliabilityProfile。多区域是后续 DeploymentProfile，不得从单区域 EvidenceBundle 推导。
 
-### 评价与竞争力证据
+### 分层评价与竞争力证据
 
-ProviderConformanceGate、ReliabilityGate 和 EvaluationGate 分别出具 GateResult、EvidenceBundle 和 EvidenceManifest。Kernel v1 的锁定 EvaluationProfile 至少包含任务完成率、Artifact 正确性、人工接管次数、端到端时延、模型与工具成本和运维效率；恢复成功率、重复副作用数和资源清理由 ReliabilityGate 使用独立 ReliabilityProfile 验证，EvaluationGate 只引用其 EvidenceBundle，不重新定义阈值。
+Kernel 语义与架构完整性、Contract authority/可执行性、Provider Conformance、Reliability、Security 和 Compatibility Evolution 分别由其适用审查或 Gate 验收；它们不以模型效果或任务得分替代。EvaluationGate 保留并专门验证锁定场景下的模型效果、任务完成率、Artifact 场景正确性、人工接管次数、端到端时延、模型与工具成本和产品运维效率。恢复成功率、重复副作用数和资源清理由 ReliabilityGate 使用独立 ReliabilityProfile 验证；EvaluationGate 可以引用该结果作上下文，但不能重新定义阈值或合成一个替代性 Kernel 正确性总分。
 
-评价 Fixture、Evaluator、模型、Prompt、AgentRuntime、ProviderBindingRevision、数据集和环境必须可追溯，并定义重复次数、随机性、方差和模型漂移处理。DeterministicReferenceImplementation 用于确定性验证，IndependentRealThinImplementation 用于差异验证；任何单次演示、组件测试或未锁定模型的公开分数都不能替代 GateResult。
+场景/产品评价 Fixture、Evaluator、模型、Prompt、AgentRuntime、ProviderBindingRevision、数据集和环境必须可追溯，并定义重复次数、随机性、方差、模型漂移和端到端时延归因。DeterministicReferenceImplementation 用于确定性验证，IndependentRealThinImplementation 用于差异验证；任何单次演示、组件测试、Kernel Gate 结果或未锁定模型的公开分数都不能替代另一层评价结论。
 
 ### 模型选择与多模态边界
 

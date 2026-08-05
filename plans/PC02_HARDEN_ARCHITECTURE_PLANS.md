@@ -2,7 +2,7 @@
 
 ## 状态
 
-`in_progress`。本切片已经开始 Repository ProjectControl 文档修改；BP00 在独立审查和关闭流程完成前保持 `planned`。
+`in_progress`，当前为 `pending independent review`。计划加固与本地验证已经完成；BP00 在独立审查和关闭流程完成前保持 `planned`。
 
 ## 目标
 
@@ -123,7 +123,9 @@
 
 ## 偏差
 
-- 当前无偏差。若所有权边界、输入或验证发生实质变化，立即停止并在本节记录原因、影响和恢复条件；旧验证结果失效。
+- Scope、Non-goals、输入和所有权边界无偏差。
+- Markdown 本地链接检查的首次内联 Ruby 命令因 shell 引号冲突退出非零，未修改文件，也未被计为通过结果；修正命令后对全部 tracked Markdown 重跑并 exit `0`。状态检查器的两次调用在命令构造阶段失败、没有执行仓库命令；改用无插值的显式断言后执行并 exit `0`。这些命令修正不改变验证目标，最终结果均来自修正后的完整重跑。
+- 若后续所有权边界、输入或验证发生实质变化，立即停止并在本节记录原因、影响和恢复条件；旧验证结果失效。
 
 ## 剩余风险
 
@@ -134,6 +136,14 @@
 
 ## 交付记录
 
-- 计划提交：`PENDING_PLAN_COMMIT`。
-- 交付候选 Commit：`PENDING_DELIVERY_CANDIDATE_COMMIT`。
-- 实际路径、验证结果、独立审查、偏差和剩余风险：待交付候选形成后记录。
+- 计划提交：`f9ecca373e681334b96b7d479ca9272c433baeb8`。
+- 交付候选 Commit：`PENDING_DELIVERY_CANDIDATE_COMMIT`。Commit identity 只能在本记录提交后由 Git 确定；本任务向总控报告精确值，独立审查后的 PC02 closeout Commit 再将其写回，避免候选 Commit 自引用。
+- 实际路径：相对派发基线的 committed、working、staged、untracked 路径并集共 11 条：`ROADMAP.md`、`STATUS.md`、`TERMINOLOGY.md`、`plans/README.md`、`plans/PC02_HARDEN_ARCHITECTURE_PLANS.md` 和 BP00-BP05 六份计划；全部位于白名单。`AGENTS.md`、`README.md`、`REFERENCES.md` 无变更，四个禁止目录不存在。
+- 计划提交范围：`git show --format='%H%n%P%n%s' --name-only f9ecca373e681334b96b7d479ca9272c433baeb8` 确认 parent 为派发基线，且第一提交仅修改 `STATUS.md`、`plans/README.md`、`plans/PC02_HARDEN_ARCHITECTURE_PLANS.md`，未修改 BP00-BP05 正文。
+- 统一范围与空白验证：以 `SLICE_BASE_REV=312c5b14d9039a1997e26227a2c139efb740aea2` 执行基线存在/祖先检查、`git diff --check "$SLICE_BASE_REV" HEAD`、`git diff --check`、`git diff --cached --check` 和四来源路径并集比较，最终均 exit `0`。
+- Markdown 与边界验证：修正后的 Ruby 本地链接检查覆盖全部 tracked Markdown 并 exit `0`；禁止目录、只读输入、已删除 validator、branch=`main` 和 HEAD 漂移检查均 exit `0`。
+- 状态与类型验证：PC01=`accepted`、PC02=`in_progress`/`pending independent review`、BP00-BP05=`planned`、Blueprint/Contract 未开始的显式断言通过；BP00-BP05 与索引不存在无类型限定的“交付 Commit 与 Digest”或旧占位符，每份 BP 计划均按实际阶段绑定精确 Git Commit、BlueprintRevision identity + canonical Digest 和适用 ADR Decision Revision + canonical Digest，最终 exit `0`。
+- Finding 映射验证：对七项历史 finding 和逻辑上下文/状态分层、活跃 WorkOrder 输入、reduction-only 取消、denied/CAS 待决 ADR、删除边界、评价分层逐项检查 PC02 矩阵与责任 BP，最终 exit `0`；人工复核确认每项同时具有 Scope、验证或停止条件及类型化后续关闭证据，术语出现不算关闭。
+- 根文档权威审查：`ROADMAP.md` 与 `TERMINOLOGY.md` 的 diff 只增加候选清单/最低防冲突语义边界，撤回 denied/CAS 的预判并分层评价；未新增 Blueprint 已接受事实或 Contract 字段/Artifact。BP00 明确要求后续逐节迁移、删除或降级越界语义。
+- 验证时间：`2026-08-05T18:15:53+08:00`。交付候选提交形成后将再次对 frozen diff 重跑全部适用命令；任何后续实质修改使本记录失效。
+- 独立审查：`PENDING_INDEPENDENT_REVIEW`。在总控回传精确候选 Commit 的无阻塞审查结论前，本切片不得 `accepted`，BP00 不得 `ready`。

@@ -1,5 +1,9 @@
 # BP03 Business 边界、安全、多租户与数据治理
 
+## 状态
+
+`planned`。BP02 尚未 `accepted`，精确 Git/BlueprintRevision/ADR 输入均未形成。
+
 ## 目标
 
 建立跨 BusinessApplication、ControlPlane、AgentRuntime、Sandbox、ProviderInstance 与 ExternalProviderService 的可验证信任和数据边界。
@@ -10,10 +14,12 @@
 - 区分商业 Entitlement 与结算、平台 Budget 与 TechnicalUsageEntry，定义 PlatformTechnicalOperationRevision、PlatformTechnicalOperationOccurrence、TechnicalUsageSourceRef、TechnicalUsageAdjustmentRequest、TechnicalUsageAdjustmentDecision、UsageSettlementScope、UsageSettlementScopeClosureDecision、UsageFinalizationDecision、SettlementEvidence、NoUsageAttestation 和重放语义；original、correction、reversal Entry 绑定同一 Scope、来源、计量维度与单位，更正或冲销只追加严格向后、无环引用的新 Entry，按锁定算法确定求和。
 - 消费 BP00 唯一定义的 CapabilityScopeRef 基础谱系/字段矩阵和 ClientApplicationServicePrincipal，并消费 BP02 唯一定义的 CapabilityExposurePolicyRevision、CapabilityExposurePolicyBindingSetRevision 与作用域安装/启用/激活生命周期，定义 `BusinessApplication -> ClientApplication -> Tenant -> Principal` 复合谱系、服务身份和操作身份传播，以及这些事实的安全、数据与隔离谓词；client_application scope 必须省略 Tenant，tenant/principal scope 必须绑定同谱系 Tenant。不同 BusinessApplication、Tenant 与 Principal 的 MCP、Tool、Skill 可见性、私有导入、共享和撤销必须逐级收缩，不重复定义能力作用域生命周期。
 - 区分 WorkOrderControlCommand、ApprovalRequest、ApprovalDecision、ApprovalGrant 与由 Veronica 内部安全控制权威签发、仅能缩减的 SystemSafetyInterventionDecision。
-- 定义 WorkOrderCapabilityGrant、AgentRunCapabilityGrant 到 OperationAuthorizationDecision、CredentialGrant 的继续收缩，以及撤销、泄漏和审计边界。
+- 定义 ApprovalGrant 有限次数消费的并发协议：把 Grant 资格、消费请求、预留/提交或等价原子边界、幂等身份、expected-current 水位、CAS、拒绝、失败释放和对账分开，保证同一剩余次数不能被并发操作重复消费；是否采用预留模型由 Blueprint ADR 决定，不能只靠可变 `used_count` 或审计日志推断。
+- 定义 WorkOrderCapabilityGrant、AgentRunCapabilityGrant 到 OperationAuthorizationDecision、CredentialGrant 的继续收缩，以及撤销、泄漏和审计边界。Secret 材料、Credential 身份/版本、Credential/Secret Ref 信封和短时 CredentialGrant 必须分层：平台事实只保存受治理 Ref、版本和来源证明，不复制明文 Secret；ProviderConfigurationRevision、OperationAuthorizationDecision 和 CredentialGrant 的 scope、用途与有效期必须闭合。
 - 定义数据库、队列、Cache、Object Storage、Conversation、ConversationHistoryRevision、Workspace、Sandbox、PlatformEvent、RuntimeRecording、EvidenceBundle、日志和运维访问的 Tenant 隔离。
-- 定义 Prompt、模型输出、Tool 结果、SkillPackageRevision、Artifact 和外部内容等不可信输入，以及数据分级、来源、加密、脱敏、保留、删除、导出和区域策略。
+- 定义 Prompt、模型输出、Tool 结果、SkillPackageRevision、Artifact 和外部内容等不可信输入，以及数据分级、来源、加密、脱敏、保留、删除、导出和区域策略。Blueprint 必须区分为保持审计与状态可解释性而追加保留的事实 identity、Decision、Revision/Digest、删除授权与最小审计元数据，和可以按策略物理删除或通过密钥销毁实现加密擦除的 Payload、Blob、Object、敏感字段及其副本；删除必须覆盖主存储、Object Storage、Cache、索引、队列、备份和派生副本的适用范围，并形成不泄漏原内容的删除证明、失败/部分完成结果与对账路径。
 - 作为安全与数据治理 Blueprint 唯一所有者定义候选 ArtifactRevision 接收时的扫描谓词、数据策略与 ArtifactScanDecision，以及 RuntimeRecording 和 EvidenceBundle 的敏感内容策略；ArtifactPromotionRequest、ArtifactDeliveryEligibilityDecision 和核心状态转换由 BP02 唯一拥有，BP03 的安全决定只作为其前置输入。
+- 现有计划已经包含 ArtifactDeliveryEligibilityDecision=`deleted`、保留和删除策略，因此本切片不得声称 Veronica “完全没有删除设计”；需要补齐的是逻辑删除资格、内容物理删除/加密擦除、不可变元数据保留和删除证明之间的边界。
 
 ## Non-goals
 
@@ -23,8 +29,8 @@
 
 ## 权威输入与就绪绑定
 
-- 必须消费状态为 `accepted` 的 BP00-BP02 计划及其精确 Blueprint 交付 Commit 与 Digest。
-- BP02 交付 Commit 与 Digest：`PENDING_BP02_ACCEPTED_COMMIT`。存在占位符时保持 `planned`。
+- Repository ProjectControl 必须消费状态为 `accepted` 的 BP00-BP02 计划和精确 BP02 Git 交付 Commit：`PENDING_BP02_ACCEPTED_GIT_COMMIT`。
+- Blueprint 内容必须消费精确累计 BlueprintRevision identity + canonical Digest：`PENDING_BP02_CUMULATIVE_BLUEPRINT_REVISION_IDENTITY_AND_CANONICAL_DIGEST`，以及本切片实际依赖的精确 ADR Decision Revision + canonical Digest：`PENDING_BP02_ADR_DECISION_REVISIONS_AND_CANONICAL_DIGESTS`。任一占位符存在时保持 `planned`；不得用 Git Commit 替代 Blueprint 或 ADR identity。
 
 ## 阶段与成熟度
 
@@ -44,7 +50,9 @@
 - 分别检查作用域谱系与操作主体矩阵。CapabilityScopeRef、PlatformEvent、AuditRecord、TransactionalOutboxEntry 与 CredentialGrant 的四分支 scope lineage matrix 固定为：platform 省略 Business 谱系，client_application 只绑定 ClientApplication 并省略 Tenant/Principal，tenant 绑定同谱系 ClientApplication/Tenant 并省略 Principal，principal 绑定完整谱系；platform 是所有合法谱系的根，向下转换仍只可收缩。OperationActorRef 与 OperationAuthorizationContextRef 的 actor matrix 固定为：platform 使用获授权 platform_service，client_application 使用匹配 ClientApplicationServicePrincipal 或具有显式管理授权的 platform_service 并省略 Tenant，tenant/principal 的普通 Business 操作使用同谱系 tenant_principal。ClientApplicationServicePrincipal 只能管理同一 ClientApplication 共享层，不能伪造 Tenant 或获得任一 Tenant 内权限；双填、漏填、跨谱系和使用任意 Tenant 代填 client_application scope 的 Fixture 必须拒绝。
 - 检查 WorkOrderControlCommand 由 Principal 发出并绑定 ControlAuthority、OperationAuthorizationDecision、当前 ExecutionGrantStatusSnapshot 与 CAS/command sequence；Grant 非 active 时不能继续或恢复。检查其与 SystemSafetyInterventionDecision 权威互斥，后者只能缩减能力。
 - 检查 ApprovalRequest 与 ApprovalDecision 绑定被批准操作的 payload Digest 和 OperationTargetRef；可复用时 ApprovalGrant 才包含有效期和使用次数。ModuleInstallationRequest/Decision、ModuleEnablementRequest/Decision、ProviderBindingActivationRequest/Decision、SkillInstallationRequest/Decision 与 SkillActivationRequest/Decision 均沿用同一 Request 的 OperationActorRef、payload Digest、OperationTargetRef 与幂等身份，Decision 绑定对该精确 Request 作出的 OperationAuthorizationDecision 及适用的 sequence/CAS；CredentialGrant 通过 OperationAuthorizationContextRef 绑定 WorkOrder 或精确非 WorkOrder Request，不伪造 AgentRun，也不暴露平台主凭据。
-- 检查每类持久化和调试输出都有隔离、脱敏、保留和删除策略。
+- 检查 ApprovalGrant 并发 Fixture 覆盖：最后一次额度的两个并发消费者、相同幂等身份重试、不同 payload 冲突、授权后操作失败、超时未知结果、预留泄漏、Grant 撤销/过期与消费竞态；任何结果都不能双花次数，也不能只凭 AuditRecord 修正权威消费状态。
+- 检查 Secret 材料、Credential identity/version、Credential/Secret Ref 和 CredentialGrant 的字段与作用域互斥；Ref 不含明文或可直接使用的长期材料，Grant 不脱离精确授权上下文、用途、有效期和次数，配置缓存/去重不能扩大谱系。
+- 检查每类持久化和调试输出都有隔离、脱敏、保留和删除策略，并形成数据删除矩阵：不可变事实元数据保留项、可物理删除/加密擦除内容、执行主体、授权、目标存储与副本、完成证明、失败/部分完成状态、重试/对账、备份到期与恢复后再删除。Artifact 已有 `deleted` 资格状态不能替代字节删除证明，删除证明也不能改写历史 Decision 或伪造内容仍可读取。
 - 检查拒绝与接受路径、晚到 ProviderUsageObservation、`DispatchDisposition=possibly_dispatched`、`CapabilityInvocationOutcome=pending|unknown`、`PlatformTechnicalOperationOutcome=pending|unknown` 与等待窗口结束前，UsageSettlementScopeClosureDecision 只能保持 `closure_deferred`；只有唯一最新 `closed` 决定允许经最终授权的 UsageFinalizationDecision 签发 SettlementEvidence 或 NoUsageAttestation。关闭后的晚到用量、获授权调整或 `usage_unresolved` 必须先形成 `reopened` 决定，再以更高水位重新关闭和最终结算；既有决定与证据保持不可变。
 - 检查同一 ProviderUsageObservation 或 PlatformTechnicalOperationOccurrence 只幂等归一化一次；外部能力来源 Entry 绑定 ProviderBindingRevision，original 还绑定该观测；平台内部来源绑定精确 Occurrence 并省略 Provider 字段。Occurrence 绑定具名 PlatformTechnicalOperationRevision、OperationActorRef、最终操作授权和 UsageSettlementScope，派发知识与结果分别由后继 DispatchDisposition 和 PlatformTechnicalOperationOutcome 追加；未决结果只由 ReconciliationRecord 支撑唯一后继 Outcome，Occurrence 不反向引用它。只有唯一最新 succeeded/failed/cancelled Outcome 且其他 closure 条件满足时才可关闭 Scope。correction/reversal Entry 绑定 TechnicalUsageAdjustmentDecision 而不伪造 Provider 观测。所有调整保持同一 UsageSettlementScope、TechnicalUsageSourceRef、计量维度与单位，引用按 sequence 严格向后且无环，reversal 不超过尚未冲销贡献；SettlementEvidence 按锁定稳定顺序和有符号求和算法覆盖全部 Entry 闭包。
 - 检查 CapabilityExposurePolicyBindingSetRevision 在 platform、ClientApplication、Tenant 与可选 Principal 层只取当前有效策略的交集；私有 SkillPackageRevision、InstalledSkill、ProviderConfigurationRevision、ExternalProviderServiceRef、Credential、ToolOfferingSnapshot 和 ExecutionCapabilitySetRevision 不因缓存、去重、发现或共享跨 CapabilityScopeRef 泄漏。ProviderResolutionDecision 与 CapabilityInvocation 必须绑定同一作用域、当前策略链、精确 CapabilityPortProfileRef 和最终 OperationAuthorizationDecision。
@@ -53,7 +61,7 @@
 
 ## 证据
 
-交付后记录精确 Commit、信任区图、权限与控制矩阵、Tenant 数据路径、验证命令与结果、独立安全审查、偏差和剩余风险。审查存在阻塞发现时状态保持 `blocked`，不得标记 `accepted`。
+交付后记录精确 Git 交付 Commit、累计 BlueprintRevision identity + canonical Digest、本切片形成或消费的精确 ADR Decision Revision + canonical Digest、信任区图、权限与控制矩阵、Tenant 数据路径和删除矩阵、验证命令与结果、独立安全审查、偏差和剩余风险。审查存在阻塞发现时状态保持 `blocked`，不得标记 `accepted`。
 
 ## 停止条件
 
@@ -67,6 +75,9 @@
 - BP03 必须直接改变 Artifact 核心状态而不能通过 ArtifactScanDecision 作为 BP02 状态机输入。
 - Tenant 隔离只能依赖入口过滤，无法贯穿异步和持久化路径。
 - 长期 Credential 必须直接暴露给模型、Module 或 Sandbox 才能工作。
+- Secret 材料、Credential identity/version、Credential/Secret Ref 和 CredentialGrant 无法分层，受治理 Ref 必须携带可直接使用的长期明文，或 Ref/Grant 的作用域能在缓存、配置和授权路径中扩大。
+- ApprovalGrant 的有限次数可以被并发双花，操作失败/未知结果后只能覆盖 `used_count` 或审计记录修正，或撤销/过期与消费无法通过原子状态和对账收敛。
+- 数据删除只能二选一地删除全部不可变事实/Decision/audit 元数据或永久保留所有 Payload、Blob、Object；逻辑 `deleted` 状态可以伪装为物理删除证明，或主存储、Object Storage、Cache、索引、队列、备份和派生副本没有范围与失败收敛规则。
 - Business 用户的私有 Skill 或 MCP 配置无法限定 CapabilityScopeRef，或必须扩大到其他 ClientApplication、Tenant 或 Principal 才能被发现和执行。
 - 完整追溯只能通过无条件保存敏感 Prompt 或 RuntimeRecording 实现。
 - 实际路径超出所有权白名单。

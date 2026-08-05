@@ -11,7 +11,7 @@
 | ID | 状态 | 目标 | 计划 |
 |---|---|---|---|
 | `PC01` | `accepted` | 已删除仓库专用校验脚本，并以标准 Git 检查、相关验证和按风险审查替代旧流程 | [简化 Repository ProjectControl](PC01_SIMPLIFY_REPOSITORY_PROJECT_CONTROL.md) |
-| `PC02` | `in_progress` | 跨 BP00-BP05 加固架构切片计划、类型化依赖、验收与关闭证据；独立审查前不恢复 BP00 readiness | [加固架构切片计划](PC02_HARDEN_ARCHITECTURE_PLANS.md) |
+| `PC02` | `in_progress` | 加固与本地验证已完成，当前 pending independent review；独立审查前不恢复 BP00 readiness | [加固架构切片计划](PC02_HARDEN_ARCHITECTURE_PLANS.md) |
 
 ## 状态规则
 
@@ -58,16 +58,16 @@ git diff --cached --check
 
 ## Blueprint 基线切片
 
-BP00-BP05 依次形成 Blueprint Candidate。每个切片只消费已 `accepted` 的上游计划和精确交付 Commit；仓库状态不替代 Blueprint 或 Contract 成熟度 Gate。
+BP00-BP05 依次形成 Blueprint Candidate。Repository ProjectControl 调度只消费已 `accepted` 的上游计划和精确 Git 交付 Commit；Blueprint 内容依赖另行绑定精确 BlueprintRevision identity 与 canonical Digest，并按实际需要绑定精确 ADR Decision Revision 与 canonical Digest。仓库状态不替代 Blueprint 或 Contract 成熟度 Gate，Git Commit 也不替代 Blueprint 或 ADR identity。
 
 | ID | 阶段 | 状态 | 交付边界 | 计划 | 依赖 |
 |---|---|---|---|---|---|
 | `BP00` | Blueprint Candidate | `planned` | 项目权威与稳定内核基线 | [项目权威与稳定内核基线](BP00_MINIMUM_ARCHITECTURE_BASELINE.md) | PC01=`accepted`；PC02 架构计划加固及独立审查尚未关闭，旧 readiness 前提失效 |
-| `BP01` | Blueprint Candidate | `planned` | Agent 执行、Context、Workspace、多 Agent | [Agent 执行与多 Agent](BP01_AGENT_EXECUTION_CONTEXT_AND_MULTI_AGENT.md) | BP00=`accepted` 及精确交付 Commit 与 Digest |
-| `BP02` | Blueprint Candidate | `planned` | Extension、Provider、Module、Model | [扩展与 Provider 模型](BP02_EXTENSION_PROVIDER_MODULE_AND_MODEL.md) | BP01=`accepted` 及精确交付 Commit 与 Digest |
-| `BP03` | Blueprint Candidate | `planned` | Business、安全、多租户、数据治理 | [安全与数据治理](BP03_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md) | BP02=`accepted` 及精确交付 Commit 与 Digest |
-| `BP04` | Blueprint Candidate | `planned` | ControlPlane、可靠性、运维 | [可靠性与运维](BP04_CONTROL_PLANE_RELIABILITY_AND_OPERABILITY.md) | BP03=`accepted` 及精确交付 Commit 与 Digest |
-| `BP05` | Blueprint Candidate | `planned` | WitnessScenarioRevision、Evaluation、架构验收 | [见证与冻结验收](BP05_KERNEL_WITNESS_EVALUATION_AND_FREEZE.md) | BP04=`accepted` 及精确交付 Commit 与 Digest |
+| `BP01` | Blueprint Candidate | `planned` | Agent 执行、Context、Workspace、多 Agent | [Agent 执行与多 Agent](BP01_AGENT_EXECUTION_CONTEXT_AND_MULTI_AGENT.md) | BP00=`accepted`；精确 BP00 Git 交付 Commit；精确 BP00 BlueprintRevision identity + canonical Digest；适用 ADR Decision Revision + canonical Digest |
+| `BP02` | Blueprint Candidate | `planned` | Extension、Provider、Module、Model | [扩展与 Provider 模型](BP02_EXTENSION_PROVIDER_MODULE_AND_MODEL.md) | BP01=`accepted`；精确 BP01 Git 交付 Commit；精确累计 BlueprintRevision identity + canonical Digest；适用 ADR Decision Revision + canonical Digest |
+| `BP03` | Blueprint Candidate | `planned` | Business、安全、多租户、数据治理 | [安全与数据治理](BP03_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md) | BP02=`accepted`；精确 BP02 Git 交付 Commit；精确累计 BlueprintRevision identity + canonical Digest；适用 ADR Decision Revision + canonical Digest |
+| `BP04` | Blueprint Candidate | `planned` | ControlPlane、可靠性、运维 | [可靠性与运维](BP04_CONTROL_PLANE_RELIABILITY_AND_OPERABILITY.md) | BP03=`accepted`；精确 BP03 Git 交付 Commit；精确累计 BlueprintRevision identity + canonical Digest；适用 ADR Decision Revision + canonical Digest |
+| `BP05` | Blueprint Candidate | `planned` | WitnessScenarioRevision、Evaluation、架构验收 | [见证与冻结验收](BP05_KERNEL_WITNESS_EVALUATION_AND_FREEZE.md) | BP04=`accepted`；精确 BP04 Git 交付 Commit；精确累计 BlueprintRevision identity + canonical Digest；适用 ADR Decision Revision + canonical Digest |
 
 Blueprint 交付顺序执行，因为各切片会更新共同索引和 Architecture Decision Record。若后继调研不写 Blueprint，可在不改变任何权威输入的前提下并行准备。
 

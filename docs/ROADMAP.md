@@ -213,13 +213,13 @@ ReliabilityGate、SecurityGate 和 CompatibilityEvolutionGate 分别出具 GateR
 
 | 目录 | 职责 |
 |---|---|
-| `blueprint/` | 架构、边界、决策和验收标准 |
-| `contract/` | Schema、OpenAPI、状态机、Fixture 和 ConformanceSuite |
+| `spec/blueprint/` | 未来架构、边界、决策和验收标准的 canonical 根路径 |
+| `spec/contract/` | 未来机器 Contract、Schema、OpenAPI、状态机、Fixture 和 ConformanceSuite 的 canonical 根路径；目录位置不形成 Contract authority 或 GateResult |
 | `scripts/` | 非权威 Contract 校验和 Gate 工具 |
-| `application/` | 平台内核、持久化、编排、CapabilityInvocationGateway、NetworkEgressGateway、ArtifactDeliveryGateway、RuntimeRecording 和可被 Gate 采集的不可变运行事实 |
+| 仓库根实现 workspace | Application 仍是独立阶段、GateSubject 和实现交付概念；不规定固定 `application/` 目录。语言原生源码目录、进程和实现拓扑只由后继 AP00 在锁定上游架构、契约、Gate、ApplicationDependencyLock 和技术栈输入后决定 |
 | `modules/` | 后续可选 Provider、Importer 和 Adapter |
 
-这些目录在对应阶段创建，不为填充结构而提前创建占位代码。
+`spec/blueprint/`、`spec/contract/`、语言原生源码目录和 `modules/` 只在对应阶段创建，不为填充结构而提前创建占位资产。ApplicationDependencyLock 只锁定 Application 输入，不决定实现物理目录。
 
 ## 实施顺序
 

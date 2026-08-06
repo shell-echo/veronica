@@ -2,7 +2,7 @@
 
 ## 状态
 
-`in_progress`。writer threadId=`019fd6ab-7264-70c2-888a-142dd57f6a2c`、hostId=`local`。启动与 execution baseline 为 `main@12c10d7ee08f1bf869ce2bfd52a8a45c7af8a06f`；该值只用于 PC06 Repository ProjectControl 完整范围验证，不是 BP00 execution baseline。第一阶段计划提交尚未形成；只有其 Parent、路径和冻结现场通过验证后，才允许开始第二阶段。
+`in_progress`。writer threadId=`019fd6ab-7264-70c2-888a-142dd57f6a2c`、hostId=`local`。启动与 execution baseline 为 `main@12c10d7ee08f1bf869ce2bfd52a8a45c7af8a06f`；该值只用于 PC06 Repository ProjectControl 完整范围验证，不是 BP00 execution baseline。第一阶段计划 Commit `3859c1fa63f91d5d15326b1d11d86f02a789e3f3` 的 Parent 精确为 baseline，提交路径精确为第一阶段三路径，冻结验证通过后才开始第二阶段。
 
 本切片因仓库所有者批准新的 Specification 与实现布局输入，将 BP00 从 `ready` 退回 `planned`，原因记录为 **readiness withdrawn for replanning**，不是阻塞 finding。PC05 closeout `c502aa4ac15440272fe7ea06ca1c41ba4af728ed` 及此前 readiness source 历史保持不变，但不再支持当前 BP00 派发；BP00 execution baseline 未锁定，Blueprint 尚未开始。
 
@@ -50,6 +50,7 @@
 - 仓库：`/Users/echo/Projects/shell-echo/veronica`；分支必须保持 `main`。
 - PC06 启动与 execution baseline：`12c10d7ee08f1bf869ce2bfd52a8a45c7af8a06f`。第一阶段计划 Commit 的 Parent 必须精确为该 Commit；该值不是 BP00 execution baseline。
 - PC05 closeout `c502aa4ac15440272fe7ea06ca1c41ba4af728ed` 与更早 source 只作为历史 readiness source 保留；本切片撤回当前 readiness，不改写这些历史 Commit 或旧判断。
+- 第一阶段计划 Commit `3859c1fa63f91d5d15326b1d11d86f02a789e3f3` 只形成 PC06 计划/状态和 BP00 readiness 撤回记录；不形成 BP00 execution baseline 或任何平台权威。
 - 启动时已按根规则完整读取根 `AGENTS.md`、`README.md`、`docs/README.md`、`docs/TERMINOLOGY.md`、`docs/ROADMAP.md`、`STATUS.md`、`docs/REFERENCES.md`、`plans/README.md`、BP00、PC05 和当前 BP01-BP05；仓库内只有根 `AGENTS.md`。
 - 启动只读核验确认 branch=`main`、HEAD 精确为 baseline、working/staged/untracked 全空、无 remote/upstream、无 Git lock、无可见 Git writer，PC01-PC05=`accepted`、BP00=`ready`、BP01-BP05=`planned`，`spec/`、`blueprint/`、`contract/`、`application/`、`modules/`、`deploy/` 和 `operations/` 均不存在，Blueprint/Contract/Application/Module 均未开始。
 - 仓库所有者已授权本切片白名单内必要修改与两次本地提交；未授权 push、PR、部署、生产写入、外部发布或 Git 配置修改。
@@ -115,6 +116,15 @@
 
 命中任一条件时停止继续写入，保留可审查 diff，记录原因、恢复条件和未证明风险；失败结果不算通过证据。
 
+## 计划提交与候选前验证记录
+
+- 第一阶段计划 Commit `3859c1fa63f91d5d15326b1d11d86f02a789e3f3` 的 Parent 精确为 baseline `12c10d7ee08f1bf869ce2bfd52a8a45c7af8a06f`，提交路径精确为 `STATUS.md`、本计划、`plans/README.md`。`git show --check`、baseline diff check、Markdown 相对链接、状态、禁止目录和干净现场冻结检查均 exit `0`；冻结时共检查 21 个 Markdown、24 个本地链接，无 remote/upstream、无 Git lock 或可见 Git writer。
+- 第二阶段候选前 working 检查确认 HEAD 精确为计划 Commit，working 路径精确为第二阶段 11 路径白名单，staged/untracked 为空；baseline 到 HEAD、working、staged、untracked 的 no-renames 路径并集精确为两阶段总白名单 12 路径。计划 Parent/baseline/working/cached 的适用 diff check 均 exit `0`。
+- 候选前 Markdown 检查覆盖全部 21 个 Markdown 与 24 个本地链接，exit `0`。当前有效规则、导航、路线图、BP00 白名单、BP01-BP05 活跃交付引用和后继拓扑均使用 `spec/blueprint/`、`spec/contract/`、repository-root Application workspace 与顶层 `modules/` 语义；六个 Blueprint 计划均只保留 `README.md` 入口，未把路径白名单提升为 BlueprintRevision 成员集合。
+- 布局语义与状态断言、PC00-PC05 相对 baseline 只读检查、根 `AGENTS.md` 唯一性、禁止目录/语言原生源码目录/翻译资产/旧 validator 缺席检查均 exit `0`。PC01-PC05=`accepted`、PC06=`in_progress`、BP00-BP05=`planned`；PC05 closeout 与旧 readiness source 历史保留，BP00 execution baseline 未锁定，Blueprint/Contract/Application/Module 均未开始。
+- 人工逐行审查确认第二阶段只调整当前路径与职责、BP00 readiness/交付白名单、BP01-BP05 活跃交付引用和 AL00/AP00 物理目录责任；Blueprint -> Contract -> Application 权威顺序、全部独立成熟度 Gate、领域事实、状态机和 PC00-PC05 历史未改变。候选 Commit 不能记录自身 hash；精确 Commit、Parent、路径和冻结结果由任务报告提供，并等待未参与修改者独立只读审查。
+- 本段写入后必须对最终 working 与 staged 快照从头重跑上述完整检查；候选 Commit 形成后还必须从冻结 Commit 重跑。任何失败结果不得计为通过证据。
+
 ## Rollback
 
 - 第一阶段提交前只撤销本任务在精确三路径中的未提交修改，并保留任何无法归因的变化。
@@ -125,6 +135,7 @@
 ## 偏差
 
 - 启动审计、必读、引用审计和第一阶段计划编写前无 Scope、Non-goals、基线、状态、路径、writer 或外部操作偏差。
+- 第一阶段 `git commit` 提示 committer identity 由主机配置自动推导为 `Echo <echo@EchoWorkMacBook.local>`；未修改 Git 配置、未 amend 或重写历史，计划 Commit Parent、路径和冻结验证不受影响。
 
 ## 剩余风险
 

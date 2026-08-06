@@ -40,7 +40,7 @@
 ## 所有权边界
 
 - 状态与记录：本计划、`plans/README.md` 和 `STATUS.md`。
-- Blueprint 交付：`blueprint/docs/05_CONTROL_PLANE_RELIABILITY_AND_OPERABILITY.md`、`blueprint/START_HERE.md`、`blueprint/docs/README.md`、`blueprint/docs/DECISIONS.md`。
+- Blueprint 交付：`spec/blueprint/05_CONTROL_PLANE_RELIABILITY_AND_OPERABILITY.md`、`spec/blueprint/README.md`、`spec/blueprint/DECISIONS.md`。继续使用唯一 `README.md` 入口，不创建 `START_HERE.md`。
 - 关闭记录：本计划、`plans/README.md` 和 `STATUS.md`，用于填写 Git 交付 Commit、验证结果、审查结论、偏差和剩余风险。
 - 其他路径只读。
 

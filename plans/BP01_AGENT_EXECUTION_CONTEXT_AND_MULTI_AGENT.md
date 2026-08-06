@@ -39,7 +39,7 @@
 ## 所有权边界
 
 - 状态与记录：本计划、`plans/README.md` 和 `STATUS.md`。
-- Blueprint 交付：`blueprint/docs/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md`、`blueprint/START_HERE.md`、`blueprint/docs/README.md`、`blueprint/docs/DECISIONS.md`。
+- Blueprint 交付：`spec/blueprint/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md`、`spec/blueprint/README.md`、`spec/blueprint/DECISIONS.md`。继续使用 BP00 建立的唯一 `README.md` 入口，不创建 `START_HERE.md`。
 - 关闭记录：本计划、`plans/README.md` 和 `STATUS.md`，用于填写 Git 交付 Commit、验证结果、审查结论、偏差和剩余风险。
 - 其他路径只读。
 
@@ -55,7 +55,7 @@
 - 检查每项 ControlAuthority 都绑定签发主体、允许动作、目标范围、优先级和撤销条件；精确状态操作在 expected-current 漂移后必须拒绝或重新授权，reduction-only 取消意图在并发漂移、重复和部分传播后仍保持单调收缩，并由状态转换/对账事实确认收敛，不因“目标状态已变化”被静默丢弃或变成恢复/扩权。
 - 检查 ExecutionResultRef 的 `result_kind` 与 FactVersionRef 目标类别一致：Artifact 输出绑定精确 ArtifactRevision；模型 succeeded Outcome 绑定精确 complete ModelInvocationOutputSnapshot，failed/cancelled 只有观测到部分输出时才绑定 partial Snapshot，未观测输出或 unknown 省略结果引用；BP01 只产生 ArtifactPromotionRequest，不定义扫描、交付资格或交付状态转换。
 - 检查 ModelInvocationSnapshot 与 ModelInputAttestation 都能证明 AgentStep、模型角色、ExecutionContextRevision、请求输入/输出模态、实际派发 ContentPart、模型可见的精确 ToolOfferingSnapshot 集合及其 Schema Digest、模型选择、Provider 解析、选择理由和与 CapabilityInvocation 一致的 CapabilityPortProfileRef；ModelInvocationOutputSnapshot 绑定实际 InvocationAttempt、Provider response/stream Digest、有序输出 ContentPart、精确 ArtifactRevision、实际 media types、条件性 finish reason 和 complete/partial 状态，模型 CapabilityInvocationOutcome 只能按上述结果矩阵通过 ExecutionResultRef 引用该精确 Output Snapshot，不建立绕过 Snapshot 的 ContentPart/Artifact 结果路径，也不为派发前失败、无响应失败或无输出取消伪造 Snapshot。Attestation 路径只省略受策略保护的敏感输入内容，不省略身份与 Digest，也不默认扩大 RuntimeRecording 范围。
-- 确认 Contract、Application、`modules/` 和未列明 Blueprint 文件无变更。
+- 确认 `spec/contract/`、`modules/`、未列入本计划白名单的仓库根 Application 实现路径和未列明 `spec/blueprint/` 文件无变更。
 
 ## 证据
 

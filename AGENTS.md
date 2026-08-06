@@ -36,12 +36,12 @@ PC00 和 ReadinessRevision `35f243fab01fb25120e62d08102987ee16398290` 是历史 
 - `docs/ROADMAP.md`：阶段顺序与阶段边界，不可直接作为实施任务。
 - `docs/REFERENCES.md`：候选依赖、参考项目和协议入口，不形成选型或兼容承诺。
 - `plans/`：唯一可派发的实施切片计划索引与执行记录。
-- `blueprint/`：架构、领域边界、决策和验收标准。
-- `contract/`：机器可执行契约、Fixture、ContractManifest 和 ConformanceSuite。
-- `application/`：锁定指向精确 Blueprint Revision 的 GateSubjectRef 和 ContractRevision 后的实现与 EvidenceBundle。
+- `spec/blueprint/`：未来架构、领域边界、决策和验收标准的 canonical 根路径。
+- `spec/contract/`：未来机器可执行契约、Fixture、ContractManifest 和 ConformanceSuite 的 canonical 根路径；目录位置本身不形成 Contract authority 或 GateResult。
+- Application：独立成熟度阶段、GateSubject 和实现交付概念。仓库根是未来实现 workspace；不规定固定 `application/` 物理目录，语言原生源码目录只能由后继 AP00 在锁定上游架构、契约、Gate 和技术栈输入后决定，ApplicationDependencyLock 不决定物理目录。
 - `modules/`：后续独立构建、治理和准入的可选 Module 生命周期资产。
 
-根 `AGENTS.md`、`README.md`、`STATUS.md` 保持在仓库根目录；`plans/`、`blueprint/`、`contract/`、`application/`、`modules/` 保持顶层生命周期资产，不移入 `docs/`。目录位置不决定权威性；每份文档或资产只能承担上述职责，并继续遵守 Blueprint -> Contract -> Application 的权威顺序。
+根 `AGENTS.md`、`README.md`、`STATUS.md` 保持在仓库根目录；`plans/`、`spec/` 和 `modules/` 保持顶层生命周期资产，不移入 `docs/`。项目说明继续位于 `docs/`。目录位置不决定权威性；每份文档或资产只能承担上述职责，并继续遵守 Blueprint -> Contract -> Application 的权威顺序。Application 没有同名固定顶层目录，不改变其独立阶段、GateSubject、实现交付责任或任何成熟度 Gate。
 
 ## 变更控制
 

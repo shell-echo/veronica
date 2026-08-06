@@ -40,7 +40,7 @@
 ## 所有权边界
 
 - 状态与记录：本计划、`plans/README.md` 和 `STATUS.md`。
-- Blueprint 交付：`blueprint/docs/06_KERNEL_V1_WITNESS_AND_EVALUATION.md`、`blueprint/docs/13_ARCHITECTURE_ACCEPTANCE.md`、`blueprint/docs/14_EXTENSION_FREEZE_GATE.md`、`blueprint/START_HERE.md`、`blueprint/docs/README.md`、`blueprint/docs/DECISIONS.md`。
+- Blueprint 交付：`spec/blueprint/06_KERNEL_V1_WITNESS_AND_EVALUATION.md`、`spec/blueprint/13_ARCHITECTURE_ACCEPTANCE.md`、`spec/blueprint/14_EXTENSION_FREEZE_GATE.md`、`spec/blueprint/README.md`、`spec/blueprint/DECISIONS.md`。继续使用唯一 `README.md` 入口，不创建 `START_HERE.md`。
 - 关闭记录：本计划、`plans/README.md` 和 `STATUS.md`，用于填写 Git 交付 Commit、验证结果、独立架构审查、偏差和剩余风险。
 - 其他路径只读。
 

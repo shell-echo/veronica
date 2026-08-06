@@ -2,7 +2,7 @@
 
 ## 状态
 
-`in_progress`。writer threadId=`019fd6ab-7264-70c2-888a-142dd57f6a2c`、hostId=`local`。启动与 execution baseline 为 `main@12c10d7ee08f1bf869ce2bfd52a8a45c7af8a06f`；该值只用于 PC06 Repository ProjectControl 完整范围验证，不是 BP00 execution baseline。第一阶段计划 Commit `3859c1fa63f91d5d15326b1d11d86f02a789e3f3` 的 Parent 精确为 baseline，提交路径精确为第一阶段三路径，冻结验证通过后才开始第二阶段。
+`accepted`。writer threadId=`019fd6ab-7264-70c2-888a-142dd57f6a2c`、hostId=`local`。启动与 execution baseline 为 `main@12c10d7ee08f1bf869ce2bfd52a8a45c7af8a06f`；该值只用于 PC06 Repository ProjectControl 完整范围验证，不是 BP00 execution baseline。第一阶段计划 Commit `3859c1fa63f91d5d15326b1d11d86f02a789e3f3` 的 Parent 精确为 baseline，候选 Commit `1c1cd343980fdb9c95885ca31db33feb31cb7780` 的 Parent 精确为计划 Commit。reviewer threadId=`019fd6c0-1d2d-7c70-8843-99d2508bea0c`、hostId=`local` 对精确候选完成独立只读审查，结论 blocker=`0`、major=`0`、minor=`0`。
 
 本切片因仓库所有者批准新的 Specification 与实现布局输入，将 BP00 从 `ready` 退回 `planned`，原因记录为 **readiness withdrawn for replanning**，不是阻塞 finding。PC05 closeout `c502aa4ac15440272fe7ea06ca1c41ba4af728ed` 及此前 readiness source 历史保持不变，但不再支持当前 BP00 派发；BP00 execution baseline 未锁定，Blueprint 尚未开始。
 
@@ -61,7 +61,9 @@
 2. **计划与状态提交**：只创建本计划并更新 `plans/README.md`、`STATUS.md`。PC06=`in_progress`，BP00=`planned`，原因是 readiness withdrawn for replanning。提交 Parent 必须精确为启动 baseline，路径必须精确等于第一阶段三路径。
 3. **计划冻结**：验证计划 Commit 的精确 Parent、路径、内容、Markdown 链接、状态和干净现场。只有冻结验证全部通过，才允许修改第二阶段文件。
 4. **治理候选**：在第二阶段精确白名单内统一 Specification、Application workspace 与 Module 路径职责，更新 BP00-BP05 活跃计划和后继拓扑。PC06 保持 `in_progress`，BP00 保持 `planned`；不创建任何未来目录或资产。
-5. **候选冻结与停止**：形成 Parent 精确为计划 Commit 的本地候选交付 Commit，重跑全部验证后冻结并停止。不得自行 closeout、将 PC06 标为 `accepted` 或恢复 BP00=`ready`；等待未参与修改者对精确候选进行独立只读审查。
+5. **候选冻结与停止**：形成 Parent 精确为计划 Commit 的本地候选交付 Commit，重跑全部验证后冻结并停止；等待未参与修改者对精确候选进行独立只读审查。
+6. **独立审查与 closeout**：reviewer 对精确候选完成 blocker=`0`、major=`0`、minor=`0` 的独立只读审查后，仓库所有者授权 writer 在三路径白名单内形成独立 closeout 提交，将 PC06 改为 `accepted`，BP00 保持 `planned`。closeout 提交不得自引用自身 SHA。
+7. **BP00 readiness**：只有真实 closeout SHA 已形成并冻结后，才在独立最小白名单内将其记录为新的 BP00 readiness source，并将 BP00 严格从 `planned` 调整为 `ready`。该 readiness 提交不得自引用自身或充当 BP00 execution baseline；Blueprint 仍不开始。
 
 ## 所有权边界
 
@@ -86,6 +88,21 @@
 - `plans/PC06_SPECIFICATION_AND_IMPLEMENTATION_LAYOUT.md`
 
 第二阶段不修改 `STATUS.md`；其 PC06/BP00 状态由第一阶段冻结记录持续成立。根 `README.md`、`docs/TERMINOLOGY.md`、`docs/REFERENCES.md`、PC00-PC05 及其他路径全程只读。同一所有权边界不得存在第二个 writer。
+
+独立审查后的 closeout 提交白名单精确为：
+
+- `plans/PC06_SPECIFICATION_AND_IMPLEMENTATION_LAYOUT.md`
+- `plans/README.md`
+- `STATUS.md`
+
+后继 BP00 readiness 提交白名单最多为：
+
+- `plans/PC06_SPECIFICATION_AND_IMPLEMENTATION_LAYOUT.md`
+- `plans/BP00_MINIMUM_ARCHITECTURE_BASELINE.md`
+- `plans/README.md`
+- `STATUS.md`
+
+两项提交均不得扩展白名单；BP00 readiness 可按实际最小集合缩小路径。
 
 ## 验证
 
@@ -125,10 +142,19 @@
 - 人工逐行审查确认第二阶段只调整当前路径与职责、BP00 readiness/交付白名单、BP01-BP05 活跃交付引用和 AL00/AP00 物理目录责任；Blueprint -> Contract -> Application 权威顺序、全部独立成熟度 Gate、领域事实、状态机和 PC00-PC05 历史未改变。候选 Commit 不能记录自身 hash；精确 Commit、Parent、路径和冻结结果由任务报告提供，并等待未参与修改者独立只读审查。
 - 本段写入后必须对最终 working 与 staged 快照从头重跑上述完整检查；候选 Commit 形成后还必须从冻结 Commit 重跑。任何失败结果不得计为通过证据。
 
+## 独立审查与 closeout 记录
+
+- 精确候选为 `1c1cd343980fdb9c95885ca31db33feb31cb7780`，Parent 为计划 Commit `3859c1fa63f91d5d15326b1d11d86f02a789e3f3`，提交路径精确为第二阶段 11 路径；baseline 到候选的累计范围精确为两阶段 12 路径。
+- reviewer threadId=`019fd6c0-1d2d-7c70-8843-99d2508bea0c`、hostId=`local` 对精确候选完成全程只读审查，结论 blocker=`0`、major=`0`、minor=`0`。审查确认 Parent、候选路径、累计范围、21 个 tracked Markdown/24 个本地链接、PC00-PC05 blob、`spec/blueprint/` 与 `spec/contract/` 职责、`START_HERE.md` 去除、AL00/AP00 权责、完整成熟度链、禁止路径和最终干净现场全部通过；该审查只作为 closeout 输入，不形成 Veronica Gate/Evidence 或成熟度。
+- closeout 前 writer 从精确候选重新核验 branch、HEAD、working/staged/untracked、remote/upstream、Git lock、worktree、可见 writer、根 `AGENTS.md` 唯一性、候选 Parent/路径、baseline 累计路径、全部适用 diff/show check、21 个 tracked Markdown/24 个本地链接、PC00-PC05 只读、禁止路径、状态和未开始成熟度，结果均符合预期。
+- closeout 提交只修改本计划、`plans/README.md` 与 `STATUS.md`，将 PC06 从 `in_progress` 调整为 `accepted`，BP00 保持 `planned`；为避免 Commit 自引用，本提交不预写 closeout SHA，真实值只允许在提交形成后由后继 readiness 记录引用。
+- 独立审查与 closeout 未发现 Scope、Non-goals、路径、权威顺序、成熟度或外部操作偏差。剩余风险继续以本计划“剩余风险”为准；review 0/0/0 和 Repository closeout 不证明 Blueprint、Contract、Application、Module 或任一 Gate 成熟度。
+
 ## Rollback
 
 - 第一阶段提交前只撤销本任务在精确三路径中的未提交修改，并保留任何无法归因的变化。
 - 计划 Commit 或候选交付形成后，回滚必须使用新的显式本地 Commit，不得重写历史。
+- closeout 或后继 readiness 提交形成后，任何回滚都必须使用新的显式本地 Commit；若已被 BP00 readiness 或后继任务消费，必须先索引并授权独立回滚/修订切片。
 - 候选进入独立审查或被后继计划引用后，必须先索引并授权独立回滚/修订切片；不得删除验证失败、审查 finding、旧 readiness 或历史路径记录。
 - 本切片不含运行时、数据、部署、生产或外部发布回滚。
 
@@ -136,6 +162,7 @@
 
 - 启动审计、必读、引用审计和第一阶段计划编写前无 Scope、Non-goals、基线、状态、路径、writer 或外部操作偏差。
 - 第一阶段 `git commit` 提示 committer identity 由主机配置自动推导为 `Echo <echo@EchoWorkMacBook.local>`；未修改 Git 配置、未 amend 或重写历史，计划 Commit Parent、路径和冻结验证不受影响。
+- 候选独立审查和获授权的严格两提交收口均发生在计划预设的候选冻结之后；未扩大候选交付范围，未修改 PC00-PC05 历史事实，未产生外部操作偏差。
 
 ## 剩余风险
 

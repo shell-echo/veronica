@@ -2,7 +2,7 @@
 
 ## 状态
 
-`accepted`。计划提交 `7e5606b756c83ca80ed43cd2a9afbef9ec64f274` 和候选交付 `45a94aa8e945a55e0c786872d25d3520da1adfc0` 已形成；独立只读审查对精确候选确认 blocker=`0`、major=`0`、minor=`0`，三个 P1 finding 均关闭。BP00 仍保持 `blocked`，只能在本 closeout 形成新的 readiness source 后，由单独 readiness Commit 精确绑定该来源并恢复为 `ready`。
+`accepted`。计划提交 `7e5606b756c83ca80ed43cd2a9afbef9ec64f274`、候选交付 `45a94aa8e945a55e0c786872d25d3520da1adfc0` 和 closeout `284632ead1e841e4b10cbc19e244a902d15a14b4` 已形成；独立只读审查对精确候选确认 blocker=`0`、major=`0`、minor=`0`，三个 P1 finding 均关闭。后继单独 readiness Commit 精确绑定该 closeout 作为新的 readiness source，并将 BP00 `blocked -> ready`；Blueprint 尚未开始，execution baseline 尚未锁定。
 
 本切片只维护 Repository ProjectControl 的计划与根治理文档，不形成 Blueprint Candidate、BlueprintRevision、ADR Decision Revision、Contract、GateResult、EvidenceBundle、EvidenceManifest 或任何 Veronica 成熟度结论。
 
@@ -17,14 +17,14 @@
 - 区分普通文字字段 `readiness source commit` 与 `execution baseline commit`：
   - `readiness source commit` 只说明哪一个已审查的 Repository ProjectControl closeout 为后继 readiness 判断提供来源；它不是 Blueprint、Contract 或执行范围基线。
   - `execution baseline commit` 是 BP00 真正开始写入时，用于计算 BP00 完整 committed/working/staged/untracked 变更范围的精确 Git Commit；只能在 BP00 `ready -> in_progress` 时确认并锁定。
-  - PC02 closeout `e707ebc3177427dcee4c6b11b9a681eff0ca802e` 保留为历史 readiness source。PC04 closeout 将成为新的 readiness source，但其 Commit 尚未形成，不在本计划或候选交付中预写 hash，也不作为 execution baseline。
+  - PC02 closeout `e707ebc3177427dcee4c6b11b9a681eff0ca802e` 保留为历史 readiness source。候选阶段未预写 PC04 closeout；现由后继 readiness Commit 精确记录 closeout `284632ead1e841e4b10cbc19e244a902d15a14b4` 为新的 readiness source，它不作为 execution baseline。
 - 记录 `e707ebc3177427dcee4c6b11b9a681eff0ca802e` 后、当前 PC04 启动前的精确提交链，并逐提交审计其是否实质改变 BP00 架构输入：
   - `ee4a5dd9cfbb0b12d7ee683774e9c40b0341e535`：BP00 readiness 记录提交；修改 `STATUS.md`、BP00 与计划索引，只记录状态和 PC02 历史 readiness source，不形成 execution baseline。
   - `84e6f98e7a5e1abcd9b59390c4959970274ef78f`：PC03 delivery；只增加非权威 OpenCode 参考、PC03 计划与索引，不改变 Veronica 架构来源、契约事实或成熟度。
   - `029a5b10c5c2a48117a7821b2bf86430672aad9a`：PC03 closeout；只修改 PC03 计划与计划索引，不改变 BP00 架构输入。
   - `b1bf33bf8e620430b486ab67d7d97eb5649f84da`：PC03 阶段检查修正；只修改 PC03 计划，不改变 BP00 架构输入，也是 PC04 的 Repository ProjectControl 启动基线。
   - `7e5606b756c83ca80ed43cd2a9afbef9ec64f274`：PC04 计划提交；只创建本计划并更新计划索引，不改变 Blueprint 内容或形成 execution baseline。
-  - PC04 的候选交付、后继 closeout 与独立 readiness 提交分别记录各自角色；未形成的 Commit 不写伪 hash，任何中间治理提交都不得被旧 readiness source 隐藏。
+  - PC04 候选交付 `45a94aa8e945a55e0c786872d25d3520da1adfc0` 与 closeout `284632ead1e841e4b10cbc19e244a902d15a14b4` 分别记录交付和收口角色；本独立 readiness 提交不预写自身 hash，任何中间治理提交都不得被旧 readiness source 隐藏。
 - 通过精确 parent diff、累计路径 diff 与逐行语义审查证明上述结论；范围验证使用当前切片的实际基线，并要求未来 BP00 范围验证使用其在 `ready -> in_progress` 时锁定的 execution baseline commit，不再使用旧 readiness source 代替。
 - 保留场景/产品 EvaluationGate，但明确它不阻塞 Kernel Semantics Freeze。KernelFreezeGate 的前置 Gate 精确限定为 ContractArtifactGate、ApplicationDependencyLockGate、ApplicationBaselineGate、PlatformIntegrationGate、ExtensionFreezeGate、ReliabilityGate、SecurityGate 和 CompatibilityEvolutionGate 各自的 passed GateResult、有效 EvidenceBundle 与 EvidenceManifest，以及适用的 QualifiedExtensionPortCandidate、KernelBaselineRevision、ApplicationFacingContract、目标 PublicExtensionPort 集合、支持/升级策略等冻结主体输入；不包含场景/产品 EvaluationGate。
 - 将场景/产品 Evaluation 保留到 Kernel Freeze 后的场景、正式 Module 或 Production Readiness 消费路径。BP05 必须要求 ADR 决定其精确后继消费阶段，不在计划中发明新的 Gate 类型。Kernel 语义/契约/可靠性/安全/兼容性结论与模型效果、任务质量、Artifact 场景正确性、时延、成本、人工接管和产品运维评价不得互相替代。
@@ -48,6 +48,7 @@
 - 计划提交：`7e5606b756c83ca80ed43cd2a9afbef9ec64f274`，Parent=`b1bf33bf8e620430b486ab67d7d97eb5649f84da`，精确路径为 `plans/PC04_REVALIDATE_BP00_READINESS.md` 与 `plans/README.md`。
 - 候选交付：`45a94aa8e945a55e0c786872d25d3520da1adfc0`，Parent=`7e5606b756c83ca80ed43cd2a9afbef9ec64f274`，精确修改总白名单中的 8 个路径。writer threadId=`019fd51f-ff57-7dc0-9f3f-ec02d96cff17`，hostId=`local`。
 - 独立审查：reviewer threadId=`019fd540-9b64-74c3-bbfb-66666fa2ed52`，hostId=`local`；精确审查 Commit=`45a94aa8e945a55e0c786872d25d3520da1adfc0`；结论 blocker=`0`、major=`0`、minor=`0`，三个 P1 finding 均确认关闭，审查全程只读。
+- PC04 closeout：`284632ead1e841e4b10cbc19e244a902d15a14b4`，Parent=`45a94aa8e945a55e0c786872d25d3520da1adfc0`，精确修改本计划、`plans/README.md`、`STATUS.md` 三个路径；该 Commit 是新的 readiness source，不是 execution baseline。
 - 历史 readiness source：PC02 closeout `e707ebc3177427dcee4c6b11b9a681eff0ca802e`。它继续解释 `ee4a5dd...` 的历史 readiness 判断，但不作为 PC04 或未来 BP00 的 execution baseline。
 - 启动时已确认 working、staged、untracked 均为空；无 remote，`main` 无 upstream；`blueprint/`、`contract/`、`application/`、`modules/` 与 `scripts/validate-project-control.sh` 不存在；仓库内只有根 `AGENTS.md`。
 - 必读输入为根 `AGENTS.md`、`README.md`、`TERMINOLOGY.md`、`ROADMAP.md`、`STATUS.md`、`REFERENCES.md`、`plans/README.md`、BP00、BP05、PC02 与 PC03；除总白名单路径外均只读。
@@ -60,7 +61,7 @@
 3. **P1 修复与阻塞记录**：计划提交形成后，才允许在总白名单内将 BP00 `ready -> blocked`，同步根治理顺序、术语、计划索引、BP00/BP05 验收要求和 STATUS，并逐项记录三个 finding 的关闭证据与恢复条件。
 4. **候选交付**：对 working/staged 快照运行完整范围、链接、状态、禁区、只读输入、历史提交、Evaluation/Kernel Freeze 语义、Digest 完整性、finding 映射与逐行精确 diff 检查；形成 Parent 为计划提交的本地候选交付 Commit。提交后对冻结 Commit 从头重跑验证。
 5. **独立只读审查前停止**：已报告任务 threadId/hostId、分支、计划提交、候选交付 Commit/Parent、精确路径、验证、偏差和剩余风险；未参与修改者随后对精确候选完成只读审查，结论 blocker=`0`、major=`0`、minor=`0`。
-6. **Closeout 与后继 readiness**：本次经后继授权形成 PC04 closeout；本 closeout 所在 Git Commit 以其角色自然成为新的 readiness source，但本文件不预写或自引用该尚未知 SHA。只有后续单独 readiness Commit 才记录其真实 hash 并将 BP00 `blocked -> ready`。BP00 真正 `ready -> in_progress` 时才核验并锁定 execution baseline commit。
+6. **Closeout 与后继 readiness**：PC04 closeout `284632ead1e841e4b10cbc19e244a902d15a14b4` 已形成新的 readiness source；后继单独 readiness Commit 记录该真实 hash 并将 BP00 `blocked -> ready`，但不记录自身 hash。BP00 真正 `ready -> in_progress` 时才核验并锁定 execution baseline commit。
 
 ## 所有权边界
 
@@ -129,7 +130,12 @@ PC04 总白名单仅限：
 - 候选快照的首次 canonical Digest 分节矩阵检查因 BP00 停止条件写作“ADR 缺少独立 Decision Revision”、没有连续使用规范类型名 `ADR Decision Revision` 而 exit `1`；该结果不计为通过证据。已统一规范类型名，并从头重跑要求矩阵与完整验证。
 - 候选冻结复验的首次基础脚本错误地从短 hash 补全了不存在的候选 SHA，精确 hash 断言 exit `1`；该命令构造结果不计为通过证据。读取 `git rev-parse HEAD` 返回的真实 `45a94aa8e945a55e0c786872d25d3520da1adfc0` 后从头重跑，候选 Commit 未改变，完整检查通过。
 - `git commit` 创建候选时提示 committer identity 由主机配置自动推导为 `Echo <echo@EchoWorkMacBook.local>`；未修改 Git 配置、未 amend，提交和验证结果不受影响。
+- `git commit` 创建 closeout 时再次提示相同的自动推导 committer identity；仍未修改 Git 配置或 amend，closeout SHA、Parent、路径和冻结验证不受影响。
+- 后继 readiness working 快照的首次状态/source 检查因 `STATUS.md` 用“后者尚未锁定”省略字段名、未命中检查器要求的完整 `execution baseline 尚未锁定` 而 exit `1`；该结果不计为通过证据。已展开完整字段名。
+- 为定位上述断言而临时构造的 `eval` 检查错误解释 Markdown 反引号，产生 `command not found` 并使该轮断言无效；该命令构造结果不计为通过证据。后继检查改用不含 `eval` 的直接固定字符串命令，并从头重跑 readiness 验证。
 - 验证命令若因命令构造、主机工具兼容或检查器假设失败，必须在此记录失败原因并使用等价、可读的命令完整重跑；失败尝试不计为通过。
+
+- 上述错误 `eval` 还意外在仓库根部生成 0 字节未跟踪文件 `ready`；后继完整范围检查据此正确失败。只读确认该文件为空且由本轮错误命令产生后，已删除该临时副作用；删除不计为验证通过，工作树清理后从头重跑全部 readiness 检查。
 
 ## 候选交付前验证记录
 
@@ -149,14 +155,21 @@ PC04 总白名单仅限：
 - branch=`main`，无 remote/upstream；只读输入无变化；18 个 tracked Markdown 相对链接检查通过；禁止目录、旧 validator 均不存在；状态、历史提交链、Kernel/Evaluation、canonical Digest 和 finding 映射矩阵全部通过。该验证是 Repository ProjectControl 记录，不是 Veronica GateResult 或 Evidence。
 - reviewer threadId=`019fd540-9b64-74c3-bbfb-66666fa2ed52`、hostId=`local` 独立检查候选 Parent/路径、状态机、三个 P1、拓扑与 Production Readiness 条件消费、Markdown 链接和 `git diff --check`；精确审查 Commit=`45a94aa8e945a55e0c786872d25d3520da1adfc0`，结论 blocker=`0`、major=`0`、minor=`0`。审查确认三个 P1 关闭，全程未修改、暂存、提交或执行外部操作。
 - 独立审查保留三项剩余风险：实际 canonical 算法、BlueprintRevision 与 ADR Decision Revision 尚未形成；post-freeze Evaluation 的精确消费点仍待 BP05 ADR；`ROADMAP.md`/`TERMINOLOGY.md` 的权威边界仍由 BP00 处理。
-- 本 closeout 所在 Commit 形成后，其角色即为新的 readiness source；为避免自引用，本文件不记录自身 SHA，也不把该 Commit 写成 execution baseline。精确 closeout hash 只由后继单独 readiness Commit 记录。
+- closeout `284632ead1e841e4b10cbc19e244a902d15a14b4` 形成后，其角色即为新的 readiness source；该 closeout 未在自身内容中记录 SHA，也未被写成 execution baseline。精确 hash 现由后继单独 readiness Commit 记录。
 
 ## Closeout 验证记录
 
 - 后继收口启动时重新只读确认 branch=`main`、HEAD=`45a94aa8e945a55e0c786872d25d3520da1adfc0`，working/staged/untracked 为空，无 remote/upstream；仓库内只有根 `AGENTS.md`，禁止目录与旧 validator 均不存在。通过 Codex 任务记录只读核对 reviewer 身份、精确候选和零 finding 结论，未发现输入漂移。
 - closeout working 快照只修改 `plans/PC04_REVALIDATE_BP00_READINESS.md`、`plans/README.md`、`STATUS.md`；`git diff --check` 与空暂存区的 `git diff --cached --check` 均 exit `0`，18 个 tracked Markdown 相对链接检查通过，全部其他路径只读。
 - 状态与语义检查确认 PC04=`accepted`、BP00=`blocked`、BP01-BP05=`planned`；计划、候选、writer/reviewer threadId/hostId、精确审查 Commit、blocker/major/minor、候选验证、失败重跑、偏差、Rollback 和剩余风险均已记录。本 closeout 未预写自身 SHA，未写 execution baseline，也未形成 Blueprint/Contract/Gate/Evidence/成熟度。
-- 本记录写入后必须对最终 working/staged 三路径快照和冻结 closeout Commit 完整重跑；为避免自引用，真实 closeout SHA 及冻结结果只由后继 readiness Commit 和任务报告记录。任一失败均停止 BP00 readiness 写入。
+- 本记录写入后对最终 working/staged 三路径快照和冻结 closeout Commit 的检查均通过；真实 closeout SHA 和冻结结果由本后继 readiness Commit 记录。任一后续验证失败仍停止 BP00 readiness 写入。
+
+## 后继 Readiness 记录
+
+- closeout `284632ead1e841e4b10cbc19e244a902d15a14b4` 的 Parent 精确为候选 `45a94aa8e945a55e0c786872d25d3520da1adfc0`，提交路径恰好为本计划、`plans/README.md`、`STATUS.md`；`git diff --check`、`git show --check`、状态、禁区、只读边界和干净工作树冻结复验通过。
+- 后继 readiness 写入从干净 `main@284632e...` 开始，只同步本计划、BP00、`plans/README.md`、`STATUS.md`；将 BP00 严格 `blocked -> ready`，PC04 保持 `accepted`，Blueprint 仍未开始。该提交不预写自身 SHA，不形成 Blueprint/Contract/Gate/Evidence/成熟度，也不锁定 execution baseline。
+- 清理错误检查器生成的 0 字节临时文件后，从头重跑 readiness working 验证：HEAD/Parent 精确，working 路径恰好为上述四个路径，staged/untracked 为空，`git diff --check` 与 `git diff --cached --check` 均 exit `0`；18 个 tracked Markdown 相对链接、PC01-PC04/BP00-BP05 状态、精确 readiness source、无 remote/upstream、禁区与只读边界全部通过。此前失败检查均已记录且不计为通过证据。
+- 本段写入后还必须重跑最终 working/staged 四路径快照，并对冻结 readiness Commit 复验；为避免自引用，本文件不记录 readiness Commit 自身 SHA，最终身份与冻结结果由任务报告提供。
 
 ## 剩余风险
 
@@ -164,4 +177,4 @@ PC04 总白名单仅限：
 - 后继 BP00 `ready -> in_progress` 前仍必须对当时 HEAD 重新核验并锁定 execution baseline，不能从 PC04 closeout 或 readiness source 推导该值。
 - 场景/产品 Evaluation 的精确 Kernel Freeze 后消费阶段仍需 BP05 ADR 决定；本切片只排除其作为 KernelFreezeGate 前置，不形成后继平台结论。
 - `ROADMAP.md` 与 `TERMINOLOGY.md` 的详细候选语义仍不是 Blueprint/Contract authority，后继 BP00 必须完成权威边界审计。
-- PC04 已通过独立审查并可 `accepted`，但 BP00 在单独 readiness Commit 精确记录本 closeout 前仍必须保持 `blocked`。
+- PC04 保持 `accepted`，BP00 已由单独 readiness Commit 精确记录 closeout 并恢复为 `ready`；未来派发前仍须重新核验 HEAD、范围和 execution baseline。

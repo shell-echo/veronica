@@ -74,7 +74,7 @@
 
 ## 停止条件
 
-- branch 或 HEAD 偏离本计划记录的基线，出现无法归因的 working、staged 或 untracked 变更，或出现 remote/upstream。
+- branch 必须始终保持 `main`；delivery 前 HEAD 必须精确等于基线 Git Commit，closeout 前 HEAD 必须精确等于 delivery Git Commit。任何阶段出现非预期 HEAD 或历史漂移、无法归因的 working/staged/untracked 变更，或出现 remote/upstream 时立即停止。
 - 实际写入路径超出白名单，或同一所有权边界出现另一写任务。
 - OpenCode 官方仓库、许可证、默认分支或参考能力无法由上游材料核实。
 - Scope、Non-goals、验证口径或输入发生实质变化。
@@ -99,6 +99,7 @@
 - delivery：本地 Git Commit `84e6f98e7a5e1abcd9b59390c4959970274ef78f`，Parent=`ee4a5dd9cfbb0b12d7ee683774e9c40b0341e535`，精确包含四个白名单路径；`git diff --check` 对 Parent..delivery exit `0`，提交后 working、staged、untracked 均为空，仓库无 remote/upstream，未 push。
 - delivery 独立验收：总控对精确 delivery Git Commit 核验 Parent、四路径、URL 唯一性、OpenManus 基线行、禁止目录/validator 和提交后 Git 状态，结论通过，未关闭 finding 为 blocker=`0`、major=`0`、minor=`0`。这是普通 Repository ProjectControl 审查，不是平台 Gate/Evidence。
 - closeout 启动与 working diff 核验：分支为 `main`，HEAD 精确为 delivery Git Commit，启动时 working、staged、untracked 均为空且无 remote/upstream；修改后从 delivery HEAD 到 working/staged/untracked 的路径并集仅为 `plans/PC03_REFERENCE_CATALOG_MAINTENANCE.md` 与 `plans/README.md`，`git diff --check` 和空暂存区的 `git diff --cached --check` 均 exit `0`。
+- closeout 后总控核验：总控对精确 closeout Git Commit `029a5b10c5c2a48117a7821b2bf86430672aad9a` 发现 1 项 minor，即原停止条件未区分 baseline、delivery 与 closeout 的阶段性 HEAD 要求；本次后续维护已改为阶段化规则，当前未关闭 finding 为 blocker=`0`、major=`0`、minor=`0`。该核验与修正只属于 Repository ProjectControl，不是 Veronica 平台 GateResult 或 Evidence。
 - 偏差：首轮实现曾新增两处不必要的专用重复声明，已按总控 minor finding 收敛；未改变 Scope 的目标、白名单或成熟度边界。
 - 当前交付形态：delivery Git Commit 已形成并完成普通独立验收；本次 closeout 仅记录该已知结果并关闭 PC03，不声称自身 Commit hash。PC03=`accepted` 只关闭低风险 Repository ProjectControl 参考目录维护；BP00 仍为 `ready`，Blueprint 未开始，不产生任何 Veronica Gate/Evidence 或成熟度提升。未执行 push、PR、部署、生产写入或外部发布。
 

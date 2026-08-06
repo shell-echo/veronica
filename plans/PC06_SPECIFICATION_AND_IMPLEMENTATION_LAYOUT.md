@@ -2,9 +2,9 @@
 
 ## 状态
 
-`accepted`。writer threadId=`019fd6ab-7264-70c2-888a-142dd57f6a2c`、hostId=`local`。启动与 execution baseline 为 `main@12c10d7ee08f1bf869ce2bfd52a8a45c7af8a06f`；该值只用于 PC06 Repository ProjectControl 完整范围验证，不是 BP00 execution baseline。第一阶段计划 Commit `3859c1fa63f91d5d15326b1d11d86f02a789e3f3` 的 Parent 精确为 baseline，候选 Commit `1c1cd343980fdb9c95885ca31db33feb31cb7780` 的 Parent 精确为计划 Commit。reviewer threadId=`019fd6c0-1d2d-7c70-8843-99d2508bea0c`、hostId=`local` 对精确候选完成独立只读审查，结论 blocker=`0`、major=`0`、minor=`0`。
+`accepted`。writer threadId=`019fd6ab-7264-70c2-888a-142dd57f6a2c`、hostId=`local`。启动与 execution baseline 为 `main@12c10d7ee08f1bf869ce2bfd52a8a45c7af8a06f`；该值只用于 PC06 Repository ProjectControl 完整范围验证，不是 BP00 execution baseline。第一阶段计划 Commit `3859c1fa63f91d5d15326b1d11d86f02a789e3f3` 的 Parent 精确为 baseline，候选 Commit `1c1cd343980fdb9c95885ca31db33feb31cb7780` 的 Parent 精确为计划 Commit，closeout Commit `6e0eb8f4cf39e68e9984bfc52eb1418e4ace24e3` 的 Parent 精确为候选。reviewer threadId=`019fd6c0-1d2d-7c70-8843-99d2508bea0c`、hostId=`local` 对精确候选完成独立只读审查，结论 blocker=`0`、major=`0`、minor=`0`。
 
-本切片因仓库所有者批准新的 Specification 与实现布局输入，将 BP00 从 `ready` 退回 `planned`，原因记录为 **readiness withdrawn for replanning**，不是阻塞 finding。PC05 closeout `c502aa4ac15440272fe7ea06ca1c41ba4af728ed` 及此前 readiness source 历史保持不变，但不再支持当前 BP00 派发；BP00 execution baseline 未锁定，Blueprint 尚未开始。
+本切片因仓库所有者批准新的 Specification 与实现布局输入，曾将 BP00 从 `ready` 退回 `planned`，原因记录为 **readiness withdrawn for replanning**，不是阻塞 finding。PC06 closeout `6e0eb8f4cf39e68e9984bfc52eb1418e4ace24e3` 现作为新的 BP00 readiness source；PC05 closeout `c502aa4ac15440272fe7ea06ca1c41ba4af728ed` 及此前 source 只保留为历史。BP00 当前为 `ready`，但 execution baseline 未锁定，必须等待未来另行明确派发；Blueprint 尚未开始。
 
 本切片只治理 Repository ProjectControl 中的未来路径与职责，不形成 Blueprint Candidate、BlueprintRevision、ContractRevision、ApplicationDependencyLock、GateResult、EvidenceBundle、EvidenceManifest、Module 资格或任何平台成熟度。
 
@@ -149,6 +149,13 @@
 - closeout 前 writer 从精确候选重新核验 branch、HEAD、working/staged/untracked、remote/upstream、Git lock、worktree、可见 writer、根 `AGENTS.md` 唯一性、候选 Parent/路径、baseline 累计路径、全部适用 diff/show check、21 个 tracked Markdown/24 个本地链接、PC00-PC05 只读、禁止路径、状态和未开始成熟度，结果均符合预期。
 - closeout 提交只修改本计划、`plans/README.md` 与 `STATUS.md`，将 PC06 从 `in_progress` 调整为 `accepted`，BP00 保持 `planned`；为避免 Commit 自引用，本提交不预写 closeout SHA，真实值只允许在提交形成后由后继 readiness 记录引用。
 - 独立审查与 closeout 未发现 Scope、Non-goals、路径、权威顺序、成熟度或外部操作偏差。剩余风险继续以本计划“剩余风险”为准；review 0/0/0 和 Repository closeout 不证明 Blueprint、Contract、Application、Module 或任一 Gate 成熟度。
+
+## Closeout 冻结与 BP00 readiness 记录
+
+- closeout Commit `6e0eb8f4cf39e68e9984bfc52eb1418e4ace24e3` 的 Parent 精确为候选 `1c1cd343980fdb9c95885ca31db33feb31cb7780`，提交路径精确为 `STATUS.md`、本计划与 `plans/README.md`。`git diff --check HEAD^ HEAD`、`git show --check`、21 个 tracked Markdown/24 个本地链接、PC00-PC05 只读、状态矩阵、禁止路径、成熟度和 working/staged/untracked 全空检查均通过。
+- closeout `git commit` 再次提示 committer identity 由主机配置自动推导为 `Echo <echo@EchoWorkMacBook.local>`；未修改 Git 配置、未 amend 或重写历史，Parent、路径和冻结验证不受影响。
+- 本后继 readiness 记录只将真实 closeout `6e0eb8f4cf39e68e9984bfc52eb1418e4ace24e3` 设为 BP00 readiness source，并将 BP00 从 `planned` 调整为 `ready`。PC06 保持 `accepted`，BP01-BP05 保持 `planned`；PC05 closeout 与更早 source 保留为历史但不再是当前 source。
+- BP00 execution baseline 仍未锁定，必须等待仓库所有者未来另行明确派发，并在 `ready -> in_progress` 时按当时未漂移 HEAD 锁定。PC06 baseline、计划、候选、closeout 和本 readiness Commit 都不能充当该 execution baseline；本 readiness Commit 不自引用自身 SHA。
 
 ## Rollback
 

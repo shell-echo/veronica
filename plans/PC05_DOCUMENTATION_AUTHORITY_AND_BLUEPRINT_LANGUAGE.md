@@ -2,9 +2,9 @@
 
 ## 状态
 
-`accepted`。writer threadId=`019fd622-c4e4-73f1-992f-a3848d90930a`、hostId=`local`。启动基线为 `main@88fe9b16ace8154242228fa0fd7332202453a0e5`；计划提交 `7ae0744ba199ff411b651c55107a948b7658d78b` 与原治理和路径迁移候选 `b3e45ebf4f532b057288279964fa2a73a9d28e03` 已形成。reviewer threadId=`019fd640-9dba-78e0-a09b-ead75d1796ea`、hostId=`local` 对原候选的独立只读审查结论为 blocker=`0`、major=`1`、minor=`0`，该候选未被 closeout；随后形成 replan Commit `c6c1f0b5b1987ec070a583f5f2a16290b82d0e81` 和修正候选 `355df87dfceee08b7b8e79f753a21ba0d92b6cdb`。同一 reviewer 对 Parent 精确为 replan Commit 的修正候选完成重新独立只读审查，结论 blocker=`0`、major=`0`、minor=`0`，原 BP04 旧路径 major 已关闭且无新 finding。修正候选作为 PC05 精确交付 Commit；本 closeout 只记录已形成的交付、验证和审查，不预写自身 Git Commit。PC01-PC05=`accepted`，BP00-BP05=`planned`，Blueprint 尚未开始。
+`accepted`。writer threadId=`019fd622-c4e4-73f1-992f-a3848d90930a`、hostId=`local`。启动基线为 `main@88fe9b16ace8154242228fa0fd7332202453a0e5`；计划提交 `7ae0744ba199ff411b651c55107a948b7658d78b` 与原治理和路径迁移候选 `b3e45ebf4f532b057288279964fa2a73a9d28e03` 已形成。reviewer threadId=`019fd640-9dba-78e0-a09b-ead75d1796ea`、hostId=`local` 对原候选的独立只读审查结论为 blocker=`0`、major=`1`、minor=`0`，该候选未被 closeout；随后形成 replan Commit `c6c1f0b5b1987ec070a583f5f2a16290b82d0e81` 和修正候选 `355df87dfceee08b7b8e79f753a21ba0d92b6cdb`。同一 reviewer 对 Parent 精确为 replan Commit 的修正候选完成重新独立只读审查，结论 blocker=`0`、major=`0`、minor=`0`，原 BP04 旧路径 major 已关闭且无新 finding。PC05 closeout Commit `c502aa4ac15440272fe7ea06ca1c41ba4af728ed` 的 Parent 精确为修正候选，提交路径精确为本计划、`plans/README.md`、`STATUS.md`，冻结验证全部通过。该 closeout 现在作为 BP00 readiness source；PC01-PC05=`accepted`，BP00=`ready`，BP01-BP05=`planned`，Blueprint 尚未开始。
 
-本切片因用户主动扩大文档信息架构与 Blueprint/ADR 语言权威输入，将 BP00 从 `ready` 调整为 `planned`，原因记录为 **readiness withdrawn for replanning**，不是阻塞 finding。PC04 closeout `284632ead1e841e4b10cbc19e244a902d15a14b4` 继续作为历史 readiness source；它不被改写，也不成为 execution baseline。BP00 execution baseline 仍未锁定。第二阶段、修正候选、重新独立审查和 PC05 closeout 条件均已完成，但 BP00 在后继独立 readiness Commit 形成前继续保持 `planned` 并禁止派发。
+本切片因用户主动扩大文档信息架构与 Blueprint/ADR 语言权威输入，将 BP00 从 `ready` 调整为 `planned`，原因记录为 **readiness withdrawn for replanning**，不是阻塞 finding。PC04 closeout `284632ead1e841e4b10cbc19e244a902d15a14b4` 保留为历史 readiness source；当前 readiness source 已更新为实际 PC05 closeout `c502aa4ac15440272fe7ea06ca1c41ba4af728ed`。BP00 已在独立 readiness Commit 中恢复为 `ready`，但该 readiness Commit 不预写自身 SHA、不充当或提前锁定 execution baseline；Blueprint 仍未开始，只有用户另行明确派发后才允许 `ready -> in_progress`。
 
 本切片只属于 Repository ProjectControl 文档信息架构与 Blueprint/ADR 语言权威治理，不形成 Blueprint Candidate、BlueprintRevision、ADR Decision Revision、Contract、GateResult、EvidenceBundle、EvidenceManifest 或任何平台成熟度结论。
 
@@ -57,6 +57,7 @@
 5. **独立审查 finding 与 replan**：reviewer threadId=`019fd640-9dba-78e0-a09b-ead75d1796ea`、hostId=`local` 对精确候选 `b3e45ebf4f532b057288279964fa2a73a9d28e03` 审查得到 blocker=`0`、major=`1`、minor=`0`。major finding 是当前 `planned` 的 BP04 在第 52 行仍引用已不存在的根 `TERMINOLOGY.md`，而当时 PC05 禁止修改 BP01-BP05。该 finding 不是通过证据，候选不得 closeout；停止原因是完成修复需要实质扩展白名单。恢复条件是先形成 Parent 精确为该候选、路径精确为本计划/索引/状态三文件的 replan Commit，并完成冻结验证，确认无漂移、单一 writer 与更新后的最小边界继续成立。
 6. **审查修正候选**：replan Commit 冻结验证通过后，才恢复单一 writer 修改；只修正 BP04 的一处当前有效路径，并在本计划中记录新候选验证。修正候选 Parent 必须精确为 replan Commit。形成修正候选后再次停止；PC05 保持 `in_progress`、BP00 保持 `planned`，等待未参与修改者重新独立只读审查，不 closeout。
 7. **PC05 closeout**：只有 reviewer 对精确修正候选给出 blocker=`0`、major=`0`、minor=`0` 且无未关闭 finding 后，才允许在本计划、`plans/README.md`、`STATUS.md` 中记录交付、验证、审查、偏差、Rollback 与剩余风险，并将 PC05 从 `in_progress` 调整为 `accepted`。BP00 在该提交中保持 `planned`，不得预写 closeout Commit 自身 SHA、readiness source 或 execution baseline；closeout 冻结复验全部通过后，才允许形成独立 BP00 readiness Commit。
+8. **BP00 readiness**：读取冻结 closeout 的真实完整 SHA 后，只有全部冻结验证通过，才允许形成 Parent 精确为该 closeout、路径精确为 BP00、本计划、`plans/README.md`、`STATUS.md` 的独立 readiness Commit。该提交把 closeout 记录为当前 readiness source 并将 BP00 从 `planned` 调整为 `ready`；不得记录 readiness Commit 自身 SHA 或把任一 readiness source 提前锁定为 execution baseline，也不得开始 Blueprint。
 
 ## 所有权边界
 
@@ -84,7 +85,7 @@
 
 独立审查后的 replan Commit 白名单精确为 `plans/PC05_DOCUMENTATION_AUTHORITY_AND_BLUEPRINT_LANGUAGE.md`、`plans/README.md`、`STATUS.md`。其后的修正候选 Commit 只允许修改 `plans/BP04_CONTROL_PLANE_RELIABILITY_AND_OPERABILITY.md` 与本计划；`plans/README.md`、`STATUS.md` 仅在确有必要记录候选状态时允许修改。BP04 的提交内 diff 必须只包含上述一处路径替换。
 
-PC05 closeout Commit 白名单精确为 `plans/PC05_DOCUMENTATION_AUTHORITY_AND_BLUEPRINT_LANGUAGE.md`、`plans/README.md`、`STATUS.md`。后继 BP00 readiness Commit 的所有权由用户另行授权并严格限制为 BP00、本计划、`plans/README.md`、`STATUS.md`；两者不得合并或预写尚未形成的 Commit。
+PC05 closeout Commit 白名单精确为 `plans/PC05_DOCUMENTATION_AUTHORITY_AND_BLUEPRINT_LANGUAGE.md`、`plans/README.md`、`STATUS.md`。BP00 readiness Commit 白名单精确为 `plans/BP00_MINIMUM_ARCHITECTURE_BASELINE.md`、本计划、`plans/README.md`、`STATUS.md`；两者不得合并或预写尚未形成的 Commit。
 
 ## 验证
 
@@ -139,6 +140,8 @@ PC05 closeout Commit 白名单精确为 `plans/PC05_DOCUMENTATION_AUTHORITY_AND_
 - 修正候选 `355df87dfceee08b7b8e79f753a21ba0d92b6cdb` 的 Parent 精确为 replan Commit，提交路径精确为 `STATUS.md`、`plans/BP04_CONTROL_PLANE_RELIABILITY_AND_OPERABILITY.md`、本计划、`plans/README.md`。候选冻结 Git 范围复验与 `git show --check` 均 exit `0`；三组移动仍为 `R100` 且 blob 分别保持 `24016e9f8a1b11c7585be37b9ad86d88acff49e4`、`3d57d34df44c7b7568e4c0afb60852b273a8e8e9`、`12f24fb23c70d4565acddc9de44335899968b047`。
 - closeout 前从精确候选重跑内容冻结检查：20 个 Markdown/23 个本地链接有效，current planned/current effective 旧根路径为 0，启动基线到候选累计 no-renames 白名单为 14 路径，六个 Blueprint 交付路径未变，语言/成员集合、翻译禁区、状态/成熟度和禁止路径检查均 exit `0`。reviewer 对该精确候选及 Parent 的重新独立只读审查结论为 blocker=`0`、major=`0`、minor=`0`，原 major 已关闭且无新 finding；该审查只作为 PC05 closeout 输入。
 - PC05 closeout 暂存快照确认 Parent 将精确指向修正候选，暂存路径精确为本计划、`plans/README.md`、`STATUS.md`，working/untracked 为空且无 remote/upstream 或 Git lock；Parent/working/cached diff check、累计 14 路径、三组 `R100`/blob、20 个 Markdown/23 个本地链接、current planned/current effective 旧根路径清零、六路径/语言/翻译/状态/成熟度/禁止路径检查均 exit `0`。本记录写入后对最终暂存快照从头重跑；closeout Commit 不记录自身 SHA，冻结 Commit 的真实 SHA、Parent、路径和结果由任务报告提供。
+- closeout `c502aa4ac15440272fe7ea06ca1c41ba4af728ed` 的 Parent 精确为修正候选，提交路径精确为三文件白名单；`git show --check`、Parent/启动基线/working/cached diff check、累计 14 路径、三组 `R100`/blob、20 个 Markdown/23 个本地链接、旧根路径、六路径/语言/翻译/状态/成熟度/禁止路径与干净现场冻结检查均 exit `0`。
+- BP00 readiness 暂存快照确认 Parent 将精确指向 PC05 closeout，暂存路径精确为 BP00、本计划、`plans/README.md`、`STATUS.md`，working/untracked 为空且无 remote/upstream 或 Git lock；Parent/working/cached diff check、累计 14 路径、三组 `R100`/blob、20 个 Markdown/23 个本地链接、current planned/current effective 旧根路径清零、六路径/语言/翻译/状态/成熟度/禁止路径检查均 exit `0`。状态为 PC01-PC05=`accepted`、BP00=`ready`、BP01-BP05=`planned`，当前 readiness source 精确为 PC05 closeout且 execution baseline 未锁定。本记录写入后对最终暂存快照从头重跑；readiness Commit 不记录自身 SHA，冻结 Commit 的真实 SHA、Parent、路径和结果由任务报告提供。
 
 ## Rollback
 
@@ -160,6 +163,7 @@ PC05 closeout Commit 白名单精确为 `plans/PC05_DOCUMENTATION_AUTHORITY_AND_
 - 修正候选首次 current-effective 根路径分类检查把 `docs/README.md` 中合法的同目录相对链接 `(TERMINOLOGY.md)`、`(ROADMAP.md)`、`(REFERENCES.md)` 误判为根路径，命令 exit `1`；文件未改变，该失败不计为通过证据。检查器改为从每个 Markdown 所在目录解析 link target 后从头重跑，合法链接解析到 `docs/`，current planned/current effective 失效根路径均为 0，exit `0`。
 - 修正候选最终 working 基础检查首次使用 `set -e` 后直接执行预期失败的 upstream 查询，shell 在返回预期 exit `128` 时提前退出，未到达后继的退出码断言；仓库文件未改变，该结果不计为通过证据。后继改用 `if` 分支显式接收“无 upstream”的 exit `128`，并从头重跑完整 working 检查。
 - 本次 closeout 内容冻结检查第一次在工具编排层使用包含 Ruby 反引号的 JavaScript 模板，编排脚本在任何 shell 命令执行前报 `SyntaxError`；仓库未改变，该结果不计为验证证据。后继改用不含冲突字符的检查器，从四组检查第一项起完整重跑并全部 exit `0`。
+- closeout `git commit` 再次提示 committer identity 由主机配置自动推导为 `Echo <echo@EchoWorkMacBook.local>`；未修改 Git 配置、未 amend 或重写历史，提交 Parent、路径和冻结验证不受影响。
 
 ## 剩余风险
 
@@ -168,4 +172,4 @@ PC05 closeout Commit 白名单精确为 `plans/PC05_DOCUMENTATION_AUTHORITY_AND_
 - BlueprintRevision 的精确成员集合、ADR 是否属于成员集合、两类 identity/canonical Digest 和自引用规避仍必须由 BP00 交付并经独立架构审查。
 - 翻译与本地化尚无计划、资产、状态或验证；未来需要时必须建立独立切片，不能从本次延期推导任何可用性或一致性结论。
 - 本地提交保存在无 remote/upstream 的 checkout 中，未获得远端持久性；未授权也不会执行 push 或外部发布。
-- 原候选 `b3e45ebf4f532b057288279964fa2a73a9d28e03` 保留 major=`1` 的历史审查结论；修正候选已通过重新独立只读审查并关闭该具体 finding，但这只支持 PC05 Repository ProjectControl closeout。BP00 readiness 仍必须由后继独立 Commit 绑定真实 closeout SHA；BP00 execution baseline 继续未锁定，Blueprint 也尚未开始。
+- 原候选 `b3e45ebf4f532b057288279964fa2a73a9d28e03` 保留 major=`1` 的历史审查结论；修正候选已通过重新独立只读审查并关闭该具体 finding，但这只支持 PC05 Repository ProjectControl closeout。BP00 当前 `ready` 只表示计划输入、范围和验证可派发；execution baseline 继续未锁定，Blueprint 也尚未开始，必须由用户另行明确派发。

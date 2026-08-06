@@ -2,7 +2,7 @@
 
 ## 状态
 
-`in_progress`。writer threadId=`019fd622-c4e4-73f1-992f-a3848d90930a`、hostId=`local`。启动基线为 `main@88fe9b16ace8154242228fa0fd7332202453a0e5`；启动时 working、staged、untracked 均为空，无 remote/upstream、Git lock 或其他可见写者。计划提交 `7ae0744ba199ff411b651c55107a948b7658d78b` 与治理和路径迁移候选 `b3e45ebf4f532b057288279964fa2a73a9d28e03` 已形成。reviewer threadId=`019fd640-9dba-78e0-a09b-ead75d1796ea`、hostId=`local` 对精确候选及其 Parent `7ae0744ba199ff411b651c55107a948b7658d78b` 完成独立只读审查，结论 blocker=`0`、major=`1`、minor=`0`；该候选不能 closeout。PC05 因 major finding 停止后进入本次 replan，仍保持 `in_progress`；PC01-PC04=`accepted`，BP00-BP05=`planned`，Blueprint 尚未开始。
+`in_progress`。writer threadId=`019fd622-c4e4-73f1-992f-a3848d90930a`、hostId=`local`。启动基线为 `main@88fe9b16ace8154242228fa0fd7332202453a0e5`；启动时 working、staged、untracked 均为空，无 remote/upstream、Git lock 或其他可见写者。计划提交 `7ae0744ba199ff411b651c55107a948b7658d78b` 与治理和路径迁移候选 `b3e45ebf4f532b057288279964fa2a73a9d28e03` 已形成。reviewer threadId=`019fd640-9dba-78e0-a09b-ead75d1796ea`、hostId=`local` 对精确候选及其 Parent `7ae0744ba199ff411b651c55107a948b7658d78b` 完成独立只读审查，结论 blocker=`0`、major=`1`、minor=`0`；该候选不能 closeout。replan Commit `c6c1f0b5b1987ec070a583f5f2a16290b82d0e81` 已形成并通过冻结验证，Parent 精确为原候选；恢复条件满足后，本修正候选只修复 reviewer 指出的 BP04 当前路径并等待重新独立审查。PC05 仍保持 `in_progress`；PC01-PC04=`accepted`，BP00-BP05=`planned`，Blueprint 尚未开始。
 
 本切片因用户主动扩大文档信息架构与 Blueprint/ADR 语言权威输入，将 BP00 从 `ready` 调整为 `planned`，原因记录为 **readiness withdrawn for replanning**，不是阻塞 finding。PC04 closeout `284632ead1e841e4b10cbc19e244a902d15a14b4` 继续作为历史 readiness source；它不被改写，也不成为 execution baseline。BP00 execution baseline 仍未锁定。第二阶段已同步 BP00 正文，但原候选审查存在 major finding，修正候选、重新独立审查与 closeout 尚未完成，BP00 继续禁止派发。
 
@@ -129,6 +129,10 @@
 - `AGENTS.md` 必读顺序、职责与顶层生命周期资产检查，`docs/README.md` 权威映射检查，BP00 路径/语言/成员集合/六路径白名单检查，计划索引状态与语言检查，以及禁区/翻译产物检查均 exit `0`。状态为 PC01-PC04=`accepted`、PC05=`in_progress`、BP00-BP05=`planned`；Blueprint 未开始。
 - 修正暂存偏差后的完整 staged 检查从 index 确认 working/untracked 为空，候选与累计 no-renames 路径均为 13 条；20 个 staged Markdown、23 个本地链接有效，三组移动均为 `R100` 且 index blob 与启动基线相同。README 仅三个相对链接目标变化，BP00 六路径白名单逐字不变；全部 diff check、权威/语言/状态、禁区和翻译产物检查均 exit `0`。
 - 本段写入后必须对最终 working 与 staged 快照从头重跑上述完整检查；候选 Commit 形成后还必须对冻结 Commit 重跑。候选不能记录自身 hash，精确 Commit、Parent、路径与冻结结果由任务报告提供。
+- 独立审查确认原候选 `b3e45ebf4f532b057288279964fa2a73a9d28e03` 的 Parent 为 `7ae0744ba199ff411b651c55107a948b7658d78b`，结论 blocker=`0`、major=`1`、minor=`0`；BP04:52 当前有效旧路径是唯一 major finding，原候选和 finding 均未被计为通过证据。
+- replan Commit `c6c1f0b5b1987ec070a583f5f2a16290b82d0e81` 的 Parent 精确为 `b3e45ebf4f532b057288279964fa2a73a9d28e03`，提交路径精确为 `STATUS.md`、本计划、`plans/README.md`。`git show --check`、Parent/启动基线 `git diff --check`、working/cached diff check、20 个 Markdown/23 个相对链接、累计 no-renames 13 路径、冻结空工作树、remote/upstream/lock/禁止目录与旧 validator 检查均 exit `0`；当时 current planned 旧根路径分类精确为待修复的 BP04:52 一处。
+- 本修正候选将 BP04:52 的根 `TERMINOLOGY.md` 精确改为 `docs/TERMINOLOGY.md`，不改 BP04 其他内容；同时只在本计划、`plans/README.md`、`STATUS.md` 记录 replan 与候选状态。候选不能记录自身 hash；精确候选 Commit、Parent、路径和冻结结果由任务报告提供，并等待未参与修改者重新独立只读审查。
+- 修正候选最终 working 检查确认 HEAD 精确为 replan Commit，四个 working 路径精确符合修正阶段白名单，staged/untracked 为空；启动基线到 HEAD、working、staged、untracked 的累计 no-renames 并集精确为扩展后 14 路径。基线/working/cached diff check、三个 `R100` 与原 blob 一致性、20 个 Markdown/23 个相对链接、BP04 单行路径替换、current planned/current effective 旧根路径清零、accepted 历史 67 处与 PC05 迁移历史 21 处分类、六个 Blueprint 交付路径、语言/成员集合、翻译禁区、状态/成熟度、remote/upstream/lock/禁止目录与旧 validator 检查均 exit `0`。
 
 ## Rollback
 
@@ -146,6 +150,9 @@
 - 第二阶段初次引用分类扫描使用当前 `rg` 默认引擎不支持的 lookbehind，命令 exit `2`；没有修改文件，也不计为通过证据。后继改用不含 lookbehind 的普通表达式对全部 Markdown 完整重跑，结合当前有效路径检查和历史计划相对基线检查完成分类，均 exit `0`。
 - 第二阶段首次显式暂存命令把三个已由 `git mv` 暂存删除、且工作树中不再存在的根路径同时列为 `git add -A` pathspec，Git 以“不匹配任何文件” exit `128`。检查确认该命令没有部分暂存副作用，三组 rename 仍为 `R100`；该结果不计为通过证据。后继只暂存仍存在的修改/新增路径，再对完整 staged no-renames 路径集合从头验证。
 - 本次 replan 启动审计首次将 Git 状态读取与锁扫描并行执行，锁扫描短暂观察到读取命令刷新 index 时的 `.git/index.lock`；该并发测量不能证明无锁，也不能归因于外部写者，不计为通过证据。全部 Git 命令结束后改为顺序重跑两次锁、工作树和进程检查，均确认无锁、无可见 Git 写进程且工作树为空，才继续 replan。
+- replan `git commit` 再次提示 committer identity 由主机配置自动推导为 `Echo <echo@EchoWorkMacBook.local>`；未修改 Git 配置、未 amend 或重写历史，提交 Parent、路径和冻结验证不受影响。
+- 修正候选首次 current-effective 根路径分类检查把 `docs/README.md` 中合法的同目录相对链接 `(TERMINOLOGY.md)`、`(ROADMAP.md)`、`(REFERENCES.md)` 误判为根路径，命令 exit `1`；文件未改变，该失败不计为通过证据。检查器改为从每个 Markdown 所在目录解析 link target 后从头重跑，合法链接解析到 `docs/`，current planned/current effective 失效根路径均为 0，exit `0`。
+- 修正候选最终 working 基础检查首次使用 `set -e` 后直接执行预期失败的 upstream 查询，shell 在返回预期 exit `128` 时提前退出，未到达后继的退出码断言；仓库文件未改变，该结果不计为通过证据。后继改用 `if` 分支显式接收“无 upstream”的 exit `128`，并从头重跑完整 working 检查。
 
 ## 剩余风险
 
@@ -154,4 +161,4 @@
 - BlueprintRevision 的精确成员集合、ADR 是否属于成员集合、两类 identity/canonical Digest 和自引用规避仍必须由 BP00 交付并经独立架构审查。
 - 翻译与本地化尚无计划、资产、状态或验证；未来需要时必须建立独立切片，不能从本次延期推导任何可用性或一致性结论。
 - 本地提交保存在无 remote/upstream 的 checkout 中，未获得远端持久性；未授权也不会执行 push 或外部发布。
-- 原候选 `b3e45ebf4f532b057288279964fa2a73a9d28e03` 的 major finding 尚未在本 replan Commit 中修复；只有 replan 冻结验证通过后的独立修正候选才能关闭该具体路径缺陷，且新候选仍需未参与修改者重新独立只读审查。
+- 原候选 `b3e45ebf4f532b057288279964fa2a73a9d28e03` 保留 major=`1` 的历史审查结论；本修正候选只修复该具体路径缺陷，尚未获得未参与修改者的重新独立只读审查，不能 closeout 或据此恢复 BP00 readiness。

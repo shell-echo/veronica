@@ -2,9 +2,9 @@
 
 ## 状态
 
-`in_progress`。writer threadId=`019fd622-c4e4-73f1-992f-a3848d90930a`、hostId=`local`。启动基线为 `main@88fe9b16ace8154242228fa0fd7332202453a0e5`；启动时 working、staged、untracked 均为空，无 remote/upstream、Git lock 或其他可见写者。计划提交 `7ae0744ba199ff411b651c55107a948b7658d78b` 已形成；治理与路径迁移候选等待独立只读审查。PC01-PC04=`accepted`，BP00-BP05=`planned`，Blueprint 尚未开始。
+`in_progress`。writer threadId=`019fd622-c4e4-73f1-992f-a3848d90930a`、hostId=`local`。启动基线为 `main@88fe9b16ace8154242228fa0fd7332202453a0e5`；启动时 working、staged、untracked 均为空，无 remote/upstream、Git lock 或其他可见写者。计划提交 `7ae0744ba199ff411b651c55107a948b7658d78b` 与治理和路径迁移候选 `b3e45ebf4f532b057288279964fa2a73a9d28e03` 已形成。reviewer threadId=`019fd640-9dba-78e0-a09b-ead75d1796ea`、hostId=`local` 对精确候选及其 Parent `7ae0744ba199ff411b651c55107a948b7658d78b` 完成独立只读审查，结论 blocker=`0`、major=`1`、minor=`0`；该候选不能 closeout。PC05 因 major finding 停止后进入本次 replan，仍保持 `in_progress`；PC01-PC04=`accepted`，BP00-BP05=`planned`，Blueprint 尚未开始。
 
-本切片因用户主动扩大文档信息架构与 Blueprint/ADR 语言权威输入，将 BP00 从 `ready` 调整为 `planned`，原因记录为 **readiness withdrawn for replanning**，不是阻塞 finding。PC04 closeout `284632ead1e841e4b10cbc19e244a902d15a14b4` 继续作为历史 readiness source；它不被改写，也不成为 execution baseline。BP00 execution baseline 仍未锁定。第二阶段已同步 BP00 正文，但 PC05 尚未独立审查与 closeout，BP00 继续禁止派发。
+本切片因用户主动扩大文档信息架构与 Blueprint/ADR 语言权威输入，将 BP00 从 `ready` 调整为 `planned`，原因记录为 **readiness withdrawn for replanning**，不是阻塞 finding。PC04 closeout `284632ead1e841e4b10cbc19e244a902d15a14b4` 继续作为历史 readiness source；它不被改写，也不成为 execution baseline。BP00 execution baseline 仍未锁定。第二阶段已同步 BP00 正文，但原候选审查存在 major finding，修正候选、重新独立审查与 closeout 尚未完成，BP00 继续禁止派发。
 
 本切片只属于 Repository ProjectControl 文档信息架构与 Blueprint/ADR 语言权威治理，不形成 Blueprint Candidate、BlueprintRevision、ADR Decision Revision、Contract、GateResult、EvidenceBundle、EvidenceManifest 或任何平台成熟度结论。
 
@@ -27,12 +27,13 @@
 - 规定 BlueprintRevision 的规范成员文本与 ADR Decision Revision 的规范文本使用英文。六个 Blueprint 交付路径白名单保持不变；交付白名单不等于 BlueprintRevision 成员集合。BP00 仍必须决定精确成员集合、ADR 是否属于 BlueprintRevision，以及 BlueprintRevision 与 ADR Decision Revision 各自独立的 identity 和 canonical Digest。
 - 将翻译与本地化明确延期到未来独立计划；本切片不创建或治理任何翻译资产，翻译也不属于 BP00 交付或 acceptance 条件。
 - 保留 PC01-PC04 已接受计划中的旧路径作为历史事实，不做全局词法替换；只修正当前有效规则与导航。
+- 处理独立审查发现的唯一 major finding：`plans/BP04_CONTROL_PLANE_RELIABILITY_AND_OPERABILITY.md` 是当前 `planned` 计划，其验证段仍引用已迁移且不存在的根 `TERMINOLOGY.md`。本次只允许将该一处当前有效引用改为 `docs/TERMINOLOGY.md`，不改变 BP04 的其他文字、语义、状态或交付边界。
 
 ## Non-goals
 
 - 不创建或修改 `blueprint/`、`contract/`、`application/`、`modules/`、`deploy/` 或 `operations/`。
 - 不恢复或创建 `scripts/validate-project-control.sh`，不建立仓库专用 validator、全量内容 Manifest、ProjectControl Gate/Evidence Schema 或多段控制 Revision。
-- 不修改 BP01-BP05、PC01-PC04 或其他历史计划，不重写其中记录的旧路径历史。
+- 不修改 BP01、BP02、BP03、BP05、PC01-PC04 或其他历史计划，不重写其中记录的旧路径历史。除将 BP04 当前验证段唯一一处根 `TERMINOLOGY.md` 引用改为 `docs/TERMINOLOGY.md` 外，不修改 BP04 其他内容。
 - 不开始 BP00 Blueprint 交付，不创建 BlueprintRevision 或 ADR Decision Revision，不选择其精确成员集合、canonical 序列化、Digest 算法或 identity。
 - 不把 Blueprint 交付白名单解释为 BlueprintRevision 成员集合，也不预判 ADR 是否属于该成员集合。
 - 不翻译现有文档；不创建 `README.zh-CN.md`、任何 `*.zh-CN.md`、翻译目录、翻译状态、翻译 Digest 或翻译工具。
@@ -53,6 +54,8 @@
 2. **计划与状态提交**：只创建本计划并更新 `plans/README.md`、`STATUS.md`。PC05=`in_progress`；BP00=`planned`，记录 readiness withdrawn for replanning、历史 readiness source、execution baseline 未锁定与 BP00 正文待第二阶段同步。提交 Parent 必须精确为启动基线，路径必须精确等于本阶段三路径白名单。
 3. **治理与路径迁移候选**：只有第二阶段提交冻结验证通过后，才允许执行文档移动、创建 `docs/README.md`，更新根治理/导航、BP00 和 PC05 记录。PC05 保持 `in_progress`，BP00 保持 `planned`，Blueprint 未开始。
 4. **候选冻结与停止**：形成 Parent 精确为计划提交的本地候选交付 Commit；对冻结 Commit 从头重跑全部验证。随后停止，不自行将 PC05 标为 `accepted`，不恢复 BP00=`ready`，不做 closeout，等待未参与修改者对精确候选 Commit 进行独立只读审查。
+5. **独立审查 finding 与 replan**：reviewer threadId=`019fd640-9dba-78e0-a09b-ead75d1796ea`、hostId=`local` 对精确候选 `b3e45ebf4f532b057288279964fa2a73a9d28e03` 审查得到 blocker=`0`、major=`1`、minor=`0`。major finding 是当前 `planned` 的 BP04 在第 52 行仍引用已不存在的根 `TERMINOLOGY.md`，而当时 PC05 禁止修改 BP01-BP05。该 finding 不是通过证据，候选不得 closeout；停止原因是完成修复需要实质扩展白名单。恢复条件是先形成 Parent 精确为该候选、路径精确为本计划/索引/状态三文件的 replan Commit，并完成冻结验证，确认无漂移、单一 writer 与更新后的最小边界继续成立。
+6. **审查修正候选**：replan Commit 冻结验证通过后，才恢复单一 writer 修改；只修正 BP04 的一处当前有效路径，并在本计划中记录新候选验证。修正候选 Parent 必须精确为 replan Commit。形成修正候选后再次停止；PC05 保持 `in_progress`、BP00 保持 `planned`，等待未参与修改者重新独立只读审查，不 closeout。
 
 ## 所有权边界
 
@@ -69,6 +72,7 @@
 - `STATUS.md`
 - `plans/README.md`
 - `plans/BP00_MINIMUM_ARCHITECTURE_BASELINE.md`
+- `plans/BP04_CONTROL_PLANE_RELIABILITY_AND_OPERABILITY.md`（仅独立审查 finding 指出的根 `TERMINOLOGY.md` -> `docs/TERMINOLOGY.md` 一处路径修正）
 - `plans/PC05_DOCUMENTATION_AUTHORITY_AND_BLUEPRINT_LANGUAGE.md`
 - `TERMINOLOGY.md` -> `docs/TERMINOLOGY.md`
 - `ROADMAP.md` -> `docs/ROADMAP.md`
@@ -77,14 +81,18 @@
 
 除上述路径外全部只读；同一所有权边界不允许第二个写任务。六个 Blueprint 交付路径白名单保持为 `blueprint/AGENTS.md`、`blueprint/START_HERE.md`、`blueprint/docs/README.md`、`blueprint/docs/00_ARCHITECTURE_BASELINE.md`、`blueprint/docs/01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md`、`blueprint/docs/DECISIONS.md`，本切片不创建或修改它们。
 
+独立审查后的 replan Commit 白名单精确为 `plans/PC05_DOCUMENTATION_AUTHORITY_AND_BLUEPRINT_LANGUAGE.md`、`plans/README.md`、`STATUS.md`。其后的修正候选 Commit 只允许修改 `plans/BP04_CONTROL_PLANE_RELIABILITY_AND_OPERABILITY.md` 与本计划；`plans/README.md`、`STATUS.md` 仅在确有必要记录候选状态时允许修改。BP04 的提交内 diff 必须只包含上述一处路径替换。
+
 ## 验证
 
 - 对第一阶段计划提交和第二阶段候选提交分别验证精确 Parent、提交路径与阶段白名单；运行 `git diff --check`、`git diff --cached --check`、适用的基线/Parent diff check 和 `git show --check`，记录每个退出码。
+- 对独立审查后的 replan Commit 验证 Parent 精确为 `b3e45ebf4f532b057288279964fa2a73a9d28e03`，提交路径精确为本计划、`plans/README.md`、`STATUS.md`；对修正候选验证 Parent 精确为 replan Commit，且 BP04 的提交内 diff 只有一处 `TERMINOLOGY.md` -> `docs/TERMINOLOGY.md` 路径替换。两个新增提交分别运行 `git diff --check`、`git diff --cached --check`、`git show --check` 并记录退出码。
 - 使用 `PC05_BASE_REV=88fe9b16ace8154242228fa0fd7332202453a0e5` 执行 `plans/README.md` 的统一范围验证；汇总基线到 `HEAD`、working、staged、untracked 的完整路径并集，结果必须全部位于第二阶段总白名单。
 - 每次提交前后确认 branch=`main`、预期 HEAD/Parent、working/staged/untracked、remote/upstream、Git lock 和其他可见写者；候选冻结后工作树必须全空。
 - 通过基线 Git blob 与移动后文件 blob/hash 或逐字比较，证明 `TERMINOLOGY.md`、`ROADMAP.md`、`REFERENCES.md` 的原内容与新路径内容一致。若存在必须修复的相对链接，先停止并记录发现，不把内容性修改计为移动一致。
 - 检查全部 tracked Markdown 与本轮新增 Markdown 的相对链接；URL、页内锚点和代码示例不作为本地路径。
 - 逐项检查当前有效文档的必读顺序、职责、导航、BP00 输入/所有权/验证/停止条件和计划索引使用新路径；将 accepted 历史计划中的旧路径命中分类为历史记录，不要求词法清零。
+- 检查当前 `planned` 的 BP01-BP05 不再引用已迁移的根 `TERMINOLOGY.md`、`ROADMAP.md` 或 `REFERENCES.md`；accepted 历史计划和 PC05 启动/迁移历史中的旧路径可以保留，但必须分类且不得冒充当前有效导航。
 - 检查 `AGENTS.md` 明确根文档、`docs/README.md` 与三个 `docs/` 文档的职责和权威边界，并声明目录位置不决定权威性；检查 `plans/`、`blueprint/`、`contract/`、`application/`、`modules/` 仍为顶层生命周期资产。
 - 检查 `docs/README.md` 只提供简洁导航、职责与权威边界，不反向定义 Blueprint/Contract，也不宣称 BlueprintRevision 已形成。
 - 检查 BP00 明确 BlueprintRevision 规范成员文本和 ADR Decision Revision 规范文本使用英文；交付白名单不等于成员集合；精确成员集合、ADR 成员关系及两类独立 identity/canonical Digest 仍由 BP00 决定。
@@ -98,7 +106,9 @@
 
 - branch、HEAD、Parent、working/staged/untracked、remote/upstream、Git lock、其他写者或计划状态与本计划阶段预期不一致。
 - 第一阶段提交路径不是精确三路径，或第二阶段候选 Parent 不精确指向计划提交。
-- 需要扩展任一阶段白名单、修改 BP01-BP05/PC01-PC04/其他历史计划、创建禁止目录或恢复旧 validator 才能完成任务。
+- 需要再次扩展任一阶段白名单、修改 BP01/BP02/BP03/BP05、PC01-PC04 或其他历史计划、修改 BP04 指定路径以外的内容、创建禁止目录或恢复旧 validator 才能完成任务。
+- 独立审查后的 replan Commit Parent/路径不精确，冻结前发生漂移，或在 replan Commit 冻结验证通过前开始修正 BP04。
+- 修正候选需要修改 BP01、BP02、BP03、BP05、PC01-PC04 或其他历史计划，BP04 除唯一旧路径替换外出现任何 diff，或当前 `planned` 的 BP01-BP05 仍存在已迁移根路径的当前有效引用。
 - 三份移动文档无法保持原语言和实质语义，发现必须进行内容性修改，或相对链接修正会改变文档语义。
 - 无法把当前有效规则的新路径与 accepted 历史计划的旧路径事实可靠区分。
 - 语言规则必须把交付白名单提升为 BlueprintRevision 成员集合、预判 ADR 成员关系，或让两类架构 identity/Digest 互相替代才能成立。
@@ -135,6 +145,7 @@
 - 第一阶段 `git commit` 提示 committer identity 由主机配置自动推导为 `Echo <echo@EchoWorkMacBook.local>`；未修改 Git 配置、未 amend，提交 Parent、路径和验证结果不受影响。
 - 第二阶段初次引用分类扫描使用当前 `rg` 默认引擎不支持的 lookbehind，命令 exit `2`；没有修改文件，也不计为通过证据。后继改用不含 lookbehind 的普通表达式对全部 Markdown 完整重跑，结合当前有效路径检查和历史计划相对基线检查完成分类，均 exit `0`。
 - 第二阶段首次显式暂存命令把三个已由 `git mv` 暂存删除、且工作树中不再存在的根路径同时列为 `git add -A` pathspec，Git 以“不匹配任何文件” exit `128`。检查确认该命令没有部分暂存副作用，三组 rename 仍为 `R100`；该结果不计为通过证据。后继只暂存仍存在的修改/新增路径，再对完整 staged no-renames 路径集合从头验证。
+- 本次 replan 启动审计首次将 Git 状态读取与锁扫描并行执行，锁扫描短暂观察到读取命令刷新 index 时的 `.git/index.lock`；该并发测量不能证明无锁，也不能归因于外部写者，不计为通过证据。全部 Git 命令结束后改为顺序重跑两次锁、工作树和进程检查，均确认无锁、无可见 Git 写进程且工作树为空，才继续 replan。
 
 ## 剩余风险
 
@@ -143,3 +154,4 @@
 - BlueprintRevision 的精确成员集合、ADR 是否属于成员集合、两类 identity/canonical Digest 和自引用规避仍必须由 BP00 交付并经独立架构审查。
 - 翻译与本地化尚无计划、资产、状态或验证；未来需要时必须建立独立切片，不能从本次延期推导任何可用性或一致性结论。
 - 本地提交保存在无 remote/upstream 的 checkout 中，未获得远端持久性；未授权也不会执行 push 或外部发布。
+- 原候选 `b3e45ebf4f532b057288279964fa2a73a9d28e03` 的 major finding 尚未在本 replan Commit 中修复；只有 replan 冻结验证通过后的独立修正候选才能关闭该具体路径缺陷，且新候选仍需未参与修改者重新独立只读审查。

@@ -12,7 +12,7 @@
 |---|---|---|---|
 | `PC01` | `accepted` | 已删除仓库专用校验脚本，并以标准 Git 检查、相关验证和按风险审查替代旧流程 | [简化 Repository ProjectControl](PC01_SIMPLIFY_REPOSITORY_PROJECT_CONTROL.md) |
 | `PC02` | `accepted` | closeout Git Commit `e707ebc3177427dcee4c6b11b9a681eff0ca802e` 记录第四版候选 `7ad7a0b22c7d8e956c66d25237e504c41abbb25b` 的验证和 blocker=`0`、major=`0`、minor=`0` 普通独立审查；ROADMAP finding 与 4 类 producer/事务问题仍留给责任 BP | [加固架构切片计划](PC02_HARDEN_ARCHITECTURE_PLANS.md) |
-| `PC03` | `in_progress` | 在非权威参考目录中补充 OpenCode，并同步 README 参考摘要 | [维护参考项目目录](PC03_REFERENCE_CATALOG_MAINTENANCE.md) |
+| `PC03` | `accepted` | delivery Git Commit `84e6f98e7a5e1abcd9b59390c4959970274ef78f` 已在非权威参考目录补充 OpenCode，并同步 README 摘要；普通独立审查 blocker=`0`、major=`0`、minor=`0` | [维护参考项目目录](PC03_REFERENCE_CATALOG_MAINTENANCE.md) |
 
 ## 状态规则
 

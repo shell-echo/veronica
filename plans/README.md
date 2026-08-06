@@ -13,7 +13,7 @@
 | `PC01` | `accepted` | 已删除仓库专用校验脚本，并以标准 Git 检查、相关验证和按风险审查替代旧流程 | [简化 Repository ProjectControl](PC01_SIMPLIFY_REPOSITORY_PROJECT_CONTROL.md) |
 | `PC02` | `accepted` | closeout Git Commit `e707ebc3177427dcee4c6b11b9a681eff0ca802e` 记录第四版候选 `7ad7a0b22c7d8e956c66d25237e504c41abbb25b` 的验证和 blocker=`0`、major=`0`、minor=`0` 普通独立审查；ROADMAP finding 与 4 类 producer/事务问题仍留给责任 BP | [加固架构切片计划](PC02_HARDEN_ARCHITECTURE_PLANS.md) |
 | `PC03` | `accepted` | delivery Git Commit `84e6f98e7a5e1abcd9b59390c4959970274ef78f` 已在非权威参考目录补充 OpenCode，并同步 README 摘要；普通独立审查 blocker=`0`、major=`0`、minor=`0` | [维护参考项目目录](PC03_REFERENCE_CATALOG_MAINTENANCE.md) |
-| `PC04` | `in_progress` | 重新验证 BP00 readiness，修复 execution baseline、Kernel Freeze 前置和 canonical Digest 三项 P1 缺口；BP00 保持 `blocked`，等待候选交付的独立只读审查 | [重新验证 BP00 Readiness](PC04_REVALIDATE_BP00_READINESS.md) |
+| `PC04` | `accepted` | 计划提交 `7e5606b756c83ca80ed43cd2a9afbef9ec64f274`、候选交付 `45a94aa8e945a55e0c786872d25d3520da1adfc0` 已形成；独立只读审查 blocker=`0`、major=`0`、minor=`0`，三个 P1 finding 均关闭；本 closeout 所在 Commit 作为新的 readiness source，但不在自身内容中预写 SHA | [重新验证 BP00 Readiness](PC04_REVALIDATE_BP00_READINESS.md) |
 
 ## 状态规则
 
@@ -37,7 +37,7 @@
 
 状态可以与实际修改放在同一个 Git Commit 中，不要求为 readiness、dispatch、delivery 或 closeout 分别创建控制提交。Scope、Non-goals、输入、验证或停止条件发生实质变化时必须停止并更新计划，旧验证结果不得复用。
 
-`readiness source commit` 与 `execution baseline commit` 是普通文字字段，不是新 Schema 或 Revision。前者只记录哪一个已审查 closeout 支撑后继 readiness 判断；后者只在任务真正 `ready -> in_progress` 时按当时未漂移 HEAD 锁定，并用于该任务完整 committed/working/staged/untracked 范围验证。两者不得互换，不得预写尚未形成的 Commit，也不得制造自引用。PC02 closeout `e707ebc3177427dcee4c6b11b9a681eff0ca802e` 只保留为 BP00 的历史 readiness source；未来 PC04 closeout 才是新的 readiness source，BP00 的 execution baseline 仍须等实际开始时另行锁定。
+`readiness source commit` 与 `execution baseline commit` 是普通文字字段，不是新 Schema 或 Revision。前者只记录哪一个已审查 closeout 支撑后继 readiness 判断；后者只在任务真正 `ready -> in_progress` 时按当时未漂移 HEAD 锁定，并用于该任务完整 committed/working/staged/untracked 范围验证。两者不得互换，不得预写尚未形成的 Commit，也不得制造自引用。PC02 closeout `e707ebc3177427dcee4c6b11b9a681eff0ca802e` 只保留为 BP00 的历史 readiness source；本 PC04 closeout 所在 Commit 形成后成为新的 readiness source，但其真实 SHA 只能由后继提交记录。BP00 的 execution baseline 仍须等实际开始时另行锁定。
 
 ## 统一范围验证
 
@@ -66,7 +66,7 @@ BP00-BP05 依次形成 Blueprint Candidate。Repository ProjectControl 调度只
 
 | ID | 阶段 | 状态 | 交付边界 | 计划 | 依赖 |
 |---|---|---|---|---|---|
-| `BP00` | Blueprint Candidate | `blocked` | 项目权威与稳定内核基线 | [项目权威与稳定内核基线](BP00_MINIMUM_ARCHITECTURE_BASELINE.md) | PC01=`accepted`；PC02=`accepted`；PC04=`in_progress`；execution baseline、Kernel Freeze 前置和 canonical Digest 三项 P1 修复等待独立只读审查；Blueprint 未开始 |
+| `BP00` | Blueprint Candidate | `blocked` | 项目权威与稳定内核基线 | [项目权威与稳定内核基线](BP00_MINIMUM_ARCHITECTURE_BASELINE.md) | PC01/PC02/PC04=`accepted`；三个 P1 finding 已关闭；等待单独 readiness Commit 精确绑定本 PC04 closeout；Blueprint 未开始，execution baseline 未锁定 |
 | `BP01` | Blueprint Candidate | `planned` | Agent 执行、Context、Workspace、多 Agent | [Agent 执行与多 Agent](BP01_AGENT_EXECUTION_CONTEXT_AND_MULTI_AGENT.md) | BP00=`accepted`；精确 BP00 Git 交付 Commit；精确 BP00 BlueprintRevision identity + canonical Digest；适用 ADR Decision Revision + canonical Digest |
 | `BP02` | Blueprint Candidate | `planned` | Extension、Provider、Module、Model | [扩展与 Provider 模型](BP02_EXTENSION_PROVIDER_MODULE_AND_MODEL.md) | BP01=`accepted`；精确 BP01 Git 交付 Commit；精确累计 BlueprintRevision identity + canonical Digest；适用 ADR Decision Revision + canonical Digest |
 | `BP03` | Blueprint Candidate | `planned` | Business、安全、多租户、数据治理 | [安全与数据治理](BP03_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md) | BP02=`accepted`；精确 BP02 Git 交付 Commit；精确累计 BlueprintRevision identity + canonical Digest；适用 ADR Decision Revision + canonical Digest |

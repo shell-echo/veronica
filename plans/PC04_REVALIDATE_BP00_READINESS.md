@@ -2,13 +2,13 @@
 
 ## 状态
 
-`in_progress`。计划提交 `7e5606b756c83ca80ed43cd2a9afbef9ec64f274` 已形成，Parent 为启动基线且只包含本计划与 `plans/README.md`。BP00 已严格由 `ready -> blocked`；三个 P1 finding 的治理修复候选等待完整验证、候选交付和独立只读审查，在后继 readiness 提交完成前不得恢复为 `ready`。
+`accepted`。计划提交 `7e5606b756c83ca80ed43cd2a9afbef9ec64f274` 和候选交付 `45a94aa8e945a55e0c786872d25d3520da1adfc0` 已形成；独立只读审查对精确候选确认 blocker=`0`、major=`0`、minor=`0`，三个 P1 finding 均关闭。BP00 仍保持 `blocked`，只能在本 closeout 形成新的 readiness source 后，由单独 readiness Commit 精确绑定该来源并恢复为 `ready`。
 
 本切片只维护 Repository ProjectControl 的计划与根治理文档，不形成 Blueprint Candidate、BlueprintRevision、ADR Decision Revision、Contract、GateResult、EvidenceBundle、EvidenceManifest 或任何 Veronica 成熟度结论。
 
 ## 目标
 
-关闭 BP00 readiness 计划中的三个 P1 缺口：区分 readiness source commit 与 execution baseline commit；消除场景/产品 EvaluationGate 阻塞 Kernel Semantics Freeze 的顺序冲突；要求 BP00 首次形成可重复计算且避免自引用的 BlueprintRevision 与 ADR Decision Revision canonical Digest 规则。在独立审查前，BP00 保持 `blocked`，PC04 保持 `in_progress`。
+关闭 BP00 readiness 计划中的三个 P1 缺口：区分 readiness source commit 与 execution baseline commit；消除场景/产品 EvaluationGate 阻塞 Kernel Semantics Freeze 的顺序冲突；要求 BP00 首次形成可重复计算且避免自引用的 BlueprintRevision 与 ADR Decision Revision canonical Digest 规则。候选已通过独立只读审查并关闭 PC04；本 closeout 不直接恢复 BP00 readiness，也不锁定 execution baseline。
 
 ## Scope
 
@@ -38,7 +38,7 @@
 - 不修改 `README.md`、`REFERENCES.md`、PC01、PC02、PC03 或其他计划；PC01、PC02、PC03 保持 `accepted`。
 - 不把 PC04 维护、Git 验证或独立审查提升为 Blueprint Candidate、Contract、Veronica Gate/Evidence 或任何成熟度结论。
 - 不在本切片选择最终 canonical 序列化格式、Digest 算法或机器可读 Manifest 方案；只把必须由 BP00 形成和验证的确定性问题集固定完整。
-- 不形成 PC04 closeout，不把 PC04 标为 `accepted`，不将 BP00 恢复为 `ready`，也不锁定 BP00 execution baseline commit。
+- 候选交付阶段不提前形成 PC04 closeout 或把 PC04 标为 `accepted`；本次 closeout 只在独立审查零 finding 和仓库所有者后继授权后形成。closeout 不将 BP00 恢复为 `ready`，也不锁定 BP00 execution baseline commit。
 - 不执行 push、PR、部署、生产写入或外部发布。
 
 ## 权威输入与基线 Commit
@@ -46,6 +46,8 @@
 - 仓库：`/Users/echo/Projects/shell-echo/veronica`；分支必须保持 `main`。
 - PC04 Repository ProjectControl 启动基线：`b1bf33bf8e620430b486ab67d7d97eb5649f84da`。本切片的计划提交 Parent 必须精确为该 Commit，候选交付的 Parent 必须精确为计划提交。
 - 计划提交：`7e5606b756c83ca80ed43cd2a9afbef9ec64f274`，Parent=`b1bf33bf8e620430b486ab67d7d97eb5649f84da`，精确路径为 `plans/PC04_REVALIDATE_BP00_READINESS.md` 与 `plans/README.md`。
+- 候选交付：`45a94aa8e945a55e0c786872d25d3520da1adfc0`，Parent=`7e5606b756c83ca80ed43cd2a9afbef9ec64f274`，精确修改总白名单中的 8 个路径。writer threadId=`019fd51f-ff57-7dc0-9f3f-ec02d96cff17`，hostId=`local`。
+- 独立审查：reviewer threadId=`019fd540-9b64-74c3-bbfb-66666fa2ed52`，hostId=`local`；精确审查 Commit=`45a94aa8e945a55e0c786872d25d3520da1adfc0`；结论 blocker=`0`、major=`0`、minor=`0`，三个 P1 finding 均确认关闭，审查全程只读。
 - 历史 readiness source：PC02 closeout `e707ebc3177427dcee4c6b11b9a681eff0ca802e`。它继续解释 `ee4a5dd...` 的历史 readiness 判断，但不作为 PC04 或未来 BP00 的 execution baseline。
 - 启动时已确认 working、staged、untracked 均为空；无 remote，`main` 无 upstream；`blueprint/`、`contract/`、`application/`、`modules/` 与 `scripts/validate-project-control.sh` 不存在；仓库内只有根 `AGENTS.md`。
 - 必读输入为根 `AGENTS.md`、`README.md`、`TERMINOLOGY.md`、`ROADMAP.md`、`STATUS.md`、`REFERENCES.md`、`plans/README.md`、BP00、BP05、PC02 与 PC03；除总白名单路径外均只读。
@@ -57,8 +59,8 @@
 2. **计划提交**：只创建本计划并更新 `plans/README.md` 的 PC04 索引。该提交只能包含 `plans/PC04_REVALIDATE_BP00_READINESS.md` 与 `plans/README.md`，Parent 必须为 `b1bf33bf8e620430b486ab67d7d97eb5649f84da`；PC04=`in_progress`，BP00 暂时保持 `ready`。
 3. **P1 修复与阻塞记录**：计划提交形成后，才允许在总白名单内将 BP00 `ready -> blocked`，同步根治理顺序、术语、计划索引、BP00/BP05 验收要求和 STATUS，并逐项记录三个 finding 的关闭证据与恢复条件。
 4. **候选交付**：对 working/staged 快照运行完整范围、链接、状态、禁区、只读输入、历史提交、Evaluation/Kernel Freeze 语义、Digest 完整性、finding 映射与逐行精确 diff 检查；形成 Parent 为计划提交的本地候选交付 Commit。提交后对冻结 Commit 从头重跑验证。
-5. **独立只读审查前停止**：报告任务 threadId/hostId、分支、计划提交、候选交付 Commit/Parent、精确路径、验证、偏差和剩余风险。PC04 保持 `in_progress`，BP00 保持 `blocked`，等待总控安排未参与修改者审查精确候选 Commit。
-6. **后继恢复流程，不在本任务执行**：只有独立审查 blocker=`0`、major=`0`、minor=`0` 且三个 finding 全部关闭，总控才另行安排 PC04 closeout；该 closeout 是新的 readiness source。之后再以单独提交将 BP00 `blocked -> ready`。BP00 真正 `ready -> in_progress` 时才核验并锁定 execution baseline commit。
+5. **独立只读审查前停止**：已报告任务 threadId/hostId、分支、计划提交、候选交付 Commit/Parent、精确路径、验证、偏差和剩余风险；未参与修改者随后对精确候选完成只读审查，结论 blocker=`0`、major=`0`、minor=`0`。
+6. **Closeout 与后继 readiness**：本次经后继授权形成 PC04 closeout；本 closeout 所在 Git Commit 以其角色自然成为新的 readiness source，但本文件不预写或自引用该尚未知 SHA。只有后续单独 readiness Commit 才记录其真实 hash 并将 BP00 `blocked -> ready`。BP00 真正 `ready -> in_progress` 时才核验并锁定 execution baseline commit。
 
 ## 所有权边界
 
@@ -83,7 +85,7 @@ PC04 总白名单仅限：
 | P1-2 Evaluation/Kernel Freeze 冲突 | `AGENTS.md`、`TERMINOLOGY.md`、`ROADMAP.md`、`plans/README.md`、`plans/BP05_KERNEL_WITNESS_EVALUATION_AND_FREEZE.md`、本计划 | KernelFreezeGate 前置 Gate 清单精确且不含场景/产品 EvaluationGate；Evaluation 保留到 Freeze 后并由 BP05 ADR 决定精确消费阶段；两层结论互不替代；相反或模糊文案全部修正 | 白名单全文语义审查、逐行 diff、精确前置输入检查、独立审查结论；不得用术语词频代替 |
 | P1-3 BlueprintRevision/ADR canonical Digest 未定义 | `TERMINOLOGY.md`、`plans/BP00_MINIMUM_ARCHITECTURE_BASELINE.md`、`plans/README.md`、本计划 | BP00 的 Scope、验证、证据、停止条件完整要求成员集合、排序、编码/换行、规范化、算法、identity 绑定、自引用规避、ADR 身份/成员规则及重复计算命令或 Fixture；Manifest 可选；三类消费身份互不替代 | 要求矩阵逐项检查、逐行 diff、责任路径到验收/证据映射和独立审查结论；本切片不伪造实际 Blueprint/ADR Digest |
 
-三个 P1 finding 在候选交付中只可记录为“修复完成，等待独立审查确认关闭”；独立审查前不得声称最终关闭。
+候选交付阶段只记录“修复完成，等待独立审查确认关闭”。独立审查现已对精确候选确认 blocker=`0`、major=`0`、minor=`0`，P1-1、P1-2、P1-3 均关闭；该结论只允许 PC04 仓库计划收口，不形成 Blueprint、Contract 或平台 Gate/Evidence/成熟度。
 
 ## 验证
 
@@ -111,7 +113,7 @@ PC04 总白名单仅限：
 - Kernel 语义/契约/可靠性/安全/兼容性与模型效果、任务质量、时延、成本、人工接管、产品运维评价仍可互相替代。
 - BP00 无法完整要求确定、可重复、避免自引用的 BlueprintRevision/ADR canonical Digest 规则，或必须在计划阶段强制机器可读 Manifest。
 - 任一范围、空白、链接、状态、禁区、只读输入、语义、Digest 完整性、finding 映射或逐行 diff 检查失败。
-- 独立审查前任何人要求将 PC04 标为 `accepted` 或将 BP00 恢复为 `ready`；独立审查存在 blocker、major 或 minor finding 时继续保持 PC04=`in_progress`、BP00=`blocked` 并停止后继 readiness 写入。
+- 候选独立审查前任何人要求将 PC04 标为 `accepted` 或将 BP00 恢复为 `ready`；独立审查存在 blocker、major 或 minor finding 时继续保持 PC04=`in_progress`、BP00=`blocked` 并停止后继 readiness 写入。当前审查已零 finding，但 closeout 仍不得在同一 Commit 中恢复 BP00 readiness。
 
 ## Rollback
 
@@ -125,6 +127,8 @@ PC04 总白名单仅限：
 - 计划提交的首次 staged 检查发现本文件 EOF 多一个空行，`git diff --cached --check` exit `2`；该结果不计为通过证据。移除多余空行并重新暂存后，从头重跑计划提交检查。
 - 候选快照的首次结构化 Kernel/Evaluation 矩阵检查因 `plans/README.md` 只使用 `EVAL00` 别名、未在排除前置的同一句展开 `EvaluationGate` 而 exit `1`；该结果不计为通过证据。已将同一句收紧为“场景/产品 EvaluationGate（`EVAL00`）”，并从头重跑受影响语义与完整验证。
 - 候选快照的首次 canonical Digest 分节矩阵检查因 BP00 停止条件写作“ADR 缺少独立 Decision Revision”、没有连续使用规范类型名 `ADR Decision Revision` 而 exit `1`；该结果不计为通过证据。已统一规范类型名，并从头重跑要求矩阵与完整验证。
+- 候选冻结复验的首次基础脚本错误地从短 hash 补全了不存在的候选 SHA，精确 hash 断言 exit `1`；该命令构造结果不计为通过证据。读取 `git rev-parse HEAD` 返回的真实 `45a94aa8e945a55e0c786872d25d3520da1adfc0` 后从头重跑，候选 Commit 未改变，完整检查通过。
+- `git commit` 创建候选时提示 committer identity 由主机配置自动推导为 `Echo <echo@EchoWorkMacBook.local>`；未修改 Git 配置、未 amend，提交和验证结果不受影响。
 - 验证命令若因命令构造、主机工具兼容或检查器假设失败，必须在此记录失败原因并使用等价、可读的命令完整重跑；失败尝试不计为通过。
 
 ## 候选交付前验证记录
@@ -139,9 +143,25 @@ PC04 总白名单仅限：
 - Finding 映射与提交者自检：P1-1、P1-2、P1-3 均已映射到责任路径、验收判据、关闭证据和恢复条件。对基线、计划提交及当前工作树精确 diff 的逐行自检未发现越界路径、成熟度提升、自引用、未列明 Gate、无关修改或新增 Gate 类型。三个 finding 的候选修复完成，但只能等待独立只读审查确认关闭；本记录不是该审查结论。
 - 本段写入后必须对最终 working 和 staged 候选从头重跑上述检查；候选 Commit 形成后还必须对冻结 Commit 重跑。由于候选 Commit 不能记录自身 hash，最终 staged/冻结结果与 Commit 身份在任务报告中给出，任一失败均停止交付。
 
+## 候选冻结验证与独立审查
+
+- 候选提交后以精确 Commit `45a94aa8e945a55e0c786872d25d3520da1adfc0` 从头复验：Parent 精确为计划提交；候选提交和 PC04 基线累计路径均恰好为 8 个总白名单路径；working/staged/untracked 为空；`git diff --check` 的基线到候选、计划到候选、working 与 cached 变体，以及 `git show --check` 均 exit `0`。
+- branch=`main`，无 remote/upstream；只读输入无变化；18 个 tracked Markdown 相对链接检查通过；禁止目录、旧 validator 均不存在；状态、历史提交链、Kernel/Evaluation、canonical Digest 和 finding 映射矩阵全部通过。该验证是 Repository ProjectControl 记录，不是 Veronica GateResult 或 Evidence。
+- reviewer threadId=`019fd540-9b64-74c3-bbfb-66666fa2ed52`、hostId=`local` 独立检查候选 Parent/路径、状态机、三个 P1、拓扑与 Production Readiness 条件消费、Markdown 链接和 `git diff --check`；精确审查 Commit=`45a94aa8e945a55e0c786872d25d3520da1adfc0`，结论 blocker=`0`、major=`0`、minor=`0`。审查确认三个 P1 关闭，全程未修改、暂存、提交或执行外部操作。
+- 独立审查保留三项剩余风险：实际 canonical 算法、BlueprintRevision 与 ADR Decision Revision 尚未形成；post-freeze Evaluation 的精确消费点仍待 BP05 ADR；`ROADMAP.md`/`TERMINOLOGY.md` 的权威边界仍由 BP00 处理。
+- 本 closeout 所在 Commit 形成后，其角色即为新的 readiness source；为避免自引用，本文件不记录自身 SHA，也不把该 Commit 写成 execution baseline。精确 closeout hash 只由后继单独 readiness Commit 记录。
+
+## Closeout 验证记录
+
+- 后继收口启动时重新只读确认 branch=`main`、HEAD=`45a94aa8e945a55e0c786872d25d3520da1adfc0`，working/staged/untracked 为空，无 remote/upstream；仓库内只有根 `AGENTS.md`，禁止目录与旧 validator 均不存在。通过 Codex 任务记录只读核对 reviewer 身份、精确候选和零 finding 结论，未发现输入漂移。
+- closeout working 快照只修改 `plans/PC04_REVALIDATE_BP00_READINESS.md`、`plans/README.md`、`STATUS.md`；`git diff --check` 与空暂存区的 `git diff --cached --check` 均 exit `0`，18 个 tracked Markdown 相对链接检查通过，全部其他路径只读。
+- 状态与语义检查确认 PC04=`accepted`、BP00=`blocked`、BP01-BP05=`planned`；计划、候选、writer/reviewer threadId/hostId、精确审查 Commit、blocker/major/minor、候选验证、失败重跑、偏差、Rollback 和剩余风险均已记录。本 closeout 未预写自身 SHA，未写 execution baseline，也未形成 Blueprint/Contract/Gate/Evidence/成熟度。
+- 本记录写入后必须对最终 working/staged 三路径快照和冻结 closeout Commit 完整重跑；为避免自引用，真实 closeout SHA 及冻结结果只由后继 readiness Commit 和任务报告记录。任一失败均停止 BP00 readiness 写入。
+
 ## 剩余风险
 
-- PC04 只能修复 Repository ProjectControl readiness 约束，不能形成实际 BlueprintRevision、ADR Decision Revision 或其 canonical Digest。
-- PC04 对历史提交的语义分类依赖精确 diff 与仓库权威边界；后继 BP00 `ready -> in_progress` 前仍必须对当时 HEAD 重新核验，不能从本次结果推导未来 execution baseline。
+- PC04 只能修复 Repository ProjectControl readiness 约束；实际 canonical 算法、BlueprintRevision、ADR Decision Revision 及其 canonical Digest 尚未形成。
+- 后继 BP00 `ready -> in_progress` 前仍必须对当时 HEAD 重新核验并锁定 execution baseline，不能从 PC04 closeout 或 readiness source 推导该值。
 - 场景/产品 Evaluation 的精确 Kernel Freeze 后消费阶段仍需 BP05 ADR 决定；本切片只排除其作为 KernelFreezeGate 前置，不形成后继平台结论。
-- 独立审查尚未执行；候选交付只能作为待审查 Repository ProjectControl 维护，PC04 不能 `accepted`，BP00 不能 `ready`。
+- `ROADMAP.md` 与 `TERMINOLOGY.md` 的详细候选语义仍不是 Blueprint/Contract authority，后继 BP00 必须完成权威边界审计。
+- PC04 已通过独立审查并可 `accepted`，但 BP00 在单独 readiness Commit 精确记录本 closeout 前仍必须保持 `blocked`。

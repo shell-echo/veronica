@@ -2,6 +2,8 @@
 
 只有本索引中的任务可以修改 Blueprint、Contract、Application 或 `modules/`。同一所有权边界只允许一个写任务；只读研究可以并行，但不能修改交付物或权威输入。
 
+当前项目级文档导航、职责与权威边界见 [文档索引](../docs/README.md)。`plans/` 与后续 `blueprint/`、`contract/`、`application/`、`modules/` 继续保持顶层生命周期资产，不移入 `docs/`。
+
 ## Bootstrap 历史
 
 [PC00 Git-native Repository ProjectControl 启动解锁](PC00_GIT_NATIVE_PROJECT_CONTROL_BOOTSTRAP.md) 只记录初始 Bootstrap 过程。其自定义校验器、Manifest 和多段控制 Revision 在 PC01 后不再作为当前流程。
@@ -14,7 +16,7 @@
 | `PC02` | `accepted` | closeout Git Commit `e707ebc3177427dcee4c6b11b9a681eff0ca802e` 记录第四版候选 `7ad7a0b22c7d8e956c66d25237e504c41abbb25b` 的验证和 blocker=`0`、major=`0`、minor=`0` 普通独立审查；ROADMAP finding 与 4 类 producer/事务问题仍留给责任 BP | [加固架构切片计划](PC02_HARDEN_ARCHITECTURE_PLANS.md) |
 | `PC03` | `accepted` | delivery Git Commit `84e6f98e7a5e1abcd9b59390c4959970274ef78f` 已在非权威参考目录补充 OpenCode，并同步 README 摘要；普通独立审查 blocker=`0`、major=`0`、minor=`0` | [维护参考项目目录](PC03_REFERENCE_CATALOG_MAINTENANCE.md) |
 | `PC04` | `accepted` | 计划提交 `7e5606b756c83ca80ed43cd2a9afbef9ec64f274`、候选交付 `45a94aa8e945a55e0c786872d25d3520da1adfc0`、closeout `284632ead1e841e4b10cbc19e244a902d15a14b4` 已形成；独立只读审查 blocker=`0`、major=`0`、minor=`0`，三个 P1 finding 均关闭 | [重新验证 BP00 Readiness](PC04_REVALIDATE_BP00_READINESS.md) |
-| `PC05` | `in_progress` | 用户主动扩大文档信息架构与 Blueprint/ADR 语言权威输入；BP00 readiness withdrawn for replanning，等待第二阶段同步 BP00 正文与路径治理候选 | [文档权威与 Blueprint 语言治理](PC05_DOCUMENTATION_AUTHORITY_AND_BLUEPRINT_LANGUAGE.md) |
+| `PC05` | `in_progress` | 计划提交 `7ae0744ba199ff411b651c55107a948b7658d78b` 已形成；文档路径与 Blueprint/ADR 语言治理候选等待独立只读审查，BP00 继续 planned | [文档权威与 Blueprint 语言治理](PC05_DOCUMENTATION_AUTHORITY_AND_BLUEPRINT_LANGUAGE.md) |
 
 ## 状态规则
 
@@ -38,7 +40,7 @@
 
 状态可以与实际修改放在同一个 Git Commit 中，不要求为 readiness、dispatch、delivery 或 closeout 分别创建控制提交。Scope、Non-goals、输入、验证或停止条件发生实质变化时必须停止并更新计划，旧验证结果不得复用。
 
-`readiness source commit` 与 `execution baseline commit` 是普通文字字段，不是新 Schema 或 Revision。前者只记录哪一个已审查 closeout 支撑后继 readiness 判断；后者只在任务真正 `ready -> in_progress` 时按当时未漂移 HEAD 锁定，并用于该任务完整 committed/working/staged/untracked 范围验证。两者不得互换，不得预写尚未形成的 Commit，也不得制造自引用。PC02 closeout `e707ebc3177427dcee4c6b11b9a681eff0ca802e` 只保留为 BP00 的历史 readiness source；PC04 closeout `284632ead1e841e4b10cbc19e244a902d15a14b4` 继续保留为历史 readiness source。PC05 因用户主动扩大文档信息架构与 Blueprint/ADR 语言权威输入而记录 BP00 **readiness withdrawn for replanning**，不是阻塞 finding；BP00 execution baseline 仍未锁定，第二阶段同步计划正文完成前禁止派发。
+`readiness source commit` 与 `execution baseline commit` 是普通文字字段，不是新 Schema 或 Revision。前者只记录哪一个已审查 closeout 支撑后继 readiness 判断；后者只在任务真正 `ready -> in_progress` 时按当时未漂移 HEAD 锁定，并用于该任务完整 committed/working/staged/untracked 范围验证。两者不得互换，不得预写尚未形成的 Commit，也不得制造自引用。PC02 closeout `e707ebc3177427dcee4c6b11b9a681eff0ca802e` 只保留为 BP00 的历史 readiness source；PC04 closeout `284632ead1e841e4b10cbc19e244a902d15a14b4` 继续保留为历史 readiness source。PC05 因用户主动扩大文档信息架构与 Blueprint/ADR 语言权威输入而记录 BP00 **readiness withdrawn for replanning**，不是阻塞 finding；BP00 execution baseline 仍未锁定。第二阶段已同步 BP00 正文，但 PC05 独立审查与 closeout 尚未完成，BP00 继续禁止派发。
 
 ## 统一范围验证
 
@@ -65,9 +67,11 @@ git diff --cached --check
 
 BP00-BP05 依次形成 Blueprint Candidate。Repository ProjectControl 调度只消费已 `accepted` 的上游计划和精确 Git 交付 Commit；Blueprint 内容依赖另行绑定精确 BlueprintRevision identity 与 canonical Digest，并按实际需要绑定精确 ADR Decision Revision 与 canonical Digest。BP00 必须在首次形成二者前定义可重复执行的 canonical 规则，覆盖成员集合、稳定仓库相对路径排序、编码与换行、规范化、Digest 算法、identity 生成与绑定、自引用规避、ADR 独立身份及其是否属于 BlueprintRevision 成员的明确规则，并提供重复计算命令或 Fixture；机器可读 Manifest 是可选方案，不由计划强制。仓库状态不替代 Blueprint 或 Contract 成熟度 Gate，Git Commit、BlueprintRevision identity + canonical Digest 和 ADR Decision Revision + canonical Digest 三类消费类型互不替代。
 
+BlueprintRevision 的规范成员文本与 ADR Decision Revision 的规范文本使用英文。Blueprint 交付路径白名单只约束 Repository 写入所有权，不等于 BlueprintRevision 成员集合；BP00 仍须决定精确成员集合、ADR 是否属于该集合及两类独立 identity/canonical Digest。翻译与本地化延期到未来独立计划，不属于 BP00 交付或 acceptance 条件。
+
 | ID | 阶段 | 状态 | 交付边界 | 计划 | 依赖 |
 |---|---|---|---|---|---|
-| `BP00` | Blueprint Candidate | `planned` | 项目权威与稳定内核基线 | [项目权威与稳定内核基线](BP00_MINIMUM_ARCHITECTURE_BASELINE.md) | PC01/PC02/PC04=`accepted`；PC05=`in_progress`；readiness withdrawn for replanning；历史 readiness source=`284632ead1e841e4b10cbc19e244a902d15a14b4`；Blueprint 未开始，execution baseline 未锁定；BP00 正文待 PC05 第二阶段同步，禁止派发 |
+| `BP00` | Blueprint Candidate | `planned` | 项目权威与稳定内核基线 | [项目权威与稳定内核基线](BP00_MINIMUM_ARCHITECTURE_BASELINE.md) | PC01/PC02/PC04=`accepted`；PC05=`in_progress`、候选待独立只读审查；readiness withdrawn for replanning；历史 readiness source=`284632ead1e841e4b10cbc19e244a902d15a14b4`；Blueprint 未开始，execution baseline 未锁定，禁止派发 |
 | `BP01` | Blueprint Candidate | `planned` | Agent 执行、Context、Workspace、多 Agent | [Agent 执行与多 Agent](BP01_AGENT_EXECUTION_CONTEXT_AND_MULTI_AGENT.md) | BP00=`accepted`；精确 BP00 Git 交付 Commit；精确 BP00 BlueprintRevision identity + canonical Digest；适用 ADR Decision Revision + canonical Digest |
 | `BP02` | Blueprint Candidate | `planned` | Extension、Provider、Module、Model | [扩展与 Provider 模型](BP02_EXTENSION_PROVIDER_MODULE_AND_MODEL.md) | BP01=`accepted`；精确 BP01 Git 交付 Commit；精确累计 BlueprintRevision identity + canonical Digest；适用 ADR Decision Revision + canonical Digest |
 | `BP03` | Blueprint Candidate | `planned` | Business、安全、多租户、数据治理 | [安全与数据治理](BP03_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md) | BP02=`accepted`；精确 BP02 Git 交付 Commit；精确累计 BlueprintRevision identity + canonical Digest；适用 ADR Decision Revision + canonical Digest |
@@ -182,7 +186,7 @@ PGxx  ProductionApprovalDecision
 
 ### Contract 稳定事实所有权
 
-下表是 CT00-CT03 的穷尽式事实覆盖矩阵。`TERMINOLOGY.md` 新增、重命名或删除稳定事实时，必须同步本表，并确保每个事实恰好有一个 Contract owner；角色别名、普通说明词和外部协议官方名称不重复成为平台事实。
+下表是 CT00-CT03 的穷尽式事实覆盖矩阵。`docs/TERMINOLOGY.md` 新增、重命名或删除稳定事实时，必须同步本表，并确保每个事实恰好有一个 Contract owner；角色别名、普通说明词和外部协议官方名称不重复成为平台事实。
 
 | Contract 切片 | 唯一拥有的稳定事实与契约 |
 |---|---|

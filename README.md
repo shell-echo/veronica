@@ -50,7 +50,7 @@ Kernel v1 通过协议中立的 Protocol/SDK Revision、Role Binding、Payload M
 ## 数据与基础设施边界
 
 - `BusinessApplication` 拥有用户、组织、产品、订单、支付、Entitlement 和商业结算，并签发 `ExecutionIntent` 与 `ExecutionGrant`。
-- Veronica 拥有的核心事实包括 `ClientApplication`、`Tenant`、`Principal`、`Conversation`、`WorkspaceRevision`、`ExecutionIntentSnapshot`、`ExecutionGrantSnapshot`、`ExecutionGrantStatusSnapshot`、`WorkOrderAdmissionRequest`、`WorkOrderAdmissionDecision`、`WorkOrder`、`WorkflowRun`、`AgentRun`、Capability Grant 收缩链、`WorkOrderExecutionManifest`、`CapabilityInvocation`、`InvocationAttempt`、`RecoveryCheckpoint`、`RecoveryResumeDecision`、`PlatformEvent`、`Artifact`、`ArtifactRevision`、`TechnicalUsageSourceRef`、`TechnicalUsageEntry`、`UsageSettlementScope`、`ProviderBindingRevision`、`ProviderResolutionDecision`、`ProviderInstance`、`ProviderLease`、`SandboxAllocation` 和 `AuditRecord`；Conversation、History、Workspace、Artifact、事件、缓存、队列、Recording 与审计都必须保持同一 ClientApplication/Tenant 谱系隔离。完整规范清单以 [TERMINOLOGY.md](TERMINOLOGY.md) 和后续 Blueprint 为准。
+- Veronica 拥有的核心事实包括 `ClientApplication`、`Tenant`、`Principal`、`Conversation`、`WorkspaceRevision`、`ExecutionIntentSnapshot`、`ExecutionGrantSnapshot`、`ExecutionGrantStatusSnapshot`、`WorkOrderAdmissionRequest`、`WorkOrderAdmissionDecision`、`WorkOrder`、`WorkflowRun`、`AgentRun`、Capability Grant 收缩链、`WorkOrderExecutionManifest`、`CapabilityInvocation`、`InvocationAttempt`、`RecoveryCheckpoint`、`RecoveryResumeDecision`、`PlatformEvent`、`Artifact`、`ArtifactRevision`、`TechnicalUsageSourceRef`、`TechnicalUsageEntry`、`UsageSettlementScope`、`ProviderBindingRevision`、`ProviderResolutionDecision`、`ProviderInstance`、`ProviderLease`、`SandboxAllocation` 和 `AuditRecord`；Conversation、History、Workspace、Artifact、事件、缓存、队列、Recording 与审计都必须保持同一 ClientApplication/Tenant 谱系隔离。完整规范清单以 [TERMINOLOGY.md](docs/TERMINOLOGY.md) 和后续 Blueprint 为准。
 - `ProviderInstance` 与 `ExternalProviderService` 只拥有各自实现内部的 `RuntimeSession`、`ProviderCheckpointHandle`、`ProviderCursor`、VM ID、Container ID、File ID 等私有运行状态；Veronica 只保存受治理的 `ProviderCheckpointRef` 信封，这些私有状态不能决定 Veronica 的授权、`ExecutionStatusRevision`、正式 Artifact 或 TechnicalUsageEntry。
 
 BusinessApplication 通过版本化 `ExecutionIntent` 与 `ExecutionGrant` 表达任务和商业授权；Veronica 固化 `ExecutionIntentSnapshot` 与 `ExecutionGrantSnapshot`，作出 `WorkOrderAdmissionDecision`。`UsageSettlementScopeClosureDecision` 只有在派发、调用结果和晚到用量全部收敛后才能关闭范围；随后 `UsageFinalizationDecision` 才能基于全部 `TechnicalUsageEntry` 及其追加式更正、冲销引用闭包产生 `SettlementEvidence`，或产生互斥的 `NoUsageAttestation`。Veronica 不能自行改变商业 Entitlement。
@@ -63,7 +63,7 @@ BusinessApplication 通过版本化 `ExecutionIntent` 与 `ExecutionGrant` 表�
 
 [LangChain](https://github.com/langchain-ai/langchain)、[LangGraph](https://github.com/langchain-ai/langgraph)、[Deep Agents](https://github.com/langchain-ai/deepagents)、[OpenAI Agents SDK](https://github.com/openai/openai-agents-python)、[Microsoft Agent Framework](https://github.com/microsoft/agent-framework)、[Google ADK](https://github.com/google/adk-python)、[Mastra](https://github.com/mastra-ai/mastra)、[LlamaIndex](https://github.com/run-llama/llama_index) 和 [CrewAI](https://github.com/crewAIInc/crewAI) 是待评估的候选技术基础，覆盖 Agent Runtime、编排、工具调用、RAG 和多 Agent 协作；列入清单不表示已经选型或达到生产准入要求。
 
-Veronica 优先复用适用且成熟的通用能力，但仍由自身 Contract 定义平台治理语义。具体选型必须遵守 Blueprint 边界并锁定精确依赖版本，框架 API 和私有对象不得成为 ApplicationFacingContract、PublicExtensionPortCandidate、QualifiedExtensionPortCandidate 或 PublicExtensionPort。项目级规范名称见 [TERMINOLOGY.md](TERMINOLOGY.md)。
+Veronica 优先复用适用且成熟的通用能力，但仍由自身 Contract 定义平台治理语义。具体选型必须遵守 Blueprint 边界并锁定精确依赖版本，框架 API 和私有对象不得成为 ApplicationFacingContract、PublicExtensionPortCandidate、QualifiedExtensionPortCandidate 或 PublicExtensionPort。项目级规范名称见 [TERMINOLOGY.md](docs/TERMINOLOGY.md)。
 
 ### 参考项目
 
@@ -71,6 +71,6 @@ Veronica 优先复用适用且成熟的通用能力，但仍由自身 Contract �
 - **专项能力与工程体验**：[browser-use](https://github.com/browser-use/browser-use)、[Letta Code](https://github.com/letta-ai/letta-code) 和 [LLM Space](https://github.com/deer-flow/llm-space)。
 - **Sandbox 与执行基础设施**：[Quicksand](https://github.com/microsoft/quicksand)、[agent-infra/sandbox](https://github.com/agent-infra/sandbox)、[BoxLite](https://github.com/boxlite-ai/boxlite)、[E2B](https://github.com/e2b-dev/infra) 和 [Daytona](https://github.com/daytonaio/daytona)。
 
-这些项目只用于研究产品架构、能力设计、执行模式和交互体验，不自动成为 Veronica 的依赖、兼容目标或平台事实源。完整分类与采用边界见 [REFERENCES.md](REFERENCES.md)。
+这些项目只用于研究产品架构、能力设计、执行模式和交互体验，不自动成为 Veronica 的依赖、兼容目标或平台事实源。完整分类与采用边界见 [REFERENCES.md](docs/REFERENCES.md)。
 
 [mcu-veronica]: https://marvelcinematicuniverse.fandom.com/wiki/Veronica "Veronica | Marvel Cinematic Universe Wiki"

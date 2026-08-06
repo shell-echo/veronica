@@ -2,7 +2,7 @@
 
 ## 状态
 
-`ready`。状态严格由 `blocked -> ready`；Blueprint 尚未开始。PC04 候选 `45a94aa8e945a55e0c786872d25d3520da1adfc0` 已通过 blocker=`0`、major=`0`、minor=`0` 的独立只读审查，三个 P1 finding 均关闭；PC04 closeout `284632ead1e841e4b10cbc19e244a902d15a14b4` 是新的 readiness source。该来源只支撑本次 readiness 判断，不是 execution baseline；只有用户未来明确派发 BP00 并实际执行 `ready -> in_progress` 时，才能按当时未漂移 HEAD 锁定 execution baseline commit。
+`planned`。用户主动扩大文档信息架构与 Blueprint/ADR 语言权威输入，原 readiness 已按 **readiness withdrawn for replanning** 撤回，不是阻塞 finding；Blueprint 尚未开始。PC05 计划提交 `7ae0744ba199ff411b651c55107a948b7658d78b` 已形成，治理与路径迁移候选仍待独立只读审查和 closeout。PC04 closeout `284632ead1e841e4b10cbc19e244a902d15a14b4` 只保留为历史 readiness source，不是 execution baseline；BP00 execution baseline 尚未锁定，PC05 完成前禁止派发。
 
 ## 目标
 
@@ -18,9 +18,11 @@
 - 为核心事实形成可验证的逻辑上下文与权威矩阵：每个逻辑上下文列出唯一权威写入者、允许的读模型/投影、原子事务成员和禁止跨越的写边界；跨上下文关系必须选择并说明同步事务、追加式事件、Outbox/Inbox、Saga/补偿或显式对账等一致性模型及失败收敛方式。Blueprint 可以采用最适合 Veronica 的名称，不强制使用 DDD Bounded Context 或 Aggregate Root。
 - 区分 Authoritative State、Audit、Recording 与 Telemetry：分别固定其权威性、写入来源、可变/追加规则、可重建性、保留/删除边界和消费限制，明确 Audit、Recording、Telemetry 均不得反向覆盖 Authoritative State。
 - 将候选能力按 Kernel Core、Platform Governance 与 Post-freeze 三类归属：Kernel Core 只包含跨场景执行必需的稳定语义，Platform Governance 包含准入、策略、证据和生命周期治理，Post-freeze 保留尚无冻结必要性或真实差异证据的场景/产品能力；分类不能替代 BP02 的精确 Port/Profile 分类和后续正式冻结决定。
-- 审计 `ROADMAP.md` 与 `TERMINOLOGY.md` 的现有内容，将项目级阶段、职责、规范命名和最低防冲突边界与应由 Blueprint/Contract 拥有的事实所有权、字段矩阵、状态转换和并发语义分开；根文档不得成为 Contract authority。
+- 审计 `docs/ROADMAP.md` 与 `docs/TERMINOLOGY.md` 的现有内容，将项目级阶段、职责、规范命名和最低防冲突边界与应由 Blueprint/Contract 拥有的事实所有权、字段矩阵、状态转换和并发语义分开；项目级文档不得成为 Contract authority。
 - 固定 Kernel v1 WitnessScenarioRevision 的高层输入、输出和阶段边界，不展开具体 AgentRuntime 或 Module 语义。
 - 首次形成 BlueprintRevision 与 ADR Decision Revision 前，定义确定且可重复执行的 canonical 规则：列明 BlueprintRevision 精确成员集合；按稳定仓库相对路径排序；固定文本/结构化内容的编码与换行；定义规范化规则和 Digest 算法；定义 Revision identity 的生成、Digest 绑定和验证；规避成员内容、identity、Digest 或 Git Commit 之间的自引用；为每个 ADR 形成独立 Decision Revision identity + canonical Digest，并明确 ADR 是否属于 BlueprintRevision 成员及其单向绑定关系；提供可重复计算命令或 Fixture。机器可读 Manifest 可以作为 Blueprint 选择的方案，但不是计划预设。
+- BlueprintRevision 的规范成员文本与 ADR Decision Revision 的规范文本必须使用英文。Blueprint 交付路径白名单只约束 Repository 写入所有权，不等于 BlueprintRevision 成员集合；本切片仍须明确决定精确成员集合、ADR 是否属于该集合，以及 BlueprintRevision 与 ADR Decision Revision 各自独立的 identity 和 canonical Digest。
+- 将翻译与本地化延期到未来独立计划；不创建翻译资产、翻译状态或翻译 Digest，不把翻译纳入 BP00 交付或 acceptance 条件。
 - 明确 Repository Git Commit、BlueprintRevision identity + canonical Digest、ADR Decision Revision + canonical Digest 的成员、权威和消费边界，三者互不替代；Git Commit 只锚定仓库交付，不能充当任一架构 identity 或 Digest。
 
 ## Non-goals
@@ -33,10 +35,12 @@
 - 不要求采用 DDD Bounded Context、Aggregate Root 或其他特定建模流派的术语；只要求权威、写入、事务和一致性边界可验证。
 - 不把计划中的逻辑上下文划分、Kernel 分类或根文档审计结论写成已接受 Blueprint 事实。
 - 不在计划阶段强制机器可读 Blueprint Manifest、预写尚未形成的 Revision identity/Digest 或用 Git Commit 替代 canonical 规则。
+- 不创建 `README.zh-CN.md`、任何 `*.zh-CN.md`、翻译目录、翻译治理或翻译工具；翻译与本地化不属于本切片 acceptance。
 
 ## 权威输入与就绪条件
 
-- 根文档：`AGENTS.md`、`README.md`、`TERMINOLOGY.md`、`ROADMAP.md`、`STATUS.md`、`REFERENCES.md`。
+- 当前项目级文档：`AGENTS.md`、`README.md`、`docs/README.md`、`docs/TERMINOLOGY.md`、`docs/ROADMAP.md`、`STATUS.md`、`docs/REFERENCES.md`。
+- PC05 当前为 `in_progress`；计划提交 `7ae0744ba199ff411b651c55107a948b7658d78b` 只允许治理与路径迁移候选进入独立只读审查，不恢复 BP00 readiness，也不形成 BP00 execution baseline。PC05 必须先经独立审查和 closeout，后继 readiness 再基于届时未漂移输入判断。
 - PC01 已完成且保持 `accepted`；当前规则不依赖仓库专用校验脚本。
 - PC02 已经普通独立审查确认无阻塞并标记为 `accepted`。其 closeout Git Commit `e707ebc3177427dcee4c6b11b9a681eff0ca802e` 保留为历史 `readiness source commit`，只解释 `ee4a5dd...` 的历史 readiness 判断，不形成 Blueprint/Contract authority，也不是 BP00 的 `execution baseline commit`。
 - BP00 是首个 Blueprint 切片，不消费此前不存在的 BlueprintRevision。其交付必须首次形成精确 BlueprintRevision identity + canonical Digest，并为实际作出的架构决定形成精确 ADR Decision Revision + canonical Digest；Git Commit 只锚定仓库交付，不替代两类架构身份。
@@ -53,9 +57,9 @@
 
 - 状态与记录：本计划、`plans/README.md` 和 `STATUS.md`。
 - Blueprint 交付：仅 `blueprint/AGENTS.md`、`blueprint/START_HERE.md`、`blueprint/docs/README.md`、`blueprint/docs/00_ARCHITECTURE_BASELINE.md`、`blueprint/docs/01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md`、`blueprint/docs/DECISIONS.md`。
-- 根文档同步：仅在 Blueprint 已形成对应权威内容后，允许同步修改 `ROADMAP.md` 与 `TERMINOLOGY.md`，删除或降级其越界的 Blueprint/Contract 规范语义并保留项目级阶段、职责、规范命名和最低防冲突边界；不得用根文档反向补充 Blueprint 或 Contract。
+- 项目级文档同步：仅在 Blueprint 已形成对应权威内容后，允许同步修改 `docs/ROADMAP.md` 与 `docs/TERMINOLOGY.md`，删除或降级其越界的 Blueprint/Contract 规范语义并保留项目级阶段、职责、规范命名和最低防冲突边界；不得用项目级文档反向补充 Blueprint 或 Contract。
 - 关闭记录：本计划、`plans/README.md` 和 `STATUS.md`，用于填写 Git 交付 Commit、验证结果、审查结论、偏差和剩余风险。
-- `AGENTS.md`、`README.md`、`REFERENCES.md`、其他任务计划、Contract、Application 和 `modules/` 全程只读。
+- `AGENTS.md`、`README.md`、`docs/README.md`、`docs/REFERENCES.md`、其他任务计划、Contract、Application 和 `modules/` 全程只读。
 
 ## 验证
 
@@ -65,19 +69,21 @@
 - 检查每个核心事实都唯一映射到逻辑上下文、权威写入者、事务边界和跨边界一致性/对账模型；同一事实不能由两个上下文独立提交当前状态，跨边界失败不能依靠最后写入覆盖。
 - 检查 Authoritative State、Audit、Recording、Telemetry 四层具有明确的写入来源、可重建性、保留/删除与消费矩阵，后三者不能充当状态转换权威。
 - 检查 Kernel Core、Platform Governance、Post-freeze 分类覆盖候选能力且互不混淆；分类标准可验证，但不伪造 BP02 的精确 Port/Profile 分类或 KernelFreezeDecision。
-- 对 `ROADMAP.md` 与 `TERMINOLOGY.md` 逐节形成权威审计：项目级阶段/职责/命名可保留，事实所有权、字段矩阵、状态转换、CAS 和并发语义必须追溯到精确 BlueprintRevision 和适用 ADR；根文档无权威的详细陈述必须删除、降级为候选问题或明确转交 Blueprint，不得直接成为 Contract 输入。
+- 对 `docs/ROADMAP.md` 与 `docs/TERMINOLOGY.md` 逐节形成权威审计：项目级阶段/职责/命名可保留，事实所有权、字段矩阵、状态转换、CAS 和并发语义必须追溯到精确 BlueprintRevision 和适用 ADR；项目级文档无权威的详细陈述必须删除、降级为候选问题或明确转交 Blueprint，不得直接成为 Contract 输入。
 - 检查 OperationActorRef 的每个 actor kind 都有唯一身份来源、作用域谱系、管理权边界和允许写入的逻辑上下文；平台服务身份不能因 actor 类型本身自动扩权。
 - 检查任何具体技术采用都进入 Decision 状态机，候选项未被提前写成既成事实。
 - 对 BlueprintRevision 与每个 ADR Decision Revision 的 canonical 规则建立要求矩阵，逐项验证成员集合、稳定仓库相对路径排序、编码与换行、规范化、Digest 算法、identity 生成/绑定、自引用规避、ADR 独立身份、ADR 是否属于 BlueprintRevision 成员的明确规则，以及可重复计算命令或 Fixture；同一输入重复计算必须产生相同 identity/Digest，成员或规范化后内容变化必须产生可验证的新 identity/Digest。
 - 检查机器可读 Manifest 若被采用，只是满足上述规则的一种 Blueprint 决定；没有 Manifest 时仍必须有可重复命令或 Fixture。检查 Git Commit、BlueprintRevision identity + canonical Digest、ADR Decision Revision + canonical Digest 的消费位置互不替代。
+- 检查 BlueprintRevision 的全部规范成员文本和 ADR Decision Revision 的规范文本使用英文；交付路径白名单未被当作成员集合，ADR 成员关系和两类独立 identity/canonical Digest 具有显式决定与验证。
+- 检查不存在 `README.zh-CN.md`、任何 `*.zh-CN.md`、翻译目录、翻译状态、翻译 Digest 或翻译工具；翻译延期不构成 BP00 交付或 acceptance 条件。
 
 ## 证据
 
-交付后分别记录精确 Git 交付 Commit、首次 BlueprintRevision identity + canonical Digest、适用 ADR Decision Revision + canonical Digest、精确 Revision 成员集合、稳定仓库相对路径排序、编码与换行、规范化规则、Digest 算法、identity 生成与绑定规则、可重复计算命令或 Fixture 及至少两次一致结果、自引用规避检查、ADR 独立 Decision Revision 身份及其是否属于 BlueprintRevision 成员的规则、实际路径、验证命令与结果、独立架构审查结论、偏差和剩余风险。证据必须明确 Git Commit、BlueprintRevision identity + canonical Digest、ADR Decision Revision + canonical Digest 三类消费身份互不替代；机器可读 Manifest 仅在 Blueprint 实际选择时记录。`accepted` 只关闭 BP00 仓库切片并提供 Blueprint Candidate 输入，不形成 Blueprint 冻结、Contract GateResult 或平台成熟度。
+交付后分别记录精确 Git 交付 Commit、首次 BlueprintRevision identity + canonical Digest、适用 ADR Decision Revision + canonical Digest、精确 Revision 成员集合、稳定仓库相对路径排序、编码与换行、规范化规则、Digest 算法、identity 生成与绑定规则、可重复计算命令或 Fixture 及至少两次一致结果、自引用规避检查、ADR 独立 Decision Revision 身份及其是否属于 BlueprintRevision 成员的规则、两类规范文本的英文检查、实际路径、验证命令与结果、独立架构审查结论、偏差和剩余风险。证据必须明确 Git Commit、BlueprintRevision identity + canonical Digest、ADR Decision Revision + canonical Digest 三类消费身份互不替代；机器可读 Manifest 仅在 Blueprint 实际选择时记录。`accepted` 只关闭 BP00 仓库切片并提供 Blueprint Candidate 输入，不形成 Blueprint 冻结、Contract GateResult 或平台成熟度。翻译与本地化没有本切片证据要求。
 
 ## 停止条件
 
-- PC02 未 `accepted`、PC02 closeout Git Commit 未精确绑定、当前计划、根文档或路径白名单不明确。
+- PC02 未 `accepted`、PC02 closeout Git Commit 未精确绑定、PC05 未完成独立审查与 closeout、当前计划、项目级文档或路径白名单不明确。
 - PC04 不再为 `accepted`、新的 readiness source 不再精确等于 `284632ead1e841e4b10cbc19e244a902d15a14b4`，或未来实际 `ready -> in_progress` 时无法核验并锁定未漂移的 execution baseline commit。
 - 计划要求的验证失败，或独立架构审查存在未关闭阻塞发现。
 - 无法唯一解释正式术语或事实所有权。
@@ -85,8 +91,10 @@
 - 逻辑基础设施角色只能依赖某个候选产品私有对象成立。
 - 任一核心事实无法唯一归属逻辑上下文和权威写入者，原子事务成员不明，或跨边界一致性只能依赖无记录共享写入、分布式事务假设或最后写入覆盖。
 - Authoritative State、Audit、Recording 与 Telemetry 无法区分，或后三者可以覆盖当前状态。
-- 根 `ROADMAP.md`、`TERMINOLOGY.md` 或本计划必须直接定义 Contract 字段/状态机才能弥补 Blueprint authority 缺口。
+- `docs/ROADMAP.md`、`docs/TERMINOLOGY.md` 或本计划必须直接定义 Contract 字段/状态机才能弥补 Blueprint authority 缺口。
 - 无法确定 BlueprintRevision 成员集合、稳定仓库相对路径排序、编码/换行、规范化、Digest 算法、identity 生成与绑定或自引用规避；ADR Decision Revision 缺少独立 identity + canonical Digest、是否属于 BlueprintRevision 成员的明确规则，没有可重复计算命令/Fixture，或相同输入重复计算无法产生相同 identity/Digest。
+- BlueprintRevision 规范成员文本或 ADR Decision Revision 规范文本不能使用英文，交付路径白名单必须充当成员集合，或必须预判 ADR 成员关系才能继续。
+- 必须创建翻译/本地化资产、治理、状态、Digest 或工具，或把翻译纳入 BP00 交付/acceptance 才能完成本切片。
 - 必须用 Git Commit 替代 BlueprintRevision/ADR identity 或 canonical Digest，必须让两类架构 identity 互相替代，或必须在 Blueprint 选择前强制机器可读 Manifest 才能交付。
 - 实际路径超出所有权白名单。
 
@@ -101,3 +109,5 @@
 - 见证场景只有高层轮廓，必须由 BP05 聚合验证后才可进入 Contract。
 - canonical 规则目前只是 BP00 的完整验收要求，尚未形成实际算法、命令、Fixture、BlueprintRevision 或 ADR Decision Revision；PC04 不能替代后续架构交付。
 - BP00 execution baseline 尚未锁定；未来 readiness source、HEAD 或白名单发生漂移时必须重新验证，不能复用 PC04 或历史 readiness 结果。
+- PC05 候选尚待独立只读审查与 closeout；语言治理输入和路径迁移不能从候选状态直接提升为 BP00 readiness。
+- 翻译与本地化已延期，当前没有可交付资产或一致性证据。

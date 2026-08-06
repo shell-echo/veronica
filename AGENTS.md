@@ -18,24 +18,30 @@ PC00 和 ReadinessRevision `35f243fab01fb25120e62d08102987ee16398290` 是历史 
 
 1. `AGENTS.md`
 2. `README.md`
-3. `TERMINOLOGY.md`
-4. `ROADMAP.md`
-5. `STATUS.md`
-6. `REFERENCES.md`
-7. `plans/README.md` 及当前切片计划
-8. 对应层的 `AGENTS.md`、权威文档、ContractManifest、ModuleManifest、EvidenceManifest、适用 Gate 和 EvidenceBundle
+3. `docs/README.md`
+4. `docs/TERMINOLOGY.md`
+5. `docs/ROADMAP.md`
+6. `STATUS.md`
+7. `docs/REFERENCES.md`
+8. `plans/README.md` 及当前切片计划
+9. 对应层的 `AGENTS.md`、权威文档、ContractManifest、ModuleManifest、EvidenceManifest、适用 Gate 和 EvidenceBundle
 
 ## 文档职责
 
+- `AGENTS.md`：仓库协作规则，独立于 Veronica Blueprint、Contract 和 Application。
 - `README.md`：长期稳定的项目介绍、总体架构和边界。
-- `TERMINOLOGY.md`：项目级规范命名与最低语义边界，不替代 Blueprint 或 Contract。
-- `ROADMAP.md`：阶段顺序与阶段边界，不可直接作为实施任务。
 - `STATUS.md`：当前已证明状态，不替代 GateResult 或 EvidenceBundle。
-- `REFERENCES.md`：候选依赖、参考项目和协议入口，不形成选型或兼容承诺。
+- `docs/README.md`：文档索引与权威等级说明，不定义领域事实或成熟度。
+- `docs/TERMINOLOGY.md`：项目级规范命名与最低语义边界，不替代 Blueprint 或 Contract。
+- `docs/ROADMAP.md`：阶段顺序与阶段边界，不可直接作为实施任务。
+- `docs/REFERENCES.md`：候选依赖、参考项目和协议入口，不形成选型或兼容承诺。
 - `plans/`：唯一可派发的实施切片计划索引与执行记录。
 - `blueprint/`：架构、领域边界、决策和验收标准。
 - `contract/`：机器可执行契约、Fixture、ContractManifest 和 ConformanceSuite。
 - `application/`：锁定指向精确 Blueprint Revision 的 GateSubjectRef 和 ContractRevision 后的实现与 EvidenceBundle。
+- `modules/`：后续独立构建、治理和准入的可选 Module 生命周期资产。
+
+根 `AGENTS.md`、`README.md`、`STATUS.md` 保持在仓库根目录；`plans/`、`blueprint/`、`contract/`、`application/`、`modules/` 保持顶层生命周期资产，不移入 `docs/`。目录位置不决定权威性；每份文档或资产只能承担上述职责，并继续遵守 Blueprint -> Contract -> Application 的权威顺序。
 
 ## 变更控制
 
@@ -50,7 +56,7 @@ PC00 和 ReadinessRevision `35f243fab01fb25120e62d08102987ee16398290` 是历史 
 - 输入、Scope、Non-goals、验证或停止条件发生实质变化时立即停止，更新计划并重新确认状态；不得用旧验证结果覆盖新输入。
 - 命中停止条件时保留可审查 diff，记录原因和恢复条件。回滚已提交或已被下游消费的变更必须使用新的显式 Commit 或已索引切片，不重写共享历史。
 - 发现权威缺口、锁漂移、必要审查存在未关闭发现、适用平台 `GateResult != passed`、`DispatchDisposition=possibly_dispatched`、`CapabilityInvocationOutcome=pending|unknown` 或 `PlatformTechnicalOperationOutcome=pending|unknown` 副作用时，停止受影响的后继写入。仓库状态与平台 Result 不能互相替代。
-- README、ROADMAP 或计划文字不能反向定义 Contract，也不能把目标描述提升为已实现事实。
+- `README.md`、`docs/ROADMAP.md` 或计划文字不能反向定义 Contract，也不能把目标描述提升为已实现事实。
 
 ## 成熟度
 

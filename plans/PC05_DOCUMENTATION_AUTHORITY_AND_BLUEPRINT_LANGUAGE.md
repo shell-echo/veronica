@@ -2,9 +2,9 @@
 
 ## 状态
 
-`in_progress`。writer threadId=`019fd622-c4e4-73f1-992f-a3848d90930a`、hostId=`local`。启动基线为 `main@88fe9b16ace8154242228fa0fd7332202453a0e5`；启动时 working、staged、untracked 均为空，无 remote/upstream、Git lock 或其他可见写者。PC01-PC04=`accepted`，BP01-BP05=`planned`，Blueprint 尚未开始。
+`in_progress`。writer threadId=`019fd622-c4e4-73f1-992f-a3848d90930a`、hostId=`local`。启动基线为 `main@88fe9b16ace8154242228fa0fd7332202453a0e5`；启动时 working、staged、untracked 均为空，无 remote/upstream、Git lock 或其他可见写者。计划提交 `7ae0744ba199ff411b651c55107a948b7658d78b` 已形成；治理与路径迁移候选等待独立只读审查。PC01-PC04=`accepted`，BP00-BP05=`planned`，Blueprint 尚未开始。
 
-本切片因用户主动扩大文档信息架构与 Blueprint/ADR 语言权威输入，将 BP00 从 `ready` 调整为 `planned`，原因记录为 **readiness withdrawn for replanning**，不是阻塞 finding。PC04 closeout `284632ead1e841e4b10cbc19e244a902d15a14b4` 继续作为历史 readiness source；它不被改写，也不成为 execution baseline。BP00 execution baseline 仍未锁定。本计划第二阶段同步 BP00 正文完成前，BP00 禁止派发。
+本切片因用户主动扩大文档信息架构与 Blueprint/ADR 语言权威输入，将 BP00 从 `ready` 调整为 `planned`，原因记录为 **readiness withdrawn for replanning**，不是阻塞 finding。PC04 closeout `284632ead1e841e4b10cbc19e244a902d15a14b4` 继续作为历史 readiness source；它不被改写，也不成为 execution baseline。BP00 execution baseline 仍未锁定。第二阶段已同步 BP00 正文，但 PC05 尚未独立审查与 closeout，BP00 继续禁止派发。
 
 本切片只属于 Repository ProjectControl 文档信息架构与 Blueprint/ADR 语言权威治理，不形成 Blueprint Candidate、BlueprintRevision、ADR Decision Revision、Contract、GateResult、EvidenceBundle、EvidenceManifest 或任何平台成熟度结论。
 
@@ -44,7 +44,7 @@
 - 仓库：`/Users/echo/Projects/shell-echo/veronica`；分支必须保持 `main`。
 - PC05 启动与 execution baseline：`88fe9b16ace8154242228fa0fd7332202453a0e5`。该值只用于本 Repository ProjectControl 切片的完整范围验证，不是 BP00 execution baseline。
 - PC04 closeout `284632ead1e841e4b10cbc19e244a902d15a14b4` 保留为 BP00 的历史 readiness source；本切片不改写历史 readiness 判断。
-- 必读输入为根 `AGENTS.md`、`README.md`、`TERMINOLOGY.md`、`ROADMAP.md`、`STATUS.md`、`REFERENCES.md`、`plans/README.md`、BP00、PC02、PC03、PC04；启动时均已按顺序完整读取。仓库内只有根 `AGENTS.md`。
+- 启动时必读输入为根 `AGENTS.md`、`README.md`、`TERMINOLOGY.md`、`ROADMAP.md`、`STATUS.md`、`REFERENCES.md`、`plans/README.md`、BP00、PC02、PC03、PC04；这些旧路径是本切片启动快照和迁移来源的历史记录。启动时均已按顺序完整读取，仓库内只有根 `AGENTS.md`。候选形成后的当前路径以 `docs/README.md` 导航为准。
 - 仓库所有者已授权本切片白名单内的修改和必要本地提交；未授权 push、PR、部署、生产写入或外部发布。
 
 ## 阶段
@@ -108,6 +108,18 @@
 
 命中任一条件时停止继续写入，保留可审查 diff，记录原因、恢复条件和未证明风险；失败结果不算通过证据。
 
+## 计划提交与候选前验证记录
+
+- 第一阶段计划提交为 `7ae0744ba199ff411b651c55107a948b7658d78b`，Parent 精确为启动基线 `88fe9b16ace8154242228fa0fd7332202453a0e5`，提交路径精确为 `STATUS.md`、`plans/PC05_DOCUMENTATION_AUTHORITY_AND_BLUEPRINT_LANGUAGE.md`、`plans/README.md`。
+- 修正偏差后，第一阶段最终 staged 检查确认 branch/HEAD、精确三路径、working/untracked 为空、无 remote/upstream、禁区与旧 validator 缺席，`git diff --check`、`git diff --cached --check`、计划字段、状态/source 断言均 exit `0`；Markdown 检查覆盖 19 个文件和 15 个本地链接，exit `0`。
+- 计划提交冻结检查确认 Parent 与三路径精确，`git show --check` exit `0`，working/staged/untracked 为空；冻结 Markdown 检查仍覆盖 19 个文件和 15 个本地链接，exit `0`。该提交只形成 Repository ProjectControl 计划与状态，不修改 BP00 正文或形成平台成熟度。
+- 第二阶段第一次完整 working 候选检查确认 `HEAD` 精确为计划提交，启动基线到 HEAD、working、staged、untracked 的 no-renames 路径并集精确为总白名单 13 条；基线/HEAD/working/cached 的全部 `git diff --check` 变体均 exit `0`，无 remote/upstream 或 Git lock。
+- 三份移动内容与启动基线 Git blob 完全相同：`docs/TERMINOLOGY.md`=`24016e9f8a1b11c7585be37b9ad86d88acff49e4`、`docs/ROADMAP.md`=`3d57d34df44c7b7568e4c0afb60852b273a8e8e9`、`docs/REFERENCES.md`=`12f24fb23c70d4565acddc9de44335899968b047`；三份正文没有本地 Markdown 相对链接，因此未发生内容修正。
+- 候选 Markdown 检查覆盖全部 tracked 与本轮新增的 20 个文件、23 个本地链接，exit `0`。当前有效的根治理、导航、计划索引和 BP00 均使用新路径；PC05 中旧路径只记录启动快照与迁移来源，PC00-PC04 accepted 计划中的旧路径保持历史事实且相对基线无变更。BP01-BP05 也相对基线无变更。
+- `AGENTS.md` 必读顺序、职责与顶层生命周期资产检查，`docs/README.md` 权威映射检查，BP00 路径/语言/成员集合/六路径白名单检查，计划索引状态与语言检查，以及禁区/翻译产物检查均 exit `0`。状态为 PC01-PC04=`accepted`、PC05=`in_progress`、BP00-BP05=`planned`；Blueprint 未开始。
+- 修正暂存偏差后的完整 staged 检查从 index 确认 working/untracked 为空，候选与累计 no-renames 路径均为 13 条；20 个 staged Markdown、23 个本地链接有效，三组移动均为 `R100` 且 index blob 与启动基线相同。README 仅三个相对链接目标变化，BP00 六路径白名单逐字不变；全部 diff check、权威/语言/状态、禁区和翻译产物检查均 exit `0`。
+- 本段写入后必须对最终 working 与 staged 快照从头重跑上述完整检查；候选 Commit 形成后还必须对冻结 Commit 重跑。候选不能记录自身 hash，精确 Commit、Parent、路径与冻结结果由任务报告提供。
+
 ## Rollback
 
 - 第一阶段提交前只撤销本任务在精确三路径中的未提交修改，并保留任何无法归因的变化。
@@ -120,6 +132,9 @@
 - 启动审计阶段无 Scope、Non-goals、基线、状态、路径或外部操作偏差。
 - 第一阶段首次 staged 检查中，`git diff --cached --check` 因本文件 EOF 多一个空行 exit `2`；该结果不计为通过证据。移除多余空行并重新暂存后，从头重跑第一阶段检查。
 - 第一阶段首次状态断言在循环中把 Markdown 反引号置于 shell 双引号，导致 shell 尝试执行 `BP01` 与 `planned` 并 exit `1`；仓库文件未因此改变，该结果不计为通过证据。后继改用无命令替换风险的 Ruby 固定字符串断言，并从头重跑。
+- 第一阶段 `git commit` 提示 committer identity 由主机配置自动推导为 `Echo <echo@EchoWorkMacBook.local>`；未修改 Git 配置、未 amend，提交 Parent、路径和验证结果不受影响。
+- 第二阶段初次引用分类扫描使用当前 `rg` 默认引擎不支持的 lookbehind，命令 exit `2`；没有修改文件，也不计为通过证据。后继改用不含 lookbehind 的普通表达式对全部 Markdown 完整重跑，结合当前有效路径检查和历史计划相对基线检查完成分类，均 exit `0`。
+- 第二阶段首次显式暂存命令把三个已由 `git mv` 暂存删除、且工作树中不再存在的根路径同时列为 `git add -A` pathspec，Git 以“不匹配任何文件” exit `128`。检查确认该命令没有部分暂存副作用，三组 rename 仍为 `R100`；该结果不计为通过证据。后继只暂存仍存在的修改/新增路径，再对完整 staged no-renames 路径集合从头验证。
 
 ## 剩余风险
 

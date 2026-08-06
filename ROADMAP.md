@@ -1,6 +1,6 @@
 # Veronica 路线图
 
-> 最后更新：2026-08-05
+> 最后更新：2026-08-06
 
 本文件只描述阶段顺序、阶段边界和当前候选交付清单，不是可直接派发的实施计划。当前尚未形成 BlueprintRevision；下文稳定事实清单、字段/状态示例、Witness 约束和带“必须”的详细语句是供 BP00-BP05 审核的候选 obligation 与风险清单，不是已接受 Blueprint 或 Contract authority。项目定位与总体架构以 `README.md` 为准，当前进度以 `STATUS.md` 为准；每个可执行切片必须在 `plans/README.md` 中索引，并拥有独立计划。Contract 只能追溯到精确 BlueprintRevision 和适用 ADR Decision Revision，不能直接以本路线图补齐语义。
 
@@ -14,16 +14,18 @@ Blueprint Candidate
  -> Application Baseline Gate
  -> Platform Integration
  -> Extension Freeze
- -> Reliability + Security + Compatibility Evolution + Evaluation Gates
+ -> Reliability + Security + Compatibility Evolution Gates
  -> Kernel Freeze
- -> Module Admission + Deployment Profile Qualification
+ -> Post-freeze paths selected by BP05 ADR
+    + Scenario/product Evaluation consumption point
+    + Module Admission + Deployment Profile Qualification
  -> Production Readiness Gate
  -> Production Approval
 ```
 
 Application 不能反向定义 Blueprint 或 Contract。发现权威缺口时，先修正上游文档和机器契约。
 
-Blueprint Candidate、Contract Artifact Gate、Application Dependency Lock Gate、Application Baseline Gate、Platform Integration Gate、Extension Freeze Gate、Reliability Gate、Security Gate、Compatibility Evolution Gate、Evaluation Gate、Kernel Freeze、Module Admission、Deployment Profile Qualification、Production Readiness Gate 和 Production Approval 分别验收，不能互相替代。
+Blueprint Candidate、Contract Artifact Gate、Application Dependency Lock Gate、Application Baseline Gate、Platform Integration Gate、Extension Freeze Gate、Reliability Gate、Security Gate、Compatibility Evolution Gate、Kernel Freeze、Module Admission、Deployment Profile Qualification、Production Readiness Gate 和 Production Approval 分别验收，不能互相替代。场景/产品 Evaluation Gate 也独立验收，但只在 Kernel Freeze 后进入场景、正式 Module 或 Production Readiness 消费路径；精确消费阶段由 BP05 ADR 决定，不是 KernelFreezeGate 前置。
 
 任何阶段的 passed GateResult 只有同时具有有效 EvidenceBundle 和 EvidenceManifest 才可被下游消费；需要产生 Decision 的阶段还必须形成独立、不可变且绑定上述证据的正式决定。
 
@@ -52,16 +54,16 @@ IndependentRealThinImplementation 不是完整产品模块。它只实现通过 
 | 7. Reliability Gate | DispatchDisposition、CapabilityInvocationOutcome、重启、对账、Fencing、恢复和资源回收 | ReliabilityGate 对锁定 ReliabilityProfile 产生 passed GateResult、有效 EvidenceBundle 和 EvidenceManifest | Security、Evaluation 或 Production Approval |
 | 8. Security Gate | Tenant 隔离、CredentialGrant、恶意输入、数据生命周期和运维访问 | SecurityGate 对锁定 SecurityProfile 产生 passed GateResult、有效 EvidenceBundle 和 EvidenceManifest | 合规认证或 Production Approval |
 | 9. Compatibility Evolution Gate | ContractRevision 与 ProviderBindingRevision 升级、并存、配置与密钥轮换和回滚 | CompatibilityEvolutionGate 对锁定 EvolutionProfile 产生 passed GateResult、有效 EvidenceBundle 和 EvidenceManifest | 未来版本自动兼容 |
-| 10. Evaluation Gate | 任务质量、Artifact 正确性、时延、成本和运维指标 | EvaluationGate 对锁定数据集、模型、环境和 EvaluationProfile 产生 passed GateResult、有效 EvidenceBundle 和 EvidenceManifest | 未测试场景或模型具有同等质量 |
-| 11. Kernel Freeze | ApplicationFacingContract、QualifiedExtensionPortCandidate、目标 PublicExtensionPort 分类、支持策略、升级策略、受保护 Gate、人工审查 | KernelFreezeGate 产生 passed GateResult、有效 EvidenceBundle 和 EvidenceManifest 后，KernelFreezeDecision 冻结精确 KernelBaselineRevision，并激活其中列明的 PublicExtensionPort 与兼容承诺 | 生产环境已经批准 |
+| 10. Kernel Freeze | ApplicationFacingContract、QualifiedExtensionPortCandidate、目标 PublicExtensionPort 分类、支持策略、升级策略、受保护 Gate、人工审查 | KernelFreezeGate 只消费 ContractArtifactGate、ApplicationDependencyLockGate、ApplicationBaselineGate、PlatformIntegrationGate、ExtensionFreezeGate、ReliabilityGate、SecurityGate、CompatibilityEvolutionGate 的 passed GateResult、有效 EvidenceBundle/EvidenceManifest 及适用冻结主体输入；通过后由 KernelFreezeDecision 冻结精确 KernelBaselineRevision，并激活其中列明的 PublicExtensionPort 与兼容承诺 | 场景/产品 Evaluation 或生产环境已经批准 |
+| 11E. Post-freeze Evaluation track | 模型效果、任务完成质量、Artifact 场景正确性、时延、成本、人工接管和产品运维指标 | Kernel Freeze 后，EvaluationGate 对锁定数据集、模型、环境和 EvaluationProfile 产生 passed GateResult、有效 EvidenceBundle 和 EvidenceManifest；BP05 ADR 决定其由场景、正式 Module 或 Production Readiness 的哪个精确阶段消费，本行不是统一线性前置 | Kernel 语义、Contract、可靠性、安全、兼容性、未测试场景或模型具有同等质量 |
 | 12. Module Admission | Browser、Desktop、Workbench、更多 Provider 与互操作角色等 Module，以及 formal authority 运行准备 | ModuleAdmissionGate 对精确 ModulePackageRevision、ProviderConformanceCoverageSetRevision 及其非空子集 ProviderBindingProfilePairSetRevision 产生 passed GateResult、有效 EvidenceBundle 和 EvidenceManifest 后，形成绑定同一 PairSet 的 ModuleAdmissionDecision；依赖包 Provider 使用自身独立决定。业务或生产候选依次重新形成绑定同一 formal ModuleAdmissionAuthorityRef 的安装、启用、配置 active 与激活链，测试 authority 记录不得复用 | 同包其他 Binding/Profile、其他 Module 自动成熟或生产流量已获批准 |
 | 13. Deployment Profile Qualification | 单区域演进、多区域、跨云或新容量与故障域配置 | DeploymentProfileQualificationGate 对精确 DeploymentProfile 产生 passed GateResult、有效 EvidenceBundle 和 EvidenceManifest | 任一 Module 或生产环境已批准 |
 | 14. Production Readiness Gate | 指定 KernelBaselineRevision、指向 Application Revision 的 GateSubjectRef、ModuleAdmissionDecisionSet、ProviderBindingRevisionSet、FormalProviderActivationSetRevision、ProductionEnvironmentRevision、已验收 DeploymentProfile、配置、策略、密钥、容量和运维责任 | ProductionReadinessGate 拒绝任何不能逐项追溯到 ModuleAdmissionDecisionSet、ProviderConformanceCoverageSetRevision 和当前有效 formal 运行资格链的生产 Binding/Profile，并对精确 ProductionReadinessProfile 产生 passed GateResult、有效 EvidenceBundle 和 EvidenceManifest | 已形成生产批准或其他环境已就绪 |
 | 15. Production Approval | 获授权主体对已通过 ProductionReadinessGate 的精确 ProductionReadinessProfile 作出批准 | 形成带主体、范围和有效期的 ProductionApprovalDecision | 其他版本、环境或 Module 已获批准 |
 
-Repository ProjectControl 只允许在上游切片计划为 `accepted`，且精确 Git 交付 Commit、验证结果、必要独立审查、偏差、剩余风险和仓库所有者授权均已记录、没有未关闭阻塞发现后派发后继仓库切片；该关系仅治理 Commit、计划和写边界。Git Commit 保存不可变交付历史，不需要外部 Ledger、多段控制 Revision 或后继消费决定。Veronica 平台 Gate 只能通过 GateSubjectRef、EvidenceInputRefSetRevision、GateResult、EvidenceBundle、EvidenceManifest 及具名平台 Decision 消费上游平台事实，不能导入 Repository ProjectControl 的状态或记录。阶段 3 至 10 可以为缩短反馈周期并行准备只读研究或不重叠的测试资产，但不能并行写入同一 Contract 或所有权边界，也不能绕过前置 Gate。
+Repository ProjectControl 只允许在上游切片计划为 `accepted`，且精确 Git 交付 Commit、验证结果、必要独立审查、偏差、剩余风险和仓库所有者授权均已记录、没有未关闭阻塞发现后派发后继仓库切片；该关系仅治理 Commit、计划和写边界。Git Commit 保存不可变交付历史，不需要外部 Ledger、多段控制 Revision 或后继消费决定。Veronica 平台 Gate 只能通过 GateSubjectRef、EvidenceInputRefSetRevision、GateResult、EvidenceBundle、EvidenceManifest 及具名平台 Decision 消费上游平台事实，不能导入 Repository ProjectControl 的状态或记录。阶段 3 至 9 可以为缩短反馈周期并行准备只读研究或不重叠的测试资产，但不能并行写入同一 Contract 或所有权边界，也不能绕过前置 Gate。
 
-阶段 2 至 10 是受控学习闭环，不是假设首次设计永远正确。IndependentRealThinImplementation 发现边界错误时，必须形成新的 BlueprintRevision 与 ContractRevision 并重跑受影响 Gate，不能在 Application 中增加私有例外；未受影响的事实和 EvidenceBundle 按 EvidenceManifest 依赖保留。Kernel v1 冻结后才对列明的 ConformanceProfile 作兼容承诺。
+阶段 2 至 9 是 Kernel Freeze 前的受控学习闭环，不是假设首次设计永远正确。IndependentRealThinImplementation 发现边界错误时，必须形成新的 BlueprintRevision 与 ContractRevision 并重跑受影响 Gate，不能在 Application 中增加私有例外；未受影响的事实和 EvidenceBundle 按 EvidenceManifest 依赖保留。Kernel v1 冻结后才对列明的 ConformanceProfile 作兼容承诺；场景/产品 Evaluation 在冻结后形成自己的独立结论。
 
 ## 稳定内核范围
 
@@ -88,7 +90,7 @@ Repository ProjectControl 只允许在上游切片计划为 `accepted`，且精�
 
 Kernel v1 以一个受治理的长任务作为 WitnessScenarioRevision：BusinessApplication 提交版本化 ExecutionIntent 与 ExecutionGrant；Veronica 固化 ExecutionIntentSnapshot 和 ExecutionGrantSnapshot，产生接受的 WorkOrderAdmissionDecision、ExecutionCapabilitySetRevision、WorkOrder 与 WorkOrderExecutionManifest；WorkOrder、WorkflowRun 与 AgentRun 的状态只由 ExecutionStatusTransitionDecision 形成的 ExecutionStatusRevision 表达。role=root 的 AgentRun 在隔离 WorkspaceFork 中执行，并可通过 AgentRunSpawnRequest/Decision 和收缩后的 AgentRunCapabilityGrant 创建 role=child 的 AgentRun。SkillImportPort 在运行前处理 SkillImportRequest；只有 succeeded SkillImportResult 才原子产生 SkillPackageRevision，随后依次形成唯一最新 `registered` Lifecycle、Admission、Installation 与 Activation。ExecutionContextRevision 绑定有效 SkillActivationDecision 并引用其 InstalledSkill 和 SkillPackageRevision，AgentRuntime 只消费 ExecutionCapabilitySetRevision 中经作用域授权的 Skill 内容。五类 CapabilityPort 的操作按 BP02 路由矩阵进入 CapabilityInvocationGateway 或具名生命周期与控制命令路径。执行持续产生 PlatformEvent、PlatformTechnicalOperationOccurrence/Outcome、TechnicalUsageEntry、Artifact 与 RuntimeRecording。UsageSettlementScope 只有在两类派发和 Outcome、Inbox/Outbox 及用量都经不可变后继链收敛后，才由 UsageSettlementScopeClosureDecision 关闭，随后 UsageFinalizationDecision 才能产生 SettlementEvidence 或 NoUsageAttestation。真实 Sandbox、进程重启恢复、暂停、继续和取消分别由 ExtensionFreezeGate 与 ReliabilityGate 证明。
 
-WitnessScenarioRevision 只覆盖暴露内核边界所需的最小能力，不要求 Browser、Desktop、RAG、Workbench 或 Marketplace 完整实现。冻结前还必须以第二 BusinessApplication 及其独立 ClientApplication/Tenant/Principal、Principal 私有 Skill、租户自带 MCP Server、替换 Provider 实现和故障注入分别验证发行者/作用域隔离、可替换性与副作用安全；任务完成质量、时延和成本必须由锁定的 EvaluationProfile 评价，不能只证明请求成功。
+WitnessScenarioRevision 只覆盖暴露内核边界所需的最小能力，不要求 Browser、Desktop、RAG、Workbench 或 Marketplace 完整实现。冻结前还必须以第二 BusinessApplication 及其独立 ClientApplication/Tenant/Principal、Principal 私有 Skill、租户自带 MCP Server、替换 Provider 实现和故障注入分别验证发行者/作用域隔离、可替换性与副作用安全。Kernel Freeze 后，任务完成质量、时延和成本由锁定的 EvaluationProfile 评价，不能只证明请求成功；其精确后继消费阶段由 BP05 ADR 决定。
 
 ### Agent 执行与多 Agent 边界
 
@@ -142,7 +144,7 @@ Kernel v1 可以只实现单区域 DeploymentProfile，但 Blueprint 必须定�
 
 ### 分层评价与竞争力证据
 
-Kernel 语义与架构完整性、Contract authority/可执行性、Provider Conformance、Reliability、Security 和 Compatibility Evolution 分别由其适用审查或 Gate 验收；它们不以模型效果或任务得分替代。EvaluationGate 保留并专门验证锁定场景下的模型效果、任务完成率、Artifact 场景正确性、人工接管次数、端到端时延、模型与工具成本和产品运维效率。恢复成功率、重复副作用数和资源清理由 ReliabilityGate 使用独立 ReliabilityProfile 验证；EvaluationGate 可以引用该结果作上下文，但不能重新定义阈值或合成一个替代性 Kernel 正确性总分。
+Kernel 语义与架构完整性、Contract authority/可执行性、Provider Conformance、Reliability、Security 和 Compatibility Evolution 分别由其适用审查或 Gate 验收；它们不以模型效果或任务得分替代。EvaluationGate 保留在 Kernel Freeze 后，专门验证锁定场景下的模型效果、任务完成率、Artifact 场景正确性、人工接管次数、端到端时延、模型与工具成本和产品运维效率；BP05 ADR 必须决定它由场景、正式 Module 或 Production Readiness 的哪个精确阶段消费，而不是把它恢复成 KernelFreezeGate 前置。恢复成功率、重复副作用数和资源清理由 ReliabilityGate 使用独立 ReliabilityProfile 验证；EvaluationGate 可以引用该结果作上下文，但不能重新定义阈值或合成一个替代性 Kernel 正确性总分。
 
 场景/产品评价 Fixture、Evaluator、模型、Prompt、AgentRuntime、ProviderBindingRevision、数据集和环境必须可追溯，并定义重复次数、随机性、方差、模型漂移和端到端时延归因。DeterministicReferenceImplementation 用于确定性验证，IndependentRealThinImplementation 用于差异验证；任何单次演示、组件测试、Kernel Gate 结果或未锁定模型的公开分数都不能替代另一层评价结论。
 
@@ -229,10 +231,11 @@ Veronica 按自身目标和治理边界从零设计。参考项目只用于识�
 4. 形成并通过 ApplicationDependencyLockGate 验证 ApplicationDependencyLock；
 5. 让 Application 骨架绑定该 ApplicationDependencyLock，通过 ApplicationBaselineGate 和 StructuralIndependenceProbe；
 6. 通过 PlatformIntegrationGate；先在不运行代码的 build/package 切片中构建并冻结 IndependentRealThinImplementation 的 ModulePackageRevision、ProviderDefinition、ProviderConfigurationRevision 和非空 ProviderBindingProfilePairSetRevision，形成唯一最新 `registered` Package/Binding 生命周期决定，再由独立准入切片形成绑定同一 PairSet 的 ModuleTestAdmissionDecision；随后依次完成测试作用域 ModuleInstallationDecision、InstalledModule、ModuleEnablementDecision、绑定同一 test ModuleAdmissionAuthorityRef 的唯一最新 active ProviderConfigurationLifecycleDecision、ProviderBindingActivationDecision 与调用时授权，最后让 ProviderConformanceGate 绑定完整运行资格链并运行替换测试，将 passed Pair 聚合为 ProviderConformanceCoverageSetRevision，再由 ExtensionPortQualificationDecision 形成 QualifiedExtensionPortCandidate；
-7. 分别通过 ReliabilityGate、SecurityGate、CompatibilityEvolutionGate、EvaluationGate，再由 KernelFreezeGate 和 KernelFreezeDecision 冻结 KernelBaselineRevision；
+7. 分别通过 ReliabilityGate、SecurityGate、CompatibilityEvolutionGate；KernelFreezeGate 再精确消费 ContractArtifactGate、ApplicationDependencyLockGate、ApplicationBaselineGate、PlatformIntegrationGate、ExtensionFreezeGate 和上述三个 Gate 的 passed GateResult、有效 EvidenceBundle/EvidenceManifest，以及适用 ApplicationFacingContract、KernelBaselineRevision、QualifiedExtensionPortCandidate、目标 PublicExtensionPort 集合、支持与升级策略等冻结主体输入，由 KernelFreezeDecision 冻结 KernelBaselineRevision；场景/产品 EvaluationGate 不在该前置集合中；
 8. 按独立 ContractRevision 和 ModuleAdmissionGate 对精确 ProviderConformanceCoverageSetRevision 逐个形成绑定其非空子集 ProviderBindingProfilePairSetRevision 的 ModuleAdmissionDecision，再为需要运行的正式 Module 依次形成绑定同一 formal ModuleAdmissionAuthorityRef 的全新安装、启用、配置 active 和激活链；依赖包 Provider 使用自身独立链。A2A、ACP、AG-UI 与 A2UI 在此阶段按场景分别建立 Module Blueprint、Module Contract、Conformance 与 Module 切片，不修改已冻结 KernelBaselineRevision；若协议能力需要新的 PublicExtensionPort，必须进入下一 Kernel Revision 的 Extension/Freeze 流程；
 9. 由 DeploymentProfileQualificationGate 独立验证目标 DeploymentProfile；
-10. ProductionReadinessGate 通过 ProductionReadinessProfile 绑定 KernelBaselineRevision、指向精确 Application Revision 的 GateSubjectRef、ModuleAdmissionDecisionSet、ProviderBindingRevisionSet、ProviderConfigurationRevisionSet、FormalProviderActivationSetRevision、PolicyBindingSetRevision、CredentialAndKeyVersionSet、ProductionEnvironmentRevision、DeploymentProfileQualificationGate 的 passed GateResult、有效 EvidenceBundle 与 EvidenceManifest，以及容量和运维输入；每个生产 `(ProviderBindingRevision, CapabilityPortProfileRef)` 都必须逐项闭合到 ProviderConformanceCoverageSetRevision、针对该 Binding 所属 ModulePackageRevision 且其 ProviderBindingProfilePairSetRevision 包含同一 Pair 的正式 ModuleAdmissionDecision，并具有当前有效的 formal 安装、启用、配置 active 和激活链。依赖包 Provider 必须使用自身决定；只有 ModuleTestAdmissionDecision、CoverageSet 外 Pair、主包决定代替依赖包决定或测试 authority 安装的 Binding 必须拒绝。产生 passed GateResult、有效 EvidenceBundle 和 EvidenceManifest 后，才允许获授权主体形成 ProductionApprovalDecision；此前 formal 运行准备不得承载生产流量。
+10. 在上述 Kernel Freeze 后路径中，按 BP05 ADR 选择场景、正式 Module 或 Production Readiness 的精确消费点执行适用 EvaluationGate；该条件分支不是本清单的统一线性步骤，不成为全部后继路径的前置，也不产生 Kernel 正确性结论；
+11. ProductionReadinessGate 通过 ProductionReadinessProfile 绑定 KernelBaselineRevision、指向精确 Application Revision 的 GateSubjectRef、ModuleAdmissionDecisionSet、ProviderBindingRevisionSet、ProviderConfigurationRevisionSet、FormalProviderActivationSetRevision、PolicyBindingSetRevision、CredentialAndKeyVersionSet、ProductionEnvironmentRevision、DeploymentProfileQualificationGate 的 passed GateResult、有效 EvidenceBundle 与 EvidenceManifest，以及容量和运维输入；每个生产 `(ProviderBindingRevision, CapabilityPortProfileRef)` 都必须逐项闭合到 ProviderConformanceCoverageSetRevision、针对该 Binding 所属 ModulePackageRevision 且其 ProviderBindingProfilePairSetRevision 包含同一 Pair 的正式 ModuleAdmissionDecision，并具有当前有效的 formal 安装、启用、配置 active 和激活链。依赖包 Provider 必须使用自身决定；只有 ModuleTestAdmissionDecision、CoverageSet 外 Pair、主包决定代替依赖包决定或测试 authority 安装的 Binding 必须拒绝。只有 BP05 ADR 将 Evaluation 消费点设为 Production Readiness 时，本阶段才额外消费对应 EvaluationGate 结果。产生 passed GateResult、有效 EvidenceBundle 和 EvidenceManifest 后，才允许获授权主体形成 ProductionApprovalDecision；此前 formal 运行准备不得承载生产流量。
 
 每项架构决策必须由 Veronica 的需求、约束和验证目标独立论证；不得整仓复制参考项目，也不得继承其私有对象、阶段编号、Gate 或成熟度结论。
 
@@ -249,8 +252,8 @@ Veronica 按自身目标和治理边界从零设计。参考项目只用于识�
 - ProviderBindingRevision 升级、旧 ProviderBindingRevision 并存、失败回滚和 Contract 兼容演进有 passed GateResult、有效 EvidenceBundle 和 EvidenceManifest；
 - Provider 私有对象不进入平台事实、授权或 EvidenceBundle 语义；
 - Tenant 隔离、CredentialGrant、CapacityPolicy/公平调度、数据保留与删除边界通过 SecurityGate；
-- ReliabilityGate、SecurityGate、CompatibilityEvolutionGate 和 EvaluationGate 分别产生 passed GateResult、有效 EvidenceBundle 和 EvidenceManifest；
+- ReliabilityGate、SecurityGate 和 CompatibilityEvolutionGate 分别产生 passed GateResult、有效 EvidenceBundle 和 EvidenceManifest；场景/产品 EvaluationGate 明确排除在 Kernel Freeze 前置之外；
 - EvidenceManifest 按 GateDefinitionRevision 绑定精确 GateSubjectRef、全部 Gate 输入、适用 typed Profile、Suite、Dataset、Environment 和结果 Digest；
-- KernelFreezeDecision 绑定上述全部 passed GateResult、有效 EvidenceBundle 和 EvidenceManifest，冻结精确 KernelBaselineRevision，并将其中列明、已绑定精确 CapabilityPortProfileRef 的 QualifiedExtensionPortCandidate 激活为 PublicExtensionPort。
+- KernelFreezeGate 精确绑定 ContractArtifactGate、ApplicationDependencyLockGate、ApplicationBaselineGate、PlatformIntegrationGate、ExtensionFreezeGate、ReliabilityGate、SecurityGate 和 CompatibilityEvolutionGate 的 passed GateResult、有效 EvidenceBundle/EvidenceManifest，以及适用 ApplicationFacingContract、KernelBaselineRevision、QualifiedExtensionPortCandidate、目标 PublicExtensionPort 集合、支持策略与升级策略；KernelFreezeDecision 再消费其 passed 结果与有效证据，冻结精确 KernelBaselineRevision，并将其中列明、已绑定精确 CapabilityPortProfileRef 的 QualifiedExtensionPortCandidate 激活为 PublicExtensionPort。
 
-Kernel v1 冻结只承诺已列明公共 ConformanceProfile 的兼容边界，不代表所有模块已实现，也不自动形成 ProductionApprovalDecision。
+Kernel v1 冻结只承诺已列明公共 ConformanceProfile 的兼容边界，不代表所有模块已实现，不证明模型效果、任务质量、时延、成本、人工接管或产品运维结果，也不自动形成 ProductionApprovalDecision。场景/产品 Evaluation 在冻结后按 BP05 ADR 的精确消费阶段独立验收。

@@ -2,6 +2,8 @@
 
 本文固定项目级命名规则与最低防冲突语义边界，用于指导 Blueprint 和切片计划。当前尚未形成 BlueprintRevision；下文已有的事实所有权、字段矩阵、状态转换、sequence、CAS 和生命周期细节只能作为待 BP00-BP05 审核的候选约束与问题清单，不能直接成为 Blueprint 已接受事实或 Contract authority。Blueprint 负责形成并通过 Architecture Decision Record 解释领域不变量与生命周期，Contract 只把精确 BlueprintRevision 授权的语义变成机器可执行定义；本文不替代二者。正式术语发生变化时，必须由适用 ADR Decision Revision 记录原因、影响范围和兼容策略，并同步所有引用。
 
+Repository Git Commit、BlueprintRevision identity + canonical Digest、ADR Decision Revision + canonical Digest 是三种不可互换的消费类型。Git Commit 只锚定仓库历史；BlueprintRevision 表达精确架构成员集合的不可变身份；ADR Decision Revision 表达单项架构决定的独立不可变身份。BP00 在首次形成后二者前，必须定义可重复执行的 canonical 规则，至少固定成员集合、稳定仓库相对路径排序、编码与换行、规范化、Digest 算法、identity 生成与绑定、自引用规避、ADR 是否属于 BlueprintRevision 成员的明确规则，以及重复计算命令或 Fixture。机器可读 Manifest 可以由 Blueprint 选择，但不是计划阶段强制方案；上述规则形成前不得用 Git Commit、手工摘要或彼此身份代替任一 canonical Digest。
+
 ## 命名规则
 
 - 平台事实、命令、决定、Revision 和正式接口使用无空格 PascalCase，例如 `WorkOrderAdmissionDecision`。
@@ -387,10 +389,10 @@ BP02 Blueprint 必须为五类 CapabilityPort 的每项操作定义路由：形�
 | `SecurityProfile` | 锁定威胁模型、Tenant 与数据范围、控制要求、攻击用例和验收阈值的安全验收输入。 |
 | `CompatibilityEvolutionGate` | 验证锁定 EvolutionProfile 下的升级、并存与回滚行为。 |
 | `EvolutionProfile` | 锁定 Contract、Provider、配置和状态版本的升级、并存、回滚与兼容矩阵，并引用适用的 ProviderStateMigrationProfileRevision；不替代实际迁移的 Decision 或 Result。 |
-| `EvaluationGate` | 验证锁定 EvaluationProfile、数据集、模型和环境下的任务质量与效率。 |
+| `EvaluationGate` | 在 Kernel Freeze 后验证锁定 EvaluationProfile、数据集、模型和环境下的场景/产品任务质量与效率；其精确消费阶段由 BP05 ADR 在场景、正式 Module 或 Production Readiness 路径中决定，不是 KernelFreezeGate 前置，也不替代 Kernel 语义、Contract、可靠性、安全或兼容性结论。 |
 | `EvaluationProfile` | 锁定数据集、Evaluator、模型、Prompt、环境、质量、时延、成本、重复次数和统计规则的评价输入。 |
 | `KernelBaselineRevision` | 等待冻结或已由 KernelFreezeDecision 冻结的 ApplicationFacingContract、精确 CapabilityPortProfileRef 到 KernelInternalPort、ExperimentalExtensionPort、PublicExtensionPortCandidate、QualifiedExtensionPortCandidate 或目标 PublicExtensionPort 分类的互斥映射、支持策略与升级策略不可变集合；同一 CapabilityPortProfileRef 必须恰好属于一个当前分类，混合或缺失分类 fail closed。 |
-| `KernelFreezeGate` | 聚合全部前置 GateResult，验证 ApplicationFacingContract、KernelBaselineRevision、QualifiedExtensionPortCandidate、目标 PublicExtensionPort 集合与支持策略可否冻结。 |
+| `KernelFreezeGate` | 只聚合 ContractArtifactGate、ApplicationDependencyLockGate、ApplicationBaselineGate、PlatformIntegrationGate、ExtensionFreezeGate、ReliabilityGate、SecurityGate 和 CompatibilityEvolutionGate 各自的 passed GateResult、有效 EvidenceBundle 与 EvidenceManifest，并验证适用 ApplicationFacingContract、KernelBaselineRevision、QualifiedExtensionPortCandidate、目标 PublicExtensionPort 集合、支持策略与升级策略等冻结主体输入可否冻结。场景/产品 EvaluationGate 不属于其前置。 |
 | `KernelFreezeDecision` | 消费 KernelFreezeGate 的 passed GateResult、有效 EvidenceBundle 和 EvidenceManifest，冻结精确 KernelBaselineRevision，并将其中列明、已绑定精确 CapabilityPortProfileRef 的 QualifiedExtensionPortCandidate 激活为 PublicExtensionPort 的不可变决定。 |
 | `ProviderConformanceCoverageSetRevision` | 对一个 ModulePackageRevision 已取得 Conformance 覆盖证据的精确 `(ProviderBindingRevision, CapabilityPortProfileRef)` 成员形成的语义无序、不可变集合；每个成员绑定 ModuleTestAdmissionDecision、ProviderConformanceGate 的 passed GateResult、有效 EvidenceBundle、EvidenceManifest 和成员 Digest。Binding 必须属于该测试决定的 ProviderBindingProfilePairSetRevision 且由同一 Package 的 ProviderDefinition 声明；其他 Package、Binding、Profile 或 Gate 证据不能替代。CoverageSet 只证明列明 Pair 的 Conformance 覆盖，不产生正式准入资格。 |
 | `ModuleAdmissionGate` | 验证精确 ModulePackageRevision、ContractRevision、ModuleManifest、非空候选 ProviderBindingProfilePairSetRevision、ProviderConformanceCoverageSetRevision、唯一最新 `registered` ModulePackageLifecycleDecision、供应链依赖闭包、安全、TrustProfile、IsolationProfile、升级回滚和运维输入。候选 PairSet 必须是 CoverageSet 同一 Package 成员键的精确子集；每个 Pair 的 Binding 所属 ProviderDefinition 必须由该 Package 声明。依赖包中的 Provider 必须以自身 Package 独立完成 Gate 和 Admission；包内未覆盖 Pair 不得借其他成员或包级 Gate 结果获得资格。 |
@@ -450,4 +452,4 @@ GateResult 的 `blocked` 与计划状态 `blocked` 不是同一事实：前者�
 
 DeterministicReferenceImplementation、StructuralIndependenceProbe、IndependentRealThinImplementation 与 WitnessImplementation 都是见证角色或实现分类，不获得独立 CT fact owner，只有 WitnessScenarioRevision 是稳定事实。三类 Witness 角色不能互相计数：StructuralIndependenceProbe 是 Schema、Contract 与 Harness 结构检查，不是 WitnessImplementation。IndependentRealThinImplementation 可以共享公共 Contract、Harness 和标准协议 SDK，但不得共享 CapabilityPort Adapter、Provider 私有状态模型或同一后端控制路径；仅更换配置、模型名或 Endpoint 不构成独立实现。环境不可用时，PublicExtensionPortCandidate 必须保持 KernelInternalPort 或转为 ExperimentalExtensionPort；Mock、Replay 或设计说明不能替代两个 IndependentRealThinImplementation。
 
-统一成熟度顺序为：Blueprint Candidate、Contract Artifact Gate、Application Dependency Lock Gate、Application Baseline Gate、Platform Integration Gate、Extension Freeze Gate、Reliability Gate、Security Gate、Compatibility Evolution Gate、Evaluation Gate、Kernel Freeze、Module Admission、Deployment Profile Qualification、Production Readiness Gate、Production Approval。每一级只声明自身结论。
+Kernel Semantics Freeze 的统一成熟度顺序为：Blueprint Candidate、Contract Artifact Gate、Application Dependency Lock Gate、Application Baseline Gate、Platform Integration Gate、Extension Freeze Gate、Reliability Gate、Security Gate、Compatibility Evolution Gate、Kernel Freeze。Kernel Freeze 后再进入场景/产品 Evaluation、Module Admission、Deployment Profile Qualification、Production Readiness Gate 和 Production Approval 的后继路径；Evaluation 的精确消费阶段由 BP05 ADR 决定，不是所有后继的统一线性前置。每一级只声明自身结论，Kernel 结论与场景/产品评价结论不得互相替代。

@@ -2,7 +2,7 @@
 
 ## 状态
 
-`in_progress`。启动基线、分支、工作树、remote/upstream、禁止目录和旧 validator 已按本计划的预期完成只读核验；当前先形成只包含本计划与 `plans/README.md` 的计划提交。BP00 在计划提交形成前保持 `ready`，随后因三个未关闭 P1 finding 转为 `blocked`，且在独立只读审查与后继 readiness 提交完成前不得恢复为 `ready`。
+`in_progress`。计划提交 `7e5606b756c83ca80ed43cd2a9afbef9ec64f274` 已形成，Parent 为启动基线且只包含本计划与 `plans/README.md`。BP00 已严格由 `ready -> blocked`；三个 P1 finding 的治理修复候选等待完整验证、候选交付和独立只读审查，在后继 readiness 提交完成前不得恢复为 `ready`。
 
 本切片只维护 Repository ProjectControl 的计划与根治理文档，不形成 Blueprint Candidate、BlueprintRevision、ADR Decision Revision、Contract、GateResult、EvidenceBundle、EvidenceManifest 或任何 Veronica 成熟度结论。
 
@@ -23,7 +23,8 @@
   - `84e6f98e7a5e1abcd9b59390c4959970274ef78f`：PC03 delivery；只增加非权威 OpenCode 参考、PC03 计划与索引，不改变 Veronica 架构来源、契约事实或成熟度。
   - `029a5b10c5c2a48117a7821b2bf86430672aad9a`：PC03 closeout；只修改 PC03 计划与计划索引，不改变 BP00 架构输入。
   - `b1bf33bf8e620430b486ab67d7d97eb5649f84da`：PC03 阶段检查修正；只修改 PC03 计划，不改变 BP00 架构输入，也是 PC04 的 Repository ProjectControl 启动基线。
-  - PC04 的计划提交、候选交付、后继 closeout 与独立 readiness 提交分别记录各自角色；未形成的 Commit 不写伪 hash，任何中间治理提交都不得被旧 readiness source 隐藏。
+  - `7e5606b756c83ca80ed43cd2a9afbef9ec64f274`：PC04 计划提交；只创建本计划并更新计划索引，不改变 Blueprint 内容或形成 execution baseline。
+  - PC04 的候选交付、后继 closeout 与独立 readiness 提交分别记录各自角色；未形成的 Commit 不写伪 hash，任何中间治理提交都不得被旧 readiness source 隐藏。
 - 通过精确 parent diff、累计路径 diff 与逐行语义审查证明上述结论；范围验证使用当前切片的实际基线，并要求未来 BP00 范围验证使用其在 `ready -> in_progress` 时锁定的 execution baseline commit，不再使用旧 readiness source 代替。
 - 保留场景/产品 EvaluationGate，但明确它不阻塞 Kernel Semantics Freeze。KernelFreezeGate 的前置 Gate 精确限定为 ContractArtifactGate、ApplicationDependencyLockGate、ApplicationBaselineGate、PlatformIntegrationGate、ExtensionFreezeGate、ReliabilityGate、SecurityGate 和 CompatibilityEvolutionGate 各自的 passed GateResult、有效 EvidenceBundle 与 EvidenceManifest，以及适用的 QualifiedExtensionPortCandidate、KernelBaselineRevision、ApplicationFacingContract、目标 PublicExtensionPort 集合、支持/升级策略等冻结主体输入；不包含场景/产品 EvaluationGate。
 - 将场景/产品 Evaluation 保留到 Kernel Freeze 后的场景、正式 Module 或 Production Readiness 消费路径。BP05 必须要求 ADR 决定其精确后继消费阶段，不在计划中发明新的 Gate 类型。Kernel 语义/契约/可靠性/安全/兼容性结论与模型效果、任务质量、Artifact 场景正确性、时延、成本、人工接管和产品运维评价不得互相替代。
@@ -44,6 +45,7 @@
 
 - 仓库：`/Users/echo/Projects/shell-echo/veronica`；分支必须保持 `main`。
 - PC04 Repository ProjectControl 启动基线：`b1bf33bf8e620430b486ab67d7d97eb5649f84da`。本切片的计划提交 Parent 必须精确为该 Commit，候选交付的 Parent 必须精确为计划提交。
+- 计划提交：`7e5606b756c83ca80ed43cd2a9afbef9ec64f274`，Parent=`b1bf33bf8e620430b486ab67d7d97eb5649f84da`，精确路径为 `plans/PC04_REVALIDATE_BP00_READINESS.md` 与 `plans/README.md`。
 - 历史 readiness source：PC02 closeout `e707ebc3177427dcee4c6b11b9a681eff0ca802e`。它继续解释 `ee4a5dd...` 的历史 readiness 判断，但不作为 PC04 或未来 BP00 的 execution baseline。
 - 启动时已确认 working、staged、untracked 均为空；无 remote，`main` 无 upstream；`blueprint/`、`contract/`、`application/`、`modules/` 与 `scripts/validate-project-control.sh` 不存在；仓库内只有根 `AGENTS.md`。
 - 必读输入为根 `AGENTS.md`、`README.md`、`TERMINOLOGY.md`、`ROADMAP.md`、`STATUS.md`、`REFERENCES.md`、`plans/README.md`、BP00、BP05、PC02 与 PC03；除总白名单路径外均只读。
@@ -77,7 +79,7 @@ PC04 总白名单仅限：
 
 | Finding | 责任路径 | 验收判据 | PC04 关闭证据 |
 |---|---|---|---|
-| P1-1 execution baseline drift | `plans/PC04_REVALIDATE_BP00_READINESS.md`、`plans/BP00_MINIMUM_ARCHITECTURE_BASELINE.md`、`plans/README.md`、`STATUS.md` | 两类 Commit 字段定义互斥；列出并审计 `e707ebc...` 后全部中间提交；未来 BP00 只在 `ready -> in_progress` 锁定 execution baseline，范围命令消费该值；PC04 不预写 closeout hash或制造自引用 | 精确提交链与逐 Commit parent/path/diff；计划提交和候选交付身份；独立审查确认旧 readiness source 未再充当 execution baseline |
+| P1-1 execution baseline drift | `AGENTS.md`、`plans/PC04_REVALIDATE_BP00_READINESS.md`、`plans/BP00_MINIMUM_ARCHITECTURE_BASELINE.md`、`plans/README.md`、`STATUS.md` | 两类 Commit 字段定义互斥；列出并审计 `e707ebc...` 后全部中间提交；未来 BP00 只在 `ready -> in_progress` 锁定 execution baseline，范围命令消费该值；PC04 不预写 closeout hash或制造自引用 | 精确提交链与逐 Commit parent/path/diff；计划提交和候选交付身份；独立审查确认旧 readiness source 未再充当 execution baseline |
 | P1-2 Evaluation/Kernel Freeze 冲突 | `AGENTS.md`、`TERMINOLOGY.md`、`ROADMAP.md`、`plans/README.md`、`plans/BP05_KERNEL_WITNESS_EVALUATION_AND_FREEZE.md`、本计划 | KernelFreezeGate 前置 Gate 清单精确且不含场景/产品 EvaluationGate；Evaluation 保留到 Freeze 后并由 BP05 ADR 决定精确消费阶段；两层结论互不替代；相反或模糊文案全部修正 | 白名单全文语义审查、逐行 diff、精确前置输入检查、独立审查结论；不得用术语词频代替 |
 | P1-3 BlueprintRevision/ADR canonical Digest 未定义 | `TERMINOLOGY.md`、`plans/BP00_MINIMUM_ARCHITECTURE_BASELINE.md`、`plans/README.md`、本计划 | BP00 的 Scope、验证、证据、停止条件完整要求成员集合、排序、编码/换行、规范化、算法、identity 绑定、自引用规避、ADR 身份/成员规则及重复计算命令或 Fixture；Manifest 可选；三类消费身份互不替代 | 要求矩阵逐项检查、逐行 diff、责任路径到验收/证据映射和独立审查结论；本切片不伪造实际 Blueprint/ADR Digest |
 
@@ -121,7 +123,21 @@ PC04 总白名单仅限：
 
 - 启动与历史审计阶段无 Scope、Non-goals、基线、路径或外部操作偏差。
 - 计划提交的首次 staged 检查发现本文件 EOF 多一个空行，`git diff --cached --check` exit `2`；该结果不计为通过证据。移除多余空行并重新暂存后，从头重跑计划提交检查。
+- 候选快照的首次结构化 Kernel/Evaluation 矩阵检查因 `plans/README.md` 只使用 `EVAL00` 别名、未在排除前置的同一句展开 `EvaluationGate` 而 exit `1`；该结果不计为通过证据。已将同一句收紧为“场景/产品 EvaluationGate（`EVAL00`）”，并从头重跑受影响语义与完整验证。
+- 候选快照的首次 canonical Digest 分节矩阵检查因 BP00 停止条件写作“ADR 缺少独立 Decision Revision”、没有连续使用规范类型名 `ADR Decision Revision` 而 exit `1`；该结果不计为通过证据。已统一规范类型名，并从头重跑要求矩阵与完整验证。
 - 验证命令若因命令构造、主机工具兼容或检查器假设失败，必须在此记录失败原因并使用等价、可读的命令完整重跑；失败尝试不计为通过。
+
+## 候选交付前验证记录
+
+- 执行任务：threadId=`019fd51f-ff57-7dc0-9f3f-ec02d96cff17`，hostId=`local`；分支 `main`。`git rev-parse --verify` 与 `git merge-base --is-ancestor` 确认 `b1bf33bf8e620430b486ab67d7d97eb5649f84da` 存在且是当前 HEAD 的祖先；当前 HEAD 精确为计划提交 `7e5606b756c83ca80ed43cd2a9afbef9ec64f274`，其 Parent 精确为启动基线，提交路径恰好为本计划与 `plans/README.md`。
+- 范围与空白：`git diff --check "$PC04_BASE_REV" HEAD`、`git diff --check` 和空暂存区的 `git diff --cached --check` 均 exit `0`。基线到 HEAD、working、staged、untracked 的路径并集恰好为总白名单的 8 个路径；`README.md`、`REFERENCES.md`、其他计划和其他只读输入相对基线无变更。
+- 仓库边界：branch=`main`，无 remote/upstream；仓库内只有根 `AGENTS.md`；`blueprint/`、`contract/`、`application/`、`modules/` 和 `scripts/validate-project-control.sh` 均不存在。未执行 push、PR、部署、生产写入或外部发布。
+- 链接与状态：18 个 tracked Markdown 的相对链接检查通过。PC01/PC02/PC03=`accepted`、PC04=`in_progress`、BP00=`blocked`、BP01-BP05=`planned`；BP00 精确为 `ready -> blocked`，未经过 `planned`，也未提前恢复 `ready`。
+- 历史审计：`git rev-list` 与逐 Commit `git rev-parse`/`git diff-tree` 确认 `e707ebc...` 后到当前 HEAD 的完整链依次为 `ee4a5dd...`、`84e6f98...`、`029a5b1...`、`b1bf33b...`、`7e5606b...`，各自 Parent 和路径均与本计划记录一致。逐行 parent diff 确认它们分别只涉及旧 readiness 记录、非权威 OpenCode 参考、PC03 closeout/检查修正及 PC04 计划，不形成 Blueprint 内容或新的 BP00 execution baseline。
+- P1-2 语义：逐段审查根治理文档、计划索引、BP05 和本计划；结构化辅助矩阵对 6 个责任文件逐一确认八个具名前置 Gate、各自 passed GateResult + 有效 EvidenceBundle/EvidenceManifest、六项冻结主体输入、EvaluationGate 前置排除、Kernel Freeze 后消费、BP05 ADR 和禁止互相替代关系。对只读文件的全部相关命中逐行审查后未发现相反 Evaluation -> Kernel Freeze 语义；ROADMAP 的 Evaluation 是 ADR 选择的条件分支，不是统一线性步骤。
+- P1-3 完整性：BP00 的 Scope、验证、证据和停止条件四节分别通过 12 项要求矩阵，完整覆盖成员集合、稳定仓库相对路径排序、编码/换行、规范化、Digest 算法、identity 生成/绑定、自引用规避、ADR 独立身份与成员规则、可重复命令或 Fixture、Manifest 可选和三类消费身份互不替代。
+- Finding 映射与提交者自检：P1-1、P1-2、P1-3 均已映射到责任路径、验收判据、关闭证据和恢复条件。对基线、计划提交及当前工作树精确 diff 的逐行自检未发现越界路径、成熟度提升、自引用、未列明 Gate、无关修改或新增 Gate 类型。三个 finding 的候选修复完成，但只能等待独立只读审查确认关闭；本记录不是该审查结论。
+- 本段写入后必须对最终 working 和 staged 候选从头重跑上述检查；候选 Commit 形成后还必须对冻结 Commit 重跑。由于候选 Commit 不能记录自身 hash，最终 staged/冻结结果与 Commit 身份在任务报告中给出，任一失败均停止交付。
 
 ## 剩余风险
 

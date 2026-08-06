@@ -17,6 +17,7 @@
 | `PC03` | `accepted` | delivery Git Commit `84e6f98e7a5e1abcd9b59390c4959970274ef78f` 已在非权威参考目录补充 OpenCode，并同步 README 摘要；普通独立审查 blocker=`0`、major=`0`、minor=`0` | [维护参考项目目录](PC03_REFERENCE_CATALOG_MAINTENANCE.md) |
 | `PC04` | `accepted` | 计划提交 `7e5606b756c83ca80ed43cd2a9afbef9ec64f274`、候选交付 `45a94aa8e945a55e0c786872d25d3520da1adfc0`、closeout `284632ead1e841e4b10cbc19e244a902d15a14b4` 已形成；独立只读审查 blocker=`0`、major=`0`、minor=`0`，三个 P1 finding 均关闭 | [重新验证 BP00 Readiness](PC04_REVALIDATE_BP00_READINESS.md) |
 | `PC05` | `accepted` | 原候选 `b3e45ebf4f532b057288279964fa2a73a9d28e03` 审查为 0/1/0；replan `c6c1f0b5b1987ec070a583f5f2a16290b82d0e81` 后的修正候选 `355df87dfceee08b7b8e79f753a21ba0d92b6cdb` 重新独立审查为 0/0/0，原 BP04 路径 finding 已关闭。closeout `c502aa4ac15440272fe7ea06ca1c41ba4af728ed` 已冻结并作为 BP00 当前 readiness source | [文档权威与 Blueprint 语言治理](PC05_DOCUMENTATION_AUTHORITY_AND_BLUEPRINT_LANGUAGE.md) |
+| `PC06` | `in_progress` | 统一未来 Specification 与 Application 实现布局；BP00 因新输入按 readiness withdrawn for replanning 退回 `planned`，Blueprint 未开始 | [Specification 与实现布局治理](PC06_SPECIFICATION_AND_IMPLEMENTATION_LAYOUT.md) |
 
 ## 状态规则
 
@@ -40,7 +41,7 @@
 
 状态可以与实际修改放在同一个 Git Commit 中，不要求为 readiness、dispatch、delivery 或 closeout 分别创建控制提交。Scope、Non-goals、输入、验证或停止条件发生实质变化时必须停止并更新计划，旧验证结果不得复用。
 
-`readiness source commit` 与 `execution baseline commit` 是普通文字字段，不是新 Schema 或 Revision。前者只记录哪一个已审查 closeout 支撑后继 readiness 判断；后者只在任务真正 `ready -> in_progress` 时按当时未漂移 HEAD 锁定，并用于该任务完整 committed/working/staged/untracked 范围验证。两者不得互换，不得预写尚未形成的 Commit，也不得制造自引用。PC02 closeout `e707ebc3177427dcee4c6b11b9a681eff0ca802e` 与 PC04 closeout `284632ead1e841e4b10cbc19e244a902d15a14b4` 保留为历史 readiness source。PC05 因用户主动扩大文档信息架构与 Blueprint/ADR 语言权威输入而记录 BP00 **readiness withdrawn for replanning**，不是阻塞 finding；第二阶段与 correction 已完成，修正候选 `355df87dfceee08b7b8e79f753a21ba0d92b6cdb` 的重新独立只读审查为 0/0/0，closeout `c502aa4ac15440272fe7ea06ca1c41ba4af728ed` 现在是 BP00 当前 readiness source。BP00 已恢复为 `ready`，但 execution baseline 仍未锁定，Blueprint 未开始；只有用户另行明确派发并核验当时未漂移 HEAD 后，才允许 `ready -> in_progress`。
+`readiness source commit` 与 `execution baseline commit` 是普通文字字段，不是新 Schema 或 Revision。前者只记录哪一个已审查 closeout 支撑后继 readiness 判断；后者只在任务真正 `ready -> in_progress` 时按当时未漂移 HEAD 锁定，并用于该任务完整 committed/working/staged/untracked 范围验证。两者不得互换，不得预写尚未形成的 Commit，也不得制造自引用。PC02 closeout `e707ebc3177427dcee4c6b11b9a681eff0ca802e`、PC04 closeout `284632ead1e841e4b10cbc19e244a902d15a14b4` 与 PC05 closeout `c502aa4ac15440272fe7ea06ca1c41ba4af728ed` 保留为历史 readiness source。PC06 因仓库所有者批准新的 Specification 与实现布局输入，将 BP00 记录为 **readiness withdrawn for replanning**，不是阻塞 finding；BP00 当前为 `planned`，没有支持当前派发的 readiness source，execution baseline 仍未锁定，Blueprint 未开始。
 
 ## 统一范围验证
 
@@ -71,7 +72,7 @@ BlueprintRevision 的规范成员文本与 ADR Decision Revision 的规范文本
 
 | ID | 阶段 | 状态 | 交付边界 | 计划 | 依赖 |
 |---|---|---|---|---|---|
-| `BP00` | Blueprint Candidate | `ready` | 项目权威与稳定内核基线 | [项目权威与稳定内核基线](BP00_MINIMUM_ARCHITECTURE_BASELINE.md) | PC01-PC05=`accepted`；readiness source=`c502aa4ac15440272fe7ea06ca1c41ba4af728ed`；Blueprint 未开始，execution baseline 未锁定；仍需用户另行明确派发并核验未漂移 HEAD，才允许 `ready -> in_progress` |
+| `BP00` | Blueprint Candidate | `planned` | 项目权威与稳定内核基线 | [项目权威与稳定内核基线](BP00_MINIMUM_ARCHITECTURE_BASELINE.md) | PC01-PC05=`accepted`；PC06=`in_progress`；readiness withdrawn for replanning；PC05 closeout 保留为历史 readiness source；Blueprint 未开始，execution baseline 未锁定 |
 | `BP01` | Blueprint Candidate | `planned` | Agent 执行、Context、Workspace、多 Agent | [Agent 执行与多 Agent](BP01_AGENT_EXECUTION_CONTEXT_AND_MULTI_AGENT.md) | BP00=`accepted`；精确 BP00 Git 交付 Commit；精确 BP00 BlueprintRevision identity + canonical Digest；适用 ADR Decision Revision + canonical Digest |
 | `BP02` | Blueprint Candidate | `planned` | Extension、Provider、Module、Model | [扩展与 Provider 模型](BP02_EXTENSION_PROVIDER_MODULE_AND_MODEL.md) | BP01=`accepted`；精确 BP01 Git 交付 Commit；精确累计 BlueprintRevision identity + canonical Digest；适用 ADR Decision Revision + canonical Digest |
 | `BP03` | Blueprint Candidate | `planned` | Business、安全、多租户、数据治理 | [安全与数据治理](BP03_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md) | BP02=`accepted`；精确 BP02 Git 交付 Commit；精确累计 BlueprintRevision identity + canonical Digest；适用 ADR Decision Revision + canonical Digest |

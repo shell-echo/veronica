@@ -161,6 +161,7 @@ baseline 到候选的累计白名单精确为上述四个唯一路径的并集�
 - 一次环境变量只读探测把变量名误作为 `env` 的命令参数并以 exit `127` 失败；没有执行仓库写入，该输出不计为验证证据，随后使用 `printenv` 正确取得 threadId。
 - 第一版状态矩阵检查器错误假定 PC 与 BP 两张索引表的状态都位于第二列，只解析出 PC01-PC10 并以 exit `1` 失败；该结果不计为证据，修正为按两种表结构分别解析后已完整通过。
 - 若 Git 提交时自动推导 committer identity，只记录提示，不修改 Git 配置、不 amend。
+- 计划 Commit 由 Git 自动推导 committer identity 为 `Echo <echo@EchoWorkMacBook.local>`；仅记录提示，未修改 Git 配置、未 amend 或重写历史。
 - 任何验证命令失败都记录为非证据，并在修正后完整重跑；不得用部分通过覆盖失败。
 
 ## 剩余风险
@@ -181,3 +182,9 @@ baseline 到候选的累计白名单精确为上述四个唯一路径的并集�
 - 第一阶段提交前 working 路径精确为 `STATUS.md`、`plans/README.md` 与本计划，staged 为空，baseline 到 HEAD 无 committed 路径，untracked 仅为本计划；working、cached 与 baseline `git diff --check` 均 exit `0`。
 - 第一阶段当前状态矩阵已按两种索引表结构验证为 PC01-PC09=`accepted`、PC10=`in_progress`、BP00-BP05=`planned`；第一阶段只读的 BP00 正文仍保持 baseline blob，第二阶段才允许同步其状态。Markdown 检查覆盖 25 个文件、28 个相对链接，missing=`0`。
 - 第一阶段确认 BP00、根 AGENTS/README、全部 `docs/`、BP01-BP05 与 PC00-PC09 相对 baseline blob 未漂移；根 AGENTS 唯一，禁止目录、源码、脚本、Fixture 实现、翻译和非 Markdown 资产未创建，Git 配置指纹未变化，无 remote/upstream、第二 worktree、Git lock 或活跃 Git writer。
+- 第一阶段计划 Commit 已形成：`cfd63ec7cb186ad8d1813867b948fc5f300a7a25`，Parent 精确为 baseline，提交路径精确为 `STATUS.md`、本计划和 `plans/README.md`。提交后 `git show --check`、working/cached/baseline diff check、25 个 tracked Markdown/28 个相对链接、状态矩阵、只读 blob、唯一根 AGENTS、禁区、Git 配置指纹、Git lock/writer 和干净现场检查均通过。
+- 第二阶段开始前确认 `main@cfd63ec7cb186ad8d1813867b948fc5f300a7a25`、working/staged/untracked 全空，计划 Commit 的 Parent/三路径冻结；本阶段只写 BP00 与本计划，PC10=`in_progress`、BP00-BP05=`planned`，不修改 STATUS、索引或其他权威输入。
+- 候选暂存前 working 路径精确为 BP00 与本计划两路径，staged/untracked 为空；baseline 到 HEAD/working/staged/untracked 的累计路径精确为 `STATUS.md`、`plans/README.md`、BP00 与本计划四路径。working、cached、计划 Parent 与 baseline `git diff --check` 均 exit `0`。
+- 已逐项执行 Parent diff 语义审查：A-B 将 Git 限定为 Repository provenance，并要求在无 `.git`/object database 的自包含导出中重算 declared Digest；C 将 identity 读取/绑定与显式 content-addressed ADR 才允许的重算分开；D 同时闭合两次稳定计算、成员变化 mismatch、明确非成员合成文件添加/删除/修改不变且不预判真实成员；E 将临时 git init/recommit 限定为可选辅助反例并禁止配置修改与残留；F-G 保持 Digest 不证明真实性/acceptance，未来签名/发布/供应链/build metadata owner 不被预判，历史 Hash 与 PC08/PC09 状态不被改写。各项均落入 BP00 的 Scope、Non-goals、验证、证据、停止条件与剩余风险，不形成 Blueprint/ADR/Contract/Gate/Evidence。
+- 候选暂存前状态矩阵在索引、STATUS、BP00 与 PC10 当前视图一致为 PC01-PC09=`accepted`、PC10=`in_progress`、BP00-BP05=`planned`；Markdown 检查覆盖 25 个 tracked 文件、28 个相对链接，missing=`0`。根 AGENTS/README、全部 `docs/`、BP01-BP05 与 PC00-PC09 相对 baseline blob 未漂移；唯一根 AGENTS、禁区、非 Markdown 资产、Git 配置、remote/upstream、单一 worktree、Git lock/writer 检查通过。
+- PC10 候选阶段没有执行可选临时 git init/recommit；该反例对 Repository 计划文字加固不适用，未来 BP00 是否执行仍由其 accepted 方案决定。未执行 push、PR、部署、生产写入、外部发布、Git 配置修改或历史重写。

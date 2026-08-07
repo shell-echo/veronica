@@ -34,7 +34,7 @@
 
 - BP00 必须要求在完全不含 `.git` 目录和 Git object database 的临时导出目录中执行核心验证。
 - 核心 verifier 只能依赖 BP00 最终接受的 canonical members、自包含 revision metadata/member declaration、canonicalization rules/version、declared Digest，以及可执行命令或 Fixture；不得依赖 Commit、tree、blob、index、ref、tag、Git 配置或其他 Git object database 输入。
-- 在上述输入下重新计算 canonical Digest，并与自包含元数据声明的受信任期望值精确匹配。机器可读 Manifest 仍是 BP00 可选方案，不得因 PC10 变成强制交付格式。
+- 在上述输入下重新计算 canonical Digest，并与自包含元数据提供的 `declared expected value`（声明的期望值）精确匹配；核心 verifier 只证明两者一致，不为同包声明建立信任。机器可读 Manifest 仍是 BP00 可选方案，不得因 PC10 变成强制交付格式。
 
 ### C. Revision identity 的读取与绑定
 
@@ -44,7 +44,7 @@
 ### D. Digest Fixture 不变量
 
 - 同一完整输入至少独立计算两次，结果必须产生相同 canonical Digest。
-- 改变任一 canonical member 后，重新计算结果必须与原 declared Digest mismatch。
+- 改变任一 canonical member 后，重新计算结果必须与原 `declared expected value` mismatch。
 - Fixture 必须明确声明一个合成非成员文件；对该文件分别执行添加、删除或内容修改，均不得改变 canonical Digest。
 - 上述非成员 Fixture 只证明 declared membership boundary，不得预判 `spec/blueprint/README.md`、未来翻译文件或任何现有/未来路径是否属于 BlueprintRevision 成员；精确成员集合仍由 BP00 决定。
 
@@ -55,8 +55,8 @@
 
 ### F. Digest 结论与未来治理边界
 
-- canonical Digest 只证明 canonical content 与受信任 declared Digest 的期望值一致，不单独证明真实性、官方 acceptance、发布授权或供应链可信度。
-- 签名、Attestation、Release Authority、供应链策略，以及 Application build metadata 或 `source_git_commit` 的必要性、字段和精确 owner，留给未来 accepted Blueprint、Contract、安全与发布治理决定；PC10 不预判、不实现。
+- canonical Digest 核心一致性检查只证明 recomputed Digest 与同包 `declared expected value` 一致，不单独证明真实性、官方 acceptance、发布授权或供应链可信度；攻击者仍可能同时修改 canonical content 与同包声明值。
+- 未来若由包外签名、Attestation、Release Authority 或其他独立信任锚提供 trusted expected Digest，基于该值的真实性或发布信任验证必须与核心一致性检查分离。该步骤及供应链策略、Application build metadata 或 `source_git_commit` 的必要性、owner、Schema 和消费阶段，留给未来 accepted Blueprint、Contract、安全与发布治理决定；PC10/BP00 不预判、不实现。
 
 ### G. 状态与历史边界
 
@@ -68,7 +68,7 @@
 - 不开始、派发或执行 BP00，不创建或修改 Blueprint 内容，不形成 BlueprintRevision 或 ADR Decision Revision。
 - 不决定 canonical members、`spec/blueprint/README.md`、未来翻译或 ADR 的成员关系，不决定 identity 是否 content-addressed。
 - 不强制机器可读 Manifest，不创建 verifier、脚本、Fixture 实现、Git repository、源码或翻译资产。
-- 不决定签名、Attestation、Release Authority、供应链、Application build metadata 或 `source_git_commit` 的最终必要性、Schema、owner 或验收 Gate。
+- 不把同包 `declared expected value` 自动称为 trusted expected Digest，不实现包外真实性或发布信任验证，也不决定签名、Attestation、Release Authority、其他独立信任锚、供应链、Application build metadata 或 `source_git_commit` 的最终必要性、owner、Schema、消费阶段或验收 Gate。
 - 不修改根 `AGENTS.md`、`README.md`、任何 `docs/`、BP01-BP05 或 PC00-PC09；不创建 `spec/`、`blueprint/`、`contract/`、`application/`、`modules/` 或 `release/`。
 - 候选阶段不自行 closeout PC10，不恢复 BP00=`ready`，不把 Repository 验证变成平台 Gate/Evidence 或成熟度结论。
 - 不执行 push、PR、部署、生产写入、外部发布、Git 配置修改、amend、rebase、reset 或其他历史重写。
@@ -112,11 +112,11 @@ baseline 到候选的累计白名单精确为上述四个唯一路径的并集�
 
 | ID | BP00 落点 | 候选验收 | 未来关闭证据 | 对应停止条件 |
 |---|---|---|---|---|
-| `A-B` | Scope、Non-goals、验证、证据、停止条件 | Git 仅为 provenance；无 `.git`/object database 的导出只依赖自包含 canonical 输入重算并匹配 declared Digest；Manifest 保持可选 | BP00 accepted 规则、导出命令/Fixture、两次结果、独立审查 | Git 成为必需输入，或必须强制 Manifest 才能验证 |
+| `A-B` | Scope、Non-goals、验证、证据、停止条件 | Git 仅为 provenance；无 `.git`/object database 的导出只依赖自包含 canonical 输入重算并匹配同包 `declared expected value`；核心检查只证明一致性且 Manifest 保持可选 | BP00 accepted 规则、导出命令/Fixture、两次结果、独立审查 | Git 成为必需输入、同包声明被自动视为 trusted，或必须强制 Manifest 才能验证 |
 | `C` | Scope、验证、证据、停止条件 | identity 可读取并验证 Digest 绑定；仅显式 content-addressed ADR 才要求从内容重算 identity | BP00 identity/binding ADR、正负 Fixture、独立审查 | 未经 ADR 强制重算 identity，或无法验证绑定 |
 | `D` | Scope、验证、证据、停止条件 | 重复计算稳定、成员变化 mismatch、明确非成员合成文件的添加/删除/修改不改变 Digest，且不预判真实成员 | BP00 members declaration、三类 Fixture 结果、独立审查 | 任一不变量失败，或 Fixture 预判 README/翻译成员关系 |
 | `E` | Scope、Non-goals、验证、证据 | git init/recommit 仅为可选临时反例，无配置修改或残留 | 辅助反例记录或明确不适用、临时目录清理检查 | Git 反例变为核心 verifier，或修改配置/留下资产 |
-| `F-G` | Scope、Non-goals、验证、证据、剩余风险 | Digest 结论不膨胀为真实性/acceptance；未来签名/发布/供应链/build metadata owner 不被预判；历史与状态边界保持 | BP00 结论边界审查、ProjectControl 历史与状态验证 | 成熟度膨胀、历史重写、BP00 提前 ready/in_progress |
+| `F-G` | Scope、Non-goals、验证、证据、剩余风险 | 核心 Digest 结论不膨胀为 trust/authenticity/acceptance；未来包外 trusted expected Digest 验证与核心检查分离，其必要性、owner、Schema、消费阶段及 build metadata 不被预判；历史与状态边界保持 | BP00 结论与信任边界审查、ProjectControl 历史与状态验证 | 同包声明被自动视为 trusted、分离步骤被合并或预判、成熟度膨胀、历史重写、BP00 提前 ready/in_progress |
 
 ## 验证
 
@@ -129,14 +129,14 @@ baseline 到候选的累计白名单精确为上述四个唯一路径的并集�
 - 检查仓库内只有根 `AGENTS.md`；`spec/`、`blueprint/`、`contract/`、`application/`、`modules/`、`release/`、源码、脚本、Fixture 实现和翻译资产均未创建或恢复。
 - 第一阶段检查 BP00、根 AGENTS/README、全部 `docs/`、BP01-BP05、PC00-PC09 相对 baseline blob 未漂移；第二阶段只允许 BP00 与本计划相对计划 Commit 漂移，并确认其他只读输入相对 baseline blob 不变。
 - 对 A-G 逐项执行 Scope、Non-goals、验证、证据、停止条件和剩余风险的 Parent diff 语义映射审查，检查 input boundary、否定条件、owner、历史保留与 authority/maturity 边界；不得用关键词数量证明闭合。
-- 检查计划与 BP00 没有预判真实 canonical members、identity 算法、Manifest 形式、签名/Attestation/Release Authority/供应链/Application build metadata owner，也没有把 Git 反例提升为核心 verifier。
+- 检查计划与 BP00 将同包值统一表述为 `declared expected value`，核心 verifier 只证明 recomputed Digest 与该值一致；不得把同包声明自动称为 trusted。未来包外签名、Attestation、Release Authority 或其他独立信任锚若提供 trusted expected Digest，其真实性/发布信任验证必须与核心一致性检查分离；计划不得预判该步骤的必要性、owner、Schema、消费阶段，也不得预判真实 canonical members、identity 算法、Manifest 形式、供应链/Application build metadata owner 或把 Git 反例提升为核心 verifier。
 - 检查 Git 配置指纹未变化，未执行 push、PR、部署、生产写入、外部发布或历史重写；失败命令不计为通过证据。
 - 每次本地提交后确认 working、staged、untracked 全空。
 
 ## 证据
 
 - 第一阶段记录 threadId/hostId、启动 baseline、计划 Commit、精确 Parent/三路径、状态矩阵、working/cached/Parent/baseline diff check、`git show --check`、全部 tracked Markdown 相对链接、只读 blob、唯一根 AGENTS、禁止路径、remote/upstream、单一 worktree、Git lock/writer、Git 配置指纹和提交后干净现场。
-- 第二阶段记录计划 Commit、候选 Commit、精确 Parent/两路径、baseline 累计四路径、A-G 的 Scope/Non-goals/验证/证据/停止条件/剩余风险语义闭合、链接、状态、只读 blob、唯一 AGENTS、禁区、Git 配置和干净现场。
+- 第二阶段记录计划 Commit、原 candidate、独立审查 finding、replan Commit、corrected candidate、各自精确 Parent/路径、baseline 累计四路径、A-G 的 Scope/Non-goals/验证/证据/停止条件/剩余风险语义闭合、核心一致性检查与未来包外信任验证的分离边界、链接、状态、只读 blob、唯一 AGENTS、禁区、Git 配置和干净现场。
 - 候选形成后由未参与修改者对精确 baseline、plan Commit、candidate Commit、两阶段 Parent/path、A-G 语义、authority/maturity 边界和验证记录作独立只读审查。0 findings 只作为未来 closeout 输入，不自动 closeout PC10 或恢复 BP00 readiness。
 - PC10 的 Repository 验证、候选提交与未来审查不能成为 Blueprint/ADR/Contract/Gate/Evidence 或平台成熟度证据。
 
@@ -146,12 +146,12 @@ baseline 到候选的累计白名单精确为上述四个唯一路径的并集�
 - 第一阶段 Parent/三路径不精确、计划必要字段缺失、BP00 未严格 `ready -> planned`，或计划 Commit 未冻结就开始修改 BP00。
 - 第二阶段需要超出 BP00 与本计划两路径，或需要修改根 AGENTS/README、`docs/`、BP01-BP05、PC00-PC09、STATUS、索引或其他资产才能完成。
 - Git Commit、tree、blob、index、ref、tag、Git 配置或 object database 必须成为 BlueprintRevision identity、canonical Digest 或核心 verifier 的输入。
-- 无法在不含 `.git`/Git object database 的导出中仅依赖自包含 canonical inputs 重算并匹配 declared Digest，或必须强制机器可读 Manifest。
+- 无法在不含 `.git`/Git object database 的导出中仅依赖自包含 canonical inputs 重算并匹配同包 `declared expected value`，同包声明必须被自动称为 trusted expected Digest，或必须强制机器可读 Manifest。
 - 未经 BP00 ADR 选择 content-addressed identity 就必须从内容重算 Revision identity，或无法从自包含 metadata 读取 identity 并验证其 Digest 绑定。
 - 同一输入重复计算不稳定、任一 canonical member 变化不产生 mismatch，或明确非成员合成文件的添加/删除/修改会改变 Digest。
 - 必须预判 `spec/blueprint/README.md`、未来翻译或其他真实文件的成员关系，或把交付路径白名单当作 canonical members。
 - 可选 git init/recommit 必须成为核心 Fixture、修改 global/local Git 配置、依赖持久 Git 状态或在仓库留下资产。
-- canonical Digest 必须被解释为真实性、官方 acceptance、Release Authority 或供应链证明，或 PC10 必须预判签名、Attestation、Application build metadata/`source_git_commit` 的必要性和 owner。
+- recomputed Digest 与同包 `declared expected value` 的一致性必须被解释为信任、真实性、官方 acceptance、Release Authority 或供应链证明，未来包外 trusted expected Digest 验证无法与核心检查分离，或 PC10 必须预判签名、Attestation、其他独立信任锚、Application build metadata/`source_git_commit` 的必要性、owner、Schema 或消费阶段。
 - 既有 Git Hash、PC08/PC09 accepted 历史被清理、改写或冒充新 execution baseline，或 BP00 在独立审查/closeout/readiness 完成前变为 `ready`、`in_progress` 或 `blocked`。
 - 任一 Parent、路径、diff、链接、状态、只读 blob、唯一 AGENTS、禁区、Git 配置、authority/maturity 或提交后干净现场验证失败。
 
@@ -177,7 +177,7 @@ baseline 到候选的累计白名单精确为上述四个唯一路径的并集�
 ## 剩余风险
 
 - PC10 只加固未来 BP00 的 Repository 验收要求；canonical members、canonicalization、Digest、Revision identity 与绑定算法仍须 BP00 Blueprint/ADR 决定并由实际 Fixture 验证。
-- Git-independent Digest 能排除 Git object database 依赖，但不能单独建立 authenticity、official acceptance、Release Authority 或供应链信任。
+- Git-independent Digest 能排除 Git object database 依赖，但核心检查只比较 recomputed Digest 与同包 `declared expected value`；攻击者仍可能同时修改内容和声明值，因此不能单独建立 authenticity、official acceptance、Release Authority 或供应链信任。未来是否由包外独立信任锚提供 trusted expected Digest，以及分离验证步骤的必要性、owner、Schema 和消费阶段，仍未决定或实现。
 - Manifest 可选意味着 BP00 仍须提供另一种明确、自包含、可执行的 member declaration 与 revision metadata；方案成本和可维护性尚未比较。
 - 非成员合成文件 Fixture 只验证声明边界，不能证明未来所有未声明资产都安全或应该排除。
 - PC08 closeout 只保留为历史 readiness source；PC10 独立审查、closeout 与后继 readiness 均未完成，BP00 必须保持 `planned`，execution baseline 继续未锁定，Blueprint 未开始。
@@ -195,6 +195,9 @@ baseline 到候选的累计白名单精确为上述四个唯一路径的并集�
 - 第一阶段计划 Commit 已形成：`cfd63ec7cb186ad8d1813867b948fc5f300a7a25`，Parent 精确为 baseline，提交路径精确为 `STATUS.md`、本计划和 `plans/README.md`。提交后 `git show --check`、working/cached/baseline diff check、25 个 tracked Markdown/28 个相对链接、状态矩阵、只读 blob、唯一根 AGENTS、禁区、Git 配置指纹、Git lock/writer 和干净现场检查均通过。
 - 第二阶段开始前确认 `main@cfd63ec7cb186ad8d1813867b948fc5f300a7a25`、working/staged/untracked 全空，计划 Commit 的 Parent/三路径冻结；本阶段只写 BP00 与本计划，PC10=`in_progress`、BP00-BP05=`planned`，不修改 STATUS、索引或其他权威输入。
 - 候选暂存前 working 路径精确为 BP00 与本计划两路径，staged/untracked 为空；baseline 到 HEAD/working/staged/untracked 的累计路径精确为 `STATUS.md`、`plans/README.md`、BP00 与本计划四路径。working、cached、计划 Parent 与 baseline `git diff --check` 均 exit `0`。
-- 已逐项执行 Parent diff 语义审查：A-B 将 Git 限定为 Repository provenance，并要求在无 `.git`/object database 的自包含导出中重算 declared Digest；C 将 identity 读取/绑定与显式 content-addressed ADR 才允许的重算分开；D 同时闭合两次稳定计算、成员变化 mismatch、明确非成员合成文件添加/删除/修改不变且不预判真实成员；E 将临时 git init/recommit 限定为可选辅助反例并禁止配置修改与残留；F-G 保持 Digest 不证明真实性/acceptance，未来签名/发布/供应链/build metadata owner 不被预判，历史 Hash 与 PC08/PC09 状态不被改写。各项均落入 BP00 的 Scope、Non-goals、验证、证据、停止条件与剩余风险，不形成 Blueprint/ADR/Contract/Gate/Evidence。
+- 原 candidate 已逐项执行 Parent diff 语义审查：A-B 将 Git 限定为 Repository provenance，并要求在无 `.git`/object database 的自包含导出中重算 canonical Digest、匹配同包声明值；C 将 identity 读取/绑定与显式 content-addressed ADR 才允许的重算分开；D 同时闭合两次稳定计算、成员变化 mismatch、明确非成员合成文件添加/删除/修改不变且不预判真实成员；E 将临时 git init/recommit 限定为可选辅助反例并禁止配置修改与残留；F-G 保持 Digest 不证明真实性/acceptance，未来签名/发布/供应链/build metadata owner 不被预判，历史 Hash 与 PC08/PC09 状态不被改写。独立审查随后指出其中把同包声明值称为“受信任”的 Major；该原 candidate 结果不作为关闭证据，修正与重新审查要求见本计划。
 - 候选暂存前状态矩阵在索引、STATUS、BP00 与 PC10 当前视图一致为 PC01-PC09=`accepted`、PC10=`in_progress`、BP00-BP05=`planned`；Markdown 检查覆盖 25 个 tracked 文件、28 个相对链接，missing=`0`。根 AGENTS/README、全部 `docs/`、BP01-BP05 与 PC00-PC09 相对 baseline blob 未漂移；唯一根 AGENTS、禁区、非 Markdown 资产、Git 配置、remote/upstream、单一 worktree、Git lock/writer 检查通过。
 - PC10 候选阶段没有执行可选临时 git init/recommit；该反例对 Repository 计划文字加固不适用，未来 BP00 是否执行仍由其 accepted 方案决定。未执行 push、PR、部署、生产写入、外部发布、Git 配置修改或历史重写。
+- reviewer `019fdbda-b2c4-7911-90b0-ffef4f03aa5c@local` 对精确原 candidate `55e2f6c662416e226dcc79a4576ce0977f45fe9c` 完成独立只读审查，结论 blocker=`0`、major=`1`、minor=`0`。Major 指出同包 declared Digest 在没有包外信任锚时只能是 declared expected value，后续真实性否定条款不能反向产生信任；自引用规避没有单独 finding。PC10 保持 `in_progress`、BP00 保持 `planned`，未 closeout 或恢复 readiness。
+- replan Commit `a5b869af3149015dcff60ea8286880ab12f9a3b3` 的 Parent 精确为原 candidate，提交路径仅为本计划；`git show --check`、working/cached/Parent/baseline diff、25 个 tracked Markdown/28 个相对链接、状态、只读 blob、唯一 AGENTS、禁区、Git 配置、lock/writer 和提交后干净现场验证通过。Git 自动推导 committer identity，未修改配置、amend 或重写历史。
+- corrected candidate 修正将同包值统一为 `declared expected value`，核心 verifier 仅证明 recomputed Digest 与该值一致；未来包外 trusted expected Digest 的真实性/发布信任验证保持分离，其必要性、owner、Schema 和消费阶段仍归未来 accepted authority。自引用规避、Manifest 可选、identity/Digest 分离、三组 Fixture、可选 Git 反例、历史 Git Hash 和成熟度边界保持不变；corrected candidate 形成后等待同一 reviewer 对精确 Commit 重新独立只读审查，本轮不 closeout 或恢复 BP00 readiness。

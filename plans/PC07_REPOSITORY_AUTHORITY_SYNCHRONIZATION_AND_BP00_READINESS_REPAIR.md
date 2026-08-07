@@ -50,6 +50,7 @@
 
 - 仓库：`/Users/echo/Projects/shell-echo/veronica`；分支必须保持 `main`。
 - PC07 启动与 execution baseline：`d4a6a54e7883849948b55b40c133c3b520d2b81f`。第一阶段计划 Commit 的 Parent 必须精确为该 Commit；该值不是 BP00 execution baseline。
+- 第一阶段计划 Commit `39259899851a466e630979f9753888bf77a1866b` 的 Parent 精确为 execution baseline，提交路径精确为 `STATUS.md`、BP00 计划、本计划和 `plans/README.md`。该 Commit 只索引 PC07 并将 BP00 调整为 `blocked`，不形成 candidate、closeout、readiness source 或平台权威。
 - PC06 closeout `6e0eb8f4cf39e68e9984bfc52eb1418e4ace24e3` 及此前 source 只作为历史 readiness source 保留；新 finding 使其不足以支撑当前 BP00 readiness。未来不得把 PC06 closeout、PC07 baseline、计划或候选当作 BP00 execution baseline。
 - 启动时已按根规则完整读取根 `AGENTS.md`、`README.md`、`docs/README.md`、`docs/TERMINOLOGY.md`、`docs/ROADMAP.md`、`STATUS.md`、`docs/REFERENCES.md`、`plans/README.md`、BP00、BP02、BP05 和适用 PC06 历史计划；仓库内只有根 `AGENTS.md`。
 - 启动只读核验确认 branch=`main`、HEAD 精确为 execution baseline、working/staged/untracked 全空、无 remote/upstream、无 Git lock 或可见 Git writer，PC01-PC06=`accepted`、BP00=`ready`、BP01-BP05=`planned`，`spec/`、`blueprint/`、`contract/`、`application/`、`modules/`、`deploy/` 和 `operations/` 均不存在，Blueprint/Contract/Application/Module 均未开始。
@@ -118,8 +119,13 @@
 ## 候选前记录
 
 - 启动审计与第一阶段计划编写前没有 Scope、Non-goals、baseline、状态、路径、writer、权限或外部操作偏差。
-- 第一阶段计划 Commit 形成并冻结后，必须在本节记录真实 Commit、Parent、路径、命令和退出码；不得 amend 计划 Commit 以制造自引用。
-- candidate 形成前必须记录 Parent、working/staged/untracked、累计范围、链接、只读路径、finding 映射、authority 和成熟度检查；candidate Commit 形成后再从冻结 Commit 重跑。
+- 第一阶段计划 Commit `39259899851a466e630979f9753888bf77a1866b` 的 Parent 精确为 `d4a6a54e7883849948b55b40c133c3b520d2b81f`，提交路径精确为第一阶段四路径。`git show --check`、Parent diff check、branch、状态矩阵、working/staged/untracked、remote/upstream、Git lock、禁止目录和 self-reference 检查均 exit `0`；Markdown 检查覆盖 22 个文件、25 个本地链接，missing=`0`、exit `0`。
+- 计划 `git commit` 提示 committer identity 由主机配置自动推导为 `Echo <echo@EchoWorkMacBook.local>`；未修改 Git 配置、未 amend 或重写历史。
+- candidate 前 working 检查确认 HEAD 精确为计划 Commit，计划 Commit Parent 精确为 baseline；working 路径精确为第二阶段五路径，staged/untracked 为空，baseline 到 HEAD、working、staged、untracked 的 no-renames 路径并集精确为两阶段累计七路径。working、计划到 working、baseline 到 working 的 `git diff --check` 均 exit `0`。
+- candidate 前只读检查确认根 `README.md`、全部 `docs/`、PC00-PC06、BP01/BP03/BP04 相对 baseline 无变化，README blob 与 baseline 精确相等；根 `AGENTS.md` 唯一，禁止目录、源码、翻译资产和旧 validator 均不存在。branch、remote/upstream、Git lock、单一 main worktree 和可见 Git writer 检查均 exit `0`。
+- candidate 前 Markdown 检查覆盖 22 个文件、25 个本地链接，missing=`0`、exit `0`。状态矩阵为 PC01-PC06=`accepted`、PC07=`in_progress`、BP00=`blocked`、BP01-BP05=`planned`；BP00 execution baseline 未锁定，Blueprint/Contract/Application/Module 均未开始。
+- candidate 前语义检查确认根规则保留 Repository ProjectControl、Blueprint -> Contract -> Application、计划/基线/审查、成熟度隔离、依赖审查、安全停止和外部操作权限边界，并清除具体 Module/Skill/Provider 生命周期、Pair/Coverage、五类 Port/Qualification 和安装/启用/配置/激活算法；BP00、BP02、BP05 的 finding 责任、验收与关闭证据映射及成熟度声明均符合 Scope。全部辅助断言 exit `0`，并由 Parent diff 逐段语义审查复核，不以关键词清零代替语义判断。
+- 本段写入后必须从最终 working/staged 快照重跑完整检查；candidate Commit 形成后再从冻结 Commit 重跑。candidate 不记录自身 SHA，不 closeout PC07，不恢复 BP00 readiness。
 
 ## Rollback
 
@@ -132,6 +138,8 @@
 
 - 启动审计、必读、引用核对和第一阶段计划编写前无已知偏差。
 - 若 Git 自动推导提交身份，只记录提示，不修改 Git 配置、不 amend。
+- 计划提交前有两个辅助断言不具证据效力：固定措辞检查因实际文本含“仍”而 exit `1`；另一个未来 SHA 正则因反引号被 shell 解释而产生 `command not found`，外层结果不可采信。两者都未修改文件、未计入通过证据，随后分别以兼容措辞和单引号字面安全命令重跑为 exit `0`。
+- 除上述验证命令修正外，没有 Scope、Non-goals、路径、authority、状态、writer、权限或外部操作偏差。
 
 ## 剩余风险
 

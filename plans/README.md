@@ -18,7 +18,7 @@
 | `PC04` | `accepted` | 计划提交 `7e5606b756c83ca80ed43cd2a9afbef9ec64f274`、候选交付 `45a94aa8e945a55e0c786872d25d3520da1adfc0`、closeout `284632ead1e841e4b10cbc19e244a902d15a14b4` 已形成；独立只读审查 blocker=`0`、major=`0`、minor=`0`，三个 P1 finding 均关闭 | [重新验证 BP00 Readiness](PC04_REVALIDATE_BP00_READINESS.md) |
 | `PC05` | `accepted` | 原候选 `b3e45ebf4f532b057288279964fa2a73a9d28e03` 审查为 0/1/0；replan `c6c1f0b5b1987ec070a583f5f2a16290b82d0e81` 后的修正候选 `355df87dfceee08b7b8e79f753a21ba0d92b6cdb` 重新独立审查为 0/0/0，原 BP04 路径 finding 已关闭。closeout `c502aa4ac15440272fe7ea06ca1c41ba4af728ed` 已冻结，并在 PC06 撤回 readiness 前作为 BP00 readiness source | [文档权威与 Blueprint 语言治理](PC05_DOCUMENTATION_AUTHORITY_AND_BLUEPRINT_LANGUAGE.md) |
 | `PC06` | `accepted` | 计划 Commit `3859c1fa63f91d5d15326b1d11d86f02a789e3f3`、候选 Commit `1c1cd343980fdb9c95885ca31db33feb31cb7780`、closeout Commit `6e0eb8f4cf39e68e9984bfc52eb1418e4ace24e3` 已形成；独立只读审查 blocker=`0`、major=`0`、minor=`0`，Specification 与实现布局治理已关闭 | [Specification 与实现布局治理](PC06_SPECIFICATION_AND_IMPLEMENTATION_LAYOUT.md) |
-| `PC07` | `in_progress` | 去领域化根仓库规则并加固 BP00/BP02/BP05 finding 责任、验收和关闭证据；启动 baseline=`d4a6a54e7883849948b55b40c133c3b520d2b81f`，候选形成后等待精确 Commit 的 0/0/0 独立只读审查 | [Repository authority synchronization and BP00 readiness repair](PC07_REPOSITORY_AUTHORITY_SYNCHRONIZATION_AND_BP00_READINESS_REPAIR.md) |
+| `PC07` | `in_progress` | 原 candidate `990b72ff348a06c8f1a1a17876fd4fecf2866ec4` 的独立只读审查为 0/1/0；唯一 Major 是非目标 PublicExtensionPort 候选结果集在 BP02 与 PC07 的责任、验收和关闭证据中未闭合。当前按显式 replan 准备两文件 corrected candidate，BP00 继续 `blocked` | [Repository authority synchronization and BP00 readiness repair](PC07_REPOSITORY_AUTHORITY_SYNCHRONIZATION_AND_BP00_READINESS_REPAIR.md) |
 
 ## 状态规则
 

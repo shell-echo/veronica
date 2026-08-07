@@ -1,0 +1,143 @@
+# PC07 Repository authority synchronization and BP00 readiness repair
+
+## 状态
+
+`in_progress`。writer threadId=`019fd9f7-9d6f-7080-9fe6-03566f4c06d4`、hostId=`local`。启动与 execution baseline 为 `main@d4a6a54e7883849948b55b40c133c3b520d2b81f`；该值只用于 PC07 Repository ProjectControl 完整范围验证，不是 BP00 execution baseline。第一阶段计划提交不在自身内容中预写 Commit SHA；候选、closeout 和后继 BP00 readiness Commit 也不得在形成前预写或自引用。
+
+新发现的 P1 authority/readiness finding 表明根 `AGENTS.md` 复制了尚未由 accepted Blueprint/Contract 授权的平台领域生命周期与资格算法，同时 BP00、BP02、BP05 对责任边界、验收要求和关闭证据的映射不足。BP00 因此从 `ready` 调整为 `blocked`；这不是主动扩大 BP00 Scope，也不表示 Blueprint 已开始。
+
+本切片只同步 Repository ProjectControl authority 和加固仍为候选/计划治理的 BP00、BP02、BP05。它不形成 Blueprint Candidate、BlueprintRevision、ADR Decision Revision、Contract、GateResult、EvidenceBundle、EvidenceManifest、Application、Module、Extension 实现、Witness 内容或任何平台成熟度。
+
+## 目标
+
+- 让根 `AGENTS.md` 回到仓库协作规则职责，不复制未来 Blueprint/Contract 才能定义的平台领域状态机。
+- 保留并明确 Repository ProjectControl、Git/审查、Blueprint -> Contract -> Application 权威顺序、成熟度隔离、外部依赖和安全停止边界。
+- 将三个 P1 finding 分别映射到 BP00、BP02、BP05 的责任、验收要求和关闭证据，而不在 PC07 决定架构答案。
+- 冻结独立计划 Commit 和候选 Commit，候选形成后等待未参与修改者对精确 Commit 作全程只读审查。
+
+## Scope
+
+- 创建并索引 PC07，记录授权、精确 execution baseline、writer、两阶段白名单、验证、停止条件、Rollback、偏差和剩余风险。
+- 第一阶段将 PC07 标为 `in_progress`，并因新发现的 P1 authority/readiness finding 将 BP00 从 `ready` 调整为 `blocked`；保留 PC06 closeout 及更早 readiness source 作为历史记录，不锁定 BP00 execution baseline。
+- 去领域化根 `AGENTS.md`：删除或降级未经 Blueprint/Contract 授权的具体 Module/Skill/Provider 生命周期链、Pair/Coverage 算法、五类 Port/Qualification 细节和正式安装/启用/配置/激活状态机；精确生命周期、分类、Gate 输入与状态机必须遵守未来 accepted Blueprint、Contract 和适用 Gate，根规则不复制这些平台语义。
+- 保留根 `AGENTS.md` 的 Repository ProjectControl 权威域、文档职责、计划先行、状态与基线、所有权白名单、Git/独立审查、Blueprint -> Contract -> Application 权威顺序、成熟度不可提升、外部依赖/协议审查、安全停止和外部操作授权边界。
+- 加固 BP00 的未来收缩性同步权责：只有 canonical Blueprint 候选已经形成相应权威内容后，BP00 才能同步收缩根 `README.md`、`docs/TERMINOLOGY.md` 和 `docs/ROADMAP.md`；根 `AGENTS.md` 对 BP00 始终只读。BP00 只检查根规则是否仍含应由 Blueprint/Contract 决定的平台领域断言，或是否与当前 BP00 candidate 冲突；命中时立即 `blocked` 并建立独立 Repository ProjectControl maintenance slice，不得由 BP00 自行修改。
+- 在 BP00 增加 Kernel Admission Matrix 验收要求，将候选能力按 `Kernel Core`、`Platform Governance`、`Post-freeze`、`Adapter-private-or-removed` 四类用于删减与责任审计；该矩阵不替代 BP02 的精确扩展分类或任何后续冻结决定。
+- 在 BP00 增加 Tenant product-scoped lineage ADR 验收要求；PC07 不决定 Tenant 结论、字段或状态机。
+- 在 BP02 增加目标 PublicExtensionPort 集合的决定与关闭证据，只对目标集合要求两个真实、实现与状态模型独立的薄实现；未进入目标集合的候选必须按未来 accepted Blueprint/Contract 明确保持内部、实验或移除，不由 PC07 决定具体分类。
+- 在 BP02 区分 Extension compatibility qualification、minimum test execution admission 与 formal Module operational governance。最小测试执行不得绕过安全准入，必须锁定来源、Digest、许可证、供应链、Trust、Isolation、Credential、网络、文件、进程、资源、测试流量、销毁清理和证据追溯；本切片不为该边界发明新的 PascalCase 类型或状态机。
+- 在 BP05 增加 `Core`、`Multi-agent`、`Extension`、`Recovery`、`Isolation-Security`、`Settlement-Usage` 分层 Witness 验收矩阵。分层只是覆盖与审查视图，不要求对应新的正式实体；禁止用单一巨型 Witness 为既有 200+ 候选对象提供保留理由。
+- 将下列三个 finding 映射到责任计划、验收要求和关闭证据：
+
+| Finding | 责任计划 | PC07 候选验收 | 责任计划未来关闭证据 |
+|---|---|---|---|
+| `P1-01 repository authority and BP00 admission/readiness` | PC07 + BP00 | 根规则去领域化且治理边界未削弱；BP00 获得收缩性 README/项目文档同步权责、AGENTS 只读检查、四类 Kernel Admission Matrix 和 Tenant product-scoped lineage ADR 要求 | BP00 交付中的矩阵、ADR、canonical Blueprint authority 追溯、收缩性同步 diff、验证和独立架构审查 |
+| `P1-02 extension qualification and test execution admission` | BP02 | 计划明确目标 PublicExtensionPort 集合、双真实实现仅适用于目标集合，并拆分兼容资格、最小测试执行与正式 Module 运维治理 | BP02 的目标集合决定、差异/替换矩阵、最小测试安全控制矩阵、来源与证据追溯、验证和独立架构审查 |
+| `P1-03 layered witness architecture` | BP05 | 计划明确六层 Witness 覆盖且不新增正式实体，禁止单一巨型 Witness 为候选对象兜底 | BP05 的分层 Witness Matrix、跨层追溯、删减结果、验证和独立架构完整性审查 |
+
+## Non-goals
+
+- 不修改根 `README.md` 或 `docs/` 内容；这些路径在 PC07 全程只读。
+- 不修改 PC00-PC06 历史计划，不改写其 Commit、审查结论、readiness source 或当时状态。
+- 不修改 Kernel 类型分类，不决定 Tenant product-scoped lineage 结论，不实现 Extension，不编写 Witness 内容。
+- 不创建 `spec/`、`spec/blueprint/`、`spec/contract/`、`contract/`、`application/`、`modules/`、源码、语言原生实现目录或翻译资产。
+- 不形成 Blueprint Candidate、BlueprintRevision、ADR Decision Revision、ContractRevision、ApplicationDependencyLock、GateResult、EvidenceBundle、EvidenceManifest、Module/Skill/Provider 资格或任何平台成熟度。
+- 不创建仓库专用 validator、ProjectControl Schema、全量内容 Manifest 或多段控制 Revision。
+- 不执行 push、PR、部署、生产写入、外部发布或 Git 配置修改。
+- 不在候选阶段 closeout PC07 或恢复 BP00=`ready`。
+
+## 权威输入与 execution baseline Commit
+
+- 仓库：`/Users/echo/Projects/shell-echo/veronica`；分支必须保持 `main`。
+- PC07 启动与 execution baseline：`d4a6a54e7883849948b55b40c133c3b520d2b81f`。第一阶段计划 Commit 的 Parent 必须精确为该 Commit；该值不是 BP00 execution baseline。
+- PC06 closeout `6e0eb8f4cf39e68e9984bfc52eb1418e4ace24e3` 及此前 source 只作为历史 readiness source 保留；新 finding 使其不足以支撑当前 BP00 readiness。未来不得把 PC06 closeout、PC07 baseline、计划或候选当作 BP00 execution baseline。
+- 启动时已按根规则完整读取根 `AGENTS.md`、`README.md`、`docs/README.md`、`docs/TERMINOLOGY.md`、`docs/ROADMAP.md`、`STATUS.md`、`docs/REFERENCES.md`、`plans/README.md`、BP00、BP02、BP05 和适用 PC06 历史计划；仓库内只有根 `AGENTS.md`。
+- 启动只读核验确认 branch=`main`、HEAD 精确为 execution baseline、working/staged/untracked 全空、无 remote/upstream、无 Git lock 或可见 Git writer，PC01-PC06=`accepted`、BP00=`ready`、BP01-BP05=`planned`，`spec/`、`blueprint/`、`contract/`、`application/`、`modules/`、`deploy/` 和 `operations/` 均不存在，Blueprint/Contract/Application/Module 均未开始。
+- 仓库所有者已明确授权本切片白名单内的必要修改和两个本地提交；未授权 push、PR、部署、生产写入、外部发布或 Git 配置修改。
+
+## 阶段
+
+1. **启动审计**：完成必读、基线、状态、目录、权限和 authority finding 审计；任一漂移立即停止。
+2. **计划与阻塞提交**：只创建本计划并更新 `plans/README.md`、`STATUS.md` 和 BP00 计划。PC07=`in_progress`，BP00=`blocked`。提交 Parent 必须精确为启动 baseline，路径必须精确等于第一阶段四路径。
+3. **计划冻结**：验证计划 Commit 的精确 Parent、路径、状态、链接、diff 和干净现场；全部通过后才允许候选修改。
+4. **治理候选**：只在第二阶段白名单内去领域化根规则并加固 BP00、BP02、BP05。PC07 保持 `in_progress`，BP00 保持 `blocked`；不创建任何 Blueprint/Contract/Application/Module 资产。
+5. **候选冻结与停止**：形成 Parent 精确为计划 Commit 的本地 candidate Commit，从冻结 Commit 重跑全部验证，然后停止等待未参与修改者独立只读审查。
+6. **未来独立审查与 closeout**：reviewer 必须对精确 candidate 给出 blocker=`0`、major=`0`、minor=`0` 且无未关闭 finding；只有之后才能另行授权独立 PC07 closeout Commit。closeout 时 BP00 仍保持 `blocked`，且不得与 readiness 合并。
+7. **未来 BP00 readiness**：只有真实 PC07 closeout Commit 已形成并冻结后，才允许在再后一个独立 readiness Commit 中记录新的 readiness source 并重新判断 BP00 是否可 `blocked -> ready`。该提交不得充当 BP00 execution baseline；Blueprint 仍不自动开始。
+
+## 所有权边界
+
+第一阶段计划提交白名单精确为：
+
+- `plans/PC07_REPOSITORY_AUTHORITY_SYNCHRONIZATION_AND_BP00_READINESS_REPAIR.md`
+- `plans/BP00_MINIMUM_ARCHITECTURE_BASELINE.md`
+- `plans/README.md`
+- `STATUS.md`
+
+第二阶段候选提交白名单精确为：
+
+- `AGENTS.md`
+- `plans/PC07_REPOSITORY_AUTHORITY_SYNCHRONIZATION_AND_BP00_READINESS_REPAIR.md`
+- `plans/BP00_MINIMUM_ARCHITECTURE_BASELINE.md`
+- `plans/BP02_EXTENSION_PROVIDER_MODULE_AND_MODEL.md`
+- `plans/BP05_KERNEL_WITNESS_EVALUATION_AND_FREEZE.md`
+
+两阶段累计白名单精确为上述七个路径。根 `README.md`、全部 `docs/`、PC00-PC06、BP01/BP03/BP04、`spec/`、`contract/`、全部仓库根 Application 实现路径、`modules/` 和其他路径全程只读。同一所有权边界不得存在第二个 writer。
+
+## 验证
+
+- 第一阶段验证计划 Commit Parent 精确为 execution baseline，提交路径精确为第一阶段四路径；第二阶段验证 candidate Parent 精确为计划 Commit，提交路径精确为第二阶段五路径。
+- 分别运行 `git diff --check`、`git diff --cached --check`、适用 Parent/baseline `git diff --check` 和 `git show --check`，记录退出码；每次文件实质变化后重跑。
+- 以 `PC07_BASE_REV=d4a6a54e7883849948b55b40c133c3b520d2b81f` 执行 `plans/README.md` 的统一范围验证，汇总 baseline 到 HEAD、working、staged、untracked 的 no-renames 路径并集，并与两阶段累计白名单精确比较。
+- 每次提交前后确认 branch、HEAD/Parent、working/staged/untracked、remote/upstream、Git lock、worktree 和可见 Git writer；提交后现场必须全空。
+- 检查全部 tracked Markdown 与新增 PC07 Markdown 的相对链接；URL、页内锚点和代码示例不作为本地路径。
+- 检查状态矩阵精确为 PC01-PC06=`accepted`、PC07=`in_progress`、BP00=`blocked`、BP01-BP05=`planned`，且 BP00 execution baseline 未锁定、Blueprint/Contract/Application/Module 均未开始。
+- 检查根 `README.md`、全部 `docs/`、PC00-PC06、BP01/BP03/BP04 相对 baseline blob 未变，并检查禁止目录、源码、翻译资产和旧 validator 保持不存在。
+- 对根 `AGENTS.md` 作语义审查：Repository ProjectControl、计划/状态/基线、Git 与独立审查、Blueprint -> Contract -> Application 权威顺序、成熟度隔离、外部依赖/协议审查、安全停止和外部操作授权不得削弱；未经 accepted Blueprint/Contract 授权的具体 Module/Skill/Provider 生命周期、Pair/Coverage 算法、五类 Port/Qualification 细节和安装/启用/配置/激活状态机不得继续由根规则定义。关键词检查只能辅助，不替代 Parent diff 的逐段语义审查。
+- 检查根 `README.md` 在 PC07 未变；BP00 只在 canonical Blueprint 候选形成相应权威内容后才拥有对根 `README.md`、`docs/TERMINOLOGY.md`、`docs/ROADMAP.md` 的收缩性同步权责；根 `AGENTS.md` 对 BP00 保持只读，冲突只能触发 blocked 和新 ProjectControl maintenance slice。
+- 检查三个 finding 都具有唯一责任计划、可执行验收要求和明确关闭证据；计划不得把矩阵、ADR 要求、目标集合或 Witness 分层表述为已经接受的架构事实。
+- 检查 BP00 四类 Kernel Admission Matrix 和 Tenant product-scoped lineage ADR 要求；BP02 目标 PublicExtensionPort 集合、双实现限定、三类责任拆分和最小测试安全控制闭包；BP05 六层 Witness、无新增正式实体和反巨型 Witness 约束。
+- 检查 Repository 验证、计划状态和 0/0/0 review 不被转换为 Blueprint/Contract/Gate/Evidence 或平台成熟度；PC07 candidate 不 closeout，也不恢复 BP00 readiness。
+- 检查没有 push、PR、部署、生产写入、外部发布或 Git 配置修改。任何失败尝试不得计为通过证据。
+
+## 停止条件
+
+- branch、HEAD/Parent、working/staged/untracked、remote/upstream、Git lock、可见 writer、计划状态、authority 输入或授权与当前阶段预期不一致。
+- 第一阶段 Parent 或四路径不精确，计划字段缺失，BP00 未保持 `blocked`，或计划 Commit 未冻结就开始第二阶段。
+- 第二阶段必须扩展白名单、修改根 `README.md`/`docs/`/PC00-PC06/BP01/BP03/BP04，或创建任一 Blueprint/Contract/Application/Module/源码/翻译资产才能完成。
+- 根 `AGENTS.md` 去领域化必须削弱 Repository ProjectControl、权威顺序、成熟度隔离、依赖审查、安全停止或外部操作权限边界才能成立。
+- BP00 必须自行修改根 `AGENTS.md` 才能交付，或必须在 canonical Blueprint 候选形成对应权威前同步根 README/项目文档。
+- 三个 finding 无法映射到唯一责任计划、可执行验收要求和可审查关闭证据，或必须由 PC07 直接决定 Kernel 类型、Tenant 结论、Extension 实现或 Witness 内容才能关闭。
+- BP02 无法区分目标 PublicExtensionPort 集合、Extension compatibility qualification、minimum test execution admission 和 formal Module operational governance，或最小测试执行必须绕过来源、许可证、供应链、Trust、Isolation、Credential、网络、文件、进程、资源、测试流量、销毁清理或证据追溯控制。
+- BP05 必须新增正式实体或保留单一巨型 Witness 才能为既有候选对象提供覆盖。
+- 任一 Parent、路径、diff、链接、状态、只读路径、禁止目录、authority、成熟度或冻结检查失败。
+- candidate 形成后有人要求在独立只读审查和 0/0/0 结论前 closeout PC07 或恢复 BP00=`ready`。
+
+命中任一条件时停止继续写入，保留可审查 diff，记录原因、恢复条件和未证明风险；失败结果不算通过证据。
+
+## 候选前记录
+
+- 启动审计与第一阶段计划编写前没有 Scope、Non-goals、baseline、状态、路径、writer、权限或外部操作偏差。
+- 第一阶段计划 Commit 形成并冻结后，必须在本节记录真实 Commit、Parent、路径、命令和退出码；不得 amend 计划 Commit 以制造自引用。
+- candidate 形成前必须记录 Parent、working/staged/untracked、累计范围、链接、只读路径、finding 映射、authority 和成熟度检查；candidate Commit 形成后再从冻结 Commit 重跑。
+
+## Rollback
+
+- 第一阶段提交前只撤销本任务在精确四路径中的未提交修改，并保留任何无法归因的变化。
+- 计划 Commit 或 candidate 形成后，回滚必须使用新的显式本地 Commit，不得 amend、reset 或重写历史。
+- candidate 进入独立审查或被后继计划引用后，必须先索引并授权独立回滚/修订切片；不得删除验证失败、审查 finding、旧 readiness 或历史记录。
+- 本切片不含运行时、数据、部署、生产或外部发布回滚。
+
+## 偏差
+
+- 启动审计、必读、引用核对和第一阶段计划编写前无已知偏差。
+- 若 Git 自动推导提交身份，只记录提示，不修改 Git 配置、不 amend。
+
+## 剩余风险
+
+- PC07 只修复 Repository authority 和计划可执行性；三个 finding 的架构结论仍须由 BP00、BP02、BP05 依次交付并独立审查。
+- 根规则去领域化会移除错误的伪权威，但不会自动纠正根 `README.md`、`docs/TERMINOLOGY.md` 或 `docs/ROADMAP.md` 中尚待 BP00 收缩的候选领域陈述。
+- 目标 PublicExtensionPort 集合、Tenant product-scoped lineage 和六层 Witness 的精确内容仍未决定，不能从 PC07 计划文字推导。
+- candidate 必须等待未参与修改者对精确 Commit 作 0/0/0 独立只读审查；此前 PC07 保持 `in_progress`，BP00 保持 `blocked`。
+- 未来必须严格分开 PC07 closeout Commit 与 BP00 readiness Commit；候选或 closeout 不能自行成为 BP00 readiness source 或 execution baseline。
+- 本地提交位于无 remote/upstream 的 checkout，未获得远端持久性；未授权也不会执行 push 或外部发布。

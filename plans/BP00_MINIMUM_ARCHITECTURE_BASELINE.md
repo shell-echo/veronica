@@ -2,7 +2,7 @@
 
 ## 状态
 
-`ready`。PC06 候选 `1c1cd343980fdb9c95885ca31db33feb31cb7780` 已由 reviewer threadId=`019fd6c0-1d2d-7c70-8843-99d2508bea0c`、hostId=`local` 独立只读审查为 blocker=`0`、major=`0`、minor=`0`，并由 closeout Commit `6e0eb8f4cf39e68e9984bfc52eb1418e4ace24e3` 关闭；该真实 closeout 现为 BP00 readiness source。PC05 closeout `c502aa4ac15440272fe7ea06ca1c41ba4af728ed` 及更早 source 保留为历史，但不再是当前 source。BP00 execution baseline 未锁定；必须等待仓库所有者未来另行明确派发，并在 `ready -> in_progress` 时按当时未漂移 HEAD 锁定。Blueprint 尚未开始。
+`blocked`。PC07 新发现的 P1 authority/readiness finding 表明根 `AGENTS.md` 仍复制未经 Blueprint/Contract 授权的平台领域状态机，同时 BP00、BP02、BP05 的责任、验收与关闭证据映射不足。PC06 closeout `6e0eb8f4cf39e68e9984bfc52eb1418e4ace24e3` 及更早 source 只保留为历史，不能继续支撑当前 readiness。BP00 execution baseline 未锁定，Blueprint 尚未开始。只有精确 PC07 candidate 经未参与修改者独立只读审查达到 blocker=`0`、major=`0`、minor=`0` 且无未关闭 finding，另行形成并冻结 PC07 closeout，再由后继独立 readiness Commit 记录新的 readiness source 后，才可重新判断 BP00 是否恢复为 `ready`；candidate 与 closeout 阶段均不得恢复 readiness。
 
 ## 目标
 
@@ -46,8 +46,8 @@
 - PC02 已经普通独立审查确认无阻塞并标记为 `accepted`。其 closeout Git Commit `e707ebc3177427dcee4c6b11b9a681eff0ca802e` 保留为历史 `readiness source commit`，只解释 `ee4a5dd...` 的历史 readiness 判断，不形成 Blueprint/Contract authority，也不是 BP00 的 `execution baseline commit`。
 - BP00 是首个 Blueprint 切片，不消费此前不存在的 BlueprintRevision。其交付必须首次形成精确 BlueprintRevision identity + canonical Digest，并为实际作出的架构决定形成精确 ADR Decision Revision + canonical Digest；Git Commit 只锚定仓库交付，不替代两类架构身份。
 - 历史 readiness source 后存在完整中间治理链：`ee4a5dd9cfbb0b12d7ee683774e9c40b0341e535` 仅形成 BP00 readiness 记录；`84e6f98e7a5e1abcd9b59390c4959970274ef78f` 仅增加非权威 OpenCode 参考与 PC03 计划；`029a5b10c5c2a48117a7821b2bf86430672aad9a` 仅关闭 PC03；`b1bf33bf8e620430b486ab67d7d97eb5649f84da` 仅修正 PC03 阶段检查；PC04 计划提交 `7e5606b756c83ca80ed43cd2a9afbef9ec64f274` 只索引并定义治理修复；候选 `45a94aa8e945a55e0c786872d25d3520da1adfc0` 形成三项修复；closeout `284632ead1e841e4b10cbc19e244a902d15a14b4` 关闭 PC04；PC05 计划提交 `7ae0744ba199ff411b651c55107a948b7658d78b`、原候选 `b3e45ebf4f532b057288279964fa2a73a9d28e03`、replan `c6c1f0b5b1987ec070a583f5f2a16290b82d0e81`、修正候选 `355df87dfceee08b7b8e79f753a21ba0d92b6cdb` 与 closeout `c502aa4ac15440272fe7ea06ca1c41ba4af728ed` 依次形成并保留两轮审查历史；PC06 计划 `3859c1fa63f91d5d15326b1d11d86f02a789e3f3`、候选 `1c1cd343980fdb9c95885ca31db33feb31cb7780` 与 closeout `6e0eb8f4cf39e68e9984bfc52eb1418e4ace24e3` 再依次形成。各 Commit 的精确 Parent/path/diff 已审计；本 readiness Commit 自身不预写 hash，也不隐藏中间治理提交。
-- `readiness source commit` 只指向支撑 readiness 判断的已审查 Repository ProjectControl closeout。PC06 closeout `6e0eb8f4cf39e68e9984bfc52eb1418e4ace24e3` 是当前 BP00 readiness source；PC02、PC04 与 PC05 closeout `c502aa4ac15440272fe7ea06ca1c41ba4af728ed` 只保留为历史 source。`execution baseline commit` 尚未锁定，只在 BP00 未来 `ready -> in_progress` 时按当时未漂移的 HEAD 锁定，并用于 BP00 全部 committed/working/staged/untracked 范围验证。任何历史 source、PC06 baseline/计划/候选/closeout 或本 readiness Commit 都不得提前作为 execution baseline。
-- PC06 Repository ProjectControl execution baseline `12c10d7ee08f1bf869ce2bfd52a8a45c7af8a06f` 只用于 PC06 自身范围验证，不是未来 BP00 execution baseline。BP00 当前为 `ready`；仍须由仓库所有者未来另行明确派发，并在实际开始时记录执行主体、开始时间、未漂移 HEAD 和锁定的 execution baseline commit。
+- `readiness source commit` 只指向支撑 readiness 判断的已审查 Repository ProjectControl closeout。PC06 closeout `6e0eb8f4cf39e68e9984bfc52eb1418e4ace24e3` 与 PC02、PC04、PC05 closeout 现均只保留为历史 source；PC07 finding 已使其不足以支撑当前 readiness。`execution baseline commit` 尚未锁定，只在 BP00 未来重新获得 `ready` 并实际 `ready -> in_progress` 时按当时未漂移的 HEAD 锁定，用于 BP00 全部 committed/working/staged/untracked 范围验证。任何历史 source、PC06 baseline/计划/候选/closeout、PC07 baseline/计划/candidate/closeout 或 readiness Commit 都不得提前作为 execution baseline。
+- PC06 Repository ProjectControl execution baseline `12c10d7ee08f1bf869ce2bfd52a8a45c7af8a06f` 只用于 PC06 自身范围验证，不是未来 BP00 execution baseline。BP00 当前为 `blocked`；必须先满足 PC07 精确 candidate 的 0/0/0 且无未关闭 finding 独立审查、独立 closeout 和后继独立 readiness 记录，之后仍须由仓库所有者另行明确派发，并在实际开始时记录执行主体、开始时间、未漂移 HEAD 和锁定的 execution baseline commit。
 - PC00、BootstrapRevision candidate 和 ReadinessRevision `35f243fab01fb25120e62d08102987ee16398290` 仅为历史证据；其 validator、Manifest 与 ProjectControl Evidence 不作为当前派发条件。
 
 ## 阶段与成熟度
@@ -84,7 +84,7 @@
 
 ## 停止条件
 
-- PC01-PC06 未保持 `accepted`，当前 readiness source 不再精确指向 PC06 closeout `6e0eb8f4cf39e68e9984bfc52eb1418e4ace24e3`，或当前计划、项目级文档和路径白名单不明确。
+- PC01-PC06 未保持 `accepted`，PC07 未按独立 candidate review、closeout 和 readiness 分离流程关闭，或当前计划、项目级文档和路径白名单不明确。
 - 未来重新 `ready -> in_progress` 时无法核验 readiness source、未漂移 HEAD 或锁定 execution baseline commit。
 - 计划要求的验证失败，或独立架构审查存在未关闭阻塞发现。
 - 无法唯一解释正式术语或事实所有权。
@@ -109,6 +109,6 @@
 - 技术基础尚未完成版本、许可证、安全、供应链、升级和替代评估。
 - 见证场景只有高层轮廓，必须由 BP05 聚合验证后才可进入 Contract。
 - canonical 规则目前只是 BP00 的完整验收要求，尚未形成实际算法、命令、Fixture、BlueprintRevision 或 ADR Decision Revision；PC04 不能替代后续架构交付。
-- BP00 execution baseline 尚未锁定；未来 readiness source、HEAD 或白名单发生漂移时必须重新验证，不能把 PC05 历史 closeout、PC06 baseline/计划/候选/closeout、本 readiness Commit 或其他历史结果当作 execution baseline。
-- PC06 已完成 Repository ProjectControl closeout，但 BP00 当前 `ready` 只表示输入、范围和验证命令可执行；它不形成 Blueprint Candidate、BlueprintRevision、ADR Decision Revision 或任何平台成熟度，也不在缺少未来明确派发和 execution baseline 的情况下授权 Blueprint 修改。
+- BP00 execution baseline 尚未锁定；未来 readiness source、HEAD 或白名单发生漂移时必须重新验证，不能把 PC05 历史 closeout、PC06 baseline/计划/候选/closeout、PC07 baseline/计划/candidate/closeout、readiness Commit 或其他历史结果当作 execution baseline。
+- PC06 已完成 Repository ProjectControl closeout，但新发现的 PC07 finding 使 BP00 当前保持 `blocked`；计划状态不形成 Blueprint Candidate、BlueprintRevision、ADR Decision Revision 或任何平台成熟度，也不授权 Blueprint 修改。
 - 翻译与本地化已延期，当前没有可交付资产或一致性证据。

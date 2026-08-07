@@ -2,9 +2,11 @@
 
 ## 状态
 
-`in_progress`。writer threadId=`019fd9f7-9d6f-7080-9fe6-03566f4c06d4`、hostId=`local`。启动与 execution baseline 为 `main@d4a6a54e7883849948b55b40c133c3b520d2b81f`；该值只用于 PC07 Repository ProjectControl 完整范围验证，不是 BP00 execution baseline。第一阶段计划提交不在自身内容中预写 Commit SHA；候选、closeout 和后继 BP00 readiness Commit 也不得在形成前预写或自引用。
+`accepted`。writer threadId=`019fd9f7-9d6f-7080-9fe6-03566f4c06d4`、hostId=`local`。启动与 execution baseline 为 `main@d4a6a54e7883849948b55b40c133c3b520d2b81f`；该值只用于 PC07 Repository ProjectControl 完整范围验证，不是 BP00 execution baseline。计划、原 candidate、replan 与 corrected candidate 已形成完整线性链；本 closeout Commit 不在自身内容中预写 SHA，不充当 readiness source，也不锁定 BP00 execution baseline。
 
 原 candidate `990b72ff348a06c8f1a1a17876fd4fecf2866ec4` 经 reviewer threadId=`019fda0d-3044-7133-b017-26c24a56ee3f`、hostId=`local` 对精确 Commit 独立只读审查，结论 blocker=`0`、major=`1`、minor=`0`。唯一 Major 是非目标 PublicExtensionPort 候选在 BP02 Scope、验证、停止条件和 PC07 `P1-02` 中只列内部/实验/移除，但 BP02 剩余风险、BP05 与派发验收允许延后，导致责任、验收和关闭证据不一致。原 candidate 不 closeout；BP00 继续 `blocked`。
+
+replan `b9a5cb0260d285ff9bc6a76582374663832d3c23` 后形成 corrected candidate `7f15ba8b0bd08b87ab7f6ff15485daca51411e98`。同一 reviewer 对该精确 Commit 重新独立只读审查，结论 blocker=`0`、major=`0`、minor=`0`，无未关闭 finding，原 0/1/0 Major 已关闭；reviewer 明确该结论只作为后继 closeout 输入。本 closeout 只关闭 PC07 Repository ProjectControl 交付，BP00 继续 `blocked`。
 
 新发现的 P1 authority/readiness finding 表明根 `AGENTS.md` 复制了尚未由 accepted Blueprint/Contract 授权的平台领域生命周期与资格算法，同时 BP00、BP02、BP05 对责任边界、验收要求和关闭证据的映射不足。BP00 因此从 `ready` 调整为 `blocked`；这不是主动扩大 BP00 Scope，也不表示 Blueprint 已开始。
 
@@ -57,6 +59,7 @@
 - 第一阶段计划 Commit `39259899851a466e630979f9753888bf77a1866b` 的 Parent 精确为 execution baseline，提交路径精确为 `STATUS.md`、BP00 计划、本计划和 `plans/README.md`。该 Commit 只索引 PC07 并将 BP00 调整为 `blocked`，不形成 candidate、closeout、readiness source 或平台权威。
 - 原 candidate `990b72ff348a06c8f1a1a17876fd4fecf2866ec4` 的 Parent 精确为计划 Commit，提交路径精确为第二阶段五路径；其 0/1/0 审查结论是本次显式 replan 的权威输入，不是 closeout 或成熟度证据。
 - replan Commit `b9a5cb0260d285ff9bc6a76582374663832d3c23` 的 Parent 精确为原 candidate，提交路径精确为本计划、`plans/README.md` 和 `STATUS.md`；该 Commit 只记录修订治理，不修改 BP02 语义，也不形成 closeout、readiness source 或平台权威。
+- corrected candidate `7f15ba8b0bd08b87ab7f6ff15485daca51411e98` 的 Parent 精确为 replan Commit，提交路径精确为本计划和 `plans/BP02_EXTENSION_PROVIDER_MODULE_AND_MODEL.md`；其 0/0/0 且无未关闭 finding 的审查结论只作为本 closeout 输入。
 - PC06 closeout `6e0eb8f4cf39e68e9984bfc52eb1418e4ace24e3` 及此前 source 只作为历史 readiness source 保留；新 finding 使其不足以支撑当前 BP00 readiness。未来不得把 PC06 closeout、PC07 baseline、计划或候选当作 BP00 execution baseline。
 - 启动时已按根规则完整读取根 `AGENTS.md`、`README.md`、`docs/README.md`、`docs/TERMINOLOGY.md`、`docs/ROADMAP.md`、`STATUS.md`、`docs/REFERENCES.md`、`plans/README.md`、BP00、BP02、BP05 和适用 PC06 历史计划；仓库内只有根 `AGENTS.md`。
 - 启动只读核验确认 branch=`main`、HEAD 精确为 execution baseline、working/staged/untracked 全空、无 remote/upstream、无 Git lock 或可见 Git writer，PC01-PC06=`accepted`、BP00=`ready`、BP01-BP05=`planned`，`spec/`、`blueprint/`、`contract/`、`application/`、`modules/`、`deploy/` 和 `operations/` 均不存在，Blueprint/Contract/Application/Module 均未开始。
@@ -73,8 +76,9 @@
 7. **显式 replan**：只更新本计划、`plans/README.md` 和 `STATUS.md`，记录 reviewer 身份、精确 candidate、0/1/0、唯一 Major、修复边界、验证和停止条件；不得在此阶段修改 BP02 语义。
 8. **replan 冻结**：验证 replan Parent 精确为原 candidate、提交路径精确为三路径、现场干净且 BP00 仍为 `blocked`；全部通过后才允许修正。
 9. **corrected candidate**：只修改本计划和 BP02 所列三处，闭合唯一 Major；形成 Parent 精确为 replan Commit 的本地 corrected candidate 后重跑完整验证并停止。
-10. **未来重新独立审查与 closeout**：同一 reviewer 必须对精确 corrected candidate 给出 blocker=`0`、major=`0`、minor=`0` 且无未关闭 finding；只有之后才能另行授权独立 PC07 closeout Commit。closeout 时 BP00 仍保持 `blocked`，且不得与 readiness 合并。
-11. **未来 BP00 readiness**：只有真实 PC07 closeout Commit 已形成并冻结后，才允许在再后一个独立 readiness Commit 中记录新的 readiness source 并重新判断 BP00 是否可 `blocked -> ready`。该提交不得充当 BP00 execution baseline；Blueprint 仍不自动开始。
+10. **corrected candidate 复审**：同一 reviewer 对精确 corrected candidate 给出 blocker=`0`、major=`0`、minor=`0` 且无未关闭 finding，原 Major 已关闭；该结果只作为 closeout 输入。
+11. **PC07 closeout**：Parent 精确为 corrected candidate，只更新本计划、`plans/README.md` 和 `STATUS.md`，PC07=`accepted`、BP00=`blocked`；closeout 不自引用、不充当 readiness source、不锁定 BP00 execution baseline。
+12. **未来 BP00 readiness**：只有真实 PC07 closeout Commit 已形成并冻结后，才允许在再后一个独立 readiness Commit 中记录新的 readiness source 并重新判断 BP00 是否可 `blocked -> ready`。该提交不得充当 BP00 execution baseline；Blueprint 仍不自动开始。
 
 ## 所有权边界
 
@@ -100,10 +104,12 @@
 - replan Commit 白名单精确为本计划、`plans/README.md` 和 `STATUS.md`；Parent 必须精确为原 candidate，不得在该提交修改 BP02 语义。
 - corrected candidate Commit 白名单精确为本计划和 `plans/BP02_EXTENSION_PROVIDER_MODULE_AND_MODEL.md`；Parent 必须精确为 replan Commit。BP02 只允许修改 Scope、验证和停止条件中非目标候选结果集的三处表述；本计划只允许修正 `P1-02`、相关验证、关闭证据与执行记录的一致性。
 - 这两个修订提交不得修改 `AGENTS.md`、BP00、BP05、根 `README.md`、全部 `docs/`、其他计划、禁止目录或实现资产，也不扩大原两阶段累计七路径。
+- closeout Commit 白名单精确为本计划、`plans/README.md` 和 `STATUS.md`；Parent 必须精确为 corrected candidate。BP00 在 closeout 中继续 `blocked`，且不得写入 closeout 自身 SHA、readiness source 或 BP00 execution baseline。
 
 ## 验证
 
 - 第一阶段验证计划 Commit Parent 精确为 execution baseline，提交路径精确为第一阶段四路径；第二阶段验证原 candidate Parent 精确为计划 Commit，提交路径精确为第二阶段五路径；修订阶段分别验证 replan Parent/三路径和 corrected candidate Parent/两路径。
+- closeout 阶段验证 Parent 精确为 corrected candidate、提交路径精确为本计划、`plans/README.md` 和 `STATUS.md`；状态矩阵精确为 PC01-PC07=`accepted`、BP00=`blocked`、BP01-BP05=`planned`。
 - 分别运行 `git diff --check`、`git diff --cached --check`、适用 Parent/baseline `git diff --check` 和 `git show --check`，记录退出码；每次文件实质变化后重跑。
 - 以 `PC07_BASE_REV=d4a6a54e7883849948b55b40c133c3b520d2b81f` 执行 `plans/README.md` 的统一范围验证，汇总 baseline 到 HEAD、working、staged、untracked 的 no-renames 路径并集，并与两阶段累计白名单精确比较。
 - 每次提交前后确认 branch、HEAD/Parent、working/staged/untracked、remote/upstream、Git lock、worktree 和可见 Git writer；提交后现场必须全空。
@@ -132,10 +138,11 @@
 - candidate 形成后有人要求在独立只读审查和 0/0/0 结论前 closeout PC07 或恢复 BP00=`ready`。
 - replan 必须修改 BP02，或 corrected candidate 必须修改本计划与 BP02 以外路径、修改 BP02 所列三处以外语义、触碰任一修订阶段只读路径，或扩大原架构语义才能关闭唯一 Major。
 - corrected candidate 无法使非目标候选结果在责任、Scope、验证、停止条件和关闭证据中闭合，或把延后解释为 extension qualification、公共兼容承诺或成熟度。
+- closeout Parent 不是精确 corrected candidate、路径不等于三路径、reviewer 结论不是精确 0/0/0 且无未关闭 finding、PC07 未变为 `accepted`、BP00 未继续 `blocked`，或 closeout 试图自引用、充当 readiness source、锁定 BP00 execution baseline。
 
 命中任一条件时停止继续写入，保留可审查 diff，记录原因、恢复条件和未证明风险；失败结果不算通过证据。
 
-## 候选前记录
+## 执行与 closeout 记录
 
 - 启动审计与第一阶段计划编写前没有 Scope、Non-goals、baseline、状态、路径、writer、权限或外部操作偏差。
 - 第一阶段计划 Commit `39259899851a466e630979f9753888bf77a1866b` 的 Parent 精确为 `d4a6a54e7883849948b55b40c133c3b520d2b81f`，提交路径精确为第一阶段四路径。`git show --check`、Parent diff check、branch、状态矩阵、working/staged/untracked、remote/upstream、Git lock、禁止目录和 self-reference 检查均 exit `0`；Markdown 检查覆盖 22 个文件、25 个本地链接，missing=`0`、exit `0`。
@@ -149,6 +156,9 @@
 - replan 提交前检查确认 HEAD 与原 candidate 精确相等，原 candidate Parent/五路径冻结，working 路径精确为 `STATUS.md`、本计划和 `plans/README.md`，staged/untracked 为空，BP02 与全部修订阶段只读 blob 未变，baseline 累计路径仍精确为原七路径。`git diff --check`、`git diff --cached --check`、baseline diff check、路径、只读、状态、禁区、单 worktree、remote/upstream、Git lock、可见 writer、成熟度和未来 SHA 检查均 exit `0`；Markdown 检查覆盖 22 个文件、25 个本地链接，missing=`0`、exit `0`。
 - replan Commit 冻结检查确认 SHA=`b9a5cb0260d285ff9bc6a76582374663832d3c23`、Parent 精确为原 candidate、提交路径精确为三条治理路径；`git show --check` exit `0`，working/staged/untracked 全空，BP02 与其他只读 blob 未变，状态、链接、remote/upstream 和 Git lock 检查均 exit `0`。提交时 Git 自动推导 committer identity 为 `Echo <echo@EchoWorkMacBook.local>`；未修改 Git 配置，未 amend 或重写历史。
 - corrected candidate 提交前检查确认 `main@b9a5cb0260d285ff9bc6a76582374663832d3c23`，working 路径精确为本计划和 BP02，BP02 diff 精确为 Scope、验证、停止条件三行替换，staged/untracked 为空；baseline 累计路径仍精确为原七路径，`AGENTS.md`、BP00、BP05、根 `README.md`、全部 `docs/`、状态/索引和其他计划未变。`git diff --check`、`git diff --cached --check`、Parent/baseline diff check、路径、只读 blob、禁区、状态、成熟度、单 worktree、remote/upstream、Git lock 和可见 writer 检查均 exit `0`；Markdown 检查覆盖 22 个文件、25 个本地链接，missing=`0`、exit `0`。语义检查确认内部/实验/移除/延后四种结果在责任、Scope、验证、停止条件和关闭证据中一致，延后不产生 compatibility qualification、公共兼容承诺或成熟度；未改变其他架构语义。
+- corrected candidate 冻结检查确认 SHA=`7f15ba8b0bd08b87ab7f6ff15485daca51411e98`、Parent 精确为 replan、提交路径精确为本计划和 BP02；`git show --check`、Parent/baseline diff check、baseline 累计七路径、只读 blob、状态、成熟度、链接、禁区、单 worktree、remote/upstream、Git lock、可见 writer 和干净现场检查均 exit `0`。提交时 Git 自动推导 committer identity 为 `Echo <echo@EchoWorkMacBook.local>`；未修改 Git 配置，未 amend 或重写历史。
+- reviewer threadId=`019fda0d-3044-7133-b017-26c24a56ee3f`、hostId=`local` 对精确 corrected candidate 独立只读复审为 blocker=`0`、major=`0`、minor=`0`，无未关闭 finding，原 0/1/0 Major 已关闭；该结论只作为本 closeout 输入，不形成 readiness 或平台成熟度。
+- closeout 提交前检查确认 `main@7f15ba8b0bd08b87ab7f6ff15485daca51411e98`，working 路径精确为 `STATUS.md`、本计划和 `plans/README.md`，staged/untracked 为空；计划/原 candidate/replan/corrected candidate 线性链与 reviewer 两次 0/1/0、0/0/0 结论完整，baseline 累计路径仍精确为原七路径。`git diff --check`、`git diff --cached --check`、Parent/baseline diff check、candidate `git show --check`、路径、只读 blob、状态、成熟度、禁区、单 worktree、remote/upstream、Git lock、可见 writer、无 closeout 自引用、无当前 readiness source 和 BP00 execution baseline 未锁定检查均 exit `0`；Markdown 检查覆盖 22 个文件、25 个本地链接，missing=`0`、exit `0`。PC07=`accepted`、BP00=`blocked`，Blueprint/Contract/Application/Module 均未开始。
 
 ## Rollback
 
@@ -164,12 +174,14 @@
 - 计划提交前有两个辅助断言不具证据效力：固定措辞检查因实际文本含“仍”而 exit `1`；另一个未来 SHA 正则因反引号被 shell 解释而产生 `command not found`，外层结果不可采信。两者都未修改文件、未计入通过证据，随后分别以兼容措辞和单引号字面安全命令重跑为 exit `0`。
 - 除上述验证命令修正外，没有 Scope、Non-goals、路径、authority、状态、writer、权限或外部操作偏差。
 - 独立审查发现的 0/1/0 是受控修订输入，不以旧候选验证覆盖；修复范围收窄到计划一致性，不改变其他架构语义。
+- corrected candidate 的 0/0/0 复审关闭了原 Major；没有新增 Scope、路径、authority、状态、writer、权限或外部操作偏差。
+- closeout 提交前两个初始辅助负向断言因过宽正则命中新增行中的历史 PC06 closeout/readiness source SHA 而 exit `1`，另一个固定措辞断言因 STATUS 使用“不锁定”而非“仍未锁定”而 exit `1`；三者均未修改文件且不计入通过证据。随后收窄到当前 PC07 closeout、明确 BP00 execution baseline 仍未锁定并重跑，全部 exit `0`。
 
 ## 剩余风险
 
 - PC07 只修复 Repository authority 和计划可执行性；三个 finding 的架构结论仍须由 BP00、BP02、BP05 依次交付并独立审查。
 - 根规则去领域化会移除错误的伪权威，但不会自动纠正根 `README.md`、`docs/TERMINOLOGY.md` 或 `docs/ROADMAP.md` 中尚待 BP00 收缩的候选领域陈述。
 - 目标 PublicExtensionPort 集合、Tenant product-scoped lineage 和六层 Witness 的精确内容仍未决定，不能从 PC07 计划文字推导。
-- corrected candidate 必须等待同一未参与修改者对精确新 Commit 重新作 0/0/0 独立只读审查；此前 PC07 保持 `in_progress`，BP00 保持 `blocked`，原 candidate 的 Major 保持未关闭。
-- 未来必须严格分开 PC07 closeout Commit 与 BP00 readiness Commit；候选或 closeout 不能自行成为 BP00 readiness source 或 execution baseline。
+- corrected candidate 已通过同一未参与修改者的精确 0/0/0 独立只读复审，原 Major 已关闭；该结论不验证 BP00 的未来架构交付。
+- PC07 closeout Commit 与 BP00 readiness Commit 必须继续严格分开；本 closeout 不能自行成为 readiness source 或 execution baseline，BP00 在独立 readiness Commit 前保持 `blocked`。
 - 本地提交位于无 remote/upstream 的 checkout，未获得远端持久性；未授权也不会执行 push 或外部发布。

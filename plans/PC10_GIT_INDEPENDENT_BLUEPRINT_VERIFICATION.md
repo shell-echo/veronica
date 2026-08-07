@@ -2,9 +2,9 @@
 
 ## 状态
 
-`accepted`。唯一 writer threadId=`019fdbbc-7a42-78f2-a553-c3b0dc13e048`、hostId=`local`；source ProjectControl threadId=`019fd14b-4b5a-72d3-9a3b-b1d3f46b3743`、hostId=`local` 保持只读。启动与 PC10 execution baseline 精确为 `main@ecfba8d37629fffcd907cfc5f5675182e2f34a3f`。计划 Commit `cfd63ec7cb186ad8d1813867b948fc5f300a7a25`、原 candidate `55e2f6c662416e226dcc79a4576ce0977f45fe9c`、replan `a5b869af3149015dcff60ea8286880ab12f9a3b3` 与 corrected candidate `31626222ba1344361ada4bbca56a6f69d3b8dab0` 形成精确线性链。reviewer `019fdbda-b2c4-7911-90b0-ffef4f03aa5c@local` 的两次独立只读审查依次为 blocker=`0`、major=`1`、minor=`0` 和 blocker=`0`、major=`0`、minor=`0`，原 Major 已关闭且无新增 finding；source ProjectControl 对精确 corrected candidate 与冻结结果复核无新增 finding。仓库所有者已授权本地 closeout 与后继独立 readiness Commit；本 closeout 不预写自身 SHA，不恢复 BP00 readiness。未授权 push、PR、部署、生产写入、外部发布、Git 配置修改或历史重写。
+`accepted`。唯一 writer threadId=`019fdbbc-7a42-78f2-a553-c3b0dc13e048`、hostId=`local`；source ProjectControl threadId=`019fd14b-4b5a-72d3-9a3b-b1d3f46b3743`、hostId=`local` 保持只读。启动与 PC10 execution baseline 精确为 `main@ecfba8d37629fffcd907cfc5f5675182e2f34a3f`。计划 Commit `cfd63ec7cb186ad8d1813867b948fc5f300a7a25`、原 candidate `55e2f6c662416e226dcc79a4576ce0977f45fe9c`、replan `a5b869af3149015dcff60ea8286880ab12f9a3b3`、corrected candidate `31626222ba1344361ada4bbca56a6f69d3b8dab0` 与 closeout `09dd85e45d62b666d12c581e93337b5f6fb78ac0` 形成精确线性链。reviewer `019fdbda-b2c4-7911-90b0-ffef4f03aa5c@local` 的两次独立只读审查依次为 blocker=`0`、major=`1`、minor=`0` 和 blocker=`0`、major=`0`、minor=`0`，原 Major 已关闭且无新增 finding；source ProjectControl 复核无新增 finding。closeout 已冻结并成为本独立 BP00 readiness 的当前 source；本 readiness Commit 不预写自身 SHA，不锁定 BP00 execution baseline 或开始 Blueprint。未授权 push、PR、部署、生产写入、外部发布、Git 配置修改或历史重写。
 
-本切片只维护 Repository ProjectControl 计划与状态，并最小加固 BP00 对 Git-independent BlueprintRevision identity/canonical Digest 的未来验证要求。BP00 readiness 因 verification hardening 从 `ready` 撤回为 `planned`；这是 `readiness withdrawn for verification hardening`，不是 blocked finding。PC10 不开始 BP00 或 Blueprint，不形成 BlueprintRevision、ADR Decision Revision、Contract、Application、Module、GateResult、EvidenceBundle、EvidenceManifest 或任何平台成熟度。
+本切片只维护 Repository ProjectControl 计划与状态，并最小加固 BP00 对 Git-independent BlueprintRevision identity/canonical Digest 的未来验证要求。BP00 readiness 曾因 verification hardening 从 `ready` 撤回为 `planned`，这是 `readiness withdrawn for verification hardening` 而非 blocked finding；PC10 closeout 冻结后，本独立 readiness 将 BP00 恢复为 `ready`。PC10 不开始 BP00 或 Blueprint，不形成 BlueprintRevision、ADR Decision Revision、Contract、Application、Module、GateResult、EvidenceBundle、EvidenceManifest 或任何平台成熟度。
 
 ## 目标
 
@@ -61,7 +61,7 @@
 ### G. 状态与历史边界
 
 - PC08、PC09 保持 `accepted` 且计划历史全程只读。PC08 closeout `72c5accce370e9a58af33bf8934adef41f11ffe3` 继续作为历史 readiness source 与 PC10 输入，但不能成为 PC10 execution baseline、BP00 execution baseline 或任何架构 identity。
-- corrected candidate 已完成 0/0/0 重新独立只读审查并作为本 closeout 输入；本 closeout 将 PC10 置为 `accepted`，但 BP00 必须继续保持 `planned`，直到后继独立 readiness Commit 以本 closeout 的真实 SHA 为 readiness source。候选、writer 自检、零关键词差异或 closeout 本身均不自动形成 readiness。
+- corrected candidate 已完成 0/0/0 重新独立只读审查，closeout `09dd85e45d62b666d12c581e93337b5f6fb78ac0` 已冻结并将 PC10 置为 `accepted`；本独立 readiness 以该 closeout 为 source，将 BP00 严格从 `planned` 恢复为 `ready`。readiness 不开始 Blueprint、不锁定 BP00 execution baseline，也不把候选、writer 自检、零关键词差异或 closeout 本身解释为自动 readiness。
 
 ## Non-goals
 
@@ -172,6 +172,9 @@ baseline 到候选的累计白名单精确为上述四个唯一路径的并集�
 - 第一版状态矩阵检查器错误假定 PC 与 BP 两张索引表的状态都位于第二列，只解析出 PC01-PC10 并以 exit `1` 失败；该结果不计为证据，修正为按两种表结构分别解析后已完整通过。
 - 若 Git 提交时自动推导 committer identity，只记录提示，不修改 Git 配置、不 amend。
 - 计划 Commit 由 Git 自动推导 committer identity 为 `Echo <echo@EchoWorkMacBook.local>`；仅记录提示，未修改 Git 配置、未 amend 或重写历史。
+- replan、corrected candidate 与 closeout Commit 均由 Git 自动推导 committer identity 为 `Echo <echo@EchoWorkMacBook.local>`；仅记录提示，未修改 Git 配置、未 amend 或重写历史。
+- 修正阶段一次只读 Git 配置探测使用了与计划不同的 `--null` 指纹口径，输出不可与既有指纹比较且未计为验证证据；按计划的 `--show-origin --show-scope --list` 口径复核仍精确为 `f80c16602998a4ba3299cff8411e7c3dfb3e50a648443ebfac1d0dbf22c741db`。
+- readiness 草稿曾把 PC06 execution baseline 误写为其 closeout SHA；Parent diff 语义审查在暂存前发现并恢复为原值 `12c10d7ee08f1bf869ce2bfd52a8a45c7af8a06f`，错误值未进入 index 或任何 Commit，相关草稿不计为验证证据。
 - 任何验证命令失败都记录为非证据，并在修正后完整重跑；不得用部分通过覆盖失败。
 
 ## 剩余风险
@@ -180,7 +183,7 @@ baseline 到候选的累计白名单精确为上述四个唯一路径的并集�
 - Git-independent Digest 能排除 Git object database 依赖，但核心检查只比较 recomputed Digest 与同包 `declared expected value`；攻击者仍可能同时修改内容和声明值，因此不能单独建立 authenticity、official acceptance、Release Authority 或供应链信任。未来是否由包外独立信任锚提供 trusted expected Digest，以及分离验证步骤的必要性、owner、Schema 和消费阶段，仍未决定或实现。
 - Manifest 可选意味着 BP00 仍须提供另一种明确、自包含、可执行的 member declaration 与 revision metadata；方案成本和可维护性尚未比较。
 - 非成员合成文件 Fixture 只验证声明边界，不能证明未来所有未声明资产都安全或应该排除。
-- PC08 closeout 只保留为历史 readiness source；corrected candidate 的独立复审已通过，本 closeout 只接受 PC10 Repository ProjectControl 切片。后继独立 readiness Commit 尚未形成，BP00 必须保持 `planned`，execution baseline 继续未锁定，Blueprint 未开始。
+- PC10 closeout `09dd85e45d62b666d12c581e93337b5f6fb78ac0` 是当前 BP00 readiness source；PC08 及更早 closeout 只保留为历史。本独立 readiness 只将 BP00 恢复为 `ready`，execution baseline 继续未锁定，Blueprint 未开始。
 
 ## 执行记录
 
@@ -206,3 +209,6 @@ baseline 到候选的累计白名单精确为上述四个唯一路径的并集�
 - source ProjectControl `019fd14b-4b5a-72d3-9a3b-b1d3f46b3743@local` 已只读复核 `main@31626222ba1344361ada4bbca56a6f69d3b8dab0` 的干净现场、replan/corrected Parent/path、baseline 累计四路径、diff checks 与修正语义，无新增 finding，并明确授权本 closeout 与后继独立 readiness。
 - closeout 启动复核确认 `main@31626222ba1344361ada4bbca56a6f69d3b8dab0`、working/staged/untracked 全空，Git 配置指纹仍为 `f80c16602998a4ba3299cff8411e7c3dfb3e50a648443ebfac1d0dbf22c741db`，无 remote/upstream、第二 worktree、Git lock 或活跃 writer。closeout Parent 必须精确为 corrected candidate，路径只允许 `STATUS.md`、`plans/README.md` 与本计划；PC10=`accepted`、BP00=`planned`，不预写 closeout SHA，不形成 Blueprint/Contract/Gate/Evidence 或执行外部操作。
 - closeout 写入后、暂存前验证确认 working 路径精确为三路径，staged/untracked 为空；baseline 累计仍精确为四路径。working/cached/Parent/baseline diff check、25 个 tracked Markdown/28 个相对链接、PC01-PC10=`accepted`、BP00-BP05=`planned`、只读 blob、唯一根 AGENTS、禁区、Git 配置、remote/upstream、单一 worktree、Git lock/writer 检查均通过。已记录既有只读探测偏差和 Git 自动推导 committer identity 风险；剩余风险继续保留，不把 closeout 提升为 readiness 或平台成熟度。
+- closeout Commit `09dd85e45d62b666d12c581e93337b5f6fb78ac0` 的 Parent 精确为 corrected candidate，提交路径精确为 `STATUS.md`、`plans/README.md` 与本计划；Parent/baseline diff、`git show --check`、25 个 tracked Markdown/28 个相对链接、状态、只读 blob、唯一 AGENTS、禁区、Git 配置、remote/upstream、单一 worktree、Git lock/writer 与提交后干净现场检查通过。Git 自动推导 committer identity，未修改配置、amend 或重写历史。
+- readiness 启动前确认 `main@09dd85e45d62b666d12c581e93337b5f6fb78ac0`、working/staged/untracked 全空；readiness Parent 必须精确为 closeout，只修改 `STATUS.md`、`plans/README.md`、BP00 与本计划，以 closeout 的真实 SHA 为当前 readiness source。PC01-PC10=`accepted`、BP00=`ready`、BP01-BP05=`planned`；Blueprint 未开始，BP00 execution baseline 未锁定，本 readiness Commit 不预写自身 SHA。
+- readiness 写入后、暂存前验证确认 working 路径精确为四路径，staged/untracked 为空，baseline 累计仍精确为同一四路径。working/cached/Parent/baseline diff check、25 个 tracked Markdown/28 个相对链接、状态矩阵、只读 blob、唯一根 AGENTS、禁区、Git 配置、remote/upstream、单一 worktree、Git lock/writer 检查均通过；本 readiness 不形成 Blueprint/Contract/Gate/Evidence 或平台成熟度，不执行外部操作。

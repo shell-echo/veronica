@@ -2,7 +2,7 @@
 
 ## 状态
 
-`in_progress`。唯一 writer threadId=`019fdb31-eb95-7191-87b5-fc906c7a8313`、hostId=`local`；source ProjectControl threadId=`019fd14b-4b5a-72d3-9a3b-b1d3f46b3743`、hostId=`local` 保持只读。启动与 PC08 execution baseline 为 `main@3715347ba0efa7fd8bb1eeeb3ace7f1a45bc2b25`。该 Commit 只用于 PC08 Repository ProjectControl 的完整范围验证，不是 BP00 execution baseline、readiness source、BlueprintRevision、ADR Decision Revision、ContractRevision 或平台 Gate/Evidence。
+`accepted`。唯一 writer threadId=`019fdb31-eb95-7191-87b5-fc906c7a8313`、hostId=`local`；source ProjectControl threadId=`019fd14b-4b5a-72d3-9a3b-b1d3f46b3743`、hostId=`local` 保持只读。启动与 PC08 execution baseline 为 `main@3715347ba0efa7fd8bb1eeeb3ace7f1a45bc2b25`；计划 Commit=`95eac946b36012aa59cff04da4028f807e2c271c`，候选 Commit=`734c07db41cddcc279a06ae94b2d01683f36cee0`。reviewer threadId=`019fdb4b-be7e-71e1-b9d6-3dc74312f3c0`、hostId=`local` 对精确候选独立只读审查为 blocker=`0`、major=`0`、minor=`0`。本 closeout 不自引用自身 SHA，不恢复 BP00 readiness，也不形成 BP00 execution baseline、BlueprintRevision、ADR Decision Revision、ContractRevision 或平台 Gate/Evidence。
 
 仓库所有者已授权启动 PC08、修改本计划两阶段白名单并形成本切片必要的本地计划 Commit 与候选 Commit；未授权 push、PR、部署、生产写入、外部发布或 Git 配置修改。本切片只维护 Repository ProjectControl 计划、状态、范围与未来验收责任，不开始 BP00，不形成 Blueprint Candidate/Revision、ADR、Contract、Application、Module、Fixture 实现、GateResult、EvidenceBundle、EvidenceManifest 或任何平台成熟度。
 
@@ -11,7 +11,7 @@
 - 撤回当前 BP00 readiness 并把 BP00 调整为 `planned`，原因是能力 identity、scope、演进、可见性、解析与调用资格责任需要重新规划；这是 `readiness withdrawn for replanning`，不是 blocked finding。
 - 将能力演进和执行资格问题分别收敛到 BP00 基础责任与 BP02 详细责任，要求未来 accepted Blueprint/Contract 作出封闭决定并验证，而不由 PC08 提前写答案。
 - 让 Scope、验收要求、未来关闭证据和停止条件逐项闭合，避免以关键词出现或计划自报代替语义审查。
-- 冻结独立计划 Commit 与候选 Commit；候选形成后停止，等待未参与修改者对精确 Commit 作 findings-first 独立只读审查。
+- 冻结独立计划 Commit 与候选 Commit，消费未参与修改者对精确候选的 findings-first 独立只读审查，并以单独 closeout Commit 关闭 PC08；BP00 readiness 必须继续由后继独立 Commit 处理。
 
 ## Scope
 
@@ -138,8 +138,9 @@
 3. **计划 Commit 冻结**：Parent 精确为 baseline，提交路径精确为第一阶段三路径；重跑链接、路径、状态、只读、禁区和干净现场检查。全部通过后才进入第二阶段。
 4. **责任计划候选**：只在第二阶段五路径内，把 A1-A4 和 B1-B10/F1-F7 分别写入 BP00、BP02 的 Scope、验证、证据、停止条件，并更新本计划执行记录、索引与状态说明。PC08 保持 `in_progress`，BP00 保持 `planned`。
 5. **候选 Commit 冻结与停止**：候选 Parent 精确为计划 Commit，提交路径精确为第二阶段五路径，baseline 累计路径精确为同五路径。提交后重跑全部验证并停止，等待未参与修改者独立只读审查。
+6. **独立审查与 closeout**：精确候选获得 blocker=`0`、major=`0`、minor=`0` 且无未关闭 finding 后，单独形成三路径 closeout；PC08=`accepted`、BP00=`planned`，closeout 不自引用，也不恢复 readiness。
 
-不在本切片候选阶段 closeout PC08、恢复 BP00 readiness、锁定 BP00 execution baseline 或派发 BP00。
+候选阶段不自行 closeout；closeout 后仍不恢复 BP00 readiness、不锁定 BP00 execution baseline 或派发 BP00。readiness 只能由真实 closeout 冻结后的独立 Commit 处理。
 
 ## 所有权边界
 
@@ -187,7 +188,7 @@
 - 第二阶段候选 Commit Parent 必须精确为计划 Commit，提交路径必须精确为第二阶段五路径；baseline 到候选的 committed/working/staged/untracked 累计路径并集必须精确为同五路径。
 - 每次实质修改后分别执行 `git diff --check`、`git diff --cached --check`、适用 Parent/baseline `git diff --check`；每个提交后执行 `git show --check`。
 - 检查全部 tracked Markdown 相对链接；URL、页内锚点和代码块中的示例不作为本地相对路径。
-- 状态机必须精确为 PC01-PC07=`accepted`、PC08=`in_progress`、BP00=`planned`、BP01-BP05=`planned`；不得出现 BP00=`blocked`、`ready` 或 `in_progress` 的当前声明。
+- closeout 状态机必须精确为 PC01-PC08=`accepted`、BP00=`planned`、BP01-BP05=`planned`；不得出现 BP00=`blocked`、`ready` 或 `in_progress` 的当前声明。
 - 检查仓库内只有根 `AGENTS.md`；`spec/`、`blueprint/`、`contract/`、`application/`、`modules/`、源码/spike/Fixture 实现、翻译资产和 `scripts/validate-project-control.sh` 均未创建或恢复。
 - 检查根 `AGENTS.md`、`README.md`、全部 `docs/`、BP01、BP03-BP05、PC00-PC07 相对 baseline blob 未漂移。
 - 对 A1-A4、B1-B9、F1-F7 逐行执行 Scope、验收、未来关闭证据和停止条件的 Parent diff 映射审查；必须检查语义、否定条件、owner 和成熟度边界，禁止用关键词数量作为通过证明。
@@ -200,6 +201,7 @@
 - 第一阶段记录启动 baseline、计划 Commit、精确 Parent、三路径、状态矩阵、Markdown 链接、diff/check、只读 blob、禁止路径、Git lock/writer 和提交后干净现场。
 - 第二阶段记录计划 Commit、候选 Commit、精确 Parent、五路径、baseline 累计路径、A1-A4/B1-B9/F1-F7 语义责任闭合审查、Markdown 链接、diff/check、只读 blob、禁止路径、状态矩阵和提交后干净现场。
 - 候选 Commit 形成后由未参与修改者对精确 baseline、plan Commit、candidate Commit、两阶段 Parent/path、每个语义矩阵项、authority/maturity 边界和验证记录作独立只读审查；0 findings 只作为后继 closeout 输入，不自动 closeout PC08 或恢复 BP00 readiness。
+- closeout 记录 reviewer threadId/hostId、精确 candidate、0/0/0 结论、reviewer 与 writer 冻结验证、全部非证据偏差、自动 committer identity 提示、成熟度边界和剩余风险；closeout SHA 只能由提交后验证及后继 readiness Commit 记录，不在自身内容中预写。
 - PC08 的 Repository 验证和审查不是 Blueprint/Contract/Gate/Evidence 或平台成熟度证据。
 
 ## 停止条件
@@ -233,6 +235,7 @@
 - 任何验证命令的失败尝试必须记录为非证据，并在修正命令后完整重跑；不得用部分通过覆盖失败。
 - 第二阶段并行只读检查期间曾观察到瞬时 `.git/index.lock`；该输出不计为通过证据，也未直接解释为外部漂移。并行命令全部结束后已依次复核 lock 消失、无活跃 Git writer、HEAD 仍为计划 Commit 且五路径 working diff 未变化；候选暂存前仍须串行重跑完整冻结检查。除该瞬时检查干扰外，没有 Scope、路径、状态、authority、writer、权限或外部操作偏差。
 - 候选暂存前一次只读冻结命令中的 Git writer 子检查因 `awk` 转义错误退出，命令末尾打印的通过摘要不计为证据；随后第一版状态检查器错误假定 PC/BP 两张索引表的状态都在第二列，因而只解析出 PC01-PC08 并退出。两次失败均为只读命令且未写仓库；修正后已分别完整重跑：Git lock/writer、只读 blob、唯一 AGENTS、禁区与旧 validator 检查通过，分表解析的精确状态矩阵检查通过。只有修正后的结果进入候选证据。
+- 另有一次工具封装层 JavaScript 字符串解析失败，shell 与仓库命令均未执行；该输出不计为验证证据，后续命令拆分并串行重跑。计划 Commit 与候选 Commit 均由 Git 自动推导 committer identity 为 `Echo <echo@EchoWorkMacBook.local>`；未修改 Git 配置、未 amend 或重写历史。
 
 ## 剩余风险
 
@@ -240,7 +243,7 @@
 - 项目级 `README.md`、`docs/TERMINOLOGY.md` 与 `docs/ROADMAP.md` 仍包含待 BP00 依据未来 canonical Blueprint 候选收缩的候选陈述，PC08 不修改也不采纳它们为权威。
 - 真实 Provider、协议、Credential rotation、跨 scope 存储和缓存实现可能暴露新增变量；需要未来 BP02 ADR、Fixture 和独立架构审查，而不是由计划推断。
 - Principal privacy 与治理聚合存在诊断价值、最小字段、授权和审计成本之间的权衡，当前没有 accepted 结论。
-- PC07 closeout 只保留为历史 readiness source；BP00 readiness 已撤回，execution baseline 未锁定，Blueprint 未开始。
+- PC08 候选已经 0/0/0 独立审查并进入 closeout，但这只关闭 Repository ProjectControl 责任缺口；BP00 readiness 在后继独立 Commit 前仍已撤回，当前没有可消费 source，execution baseline 未锁定，Blueprint 未开始。
 
 ## 执行记录
 
@@ -249,8 +252,11 @@
 - 启动状态为 PC01-PC07=`accepted`、BP00=`ready`、BP01-BP05=`planned`；禁止目录与旧 validator 不存在，Blueprint/Contract/Application/Module 未开始。
 - 已按根规则顺序完整读取必读文档及 BP00、BP02、PC07；未把记忆或历史快照替代现场权威。
 - 第一阶段计划 Commit 已形成：`95eac946b36012aa59cff04da4028f807e2c271c`，Parent 精确为 `3715347ba0efa7fd8bb1eeeb3ace7f1a45bc2b25`，提交路径精确为 `STATUS.md`、`plans/README.md` 和本计划。`git diff --check`、`git diff --cached --check`、Parent/baseline diff check 与 `git show --check` 均 exit `0`；Markdown 检查覆盖 23 个文件、26 个相对链接，missing=`0`；状态矩阵、唯一根 AGENTS、只读 blob、禁止路径、Git lock/writer 和提交后 working/staged/untracked 全空检查均通过。
-- 提交时 Git 自动推导 committer identity 为 `Echo <echo@EchoWorkMacBook.local>`；未修改 Git 配置、未 amend 或重写历史。
+- 计划 Commit 与候选 Commit 提交时 Git 均自动推导 committer identity 为 `Echo <echo@EchoWorkMacBook.local>`；未修改 Git 配置、未 amend 或重写历史。
 - 第二阶段开始前确认 `main@95eac946b36012aa59cff04da4028f807e2c271c`、working/staged/untracked 全空，计划 Commit 的 Parent/三路径冻结；本阶段只写第二阶段五路径，PC08=`in_progress`、BP00=`planned`，不修改 BP01 或项目级文档。
 - 候选暂存前 working 路径精确为第二阶段五路径，baseline 到 HEAD/working/staged/untracked 的累计路径并集同样精确为五路径；计划 Commit Parent 精确为 baseline，计划提交路径精确为第一阶段三路径。working、staged、计划 Parent 和 baseline `git diff --check` 均 exit `0`。
 - 状态矩阵检查为 PC01-PC07=`accepted`、PC08=`in_progress`、BP00-BP05=`planned`，BP00 与 BP02 计划正文也均为 `planned`；Markdown 检查覆盖 23 个文件、26 个相对链接，missing=`0`。根 AGENTS 唯一、禁止路径与旧 validator 缺席、根 AGENTS/README/全部 docs/BP01/BP03-BP05/PC00-PC07 相对 baseline blob 未漂移。
 - 已逐项审查 Parent diff，而非以术语计数代替语义：A1-A4 分别闭合到 BP00 的 Scope、验证、证据和停止条件；B1-B9 与 F1-F7 分别闭合到 BP02 的 Scope、验证、证据和停止条件。审查确认 ScopeRef/ActorRef 不授予权限、三 checkpoint 非线性/非新类型、五 family 仅为 initial candidates、未知 identity 业务面 fail closed、Experimental 不授予资格、四级 scope/隐私/去重、ExternalProviderServiceRef、Cache、dispatch-time 重验和既有副作用对账责任均保持待 accepted Blueprint/Contract 决定与验证，未修改 BP01 或项目级文档。
+- 候选 Commit `734c07db41cddcc279a06ae94b2d01683f36cee0` 的 Parent 精确为计划 Commit，提交路径及 baseline 累计范围精确为五路径；`git show --check`、Parent/baseline diff、23 个 Markdown/26 个相对链接、状态、只读 blob、唯一根 AGENTS、禁区、Git lock/writer 与提交后干净现场检查均通过。
+- reviewer threadId=`019fdb4b-be7e-71e1-b9d6-3dc74312f3c0`、hostId=`local` 对精确候选完成独立只读审查，开始与结束均为 `main@candidate` 且 working/staged/untracked 全空，无 lock/writer；Parent/三路径/五路径/累计路径、Markdown、只读 blob、禁区、状态和逐项语义审查通过，结论 blocker=`0`、major=`0`、minor=`0`，无未关闭 finding。该结论只作为 closeout 输入，不形成 readiness 或平台成熟度。
+- closeout 启动前 writer 确认 reviewer task=`idle`、`main@734c07db41cddcc279a06ae94b2d01683f36cee0`、working/staged/untracked 全空、单一 worktree且无 Git lock/writer；closeout 只修改 `STATUS.md`、本计划和 `plans/README.md`，PC08=`accepted`、BP00=`planned`，不预写 closeout SHA，不恢复 readiness 或开始 Blueprint。

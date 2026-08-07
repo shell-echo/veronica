@@ -147,6 +147,7 @@ baseline 到候选的累计白名单精确为上述四个唯一路径的并集�
 - `lsof +D .git` 在没有匹配打开句柄时以 exit `1` 返回且无输出；该结果只作为“未观察到打开句柄”的辅助检查，不单独作为 writer 缺席证据，另以 lock 与进程检查闭合。
 - 若 Git 提交时自动推导 committer identity，只记录提示，不修改 Git 配置、不 amend。
 - 任何验证命令失败都记录为非证据，并在修正后完整重跑；不得用部分通过覆盖失败。
+- 计划 Commit 由 Git 自动推导 committer identity 为 `Echo <echo@EchoWorkMacBook.local>`；仅记录提示，未修改 Git 配置、未 amend 或重写历史。
 
 ## 剩余风险
 
@@ -164,3 +165,8 @@ baseline 到候选的累计白名单精确为上述四个唯一路径的并集�
 - 已按根规则顺序完整读取必读文档及 BP00、BP02、PC08；记忆只用于历史边界提醒，未替代当前 checkout 权威。
 - readiness Commit `e6f0e20d43aab7fa880724ea8a7872d134b4e71a` 的 Parent 精确为 PC08 closeout `72c5accce370e9a58af33bf8934adef41f11ffe3`，提交路径精确为 `STATUS.md`、BP00、PC08 与 `plans/README.md`；该提交不锁定 BP00 execution baseline。
 - 启动 Git 配置指纹为 `6c9406b7d9320db083eca69b3f8bee9a6c7b50d4`；本切片不修改 Git 配置。
+- 第一阶段计划 Commit 已形成：`1154eeecc240c43a7ca008156968f76825946145`，Parent 精确为 execution baseline，提交路径精确为 `STATUS.md`、本计划和 `plans/README.md`。提交前 working/staged/baseline diff check 与提交后 `git show --check` 均 exit `0`；Markdown 检查覆盖 24 个文件、27 个相对链接，missing=`0`；状态矩阵、BP02/PC08 只读 blob、唯一根 AGENTS、禁止路径、remote/upstream、单一 worktree、Git lock/writer、Git 配置指纹和提交后 working/staged/untracked 全空检查均通过。
+- 第二阶段开始前确认 `main@1154eeecc240c43a7ca008156968f76825946145`、working/staged/untracked 全空，计划 Commit 的 Parent/三路径冻结；本阶段只写 BP02 与本计划，PC09=`in_progress`、PC08=`accepted`、BP00=`ready` 且 execution baseline 未锁定，BP01-BP05=`planned`。
+- 候选暂存前 working 路径精确为 BP02 与本计划两路径；baseline 到 HEAD/working/staged/untracked 的累计路径精确为 `STATUS.md`、`plans/README.md`、BP02 与本计划四路径。计划 Commit Parent 精确为 baseline，计划提交路径精确为第一阶段三路径；working、staged、计划 Parent 和 baseline `git diff --check` 均 exit `0`。
+- 已逐项审查 Parent diff 而非以关键词数量代替语义：F1 收缩 capability scope、ProviderDefinition owner/visibility 和 ExternalProviderServiceRef 推导；F2 只把活跃 BP02 eligibility 主体改为 ClientApplication/Tenant/Principal；F3 完整覆盖 Tenant-shared MCP、Principal-private MCP、Tenant-shared Skill、Principal-private Skill 四种组合；F4 在 Scope、Fixture、验证、证据和停止条件中保持 Experimental classification 不可执行，并要求另行通过适用 minimum test admission 后才可进入列明受限测试执行。四项均映射到 Scope、候选验收、未来关闭证据和停止条件，未修改 PC08、BP00 或其他只读输入。
+- 候选暂存前状态矩阵为 PC01-PC08=`accepted`、PC09=`in_progress`、BP00=`ready`、BP01-BP05=`planned`；Markdown 检查覆盖 24 个文件、27 个相对链接，missing=`0`。只读 blob、唯一根 AGENTS、禁止路径与旧 validator 缺席、remote/upstream 缺席、单一 worktree、Git lock/writer 缺席和 Git 配置指纹未变化检查均通过。

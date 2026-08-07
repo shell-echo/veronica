@@ -231,6 +231,8 @@
 - 启动审计、必读、baseline、状态、权限、路径和第一阶段计划编写前无已知偏差。
 - 若 Git 提交时自动推导 committer identity，只记录提示，不修改 Git 配置、不 amend。
 - 任何验证命令的失败尝试必须记录为非证据，并在修正命令后完整重跑；不得用部分通过覆盖失败。
+- 第二阶段并行只读检查期间曾观察到瞬时 `.git/index.lock`；该输出不计为通过证据，也未直接解释为外部漂移。并行命令全部结束后已依次复核 lock 消失、无活跃 Git writer、HEAD 仍为计划 Commit 且五路径 working diff 未变化；候选暂存前仍须串行重跑完整冻结检查。除该瞬时检查干扰外，没有 Scope、路径、状态、authority、writer、权限或外部操作偏差。
+- 候选暂存前一次只读冻结命令中的 Git writer 子检查因 `awk` 转义错误退出，命令末尾打印的通过摘要不计为证据；随后第一版状态检查器错误假定 PC/BP 两张索引表的状态都在第二列，因而只解析出 PC01-PC08 并退出。两次失败均为只读命令且未写仓库；修正后已分别完整重跑：Git lock/writer、只读 blob、唯一 AGENTS、禁区与旧 validator 检查通过，分表解析的精确状态矩阵检查通过。只有修正后的结果进入候选证据。
 
 ## 剩余风险
 
@@ -246,4 +248,9 @@
 - 启动现场为 `main@3715347ba0efa7fd8bb1eeeb3ace7f1a45bc2b25`，working/staged/untracked 全空，无 remote/upstream、Git lock、Git 文件活跃句柄或第二 worktree；仓库内只有根 `AGENTS.md`。
 - 启动状态为 PC01-PC07=`accepted`、BP00=`ready`、BP01-BP05=`planned`；禁止目录与旧 validator 不存在，Blueprint/Contract/Application/Module 未开始。
 - 已按根规则顺序完整读取必读文档及 BP00、BP02、PC07；未把记忆或历史快照替代现场权威。
-- 第一阶段计划 Commit 尚未形成；其真实 SHA 只能在后继候选提交中记录，不能由计划 Commit 自引用。
+- 第一阶段计划 Commit 已形成：`95eac946b36012aa59cff04da4028f807e2c271c`，Parent 精确为 `3715347ba0efa7fd8bb1eeeb3ace7f1a45bc2b25`，提交路径精确为 `STATUS.md`、`plans/README.md` 和本计划。`git diff --check`、`git diff --cached --check`、Parent/baseline diff check 与 `git show --check` 均 exit `0`；Markdown 检查覆盖 23 个文件、26 个相对链接，missing=`0`；状态矩阵、唯一根 AGENTS、只读 blob、禁止路径、Git lock/writer 和提交后 working/staged/untracked 全空检查均通过。
+- 提交时 Git 自动推导 committer identity 为 `Echo <echo@EchoWorkMacBook.local>`；未修改 Git 配置、未 amend 或重写历史。
+- 第二阶段开始前确认 `main@95eac946b36012aa59cff04da4028f807e2c271c`、working/staged/untracked 全空，计划 Commit 的 Parent/三路径冻结；本阶段只写第二阶段五路径，PC08=`in_progress`、BP00=`planned`，不修改 BP01 或项目级文档。
+- 候选暂存前 working 路径精确为第二阶段五路径，baseline 到 HEAD/working/staged/untracked 的累计路径并集同样精确为五路径；计划 Commit Parent 精确为 baseline，计划提交路径精确为第一阶段三路径。working、staged、计划 Parent 和 baseline `git diff --check` 均 exit `0`。
+- 状态矩阵检查为 PC01-PC07=`accepted`、PC08=`in_progress`、BP00-BP05=`planned`，BP00 与 BP02 计划正文也均为 `planned`；Markdown 检查覆盖 23 个文件、26 个相对链接，missing=`0`。根 AGENTS 唯一、禁止路径与旧 validator 缺席、根 AGENTS/README/全部 docs/BP01/BP03-BP05/PC00-PC07 相对 baseline blob 未漂移。
+- 已逐项审查 Parent diff，而非以术语计数代替语义：A1-A4 分别闭合到 BP00 的 Scope、验证、证据和停止条件；B1-B9 与 F1-F7 分别闭合到 BP02 的 Scope、验证、证据和停止条件。审查确认 ScopeRef/ActorRef 不授予权限、三 checkpoint 非线性/非新类型、五 family 仅为 initial candidates、未知 identity 业务面 fail closed、Experimental 不授予资格、四级 scope/隐私/去重、ExternalProviderServiceRef、Cache、dispatch-time 重验和既有副作用对账责任均保持待 accepted Blueprint/Contract 决定与验证，未修改 BP01 或项目级文档。

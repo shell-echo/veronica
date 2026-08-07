@@ -19,6 +19,7 @@
 | `PC05` | `accepted` | 原候选 `b3e45ebf4f532b057288279964fa2a73a9d28e03` 审查为 0/1/0；replan `c6c1f0b5b1987ec070a583f5f2a16290b82d0e81` 后的修正候选 `355df87dfceee08b7b8e79f753a21ba0d92b6cdb` 重新独立审查为 0/0/0，原 BP04 路径 finding 已关闭。closeout `c502aa4ac15440272fe7ea06ca1c41ba4af728ed` 已冻结，并在 PC06 撤回 readiness 前作为 BP00 readiness source | [文档权威与 Blueprint 语言治理](PC05_DOCUMENTATION_AUTHORITY_AND_BLUEPRINT_LANGUAGE.md) |
 | `PC06` | `accepted` | 计划 Commit `3859c1fa63f91d5d15326b1d11d86f02a789e3f3`、候选 Commit `1c1cd343980fdb9c95885ca31db33feb31cb7780`、closeout Commit `6e0eb8f4cf39e68e9984bfc52eb1418e4ace24e3` 已形成；独立只读审查 blocker=`0`、major=`0`、minor=`0`，Specification 与实现布局治理已关闭 | [Specification 与实现布局治理](PC06_SPECIFICATION_AND_IMPLEMENTATION_LAYOUT.md) |
 | `PC07` | `accepted` | 计划 `39259899851a466e630979f9753888bf77a1866b`、原 candidate `990b72ff348a06c8f1a1a17876fd4fecf2866ec4`、replan `b9a5cb0260d285ff9bc6a76582374663832d3c23`、corrected candidate `7f15ba8b0bd08b87ab7f6ff15485daca51411e98` 与 closeout `ba07f578d16dcba10450bcab1f629ca6797dd71c` 已形成并冻结；同一 reviewer 的两次精确审查依次为 0/1/0、0/0/0，原 Major 已关闭且无未关闭 finding | [Repository authority synchronization and BP00 readiness repair](PC07_REPOSITORY_AUTHORITY_SYNCHRONIZATION_AND_BP00_READINESS_REPAIR.md) |
+| `PC08` | `in_progress` | 能力 identity space、scope、演进、可见性、解析与调用资格责任正在重规划；BP00 readiness 已主动撤回，候选形成后等待独立只读审查 | [Capability evolution scope and execution eligibility](PC08_CAPABILITY_EVOLUTION_SCOPE_AND_EXECUTION_ELIGIBILITY.md) |
 
 ## 状态规则
 
@@ -42,7 +43,7 @@
 
 状态可以与实际修改放在同一个 Git Commit 中，不要求为 readiness、dispatch、delivery 或 closeout 分别创建控制提交。Scope、Non-goals、输入、验证或停止条件发生实质变化时必须停止并更新计划，旧验证结果不得复用。
 
-`readiness source commit` 与 `execution baseline commit` 是普通文字字段，不是新 Schema 或 Revision。前者只记录哪一个已审查 closeout 支撑后继 readiness 判断；后者只在任务真正 `ready -> in_progress` 时按当时未漂移 HEAD 锁定，并用于该任务完整 committed/working/staged/untracked 范围验证。两者不得互换，不得预写尚未形成的 Commit，也不得制造自引用。当前 BP00 readiness source 是已冻结 PC07 closeout `ba07f578d16dcba10450bcab1f629ca6797dd71c`；PC02 closeout `e707ebc3177427dcee4c6b11b9a681eff0ca802e`、PC04 closeout `284632ead1e841e4b10cbc19e244a902d15a14b4`、PC05 closeout `c502aa4ac15440272fe7ea06ca1c41ba4af728ed` 与 PC06 closeout `6e0eb8f4cf39e68e9984bfc52eb1418e4ace24e3` 只保留为历史 source。PC07=`accepted`、BP00=`ready`；BP00 execution baseline 仍未锁定，Blueprint 尚未开始。只有仓库所有者未来另行明确派发 BP00 并实际 `ready -> in_progress` 时，才能按当时未漂移 HEAD 锁定 execution baseline；PC07 baseline、计划、candidate、closeout 和本 readiness Commit 均不得替代它。
+`readiness source commit` 与 `execution baseline commit` 是普通文字字段，不是新 Schema 或 Revision。前者只记录哪一个已审查 closeout 支撑后继 readiness 判断；后者只在任务真正 `ready -> in_progress` 时按当时未漂移 HEAD 锁定，并用于该任务完整 committed/working/staged/untracked 范围验证。两者不得互换，不得预写尚未形成的 Commit，也不得制造自引用。PC07 closeout `ba07f578d16dcba10450bcab1f629ca6797dd71c` 只保留为 BP00 历史 readiness source；PC02 closeout `e707ebc3177427dcee4c6b11b9a681eff0ca802e`、PC04 closeout `284632ead1e841e4b10cbc19e244a902d15a14b4`、PC05 closeout `c502aa4ac15440272fe7ea06ca1c41ba4af728ed` 与 PC06 closeout `6e0eb8f4cf39e68e9984bfc52eb1418e4ace24e3` 同样只保留为历史 source。PC08 启动后，因能力 identity、scope、演进和 execution eligibility 责任需要重规划，BP00 readiness 已执行 `readiness withdrawn for replanning`，状态为 `planned` 而非 `blocked`。PC08 execution baseline=`3715347ba0efa7fd8bb1eeeb3ace7f1a45bc2b25` 只用于 PC08 范围验证；BP00 execution baseline 仍未锁定，Blueprint 尚未开始。未来只能在 PC08 独立审查和 closeout 后另行评估 readiness，不能从 PC07 source、PC08 baseline/计划/candidate 或计划状态自动恢复。
 
 ## 统一范围验证
 
@@ -73,7 +74,7 @@ BlueprintRevision 的规范成员文本与 ADR Decision Revision 的规范文本
 
 | ID | 阶段 | 状态 | 交付边界 | 计划 | 依赖 |
 |---|---|---|---|---|---|
-| `BP00` | Blueprint Candidate | `ready` | 项目权威与稳定内核基线 | [项目权威与稳定内核基线](BP00_MINIMUM_ARCHITECTURE_BASELINE.md) | PC01-PC07=`accepted`；当前 readiness source=`ba07f578d16dcba10450bcab1f629ca6797dd71c`；等待仓库所有者未来另行明确派发，Blueprint 未开始，execution baseline 未锁定 |
+| `BP00` | Blueprint Candidate | `planned` | 项目权威与稳定内核基线 | [项目权威与稳定内核基线](BP00_MINIMUM_ARCHITECTURE_BASELINE.md) | readiness withdrawn for replanning；PC08=`in_progress`；等待 PC08 独立审查、closeout 与后继 readiness 评估；Blueprint 未开始，execution baseline 未锁定 |
 | `BP01` | Blueprint Candidate | `planned` | Agent 执行、Context、Workspace、多 Agent | [Agent 执行与多 Agent](BP01_AGENT_EXECUTION_CONTEXT_AND_MULTI_AGENT.md) | BP00=`accepted`；精确 BP00 Git 交付 Commit；精确 BP00 BlueprintRevision identity + canonical Digest；适用 ADR Decision Revision + canonical Digest |
 | `BP02` | Blueprint Candidate | `planned` | Extension、Provider、Module、Model | [扩展与 Provider 模型](BP02_EXTENSION_PROVIDER_MODULE_AND_MODEL.md) | BP01=`accepted`；精确 BP01 Git 交付 Commit；精确累计 BlueprintRevision identity + canonical Digest；适用 ADR Decision Revision + canonical Digest |
 | `BP03` | Blueprint Candidate | `planned` | Business、安全、多租户、数据治理 | [安全与数据治理](BP03_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md) | BP02=`accepted`；精确 BP02 Git 交付 Commit；精确累计 BlueprintRevision identity + canonical Digest；适用 ADR Decision Revision + canonical Digest |

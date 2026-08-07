@@ -2,7 +2,7 @@
 
 ## 状态
 
-`in_progress`。唯一 writer threadId=`019fdbbc-7a42-78f2-a553-c3b0dc13e048`、hostId=`local`；source ProjectControl threadId=`019fd14b-4b5a-72d3-9a3b-b1d3f46b3743`、hostId=`local` 保持只读。启动与 PC10 execution baseline 精确为 `main@ecfba8d37629fffcd907cfc5f5675182e2f34a3f`，启动时 working/staged/untracked 全空。仓库所有者已授权本切片及必要本地计划 Commit 与候选 Commit；未授权 push、PR、部署、生产写入、外部发布、Git 配置修改或历史重写。
+`in_progress`。唯一 writer threadId=`019fdbbc-7a42-78f2-a553-c3b0dc13e048`、hostId=`local`；source ProjectControl threadId=`019fd14b-4b5a-72d3-9a3b-b1d3f46b3743`、hostId=`local` 保持只读。启动与 PC10 execution baseline 精确为 `main@ecfba8d37629fffcd907cfc5f5675182e2f34a3f`，启动时 working/staged/untracked 全空。原 candidate `55e2f6c662416e226dcc79a4576ce0977f45fe9c` 经 reviewer `019fdbda-b2c4-7911-90b0-ffef4f03aa5c@local` 独立只读审查为 blocker=`0`、major=`1`、minor=`0`；Major 尚未关闭，禁止 closeout 或恢复 BP00 readiness。仓库所有者已授权本切片必要的本地 replan Commit 与 corrected candidate Commit；未授权 push、PR、部署、生产写入、外部发布、Git 配置修改或历史重写。
 
 本切片只维护 Repository ProjectControl 计划与状态，并最小加固 BP00 对 Git-independent BlueprintRevision identity/canonical Digest 的未来验证要求。BP00 readiness 因 verification hardening 从 `ready` 撤回为 `planned`；这是 `readiness withdrawn for verification hardening`，不是 blocked finding。PC10 不开始 BP00 或 Blueprint，不形成 BlueprintRevision、ADR Decision Revision、Contract、Application、Module、GateResult、EvidenceBundle、EvidenceManifest 或任何平台成熟度。
 
@@ -12,6 +12,16 @@
 - 要求未来 BP00 在不含 `.git` 与 Git object database 的自包含导出中重算并验证 canonical Digest，同时保持机器可读 Manifest 为可选方案。
 - 分离 Revision identity 的读取/绑定验证与 content-addressed identity 的可选架构决定，避免计划预判 identity 算法。
 - 冻结独立计划 Commit 与候选 Commit；候选完成后停止，等待未参与修改者对精确候选作 findings-first 独立只读审查，不自行 closeout PC10 或恢复 BP00 readiness。
+
+## 独立审查与修正计划
+
+- reviewer=`019fdbda-b2c4-7911-90b0-ffef4f03aa5c@local` 对精确 candidate `55e2f6c662416e226dcc79a4576ce0977f45fe9c` 的结论为 blocker=`0`、major=`1`、minor=`0`；candidate Parent 精确为计划 Commit `cfd63ec7cb186ad8d1813867b948fc5f300a7a25`，提交路径精确为 BP00 与本计划。
+- Major：candidate 中 BP00 line 30/34 与 PC10 line 27/48 把与被验内容同处自包含导出中的 declared Digest 称为“受信任期望值/受信任 declared Digest”。没有包外信任锚时，该声明只能是 declared expected value；攻击者可以同时修改 canonical content 与声明值。后续“Digest 不证明真实性”否定条款不能反向为同包声明产生信任来源。自引用规避没有单独 finding。
+- 修正责任路径精确为 `plans/BP00_MINIMUM_ARCHITECTURE_BASELINE.md` 与本计划。BP00 必须在 Scope、Non-goals、验证、证据、停止条件与剩余风险统一术语和信任边界；本计划必须同步 Scope、Non-goals、语义责任闭合矩阵、验证、证据、停止条件、剩余风险与执行记录。
+- 修正验收要求：同包声明统一称为 `declared expected value` 或“声明的期望值”；核心 Git-independent verifier 只证明 recomputed canonical Digest 与 declared expected value 一致，不产生 trust、authenticity、official acceptance 或 release authority。
+- 修正验收要求：未来若由包外签名、Attestation、Release Authority 或其他独立信任锚提供 trusted expected Digest，该步骤必须与核心一致性检查分离；其必要性、owner、Schema 和消费阶段继续由未来 accepted Blueprint、Contract、安全与发布治理决定，PC10/BP00 不实现或预判。
+- 修正必须保留现有自引用规避、Manifest 可选、identity/Digest 分离、三组 Digest Fixture、可选 Git 反例、历史 Git Hash 和 authority/maturity 边界，不修改其他路径或扩大成熟度声明。
+- 本 replan 只修改本计划且不预写自身 Commit SHA；冻结后 corrected candidate 只修改 BP00 与本计划。corrected candidate 必须由同一 reviewer 对精确 Commit 重新独立只读审查并达到 blocker=`0`、major=`0`、minor=`0`、无未关闭 finding，才可作为未来 closeout 输入；本轮禁止自行 closeout 或恢复 BP00=`ready`。
 
 ## Scope
 

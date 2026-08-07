@@ -26,7 +26,7 @@
 - 加固 BP00 的未来收缩性同步权责：只有 canonical Blueprint 候选已经形成相应权威内容后，BP00 才能同步收缩根 `README.md`、`docs/TERMINOLOGY.md` 和 `docs/ROADMAP.md`；根 `AGENTS.md` 对 BP00 始终只读。BP00 只检查根规则是否仍含应由 Blueprint/Contract 决定的平台领域断言，或是否与当前 BP00 candidate 冲突；命中时立即 `blocked` 并建立独立 Repository ProjectControl maintenance slice，不得由 BP00 自行修改。
 - 在 BP00 增加 Kernel Admission Matrix 验收要求，将候选能力按 `Kernel Core`、`Platform Governance`、`Post-freeze`、`Adapter-private-or-removed` 四类用于删减与责任审计；该矩阵不替代 BP02 的精确扩展分类或任何后续冻结决定。
 - 在 BP00 增加 Tenant product-scoped lineage ADR 验收要求；PC07 不决定 Tenant 结论、字段或状态机。
-- 在 BP02 增加目标 PublicExtensionPort 集合的决定与关闭证据，只对目标集合要求两个真实、实现与状态模型独立的薄实现；未进入目标集合的候选必须按未来 accepted Blueprint/Contract 明确保持内部、实验或移除，不由 PC07 决定具体分类。
+- 在 BP02 增加目标 PublicExtensionPort 集合的决定与关闭证据，只对目标集合要求两个真实、实现与状态模型独立的薄实现；未进入目标集合的候选必须按未来 accepted Blueprint/Contract 明确保持内部、实验、移除或延后，不由 PC07 决定具体分类，延后也不产生 compatibility qualification、公共兼容承诺或成熟度。
 - 在 BP02 区分 Extension compatibility qualification、minimum test execution admission 与 formal Module operational governance。最小测试执行不得绕过安全准入，必须锁定来源、Digest、许可证、供应链、Trust、Isolation、Credential、网络、文件、进程、资源、测试流量、销毁清理和证据追溯；本切片不为该边界发明新的 PascalCase 类型或状态机。
 - 在 BP05 增加 `Core`、`Multi-agent`、`Extension`、`Recovery`、`Isolation-Security`、`Settlement-Usage` 分层 Witness 验收矩阵。分层只是覆盖与审查视图，不要求对应新的正式实体；禁止用单一巨型 Witness 为既有 200+ 候选对象提供保留理由。
 - 将下列三个 finding 映射到责任计划、验收要求和关闭证据：
@@ -34,7 +34,7 @@
 | Finding | 责任计划 | PC07 候选验收 | 责任计划未来关闭证据 |
 |---|---|---|---|
 | `P1-01 repository authority and BP00 admission/readiness` | PC07 + BP00 | 根规则去领域化且治理边界未削弱；BP00 获得收缩性 README/项目文档同步权责、AGENTS 只读检查、四类 Kernel Admission Matrix 和 Tenant product-scoped lineage ADR 要求 | BP00 交付中的矩阵、ADR、canonical Blueprint authority 追溯、收缩性同步 diff、验证和独立架构审查 |
-| `P1-02 extension qualification and test execution admission` | BP02 | 计划明确目标 PublicExtensionPort 集合、双真实实现仅适用于目标集合，并拆分兼容资格、最小测试执行与正式 Module 运维治理 | BP02 的目标集合决定、差异/替换矩阵、最小测试安全控制矩阵、来源与证据追溯、验证和独立架构审查 |
+| `P1-02 extension qualification and test execution admission` | BP02 | 计划明确目标 PublicExtensionPort 集合、双真实实现仅适用于目标集合、非目标候选闭合为内部/实验/移除/延后，并拆分兼容资格、最小测试执行与正式 Module 运维治理；延后不产生资格、兼容承诺或成熟度 | BP02 的目标集合决定、非目标四结果记录、差异/替换矩阵、最小测试安全控制矩阵、来源与证据追溯、验证和独立架构审查 |
 | `P1-03 layered witness architecture` | BP05 | 计划明确六层 Witness 覆盖且不新增正式实体，禁止单一巨型 Witness 为候选对象兜底 | BP05 的分层 Witness Matrix、跨层追溯、删减结果、验证和独立架构完整性审查 |
 
 - 对 reviewer 唯一 Major 执行显式修订：replan 只更新 Repository ProjectControl 计划和状态记录；后继 corrected candidate 只在 BP02 所列三处与本计划 `P1-02`、相关验证和关闭证据中统一非目标候选的四种可接受结果。该修订只闭合计划结果集，不决定任一候选的具体分类，也不把延后解释为 extension qualification、公共兼容承诺或成熟度。
@@ -56,6 +56,7 @@
 - PC07 启动与 execution baseline：`d4a6a54e7883849948b55b40c133c3b520d2b81f`。第一阶段计划 Commit 的 Parent 必须精确为该 Commit；该值不是 BP00 execution baseline。
 - 第一阶段计划 Commit `39259899851a466e630979f9753888bf77a1866b` 的 Parent 精确为 execution baseline，提交路径精确为 `STATUS.md`、BP00 计划、本计划和 `plans/README.md`。该 Commit 只索引 PC07 并将 BP00 调整为 `blocked`，不形成 candidate、closeout、readiness source 或平台权威。
 - 原 candidate `990b72ff348a06c8f1a1a17876fd4fecf2866ec4` 的 Parent 精确为计划 Commit，提交路径精确为第二阶段五路径；其 0/1/0 审查结论是本次显式 replan 的权威输入，不是 closeout 或成熟度证据。
+- replan Commit `b9a5cb0260d285ff9bc6a76582374663832d3c23` 的 Parent 精确为原 candidate，提交路径精确为本计划、`plans/README.md` 和 `STATUS.md`；该 Commit 只记录修订治理，不修改 BP02 语义，也不形成 closeout、readiness source 或平台权威。
 - PC06 closeout `6e0eb8f4cf39e68e9984bfc52eb1418e4ace24e3` 及此前 source 只作为历史 readiness source 保留；新 finding 使其不足以支撑当前 BP00 readiness。未来不得把 PC06 closeout、PC07 baseline、计划或候选当作 BP00 execution baseline。
 - 启动时已按根规则完整读取根 `AGENTS.md`、`README.md`、`docs/README.md`、`docs/TERMINOLOGY.md`、`docs/ROADMAP.md`、`STATUS.md`、`docs/REFERENCES.md`、`plans/README.md`、BP00、BP02、BP05 和适用 PC06 历史计划；仓库内只有根 `AGENTS.md`。
 - 启动只读核验确认 branch=`main`、HEAD 精确为 execution baseline、working/staged/untracked 全空、无 remote/upstream、无 Git lock 或可见 Git writer，PC01-PC06=`accepted`、BP00=`ready`、BP01-BP05=`planned`，`spec/`、`blueprint/`、`contract/`、`application/`、`modules/`、`deploy/` 和 `operations/` 均不存在，Blueprint/Contract/Application/Module 均未开始。
@@ -112,8 +113,8 @@
 - 对根 `AGENTS.md` 作语义审查：Repository ProjectControl、计划/状态/基线、Git 与独立审查、Blueprint -> Contract -> Application 权威顺序、成熟度隔离、外部依赖/协议审查、安全停止和外部操作授权不得削弱；未经 accepted Blueprint/Contract 授权的具体 Module/Skill/Provider 生命周期、Pair/Coverage 算法、五类 Port/Qualification 细节和安装/启用/配置/激活状态机不得继续由根规则定义。关键词检查只能辅助，不替代 Parent diff 的逐段语义审查。
 - 检查根 `README.md` 在 PC07 未变；BP00 只在 canonical Blueprint 候选形成相应权威内容后才拥有对根 `README.md`、`docs/TERMINOLOGY.md`、`docs/ROADMAP.md` 的收缩性同步权责；根 `AGENTS.md` 对 BP00 保持只读，冲突只能触发 blocked 和新 ProjectControl maintenance slice。
 - 检查三个 finding 都具有唯一责任计划、可执行验收要求和明确关闭证据；计划不得把矩阵、ADR 要求、目标集合或 Witness 分层表述为已经接受的架构事实。
-- 检查非目标 PublicExtensionPort 候选的结果集在 BP02 Scope、验证、停止条件和本计划 `P1-02` 的责任、候选验收、未来关闭证据中一致；延后只保留尚未满足输入或不在当前目标集合的候选，不产生 extension qualification、公共兼容承诺或任何成熟度。
-- 检查 BP00 四类 Kernel Admission Matrix 和 Tenant product-scoped lineage ADR 要求；BP02 目标 PublicExtensionPort 集合、双实现限定、三类责任拆分和最小测试安全控制闭包；BP05 六层 Witness、无新增正式实体和反巨型 Witness 约束。
+- 检查非目标 PublicExtensionPort 候选的内部/实验/移除/延后四种结果在 BP02 Scope、验证、停止条件和本计划 `P1-02` 的责任、候选验收、未来关闭证据中一致；延后仅作为非目标结果记录，不产生 extension qualification、公共兼容承诺或任何成熟度。
+- 检查 BP00 四类 Kernel Admission Matrix 和 Tenant product-scoped lineage ADR 要求；BP02 目标 PublicExtensionPort 集合、非目标内部/实验/移除/延后四结果、双实现限定、三类责任拆分和最小测试安全控制闭包；BP05 六层 Witness、无新增正式实体和反巨型 Witness 约束。
 - 检查 Repository 验证、计划状态和 0/0/0 review 不被转换为 Blueprint/Contract/Gate/Evidence 或平台成熟度；PC07 candidate 不 closeout，也不恢复 BP00 readiness。
 - 检查没有 push、PR、部署、生产写入、外部发布或 Git 配置修改。任何失败尝试不得计为通过证据。
 
@@ -146,6 +147,8 @@
 - 本段写入后必须从最终 working/staged 快照重跑完整检查；candidate Commit 形成后再从冻结 Commit 重跑。candidate 不记录自身 SHA，不 closeout PC07，不恢复 BP00 readiness。
 - 原 candidate 的精确独立只读审查结论为 blocker=`0`、major=`1`、minor=`0`；唯一 Major 已记录在状态、Scope、修订白名单、验证和停止条件中。修订前只读复核确认 `main@990b72ff348a06c8f1a1a17876fd4fecf2866ec4`，working/staged/untracked 全空，无 remote/upstream、Git lock 或其他可见 writer，PC07=`in_progress`、BP00=`blocked`；replan 不修改 BP02。
 - replan 提交前检查确认 HEAD 与原 candidate 精确相等，原 candidate Parent/五路径冻结，working 路径精确为 `STATUS.md`、本计划和 `plans/README.md`，staged/untracked 为空，BP02 与全部修订阶段只读 blob 未变，baseline 累计路径仍精确为原七路径。`git diff --check`、`git diff --cached --check`、baseline diff check、路径、只读、状态、禁区、单 worktree、remote/upstream、Git lock、可见 writer、成熟度和未来 SHA 检查均 exit `0`；Markdown 检查覆盖 22 个文件、25 个本地链接，missing=`0`、exit `0`。
+- replan Commit 冻结检查确认 SHA=`b9a5cb0260d285ff9bc6a76582374663832d3c23`、Parent 精确为原 candidate、提交路径精确为三条治理路径；`git show --check` exit `0`，working/staged/untracked 全空，BP02 与其他只读 blob 未变，状态、链接、remote/upstream 和 Git lock 检查均 exit `0`。提交时 Git 自动推导 committer identity 为 `Echo <echo@EchoWorkMacBook.local>`；未修改 Git 配置，未 amend 或重写历史。
+- corrected candidate 提交前检查确认 `main@b9a5cb0260d285ff9bc6a76582374663832d3c23`，working 路径精确为本计划和 BP02，BP02 diff 精确为 Scope、验证、停止条件三行替换，staged/untracked 为空；baseline 累计路径仍精确为原七路径，`AGENTS.md`、BP00、BP05、根 `README.md`、全部 `docs/`、状态/索引和其他计划未变。`git diff --check`、`git diff --cached --check`、Parent/baseline diff check、路径、只读 blob、禁区、状态、成熟度、单 worktree、remote/upstream、Git lock 和可见 writer 检查均 exit `0`；Markdown 检查覆盖 22 个文件、25 个本地链接，missing=`0`、exit `0`。语义检查确认内部/实验/移除/延后四种结果在责任、Scope、验证、停止条件和关闭证据中一致，延后不产生 compatibility qualification、公共兼容承诺或成熟度；未改变其他架构语义。
 
 ## Rollback
 

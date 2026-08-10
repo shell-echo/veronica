@@ -25,6 +25,8 @@
 - 定义数据库、队列、Cache、Object Storage、Conversation/History、Workspace、Sandbox、PlatformEvent、RuntimeRecording、EvidenceBundle、日志和运维访问的 Tenant 隔离与敏感内容策略。
 - 作为安全/数据 owner，消费 BP01 决定的 Conversation ownership/participation/visibility 与访问动作，定义同 Tenant 跨 Principal 的 Conversation/History authorization、privacy、retention/deletion、audit 与 sharing/revocation 安全谓词，并形成允许分享与拒绝越权的正负 Fixture；不反向定义 BP01 的 Conversation/execution/context 语义、最终字段或共享模型。
 - 对模型输入/输出、媒体内容、Tool 结果、SkillPackageRevision、Artifact、外部内容与 telemetry projection 定义数据分级、来源、Secret 检测、加密、脱敏、区域、保留/删除、`no-export`、Tenant/Principal 隔离与访问审计。以 `full`、`redacted`、`digest-only`、`metadata-only`、`forbidden` 作为待 ADR/矩阵比较的候选处理方式，而非预先接受的枚举；最终规则不得默认导出原始 Prompt、Image、Audio 或 Video。区分必须追加保留的事实 identity/Decision/Revision/Digest/最小审计元数据，与可物理删除或密钥销毁的 Payload/Blob/Object/敏感字段及副本。
+- 将多媒体风险类别保持为开放集合，至少覆盖来源或类型伪造、恶意/active payload、parser/decoder 攻击、资源耗尽、Secret/隐私泄漏、lineage 篡改及跨 trust boundary transformation；不得把当前列举固化为永久 taxonomy 或封闭枚举。opaque storage、download 或 pass-through 只有在显式 policy 和 authorization 允许时才可发生，且 opaque retention 不授予内容解释能力；parse、render、execute、model-consume 及跨 trust boundary transformation 必须分别通过适用 admission 与 authorization。
+- BP03 拥有 opaque pass-through authorization/policy，以及 transformation authorization、data-safety 和 trust-boundary predicates；BP02 拥有 transformation operation/lifecycle/completion semantics。BP03 不因安全检查结果创建、重排或完成 transformation operation，也不把 telemetry privacy、redaction、`no-export` 或隔离规则交给 exporter/backend 自行决定。
 - 作为 executable-bearing Skill 的 trust/isolation/data/credential/tenant safety owner，消费 BP02 的 declarative-only/executable-bearing 内容分类，定义代码与资源来源、供应链、minimum test admission 所需安全谓词、安全执行、Sandbox/Isolation、Credential、network/file/process、数据访问、cleanup、revocation 与跨 Tenant 防逃逸谓词；不反向决定 Skill 内容类型、admission 或生命周期。
 - 对 BP01 提供的 Principal long-term memory 与 Tenant-shared memory 候选拥有数据治理责任：定义数据分类、consent、retention、删除及 deletion proof、cross-session/cross-scope isolation、retrieval authorization、导出和审计要求；不替 BP01 决定 execution/context semantics、Kernel 归属或检索产品行为。
 - 删除矩阵覆盖主存储、Object Storage、Cache、索引、队列、备份和派生副本，记录授权、完成证明、失败/部分完成、重试/对账及恢复后再删除；逻辑 `deleted` 不冒充字节删除，删除证明不改写历史 Decision。
@@ -37,6 +39,7 @@
 - 不决定 Conversation 的最终 owner/participants/visibility 字段、访问动作语义或共享产品模型；只为 BP01 已决定的对象、动作与撤销边界定义安全和数据治理谓词。
 - 不预判 executable-bearing Skill 或长期 Memory 的最终分类，不定义 Memory execution/context 语义、检索质量、Agent 行为或跨会话产品策略。
 - 不拥有 trace/span 模型、model routing 或多模态产品语义；BP03 只向其 owner 提供安全、数据、隔离、导出与审计谓词。
+- 不拥有 transformation operation/lifecycle/completion semantics，不把多媒体风险当前示例固化为永久 taxonomy，也不因 opaque storage/download/pass-through 被允许而默认允许 parse、render、execute、model-consume 或跨 trust boundary transformation。
 
 ## 所有权边界
 
@@ -51,6 +54,7 @@
 - ApprovalGrant Fixture 覆盖最后一次额度双并发、同幂等重试、不同 payload 冲突、操作失败/unknown、预留泄漏、撤销/过期竞态，且 producer/A/事务边界来自 ADR。
 - Secret/Ref/Grant 字段与 scope 互斥；所有存储和调试输出具有隔离、脱敏、保留、删除矩阵和不泄漏内容的证明。
 - 模型输入/输出、媒体内容与 telemetry projection 的正负矩阵逐项比较 full/redacted/digest-only/metadata-only/forbidden 候选，覆盖 Secret 检测、加密、保留/删除、no-export、Tenant/Principal 隔离、访问审计和原始 Prompt/Image/Audio/Video 导出拒绝；每项最终规则都由 ADR 明确，不能由 Telemetry exporter 默认决定。
+- 多媒体安全 Fixture 证明风险类别可扩展且未知类别 fail closed；opaque storage/download/pass-through 分别绑定显式 policy/authorization，parse/render/execute/model-consume/cross-trust transformation 分别绑定适用 admission/authorization，并证明 BP03 谓词不会创建、重排或完成 BP02 transformation lifecycle。
 - executable-bearing Skill Fixture 覆盖伪装声明式内容、动态下载/安装、Credential、网络/文件/进程、跨 Tenant 数据、撤销、销毁和失败清理；每项谓词单向追溯到 BP02 内容分类。
 - Principal/Tenant long-term memory Fixture 覆盖明确 consent、同意撤回、保留到期、物理删除/密钥销毁及 deletion proof、跨 session reuse、跨 Principal/Tenant 拒绝、retrieval authorization 漂移和备份恢复后再删除；execution/context 含义只引用 BP01 决定。
 - Conversation/History 正负 Fixture 覆盖同 Tenant 跨 Principal 的显式分享、无参与资格读写拒绝、read/append/branch 与 History-to-ExecutionContext 授权、分享幂等/并发、撤销竞态、撤销后新消费拒绝、privacy、retention/deletion、deletion proof 与 Audit；所有对象和动作语义只引用 BP01 决定。
@@ -64,6 +68,7 @@
 - ApprovalGrant 可双花，producer/A/事务边界无法由 ADR/Fixture 决定，或失败/unknown 只能覆盖计数/Audit 修正。
 - Usage 无法追溯来源、可以绕过 Closure/等待窗口、correction/reversal 需伪造观测或允许跨 Scope/单位/循环/超额冲销。
 - TechnicalUsageEntry 必须退化为 token-only、Provider observation 必须成为账本/结算权威，或模型/媒体/telemetry 内容只能默认完整导出而不能由数据策略选择更小投影或禁止导出。
+- 多媒体风险必须固化为封闭 taxonomy，opaque pass-through 可以绕过显式 policy/authorization，opaque retention 被当作 parse/render/execute/model-consume 能力，跨 trust boundary transformation 可绕过 admission/authorization，或 BP03 必须复制 BP02 transformation operation/lifecycle 才能约束安全。
 - 数据删除必须删除全部不可变元数据或永久保留全部内容，逻辑状态替代物理证明，或副本/备份没有失败收敛。
 - executable-bearing Skill 的任一代码/资源行为可凭 Skill 名称绕过 trust/isolation/data/credential/tenant safety，或必须由 BP03 复制 BP02 生命周期才能约束。
 - Principal/Tenant long-term memory 缺少 consent、retention、deletion proof、cross-session/cross-scope isolation 或 retrieval authorization，或 BP03 必须反向决定 BP01 execution/context 语义。
@@ -83,3 +88,4 @@
 - 长期 Memory 的跨 session 效用与最小化、可删除性、共享价值和隔离成本可能冲突；数据治理验收不能证明检索质量或 Kernel 必要性。
 - Conversation/History 撤销不能自动抹除已形成的不可变执行或审计事实；隐私、删除义务、最小留存与撤销后禁止新消费之间的精确边界仍待 BP01/BP03 ADR 和 Fixture 验收。
 - 不同 Provider 和 telemetry backend 对原始内容、usage 维度、删除与审计能力的支持不一致，可能要求 Gateway/Adapter 收缩投影或拒绝接入；这不构成放宽 no-export、隔离或结算权威边界的依据。
+- 新媒体编码、容器、active content 与 parser/decoder 漏洞会持续扩展风险集合；opaque pass-through 降低解释面但不消除存储、下载、跨 trust boundary 传递或资源耗尽风险。

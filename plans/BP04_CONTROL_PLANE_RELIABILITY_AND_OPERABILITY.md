@@ -21,25 +21,29 @@
 - 作为可靠性 owner 定义幂等键、WorkerLease/Heartbeat/Lifecycle、ProviderLease heartbeat、FencingToken、CAS、DispatchDisposition、CapabilityInvocationOutcome、PlatformTechnicalOperationOutcome、ReconciliationRecord、ProviderStateMigration Profile/Request/Decision/Result 和孤儿资源回收。
 - InvocationAttempt、OutboxPublishAttempt、PlatformTechnicalOperationOccurrence 分别具有 `not_dispatched`、`confirmed_dispatched`、`possibly_dispatched` 的追加式派发知识；Capability/Platform Outcome 覆盖 pending/succeeded/failed/cancelled/unknown。未决副作用只经 ReconciliationRecord 支撑唯一后继，不无条件重放。
 - 为 BP02 选定的 callback、poll 与 reconciliation completion semantics 定义可靠性、幂等与持久化顺序：覆盖 callback authentication/correlation 的可靠记录、重复/迟到 callback、cancel 后结果、Binding revoke 后结果、callback 在 local pending 持久化前到达、poll 重叠/丢失、unknown/possibly_dispatched，以及唯一权威后继如何收敛。迟到结果不得恢复已撤销资格或覆盖终态。
+- BP04 拥有 progress/partial/final 的可靠 delivery、callback/poll/reconciliation 收敛，以及 large Artifact delivery、Backpressure、分块/续传、流控、取消和资源清理的运维可靠性；它只消费 BP02 的 operation completion 与 partial/final capability semantics，不反向决定内容语义、Capability 分类或 transformation lifecycle。任何 delivery projection、callback、poll 或 Artifact transfer receipt 都不得成为 operation completion 或 Artifact 状态的第二权威。
 - Provider migration 锁定源/目标 Binding、状态格式、转换 Digest、授权、验证、回滚与 unknown 对账。只有唯一最新、已对账且 `succeeded` 的 Result 携带目标 ProviderCheckpointRef/状态 Digest；failed/unknown 不携带可恢复目标状态。
 - BP01/BP04 ADR 决定迁移/恢复成功 producer、A 的 expected state，以及 MigrationResult、RecoveryResumeDecision、ExecutionStatusTransitionDecision、RecoveryCheckpoint 的原子/跨事务关系；不得由项目术语、Audit 或投影补足。
 - 消费 TechnicalUsageAdjustmentDecision 与 BudgetLedgerAdjustmentDecision，以 ADR 分别决定 allowed 路径 producer、A 执行者、Decision/Entry/账本水位事务边界、幂等和失败对账。denied 不写 Entry/水位；B/C 消费 BP01 accepted ADR。
 - 定义 CapacitySubjectRef、Policy Revision/Status/BindingSet、AdmissionDecision、Reservation/Lifecycle、调度、公平、Backpressure、Deadline 和降级。WorkOrder、AgentRun 子树与可选 Binding 可作为容量维度；admitted 以跨桶 CAS 原子形成 reserved，attach/release/expire/revoke 由唯一后继收敛。容量不替代 Budget、商业余额、最终授权、Lease 或 Fencing。
 - 定义 PlatformEvent ID/Sequence、ProviderCursor、乱序、重复、缺口、回放和消费者滞后；定义滚动升级、配置/密钥轮换、备份恢复、故障域、可观测性、告警和单区域 DeploymentProfile。
 - 定义厂商中立的端到端模型可观测边界：trace context propagation、correlation、span/link causality、跨 resume/long-wait correlation、sampling、对 BP03 redaction 决定的消费、export/backpressure/failure isolation、latency attribution 与 multidimensional usage projection。任何外部 trace/span/observation ID 只能作为受治理关联输入，不得成为 Veronica identity、状态水位或授权依据。
+- Telemetry 只能是 Authoritative TechnicalUsage 事实（包括 TechnicalUsageEntry）的单向 projection；Telemetry 丢失、重复、采样、延迟或外部 backend 数据不得反向创建、修正、结算或覆盖权威 TechnicalUsage。
 - 通过 ADR 与故障 Fixture 保持 Authoritative State、Audit、RuntimeRecording、PlatformEvent、TechnicalUsageEntry 与 Telemetry 不可互相替代。telemetry backend 故障不得改变、回滚或阻塞权威执行；只有未来 accepted policy 明确规定的 fail-closed 安全出口才可形成例外，本计划不预造该出口、状态或实现。
 - 定义 Availability、RTO、RPO、排队/恢复时延、资源回收的可执行口径及候选目标。ReliabilityProfile 只评价故障模型、状态/副作用收敛、恢复、Fencing、资源回收和运维；模型质量、Artifact 场景正确性和产品成本由 BP05 Evaluation 分层。
 - 对 PostgreSQL、Temporal、Object Storage、Redis 及 OpenTelemetry/OTLP、Langfuse、Tempo、Datadog 等可观测候选形成采用/拒绝/推迟 ADR，含需求、替代、许可证、供应链、升级、并存与回滚；BP04 ADR 与适用 future TF00 只比较候选，AL00 才能锁定 Application 依赖版本，本计划不形成选型。
 
 ### Future TF00 高风险假设输入
 
+- T1-T7 是 BP04 整体高风险技术假设集合；其中只有 T7 是 vendor-neutral observability feasibility，其余假设保持各自事务、执行、流式、未知副作用、Provider 替换与 Sandbox 责任。
 - T1 transaction + outbox：验证权威状态与 Outbox 的原子边界、发布响应丢失、重复发布、Inbox 幂等及崩溃窗口；失败条件包括必须依赖可变 Outbox 状态、无法确定收敛或必须重复外部副作用。
 - T2 durable wait/timer/resume/cancel/crash/migration：验证长等待、定时、恢复、取消、进程崩溃和版本迁移；private workflow history 只能是实现细节，不能成为 Veronica authority。失败条件包括无法导出/验证平台事实水位或恢复必须服从私有 history 才能成立。
 - T3 streaming lifecycle：验证 disconnect、user stop、provider/backend cancel、late usage 与 resume 的统一结果/用量收敛。失败条件包括取消边界不可证明、晚到用量无法归属或 resume 会重复副作用。
 - T4 unknown side effect：验证 possibly_dispatched/unknown 的观测、等待、reconciliation 与唯一后继，禁止以盲重试假装收敛。
 - T5 provider replaceability：以两个 materially different provider implementations 对同一 minimal contract 验证私有对象隔离、语义差异与替换成本；只换配置、模型名或 Endpoint 不成立。
 - T6 sandbox lifecycle：验证 lease、fencing、filesystem、network、credential、destroy、reconnect 与 crash recovery；失败条件包括旧 Token 仍可操作、销毁/清理不可证明或重连绕过授权。
-- future TF00 对异步执行、跨等待追踪等高风险假设只能验证技术可行性并否决候选，不能形成 GateResult、正式 async support、兼容承诺或成熟度。若 async Profile 未成为 BP02 accepted target，TF00 最多证明候选未被排除并提供 non-authoritative feasibility evidence，不能声称已通过 Kernel 资格或形成正式支持。
+- T7 vendor-neutral observability feasibility：只验证 propagation、correlation、long wait/resume/callback、sampling、对 BP03 redaction/`no-export` 的消费、export failure isolation 与 Authoritative TechnicalUsage 的单向 usage projection。失败条件包括关联无法跨列明边界保持、redaction/`no-export` 可被 exporter 绕过、export failure 影响权威执行，或 Telemetry 必须反向成为 TechnicalUsage authority。T7 不选择 OpenTelemetry/OTel、Langfuse 或其他 backend，不形成 Gate/Evidence、正式支持或成熟度。
+- future TF00 对异步执行、跨等待追踪等高风险假设只能验证技术可行性并否决候选，不能形成 GateResult、正式 async support、兼容承诺或成熟度。若 async Profile 未成为 BP02 accepted target，TF00 最多证明候选未被排除并提供 non-authoritative feasibility input，不能声称已通过 Kernel 资格或形成正式支持。
 - BP04 只形成上述假设、比较标准、失败/否决条件和候选技术 ADR，供 BP04 accepted 后另行索引的 future TF00 执行；不在本切片部署、构建 Harness、运行 spike 或锁定版本。TF00 报告是 BP05 的 non-authoritative feasibility input，不反向拥有可靠性或架构事实。
 
 ## Non-goals
@@ -52,33 +56,35 @@
 
 - 状态与记录：本计划、`plans/README.md`、`STATUS.md`。
 - Blueprint：`spec/blueprint/05_CONTROL_PLANE_RELIABILITY_AND_OPERABILITY.md`、`spec/blueprint/README.md`、`spec/blueprint/DECISIONS.md`。
-- T1-T6 假设、比较标准、失败/否决条件和候选技术 ADR 只写入上述 Blueprint 路径；future TF00 执行资产与报告属于未来另行索引计划，本切片不创建或修改。
+- T1-T7 假设、比较标准、失败/否决条件和候选技术 ADR 只写入上述 Blueprint 路径；future TF00 执行资产与报告属于未来另行索引计划，本切片不创建或修改。
 - 其他路径只读；不创建 `START_HERE.md`。
 
 ## 验证与证据
 
 - 三类派发主体的 Disposition/Outcome 组合矩阵明确非法/终态/可重试/唯一对账后继，并覆盖响应丢失、重复事件、进程重启和旧 FencingToken。
 - Callback/Poll/Reconciliation Fixture 覆盖 authentication/correlation、重复/迟到、cancel/revoke 后结果、pending 持久化前到达、poll 重叠/丢失、unknown/possibly_dispatched 和唯一权威后继；任何结果都不能恢复资格或覆盖终态。
+- Delivery Fixture 覆盖 progress/partial/final 的断连、重复、乱序、迟到、取消与恢复，以及 large Artifact 的分块、续传、Backpressure、容量耗尽、流控、清理和 delivery receipt 漂移；所有路径只收敛 BP02 operation/Artifact authority，不创建第二完成或 Artifact 状态。
 - Migration Fixture 覆盖 source/target/Lease/Fencing/scope/Binding 绑定、succeeded/failed/unknown 字段、重复/unknown 对账、恢复前再次崩溃，以及与 BP01 的 producer/事务 ADR。
 - Outbox Entry 与权威事实同事务追加且无可变发布状态；Attempt/Receipt/Disposition 处理相同/不同 Digest、互斥确认和旧 Token。Inbox applied 与权威状态及新 Outbox 同事务，reserved 崩溃经唯一后继收敛。
 - Worker/Provider Lease 与 Runtime resource 的首次 planned identity、expected-absent/current、A/B/C、授权、generation/Fencing、失效、排空/清理和 Observation 非权威 Fixture 完整。
 - Capacity Fixture 覆盖多桶并发超额、denied 后水位、重复 attach、expire 后使用、终态释放和 ReconciliationRecord 不直接改状态；策略维度与 scope 谱系明确。
 - Observability Fixture 覆盖模型调用的 trace context propagation、span/link causality、同一执行链 correlation、跨 resume/long-wait 关联、sampling、BP03 redaction 输入、export backpressure/失败隔离、分段 latency attribution 与 multidimensional usage projection；负向故障注入证明 telemetry 丢失、延迟或 backend 不可用不会改变 Authoritative State、Audit、RuntimeRecording、PlatformEvent、TechnicalUsageEntry 或阻塞权威执行。
 - reliability evidence 记录权威存储图、失败/恢复矩阵、producer/事务 ADR、容量/公平性、候选技术 Decision、测量口径、accepted cumulative identities/Digests、验证、独立可靠性审查、偏差和风险。
-- T1-T6 每项形成可由 future TF00 执行的假设、受限环境、比较方法、预期观测、失败/否决条件、停止与清理要求及候选技术 ADR；它们是可行性输入，不是 GateDefinition、实现计划、依赖锁或成熟度证据。
+- T1-T7 每项形成可由 future TF00 执行的假设、受限环境、比较方法、预期观测、失败/否决条件、停止与清理要求及候选技术 ADR；它们是可行性输入，不是 GateDefinition、实现计划、依赖锁或成熟度证据。T7 的观测范围严格限于 propagation/correlation/long wait/resume/callback/sampling/redaction/no-export/export failure/usage projection，且不得形成 OTel/Langfuse 选型。
 
 ## 停止条件
 
 - 上游未 accepted/漂移，或终态、事件顺序、派发结果、Checkpoint、资源所有权、usage/budget entry 存在双重权威。
 - pending/unknown/possibly_dispatched、Outbox 响应丢失或 Inbox reserved 只能通过直接重放副作用解决。
 - callback/poll/reconciliation 无法在重复、迟到、cancel/revoke 后结果、pending 前到达或 unknown 窗口下形成唯一权威后继，或需要恢复已撤销资格才能收敛。
+- progress/partial/final delivery 或 large Artifact/Backpressure 无法在断连、乱序、容量耗尽、取消、续传和清理失败下收敛，或 delivery receipt 必须成为 operation completion/Artifact 状态权威。
 - migration/recovery/adjustment producer、A 或事务边界无法由 ADR/Fixture 决定；failed/unknown 携带可恢复状态；Ref/Lease/Fencing/scope/Binding 可错配。
 - Cache/Workflow/Provider 私有对象、Observation/Receipt/ReconciliationRecord 或可观测性数据必须成为状态写入权威。
 - trace/span/telemetry 必须替代 Authoritative State、Audit、RuntimeRecording、PlatformEvent 或 TechnicalUsageEntry，外部 ID 必须成为 Veronica identity，redaction 无法贯穿 export，或 telemetry backend 故障会改变/阻塞权威执行且不存在 future accepted fail-closed 安全策略。
 - Outbox/Inbox 无法在重复、不同 Digest、旧 Token 和崩溃窗口确定收敛；Lease/resource 能绕过授权、generation/CAS 或清理链。
 - Capacity 无法唯一 reserve/attach/release、与 scope/Binding 维度冲突，或替代 Budget/授权/Lease/Fencing。
 - ReliabilityProfile 必须混入模型/任务质量或场景成本，候选目标不可测量，或必须创建实现/超出所有权边界。
-- T1-T6 任一缺少可执行比较标准、失败/否决条件或受限清理边界，候选技术 ADR 必须靠未运行实现事实成立，或 BP04 必须直接执行 TF00/锁定版本才能 accepted。
+- T1-T7 任一缺少可执行比较标准、失败/否决条件或受限清理边界，T7 超出 vendor-neutral feasibility 范围或被用于选择 OTel/Langfuse、形成 Gate/Evidence/成熟度，候选技术 ADR 必须靠未运行实现事实成立，或 BP04 必须直接执行 TF00/锁定版本才能 accepted。
 
 ## Rollback
 
@@ -89,5 +95,6 @@
 - 候选基础设施的真实故障语义仍需 Contract 与集成 Harness 验证。
 - RPO/RTO/成本目标可能在实现实验后调整；多区域、跨云和大规模调度属于后继 DeploymentProfile。
 - migration/recovery 与 usage/budget adjustment 的 producer/事务边界仍待 ADR 和故障注入证明。
-- T1-T6 尚未由 future TF00 验证；真实基础设施限制可能否决候选 Blueprint，且成功的 feasibility 结果也不能替代 Contract、Gate、Reliability 或 Security 验收。
+- T1-T7 尚未由 future TF00 验证；真实基础设施限制可能否决候选 Blueprint，且成功的 feasibility 结果也不能替代 Contract、Gate、Reliability 或 Security 验收。T7 仅降低 vendor-neutral observability 的列明可行性不确定性，不选择 OTel/Langfuse。
 - 跨 Provider/Runtime 的 trace propagation、长等待关联、采样偏差、成本与 backend feature 差异可能限制诊断完整性；候选可观测栈与 async Profile 是否适用仍待 BP04 ADR、BP02 target 和 future TF00 非权威可行性结果共同收敛。
+- large Artifact 分块/续传与 Backpressure 可能增加持久化、容量预留、清理和长尾延迟成本，且仍需 Contract 与故障 Harness 验证。

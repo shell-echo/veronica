@@ -22,6 +22,7 @@
 | `PC08` | `accepted` | 计划 `95eac946b36012aa59cff04da4028f807e2c271c`、候选 `734c07db41cddcc279a06ae94b2d01683f36cee0` 与 closeout `72c5accce370e9a58af33bf8934adef41f11ffe3` 已形成并冻结；reviewer `019fdb4b-be7e-71e1-b9d6-3dc74312f3c0@local` 对精确候选独立只读审查为 0/0/0 | [Capability evolution scope and execution eligibility](PC08_CAPABILITY_EVOLUTION_SCOPE_AND_EXECUTION_ELIGIBILITY.md) |
 | `PC09` | `accepted` | 计划 `1154eeecc240c43a7ca008156968f76825946145` 与候选 `a0ad345ecd7fc7b941d1a8b6b9fb6d86899dfe45` 已形成并冻结；reviewer `019fdb9b-5a5f-7c82-a601-425024c011b6@local` 对精确候选独立只读审查为 0/0/0，无未关闭 finding | [Clarify BP02 capability scope and test admission](PC09_CLARIFY_BP02_CAPABILITY_SCOPE_AND_TEST_ADMISSION.md) |
 | `PC10` | `accepted` | 计划 `cfd63ec7cb186ad8d1813867b948fc5f300a7a25`、原 candidate `55e2f6c662416e226dcc79a4576ce0977f45fe9c`、replan `a5b869af3149015dcff60ea8286880ab12f9a3b3`、corrected candidate `31626222ba1344361ada4bbca56a6f69d3b8dab0` 与 closeout `09dd85e45d62b666d12c581e93337b5f6fb78ac0` 已形成并冻结；同一 reviewer 的两次审查依次为 0/1/0、0/0/0，原 Major 已关闭且无新增 finding | [Git-independent Blueprint identity and Digest verification hardening](PC10_GIT_INDEPENDENT_BLUEPRINT_VERIFICATION.md) |
+| `PC11` | `in_progress` | 一次性移除 tracked ProjectControl 历史复制并保留当前治理与架构责任；候选独立审查前 BP00-BP05 均为 `planned` | [Repository ProjectControl 上下文精简迁移](PC11_PROJECTCONTROL_CONTEXT_SIMPLIFICATION.md) |
 
 ## 状态规则
 
@@ -45,7 +46,7 @@
 
 状态可以与实际修改放在同一个 Git Commit 中，不要求为 readiness、dispatch、delivery 或 closeout 分别创建控制提交。Scope、Non-goals、输入、验证或停止条件发生实质变化时必须停止并更新计划，旧验证结果不得复用。
 
-`readiness source commit` 与 `execution baseline commit` 是普通文字字段，不是新 Schema 或 Revision。前者只记录哪一个已审查 closeout 支撑后继 readiness 判断；后者只在任务真正 `ready -> in_progress` 时按当时未漂移 HEAD 锁定，并用于该任务完整 committed/working/staged/untracked 范围验证。两者不得互换，不得预写尚未形成的 Commit，也不得制造自引用。当前 BP00 readiness source 精确为 PC10 closeout `09dd85e45d62b666d12c581e93337b5f6fb78ac0`；PC08 closeout `72c5accce370e9a58af33bf8934adef41f11ffe3`、PC02 closeout `e707ebc3177427dcee4c6b11b9a681eff0ca802e`、PC04 closeout `284632ead1e841e4b10cbc19e244a902d15a14b4`、PC05 closeout `c502aa4ac15440272fe7ea06ca1c41ba4af728ed`、PC06 closeout `6e0eb8f4cf39e68e9984bfc52eb1418e4ace24e3` 与 PC07 closeout `ba07f578d16dcba10450bcab1f629ca6797dd71c` 继续保留为历史 source。PC01-PC10=`accepted`，BP00 当前为 `ready`；本 readiness Commit 不预写自身 SHA，Blueprint 尚未开始且 BP00 execution baseline 未锁定。未来必须由仓库所有者另行明确派发 BP00，并在实际 `ready -> in_progress` 时按当时未漂移 HEAD 锁定；任何历史 source 或 readiness Commit 均不得替代该 execution baseline。
+PC11 治理迁移审查期间，BP00 readiness 已撤回且 BP00-BP05 均为 `planned`；原因是长期 ProjectControl 上下文正在迁移，不是 blocked finding。Blueprint 尚未开始。PC11 候选不得自行恢复 readiness。
 
 ## 统一范围验证
 
@@ -76,7 +77,7 @@ BlueprintRevision 的规范成员文本与 ADR Decision Revision 的规范文本
 
 | ID | 阶段 | 状态 | 交付边界 | 计划 | 依赖 |
 |---|---|---|---|---|---|
-| `BP00` | Blueprint Candidate | `ready` | 项目权威与稳定内核基线 | [项目权威与稳定内核基线](BP00_MINIMUM_ARCHITECTURE_BASELINE.md) | PC01-PC10=`accepted`；当前 readiness source 为 PC10 closeout `09dd85e45d62b666d12c581e93337b5f6fb78ac0`；PC08 及更早 source 仅保留为历史；Blueprint 未开始，execution baseline 未锁定，未来派发需另行授权 |
+| `BP00` | Blueprint Candidate | `planned` | 项目权威与稳定内核基线 | [项目权威与稳定内核基线](BP00_MINIMUM_ARCHITECTURE_BASELINE.md) | governance migration under review；不是 blocked finding；Blueprint 未开始，迁移候选不得恢复 readiness |
 | `BP01` | Blueprint Candidate | `planned` | Agent 执行、Context、Workspace、多 Agent | [Agent 执行与多 Agent](BP01_AGENT_EXECUTION_CONTEXT_AND_MULTI_AGENT.md) | BP00=`accepted`；精确 BP00 Git 交付 Commit；精确 BP00 BlueprintRevision identity + canonical Digest；适用 ADR Decision Revision + canonical Digest |
 | `BP02` | Blueprint Candidate | `planned` | Extension、Provider、Module、Model | [扩展与 Provider 模型](BP02_EXTENSION_PROVIDER_MODULE_AND_MODEL.md) | BP01=`accepted`；精确 BP01 Git 交付 Commit；精确累计 BlueprintRevision identity + canonical Digest；适用 ADR Decision Revision + canonical Digest |
 | `BP03` | Blueprint Candidate | `planned` | Business、安全、多租户、数据治理 | [安全与数据治理](BP03_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md) | BP02=`accepted`；精确 BP02 Git 交付 Commit；精确累计 BlueprintRevision identity + canonical Digest；适用 ADR Decision Revision + canonical Digest |

@@ -1,6 +1,6 @@
 # Veronica 路线图
 
-> 最后更新：2026-08-06
+> 最后更新：2026-08-10
 
 本文件只描述阶段顺序、阶段边界和当前候选交付清单，不是可直接派发的实施计划。当前尚未形成 BlueprintRevision；下文稳定事实清单、字段/状态示例、Witness 约束和带“必须”的详细语句是供 BP00-BP05 审核的候选 obligation 与风险清单，不是已接受 Blueprint 或 Contract authority。项目定位与总体架构以 `README.md` 为准，当前进度以 `STATUS.md` 为准；每个可执行切片必须在 `plans/README.md` 中索引，并拥有独立计划。Contract 只能追溯到精确 BlueprintRevision 和适用 ADR Decision Revision，不能直接以本路线图补齐语义。
 
@@ -41,6 +41,8 @@ Veronica 先建立稳定内核和受治理扩展边界，再扩充场景模块�
 
 IndependentRealThinImplementation 不是完整产品模块。它只实现通过 Extension Freeze Gate 所需的最小 ConformanceProfile；Browser、Workbench、Marketplace 等完整能力仍在 Kernel Freeze 后按场景交付。
 
+Blueprint Candidate 内部的当前规划依赖为 `BP00 -> BP01 -> BP02 -> BP03 -> BP04 -> future TF00 -> BP05 -> CT00`。future TF00 只能在 BP04 accepted 后、BP05 acceptance 前按未来另行索引的完整计划执行，用于验证 BP04 给出的高风险技术假设；它可以否决候选，但报告只是 BP05 消费的 non-authoritative feasibility evidence，不拥有架构事实，不是平台 Gate/Evidence、Application、成熟度或选型锁，也不改变下述正式平台 Gate 顺序。缺失适用结果、关键假设未验证，或结果已否决上游而精确 Blueprint/ADR owner 尚未修订时，BP05 停止且不得进入 CT00。本路线图不预定义 TF00 文件路径、技术版本或最终选型。
+
 ## 交付阶段
 
 | 阶段 | 主要交付 | 退出条件 | 不能据此声称 |
@@ -61,7 +63,7 @@ IndependentRealThinImplementation 不是完整产品模块。它只实现通过 
 | 14. Production Readiness Gate | 指定 KernelBaselineRevision、指向 Application Revision 的 GateSubjectRef、ModuleAdmissionDecisionSet、ProviderBindingRevisionSet、FormalProviderActivationSetRevision、ProductionEnvironmentRevision、已验收 DeploymentProfile、配置、策略、密钥、容量和运维责任 | ProductionReadinessGate 拒绝任何不能逐项追溯到 ModuleAdmissionDecisionSet、ProviderConformanceCoverageSetRevision 和当前有效 formal 运行资格链的生产 Binding/Profile，并对精确 ProductionReadinessProfile 产生 passed GateResult、有效 EvidenceBundle 和 EvidenceManifest | 已形成生产批准或其他环境已就绪 |
 | 15. Production Approval | 获授权主体对已通过 ProductionReadinessGate 的精确 ProductionReadinessProfile 作出批准 | 形成带主体、范围和有效期的 ProductionApprovalDecision | 其他版本、环境或 Module 已获批准 |
 
-Repository ProjectControl 只允许在上游切片计划为 `accepted`，且交付已提交、验证结果、必要独立审查、偏差、剩余风险和仓库所有者授权完整、没有未关闭阻塞发现后派发后继仓库切片；该关系仅治理当前计划和写边界。Git 保存不可变交付历史，精确 Commit 只在执行、审查或异常调查时按需引用，不复制到长期指导文档。Veronica 平台 Gate 只能通过 GateSubjectRef、EvidenceInputRefSetRevision、GateResult、EvidenceBundle、EvidenceManifest 及具名平台 Decision 消费上游平台事实，不能导入 Repository ProjectControl 的状态或记录。阶段 3 至 9 可以为缩短反馈周期并行准备只读研究或不重叠的测试资产，但不能并行写入同一 Contract 或所有权边界，也不能绕过前置 Gate。
+Repository 协作、Git project management/history/provenance、写边界与授权只按根 [AGENTS.md](../AGENTS.md) 管理，不属于本路线图的阶段定义。
 
 阶段 2 至 9 是 Kernel Freeze 前的受控学习闭环，不是假设首次设计永远正确。IndependentRealThinImplementation 发现边界错误时，必须形成新的 BlueprintRevision 与 ContractRevision 并重跑受影响 Gate，不能在 Application 中增加私有例外；未受影响的事实和 EvidenceBundle 按 EvidenceManifest 依赖保留。Kernel v1 冻结后才对列明的 ConformanceProfile 作兼容承诺；场景/产品 Evaluation 在冻结后形成自己的独立结论。
 

@@ -2,7 +2,7 @@
 
 ## 状态
 
-`planned`。等待 BP04 `accepted` 及其 accepted 累计 BlueprintRevision/适用 ADR identities 与 canonical Digests。
+`planned`。等待 BP04 `accepted` 及其 accepted 累计 BlueprintRevision/适用 ADR identities 与 canonical Digests，并等待 BP04 accepted 后另行索引的 future TF00 完成适用高风险假设验证。TF00 必须在 BP05 acceptance 前完成；Blueprint 尚未开始。
 
 ## 目标
 
@@ -12,6 +12,7 @@
 
 - 根 `AGENTS.md`、`STATUS.md`、[计划索引](README.md) 与本计划。
 - accepted BP00-BP04 累计 BlueprintRevision及适用 ADR；每项共享事实只消费其唯一上游 owner，不在本切片重新定义。
+- future TF00 对 BP04 T1-T6 适用假设形成的报告，只作为 non-authoritative feasibility evidence；报告身份、完整性、输入绑定和失败项必须可自包含验证，不能用 Git provenance 代替内容身份。
 
 ## Scope
 
@@ -33,16 +34,24 @@
 - 独立架构完整性审查只确认 BP00-BP05 输入无未决 authority gap并允许规划 CT00；它不是 Veronica GateResult。未决项必须明确阻塞 Contract，不得留给 Application 猜测。
 - Kernel Freeze 后，formal Module 重新形成绑定同一 formal authority 的安装、启用、configuration active 与 activation 链；ProductionReadinessProfile 通过 FormalProviderActivationSetRevision 证明当前资格。测试 authority 不可复用，ProductionApprovalDecision 前不得承载生产流量。
 
+### Technology Feasibility 消费
+
+- future TF00 只能在 BP04 accepted 后、BP05 acceptance 前按另行索引计划执行；BP05 不执行 TF00、不拥有其实现资产，只核对报告是否覆盖 BP04 指定的 T1-T6 适用假设、比较标准、失败/否决条件与输入漂移。
+- TF00 失败可以证明候选 Blueprint 在列明条件下不可实现，并触发精确 owner 的新 Blueprint/ADR Revision；修订必须回到 BP00-BP04 中拥有该架构事实的切片，BP05 不直接补写。TF00 无权拥有架构事实，也不替代 Contract、Gate/Evidence、Application、Reliability、Security 或任何成熟度。
+- 缺失适用 TF00 结果、关键假设未验证，或报告已否决上游但精确 owner 尚未形成并重新验证修订时，BP05 停止，不得 accepted 或进入 CT00。TF00 不是 KernelFreezeGate、Witness layer 或场景 Evaluation。
+
 ## Non-goals
 
 - 不创建 Contract Schema/OpenAPI/Fixture/ConformanceSuite/Manifest，不实现 reference/thin implementations、故障 Harness 或 Benchmark Runner。
 - 不形成 Module admission、任何 GateResult、任务质量、性能、成本、可靠性、安全或生产成绩。
+- 不创建、运行或修补 TF00，不把 feasibility 报告提升为 Blueprint/Contract/Gate/Evidence/Application 或成熟度，也不把它纳入 KernelFreezeGate 或场景 Evaluation。
 - 不选择完整 Browser、RAG、Workbench、Marketplace 或多区域模块，不复制 BP00-BP04 的事实/状态机。
 
 ## 所有权边界
 
 - 状态与记录：本计划、`plans/README.md`、`STATUS.md`。
 - Blueprint：`spec/blueprint/06_KERNEL_V1_WITNESS_AND_EVALUATION.md`、`spec/blueprint/13_ARCHITECTURE_ACCEPTANCE.md`、`spec/blueprint/14_EXTENSION_FREEZE_GATE.md`、`spec/blueprint/README.md`、`spec/blueprint/DECISIONS.md`。
+- future TF00 报告仅是只读输入；BP05 只在上述 Blueprint 路径记录消费、停止或上游修订结论，不创建、修改或接管 TF00 执行资产与报告。
 - 其他路径只读；不创建 `START_HERE.md`。
 
 ## 验证与证据
@@ -53,16 +62,19 @@
 - Recovery 层覆盖 dispatch uncertainty、Outbox/Inbox、unknown、Fencing、Checkpoint/migration、reconciliation 和再次崩溃；Settlement 层覆盖来源、adjustment、deferred/closed/reopened 与 finalization，两层不可替代。
 - Isolation 层覆盖跨 BusinessApplication/ClientApplication/Tenant/Principal、四种 MCP/Skill、Credential 与资源/数据路径；Core/Multi-agent 只覆盖各自最小义务。
 - Evaluation evidence 为每个结论记录 owner、Profile、环境、阈值冻结时点、重复/方差、漂移、时延归因和禁止替代；ADR 给出唯一 Freeze 后消费点。
+- TF00 consumption matrix 将每项适用 T1-T6 假设追溯到 BP04 输入、报告观测、比较标准和 pass/fail/unknown 结论；证明报告只是 non-authoritative feasibility evidence，并记录否决项的精确 Blueprint/ADR owner 与新 Revision。缺失、unknown、输入漂移或未修订否决项均不得以 `not_applicable` 掩盖。
 - 记录最终 BlueprintRevision、适用 ADR identities/Digests、Freeze 输入矩阵、六层 Witness、删减结果、评价矩阵、验证、独立架构审查、偏差和风险。只有无 authority gap 且审查无阻塞，BP05 才可 `accepted` 并允许规划 CT00。
 
 ## 停止条件
 
 - 任一 BP00-BP04 未 accepted/漂移，或共享事实、Artifact、恢复、控制、用量存在重叠 owner。
+- 适用 future TF00 报告缺失、关键 T1-T6 假设未验证、报告输入与 BP04 accepted 假设漂移，或失败/否决结论尚未由精确上游 owner 形成新的 Blueprint/ADR Revision 并重新验证。
 - 任一 Witness 依赖完整场景 Module 或巨型单场景才能证明 Kernel；target 缺双真实实现且不能删除/降级；测试必须依赖业务/生产流量或绕过安全闭包。
 - compatibility qualification、minimum test admission、formal Module governance 无法形成有向依赖，或 Extension Freeze 直接激活 PublicExtensionPort。
 - 执行/Workspace/Capability scope、Port/Profile identity、派发/恢复、资源/usage closure 可以绕过上游 Request/Decision/authorization/CAS/对账链。
 - KernelFreezeGate 不精确消费八个 Gate 或冻结主体不完整；场景 Evaluation 仍阻塞 Freeze、替代 Kernel/Contract/Reliability/Security/Compatibility，或没有 ADR 决定 Freeze 后消费点。
 - Contract 仍需决定事实 owner、权限扩大、终态或副作用重试语义，或必须创建 Contract/实现/超出所有权边界才能交付。
+- TF00 必须拥有架构事实、替代 Contract/Gate/Evidence/Application/可靠性/安全验收、成为 KernelFreezeGate/Evaluation，或 BP05 必须执行实现试验才能成立。
 
 ## Rollback
 
@@ -72,4 +84,5 @@
 
 - Blueprint 一致不等于 Contract 可执行；后继 Contract 可能暴露 Schema/状态机表达缺口。
 - 双真实实现需要凭据、配额与环境成本；minimum test admission 不证明正式兼容、运维或生产成熟度。
+- future TF00 需要独立索引、环境、凭据、依赖与清理成本；其失败可能要求回退 BP00-BP04 修订，成功也只降低已列明的可行性不确定性。
 - Evaluation 只覆盖锁定数据集/Profile，不能外推全部业务；六层组合、运行次数和共享 Fixture 仍待 accepted Blueprint 决定。

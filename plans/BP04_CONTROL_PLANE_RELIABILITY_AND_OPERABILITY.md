@@ -20,6 +20,7 @@
 - 定义 ExecutionStatusRevision 调度投影、TechnicalUsageEntry ledger、TransactionalOutboxEntry、OutboxPublishAttempt/Receipt、InboxProcessingAttempt、IdempotentInboxReceipt、PlatformEvent 与 BlobObjectRef 的逻辑存储角色。
 - 作为可靠性 owner 定义幂等键、WorkerLease/Heartbeat/Lifecycle、ProviderLease heartbeat、FencingToken、CAS、DispatchDisposition、CapabilityInvocationOutcome、PlatformTechnicalOperationOutcome、ReconciliationRecord、ProviderStateMigration Profile/Request/Decision/Result 和孤儿资源回收。
 - InvocationAttempt、OutboxPublishAttempt、PlatformTechnicalOperationOccurrence 分别具有 `not_dispatched`、`confirmed_dispatched`、`possibly_dispatched` 的追加式派发知识；Capability/Platform Outcome 覆盖 pending/succeeded/failed/cancelled/unknown。未决副作用只经 ReconciliationRecord 支撑唯一后继，不无条件重放。
+- 为 BP02 选定的 callback、poll 与 reconciliation completion semantics 定义可靠性、幂等与持久化顺序：覆盖 callback authentication/correlation 的可靠记录、重复/迟到 callback、cancel 后结果、Binding revoke 后结果、callback 在 local pending 持久化前到达、poll 重叠/丢失、unknown/possibly_dispatched，以及唯一权威后继如何收敛。迟到结果不得恢复已撤销资格或覆盖终态。
 - Provider migration 锁定源/目标 Binding、状态格式、转换 Digest、授权、验证、回滚与 unknown 对账。只有唯一最新、已对账且 `succeeded` 的 Result 携带目标 ProviderCheckpointRef/状态 Digest；failed/unknown 不携带可恢复目标状态。
 - BP01/BP04 ADR 决定迁移/恢复成功 producer、A 的 expected state，以及 MigrationResult、RecoveryResumeDecision、ExecutionStatusTransitionDecision、RecoveryCheckpoint 的原子/跨事务关系；不得由项目术语、Audit 或投影补足。
 - 消费 TechnicalUsageAdjustmentDecision 与 BudgetLedgerAdjustmentDecision，以 ADR 分别决定 allowed 路径 producer、A 执行者、Decision/Entry/账本水位事务边界、幂等和失败对账。denied 不写 Entry/水位；B/C 消费 BP01 accepted ADR。
@@ -28,35 +29,50 @@
 - 定义 Availability、RTO、RPO、排队/恢复时延、资源回收的可执行口径及候选目标。ReliabilityProfile 只评价故障模型、状态/副作用收敛、恢复、Fencing、资源回收和运维；模型质量、Artifact 场景正确性和产品成本由 BP05 Evaluation 分层。
 - 对 PostgreSQL、Temporal、Object Storage、Redis、OpenTelemetry 等候选形成采用/拒绝/推迟 ADR，含需求、替代、许可证、供应链、升级、并存与回滚，不锁定 Application 版本。
 
+### Future TF00 高风险假设输入
+
+- T1 transaction + outbox：验证权威状态与 Outbox 的原子边界、发布响应丢失、重复发布、Inbox 幂等及崩溃窗口；失败条件包括必须依赖可变 Outbox 状态、无法确定收敛或必须重复外部副作用。
+- T2 durable wait/timer/resume/cancel/crash/migration：验证长等待、定时、恢复、取消、进程崩溃和版本迁移；private workflow history 只能是实现细节，不能成为 Veronica authority。失败条件包括无法导出/验证平台事实水位或恢复必须服从私有 history 才能成立。
+- T3 streaming lifecycle：验证 disconnect、user stop、provider/backend cancel、late usage 与 resume 的统一结果/用量收敛。失败条件包括取消边界不可证明、晚到用量无法归属或 resume 会重复副作用。
+- T4 unknown side effect：验证 possibly_dispatched/unknown 的观测、等待、reconciliation 与唯一后继，禁止以盲重试假装收敛。
+- T5 provider replaceability：以两个 materially different provider implementations 对同一 minimal contract 验证私有对象隔离、语义差异与替换成本；只换配置、模型名或 Endpoint 不成立。
+- T6 sandbox lifecycle：验证 lease、fencing、filesystem、network、credential、destroy、reconnect 与 crash recovery；失败条件包括旧 Token 仍可操作、销毁/清理不可证明或重连绕过授权。
+- BP04 只形成上述假设、比较标准、失败/否决条件和候选技术 ADR，供 BP04 accepted 后另行索引的 future TF00 执行；不在本切片部署、构建 Harness、运行 spike 或锁定版本。TF00 报告是 BP05 的 non-authoritative feasibility input，不反向拥有可靠性或架构事实。
+
 ## Non-goals
 
 - 不部署数据库、Workflow Engine、队列、Cache、Object Storage 或监控，不承诺生产 SLO、多区域容灾或固定容量。
-- 不重复定义 BP01 RecoveryCheckpoint、BP02 Lease/resource lifecycle 或 BP03 usage ledger，不创建 Contract、Application 或故障 Harness。
+- 不重复定义 BP01 RecoveryCheckpoint、BP02 Lease/resource/completion lifecycle 或 BP03 usage ledger，不创建 Contract、Application、TF00、spike 或故障 Harness，不锁定候选技术版本或最终选型。
 
 ## 所有权边界
 
 - 状态与记录：本计划、`plans/README.md`、`STATUS.md`。
 - Blueprint：`spec/blueprint/05_CONTROL_PLANE_RELIABILITY_AND_OPERABILITY.md`、`spec/blueprint/README.md`、`spec/blueprint/DECISIONS.md`。
+- T1-T6 假设、比较标准、失败/否决条件和候选技术 ADR 只写入上述 Blueprint 路径；future TF00 执行资产与报告属于未来另行索引计划，本切片不创建或修改。
 - 其他路径只读；不创建 `START_HERE.md`。
 
 ## 验证与证据
 
 - 三类派发主体的 Disposition/Outcome 组合矩阵明确非法/终态/可重试/唯一对账后继，并覆盖响应丢失、重复事件、进程重启和旧 FencingToken。
+- Callback/Poll/Reconciliation Fixture 覆盖 authentication/correlation、重复/迟到、cancel/revoke 后结果、pending 持久化前到达、poll 重叠/丢失、unknown/possibly_dispatched 和唯一权威后继；任何结果都不能恢复资格或覆盖终态。
 - Migration Fixture 覆盖 source/target/Lease/Fencing/scope/Binding 绑定、succeeded/failed/unknown 字段、重复/unknown 对账、恢复前再次崩溃，以及与 BP01 的 producer/事务 ADR。
 - Outbox Entry 与权威事实同事务追加且无可变发布状态；Attempt/Receipt/Disposition 处理相同/不同 Digest、互斥确认和旧 Token。Inbox applied 与权威状态及新 Outbox 同事务，reserved 崩溃经唯一后继收敛。
 - Worker/Provider Lease 与 Runtime resource 的首次 planned identity、expected-absent/current、A/B/C、授权、generation/Fencing、失效、排空/清理和 Observation 非权威 Fixture 完整。
 - Capacity Fixture 覆盖多桶并发超额、denied 后水位、重复 attach、expire 后使用、终态释放和 ReconciliationRecord 不直接改状态；策略维度与 scope 谱系明确。
 - reliability evidence 记录权威存储图、失败/恢复矩阵、producer/事务 ADR、容量/公平性、候选技术 Decision、测量口径、accepted cumulative identities/Digests、验证、独立可靠性审查、偏差和风险。
+- T1-T6 每项形成可由 future TF00 执行的假设、受限环境、比较方法、预期观测、失败/否决条件、停止与清理要求及候选技术 ADR；它们是可行性输入，不是 GateDefinition、实现计划、依赖锁或成熟度证据。
 
 ## 停止条件
 
 - 上游未 accepted/漂移，或终态、事件顺序、派发结果、Checkpoint、资源所有权、usage/budget entry 存在双重权威。
 - pending/unknown/possibly_dispatched、Outbox 响应丢失或 Inbox reserved 只能通过直接重放副作用解决。
+- callback/poll/reconciliation 无法在重复、迟到、cancel/revoke 后结果、pending 前到达或 unknown 窗口下形成唯一权威后继，或需要恢复已撤销资格才能收敛。
 - migration/recovery/adjustment producer、A 或事务边界无法由 ADR/Fixture 决定；failed/unknown 携带可恢复状态；Ref/Lease/Fencing/scope/Binding 可错配。
 - Cache/Workflow/Provider 私有对象、Observation/Receipt/ReconciliationRecord 或可观测性数据必须成为状态写入权威。
 - Outbox/Inbox 无法在重复、不同 Digest、旧 Token 和崩溃窗口确定收敛；Lease/resource 能绕过授权、generation/CAS 或清理链。
 - Capacity 无法唯一 reserve/attach/release、与 scope/Binding 维度冲突，或替代 Budget/授权/Lease/Fencing。
 - ReliabilityProfile 必须混入模型/任务质量或场景成本，候选目标不可测量，或必须创建实现/超出所有权边界。
+- T1-T6 任一缺少可执行比较标准、失败/否决条件或受限清理边界，候选技术 ADR 必须靠未运行实现事实成立，或 BP04 必须直接执行 TF00/锁定版本才能 accepted。
 
 ## Rollback
 
@@ -67,3 +83,4 @@
 - 候选基础设施的真实故障语义仍需 Contract 与集成 Harness 验证。
 - RPO/RTO/成本目标可能在实现实验后调整；多区域、跨云和大规模调度属于后继 DeploymentProfile。
 - migration/recovery 与 usage/budget adjustment 的 producer/事务边界仍待 ADR 和故障注入证明。
+- T1-T6 尚未由 future TF00 验证；真实基础设施限制可能否决候选 Blueprint，且成功的 feasibility 结果也不能替代 Contract、Gate、Reliability 或 Security 验收。

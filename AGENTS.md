@@ -8,11 +8,13 @@
 
 ## Repository ProjectControl 权威域
 
-`AGENTS.md` 是独立于 Veronica Blueprint、Contract 和 Application 的仓库协作规则。仓库所有者负责授权本地提交与外部操作；Git 是 Repository history 与 provenance 的权威。tracked 项目文档不复制可由 Git 重建的提交链、Parent、候选/closeout、任务身份、命令流水或历史状态。
+`AGENTS.md` 是独立于 Veronica Blueprint、Contract 和 Application 的仓库协作规则。仓库所有者负责授权本地提交与外部操作；Git 只作为 Repository project-management、history 与 provenance 工具，不是 Veronica 项目含义、架构或内容权威。tracked 项目文档不复制可由 Git 重建的提交链、Parent、候选/closeout、任务身份、命令流水或历史状态。
+
+当前 tracked 内容必须自包含：移除 `.git` 和 Git object database 后，读者仍能理解并继续当前项目含义、架构输入、当前状态、开放风险和后继计划。Git history/provenance 的丢失只影响历史追溯、差异定位与回滚便利性，不得使任何唯一的当前项目含义、权威输入、状态或计划随之丢失。
 
 Repository ProjectControl 只管理当前计划、修改范围、验证结果、审查结论和当前状态，不定义 Veronica 领域事实。仓库不要求专用校验脚本、全量内容 Manifest、ProjectControl Gate/Evidence Schema 或多段控制 Revision。标准 Git 检查、变更相关测试和按风险审查是默认验证方式；这些记录不能转换为 Blueprint 冻结、Contract 通过、平台 Gate/Evidence 或生产成熟度。
 
-精确 Commit 只在执行中的 writer/reviewer 任务、Git 命令和必要的漂移、回滚、审查争议或事故调查中临时使用，不回填长期指导文档。开始实际修改时，writer 从未漂移的当前 HEAD 临时锁定 execution baseline 于可见任务上下文；独立 reviewer 仍接收精确 candidate Commit。
+精确 Commit 只在执行中的 writer/reviewer 任务、标准 Git 检查和必要的漂移、回滚、审查争议或事故调查中临时用于 Repository project management，不回填长期指导文档或成为内容输入。开始实际修改时，writer 从未漂移的当前 HEAD 临时锁定 execution baseline 于可见任务上下文；独立 reviewer 仍接收精确 candidate Commit。
 
 ## 必读顺序
 

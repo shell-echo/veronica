@@ -2,11 +2,11 @@
 
 ## 状态
 
-`ready`。适用输入、范围、所有权和验证已确认可派发，但 Blueprint 尚未开始。只有仓库所有者未来另行明确派发并发生 `ready -> in_progress` 时，writer 才从当时未漂移的 HEAD 临时锁定 execution baseline 于可见任务上下文。
+`planned`。VCS-neutral GateSubject、Contract Stability Surface/Tier 与 Technology Feasibility Track 责任已经补入计划，readiness 因 replanning 撤回；这不是 blocked finding。等待本次计划维护的独立审查和仓库所有者后续重新确认，Blueprint 尚未开始。只有未来重新确认为 `ready`、仓库所有者另行明确派发并发生 `ready -> in_progress` 时，writer 才从当时未漂移的 HEAD 临时锁定 execution baseline 于可见任务上下文。
 
 ## 目标
 
-建立 Veronica 自有的术语、事实所有权、稳定内核候选与 Git-independent Blueprint identity，为后继 Blueprint 切片提供唯一、可验收的架构起点。
+建立 Veronica 自有的候选概念审计、事实所有权、Contract stability surface、稳定内核候选、VCS-neutral Blueprint/GateSubject identity 与 Technology Feasibility Track 边界，为后继 Blueprint 切片提供唯一、可验收的架构起点。
 
 ## 适用权威输入
 
@@ -20,9 +20,10 @@
 ### 项目权威与稳定事实
 
 - 创建 `spec/blueprint/` 阅读入口、架构基线、稳定事实所有权和决策记录；定义 Business Application、Veronica、Provider 与逻辑基础设施的控制边界。
-- 固定项目级命名及 ClientApplicationServicePrincipal、FactVersionRef、PlannedTargetRef、ExecutionIntent/Grant Snapshot、CapabilityScopeRef、WorkOrder、WorkflowRun、AgentRun、CapabilityInvocation 与 InvocationAttempt 等最低边界；四类 CapabilityScopeRef 使用互斥谱系字段，既有事实版本与 expected-absent planned target 使用互斥信封。
+- 审计项目级命名及 ClientApplicationServicePrincipal、FactVersionRef、PlannedTargetRef、ExecutionIntent/Grant Snapshot、CapabilityScopeRef、WorkOrder、WorkflowRun、AgentRun、CapabilityInvocation 与 InvocationAttempt 等候选概念，逐项决定 retain、merge、demote、rename 或 remove 并记录依据；不得预先赋予 WorkflowRun 或其他候选稳定 Kernel 身份。
 - 对每个核心事实建立逻辑上下文与权威矩阵：唯一写入者、读模型/投影、原子事务成员、禁止跨越的写边界，以及同步事务、Outbox/Inbox、Saga/补偿或显式对账等跨上下文一致性与失败收敛方式。
 - 区分 Authoritative State、Audit、Recording、Telemetry 的权威性、来源、追加/可变规则、可重建性、保留/删除和消费限制；后三者不得覆盖当前状态。
+- 规范概念不等于一个代码 type/struct、不等于一张表，也不等于一个 API、Schema 或 service。语义边界保持强类型；只有在不丢失 authority、validation、compatibility 与 migration 边界时，实现和 Contract primitive 才可复用。
 
 ### Identity、scope 与 eligibility 基础责任
 
@@ -39,6 +40,12 @@
 - 根 `AGENTS.md` 全程只读；若其含有应由 Blueprint/Contract 决定的领域断言或与 candidate 冲突，BP00 停止并转交独立 Repository maintenance slice。
 - 固定 Kernel v1 WitnessScenarioRevision 的高层输入、输出和阶段边界，不展开 BP01/BP02 细节。
 
+### Contract Stability Surface/Tier
+
+- 形成 Contract Stability Surface/Tier ADR，至少评估 public application、public extension、internal cross-component、persistent internal schema、experimental 与 adapter-private 等候选 surface；本计划不预判任何现有术语属于哪一层。
+- 对每个最终保留的 surface 明确 consumer、authority owner、compatibility/migration commitment、versioning、promotion、demotion 与 removal 规则；同名概念不能借实现复用跨越不同承诺。
+- 将稳定性层级与 Kernel Admission、Capability Port/Profile 分类和成熟度分离；任一层级都不因出现在项目级文档、代码类型、数据库或 Schema 中自动获得公共兼容承诺。
+
 ### Blueprint 与 ADR identity
 
 - 首次形成 BlueprintRevision 与 ADR Decision Revision 前，决定精确成员集合、稳定仓库相对路径排序、编码与换行、规范化、Digest 算法、Revision identity 生成/绑定、自引用规避、ADR 独立 identity/Digest、ADR 是否属于 BlueprintRevision 成员及单向绑定规则，并提供可重复命令或 Fixture。机器可读 Manifest 是可选方案。
@@ -47,14 +54,24 @@
 - Fixture 必须证明：同一输入至少两次计算一致；任一 canonical member 改变后与原声明 mismatch；明确合成非成员文件的添加、删除、修改均不改变 Digest。交付白名单和该合成文件都不得预判真实成员关系。
 - 核心一致性检查只证明 recomputed Digest 与同包声明一致，不证明 authenticity、official acceptance、Release Authority 或供应链信任。未来包外 trusted expected Digest 的签名/Attestation 验证必须与核心检查分离，其必要性、owner、Schema、消费阶段和 build metadata 由后继权威决定。
 - BlueprintRevision 成员文本与 ADR Decision Revision 规范文本使用英文。翻译与本地化延期到独立计划，不属于 BP00 acceptance。
-- Git Commit 只作为 Repository provenance，不作为架构 identity、canonical Digest、成员或 verifier 输入。
+- 所有 GateSubject 必须 VCS-neutral 且 self-contained，消费 subject-owned Revision identity 与适用 canonical/content/artifact/package Digest。Git Commit、branch、tag、仓库路径或工作树位置只可作为独立、可选、非权威 provenance/location metadata，不得成为 subject identity、canonical Digest、必填验证输入或 applicability 判断。
+- `GateSubjectRef` 的最终判别联合、分支和字段由未来 accepted Blueprint 与 Contract 决定；本计划维护不预造该联合，也不以 Repository artifact 类别恢复 Git 必填语义。
+- Git Commit 只作为 Repository project-management provenance，不作为架构 identity、canonical Digest、成员、verifier 输入或内容消费类型。
+
+### Technology Feasibility Track
+
+- 定义 Technology Feasibility Track 在 Blueprint Candidate 内的架构位置：BP04 accepted 后，未来另行索引的 TF00 验证高风险技术假设，BP05 只消费其报告；TF00 不创建或拥有 Blueprint/Contract 事实，也不产生 Gate/Evidence、Application、选型锁或成熟度。
+- BP04 负责形成明确假设、比较标准、失败/否决条件和候选技术 ADR；future TF00 只按另行索引计划执行可逆、受限的 feasibility work 并报告结果；BP05 负责判断报告是否覆盖适用假设，以及否决结果是否已由精确上游 owner 形成新的 Blueprint/ADR Revision。
+- TF00 可以证明候选架构在列明条件下不可实现并否决候选，但不能用实现结果反向定义架构。缺失适用结果、关键假设未验证，或结果已否决上游而精确 owner 未修订时，BP05 必须停止且不得进入 CT00。
 
 ## Non-goals
 
 - 不设计 BP01 的执行/Context/Workspace/Recovery、多 Agent 细节，BP02 的 Provider/Module/Port，或 BP03-BP05 的安全、可靠性、Evaluation、Witness 和 Freeze 细节。
 - 不创建 Contract、Application、Module、运行时代码或翻译资产，不锁定 PostgreSQL、Temporal、Redis 或 Agent 框架。
 - 不把候选逻辑上下文、Kernel Admission 分类、Tenant lineage、identity 算法或项目级文档现状写成已接受事实。
-- 不强制特定建模流派、机器 Manifest、content-addressed identity、真实文件成员关系或包外信任方案。
+- 不预先决定现有术语的 Kernel 或 Contract Stability Surface/Tier 归属，不把规范概念机械映射为独立 type/struct/table/API/Schema/service。
+- 不强制特定建模流派、机器 Manifest、content-addressed identity、真实文件成员关系、最终 GateSubjectRef 字段联合或包外信任方案。
+- 不执行或创建 TF00、spike、Harness、源码、脚本、依赖锁、部署或技术选型；可行性工作必须等待 BP04 accepted 后的独立索引计划。
 
 ## 所有权边界
 
@@ -62,14 +79,19 @@
 - Blueprint：`spec/blueprint/AGENTS.md`、`spec/blueprint/README.md`、`spec/blueprint/00_ARCHITECTURE_BASELINE.md`、`spec/blueprint/01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md`、`spec/blueprint/DECISIONS.md`。
 - 收缩性同步：仅在 canonical candidate 已先形成对应权威内容后修改根 `README.md`、`docs/ROADMAP.md`、`docs/TERMINOLOGY.md`。
 - 根 `AGENTS.md`、`docs/README.md`、`docs/REFERENCES.md`、其他计划、`spec/contract/`、Application 实现路径和 `modules/` 只读。不创建 `START_HERE.md`。
+- Technology Feasibility Track 的架构位置、责任接口和停止语义属于 BP00 Blueprint；具体 T1-T6 假设属于 BP04，future TF00 的执行资产与报告属于未来另行索引计划，BP00 不写入或预造。
 
 ## 验证与证据
 
 - 事实/上下文矩阵证明每个事实只有一个写入权威、明确事务成员与跨边界失败收敛；状态/Audit/Recording/Telemetry 四层不可替代。
 - Kernel Admission Matrix、Tenant lineage ADR、OperationActorRef 权威矩阵和项目级文档逐节 authority audit 均有选择理由、负向 Fixture、删减结果与独立架构审查。
 - identity space 矩阵含纳入依据和普通 instance 反例；ScopeRef/ActorRef 无授权负向 Fixture、三 eligibility checkpoint/无 UI Fixture、applicability 未知/缺失 Fixture 全部 fail closed。
+- 候选概念审计逐项具有 retain/merge/demote/rename/remove 结果与依据，不预设 WorkflowRun 或其他术语的 Kernel 身份；每个规范概念与实现/Contract primitive 的复用关系证明未丢失 authority、validation、compatibility 或 migration 边界。
+- Contract Stability Surface/Tier ADR 至少比较六类候选 surface，并逐项记录 consumer、compatibility/migration commitment、versioning、promotion/demotion/removal；任何现有术语的归属均由证据决定。
 - canonical evidence 记录成员声明、规范化/算法/identity 规则、自引用检查、两次稳定计算、成员变化 mismatch、合成非成员三种不变操作，以及完全无 Git object database 的可执行导出验证。
+- GateSubject evidence 在完全无 `.git` 的导出中仅凭 subject-owned identity 与适用 Digest 完成 identity、validation 和 applicability 检查；添加、删除或改变可选 Git provenance/location metadata 不改变 canonical Digest 或适用性。
 - Digest 证据明确同包声明不构成信任；任何包外真实性/发布信任步骤单独记录并只在后继权威明确选择后执行。
+- Technology Feasibility Track ADR 明确 BP04、future TF00、BP05 的单向责任、非权威/可否决边界、缺失或否决结果的停止语义，以及不得反向定义 Blueprint、替代 Gate/Evidence 或形成成熟度的负向检查。
 - 记录实际路径、变更相关验证、BlueprintRevision/ADR identities 与 Digests、偏差、剩余风险和独立架构审查；Repository review 不成为 Blueprint freeze 或平台 Gate。
 
 ## 停止条件
@@ -77,8 +99,10 @@
 - 仓库所有者未另行明确派发、适用输入漂移或必要审查存在未关闭 finding。
 - 正式术语、事实所有权、Business/Platform/Provider 边界、逻辑上下文/事务/一致性或状态分层不能唯一解释。
 - identity、ScopeRef/ActorRef、eligibility 或 applicability 必须通过默认允许、所有 ID 公共化、Provider 自报或项目级文档补写才能成立。
-- Kernel Admission 无法产生删减结果，Tenant lineage 必须由根文档预判，或根文档/根规则必须继续承担 Blueprint/Contract 语义。
-- canonical members、identity/Digest、自引用、无 Git 导出、正负 Fixture或同包声明的信任边界任一无法闭合。
+- Kernel Admission 或候选概念审计无法产生 retain/merge/demote/rename/remove 结果，Tenant lineage 或 Stability Surface/Tier 必须由根文档预判，或根文档/根规则必须继续承担 Blueprint/Contract 语义。
+- canonical members、identity/Digest、自引用、无 Git 导出、VCS-neutral GateSubject、正负 Fixture 或同包声明的信任边界任一无法闭合。
+- Stability Surface/Tier 无法为 consumer、compatibility/migration、versioning、promotion/demotion/removal 建立单一责任，或规范概念必须机械等同于代码/存储/API 单元才能成立。
+- Technology Feasibility Track 无法保持 BP04 假设 -> future TF00 非权威报告 -> BP05 消费的单向关系，或 TF00 必须拥有架构事实、形成 Gate/成熟度、锁定选型或反向修补 Blueprint 才能成立。
 - 必须创建 Contract/Application/Module/翻译、修改根 `AGENTS.md` 或超出所有权边界才能交付。
 
 ## Rollback
@@ -90,4 +114,6 @@
 - 后继执行、安全和可靠性设计可能暴露需修订的稳定事实边界。
 - 技术基础尚未完成版本、许可证、安全、供应链、升级和替代评估。
 - canonical members、算法、identity、Fixture、包外信任方案、Kernel Admission 结果和 Tenant lineage 均尚未决定或验证。
+- GateSubjectRef 最终联合、Contract Stability Surface/Tier 结果和规范概念到实现 primitive 的复用策略均尚未决定。
+- future TF00 尚未索引或执行；候选技术的可行性、成本、失败模式与否决结果未知，且其报告即使成功也不能证明架构、Contract 或成熟度。
 - 项目级文档仍含候选领域陈述；在 canonical authority 形成前只能作为待审计输入。

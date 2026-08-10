@@ -4,7 +4,7 @@
 
 项目文档导航和职责见 [文档索引](../docs/README.md)。未来 Blueprint 与机器 Contract 的 canonical 根路径分别为 `spec/blueprint/` 与 `spec/contract/`。Application 是独立阶段和实现交付概念，仓库根作为未来实现 workspace，不绑定固定 `application/` 目录。
 
-一次性 Repository ProjectControl 上下文精简迁移已完成独立只读审查和 Repository 状态收口。BP00 现为 `ready`，BP01-BP05 保持 `planned`；这不是 Blueprint、Contract、Gate/Evidence 或成熟度结论。
+BP00-BP05 当前均为 `planned`。BP00 因 VCS-neutral GateSubject 与计划责任补齐而撤回 readiness 进入 replanning，等待本次维护的独立审查及仓库所有者后续重新确认；这不是 blocked finding，也不是 Blueprint、Contract、Gate/Evidence 或成熟度结论。Blueprint、Contract、Application 和 Module 均未开始。
 
 ## 状态规则
 
@@ -29,7 +29,7 @@ Scope、Non-goals、输入、验证或停止条件实质变化时必须停止并
 4. 形成 candidate 后核对 Parent、提交路径、累计路径和 `git show --check`。高风险或跨边界切片由未参与修改者审查精确 candidate Commit；低风险维护按计划记录自检。
 5. 验证失败、输入漂移、无法归因变更、第二 writer、权威缺口或未关闭审查 finding 会停止后继写入。修复或回滚使用新的显式 Commit，不重写历史。
 
-Git 只提供 Repository history/provenance。Blueprint 与 ADR 的下游消费依赖其自身 accepted Revision identity 与 canonical Digest；Contract、Application、Module 和平台 Gate 继续消费各自权威定义的身份和证据。Git Commit 不作为架构 identity、canonical Digest 或内容输入。
+Git 只用于 Repository project management、history/provenance，且不作为内容输入。移除 `.git` 后，当前 tracked 内容仍必须自包含地表达项目含义、架构输入、当前状态、开放风险与后继计划。Blueprint 与 ADR 的下游消费依赖其自身 accepted Revision identity 与 canonical Digest；Contract、Application、Module 和平台 Gate 继续消费各自权威定义的 VCS-neutral 身份、Digest 与证据。Git Commit 不作为 subject identity、canonical Digest、必填验证输入或适用性判断。
 
 ## Blueprint 切片
 
@@ -37,12 +37,12 @@ BP00-BP05 依次形成 Blueprint Candidate。规范 BlueprintRevision 成员文�
 
 | ID | 状态 | 唯一交付责任 | 计划 | 上游语义依赖 |
 |---|---|---|---|---|
-| `BP00` | `ready` | 项目权威、稳定事实、Kernel admission 与 canonical identity/Digest | [项目权威与稳定内核基线](BP00_MINIMUM_ARCHITECTURE_BASELINE.md) | 输入、范围、所有权和验证已确认可派发；等待仓库所有者另行明确派发 |
+| `BP00` | `planned` | 项目权威、候选概念审计、Contract stability surface、Kernel admission、VCS-neutral identity/Digest 与 Technology Feasibility Track 边界 | [项目权威与稳定内核基线](BP00_MINIMUM_ARCHITECTURE_BASELINE.md) | 等待本次计划维护的独立审查和仓库所有者后续重新确认 readiness；Blueprint 未开始 |
 | `BP01` | `planned` | Agent 执行、Context、Workspace 与多 Agent | [Agent 执行与多 Agent](BP01_AGENT_EXECUTION_CONTEXT_AND_MULTI_AGENT.md) | BP00=`accepted`；accepted BP00 BlueprintRevision 与适用 ADR identities/Digests |
 | `BP02` | `planned` | Extension、Provider、Module、Model 与 Artifact 生命周期 | [扩展与 Provider 模型](BP02_EXTENSION_PROVIDER_MODULE_AND_MODEL.md) | BP01=`accepted`；accepted 累计 BlueprintRevision 与适用 ADR identities/Digests |
 | `BP03` | `planned` | Business、安全、多租户、Credential、用量与数据治理 | [安全与数据治理](BP03_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md) | BP02=`accepted`；accepted 累计 BlueprintRevision 与适用 ADR identities/Digests |
 | `BP04` | `planned` | Control Plane、可靠性、恢复、容量与运维 | [可靠性与运维](BP04_CONTROL_PLANE_RELIABILITY_AND_OPERABILITY.md) | BP03=`accepted`；accepted 累计 BlueprintRevision 与适用 ADR identities/Digests |
-| `BP05` | `planned` | 六层 Witness、Kernel Freeze 输入与后继 Evaluation | [见证与冻结验收](BP05_KERNEL_WITNESS_EVALUATION_AND_FREEZE.md) | BP04=`accepted`；accepted 累计 BlueprintRevision 与适用 ADR identities/Digests |
+| `BP05` | `planned` | 六层 Witness、Kernel Freeze 输入与后继 Evaluation | [见证与冻结验收](BP05_KERNEL_WITNESS_EVALUATION_AND_FREEZE.md) | BP04=`accepted`；future TF00 适用报告完整；accepted 累计 BlueprintRevision 与适用 ADR identities/Digests |
 
 后继切片不得重写已 accepted 上游事实；共享接口只消费上游身份、输出和明确待决点。发现责任冲突时停止，由当前计划记录 conflict 和唯一修订 owner，不由后继阶段猜测。
 
@@ -51,7 +51,9 @@ BP00-BP05 依次形成 Blueprint Candidate。规范 BlueprintRevision 成员文�
 以下只表达实施依赖，不是当前可派发任务，也不规定平台 Gate 的正式状态机：
 
 ```text
-BP00 -> BP01 -> BP02 -> BP03 -> BP04 -> BP05
+BP00 -> BP01 -> BP02 -> BP03 -> BP04
+  -> future TF00  non-authoritative technology feasibility
+  -> BP05
   -> CT00  identity、conversation/workspace、admission、agent tree、control、event/evidence foundation
   -> CT01  capability/extension、provider/module package/config、offering 与 artifact foundation
   -> CT02  operational lifecycle、resolution/invocation、context/recovery、budget/usage/recording
@@ -65,4 +67,4 @@ BP00 -> BP01 -> BP02 -> BP03 -> BP04 -> BP05
   -> production readiness -> production approval
 ```
 
-CT00-CT03 只能把 accepted Blueprint 授权的语义变成机器可执行 Contract，不得补写 Blueprint。AL00 只锁定 Application 输入；AP00 才决定语言原生源码目录和实现拓扑。Extension 的受限测试、兼容资格与正式 Module 运行治理不可互相替代。场景/产品 Evaluation 不属于 Kernel Freeze 的统一前置，其精确后继消费点由 BP05 ADR 决定。生产运行仍需要适用 Module、环境、运行资格、Production Readiness 和独立批准全部闭合。
+future TF00 不是当前索引中的可派发任务；未来任何写入前仍须另行索引包含完整字段的计划。它只在 BP04 accepted 后执行 BP04 形成的高风险假设验证，为 BP05 提供可否决候选的非权威 feasibility evidence；它不是平台 Gate/Evidence、Application、成熟度、选型锁或架构事实 owner。CT00-CT03 只能把 accepted Blueprint 授权的语义变成机器可执行 Contract，不得补写 Blueprint。AL00 只锁定 Application 输入；AP00 才决定语言原生源码目录和实现拓扑。Extension 的受限测试、兼容资格与正式 Module 运行治理不可互相替代。场景/产品 Evaluation 不属于 Kernel Freeze 的统一前置，其精确后继消费点由 BP05 ADR 决定。生产运行仍需要适用 Module、环境、运行资格、Production Readiness 和独立批准全部闭合。

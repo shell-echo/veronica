@@ -2,7 +2,7 @@
 
 本文固定项目级命名规则与最低防冲突语义边界，用于指导 Blueprint 和切片计划。当前尚未形成 BlueprintRevision；下文已有的事实所有权、字段矩阵、状态转换、sequence、CAS 和生命周期细节只能作为待 BP00-BP05 审核的候选约束与问题清单，不能直接成为 Blueprint 已接受事实或 Contract authority。Blueprint 负责形成并通过 Architecture Decision Record 解释领域不变量与生命周期，Contract 只把精确 BlueprintRevision 授权的语义变成机器可执行定义；本文不替代二者。正式术语发生变化时，必须由适用 ADR Decision Revision 记录原因、影响范围和兼容策略，并同步所有引用。
 
-Repository Git Commit、BlueprintRevision identity + canonical Digest、ADR Decision Revision + canonical Digest 是三种不可互换的消费类型。Git Commit 只锚定仓库历史；BlueprintRevision 表达精确架构成员集合的不可变身份；ADR Decision Revision 表达单项架构决定的独立不可变身份。BP00 在首次形成后二者前，必须定义可重复执行的 canonical 规则，至少固定成员集合、稳定仓库相对路径排序、编码与换行、规范化、Digest 算法、identity 生成与绑定、自引用规避、ADR 是否属于 BlueprintRevision 成员的明确规则，以及重复计算命令或 Fixture。机器可读 Manifest 可以由 Blueprint 选择，但不是计划阶段强制方案；上述规则形成前不得用 Git Commit、手工摘要或彼此身份代替任一 canonical Digest。
+BlueprintRevision identity + canonical Digest 与 ADR Decision Revision + canonical Digest 是两种不可互换的 Veronica 内容消费类型。Git Commit 只用于 Repository project management 与可选 history/provenance，不是 Veronica 内容消费类型、架构 identity、canonical Digest 或必填输入。BP00 在首次形成前二者前，必须定义可重复执行的 canonical 规则，至少固定成员集合、稳定仓库相对路径排序、编码与换行、规范化、Digest 算法、identity 生成与绑定、自引用规避、ADR 是否属于 BlueprintRevision 成员的明确规则，以及重复计算命令或 Fixture。机器可读 Manifest 可以由 Blueprint 选择，但不是计划阶段强制方案；上述规则形成前不得用 Git Commit、手工摘要或彼此身份代替任一 canonical Digest。
 
 ## 命名规则
 
@@ -410,7 +410,7 @@ BP02 Blueprint 必须为五类 CapabilityPort 的每项操作定义路由：形�
 | `ProductionReadinessProfile` | 绑定 KernelBaselineRevision、指向精确 Application Revision 的 GateSubjectRef、ModuleAdmissionDecisionSet、ProductionEnvironmentRevision、DeploymentProfile、DeploymentProfileQualificationGate 的 passed GateResult、有效 EvidenceBundle 与 EvidenceManifest，以及 ProviderBindingRevisionSet、ProviderConfigurationRevisionSet、FormalProviderActivationSetRevision、PolicyBindingSetRevision、CredentialAndKeyVersionSet、容量与 SLO、备份恢复、回滚、监控告警和运维责任的环境级验收输入；每个生产 `(ProviderBindingRevision, CapabilityPortProfileRef)` 必须闭合追溯到 ModuleAdmissionDecisionSet 中针对该 Binding 所属 ModulePackageRevision、绑定包含同一 Pair 的 ProviderBindingProfilePairSetRevision 与 ProviderConformanceCoverageSetRevision 的正式决定，并在 FormalProviderActivationSetRevision 中具有当前有效的 formal 运行资格链。依赖包 Provider 必须追溯其自身决定，不能复用主包决定、ModuleTestAdmissionDecision、CoverageSet 外 Pair 或测试作用域安装。ProductionApprovalDecision 形成前，该集合只能用于就绪验证，不能承载生产流量。 |
 | `ProductionReadinessGate` | 对锁定 ProductionReadinessProfile 执行环境级生产就绪验证，并拒绝任何无法同时闭合到 ProviderConformanceCoverageSetRevision、正式 ModuleAdmissionDecision 与 FormalProviderActivationSetRevision 当前有效运行资格链的 Binding/Profile Pair；测试 authority 记录、CoverageSet 外 Pair 或已漂移状态不得 passed。 |
 | `ProductionApprovalDecision` | 获授权主体在 ProductionReadinessGate 通过后，对精确 ProductionReadinessProfile 作出的带范围和有效期的不可变生产批准。 |
-| `GateSubjectRef` | Veronica Contract Gate 被验证主体的中性、不可变判别联合；全部分支的信封所有者固定为 `authority_domain=veronica_contract`，并绑定 `subject_kind` 与信封 Digest。platform fact 类别必须且只能携带 FactVersionRef，并省略 Commit、路径与 repository 内容 Digest；repository artifact 类别必须且只能直接携带 Commit、仓库相对路径与内容 Digest 标量，并省略 FactVersionRef，不导入 ProjectControl Schema。repository 来源只由 subject_kind 和这些标量表达，不得把 authority_domain 改为 `repository_project_control` 或据此导入 ProjectControl 类型。双填、漏填、kind/domain 与目标类别错配或 Digest 不一致均 fail closed。 |
+| `GateSubjectRef` | Veronica Contract Gate 被验证主体的 VCS-neutral、self-contained 中性不可变引用；每个 subject 消费其 subject-owned Revision identity 与适用 canonical/content/artifact/package Digest，并可在无 `.git` 或 Git object database 的导出中完成 identity、validation 与 applicability 判断。Git Commit、branch、tag、仓库路径或工作树位置只能作为独立、可选、非权威 provenance/location metadata，不参与 subject identity、canonical Digest、required validation 或 applicability。最终判别联合、分支和字段由 future accepted Blueprint 与 Contract 定义，本文不预造。 |
 | `EvidenceInputRef` | Gate 证据输入的中性、不可变类型化引用；绑定 `input_kind`、FactVersionRef 与来源证明，不导入目标对象 Schema。后继 Contract 切片只增加允许的目标解析规则，不能修改本引用结构；未知种类或 Digest 不匹配 fail closed。 |
 | `EvidenceInputRefSetRevision` | 对零到多个 EvidenceInputRef 形成的语义无序、不可变集合；按稳定 `(input_kind, FactVersionRef canonical key)` 排序并绑定成员与集合 Digest。 |
 | `ContractDependencyMatrix` | 对每个 Contract 切片导出的事实、Schema、引用目标与直接 import edge 形成的不可变矩阵；绑定切片 Revision、稳定排序成员、允许的更早切片集合、检测算法 Revision 与 Digest。任一 edge 指向后继切片、自环未被显式允许或事实具有多个 owner 时验证失败。 |
@@ -429,15 +429,7 @@ Profile 必须限定为 `ConformanceProfile`（包括其 `RuntimeCoordinationCon
 
 GateResult 的 `blocked` 与计划状态 `blocked` 不是同一事实：前者只说明一次 Gate 无法完成，后者说明实施切片命中停止条件。
 
-仓库协作只使用普通文档和 Git 概念，不建立 ProjectControl Schema：
-
-| 术语 | 最低语义 |
-|---|---|
-| `RepositoryChangePlan` | `plans/README.md` 中已索引的实施切片；包含适用权威输入、Scope、Non-goals、所有权边界、验证、停止条件、Rollback 和剩余风险。 |
-| `RepositoryValidationRecord` | 对执行时临时锁定的当前基线和变更范围执行的标准命令、相关测试、退出码与结果摘要；不能替代平台 GateResult。 |
-| `RepositoryChangeCommit` | 保存计划或交付的普通 Git Commit，只承担 Repository history/provenance，不是 Veronica 平台 Revision 或架构内容身份。 |
-
-计划状态 `accepted` 只表示仓库切片已提交、验证并关闭，不代表 Blueprint 冻结、Contract 通过、平台成熟或生产批准。Repository 计划和验证记录不得定义或替代平台 Revision、Gate、Evidence 或 Decision。
+仓库协作只由根 `AGENTS.md` 管理，不属于 Veronica domain 或 Contract，也不定义或替代平台 Revision、Gate、Evidence、Decision 或成熟度。
 
 `ModuleAdmissionDecision` 只能消费 ModuleAdmissionGate 的 passed GateResult、有效 EvidenceBundle 和 EvidenceManifest，并绑定精确 ModulePackageRevision、ContractRevision、ProviderConformanceCoverageSetRevision、Gate 验证的同一 ProviderBindingProfilePairSetRevision、兼容范围、DeploymentProfile 约束和准入条件，不绑定某个精确 DeploymentProfile，也不覆盖 PairSet 或 CoverageSet 外 Pair。ProductionReadinessProfile 必须验证 ModuleAdmissionDecisionSet 的全部约束均被其精确 DeploymentProfile 满足。`KernelFreezeDecision` 绑定 KernelFreezeGate 的 passed GateResult、有效 EvidenceBundle、EvidenceManifest 和一个 KernelBaselineRevision，使该基线正式冻结并激活其中列明的 PublicExtensionPort；GateResult 和 ExtensionPortQualificationDecision 本身都不产生兼容承诺。`ProductionApprovalDecision` 只能在 ProductionReadinessGate 产生 passed GateResult、有效 EvidenceBundle 和 EvidenceManifest 后，由获授权主体对指定 ProductionReadinessProfile 作出，并记录有效期。ExtensionPortQualificationDecision、ModuleAdmissionDecision、KernelFreezeDecision 与 ProductionApprovalDecision 不能互相推导。
 

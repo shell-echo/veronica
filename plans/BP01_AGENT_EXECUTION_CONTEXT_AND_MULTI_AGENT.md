@@ -22,15 +22,17 @@
 - 定义 root/child AgentRun、Spawn/Handoff Request/Decision、PlatformEvent 谱系、结果回传和排他责任。SpawnRequest 不引用未来 Grant；成功 SpawnDecision 原子产生 child、收缩 Grant 与初始状态。Handoff 的 child/successor 模式只允许 source 的直接 child，拒绝 self、ancestor、sibling、无关后代和跨分支目标。
 - 定义 WorkOrderCapabilityGrant -> AgentRunCapabilityGrant 收缩，以及 BudgetEnvelopeRevision、BudgetLedgerSourceRef、追加式 BudgetLedgerEntry 的树预算预留、消耗、归还、调整、超限、并发/深度、幂等和释放因果矩阵。
 - 定义 AgentRunSubtreeControlCommand、精确状态操作与 reduction-only 取消意图。两类请求均绑定 ControlAuthority、最终授权、同 Tenant/WorkOrder 谱系和幂等；精确操作遇状态漂移拒绝/重授权，取消只能单调收缩，并与 WorkOrderControlCommand、SystemSafetyInterventionDecision 形成唯一优先级。
-- 定义 ExecutionContextSourceRef/Revision、ConversationHistoryRevision、Prompt、可选 Memory、AgentStep、可选 AgentExecutionPlanRevision、Plan Transition/Binding 与 RecoveryCheckpoint 的平台/Runtime 权威边界。initialize/replan 分别使用 expected-absent/current generation；重规划不得扩权或覆盖计划历史。
+- 对 conversation context、WorkOrder execution context、Agent scratch/working memory、Principal long-term memory、Tenant-shared memory 等候选分类形成 ADR 与矩阵，逐项决定 authority、scope、provenance、consent、retention/deletion、retrieval authorization、cross-session reuse，以及 Kernel ContextSource、Capability、Experimental、Post-freeze 或 removed 等结果；不预判 Long-term Memory 必然进入或退出 Kernel。BP01 拥有 execution/context 语义，单向向 BP03 提供已决定的数据对象与访问动作，消费其数据治理谓词而不复制安全状态机。
+- 定义 ExecutionContextSourceRef/Revision、ConversationHistoryRevision、Prompt、AgentStep、可选 AgentExecutionPlanRevision、Plan Transition/Binding 与 RecoveryCheckpoint 的平台/Runtime 权威边界。initialize/replan 分别使用 expected-absent/current generation；重规划不得扩权或覆盖计划历史。
 - 定义 ModelInvocationSnapshot 或 ModelInputAttestation 与 ModelInvocationOutputSnapshot。输出 Snapshot 绑定精确 Attempt、响应/流 Digest、ContentPart/ArtifactRevision 和 complete/partial；succeeded 只引用 complete，failed/cancelled 仅在观察到部分输出时引用 partial，unknown 或无输出不伪造结果。
 - 定义 Workspace source cut、只读共享、WorkspaceFork、Merge Request/Decision/Policy 与冲突。只有 `merged` 写入 expected-current 后继 Revision；跨 ClientApplication/Tenant 永远拒绝，跨 Workspace 需要 Policy 明示。BP01 只产生 ArtifactRevision 来源和 ArtifactPromotionRequest，不定义 Artifact 核心状态机。
 - 作为 RecoveryCheckpoint/RecoveryResume 谱系约束 owner，绑定执行主体状态、Context/History、Plan/Step 水位、副作用水位、Workspace head、ProviderBindingRevision、ProviderCheckpointRef、原始状态来源 Lease/Fencing 与恢复后新 Lease/Fencing。非会话/无计划字段明确省略。
 - BP01 与 BP04 的 ADR/故障 Fixture 决定恢复成功路径 producer、A 的比较方式，以及 RecoveryResumeDecision、ExecutionStatusTransitionDecision、resume_anchor Checkpoint、ProviderStateMigrationResult 的原子或跨事务关系；同一 Checkpoint 只能有一个成功后继并覆盖继续前再次崩溃。BP01 只消费 BP04 的唯一最新、已对账且 succeeded MigrationResult，不复制迁移生命周期。
+- 明确 authority/responsibility topology 与 collaboration/dependency topology 不可混用。v1 AgentRun 树继续唯一承载 Grant、Budget、cancel、排他责任和结果归属；是否需要额外协作图必须由 ADR 与 consumer/use-case evidence 决定，可 defer 或 remove，且不要求 v1 实现。协作或依赖边不得隐式授予 authority、控制、预算、Workspace 写入或结果所有权。
 
 ## Non-goals
 
-- 不选择 Runtime 框架、Prompt 模板、Agent Loop、长期 Memory 实现、模型厂商 Schema、Module 安装、Sandbox 后端或互操作协议。
+- 不选择 Runtime 框架、Prompt 模板、Agent Loop、长期 Memory 实现、模型厂商 Schema、Module 安装、Sandbox 后端或互操作协议；不预判任一 Memory 候选的 Kernel 归属，也不要求实现协作图。
 - 不定义 BP02 的 Artifact/Provider/Module 核心生命周期、BP03 的安全谓词或 BP04 的状态迁移可靠性生命周期。
 - 不创建 Contract、Application 或 Module 实现。
 
@@ -45,6 +47,8 @@
 - 三类执行状态的 expected-absent/current、A/B/C、重复、并发拒绝/成功、Runtime observation 与唯一后继 Fixture 完整；Runtime 私有 Graph/Thread/Session 不进入平台事实。
 - 活跃输入、Spawn/Handoff、树 Grant/Budget、控制优先级和 reduction-only 取消均有授权、谱系、幂等、并发和负向 Fixture。
 - Context/History/Plan/Step、Workspace merge、ExecutionOriginRef/ResultRef 和 Model input/output Snapshot 全部绑定同一 ClientApplication/Tenant 与执行 source cut；跨谱系、过期 generation、绕过 Snapshot 和无记录共享写入被拒绝。
+- Memory 分类矩阵逐项覆盖 authority、scope、provenance、consent、retention/deletion、retrieval authorization 与 cross-session reuse，并给出 Kernel ContextSource/Capability/Experimental/Post-freeze/removed 结果；BP03 数据治理输入和 BP01 execution/context 语义保持单向可追溯。
+- authority/responsibility topology Fixture 证明只有 AgentRun 树承载 Grant/Budget/cancel/responsibility；协作图 ADR 记录 consumer evidence 与 implement/defer/remove 结果，并证明任何协作/依赖边不能扩权。
 - Recovery evidence 记录 Checkpoint 条件字段矩阵、ProviderCheckpointRef 来源、旧/新 Lease/Fencing、副作用水位、迁移消费、producer/事务 ADR 与再次崩溃 Fixture；未决副作用只能对账，不能重发。
 - 记录 accepted 累计 BlueprintRevision、适用 ADR identities/Digests、状态/控制/Workspace/Recovery 矩阵、验证结果、偏差、风险和独立架构审查。
 
@@ -54,6 +58,8 @@
 - 执行状态、AgentRun 树、Context、Workspace、Checkpoint、结果或副作用水位存在双重权威。
 - A/B/C 无法分离，denied 必须写状态，Runtime/命令/Spawn/Handoff 能绕过 TransitionDecision，或同一 expected state/checkpoint 可形成多个成功后继。
 - 活跃输入可扩权；Workspace/Conversation/Result/Recovery 可跨谱系；控制/取消无法保持收缩；预算释放可跨 WorkOrder 或超过原贡献。
+- 任一 Memory 候选缺少 authority、scope、consent、retention/deletion、retrieval authorization 或 cross-session reuse 决定，或必须由 BP03 反向定义 execution/context 语义。
+- collaboration/dependency edge 必须承载 Grant、Budget、cancel、排他责任或结果归属，或无法与 authority/responsibility tree 明确分离。
 - Recovery producer/事务边界无法由 BP01/BP04 ADR 与 Fixture 决定，来源/Lease/Fencing/scope/Binding 可错配，或未决副作用只能重新派发。
 - 必须修改 BP02-BP05、创建实现或超出所有权边界才能交付。
 
@@ -64,5 +70,6 @@
 ## 剩余风险
 
 - 部分框架可能无法导出足够的 ModelInvocationSnapshot、ModelInputAttestation 或 ProviderCheckpointRef。
-- 长期 Memory 可能必须保持实验性；Workspace merge 仍需 Contract Fixture 和真实文件后端验证。
+- Long-term Memory 可能进入 Kernel、保持实验性、推迟或删除；分类前的产品预期、检索质量和存储便利不能替代 authority、consent、retention/deletion 与授权证据。
+- 可选协作图可能缺少足够 consumer evidence 而被 defer/remove；Workspace merge 仍需 Contract Fixture 和真实文件后端验证。
 - Recovery 与 Provider migration 的跨 BP 事务边界仍待 ADR 和故障注入证明。

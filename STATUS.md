@@ -2,7 +2,7 @@
 
 > 最后更新：2026-08-10
 
-Veronica 处于项目初始化与 Blueprint 规划阶段。当前确认 VCS-neutral GateSubject 与计划责任仍需补齐并完成独立审查，因此 BP00 readiness 已撤回并重新规划；这不是 blocked finding，也不形成 Blueprint、Contract、Gate/Evidence 或平台成熟度。
+Veronica 处于项目初始化与 Blueprint 规划阶段。VCS-neutral GateSubject 与相关计划责任已补入本次候选，但该候选仍待独立审查；因此 BP00 readiness 已撤回并重新规划。这不是 blocked finding，也不形成 Blueprint、Contract、Gate/Evidence 或平台成熟度。
 
 ## 当前阶段
 

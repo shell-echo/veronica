@@ -79,7 +79,7 @@
 - Blueprint：`spec/blueprint/AGENTS.md`、`spec/blueprint/README.md`、`spec/blueprint/00_ARCHITECTURE_BASELINE.md`、`spec/blueprint/01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md`、`spec/blueprint/DECISIONS.md`。
 - 收缩性同步：仅在 canonical candidate 已先形成对应权威内容后修改根 `README.md`、`docs/ROADMAP.md`、`docs/TERMINOLOGY.md`。
 - 根 `AGENTS.md`、`docs/README.md`、`docs/REFERENCES.md`、其他计划、`spec/contract/`、Application 实现路径和 `modules/` 只读。不创建 `START_HERE.md`。
-- Technology Feasibility Track 的架构位置、责任接口和停止语义属于 BP00 Blueprint；具体 T1-T6 假设属于 BP04，future TF00 的执行资产与报告属于未来另行索引计划，BP00 不写入或预造。
+- Technology Feasibility Track 的架构位置、责任接口和停止语义属于 BP00 Blueprint；具体 T1-T7 假设属于 BP04，future TF00 的执行资产与报告属于未来另行索引计划，BP00 不写入或预造。
 
 ## 验证与证据
 

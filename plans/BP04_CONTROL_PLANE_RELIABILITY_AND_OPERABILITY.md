@@ -6,7 +6,7 @@
 
 ## 目标
 
-定义单区域 Kernel v1 的权威存储、调度、派发知识、故障恢复、容量和可运维边界，使后继实现能够证明而不是假设可靠性。
+定义单区域 Kernel v1 的权威存储、调度、派发知识、故障恢复、容量和可运维边界，使后继实现能够证明而不是假设可靠性，并把 vendor-neutral end-to-end model observability 作为长期平台目标纳入可靠性与故障隔离设计。
 
 ## 适用权威输入
 
@@ -26,8 +26,10 @@
 - 消费 TechnicalUsageAdjustmentDecision 与 BudgetLedgerAdjustmentDecision，以 ADR 分别决定 allowed 路径 producer、A 执行者、Decision/Entry/账本水位事务边界、幂等和失败对账。denied 不写 Entry/水位；B/C 消费 BP01 accepted ADR。
 - 定义 CapacitySubjectRef、Policy Revision/Status/BindingSet、AdmissionDecision、Reservation/Lifecycle、调度、公平、Backpressure、Deadline 和降级。WorkOrder、AgentRun 子树与可选 Binding 可作为容量维度；admitted 以跨桶 CAS 原子形成 reserved，attach/release/expire/revoke 由唯一后继收敛。容量不替代 Budget、商业余额、最终授权、Lease 或 Fencing。
 - 定义 PlatformEvent ID/Sequence、ProviderCursor、乱序、重复、缺口、回放和消费者滞后；定义滚动升级、配置/密钥轮换、备份恢复、故障域、可观测性、告警和单区域 DeploymentProfile。
+- 定义厂商中立的端到端模型可观测边界：trace context propagation、correlation、span/link causality、跨 resume/long-wait correlation、sampling、对 BP03 redaction 决定的消费、export/backpressure/failure isolation、latency attribution 与 multidimensional usage projection。任何外部 trace/span/observation ID 只能作为受治理关联输入，不得成为 Veronica identity、状态水位或授权依据。
+- 通过 ADR 与故障 Fixture 保持 Authoritative State、Audit、RuntimeRecording、PlatformEvent、TechnicalUsageEntry 与 Telemetry 不可互相替代。telemetry backend 故障不得改变、回滚或阻塞权威执行；只有未来 accepted policy 明确规定的 fail-closed 安全出口才可形成例外，本计划不预造该出口、状态或实现。
 - 定义 Availability、RTO、RPO、排队/恢复时延、资源回收的可执行口径及候选目标。ReliabilityProfile 只评价故障模型、状态/副作用收敛、恢复、Fencing、资源回收和运维；模型质量、Artifact 场景正确性和产品成本由 BP05 Evaluation 分层。
-- 对 PostgreSQL、Temporal、Object Storage、Redis、OpenTelemetry 等候选形成采用/拒绝/推迟 ADR，含需求、替代、许可证、供应链、升级、并存与回滚，不锁定 Application 版本。
+- 对 PostgreSQL、Temporal、Object Storage、Redis 及 OpenTelemetry/OTLP、Langfuse、Tempo、Datadog 等可观测候选形成采用/拒绝/推迟 ADR，含需求、替代、许可证、供应链、升级、并存与回滚；BP04 ADR 与适用 future TF00 只比较候选，AL00 才能锁定 Application 依赖版本，本计划不形成选型。
 
 ### Future TF00 高风险假设输入
 
@@ -37,12 +39,14 @@
 - T4 unknown side effect：验证 possibly_dispatched/unknown 的观测、等待、reconciliation 与唯一后继，禁止以盲重试假装收敛。
 - T5 provider replaceability：以两个 materially different provider implementations 对同一 minimal contract 验证私有对象隔离、语义差异与替换成本；只换配置、模型名或 Endpoint 不成立。
 - T6 sandbox lifecycle：验证 lease、fencing、filesystem、network、credential、destroy、reconnect 与 crash recovery；失败条件包括旧 Token 仍可操作、销毁/清理不可证明或重连绕过授权。
+- future TF00 对异步执行、跨等待追踪等高风险假设只能验证技术可行性并否决候选，不能形成 GateResult、正式 async support、兼容承诺或成熟度。若 async Profile 未成为 BP02 accepted target，TF00 最多证明候选未被排除并提供 non-authoritative feasibility evidence，不能声称已通过 Kernel 资格或形成正式支持。
 - BP04 只形成上述假设、比较标准、失败/否决条件和候选技术 ADR，供 BP04 accepted 后另行索引的 future TF00 执行；不在本切片部署、构建 Harness、运行 spike 或锁定版本。TF00 报告是 BP05 的 non-authoritative feasibility input，不反向拥有可靠性或架构事实。
 
 ## Non-goals
 
 - 不部署数据库、Workflow Engine、队列、Cache、Object Storage 或监控，不承诺生产 SLO、多区域容灾或固定容量。
 - 不重复定义 BP01 RecoveryCheckpoint、BP02 Lease/resource/completion lifecycle 或 BP03 usage ledger，不创建 Contract、Application、TF00、spike 或故障 Harness，不锁定候选技术版本或最终选型。
+- 不把特定 telemetry SDK/backend、外部 trace/span ID 或 future TF00 结果提升为 Veronica identity、权威执行依赖、正式 async support、Gate/Witness、兼容承诺或成熟度。
 
 ## 所有权边界
 
@@ -59,6 +63,7 @@
 - Outbox Entry 与权威事实同事务追加且无可变发布状态；Attempt/Receipt/Disposition 处理相同/不同 Digest、互斥确认和旧 Token。Inbox applied 与权威状态及新 Outbox 同事务，reserved 崩溃经唯一后继收敛。
 - Worker/Provider Lease 与 Runtime resource 的首次 planned identity、expected-absent/current、A/B/C、授权、generation/Fencing、失效、排空/清理和 Observation 非权威 Fixture 完整。
 - Capacity Fixture 覆盖多桶并发超额、denied 后水位、重复 attach、expire 后使用、终态释放和 ReconciliationRecord 不直接改状态；策略维度与 scope 谱系明确。
+- Observability Fixture 覆盖模型调用的 trace context propagation、span/link causality、同一执行链 correlation、跨 resume/long-wait 关联、sampling、BP03 redaction 输入、export backpressure/失败隔离、分段 latency attribution 与 multidimensional usage projection；负向故障注入证明 telemetry 丢失、延迟或 backend 不可用不会改变 Authoritative State、Audit、RuntimeRecording、PlatformEvent、TechnicalUsageEntry 或阻塞权威执行。
 - reliability evidence 记录权威存储图、失败/恢复矩阵、producer/事务 ADR、容量/公平性、候选技术 Decision、测量口径、accepted cumulative identities/Digests、验证、独立可靠性审查、偏差和风险。
 - T1-T6 每项形成可由 future TF00 执行的假设、受限环境、比较方法、预期观测、失败/否决条件、停止与清理要求及候选技术 ADR；它们是可行性输入，不是 GateDefinition、实现计划、依赖锁或成熟度证据。
 
@@ -69,6 +74,7 @@
 - callback/poll/reconciliation 无法在重复、迟到、cancel/revoke 后结果、pending 前到达或 unknown 窗口下形成唯一权威后继，或需要恢复已撤销资格才能收敛。
 - migration/recovery/adjustment producer、A 或事务边界无法由 ADR/Fixture 决定；failed/unknown 携带可恢复状态；Ref/Lease/Fencing/scope/Binding 可错配。
 - Cache/Workflow/Provider 私有对象、Observation/Receipt/ReconciliationRecord 或可观测性数据必须成为状态写入权威。
+- trace/span/telemetry 必须替代 Authoritative State、Audit、RuntimeRecording、PlatformEvent 或 TechnicalUsageEntry，外部 ID 必须成为 Veronica identity，redaction 无法贯穿 export，或 telemetry backend 故障会改变/阻塞权威执行且不存在 future accepted fail-closed 安全策略。
 - Outbox/Inbox 无法在重复、不同 Digest、旧 Token 和崩溃窗口确定收敛；Lease/resource 能绕过授权、generation/CAS 或清理链。
 - Capacity 无法唯一 reserve/attach/release、与 scope/Binding 维度冲突，或替代 Budget/授权/Lease/Fencing。
 - ReliabilityProfile 必须混入模型/任务质量或场景成本，候选目标不可测量，或必须创建实现/超出所有权边界。
@@ -84,3 +90,4 @@
 - RPO/RTO/成本目标可能在实现实验后调整；多区域、跨云和大规模调度属于后继 DeploymentProfile。
 - migration/recovery 与 usage/budget adjustment 的 producer/事务边界仍待 ADR 和故障注入证明。
 - T1-T6 尚未由 future TF00 验证；真实基础设施限制可能否决候选 Blueprint，且成功的 feasibility 结果也不能替代 Contract、Gate、Reliability 或 Security 验收。
+- 跨 Provider/Runtime 的 trace propagation、长等待关联、采样偏差、成本与 backend feature 差异可能限制诊断完整性；候选可观测栈与 async Profile 是否适用仍待 BP04 ADR、BP02 target 和 future TF00 非权威可行性结果共同收敛。

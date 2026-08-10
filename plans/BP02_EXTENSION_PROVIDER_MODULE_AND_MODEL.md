@@ -6,7 +6,7 @@
 
 ## 目标
 
-定义可安装、可替换、可撤销的能力与扩展模型，分离受限测试、兼容资格和正式运行治理，并为 Artifact、Model、Tool、Skill 与 Sandbox 建立明确的受治理边界。
+定义可安装、可替换、可撤销的能力与扩展模型，分离受限测试、兼容资格和正式运行治理，并为 Artifact、Model、Tool、Skill 与 Sandbox 建立明确的受治理边界；policy-governed dynamic model/provider routing 是长期平台目标，但不是当前已接受架构或具体路由实现。
 
 ## 适用权威输入
 
@@ -47,12 +47,15 @@
 - 为每项 Capability operation 决定 completion semantics，比较 unary、stream、callback、poll 与 reconciliation 等候选；覆盖 callback authentication/correlation、重复或迟到 callback、cancel 后结果、ProviderBinding revoke 后结果，以及 callback 在 local pending 持久化前到达的竞态。不得把候选传输模式机械提升为五类新生命周期对象；只有独立 authority、consumer、状态或兼容承诺成立时才增加规范概念。
 - 定义 CapabilityInvocationGateway 与具名生命周期/控制命令的路由矩阵，绑定最终授权、ProviderResolution、Policy、Budget、Capacity reservation、PlatformEvent、RuntimeRecording 和副作用规则。CapabilityInvocationGateway、NetworkEgressGateway 与 ArtifactDeliveryGateway 都是 logical policy/enforcement boundary，不预设中心化服务；允许评估 central、distributed、sidecar、local proxy 或 library 等实现形态，但任何形态都不能绕过统一 Contract、authorization 与 evidence boundary。EvidenceBundle/Manifest 由适用 Gate 事后聚合，不是运行前置。
 - 定义中性 Artifact、候选 ArtifactRevision、PromotionRequest、ArtifactDeliveryEligibilityDecision/Contract 的核心状态机；后继决定覆盖 eligible/denied/quarantined/withdrawn/expired/deleted，每次交付重验唯一最新状态。BP03 的 ArtifactScanDecision 只作为安全前置。定义 ArtifactStorePort、ArtifactDeliveryGateway、NetworkEgressGateway 的 KernelInternalPort 边界。
-- 定义 ExternalProviderServiceRef、ModelOfferingSnapshot、ModelRoleBindingSetRevision、Model selection、StepModelSelectionDecision、ToolOfferingSnapshot、多模态 ContentPart 和安全 fallback。Offering、Resolution、CapabilityInvocation 必须指向同一 Binding/Profile/External service 来源；Tool Snapshot 固定模型可见 Schema 和副作用分类以防 TOCTOU；pending/unknown/possibly_dispatched 时禁止 fallback 重发。
+- 定义 ExternalProviderServiceRef、ModelOfferingSnapshot、ModelRoleBindingSetRevision、Model selection、StepModelSelectionDecision、ToolOfferingSnapshot、多模态能力消费和安全 fallback。模型/Provider 选择不得硬编码单一模型或厂商；选择输入至少覆盖 required capability/profile、modality、data policy、cost、latency、capacity/availability 与适用 ClientApplication/Tenant policy。Offering、Resolution、CapabilityInvocation 必须指向同一 Binding/Profile/External service 来源；Tool Snapshot 固定模型可见 Schema 和副作用分类以防 TOCTOU。
+- 通过 ADR 与正负 Fixture 决定 initial selection、pre-dispatch reselection、post-dispatch fallback 的精确边界，比较同一 AgentStep 内有序 selection attempt、后继 AgentStep 和 logical retry boundary 等候选；这些只是待决方案，不预造新类型，也不提前固定哪一种成为规范路径。
+- 每次选择或重选都保留不可变历史及选择理由。`confirmed_dispatched`、`possibly_dispatched`、`pending` 或 `unknown` 不得通过盲目切换模型/Provider 重发；`not_dispatched` 或已证明无副作用的失败也只能按 accepted policy 形成新的不可变选择证据，不能改写或隐藏原选择、Attempt、Disposition 或 Outcome。
 - 定义 TrustProfile/IsolationProfile，使 Module/Provider/Sandbox 和 executable-bearing Skill 不能绕过 NetworkEgressGateway、Policy、Budget、Credential、InvocationGateway、Artifact delivery、PlatformEvent 或 RuntimeRecording。
 
 ### Extension qualification 与测试边界
 
 - 通过 ADR 决定首个 Kernel 的 target PublicExtensionPort Profile 集合、消费者、稳定性必要性、差异证据、成本和排除理由。只有 target 成员要求 DeterministicReferenceImplementation 与两个实现/状态模型独立的 IndependentRealThinImplementation；非目标明确为内部、实验、移除或延后，defer 不产生兼容资格、公共承诺或成熟度。
+- modality-neutral capability support 只证明架构不把内容限定为文本；video、image、audio 等具体 Profile 只有经本计划 ADR 明确成为 target 才进入 Kernel v1 target 集合，否则保持非目标并且不产生 Witness、兼容或成熟度义务。Future capability neutrality is an architectural property; concrete future capabilities are not automatically Kernel v1 obligations.
 - BP00 Kernel Admission 四类是能力责任/删减归属；KernelInternal/Experimental/PublicCandidate/Qualified/Public 是 Port/Profile 兼容分类。两组维度不可互推；Extension qualification 只产生 Freeze 可消费资格，PublicExtensionPort 只由正式冻结激活。
 - 分离 Extension compatibility qualification、minimum test execution admission、formal Module operational governance 的目标、输入、流量、有效期、撤销与证据。最小测试不必先完成无关的完整 formal 生命周期，但必须锁定来源/Digest、许可证、供应链、Trust、Isolation、Credential、网络/文件/进程、资源、测试流量、销毁清理和证据追溯；输入漂移重新准入，测试结果不可扩大为业务/生产资格。
 
@@ -74,6 +77,7 @@
 ## Non-goals
 
 - 不选择或实现 Agent 框架、模型厂商、MCP Client、Skill Importer、Sandbox 后端、Marketplace、商业计费或管理 UI。
+- 不锁定具体模型/Provider、路由算法、router 微服务或部署拓扑，不预判 selection/reselection/fallback 的最终事务边界，也不把 video/image/audio 等具体模态 Profile 自动列为 Kernel target。
 - 不创建 Contract、Application、Module 实现，不形成 ModuleTestAdmissionDecision、ModuleAdmissionDecision、Extension Freeze 或生产准入结果。
 - 不把五个 family 永久封闭、不默认 Experimental、不预造 Registry/unclassified/eligibility 状态机、不锁定 cache key 或 ExternalProviderServiceRef 答案。
 - 不把 unary/stream/callback/poll/reconciliation 机械建模为五类生命周期对象，不预设 Gateway 为中心化服务，也不因 Skill 命名预判内容可信或不可执行。
@@ -90,6 +94,7 @@
 - 交付必须包含 Capability Family Evolution、Ownership/Visibility/Activation、Eligibility、ExternalProviderServiceRef、Cache、lifecycle/authorization、Artifact、Port/Profile identity 和 qualification/test/formal governance 矩阵及适用 ADR。
 - F1-F10 全部具有正负结果、authority、输入漂移和独立架构审查；四种 MCP/Skill 组合逐项覆盖七条数据/执行路径及 declarative-only/executable-bearing 差异。
 - 首次 activation、各生命周期、Request/Decision、resolution-to-dispatch drift、撤销传播、动态 Tool TOCTOU、Model fallback 和 Artifact delivery 具有 expected-absent/current、A/B/C、幂等和失效 Fixture。
+- Model routing ADR/Fixture 覆盖 required capability/profile、modality、data policy、cost、latency、capacity/availability、ClientApplication/Tenant policy，比较同 AgentStep 有序 selection attempt、后继 AgentStep 与 logical retry boundary；正负路径证明所有重选保留历史，且 confirmed_dispatched/possibly_dispatched/pending/unknown 不会盲目换模型或 Provider 重发。
 - Capability completion matrix 记录每项 operation 的选定模式、callback/poll/reconciliation 竞态、取消/撤销后处理及是否复用既有 primitive；Gateway deployment matrix 证明各候选形态不改变统一 Contract/authorization/evidence boundary。
 - target Profile 逐项记录双真实实现独立性、替换差异、受限测试安全闭包和成本；非目标记录删除/降级/延后理由。
 - 记录 accepted 累计 BlueprintRevision、适用 ADR identities/Digests、验证结果、偏差、风险和独立架构审查；不宣称 MCP/Skill/Provider conformance 已通过。
@@ -101,6 +106,7 @@
 - lifecycle/activation/resolution 能绕过最终授权、expected state、唯一 active 或 accepted admission；denied 必须写状态；撤销后仍可解析/续租/执行。
 - target 集合无法证明稳定性收益与双独立实现且又不能删除/降级；受限测试必须绕过安全闭包或 formal governance 与 qualification 无法分离。
 - Provider 私有对象必须成为平台事实；Tool/Model/Artifact/Gateway identity 或副作用链无法防止漂移和重复派发。
+- 模型/Provider 必须被硬编码才能选择，选择输入缺少任一适用 capability/profile、modality、data/cost/latency/capacity/policy 约束，selection/reselection/fallback 无法形成唯一边界和不可变历史，或未收敛派发只能靠盲目换模型/Provider 重发。
 - executable-bearing Skill 必须绕过 Module/code trust、minimum test admission、隔离、Credential、网络/文件/进程、清理或撤销才能运行；BP02/BP03 内容分类与安全谓词出现双重 owner。
 - completion semantics 无法处理 callback 鉴权/关联、重复/迟到、cancel/revoke 后结果或 pending 前到达，或 Gateway 实现形态可绕过统一 Contract/authorization/evidence boundary。
 - F1-F10 任一缺失、四种 MCP/Skill 组合任一漏测，或 Artifact 核心状态必须由 BP01/BP03 重复拥有。
@@ -118,3 +124,4 @@
 - executable-bearing Skill 的静态分类可能无法发现动态下载、资源触发或安装时行为；需由 BP03 trust/isolation 与受限执行证据补足，否则保持不可执行。
 - callback/poll/reconciliation 与不同 Gateway 部署形态可能增加持久化窗口、运维复杂度和延迟；复用 primitive 不能掩盖 authority 或兼容差异。
 - scope 隔离与物理去重存在存储、命中率、隐私和诊断权衡；Digest/URL 工程便利不构成 identity 或 authorization 证据。
+- 模型能力声明、成本/时延观测与 Provider capacity/availability 可能漂移或不可比较；动态选择的可预测性、回退时延和跨厂商差异仍待 ADR、Fixture 与真实实现证据决定。

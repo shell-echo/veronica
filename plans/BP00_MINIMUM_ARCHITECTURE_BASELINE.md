@@ -2,7 +2,7 @@
 
 ## 状态
 
-`planned`。VCS-neutral GateSubject、Contract Stability Surface/Tier 与 Technology Feasibility Track 责任已经补入计划，readiness 因 replanning 撤回；这不是 blocked finding。等待本次计划维护的独立审查和仓库所有者后续重新确认，Blueprint 尚未开始。只有未来重新确认为 `ready`、仓库所有者另行明确派发并发生 `ready -> in_progress` 时，writer 才从当时未漂移的 HEAD 临时锁定 execution baseline 于可见任务上下文。
+`ready`。VCS-neutral GateSubject、Contract Stability Surface/Tier、Technology Feasibility Track 等适用计划责任已补齐并完成独立只读审查；输入、范围、所有权和验证可执行，可以由仓库所有者另行派发。这只形成 Repository readiness：Blueprint 尚未开始，也未形成 BlueprintRevision、ADR Decision Revision、Contract、Application、TF00、Gate/Evidence 或任何平台成熟度。只有仓库所有者未来另行明确派发并发生 `ready -> in_progress` 时，writer 才从当时未漂移的 HEAD 临时锁定 execution baseline 于可见任务上下文。
 
 ## 目标
 

@@ -4,7 +4,7 @@
 
 项目文档导航和职责见 [文档索引](../docs/README.md)。未来 Blueprint 与机器 Contract 的 canonical 根路径分别为 `spec/blueprint/` 与 `spec/contract/`。Application 是独立阶段和实现交付概念，仓库根作为未来实现 workspace，不绑定固定 `application/` 目录。
 
-BP00-BP05 当前均为 `planned`。BP00 因 VCS-neutral GateSubject 与计划责任补齐而撤回 readiness 进入 replanning，等待本次维护的独立审查及仓库所有者后续重新确认；这不是 blocked finding，也不是 Blueprint、Contract、Gate/Evidence 或成熟度结论。Blueprint、Contract、Application 和 Module 均未开始。
+BP00 当前为 `ready`，BP01-BP05 保持 `planned`。VCS-neutral GateSubject、Contract Stability Surface/Tier、Technology Feasibility Track 等适用计划责任已补齐并完成独立只读审查；BP00 的输入、范围、所有权和验证可执行，可以由仓库所有者另行派发。这只形成 Repository readiness：Blueprint 尚未开始，也未形成 BlueprintRevision、ADR Decision Revision、Contract、Application、TF00、Gate/Evidence 或任何平台成熟度。
 
 ## 状态规则
 
@@ -37,7 +37,7 @@ BP00-BP05 依次形成 Blueprint Candidate。规范 BlueprintRevision 成员文�
 
 | ID | 状态 | 唯一交付责任 | 计划 | 上游语义依赖 |
 |---|---|---|---|---|
-| `BP00` | `planned` | 项目权威、候选概念审计、Contract stability surface、Kernel admission、VCS-neutral identity/Digest 与 Technology Feasibility Track 边界 | [项目权威与稳定内核基线](BP00_MINIMUM_ARCHITECTURE_BASELINE.md) | 等待本次计划维护的独立审查和仓库所有者后续重新确认 readiness；Blueprint 未开始 |
+| `BP00` | `ready` | 项目权威、候选概念审计、Contract stability surface、Kernel admission、VCS-neutral identity/Digest 与 Technology Feasibility Track 边界 | [项目权威与稳定内核基线](BP00_MINIMUM_ARCHITECTURE_BASELINE.md) | 输入、范围、所有权和验证可执行；等待仓库所有者未来另行明确派发；Blueprint 未开始 |
 | `BP01` | `planned` | Agent 执行、Context、Workspace 与多 Agent | [Agent 执行与多 Agent](BP01_AGENT_EXECUTION_CONTEXT_AND_MULTI_AGENT.md) | BP00=`accepted`；accepted BP00 BlueprintRevision 与适用 ADR identities/Digests |
 | `BP02` | `planned` | Extension、Provider、Module、Model 与 Artifact 生命周期 | [扩展与 Provider 模型](BP02_EXTENSION_PROVIDER_MODULE_AND_MODEL.md) | BP01=`accepted`；accepted 累计 BlueprintRevision 与适用 ADR identities/Digests |
 | `BP03` | `planned` | Business、安全、多租户、Credential、用量与数据治理 | [安全与数据治理](BP03_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md) | BP02=`accepted`；accepted 累计 BlueprintRevision 与适用 ADR identities/Digests |

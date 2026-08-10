@@ -2,20 +2,20 @@
 
 > 最后更新：2026-08-10
 
-Veronica 处于项目初始化与 Blueprint 规划阶段。VCS-neutral GateSubject 与相关计划责任已补入本次候选，但该候选仍待独立审查；因此 BP00 readiness 已撤回并重新规划。这不是 blocked finding，也不形成 Blueprint、Contract、Gate/Evidence 或平台成熟度。
+Veronica 处于项目初始化与 Blueprint 规划阶段。VCS-neutral GateSubject、Contract Stability Surface/Tier、Technology Feasibility Track 等适用计划责任已补齐并完成独立只读审查；输入、范围、所有权和验证可执行，BP00 已具备 Repository readiness，可以由仓库所有者另行派发。该 readiness 只表示仓库计划可派发；Blueprint 尚未开始，也未形成 BlueprintRevision、ADR Decision Revision、Contract、Application、TF00、Gate/Evidence 或任何平台成熟度。
 
 ## 当前阶段
 
 | 切片 | 状态 | 当前原因 |
 |---|---|---|
-| BP00 | `planned` | VCS-neutral GateSubject、Contract stability surface 与 Technology Feasibility Track 责任已补入计划，等待本次维护的独立审查及仓库所有者后续重新确认 readiness；这不是 blocked finding |
+| BP00 | `ready` | 适用计划责任已补齐并完成独立只读审查；输入、范围、所有权和验证可执行，等待仓库所有者未来另行明确派发；Blueprint 尚未开始 |
 | BP01 | `planned` | 等待 BP00 accepted Blueprint 输入 |
 | BP02 | `planned` | 等待 BP01 accepted Blueprint 输入 |
 | BP03 | `planned` | 等待 BP02 accepted Blueprint 输入 |
 | BP04 | `planned` | 等待 BP03 accepted Blueprint 输入 |
 | BP05 | `planned` | 等待 BP04 accepted Blueprint 输入及其后另行索引的 future TF00 完成适用高风险假设验证 |
 
-Blueprint 尚未开始；尚未形成 BlueprintRevision 或 ContractRevision。Contract、Application 和 Module 均未开始，也没有 Application Baseline、Platform Integration、Extension Qualification、Reliability、Security、Compatibility Evolution、Kernel Freeze、Evaluation、Module Admission、Deployment Qualification、Production Readiness 或 Production Approval 结果。
+Blueprint 尚未开始；尚未形成 BlueprintRevision 或 ADR Decision Revision。Contract、Application、Module 和 TF00 均未开始，也没有 ContractRevision、Gate/Evidence、Application Baseline、Platform Integration、Extension Qualification、Reliability、Security、Compatibility Evolution、Kernel Freeze、Evaluation、Module Admission、Deployment Qualification、Production Readiness 或 Production Approval 结果。
 
 ## 未关闭风险
 

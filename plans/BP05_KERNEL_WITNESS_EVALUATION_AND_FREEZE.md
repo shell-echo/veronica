@@ -30,7 +30,7 @@
 - 场景/产品 EvaluationGate 不属于 Kernel Freeze 前置。建立不可替代的两层评价矩阵：Kernel 语义/架构、Contract、Reliability、Security、Compatibility；Freeze 后场景/产品的模型效果、任务质量、Artifact 正确性、端到端时延、模型/Tool 成本、人工接管和运维效率。
 - 场景 Evaluation 锁定 EvaluationProfile、Fixture、Evaluator、模型、Prompt、AgentRuntime、ProviderBinding、环境、重复次数、随机性、方差、漂移、阈值和时延归因。BP05 ADR 决定其由场景、正式 Module 或 Production Readiness 路径中的哪个精确阶段消费，不发明新 Gate 类型或恢复为 Freeze 前置。
 - 验证 CapabilityPort/Profile、Provider/Binding、Offering、Resolution、Invocation、Conformance、EvidenceManifest 的同一身份链；ExtensionPortQualificationDecision 只形成 Qualified candidate，KernelFreezeDecision 才激活 PublicExtensionPort。
-- 将第二 BusinessApplication、四级 CapabilityScopeRef、Principal-private Skill、tenant MCP、Request/Decision actor/authorization/idempotency、cross-lineage 拒绝、配置撤销、资源回收、Outbox/Inbox/unknown 和 Usage closure/reopen 纳入对应 Witness，不重新拥有上游状态。
+- 将第二 BusinessApplication、四级 CapabilityScopeRef、Tenant-shared MCP、Principal-private MCP、Tenant-shared Skill、Principal-private Skill、Request/Decision actor/authorization/idempotency、cross-lineage 拒绝、配置撤销、资源回收、Outbox/Inbox/unknown 和 Usage closure/reopen 纳入对应 Witness，不重新拥有上游状态。
 - 独立架构完整性审查只确认 BP00-BP05 输入无未决 authority gap并允许规划 CT00；它不是 Veronica GateResult。未决项必须明确阻塞 Contract，不得留给 Application 猜测。
 - Kernel Freeze 后，formal Module 重新形成绑定同一 formal authority 的安装、启用、configuration active 与 activation 链；ProductionReadinessProfile 通过 FormalProviderActivationSetRevision 证明当前资格。测试 authority 不可复用，ProductionApprovalDecision 前不得承载生产流量。
 

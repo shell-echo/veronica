@@ -23,6 +23,7 @@
 - 对有限次数 ApprovalGrant 形成 ADR/并发 Fixture：允许路径何时形成 Grant、成功 producer、谁执行 A、Decision/Grant/预留或消费事实的原子/跨事务关系；资格、请求、幂等、expected-current、失败释放和对账分开，不能依赖可变 `used_count` 或 AuditRecord 修正。
 - 定义 WorkOrderCapabilityGrant -> AgentRunCapabilityGrant -> OperationAuthorizationDecision -> CredentialGrant 的继续收缩。Secret 材料、Credential identity/version、Credential/Secret Ref 和短时 Grant 分层；平台只保存受治理 Ref/版本/来源证明，不复制长期明文，scope、用途、有效期和次数必须闭合。
 - 定义数据库、队列、Cache、Object Storage、Conversation/History、Workspace、Sandbox、PlatformEvent、RuntimeRecording、EvidenceBundle、日志和运维访问的 Tenant 隔离与敏感内容策略。
+- 作为安全/数据 owner，消费 BP01 决定的 Conversation ownership/participation/visibility 与访问动作，定义同 Tenant 跨 Principal 的 Conversation/History authorization、privacy、retention/deletion、audit 与 sharing/revocation 安全谓词，并形成允许分享与拒绝越权的正负 Fixture；不反向定义 BP01 的 Conversation/execution/context 语义、最终字段或共享模型。
 - 定义 Prompt、模型输出、Tool 结果、SkillPackageRevision、Artifact、外部内容的数据分级、来源、加密、脱敏、区域、保留、删除与导出。区分必须追加保留的事实 identity/Decision/Revision/Digest/最小审计元数据，与可物理删除或密钥销毁的 Payload/Blob/Object/敏感字段及副本。
 - 作为 executable-bearing Skill 的 trust/isolation/data/credential/tenant safety owner，消费 BP02 的 declarative-only/executable-bearing 内容分类，定义代码与资源来源、供应链、minimum test admission 所需安全谓词、安全执行、Sandbox/Isolation、Credential、network/file/process、数据访问、cleanup、revocation 与跨 Tenant 防逃逸谓词；不反向决定 Skill 内容类型、admission 或生命周期。
 - 对 BP01 提供的 Principal long-term memory 与 Tenant-shared memory 候选拥有数据治理责任：定义数据分类、consent、retention、删除及 deletion proof、cross-session/cross-scope isolation、retrieval authorization、导出和审计要求；不替 BP01 决定 execution/context semantics、Kernel 归属或检索产品行为。
@@ -33,6 +34,7 @@
 
 - 不选择 IAM、Policy Engine、KMS、Secret Store 或加密实现，不实现 RLS、扫描器、审计管道或商业结算系统。
 - 不重复定义 BP02 capability scope/lifecycle 或 Artifact 状态，不创建 Contract、Application 或 Module 实现。
+- 不决定 Conversation 的最终 owner/participants/visibility 字段、访问动作语义或共享产品模型；只为 BP01 已决定的对象、动作与撤销边界定义安全和数据治理谓词。
 - 不预判 executable-bearing Skill 或长期 Memory 的最终分类，不定义 Memory execution/context 语义、检索质量、Agent 行为或跨会话产品策略。
 
 ## 所有权边界
@@ -49,6 +51,7 @@
 - Secret/Ref/Grant 字段与 scope 互斥；所有存储和调试输出具有隔离、脱敏、保留、删除矩阵和不泄漏内容的证明。
 - executable-bearing Skill Fixture 覆盖伪装声明式内容、动态下载/安装、Credential、网络/文件/进程、跨 Tenant 数据、撤销、销毁和失败清理；每项谓词单向追溯到 BP02 内容分类。
 - Principal/Tenant long-term memory Fixture 覆盖明确 consent、同意撤回、保留到期、物理删除/密钥销毁及 deletion proof、跨 session reuse、跨 Principal/Tenant 拒绝、retrieval authorization 漂移和备份恢复后再删除；execution/context 含义只引用 BP01 决定。
+- Conversation/History 正负 Fixture 覆盖同 Tenant 跨 Principal 的显式分享、无参与资格读写拒绝、read/append/branch 与 History-to-ExecutionContext 授权、分享幂等/并发、撤销竞态、撤销后新消费拒绝、privacy、retention/deletion、deletion proof 与 Audit；所有对象和动作语义只引用 BP01 决定。
 - Usage evidence 覆盖 Provider observation 与平台 Occurrence 的幂等来源、dispatch/outcome/pending/unknown、等待窗口、deferred/closed/reopened、late usage、adjustment、稳定排序求和和最终授权；未收敛不得签发 Settlement/NoUsage。
 - ArtifactScanDecision 与 BP02 状态机只有单向输入关系；记录信任区图、权限/控制矩阵、删除矩阵、accepted cumulative identities/Digests、验证、独立安全审查、偏差和风险。
 
@@ -61,6 +64,7 @@
 - 数据删除必须删除全部不可变元数据或永久保留全部内容，逻辑状态替代物理证明，或副本/备份没有失败收敛。
 - executable-bearing Skill 的任一代码/资源行为可凭 Skill 名称绕过 trust/isolation/data/credential/tenant safety，或必须由 BP03 复制 BP02 生命周期才能约束。
 - Principal/Tenant long-term memory 缺少 consent、retention、deletion proof、cross-session/cross-scope isolation 或 retrieval authorization，或 BP03 必须反向决定 BP01 execution/context 语义。
+- 同 Tenant lineage 被当作跨 Principal Conversation/History 默认授权，sharing/revocation 缺少 authorization、privacy、retention/deletion、audit 或正负 Fixture，撤销后仍可形成未授权新消费，或约束这些行为必须由 BP03 反向定义 BP01 Conversation/execution/context 语义。
 - 必须重复拥有 BP02 生命周期、创建实现或超出所有权边界才能交付。
 
 ## Rollback
@@ -74,3 +78,4 @@
 - Artifact scan 与正式发布可能需要独立场景 Contract；ApprovalGrant 与数据删除实现成本仍待验证。
 - executable-bearing Skill 的动态行为检测、Sandbox 成本与撤销后清理可能迫使其保持不可执行或被删除。
 - 长期 Memory 的跨 session 效用与最小化、可删除性、共享价值和隔离成本可能冲突；数据治理验收不能证明检索质量或 Kernel 必要性。
+- Conversation/History 撤销不能自动抹除已形成的不可变执行或审计事实；隐私、删除义务、最小留存与撤销后禁止新消费之间的精确边界仍待 BP01/BP03 ADR 和 Fixture 验收。

@@ -89,7 +89,7 @@
 - 候选概念审计逐项具有 retain/merge/demote/rename/remove 结果与依据，不预设 WorkflowRun 或其他术语的 Kernel 身份；每个规范概念与实现/Contract primitive 的复用关系证明未丢失 authority、validation、compatibility 或 migration 边界。
 - Contract Stability Surface/Tier ADR 至少比较六类候选 surface，并逐项记录 consumer、compatibility/migration commitment、versioning、promotion/demotion/removal；任何现有术语的归属均由证据决定。
 - canonical evidence 记录成员声明、规范化/算法/identity 规则、自引用检查、两次稳定计算、成员变化 mismatch、合成非成员三种不变操作，以及完全无 Git object database 的可执行导出验证。
-- GateSubject evidence 在完全无 `.git` 的导出中仅凭 subject-owned identity 与适用 Digest 完成 identity、validation 和 applicability 检查；添加、删除或改变可选 Git provenance/location metadata 不改变 canonical Digest 或适用性。
+- GateSubject evidence 在完全无 `.git` 的自包含验证输入中，以 subject-owned identity 与适用 Digest 完成主体识别、完整性验证和解析；GateDefinitionRevision、VCS-neutral subject metadata 与适用 typed inputs 按 accepted applicability predicate 完成 applicability 检查。上述任一判断均不依赖 Git；添加、删除或改变可选 Git provenance/location metadata 不改变 canonical Digest 或适用性。
 - Digest 证据明确同包声明不构成信任；任何包外真实性/发布信任步骤单独记录并只在后继权威明确选择后执行。
 - Technology Feasibility Track ADR 明确 BP04、future TF00、BP05 的单向责任、非权威/可否决边界、缺失或否决结果的停止语义，以及不得反向定义 Blueprint、替代 Gate/Evidence 或形成成熟度的负向检查。
 - 记录实际路径、变更相关验证、BlueprintRevision/ADR identities 与 Digests、偏差、剩余风险和独立架构审查；Repository review 不成为 Blueprint freeze 或平台 Gate。

@@ -24,7 +24,7 @@
 - 每个适用覆盖视角列出输入、唯一事实 owner、事实链、授权、故障、环境、预期结果、停止条件、Rollback 和跨视角依赖；一个视角可以引用一个或多个 WitnessScenarioRevision，但不要求新正式实体或单次运行覆盖全部视角。
 - 禁止单一巨型 Witness 以“被场景引用”证明大量候选的 Kernel 纳入。候选先通过 BP00 Kernel Admission 和责任 BP 审计；所有 retain/merge/demote/rename/remove 分类结果都必须逐项追溯 accepted 上游依据，禁止设置或保留“必须删除若干候选”的删除配额。
 - 只有 BP02 accepted target Profiles 中、accepted applicability 明确包含 replacement/qualification 义务的成员才要求两个实现/状态模型独立的 IndependentRealThinImplementation 和替换 Witness；DeterministicReferenceImplementation、StructuralIndependenceProbe 不计入两个真实实现。具体 video/image/audio Witness 只有在对应 Profile 成为 accepted freeze target 且该义务适用时才必需；非目标保持内部、实验、移除或延后。
-- accepted target 范围内的 Witness 必须证明多模态内容与模型选择 lineage、模型 CapabilityInvocation/InvocationAttempt/CapabilityInvocationOutcome、TechnicalUsageEntry、telemetry correlation、Tenant/Principal 隔离，以及 telemetry backend 故障不会改变权威事实或执行结果。该 Witness 只证明锁定 target，不外推其他模态、模型或 Provider。
+- 每个 target Witness 只证明 accepted Blueprint 授权、Contract 编码的 applicable obligations。多模态内容与模型选择 lineage、模型 CapabilityInvocation/InvocationAttempt/CapabilityInvocationOutcome、TechnicalUsageEntry、telemetry correlation、Tenant/Principal 隔离，以及 telemetry backend 故障不改变权威事实或执行结果，都只在对应义务适用时证明；该 Witness 不向其他 target、模态、模型或 Provider 外推结论。
 - Extension witness 消费 BP02 对 compatibility qualification、minimum test execution admission、formal Module governance 的分界；真实实现执行前锁定来源/Digest、许可证、供应链、Trust、Isolation、Credential、网络/文件/进程、资源、测试流量、清理和证据，测试资格不得扩展到业务/生产。
 
 ### Freeze 与 Evaluation
@@ -64,7 +64,7 @@
 
 - 分层矩阵的适用覆盖视角逐项追溯到唯一 BP00-BP04 authority、输入、授权、状态、故障、证据和 Rollback；共享事实不复制，跨视角依赖显式，解释性视角不形成固定 enum；全部 retain/merge/demote/rename/remove 结果具有 accepted 上游依据，且不存在删除配额。
 - Freeze matrix 精确绑定八个 Gate 的 passed 结果/有效证据及完整冻结主体；EvaluationGate 明确排除。Port/Profile/Provider/Offering/Invocation/Conformance/Evidence identity 链和 Qualified -> Public 激活边界无漂移。
-- Extension test safety 全部 fail closed；target 双实现独立性和 replacement 覆盖明确，非目标不被双实现要求反向保留。
+- Extension test safety 全部 fail closed；只有 accepted applicability 包含 replacement/qualification 义务的 target 才证明双实现独立性和 replacement 覆盖，其他 target 与非目标均不被该要求反向保留。
 - Recovery 层覆盖 dispatch uncertainty、Outbox/Inbox、unknown、Fencing、Checkpoint/migration、reconciliation 和再次崩溃；Settlement 层覆盖来源、adjustment、deferred/closed/reopened 与 finalization，两层不可替代。
 - Isolation 层覆盖跨 BusinessApplication/ClientApplication/Tenant/Principal、四种 MCP/Skill、Credential 与资源/数据路径；Core/Multi-agent 只覆盖各自最小义务。
 - Evaluation evidence 为每个结论记录 owner、Profile、环境、阈值冻结时点、重复/方差、漂移、时延归因和禁止替代；ADR 给出唯一 Freeze 后消费点。
@@ -77,7 +77,7 @@
 - 任一 BP00-BP04 未 accepted/漂移，或共享事实、Artifact、恢复、控制、用量存在重叠 owner。
 - 适用 future TF00 报告缺失、关键 T1-T7 假设未验证、报告输入与 BP04 accepted 假设漂移，报告被当作平台 Evidence，或失败/否决结论尚未由精确上游 owner 形成新的 Blueprint/ADR Revision 并重新验证。
 - 任一 Witness 依赖完整场景 Module 或巨型单场景才能证明 Kernel；适用 replacement/qualification 义务的 target 缺双真实实现且不能删除/降级；测试必须依赖业务/生产流量或绕过安全闭包。
-- target Witness 无法闭合多模态/模型选择 lineage、CapabilityInvocation/InvocationAttempt/CapabilityInvocationOutcome、Usage、telemetry correlation、隔离或 backend 故障不改变权威事实，或非 target future capability/删除配额被错误用来阻塞 Kernel Freeze。
+- target Witness 无法闭合 accepted Blueprint 授权、Contract 编码的 applicable obligations；或在对应义务适用时无法闭合多模态/模型选择 lineage、CapabilityInvocation/InvocationAttempt/CapabilityInvocationOutcome、Usage、telemetry correlation、隔离或 backend 故障不改变权威事实；或非 target future capability/删除配额被错误用来阻塞 Kernel Freeze。
 - target Profile 的 applicable obligations 未由 accepted Blueprint 授权而由 Contract/示例表自行发明或扩大，unknown/missing applicability 未 fail closed，Profile/Witness 示例形成固定 enum/taxonomy，或一个 Profile 的义务被外推为全部 target 的证明要求。
 - compatibility qualification、minimum test admission、formal Module governance 无法形成有向依赖，或 Extension Freeze 直接激活 PublicExtensionPort。
 - 执行/Workspace/Capability scope、Port/Profile identity、派发/恢复、资源/usage closure 可以绕过上游 Request/Decision/authorization/CAS/对账链。

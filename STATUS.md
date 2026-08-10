@@ -2,21 +2,26 @@
 
 > 最后更新：2026-08-10
 
-Veronica 当前处于项目初始化和架构治理加固阶段。
+Veronica 处于项目初始化与 Blueprint 规划阶段。一次性 Repository ProjectControl 上下文精简迁移已形成候选，正在等待未参与修改者独立只读审查；该 Repository 候选不形成 Blueprint、Contract、Gate/Evidence 或平台成熟度。
 
-- 根治理规则、路线图和 BP00-BP05 Blueprint 切片计划已形成草案，尚未发布；
-- PC11 一次性 Repository ProjectControl 上下文精简迁移处于 `in_progress`；BP00 readiness 因 governance migration under review 撤回，不是 blocked finding。迁移候选完成独立审查前 BP00-BP05 均为 `planned`，Blueprint 尚未开始；
-- PC00 Bootstrap 与 ReadinessRevision `35f243fab01fb25120e62d08102987ee16398290` 保留为历史记录；PC01 已删除仓库专用校验脚本，最终 Git 交付 Commit `13a3a173a8f7a56a12fe5c58d40fa0cee27e2963` 的标准验证和独立审查均已通过，当前为 `accepted`；
-- PC02 closeout Git Commit `e707ebc3177427dcee4c6b11b9a681eff0ca802e` 已记录第四版候选 `7ad7a0b22c7d8e956c66d25237e504c41abbb25b` 的完整验证和 blocker=`0`、major=`0`、minor=`0` 普通独立审查，当前为 `accepted`；该结论只关闭仓库计划加固，不关闭任何架构 finding；
-- PC03 参考目录维护保持 `accepted`；PC04 计划提交 `7e5606b756c83ca80ed43cd2a9afbef9ec64f274`、候选交付 `45a94aa8e945a55e0c786872d25d3520da1adfc0` 和 closeout `284632ead1e841e4b10cbc19e244a902d15a14b4` 已形成。writer threadId=`019fd51f-ff57-7dc0-9f3f-ec02d96cff17`、hostId=`local`；reviewer threadId=`019fd540-9b64-74c3-bbfb-66666fa2ed52`、hostId=`local` 对精确候选完成全程只读审查，结论 blocker=`0`、major=`0`、minor=`0`，三个 P1 finding 均关闭，PC04 保持 `accepted`。该 closeout 是新的 readiness source，但不形成 Veronica Gate/Evidence；
-- PC05 文档权威与 Blueprint 语言治理由 writer threadId=`019fd622-c4e4-73f1-992f-a3848d90930a`、hostId=`local` 执行。原候选 `b3e45ebf4f532b057288279964fa2a73a9d28e03` 经 reviewer threadId=`019fd640-9dba-78e0-a09b-ead75d1796ea`、hostId=`local` 独立只读审查得到 blocker=`0`、major=`1`、minor=`0`，未被 closeout；replan Commit `c6c1f0b5b1987ec070a583f5f2a16290b82d0e81` 后形成修正候选 `355df87dfceee08b7b8e79f753a21ba0d92b6cdb`，同一 reviewer 对精确候选及 Parent 重新独立审查为 blocker=`0`、major=`0`、minor=`0`，原 BP04 旧路径 finding 已关闭且无新 finding。PC05 closeout `c502aa4ac15440272fe7ea06ca1c41ba4af728ed` 的 Parent 精确为修正候选并已通过冻结验证，PC05 当前为 `accepted`；本结论只关闭 Repository ProjectControl 文档信息架构与语言权威治理，不形成 Blueprint/Contract/Gate/Evidence 或平台成熟度；
-- PC06 Specification 与实现布局治理由 writer threadId=`019fd6ab-7264-70c2-888a-142dd57f6a2c`、hostId=`local` 执行，启动 baseline 为 `12c10d7ee08f1bf869ce2bfd52a8a45c7af8a06f`，计划 Commit `3859c1fa63f91d5d15326b1d11d86f02a789e3f3`、候选 Commit `1c1cd343980fdb9c95885ca31db33feb31cb7780` 与 closeout Commit `6e0eb8f4cf39e68e9984bfc52eb1418e4ace24e3` 已形成。reviewer threadId=`019fd6c0-1d2d-7c70-8843-99d2508bea0c`、hostId=`local` 对精确候选完成独立只读审查，结论 blocker=`0`、major=`0`、minor=`0`；closeout Parent、三路径、链接、状态、禁区、历史只读和干净现场冻结检查均通过，PC06 当前为 `accepted`。本结论只关闭未来 `spec/blueprint/`、`spec/contract/`、repository-root Application workspace 与顶层 `modules/` 的 Repository ProjectControl 路径和职责治理，不创建这些目录或资产，不形成 Blueprint/Contract/Gate/Evidence 或平台成熟度；
-- PC07 Repository authority synchronization and BP00 readiness repair 由唯一 writer threadId=`019fd9f7-9d6f-7080-9fe6-03566f4c06d4`、hostId=`local` 执行，启动与 execution baseline 为 `main@d4a6a54e7883849948b55b40c133c3b520d2b81f`。计划 Commit `39259899851a466e630979f9753888bf77a1866b` 后的原 candidate `990b72ff348a06c8f1a1a17876fd4fecf2866ec4` 经 reviewer threadId=`019fda0d-3044-7133-b017-26c24a56ee3f`、hostId=`local` 精确审查为 blocker=`0`、major=`1`、minor=`0`；replan `b9a5cb0260d285ff9bc6a76582374663832d3c23` 后的 corrected candidate `7f15ba8b0bd08b87ab7f6ff15485daca51411e98` 经同一 reviewer 对精确 Commit 重新独立只读审查为 blocker=`0`、major=`0`、minor=`0`，无未关闭 finding，原 Major 已关闭。PC07 closeout `ba07f578d16dcba10450bcab1f629ca6797dd71c` 的 Parent 精确为 corrected candidate，提交路径精确为 `STATUS.md`、PC07 计划和 `plans/README.md`，冻结验证通过；PC07 当前为 `accepted`，只关闭 Repository ProjectControl authority 同步和计划加固，不形成 Blueprint/Contract/Gate/Evidence 或平台成熟度；
-- PC08 Capability evolution scope and execution eligibility 由唯一 writer threadId=`019fdb31-eb95-7191-87b5-fc906c7a8313`、hostId=`local` 执行，source ProjectControl threadId=`019fd14b-4b5a-72d3-9a3b-b1d3f46b3743`、hostId=`local` 保持只读；启动与 PC08 execution baseline 为 `main@3715347ba0efa7fd8bb1eeeb3ace7f1a45bc2b25`，计划 Commit `95eac946b36012aa59cff04da4028f807e2c271c` 的 Parent 精确为 baseline，候选 Commit `734c07db41cddcc279a06ae94b2d01683f36cee0` 的 Parent 精确为计划 Commit。reviewer threadId=`019fdb4b-be7e-71e1-b9d6-3dc74312f3c0`、hostId=`local` 对精确候选完成全程只读审查，结论 blocker=`0`、major=`0`、minor=`0`；closeout `72c5accce370e9a58af33bf8934adef41f11ffe3` 的 Parent 精确为候选，提交路径精确为 `STATUS.md`、PC08 计划和 `plans/README.md`，提交后冻结通过。PC08 当前为 `accepted`，只关闭 Repository ProjectControl 对未来 BP00/BP02 能力 identity、scope、演进、可见性、解析与调用资格责任的计划缺口，不形成平台领域事实或成熟度；
-- PC09 Clarify BP02 capability scope and test admission 由唯一 writer threadId=`019fdb8b-e2ba-7360-97d2-1bd666f95c2c`、hostId=`local` 执行，source ProjectControl threadId=`019fd14b-4b5a-72d3-9a3b-b1d3f46b3743`、hostId=`local` 保持只读；启动与 execution baseline 为 `main@e6f0e20d43aab7fa880724ea8a7872d134b4e71a`，计划 Commit `1154eeecc240c43a7ca008156968f76825946145` 的 Parent 精确为 baseline，候选 Commit `a0ad345ecd7fc7b941d1a8b6b9fb6d86899dfe45` 的 Parent 精确为计划 Commit。reviewer threadId=`019fdb9b-5a5f-7c82-a601-425024c011b6`、hostId=`local` 对精确候选完成独立只读审查，结论 blocker=`0`、major=`0`、minor=`0`，无未关闭 finding；source ProjectControl 对精确 BP02 Parent diff、两阶段 Parent/path 与成熟度边界复核无新增 finding，PC09 当前为 `accepted`。本切片只关闭 BP02 capability scope/Provider owner/ExternalProviderServiceRef、普通 ClientApplication eligibility、Tenant-shared/Principal-private MCP/Skill 四组合及 Experimental classification/minimum test admission 的 Repository ProjectControl 计划歧义；在 PC09 closeout 时 PC08 保持 `accepted`、BP00=`ready` 且 execution baseline 未锁定、BP01-BP05=`planned`，该历史结论不形成 Blueprint/ADR/Contract/Application/Module/Gate/Evidence 或平台成熟度；
-- PC10 Git-independent Blueprint identity and Digest verification hardening 由唯一 writer threadId=`019fdbbc-7a42-78f2-a553-c3b0dc13e048`、hostId=`local` 执行，source ProjectControl threadId=`019fd14b-4b5a-72d3-9a3b-b1d3f46b3743`、hostId=`local` 保持只读；启动与 execution baseline 精确为 `main@ecfba8d37629fffcd907cfc5f5675182e2f34a3f`。计划 Commit `cfd63ec7cb186ad8d1813867b948fc5f300a7a25`、原 candidate `55e2f6c662416e226dcc79a4576ce0977f45fe9c`、replan `a5b869af3149015dcff60ea8286880ab12f9a3b3`、corrected candidate `31626222ba1344361ada4bbca56a6f69d3b8dab0` 与 closeout `09dd85e45d62b666d12c581e93337b5f6fb78ac0` 形成精确线性链；closeout Parent 精确为 corrected candidate，提交路径精确为 `STATUS.md`、`plans/README.md` 与 PC10 计划，冻结验证通过。reviewer `019fdbda-b2c4-7911-90b0-ffef4f03aa5c@local` 的两次独立只读审查依次为 blocker=`0`、major=`1`、minor=`0` 和 blocker=`0`、major=`0`、minor=`0`，原 Major 已关闭且无新增 finding；source ProjectControl 复核无新增 finding。PC10 当前为 `accepted`；本结论只关闭 Repository ProjectControl verification hardening，不形成 Blueprint/ADR/Contract/Application/Module/Gate/Evidence 或平台成熟度；
-- PC10 的历史 closeout 与 readiness 记录仍可从 Git 追溯；当前治理迁移审查撤回 BP00 readiness。BP00-BP05 全部保持 `planned`，Blueprint 尚未开始；
-- OperationActorRef、ControlAuthority、Credential/Secret Ref、KernelInternalPort、ProviderResolution 首次激活、ApprovalGrant 并发消费和 ROADMAP 权威边界七项历史 finding，以及逻辑权威/事务/一致性边界、活跃 WorkOrder 追加输入、取消意图、denied Decision 并发语义、数据删除边界、评价分层和交付身份类型等新增事项均保持未关闭；关闭必须具有责任 BP 的验收判据和类型化证据，不能以术语出现替代；
-- 尚未发布 BlueprintRevision 或 ContractRevision；
-- 尚未开始 Application 实现；
-- 尚无 Application Baseline、Platform Integration、Extension Freeze、Reliability、Security、Compatibility Evolution、Kernel Freeze、post-freeze Evaluation、Module Admission、Deployment Profile Qualification、Production Readiness Gate 或 Production Approval 声明。
+## 当前阶段
+
+| 切片 | 状态 | 当前原因 |
+|---|---|---|
+| BP00 | `planned` | governance migration under review；不是 blocked finding |
+| BP01 | `planned` | 等待 BP00 accepted Blueprint 输入 |
+| BP02 | `planned` | 等待 BP01 accepted Blueprint 输入 |
+| BP03 | `planned` | 等待 BP02 accepted Blueprint 输入 |
+| BP04 | `planned` | 等待 BP03 accepted Blueprint 输入 |
+| BP05 | `planned` | 等待 BP04 accepted Blueprint 输入 |
+
+Blueprint 尚未开始；尚未形成 BlueprintRevision 或 ContractRevision。Contract、Application 和 Module 均未开始，也没有 Application Baseline、Platform Integration、Extension Qualification、Reliability、Security、Compatibility Evolution、Kernel Freeze、Evaluation、Module Admission、Deployment Qualification、Production Readiness 或 Production Approval 结果。
+
+## 未关闭风险
+
+- BP00：项目级文档仍需在 canonical Blueprint authority 形成后作权威审计与收缩；事实所有权、逻辑上下文、状态/Audit/Recording/Telemetry 分层、Kernel Admission、Tenant lineage、identity/eligibility/applicability 和 Git-independent canonical identity/Digest 仍未决定或验证。
+- BP01：执行状态、活跃 WorkOrder 输入、控制、Workspace、多 Agent、预算、Context/Plan、输出快照与 Recovery 的并发和权威边界仍未验收。
+- BP02：Capability family 演进、scope/visibility/cache、Provider/Module/Skill 生命周期、ExternalProviderServiceRef、Artifact、受限测试/兼容资格/正式治理和真实双实现成本仍未验收。
+- BP03：Business/ClientApplication/Tenant/Principal 谱系、ApprovalGrant 并发、Credential/Secret、用量结算、数据删除证明与 Artifact 安全输入仍未验收。
+- BP04：权威存储、派发不确定性、Fencing、迁移/恢复、Outbox/Inbox、容量、公平性、可靠性口径与候选基础设施仍未验收。
+- BP05：六层 Witness、Kernel Freeze 精确输入、后继 Evaluation 消费点和跨 BP 完整性仍未验收。

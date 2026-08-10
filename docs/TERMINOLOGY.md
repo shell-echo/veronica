@@ -433,11 +433,11 @@ GateResult 的 `blocked` 与计划状态 `blocked` 不是同一事实：前者�
 
 | 术语 | 最低语义 |
 |---|---|
-| `RepositoryChangePlan` | `plans/README.md` 中已索引的实施切片；包含基线 Commit、Scope、Non-goals、所有权边界、验证、停止条件、Rollback 和剩余风险。 |
-| `RepositoryValidationRecord` | 对精确基线和变更范围执行的标准命令、相关测试、退出码与结果摘要；不能替代平台 GateResult。 |
-| `RepositoryChangeCommit` | 保存计划或交付的普通 Git Commit；可以被后继计划引用，但不是 Veronica 平台 Revision。 |
+| `RepositoryChangePlan` | `plans/README.md` 中已索引的实施切片；包含适用权威输入、Scope、Non-goals、所有权边界、验证、停止条件、Rollback 和剩余风险。 |
+| `RepositoryValidationRecord` | 对执行时临时锁定的当前基线和变更范围执行的标准命令、相关测试、退出码与结果摘要；不能替代平台 GateResult。 |
+| `RepositoryChangeCommit` | 保存计划或交付的普通 Git Commit，只承担 Repository history/provenance，不是 Veronica 平台 Revision 或架构内容身份。 |
 
-计划状态 `accepted` 只表示仓库切片已提交、验证并关闭，不代表 Blueprint 冻结、Contract 通过、平台成熟或生产批准。PC00 使用的 BootstrapRevision、ReadinessRevision、DispatchRevision、DeliveryRevision、AcceptanceRevision 和 ProjectControl Evidence 术语仅属于其历史记录，不再约束 PC01 之后的前向流程。
+计划状态 `accepted` 只表示仓库切片已提交、验证并关闭，不代表 Blueprint 冻结、Contract 通过、平台成熟或生产批准。Repository 计划和验证记录不得定义或替代平台 Revision、Gate、Evidence 或 Decision。
 
 `ModuleAdmissionDecision` 只能消费 ModuleAdmissionGate 的 passed GateResult、有效 EvidenceBundle 和 EvidenceManifest，并绑定精确 ModulePackageRevision、ContractRevision、ProviderConformanceCoverageSetRevision、Gate 验证的同一 ProviderBindingProfilePairSetRevision、兼容范围、DeploymentProfile 约束和准入条件，不绑定某个精确 DeploymentProfile，也不覆盖 PairSet 或 CoverageSet 外 Pair。ProductionReadinessProfile 必须验证 ModuleAdmissionDecisionSet 的全部约束均被其精确 DeploymentProfile 满足。`KernelFreezeDecision` 绑定 KernelFreezeGate 的 passed GateResult、有效 EvidenceBundle、EvidenceManifest 和一个 KernelBaselineRevision，使该基线正式冻结并激活其中列明的 PublicExtensionPort；GateResult 和 ExtensionPortQualificationDecision 本身都不产生兼容承诺。`ProductionApprovalDecision` 只能在 ProductionReadinessGate 产生 passed GateResult、有效 EvidenceBundle 和 EvidenceManifest 后，由获授权主体对指定 ProductionReadinessProfile 作出，并记录有效期。ExtensionPortQualificationDecision、ModuleAdmissionDecision、KernelFreezeDecision 与 ProductionApprovalDecision 不能互相推导。
 

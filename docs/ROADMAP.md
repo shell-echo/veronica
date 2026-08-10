@@ -45,7 +45,7 @@ IndependentRealThinImplementation 不是完整产品模块。它只实现通过 
 
 | 阶段 | 主要交付 | 退出条件 | 不能据此声称 |
 |---|---|---|---|
-| 1. Blueprint Candidate | 稳定内核边界、事实所有权、Agent 执行语义、CapabilityPortRevision 与 Module 模型、信任边界、运维目标、WitnessScenarioRevision 和冻结规则 | BP00-BP05 均为 `accepted`，各切片的精确 Git 交付 Commit、验证结果、必要独立审查、偏差和剩余风险已记录，且不存在未关闭的阻塞发现 | Veronica GateResult、Contract 已形成或架构已冻结 |
+| 1. Blueprint Candidate | 稳定内核边界、事实所有权、Agent 执行语义、CapabilityPortRevision 与 Module 模型、信任边界、运维目标、WitnessScenarioRevision 和冻结规则 | BP00-BP05 均为 `accepted`，各切片交付已提交，验证结果、必要独立审查、偏差和剩余风险完整，且不存在未关闭的阻塞发现 | Veronica GateResult、Contract 已形成或架构已冻结 |
 | 2. Contract Artifact Gate | Schema、OpenAPI、状态机、Fixture、语义约束、ContractManifest、AuthorityTraceMatrix、ConformanceSuite、ConformanceProfile | ContractArtifactGate 对指向精确 Blueprint Revision 的 GateSubjectRef、ContractRevision 与校验脚本 Digest 验证双向权威闭包并产生 passed GateResult、有效 EvidenceBundle 和 EvidenceManifest；无未映射 Blueprint obligation 或无权威 Contract 语义 | Application 可运行或 Provider 已通过 ProviderConformanceGate |
 | 3. Application Dependency Lock Gate | 仅生成并验证绑定 Blueprint GateSubjectRef、ContractRevision、ContractArtifactGate GateResult、EvidenceBundle Digest 与 EvidenceManifest 的 ApplicationDependencyLock | ApplicationDependencyLockGate 产生 passed GateResult、有效 EvidenceBundle 和 EvidenceManifest，依赖准入与漂移检查通过 | Application 组件已实现 |
 | 4. Application Baseline Gate | 绑定 ApplicationDependencyLock 的单节点 Application 骨架、权威存储、编排、CapabilityInvocationGateway、DeterministicReferenceImplementation、StructuralIndependenceProbe | ApplicationBaselineGate 对基础路径产生 passed GateResult、有效 EvidenceBundle 和 EvidenceManifest | Platform Integration、Reliability 或 Kernel Freeze |
@@ -61,7 +61,7 @@ IndependentRealThinImplementation 不是完整产品模块。它只实现通过 
 | 14. Production Readiness Gate | 指定 KernelBaselineRevision、指向 Application Revision 的 GateSubjectRef、ModuleAdmissionDecisionSet、ProviderBindingRevisionSet、FormalProviderActivationSetRevision、ProductionEnvironmentRevision、已验收 DeploymentProfile、配置、策略、密钥、容量和运维责任 | ProductionReadinessGate 拒绝任何不能逐项追溯到 ModuleAdmissionDecisionSet、ProviderConformanceCoverageSetRevision 和当前有效 formal 运行资格链的生产 Binding/Profile，并对精确 ProductionReadinessProfile 产生 passed GateResult、有效 EvidenceBundle 和 EvidenceManifest | 已形成生产批准或其他环境已就绪 |
 | 15. Production Approval | 获授权主体对已通过 ProductionReadinessGate 的精确 ProductionReadinessProfile 作出批准 | 形成带主体、范围和有效期的 ProductionApprovalDecision | 其他版本、环境或 Module 已获批准 |
 
-Repository ProjectControl 只允许在上游切片计划为 `accepted`，且精确 Git 交付 Commit、验证结果、必要独立审查、偏差、剩余风险和仓库所有者授权均已记录、没有未关闭阻塞发现后派发后继仓库切片；该关系仅治理 Commit、计划和写边界。Git Commit 保存不可变交付历史，不需要外部 Ledger、多段控制 Revision 或后继消费决定。Veronica 平台 Gate 只能通过 GateSubjectRef、EvidenceInputRefSetRevision、GateResult、EvidenceBundle、EvidenceManifest 及具名平台 Decision 消费上游平台事实，不能导入 Repository ProjectControl 的状态或记录。阶段 3 至 9 可以为缩短反馈周期并行准备只读研究或不重叠的测试资产，但不能并行写入同一 Contract 或所有权边界，也不能绕过前置 Gate。
+Repository ProjectControl 只允许在上游切片计划为 `accepted`，且交付已提交、验证结果、必要独立审查、偏差、剩余风险和仓库所有者授权完整、没有未关闭阻塞发现后派发后继仓库切片；该关系仅治理当前计划和写边界。Git 保存不可变交付历史，精确 Commit 只在执行、审查或异常调查时按需引用，不复制到长期指导文档。Veronica 平台 Gate 只能通过 GateSubjectRef、EvidenceInputRefSetRevision、GateResult、EvidenceBundle、EvidenceManifest 及具名平台 Decision 消费上游平台事实，不能导入 Repository ProjectControl 的状态或记录。阶段 3 至 9 可以为缩短反馈周期并行准备只读研究或不重叠的测试资产，但不能并行写入同一 Contract 或所有权边界，也不能绕过前置 Gate。
 
 阶段 2 至 9 是 Kernel Freeze 前的受控学习闭环，不是假设首次设计永远正确。IndependentRealThinImplementation 发现边界错误时，必须形成新的 BlueprintRevision 与 ContractRevision 并重跑受影响 Gate，不能在 Application 中增加私有例外；未受影响的事实和 EvidenceBundle 按 EvidenceManifest 依赖保留。Kernel v1 冻结后才对列明的 ConformanceProfile 作兼容承诺；场景/产品 Evaluation 在冻结后形成自己的独立结论。
 

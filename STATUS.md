@@ -2,13 +2,13 @@
 
 > 最后更新：2026-08-10
 
-Veronica 处于项目初始化与 Blueprint 规划阶段。一次性 Repository ProjectControl 上下文精简迁移已形成候选，正在等待未参与修改者独立只读审查；该 Repository 候选不形成 Blueprint、Contract、Gate/Evidence 或平台成熟度。
+Veronica 处于项目初始化与 Blueprint 规划阶段。一次性 Repository ProjectControl 上下文精简迁移已完成独立只读审查和 Repository 状态收口；该 Repository 维护不形成 Blueprint、Contract、Gate/Evidence 或平台成熟度。
 
 ## 当前阶段
 
 | 切片 | 状态 | 当前原因 |
 |---|---|---|
-| BP00 | `planned` | governance migration under review；不是 blocked finding |
+| BP00 | `ready` | 输入、范围、所有权和验证已确认可派发；Blueprint 尚未开始，等待仓库所有者另行明确派发 |
 | BP01 | `planned` | 等待 BP00 accepted Blueprint 输入 |
 | BP02 | `planned` | 等待 BP01 accepted Blueprint 输入 |
 | BP03 | `planned` | 等待 BP02 accepted Blueprint 输入 |

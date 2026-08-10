@@ -2,7 +2,7 @@
 
 ## 状态
 
-`planned`。Repository governance migration 正在等待独立只读审查；Blueprint 尚未开始。迁移审查完成后仍需仓库所有者重新确认适用输入、范围和验证，才能进入 `ready`。
+`ready`。适用输入、范围、所有权和验证已确认可派发，但 Blueprint 尚未开始。只有仓库所有者未来另行明确派发并发生 `ready -> in_progress` 时，writer 才从当时未漂移的 HEAD 临时锁定 execution baseline 于可见任务上下文。
 
 ## 目标
 
@@ -74,7 +74,7 @@
 
 ## 停止条件
 
-- governance migration 审查未完成、仓库所有者未重新派发、适用输入漂移或独立审查存在未关闭 finding。
+- 仓库所有者未另行明确派发、适用输入漂移或必要审查存在未关闭 finding。
 - 正式术语、事实所有权、Business/Platform/Provider 边界、逻辑上下文/事务/一致性或状态分层不能唯一解释。
 - identity、ScopeRef/ActorRef、eligibility 或 applicability 必须通过默认允许、所有 ID 公共化、Provider 自报或项目级文档补写才能成立。
 - Kernel Admission 无法产生删减结果，Tenant lineage 必须由根文档预判，或根文档/根规则必须继续承担 Blueprint/Contract 语义。

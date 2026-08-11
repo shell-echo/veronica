@@ -2,7 +2,19 @@
 
 ## 状态
 
-`in_progress`。仓库所有者已派发唯一 writer；branch、未漂移的 execution baseline、三棵树、Git lock、当前状态、适用输入和所有权边界已经核验，baseline 只保存在可见任务上下文，不写入 tracked 文档。当前目标是形成可独立审查的 Candidate Commit；本切片不得自行标为 `accepted`，也不得执行独立审查或后继 BP01 readiness。
+`in_progress`。仓库所有者已派发同一唯一 writer 继续受限修复；branch、未漂移的 execution baseline、三棵树、Git lock、当前状态、适用输入和所有权边界已经重新核验，baseline 只保存在可见任务上下文，不写入 tracked 文档。独立只读审查结果为 0 blocker / 2 major / 1 minor，当前 Candidate 不可 closeout。当前目标是形成新的可独立审查 Candidate Commit；本切片不得自行标为 `accepted`，也不得执行独立审查、closeout 或后继 BP01 readiness。
+
+## 独立审查受限修复
+
+独立审查的两个 major finding 是：示例 verifier 会规范化缺失 final LF 且可能吞掉 metadata/ADR marker 提取失败；canonical Candidate prose 与“acceptance 不改变 canonical bytes”的规则没有形成无歧义的消费模型。一个 minor finding 是 `docs/README.md` 与 BP05 计划各有一句当前状态陈旧。全部 finding 在新的 Candidate Revision、验证和后继独立审查前保持未关闭。
+
+本次修复在原白名单基础上精确增加以下路径与权限，不扩大其他 Scope：
+
+- 新增 `spec/blueprint/verify_revision.py`，作为非 canonical、无第三方依赖、可在无 `.git` 导出中运行的内容一致性与 acceptance-consumption fixture verifier；它不是 Contract、Application、平台 Gate/Evidence 或 authenticity authority，也不进入 Blueprint canonical member 集合。
+- `docs/README.md` 仅可把“尚未形成 BlueprintRevision”同步为已形成但未 accepted 的 Candidate 当前状态；不得改变文档索引职责或权威层级。
+- `plans/BP05_KERNEL_WITNESS_EVALUATION_AND_FREEZE.md` 仅可把“Blueprint 尚未开始”同步为 BP00 Candidate 已开始但未 accepted、BP05 仍等待 accepted 上游；不得改变 BP05 Scope、Non-goals、owner、validation 或 architecture semantics。
+
+恢复 closeout 候选资格的必要条件是：verifier 对编码、换行、metadata、ADR marker 与所有 producer/extractor 失败可靠非零拒绝；VCS-neutral acceptance record 模型闭合 exact Blueprint/ADR identities 与 Digests、consumer precedence、fail-closed 和 authenticity/release trust 分界；两个 minor 仅按上述句子同步；新的 semantic identities/Digests、规定的正负 Fixture、精确累计路径与 clean 三棵树全部验证通过。满足这些条件只形成新的 Candidate，不形成 acceptance 或 closeout。
 
 ## 目标
 
@@ -77,8 +89,9 @@
 
 - 状态与记录：本计划、`plans/README.md`、`STATUS.md`。
 - Blueprint：`spec/blueprint/AGENTS.md`、`spec/blueprint/README.md`、`spec/blueprint/00_ARCHITECTURE_BASELINE.md`、`spec/blueprint/01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md`、`spec/blueprint/DECISIONS.md`。
+- 本次审查修复 verifier：新增 `spec/blueprint/verify_revision.py`，明确为非 canonical 验证辅助文件。
 - 收缩性同步：仅在 canonical candidate 已先形成对应权威内容后修改根 `README.md`、`docs/ROADMAP.md`、`docs/TERMINOLOGY.md`。
-- 根 `AGENTS.md`、`docs/README.md`、`docs/REFERENCES.md`、其他计划、`spec/contract/`、Application 实现路径和 `modules/` 只读。不创建 `START_HERE.md`。
+- 本次 current-state 同步：`docs/README.md` 与 `plans/BP05_KERNEL_WITNESS_EVALUATION_AND_FREEZE.md` 仅限“独立审查受限修复”列明的各一句；除这两个限定句子外，根 `AGENTS.md`、`docs/README.md`、`docs/REFERENCES.md`、BP01-BP05、其他计划、`spec/contract/`、Application 实现路径和 `modules/` 只读。不创建 `START_HERE.md`。
 - Technology Feasibility Track 的架构位置、责任接口和停止语义属于 BP00 Blueprint；具体 T1-T7 假设属于 BP04，future TF00 的执行资产与报告属于未来另行索引计划，BP00 不写入或预造。
 
 ## 验证与证据
@@ -124,10 +137,12 @@ BP00 当前保持 `in_progress`。英文 canonical Candidate 已形成，可由�
 - canonical member 变化和 Revision identity 变化均与原声明 mismatch；合成非成员文件的添加、修改、删除均不改变 Blueprint Digest。
 - authority、Kernel Admission、identity/scope/eligibility/applicability、四层信息模型、Technology Feasibility Track、Witness 阶段和成熟度负向边界完成 writer 语义核对。
 
+上述结果属于被审查的原 Candidate；独立审查已证明其中 verifier fail-closed 与 acceptance lifecycle 结论不足，不得作为修复后 Candidate 的验证证据复用。新的 Candidate 必须重新执行本计划列明的全部相关正负 Fixture。
+
 ### 偏差与待关闭项
 
 - 计划 Scope、Non-goals、输入、所有权和停止条件无偏差；未创建 Manifest、脚本、Contract、Application、Module、TF00、依赖锁、实现或翻译。
-- 独立架构审查尚未执行；任何 finding 必须先由新的显式修订关闭，BP00 才可能进入仓库所有者的后继处置。
+- 独立架构审查已执行并产生 0 blocker / 2 major / 1 minor；全部 finding 必须先由新的显式 Candidate Revision 和后继独立审查关闭，BP00 才可能进入仓库所有者的后继处置。
 - 包外 authenticity、official acceptance、Release Authority、签名/Attestation 与供应链信任机制保持后继权威待决；同包 Digest 只证明一致性。
 
 ## 停止条件
@@ -147,7 +162,7 @@ BP00 当前保持 `in_progress`。英文 canonical Candidate 已形成，可由�
 
 ## 剩余风险
 
-- Candidate 尚未经过未参与修改者的独立架构审查，也未由仓库所有者 accepted；后继切片不得消费。
+- Candidate 的独立架构审查 finding 尚未关闭，且仓库所有者未 accepted；后继切片不得消费。
 - 后继执行、能力、安全和可靠性设计仍可能暴露需要新 BP00/ADR Revision 的事实边界。
 - GateSubjectRef 最终判别联合、Contract Schema、包外 trust 机制和规范概念到实现 primitive 的复用映射仍由后继权威决定。
 - 技术基础尚未完成版本、许可证、来源、安全、供应链、升级、替代和成本评估。

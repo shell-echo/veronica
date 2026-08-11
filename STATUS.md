@@ -2,14 +2,14 @@
 
 > 最后更新：2026-08-11
 
-Veronica 处于项目初始化与 Blueprint Candidate 阶段。BP00 repair Candidate 已取得未参与修改者的 0 blocker / 0 major / 0 minor 独立复核，并按仓库所有者授权通过严格 AcceptanceRecord 与 package-external trusted tuple 完成 acceptance/closeout。BP00 当前为 `accepted`；BP01-BP05 保持 `planned`，整个 Blueprint Candidate 阶段尚未完成，本次没有执行 BP01 readiness。Contract、Application、TF00、Gate/Evidence、Kernel Freeze、Evaluation 或任何后继平台成熟度均未开始。
+Veronica 处于项目初始化与 Blueprint Candidate 阶段。BP00 已按仓库所有者授权通过严格 AcceptanceRecord 与 package-external trusted tuple 完成 acceptance/closeout，当前为 `accepted`。BP01 readiness reconciliation Candidate 已形成，正等待未参与修改者对计划范围、上游对齐与验证边界进行独立审查；BP01 及 BP02-BP05 仍保持 `planned`，本次不是 readiness 批准，也未开始 BP01 Blueprint implementation。整个 Blueprint Candidate 阶段尚未完成；Contract、Application、TF00、Gate/Evidence、Kernel Freeze、Evaluation 或任何后继平台成熟度均未开始。
 
 ## 当前阶段
 
 | 切片 | 状态 | 当前原因 |
 |---|---|---|
 | BP00 | `accepted` | 0 blocker / 0 major / 0 minor 独立复核、owner acceptance 授权、严格 AcceptanceRecord、package-external trusted tuple 与 closeout 验证均已闭合 |
-| BP01 | `planned` | 等待 BP00 accepted Blueprint 输入 |
+| BP01 | `planned` | accepted BP00 语义输入已锁定；readiness reconciliation Candidate 等待独立审查，未批准 `ready` |
 | BP02 | `planned` | 等待 BP01 accepted Blueprint 输入 |
 | BP03 | `planned` | 等待 BP02 accepted Blueprint 输入 |
 | BP04 | `planned` | 等待 BP03 accepted Blueprint 输入 |
@@ -20,7 +20,7 @@ Accepted BlueprintRevision 为 `veronica-blueprint-kernel-v1-revision-0002`，ca
 ## 未关闭风险
 
 - BP00：已 accepted 并完成 Repository closeout，当前无未关闭 review finding。AcceptanceRecord、完整 Blueprint/ADR bindings 与 package-external trusted tuple 已闭合，但具体签名/Attestation、Release Authority 实现和供应链机制仍由后继权威决定；accepted BP00 仍不形成 Contract、Application、Gate/Evidence、Kernel Freeze 或其他平台成熟度。
-- BP01：执行状态、活跃 WorkOrder 输入、控制、Workspace、预算、Context/Plan、输出快照与 Recovery 的并发和权威边界仍未验收；Conversation 的 owner/participants/visibility、Message author/actor、read/append/branch/share/revoke 权限、History 进入 ExecutionContext 的授权及同 Tenant 跨 Principal 分享/拒绝仍未决定；ConversationMessage -> History -> Context -> ModelInvocationSnapshot 的多模态内容语义、instruction provenance/precedence 与 Kernel 归属尚未决定；Memory 的事实 authority/scope/provenance/execution-context/cross-session reuse 语义，以及责任树与可选协作图的分界仍未决定，数据治理谓词由 BP03 独立拥有。
+- BP01：readiness reconciliation Candidate 已把 WorkflowRun 默认 Adapter-private-or-removed 边界、Context/Memory 的 Platform Governance 类别约束、完整 Context Engineering、Runtime/Sandbox portability 与 client observation/reconnect 分工纳入待审计划，但该计划尚未独立审查或批准 `ready`。执行状态、活跃 WorkOrder 输入、控制、Conversation/Workspace、Context/Memory、多模态 source cut、预算、输出快照、Recovery、portability 和客户端可观察语义仍未形成 accepted Blueprint；BP03 仍独立拥有数据治理/安全谓词，BP04 仍独立拥有可靠收敛、迁移/恢复与 reconnect 传递语义。
 - BP02：Capability family 演进、scope/visibility/cache、Provider/Module/Skill 生命周期、declarative-only 与 executable-bearing Skill 分类、Capability completion semantics、logical Gateway 部署形态、Artifact 与资格分层仍未验收；具体 target PublicExtensionPort Profiles 尚未决定，任一 accepted target 都必须以 mandatory replacement/qualification 和双真实实现为硬资格，其成本与差异证据尚未验收；policy-governed dynamic model/provider routing 的输入语义/模态约束、输出要求、representation compatibility、选择、重选与 fallback 边界仍未决定。
 - BP03：Business/ClientApplication/Tenant/Principal 谱系、ApprovalGrant 并发、Credential/Secret、用量结算、数据删除证明与 Artifact 安全输入仍未验收；模型/媒体/telemetry projection 的分级、导出、保留/删除与隔离规则尚未决定；同 Tenant 跨 Principal 的 Conversation/History authorization、privacy、retention/deletion、audit 与 sharing/revocation 安全谓词，以及可执行 Skill、Principal/Tenant 长期 Memory、indirect prompt injection、confused-deputy 与不可信内容回流的 trust/isolation/data/credential/consent/retention/deletion/retrieval/逐操作授权边界仍未决定。
 - BP04：权威存储、callback/poll/reconciliation、可靠 progress/partial/final 与 large Artifact delivery、派发不确定性、Fencing、分布式 clock/expiry/renew、迁移/恢复、Outbox/Inbox、容量、公平性和可靠性口径仍未验收；execution/capability-wide observability 及模型适用扩展边界尚未决定；T1-T7 是 BP04 整体高风险技术假设集合，只有 T7 是 vendor-neutral observability feasibility，全部假设及候选技术 ADR 均尚未形成 future TF00 可执行输入。

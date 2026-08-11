@@ -4,7 +4,7 @@
 
 项目文档导航和职责见 [文档索引](../docs/README.md)。未来 Blueprint 与机器 Contract 的 canonical 根路径分别为 `spec/blueprint/` 与 `spec/contract/`。Application 是独立阶段和实现交付概念，仓库根作为未来实现 workspace，不绑定固定 `application/` 目录。
 
-BP00 当前为 `accepted`，BP01-BP05 保持 `planned`。repair Candidate 的 0 blocker / 0 major / 0 minor 独立复核、仓库所有者 acceptance 授权、严格 AcceptanceRecord、package-external trusted tuple 和 closeout 验证均已闭合；整个 Blueprint Candidate 阶段尚未完成，本次没有执行 BP01 readiness。这不形成 Contract、Application、TF00、Gate/Evidence、Kernel Freeze、Evaluation 或任何后继平台成熟度。
+BP00 当前为 `accepted`，BP01-BP05 保持 `planned`。BP01 readiness reconciliation Candidate 已形成并等待未参与修改者独立审查；这是 Repository plan/readiness 维护，不是 `ready` 批准，也未开始 BP01 Blueprint implementation。整个 Blueprint Candidate 阶段尚未完成，且未形成新 BlueprintRevision、ADR、Contract、Application、TF00、Gate/Evidence、Kernel Freeze、Evaluation 或任何后继平台成熟度。
 
 ## 状态规则
 
@@ -38,7 +38,7 @@ BP00-BP05 依次形成 Blueprint Candidate。规范 BlueprintRevision 成员文�
 | ID | 状态 | 唯一交付责任 | 计划 | 上游语义依赖 |
 |---|---|---|---|---|
 | `BP00` | `accepted` | 项目权威、候选概念审计、Contract stability surface、Kernel admission、VCS-neutral identity/Digest 与 Technology Feasibility Track 边界 | [项目权威与稳定内核基线](BP00_MINIMUM_ARCHITECTURE_BASELINE.md) | accepted BlueprintRevision、五个 ADR Decision Revisions、AcceptanceRecord 与 0/0/0 closeout 验证已记录 |
-| `BP01` | `planned` | Agent 执行、Context、Workspace 与多 Agent | [Agent 执行与多 Agent](BP01_AGENT_EXECUTION_CONTEXT_AND_MULTI_AGENT.md) | BP00=`accepted`；accepted BP00 BlueprintRevision 与适用 ADR identities/Digests |
+| `BP01` | `planned` | Agent 执行、Context Engineering、Workspace、Recovery 与多 Agent 语义 | [Agent 执行与多 Agent](BP01_AGENT_EXECUTION_CONTEXT_AND_MULTI_AGENT.md) | accepted BP00 精确语义 tuple 已锁定；readiness reconciliation Candidate 等待独立审查 |
 | `BP02` | `planned` | Extension、Provider、Module、Model 与 Artifact 生命周期 | [扩展与 Provider 模型](BP02_EXTENSION_PROVIDER_MODULE_AND_MODEL.md) | BP01=`accepted`；accepted 累计 BlueprintRevision 与适用 ADR identities/Digests |
 | `BP03` | `planned` | Business、安全、多租户、Credential、用量与数据治理 | [安全与数据治理](BP03_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md) | BP02=`accepted`；accepted 累计 BlueprintRevision 与适用 ADR identities/Digests |
 | `BP04` | `planned` | Control Plane、可靠性、恢复、容量与运维 | [可靠性与运维](BP04_CONTROL_PLANE_RELIABILITY_AND_OPERABILITY.md) | BP03=`accepted`；accepted 累计 BlueprintRevision 与适用 ADR identities/Digests |

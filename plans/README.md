@@ -4,7 +4,7 @@
 
 项目文档导航和职责见 [文档索引](../docs/README.md)。未来 Blueprint 与机器 Contract 的 canonical 根路径分别为 `spec/blueprint/` 与 `spec/contract/`。Application 是独立阶段和实现交付概念，仓库根作为未来实现 workspace，不绑定固定 `application/` 目录。
 
-BP00 当前为 `accepted`，BP01-BP05 保持 `planned`。BP01 readiness reconciliation Candidate 的独立审查结果为 0 blocker / 1 major / 0 minor；唯一 Accounting ownership major 已形成窄修复，正等待对新精确交付的独立确认，不预写 0/0/0。这是 Repository plan/readiness 维护，不是 `ready` 批准，也未开始 BP01 Blueprint implementation。整个 Blueprint Candidate 阶段尚未完成，且未形成新 BlueprintRevision、ADR、Contract、Application、TF00、Gate/Evidence、Kernel Freeze、Evaluation 或任何后继平台成熟度。
+BP00 当前为 `accepted`，BP01 当前为 `ready`，BP02-BP05 保持 `planned`。BP01 readiness reconciliation 的原独立审查结果为 0 blocker / 1 major / 0 minor；唯一 Accounting ownership major 已完成窄修复，修复 Candidate 的独立复审结果为 0 blocker / 0 major / 0 minor。Scope、Non-goals、accepted 语义 tuple、所有权边界、验证、停止条件、Rollback、偏差和剩余风险已经完整，BP01 可由仓库所有者另行派发。`ready` 只是 Repository 计划可派发状态；本次未开始 BP01 Blueprint implementation，未锁定 execution baseline，也未形成新 BlueprintRevision、ADR、Contract、Application、TF00、Gate/Evidence、Kernel Freeze、Evaluation 或任何后继平台成熟度。未来只能在仓库所有者另行明确派发并执行 `ready -> in_progress` 时，从当时未漂移的 HEAD 临时锁定 execution baseline 于任务上下文，不写入 tracked 文档。整个 Blueprint Candidate 阶段尚未完成。
 
 ## 状态规则
 
@@ -38,7 +38,7 @@ BP00-BP05 依次形成 Blueprint Candidate。规范 BlueprintRevision 成员文�
 | ID | 状态 | 唯一交付责任 | 计划 | 上游语义依赖 |
 |---|---|---|---|---|
 | `BP00` | `accepted` | 项目权威、候选概念审计、Contract stability surface、Kernel admission、VCS-neutral identity/Digest 与 Technology Feasibility Track 边界 | [项目权威与稳定内核基线](BP00_MINIMUM_ARCHITECTURE_BASELINE.md) | accepted BlueprintRevision、五个 ADR Decision Revisions、AcceptanceRecord 与 0/0/0 closeout 验证已记录 |
-| `BP01` | `planned` | Agent 执行、Context Engineering、Workspace、Recovery 与多 Agent 语义 | [Agent 执行与多 Agent](BP01_AGENT_EXECUTION_CONTEXT_AND_MULTI_AGENT.md) | 0/1/0 的唯一 Accounting ownership major 已形成窄修复；等待新精确交付独立确认 |
+| `BP01` | `ready` | Agent 执行、Context Engineering、Workspace、Recovery 与多 Agent 语义 | [Agent 执行与多 Agent](BP01_AGENT_EXECUTION_CONTEXT_AND_MULTI_AGENT.md) | accepted BP00 语义 tuple 与 0/0/0 独立 readiness 复审已闭合；可由仓库所有者另行派发，execution baseline 尚未锁定 |
 | `BP02` | `planned` | Extension、Provider、Module、Model 与 Artifact 生命周期 | [扩展与 Provider 模型](BP02_EXTENSION_PROVIDER_MODULE_AND_MODEL.md) | BP01=`accepted`；accepted 累计 BlueprintRevision 与适用 ADR identities/Digests |
 | `BP03` | `planned` | Business、安全、多租户、Credential、用量与数据治理 | [安全与数据治理](BP03_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md) | BP02=`accepted`；accepted 累计 BlueprintRevision 与适用 ADR identities/Digests |
 | `BP04` | `planned` | Control Plane、可靠性、恢复、容量与运维 | [可靠性与运维](BP04_CONTROL_PLANE_RELIABILITY_AND_OPERABILITY.md) | BP03=`accepted`；accepted 累计 BlueprintRevision 与适用 ADR identities/Digests |

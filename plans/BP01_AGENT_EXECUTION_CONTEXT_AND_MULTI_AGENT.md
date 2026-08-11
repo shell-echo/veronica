@@ -2,7 +2,7 @@
 
 ## 状态
 
-`planned`。BP00 accepted 语义输入已锁定。readiness reconciliation Candidate 的独立审查结果为 0 blocker / 1 major / 0 minor；唯一 Accounting ownership major 已形成窄修复，正等待对新精确交付的独立确认，不预写 0/0/0。独立确认不自动使 BP01 成为 `ready`，本次未开始 BP01 Blueprint implementation。
+`ready`。BP00 accepted 语义输入已锁定。readiness reconciliation 的原独立审查结果为 0 blocker / 1 major / 0 minor；唯一 Accounting ownership major 已通过收缩预算/容量引用消费边界而修复，修复 Candidate 的独立复审结果为 0 blocker / 0 major / 0 minor。Scope、Non-goals、accepted 语义 tuple、所有权边界、验证、停止条件、Rollback、偏差和剩余风险已经完整，可由仓库所有者另行派发。`ready` 只表示 Repository 计划可派发；本次未开始 BP01 Blueprint implementation，未形成新 BlueprintRevision、ADR、Contract、Gate/Evidence 或成熟度。execution baseline 尚未锁定，只能在未来仓库所有者另行明确派发并执行 `ready -> in_progress` 时，从当时未漂移的 HEAD 临时锁定于任务上下文，不写入 tracked 文档。
 
 ## 目标
 
@@ -23,7 +23,7 @@
 | ADR Decision Revision | `ADR-BP00-005-R2` | `sha256:c90a32916e9c7c9f53c4518f27287efa6efb69099449ce55b9ac1860c3152b75` |
 | AcceptanceRecord | `f3af9c5f-598e-48bd-ae90-1958d144db06` | `sha256:8e4a9b39a8e2056d2ecb9d9a33da312d0234963b03671242641a4dfc997b9f2d` |
 
-AcceptanceRecord 的 authority identity 是 `veronica-repository-owner`。同包 Blueprint、ADR 与 AcceptanceRecord 值只证明完整性和内部绑定；accepted consumption 必须额外匹配仓库所有者提供的 package-external trusted authority identity、record identity 与 expected record Digest tuple，不得把 integrity 当作 authenticity。任一输入缺失、冲突、重排、无法验证或漂移时，BP01 保持 `planned` 并停止受影响的后继写入。
+AcceptanceRecord 的 authority identity 是 `veronica-repository-owner`。同包 Blueprint、ADR 与 AcceptanceRecord 值只证明完整性和内部绑定；accepted consumption 必须额外匹配仓库所有者提供的 package-external trusted authority identity、record identity 与 expected record Digest tuple，不得把 integrity 当作 authenticity。任一输入缺失、冲突、重排、无法验证或漂移时，当前 readiness 前提失效，BP01 不得进入 `in_progress`，并停止受影响的后继写入。
 
 ## Scope
 
@@ -67,8 +67,8 @@ AcceptanceRecord 的 authority identity 是 `veronica-repository-owner`。同包
 
 ## 所有权边界
 
-- 本次 readiness reconciliation 维护的唯一 writer 边界严格限于本计划、`plans/README.md` 和 `STATUS.md`。
-- 未来仅在 BP01 经独立 readiness 决定、仓库所有者另行派发并进入 `in_progress` 后，BP01 Blueprint writer 才可使用 `spec/blueprint/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md`、`spec/blueprint/README.md` 和 `spec/blueprint/DECISIONS.md`。这些 Blueprint 路径不在本次维护授权中。
+- 本次 readiness 状态决定的唯一 writer 边界严格限于本计划、`plans/README.md` 和 `STATUS.md`。
+- BP01 虽已完成独立 readiness 决定，但 execution baseline 尚未锁定。未来仅在仓库所有者另行明确派发并执行 `ready -> in_progress` 时，BP01 Blueprint writer 才从当时未漂移的 HEAD 临时锁定 baseline 于任务上下文，并可使用 `spec/blueprint/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md`、`spec/blueprint/README.md` 和 `spec/blueprint/DECISIONS.md`；baseline 不写入 tracked 文档。这些 Blueprint 路径不在本次维护授权中。
 - accepted BP00、BP02-BP05、README/docs、Contract、Application 和 `modules/` 全部只读；不创建 `START_HERE.md`。
 
 ## 验证与证据
@@ -109,7 +109,7 @@ AcceptanceRecord 的 authority identity 是 `veronica-repository-owner`。同包
 - collaboration/dependency edge 必须承载 Grant、Accounting Authority-issued 预算/容量引用的消费责任、cancel、排他责任或结果归属，或无法与 authority/responsibility tree 明确分离。
 - Recovery producer/事务边界无法由 BP01/BP04 ADR 与 Fixture 决定，来源/Lease/Fencing/scope/Binding 可错配，或未决副作用只能重新派发。
 - 必须修改 accepted BP00、BP02-BP05、README/docs、创建实现，或超出本次精确三路径所有权边界才能完成 readiness reconciliation。
-- 独立审查前必须将 BP01 预写为 `ready`/`in_progress`/`accepted`，开始 Blueprint implementation，或宣称新 Blueprint/ADR/Contract/Gate/Evidence/成熟度。
+- 仓库所有者另行明确派发前必须进入 `in_progress`、锁定 execution baseline、开始 Blueprint implementation，或宣称新 Blueprint/ADR/Contract/Gate/Evidence/成熟度；未来派发也不得跳过从当时未漂移 HEAD 临时锁定 baseline 的要求。
 
 ## Rollback
 
@@ -118,12 +118,13 @@ AcceptanceRecord 的 authority identity 是 `veronica-repository-owner`。同包
 ## 偏差
 
 - 原 readiness reconciliation Candidate 已修正 WorkflowRun 默认 Adapter-private-or-removed 与 Conversation/Workspace/Context/Memory 的 Platform Governance 类别内精化边界；这些修正及 Context Engineering 等其他边界未被本次窄修复改变。
-- 未参与修改者对原 Candidate 的独立审查结果为 0 blocker / 1 major / 0 minor。唯一 major 是 BP01 直接定义预算 ledger 事实/生命周期并验收其内部状态机，越过 accepted BP00 分配给 BP03/BP04 选择的 Accounting Authority 之唯一 writer 边界。本次已收缩为不可变预算/容量引用的非扩张绑定/消费接口，但仍等待对新精确交付的独立确认，不声称 0/0/0。
+- 未参与修改者对原 Candidate 的独立审查结果为 0 blocker / 1 major / 0 minor。唯一 major 是 BP01 直接定义预算 ledger 事实/生命周期并验收其内部状态机，越过 accepted BP00 分配给 BP03/BP04 选择的 Accounting Authority 之唯一 writer 边界；修复将 BP01 收缩为不可变预算/容量引用的非扩张绑定/消费接口，未参与修改者对该修复 Candidate 的独立复审结果为 0 blocker / 0 major / 0 minor，原 finding 已关闭。
 - 除唯一 major 直接涉及的 Budget/Accounting 子句外，原 Candidate 已审的 WorkflowRun/Kernel Admission 修正、Context Engineering 等其他 11 项边界保持不变。本次未形成 BP01 架构决定、BlueprintRevision 或 ADR，未改变 accepted BP00 或 BP02-BP05，也未超出精确三路径维护边界。
+- 本次 readiness 状态决定只把 BP01 从 `planned` 更新为 `ready`；它不授权或启动 Blueprint implementation，不锁定 execution baseline，也不形成 Contract、Gate/Evidence 或任何成熟度。
 
 ## 剩余风险
 
-- 本计划仍是待新精确交付独立确认的 readiness reconciliation repair Candidate；原 0/1/0 中的 Accounting ownership major 已形成窄修复，但不能在 reviewer 确认前作为 0/0/0 或 BP01 readiness 输入。
+- BP01 已具备 Repository 派发就绪性，但 execution baseline 尚未锁定，Blueprint implementation 尚未开始；未来派发前任何 accepted 输入、Scope、所有权、验证或停止条件漂移都会使当前 readiness 前提失效并要求停止、重新 reconciliation。
 - Accounting Authority-issued 预算/容量引用的当前性、撤销、重复消费和未知结果仍可能阻止操作派发；BP01 只能 fail closed 或向 Accounting Authority 提供上下文，不能靠本地计数、自建 ledger 或推断收敛来解除阻塞。
 - 部分框架可能无法导出足够的 model invocation、Context、source-cut 或 checkpoint 证明；这是 portability 约束的候选否定证据，不是把 Runtime 私有对象提升为 authority 的理由。
 - Long-term Memory 的 exact types 可能在 Platform Governance 内被 retain/merge/rename/remove/defer；任何跨 Kernel Admission 类别结论都需要 BP00-owned 新 Revision。分类前的产品预期、检索质量和存储便利不能替代 authority、consent、retention/deletion 与授权证据。

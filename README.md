@@ -24,7 +24,7 @@ Business Application 保留用户、组织、产品、订单、支付、Entitlem
 
 Veronica 遵守 Blueprint -> Contract -> Application 的单向权威顺序：Blueprint 决定架构和领域边界，Contract 只编码 accepted Blueprint 授权的语义，Application 只消费锁定且通过适用验收的上游输入。
 
-BP00 的精确英文 [BlueprintRevision](spec/blueprint/README.md) 已通过独立 AcceptanceRecord 与 package-external trusted tuple 被接受，Repository BP00 状态为 `accepted`；BP01-BP05 仍为 `planned`，整个 Blueprint Candidate 阶段尚未完成，也没有形成 Contract、Application、TF00、Gate/Evidence 或平台成熟度。当前进度和开放风险以 [STATUS.md](STATUS.md) 为准，可派发切片只以 [plans/README.md](plans/README.md) 为准。
+BP00 的精确英文 [BlueprintRevision](spec/blueprint/README.md) 已通过独立 AcceptanceRecord 与 package-external trusted tuple 被接受，Repository BP00 状态为 `accepted`；BP01 当前为可由仓库所有者另行派发的 `ready`，BP02-BP05 仍为 `planned`。`ready` 只表示 Repository 计划可派发：BP01 Blueprint implementation 尚未开始，BP01 execution baseline 尚未锁定；只有未来仓库所有者另行明确派发并执行 `ready -> in_progress` 时，才从当时未漂移的 HEAD 临时锁定于任务上下文。整个 Blueprint Candidate 阶段尚未完成；Contract、Application、TF00、Gate/Evidence 和后继平台成熟度均未开始。当前进度和开放风险以 [STATUS.md](STATUS.md) 为准，可派发切片只以 [plans/README.md](plans/README.md) 为准。
 
 根 README 只保留长期项目介绍和总体边界，不定义事实字段、状态机、CAS、Gate 输入或兼容承诺。Canonical 候选架构、事实所有权、Kernel Admission 与 ADR Decision Revision 均从 `spec/blueprint/README.md` 进入。
 

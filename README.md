@@ -24,7 +24,7 @@ Business Application 保留用户、组织、产品、订单、支付、Entitlem
 
 Veronica 遵守 Blueprint -> Contract -> Application 的单向权威顺序：Blueprint 决定架构和领域边界，Contract 只编码 accepted Blueprint 授权的语义，Application 只消费锁定且通过适用验收的上游输入。
 
-当前 BP00 已形成英文 [Blueprint Candidate](spec/blueprint/README.md)，但仍处于 Repository `in_progress`，等待独立审查；它不是 accepted Blueprint，也没有形成 Contract、Application、TF00、Gate/Evidence 或平台成熟度。当前进度和开放风险以 [STATUS.md](STATUS.md) 为准，可派发切片只以 [plans/README.md](plans/README.md) 为准。
+BP00 的精确英文 [BlueprintRevision](spec/blueprint/README.md) 已通过独立 AcceptanceRecord 与 package-external trusted tuple 被接受，Repository BP00 状态为 `accepted`；BP01-BP05 仍为 `planned`，整个 Blueprint Candidate 阶段尚未完成，也没有形成 Contract、Application、TF00、Gate/Evidence 或平台成熟度。当前进度和开放风险以 [STATUS.md](STATUS.md) 为准，可派发切片只以 [plans/README.md](plans/README.md) 为准。
 
 根 README 只保留长期项目介绍和总体边界，不定义事实字段、状态机、CAS、Gate 输入或兼容承诺。Canonical 候选架构、事实所有权、Kernel Admission 与 ADR Decision Revision 均从 `spec/blueprint/README.md` 进入。
 

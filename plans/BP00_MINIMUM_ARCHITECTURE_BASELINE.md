@@ -2,11 +2,11 @@
 
 ## 状态
 
-`in_progress`。repair Candidate 已由未参与修改者完成 0 blocker / 0 major / 0 minor 独立复核，仓库所有者已授权同一唯一 writer 执行本节精确列明的 acceptance/closeout。branch、未漂移的 execution baseline、三棵树、无持续 Git lock、当前状态、适用输入和所有权边界已重新核验，baseline 只保存在可见任务上下文，不写入 tracked 文档。当前 replan 不创建 AcceptanceRecord、不改变 canonical bytes、identity 或 Digest，也不把 BP00 标为 `accepted`；只有后继九路径 closeout 提交完成全部验证后才更新 BP00，且不得开始 BP01 readiness。
+`accepted`。repair Candidate 已由未参与修改者完成 0 blocker / 0 major / 0 minor 独立复核，并按仓库所有者授权通过严格 AcceptanceRecord、package-external trusted tuple、九路径同步与 closeout 验证完成 acceptance。canonical Blueprint、ADR 与 verifier bytes、identities 和 Digests 均未改变。BP01-BP05 保持 `planned`；本次未执行 BP01 readiness，也未形成 Contract、Application、TF00、Gate/Evidence、Kernel Freeze、Evaluation 或任何后继成熟度。
 
 ## Acceptance/closeout 授权
 
-repair Candidate 的全部既有 finding 已关闭，独立复核结果为 0 blocker / 0 major / 0 minor。该结果只作为 Repository closeout 输入；review 本身不等于 acceptance。仓库所有者另行授权本次 acceptance，并把 package-external trusted authority identity 固定为 `veronica-repository-owner`、authority-issued AcceptanceRecord identity 固定为 `f3af9c5f-598e-48bd-ae90-1958d144db06`。trusted expected AcceptanceRecord Digest 必须在精确记录 bytes 形成后由 verifier 重算并作为包外输入匹配；tracked 同包声明和状态记录只证明自包含一致性，不自行建立 authenticity 或 release trust。
+repair Candidate 的全部既有 finding 已关闭，独立复核结果为 0 blocker / 0 major / 0 minor。该结果只作为 Repository closeout 输入；review 本身不等于 acceptance。仓库所有者另行授权本次 acceptance，并把 package-external trusted authority identity 固定为 `veronica-repository-owner`、authority-issued AcceptanceRecord identity 固定为 `f3af9c5f-598e-48bd-ae90-1958d144db06`。verifier 从精确记录 bytes 重算的 trusted expected AcceptanceRecord Digest 为 `sha256:8e4a9b39a8e2056d2ecb9d9a33da312d0234963b03671242641a4dfc997b9f2d`；package-external tuple 已完整匹配。tracked 同包声明和状态记录只证明自包含一致性，不自行建立 authenticity 或 release trust。
 
 closeout 分为两个不可合并、不可 amend 的显式提交：
 
@@ -118,26 +118,27 @@ AcceptanceRecord 严格使用 canonical Blueprint 已定义的 `veronica-bluepri
 - Technology Feasibility Track ADR 明确 BP04、future TF00、BP05 的单向责任、非权威/可否决边界、缺失或否决结果的停止语义，以及不得反向定义 Blueprint、替代 Gate/Evidence 或形成成熟度的负向检查。
 - 记录实际路径、变更相关验证、BlueprintRevision/ADR identities 与 Digests、偏差、剩余风险和独立架构审查；Repository review 不成为 Blueprint freeze 或平台 Gate。
 
-## 当前 Candidate 记录
+## 当前 Accepted BP00 记录
 
-BP00 当前保持 `in_progress`。英文 canonical repair Candidate 已取得未参与修改者的 0 blocker / 0 major / 0 minor 独立复核和仓库所有者 acceptance/closeout 授权；当前仅形成 replan，AcceptanceRecord 与九路径 closeout 提交尚未形成。本记录不构成 acceptance、closeout、Blueprint freeze、Contract authority、平台 Gate/Evidence 或成熟度。
+BP00 当前为 `accepted`。英文 lifecycle-neutral revision、五个 ADR Decision Revisions、独立 AcceptanceRecord 与 package-external trusted tuple 已按 canonical consumer precedence 完整闭合；0 blocker / 0 major / 0 minor 独立复核、偏差、风险和 writer 验证已记录。该结论只接受精确 BP00 revision，不构成整个 Blueprint Candidate 阶段完成、Blueprint freeze、Contract authority、Application、平台 Gate/Evidence、Kernel Freeze、Evaluation 或后继成熟度。
 
 ### Semantic identities
 
 | 类型 | Identity | Canonical Digest |
 |---|---|---|
-| Candidate BlueprintRevision | `veronica-blueprint-kernel-v1-revision-0002` | `sha256:458414b23b3b45db7410a66194f9d1025471e2d17a0e4ff577e92e2f9a396e06` |
+| Accepted BlueprintRevision | `veronica-blueprint-kernel-v1-revision-0002` | `sha256:458414b23b3b45db7410a66194f9d1025471e2d17a0e4ff577e92e2f9a396e06` |
 | Tenant lineage ADR Decision Revision | `ADR-BP00-001-R2` | `sha256:90659a04bd4c088ad4ff0e3149f4c833d6aa63ddc3c271f09c10476aa17b9566` |
 | Contract Stability ADR Decision Revision | `ADR-BP00-002-R2` | `sha256:71176035d883da0e4e6f6dd80b4a8d39579bdf35ecf0123cd71c769fc90625d5` |
 | Blueprint/ADR identity ADR Decision Revision | `ADR-BP00-003-R2` | `sha256:adc3174c9dd1afbf6e2bf1e7895e2ef7dd03a76d9dccacad26d872024a0f89d7` |
 | GateSubject ADR Decision Revision | `ADR-BP00-004-R2` | `sha256:da36388b155cecc3101e64b9786860861614edd8e049dbe9bdf721baee5dfc8f` |
 | Technology Feasibility Track ADR Decision Revision | `ADR-BP00-005-R2` | `sha256:c90a32916e9c7c9f53c4518f27287efa6efb69099449ce55b9ac1860c3152b75` |
+| AcceptanceRecord | `f3af9c5f-598e-48bd-ae90-1958d144db06` | `sha256:8e4a9b39a8e2056d2ecb9d9a33da312d0234963b03671242641a4dfc997b9f2d` |
 
 ### 实际路径
 
 - closeout replan 增量路径：`STATUS.md`、`plans/README.md`、`plans/BP00_MINIMUM_ARCHITECTURE_BASELINE.md`。
-- 授权的后继 closeout 路径：`spec/blueprint/ACCEPTANCE_RECORD`、上述三份状态/计划文档、`README.md`、`docs/README.md`、`docs/ROADMAP.md`、`docs/TERMINOLOGY.md`、`plans/BP05_KERNEL_WITNESS_EVALUATION_AND_FREEZE.md`。
-- 本次唯一 minor 修复增量路径：`STATUS.md`、`plans/README.md`、`plans/BP00_MINIMUM_ARCHITECTURE_BASELINE.md`；本轮未修改 `spec/blueprint/` 或其他路径。
+- closeout 实际路径与授权路径精确一致：`spec/blueprint/ACCEPTANCE_RECORD`、上述三份状态/计划文档、`README.md`、`docs/README.md`、`docs/ROADMAP.md`、`docs/TERMINOLOGY.md`、`plans/BP05_KERNEL_WITNESS_EVALUATION_AND_FREEZE.md`。
+- 前次唯一 minor 修复增量路径：`STATUS.md`、`plans/README.md`、`plans/BP00_MINIMUM_ARCHITECTURE_BASELINE.md`；该次未修改 `spec/blueprint/` 或其他路径。
 - 状态与计划：`STATUS.md`、`plans/README.md`、`plans/BP00_MINIMUM_ARCHITECTURE_BASELINE.md`、`plans/BP05_KERNEL_WITNESS_EVALUATION_AND_FREEZE.md`。
 - canonical Blueprint 与目录规则：`spec/blueprint/AGENTS.md`、`spec/blueprint/README.md`、`spec/blueprint/00_ARCHITECTURE_BASELINE.md`、`spec/blueprint/01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md`、`spec/blueprint/DECISIONS.md`。
 - 非 canonical verifier：`spec/blueprint/verify_revision.py`。
@@ -145,9 +146,13 @@ BP00 当前保持 `in_progress`。英文 canonical repair Candidate 已取得未
 
 ### Writer 自检结果
 
-- closeout replan 只改变三份状态/计划文档；BP00 仍为 `in_progress`、BP01-BP05 仍为 `planned`，AcceptanceRecord 仍不存在。后继 closeout 必须重新验证九路径白名单、record self-digest、package-external trusted tuple、无 Git accepted consumption、canonical/ADR 两次重算和成熟度负向边界。
-- 本轮增量实际路径精确为三份状态/计划文档；canonical Blueprint、非 canonical verifier、semantic identities 与 Digests 均未修改，仍须以提交前后内容对象核对作为 Repository 验证证据。
-- 累计实际路径与 14 个授权路径精确一致；`docs/README.md` 与 BP05 计划只修改获准的各一句当前状态，其他只读输入、BP01-BP04、Contract、Application、Module 和外部路径未修改。
+- closeout 增量路径与授权九路径精确一致；AcceptanceRecord 严格字段顺序、UTF-8 without BOM、LF 和 exactly one final LF 通过，self-digest 重算匹配声明。
+- package-external authority/record/digest tuple 的 accepted consumption 通过；缺失 trust 或 authority、record、digest 任一错配均非零拒绝。同包 record 仍不自行证明 authenticity。
+- canonical Blueprint 与五个 ADR 连续两次稳定重算，完全无 `.git` 的导出 accepted consumption 通过；AcceptanceRecord 作为 non-member 未改变 Blueprint/ADR Digests。
+- 相对 acceptance 输入，`spec/blueprint/README.md`、`00_ARCHITECTURE_BASELINE.md`、`01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md`、`DECISIONS.md`、`AGENTS.md` 与 `verify_revision.py` 内容对象完全未变。
+- BP00=`accepted`、BP01-BP05=`planned`；本次没有执行 BP01 readiness，成熟度负向边界、Markdown 本地链接、whitespace/diff 与提交检查通过。
+- 前次 minor 增量实际路径精确为三份状态/计划文档；canonical Blueprint、非 canonical verifier、semantic identities 与 Digests 均未修改。
+- 累计实际路径与 15 个授权路径精确一致；本次五份状态同步文档与 BP05 计划只修改获准的当前状态句，其他只读输入、BP01-BP04、Contract、Application、Module 和外部路径未修改。
 - whitespace/diff、canonical UTF-8/LF/final-LF 和全仓 Markdown 本地链接检查通过；新 Candidate 的五个 ADR 与 Blueprint Digest 均连续两次稳定重算并匹配声明。
 - 完全无 `.git` 或 Git object database 的自包含导出连续两次读取 Revision identity、解析全部成员并重算相同 Digests；合成非成员添加、修改、删除均保持 Blueprint Digest 不变。
 - canonical member、Revision identity 与五个 ADR payload mutation 均非零 mismatch；missing/surplus final LF、CRLF、BOM、invalid UTF-8、duplicate/missing metadata marker/field、duplicate/missing ADR marker、producer read failure 及 member symlink escape 全部非零拒绝，未通过 pipeline 掩盖内部失败。
@@ -156,11 +161,11 @@ BP00 当前保持 `in_progress`。英文 canonical repair Candidate 已取得未
 
 ### 偏差与待关闭项
 
-- repair Candidate 的独立复核结果为 0 blocker / 0 major / 0 minor，既有 finding 全部关闭；该结果只是 Repository closeout 输入，acceptance 还要求 owner 授权、严格记录、包外 trusted tuple 与全部验证闭合。
+- repair Candidate 的独立复核结果为 0 blocker / 0 major / 0 minor，既有 finding 全部关闭；该结果只是 Repository closeout 输入，acceptance 另外要求的 owner 授权、严格记录、包外 trusted tuple 与全部验证现均已闭合。
 - 本次 replan 没有架构 Scope 偏差；唯一新增内容是精确 acceptance authority/record identity、两提交顺序、九路径白名单及同步/成熟度限制。Git Commit 继续只存在于任务上下文和 Repository provenance，不进入 tracked 内容 identity 或 acceptance binding。
 - 前次 repair replan 精确增加唯一非 canonical verifier 及两个 current-state 同步路径，架构 Scope 未扩大；但 Non-goals 的无例外脚本禁令没有同步该 verifier 例外，构成当前独立复审确认的唯一 ProjectControl 文字偏差。
 - 原独立审查的 0 blocker / 2 major / 1 minor 已由 repair Candidate 实质关闭；本次独立复审为 0 blocker / 0 major / 1 minor。该唯一 minor 已在三份状态/计划文档内窄修复，未修改 canonical Blueprint、verifier、semantic identity 或 Digest，也未创建新文件。
-- closeout replan 提交后 BP00 仍保持 `in_progress`；在真实 AcceptanceRecord 和最终 closeout 提交完成前不得声明 accepted，也不得开始 BP01 readiness。
+- closeout 已按 replan 完成，无未关闭 review finding 或架构 Scope 偏差；AcceptanceRecord 是唯一新增 non-member，其他八个路径只记录或同步 BP00 accepted 当前状态，canonical/ADR/verifier 未修改。
 - AcceptanceRecord 的 binding、consumer precedence 与 fail-closed 规则已定义；包外 trusted input 的具体签名/Attestation、Release Authority 和供应链机制仍由后继权威决定。同包 Digest 只证明一致性，不证明 authenticity。
 
 ## 停止条件
@@ -180,7 +185,7 @@ BP00 当前保持 `in_progress`。英文 canonical repair Candidate 已取得未
 
 ## 剩余风险
 
-- 0/0/0 review 与 owner 授权已具备，但严格 AcceptanceRecord、trusted expected record Digest、package-external tuple 验证和九路径 closeout 提交尚未形成；完成前后继切片不得消费。
+- BP00 已 accepted，但 BP01 readiness 尚未执行且 BP01-BP05 仍为 `planned`；整个 Blueprint Candidate 阶段和所有后继成熟度均未完成。
 - 后继执行、能力、安全和可靠性设计仍可能暴露需要新 BP00/ADR Revision 的事实边界。
 - GateSubjectRef 最终判别联合、Contract Schema、包外 trust 机制和规范概念到实现 primitive 的复用映射仍由后继权威决定。
 - 技术基础尚未完成版本、许可证、来源、安全、供应链、升级、替代和成本评估。

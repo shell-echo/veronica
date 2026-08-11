@@ -2,7 +2,7 @@
 
 ## 状态
 
-`planned`。等待 BP04 `accepted` 及其 accepted 累计 BlueprintRevision/适用 ADR identities 与 canonical Digests，并等待 BP04 accepted 后另行索引的 future TF00 完成适用高风险假设验证。TF00 必须在 BP05 acceptance 前完成；BP00 已形成但尚未 accepted 的 Blueprint Candidate，BP05 仍不得开始。
+`planned`。BP00 的精确 BlueprintRevision 与适用 ADR Decision Revisions 已 accepted；BP05 仍等待 BP01-BP04 依次 `accepted`、BP04 accepted 累计 BlueprintRevision/适用 ADR identities 与 canonical Digests，以及 BP04 accepted 后另行索引的 future TF00 完成适用高风险假设验证。TF00 必须在 BP05 acceptance 前完成；BP05 仍不得开始。
 
 ## 目标
 

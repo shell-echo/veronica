@@ -4,7 +4,7 @@
 
 本文件只描述阶段顺序、阶段边界和候选交付方向，不是可直接派发的实施计划，也不定义平台 Gate 状态机。可执行切片只以 [计划索引](../plans/README.md) 为准，当前进度和开放风险以 [项目状态](../STATUS.md) 为准。
 
-BP00 已形成英文 [Blueprint Candidate](../spec/blueprint/README.md)，但仍为 Repository `in_progress`，等待独立审查；没有 accepted Blueprint、Contract、Application、TF00、Gate/Evidence 或平台成熟度。下述后继阶段必须等待各自上游被正式接受，不能把路线图目标当作已实现事实。
+BP00 的精确英文 [BlueprintRevision](../spec/blueprint/README.md) 已通过独立 AcceptanceRecord 与 package-external trusted tuple 被接受，Repository BP00 状态为 `accepted`；BP01-BP05 仍为 `planned`，整个 Blueprint Candidate 阶段尚未完成，也没有 Contract、Application、TF00、Gate/Evidence 或平台成熟度。下述后继阶段必须等待各自上游被正式接受，不能把路线图目标当作已实现事实。
 
 ## Blueprint Candidate 阶段
 

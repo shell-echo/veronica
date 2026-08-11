@@ -1,6 +1,6 @@
 # Veronica 项目级术语
 
-本文只固定项目级规范命名、最低防冲突边界和文档导航，不替代 Blueprint 或 Contract。当前 BP00 已形成英文 [Blueprint Candidate](../spec/blueprint/README.md)，但仍为 Repository `in_progress`，不是 accepted Blueprint；后继 Contract 不得直接从本文补齐字段、状态机、CAS、并发、Gate 或兼容语义。
+本文只固定项目级规范命名、最低防冲突边界和文档导航，不替代 Blueprint 或 Contract。BP00 的精确英文 [BlueprintRevision](../spec/blueprint/README.md) 已通过独立 AcceptanceRecord 与 package-external trusted tuple 被接受，Repository BP00 状态为 `accepted`；BP01-BP05 仍为 `planned`，后继 Contract 不得直接从本文补齐字段、状态机、CAS、并发、Gate 或兼容语义。
 
 正式架构含义以 accepted BlueprintRevision 与适用 ADR Decision Revision 为准，机器编码以其授权的 ContractRevision 为准。项目术语变化必须由精确上游 owner 形成新 Revision，并同步本文的导航性摘要。
 

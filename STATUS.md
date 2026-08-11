@@ -2,24 +2,24 @@
 
 > 最后更新：2026-08-11
 
-Veronica 处于项目初始化与 Blueprint Candidate 阶段。BP00 已形成英文 canonical Candidate，并完成 writer 本地自检及独立只读审查；审查结果为 0 blocker / 2 major / 1 minor，finding 尚未关闭，因此当前 Candidate 不可 closeout。BP00 保持 `in_progress` 并进入受限修复；该 Candidate 不是 accepted Blueprint，Contract、Application、TF00、Gate/Evidence 或任何平台成熟度均未开始。
+Veronica 处于项目初始化与 Blueprint Candidate 阶段。BP00 原 Candidate 的独立只读审查结果为 0 blocker / 2 major / 1 minor；同一唯一 writer 已形成新的英文 canonical repair Candidate 和 writer 验证证据，等待未参与修改者对新 Candidate 的独立复审。BP00 保持 `in_progress`，不得 closeout；该 Candidate 不是 accepted Blueprint，Contract、Application、TF00、Gate/Evidence 或任何平台成熟度均未开始。
 
 ## 当前阶段
 
 | 切片 | 状态 | 当前原因 |
 |---|---|---|
-| BP00 | `in_progress` | 独立只读审查为 0 blocker / 2 major / 1 minor；verifier fail-closed、acceptance model 与两处当前状态 finding 待受限修复，当前 Candidate 不可 closeout且未 accepted |
+| BP00 | `in_progress` | 0 blocker / 2 major / 1 minor 的受限修复与 writer 验证已形成新 Candidate；等待独立复审确认，未 closeout且未 accepted |
 | BP01 | `planned` | 等待 BP00 accepted Blueprint 输入 |
 | BP02 | `planned` | 等待 BP01 accepted Blueprint 输入 |
 | BP03 | `planned` | 等待 BP02 accepted Blueprint 输入 |
 | BP04 | `planned` | 等待 BP03 accepted Blueprint 输入 |
 | BP05 | `planned` | 等待 BP04 accepted Blueprint 输入及其后另行索引的 future TF00 完成适用高风险假设验证 |
 
-已形成 Candidate BlueprintRevision `veronica-blueprint-kernel-v1-candidate-0001` 及五个 Candidate ADR Decision Revision；它们的 canonical Digest 可在无 Git object database 的自包含导出中重算。它们均未 accepted。Contract、Application、Module 和 TF00 均未开始，也没有 ContractRevision、Gate/Evidence、Application Baseline、Platform Integration、Extension Qualification、Reliability、Security、Compatibility Evolution、Kernel Freeze、Evaluation、Module Admission、Deployment Qualification、Production Readiness 或 Production Approval 结果。
+已形成 repair Candidate BlueprintRevision `veronica-blueprint-kernel-v1-revision-0002` 及五个 lifecycle-neutral ADR Decision Revision；它们的 canonical Digest 可在无 Git object database 的自包含导出中重算。当前包没有 AcceptanceRecord，它们均未 accepted。Contract、Application、Module 和 TF00 均未开始，也没有 ContractRevision、Gate/Evidence、Application Baseline、Platform Integration、Extension Qualification、Reliability、Security、Compatibility Evolution、Kernel Freeze、Evaluation、Module Admission、Deployment Qualification、Production Readiness 或 Production Approval 结果。
 
 ## 未关闭风险
 
-- BP00：Candidate 已覆盖概念审计、事实/逻辑上下文、四层信息模型、Kernel Admission、Tenant lineage、identity/scope/eligibility/applicability、VCS-neutral Revision/GateSubject、Contract Stability Tier、Technology Feasibility Track 与高层 Witness 边界；独立审查发现 verifier 未可靠拒绝非法输入、Candidate-to-accepted lifecycle model 不自洽，以及两处当前状态陈旧，全部 finding 尚待新的 Candidate Revision 关闭。包外 authenticity/release trust 的具体机制和后继精确 Contract encoding 仍故意未决定。
+- BP00：repair Candidate 已覆盖概念审计、事实/逻辑上下文、四层信息模型、Kernel Admission、Tenant lineage、identity/scope/eligibility/applicability、VCS-neutral Revision/GateSubject、Contract Stability Tier、Technology Feasibility Track 与高层 Witness 边界；writer 已以 fail-closed verifier、lifecycle-neutral canonical content、独立 AcceptanceRecord/trusted-input 顺序及两处精确状态同步形成 0/2/1 finding 的修复证据，仍等待独立复审确认。包外 authenticity/release trust 的具体机制和后继精确 Contract encoding 仍故意未决定。
 - BP01：执行状态、活跃 WorkOrder 输入、控制、Workspace、预算、Context/Plan、输出快照与 Recovery 的并发和权威边界仍未验收；Conversation 的 owner/participants/visibility、Message author/actor、read/append/branch/share/revoke 权限、History 进入 ExecutionContext 的授权及同 Tenant 跨 Principal 分享/拒绝仍未决定；ConversationMessage -> History -> Context -> ModelInvocationSnapshot 的多模态内容语义、instruction provenance/precedence 与 Kernel 归属尚未决定；Memory 的事实 authority/scope/provenance/execution-context/cross-session reuse 语义，以及责任树与可选协作图的分界仍未决定，数据治理谓词由 BP03 独立拥有。
 - BP02：Capability family 演进、scope/visibility/cache、Provider/Module/Skill 生命周期、declarative-only 与 executable-bearing Skill 分类、Capability completion semantics、logical Gateway 部署形态、Artifact 与资格分层仍未验收；具体 target PublicExtensionPort Profiles 尚未决定，任一 accepted target 都必须以 mandatory replacement/qualification 和双真实实现为硬资格，其成本与差异证据尚未验收；policy-governed dynamic model/provider routing 的输入语义/模态约束、输出要求、representation compatibility、选择、重选与 fallback 边界仍未决定。
 - BP03：Business/ClientApplication/Tenant/Principal 谱系、ApprovalGrant 并发、Credential/Secret、用量结算、数据删除证明与 Artifact 安全输入仍未验收；模型/媒体/telemetry projection 的分级、导出、保留/删除与隔离规则尚未决定；同 Tenant 跨 Principal 的 Conversation/History authorization、privacy、retention/deletion、audit 与 sharing/revocation 安全谓词，以及可执行 Skill、Principal/Tenant 长期 Memory、indirect prompt injection、confused-deputy 与不可信内容回流的 trust/isolation/data/credential/consent/retention/deletion/retrieval/逐操作授权边界仍未决定。

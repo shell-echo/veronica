@@ -1,49 +1,29 @@
 # BP00 Decision Revisions
 
-This file contains independent ADR Decision Revisions for the BP00 Candidate. Each canonical ADR payload includes its own authority-issued identity and is hashed independently from the enclosing BlueprintRevision.
+This file contains independent, lifecycle-neutral ADR Decision Revisions for the BP00 architecture revision. Each canonical ADR payload includes its own authority-issued identity and is hashed independently from the enclosing BlueprintRevision. Acceptance is established only by the separate AcceptanceRecord model in ADR-BP00-003.
 
 ## ADR Digest declarations
 
+<!-- ADR-DECLARATIONS-START -->
 | Decision Revision identity | Canonicalization | Declared Digest |
 |---|---|---|
-| `ADR-BP00-001-R1` | `veronica-adr-c14n-v1` | `sha256:d5ef92acb654b42ab75cda6089b62272d7fb1e35a26c6a5f3685e3cd5e314d9a` |
-| `ADR-BP00-002-R1` | `veronica-adr-c14n-v1` | `sha256:46a8312c38cd4c05ad3b51b74cf8cb717779db9aaed6425afda9ee0688d8f6f7` |
-| `ADR-BP00-003-R1` | `veronica-adr-c14n-v1` | `sha256:e152694f48c78d2efcb13f82b78ef3841dad07d46186741069f6b892810f78ed` |
-| `ADR-BP00-004-R1` | `veronica-adr-c14n-v1` | `sha256:dfcca232b4544d319dd64f9a1969c42a3ff701d75ba2c2ae2d66c6270a122259` |
-| `ADR-BP00-005-R1` | `veronica-adr-c14n-v1` | `sha256:6c888b37bc46a0d603f687d35acdb12dda5ed7077e60b94dc0a9ccdacd2c381b` |
+| `ADR-BP00-001-R2` | `veronica-adr-c14n-v2` | `sha256:90659a04bd4c088ad4ff0e3149f4c833d6aa63ddc3c271f09c10476aa17b9566` |
+| `ADR-BP00-002-R2` | `veronica-adr-c14n-v2` | `sha256:71176035d883da0e4e6f6dd80b4a8d39579bdf35ecf0123cd71c769fc90625d5` |
+| `ADR-BP00-003-R2` | `veronica-adr-c14n-v2` | `sha256:adc3174c9dd1afbf6e2bf1e7895e2ef7dd03a76d9dccacad26d872024a0f89d7` |
+| `ADR-BP00-004-R2` | `veronica-adr-c14n-v2` | `sha256:da36388b155cecc3101e64b9786860861614edd8e049dbe9bdf721baee5dfc8f` |
+| `ADR-BP00-005-R2` | `veronica-adr-c14n-v2` | `sha256:c90a32916e9c7c9f53c4518f27287efa6efb69099449ce55b9ac1860c3152b75` |
+<!-- ADR-DECLARATIONS-END -->
 
-`veronica-adr-c14n-v1` takes the exact UTF-8/LF bytes strictly between a matching `ADR-CANONICAL-START` and `ADR-CANONICAL-END` marker. Markers and this declaration table are excluded. The payload must end with exactly one LF. Prefix the payload with the exact ASCII bytes `veronica-adr-c14n-v1`, one NUL, its base-10 payload byte length without leading zeroes, and one NUL; SHA-256 hashes that stream. Because the Decision Revision identity appears inside the payload and the Digest declaration does not, identity is bound and self-reference is avoided.
+`veronica-adr-c14n-v2` takes the exact validated UTF-8/LF bytes strictly between one matching `ADR-CANONICAL-START` and `ADR-CANONICAL-END` marker. Invalid UTF-8, BOM, CR, missing or surplus final LF, unknown, missing, duplicate, nested, or mismatched markers are rejected without normalization. Markers and the declaration table are excluded. Prefix the payload with the exact ASCII bytes `veronica-adr-c14n-v2`, one NUL, its base-10 payload byte length without leading zeroes, and one NUL; SHA-256 hashes that stream. Because the Decision Revision identity appears exactly once inside the payload and the Digest declaration does not, identity is bound and self-reference is avoided.
 
-From an export root, this command prints all recomputed ADR Digests without Git:
+From an export root, `python3 spec/blueprint/verify_revision.py --root .` validates and prints every ADR Digest before validating the enclosing Blueprint. All extraction and hashing preparation occurs in that one process, so no failed producer or extractor can be masked by a later pipeline command.
 
-```sh
-extract_adr() {
-  LC_ALL=C awk -v start="<!-- ADR-CANONICAL-START:$adr -->" -v end="<!-- ADR-CANONICAL-END:$adr -->" '
-    $0 == start { if (inside || found) exit 2; inside=1; found=1; next }
-    $0 == end { if (!inside) exit 3; inside=0; closed=1; next }
-    inside { print }
-    END { if (!found || !closed || inside) exit 4 }
-  ' spec/blueprint/DECISIONS.md
-}
-for adr in ADR-BP00-001-R1 ADR-BP00-002-R1 ADR-BP00-003-R1 ADR-BP00-004-R1 ADR-BP00-005-R1; do
-  bytes=$(extract_adr | LC_ALL=C wc -c | tr -d '[:space:]')
-  digest=$(
-    (
-      printf 'veronica-adr-c14n-v1\0%s\0' "$bytes"
-      extract_adr
-    ) | openssl dgst -sha256 | awk '{print $NF}'
-  )
-  printf '%s sha256:%s\n' "$adr" "$digest"
-done
-```
+The declarations are consistency values, not lifecycle, authenticity, release-trust, or acceptance proof.
 
-The declarations are consistency values, not authenticity or acceptance proof.
-
-<!-- ADR-CANONICAL-START:ADR-BP00-001-R1 -->
+<!-- ADR-CANONICAL-START:ADR-BP00-001-R2 -->
 ## ADR-BP00-001: Product-scoped Tenant lineage
 
-- Decision Revision identity: `ADR-BP00-001-R1`
-- Status: Candidate
+- Decision Revision identity: `ADR-BP00-001-R2`
 - Owner: BP00 architecture authority
 
 ### Context
@@ -89,13 +69,12 @@ BusinessApplication -> ClientApplication -> Tenant -> Principal
 | Service principal for ClientApplication A supplies a Tenant from A | Identity alone is insufficient; require an explicit operation authority. |
 | Service principal for ClientApplication A supplies a Tenant from B | Reject before policy evaluation. |
 | Migration imports selected content from A to B | Produce a new B-owned fact with source provenance and authorization; do not reparent the A fact. |
-<!-- ADR-CANONICAL-END:ADR-BP00-001-R1 -->
+<!-- ADR-CANONICAL-END:ADR-BP00-001-R2 -->
 
-<!-- ADR-CANONICAL-START:ADR-BP00-002-R1 -->
+<!-- ADR-CANONICAL-START:ADR-BP00-002-R2 -->
 ## ADR-BP00-002: Contract Stability Surface and Tier model
 
-- Decision Revision identity: `ADR-BP00-002-R1`
-- Status: Candidate
+- Decision Revision identity: `ADR-BP00-002-R2`
 - Owner: BP00 architecture authority
 
 ### Context
@@ -134,13 +113,12 @@ A Tier does not grant Kernel admission, discovery, resolution, dispatch, applica
 | Public extension implementation passes one component test | No promotion; exact qualification and freeze inputs remain required. |
 | Application and extension surfaces reuse one schema primitive | Maintain separate surface identities and compatibility decisions. |
 | Adapter-private RuntimeSession is referenced by another component | Reject or promote through a new governed surface before consumption. |
-<!-- ADR-CANONICAL-END:ADR-BP00-002-R1 -->
+<!-- ADR-CANONICAL-END:ADR-BP00-002-R2 -->
 
-<!-- ADR-CANONICAL-START:ADR-BP00-003-R1 -->
+<!-- ADR-CANONICAL-START:ADR-BP00-003-R2 -->
 ## ADR-BP00-003: VCS-neutral BlueprintRevision and ADR Decision Revision identity
 
-- Decision Revision identity: `ADR-BP00-003-R1`
-- Status: Candidate
+- Decision Revision identity: `ADR-BP00-003-R2`
 - Owner: BP00 architecture authority
 
 ### Context
@@ -149,19 +127,18 @@ Git identifies repository history, not Veronica content. A consumer must identif
 
 ### Decision
 
-Use authority-issued, non-content-addressed revision identities that are cryptographically bound to canonical content Digests.
+Use authority-issued, non-content-addressed revision identities that are cryptographically bound to canonical content Digests, and keep content identity separate from lifecycle authority.
 
-For the BP00 Candidate:
+For this BP00 revision:
 
-- BlueprintRevision identity is `veronica-blueprint-kernel-v1-candidate-0001`.
+- BlueprintRevision identity is `veronica-blueprint-kernel-v1-revision-0002`. The identity is opaque; it carries no acceptance meaning.
 - Canonical members, in order, are `spec/blueprint/00_ARCHITECTURE_BASELINE.md`, `spec/blueprint/01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md`, `spec/blueprint/DECISIONS.md`, and `spec/blueprint/README.md`.
-- `spec/blueprint/AGENTS.md`, Git data, repository plans/status, translations, timestamps outside members, and undeclared files are non-members.
-- `veronica-blueprint-c14n-v1` uses the exact member bytes except that the README's one `lifecycle` line and one self-referential `declared_digest` line are replaced by fixed sentinels. It binds the Revision identity, metadata/canonicalization versions, algorithm, member declaration, member paths, byte lengths, and canonical member bytes.
-- UTF-8 without BOM, LF, exactly one final LF, fixed member order, explicit NUL separators, base-10 byte lengths, SHA-256, and lowercase hexadecimal are mandatory.
-- `lifecycle` is non-canonical process metadata. Acceptance does not mutate canonical bytes or imply a new identity; an authorized acceptance record must refer to the exact identity/Digest pair.
-- Any canonical content change creates a new BlueprintRevision identity. An identity is never rebound.
+- `spec/blueprint/AGENTS.md`, `spec/blueprint/verify_revision.py`, an AcceptanceRecord, Git data, repository plans/status, translations, timestamps outside members, and undeclared files are non-members.
+- `veronica-blueprint-c14n-v2` uses exact validated member bytes except that the README's one self-referential `declared_digest` line inside unique metadata markers is replaced by a fixed sentinel. It binds the Revision identity, metadata/canonicalization versions, algorithm, member declaration, member paths, byte lengths, and all other canonical bytes.
+- UTF-8 without BOM, LF, exactly one final LF, fixed unique member order, explicit NUL separators, base-10 byte lengths, SHA-256, and lowercase hexadecimal are mandatory. Invalid input is rejected and never normalized.
+- Canonical content contains no lifecycle field or ADR lifecycle status. Any canonical content change creates a new BlueprintRevision identity; an identity is never rebound.
 
-Each ADR uses `veronica-adr-c14n-v1` and a canonical payload delimited by exact identity-bearing markers in this file. The marker and Digest declaration are excluded. The stream binds the canonicalization identifier, byte length, and exact payload bytes. The payload itself contains the Decision Revision identity. Any normative decision change creates a new Decision Revision identity and block; an old block is not rewritten after acceptance.
+Each ADR uses `veronica-adr-c14n-v2` and one canonical payload delimited by unique exact identity-bearing markers in this file. The markers and Digest declaration are excluded. The stream binds the canonicalization identifier, byte length, and exact payload bytes. The payload itself contains its Decision Revision identity exactly once. Any normative payload change creates a new Decision Revision identity; an old identity is never rebound to changed payload bytes.
 
 ADR Decision Revision blocks are canonical members of the enclosing Blueprint through `DECISIONS.md`. Their independent declared Digests are outside their own payloads but inside the Blueprint member. Therefore:
 
@@ -170,7 +147,15 @@ ADR Decision Revision blocks are canonical members of the enclosing Blueprint th
 3. Blueprint identity and member declaration are bound because the remainder of README is canonical content.
 4. Blueprint Digest covers the ADR declarations, block order, and payload bytes.
 
-The in-package declared values prove consistency only. Authenticity, official acceptance, Release Authority, and supply-chain trust require a separately governed package-external trust input such as a trusted expected Digest, signature, or attestation. BP00 does not select that mechanism.
+Lifecycle is established by a separate immutable AcceptanceRecord, not by editing this content:
+
+1. Candidate-only distribution has no AcceptanceRecord. Repository status, review, a commit, and a matching content Digest cannot substitute for one.
+2. Acceptance creates exactly one VCS-neutral record at `spec/blueprint/ACCEPTANCE_RECORD`, outside the canonical member set. The record has an authority-issued identity, exact `accepted` decision, acceptance-authority identity, the exact BlueprintRevision identity/Digest, every declared ADR identity/Digest exactly once in declaration order, and its own declared Digest.
+3. `veronica-blueprint-acceptance-c14n-v1` validates strict bytes and replaces only the record's one self-referential Digest line with a sentinel before length-prefixed SHA-256 hashing. The record is immutable; changing any binding, decision, or authority creates different record content and Digest.
+4. A consumer first verifies Blueprint and ADR integrity, then exactly one record and all bindings, then package-external trusted input for the exact authority identity, record identity, and expected record Digest. Only the complete successful sequence authorizes accepted consumption.
+5. Missing record or trust input, a `candidate` or unknown decision, duplicate/conflicting records or fields, an incomplete/reordered/extra ADR set, any identity/Digest mismatch, or tampering fails closed. Canonical content has no competing lifecycle statement, so there is no precedence ambiguity to resolve.
+
+The in-package Blueprint, ADR, and AcceptanceRecord declarations prove consistency only. They do not authenticate the issuer. The package-external trusted input is authoritative for authenticity/release trust and may later use a signature or Attestation; BP00 fixes the separation and fail-closed boundary but does not select that trust mechanism.
 
 ### Required fixtures
 
@@ -184,6 +169,8 @@ The in-package declared values prove consistency only. Authenticity, official ac
 | Change Blueprint revision identity but keep the old declaration | Blueprint mismatch because identity is in the canonical metadata prefix. |
 | Add, modify, and remove a declared synthetic non-member | Blueprint Digest remains unchanged. |
 | Copy only self-contained metadata and members to a directory with no Git data | All identities resolve and all Digests recompute. |
+| Present one trusted AcceptanceRecord matching the Blueprint and complete ADR set | Accepted consumption succeeds without changing canonical content. |
+| Omit the record or external trust, use candidate/unknown decision, mismatch identity/Digest, duplicate/conflict a record or binding, or tamper with bytes | Accepted consumption rejects nonzero. |
 | Change optional Git provenance/location metadata | No identity, Digest, resolution, or applicability result changes. |
 
 ### Consequences
@@ -191,13 +178,13 @@ The in-package declared values prove consistency only. Authenticity, official ac
 - Repository-relative member paths are canonical package keys, not Git locations. An export preserves them as package structure.
 - A machine-readable manifest is unnecessary for this revision; future replacement requires a new canonicalization/metadata version and revision.
 - SHA-256 collision resistance is an integrity assumption, not a signature or source-authentication mechanism.
-<!-- ADR-CANONICAL-END:ADR-BP00-003-R1 -->
+- The same reviewed canonical Revision can later become consumable through a trusted AcceptanceRecord without changing its bytes, identity, or Digest; any canonical repair instead creates a new Revision and, for changed ADR payloads, new Decision Revisions.
+<!-- ADR-CANONICAL-END:ADR-BP00-003-R2 -->
 
-<!-- ADR-CANONICAL-START:ADR-BP00-004-R1 -->
+<!-- ADR-CANONICAL-START:ADR-BP00-004-R2 -->
 ## ADR-BP00-004: VCS-neutral and self-contained GateSubject boundary
 
-- Decision Revision identity: `ADR-BP00-004-R1`
-- Status: Candidate
+- Decision Revision identity: `ADR-BP00-004-R2`
 - Owner: BP00 architecture authority
 
 ### Context
@@ -249,13 +236,12 @@ Git commit, branch, tag, repository path, working-tree location, build host, or 
 - Repository provenance remains useful for diagnosis but cannot be the only current meaning.
 - Gate Evidence can travel with exported artifacts without Git.
 - Future Gate and Evidence schemas must keep applicability, integrity, authenticity, and maturity as separate decisions.
-<!-- ADR-CANONICAL-END:ADR-BP00-004-R1 -->
+<!-- ADR-CANONICAL-END:ADR-BP00-004-R2 -->
 
-<!-- ADR-CANONICAL-START:ADR-BP00-005-R1 -->
+<!-- ADR-CANONICAL-START:ADR-BP00-005-R2 -->
 ## ADR-BP00-005: One-way Technology Feasibility Track
 
-- Decision Revision identity: `ADR-BP00-005-R1`
-- Status: Candidate
+- Decision Revision identity: `ADR-BP00-005-R2`
 - Owner: BP00 architecture authority
 
 ### Context
@@ -306,4 +292,4 @@ BP05 must map each applicable BP04 hypothesis to exactly one current report. Mis
 - Architecture retains authority while still allowing empirical veto.
 - Feasibility work cannot start in BP00 and cannot be hidden inside BP05.
 - Vendor-neutral observability feasibility remains a BP04 hypothesis responsibility even if no PublicExtensionPort target is selected.
-<!-- ADR-CANONICAL-END:ADR-BP00-005-R1 -->
+<!-- ADR-CANONICAL-END:ADR-BP00-005-R2 -->

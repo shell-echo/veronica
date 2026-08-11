@@ -1,8 +1,8 @@
 # Architecture Baseline
 
-## Candidate status and authority
+## Revision content and authority
 
-This document is a normative member of `veronica-blueprint-kernel-v1-candidate-0001`. It defines BP00 architecture boundaries. It is a Candidate, not an accepted Blueprint, Contract, implementation design, Gate result, or maturity claim.
+This document is a normative member of `veronica-blueprint-kernel-v1-revision-0002`. It defines BP00 architecture boundaries without asserting lifecycle status. Accepted consumption requires the separate trusted AcceptanceRecord defined by this revision; the content alone is not a Contract, implementation design, Gate result, or maturity claim.
 
 Veronica is a governed execution platform for reliable, long-running AI-agent work. Its stable responsibility is to preserve authority, identity, isolation, authorization, execution knowledge, and failure convergence across Business Applications and replaceable capability implementations. It is not a Business Application, agent framework, workflow engine, model SDK, sandbox implementation, or product UI.
 

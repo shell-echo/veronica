@@ -1,6 +1,6 @@
 # Veronica 文档索引
 
-本目录集中项目级术语、路线图和非权威参考。目录位置不决定权威性；当前尚未形成 BlueprintRevision，本文和本目录不能反向定义 Blueprint、Contract、GateResult 或平台成熟度。
+本目录集中项目级术语、路线图和非权威参考。目录位置不决定权威性；当前已形成但尚未 accepted 的 Blueprint Candidate Revision，本文和本目录不能反向定义 Blueprint、Contract、GateResult 或平台成熟度。
 
 | 文档 | 职责与权威边界 |
 |---|---|

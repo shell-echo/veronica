@@ -2,7 +2,7 @@
 
 ## 状态
 
-`ready`。VCS-neutral GateSubject、Contract Stability Surface/Tier、Technology Feasibility Track 等适用计划责任已补齐并完成独立只读审查；输入、范围、所有权和验证可执行，可以由仓库所有者另行派发。这只形成 Repository readiness：Blueprint 尚未开始，也未形成 BlueprintRevision、ADR Decision Revision、Contract、Application、TF00、Gate/Evidence 或任何平台成熟度。只有仓库所有者未来另行明确派发并发生 `ready -> in_progress` 时，writer 才从当时未漂移的 HEAD 临时锁定 execution baseline 于可见任务上下文。
+`in_progress`。仓库所有者已派发唯一 writer；branch、未漂移的 execution baseline、三棵树、Git lock、当前状态、适用输入和所有权边界已经核验，baseline 只保存在可见任务上下文，不写入 tracked 文档。当前目标是形成可独立审查的 Candidate Commit；本切片不得自行标为 `accepted`，也不得执行独立审查或后继 BP01 readiness。
 
 ## 目标
 
@@ -94,6 +94,42 @@
 - Technology Feasibility Track ADR 明确 BP04、future TF00、BP05 的单向责任、非权威/可否决边界、缺失或否决结果的停止语义，以及不得反向定义 Blueprint、替代 Gate/Evidence 或形成成熟度的负向检查。
 - 记录实际路径、变更相关验证、BlueprintRevision/ADR identities 与 Digests、偏差、剩余风险和独立架构审查；Repository review 不成为 Blueprint freeze 或平台 Gate。
 
+## 当前 Candidate 记录
+
+BP00 当前保持 `in_progress`。英文 canonical Candidate 已形成，可由未参与修改者对精确 Candidate Commit 执行独立只读审查；本记录不构成 acceptance、Blueprint freeze、Contract authority、平台 Gate/Evidence 或成熟度。
+
+### Semantic identities
+
+| 类型 | Identity | Canonical Digest |
+|---|---|---|
+| Candidate BlueprintRevision | `veronica-blueprint-kernel-v1-candidate-0001` | `sha256:f4ff723de699fa031b79c938585678457ee2b4f5b3a7ab60ab5181e05e1a0374` |
+| Tenant lineage ADR Decision Revision | `ADR-BP00-001-R1` | `sha256:d5ef92acb654b42ab75cda6089b62272d7fb1e35a26c6a5f3685e3cd5e314d9a` |
+| Contract Stability ADR Decision Revision | `ADR-BP00-002-R1` | `sha256:46a8312c38cd4c05ad3b51b74cf8cb717779db9aaed6425afda9ee0688d8f6f7` |
+| Blueprint/ADR identity ADR Decision Revision | `ADR-BP00-003-R1` | `sha256:e152694f48c78d2efcb13f82b78ef3841dad07d46186741069f6b892810f78ed` |
+| GateSubject ADR Decision Revision | `ADR-BP00-004-R1` | `sha256:dfcca232b4544d319dd64f9a1969c42a3ff701d75ba2c2ae2d66c6270a122259` |
+| Technology Feasibility Track ADR Decision Revision | `ADR-BP00-005-R1` | `sha256:6c888b37bc46a0d603f687d35acdb12dda5ed7077e60b94dc0a9ccdacd2c381b` |
+
+### 实际路径
+
+- 状态与计划：`STATUS.md`、`plans/README.md`、`plans/BP00_MINIMUM_ARCHITECTURE_BASELINE.md`。
+- canonical Blueprint 与目录规则：`spec/blueprint/AGENTS.md`、`spec/blueprint/README.md`、`spec/blueprint/00_ARCHITECTURE_BASELINE.md`、`spec/blueprint/01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md`、`spec/blueprint/DECISIONS.md`。
+- 收缩性同步：`README.md`、`docs/ROADMAP.md`、`docs/TERMINOLOGY.md`。
+
+### Writer 自检结果
+
+- 实际路径与 11 个白名单路径精确一致；只读输入、BP01-BP05、Contract、Application、Module 和外部路径未修改。
+- whitespace/diff 检查、canonical UTF-8/LF/final-LF 检查和全仓 Markdown 本地链接检查通过。
+- 五个 ADR Digest 与 Blueprint Digest 均连续两次稳定重算并匹配同包声明。
+- 完全无 `.git` 或 Git object database 的自包含导出可以读取 Revision identity、解析全部成员并重算相同 Digest。
+- canonical member 变化和 Revision identity 变化均与原声明 mismatch；合成非成员文件的添加、修改、删除均不改变 Blueprint Digest。
+- authority、Kernel Admission、identity/scope/eligibility/applicability、四层信息模型、Technology Feasibility Track、Witness 阶段和成熟度负向边界完成 writer 语义核对。
+
+### 偏差与待关闭项
+
+- 计划 Scope、Non-goals、输入、所有权和停止条件无偏差；未创建 Manifest、脚本、Contract、Application、Module、TF00、依赖锁、实现或翻译。
+- 独立架构审查尚未执行；任何 finding 必须先由新的显式修订关闭，BP00 才可能进入仓库所有者的后继处置。
+- 包外 authenticity、official acceptance、Release Authority、签名/Attestation 与供应链信任机制保持后继权威待决；同包 Digest 只证明一致性。
+
 ## 停止条件
 
 - 仓库所有者未另行明确派发、适用输入漂移或必要审查存在未关闭 finding。
@@ -111,9 +147,8 @@
 
 ## 剩余风险
 
-- 后继执行、安全和可靠性设计可能暴露需修订的稳定事实边界。
-- 技术基础尚未完成版本、许可证、安全、供应链、升级和替代评估。
-- canonical members、算法、identity、Fixture、包外信任方案、Kernel Admission 结果和 Tenant lineage 均尚未决定或验证。
-- GateSubjectRef 最终联合、Contract Stability Surface/Tier 结果和规范概念到实现 primitive 的复用策略均尚未决定。
-- future TF00 尚未索引或执行；候选技术的可行性、成本、失败模式与否决结果未知，且其报告即使成功也不能证明架构、Contract 或成熟度。
-- 项目级文档仍含候选领域陈述；在 canonical authority 形成前只能作为待审计输入。
+- Candidate 尚未经过未参与修改者的独立架构审查，也未由仓库所有者 accepted；后继切片不得消费。
+- 后继执行、能力、安全和可靠性设计仍可能暴露需要新 BP00/ADR Revision 的事实边界。
+- GateSubjectRef 最终判别联合、Contract Schema、包外 trust 机制和规范概念到实现 primitive 的复用映射仍由后继权威决定。
+- 技术基础尚未完成版本、许可证、来源、安全、供应链、升级、替代和成本评估。
+- future TF00 尚未索引或执行；候选技术的可行性、失败模式与否决结果未知，且报告即使成功也不能证明架构、Contract 或成熟度。

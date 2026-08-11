@@ -1,25 +1,25 @@
 # Veronica 项目状态
 
-> 最后更新：2026-08-10
+> 最后更新：2026-08-11
 
-Veronica 处于项目初始化与 Blueprint 规划阶段。VCS-neutral GateSubject、Contract Stability Surface/Tier、Technology Feasibility Track 等适用计划责任已补齐并完成独立只读审查；输入、范围、所有权和验证可执行，BP00 已具备 Repository readiness，可以由仓库所有者另行派发。该 readiness 只表示仓库计划可派发；Blueprint 尚未开始，也未形成 BlueprintRevision、ADR Decision Revision、Contract、Application、TF00、Gate/Evidence 或任何平台成熟度。
+Veronica 处于项目初始化与 Blueprint Candidate 阶段。BP00 已形成英文 canonical Candidate，并完成 writer 本地自检；当前保持 `in_progress`，等待精确 Candidate Commit 的独立只读审查和仓库所有者后继处置。该 Candidate 不是 accepted Blueprint；Contract、Application、TF00、Gate/Evidence 或任何平台成熟度均未开始。
 
 ## 当前阶段
 
 | 切片 | 状态 | 当前原因 |
 |---|---|---|
-| BP00 | `ready` | 适用计划责任已补齐并完成独立只读审查；输入、范围、所有权和验证可执行，等待仓库所有者未来另行明确派发；Blueprint 尚未开始 |
+| BP00 | `in_progress` | 英文 canonical Candidate 与 VCS-neutral identity/Digest 已形成，writer 本地自检通过；等待 Candidate Commit 的独立只读审查，未 accepted |
 | BP01 | `planned` | 等待 BP00 accepted Blueprint 输入 |
 | BP02 | `planned` | 等待 BP01 accepted Blueprint 输入 |
 | BP03 | `planned` | 等待 BP02 accepted Blueprint 输入 |
 | BP04 | `planned` | 等待 BP03 accepted Blueprint 输入 |
 | BP05 | `planned` | 等待 BP04 accepted Blueprint 输入及其后另行索引的 future TF00 完成适用高风险假设验证 |
 
-Blueprint 尚未开始；尚未形成 BlueprintRevision 或 ADR Decision Revision。Contract、Application、Module 和 TF00 均未开始，也没有 ContractRevision、Gate/Evidence、Application Baseline、Platform Integration、Extension Qualification、Reliability、Security、Compatibility Evolution、Kernel Freeze、Evaluation、Module Admission、Deployment Qualification、Production Readiness 或 Production Approval 结果。
+已形成 Candidate BlueprintRevision `veronica-blueprint-kernel-v1-candidate-0001` 及五个 Candidate ADR Decision Revision；它们的 canonical Digest 可在无 Git object database 的自包含导出中重算。它们均未 accepted。Contract、Application、Module 和 TF00 均未开始，也没有 ContractRevision、Gate/Evidence、Application Baseline、Platform Integration、Extension Qualification、Reliability、Security、Compatibility Evolution、Kernel Freeze、Evaluation、Module Admission、Deployment Qualification、Production Readiness 或 Production Approval 结果。
 
 ## 未关闭风险
 
-- BP00：项目级候选概念审计、事实所有权、逻辑上下文、状态/Audit/Recording/Telemetry 分层、Kernel Admission、Tenant lineage、identity/eligibility/applicability、VCS-neutral GateSubject identity/Digest、Contract Stability Surface/Tier 与 Technology Feasibility Track 边界仍未决定或验证。
+- BP00：Candidate 已覆盖概念审计、事实/逻辑上下文、四层信息模型、Kernel Admission、Tenant lineage、identity/scope/eligibility/applicability、VCS-neutral Revision/GateSubject、Contract Stability Tier、Technology Feasibility Track 与高层 Witness 边界；独立架构审查尚未执行，Candidate 尚未 accepted，包外 authenticity/trust 机制和后继精确 Contract encoding 仍故意未决定。
 - BP01：执行状态、活跃 WorkOrder 输入、控制、Workspace、预算、Context/Plan、输出快照与 Recovery 的并发和权威边界仍未验收；Conversation 的 owner/participants/visibility、Message author/actor、read/append/branch/share/revoke 权限、History 进入 ExecutionContext 的授权及同 Tenant 跨 Principal 分享/拒绝仍未决定；ConversationMessage -> History -> Context -> ModelInvocationSnapshot 的多模态内容语义、instruction provenance/precedence 与 Kernel 归属尚未决定；Memory 的事实 authority/scope/provenance/execution-context/cross-session reuse 语义，以及责任树与可选协作图的分界仍未决定，数据治理谓词由 BP03 独立拥有。
 - BP02：Capability family 演进、scope/visibility/cache、Provider/Module/Skill 生命周期、declarative-only 与 executable-bearing Skill 分类、Capability completion semantics、logical Gateway 部署形态、Artifact 与资格分层仍未验收；具体 target PublicExtensionPort Profiles 尚未决定，任一 accepted target 都必须以 mandatory replacement/qualification 和双真实实现为硬资格，其成本与差异证据尚未验收；policy-governed dynamic model/provider routing 的输入语义/模态约束、输出要求、representation compatibility、选择、重选与 fallback 边界仍未决定。
 - BP03：Business/ClientApplication/Tenant/Principal 谱系、ApprovalGrant 并发、Credential/Secret、用量结算、数据删除证明与 Artifact 安全输入仍未验收；模型/媒体/telemetry projection 的分级、导出、保留/删除与隔离规则尚未决定；同 Tenant 跨 Principal 的 Conversation/History authorization、privacy、retention/deletion、audit 与 sharing/revocation 安全谓词，以及可执行 Skill、Principal/Tenant 长期 Memory、indirect prompt injection、confused-deputy 与不可信内容回流的 trust/isolation/data/credential/consent/retention/deletion/retrieval/逐操作授权边界仍未决定。

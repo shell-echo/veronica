@@ -4,7 +4,7 @@
 
 项目文档导航和职责见 [文档索引](../docs/README.md)。未来 Blueprint 与机器 Contract 的 canonical 根路径分别为 `spec/blueprint/` 与 `spec/contract/`。Application 是独立阶段和实现交付概念，仓库根作为未来实现 workspace，不绑定固定 `application/` 目录。
 
-BP00 当前为 `in_progress`，BP01-BP05 保持 `planned`。原 Candidate 的 0 blocker / 2 major / 1 minor 已由英文 canonical repair Candidate 实质关闭；该 repair Candidate 的独立复审结果为 0 blocker / 0 major / 1 minor，唯一 ProjectControl Non-goals 文字冲突已由同一唯一 writer 在三份状态/计划文档内窄修复，仍等待对新精确 Candidate Commit 的独立确认，不得 closeout。这不形成 accepted Blueprint、Contract、Application、TF00、Gate/Evidence 或任何平台成熟度。
+BP00 当前为 `in_progress`，BP01-BP05 保持 `planned`。repair Candidate 已取得未参与修改者的 0 blocker / 0 major / 0 minor 独立复核，仓库所有者已授权同一唯一 writer 按 BP00 计划执行严格 acceptance/closeout；当前仅完成 closeout replan，AcceptanceRecord 和最终九路径提交尚未形成。不得开始 BP01 readiness；该复核和授权本身不形成 accepted Blueprint、Contract、Application、TF00、Gate/Evidence 或任何平台成熟度。
 
 ## 状态规则
 
@@ -37,7 +37,7 @@ BP00-BP05 依次形成 Blueprint Candidate。规范 BlueprintRevision 成员文�
 
 | ID | 状态 | 唯一交付责任 | 计划 | 上游语义依赖 |
 |---|---|---|---|---|
-| `BP00` | `in_progress` | 项目权威、候选概念审计、Contract stability surface、Kernel admission、VCS-neutral identity/Digest 与 Technology Feasibility Track 边界 | [项目权威与稳定内核基线](BP00_MINIMUM_ARCHITECTURE_BASELINE.md) | 原 0/2/1 已实质关闭；repair Candidate 复审的 0/0/1 已窄修复，等待新精确 Candidate Commit 的独立确认，未 closeout 且未 accepted |
+| `BP00` | `in_progress` | 项目权威、候选概念审计、Contract stability surface、Kernel admission、VCS-neutral identity/Digest 与 Technology Feasibility Track 边界 | [项目权威与稳定内核基线](BP00_MINIMUM_ARCHITECTURE_BASELINE.md) | repair Candidate 独立复核为 0/0/0，且 owner 已授权严格 closeout；AcceptanceRecord 与最终九路径提交尚未形成 |
 | `BP01` | `planned` | Agent 执行、Context、Workspace 与多 Agent | [Agent 执行与多 Agent](BP01_AGENT_EXECUTION_CONTEXT_AND_MULTI_AGENT.md) | BP00=`accepted`；accepted BP00 BlueprintRevision 与适用 ADR identities/Digests |
 | `BP02` | `planned` | Extension、Provider、Module、Model 与 Artifact 生命周期 | [扩展与 Provider 模型](BP02_EXTENSION_PROVIDER_MODULE_AND_MODEL.md) | BP01=`accepted`；accepted 累计 BlueprintRevision 与适用 ADR identities/Digests |
 | `BP03` | `planned` | Business、安全、多租户、Credential、用量与数据治理 | [安全与数据治理](BP03_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md) | BP02=`accepted`；accepted 累计 BlueprintRevision 与适用 ADR identities/Digests |

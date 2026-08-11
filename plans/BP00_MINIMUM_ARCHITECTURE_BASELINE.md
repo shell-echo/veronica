@@ -2,21 +2,29 @@
 
 ## 状态
 
-`in_progress`。仓库所有者已派发同一唯一 writer 继续受限修复；branch、未漂移的 execution baseline、三棵树、Git lock、当前状态、适用输入和所有权边界已经重新核验，baseline 只保存在可见任务上下文，不写入 tracked 文档。原 Candidate 的 0 blocker / 2 major / 1 minor 已由 repair Candidate 实质关闭；该 repair Candidate 的独立复审结果为 0 blocker / 0 major / 1 minor，当前 Candidate 仍不可 closeout。当前目标是形成仅修复该 minor 的新精确 Candidate Commit，并等待未参与修改者独立确认；本切片不得自行标为 `accepted`，也不得执行独立审查、closeout 或后继 BP01 readiness。
+`in_progress`。repair Candidate 已由未参与修改者完成 0 blocker / 0 major / 0 minor 独立复核，仓库所有者已授权同一唯一 writer 执行本节精确列明的 acceptance/closeout。branch、未漂移的 execution baseline、三棵树、无持续 Git lock、当前状态、适用输入和所有权边界已重新核验，baseline 只保存在可见任务上下文，不写入 tracked 文档。当前 replan 不创建 AcceptanceRecord、不改变 canonical bytes、identity 或 Digest，也不把 BP00 标为 `accepted`；只有后继九路径 closeout 提交完成全部验证后才更新 BP00，且不得开始 BP01 readiness。
 
-## 独立审查受限修复
+## Acceptance/closeout 授权
 
-前次独立审查的 0 blocker / 2 major / 1 minor 已由 repair Candidate 实质关闭。对该 repair Candidate 的独立复审结果为 0 blocker / 0 major / 1 minor；唯一 minor 是本计划 Scope 和所有权边界已授权唯一非 canonical `spec/blueprint/verify_revision.py`，但 Non-goals 仍无例外禁止创建或执行脚本，且偏差记录没有承认该文字冲突。本次只修正这项 ProjectControl 自洽性，不修改 canonical Blueprint、verifier、semantic identity 或 Digest；新的精确 Candidate Commit 仍须由未参与修改者独立确认，不预写 0/0/0。
+repair Candidate 的全部既有 finding 已关闭，独立复核结果为 0 blocker / 0 major / 0 minor。该结果只作为 Repository closeout 输入；review 本身不等于 acceptance。仓库所有者另行授权本次 acceptance，并把 package-external trusted authority identity 固定为 `veronica-repository-owner`、authority-issued AcceptanceRecord identity 固定为 `f3af9c5f-598e-48bd-ae90-1958d144db06`。trusted expected AcceptanceRecord Digest 必须在精确记录 bytes 形成后由 verifier 重算并作为包外输入匹配；tracked 同包声明和状态记录只证明自包含一致性，不自行建立 authenticity 或 release trust。
 
-本次修复在原白名单基础上精确增加以下路径与权限，不扩大其他 Scope：
+closeout 分为两个不可合并、不可 amend 的显式提交：
 
-- 新增 `spec/blueprint/verify_revision.py`，作为非 canonical、无第三方依赖、可在无 `.git` 导出中运行的内容一致性与 acceptance-consumption fixture verifier；它不是 Contract、Application、平台 Gate/Evidence 或 authenticity authority，也不进入 Blueprint canonical member 集合。
-- `docs/README.md` 仅可把“尚未形成 BlueprintRevision”同步为已形成但未 accepted 的 Candidate 当前状态；不得改变文档索引职责或权威层级。
-- `plans/BP05_KERNEL_WITNESS_EVALUATION_AND_FREEZE.md` 仅可把“Blueprint 尚未开始”同步为 BP00 Candidate 已开始但未 accepted、BP05 仍等待 accepted 上游；不得改变 BP05 Scope、Non-goals、owner、validation 或 architecture semantics。
+1. replan 只修改 `STATUS.md`、`plans/README.md` 与本计划；提交后 BP00 仍为 `in_progress`、BP01-BP05 仍为 `planned`，且 `spec/blueprint/ACCEPTANCE_RECORD` 必须不存在。
+2. closeout 只可修改或创建以下九个路径：
+   - `spec/blueprint/ACCEPTANCE_RECORD`
+   - `STATUS.md`
+   - `plans/README.md`
+   - `plans/BP00_MINIMUM_ARCHITECTURE_BASELINE.md`
+   - `README.md`
+   - `docs/README.md`
+   - `docs/ROADMAP.md`
+   - `docs/TERMINOLOGY.md`
+   - `plans/BP05_KERNEL_WITNESS_EVALUATION_AND_FREEZE.md`
 
-前次 repair Candidate 已满足 verifier、AcceptanceRecord、状态同步、semantic identity/Digest、正负 Fixture、精确累计路径与 clean 三棵树要求，独立复审没有留下 blocker 或 major。当前唯一恢复条件是：Non-goals 明确排除已列明的唯一 verifier，偏差和审查记录如实反映 0/2/1 已实质关闭及当前 0/0/1，增量路径严格限于 `STATUS.md`、`plans/README.md` 与本计划，且 canonical Blueprint 与 verifier 内容保持不变。完成 writer 修复只形成新的 Candidate；在未参与修改者确认新精确 Commit 前，不形成 0/0/0、acceptance 或 closeout。
+AcceptanceRecord 严格使用 canonical Blueprint 已定义的 `veronica-blueprint-acceptance-v1` 格式、字段顺序、UTF-8 without BOM、LF 和 exactly one final LF，绑定当前 BlueprintRevision identity/Digest 与五个 ADR Decision Revision identities/Digests exactly once and in declaration order。`declared_record_digest` 只能由未修改的 verifier 对精确 bytes 重算后回填。AcceptanceRecord 是 immutable、VCS-neutral non-member；`spec/blueprint/README.md`、`00_ARCHITECTURE_BASELINE.md`、`01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md`、`DECISIONS.md`、`AGENTS.md` 与 `verify_revision.py` 全部只读，其 identity、Digest 和内容对象必须保持不变。
 
-针对当前唯一 minor，本次增量写入白名单仅为 `STATUS.md`、`plans/README.md` 与 `plans/BP00_MINIMUM_ARCHITECTURE_BASELINE.md`。前次 repair 白名单的其他路径在本轮全部只读，不创建真实 `spec/blueprint/ACCEPTANCE_RECORD`。
+五个同步文档和 BP05 计划只可把 BP00 `in_progress`、未 accepted 或等待审查的当前状态改为精确 BP00 revision 已 accepted；不得改变架构语义、BP05 Scope/Non-goals/owner/validation、依赖拓扑或成熟度顺序。整个 Blueprint Candidate 阶段仍未完成，因为 BP01-BP05 保持 `planned`；不得把 BP01 改为 `ready`/`in_progress`，也不得声称 Contract、Application、TF00、Gate/Evidence、Kernel Freeze、Evaluation 或后继成熟度已经开始。
 
 ## 目标
 
@@ -82,15 +90,15 @@
 
 - 不设计 BP01 的执行/Context/Workspace/Recovery、多 Agent 细节，BP02 的 Provider/Module/Port，或 BP03-BP05 的安全、可靠性、Evaluation、Witness 和 Freeze 细节。
 - 不创建 Contract、Application、Module、运行时代码或翻译资产，不锁定 PostgreSQL、Temporal、Redis 或 Agent 框架。
-- 不把候选逻辑上下文、Kernel Admission 分类、Tenant lineage、identity 算法或项目级文档现状写成已接受事实。
+- 不通过修改 lifecycle-neutral canonical content、项目级文档或 Repository review 本身建立 acceptance；本次只有严格 AcceptanceRecord、完整 bindings 与 package-external trusted tuple 全部匹配后才能把精确 BP00 revision 记录为 accepted。
 - 不预先决定现有术语的 Kernel 或 Contract Stability Surface/Tier 归属，不把规范概念机械映射为独立 type/struct/table/API/Schema/service。
 - 不强制特定建模流派、机器 Manifest、content-addressed identity、真实文件成员关系、最终 GateSubjectRef 字段联合或包外信任方案。
 - 除“独立审查受限修复”已列明的唯一、非 canonical、无第三方依赖 `spec/blueprint/verify_revision.py` 外，不执行或创建 TF00、spike、Harness、运行时源码、其他脚本、依赖锁、部署或技术选型；该 verifier 不是 Contract、Application、平台 Gate/Evidence 或 authenticity authority，可行性工作必须等待 BP04 accepted 后的独立索引计划。
 
 ## 所有权边界
 
-- 状态与记录：本计划、`plans/README.md`、`STATUS.md`。
-- 当前唯一 minor 的增量写入边界仅为上述三份状态与计划文档；本轮所有 `spec/blueprint/` 文件（包括 verifier）、根 `README.md`、`docs/`、BP01-BP05、其他计划、`spec/contract/`、Application 实现路径和 `modules/` 全部只读。
+- replan 状态与记录：只修改本计划、`plans/README.md`、`STATUS.md`；AcceptanceRecord 和其他路径只读。
+- closeout 写入边界：只修改“Acceptance/closeout 授权”列明的九个路径；其中 `README.md`、`docs/README.md`、`docs/ROADMAP.md`、`docs/TERMINOLOGY.md` 与 BP05 计划只同步 BP00 accepted 当前状态。
 - Blueprint：`spec/blueprint/AGENTS.md`、`spec/blueprint/README.md`、`spec/blueprint/00_ARCHITECTURE_BASELINE.md`、`spec/blueprint/01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md`、`spec/blueprint/DECISIONS.md`。
 - 本次审查修复 verifier：新增 `spec/blueprint/verify_revision.py`，明确为非 canonical 验证辅助文件。
 - 收缩性同步：仅在 canonical candidate 已先形成对应权威内容后修改根 `README.md`、`docs/ROADMAP.md`、`docs/TERMINOLOGY.md`。
@@ -112,7 +120,7 @@
 
 ## 当前 Candidate 记录
 
-BP00 当前保持 `in_progress`。英文 canonical repair Candidate 的原 0/2/1 已实质关闭，独立复审仅留下 0/0/1 的 ProjectControl Non-goals 文字冲突；该 minor 已由同一唯一 writer 在三份状态/计划文档内窄修复，等待未参与修改者对新的精确 Candidate Commit 独立确认。本记录不构成 0/0/0、acceptance、closeout、Blueprint freeze、Contract authority、平台 Gate/Evidence 或成熟度。
+BP00 当前保持 `in_progress`。英文 canonical repair Candidate 已取得未参与修改者的 0 blocker / 0 major / 0 minor 独立复核和仓库所有者 acceptance/closeout 授权；当前仅形成 replan，AcceptanceRecord 与九路径 closeout 提交尚未形成。本记录不构成 acceptance、closeout、Blueprint freeze、Contract authority、平台 Gate/Evidence 或成熟度。
 
 ### Semantic identities
 
@@ -127,6 +135,8 @@ BP00 当前保持 `in_progress`。英文 canonical repair Candidate 的原 0/2/1
 
 ### 实际路径
 
+- closeout replan 增量路径：`STATUS.md`、`plans/README.md`、`plans/BP00_MINIMUM_ARCHITECTURE_BASELINE.md`。
+- 授权的后继 closeout 路径：`spec/blueprint/ACCEPTANCE_RECORD`、上述三份状态/计划文档、`README.md`、`docs/README.md`、`docs/ROADMAP.md`、`docs/TERMINOLOGY.md`、`plans/BP05_KERNEL_WITNESS_EVALUATION_AND_FREEZE.md`。
 - 本次唯一 minor 修复增量路径：`STATUS.md`、`plans/README.md`、`plans/BP00_MINIMUM_ARCHITECTURE_BASELINE.md`；本轮未修改 `spec/blueprint/` 或其他路径。
 - 状态与计划：`STATUS.md`、`plans/README.md`、`plans/BP00_MINIMUM_ARCHITECTURE_BASELINE.md`、`plans/BP05_KERNEL_WITNESS_EVALUATION_AND_FREEZE.md`。
 - canonical Blueprint 与目录规则：`spec/blueprint/AGENTS.md`、`spec/blueprint/README.md`、`spec/blueprint/00_ARCHITECTURE_BASELINE.md`、`spec/blueprint/01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md`、`spec/blueprint/DECISIONS.md`。
@@ -135,6 +145,7 @@ BP00 当前保持 `in_progress`。英文 canonical repair Candidate 的原 0/2/1
 
 ### Writer 自检结果
 
+- closeout replan 只改变三份状态/计划文档；BP00 仍为 `in_progress`、BP01-BP05 仍为 `planned`，AcceptanceRecord 仍不存在。后继 closeout 必须重新验证九路径白名单、record self-digest、package-external trusted tuple、无 Git accepted consumption、canonical/ADR 两次重算和成熟度负向边界。
 - 本轮增量实际路径精确为三份状态/计划文档；canonical Blueprint、非 canonical verifier、semantic identities 与 Digests 均未修改，仍须以提交前后内容对象核对作为 Repository 验证证据。
 - 累计实际路径与 14 个授权路径精确一致；`docs/README.md` 与 BP05 计划只修改获准的各一句当前状态，其他只读输入、BP01-BP04、Contract、Application、Module 和外部路径未修改。
 - whitespace/diff、canonical UTF-8/LF/final-LF 和全仓 Markdown 本地链接检查通过；新 Candidate 的五个 ADR 与 Blueprint Digest 均连续两次稳定重算并匹配声明。
@@ -145,9 +156,11 @@ BP00 当前保持 `in_progress`。英文 canonical repair Candidate 的原 0/2/1
 
 ### 偏差与待关闭项
 
+- repair Candidate 的独立复核结果为 0 blocker / 0 major / 0 minor，既有 finding 全部关闭；该结果只是 Repository closeout 输入，acceptance 还要求 owner 授权、严格记录、包外 trusted tuple 与全部验证闭合。
+- 本次 replan 没有架构 Scope 偏差；唯一新增内容是精确 acceptance authority/record identity、两提交顺序、九路径白名单及同步/成熟度限制。Git Commit 继续只存在于任务上下文和 Repository provenance，不进入 tracked 内容 identity 或 acceptance binding。
 - 前次 repair replan 精确增加唯一非 canonical verifier 及两个 current-state 同步路径，架构 Scope 未扩大；但 Non-goals 的无例外脚本禁令没有同步该 verifier 例外，构成当前独立复审确认的唯一 ProjectControl 文字偏差。
 - 原独立审查的 0 blocker / 2 major / 1 minor 已由 repair Candidate 实质关闭；本次独立复审为 0 blocker / 0 major / 1 minor。该唯一 minor 已在三份状态/计划文档内窄修复，未修改 canonical Blueprint、verifier、semantic identity 或 Digest，也未创建新文件。
-- 新的精确 Candidate Commit 仍待未参与修改者独立确认；当前不声明 0/0/0，BP00 保持 `in_progress` 且不得 closeout。
+- closeout replan 提交后 BP00 仍保持 `in_progress`；在真实 AcceptanceRecord 和最终 closeout 提交完成前不得声明 accepted，也不得开始 BP01 readiness。
 - AcceptanceRecord 的 binding、consumer precedence 与 fail-closed 规则已定义；包外 trusted input 的具体签名/Attestation、Release Authority 和供应链机制仍由后继权威决定。同包 Digest 只证明一致性，不证明 authenticity。
 
 ## 停止条件
@@ -167,7 +180,7 @@ BP00 当前保持 `in_progress`。英文 canonical repair Candidate 的原 0/2/1
 
 ## 剩余风险
 
-- 唯一 minor 的窄修复 Candidate 尚待未参与修改者对新精确 Commit 独立确认，且仓库所有者未 accepted；后继切片不得消费。
+- 0/0/0 review 与 owner 授权已具备，但严格 AcceptanceRecord、trusted expected record Digest、package-external tuple 验证和九路径 closeout 提交尚未形成；完成前后继切片不得消费。
 - 后继执行、能力、安全和可靠性设计仍可能暴露需要新 BP00/ADR Revision 的事实边界。
 - GateSubjectRef 最终判别联合、Contract Schema、包外 trust 机制和规范概念到实现 primitive 的复用映射仍由后继权威决定。
 - 技术基础尚未完成版本、许可证、来源、安全、供应链、升级、替代和成本评估。

@@ -2,7 +2,7 @@
 
 ## 状态
 
-`planned`。BP00 accepted 语义输入已锁定；本计划的 readiness reconciliation Candidate 已形成，等待未参与修改者独立审查。审查通过不自动使 BP01 成为 `ready`，本次未开始 BP01 Blueprint implementation。
+`planned`。BP00 accepted 语义输入已锁定。readiness reconciliation Candidate 的独立审查结果为 0 blocker / 1 major / 0 minor；唯一 Accounting ownership major 已形成窄修复，正等待对新精确交付的独立确认，不预写 0/0/0。独立确认不自动使 BP01 成为 `ready`，本次未开始 BP01 Blueprint implementation。
 
 ## 目标
 
@@ -31,16 +31,17 @@ AcceptanceRecord 的 authority identity 是 `veronica-repository-owner`。同包
 - 定义 WorkOrder 与 AgentRun 的执行状态、控制、因果和事务边界，但不预设两者必须共用一个类型或状态机。若保留通用 transition envelope，必须保持每个事实的权威、唯一 writer、验证、兼容和迁移边界；初始成功路径使用 planned identity/expected-absent，后继成功路径使用 expected-current，只有已应用的 state-update compare-and-write CAS 产生新状态/current slot。
 - 通过 ADR 与并发 Fixture 分开决定：A 成功/应用路径的 state-update；B denied 是否执行不写状态的 compare-only expected-current；C denied 是否进入及如何排序 Decision audit sequence。B/C 不合并，Decision audit sequence 不默认等于 State Revision/generation sequence，denied 不伪造已应用状态。
 - `CapabilityInvocation`/`InvocationAttempt` 的逻辑身份分离只作为 accepted 上游输入。BP01 只定义执行和 Context 如何消费这些界面；BP02 拥有 operation completion/capability lifecycle，BP04 拥有 attempt、派发不确定性与可靠收敛，BP01 不复制其状态机。
-- 定义活跃 WorkOrder 澄清/追加输入：请求回复关联、来源/权限、接受拒绝、幂等冲突、并发排序、Context/Plan 可见水位、恢复条件、终态处理和 WorkOrderContinuationRef 后继边界；不得原地扩大 Grant、预算、数据或副作用范围。
+- 定义活跃 WorkOrder 澄清/追加输入：请求回复关联、来源/权限、接受拒绝、幂等冲突、并发排序、Context/Plan 可见水位、恢复条件、终态处理和 WorkOrderContinuationRef 后继边界；不得原地扩大 Grant、Accounting Authority-issued 预算/容量引用、数据或副作用范围。
 - 定义 root/child AgentRun、Spawn/Handoff Request/Decision、PlatformEvent 谱系、结果回传和排他责任。SpawnRequest 不引用未来 Grant；成功 SpawnDecision 原子产生 child、收缩 Grant 与初始状态。Handoff 的 child/successor 模式只允许 source 的直接 child，拒绝 self、ancestor、sibling、无关后代和跨分支目标。
-- 定义 WorkOrderCapabilityGrant -> AgentRunCapabilityGrant 收缩，以及 BudgetEnvelopeRevision、BudgetLedgerSourceRef、追加式 BudgetLedgerEntry 的树预算预留、消耗、归还、调整、超限、并发/深度、幂等和释放因果矩阵。
+- 定义 WorkOrderCapabilityGrant -> AgentRunCapabilityGrant 收缩，以及 AgentRun 树如何绑定并消费由 BP03/BP04 选择的 Accounting Authority 产生的不可变预算/容量授权或预留引用。引用必须绑定同一 WorkOrder/AgentRun lineage、Grant 收缩、执行责任与 operation dispatch，且只能继承或缩小已授权边界。子 Agent/操作不得扩大、伪造、跨 WorkOrder 复用这些引用，不得仅凭本地计数推断可用预算/容量；派发必须消费当前有效的上游引用/决定，未知或不可解析状态 fail closed。
+- 预算 envelope/字段、ledger source/entry、预留/消耗/归还/调整/释放决定、并发、technical usage、settlement、correction/reversal 与 closure/finalization 生命周期继续由 BP03/BP04 选择的 Accounting Authority 唯一拥有；BP01 不预造其类型名、字段或状态机。BP01 可向 Accounting Authority 提供 AgentRun 树 lineage、执行责任、需求与消费上下文，但不写 ledger 事实。若任一 ledger 事实必须转交 BP01 才能成立，立即停止并请求 BP00-owned 新 Revision。
 - 定义 AgentRunSubtreeControlCommand、精确状态操作与 reduction-only 取消意图。两类请求均绑定 ControlAuthority、最终授权、同 Tenant/WorkOrder 谱系和幂等；精确操作遇状态漂移拒绝/重授权，取消只能单调收缩，并与 WorkOrderControlCommand、SystemSafetyInterventionDecision 形成唯一优先级。
 - accepted BP00 已将 Conversation、Workspace、Context 和 Memory exact candidate type sets 置于 Platform Governance。BP01 对 conversation context、WorkOrder execution context、Agent scratch/working memory、Principal long-term memory、Tenant-shared memory 等候选形成 ADR 与矩阵，可在该类别内 retain/merge/rename/remove/defer exact types，并决定事实 authority、scope 含义、provenance、execution/context 角色、source-cut 消费和 cross-session reuse 语义；不预造最终 Schema、字段或类型名。任何提升为 Kernel Core，或降到 Post-freeze/Adapter-private-or-removed 等跨类别移动，必须停止并请求 BP00-owned 新 Revision。BP01 向 BP03 提供已决定的对象/动作/复用语义，并消费 BP03 的数据分类、consent、retention/deletion、deletion proof、cross-scope isolation、retrieval authorization、导出和审计谓词，不复制数据治理 authority。
 - 形成 Conversation ownership/participation/visibility matrix，但不预造 ConversationScopeRef 或最终字段：至少决定创建者/owner、participants、visibility policy、ConversationMessage author/actor，以及 read、append、branch、share、revoke 权限；决定 ConversationHistoryRevision 进入 ExecutionContextRevision 的授权、同 Tenant 跨 Principal 的允许与拒绝、分享与追加的幂等/并发边界，以及撤销后既有 History/Context/Checkpoint 的后继消费边界。Tenant lineage 只证明租户归属，不自动授予同 Tenant 全部 Principal 读取、追加、分支或分享资格；BusinessApplication 不能成为唯一兜底授权层。BP01 保持 Conversation 与 execution/context 语义 owner，并向 BP03 提供已决定的对象、动作和撤销边界以消费安全/数据谓词。
 - 决定 ConversationMessage 到 ConversationHistoryRevision、ExecutionContextRevision、ModelInvocationSnapshot 的规范多模态内容语义，至少覆盖内容顺序、来源、Digest、Media Type/modality、Artifact/Blob 引用、BP03 数据分类/访问授权引用、lineage，并使每次派发能够追溯实际消费的不可变内容 source cut。不得预造 `ConversationMessage.parts`、`ContentPart[]`、`MessageContentRevision` 或最终字段；BP01 必须通过 authority、immutability 与 reference ADR/矩阵在 accepted Platform Governance 类别内精化候选内容概念。任何跨 Kernel Admission 类别结论都必须停止并请求 BP00-owned 新 Revision；未来能力中立性不能据此把任一具体未来模态自动提升为 Kernel v1 义务。
 - 明确 representation（encoding、container、reference form）与 content semantics/modality 相互分离；相同 representation 不证明相同 content semantics/modality，Media Type 或 modality 也不单独决定执行能力。对 derived/transformed content，BP01 消费并保留 transformation owner 形成的 source/output lineage，但不拥有 transformation operation 或 lifecycle。opaque content 可以按 BP03 显式 policy 保留受治理的字节、引用、Digest 与最小元数据，但这种保留不自动授予 parse、render、execute、model-consume 或其他解释能力。
-- 定义 instruction/context source semantics、来源 provenance、信任分类引用和 precedence/conflict 边界。Prompt、Conversation/History、Memory、检索内容、Tool/Provider 输出、模型输出、Skill/Artifact 和外部内容均不能仅因进入 Context 或由模型生成就取得控制权威；模型生成的 action intent 不是 OperationAuthorizationDecision，任何 Tool/Capability 副作用在派发时仍必须消费当前有效的最终授权，并重新验证所有适用的 Grant、Policy、Credential、scope、Budget/Capacity 约束，冲突或未知来源 fail closed。BP01 拥有 instruction/context 的来源与优先级语义，BP03 拥有 indirect prompt injection、confused-deputy 与不可信内容安全谓词及攻击 Fixture。
-- 定义 Context Engineering 的 selection、ordering/precedence、projection 和 allocation：selection 精确记录本次 active context 消费的不可变 sources；ordering 保留 instruction provenance 并对冲突 fail closed；projection 只把 source 转换为选定 model/Runtime 可消费的表示，representation 不等于 semantics/modality；allocation 拥有 context-window/token/segment 组装配额，并与商业费用、Budget 和执行 capacity 分离。BP02 提供精确 target offering/window/compatibility 约束，不取代 BP01 的组装与分配 authority。
+- 定义 instruction/context source semantics、来源 provenance、信任分类引用和 precedence/conflict 边界。Prompt、Conversation/History、Memory、检索内容、Tool/Provider 输出、模型输出、Skill/Artifact 和外部内容均不能仅因进入 Context 或由模型生成就取得控制权威；模型生成的 action intent 不是 OperationAuthorizationDecision，任何 Tool/Capability 副作用在派发时仍必须消费当前有效的最终授权，并重新验证所有适用的 Grant、Policy、Credential、scope 与 Accounting Authority-issued 预算/容量引用/决定，冲突或未知来源 fail closed。BP01 拥有 instruction/context 的来源与优先级语义，BP03 拥有 indirect prompt injection、confused-deputy 与不可信内容安全谓词及攻击 Fixture。
+- 定义 Context Engineering 的 selection、ordering/precedence、projection 和 allocation：selection 精确记录本次 active context 消费的不可变 sources；ordering 保留 instruction provenance 并对冲突 fail closed；projection 只把 source 转换为选定 model/Runtime 可消费的表示，representation 不等于 semantics/modality；allocation 拥有 context-window/token/segment 组装配额，并与商业费用及 Accounting Authority-owned Budget/执行 capacity 分离。BP02 提供精确 target offering/window/compatibility 约束，不取代 BP01 的组装与分配 authority。
 - 定义 pruning、explicit truncation 与 compaction。禁止静默丢弃；超限或变换失败必须显式拒绝、按已授权策略降级、请求 BP02 换目标，或缩小任务。必须区分 lossless compaction、lossy compaction、selection、truncation 和 format projection；派生结果不覆盖原始 source，记录覆盖范围、遗漏、不确定性、完整 lineage、压缩深度和依据，不得扩大权限、信任或 instruction precedence。
 - 定义 offloading/retrieval、invalidation、派生结果 recovery 与 quality validation。移出 active context 的内容保留可授权的 Artifact/Blob/source 引用与可恢复定位，多模态内容不得被强制降维为文本。来源撤销/删除、Authorization/Policy/Grant 变化、数据分类变化或 target/model/window 变化时重新判断可消费性，派生结果不能恢复已撤销的可见性。恢复默认复用已锁定且仍有效的派生结果；若授权重算，创建新派生结果并记录原因/差异，不无记录重生，不形成不可追溯的 summary-of-summary。quality 验收/Fixture 覆盖内容保真、关键约束保留、遗漏/不确定性、任务适用性和失败门槛，但不是 BP05 产品 Evaluation。
 - 定义 dynamic routing 消费接口：BP02 独立拥有 selection/reselection/fallback 和精确 target 约束，BP01 只消费该结果并组装 Context。target/model/window 改变可以要求新 projection/compaction 结果，但不得无记录改变原 source cut。
@@ -51,7 +52,7 @@ AcceptanceRecord 的 authority identity 是 `veronica-repository-owner`。同包
 - BP01 与 BP04 的 ADR/故障 Fixture 决定恢复成功路径 producer、A 的比较方式，以及 RecoveryResumeDecision、ExecutionStatusTransitionDecision、resume_anchor Checkpoint、ProviderStateMigrationResult 的原子或跨事务关系；同一 Checkpoint 只能有一个成功后继并覆盖继续前再次崩溃。BP01 只消费 BP04 的唯一最新、已对账且 succeeded MigrationResult，不复制迁移生命周期。
 - 明确 Runtime/Sandbox portability 接口：平台执行、Context、Workspace、Recovery、结果和 source-cut 事实不得使用 RuntimeSession、private workflow history、opaque summary、Sandbox handle 等私有对象作为 authority。BP01 定义可导出/验证的语义与受保护引用边界；BP04 拥有迁移/恢复可靠收敛，BP05 拥有后继 portability Witness，空 PublicExtensionPort target 集合不取消该义务。
 - 明确 client observation/reconnect 分工。BP01 拥有客户端可观察的执行语义、授权边界、snapshot/event source 关系以及终态/当前状态含义；client cursor 或 transport receipt 不得成为状态 authority。BP04 拥有 delivery、ordering、gap/replay、cursor、disconnect/reconnect 与 reconciliation 可靠性。重连必须重新授权、检测 gap，并通过受治理 snapshot/event 链收敛，不静默跳过进度或重复副作用。
-- 明确 authority/responsibility topology 与 collaboration/dependency topology 不可混用。v1 AgentRun 树继续唯一承载 Grant、Budget、cancel、排他责任和结果归属；是否需要额外协作图必须由 ADR 与 consumer/use-case evidence 决定，可 defer 或 remove，且不要求 v1 实现。协作或依赖边不得隐式授予 authority、控制、预算、Workspace 写入或结果所有权。
+- 明确 authority/responsibility topology 与 collaboration/dependency topology 不可混用。v1 AgentRun 树继续唯一承载 Grant、Accounting Authority-issued 预算/容量引用的消费责任、cancel、排他责任和结果归属；该树和 BP01 都不拥有预算/容量 ledger。是否需要额外协作图必须由 ADR 与 consumer/use-case evidence 决定，可 defer 或 remove，且不要求 v1 实现。协作或依赖边不得隐式授予 authority、控制、预算/容量引用、Workspace 写入或结果所有权。
 
 ## Non-goals
 
@@ -61,6 +62,7 @@ AcceptanceRecord 的 authority identity 是 `veronica-repository-owner`。同包
 - 不把 representation、Media Type 或 opaque retention 等同于 content semantics、解释能力或 Context 可消费性，不定义 BP02 的 transformation operation/lifecycle/completion semantics 或 BP03 的 transformation authorization/data-safety 谓词。
 - 不预造 ConversationScopeRef、Conversation 最终字段或最终共享产品模型，不定义 BP03 拥有的 Conversation/History authorization、privacy、retention/deletion、audit、sharing/revocation、indirect prompt injection 或 confused-deputy 安全谓词。
 - 不定义 BP02 的 Artifact/Provider/Module 核心生命周期、model/provider selection/reselection/fallback 或 operation completion；不定义 BP03 的安全与数据治理谓词；不定义 BP04 的派发/迁移/恢复/reconnect 可靠收敛；不执行 BP05 portability Witness 或产品 Evaluation。
+- 不定义 Budget/Capacity ledger、source/entry、adjustment、reservation/release、consumption/return、concurrency、technical usage、settlement、correction/reversal 或 closure/finalization 事实/生命周期，不与 BP03/BP04 选择的 Accounting Authority 形成双 owner。
 - 不创建或修改 Contract、Application、Module、TF00、Gate/Evidence 或实现代码，不形成平台成熟度。
 
 ## 所有权边界
@@ -74,15 +76,15 @@ AcceptanceRecord 的 authority identity 是 `veronica-repository-owner`。同包
 - 从无 `.git` 的自包含导出重算 Blueprint 与全部 ADR Digests，并用 package-external trusted authority/record/expected-Digest tuple 验证 accepted consumption；缺失或错配 trust 必须非零拒绝。
 - WorkflowRun 证据 ADR/Fixture 覆盖独立 consumer、authority、writer、transaction 和 compatibility；无证据时保持 Adapter-private-or-removed，不得进入 WorkOrder/AgentRun 状态链。WorkOrder/AgentRun 分别覆盖 expected-absent/current、A/B/C、重复、并发拒绝/成功、Runtime observation 与唯一后继 Fixture。
 - CapabilityInvocation/InvocationAttempt Fixture 只验证 BP01 的执行/Context 消费接口，不复制 BP02 completion/lifecycle 或 BP04 attempt/reconciliation 状态机。
-- 活跃输入、Spawn/Handoff、树 Grant/Budget、控制优先级和 reduction-only 取消均有授权、谱系、幂等、并发和负向 Fixture。
+- 活跃输入、Spawn/Handoff、树 Grant 与 Accounting Authority-issued 不可变预算/容量引用的绑定、控制优先级和 reduction-only 取消均有授权、谱系、当前性、幂等与负向 Fixture。跨 WorkOrder、超出父引用、伪造/过期/撤销引用、仅靠本地计数、重复消费或未知结果全部 fail closed；ledger 事实与收敛只引用 BP03/BP04 权威结果，不由 BP01 验收其内部状态机。
 - Context/History/Plan/Step、Workspace merge、ExecutionOriginRef/ResultRef 和 Model input/output Snapshot 全部绑定同一 ClientApplication/Tenant 与执行 source cut；跨谱系、过期 generation、绕过 Snapshot 和无记录共享写入被拒绝。
 - Conversation ownership/participation/visibility matrix 覆盖创建者/owner、participants、visibility policy、Message author/actor、read/append/branch/share/revoke、History 进入 ExecutionContext 的授权、同 Tenant 跨 Principal 分享与拒绝、幂等/并发及撤销后消费；正负 Fixture 证明 Tenant lineage 不等于 Principal 授权，且 BusinessApplication 不是唯一授权检查层。
 - 多模态消息/History/Context 正负 Fixture 覆盖有序混合内容、representation 与 content semantics/modality 分离、来源与 Digest、Media Type/modality、Artifact/Blob 引用、BP03 数据分类/访问授权引用、transformation lineage、不可变 source cut、opaque retention 不授予解释能力、篡改与跨谱系拒绝，并证明 ConversationMessage -> ConversationHistoryRevision -> ExecutionContextRevision -> ModelInvocationSnapshot 链不存在 text-only Schema 假设；complete/partial immutable output 分别覆盖可消费、拒绝和 policy/authorization 漂移，且验证显式绑定 accepted Platform Governance 类别与上游依据，不由 BP01 产生跨类别结论。
 - Conversation/Workspace/Context/Memory 分类矩阵逐项覆盖事实 authority、scope 含义、provenance、execution/context 角色、source-cut 消费与 cross-session reuse，并记录在 accepted Platform Governance 类别内的 retain/merge/rename/remove/defer 结果。consent、retention/deletion、deletion proof、cross-scope isolation、retrieval authorization、导出和审计逐项引用 BP03 谓词，不形成双 owner；跨类别候选必须记录为 BP00 stop/escalation，不由 BP01 通过。
-- Instruction provenance/precedence Fixture 覆盖可信控制输入与不可信 Prompt、Conversation/History、Memory、检索内容、Tool/Provider/模型输出、Skill/Artifact 和外部内容的混合、嵌套与冲突；正负路径证明内容不能自我提升为控制指令，模型生成 action intent 不能替代最终授权，且每个有副作用的 Tool/Capability 派发都会按当前 source cut 重新验证适用 Grant、Policy、Credential、scope、Budget/Capacity。
+- Instruction provenance/precedence Fixture 覆盖可信控制输入与不可信 Prompt、Conversation/History、Memory、检索内容、Tool/Provider/模型输出、Skill/Artifact 和外部内容的混合、嵌套与冲突；正负路径证明内容不能自我提升为控制指令，模型生成 action intent 不能替代最终授权，且每个有副作用的 Tool/Capability 派发都会按当前 source cut 重新验证适用 Grant、Policy、Credential、scope 与 Accounting Authority-issued 当前预算/容量引用/决定。
 - Context Engineering 架构 Fixture 覆盖长对话、长任务、多 Agent、多模态、model/window/target 变化、来源撤销/删除、权限/数据分类漂移、恢复重放、压缩失败和 summary-depth。每个案例验证 selection/order/projection/allocation/pruning/truncation/compaction/offloading/retrieval/invalidation/recovery/quality 的 source cut、lineage、遗漏/不确定性、授权和显式失败边界；多模态不被强制降维，派生结果不覆盖 source 或恢复已撤销可见性。
 - Dynamic-routing Fixture 验证 BP01 只消费 BP02 的 exact offering/window/compatibility 和 selection/reselection/fallback 结果；target 改变要求的新 projection/compaction 不得无记录改变原 source cut。
-- authority/responsibility topology Fixture 证明只有 AgentRun 树承载 Grant/Budget/cancel/responsibility；协作图 ADR 记录 consumer evidence 与 implement/defer/remove 结果，并证明任何协作/依赖边不能扩权。
+- authority/responsibility topology Fixture 只证明 AgentRun 树承载 Grant、Accounting Authority-issued 预算/容量引用的消费责任、cancel 与 responsibility，不声称 AgentRun 树或 BP01 拥有预算/容量 ledger；协作图 ADR 记录 consumer evidence 与 implement/defer/remove 结果，并证明任何协作/依赖边不能扩权。
 - Recovery evidence 记录 Checkpoint 条件字段矩阵、ProviderCheckpointRef 来源、旧/新 Lease/Fencing、副作用水位、迁移消费、producer/事务 ADR 与再次崩溃 Fixture；未决副作用只能对账，不能重发。
 - Runtime/Sandbox 替换 Fixture 验证执行、Context、Workspace、Recovery、结果和 source-cut 语义可导出/验证，私有 session/history/summary/handle 只能作受保护观察引用；空 PublicExtensionPort target 集合仍保留 BP05 portability Witness 义务。
 - Client disconnect/reconnect 正负 Fixture 覆盖重新授权、gap 检测、snapshot/event source 收敛、重复/乱序/缺口，并证明 cursor/receipt 不是状态 authority、断线恢复不静默丢进度或重复副作用；BP04 可靠性责任不被 BP01 复制。
@@ -95,7 +97,8 @@ AcceptanceRecord 的 authority identity 是 `veronica-repository-owner`。同包
 - Conversation/Workspace/Context/Memory exact candidates 必须移入 Kernel Core、Post-freeze 或 Adapter-private-or-removed 才能交付；该跨类别变更必须停止并由 BP00-owned 新 Revision 决定。
 - 执行状态、AgentRun 树、Context、Workspace、Checkpoint、结果或副作用水位存在双重权威。
 - A/B/C 无法分离，denied 必须写状态，Runtime/命令/Spawn/Handoff 能绕过 TransitionDecision，或同一 expected state/checkpoint 可形成多个成功后继。
-- 活跃输入可扩权；Workspace/Conversation/Result/Recovery 可跨谱系；控制/取消无法保持收缩；预算释放可跨 WorkOrder 或超过原贡献。
+- 活跃输入可扩权；Workspace/Conversation/Result/Recovery 可跨谱系；控制/取消无法保持收缩；Accounting Authority-issued 预算/容量引用无法绑定同一 WorkOrder/AgentRun lineage、可超出父引用、可伪造/过期/撤销/跨 WorkOrder 复用，或必须仅靠本地计数推断可用边界。
+- BP01 必须拥有或验收预算/容量 ledger、entry、adjustment、reservation/release、concurrency、technical usage、settlement、correction/reversal 或 closure/finalization 事实/生命周期，或与 Accounting Authority 形成双 owner；任一 ledger 事实若需转交 BP01，必须停止并请求 BP00-owned 新 Revision。
 - Conversation 的 ownership、participation、visibility、Message author/actor、read/append/branch/share/revoke 或 History-to-ExecutionContext 授权无法形成唯一责任，Tenant lineage 被当作同 Tenant 全部 Principal 的默认授权，或撤销后消费只能由 BusinessApplication 入口过滤。
 - 多模态内容的顺序、来源、Digest、representation 与 content semantics/modality、Artifact/Blob 引用、BP03 数据分类/访问授权引用或 lineage 无法形成唯一语义，必须依赖 text-only Schema，representation/opaque retention 被当作解释能力，transformation lineage 无法保留，complete/partial output 的 Context 消费责任无法唯一归属，或必须在 authority/immutability/reference 与 accepted Platform Governance 约束精化前预造最终字段/规范类型或跨 Kernel Admission 类别。
 - 任一 Memory 候选缺少事实 authority、scope 含义、provenance、execution/context 角色、source-cut 消费或 cross-session reuse 语义，BP01 复制拥有 BP03 的 consent/retention/deletion/retrieval authorization，或必须由 BP03 反向定义 execution/context 语义。
@@ -103,7 +106,7 @@ AcceptanceRecord 的 authority identity 是 `veronica-repository-owner`。同包
 - Context Engineering 必须静默丢弃/截断、将 summary/projection/retrieval 提升为 source 或权威、无法记录 lineage/遗漏/不确定性/summary-depth，或无法在来源撤销/授权漂移/target 变化后 fail closed。
 - Runtime/Sandbox/private workflow object 必须成为平台执行、Context、Workspace、Recovery、结果或 source-cut authority，或无法定义可导出/验证的替换边界。
 - Client cursor/receipt 必须成为当前/终态 authority，或 BP01/BP04 无法唯一分工 observation semantics 与 delivery/gap/replay/reconnect/reconciliation 可靠性。
-- collaboration/dependency edge 必须承载 Grant、Budget、cancel、排他责任或结果归属，或无法与 authority/responsibility tree 明确分离。
+- collaboration/dependency edge 必须承载 Grant、Accounting Authority-issued 预算/容量引用的消费责任、cancel、排他责任或结果归属，或无法与 authority/responsibility tree 明确分离。
 - Recovery producer/事务边界无法由 BP01/BP04 ADR 与 Fixture 决定，来源/Lease/Fencing/scope/Binding 可错配，或未决副作用只能重新派发。
 - 必须修改 accepted BP00、BP02-BP05、README/docs、创建实现，或超出本次精确三路径所有权边界才能完成 readiness reconciliation。
 - 独立审查前必须将 BP01 预写为 `ready`/`in_progress`/`accepted`，开始 Blueprint implementation，或宣称新 Blueprint/ADR/Contract/Gate/Evidence/成熟度。
@@ -114,12 +117,14 @@ AcceptanceRecord 的 authority identity 是 `veronica-repository-owner`。同包
 
 ## 偏差
 
-- 原计划把 WorkflowRun 直接当作平台执行主体，并允许 BP01 重新决定 Conversation/Workspace/Context/Memory 的 Kernel Admission 类别；这两处与 accepted BP00 冲突，本次 readiness reconciliation 已将它们收紧为默认 Adapter-private-or-removed 与 Platform Governance 类别内精化边界。
-- 本次未形成 BP01 架构决定、BlueprintRevision 或 ADR，未改变 accepted BP00 或 BP02-BP05，也未超出精确三路径维护边界。除上述计划对齐修正外暂无已知执行偏差；独立审查仍可提出 finding。
+- 原 readiness reconciliation Candidate 已修正 WorkflowRun 默认 Adapter-private-or-removed 与 Conversation/Workspace/Context/Memory 的 Platform Governance 类别内精化边界；这些修正及 Context Engineering 等其他边界未被本次窄修复改变。
+- 未参与修改者对原 Candidate 的独立审查结果为 0 blocker / 1 major / 0 minor。唯一 major 是 BP01 直接定义预算 ledger 事实/生命周期并验收其内部状态机，越过 accepted BP00 分配给 BP03/BP04 选择的 Accounting Authority 之唯一 writer 边界。本次已收缩为不可变预算/容量引用的非扩张绑定/消费接口，但仍等待对新精确交付的独立确认，不声称 0/0/0。
+- 除唯一 major 直接涉及的 Budget/Accounting 子句外，原 Candidate 已审的 WorkflowRun/Kernel Admission 修正、Context Engineering 等其他 11 项边界保持不变。本次未形成 BP01 架构决定、BlueprintRevision 或 ADR，未改变 accepted BP00 或 BP02-BP05，也未超出精确三路径维护边界。
 
 ## 剩余风险
 
-- 本计划仍是待独立审查的 readiness reconciliation Candidate；审查 finding 或上游 tuple 漂移会继续阻止 BP01 readiness。
+- 本计划仍是待新精确交付独立确认的 readiness reconciliation repair Candidate；原 0/1/0 中的 Accounting ownership major 已形成窄修复，但不能在 reviewer 确认前作为 0/0/0 或 BP01 readiness 输入。
+- Accounting Authority-issued 预算/容量引用的当前性、撤销、重复消费和未知结果仍可能阻止操作派发；BP01 只能 fail closed 或向 Accounting Authority 提供上下文，不能靠本地计数、自建 ledger 或推断收敛来解除阻塞。
 - 部分框架可能无法导出足够的 model invocation、Context、source-cut 或 checkpoint 证明；这是 portability 约束的候选否定证据，不是把 Runtime 私有对象提升为 authority 的理由。
 - Long-term Memory 的 exact types 可能在 Platform Governance 内被 retain/merge/rename/remove/defer；任何跨 Kernel Admission 类别结论都需要 BP00-owned 新 Revision。分类前的产品预期、检索质量和存储便利不能替代 authority、consent、retention/deletion 与授权证据。
 - 可选协作图可能缺少足够 consumer evidence 而被 defer/remove；Workspace merge 仍需 Contract Fixture 和真实文件后端验证。

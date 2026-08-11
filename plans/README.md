@@ -42,7 +42,7 @@ BP00-BP05 依次形成 Blueprint Candidate。规范 BlueprintRevision 成员文�
 | `BP02` | `planned` | Extension、Provider、Module、Model 与 Artifact 生命周期 | [扩展与 Provider 模型](BP02_EXTENSION_PROVIDER_MODULE_AND_MODEL.md) | BP01=`accepted`；accepted 累计 BlueprintRevision 与适用 ADR identities/Digests |
 | `BP03` | `planned` | Business、安全、多租户、Credential、用量与数据治理 | [安全与数据治理](BP03_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md) | BP02=`accepted`；accepted 累计 BlueprintRevision 与适用 ADR identities/Digests |
 | `BP04` | `planned` | Control Plane、可靠性、恢复、容量与运维 | [可靠性与运维](BP04_CONTROL_PLANE_RELIABILITY_AND_OPERABILITY.md) | BP03=`accepted`；accepted 累计 BlueprintRevision 与适用 ADR identities/Digests |
-| `BP05` | `planned` | 六层 Witness、Kernel Freeze 输入与后继 Evaluation | [见证与冻结验收](BP05_KERNEL_WITNESS_EVALUATION_AND_FREEZE.md) | BP04=`accepted`；future TF00 适用报告完整；accepted 累计 BlueprintRevision 与适用 ADR identities/Digests |
+| `BP05` | `planned` | Kernel obligation 分层 Witness、target PublicExtensionPort extension Witness、Kernel Freeze 输入与后继 Evaluation | [见证与冻结验收](BP05_KERNEL_WITNESS_EVALUATION_AND_FREEZE.md) | BP04=`accepted`；future TF00 适用报告完整；accepted 累计 BlueprintRevision 与适用 ADR identities/Digests |
 
 后继切片不得重写已 accepted 上游事实；共享接口只消费上游身份、输出和明确待决点。发现责任冲突时停止，由当前计划记录 conflict 和唯一修订 owner，不由后继阶段猜测。
 

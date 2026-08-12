@@ -46,12 +46,15 @@ accepted BP00 当前是一个自包含的 immutable package，使用固定 canon
 11. future BP01/BP02-BP05 如何以新规则形成具有累计有效语义的 revisions、声明 inherited members/ADR、产生新 identity/Digest，并在各自 acceptance 前保持 Candidate-only。
 12. verifier 对多 revision/package 的隔离：只解析显式选择的 package，拒绝跨 package member/ADR/AcceptanceRecord 混用；正负测试必须覆盖 malformed、duplicate、conflicting、ambiguous、missing、stale、wrong-scope 和 broken-chain package，并 fail closed。
 
-### 路径策略（分阶段、非无限白名单）
+### 路径策略（分阶段、有限精确白名单）
 
 - A1 原 plan/status 阶段的唯一可写路径固定为 `STATUS.md`、`plans/README.md` 和本计划文件；该三路径限制不代表后续 A4/A5 的路径。
-- B 阶段不得以 `spec/blueprint/**` 作为白名单。B 开始前必须先完成一个 plan-only 路径锁定阶段：只允许修改本计划、`plans/README.md` 和 `STATUS.md`，记录最终 candidate package 的逐文件路径、禁止路径、registry（如有）路径及其 authority/non-authority 属性。未完成该锁定，停止 B 的任何 Blueprint 写入。
-- 供 ADR 比较的候选形态可包括不改动现有 accepted package bytes 的 revision-scoped namespace，例如 `spec/blueprint/revisions/<revision-id>/` 下的自包含 members，以及单独的非权威 registry/index；这些只是候选，不是当前写入授权。最终 B 白名单必须由 plan-only 阶段按 ADR/审查证据固定为有限的精确文件列表，不能保留通配符。
-- B 阶段只可写已锁定的精确 candidate paths；不得覆盖、删除、重命名或在原路径内改写 accepted BP00 canonical members 或其 AcceptanceRecord。若安全路径无法在 B 前精确固定，停止并维持 BP01 `blocked`。
+- B0 是强制的 plan-only exact-path lock：只允许修改本计划、`plans/README.md` 和 `STATUS.md`，禁止任何 `spec/blueprint/**` 写入。B0 必须逐文件锁定 B1 与 D 的路径、角色、权威性、canonical-member 归属和 Digest 关系；不得使用 `spec/blueprint/**`、`<revision-id>/**` 或“必要文件”等开放式白名单。B0 完成后必须经未参与修改者独立只读审查，未通过则停止 B1。
+- B0 锁定的下一 revision 目录为 `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0003/`。B1 仅可创建以下四个 Candidate canonical member：`README.md`、`00_ARCHITECTURE_BASELINE.md`、`01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md`、`DECISIONS.md`；其中 `README.md` 声明该 revision 的精确成员、canonicalization、identity/Digest 及 cumulative 或 base+delta 表示，其他三个文件承载对应 canonical bytes。B1 只能使用该精确 revision identity；需要其他 identity 或路径时必须停止并重新修订本计划。
+- B0 同时锁定 B1 的唯一 repository verifier 为 `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0003/verify_revision.py`。它不是 canonical member、不是 authority、不得参与 Blueprint Digest，只能生成可复核的验证结果；不得修改旧 accepted package 的 `spec/blueprint/verify_revision.py`。
+- B0 不授权任何 registry/index 文件。消费者必须显式选择 revision package；需要 registry 时必须另行索引计划并锁定精确路径、authority 和 Digest 关系，不能在 B1 中临时创建。
+- B0 锁定 D 的唯一 AcceptanceRecord 路径为 `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0003/ACCEPTANCE_RECORD`。它属于该 revision 的 acceptance artifact，不是 Candidate canonical member；D 必须使用独立 `veronica-blueprint-acceptance-c14n-v1` canonicalization/Digest，并绑定新 revision、完整 ADR 集合和外部 trusted tuple。
+- B1 只可写上述四个精确 Candidate member 与 verifier；不得覆盖、删除、重命名、移动或重绑定旧 accepted BP00 canonical members、旧 `spec/blueprint/ACCEPTANCE_RECORD` 或旧 trusted tuple。若安全路径或文件角色无法在 B0 后保持精确固定，停止并维持 BP01 `blocked`。
 - C-E 阶段按各自计划白名单工作；任何需要变更 accepted package bytes 的方案都必须停止，重新索引 BP00-owned revision slice，并重新处理 acceptance tuple，不能在本计划内绕过。
 
 ### A 阶段审查修复路径锁定
@@ -66,8 +69,9 @@ accepted BP00 当前是一个自包含的 immutable package，使用固定 canon
 
 ## Non-goals
 
-- 不实施 canonical Blueprint 修复，不创建后继 Candidate package，不开始 BP01，不锁定 BP01 execution baseline。
-- 不修改 `spec/blueprint/README.md`、`00_ARCHITECTURE_BASELINE.md`、`01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md`、`DECISIONS.md`、`ACCEPTANCE_RECORD`、`AGENTS.md` 或 `verify_revision.py`。
+- A 阶段与 B0 plan-only 路径锁定阶段不实施 canonical Blueprint 修复、不创建后继 Candidate package、不写入任何 `spec/blueprint/**`、不开始 BP01、不锁定 BP01 execution baseline。B1 在获得 B0 独立审查通过及新的明确写入授权后，可仅按本计划精确白名单创建 revision-scoped Candidate；D 在再次明确授权后才可创建该 revision 的 AcceptanceRecord。
+- 永久保护既有 accepted BP00 package：不得覆盖、删除、重命名、移动或重绑定 `spec/blueprint/README.md`、`00_ARCHITECTURE_BASELINE.md`、`01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md`、`DECISIONS.md`、旧 `spec/blueprint/ACCEPTANCE_RECORD`、旧 verifier 或旧 trusted tuple。B1 允许创建的新 Candidate member、非权威 verifier 与 D 的新 revision-scoped AcceptanceRecord 不改变旧 bytes 或旧绑定。
+- B1 不创建 AcceptanceRecord；D 只创建绑定新 revision 的 `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0003/ACCEPTANCE_RECORD`，不得复制旧 record 冒充新 acceptance。
 - 不定义 BP01-BP05 的领域语义、Contract schema、Gate/Evidence、Application、Module、TF00、签名/Attestation 方案或生产成熟度。
 - 不把 Git Commit、Repository status、review、Digest 一致性或本计划状态当作 Blueprint identity、acceptance authority、GateResult、EvidenceBundle 或成熟度。
 - 不预先强制 cumulative 或 base+delta 的最终物理方案；该选择必须由未来 BP00-owned ADR 根据 consumer、authority、portability、rollback 和 complexity evidence 决定。
@@ -113,17 +117,21 @@ A5 仅修改了 `plans/BP01_AGENT_EXECUTION_CONTEXT_AND_MULTI_AGENT.md` 的当�
 
 A6 已由未参与 A4/A5 写入的 reviewer 对 A4/A5 candidate 完成独立只读复审，结论为 0 blocker / 0 major / 0 minor，并确认关闭 A3 的 1 blocker / 1 major / 1 minor。A6 可作为 B plan-only 路径锁定的必要前置，但不是 B Candidate 写入授权、BP00R1 closeout 或 BP01 派发授权。B 仍必须先执行强制 plan-only 精确路径锁定；在该锁定完成前，不得执行 B candidate 写入。
 
-### B. BP00 evolution Candidate（A6 通过后未来另行 writer）
+### B0. Exact-path lock（plan-only，当前下一阶段）
 
-先执行强制 plan-only 路径锁定，再由唯一 BP00 writer 按有限精确白名单形成 revision packaging/evolution Candidate 及 BP00-owned ADR。Candidate 必须保留旧 accepted package 原 bytes、以新 revision-scoped identity/Digest 表示新增内容，并明确 Candidate 缺少 AcceptanceRecord。B 不可把 Candidate commit 或 local review 当作 acceptance。
+B0 必须先由唯一 Repository plan writer 完成本计划、`plans/README.md` 与 `STATUS.md` 的状态/计划同步，且不得创建或修改任何 `spec/blueprint/**`。B0 交付必须精确列出 B1 四个 canonical member、B1 repository verifier、D 的 revision-scoped AcceptanceRecord，以及明确声明“无 registry/index 白名单”；每个路径都要写明文件角色、authority/non-authority、是否属于 canonical member、是否参与何种 Digest。B0 candidate 必须经未参与写入者独立只读审查，结论存在 blocker/major/minor 时均不得进入 B1。
+
+### B1. BP00 evolution Candidate（B0 审查通过后另行明确授权）
+
+在 B0 独立审查通过、路径未漂移且仓库所有者再次明确授权后，由唯一 BP00 writer 仅按 B0 锁定的四个 Candidate member 和 verifier 路径形成 revision packaging/evolution Candidate 及 BP00-owned ADR。Candidate 必须使用精确 revision identity `veronica-blueprint-kernel-v1-revision-0003`，保留旧 accepted package 原 bytes，以新 revision-scoped identity/Digest 表示新增内容，并明确 Candidate 不存在 AcceptanceRecord。B1 不得创建 D 的 AcceptanceRecord；Candidate commit 或 local review 均不构成 acceptance。
 
 ### C. 独立只读架构审查
 
 未参与 B 写入的 reviewer 接收精确 candidate 状态和路径，审查多 package discovery/resolution、authority/identity、canonicalization、lineage、rollback、portability、consumer precedence、negative fixtures 与路径隔离；发现 blocker/major/minor 必须 findings-first 记录，未关闭 finding 停止 D。
 
-### D. Owner acceptance / AcceptanceRecord / closeout
+### D. Owner acceptance / AcceptanceRecord / closeout（再次独立授权）
 
-在 C 无未关闭阻塞且 owner 明确授权后，另行形成新 revision-scoped immutable AcceptanceRecord 和 closeout/status 同步。AcceptanceRecord 必须只绑定新 revision 及完整 ADR 集合；不得复制旧 BP00 record 冒充新 acceptance。D 是独立阶段和提交，不能与 A、B、C 合并或 amend。
+在 B1 完成、C 无未关闭 blocker/major/minor 且 owner 再次明确授权后，另行形成 `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0003/ACCEPTANCE_RECORD`。该 record 必须只绑定新 revision、完整 ADR 集合、独立 record identity/Digest 和 package-external trusted tuple；不得覆盖、删除或复制旧 `spec/blueprint/ACCEPTANCE_RECORD` 冒充新 acceptance。D 是独立阶段和提交，不能与 A、B0、B1、C 合并或 amend。
 
 ### E. 单独 BP01 blocked -> ready reconciliation
 
@@ -139,15 +147,16 @@ BP00R1 closeout 后才可另行索引/派发 E。A5 不替代 E。E 重新核验
 - 正向 Fixture：既有 accepted package、唯一匹配 trusted tuple、无 `.git` export 均成功；仅有本计划状态变化不改变 accepted digest。
 - 负向 Fixture：缺少/重复/冲突 AcceptanceRecord、错 authority/record identity/Digest、混入新 Candidate member、旧 record 绑定新 revision、registry 指向不存在或 ambiguous package 均必须 fail closed。A 只记录预期规则和验证边界，不声称未来 verifier 已实现这些行为。
 
-### B-E 验证要求
+### B0/B1/C/D/E 验证要求
 
-未来 B 必须提供 cumulative 与 base+delta 的对比证据、精确路径核对、multi-package verifier fixtures、malformed/conflicting package fail-closed 结果、无 `.git` export 结果和旧 accepted tuple 独立验证结果。C 必须独立复算并审查这些结果；D 必须记录新 AcceptanceRecord 的 identity/Digest 和 trusted tuple；E 必须重新执行下游 readiness 验证。上述记录均是 Repository ProjectControl 输入，不是平台 Gate/Evidence。
+B0 必须验证三文件 plan-only 白名单、禁止 `spec/blueprint/**` 写入、B1/D 精确路径和角色矩阵、无 registry/index 开放授权、旧 accepted package/record/trusted tuple 的保护，以及 B0 独立审查结果。B1 必须提供 cumulative 与 base+delta 的对比证据、四个 canonical member 与 verifier 的精确路径核对、multi-package verifier fixtures、malformed/conflicting package fail-closed 结果、无 `.git` export 结果和旧 accepted tuple 独立验证结果；不得创建 AcceptanceRecord。C 必须独立复算并审查 B1 结果；D 必须记录新 revision-scoped AcceptanceRecord 的 identity/Digest 和 trusted tuple；E 必须重新执行下游 readiness 验证。上述记录均是 Repository ProjectControl 输入，不是平台 Gate/Evidence。
 
 ## 停止条件
 
 - 当前 accepted BP00 bytes、identity/Digest、ADR bindings、AcceptanceRecord 或 trusted tuple 漂移、缺失、错配，或出现第二 writer、额外 worktree、锁、未知工作区变更。
 - 任何方案需要覆盖、删除、替换 accepted package，或依赖 Git 才能发现、解析、验证、决定 precedence、rollback 或 acceptance。
-- B 前无法以 plan-only 阶段锁定有限、逐文件的 candidate paths；出现 `spec/blueprint/**`、未声明 registry、隐含目录 authority 或路径冲突。
+- B0 无法锁定有限、逐文件的 B1/D paths、角色、authority、canonical-member 归属或 Digest 关系；出现 `spec/blueprint/**`、未声明 registry、隐含目录 authority 或路径冲突。
+- B1 试图写入 B0 未列出的路径、创建 registry/index、创建 AcceptanceRecord、使用不同 revision identity，或改变已锁定的角色/Digest 关系。
 - cumulative/base+delta 取舍没有 consumer、authority、portability、rollback、complexity 和成本证据，或 delta 链无法 fail closed 处理缺失、循环、错 base、篡改和过期。
 - identity/Digest/ADR/AcceptanceRecord uniqueness scope、trusted tuple revision scope、candidate absence/presence、supersession/lineage/rollback 或 consumer precedence 仍有双重解释。
 - 新 Candidate 携带旧 AcceptanceRecord/tuple，多个 package 可被同一入口静默拼接，mutable `current/latest` 被当作 authority，或 verifier 不能隔离多 package 并对 malformed/conflicting input fail closed。
@@ -156,22 +165,22 @@ BP00R1 closeout 后才可另行索引/派发 E。A5 不替代 E。E 重新核验
 
 ## Rollback
 
-提交前可撤销当前阶段的白名单修改。A1/A4 提交后若需修正，使用新的显式 Repository plan/status commit；A5 提交后若需修正，使用新的显式 BP01 状态同步 commit；不得 amend、重写历史或回滚 accepted BP00 package。若 B/C/D 的结果已被下游消费，必须新建并索引显式修订/回滚切片；旧 accepted revision 继续按其 immutable identity/Digest 独立可验证，不能通过删除或覆盖恢复。
+提交前可撤销当前阶段的白名单修改。A1/A4/B0 提交后若需修正，使用新的显式 Repository plan/status commit；A5 提交后若需修正，使用新的显式 BP01 状态同步 commit；不得 amend、重写历史或回滚 accepted BP00 package。B1/C/D 的结果若已被下游消费，必须新建并索引显式修订/回滚切片；旧 accepted revision 继续按其 immutable identity/Digest 独立可验证，不能通过删除或覆盖恢复。
 
 ## 偏差
 
 - 本次只发现并记录 packaging/evolution blocker；没有预先选择 cumulative 或 base+delta，也没有预先固定最终物理目录。
-- 为使后继写入可执行，本计划把 plan-only 精确路径锁定设为 B 的硬前置；候选 revision-scoped namespace 与非权威 registry 仅用于 ADR 比较，不是当前白名单。
+- 为使后继写入可执行，本计划把 B0 plan-only 精确路径锁定设为 B1 的硬前置；B0 不写 Blueprint，B1 只写四个精确 Candidate member 与 verifier，D 才写新的 revision-scoped AcceptanceRecord；本计划不授权 registry/index。
 - A1/A2 已完成；A3 新发现的 1 blocker / 1 major / 1 minor 已由 A6 独立复审确认关闭。原计划要求 A4/A5 两次提交；writer 在 A5 后自检发现 B 标题仍错误引用 A3，采用额外显式计划修正提交纠正该文字，未重写历史；本次当前阶段同步再次作为单独显式提交。A6 仅是低风险 Repository 状态同步和 B plan-only 路径锁定前置，不是 Blueprint acceptance、Gate/Evidence、closeout、成熟度或 B Candidate 写入授权。
 
 ## 剩余风险
 
 - 在 D 完成前，BP01 无法恢复 `ready`，BP02-BP05 的顺序依赖继续等待。
 - cumulative 复制成本与 base+delta 链可用性/解析复杂度的真实权衡仍未知；过早优化可能引入 export、cache、rollback 或安全隔离缺口。
-- 非权威 registry 的发现便利可能被误解为 authority；若没有明确的 resolution precedence 和 trusted tuple 绑定，导航会成为隐性 mutable pointer。
+- 不授权 registry/index 可避免其在 B1 中成为隐性 mutable pointer；未来若需发现便利，必须另行索引计划并定义 resolution precedence、authority 和 Digest 绑定。
 - 新 verifier 的多 revision 支持可能暴露旧工具的单 package 假设；必须保留旧 accepted export 的独立验证路径，并对 malformed/conflicting packages 保守拒绝。
-- 后继 BP01-BP05 的累计有效语义 revision 会增加 inherited member、ADR lineage 和 acceptance binding 的维护成本；每个精确 accepted revision 的 portable independently verifiable revision set 都必须完整，不能以 Git history 或在线 registry 补足解析或验证缺口。A6 已完成 0/0/0，但 B candidate paths 尚未锁定，必须先完成 plan-only 精确路径锁定。
+- 后继 BP01-BP05 的累计有效语义 revision 会增加 inherited member、ADR lineage 和 acceptance binding 的维护成本；每个精确 accepted revision 的 portable independently verifiable revision set 都必须完整，不能以 Git history 或在线 registry 补足解析或验证缺口。A6 已完成 0/0/0，但 B0 尚未完成，B1 candidate paths 尚未可写。
 
 ## Closeout 与 readiness 恢复条件
 
-BP00R1 只有在 B Candidate、C 独立只读审查、D owner acceptance/AcceptanceRecord/closeout 全部完成，且旧 accepted package/tuple 无修改、所有偏差和剩余风险已记录后，才可进入 Repository closeout。BP01 只有在 E 的单独 reconciliation 证明新 accepted revision 的 tuple、路径解析、Scope、所有权、验证和停止条件完整且无漂移后，才可从 `blocked` 恢复 `ready`；该恢复不等于 BP01 implementation 开始。任何条件缺失都保持 `blocked` 并停止后继派发。
+BP00R1 只有在 B0 精确路径锁定及其独立审查、B1 Candidate、C 独立只读审查、D owner acceptance/AcceptanceRecord/closeout 全部完成，且旧 accepted package/tuple 无修改、所有偏差和剩余风险已记录后，才可进入 Repository closeout。BP01 只有在 E 的单独 reconciliation 证明新 accepted revision 的 tuple、路径解析、Scope、所有权、验证和停止条件完整且无漂移后，才可从 `blocked` 恢复 `ready`；该恢复不等于 BP01 implementation 开始。任何条件缺失都保持 `blocked` 并停止后继派发。

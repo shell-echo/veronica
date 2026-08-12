@@ -2,14 +2,14 @@
 
 > 最后更新：2026-08-12
 
-Veronica 处于项目初始化与 Blueprint Candidate 阶段。BP00 已按仓库所有者授权通过严格 AcceptanceRecord 与 package-external trusted tuple 完成 acceptance/closeout，当前为 `accepted`。派发 BP01 前发现 accepted BP00 package 与后继 revision 的累计有效语义共存、发现和解析机制未定义；这是 BP00-owned 的 correctness/authority blocker。BP00R1 当前为 `in_progress`，只形成并索引 Repository 修订计划，未修改 accepted Blueprint package、未形成新 BlueprintRevision/ADR/AcceptanceRecord，也未开始 BP01。A1 plan-only amendment 与 A2 四份导航同步已完成；A3 独立只读复审已完成但结论为 `REWORK`（1 blocker / 1 major / 1 minor），全部新 finding 未关闭。当前进入 A4 plan-only amendment，随后才可执行 A5 BP01 计划正文窄状态同步和 A6 独立只读复审；A6 必须为 0 blocker / 0 major / 0 minor 才可作为 B 的输入。BP01 继续为 `blocked`，等待 BP00R1 的新规则完成审查、owner acceptance/closeout 后再单独 reconciliation；BP02-BP05 仍保持 `planned`。`blocked` 表示命中停止条件，不表示 BP01 implementation 已开始，也不锁定 BP01 execution baseline。整个 Blueprint Candidate 阶段尚未完成；Contract、Application、TF00、Gate/Evidence、Kernel Freeze、Evaluation 或任何后继平台成熟度均未开始。
+Veronica 处于项目初始化与 Blueprint Candidate 阶段。BP00 已按仓库所有者授权通过严格 AcceptanceRecord 与 package-external trusted tuple 完成 acceptance/closeout，当前为 `accepted`。派发 BP01 前发现 accepted BP00 package 与后继 revision 的累计有效语义共存、发现和解析机制未定义；这是 BP00-owned 的 correctness/authority blocker。BP00R1 当前为 `in_progress`，只形成并索引 Repository 修订计划，未修改 accepted Blueprint package、未形成新 BlueprintRevision/ADR/AcceptanceRecord，也未开始 BP01。A1 plan-only amendment、A2 四份导航同步、A4 plan-only amendment 与 A5 BP01 current-status correction 均已完成；A3 独立只读复审为 `REWORK`（1 blocker / 1 major / 1 minor），修复候选已形成但全部 finding 尚待 A6 独立确认关闭。当前下一步为 A6 独立只读复审；只有 A6 达到 0 blocker / 0 major / 0 minor 后 B 才可开始。BP01 继续为 `blocked`，等待 BP00R1 的新规则完成审查、owner acceptance/closeout 后再单独 reconciliation；BP02-BP05 仍保持 `planned`。`blocked` 表示命中停止条件，不表示 BP01 implementation 已开始，也不锁定 BP01 execution baseline。整个 Blueprint Candidate 阶段尚未完成；Contract、Application、TF00、Gate/Evidence、Kernel Freeze、Evaluation 或任何后继平台成熟度均未开始。
 
 ## 当前阶段
 
 | 切片 | 状态 | 当前原因 |
 |---|---|---|
 | BP00 | `accepted` | 0 blocker / 0 major / 0 minor 独立复核、owner acceptance 授权、严格 AcceptanceRecord、package-external trusted tuple 与 closeout 验证均已闭合 |
-| BP00R1 | `in_progress` | accepted BP00 package 与后继 revision 的累计有效语义共存、发现和解析机制未定义；A1/A2 已完成，A3 为 `REWORK`（1 blocker / 1 major / 1 minor），当前进行 A4/A5 修复 |
+| BP00R1 | `in_progress` | accepted BP00 package 与后继 revision 的累计有效语义共存、发现和解析机制未定义；A4/A5 已完成，A3 `REWORK`（1 blocker / 1 major / 1 minor）的修复候选已形成但 findings 尚待 A6 独立确认关闭，下一步为 A6 |
 | BP01 | `blocked` | 派发前命中 BP00-owned revision packaging/evolution correctness/authority blocker；BP01 implementation 未开始，execution baseline 未锁定 |
 | BP02 | `planned` | 等待 BP01 accepted Blueprint 输入 |
 | BP03 | `planned` | 等待 BP02 accepted Blueprint 输入 |
@@ -21,7 +21,7 @@ Accepted BlueprintRevision 为 `veronica-blueprint-kernel-v1-revision-0002`，ca
 ## 未关闭风险
 
 - BP00：已 accepted 并完成 Repository closeout，当前无未关闭 review finding。AcceptanceRecord、完整 Blueprint/ADR bindings 与 package-external trusted tuple 已闭合，但具体签名/Attestation、Release Authority 实现和供应链机制仍由后继权威决定；accepted BP00 仍不形成 Contract、Application、Gate/Evidence、Kernel Freeze 或其他平台成熟度。
-- BP00R1：本切片已开始但尚未形成 Blueprint Candidate、ADR、AcceptanceRecord、Gate/Evidence 或成熟度；原 A 审查的 1 blocker / 1 major 已由 A1/A2 修复，A3 新发现 1 blocker / 1 major / 1 minor，全部未关闭，当前仍为 `REWORK`。A4 plan-only amendment 与 A5 BP01 计划正文窄状态同步完成后，A6 必须以 0 blocker / 0 major / 0 minor 复审，才可作为 B 的输入。未来 Candidate 的精确物理路径、累积/增量模型、解析优先级、lineage 与 rollback 仍待 BP00-owned ADR、独立只读审查和 owner acceptance 决定。
+- BP00R1：本切片已开始但尚未形成 Blueprint Candidate、ADR、AcceptanceRecord、Gate/Evidence 或成熟度；原 A 审查的 1 blocker / 1 major 已由 A1/A2 修复，A3 新发现 1 blocker / 1 major / 1 minor，修复候选已形成但 findings 尚待 A6 独立确认关闭，当前仍为 `REWORK`。A4 plan-only amendment 与 A5 BP01 计划正文窄状态同步已完成，下一步为 A6；只有 A6 以 0 blocker / 0 major / 0 minor 复审后 B 才可开始。未来 Candidate 的精确物理路径、累积/增量模型、解析优先级、lineage 与 rollback 仍待 BP00-owned ADR、独立只读审查和 owner acceptance 决定。
 - BP01：已从 `ready` 转为 `blocked`。accepted BP00 package 与后继 revision 的累计有效语义共存/解析机制缺失，直接派发会使旧 AcceptanceRecord 绑定与新内容的 authority/identity 边界不可证明；BP01 implementation 未开始，execution baseline 未锁定。只有 BP00R1 closeout 后，按单独 reconciliation 重新验证 accepted 输入、Scope、所有权和验证，才可恢复 `ready`。
 - BP02：Capability family 演进、scope/visibility/cache、Provider/Module/Skill 生命周期、declarative-only 与 executable-bearing Skill 分类、Capability completion semantics、logical Gateway 部署形态、Artifact 与资格分层仍未验收；具体 target PublicExtensionPort Profiles 尚未决定，任一 accepted target 都必须以 mandatory replacement/qualification 和双真实实现为硬资格，其成本与差异证据尚未验收；policy-governed dynamic model/provider routing 的输入语义/模态约束、输出要求、representation compatibility、选择、重选与 fallback 边界仍未决定。
 - BP03：Business/ClientApplication/Tenant/Principal 谱系、ApprovalGrant 并发、Credential/Secret、用量结算、数据删除证明与 Artifact 安全输入仍未验收；模型/媒体/telemetry projection 的分级、导出、保留/删除与隔离规则尚未决定；同 Tenant 跨 Principal 的 Conversation/History authorization、privacy、retention/deletion、audit 与 sharing/revocation 安全谓词，以及可执行 Skill、Principal/Tenant 长期 Memory、indirect prompt injection、confused-deputy 与不可信内容回流的 trust/isolation/data/credential/consent/retention/deletion/retrieval/逐操作授权边界仍未决定。

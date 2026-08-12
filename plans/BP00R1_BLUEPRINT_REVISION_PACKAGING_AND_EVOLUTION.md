@@ -2,7 +2,7 @@
 
 ## 状态与阶段
 
-`in_progress`。本切片是 BP00-owned 的 Repository ProjectControl 修订计划；A1 plan-only amendment、A2 四份非架构权威导航同步、A4 plan-only amendment、A5 BP01 current-status correction 与 A6 独立只读复审均已完成。A6 结论为 0 blocker / 0 major / 0 minor，A3 的 1 blocker / 1 major / 1 minor 已经确认关闭。当前阶段为 B0 强制 plan-only 精确路径锁定；B0 仅允许计划/状态三路径，已锁定 B1 Candidate 与 D AcceptanceRecord 的有限精确路径，但尚未执行 B1、未开始 Blueprint Candidate 写入。B0 状态同步与独立只读审查仍待完成。A6 只是 Repository 只读审查结果同步，不是 Blueprint acceptance、Gate/Evidence、closeout 或成熟度结论。尚未写入 Blueprint Candidate、BlueprintRevision、ADR Decision Revision 或 Contract。BP00 继续为 `accepted`，BP01 继续为 `blocked`，BP02-BP05 继续为 `planned`。
+`in_progress`。本切片是 BP00-owned 的 Repository ProjectControl 修订计划；A1 plan-only amendment、A2 四份非架构权威导航同步、A4 plan-only amendment、A5 BP01 current-status correction 与 A6 独立只读复审均已完成。A6 结论为 0 blocker / 0 major / 0 minor，A3 的 1 blocker / 1 major / 1 minor 已经确认关闭。B0 强制 plan-only 精确路径锁定已完成：candidate `018a8744e63a4ae48de0e3f262638ca2d8f481e0` 经独立只读审查为 0 blocker / 0 major / 0 minor。B0 仅允许计划/状态三路径，已锁定 B1 Candidate 与 D AcceptanceRecord 的有限精确路径，但尚未执行 B1、未开始 Blueprint Candidate 写入。B0 review 仅作为 plan-only 输入，不构成 B1 写入授权、BP00R1 closeout、Blueprint acceptance 或 BP01 ready。A6 只是 Repository 只读审查结果同步，不是 Blueprint acceptance、Gate/Evidence、closeout 或成熟度结论。尚未写入 Blueprint Candidate、BlueprintRevision、ADR Decision Revision 或 Contract。BP00 继续为 `accepted`，BP01 继续为 `blocked`，BP02-BP05 继续为 `planned`。
 
 本计划不锁定 BP01 execution baseline，不开始 BP01，也不把本计划的状态、提交或审查提升为 Blueprint acceptance、Gate/Evidence 或任何成熟度结论。
 
@@ -65,7 +65,7 @@ accepted BP00 当前是一个自包含的 immutable package，使用固定 canon
 - A3 由未参与 A1/A2 写入的独立 reviewer 只读复审 A1/A2 candidate；A3 当时结论为 `REWORK`（1 blocker / 1 major / 1 minor），其 finding 已由后续 A6 独立复审确认关闭，B 仍须遵守 A6 后的 plan-only 路径锁定前置。
 - A4 plan-only amendment 的唯一写入路径为 `STATUS.md`、`plans/README.md` 和本计划文件。
 - A5 BP01 current-status correction candidate 的唯一写入路径为 `plans/BP01_AGENT_EXECUTION_CONTEXT_AND_MULTI_AGENT.md`。该计划正文是当前计划状态同步输入，但属于非架构、非 Blueprint authority；A5 writer 只可更新当前状态/派发边界及相关偏差/剩余风险文字，不得修改其 Scope、Non-goals、accepted tuple 表、架构验收/Fixtures、未来 Blueprint 白名单或任何领域语义。
-- A6 已由未参与 A4/A5 写入的独立 reviewer 只读复审 A4/A5 candidate，结论为 0 blocker / 0 major / 0 minor；仍保持 BP01 `blocked`，并确认 accepted BP00 package/tuple、Blueprint authority 和 BP02-BP05 未变。A6 通过只解除 A3 findings 的审查阻塞，不替代 B 的强制 plan-only 路径锁定或后续 Candidate 写入授权。
+- A6 已由未参与 A4/A5 写入的独立 reviewer 只读复审 A4/A5 candidate，结论为 0 blocker / 0 major / 0 minor；仍保持 BP01 `blocked`，并确认 accepted BP00 package/tuple、Blueprint authority 和 BP02-BP05 未变。A6 通过只解除 A3 findings 的审查阻塞，不替代 B0 的 plan-only 路径锁定、B1 Candidate 写入授权或后续 closeout。
 
 ## Non-goals
 
@@ -115,11 +115,11 @@ A5 仅修改了 `plans/BP01_AGENT_EXECUTION_CONTEXT_AND_MULTI_AGENT.md` 的当�
 
 ### A6. Independent read-only re-review（已完成，0/0/0）
 
-A6 已由未参与 A4/A5 写入的 reviewer 对 A4/A5 candidate 完成独立只读复审，结论为 0 blocker / 0 major / 0 minor，并确认关闭 A3 的 1 blocker / 1 major / 1 minor。A6 可作为 B plan-only 路径锁定的必要前置，但不是 B Candidate 写入授权、BP00R1 closeout 或 BP01 派发授权。B 仍必须先执行强制 plan-only 精确路径锁定；在该锁定完成前，不得执行 B candidate 写入。
+A6 已由未参与 A4/A5 写入的 reviewer 对 A4/A5 candidate 完成独立只读复审，结论为 0 blocker / 0 major / 0 minor，并确认关闭 A3 的 1 blocker / 1 major / 1 minor。A6 是 B0 的必要前置，但不是 B1 Candidate 写入授权、BP00R1 closeout 或 BP01 派发授权。B0 已按本计划完成并经独立只读审查；在新的明确 B1 授权前，不得执行 B1 Candidate 写入。
 
 ### B0. Exact-path lock（plan-only，当前下一阶段）
 
-B0 必须先由唯一 Repository plan writer 完成本计划、`plans/README.md` 与 `STATUS.md` 的状态/计划同步，且不得创建或修改任何 `spec/blueprint/**`。B0 交付必须精确列出 B1 四个 canonical member、B1 repository verifier、D 的 revision-scoped AcceptanceRecord，以及明确声明“无 registry/index 白名单”；每个路径都要写明文件角色、authority/non-authority、是否属于 canonical member、是否参与何种 Digest。B0 candidate 必须经未参与写入者独立只读审查，结论存在 blocker/major/minor 时均不得进入 B1。
+B0 必须先由唯一 Repository plan writer 完成本计划、`plans/README.md` 与 `STATUS.md` 的状态/计划同步，且不得创建或修改任何 `spec/blueprint/**`。B0 交付必须精确列出 B1 四个 canonical member、B1 repository verifier、D 的 revision-scoped AcceptanceRecord，以及明确声明“无 registry/index 白名单”；每个路径都要写明文件角色、authority/non-authority、是否属于 canonical member、是否参与何种 Digest。B0 candidate `018a8744e63a4ae48de0e3f262638ca2d8f481e0` 已由未参与写入者独立只读审查，结论为 0 blocker / 0 major / 0 minor；该结果仅解除 B0 的审查阻塞，不授权 B1。
 
 ### B1. BP00 evolution Candidate（B0 审查通过后另行明确授权）
 
@@ -155,7 +155,7 @@ B0 必须验证三文件 plan-only 白名单、禁止 `spec/blueprint/**` 写入
 
 - 当前 accepted BP00 bytes、identity/Digest、ADR bindings、AcceptanceRecord 或 trusted tuple 漂移、缺失、错配，或出现第二 writer、额外 worktree、锁、未知工作区变更。
 - 任何方案需要覆盖、删除、替换 accepted package，或依赖 Git 才能发现、解析、验证、决定 precedence、rollback 或 acceptance。
-- B0 无法锁定有限、逐文件的 B1/D paths、角色、authority、canonical-member 归属或 Digest 关系；出现 `spec/blueprint/**`、未声明 registry、隐含目录 authority 或路径冲突。
+- B0 无法锁定有限、逐文件的 B1/D paths、角色、authority、canonical-member 归属或 Digest 关系；出现 `spec/blueprint/**`、未声明 registry、隐含目录 authority 或路径冲突，或 B0 独立审查存在未关闭 finding。
 - B1 试图写入 B0 未列出的路径、创建 registry/index、创建 AcceptanceRecord、使用不同 revision identity，或改变已锁定的角色/Digest 关系。
 - cumulative/base+delta 取舍没有 consumer、authority、portability、rollback、complexity 和成本证据，或 delta 链无法 fail closed 处理缺失、循环、错 base、篡改和过期。
 - identity/Digest/ADR/AcceptanceRecord uniqueness scope、trusted tuple revision scope、candidate absence/presence、supersession/lineage/rollback 或 consumer precedence 仍有双重解释。

@@ -2,7 +2,7 @@
 
 ## 状态与阶段
 
-`in_progress`。本切片是 BP00-owned 的 Repository ProjectControl 修订计划；A1 plan-only amendment、A2 四份非架构权威导航同步、A4 plan-only amendment、A5 BP01 current-status correction 与 A6 独立只读复审均已完成。A6 结论为 0 blocker / 0 major / 0 minor，A3 的 1 blocker / 1 major / 1 minor 已经确认关闭。B0 强制 plan-only 精确路径锁定已完成：candidate `018a8744e63a4ae48de0e3f262638ca2d8f481e0` 经独立只读审查为 0 blocker / 0 major / 0 minor。B0 仅允许计划/状态三路径，已锁定 B1 Candidate 与 D AcceptanceRecord 的有限精确路径，但尚未执行 B1、未开始 Blueprint Candidate 写入。B0 review 仅作为 plan-only 输入，不构成 B1 写入授权、BP00R1 closeout、Blueprint acceptance 或 BP01 ready。A6 只是 Repository 只读审查结果同步，不是 Blueprint acceptance、Gate/Evidence、closeout 或成熟度结论。尚未写入 Blueprint Candidate、BlueprintRevision、ADR Decision Revision 或 Contract。BP00 继续为 `accepted`，BP01 继续为 `blocked`，BP02-BP05 继续为 `planned`。
+`in_progress`。本切片是 BP00-owned 的 Repository ProjectControl 修订计划；A1 plan-only amendment、A2 四份非架构权威导航同步、A4 plan-only amendment、A5 BP01 current-status correction 与 A6 独立只读复审均已完成。A6 结论为 0 blocker / 0 major / 0 minor，A3 的 1 blocker / 1 major / 1 minor 已经确认关闭。B0 强制 plan-only 精确路径锁定已完成，并经未参与写入者独立只读审查，结论为 0 blocker / 0 major / 0 minor。B0 仅允许计划/状态三路径，已锁定 B1 Candidate 与 D AcceptanceRecord 的有限精确路径，但尚未执行 B1、未开始 Blueprint Candidate 写入。B0 review 仅作为 plan-only 输入，不构成 B1 写入授权、BP00R1 closeout、Blueprint acceptance 或 BP01 ready。A6 只是 Repository 只读审查结果同步，不是 Blueprint acceptance、Gate/Evidence、closeout 或成熟度结论。尚未写入 Blueprint Candidate、BlueprintRevision、ADR Decision Revision 或 Contract。BP00 继续为 `accepted`，BP01 继续为 `blocked`，BP02-BP05 继续为 `planned`。
 
 本计划不锁定 BP01 execution baseline，不开始 BP01，也不把本计划的状态、提交或审查提升为 Blueprint acceptance、Gate/Evidence 或任何成熟度结论。
 
@@ -119,7 +119,7 @@ A6 已由未参与 A4/A5 写入的 reviewer 对 A4/A5 candidate 完成独立只�
 
 ### B0. Exact-path lock（plan-only，已完成并经独立审查）
 
-B0 必须先由唯一 Repository plan writer 完成本计划、`plans/README.md` 与 `STATUS.md` 的状态/计划同步，且不得创建或修改任何 `spec/blueprint/**`。B0 交付必须精确列出 B1 四个 canonical member、B1 repository verifier、D 的 revision-scoped AcceptanceRecord，以及明确声明“无 registry/index 白名单”；每个路径都要写明文件角色、authority/non-authority、是否属于 canonical member、是否参与何种 Digest。B0 candidate `018a8744e63a4ae48de0e3f262638ca2d8f481e0` 已由未参与写入者独立只读审查，结论为 0 blocker / 0 major / 0 minor；该结果仅解除 B0 的审查阻塞，不授权 B1。
+B0 必须先由唯一 Repository plan writer 完成本计划、`plans/README.md` 与 `STATUS.md` 的状态/计划同步，且不得创建或修改任何 `spec/blueprint/**`。B0 交付必须精确列出 B1 四个 canonical member、B1 repository verifier、D 的 revision-scoped AcceptanceRecord，以及明确声明“无 registry/index 白名单”；每个路径都要写明文件角色、authority/non-authority、是否属于 canonical member、是否参与何种 Digest。B0 已由未参与写入者独立只读审查，结论为 0 blocker / 0 major / 0 minor；该结果仅解除 B0 的审查阻塞，不授权 B1。
 
 ### B1. BP00 evolution Candidate（B0 审查通过后另行明确授权）
 

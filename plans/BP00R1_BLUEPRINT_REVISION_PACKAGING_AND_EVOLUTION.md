@@ -2,7 +2,7 @@
 
 ## 状态与阶段
 
-`in_progress`。本切片是 BP00-owned 的 Repository ProjectControl 修订计划；writer 已开始本计划白名单内的状态和计划索引写入，但尚未写入 Blueprint Candidate、BlueprintRevision、ADR Decision Revision 或 Contract。BP00 继续为 `accepted`，BP01 已因派发前发现的 correctness/authority blocker 变为 `blocked`，BP02-BP05 继续为 `planned`。
+`in_progress`。本切片是 BP00-owned 的 Repository ProjectControl 修订计划；A 阶段独立只读审查结论为 `REWORK`（1 blocker / 1 major / 0 minor），两项 finding 均未关闭。当前执行 A1 plan-only amendment；A2 只同步四份非架构权威导航文档；A3 由未参与写入者进行独立只读复审，只有 A3 无 blocker/major 才可作为 B 的输入。尚未写入 Blueprint Candidate、BlueprintRevision、ADR Decision Revision 或 Contract。BP00 继续为 `accepted`，BP01 继续为 `blocked`，BP02-BP05 继续为 `planned`。
 
 本计划不锁定 BP01 execution baseline，不开始 BP01，也不把本计划的状态、提交或审查提升为 Blueprint acceptance、Gate/Evidence 或任何成熟度结论。
 
@@ -12,13 +12,22 @@
 
 ## 问题陈述
 
-accepted BP00 当前是一个自包含的 immutable package，使用固定 canonical member set、BlueprintRevision identity/Digest、五个 ADR Decision Revision identity/Digest、唯一 `spec/blueprint/ACCEPTANCE_RECORD` 和 package-external trusted tuple。后继 BP01-BP05 需要形成 cumulative Blueprint revisions，但当前未定义：accepted package 与后继 Candidate 如何同时保留，消费者如何发现并解析指定 revision，AcceptanceRecord 的作用域和唯一性如何隔离，以及新 Candidate 如何避免携带旧 acceptance 冒充自身已接受。
+accepted BP00 当前是一个自包含的 immutable package，使用固定 canonical member set、BlueprintRevision identity/Digest、五个 ADR Decision Revision identity/Digest、唯一 `spec/blueprint/ACCEPTANCE_RECORD` 和 package-external trusted tuple。后继 BP01-BP05 需要形成具有累计有效语义的 Blueprint revisions，但当前未定义：accepted package 与后继 Candidate 如何同时保留，消费者如何发现并解析指定 revision，AcceptanceRecord 的作用域和唯一性如何隔离，以及新 Candidate 如何避免携带旧 acceptance 冒充自身已接受。
 
 在这些边界未定义前，直接覆盖 `spec/blueprint/README.md` 或 `DECISIONS.md` 会改变已接受 revision 的 canonical bytes 并使现有 AcceptanceRecord mismatch；删除或替换旧 package 又会使无 `.git` 的 tracked export 失去已接受 BP00 的独立可验证性。该事实阻止 BP01 派发，是 BP00-owned 的 correctness/authority blocker，不是主动扩大 BP01 Scope 的理由。
 
 ## 目标
 
-由 BP00 后继修订决定一套可审计、VCS-neutral、可移植且 fail-closed 的 Blueprint revision packaging/evolution 规则，使多个 revision/package 能共存，同时保留旧 accepted bytes 和 trusted tuple 的独立消费能力。规则必须让 future BP01/BP02-BP05 按明确方式形成 cumulative revisions，而不让 Repository ProjectControl、Git history 或可变导航字段成为架构 authority。
+由 BP00 后继修订决定一套可审计、VCS-neutral、可移植且 fail-closed 的 Blueprint revision packaging/evolution 规则，使多个 revision/package 能共存，同时保留旧 accepted bytes 和 trusted tuple 的独立消费能力。规则必须让 future BP01/BP02-BP05 按明确方式形成具有累计有效语义的 revisions，而不让 Repository ProjectControl、Git history 或可变导航字段成为架构 authority。
+
+### 语义与物理 packaging 定义
+
+- `cumulative semantic revision` / `effective resolved semantics`：后继 revision 对消费者呈现完整的累计有效语义；这是语义结果，不预设成员在物理上如何打包。
+- `cumulative self-contained physical package`：单个 package 含该 revision 的完整成员；这是一个待评估的物理表示，不等于累计有效语义本身。
+- `base+delta physical representation` / `declared chain`：完整有效语义由精确声明的 base+delta package 集合解析；这是另一个待评估的物理表示，不要求每个单独 delta package 自包含。
+- `portable independently verifiable revision set`：不依赖 Git 或在线 registry，包含解析与验证所需的完整声明 package/chain 集合；无论最终选择哪种物理表示，精确 accepted revision 的完整解析输入集合都必须可移植、VCS-neutral、fail-closed 且可独立验证。
+
+本计划保持 cumulative self-contained physical package 与 base+delta physical representation 真正待决。后续 ADR 必须用 consumer、authority、portability、rollback、复杂度和成本证据作出选择；在选择前，只能描述累计有效语义或其他中性 revision 表述。
 
 ## Scope
 
@@ -26,7 +35,7 @@ accepted BP00 当前是一个自包含的 immutable package，使用固定 canon
 
 1. immutable accepted package 与后继 Candidate、后继 accepted revision 如何同时保留；每个 package 的成员边界、生命周期和读取入口如何隔离。
 2. revision package discovery 与 entry resolution；解析不得依赖 Git commit、branch、tag、repository path、worktree、remote 或 object database。
-3. 明确选择 cumulative self-contained package 或 base+delta revision chain，不能默认其中一种。若选择 cumulative，说明内容复制、简化消费和独立导出成本；若选择 delta，说明链完整性、解析/可用性、断链、缓存、回滚和供应成本。
+3. 比较但不预设 cumulative self-contained physical package 与 base+delta physical representation/declared chain；若选择前者，说明内容复制、简化消费和独立导出成本；若选择后者，说明链完整性、解析/可用性、断链、缓存、回滚和供应成本。无论选择哪种，精确 accepted revision 的 portable independently verifiable revision set 必须完整、可移植、VCS-neutral、fail-closed 且可独立验证；不得要求每个单独 delta package 自包含。
 4. canonical member paths、package identity/Digest、ADR identity/Digest、AcceptanceRecord 路径，以及每类 identity/record 的唯一性作用域；目录位置不得隐含 authority。
 5. Candidate 没有 AcceptanceRecord 的表示与验证；accepted package 恰有一个匹配的 immutable AcceptanceRecord 的表示与验证；禁止 `candidate` 或模糊状态作为 acceptance 替代。
 6. trusted tuple 如何按 revision scope 解析：authority identity、record identity、expected record Digest 必须绑定精确 BlueprintRevision/Digest 和完整 ADR 集合，不能跨 revision 复用。
@@ -34,7 +43,7 @@ accepted BP00 当前是一个自包含的 immutable package，使用固定 canon
 8. supersession、lineage、rollback、consumer precedence 和 conflicting/multiple package resolution；旧 accepted revision 的回滚和并存消费不得依赖 Git 恢复。
 9. 现有 accepted BP00 bytes、identity/Digests、AcceptanceRecord 和 trusted tuple 在修订期间、无 `.git` export 中仍可独立验证。
 10. 新 Candidate 不得携带旧 AcceptanceRecord、旧 record identity 或旧 trusted tuple 冒充自身 acceptance；复制旧 bytes 必须保持其原 revision scope，不能改变绑定。
-11. future BP01/BP02-BP05 如何以新规则形成 cumulative revisions、声明 inherited members/ADR、产生新 identity/Digest，并在各自 acceptance 前保持 Candidate-only。
+11. future BP01/BP02-BP05 如何以新规则形成具有累计有效语义的 revisions、声明 inherited members/ADR、产生新 identity/Digest，并在各自 acceptance 前保持 Candidate-only。
 12. verifier 对多 revision/package 的隔离：只解析显式选择的 package，拒绝跨 package member/ADR/AcceptanceRecord 混用；正负测试必须覆盖 malformed、duplicate、conflicting、ambiguous、missing、stale、wrong-scope 和 broken-chain package，并 fail closed。
 
 ### 路径策略（分阶段、非无限白名单）
@@ -44,6 +53,13 @@ accepted BP00 当前是一个自包含的 immutable package，使用固定 canon
 - 供 ADR 比较的候选形态可包括不改动现有 accepted package bytes 的 revision-scoped namespace，例如 `spec/blueprint/revisions/<revision-id>/` 下的自包含 members，以及单独的非权威 registry/index；这些只是候选，不是当前写入授权。最终 B 白名单必须由 plan-only 阶段按 ADR/审查证据固定为有限的精确文件列表，不能保留通配符。
 - B 阶段只可写已锁定的精确 candidate paths；不得覆盖、删除、重命名或在原路径内改写 accepted BP00 canonical members 或其 AcceptanceRecord。若安全路径无法在 B 前精确固定，停止并维持 BP01 `blocked`。
 - C-E 阶段按各自计划白名单工作；任何需要变更 accepted package bytes 的方案都必须停止，重新索引 BP00-owned revision slice，并重新处理 acceptance tuple，不能在本计划内绕过。
+
+### A 阶段审查修复路径锁定
+
+- A1 plan-only amendment 的唯一写入路径为 `STATUS.md`、`plans/README.md` 和本计划文件。
+- A2 navigation correction candidate 的唯一写入路径锁定为 `README.md`、`docs/README.md`、`docs/ROADMAP.md`、`docs/TERMINOLOGY.md`。四份文档只同步当前状态摘要，不成为架构 authority，也不引入具体 package 方案；它们的输入是本计划和 `STATUS.md` 的已证明状态，所有权属于 Repository 文档导航 writer。
+- A2 验证必须核对四条精确路径、全仓状态语义和本地 Markdown 相对链接；不得以通配符扩大范围。发现导航与 `STATUS.md` 或本计划冲突、导航反向定义 Blueprint、或出现任何额外路径时立即停止。
+- A3 由未参与 A1/A2 写入的独立 reviewer 只读复审 A1/A2 candidate；复审必须确认 blocker/major 均为 0，仍保持 BP01 `blocked`，并确认 accepted BP00 package/tuple 与 Blueprint authority 未变。A3 未完成或存在 blocker/major 时，B 不得开始。
 
 ## Non-goals
 
@@ -59,6 +75,7 @@ accepted BP00 当前是一个自包含的 immutable package，使用固定 canon
 - accepted BP00 canonical package：[Blueprint 入口](../spec/blueprint/README.md)、[架构基线](../spec/blueprint/00_ARCHITECTURE_BASELINE.md)、[稳定 Kernel 与事实所有权](../spec/blueprint/01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md)、[ADR Decision Revisions](../spec/blueprint/DECISIONS.md)、[AcceptanceRecord](../spec/blueprint/ACCEPTANCE_RECORD) 与其只读 verifier。
 - 当前冻结的 accepted semantic tuple：BlueprintRevision `veronica-blueprint-kernel-v1-revision-0002`，canonical Digest `sha256:458414b23b3b45db7410a66194f9d1025471e2d17a0e4ff577e92e2f9a396e06`；AcceptanceRecord `f3af9c5f-598e-48bd-ae90-1958d144db06`，authority `veronica-repository-owner`，record Digest `sha256:8e4a9b39a8e2056d2ecb9d9a33da312d0234963b03671242641a4dfc997b9f2d`；五个 ADR bindings 以 package bytes 和 trusted tuple 为准。
 - BP01 计划正文只读，作为被阻塞的下游消费边界；BP02-BP05 计划与其状态保持 `planned`，不作为本次架构 authority。
+- A2 的非架构权威导航同步输入锁定为 `README.md`、`docs/README.md`、`docs/ROADMAP.md`、`docs/TERMINOLOGY.md` 四条精确路径；它们只消费 `STATUS.md` 与本计划已证明的当前状态摘要，不反向定义 Blueprint。
 
 ## 所有权与唯一 writer
 
@@ -69,11 +86,19 @@ accepted BP00 当前是一个自包含的 immutable package，使用固定 canon
 
 ## 精确阶段与交付边界
 
-### A. Plan/status commit（本任务）
+### A. Plan/status commit（A1，当前修复）
 
-将 BP00R1 索引为 `in_progress`、将 BP01 从 `ready` 改为 `blocked`，记录 blocker、Scope、Non-goals、输入、停止条件、恢复条件和三路径白名单。A 不写 canonical package，不产生新 semantic identity，不在文档中自引用 A 的 Git SHA。
+修复 A 审查发现的 1 blocker / 1 major：blocker 是四份导航仍将 BP01 写为 `ready`/可派发；major 是计划同时预设累计物理 package、又把累计有效语义与单包自包含混为一谈。记录 `REWORK`、BP01 继续 `blocked`、四路径导航同步边界、语义/物理 packaging 定义及 A1/A2/A3 阶段。A1 不写 canonical package，不产生新 semantic identity，不在文档中自引用 Git SHA、thread 或命令历史。
 
-### B. BP00 evolution Candidate（未来另行 writer）
+### A2. Navigation correction candidate（后续独立提交）
+
+只在 `README.md`、`docs/README.md`、`docs/ROADMAP.md`、`docs/TERMINOLOGY.md` 四条精确路径同步当前状态摘要；不得修改其他内容、引入具体 package 方案或反向定义 Blueprint。
+
+### A3. Independent read-only re-review
+
+未参与 A1/A2 写入的 reviewer 对两次 candidate 做独立只读复审。A3 必须以 0 blocker / 0 major 为 B 的输入条件；任何 finding、状态漂移、路径越界或 accepted package/tuple 变化都停止 B 并保留审查 diff。
+
+### B. BP00 evolution Candidate（A3 通过后未来另行 writer）
 
 先执行强制 plan-only 路径锁定，再由唯一 BP00 writer 按有限精确白名单形成 revision packaging/evolution Candidate 及 BP00-owned ADR。Candidate 必须保留旧 accepted package 原 bytes、以新 revision-scoped identity/Digest 表示新增内容，并明确 Candidate 缺少 AcceptanceRecord。B 不可把 Candidate commit 或 local review 当作 acceptance。
 
@@ -130,7 +155,7 @@ BP00R1 closeout 后才可另行索引/派发 E。E 重新核验新 accepted revi
 - cumulative 复制成本与 base+delta 链可用性/解析复杂度的真实权衡仍未知；过早优化可能引入 export、cache、rollback 或安全隔离缺口。
 - 非权威 registry 的发现便利可能被误解为 authority；若没有明确的 resolution precedence 和 trusted tuple 绑定，导航会成为隐性 mutable pointer。
 - 新 verifier 的多 revision 支持可能暴露旧工具的单 package 假设；必须保留旧 accepted export 的独立验证路径，并对 malformed/conflicting packages 保守拒绝。
-- 后继 BP01-BP05 的 cumulative revision 会增加 inherited member、ADR lineage 和 acceptance binding 的维护成本；每个 accepted revision 都必须独立 self-contained，不能以 Git history 或在线 registry 补足缺口。
+- 后继 BP01-BP05 的累计有效语义 revision 会增加 inherited member、ADR lineage 和 acceptance binding 的维护成本；每个精确 accepted revision 的 portable independently verifiable revision set 都必须完整，不能以 Git history 或在线 registry 补足解析或验证缺口。
 
 ## Closeout 与 readiness 恢复条件
 

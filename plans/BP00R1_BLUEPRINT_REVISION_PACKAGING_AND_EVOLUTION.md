@@ -113,7 +113,7 @@ A5 仅修改 `plans/BP01_AGENT_EXECUTION_CONTEXT_AND_MULTI_AGENT.md` 的当前�
 
 A6 由未参与 A4/A5 写入的 reviewer 对 A4/A5 candidate 独立只读复审；只有 0 blocker / 0 major / 0 minor 才可作为 B 的输入。任何 finding、状态漂移、路径越界或 accepted package/tuple、Blueprint authority、BP02-BP05 变化都停止 B 并保留审查 diff。
 
-### B. BP00 evolution Candidate（A3 通过后未来另行 writer）
+### B. BP00 evolution Candidate（A6 通过后未来另行 writer）
 
 先执行强制 plan-only 路径锁定，再由唯一 BP00 writer 按有限精确白名单形成 revision packaging/evolution Candidate 及 BP00-owned ADR。Candidate 必须保留旧 accepted package 原 bytes、以新 revision-scoped identity/Digest 表示新增内容，并明确 Candidate 缺少 AcceptanceRecord。B 不可把 Candidate commit 或 local review 当作 acceptance。
 

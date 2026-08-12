@@ -1,6 +1,6 @@
 # Veronica 文档索引
 
-本目录集中项目级术语、路线图和非权威参考。目录位置不决定权威性；当前 BP00 的精确 BlueprintRevision 已通过独立 AcceptanceRecord 与 package-external trusted tuple 被接受，Repository BP00 状态为 `accepted`；BP01 当前为可由仓库所有者另行派发的 `ready`，BP02-BP05 仍为 `planned`。`ready` 只表示 Repository 计划可派发：BP01 Blueprint implementation 尚未开始，BP01 execution baseline 尚未锁定；只有未来仓库所有者另行明确派发并执行 `ready -> in_progress` 时，才从当时未漂移的 HEAD 临时锁定于任务上下文。整个 Blueprint Candidate 阶段尚未完成；Contract、Application、TF00、Gate/Evidence 和后继平台成熟度均未开始。本文和本目录不能反向定义 Blueprint、Contract、GateResult 或平台成熟度。
+本目录集中项目级术语、路线图和非权威参考。目录位置不决定权威性；当前 BP00 的精确 BlueprintRevision 已通过独立 AcceptanceRecord 与 package-external trusted tuple 被接受，Repository BP00 状态为 `accepted`；BP00R1 为 `in_progress`，正在处理 revision packaging/evolution correctness/authority blocker。BP01 当前为 `blocked`，不可派发；BP01 Blueprint implementation 尚未开始，execution baseline 尚未锁定。BP02-BP05 仍为 `planned`。只有 BP00R1 完成 Candidate、独立架构审查、owner acceptance、AcceptanceRecord、closeout，并另行完成 BP01 `blocked -> ready` reconciliation 后，BP01 才可能恢复 `ready`。整个 Blueprint Candidate 阶段尚未完成；Contract、Application、TF00、Gate/Evidence 和后继平台成熟度均未开始。本文和本目录不能反向定义 Blueprint、Contract、GateResult 或平台成熟度。
 
 | 文档 | 职责与权威边界 |
 |---|---|

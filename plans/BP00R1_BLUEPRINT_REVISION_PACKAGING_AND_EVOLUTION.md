@@ -117,7 +117,7 @@ A5 仅修改了 `plans/BP01_AGENT_EXECUTION_CONTEXT_AND_MULTI_AGENT.md` 的当�
 
 A6 已由未参与 A4/A5 写入的 reviewer 对 A4/A5 candidate 完成独立只读复审，结论为 0 blocker / 0 major / 0 minor，并确认关闭 A3 的 1 blocker / 1 major / 1 minor。A6 是 B0 的必要前置，但不是 B1 Candidate 写入授权、BP00R1 closeout 或 BP01 派发授权。B0 已按本计划完成并经独立只读审查；在新的明确 B1 授权前，不得执行 B1 Candidate 写入。
 
-### B0. Exact-path lock（plan-only，当前下一阶段）
+### B0. Exact-path lock（plan-only，已完成并经独立审查）
 
 B0 必须先由唯一 Repository plan writer 完成本计划、`plans/README.md` 与 `STATUS.md` 的状态/计划同步，且不得创建或修改任何 `spec/blueprint/**`。B0 交付必须精确列出 B1 四个 canonical member、B1 repository verifier、D 的 revision-scoped AcceptanceRecord，以及明确声明“无 registry/index 白名单”；每个路径都要写明文件角色、authority/non-authority、是否属于 canonical member、是否参与何种 Digest。B0 candidate `018a8744e63a4ae48de0e3f262638ca2d8f481e0` 已由未参与写入者独立只读审查，结论为 0 blocker / 0 major / 0 minor；该结果仅解除 B0 的审查阻塞，不授权 B1。
 
@@ -179,7 +179,7 @@ B0 必须验证三文件 plan-only 白名单、禁止 `spec/blueprint/**` 写入
 - cumulative 复制成本与 base+delta 链可用性/解析复杂度的真实权衡仍未知；过早优化可能引入 export、cache、rollback 或安全隔离缺口。
 - 不授权 registry/index 可避免其在 B1 中成为隐性 mutable pointer；未来若需发现便利，必须另行索引计划并定义 resolution precedence、authority 和 Digest 绑定。
 - 新 verifier 的多 revision 支持可能暴露旧工具的单 package 假设；必须保留旧 accepted export 的独立验证路径，并对 malformed/conflicting packages 保守拒绝。
-- 后继 BP01-BP05 的累计有效语义 revision 会增加 inherited member、ADR lineage 和 acceptance binding 的维护成本；每个精确 accepted revision 的 portable independently verifiable revision set 都必须完整，不能以 Git history 或在线 registry 补足解析或验证缺口。A6 已完成 0/0/0，但 B0 尚未完成，B1 candidate paths 尚未可写。
+- 后继 BP01-BP05 的累计有效语义 revision 会增加 inherited member、ADR lineage 和 acceptance binding 的维护成本；每个精确 accepted revision 的 portable independently verifiable revision set 都必须完整，不能以 Git history 或在线 registry 补足解析或验证缺口。A6 已完成 0/0/0，B0 已完成并经独立审查确认 0 blocker / 0 major / 0 minor；B1 尚未获得新的明确写入授权，尚未执行，B1 candidate paths 仍不可写。
 
 ## Closeout 与 readiness 恢复条件
 

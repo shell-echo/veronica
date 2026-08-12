@@ -2,7 +2,7 @@
 
 ## 状态
 
-`ready`。BP00 accepted 语义输入已锁定。readiness reconciliation 的原独立审查结果为 0 blocker / 1 major / 0 minor；唯一 Accounting ownership major 已通过收缩预算/容量引用消费边界而修复，修复 Candidate 的独立复审结果为 0 blocker / 0 major / 0 minor。Scope、Non-goals、accepted 语义 tuple、所有权边界、验证、停止条件、Rollback、偏差和剩余风险已经完整，可由仓库所有者另行派发。`ready` 只表示 Repository 计划可派发；本次未开始 BP01 Blueprint implementation，未形成新 BlueprintRevision、ADR、Contract、Gate/Evidence 或成熟度。execution baseline 尚未锁定，只能在未来仓库所有者另行明确派发并执行 `ready -> in_progress` 时，从当时未漂移的 HEAD 临时锁定于任务上下文，不写入 tracked 文档。
+`blocked`，不可派发。BP00 accepted 语义输入仍是既有上游事实；此前 readiness reconciliation 的 0 blocker / 0 major / 0 minor 是历史 Repository decision，但其前提已被后发现的 BP00-owned revision packaging/evolution correctness/authority blocker 失效，不能直接恢复 readiness 或授权派发。BP01 Blueprint implementation 未开始，execution baseline 未锁定。只有 BP00R1 完成 B/C/D closeout 后，另行执行 E reconciliation，重新核验 accepted revision tuple、Scope、owner、validation 与 stop conditions，BP01 才可能从 `blocked` 恢复 `ready`；届时仍需仓库所有者另行明确派发，才可进入 `in_progress`。本次未形成新 BlueprintRevision、ADR、Contract、Gate/Evidence 或成熟度。
 
 ## 目标
 
@@ -67,8 +67,8 @@ AcceptanceRecord 的 authority identity 是 `veronica-repository-owner`。同包
 
 ## 所有权边界
 
-- 本次 readiness 状态决定的唯一 writer 边界严格限于本计划、`plans/README.md` 和 `STATUS.md`。
-- BP01 虽已完成独立 readiness 决定，但 execution baseline 尚未锁定。未来仅在仓库所有者另行明确派发并执行 `ready -> in_progress` 时，BP01 Blueprint writer 才从当时未漂移的 HEAD 临时锁定 baseline 于任务上下文，并可使用 `spec/blueprint/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md`、`spec/blueprint/README.md` 和 `spec/blueprint/DECISIONS.md`；baseline 不写入 tracked 文档。这些 Blueprint 路径不在本次维护授权中。
+- 本次状态同步的 writer 边界严格限于本计划的窄状态/派发边界、偏差和剩余风险文字；Scope、Non-goals、accepted tuple、架构验收/Fixtures、未来 Blueprint 白名单和领域语义继续只读。
+- BP01 在 `blocked` 期间禁止派发、进入 `in_progress` 或锁定 execution baseline。只有未来 E reconciliation 通过并恢复 `ready` 后，仓库所有者另行明确派发并执行 `ready -> in_progress`，BP01 Blueprint writer 才能从当时未漂移的 HEAD 临时锁定 baseline 于任务上下文，并可使用 `spec/blueprint/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md`、`spec/blueprint/README.md` 和 `spec/blueprint/DECISIONS.md`；baseline 不写入 tracked 文档。这些 Blueprint 路径不在本次维护授权中。
 - accepted BP00、BP02-BP05、README/docs、Contract、Application 和 `modules/` 全部只读；不创建 `START_HERE.md`。
 
 ## 验证与证据
@@ -120,11 +120,11 @@ AcceptanceRecord 的 authority identity 是 `veronica-repository-owner`。同包
 - 原 readiness reconciliation Candidate 已修正 WorkflowRun 默认 Adapter-private-or-removed 与 Conversation/Workspace/Context/Memory 的 Platform Governance 类别内精化边界；这些修正及 Context Engineering 等其他边界未被本次窄修复改变。
 - 未参与修改者对原 Candidate 的独立审查结果为 0 blocker / 1 major / 0 minor。唯一 major 是 BP01 直接定义预算 ledger 事实/生命周期并验收其内部状态机，越过 accepted BP00 分配给 BP03/BP04 选择的 Accounting Authority 之唯一 writer 边界；修复将 BP01 收缩为不可变预算/容量引用的非扩张绑定/消费接口，未参与修改者对该修复 Candidate 的独立复审结果为 0 blocker / 0 major / 0 minor，原 finding 已关闭。
 - 除唯一 major 直接涉及的 Budget/Accounting 子句外，原 Candidate 已审的 WorkflowRun/Kernel Admission 修正、Context Engineering 等其他 11 项边界保持不变。本次未形成 BP01 架构决定、BlueprintRevision 或 ADR，未改变 accepted BP00 或 BP02-BP05，也未超出精确三路径维护边界。
-- 本次 readiness 状态决定只把 BP01 从 `planned` 更新为 `ready`；它不授权或启动 Blueprint implementation，不锁定 execution baseline，也不形成 Contract、Gate/Evidence 或任何成熟度。
+- 历史 readiness decision 曾把 BP01 从 `planned` 更新为 `ready`，但其前提已因 BP00-owned revision packaging/evolution blocker 失效；本次只将当前计划状态明确为 `blocked`，不删除历史事实，也不授权或启动 Blueprint implementation、不锁定 execution baseline、不形成 Contract、Gate/Evidence 或任何成熟度。
 
 ## 剩余风险
 
-- BP01 已具备 Repository 派发就绪性，但 execution baseline 尚未锁定，Blueprint implementation 尚未开始；未来派发前任何 accepted 输入、Scope、所有权、验证或停止条件漂移都会使当前 readiness 前提失效并要求停止、重新 reconciliation。
+- BP01 当前不可派发，execution baseline 尚未锁定，Blueprint implementation 尚未开始；A5 只同步当前状态/派发边界及相关偏差/风险文字。只有 BP00R1 B/C/D closeout 后的 E reconciliation 重新核验 accepted revision tuple、Scope、owner、validation 与 stop conditions 并通过，BP01 才可能恢复 `ready`；恢复后仍需 owner 另行明确派发，且任何输入漂移都要求停止并重新 reconciliation。
 - Accounting Authority-issued 预算/容量引用的当前性、撤销、重复消费和未知结果仍可能阻止操作派发；BP01 只能 fail closed 或向 Accounting Authority 提供上下文，不能靠本地计数、自建 ledger 或推断收敛来解除阻塞。
 - 部分框架可能无法导出足够的 model invocation、Context、source-cut 或 checkpoint 证明；这是 portability 约束的候选否定证据，不是把 Runtime 私有对象提升为 authority 的理由。
 - Long-term Memory 的 exact types 可能在 Platform Governance 内被 retain/merge/rename/remove/defer；任何跨 Kernel Admission 类别结论都需要 BP00-owned 新 Revision。分类前的产品预期、检索质量和存储便利不能替代 authority、consent、retention/deletion 与授权证据。

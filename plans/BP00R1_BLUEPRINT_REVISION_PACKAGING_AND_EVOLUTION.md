@@ -2,7 +2,7 @@
 
 ## 状态与阶段
 
-`in_progress`。本切片是 BP00-owned 的 Repository ProjectControl 修订计划；A1 plan-only amendment、A2 四份非架构权威导航同步、A4 plan-only amendment 与 A5 BP01 current-status correction 均已完成。A3 独立只读复审结论为 `REWORK`（1 blocker / 1 major / 1 minor），修复候选已形成但 findings 尚待 A6 独立确认关闭。当前下一步为 A6 独立只读复审；只有 A6 0 blocker / 0 major / 0 minor 才可作为 B 的输入。尚未写入 Blueprint Candidate、BlueprintRevision、ADR Decision Revision 或 Contract。BP00 继续为 `accepted`，BP01 继续为 `blocked`，BP02-BP05 继续为 `planned`。
+`in_progress`。本切片是 BP00-owned 的 Repository ProjectControl 修订计划；A1 plan-only amendment、A2 四份非架构权威导航同步、A4 plan-only amendment、A5 BP01 current-status correction 与 A6 独立只读复审均已完成。A6 结论为 0 blocker / 0 major / 0 minor，A3 的 1 blocker / 1 major / 1 minor 已经确认关闭。当前下一步为 B 的强制 plan-only 精确路径锁定；尚未执行、尚未锁定任何 B candidate paths，也未开始 Blueprint Candidate 写入。A6 只是 Repository 只读审查结果同步，不是 Blueprint acceptance、Gate/Evidence、closeout 或成熟度结论。尚未写入 Blueprint Candidate、BlueprintRevision、ADR Decision Revision 或 Contract。BP00 继续为 `accepted`，BP01 继续为 `blocked`，BP02-BP05 继续为 `planned`。
 
 本计划不锁定 BP01 execution baseline，不开始 BP01，也不把本计划的状态、提交或审查提升为 Blueprint acceptance、Gate/Evidence 或任何成熟度结论。
 
@@ -59,10 +59,10 @@ accepted BP00 当前是一个自包含的 immutable package，使用固定 canon
 - A1 plan-only amendment 的唯一写入路径为 `STATUS.md`、`plans/README.md` 和本计划文件。
 - A2 navigation correction candidate 的唯一写入路径锁定为 `README.md`、`docs/README.md`、`docs/ROADMAP.md`、`docs/TERMINOLOGY.md`。四份文档只同步当前状态摘要，不成为架构 authority，也不引入具体 package 方案；它们的输入是本计划和 `STATUS.md` 的已证明状态，所有权属于 Repository 文档导航 writer。
 - A2 验证必须核对四条精确路径、全仓状态语义和本地 Markdown 相对链接；不得以通配符扩大范围。发现导航与 `STATUS.md` 或本计划冲突、导航反向定义 Blueprint、或出现任何额外路径时立即停止。
-- A3 由未参与 A1/A2 写入的独立 reviewer 只读复审 A1/A2 candidate；本次 A3 已完成但为 `REWORK`（1 blocker / 1 major / 1 minor），全部 finding 未关闭，B 继续禁止。
+- A3 由未参与 A1/A2 写入的独立 reviewer 只读复审 A1/A2 candidate；A3 当时结论为 `REWORK`（1 blocker / 1 major / 1 minor），其 finding 已由后续 A6 独立复审确认关闭，B 仍须遵守 A6 后的 plan-only 路径锁定前置。
 - A4 plan-only amendment 的唯一写入路径为 `STATUS.md`、`plans/README.md` 和本计划文件。
 - A5 BP01 current-status correction candidate 的唯一写入路径为 `plans/BP01_AGENT_EXECUTION_CONTEXT_AND_MULTI_AGENT.md`。该计划正文是当前计划状态同步输入，但属于非架构、非 Blueprint authority；A5 writer 只可更新当前状态/派发边界及相关偏差/剩余风险文字，不得修改其 Scope、Non-goals、accepted tuple 表、架构验收/Fixtures、未来 Blueprint 白名单或任何领域语义。
-- A6 由未参与 A4/A5 写入的独立 reviewer 只读复审 A4/A5 candidate；复审必须确认 0 blocker / 0 major / 0 minor，仍保持 BP01 `blocked`，并确认 accepted BP00 package/tuple、Blueprint authority 和 BP02-BP05 未变。A6 未完成或存在任何 finding 时，B 不得开始。
+- A6 已由未参与 A4/A5 写入的独立 reviewer 只读复审 A4/A5 candidate，结论为 0 blocker / 0 major / 0 minor；仍保持 BP01 `blocked`，并确认 accepted BP00 package/tuple、Blueprint authority 和 BP02-BP05 未变。A6 通过只解除 A3 findings 的审查阻塞，不替代 B 的强制 plan-only 路径锁定或后续 Candidate 写入授权。
 
 ## Non-goals
 
@@ -99,7 +99,7 @@ accepted BP00 当前是一个自包含的 immutable package，使用固定 canon
 
 ### A3. Independent read-only re-review（已完成，REWORK）
 
-未参与 A1/A2 写入的 reviewer 已对两次 candidate 完成独立只读复审，结论为 `REWORK`（1 blocker / 1 major / 1 minor），全部 finding 未关闭；B 继续禁止并进入 A4/A5/A6 修复链。
+未参与 A1/A2 写入的 reviewer 已对两次 candidate 完成独立只读复审，结论为 `REWORK`（1 blocker / 1 major / 1 minor）；在 A3 当时全部 finding 未关闭，B 继续禁止并进入 A4/A5/A6 修复链，后续 A6 已确认关闭这些 finding。
 
 ### A4. Plan-only amendment（已完成）
 
@@ -109,9 +109,9 @@ A4 的唯一写入路径为 `STATUS.md`、`plans/README.md` 和本计划文件�
 
 A5 仅修改了 `plans/BP01_AGENT_EXECUTION_CONTEXT_AND_MULTI_AGENT.md` 的当前状态/派发边界及相关偏差/剩余风险文字。A5 允许的窄状态同步未修改该计划的 Scope、Non-goals、accepted tuple 表、架构验收/Fixtures、未来 Blueprint 白名单或领域语义；它不能替代 E 的完整 `blocked -> ready` reconciliation。
 
-### A6. Independent read-only re-review（下一步，尚未完成）
+### A6. Independent read-only re-review（已完成，0/0/0）
 
-A6 尚未完成，下一步由未参与 A4/A5 写入的 reviewer 对 A4/A5 candidate 独立只读复审。A3 的 1 blocker / 1 major / 1 minor 只有经 A6 独立确认后才能关闭；A6 必须为 0 blocker / 0 major / 0 minor 才可作为 B 的输入。任何 finding、状态漂移、路径越界或 accepted package/tuple、Blueprint authority、BP02-BP05 变化都停止 B 并保留审查 diff。
+A6 已由未参与 A4/A5 写入的 reviewer 对 A4/A5 candidate 完成独立只读复审，结论为 0 blocker / 0 major / 0 minor，并确认关闭 A3 的 1 blocker / 1 major / 1 minor。A6 可作为 B plan-only 路径锁定的必要前置，但不是 B Candidate 写入授权、BP00R1 closeout 或 BP01 派发授权。B 仍必须先执行强制 plan-only 精确路径锁定；在该锁定完成前，不得执行 B candidate 写入。
 
 ### B. BP00 evolution Candidate（A6 通过后未来另行 writer）
 
@@ -162,7 +162,7 @@ BP00R1 closeout 后才可另行索引/派发 E。A5 不替代 E。E 重新核验
 
 - 本次只发现并记录 packaging/evolution blocker；没有预先选择 cumulative 或 base+delta，也没有预先固定最终物理目录。
 - 为使后继写入可执行，本计划把 plan-only 精确路径锁定设为 B 的硬前置；候选 revision-scoped namespace 与非权威 registry 仅用于 ADR 比较，不是当前白名单。
-- A1/A2 已完成；A3 新发现 1 blocker / 1 major / 1 minor，修复候选已形成但 findings 尚待 A6 独立确认关闭。原计划要求 A4/A5 两次提交；writer 在 A5 后自检发现 B 标题仍错误引用 A3，采用额外显式计划修正提交纠正该文字，未重写历史；本次当前阶段同步再次作为单独显式提交。A4/A5 修复候选不等于 findings 已关闭，A6 必须独立复审为 0/0/0，B 才可开始；A5 不替代 E 的完整 blocked-to-ready reconciliation。
+- A1/A2 已完成；A3 新发现的 1 blocker / 1 major / 1 minor 已由 A6 独立复审确认关闭。原计划要求 A4/A5 两次提交；writer 在 A5 后自检发现 B 标题仍错误引用 A3，采用额外显式计划修正提交纠正该文字，未重写历史；本次当前阶段同步再次作为单独显式提交。A6 仅是低风险 Repository 状态同步和 B plan-only 路径锁定前置，不是 Blueprint acceptance、Gate/Evidence、closeout、成熟度或 B Candidate 写入授权。
 
 ## 剩余风险
 
@@ -170,7 +170,7 @@ BP00R1 closeout 后才可另行索引/派发 E。A5 不替代 E。E 重新核验
 - cumulative 复制成本与 base+delta 链可用性/解析复杂度的真实权衡仍未知；过早优化可能引入 export、cache、rollback 或安全隔离缺口。
 - 非权威 registry 的发现便利可能被误解为 authority；若没有明确的 resolution precedence 和 trusted tuple 绑定，导航会成为隐性 mutable pointer。
 - 新 verifier 的多 revision 支持可能暴露旧工具的单 package 假设；必须保留旧 accepted export 的独立验证路径，并对 malformed/conflicting packages 保守拒绝。
-- 后继 BP01-BP05 的累计有效语义 revision 会增加 inherited member、ADR lineage 和 acceptance binding 的维护成本；每个精确 accepted revision 的 portable independently verifiable revision set 都必须完整，不能以 Git history 或在线 registry 补足解析或验证缺口。A3 的 1 blocker / 1 major / 1 minor 尚未关闭，A6 前不得开始 B。
+- 后继 BP01-BP05 的累计有效语义 revision 会增加 inherited member、ADR lineage 和 acceptance binding 的维护成本；每个精确 accepted revision 的 portable independently verifiable revision set 都必须完整，不能以 Git history 或在线 registry 补足解析或验证缺口。A6 已完成 0/0/0，但 B candidate paths 尚未锁定，必须先完成 plan-only 精确路径锁定。
 
 ## Closeout 与 readiness 恢复条件
 

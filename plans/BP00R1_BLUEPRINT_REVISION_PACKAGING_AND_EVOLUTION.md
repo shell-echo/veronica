@@ -2,7 +2,7 @@
 
 ## 状态与阶段
 
-`in_progress`。本切片是 BP00-owned 的 Repository ProjectControl 修订计划；A1 plan-only amendment、A2 四份非架构权威导航同步、A4 plan-only amendment、A5 BP01 current-status correction 与 A6 独立只读复审均已完成。A6 结论为 0 blocker / 0 major / 0 minor，A3 的 1 blocker / 1 major / 1 minor 已经确认关闭。当前下一步为 B 的强制 plan-only 精确路径锁定；尚未执行、尚未锁定任何 B candidate paths，也未开始 Blueprint Candidate 写入。A6 只是 Repository 只读审查结果同步，不是 Blueprint acceptance、Gate/Evidence、closeout 或成熟度结论。尚未写入 Blueprint Candidate、BlueprintRevision、ADR Decision Revision 或 Contract。BP00 继续为 `accepted`，BP01 继续为 `blocked`，BP02-BP05 继续为 `planned`。
+`in_progress`。本切片是 BP00-owned 的 Repository ProjectControl 修订计划；A1 plan-only amendment、A2 四份非架构权威导航同步、A4 plan-only amendment、A5 BP01 current-status correction 与 A6 独立只读复审均已完成。A6 结论为 0 blocker / 0 major / 0 minor，A3 的 1 blocker / 1 major / 1 minor 已经确认关闭。当前阶段为 B0 强制 plan-only 精确路径锁定；B0 仅允许计划/状态三路径，已锁定 B1 Candidate 与 D AcceptanceRecord 的有限精确路径，但尚未执行 B1、未开始 Blueprint Candidate 写入。B0 状态同步与独立只读审查仍待完成。A6 只是 Repository 只读审查结果同步，不是 Blueprint acceptance、Gate/Evidence、closeout 或成熟度结论。尚未写入 Blueprint Candidate、BlueprintRevision、ADR Decision Revision 或 Contract。BP00 继续为 `accepted`，BP01 继续为 `blocked`，BP02-BP05 继续为 `planned`。
 
 本计划不锁定 BP01 execution baseline，不开始 BP01，也不把本计划的状态、提交或审查提升为 Blueprint acceptance、Gate/Evidence 或任何成熟度结论。
 

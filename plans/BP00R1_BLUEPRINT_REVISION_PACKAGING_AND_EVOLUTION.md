@@ -2,7 +2,7 @@
 
 ## 状态与阶段
 
-`in_progress`。本切片是 BP00-owned 的 Repository ProjectControl 修订计划。A1-A6 与 B0 均已完成；B0 强制 plan-only 精确路径锁定已经未参与写入者独立只读审查，结论为 0 blocker / 0 major / 0 minor。B1 随后已完成，已按锁定边界形成 `veronica-blueprint-kernel-v1-revision-0003` Candidate、`ADR-BP00-006-R1` 与非权威 verifier，未修改 accepted BP00 package。C 独立只读架构审查已执行，架构设计与验证机制本身通过，结论为 0 blocker / 1 major / 0 minor；唯一 Major 是本计划、`STATUS.md` 与 `plans/README.md` 仍停留在 B1 执行前状态。本次三文件修复候选正在处理该 finding，但必须经未参与修改者窄范围只读复审后才能关闭 C。D 未授权且未开始；Candidate 不含 AcceptanceRecord、尚未 accepted。BP00 继续为 `accepted`，BP01 继续为 `blocked`，BP02-BP05 继续为 `planned`。Contract、Application、Module、TF00、Gate/Evidence 与后继成熟度均未开始。
+`in_progress`。本切片是 BP00-owned 的 Repository ProjectControl 修订计划。A1-A6 与 B0 均已完成；B0 强制 plan-only 精确路径锁定已经未参与写入者独立只读审查，结论为 0 blocker / 0 major / 0 minor。B1 随后已完成，已按锁定边界形成 `veronica-blueprint-kernel-v1-revision-0003` Candidate、`ADR-BP00-006-R1` 与非权威 verifier，未修改 accepted BP00 package。C 独立只读架构审查初审确认架构设计与验证机制本身通过，结论为 0 blocker / 1 major / 0 minor；唯一 Major 是本计划、`STATUS.md` 与 `plans/README.md` 仍停留在 B1 执行前状态。该三文件状态修复已由未参与修改者窄范围只读复审，结论为 0 blocker / 0 major / 0 minor，确认唯一 Major 已关闭，C 已完成。D 未授权且未开始；Candidate 不含 AcceptanceRecord、尚未 accepted。BP00 继续为 `accepted`，BP01 继续为 `blocked`，BP02-BP05 继续为 `planned`。Contract、Application、Module、TF00、Gate/Evidence 与后继成熟度均未开始。
 
 本计划不锁定 BP01 execution baseline，不开始 BP01，也不把本计划的状态、提交或审查提升为 Blueprint acceptance、Gate/Evidence 或任何成熟度结论。
 
@@ -12,13 +12,13 @@
 
 ## 问题陈述
 
-accepted BP00 当前是一个自包含的 immutable package，使用固定 canonical member set、BlueprintRevision identity/Digest、五个 ADR Decision Revision identity/Digest、唯一 `spec/blueprint/ACCEPTANCE_RECORD` 和 package-external trusted tuple。后继 BP01-BP05 需要形成具有累计有效语义的 Blueprint revisions。B1 Candidate 已针对 accepted package 与后继 Candidate 如何同时保留、消费者如何显式选择并解析指定 revision、AcceptanceRecord 的 revision scope 和唯一性，以及新 Candidate 如何避免携带旧 acceptance 冒充自身已接受形成 `base_plus_delta` 规则；但 C 尚有一个 Repository ProjectControl Major 未关闭，D 尚未授权，该规则尚不是 accepted Blueprint authority。
+accepted BP00 当前是一个自包含的 immutable package，使用固定 canonical member set、BlueprintRevision identity/Digest、五个 ADR Decision Revision identity/Digest、唯一 `spec/blueprint/ACCEPTANCE_RECORD` 和 package-external trusted tuple。后继 BP01-BP05 需要形成具有累计有效语义的 Blueprint revisions。B1 Candidate 已针对 accepted package 与后继 Candidate 如何同时保留、消费者如何显式选择并解析指定 revision、AcceptanceRecord 的 revision scope 和唯一性，以及新 Candidate 如何避免携带旧 acceptance 冒充自身已接受形成 `base_plus_delta` 规则；C 的唯一 Repository ProjectControl Major 已由独立窄范围复审确认关闭，但 D 尚未授权，该规则尚不是 accepted Blueprint authority。
 
-在 B1 形成 Candidate 前，这些边界未定义；直接覆盖 `spec/blueprint/README.md` 或 `DECISIONS.md` 会改变已接受 revision 的 canonical bytes 并使现有 AcceptanceRecord mismatch，删除或替换旧 package 又会使无 `.git` 的 tracked export 失去已接受 BP00 的独立可验证性。B1 Candidate 保留了旧 package bytes 并提出显式 base+delta 解析，但在 C finding 关闭和 D acceptance/closeout 前，该 Candidate 仍不能解除 BP01 的 correctness/authority blocker，也不是主动扩大 BP01 Scope 的理由。
+在 B1 形成 Candidate 前，这些边界未定义；直接覆盖 `spec/blueprint/README.md` 或 `DECISIONS.md` 会改变已接受 revision 的 canonical bytes 并使现有 AcceptanceRecord mismatch，删除或替换旧 package 又会使无 `.git` 的 tracked export 失去已接受 BP00 的独立可验证性。B1 Candidate 保留了旧 package bytes 并提出显式 base+delta 解析；C 已完成，但在 D acceptance/closeout 前，该 Candidate 仍不能解除 BP01 的 correctness/authority blocker，也不是主动扩大 BP01 Scope 的理由。
 
 ## 目标
 
-由 BP00 后继修订形成一套可审计、VCS-neutral、可移植且 fail-closed 的 Blueprint revision packaging/evolution 规则，使多个 revision/package 能共存，同时保留旧 accepted bytes 和 trusted tuple 的独立消费能力。B1 已形成该规则的 Candidate；仍须关闭 C finding，并经单独授权的 D acceptance/closeout 后，才可作为 future BP01/BP02-BP05 形成累计有效语义 revisions 的 accepted 输入。Repository ProjectControl、Git history 或可变导航字段始终不得成为架构 authority。
+由 BP00 后继修订形成一套可审计、VCS-neutral、可移植且 fail-closed 的 Blueprint revision packaging/evolution 规则，使多个 revision/package 能共存，同时保留旧 accepted bytes 和 trusted tuple 的独立消费能力。B1 已形成该规则的 Candidate，C 已完成；仍须经单独授权的 D acceptance/closeout 后，才可作为 future BP01/BP02-BP05 形成累计有效语义 revisions 的 accepted 输入。Repository ProjectControl、Git history 或可变导航字段始终不得成为架构 authority。
 
 ### 语义与物理 packaging 定义
 
@@ -27,7 +27,7 @@ accepted BP00 当前是一个自包含的 immutable package，使用固定 canon
 - `base+delta physical representation` / `declared chain`：完整有效语义由精确声明的 base+delta package 集合解析；这是另一个待评估的物理表示，不要求每个单独 delta package 自包含。
 - `portable independently verifiable revision set`：不依赖 Git 或在线 registry，包含解析与验证所需的完整声明 package/chain 集合；无论最终选择哪种物理表示，精确 accepted revision 的完整解析输入集合都必须可移植、VCS-neutral、fail-closed 且可独立验证。
 
-B1 Candidate 已在比较 cumulative self-contained physical package 与 base+delta physical representation 后，通过 `ADR-BP00-006-R1` 为本 revision 选择 `base_plus_delta`，并记录 consumer、authority、portability、rollback、复杂度和成本证据。该选择当前仍是 Candidate 内容；C finding 关闭和 D acceptance/closeout 前不得作为 accepted 架构输入消费。
+B1 Candidate 已在比较 cumulative self-contained physical package 与 base+delta physical representation 后，通过 `ADR-BP00-006-R1` 为本 revision 选择 `base_plus_delta`，并记录 consumer、authority、portability、rollback、复杂度和成本证据。该选择当前仍是 Candidate 内容；虽 C 已完成，D acceptance/closeout 前仍不得作为 accepted 架构输入消费。
 
 ## Scope
 
@@ -127,7 +127,7 @@ B0 当时必须由唯一 Repository plan writer 完成本计划、`plans/README.
 
 ### C. 独立只读架构审查
 
-未参与 B 写入的 reviewer 已接收精确 Candidate 状态和路径，并审查 multi-package discovery/resolution、authority/identity、canonicalization、lineage、rollback、portability、consumer precedence、negative fixtures 与路径隔离。架构设计与验证机制本身通过，结论为 0 blocker / 1 major / 0 minor；唯一 Major 是三份 Repository ProjectControl 文档仍停留在 B1 前状态。本次修复候选必须经未参与修改者窄范围只读复审；在 finding 关闭前停止 D。
+未参与 B 写入的 reviewer 已接收精确 Candidate 状态和路径，并审查 multi-package discovery/resolution、authority/identity、canonicalization、lineage、rollback、portability、consumer precedence、negative fixtures 与路径隔离。架构设计与验证机制本身通过；初审结论为 0 blocker / 1 major / 0 minor，唯一 Major 是三份 Repository ProjectControl 文档仍停留在 B1 前状态。该状态修复随后已由未参与修改者完成窄范围只读复审，结论为 0 blocker / 0 major / 0 minor，确认唯一 Major 已关闭，C 已完成。D 仍须保持停止，直至再次独立授权。
 
 ### D. Owner acceptance / AcceptanceRecord / closeout（再次独立授权）
 
@@ -176,10 +176,10 @@ B0 必须验证三文件 plan-only 白名单、禁止 `spec/blueprint/**` 写入
 ## 剩余风险
 
 - 在 D 完成前，BP01 无法恢复 `ready`，BP02-BP05 的顺序依赖继续等待。
-- B1 Candidate 已选择 `base_plus_delta`，但在 C finding 关闭与 D acceptance/closeout 前仍不可由下游消费；完整 revision set 的可用性、解析复杂度、export、cache、rollback 与安全隔离成本继续构成实施和演进风险。
+- B1 Candidate 已选择 `base_plus_delta`，C 已完成，但在 D acceptance/closeout 前仍不可由下游消费；完整 revision set 的可用性、解析复杂度、export、cache、rollback 与安全隔离成本继续构成实施和演进风险。
 - 不授权 registry/index 可避免其在 B1 中成为隐性 mutable pointer；未来若需发现便利，必须另行索引计划并定义 resolution precedence、authority 和 Digest 绑定。
 - 新 verifier 的多 revision 支持可能暴露旧工具的单 package 假设；必须保留旧 accepted export 的独立验证路径，并对 malformed/conflicting packages 保守拒绝。
-- 后继 BP01-BP05 的累计有效语义 revision 会增加 inherited member、ADR lineage 和 acceptance binding 的维护成本；每个精确 accepted revision 的 portable independently verifiable revision set 都必须完整，不能以 Git history 或在线 registry 补足解析或验证缺口。A6 与 B0 审查均已完成 0 blocker / 0 major / 0 minor，B1 已执行；C 当前仍有一个未关闭的 Repository ProjectControl Major，本次修复候选必须经独立窄范围只读复审后才可关闭 C。D 未授权、未开始。
+- 后继 BP01-BP05 的累计有效语义 revision 会增加 inherited member、ADR lineage 和 acceptance binding 的维护成本；每个精确 accepted revision 的 portable independently verifiable revision set 都必须完整，不能以 Git history 或在线 registry 补足解析或验证缺口。A6 与 B0 审查均已完成 0 blocker / 0 major / 0 minor，B1 已执行；C 初审的唯一 Repository ProjectControl Major 已由独立窄范围只读复审以 0 blocker / 0 major / 0 minor 关闭，C 已完成。D 未授权、未开始。
 
 ## Closeout 与 readiness 恢复条件
 

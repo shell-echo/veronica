@@ -1,6 +1,6 @@
 # 技术基础与参考项目
 
-> 最后核对：2026-08-06
+> 最后核对：2026-08-14
 
 本清单用于快速访问候选技术基础、设计参考项目和互操作规范。列入清单不代表已经选型、通过依赖准入、承诺兼容或获得生产成熟度证明。实际引入前必须锁定版本，并完成许可证、来源、安全、升级和 Conformance 审查。
 
@@ -48,6 +48,7 @@
 |---|---|
 | [OpenAI Codex](https://github.com/openai/codex) | Turn 与 Step Context、Context 管理、Tool Router、Agent Graph 与执行体验 |
 | [OpenCode](https://github.com/anomalyco/opencode) | Coding Agent 的 Build/Plan 权限模式、Subagent、终端与桌面交互、多模型产品形态 |
+| [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) | Plugin-first Agent Harness、可组合扩展边界与 CLI/Web 产品体验；当前为 developer preview，破坏性变更风险仅作调研输入 |
 | [Pi](https://github.com/earendil-works/pi) | 自扩展 Coding Agent Harness、Agent Runtime、Tool Calling、状态管理、多模型 Provider API 与终端交互；不将其进程权限视为平台安全边界 |
 | [DeerFlow](https://github.com/bytedance/deer-flow) | 通用 Agent、Research 与 Coding、Sub-agent、Skill、Sandbox 与 Workbench |
 | [Dify](https://github.com/langgenius/dify) | Workflow、Plugin Catalog、RAG、契约生成、SSE 与产品化体验 |

@@ -64,6 +64,7 @@ Blueprint Candidate、Contract artifact validation、Application dependency lock
 ## 外部依赖与协议
 
 - 优先复用适用且成熟的框架能力，不重复实现通用机制。
+- 具体实施或技术选型前，必须围绕当前问题比较适用的成熟候选方案与自定义方案；只有候选方案无法满足已明确的功能、权威、安全、兼容、运维或升级/退出要求时，才可提出自定义设计，并记录缺口、取舍、Adapter 边界和验证方式。
 - 引入 package、源码、镜像、服务或 SDK 前，必须锁定版本并完成许可证、来源、安全、升级和供应链审查。
 - 框架私有对象不得直接成为平台事实、Application-facing Contract 或公共扩展兼容承诺；只有 accepted Blueprint/Contract 明确规定的归一化边界可以进入平台语义。
 - 协议规范 Revision、SDK Revision 与实现 Revision 分别锁定；Client、Server、Adapter、Importer、Renderer、Payload Mapping 和带作用域的网关角色分别治理。

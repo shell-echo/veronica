@@ -1,15 +1,15 @@
 # Veronica 项目状态
 
-> 最后更新：2026-08-13
+> 最后更新：2026-08-14
 
-Veronica 处于项目初始化与 Blueprint Candidate 阶段。BP00 已按仓库所有者授权通过严格 AcceptanceRecord 与 package-external trusted tuple 完成 acceptance/closeout，当前为 `accepted`。派发 BP01 前发现 accepted BP00 package 与后继 revision 的累计有效语义共存、发现和解析机制未定义；这是 BP00-owned 的 correctness/authority blocker。BP00R1 当前为 `in_progress`：B1 已完成，已形成 `veronica-blueprint-kernel-v1-revision-0003` Candidate、`base_plus_delta` packaging/evolution 规则、`ADR-BP00-006-R1` 与非权威 verifier，未修改 accepted BP00 package。C 独立只读架构审查初审确认架构设计与验证机制本身通过，结论为 0 blocker / 1 major / 0 minor；唯一 Major 是本文件、计划索引与 BP00R1 计划仍停留在 B1 执行前状态。该三文件状态修复已由未参与修改者窄范围只读复审，结论为 0 blocker / 0 major / 0 minor，确认唯一 Major 已关闭，C 已完成。D 未授权且未开始；该 Candidate 不含 AcceptanceRecord、尚未 accepted。BP01 继续为 `blocked`，等待 BP00R1 后续 closeout 后再单独 reconciliation；BP02-BP05 仍保持 `planned`。`blocked` 表示命中停止条件，不表示 BP01 implementation 已开始，也不锁定 BP01 execution baseline。整个 Blueprint Candidate 阶段尚未完成；Contract、Application、Module、TF00、Gate/Evidence、Kernel Freeze、Evaluation 或任何后继平台成熟度均未开始。
+Veronica 处于项目初始化与 Blueprint Candidate 阶段。BP00 已按仓库所有者授权通过严格 AcceptanceRecord 与 package-external trusted tuple 完成 acceptance/closeout，当前为 `accepted`。派发 BP01 前发现 accepted BP00 package 与后继 revision 的累计有效语义共存、发现和解析机制未定义；这是 BP00-owned 的 correctness/authority blocker。BP00R1 当前为 `in_progress`：B1 已完成，已形成 `veronica-blueprint-kernel-v1-revision-0003` Candidate、`base_plus_delta` packaging/evolution 规则、`ADR-BP00-006-R1` 与非权威 verifier，未修改 accepted BP00 package。C 独立只读架构审查初审确认架构设计与验证机制本身通过，初审唯一 ProjectControl Major 已由独立窄范围复审以 0 blocker / 0 major / 0 minor 关闭，C 已完成。D0 已将后续 D closeout 的 AcceptanceRecord 与状态同步路径锁为八条精确路径；D 尚未开始，新的 package-external trusted tuple 尚未由 owner 发行，Candidate 不含 AcceptanceRecord、尚未 accepted。BP01 继续为 `blocked`，等待 BP00R1 后续 closeout 后再单独 reconciliation；BP02-BP05 仍保持 `planned`。`blocked` 表示命中停止条件，不表示 BP01 implementation 已开始，也不锁定 BP01 execution baseline。整个 Blueprint Candidate 阶段尚未完成；Contract、Application、Module、TF00、Gate/Evidence、Kernel Freeze、Evaluation 或任何后继平台成熟度均未开始。
 
 ## 当前阶段
 
 | 切片 | 状态 | 当前原因 |
 |---|---|---|
 | BP00 | `accepted` | 0 blocker / 0 major / 0 minor 独立复核、owner acceptance 授权、严格 AcceptanceRecord、package-external trusted tuple 与 closeout 验证均已闭合 |
-| BP00R1 | `in_progress` | B1 Candidate 已形成；C 初审的唯一 ProjectControl Major 已由独立窄范围复审以 0 blocker / 0 major / 0 minor 关闭，C 已完成；D 未授权、未开始 |
+| BP00R1 | `in_progress` | B1 Candidate 已形成；C 已完成；D0 已锁定 D closeout 的精确路径与独立复审要求，D 尚未开始且等待新的 package-external trusted tuple |
 | BP01 | `blocked` | 派发前命中 BP00-owned revision packaging/evolution correctness/authority blocker；BP01 implementation 未开始，execution baseline 未锁定 |
 | BP02 | `planned` | 等待 BP01 accepted Blueprint 输入 |
 | BP03 | `planned` | 等待 BP02 accepted Blueprint 输入 |
@@ -21,7 +21,7 @@ Accepted BlueprintRevision 为 `veronica-blueprint-kernel-v1-revision-0002`，ca
 ## 未关闭风险
 
 - BP00：已 accepted 并完成 Repository closeout，当前无未关闭 review finding。AcceptanceRecord、完整 Blueprint/ADR bindings 与 package-external trusted tuple 已闭合，但具体签名/Attestation、Release Authority 实现和供应链机制仍由后继权威决定；accepted BP00 仍不形成 Contract、Application、Gate/Evidence、Kernel Freeze 或其他平台成熟度。
-- BP00R1：B1 已形成 `revision-0003` Candidate、`ADR-BP00-006-R1` 与非权威 verifier；Candidate 选择 `base_plus_delta`，显式定义 package selection、base binding、lineage、rollback、consumer precedence、无 registry/index 与 revision-scoped acceptance 边界。C 初审曾为 0 blocker / 1 major / 0 minor，唯一 Major 是三份 Repository ProjectControl 文档未同步 B1 后状态；未参与该状态修复的独立窄范围只读复审以 0 blocker / 0 major / 0 minor 确认其关闭，C 已完成。D 仍未授权且未开始；Candidate 没有 AcceptanceRecord、尚未 accepted，也未形成 Gate/Evidence 或成熟度。
+- BP00R1：B1 已形成 `revision-0003` Candidate、`ADR-BP00-006-R1` 与非权威 verifier；Candidate 选择 `base_plus_delta`，显式定义 package selection、base binding、lineage、rollback、consumer precedence、无 registry/index 与 revision-scoped acceptance 边界。C 初审曾为 0 blocker / 1 major / 0 minor，唯一 Major 是三份 Repository ProjectControl 文档未同步 B1 后状态；未参与该状态修复的独立窄范围只读复审以 0 blocker / 0 major / 0 minor 确认其关闭，C 已完成。D0 锁定 AcceptanceRecord 与七份当前状态同步文档的精确 closeout 路径，并要求未参与 D 写入者对精确 D candidate 进行独立窄范围复审；D 仍未开始，新的 package-external trusted tuple 未发行。Candidate 没有 AcceptanceRecord、尚未 accepted，也未形成 Gate/Evidence 或成熟度。
 - BP01：已从 `ready` 转为 `blocked`。虽然 B1 Candidate 已提出 accepted BP00 package 与后继 revision 的共存/解析规则，但该 revision 尚未 accepted，直接派发仍会使适用 authority/identity 边界不可证明；BP01 implementation 未开始，execution baseline 未锁定。只有 BP00R1 closeout 后，按单独 reconciliation 重新验证 accepted 输入、Scope、所有权和验证，才可恢复 `ready`。
 - BP02：Capability family 演进、scope/visibility/cache、Provider/Module/Skill 生命周期、declarative-only 与 executable-bearing Skill 分类、Capability completion semantics、logical Gateway 部署形态、Artifact 与资格分层仍未验收；具体 target PublicExtensionPort Profiles 尚未决定，任一 accepted target 都必须以 mandatory replacement/qualification 和双真实实现为硬资格，其成本与差异证据尚未验收；policy-governed dynamic model/provider routing 的输入语义/模态约束、输出要求、representation compatibility、选择、重选与 fallback 边界仍未决定。
 - BP03：Business/ClientApplication/Tenant/Principal 谱系、ApprovalGrant 并发、Credential/Secret、用量结算、数据删除证明与 Artifact 安全输入仍未验收；模型/媒体/telemetry projection 的分级、导出、保留/删除与隔离规则尚未决定；同 Tenant 跨 Principal 的 Conversation/History authorization、privacy、retention/deletion、audit 与 sharing/revocation 安全谓词，以及可执行 Skill、Principal/Tenant 长期 Memory、indirect prompt injection、confused-deputy 与不可信内容回流的 trust/isolation/data/credential/consent/retention/deletion/retrieval/逐操作授权边界仍未决定。

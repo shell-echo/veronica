@@ -24,7 +24,7 @@ Business Application 保留用户、组织、产品、订单、支付、Entitlem
 
 Veronica 遵守 Blueprint -> Contract -> Application 的单向权威顺序：Blueprint 决定架构和领域边界，Contract 只编码 accepted Blueprint 授权的语义，Application 只消费锁定且通过适用验收的上游输入。
 
-BP00 的精确英文 [BlueprintRevision](spec/blueprint/README.md) 已通过独立 AcceptanceRecord 与 package-external trusted tuple 被接受，Repository BP00 状态为 `accepted`；BP00R1 为 `in_progress`，正在处理 revision packaging/evolution correctness/authority blocker。BP01 当前为 `blocked`，不可派发；BP01 Blueprint implementation 尚未开始，execution baseline 尚未锁定。BP02-BP05 仍为 `planned`。只有 BP00R1 完成 Candidate、独立架构审查、owner acceptance、AcceptanceRecord、closeout，并另行完成 BP01 `blocked -> ready` reconciliation 后，BP01 才可能恢复 `ready`。整个 Blueprint Candidate 阶段尚未完成；Contract、Application、TF00、Gate/Evidence 和后继平台成熟度均未开始。当前进度和开放风险以 [STATUS.md](STATUS.md) 为准，可派发切片只以 [plans/README.md](plans/README.md) 为准。
+BP00 的精确英文 [BlueprintRevision](spec/blueprint/README.md) 与 BP00R1 的 `veronica-blueprint-kernel-v1-revision-0003` 均已通过各自的 AcceptanceRecord 与 package-external trusted tuple 被接受；Repository BP00 与 BP00R1 状态均为 `accepted`。BP01 当前仍为 `blocked`，不可派发；其 Blueprint implementation 尚未开始，execution baseline 尚未锁定。只有另行授权的 E 完成 BP01 `blocked -> ready` reconciliation 后，BP01 才可能恢复 `ready`。Contract、Application、TF00、Gate/Evidence 和后继平台成熟度均未开始。当前进度和开放风险以 [STATUS.md](STATUS.md) 为准，可派发切片只以 [plans/README.md](plans/README.md) 为准。
 
 根 README 只保留长期项目介绍和总体边界，不定义事实字段、状态机、CAS、Gate 输入或兼容承诺。Canonical 候选架构、事实所有权、Kernel Admission 与 ADR Decision Revision 均从 `spec/blueprint/README.md` 进入。
 

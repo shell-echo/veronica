@@ -1,10 +1,10 @@
 # Veronica 路线图
 
-> 最后更新：2026-08-11
+> 最后更新：2026-08-16
 
 本文件只描述阶段顺序、阶段边界和候选交付方向，不是可直接派发的实施计划，也不定义平台 Gate 状态机。可执行切片只以 [计划索引](../plans/README.md) 为准，当前进度和开放风险以 [项目状态](../STATUS.md) 为准。
 
-BP00 的精确英文 [BlueprintRevision](../spec/blueprint/README.md) 已通过独立 AcceptanceRecord 与 package-external trusted tuple 被接受，Repository BP00 状态为 `accepted`；BP00R1 为 `in_progress`，正在处理 revision packaging/evolution correctness/authority blocker。BP01 当前为 `blocked`，不可派发；BP01 Blueprint implementation 尚未开始，execution baseline 尚未锁定。BP02-BP05 仍为 `planned`。只有 BP00R1 完成 Candidate、独立架构审查、owner acceptance、AcceptanceRecord、closeout，并另行完成 BP01 `blocked -> ready` reconciliation 后，BP01 才可能恢复 `ready`。整个 Blueprint Candidate 阶段尚未完成，Contract、Application、TF00、Gate/Evidence 和后继平台成熟度均未开始。下述后继阶段必须等待各自上游被正式接受，不能把路线图目标当作已实现事实。
+BP00 的精确英文 [BlueprintRevision](../spec/blueprint/README.md) 与 BP00R1 的 `veronica-blueprint-kernel-v1-revision-0003` 均已通过各自的 AcceptanceRecord 与 package-external trusted tuple 被接受，Repository BP00 与 BP00R1 状态均为 `accepted`。BP01 当前为 `blocked`，不可派发；BP01 Blueprint implementation 尚未开始，execution baseline 尚未锁定。只有另行授权的 E 完成 BP01 `blocked -> ready` reconciliation 后，BP01 才可能恢复 `ready`。Contract、Application、TF00、Gate/Evidence 和后继平台成熟度均未开始。下述后继阶段必须等待各自上游被正式接受，不能把路线图目标当作已实现事实。
 
 ## Blueprint Candidate 阶段
 

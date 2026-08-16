@@ -1,6 +1,6 @@
 # Veronica 项目级术语
 
-本文只固定项目级规范命名、最低防冲突边界和文档导航，不替代 Blueprint 或 Contract。BP00 的精确英文 [BlueprintRevision](../spec/blueprint/README.md) 已通过独立 AcceptanceRecord 与 package-external trusted tuple 被接受，Repository BP00 状态为 `accepted`；BP00R1 为 `in_progress`，正在处理 revision packaging/evolution correctness/authority blocker。BP01 当前为 `blocked`，不可派发；BP01 Blueprint implementation 尚未开始，execution baseline 尚未锁定。BP02-BP05 仍为 `planned`。只有 BP00R1 完成 Candidate、独立架构审查、owner acceptance、AcceptanceRecord、closeout，并另行完成 BP01 `blocked -> ready` reconciliation 后，BP01 才可能恢复 `ready`。整个 Blueprint Candidate 阶段尚未完成；Contract、Application、TF00、Gate/Evidence 和后继平台成熟度均未开始。后继 Contract 不得直接从本文补齐字段、状态机、CAS、并发、Gate 或兼容语义。
+本文只固定项目级规范命名、最低防冲突边界和文档导航，不替代 Blueprint 或 Contract。BP00 的精确英文 [BlueprintRevision](../spec/blueprint/README.md) 与 BP00R1 的 `veronica-blueprint-kernel-v1-revision-0003` 均已通过各自的 AcceptanceRecord 与 package-external trusted tuple 被接受，Repository BP00 与 BP00R1 状态均为 `accepted`。BP01 当前为 `blocked`，不可派发；BP01 Blueprint implementation 尚未开始，execution baseline 尚未锁定。BP02-BP05 仍为 `planned`。只有另行授权的 E 完成 BP01 `blocked -> ready` reconciliation 后，BP01 才可能恢复 `ready`。Contract、Application、TF00、Gate/Evidence 和后继平台成熟度均未开始。后继 Contract 不得直接从本文补齐字段、状态机、CAS、并发、Gate 或兼容语义。
 
 正式架构含义以 accepted BlueprintRevision 与适用 ADR Decision Revision 为准，机器编码以其授权的 ContractRevision 为准。项目术语变化必须由精确上游 owner 形成新 Revision，并同步本文的导航性摘要。
 

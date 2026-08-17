@@ -1,6 +1,6 @@
 # Veronica 文档索引
 
-本目录集中项目级术语、路线图和非权威参考。目录位置不决定权威性；BP00 与 BP00R1 的精确 BlueprintRevision 均已通过各自的 AcceptanceRecord 与 package-external trusted tuple 被接受，Repository BP00 与 BP00R1 状态均为 `accepted`。BP01 当前为 `blocked`，不可派发；BP01 Blueprint implementation 尚未开始，execution baseline 尚未锁定。只有另行授权的 E 完成 BP01 `blocked -> ready` reconciliation 后，BP01 才可能恢复 `ready`。Contract、Application、TF00、Gate/Evidence 和后继平台成熟度均未开始。本文和本目录不能反向定义 Blueprint、Contract、GateResult 或平台成熟度。
+本目录集中项目级术语、路线图和非权威参考。目录位置不决定权威性；BP00、BP00R1 与 BP00R2 的精确 BlueprintRevision 均已通过各自的 AcceptanceRecord 与 package-external trusted tuple 被接受，Repository BP00、BP00R1 与 BP00R2 状态均为 `accepted`。BP00R2 的 accepted revision 为 `veronica-blueprint-kernel-v1-revision-0004`，record identity/trusted record ID 为 `9c196bdc-b60a-4f29-8a6e-525b55c76348`，record Digest 为 `sha256:6acf40218c7ff10ac06a2551306c4a8ad2e9f474d2c286afa17d83f66c23b4f7`。BP01 当前为 `blocked`，不可派发；BP01 Blueprint implementation 尚未开始，execution baseline 尚未锁定。只有另行授权的 E 完成 BP01 `blocked -> ready` reconciliation 后，BP01 才可能恢复 `ready`。Contract、Application、TF00、Gate/Evidence 和后继平台成熟度均未开始。本文和本目录不能反向定义 Blueprint、Contract、GateResult 或平台成熟度。
 
 | 文档 | 职责与权威边界 |
 |---|---|

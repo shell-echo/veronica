@@ -2,7 +2,7 @@
 
 ## 状态与阶段
 
-`in_progress`。P0 已建立 Repository ProjectControl 计划，B0 已完成 plan-only exact-path lock，并由未参与 writer 的独立只读审查达到 0 blocker / 0 major / 0 minor；该结论是 B1 的前置，不是 Blueprint acceptance、Gate/Evidence 或后继成熟度。B1 已在锁定边界内形成 `revision-0004` Candidate、`ADR-BP00-006-R2` 与非权威 verifier，未创建 AcceptanceRecord 或 trusted tuple。C 的唯一 Major 是本组 ProjectControl 当前状态滞后于 B1 已形成的事实，现已由三文件状态同步消除，并由未参与该同步的窄范围独立只读复审达到 0 blocker / 0 major / 0 minor；C 已闭合。本次 closeout 同步只记录该已证明事实，不创建或修改 Blueprint Candidate、ADR、AcceptanceRecord、trusted tuple、Contract、Application、Module、TF00、Gate/Evidence 或实现，也不锁定任何后继 execution baseline。
+`accepted`。P0 已建立 Repository ProjectControl 计划，B0 已完成 plan-only exact-path lock，并由未参与 writer 的独立只读审查达到 0 blocker / 0 major / 0 minor；该结论是 B1 的前置，不是 Blueprint acceptance、Gate/Evidence 或后继成熟度。B1 已在锁定边界内形成 `revision-0004` Candidate、`ADR-BP00-006-R2` 与非权威 verifier；C 的唯一 Major 已由三文件状态同步消除，并由未参与该同步的窄范围独立只读复审达到 0 blocker / 0 major / 0 minor。D1 owner-issued trusted tuple、D2 单路径 AcceptanceRecord、D3 对 immutable candidate 的独立 0 blocker / 0 major / 0 minor 审查和 D4 七路径 Repository closeout 均已完成。revision-0004 的 accepted Blueprint Digest 为 `sha256:bbba8e5c53218dec92c6cab1f6cc8e118eb1f34e286ee7fb402ea44901fa082b`，AcceptanceRecord/trusted record identity 为 `9c196bdc-b60a-4f29-8a6e-525b55c76348`，canonical record Digest 为 `sha256:6acf40218c7ff10ac06a2551306c4a8ad2e9f474d2c286afa17d83f66c23b4f7`。该 closeout 只记录已证明的 Repository lifecycle/navigation facts，不创建或修改 Blueprint Candidate、ADR、AcceptanceRecord、trusted tuple、Contract、Application、Module、TF00、Gate/Evidence 或实现，也不锁定任何后继 execution baseline。
 
 BP00R1 的严格 accepted consumption 已证明 `veronica-blueprint-kernel-v1-revision-0003`、完整有效 ADR set、其 AcceptanceRecord 与 owner-issued package-external trusted tuple 相互匹配；这不允许忽略其 canonical README 中仍然存在的 Candidate-only、not accepted 和无 AcceptanceRecord 的当前陈述。该 README 是 revision-0003 的 canonical member，现有 AcceptanceRecord 位于同一 revision directory，二者对当前消费者给出相互冲突的生命周期解释。BP00 的既有 lifecycle-neutral canonical-content 规则也明确禁止以 canonical content 与 AcceptanceRecord 竞争 lifecycle authority。
 
@@ -17,13 +17,13 @@ BP00R1 的严格 accepted consumption 已证明 `veronica-blueprint-kernel-v1-re
 
 ## Scope
 
-本次计划创建只允许修改以下三条 ProjectControl 路径：
+P0 初始 plan-only 阶段只允许修改以下三条 ProjectControl 路径：
 
 - `STATUS.md`
 - `plans/README.md`
 - `plans/BP00R2_ACCEPTED_REVISION_LIFECYCLE_CONSISTENCY.md`
 
-BP00 plan writer 已完成 B0 exact-path lock，逐文件决定 future package/ADR/verifier/AcceptanceRecord 路径、canonical-member 与 non-member 角色、Digest 关系、reader precedence、验证和 rollback，并已通过独立只读审查。B1 已在其五路径边界内形成 Candidate；本次仅同步 C Major 已消除和 C closeout 的既有事实，不改变 B0 lock、B1 Candidate 或 acceptance 边界。作为低风险、非架构 closeout 同步，只核对精确路径与文档一致性；其完成不产生新的独立审查或回填前置。
+BP00 plan writer 已完成 B0 exact-path lock，逐文件决定 future package/ADR/verifier/AcceptanceRecord 路径、canonical-member 与 non-member 角色、Digest 关系、reader precedence、验证和 rollback，并已通过独立只读审查。B1 已在其五路径边界内形成 Candidate；C 已完成。D4 closeout 的实际白名单为 `STATUS.md`、`plans/README.md`、本计划、`README.md`、`docs/README.md`、`docs/ROADMAP.md` 与 `docs/TERMINOLOGY.md`，仅同步 D1/D2/D3、accepted revision-0004 及风险边界；不改变 B0 lock、B1 Candidate、AcceptanceRecord、canonical member 或任何下游 readiness。作为低风险、非架构 closeout 同步，只核对精确路径与文档一致性，不产生新的架构 authority。
 
 ## B0 Exact-Path Lock
 
@@ -56,7 +56,7 @@ revision-0004 的有效 ADR set 必须按顺序为 `ADR-BP00-001-R2` `sha256:906
 - D1：owner 仅在仓库外为 revision-0004 发行新的 revision-scoped `trusted_authority_id`、`trusted_record_id` 与 `trusted_record_digest`；不写入仓库，且不得复用 revision-0003 的 record identity 或 Digest。
 - D2：在 D1、B1/C、路径未漂移和 owner 再次明确授权均完整后，唯一 writer 只可创建 `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0004/ACCEPTANCE_RECORD`。它是非 canonical acceptance artifact，独立绑定 revision-0004、其 Blueprint Digest、完整有序五项 base ADR 加 R2 与 D1 tuple；D2 不修改状态/导航文档。
 - D3：未参与 D2 的 reviewer 只读审查 exact D2 candidate，必须达到 0 blocker / 0 major / 0 minor；不写 tracked 路径。
-- D4：仅在 D3 通过、owner 再次明确授权且路径未漂移后由独立 Repository writer 修改 `STATUS.md`、`plans/README.md`、本计划、`README.md`、`docs/README.md`、`docs/ROADMAP.md` 与 `docs/TERMINOLOGY.md`。D4 只同步已证明的 tuple/record identity/Digest、D3、closeout 与风险；不得修改 revision-0004 的 record、canonical member、trust authority、E readiness 或 BP01。
+- D4：已在 D3 通过、owner 明确授权且路径未漂移后，由独立 Repository writer 仅修改 `STATUS.md`、`plans/README.md`、本计划、`README.md`、`docs/README.md`、`docs/ROADMAP.md` 与 `docs/TERMINOLOGY.md`。D4 只同步已证明的 tuple/record identity/Digest、D3、accepted revision-0004、closeout 与风险；未修改 revision-0004 的 record、canonical member、trust authority、E readiness 或 BP01。
 
 任何 B1/D path、revision identity、base binding、ADR identity、canonical/noncanonical role、Digest relation 或 D4 路径需要变化时，立即停止并按本计划的 current three-path B0 boundary 重新审查；不得在 B1/D 中临时扩大范围。
 
@@ -82,15 +82,15 @@ revision-0004 的有效 ADR set 必须按顺序为 `ADR-BP00-001-R2` `sha256:906
 - B0：当前 BP00 plan writer 仅修改过 `STATUS.md`、`plans/README.md` 与本计划，已锁定 revision-0004、revision-0002 base、B1/D1-D4 的精确路径与角色，并已由未参与 writer 的独立只读审查达到 0 blocker / 0 major / 0 minor。本次低风险状态同步不改变 B0 semantic lock，且不递归要求新的 B0 独立审查。
 - B1：B0 已通过且 owner 已授权；唯一 BP00 writer 已在锁定五路径内形成新的 immutable revision Candidate。Candidate 不携带 AcceptanceRecord 或 trusted tuple；B1 写入完成不构成 acceptance。
 - C：未参与 B1 的 reviewer 已独立审查 exact B1 candidate。其唯一 Major 由三文件状态同步消除，并由未参与该同步的窄范围独立只读复审达到 0 blocker / 0 major / 0 minor；C 已闭合。C closeout 只允许进入 D1 的 owner input preparation，不替代 D1-D4 的各自授权。
-- D1-D4：owner 在仓库外单独发行新 revision-scoped trusted tuple；单路径 AcceptanceRecord candidate、独立 acceptance review 和低风险 closeout sync 必须保持分离。新的 tuple、record 和 review 不可复用 revision-0003 的 identity 或 Digest。
-- 只有上述新 revision 的 closeout 完成后，E 才能被另行索引、授权和重新验证；E 仍只可恢复 BP01 `ready`，真正 BP01 dispatch 需要又一次明确授权。
+- D1-D4：owner 在仓库外单独发行的新 revision-scoped trusted tuple、单路径 AcceptanceRecord、独立 acceptance review 和七路径 closeout sync 均已完成并保持分离。新的 tuple、record 和 review 未复用 revision-0003 的 identity 或 Digest。
+- 只有上述新 revision 的 closeout 完成后，E 才能被另行索引、授权和重新验证；当前 E 尚未授权，且 E 仍只可恢复 BP01 `ready`，真正 BP01 dispatch 需要又一次明确授权。
 
 ## 验证与证据
 
 - P0：核对 branch、HEAD、working/staged/untracked、唯一 worktree、无 lock；核对精确三路径；运行 `git diff --check`、cached check、相关 Markdown link 检查；确认 `spec/blueprint/**`、BP01 和 BP02-BP05 未变。
 - P0：对 accepted BP00 及 revision-0003 分别执行 strict accepted-consumption verification，确认二者各自的 accepted bindings 完整；记录 revision-0003 README 的 conflicting lifecycle text，而不将 verifier success 错称为该文本已经一致。
 - B0：已核对精确三条路径、未写 `spec/blueprint/**`、未修改 BP01/BP02-BP05、revision-0003/0004 的 base/source 分离、B1/D1-D4 路径/角色/tuple boundary 与 D4 不循环边界；未参与 writer 的 reviewer 已对 exact B0 candidate 达到 0 blocker / 0 major / 0 minor。本次同步只复核精确三路径和文档一致性。
-- B1-D：B1 Candidate 的验证范围要求在无 `.git` export 中确认 accepted revision-0002、revision-0003 仍独立可消费；revision-0004 只允许验证 revision-0002 + revision-0004 的八个 effective members，并必须有自己的 VCS-neutral identity、canonical Digest、base 的有序五项 ADR 加 R2、strict record validation 与 fail-closed negative cases。必须拒绝 revision-0003 作为 revision-0004 base、任何 R1/R2 ADR 混用、candidate 记录/tuple、重复/遗漏/额外路径、path escape、symlink/nonregular entry、对 current/later registry 的依赖与生命周期字段在 canonical member 中出现。C 已闭合为 0 blocker / 0 major / 0 minor；本次 closeout 同步不得将 B1 验证或 C 审查提升为 acceptance、trust、Gate/Evidence 或成熟度。D1-D4 仍各自需要明确授权。
+- B1-D：B1 Candidate 的验证范围要求在无 `.git` export 中确认 accepted revision-0002、revision-0003 仍独立可消费；revision-0004 只允许验证 revision-0002 + revision-0004 的八个 effective members，并必须有自己的 VCS-neutral identity、canonical Digest、base 的有序五项 ADR 加 R2、strict record validation 与 fail-closed negative cases。必须拒绝 revision-0003 作为 revision-0004 base、任何 R1/R2 ADR 混用、candidate 记录/tuple、重复/遗漏/额外路径、path escape、symlink/nonregular entry、对 current/later registry 的依赖与生命周期字段在 canonical member 中出现。C 已闭合为 0 blocker / 0 major / 0 minor；D1/D2/D3 已分别完成，D4 仅同步已证明的 Repository facts，未将 Git、review 或本地 verifier 提升为 lifecycle authority、Gate/Evidence 或成熟度。
 - E 前置：未来 E 必须验证新的 exact accepted revision 的 explicit package selection、base/lineage resolution、complete ordered ADR bindings、AcceptanceRecord、trusted tuple、BP01 Scope/owner/validation/stop conditions 与无漂移工作树。P0/B0/B1/C/D 不替代 E。
 
 ## 停止条件
@@ -110,4 +110,4 @@ P0 提交前可撤销精确三路径修改。提交后使用新的显式 Commit�
 
 - BP00R1 的 D2/D3/D4 按其当时精确边界完成，D3 审查的是 record-only candidate；该范围不需要也不能把 D2 后出现的 canonical lifecycle text conflict 当作 candidate path finding。该新问题不重写 D3 结论，但阻止 E 消费当前 package。
 - 新 revision 会增加 package resolution、base availability、cache、export、rollback、review 和 acceptance 成本。不能因该成本绕过 immutable revision、独立 AcceptanceRecord 或 package-external trusted tuple。
-- B0 已完成独立 0/0/0 审查；B1 已形成 Candidate，C 的唯一 Major 已消除并完成 0/0/0 closeout。D1-D4、E 和 BP01 均仍需要各自新的明确授权。
+- B0 已完成独立 0/0/0 审查；B1 已形成 Candidate，C 的唯一 Major 已消除并完成 0/0/0 closeout；D1-D4 已按各自边界完成。E 和 BP01 仍需要各自新的明确授权。

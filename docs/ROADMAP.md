@@ -1,10 +1,10 @@
 # Veronica 路线图
 
-> 最后更新：2026-08-16
+> 最后更新：2026-08-17
 
 本文件只描述阶段顺序、阶段边界和候选交付方向，不是可直接派发的实施计划，也不定义平台 Gate 状态机。可执行切片只以 [计划索引](../plans/README.md) 为准，当前进度和开放风险以 [项目状态](../STATUS.md) 为准。
 
-BP00 的精确英文 [BlueprintRevision](../spec/blueprint/README.md) 与 BP00R1 的 `veronica-blueprint-kernel-v1-revision-0003` 均已通过各自的 AcceptanceRecord 与 package-external trusted tuple 被接受，Repository BP00 与 BP00R1 状态均为 `accepted`。BP01 当前为 `blocked`，不可派发；BP01 Blueprint implementation 尚未开始，execution baseline 尚未锁定。只有另行授权的 E 完成 BP01 `blocked -> ready` reconciliation 后，BP01 才可能恢复 `ready`。Contract、Application、TF00、Gate/Evidence 和后继平台成熟度均未开始。下述后继阶段必须等待各自上游被正式接受，不能把路线图目标当作已实现事实。
+BP00 的精确英文 [BlueprintRevision](../spec/blueprint/README.md)、BP00R1 的 `veronica-blueprint-kernel-v1-revision-0003` 与 BP00R2 的 `veronica-blueprint-kernel-v1-revision-0004` 均已通过各自的 AcceptanceRecord 与 package-external trusted tuple 被接受，Repository BP00、BP00R1 与 BP00R2 状态均为 `accepted`。BP00R2 的 Blueprint Digest 为 `sha256:bbba8e5c53218dec92c6cab1f6cc8e118eb1f34e286ee7fb402ea44901fa082b`，record identity/trusted record ID 为 `9c196bdc-b60a-4f29-8a6e-525b55c76348`，record Digest 为 `sha256:6acf40218c7ff10ac06a2551306c4a8ad2e9f474d2c286afa17d83f66c23b4f7`。BP01 当前为 `blocked`，不可派发；BP01 Blueprint implementation 尚未开始，execution baseline 尚未锁定。只有另行授权的 E 完成 BP01 `blocked -> ready` reconciliation 后，BP01 才可能恢复 `ready`。Contract、Application、TF00、Gate/Evidence 和后继平台成熟度均未开始。下述后继阶段必须等待各自上游被正式接受，不能把路线图目标当作已实现事实。
 
 ## Blueprint Candidate 阶段
 

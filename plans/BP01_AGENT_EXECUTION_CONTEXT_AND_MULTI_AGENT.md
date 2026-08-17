@@ -2,7 +2,7 @@
 
 ## 状态
 
-`blocked`，不可派发。适用上游已重新锁定为 accepted `veronica-blueprint-kernel-v1-revision-0004`；此前 readiness reconciliation 的 0 blocker / 0 major / 0 minor 是历史 Repository decision，不能替代本次 E1 review 或直接恢复 readiness。E1 readiness reconciliation candidate 已形成，等待未参与 E1 writer 的独立只读 reviewer。BP01 Blueprint implementation 未开始，execution baseline 未锁定；review 通过后仍需仓库所有者另行明确派发，才可进入 `in_progress`。本次未形成新 BlueprintRevision、ADR、Contract、Gate/Evidence 或成熟度。
+`ready`，但尚未派发。适用上游已重新锁定为 accepted `veronica-blueprint-kernel-v1-revision-0004`；E1 readiness reconciliation candidate 的独立 review 与环境恢复复核均为 0 blocker / 0 major / 0 minor，E2 已完成 blocked -> ready ProjectControl sync。`ready` 不替代仓库所有者对 `ready -> in_progress` 的明确 dispatch，不授权 Blueprint writer、不锁定 execution baseline，也不开始 Blueprint implementation。本次未形成新 BlueprintRevision、ADR、Contract、Gate/Evidence 或成熟度。
 
 ## 目标
 
@@ -32,7 +32,7 @@ AcceptanceRecord 的 authority identity 是 `veronica-repository-owner`。同包
 - E1 只选择 accepted `veronica-blueprint-kernel-v1-revision-0004`；其唯一 verified base 是 accepted revision-0002。revision-0003 保持 immutable、independently accepted 的 historical revision，但不作为 revision-0004 base，也不进入 revision-0004 effective canonical members。
 - `ADR-BP00-006-R1` 不进入 BP01 当前适用的 effective ADR set；当前 set 严格为有序 `ADR-BP00-001-R2` 至 `ADR-BP00-006-R2`，禁止 R1/R2 混用、重复、遗漏、重排或 substitution。
 - E1 重新核对 BP01 Scope、Non-goals、ownership、validation/evidence、stop conditions、Rollback、deviations/remaining risks，以及 BP01 与 BP02/BP03/BP04/BP05 的责任边界。既有边界保持：WorkflowRun 默认 Adapter-private-or-removed；Conversation/Workspace/Context/Memory 只在 accepted Platform Governance 类别内精化；BP01 不拥有 Accounting Authority 的 ledger 生命周期；Context Engineering 的 selection/order/projection/allocation/pruning/truncation/compaction/offloading/retrieval/invalidation/recovery/quality 与 BP02-BP05 ownership compatible。
-- E1 candidate 只记录上述已验证输入与 reconciliation 结果，不把 candidate、历史 readiness 0/0/0、Git Commit、Status、review 或 verifier output 提升为 lifecycle authority；BP01 仍为 `blocked`，等待独立 reviewer，不锁定 execution baseline。
+- E1 candidate 只记录上述已验证输入与 reconciliation 结果，不把 candidate、历史 readiness 0/0/0、Git Commit、Status、review 或 verifier output 提升为 lifecycle authority；E1 candidate 形成时 BP01 保持 `blocked`，不锁定 execution baseline。E1 独立 review 通过后，E2 才将当前状态同步为 `ready`；`ready` 仍不构成 dispatch 或 baseline。
 
 ## Scope
 
@@ -76,8 +76,8 @@ AcceptanceRecord 的 authority identity 是 `veronica-repository-owner`。同包
 
 ## 所有权边界
 
-- 本次 E1 candidate writer 边界严格限于 `STATUS.md`、`plans/README.md` 与本计划三条 Repository ProjectControl 路径，以及其中对 accepted revision-0004 upstream、resolution、reconciliation 状态、偏差和剩余风险的同步；BP01 Scope、Non-goals、架构语义、Fixtures、未来 Blueprint 白名单和领域 authority 不被改写。
-- BP01 在 `blocked` 期间禁止派发、进入 `in_progress` 或锁定 execution baseline。只有未来 E reconciliation 通过并恢复 `ready` 后，仓库所有者另行明确派发并执行 `ready -> in_progress`，BP01 Blueprint writer 才能从当时未漂移的 HEAD 临时锁定 baseline 于任务上下文，并可使用 `spec/blueprint/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md`、`spec/blueprint/README.md` 和 `spec/blueprint/DECISIONS.md`；baseline 不写入 tracked 文档。这些 Blueprint 路径不在本次维护授权中。
+- E1 candidate 与 E2 ProjectControl sync 的 writer 边界严格限于 `STATUS.md`、`plans/README.md` 与本计划三条路径，以及其中对 accepted revision-0004 upstream、resolution、reconciliation 状态、偏差和剩余风险的同步；BP01 Scope、Non-goals、架构语义、Fixtures、未来 Blueprint 白名单和领域 authority 不被改写。
+- BP01 当前为 `ready`，但 ready 本身禁止派发、进入 `in_progress` 或锁定 execution baseline。只有仓库所有者另行明确 dispatch 后，BP01 Blueprint writer 才能从当时重新验证为 clean、无锁、无漂移的 HEAD 临时锁定 baseline 于任务上下文，并可使用 `spec/blueprint/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md`、`spec/blueprint/README.md` 和 `spec/blueprint/DECISIONS.md`；baseline 不写入 tracked 文档。这些 Blueprint 路径不在 E1/E2 授权中。
 - accepted BP00、BP02-BP05、README/docs、Contract、Application 和 `modules/` 全部只读；不创建 `START_HERE.md`。
 
 ## 验证与证据
@@ -97,7 +97,7 @@ AcceptanceRecord 的 authority identity 是 `veronica-repository-owner`。同包
 - Recovery evidence 记录 Checkpoint 条件字段矩阵、ProviderCheckpointRef 来源、旧/新 Lease/Fencing、副作用水位、迁移消费、producer/事务 ADR 与再次崩溃 Fixture；未决副作用只能对账，不能重发。
 - Runtime/Sandbox 替换 Fixture 验证执行、Context、Workspace、Recovery、结果和 source-cut 语义可导出/验证，私有 session/history/summary/handle 只能作受保护观察引用；空 PublicExtensionPort target 集合仍保留 BP05 portability Witness 义务。
 - Client disconnect/reconnect 正负 Fixture 覆盖重新授权、gap 检测、snapshot/event source 收敛、重复/乱序/缺口，并证明 cursor/receipt 不是状态 authority、断线恢复不静默丢进度或重复副作用；BP04 可靠性责任不被 BP01 复制。
-- 记录精确 accepted 上游 identities/Digests、AcceptanceRecord/trusted tuple、base/lineage resolution、完整 ADR binding、BP01 Scope/Non-goals/ownership/validation/stop conditions/Rollback/deviations、状态/控制/Context/Workspace/Recovery/portability/client-observation 矩阵、验证结果和风险。E1 candidate 本身只验证精确三路径、Markdown links、`git diff --check`、状态/成熟度负向边界、当前 working/staged/untracked 无漂移以及 accepted BP00/BP00R1/BP00R2 与 BP02-BP05 blobs 不变；它等待未参与 writer 的独立只读 reviewer。
+- 记录精确 accepted 上游 identities/Digests、AcceptanceRecord/trusted tuple、base/lineage resolution、完整 ADR binding、BP01 Scope/Non-goals/ownership/validation/stop conditions/Rollback/deviations、状态/控制/Context/Workspace/Recovery/portability/client-observation 矩阵、验证结果和风险。E1 candidate 仅验证精确三路径、Markdown links、`git diff --check`、状态/成熟度负向边界、当前 working/staged/untracked 无漂移以及 accepted BP00/BP00R1/BP00R2 与 BP02-BP05 blobs 不变；其独立 review 与环境恢复复核均为 0 blocker / 0 major / 0 minor。E2 只同步 `ready`，不构成 dispatch 或 execution baseline。
 
 ## 停止条件
 
@@ -130,11 +130,11 @@ AcceptanceRecord 的 authority identity 是 `veronica-repository-owner`。同包
 - 原 readiness reconciliation Candidate 已修正 WorkflowRun 默认 Adapter-private-or-removed 与 Conversation/Workspace/Context/Memory 的 Platform Governance 类别内精化边界；这些修正及 Context Engineering 等其他边界未被本次窄修复改变。
 - 未参与修改者对原 Candidate 的独立审查结果为 0 blocker / 1 major / 0 minor。唯一 major 是 BP01 直接定义预算 ledger 事实/生命周期并验收其内部状态机，越过 accepted BP00 分配给 BP03/BP04 选择的 Accounting Authority 之唯一 writer 边界；修复将 BP01 收缩为不可变预算/容量引用的非扩张绑定/消费接口，未参与修改者对该修复 Candidate 的独立复审结果为 0 blocker / 0 major / 0 minor，原 finding 已关闭。
 - 除唯一 major 直接涉及的 Budget/Accounting 子句外，原 Candidate 已审的 WorkflowRun/Kernel Admission 修正、Context Engineering 等其他 11 项边界保持不变。本次未形成 BP01 架构决定、BlueprintRevision 或 ADR，未改变 accepted BP00 或 BP02-BP05，也未超出精确三路径维护边界。
-- 历史 readiness decision 曾把 BP01 从 `planned` 更新为 `ready`，但其前提已因 BP00-owned revision packaging/evolution blocker 失效；本次只将当前计划状态明确为 `blocked`，不删除历史事实，也不授权或启动 Blueprint implementation、不锁定 execution baseline、不形成 Contract、Gate/Evidence 或任何成熟度。
+- 历史 readiness decision 曾把 BP01 从 `planned` 更新为 `ready`，但其前提已因 BP00-owned revision packaging/evolution blocker 失效，随后计划保持 `blocked`。E1 已按 accepted revision-0004 重新 reconciliation 并通过独立 review；E2 才将当前状态恢复为 `ready`，不删除历史事实，也不授权或启动 Blueprint implementation、不锁定 execution baseline、不形成 Contract、Gate/Evidence 或任何成熟度。
 
 ## 剩余风险
 
-- BP01 当前不可派发，execution baseline 尚未锁定，Blueprint implementation 尚未开始；E1 只同步 accepted revision-0004 upstream 与 readiness reconciliation candidate。只有未参与 E1 writer 的独立 reviewer 复核通过、并经仓库所有者另行明确授权后，BP01 才可能恢复 `ready`；恢复后仍需 owner 另行明确派发，且任何输入漂移都要求停止并重新 reconciliation。
+- BP01 当前为 `ready`，execution baseline 尚未锁定，Blueprint implementation 尚未开始；E1 已同步 accepted revision-0004 upstream 并通过独立 review，E2 只同步该 ready 状态。只有 owner 另行明确 dispatch 后才可进入 `in_progress`；届时必须从重新验证为 clean、无锁、无漂移的 HEAD 锁定 execution baseline，任何输入漂移都要求停止并重新 reconciliation。
 - Accounting Authority-issued 预算/容量引用的当前性、撤销、重复消费和未知结果仍可能阻止操作派发；BP01 只能 fail closed 或向 Accounting Authority 提供上下文，不能靠本地计数、自建 ledger 或推断收敛来解除阻塞。
 - 部分框架可能无法导出足够的 model invocation、Context、source-cut 或 checkpoint 证明；这是 portability 约束的候选否定证据，不是把 Runtime 私有对象提升为 authority 的理由。
 - Long-term Memory 的 exact types 可能在 Platform Governance 内被 retain/merge/rename/remove/defer；任何跨 Kernel Admission 类别结论都需要 BP00-owned 新 Revision。分类前的产品预期、检索质量和存储便利不能替代 authority、consent、retention/deletion 与授权证据。

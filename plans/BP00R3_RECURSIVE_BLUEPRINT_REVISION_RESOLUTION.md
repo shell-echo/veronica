@@ -2,7 +2,7 @@
 
 ## 状态与阶段
 
-`in_progress`，P0 ProjectControl plan-only。原 P0 Repository candidate `c953161c8a9553f72b050bb2d154767c3d753028` 的独立 review 为 0 blocker / 2 major / 0 minor：B0 decision surface 缺少 ADR supersession/replacement semantics，且 BP01 recovery chain 缺少 reconciliation candidate 的 independent 0/0/0 readiness gate。该 Git identity 和 verdict 仅作本次 ProjectControl review provenance，不构成 Blueprint authority、acceptance、architecture failure 或后续阶段授权。当前 correction 只关闭这两个 completeness finding；未形成 Blueprint Candidate、BlueprintRevision identity、ADR identity、canonicalization issuance、verifier、AcceptanceRecord 或 trusted tuple。BP01 因此保持 `blocked`，BP02-BP05 保持 `planned`。
+`in_progress`，P0 ProjectControl plan-only。P0 original independent review 为 0 blocker / 2 major / 0 minor：B0 decision surface 缺少 ADR supersession/replacement semantics，且 BP01 recovery chain 缺少对 exact reconciliation candidate 的 independent 0/0/0 readiness gate。当前 correction 只关闭这两个 completeness finding；未形成 Blueprint Candidate、BlueprintRevision identity、ADR identity、canonicalization issuance、verifier、AcceptanceRecord 或 trusted tuple。BP01 因此保持 `blocked`，BP02-BP05 保持 `planned`。
 
 ## 问题与目标
 
@@ -47,7 +47,7 @@ accepted `veronica-blueprint-kernel-v1-revision-0004` 固定并验证了 `veroni
 
 - P0 的唯一 writer boundary 是本计划的四条 ProjectControl 路径。当前 writer 不参与未来 BP00R3 Candidate 的独立 review。
 - BP00R3 拥有 revision packaging、identity/Digest resolution 和 acceptance protocol boundary；BP01 不得自行解释或扩展这些语义。
-- BP01 的旧 root-path writer allowlist 与 accepted packaging 不兼容，保持为 Major。恢复顺序严格为：BP00R3 accepted -> BP01 reconciliation candidate -> 未参与 reconciliation writer 的 independent read-only readiness review -> 0 blocker / 0 major / 0 minor -> owner-authorized ProjectControl blocked -> ready -> separate owner dispatch -> ready -> in_progress -> writer-time clean/no-lock/no-drift baseline -> BP01 canonical writer。reconciliation 不恢复 `ready`、不得自审；历史 E1/E2 review 不替代该 post-BP00R3 review，review verdict 不执行状态转换，blocked -> ready 不构成 dispatch，旧 baseline 不得恢复。只有上述链闭合后，独立 BP01 reconciliation 才能锁定新的 revision-scoped exact writer boundary。
+- BP01 的旧 root-path writer allowlist 与 accepted packaging 不兼容，保持为 Major。恢复顺序严格为：BP00R3 accepted -> BP01 reconciliation candidate -> 未参与 reconciliation writer 对该次产生并冻结的 exact reconciliation candidate 进行 independent read-only readiness review -> 0 blocker / 0 major / 0 minor -> owner-authorized ProjectControl blocked -> ready -> separate owner dispatch -> ready -> in_progress -> writer-time clean/no-lock/no-drift baseline -> BP01 canonical writer。review 的唯一对象是该次 reconciliation 的 exact candidate；不得用一般 reconciliation state、current mutable worktree 或其他 successor state 替代，具体 immutable review target identity 只在执行时任务上下文和 Repository review provenance 中提供。reconciliation 不恢复 `ready`、不得自审；历史 E1/E2 review 不替代该 post-BP00R3 review，review verdict 不执行状态转换，blocked -> ready 不构成 dispatch，旧 baseline 不得恢复。只有上述链闭合后，独立 BP01 reconciliation 才能锁定新的 revision-scoped exact writer boundary。
 - accepted revisions、BP02-BP05、README/docs、Contract、Application、Module 和所有 implementation 路径均只读。
 
 ## 验证与证据

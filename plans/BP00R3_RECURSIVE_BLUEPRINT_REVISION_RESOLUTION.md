@@ -2,7 +2,7 @@
 
 ## 状态与阶段
 
-`in_progress`，P0 ProjectControl plan-only。P0 original independent review 为 0 blocker / 2 major / 0 minor：B0 decision surface 缺少 ADR supersession/replacement semantics，且 BP01 recovery chain 缺少对 exact reconciliation candidate 的 independent 0/0/0 readiness gate。当前 correction 只关闭这两个 completeness finding；未形成 Blueprint Candidate、BlueprintRevision identity、ADR identity、canonicalization issuance、verifier、AcceptanceRecord 或 trusted tuple。BP01 因此保持 `blocked`，BP02-BP05 保持 `planned`。
+`in_progress`，P0 ProjectControl plan-only。P0 original independent review 为 0 blocker / 2 major / 0 minor：B0 decision surface 缺少 ADR supersession/replacement semantics，且 BP01 recovery chain 缺少对 exact reconciliation candidate 的 independent 0/0/0 readiness gate。finding correction 的独立 review 已达到 0 blocker / 0 major / 0 minor，P0 review gate 已满足；该结果只闭合 P0 ProjectControl completeness，不形成 Blueprint Candidate、BlueprintRevision identity、ADR identity、canonicalization issuance、verifier、AcceptanceRecord 或 trusted tuple，也不授权 B0。BP01 因此保持 `blocked`，BP02-BP05 保持 `planned`。
 
 ## 问题与目标
 

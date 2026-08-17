@@ -2,7 +2,7 @@
 
 ## 状态与阶段
 
-`in_progress`，P0 ProjectControl plan-only。P0 只索引和约束后续 BP00-owned authority work；未形成 Blueprint Candidate、BlueprintRevision identity、ADR identity、canonicalization issuance、verifier、AcceptanceRecord 或 trusted tuple。BP01 因此保持 `blocked`，BP02-BP05 保持 `planned`。
+`in_progress`，P0 ProjectControl plan-only。原 P0 Repository candidate `c953161c8a9553f72b050bb2d154767c3d753028` 的独立 review 为 0 blocker / 2 major / 0 minor：B0 decision surface 缺少 ADR supersession/replacement semantics，且 BP01 recovery chain 缺少 reconciliation candidate 的 independent 0/0/0 readiness gate。该 Git identity 和 verdict 仅作本次 ProjectControl review provenance，不构成 Blueprint authority、acceptance、architecture failure 或后续阶段授权。当前 correction 只关闭这两个 completeness finding；未形成 Blueprint Candidate、BlueprintRevision identity、ADR identity、canonicalization issuance、verifier、AcceptanceRecord 或 trusted tuple。BP01 因此保持 `blocked`，BP02-BP05 保持 `planned`。
 
 ## 问题与目标
 
@@ -14,8 +14,14 @@ accepted `veronica-blueprint-kernel-v1-revision-0004` 固定并验证了 `veroni
 
 - P0 仅修改 `STATUS.md`、`plans/README.md`、`plans/BP01_AGENT_EXECUTION_CONTEXT_AND_MULTI_AGENT.md` 和本计划，记录 authority gap、BP01 stop condition、恢复前提和后续 B0 决策面。
 - BP00R3 后续 B0 必须锁定 exact successor BlueprintRevision identity、bootstrap direct base identity/Digest、metadata schema/version、canonicalization/resolution protocol identity、package directory、canonical-member set、verifier path、BP00 ADR identity，以及每个 canonical/noncanonical role。
-- B0 必须定义 recursive dependency-closure inputs、cycle detection、duplicate/conflicting identity handling、complete inherited-member rule、complete inherited-ADR rule、VCS-neutral export/portability rule、AcceptanceRecord/package-external trusted-tuple interaction、explicit selection/rollback 和正负 fixtures。
-- B0 之后的 Candidate 必须由未参与 writer 的 reviewer 审查 exact candidate；任何 D1-D4 acceptance/closeout 或 BP01 reconciliation 均需后续独立授权。
+- B0 必须定义 recursive dependency-closure inputs、cycle detection、duplicate/conflicting identity handling、complete inherited-member rule、inherited ADR set 与 replacement 后 effective ADR set 的区别、VCS-neutral export/portability rule、AcceptanceRecord/package-external trusted-tuple interaction、explicit selection/rollback 和正负 fixtures。
+- B0 必须锁定 successor delta ADR 对 inherited ADR 的 explicit supersession/replacement representation、合法 replacement target、superseded ADR 的 effective-set 移除规则、replacement 的唯一 deterministic ordering、unaffected inherited ADR order preservation 和 replacement chain semantics（例如 R1 -> R2 -> R3）。replacement 不得由 ADR 名称、numeric revision suffix、directory order、Git ancestry、`latest`/`current` 或 implicit family inference 推导；P0 不选择 representation、schema 或 ordering algorithm。
+- B0 的 AcceptanceRecord 与 downstream authoritative input 必须绑定 replacement 后完整有序 effective ADR set，不得继续绑定被 supersede 的 historical ADR。B0 之后的 Candidate 必须由未参与 writer 的 reviewer 审查 exact candidate；任何 D1-D4 acceptance/closeout 或 BP01 reconciliation 均需后续独立授权。
+
+## ADR replacement fixture boundary
+
+- B0 positive fixture 必须证明：base effective set 中一个 ADR 被 explicit successor Decision Revision replacement 后，final effective set 唯一、有序，旧 ADR 不再是 binding。
+- B0 negative fixtures 必须 fail closed：missing replacement target、duplicate replacement、one target 的 multiple/conflicting replacements、replacement cycle、old 与 replacement simultaneously effective、inherited ADR omission、unaffected inherited ADR reorder、implicit substitution/family inference、mixed obsolete/current Decision Revisions，以及 superseded ADR 出现在 AcceptanceRecord binding。
 
 ## Non-goals
 
@@ -41,14 +47,14 @@ accepted `veronica-blueprint-kernel-v1-revision-0004` 固定并验证了 `veroni
 
 - P0 的唯一 writer boundary 是本计划的四条 ProjectControl 路径。当前 writer 不参与未来 BP00R3 Candidate 的独立 review。
 - BP00R3 拥有 revision packaging、identity/Digest resolution 和 acceptance protocol boundary；BP01 不得自行解释或扩展这些语义。
-- BP01 的旧 root-path writer allowlist 与 accepted packaging 不兼容，保持为 Major。只有 BP00R3 accepted 之后，独立 BP01 reconciliation 才能为 successor package 锁定新的 revision-scoped exact writer boundary。
+- BP01 的旧 root-path writer allowlist 与 accepted packaging 不兼容，保持为 Major。恢复顺序严格为：BP00R3 accepted -> BP01 reconciliation candidate -> 未参与 reconciliation writer 的 independent read-only readiness review -> 0 blocker / 0 major / 0 minor -> owner-authorized ProjectControl blocked -> ready -> separate owner dispatch -> ready -> in_progress -> writer-time clean/no-lock/no-drift baseline -> BP01 canonical writer。reconciliation 不恢复 `ready`、不得自审；历史 E1/E2 review 不替代该 post-BP00R3 review，review verdict 不执行状态转换，blocked -> ready 不构成 dispatch，旧 baseline 不得恢复。只有上述链闭合后，独立 BP01 reconciliation 才能锁定新的 revision-scoped exact writer boundary。
 - accepted revisions、BP02-BP05、README/docs、Contract、Application、Module 和所有 implementation 路径均只读。
 
 ## 验证与证据
 
 - P0 核验 branch/HEAD、working/staged/untracked、单一 worktree、无 Git lock、精确四路径边界、`git diff --check`、cached check、Markdown relative links 与 accepted r4 strict consumption；确认 `spec/blueprint/**`、BP02-BP05 和其他保护面未变。
 - B0 必须从无 `.git` export 重现 bootstrap package、r4 fixed resolution 与 proposed recursive closure，证明 identity/Digest/member/ADR order 均只来自显式 inputs。
-- B0 fixtures 至少覆盖 missing/extra base、cycle、duplicate/conflicting revision identity、Digest mismatch、unknown protocol/representation、member或ADR遗漏/重复/重排/substitution、path escape、symlink/nonregular entry、registry/current/latest/directory-scan/Git selection、partial export、wrong AcceptanceRecord/trusted tuple 与 explicit rollback selection。
+- B0 fixtures 至少覆盖 missing/extra base、cycle、duplicate/conflicting revision identity、Digest mismatch、unknown protocol/representation、member或ADR遗漏/重复/重排/substitution、explicit ADR replacement 的 positive path 与 missing target/duplicate or conflicting replacement/replacement cycle/old-and-replacement simultaneous effect/unrelated inherited reorder/implicit substitution/mixed obsolete-current binding 的 negative paths、path escape、symlink/nonregular entry、registry/current/latest/directory-scan/Git selection、partial export、wrong AcceptanceRecord/trusted tuple 与 explicit rollback selection。
 
 ## 停止条件
 

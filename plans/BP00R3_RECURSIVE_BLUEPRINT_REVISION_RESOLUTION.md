@@ -2,7 +2,7 @@
 
 ## 状态与阶段
 
-`in_progress`，P0 ProjectControl plan-only。P0 original independent review 为 0 blocker / 2 major / 0 minor：B0 decision surface 缺少 ADR supersession/replacement semantics，且 BP01 recovery chain 缺少对 exact reconciliation candidate 的 independent 0/0/0 readiness gate。finding correction 的独立 review 已达到 0 blocker / 0 major / 0 minor，P0 review gate 已满足；该结果只闭合 P0 ProjectControl completeness，不形成 Blueprint Candidate、BlueprintRevision identity、ADR identity、canonicalization issuance、verifier、AcceptanceRecord 或 trusted tuple，也不授权 B0。BP01 因此保持 `blocked`，BP02-BP05 保持 `planned`。
+`in_progress`。P0 ProjectControl plan-only 的 original independent review 为 0 blocker / 2 major / 0 minor，finding correction 的独立 review 已达到 0 blocker / 0 major / 0 minor，P0 review gate 已满足。当前只形成 B0 plan-only authorization-envelope candidate：它为后续 B0 architecture-decision preparation 固定范围与停止边界，等待独立只读复审；不构成 B0 dispatch、B1 授权、Blueprint Candidate、BlueprintRevision identity、ADR identity、canonicalization issuance、verifier、AcceptanceRecord 或 trusted tuple。BP01 因此保持 `blocked`，BP02-BP05 保持 `planned`。
 
 ## 问题与目标
 
@@ -17,6 +17,28 @@ accepted `veronica-blueprint-kernel-v1-revision-0004` 固定并验证了 `veroni
 - B0 必须定义 recursive dependency-closure inputs、cycle detection、duplicate/conflicting identity handling、complete inherited-member rule、inherited ADR set 与 replacement 后 effective ADR set 的区别、VCS-neutral export/portability rule、AcceptanceRecord/package-external trusted-tuple interaction、explicit selection/rollback 和正负 fixtures。
 - B0 必须锁定 successor delta ADR 对 inherited ADR 的 explicit supersession/replacement representation、合法 replacement target、superseded ADR 的 effective-set 移除规则、replacement 的唯一 deterministic ordering、unaffected inherited ADR order preservation 和 replacement chain semantics（例如 R1 -> R2 -> R3）。replacement 不得由 ADR 名称、numeric revision suffix、directory order、Git ancestry、`latest`/`current` 或 implicit family inference 推导；P0 不选择 representation、schema 或 ordering algorithm。
 - B0 的 AcceptanceRecord 与 downstream authoritative input 必须绑定 replacement 后完整有序 effective ADR set，不得继续绑定被 supersede 的 historical ADR。B0 之后的 Candidate 必须由未参与 writer 的 reviewer 审查 exact candidate；任何 D1-D4 acceptance/closeout 或 BP01 reconciliation 均需后续独立授权。
+
+## B0 plan-only authorization envelope
+
+### 当前 envelope candidate
+
+- 当前 candidate 只允许修改 `STATUS.md`、`plans/README.md` 与本计划。除这三条 ProjectControl 路径外，任何 tracked 或 untracked 路径变化都是停止条件。
+- 该 candidate 不派发 B0 architecture-decision preparation；它只锁定该未来阶段的职责、输入、验证、停止条件与 B1 前置。它不得创建或修改 `spec/blueprint/**`、revision package、ADR、canonicalization protocol、verifier、fixture、AcceptanceRecord、trusted tuple、BP01 canonical content 或 BP02-BP05。
+- Git Commit、HEAD、parent 与 ancestry 只可用于 transient Repository provenance、candidate freeze、review-target selection 与 history/rollback；它们不得成为 ProjectControl、Blueprint、canonical identity、Digest input、lifecycle authority 或 architecture applicability input，也不得写入长期 tracked 文档。
+- candidate 必须冻结为新的 immutable Repository candidate，并由未参与当前 writer 的 reviewer 只读审查该 exact candidate。review target 不能是 mutable worktree、一般 B0 state 或任意后继状态；verdict 非 0 blocker / 0 major / 0 minor 时 fail closed。即使达到 0/0/0，也只满足 envelope review gate，不派发 B0 architecture-decision preparation 或 B1。
+
+### 后续 B0 architecture-decision preparation
+
+- 只有 envelope review gate 达到 0/0/0 且仓库所有者再次明确授权后，才可开始 B0 architecture-decision preparation。其唯一允许写入的路径仍严格为 `STATUS.md`、`plans/README.md` 与本计划；B0 不得创建 canonical Blueprint bytes。
+- B0 必须在这三条 ProjectControl 路径中锁定后续 B1 的唯一、有限、逐路径 writable path set。该 set 必须只列出未来新 revision-scoped package 中的精确路径及每条 canonical/noncanonical role；不得使用 glob、directory-wide authority、registry/index、`current`、`latest`、目录扫描或 implicit discovery，不得包含 accepted revision-0002/revision-0003/revision-0004 的任何路径。B1 writer 无权新增、删除、替换或自行解释该 set。
+- B0 必须锁定：successor BlueprintRevision candidate identity 的发行规则与候选边界；bootstrap-safe verified base；recursive successor-resolution protocol/canonicalization version；future package canonical layout；recursive dependency closure；effective canonical-member resolution；inherited ADR set 与 effective ADR set；canonical Digest computation；AcceptanceRecord 与 package-external trusted tuple interaction；explicit revision selection；VCS-neutral portability/export；verifier boundary；positive/negative fixture boundary；以及 rollback semantics。
+- 对 ADR replacement，B0 必须锁定 explicit representation、target legality、superseded removal、唯一 deterministic effective ordering、unaffected inherited order preservation、replacement chains、duplicate/conflicting replacement rejection、replacement-cycle rejection 与 fail-closed semantics。replacement 不得由 ADR family/name、`R1`/`R2`/`R3` suffix、`latest`/`current`、directory order、Git ancestry 或任何隐式 family inference 推导。AcceptanceRecord 与 downstream authoritative input 只能绑定 replacement 后最终完整有序 effective ADR set。
+- `veronica-blueprint-kernel-v1-revision-0005`、`ADR-BP00-006-R3` 与 `veronica-blueprint-revision-c14n-v2` 在 B0 前仅可作为 non-authoritative proposal/example identity；B0 可以定义发行规则与候选边界，但不得把这些示例或任何替代 identity 自行提升为 issued/accepted artifact。
+
+### B0 candidate review 与 B1 前置
+
+- B0 architecture-decision preparation 完成后，必须先冻结新的 immutable B0 candidate。未参与 B0 writer 的 independent reviewer 只能审查该 exact candidate，且必须达到 0 blocker / 0 major / 0 minor；不得以 current worktree、一般 B0 state 或别的 successor state 代替 review target。
+- 只有 B0 candidate review 达到 0/0/0 后，仓库所有者才可另行明确授权 B1。该 B1 authorization 必须引用 B0 已锁定的 exact writable path set；B0 envelope、B0 review、Repository commit、Digest match 或状态文档都不自动授权 B1。
 
 ## ADR replacement fixture boundary
 

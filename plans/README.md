@@ -4,9 +4,10 @@
 ownership boundary 同时只允许一个 writer；read-only research 可以并行，但不得修改
 deliverable 或 authority input。
 
-BP00、BP00R1 和 BP00R2 均为 `accepted`。BP00R3 正在执行 standalone snapshot
-replan；既有 r5 recursive Candidate 是 unaccepted history，不得进入 D1-D4 或 BP01
-recovery。BP01 为 `blocked`，BP02-BP05 为 `planned`。
+BP00、BP00R1 和 BP00R2 均为 `accepted`。BP00R3 standalone snapshot replan 的
+independent review 已达到 `0 blocker / 0 major / 0 minor`；既有 r5 recursive Candidate
+是 unaccepted history，不得进入 D1-D4 或 BP01 recovery。future r6 B1 仍需单独 owner
+authorization。BP01 为 `blocked`，BP02-BP05 为 `planned`。
 
 ## 状态规则
 
@@ -29,7 +30,7 @@ authority 或长期 ProjectControl fact。
 | BP00 | `accepted` | 核心 architecture authority 与原始 acceptance boundary | [最小架构基线](BP00_MINIMUM_ARCHITECTURE_BASELINE.md) | accepted baseline package |
 | BP00R1 | `accepted` | historical revision packaging/evolution | [Revision packaging and evolution](BP00R1_BLUEPRINT_REVISION_PACKAGING_AND_EVOLUTION.md) | retained historical revision |
 | BP00R2 | `accepted` | 当前 accepted lifecycle-neutral Blueprint input | [Accepted revision lifecycle consistency](BP00R2_ACCEPTED_REVISION_LIFECYCLE_CONSISTENCY.md) | accepted revision-0004 package 与 external tuple |
-| BP00R3 | `in_progress` | standalone snapshot packaging、selection、integrity 与 future acceptance boundary | [独立 Blueprint 快照重规划](BP00R3_RECURSIVE_BLUEPRINT_REVISION_RESOLUTION.md) | 本 plan-only replan 的 independent review；之后才可形成新 Candidate |
+| BP00R3 | `in_progress` | standalone snapshot packaging、selection、integrity 与 future acceptance boundary | [独立 Blueprint 快照重规划](BP00R3_RECURSIVE_BLUEPRINT_REVISION_RESOLUTION.md) | replan independent `0/0/0` 已完成；future r6 B1 仍须单独 owner authorization |
 | BP01 | `blocked` | Agent execution、context、workspace、recovery 与 multi-agent semantics | [Agent execution and multi-agent](BP01_AGENT_EXECUTION_CONTEXT_AND_MULTI_AGENT.md) | accepted BP00R3、new reconciliation、independent readiness review、readiness transition、dispatch 与 new baseline |
 | BP02 | `planned` | Extension、Provider、Module、model 与 Artifact lifecycle | [Extension and Provider model](BP02_EXTENSION_PROVIDER_MODULE_AND_MODEL.md) | BP01=`accepted` |
 | BP03 | `planned` | Business、安全、tenancy、credential、usage 与 data governance | [Security and data governance](BP03_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md) | BP02=`accepted` |

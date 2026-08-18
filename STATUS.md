@@ -17,7 +17,7 @@ historical-authority validation。尚未写入 BP01 canonical content 或 implem
 | BP00 | `accepted` | accepted Blueprint baseline 与其 lifecycle record 已闭合。 |
 | BP00R1 | `accepted` | historical packaging/evolution revision，不是当前 downstream input。 |
 | BP00R2 | `accepted` | 当前 accepted Blueprint upstream package，具有 revision-scoped record 与 owner-issued external tuple。 |
-| BP00R3 | `in_progress` | standalone snapshot replan 等待 independent review，之后才可形成新的 canonical Candidate。 |
+| BP00R3 | `in_progress` | standalone snapshot replan 已通过 independent `0/0/0` review；future r6 B1 仍需单独 owner authorization。 |
 | BP01 | `blocked` | 等待 BP00R3 accepted 及独立的 post-BP00R3 reconciliation chain。 |
 | BP02-BP05 | `planned` | 等待各自声明的 accepted upstream Blueprint input。 |
 
@@ -34,8 +34,8 @@ conclusion。
 
 ## 未关闭风险
 
-- BP00R3 尚未定义 accepted standalone snapshot；其 replan 与后续 Candidate 均须
-  independent review 和单独 owner authorization。
+- BP00R3 尚未定义 accepted standalone snapshot。replan 的 independent `0/0/0` review
+  已完成；future r6 Candidate 仍须单独 owner authorization、独立 review 和 acceptance。
 - BP01 继续 blocked。旧 readiness reviews、dispatch 和 baseline 均不授权 recovery、
   writer 或 canonical content。
 - Contract、Application、Module、TF00、Gate/Evidence、Kernel Freeze、Evaluation 和

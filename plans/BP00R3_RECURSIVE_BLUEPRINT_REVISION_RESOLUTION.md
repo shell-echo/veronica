@@ -14,6 +14,11 @@ BP01 recovery。
 成立：尚未写入任何 BP01 canonical content，旧 execution baseline 不再提供继续
 writer 权限。
 
+本重规划已形成 immutable Repository candidate，并由未参与写入的 independent reviewer
+完成 exact-candidate read-only review，结论为 `0 blocker / 0 major / 0 minor`。该结论
+只满足本 replan review gate，不构成 r6 B1、D1-D4、BP01 recovery 或任何 maturity
+authorization。
+
 ## 问题与目标
 
 旧方向为避免复制少量架构文本，要求 successor 同时解析 r2 dependency input 和
@@ -120,13 +125,14 @@ authority。任何 later acceptance 仍是 owner 单独授权的 D1-D4 sequence�
 
 ## Review 与阶段边界
 
-本三路径重规划必须 freeze 为新的 immutable Repository candidate。未参与写入的
-independent reviewer 必须审查 exact candidate，而非 mutable worktree 或一般 state，且
-verdict 必须为 `0 blocker / 0 major / 0 minor`；任何非零结果都 fail closed。
+本三路径重规划已 freeze 为 immutable Repository candidate。未参与写入的 independent
+reviewer 已审查 exact candidate，而非 mutable worktree 或一般 state，verdict 为
+`0 blocker / 0 major / 0 minor`。任何后续实质 replan 都须重新 freeze 并独立 review；
+非零 verdict 一律 fail closed。
 
-只有该 review 通过后，owner 才可单独授权 future r6 B1 five-path write。本重规划、其
-review、Repository commit 或 Digest match 都不授权 B1、D1-D4、BP01 reconciliation、
-BP01 `ready`、new dispatch 或 writer baseline。
+该 review gate 已满足后，owner 才可以单独授权 future r6 B1 five-path write。本重规划、
+其 review、Repository commit 或 Digest match 仍不自行授权 B1、D1-D4、BP01
+reconciliation、BP01 `ready`、new dispatch 或 writer baseline。
 
 ## Ownership 与 recovery
 

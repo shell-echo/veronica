@@ -1,179 +1,179 @@
-# BP00R3 Recursive Blueprint Revision Resolution
+# BP00R3 独立 Blueprint 快照重规划
 
 ## 状态与阶段
 
-`in_progress`。P0 ProjectControl plan-only 的 original independent review 为 0 blocker / 2 major / 0 minor，finding correction 的独立 review 已达到 0 blocker / 0 major / 0 minor，P0 review gate 已满足；B0 plan-only authorization-envelope 的独立 review 也已达到 0 blocker / 0 major / 0 minor。原 B0 architecture-decision candidate 的 independent review 为 0 blocker / 3 major / 1 minor：metadata-v2 wire grammar、recursive member provenance/package-root mapping 与 out-of-base historical ADR target authority 未闭合，且有阶段语言残留。当前形成 finding-correction candidate，等待对该 exact final tree 的 finding-focused independent read-only rereview。它不构成 B1 授权、BlueprintRevision issuance、ADR issuance、canonicalization artifact、verifier、fixture、AcceptanceRecord 或 trusted tuple。BP01 因此保持 `blocked`，BP02-BP05 保持 `planned`。
+`in_progress`。
+
+这是 Repository ProjectControl 重规划。它以未来独立快照取代未 accepted 的 r5
+递归 `base_plus_delta` 方向。现有
+`veronica-blueprint-kernel-v1-revision-0005` 文件保持 immutable historical
+Candidate bytes：不构成当前 authority，不得进入 D1、D2、D3、D4、acceptance 或
+BP01 recovery。
+
+本重规划不撤销 BP01 已完成的 readiness 或 dispatch 历史。BP01 的停止条件仍然
+成立：尚未写入任何 BP01 canonical content，旧 execution baseline 不再提供继续
+writer 权限。
 
 ## 问题与目标
 
-accepted `veronica-blueprint-kernel-v1-revision-0004` 固定并验证了 `veronica-blueprint-kernel-v1-revision-0002` + r4 的 `base_plus_delta` resolution。它没有定义 future successor 以 accepted `base_plus_delta` revision 作为 direct verified base 时，如何无 Git、无 discovery 地递归解析 dependency closure、完整有序 effective member set、完整有序 effective ADR set、Digest inputs 与 export portability。
+旧方向为避免复制少量架构文本，要求 successor 同时解析 r2 dependency input 和
+r4 historical-authority closure。这使普通 selected-revision consumption 依赖
+recursive provenance、双角色 trust input、historical ADR target 验证和过大的
+fail-closed resolver surface。
 
-本切片的目标是定义该缺口所需的 BP00 authority；不是预先创建 BP01 或任何其他下游 architecture content。
+BP00R3 改为准备一份完整、显式 selected 的 standalone Blueprint snapshot。selected
+package 自身包含完整 current canonical member set 和完整有序 effective ADR set。
+旧 revision 继续是 immutable history，可用于 audit 或 explicit rollback selection，
+但不再是新 snapshot 的 resolution、canonical Digest、verifier 或 acceptance input。
 
 ## Scope
 
-- 当前 B0 仅修改 `STATUS.md`、`plans/README.md` 与本计划，记录已锁定的 architecture decisions、BP01 stop condition、恢复前提和 future B1 边界；P0 的历史四路径 boundary 不再是当前 writer scope。
-- B0 已锁定 exact successor BlueprintRevision identity、bootstrap direct base identity/Digest、metadata schema/version、canonicalization/resolution protocol identity、package directory、canonical-member set、verifier path、BP00 ADR identity，以及每个 canonical/noncanonical role。
-- B0 已锁定 recursive dependency-closure inputs、cycle detection、duplicate/conflicting identity handling、complete inherited-member rule、inherited ADR set 与 replacement 后 effective ADR set 的区别、VCS-neutral export/portability rule、AcceptanceRecord/package-external trusted-tuple interaction、explicit selection/rollback 和 future B1 positive/negative fixture contract。
-- B0 has locked successor delta ADR 对 inherited ADR 的 explicit supersession/replacement representation、合法 replacement target、superseded ADR 的 effective-set 移除规则、replacement 的唯一 deterministic ordering、unaffected inherited ADR order preservation 和 replacement chain semantics（例如 R1 -> R2 -> R3）。replacement 不得由 ADR 名称、numeric revision suffix、directory order、Git ancestry、`latest`/`current` 或 implicit family inference 推导。
-- B0 已锁定 AcceptanceRecord 与 downstream authoritative input 必须绑定 replacement 后完整有序 effective ADR set，不得继续绑定被 supersede 的 historical ADR。B0 之后的 Candidate 必须由未参与 writer 的 reviewer 审查 exact candidate；任何 D1-D4 acceptance/closeout 或 BP01 reconciliation 均需后续独立授权。
+本重规划只允许修改：
 
-## B0 architecture-decision candidate
+1. `STATUS.md`
+2. `plans/README.md`
+3. 本计划
 
-### Candidate boundary and target identities
+它只建立 future B1 execution envelope，不创建 Blueprint canonical bytes、protocol
+artifact、verifier、fixture、AcceptanceRecord 或 trusted tuple。
 
-- B0 当前唯一 writer boundary 仍是 `STATUS.md`、`plans/README.md` 与本计划；B0 不创建或修改任何 `spec/blueprint/**`、revision package、ADR canonical bytes、canonicalization artifact、verifier、fixture、AcceptanceRecord、trusted tuple、BP01 canonical content 或 BP02-BP05 文件。
-- Future B1 target identity 唯一锁定为 `veronica-blueprint-kernel-v1-revision-0005`。它是 B1 candidate/未来 authority-issued identity 的目标，不是本 B0 的 issuance；B1 Candidate、review、AcceptanceRecord、trusted tuple 与 accepted lifecycle 仍分别处理。
-- Future B1 的唯一 delta ADR target identity 锁定为 `ADR-BP00-006-R3`，其职责是完整承载 r4 已稳定的 lifecycle-neutral packaging semantics 与本 B0 锁定的 recursive successor-resolution semantics。它不是本 B0 的 issued ADR。
-- Future B1 的唯一 recursive protocol target identity 锁定为 `veronica-blueprint-revision-c14n-v2`。它不得扩展或改变既有 `veronica-blueprint-revision-c14n-v1`；B1 必须实现本节的全部 semantics 才能形成 Candidate。
-- Git Commit、HEAD、parent 与 ancestry 只可用于 transient Repository provenance、candidate freeze、review-target selection 与 history/rollback；它们不得成为 ProjectControl、Blueprint、canonical identity、Digest input、lifecycle authority 或 architecture applicability input，也不得写入长期 tracked 文档。
+## 拟议快照 envelope
 
-### Bootstrap base and recursive resolution
+以下均为 future Candidate target，不是已发行 identity 或 architecture authority：
 
-- Future B1 Candidate 的 direct verified base 唯一锁定为 accepted `veronica-blueprint-kernel-v1-revision-0002`，Blueprint Digest 为 `sha256:458414b23b3b45db7410a66194f9d1025471e2d17a0e4ff577e92e2f9a396e06`。revision-0004 不能作为 BP00R3 Candidate 的 direct base；revision-0003 不进入 bootstrap base、dependency closure、effective member/ADR、AcceptanceRecord 或 trusted-tuple input。
-- `base_plus_delta` 是 physical representation。每个 successor package 必须显式声明 `canonical_package_prefix`、`direct_base_revision_id`、`direct_base_blueprint_digest`、`dependency_closure`、`historical_authority_closure`、`inherited_members`、`delta_members`、`member_replacements`、`delta_adr_bindings`、`adr_replacements` 与 `declared_digest`。`dependency_closure` 是从最老 verified base 到 direct base 的唯一有序 `(revision_id, blueprint_digest)` 序列，不含 selected successor 本身；它与 historical-authority closure 严格分离，每个 closure package 由调用者显式提供，package path 只是 transport locator。
-- Resolver 从 selected revision 的 exact metadata 读取 direct base，沿每个 verified base 的 direct-base declaration 递归向下，并要求实际 closure 与声明逐项一致。终止条件是唯一 accepted bootstrap base；重复 identity、同 identity 不同 Digest、不同 representation、missing/extra/partial base、cycle、unknown protocol 或 conflicting declaration 均 fail closed。
-- 以后一个已通过 recursive `base_plus_delta` resolution 的 accepted revision 作为下一 successor direct base 时，下一 package 必须把该 revision 的 exact identity/Digest 作为 direct-base binding，并在 `dependency_closure` 中显式携带其完整已验证 ancestry；不得通过 Git、directory scan、registry、`current`、`latest`、sibling inference 或 fallback 选择。
-- Explicit revision selection 是唯一选择机制；rollback 只能选择另一个已明确指定且独立验证的 revision，不能 auto-upgrade、auto-fallback、merge package 或移动 mutable pointer。
+| 角色 | 拟议 target |
+|---|---|
+| BlueprintRevision | `veronica-blueprint-kernel-v1-revision-0006` |
+| Representation | `standalone_snapshot` |
+| Metadata identity | `veronica-blueprint-snapshot-metadata-v1` |
+| Canonicalization identity | `veronica-blueprint-snapshot-c14n-v1` |
+| Snapshot Decision Revision | `ADR-BP00-007-R1` |
+| Package directory | `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0006/` |
 
-### Metadata v2 wire grammar, canonicalization and effective members
+future snapshot 是新的 selected revision，不替换任何 earlier package 的 bytes。除非
+后续独立授权切片存在具体需求并定义该关系，它不得声称 earlier ADR 已被技术性
+replacement、supersession、inheritance 或 validation。特别是
+`ADR-BP00-006-R2` 保持 historical accepted content，而非 future snapshot verifier
+input。
 
-- Future B1 必须使用唯一的 raw-byte `veronica-blueprint-revision-metadata-v2` grammar，而不是 generic YAML parser。metadata 是 README 中唯一一对 ASCII LF marker `<!-- BLUEPRINT-METADATA-START -->`、`<!-- BLUEPRINT-METADATA-END -->` 之间、opening line exact 为 three-backtick-plus-`yaml` 且 closing line exact 为 three backticks 的唯一 fenced block；两个 marker、fence、每个 key 和每个 declared item occurrence 必须各位于唯一的 mandated position。metadata 与每个 canonical member 都是 UTF-8 without BOM、LF-only、exactly one trailing LF；marker/fence 外的 README bytes 继续按 canonical README self-reference rule 处理，但不得参与 metadata decoding。
-- 顶层行必须零缩进、无前导/尾随空格、无 comment、无 quote/escape，且严格按以下顺序出现：`metadata_version`、`revision_id`、`canonical_package_prefix`、`canonicalization`、`physical_representation`、`direct_base_revision_id`、`direct_base_blueprint_digest`、`digest_algorithm`、`declared_digest`、`dependency_closure`、`historical_authority_closure`、`inherited_members`、`delta_members`、`member_replacements`、`delta_adr_bindings`、`adr_replacements`。未知、遗漏、重复、重排、空白变体、tab、CR、BOM、alias/anchor、flow collection、quoted scalar 或任何其他 YAML construct 一律 fail closed。
-- 所有 scalar 都是未引号 ASCII token：revision/ADR/protocol/version identity 必须匹配 `[A-Za-z0-9][A-Za-z0-9._:-]{0,199}`；Digest 必须匹配 `sha256:` 加 64 个 lowercase hex；canonical path 必须是以 `/` 分隔的非空 ASCII components（`[A-Za-z0-9][A-Za-z0-9._-]*`），不得含 `.`, `..`, backslash、colon、absolute prefix 或重复 separator。`metadata_version`、`canonicalization`、`physical_representation`、`digest_algorithm` 分别精确为 `veronica-blueprint-revision-metadata-v2`、`veronica-blueprint-revision-c14n-v2`、`base_plus_delta`、`sha-256`；所有解析错误 fail closed，不做 normalization。
-- 非空 collection 的 header 必须精确为 `field:`；每个 item 第一行恰为两个 spaces、`- ` 与其第一个 field，后续 field 恰为四个 spaces。空 collection 的唯一形式为 `field: []`，不得随后出现 item。每种 item 的 field 名和顺序唯一如下；任何缺项、额外项、重复 key/item、空 item、重排或不匹配标量均 fail closed：
+### Future B1 精确 writable path set
+
+本重规划经独立 review 达到 `0 blocker / 0 major / 0 minor`，且 owner 另行明确
+授权 B1 后，B1 才可创建且只能创建以下五条路径：
+
+1. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0006/00_ARCHITECTURE_BASELINE.md`
+2. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0006/01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md`
+3. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0006/DECISIONS.md`
+4. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0006/README.md`
+5. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0006/verify_revision.py`
+
+前四条是完整 canonical snapshot member set，承载完整 current architecture 和有序
+effective Decision Revision set；不得从 prior revision 读取 canonical member。第五条
+是 noncanonical、non-authoritative consistency verifier。B1 不得添加 registry、index、
+`current`、`latest`、fixture directory、AcceptanceRecord 或任何其他路径。
+
+### Snapshot resolution 与最小 Digest 策略
+
+- consumer 显式提供一个 selected tuple：revision identity、expected Blueprint Digest 和
+  package root。root 只是 transport locator，不是 identity。禁止 Git、directory scan、
+  sibling discovery、mutable alias、registry lookup、fallback 和 automatic upgrade。
+- snapshot metadata 只声明 version、revision identity、canonicalization identity、
+  representation、digest algorithm、declared Blueprint Digest 和有序四项 canonical
+  members；没有 direct base、dependency closure、inherited member、origin provenance、
+  historical authority、member replacement 或 ADR replacement fields。
+- canonical Digest 由 domain separator、有序 member identity/path 和 exact canonical
+  bytes 计算。selected README 仅排除自身 declared-Digest value；每个 member 都是
+  UTF-8 without BOM、LF-only、exactly one trailing LF。
+- `DECISIONS.md` 一次性声明完整有序 effective ADR set 与每项 ADR 自身 canonical
+  Digest。snapshot Digest 因而绑定 decision text 和 declared set；后续
+  AcceptanceRecord 再一次绑定 exact snapshot Digest 与最终有序 ADR identity/Digest
+  bindings，作为 external lifecycle record。
+- same-package declared Digest 只证明 deterministic consistency，不是 trust、
+  acceptance、release authority 或 package-external trusted tuple 的替代物。
+
+因此持久化的 content-identity surface 仅为 selected snapshot Digest、实际 Decision
+文本中的 ADR Digests，以及 acceptance 后的 revision-scoped record 与 external trusted
+tuple。ProjectControl status/navigation 不得复制历史 Blueprint/ADR Digest sets。
+
+### Verifier 与 fixture boundary
+
+future verifier 只检查 selected snapshot 的 declared member set、canonical bytes、Digest、
+decision declarations，以及可选的 later r6 AcceptanceRecord/trusted tuple。它不消费
+r2、r3 或 r4 的 package bytes、record、tuple 或 Digest。
+
+其 positive/negative fixture contract 仅覆盖 deterministic selected-snapshot verification
+和 portable no-Git export；malformed metadata；wrong selected identity/Digest；missing、
+duplicate、reordered、substituted 或 changed canonical members；invalid encoding；
+malformed/incomplete ADR declarations；undeclared discovery；path escape；以及
+accepted-consumption mode 下 wrong/cross-revision record/tuple。它不要求 recursive、
+historical-authority 或 ADR-replacement fixtures。
+
+## 既有 Candidate 与 acceptance boundary
+
+既有 r5 recursive Candidate 原样保留，仅供 Repository history 和 comparison。其 identity、
+declared Digest、verifier、review 或任何先前 prepared non-authoritative proposal 均不能
+授权 r6 snapshot、作为 r6 acceptance input 或通过 amend 变成 r6。
+
+future r6 B1 Candidate 没有 AcceptanceRecord，不得自行发行 trusted tuple、宣告
+accepted，或把 Git history、review、Digest match 或 ProjectControl state 解释为 lifecycle
+authority。任何 later acceptance 仍是 owner 单独授权的 D1-D4 sequence。
+
+## Review 与阶段边界
+
+本三路径重规划必须 freeze 为新的 immutable Repository candidate。未参与写入的
+independent reviewer 必须审查 exact candidate，而非 mutable worktree 或一般 state，且
+verdict 必须为 `0 blocker / 0 major / 0 minor`；任何非零结果都 fail closed。
+
+只有该 review 通过后，owner 才可单独授权 future r6 B1 five-path write。本重规划、其
+review、Repository commit 或 Digest match 都不授权 B1、D1-D4、BP01 reconciliation、
+BP01 `ready`、new dispatch 或 writer baseline。
+
+## Ownership 与 recovery
+
+BP00R3 拥有 revision packaging、snapshot identity、canonicalization 和 acceptance
+boundary；BP01 不得推断或扩展这些规则。
+
+BP01 继续为 `blocked`，恢复顺序固定为：
 
 ```text
-dependency_closure:
-  - revision_id: <revision-id>
-    blueprint_digest: <digest>
-
-historical_authority_closure:
-  - revision_id: <revision-id>
-    blueprint_digest: <digest>
-    adr_id: <adr-id>
-    adr_digest: <digest>
-
-inherited_members / delta_members:
-  - canonical_path: <canonical-path>
-    source_revision_id: <revision-id>
-
-member_replacements:
-  - target_path: <canonical-path>
-    replacement_path: <canonical-path>
-
-delta_adr_bindings:
-  - adr_id: <adr-id>
-    adr_digest: <digest>
-
-adr_replacements (inherited target):
-  - replacement_adr_id: <adr-id>
-    target_kind: inherited
-    target_adr_id: <adr-id>
-    target_adr_digest: <digest>
-
-adr_replacements (historical authority target):
-  - replacement_adr_id: <adr-id>
-    target_kind: historical_authority
-    historical_revision_id: <revision-id>
-    target_adr_id: <adr-id>
-    target_adr_digest: <digest>
+BP00R3 accepted
+  -> BP01 reconciliation candidate
+  -> independent read-only review of that exact candidate at 0/0/0
+  -> owner-authorized blocked -> ready
+  -> separate owner dispatch
+  -> ready -> in_progress
+  -> new clean/no-lock/no-drift writer baseline
+  -> BP01 canonical writer
 ```
 
-- For r5, item cardinalities are fixed: `dependency_closure` has exactly r2; `historical_authority_closure` has exactly r4/R2; `inherited_members` has the four r2 members in r2 effective order with source r2; `delta_members` has exactly the four r5 canonical paths in the locked B1 order with source r5; `member_replacements` is `[]`; `delta_adr_bindings` has exactly R3; `adr_replacements` has exactly the historical-authority R3 -> r4/R2 item. This fixes B1's r5 wire shape while the generic grammar remains available to a separately authorized future successor.
-- `canonical_package_prefix` is a canonical path. Every v2 revision must declare exactly `spec/blueprint/revisions/<revision_id>`; for r5 this is exactly `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0005`. The accepted r2 bootstrap package remains the sole v1 exception with fixed prefix `spec/blueprint`. Every delta member path must start with its current package prefix plus `/`; every inherited member path must start with the verified origin package's canonical prefix plus `/`.
-- Direct package members、inherited members、delta members 与 final effective canonical-member set 必须分开验证。`inherited_members` 必须逐项等于 direct base 已解析 final effective sequence 的 `(canonical_path, source_revision_id)`；`delta_members` 的 source 必须精确等于 current revision。Member replacement 只能由显式 `(target_path, replacement_path)` 表示：target 必须是 inherited member，replacement 必须是 delta member；一对一、无重复、无冲突、无 cycle，replacement 占据 target 原位置，未受影响的 inherited order 保持不变。
-- `source_revision_id` 是最终 effective bytes 的 origin revision，不是 immediate direct base。未被 replacement 的 inherited member 保持 base 已解析的 origin；new delta 和 replacement 后的 member 的 origin 是 current revision；后继继续继承时不改写 origin。因此 r2 -> r5 -> r6 中始终来自 r2 的 member 在 r6 仍绑定 r2。Future B1 的 effective order 唯一为 inherited base order，经 replacement 后保持位置，再追加未替换 delta members 的声明顺序；missing/duplicate/conflicting member、path omission/substitution/reorder、path escape、symlink、nonregular entry、partial export、filesystem enumeration 或 implicit merge 均 fail closed。
+历史 readiness review 和旧 baseline 不满足上述新链；reconciliation candidate 不改变
+readiness，且 writer 不得 self-review。
 
-### ADR supersession and effective set
+## 适用输入与保护
 
-- Bootstrap effective ADR set 是 r2 的完整有序五项 `ADR-BP00-001-R2` 至 `ADR-BP00-005-R2`。r5 `DECISIONS.md` 的唯一 delta declaration/payload 是 `ADR-BP00-006-R3`；它的 declaration 必须使用唯一的 ASCII LF table/marker shape：`<!-- ADR-DECLARATIONS-START -->`、header `| Decision Revision identity | Canonicalization | Declared Digest |`、separator `|---|---|---|`、唯一 data row（literal pipe delimiters、single-space cell padding 与 inline-code delimiters 都固定；three cell contents 依次为 `<adr-id>`、`veronica-adr-c14n-v2`、`<digest>`）、end marker，以及唯一 `<!-- ADR-CANONICAL-START:<adr-id> -->` / `<!-- ADR-CANONICAL-END:<adr-id> -->` 包围的 strict UTF-8/LF payload。row identity/Digest 必须逐项等于 `delta_adr_bindings`；R2 不得作为 r5 delta ADR declaration 或 payload copy。
-- r5 的 `historical_authority_closure` 唯一 item 是 r4 / `sha256:bbba8e5c53218dec92c6cab1f6cc8e118eb1f34e286ee7fb402ea44901fa082b` / `ADR-BP00-006-R2` / `sha256:9c96ca86d0b0e14295b891f53f1d293c31e0da44b067002fb297680ae5d3aeae`。`adr_replacements` 唯一 historical-authority item 必须声明 `ADR-BP00-006-R3` replaces that exact r4/R2 identity/Digest. This closure proves only legal accepted historical target status; r4 is not r5's direct base, dependency ancestor, inherited member source, effective ADR input, successor AcceptanceRecord input, or successor trusted tuple input.
-- Effective ADR resolution first verifies inherited set, final delta declarations, and every historical-authority closure. An inherited target must exist in the inherited effective set with the exact Digest. A historical target must exactly match a verified closure item; the verifier must independently verify r4 with its existing strict accepted-consumption protocol, its AcceptanceRecord, its package-external trusted tuple, and the final accepted r4 ADR binding before it is legal. A candidate's metadata, payload, or matching Digest alone never establishes historical acceptance.
-- After target legality, the explicit replacement map removes superseded inherited identities; an inherited replacement occupies its target's position. A historical-authority target is never already effective, so its replacement remains a final delta item in declared delta order. Each replacement identity appears once and maps to one target; unaffected inherited order remains unchanged. For r5, final effective ADR set is uniquely r2 `ADR-BP00-001-R2` through `ADR-BP00-005-R2`, followed by `ADR-BP00-006-R3`; R1 and R2-006 are not final bindings.
-- Missing target, malformed/missing historical authority, wrong historical revision/Blueprint/ADR identity or Digest, unaccepted historical revision, wrong record/tuple, target absent from the verified historical effective set, self-asserted target, duplicate/multiple/conflicting replacement, replacement cycle, old+replacement simultaneously effective, mixed obsolete/current set, implicit substitution/family inference, inherited omission, ADR reorder, historical authority reused as dependency inheritance/acceptance, or superseded ADR in AcceptanceRecord all fail closed. AcceptanceRecord and downstream authoritative input bind only the final complete ordered effective ADR set.
+- 根 `AGENTS.md`、`STATUS.md`、[计划索引](README.md)、本计划、BP01 plan 和
+  `spec/blueprint/AGENTS.md`。
+- 当前 accepted revision-0004 package 仅作为 protected existing Repository content；
+  本重规划只核对它未被修改，不重新执行其 accepted-consumption。它不是 r6
+  composition、verifier、Digest、ADR、AcceptanceRecord 或 trust input。
+- revision-0002 与 revision-0003 保持 immutable historical revisions，不是 future r6
+  inputs。
 
-### Digest, acceptance and trust
+## 验证、停止条件与 rollback
 
-- `veronica-blueprint-revision-c14n-v2` Digest stream is fixed byte-for-byte as: ASCII domain separator `veronica-blueprint-revision-c14n-v2`, one NUL, dependency-closure count, one NUL; then, for each declared dependency in metadata order, its `revision_id` bytes, one NUL, then `blueprint_digest` bytes, one NUL; historical-authority count, one NUL; then, for each historical-authority item in metadata order, its `revision_id`, `blueprint_digest`, `adr_id`, and `adr_digest` bytes, each followed by exactly one NUL; final effective-member count, one NUL; then, for each final member in order, its `canonical_path`, `source_revision_id`, canonical byte length, and canonical bytes, with exactly one NUL after each field except the member bytes; final effective-ADR count, one NUL; then, for each final ADR in order, its `adr_id` bytes, one NUL, then `adr_digest` bytes, one NUL. Integers are ASCII decimal without leading zeroes; output is SHA-256 lowercase hex prefixed `sha256:`.
-- Every canonical member is strict UTF-8 without BOM, LF-only, exactly one trailing LF. Selected README 的唯一 `declared_digest:` value is replaced by `SELF_REFERENCE_EXCLUDED` only for its canonical representation; inherited README uses its own verified protocol representation. Self-reference, raw metadata grammar, canonical package prefix, origin provenance, dependency closure, historical content identity/Digests, member/ADR order and bytes are bound. Git, review verdict, ProjectControl state, AcceptanceRecord and trusted tuple are not Digest inputs.
-- A B1 Candidate has no AcceptanceRecord. Later acceptance requires the exact revision/Digest, final effective ADR set, one revision-scoped AcceptanceRecord and package-external trusted tuple. Direct base and every dependency ancestor consumed as accepted input must be independently verified with explicit record/trust inputs; historical authority record/tuple verifies only historical target legality and is never inherited as successor acceptance. No prior record, tuple, Git or Repository state is inferred. Wrong/cross-revision record, tuple, Digest, missing/partial effective ADR binding, superseded binding or acceptance input fails closed.
+本重规划须验证 branch/worktree/index/untracked、single worktree、无 Git lock、无 second
+writer、精确三路径 scope、Markdown relative links 与 `git diff --check`；确认
+`spec/blueprint/**`、BP01 canonical content、BP02-BP05 plans 和其他保护面未变。
 
-### Portability, verifier and fixtures
+若三路径 scope 漂移；writer 试图修改 r5 Candidate 或任何 accepted revision；snapshot
+model 需要 base、historical closure、implicit replacement、Git/discovery input 或 unlisted
+path；accepted r4 bytes 被修改；或 BP01/BP02-BP05 被提前推进，必须立即停止。
 
-- A v2 resolver receives one explicit selected package-map tuple `(revision_id, expected_blueprint_digest, supplied_package_root)` and one accepted dependency tuple per dependency item `(revision_id, expected_blueprint_digest, supplied_package_root, package_local_acceptance_record_path, trusted_authority_id, trusted_record_id, trusted_record_digest)`. `supplied_package_root` is an absolute lexical-normal-form filesystem path: no `.`/`..`, repeated separator, trailing separator, or symlink component; it must name a non-symlink directory transport locator, not an identity. `package_local_acceptance_record_path` is exactly `ACCEPTANCE_RECORD` and must name one non-symlink regular record directly beneath that root. Identity/Digest pairs and roots must each be unique within this dependency map. The map has no undeclared/missing/extra entries and its dependency entries exactly match metadata order. Two logical roles may physically reuse exported bytes only through separate explicit tuples; a root cannot map two incompatible identity/Digest pairs.
-- Mapping from canonical path to filesystem object is unique: select the verified source revision's canonical package prefix; require the declared canonical member path to begin with that prefix plus `/`; strip that exact prefix and `/`; append the remaining package-local path to that revision's explicitly supplied root; then require exactly one regular, non-symlink object at that path. No path normalization, `.`/`..`, absolute path, backslash, separator rewrite, prefix escape, suffix match, revision-name guessing, Repository-layout guess, duplicate physical mapping, directory scan, sibling discovery, registry, `current`/`latest`, Git or fallback is permitted. Missing members and source/prefix/root identity mismatch fail closed. Undeclared extra transport files are nonmembers and ignored, never discovered or mapped.
-- A portable selected export contains two explicitly labeled logical closures. The selected dependency package closure for r5 contains selected r5 plus its metadata `dependency_closure` item r2, and is used only for recursive inheritance. The historical-authority closure contains an r4 export sufficient for r4's existing accepted verifier, its r2 dependency input, r4 AcceptanceRecord and its package-external trusted tuple; it is used only to prove R2 historical target legality. For r5, the one explicit accepted r2 dependency tuple is also passed by name as r4 verifier's base trust input; this is an explicit dual role, not inheritance or discovery. Physical bytes may be shared, but metadata/package-map roles remain distinct. An incomplete/extra historical closure, missing/wrong r4 base trust input, implicit role inference, or historical package used for inheritance/successor acceptance fails closed.
-- Future B1 verifier path is exactly `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0005/verify_revision.py`. It is noncanonical and non-authoritative. Its input boundary is exactly: one selected v2 package-map tuple; one ordered repeated accepted dependency tuple per metadata item; one ordered repeated historical-authority tuple `(revision_id, expected_blueprint_digest, supplied_export_root, exact_acceptance_record_path, trusted_authority_id, trusted_record_id, trusted_record_digest)` per metadata item; and optional selected-r5 AcceptanceRecord/trusted tuple only in accepted-consumption mode. Every `supplied_export_root` uses the same absolute lexical-normal-form, non-symlink transport-locator constraints as `supplied_package_root`; every `exact_acceptance_record_path` is a relative canonical path with no normalization or traversal and resolves to one non-symlink regular file under that root. A historical tuple's record path is relative to its supplied export root and, for r4, exactly `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0004/ACCEPTANCE_RECORD`; it must be accepted by r4's existing strict verifier. The v2 verifier verifies raw metadata grammar, each dependency strict accepted consumption, recursive closure, origin/member mapping, final ADRs, historical strict accepted legitimacy and selected acceptance bindings. It never selects revisions, discovers locations, issues trust, establishes acceptance, or defines lifecycle.
-- Future B1 positive fixture contract must include bootstrap r2->r5 resolution, a future accepted recursive revision as next direct base while preserving origin provenance, no-`.git` deterministic export with relocated package roots, explicit r4/R2 historical authority and replacement with R2 removed from final bindings, unchanged member/ADR order, and explicit rollback. Future B1 negative fixture contract must reject malformed metadata grammar; missing/extra bases; cycles; duplicate/conflicting identities or Digests; wrong origin; bad prefix/root mapping; path escape; duplicate physical map; unknown protocol; missing/duplicate/reordered/substituted members or ADRs; missing/duplicate/conflicting/cyclic replacements; old+replacement effective; implicit family replacement; unrelated reorder; obsolete/current mixing; superseded AcceptanceRecord binding; every failed historical authority case; registry/current/latest/directory/Git selection; partial export; wrong record/tuple; cross-revision input; implicit fallback/auto-upgrade. B0 creates no fixture files.
+提交前可丢弃本 plan-only 变更；提交后只能通过新的显式 plan revision 修正，不重写
+history 或修改 accepted packages。
 
-### Exact future B1 writable path set
+## 剩余风险
 
-After a separate B0 candidate review reaches 0 blocker / 0 major / 0 minor and the owner separately authorizes B1, B1 may write exactly these five paths and no others:
-
-1. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0005/00_ARCHITECTURE_BASELINE.md` — canonical delta member.
-2. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0005/01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md` — canonical delta member.
-3. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0005/DECISIONS.md` — canonical delta member containing only the R3 successor Decision Revision; the R2 historical target is bound only by the separately verified historical-authority closure.
-4. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0005/README.md` — canonical delta member carrying v2 metadata, closure, member and ADR declarations.
-5. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0005/verify_revision.py` — noncanonical, non-authoritative verifier.
-
-The B1 allowlist excludes every accepted r2/r3/r4 path, `ACCEPTANCE_RECORD`, ProjectControl documents, registries/indexes, fixtures outside the verifier's transient test inputs, and all Contract/Application/Module/implementation paths. ProjectControl synchronization and later D2 AcceptanceRecord creation are separate, separately authorized phases; B1 cannot add, remove, reorder or reinterpret this allowlist.
-
-### B0 review and B1 gate
-
-- B0 architecture-decision preparation must freeze as a new immutable candidate. An independent reviewer who did not participate in B0 writer work must review that exact candidate, not mutable worktree or general state, and must report 0 blocker / 0 major / 0 minor. Any nonzero verdict fail closes and blocks B1.
-- This B0 candidate, its review, Repository commit, Digest match or ProjectControl state does not authorize B1. Only a later explicit owner authorization referencing the five-path allowlist may start B1.
-
-## ADR replacement fixture boundary
-
-- B0 has locked the future B1 positive fixture contract: an inherited ADR or independently verified historical accepted ADR is explicitly replaced by a successor Decision Revision; final effective set is unique and ordered, and the old ADR is not a binding.
-- B0 has locked the future B1 negative fixture contract: missing replacement target; missing/wrong/unaccepted historical authority; duplicate replacement; one target's multiple/conflicting replacements; replacement cycle; old and replacement simultaneously effective; inherited ADR omission; unaffected inherited ADR reorder; implicit substitution/family inference; mixed obsolete/current Decision Revisions; and a superseded ADR in an AcceptanceRecord all fail closed.
-
-## Non-goals
-
-- 不创建 `revision-0005` 或任何 BlueprintRevision canonical bytes；`veronica-blueprint-kernel-v1-revision-0005`、`ADR-BP00-006-R3` 与 `veronica-blueprint-revision-c14n-v2` 只是本 B0 锁定的 future B1 target identities，不是 issuance。B0 不 issue identity、ADR、canonicalization artifact、AcceptanceRecord 或 trusted tuple。
-- 不修改 `spec/blueprint/**`、accepted revision-0002/revision-0003/revision-0004、任何 verifier、Contract、Application、Module、TF00、Gate/Evidence 或 implementation。
-- 不预先修复 BP01 canonical writer paths，不恢复 BP01 `ready`/`in_progress`，不重新建立 execution baseline，不启动 BP02-BP05。
-- 不把 Git、directory scan、registry、`current`、`latest`、Repository status、review 或 Digest match 作为 selection、resolution、acceptance 或 lifecycle authority。
-
-## 适用权威输入
-
-- 根 `AGENTS.md`、`STATUS.md`、[计划索引](README.md)、本计划、[BP01 plan](BP01_AGENT_EXECUTION_CONTEXT_AND_MULTI_AGENT.md) 和 [Blueprint 子目录规则](../spec/blueprint/AGENTS.md)。
-- accepted revision-0002：`veronica-blueprint-kernel-v1-revision-0002`，Digest `sha256:458414b23b3b45db7410a66194f9d1025471e2d17a0e4ff577e92e2f9a396e06`。
-- accepted revision-0004：`veronica-blueprint-kernel-v1-revision-0004`，Digest `sha256:bbba8e5c53218dec92c6cab1f6cc8e118eb1f34e286ee7fb402ea44901fa082b`，其 lifecycle-neutral README 与 `ADR-BP00-006-R2`。
-- revision-0003 是 immutable historical revision，不是 BP00R3 bootstrap/direct base、dependency-closure member source、effective ADR input、AcceptanceRecord input 或 trusted-tuple input。
-
-## Bootstrap与版本约束
-
-- 当前不得将 revision-0004 作为 BP00R3 Candidate 的 direct base；base-plus-delta revision 能否作为 successor base 正是本 slice 要定义的 authority gap。
-- BP00R3 has selected accepted revision-0002 as the bootstrap-safe verified base. Future `ADR-BP00-006-R3` must fully carry r4's stable lifecycle-neutral packaging semantics together with generic recursive successor-resolution semantics; r2's exact binding is locked in this B0 plan.
-- 不得扩展 `veronica-blueprint-revision-c14n-v1` 的现有含义。若 recursive resolution 改变 verified-base、effective-member resolution 或 Digest inputs，future B1 Candidate 必须使用新的 versioned protocol/canonicalization identity；`veronica-blueprint-revision-c14n-v2` 已在本 B0 作为 future B1 target identity 与 protocol semantics 锁定，但仍不是 issuance 或 canonical artifact。
-
-## 所有权与阶段边界
-
-- 当前 B0 的唯一 writer boundary 是 `STATUS.md`、`plans/README.md` 与本计划三条 ProjectControl 路径。B0 writer 不参与该 exact candidate 的独立 review；B0 不创建 fixture/verifier/canonical files，future B1 才能在另行授权后使用本计划锁定的五条逐路径 allowlist。
-- BP00R3 拥有 revision packaging、identity/Digest resolution 和 acceptance protocol boundary；BP01 不得自行解释或扩展这些语义。
-- BP01 的旧 root-path writer allowlist 与 accepted packaging 不兼容，保持为 Major。恢复顺序严格为：BP00R3 accepted -> BP01 reconciliation candidate -> 未参与 reconciliation writer 对该次产生并冻结的 exact reconciliation candidate 进行 independent read-only readiness review -> 0 blocker / 0 major / 0 minor -> owner-authorized ProjectControl blocked -> ready -> separate owner dispatch -> ready -> in_progress -> writer-time clean/no-lock/no-drift baseline -> BP01 canonical writer。review 的唯一对象是该次 reconciliation 的 exact candidate；不得用一般 reconciliation state、current mutable worktree 或其他 successor state 替代，具体 immutable review target identity 只在执行时任务上下文和 Repository review provenance 中提供。reconciliation 不恢复 `ready`、不得自审；历史 E1/E2 review 不替代该 post-BP00R3 review，review verdict 不执行状态转换，blocked -> ready 不构成 dispatch，旧 baseline 不得恢复。只有上述链闭合后，独立 BP01 reconciliation 才能锁定新的 revision-scoped exact writer boundary。
-- accepted revisions、BP02-BP05、README/docs、Contract、Application、Module 和所有 implementation 路径均只读。
-
-## 验证与证据
-
-- B0 当前核验 branch/HEAD、working/staged/untracked、单一 worktree、无 Git lock、精确三路径 boundary、`git diff --check`、cached check、Markdown relative links 与 accepted r4 strict consumption；确认 `spec/blueprint/**`、accepted r2/r3/r4、BP01 canonical content、BP02-BP05 和其他保护面未变。任何 recursive proof 只能使用 Repository 外或 inline transient tooling，不留下 fixture/verifier/artifact。
-- Future B1 must use no-`.git` export fixtures to reproduce bootstrap package, r4 historical strict accepted consumption, and recursive closure; identity/Digest/member/ADR order must come only from explicit inputs. This is a future B1 validation/fixture contract, not B0 file-creation authority.
-- B0 has locked the future B1 fixture surface: missing/extra base; cycle; duplicate/conflicting revision identity; Digest mismatch; malformed metadata; unknown protocol/representation; member or ADR omission/duplication/reorder/substitution; origin/prefix/root mapping failure; explicit ADR replacement positive path; missing target; missing/wrong/unaccepted historical authority; duplicate/conflicting/cyclic replacement; old-and-replacement simultaneous effect; unrelated inherited reorder; implicit substitution; mixed obsolete/current binding; path escape; symlink/nonregular entry; registry/current/latest/directory-scan/Git selection; partial export; wrong AcceptanceRecord/trusted tuple; and explicit rollback selection.
-
-## 停止条件
-
-- 必须把 revision-0004 直接作为 Candidate base、扩展 c14n-v1、引用 revision-0003、修改 accepted package，或在未锁定 authority 时假定 recursive closure。
-- resolution、Digest、effective members、effective ADRs、AcceptanceRecord/trusted tuple 或 export rule 需要从 Git、mutable discovery、Repository status、review 或隐式 fallback 推断。
-- 输入/Scope/ownership/validation 漂移、第二 writer、额外 worktree、Git lock、未关闭审查 finding 或 BP01/BP02-BP05 需要被提前启动。
-
-## Rollback
-
-提交前可撤销当前 B0 的精确三路径 ProjectControl 修改。提交后使用新的显式 Commit；不得 amend、重写历史、删除或回写 accepted revisions。若后续 Candidate 已被消费，使用独立索引的修订或 rollback slice；future B1 candidate 的 abandonment/correction 也只能通过新的显式修订处理。
-
-## 偏差与剩余风险
-
-- r4 的 `base_plus_delta` 决定只覆盖 r2+r4 fixed resolution；它提示 future inheritance 有额外 metadata/export obligations，但不定义 recursive successor protocol。P0 不将该提示误读为现成授权。
-- BP01 E1/E2、dispatch 和 baseline 建立仍是历史 ProjectControl facts；新 blocker 只撤销其继续 writer 的权限，不撤销已完成的 readiness/review history，且不存在 canonical rollback。
-- Recursive closure 会增加 availability、cache、export、verification、rollback、acceptance 与 reviewer complexity。必须由 BP00 canonical authority 和 fail-closed fixtures 闭合，不能由 BP01 implementation convenience 决定。
+standalone snapshot 会复制 canonical text，并要求 explicit selected revision 才能 rollback。
+在当前 Blueprint 体量下，这是以少量文本重复换取 direct portability、更小 verifier
+surface 以及更简单 review/acceptance boundary 的有意取舍。

@@ -22,6 +22,14 @@ candidate by a reviewer who did not write it. Until that review reaches 0 blocke
 Repository provenance does not issue an identity or make Blueprint content
 accepted.
 
+The initial B0 independent review returned 0 blocker / 2 major / 0 minor. Its
+two ProjectControl completeness findings are: the r8-specific owner issuance
+pattern was not yet a generic downstream successor rule, and ADR declaration /
+replacement bytes were not fully fixed by this protocol. This finding-correction
+candidate changes only those two decision surfaces. It does not reopen the
+selected tuple, package topology, member/Digest model, r8 five-path proposal,
+acceptance boundary, D boundary, or BP01 recovery boundary.
+
 ## B0 target proposals and identity boundary
 
 The one concrete B1 target proposal selected by B0 is:
@@ -52,6 +60,47 @@ distinct BlueprintRevision; a changed ADR payload requires a distinct Decision
 Revision. An identity is never rebound. An unaccepted or rejected Candidate is
 immutable historical content, not a pre-issuance rebinding exception. Revision
 numbers, latest, and current never provide selection or lifecycle authority.
+
+## Generic downstream successor issuance and writer activation
+
+After BP00R4 has been accepted, a downstream slice that needs a new standalone
+successor under this protocol must use this exact VCS-neutral issuance procedure.
+It does not receive an identity merely because r8 used the procedure, because a
+revision number appears available, or because the package protocol is applicable:
+
+1. The downstream ProjectControl slice prepares one non-authoritative successor
+   proposal. It names exactly one proposed BlueprintRevision identity, every new
+   Decision Revision identity needed by its content, the selected existing
+   metadata/canonicalization protocol identities, one complete ordered canonical
+   member proposal, the exact canonical package path, the noncanonical helper
+   path, and its complete per-file writer path proposal.
+2. It freezes that proposal as an exact immutable Repository candidate. A
+   reviewer who did not write it performs an independent read-only review of that
+   exact candidate. A mutable worktree, general reconciliation state, another
+   successor, historical review, or Git ancestry cannot substitute for the
+   candidate. A non-0/0/0 verdict fails closed.
+3. Only after that exact review reaches 0 blocker / 0 major / 0 minor may the
+   repository owner separately issue the exact reviewed BlueprintRevision and
+   any reviewed new Decision Revision identities, and activate exactly the
+   reviewed per-file writer allowlist. The authorization must restate that every
+   proposal equals its issued identity and that every reviewed path equals its
+   writable path.
+4. Issuance is not acceptance. The ProjectControl proposal and its review remain
+   non-authoritative for Blueprint semantics, and the writer may implement only
+   the activated paths. The writer cannot choose, substitute, renumber, rebind,
+   add, remove, or otherwise repair an identity, protocol, member, or path.
+5. Any proposal/issued identity mismatch, protocol mismatch, path mismatch,
+   additional member, missing member, or failed review requires a new
+   ProjectControl candidate and new independent review. A rejected issued
+   Candidate remains immutable historical content; it cannot be rebound or
+   repaired in place.
+
+This is a generic issuance/activation procedure, not a generic writer dispatch.
+It does not authorize any downstream slice, does not alter BP01's separate
+reconciliation/review/readiness/dispatch/baseline chain, and does not make
+ProjectControl, owner issuance, a verifier, or Git an acceptance authority. r8
+is only the first application of this procedure; its exact B1 authorization
+remains separately required.
 
 ## Generic protocol applicability and selection
 
@@ -189,9 +238,13 @@ with veronica-adr-c14n-v2. No resolver reads an earlier Decision file, base
 package, Git object, ADR family/name, numeric suffix, directory order, latest,
 or current to obtain, replace, order, or validate an ADR.
 
-For a successor package, DECISIONS.md has exactly three ordered, uniquely marked
-declaration blocks followed by its effective canonical payload blocks. Their
-literal marker order is:
+For a successor package, DECISIONS.md has one contiguous declaration/payload
+cluster. It starts with the inherited block marker and ends with the final
+effective payload end marker. Between sequential grammar elements, no byte
+occurs beyond the terminal LF explicitly required for the preceding line. In
+particular, a blank line or any other intervening byte sequence is forbidden.
+The literal marker lines, each at column one and ending in LF, occur only in this
+order:
 
     <!-- ADR-INHERITED-EFFECTIVE-START -->
     <!-- ADR-INHERITED-EFFECTIVE-END -->
@@ -202,24 +255,58 @@ literal marker order is:
     <!-- ADR-CANONICAL-START:<effective-identity> -->
     <!-- ADR-CANONICAL-END:<same-effective-identity> -->
 
-There is one start/end pair for each effective identity, in effective_adrs order;
-the identity appears in exactly one pair. The payload bytes are between the pair,
-begin with the ADR heading, contain exactly one matching Decision Revision
-identity field, and end in exactly one LF. The inherited and effective blocks
-have exactly these table lines before their zero or more rows:
+The declaration blocks occur exactly as inherited, then effective, then
+replacement. They are followed by exactly one canonical start/end payload pair
+for every and only every effective_adrs identity, in effective_adrs order. An
+identity appears in exactly one pair. Each inherited/effective declaration block
+is exactly:
 
-    | Decision Revision identity | Canonicalization | Declared Digest |
-    |---|---|---|
+    its start marker and LF
+    | Decision Revision identity | Canonicalization | Declared Digest | and LF
+    |---|---|---| and LF
+    zero or more exact inherited/effective rows
+    its end marker and LF
 
-The replacement block has exactly these table lines before its zero or more rows:
+Each replacement declaration block is exactly:
 
-    | Replacement identity | Replacement Digest | Target identity | Target Digest |
-    |---|---|---|---|
+    its start marker and LF
+    | Replacement identity | Replacement Digest | Target identity | Target Digest | and LF
+    |---|---|---|---| and LF
+    zero or more exact replacement rows
+    its end marker and LF
 
-The fixed blocks contain no other line types. A declaration row begins in column
-one with a vertical-bar table row using the stated fields and ends with LF; it
-has no leading/trailing whitespace. No Markdown quoting, alternate table syntax,
-escape, comment, or prose is allowed inside a declaration block.
+An inherited/effective row is exactly this ASCII lexical template, including one
+ASCII space after every opening or interior vertical bar, one ASCII space before
+every closing or interior vertical bar, the Markdown backticks, and LF:
+
+    | `<identity>` | `veronica-adr-c14n-v2` | `sha256:<64-lowercase-hex>` |
+
+A replacement row is exactly this ASCII lexical template, with the same spacing,
+backticks, and LF:
+
+    | `<replacement-identity>` | `sha256:<64-lowercase-hex>` | `<target-identity>` | `sha256:<64-lowercase-hex>` |
+
+The fixed declaration blocks contain no other line type, leading/trailing
+whitespace, Markdown quoting, alternate table syntax, escape, comment, or
+prose. Their empty representation is precisely the marker, header, separator,
+and end-marker lines with no row.
+
+Every effective payload pair is exactly:
+
+    <!-- ADR-CANONICAL-START:<identity> --> and LF
+    payload bytes
+    <!-- ADR-CANONICAL-END:<same-identity> --> and LF
+
+The payload begins at column one with `## <identity>: ` followed by a nonempty
+title and LF, contains exactly one identity field line at column one in this
+form and ending in LF:
+
+    - Decision Revision identity: `<identity>`
+
+It ends with exactly one LF immediately before its end marker. The end marker is
+immediately followed by the next effective start marker, or is the final LF of
+the declaration/payload cluster. No payload marker, identity, or declaration
+row may be duplicated, omitted, reordered, substituted, or malformed.
 
 The three declaration blocks have these meanings:
 
@@ -233,10 +320,10 @@ The three declaration blocks have these meanings:
 
 Every inherited/effective row uses the identity grammar above, exact
 veronica-adr-c14n-v2, and one digest. Every replacement row uses four matching
-identity/Digest scalars. Its empty representation is the two header lines with
-no rows. All markers, headers, rows, payload pairs, and block order are fixed by
-the future verifier; malformed, duplicate, unknown, or omitted structure fails
-closed.
+identity/Digest scalars. All markers, headers, separators, rows, payload pairs,
+and block order are fixed by this protocol. The future verifier must only encode
+and enforce these exact bytes; it has no protocol-selection or grammar-design
+authority. A malformed, duplicate, unknown, or omitted structure fails closed.
 
 Replacement is never inferred. A replacement row is legal only when its target
 identity/Digest occurs exactly once in inherited_effective_adrs, its replacement
@@ -322,10 +409,12 @@ byte-for-byte as local r8 members. It must copy the local canonical payloads for
 ADR-BP00-001-R2 through ADR-BP00-007-R2 byte-for-byte into r8 DECISIONS.md; their
 new enclosing declarations are allowed only where this protocol requires them.
 The only new Decision Revision payload is proposed ADR-BP00-008-R1, which defines
-the generic snapshot protocol fixed by this B0 decision. The r8 README.md may
-define only the r8 metadata, selection, package, Digest, ADR, acceptance, and
-portability rules selected here. No B1 path may alter BP01-BP05 domain semantics,
-Kernel fact ownership, Contract/Application/Module, Gate/Evidence, or maturity.
+the generic snapshot protocol fixed by this B0 decision, including the generic
+downstream successor identity issuance and writer-activation rule. The r8
+README.md may define only the r8 metadata, selection, package, Digest, ADR,
+acceptance, and portability rules selected here. No B1 path may alter BP01-BP05
+domain semantics, Kernel fact ownership, Contract/Application/Module,
+Gate/Evidence, or maturity.
 
 There is no B1 ProjectControl path and no B1 fixture-directory path. The helper
 must construct its positive/negative fixtures only in transient temporary

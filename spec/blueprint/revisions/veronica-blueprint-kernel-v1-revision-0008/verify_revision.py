@@ -1,0 +1,692 @@
+#!/usr/bin/env python3
+"""Verify the explicitly selected r8 standalone successor snapshot without Git."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import os
+import re
+import shutil
+import stat
+import sys
+import tempfile
+from dataclasses import dataclass
+from pathlib import Path, PurePosixPath
+
+
+METADATA_VERSION = "veronica-blueprint-standalone-successor-metadata-v1"
+CANONICALIZATION = "veronica-blueprint-standalone-successor-c14n-v1"
+ADR_CANONICALIZATION = "veronica-adr-c14n-v2"
+ACCEPTANCE_CANONICALIZATION = "veronica-blueprint-acceptance-c14n-v1"
+REVISION_ID = "veronica-blueprint-kernel-v1-revision-0008"
+CANONICAL_PACKAGE_PATH = f"spec/blueprint/revisions/{REVISION_ID}"
+METADATA_START = "<!-- BLUEPRINT-METADATA-START -->\n"
+METADATA_END = "<!-- BLUEPRINT-METADATA-END -->\n"
+ADR_INHERITED_START = "<!-- ADR-INHERITED-EFFECTIVE-START -->\n"
+ADR_INHERITED_END = "<!-- ADR-INHERITED-EFFECTIVE-END -->\n"
+ADR_EFFECTIVE_START = "<!-- ADR-EFFECTIVE-START -->\n"
+ADR_EFFECTIVE_END = "<!-- ADR-EFFECTIVE-END -->\n"
+ADR_REPLACEMENTS_START = "<!-- ADR-REPLACEMENTS-START -->\n"
+ADR_REPLACEMENTS_END = "<!-- ADR-REPLACEMENTS-END -->\n"
+MEMBER_FILENAMES = (
+    "00_ARCHITECTURE_BASELINE.md",
+    "01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md",
+    "DECISIONS.md",
+    "README.md",
+)
+INHERITED_IDENTITIES = (
+    "ADR-BP00-001-R2",
+    "ADR-BP00-002-R2",
+    "ADR-BP00-003-R2",
+    "ADR-BP00-004-R2",
+    "ADR-BP00-005-R2",
+    "ADR-BP00-006-R2",
+    "ADR-BP00-007-R2",
+)
+ADR_IDENTITIES = INHERITED_IDENTITIES + ("ADR-BP00-008-R1",)
+TICK = chr(96)
+DIGEST_RE = re.compile(r"sha256:[0-9a-f]{64}\Z")
+IDENTITY_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,199}\Z")
+ADR_ROW_RE = re.compile(
+    r"\| "
+    + re.escape(TICK)
+    + r"([^"
+    + re.escape(TICK)
+    + r"]+)"
+    + re.escape(TICK)
+    + r" \| "
+    + re.escape(TICK)
+    + r"veronica-adr-c14n-v2"
+    + re.escape(TICK)
+    + r" \| "
+    + re.escape(TICK)
+    + r"(sha256:[0-9a-f]{64})"
+    + re.escape(TICK)
+    + r" \|\n\Z"
+)
+REPLACEMENT_ROW_RE = re.compile(
+    r"\| "
+    + re.escape(TICK)
+    + r"([^"
+    + re.escape(TICK)
+    + r"]+)"
+    + re.escape(TICK)
+    + r" \| "
+    + re.escape(TICK)
+    + r"(sha256:[0-9a-f]{64})"
+    + re.escape(TICK)
+    + r" \| "
+    + re.escape(TICK)
+    + r"([^"
+    + re.escape(TICK)
+    + r"]+)"
+    + re.escape(TICK)
+    + r" \| "
+    + re.escape(TICK)
+    + r"(sha256:[0-9a-f]{64})"
+    + re.escape(TICK)
+    + r" \|\n\Z"
+)
+ADR_MARKER_RE = re.compile(
+    r"<!-- ADR-CANONICAL-(START|END):([A-Za-z0-9][A-Za-z0-9._:-]{0,199}) -->\n\Z"
+)
+ACCEPTANCE_ADR_RE = re.compile(
+    r"adr_decision_revision: ([A-Za-z0-9][A-Za-z0-9._:-]{0,199}) "
+    r"(sha256:[0-9a-f]{64})\Z"
+)
+LIFECYCLE_FIELD_RE = re.compile(br"(?im)^(?:status|lifecycle_status|decision_status):")
+
+
+class VerificationError(Exception):
+    pass
+
+
+@dataclass(frozen=True)
+class Metadata:
+    revision_id: str
+    declared_digest: str
+    members: tuple[str, ...]
+    metadata_start: int
+    metadata_end: int
+
+
+@dataclass(frozen=True)
+class Adr:
+    identity: str
+    digest: str
+
+
+def fail(message: str) -> None:
+    raise VerificationError(message)
+
+
+def checked_bytes(path: Path, label: str) -> bytes:
+    try:
+        data = path.read_bytes()
+    except OSError as exc:
+        fail(f"{label}: cannot read {path}: {exc}")
+    if not data:
+        fail(f"{label}: empty input")
+    if data.startswith(b"\xef\xbb\xbf") or b"\r" in data:
+        fail(f"{label}: UTF-8 BOM and CR bytes are forbidden")
+    try:
+        data.decode("utf-8", errors="strict")
+    except UnicodeDecodeError as exc:
+        fail(f"{label}: invalid UTF-8: {exc}")
+    if not data.endswith(b"\n") or data.endswith(b"\n\n"):
+        fail(f"{label}: requires exactly one final LF")
+    return data
+
+
+def safe_relative_path(value: str, label: str) -> PurePosixPath:
+    path = PurePosixPath(value)
+    if (
+        not value
+        or "\\" in value
+        or "\x00" in value
+        or "//" in value
+        or path.is_absolute()
+        or str(path) != value
+        or any(part in ("", ".", "..") for part in path.parts)
+    ):
+        fail(f"{label}: invalid repository-relative path {value!r}")
+    return path
+
+
+def exact_path(root: Path, relative: str, label: str, final_is_dir: bool) -> Path:
+    parts = safe_relative_path(relative, label).parts
+    path = root
+    for index, part in enumerate(parts):
+        path = path / part
+        try:
+            mode = path.lstat().st_mode
+        except OSError as exc:
+            fail(f"{label}: cannot resolve {relative}: {exc}")
+        if stat.S_ISLNK(mode):
+            fail(f"{label}: symlink path component is forbidden")
+        if index == len(parts) - 1:
+            valid = stat.S_ISDIR(mode) if final_is_dir else stat.S_ISREG(mode)
+            if not valid:
+                fail(f"{label}: unexpected final file type")
+        elif not stat.S_ISDIR(mode):
+            fail(f"{label}: non-directory path component")
+    try:
+        resolved = path.resolve(strict=True)
+    except OSError as exc:
+        fail(f"{label}: cannot resolve {relative}: {exc}")
+    if os.path.commonpath((str(root), str(resolved))) != str(root):
+        fail(f"{label}: path escapes selected root")
+    return resolved
+
+
+def unique_region(data: bytes, start_text: str, end_text: str, label: str) -> tuple[int, int]:
+    start = start_text.encode("ascii")
+    end = end_text.encode("ascii")
+    if data.count(start) != 1 or data.count(end) != 1:
+        fail(f"{label}: markers must each occur exactly once")
+    start_at = data.index(start) + len(start)
+    end_at = data.index(end)
+    if start_at >= end_at:
+        fail(f"{label}: invalid marker order")
+    return start_at, end_at
+
+
+def parse_metadata(readme: bytes) -> Metadata:
+    start_at, end_at = unique_region(readme, METADATA_START, METADATA_END, "metadata")
+    block = readme[start_at:end_at]
+    if not block.startswith(b"\x60\x60\x60yaml\n") or not block.endswith(b"\x60\x60\x60\n"):
+        fail("metadata: expected exact YAML fence")
+    lines = block[len(b"\x60\x60\x60yaml\n") : -len(b"\x60\x60\x60\n")].decode().splitlines()
+    fixed = (
+        ("metadata_version", METADATA_VERSION),
+        ("revision_id", REVISION_ID),
+        ("canonicalization", CANONICALIZATION),
+        ("physical_representation", "standalone_snapshot"),
+        ("digest_algorithm", "sha-256"),
+        ("canonical_package_path", CANONICAL_PACKAGE_PATH),
+    )
+    if len(lines) != len(fixed) + 2 + len(MEMBER_FILENAMES):
+        fail("metadata: unexpected field count")
+    values: dict[str, str] = {}
+    for index, (key, expected) in enumerate(fixed):
+        prefix = f"{key}: "
+        if not lines[index].startswith(prefix):
+            fail(f"metadata: expected {key}")
+        value = lines[index][len(prefix) :]
+        if expected is not None and value != expected:
+            fail(f"metadata: expected {key}: {expected}")
+        values[key] = value
+    revision_id = values["revision_id"]
+    if not IDENTITY_RE.fullmatch(revision_id):
+        fail("metadata: invalid revision_id")
+    digest_line = lines[len(fixed)]
+    if not digest_line.startswith("declared_digest: "):
+        fail("metadata: expected declared_digest")
+    declared_digest = digest_line.removeprefix("declared_digest: ")
+    if not DIGEST_RE.fullmatch(declared_digest):
+        fail("metadata: invalid declared_digest")
+    member_header = len(fixed) + 1
+    if lines[member_header] != "canonical_members:":
+        fail("metadata: expected canonical_members")
+    declared_members = tuple(line.removeprefix("  - ") for line in lines[member_header + 1 :])
+    if any(not line.startswith("  - ") for line in lines[member_header + 1 :]):
+        fail("metadata: invalid canonical member declaration")
+    expected_members = tuple(f"{CANONICAL_PACKAGE_PATH}/{name}" for name in MEMBER_FILENAMES)
+    if declared_members != expected_members:
+        fail("metadata: canonical members differ from selected package boundary")
+    if len(set(declared_members)) != len(declared_members):
+        fail("metadata: duplicate canonical member")
+    for member in declared_members:
+        safe_relative_path(member, "metadata")
+    return Metadata(revision_id, declared_digest, declared_members, start_at, end_at)
+
+
+def canonical_readme(readme: bytes, metadata: Metadata) -> bytes:
+    region = readme[metadata.metadata_start : metadata.metadata_end]
+    declaration = f"declared_digest: {metadata.declared_digest}\n".encode("ascii")
+    if region.count(declaration) != 1:
+        fail("metadata: declared_digest must occur exactly once")
+    return readme[: metadata.metadata_start] + region.replace(
+        declaration, b"declared_digest: SELF_REFERENCE_EXCLUDED\n", 1
+    ) + readme[metadata.metadata_end :]
+
+
+def digest_adr(payload: bytes) -> str:
+    stream = (
+        ADR_CANONICALIZATION.encode("ascii")
+        + b"\0"
+        + str(len(payload)).encode("ascii")
+        + b"\0"
+        + payload
+    )
+    return "sha256:" + hashlib.sha256(stream).hexdigest()
+
+
+def parse_declaration_block(
+    lines: list[bytes],
+    index: int,
+    start: str,
+    end: str,
+    header: bytes,
+    separator: bytes,
+    row_re: re.Pattern[str],
+    label: str,
+) -> tuple[list[tuple[str, ...]], int]:
+    if index >= len(lines) or lines[index] != start.encode("ascii"):
+        fail(f"{label}: missing or misplaced start marker")
+    index += 1
+    if index + 1 >= len(lines) or lines[index] != header or lines[index + 1] != separator:
+        fail(f"{label}: invalid fixed table header")
+    index += 2
+    rows: list[tuple[str, ...]] = []
+    while index < len(lines) and lines[index] != end.encode("ascii"):
+        try:
+            decoded = lines[index].decode("ascii")
+        except UnicodeDecodeError:
+            fail(f"{label}: declaration row is not ASCII")
+        match = row_re.fullmatch(decoded)
+        if not match:
+            fail(f"{label}: invalid declaration row")
+        rows.append(match.groups())
+        index += 1
+    if index >= len(lines):
+        fail(f"{label}: missing end marker")
+    return rows, index + 1
+
+
+def parse_adrs(decisions: bytes) -> tuple[Adr, ...]:
+    lines = decisions.splitlines(keepends=True)
+    inherited, index = parse_declaration_block(
+        lines,
+        0,
+        ADR_INHERITED_START,
+        ADR_INHERITED_END,
+        b"| Decision Revision identity | Canonicalization | Declared Digest |\n",
+        b"|---|---|---|\n",
+        ADR_ROW_RE,
+        "inherited ADR declarations",
+    )
+    effective, index = parse_declaration_block(
+        lines,
+        index,
+        ADR_EFFECTIVE_START,
+        ADR_EFFECTIVE_END,
+        b"| Decision Revision identity | Canonicalization | Declared Digest |\n",
+        b"|---|---|---|\n",
+        ADR_ROW_RE,
+        "effective ADR declarations",
+    )
+    replacements, index = parse_declaration_block(
+        lines,
+        index,
+        ADR_REPLACEMENTS_START,
+        ADR_REPLACEMENTS_END,
+        b"| Replacement identity | Replacement Digest | Target identity | Target Digest |\n",
+        b"|---|---|---|---|\n",
+        REPLACEMENT_ROW_RE,
+        "ADR replacements",
+    )
+    if replacements:
+        fail("ADR replacements: r8 requires the exact empty representation")
+    if tuple(row[0] for row in inherited) != INHERITED_IDENTITIES:
+        fail("inherited ADR declarations: identities are missing, extra, duplicate, or reordered")
+    if tuple(row[0] for row in effective) != ADR_IDENTITIES:
+        fail("effective ADR declarations: identities are missing, extra, duplicate, or reordered")
+    if inherited != effective[: len(inherited)]:
+        fail("ADR declarations: inherited and unchanged effective entries differ")
+
+    payloads: dict[str, bytes] = {}
+    for identity in ADR_IDENTITIES:
+        start = f"<!-- ADR-CANONICAL-START:{identity} -->\n".encode("ascii")
+        end = f"<!-- ADR-CANONICAL-END:{identity} -->\n".encode("ascii")
+        if index >= len(lines) or lines[index] != start:
+            fail("ADR payloads: missing, duplicate, reordered, or malformed start marker")
+        index += 1
+        begin = index
+        while index < len(lines) and lines[index] != end:
+            if lines[index].startswith(b"<!-- ADR-CANONICAL-"):
+                fail("ADR payloads: nested or malformed marker")
+            index += 1
+        if index >= len(lines):
+            fail("ADR payloads: unmatched end marker")
+        payload = b"".join(lines[begin:index])
+        if not payload.startswith(b"## ") or not payload.endswith(b"\n") or payload.endswith(b"\n\n"):
+            fail("ADR payload: requires a heading and exactly one final LF")
+        identity_line = f"- Decision Revision identity: {TICK}{identity}{TICK}\n".encode("ascii")
+        if payload.count(identity_line) != 1:
+            fail("ADR payload: identity must occur exactly once")
+        if LIFECYCLE_FIELD_RE.search(payload):
+            fail("ADR payload: lifecycle status fields are forbidden")
+        payloads[identity] = payload
+        index += 1
+    if index != len(lines):
+        fail("ADR payloads: bytes occur after the final payload pair")
+
+    declared = {identity: digest for identity, digest in effective}
+    for identity, digest in inherited:
+        if declared[identity] != digest:
+            fail("ADR declarations: inherited Digest differs from effective Digest")
+    result: list[Adr] = []
+    for identity in ADR_IDENTITIES:
+        computed = digest_adr(payloads[identity])
+        if computed != declared[identity]:
+            fail(f"ADR {identity}: declared Digest does not match canonical payload")
+        result.append(Adr(identity, computed))
+    return tuple(result)
+
+
+def digest_blueprint(members: tuple[tuple[str, bytes], ...]) -> str:
+    stream = bytearray(CANONICALIZATION.encode("ascii") + b"\0")
+    for value in (METADATA_VERSION, CANONICALIZATION, REVISION_ID):
+        encoded = value.encode("ascii")
+        stream.extend(str(len(encoded)).encode("ascii") + b"\0" + encoded + b"\0")
+    stream.extend(str(len(members)).encode("ascii") + b"\0")
+    for relative, data in members:
+        key = relative.encode("utf-8")
+        stream.extend(str(len(key)).encode("ascii") + b"\0" + key + b"\0")
+        stream.extend(str(len(data)).encode("ascii") + b"\0" + data + b"\0")
+    return "sha256:" + hashlib.sha256(stream).hexdigest()
+
+
+def parse_record(record: bytes, revision_id: str, digest: str, adrs: tuple[Adr, ...]) -> tuple[str, str, str]:
+    lines = record[:-1].decode().split("\n")
+    if len(lines) != 7 + len(adrs):
+        fail("AcceptanceRecord: unexpected field count")
+    if (
+        lines[0] != "acceptance_record_version: veronica-blueprint-acceptance-v1"
+        or lines[2] != "decision: accepted"
+        or lines[4] != f"blueprint_revision_id: {revision_id}"
+        or lines[5] != f"blueprint_digest: {digest}"
+    ):
+        fail("AcceptanceRecord: fixed fields do not bind selected snapshot")
+    if not lines[1].startswith("acceptance_record_id: ") or not lines[3].startswith("authority_id: "):
+        fail("AcceptanceRecord: malformed identity fields")
+    record_id = lines[1].removeprefix("acceptance_record_id: ")
+    authority_id = lines[3].removeprefix("authority_id: ")
+    if not IDENTITY_RE.fullmatch(record_id) or not IDENTITY_RE.fullmatch(authority_id):
+        fail("AcceptanceRecord: invalid identity")
+    bindings: list[tuple[str, str]] = []
+    for line in lines[6 : 6 + len(adrs)]:
+        match = ACCEPTANCE_ADR_RE.fullmatch(line)
+        if not match:
+            fail("AcceptanceRecord: invalid ADR binding")
+        bindings.append(match.groups())
+    expected = [(adr.identity, adr.digest) for adr in adrs]
+    if bindings != expected:
+        fail("AcceptanceRecord: ADR bindings are missing, extra, duplicate, reordered, or mismatched")
+    declared_line = lines[6 + len(adrs)]
+    if not declared_line.startswith("declared_record_digest: "):
+        fail("AcceptanceRecord: missing declared record Digest")
+    declared_digest = declared_line.removeprefix("declared_record_digest: ")
+    if not DIGEST_RE.fullmatch(declared_digest):
+        fail("AcceptanceRecord: invalid declared record Digest")
+    declaration = f"declared_record_digest: {declared_digest}\n".encode("ascii")
+    if record.count(declaration) != 1:
+        fail("AcceptanceRecord: declared record Digest must occur exactly once")
+    canonical = record.replace(declaration, b"declared_record_digest: SELF_REFERENCE_EXCLUDED\n", 1)
+    stream = (
+        ACCEPTANCE_CANONICALIZATION.encode("ascii")
+        + b"\0"
+        + str(len(canonical)).encode("ascii")
+        + b"\0"
+        + canonical
+    )
+    computed = "sha256:" + hashlib.sha256(stream).hexdigest()
+    if computed != declared_digest:
+        fail("AcceptanceRecord: declared record Digest does not match canonical bytes")
+    return authority_id, record_id, computed
+
+
+def verify_candidate(args: argparse.Namespace) -> tuple[Metadata, tuple[Adr, ...], str]:
+    root = Path(args.root).resolve(strict=True)
+    if not root.is_dir():
+        fail("root: expected directory")
+    exact_path(root, CANONICAL_PACKAGE_PATH, "canonical package", True)
+    readme_relative = f"{CANONICAL_PACKAGE_PATH}/README.md"
+    readme = checked_bytes(exact_path(root, readme_relative, "README", False), "README")
+    if LIFECYCLE_FIELD_RE.search(readme):
+        fail("README: lifecycle status fields are forbidden")
+    metadata = parse_metadata(readme)
+    if args.expected_revision_id != metadata.revision_id:
+        fail("selected tuple: expected revision identity does not match metadata")
+    if args.expected_blueprint_digest != metadata.declared_digest:
+        fail("selected tuple: expected Blueprint Digest does not match metadata")
+
+    members: list[tuple[str, bytes]] = []
+    decisions: bytes | None = None
+    for member in metadata.members:
+        data = checked_bytes(exact_path(root, member, member, False), member)
+        if LIFECYCLE_FIELD_RE.search(data):
+            fail(f"{member}: lifecycle status fields are forbidden")
+        if member == readme_relative:
+            data = canonical_readme(data, metadata)
+        if member.endswith("/DECISIONS.md"):
+            decisions = checked_bytes(exact_path(root, member, "DECISIONS", False), "DECISIONS")
+        members.append((member, data))
+    if decisions is None:
+        fail("metadata: missing DECISIONS.md")
+    adrs = parse_adrs(decisions)
+    computed = digest_blueprint(tuple(members))
+    if computed != metadata.declared_digest:
+        fail("Blueprint: declared Digest does not match canonical members")
+    return metadata, adrs, computed
+
+
+def candidate_args(root: Path, digest: str) -> argparse.Namespace:
+    return argparse.Namespace(
+        root=str(root),
+        expected_revision_id=REVISION_ID,
+        expected_blueprint_digest=digest,
+        require_accepted=False,
+        trusted_authority_id=None,
+        trusted_record_id=None,
+        trusted_record_digest=None,
+        self_test=False,
+    )
+
+
+def expect_failure(action: object, label: str) -> None:
+    try:
+        action()
+    except VerificationError:
+        return
+    fail(f"self-test: {label} unexpectedly verified")
+
+
+def copy_export(source_root: Path, destination_root: Path) -> Path:
+    source = exact_path(source_root, CANONICAL_PACKAGE_PATH, "self-test source", True)
+    destination = destination_root.joinpath(*safe_relative_path(CANONICAL_PACKAGE_PATH, "self-test destination").parts)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(source, destination, symlinks=True)
+    if destination_root.joinpath(".git").exists():
+        fail("self-test: no-Git export unexpectedly contains Git data")
+    return destination
+
+
+def run_self_test(args: argparse.Namespace) -> None:
+    source_root = Path(args.root).resolve(strict=True)
+    metadata, _, digest = verify_candidate(args)
+    if digest != metadata.declared_digest:
+        fail("self-test: selected package Digest drifted")
+    with tempfile.TemporaryDirectory(prefix="veronica-r8-") as temporary:
+        temporary_root = Path(temporary)
+
+        good_root = temporary_root / "good-export"
+        copy_export(source_root, good_root)
+        verify_candidate(candidate_args(good_root, digest))
+
+        expect_failure(
+            lambda: verify_candidate(
+                argparse.Namespace(
+                    **{
+                        **vars(candidate_args(good_root, digest)),
+                        "expected_blueprint_digest": "sha256:" + "0" * 64,
+                    }
+                )
+            ),
+            "wrong selected Digest",
+        )
+        expect_failure(
+            lambda: verify_candidate(
+                argparse.Namespace(
+                    **{
+                        **vars(candidate_args(good_root, digest)),
+                        "expected_revision_id": "veronica-blueprint-kernel-v1-revision-0009",
+                    }
+                )
+            ),
+            "wrong selected identity",
+        )
+
+        malformed_root = temporary_root / "malformed-metadata"
+        malformed_package = copy_export(source_root, malformed_root)
+        malformed_readme = malformed_package / "README.md"
+        malformed_readme.write_bytes(
+            malformed_readme.read_bytes().replace(
+                METADATA_VERSION.encode("ascii"), b"unknown-metadata-v1", 1
+            )
+        )
+        expect_failure(lambda: verify_candidate(candidate_args(malformed_root, digest)), "unknown metadata protocol")
+
+        grammar_root = temporary_root / "grammar"
+        grammar_package = copy_export(source_root, grammar_root)
+        decisions = grammar_package / "DECISIONS.md"
+        decisions.write_bytes(
+            decisions.read_bytes().replace(
+                ADR_INHERITED_START.encode("ascii"), ADR_INHERITED_START.encode("ascii") + b"\n", 1
+            )
+        )
+        expect_failure(lambda: verify_candidate(candidate_args(grammar_root, digest)), "intervening ADR grammar byte")
+
+        missing_member_root = temporary_root / "missing-member"
+        missing_member_package = copy_export(source_root, missing_member_root)
+        (missing_member_package / "00_ARCHITECTURE_BASELINE.md").unlink()
+        expect_failure(lambda: verify_candidate(candidate_args(missing_member_root, digest)), "missing canonical member")
+
+        reordered_root = temporary_root / "reordered-members"
+        reordered_package = copy_export(source_root, reordered_root)
+        readme = reordered_package / "README.md"
+        data = readme.read_bytes()
+        first = f"  - {CANONICAL_PACKAGE_PATH}/00_ARCHITECTURE_BASELINE.md\n".encode("ascii")
+        second = f"  - {CANONICAL_PACKAGE_PATH}/01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md\n".encode("ascii")
+        readme.write_bytes(data.replace(first + second, second + first, 1))
+        expect_failure(lambda: verify_candidate(candidate_args(reordered_root, digest)), "reordered canonical members")
+
+        changed_adr_root = temporary_root / "changed-adr"
+        changed_adr_package = copy_export(source_root, changed_adr_root)
+        decisions = changed_adr_package / "DECISIONS.md"
+        decisions.write_bytes(
+            decisions.read_bytes().replace(
+                b"Generic standalone successor snapshot protocol",
+                b"Generic standalone successor snapshot boundary",
+                1,
+            )
+        )
+        expect_failure(lambda: verify_candidate(candidate_args(changed_adr_root, digest)), "changed ADR payload")
+
+        symlink_root = temporary_root / "symlink-member"
+        symlink_package = copy_export(source_root, symlink_root)
+        baseline = symlink_package / "00_ARCHITECTURE_BASELINE.md"
+        baseline.unlink()
+        baseline.symlink_to("README.md")
+        expect_failure(lambda: verify_candidate(candidate_args(symlink_root, digest)), "symlinked canonical member")
+
+        replacement_root = temporary_root / "replacement"
+        replacement_package = copy_export(source_root, replacement_root)
+        decisions = replacement_package / "DECISIONS.md"
+        replacement = (
+            b"| `ADR-BP00-008-R1` | `sha256:532f2c0cc1fe0f073af7838748b11a851829cbf2b1a06c7cc0d134d20979163d` | "
+            b"`ADR-BP00-007-R2` | `sha256:d57ba0e2047a7e52c42563971815a69ed44410efb24cccb39b5f3083cd61e3df` |\n"
+        )
+        decisions.write_bytes(
+            decisions.read_bytes().replace(
+                ADR_REPLACEMENTS_END.encode("ascii"), replacement + ADR_REPLACEMENTS_END.encode("ascii"), 1
+            )
+        )
+        expect_failure(lambda: verify_candidate(candidate_args(replacement_root, digest)), "nonempty r8 replacement set")
+
+        relocated_root = temporary_root / "relocated"
+        relocated_package = copy_export(source_root, relocated_root)
+        moved = relocated_root / "moved-package"
+        shutil.move(str(relocated_package), moved)
+        expect_failure(lambda: verify_candidate(candidate_args(relocated_root, digest)), "relocated canonical package")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description="Verify the explicit r8 standalone successor snapshot without Git or discovery."
+    )
+    parser.add_argument("--root", required=True)
+    parser.add_argument("--expected-revision-id", required=True)
+    parser.add_argument("--expected-blueprint-digest", required=True)
+    parser.add_argument("--require-accepted", action="store_true")
+    parser.add_argument("--trusted-authority-id")
+    parser.add_argument("--trusted-record-id")
+    parser.add_argument("--trusted-record-digest")
+    parser.add_argument("--self-test", action="store_true")
+    args = parser.parse_args()
+
+    try:
+        if not IDENTITY_RE.fullmatch(args.expected_revision_id):
+            fail("selected tuple: invalid expected revision identity")
+        if args.expected_revision_id != REVISION_ID:
+            fail("selected tuple: this verifier only resolves its exact revision identity")
+        if not DIGEST_RE.fullmatch(args.expected_blueprint_digest):
+            fail("selected tuple: invalid expected Blueprint Digest")
+        trusted = (args.trusted_authority_id, args.trusted_record_id, args.trusted_record_digest)
+        if args.require_accepted:
+            if any(value is None for value in trusted):
+                fail("accepted-consumption: complete external trusted tuple is required")
+            if (
+                not IDENTITY_RE.fullmatch(args.trusted_authority_id)
+                or not IDENTITY_RE.fullmatch(args.trusted_record_id)
+                or not DIGEST_RE.fullmatch(args.trusted_record_digest)
+            ):
+                fail("accepted-consumption: malformed external trusted tuple")
+        elif any(value is not None for value in trusted):
+            fail("trusted tuple arguments require --require-accepted")
+
+        if args.self_test:
+            if args.require_accepted:
+                fail("self-test verifies candidate integrity only")
+            run_self_test(args)
+            print("SelfTest verified; transient no-Git fixtures only")
+            return 0
+
+        metadata, adrs, digest = verify_candidate(args)
+        if not args.require_accepted:
+            print("CandidateIntegrity verified; no acceptance claimed")
+            print(f"BlueprintRevision: {metadata.revision_id}")
+            print(f"BlueprintDigest: {digest}")
+            print("ADR bindings:")
+            for adr in adrs:
+                print(f"  {adr.identity} {adr.digest}")
+            return 0
+
+        root = Path(args.root).resolve(strict=True)
+        record = checked_bytes(
+            exact_path(root, f"{CANONICAL_PACKAGE_PATH}/ACCEPTANCE_RECORD", "AcceptanceRecord", False),
+            "AcceptanceRecord",
+        )
+        authority_id, record_id, record_digest = parse_record(
+            record, metadata.revision_id, digest, adrs
+        )
+        if (
+            authority_id != args.trusted_authority_id
+            or record_id != args.trusted_record_id
+            or record_digest != args.trusted_record_digest
+        ):
+            fail("accepted-consumption: record does not match external trusted tuple")
+        print("AcceptedConsumption verified")
+        print(f"BlueprintRevision: {metadata.revision_id}")
+        print(f"BlueprintDigest: {digest}")
+        print(f"AcceptanceRecord: {record_id} {record_digest}")
+        return 0
+    except (VerificationError, OSError) as exc:
+        print(f"verification failed: {exc}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -3,13 +3,14 @@
 > 最后更新：2026-08-19
 
 Veronica 仍处于 Blueprint architecture design。BP00、BP00R1、BP00R2 与 BP00R3 已
-`accepted`；BP01 为 `blocked`；BP02-BP05 为 `planned`。r5 recursive Candidate 与 r6
+`accepted`；BP00R4 为 `in_progress`；BP01 为 `blocked`；BP02-BP05 为 `planned`。r5 recursive Candidate 与 r6
 standalone snapshot Candidate 均保持 unaccepted immutable history，不得进入 acceptance。
 BP00R3 已以 r7 standalone snapshot 完成 B1、owner D1 package-external trusted tuple
 issuance、D2 revision-scoped AcceptanceRecord、D3 exact-candidate independent `0 blocker /
 0 major / 0 minor` review 与 D4 Repository closeout。r7 是当前 selected accepted
-Blueprint input。尚未写入 BP01 canonical content 或 implementation；旧 execution baseline
-不再提供继续 writer 权限。
+Blueprint input。BP00R4 只计划补足 future standalone successor snapshot 的发行和验证
+authority；尚未写入 BP01 canonical content 或 implementation，旧 execution baseline 不再提供
+继续 writer 权限。
 
 ## 当前切片
 
@@ -19,7 +20,8 @@ Blueprint input。尚未写入 BP01 canonical content 或 implementation；旧 e
 | BP00R1 | `accepted` | historical packaging/evolution revision，不是当前 downstream input。 |
 | BP00R2 | `accepted` | 历史 accepted Blueprint revision；保留其 revision-scoped record 与 owner-issued external tuple。 |
 | BP00R3 | `accepted` | r7 的 B1、D1、D2、D3 与 D4 已闭合；当前 selected accepted Blueprint input 为 r7。 |
-| BP01 | `blocked` | 等待独立的 post-BP00R3 reconciliation、review、readiness transition、dispatch 与新 baseline chain。 |
+| BP00R4 | `in_progress` | P0 plan-only candidate 正在建立 successor standalone snapshot 的 BP00-owned issuance、canonicalization 与 verification authority；B0 和任何 Blueprint 写入仍未授权。 |
+| BP01 | `blocked` | 等待 BP00R4 accepted，以及独立的 post-BP00R4 reconciliation、review、readiness transition、dispatch 与新 baseline chain。 |
 | BP02-BP05 | `planned` | 等待各自声明的 accepted upstream Blueprint input。 |
 
 ## 当前 accepted upstream input
@@ -48,5 +50,10 @@ downstream input，也不是 r7 的 base、dependency、effective member、ADR�
   的 independent `0/0/0` readiness review、owner-authorized `blocked -> ready`、separate
   dispatch、`ready -> in_progress` 与新的 clean/no-lock/no-drift writer baseline。旧
   readiness reviews、dispatch 和 baseline 均不授权 recovery、writer 或 canonical content。
+- r7 的 standalone snapshot 只为其 exact revision identity 固定 package path、four-member
+  canonical list 与 `veronica-blueprint-snapshot-c14n-v1`。它没有授权 BP01 推导或扩展
+  future successor 的 package path、canonical-member set、metadata 或 canonicalization。
+  BP00R4 必须先以新的 BP00-owned authority 闭合该缺口；其 plan-only 阶段不发行 future
+  BlueprintRevision、Decision Revision、metadata 或 canonicalization identity。
 - Contract、Application、Module、TF00、Gate/Evidence、Kernel Freeze、Evaluation 和
   所有后继 maturity conclusion 均未开始。

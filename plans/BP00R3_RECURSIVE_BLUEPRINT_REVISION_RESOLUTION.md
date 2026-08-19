@@ -2,11 +2,11 @@
 
 ## 状态与阶段
 
-`in_progress`。
+`accepted`。
 
-这是 Repository ProjectControl 重规划与 acceptance closeout preparation。r5 recursive
+BP00R3 已以 r7 repository-shaped standalone snapshot 完成 Repository closeout。r5 recursive
 Candidate 与 r6 standalone snapshot Candidate 均保持 immutable historical Candidate bytes：
-不构成当前 authority，不得进入 D1、D2、D3、D4、acceptance 或 BP01 recovery。
+不构成当前 authority，不得进入 acceptance 或 BP01 recovery。
 
 本重规划不撤销 BP01 已完成的 readiness 或 dispatch 历史。BP01 的停止条件仍然
 成立：尚未写入任何 BP01 canonical content，旧 execution baseline 不再提供继续
@@ -15,10 +15,10 @@ writer 权限。
 r6 B1 Candidate 已被 independent read-only review；其 verdict 为 `0 blocker / 1 major /
 0 minor`。Major 是 selected package locator、canonical repository-relative member key 与
 physical member resolution 没有唯一协议。该 review gate 不满足，r6 不得被修正、amend、
-rebind、接受或进入 D1-D4。r7 replan candidate 已独立 review 为 `0/0/0`，其五路径 B1
-Candidate 也已独立 review 为 `0/0/0`；owner D1 package-external trusted tuple issuance、
-D2 revision-scoped AcceptanceRecord candidate 和 D3 对 exact D2 candidate 的 independent
-`0/0/0` review 均已完成。它们不替代下述 D0R1 review 或 D4 owner authorization。
+rebind、接受或成为 r7 input。r7 replan candidate、五路径 B1 Candidate、D3 exact D2 candidate
+与 D0R1 closeout envelope 均已分别取得 independent `0 blocker / 0 major / 0 minor` review；
+owner D1 package-external trusted tuple issuance、D2 revision-scoped AcceptanceRecord 与 D4
+Repository closeout 也已完成。
 
 ## 问题与目标
 
@@ -34,19 +34,14 @@ snapshot 的 resolution、canonical Digest、verifier 或 acceptance input。
 
 ## Scope
 
-本重规划只允许修改：
-
-1. `STATUS.md`
-2. `plans/README.md`
-3. 本计划
-
-本次 D0R1 plan-only 修订只锁定 D4 execution envelope；不得创建或修改 Blueprint
-canonical bytes、protocol artifact、verifier、fixture、AcceptanceRecord 或 trusted tuple。
+历史 r7 replan、D0R1 与 D4 均已在各自的 exact path boundary 内完成。D4 只同步既定
+Repository lifecycle/navigation facts，没有创建或修改 Blueprint canonical bytes、protocol
+artifact、verifier、fixture、AcceptanceRecord 或 trusted tuple。
 
 ## r7 snapshot binding
 
-以下 r7 target 已作为 B1 Candidate materialize；其 canonical content 继续
-lifecycle-neutral，D1-D4 的 lifecycle authority 仍独立于 Blueprint bytes：
+以下 r7 binding 已被接受为当前 selected revision；其 canonical content 继续
+lifecycle-neutral，lifecycle authority 仍独立于 Blueprint bytes：
 
 | 角色 | r7 binding |
 |---|---|
@@ -57,16 +52,17 @@ lifecycle-neutral，D1-D4 的 lifecycle authority 仍独立于 Blueprint bytes�
 | Snapshot Decision Revision | `ADR-BP00-007-R2` |
 | Canonical package path | `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0007/` |
 
-r7 snapshot 是新的 selected revision，不替换任何 earlier package 的 bytes。r6
+r7 snapshot 是当前 selected revision，不替换任何 earlier package 的 bytes。r6
 与 ADR-BP00-007-R1 保持 immutable historical Candidate content，不能成为 r7 的 base、
 dependency、effective ADR、Digest、verifier、record 或 tuple input。r7 的 complete
-effective ADR set 必须有序包含 ADR-BP00-001-R2 至 ADR-BP00-006-R2，随后为
-ADR-BP00-007-R2；R2 payload 必须明确 R1 只保留 historical, non-binding context。
+effective ADR set 有序包含 ADR-BP00-001-R2 至 ADR-BP00-006-R2，随后为
+ADR-BP00-007-R2；该 complete ordered binding 已验证，R2 payload 明确 R1 只保留
+historical, non-binding context。
 
-### B1 已锁定 writable path set
+### B1 completed writable path set
 
 r7 replan candidate 经 freeze 与 independent review 达到 `0 blocker / 0 major / 0 minor`，
-owner 随后单独授权的 B1 已只创建以下五条路径：
+owner 随后单独授权的 B1 只创建了以下五条路径：
 
 1. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0007/00_ARCHITECTURE_BASELINE.md`
 2. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0007/01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md`
@@ -115,7 +111,8 @@ tuple。ProjectControl status/navigation 不得复制历史 Blueprint/ADR Digest
 ### Verifier 与 fixture boundary
 
 r7 verifier 只检查 selected snapshot 的 declared member set、canonical bytes、
-Digest、decision declarations，以及可选的 later r7 AcceptanceRecord/trusted tuple。它不
+Digest、decision declarations，以及在 strict accepted-consumption mode 下的 r7
+AcceptanceRecord/trusted tuple。它不
 消费 r2-r6 的 package bytes、record、tuple 或 Digest。
 
 其 positive/negative fixture contract 仅覆盖 deterministic selected-snapshot verification
@@ -135,24 +132,22 @@ r7 snapshot、作为 r7 acceptance input，或通过 amend、rebind 或 identity
 r7 B1 Candidate 形成时没有 AcceptanceRecord，且 B1 没有自行发行 trusted tuple、宣告
 accepted，或把 Git history、review、Digest match 或 ProjectControl state 解释为 lifecycle
 authority。owner 随后独立完成 D1；D2 只 materialize exact owner-bound record，D3 只 review
-exact D2 candidate。任何 Repository closeout 仍须经过本 D0R1 candidate 的 independent
-review，并由 owner 单独授权 D4。
+exact D2 candidate。D0R1 的 independent review 通过后，owner 单独授权 D4 同步 Repository
+closeout。AcceptanceRecord 与 package-external trusted tuple 继续独立承担 lifecycle
+authority；D3 review、Git provenance、ProjectControl state 与 verifier output 不承担它。
 
 ## Review 与阶段边界
 
-历史 r7 replan review gate 已满足并已单独授权 B1；B1/D1/D2/D3 的独立阶段也已分别
-闭合。D0R1 形成后仍必须 freeze 为新的 immutable Repository candidate。未参与 D0R1
-写入的 independent reviewer 只能审查该 exact D0R1 candidate，不得审查 mutable worktree
-或一般 state；只有 `0 blocker / 0 major / 0 minor` 才满足 D0R1 review gate。非零 verdict
-一律 fail closed，任何历史 review 均不替代本次 review。即使 D0R1 review 通过，D4 仍需
-owner 单独明确授权；D0R1 review、Repository commit 或 Digest match 不自行授权 D4、E、BP01
-reconciliation、BP01 `ready`、new dispatch 或 writer baseline。
+r7 replan、B1、D3 与 D0R1 的各自 independent review gate 均已在其 exact immutable
+candidate 上达到 `0 blocker / 0 major / 0 minor`；任何 review 都不审查 mutable worktree
+或一般 state。D0R1 review 不自行授权 D4、E、BP01 reconciliation、BP01 `ready`、new
+dispatch 或 writer baseline；D4 是 owner 随后单独授权的 Repository closeout。
 
 ## D0R1 与 D4 closeout boundary
 
-D0R1 只修订 `STATUS.md`、`plans/README.md` 与本计划，以建立以下 D4 边界；它不执行
-D4。D4 只能在 D0R1 exact-candidate independent review 达到 `0 blocker / 0 major / 0 minor`
-后，由 owner 另行授权，并且只能修改以下七条路径：
+D0R1 只修订 `STATUS.md`、`plans/README.md` 与本计划，建立了以下 D4 boundary。D0R1
+exact-candidate independent review 达到 `0 blocker / 0 major / 0 minor` 后，owner 单独授权
+D4；D4 只修改了以下七条路径：
 
 1. `STATUS.md`
 2. `plans/README.md`
@@ -170,11 +165,12 @@ AcceptanceRecord 与 external tuple 独立承担 lifecycle authority；D4 的 Re
 Git provenance、status 或 navigation text 不构成 lifecycle authority。D4 不得重复完整
 ADR Digest set；只可说明 r7 complete ordered effective ADR bindings 已验证。
 
-D4 不得修改 `spec/blueprint/**`、r7 AcceptanceRecord、r7 canonical members、r7 verifier、
+D4 没有修改 `spec/blueprint/**`、r7 AcceptanceRecord、r7 canonical members、r7 verifier、
 r2-r6、BP01 plan、BP02-BP05 plans、Contract、Application、Module、TF00、Gate/Evidence 或
-任何 implementation path。它不执行 E、不将 BP01 变为 `ready`、不 dispatch BP01、不锁定
-execution baseline、不开始 BP01 implementation，也不形成 Contract、Application、Module、
-TF00、Gate/Evidence、Kernel Freeze、Evaluation 或任何后继 maturity conclusion。
+任何 implementation path。它没有执行 E、没有将 BP01 变为 `ready`、没有 dispatch BP01、
+没有锁定 execution baseline、没有开始 BP01 implementation，也没有形成 Contract、
+Application、Module、TF00、Gate/Evidence、Kernel Freeze、Evaluation 或任何后继 maturity
+conclusion。
 
 ## Ownership 与 recovery
 
@@ -202,22 +198,19 @@ readiness，且 writer 不得 self-review。
 - 根 `AGENTS.md`、`STATUS.md`、[计划索引](README.md)、本计划、BP01 plan 和
   `spec/blueprint/AGENTS.md`。
 - accepted revision-0004 package 与 r7 package 均作为 protected existing Repository
-  content。D0R1 不修改 `spec/blueprint/**`；它须保护性验证 r4 与 r7 strict
-  accepted-consumption，且 r4 不是 r7 composition、verifier、Digest、ADR、AcceptanceRecord
-  或 trust input。
+  content。D0R1/D4 未修改 `spec/blueprint/**`；r4 与 r7 strict accepted-consumption 均已
+  保护性验证，且 r4 不是 r7 composition、verifier、Digest、ADR、AcceptanceRecord 或 trust
+  input。
 - revision-0002、revision-0003、revision-0005 与 revision-0006 均保持 immutable
   historical revisions，不是 r7 inputs。
 
 ## 验证、停止条件与 rollback
 
-本 D0R1 修订须验证 branch/worktree/index/untracked、single worktree、无 Git lock、无
-second writer、精确三路径 scope、Markdown relative links、`git diff --check`、r7 strict
-accepted-consumption 与 r4 strict accepted-consumption regression；确认 `spec/blueprint/**`、
-BP01 canonical content、BP02-BP05 plans 和其他保护面未变。
-
-若三路径 scope 漂移；writer 试图修改 r5/r6 Candidate、r7、任何 accepted revision 或
-unlisted path；r4/r7 strict accepted-consumption、tuple、record、r7 D3 verdict 或 protected
-inputs 漂移；或 BP01/BP02-BP05 被提前推进，必须立即停止。
+各阶段均验证 branch/worktree/index/untracked、single worktree、无 Git lock、无 second
+writer、其 exact path scope、Markdown relative links、`git diff --check`、r7 strict
+accepted-consumption 与 r4 strict accepted-consumption regression；`spec/blueprint/**`、BP01
+canonical content、BP02-BP05 plans 与其他保护面保持未变。后续若需修正本 accepted
+ProjectControl record，必须索引新的显式 plan，不重写 history 或修改 accepted packages。
 
 提交前可丢弃本 plan-only 变更；提交后只能通过新的显式 plan revision 修正，不重写
 history 或修改 accepted packages。

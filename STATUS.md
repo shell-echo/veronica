@@ -20,7 +20,7 @@ authority；尚未写入 BP01 canonical content 或 implementation，旧 executi
 | BP00R1 | `accepted` | historical packaging/evolution revision，不是当前 downstream input。 |
 | BP00R2 | `accepted` | 历史 accepted Blueprint revision；保留其 revision-scoped record 与 owner-issued external tuple。 |
 | BP00R3 | `accepted` | r7 的 B1、D1、D2、D3 与 D4 已闭合；当前 selected accepted Blueprint input 为 r7。 |
-| BP00R4 | `in_progress` | P0 plan-only candidate 正在建立 successor standalone snapshot 的 BP00-owned issuance、canonicalization 与 verification authority；B0 和任何 Blueprint 写入仍未授权。 |
+| BP00R4 | `in_progress` | B0 architecture-decision candidate 已锁定 future generic standalone successor 的 non-authoritative r8 target、protocol、ADR replacement、five-path B1 boundary 与 lifecycle boundary；等待对 exact candidate 的独立只读 review，B1 和任何 Blueprint 写入仍未授权。 |
 | BP01 | `blocked` | 等待 BP00R4 accepted，以及独立的 post-BP00R4 reconciliation、review、readiness transition、dispatch 与新 baseline chain。 |
 | BP02-BP05 | `planned` | 等待各自声明的 accepted upstream Blueprint input。 |
 
@@ -51,9 +51,12 @@ downstream input，也不是 r7 的 base、dependency、effective member、ADR�
   dispatch、`ready -> in_progress` 与新的 clean/no-lock/no-drift writer baseline。旧
   readiness reviews、dispatch 和 baseline 均不授权 recovery、writer 或 canonical content。
 - r7 的 standalone snapshot 只为其 exact revision identity 固定 package path、four-member
-  canonical list 与 `veronica-blueprint-snapshot-c14n-v1`。它没有授权 BP01 推导或扩展
-  future successor 的 package path、canonical-member set、metadata 或 canonicalization。
-  BP00R4 必须先以新的 BP00-owned authority 闭合该缺口；其 plan-only 阶段不发行 future
-  BlueprintRevision、Decision Revision、metadata 或 canonicalization identity。
+  canonical list 与 `veronica-blueprint-snapshot-c14n-v1`。BP00R4 B0 因而只提出
+  `veronica-blueprint-kernel-v1-revision-0008`、`ADR-BP00-008-R1`、
+  `veronica-blueprint-standalone-successor-metadata-v1` 与
+  `veronica-blueprint-standalone-successor-c14n-v1` 作为 non-authoritative,
+  not-issued, not-accepted, not-current targets。只有 independent B0 review `0/0/0` 后的
+  单独 owner B1 authorization 才能精确发行它们并启用 B1 five-path allowlist；任何 identity
+  或 path 差异都必须返回新的 ProjectControl candidate/review。
 - Contract、Application、Module、TF00、Gate/Evidence、Kernel Freeze、Evaluation 和
   所有后继 maturity conclusion 均未开始。

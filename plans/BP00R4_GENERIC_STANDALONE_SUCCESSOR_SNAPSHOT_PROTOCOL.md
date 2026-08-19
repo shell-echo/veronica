@@ -1,158 +1,414 @@
-# BP00R4 通用独立后继快照协议
+# BP00R4 Generic Standalone Successor Snapshot Protocol
 
-## 状态与阶段
+## Status and scope
 
-`in_progress`。BP00R4 是 BP00-owned ProjectControl slice，目标是在任何下游 Blueprint
-writer 选择 future standalone successor package/member boundary 之前，准备一个有限、可
-独立审查的 architecture-decision envelope。本文件本身只是 P0 plan-only candidate：它不
-授权 B0 architecture execution、B1 canonical writing、revision/ADR/protocol identity
-issuance、AcceptanceRecord、trusted tuple 或 BP01 recovery。
+in_progress. BP00R4 is a BP00-owned ProjectControl slice. Its B0
+architecture-decision candidate defines a generic standalone successor-snapshot
+protocol and an exact future B1 proposal. It is not Blueprint authority. It does
+not create canonical Blueprint bytes, an AcceptanceRecord, a trusted tuple, a
+verifier, fixtures, or a lifecycle conclusion.
 
-BP00、BP00R1、BP00R2 与 BP00R3 保持 `accepted`。r7 是 current selected accepted
-Blueprint input；r5/r6 是 immutable unaccepted historical Candidates。BP01 保持
-`blocked`，BP02-BP05 保持 `planned`。
+The active B0 writer may modify only STATUS.md, plans/README.md, and this plan.
+All other Repository paths are read-only. In particular, B0 cannot write
+spec/blueprint/**, the BP01 plan, README/docs, or BP02-BP05.
 
-## 背景与问题
+BP00, BP00R1, BP00R2, and BP00R3 remain accepted. r7 is the current selected
+accepted Blueprint input. r5 and r6 remain immutable, unaccepted historical
+Candidates. BP01 remains blocked; BP02-BP05 remain planned.
 
-r7 以 repository-shaped `standalone_snapshot` 消除了 r4 `base_plus_delta` 的 recursive
-resolution input。它的 accepted authority 只绑定
-`veronica-blueprint-kernel-v1-revision-0007`：固定 package path、固定 four-member
-canonical list、r7 metadata 与 `veronica-blueprint-snapshot-c14n-v1` physical resolution。
-该 authority 没有定义一个 future successor 如何拥有不同的 revision identity、package path、
-canonical-member list、metadata/canonicalization version 或 verifier mapping。
+This B0 candidate must be frozen and reviewed as one exact immutable Repository
+candidate by a reviewer who did not write it. Until that review reaches 0 blocker
+/ 0 major / 0 minor, B1 is not authorized. A review verdict, this plan, or its
+Repository provenance does not issue an identity or make Blueprint content
+accepted.
 
-BP01 因而不能把 r7 的 exact package boundary 推断为自己可以创建 future `02_...` member
-或其他 successor topology 的授权。这个缺口属于 BP00 revision packaging authority，不是
-BP01 reconciliation 或 writer 可以修补的事项。
+## B0 target proposals and identity boundary
 
-## Scope
+The one concrete B1 target proposal selected by B0 is:
 
-B0 在单独 owner authorization 后只能准备并锁定下列 BP00 architecture decisions；本 P0
-不决定其具体答案：
+| Role | Exact proposed identity | Status |
+|---|---|---|
+| BlueprintRevision | veronica-blueprint-kernel-v1-revision-0008 | non-authoritative, not-issued, not-accepted, not-current |
+| BP00 Decision Revision | ADR-BP00-008-R1 | non-authoritative, not-issued, not-accepted, not-current |
+| metadata protocol | veronica-blueprint-standalone-successor-metadata-v1 | non-authoritative, not-issued |
+| canonicalization protocol | veronica-blueprint-standalone-successor-c14n-v1 | non-authoritative, not-issued |
 
-1. future successor BlueprintRevision 的 authority-issued opaque identity issuance rule，
-   candidate boundary 与 immutable identity binding；不得预分配、重用或以数字连续性推导
-   identity。
-2. standalone successor package 的 exact selected-tuple, package-path, canonical-member-key
-   与 physical-resolution model，以及是否和如何保持 repository-shaped portable export。
-3. future canonical member list 是否可以 revision-specific、其 ordering/member-count/Digest
-   inclusion rule，以及 downstream slice 可以提出 member purpose、但不能自行改变 packaging
-   protocol的 boundary。
-4. metadata schema、canonicalization identity、Digest framing、compatibility and versioning
-   rule；不得悄悄扩展 r7-specific
-   `veronica-blueprint-snapshot-metadata-v1` 或
-   `veronica-blueprint-snapshot-c14n-v1`。
-5. explicit revision selection、no-Git/no-discovery/no-base/no-historical-authority input、
-   portability/export 与 rollback semantics。
-6. complete ordered effective ADR declaration and binding model：future Decision Revisions
-   必须有 independent immutable identity，且 effective set 不得通过 family/name, numeric
-   suffix, `latest`/`current`, directory order 或 Git 推断。
-7. AcceptanceRecord 与 package-external trusted tuple 对 exact successor identity, Digest
-   及 final complete ordered effective ADR set 的 revision-scoped interaction；integrity,
-   review, Git and ProjectControl 不得替代 lifecycle/trust authority。
-8. noncanonical verifier boundary、positive/negative fixture contract，以及 B1 exact
-   writable path set 的 locking rule。
+These are future B1 issuance targets, not currently issued BlueprintRevision,
+Decision Revision, or protocol identities. They must not be described as an
+accepted/current revision or as an authority derived from this plan.
 
-B0 必须先判断上述规则应是受限的 successor protocol，还是可被 future BP01-BP05 slices
-消费的 general protocol；P0 不预先假设其适用范围，也不使任何 downstream slice 获得
-canonical writing authority。
+Only a later explicit repository-owner B1 authorization may issue these exact
+identities and activate the exact B1 paths below. That authorization must state
+that every proposed identity equals its issued identity and that the reviewed B1
+path set equals its writable allowlist. Any identity, protocol, member, or path
+difference fails closed and requires a new ProjectControl candidate and
+independent review. The B1 writer has no authority to substitute an identity,
+renumber a revision, add/remove a path, or reinterpret a proposal as issuance.
 
-## B0、review 与 B1 boundary
+Once B1 authorization has issued an identity, its canonical bytes, metadata,
+member declaration, metadata protocol, canonicalization protocol, and declared
+Digest bind one immutable BlueprintRevision. Any canonical change requires a
+distinct BlueprintRevision; a changed ADR payload requires a distinct Decision
+Revision. An identity is never rebound. An unaccepted or rejected Candidate is
+immutable historical content, not a pre-issuance rebinding exception. Revision
+numbers, latest, and current never provide selection or lifecycle authority.
 
-- 在 P0 independent review 通过且 owner 单独授权前，B0 不得开始。获得该授权后，B0 只能
-  修改 `STATUS.md`、`plans/README.md` 和本计划；不得修改 BP01 plan、任何其他
-  ProjectControl path 或 `spec/blueprint/**`。
-- B0 只创建 architecture-decision preparation and resolution candidate。它不创建 canonical
-  Blueprint bytes、AcceptanceRecord、trusted tuple、verifier 或 fixture files，也不宣告
-  accepted。
-- B0 完成后必须冻结新的 immutable Repository candidate。未参与 B0 writer 的 independent
-  reviewer 只能对该 exact candidate 做 read-only architecture review；mutable worktree 或
-  general B0 state 不能替代 review target。只有 `0 blocker / 0 major / 0 minor` 才能通过，
-  否则 fail closed。
-- 只有 B0 candidate review 为 `0/0/0` 后，repository owner 才能另行明确授权 B1。B1 的
-  exact writable path set 必须由 B0 locked decision 给出，future B1 writer 不得自行决定。
-  本计划不预授权 B1。
+## Generic protocol applicability and selection
 
-## BP01 recovery dependency
+veronica-blueprint-standalone-successor-metadata-v1 together with
+veronica-blueprint-standalone-successor-c14n-v1 is an opt-in,
+revision-agnostic protocol for a future BlueprintRevision that explicitly
+declares both exact identities. It applies only to that selected revision
+package. A consumer supplies exactly:
 
-BP01 继续 `blocked`。只有 BP00R4 accepted 后，才允许产生新的 BP01 reconciliation
-candidate。其恢复顺序固定为：
+    (revision_id, expected_blueprint_digest, export_root)
 
-```text
-BP00R4 accepted
-  -> BP01 reconciliation candidate
-  -> independent read-only review of that exact candidate at 0/0/0
-  -> owner-authorized blocked -> ready
-  -> separate owner dispatch
-  -> ready -> in_progress
-  -> new clean/no-lock/no-drift writer baseline
-  -> BP01 canonical writer
-```
+The package metadata must match the supplied revision identity and the declared
+Digest must match the supplied expected Digest before integrity is reported.
+Unknown, unsupported, mismatched, or absent protocol identifiers fail closed. No
+consumer or verifier may infer a protocol, package, identity, member set, or
+applicability from a revision number, directory name, Git ancestry, branch,
+worktree, latest, current, filesystem discovery, sibling package, registry, or
+transport location.
 
-reconciliation 不恢复 `ready`，review verdict 不执行状态转换，`blocked -> ready` 不构成
-dispatch，旧 readiness verdict、dispatch 与 writer baseline 不得恢复使用。BP01 的 future
-writer boundary 必须由 BP00R4 accepted authority 和 post-BP00R4 reconciliation 共同锁定，
-不得在本 P0、B0 或 BP01 当前计划中预设。
+r7 remains governed only by its accepted r7-specific metadata and
+canonicalization identities. This B0 decision does not retroactively alter r7,
+ADR-BP00-007-R2, veronica-blueprint-snapshot-metadata-v1, or
+veronica-blueprint-snapshot-c14n-v1.
 
-## Non-goals
+## Package addressing and portable resolution
 
-- 不创建、修改、预发或暗示 `veronica-blueprint-kernel-v1-revision-0008`、任何后继
-  BlueprintRevision、ADR identity、metadata identity 或 canonicalization identity。
-- 不修改 `spec/blueprint/**`、r2-r7、verifier、fixture、AcceptanceRecord、trusted tuple、
-  Contract、Application、Module、TF00、Gate/Evidence 或 implementation。
-- 不修改 BP00R3 accepted plan、BP02-BP05 plans、README 或 `docs/**`。
-- 不执行 BP01 reconciliation、`blocked -> ready`、dispatch、execution-baseline lock 或
-  canonical writer。
+Every package using the proposed protocol has this canonical package path:
 
-## Applicable inputs and ownership
+    spec/blueprint/revisions/<revision_id>
 
-- 根 `AGENTS.md`、`STATUS.md`、[计划索引](README.md)、本计划、BP01 plan、
-  `spec/blueprint/AGENTS.md`。
-- accepted r7 [snapshot README](../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0007/README.md)、
-  [Decision Revisions](../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0007/DECISIONS.md)、
-  revision-scoped [AcceptanceRecord](../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0007/ACCEPTANCE_RECORD)
-  与 noncanonical [verifier](../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0007/verify_revision.py)。
-- r7 has Blueprint Digest
-  `sha256:b9ced7debc0b6e9350e0215f0f54827405d8a84a3bbc7314d1452b363c814fd2` and trusted
-  tuple `veronica-repository-owner` /
-  `9f02210e-3a17-45ce-a542-21fc30eed1f5` /
-  `sha256:308e823b9066ffbb0fb3bd21d2973113ce32cc3fa9a7145e47586021565499a9`.
+The exact metadata revision_id is substituted literally for <revision_id>. The
+metadata canonical_package_path must be byte-for-byte equal to that
+repository-relative path. It is a canonical addressing value: every declared
+canonical member key begins with it, and the key enters the Blueprint Digest.
 
-BP00 owns successor packaging, snapshot identity, canonicalization, verifier boundary and
-acceptance interaction. BP01 owns its future execution/context/workspace/multi-agent
-semantics only after an accepted upstream package permits a revision-scoped writer boundary.
-This plan is ProjectControl, not Blueprint authority.
+export_root is only an existing physical transport directory. It is not an
+identity, canonical member, Digest input, or rewriting rule. Physical resolution
+is exactly:
 
-## Validation
+    export_root / canonical_member_key
 
-Before freeze, validate branch/worktree/index/untracked, single worktree, no Git lock, no
-second writer, exact changed paths, Markdown relative links and `git diff --check`. Re-run
-r7 strict accepted-consumption with its exact trusted tuple and r4 strict accepted-consumption
-as a protected historical regression. Confirm `spec/blueprint/**`, r2-r7, BP02-BP05, README
-and `docs/**` are unchanged.
+Moving the entire export root without changing canonical keys preserves the
+Digest. Moving the package inside that root, accepting a separately supplied
+package locator, suffix matching, or guessing a repository layout fails closed.
+Verification reads no Git data, network resource, registry, base package,
+ancestor closure, or historical package.
 
-The P0 candidate may modify only:
+All canonical addressing is strict POSIX-relative text. It rejects empty values,
+absolute paths, backslashes, NUL, duplicate separators, dot, dot-dot, path
+escape, or a non-normalized spelling. The export root, every package-path
+component, and every member must be reached through non-symlink directories; a
+member must be a regular file. A symlink, nonregular entry, wrong package
+identity, missing path, or two declarations resolving to one physical member
+fails closed. The verifier never enumerates a directory to discover members;
+undeclared files cannot become canonical.
 
-1. `STATUS.md`
-2. `plans/README.md`
-3. `plans/BP01_AGENT_EXECUTION_CONTEXT_AND_MULTI_AGENT.md`
-4. `plans/BP00R4_GENERIC_STANDALONE_SUCCESSOR_SNAPSHOT_PROTOCOL.md`
+## Metadata wire grammar
 
-## Stop conditions and rollback
+The metadata lives exactly once in the root README.md canonical member between
+the exact ASCII marker lines:
 
-Stop immediately if accepted r7 input, its trusted tuple, its strict accepted-consumption,
-the BP00/BP01 ownership boundary, the exact four-path scope, or the clean single-writer
-environment drifts. Do not repair r7 or choose successor architecture from this plan.
+    <!-- BLUEPRINT-METADATA-START -->
+    <!-- BLUEPRINT-METADATA-END -->
 
-Before commit the plan-only candidate can be discarded. After commit, corrections require a
-new explicit ProjectControl candidate; accepted packages and shared history are never
-rewritten. A plan/review/commit does not accept BP00R4 or authorize B0, B1, BP01 recovery, or
-any maturity conclusion.
+The exact opening fence is the three ASCII grave-accent bytes followed by `yaml`
+and LF; the exact closing fence is the three ASCII grave-accent bytes and LF.
+The enclosed bytes are exactly that one yaml fence. The content has no blank
+lines, comments, quoting, escaping, aliases, duplicate fields, unknown fields,
+or additional whitespace, and its keys occur in this exact order:
 
-## Remaining risks
+    metadata_version: veronica-blueprint-standalone-successor-metadata-v1
+    revision_id: <identity>
+    canonicalization: veronica-blueprint-standalone-successor-c14n-v1
+    physical_representation: standalone_snapshot
+    digest_algorithm: sha-256
+    canonical_package_path: spec/blueprint/revisions/<same-identity>
+    declared_digest: sha256:<64-lowercase-hex>
+    canonical_members:
+      - <canonical-member-key-1>
+      - <canonical-member-key-2>
+      ...
 
-The required successor protocol may expose an incompatibility between r7's exact four-member
-model and a future revision-specific member list. It may require a new versioned metadata or
-canonicalization identity, but that is a B0 decision and must not be inferred from this plan.
-Until the architecture decision, review, canonical candidate, acceptance, and separate BP01
-reconciliation chain all close, BP01 canonical implementation remains prohibited.
+<identity> is ASCII and matches [A-Za-z0-9][A-Za-z0-9._:-]{0,199}. Digests use
+lowercase sha256: plus exactly 64 hexadecimal characters. Every member key is an
+exact normalized canonical-package-path prefix followed by one nonempty,
+normalized POSIX relative member name. The ordered list contains at least one
+item, has no duplicate, and contains README.md and DECISIONS.md at their
+package-root keys exactly once. Member count and order are revision-specific;
+there is no generic four-member topology. A malformed fence, scalar, field,
+list, count, duplicate, missing required member, extra member, reorder, or
+substitution fails closed rather than being normalized.
+
+All canonical member bytes are UTF-8 without BOM, LF-only, and exactly one final
+LF. The metadata block itself is ASCII. The README.md canonical representation
+replaces only its single metadata-block line:
+
+    declared_digest: sha256:<64-lowercase-hex>
+
+with:
+
+    declared_digest: SELF_REFERENCE_EXCLUDED
+
+Every other byte of every member is used as written. No other self-reference
+exclusion exists.
+
+## Canonical Digest
+
+The proposed canonical stream is SHA-256 over these exact byte-framed fields:
+
+    veronica-blueprint-standalone-successor-c14n-v1 NUL
+    decimal-byte-length(metadata_version) NUL metadata_version NUL
+    decimal-byte-length(canonicalization) NUL canonicalization NUL
+    decimal-byte-length(revision_id) NUL revision_id NUL
+    decimal-member-count NUL
+    for each canonical member in declared order:
+      decimal-byte-length(canonical-member-key) NUL canonical-member-key NUL
+      decimal-byte-length(canonical-member-bytes) NUL canonical-member-bytes NUL
+
+Every decimal value is base 10 without a sign or leading zeroes except the single
+digit 0; the member count is positive. metadata_version, canonicalization,
+revision identity, ordered canonical keys, and exact canonical bytes are thereby
+bound. The output is lowercase sha256: followed by the hash hexadecimal.
+
+The AcceptanceRecord, trusted tuple, Git data, ProjectControl, review verdict,
+lifecycle state, physical export_root, verifier, and every nonmember are
+excluded from this Blueprint Digest. Changing any canonical input produces a new
+BlueprintRevision rather than altering this protocol or silently repairing a
+declared Digest.
+
+## Standalone ADR model and explicit replacement
+
+DECISIONS.md is a required canonical member. It carries all local canonical
+payloads for the final complete ordered effective ADR set and binds each payload
+with veronica-adr-c14n-v2. No resolver reads an earlier Decision file, base
+package, Git object, ADR family/name, numeric suffix, directory order, latest,
+or current to obtain, replace, order, or validate an ADR.
+
+For a successor package, DECISIONS.md has exactly three ordered, uniquely marked
+declaration blocks followed by its effective canonical payload blocks. Their
+literal marker order is:
+
+    <!-- ADR-INHERITED-EFFECTIVE-START -->
+    <!-- ADR-INHERITED-EFFECTIVE-END -->
+    <!-- ADR-EFFECTIVE-START -->
+    <!-- ADR-EFFECTIVE-END -->
+    <!-- ADR-REPLACEMENTS-START -->
+    <!-- ADR-REPLACEMENTS-END -->
+    <!-- ADR-CANONICAL-START:<effective-identity> -->
+    <!-- ADR-CANONICAL-END:<same-effective-identity> -->
+
+There is one start/end pair for each effective identity, in effective_adrs order;
+the identity appears in exactly one pair. The payload bytes are between the pair,
+begin with the ADR heading, contain exactly one matching Decision Revision
+identity field, and end in exactly one LF. The inherited and effective blocks
+have exactly these table lines before their zero or more rows:
+
+    | Decision Revision identity | Canonicalization | Declared Digest |
+    |---|---|---|
+
+The replacement block has exactly these table lines before its zero or more rows:
+
+    | Replacement identity | Replacement Digest | Target identity | Target Digest |
+    |---|---|---|---|
+
+The fixed blocks contain no other line types. A declaration row begins in column
+one with a vertical-bar table row using the stated fields and ends with LF; it
+has no leading/trailing whitespace. No Markdown quoting, alternate table syntax,
+escape, comment, or prose is allowed inside a declaration block.
+
+The three declaration blocks have these meanings:
+
+1. inherited_effective_adrs: a local canonical comparison declaration of the
+   prior effective identity/Digest sequence explicitly selected for this
+   successor. It neither identifies nor locates a historical package and is not
+   a base or external verification input.
+2. effective_adrs: the final complete ordered identity/Digest sequence whose
+   local canonical payloads are present in this package.
+3. adr_replacements: explicit replacement rows.
+
+Every inherited/effective row uses the identity grammar above, exact
+veronica-adr-c14n-v2, and one digest. Every replacement row uses four matching
+identity/Digest scalars. Its empty representation is the two header lines with
+no rows. All markers, headers, rows, payload pairs, and block order are fixed by
+the future verifier; malformed, duplicate, unknown, or omitted structure fails
+closed.
+
+Replacement is never inferred. A replacement row is legal only when its target
+identity/Digest occurs exactly once in inherited_effective_adrs, its replacement
+identity/Digest occurs exactly once in effective_adrs with a local valid payload,
+the two identities differ, and the replacement target is not also effective. A
+target has at most one row, a replacement has at most one row, and rows appear
+in the target's inherited order. A replacement cannot be another row's target; a
+self-replacement, duplicate, conflict, replacement cycle, missing target,
+obsolete/current mixed set, or implicit substitution is rejected.
+
+The deterministic effective-order algorithm is:
+
+1. Iterate inherited_effective_adrs in its declared order.
+2. Preserve an unchanged entry at its position, or replace it in place with its
+   one explicit replacement.
+3. Append, in declared effective order, only new effective ADRs that are neither
+   inherited entries nor replacement entries.
+4. Require the resulting sequence to equal effective_adrs byte-for-byte by
+   identity and Digest.
+
+Thus unaffected inherited order cannot change, a superseded ADR is removed from
+the final effective set, and replacement chains are one explicit hop per
+successor: if R1 was replaced by R2, a later R3 must target R2 in its own local
+inherited declaration, not infer or skip back to R1. The local inherited
+comparison declaration records that semantic transition without requiring a
+historical package at verification time. All final effective payloads are local;
+the comparison declaration never causes inherited payload resolution.
+
+For the proposed r8 target, the B1 package must locally declare the seven r7
+effective ADR-BP00-001-R2 through ADR-BP00-007-R2 entries, append the proposed
+ADR-BP00-008-R1, and use the empty replacement representation. The final
+effective set therefore has eight local payloads in that order. The existing R2
+payloads remain independent local snapshot bytes, not inherited runtime inputs.
+
+## Ownership, acceptance, and portable verification
+
+BP00 owns snapshot packaging, identities, metadata, canonicalization, canonical
+Digest, ADR composition/replacement mechanics, portability, verifier boundary,
+and AcceptanceRecord/trusted-tuple interaction. A downstream slice may propose
+its domain member purpose and its own Decision Revision only under separately
+accepted upstream authority; it cannot alter this protocol. A needed packaging
+change stops downstream work and requires a new BP00 slice.
+
+Candidate integrity verifies only the explicitly selected canonical package. It
+accepts no record or trusted tuple inputs and claims no acceptance. Accepted
+consumption additionally requires exactly one noncanonical ACCEPTANCE_RECORD at:
+
+    spec/blueprint/revisions/<revision_id>/ACCEPTANCE_RECORD
+
+The record uses the existing veronica-blueprint-acceptance-v1 wire order and
+veronica-blueprint-acceptance-c14n-v1. It must bind the exact selected revision
+identity, Blueprint Digest, and final complete ordered effective ADR
+identity/Digest sequence. A package-external trusted tuple separately supplies
+the exact authority identity, record identity, and expected record Digest.
+Missing, malformed, duplicate, cross-revision, reordered, extra, or mismatched
+records, bindings, or tuple values fail closed. Canonical integrity, a local
+verifier, Git, review, and ProjectControl never become acceptance or trust
+authority.
+
+Both candidate and accepted verification work after copying only the selected
+package under an arbitrary export_root with no .git, network, registry, base,
+ancestor closure, or historical package. Rollback is an authorized explicit
+selection and independent verification of another immutable package; there is no
+fallback, auto-upgrade, merging, reconstruction, or mutable current pointer.
+
+## Future B1 exact path proposal
+
+The B0-reviewed B1 proposal is complete, per-file, and has no glob or
+placeholder. It is not writable until the separate owner B1 authorization issues
+the exact proposed identities above:
+
+| Path | Role |
+|---|---|
+| spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0008/00_ARCHITECTURE_BASELINE.md | canonical |
+| spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0008/01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md | canonical |
+| spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0008/DECISIONS.md | canonical |
+| spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0008/README.md | canonical |
+| spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0008/verify_revision.py | noncanonical helper and transient-fixture test harness |
+
+The four canonical files have a locked content boundary. B1 must copy the r7
+00_ARCHITECTURE_BASELINE.md and 01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md payloads
+byte-for-byte as local r8 members. It must copy the local canonical payloads for
+ADR-BP00-001-R2 through ADR-BP00-007-R2 byte-for-byte into r8 DECISIONS.md; their
+new enclosing declarations are allowed only where this protocol requires them.
+The only new Decision Revision payload is proposed ADR-BP00-008-R1, which defines
+the generic snapshot protocol fixed by this B0 decision. The r8 README.md may
+define only the r8 metadata, selection, package, Digest, ADR, acceptance, and
+portability rules selected here. No B1 path may alter BP01-BP05 domain semantics,
+Kernel fact ownership, Contract/Application/Module, Gate/Evidence, or maturity.
+
+There is no B1 ProjectControl path and no B1 fixture-directory path. The helper
+must construct its positive/negative fixtures only in transient temporary
+directories; those fixtures are noncanonical, not architecture authority, and
+must leave no Repository artifact. In candidate mode the target package has
+exactly the four canonical members and this one helper. Only a later D2
+authorization may add its exact ACCEPTANCE_RECORD; no other package path is
+authorized by B1 or D2.
+
+The B1 helper must accept only an explicit root, expected revision identity, and
+expected Blueprint Digest; accepted-consumption mode additionally accepts the
+complete external trusted tuple. It must not accept an independent package
+locator, select a protocol, use Git/discovery, or claim lifecycle authority. It
+must fail closed and test at least these cases:
+
+| Fixture class | Required result |
+|---|---|
+| exact r8 selected tuple, local four-member list, complete eight-ADR set, and relocated no-Git export | candidate integrity succeeds without acceptance claim |
+| matching record and external tuple after D2 | accepted consumption succeeds |
+| wrong/unknown protocol, identity, Digest, package map, metadata grammar, member key/count/order, or ADR block | reject |
+| missing, extra, reordered, substituted, duplicate, changed, path-escaping, symlinked, or nonregular member | reject |
+| duplicate/conflicting ADR, missing target, duplicate/multiple replacement, cycle, implicit family/suffix substitution, obsolete/current mix, or unaffected inherited reorder | reject |
+| record/tuple missing, duplicate, cross-revision, reordered, extra, or Digest-mismatched | reject |
+| Git, directory/registry/latest/current discovery, base/history lookup, or identity rebind attempt | reject |
+
+## Lifecycle, review, and downstream boundary
+
+After B0 review reaches 0/0/0, the only permitted sequence is:
+
+    separate owner B1 authorization and exact identity issuance
+      -> B1 candidate preparation on the five exact paths
+      -> freeze exact immutable B1 candidate
+      -> independent read-only B1 review at 0/0/0
+      -> separate D1 owner authorization and package-external trusted-tuple issuance
+      -> D2 one-path AcceptanceRecord materialization and freeze
+      -> independent read-only D3 review of that exact D2 candidate at 0/0/0
+      -> separate D4 Repository closeout authorization
+
+B1 review does not enter D1; D1 does not create the record; D2 does not enter
+D3; D3 does not perform D4; and D4 does not recover BP01. D4 is already locked
+to these seven ProjectControl/navigation paths only:
+
+1. STATUS.md
+2. plans/README.md
+3. plans/BP00R4_GENERIC_STANDALONE_SUCCESSOR_SNAPSHOT_PROTOCOL.md
+4. README.md
+5. docs/README.md
+6. docs/ROADMAP.md
+7. docs/TERMINOLOGY.md
+
+It may only synchronize proven lifecycle/navigation facts. It cannot create or
+modify canonical content, an AcceptanceRecord, a trusted tuple, or BP01 state.
+Git provenance may select an immutable candidate for review or rollback, but is
+not a Blueprint identity, canonical/Digest input, lifecycle authority, or
+long-lived ProjectControl fact.
+
+BP01 remains blocked through B0, B1, review, D1-D4, and BP00R4 closeout. Only
+after BP00R4 is accepted may a new BP01 reconciliation candidate be prepared,
+then independently reviewed as that exact candidate at 0/0/0, followed by a
+separate owner blocked -> ready transition, a separate owner dispatch,
+ready -> in_progress, and a newly verified clean/no-lock/no-drift writer
+baseline. Historical readiness, dispatch, baseline, and root-path allowlist do
+not recover. BP02-BP05 remain planned.
+
+## Applicable inputs, validation, and stop conditions
+
+Applicable read-only inputs are the root AGENTS.md, STATUS.md, plan index, this
+plan, the BP01 plan, spec/blueprint/AGENTS.md, and the accepted r7 README,
+Decisions, AcceptanceRecord, and verifier. r7's accepted binding is
+veronica-blueprint-kernel-v1-revision-0007 /
+sha256:b9ced7debc0b6e9350e0215f0f54827405d8a84a3bbc7314d1452b363c814fd2 /
+veronica-repository-owner / 9f02210e-3a17-45ce-a542-21fc30eed1f5 /
+sha256:308e823b9066ffbb0fb3bd21d2973113ce32cc3fa9a7145e47586021565499a9.
+
+Before freeze, verify the exact three changed paths, Markdown relative links,
+git diff --check, clean worktree/index/untracked state, one worktree, no Git
+lock, no second writer, r7 strict accepted-consumption, and r4 strict
+accepted-consumption regression. Confirm spec/blueprint/**, r2-r7, the BP01
+plan, README/docs, and BP02-BP05 remain unchanged. A drift in those protected
+inputs, scope, clean single-writer environment, or acceptance verification stops
+the work. Do not repair a protected input or widen the allowlist.
+
+After this B0 candidate is committed, any correction is a new explicit
+ProjectControl candidate; no accepted package, candidate identity, or shared
+history is rewritten. The next stage is only independent read-only architecture
+review of this exact frozen B0 candidate.

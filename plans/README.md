@@ -7,7 +7,8 @@ deliverable 或 authority input。
 BP00、BP00R1、BP00R2、BP00R3 与 BP00R4 均为 `accepted`。r5、r6、r8、r9 与 r10 standalone
 snapshot Candidates 均为 unaccepted immutable history。BP00R4 的 r11 standalone snapshot
 已完成 B1、D1-D4 与 required independent reviews；r11 是当前 selected accepted Blueprint
-input。BP01 为 `blocked`，BP02-BP05 为 `planned`。
+input。BP01 为 `blocked`；post-BP00R4 reconciliation candidate 已形成，等待对 exact frozen
+candidate 的 independent read-only review；BP02-BP05 为 `planned`。
 
 ## 状态规则
 
@@ -32,7 +33,7 @@ authority 或长期 ProjectControl fact。
 | BP00R2 | `accepted` | 历史 accepted lifecycle-neutral Blueprint revision | [Accepted revision lifecycle consistency](BP00R2_ACCEPTED_REVISION_LIFECYCLE_CONSISTENCY.md) | retained revision-0004 package 与 external tuple |
 | BP00R3 | `accepted` | standalone snapshot packaging、selection、integrity 与 acceptance closeout boundary | [独立 Blueprint 快照重规划](BP00R3_RECURSIVE_BLUEPRINT_REVISION_RESOLUTION.md) | retained historical r7 package、revision-scoped record 与 package-external trusted tuple |
 | BP00R4 | `accepted` | successor standalone snapshot 的 issuance、canonicalization、package 与 verifier boundary | [通用独立后继快照协议](BP00R4_GENERIC_STANDALONE_SUCCESSOR_SNAPSHOT_PROTOCOL.md) | accepted r11 standalone snapshot；r8-r10 Candidates 均为 immutable unaccepted history |
-| BP01 | `blocked` | Agent execution、context、workspace、recovery 与 multi-agent semantics | [Agent execution and multi-agent](BP01_AGENT_EXECUTION_CONTEXT_AND_MULTI_AGENT.md) | accepted BP00R4、new reconciliation、independent readiness review、readiness transition、dispatch 与 new baseline |
+| BP01 | `blocked` | Agent execution、context、workspace、recovery 与 multi-agent semantics | [Agent execution and multi-agent](BP01_AGENT_EXECUTION_CONTEXT_AND_MULTI_AGENT.md) | accepted BP00R4/r11、exact reconciliation candidate review、readiness transition、dispatch 与 new baseline |
 | BP02 | `planned` | Extension、Provider、Module、model 与 Artifact lifecycle | [Extension and Provider model](BP02_EXTENSION_PROVIDER_MODULE_AND_MODEL.md) | BP01=`accepted` |
 | BP03 | `planned` | Business、安全、tenancy、credential、usage 与 data governance | [Security and data governance](BP03_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md) | BP02=`accepted` |
 | BP04 | `planned` | Control plane、reliability、recovery、capacity 与 operations | [Reliability and operations](BP04_CONTROL_PLANE_RELIABILITY_AND_OPERABILITY.md) | BP03=`accepted` |

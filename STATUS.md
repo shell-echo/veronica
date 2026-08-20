@@ -8,7 +8,8 @@ standalone snapshot Candidates 均保持 unaccepted immutable history，不得�
 BP00R4 已以 r11 standalone snapshot 完成 B1、owner D1 package-external trusted tuple
 issuance、D2 revision-scoped AcceptanceRecord、D3 exact-candidate independent `0 blocker /
 0 major / 0 minor` review 与 D4 Repository closeout。r11 是当前 selected accepted
-Blueprint input。BP01 尚未重新 reconciliation、dispatch 或开始 canonical implementation；旧
+Blueprint input。BP01 post-BP00R4 reconciliation candidate 已形成并冻结，等待对 exact candidate
+的独立只读 review；尚未完成 readiness transition、dispatch 或 canonical implementation。旧
 readiness、execution baseline 和 writer boundary 不再提供继续执行权限。
 
 ## 当前切片
@@ -20,7 +21,7 @@ readiness、execution baseline 和 writer boundary 不再提供继续执行权�
 | BP00R2 | `accepted` | 历史 accepted Blueprint revision；保留其 revision-scoped record 与 owner-issued external tuple。 |
 | BP00R3 | `accepted` | r7 的 B1、D1、D2、D3 与 D4 已闭合；r7 保持历史 accepted revision。 |
 | BP00R4 | `accepted` | r11 standalone snapshot 已完成 B1、D1、D2、D3 与 D4 closeout；r11 为当前 selected accepted Blueprint input。r8、r9 与 r10/ADR-BP00-008-R1/R2/R3 保持 immutable、unaccepted historical Candidates。 |
-| BP01 | `blocked` | 等待新的 post-BP00R4 reconciliation、exact-candidate review、readiness transition、dispatch 与新 baseline chain。 |
+| BP01 | `blocked` | post-BP00R4 reconciliation candidate 已形成并等待对 exact frozen candidate 的独立只读 review；之后仍需 readiness transition、dispatch 与新 baseline chain。 |
 | BP02-BP05 | `planned` | 等待各自声明的 accepted upstream Blueprint input。 |
 
 ## 当前 accepted upstream input

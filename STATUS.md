@@ -20,7 +20,7 @@ authority；尚未写入 BP01 canonical content 或 implementation，旧 executi
 | BP00R1 | `accepted` | historical packaging/evolution revision，不是当前 downstream input。 |
 | BP00R2 | `accepted` | 历史 accepted Blueprint revision；保留其 revision-scoped record 与 owner-issued external tuple。 |
 | BP00R3 | `accepted` | r7 的 B1、D1、D2、D3 与 D4 已闭合；当前 selected accepted Blueprint input 为 r7。 |
-| BP00R4 | `in_progress` | r8、r9 与 r10/ADR-BP00-008-R1/R2/R3 均保持 immutable、unaccepted historical Candidates；r10 B1 review 为 `0 blocker / 1 major / 0 minor`。新的 r11/ADR-BP00-008-R4 verifier finding-resolution proposal 继续使用 c14n-v2，等待 exact-candidate review；B1 和任何 Blueprint 写入仍未授权。 |
+| BP00R4 | `in_progress` | r8、r9 与 r10/ADR-BP00-008-R1/R2/R3 均保持 immutable、unaccepted historical Candidates；r10 B1 review 为 `0 blocker / 1 major / 0 minor`。新的 r11/ADR-BP00-008-R4 path-boundary correction proposal 继续使用 c14n-v2，B1 仅规划四个 Markdown canonical members，verifier implementation deferred；该 ProjectControl correction 需重新冻结并独立审查，B1 和任何 Blueprint 写入仍未授权。 |
 | BP01 | `blocked` | 等待 BP00R4 accepted，以及独立的 post-BP00R4 reconciliation、review、readiness transition、dispatch 与新 baseline chain。 |
 | BP02-BP05 | `planned` | 等待各自声明的 accepted upstream Blueprint input。 |
 

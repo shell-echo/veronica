@@ -104,8 +104,9 @@ revision number appears available, or because the package protocol is applicable
    proposal. It names exactly one proposed BlueprintRevision identity, every new
    Decision Revision identity needed by its content, every selected existing or
    proposed new metadata/canonicalization protocol identity, one complete ordered
-   canonical member proposal, the exact canonical package path, the noncanonical
-   helper path, and its complete per-file writer path proposal.
+   canonical member proposal, the exact canonical package path, the verification
+   boundary, and its complete per-file canonical writer path proposal. A verifier
+   implementation path is not part of this architecture-design proposal.
 2. It freezes that proposal as an exact immutable Repository candidate. A
    reviewer who did not write it performs an independent read-only review of that
    exact candidate. A mutable worktree, general reconciliation state, another
@@ -447,7 +448,6 @@ the exact proposed r11, ADR-BP00-008-R4, and c14n-v2 identities above:
 | spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0011/01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md | canonical |
 | spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0011/DECISIONS.md | canonical |
 | spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0011/README.md | canonical |
-| spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0011/verify_revision.py | noncanonical helper and transient-fixture test harness |
 
 The four canonical files have a locked content boundary. B1 must copy the r7
 00_ARCHITECTURE_BASELINE.md and 01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md payloads
@@ -463,19 +463,20 @@ the r11 metadata, selection, package, Digest, ADR, acceptance, and portability
 rules selected here. No B1 path may alter BP01-BP05 domain semantics, Kernel fact
 ownership, Contract/Application/Module, Gate/Evidence, or maturity.
 
-There is no B1 ProjectControl path and no B1 fixture-directory path. The helper
-must construct its positive/negative fixtures only in transient temporary
-directories; those fixtures are noncanonical, not architecture authority, and
-must leave no Repository artifact. In candidate mode the target package has
-exactly the four canonical members and this one helper. Only a later D2
-authorization may add its exact ACCEPTANCE_RECORD; no other package path is
-authorized by B1 or D2.
-
-The B1 helper must accept only an explicit root, expected revision identity, and
+The B1 candidate has exactly the four canonical members above. It has no
+repository verifier path, fixture-directory path, or other implementation file.
+The verifier boundary remains an architecture requirement: any later validation
+implementation must accept only an explicit root, expected revision identity, and
 expected Blueprint Digest; accepted-consumption mode additionally accepts the
 complete external trusted tuple. It must not accept an independent package
-locator, select a protocol, use Git/discovery, or claim lifecycle authority. It
-must fail closed and test at least these cases:
+locator, select a protocol, use Git/discovery, or claim lifecycle authority. Its
+positive and negative fixtures are validation requirements only and must be
+constructed outside the Repository package, leaving no Repository artifact. The
+implementation and its transient fixtures are not B1 canonical content. Only a
+later D2 authorization may add its exact ACCEPTANCE_RECORD; no other package path
+is authorized by B1 or D2.
+
+The validation requirements include at least these cases:
 
 | Fixture class | Required result |
 |---|---|
@@ -497,7 +498,7 @@ must fail closed and test at least these cases:
 After B0 review reaches 0/0/0, the only permitted sequence is:
 
     separate owner B1 authorization and exact identity issuance
-      -> B1 candidate preparation on the five exact paths
+      -> B1 candidate preparation on the four exact canonical paths
       -> freeze exact immutable B1 candidate
       -> independent read-only B1 review at 0/0/0
       -> separate D1 owner authorization and package-external trusted-tuple issuance

@@ -37,8 +37,8 @@ D2 strict accepted-consumption 已验证该 binding，D3 对 exact immutable D2 
 Repository review 与状态文档不构成 trust anchor 或 maturity conclusion。
 
 accepted revision-0004 与 r7 仍是 immutable historical accepted revisions，但不再是当前
-selected downstream input。r7 是 r11 的已声明历史来源，不构成当前 acceptance、lifecycle 或
-trust authority。
+selected downstream input。r7 不作为 r11 的 base、dependency、canonical source、Digest
+input、record input 或 trust authority。
 
 ## 未关闭风险
 

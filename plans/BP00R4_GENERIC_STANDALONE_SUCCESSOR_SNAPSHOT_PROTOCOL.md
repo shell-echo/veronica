@@ -60,21 +60,23 @@ The one concrete replacement B1 target proposal is:
 | metadata protocol | veronica-blueprint-standalone-successor-metadata-v1 | existing issued protocol identity; not acceptance/current selection authority |
 | canonicalization protocol | veronica-blueprint-standalone-successor-c14n-v2 | non-authoritative, not-issued, not-accepted, not-current |
 
-The proposed r10 and ADR-BP00-008-R3 are future B1 issuance targets, not currently
-issued BlueprintRevision or Decision Revision identities. metadata-v1 is an
-existing issued identity reused unchanged; c14n-v2 is a distinct unissued
-proposal because the payload-validation semantics change. Neither protocol identity
-becomes an accepted/current revision or authority by that fact. No identity derives
-acceptance/current selection authority from this plan.
+The proposed r10, ADR-BP00-008-R3, and c14n-v2 are future B1 issuance targets,
+not currently issued BlueprintRevision, Decision Revision, or canonicalization
+protocol identities. metadata-v1 is an existing issued identity reused unchanged;
+c14n-v2 is a distinct unissued proposal because the payload-validation semantics
+change. Neither protocol identity becomes an accepted/current revision or authority
+by that fact. No identity derives acceptance/current selection authority from this
+plan.
 
 Only a later explicit repository-owner B1 authorization, after this exact
 finding-resolution candidate has independent 0/0/0 review, may issue the exact
-r10 and ADR-BP00-008-R3 identities and activate the exact B1 paths below. That authorization must state
-that every proposed identity equals its issued identity and that the reviewed B1
-path set equals its writable allowlist. Any identity, protocol, member, or path
-difference fails closed and requires a new ProjectControl candidate and
-independent review. The B1 writer has no authority to substitute an identity,
-renumber a revision, add/remove a path, or reinterpret a proposal as issuance.
+r10, ADR-BP00-008-R3, and c14n-v2 identities together and activate the exact B1
+paths below. That authorization must state that each proposed identity equals its
+issued identity and that the reviewed B1 path set equals its writable allowlist.
+Any identity, protocol, member, or path difference fails closed and requires a new
+ProjectControl candidate and independent review. The B1 writer has no authority to
+select, issue, substitute, renumber, add/remove, or reinterpret an identity,
+protocol, member, or path.
 
 Once B1 authorization has issued an identity, its canonical bytes, metadata,
 member declaration, metadata protocol, canonicalization protocol, and declared
@@ -93,21 +95,21 @@ revision number appears available, or because the package protocol is applicable
 
 1. The downstream ProjectControl slice prepares one non-authoritative successor
    proposal. It names exactly one proposed BlueprintRevision identity, every new
-   Decision Revision identity needed by its content, the selected existing
-   metadata/canonicalization protocol identities, one complete ordered canonical
-   member proposal, the exact canonical package path, the noncanonical helper
-   path, and its complete per-file writer path proposal.
+   Decision Revision identity needed by its content, every selected existing or
+   proposed new metadata/canonicalization protocol identity, one complete ordered
+   canonical member proposal, the exact canonical package path, the noncanonical
+   helper path, and its complete per-file writer path proposal.
 2. It freezes that proposal as an exact immutable Repository candidate. A
    reviewer who did not write it performs an independent read-only review of that
    exact candidate. A mutable worktree, general reconciliation state, another
    successor, historical review, or Git ancestry cannot substitute for the
    candidate. A non-0/0/0 verdict fails closed.
 3. Only after that exact review reaches 0 blocker / 0 major / 0 minor may the
-   repository owner separately issue the exact reviewed BlueprintRevision and
-   any reviewed new Decision Revision identities, and activate exactly the
-   reviewed per-file writer allowlist. The authorization must restate that every
-   proposal equals its issued identity and that every reviewed path equals its
-   writable path.
+   repository owner separately issue the exact reviewed BlueprintRevision, every
+   reviewed new Decision Revision identity, and every reviewed new protocol
+   identity, then activate exactly the reviewed per-file writer allowlist. The
+   authorization must restate that every proposal equals its issued identity and
+   that every reviewed path equals its writable path.
 4. Issuance is not acceptance. The ProjectControl proposal and its review remain
    non-authoritative for Blueprint semantics, and the writer may implement only
    the activated paths. The writer cannot choose, substitute, renumber, rebind,
@@ -424,7 +426,7 @@ fallback, auto-upgrade, merging, reconstruction, or mutable current pointer.
 
 The finding-resolution B1 proposal is complete, per-file, and has no glob or
 placeholder. It is not writable until the separate owner B1 authorization issues
-the exact proposed r10 and ADR-BP00-008-R3 identities above:
+the exact proposed r10, ADR-BP00-008-R3, and c14n-v2 identities above:
 
 | Path | Role |
 |---|---|
@@ -536,6 +538,6 @@ input or widen the allowlist.
 
 After this finding-resolution candidate is committed, the next stage is only
 independent read-only review of that exact candidate. Only a 0/0/0 verdict may
-precede separate owner issuance of r10/ADR-BP00-008-R3 and a separate r10 B1 writer
+precede separate owner issuance of r10/ADR-BP00-008-R3/c14n-v2 and a separate r10 B1 writer
 authorization. No accepted package, Candidate identity, or shared history is
 rewritten.

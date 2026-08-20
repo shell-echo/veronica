@@ -20,7 +20,7 @@ authority；尚未写入 BP01 canonical content 或 implementation，旧 executi
 | BP00R1 | `accepted` | historical packaging/evolution revision，不是当前 downstream input。 |
 | BP00R2 | `accepted` | 历史 accepted Blueprint revision；保留其 revision-scoped record 与 owner-issued external tuple。 |
 | BP00R3 | `accepted` | r7 的 B1、D1、D2、D3 与 D4 已闭合；当前 selected accepted Blueprint input 为 r7。 |
-| BP00R4 | `in_progress` | r8 与 r9/ADR-BP00-008-R1/R2 均保持 immutable、unaccepted historical Candidates；r9 B1 review 为 `0 blocker / 1 major / 0 minor`。新的 r10/ADR-BP00-008-R3 c14n-v2 finding-resolution proposal 等待 independent ProjectControl review；B1 和任何 Blueprint 写入仍未授权。 |
+| BP00R4 | `in_progress` | r8 与 r9/ADR-BP00-008-R1/R2 均保持 immutable、unaccepted historical Candidates；r9 B1 review 为 `0 blocker / 1 major / 0 minor`。新的 r10/ADR-BP00-008-R3/c14n-v2 finding-resolution proposal 明确等待 owner 对三项 exact identity 的 issuance 与 independent ProjectControl review；B1 和任何 Blueprint 写入仍未授权。 |
 | BP01 | `blocked` | 等待 BP00R4 accepted，以及独立的 post-BP00R4 reconciliation、review、readiness transition、dispatch 与新 baseline chain。 |
 | BP02-BP05 | `planned` | 等待各自声明的 accepted upstream Blueprint input。 |
 
@@ -57,7 +57,8 @@ downstream input，也不是 r7 的 base、dependency、effective member、ADR�
   歧义，故 r8 与 r9 及其 R1/R2 identities 均保持 immutable、unaccepted historical Candidate，
   不被修复/重绑，也不成为 current input、base、dependency、acceptance 或 trust authority。
   新的 finding-resolution proposal 改用 `veronica-blueprint-kernel-v1-revision-0010`、
-  `ADR-BP00-008-R3` 与已提议的 c14n-v2；它们在新的 exact candidate 独立 `0/0/0` review 及
-  单独 owner issuance 前都不是可写、accepted 或 current identity。
+  `ADR-BP00-008-R3` 与已提议的 c14n-v2；三项 identities 必须在新的 exact candidate 独立
+  `0/0/0` review 后由 owner 同次明确 issuance，不能由 B1 writer 自行选择或发行。在此之前
+  它们都不是可写、accepted 或 current identity。
 - Contract、Application、Module、TF00、Gate/Evidence、Kernel Freeze、Evaluation 和
   所有后继 maturity conclusion 均未开始。

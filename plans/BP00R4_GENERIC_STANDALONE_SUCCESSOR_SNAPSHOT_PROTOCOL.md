@@ -17,12 +17,16 @@ BP00, BP00R1, BP00R2, and BP00R3 remain accepted. r7 is the current selected
 accepted Blueprint input. r5 and r6 remain immutable, unaccepted historical
 Candidates. BP01 remains blocked; BP02-BP05 remain planned.
 
-The B0 candidate was frozen and independently reviewed at 0 blocker / 0 major /
-0 minor. This finding-resolution proposal must now be frozen and independently
-reviewed as one exact immutable Repository candidate by a reviewer who did not
-write it. Until that review reaches 0 blocker / 0 major / 0 minor, r9 B1 is not
-authorized. A review verdict, this plan, or its Repository provenance does not
-issue an identity or make Blueprint content accepted.
+This B0 finding-correction proposal must be frozen and independently reviewed as
+one exact immutable Repository candidate by a reviewer who did not write it.
+Until that review reaches 0 blocker / 0 major / 0 minor, r9 B1 is not authorized.
+A review verdict, this plan, or its Repository provenance does not issue an
+identity or make Blueprint content accepted.
+
+The preceding r9 finding-resolution ProjectControl candidate received independent
+0 blocker / 1 major / 0 minor review. Its Major is a ProjectControl protocol
+completeness defect, not an accepted Blueprint, architecture, or lifecycle
+failure. This correction records and closes only that defect.
 
 The initial B0 independent review returned 0 blocker / 2 major / 0 minor. Its
 two ProjectControl completeness findings were: the r8-specific owner issuance
@@ -31,14 +35,15 @@ replacement bytes were not fully fixed by this protocol. The B0 finding-correcti
 candidate closed those two findings at independent 0 blocker / 0 major / 0 minor.
 
 The separately issued r8 B1 Candidate then received 0 blocker / 1 major / 0
-minor. Its one Major is exact and limited: the helper accepted an ADR payload
-heading beginning with arbitrary `## ` bytes instead of requiring the protocol's
-exact `## <identity>: ` prefix. Because r8 and ADR-BP00-008-R1 were issued, they
-remain immutable, unaccepted historical Candidate content. This finding-resolution
-candidate does not repair or rebind them. It proposes a distinct r9/ADR-BP00-008-R2
-candidate path and adds the exact heading binding to its future B1 fixture surface.
-It does not reopen the generic protocol, package topology, member/Digest model,
-acceptance boundary, D boundary, or BP01 recovery boundary.
+minor. The Major is an incompatibility in the issued c14n-v1 rule: it requires
+both byte-for-byte r7 R2 payload copies and an exact `## <identity>: ` payload
+heading, although each immutable r7 R2 payload uses a descriptive heading without
+the Decision Revision suffix. r8 and ADR-BP00-008-R1 remain immutable, unaccepted
+historical Candidate content and are neither repaired nor rebound. This correction
+proposes r9/ADR-BP00-008-R2 with a distinct c14n-v2 rule: a heading is descriptive
+canonical payload text, never an identity binding. It does not reopen package
+topology, member/Digest model, acceptance boundary, D boundary, or BP01 recovery
+boundary.
 
 ## Finding-resolution target proposals and identity boundary
 
@@ -49,12 +54,13 @@ The one concrete replacement B1 target proposal is:
 | BlueprintRevision | veronica-blueprint-kernel-v1-revision-0009 | non-authoritative, not-issued, not-accepted, not-current |
 | BP00 Decision Revision | ADR-BP00-008-R2 | non-authoritative, not-issued, not-accepted, not-current |
 | metadata protocol | veronica-blueprint-standalone-successor-metadata-v1 | existing issued protocol identity; not acceptance/current selection authority |
-| canonicalization protocol | veronica-blueprint-standalone-successor-c14n-v1 | existing issued protocol identity; not acceptance/current selection authority |
+| canonicalization protocol | veronica-blueprint-standalone-successor-c14n-v2 | non-authoritative, not-issued, not-accepted, not-current |
 
 The proposed r9 and ADR-BP00-008-R2 are future B1 issuance targets, not currently
-issued BlueprintRevision or Decision Revision identities. The two protocol
-identities were issued for r8 and are reused unchanged; neither becomes an
-accepted/current revision or authority by that fact. No identity derives
+issued BlueprintRevision or Decision Revision identities. metadata-v1 is an
+existing issued identity reused unchanged; c14n-v2 is a distinct unissued
+proposal because the payload-validation semantics change. Neither protocol identity
+becomes an accepted/current revision or authority by that fact. No identity derives
 acceptance/current selection authority from this plan.
 
 Only a later explicit repository-owner B1 authorization, after this exact
@@ -118,7 +124,7 @@ r9's exact B1 authorization remains separately required.
 ## Generic protocol applicability and selection
 
 veronica-blueprint-standalone-successor-metadata-v1 together with
-veronica-blueprint-standalone-successor-c14n-v1 is an opt-in,
+veronica-blueprint-standalone-successor-c14n-v2 is an opt-in,
 revision-agnostic protocol for a future BlueprintRevision that explicitly
 declares both exact identities. It applies only to that selected revision
 package. A consumer supplies exactly:
@@ -136,7 +142,9 @@ transport location.
 r7 remains governed only by its accepted r7-specific metadata and
 canonicalization identities. This B0 decision does not retroactively alter r7,
 ADR-BP00-007-R2, veronica-blueprint-snapshot-metadata-v1, or
-veronica-blueprint-snapshot-c14n-v1.
+veronica-blueprint-snapshot-c14n-v1. c14n-v1 remains the immutable protocol used
+by unaccepted r8; it is not reinterpreted, while c14n-v2 is the distinct proposal
+for the corrected future r9 package.
 
 ## Package addressing and portable resolution
 
@@ -186,7 +194,7 @@ or additional whitespace, and its keys occur in this exact order:
 
     metadata_version: veronica-blueprint-standalone-successor-metadata-v1
     revision_id: <identity>
-    canonicalization: veronica-blueprint-standalone-successor-c14n-v1
+    canonicalization: veronica-blueprint-standalone-successor-c14n-v2
     physical_representation: standalone_snapshot
     digest_algorithm: sha-256
     canonical_package_path: spec/blueprint/revisions/<same-identity>
@@ -223,7 +231,7 @@ exclusion exists.
 
 The proposed canonical stream is SHA-256 over these exact byte-framed fields:
 
-    veronica-blueprint-standalone-successor-c14n-v1 NUL
+    veronica-blueprint-standalone-successor-c14n-v2 NUL
     decimal-byte-length(metadata_version) NUL metadata_version NUL
     decimal-byte-length(canonicalization) NUL canonicalization NUL
     decimal-byte-length(revision_id) NUL revision_id NUL
@@ -310,15 +318,21 @@ Every effective payload pair is exactly:
     payload bytes
     <!-- ADR-CANONICAL-END:<same-identity> --> and LF
 
-The payload begins at column one with `## <identity>: ` followed by a nonempty
-title and LF, contains exactly one identity field line at column one in this
-form and ending in LF:
+The payload begins at column one with exactly `## `, followed by one nonempty
+descriptive heading and LF. Its heading is canonical payload text but is not a
+Decision Revision identity, does not need to contain one, and is never an input
+to identity binding, replacement, ordering, applicability, family/suffix
+inference, selection, or authority. It contains exactly one identity field line
+at column one in this form and ending in LF:
 
     - Decision Revision identity: `<identity>`
 
 It ends with exactly one LF immediately before its end marker. The end marker is
 immediately followed by the next effective start marker, or is the final LF of
-the declaration/payload cluster. No payload marker, identity, or declaration
+the declaration/payload cluster. The start-marker identity, the one field
+identity, the end-marker identity, and the matching effective declaration identity
+must be byte-for-byte equal; the payload Digest must equal that declaration's
+Digest. No payload marker, field identity, declaration identity, or declaration
 row may be duplicated, omitted, reordered, substituted, or malformed.
 
 The three declaration blocks have these meanings:
@@ -423,8 +437,9 @@ ADR-BP00-001-R2 through ADR-BP00-007-R2 byte-for-byte into r9 DECISIONS.md; thei
 new enclosing declarations are allowed only where this protocol requires them.
 The only new Decision Revision payload is proposed ADR-BP00-008-R2. It must
 faithfully encode the already locked generic snapshot protocol, including the
-exact `## <identity>: ` payload-heading grammar, generic downstream successor
-identity issuance, and writer activation rule. The r9 README.md may define only
+descriptive non-authoritative payload-heading grammar, marker/field/declaration
+identity binding, generic downstream successor identity issuance, and writer
+activation rule. The r9 README.md may define only
 the r9 metadata, selection, package, Digest, ADR, acceptance, and portability
 rules selected here. No B1 path may alter BP01-BP05 domain semantics, Kernel fact
 ownership, Contract/Application/Module, Gate/Evidence, or maturity.
@@ -448,7 +463,10 @@ must fail closed and test at least these cases:
 | exact r9 selected tuple, local four-member list, complete eight-ADR set, and relocated no-Git export | candidate integrity succeeds without acceptance claim |
 | matching record and external tuple after D2 | accepted consumption succeeds |
 | wrong/unknown protocol, identity, Digest, package map, metadata grammar, member key/count/order, or ADR block | reject |
-| payload heading that differs from the matching exact `## <identity>: ` prefix, even if the ADR declaration and Blueprint Digest are recomputed | reject |
+| empty or malformed descriptive payload heading | reject |
+| start marker, one identity field, end marker, or effective declaration identity mismatch, even if the ADR declaration and Blueprint Digest are recomputed | reject |
+| declaration Digest that differs from the exact canonical payload | reject |
+| attempt to infer identity, replacement, ordering, or applicability from a payload heading, ADR family/name, or revision suffix | reject |
 | missing, extra, reordered, substituted, duplicate, changed, path-escaping, symlinked, or nonregular member | reject |
 | duplicate/conflicting ADR, missing target, duplicate/multiple replacement, cycle, implicit family/suffix substitution, obsolete/current mix, or unaffected inherited reorder | reject |
 | record/tuple missing, duplicate, cross-revision, reordered, extra, or Digest-mismatched | reject |

@@ -10,9 +10,10 @@ issuance、D2 revision-scoped AcceptanceRecord、D3 exact-candidate independent 
 0 major / 0 minor` review 与 D4 Repository closeout。r11 是当前 selected accepted
 Blueprint input。BP01 post-BP00R4 reconciliation candidate 已完成 independent `0/0/0` review，
 owner 已完成 separate dispatch，并已从 clean/no-lock/no-drift 现场在可见任务上下文建立
-execution baseline。当前正在准备非权威 successor revision proposal；BP01 canonical implementation
-仍未开始，canonical writer 仍需独立授权与 writer-time 现场核验；旧 readiness、baseline 和
-writer boundary 不再提供继续执行权限。
+execution baseline。r12 B1 Candidate 已完成 independent `0/0/0` content review；当前正在为
+其准备 D0 acceptance envelope，r12 仍是 unaccepted immutable Candidate，D1-D4 尚未开始。
+BP01 canonical implementation 仍未开始，canonical writer 仍需独立授权与 writer-time 现场核验；
+旧 readiness、baseline 和 writer boundary 不再提供继续执行权限。
 
 ## 当前切片
 
@@ -23,7 +24,7 @@ writer boundary 不再提供继续执行权限。
 | BP00R2 | `accepted` | 历史 accepted Blueprint revision；保留其 revision-scoped record 与 owner-issued external tuple。 |
 | BP00R3 | `accepted` | r7 的 B1、D1、D2、D3 与 D4 已闭合；r7 保持历史 accepted revision。 |
 | BP00R4 | `accepted` | r11 standalone snapshot 已完成 B1、D1、D2、D3 与 D4 closeout；r11 为当前 selected accepted Blueprint input。r8、r9 与 r10/ADR-BP00-008-R1/R2/R3 保持 immutable、unaccepted historical Candidates。 |
-| BP01 | `in_progress` | post-BP00R4 reconciliation、exact-candidate independent `0/0/0` review、readiness transition 与 separate owner dispatch 已闭合；successor proposal 正在进行，dispatch-time baseline 只属于任务上下文，canonical writer 仍需独立授权与新的 writer-time 核验。 |
+| BP01 | `in_progress` | post-BP00R4 reconciliation、exact-candidate independent `0/0/0` review、readiness transition 与 separate owner dispatch 已闭合；r12 B1 Candidate 已通过 content review，D0 acceptance envelope 正在准备。r12 尚未 accepted，dispatch-time baseline 只属于任务上下文，canonical writer 仍需独立授权与新的 writer-time 核验。 |
 | BP02-BP05 | `planned` | 等待各自声明的 accepted upstream Blueprint input。 |
 
 ## 当前 accepted upstream input
@@ -52,7 +53,10 @@ input、record input 或 trust authority。
 - BP01 为 `in_progress`，successor proposal 正在准备，但 canonical implementation 尚未开始。
   本次 owner dispatch 已在 clean/no-lock/no-drift 现场建立 transient execution baseline；该事实不授权 canonical writer，
   也不豁免其后独立 writer authorization 与当时新的 clean/no-lock/no-drift writer-time baseline。
-  旧 readiness reviews、dispatch 和 baseline 均不授权 recovery、writer 或 canonical content。
+  r12 B1 Candidate 的 independent `0/0/0` content review 不发行 acceptance 或 trusted tuple；
+  D0 acceptance envelope 必须先冻结并经 independent review，之后才可能由 owner separately
+  issue D1 tuple。旧 readiness reviews、dispatch 和 baseline 均不授权 recovery、writer 或
+  canonical content。
 - BP00R4 的 r8 B1 review 发现一个 ProjectControl Major：已发行的 c14n-v1 同时要求 r7 R2
   ADR payload byte-for-byte copy 和 `## <identity>: ` heading，然而 r7 的 immutable payload
   headings 不含 Decision Revision suffix，二者不能同时满足。此前 r9/`ADR-BP00-008-R2`

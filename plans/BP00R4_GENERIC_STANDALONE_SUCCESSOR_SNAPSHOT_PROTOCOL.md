@@ -19,14 +19,16 @@ Candidates. BP01 remains blocked; BP02-BP05 remain planned.
 
 This B0 finding-correction proposal must be frozen and independently reviewed as
 one exact immutable Repository candidate by a reviewer who did not write it.
-Until that review reaches 0 blocker / 0 major / 0 minor, r9 B1 is not authorized.
+Until that review reaches 0 blocker / 0 major / 0 minor, r10 B1 is not authorized.
 A review verdict, this plan, or its Repository provenance does not issue an
 identity or make Blueprint content accepted.
 
-The preceding r9 finding-resolution ProjectControl candidate received independent
-0 blocker / 1 major / 0 minor review. Its Major is a ProjectControl protocol
-completeness defect, not an accepted Blueprint, architecture, or lifecycle
-failure. This correction records and closes only that defect.
+The issued r9 B1 Candidate received independent 0 blocker / 1 major / 0 minor
+review. Its Major is a ProjectControl protocol completeness defect: the new
+ADR-BP00-008-R2 payload says "matching ADR heading", which is ambiguous and can
+be read as reintroducing heading-to-identity binding. r9 and ADR-BP00-008-R2
+remain immutable, unaccepted historical Candidate content. This correction
+records and resolves only that defect through a distinct successor proposal.
 
 The initial B0 independent review returned 0 blocker / 2 major / 0 minor. Its
 two ProjectControl completeness findings were: the r8-specific owner issuance
@@ -34,13 +36,15 @@ pattern was not yet a generic downstream successor rule, and ADR declaration /
 replacement bytes were not fully fixed by this protocol. The B0 finding-correction
 candidate closed those two findings at independent 0 blocker / 0 major / 0 minor.
 
-The separately issued r8 B1 Candidate then received 0 blocker / 1 major / 0
-minor. The Major is an incompatibility in the issued c14n-v1 rule: it requires
+The separately issued r8 B1 Candidate received 0 blocker / 1 major / 0 minor.
+The original Major is an incompatibility in the issued c14n-v1 rule: it requires
 both byte-for-byte r7 R2 payload copies and an exact `## <identity>: ` payload
 heading, although each immutable r7 R2 payload uses a descriptive heading without
 the Decision Revision suffix. r8 and ADR-BP00-008-R1 remain immutable, unaccepted
 historical Candidate content and are neither repaired nor rebound. This correction
-proposes r9/ADR-BP00-008-R2 with a distinct c14n-v2 rule: a heading is descriptive
+The r9 Candidate attempted to apply the corrected c14n-v2 rule but retained
+ambiguous canonical wording. The new proposal uses a distinct r10/ADR-BP00-008-R3
+target under c14n-v2: a heading is descriptive
 canonical payload text, never an identity binding. It does not reopen package
 topology, member/Digest model, acceptance boundary, D boundary, or BP01 recovery
 boundary.
@@ -51,12 +55,12 @@ The one concrete replacement B1 target proposal is:
 
 | Role | Exact proposed identity | Status |
 |---|---|---|
-| BlueprintRevision | veronica-blueprint-kernel-v1-revision-0009 | non-authoritative, not-issued, not-accepted, not-current |
-| BP00 Decision Revision | ADR-BP00-008-R2 | non-authoritative, not-issued, not-accepted, not-current |
+| BlueprintRevision | veronica-blueprint-kernel-v1-revision-0010 | non-authoritative, not-issued, not-accepted, not-current |
+| BP00 Decision Revision | ADR-BP00-008-R3 | non-authoritative, not-issued, not-accepted, not-current |
 | metadata protocol | veronica-blueprint-standalone-successor-metadata-v1 | existing issued protocol identity; not acceptance/current selection authority |
 | canonicalization protocol | veronica-blueprint-standalone-successor-c14n-v2 | non-authoritative, not-issued, not-accepted, not-current |
 
-The proposed r9 and ADR-BP00-008-R2 are future B1 issuance targets, not currently
+The proposed r10 and ADR-BP00-008-R3 are future B1 issuance targets, not currently
 issued BlueprintRevision or Decision Revision identities. metadata-v1 is an
 existing issued identity reused unchanged; c14n-v2 is a distinct unissued
 proposal because the payload-validation semantics change. Neither protocol identity
@@ -65,7 +69,7 @@ acceptance/current selection authority from this plan.
 
 Only a later explicit repository-owner B1 authorization, after this exact
 finding-resolution candidate has independent 0/0/0 review, may issue the exact
-r9 and ADR-BP00-008-R2 identities and activate the exact B1 paths below. That authorization must state
+r10 and ADR-BP00-008-R3 identities and activate the exact B1 paths below. That authorization must state
 that every proposed identity equals its issued identity and that the reviewed B1
 path set equals its writable allowlist. Any identity, protocol, member, or path
 difference fails closed and requires a new ProjectControl candidate and
@@ -119,7 +123,7 @@ It does not authorize any downstream slice, does not alter BP01's separate
 reconciliation/review/readiness/dispatch/baseline chain, and does not make
 ProjectControl, owner issuance, a verifier, or Git an acceptance authority. r8
 is an immutable failed first Candidate, not an applicability example or input;
-r9's exact B1 authorization remains separately required.
+r10's exact B1 authorization remains separately required.
 
 ## Generic protocol applicability and selection
 
@@ -144,7 +148,7 @@ canonicalization identities. This B0 decision does not retroactively alter r7,
 ADR-BP00-007-R2, veronica-blueprint-snapshot-metadata-v1, or
 veronica-blueprint-snapshot-c14n-v1. c14n-v1 remains the immutable protocol used
 by unaccepted r8; it is not reinterpreted, while c14n-v2 is the distinct proposal
-for the corrected future r9 package.
+for the corrected future r10 package.
 
 ## Package addressing and portable resolution
 
@@ -379,9 +383,9 @@ comparison declaration records that semantic transition without requiring a
 historical package at verification time. All final effective payloads are local;
 the comparison declaration never causes inherited payload resolution.
 
-For the proposed r9 target, the B1 package must locally declare the seven r7
+For the proposed r10 target, the B1 package must locally declare the seven r7
 effective ADR-BP00-001-R2 through ADR-BP00-007-R2 entries, append the proposed
-ADR-BP00-008-R2, and use the empty replacement representation. The final
+ADR-BP00-008-R3, and use the empty replacement representation. The final
 effective set therefore has eight local payloads in that order. The existing R2
 payloads remain independent local snapshot bytes, not inherited runtime inputs.
 
@@ -420,27 +424,27 @@ fallback, auto-upgrade, merging, reconstruction, or mutable current pointer.
 
 The finding-resolution B1 proposal is complete, per-file, and has no glob or
 placeholder. It is not writable until the separate owner B1 authorization issues
-the exact proposed r9 and ADR-BP00-008-R2 identities above:
+the exact proposed r10 and ADR-BP00-008-R3 identities above:
 
 | Path | Role |
 |---|---|
-| spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0009/00_ARCHITECTURE_BASELINE.md | canonical |
-| spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0009/01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md | canonical |
-| spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0009/DECISIONS.md | canonical |
-| spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0009/README.md | canonical |
-| spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0009/verify_revision.py | noncanonical helper and transient-fixture test harness |
+| spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0010/00_ARCHITECTURE_BASELINE.md | canonical |
+| spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0010/01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md | canonical |
+| spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0010/DECISIONS.md | canonical |
+| spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0010/README.md | canonical |
+| spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0010/verify_revision.py | noncanonical helper and transient-fixture test harness |
 
 The four canonical files have a locked content boundary. B1 must copy the r7
 00_ARCHITECTURE_BASELINE.md and 01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md payloads
-byte-for-byte as local r9 members. It must copy the local canonical payloads for
-ADR-BP00-001-R2 through ADR-BP00-007-R2 byte-for-byte into r9 DECISIONS.md; their
+byte-for-byte as local r10 members. It must copy the local canonical payloads for
+ADR-BP00-001-R2 through ADR-BP00-007-R2 byte-for-byte into r10 DECISIONS.md; their
 new enclosing declarations are allowed only where this protocol requires them.
-The only new Decision Revision payload is proposed ADR-BP00-008-R2. It must
+The only new Decision Revision payload is proposed ADR-BP00-008-R3. It must
 faithfully encode the already locked generic snapshot protocol, including the
 descriptive non-authoritative payload-heading grammar, marker/field/declaration
 identity binding, generic downstream successor identity issuance, and writer
-activation rule. The r9 README.md may define only
-the r9 metadata, selection, package, Digest, ADR, acceptance, and portability
+activation rule. The r10 README.md may define only
+the r10 metadata, selection, package, Digest, ADR, acceptance, and portability
 rules selected here. No B1 path may alter BP01-BP05 domain semantics, Kernel fact
 ownership, Contract/Application/Module, Gate/Evidence, or maturity.
 
@@ -460,7 +464,7 @@ must fail closed and test at least these cases:
 
 | Fixture class | Required result |
 |---|---|
-| exact r9 selected tuple, local four-member list, complete eight-ADR set, and relocated no-Git export | candidate integrity succeeds without acceptance claim |
+| exact r10 selected tuple, local four-member list, complete eight-ADR set, and relocated no-Git export | candidate integrity succeeds without acceptance claim |
 | matching record and external tuple after D2 | accepted consumption succeeds |
 | wrong/unknown protocol, identity, Digest, package map, metadata grammar, member key/count/order, or ADR block | reject |
 | empty or malformed descriptive payload heading | reject |
@@ -532,6 +536,6 @@ input or widen the allowlist.
 
 After this finding-resolution candidate is committed, the next stage is only
 independent read-only review of that exact candidate. Only a 0/0/0 verdict may
-precede separate owner issuance of r9/ADR-BP00-008-R2 and a separate r9 B1 writer
+precede separate owner issuance of r10/ADR-BP00-008-R3 and a separate r10 B1 writer
 authorization. No accepted package, Candidate identity, or shared history is
 rewritten.

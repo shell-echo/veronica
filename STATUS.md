@@ -20,7 +20,7 @@ authority；尚未写入 BP01 canonical content 或 implementation，旧 executi
 | BP00R1 | `accepted` | historical packaging/evolution revision，不是当前 downstream input。 |
 | BP00R2 | `accepted` | 历史 accepted Blueprint revision；保留其 revision-scoped record 与 owner-issued external tuple。 |
 | BP00R3 | `accepted` | r7 的 B1、D1、D2、D3 与 D4 已闭合；当前 selected accepted Blueprint input 为 r7。 |
-| BP00R4 | `in_progress` | 初始 B0 independent review 为 `0 blocker / 2 major / 0 minor`；finding-correction candidate 已补足 generic downstream successor identity issuance 与 ADR wire grammar，等待对该 exact candidate 的独立只读复审。B1 和任何 Blueprint 写入仍未授权。 |
+| BP00R4 | `in_progress` | B0 correction 的 independent review 已为 `0 blocker / 0 major / 0 minor`；已发行 r8/ADR-BP00-008-R1 的 B1 Candidate review 为 `0 blocker / 1 major / 0 minor`，故保持 immutable、unaccepted historical Candidate。新的 r9/ADR-BP00-008-R2 finding-resolution proposal 等待独立 ProjectControl review；B1 和任何 Blueprint 写入仍未授权。 |
 | BP01 | `blocked` | 等待 BP00R4 accepted，以及独立的 post-BP00R4 reconciliation、review、readiness transition、dispatch 与新 baseline chain。 |
 | BP02-BP05 | `planned` | 等待各自声明的 accepted upstream Blueprint input。 |
 
@@ -50,15 +50,15 @@ downstream input，也不是 r7 的 base、dependency、effective member、ADR�
   的 independent `0/0/0` readiness review、owner-authorized `blocked -> ready`、separate
   dispatch、`ready -> in_progress` 与新的 clean/no-lock/no-drift writer baseline。旧
   readiness reviews、dispatch 和 baseline 均不授权 recovery、writer 或 canonical content。
-- r7 的 standalone snapshot 只为其 exact revision identity 固定 package path、four-member
-  canonical list 与 `veronica-blueprint-snapshot-c14n-v1`。BP00R4 的 initial B0 review
-  因而发现两项 ProjectControl completeness Major：r8-specific issuance pattern 尚未成为
-  future downstream successor 的 generic owner-issuance rule，且 ADR declaration/replacement
-  row bytes 尚未完全由 protocol 固定。finding correction 只关闭这两项；
-  `veronica-blueprint-kernel-v1-revision-0008`、`ADR-BP00-008-R1`、
-  `veronica-blueprint-standalone-successor-metadata-v1` 与
-  `veronica-blueprint-standalone-successor-c14n-v1` 继续只是 non-authoritative,
-  not-issued, not-accepted, not-current targets。B1 仍须等待 correction candidate 的独立
-  `0/0/0` review 及单独 owner authorization。
+- BP00R4 B0 correction 已关闭 generic downstream issuance 与 ADR wire-grammar 的两个
+  ProjectControl Major；其 exact B0 candidate 已独立 review 为 `0/0/0`。随后 issued r8
+  Candidate 的 B1 review 发现一个 Major：helper 未要求每个 ADR payload heading 精确为
+  `## <identity>: `。r8 与 `ADR-BP00-008-R1` 因已发行而保持 immutable、unaccepted historical
+  Candidate，既不被修复/重绑，也不成为 current input、base、dependency、acceptance 或 trust
+  authority。新的 ProjectControl finding-resolution proposal 只提出
+  `veronica-blueprint-kernel-v1-revision-0009` 与 `ADR-BP00-008-R2`，继续使用已发行的
+  `veronica-blueprint-standalone-successor-metadata-v1` 和
+  `veronica-blueprint-standalone-successor-c14n-v1`；它们在新的 exact candidate 独立 `0/0/0`
+  review 及单独 owner issuance 前都不是可写/accepted/current identity。
 - Contract、Application、Module、TF00、Gate/Evidence、Kernel Freeze、Evaluation 和
   所有后继 maturity conclusion 均未开始。

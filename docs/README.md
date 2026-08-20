@@ -1,6 +1,6 @@
 # Veronica 文档索引
 
-本目录集中项目级术语、路线图和非权威参考。目录位置不决定权威性；BP00、BP00R1、BP00R2、BP00R3 与 BP00R4 均为 `accepted`。当前 selected accepted BlueprintRevision 是 `veronica-blueprint-kernel-v1-revision-0011`，其 record identity/trusted record ID 为 `61e38343-a3fc-46ea-9d88-c6c9dc166405`，record Digest 为 `sha256:3f69e0caae878730a4164b5976d4483f73b182248e43e26ff83f6c5d09f135a0`。r5、r6、r8、r9 与 r10 保持 immutable unaccepted history；r7 是历史 accepted revision，不是当前 downstream selection。BP01 当前为 `blocked`，不可派发，Blueprint implementation 尚未开始。恢复需要新的 exact reconciliation candidate、independent `0/0/0` review、owner-authorized `blocked -> ready`、separate dispatch 与新的 writer baseline；D4 不替代其中任何一步。Contract、Application、TF00、Gate/Evidence 和后继平台成熟度均未开始。本文和本目录不能反向定义 Blueprint、Contract、GateResult 或平台成熟度。
+本目录集中项目级术语、路线图和非权威参考。目录位置不决定权威性；BP00、BP00R1、BP00R2、BP00R3 与 BP00R4 均为 `accepted`。当前 selected accepted BlueprintRevision 是 `veronica-blueprint-kernel-v1-revision-0011`，其 record identity/trusted record ID 为 `61e38343-a3fc-46ea-9d88-c6c9dc166405`，record Digest 为 `sha256:3f69e0caae878730a4164b5976d4483f73b182248e43e26ff83f6c5d09f135a0`。r5、r6、r8、r9 与 r10 保持 immutable unaccepted history；r7 是历史 accepted revision，不是当前 downstream selection。BP01 当前为 `in_progress`，reconciliation、exact review、readiness transition 与 separate dispatch 已完成，successor proposal preparation 正在进行，Blueprint implementation 尚未开始。Canonical writer 仍需独立授权与新的 writer-time baseline；本目录不能反向定义 Blueprint、Contract、GateResult 或平台成熟度。
 
 | 文档 | 职责与权威边界 |
 |---|---|

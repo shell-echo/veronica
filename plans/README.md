@@ -9,7 +9,8 @@ snapshot Candidates 均为 unaccepted immutable history。BP00R4 的 r11 standal
 已完成 B1、D1-D4 与 required independent reviews；r11 是当前 selected accepted Blueprint
 input。BP01 为 `in_progress`；post-BP00R4 reconciliation candidate 已通过 exact frozen candidate 的
 independent read-only `0/0/0` review、owner-authorized readiness transition 与 separate owner dispatch；
-canonical writer 仍需独立授权与新的 writer-time baseline。BP02-BP05 为 `planned`。
+当前正在准备非权威 successor revision proposal，canonical writer 仍需独立授权与新的 writer-time
+baseline。BP02-BP05 为 `planned`。
 
 ## 状态规则
 
@@ -40,6 +41,10 @@ authority 或长期 ProjectControl fact。
 | BP03 | `planned` | Business、安全、tenancy、credential、usage 与 data governance | [Security and data governance](BP03_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md) | BP02=`accepted` |
 | BP04 | `planned` | Control plane、reliability、recovery、capacity 与 operations | [Reliability and operations](BP04_CONTROL_PLANE_RELIABILITY_AND_OPERABILITY.md) | BP03=`accepted` |
 | BP05 | `planned` | Witness、freeze input 与 later evaluation | [Witness and freeze acceptance](BP05_KERNEL_WITNESS_EVALUATION_AND_FREEZE.md) | BP04=`accepted` 与单独索引的 TF00 work |
+
+BP01 successor revision proposal 仅作为非权威 ProjectControl preparation，见
+[proposal envelope](BP01_SUCCESSOR_REVISION_PROPOSAL.md)。它不发行 identity、不锁定
+canonical bytes、不创建 verifier/AcceptanceRecord，也不替代后续 exact-candidate review。
 
 ## 执行规则
 

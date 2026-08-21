@@ -4,13 +4,12 @@
 ownership boundary 同时只允许一个 writer；read-only research 可以并行，但不得修改
 deliverable 或 authority input。
 
-BP00、BP00R1、BP00R2、BP00R3、BP00R4 与 BP01 均为 `accepted`。r5、r6、r8、r9 与 r10
-standalone snapshot Candidates 均为 unaccepted immutable history。BP01 的 r12 standalone snapshot
-已完成 B1、D1-D4 与 required independent reviews，是当前 selected accepted Blueprint input；r11
-是 immutable historical accepted snapshot，不是 r12 input。BP02 当前为 `in_progress`，但只在
-ProjectControl 文档内准备 r14 D0 acceptance-envelope candidate；r14 B1 Candidate 已冻结并通过
-independent `0 blocker / 0 major / 0 minor` review，仍未 accepted。BP03-BP05 为 `planned`。BP01 acceptance
-和 BP02 D0 都不启动 Contract、Application、Module、TF00、Gate/Evidence 或任何后继 maturity conclusion。
+BP00、BP00R1、BP00R2、BP00R3、BP00R4、BP01 与 BP02 均为 `accepted`。r5、r6、r8、r9、r10 与 r13
+standalone snapshot Candidates 均为 unaccepted immutable history。BP02 的 r14 standalone snapshot 已完成
+B1、D1-D4 与 required independent reviews，是当前 selected accepted Blueprint input；r12 与 r11
+是 immutable historical accepted snapshots，不是 r14 input。BP03-BP05 为 `planned`。BP02 acceptance 只
+覆盖已选 Capability Port/Profile identity、compatible evolution 与 classification/non-grant initial slice；它不启动
+Contract、Application、Module、TF00、Gate/Evidence 或任何后继 maturity conclusion。
 
 ## 状态规则
 
@@ -37,7 +36,7 @@ authority 或长期 ProjectControl fact。
 | BP00R3 | `accepted` | standalone snapshot packaging、selection、integrity 与 acceptance closeout boundary | [独立 Blueprint 快照重规划](BP00R3_RECURSIVE_BLUEPRINT_REVISION_RESOLUTION.md) | retained historical r7 package、revision-scoped record 与 package-external trusted tuple |
 | BP00R4 | `accepted` | successor standalone snapshot 的 issuance、canonicalization、package 与 verifier boundary | [通用独立后继快照协议](BP00R4_GENERIC_STANDALONE_SUCCESSOR_SNAPSHOT_PROTOCOL.md) | immutable historical accepted r11 standalone snapshot；r8-r10 Candidates 均为 immutable unaccepted history |
 | BP01 | `accepted` | Agent execution、context、workspace、recovery 与 multi-agent semantics | [Agent execution and multi-agent](BP01_AGENT_EXECUTION_CONTEXT_AND_MULTI_AGENT.md) | accepted r12 standalone snapshot；r11 仅为 historical accepted snapshot，BP01 acceptance 不授权后继 implementation |
-| BP02 | `in_progress` | Extension、Provider、Module、model 与 Artifact lifecycle；当前仅准备 r14 D0 acceptance-envelope candidate | [Extension and Provider model](BP02_EXTENSION_PROVIDER_MODULE_AND_MODEL.md) | accepted r12 selected binding；r13 仍为 immutable unaccepted Candidate；r14 B1 Candidate 及 independent `0/0/0` review 已完成，但 r14 未 accepted，D0 review 后 D1-D4 必须分离执行 |
+| BP02 | `accepted` | Capability Port/Profile identity、compatible evolution 与 classification/non-grant boundary 的 initial slice | [Extension and Provider model](BP02_EXTENSION_PROVIDER_MODULE_AND_MODEL.md) | r14 current selected accepted binding；r12 是 immutable historical accepted snapshot，r13 是 immutable unaccepted Candidate；deferred concerns 需要新的独立切片 |
 | BP03 | `planned` | Business、安全、tenancy、credential、usage 与 data governance | [Security and data governance](BP03_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md) | BP02=`accepted` |
 | BP04 | `planned` | Control plane、reliability、recovery、capacity 与 operations | [Reliability and operations](BP04_CONTROL_PLANE_RELIABILITY_AND_OPERABILITY.md) | BP03=`accepted` |
 | BP05 | `planned` | Witness、freeze input 与 later evaluation | [Witness and freeze acceptance](BP05_KERNEL_WITNESS_EVALUATION_AND_FREEZE.md) | BP04=`accepted` 与单独索引的 TF00 work |
@@ -49,11 +48,10 @@ AcceptanceRecord 或 package-external trusted tuple，也不构成后继 impleme
 
 BP02 的 r13 B1 Candidate review 未满足 `0/0/0`：README 选择 successor revision，但三个保留的规范
 成员仍声明 r12 self-identity，其中一项仍声明五成员 package。r13 保持 immutable、unaccepted historical
-Candidate；不得 repair in place、amend、rebind、accept 或进入 D1。其 r14 successor 已锁定六个
-r14-local canonical members 的 selected-package self-identity、保留架构语义与 package self-description
-边界、完整本地 effective ADR sequence 和 B1 exact writable paths；r12 或 r13 均未成为 r14 input。
-r14 B1 Candidate 已冻结，并由未参与 writer 的 reviewer 对该 exact candidate 独立审查至 `0/0/0`。
-该 review 不签发 acceptance authority、不创建 trusted tuple 或 record，也不替代当前 D0 及其后分别授权的 D1-D4。
+Candidate；不得 repair in place、amend、rebind、accept 或进入 lifecycle。r14 以六个 r14-local canonical
+members 形成 standalone snapshot，r12 或 r13 均未成为 r14 input；r14 已完成 B1、D1、D2、D3 与 D4，
+成为 current selected accepted input。其 D3 independent review 为 `0 blocker / 0 major / 0 minor`；该
+Repository review 不替代 r14 AcceptanceRecord 或 package-external trusted tuple。
 
 ## 执行规则
 

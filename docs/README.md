@@ -1,6 +1,6 @@
 # Veronica 文档索引
 
-本目录集中项目级术语、路线图和非权威参考。目录位置不决定权威性；BP00、BP00R1、BP00R2、BP00R3、BP00R4 与 BP01 均为 `accepted`。当前 selected accepted BlueprintRevision 是 `veronica-blueprint-kernel-v1-revision-0012`，其 record identity/trusted record ID 为 `57cd9658-889f-4aba-a906-d36fdbd83a12`，record Digest 为 `sha256:91db258fd01d76f345412e75926f5eb20261f2bfe5691c4734d603eb91703879`。r5、r6、r8、r9 与 r10 保持 immutable unaccepted history；r11、r7 与更早 accepted revisions 是 immutable historical accepted revisions，不是 r12 input。BP02-BP05 仍为 `planned`；Contract、Application、TF00、Gate/Evidence 与后继平台成熟度均未开始。本目录不能反向定义 Blueprint、Contract、GateResult 或平台成熟度。
+本目录集中项目级术语、路线图和非权威参考。目录位置不决定权威性；BP00、BP00R1、BP00R2、BP00R3、BP00R4、BP01 与 BP02 均为 `accepted`。当前 selected accepted BlueprintRevision 是 `veronica-blueprint-kernel-v1-revision-0014`，其 record identity/trusted record ID 为 `ded13f5f-f822-476b-beef-1279d51cb76a`，record Digest 为 `sha256:d9e51865c38a60115ca296639f1c6127983cbe410a0c7c1784f8e86c023df0ee`。r5、r6、r8、r9、r10 与 r13 保持 immutable unaccepted history；r12、r11、r7 与更早 accepted revisions 是 immutable historical accepted revisions，不是 r14 input。BP02 已接受的内容仅为 Capability Port/Profile identity、compatible evolution 与 classification/non-grant initial slice；BP03-BP05 仍为 `planned`。Contract、Application、TF00、Gate/Evidence 与后继平台成熟度均未开始。本目录不能反向定义 Blueprint、Contract、GateResult 或平台成熟度。
 
 | 文档 | 职责与权威边界 |
 |---|---|

@@ -1,10 +1,10 @@
 # Veronica 路线图
 
-> 最后更新：2026-08-20
+> 最后更新：2026-08-21
 
 本文件只描述阶段顺序、阶段边界和候选交付方向，不是可直接派发的实施计划，也不定义平台 Gate 状态机。可执行切片只以 [计划索引](../plans/README.md) 为准，当前进度和开放风险以 [项目状态](../STATUS.md) 为准。
 
-BP00、BP00R1、BP00R2、BP00R3、BP00R4 与 BP01 均已通过各自的 AcceptanceRecord 与 package-external trusted tuple 被接受。当前 selected accepted BlueprintRevision 是 BP01 的 `veronica-blueprint-kernel-v1-revision-0012`，Blueprint Digest 为 `sha256:19696c1c2d914c88e59623abd67e92fd4715398713700fac22f112820c9396dc`，record identity/trusted record ID 为 `57cd9658-889f-4aba-a906-d36fdbd83a12`，record Digest 为 `sha256:91db258fd01d76f345412e75926f5eb20261f2bfe5691c4734d603eb91703879`。r5、r6、r8、r9 与 r10 保持 immutable unaccepted history；r11、r7 与更早 accepted revisions 是 immutable historical accepted revisions，不是 r12 input。BP01 Blueprint architecture 已接受；Contract、Application、TF00、Gate/Evidence 和后继平台成熟度均未开始。下述后继阶段必须等待各自上游被正式接受，不能把路线图目标当作已实现事实。
+BP00、BP00R1、BP00R2、BP00R3、BP00R4、BP01 与 BP02 均已通过各自的 AcceptanceRecord 与 package-external trusted tuple 被接受。当前 selected accepted BlueprintRevision 是 BP02 的 `veronica-blueprint-kernel-v1-revision-0014`，Blueprint Digest 为 `sha256:c67e6134d35d63295b6c94de2346339d8d0ae23be6c9d4fa610ee409e41a8ff5`，record identity/trusted record ID 为 `ded13f5f-f822-476b-beef-1279d51cb76a`，record Digest 为 `sha256:d9e51865c38a60115ca296639f1c6127983cbe410a0c7c1784f8e86c023df0ee`。r5、r6、r8、r9、r10 与 r13 保持 immutable unaccepted history；r12、r11、r7 与更早 accepted revisions 是 immutable historical accepted revisions，不是 r14 input。BP02 已接受 Capability Port/Profile identity、compatible evolution 与 classification/non-grant boundary 的 initial slice；Contract、Application、TF00、Gate/Evidence 和后继平台成熟度均未开始。下述后继阶段必须等待各自上游被正式接受，不能把路线图目标当作已实现事实。
 
 ## Blueprint Candidate 阶段
 
@@ -22,7 +22,7 @@ future TF00 不是当前可派发任务。它只能在 BP04 accepted 后按未�
 |---|---|---|
 | BP00 | 项目权威、概念审计、事实/逻辑上下文边界、Kernel Admission、Tenant lineage、identity/scope/eligibility/applicability、Contract Stability Tier、VCS-neutral Revision/GateSubject、Technology Feasibility Track 接口 | 执行细节、Provider/Module 生命周期、安全/可靠性细节、可执行 Witness、Contract 或实现 |
 | BP01 | Agent 执行、Context Engineering、Conversation、Workspace、Recovery 与多 Agent | 能力/Provider 生命周期和安全数据治理的反向定义 |
-| BP02 | Capability、Provider、Module、Skill、Model、Artifact 与互操作角色 | 商业/安全事实、可靠性结论或技术选型锁 |
+| BP02 | 已接受 Capability Port/Profile identity、compatible evolution 与 classification/non-grant boundary 的 initial slice；其余 Capability、Provider、Module、Skill、Model、Artifact 与互操作角色仍须后续独立 revision | 商业/安全事实、可靠性结论或技术选型锁 |
 | BP03 | Business 边界、安全、多租户、Credential、技术用量与数据治理 | 以策略修补上游执行/能力权威缺口 |
 | BP04 | Control Plane 可靠性、恢复、容量、运维目标、高风险技术假设与候选技术 ADR | 执行 TF00 或以实验结果反向定义架构 |
 | BP05 | WitnessScenarioRevision、Kernel obligation/extension obligation 分层、冻结输入闭包与后继 Evaluation 边界 | 创建实现、替代缺失 TF00 输入或声称生产成熟度 |

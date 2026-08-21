@@ -3,7 +3,8 @@
 > 最后更新：2026-08-21
 
 Veronica 仍处于 Blueprint architecture design。BP00、BP00R1、BP00R2、BP00R3、BP00R4 与
-BP01 均为 `accepted`；BP02 为仅 ProjectControl B0 plan-only preparation 的 `in_progress`，BP03-BP05
+BP01 均为 `accepted`；BP02 当前为 `blocked`，仅允许在三份 ProjectControl 文档内进行 B1 finding
+correction/replan，BP03-BP05
 为 `planned`。r12 已完成 B1、D1 package-external trusted
 tuple issuance、D2 revision-scoped AcceptanceRecord、D3 exact-candidate independent `0 blocker /
 0 major / 0 minor` review 与 D4 Repository closeout，是当前 selected accepted Blueprint input。
@@ -22,7 +23,7 @@ r5、r6、r8、r9 与 r10 standalone snapshot Candidates 均保持 immutable una
 | BP00R3 | `accepted` | r7 的 B1、D1、D2、D3 与 D4 已闭合；r7 保持历史 accepted revision。 |
 | BP00R4 | `accepted` | r11 standalone snapshot 已完成 B1、D1、D2、D3 与 D4 closeout；r11 是 immutable historical accepted snapshot，不是 r12 的 base、dependency、canonical source、Digest/record/trust input。r8、r9 与 r10/ADR-BP00-008-R1/R2/R3 保持 immutable、unaccepted historical Candidates。 |
 | BP01 | `accepted` | r12 已完成 B1、D1、D2、D3 与 D4 closeout，成为当前 selected accepted Blueprint input。post-BP00R4 reconciliation、readiness transition 与 dispatch 仅为历史 ProjectControl facts；它们不构成 r12 acceptance authority 或下游 implementation authorization。 |
-| BP02 | `in_progress` | BP01/r12 的 accepted input 已满足；当前只进行 B0 plan-only preparation，提出有界的 Capability identity/classification initial slice，尚未授权 B1、Blueprint canonical writer 或任何 BP02 architecture implementation。 |
+| BP02 | `blocked` | BP01/r12 的 accepted input 已满足；r13 B1 Candidate 的独立 review 为 `0 blocker / 1 major / 0 minor`，canonical self-identity 冲突阻止 B1。r13 保持 immutable、unaccepted；只允许先完成 ProjectControl correction/replan。 |
 | BP03-BP05 | `planned` | 等待各自声明的 accepted upstream Blueprint input。 |
 
 ## 当前 accepted upstream input
@@ -63,6 +64,11 @@ canonical source、Digest input、record input 或 trust authority。
   0 minor` 不得 issue identity、activate B1 paths 或进入 B1。此阶段不发行 successor identity、ADR
   identity 或 protocol identity，不创建 Blueprint canonical bytes、verifier、fixture、AcceptanceRecord
   或 trusted tuple。
+- BP02 r13 B1 Candidate 的独立只读 review 为 `0 blocker / 1 major / 0 minor`。唯一 Major 是
+  standalone canonical self-identity 冲突：README 选择 successor revision，而三个保留的规范成员仍
+  声明自己属于 r12。该 Candidate 继续作为 immutable、unaccepted historical Candidate；不得 amend、
+  repair in place、accept、进入 D1 或作为当前 BP02 authority。新的 successor identity、canonical
+  member self-identity 规则和后续 B1 path 必须重新提出、冻结并独立审查。
 - BP00R4 的 r8 B1 review 发现一个 ProjectControl Major：已发行的 c14n-v1 同时要求 r7 R2
   ADR payload byte-for-byte copy 和 `## <identity>: ` heading，然而 r7 的 immutable payload
   headings 不含 Decision Revision suffix，二者不能同时满足。此前 r9/`ADR-BP00-008-R2`

@@ -3,7 +3,7 @@
 > 最后更新：2026-08-21
 
 Veronica 仍处于 Blueprint architecture design。BP00、BP00R1、BP00R2、BP00R3、BP00R4 与
-BP01 均为 `accepted`；BP02 为仅 ProjectControl reconciliation 的 `in_progress`，BP03-BP05
+BP01 均为 `accepted`；BP02 为仅 ProjectControl B0 plan-only preparation 的 `in_progress`，BP03-BP05
 为 `planned`。r12 已完成 B1、D1 package-external trusted
 tuple issuance、D2 revision-scoped AcceptanceRecord、D3 exact-candidate independent `0 blocker /
 0 major / 0 minor` review 与 D4 Repository closeout，是当前 selected accepted Blueprint input。
@@ -22,7 +22,7 @@ r5、r6、r8、r9 与 r10 standalone snapshot Candidates 均保持 immutable una
 | BP00R3 | `accepted` | r7 的 B1、D1、D2、D3 与 D4 已闭合；r7 保持历史 accepted revision。 |
 | BP00R4 | `accepted` | r11 standalone snapshot 已完成 B1、D1、D2、D3 与 D4 closeout；r11 是 immutable historical accepted snapshot，不是 r12 的 base、dependency、canonical source、Digest/record/trust input。r8、r9 与 r10/ADR-BP00-008-R1/R2/R3 保持 immutable、unaccepted historical Candidates。 |
 | BP01 | `accepted` | r12 已完成 B1、D1、D2、D3 与 D4 closeout，成为当前 selected accepted Blueprint input。post-BP00R4 reconciliation、readiness transition 与 dispatch 仅为历史 ProjectControl facts；它们不构成 r12 acceptance authority 或下游 implementation authorization。 |
-| BP02 | `in_progress` | BP01/r12 的 accepted input 已满足；当前只完成 ProjectControl reconciliation 与 B0 初始 slice 边界修正，尚未授权 B0 architecture preparation、Blueprint canonical writer 或任何 BP02 architecture implementation。 |
+| BP02 | `in_progress` | BP01/r12 的 accepted input 已满足；当前只进行 B0 plan-only preparation，提出有界的 Capability identity/classification initial slice，尚未授权 B1、Blueprint canonical writer 或任何 BP02 architecture implementation。 |
 | BP03-BP05 | `planned` | 等待各自声明的 accepted upstream Blueprint input。 |
 
 ## 当前 accepted upstream input
@@ -53,15 +53,16 @@ canonical source、Digest input、record input 或 trust authority。
 - BP01 已接受 r12 的 Blueprint architecture content，但该 closeout 不启动 BP02-BP05、Contract、
   Application、Module、TF00、Gate/Evidence、Kernel Freeze、Evaluation 或任何成熟度结论。历史
   readiness、dispatch 和 execution baseline 均不构成后继 implementation authorization。
-- BP02 当前只在三份 ProjectControl 文件内进行 reconciliation 与 B0 initial-slice boundary
-  correction。它锁定 r12 的 selected standalone input、Scope/Non-goals、BP01/BP03/BP04/BP05
-  responsibility boundaries、validation、stop conditions、Rollback 和 risks，并移除与 immutable
-  accepted package 不兼容的 root-package writer boundary。完整 BP02 Scope 不是一个已获准的单一
-  successor 内容声明；未来 B0 必须先选择并论证一个精确、有界的 initial slice，明确延期范围，并按
-  独立 authority/change/compatibility reason 提出选中决定的 ADR decomposition。此阶段不发行
-  successor identity、ADR identity 或 protocol identity，不创建 Blueprint canonical bytes、verifier、
-  fixture、AcceptanceRecord 或 trusted tuple。该 correction 必须先冻结为 exact candidate，再由未参与
-  writer 的 reviewer 独立只读审查；非 `0 blocker / 0 major / 0 minor` 不得进入 BP02 B0。
+- BP02 当前只在三份 ProjectControl 文件内进行 B0 plan-only preparation。它以 r12 的 selected
+  standalone input 提出一个 non-authoritative r13 successor、两项 BP02 Decision Revision 和六成员
+  standalone package proposal；initial slice 只涵盖 Capability Port/Profile identity、compatible
+  evolution 与 classification/non-grant boundary。scope/visibility/cache、ExternalProviderServiceRef、
+  Module/Provider/Skill lifecycle、Model/Tool、Artifact、Gateway/completion、qualification/test 均明确
+  deferred。完整 BP02 Scope 不是一个已获准的单一 successor 内容声明。该 B0 candidate 必须先冻结，
+  再由未参与 writer 的 reviewer 对 exact immutable candidate 独立只读审查；非 `0 blocker / 0 major /
+  0 minor` 不得 issue identity、activate B1 paths 或进入 B1。此阶段不发行 successor identity、ADR
+  identity 或 protocol identity，不创建 Blueprint canonical bytes、verifier、fixture、AcceptanceRecord
+  或 trusted tuple。
 - BP00R4 的 r8 B1 review 发现一个 ProjectControl Major：已发行的 c14n-v1 同时要求 r7 R2
   ADR payload byte-for-byte copy 和 `## <identity>: ` heading，然而 r7 的 immutable payload
   headings 不含 Decision Revision suffix，二者不能同时满足。此前 r9/`ADR-BP00-008-R2`

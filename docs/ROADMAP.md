@@ -4,7 +4,7 @@
 
 本文件只描述阶段顺序、阶段边界和候选交付方向，不是可直接派发的实施计划，也不定义平台 Gate 状态机。可执行切片只以 [计划索引](../plans/README.md) 为准，当前进度和开放风险以 [项目状态](../STATUS.md) 为准。
 
-BP00、BP00R1、BP00R2、BP00R3 与 BP00R4 均已通过各自的 AcceptanceRecord 与 package-external trusted tuple 被接受。当前 selected accepted BlueprintRevision 是 BP00R4 的 `veronica-blueprint-kernel-v1-revision-0011`，Blueprint Digest 为 `sha256:665147226cc17a5da9baa6a679e3788d37938f7b716062936fe214582d69ffeb`，record identity/trusted record ID 为 `61e38343-a3fc-46ea-9d88-c6c9dc166405`，record Digest 为 `sha256:3f69e0caae878730a4164b5976d4483f73b182248e43e26ff83f6c5d09f135a0`。r5、r6、r8、r9 与 r10 保持 immutable unaccepted history；r7 是历史 accepted revision，不是当前 downstream selection。BP01 当前为 `in_progress`，reconciliation、exact review、readiness transition 与 separate dispatch 已完成，successor proposal preparation 正在进行，Blueprint implementation 尚未开始。Canonical writer 仍需独立授权与新的 writer-time baseline；D4、历史 verdict 或本 proposal 均不替代这些步骤。Contract、Application、TF00、Gate/Evidence 和后继平台成熟度均未开始。下述后继阶段必须等待各自上游被正式接受，不能把路线图目标当作已实现事实。
+BP00、BP00R1、BP00R2、BP00R3、BP00R4 与 BP01 均已通过各自的 AcceptanceRecord 与 package-external trusted tuple 被接受。当前 selected accepted BlueprintRevision 是 BP01 的 `veronica-blueprint-kernel-v1-revision-0012`，Blueprint Digest 为 `sha256:19696c1c2d914c88e59623abd67e92fd4715398713700fac22f112820c9396dc`，record identity/trusted record ID 为 `57cd9658-889f-4aba-a906-d36fdbd83a12`，record Digest 为 `sha256:91db258fd01d76f345412e75926f5eb20261f2bfe5691c4734d603eb91703879`。r5、r6、r8、r9 与 r10 保持 immutable unaccepted history；r11、r7 与更早 accepted revisions 是 immutable historical accepted revisions，不是 r12 input。BP01 Blueprint architecture 已接受；Contract、Application、TF00、Gate/Evidence 和后继平台成熟度均未开始。下述后继阶段必须等待各自上游被正式接受，不能把路线图目标当作已实现事实。
 
 ## Blueprint Candidate 阶段
 

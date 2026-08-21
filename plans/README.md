@@ -4,14 +4,11 @@
 ownership boundary 同时只允许一个 writer；read-only research 可以并行，但不得修改
 deliverable 或 authority input。
 
-BP00、BP00R1、BP00R2、BP00R3 与 BP00R4 均为 `accepted`。r5、r6、r8、r9 与 r10 standalone
-snapshot Candidates 均为 unaccepted immutable history。BP00R4 的 r11 standalone snapshot
-已完成 B1、D1-D4 与 required independent reviews；r11 是当前 selected accepted Blueprint
-input。BP01 为 `in_progress`；post-BP00R4 reconciliation candidate 已通过 exact frozen candidate 的
-independent read-only `0/0/0` review、owner-authorized readiness transition 与 separate owner dispatch；
-r12 B1 Candidate 已通过 independent `0/0/0` content review，当前正在准备 D0 acceptance envelope。
-r12 尚未 accepted，D1-D4 仍须经过各自独立授权与 gate；canonical writer 仍需独立授权与新的
-writer-time baseline。BP02-BP05 为 `planned`。
+BP00、BP00R1、BP00R2、BP00R3、BP00R4 与 BP01 均为 `accepted`。r5、r6、r8、r9 与 r10
+standalone snapshot Candidates 均为 unaccepted immutable history。BP01 的 r12 standalone snapshot
+已完成 B1、D1-D4 与 required independent reviews，是当前 selected accepted Blueprint input；r11
+是 immutable historical accepted snapshot，不是 r12 input。BP02-BP05 为 `planned`。BP01 acceptance
+不启动 Contract、Application、Module、TF00、Gate/Evidence 或任何后继 maturity conclusion。
 
 ## 状态规则
 
@@ -36,17 +33,17 @@ authority 或长期 ProjectControl fact。
 | BP00R1 | `accepted` | historical revision packaging/evolution | [Revision packaging and evolution](BP00R1_BLUEPRINT_REVISION_PACKAGING_AND_EVOLUTION.md) | retained historical revision |
 | BP00R2 | `accepted` | 历史 accepted lifecycle-neutral Blueprint revision | [Accepted revision lifecycle consistency](BP00R2_ACCEPTED_REVISION_LIFECYCLE_CONSISTENCY.md) | retained revision-0004 package 与 external tuple |
 | BP00R3 | `accepted` | standalone snapshot packaging、selection、integrity 与 acceptance closeout boundary | [独立 Blueprint 快照重规划](BP00R3_RECURSIVE_BLUEPRINT_REVISION_RESOLUTION.md) | retained historical r7 package、revision-scoped record 与 package-external trusted tuple |
-| BP00R4 | `accepted` | successor standalone snapshot 的 issuance、canonicalization、package 与 verifier boundary | [通用独立后继快照协议](BP00R4_GENERIC_STANDALONE_SUCCESSOR_SNAPSHOT_PROTOCOL.md) | accepted r11 standalone snapshot；r8-r10 Candidates 均为 immutable unaccepted history |
-| BP01 | `in_progress` | Agent execution、context、workspace、recovery 与 multi-agent semantics | [Agent execution and multi-agent](BP01_AGENT_EXECUTION_CONTEXT_AND_MULTI_AGENT.md) | accepted BP00R4/r11、completed reconciliation/readiness/dispatch；r12 B1 Candidate 已通过 content review，D0 acceptance envelope 正在准备，D1-D4 与 canonical writer 均仍需独立授权 |
+| BP00R4 | `accepted` | successor standalone snapshot 的 issuance、canonicalization、package 与 verifier boundary | [通用独立后继快照协议](BP00R4_GENERIC_STANDALONE_SUCCESSOR_SNAPSHOT_PROTOCOL.md) | immutable historical accepted r11 standalone snapshot；r8-r10 Candidates 均为 immutable unaccepted history |
+| BP01 | `accepted` | Agent execution、context、workspace、recovery 与 multi-agent semantics | [Agent execution and multi-agent](BP01_AGENT_EXECUTION_CONTEXT_AND_MULTI_AGENT.md) | accepted r12 standalone snapshot；r11 仅为 historical accepted snapshot，BP01 acceptance 不授权后继 implementation |
 | BP02 | `planned` | Extension、Provider、Module、model 与 Artifact lifecycle | [Extension and Provider model](BP02_EXTENSION_PROVIDER_MODULE_AND_MODEL.md) | BP01=`accepted` |
 | BP03 | `planned` | Business、安全、tenancy、credential、usage 与 data governance | [Security and data governance](BP03_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md) | BP02=`accepted` |
 | BP04 | `planned` | Control plane、reliability、recovery、capacity 与 operations | [Reliability and operations](BP04_CONTROL_PLANE_RELIABILITY_AND_OPERABILITY.md) | BP03=`accepted` |
 | BP05 | `planned` | Witness、freeze input 与 later evaluation | [Witness and freeze acceptance](BP05_KERNEL_WITNESS_EVALUATION_AND_FREEZE.md) | BP04=`accepted` 与单独索引的 TF00 work |
 
-BP01 successor revision proposal 及 r12 D0 acceptance envelope 仅作为 ProjectControl
-preparation，见 [proposal envelope](BP01_SUCCESSOR_REVISION_PROPOSAL.md)。它们不发行
-identity、不创建 canonical bytes、verifier、AcceptanceRecord 或 trusted tuple，也不替代
-后续 exact-candidate review。
+BP01 successor revision proposal、D0 acceptance envelope、D1 external tuple、D2 record、D3
+exact-candidate review 与 D4 closeout 均已完成；其历史 ProjectControl 记录见
+[proposal envelope](BP01_SUCCESSOR_REVISION_PROPOSAL.md)。这些记录不替代 r12
+AcceptanceRecord 或 package-external trusted tuple，也不构成后继 implementation authorization。
 
 ## 执行规则
 
@@ -73,8 +70,8 @@ BP00 -> BP01 -> BP02 -> BP03 -> BP04
   -> Contract -> Application dependency lock -> Application implementation
 ```
 
-BP00R4 is a required BP00-owned predecessor to the next BP01 reconciliation. Its
-plan-only work does not dispatch BP01 or change the implementation order above.
+BP00R4 was a required BP00-owned predecessor to BP01 reconciliation. Its plan-only work did
+not dispatch BP01 or change the implementation order above.
 
 future TF00 是单独索引的 non-authoritative feasibility slice，不形成 Gate/Evidence、
 selection authority 或 maturity。Contract 编码 accepted Blueprint semantics；Application

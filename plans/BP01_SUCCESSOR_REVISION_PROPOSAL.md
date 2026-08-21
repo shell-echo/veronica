@@ -2,31 +2,29 @@
 
 ## 状态与性质
 
-`in_progress`。这是 BP01 的 plan-only successor proposal preparation，不是
-Blueprint issuance、canonical writer authorization 或 acceptance。Proposal、其
-Repository candidate、review、owner issuance、B1 writer、D1-D4 与 BP01 lifecycle
-state 分开治理。r12 B1 Candidate 已完成 independent `0 blocker / 0 major / 0 minor`
-content review；它仍是 unaccepted immutable Candidate。当前 D0 acceptance-envelope
-preparation 只为后续 lifecycle actions 建立 ProjectControl boundary，不发行 tuple、record
-或 acceptance。
+`accepted`。这是 r12 的历史 ProjectControl proposal and acceptance envelope；其 proposal、
+Repository candidate、review、owner issuance、B1、D0、D1、D2、D3 与 D4 均已闭合。r12 是
+当前 selected accepted Blueprint input，BP01 为 `accepted`。本计划记录的 review、Git provenance、
+ProjectControl 状态和 verifier output 不构成 lifecycle authority；该 authority 只由 r12
+AcceptanceRecord 与 package-external trusted tuple 承担。
 
-本计划不创建或修改 `spec/blueprint/**`。它只为后续 B0 candidate 锁定一个有限的
-非权威 proposal surface，并同步当前导航事实。Proposal 中的 identity、member、path、
-ADR 和 protocol 选择均为待独立审查、待 owner issuance 的建议，不是当前 Blueprint
-authority。
+本计划在 preparation 时未创建或修改 `spec/blueprint/**`。其 identity、member、path、ADR
+和 protocol proposal 已由独立审查与 owner issuance 后的 r12 package 承担；本计划不重新发行、
+定义或修改这些 Blueprint facts，也不授权任何后继实现。
 
 ## 适用输入
 
 - 根 `AGENTS.md`、`STATUS.md`、[计划索引](README.md)、[BP01 plan](BP01_AGENT_EXECUTION_CONTEXT_AND_MULTI_AGENT.md) 和 [BP00R4 protocol](BP00R4_GENERIC_STANDALONE_SUCCESSOR_SNAPSHOT_PROTOCOL.md)。
-- accepted BP00R4/r11 的 selected input、AcceptanceRecord、package-external trusted tuple 和完整 effective ADR set。
+- 当前 accepted BP01/r12 的 selected input、AcceptanceRecord、package-external trusted tuple 和完整 effective ADR set；r11 只保留为本 proposal preparation 的 historical ProjectControl context，不是 r12 的 architecture applicability、base、dependency、canonical source、Digest、record、trust、verifier 或任何其他 input。
 - `spec/blueprint/AGENTS.md` 的 canonical member、no-Git export 与 identity immutability boundary。
 
-当前 accepted upstream 只作为 proposal 的语义输入，不作为未来 package 的 base、dependency
-或 runtime discovery input。r11 的 package bytes 保持 immutable。
+准备时的 r11 ProjectControl context 不作为 r12 package 的任何 input。r11 package bytes 保持
+immutable historical accepted history；r12 的 selected binding 由其自身 package、
+AcceptanceRecord 与 external trusted tuple 独立验证。
 
-## Proposal identity
+## Historical proposal and accepted outcome
 
-| Proposal item | Non-authoritative proposal |
+| Proposal item | Historical proposal; later separately issued for r12 |
 |---|---|
 | BlueprintRevision | `veronica-blueprint-kernel-v1-revision-0012` |
 | physical representation | `standalone_snapshot` |
@@ -34,16 +32,15 @@ authority。
 | canonicalization | `veronica-blueprint-standalone-successor-c14n-v2` |
 | canonical package path | `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0012/` |
 
-`revision-0012`、metadata/canonicalization reuse和所有 BP01 ADR identity 均只是 proposal。
-Proposal 不发行 identity、不计算 declared Digest、不创建 AcceptanceRecord 或 trusted tuple。
-任何 identity、protocol、member、ordering 或 path 变化都必须形成新的 ProjectControl
-proposal candidate 并重新独立审查。
+`revision-0012`、metadata/canonicalization reuse 和 BP01 ADR identities 在此计划阶段均只是
+proposal；后续已按独立 review 和 owner issuance 形成 r12。r12 的 identity、protocol、member、
+ordering、Digest、AcceptanceRecord 和 trusted tuple 只能从 r12 package 与 external tuple 消费，
+不得由本历史计划重新绑定。
 
-## Exact canonical member proposal
+## Historical canonical-member boundary
 
-Future B1 may write exactly these five canonical members, and no other path, only after
-the proposal is frozen and independently reviewed at `0 blocker / 0 major / 0 minor`,
-and the repository owner separately issues the exact reviewed identities and allowlist:
+在 proposal 冻结、independent `0 blocker / 0 major / 0 minor` review 与 owner issuance 后，B1
+仅写入以下五个 canonical members；它们现已作为 r12 immutable accepted content 保留：
 
 1. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0012/00_ARCHITECTURE_BASELINE.md`
 2. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0012/01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md`
@@ -51,19 +48,19 @@ and the repository owner separately issues the exact reviewed identities and all
 4. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0012/DECISIONS.md`
 5. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0012/README.md`
 
-The package is standalone and self-contained. r11 is the accepted semantic upstream for
-proposal preparation, but no earlier package is a physical base, inherited-member source,
-recursive dependency, Git input or Digest input for the future package. B1 must materialize
-all effective content locally and preserve the accepted r11 lifecycle-neutral boundaries.
+The package is standalone and self-contained. r11 was historical ProjectControl context during
+proposal preparation, but no earlier package is an r12 architecture applicability input, physical
+base, inherited-member source, recursive dependency, Git input or Digest input. B1 materialized
+all effective content locally; r11 remains lifecycle-neutral historical accepted content.
 
-`ACCEPTANCE_RECORD` is reserved for a later D2 boundary and is not a B1 writable member.
-No verifier, fixture, helper, `.py` file, or other implementation path is part of this
-canonical-member or B1 allowlist.
+`ACCEPTANCE_RECORD` was reserved for and later materialized only by D2; it was not a B1 canonical
+member. No verifier, fixture, helper, `.py` file, or other implementation path was part of the
+B1 allowlist.
 
-## Proposed ADR decomposition
+## Historical ADR decomposition
 
-The proposal appends these new, independently reviewable BP01 Decision Revision identities
-after the complete inherited r11 effective sequence. They are proposal identities only:
+The proposal appended these independently reviewable BP01 Decision Revision identities after the
+complete r11 effective sequence. They are now part of r12's accepted local effective sequence:
 
 1. `ADR-BP01-001-R1`: WorkflowRun disposition and execution authority.
 2. `ADR-BP01-002-R1`: WorkOrder and AgentRun execution semantics, transitions and CAS.
@@ -74,57 +71,55 @@ after the complete inherited r11 effective sequence. They are proposal identitie
 7. `ADR-BP01-007-R1`: Recovery, resume, checkpoint and unresolved-side-effect boundary.
 8. `ADR-BP01-008-R1`: client observation, disconnect, reconnect and reliability handoff.
 
-This decomposition follows independent authority and change reasons. It does not force
-one ADR per noun, and it must be reconsidered if a proposed decision cannot stay within
-BP01 ownership or requires a new BP00 revision.
+This decomposition follows independent authority and change reasons. It did not force one ADR per
+noun; any later scope change that cannot stay within BP01 ownership requires a new indexed revision.
 
-## Effective ADR proposal
+## r12 effective ADR binding
 
-The inherited sequence is exactly:
+The historical r11 comparison sequence was exactly:
 
 `ADR-BP00-001-R2`, `ADR-BP00-002-R2`, `ADR-BP00-003-R2`, `ADR-BP00-004-R2`,
 `ADR-BP00-005-R2`, `ADR-BP00-006-R2`, `ADR-BP00-007-R2`, `ADR-BP00-008-R4`.
 
-The eight proposed BP01 identities above append in the listed order. No R1 BP00 ADR,
-historical r7/r8/r9/r10 ADR, implicit family inference, replacement, reordering, omission,
-duplication or substitution is permitted. Payload bytes and declared Digests are B1/D1
-responsibilities after owner issuance; this plan does not invent them.
+The eight BP01 identities above append in the listed order in r12. No R1 BP00 ADR, historical
+r7/r8/r9/r10 ADR, implicit family inference, replacement, reordering, omission, duplication or
+substitution is permitted. Payload bytes and declared Digests are verified from r12; this plan
+does not invent or restate them.
 
-## Verification boundary
+## Historical verification boundary
 
-The future verifier boundary is protocol-only at this stage. It must accept an explicit
+The r12 verifier boundary uses an explicit
 `(revision_id, expected_blueprint_digest, export_root)` tuple and, for accepted consumption,
 the complete package-external trusted tuple and exact record path. It must reject Git,
 discovery, sibling packages, independent package locators, `latest`, `current`, fallback,
 implicit protocol selection and lifecycle inference. A verifier implementation path is not
-part of this proposal, so no `.py` path is created or pre-authorized.
+part of this plan or the B1 allowlist.
 
-## B0, review and B1 boundary
+## Completed B0, review and B1 boundary
 
 ### B0 proposal candidate
 
-B0 freezes this exact proposal as one immutable Repository candidate. The independent
-reviewer must not have written or frozen it and must review only that exact candidate,
-not a mutable worktree or general BP01 state. Any verdict other than `0 blocker / 0 major /
-0 minor` fails closed.
+B0 froze this proposal as an immutable Repository candidate. An independent reviewer who did not
+write or freeze it reviewed only that exact candidate, not a mutable worktree or general BP01 state;
+non-`0/0/0` verdicts failed closed.
 
 ### Owner issuance
 
-After the exact B0 candidate review reaches `0/0/0`, the repository owner may separately
-issue the reviewed BlueprintRevision, BP01 Decision Revision identities and reused protocol
-selection, and activate exactly the five reviewed canonical paths. Proposal review is not
-issuance, acceptance, trusted tuple, lifecycle authority or downstream readiness.
+After the B0 candidate review reached `0/0/0`, the repository owner separately issued the reviewed
+BlueprintRevision, BP01 Decision Revision identities and protocol selection, and activated exactly
+the five reviewed canonical paths. Proposal review was not issuance, acceptance, trusted tuple,
+lifecycle authority or downstream readiness.
 
 ### B1 writer
 
-Only after that separate issuance may a separately authorized B1 writer create the five
-canonical members. B1 cannot choose, renumber, substitute, repair, add or remove any identity,
-protocol, member or path. B1 does not create `ACCEPTANCE_RECORD`, verifier code or fixtures.
+Only after that separate issuance did a separately authorized B1 writer create the five canonical
+members. B1 did not choose, renumber, substitute, repair, add or remove any identity, protocol,
+member or path, and did not create `ACCEPTANCE_RECORD`, verifier code or fixtures.
 
 ## BP01 lifecycle boundary
 
-BP01 remains `in_progress` while this proposal is prepared. Canonical implementation has not
-started. The sequence after proposal preparation is:
+BP01 is `accepted`; Blueprint architecture content has been accepted in r12, while Application
+implementation has not started. The completed sequence was:
 
 ```text
 proposal candidate
@@ -137,29 +132,27 @@ proposal candidate
 ```
 
 None of these steps changes BP02-BP05, starts Contract/Application/Module/TF00/Gate/Evidence,
-or creates a maturity conclusion. The current dispatch baseline is transient provenance and
-cannot substitute for a new B1 writer-time clean/no-lock/no-drift baseline.
+or creates a maturity conclusion. Historical dispatch baselines are transient provenance and
+cannot substitute for future execution authority.
 
-## D0 acceptance envelope
+## Completed D0-D4 acceptance lifecycle
 
 ### D0 candidate and scope
 
-D0 is a plan-only acceptance-envelope preparation for the already frozen r12 B1 Candidate.
-It changes only Repository ProjectControl and must itself freeze as a new immutable candidate
-before any D1 action. A reviewer who did not write or freeze D0 must review that exact candidate
-read-only; any result other than `0 blocker / 0 major / 0 minor` fails closed. D0 does not alter
-r12 canonical bytes, issue an identity or a trusted tuple, create an AcceptanceRecord or verifier,
-or claim that r12 or BP01 is accepted.
+D0 was a plan-only acceptance-envelope preparation for the frozen r12 B1 Candidate. It changed
+only Repository ProjectControl and froze before D1; an independent reviewer reviewed that exact
+candidate at `0 blocker / 0 major / 0 minor`. D0 did not alter r12 canonical bytes, issue an
+identity or trusted tuple, create an AcceptanceRecord or verifier, or itself claim acceptance.
 
-D0's exact writable path set is limited to:
+D0's exact writable path set was limited to:
 
 1. `STATUS.md`
 2. `plans/README.md`
 3. `plans/BP01_AGENT_EXECUTION_CONTEXT_AND_MULTI_AGENT.md`
 4. `plans/BP01_SUCCESSOR_REVISION_PROPOSAL.md`
 
-Any other tracked, staged, or untracked mutation is a stop condition. This D0 path set does not
-authorize any future D1-D4 path.
+Any other tracked, staged, or untracked mutation was a stop condition. This D0 path set did not
+authorize D1-D4 paths.
 
 The reviewed r12 content binding is
 `veronica-blueprint-kernel-v1-revision-0012` /
@@ -172,17 +165,14 @@ is acceptance or trust authority.
 
 ### D1 owner-issued trusted tuple
 
-Only after D0 has passed its independent review may `veronica-repository-owner` separately
-issue D1's complete package-external trusted tuple for r12. D1 writes no Repository file and
-must provide exactly the acceptance authority identity, a newly issued record identity, and the
-expected canonical record Digest for one exact later D2 record. D0 does not invent, reserve, or
-record that record identity or Digest. The tuple cannot be inferred from a commit, review,
-ProjectControl text, record path, canonical Digest, or prior tuple.
+After D0 passed its independent review, `veronica-repository-owner` separately issued D1's complete
+package-external trusted tuple for r12. D1 wrote no Repository file. The tuple cannot be inferred
+from a commit, review, ProjectControl text, record path, canonical Digest or prior tuple.
 
 ### D2 record materialization
 
-After D1, a separately authorized D2 writer may create exactly one noncanonical file and no
-other Repository path:
+After D1, a separately authorized D2 writer created exactly one noncanonical file and no other
+Repository path:
 
 `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0012/ACCEPTANCE_RECORD`
 
@@ -190,21 +180,20 @@ The record must use `veronica-blueprint-acceptance-v1` and
 `veronica-blueprint-acceptance-c14n-v1`; bind the exact r12 revision identity and Blueprint
 Digest above; and bind the final complete ordered 16-entry effective ADR identity/Digest sequence
 declared in r12 `DECISIONS.md`. It must match D1's newly issued package-external tuple exactly.
-D2 only materializes and freezes that record. It does not change r12 canonical members, synchronize
-ProjectControl status, or create acceptance authority by itself.
+D2 only materialized and froze that record. It did not change r12 canonical members, synchronize
+ProjectControl status or create acceptance authority by itself.
 
 ### D3 independent acceptance review
 
-D3 must independently and read-only review the exact immutable D2 candidate. The reviewer must
-be separate from the D2 writer/freeze and verify the exact parent, the one-path D2 change set,
-record bytes and canonical record Digest, r12's explicit selected tuple and no-Git integrity,
-strict accepted-consumption against the D1 tuple, and the complete ordered 16-entry ADR binding.
-D3 must also prove r12's five canonical members have not changed. Any verdict other than
-`0 blocker / 0 major / 0 minor` blocks D4; a review verdict is not lifecycle authority.
+D3 independently and read-only reviewed the exact immutable D2 candidate, including the one-path
+change set, record bytes and canonical record Digest, r12's selected tuple and no-Git integrity,
+strict accepted-consumption against D1, the complete ordered 16-entry ADR binding and unchanged
+canonical members. Its verdict was `0 blocker / 0 major / 0 minor`; that review verdict is not
+lifecycle authority.
 
 ### D4 closeout boundary
 
-D4 requires separate owner authorization after D3 `0/0/0`. Its exact writable path set is:
+D4 was separately owner-authorized after D3 `0/0/0`. Its exact writable path set was:
 
 1. `STATUS.md`
 2. `plans/README.md`
@@ -215,16 +204,16 @@ D4 requires separate owner authorization after D3 `0/0/0`. Its exact writable pa
 7. `docs/ROADMAP.md`
 8. `docs/TERMINOLOGY.md`
 
-D4 may only synchronize already proven lifecycle and navigation facts: r12 is the selected
-accepted Blueprint input, BP01 is `accepted`, r11 remains an immutable historical accepted
-standalone snapshot and is not an r12 base, dependency, canonical source, Digest input, record
-input, or trust authority, and BP02-BP05 remain `planned`. It must not modify a Blueprint member,
-AcceptanceRecord, trusted tuple, verifier, BP00R4 plan, BP02-BP05 plan, or an implementation path.
-It must not elevate D3, Git provenance, ProjectControl, or a verifier into lifecycle authority.
+D4 only synchronized proven lifecycle and navigation facts: r12 is the selected accepted Blueprint
+input, BP01 is `accepted`, r11 remains an immutable historical accepted standalone snapshot and is
+not an r12 base, dependency, canonical source, Digest input, record input or trust authority, and
+BP02-BP05 remain `planned`. It did not modify a Blueprint member, AcceptanceRecord, trusted tuple,
+verifier, BP00R4 plan, BP02-BP05 plan or implementation path, and did not elevate D3, Git
+provenance, ProjectControl or a verifier into lifecycle authority.
 
 ### Required checks and stop conditions
 
-D0 and every later stage must use explicit selected tuples, must not use Git, discovery, sibling
+D0 and every completed later stage used explicit selected tuples and did not use Git, discovery, sibling
 packages, `latest`, `current`, a base chain, or historical records/tuples as r12 verification
 inputs, and must preserve r11 strict accepted-consumption as a regression. D0's review and every
 later write fail closed on a changed r12 identity/Digest, member set, ordered ADR set, record/tuple
@@ -238,19 +227,19 @@ non-authoritative; it cannot expand a stage's writable path set or become a trus
 
 ## Scope and non-goals
 
-This slice only prepares the non-authoritative successor envelope and synchronizes navigation
-facts. It does not:
+This historical slice prepared the non-authoritative successor envelope and synchronized navigation
+facts. It did not:
 
 - create or modify any Blueprint canonical member, verifier, fixture or AcceptanceRecord;
 - issue any BlueprintRevision, ADR, protocol identity, Digest or trusted tuple;
 - change accepted r11 bytes or any historical r2-r10 package;
-- restore or advance BP01 beyond `in_progress`;
-- start D1-D4, another canonical writer, BP02-BP05, Contract, Application, Module, TF00 or Gate/Evidence;
+- restore or advance BP01 outside its separately authorized lifecycle;
+- start BP02-BP05, Contract, Application, Module, TF00 or Gate/Evidence;
 - write Git SHA, parent, HEAD or ancestry into long-lived ProjectControl facts.
 
 ## D0 candidate validation
 
-Before and after the D0 plan-only candidate, verify the exact four changed paths, clean
+D0 verified the exact four changed paths, clean
 index/worktree, single worktree, no lock, no second writer, r11 strict accepted-consumption,
 Markdown links, `git diff --check`, and unchanged `spec/blueprint/**`. Stop if r11
 identity/Digest/trusted tuple, r12 content binding, BP01 ownership, protocol applicability,
@@ -259,9 +248,7 @@ immutable Candidate input or widen the allowlist.
 
 ## Rollback, deviations and risks
 
-Before freeze, discard only this uncommitted proposal diff. After freeze, use a new explicit
-ProjectControl correction or superseding proposal; never rewrite the candidate or accepted
-Blueprint history. The proposal intentionally leaves verifier implementation, payload Digests,
-AcceptanceRecord and trusted tuple for later authorized stages. The main remaining risk is that
-the D0 reviewer may reject the acceptance envelope; that rejection must remain immutable history
-and cannot be repaired in place.
+Before freeze, the proposal diff was separately reviewable. After freeze, corrections require a new
+explicit ProjectControl slice; immutable Candidate and accepted Blueprint history are never rewritten.
+This plan intentionally did not itself issue verifier implementation, payload Digests, AcceptanceRecord
+or trusted tuple. Future work remains subject to its own owner authorization and accepted inputs.

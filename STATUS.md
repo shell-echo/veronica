@@ -54,16 +54,15 @@ canonical source、Digest input、record input 或 trust authority。
 - BP01 已接受 r12 的 Blueprint architecture content，但该 closeout 不启动 BP02-BP05、Contract、
   Application、Module、TF00、Gate/Evidence、Kernel Freeze、Evaluation 或任何成熟度结论。历史
   readiness、dispatch 和 execution baseline 均不构成后继 implementation authorization。
-- BP02 当前只在三份 ProjectControl 文件内进行 B0 plan-only preparation。它以 r12 的 selected
-  standalone input 提出一个 non-authoritative r13 successor、两项 BP02 Decision Revision 和六成员
-  standalone package proposal；initial slice 只涵盖 Capability Port/Profile identity、compatible
-  evolution 与 classification/non-grant boundary。scope/visibility/cache、ExternalProviderServiceRef、
-  Module/Provider/Skill lifecycle、Model/Tool、Artifact、Gateway/completion、qualification/test 均明确
-  deferred。完整 BP02 Scope 不是一个已获准的单一 successor 内容声明。该 B0 candidate 必须先冻结，
-  再由未参与 writer 的 reviewer 对 exact immutable candidate 独立只读审查；非 `0 blocker / 0 major /
-  0 minor` 不得 issue identity、activate B1 paths 或进入 B1。此阶段不发行 successor identity、ADR
-  identity 或 protocol identity，不创建 Blueprint canonical bytes、verifier、fixture、AcceptanceRecord
-  或 trusted tuple。
+- BP02 的 B0 plan-only proposal 已形成，但当前状态为 `blocked`。r12 selected standalone input、
+  non-authoritative r13 successor proposal、两项 BP02 Decision Revision proposal 和六成员 standalone
+  package proposal 均只属于历史/待修订的 ProjectControl 输入；initial slice 只涵盖 Capability
+  Port/Profile identity、compatible evolution 与 classification/non-grant boundary。scope/visibility/
+  cache、ExternalProviderServiceRef、Module/Provider/Skill lifecycle、Model/Tool、Artifact、
+  Gateway/completion、qualification/test 均明确 deferred。完整 BP02 Scope 不是一个已获准的单一
+  successor 内容声明。r13 B1 review 未达到 `0/0/0`，因此不得 issue identity、activate B1 paths 或
+  进入 B1；此阶段不发行 successor identity、ADR identity 或 protocol identity，不创建 Blueprint
+  canonical bytes、verifier、fixture、AcceptanceRecord 或 trusted tuple。
 - BP02 r13 B1 Candidate 的独立只读 review 为 `0 blocker / 1 major / 0 minor`。唯一 Major 是
   standalone canonical self-identity 冲突：README 选择 successor revision，而三个保留的规范成员仍
   声明自己属于 r12。该 Candidate 继续作为 immutable、unaccepted historical Candidate；不得 amend、

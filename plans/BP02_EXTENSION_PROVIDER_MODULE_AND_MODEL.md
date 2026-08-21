@@ -107,11 +107,11 @@ export_root)` and, for accepted consumption, the complete package-external trust
 Git, discovery, independent package locators, base/history lookup and lifecycle inference. B0 and B1 do
 not create a verifier, fixture, script or other noncanonical Repository artifact.
 
-B0 itself must freeze as an exact immutable ProjectControl candidate. An independent reviewer who did not
-write B0 must review that exact candidate read-only. Only a `0 blocker / 0 major / 0 minor` verdict permits
-the repository owner separately to issue the exact reviewed r13 and BP02 ADR identities and authorize B1
-on exactly the six listed canonical paths. This B0 proposal does not issue identities, activate a path,
-authorize B1, or create canonical content.
+B0 itself was required to freeze as an exact immutable ProjectControl candidate and receive independent
+read-only review. That historical B0 review does not issue the r13 or BP02 ADR identities and cannot authorize
+B1 after the r13 B1 finding. The old issuance sentence is superseded for this slice: the repository owner
+must first authorize and review a new correction/replan proposal before any new identity or B1 path can be
+considered. No identity is issued, no path is activated, and no canonical content is created here.
 
 ## B1 finding correction/replan envelope
 

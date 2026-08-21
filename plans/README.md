@@ -7,9 +7,10 @@ deliverable 或 authority input。
 BP00、BP00R1、BP00R2、BP00R3、BP00R4 与 BP01 均为 `accepted`。r5、r6、r8、r9 与 r10
 standalone snapshot Candidates 均为 unaccepted immutable history。BP01 的 r12 standalone snapshot
 已完成 B1、D1-D4 与 required independent reviews，是当前 selected accepted Blueprint input；r11
-是 immutable historical accepted snapshot，不是 r12 input。BP02 正在进行 ProjectControl-only B0
-plan-only preparation；BP03-BP05 为 `planned`。BP01 acceptance 和 BP02 B0 都不启动 Contract、
-Application、Module、TF00、Gate/Evidence 或任何后继 maturity conclusion。
+是 immutable historical accepted snapshot，不是 r12 input。BP02 当前为 `blocked`，仅在
+ProjectControl 文档内处理 r13 B1 finding correction/replan；BP03-BP05 为 `planned`。BP01 acceptance
+和 BP02 B0 都不启动 Contract、Application、Module、TF00、Gate/Evidence 或任何后继 maturity
+conclusion。
 
 ## 状态规则
 

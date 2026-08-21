@@ -2,7 +2,11 @@
 
 ## 状态
 
-`planned`。等待 BP01 `accepted` 及其 accepted 累计 BlueprintRevision/适用 ADR identities 与 canonical Digests。
+`in_progress`，但仅限 ProjectControl reconciliation。BP01/r12 已被接受；当前工作只重新确认
+BP02 的 applicable accepted input、Scope、Non-goals、ownership、validation、stop conditions、
+Rollback 和 remaining risks，并冻结为独立审查的 reconciliation candidate。它不是 BP02 B0/B1
+architecture execution authorization，不创建或修改任何 Blueprint canonical bytes，也不启动
+Contract、Application、Module implementation、TF00、Gate/Evidence 或 BP03-BP05。
 
 ## 目标
 
@@ -11,8 +15,55 @@
 ## 适用权威输入
 
 - 根 `AGENTS.md`、`STATUS.md`、[计划索引](README.md) 与本计划。
-- accepted BP00-BP01 累计 BlueprintRevision、适用 ADR Decision Revisions，以及 BP00 identity/scope/applicability、BP01 执行/授权/副作用对账责任。
-- BP03 只拥有安全、数据与隔离谓词；BP04 只拥有派发、迁移和资源收敛可靠性语义。BP02 不复制其状态机。
+- 唯一 selected accepted Blueprint input 是 standalone
+  `veronica-blueprint-kernel-v1-revision-0012`，Blueprint Digest 为
+  `sha256:19696c1c2d914c88e59623abd67e92fd4715398713700fac22f112820c9396dc`。其 acceptance
+  authority 是 `veronica-repository-owner`；AcceptanceRecord/trusted record identity 是
+  `57cd9658-889f-4aba-a906-d36fdbd83a12`，trusted/canonical record Digest 是
+  `sha256:91db258fd01d76f345412e75926f5eb20261f2bfe5691c4734d603eb91703879`。
+- r12 的 complete ordered effective ADR identity sequence 是 `ADR-BP00-001-R2` 至
+  `ADR-BP00-007-R2`，随后 `ADR-BP00-008-R4`，再随后 `ADR-BP01-001-R1` 至
+  `ADR-BP01-008-R1`。每项 payload/Digest、record binding 和 external trusted tuple 只从
+  selected r12 package、revision-scoped AcceptanceRecord 与 package-external tuple 验证，
+  不在本计划复制或重定义。
+- r12 是 complete standalone snapshot，没有 base、dependency、inherited member、inherited ADR、
+  historical package、Git、discovery 或 mutable-current input。r11、r7、revision-0004 与更早
+  accepted revisions 都是 immutable historical accepted revisions；r5、r6、r8、r9 与 r10 都是
+  immutable unaccepted Candidates。它们均不得成为 BP02 effective/base/canonical/Digest/record/
+  trusted-tuple/verifier input。
+- BP01 的 accepted execution/authorization/side-effect reconciliation semantics 只作为 BP02
+  必须消费的 upstream boundary；BP03 只拥有安全、数据与隔离谓词；BP04 只拥有派发、迁移和资源
+  收敛可靠性语义；BP05 只拥有 Witness、freeze input 和 later evaluation。BP02 不复制或反向定义
+  任一切片的状态机。
+
+这些内容只记录 BP02 当前适用的已验证输入，不让本计划、Repository review、Git provenance 或
+transient verifier 成为 Blueprint、acceptance、trust 或 lifecycle authority。
+
+## 当前 reconciliation 与未来 writer boundary
+
+本阶段的唯一 writable ProjectControl paths 是：
+
+1. `STATUS.md`
+2. `plans/README.md`
+3. `plans/BP02_EXTENSION_PROVIDER_MODULE_AND_MODEL.md`
+
+`spec/blueprint/03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md`、`spec/blueprint/README.md` 与
+`spec/blueprint/DECISIONS.md` 是旧 root-package writer allowlist，不能用于当前或未来 BP02
+writer。直接写入它们会修改 immutable accepted package，故必须 fail closed。所有
+`spec/blueprint/**`、BP01 plan、BP03-BP05 plans、Contract、Application、Module implementation、
+verifier、fixture、AcceptanceRecord 和 trusted tuple 在本阶段均只读。
+
+未来 BP02 architecture work 必须先按 accepted r12/ADR-BP00-008-R4 的 generic successor
+procedure 形成新的 B0 proposal candidate。B0 必须提出但不得自行发行：一个 successor
+BlueprintRevision identity、所有 BP02 Decision Revision identities、选定或新提议的
+metadata/canonicalization protocol identities、完整 local canonical-member sequence、完整 local
+effective ADR sequence、noncanonical verifier boundary，以及 exact per-file B1 writable path set。
+未来 canonical package 只能位于
+`spec/blueprint/revisions/<authority-issued-successor-revision-id>/`；该占位 path 不是 identity
+issuance、成员声明或 writer allowlist。B0 candidate 必须先冻结，并由未参与 B0 writer 的 reviewer
+对 exact immutable candidate 做独立只读审查。只有 `0 blocker / 0 major / 0 minor` 才允许
+repository owner 另行 issue exact reviewed identities 并 activate exact reviewed B1 paths；本次
+reconciliation 不预授权 B0、B1 或任何 canonical writer。
 
 ## Scope
 
@@ -89,11 +140,21 @@
 
 ## 所有权边界
 
-- 状态与记录：本计划、`plans/README.md`、`STATUS.md`。
-- Blueprint：`spec/blueprint/03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md`、`spec/blueprint/README.md`、`spec/blueprint/DECISIONS.md`。
+- 当前 reconciliation 的状态与记录：本计划、`plans/README.md`、`STATUS.md`。
+- 当前 reconciliation 不拥有 Blueprint writer boundary。旧 root-package paths 已失效；未来 revision-
+  scoped canonical member、noncanonical helper 和 B1 exact writable path set 只能由另行 frozen、
+  independently reviewed B0 proposal 与后续 owner issuance 明确。
 - 其他路径只读；不创建 `START_HERE.md`。
 
 ## 验证与证据
+
+当前 reconciliation candidate 只验证：r12 explicit selected binding 的 no-Git strict
+accepted-consumption（可使用外部 transient validator，但它不进入 Repository 或 authority）、完整
+ordered ADR binding、Scope/Non-goals/ownership/validation/stop-condition/Rollback/risk consistency、
+exact three-path change set、`git diff --check`、Markdown relative links 和所有 protected paths
+未改变。它不声称完成以下 BP02 architecture delivery 或其 Fixture。
+
+未来 BP02 architecture delivery 才必须满足：
 
 - 交付必须包含 Capability Family Evolution、Ownership/Visibility/Activation、Eligibility、ExternalProviderServiceRef、Cache、lifecycle/authorization、Artifact、Port/Profile identity 和 qualification/test/formal governance 矩阵及适用 ADR。
 - F1-F10 全部具有正负结果、authority、输入漂移和独立架构审查；四种 MCP/Skill 组合逐项覆盖七条数据/执行路径及 declarative-only/executable-bearing 差异。
@@ -106,6 +167,12 @@
 ## 停止条件
 
 - 上游未 accepted、绑定漂移或后继必须修改 BP00/BP01 权威才能成立。
+- 当前 reconciliation 需要写入旧 root-package path、`spec/blueprint/**`、BP01/BP03-BP05 plan、
+  Contract、Application、Module implementation、verifier、fixture、AcceptanceRecord 或 trusted tuple，
+  或 r12 strict accepted-consumption / complete ordered ADR binding 无法独立确认。
+- future B0 proposal 未能明确 successor identity proposal、revision-scoped package/member boundary、
+  complete local effective ADR sequence、exact B1 writable path set 或 independent exact-candidate
+  review，则不得开始 B1 或任何 canonical writer。
 - capability evolution/classification、scope/visibility/authorization、ExternalProviderServiceRef、cache 或三 eligibility checkpoint 无法互斥闭合、未知输入不能 fail closed，或需默认 Experimental/跨 scope 复用。
 - lifecycle/activation/resolution 能绕过最终授权、expected state、唯一 active 或 accepted admission；denied 必须写状态；撤销后仍可解析/续租/执行。
 - target PublicExtensionPort Profile 集合无法证明稳定性收益、mandatory replacement/qualification 与双独立实现且又不能删除/降级；受限测试必须绕过安全闭包或 formal governance 与 qualification 无法分离。

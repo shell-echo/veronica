@@ -2,11 +2,12 @@
 
 ## 状态
 
-`in_progress`，但仅限 ProjectControl reconciliation。BP01/r12 已被接受；当前工作只重新确认
-BP02 的 applicable accepted input、Scope、Non-goals、ownership、validation、stop conditions、
-Rollback 和 remaining risks，并冻结为独立审查的 reconciliation candidate。它不是 BP02 B0/B1
-architecture execution authorization，不创建或修改任何 Blueprint canonical bytes，也不启动
-Contract、Application、Module implementation、TF00、Gate/Evidence 或 BP03-BP05。
+`in_progress`，但仅限 ProjectControl reconciliation 与 B0 initial-slice boundary correction。
+BP01/r12 已被接受；当前工作只重新确认 BP02 的 applicable accepted input、Scope、Non-goals、
+ownership、validation、stop conditions、Rollback 和 remaining risks，并锁定未来 B0 必须先选择
+一个有界 initial slice、明确延期范围和 ADR decomposition 的要求。它不是 BP02 B0/B1 architecture
+execution authorization，不创建或修改任何 Blueprint canonical bytes，也不启动 Contract、Application、
+Module implementation、TF00、Gate/Evidence 或 BP03-BP05。
 
 ## 目标
 
@@ -54,8 +55,16 @@ writer。直接写入它们会修改 immutable accepted package，故必须 fail
 verifier、fixture、AcceptanceRecord 和 trusted tuple 在本阶段均只读。
 
 未来 BP02 architecture work 必须先按 accepted r12/ADR-BP00-008-R4 的 generic successor
-procedure 形成新的 B0 proposal candidate。B0 必须提出但不得自行发行：一个 successor
-BlueprintRevision identity、所有 BP02 Decision Revision identities、选定或新提议的
+procedure 形成新的 B0 proposal candidate。B0 的首要决定是：完整 BP02 Scope 中哪些 concerns 构成
+一个精确、有界、可单独审查的 initial successor slice，哪些 concerns 明确延期到后续 BP02
+slice/revision。B0 不得把本计划完整 Scope、标题相邻性或一个笼统的“extension ecosystem”自动当作
+单一 successor 的内容。它必须以独立 authority、consumer、state/compatibility commitment、change
+reason、validation burden 和 BP01-BP05 ownership seam 论证该切分；chosen slice 的每项独立 decision
+必须映射到相应的 proposed Decision Revision identity，deferred concerns 不得隐式进入 canonical
+member、effective ADR sequence、B1 writable path 或后续 acceptance claim。
+
+在完成上述切分后，B0 才必须提出但不得自行发行：该 initial slice 的一个 successor
+BlueprintRevision identity、该 slice 的所有 Decision Revision identities、选定或新提议的
 metadata/canonicalization protocol identities、完整 local canonical-member sequence、完整 local
 effective ADR sequence、noncanonical verifier boundary，以及 exact per-file B1 writable path set。
 未来 canonical package 只能位于
@@ -66,6 +75,11 @@ repository owner 另行 issue exact reviewed identities 并 activate exact revie
 reconciliation 不预授权 B0、B1 或任何 canonical writer。
 
 ## Scope
+
+本节是 BP02 的完整 ProjectControl problem space，不是单一 future successor 的自动 member
+declaration，也不预先选择 initial slice。B0 必须为下列每个 concern 明确 `selected` 或 `deferred`，
+并为 selected concern 给出本计划所要求的 ADR decomposition 与验证边界；deferred concern 保持
+未决定，不获得 canonical、compatibility、qualification、acceptance 或 implementation authority。
 
 ### Capability identity、演进与分类
 
@@ -154,7 +168,9 @@ ordered ADR binding、Scope/Non-goals/ownership/validation/stop-condition/Rollba
 exact three-path change set、`git diff --check`、Markdown relative links 和所有 protected paths
 未改变。它不声称完成以下 BP02 architecture delivery 或其 Fixture。
 
-未来 BP02 architecture delivery 才必须满足：
+未来 BP02 architecture delivery 才必须满足。B0 必须先区分 initial slice 的交付义务和 deferred
+slice 的后续义务；B1 只能 materialize 已选中、已映射 ADR、并具有相应验证边界的 initial slice，
+不得以 partial delivery 宣称完整 BP02 Scope 已被交付：
 
 - 交付必须包含 Capability Family Evolution、Ownership/Visibility/Activation、Eligibility、ExternalProviderServiceRef、Cache、lifecycle/authorization、Artifact、Port/Profile identity 和 qualification/test/formal governance 矩阵及适用 ADR。
 - F1-F10 全部具有正负结果、authority、输入漂移和独立架构审查；四种 MCP/Skill 组合逐项覆盖七条数据/执行路径及 declarative-only/executable-bearing 差异。
@@ -170,9 +186,10 @@ exact three-path change set、`git diff --check`、Markdown relative links 和�
 - 当前 reconciliation 需要写入旧 root-package path、`spec/blueprint/**`、BP01/BP03-BP05 plan、
   Contract、Application、Module implementation、verifier、fixture、AcceptanceRecord 或 trusted tuple，
   或 r12 strict accepted-consumption / complete ordered ADR binding 无法独立确认。
-- future B0 proposal 未能明确 successor identity proposal、revision-scoped package/member boundary、
-  complete local effective ADR sequence、exact B1 writable path set 或 independent exact-candidate
-  review，则不得开始 B1 或任何 canonical writer。
+- future B0 proposal 未能先明确并论证一个有界 initial slice、deferred concerns、selected decisions
+  的 ADR decomposition，或未能明确该 slice 的 successor identity proposal、revision-scoped
+  package/member boundary、complete local effective ADR sequence、exact B1 writable path set 或
+  independent exact-candidate review，则不得开始 B1 或任何 canonical writer。
 - capability evolution/classification、scope/visibility/authorization、ExternalProviderServiceRef、cache 或三 eligibility checkpoint 无法互斥闭合、未知输入不能 fail closed，或需默认 Experimental/跨 scope 复用。
 - lifecycle/activation/resolution 能绕过最终授权、expected state、唯一 active 或 accepted admission；denied 必须写状态；撤销后仍可解析/续租/执行。
 - target PublicExtensionPort Profile 集合无法证明稳定性收益、mandatory replacement/qualification 与双独立实现且又不能删除/降级；受限测试必须绕过安全闭包或 formal governance 与 qualification 无法分离。
@@ -197,3 +214,5 @@ exact three-path change set、`git diff --check`、Markdown relative links 和�
 - scope 隔离与物理去重存在存储、命中率、隐私和诊断权衡；Digest/URL 工程便利不构成 identity 或 authorization 证据。
 - 模型能力声明、成本/时延观测与 Provider capacity/availability 可能漂移或不可比较；动态选择的可预测性、回退时延和跨厂商差异仍待 ADR、Fixture 与真实实现证据决定。
 - Principal-scoped constraints 与多层 Operator policy 的有效合并语义尚未由 accepted Blueprint 决定；quality claim 即使具有 provenance 也可能因样本、范围或时间漂移而不可比较。
+- 当前 BP02 Scope 横跨多个独立 authority 与 compatibility surface；如果 B0 不能以明确的 initial
+  slice、deferred concerns 和 ADR decomposition 消除该聚合风险，必须保持 B1 与 canonical writer 停止。

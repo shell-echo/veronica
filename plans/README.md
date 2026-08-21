@@ -8,8 +8,8 @@ BP00、BP00R1、BP00R2、BP00R3、BP00R4 与 BP01 均为 `accepted`。r5、r6、
 standalone snapshot Candidates 均为 unaccepted immutable history。BP01 的 r12 standalone snapshot
 已完成 B1、D1-D4 与 required independent reviews，是当前 selected accepted Blueprint input；r11
 是 immutable historical accepted snapshot，不是 r12 input。BP02 当前为 `blocked`，仅在
-ProjectControl 文档内处理 r13 B1 finding correction/replan；BP03-BP05 为 `planned`。BP01 acceptance
-和 BP02 B0 都不启动 Contract、Application、Module、TF00、Gate/Evidence 或任何后继 maturity
+ProjectControl 文档内准备 r13 B1 finding 的 r14 successor correction/replan proposal；BP03-BP05 为 `planned`。BP01 acceptance
+和 BP02 correction/replan 都不启动 Contract、Application、Module、TF00、Gate/Evidence 或任何后继 maturity
 conclusion。
 
 ## 状态规则
@@ -37,7 +37,7 @@ authority 或长期 ProjectControl fact。
 | BP00R3 | `accepted` | standalone snapshot packaging、selection、integrity 与 acceptance closeout boundary | [独立 Blueprint 快照重规划](BP00R3_RECURSIVE_BLUEPRINT_REVISION_RESOLUTION.md) | retained historical r7 package、revision-scoped record 与 package-external trusted tuple |
 | BP00R4 | `accepted` | successor standalone snapshot 的 issuance、canonicalization、package 与 verifier boundary | [通用独立后继快照协议](BP00R4_GENERIC_STANDALONE_SUCCESSOR_SNAPSHOT_PROTOCOL.md) | immutable historical accepted r11 standalone snapshot；r8-r10 Candidates 均为 immutable unaccepted history |
 | BP01 | `accepted` | Agent execution、context、workspace、recovery 与 multi-agent semantics | [Agent execution and multi-agent](BP01_AGENT_EXECUTION_CONTEXT_AND_MULTI_AGENT.md) | accepted r12 standalone snapshot；r11 仅为 historical accepted snapshot，BP01 acceptance 不授权后继 implementation |
-| BP02 | `blocked` | Extension、Provider、Module、model 与 Artifact lifecycle；当前仅处理 r13 B1 finding correction/replan | [Extension and Provider model](BP02_EXTENSION_PROVIDER_MODULE_AND_MODEL.md) | accepted r12 selected binding；r13 B1 review 为 `0 blocker / 1 major / 0 minor`，canonical self-identity 冲突阻止 B1；新 successor proposal、candidate review 与 B1 authorization 必须重新完成 |
+| BP02 | `blocked` | Extension、Provider、Module、model 与 Artifact lifecycle；当前仅准备 r14 successor correction/replan proposal | [Extension and Provider model](BP02_EXTENSION_PROVIDER_MODULE_AND_MODEL.md) | accepted r12 selected binding；r13 B1 review 为 `0 blocker / 1 major / 0 minor`，canonical self-identity 冲突阻止 B1；r14 proposal、exact-candidate review、owner issuance/authorization 与 B1 必须依序重新完成 |
 | BP03 | `planned` | Business、安全、tenancy、credential、usage 与 data governance | [Security and data governance](BP03_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md) | BP02=`accepted` |
 | BP04 | `planned` | Control plane、reliability、recovery、capacity 与 operations | [Reliability and operations](BP04_CONTROL_PLANE_RELIABILITY_AND_OPERABILITY.md) | BP03=`accepted` |
 | BP05 | `planned` | Witness、freeze input 与 later evaluation | [Witness and freeze acceptance](BP05_KERNEL_WITNESS_EVALUATION_AND_FREEZE.md) | BP04=`accepted` 与单独索引的 TF00 work |
@@ -48,11 +48,13 @@ exact-candidate review 与 D4 closeout 均已完成；其历史 ProjectControl �
 AcceptanceRecord 或 package-external trusted tuple，也不构成后继 implementation authorization。
 
 BP02 的 r13 B1 Candidate review 未满足 `0/0/0`：README 选择 successor revision，但三个保留的规范
-成员仍声明 r12 self-identity。r13 保持 immutable、unaccepted historical Candidate；不得 repair in
-place、amend、accept 或进入 D1。当前只允许在 BP02 计划、`plans/README.md` 与 `STATUS.md` 内记录
-correction/replan 边界。新的 successor identity、canonical member self-identity 规则和 B1 writable
-paths 必须先形成新的 ProjectControl proposal，并由未参与 writer 的 reviewer 对该 exact proposal
-独立审查至 `0/0/0`；该 review 不自动签发 identity、不恢复 B1，也不替代后续 owner authorization。
+成员仍声明 r12 self-identity，其中一项仍声明五成员 package。r13 保持 immutable、unaccepted historical
+Candidate；不得 repair in place、amend、rebind、accept 或进入 D1。当前只允许在 BP02 计划、
+`plans/README.md` 与 `STATUS.md` 内形成 non-authoritative r14 successor correction/replan proposal。
+该 proposal 必须锁定六个 r14 canonical members 的 r14 selected-package self-identity、保留架构语义与
+package self-description 的边界、完整本地 effective ADR sequence 和 B1 exact writable paths；不得把
+r12 或 r13 变成 r14 input。proposal 必须冻结，并由未参与 writer 的 reviewer 对该 exact proposal 独立
+审查至 `0/0/0`。该 review 不签发 identity、不恢复 B1，也不替代后续单独的 owner issuance/authorization。
 
 ## 执行规则
 

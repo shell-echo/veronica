@@ -2,10 +2,13 @@
 
 ## 状态
 
-`blocked`。BP01/r12 已被接受；historical B0 plan-only proposal 已形成，但 r13 B1 Candidate 的独立
-只读 review 为 `0 blocker / 1 major / 0 minor`。当前只允许在本计划、`plans/README.md` 与 `STATUS.md`
-内准备 r14 successor correction/replan proposal；不得创建或修改任何 Blueprint canonical bytes，不得启动 B1、
-Contract、Application、Module implementation、TF00、Gate/Evidence 或 BP03-BP05。
+`in_progress`，但仅限 owner-authorized r14 D0 acceptance-envelope ProjectControl candidate
+preparation。BP01/r12 已被接受；r13 B1 Candidate 仍是 immutable、unaccepted historical Candidate，
+其独立只读 review 为 `0 blocker / 1 major / 0 minor`。r14 B1 Candidate 已冻结，并已由未参与 writer 的
+reviewer 对 exact immutable candidate 完成 `0 blocker / 0 major / 0 minor` independent read-only review。
+r14 仍是 immutable、unaccepted Candidate；当前只允许修改本计划、`plans/README.md` 与 `STATUS.md` 来形成
+D0 acceptance envelope。不得创建或修改任何 Blueprint canonical bytes，不得启动 D1、Contract、Application、
+Module implementation、TF00、Gate/Evidence 或 BP03-BP05。
 
 ## 目标
 
@@ -38,9 +41,9 @@ Contract、Application、Module implementation、TF00、Gate/Evidence 或 BP03-B
 这些内容只记录 BP02 当前适用的已验证输入，不让本计划、Repository review、Git provenance 或
 transient verifier 成为 Blueprint、acceptance、trust 或 lifecycle authority。
 
-## Historical B0 proposal 与 r14 successor boundary
+## r13 historical Candidate、r14 B1 Candidate 与 D0 boundary
 
-本阶段的唯一 writable ProjectControl paths 是：
+当前 D0 的唯一 writable ProjectControl paths 是：
 
 1. `STATUS.md`
 2. `plans/README.md`
@@ -63,9 +66,9 @@ installation、activation、resolution 或 dispatch 当作 classification 的结
 | Proposal | Purpose | Authority boundary |
 |---|---|---|
 | `veronica-blueprint-kernel-v1-revision-0013` | immutable historical Candidate for this initial slice | unaccepted; review blocked by a canonical self-identity Major; not current, writable, eligible for D1, or an r14 input |
-| `veronica-blueprint-kernel-v1-revision-0014` | one proposed successor for the same initial slice | proposal only, not an issued identity; it must be a self-contained standalone package, not a base/delta repair of r13 or r12 |
-| `ADR-BP02-001-R1` | Capability Port/Profile identity and compatible evolution | r14 proposal retains this exact local payload, identity and Digest unchanged; it may not define Provider runtime behavior or security predicates |
-| `ADR-BP02-002-R1` | Capability classification and classification's non-grant boundary | r14 proposal retains this exact local payload, identity and Digest unchanged; classification cannot grant installation, activation, resolution, dispatch, qualification, or maturity |
+| `veronica-blueprint-kernel-v1-revision-0014` | immutable Candidate for the same initial slice | frozen self-contained standalone package; neither a base/delta repair of r13 or r12 nor an accepted/current selected input |
+| `ADR-BP02-001-R1` | Capability Port/Profile identity and compatible evolution | r14 Candidate retains this exact local payload, identity and Digest unchanged; it may not define Provider runtime behavior or security predicates |
+| `ADR-BP02-002-R1` | Capability classification and classification's non-grant boundary | r14 Candidate retains this exact local payload, identity and Digest unchanged; classification cannot grant installation, activation, resolution, dispatch, qualification, or maturity |
 | `veronica-blueprint-standalone-successor-metadata-v1` and `veronica-blueprint-standalone-successor-c14n-v2` | already accepted generic standalone protocol selected for the proposal | selection is not a protocol reissuance or modification |
 
 `ADR-BP02-001-R1` and `ADR-BP02-002-R1` have separate change reasons: the former binds identity and
@@ -83,9 +86,7 @@ Gateway/completion/mapping; qualification, restricted test admission and PublicE
 F3-F10. Deferred concerns do not enter the proposed canonical member content, effective ADR set, B1 path
 set, compatibility claim, qualification claim, acceptance input or implementation authorization.
 
-The r14 proposal uses the accepted standalone protocol and exactly this future canonical-member sequence. None
-is writable until the r14 proposal has passed its independent review and a later separate owner issuance and B1
-authorization has named this exact scope:
+The frozen r14 B1 Candidate uses the accepted standalone protocol and exactly this canonical-member sequence:
 
 1. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0014/00_ARCHITECTURE_BASELINE.md`
 2. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0014/01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md`
@@ -94,7 +95,7 @@ authorization has named this exact scope:
 5. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0014/DECISIONS.md`
 6. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0014/README.md`
 
-Retained architecture semantics may be reused only as r14-local canonical content. Every r14 member's
+Retained architecture semantics are r14-local canonical content. Every r14 member's
 package-level self-description must bind itself to the selected r14 standalone package:
 `00_ARCHITECTURE_BASELINE.md`,
 `01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md`, `02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md`, and
@@ -118,20 +119,20 @@ package-level `DECISIONS.md` self-description must not rewrite those payloads. I
 member-count statement inside retained `ADR-BP00-007-R2` is not an r14 member declaration and must not be changed
 to repair r14.
 
-The B0 verifier boundary is external and transient, not a Repository helper path or B1 writable file. A
-future validator must consume only an explicit selected tuple `(revision_id, expected_blueprint_digest,
+The verifier boundary remains external and transient, not a Repository helper path or B1 writable file. A
+validator must consume only an explicit selected tuple `(revision_id, expected_blueprint_digest,
 export_root)` and, for accepted consumption, the complete package-external trusted tuple; it must reject
 Git, discovery, independent package locators, base/history lookup and lifecycle inference. B0 and B1 do
 not create a verifier, fixture, script or other noncanonical Repository artifact.
 
-B0 itself was required to freeze as an exact immutable ProjectControl candidate and receive independent
-read-only review. That historical B0 review does not issue r13 or authorize B1 after the r13 B1 finding. The
-r14 correction/replan proposal must itself freeze as an exact immutable ProjectControl candidate and receive a
-new independent read-only `0 blocker / 0 major / 0 minor` review. Only after that review may the repository
-owner separately decide the exact r14/retained-ADR issuance boundary and authorize a B1 writer on exactly the
-six paths above. No identity is issued, no path is activated, and no canonical content is created here.
+B0 froze as an exact immutable ProjectControl candidate and received independent read-only review. That
+historical B0 review did not issue r13 or authorize B1 after the r13 B1 finding. The r14 correction/replan
+candidate also froze and passed a new independent read-only `0 blocker / 0 major / 0 minor` review. A separate
+owner authorization then activated the six paths above for B1 only; B1 has now frozen the r14 Candidate and its
+own exact-candidate independent review also reached `0/0/0`. Neither review creates acceptance or trust
+authority. No r14 identity or protocol is issued or reissued by D0, and D0 creates no canonical content.
 
-## r13 finding and r14 correction/replan envelope
+## r13 finding, r14 correction, and B1 review
 
 The r13 B1 Candidate remains an immutable, unaccepted historical Candidate. Its independent review found
 one Major: the r13 standalone README selects revision-0013 while the first three retained normative members
@@ -139,18 +140,73 @@ still declare revision-0012 as their own snapshot identity. This is a canonical 
 an acceptance or lifecycle result. The Candidate must not be amended, rebound, accepted, or repaired in
 place.
 
-This correction envelope is ProjectControl-only and limited to this plan, `plans/README.md`, and `STATUS.md`.
-It may record the finding, the blocked B1 state, the recovery condition, and a new non-authoritative successor
-proposal boundary. It may not issue a new BlueprintRevision or ADR identity, modify `spec/blueprint/**`,
-create a verifier or fixture, create an AcceptanceRecord or trusted tuple, or authorize D1.
+The correction/replan envelope was ProjectControl-only and was limited to this plan, `plans/README.md`, and
+`STATUS.md`. It recorded the finding, blocked B1 state, recovery condition, and the successor boundary. It did
+not issue a new BlueprintRevision or ADR identity, modify `spec/blueprint/**`, create a verifier or fixture, or
+create an AcceptanceRecord or trusted tuple.
 
-Before any new B1 writer, the r14 proposal must state its one exact proposed identity and the six exact r14
-canonical paths above. It must explicitly distinguish reusable architecture/ADR semantics from a selected
+Before the r14 B1 writer, the r14 proposal stated its one exact proposed identity and the six exact r14
+canonical paths above. It explicitly distinguished reusable architecture/ADR semantics from a selected
 package's self-identity: r14-local members declare r14, while retained BP02 R1 Decision Revision payloads remain
-the exact same local payloads. It must freeze as a new immutable ProjectControl candidate and receive an
-independent read-only review of that exact candidate with `0 blocker / 0 major / 0 minor`. Only then may the
-repository owner separately issue the selected identity boundary and authorize a new B1 writer. The historical
-r13 B0 and B1 reviews do not transfer to the r14 proposal or candidate.
+the exact same local payloads. It froze as a new immutable ProjectControl candidate and received an independent
+read-only review of that exact candidate with `0 blocker / 0 major / 0 minor`; the owner then separately
+authorized the r14 B1 writer. The historical r13 B0 and B1 reviews did not transfer to the r14 proposal or
+candidate. The completed r14 B1 review is only the D0 precondition, not a substitute for D0 review, D1, D2,
+D3, D4, acceptance, or current selection.
+
+## r14 Candidate 与 D0 acceptance envelope
+
+`veronica-blueprint-kernel-v1-revision-0014` 的六个 canonical members 已在其 revision-scoped
+standalone package 内冻结为 Blueprint Candidate；其 independent B1 review 为 `0 blocker / 0 major /
+0 minor`。r14 的 declared Blueprint Digest 是
+`sha256:c67e6134d35d63295b6c94de2346339d8d0ae23be6c9d4fa610ee409e41a8ff5`。该事实不发行
+acceptance、trusted tuple 或 AcceptanceRecord。r14 在 D4 前继续是 unaccepted Candidate，r12 继续是
+current selected accepted Blueprint input。BP02 当前为 `in_progress`，且仅表示 owner-authorized D0
+Repository ProjectControl acceptance-envelope preparation；不表示任何 canonical writer、Contract、
+Application、Module、TF00、Gate/Evidence、BP03-BP05 或 implementation 已开始。
+
+D0 的 exact writable path set 仅为：
+
+1. `STATUS.md`
+2. `plans/README.md`
+3. `plans/BP02_EXTENSION_PROVIDER_MODULE_AND_MODEL.md`
+
+D0 不得修改任何 `spec/blueprint/**` byte、创建 AcceptanceRecord、发行 trusted tuple/record identity/
+Digest、改写 r13 Candidate、把 r14 标为 accepted，或授权 D1-D4。D0 必须冻结为新的 immutable
+Repository candidate；未参与 D0 writer 的 independent reviewer 只能审该 exact candidate。只有 verdict
+`0 blocker / 0 major / 0 minor` 才可进入单独 owner authorization 的 D1；非零 verdict fail closed。
+
+### D1-D4 分离 lifecycle
+
+- **D1**：仅在 D0 exact-candidate review `0/0/0` 后，由 `veronica-repository-owner` 在 Repository
+  外为 r14 发行 complete package-external trusted tuple：acceptance authority identity、AcceptanceRecord
+  identity 与 expected canonical record Digest。该 tuple 是为 exact r14 Candidate 的后续 record binding
+  所选 trusted input；它不复制或替代 r14 local `DECISIONS.md` 的 final complete ordered 18-entry
+  effective ADR identity/Digest set。D1 不写入、stage 或 commit Repository path；D1 tuple 不能由 Digest、
+  Git、review、ProjectControl 或 record path 推导。
+- **D2**：只有 D1 complete tuple、环境/路径无 drift 和另一份明确 owner authorization 后，唯一 writer
+  仅创建 `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0014/ACCEPTANCE_RECORD`。它是
+  noncanonical record，必须 bind exact r14 identity/Digest、complete ordered 18-entry ADR binding 与 D1
+  tuple。D2 不改变 r14 six canonical members、状态/导航文档或 trusted authority。
+- **D3**：未参与 D2 的 reviewer 对 exact frozen D2 candidate 独立只读审查。最少覆盖 one-path boundary、
+  record canonical Digest、r14 strict accepted-consumption against D1、no-Git CandidateIntegrity、ordered
+  18 ADR binding 与 canonical members unchanged。只有 `0/0/0` 可进入 D4；D3 verdict 不承担 lifecycle
+  authority，也不执行 D4。
+- **D4**：只有 D3 `0/0/0`、环境/路径无 drift 与新的 owner authorization 后才可执行。其 exact writable
+  path set 必须恰为：
+
+  1. `STATUS.md`
+  2. `plans/README.md`
+  3. `plans/BP02_EXTENSION_PROVIDER_MODULE_AND_MODEL.md`
+  4. `README.md`
+  5. `docs/README.md`
+  6. `docs/ROADMAP.md`
+  7. `docs/TERMINOLOGY.md`
+
+  D4 只同步已证明的 lifecycle/navigation facts：r14 becomes selected accepted input，BP02=`accepted`，
+  r12 remains immutable historical accepted snapshot but is not r14 input，r13 remains immutable unaccepted
+  historical Candidate，BP03-BP05 remain planned。D4 不复制完整 18 ADR Digest set，不修改 canonical
+  members/record/tuple/verifier，且不把 Git、review、ProjectControl 或 verifier output 提升为 authority。
 
 ## Scope
 
@@ -232,26 +288,29 @@ authority。
 
 ## 所有权边界
 
-- 当前 reconciliation 的状态与记录：本计划、`plans/README.md`、`STATUS.md`。
-- 当前 reconciliation 不拥有 Blueprint writer boundary。旧 root-package paths 已失效；未来 r14
-  revision-scoped canonical members、external transient verifier boundary 和 B1 exact writable path set 只能由
-  此处的 r14 proposal、其冻结后的独立 review 和后续 owner issuance/authorization 明确；不存在 Repository
-  helper path 或 B1 可写的 noncanonical file。
+- 当前 D0 acceptance-envelope 的状态与记录：本计划、`plans/README.md`、`STATUS.md`。
+- D0 不拥有 Blueprint writer boundary，也不重新打开已经完成的 r14 B1 boundary。旧 root-package paths
+  继续失效；r14 revision-scoped canonical members、external transient verifier boundary 和 B1 exact writable
+  path set 是已经冻结的 Candidate facts，不因 D0 变成可写。不存在 Repository helper path 或 D0/B1 可写的
+  noncanonical file；D2 的唯一 record path 必须等待 D1 tuple 与独立 owner authorization。
 - 其他路径只读；不创建 `START_HERE.md`。
 
 ## 验证与证据
 
-当前 r14 ProjectControl replan candidate 只验证：r12 explicit selected binding 的 no-Git strict
-accepted-consumption（可使用外部 transient validator，但它不进入 Repository 或 authority）、complete
-ordered ADR binding、r13 historical-Candidate protection、r14 self-identity/retained-semantics boundary、
-selected/deferred scope、two-ADR decomposition、future B1 boundary、BP01-BP05 ownership、
-Scope/Non-goals/validation/stop-condition/Rollback/risk consistency、exact three-path change set、
-`git diff --check`、Markdown relative links 和所有 protected paths 未改变。它不声称完成 initial slice
-的 canonical delivery 或任何 BP02 Fixture。
+当前 D0 candidate 验证：r14 explicit selected binding 的 no-Git CandidateIntegrity、declared Blueprint
+Digest recomputation、exactly six canonical members、r14-local complete ordered 18-entry effective ADR
+identity/Digest sequence、empty replacement declaration 与 AcceptanceRecord absence；r12 explicit selected
+binding 的 no-Git strict accepted-consumption regression（可使用外部 transient validator，但它不进入
+Repository 或 authority）；r13 historical-Candidate protection；r14 self-identity/retained-semantics boundary；
+selected/deferred scope、two-ADR decomposition、D1-D4 separation、BP01-BP05 ownership、Scope/Non-goals/
+validation/stop-condition/Rollback/risk consistency、exact three-path change set、`git diff --check`、frozen
+candidate `git show --check`、Markdown relative links 和所有 protected paths 未改变。D0 不得声称 r14
+strict accepted-consumption 已通过：该验证只有 D1 tuple 与 D2 record 同时存在后才适用。D0 也不声称
+initial slice 的 canonical delivery、BP02 completion 或任何 BP02 Fixture。
 
-未来 BP02 architecture delivery 才必须满足。B1 只能 materialize 已选中、已映射 ADR、并具有
-相应验证边界的 initial slice，且不得以 partial delivery 宣称完整 BP02 Scope 已被交付。F1-F2
-属于当前 initial slice 的 future B1 validation surface；F3-F10 继续属于 deferred slice 的后续义务：
+未来 BP02 architecture delivery 必须由新的独立切片满足。r14 B1 Candidate 只 materialized 已选中、
+已映射 ADR、并具有相应验证边界的 initial slice，且不以 partial delivery 宣称完整 BP02 Scope 已被交付。
+F1-F2 是该 current initial slice 的 validation surface；F3-F10 继续属于 deferred slice 的后续义务：
 
 - 当前 initial B1 只验证 Capability Family Evolution、Port/Profile identity、classification/non-grant
   boundary 及 F1-F2 的正负结果；它不得要求或暗含 Ownership/Visibility/Activation、Eligibility、
@@ -271,12 +330,13 @@ Scope/Non-goals/validation/stop-condition/Rollback/risk consistency、exact thre
 ## 停止条件
 
 - 上游未 accepted、绑定漂移或后继必须修改 BP00/BP01 权威才能成立。
-- 当前 reconciliation 需要写入旧 root-package path、`spec/blueprint/**`、BP01/BP03-BP05 plan、
-  Contract、Application、Module implementation、verifier、fixture、AcceptanceRecord 或 trusted tuple，
-  或 r12 strict accepted-consumption / complete ordered ADR binding 无法独立确认。
-- r14 correction/replan 未能锁定 standalone self-identity 与 retained-content 的明确边界、完整 local
-  effective ADR sequence、精确六路径 B1 allowlist，或新的 exact proposal 未冻结并通过独立 `0/0/0`
-  review，则不得 issue identity、开始 B1 或任何 canonical writer。
+- D0 需要写入旧 root-package path、`spec/blueprint/**`、BP01/BP03-BP05 plan、Contract、Application、
+  Module implementation、verifier、fixture、AcceptanceRecord 或 trusted tuple，或 r14 no-Git
+  CandidateIntegrity/Digest/complete ordered 18-entry ADR binding、r12 strict accepted-consumption regression
+  无法独立确认。
+- r14 B1 Candidate 或其 independent `0/0/0` review 不再能与 exact immutable object 对应，D0 未冻结并
+  通过独立 `0/0/0` review，或 D1-D4 的 authority/path boundary 不能保持分离，则不得进入 D1、D2、D3、D4
+  或任何 canonical writer。
 - capability evolution/classification、scope/visibility/authorization、ExternalProviderServiceRef、cache 或三 eligibility checkpoint 无法互斥闭合、未知输入不能 fail closed，或需默认 Experimental/跨 scope 复用。
 - lifecycle/activation/resolution 能绕过最终授权、expected state、唯一 active 或 accepted admission；denied 必须写状态；撤销后仍可解析/续租/执行。
 - target PublicExtensionPort Profile 集合无法证明稳定性收益、mandatory replacement/qualification 与双独立实现且又不能删除/降级；受限测试必须绕过安全闭包或 formal governance 与 qualification 无法分离。
@@ -302,5 +362,6 @@ Scope/Non-goals/validation/stop-condition/Rollback/risk consistency、exact thre
 - scope 隔离与物理去重存在存储、命中率、隐私和诊断权衡；Digest/URL 工程便利不构成 identity 或 authorization 证据。
 - 模型能力声明、成本/时延观测与 Provider capacity/availability 可能漂移或不可比较；动态选择的可预测性、回退时延和跨厂商差异仍待 ADR、Fixture 与真实实现证据决定。
 - Principal-scoped constraints 与多层 Operator policy 的有效合并语义尚未由 accepted Blueprint 决定；quality claim 即使具有 provenance 也可能因样本、范围或时间漂移而不可比较。
-- 当前 BP02 Scope 横跨多个独立 authority 与 compatibility surface；如果 B0 不能以明确的 initial
-  slice、deferred concerns 和 ADR decomposition 消除该聚合风险，必须保持 B1 与 canonical writer 停止。
+- 当前 BP02 Scope 横跨多个独立 authority 与 compatibility surface；r14 仅交付明确的 initial slice，
+  其余 concern 仍需后续单独选择、授权与 revision。D0 不得把候选的接受生命周期误述为完整 BP02 Scope
+  已交付，或以 acceptance 流程消除该聚合风险。

@@ -3,7 +3,8 @@
 > 最后更新：2026-08-23
 
 Veronica 仍处于 Blueprint architecture design。BP00、BP00R1、BP00R2、BP00R3、BP00R4、BP01、
-BP02、BP02R1 与 BP02R2 均为 `accepted`，BP03-BP05 为 `planned`。BP02R2 的 r16 已完成 B1、D1
+BP02、BP02R1 与 BP02R2 均为 `accepted`；BP03 为 `in_progress` 且只执行 ProjectControl readiness，
+BP03R1-BP03R3、BP04 与 BP05 为 `planned`。BP02R2 的 r16 已完成 B1、D1
 package-external trusted tuple issuance、D2 revision-scoped AcceptanceRecord、D3 exact-candidate independent
 `0 blocker / 0 major / 0 minor` review 与 D4 Repository closeout，是当前 selected accepted Blueprint input。
 r15、r14、r12、r11、r7、
@@ -16,8 +17,9 @@ r15/ADR-BP02-003-R1/004-R1 exact proposal、六成员 content、Digest、transie
 已闭合；第一次 B1 independent review 的 ProjectControl Major 已修正，第二轮 review 达 `0/0/0`；D0-D4
 与 strict accepted-consumption 已闭合，r15 已接受并现为 historical predecessor。BP02R2 r16 六成员、
 Digests、candidate-integrity/no-Git self-test、self-review、B1/D0/D3 independent `0/0/0` reviews、D1 tuple、
-D2 record、D4 closeout 与 strict accepted-consumption 均已闭合。BP03 的声明上游 input 已具备，但必须
-单独完成 readiness reconciliation；当前不得转为 `ready` 或开始 writer。Contract、Application、Module、TF00、
+D2 record、D4 closeout 与 strict accepted-consumption 均已闭合。BP03 readiness 已把原单体 Scope 拆为
+authorization/Credential、usage/settlement、data/deletion 与 content security 四个顺序 successor，并
+冻结首个 r17 七成员 proposal；当前没有 Blueprint writer，不得创建 Candidate。Contract、Application、Module、TF00、
 Gate/Evidence 和 Application implementation 均未开始。
 
 ## 当前切片
@@ -33,7 +35,9 @@ Gate/Evidence 和 Application implementation 均未开始。
 | BP02 | `accepted` | r14 initial slice 保持 immutable historical accepted snapshot；其 deferred concerns 由独立后继切片治理。 |
 | BP02R1 | `accepted` | r15 lifecycle 与 required independent reviews 已闭合；r15 为 immutable historical accepted predecessor，不是 r16 input。 |
 | BP02R2 | `accepted` | r16 B1、D1-D4、strict accepted-consumption 与 required independent reviews 已闭合，成为 current selected accepted Blueprint input。 |
-| BP03-BP05 | `planned` | BP03 的 accepted upstream input 已具备，下一步单独执行 readiness reconciliation，尚无 writer authorization；BP04-BP05 继续等待各自声明的 accepted upstream input。 |
+| BP03 | `in_progress` | 当前只执行 ProjectControl readiness；r16 accepted input 已具备，r17 exact proposal 未获 Blueprint writer authorization。 |
+| BP03R1-BP03R3 | `planned` | 依次治理 usage/settlement、data/deletion、content security；每项等待前一 successor accepted 后独立 readiness。 |
+| BP04-BP05 | `planned` | BP04 等待 BP03R3 accepted；BP05 继续等待 BP04 accepted 与单独索引的 TF00 work。 |
 
 ## 当前 accepted upstream input
 
@@ -65,14 +69,17 @@ canonical source、Digest input、record input 或 trust authority。
   closeout 不启动 BP03-BP05、Contract、
   Application、Module、TF00、Gate/Evidence、Kernel Freeze、Evaluation 或任何成熟度结论。历史
   readiness、dispatch 和 execution baseline 均不构成后继 implementation authorization。
-- BP03 计划明确消费 BP02 capability lifecycle、Artifact 核心状态、transformation
-  operation/lifecycle/completion、declarative-only/executable-bearing Skill 内容分类与
-  Promotion/Delivery Eligibility。r16 已以 standalone snapshot 保留 r15 Capability scope/checkpoint 与
-  必要 Provider/Binding reference，并闭合 Artifact、transformation 与 Skill content 语义。完整 routing、
-  minimum-test admission、qualification 与 BP04 delivery reliability 均不作为 BP03 前置。两个 slices 的
-  精确 proposals、validation、独立 review 与 accepted inputs 已闭合，但这只使 BP03 的声明上游 input
-  具备；BP03 仍须独立 readiness reconciliation，不能由 `planned` 直接转为 writer，也不得由 BP03、
-  Contract 或 Application 反向改写 BP02 authority。
+- BP03 readiness 已确认 r16 提供 BP00 product lineage、BP01 execution/context 与 BP02 Capability/
+  Artifact/transformation/Skill directed seams。原 BP03 同时包含 authorization、accounting、data governance
+  与 content security 四条不同事实链；当前 ProjectControl 将其顺序拆为 BP03、BP03R1、BP03R2、BP03R3，
+  避免重复 writer、隐式跨事务和超大不可回滚 Candidate。首个 r17 proposal 只覆盖 intent/grant admission、
+  operation authorization contraction、Approval/control 与 Credential；readiness review 不形成 Blueprint
+  Candidate、writer authorization、acceptance、Contract、Gate/Evidence 或 security maturity。
+- Proposed r17 是七成员 standalone successor，计划追加 `ADR-BP03-001-R1` 至 `ADR-BP03-003-R1`，
+  并新增 r17-local `04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md`；`00`-`03` 只允许 package self-identity
+  更新。当前未创建任何 r17 path、Digest、tuple 或 record。主要开放风险是 finite-use Approval 的并发
+  reservation/consume/release 与 BP04 reliability seam、CredentialGrant 无法由部分 Provider 细粒度执行，
+  以及 exact review 可能要求继续拆分；任何一项都不能通过扩大 writer 或放宽 fail-closed 解决。
 - BP02R1 r15 exact B1 candidate 的 Blueprint Digest 是
   `sha256:d6eae2c21f1e666292bafb44741182affec123eba5224404558205551c24a38f`；新增 ADR Digests 分别是
   `ADR-BP02-003-R1=sha256:b1d34334d151bb802bd9cc77ca46a1de8027a340823efd46926ffd8eb1b4cb0d`

@@ -4,7 +4,8 @@
 ownership boundary 同时只允许一个 writer；read-only research 可以并行，但不得修改
 deliverable 或 authority input。
 
-BP00、BP00R1、BP00R2、BP00R3、BP00R4、BP01、BP02、BP02R1 与 BP02R2 均为 `accepted`，BP03-BP05 为 `planned`。r5、r6、r8、r9、r10 与 r13
+BP00、BP00R1、BP00R2、BP00R3、BP00R4、BP01、BP02、BP02R1 与 BP02R2 均为 `accepted`；BP03 为
+`in_progress` 且只执行 ProjectControl readiness，BP03R1-BP03R3、BP04 与 BP05 为 `planned`。r5、r6、r8、r9、r10 与 r13
 standalone snapshot Candidates 均为 unaccepted immutable history。BP02R1 的 r15 standalone snapshot 已完成
 B1、D1-D4 与 required independent reviews；BP02R2 的 r16 standalone snapshot 也已完成 B1、D1-D4、
 strict accepted-consumption 与 required independent reviews，是当前 selected accepted Blueprint input。
@@ -15,8 +16,9 @@ BP03 前置收缩为 BP02R1 Capability scope/checkpoint + 必要 Provider/Bindin
 Artifact + transformation + Skill content boundary。BP02R1 已获得本计划精确 B1 allowlist 内的 writer、
 本地 commit 与 independent review authorization；
 BP02R2 r16 的 B1 Candidate、D0 envelope、D1 tuple、D2 record、D3 independent `0/0/0` review 与 D4
-closeout 已闭合。BP03 的声明上游 input 已具备，但仍须单独完成 readiness reconciliation；当前没有
-BP03 writer authorization，不能直接转为 `ready` 或开始写入。
+closeout 已闭合。BP03 readiness 已把原单体 Scope 拆为 authorization/Credential、usage/settlement、
+data/deletion 与 content security 四个顺序 successor，并冻结首个 r17 proposal；当前仍没有 Blueprint
+writer authorization，ProjectControl review 不能直接启动 r17 写入。
 
 ## 状态规则
 
@@ -46,8 +48,11 @@ authority 或长期 ProjectControl fact。
 | BP02 | `accepted` | Capability Port/Profile identity、compatible evolution 与 classification/non-grant boundary 的 initial slice | [Extension and Provider model](BP02_EXTENSION_PROVIDER_MODULE_AND_MODEL.md) | r14 historical accepted binding；其 deferred concerns 由独立后继切片治理 |
 | BP02R1 | `accepted` | Capability scope/checkpoint 与必要 Provider/Binding reference boundary | [Capability scope and Provider binding](BP02R1_CAPABILITY_SCOPE_AND_PROVIDER_BINDING_BOUNDARY.md) | r15 lifecycle 与 required independent reviews 已闭合；r15 为 immutable historical accepted predecessor，不是 r16 input |
 | BP02R2 | `accepted` | Artifact、transformation lifecycle/completion 与 Skill content classification boundary | [Artifact transformation and Skill content](BP02R2_ARTIFACT_TRANSFORMATION_AND_SKILL_CONTENT_BOUNDARY.md) | r16 B1、D1-D4、strict accepted-consumption 与 required independent reviews 已闭合；r16 为 current selected accepted input |
-| BP03 | `planned` | Business、安全、tenancy、credential、usage 与 data governance | [Security and data governance](BP03_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md) | accepted upstream input 已具备；下一步单独执行 readiness reconciliation，尚无 writer authorization |
-| BP04 | `planned` | Control plane、reliability、recovery、capacity 与 operations | [Reliability and operations](BP04_CONTROL_PLANE_RELIABILITY_AND_OPERABILITY.md) | BP03=`accepted` |
+| BP03 | `in_progress` | Authorization、Approval/control 与 Credential boundary | [Authorization and Credential](BP03_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md) | r16 accepted input；当前仅 ProjectControl readiness，r17 七路径 proposal 未获 Blueprint writer authorization |
+| BP03R1 | `planned` | Technical usage、adjustment、settlement 与 closure/reopen boundary | [Technical usage and settlement](BP03R1_TECHNICAL_USAGE_AND_SETTLEMENT.md) | BP03/r17=`accepted` 后独立 readiness |
+| BP03R2 | `planned` | Data classification、Conversation/Memory、retention/deletion 与 export governance | [Data Conversation Memory and deletion](BP03R2_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md) | BP03R1=`accepted` 后独立 readiness |
+| BP03R3 | `planned` | Untrusted content、multimedia、Skill safety 与 ArtifactScanDecision predicates | [Content Skill and Artifact security](BP03R3_CONTENT_SKILL_AND_ARTIFACT_SECURITY.md) | BP03R2=`accepted` 后独立 readiness |
+| BP04 | `planned` | Control plane、reliability、recovery、capacity 与 operations | [Reliability and operations](BP04_CONTROL_PLANE_RELIABILITY_AND_OPERABILITY.md) | BP03R3=`accepted` |
 | BP05 | `planned` | Witness、freeze input 与 later evaluation | [Witness and freeze acceptance](BP05_KERNEL_WITNESS_EVALUATION_AND_FREEZE.md) | BP04=`accepted` 与单独索引的 TF00 work |
 
 BP01 successor revision proposal、D0 acceptance envelope、D1 external tuple、D2 record、D3
@@ -62,15 +67,12 @@ members 形成 standalone snapshot，r12 或 r13 均未成为 r14 input；r14 �
 曾成为 selected accepted input，现为 r15 之前的 immutable historical accepted snapshot。其 D3 independent review 为 `0 blocker / 0 major / 0 minor`；该
 Repository review 不替代 r14 AcceptanceRecord 或 package-external trusted tuple。
 
-BP03 的计划 Scope 明确消费 capability lifecycle、Artifact 核心状态、transformation
-operation/lifecycle/completion、Skill 内容分类及 Promotion/Delivery Eligibility，而 r14 明确将这些
-BP02 concerns deferred。owner 已接受 P0 split：BP02R1 先形成 Capability scope/checkpoint 与必要
-Provider/Binding reference boundary，BP02R2 后形成 Artifact、transformation 与 Skill content boundary；
-完整 routing、minimum-test admission、qualification 与 BP04 delivery reliability 不属于这两个 BP03
-前置。BP02R1 r15 已完成 B1、D1-D4、strict accepted-consumption 与 required independent reviews，现为
-historical accepted predecessor。BP02R2 r16 已完成 B1、D1-D4、strict accepted-consumption 与 required
-independent reviews，成为 current selected accepted input；未形成 Contract 或实现。BP03 的声明上游
-input 已具备，但只有完成独立 readiness reconciliation 后才可能转为 `ready`，当前不得开始 writer。
+BP03 readiness 已确认 r16 提供所需 BP00 lineage、BP01 execution/context 与 BP02 Artifact/
+transformation/Skill directed seams，但原 BP03 同时拥有 authorization、accounting、data governance 与
+content security 四条不同事实链，不能作为一个 writer。索引现按 BP03 -> BP03R1 -> BP03R2 -> BP03R3
+顺序拆分；每个 successor 必须消费前一 accepted standalone snapshot 并独立完成 readiness、writer、
+validation、review 与 lifecycle。当前只冻结 BP03/r17 ProjectControl proposal，没有 Blueprint Candidate、
+Contract 或实现，也没有 r17 writer authorization。
 
 ## 执行规则
 
@@ -91,7 +93,7 @@ input 已具备，但只有完成独立 readiness reconciliation 后才可能转
 state machine：
 
 ```text
-BP00 -> BP01 -> BP02 -> BP02R1 -> BP02R2 -> BP03 -> BP04
+BP00 -> BP01 -> BP02 -> BP02R1 -> BP02R2 -> BP03 -> BP03R1 -> BP03R2 -> BP03R3 -> BP04
   -> future TF00 technology feasibility
   -> BP05
   -> Contract -> Application dependency lock -> Application implementation

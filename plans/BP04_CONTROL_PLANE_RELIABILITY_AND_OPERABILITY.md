@@ -2,7 +2,7 @@
 
 ## 状态
 
-`planned`。等待 BP03 `accepted` 及其 accepted 累计 BlueprintRevision/适用 ADR identities 与 canonical Digests。
+`planned`。等待 BP03R3 `accepted` 及其 accepted 累计 BlueprintRevision/适用 ADR identities 与 canonical Digests。
 
 ## 目标
 
@@ -11,7 +11,9 @@
 ## 适用权威输入
 
 - 根 `AGENTS.md`、`STATUS.md`、[计划索引](README.md) 与本计划。
-- accepted BP00-BP03 累计 BlueprintRevision及适用 ADR；消费 BP00 权威/一致性矩阵、BP01 状态/Checkpoint、BP02 Lease/resource lifecycle、BP03 usage/adjustment。
+- accepted BP00-BP03R3 累计 BlueprintRevision及适用 ADR；消费 BP00 权威/一致性矩阵、BP01 状态/Checkpoint、
+  BP02 Lease/resource lifecycle、BP03 authorization/Credential、BP03R1 usage/adjustment、BP03R2
+  data/redaction/no-export 与 BP03R3 content-security predicates。
 - BP04 是派发知识、Provider 状态迁移、资源收敛、容量和运维可靠性 owner，不重复定义上游事实生命周期。
 
 ## Scope
@@ -50,7 +52,9 @@
 ## Non-goals
 
 - 不部署数据库、Workflow Engine、队列、Cache、Object Storage 或监控，不承诺生产 SLO、多区域容灾或固定容量。
-- 不重复定义 BP01 RecoveryCheckpoint、BP02 Lease/resource/completion lifecycle 或 BP03 usage ledger，不创建 Contract、Application、TF00、spike 或故障 Harness，不锁定候选技术版本或最终选型。
+- 不重复定义 BP01 RecoveryCheckpoint、BP02 Lease/resource/completion lifecycle、BP03 authorization/
+  Credential、BP03R1 usage ledger、BP03R2 data governance 或 BP03R3 content-security predicates，不创建
+  Contract、Application、TF00、spike 或故障 Harness，不锁定候选技术版本或最终选型。
 - 不把特定 telemetry SDK/backend、外部 trace/span ID 或 future TF00 结果提升为 Veronica identity、权威执行依赖、正式 async support、Gate/Witness、兼容承诺或成熟度。
 
 ## 所有权边界

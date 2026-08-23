@@ -13,9 +13,10 @@ boundary 的 initial slice。owner 已接受 P0 split：BP02R1 只规划 Capabil
 Provider/Binding boundary，BP02R2 只规划 Artifact、transformation 与 Skill content boundary。BP02R1
 r15/ADR-BP02-003-R1/004-R1 exact proposal、六成员 content、Digest、transient validation 与 self-review
 已闭合；第一次 B1 independent review 的 ProjectControl Major 已修正，第二轮 review 达 `0/0/0`；D0-D4
-与 strict accepted-consumption 已闭合，r15 已接受。BP02R2 已开始 ProjectControl readiness reconciliation，
-正在冻结 r16/ADR-BP02-005/006/007 exact proposal，但尚无 Blueprint writer authorization；BP03 不得转为
-`ready`。Contract、Application、Module、TF00、
+与 strict accepted-consumption 已闭合，r15 已接受。BP02R2 readiness candidate 已通过 independent
+`0/0/0`；owner 已授权 exact r16 六路径 writer、本地 candidate commits 与独立审查。r16 六成员内容、
+Digests、candidate-integrity/no-Git self-test 与 self-review 已闭合，正在冻结 exact candidate；BP03 不得
+转为 `ready`。Contract、Application、Module、TF00、
 Gate/Evidence 和 Application implementation 均未开始。
 
 ## 当前切片
@@ -30,7 +31,7 @@ Gate/Evidence 和 Application implementation 均未开始。
 | BP01 | `accepted` | r12 已完成 B1、D1、D2、D3 与 D4 closeout，保持 immutable historical accepted snapshot。post-BP00R4 reconciliation、readiness transition 与 dispatch 仅为历史 ProjectControl facts；它们不构成 r12 acceptance authority 或下游 implementation authorization。 |
 | BP02 | `accepted` | r14 initial slice 保持 immutable historical accepted snapshot；其 deferred concerns 由独立后继切片治理。 |
 | BP02R1 | `accepted` | r15 B1、D1-D4、strict accepted-consumption 与 required independent reviews 已闭合，成为 current selected accepted Blueprint input。 |
-| BP02R2 | `in_progress` | accepted r15 input 已验证；正在冻结 Artifact、transformation、Skill content 的 r16/三 ADR exact proposal 与 independent ProjectControl review，尚无 Blueprint writer authorization。 |
+| BP02R2 | `in_progress` | r16 六成员、Blueprint/三 ADR Digests、candidate-integrity/no-Git self-test 与 self-review 已闭合；exact writer/commits/reviewer 已获授权，正在冻结 B1 candidate。 |
 | BP03-BP05 | `planned` | BP03 等待 BP02R1、BP02R2 全部 accepted 后重新执行 readiness reconciliation；BP04-BP05 继续等待各自声明的 accepted upstream input。 |
 
 ## 当前 accepted upstream input

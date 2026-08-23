@@ -4,8 +4,10 @@
 
 `in_progress`，但当前只执行 ProjectControl readiness reconciliation。BP02R1/r15 已形成精确 accepted
 standalone input；本切片已完成 input/source/owner/consumer 对账，并正在冻结 r16 exact proposal、
-Decision Revision 分解、canonical member set、validation、reviewer 与 D0-D4 boundary。当前仍没有
-Blueprint writer authorization；不得写入 `spec/blueprint/**`，不得启动 BP03。
+Decision Revision 分解、canonical member set、validation、reviewer 与 D0-D4 boundary。ProjectControl
+candidate 已通过 independent `0/0/0` review；repository owner 随后明确授权 exact r16 六路径 writer、
+必要本地 candidate commits 与独立审查。B1 六成员内容、Digests、candidate-integrity/no-Git self-test
+与提交者第二遍审查已闭合，正在冻结 exact candidate；不得启动 BP03。
 
 ## 目标
 
@@ -135,6 +137,27 @@ fixture、tuple 或第七个 canonical member。
   noncanonical `ACCEPTANCE_RECORD`；D3 审查 exact D2 Commit；D4 只同步 selected input、BP02R2 status 与
   BP03 readiness dependency。每阶段非零 finding 或 input/path/Digest 漂移均 fail closed。
 
+### B1 worktree result
+
+- r16 六个 canonical members 已严格落在 writer allowlist；没有 AcceptanceRecord、tracked verifier、
+  fixture、tuple、symlink、nonregular member 或第七个 package file。
+- Blueprint Digest 已闭合为
+  `sha256:cdae7863f2040eba3edda49c68706a492d5781a88c57a3a9ade3d0a4db36774d`。
+- 新 ADR Digests：
+  - `ADR-BP02-005-R1=sha256:f3f86d2b9f2dd0ad0b30e4bd8a1b2e60fca1a188da81cd48b87ce3264c250efe`
+  - `ADR-BP02-006-R1=sha256:18229329b4429b62e76b0a0367ef44355c5272feb95839f0ba1f61f1b6a168b4`
+  - `ADR-BP02-007-R1=sha256:97965861233c6e57906eee27252867c4d58ef9156fd9f48a3e801fcfc041a840`
+- transient verifier 已从 r16-local bytes 验证六成员、二十三项 ordered ADR bindings、empty replacement
+  set、Candidate integrity 与 no-Git adversarial fixtures；不声称 acceptance。
+- r16 `00`/`01`/`02` 除 package self-identity 外与 r15 对应 member 一致；二十项 inherited ADR payload
+  bytes/Digests 保持不变。提交者第二遍语义审查覆盖 Artifact eligibility revocation、scan/delivery
+  non-authority、transformation partial/unknown/unresolved、Skill masquerade/classification non-grant、
+  BP03/BP04 owner boundary 与 extensibility，未发现已知 blocker/major/minor。
+
+repository owner 已授权 exact r16 六路径 writer、本地必要 candidate commits 与 independent review。
+worktree content 在 commit 前仍不是 immutable Candidate；冻结后 reviewer 必须对 exact candidate Commit
+给出 `0 blocker / 0 major / 0 minor` 才可进入 D0，任何 finding 均 fail closed。
+
 ## Scope
 
 ### Artifact boundary
@@ -187,10 +210,9 @@ fixture、tuple 或第七个 canonical member。
 - `plans/README.md`
 - `STATUS.md`
 
-当前只允许上述三个 ProjectControl paths 对账；`spec/blueprint/**` 与 BP02R1 plan 全部只读。只有本
-readiness candidate 冻结并通过 independent `0/0/0` review，且 repository owner 随后单独授权 exact
-r16 六路径 writer 后，才可写入 Blueprint。`ready` 只表示 proposal/input/validation 可派发，不自动授权
-commit、acceptance 或任何后继切片。
+上述三个 paths 是 readiness/ProjectControl writer boundary。readiness candidate 已通过 independent
+`0/0/0` review，repository owner 随后已激活本计划列出的 exact r16 六路径 B1 writer；BP02R1 plan 与
+其他 `spec/blueprint/**` 继续只读。该授权不创建 acceptance、D1 tuple、D2 record 或后继切片权限。
 
 BP02R2 是 M5-M7 的唯一 writer boundary。BP02R1、BP03、BP04、BP05、Contract 与 Application 保持
 各自独立 owner；任何跨边界含义变化先停止并回到对应 owner 新 revision。

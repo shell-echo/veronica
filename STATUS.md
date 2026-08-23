@@ -3,7 +3,7 @@
 > 最后更新：2026-08-23
 
 Veronica 仍处于 Blueprint architecture design。BP00、BP00R1、BP00R2、BP00R3、BP00R4、BP01、
-BP02 与 BP02R1 均为 `accepted`，BP02R2 与 BP03-BP05 为 `planned`。BP02R1 的 r15 已完成 B1、D1 package-external
+BP02 与 BP02R1 均为 `accepted`，BP02R2 为 `in_progress`，BP03-BP05 为 `planned`。BP02R1 的 r15 已完成 B1、D1 package-external
 trusted tuple issuance、D2 revision-scoped AcceptanceRecord、D3 exact-candidate independent `0 blocker /
 0 major / 0 minor` review 与 D4 Repository closeout，是当前 selected accepted Blueprint input。r14、r12、r11、r7、
 revision-0004 与更早 accepted revisions 均保持 immutable historical accepted history；r5、r6、r8、r9、r10
@@ -13,8 +13,9 @@ boundary 的 initial slice。owner 已接受 P0 split：BP02R1 只规划 Capabil
 Provider/Binding boundary，BP02R2 只规划 Artifact、transformation 与 Skill content boundary。BP02R1
 r15/ADR-BP02-003-R1/004-R1 exact proposal、六成员 content、Digest、transient validation 与 self-review
 已闭合；第一次 B1 independent review 的 ProjectControl Major 已修正，第二轮 review 达 `0/0/0`；D0-D4
-与 strict accepted-consumption 已闭合，r15 已接受。BP02R2 尚无
-writer authorization，BP03 不得转为 `ready`。Contract、Application、Module、TF00、
+与 strict accepted-consumption 已闭合，r15 已接受。BP02R2 已开始 ProjectControl readiness reconciliation，
+正在冻结 r16/ADR-BP02-005/006/007 exact proposal，但尚无 Blueprint writer authorization；BP03 不得转为
+`ready`。Contract、Application、Module、TF00、
 Gate/Evidence 和 Application implementation 均未开始。
 
 ## 当前切片
@@ -29,7 +30,7 @@ Gate/Evidence 和 Application implementation 均未开始。
 | BP01 | `accepted` | r12 已完成 B1、D1、D2、D3 与 D4 closeout，保持 immutable historical accepted snapshot。post-BP00R4 reconciliation、readiness transition 与 dispatch 仅为历史 ProjectControl facts；它们不构成 r12 acceptance authority 或下游 implementation authorization。 |
 | BP02 | `accepted` | r14 initial slice 保持 immutable historical accepted snapshot；其 deferred concerns 由独立后继切片治理。 |
 | BP02R1 | `accepted` | r15 B1、D1-D4、strict accepted-consumption 与 required independent reviews 已闭合，成为 current selected accepted Blueprint input。 |
-| BP02R2 | `planned` | accepted r15 input 已就绪；下一步执行 Artifact、transformation lifecycle/completion 与 Skill content classification boundary 的独立 readiness reconciliation，尚无 Blueprint writer authorization。 |
+| BP02R2 | `in_progress` | accepted r15 input 已验证；正在冻结 Artifact、transformation、Skill content 的 r16/三 ADR exact proposal 与 independent ProjectControl review，尚无 Blueprint writer authorization。 |
 | BP03-BP05 | `planned` | BP03 等待 BP02R1、BP02R2 全部 accepted 后重新执行 readiness reconciliation；BP04-BP05 继续等待各自声明的 accepted upstream input。 |
 
 ## 当前 accepted upstream input
@@ -79,7 +80,7 @@ canonical source、Digest input、record input 或 trust authority。
   授权本地 commits 与未参与修改者审查。第一次 independent review 对 canonical content 无 finding，
   但因 ProjectControl 阶段措辞冲突给出 `0 blocker / 1 major / 0 minor`；修正后的第二轮 independent
   review 已达到 `0/0/0`。D0 review、D1 tuple、D2 record、D3 `0/0/0` 与 D4 closeout 已闭合；有效 record
-  identity/Digest 如上。BP02R2 只进入 readiness reconciliation，BP03 仍不得启动。
+  identity/Digest 如上。BP02R2 已进入只限 ProjectControl 的 readiness reconciliation，BP03 仍不得启动。
 - BP02 r13 B1 Candidate 的独立只读 review 为 `0 blocker / 1 major / 0 minor`。唯一 Major 是
   standalone canonical self-identity 冲突：README 选择 successor revision，而三个保留的规范成员仍
   声明自己属于 r12，且其中一项仍声明五成员 package。r13 继续作为 immutable、unaccepted historical

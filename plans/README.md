@@ -4,7 +4,7 @@
 ownership boundary 同时只允许一个 writer；read-only research 可以并行，但不得修改
 deliverable 或 authority input。
 
-BP00、BP00R1、BP00R2、BP00R3、BP00R4、BP01、BP02 与 BP02R1 均为 `accepted`。BP02R2 与 BP03-BP05 为 `planned`。r5、r6、r8、r9、r10 与 r13
+BP00、BP00R1、BP00R2、BP00R3、BP00R4、BP01、BP02 与 BP02R1 均为 `accepted`。BP02R2 为 `in_progress`，BP03-BP05 为 `planned`。r5、r6、r8、r9、r10 与 r13
 standalone snapshot Candidates 均为 unaccepted immutable history。BP02R1 的 r15 standalone snapshot 已完成
 B1、D1-D4 与 required independent reviews，是当前 selected accepted Blueprint input；r14、r12 与 r11
 是 immutable historical accepted snapshots，不是 r15 input。BP02 acceptance 只
@@ -13,7 +13,8 @@ Contract、Application、Module、TF00、Gate/Evidence 或任何后继 maturity 
 BP03 前置收缩为 BP02R1 Capability scope/checkpoint + 必要 Provider/Binding boundary，随后 BP02R2
 Artifact + transformation + Skill content boundary。BP02R1 已获得本计划精确 B1 allowlist 内的 writer、
 本地 commit 与 independent review authorization；
-BP02R2 仍没有 Blueprint writer authorization，BP03 不得据此转为 `ready`。
+BP02R2 已开始 ProjectControl readiness reconciliation，但仍没有 Blueprint writer authorization；BP03
+不得据此转为 `ready`。
 
 ## 状态规则
 
@@ -42,7 +43,7 @@ authority 或长期 ProjectControl fact。
 | BP01 | `accepted` | Agent execution、context、workspace、recovery 与 multi-agent semantics | [Agent execution and multi-agent](BP01_AGENT_EXECUTION_CONTEXT_AND_MULTI_AGENT.md) | accepted r12 standalone snapshot；r11 仅为 historical accepted snapshot，BP01 acceptance 不授权后继 implementation |
 | BP02 | `accepted` | Capability Port/Profile identity、compatible evolution 与 classification/non-grant boundary 的 initial slice | [Extension and Provider model](BP02_EXTENSION_PROVIDER_MODULE_AND_MODEL.md) | r14 historical accepted binding；其 deferred concerns 由独立后继切片治理 |
 | BP02R1 | `accepted` | Capability scope/checkpoint 与必要 Provider/Binding reference boundary | [Capability scope and Provider binding](BP02R1_CAPABILITY_SCOPE_AND_PROVIDER_BINDING_BOUNDARY.md) | r15 B1、D1-D4、strict consumption 与 required independent reviews 已闭合；r15 为 current selected accepted input |
-| BP02R2 | `planned` | Artifact、transformation lifecycle/completion 与 Skill content classification boundary | [Artifact transformation and Skill content](BP02R2_ARTIFACT_TRANSFORMATION_AND_SKILL_CONTENT_BOUNDARY.md) | BP02R1 accepted input 已就绪；下一步执行独立 readiness reconciliation，尚无 Blueprint writer authorization |
+| BP02R2 | `in_progress` | Artifact、transformation lifecycle/completion 与 Skill content classification boundary | [Artifact transformation and Skill content](BP02R2_ARTIFACT_TRANSFORMATION_AND_SKILL_CONTENT_BOUNDARY.md) | r15 accepted input 已验证；正在冻结 r16/ADR-BP02-005/006/007 exact proposal 与 independent ProjectControl review，尚无 Blueprint writer authorization |
 | BP03 | `planned` | Business、安全、tenancy、credential、usage 与 data governance | [Security and data governance](BP03_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md) | BP02R1、BP02R2 全部 `accepted` 后重新执行 readiness reconciliation |
 | BP04 | `planned` | Control plane、reliability、recovery、capacity 与 operations | [Reliability and operations](BP04_CONTROL_PLANE_RELIABILITY_AND_OPERABILITY.md) | BP03=`accepted` |
 | BP05 | `planned` | Witness、freeze input 与 later evaluation | [Witness and freeze acceptance](BP05_KERNEL_WITNESS_EVALUATION_AND_FREEZE.md) | BP04=`accepted` 与单独索引的 TF00 work |
@@ -65,8 +66,9 @@ BP02 concerns deferred。owner 已接受 P0 split：BP02R1 先形成 Capability 
 Provider/Binding reference boundary，BP02R2 后形成 Artifact、transformation 与 Skill content boundary；
 完整 routing、minimum-test admission、qualification 与 BP04 delivery reliability 不属于这两个 BP03
 前置。BP02R1 r15 已完成 B1、D1-D4、strict accepted-consumption 与 required independent reviews，成为
-current selected accepted input。BP02R2 仍为 `planned`，下一步只执行 readiness reconciliation；尚未形成
-BP02R2 Blueprint candidate、Contract 或实现。只有 BP02R1、BP02R2 全部形成 accepted input，且 BP03 完成 readiness reconciliation 后，BP03
+current selected accepted input。BP02R2 正在执行 ProjectControl readiness reconciliation，已选择
+r16 与三个独立 ADR 的 exact proposal，但尚无 Blueprint writer authorization，也未形成 BP02R2 Candidate、
+Contract 或实现。只有 BP02R1、BP02R2 全部形成 accepted input，且 BP03 完成 readiness reconciliation 后，BP03
 才可能转为 `ready`。
 
 ## 执行规则

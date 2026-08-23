@@ -2,9 +2,10 @@
 
 ## 状态
 
-`planned`，正在执行 ProjectControl readiness reconciliation。accepted r18 已替代历史 r17 placeholder；
-当前只允许本计划、`plans/README.md` 与 `STATUS.md`。r19 proposal 尚未通过 independent review，
-Blueprint writer、tuple、AcceptanceRecord、BP03R2 writer 与任何后继 maturity 均未授权。
+`ready`。accepted r18 已替代历史 r17 placeholder；r19 八成员/三 ADR proposal 的首次 independent
+readiness review 为 `0 blocker / 1 major / 0 minor`，late-original 修正后的 exact candidate 已达到
+`0/0/0`。readiness 已闭合，但 Blueprint writer、tuple、AcceptanceRecord、BP03R2 writer 与任何后继
+maturity 均未授权。
 
 ## 目标
 
@@ -133,10 +134,10 @@ metadata、八成员和二十九项 effective ADR。B1 不创建 AcceptanceRecor
 - `plans/README.md`
 - `STATUS.md`
 
-其他路径全部只读。r18 canonical members/AcceptanceRecord、r17 与其他历史 package、BP03/BP03R2/BP03R3、
-BP04 计划及 `spec/**` 均受保护。readiness 通过只可把 BP03R1 标为 `ready`；它不自动激活 r19 writer。
-r19 exact paths、本地 candidate commits 与 independent B1 reviewer 必须由 repository owner 在 readiness
-`0/0/0` 后另行授权。
+readiness candidate 已冻结并通过 independent `0/0/0`，上述三条 ProjectControl paths 恢复只读。r18
+canonical members/AcceptanceRecord、r17 与其他历史 package、BP03/BP03R2/BP03R3、BP04 计划及 `spec/**`
+均受保护。`ready` 不自动激活 r19 writer；r19 exact paths、本地 candidate commits 与 independent B1
+reviewer 必须由 repository owner 另行授权。
 
 ## 验证与审查
 
@@ -151,6 +152,10 @@ r19 exact paths、本地 candidate commits 与 independent B1 reviewer 必须由
   reconciliation failure。
 - exact ProjectControl candidate 需要未参与修改者 accounting/reliability-oriented `0 blocker / 0 major /
   0 minor` review；该结果不是 Blueprint acceptance、Contract Gate、financial correctness 或 production maturity。
+
+Readiness review result：第一次 exact candidate=`0/1/0`，唯一 Major 是 reopen 路径遗漏无既有 Entry 的
+late-original；corrected exact candidate=`0/0/0`。该结果只证明 ProjectControl 可派发输入完整，不是 r19
+content review、Blueprint acceptance 或 writer authorization。
 
 ## 停止条件
 

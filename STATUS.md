@@ -3,8 +3,8 @@
 > 最后更新：2026-08-23
 
 Veronica 仍处于 Blueprint architecture design。BP00、BP00R1、BP00R2、BP00R3、BP00R4、BP01、
-BP02、BP02R1、BP02R2 与 BP03 均为 `accepted`；BP03R1-BP03R3、BP04 与 BP05 为 `planned`。当前只执行
-BP03R1 ProjectControl readiness reconciliation，尚无 Blueprint writer。BP03 的
+BP02、BP02R1、BP02R2 与 BP03 均为 `accepted`；BP03R1 为 `ready`，BP03R2-BP03R3、BP04 与 BP05 为
+`planned`。BP03R1 readiness corrected exact candidate independent review=`0/0/0`，尚无 Blueprint writer。BP03 的
 r18 已完成 successor proposal、B1、D0 与 D3 independent `0/0/0` reviews、D1 package-external trusted
 tuple、D2 revision-scoped AcceptanceRecord、strict accepted-consumption 与 D4 Repository closeout，是
 current selected accepted Blueprint input。r16、r15、r14、r12、r11、r7、
@@ -40,7 +40,7 @@ Gate/Evidence 和 Application implementation 均未开始。
 | BP02R1 | `accepted` | r15 lifecycle 与 required independent reviews 已闭合；r15 为 immutable historical accepted predecessor，不是 r16 input。 |
 | BP02R2 | `accepted` | r16 lifecycle 已闭合，现为 immutable historical accepted predecessor。 |
 | BP03 | `accepted` | r18 B1、D1-D4、strict accepted-consumption 与 required independent reviews 已闭合，成为 current selected accepted Blueprint input；r17 保持 immutable unaccepted history。 |
-| BP03R1 | `planned` | 正在把历史 r17 placeholder 协调到 accepted r18，并冻结 usage、Budget、settlement 的 r19 proposal；当前只写三条 ProjectControl path，无 Blueprint writer。 |
+| BP03R1 | `ready` | accepted r18、usage/Budget/settlement owner matrix 与 r19 八成员/三 ADR proposal 已冻结；corrected readiness review=`0/0/0`，仍需 owner 另行授权 exact Blueprint writer。 |
 | BP03R2-BP03R3 | `planned` | 依次治理 data/deletion 与 content security；每项等待前一 successor accepted 后独立 readiness。 |
 | BP04-BP05 | `planned` | BP04 等待 BP03R3 accepted；BP05 继续等待 BP04 accepted 与单独索引的 TF00 work。 |
 
@@ -92,8 +92,8 @@ canonical source、Digest input、record input 或 trust authority。
   以及 exact review 可能要求继续拆分；任何一项都不能通过扩大 writer 或放宽 fail-closed 解决。
   BP03R1 readiness candidate 已把 historical r17 placeholder 协调到 accepted r18，并提出 r19 八成员/
   三 ADR successor：TechnicalUsage、Budget、Settlement closure 分别拥有可区分 semantic writer，BP04 只做
-  accepted decision 的可靠 Entry/watermark application。该 candidate 尚未通过 independent review，BP03R1
-  保持 `planned` 且无 Blueprint writer。
+  accepted decision 的可靠 Entry/watermark application。首次 review 的 late-original Major 已修正，corrected
+  review=`0/0/0`；BP03R1 已转为 `ready`，但仍无 Blueprint writer。
 - BP02R1 r15 exact B1 candidate 的 Blueprint Digest 是
   `sha256:d6eae2c21f1e666292bafb44741182affec123eba5224404558205551c24a38f`；新增 ADR Digests 分别是
   `ADR-BP02-003-R1=sha256:b1d34334d151bb802bd9cc77ca46a1de8027a340823efd46926ffd8eb1b4cb0d`

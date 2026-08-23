@@ -27,7 +27,10 @@
 - BP04 拥有 progress/partial/final 的可靠 delivery、callback/poll/reconciliation 收敛，以及 large Artifact delivery、Backpressure、分块/续传、流控、取消和资源清理的运维可靠性；它只消费 BP02 的 operation completion 与 partial/final capability semantics，不反向决定内容语义、Capability 分类或 transformation lifecycle。任何 delivery projection、callback、poll 或 Artifact transfer receipt 都不得成为 operation completion 或 Artifact 状态的第二权威。
 - Provider migration 锁定源/目标 Binding、状态格式、转换 Digest、授权、验证、回滚与 unknown 对账。只有唯一最新、已对账且 `succeeded` 的 Result 携带目标 ProviderCheckpointRef/状态 Digest；failed/unknown 不携带可恢复目标状态。
 - BP01/BP04 ADR 决定迁移/恢复成功 producer、A 的 expected state，以及 MigrationResult、RecoveryResumeDecision、ExecutionStatusTransitionDecision、RecoveryCheckpoint 的原子/跨事务关系；不得由项目术语、Audit 或投影补足。
-- 消费 TechnicalUsageAdjustmentDecision 与 BudgetLedgerAdjustmentDecision，以 ADR 分别决定 allowed 路径 producer、A 执行者、Decision/Entry/账本水位事务边界、幂等和失败对账。denied 不写 Entry/水位；B/C 消费 BP01 accepted ADR。
+- 消费 BP03R1 已决定 semantic allowed path 与唯一 producer 的 `TechnicalUsageAdjustmentDecision` 和
+  `BudgetLedgerAdjustmentDecision`；BP04 ADR 只决定 accepted Decision 的可靠 A-path Entry/watermark
+  application executor、事务边界、幂等、崩溃窗口与失败对账，不重新决定 adjustment 语义。denied/
+  unresolved 不写 Entry/水位；B/C 继续消费 BP01 accepted ADR。
 - 定义 CapacitySubjectRef、Policy Revision/Status/BindingSet、AdmissionDecision、Reservation/Lifecycle、调度、公平、Backpressure、Deadline 和降级。WorkOrder、AgentRun 子树与可选 Binding 可作为容量维度；admitted 以跨桶 CAS 原子形成 reserved，attach/release/expire/revoke 由唯一后继收敛。容量不替代 Budget、商业余额、最终授权、Lease 或 Fencing。
 - 定义 PlatformEvent ID/Sequence、ProviderCursor、乱序、重复、缺口、回放和消费者滞后；定义滚动升级、配置/密钥轮换、备份恢复、故障域、可观测性、告警和单区域 DeploymentProfile。
 - 定义厂商中立的端到端 execution/capability 可观测边界，覆盖 WorkOrder/AgentRun、Model/Tool/Provider CapabilityInvocation、transformation、Sandbox/resource、callback/poll/reconciliation 和 Artifact delivery 的 trace context propagation、correlation、span/link causality、跨 resume/long-wait correlation、sampling、对 BP03 redaction 决定的消费、export/backpressure/failure isolation、latency attribution 与 multidimensional usage projection。模型特有 Prompt/token/role 或 offering 观测只作为适用扩展，不得成为通用模型的必填前提。任何外部 trace/span/observation ID 只能作为受治理关联输入，不得成为 Veronica identity、状态水位或授权依据。

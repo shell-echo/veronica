@@ -40,7 +40,7 @@ Approval/control 并发语义，以及 Credential identity/ref/grant contraction
 | A2 product lineage、actor/scope 与 operation authorization contraction | BP00 固定 lineage、scope/actor non-grant，BP01/BP02 要求 current final authorization；缺少 exact authorization subject、decision、revision 和 contraction chain | BP03 Authorization Authority | BP01 side-effect dispatch；BP02 lifecycle decisions；BP04 dispatch | r17 `ADR-BP03-001-R1` |
 | A3 Approval 与 reduction-only control | BP01 固定 control command、Grant contraction、A/B/C 与 CAS；缺少 finite-use ApprovalGrant、reservation/consume/release、system safety intervention owner | BP03 Approval/Control Authority | BP01 control/execution；BP04 reconciliation | r17 `ADR-BP03-002-R1` |
 | A4 Credential identity/ref/grant | BP00 分离 identity/scope/authorization，BP02 提供 Provider/Binding refs；缺少 secret material、Credential revision、protected ref、short-lived grant 与 revocation boundary | BP03 Credential Authority | BP01 operation；BP02/BP04 Provider path；BP03R3 Skill safety | r17 `ADR-BP03-003-R1` |
-| A5 Technical usage/settlement | BP00/BP01 只固定 Accounting Authority seam 与 unresolved usage fail-closed | BP03R1 Accounting Authority | BP04 ledger reliability；BP05 evaluation | split to BP03R1 |
+| A5 Technical usage、Budget ledger 与 settlement | BP00/BP01 只固定 Accounting Authority seam 与 unresolved usage fail-closed；BP04 需要消费 TechnicalUsageAdjustmentDecision 与 BudgetLedgerAdjustmentDecision，但不能定义其语义 | BP03R1 Accounting Authority | BP04 ledger persistence/reliability；BP05 evaluation | split to BP03R1 |
 | A6 data/Conversation/Memory/deletion/export | BP01 固定 source-cut/Conversation/Memory execution semantics，BP00 固定 information-layer separation | BP03R2 Data Governance Authority | BP01/BP03R3/BP04 telemetry | split to BP03R2 |
 | A7 untrusted content/multimedia/Skill/Artifact scan | BP01 固定 precedence/provenance，BP02 固定 content/classification/scan directed seams | BP03R3 Content Security Authority | BP01/BP02/BP04 | split to BP03R3 |
 
@@ -134,7 +134,7 @@ B1 不创建 AcceptanceRecord、tracked verifier、fixture、tuple 或第八个 
 
 ## Non-goals
 
-- 不定义 TechnicalUsage、Budget ledger、settlement、closure/reopen/finalization；由 BP03R1 独立治理。
+- 不定义 TechnicalUsage、Budget ledger/adjustment、settlement、closure/reopen/finalization；由 BP03R1 独立治理。
 - 不定义数据分类、Conversation/Memory sharing、retention/deletion、telemetry projection；由 BP03R2 治理。
 - 不定义 prompt injection、多媒体/opaque content、Skill safety、ArtifactScanDecision 或 transformation
   safety predicates；由 BP03R3 治理。

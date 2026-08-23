@@ -103,8 +103,10 @@ metadata、八成员和二十九项 effective ADR。B1 不创建 AcceptanceRecor
   late-observation policy、reason、idempotency 和 expected-current。pending/unknown/possibly-dispatched、缺失
   source、unapplied accepted decision 或 reconciliation gap 必须阻止 finalization 和 no-usage。
 - late usage 不得修改已发行 Entry 或伪装成准时 observation；必须显式保持 unresolved，或由 current policy
-  产生 reopen decision 后 append correction/reversal 并形成新 closure/finalization successor。Audit、telemetry
-  或人工覆盖不能把 unknown 变成 zero。
+  产生 reopen decision 后，按 causal history 追加 applicable original、correction 或 reversal，再形成新
+  closure/finalization successor。此前从未形成 TechnicalUsageEntry 的合法 late observation 必须走
+  late-original recognition/Entry 路径，不能伪造不存在的 predecessor 或错误归类为 adjustment。Audit、
+  telemetry 或人工覆盖不能把 unknown 变成 zero。
 
 ## Scope
 
@@ -145,7 +147,8 @@ r19 exact paths、本地 candidate commits 与 independent B1 reviewer 必须由
   Budget/capacity、source/observation/telemetry 分离且无 circular authority。
 - adversarial obligations 覆盖 duplicate/conflicting source、same idempotency/different payload、cross-lineage/
   scope/dimension/unit、cycle、over-reversal、last-budget race、release/consume conflict、unknown dispatch、late
-  usage、reopen/finalization race、false no-usage，以及 BP04 application/reconciliation failure。
+  usage、late-original without predecessor、reopen/finalization race、false no-usage，以及 BP04 application/
+  reconciliation failure。
 - exact ProjectControl candidate 需要未参与修改者 accounting/reliability-oriented `0 blocker / 0 major /
   0 minor` review；该结果不是 Blueprint acceptance、Contract Gate、financial correctness 或 production maturity。
 
@@ -170,6 +173,8 @@ ProjectControl candidate 提交前只撤销当前三路径修改；提交后使�
   本 readiness 将 authority input 协调到 r18，不把 r17 或 Git history变成 r19 input。
 - 原计划把 usage、Budget 与 settlement 合并为一个未分层 Accounting Authority；readiness 保留单切片，
   但用三项 ADR 和可区分 logical authority/transaction reason 防止 observation、ledger 与 closure 互相覆盖。
+- 第一次 readiness review 发现 reopen 后只列 correction/reversal 会遗漏此前没有 Entry 的 late-original；
+  corrected proposal 按 causal history 允许 applicable original/correction/reversal，并禁止伪造 predecessor。
 
 ## 剩余风险
 

@@ -87,7 +87,9 @@
 - pending/unknown/possibly_dispatched、Outbox 响应丢失或 Inbox reserved 只能通过直接重放副作用解决。
 - callback/poll/reconciliation 无法在重复、迟到、cancel/revoke 后结果、pending 前到达或 unknown 窗口下形成唯一权威后继，或需要恢复已撤销资格才能收敛。
 - progress/partial/final delivery 或 large Artifact/Backpressure 无法在断连、乱序、容量耗尽、取消、续传和清理失败下收敛，或 delivery receipt 必须成为 operation completion/Artifact 状态权威。
-- migration/recovery/adjustment producer、A 或事务边界无法由 ADR/Fixture 决定；failed/unknown 携带可恢复状态；Ref/Lease/Fencing/scope/Binding 可错配。
+- migration/recovery producer 或其 A/事务边界无法由 ADR/Fixture 决定；accepted adjustment Decision 的
+  A-path application executor、applied Entry/watermark producer 或事务边界无法在不重开 BP03R1 semantic
+  producer 的前提下决定；failed/unknown 携带可恢复状态；Ref/Lease/Fencing/scope/Binding 可错配。
 - Cache/Workflow/Provider 私有对象、Observation/Receipt/ReconciliationRecord 或可观测性数据必须成为状态写入权威。
 - trace/span/telemetry 必须替代 Authoritative State、Audit、RuntimeRecording、PlatformEvent 或 TechnicalUsageEntry，外部 ID 必须成为 Veronica identity，redaction 无法贯穿 export，或 telemetry backend 故障会改变/阻塞权威执行且不存在 future accepted fail-closed 安全策略。
 - Outbox/Inbox 无法在重复、不同 Digest、旧 Token 和崩溃窗口确定收敛；Lease/resource 能绕过授权、generation/CAS 或清理链。
@@ -104,7 +106,9 @@
 
 - 候选基础设施的真实故障语义仍需 Contract 与集成 Harness 验证。
 - RPO/RTO/成本目标可能在实现实验后调整；多区域、跨云和大规模调度属于后继 DeploymentProfile。
-- migration/recovery 与 usage/budget adjustment 的 producer/事务边界仍待 ADR 和故障注入证明。
+- migration/recovery producer/事务边界，以及 accepted usage/budget adjustment Decision 的 A-path
+  application executor、applied Entry/watermark producer 与事务边界，仍待 BP04 ADR 和故障注入证明；
+  adjustment Decision semantic producer 已由 accepted BP03R1 决定，BP04 不得重开。
 - T1-T7 尚未由 future TF00 验证；真实基础设施限制可能否决候选 Blueprint，且成功的 feasibility 结果也不能替代 Contract、Gate、Reliability 或 Security 验收。T7 仅降低 vendor-neutral observability 的列明可行性不确定性，不选择 OTel/Langfuse。
 - 跨 Provider/Runtime 的 trace propagation、长等待关联、采样偏差、成本与 backend feature 差异可能限制诊断完整性；候选可观测栈与 async Profile 是否适用仍待 BP04 ADR、BP02 target 和 future TF00 非权威可行性结果共同收敛。
 - large Artifact 分块/续传与 Backpressure 可能增加持久化、容量预留、清理和长尾延迟成本，且仍需 Contract 与故障 Harness 验证。

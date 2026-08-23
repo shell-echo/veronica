@@ -8,7 +8,8 @@ M5-M7 Artifact、transformation 与 Skill content boundary。B0 exact proposal�
 canonical member/writer allowlist、validation、reviewer boundary 与 D0-D4 lifecycle 已冻结并完成
 ProjectControl self-review；repository owner 已授权在该精确边界内自主推进 writer、本地必要 commits
 与未参与修改者独立审查。B1 六成员内容、Digest、transient candidate-integrity/self-test 与提交者第二遍
-语义审查已完成，正在分别冻结 ProjectControl 与 exact candidate Commit；BP03 保持 `planned`。
+语义审查已完成，exact candidate 已冻结；第一次 independent review 的唯一 Major 是 ProjectControl
+阶段措辞冲突，canonical content 无 finding。当前只修正该控制记录并重新审查；BP03 保持 `planned`。
 
 ## 目标
 
@@ -203,9 +204,10 @@ r15 package-level self-description 不能改写 payload 内的历史陈述。
 本次只读自检确认 proposal 与 M1-M3、Non-goals、owner boundary、r14 standalone protocol 和 BP02R2
 依赖顺序一致，未发现 blocker/major/minor。根据根规则，低风险 ProjectControl proposal 记录提交者
 self-review；该结果不替代 B1/D3 对 exact candidate Commit 的未参与者独立审查。repository owner 已在
-当前任务上下文授权继续 B1，但未授权 commit、push 或外部发布。
+当前任务上下文明确授权继续 B1、本地必要 ProjectControl/r15 candidate commits 与未参与修改者
+独立审查；仍未授权 push 或外部发布。
 
-## B1 worktree result and candidate freeze
+## B1 candidate result and freeze
 
 - 六个 r15 canonical members 已严格落在 B1 allowlist；没有 `ACCEPTANCE_RECORD`、tracked verifier、
   fixture、symlink、nonregular member 或第七个 package file。
@@ -225,9 +227,11 @@ self-review；该结果不替代 B1/D3 对 exact candidate Commit 的未参与�
   已知 blocker/major/minor。该自检不替代未参与者审查。
 
 repository owner 已明确授权本地 ProjectControl/candidate commits 与未参与修改者独立审查。先分别
-冻结 ProjectControl 与 r15 B1 candidate；冻结前 worktree content 不能冒充 Candidate。随后 reviewer
-必须对 exact candidate Commit 给出 `0 blocker / 0 major / 0 minor`；任何 finding 都回到新
-ProjectControl/candidate cycle。在 `0/0/0` 前不得启动 D0、D1、AcceptanceRecord、BP02R2 或 BP03。
+冻结 ProjectControl 与 r15 B1 candidate；r15 exact candidate 已冻结。第一次 independent review 对
+canonical content 未发现 finding，但因本计划仍保留 P0 阶段的旧 authority/allowlist 措辞给出
+`0 blocker / 1 major / 0 minor`。当前只修正 ProjectControl 阶段一致性并重新审查原 exact candidate；
+reviewer 必须给出 `0 blocker / 0 major / 0 minor` 后才能进入 D0。任何 finding 都继续 fail closed；在
+`0/0/0` 前不得启动 D0、D1、AcceptanceRecord、BP02R2 或 BP03。
 
 ## Scope
 
@@ -272,16 +276,17 @@ ProjectControl/candidate cycle。在 `0/0/0` 前不得启动 D0、D1、Acceptanc
 
 ## 阶段与所有权边界
 
-### 当前 P0 白名单
+### P0 与 B1 白名单
 
 - `plans/BP02R1_CAPABILITY_SCOPE_AND_PROVIDER_BINDING_BOUNDARY.md`
 - `plans/BP02R2_ARTIFACT_TRANSFORMATION_AND_SKILL_CONTENT_BOUNDARY.md`
 - `plans/README.md`
 - `STATUS.md`
 
-P0 其他路径全部只读。当前没有 Blueprint writer allowlist；任何 `spec/blueprint/**` 写入均命中
-停止条件。未来 B0/B1 allowlist 只能在本计划完成 requirement-to-owner matrix、拆分判断、精确
-successor proposal 与独立 ProjectControl review 后另行写入本计划，并由 repository owner 明确授权。
+上述四个路径是 P0 ProjectControl 白名单。B0 已在本计划冻结 r15 identity 与六成员 B1 writer
+allowlist，repository owner 随后明确授权该 allowlist 内写入及本地 candidate commit；六个 canonical
+members 现已冻结为 exact B1 candidate。除 P0 四路径、已冻结的 B1 六路径及后续 D lifecycle 明确
+允许的 revision-scoped `ACCEPTANCE_RECORD` 外，其他路径全部只读；任何扩大范围的写入均命中停止条件。
 
 BP02R1 是 M1-M3 的唯一 writer boundary；BP02R2 是 M5-M7 的独立 writer boundary。BP03 仍独立拥有
 安全、数据、Credential、隔离和 authorization predicates；BP04 仍独立拥有可靠交付、恢复与运维
@@ -338,8 +343,8 @@ GateResult、EvidenceBundle 或成熟度结论。
   消费 r14 未提供的 lifecycle、Artifact、transformation 与 Skill 分类语义。本计划显式记录该依赖
   缺口；本 Unit 保持 BP03 计划文件只读，其原有状态行不能单独解释为 readiness。在 BP02R1、BP02R2
   全部 accepted 且 BP03 完成独立 readiness reconciliation 前，BP03 继续 `planned`。
-- 当前没有批准的 Blueprint successor identity、candidate、writer 或 validation result；计划文字不得
-  将上述目标提升为 accepted 架构事实。
+- r15 successor identity、B1 writer、exact candidate 与 candidate-integrity validation 已获授权并冻结；
+  它们仍不是 Blueprint acceptance。计划文字不得在 D1-D4 闭合前把 candidate 提升为 accepted 架构事实。
 
 ## 剩余风险
 

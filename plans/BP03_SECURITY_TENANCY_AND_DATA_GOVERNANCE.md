@@ -2,10 +2,11 @@
 
 ## 状态
 
-`in_progress`。ProjectControl readiness candidate 已通过 independent `0 blocker / 0 major / 0 minor`
-review；repository owner 随后明确授权 exact r17 七路径 B1 writer、必要本地 candidate commits 与未参与
-修改者审查。r17 七成员 worktree content、ADR/Blueprint Digests、candidate-integrity/no-Git self-test 与
-提交者第二遍语义审查已闭合；B1 Candidate 尚未提交或接受 independent review，不得启动 lifecycle 或 BP03R1。
+`in_progress`。readiness candidate 已通过 independent `0/0/0`，owner 已授权必要的本地 candidate
+commits 与未参与修改者审查。r17 B1 exact Candidate 的 independent review 为 `0 blocker / 1 major /
+0 minor`：其 standalone self-description 错写六成员。r17 已恢复 issued bytes，保持 immutable unaccepted
+history；原位修复尝试因 identity rebind 获 `1 blocker / 0 major / 0 minor`，未进入 lifecycle。当前只准备
+distinct r18 successor proposal；r18 Blueprint writer 尚未开始，r16 仍为 current selected accepted input。
 
 ## 目标
 
@@ -37,10 +38,10 @@ Approval/control 并发语义，以及 Credential identity/ref/grant contraction
 
 | Requirement | Accepted foundation and exact gap | Unique writer | Directed consumers | Disposition |
 |---|---|---|---|---|
-| A1 intent/grant projection 与 WorkOrder admission | BP00 固定 business/platform authority 和 immutable snapshot 候选，BP01 规定 accepted admission 才能创建 WorkOrder；缺少 issuer、freshness、revocation、expected-current 与 admission decision chain | BP03 Authorization Authority | BP01 execution；BP03R1-R3 | r17 `ADR-BP03-001-R1` |
-| A2 product lineage、actor/scope 与 operation authorization contraction | BP00 固定 lineage、scope/actor non-grant，BP01/BP02 要求 current final authorization；缺少 exact authorization subject、decision、revision 和 contraction chain | BP03 Authorization Authority | BP01 side-effect dispatch；BP02 lifecycle decisions；BP04 dispatch | r17 `ADR-BP03-001-R1` |
-| A3 Approval 与 reduction-only control | BP01 固定 control command、Grant contraction、A/B/C 与 CAS；缺少 finite-use ApprovalGrant、reservation/consume/release、system safety intervention owner | BP03 Approval/Control Authority | BP01 control/execution；BP04 reconciliation | r17 `ADR-BP03-002-R1` |
-| A4 Credential identity/ref/grant | BP00 分离 identity/scope/authorization，BP02 提供 Provider/Binding refs；缺少 secret material、Credential revision、protected ref、short-lived grant 与 revocation boundary | BP03 Credential Authority | BP01 operation；BP02/BP04 Provider path；BP03R3 Skill safety | r17 `ADR-BP03-003-R1` |
+| A1 intent/grant projection 与 WorkOrder admission | BP00 固定 business/platform authority 和 immutable snapshot 候选，BP01 规定 accepted admission 才能创建 WorkOrder；缺少 issuer、freshness、revocation、expected-current 与 admission decision chain | BP03 Authorization Authority | BP01 execution；BP03R1-R3 | r18 `ADR-BP03-001-R1` |
+| A2 product lineage、actor/scope 与 operation authorization contraction | BP00 固定 lineage、scope/actor non-grant，BP01/BP02 要求 current final authorization；缺少 exact authorization subject、decision、revision 和 contraction chain | BP03 Authorization Authority | BP01 side-effect dispatch；BP02 lifecycle decisions；BP04 dispatch | r18 `ADR-BP03-001-R1` |
+| A3 Approval 与 reduction-only control | BP01 固定 control command、Grant contraction、A/B/C 与 CAS；缺少 finite-use ApprovalGrant、reservation/consume/release、system safety intervention owner | BP03 Approval/Control Authority | BP01 control/execution；BP04 reconciliation | r18 `ADR-BP03-002-R1` |
+| A4 Credential identity/ref/grant | BP00 分离 identity/scope/authorization，BP02 提供 Provider/Binding refs；缺少 secret material、Credential revision、protected ref、short-lived grant 与 revocation boundary | BP03 Credential Authority | BP01 operation；BP02/BP04 Provider path；BP03R3 Skill safety | r18 `ADR-BP03-003-R1` |
 | A5 Technical usage、Budget ledger 与 settlement | BP00/BP01 只固定 Accounting Authority seam 与 unresolved usage fail-closed；BP04 需要消费 TechnicalUsageAdjustmentDecision 与 BudgetLedgerAdjustmentDecision，但不能定义其语义 | BP03R1 Accounting Authority | BP04 ledger persistence/reliability；BP05 evaluation | split to BP03R1 |
 | A6 data/Conversation/Memory/deletion/export | BP01 固定 source-cut/Conversation/Memory execution semantics，BP00 固定 information-layer separation | BP03R2 Data Governance Authority | BP01/BP03R3/BP04 telemetry | split to BP03R2 |
 | A7 untrusted content/multimedia/Skill/Artifact scan | BP01 固定 precedence/provenance，BP02 固定 content/classification/scan directed seams | BP03R3 Content Security Authority | BP01/BP02/BP04 | split to BP03R3 |
@@ -49,29 +50,34 @@ Approval/control 并发语义，以及 Credential identity/ref/grant contraction
 不同 authority、transaction reason、fixtures 和 downstream consumer。它们必须顺序形成独立 standalone
 successors：BP03 -> BP03R1 -> BP03R2 -> BP03R3。任何后继不得成为前序决策的隐式 writer。
 
-### Exact r17 proposal
+### Failed r17 issuance and exact r18 successor proposal
 
-- Proposed BlueprintRevision：`veronica-blueprint-kernel-v1-revision-0017`。
+- r17 已以 Blueprint Digest
+  `sha256:a5a79d9d91c1477fa1f2243e4d8f96f29c4175135d3e71870449720f36c928a5` 发行 B1 Candidate，因
+  `00_ARCHITECTURE_BASELINE.md` 的六/七成员自描述冲突未通过 review。它保持 immutable、unaccepted，
+  不得 repair、rebind、accept 或作为 r18 input。
+- Proposed BlueprintRevision：`veronica-blueprint-kernel-v1-revision-0018`。
 - Physical representation：`standalone_snapshot`；消费 r16 已接受的 standalone successor metadata 与
   c14n-v2 协议，不修改或重新发行协议。
 - Proposed Decision Revisions：
   - `ADR-BP03-001-R1`：intent/grant projection、admission 与 operation authorization contraction。
   - `ADR-BP03-002-R1`：finite-use approval、control 与 reduction-only intervention boundary。
   - `ADR-BP03-003-R1`：Credential revision、protected ref 与 short-lived grant boundary。
-- r17 必须 self-contained；r16 不是 base、dependency、canonical source、Digest/record/tuple/verifier input。
-  保留语义由 r17-local bytes 完整表达。
+- r18 必须 self-contained；r16/r17 都不是 base、dependency、canonical source、Digest/record/tuple/verifier
+  input。保留语义由 r18-local bytes 完整表达。
 - 冻结的 canonical member order 与当前 B1 writer allowlist 恰为：
-  1. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0017/00_ARCHITECTURE_BASELINE.md`
-  2. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0017/01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md`
-  3. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0017/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md`
-  4. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0017/03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md`
-  5. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0017/04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md`
-  6. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0017/DECISIONS.md`
-  7. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0017/README.md`
+  1. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0018/00_ARCHITECTURE_BASELINE.md`
+  2. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0018/01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md`
+  3. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0018/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md`
+  4. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0018/03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md`
+  5. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0018/04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md`
+  6. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0018/DECISIONS.md`
+  7. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0018/README.md`
 
-`00`-`03` 只允许必要的 r17 package self-identity 更新；architecture meaning 必须与 r16 对应 member
-一致。`04` 只承载 A1-A4；`DECISIONS.md` locally 保留 r16 二十三项 effective ADR payload 并依次追加
-001-003，replacement set 为空；`README.md` 只声明 r17-local metadata、七成员与二十六项 effective ADR。
+`00`-`03` 只允许必要的 r18 package self-identity 更新，以及 `00` 对七成员 package 的正确自描述；其余
+architecture meaning 必须与 r16 对应 member 一致。`04` 只承载 A1-A4；`DECISIONS.md` locally 保留 r16
+二十三项 effective ADR payload 并依次追加 001-003，replacement set 为空；`README.md` 只声明 r18-local
+metadata、七成员与二十六项 effective ADR。
 B1 不创建 AcceptanceRecord、tracked verifier、fixture、tuple 或第八个 canonical member。
 
 ### Exact semantic acceptance boundary
@@ -96,7 +102,7 @@ B1 不创建 AcceptanceRecord、tracked verifier、fixture、tuple 或第八个 
   是不同事实。finite-use grant 的 remaining eligibility 由 immutable grant/use chain 与 expected-current
   决定，不依赖 mutable `used_count`、Audit 修正或入口过滤。
 - 同 idempotency/same payload 重试解析为同一结果；different payload、最后一次额度并发、stale/revoked/
-  expired grant、unknown operation commitment 与 release/consume 冲突 fail closed。r17 决定 semantic
+  expired grant、unknown operation commitment 与 release/consume 冲突 fail closed。r18 决定 semantic
   success producer 和 consume boundary；BP04 只拥有跨事务可靠投递、重试与 reconciliation。
 - `SystemSafetyInterventionDecision` 只能减少、暂停、隔离或撤销当前边界；它不能创建 Approval、扩大 scope/
   Capability/Credential、改变 business grant，或以“安全”为由取得 BP01 execution authority。
@@ -114,13 +120,12 @@ B1 不创建 AcceptanceRecord、tracked verifier、fixture、tuple 或第八个 
 ### Lifecycle freeze
 
 - readiness ProjectControl exact candidate 已提交并通过未参与修改者 `0/0/0` review；该 review 没有
-  转移 writer authority。repository owner 随后已明确激活上述七路径 B1 writer、本地 candidate commits
-  与 exact-candidate independent review。
-- B1 仍需提交者 adversarial review、candidate-integrity/no-Git self-test 与 exact Commit independent
+  转移 writer authority。repository owner 随后激活的 r17 B1 writer 已因 nonzero review 关闭；r17 不再有 writer。
+- r18 B1 必须等待下述 dispatch gate。激活后仍需提交者 adversarial review、candidate-integrity/no-Git self-test 与 exact Commit independent
   `0/0/0`。随后 D0-D4、package-external tuple 和唯一 revision-scoped noncanonical AcceptanceRecord
   分阶段执行；任何非零 finding 或漂移均 fail closed。
 
-### B1 worktree result
+### Historical r17 B1 result
 
 - r17 七个 canonical members 已严格落在 B1 allowlist；没有 AcceptanceRecord、tracked verifier、fixture、
   tuple、symlink、nonregular member 或第八个 package file。
@@ -135,7 +140,15 @@ B1 不创建 AcceptanceRecord、tracked verifier、fixture、tuple 或第八个 
 - r17 `00`-`03` 除 package self-identity 外与 r16 对应 member 一致；二十三项 inherited ADR payload
   bytes/Digests 保持不变。提交者第二遍语义审查进一步固定：Approval 在成功签发 authorized operation
   decision 时原子消费，后续 dispatch failure/unknown 不恢复；CredentialGrantDecision 与 Grant 分离，
-  finite Credential use 采用 immutable reservation/successor，unknown material release fail closed。
+  finite Credential use 采用 immutable reservation/successor，unknown material release fail closed。该内容
+  仅证明 r17 semantic payload；r17 的 package self-description finding 仍使其不可接受。
+
+### r18 dispatch gate
+
+- 先提交本 ProjectControl successor proposal，并由未参与修改者确认 r17 immutability、r18 distinct identity、
+  七路径 allowlist、语义等价边界和无 lifecycle 越权达到 `0/0/0`。
+- review 通过后，owner 既有“自主完成当前模块、必要本地 candidate commits 与独立审查”授权激活 exact r18
+  七路径单 writer；任何 proposal 漂移重新停止。B1 仍不得创建 tuple、AcceptanceRecord 或启动 BP03R1。
 
 ## Scope
 
@@ -175,8 +188,10 @@ readiness 阶段的 ProjectControl writable paths 恰为：
 该 ProjectControl candidate 已冻结并通过 independent `0/0/0`。repository owner 授权后的 pre-B1
 writer-state 同步只允许本计划、`plans/README.md` 与 `STATUS.md`；同步提交后它们恢复只读。
 
-当前 B1 Blueprint writer allowlist 恰为 Exact r17 proposal 列出的七个 canonical paths。除此之外全部
-只读；r16 canonical members、AcceptanceRecord、BP02R2 plan、BP03R1-R3、BP04 与所有历史 package 均受保护。
+当前只允许本计划、`plans/README.md` 与 `STATUS.md` 记录 r17 finding 和 r18 proposal。其 independent
+`0/0/0` 后，B1 Blueprint writer allowlist 才切换为 exact r18 proposal 列出的七个 canonical paths。
+除此之外全部只读；r16 canonical members/AcceptanceRecord、r17 package、BP02R2 plan、BP03R1-R3、BP04
+与所有历史 package均受保护。
 本授权不创建 acceptance、D1 tuple、D2 record、BP03R1 writer 或后继 maturity。
 
 ## 验证与审查
@@ -185,7 +200,7 @@ writer-state 同步只允许本计划、`plans/README.md` 与 `STATUS.md`；同�
 - 对 r16 complete external tuple 执行 strict accepted-consumption 和 no-Git adversarial self-test。
 - 核对四切片不存在重复 writer、反向 authority、circular grant 或 BP04 reliability 泄漏；每个 successor
   都有独立 Scope、Non-goals、验证、停止条件、Rollback 与剩余风险。
-- r17 正负义务覆盖 cross-BusinessApplication/ClientApplication/Tenant/Principal、issuer mismatch、scope
+- r18 正负义务覆盖 cross-BusinessApplication/ClientApplication/Tenant/Principal、issuer mismatch、scope
   widening、stale/revoked grant、last-use approval race、idempotency payload conflict、unknown/release、
   service-principal impersonation、Credential scope/purpose/version drift 和 secret leakage。
 - ProjectControl exact candidate 需要未参与修改者的 security-oriented `0 blocker / 0 major / 0 minor`
@@ -199,12 +214,13 @@ writer-state 同步只允许本计划、`plans/README.md` 与 `STATUS.md`；同�
   Audit/telemetry 之间出现双重 authority，或 observation 能直接授予权限。
 - finite-use Approval 无法防双花、denied/unknown 需要覆盖计数、CredentialGrant 不能保持短时/收缩，或
   长期 Secret 必须暴露给模型/Module/Sandbox。
-- 必须修改 r16/historical package、引入实现选型、创建 Contract/Gate/Evidence 或越出 readiness allowlist。
+- 必须修改 r16/r17/historical package、引入实现选型、创建 Contract/Gate/Evidence 或越出当前 allowlist。
 
 ## Rollback
 
-ProjectControl candidate 提交前只撤销上述七路径内修改。提交后使用新的显式 Commit；若拆分已被后继
-消费，先索引独立 rollback/successor，不修改 r16、AcceptanceRecord 或历史 package。
+ProjectControl candidate 提交前只撤销当前三条 ProjectControl path 内修改。提交后使用新的显式 Commit；
+若 r18 被发行或拆分已被后继消费，先索引独立 rollback/successor，不修改 r16、r17、AcceptanceRecord
+或其他历史 package。
 
 ## 偏差
 
@@ -212,6 +228,8 @@ ProjectControl candidate 提交前只撤销上述七路径内修改。提交后�
   四个顺序 successor，以保持单一事实 owner、独立审查与可回滚性。该拆分是 Repository ProjectControl，
   不发行 Blueprint/ADR identity 或 acceptance。
 - BP04 只作为 consumer plan 读取；其 Accounting/telemetry/reconciliation 需求不能反向定义 BP03 facts。
+- r17 B1 review 暴露七成员 package 的自描述冲突；原位修复违反 issued identity immutability，已恢复原始
+  r17 bytes。处理方式改为 distinct r18 successor，不重写 Git history，也不把 failed review 升格为 acceptance。
 
 ## 剩余风险
 

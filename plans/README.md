@@ -17,9 +17,10 @@ Artifact + transformation + Skill content boundary。BP02R1 已获得本计划�
 本地 commit 与 independent review authorization；
 BP02R2 r16 的 B1 Candidate、D0 envelope、D1 tuple、D2 record、D3 independent `0/0/0` review 与 D4
 closeout 已闭合。BP03 readiness 已把原单体 Scope 拆为 authorization/Credential、usage/settlement、
-data/deletion 与 content security 四个顺序 successor，并冻结首个 r17 proposal。readiness exact candidate
-已通过 independent `0/0/0`；repository owner 随后授权 exact r17 七路径 B1 writer、本地 candidate commits
-与独立审查。r17 worktree content/Digests 与 no-Git self-test 已闭合，但尚未冻结 B1 candidate 或完成 review。
+data/deletion 与 content security 四个顺序 successor。readiness exact candidate 已通过 independent
+`0/0/0`。r17 B1 Candidate 因六/七成员自描述冲突 review=`0/1/0`；原位修复因 identity rebind
+review=`1/0/0`，随后已恢复 issued r17 bytes。r17 保持 immutable unaccepted history；当前只准备 distinct
+r18 successor ProjectControl proposal，尚未开始 r18 writer。
 
 ## 状态规则
 
@@ -49,8 +50,8 @@ authority 或长期 ProjectControl fact。
 | BP02 | `accepted` | Capability Port/Profile identity、compatible evolution 与 classification/non-grant boundary 的 initial slice | [Extension and Provider model](BP02_EXTENSION_PROVIDER_MODULE_AND_MODEL.md) | r14 historical accepted binding；其 deferred concerns 由独立后继切片治理 |
 | BP02R1 | `accepted` | Capability scope/checkpoint 与必要 Provider/Binding reference boundary | [Capability scope and Provider binding](BP02R1_CAPABILITY_SCOPE_AND_PROVIDER_BINDING_BOUNDARY.md) | r15 lifecycle 与 required independent reviews 已闭合；r15 为 immutable historical accepted predecessor，不是 r16 input |
 | BP02R2 | `accepted` | Artifact、transformation lifecycle/completion 与 Skill content classification boundary | [Artifact transformation and Skill content](BP02R2_ARTIFACT_TRANSFORMATION_AND_SKILL_CONTENT_BOUNDARY.md) | r16 B1、D1-D4、strict accepted-consumption 与 required independent reviews 已闭合；r16 为 current selected accepted input |
-| BP03 | `in_progress` | Authorization、Approval/control 与 Credential boundary | [Authorization and Credential](BP03_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md) | r17 exact B1 writer 已授权；七成员 worktree content/Digests/self-test 已闭合，尚未冻结 candidate 或完成 independent review |
-| BP03R1 | `planned` | Technical usage、adjustment、settlement 与 closure/reopen boundary | [Technical usage and settlement](BP03R1_TECHNICAL_USAGE_AND_SETTLEMENT.md) | BP03/r17=`accepted` 后独立 readiness |
+| BP03 | `in_progress` | Authorization、Approval/control 与 Credential boundary | [Authorization and Credential](BP03_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md) | r17 为 immutable unaccepted history；当前只准备 distinct r18 successor proposal，r16 仍为 current selected accepted input |
+| BP03R1 | `planned` | Technical usage、adjustment、settlement 与 closure/reopen boundary | [Technical usage and settlement](BP03R1_TECHNICAL_USAGE_AND_SETTLEMENT.md) | BP03/r18=`accepted` 后独立 readiness |
 | BP03R2 | `planned` | Data classification、Conversation/Memory、retention/deletion 与 export governance | [Data Conversation Memory and deletion](BP03R2_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md) | BP03R1=`accepted` 后独立 readiness |
 | BP03R3 | `planned` | Untrusted content、multimedia、Skill safety 与 ArtifactScanDecision predicates | [Content Skill and Artifact security](BP03R3_CONTENT_SKILL_AND_ARTIFACT_SECURITY.md) | BP03R2=`accepted` 后独立 readiness |
 | BP04 | `planned` | Control plane、reliability、recovery、capacity 与 operations | [Reliability and operations](BP04_CONTROL_PLANE_RELIABILITY_AND_OPERABILITY.md) | BP03R3=`accepted` |
@@ -72,8 +73,9 @@ BP03 readiness 已确认 r16 提供所需 BP00 lineage、BP01 execution/context 
 transformation/Skill directed seams，但原 BP03 同时拥有 authorization、accounting、data governance 与
 content security 四条不同事实链，不能作为一个 writer。索引现按 BP03 -> BP03R1 -> BP03R2 -> BP03R3
 顺序拆分；每个 successor 必须消费前一 accepted standalone snapshot 并独立完成 readiness、writer、
-validation、review 与 lifecycle。BP03/r17 writer 已获授权且 worktree content/Digests/self-test 已闭合，
-但尚无 immutable B1 Candidate review、acceptance、Contract 或实现；BP03R1 仍无 writer。
+validation、review 与 lifecycle。r17 failed Candidate 已恢复 issued bytes并保持 immutable unaccepted；
+当前 r18 distinct successor proposal 尚待 independent review，尚无 r18 writer、acceptance、Contract 或实现；
+BP03R1 仍无 writer。
 
 ## 执行规则
 

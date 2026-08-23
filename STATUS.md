@@ -22,8 +22,8 @@ authorization/Credential、usage/settlement、data/deletion 与 content security
 readiness exact candidate independent review=`0/0/0`。r17 B1 Candidate 因六/七 canonical member 自描述
 冲突得到 `0 blocker / 1 major / 0 minor`，原位修复又因 issued identity rebind 得到 `1 blocker / 0 major /
 0 minor`；r17 已恢复 issued bytes并保持 immutable unaccepted history。distinct r18 successor proposal
-independent review=`0/0/0`，exact writer 已激活；r18 七成员 worktree content、Digest 与 no-Git self-test
-已闭合，尚未提交 immutable B1 Candidate 或 acceptance。Contract、Application、Module、TF00、
+与 exact B1 Candidate independent review 均=`0/0/0`。当前只准备 D0 acceptance envelope；尚未发行
+D1 tuple、D2 record 或 acceptance。Contract、Application、Module、TF00、
 Gate/Evidence 和 Application implementation 均未开始。
 
 ## 当前切片
@@ -39,7 +39,7 @@ Gate/Evidence 和 Application implementation 均未开始。
 | BP02 | `accepted` | r14 initial slice 保持 immutable historical accepted snapshot；其 deferred concerns 由独立后继切片治理。 |
 | BP02R1 | `accepted` | r15 lifecycle 与 required independent reviews 已闭合；r15 为 immutable historical accepted predecessor，不是 r16 input。 |
 | BP02R2 | `accepted` | r16 B1、D1-D4、strict accepted-consumption 与 required independent reviews 已闭合，成为 current selected accepted Blueprint input。 |
-| BP03 | `in_progress` | r17 保持 immutable unaccepted history；r18 ProjectControl proposal review=`0/0/0`，七成员 worktree content/Digest/self-test 已闭合，尚未提交 B1 Candidate。 |
+| BP03 | `in_progress` | r17 保持 immutable unaccepted history；r18 B1 exact candidate review=`0/0/0`，当前只准备 D0 acceptance envelope，尚无 tuple/record/acceptance。 |
 | BP03R1-BP03R3 | `planned` | 依次治理 usage/settlement、data/deletion、content security；每项等待前一 successor accepted 后独立 readiness。 |
 | BP04-BP05 | `planned` | BP04 等待 BP03R3 accepted；BP05 继续等待 BP04 accepted 与单独索引的 TF00 work。 |
 
@@ -83,8 +83,9 @@ canonical source、Digest input、record input 或 trust authority。
   发行七成员 B1 Candidate，但 `00` 错写六成员；review=`0/1/0`。原位修正虽闭合内容 finding，却违反
   issued identity immutability，复审=`1/0/0`；当前 tree 已恢复 r17 issued bytes。r17 不得 repair、rebind、
   accept 或作为 r18 input。r18 使用 distinct revision identity、同三项 ADR semantic revisions、七成员
-  自包含 package 与正确七成员 self-description；proposal review=`0/0/0`，worktree Blueprint Digest 为
-  `sha256:b22a48c87e059fb806c810b6e8321c4a765d5b7a8853824cd4cd684c203e13e2`，尚未提交 B1 Candidate，亦无 tuple 或 record。主要开放风险是 finite-use Approval 的并发
+  自包含 package 与正确七成员 self-description；proposal 与 B1 exact candidate review 均=`0/0/0`，
+  Blueprint Digest 为 `sha256:b22a48c87e059fb806c810b6e8321c4a765d5b7a8853824cd4cd684c203e13e2`。
+  当前只准备 D0，尚无 tuple 或 record。主要开放风险是 finite-use Approval 的并发
   reservation/consume/release 与 BP04 reliability seam、CredentialGrant 无法由部分 Provider 细粒度执行，
   以及 exact review 可能要求继续拆分；任何一项都不能通过扩大 writer 或放宽 fail-closed 解决。
 - BP02R1 r15 exact B1 candidate 的 Blueprint Digest 是

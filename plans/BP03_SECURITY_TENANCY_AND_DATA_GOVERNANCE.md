@@ -5,8 +5,9 @@
 `in_progress`。readiness candidate 已通过 independent `0/0/0`，owner 已授权必要的本地 candidate
 commits 与未参与修改者审查。r17 B1 exact Candidate 的 independent review 为 `0 blocker / 1 major /
 0 minor`：其 standalone self-description 错写六成员。r17 已恢复 issued bytes，保持 immutable unaccepted
-history；原位修复尝试因 identity rebind 获 `1 blocker / 0 major / 0 minor`，未进入 lifecycle。当前只准备
-distinct r18 successor proposal；r18 Blueprint writer 尚未开始，r16 仍为 current selected accepted input。
+history；原位修复尝试因 identity rebind 获 `1 blocker / 0 major / 0 minor`，未进入 lifecycle。distinct
+r18 successor ProjectControl proposal 已通过 independent `0/0/0`，exact seven-path writer 已激活；r18
+worktree content、Digest 与 no-Git self-test 已闭合，尚未提交 B1 Candidate。r16 仍为 current selected accepted input。
 
 ## 目标
 
@@ -150,6 +151,12 @@ B1 不创建 AcceptanceRecord、tracked verifier、fixture、tuple 或第八个 
 - review 通过后，owner 既有“自主完成当前模块、必要本地 candidate commits 与独立审查”授权激活 exact r18
   七路径单 writer；任何 proposal 漂移重新停止。B1 仍不得创建 tuple、AcceptanceRecord 或启动 BP03R1。
 
+执行结果：ProjectControl exact candidate independent review=`0/0/0`；r18 writer 已按上述条件激活。
+r18 七成员 worktree content 已形成，Blueprint Digest 为
+`sha256:b22a48c87e059fb806c810b6e8321c4a765d5b7a8853824cd4cd684c203e13e2`；三项新 ADR Digest 与 r17
+semantic payload 相同。candidate integrity、no-Git adversarial self-test、七文件/regular-file/no-record、
+r17 tree immutability 与提交者语义复审均通过；该结果尚不是 immutable B1 Candidate 或 acceptance。
+
 ## Scope
 
 - 定义 `ExecutionIntentSnapshot`、`ExecutionGrantSnapshot`、current grant-status input、
@@ -188,9 +195,9 @@ readiness 阶段的 ProjectControl writable paths 恰为：
 该 ProjectControl candidate 已冻结并通过 independent `0/0/0`。repository owner 授权后的 pre-B1
 writer-state 同步只允许本计划、`plans/README.md` 与 `STATUS.md`；同步提交后它们恢复只读。
 
-当前只允许本计划、`plans/README.md` 与 `STATUS.md` 记录 r17 finding 和 r18 proposal。其 independent
-`0/0/0` 后，B1 Blueprint writer allowlist 才切换为 exact r18 proposal 列出的七个 canonical paths。
-除此之外全部只读；r16 canonical members/AcceptanceRecord、r17 package、BP02R2 plan、BP03R1-R3、BP04
+ProjectControl successor proposal 已通过 independent `0/0/0`，当前 B1 Blueprint writer allowlist 恰为
+exact r18 proposal 列出的七个 canonical paths。除此之外全部只读；r16 canonical members/
+AcceptanceRecord、r17 package、BP02R2 plan、BP03R1-R3、BP04
 与所有历史 package均受保护。
 本授权不创建 acceptance、D1 tuple、D2 record、BP03R1 writer 或后继 maturity。
 

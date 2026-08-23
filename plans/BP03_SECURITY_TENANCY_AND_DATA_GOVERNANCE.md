@@ -2,12 +2,13 @@
 
 ## 状态
 
-`in_progress`。readiness candidate 已通过 independent `0/0/0`，owner 已授权必要的本地 candidate
+`accepted`。readiness candidate 已通过 independent `0/0/0`，owner 已授权必要的本地 candidate
 commits 与未参与修改者审查。r17 B1 exact Candidate 的 independent review 为 `0 blocker / 1 major /
 0 minor`：其 standalone self-description 错写六成员。r17 已恢复 issued bytes，保持 immutable unaccepted
 history；原位修复尝试因 identity rebind 获 `1 blocker / 0 major / 0 minor`，未进入 lifecycle。distinct
-r18 successor ProjectControl proposal 与 exact B1 Candidate 均已通过 independent `0/0/0`。当前只准备
-D0 acceptance envelope；尚未发行 D1 trusted tuple、D2 AcceptanceRecord 或 acceptance。r16 仍为 current selected accepted input。
+r18 successor proposal、B1、D0 与 D3 exact candidates 均已通过 independent `0/0/0`；D1 trusted tuple、
+D2 sole noncanonical AcceptanceRecord、strict accepted-consumption 与 D4 closeout 已闭合。r18 是 current
+selected accepted input；r16 是 immutable historical accepted predecessor，r17 是 immutable unaccepted history。
 
 ## 目标
 
@@ -174,6 +175,21 @@ r17 immutability、no-record、security/owner boundaries 与 no-Git self-contain
 - D2 后必须由未参与修改者对 exact immutable commit 做 D3 `0/0/0` 和 strict accepted-consumption；之后
   D4 才能更新三份 ProjectControl，将 r18 选为 current accepted、r16 降为 historical accepted 并关闭 BP03。
 
+### Lifecycle result
+
+- D0 corrected exact candidate independent review=`0/0/0`；随后 D1 package-external trusted tuple 已发行：
+  - revision=`veronica-blueprint-kernel-v1-revision-0018`
+  - Blueprint Digest=`sha256:b22a48c87e059fb806c810b6e8321c4a765d5b7a8853824cd4cd684c203e13e2`
+  - authority=`veronica-repository-owner`
+  - record identity=`21acf6fe-1be4-4617-8143-225f46858436`
+  - record Digest=`sha256:fe3937731323105bed417738fc9c446df2ed49f9ddfcd96ae6f26cedb319653f`
+- D2 只新增唯一 revision-scoped noncanonical `ACCEPTANCE_RECORD`；canonical bytes 与 B1 保持一致。D3 对
+  exact D2 candidate 的 independent review=`0/0/0`；filesystem-only strict accepted-consumption 与错误
+  authority、record identity/Digest、ADR binding、record bytes、canonical bytes 的 fail-closed fixtures 均通过。
+- D4 只更新本计划、`plans/README.md` 与 `STATUS.md`。r18 成为 current selected accepted Blueprint input；
+  r16 转为 immutable historical accepted，r17 保持 immutable unaccepted。该 closeout 不启动 BP03R1 writer、
+  Contract、Application、Module、Gate/Evidence 或 security maturity。
+
 ## Scope
 
 - 定义 `ExecutionIntentSnapshot`、`ExecutionGrantSnapshot`、current grant-status input、
@@ -212,11 +228,9 @@ readiness 阶段的 ProjectControl writable paths 恰为：
 该 ProjectControl candidate 已冻结并通过 independent `0/0/0`。repository owner 授权后的 pre-B1
 writer-state 同步只允许本计划、`plans/README.md` 与 `STATUS.md`；同步提交后它们恢复只读。
 
-exact r18 B1 Candidate 已冻结并通过 independent `0/0/0`，其七个 canonical paths 恢复只读。当前 D0
-writer allowlist 恰为本计划、`plans/README.md` 与 `STATUS.md`。r16 canonical members/AcceptanceRecord、
-r17/r18 canonical package、BP02R2 plan、BP03R1-R3、BP04 与所有历史 package均受保护；D0 不创建 tuple、
-record、acceptance 或后继 maturity。
-本授权不创建 acceptance、D1 tuple、D2 record、BP03R1 writer 或后继 maturity。
+BP03 writer 已关闭。D4 只曾允许本计划、`plans/README.md` 与 `STATUS.md`；closeout 后全部恢复只读。
+r16/r18 canonical members 与 AcceptanceRecord、r17 package、BP02R2 plan、BP03R1-R3、BP04 与所有历史
+package均受保护。BP03R1 仍为 `planned` 且无 writer；新的修改必须先完成其独立 readiness 与授权。
 
 ## 验证与审查
 

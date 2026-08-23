@@ -2,9 +2,10 @@
 
 ## 状态
 
-`in_progress`，当前只执行 ProjectControl readiness reconciliation。r16 accepted input 已通过 strict
-accepted-consumption；本阶段只冻结 BP03 分片、r17 exact proposal、验证、审查和停止条件，不激活
-Blueprint writer，不创建 Candidate、tuple、AcceptanceRecord、Contract 或实现。
+`in_progress`。ProjectControl readiness candidate 已通过 independent `0 blocker / 0 major / 0 minor`
+review；repository owner 随后明确授权 exact r17 七路径 B1 writer、必要本地 candidate commits 与未参与
+修改者审查。r17 七成员 worktree content、ADR/Blueprint Digests、candidate-integrity/no-Git self-test 与
+提交者第二遍语义审查已闭合；B1 Candidate 尚未提交或接受 independent review，不得启动 lifecycle 或 BP03R1。
 
 ## 目标
 
@@ -59,7 +60,7 @@ successors：BP03 -> BP03R1 -> BP03R2 -> BP03R3。任何后继不得成为前序
   - `ADR-BP03-003-R1`：Credential revision、protected ref 与 short-lived grant boundary。
 - r17 必须 self-contained；r16 不是 base、dependency、canonical source、Digest/record/tuple/verifier input。
   保留语义由 r17-local bytes 完整表达。
-- Proposed canonical member order 与未来 B1 writer allowlist 恰为：
+- 冻结的 canonical member order 与当前 B1 writer allowlist 恰为：
   1. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0017/00_ARCHITECTURE_BASELINE.md`
   2. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0017/01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md`
   3. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0017/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md`
@@ -112,12 +113,29 @@ B1 不创建 AcceptanceRecord、tracked verifier、fixture、tuple 或第八个 
 
 ### Lifecycle freeze
 
-- readiness ProjectControl candidate 必须先提交并由未参与修改者对 exact Commit 做 `0/0/0` review。
-- 只有 repository owner 在 review 后明确授权，才可激活上述七路径 B1 writer；readiness review 不转移
-  writer authority。
+- readiness ProjectControl exact candidate 已提交并通过未参与修改者 `0/0/0` review；该 review 没有
+  转移 writer authority。repository owner 随后已明确激活上述七路径 B1 writer、本地 candidate commits
+  与 exact-candidate independent review。
 - B1 仍需提交者 adversarial review、candidate-integrity/no-Git self-test 与 exact Commit independent
   `0/0/0`。随后 D0-D4、package-external tuple 和唯一 revision-scoped noncanonical AcceptanceRecord
   分阶段执行；任何非零 finding 或漂移均 fail closed。
+
+### B1 worktree result
+
+- r17 七个 canonical members 已严格落在 B1 allowlist；没有 AcceptanceRecord、tracked verifier、fixture、
+  tuple、symlink、nonregular member 或第八个 package file。
+- Blueprint Digest 已闭合为
+  `sha256:a5a79d9d91c1477fa1f2243e4d8f96f29c4175135d3e71870449720f36c928a5`。
+- 新 ADR Digests：
+  - `ADR-BP03-001-R1=sha256:7a087554d9295efed87e0d87f867d83527993cae249757047bc243a97909d559`
+  - `ADR-BP03-002-R1=sha256:d6dd2740adf7ef8b86a8a38abe76a8e9f63d5da6768c52af38fbff6e1772a2eb`
+  - `ADR-BP03-003-R1=sha256:df7c74e70acf3a442c338d6bd683e22ddca8207acb822939a3f48fccd8fca675`
+- transient verifier 已从 r17-local bytes 验证七成员、二十六项 ordered ADR bindings、empty replacement
+  set、Candidate integrity 与 no-Git adversarial fixtures；不声称 acceptance。
+- r17 `00`-`03` 除 package self-identity 外与 r16 对应 member 一致；二十三项 inherited ADR payload
+  bytes/Digests 保持不变。提交者第二遍语义审查进一步固定：Approval 在成功签发 authorized operation
+  decision 时原子消费，后续 dispatch failure/unknown 不恢复；CredentialGrantDecision 与 Grant 分离，
+  finite Credential use 采用 immutable reservation/successor，unknown material release fail closed。
 
 ## Scope
 
@@ -130,7 +148,8 @@ B1 不创建 AcceptanceRecord、tracked verifier、fixture、tuple 或第八个 
   reduction-only `SystemSafetyInterventionDecision`；finite-use approval 覆盖最后一次额度并发、unknown、
   failure release、revocation/expiry 和 reconciliation，不以 mutable `used_count` 或 AuditRecord 修正。
 - 分离 Secret material、Credential identity、immutable CredentialRevision、protected Credential/Secret Ref
-  与 short-lived CredentialGrant；长期明文不进入模型、Module、Sandbox、日志或成为 Blueprint 事实。
+  与 short-lived CredentialGrant；finite use 通过 immutable reservation/successor 治理，unknown material
+  release fail closed；长期明文不进入模型、Module、Sandbox、日志或成为 Blueprint 事实。
 
 ## Non-goals
 
@@ -143,7 +162,7 @@ B1 不创建 AcceptanceRecord、tracked verifier、fixture、tuple 或第八个 
 
 ## 所有权边界
 
-当前 ProjectControl readiness writable paths 恰为：
+readiness 阶段的 ProjectControl writable paths 恰为：
 
 - `plans/BP03_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md`
 - `plans/BP03R1_TECHNICAL_USAGE_AND_SETTLEMENT.md`
@@ -153,9 +172,12 @@ B1 不创建 AcceptanceRecord、tracked verifier、fixture、tuple 或第八个 
 - `plans/README.md`
 - `STATUS.md`
 
-除上述路径外全部只读。当前没有 Blueprint writer；r16 canonical members、AcceptanceRecord、BP02R2 plan、
-其他 Blueprint plans 与所有历史 package 均受保护。BP04 计划只允许同步 split 后的 upstream dependency
-和 directed-consumer wording，不得修改其 Scope 或可靠性 authority。
+该 ProjectControl candidate 已冻结并通过 independent `0/0/0`。repository owner 授权后的 pre-B1
+writer-state 同步只允许本计划、`plans/README.md` 与 `STATUS.md`；同步提交后它们恢复只读。
+
+当前 B1 Blueprint writer allowlist 恰为 Exact r17 proposal 列出的七个 canonical paths。除此之外全部
+只读；r16 canonical members、AcceptanceRecord、BP02R2 plan、BP03R1-R3、BP04 与所有历史 package 均受保护。
+本授权不创建 acceptance、D1 tuple、D2 record、BP03R1 writer 或后继 maturity。
 
 ## 验证与审查
 
@@ -195,7 +217,8 @@ ProjectControl candidate 提交前只撤销上述七路径内修改。提交后�
 
 - Authorization、Approval 与 Credential 虽共享 current contraction chain，exact proposal review 仍可能
   证明其中一项需继续拆分；若发生，先更新计划，不扩大 writer。
-- finite-use Approval 跨事务 reservation/consume/release 可能依赖 BP04 reconciliation；r17 只能定义
-  semantic owner 和 directed reliability seam，不能预造收敛结果。
+- finite-use Approval reservation 与 authorized OperationAuthorizationDecision 的原子消费仍需未来 Contract
+  精确编码；若无法保持一个 BP03 authority transaction，必须停止并创建新 Blueprint successor，不能把
+  semantic producer 委托给 BP04 reconciliation。
 - external Provider 可能无法实现细粒度 CredentialGrant；后继只能通过受治理 Adapter/Gateway 收缩或拒绝
   接入，不能放宽 lineage、purpose、expiry 或 secret boundary。

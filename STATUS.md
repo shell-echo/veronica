@@ -13,7 +13,8 @@ boundary 的 initial slice。owner 已接受 P0 split：BP02R1 只规划 Capabil
 Provider/Binding boundary，BP02R2 只规划 Artifact、transformation 与 Skill content boundary。BP02R1
 r15/ADR-BP02-003-R1/004-R1 exact proposal、六成员 content、Digest、transient validation 与 self-review
 已闭合；r15 exact B1 candidate 已冻结。第一次 independent review 为 `0 blocker / 1 major / 0 minor`：
-canonical content 无 finding，唯一 Major 是 ProjectControl authority/allowlist 阶段措辞冲突，正在修正并重新审查；BP02R2 尚无
+canonical content 无 finding，唯一 Major 是 ProjectControl authority/allowlist 阶段措辞冲突；修正后的
+第二轮 review 已达 `0/0/0`。当前只准备 D0 acceptance envelope；BP02R2 尚无
 writer authorization，BP03 不得转为 `ready`。Contract、Application、Module、TF00、
 Gate/Evidence 和 Application implementation 均未开始。
 
@@ -28,7 +29,7 @@ Gate/Evidence 和 Application implementation 均未开始。
 | BP00R4 | `accepted` | r11 standalone snapshot 已完成 B1、D1、D2、D3 与 D4 closeout；r11 是 immutable historical accepted snapshot，不是 r14 的 base、dependency、canonical source、Digest/record/trust input。r8、r9 与 r10/ADR-BP00-008-R1/R2/R3 保持 immutable、unaccepted historical Candidates。 |
 | BP01 | `accepted` | r12 已完成 B1、D1、D2、D3 与 D4 closeout，保持 immutable historical accepted snapshot。post-BP00R4 reconciliation、readiness transition 与 dispatch 仅为历史 ProjectControl facts；它们不构成 r12 acceptance authority 或下游 implementation authorization。 |
 | BP02 | `accepted` | r14 已完成 B1、D1、D2、D3 与 D4 closeout，成为当前 selected accepted Blueprint input。其 accepted initial slice 只覆盖 Capability Port/Profile identity、compatible evolution 与 classification/non-grant boundary；其余 BP02 concern 保持 deferred。 |
-| BP02R1 | `in_progress` | r15 exact B1 candidate 已冻结；第一次 independent review 为 `0/1/0`，canonical content 无 finding，当前只闭合 ProjectControl authority/allowlist 阶段一致性后重新审查。 |
+| BP02R1 | `in_progress` | r15 exact B1 candidate 的第二轮 independent review 已达 `0/0/0`；当前仅准备 D0 acceptance envelope，尚未发行 tuple/record/acceptance。 |
 | BP02R2 | `planned` | 已独立索引 Artifact、transformation lifecycle/completion 与 Skill content classification boundary；等待 BP02R1 accepted 后执行独立 readiness reconciliation。 |
 | BP03-BP05 | `planned` | BP03 等待 BP02R1、BP02R2 全部 accepted 后重新执行 readiness reconciliation；BP04-BP05 继续等待各自声明的 accepted upstream input。 |
 
@@ -75,8 +76,9 @@ canonical source、Digest input、record input 或 trust authority。
   与 `ADR-BP02-004-R1=sha256:6bf9c348dbc9f0d2b71e677487dd46f5e789aacda73aeff25e4fba8533815f72`。
   transient exact-tuple candidate integrity/no-Git self-test 与提交者第二遍语义审查已通过；owner 已
   授权本地 commits 与未参与修改者审查。第一次 independent review 对 canonical content 无 finding，
-  但因 ProjectControl 阶段措辞冲突给出 `0 blocker / 1 major / 0 minor`；当前只修正该控制记录 finding。
-  在重新审查达到 `0/0/0` 前不得启动 D0、AcceptanceRecord、BP02R2 或 BP03。
+  但因 ProjectControl 阶段措辞冲突给出 `0 blocker / 1 major / 0 minor`；修正后的第二轮 independent
+  review 已达到 `0/0/0`。当前 D0 只准备 acceptance envelope；在 D0 review 与 D1-D4 分离 lifecycle
+  闭合前不得创建 AcceptanceRecord、启动 BP02R2 或 BP03。
 - BP02 r13 B1 Candidate 的独立只读 review 为 `0 blocker / 1 major / 0 minor`。唯一 Major 是
   standalone canonical self-identity 冲突：README 选择 successor revision，而三个保留的规范成员仍
   声明自己属于 r12，且其中一项仍声明五成员 package。r13 继续作为 immutable、unaccepted historical

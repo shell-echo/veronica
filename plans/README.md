@@ -41,7 +41,7 @@ authority 或长期 ProjectControl fact。
 | BP00R4 | `accepted` | successor standalone snapshot 的 issuance、canonicalization、package 与 verifier boundary | [通用独立后继快照协议](BP00R4_GENERIC_STANDALONE_SUCCESSOR_SNAPSHOT_PROTOCOL.md) | immutable historical accepted r11 standalone snapshot；r8-r10 Candidates 均为 immutable unaccepted history |
 | BP01 | `accepted` | Agent execution、context、workspace、recovery 与 multi-agent semantics | [Agent execution and multi-agent](BP01_AGENT_EXECUTION_CONTEXT_AND_MULTI_AGENT.md) | accepted r12 standalone snapshot；r11 仅为 historical accepted snapshot，BP01 acceptance 不授权后继 implementation |
 | BP02 | `accepted` | Capability Port/Profile identity、compatible evolution 与 classification/non-grant boundary 的 initial slice | [Extension and Provider model](BP02_EXTENSION_PROVIDER_MODULE_AND_MODEL.md) | r14 current selected accepted binding；r12 是 immutable historical accepted snapshot，r13 是 immutable unaccepted Candidate；deferred concerns 需要新的独立切片 |
-| BP02R1 | `in_progress` | Capability scope/checkpoint 与必要 Provider/Binding reference boundary | [Capability scope and Provider binding](BP02R1_CAPABILITY_SCOPE_AND_PROVIDER_BINDING_BOUNDARY.md) | r15 exact B1 candidate 已冻结；第一次 independent review 为 `0/1/0`，canonical content 无 finding，当前只修正 ProjectControl authority/allowlist 阶段措辞后重新审查 |
+| BP02R1 | `in_progress` | Capability scope/checkpoint 与必要 Provider/Binding reference boundary | [Capability scope and Provider binding](BP02R1_CAPABILITY_SCOPE_AND_PROVIDER_BINDING_BOUNDARY.md) | r15 B1 第二轮 independent review 已达 `0/0/0`；当前仅准备 D0 acceptance envelope，尚未发行 tuple/record/acceptance |
 | BP02R2 | `planned` | Artifact、transformation lifecycle/completion 与 Skill content classification boundary | [Artifact transformation and Skill content](BP02R2_ARTIFACT_TRANSFORMATION_AND_SKILL_CONTENT_BOUNDARY.md) | BP02R1=`accepted` 后执行独立 readiness reconciliation |
 | BP03 | `planned` | Business、安全、tenancy、credential、usage 与 data governance | [Security and data governance](BP03_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md) | BP02R1、BP02R2 全部 `accepted` 后重新执行 readiness reconciliation |
 | BP04 | `planned` | Control plane、reliability、recovery、capacity 与 operations | [Reliability and operations](BP04_CONTROL_PLANE_RELIABILITY_AND_OPERABILITY.md) | BP03=`accepted` |
@@ -65,8 +65,9 @@ BP02 concerns deferred。owner 已接受 P0 split：BP02R1 先形成 Capability 
 Provider/Binding reference boundary，BP02R2 后形成 Artifact、transformation 与 Skill content boundary；
 完整 routing、minimum-test admission、qualification 与 BP04 delivery reliability 不属于这两个 BP03
 前置。BP02R1 已冻结 B1 exact candidate；第一次 independent review 因 ProjectControl 阶段措辞冲突给出
-`0 blocker / 1 major / 0 minor`，r15 canonical content 本身无 finding。当前只闭合该控制记录 finding，
-尚未形成 r15 acceptance、Contract 或实现；BP02R2 仍为 `planned`。只有 BP02R1、BP02R2 全部形成 accepted input，且 BP03 完成 readiness reconciliation 后，BP03
+`0 blocker / 1 major / 0 minor`，r15 canonical content 本身无 finding；控制记录修正后的第二轮 review
+达到 `0/0/0`。当前只准备 D0 acceptance envelope，尚未形成 r15 acceptance、Contract 或实现；BP02R2
+仍为 `planned`。只有 BP02R1、BP02R2 全部形成 accepted input，且 BP03 完成 readiness reconciliation 后，BP03
 才可能转为 `ready`。
 
 ## 执行规则

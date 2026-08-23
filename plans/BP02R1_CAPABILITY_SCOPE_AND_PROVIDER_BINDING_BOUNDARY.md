@@ -9,7 +9,9 @@ canonical member/writer allowlist、validation、reviewer boundary 与 D0-D4 lif
 ProjectControl self-review；repository owner 已授权在该精确边界内自主推进 writer、本地必要 commits
 与未参与修改者独立审查。B1 六成员内容、Digest、transient candidate-integrity/self-test 与提交者第二遍
 语义审查已完成，exact candidate 已冻结；第一次 independent review 的唯一 Major 是 ProjectControl
-阶段措辞冲突，canonical content 无 finding。当前只修正该控制记录并重新审查；BP03 保持 `planned`。
+阶段措辞冲突，canonical content 无 finding；修正后的第二轮 independent review 已达到
+`0 blocker / 0 major / 0 minor`。当前只进行 D0 acceptance-envelope ProjectControl preparation；
+BP03 保持 `planned`。
 
 ## 目标
 
@@ -232,6 +234,34 @@ canonical content 未发现 finding，但因本计划仍保留 P0 阶段的旧 a
 `0 blocker / 1 major / 0 minor`。当前只修正 ProjectControl 阶段一致性并重新审查原 exact candidate；
 reviewer 必须给出 `0 blocker / 0 major / 0 minor` 后才能进入 D0。任何 finding 都继续 fail closed；在
 `0/0/0` 前不得启动 D0、D1、AcceptanceRecord、BP02R2 或 BP03。
+
+## D0 acceptance envelope
+
+r15 exact B1 candidate 已通过第二轮 independent `0 blocker / 0 major / 0 minor` review。其六个
+canonical members、Blueprint Digest
+`sha256:d6eae2c21f1e666292bafb44741182affec123eba5224404558205551c24a38f`、二十项 ordered effective
+ADR bindings 与 empty replacement set 已冻结；该结论仍只证明 Candidate integrity，不发行 acceptance。
+r14 继续是 current selected accepted input，r15 继续是 unaccepted Candidate。
+
+D0 的 exact writable paths 只有本计划、`plans/README.md` 与 `STATUS.md`。D0 不修改任何 r15 canonical
+byte，不创建 `ACCEPTANCE_RECORD`，不发行 trusted tuple/record identity/Digest，也不启动 BP02R2、BP03、
+Contract、Application、Module、Gate/Evidence 或实现。D0 candidate 必须通过未参与修改者对 exact Commit
+的 `0/0/0` review 后，repository owner 才能进入下列分离 lifecycle：
+
+- **D1**：由 `veronica-repository-owner` 在 package 外发行 complete trusted tuple，绑定 exact r15
+  revision、Blueprint Digest、二十项 ordered ADR set、一个新 AcceptanceRecord identity 与 expected
+  record Digest；D1 不写 Repository path。
+- **D2**：只创建一个 revision-scoped noncanonical
+  `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0015/ACCEPTANCE_RECORD`，并以 D1 tuple 做
+  strict accepted-consumption；六个 canonical members 保持 byte-identical。
+- **D3**：未参与 D2 writer 的 reviewer 对 exact immutable D2 Commit 做独立 `0/0/0` review，至少覆盖
+  one-path change、record canonical Digest、complete tuple、二十项 ordered ADR binding、no-Git strict
+  accepted-consumption 与 canonical bytes unchanged。
+- **D4**：只在 D1-D3 全闭合后同步本计划、`plans/README.md`、`STATUS.md` 的 current selected accepted
+  input、BP02R1=`accepted` 与 BP02R2 readiness dependency；不修改 canonical members、record 或 tuple。
+
+任何 D0 finding、tuple/identity/Digest 漂移、额外 record/path、canonical byte drift 或 strict
+accepted-consumption 失败都 fail closed；不得把 review、Git 或 ProjectControl 当作 acceptance authority。
 
 ## Scope
 

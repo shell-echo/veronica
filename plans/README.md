@@ -5,8 +5,8 @@ ownership boundary 同时只允许一个 writer；read-only research 可以并�
 deliverable 或 authority input。
 
 BP00、BP00R1、BP00R2、BP00R3、BP00R4、BP01、BP02、BP02R1、BP02R2 与 BP03 均为 `accepted`；
-BP03R1 为 `in_progress`，BP03R2-BP03R3、BP04 与 BP05 为 `planned`；BP03R1 corrected readiness review=`0/0/0`，
-owner 已授权 exact r19 writer，本地八成员 content/Digests/self-test 已闭合，尚未提交 B1 Candidate。r5、r6、r8、r9、r10、r13 与 r17
+BP03R1 为 `in_progress`，BP03R2-BP03R3、BP04 与 BP05 为 `planned`；r19 exact B1 Candidate review=`0/0/0`，
+当前只准备 D0 acceptance envelope，尚无 tuple/record/acceptance。r5、r6、r8、r9、r10、r13 与 r17
 standalone snapshot Candidates 均为 unaccepted immutable history。BP02R1 的 r15 standalone snapshot 已完成
 B1、D1-D4 与 required independent reviews；BP02R2 的 r16 standalone snapshot 也已完成 B1、D1-D4、
 strict accepted-consumption 与 required independent reviews，现为 immutable historical accepted predecessor。
@@ -53,7 +53,7 @@ authority 或长期 ProjectControl fact。
 | BP02R1 | `accepted` | Capability scope/checkpoint 与必要 Provider/Binding reference boundary | [Capability scope and Provider binding](BP02R1_CAPABILITY_SCOPE_AND_PROVIDER_BINDING_BOUNDARY.md) | r15 lifecycle 与 required independent reviews 已闭合；r15 为 immutable historical accepted predecessor，不是 r16 input |
 | BP02R2 | `accepted` | Artifact、transformation lifecycle/completion 与 Skill content classification boundary | [Artifact transformation and Skill content](BP02R2_ARTIFACT_TRANSFORMATION_AND_SKILL_CONTENT_BOUNDARY.md) | r16 lifecycle 已闭合，现为 immutable historical accepted predecessor |
 | BP03 | `accepted` | Authorization、Approval/control 与 Credential boundary | [Authorization and Credential](BP03_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md) | r18 B1、D1-D4、strict accepted-consumption 与 required independent reviews 已闭合；r18 为 current selected accepted input，r17 为 immutable unaccepted history |
-| BP03R1 | `in_progress` | Technical usage、Budget、adjustment、settlement 与 closure/reopen boundary | [Technical usage and settlement](BP03R1_TECHNICAL_USAGE_AND_SETTLEMENT.md) | r19 exact writer 已授权；八成员 content/Digests/self-test 已闭合，尚未提交 B1 Candidate |
+| BP03R1 | `in_progress` | Technical usage、Budget、adjustment、settlement 与 closure/reopen boundary | [Technical usage and settlement](BP03R1_TECHNICAL_USAGE_AND_SETTLEMENT.md) | r19 B1 review=`0/0/0`；当前只准备 D0 acceptance envelope，尚无 tuple/record/acceptance |
 | BP03R2 | `planned` | Data classification、Conversation/Memory、retention/deletion 与 export governance | [Data Conversation Memory and deletion](BP03R2_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md) | BP03R1=`accepted` 后独立 readiness |
 | BP03R3 | `planned` | Untrusted content、multimedia、Skill safety 与 ArtifactScanDecision predicates | [Content Skill and Artifact security](BP03R3_CONTENT_SKILL_AND_ARTIFACT_SECURITY.md) | BP03R2=`accepted` 后独立 readiness |
 | BP04 | `planned` | Control plane、reliability、recovery、capacity 与 operations | [Reliability and operations](BP04_CONTROL_PLANE_RELIABILITY_AND_OPERABILITY.md) | BP03R3=`accepted` |
@@ -83,7 +83,7 @@ BP03R1 readiness candidate 已把历史 r17 placeholder 协调到 accepted r18�
 logical authorities，并提出 r19 八成员/二十九 effective ADR standalone successor。当前仅三条
 ProjectControl path 完成 readiness；首次 review 的 late-original Major 已修正，corrected candidate=`0/0/0`，
 BP03R1 已转为 `ready`；repository owner 随后授权 exact r19 writer、本地 candidate commits 与 independent
-B1 review。八成员 worktree content/Digests/self-test 已闭合，但尚无 immutable B1 Candidate 或 acceptance。
+B1 review。r19 exact B1 Candidate review=`0/0/0`；当前只准备 D0，尚无 tuple、record 或 acceptance。
 
 ## 执行规则
 

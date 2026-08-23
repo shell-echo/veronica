@@ -5,8 +5,8 @@
 `in_progress`。accepted r18 已替代历史 r17 placeholder；r19 八成员/三 ADR proposal 的首次 independent
 readiness review 为 `0 blocker / 1 major / 0 minor`，late-original 修正后的 exact candidate 已达到
 `0/0/0`。repository owner 随后授权 exact r19 eight-path writer、必要本地 candidate commits 与未参与
-修改者 B1 review。r19 worktree content、Digest、candidate integrity、no-Git self-test 与提交者语义复审已
-闭合；尚未提交 immutable B1 Candidate，tuple、AcceptanceRecord、BP03R2 writer 与后继 maturity 均未授权。
+修改者 B1 review。r19 exact B1 Candidate 已通过 independent `0/0/0`；当前只准备 D0 acceptance
+envelope，尚未发行 D1 tuple、D2 AcceptanceRecord 或 acceptance，BP03R2 writer 与后继 maturity 均未授权。
 
 ## 目标
 
@@ -135,10 +135,10 @@ metadata、八成员和二十九项 effective ADR。B1 不创建 AcceptanceRecor
 - `plans/README.md`
 - `STATUS.md`
 
-readiness candidate 已冻结并通过 independent `0/0/0`。owner 授权后的 pre-B1 writer-state 同步只允许本
-计划、`plans/README.md` 与 `STATUS.md`；同步提交后它们恢复只读。当前 B1 writer allowlist 恰为 Exact
-r19 proposal 的八个 canonical paths。r18 canonical members/AcceptanceRecord、r17 与其他历史 package、
-BP03/BP03R2/BP03R3、BP04 计划及其他 `spec/**` 均受保护。本授权不创建 acceptance、tuple、record 或后继 writer。
+r19 B1 Candidate 已冻结并通过 independent `0/0/0`，八个 canonical paths 恢复只读。当前 D0 writer
+allowlist 恰为本计划、`plans/README.md` 与 `STATUS.md`。r18 canonical members/AcceptanceRecord、r17、
+r19 canonical package、BP03/BP03R2/BP03R3、BP04 计划及其他 `spec/**` 均受保护。D0 不创建 tuple、record、
+acceptance 或后继 writer。
 
 ## 验证与审查
 
@@ -172,6 +172,24 @@ content review、Blueprint acceptance 或 writer authorization。
   r18 对应 members一致，二十六项 inherited ADR payload bytes/Digests保持不变。
 - 提交者第二遍语义审查补齐具名 `BudgetTransitionDecision`、finalization/no-usage denied/unresolved outcomes，
   并确认 late-original、unknown Budget、false-zero、BP04 application-only 与 commercial separation 均 fail closed。
+
+B1 exact candidate independent review=`0 blocker / 0 major / 0 minor`；八路径、Digest、29 ADR bindings、
+r18 immutability、no-record、accounting/reliability/security boundaries 与 no-Git self-contained 均闭合。该
+review 只允许进入 D0，不是 owner acceptance、trusted tuple、Contract Gate、financial correctness 或 maturity。
+
+## D0 acceptance envelope
+
+- D0 writable paths 恰为本计划、`plans/README.md` 与 `STATUS.md`；只记录 B1 review，并冻结 D1 tuple、
+  D2 sole noncanonical record、D3 exact review/strict consumption 与 D4 closeout 顺序。
+- D1 才能发行 package-external tuple：revision=`veronica-blueprint-kernel-v1-revision-0019`、Blueprint
+  Digest=`sha256:4a87645f0bfbd7e8d8890ef7d7cfd275f9be54873bce29c8c0d23a0d1c17edc0`、authority=
+  `veronica-repository-owner`，以及届时生成的 record identity/Digest。D0 不预造后两项。
+- D2 唯一 writable path 将是
+  `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0019/ACCEPTANCE_RECORD`；record 必须绑定
+  exact revision/Digest、完整有序二十九项 ADR 和 D1 tuple，并保持 noncanonical。
+- D2 后必须由未参与修改者对 exact immutable commit 做 D3 `0/0/0`、filesystem-only strict
+  accepted-consumption 与错误 tuple/record/ADR/canonical-byte fail-closed；D4 后才可把 r19 设为 current
+  accepted、r18 降为 historical accepted、关闭 BP03R1。BP03R2 仍保持 `planned` 且无 writer。
 
 ## 停止条件
 

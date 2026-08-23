@@ -2,7 +2,7 @@
 
 ## 状态
 
-`in_progress`。P0 requirement-to-owner audit 与两切片拆分已获 repository owner 接受；BP02R1 只拥有
+`accepted`。P0 requirement-to-owner audit 与两切片拆分已获 repository owner 接受；BP02R1 只拥有
 M1-M3 Capability scope/checkpoint 与必要 Provider/Binding reference boundary，BP02R2 独立拥有
 M5-M7 Artifact、transformation 与 Skill content boundary。B0 exact proposal、revision/ADR identities、
 canonical member/writer allowlist、validation、reviewer boundary 与 D0-D4 lifecycle 已冻结并完成
@@ -10,8 +10,9 @@ ProjectControl self-review；repository owner 已授权在该精确边界内自�
 与未参与修改者独立审查。B1 六成员内容、Digest、transient candidate-integrity/self-test 与提交者第二遍
 语义审查已完成，exact candidate 已冻结；第一次 independent review 的唯一 Major 是 ProjectControl
 阶段措辞冲突，canonical content 无 finding；修正后的第二轮 independent review 已达到
-`0 blocker / 0 major / 0 minor`。当前只进行 D0 acceptance-envelope ProjectControl preparation；
-BP03 保持 `planned`。
+`0 blocker / 0 major / 0 minor`。D0 review、D1 package-external trusted tuple、D2 AcceptanceRecord、
+D3 exact-candidate `0/0/0` review 与 D4 closeout 已闭合；r15 是 current selected accepted input。
+BP02R2 进入独立 readiness reconciliation，BP03 保持 `planned`。
 
 ## 目标
 
@@ -25,8 +26,10 @@ BP04、Contract、Application、Module、TF00、Gate/Evidence 或实现。
 
 - 根 `AGENTS.md`、`STATUS.md`、[计划索引](README.md) 与本计划。
 - 当前 selected accepted Blueprint input 是 standalone
-  `veronica-blueprint-kernel-v1-revision-0014`，其 Blueprint Digest、revision-scoped
-  AcceptanceRecord 与 package-external trusted tuple 只按 r14 accepted package 和当前状态记录消费。
+  `veronica-blueprint-kernel-v1-revision-0015`，其 Blueprint Digest、revision-scoped
+  AcceptanceRecord 与 package-external trusted tuple 只按 r15 accepted package 和当前状态记录消费。
+- r14 现在是 immutable historical accepted snapshot，不是 r15 的 base、dependency、canonical source、
+  Digest/record/trusted tuple/verifier input。
 - r14 只接受 Capability Port/Profile identity、compatible evolution 与 classification/non-grant
   boundary；它明确不定义 Provider、Module、Skill、Model、Tool、Artifact、scope、visibility、cache、
   activation、resolution、dispatch、completion、mapping、qualification 或 restricted-test admission。
@@ -241,7 +244,8 @@ r15 exact B1 candidate 已通过第二轮 independent `0 blocker / 0 major / 0 m
 canonical members、Blueprint Digest
 `sha256:d6eae2c21f1e666292bafb44741182affec123eba5224404558205551c24a38f`、二十项 ordered effective
 ADR bindings 与 empty replacement set 已冻结；该结论仍只证明 Candidate integrity，不发行 acceptance。
-r14 继续是 current selected accepted input，r15 继续是 unaccepted Candidate。
+D0 冻结时 r14 仍是 current selected accepted input，r15 仍是 unaccepted Candidate；该历史阶段状态已由
+下述 D1-D4 closeout 推进，不能解释为当前选择。
 
 D0 的 exact writable paths 只有本计划、`plans/README.md` 与 `STATUS.md`。D0 不修改任何 r15 canonical
 byte，不创建 `ACCEPTANCE_RECORD`，不发行 trusted tuple/record identity/Digest，也不启动 BP02R2、BP03、
@@ -262,6 +266,21 @@ Contract、Application、Module、Gate/Evidence 或实现。D0 candidate 必须�
 
 任何 D0 finding、tuple/identity/Digest 漂移、额外 record/path、canonical byte drift 或 strict
 accepted-consumption 失败都 fail closed；不得把 review、Git 或 ProjectControl 当作 acceptance authority。
+
+## D1-D4 closeout
+
+D0 exact ProjectControl candidate 的 independent review 为 `0/0/0`。repository owner 随后发行的有效
+package-external trusted tuple 是：authority `veronica-repository-owner`、record identity
+`66be9f84-a29c-4b45-b9b1-63a27321b5e7`、record Digest
+`sha256:8e784a4fc6f183cba28992cbc162ba90e383fc26dc8d6b67d4845005f634669e`。一次未提交的外部预构造因
+ADR Digest 抄写错误被 strict validation 拒绝，其 identity/Digest 已废弃且未进入 Repository 或 trust input。
+
+D2 只新增唯一 r15 revision-scoped noncanonical `ACCEPTANCE_RECORD`；strict accepted-consumption 与 no-Git
+self-test 均通过，六个 canonical members 和 Blueprint Digest 未改变。D3 对 exact immutable D2 candidate
+的 independent verdict 为 `0 blocker / 0 major / 0 minor`。D4 只同步当前 lifecycle/navigation facts：
+r15 成为 selected accepted input，r14 保持 immutable historical accepted snapshot，BP02R1=`accepted`，
+BP02R2 只进入 readiness reconciliation，BP03 继续 `planned`。这些 Repository 记录和 review 不替代
+AcceptanceRecord/package-external tuple，也不形成 Contract、Application、Gate/Evidence 或成熟度结论。
 
 ## Scope
 
@@ -373,8 +392,8 @@ GateResult、EvidenceBundle 或成熟度结论。
   消费 r14 未提供的 lifecycle、Artifact、transformation 与 Skill 分类语义。本计划显式记录该依赖
   缺口；本 Unit 保持 BP03 计划文件只读，其原有状态行不能单独解释为 readiness。在 BP02R1、BP02R2
   全部 accepted 且 BP03 完成独立 readiness reconciliation 前，BP03 继续 `planned`。
-- r15 successor identity、B1 writer、exact candidate 与 candidate-integrity validation 已获授权并冻结；
-  它们仍不是 Blueprint acceptance。计划文字不得在 D1-D4 闭合前把 candidate 提升为 accepted 架构事实。
+- r15 successor identity、B1 candidate、D1 tuple、D2 record、D3 review 与 D4 closeout 已闭合；其 acceptance
+  authority 只来自 revision-scoped AcceptanceRecord 与 package-external trusted tuple，不来自计划或 Git。
 
 ## 剩余风险
 

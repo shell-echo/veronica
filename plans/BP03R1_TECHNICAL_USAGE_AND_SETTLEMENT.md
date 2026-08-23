@@ -2,11 +2,12 @@
 
 ## 状态
 
-`in_progress`。accepted r18 已替代历史 r17 placeholder；r19 八成员/三 ADR proposal 的首次 independent
+`accepted`。accepted r18 已替代历史 r17 placeholder；r19 八成员/三 ADR proposal 的首次 independent
 readiness review 为 `0 blocker / 1 major / 0 minor`，late-original 修正后的 exact candidate 已达到
 `0/0/0`。repository owner 随后授权 exact r19 eight-path writer、必要本地 candidate commits 与未参与
-修改者 B1 review。r19 exact B1 Candidate 已通过 independent `0/0/0`；当前只准备 D0 acceptance
-envelope，尚未发行 D1 tuple、D2 AcceptanceRecord 或 acceptance，BP03R2 writer 与后继 maturity 均未授权。
+修改者 B1 review。r19 B1、corrected readiness、D0 与 D3 exact candidates 均通过 required review；D1
+trusted tuple、D2 sole noncanonical AcceptanceRecord、strict accepted-consumption 与 D4 closeout 已闭合。
+r19 是 current selected accepted input；BP03R2 writer 与后继 maturity 均未授权。
 
 ## 目标
 
@@ -18,11 +19,14 @@ dispatch/late-observation reconciliation 与 capacity，不得反向定义 accou
 ## 适用权威输入
 
 - 根 `AGENTS.md`、`STATUS.md`、[计划索引](README.md)、本计划与 Blueprint 子目录 `AGENTS.md`。
-- current selected accepted input 是 `veronica-blueprint-kernel-v1-revision-0018`，Blueprint Digest 为
+- 本切片 readiness、proposal 与 B1 dispatch 当时锁定的 execution input 是
+  `veronica-blueprint-kernel-v1-revision-0018`，Blueprint Digest 为
   `sha256:b22a48c87e059fb806c810b6e8321c4a765d5b7a8853824cd4cd684c203e13e2`；acceptance authority 是
   `veronica-repository-owner`，record identity 是 `21acf6fe-1be4-4617-8143-225f46858436`，record Digest
   是 `sha256:fe3937731323105bed417738fc9c446df2ed49f9ddfcd96ae6f26cedb319653f`。writer dispatch 前必须重新
-  通过 filesystem-only strict accepted-consumption；r16/r17 或其他历史 package 都不是 r19 input。
+  且已在 writer dispatch 前通过 filesystem-only strict accepted-consumption。D4 后 current selected accepted
+  input 已切换为下述 Lifecycle result 的 r19 tuple；r18 仅保留为 historical execution input。r16/r17 或
+  其他历史 package 都不是 r19 input。
 - r18 BP00/BP01 固定 business/platform authority separation、Accounting Authority seam、技术用量不可
   伪造为零、authoritative/audit/recording/telemetry separation，以及执行只消费 same-lineage current
   Accounting Authority reference。
@@ -135,15 +139,15 @@ metadata、八成员和二十九项 effective ADR。B1 不创建 AcceptanceRecor
 - `plans/README.md`
 - `STATUS.md`
 
-r19 B1 Candidate 已冻结并通过 independent `0/0/0`，八个 canonical paths 恢复只读。当前 D0 writer
-allowlist 恰为本计划、`plans/README.md` 与 `STATUS.md`。r18 canonical members/AcceptanceRecord、r17、
-r19 canonical package、BP03/BP03R2/BP03R3、BP04 计划及其他 `spec/**` 均受保护。D0 不创建 tuple、record、
-acceptance 或后继 writer。
+BP03R1 writer 已关闭。D4 只曾允许本计划、`plans/README.md` 与 `STATUS.md`；closeout 后全部恢复只读。
+r18/r19 canonical members 与 AcceptanceRecord、r17、BP03/BP03R2/BP03R3、BP04 计划及其他 `spec/**` 均受保护。
+BP03R2 保持 `planned` 且无 writer；其 tracked plan 中 r16 references 是 D4 allowlist 外 historical placeholder，
+必须在独立 readiness 中协调到 accepted r19 后才能请求 writer。
 
 ## 验证与审查
 
 - `git diff --check`、exact three-path allowlist、本地 Markdown links、UTF-8/LF/final-LF 与 no-Git 自包含。
-- 对 r18 complete external tuple 执行 strict accepted-consumption 和 no-Git adversarial self-test；确认 r18/r17
+- 对本切片 execution input r18 complete external tuple 执行 strict accepted-consumption 和 no-Git adversarial self-test；确认 r18/r17
   tree 与 acceptance bindings零漂移。
 - 核对 U1/U2/B1/S1 各有唯一 semantic writer，Decision/Entry/watermark、Business/platform settlement、
   Budget/capacity、source/observation/telemetry 分离且无 circular authority。
@@ -191,9 +195,25 @@ review 只允许进入 D0，不是 owner acceptance、trusted tuple、Contract G
   accepted-consumption 与错误 tuple/record/ADR/canonical-byte fail-closed；D4 后才可把 r19 设为 current
   accepted、r18 降为 historical accepted、关闭 BP03R1。BP03R2 仍保持 `planned` 且无 writer。
 
+## Lifecycle result
+
+- D0 exact candidate independent review=`0/0/0`；D1 package-external trusted tuple 已发行：
+  - revision=`veronica-blueprint-kernel-v1-revision-0019`
+  - Blueprint Digest=`sha256:4a87645f0bfbd7e8d8890ef7d7cfd275f9be54873bce29c8c0d23a0d1c17edc0`
+  - authority=`veronica-repository-owner`
+  - record identity=`b53bd028-debc-4049-8fb6-5aed5b88c46d`
+  - record Digest=`sha256:bdeed5afd972e7b3f6fff7d27bf460254d13f8e0d3740a3064b7733c68de8ebb`
+- D2 只新增唯一 revision-scoped noncanonical `ACCEPTANCE_RECORD`；八个 canonical members 与 B1 bytes
+  保持一致。D3 exact D2 candidate independent review=`0/0/0`；filesystem-only strict accepted-consumption
+  与错误 authority、record identity/Digest、Blueprint Digest、ADR binding、record/canonical bytes 均 fail closed。
+- D4 只更新本计划、`plans/README.md` 与 `STATUS.md`。r19 成为 current selected accepted input；r18 转为
+  immutable historical accepted。该 closeout 不启动 BP03R2 writer、Contract、Application、Gate/Evidence、
+  financial correctness 或任何 maturity。
+
 ## 停止条件
 
-- r18 accepted tuple 漂移、strict accepted-consumption 失败，或 r19 需要依赖 r16/r17/history 才能自包含。
+- 执行期间 r18 accepted tuple 漂移、strict accepted-consumption 失败，或 r19 需要依赖 r16/r17/history
+  才能自包含；closeout 后 r19 current tuple 漂移则停止任何 downstream readiness。
 - TechnicalUsage、Budget、settlement closure 或 adjustment 出现双重 semantic writer；BP04 必须重开 decision
   meaning、Provider/telemetry 必须成为 authority，或 commercial settlement 必须由 Veronica 决定。
 - 无法区分 Decision 与 applied Entry/watermark，无法防 cycle/over-reversal/double-spend/false zero，或

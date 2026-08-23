@@ -18,7 +18,7 @@ No lower layer may invent an upstream fact or use implementation success to repa
 
 ## Standalone snapshot boundary
 
-This revision is a complete standalone snapshot. Its seven declared canonical members and the complete ordered Decision Revision set are carried in this package and are verified directly from an explicitly selected package tuple. It has no base package, dependency closure, inherited member, inherited ADR, origin-provenance, or historical-authority input.
+This revision is a complete standalone snapshot. Its six declared canonical members and the complete ordered Decision Revision set are carried in this package and are verified directly from an explicitly selected package tuple. It has no base package, dependency closure, inherited member, inherited ADR, origin-provenance, or historical-authority input.
 
 An earlier immutable revision can be selected separately under authorized policy, audit, or rollback procedures, but it does not contribute bytes, metadata, Digests, ADR declarations, records, trusted tuples, or verifier inputs to this snapshot. Git history, sibling packages, directory scans, `current`, `latest`, a registry, fallback, and automatic upgrade are not selectors.
 

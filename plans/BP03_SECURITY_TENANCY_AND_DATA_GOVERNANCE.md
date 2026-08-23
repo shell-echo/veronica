@@ -20,11 +20,13 @@ Approval/control 并发语义，以及 Credential identity/ref/grant contraction
 ## 适用权威输入
 
 - 根 `AGENTS.md`、`STATUS.md`、[计划索引](README.md)、本计划与 Blueprint 子目录 `AGENTS.md`。
-- 当前 selected accepted input 是 `veronica-blueprint-kernel-v1-revision-0016`，Blueprint Digest 为
+- 本切片 readiness、proposal 与 B1 dispatch 当时锁定的 execution input 是
+  `veronica-blueprint-kernel-v1-revision-0016`，Blueprint Digest 为
   `sha256:cdae7863f2040eba3edda49c68706a492d5781a88c57a3a9ade3d0a4db36774d`；acceptance authority 是
   `veronica-repository-owner`，record identity 是 `cd47f393-4452-4cf5-9fe5-d139db41ec06`，record Digest
   是 `sha256:a18fa5015befce6cd0b47487b270c7457abf2d5bc2bfab12a8330284c2d6dd53`。该 complete external tuple
-  必须在 writer dispatch 前再次通过 no-Git strict accepted-consumption。
+  且已在 writer dispatch 前通过 no-Git strict accepted-consumption。D4 后 current selected accepted input
+  已切换为本计划 Lifecycle result 记录的 r18 tuple；r16 仅保留为 historical execution input。
 - r16 的 BP00 product-scoped `BusinessApplication -> ClientApplication -> Tenant -> Principal` lineage、
   `CapabilityScopeRef`、`OperationActorRef`、business/platform authority separation 与 fail-closed invariants。
 - r16 的 BP01 WorkOrder/AgentRun transition、Spawn/Handoff/control、Context/Conversation/Memory source-cut
@@ -231,11 +233,13 @@ writer-state 同步只允许本计划、`plans/README.md` 与 `STATUS.md`；同�
 BP03 writer 已关闭。D4 只曾允许本计划、`plans/README.md` 与 `STATUS.md`；closeout 后全部恢复只读。
 r16/r18 canonical members 与 AcceptanceRecord、r17 package、BP02R2 plan、BP03R1-R3、BP04 与所有历史
 package均受保护。BP03R1 仍为 `planned` 且无 writer；新的修改必须先完成其独立 readiness 与授权。
+BP03R1 tracked plan 中“等待 r17”的文字是本 D4 allowlist 外的 historical placeholder，不是 current input
+声明或 dispatch authorization；BP03R1 readiness 必须先将其完整协调到 accepted r18，再决定是否进入 `ready`。
 
 ## 验证与审查
 
 - `git diff --check`、exact changed-path allowlist、本地 Markdown links 与移除 `.git` 后的自包含可读性。
-- 对 r16 complete external tuple 执行 strict accepted-consumption 和 no-Git adversarial self-test。
+- 对本切片 execution input r16 complete external tuple 执行 strict accepted-consumption 和 no-Git adversarial self-test。
 - 核对四切片不存在重复 writer、反向 authority、circular grant 或 BP04 reliability 泄漏；每个 successor
   都有独立 Scope、Non-goals、验证、停止条件、Rollback 与剩余风险。
 - r18 正负义务覆盖 cross-BusinessApplication/ClientApplication/Tenant/Principal、issuer mismatch、scope
@@ -246,13 +250,13 @@ package均受保护。BP03R1 仍为 `planned` 且无 writer；新的修改必须
 
 ## 停止条件
 
-- r16 accepted tuple 漂移或 strict accepted-consumption 失败。
+- 执行期间 r16 accepted tuple 漂移或 strict accepted-consumption 失败；closeout 后 r18 current tuple 漂移则停止任何 downstream readiness。
 - 任一事实链需要修改 BP00 lineage、BP01 execution/context、BP02 lifecycle 或预造 BP04 reliability 才成立。
 - BusinessApplication commercial grant、Veronica admission、operation authorization、Approval、Credential 或
   Audit/telemetry 之间出现双重 authority，或 observation 能直接授予权限。
 - finite-use Approval 无法防双花、denied/unknown 需要覆盖计数、CredentialGrant 不能保持短时/收缩，或
   长期 Secret 必须暴露给模型/Module/Sandbox。
-- 必须修改 r16/r17/historical package、引入实现选型、创建 Contract/Gate/Evidence 或越出当前 allowlist。
+- 必须修改 r16/r17/r18 或其他 historical package、引入实现选型、创建 Contract/Gate/Evidence 或越出当前 allowlist。
 
 ## Rollback
 

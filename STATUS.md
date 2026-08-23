@@ -39,7 +39,7 @@ Gate/Evidence 和 Application implementation 均未开始。
 | BP02R1 | `accepted` | r15 lifecycle 与 required independent reviews 已闭合；r15 为 immutable historical accepted predecessor，不是 r16 input。 |
 | BP02R2 | `accepted` | r16 lifecycle 已闭合，现为 immutable historical accepted predecessor。 |
 | BP03 | `accepted` | r18 B1、D1-D4、strict accepted-consumption 与 required independent reviews 已闭合，成为 current selected accepted Blueprint input；r17 保持 immutable unaccepted history。 |
-| BP03R1-BP03R3 | `planned` | 依次治理 usage/settlement、data/deletion、content security；每项等待前一 successor accepted 后独立 readiness。 |
+| BP03R1-BP03R3 | `planned` | 依次治理 usage/settlement、data/deletion、content security；BP03R1 tracked plan 仍含历史 r17 placeholder，必须先在独立 readiness 中协调到 accepted r18，当前无 writer。 |
 | BP04-BP05 | `planned` | BP04 等待 BP03R3 accepted；BP05 继续等待 BP04 accepted 与单独索引的 TF00 work。 |
 
 ## 当前 accepted upstream input
@@ -88,6 +88,8 @@ canonical source、Digest input、record input 或 trust authority。
   D1 tuple、D2 record、D3 `0/0/0`、strict accepted-consumption 与 D4 closeout 均已闭合。主要开放风险是 finite-use Approval 的并发
   reservation/consume/release 与 BP04 reliability seam、CredentialGrant 无法由部分 Provider 细粒度执行，
   以及 exact review 可能要求继续拆分；任何一项都不能通过扩大 writer 或放宽 fail-closed 解决。
+  BP03R1 tracked plan 中“等待 r17”的文字仅是 D4 allowlist 外 historical placeholder；必须由 BP03R1
+  readiness 显式改为消费 accepted r18，完成权威输入、Scope 与验证 reconciliation 后才可请求 writer。
 - BP02R1 r15 exact B1 candidate 的 Blueprint Digest 是
   `sha256:d6eae2c21f1e666292bafb44741182affec123eba5224404558205551c24a38f`；新增 ADR Digests 分别是
   `ADR-BP02-003-R1=sha256:b1d34334d151bb802bd9cc77ca46a1de8027a340823efd46926ffd8eb1b4cb0d`

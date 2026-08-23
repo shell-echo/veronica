@@ -3,7 +3,7 @@
 > 最后更新：2026-08-23
 
 Veronica 仍处于 Blueprint architecture design。BP00、BP00R1、BP00R2、BP00R3、BP00R4、BP01、
-BP02、BP02R1 与 BP02R2 均为 `accepted`；BP03 为 `in_progress` 且只执行 ProjectControl readiness，
+BP02、BP02R1 与 BP02R2 均为 `accepted`；BP03 为 `in_progress` 且当前只执行 D0 acceptance-envelope ProjectControl，
 BP03R1-BP03R3、BP04 与 BP05 为 `planned`。BP02R2 的 r16 已完成 B1、D1
 package-external trusted tuple issuance、D2 revision-scoped AcceptanceRecord、D3 exact-candidate independent
 `0 blocker / 0 major / 0 minor` review 与 D4 Repository closeout，是当前 selected accepted Blueprint input。

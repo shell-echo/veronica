@@ -5,7 +5,7 @@ ownership boundary 同时只允许一个 writer；read-only research 可以并�
 deliverable 或 authority input。
 
 BP00、BP00R1、BP00R2、BP00R3、BP00R4、BP01、BP02、BP02R1 与 BP02R2 均为 `accepted`；BP03 为
-`in_progress` 且只执行 ProjectControl readiness，BP03R1-BP03R3、BP04 与 BP05 为 `planned`。r5、r6、r8、r9、r10 与 r13
+`in_progress` 且当前只执行 D0 acceptance-envelope ProjectControl，BP03R1-BP03R3、BP04 与 BP05 为 `planned`。r5、r6、r8、r9、r10 与 r13
 standalone snapshot Candidates 均为 unaccepted immutable history。BP02R1 的 r15 standalone snapshot 已完成
 B1、D1-D4 与 required independent reviews；BP02R2 的 r16 standalone snapshot 也已完成 B1、D1-D4、
 strict accepted-consumption 与 required independent reviews，是当前 selected accepted Blueprint input。

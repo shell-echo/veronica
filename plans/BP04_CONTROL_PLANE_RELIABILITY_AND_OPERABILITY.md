@@ -102,6 +102,14 @@
 
 提交前可撤销本切片修改。提交后使用新的显式 Commit；若已被后继消费，先索引独立回滚/修订切片，不删除失败证据或重写历史。
 
+## 偏差
+
+- BP03 readiness 将原 security/data 单体上游拆为 BP03、BP03R1、BP03R2 与 BP03R3；本计划只同步等待
+  BP03R3 accepted 的 dependency，以及 authorization、usage、data/redaction 和 content-security 的
+  directed-consumer seam。
+- 本次 ProjectControl 同步没有激活或扩大 BP04 writer，没有改变 BP04 Scope、可靠性 authority、TF00
+  boundary、候选技术状态或 maturity；adjustment Decision semantic producer 继续属于未来 accepted BP03R1。
+
 ## 剩余风险
 
 - 候选基础设施的真实故障语义仍需 Contract 与集成 Harness 验证。

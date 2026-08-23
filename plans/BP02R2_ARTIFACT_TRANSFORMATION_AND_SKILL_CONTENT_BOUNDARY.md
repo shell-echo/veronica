@@ -71,7 +71,7 @@ decision identity、writer reason 和 fixtures，必须保留三个 ADR payload�
 - r16 是 self-contained standalone successor；r15 不是 base、dependency、canonical source、Digest/record/
   tuple/verifier input。保留语义必须由 r16-local bytes 完整表达。
 
-Proposed canonical member order 与未来 writer allowlist 恰为：
+proposal 时冻结的 canonical member order 与 B1 writer allowlist 恰为：
 
 1. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0016/00_ARCHITECTURE_BASELINE.md`
 2. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0016/01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md`
@@ -237,18 +237,22 @@ review；该审查已闭合，随后按本计划已冻结的 D1-D4 boundary继�
 
 ## 阶段与所有权边界
 
-### 当前 readiness 白名单
+### 历史 readiness 与 B1 writer boundary
 
 - `plans/BP02R2_ARTIFACT_TRANSFORMATION_AND_SKILL_CONTENT_BOUNDARY.md`
 - `plans/README.md`
 - `STATUS.md`
 
-上述三个 paths 是 readiness/ProjectControl writer boundary。readiness candidate 已通过 independent
-`0/0/0` review，repository owner 随后已激活本计划列出的 exact r16 六路径 B1 writer；BP02R1 plan 与
-其他 `spec/blueprint/**` 继续只读。该授权不创建 acceptance、D1 tuple、D2 record 或后继切片权限。
+上述三个 paths 是本切片 readiness 与 D0/D4 ProjectControl 阶段曾使用的 writer boundary。readiness
+candidate 通过 independent `0/0/0` review 后，repository owner 曾激活本计划列出的 exact r16 六路径
+B1 writer；这些 allowlists 与 writer authorization 都已随 D4 closeout 终止，只作为历史执行边界记录。
+当前不存在活动的 BP02R2 ProjectControl、Blueprint 或 AcceptanceRecord writer，历史授权也不创建任何
+后继切片权限。
 
-BP02R2 是 M5-M7 的唯一 writer boundary。BP02R1、BP03、BP04、BP05、Contract 与 Application 保持
-各自独立 owner；任何跨边界含义变化先停止并回到对应 owner 新 revision。
+BP02R2 在执行期间是 M5-M7 的唯一 writer boundary；r16 现为 immutable accepted snapshot，不得 repair
+in place。BP02R1、BP03、BP04、BP05、Contract 与 Application 保持各自独立 owner；任何未来 BP02R2
+语义、package 或 lifecycle 修改必须先停止受影响的 downstream work，并由正确 owner 索引独立
+successor/rollback 切片。
 
 ## 验证与审查
 
@@ -285,8 +289,9 @@ BP02R2 是 M5-M7 的唯一 writer boundary。BP02R1、BP03、BP04、BP05、Contr
 
 ## Rollback
 
-提交前只撤销当前 ProjectControl/未来 exact writer allowlist 内修改。提交后使用新的显式 Commit；若已
-被下游消费，先索引独立 rollback/successor，不修改 BP02R1、r15 或任何历史 Candidate/AcceptanceRecord。
+BP02R2 已 accepted 且没有活动 writer，不再适用提交前 worktree rollback。任何未来回退或修正必须先
+索引独立 rollback/successor，并以新的显式 Commit 交付；不得修改 r16、BP02R1、r15 或任何历史
+Candidate/AcceptanceRecord。若 r16 已被下游消费，先停止受影响的 downstream work 再执行新切片。
 
 ## 偏差
 

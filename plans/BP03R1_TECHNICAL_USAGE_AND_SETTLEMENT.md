@@ -2,10 +2,11 @@
 
 ## 状态
 
-`ready`。accepted r18 已替代历史 r17 placeholder；r19 八成员/三 ADR proposal 的首次 independent
+`in_progress`。accepted r18 已替代历史 r17 placeholder；r19 八成员/三 ADR proposal 的首次 independent
 readiness review 为 `0 blocker / 1 major / 0 minor`，late-original 修正后的 exact candidate 已达到
-`0/0/0`。readiness 已闭合，但 Blueprint writer、tuple、AcceptanceRecord、BP03R2 writer 与任何后继
-maturity 均未授权。
+`0/0/0`。repository owner 随后授权 exact r19 eight-path writer、必要本地 candidate commits 与未参与
+修改者 B1 review。r19 worktree content、Digest、candidate integrity、no-Git self-test 与提交者语义复审已
+闭合；尚未提交 immutable B1 Candidate，tuple、AcceptanceRecord、BP03R2 writer 与后继 maturity 均未授权。
 
 ## 目标
 
@@ -134,10 +135,10 @@ metadata、八成员和二十九项 effective ADR。B1 不创建 AcceptanceRecor
 - `plans/README.md`
 - `STATUS.md`
 
-readiness candidate 已冻结并通过 independent `0/0/0`，上述三条 ProjectControl paths 恢复只读。r18
-canonical members/AcceptanceRecord、r17 与其他历史 package、BP03/BP03R2/BP03R3、BP04 计划及 `spec/**`
-均受保护。`ready` 不自动激活 r19 writer；r19 exact paths、本地 candidate commits 与 independent B1
-reviewer 必须由 repository owner 另行授权。
+readiness candidate 已冻结并通过 independent `0/0/0`。owner 授权后的 pre-B1 writer-state 同步只允许本
+计划、`plans/README.md` 与 `STATUS.md`；同步提交后它们恢复只读。当前 B1 writer allowlist 恰为 Exact
+r19 proposal 的八个 canonical paths。r18 canonical members/AcceptanceRecord、r17 与其他历史 package、
+BP03/BP03R2/BP03R3、BP04 计划及其他 `spec/**` 均受保护。本授权不创建 acceptance、tuple、record 或后继 writer。
 
 ## 验证与审查
 
@@ -156,6 +157,21 @@ reviewer 必须由 repository owner 另行授权。
 Readiness review result：第一次 exact candidate=`0/1/0`，唯一 Major 是 reopen 路径遗漏无既有 Entry 的
 late-original；corrected exact candidate=`0/0/0`。该结果只证明 ProjectControl 可派发输入完整，不是 r19
 content review、Blueprint acceptance 或 writer authorization。
+
+## B1 worktree result
+
+- r19 八个 canonical members 已严格落在 proposal allowlist；无 AcceptanceRecord、tracked verifier、fixture、
+  tuple、symlink、nonregular member 或第九个 package file。
+- Blueprint Digest=`sha256:4a87645f0bfbd7e8d8890ef7d7cfd275f9be54873bce29c8c0d23a0d1c17edc0`。
+- 新 ADR Digests：
+  - `ADR-BP03R1-001-R1=sha256:3496f7c4cfd3046b33788a8caf11d805df3225f30e600059a51535dc2e5910a8`
+  - `ADR-BP03R1-002-R1=sha256:ca2e59445fab9cf01528adeb207966893a3d75a9d79752c27c29e30e2fb83683`
+  - `ADR-BP03R1-003-R1=sha256:4340fce3b1d8e6379fd2c11e64d2911dbed9cf19da5b426825751784c76b6f89`
+- transient verifier 已验证八成员、二十九项 ordered ADR bindings、empty replacements、candidate integrity
+  与 no-Git adversarial fixtures。r19 `00`-`04` 在 package identity 与 `00` member-count normalization 后与
+  r18 对应 members一致，二十六项 inherited ADR payload bytes/Digests保持不变。
+- 提交者第二遍语义审查补齐具名 `BudgetTransitionDecision`、finalization/no-usage denied/unresolved outcomes，
+  并确认 late-original、unknown Budget、false-zero、BP04 application-only 与 commercial separation 均 fail closed。
 
 ## 停止条件
 

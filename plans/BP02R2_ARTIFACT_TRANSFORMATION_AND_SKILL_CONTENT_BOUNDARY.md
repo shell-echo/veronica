@@ -2,12 +2,12 @@
 
 ## 状态
 
-`in_progress`，但当前只执行 ProjectControl readiness reconciliation。BP02R1/r15 已形成精确 accepted
-standalone input；本切片已完成 input/source/owner/consumer 对账，并正在冻结 r16 exact proposal、
+`in_progress`，当前只执行 D0 acceptance-envelope ProjectControl preparation。BP02R1/r15 已形成精确
+accepted standalone input；本切片已完成 input/source/owner/consumer 对账，并已冻结 r16 exact proposal、
 Decision Revision 分解、canonical member set、validation、reviewer 与 D0-D4 boundary。ProjectControl
 candidate 已通过 independent `0/0/0` review；repository owner 随后明确授权 exact r16 六路径 writer、
-必要本地 candidate commits 与独立审查。B1 六成员内容、Digests、candidate-integrity/no-Git self-test
-与提交者第二遍审查已闭合，正在冻结 exact candidate；不得启动 BP03。
+必要本地 candidate commits 与独立审查。B1 六成员内容、Digests、candidate-integrity/no-Git self-test、
+提交者第二遍审查与 exact-candidate independent `0/0/0` 已闭合；不得启动 BP03。
 
 ## 目标
 
@@ -155,8 +155,20 @@ fixture、tuple 或第七个 canonical member。
   BP03/BP04 owner boundary 与 extensibility，未发现已知 blocker/major/minor。
 
 repository owner 已授权 exact r16 六路径 writer、本地必要 candidate commits 与 independent review。
-worktree content 在 commit 前仍不是 immutable Candidate；冻结后 reviewer 必须对 exact candidate Commit
-给出 `0 blocker / 0 major / 0 minor` 才可进入 D0，任何 finding 均 fail closed。
+r16 已冻结为 immutable Candidate，reviewer 对 exact candidate Commit 给出
+`0 blocker / 0 major / 0 minor`；该结果只满足进入 D0 的前置，任何后续 finding 仍 fail closed。
+
+### D0 acceptance envelope
+
+r16 exact B1 candidate 已冻结并通过未参与 writer 的 independent
+`0 blocker / 0 major / 0 minor` review。六个 canonical members、Blueprint Digest、二十三项 ordered
+effective ADR bindings 与 empty replacement set 保持冻结；该 review 只证明 Candidate integrity，不发行
+acceptance。r15 继续是 current selected accepted input，r16 继续是 unaccepted Candidate。
+
+D0 exact writable paths 只有本计划、`plans/README.md` 与 `STATUS.md`。D0 不修改任何 r16 canonical
+byte，不创建 AcceptanceRecord，不发行 tuple/record identity/Digest，也不启动 BP03、Contract、Application、
+Module、Gate/Evidence 或实现。D0 ProjectControl candidate 必须通过 exact Commit independent `0/0/0`
+review；随后才可按本计划已冻结的 D1-D4 boundary继续。任何非零 finding、路径或 input 漂移均 fail closed。
 
 ## Scope
 

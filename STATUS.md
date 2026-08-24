@@ -69,12 +69,12 @@ canonical source、Digest input、record input 或 trust authority。
 
 - r5、r6、r8、r9 与 r10 Candidate 均保持 immutable historical content。r6 review 的
   package-locator Major 由 r7 standalone snapshot 闭合；r7 与 r11 仅为历史 accepted revisions
-  与 Repository ProjectControl context，绝不进入 r19 的 architecture applicability 或任何验证 input。
-  历史 Candidate 与 ADR-BP00-008-R1/R2/R3 均不得 rebind、repair in place、accept 或成为 r19
+  与 Repository ProjectControl context，绝不进入 r21 的 architecture applicability 或任何验证 input。
+  历史 Candidate 与 ADR-BP00-008-R1/R2/R3 均不得 rebind、repair in place、accept 或成为 r21
   当前 authority。
 - BP01 已接受 r12 的 Blueprint architecture content，BP02 已接受 r14 initial slice，BP02R1 已接受 r15
   Capability/Provider boundary，BP02R2 已接受 r16 Artifact/transformation/Skill content boundary；这些
-  closeout 不启动 BP03R2-BP05、Contract、
+  closeout 不启动 BP03R3-BP05、Contract、
   Application、Module、TF00、Gate/Evidence、Kernel Freeze、Evaluation 或任何成熟度结论。历史
   readiness、dispatch 和 execution baseline 均不构成后继 implementation authorization。
 - BP03 readiness 已确认 r16 提供 BP00 product lineage、BP01 execution/context 与 BP02 Capability/

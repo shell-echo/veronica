@@ -128,10 +128,11 @@ ACCEPTANCE_ADR_RE = re.compile(
     r"(sha256:[0-9a-f]{64})\Z"
 )
 LIFECYCLE_FIELD_RE = re.compile(
-    br"(?i)(?<![A-Za-z0-9_])(?:status|lifecycle_status|decision_status)"
-    br"(?:[ \t\r\n\f\v]|\xc2\xa0)*:"
+    r"(?i)(?<![A-Za-z0-9_])(?:status|lifecycle_status|decision_status)\s*:"
 )
-ADR_IDENTITY_FIELD_RE = re.compile(br"(?m)^- Decision Revision identity: `([^`\n]+)`\n")
+ADR_IDENTITY_FIELD_RE = re.compile(
+    r"(?i)(?<![A-Za-z0-9_])Decision Revision identity\s*:\s*`([^`\n]+)`"
+)
 
 
 class VerificationError(Exception):
@@ -396,10 +397,11 @@ def parse_adrs(decisions: bytes) -> tuple[Adr, ...]:
             or payload.endswith(b"\n\n")
         ):
             fail("ADR payload: requires a nonempty descriptive heading and exactly one final LF")
-        identity_fields = ADR_IDENTITY_FIELD_RE.findall(payload)
-        if len(identity_fields) != 1 or identity_fields[0].decode("ascii") != identity:
+        decoded_payload = payload.decode("utf-8")
+        identity_fields = ADR_IDENTITY_FIELD_RE.findall(decoded_payload)
+        if len(identity_fields) != 1 or identity_fields[0] != identity:
             fail("ADR payload: identity must occur exactly once")
-        if LIFECYCLE_FIELD_RE.search(payload):
+        if LIFECYCLE_FIELD_RE.search(decoded_payload):
             fail("ADR payload: lifecycle status fields are forbidden")
         payloads[identity] = payload
         index += 1
@@ -491,7 +493,7 @@ def verify_candidate(args: argparse.Namespace) -> tuple[Metadata, tuple[Adr, ...
         fail("candidate: AcceptanceRecord is outside the B1 writer set")
     readme_relative = f"{CANONICAL_PACKAGE_PATH}/README.md"
     readme = checked_bytes(exact_path(root, readme_relative, "README", False), "README")
-    if LIFECYCLE_FIELD_RE.search(readme):
+    if LIFECYCLE_FIELD_RE.search(readme.decode("utf-8")):
         fail("README: lifecycle status fields are forbidden")
     metadata = parse_metadata(readme)
     if args.expected_revision_id != metadata.revision_id:
@@ -503,7 +505,7 @@ def verify_candidate(args: argparse.Namespace) -> tuple[Metadata, tuple[Adr, ...
     decisions: bytes | None = None
     for member in metadata.members:
         data = checked_bytes(exact_path(root, member, member, False), member)
-        if LIFECYCLE_FIELD_RE.search(data):
+        if LIFECYCLE_FIELD_RE.search(data.decode("utf-8")):
             fail(f"{member}: lifecycle status fields are forbidden")
         if member == readme_relative:
             data = canonical_readme(data, metadata)
@@ -653,6 +655,7 @@ def run_self_test(args: argparse.Namespace) -> None:
             b"*Status: accepted\n",
             b"+Status: accepted\n",
             b"\xc2\xa0Status: accepted\n",
+            "\u2003Status: accepted\n".encode("utf-8"),
             b"[x] Status: accepted\n",
             b"`Status:` accepted\n",
         )
@@ -698,22 +701,34 @@ def run_self_test(args: argparse.Namespace) -> None:
             "marker and identity-field mismatch",
         )
 
-        foreign_identity_root = temporary_root / "foreign-identity-field"
-        foreign_identity_package = copy_export(source_root, foreign_identity_root)
-        decisions = foreign_identity_package / "DECISIONS.md"
-        decisions.write_bytes(
-            decisions.read_bytes().replace(
-                b"- Decision Revision identity: `ADR-BP00-001-R2`\n",
-                b"- Decision Revision identity: `ADR-BP00-001-R2`\n"
-                b"- Decision Revision identity: `ADR-BP00-002-R2`\n",
-                1,
+        identity_variants = (
+            b"  - Decision Revision identity: `ADR-BP00-002-R2`\n",
+            b"* Decision Revision identity: `ADR-BP00-002-R2`\n",
+            b"> Decision Revision identity: `ADR-BP00-002-R2`\n",
+            b"1. Decision Revision identity: `ADR-BP00-002-R2`\n",
+            b"-Decision Revision identity: `ADR-BP00-002-R2`\n",
+            b"Decision Revision identity: `ADR-BP00-002-R2`\n",
+            b"- Decision Revision identity : `ADR-BP00-002-R2`\n",
+            b"\t- Decision Revision identity: `ADR-BP00-002-R2`\n",
+        )
+        for variant_index, variant in enumerate(identity_variants):
+            foreign_identity_root = temporary_root / f"foreign-identity-field-{variant_index}"
+            foreign_identity_package = copy_export(source_root, foreign_identity_root)
+            decisions = foreign_identity_package / "DECISIONS.md"
+            decisions.write_bytes(
+                decisions.read_bytes().replace(
+                    b"- Decision Revision identity: `ADR-BP00-001-R2`\n",
+                    b"- Decision Revision identity: `ADR-BP00-001-R2`\n" + variant,
+                    1,
+                )
             )
-        )
-        fixture_digest = refresh_declared_blueprint_digest(foreign_identity_root)
-        expect_failure(
-            lambda: verify_candidate(candidate_args(foreign_identity_root, fixture_digest)),
-            "foreign ADR identity field",
-        )
+            fixture_digest = refresh_declared_blueprint_digest(foreign_identity_root)
+            expect_failure(
+                lambda root=foreign_identity_root, selected=fixture_digest: verify_candidate(
+                    candidate_args(root, selected)
+                ),
+                "foreign ADR identity field variant",
+            )
 
         marker_root = temporary_root / "start-marker"
         marker_package = copy_export(source_root, marker_root)

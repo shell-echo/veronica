@@ -4,10 +4,11 @@
 
 `in_progress`。BP03R1/r19 已 accepted。首次 exact readiness candidate 的 independent security/privacy
 review=`0 blocker / 3 major / 0 minor`：r20 issuance inputs 不完整、handling/final authorization 存在循环
-歧义、consent/policy-basis authority 未闭合。当前在相同三路径内形成 distinct successor correction；
-corrected self-check 已通过，exact immutable candidate 与 independent review 尚未闭合。BP03R2 不能在 corrected
-review=`0 blocker / 0 major / 0 minor` 前转为 `ready`；即使转为 `ready`，r20 Blueprint writer 仍须
-owner 另行分阶段 dispatch。
+歧义、consent/policy-basis authority 未闭合。其 distinct successor review=`0 blocker / 1 major / 1 minor`：
+handling 仍可消费裸 classification label，停止条件遗漏两个 authority/仍写九路径。当前在相同三路径内形成
+下一 distinct successor correction；corrected self-check 已通过，exact immutable candidate 与 independent
+review 尚未闭合。BP03R2 不能在 corrected review=`0 blocker / 0 major / 0 minor` 前转为 `ready`；即使转为
+`ready`，r20 Blueprint writer 仍须 owner 另行分阶段 dispatch。
 
 ## 目标
 
@@ -109,14 +110,21 @@ AcceptanceRecord、tracked fixture/tuple、第二个 helper 或第十个 canonic
 
 `ADR-BP03R2-001-R1` 必须固定：
 
-- Classification subject 绑定 exact logical data/content identity 或 immutable source cut、lineage、owner、
-  provenance、representation、policy/classifier revision 与 currentness。相同 bytes/Digest、storage key、
-  Provider label 或 location 不合并 scope、visibility、retention 或 classification。
-- Data Classification Authority 只发行 `DataClassificationDecision`。Data Handling Authority 另行发行
-  `DataHandlingDecision`，后者绑定 exact actor、action、purpose、source、destination/environment、
-  classifications、current privacy/lifecycle/export predicates、适用且已接受的 content-safety predicate、
-  requested representation、policy、idempotency 与 expected-current；outcome 恰为
-  allowed/denied/unresolved，只有 exact allowed representation 可被消费。
+- Data Classification Authority 只发行 immutable `DataClassificationDecision`。该 decision 绑定 exact
+  logical data/content identity 或 immutable source cut、lineage、owner、provenance、representation、current
+  classifier policy/revision 与 class-registry revision、完整有序 evidence identity/Digest set、声明的 coverage
+  dimensions、exact ordered `DataClassRef` output set、reason、idempotency、payload Digest 与 expected-current
+  predecessor，首次 issuance 则绑定 expected-absence；outcome 恰为 `classified` 或 `unresolved`。`classified`
+  output set 必须 nonempty，`unresolved` output set 必须 empty。只有 evidence/coverage 完整、所有 output ref
+  在 bound registry 中 known/applicable 且 decision current 的 `classified` 可被消费；missing、stale、partial、
+  conflicting、unknown 或 `unresolved` 不提供 allowed classification input。相同 bytes/Digest、
+  storage key、Provider/self-reported label 或 location 不合并 scope、visibility、retention 或 classification。
+- Data Handling Authority 另行发行 `DataHandlingDecision`，后者绑定 exact actor、action、purpose、source、
+  destination/environment、覆盖每个 bound source/representation 的完整有序 exact current
+  `DataClassificationDecision` identity/revision set 及其 bound `DataClassRef` outputs、current
+  privacy/lifecycle/export predicates、适用且已接受的 content-safety predicate、requested representation、
+  policy、idempotency 与 expected-current；outcome 恰为 allowed/denied/unresolved，只有 exact allowed
+  representation 可被消费。裸 class label、未覆盖 source/representation 或非 current decision 不可消费。
 - Directed order 恰为 classification/privacy/lifecycle/export 与适用 content-safety predicates
   -> DataHandlingDecision -> BP03 final `OperationAuthorizationDecision` -> BP01/BP02/BP04 executor。handling
   不消费、发行或替代 final authorization；BP03 authorization 只能消费并收缩 exact current handling predicate。
@@ -250,10 +258,16 @@ helper path；B1、review、lifecycle 与 closeout
 首次 candidate self-check 通过，但 independent review=`0 blocker / 3 major / 0 minor`：proposal 缺少
 metadata/canonicalization/package/helper exact inputs，handling 与 final authorization 有循环歧义，consent/
 policy basis 无完整发行 authority。该 candidate 保持 immutable Repository history 且不得 amend/rebind；
-当前 successor correction self-check 已通过：exact three-path allowlist、`git diff --check`、十九个本地 links、
+第二次 exact candidate self-check 已通过：exact three-path allowlist、`git diff --check`、十九个本地 links、
 UTF-8/LF/final-LF、`spec/**` 零 diff、无 Git export 的 r19 Blueprint Digest/二十九项 ADR/AcceptanceRecord/
 trusted tuple 与错误 authority、record identity/Digest、Blueprint Digest、ADR binding/canonical bytes
-fail-closed 均闭合。exact immutable successor candidate 与 independent review 尚未记录，继续 `in_progress`。
+fail-closed 均闭合；但 independent review=`0 blocker / 1 major / 1 minor`：classification decision 未绑定完整
+evidence/coverage/outcome/current contract，handling 仍可消费裸 classifications，且停止条件遗漏 Data Handling/
+Consent Projection 并残留九路径表述。该 candidate 同样保持 immutable 且不得 amend/rebind。当前下一
+successor correction self-check 已通过：既有路径/格式/link/encoding/`spec/**`/r19 no-Git strict consumption
+checks 均复跑成功，classification evidence/coverage/outcome/current/initial-CAS、handling exact decision
+reference consumption 与六 authority/十路径 semantic scan 也通过。exact immutable successor candidate 与
+independent review 尚未记录，继续 `in_progress`。
 
 ## 未来 B1 验证义务
 
@@ -272,8 +286,9 @@ fail-closed 均闭合。exact immutable successor candidate 与 independent revi
 
 - r19 tuple 漂移、strict accepted-consumption 失败，r20 需要读取 r16/r18/history 才能自包含，或 historical
   identity 必须被 repair/rebind。
-- Data Classification、Privacy Access、Data Lifecycle 或 Export Governance 出现双重 semantic writer；BP01、
-  BP02、BP03R3、BP04、exporter/backend 或 storage observation 必须反向定义 BP03R2 decision meaning。
+- Data Classification、Data Handling、Consent Projection、Privacy Access、Data Lifecycle 或 Export Governance
+  出现双重 semantic writer；BP01、BP02、BP03R3、BP04、exporter/backend 或 storage observation 必须反向定义
+  BP03R2 decision meaning。
 - DataHandlingDecision 必须消费 final OperationAuthorizationDecision，BP03 authorization 必须在没有 current
   handling predicate 时发行 allowed，或 consent source/projection、privacy policy/basis 缺少唯一 writer/current
   successor/conflict rule。
@@ -283,7 +298,8 @@ fail-closed 均闭合。exact immutable successor candidate 与 independent revi
   与 physical execution、redaction 与 export eligibility，或 unknown/partial 必须被当作 allowed/complete。
 - 必须永久保留全部 payload/Digest/metadata、删除全部 immutable causal facts、允许 derived projection 恢复
   revoked/deleted visibility，或不能防止 cross-lineage sharing/no-export bypass。
-- 输入、Scope、Non-goals、四 ADR proposal、九路径 allowlist、验证或 review 要求实质变化。
+- 输入、Scope、Non-goals、四 ADR proposal、九 canonical paths 加一个 noncanonical helper 的完整十路径 B1
+  writer set、验证或 review 要求实质变化。
 - 必须修改当前三路径以外的任何文件，创建 Contract/Gate/Evidence/Application/implementation，或产生未收敛
   外部副作用。
 
@@ -306,6 +322,9 @@ ProjectControl candidate 提交前只撤销当前三路径修改；提交后使�
 - 首次 exact review 的三个 Major 由 distinct successor correction 处理：锁定两项 existing protocol、
   package/helper 与完整十路径，拆开 classification/handling/final authorization directed chain，并明确
   BusinessApplication consent source、Consent Projection 与 Privacy Access policy/basis writer。
+- 第二次 exact review 的一个 Major/一个 Minor 由当前 distinct successor correction 处理：固定完整
+  `DataClassificationDecision` evidence/coverage/outcome/current contract，禁止 handling 消费裸 class label，并
+  把停止条件统一为六 authority 与完整十路径 B1 writer set。
 
 ## 剩余风险
 

@@ -128,6 +128,7 @@ ACCEPTANCE_ADR_RE = re.compile(
     r"(sha256:[0-9a-f]{64})\Z"
 )
 LIFECYCLE_FIELD_RE = re.compile(br"(?im)^(?:- )?(?:status|lifecycle_status|decision_status):")
+ADR_IDENTITY_FIELD_RE = re.compile(br"(?m)^- Decision Revision identity: `([^`\n]+)`\n")
 
 
 class VerificationError(Exception):
@@ -392,8 +393,8 @@ def parse_adrs(decisions: bytes) -> tuple[Adr, ...]:
             or payload.endswith(b"\n\n")
         ):
             fail("ADR payload: requires a nonempty descriptive heading and exactly one final LF")
-        identity_line = f"- Decision Revision identity: {TICK}{identity}{TICK}\n".encode("ascii")
-        if payload.count(identity_line) != 1:
+        identity_fields = ADR_IDENTITY_FIELD_RE.findall(payload)
+        if len(identity_fields) != 1 or identity_fields[0].decode("ascii") != identity:
             fail("ADR payload: identity must occur exactly once")
         if LIFECYCLE_FIELD_RE.search(payload):
             fail("ADR payload: lifecycle status fields are forbidden")
@@ -671,6 +672,23 @@ def run_self_test(args: argparse.Namespace) -> None:
         expect_failure(
             lambda: verify_candidate(candidate_args(identity_field_root, fixture_digest)),
             "marker and identity-field mismatch",
+        )
+
+        foreign_identity_root = temporary_root / "foreign-identity-field"
+        foreign_identity_package = copy_export(source_root, foreign_identity_root)
+        decisions = foreign_identity_package / "DECISIONS.md"
+        decisions.write_bytes(
+            decisions.read_bytes().replace(
+                b"- Decision Revision identity: `ADR-BP00-001-R2`\n",
+                b"- Decision Revision identity: `ADR-BP00-001-R2`\n"
+                b"- Decision Revision identity: `ADR-BP00-002-R2`\n",
+                1,
+            )
+        )
+        fixture_digest = refresh_declared_blueprint_digest(foreign_identity_root)
+        expect_failure(
+            lambda: verify_candidate(candidate_args(foreign_identity_root, fixture_digest)),
+            "foreign ADR identity field",
         )
 
         marker_root = temporary_root / "start-marker"

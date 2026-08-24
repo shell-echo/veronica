@@ -189,8 +189,9 @@ evidence, DK1 consumes the exact immutable result only as protected input and re
 - `STATUS.md`
 
 `spec/**`、r22 accepted package/record/helper、immutable unaccepted r23 package/helper、exact r24 Candidate/helper、
-BP03R3、BP05、future TF00与其他路径全部只读。B1已闭合；当前三路径只同步Candidate Digest与review结果，
-不创建tuple、record或acceptance。repository owner尚未授权r24 D0-D4 lifecycle；未授权push。
+BP03R3、BP05、future TF00与其他路径全部只读。B1已闭合；repository owner已授权r24 D0-D4 lifecycle。
+当前D0 writable paths只限上述三份ProjectControl，用于冻结下述envelope；尚未发行D1 tuple或D2 record。
+未授权push。
 
 ## 验证与证据
 
@@ -224,6 +225,33 @@ BP03R3、BP05、future TF00与其他路径全部只读。B1已闭合；当前三
   `0 blocker / 0 major / 0 minor`；r23 exact B1 review=`0 blocker / 1 major / 0 minor`。当前r24三路径
   successor与r24 exact B1 independent review均=`0 blocker / 0 major / 0 minor`；所有Repository review都不是acceptance、Reliability
   Gate、Evidence或maturity。
+
+## D0 acceptance envelope
+
+- D0 writable paths 恰为本计划、`plans/README.md` 与 `STATUS.md`；只记录 B1 结果，并冻结下述 D1 tuple、
+  D2 sole noncanonical record、D3 exact review/strict consumption 与 D4 closeout 顺序。D0 不修改 `spec/**`、
+  不发行 tuple、record或acceptance。
+- D1 才能在可见任务上下文发行 package-external trusted tuple：revision=
+  `veronica-blueprint-kernel-v1-revision-0024`、Blueprint Digest=
+  `sha256:b42b15fbba5f3e8a8e61406b98ebe845b055bd46ad692d480d6093c9ac4e7607`、authority=
+  `veronica-repository-owner`，以及届时新生成的 record identity/Digest。D0 不预造后两项；D1 必须一次发行
+  完整五字段tuple且不写tracked文件，不得使用Git、路径、review或ProjectControl作为trust input。
+- D2 唯一 writable path 将是
+  `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0024/ACCEPTANCE_RECORD`；record 必须保持
+  noncanonical，声明 `decision=accepted`，并精确绑定 D1 tuple 的 authority、record identity/Digest、r24
+  revision/Blueprint Digest 与 `DECISIONS.md` 的完整有序四十六项 effective ADR identity/Digest。D2 不得
+  修改十一个 canonical members、helper、r22/r23或任何 ProjectControl 文件；不得创建第二record、tracked
+  tuple、signature、attestation、symlink、nonregular file或其他helper。
+- D2 后必须由未参与修改者对 exact immutable D2 commit 做 D3 `0/0/0`。D3 必须使用 D1 完整 tuple 对当前树
+  与无 Git filesystem export 执行 r24 strict accepted-consumption，并证明错误 authority、record identity、
+  record Digest、Blueprint Digest、任一ADR identity/Digest/order、record bytes或canonical bytes全部fail closed；
+  缺失/额外/重复record也必须fail closed。r22 accepted bytes/lifecycle、r23 immutable unaccepted bytes/lifecycle
+  与r24 B1 canonical/helper bytes必须无漂移。D3不修改任何文件。
+- D4 writable paths 恰为本计划、`plans/README.md` 与 `STATUS.md`。只有 D3 exact `0/0/0`、current/no-Git
+  strict accepted-consumption与全部负向矩阵通过后，D4 才能将 BP04 设为 `accepted`、r24 设为 current
+  selected accepted input、r22 转为 immutable historical accepted predecessor，并保持 r23 immutable
+  unaccepted、BP05=`planned`。D4 不启动 TF00、Contract、Application、Gate/Evidence、technology selection、
+  Kernel freeze、Evaluation或任何maturity。
 
 ## 停止条件
 

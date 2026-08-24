@@ -43,7 +43,7 @@ Gate/Evidence 和 Application implementation 均未开始。
 | BP03R1 | `accepted` | r19 lifecycle 已闭合，现为 immutable historical accepted predecessor。 |
 | BP03R2 | `accepted` | r21 lifecycle 已闭合，现为 immutable historical accepted predecessor；r20 保持 immutable unaccepted。 |
 | BP03R3 | `accepted` | r22 B1/D0/D3 reviews、D1-D2、strict accepted-consumption 与 D4 closeout 已闭合；r22 为 current selected accepted input。 |
-| BP04 | `in_progress` | r23保持immutable unaccepted；r24 B1 review=`0/0/0`，尚无record/tuple/acceptance且D0-D4未授权。 |
+| BP04 | `in_progress` | r23保持immutable unaccepted；r24 B1 review=`0/0/0`，D0 envelope正在冻结，尚无record/tuple/acceptance。 |
 | BP05 | `planned` | 继续等待 BP04 accepted 与单独索引的 TF00 work。 |
 
 ## 当前 accepted upstream input
@@ -191,8 +191,10 @@ canonical source、Digest input、record input 或 trust authority。
   r24三路径ProjectControl successor exact independent review=`0/0/0`；r24 B1 Candidate随后以Blueprint Digest
   `sha256:b42b15fbba5f3e8a8e61406b98ebe845b055bd46ad692d480d6093c9ac4e7607`发行。CandidateIntegrity、
   current/no-Git self-test、46项ADR payload comparison与exact B1 independent review=`0 blocker / 0 major /
-  0 minor`均已闭合。BP04=`in_progress`只表示B1已发行；r24仍无record/tuple/acceptance，D0-D4未授权。
-  当前无TF00、Contract、Application、Gate/Evidence、technology selection或maturity。
+  0 minor`均已闭合。owner随后授权r24 D0-D4 staged lifecycle；当前三路径D0 envelope冻结D1五字段
+  package-external tuple、D2 sole noncanonical record、D3 exact review/current+no-Git strict consumption与完整
+  负向矩阵、D4三路径状态转换。BP04=`in_progress`；r24仍无record/tuple/acceptance。当前无TF00、Contract、
+  Application、Gate/Evidence、technology selection或maturity。
 - BP02R1 r15 exact B1 candidate 的 Blueprint Digest 是
   `sha256:d6eae2c21f1e666292bafb44741182affec123eba5224404558205551c24a38f`；新增 ADR Digests 分别是
   `ADR-BP02-003-R1=sha256:b1d34334d151bb802bd9cc77ca46a1de8027a340823efd46926ffd8eb1b4cb0d`

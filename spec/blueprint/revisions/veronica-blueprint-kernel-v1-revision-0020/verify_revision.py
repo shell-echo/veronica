@@ -127,7 +127,7 @@ ACCEPTANCE_ADR_RE = re.compile(
     r"adr_decision_revision: ([A-Za-z0-9][A-Za-z0-9._:-]{0,199}) "
     r"(sha256:[0-9a-f]{64})\Z"
 )
-LIFECYCLE_FIELD_RE = re.compile(br"(?im)^(?:status|lifecycle_status|decision_status):")
+LIFECYCLE_FIELD_RE = re.compile(br"(?im)^(?:- )?(?:status|lifecycle_status|decision_status):")
 
 
 class VerificationError(Exception):
@@ -633,6 +633,22 @@ def run_self_test(args: argparse.Namespace) -> None:
             )
         )
         expect_failure(lambda: verify_candidate(candidate_args(empty_heading_root, digest)), "empty descriptive heading")
+
+        lifecycle_root = temporary_root / "lifecycle-field"
+        lifecycle_package = copy_export(source_root, lifecycle_root)
+        decisions = lifecycle_package / "DECISIONS.md"
+        decisions.write_bytes(
+            decisions.read_bytes().replace(
+                b"<!-- ADR-CANONICAL-END:ADR-BP00-001-R2 -->\n",
+                b"- Status: accepted\n<!-- ADR-CANONICAL-END:ADR-BP00-001-R2 -->\n",
+                1,
+            )
+        )
+        fixture_digest = refresh_declared_blueprint_digest(lifecycle_root)
+        expect_failure(
+            lambda: verify_candidate(candidate_args(lifecycle_root, fixture_digest)),
+            "ADR lifecycle Status field",
+        )
 
         identity_field_root = temporary_root / "identity-field"
         identity_field_package = copy_export(source_root, identity_field_root)

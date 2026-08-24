@@ -128,8 +128,8 @@ ACCEPTANCE_ADR_RE = re.compile(
     r"(sha256:[0-9a-f]{64})\Z"
 )
 LIFECYCLE_FIELD_RE = re.compile(
-    br"(?im)^[ \t]*(?:(?:[-*+>]|[0-9]+[.)])[ \t]+)*"
-    br"(?:status|lifecycle_status|decision_status)[ \t]*:"
+    br"(?i)(?<![A-Za-z0-9_])(?:status|lifecycle_status|decision_status)"
+    br"(?:[ \t\r\n\f\v]|\xc2\xa0)*:"
 )
 ADR_IDENTITY_FIELD_RE = re.compile(br"(?m)^- Decision Revision identity: `([^`\n]+)`\n")
 
@@ -647,6 +647,14 @@ def run_self_test(args: argparse.Namespace) -> None:
             b"- Status : accepted\n",
             b"-  Status: accepted\n",
             b"\tStatus: accepted\n",
+            b"# Status: accepted\n",
+            b"## Status: accepted\n",
+            b"-Status: accepted\n",
+            b"*Status: accepted\n",
+            b"+Status: accepted\n",
+            b"\xc2\xa0Status: accepted\n",
+            b"[x] Status: accepted\n",
+            b"`Status:` accepted\n",
         )
         for variant_index, variant in enumerate(lifecycle_variants):
             lifecycle_root = temporary_root / f"lifecycle-field-{variant_index}"

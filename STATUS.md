@@ -42,7 +42,7 @@ Gate/Evidence 和 Application implementation 均未开始。
 | BP02R2 | `accepted` | r16 lifecycle 已闭合，现为 immutable historical accepted predecessor。 |
 | BP03 | `accepted` | r18 B1、D1-D4、strict accepted-consumption 与 required independent reviews 已闭合；现为 immutable historical accepted predecessor，r17 保持 immutable unaccepted history。 |
 | BP03R1 | `accepted` | r19 corrected readiness、B1、D0、D3 reviews、D1-D2、strict accepted-consumption 与 D4 closeout 已闭合；r19 为 current selected accepted Blueprint input。 |
-| BP03R2 | `in_progress` | readiness 最终 review=`0/0/0`；r20 九成员加唯一 helper 的 B1 Candidate 已冻结，integrity/no-Git self-test 通过，当前等待完整 exact security/privacy review。没有 AcceptanceRecord、trusted tuple 或 acceptance。 |
+| BP03R2 | `in_progress` | r20 B1 review=`0/2/0`，保持 immutable unaccepted 且不进入 D0；当前仅提出 distinct r21 ProjectControl correction，等待 exact `0/0/0` review，尚无 r21 writer。 |
 | BP03R3 | `planned` | 等待 BP03R2 accepted 后独立 readiness；当前无 writer。 |
 | BP04-BP05 | `planned` | BP04 等待 BP03R3 accepted；BP05 继续等待 BP04 accepted 与单独索引的 TF00 work。 |
 
@@ -118,8 +118,13 @@ canonical source、Digest input、record input 或 trust authority。
   bytes 与 Blueprint Digest `sha256:49ea7bb0317982f5b4b93eb7fe65e93a81c45dc57626335dd9662509e241a29a`
   保持稳定，candidate integrity、三十三项 ADR binding 与 no-Git adversarial self-test 已通过。repository
   owner 现授权冻结该 exact Candidate、三路径 ProjectControl reconciliation、必要本地 commit 与未参与修改者
-  B1 review；`spec/**` 当前恢复只读。BP03R2=`in_progress`；r20 没有 AcceptanceRecord、trusted tuple 或
-  acceptance，未达 exact review `0/0/0` 不进入 D0，BP03R3 继续 `planned`。
+  B1 review；`spec/**` 当前恢复只读。exact verdict=`0 blocker / 2 major / 0 minor`：helper 可被 ADR 治理
+  关键词内部 Unicode format character 绕过，且 Conversation/Memory privacy、retention/hold/deletion
+  completion 与 export eligibility 缺少完整具名 identity/closed outcome/current successor contract。r20
+  没有 AcceptanceRecord/trusted tuple，保持 immutable unaccepted，不能原位修复或进入 D0。当前三路径
+  distinct r21 correction 保留 unchanged `ADR-BP03R2-001-R1`，为 privacy/lifecycle/export 提出 R2 identities，
+  并要求新 helper 拒绝 ADR payload 中的 `Cf` 与除 LF 外 `Cc`。该 proposal 尚待 exact `0/0/0` review；r21
+  writer 未授权，BP03R3 继续 `planned`。
 - BP02R1 r15 exact B1 candidate 的 Blueprint Digest 是
   `sha256:d6eae2c21f1e666292bafb44741182affec123eba5224404558205551c24a38f`；新增 ADR Digests 分别是
   `ADR-BP02-003-R1=sha256:b1d34334d151bb802bd9cc77ca46a1de8027a340823efd46926ffd8eb1b4cb0d`

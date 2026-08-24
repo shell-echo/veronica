@@ -11,8 +11,10 @@ fail-closed 不完整，export 仍可包装裸 classifications。最终 distinct
 exact independent review=`0 blocker / 0 major / 0 minor`，readiness input、ownership 与 validation 已完整。
 repository owner 现已授权把已物化的 exact r20 九成员加唯一 noncanonical helper 作为 B1 Candidate 冻结审查，
 并授权本次三路径 ProjectControl reconciliation、必要本地 commit 与未参与修改者 exact B1 review。r20
-Candidate integrity 与 no-Git adversarial self-test 已通过；当前没有 AcceptanceRecord、trusted tuple 或
-acceptance，未达到 `0/0/0` 前不得进入 D0。
+Candidate integrity 与 no-Git adversarial self-test 已通过，但 exact B1 review=`0 blocker / 2 major / 0 minor`：
+helper 可被 ADR 关键词内部 Unicode format characters 绕过，且 privacy/lifecycle/export 下游事实缺少完整具名
+identity 与 closed outcome contract。r20 保持 immutable unaccepted、没有 AcceptanceRecord/trusted tuple，
+不得进入 D0 或原位修复。本计划当前只提出 distinct r21 ProjectControl correction；r21 writer 尚未授权。
 
 ## 目标
 
@@ -254,11 +256,11 @@ AcceptanceRecord、tracked fixture/tuple、第二个 helper 或第十个 canonic
 - `plans/README.md`
 - `STATUS.md`
 
-Exact r20 B1 Candidate 的九个 canonical members 与唯一 noncanonical `verify_revision.py` helper 已冻结，
+Exact r20 B1 Candidate 的九个 canonical members 与唯一 noncanonical `verify_revision.py` helper 已冻结为
+immutable unaccepted history，
 `spec/**` 全部恢复只读；r19 canonical members/AcceptanceRecord、BP03R1、BP03R3、BP04 计划和其他路径同样
 受保护。当前没有 canonical 或 helper writer，只有上述三路径 ProjectControl writer；本次 reconciliation
-完成后也关闭。独立 reviewer 必须审查完整 exact Candidate，B1、D0-D4 lifecycle 与 closeout 继续分阶段，
-不得把当前 Candidate 或 helper 验证提升为 acceptance。
+完成后也关闭。未参与修改者必须先审查下述 distinct r21 proposal；未达 `0/0/0` 不得请求 r21 writer。
 
 ## 验证与审查
 
@@ -310,9 +312,13 @@ effective ADR、empty replacements 与唯一 noncanonical helper 均存在，Blu
 `sha256:49ea7bb0317982f5b4b93eb7fe65e93a81c45dc57626335dd9662509e241a29a`。helper 的 successive fail-closed
 hardening 只修改 noncanonical verifier，不改变九个 canonical bytes 或 Blueprint Digest；当前 candidate
 integrity、33 ADR bindings 与 transient no-Git adversarial self-test 均通过，且没有 AcceptanceRecord。该结果
-只使 BP03R2=`in_progress` 并允许 exact B1 review，不是 accepted consumption 或 lifecycle authority。
+只允许 exact B1 review，不是 accepted consumption 或 lifecycle authority。最终 exact review=`0 blocker /
+2 major / 0 minor`：额外 no-Git fixture 证明 `Sta<U+200B>tus` 与 `Deci<U+200B>sion Revision identity`
+在同步重算 ADR/Blueprint Digests 后可绕过 helper；canonical content 还未为 Conversation/Memory privacy、
+retention/hold/deletion completion 与 export eligibility 固定完整具名 decision identity、closed outcome、唯一
+positive outcome 和 current successor contract。r20 因此永久停止在 immutable unaccepted B1 Candidate。
 
-## B1 Candidate 验证与剩余义务
+## r20 B1 结果与 distinct r21 correction
 
 - r20 只能包含九个 canonical members 与一个 exact noncanonical `verify_revision.py` helper；不得创建
   AcceptanceRecord、tracked fixture/tuple、第二 helper、symlink、nonregular member 或 package 外依赖；
@@ -322,13 +328,49 @@ integrity、33 ADR bindings 与 transient no-Git adversarial self-test 均通过
   构造 transient fixtures，错误 protocol/path/tuple/bytes 必须非零 fail closed。
 - `00`-`05` 除 r20-local identity/member-count normalization 外与 r19 对应 semantic bytes 一致；r19 二十九项
   effective ADR payload bytes/Digests 按本地声明保持一致，四项新 ADR 在其后有序追加且 replacement 为空。
-- positive/negative fixtures 已覆盖本计划 verification matrix；B1 exact candidate 仍需由未参与修改者
-  security/privacy review=`0/0/0`。任何 finding 均停止 D0；只有 clean exact verdict 才可能进入独立
-  D0-D4 lifecycle。
+- r20 现有 positive/negative fixtures 未覆盖治理关键词内部 Unicode format characters，且 canonical
+  identity/outcome contract 不完整；上述义务在 r20 不再继续修复。
+
+Distinct r21 proposal 保持 metadata/canonicalization protocol、九 canonical member order 与唯一 noncanonical
+helper role 不变，只把 revision/package identity 改为 `veronica-blueprint-kernel-v1-revision-0021`。完整 writer
+set 恰为该 package 下的 `00_ARCHITECTURE_BASELINE.md`、`01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md`、
+`02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md`、`03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md`、
+`04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md`、`05_TECHNICAL_USAGE_BUDGET_AND_SETTLEMENT.md`、
+`06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md`、`DECISIONS.md`、`README.md` 九个 canonical paths，
+以及唯一 noncanonical `verify_revision.py`；没有 glob 或其他 path。
+
+- `00`-`05` 继续只做 r19 semantic bytes 的 r21 identity 与 nine-member self-description normalization；
+  `ADR-BP03R2-001-R1` 继续使用已发行 identity 与 exact Digest
+  `sha256:8fa50b783298885ed306d138d5f26aaf47143fddb668e62e17bb50256c3c321a`，其 canonical payload 必须在 r21
+  locally 自包含且与该 identity/Digest 一致；r20 不是 r21 的 base、dependency、canonical source 或 verifier input。
+- `ADR-BP03R2-002-R2` 必须分别固定 `ConversationPrivacyAccessDecision` 与 `MemoryPrivacyUseDecision`；outcome
+  恰为 `allowed|denied|unresolved`，只有 current `allowed` 是正向 predicate，denied/unresolved 不授权，且
+  identity、payload Digest、idempotency、expected-current/absence 与唯一 successor 规则完整。
+- `ADR-BP03R2-003-R2` 必须分别固定 `DataRetentionDecision` outcome=
+  `retention-required|retention-not-required|unresolved`、`DataHoldDecision` outcome=
+  `held|released|unresolved`、`SemanticDeletionDecision` outcome=
+  `deletion-authorized|deletion-denied|unresolved`、`DeletionCompletionDecision` outcome=
+  `completed|incomplete|unresolved`。每项 identity、适用 policy/coverage、唯一正向消费语义、expected-current/
+  absence 与 successor/currentness 必须明确；request、semantic authorization、physical observation 与 completion
+  保持不同事实，`retention-not-required` 或 `released` 单独不授权删除，任一 unknown/partial 不得提升为
+  release、deletion-authorized 或 completed。
+- `ADR-BP03R2-004-R2` 必须固定 `ExportEligibilityDecision`，outcome 恰为
+  `eligible|denied|unresolved`；只有 exact current `eligible` 可作为 handling 的收缩 predicate，denied/
+  unresolved、destination/purpose/source-cut/classification/output drift 均不授权。
+- r21 `DECISIONS.md` locally 保留 r19 二十九项 payload，追加 unchanged `ADR-BP03R2-001-R1` 与三项 R2；
+  effective set 仍为三十三项且 replacement 为空，因为 r20/R1-002..004 从未 accepted。
+- r21 helper 在解析任何 ADR payload 前必须拒绝 Unicode general category `Cf`，并拒绝除 LF 外的 `Cc`；
+  governance-line detection 还必须对移除非 ASCII code point 的 shadow text 复跑 exact lifecycle/foreign-identity
+  检查，防止其他插入字符拆分保留关键词。self-test 至少覆盖 `U+200B`、`U+FEFF`、`U+200C`、`U+200D`、
+  `U+2060` 插入 `Status` 与 `Decision Revision identity` 关键词内部，篡改后即使同步重算 ADR 与 Blueprint
+  Digests 也必须非零。
+
+该 r21 correction 仍只处于 ProjectControl proposal。exact three-path proposal 必须先通过未参与修改者
+security/privacy review=`0/0/0`；随后 owner 才能另行授权九 canonical paths 加一个 helper 的 r21 writer。
 
 ## 停止条件
 
-- r19 tuple 漂移、strict accepted-consumption 失败，r20 需要读取 r16/r18/history 才能自包含，或 historical
+- r19 tuple 漂移、strict accepted-consumption 失败，r21 需要读取 r16/r18/r20/history 才能自包含，或 historical
   identity 必须被 repair/rebind。
 - Data Classification、Data Handling、Consent Projection、Privacy Access、Data Lifecycle 或 Export Governance
   出现双重 semantic writer；BP01、BP02、BP03R3、BP04、exporter/backend 或 storage observation 必须反向定义
@@ -342,7 +384,7 @@ integrity、33 ADR bindings 与 transient no-Git adversarial self-test 均通过
   与 physical execution、redaction 与 export eligibility，或 unknown/partial 必须被当作 allowed/complete。
 - 必须永久保留全部 payload/Digest/metadata、删除全部 immutable causal facts、允许 derived projection 恢复
   revoked/deleted visibility，或不能防止 cross-lineage sharing/no-export bypass。
-- 输入、Scope、Non-goals、四 ADR proposal、九 canonical paths 加一个 noncanonical helper 的完整十路径 B1
+- 输入、Scope、Non-goals、r21 四 ADR proposal、九 canonical paths 加一个 noncanonical helper 的完整十路径 B1
   writer set、验证或 review 要求实质变化。
 - 必须修改当前三路径以外的任何文件，创建 Contract/Gate/Evidence/Application/implementation，或产生未收敛
   外部副作用。

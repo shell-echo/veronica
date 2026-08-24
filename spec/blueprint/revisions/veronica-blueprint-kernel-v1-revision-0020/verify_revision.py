@@ -128,11 +128,13 @@ ACCEPTANCE_ADR_RE = re.compile(
     r"(sha256:[0-9a-f]{64})\Z"
 )
 LIFECYCLE_FIELD_RE = re.compile(
-    r"(?i)(?<![A-Za-z0-9_])(?:status|lifecycle_status|decision_status)\s*:"
+    r"(?i)(?<![A-Za-z0-9_])(?:status|lifecycle_status|decision_status)"
+    r"[^A-Za-z0-9_\r\n]{0,16}:"
 )
 ADR_IDENTITY_FIELD_RE = re.compile(
-    r"(?i)(?<![A-Za-z0-9_])Decision[\s\u200b\ufeff]+Revision"
-    r"[\s\u200b\ufeff]+identity[\s\u200b\ufeff]*:[\s\u200b\ufeff]*`([^`\n]+)`"
+    r"(?i)(?<![A-Za-z0-9_])Decision[^A-Za-z0-9_\r\n]{1,16}Revision"
+    r"[^A-Za-z0-9_\r\n]{1,16}identity[^A-Za-z0-9_\r\n]{0,16}:"
+    r"[^A-Za-z0-9_\r\n]{0,16}`([^`\n]+)`"
 )
 
 
@@ -657,6 +659,11 @@ def run_self_test(args: argparse.Namespace) -> None:
             b"+Status: accepted\n",
             b"\xc2\xa0Status: accepted\n",
             "\u2003Status: accepted\n".encode("utf-8"),
+            "Status\u200b: accepted\n".encode("utf-8"),
+            "Status\ufeff: accepted\n".encode("utf-8"),
+            "Status\u200c: accepted\n".encode("utf-8"),
+            "Status\u200d: accepted\n".encode("utf-8"),
+            "Status\u2060: accepted\n".encode("utf-8"),
             b"[x] Status: accepted\n",
             b"`Status:` accepted\n",
         )

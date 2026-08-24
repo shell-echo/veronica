@@ -2,15 +2,14 @@
 
 ## 状态
 
-`in_progress`。BP03R1/r19 已 accepted。首次 exact readiness candidate 的 independent security/privacy
+`ready`。BP03R1/r19 已 accepted。首次 exact readiness candidate 的 independent security/privacy
 review=`0 blocker / 3 major / 0 minor`：r20 issuance inputs 不完整、handling/final authorization 存在循环
 歧义、consent/policy-basis authority 未闭合。其 distinct successor review=`0 blocker / 1 major / 1 minor`：
 handling 仍可消费裸 classification label，停止条件遗漏两个 authority/仍写九路径。下一 distinct successor
 review=`0 blocker / 2 major / 0 minor`：classification evidence sequence 的 unique/canonical/mismatch
-fail-closed 不完整，export 仍可包装裸 classifications。当前在相同三路径内形成再下一 distinct successor
-correction；corrected self-check 已通过，exact immutable candidate 与 independent review 尚未闭合。BP03R2
-不能在 corrected review=`0 blocker / 0 major / 0 minor` 前转为 `ready`；即使转为 `ready`，r20 Blueprint
-writer 仍须 owner 另行分阶段 dispatch。
+fail-closed 不完整，export 仍可包装裸 classifications。最终 distinct successor corrected self-check 已通过，
+exact independent review=`0 blocker / 0 major / 0 minor`，readiness input、ownership 与 validation 已完整。
+该 `ready` 只允许 owner 考虑另行分阶段 dispatch；r20 Blueprint writer 仍未授权，r20 未发行或 accepted。
 
 ## 目标
 
@@ -252,11 +251,10 @@ AcceptanceRecord、tracked fixture/tuple、第二个 helper 或第十个 canonic
 - `plans/README.md`
 - `STATUS.md`
 
-`spec/**`、r19 canonical members/AcceptanceRecord、BP03R1、BP03R3、BP04 计划和其他路径均受保护。当前没有
-Blueprint writer。只有 exact readiness candidate 经未参与修改者达到 `0/0/0`、owner 另行授权且 input/path
-未漂移后，未来 B1 writer 才可写入 Exact r20 proposal 列出的九个 canonical paths 和一个 noncanonical
-helper path；B1、review、lifecycle 与 closeout
-必须继续分阶段授权。
+`spec/**`、r19 canonical members/AcceptanceRecord、BP03R1、BP03R3、BP04 计划和其他路径均受保护。Exact
+readiness candidate 已经未参与修改者达到 `0/0/0`，但当前仍没有 Blueprint writer。只有 owner 另行授权且
+input/path 未漂移后，未来 B1 writer 才可写入 Exact r20 proposal 列出的九个 canonical paths 和一个
+noncanonical helper path；B1、review、lifecycle 与 closeout 必须继续分阶段授权。
 
 ## 验证与审查
 
@@ -292,8 +290,16 @@ reference consumption 与六 authority/十路径 semantic scan 也通过；但 i
 classifications。该 candidate 同样保持 immutable 且不得 amend/rebind。当前再下一 successor correction 的
 self-check 已通过：既有路径/格式/link/encoding/`spec/**`/r19 no-Git strict consumption checks 均复跑成功，
 canonical unique evidence/output、duplicate/reordered/issuer-or-Digest mismatch issuance/consumption fail-closed，
-以及 privacy/lifecycle/export/handling exact current decision-sequence matching semantic scan 也通过。exact
-immutable successor candidate 与 independent review 尚未记录，继续 `in_progress`。
+以及 privacy/lifecycle/export/handling exact current decision-sequence matching semantic scan 也通过。该 exact
+immutable successor candidate independent review=`0 blocker / 0 major / 0 minor`；三路径/parent、
+`git show --check`、`spec/**` 零 diff、encoding/links、r19 no-Git strict accepted-consumption 与全部上述 semantic
+boundaries 均由未参与修改者复核。BP03R2 因此转为 `ready`；该结果不是 Blueprint acceptance、Contract Gate、
+privacy compliance、security maturity 或 r20 writer authorization。
+
+`ready` ProjectControl sync 的提交者自检已通过：实际变更仍恰为三路径，`git diff --check`、十九个本地
+links、UTF-8/LF/final-LF、`spec/**` 零 diff、r19 no-Git strict accepted-consumption 与错误 tuple/ADR/bytes
+fail-closed 均复跑成功；三文件一致记录完整 review sequence、BP03R2=`ready`、r20 未发行/accepted 且无
+Blueprint writer。该 sync 只记录已有 exact verdict 与 Repository state，不改变 reviewed r20 proposal。
 
 ## 未来 B1 验证义务
 

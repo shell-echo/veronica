@@ -32,7 +32,7 @@ privacy access、consent/policy basis、retention/hold/deletion、redaction 与 
   `sha256:4a87645f0bfbd7e8d8890ef7d7cfd275f9be54873bce29c8c0d23a0d1c17edc0`；acceptance authority 是
   `veronica-repository-owner`，record identity 是 `b53bd028-debc-4049-8fb6-5aed5b88c46d`，record Digest
   是 `sha256:bdeed5afd972e7b3f6fff7d27bf460254d13f8e0d3740a3064b7733c68de8ebb`。任何 dispatch 前必须重新
-  通过 filesystem-only strict accepted-consumption；r16、r18 或其他历史 package 都不是 r20 input。
+  通过 filesystem-only strict accepted-consumption；r16、r18、r20 或其他历史 package 都不是 r21 input。
 - r19-local BP00/BP01 语义固定 information-layer separation、唯一 writer、product-scoped lineage、
   Conversation/Memory execution/source-cut、Workspace fork/merge 与 derived-content provenance；BP03R2 只能
   提供 directed data/privacy predicates，不能成为 Execution、Context、Workspace 或 final operation

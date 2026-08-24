@@ -110,7 +110,10 @@ r20 尚无 AcceptanceRecord、trusted tuple 或 acceptance。其 exact B1 review
 helper 可被 ADR 关键词内部 Unicode format character 绕过，且 privacy/lifecycle/export 决策缺少完整具名
 identity/closed outcome/current successor contract。r20 保持 immutable unaccepted，不原位修复或进入 D0。
 当前三路径 distinct r21 correction 保留 `ADR-BP03R2-001-R1`，为 privacy、lifecycle、export 提出 R2 identities，
-并要求 helper 拒绝 ADR payload 中的 `Cf` 与除 LF 外 `Cc`；该 proposal 尚待 `0/0/0` review，r21 writer 未授权，
+其首次 review=`0 blocker / 2 major / 0 minor`：active plan 仍混用 r20 current wording，且 blanket Unicode
+rejection 越权收紧 accepted protocol grammar。当前 distinct successor correction 已把 Scope/Validation/
+Rollback/Risk 统一为 r21，并只对移除 `Cf`/非 LF `Cc` 后暴露 forbidden governance field 的 line fail closed，
+不拒绝其他 protocol-valid Unicode/TAB payload。该 corrected proposal 尚待 `0/0/0` review，r21 writer 未授权，
 BP03R3 继续 `planned`。
 
 ## 执行规则

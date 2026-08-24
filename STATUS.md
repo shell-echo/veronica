@@ -123,8 +123,11 @@ canonical source、Digest input、record input 或 trust authority。
   completion 与 export eligibility 缺少完整具名 identity/closed outcome/current successor contract。r20
   没有 AcceptanceRecord/trusted tuple，保持 immutable unaccepted，不能原位修复或进入 D0。当前三路径
   distinct r21 correction 保留 unchanged `ADR-BP03R2-001-R1`，为 privacy/lifecycle/export 提出 R2 identities，
-  并要求新 helper 拒绝 ADR payload 中的 `Cf` 与除 LF 外 `Cc`。该 proposal 尚待 exact `0/0/0` review；r21
-  writer 未授权，BP03R3 继续 `planned`。
+  其首次 exact review=`0 blocker / 2 major / 0 minor`：active plan 仍混用 r20 current wording，且 blanket
+  Unicode rejection 越权收紧 accepted protocol grammar。当前 distinct successor correction 已统一 r21
+  Scope/Validation/Rollback/Risk，并只在移除 `Cf`/非 LF `Cc` 的 line shadow 暴露 forbidden governance field
+  时 fail closed，不拒绝其他 protocol-valid Unicode/TAB payload。该 corrected proposal 尚待 exact `0/0/0`
+  review；r21 writer 未授权，BP03R3 继续 `planned`。
 - BP02R1 r15 exact B1 candidate 的 Blueprint Digest 是
   `sha256:d6eae2c21f1e666292bafb44741182affec123eba5224404558205551c24a38f`；新增 ADR Digests 分别是
   `ADR-BP02-003-R1=sha256:b1d34334d151bb802bd9cc77ca46a1de8027a340823efd46926ffd8eb1b4cb0d`

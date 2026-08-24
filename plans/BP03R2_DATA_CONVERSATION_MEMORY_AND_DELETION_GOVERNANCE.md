@@ -14,7 +14,8 @@ repository owner 现已授权把已物化的 exact r20 九成员加唯一 noncan
 Candidate integrity 与 no-Git adversarial self-test 已通过，但 exact B1 review=`0 blocker / 2 major / 0 minor`：
 helper 可被 ADR 关键词内部 Unicode format characters 绕过，且 privacy/lifecycle/export 下游事实缺少完整具名
 identity 与 closed outcome contract。r20 保持 immutable unaccepted、没有 AcceptanceRecord/trusted tuple，
-不得进入 D0 或原位修复。本计划当前只提出 distinct r21 ProjectControl correction；r21 writer 尚未授权。
+不得进入 D0 或原位修复。distinct r21 ProjectControl correction 已通过最终 `0/0/0`；exact r21 十路径
+writer 与 B1 review 现已授权，但 record/tuple、D0-D4 与后继 writer 均未授权。
 
 ## 目标
 
@@ -257,11 +258,11 @@ AcceptanceRecord、tracked fixture/tuple、第二个 helper 或第十个 canonic
 - `plans/README.md`
 - `STATUS.md`
 
-Exact r20 B1 Candidate 的九个 canonical members 与唯一 noncanonical `verify_revision.py` helper 已冻结为
-immutable unaccepted history，
-`spec/**` 全部恢复只读；r19 canonical members/AcceptanceRecord、BP03R1、BP03R3、BP04 计划和其他路径同样
-受保护。当前没有 canonical 或 helper writer，只有上述三路径 ProjectControl writer；本次 reconciliation
-完成后也关闭。未参与修改者必须先审查下述 distinct r21 proposal；未达 `0/0/0` 不得请求 r21 writer。
+r20 B1 Candidate 的九个 canonical members 与唯一 helper 已冻结为 immutable unaccepted history。当前 r21
+writer allowlist 恰为上述 distinct r21 proposal 的九个 canonical paths 与唯一 noncanonical
+`verify_revision.py`；没有 glob 或额外 path。r19/r20 全部 bytes、r19 AcceptanceRecord、BP03R1、BP03R3、
+BP04 计划、当前三份 ProjectControl 文档及其他路径均受保护。B1 candidate commit 后 r21 十路径恢复只读；
+未参与修改者必须审查 exact immutable candidate，未达 `0/0/0` 不得进入 D0。
 
 ## 验证与审查
 
@@ -373,8 +374,9 @@ set 恰为该 package 下的 `00_ARCHITECTURE_BASELINE.md`、`01_STABLE_KERNEL_A
   `U+200D`、`U+2060` 插入 `Status` 与 `Decision Revision identity` 关键词内部，篡改后即使同步重算 ADR 与
   Blueprint Digests 也必须非零，并包含非治理 Unicode/TAB payload 不因 helper 自选 grammar 被拒绝的 control。
 
-该 r21 correction 仍只处于 ProjectControl proposal。exact three-path proposal 必须先通过未参与修改者
-security/privacy review=`0/0/0`；随后 owner 才能另行授权九 canonical paths 加一个 helper 的 r21 writer。
+该 r21 correction 的最终 exact ProjectControl review=`0/0/0`。repository owner 随后明确授权九 canonical
+paths 加一个 helper 的 exact r21 writer、必要本地 candidate commits 与未参与修改者 B1 review。该授权不
+创建 AcceptanceRecord/trusted tuple，不进入 D0-D4，也不授权 BP03R3、Contract、Application 或 maturity。
 
 ## 停止条件
 

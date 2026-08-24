@@ -57,7 +57,7 @@ authority 或长期 ProjectControl fact。
 | BP03R1 | `accepted` | Technical usage、Budget、adjustment、settlement 与 closure/reopen boundary | [Technical usage and settlement](BP03R1_TECHNICAL_USAGE_AND_SETTLEMENT.md) | r19 lifecycle 已闭合，现为 immutable historical accepted predecessor |
 | BP03R2 | `accepted` | Data classification、Conversation/Memory、retention/deletion 与 export governance | [Data Conversation Memory and deletion](BP03R2_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md) | r21 lifecycle 已闭合，现为 immutable historical accepted predecessor |
 | BP03R3 | `accepted` | Untrusted content、multimedia、Skill safety 与 ArtifactScanDecision predicates | [Content Skill and Artifact security](BP03R3_CONTENT_SKILL_AND_ARTIFACT_SECURITY.md) | r22 B1/D0/D3 reviews、D1-D2、strict accepted-consumption 与 D4 closeout 已闭合；r22 为 current selected accepted input |
-| BP04 | `in_progress` | Control plane、reliability、recovery、capacity 与 operations | [Reliability and operations](BP04_CONTROL_PLANE_RELIABILITY_AND_OPERABILITY.md) | 当前仅执行三路径 r23 readiness；十一 canonical + one helper、九 ADR proposal，尚无 Blueprint writer/Candidate |
+| BP04 | `in_progress` | Control plane、reliability、recovery、capacity 与 operations | [Reliability and operations](BP04_CONTROL_PLANE_RELIABILITY_AND_OPERABILITY.md) | r23 readiness首次review=`0/2/0`；当前修正Inbox writer与DK1/PC1 outcome producer重叠，无Blueprint writer/Candidate |
 | BP05 | `planned` | Witness、freeze input 与 later evaluation | [Witness and freeze acceptance](BP05_KERNEL_WITNESS_EVALUATION_AND_FREEZE.md) | BP04=`accepted` 与单独索引的 TF00 work |
 
 BP01 successor revision proposal、D0 acceptance envelope、D1 external tuple、D2 record、D3
@@ -144,6 +144,9 @@ BP04 随后只在active plan、本索引与`STATUS.md`三路径开始readiness r
 canonical members、一个noncanonical verifier、三十七项inherited与九项新R1 ADR，并显式分离append-only
 facts和versioned current-head decisions。当前无Blueprint writer、Candidate、Digest、record、tuple、acceptance、
 TF00或technology selection；BP04=`in_progress`只表示readiness写入已开始。未授权push或外部发布。
+首次exact review=`0/2/0`：InboxProcessingAttempt缺唯一writer，DK1/PC1可能双写同一convergence outcome。
+successor correction现固定Outbox/Inbox逐事实producer与事务方向，并规定PC1只写protected observations、
+delivery/migration facts，callback/poll observation单向进入DK1 sole outcome再由BP02 completion消费；尚待复审。
 
 ## 执行规则
 

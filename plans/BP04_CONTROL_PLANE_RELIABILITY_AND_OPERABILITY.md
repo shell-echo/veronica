@@ -5,6 +5,9 @@
 `in_progress`。BP03R3/r22 已 accepted，当前只在本计划、`plans/README.md` 与 `STATUS.md` 三条
 ProjectControl paths 执行 BP04 readiness reconciliation。尚无 r23 Blueprint writer、Candidate、Digest、
 AcceptanceRecord、trusted tuple、TF00 或 acceptance。
+首次 exact readiness review=`0 blocker / 2 major / 0 minor`：RP1 未给 `InboxProcessingAttempt` 分配唯一
+writer，DK1/PC1 又可能同时发行 callback/poll 后的同一 convergence outcome。当前 successor correction
+补齐逐事实 producer/transaction matrix，并固定 PC1 facts 单向进入 DK1 outcome；尚待 exact review。
 
 ## 目标
 
@@ -28,11 +31,11 @@ AcceptanceRecord、trusted tuple、TF00 或 acceptance。
 
 | Gap | r22-local accepted foundation | Exact fact writer | Directed consumers | r23 disposition |
 |---|---|---|---|---|
-| RP1 state publication 与 incoming application | BP00/BP01 固定 authoritative fact、Outbox intent、Inbox claim 与 non-authority boundary，但未固定 append-only attempt/receipt、Digest conflict、crash window 和 current source-watermark收敛 | source fact owner原子写 state+intent；BP04 Publication Reliability Authority只写 publish attempt/receipt；consuming context只写 Inbox receipt与自己的authoritative successor | PlatformEvent append、projection、external delivery、reconciliation | `ADR-BP04-001-R1` |
+| RP1 state publication 与 incoming application | BP00/BP01 固定 authoritative fact、Outbox intent、Inbox claim 与 non-authority boundary，但未固定 append-only attempt/receipt、Digest conflict、crash window 和 current source-watermark收敛 | source fact owner原子写 state+`TransactionalOutboxEntry`；BP04 Publication Reliability Authority只写 publish attempt/receipt；BP04 Inbox Reliability Authority只写 `InboxProcessingAttempt`；consuming fact owner原子写 final `IdempotentInboxReceipt`、自己的authoritative successor/source watermark与其new Outbox | PlatformEvent append、projection、external delivery、reconciliation | `ADR-BP04-001-R1` |
 | AA1 accepted accounting decision application | BP03R1 固定 semantic decision、Entry/watermark与 allowed/denied/unresolved；尚缺唯一 A-path executor、原子 apply、幂等与 unknown application reconciliation | BP04 Accounting Application Executor | authoritative ledger、BP03R1 closure/finalization consumer | `ADR-BP04-002-R1` |
-| DK1 dispatch knowledge 与 unknown side effect | BP00/BP01 固定 Invocation/Attempt分离、possibly-dispatched no-blind-retry；BP02固定semantic completion；尚缺 disposition/outcome transition与唯一 reconciliation successor | BP04 Dispatch Reliability Authority | BP01 execution/recovery、BP02 completion owner、BP03R1 usage closure | `ADR-BP04-003-R1` |
+| DK1 dispatch knowledge 与 unknown side effect | BP00/BP01 固定 Invocation/Attempt分离、possibly-dispatched no-blind-retry；BP02固定semantic completion；尚缺 disposition/outcome transition与唯一 reconciliation successor | BP04 Dispatch Reliability Authority唯一写 DispatchDisposition、normalized transport/convergence Outcome及dispatch-scoped ReconciliationRecord | BP01 execution/recovery、BP02 completion owner、BP03R1 usage closure | `ADR-BP04-003-R1` |
 | LR1 Lease/resource/time/fencing | r22固定 Provider binding、runtime/resource与authorization seams，但未固定expected-absence/current、generation、FencingToken、clock uncertainty和cleanup convergence | BP04 Resource Lifecycle Authority | Worker/Runtime/Sandbox/Provider executors、capacity、recovery | `ADR-BP04-004-R1` |
-| PC1 callback/poll/delivery/migration | BP02固定operation completion、Artifact eligibility与Provider binding；BP01固定resume/recovery input；尚缺callback/poll ordering、physical delivery、migration result与late/revoked convergence | BP04 Provider Convergence Authority | BP01 recovery、BP02 semantic completion/eligibility owners、client delivery projections | `ADR-BP04-005-R1` |
+| PC1 callback/poll/delivery/migration | BP02固定operation completion、Artifact eligibility与Provider binding；BP01固定resume/recovery input；尚缺callback/poll ordering、physical delivery、migration result与late/revoked convergence | BP04 Provider Convergence Authority只写protected Callback/Poll observations、physical Delivery facts及ProviderMigration Decision/Result；不得写DK1 disposition/outcome | observations单向进入DK1；migration进入BP01 recovery；delivery进入client projection与BP02 eligibility consumer | `ADR-BP04-005-R1` |
 | CA1 capacity admission/reservation | BP03R1固定Budget non-substitution，BP03固定authorization non-substitution；尚缺multi-bucket atomic reserve、attach/release/expire/revoke和fairness/backpressure | BP04 Capacity Authority | dispatch admission、scheduler、resource lifecycle | `ADR-BP04-006-R1` |
 | EO1 event/upgrade/recovery/operability | BP00固定PlatformEvent append-only/non-current，BP01固定checkpoint/recovery facts；尚缺sequence/cursor/gap/replay、backup/upgrade/config rotation与single-region failure-domain profile | BP04 Platform Event and Operability Authority；source fact owner仍是event payload source | clients、projections、operations、BP05 | `ADR-BP04-007-R1` |
 | OT1 observability 与 telemetry non-authority | r22固定Telemetry无domain writer、BP03 redaction/no-export与usage projection单向性；尚缺跨resume/callback correlation、sampling、export isolation与latency attribution | BP04 Observability Policy Authority只写policy/profile；各producer只写自己的observation stream | operations、future TF00 T7、BP05 | `ADR-BP04-008-R1` |
@@ -96,15 +99,33 @@ r22/history作为base、dependency、canonical source、Digest、verifier、reco
   observation -> BP04 convergence successor -> upstream semantic consumer。BP04 outcome不能反向发行BP01
   execution、BP02 completion/eligibility、BP03 authorization/security或BP03R1 accounting decision。
 
+## Exact reliability fact producer and transaction matrix
+
+| Fact | Unique writer | Atomic membership or predecessor | Explicit non-writers |
+|---|---|---|---|
+| authoritative source revision/current slot + `TransactionalOutboxEntry` | exact source fact owner | one local transaction binds source revision, current-slot CAS, immutable event identity/payload Digest and publication intent | Publication Reliability、event broker、Telemetry |
+| `OutboxPublishAttempt` / `OutboxPublishReceipt` | BP04 Publication Reliability Authority | append-only under exact Outbox Entry; receipt binds attempt, destination and protected acknowledgement | source fact owner cannot infer receipt from state commit; broker cannot write platform receipt |
+| `InboxProcessingAttempt` | BP04 Inbox Reliability Authority | append-only expected-absence claim per attempt under exact message identity/payload Digest/consumer | Publication Reliability、message producer、business semantic owner |
+| final `IdempotentInboxReceipt` + consuming authoritative successor/source watermark + optional new Outbox Entry | exact consuming fact owner | one local transaction; same message/Digest replay resolves same receipt, different Digest conflicts; crash before commit leaves no receipt/successor and a later attempt may retry | Inbox Reliability records attempts only and cannot write consuming state |
+| `DispatchDisposition`, `CapabilityInvocationOutcome`, `PlatformTechnicalOperationOutcome`, dispatch-scoped `ReconciliationRecord` | BP04 Dispatch Reliability Authority | disposition/outcome use exact-attempt/current predecessor CAS; reconciliation record is protected immutable input to one outcome successor | Provider Convergence、Provider callback/poll、BP01/BP02/BP03R1 consumers |
+| `CallbackObservation` / `PollObservation` | BP04 Provider Convergence Authority | append-only protected observation with authentication/correlation, Provider binding and payload Digest | Provider/private SDK cannot write Veronica outcome; DK1 does not rewrite observation |
+| physical delivery attempt/receipt/convergence decision | BP04 Provider Convergence Authority | exact ArtifactRevision/eligibility/destination/mode; own delivery current-head sequence | cannot write Artifact eligibility, operation completion or DK1 dispatch outcome |
+| Provider migration request/decision/result and migration-scoped reconciliation record | BP04 Provider Convergence Authority | exact source/target Binding, state Digest, Lease/Fencing and own current-head sequence | cannot write BP01 recovery/resume decision or DK1 outcome |
+
+Callback/poll observations required for an invocation flow only in the direction PC1 observation -> DK1 exact attempt
+disposition/outcome successor -> BP02 semantic completion consumer. Delivery facts never enter that successor merely
+because bytes arrived. Provider migration result enters BP01 recovery/resume decision; if it also supplies dispatch
+evidence, DK1 consumes the exact immutable result only as protected input and remains the sole outcome writer.
+
 ## Scope
 
 - 定义 ControlPlane、Authoritative Store、Durable Workflow、Worker、AgentRuntime、Sandbox 和 ProviderInstance 的权威关系；为 BP00 的 Authoritative State/Audit/Recording/Telemetry 选择逻辑存储、投影、重建、保留和恢复责任。WorkflowHistory、Cache、Trace/Metric/Log、RuntimeRecording 和 AuditRecord 不成为当前状态权威。
 - 定义 ExecutionStatusRevision 调度投影、TechnicalUsageEntry ledger、TransactionalOutboxEntry、OutboxPublishAttempt/Receipt、InboxProcessingAttempt、IdempotentInboxReceipt、PlatformEvent 与 BlobObjectRef 的逻辑存储角色。
-- 作为可靠性 owner 定义幂等键、WorkerLease/Heartbeat/Lifecycle、ProviderLease heartbeat、FencingToken、CAS、DispatchDisposition、CapabilityInvocationOutcome、PlatformTechnicalOperationOutcome、ReconciliationRecord、ProviderStateMigration Profile/Request/Decision/Result 和孤儿资源回收。
+- 作为可靠性 owner 定义幂等键、WorkerLease/Heartbeat/Lifecycle、ProviderLease heartbeat、FencingToken、CAS、DispatchDisposition、CapabilityInvocationOutcome、PlatformTechnicalOperationOutcome、dispatch-scoped与migration-scoped ReconciliationRecord、ProviderStateMigration Profile/Request/Decision/Result 和孤儿资源回收。
 - 定义分布式时间语义：时间观测/决定 authority、审计 wall-clock timestamp 与本地 monotonic elapsed-time 的用途、跨节点时钟不可直接建立全局顺序、skew/uncertainty bound、Deadline/expiry/renew 竞态、迟到 Heartbeat、进程暂停和时钟跳变。Lease/Reservation 的 timeout 或 wall-clock expiry 只能成为权威 LifecycleDecision 的输入，不能单独续租、到期、释放或阻止旧写入；stale writer 必须由 generation、expected-current CAS 与 FencingToken 拒绝。
-- InvocationAttempt、OutboxPublishAttempt、PlatformTechnicalOperationOccurrence 分别具有 `not_dispatched`、`confirmed_dispatched`、`possibly_dispatched` 的追加式派发知识；BP04 normalized transport/convergence Outcome 覆盖 pending/succeeded/failed/cancelled/unknown，但不替代 BP01 execution 或 BP02 operation semantic completion。未决副作用只经 ReconciliationRecord 支撑唯一后继，不无条件重放。
-- 为 BP02 选定的 callback、poll 与 reconciliation completion semantics 定义可靠性、幂等与持久化顺序：覆盖 callback authentication/correlation 的可靠记录、重复/迟到 callback、cancel 后结果、Binding revoke 后结果、callback 在 local pending 持久化前到达、poll 重叠/丢失、unknown/possibly_dispatched，以及唯一权威后继如何收敛。迟到结果不得恢复已撤销资格或覆盖终态。
-- BP04 拥有 progress/partial/final 的可靠 delivery、callback/poll/reconciliation 收敛，以及 large Artifact delivery、Backpressure、分块/续传、流控、取消和资源清理的运维可靠性；它只消费 BP02 的 operation completion 与 partial/final capability semantics，不反向决定内容语义、Capability 分类或 transformation lifecycle。任何 delivery projection、callback、poll 或 Artifact transfer receipt 都不得成为 operation completion 或 Artifact 状态的第二权威。
+- InvocationAttempt、OutboxPublishAttempt、PlatformTechnicalOperationOccurrence 分别具有 `not_dispatched`、`confirmed_dispatched`、`possibly_dispatched` 的追加式派发知识；只有Dispatch Reliability Authority发行BP04 normalized transport/convergence Outcome，覆盖 pending/succeeded/failed/cancelled/unknown，但不替代 BP01 execution 或 BP02 operation semantic completion。未决副作用只经dispatch-scoped ReconciliationRecord支撑唯一后继，不无条件重放。
+- 为 BP02 选定的 callback、poll 与 reconciliation completion semantics 定义可靠性、幂等与持久化顺序：Provider Convergence Authority只记录受保护callback/poll observations；Dispatch Reliability Authority独占对应attempt disposition/normalized outcome successor。覆盖 callback authentication/correlation 的可靠记录、重复/迟到 callback、cancel 后结果、Binding revoke 后结果、callback 在 local pending 持久化前到达、poll 重叠/丢失、unknown/possibly_dispatched，以及唯一权威后继如何收敛。迟到结果不得恢复已撤销资格或覆盖终态。
+- BP04 拥有 progress/partial/final 的可靠 delivery、callback/poll protected observation与DK1 outcome convergence，以及 large Artifact delivery、Backpressure、分块/续传、流控、取消和资源清理的运维可靠性；它只消费 BP02 的 operation completion 与 partial/final capability semantics，不反向决定内容语义、Capability 分类或 transformation lifecycle。任何 delivery projection、callback、poll 或 Artifact transfer receipt 都不得成为 operation completion、DK1 outcome或 Artifact 状态的第二权威。
 - Provider migration 锁定源/目标 Binding、状态格式、转换 Digest、授权、验证、回滚与 unknown 对账。只有唯一最新、已对账且 `succeeded` 的 Result 携带目标 ProviderCheckpointRef/状态 Digest；failed/unknown 不携带可恢复目标状态。
 - BP01/BP04 ADR 决定迁移/恢复成功 producer、A 的 expected state，以及 MigrationResult、RecoveryResumeDecision、ExecutionStatusTransitionDecision、RecoveryCheckpoint 的原子/跨事务关系；不得由项目术语、Audit 或投影补足。
 - 消费 BP03R1 已决定 semantic allowed path 与唯一 producer 的 `TechnicalUsageAdjustmentDecision` 和
@@ -163,11 +184,14 @@ candidate通过未参与修改者可靠性审查并转为`ready`，repository ow
 - identity discipline核对append-only与current-head不可混用：immutable append/idempotency conflict、initial
   expected-absence、exact predecessor identity/revision/Digest、expected-current CAS、single-current、negative/
   unknown/stale/fork/multiply-current no-grant与damaged-state no-winner均完整。
+- exact producer matrix逐项核对Outbox Entry、publish attempt/receipt、InboxProcessingAttempt、final Inbox
+  receipt+consumer successor、DK1 disposition/outcome/reconciliation、PC1 observation/delivery/migration facts；
+  callback/poll只能PC1 observation -> DK1 outcome -> BP02 completion，禁止双重producer或反向authority。
 - 三类派发主体的 Disposition/Outcome 组合矩阵明确非法/终态/可重试/唯一对账后继，并覆盖响应丢失、重复事件、进程重启和旧 FencingToken。
 - Callback/Poll/Reconciliation Fixture 覆盖 authentication/correlation、重复/迟到、cancel/revoke 后结果、pending 持久化前到达、poll 重叠/丢失、unknown/possibly_dispatched 和唯一权威后继；任何结果都不能恢复资格或覆盖终态。
 - Delivery Fixture 覆盖 progress/partial/final 的断连、重复、乱序、迟到、取消与恢复，以及 large Artifact 的分块、续传、Backpressure、容量耗尽、流控、清理和 delivery receipt 漂移；所有路径只收敛 BP02 operation/Artifact authority，不创建第二完成或 Artifact 状态。
 - Migration Fixture 覆盖 source/target/Lease/Fencing/scope/Binding 绑定、succeeded/failed/unknown 字段、重复/unknown 对账、恢复前再次崩溃，以及与 BP01 的 producer/事务 ADR。
-- Outbox Entry 与权威事实同事务追加且无可变发布状态；Attempt/Receipt/Disposition 处理相同/不同 Digest、互斥确认和旧 Token。Inbox applied 与权威状态及新 Outbox 同事务，reserved 崩溃经唯一后继收敛。
+- Outbox Entry 与权威事实同事务追加且无可变发布状态；Attempt/Receipt/Disposition 处理相同/不同 Digest、互斥确认和旧 Token。InboxProcessingAttempt由Inbox Reliability独立append；final IdempotentInboxReceipt与消费方权威状态/source watermark及new Outbox同事务。commit前崩溃只留下attempt、没有receipt/successor；后继attempt可重试但不能重复已提交side effect。
 - Worker/Provider Lease 与 Runtime resource 的首次 planned identity、expected-absent/current、A/B/C、授权、generation/Fencing、失效、排空/清理和 Observation 非权威 Fixture 完整。
 - Clock Fixture 覆盖跨节点 skew、wall-clock 向前/向后跳变、monotonic timer、迟到 Heartbeat、进程暂停、Deadline/expiry/renew 同时发生和旧 Token 操作；证明时间观测不能直接改变资格，且 expiry 后旧 writer 仍由 generation/CAS/Fencing 拒绝。
 - Capacity Fixture 覆盖多桶并发超额、denied 后水位、重复 attach、expire 后使用、终态释放和 ReconciliationRecord 不直接改状态；策略维度与 scope 谱系明确。
@@ -180,7 +204,7 @@ candidate通过未参与修改者可靠性审查并转为`ready`，repository ow
 ## 停止条件
 
 - 上游未 accepted/漂移，或终态、事件顺序、派发结果、Checkpoint、资源所有权、usage/budget entry 存在双重权威。
-- pending/unknown/possibly_dispatched、Outbox 响应丢失或 Inbox reserved 只能通过直接重放副作用解决。
+- pending/unknown/possibly_dispatched、Outbox 响应丢失或 Inbox attempt-without-final-receipt 只能通过直接重放不安全副作用解决。
 - callback/poll/reconciliation 无法在重复、迟到、cancel/revoke 后结果、pending 前到达或 unknown 窗口下形成唯一权威后继，或需要恢复已撤销资格才能收敛。
 - progress/partial/final delivery 或 large Artifact/Backpressure 无法在断连、乱序、容量耗尽、取消、续传和清理失败下收敛，或 delivery receipt 必须成为 operation completion/Artifact 状态权威。
 - migration/recovery producer 或其 A/事务边界无法由 ADR/Fixture 决定；accepted adjustment Decision 的

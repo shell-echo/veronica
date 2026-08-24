@@ -43,7 +43,7 @@ Gate/Evidence 和 Application implementation 均未开始。
 | BP03R1 | `accepted` | r19 lifecycle 已闭合，现为 immutable historical accepted predecessor。 |
 | BP03R2 | `accepted` | r21 lifecycle 已闭合，现为 immutable historical accepted predecessor；r20 保持 immutable unaccepted。 |
 | BP03R3 | `accepted` | r22 B1/D0/D3 reviews、D1-D2、strict accepted-consumption 与 D4 closeout 已闭合；r22 为 current selected accepted input。 |
-| BP04 | `in_progress` | 当前仅执行三路径 r23 readiness reconciliation；提案为十一 canonical + one helper、九 ADR，尚无 Blueprint writer/Candidate/Digest/record/tuple/acceptance。 |
+| BP04 | `in_progress` | r23三路径readiness首次review=`0/2/0`；当前修正Inbox writer与DK1/PC1 outcome producer重叠，尚无Blueprint writer/Candidate/Digest/record/tuple/acceptance。 |
 | BP05 | `planned` | 继续等待 BP04 accepted 与单独索引的 TF00 work。 |
 
 ## 当前 accepted upstream input
@@ -177,6 +177,10 @@ canonical source、Digest input、record input 或 trust authority。
   Platform Event/Operability、Observability Policy与Reliability Profile九类writer，并保持upstream semantic
   authority、TF00 non-authority和technology non-selection。BP04=`in_progress`仅表示readiness写入已开始；当前
   无Blueprint writer、Candidate、Digest、record、tuple、acceptance、TF00、Contract、Application或maturity。
+  首次 exact review=`0 blocker / 2 major / 0 minor`：RP1未给InboxProcessingAttempt唯一writer，DK1与PC1
+  又可能同时写callback/poll后的convergence outcome。当前successor correction固定Publication/Inbox/
+  consuming fact owner逐事实事务边界，以及PC1 observation -> DK1 sole outcome -> BP02 completion的单向producer
+  seam；尚待exact review。
 - BP02R1 r15 exact B1 candidate 的 Blueprint Digest 是
   `sha256:d6eae2c21f1e666292bafb44741182affec123eba5224404558205551c24a38f`；新增 ADR Digests 分别是
   `ADR-BP02-003-R1=sha256:b1d34334d151bb802bd9cc77ca46a1de8027a340823efd46926ffd8eb1b4cb0d`

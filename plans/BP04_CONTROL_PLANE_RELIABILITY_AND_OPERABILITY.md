@@ -2,18 +2,17 @@
 
 ## 状态
 
-`in_progress`。BP03R3/r22 已 accepted；r23 B1 Candidate 已发行，Blueprint Digest 为
+`in_progress`。BP03R3/r22 已 accepted并仍是current selected input。r23 B1 Candidate的Blueprint Digest为
 `sha256:5e6895fec2178209a0faeef8b80e66cebb122414f3003b10b9a3b7c7662f3d9c`，exact independent B1
-review=`0 blocker / 1 major / 0 minor`。r23 因 canonical crash-window wording 与其 ADR 相反而保持
-immutable unaccepted；不得修改、amend、repair、rebind、accept 或进入 lifecycle。当前仅允许本计划、
-`plans/README.md` 与 `STATUS.md` 三条 ProjectControl paths 冻结 distinct r24 successor；尚无 r24
-Blueprint writer、Candidate、Digest、AcceptanceRecord、trusted tuple、TF00 或 acceptance。
-distinct r24三路径ProjectControl successor exact independent review=`0 blocker / 0 major / 0 minor`。
-r24 B1 Candidate已发行，Blueprint Digest为
+review=`0 blocker / 1 major / 0 minor`；r23保持immutable unaccepted，不得修改、amend、repair、rebind、
+accept或进入lifecycle。distinct r24三路径ProjectControl successor与r24 B1 exact independent review均为
+`0 blocker / 0 major / 0 minor`。r24 B1 Candidate已发行，Blueprint Digest为
 `sha256:b42b15fbba5f3e8a8e61406b98ebe845b055bd46ad692d480d6093c9ac4e7607`；CandidateIntegrity、
 current/no-Git self-test、四十六项ADR payload comparison与exact B1 independent review=`0 blocker / 0 major /
-0 minor`均已通过。r24仍是Candidate；尚无AcceptanceRecord、trusted tuple或acceptance，D0-D4 lifecycle
-未授权且不得开始。
+0 minor`均已通过。repository owner已授权D0-D4 staged lifecycle；当前只在本计划、`plans/README.md`与
+`STATUS.md`三路径执行D0 acceptance envelope。首次D0 exact review=`0 blocker / 1 major / 0 minor`，唯一
+Major是本状态段残留旧阶段措辞；当前successor correction统一active D0阶段。r24仍是Candidate；尚无
+AcceptanceRecord、trusted tuple或acceptance，D1-D4尚未开始。
 首次 exact readiness review=`0 blocker / 2 major / 0 minor`：RP1 未给 `InboxProcessingAttempt` 分配唯一
 writer，DK1/PC1 又可能同时发行 callback/poll 后的同一 convergence outcome。successor correction补齐逐事实
 producer/transaction matrix，并固定 PC1 facts 单向进入 DK1 outcome；exact independent review=`0/0/0`。
@@ -182,7 +181,7 @@ evidence, DK1 consumes the exact immutable result only as protected input and re
 
 ## 所有权边界
 
-当前 readiness writable paths 恰为：
+当前 D0 writable paths 恰为：
 
 - `plans/BP04_CONTROL_PLANE_RELIABILITY_AND_OPERABILITY.md`
 - `plans/README.md`
@@ -195,7 +194,7 @@ BP03R3、BP05、future TF00与其他路径全部只读。B1已闭合；repositor
 
 ## 验证与证据
 
-- 当前 readiness candidate：branch/HEAD/三棵树、exact three-path allowlist、`git diff --check`、本地
+- 当前 D0 successor candidate：branch/HEAD/三棵树、exact three-path allowlist、`git diff --check`、本地
   Markdown links、UTF-8/LF/final-LF、无新增依赖/外部副作用与`spec/**`零diff。
 - 对r22 complete external tuple执行current tree与无`.git` export的strict accepted-consumption；错误
   authority、record identity/Digest、Blueprint Digest、ADR binding、record/canonical bytes必须fail closed。

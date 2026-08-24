@@ -2,9 +2,10 @@
 
 ## 状态
 
-`in_progress`。BP03R1/r19 已 accepted；当前只形成三路径 readiness reconciliation candidate。Readiness
-self-check 已通过，但尚未形成 exact immutable candidate、完成未参与修改者 security/privacy
-review，或获得 r20 Blueprint writer、本地 candidate commit/lifecycle 授权。BP03R2 不能在
+`in_progress`。BP03R1/r19 已 accepted。首次 exact readiness candidate 的 independent security/privacy
+review=`0 blocker / 3 major / 0 minor`：r20 issuance inputs 不完整、handling/final authorization 存在循环
+歧义、consent/policy-basis authority 未闭合。当前在相同三路径内形成 distinct successor correction；
+corrected self-check 已通过，exact immutable candidate 与 independent review 尚未闭合。BP03R2 不能在 corrected
 review=`0 blocker / 0 major / 0 minor` 前转为 `ready`；即使转为 `ready`，r20 Blueprint writer 仍须
 owner 另行分阶段 dispatch。
 
@@ -44,14 +45,20 @@ privacy access、consent/policy basis、retention/hold/deletion、redaction 与 
 
 | Requirement | r19-local accepted foundation and exact gap | Unique semantic writer | Directed consumers | Proposed disposition |
 |---|---|---|---|---|
-| DC1 classification 与 handling | r19 分离 authoritative/audit/recording/telemetry，要求 unknown fail closed，但未定义 governed-open class identity、classification input、purpose/action-specific handling decision 或 exact representation binding | BP03R2 Data Classification Authority | BP01 Context/Workspace；BP02 transformation/Artifact；BP03 authorization；BP03R3 content safety；BP04 storage/export | r20 `ADR-BP03R2-001-R1` |
-| CV1 Conversation privacy access 与 share/revoke | r19 区分 creator/owner/participant/visibility 和 read/append/branch/share/revoke，且 same-Tenant 不自动授权，但缺少 current privacy-policy predicate、share scope、revocation successor 与 race rule | BP03R2 Privacy Access Authority | BP03 final operation authorization；BP01 Conversation execution/source-cut | r20 `ADR-BP03R2-002-R1` |
-| MM1 Memory basis、retrieval 与 cross-session reuse | r19 固定 Memory fact authority/scope/provenance/source-cut interface，尚缺 accepted policy basis、consent status、store/retrieve/merge/export decision、cross-scope isolation 与 withdrawal behavior | BP03R2 Privacy Access Authority | BP03 authorization；BP01 Context/Memory consumption | r20 `ADR-BP03R2-002-R1` |
-| RD1 retention、hold 与 deletion | r19 要求 authoritative decision/tombstone、retained causal integrity 和 projection invalidation，但未固定 policy/cut、request/decision/execution/completion 分离、copy coverage、partial/unknown、backup restore re-deletion 或 cryptographic-erasure boundary | BP03R2 Data Lifecycle Authority | BP01/BP02 owning contexts；BP04 deletion executor/reconciler；Audit | r20 `ADR-BP03R2-003-R1` |
-| EX1 redaction 与 export/no-export | r19 只固定 telemetry 非权威、secret exclusion 和 BusinessApplication directed evidence，尚缺 source/destination/purpose binding、field/representation coverage、redaction validity、no-export precedence 与 exporter fail-closed rule | BP03R2 Export Governance Authority | BP02 transformation when required；BP04 exporter/delivery；BusinessApplication evidence Adapter | r20 `ADR-BP03R2-004-R1` |
+| DC1 classification | r19 分离 authoritative/audit/recording/telemetry，要求 unknown fail closed，但未定义 governed-open class identity、classification subject/evidence 或 current decision | BP03R2 Data Classification Authority | BP03R2 Handling/Privacy/Lifecycle/Export；BP03R3 content safety | r20 `ADR-BP03R2-001-R1` |
+| DH1 purpose/action-specific handling | r19 要求 data predicate fail closed，但未定义 handling identity、exact representation、predicate ordering 或它与 final authorization 的无环 directed chain | BP03R2 Data Handling Authority | BP03 final Authorization Authority；BP01/BP02/BP04 enforcement | r20 `ADR-BP03R2-001-R1` |
+| PB1 consent source 与 verified projection | r19 分离 BusinessApplication original facts 与 Veronica verified projection，但未定义 consent subject/purpose/scope、current status、supersession/withdrawal 或 conflict | BusinessApplication 写 original consent source；BP03R2 Consent Projection Authority 只写 verified snapshot | BP03R2 Privacy Access Authority | r20 `ADR-BP03R2-002-R1` |
+| PP1 privacy policy 与 basis decision | r19 未定义 privacy policy revision、basis identity/outcome 或非 consent basis 的 exact authority binding | BP03R2 Privacy Access Authority | Conversation/Memory privacy predicates | r20 `ADR-BP03R2-002-R1` |
+| CV1 Conversation privacy access 与 share/revoke | r19 区分 creator/owner/participant/visibility 和 read/append/branch/share/revoke，且 same-Tenant 不自动授权，但缺少 current privacy-policy predicate、share scope、revocation successor 与 race rule | BP03R2 Privacy Access Authority | BP03R2 Data Handling Authority | r20 `ADR-BP03R2-002-R1` |
+| MM1 Memory basis、retrieval 与 cross-session reuse | r19 固定 Memory fact authority/scope/provenance/source-cut interface，尚缺 accepted policy basis、consent status、store/retrieve/merge/export decision、cross-scope isolation 与 withdrawal behavior | BP03R2 Privacy Access Authority | BP03R2 Data Handling Authority | r20 `ADR-BP03R2-002-R1` |
+| RD1 retention、hold 与 deletion | r19 要求 authoritative decision/tombstone、retained causal integrity 和 projection invalidation，但未固定 policy/cut、request/decision/execution/completion 分离、copy coverage、partial/unknown、backup restore re-deletion 或 cryptographic-erasure boundary | BP03R2 Data Lifecycle Authority | BP03R2 Data Handling Authority；BP01/BP02/BP04 enforcement only after final authorization；Audit | r20 `ADR-BP03R2-003-R1` |
+| EX1 redaction 与 export/no-export | r19 只固定 telemetry 非权威、secret exclusion 和 BusinessApplication directed evidence，尚缺 source/destination/purpose binding、field/representation coverage、redaction validity、no-export precedence 与 exporter fail-closed rule | BP03R2 Export Governance Authority | BP03R2 Data Handling Authority；BP02/BP04 enforcement only after final authorization；BusinessApplication evidence Adapter | r20 `ADR-BP03R2-004-R1` |
 
-四个逻辑 authority 可以由一个实现组件承载，但 identity、idempotency namespace、policy/current watermark、
-decision reason 和 transaction boundary 必须可区分。`DataClassRef` 是 governed-open identity；unknown class、
+六个 Veronica logical authorities（Data Classification、Data Handling、Consent Projection、Privacy Access、
+Data Lifecycle、Export Governance）可以由一个实现组件承载，但 identity、idempotency namespace、
+policy/current watermark、decision reason 和 transaction boundary 必须可区分。BusinessApplication 继续是
+original consent source writer，Veronica 只验证 projection 和发行自己的 decisions。`DataClassRef` 是
+governed-open identity；unknown class、
 classifier drift 或 unmapped combination 必须 `unresolved`/deny。`full`、`redacted`、`digest-only`、
 `metadata-only`、`forbidden` 混合了输出形态和 authorization disposition，不作为一个永久封闭 classification
 枚举。未来 Contract 可以编码某一 accepted revision 的 closed decision outcomes，但不能把未知扩展当作允许。
@@ -59,18 +66,27 @@ classifier drift 或 unmapped combination 必须 `unresolved`/deny。`full`、`r
 ## Exact r20 proposal
 
 - Proposed BlueprintRevision：`veronica-blueprint-kernel-v1-revision-0020`。
-- Physical representation：`standalone_snapshot`；r19 提供已接受的 standalone successor protocol 与完整
+- Selected existing metadata protocol：`veronica-blueprint-standalone-successor-metadata-v1`；不提出新 protocol。
+- Selected existing canonicalization protocol：`veronica-blueprint-standalone-successor-c14n-v2`；
+  `digest_algorithm=sha-256`，`physical_representation=standalone_snapshot`。
+- Canonical package path：
+  `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0020`。
+- Noncanonical helper path：
+  `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0020/verify_revision.py`。该 helper 只编码并
+  执行 selected accepted protocol，不能选择 identity/protocol/member/path/lifecycle authority，不进入
+  canonical member set、Blueprint Digest 或 acceptance authority。
+- r19 提供已接受的 standalone successor protocol 与完整
   architecture meaning，但不是 r20 的 base、dependency、canonical source、Digest/record/tuple/verifier input。
 - Proposed Decision Revisions：
-  - `ADR-BP03R2-001-R1`：governed-open data class identity、classification evidence 与 action/purpose-specific
-    handling decision。
-  - `ADR-BP03R2-002-R1`：Conversation privacy access/share/revoke 与 Memory policy-basis/consent/retrieval/
-    cross-session isolation。
+  - `ADR-BP03R2-001-R1`：governed-open data class identity、classification evidence、purpose/action-specific
+    handling predicate 与 final authorization 的无环 directed chain。
+  - `ADR-BP03R2-002-R1`：consent source/projection、privacy policy/basis decision、Conversation privacy
+    access/share/revoke 与 Memory retrieval/cross-session isolation。
   - `ADR-BP03R2-003-R1`：retention/hold/deletion decision chain、copy coverage、partial/unknown 与 restore
     re-deletion。
   - `ADR-BP03R2-004-R1`：redaction/projection plan、export eligibility、destination/purpose binding 与
     no-export fail-closed。
-- Proposed canonical member order 与未来 B1 allowlist 恰为：
+- Proposed canonical member order 恰为：
   1. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0020/00_ARCHITECTURE_BASELINE.md`
   2. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0020/01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md`
   3. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0020/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md`
@@ -81,11 +97,13 @@ classifier drift 或 unmapped combination 必须 `unresolved`/deny。`full`、`r
   8. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0020/DECISIONS.md`
   9. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0020/README.md`
 
-`00`-`05` 只允许 r20 package self-identity 与 `00` 的 nine-member self-description 更新；其他 meaning 必须与
-r19 对应 member 一致。`06` 只承载 DC1/CV1/MM1/RD1/EX1；`DECISIONS.md` locally 保留 r19 二十九项 effective
+上述九个 canonical paths 加上 exact noncanonical helper path 构成完整十路径 B1 writer set；没有 glob、
+placeholder 或额外 path。`00`-`05` 只允许 r20 package self-identity 与 `00` 的 nine-member self-description
+更新；其他 meaning 必须与 r19 对应 member 一致。`06` 只承载
+DC1/DH1/PB1/PP1/CV1/MM1/RD1/EX1；`DECISIONS.md` locally 保留 r19 二十九项 effective
 ADR payload，依次追加四项 BP03R2 ADR，replacement set 为空；`README.md` 只声明 r20-local metadata、
-九成员和三十三项 effective ADR。B1 不创建 AcceptanceRecord、tracked verifier、fixture、tuple 或第十个
-canonical member。
+九成员和三十三项 effective ADR。`verify_revision.py` 是唯一 B1 noncanonical helper；B1 不创建
+AcceptanceRecord、tracked fixture/tuple、第二个 helper 或第十个 canonical member。
 
 ## Exact semantic acceptance boundary
 
@@ -94,23 +112,48 @@ canonical member。
 - Classification subject 绑定 exact logical data/content identity 或 immutable source cut、lineage、owner、
   provenance、representation、policy/classifier revision 与 currentness。相同 bytes/Digest、storage key、
   Provider label 或 location 不合并 scope、visibility、retention 或 classification。
-- `DataClassificationDecision` 与 `DataHandlingDecision` 是不同 immutable facts。handling 绑定 exact actor、
-  action、purpose、source、destination/environment、classifications、policy、authorization input、requested
-  representation、idempotency 与 expected-current；outcome 恰为 allowed/denied/unresolved，只有 exact
-  allowed representation 可被消费。
+- Data Classification Authority 只发行 `DataClassificationDecision`。Data Handling Authority 另行发行
+  `DataHandlingDecision`，后者绑定 exact actor、action、purpose、source、destination/environment、
+  classifications、current privacy/lifecycle/export predicates、适用且已接受的 content-safety predicate、
+  requested representation、policy、idempotency 与 expected-current；outcome 恰为
+  allowed/denied/unresolved，只有 exact allowed representation 可被消费。
+- Directed order 恰为 classification/privacy/lifecycle/export 与适用 content-safety predicates
+  -> DataHandlingDecision -> BP03 final `OperationAuthorizationDecision` -> BP01/BP02/BP04 executor。handling
+  不消费、发行或替代 final authorization；BP03 authorization 只能消费并收缩 exact current handling predicate。
+  Privacy/lifecycle/export predicate 不直接消费 final authorization；Executor 在 action boundary 同时重验
+  handling 与 final authorization，任一漂移都 fail closed。
 - Unknown/missing/stale/conflicting/partial classifier coverage、purpose drift、scope/lineage mismatch 或
   same-idempotency different-payload fail closed。Classification、visibility、consent、authorization、
   retention、content safety 和 export eligibility 任一通过都不暗示其他项通过。
 
 `ADR-BP03R2-002-R1` 必须固定：
 
+- BusinessApplication 是 original `ConsentSourceRevision`/status successor 的 writer；source 必须绑定 exact
+  issuer、subject、ClientApplication/Tenant/Principal lineage、purpose/action、data scope、status、validity、
+  supersession/withdrawal predecessor、idempotency 与 payload Digest。相同外部 user label、UI action、clock、
+  Audit 或 telemetry 不发行 consent source fact。
+- BP03R2 Consent Projection Authority 只发行 immutable `ConsentStatusSnapshot`，绑定 exact source identity/
+  revision/Digest、verified issuer、subject/purpose/scope、status、freshness、supersession/withdrawal watermark、
+  verification result 与 expected-current。Missing/stale/conflicting/cross-lineage source、两个 current
+  successors 或 unverifiable issuer 产生 unresolved projection，不能用 last-write-wins 或缓存恢复 consent。
+- BP03R2 Privacy Access Authority 是 Veronica `PrivacyPolicyRevision`、`PrivacyBasisDecision` 和
+  Conversation/Memory privacy predicates 的唯一 writer；三类事实保持不同 identity、successor chain 与
+  transaction boundary，不能互相发行或替代。Immutable policy revision 绑定 exact Veronica issuer、accepted
+  governing profile identity/Digest、ClientApplication/Tenant scope、适用 subject/data classes、purpose/action、
+  basis mapping、validity、supersession predecessor、payload Digest、idempotency 与 expected-current。Missing、
+  stale、两个 current successors、issuer/profile/scope conflict 或 unknown mapping fail closed。
+- Basis decision 绑定 exact basis identity/kind、subject、purpose/action、scope、current policy revision、适用
+  source projection、validity、reason、idempotency 与 expected-current，outcome 恰为
+  applicable/denied/unresolved。Consent basis 只能消费 current exact ConsentStatusSnapshot；非 consent basis
+  必须由 accepted profile 明确 source authority 与 projection，unknown issuer/kind/mapping fail closed。
 - BP01 保持 Conversation/Memory execution、source-cut 与 state writer；BP03 Authorization Authority 保持 final
   operation authorization。BP03R2 只发行 current privacy access/use predicate，不因同 Tenant、参与者标签、
   历史 Context copy 或 storage visibility 推导访问权。
 - Conversation read/append/branch/share/revoke 与 Memory store/retrieve/merge/cross-session reuse/export 分别绑定
-  exact actor、owner/subject、ClientApplication/Tenant/Principal lineage、scope、purpose、source cut、policy basis、
-  consent/status input、idempotency 与 expected-current。v1 proposal 对 cross-ClientApplication/cross-Tenant share
-  fail closed；同 Tenant 跨 Principal 也必须有显式 current decision。
+  exact actor、owner/subject、ClientApplication/Tenant/Principal lineage、scope、purpose、source cut、current
+  PrivacyPolicyRevision、PrivacyBasisDecision、consent projection when applicable、idempotency 与 expected-current。
+  Raw consent/status input 不能直接进入 access/use decision。v1 proposal 对 cross-ClientApplication/
+  cross-Tenant share fail closed；同 Tenant 跨 Principal 也必须有显式 current decision。
 - Consent 是可适用 policy input，不是所有处理的唯一依据，也不自动授权 operation。withdrawal/revocation 只
   收缩 future consumption，并触发 retention/deletion evaluation；它不静默改写 historical source cuts、
   已发生的审计事实或其他明确 policy basis。
@@ -141,9 +184,10 @@ canonical member。
   attempt/receipt 和 external consumption 是不同事实。物质内容变换继续由 BP02 semantic transformation
   authority 完成；BP03R2 不成为第二 transformation writer。
 - Export eligibility 绑定 exact source cut、destination/recipient、purpose、fields/representation、classifications、
-  current privacy/authorization/retention/content predicates、validated output when transformed、policy revision、
+  current privacy/retention/content predicates、validated output when transformed、policy revision、
   expiry、idempotency 与 expected-current。Exporter、telemetry backend、Gateway、Adapter 或 Provider 只执行
-  exact allowed decision。
+  经 DataHandlingDecision 与 final OperationAuthorizationDecision 进一步收缩的 exact allowed decision；export
+  eligibility 不消费、发行或替代 final authorization。
 - Explicit current no-export/denied 优先；missing/stale/unknown mapping、partial redaction、secret/sensitive field
   leakage、destination drift、backend schema expansion、retry under a new payload 或 policy revocation fail closed。
   Sampling、aggregation、hashing、encryption、pseudonymization 或 metadata-only 不能自动证明匿名、redacted 或
@@ -151,7 +195,7 @@ canonical member。
 
 ## Scope
 
-- 定义 DC1/CV1/MM1/RD1/EX1 的唯一 semantic writers、identity/lineage、policy/current input、decision outcome、
+- 定义 DC1/DH1/PB1/PP1/CV1/MM1/RD1/EX1 的唯一 semantic writers、identity/lineage、policy/current input、decision outcome、
   idempotency、expected-current、append-only successor、directed-consumer 与 fail-closed boundary。
 - 固定 BP01 execution/source-cut、BP02 content/transformation、BP03 operation authorization、BP03R2 data/privacy
   predicate 与 BP04 physical execution/reconciliation 的单向关系，禁止 circular authority 或隐式 dual write。
@@ -181,7 +225,8 @@ canonical member。
 
 `spec/**`、r19 canonical members/AcceptanceRecord、BP03R1、BP03R3、BP04 计划和其他路径均受保护。当前没有
 Blueprint writer。只有 exact readiness candidate 经未参与修改者达到 `0/0/0`、owner 另行授权且 input/path
-未漂移后，未来 B1 writer 才可写入 Exact r20 proposal 列出的九个路径；B1、review、lifecycle 与 closeout
+未漂移后，未来 B1 writer 才可写入 Exact r20 proposal 列出的九个 canonical paths 和一个 noncanonical
+helper path；B1、review、lifecycle 与 closeout
 必须继续分阶段授权。
 
 ## 验证与审查
@@ -191,7 +236,8 @@ Blueprint writer。只有 exact readiness candidate 经未参与修改者达到 
 - 对 r19 complete external tuple 执行 filesystem-only strict accepted-consumption 与 no-Git adversarial
   self-test；错误 authority、record identity/Digest、Blueprint Digest、ADR binding 或 canonical bytes 必须
   fail closed。
-- 核对 DC1/CV1/MM1/RD1/EX1 各有唯一 semantic writer，并确认 classification/handling/visibility/authorization、
+- 核对 DC1/DH1/PB1/PP1/CV1/MM1/RD1/EX1 各有唯一 semantic writer，并确认
+  classification/handling/final-authorization directed order、consent source/projection/policy/basis、visibility、
   request/decision/execution/completion、redaction/transformation/export 与 semantic/physical deletion 分离。
 - adversarial obligations 覆盖 cross-ClientApplication/Tenant/Principal、same-Tenant implicit access、share/revoke
   race、source-cut drift、consent withdrawal、policy-basis conflict、retention/hold race、partial deletion、shared-key
@@ -201,16 +247,22 @@ Blueprint writer。只有 exact readiness candidate 经未参与修改者达到 
   0 minor` review；该结果只证明 dispatch input 是否完整，不是 Blueprint acceptance、privacy compliance、
   Contract Gate、security maturity 或 writer authorization。
 
-Readiness self-check 已通过：实际变更恰为三路径，`spec/**` bytes 不变；`git diff --check`、本地 Markdown
-links、UTF-8/LF/final-LF、r19 filesystem-only strict accepted-consumption 与 transient no-Git adversarial
-self-test 均成功。DC1/CV1/MM1/RD1/EX1 writer/non-authority matrix 和负向 maturity boundary 已由提交者复核。
-这些结果不是 independent review；在 candidate freeze、owner commit authorization 和 required review 闭合前
-保持 `in_progress`。
+首次 candidate self-check 通过，但 independent review=`0 blocker / 3 major / 0 minor`：proposal 缺少
+metadata/canonicalization/package/helper exact inputs，handling 与 final authorization 有循环歧义，consent/
+policy basis 无完整发行 authority。该 candidate 保持 immutable Repository history 且不得 amend/rebind；
+当前 successor correction self-check 已通过：exact three-path allowlist、`git diff --check`、十九个本地 links、
+UTF-8/LF/final-LF、`spec/**` 零 diff、无 Git export 的 r19 Blueprint Digest/二十九项 ADR/AcceptanceRecord/
+trusted tuple 与错误 authority、record identity/Digest、Blueprint Digest、ADR binding/canonical bytes
+fail-closed 均闭合。exact immutable successor candidate 与 independent review 尚未记录，继续 `in_progress`。
 
 ## 未来 B1 验证义务
 
-- r20 只能包含九个 canonical members，不得创建 AcceptanceRecord、tracked verifier/fixture/tuple、symlink、
-  nonregular member 或 package 外依赖；Blueprint/ADR Digests 必须按 accepted c14n-v2 从无 `.git` export 复算。
+- r20 只能包含九个 canonical members 与一个 exact noncanonical `verify_revision.py` helper；不得创建
+  AcceptanceRecord、tracked fixture/tuple、第二 helper、symlink、nonregular member 或 package 外依赖；
+  Blueprint/ADR Digests 必须按 selected accepted c14n-v2 从无 `.git` export 复算。
+- helper 必须验证 exact selected root/revision/Digest、metadata/canonicalization、canonical package mapping、
+  nine-member order、33 ADR bindings、empty replacements、canonical bytes 与 accepted-consumption tuple；它只能
+  构造 transient fixtures，错误 protocol/path/tuple/bytes 必须非零 fail closed。
 - `00`-`05` 除 r20-local identity/member-count normalization 外与 r19 对应 semantic bytes 一致；r19 二十九项
   effective ADR payload bytes/Digests 按本地声明保持一致，四项新 ADR 在其后有序追加且 replacement 为空。
 - positive/negative fixtures 必须覆盖本计划 verification matrix；B1 exact candidate 需再次由未参与修改者
@@ -222,6 +274,11 @@ self-test 均成功。DC1/CV1/MM1/RD1/EX1 writer/non-authority matrix 和负向 
   identity 必须被 repair/rebind。
 - Data Classification、Privacy Access、Data Lifecycle 或 Export Governance 出现双重 semantic writer；BP01、
   BP02、BP03R3、BP04、exporter/backend 或 storage observation 必须反向定义 BP03R2 decision meaning。
+- DataHandlingDecision 必须消费 final OperationAuthorizationDecision，BP03 authorization 必须在没有 current
+  handling predicate 时发行 allowed，或 consent source/projection、privacy policy/basis 缺少唯一 writer/current
+  successor/conflict rule。
+- Privacy、lifecycle 或 export predicate 必须消费 final OperationAuthorizationDecision，或 BP03 final
+  authorization 绕过 DataHandlingDecision 直接从某一上游 predicate 推导 allowed。
 - 无法区分 classification 与 authorization、consent 与 policy basis、request 与 completion、semantic deletion
   与 physical execution、redaction 与 export eligibility，或 unknown/partial 必须被当作 allowed/complete。
 - 必须永久保留全部 payload/Digest/metadata、删除全部 immutable causal facts、允许 derived projection 恢复
@@ -246,6 +303,9 @@ ProjectControl candidate 提交前只撤销当前三路径修改；提交后使�
   字段，因为 Digest 和 metadata 也可能敏感、可关联或支持字典推断。
 - 原计划把 consent 写成 Memory 单一前提；readiness 将 consent 作为可能适用的 policy input，避免把撤回
   误解释为自动改写所有历史事实或覆盖其他明确 policy basis。
+- 首次 exact review 的三个 Major 由 distinct successor correction 处理：锁定两项 existing protocol、
+  package/helper 与完整十路径，拆开 classification/handling/final authorization directed chain，并明确
+  BusinessApplication consent source、Consent Projection 与 Privacy Access policy/basis writer。
 
 ## 剩余风险
 

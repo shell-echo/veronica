@@ -42,7 +42,7 @@ Gate/Evidence 和 Application implementation 均未开始。
 | BP02R2 | `accepted` | r16 lifecycle 已闭合，现为 immutable historical accepted predecessor。 |
 | BP03 | `accepted` | r18 B1、D1-D4、strict accepted-consumption 与 required independent reviews 已闭合；现为 immutable historical accepted predecessor，r17 保持 immutable unaccepted history。 |
 | BP03R1 | `accepted` | r19 corrected readiness、B1、D0、D3 reviews、D1-D2、strict accepted-consumption 与 D4 closeout 已闭合；r19 为 current selected accepted Blueprint input。 |
-| BP03R2 | `in_progress` | 三路径 readiness candidate 已把 historical r16 placeholder 协调到 accepted r19，提出 r20 九成员/四 ADR、data/privacy authority 与验证边界；self-check 已通过，exact immutable candidate、independent security/privacy review 和 Blueprint writer dispatch 尚未闭合。 |
+| BP03R2 | `in_progress` | 首次 exact readiness review=`0/3/0`；当前三路径 successor correction 补齐 r20 protocol/package/helper、无环 handling/authorization chain 与 consent/policy authority；corrected self-check 已通过，exact successor review 尚未闭合。 |
 | BP03R3 | `planned` | 等待 BP03R2 accepted 后独立 readiness；当前无 writer。 |
 | BP04-BP05 | `planned` | BP04 等待 BP03R3 accepted；BP05 继续等待 BP04 accepted 与单独索引的 TF00 work。 |
 
@@ -102,8 +102,12 @@ canonical source、Digest input、record input 或 trust authority。
   `sha256:bdeed5afd972e7b3f6fff7d27bf460254d13f8e0d3740a3064b7733c68de8ebb`；r19 现为 current selected
   accepted input，r18 仅为 historical accepted predecessor。BP03R2 historical r16 placeholder 已在当前
   三路径 readiness candidate 中协调为唯一 accepted r19-local input，并提出 r20 九成员/四 ADR boundary。
-  readiness self-check 已通过；该 candidate 仍需 freeze、未参与修改者 security/privacy `0/0/0` review 与
-  owner 分阶段 dispatch；当前没有 Blueprint writer，`spec/**` 保持只读。
+  首次 exact candidate independent security/privacy review=`0 blocker / 3 major / 0 minor`：r20 issuance inputs
+  不完整、handling/final authorization 有循环歧义、consent/policy authority 未闭合。当前三路径 successor
+  correction 增加 existing protocol、canonical package、noncanonical helper 与完整十路径，固定 predicates
+  -> handling -> final authorization -> executor，并明确 BusinessApplication consent source、Veronica Consent
+  Projection 与 Privacy Access policy/basis writer。corrected self-check 已通过；exact successor freeze 与
+  independent review 尚未闭合，当前没有 Blueprint writer，`spec/**` 保持只读。
 - BP02R1 r15 exact B1 candidate 的 Blueprint Digest 是
   `sha256:d6eae2c21f1e666292bafb44741182affec123eba5224404558205551c24a38f`；新增 ADR Digests 分别是
   `ADR-BP02-003-R1=sha256:b1d34334d151bb802bd9cc77ca46a1de8027a340823efd46926ffd8eb1b4cb0d`

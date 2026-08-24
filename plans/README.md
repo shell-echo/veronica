@@ -56,7 +56,7 @@ authority 或长期 ProjectControl fact。
 | BP02R2 | `accepted` | Artifact、transformation lifecycle/completion 与 Skill content classification boundary | [Artifact transformation and Skill content](BP02R2_ARTIFACT_TRANSFORMATION_AND_SKILL_CONTENT_BOUNDARY.md) | r16 lifecycle 已闭合，现为 immutable historical accepted predecessor |
 | BP03 | `accepted` | Authorization、Approval/control 与 Credential boundary | [Authorization and Credential](BP03_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md) | r18 lifecycle 已闭合；r18 为 immutable historical accepted predecessor，r17 为 immutable unaccepted history |
 | BP03R1 | `accepted` | Technical usage、Budget、adjustment、settlement 与 closure/reopen boundary | [Technical usage and settlement](BP03R1_TECHNICAL_USAGE_AND_SETTLEMENT.md) | r19 corrected readiness、B1、D0、D3 reviews、D1-D2、strict accepted-consumption 与 D4 closeout 已闭合；r19 为 current selected accepted input |
-| BP03R2 | `in_progress` | Data classification、Conversation/Memory、retention/deletion 与 export governance | [Data Conversation Memory and deletion](BP03R2_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md) | 三路径 readiness candidate 已协调到 accepted r19 并提出 r20 九成员/四 ADR boundary；self-check 已通过，exact immutable candidate、independent security/privacy review 与 Blueprint writer dispatch 尚未闭合 |
+| BP03R2 | `in_progress` | Data classification、Conversation/Memory、retention/deletion 与 export governance | [Data Conversation Memory and deletion](BP03R2_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md) | 首次 exact readiness review=`0/3/0`；当前三路径 successor correction 补齐 r20 protocol/package/helper、无环 handling/authorization chain 与 consent/policy authority；corrected self-check 已通过，exact successor review 尚未闭合 |
 | BP03R3 | `planned` | Untrusted content、multimedia、Skill safety 与 ArtifactScanDecision predicates | [Content Skill and Artifact security](BP03R3_CONTENT_SKILL_AND_ARTIFACT_SECURITY.md) | BP03R2=`accepted` 后独立 readiness |
 | BP04 | `planned` | Control plane、reliability、recovery、capacity 与 operations | [Reliability and operations](BP04_CONTROL_PLANE_RELIABILITY_AND_OPERABILITY.md) | BP03R3=`accepted` |
 | BP05 | `planned` | Witness、freeze input 与 later evaluation | [Witness and freeze acceptance](BP05_KERNEL_WITNESS_EVALUATION_AND_FREEZE.md) | BP04=`accepted` 与单独索引的 TF00 work |
@@ -90,8 +90,12 @@ AcceptanceRecord、strict accepted-consumption 与 D4 closeout 已闭合，r19 �
 input，BP03R1=`accepted`。该 closeout 不启动 Contract、Application 或任何 maturity。BP03R2 当前只在
 三条 ProjectControl path 形成 `in_progress` readiness candidate：它把 r16 historical placeholder 协调为
 唯一 selected accepted r19-local input，提出 r20 九成员/四 ADR、唯一 semantic writers、验证矩阵和未来
-B1 allowlist。readiness self-check 已通过；当前尚未完成 candidate freeze、independent security/privacy
-`0/0/0` review 或 owner Blueprint writer dispatch；`spec/**` 保持只读，BP03R3 继续 `planned`。
+B1 allowlist。首次 exact candidate independent security/privacy review=`0 blocker / 3 major / 0 minor`：缺少
+完整 issuance inputs、handling/final authorization 有循环歧义、consent/policy authority 未闭合。当前在相同
+三路径形成 distinct successor correction，增加 existing protocol/package/noncanonical helper 与完整十路径，
+固定 predicates -> handling -> final authorization -> executor，并补齐 consent source/projection/policy/basis
+writer。corrected self-check 已通过；exact successor freeze 与 independent review 尚未闭合；`spec/**` 保持
+只读，BP03R3 继续 `planned`，r20 Blueprint writer 仍未 dispatch。
 
 ## 执行规则
 

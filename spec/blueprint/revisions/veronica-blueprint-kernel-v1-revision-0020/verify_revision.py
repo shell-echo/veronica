@@ -127,7 +127,10 @@ ACCEPTANCE_ADR_RE = re.compile(
     r"adr_decision_revision: ([A-Za-z0-9][A-Za-z0-9._:-]{0,199}) "
     r"(sha256:[0-9a-f]{64})\Z"
 )
-LIFECYCLE_FIELD_RE = re.compile(br"(?im)^(?:- )?(?:status|lifecycle_status|decision_status):")
+LIFECYCLE_FIELD_RE = re.compile(
+    br"(?im)^[ \t]*(?:(?:[-*+>]|[0-9]+[.)])[ \t]+)*"
+    br"(?:status|lifecycle_status|decision_status)[ \t]*:"
+)
 ADR_IDENTITY_FIELD_RE = re.compile(br"(?m)^- Decision Revision identity: `([^`\n]+)`\n")
 
 
@@ -635,21 +638,34 @@ def run_self_test(args: argparse.Namespace) -> None:
         )
         expect_failure(lambda: verify_candidate(candidate_args(empty_heading_root, digest)), "empty descriptive heading")
 
-        lifecycle_root = temporary_root / "lifecycle-field"
-        lifecycle_package = copy_export(source_root, lifecycle_root)
-        decisions = lifecycle_package / "DECISIONS.md"
-        decisions.write_bytes(
-            decisions.read_bytes().replace(
-                b"<!-- ADR-CANONICAL-END:ADR-BP00-001-R2 -->\n",
-                b"- Status: accepted\n<!-- ADR-CANONICAL-END:ADR-BP00-001-R2 -->\n",
-                1,
+        lifecycle_variants = (
+            b"- Status: accepted\n",
+            b"  Status: accepted\n",
+            b"* Status: accepted\n",
+            b"> Status: accepted\n",
+            b"1. Status: accepted\n",
+            b"- Status : accepted\n",
+            b"-  Status: accepted\n",
+            b"\tStatus: accepted\n",
+        )
+        for variant_index, variant in enumerate(lifecycle_variants):
+            lifecycle_root = temporary_root / f"lifecycle-field-{variant_index}"
+            lifecycle_package = copy_export(source_root, lifecycle_root)
+            decisions = lifecycle_package / "DECISIONS.md"
+            decisions.write_bytes(
+                decisions.read_bytes().replace(
+                    b"<!-- ADR-CANONICAL-END:ADR-BP00-001-R2 -->\n",
+                    variant + b"<!-- ADR-CANONICAL-END:ADR-BP00-001-R2 -->\n",
+                    1,
+                )
             )
-        )
-        fixture_digest = refresh_declared_blueprint_digest(lifecycle_root)
-        expect_failure(
-            lambda: verify_candidate(candidate_args(lifecycle_root, fixture_digest)),
-            "ADR lifecycle Status field",
-        )
+            fixture_digest = refresh_declared_blueprint_digest(lifecycle_root)
+            expect_failure(
+                lambda root=lifecycle_root, selected=fixture_digest: verify_candidate(
+                    candidate_args(root, selected)
+                ),
+                "ADR lifecycle Status field variant",
+            )
 
         identity_field_root = temporary_root / "identity-field"
         identity_field_package = copy_export(source_root, identity_field_root)

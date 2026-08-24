@@ -5,10 +5,12 @@
 `in_progress`。BP03R1/r19 已 accepted。首次 exact readiness candidate 的 independent security/privacy
 review=`0 blocker / 3 major / 0 minor`：r20 issuance inputs 不完整、handling/final authorization 存在循环
 歧义、consent/policy-basis authority 未闭合。其 distinct successor review=`0 blocker / 1 major / 1 minor`：
-handling 仍可消费裸 classification label，停止条件遗漏两个 authority/仍写九路径。当前在相同三路径内形成
-下一 distinct successor correction；corrected self-check 已通过，exact immutable candidate 与 independent
-review 尚未闭合。BP03R2 不能在 corrected review=`0 blocker / 0 major / 0 minor` 前转为 `ready`；即使转为
-`ready`，r20 Blueprint writer 仍须 owner 另行分阶段 dispatch。
+handling 仍可消费裸 classification label，停止条件遗漏两个 authority/仍写九路径。下一 distinct successor
+review=`0 blocker / 2 major / 0 minor`：classification evidence sequence 的 unique/canonical/mismatch
+fail-closed 不完整，export 仍可包装裸 classifications。当前在相同三路径内形成再下一 distinct successor
+correction；corrected self-check 已通过，exact immutable candidate 与 independent review 尚未闭合。BP03R2
+不能在 corrected review=`0 blocker / 0 major / 0 minor` 前转为 `ready`；即使转为 `ready`，r20 Blueprint
+writer 仍须 owner 另行分阶段 dispatch。
 
 ## 目标
 
@@ -112,19 +114,31 @@ AcceptanceRecord、tracked fixture/tuple、第二个 helper 或第十个 canonic
 
 - Data Classification Authority 只发行 immutable `DataClassificationDecision`。该 decision 绑定 exact
   logical data/content identity 或 immutable source cut、lineage、owner、provenance、representation、current
-  classifier policy/revision 与 class-registry revision、完整有序 evidence identity/Digest set、声明的 coverage
-  dimensions、exact ordered `DataClassRef` output set、reason、idempotency、payload Digest 与 expected-current
-  predecessor，首次 issuance 则绑定 expected-absence；outcome 恰为 `classified` 或 `unresolved`。`classified`
-  output set 必须 nonempty，`unresolved` output set 必须 empty。只有 evidence/coverage 完整、所有 output ref
-  在 bound registry 中 known/applicable 且 decision current 的 `classified` 可被消费；missing、stale、partial、
-  conflicting、unknown 或 `unresolved` 不提供 allowed classification input。相同 bytes/Digest、
-  storage key、Provider/self-reported label 或 location 不合并 scope、visibility、retention 或 classification。
+  classifier policy/revision 与 class-registry revision、完整 canonical evidence issuer/authority/identity/
+  revision/Digest sequence（每项同时绑定 subject/source/representation）、声明的 coverage dimensions、exact
+  canonical `DataClassRef` output sequence、reason、idempotency、payload Digest 与 expected-current predecessor，
+  首次 issuance 则绑定 expected-absence；outcome 恰为 `classified` 或 `unresolved`。Bound classifier
+  policy/revision 必须声明 evidence 与 output 的 deterministic total-order rule；absence/unknown order rule
+  fail closed。Evidence sequence 按 exact authority/identity 唯一，output sequence 按 exact `DataClassRef`
+  唯一；duplicate authority/identity、tuple 或 ref、noncanonical reorder、issuer/subject/source/representation/
+  identity/revision/Digest mismatch 在 decision issuance 和每次 consumption 都 fail closed。
+- `classified` output sequence 必须 nonempty，`unresolved` output sequence 必须 empty。只有 evidence/coverage
+  完整、所有 output ref 在 bound registry 中 known/applicable 且 decision current 的 `classified` 可被消费；
+  missing、stale、partial、conflicting、unknown 或 `unresolved` 不提供 allowed classification input。相同
+  bytes/Digest、storage key、Provider/self-reported label 或 location 不合并 scope、visibility、retention 或
+  classification。
 - Data Handling Authority 另行发行 `DataHandlingDecision`，后者绑定 exact actor、action、purpose、source、
-  destination/environment、覆盖每个 bound source/representation 的完整有序 exact current
-  `DataClassificationDecision` identity/revision set 及其 bound `DataClassRef` outputs、current
+  destination/environment、覆盖每个 bound source/representation 的完整 canonical exact current
+  `DataClassificationDecision` identity/revision sequence 及其 bound canonical `DataClassRef` outputs、current
   privacy/lifecycle/export predicates、适用且已接受的 content-safety predicate、requested representation、
   policy、idempotency 与 expected-current；outcome 恰为 allowed/denied/unresolved，只有 exact allowed
-  representation 可被消费。裸 class label、未覆盖 source/representation 或非 current decision 不可消费。
+  representation 可被消费。该 sequence 按 source/representation 与 decision identity/revision 唯一并遵守
+  bound policy total order；duplicate、reordered、missing coverage、decision/output mismatch、裸/cached/
+  self-reported/inferred class label 或非 current decision 在 issuance 与 consumption 都 fail closed。
+- 每个 classification-dependent privacy/lifecycle/export predicate 必须绑定覆盖其每个 source/representation 的
+  同一完整 canonical exact current `DataClassificationDecision` identity/revision sequence 与 outputs；handling
+  只消费 sequence/output 完全匹配的 current predicates。任一 predicate 使用不同 revision/order/output、遗漏
+  coverage 或只带 class label 时，predicate 与 handling 都 unresolved/deny。
 - Directed order 恰为 classification/privacy/lifecycle/export 与适用 content-safety predicates
   -> DataHandlingDecision -> BP03 final `OperationAuthorizationDecision` -> BP01/BP02/BP04 executor。handling
   不消费、发行或替代 final authorization；BP03 authorization 只能消费并收缩 exact current handling predicate。
@@ -159,8 +173,11 @@ AcceptanceRecord、tracked fixture/tuple、第二个 helper 或第十个 canonic
   历史 Context copy 或 storage visibility 推导访问权。
 - Conversation read/append/branch/share/revoke 与 Memory store/retrieve/merge/cross-session reuse/export 分别绑定
   exact actor、owner/subject、ClientApplication/Tenant/Principal lineage、scope、purpose、source cut、current
-  PrivacyPolicyRevision、PrivacyBasisDecision、consent projection when applicable、idempotency 与 expected-current。
-  Raw consent/status input 不能直接进入 access/use decision。v1 proposal 对 cross-ClientApplication/
+  PrivacyPolicyRevision、PrivacyBasisDecision、consent projection when applicable，以及使用 classification 时
+  覆盖每个 source/representation 的同一完整 canonical exact current `DataClassificationDecision`
+  identity/revision sequence 与 outputs、idempotency 与 expected-current。Raw consent/status 或 class label
+  不能直接进入 access/use decision。v1 proposal 对
+  cross-ClientApplication/
   cross-Tenant share fail closed；同 Tenant 跨 Principal 也必须有显式 current decision。
 - Consent 是可适用 policy input，不是所有处理的唯一依据，也不自动授权 operation。withdrawal/revocation 只
   收缩 future consumption，并触发 retention/deletion evaluation；它不静默改写 historical source cuts、
@@ -174,9 +191,10 @@ AcceptanceRecord、tracked fixture/tuple、第二个 helper 或第十个 canonic
   execution observation 与 deletion completion decision 是不同事实。请求、policy expiry、tombstone、对象
   不可见、单点删除或 key-destroy observation 都不单独证明 complete。
 - Decision 绑定 exact subject/data lineage、policy and hold inputs、scope/source cut、copy/projection coverage、
-  reason、authority、idempotency、expected-current 与允许保留的最小因果字段。Authoritative payload、Audit、
-  Recording、Artifact bytes、cache/index/queue、backup 与 derived copy 各自按适用 policy 处理，不能用删除
-  一层代表删除全部层。
+  使用 classification 时覆盖每个 source/representation 的同一完整 canonical exact current
+  `DataClassificationDecision` identity/revision sequence 与 outputs、reason、authority、idempotency、
+  expected-current 与允许保留的最小因果字段。Authoritative payload、Audit、Recording、Artifact bytes、
+  cache/index/queue、backup 与 derived copy 各自按适用 policy 处理，不能用删除一层代表删除全部层。
 - 不预设 identity、Decision、Revision 或 Digest 一律永久保留。保留只限维持剩余 authoritative history、
   防止 resurrection 与证明 disposition 所必需且被 exact policy 允许的最小字段；可能泄露或可关联的 Digest、
   metadata、key material 与 payload 同样需要 classification 和 retention decision。
@@ -191,10 +209,13 @@ AcceptanceRecord、tracked fixture/tuple、第二个 helper 或第十个 canonic
 - Projection/redaction plan、BP02 transformation completion、export eligibility decision、BP04 delivery
   attempt/receipt 和 external consumption 是不同事实。物质内容变换继续由 BP02 semantic transformation
   authority 完成；BP03R2 不成为第二 transformation writer。
-- Export eligibility 绑定 exact source cut、destination/recipient、purpose、fields/representation、classifications、
-  current privacy/retention/content predicates、validated output when transformed、policy revision、
-  expiry、idempotency 与 expected-current。Exporter、telemetry backend、Gateway、Adapter 或 Provider 只执行
-  经 DataHandlingDecision 与 final OperationAuthorizationDecision 进一步收缩的 exact allowed decision；export
+- Export eligibility 绑定 exact source cut、destination/recipient、purpose、fields/representation、覆盖每个
+  source/representation 的完整 canonical exact current `DataClassificationDecision` identity/revision sequence
+  及其 bound outputs、current privacy/retention/content predicates、validated output when transformed、policy
+  revision、expiry、idempotency 与 expected-current。该 sequence 必须与 downstream DataHandlingDecision 的
+  sequence/output 完全匹配；裸/cached/self-reported/inferred class label、duplicate/reordered/mismatched decision
+  或遗漏 coverage fail closed。Exporter、telemetry backend、Gateway、Adapter 或 Provider 只执行经
+  DataHandlingDecision 与 final OperationAuthorizationDecision 进一步收缩的 exact allowed decision；export
   eligibility 不消费、发行或替代 final authorization。
 - Explicit current no-export/denied 优先；missing/stale/unknown mapping、partial redaction、secret/sensitive field
   leakage、destination drift、backend schema expansion、retry under a new payload 或 policy revocation fail closed。
@@ -266,8 +287,13 @@ evidence/coverage/outcome/current contract，handling 仍可消费裸 classifica
 Consent Projection 并残留九路径表述。该 candidate 同样保持 immutable 且不得 amend/rebind。当前下一
 successor correction self-check 已通过：既有路径/格式/link/encoding/`spec/**`/r19 no-Git strict consumption
 checks 均复跑成功，classification evidence/coverage/outcome/current/initial-CAS、handling exact decision
-reference consumption 与六 authority/十路径 semantic scan 也通过。exact immutable successor candidate 与
-independent review 尚未记录，继续 `in_progress`。
+reference consumption 与六 authority/十路径 semantic scan 也通过；但 independent review=`0 blocker /
+2 major / 0 minor`：evidence sequence unique/canonical/mismatch fail-closed 不完整，export 仍绑定裸
+classifications。该 candidate 同样保持 immutable 且不得 amend/rebind。当前再下一 successor correction 的
+self-check 已通过：既有路径/格式/link/encoding/`spec/**`/r19 no-Git strict consumption checks 均复跑成功，
+canonical unique evidence/output、duplicate/reordered/issuer-or-Digest mismatch issuance/consumption fail-closed，
+以及 privacy/lifecycle/export/handling exact current decision-sequence matching semantic scan 也通过。exact
+immutable successor candidate 与 independent review 尚未记录，继续 `in_progress`。
 
 ## 未来 B1 验证义务
 
@@ -325,6 +351,9 @@ ProjectControl candidate 提交前只撤销当前三路径修改；提交后使�
 - 第二次 exact review 的一个 Major/一个 Minor 由当前 distinct successor correction 处理：固定完整
   `DataClassificationDecision` evidence/coverage/outcome/current contract，禁止 handling 消费裸 class label，并
   把停止条件统一为六 authority 与完整十路径 B1 writer set。
+- 第三次 exact review 的两个 Major 由当前 distinct successor correction 处理：固定 evidence/output 与
+  handling reference 的 canonical unique sequence 及 issuance/consumption mismatch fail-closed，并要求所有
+  classification-dependent privacy/lifecycle/export predicates 与 handling 匹配同组 exact current decisions。
 
 ## 剩余风险
 

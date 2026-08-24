@@ -56,7 +56,7 @@ authority 或长期 ProjectControl fact。
 | BP02R2 | `accepted` | Artifact、transformation lifecycle/completion 与 Skill content classification boundary | [Artifact transformation and Skill content](BP02R2_ARTIFACT_TRANSFORMATION_AND_SKILL_CONTENT_BOUNDARY.md) | r16 lifecycle 已闭合，现为 immutable historical accepted predecessor |
 | BP03 | `accepted` | Authorization、Approval/control 与 Credential boundary | [Authorization and Credential](BP03_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md) | r18 lifecycle 已闭合；r18 为 immutable historical accepted predecessor，r17 为 immutable unaccepted history |
 | BP03R1 | `accepted` | Technical usage、Budget、adjustment、settlement 与 closure/reopen boundary | [Technical usage and settlement](BP03R1_TECHNICAL_USAGE_AND_SETTLEMENT.md) | r19 corrected readiness、B1、D0、D3 reviews、D1-D2、strict accepted-consumption 与 D4 closeout 已闭合；r19 为 current selected accepted input |
-| BP03R2 | `in_progress` | Data classification、Conversation/Memory、retention/deletion 与 export governance | [Data Conversation Memory and deletion](BP03R2_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md) | exact readiness reviews 依次为 `0/3/0`、`0/1/1`；当前三路径 successor correction 已补齐 exact classification decision consumption，并统一六 authority/十路径停止条件；corrected self-check 已通过，exact successor review 尚未闭合 |
+| BP03R2 | `in_progress` | Data classification、Conversation/Memory、retention/deletion 与 export governance | [Data Conversation Memory and deletion](BP03R2_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md) | exact readiness reviews 依次为 `0/3/0`、`0/1/1`、`0/2/0`；当前三路径 successor correction 已固定 canonical unique classification evidence/output sequence 与所有 classification-dependent predicates 的 exact current decision matching；corrected self-check 已通过，exact successor review 尚未闭合 |
 | BP03R3 | `planned` | Untrusted content、multimedia、Skill safety 与 ArtifactScanDecision predicates | [Content Skill and Artifact security](BP03R3_CONTENT_SKILL_AND_ARTIFACT_SECURITY.md) | BP03R2=`accepted` 后独立 readiness |
 | BP04 | `planned` | Control plane、reliability、recovery、capacity 与 operations | [Reliability and operations](BP04_CONTROL_PLANE_RELIABILITY_AND_OPERABILITY.md) | BP03R3=`accepted` |
 | BP05 | `planned` | Witness、freeze input 与 later evaluation | [Witness and freeze acceptance](BP05_KERNEL_WITNESS_EVALUATION_AND_FREEZE.md) | BP04=`accepted` 与单独索引的 TF00 work |
@@ -96,9 +96,12 @@ B1 allowlist。首次 exact candidate independent security/privacy review=`0 blo
 固定 predicates -> handling -> final authorization -> executor，并补齐 consent source/projection/policy/basis
 writer。该 successor exact review=`0 blocker / 1 major / 1 minor`：handling 仍可消费裸 classification label，
 停止条件也遗漏两个 authority/仍写九路径。当前 distinct correction 固定完整
-`DataClassificationDecision` contract 与 current reference consumption，并统一六 authority/十路径；corrected
-self-check 已通过，exact successor review 尚未闭合。`spec/**` 保持只读，BP03R3 继续 `planned`，r20
-Blueprint writer 仍未 dispatch。
+`DataClassificationDecision` contract 与 current reference consumption，并统一六 authority/十路径；其 exact
+review=`0 blocker / 2 major / 0 minor`：evidence sequence unique/canonical/mismatch fail-closed 不完整，export
+仍可包装裸 classifications。当前 distinct correction 已固定 canonical unique evidence/output sequences，并要求
+privacy/lifecycle/export 与 handling 匹配同组 exact current classification decisions；corrected self-check 已
+通过，exact successor review 尚未闭合。`spec/**` 保持只读，BP03R3 继续 `planned`，r20 Blueprint writer
+仍未 dispatch。
 
 ## 执行规则
 

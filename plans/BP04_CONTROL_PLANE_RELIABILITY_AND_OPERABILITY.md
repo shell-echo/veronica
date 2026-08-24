@@ -2,12 +2,12 @@
 
 ## 状态
 
-`in_progress`。BP03R3/r22 已 accepted，当前只在本计划、`plans/README.md` 与 `STATUS.md` 三条
-ProjectControl paths 执行 BP04 readiness reconciliation。尚无 r23 Blueprint writer、Candidate、Digest、
-AcceptanceRecord、trusted tuple、TF00 或 acceptance。
+`ready`。BP03R3/r22 已 accepted；本计划、`plans/README.md` 与 `STATUS.md` 三条ProjectControl paths已完成
+BP04 readiness reconciliation。尚无 r23 Blueprint writer、Candidate、Digest、AcceptanceRecord、trusted
+tuple、TF00 或 acceptance。
 首次 exact readiness review=`0 blocker / 2 major / 0 minor`：RP1 未给 `InboxProcessingAttempt` 分配唯一
-writer，DK1/PC1 又可能同时发行 callback/poll 后的同一 convergence outcome。当前 successor correction
-补齐逐事实 producer/transaction matrix，并固定 PC1 facts 单向进入 DK1 outcome；尚待 exact review。
+writer，DK1/PC1 又可能同时发行 callback/poll 后的同一 convergence outcome。successor correction补齐逐事实
+producer/transaction matrix，并固定 PC1 facts 单向进入 DK1 outcome；exact independent review=`0/0/0`。
 
 ## 目标
 
@@ -170,8 +170,8 @@ evidence, DK1 consumes the exact immutable result only as protected input and re
 - `STATUS.md`
 
 `spec/**`、r22 accepted package/record/helper、BP03R3、BP05、future TF00与其他路径全部只读。readiness只提出
-r23 exact proposal，不发行Blueprint Candidate、Digest、tuple、record或acceptance。只有exact three-path
-candidate通过未参与修改者可靠性审查并转为`ready`，repository owner另行授权后，才可创建十二路径r23 writer。
+r23 exact proposal，不发行Blueprint Candidate、Digest、tuple、record或acceptance。corrected exact three-path
+candidate已通过未参与修改者可靠性审查并转为`ready`；repository owner仍须另行授权，才可创建十二路径r23 writer。
 
 ## 验证与证据
 
@@ -198,8 +198,9 @@ candidate通过未参与修改者可靠性审查并转为`ready`，repository ow
 - Observability Fixture 覆盖 WorkOrder/AgentRun、模型调用、至少一种非模型 Capability、transformation/Sandbox/resource 和 Artifact delivery 中适用路径的 trace context propagation、span/link causality、同一执行链 correlation、跨 resume/long-wait 关联、sampling、BP03 redaction 输入、export backpressure/失败隔离、分段 latency attribution 与 multidimensional usage projection；负向故障注入证明通用链路不依赖模型专有字段，且 telemetry 丢失、延迟或 backend 不可用不会改变 Authoritative State、Audit、RuntimeRecording、PlatformEvent、TechnicalUsageEntry 或阻塞权威执行。
 - reliability evidence 记录权威存储图、失败/恢复矩阵、producer/事务 ADR、容量/公平性、候选技术 Decision、测量口径、accepted cumulative identities/Digests、验证、独立可靠性审查、偏差和风险。
 - T1-T7 每项形成可由 future TF00 执行的假设、受限环境、比较方法、预期观测、失败/否决条件、停止与清理要求及候选技术 ADR；它们是可行性输入，不是 GateDefinition、实现计划、依赖锁或成熟度证据。T7 的观测范围严格限于 propagation/correlation/long wait/resume/callback/sampling/redaction/no-export/export failure/usage projection，且不得形成 OTel/Langfuse 选型。
-- exact immutable readiness candidate需要未参与修改者reliability-oriented `0 blocker / 0 major / 0 minor`
-  review；该结果只证明r23 writer可被另行请求，不是B1、acceptance、Reliability Gate、Evidence或maturity。
+- exact immutable readiness reviews依次为`0 blocker / 2 major / 0 minor`与corrected
+  `0 blocker / 0 major / 0 minor`；该结果只证明r23 writer可被另行请求，不是B1、acceptance、Reliability
+  Gate、Evidence或maturity。
 
 ## 停止条件
 
@@ -235,6 +236,9 @@ readiness candidate提交前只撤销当前三路径修改；提交后使用新�
   精确边界；没有激活Blueprint writer、改变accepted protocol、选择技术、执行TF00或提升maturity。
 - readiness把旧计划混合的append-only facts与versioned current decisions显式分离，并把九类事实writer逐项
   固定；这不把ReconciliationRecord、WorkflowHistory、receipt或Telemetry提升为authority。
+- 首次readiness review的两个Major由successor correction闭合：InboxProcessingAttempt现由Inbox Reliability
+  Authority唯一append；DK1独占dispatch disposition/outcome，PC1 observations/delivery/migration facts只按
+  明确单向seam进入DK1、BP01或BP02 consumer。corrected exact review=`0/0/0`。
 
 ## 剩余风险
 

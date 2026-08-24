@@ -3,7 +3,7 @@
 > 最后更新：2026-08-24
 
 Veronica 仍处于 Blueprint architecture design。BP00、BP00R1、BP00R2、BP00R3、BP00R4、BP01、
-BP02、BP02R1、BP02R2、BP03、BP03R1、BP03R2 与 BP03R3 均为 `accepted`；BP04 为 `in_progress`，BP05 为 `planned`。
+BP02、BP02R1、BP02R2、BP03、BP03R1、BP03R2 与 BP03R3 均为 `accepted`；BP04 为 `ready`，BP05 为 `planned`。
 BP03R3 r22 已完成 B1、D0 与 D3 independent `0/0/0` reviews、D1 package-external trusted tuple、D2
 revision-scoped AcceptanceRecord、strict accepted-consumption 与 D4 Repository closeout，是 current selected
 accepted Blueprint input。BP03R2 r21、BP03R1 r19 与 BP03 r18 已转为 immutable historical accepted predecessor。
@@ -43,7 +43,7 @@ Gate/Evidence 和 Application implementation 均未开始。
 | BP03R1 | `accepted` | r19 lifecycle 已闭合，现为 immutable historical accepted predecessor。 |
 | BP03R2 | `accepted` | r21 lifecycle 已闭合，现为 immutable historical accepted predecessor；r20 保持 immutable unaccepted。 |
 | BP03R3 | `accepted` | r22 B1/D0/D3 reviews、D1-D2、strict accepted-consumption 与 D4 closeout 已闭合；r22 为 current selected accepted input。 |
-| BP04 | `in_progress` | r23三路径readiness首次review=`0/2/0`；当前修正Inbox writer与DK1/PC1 outcome producer重叠，尚无Blueprint writer/Candidate/Digest/record/tuple/acceptance。 |
+| BP04 | `ready` | r23三路径readiness review=`0/2/0`，producer-seam correction review=`0/0/0`；尚无Blueprint writer/Candidate/Digest/record/tuple/acceptance。 |
 | BP05 | `planned` | 继续等待 BP04 accepted 与单独索引的 TF00 work。 |
 
 ## 当前 accepted upstream input
@@ -180,7 +180,7 @@ canonical source、Digest input、record input 或 trust authority。
   首次 exact review=`0 blocker / 2 major / 0 minor`：RP1未给InboxProcessingAttempt唯一writer，DK1与PC1
   又可能同时写callback/poll后的convergence outcome。当前successor correction固定Publication/Inbox/
   consuming fact owner逐事实事务边界，以及PC1 observation -> DK1 sole outcome -> BP02 completion的单向producer
-  seam；尚待exact review。
+  seam；corrected exact independent review=`0/0/0`，BP04=`ready`。
 - BP02R1 r15 exact B1 candidate 的 Blueprint Digest 是
   `sha256:d6eae2c21f1e666292bafb44741182affec123eba5224404558205551c24a38f`；新增 ADR Digests 分别是
   `ADR-BP02-003-R1=sha256:b1d34334d151bb802bd9cc77ca46a1de8027a340823efd46926ffd8eb1b4cb0d`

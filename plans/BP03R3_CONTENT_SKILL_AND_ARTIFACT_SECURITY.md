@@ -2,12 +2,13 @@
 
 ## 状态
 
-`in_progress`。BP03R2/r21 已 accepted；当前只在本计划、`plans/README.md` 与 `STATUS.md` 三条
-ProjectControl paths 执行独立 readiness reconciliation。readiness 提出 distinct r22 standalone successor、
+`ready`。BP03R2/r21 已 accepted；本计划、`plans/README.md` 与 `STATUS.md` 三条 ProjectControl paths 已完成
+独立 readiness reconciliation。readiness 提出 distinct r22 standalone successor、
 十个 canonical members、一个 noncanonical verifier 与四项新 ADR，但尚无 Blueprint writer、Candidate、
 Digest、AcceptanceRecord、trusted tuple 或 acceptance。首次 exact readiness review=`0 blocker / 1 major /
 0 minor`：四类 decision 尚缺统一的 initial expected-absence、exact predecessor CAS、unique-current 与全部
-negative/stale/conflicting/multiply-current no-grant contract；当前 successor correction 补齐该 finding，等待复审。
+negative/stale/conflicting/multiply-current no-grant contract；successor correction 已补齐该 finding，exact
+independent review=`0 blocker / 0 major / 0 minor`。当前仍无 r22 Blueprint writer或Candidate。
 
 ## 目标
 
@@ -252,10 +253,10 @@ boolean safe、latest/current alias、same-Tenant、same Digest、历史 pass �
 - `plans/README.md`
 - `STATUS.md`
 
-`spec/**`、r21 accepted package/record/helper、r20、BP03R2、BP04及其他路径全部只读。readiness candidate 未经
-未参与修改者 exact `0/0/0` adversarial security review，不得转为 `ready`、请求 r22 writer或创建本地
-Blueprint candidate commit。review 达 `0/0/0` 后仍需 repository owner 另行明确授权 exact eleven-path writer、
-必要本地 commits 与 B1 review；readiness review本身不授予这些权限。
+`spec/**`、r21 accepted package/record/helper、r20、BP03R2、BP04及其他路径全部只读。corrected readiness
+candidate independent review=`0/0/0`，因此本计划转为 `ready`。repository owner 仍须另行明确授权 exact
+eleven-path writer、必要本地 commits 与 B1 review后，才可创建 r22 Blueprint Candidate；readiness review与
+`ready`状态本身不授予这些权限。
 
 ## 验证与审查
 
@@ -286,8 +287,8 @@ Blueprint candidate commit。review 达 `0/0/0` 后仍需 repository owner 另�
   policy/content/evidence drift未闭合、duplicate/fork/reordered revision与multiply-current corruption。
 - positive controls 必须证明 opaque pass-through、declarative-only Skill 或 clean scan 在 exact current policy允许时
   可以产生对应 predicate，而仍不产生 instruction authority、lifecycle、eligibility、authorization或 maturity。
-- 需要未参与修改者 security-oriented review exact immutable ProjectControl candidate，verdict 必须为
-  `0 blocker / 0 major / 0 minor`；review不替代 Blueprint B1、acceptance、Contract Gate或 security maturity。
+- exact immutable ProjectControl candidate 的两轮未参与修改者 security-oriented verdict依次为 `0/1/0` 与
+  corrected `0/0/0`。该 review不替代 Blueprint B1、acceptance、Contract Gate或 security maturity。
 
 ## 停止条件
 

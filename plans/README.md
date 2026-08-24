@@ -5,7 +5,7 @@ ownership boundary 同时只允许一个 writer；read-only research 可以并�
 deliverable 或 authority input。
 
 BP00、BP00R1、BP00R2、BP00R3、BP00R4、BP01、BP02、BP02R1、BP02R2、BP03、BP03R1 与 BP03R2 均为
-`accepted`；BP03R3 为 `in_progress`，BP04 与 BP05 为 `planned`。r21 corrected B1、D0 与 D3 exact candidates 均通过
+`accepted`；BP03R3 为 `ready`，BP04 与 BP05 为 `planned`。r21 corrected B1、D0 与 D3 exact candidates 均通过
 independent `0/0/0`；D1 trusted tuple、D2 record、strict accepted-consumption 与 D4 closeout 已闭合，
 r21 为 current selected accepted input。r5、r6、r8、r9、r10、r13 与 r17
 standalone snapshot Candidates 均为 unaccepted immutable history。BP02R1 的 r15 standalone snapshot 已完成
@@ -56,7 +56,7 @@ authority 或长期 ProjectControl fact。
 | BP03 | `accepted` | Authorization、Approval/control 与 Credential boundary | [Authorization and Credential](BP03_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md) | r18 lifecycle 已闭合；r18 为 immutable historical accepted predecessor，r17 为 immutable unaccepted history |
 | BP03R1 | `accepted` | Technical usage、Budget、adjustment、settlement 与 closure/reopen boundary | [Technical usage and settlement](BP03R1_TECHNICAL_USAGE_AND_SETTLEMENT.md) | r19 lifecycle 已闭合，现为 immutable historical accepted predecessor |
 | BP03R2 | `accepted` | Data classification、Conversation/Memory、retention/deletion 与 export governance | [Data Conversation Memory and deletion](BP03R2_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md) | r20 B1 review=`0/2/0` 并保持 immutable unaccepted；r21 B1/D0/D3 reviews、D1-D2、strict accepted-consumption 与 D4 closeout 已闭合，r21 为 current selected accepted input |
-| BP03R3 | `in_progress` | Untrusted content、multimedia、Skill safety 与 ArtifactScanDecision predicates | [Content Skill and Artifact security](BP03R3_CONTENT_SKILL_AND_ARTIFACT_SECURITY.md) | r22 十 canonical + one helper、四 ADR readiness；首次 review=`0/1/0`，current-head successor correction待复审；无 Blueprint writer/Candidate |
+| BP03R3 | `ready` | Untrusted content、multimedia、Skill safety 与 ArtifactScanDecision predicates | [Content Skill and Artifact security](BP03R3_CONTENT_SKILL_AND_ARTIFACT_SECURITY.md) | r22 十 canonical + one helper、四 ADR readiness；首次 review=`0/1/0`，current-head successor correction review=`0/0/0`；无 Blueprint writer/Candidate |
 | BP04 | `planned` | Control plane、reliability、recovery、capacity 与 operations | [Reliability and operations](BP04_CONTROL_PLANE_RELIABILITY_AND_OPERABILITY.md) | BP03R3=`accepted` |
 | BP05 | `planned` | Witness、freeze input 与 later evaluation | [Witness and freeze acceptance](BP05_KERNEL_WITNESS_EVALUATION_AND_FREEZE.md) | BP04=`accepted` 与单独索引的 TF00 work |
 
@@ -130,11 +130,12 @@ placeholder 协调为 current selected accepted r21-local input，提出 r22 sta
 members 加一个 noncanonical verifier、三十七项 effective ADR、empty replacements，以及 Content Safety、
 Content Interpretation Safety、Skill Safety、Artifact Scan 四个不可互相替代的 semantic writers。proposal
 固定 exact subject/action/purpose/representation/policy/evidence/currentness、predicates -> DataHandling -> final
-authorization 的反循环顺序及 adversarial security matrix。BP03R3=`in_progress` 只表示 readiness 写入已开始；
+authorization 的反循环顺序及 adversarial security matrix。此前 `in_progress` 只表示 readiness 写入已开始；
 首次 exact review=`0/1/0`：四类 decision 缺少统一 initial expected-absence、exact predecessor CAS、single
-current head与 negative/stale/conflicting/multiply-current no-grant。当前 successor correction 已补齐 immutable
-own identity/revision/payload Digest、atomic CAS、unique-current positive consumption与损坏head fail-closed，等待
-复审。尚无 Blueprint writer、Candidate、Digest、record、tuple 或 acceptance，BP04 继续 `planned`。
+current head与 negative/stale/conflicting/multiply-current no-grant。successor correction 已补齐 immutable
+own identity/revision/payload Digest、atomic CAS、unique-current positive consumption与损坏head fail-closed，
+exact independent review=`0/0/0`，BP03R3=`ready`。尚无 Blueprint writer、Candidate、Digest、record、tuple 或
+acceptance，BP04 继续 `planned`。
 
 ## 执行规则
 

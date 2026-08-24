@@ -5,7 +5,8 @@ ownership boundary 同时只允许一个 writer；read-only research 可以并�
 deliverable 或 authority input。
 
 BP00、BP00R1、BP00R2、BP00R3、BP00R4、BP01、BP02、BP02R1、BP02R2、BP03 与 BP03R1 均为 `accepted`；
-BP03R2-BP03R3、BP04 与 BP05 为 `planned`。r19 corrected readiness、B1、D0 与 D3 exact candidates 均通过
+BP03R2 为 `in_progress` readiness candidate；BP03R3、BP04 与 BP05 为 `planned`。r19 corrected readiness、
+B1、D0 与 D3 exact candidates 均通过
 independent `0/0/0`；D1 trusted tuple、D2 record、strict accepted-consumption 与 D4 closeout 已闭合，
 r19 为 current selected accepted input。r5、r6、r8、r9、r10、r13 与 r17
 standalone snapshot Candidates 均为 unaccepted immutable history。BP02R1 的 r15 standalone snapshot 已完成
@@ -55,7 +56,7 @@ authority 或长期 ProjectControl fact。
 | BP02R2 | `accepted` | Artifact、transformation lifecycle/completion 与 Skill content classification boundary | [Artifact transformation and Skill content](BP02R2_ARTIFACT_TRANSFORMATION_AND_SKILL_CONTENT_BOUNDARY.md) | r16 lifecycle 已闭合，现为 immutable historical accepted predecessor |
 | BP03 | `accepted` | Authorization、Approval/control 与 Credential boundary | [Authorization and Credential](BP03_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md) | r18 lifecycle 已闭合；r18 为 immutable historical accepted predecessor，r17 为 immutable unaccepted history |
 | BP03R1 | `accepted` | Technical usage、Budget、adjustment、settlement 与 closure/reopen boundary | [Technical usage and settlement](BP03R1_TECHNICAL_USAGE_AND_SETTLEMENT.md) | r19 corrected readiness、B1、D0、D3 reviews、D1-D2、strict accepted-consumption 与 D4 closeout 已闭合；r19 为 current selected accepted input |
-| BP03R2 | `planned` | Data classification、Conversation/Memory、retention/deletion 与 export governance | [Data Conversation Memory and deletion](BP03R2_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md) | accepted r19 已可供 readiness 使用；tracked plan 中 r16 references 仅为 historical placeholder，须独立协调后才可 dispatch，当前无 writer |
+| BP03R2 | `in_progress` | Data classification、Conversation/Memory、retention/deletion 与 export governance | [Data Conversation Memory and deletion](BP03R2_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md) | 三路径 readiness candidate 已协调到 accepted r19 并提出 r20 九成员/四 ADR boundary；self-check 已通过，exact immutable candidate、independent security/privacy review 与 Blueprint writer dispatch 尚未闭合 |
 | BP03R3 | `planned` | Untrusted content、multimedia、Skill safety 与 ArtifactScanDecision predicates | [Content Skill and Artifact security](BP03R3_CONTENT_SKILL_AND_ARTIFACT_SECURITY.md) | BP03R2=`accepted` 后独立 readiness |
 | BP04 | `planned` | Control plane、reliability、recovery、capacity 与 operations | [Reliability and operations](BP04_CONTROL_PLANE_RELIABILITY_AND_OPERABILITY.md) | BP03R3=`accepted` |
 | BP05 | `planned` | Witness、freeze input 与 later evaluation | [Witness and freeze acceptance](BP05_KERNEL_WITNESS_EVALUATION_AND_FREEZE.md) | BP04=`accepted` 与单独索引的 TF00 work |
@@ -86,9 +87,11 @@ ProjectControl path 完成 readiness；首次 review 的 late-original Major 已
 BP03R1 已转为 `ready`；repository owner 随后授权 exact r19 writer、本地 candidate commits 与 independent
 review。r19 exact B1、D0 与 D3 candidates 均通过 `0/0/0`；D1 trusted tuple、D2 sole noncanonical
 AcceptanceRecord、strict accepted-consumption 与 D4 closeout 已闭合，r19 现为 current selected accepted
-input，BP03R1=`accepted`。该 closeout 不启动 Contract、Application 或任何 maturity。BP03R2 仍为
-`planned` 且无 writer；其 tracked plan 中的 r16 references 是 historical placeholder，必须在独立 readiness
-中协调到 accepted r19 后才能请求 dispatch。
+input，BP03R1=`accepted`。该 closeout 不启动 Contract、Application 或任何 maturity。BP03R2 当前只在
+三条 ProjectControl path 形成 `in_progress` readiness candidate：它把 r16 historical placeholder 协调为
+唯一 selected accepted r19-local input，提出 r20 九成员/四 ADR、唯一 semantic writers、验证矩阵和未来
+B1 allowlist。readiness self-check 已通过；当前尚未完成 candidate freeze、independent security/privacy
+`0/0/0` review 或 owner Blueprint writer dispatch；`spec/**` 保持只读，BP03R3 继续 `planned`。
 
 ## 执行规则
 

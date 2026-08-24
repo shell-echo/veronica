@@ -2,13 +2,17 @@
 
 ## 状态
 
-`ready`。BP03R2/r21 已 accepted；本计划、`plans/README.md` 与 `STATUS.md` 三条 ProjectControl paths 已完成
+`in_progress`。BP03R2/r21 已 accepted；本计划、`plans/README.md` 与 `STATUS.md` 三条 ProjectControl paths 已完成
 独立 readiness reconciliation。readiness 提出 distinct r22 standalone successor、
 十个 canonical members、一个 noncanonical verifier 与四项新 ADR，但尚无 Blueprint writer、Candidate、
 Digest、AcceptanceRecord、trusted tuple 或 acceptance。首次 exact readiness review=`0 blocker / 1 major /
 0 minor`：四类 decision 尚缺统一的 initial expected-absence、exact predecessor CAS、unique-current 与全部
 negative/stale/conflicting/multiply-current no-grant contract；successor correction 已补齐该 finding，exact
-independent review=`0 blocker / 0 major / 0 minor`。当前仍无 r22 Blueprint writer或Candidate。
+independent review=`0 blocker / 0 major / 0 minor`。exact r22 B1 Candidate 已按十一条路径物化；Candidate
+integrity、no-Git self-test、继承载荷比较与独立 B1 review=`0 blocker / 0 major / 0 minor` 均通过。当前只执行
+三路径 D0 acceptance envelope；尚无 trusted tuple、AcceptanceRecord 或 acceptance。
+repository owner 已授权自主安排本模块后继计划直至完成，并允许必要本地 ProjectControl/candidate commits
+与未参与修改者对 exact candidate Commit 执行独立 `0/0/0` 审查；该授权不包含 push 或任何外部发布。
 
 ## 目标
 
@@ -247,20 +251,20 @@ boolean safe、latest/current alias、same-Tenant、same Digest、历史 pass �
 
 ## 所有权边界
 
-当前 readiness writable paths 恰为：
+当前 D0 acceptance-envelope writable paths 恰为：
 
 - `plans/BP03R3_CONTENT_SKILL_AND_ARTIFACT_SECURITY.md`
 - `plans/README.md`
 - `STATUS.md`
 
-`spec/**`、r21 accepted package/record/helper、r20、BP03R2、BP04及其他路径全部只读。corrected readiness
-candidate independent review=`0/0/0`，因此本计划转为 `ready`。repository owner 仍须另行明确授权 exact
-eleven-path writer、必要本地 commits 与 B1 review后，才可创建 r22 Blueprint Candidate；readiness review与
-`ready`状态本身不授予这些权限。
+`spec/**`（包括已冻结的 r22 Candidate 与 helper）、r21 accepted package/record/helper、r20、BP03R2、BP04及
+其他路径全部只读。D0 只记录 B1 结果并冻结 D1-D4 的顺序与边界，不发行 trusted tuple、不创建
+AcceptanceRecord、不声明 acceptance；未参与修改者必须审查 exact immutable D0 candidate，未达 `0/0/0`
+不得进入 D1。
 
 ## 验证与审查
 
-- 当前 ProjectControl candidate：branch/HEAD/三棵树、exact three-path allowlist、`git diff --check`、
+- 当前 D0 ProjectControl candidate：branch/HEAD/三棵树、exact three-path allowlist、`git diff --check`、
   `git show --check`（仅在获准提交后）、本地 Markdown links、UTF-8/LF/final-LF、无新增依赖/外部副作用与
   `spec/**` 零 diff。
 - 对 r21 complete external tuple 执行 current tree 与无 `.git` export 的 strict accepted-consumption；错误
@@ -287,8 +291,32 @@ eleven-path writer、必要本地 commits 与 B1 review后，才可创建 r22 Bl
   policy/content/evidence drift未闭合、duplicate/fork/reordered revision与multiply-current corruption。
 - positive controls 必须证明 opaque pass-through、declarative-only Skill 或 clean scan 在 exact current policy允许时
   可以产生对应 predicate，而仍不产生 instruction authority、lifecycle、eligibility、authorization或 maturity。
-- exact immutable ProjectControl candidate 的两轮未参与修改者 security-oriented verdict依次为 `0/1/0` 与
-  corrected `0/0/0`。该 review不替代 Blueprint B1、acceptance、Contract Gate或 security maturity。
+- exact immutable readiness candidates 的两轮未参与修改者 security-oriented verdict依次为 `0/1/0` 与
+  corrected `0/0/0`；exact r22 B1 Candidate 的独立 verdict=`0/0/0`。当前 D0 candidate 还需独立
+  `0/0/0`；这些 Repository review 都不替代 acceptance、Contract Gate或 security maturity。
+
+## D0 acceptance envelope
+
+- D0 writable paths 恰为本计划、`plans/README.md` 与 `STATUS.md`；只记录 B1 结果，并冻结下述 D1 tuple、
+  D2 sole noncanonical record、D3 exact review/strict consumption 与 D4 closeout 顺序。
+- D1 才能在可见任务上下文发行 package-external trusted tuple：revision=
+  `veronica-blueprint-kernel-v1-revision-0022`、Blueprint Digest=
+  `sha256:c39b130005333e6d4894a62d649556ddf92a279881843ba6d3dfcd1dc91d28b7`、authority=
+  `veronica-repository-owner`，以及届时新生成的 record identity/Digest。D0 不预造后两项；D1 只发行完整
+  tuple，不写 tracked 文件。
+- D2 唯一 writable path 将是
+  `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0022/ACCEPTANCE_RECORD`；record 必须保持
+  noncanonical，声明 `decision=accepted`，并精确绑定 D1 tuple 的 authority、record identity/Digest、r22
+  revision/Blueprint Digest 与 `DECISIONS.md` 的完整有序三十七项 effective ADR identity/Digest。D2 不得
+  修改十个 canonical members、helper 或任何 ProjectControl 文件。
+- D2 后必须由未参与修改者对 exact immutable commit 做 D3 `0/0/0`。D3 必须使用 D1 完整 tuple对当前树与
+  无 Git filesystem export 执行 r22 strict accepted-consumption，并证明错误 authority、record identity、
+  record Digest、Blueprint Digest、ADR binding、record bytes 或 canonical bytes 全部 fail closed；r21
+  accepted bytes/lifecycle 与 r22 B1 canonical/helper bytes 也必须无漂移。D3 不修改任何文件。
+- D4 writable paths 恰为本计划、`plans/README.md` 与 `STATUS.md`。只有 D3 `0/0/0` 与上述严格消费全部
+  通过后，D4 才能将 BP03R3 设为 `accepted`、r22 设为 current selected accepted input、r21 转为 immutable
+  historical accepted predecessor，并保持 BP04=`planned`。D4 不启动 Contract、Application、Gate/Evidence
+  或 maturity。
 
 ## 停止条件
 

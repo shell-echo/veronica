@@ -510,7 +510,7 @@ def verify_candidate(args: argparse.Namespace) -> tuple[Metadata, tuple[Adr, ...
         fail("candidate: AcceptanceRecord is outside the B1 writer set")
     readme_relative = f"{CANONICAL_PACKAGE_PATH}/README.md"
     readme = checked_bytes(exact_path(root, readme_relative, "README", False), "README")
-    if LIFECYCLE_FIELD_RE.search(readme.decode("utf-8")):
+    if LIFECYCLE_FIELD_RE.search(governance_shadow(readme.decode("utf-8"))):
         fail("README: lifecycle status fields are forbidden")
     metadata = parse_metadata(readme)
     if args.expected_revision_id != metadata.revision_id:
@@ -522,7 +522,7 @@ def verify_candidate(args: argparse.Namespace) -> tuple[Metadata, tuple[Adr, ...
     decisions: bytes | None = None
     for member in metadata.members:
         data = checked_bytes(exact_path(root, member, member, False), member)
-        if LIFECYCLE_FIELD_RE.search(data.decode("utf-8")):
+        if LIFECYCLE_FIELD_RE.search(governance_shadow(data.decode("utf-8"))):
             fail(f"{member}: lifecycle status fields are forbidden")
         if member == readme_relative:
             data = canonical_readme(data, metadata)
@@ -727,6 +727,22 @@ def run_self_test(args: argparse.Namespace) -> None:
                 ),
                 "ADR lifecycle Status field variant",
             )
+
+        hidden_format_characters = ("\u200b", "\ufeff", "\u200c", "\u200d", "\u2060")
+        for member_name in ("README.md", "06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md"):
+            for variant_index, character in enumerate(hidden_format_characters):
+                member_root = temporary_root / f"member-lifecycle-{member_name[:2]}-{variant_index}"
+                member_package = copy_export(source_root, member_root)
+                member = member_package / member_name
+                attack = f"Sta{character}tus: accepted\n".encode("utf-8")
+                member.write_bytes(member.read_bytes().replace(b"\n", b"\n" + attack, 1))
+                fixture_digest = refresh_declared_blueprint_digest(member_root)
+                expect_failure(
+                    lambda root=member_root, selected=fixture_digest: verify_candidate(
+                        candidate_args(root, selected)
+                    ),
+                    "canonical member hidden lifecycle field",
+                )
 
         identity_field_root = temporary_root / "identity-field"
         identity_field_package = copy_export(source_root, identity_field_root)

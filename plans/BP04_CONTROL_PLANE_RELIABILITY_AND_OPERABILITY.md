@@ -2,14 +2,18 @@
 
 ## 状态
 
-`ready`。BP03R3/r22 已 accepted；r23 B1 Candidate 已发行，Blueprint Digest 为
+`in_progress`。BP03R3/r22 已 accepted；r23 B1 Candidate 已发行，Blueprint Digest 为
 `sha256:5e6895fec2178209a0faeef8b80e66cebb122414f3003b10b9a3b7c7662f3d9c`，exact independent B1
 review=`0 blocker / 1 major / 0 minor`。r23 因 canonical crash-window wording 与其 ADR 相反而保持
 immutable unaccepted；不得修改、amend、repair、rebind、accept 或进入 lifecycle。当前仅允许本计划、
 `plans/README.md` 与 `STATUS.md` 三条 ProjectControl paths 冻结 distinct r24 successor；尚无 r24
 Blueprint writer、Candidate、Digest、AcceptanceRecord、trusted tuple、TF00 或 acceptance。
-distinct r24三路径ProjectControl successor exact independent review=`0 blocker / 0 major / 0 minor`；
-repository owner已授权下述十二路径r24 writer、必要本地candidate commits与exact B1 independent review。
+distinct r24三路径ProjectControl successor exact independent review=`0 blocker / 0 major / 0 minor`。
+r24 B1 Candidate已发行，Blueprint Digest为
+`sha256:b42b15fbba5f3e8a8e61406b98ebe845b055bd46ad692d480d6093c9ac4e7607`；CandidateIntegrity、
+current/no-Git self-test、四十六项ADR payload comparison与exact B1 independent review=`0 blocker / 0 major /
+0 minor`均已通过。r24仍是Candidate；尚无AcceptanceRecord、trusted tuple或acceptance，D0-D4 lifecycle
+未授权且不得开始。
 首次 exact readiness review=`0 blocker / 2 major / 0 minor`：RP1 未给 `InboxProcessingAttempt` 分配唯一
 writer，DK1/PC1 又可能同时发行 callback/poll 后的同一 convergence outcome。successor correction补齐逐事实
 producer/transaction matrix，并固定 PC1 facts 单向进入 DK1 outcome；exact independent review=`0/0/0`。
@@ -184,10 +188,9 @@ evidence, DK1 consumes the exact immutable result only as protected input and re
 - `plans/README.md`
 - `STATUS.md`
 
-`spec/**`、r22 accepted package/record/helper、immutable unaccepted r23 package/helper、BP03R3、BP05、future
-TF00与其他路径全部只读。当前 ProjectControl successor只提出r24 exact proposal，不发行Blueprint Candidate、
-Digest、tuple、record或acceptance。repository owner已授权在该三路径candidate通过未参与修改者可靠性审查后，
-创建上述十二路径r24 writer、必要本地candidate commits与exact B1 independent review；未授权push。
+`spec/**`、r22 accepted package/record/helper、immutable unaccepted r23 package/helper、exact r24 Candidate/helper、
+BP03R3、BP05、future TF00与其他路径全部只读。B1已闭合；当前三路径只同步Candidate Digest与review结果，
+不创建tuple、record或acceptance。repository owner尚未授权r24 D0-D4 lifecycle；未授权push。
 
 ## 验证与证据
 
@@ -219,7 +222,7 @@ Digest、tuple、record或acceptance。repository owner已授权在该三路径c
 - T1-T7 每项形成可由 future TF00 执行的假设、受限环境、比较方法、预期观测、失败/否决条件、停止与清理要求及候选技术 ADR；它们是可行性输入，不是 GateDefinition、实现计划、依赖锁或成熟度证据。T7 的观测范围严格限于 propagation/correlation/long wait/resume/callback/sampling/redaction/no-export/export failure/usage projection，且不得形成 OTel/Langfuse 选型。
 - historical readiness reviews依次为`0 blocker / 2 major / 0 minor`与corrected
   `0 blocker / 0 major / 0 minor`；r23 exact B1 review=`0 blocker / 1 major / 0 minor`。当前r24三路径
-  successor exact independent review=`0 blocker / 0 major / 0 minor`，因此可派发B1；所有Repository review都不是acceptance、Reliability
+  successor与r24 exact B1 independent review均=`0 blocker / 0 major / 0 minor`；所有Repository review都不是acceptance、Reliability
   Gate、Evidence或maturity。
 
 ## 停止条件

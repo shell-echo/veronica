@@ -3,7 +3,7 @@
 > 最后更新：2026-08-24
 
 Veronica 仍处于 Blueprint architecture design。BP00、BP00R1、BP00R2、BP00R3、BP00R4、BP01、
-BP02、BP02R1、BP02R2、BP03 与 BP03R1 均为 `accepted`；BP03R2 为 `ready`，
+BP02、BP02R1、BP02R2、BP03 与 BP03R1 均为 `accepted`；BP03R2 为 `in_progress`，
 BP03R3、BP04 与 BP05 为 `planned`。BP03R1 r19 已完成 corrected readiness、B1、D0 与 D3 independent
 `0/0/0` reviews、D1
 package-external trusted tuple、D2 revision-scoped AcceptanceRecord、strict accepted-consumption 与 D4
@@ -42,7 +42,7 @@ Gate/Evidence 和 Application implementation 均未开始。
 | BP02R2 | `accepted` | r16 lifecycle 已闭合，现为 immutable historical accepted predecessor。 |
 | BP03 | `accepted` | r18 B1、D1-D4、strict accepted-consumption 与 required independent reviews 已闭合；现为 immutable historical accepted predecessor，r17 保持 immutable unaccepted history。 |
 | BP03R1 | `accepted` | r19 corrected readiness、B1、D0、D3 reviews、D1-D2、strict accepted-consumption 与 D4 closeout 已闭合；r19 为 current selected accepted Blueprint input。 |
-| BP03R2 | `ready` | exact readiness reviews 依次为 `0/3/0`、`0/1/1`、`0/2/0`、`0/0/0`；corrected self-check 与 independent review 已闭合。r20 B1 writer 仍须 owner 另行 dispatch。 |
+| BP03R2 | `in_progress` | readiness 最终 review=`0/0/0`；r20 九成员加唯一 helper 的 B1 Candidate 已冻结，integrity/no-Git self-test 通过，当前等待完整 exact security/privacy review。没有 AcceptanceRecord、trusted tuple 或 acceptance。 |
 | BP03R3 | `planned` | 等待 BP03R2 accepted 后独立 readiness；当前无 writer。 |
 | BP04-BP05 | `planned` | BP04 等待 BP03R3 accepted；BP05 继续等待 BP04 accepted 与单独索引的 TF00 work。 |
 
@@ -113,8 +113,13 @@ canonical source、Digest input、record input 或 trust authority。
   unique/canonical/mismatch fail-closed 不完整，以及 export 仍可包装裸 classifications。当前三路径 distinct
   correction 已固定 canonical unique evidence/output sequences，并要求 privacy/lifecycle/export 与 handling
   匹配同组 exact current classification decisions；corrected self-check 与 exact independent review=`0 blocker /
-  0 major / 0 minor` 已闭合，BP03R2=`ready`。该结果只关闭 Repository readiness，当前没有 r20 Blueprint
-  writer，`spec/**` 保持只读，r20 也未发行或 accepted。
+  0 major / 0 minor` 已闭合，BP03R2 曾转为 `ready`。随后 exact r20 九成员加唯一 noncanonical helper 的
+  B1 Candidate 已按完整十路径 proposal 物化，helper 完成 successive fail-closed hardening；九个 canonical
+  bytes 与 Blueprint Digest `sha256:49ea7bb0317982f5b4b93eb7fe65e93a81c45dc57626335dd9662509e241a29a`
+  保持稳定，candidate integrity、三十三项 ADR binding 与 no-Git adversarial self-test 已通过。repository
+  owner 现授权冻结该 exact Candidate、三路径 ProjectControl reconciliation、必要本地 commit 与未参与修改者
+  B1 review；`spec/**` 当前恢复只读。BP03R2=`in_progress`；r20 没有 AcceptanceRecord、trusted tuple 或
+  acceptance，未达 exact review `0/0/0` 不进入 D0，BP03R3 继续 `planned`。
 - BP02R1 r15 exact B1 candidate 的 Blueprint Digest 是
   `sha256:d6eae2c21f1e666292bafb44741182affec123eba5224404558205551c24a38f`；新增 ADR Digests 分别是
   `ADR-BP02-003-R1=sha256:b1d34334d151bb802bd9cc77ca46a1de8027a340823efd46926ffd8eb1b4cb0d`

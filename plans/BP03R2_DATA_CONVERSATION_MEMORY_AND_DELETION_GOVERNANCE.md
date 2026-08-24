@@ -2,14 +2,17 @@
 
 ## 状态
 
-`ready`。BP03R1/r19 已 accepted。首次 exact readiness candidate 的 independent security/privacy
+`in_progress`。BP03R1/r19 已 accepted。首次 exact readiness candidate 的 independent security/privacy
 review=`0 blocker / 3 major / 0 minor`：r20 issuance inputs 不完整、handling/final authorization 存在循环
 歧义、consent/policy-basis authority 未闭合。其 distinct successor review=`0 blocker / 1 major / 1 minor`：
 handling 仍可消费裸 classification label，停止条件遗漏两个 authority/仍写九路径。下一 distinct successor
 review=`0 blocker / 2 major / 0 minor`：classification evidence sequence 的 unique/canonical/mismatch
 fail-closed 不完整，export 仍可包装裸 classifications。最终 distinct successor corrected self-check 已通过，
 exact independent review=`0 blocker / 0 major / 0 minor`，readiness input、ownership 与 validation 已完整。
-该 `ready` 只允许 owner 考虑另行分阶段 dispatch；r20 Blueprint writer 仍未授权，r20 未发行或 accepted。
+repository owner 现已授权把已物化的 exact r20 九成员加唯一 noncanonical helper 作为 B1 Candidate 冻结审查，
+并授权本次三路径 ProjectControl reconciliation、必要本地 commit 与未参与修改者 exact B1 review。r20
+Candidate integrity 与 no-Git adversarial self-test 已通过；当前没有 AcceptanceRecord、trusted tuple 或
+acceptance，未达到 `0/0/0` 前不得进入 D0。
 
 ## 目标
 
@@ -245,16 +248,17 @@ AcceptanceRecord、tracked fixture/tuple、第二个 helper 或第十个 canonic
 
 ## 所有权边界
 
-当前 readiness ProjectControl writable paths 恰为：
+当前 ProjectControl reconciliation writable paths 恰为：
 
 - `plans/BP03R2_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md`
 - `plans/README.md`
 - `STATUS.md`
 
-`spec/**`、r19 canonical members/AcceptanceRecord、BP03R1、BP03R3、BP04 计划和其他路径均受保护。Exact
-readiness candidate 已经未参与修改者达到 `0/0/0`，但当前仍没有 Blueprint writer。只有 owner 另行授权且
-input/path 未漂移后，未来 B1 writer 才可写入 Exact r20 proposal 列出的九个 canonical paths 和一个
-noncanonical helper path；B1、review、lifecycle 与 closeout 必须继续分阶段授权。
+Exact r20 B1 Candidate 的九个 canonical members 与唯一 noncanonical `verify_revision.py` helper 已冻结，
+`spec/**` 全部恢复只读；r19 canonical members/AcceptanceRecord、BP03R1、BP03R3、BP04 计划和其他路径同样
+受保护。当前没有 canonical 或 helper writer，只有上述三路径 ProjectControl writer；本次 reconciliation
+完成后也关闭。独立 reviewer 必须审查完整 exact Candidate，B1、D0-D4 lifecycle 与 closeout 继续分阶段，
+不得把当前 Candidate 或 helper 验证提升为 acceptance。
 
 ## 验证与审查
 
@@ -270,9 +274,9 @@ noncanonical helper path；B1、review、lifecycle 与 closeout 必须继续分�
   race、source-cut drift、consent withdrawal、policy-basis conflict、retention/hold race、partial deletion、shared-key
   crypto erasure、backup restore、projection resurrection、secret/metadata leakage、no-export bypass、destination
   drift 和 unknown class/profile mapping。
-- exact immutable ProjectControl candidate 需要未参与修改者 security/privacy-oriented `0 blocker / 0 major /
-  0 minor` review；该结果只证明 dispatch input 是否完整，不是 Blueprint acceptance、privacy compliance、
-  Contract Gate、security maturity 或 writer authorization。
+- 包含冻结 r20 十路径与当前三路径 reconciliation 的完整 exact B1 Candidate 需要未参与修改者
+  security/privacy-oriented `0 blocker / 0 major / 0 minor` review；该结果只证明 B1 Candidate 是否可进入
+  后续 lifecycle，不是 Blueprint acceptance、privacy compliance、Contract Gate 或 security maturity。
 
 首次 candidate self-check 通过，但 independent review=`0 blocker / 3 major / 0 minor`：proposal 缺少
 metadata/canonicalization/package/helper exact inputs，handling 与 final authorization 有循环歧义，consent/
@@ -301,7 +305,14 @@ links、UTF-8/LF/final-LF、`spec/**` 零 diff、r19 no-Git strict accepted-cons
 fail-closed 均复跑成功；三文件一致记录完整 review sequence、BP03R2=`ready`、r20 未发行/accepted 且无
 Blueprint writer。该 sync 只记录已有 exact verdict 与 Repository state，不改变 reviewed r20 proposal。
 
-## 未来 B1 验证义务
+随后 exact r20 B1 Candidate 已按 proposal 的完整十路径物化：九个 canonical members、三十三项有序
+effective ADR、empty replacements 与唯一 noncanonical helper 均存在，Blueprint Digest 为
+`sha256:49ea7bb0317982f5b4b93eb7fe65e93a81c45dc57626335dd9662509e241a29a`。helper 的 successive fail-closed
+hardening 只修改 noncanonical verifier，不改变九个 canonical bytes 或 Blueprint Digest；当前 candidate
+integrity、33 ADR bindings 与 transient no-Git adversarial self-test 均通过，且没有 AcceptanceRecord。该结果
+只使 BP03R2=`in_progress` 并允许 exact B1 review，不是 accepted consumption 或 lifecycle authority。
+
+## B1 Candidate 验证与剩余义务
 
 - r20 只能包含九个 canonical members 与一个 exact noncanonical `verify_revision.py` helper；不得创建
   AcceptanceRecord、tracked fixture/tuple、第二 helper、symlink、nonregular member 或 package 外依赖；
@@ -311,8 +322,9 @@ Blueprint writer。该 sync 只记录已有 exact verdict 与 Repository state�
   构造 transient fixtures，错误 protocol/path/tuple/bytes 必须非零 fail closed。
 - `00`-`05` 除 r20-local identity/member-count normalization 外与 r19 对应 semantic bytes 一致；r19 二十九项
   effective ADR payload bytes/Digests 按本地声明保持一致，四项新 ADR 在其后有序追加且 replacement 为空。
-- positive/negative fixtures 必须覆盖本计划 verification matrix；B1 exact candidate 需再次由未参与修改者
-  security/privacy review=`0/0/0`，随后才可能进入独立 D0-D4 lifecycle。
+- positive/negative fixtures 已覆盖本计划 verification matrix；B1 exact candidate 仍需由未参与修改者
+  security/privacy review=`0/0/0`。任何 finding 均停止 D0；只有 clean exact verdict 才可能进入独立
+  D0-D4 lifecycle。
 
 ## 停止条件
 

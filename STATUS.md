@@ -3,7 +3,7 @@
 > 最后更新：2026-08-24
 
 Veronica 仍处于 Blueprint architecture design。BP00、BP00R1、BP00R2、BP00R3、BP00R4、BP01、
-BP02、BP02R1、BP02R2、BP03、BP03R1、BP03R2 与 BP03R3 均为 `accepted`；BP04 与 BP05 为 `planned`。
+BP02、BP02R1、BP02R2、BP03、BP03R1、BP03R2 与 BP03R3 均为 `accepted`；BP04 为 `in_progress`，BP05 为 `planned`。
 BP03R3 r22 已完成 B1、D0 与 D3 independent `0/0/0` reviews、D1 package-external trusted tuple、D2
 revision-scoped AcceptanceRecord、strict accepted-consumption 与 D4 Repository closeout，是 current selected
 accepted Blueprint input。BP03R2 r21、BP03R1 r19 与 BP03 r18 已转为 immutable historical accepted predecessor。
@@ -43,7 +43,8 @@ Gate/Evidence 和 Application implementation 均未开始。
 | BP03R1 | `accepted` | r19 lifecycle 已闭合，现为 immutable historical accepted predecessor。 |
 | BP03R2 | `accepted` | r21 lifecycle 已闭合，现为 immutable historical accepted predecessor；r20 保持 immutable unaccepted。 |
 | BP03R3 | `accepted` | r22 B1/D0/D3 reviews、D1-D2、strict accepted-consumption 与 D4 closeout 已闭合；r22 为 current selected accepted input。 |
-| BP04-BP05 | `planned` | BP04 readiness 尚未启动；BP05 继续等待 BP04 accepted 与单独索引的 TF00 work。 |
+| BP04 | `in_progress` | 当前仅执行三路径 r23 readiness reconciliation；提案为十一 canonical + one helper、九 ADR，尚无 Blueprint writer/Candidate/Digest/record/tuple/acceptance。 |
+| BP05 | `planned` | 继续等待 BP04 accepted 与单独索引的 TF00 work。 |
 
 ## 当前 accepted upstream input
 
@@ -167,7 +168,15 @@ canonical source、Digest input、record input 或 trust authority。
   `3887c575-bd27-4894-93eb-b828d42749d6`，record Digest 为
   `sha256:d3181769fdb802247f3490b1c3f4a5eadae1299b65fd421cb1c19d75dd2a0a18`。D4 只更新三份
   ProjectControl：BP03R3=`accepted`，r22 为 current selected accepted input，r21 为 immutable historical
-  accepted predecessor。未授权 push 或外部发布；BP04 继续 `planned`，没有 reliability writer。
+  accepted predecessor。未授权 push 或外部发布；该 D4 当时保持 BP04=`planned`，没有 reliability writer。
+- BP04 当前只在本计划、计划索引与本状态文件三路径执行 readiness reconciliation。它只消费 current accepted
+  r22-local semantics，提出 distinct r23 standalone successor：十一 canonical members、一个noncanonical
+  verifier、r22三十七项inherited payload与九项新R1 ADR，形成四十六项effective set和empty replacements。
+  proposal分离append-only attempt/receipt/event/observation与versioned current-head decisions，固定Publication
+  Reliability、Accounting Application、Dispatch Reliability、Resource Lifecycle、Provider Convergence、Capacity、
+  Platform Event/Operability、Observability Policy与Reliability Profile九类writer，并保持upstream semantic
+  authority、TF00 non-authority和technology non-selection。BP04=`in_progress`仅表示readiness写入已开始；当前
+  无Blueprint writer、Candidate、Digest、record、tuple、acceptance、TF00、Contract、Application或maturity。
 - BP02R1 r15 exact B1 candidate 的 Blueprint Digest 是
   `sha256:d6eae2c21f1e666292bafb44741182affec123eba5224404558205551c24a38f`；新增 ADR Digests 分别是
   `ADR-BP02-003-R1=sha256:b1d34334d151bb802bd9cc77ca46a1de8027a340823efd46926ffd8eb1b4cb0d`

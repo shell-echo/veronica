@@ -2,7 +2,9 @@
 
 ## 状态
 
-`planned`。等待 BP03R3 `accepted` 及其 accepted 累计 BlueprintRevision/适用 ADR identities 与 canonical Digests。
+`in_progress`。BP03R3/r22 已 accepted，当前只在本计划、`plans/README.md` 与 `STATUS.md` 三条
+ProjectControl paths 执行 BP04 readiness reconciliation。尚无 r23 Blueprint writer、Candidate、Digest、
+AcceptanceRecord、trusted tuple、TF00 或 acceptance。
 
 ## 目标
 
@@ -11,10 +13,88 @@
 ## 适用权威输入
 
 - 根 `AGENTS.md`、`STATUS.md`、[计划索引](README.md) 与本计划。
-- accepted BP00-BP03R3 累计 BlueprintRevision及适用 ADR；消费 BP00 权威/一致性矩阵、BP01 状态/Checkpoint、
+- 当前唯一 selected accepted Blueprint input 是
+  `veronica-blueprint-kernel-v1-revision-0022`，Blueprint Digest 为
+  `sha256:c39b130005333e6d4894a62d649556ddf92a279881843ba6d3dfcd1dc91d28b7`；acceptance authority 是
+  `veronica-repository-owner`，record identity 是 `3887c575-bd27-4894-93eb-b828d42749d6`，record Digest 是
+  `sha256:d3181769fdb802247f3490b1c3f4a5eadae1299b65fd421cb1c19d75dd2a0a18`。任何 dispatch 前必须重新通过
+  filesystem-only strict accepted-consumption；r21 与其他历史 package 都不是 r23 input。
+- r22-local accepted BP00-BP03R3 累计语义；消费 BP00 权威/一致性矩阵、BP01 状态/Checkpoint、
   BP02 Lease/resource lifecycle、BP03 authorization/Credential、BP03R1 usage/adjustment、BP03R2
   data/redaction/no-export 与 BP03R3 content-security predicates。
 - BP04 是派发知识、Provider 状态迁移、资源收敛、容量和运维可靠性 owner，不重复定义上游事实生命周期。
+
+## Readiness gap matrix
+
+| Gap | r22-local accepted foundation | Exact fact writer | Directed consumers | r23 disposition |
+|---|---|---|---|---|
+| RP1 state publication 与 incoming application | BP00/BP01 固定 authoritative fact、Outbox intent、Inbox claim 与 non-authority boundary，但未固定 append-only attempt/receipt、Digest conflict、crash window 和 current source-watermark收敛 | source fact owner原子写 state+intent；BP04 Publication Reliability Authority只写 publish attempt/receipt；consuming context只写 Inbox receipt与自己的authoritative successor | PlatformEvent append、projection、external delivery、reconciliation | `ADR-BP04-001-R1` |
+| AA1 accepted accounting decision application | BP03R1 固定 semantic decision、Entry/watermark与 allowed/denied/unresolved；尚缺唯一 A-path executor、原子 apply、幂等与 unknown application reconciliation | BP04 Accounting Application Executor | authoritative ledger、BP03R1 closure/finalization consumer | `ADR-BP04-002-R1` |
+| DK1 dispatch knowledge 与 unknown side effect | BP00/BP01 固定 Invocation/Attempt分离、possibly-dispatched no-blind-retry；BP02固定semantic completion；尚缺 disposition/outcome transition与唯一 reconciliation successor | BP04 Dispatch Reliability Authority | BP01 execution/recovery、BP02 completion owner、BP03R1 usage closure | `ADR-BP04-003-R1` |
+| LR1 Lease/resource/time/fencing | r22固定 Provider binding、runtime/resource与authorization seams，但未固定expected-absence/current、generation、FencingToken、clock uncertainty和cleanup convergence | BP04 Resource Lifecycle Authority | Worker/Runtime/Sandbox/Provider executors、capacity、recovery | `ADR-BP04-004-R1` |
+| PC1 callback/poll/delivery/migration | BP02固定operation completion、Artifact eligibility与Provider binding；BP01固定resume/recovery input；尚缺callback/poll ordering、physical delivery、migration result与late/revoked convergence | BP04 Provider Convergence Authority | BP01 recovery、BP02 semantic completion/eligibility owners、client delivery projections | `ADR-BP04-005-R1` |
+| CA1 capacity admission/reservation | BP03R1固定Budget non-substitution，BP03固定authorization non-substitution；尚缺multi-bucket atomic reserve、attach/release/expire/revoke和fairness/backpressure | BP04 Capacity Authority | dispatch admission、scheduler、resource lifecycle | `ADR-BP04-006-R1` |
+| EO1 event/upgrade/recovery/operability | BP00固定PlatformEvent append-only/non-current，BP01固定checkpoint/recovery facts；尚缺sequence/cursor/gap/replay、backup/upgrade/config rotation与single-region failure-domain profile | BP04 Platform Event and Operability Authority；source fact owner仍是event payload source | clients、projections、operations、BP05 | `ADR-BP04-007-R1` |
+| OT1 observability 与 telemetry non-authority | r22固定Telemetry无domain writer、BP03 redaction/no-export与usage projection单向性；尚缺跨resume/callback correlation、sampling、export isolation与latency attribution | BP04 Observability Policy Authority只写policy/profile；各producer只写自己的observation stream | operations、future TF00 T7、BP05 | `ADR-BP04-008-R1` |
+| RH1 ReliabilityProfile 与 technology hypotheses | Roadmap要求RTO/RPO/availability口径、T1-T7和候选技术ADR，但尚缺profile identity/applicability/currentness、veto/unknown和feasibility non-authority contract | BP04 Reliability Profile Authority | future TF00、BP05；Application只在后继锁定依赖 | `ADR-BP04-009-R1` |
+
+这些 writer 不能合并成一个“ControlPlane state” writer。上游 semantic fact owner保留状态/完成/授权/资格/
+usage decision authority；BP04只拥有列明的可靠应用、attempt/receipt、dispatch knowledge、resource lifecycle、
+capacity、transport convergence、event delivery与operability facts。Cache、WorkflowHistory、Provider私有状态、
+ReconciliationRecord、Telemetry或receipt都不能因帮助恢复而取得上游authority。
+
+## r23 standalone successor proposal
+
+未来 B1 Candidate identity 恰为 `veronica-blueprint-kernel-v1-revision-0023`。它使用 accepted r22 protocol：
+
+- metadata=`veronica-blueprint-standalone-successor-metadata-v1`；
+- canonicalization=`veronica-blueprint-standalone-successor-c14n-v2`；
+- ADR canonicalization=`veronica-adr-c14n-v2`；
+- AcceptanceRecord=`veronica-blueprint-acceptance-v1`；
+- canonical package path=
+  `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0023`。
+
+十一 canonical members 的顺序恰为：
+
+1. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0023/00_ARCHITECTURE_BASELINE.md`
+2. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0023/01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md`
+3. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0023/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md`
+4. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0023/03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md`
+5. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0023/04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md`
+6. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0023/05_TECHNICAL_USAGE_BUDGET_AND_SETTLEMENT.md`
+7. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0023/06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md`
+8. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0023/07_UNTRUSTED_CONTENT_SKILL_AND_ARTIFACT_SECURITY.md`
+9. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0023/08_CONTROL_PLANE_RELIABILITY_AND_OPERABILITY.md`
+10. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0023/DECISIONS.md`
+11. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0023/README.md`
+
+唯一 future noncanonical helper 是同 package 下的 `verify_revision.py`。完整 future B1 writer set 因此恰为
+十二条路径；不得创建第二helper、tracked fixture/tuple、symlink、nonregular member或AcceptanceRecord。
+`00`-`07` 只做 r22 semantic bytes 的 r23 identity 与 eleven-member self-description normalization；`08` 是
+唯一新增规范member。`DECISIONS.md` inherited comparison恰为r22三十七项effective identities/Digests与
+byte-identical payload；effective sequence依次追加上述九项R1，形成四十六项，replacement为空。r23不读取
+r22/history作为base、dependency、canonical source、Digest、verifier、record或trusted-tuple input。
+
+## Fact identity, append, and current-head disciplines
+
+- `InvocationAttempt`、publish/Inbox attempt/receipt、PlatformEvent、Telemetry observation、immutable ledger
+  Entry与protected callback/poll observation是append-only facts。每项绑定opaque identity、subject/source、
+  payload Digest、authority、causal/idempotency identity与exact upstream revision references；same-idempotency
+  same-payload是同一fact，different-payload是conflict。首次append使用完整fact key的expected-absence与
+  authority-owned atomic unique claim；竞争append至多一个成功。它们没有可变“current row”，也不被后写覆盖。
+- DispatchDisposition/Outcome、Lease/Lifecycle、Capacity Admission/Reservation Lifecycle、migration/recovery、
+  delivery convergence、ReliabilityProfile/Status等versioned decisions使用immutable revision + single current
+  head。initial issuance绑定完整decision key的expected-absence并atomic CAS；successor绑定exact predecessor
+  identity/revision/Digest并expected-current CAS。stale/fork/duplicate/reordered/competing successor fail closed。
+- observation、timeout、wall clock、process exit、callback、receipt、ReconciliationRecord或Telemetry不能直接
+  改变current head。它们只能成为唯一semantic writer发行新immutable successor的受保护输入。multiply-current
+  或损坏head停止消费与后继发行，保留冲突证据并进入独立incident/recovery，不隐式选winner。
+- negative、failed、unknown、possibly-dispatched、expired、revoked、stale、conflicting或not-provably-current
+  不提供grant。旧positive在policy/input/resource/authorization/eligibility drift已知后立即不再applicable；
+  cache、same bytes、historical success或`latest` alias不能恢复。
+- Directed order是 accepted upstream decision -> BP04 reliable application/admission/attempt -> protected
+  observation -> BP04 convergence successor -> upstream semantic consumer。BP04 outcome不能反向发行BP01
+  execution、BP02 completion/eligibility、BP03 authorization/security或BP03R1 accounting decision。
 
 ## Scope
 
@@ -22,7 +102,7 @@
 - 定义 ExecutionStatusRevision 调度投影、TechnicalUsageEntry ledger、TransactionalOutboxEntry、OutboxPublishAttempt/Receipt、InboxProcessingAttempt、IdempotentInboxReceipt、PlatformEvent 与 BlobObjectRef 的逻辑存储角色。
 - 作为可靠性 owner 定义幂等键、WorkerLease/Heartbeat/Lifecycle、ProviderLease heartbeat、FencingToken、CAS、DispatchDisposition、CapabilityInvocationOutcome、PlatformTechnicalOperationOutcome、ReconciliationRecord、ProviderStateMigration Profile/Request/Decision/Result 和孤儿资源回收。
 - 定义分布式时间语义：时间观测/决定 authority、审计 wall-clock timestamp 与本地 monotonic elapsed-time 的用途、跨节点时钟不可直接建立全局顺序、skew/uncertainty bound、Deadline/expiry/renew 竞态、迟到 Heartbeat、进程暂停和时钟跳变。Lease/Reservation 的 timeout 或 wall-clock expiry 只能成为权威 LifecycleDecision 的输入，不能单独续租、到期、释放或阻止旧写入；stale writer 必须由 generation、expected-current CAS 与 FencingToken 拒绝。
-- InvocationAttempt、OutboxPublishAttempt、PlatformTechnicalOperationOccurrence 分别具有 `not_dispatched`、`confirmed_dispatched`、`possibly_dispatched` 的追加式派发知识；Capability/Platform Outcome 覆盖 pending/succeeded/failed/cancelled/unknown。未决副作用只经 ReconciliationRecord 支撑唯一后继，不无条件重放。
+- InvocationAttempt、OutboxPublishAttempt、PlatformTechnicalOperationOccurrence 分别具有 `not_dispatched`、`confirmed_dispatched`、`possibly_dispatched` 的追加式派发知识；BP04 normalized transport/convergence Outcome 覆盖 pending/succeeded/failed/cancelled/unknown，但不替代 BP01 execution 或 BP02 operation semantic completion。未决副作用只经 ReconciliationRecord 支撑唯一后继，不无条件重放。
 - 为 BP02 选定的 callback、poll 与 reconciliation completion semantics 定义可靠性、幂等与持久化顺序：覆盖 callback authentication/correlation 的可靠记录、重复/迟到 callback、cancel 后结果、Binding revoke 后结果、callback 在 local pending 持久化前到达、poll 重叠/丢失、unknown/possibly_dispatched，以及唯一权威后继如何收敛。迟到结果不得恢复已撤销资格或覆盖终态。
 - BP04 拥有 progress/partial/final 的可靠 delivery、callback/poll/reconciliation 收敛，以及 large Artifact delivery、Backpressure、分块/续传、流控、取消和资源清理的运维可靠性；它只消费 BP02 的 operation completion 与 partial/final capability semantics，不反向决定内容语义、Capability 分类或 transformation lifecycle。任何 delivery projection、callback、poll 或 Artifact transfer receipt 都不得成为 operation completion 或 Artifact 状态的第二权威。
 - Provider migration 锁定源/目标 Binding、状态格式、转换 Digest、授权、验证、回滚与 unknown 对账。只有唯一最新、已对账且 `succeeded` 的 Result 携带目标 ProviderCheckpointRef/状态 Digest；failed/unknown 不携带可恢复目标状态。
@@ -62,13 +142,27 @@
 
 ## 所有权边界
 
-- 状态与记录：本计划、`plans/README.md`、`STATUS.md`。
-- Blueprint：`spec/blueprint/05_CONTROL_PLANE_RELIABILITY_AND_OPERABILITY.md`、`spec/blueprint/README.md`、`spec/blueprint/DECISIONS.md`。
-- T1-T7 假设、比较标准、失败/否决条件和候选技术 ADR 只写入上述 Blueprint 路径；future TF00 执行资产与报告属于未来另行索引计划，本切片不创建或修改。
-- 其他路径只读；不创建 `START_HERE.md`。
+当前 readiness writable paths 恰为：
+
+- `plans/BP04_CONTROL_PLANE_RELIABILITY_AND_OPERABILITY.md`
+- `plans/README.md`
+- `STATUS.md`
+
+`spec/**`、r22 accepted package/record/helper、BP03R3、BP05、future TF00与其他路径全部只读。readiness只提出
+r23 exact proposal，不发行Blueprint Candidate、Digest、tuple、record或acceptance。只有exact three-path
+candidate通过未参与修改者可靠性审查并转为`ready`，repository owner另行授权后，才可创建十二路径r23 writer。
 
 ## 验证与证据
 
+- 当前 readiness candidate：branch/HEAD/三棵树、exact three-path allowlist、`git diff --check`、本地
+  Markdown links、UTF-8/LF/final-LF、无新增依赖/外部副作用与`spec/**`零diff。
+- 对r22 complete external tuple执行current tree与无`.git` export的strict accepted-consumption；错误
+  authority、record identity/Digest、Blueprint Digest、ADR binding、record/canonical bytes必须fail closed。
+- proposal结构核对：r23 identity、existing protocol、eleven-member order、one helper、37 inherited/46
+  effective ADR、empty replacements、twelve exact paths、无AcceptanceRecord/trusted tuple与no-Git self-contained。
+- identity discipline核对append-only与current-head不可混用：immutable append/idempotency conflict、initial
+  expected-absence、exact predecessor identity/revision/Digest、expected-current CAS、single-current、negative/
+  unknown/stale/fork/multiply-current no-grant与damaged-state no-winner均完整。
 - 三类派发主体的 Disposition/Outcome 组合矩阵明确非法/终态/可重试/唯一对账后继，并覆盖响应丢失、重复事件、进程重启和旧 FencingToken。
 - Callback/Poll/Reconciliation Fixture 覆盖 authentication/correlation、重复/迟到、cancel/revoke 后结果、pending 持久化前到达、poll 重叠/丢失、unknown/possibly_dispatched 和唯一权威后继；任何结果都不能恢复资格或覆盖终态。
 - Delivery Fixture 覆盖 progress/partial/final 的断连、重复、乱序、迟到、取消与恢复，以及 large Artifact 的分块、续传、Backpressure、容量耗尽、流控、清理和 delivery receipt 漂移；所有路径只收敛 BP02 operation/Artifact authority，不创建第二完成或 Artifact 状态。
@@ -80,6 +174,8 @@
 - Observability Fixture 覆盖 WorkOrder/AgentRun、模型调用、至少一种非模型 Capability、transformation/Sandbox/resource 和 Artifact delivery 中适用路径的 trace context propagation、span/link causality、同一执行链 correlation、跨 resume/long-wait 关联、sampling、BP03 redaction 输入、export backpressure/失败隔离、分段 latency attribution 与 multidimensional usage projection；负向故障注入证明通用链路不依赖模型专有字段，且 telemetry 丢失、延迟或 backend 不可用不会改变 Authoritative State、Audit、RuntimeRecording、PlatformEvent、TechnicalUsageEntry 或阻塞权威执行。
 - reliability evidence 记录权威存储图、失败/恢复矩阵、producer/事务 ADR、容量/公平性、候选技术 Decision、测量口径、accepted cumulative identities/Digests、验证、独立可靠性审查、偏差和风险。
 - T1-T7 每项形成可由 future TF00 执行的假设、受限环境、比较方法、预期观测、失败/否决条件、停止与清理要求及候选技术 ADR；它们是可行性输入，不是 GateDefinition、实现计划、依赖锁或成熟度证据。T7 的观测范围严格限于 propagation/correlation/long wait/resume/callback/sampling/redaction/no-export/export failure/usage projection，且不得形成 OTel/Langfuse 选型。
+- exact immutable readiness candidate需要未参与修改者reliability-oriented `0 blocker / 0 major / 0 minor`
+  review；该结果只证明r23 writer可被另行请求，不是B1、acceptance、Reliability Gate、Evidence或maturity。
 
 ## 停止条件
 
@@ -97,18 +193,24 @@
 - 分布式时间需要承担全局事实顺序，wall-clock/timeout/Heartbeat Observation 可直接改变 Lease/Reservation 资格或阻止旧写入，clock skew/jump、进程暂停或 expiry/renew 竞态无法由 LifecycleDecision、generation/CAS/Fencing 收敛。
 - ReliabilityProfile 必须混入模型/任务质量或场景成本，候选目标不可测量，或必须创建实现/超出所有权边界。
 - T1-T7 任一缺少可执行比较标准、失败/否决条件或受限清理边界，T7 超出 vendor-neutral feasibility 范围或被用于选择 OTel/Langfuse、形成 Gate/Evidence/成熟度，候选技术 ADR 必须靠未运行实现事实成立，或 BP04 必须直接执行 TF00/锁定版本才能 accepted。
+- r23必须读取r22/history才能验证，37 inherited payload不能byte-identical保留，existing protocol必须改变，
+  或eleven canonical + one helper完整writer set、九ADR proposal、Scope/Non-goals/验证实质变化。
+- readiness必须修改当前三路径外文件、选择技术、创建TF00/Contract/Application/Gate/Evidence或声称可靠性成熟。
 
 ## Rollback
 
-提交前可撤销本切片修改。提交后使用新的显式 Commit；若已被后继消费，先索引独立回滚/修订切片，不删除失败证据或重写历史。
+readiness candidate提交前只撤销当前三路径修改；提交后使用新的显式Commit。未来r23若已发行或被消费，
+必须索引distinct rollback/successor；r22/r23或任何historical identity均不得修改、amend、repair或rebind。
 
 ## 偏差
 
 - BP03 readiness 将原 security/data 单体上游拆为 BP03、BP03R1、BP03R2 与 BP03R3；本计划只同步等待
   BP03R3 accepted 的 dependency，以及 authorization、usage、data/redaction 和 content-security 的
   directed-consumer seam。
-- 本次 ProjectControl 同步没有激活或扩大 BP04 writer，没有改变 BP04 Scope、可靠性 authority、TF00
-  boundary、候选技术状态或 maturity；adjustment Decision semantic producer 继续属于未来 accepted BP03R1。
+- readiness把旧top-level三路径Blueprint writer改为r23 standalone successor的eleven canonical + one helper
+  精确边界；没有激活Blueprint writer、改变accepted protocol、选择技术、执行TF00或提升maturity。
+- readiness把旧计划混合的append-only facts与versioned current decisions显式分离，并把九类事实writer逐项
+  固定；这不把ReconciliationRecord、WorkflowHistory、receipt或Telemetry提升为authority。
 
 ## 剩余风险
 

@@ -484,7 +484,7 @@ def verify_candidate(args: argparse.Namespace) -> tuple[Metadata, tuple[Adr, ...
         fail("root: expected directory")
     package = exact_path(root, CANONICAL_PACKAGE_PATH, "canonical package", True)
     acceptance_path = package / "ACCEPTANCE_RECORD"
-    if acceptance_path.exists() or acceptance_path.is_symlink():
+    if not args.require_accepted and (acceptance_path.exists() or acceptance_path.is_symlink()):
         fail("candidate: AcceptanceRecord is outside the B1 writer set")
     readme_relative = f"{CANONICAL_PACKAGE_PATH}/README.md"
     readme = checked_bytes(exact_path(root, readme_relative, "README", False), "README")
@@ -572,7 +572,7 @@ def refresh_declared_blueprint_digest(root: Path) -> str:
 
 def run_self_test(args: argparse.Namespace) -> None:
     source_root = Path(args.root).resolve(strict=True)
-    metadata, _, digest = verify_candidate(args)
+    metadata, adrs, digest = verify_candidate(args)
     if digest != metadata.declared_digest:
         fail("self-test: selected package Digest drifted")
     with tempfile.TemporaryDirectory(prefix="veronica-r20-") as temporary:
@@ -799,6 +799,59 @@ def run_self_test(args: argparse.Namespace) -> None:
             lambda: verify_candidate(candidate_args(acceptance_root, digest)),
             "tracked AcceptanceRecord in B1 candidate",
         )
+
+        accepted_root = temporary_root / "accepted-consumption"
+        accepted_package = copy_export(source_root, accepted_root)
+        record_lines = [
+            "acceptance_record_version: veronica-blueprint-acceptance-v1\n",
+            "acceptance_record_id: transient-r20-record\n",
+            "decision: accepted\n",
+            "authority_id: transient-r20-authority\n",
+            f"blueprint_revision_id: {REVISION_ID}\n",
+            f"blueprint_digest: {digest}\n",
+        ]
+        record_lines.extend(
+            f"adr_decision_revision: {adr.identity} {adr.digest}\n" for adr in adrs
+        )
+        record_lines.append("declared_record_digest: sha256:" + "0" * 64 + "\n")
+        record = "".join(record_lines).encode("ascii")
+        declaration = b"declared_record_digest: sha256:" + b"0" * 64 + b"\n"
+        canonical = record.replace(
+            declaration, b"declared_record_digest: SELF_REFERENCE_EXCLUDED\n", 1
+        )
+        stream = (
+            ACCEPTANCE_CANONICALIZATION.encode("ascii")
+            + b"\0"
+            + str(len(canonical)).encode("ascii")
+            + b"\0"
+            + canonical
+        )
+        record_digest = "sha256:" + hashlib.sha256(stream).hexdigest()
+        record = record.replace(
+            declaration,
+            f"declared_record_digest: {record_digest}\n".encode("ascii"),
+            1,
+        )
+        (accepted_package / "ACCEPTANCE_RECORD").write_bytes(record)
+        accepted_args = argparse.Namespace(
+            **{
+                **vars(candidate_args(accepted_root, digest)),
+                "require_accepted": True,
+                "trusted_authority_id": "transient-r20-authority",
+                "trusted_record_id": "transient-r20-record",
+                "trusted_record_digest": record_digest,
+            }
+        )
+        verify_candidate(accepted_args)
+        authority, record_id, verified_record_digest = parse_record(
+            record, REVISION_ID, digest, adrs
+        )
+        if (authority, record_id, verified_record_digest) != (
+            "transient-r20-authority",
+            "transient-r20-record",
+            record_digest,
+        ):
+            fail("self-test: accepted-consumption binding did not round-trip")
 
         relocated_root = temporary_root / "relocated"
         relocated_package = copy_export(source_root, relocated_root)

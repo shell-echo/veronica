@@ -3,7 +3,7 @@
 > 最后更新：2026-08-25
 
 Veronica 仍处于 Blueprint architecture design。BP00、BP00R1、BP00R2、BP00R3、BP00R4、BP01、
-BP02、BP02R1、BP02R2、BP03、BP03R1、BP03R2 与 BP03R3 均为 `accepted`；BP04 为 `in_progress`，BP05 为 `planned`。
+BP02、BP02R1、BP02R2、BP03、BP03R1、BP03R2 与 BP03R3 均为 `accepted`；BP04 为 `ready`，BP05 为 `planned`。
 BP03R3 r22 已完成 B1、D0 与 D3 independent `0/0/0` reviews、D1 package-external trusted tuple、D2
 revision-scoped AcceptanceRecord、strict accepted-consumption 与 D4 Repository closeout，是 current selected
 accepted Blueprint input。BP03R2 r21、BP03R1 r19 与 BP03 r18 已转为 immutable historical accepted predecessor。
@@ -43,7 +43,7 @@ Gate/Evidence 和 Application implementation 均未开始。
 | BP03R1 | `accepted` | r19 lifecycle 已闭合，现为 immutable historical accepted predecessor。 |
 | BP03R2 | `accepted` | r21 lifecycle 已闭合，现为 immutable historical accepted predecessor；r20 保持 immutable unaccepted。 |
 | BP03R3 | `accepted` | r22 B1/D0/D3 reviews、D1-D2、strict accepted-consumption 与 D4 closeout 已闭合；r22 为 current selected accepted input。 |
-| BP04 | `in_progress` | r23 B1 review=`0/1/0`且保持immutable unaccepted；当前仅三路径冻结distinct r24 successor，尚无r24 Candidate/Digest/record/tuple/acceptance。 |
+| BP04 | `ready` | r23 B1 review=`0/1/0`且保持immutable unaccepted；r24三路径successor review=`0/0/0`，尚无r24 Candidate/Digest/record/tuple/acceptance。 |
 | BP05 | `planned` | 继续等待 BP04 accepted 与单独索引的 TF00 work。 |
 
 ## 当前 accepted upstream input
@@ -188,7 +188,8 @@ canonical source、Digest input、record input 或 trust authority。
   one helper、46 inherited/effective ADR、empty replacements、全部ADR payload byte-identical；唯一规范修正是
   `crash-before-consumer-commit`可只留下attempt并允许重试，而`commit-before-crash/response-loss`必须从
   final receipt收敛且禁止重复side effect，另做r24 identity/package self-description normalization。
-  BP04=`in_progress`只表示该ProjectControl successor已开始；当前无r24 Candidate/Digest/record/tuple/
+  r24三路径ProjectControl successor exact independent review=`0/0/0`，BP04=`ready`；owner已授权exact r24
+  writer、必要本地candidate commits与B1 review。当前无r24 Candidate/Digest/record/tuple/
   acceptance、TF00、Contract、Application、Gate/Evidence、technology selection或maturity。
 - BP02R1 r15 exact B1 candidate 的 Blueprint Digest 是
   `sha256:d6eae2c21f1e666292bafb44741182affec123eba5224404558205551c24a38f`；新增 ADR Digests 分别是

@@ -2,12 +2,14 @@
 
 ## 状态
 
-`in_progress`。BP03R3/r22 已 accepted；r23 B1 Candidate 已发行，Blueprint Digest 为
+`ready`。BP03R3/r22 已 accepted；r23 B1 Candidate 已发行，Blueprint Digest 为
 `sha256:5e6895fec2178209a0faeef8b80e66cebb122414f3003b10b9a3b7c7662f3d9c`，exact independent B1
 review=`0 blocker / 1 major / 0 minor`。r23 因 canonical crash-window wording 与其 ADR 相反而保持
 immutable unaccepted；不得修改、amend、repair、rebind、accept 或进入 lifecycle。当前仅允许本计划、
 `plans/README.md` 与 `STATUS.md` 三条 ProjectControl paths 冻结 distinct r24 successor；尚无 r24
 Blueprint writer、Candidate、Digest、AcceptanceRecord、trusted tuple、TF00 或 acceptance。
+distinct r24三路径ProjectControl successor exact independent review=`0 blocker / 0 major / 0 minor`；
+repository owner已授权下述十二路径r24 writer、必要本地candidate commits与exact B1 independent review。
 首次 exact readiness review=`0 blocker / 2 major / 0 minor`：RP1 未给 `InboxProcessingAttempt` 分配唯一
 writer，DK1/PC1 又可能同时发行 callback/poll 后的同一 convergence outcome。successor correction补齐逐事实
 producer/transaction matrix，并固定 PC1 facts 单向进入 DK1 outcome；exact independent review=`0/0/0`。
@@ -217,7 +219,7 @@ Digest、tuple、record或acceptance。repository owner已授权在该三路径c
 - T1-T7 每项形成可由 future TF00 执行的假设、受限环境、比较方法、预期观测、失败/否决条件、停止与清理要求及候选技术 ADR；它们是可行性输入，不是 GateDefinition、实现计划、依赖锁或成熟度证据。T7 的观测范围严格限于 propagation/correlation/long wait/resume/callback/sampling/redaction/no-export/export failure/usage projection，且不得形成 OTel/Langfuse 选型。
 - historical readiness reviews依次为`0 blocker / 2 major / 0 minor`与corrected
   `0 blocker / 0 major / 0 minor`；r23 exact B1 review=`0 blocker / 1 major / 0 minor`。当前r24三路径
-  successor必须取得independent `0/0/0`后才可派发B1；所有Repository review都不是acceptance、Reliability
+  successor exact independent review=`0 blocker / 0 major / 0 minor`，因此可派发B1；所有Repository review都不是acceptance、Reliability
   Gate、Evidence或maturity。
 
 ## 停止条件

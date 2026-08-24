@@ -2,12 +2,21 @@
 
 ## 状态
 
-`ready`。BP03R3/r22 已 accepted；本计划、`plans/README.md` 与 `STATUS.md` 三条ProjectControl paths已完成
-BP04 readiness reconciliation。尚无 r23 Blueprint writer、Candidate、Digest、AcceptanceRecord、trusted
-tuple、TF00 或 acceptance。
+`in_progress`。BP03R3/r22 已 accepted；r23 B1 Candidate 已发行，Blueprint Digest 为
+`sha256:5e6895fec2178209a0faeef8b80e66cebb122414f3003b10b9a3b7c7662f3d9c`，exact independent B1
+review=`0 blocker / 1 major / 0 minor`。r23 因 canonical crash-window wording 与其 ADR 相反而保持
+immutable unaccepted；不得修改、amend、repair、rebind、accept 或进入 lifecycle。当前仅允许本计划、
+`plans/README.md` 与 `STATUS.md` 三条 ProjectControl paths 冻结 distinct r24 successor；尚无 r24
+Blueprint writer、Candidate、Digest、AcceptanceRecord、trusted tuple、TF00 或 acceptance。
 首次 exact readiness review=`0 blocker / 2 major / 0 minor`：RP1 未给 `InboxProcessingAttempt` 分配唯一
 writer，DK1/PC1 又可能同时发行 callback/poll 后的同一 convergence outcome。successor correction补齐逐事实
 producer/transaction matrix，并固定 PC1 facts 单向进入 DK1 outcome；exact independent review=`0/0/0`。
+
+r23 的唯一 B1 Major 位于 `08_CONTROL_PLANE_RELIABILITY_AND_OPERABILITY.md`：其正文和故障义务把
+`commit-before crash` 写成可能没有 final receipt/successor并允许重试，而同一 Candidate 的
+`ADR-BP04-001-R1` 正确规定只有 `crash-before-consumer-commit` 才可能只留下 attempt；commit 后的 crash/
+response loss 必须从 final receipt 收敛并禁止重复 side effect。r24 只允许闭合这一个规范矛盾及 standalone
+identity/package self-description normalization，不改变其他 BP04 语义、九项 ADR payload、Scope 或 Non-goals。
 
 ## 目标
 
@@ -21,7 +30,7 @@ producer/transaction matrix，并固定 PC1 facts 单向进入 DK1 outcome；exa
   `sha256:c39b130005333e6d4894a62d649556ddf92a279881843ba6d3dfcd1dc91d28b7`；acceptance authority 是
   `veronica-repository-owner`，record identity 是 `3887c575-bd27-4894-93eb-b828d42749d6`，record Digest 是
   `sha256:d3181769fdb802247f3490b1c3f4a5eadae1299b65fd421cb1c19d75dd2a0a18`。任何 dispatch 前必须重新通过
-  filesystem-only strict accepted-consumption；r21 与其他历史 package 都不是 r23 input。
+  filesystem-only strict accepted-consumption；r21、r23 与其他历史 package 都不是 r24 authority input。
 - r22-local accepted BP00-BP03R3 累计语义；消费 BP00 权威/一致性矩阵、BP01 状态/Checkpoint、
   BP02 Lease/resource lifecycle、BP03 authorization/Credential、BP03R1 usage/adjustment、BP03R2
   data/redaction/no-export 与 BP03R3 content-security predicates。
@@ -29,7 +38,7 @@ producer/transaction matrix，并固定 PC1 facts 单向进入 DK1 outcome；exa
 
 ## Readiness gap matrix
 
-| Gap | r22-local accepted foundation | Exact fact writer | Directed consumers | r23 disposition |
+| Gap | r22-local accepted foundation | Exact fact writer | Directed consumers | r24 disposition |
 |---|---|---|---|---|
 | RP1 state publication 与 incoming application | BP00/BP01 固定 authoritative fact、Outbox intent、Inbox claim 与 non-authority boundary，但未固定 append-only attempt/receipt、Digest conflict、crash window 和 current source-watermark收敛 | source fact owner原子写 state+`TransactionalOutboxEntry`；BP04 Publication Reliability Authority只写 publish attempt/receipt；BP04 Inbox Reliability Authority只写 `InboxProcessingAttempt`；consuming fact owner原子写 final `IdempotentInboxReceipt`、自己的authoritative successor/source watermark与其new Outbox | PlatformEvent append、projection、external delivery、reconciliation | `ADR-BP04-001-R1` |
 | AA1 accepted accounting decision application | BP03R1 固定 semantic decision、Entry/watermark与 allowed/denied/unresolved；尚缺唯一 A-path executor、原子 apply、幂等与 unknown application reconciliation | BP04 Accounting Application Executor | authoritative ledger、BP03R1 closure/finalization consumer | `ADR-BP04-002-R1` |
@@ -46,37 +55,41 @@ usage decision authority；BP04只拥有列明的可靠应用、attempt/receipt�
 capacity、transport convergence、event delivery与operability facts。Cache、WorkflowHistory、Provider私有状态、
 ReconciliationRecord、Telemetry或receipt都不能因帮助恢复而取得上游authority。
 
-## r23 standalone successor proposal
+## r24 standalone successor proposal
 
-未来 B1 Candidate identity 恰为 `veronica-blueprint-kernel-v1-revision-0023`。它使用 accepted r22 protocol：
+未来 B1 Candidate identity 恰为 `veronica-blueprint-kernel-v1-revision-0024`。它使用 accepted r22 protocol：
 
 - metadata=`veronica-blueprint-standalone-successor-metadata-v1`；
 - canonicalization=`veronica-blueprint-standalone-successor-c14n-v2`；
 - ADR canonicalization=`veronica-adr-c14n-v2`；
 - AcceptanceRecord=`veronica-blueprint-acceptance-v1`；
 - canonical package path=
-  `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0023`。
+  `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0024`。
 
 十一 canonical members 的顺序恰为：
 
-1. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0023/00_ARCHITECTURE_BASELINE.md`
-2. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0023/01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md`
-3. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0023/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md`
-4. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0023/03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md`
-5. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0023/04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md`
-6. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0023/05_TECHNICAL_USAGE_BUDGET_AND_SETTLEMENT.md`
-7. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0023/06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md`
-8. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0023/07_UNTRUSTED_CONTENT_SKILL_AND_ARTIFACT_SECURITY.md`
-9. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0023/08_CONTROL_PLANE_RELIABILITY_AND_OPERABILITY.md`
-10. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0023/DECISIONS.md`
-11. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0023/README.md`
+1. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0024/00_ARCHITECTURE_BASELINE.md`
+2. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0024/01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md`
+3. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0024/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md`
+4. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0024/03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md`
+5. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0024/04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md`
+6. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0024/05_TECHNICAL_USAGE_BUDGET_AND_SETTLEMENT.md`
+7. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0024/06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md`
+8. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0024/07_UNTRUSTED_CONTENT_SKILL_AND_ARTIFACT_SECURITY.md`
+9. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0024/08_CONTROL_PLANE_RELIABILITY_AND_OPERABILITY.md`
+10. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0024/DECISIONS.md`
+11. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0024/README.md`
 
 唯一 future noncanonical helper 是同 package 下的 `verify_revision.py`。完整 future B1 writer set 因此恰为
 十二条路径；不得创建第二helper、tracked fixture/tuple、symlink、nonregular member或AcceptanceRecord。
-`00`-`07` 只做 r22 semantic bytes 的 r23 identity 与 eleven-member self-description normalization；`08` 是
-唯一新增规范member。`DECISIONS.md` inherited comparison恰为r22三十七项effective identities/Digests与
-byte-identical payload；effective sequence依次追加上述九项R1，形成四十六项，replacement为空。r23不读取
-r22/history作为base、dependency、canonical source、Digest、verifier、record或trusted-tuple input。
+`00`-`07` 只做 r22 semantic bytes 的 r24 identity 与 eleven-member self-description normalization；`08`
+独立携带完整 BP04 规范，并把两处 crash-window 分支精确写为：`crash-before-consumer-commit` 可只留下
+attempt并允许后继attempt重试；`commit-before-crash/response-loss` 必须从 final receipt 收敛且禁止重复
+side effect。其余 `08` BP04 normative meaning 与 r23 authoring comparison byte-identical。
+`DECISIONS.md` inherited/effective declaration均恰为四十六项、replacement为空；全部四十六项ADR payload与
+r23 candidate authoring comparison byte-identical，不创建新 ADR identity。该 comparison 不使 r23 成为 r24
+base、dependency、authority、canonical source、Digest、verifier、record或trusted-tuple input；r24 verifier
+不读取 r22、r23 或 history。
 
 ## Fact identity, append, and current-head disciplines
 
@@ -169,9 +182,10 @@ evidence, DK1 consumes the exact immutable result only as protected input and re
 - `plans/README.md`
 - `STATUS.md`
 
-`spec/**`、r22 accepted package/record/helper、BP03R3、BP05、future TF00与其他路径全部只读。readiness只提出
-r23 exact proposal，不发行Blueprint Candidate、Digest、tuple、record或acceptance。corrected exact three-path
-candidate已通过未参与修改者可靠性审查并转为`ready`；repository owner仍须另行授权，才可创建十二路径r23 writer。
+`spec/**`、r22 accepted package/record/helper、immutable unaccepted r23 package/helper、BP03R3、BP05、future
+TF00与其他路径全部只读。当前 ProjectControl successor只提出r24 exact proposal，不发行Blueprint Candidate、
+Digest、tuple、record或acceptance。repository owner已授权在该三路径candidate通过未参与修改者可靠性审查后，
+创建上述十二路径r24 writer、必要本地candidate commits与exact B1 independent review；未授权push。
 
 ## 验证与证据
 
@@ -179,8 +193,11 @@ candidate已通过未参与修改者可靠性审查并转为`ready`；repository
   Markdown links、UTF-8/LF/final-LF、无新增依赖/外部副作用与`spec/**`零diff。
 - 对r22 complete external tuple执行current tree与无`.git` export的strict accepted-consumption；错误
   authority、record identity/Digest、Blueprint Digest、ADR binding、record/canonical bytes必须fail closed。
-- proposal结构核对：r23 identity、existing protocol、eleven-member order、one helper、37 inherited/46
+- proposal结构核对：r24 identity、existing protocol、eleven-member order、one helper、46 inherited/46
   effective ADR、empty replacements、twelve exact paths、无AcceptanceRecord/trusted tuple与no-Git self-contained。
+- r23 immutable check：exact package/helper bytes与Digest保持不变；r23无AcceptanceRecord/trusted tuple且
+  independent B1 review=`0 blocker / 1 major / 0 minor`。r24只修正`08`两处crash-window wording与全包
+  r24 identity/self-description；四十六项ADR payload byte-identical，不创建ADR replacement或新identity。
 - identity discipline核对append-only与current-head不可混用：immutable append/idempotency conflict、initial
   expected-absence、exact predecessor identity/revision/Digest、expected-current CAS、single-current、negative/
   unknown/stale/fork/multiply-current no-grant与damaged-state no-winner均完整。
@@ -198,8 +215,9 @@ candidate已通过未参与修改者可靠性审查并转为`ready`；repository
 - Observability Fixture 覆盖 WorkOrder/AgentRun、模型调用、至少一种非模型 Capability、transformation/Sandbox/resource 和 Artifact delivery 中适用路径的 trace context propagation、span/link causality、同一执行链 correlation、跨 resume/long-wait 关联、sampling、BP03 redaction 输入、export backpressure/失败隔离、分段 latency attribution 与 multidimensional usage projection；负向故障注入证明通用链路不依赖模型专有字段，且 telemetry 丢失、延迟或 backend 不可用不会改变 Authoritative State、Audit、RuntimeRecording、PlatformEvent、TechnicalUsageEntry 或阻塞权威执行。
 - reliability evidence 记录权威存储图、失败/恢复矩阵、producer/事务 ADR、容量/公平性、候选技术 Decision、测量口径、accepted cumulative identities/Digests、验证、独立可靠性审查、偏差和风险。
 - T1-T7 每项形成可由 future TF00 执行的假设、受限环境、比较方法、预期观测、失败/否决条件、停止与清理要求及候选技术 ADR；它们是可行性输入，不是 GateDefinition、实现计划、依赖锁或成熟度证据。T7 的观测范围严格限于 propagation/correlation/long wait/resume/callback/sampling/redaction/no-export/export failure/usage projection，且不得形成 OTel/Langfuse 选型。
-- exact immutable readiness reviews依次为`0 blocker / 2 major / 0 minor`与corrected
-  `0 blocker / 0 major / 0 minor`；该结果只证明r23 writer可被另行请求，不是B1、acceptance、Reliability
+- historical readiness reviews依次为`0 blocker / 2 major / 0 minor`与corrected
+  `0 blocker / 0 major / 0 minor`；r23 exact B1 review=`0 blocker / 1 major / 0 minor`。当前r24三路径
+  successor必须取得independent `0/0/0`后才可派发B1；所有Repository review都不是acceptance、Reliability
   Gate、Evidence或maturity。
 
 ## 停止条件
@@ -218,14 +236,16 @@ candidate已通过未参与修改者可靠性审查并转为`ready`；repository
 - 分布式时间需要承担全局事实顺序，wall-clock/timeout/Heartbeat Observation 可直接改变 Lease/Reservation 资格或阻止旧写入，clock skew/jump、进程暂停或 expiry/renew 竞态无法由 LifecycleDecision、generation/CAS/Fencing 收敛。
 - ReliabilityProfile 必须混入模型/任务质量或场景成本，候选目标不可测量，或必须创建实现/超出所有权边界。
 - T1-T7 任一缺少可执行比较标准、失败/否决条件或受限清理边界，T7 超出 vendor-neutral feasibility 范围或被用于选择 OTel/Langfuse、形成 Gate/Evidence/成熟度，候选技术 ADR 必须靠未运行实现事实成立，或 BP04 必须直接执行 TF00/锁定版本才能 accepted。
-- r23必须读取r22/history才能验证，37 inherited payload不能byte-identical保留，existing protocol必须改变，
-  或eleven canonical + one helper完整writer set、九ADR proposal、Scope/Non-goals/验证实质变化。
+- r24必须读取r22/r23/history才能验证，四十六项ADR payload不能byte-identical保留，existing protocol必须改变，
+  两处crash-window修正外还需改变BP04语义，或eleven canonical + one helper完整writer set、Scope/Non-goals/
+  验证实质变化。
 - readiness必须修改当前三路径外文件、选择技术、创建TF00/Contract/Application/Gate/Evidence或声称可靠性成熟。
 
 ## Rollback
 
-readiness candidate提交前只撤销当前三路径修改；提交后使用新的显式Commit。未来r23若已发行或被消费，
-必须索引distinct rollback/successor；r22/r23或任何historical identity均不得修改、amend、repair或rebind。
+当前三路径candidate提交前只撤销当前三路径修改；提交后使用新的显式Commit。r23已发行并保持immutable
+unaccepted；r24若发行或被消费，任何回滚/修正也必须索引distinct successor。r22、r23、r24或任何historical
+identity均不得修改、amend、repair或rebind。
 
 ## 偏差
 
@@ -239,6 +259,10 @@ readiness candidate提交前只撤销当前三路径修改；提交后使用新�
 - 首次readiness review的两个Major由successor correction闭合：InboxProcessingAttempt现由Inbox Reliability
   Authority唯一append；DK1独占dispatch disposition/outcome，PC1 observations/delivery/migration facts只按
   明确单向seam进入DK1、BP01或BP02 consumer。corrected exact review=`0/0/0`。
+- r23 B1 Candidate已完整发行并保持immutable unaccepted。其exact review唯一Major是`08`两处
+  `commit-before crash`错误分支与`ADR-BP04-001-R1`矛盾。r24 distinct successor保留全部九项BP04 ADR
+  payload与其他规范含义，只把正文统一为crash-before-commit可重试、commit-before-crash/response-loss
+  从final receipt收敛且禁止重放；这不是原位repair或identity rebind。
 
 ## 剩余风险
 

@@ -5,7 +5,7 @@ ownership boundary 同时只允许一个 writer；read-only research 可以并�
 deliverable 或 authority input。
 
 BP00、BP00R1、BP00R2、BP00R3、BP00R4、BP01、BP02、BP02R1、BP02R2、BP03、BP03R1、BP03R2 与 BP03R3 均为
-`accepted`；BP04 为 `ready`，BP05 为 `planned`。r22 B1、D0 与 D3 exact candidates 均通过 independent `0/0/0`；
+`accepted`；BP04 为 `in_progress`，BP05 为 `planned`。r22 B1、D0 与 D3 exact candidates 均通过 independent `0/0/0`；
 D1 trusted tuple、D2 record、strict accepted-consumption 与 D4 closeout 已闭合，r22 为 current selected
 accepted input。r5、r6、r8、r9、r10、r13 与 r17
 standalone snapshot Candidates 均为 unaccepted immutable history。BP02R1 的 r15 standalone snapshot 已完成
@@ -57,7 +57,7 @@ authority 或长期 ProjectControl fact。
 | BP03R1 | `accepted` | Technical usage、Budget、adjustment、settlement 与 closure/reopen boundary | [Technical usage and settlement](BP03R1_TECHNICAL_USAGE_AND_SETTLEMENT.md) | r19 lifecycle 已闭合，现为 immutable historical accepted predecessor |
 | BP03R2 | `accepted` | Data classification、Conversation/Memory、retention/deletion 与 export governance | [Data Conversation Memory and deletion](BP03R2_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md) | r21 lifecycle 已闭合，现为 immutable historical accepted predecessor |
 | BP03R3 | `accepted` | Untrusted content、multimedia、Skill safety 与 ArtifactScanDecision predicates | [Content Skill and Artifact security](BP03R3_CONTENT_SKILL_AND_ARTIFACT_SECURITY.md) | r22 B1/D0/D3 reviews、D1-D2、strict accepted-consumption 与 D4 closeout 已闭合；r22 为 current selected accepted input |
-| BP04 | `ready` | Control plane、reliability、recovery、capacity 与 operations | [Reliability and operations](BP04_CONTROL_PLANE_RELIABILITY_AND_OPERABILITY.md) | r23 readiness review=`0/2/0`，producer-seam correction review=`0/0/0`；无Blueprint writer/Candidate |
+| BP04 | `in_progress` | Control plane、reliability、recovery、capacity 与 operations | [Reliability and operations](BP04_CONTROL_PLANE_RELIABILITY_AND_OPERABILITY.md) | r23 B1 review=`0/1/0`且保持immutable unaccepted；当前三路径冻结distinct r24 successor |
 | BP05 | `planned` | Witness、freeze input 与 later evaluation | [Witness and freeze acceptance](BP05_KERNEL_WITNESS_EVALUATION_AND_FREEZE.md) | BP04=`accepted` 与单独索引的 TF00 work |
 
 BP01 successor revision proposal、D0 acceptance envelope、D1 external tuple、D2 record、D3
@@ -142,12 +142,19 @@ D1 tuple、D2 sole noncanonical record、current/no-Git strict accepted-consumpt
 BP03R3=`accepted`，r22 为 current selected accepted input，r21 为 immutable historical accepted predecessor；
 BP04 随后只在active plan、本索引与`STATUS.md`三路径开始readiness reconciliation。r23 proposal包含十一
 canonical members、一个noncanonical verifier、三十七项inherited与九项新R1 ADR，并显式分离append-only
-facts和versioned current-head decisions。当前无Blueprint writer、Candidate、Digest、record、tuple、acceptance、
-TF00或technology selection；BP04=`in_progress`只表示readiness写入已开始。未授权push或外部发布。
+facts和versioned current-head decisions。r23 B1 Candidate随后以Blueprint Digest
+`sha256:5e6895fec2178209a0faeef8b80e66cebb122414f3003b10b9a3b7c7662f3d9c`发行；CandidateIntegrity、self-test、
+no-Git export、37 inherited payload comparison与结构检查均通过，但exact B1 review=`0/1/0`。唯一Major是
+`08`把`commit-before crash`误写为无final receipt/successor并允许重试，与正确ADR规则矛盾。r23保持immutable
+unaccepted，不得原位修复、amend、rebind、accept或进入lifecycle。当前三路径提出distinct r24：十一canonical+
+one helper，46 inherited/effective ADR且payload byte-identical、empty replacements，只修正两处crash-window
+分支与r24 identity/self-description；尚无r24 Candidate/Digest/record/tuple/acceptance、TF00或technology
+selection。BP04=`in_progress`只表示owner-authorized ProjectControl successor已开始；未授权push或外部发布。
 首次exact review=`0/2/0`：InboxProcessingAttempt缺唯一writer，DK1/PC1可能双写同一convergence outcome。
 successor correction现固定Outbox/Inbox逐事实producer与事务方向，并规定PC1只写protected observations、
 delivery/migration facts，callback/poll observation单向进入DK1 sole outcome再由BP02 completion消费；corrected
-exact review=`0/0/0`，BP04=`ready`。
+exact review=`0/0/0`，BP04当时=`ready`。
+该历史readiness结论随后允许r23 writer，不覆盖上述r23 B1 Major，也不构成r24 review或acceptance。
 
 ## 执行规则
 

@@ -3,7 +3,7 @@
 > 最后更新：2026-08-24
 
 Veronica 仍处于 Blueprint architecture design。BP00、BP00R1、BP00R2、BP00R3、BP00R4、BP01、
-BP02、BP02R1、BP02R2、BP03、BP03R1 与 BP03R2 均为 `accepted`；BP03R3、BP04 与 BP05 为 `planned`。
+BP02、BP02R1、BP02R2、BP03、BP03R1 与 BP03R2 均为 `accepted`；BP03R3 为 `in_progress`，BP04 与 BP05 为 `planned`。
 BP03R2 r21 已完成 corrected B1、corrected D0 与 D3 independent `0/0/0` reviews、D1 package-external trusted
 tuple、D2 revision-scoped AcceptanceRecord、strict accepted-consumption 与 D4 Repository closeout，是 current
 selected accepted Blueprint input。BP03R1 r19 与 BP03 r18 已转为 immutable historical accepted predecessor。
@@ -42,7 +42,7 @@ Gate/Evidence 和 Application implementation 均未开始。
 | BP03 | `accepted` | r18 B1、D1-D4、strict accepted-consumption 与 required independent reviews 已闭合；现为 immutable historical accepted predecessor，r17 保持 immutable unaccepted history。 |
 | BP03R1 | `accepted` | r19 lifecycle 已闭合，现为 immutable historical accepted predecessor。 |
 | BP03R2 | `accepted` | r20 B1 review=`0/2/0` 并保持 immutable unaccepted；r21 B1/D0/D3 reviews、D1-D2、strict accepted-consumption 与 D4 closeout 已闭合，r21 为 current selected accepted input。 |
-| BP03R3 | `planned` | 等待 BP03R2 accepted 后独立 readiness；当前无 writer。 |
+| BP03R3 | `in_progress` | current accepted r21-local input；三路径 readiness 提出 r22 十 canonical + one helper、四 ADR，尚无 Blueprint writer/Candidate。 |
 | BP04-BP05 | `planned` | BP04 等待 BP03R3 accepted；BP05 继续等待 BP04 accepted 与单独索引的 TF00 work。 |
 
 ## 当前 accepted upstream input
@@ -146,8 +146,16 @@ canonical source、Digest input、record input 或 trust authority。
   `sha256:31697641d2f203a46b52a7b552f6be92d15020e452f92c094d6e2574be51873f`。D3 exact review=`0/0/0`；
   current/no-Git strict accepted-consumption 与错误 tuple/ADR/record/canonical bytes fail-closed 全部通过。
   D4 仅更新三份 ProjectControl：BP03R2=`accepted`，r21 为 current selected accepted input，r19 为 immutable
-  historical accepted predecessor，r20 继续 immutable unaccepted。BP03R3 继续 `planned` 且无 writer；未启动
-  Contract、Application、Gate/Evidence 或 maturity。
+  historical accepted predecessor，r20 继续 immutable unaccepted。该 D4 当时保持 BP03R3=`planned` 且无
+  writer；未启动 Contract、Application、Gate/Evidence 或 maturity。
+- BP03R3 现只在本计划、计划索引与本状态文件三路径执行独立 readiness reconciliation。历史 r16 placeholder
+  已协调为 current selected accepted r21-local input；proposal 提出 r22 standalone successor、十个 canonical
+  members、一个 noncanonical verifier、三十七项 effective ADR 与 empty replacements。四个唯一 writers 分别
+  发行 ContentSafetyDecision、ContentInterpretationSafetyDecision、SkillSafetyDecision 与
+  ArtifactScanDecision；每项绑定 exact subject/action/purpose/representation/policy/evidence/currentness，并按
+  BP01/BP02 source + BP03R2 predicates -> BP03R3 predicates -> DataHandling -> final authorization -> executor
+  单向消费。readiness 尚未通过 exact independent review，当前无 Blueprint writer、Candidate、Digest、record、
+  tuple 或 acceptance；BP04 继续 `planned`，没有 reliability writer。
 - BP02R1 r15 exact B1 candidate 的 Blueprint Digest 是
   `sha256:d6eae2c21f1e666292bafb44741182affec123eba5224404558205551c24a38f`；新增 ADR Digests 分别是
   `ADR-BP02-003-R1=sha256:b1d34334d151bb802bd9cc77ca46a1de8027a340823efd46926ffd8eb1b4cb0d`

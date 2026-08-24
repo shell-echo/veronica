@@ -2,64 +2,296 @@
 
 ## 状态
 
-`planned`。等待 BP03R2 accepted 后重新执行 readiness reconciliation；当前无 writer。
+`in_progress`。BP03R2/r21 已 accepted；当前只在本计划、`plans/README.md` 与 `STATUS.md` 三条
+ProjectControl paths 执行独立 readiness reconciliation。readiness 提出 distinct r22 standalone successor、
+十个 canonical members、一个 noncanonical verifier 与四项新 ADR，但尚无 Blueprint writer、Candidate、
+Digest、AcceptanceRecord、trusted tuple 或 acceptance。
 
 ## 目标
 
-定义 indirect prompt injection/confused-deputy、多媒体与 active content、opaque pass-through、跨 trust
-boundary transformation、executable-bearing Skill 和 ArtifactScanDecision 的 BP03-owned 安全谓词；只消费
-BP01 provenance/precedence 与 BP02 content/lifecycle，不获得其 authority。
+在不取得 BP01 instruction precedence/Context authority、BP02 content/lifecycle/eligibility authority、BP03 final
+operation authorization 或 BP04 execution reliability authority的前提下，为 indirect prompt injection、
+confused-deputy、多媒体与 active content、opaque pass-through、跨 trust boundary interpretation/transformation、
+executable-bearing Skill 和 Artifact scanning 建立四组可区分、具名、current、fail-closed 的 BP03-owned 安全
+谓词，使每个消费者只能在 exact subject、action、purpose、representation、policy 与 decision revision 上缩小权限。
 
 ## 适用权威输入
 
-- 根 `AGENTS.md`、`STATUS.md`、[计划索引](README.md)、本计划及未来 accepted BP03R2 successor。
-- r16 BP01 source-cut/provenance/precedence/final authorization 与 BP02 Artifact/transformation/Skill seams。
-- BP04 只作为 sandbox、cleanup、scan/delivery、attempt/reconciliation reliability consumer。
+- 根 `AGENTS.md`、`STATUS.md`、[计划索引](README.md)、本计划与 Blueprint 子目录 `AGENTS.md`。
+- 当前唯一 selected accepted Blueprint input 是
+  `veronica-blueprint-kernel-v1-revision-0021`，Blueprint Digest 为
+  `sha256:b92107877586eb761c5d932833b829ab43f13c83114c71529764fb3d6b965dbb`；acceptance authority 是
+  `veronica-repository-owner`，record identity 是 `bb15f661-2f85-4368-a63f-e914d9b32215`，record Digest
+  是 `sha256:31697641d2f203a46b52a7b552f6be92d15020e452f92c094d6e2574be51873f`。任何 dispatch 前必须重新
+  通过 filesystem-only strict accepted-consumption；r16、r18、r19、r20 或其他历史 package 都不是 r22 input。
+- r21-local BP01 语义固定 immutable authorized source cut、provenance、trust classification、instruction
+  precedence、Context projection 与 final-authority revalidation。Prompt、History、Memory、retrieval、Tool/
+  Provider/model output、Skill、Artifact 或 external content 进入 Context 不会取得 control authority；BP03R3
+  只能提供 directed safety predicate，不能重排 instruction precedence 或发行 execution intent。
+- r21-local BP02 语义固定 immutable `ArtifactRevision`、`TransformationOperation`、
+  `SkillPackageRevision`、完整 closed content set、三态 executable-bearing classification 与 Artifact delivery
+  eligibility。BP03R3 不创建/完成/提升这些事实；`ArtifactScanDecision` 与 Skill/content safety outcome 只作为
+  BP02 后继决定的精确输入。
+- r21-local BP03/BP03R2 语义固定 final `OperationAuthorizationDecision`、Credential non-expansion、
+  `DataClassificationDecision`、privacy/lifecycle/export predicates 与 predicates -> `DataHandlingDecision` ->
+  final authorization 的有向顺序。BP03R3 predicate 必须位于 handling 之前；扫描或解析动作自身另行消费
+  current handling/final authorization，不能让 predicate 意义反向依赖它自己的 downstream decision。
+- BP04 只负责 sandbox、attempt、timeout、resource enforcement、cleanup、delivery、retry、fencing 与
+  reconciliation；observation、process exit、scanner success 或 cleanup receipt 都不能发行 BP03R3 semantic outcome。
+- [Terminology](../docs/TERMINOLOGY.md)、[Roadmap](../docs/ROADMAP.md) 与
+  [References](../docs/REFERENCES.md) 仅提供项目命名、阶段边界和候选研究入口，不构成 architecture authority。
+  readiness 不选择 scanner、sandbox、parser、decoder、media framework、policy engine 或供应链产品；未来选型
+  必须在锁定 accepted Blueprint/Contract 要求后比较成熟候选与自定义方案。
+
+## Readiness gap matrix
+
+| Gap | r21-local accepted foundation | Unique semantic writer | Directed consumers | r22 disposition |
+|---|---|---|---|---|
+| UC1 untrusted role 与 confused-deputy | BP01 固定 source cut、provenance、precedence 和内容 non-authority，但 BP03 尚无 exact per-consumption safety decision、current policy binding 或 nested/model-generated instruction outcome | BP03R3 Content Safety Authority | BP01 Context consumption；BP03R2 Data Handling；BP03 final authorization | `ADR-BP03R3-001-R1` |
+| IM1 interpretation mode、media、active/opaque boundary | r21 分离 content/representation/media/capability 与 opaque retention，但未固定 store/pass-through/parse/decode/render/model-consume/transform/execute 的逐模式 decision、coverage 与 resource/policy inputs | BP03R3 Content Interpretation Safety Authority | BP01/BP02 consumers；BP03R2 Data Handling；BP04 enforcement | `ADR-BP03R3-002-R1` |
+| SK1 executable-bearing Skill safety | BP02 固定 exact closed Skill content 与三态 classification，并把 provenance/supply-chain/isolation/Credential/network/file/process/data/cleanup/revocation/tenant predicates留给 BP03；尚无唯一 decision identity/current contract | BP03R3 Skill Safety Authority | future BP02 install/activation/admission lifecycle；BP03R2 handling；BP03 authorization | `ADR-BP03R3-003-R1` |
+| AS1 Artifact scanning 与 transformation rescan | BP02 固定 `ArtifactScanDecision` 是 BP03 predicate 且 pass non-grant，但未固定 scan subject/policy/rules/engine attestation/coverage/findings/outcome/currentness，也未固定 changed representation/output 的 rescan boundary | BP03R3 Artifact Scan Authority | BP02 Artifact delivery eligibility与 transformation continuation；BP03R2 handling；BP03 authorization | `ADR-BP03R3-004-R1` |
+
+四个 writer 不能合并：Content Safety 只判断 exact consumption 是否满足 untrusted-content policy，不写 BP01
+source role/precedence；Content Interpretation Safety 只判断一种 exact interpretation mode；Skill Safety 只判断
+一个 exact SkillPackageRevision 的安全谓词；Artifact Scan 只把 governed evidence 转为一个 exact scan outcome。
+任何 `satisfied`、`allowed` 或 `passed` 都不是 lifecycle、eligibility、installation、execution、authorization、
+delivery、qualification、business/production use 或 maturity。
+
+## r22 successor proposal
+
+未来 B1 Candidate identity 恰为 `veronica-blueprint-kernel-v1-revision-0022`。它是 r21-local semantics 的
+standalone successor 表达，不读取 r21 或历史 package 作为 base、dependency、canonical source、Digest、
+verifier、record 或 trusted-tuple input。继续使用已接受的：
+
+- metadata：`veronica-blueprint-standalone-successor-metadata-v1`
+- canonicalization：`veronica-blueprint-standalone-successor-c14n-v2`
+- ADR canonicalization：`veronica-adr-c14n-v2`
+- AcceptanceRecord：`veronica-blueprint-acceptance-v1`
+- canonical package path：
+  `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0022`
+
+十个 canonical members 的顺序与 future writer paths 恰为：
+
+1. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0022/00_ARCHITECTURE_BASELINE.md`
+2. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0022/01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md`
+3. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0022/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md`
+4. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0022/03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md`
+5. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0022/04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md`
+6. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0022/05_TECHNICAL_USAGE_BUDGET_AND_SETTLEMENT.md`
+7. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0022/06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md`
+8. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0022/07_UNTRUSTED_CONTENT_SKILL_AND_ARTIFACT_SECURITY.md`
+9. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0022/DECISIONS.md`
+10. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0022/README.md`
+
+唯一 future noncanonical helper path 是
+`spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0022/verify_revision.py`。完整 B1 writer set 因此
+恰为十一条路径；不得使用 glob、第二 helper、tracked fixture/tuple、symlink、nonregular member、
+AcceptanceRecord 或 package 外依赖。
+
+- `00`-`06` 只做 r21 semantic bytes 的 r22 identity 与 ten-member self-description normalization；其中 `00`
+  把 package member count 从 nine 改为 ten。既有 BP01/BP02/BP03/BP03R1/BP03R2 semantic meanings不变。
+- `07` 是唯一新增规范成员，完整表达 UC1/IM1/SK1/AS1、四个 writer、directed consumers、outcomes、
+  currentness、fixtures 与 deferred BP04/Contract/Application surface。
+- `DECISIONS.md` 的 inherited comparison declaration 恰为 r21 三十三项 effective ADR identities/Digests；全部
+  canonical payload按原顺序 byte-identical 保留。effective declaration随后依次追加上述四项 R1，形成三十七项
+  complete effective set；replacement declaration 为空。
+- `README.md` 唯一声明 r22 metadata、十成员顺序与 Blueprint Digest；Candidate 不包含 lifecycle status。
+- helper 从 r21 accepted verifier protocol 派生，只改变 exact r22 package/member/37 ADR bindings。它必须继续
+  验证 lifecycle/foreign-identity hidden governance fields、canonical bytes、empty replacements、record/trusted
+  tuple strict consumption 与 no-Git fixtures；不得自选更严格 Unicode、Markdown 或 payload grammar。
+
+## Decision contracts
+
+### UC1 ContentSafetyDecision
+
+- Content Safety Authority 是唯一 writer。immutable decision/revision 必须绑定 exact subject identity/Digest 或
+  immutable source cut、source kind、issuer/provenance、product/Tenant/Principal lineage、BP01-declared role与
+  precedence reference、consumer、action、purpose、target context/operation、representation、current policy
+  revision、applicable classification/privacy/lifecycle/export references、evidence/coverage sequence、expiry、
+  idempotency、reason 与 expected-current。
+- outcome closed 为 `satisfied`、`denied`、`unresolved`。只有 unique current `satisfied` 可作为同一 exact
+  consumption 的 predicate；它不把 content 变成 instruction/control authority，也不改变 BP01 precedence。
+- nested instruction、quoted policy、retrieval result、Memory、Tool/Provider/model output、document metadata、
+  image/audio/video text、steganographic/encoded content、generated tool call 或 claimed system message 都保持
+  subject content。缺少 authoritative BP01 role、current policy、完整 evidence/coverage、lineage 或 exact
+  representation 时必须 `unresolved`；内容自身不能补齐这些字段。
+
+### IM1 ContentInterpretationSafetyDecision
+
+- Content Interpretation Safety Authority 是唯一 writer。每个 decision 只覆盖一个 exact mode：
+  `opaque_store`、`opaque_pass_through`、`parse`、`decode`、`render`、`model_consume`、`transform` 或 `execute`。
+  governed-open mode extension 未被 current policy识别时 fail closed。
+- decision 必须绑定 exact content/source cut、claimed 与 observed representation/media evidence、embedded/
+  referenced closure、mode、consumer、purpose、destination/trust boundary、immutable processor/profile/policy
+  references、resource-limit policy/constraints、active behavior、network/file/process/Credential/data requirements、
+  applicable upstream UC1/Skill/scan decisions 与 BP03R2 classification/privacy/lifecycle/export predicates（不含
+  downstream `DataHandlingDecision`）、coverage、expiry、reason、idempotency 与 expected-current。
+  dependency graph必须由 current policy显式声明并保持无环；为产生 Skill/scan predicate 而执行的 governance
+  operation不得消费正在产生的同一 decision或其 downstream consumer。
+- outcome closed 为 `allowed`、`denied`、`unresolved`。一个 mode 的 `allowed` 不传递给另一 mode；
+  `opaque_store` 或 `opaque_pass_through` 绝不授予 parse/render/model-consume/transform/execute。extension、MIME、
+  filename、magic bytes、outer archive/manifest、Provider claim、historical success 或 sandbox presence 都不能
+  单独产生 `allowed`。
+
+### SK1 SkillSafetyDecision
+
+- Skill Safety Authority 是唯一 writer。decision 必须绑定 exact `SkillPackageRevision`、complete closed content
+  manifest/Digests、BP02 executable-bearing classification decision、source/provenance/signer/supply-chain evidence、
+  dependency与 dynamic-load closure、requested lifecycle action与 purpose、product/Tenant/Principal、isolation、
+  Credential/network/file/process/data scopes、applicable UC1/IM1/scan decisions 与 BP03R2 classification/privacy/
+  lifecycle/export predicates（不含 downstream `DataHandlingDecision`）、revocation/expiry、policy、
+  evidence/coverage、reason、idempotency 与 expected-current。
+- outcome closed 为 `satisfied`、`denied`、`unresolved`。只有 unique current `satisfied` 是 later BP02 decision
+  的一个 predicate；它不安装、激活、resolve、dispatch、execute、admit、qualify 或提升 Skill。
+- `declarative_only` 仍需 exact current predicate；`executable_bearing` 不自动 denied，但必须由 current policy
+  明确覆盖其 exact capabilities/isolation；`unresolved`、mutable/missing dependency、dynamic download、signer/
+  provenance conflict、scope expansion、revocation或 content drift 必须 `unresolved/denied`。
+- Skill execution同时需要 exact current SkillSafety与对应 interpretation-mode predicate；两者不能互相替代。
+  Skill content与ArtifactRevision之间的scan reference只有在accepted exact identity/revision/Digest mapping存在时
+  才能消费，same bytes、path、package name或Provider handle不形成映射。
+
+### AS1 ArtifactScanDecision
+
+- Artifact Scan Authority 是唯一 semantic writer。scanner/engine只发行 protected observation/attestation，
+  不能发行 decision。immutable decision 必须绑定 exact `ArtifactRevision`/content Digest/length、source lineage、
+  representation与 archive/embedded/referenced closure、scan purpose、immutable policy/rule/profile revisions、
+  scanner identity/version/attestation、canonical unique evidence与 coverage、findings/severity、unsupported/
+  skipped/timeout/error regions、governing scan operation自身的 exact upstream UC1/IM1 decisions 与 BP03R2
+  classification/privacy/lifecycle/export predicates（不含 downstream `DataHandlingDecision`）、expiry、reason、
+  idempotency 与 expected-current；这些 operation predicates不得反向消费正在产生的 scan outcome。scanner/
+  engine identity/version保留为protected observation/attestation，不成为平台公共identity或兼容承诺。
+- outcome closed 为 `passed`、`failed`、`unresolved`。`passed` 要求 current policy要求的 exact closure 全覆盖、
+  no unresolved region、evidence与 subject完全匹配；它仍只是 BP03 predicate。partial scan、timeout、engine exit 0、
+  clean Provider claim、old pass、unknown format/rule、encrypted/unreachable nested content 或 coverage mismatch
+  必须 `unresolved/failed`。
+- transformation、redaction、repack、decode、render capture、metadata change 或任何 content/representation/
+  policy/rule/engine-input drift 产生新的 exact subject或 decision；不得把 source pass复制到 output。BP02 仍是
+  transformation completion 与 Artifact eligibility writer，BP04 仍是 scan attempt/timeout/retry/cleanup owner。
+
+## Directed consumption and anti-cycle boundary
+
+```text
+BP01/BP02 exact source identity, role, provenance, content closure and classification
+  + BP03R2 classification/privacy/lifecycle/export predicates
+  -> BP03R3 ContentSafety / InterpretationSafety / SkillSafety / ArtifactScan predicates
+  -> BP03R2 DataHandlingDecision for the exact action and purpose
+  -> BP03 OperationAuthorizationDecision
+  -> BP01/BP02/BP04 executor or later semantic owner
+```
+
+扫描、解析、转换、安装或执行动作本身必须消费其 own current handling与 final authorization；这些 action
+authorization 不能作为待发行 BP03R3 predicate 的语义前提，避免 predicate -> handling -> authorization ->
+predicate 循环。BP03R3 predicates之间的 dependency也必须按 exact action保持 acyclic；任何 decision不得直接或
+间接消费自己或自己的 downstream result。BP03R3 decision 只描述 exact subject/action/purpose 的安全谓词，不创建 action attempt、
+completion、eligibility 或 delivery。任何 consumer 必须匹配 decision identity/revision、subject、Digest、
+lineage、mode/action、purpose、representation、policy、coverage、expiry与 expected-current；cached label、
+boolean safe、latest/current alias、same-Tenant、same Digest、历史 pass 或另一个 purpose 的 outcome 均 fail closed。
 
 ## Scope
 
-- 定义不可信 Prompt、History、Memory、retrieval、Tool/Provider/model output、Skill/Artifact/external content
-  的 threat model；内容不能扩大 Grant、Policy、Credential、Capability、scope、precedence 或控制权威。
-- 多媒体风险类别保持开放；source/type spoofing、active payload、parser/decoder、resource exhaustion、
-  secret/privacy、lineage tampering 和 cross-trust transformation 至少被覆盖，unknown fail closed。
-- 分离 opaque storage/download/pass-through 与 parse/render/execute/model-consume/transformation 的 policy/
-  authorization；opaque retention 不授予解释能力。
-- 消费 BP02 `SkillPackageRevision` classification，定义 provenance/supply-chain/trust/isolation/Credential/
-  network/file/process/data/cleanup/revocation/tenant predicates；classification 不授予 install/execute/admission。
-- 定义唯一 BP03-owned `ArtifactScanDecision`，供 BP02 eligibility 单向消费；scan pass 不创建 promotion 或 eligibility。
+- 闭合 UC1/IM1/SK1/AS1 的唯一 semantic writers、decision identity/revision、closed outcomes、subject/action/
+  purpose/representation binding、canonical evidence coverage、current successor、directed consumers 与 fail-closed。
+- 覆盖 Prompt/History/Memory/retrieval/Tool/Provider/model output、Skill/Artifact/external content、text/image/audio/
+  video/document/archive/active template/embedded reference，且 media/risk identity保持 governed-open。
+- 区分 content role、instruction precedence、safety predicate、data handling、final authorization、attempt、
+  transformation completion、Artifact eligibility、Skill lifecycle、delivery与 maturity。
+- 交付可派发的 r22 standalone successor proposal；readiness 本身不发行 Blueprint Candidate。
 
 ## Non-goals
 
-- 不定义 BP01 context assembly、BP02 transformation/Artifact/Skill lifecycle、minimum-test admission、BP04
-  sandbox/delivery reliability，不实现 scanner/sandbox/parser，不创建 Contract、Gate/Evidence 或 maturity。
+- 不定义 BP01 Context/source-cut/precedence或 content-as-instruction authority，不把 content output变成 WorkOrder、
+  AgentRun、control command、CapabilityGrant或 OperationAuthorizationDecision。
+- 不定义 BP02 Artifact/Transformation/Skill identity、classification、completion、eligibility、install/activation、
+  minimum-test admission、qualification或 Module/Provider lifecycle。
+- 不定义 BP03R2 classification/privacy/lifecycle/export/DataHandling meaning，不把 content safety绕过 handling。
+- 不定义 BP04 sandbox、scanner attempt、lease、resource enforcement、timeout、retry、cleanup、fencing、delivery或
+  reconciliation reliability；不选择具体 scanner/parser/decoder/media/sandbox/supply-chain framework。
+- 不创建 Contract schema、Fixture artifact、Gate/Evidence、Application、implementation、security certification、
+  production readiness或 maturity。
 
 ## 所有权边界
 
-本计划与 `plans/README.md`、`STATUS.md` 是未来 readiness ProjectControl 范围；Blueprint exact paths 必须在
-BP03R2 accepted 后另行冻结并授权。其他路径只读。
+当前 readiness writable paths 恰为：
+
+- `plans/BP03R3_CONTENT_SKILL_AND_ARTIFACT_SECURITY.md`
+- `plans/README.md`
+- `STATUS.md`
+
+`spec/**`、r21 accepted package/record/helper、r20、BP03R2、BP04及其他路径全部只读。readiness candidate 未经
+未参与修改者 exact `0/0/0` adversarial security review，不得转为 `ready`、请求 r22 writer或创建本地
+Blueprint candidate commit。review 达 `0/0/0` 后仍需 repository owner 另行明确授权 exact eleven-path writer、
+必要本地 commits 与 B1 review；readiness review本身不授予这些权限。
 
 ## 验证与审查
 
-- 覆盖 nested instruction、retrieval/Memory poisoning、model-generated privileged intent、Tool/Provider
-  injection、stale authorization、media masquerade、parser bomb、opaque bypass、dynamic Skill download、
-  Credential/network/file/process、cross-Tenant escape、scan drift 和 cleanup/revocation。
-- 证明每个 side effect 重新消费 current final authorization，BP03 predicates 不创建 BP01/BP02 lifecycle。
-- exact candidates 需未参与修改者 adversarial security review；非零 finding fail closed。
+- 当前 ProjectControl candidate：branch/HEAD/三棵树、exact three-path allowlist、`git diff --check`、
+  `git show --check`（仅在获准提交后）、本地 Markdown links、UTF-8/LF/final-LF、无新增依赖/外部副作用与
+  `spec/**` 零 diff。
+- 对 r21 complete external tuple 执行 current tree 与无 `.git` export 的 strict accepted-consumption；错误
+  authority、record identity/Digest、Blueprint Digest、ADR binding、record/canonical bytes必须 fail closed。
+- 提案结构检查：r22 identity、existing protocol、ten-member order、one helper、37 effective ADR、empty
+  replacements、eleven exact paths、无 AcceptanceRecord/trusted tuple与 no-Git self-contained。
+- writer/decision检查：UC1/IM1/SK1/AS1各有唯一 writer；所有 identity/revision、subject、lineage、action/mode、
+  purpose、representation、policy、evidence/coverage、closed outcome、expiry、idempotency、expected-current及
+  downstream reference matching可区分且 fail closed。
+- anti-cycle检查：BP01/BP02 source -> BP03R2 predicates -> BP03R3 predicates -> DataHandling -> final authorization
+  -> executor；BP03R3不消费自身 downstream authorization来定义同一 predicate。
+- adversarial fixtures 至少覆盖：nested/quoted/encoded/steganographic injection、retrieval/Memory poisoning、
+  model-generated privileged intent、Tool/Provider injection、role/precedence spoof、same-Tenant confusion、media/
+  MIME masquerade、polyglot/active document、archive/decompression/parser bomb、encrypted/unknown nested content、
+  opaque-to-parse escalation、resource exhaustion、secret/privacy leakage、cross-boundary transformation、partial/
+  reordered/mismatched coverage、scanner timeout/exit-0 false pass、rule/profile drift、output pass inheritance、
+  dynamic Skill download、dependency/signer/provenance drift、Credential/network/file/process scope expansion、
+  cross-Tenant escape、revocation/cleanup race与 stale decision replay。
+- positive controls 必须证明 opaque pass-through、declarative-only Skill 或 clean scan 在 exact current policy允许时
+  可以产生对应 predicate，而仍不产生 instruction authority、lifecycle、eligibility、authorization或 maturity。
+- 需要未参与修改者 security-oriented review exact immutable ProjectControl candidate，verdict 必须为
+  `0 blocker / 0 major / 0 minor`；review不替代 Blueprint B1、acceptance、Contract Gate或 security maturity。
 
 ## 停止条件
 
-- 上游未 accepted/漂移，或 content 能取得 instruction/control authority、unknown 类别 fail open、Skill 名称/
-  manifest 可绕过安全谓词、scan 可直接授予 eligibility，或必须复制 BP01/BP02 lifecycle 才能治理。
+- r21 tuple漂移、strict accepted-consumption失败，r22需要读取r16-r21/history才能自包含，或historical identity
+  必须被 repair/rebind。
+- UC1/IM1/SK1/AS1出现双重 writer，或 BP01/BP02/BP03R2/BP04/Provider/scanner observation必须反向定义其 outcome。
+- ContentSafetyDecision需要写 BP01 role/precedence或让 content自证 instruction/control authority；model/tool output
+  可直接成为 privileged intent。
+- InterpretationSafetyDecision以 extension/MIME/name/outer wrapper/historical success默认 allowed，或 opaque
+  retention/pass-through自动授予 parse/render/model-consume/transform/execute。
+- SkillSafetyDecision必须安装/激活/dispatch/execute/qualify Skill，或 BP02 classification/manifest自证安全；
+  ArtifactScanDecision pass必须创建/恢复 eligibility、promotion、delivery或 transformation completion。
+- predicate与DataHandling/final authorization形成循环，或 final authorization可绕过 exact current predicate；
+  unknown/missing/stale/conflicting/partial/coverage mismatch必须被当作 positive outcome。
+- 无法区分subject、mode/action、purpose、representation、policy/rules、evidence coverage、expiry或current successor，
+  或同一 decision可跨Tenant、purpose、representation、output revision复用。
+- 必须选择具体框架/产品、引入依赖、创建Contract/Gate/Evidence/Application/implementation，或修改当前三路径外
+  任何文件才能完成 readiness。
+- Scope、Non-goals、四ADR proposal、ten canonical + one helper完整writer set、验证、review或停止条件实质变化。
 
 ## Rollback
 
-提交前只撤销获准 allowlist；提交后使用新 Commit，已被下游消费时先索引 rollback/successor。
+readiness candidate提交前只撤销当前三路径修改；提交后使用新显式 Commit。未来 r22 若已发行或被消费，必须
+索引 distinct rollback/successor；r20、r21、r22或任何 historical identity均不得修改、amend、repair或 rebind。
 
 ## 偏差
 
-- 从原 BP03 拆出，并置于 data governance 后，以消费已接受的 classification/handling/no-export predicates。
+- 原计划仍把 r16 写作 authority input；readiness 改为只消费 current accepted r21-local完整语义，历史 package
+  只保留 Repository provenance。
+- 原计划把所有 content/Skill/scan concern视作一个 BP03-owned谓词；readiness拆为四个 writer，避免 scan pass、
+  opaque handling、instruction safety与Skill execution policy互相替代。
+- 原计划没有 exact successor identity/member/ADR/helper contract；readiness提出r22十成员、四ADR、一个helper的
+  standalone package，同时保持 accepted c14n-v2/ADR/record协议不变。
+- 原计划只写“unknown fail closed”，未固定 identity/currentness/coverage/outcome；readiness补齐每个 decision的
+  exact subject/action/purpose/representation/policy/evidence/expiry/expected-current binding。
 
 ## 剩余风险
 
-- 动态代码、未知媒体和 parser 漏洞持续演进，部分内容可能长期 unresolved/forbidden。
-- 安全谓词一致不证明 Sandbox、scanner 或 cleanup 实现可靠；这些仍需 Contract、BP04 与后继验证。
+- 新型 prompt injection、polyglot、steganography、parser/decoder漏洞与动态代码会持续演进；governed-open
+  policy/profile可以新增revision，但unknown输入长期保持unresolved/denied。
+- 静态与动态分析都有false positive/negative；`passed`只证明exact policy/rule/coverage下的predicate，不证明
+  内容绝对安全、future-safe或生产成熟。
+- 供应链attestation、签名、scanner engine与sandbox可能被攻破；Blueprint只固定authority/evidence/non-grant
+  boundary，具体trust root、隔离强度与更新/退出策略仍需Contract、依赖审查、BP04与security qualification。
+- 资源上限、timeout、cleanup与revocation传播存在race；semantic predicate一致不证明执行可靠收敛。
+- 对opaque加密内容、不可达dynamic dependency或未知representation，系统可能只能拒绝解释/执行；可用性不能
+  通过fail-open换取。

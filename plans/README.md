@@ -4,15 +4,14 @@
 ownership boundary 同时只允许一个 writer；read-only research 可以并行，但不得修改
 deliverable 或 authority input。
 
-BP00、BP00R1、BP00R2、BP00R3、BP00R4、BP01、BP02、BP02R1、BP02R2、BP03 与 BP03R1 均为 `accepted`；
-BP03R2 为 `in_progress`；BP03R3、BP04 与 BP05 为 `planned`。r19 corrected readiness、
-B1、D0 与 D3 exact candidates 均通过
+BP00、BP00R1、BP00R2、BP00R3、BP00R4、BP01、BP02、BP02R1、BP02R2、BP03、BP03R1 与 BP03R2 均为
+`accepted`；BP03R3、BP04 与 BP05 为 `planned`。r21 corrected B1、D0 与 D3 exact candidates 均通过
 independent `0/0/0`；D1 trusted tuple、D2 record、strict accepted-consumption 与 D4 closeout 已闭合，
-r19 为 current selected accepted input。r5、r6、r8、r9、r10、r13 与 r17
+r21 为 current selected accepted input。r5、r6、r8、r9、r10、r13 与 r17
 standalone snapshot Candidates 均为 unaccepted immutable history。BP02R1 的 r15 standalone snapshot 已完成
 B1、D1-D4 与 required independent reviews；BP02R2 的 r16 standalone snapshot 也已完成 B1、D1-D4、
 strict accepted-consumption 与 required independent reviews，现为 immutable historical accepted predecessor。
-r18、r15、r14、r12 与 r11 也是 immutable historical accepted snapshots，不是 r19 input。BP02 acceptance 只
+r19、r18、r15、r14、r12 与 r11 也是 immutable historical accepted snapshots，不是 r21 input。BP02 acceptance 只
 覆盖已选 Capability Port/Profile identity、compatible evolution 与 classification/non-grant initial slice；它不启动
 Contract、Application、Module、TF00、Gate/Evidence 或任何后继 maturity conclusion。P0 split 已把
 BP03 前置收缩为 BP02R1 Capability scope/checkpoint + 必要 Provider/Binding boundary，随后 BP02R2
@@ -55,8 +54,8 @@ authority 或长期 ProjectControl fact。
 | BP02R1 | `accepted` | Capability scope/checkpoint 与必要 Provider/Binding reference boundary | [Capability scope and Provider binding](BP02R1_CAPABILITY_SCOPE_AND_PROVIDER_BINDING_BOUNDARY.md) | r15 lifecycle 与 required independent reviews 已闭合；r15 为 immutable historical accepted predecessor，不是 r16 input |
 | BP02R2 | `accepted` | Artifact、transformation lifecycle/completion 与 Skill content classification boundary | [Artifact transformation and Skill content](BP02R2_ARTIFACT_TRANSFORMATION_AND_SKILL_CONTENT_BOUNDARY.md) | r16 lifecycle 已闭合，现为 immutable historical accepted predecessor |
 | BP03 | `accepted` | Authorization、Approval/control 与 Credential boundary | [Authorization and Credential](BP03_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md) | r18 lifecycle 已闭合；r18 为 immutable historical accepted predecessor，r17 为 immutable unaccepted history |
-| BP03R1 | `accepted` | Technical usage、Budget、adjustment、settlement 与 closure/reopen boundary | [Technical usage and settlement](BP03R1_TECHNICAL_USAGE_AND_SETTLEMENT.md) | r19 corrected readiness、B1、D0、D3 reviews、D1-D2、strict accepted-consumption 与 D4 closeout 已闭合；r19 为 current selected accepted input |
-| BP03R2 | `in_progress` | Data classification、Conversation/Memory、retention/deletion 与 export governance | [Data Conversation Memory and deletion](BP03R2_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md) | r20 B1 review=`0/2/0` 并保持 immutable unaccepted；r21 final B1 review=`0/0/0`，十路径已冻结，当前执行三路径 D0 envelope，尚无 record/tuple/acceptance |
+| BP03R1 | `accepted` | Technical usage、Budget、adjustment、settlement 与 closure/reopen boundary | [Technical usage and settlement](BP03R1_TECHNICAL_USAGE_AND_SETTLEMENT.md) | r19 lifecycle 已闭合，现为 immutable historical accepted predecessor |
+| BP03R2 | `accepted` | Data classification、Conversation/Memory、retention/deletion 与 export governance | [Data Conversation Memory and deletion](BP03R2_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md) | r20 B1 review=`0/2/0` 并保持 immutable unaccepted；r21 B1/D0/D3 reviews、D1-D2、strict accepted-consumption 与 D4 closeout 已闭合，r21 为 current selected accepted input |
 | BP03R3 | `planned` | Untrusted content、multimedia、Skill safety 与 ArtifactScanDecision predicates | [Content Skill and Artifact security](BP03R3_CONTENT_SKILL_AND_ARTIFACT_SECURITY.md) | BP03R2=`accepted` 后独立 readiness |
 | BP04 | `planned` | Control plane、reliability、recovery、capacity 与 operations | [Reliability and operations](BP04_CONTROL_PLANE_RELIABILITY_AND_OPERABILITY.md) | BP03R3=`accepted` |
 | BP05 | `planned` | Witness、freeze input 与 later evaluation | [Witness and freeze acceptance](BP05_KERNEL_WITNESS_EVALUATION_AND_FREEZE.md) | BP04=`accepted` 与单独索引的 TF00 work |
@@ -86,9 +85,9 @@ logical authorities，并提出 r19 八成员/二十九 effective ADR standalone
 ProjectControl path 完成 readiness；首次 review 的 late-original Major 已修正，corrected candidate=`0/0/0`，
 BP03R1 已转为 `ready`；repository owner 随后授权 exact r19 writer、本地 candidate commits 与 independent
 review。r19 exact B1、D0 与 D3 candidates 均通过 `0/0/0`；D1 trusted tuple、D2 sole noncanonical
-AcceptanceRecord、strict accepted-consumption 与 D4 closeout 已闭合，r19 现为 current selected accepted
-input，BP03R1=`accepted`。该 closeout 不启动 Contract、Application 或任何 maturity。BP03R2 当前只在
-三条 ProjectControl path 形成 `in_progress` readiness candidate：它把 r16 historical placeholder 协调为
+AcceptanceRecord、strict accepted-consumption 与 D4 closeout 已闭合；r19 曾成为 current selected accepted
+input，现为 immutable historical accepted predecessor，BP03R1=`accepted`。该 closeout 不启动 Contract、
+Application 或任何 maturity。BP03R2 当时在三条 ProjectControl path 形成 readiness candidate：它把 r16 historical placeholder 协调为
 唯一 selected accepted r19-local input，提出 r20 九成员/四 ADR、唯一 semantic writers、验证矩阵和未来
 B1 allowlist。首次 exact candidate independent security/privacy review=`0 blocker / 3 major / 0 minor`：缺少
 完整 issuance inputs、handling/final authorization 有循环歧义、consent/policy authority 未闭合。当前在相同
@@ -104,8 +103,8 @@ review=`0 blocker / 2 major / 0 minor`：evidence sequence unique/canonical/mism
 九个 canonical members 与唯一 noncanonical helper 已按十路径 proposal 物化，helper 又完成 successive
 fail-closed hardening；九个 canonical bytes 与 Blueprint Digest
 `sha256:49ea7bb0317982f5b4b93eb7fe65e93a81c45dc57626335dd9662509e241a29a` 保持稳定，candidate integrity 与
-no-Git self-test 已通过。repository owner 现授权冻结该 exact B1 Candidate、三路径 ProjectControl
-reconciliation、必要本地 commit 与未参与修改者 review；`spec/**` 当前恢复只读。BP03R2=`in_progress`，
+no-Git self-test 已通过。repository owner 当时授权冻结该 exact B1 Candidate、三路径 ProjectControl
+reconciliation、必要本地 commit 与未参与修改者 review；`spec/**` 随后恢复只读。BP03R2 当时为 `in_progress`，
 r20 尚无 AcceptanceRecord、trusted tuple 或 acceptance。其 exact B1 review=`0 blocker / 2 major / 0 minor`：
 helper 可被 ADR 关键词内部 Unicode format character 绕过，且 privacy/lifecycle/export 决策缺少完整具名
 identity/closed outcome/current successor contract。r20 保持 immutable unaccepted，不原位修复或进入 D0。
@@ -118,10 +117,13 @@ Rollback/Risk 统一为 r21，并只对移除 `Cf`/非 LF `Cc` 后暴露 forbidd
 helper 未对 README/普通 canonical members 执行 hidden-governance shadow；successor helper 已闭合并补齐
 adversarial fixtures，九 canonical bytes 与 Blueprint Digest
 `sha256:b92107877586eb761c5d932833b829ab43f13c83114c71529764fb3d6b965dbb` 不变，最终 exact B1
-review=`0/0/0`。owner 现授权 r21 D0-D4 staged lifecycle；首次 D0 review=`0/1/0`，因为 envelope 未唯一
+review=`0/0/0`。owner 随后授权 r21 D0-D4 staged lifecycle；首次 D0 review=`0/1/0`，因为 envelope 未唯一
 冻结 D1 tuple fields、D2 record contract、D3 strict-consumption matrix 与 D4 三路径状态转换。当前 successor
-已在本索引、BP03R2 计划与 `STATUS.md` 三路径补齐派发契约，仍只准备 acceptance envelope，尚不发行 D1
-tuple、不创建 D2 record、不声明 acceptance。BP03R3 继续 `planned` 且无 writer。
+已在本索引、BP03R2 计划与 `STATUS.md` 三路径补齐派发契约，corrected D0 review=`0/0/0`。D1 trusted tuple、
+D2 sole noncanonical record、D3 exact `0/0/0` review、current/no-Git strict accepted-consumption 与错误
+tuple/ADR/record/canonical bytes fail-closed 均已闭合。D4 仅更新同三份 ProjectControl：BP03R2=`accepted`，
+r21 为 current selected accepted input，r19 为 immutable historical accepted predecessor，r20 继续 immutable
+unaccepted；BP03R3 继续 `planned` 且无 writer。该 closeout 不启动 Contract、Application 或 maturity。
 
 ## 执行规则
 

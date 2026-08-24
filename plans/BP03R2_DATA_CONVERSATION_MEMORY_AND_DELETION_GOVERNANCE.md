@@ -2,14 +2,14 @@
 
 ## 状态
 
-`in_progress`。BP03R1/r19 已 accepted。首次 exact readiness candidate 的 independent security/privacy
+`accepted`。BP03R1/r19 已转为 immutable historical accepted predecessor。首次 exact readiness candidate 的 independent security/privacy
 review=`0 blocker / 3 major / 0 minor`：r20 issuance inputs 不完整、handling/final authorization 存在循环
 歧义、consent/policy-basis authority 未闭合。其 distinct successor review=`0 blocker / 1 major / 1 minor`：
 handling 仍可消费裸 classification label，停止条件遗漏两个 authority/仍写九路径。下一 distinct successor
 review=`0 blocker / 2 major / 0 minor`：classification evidence sequence 的 unique/canonical/mismatch
 fail-closed 不完整，export 仍可包装裸 classifications。最终 distinct successor corrected self-check 已通过，
 exact independent review=`0 blocker / 0 major / 0 minor`，readiness input、ownership 与 validation 已完整。
-repository owner 现已授权把已物化的 exact r20 九成员加唯一 noncanonical helper 作为 B1 Candidate 冻结审查，
+repository owner 曾授权把已物化的 exact r20 九成员加唯一 noncanonical helper 作为 B1 Candidate 冻结审查，
 并授权本次三路径 ProjectControl reconciliation、必要本地 commit 与未参与修改者 exact B1 review。r20
 Candidate integrity 与 no-Git adversarial self-test 已通过，但 exact B1 review=`0 blocker / 2 major / 0 minor`：
 helper 可被 ADR 关键词内部 Unicode format characters 绕过，且 privacy/lifecycle/export 下游事实缺少完整具名
@@ -18,11 +18,12 @@ identity 与 closed outcome contract。r20 保持 immutable unaccepted、没有 
 writer 已完成。首次 B1 review=`0 blocker / 1 major / 0 minor`，唯一 Major 是 helper 只对 ADR payload
 执行 governance shadow，README 与普通 canonical member 仍可隐藏 lifecycle field；successor helper 已把
 同一 fail-closed 检查覆盖全部 canonical members，并补齐重算 Digest 的 adversarial fixtures。最终 exact
-B1 review=`0 blocker / 0 major / 0 minor`。repository owner 已授权 r21 D0-D4 lifecycle、必要本地 commits、
+B1 review=`0 blocker / 0 major / 0 minor`。repository owner 随后授权并已完成 r21 D0-D4 lifecycle、必要本地 commits、
 D1 package-external trusted tuple、D2 唯一 revision-scoped AcceptanceRecord、D0/D3 未参与修改者 exact
 `0/0/0` reviews 与 D4 closeout。首次 D0 review=`0 blocker / 1 major / 0 minor`：envelope 未唯一冻结 D1
-tuple fields、D2 record contract、D3 strict-consumption matrix 与 D4 三路径状态转换；当前 successor 已补齐
-这些派发契约并等待 exact review。尚无 r21 tuple、record 或 acceptance。
+tuple fields、D2 record contract、D3 strict-consumption matrix 与 D4 三路径状态转换；successor D0
+review=`0/0/0`。D1 trusted tuple、D2 sole noncanonical AcceptanceRecord、D3 exact `0/0/0` review 与 filesystem-only
+strict accepted-consumption 均已闭合。D4 现已完成，r21 是 current selected accepted Blueprint input。
 
 ## 目标
 
@@ -36,11 +37,12 @@ privacy access、consent/policy basis、retention/hold/deletion、redaction 与 
 
 - 根 `AGENTS.md`、`STATUS.md`、[计划索引](README.md)、本计划与 Blueprint 子目录 `AGENTS.md`。
 - 当前唯一 selected accepted Blueprint input 是
-  `veronica-blueprint-kernel-v1-revision-0019`，Blueprint Digest 为
-  `sha256:4a87645f0bfbd7e8d8890ef7d7cfd275f9be54873bce29c8c0d23a0d1c17edc0`；acceptance authority 是
-  `veronica-repository-owner`，record identity 是 `b53bd028-debc-4049-8fb6-5aed5b88c46d`，record Digest
-  是 `sha256:bdeed5afd972e7b3f6fff7d27bf460254d13f8e0d3740a3064b7733c68de8ebb`。任何 dispatch 前必须重新
-  通过 filesystem-only strict accepted-consumption；r16、r18、r20 或其他历史 package 都不是 r21 input。
+  `veronica-blueprint-kernel-v1-revision-0021`，Blueprint Digest 为
+  `sha256:b92107877586eb761c5d932833b829ab43f13c83114c71529764fb3d6b965dbb`；acceptance authority 是
+  `veronica-repository-owner`，record identity 是 `bb15f661-2f85-4368-a63f-e914d9b32215`，record Digest
+  是 `sha256:31697641d2f203a46b52a7b552f6be92d15020e452f92c094d6e2574be51873f`。任何 dispatch 前必须重新
+  通过 filesystem-only strict accepted-consumption；r19 是 r21 的 historical execution input，r16、r18、r20
+  或其他历史 package 都不是 r21 input。
 - r19-local BP00/BP01 语义固定 information-layer separation、唯一 writer、product-scoped lineage、
   Conversation/Memory execution/source-cut、Workspace fork/merge 与 derived-content provenance；BP03R2 只能
   提供 directed data/privacy predicates，不能成为 Execution、Context、Workspace 或 final operation
@@ -242,9 +244,8 @@ AcceptanceRecord、tracked fixture/tuple、第二个 helper 或第十个 canonic
   predicate 与 BP04 physical execution/reconciliation 的单向关系，禁止 circular authority 或隐式 dual write。
 - 覆盖 authoritative state、Audit、Recording、Artifact/Object、Workspace/Conversation/Memory、cache/index/queue、
   backup、derived projection 和 telemetry 的差异化 retention/deletion/export obligations。
-- 当前只提出 distinct r21 standalone successor、unchanged `ADR-BP03R2-001-R1` 与三项 R2 ADR；本次
-  ProjectControl correction 不创建 Blueprint、Contract、fixture、Gate、
-  Evidence、Application 或实现。
+- 本切片交付 distinct r21 standalone successor、unchanged `ADR-BP03R2-001-R1` 与三项 R2 ADR；未创建
+  Contract、fixture、Gate、Evidence、Application 或实现。
 
 ## Non-goals
 
@@ -259,23 +260,22 @@ AcceptanceRecord、tracked fixture/tuple、第二个 helper 或第十个 canonic
 
 ## 所有权边界
 
-当前 D0 acceptance-envelope writable paths 恰为：
+BP03R2 writer 已关闭。D4 writable paths 恰为：
 
 - `plans/BP03R2_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md`
 - `plans/README.md`
 - `STATUS.md`
 
 r20 B1 Candidate 的九个 canonical members 与唯一 helper 已冻结为 immutable unaccepted history。r21 的九个
-canonical members 与唯一 noncanonical `verify_revision.py` 也已冻结并恢复只读；没有 glob 或额外 path。
-r19/r20/r21 package bytes、r19 AcceptanceRecord、BP03R1、BP03R3、BP04 计划及上述三路径以外的所有文件均
-受保护。D0 只建立未来 D1-D4 的 staged acceptance envelope，不发行 trusted tuple、不创建 AcceptanceRecord、
-不声明 acceptance；未参与修改者必须审查 exact immutable D0 candidate，未达 `0/0/0` 不得进入 D1。
+canonical members、唯一 noncanonical `verify_revision.py` 与 AcceptanceRecord 也已冻结并恢复只读；没有 glob
+或额外 path。r19/r20/r21 package bytes、BP03R1、BP03R3、BP04 计划及上述三路径以外的所有文件均受保护。
+D4 closeout 后上述三路径也恢复只读；未来工作必须先独立索引并满足自己的 readiness。
 
 ## 验证与审查
 
-- current r21 D0 envelope：`git diff --check`、exact three-path allowlist、本地 Markdown links、UTF-8/LF/final-LF、
+- current r21 D4 closeout：`git diff --check`、exact three-path allowlist、本地 Markdown links、UTF-8/LF/final-LF、
   无新增依赖/外部副作用，以及所有 `spec/**` bytes 不变。
-- 对 r19 complete external tuple 执行 filesystem-only strict accepted-consumption 与 no-Git adversarial
+- 对 r21 complete external tuple 执行 filesystem-only strict accepted-consumption 与 no-Git adversarial
   self-test；错误 authority、record identity/Digest、Blueprint Digest、ADR binding 或 canonical bytes 必须
   fail closed。
 - 核对 DC1/DH1/PB1/PP1/CV1/MM1/RD1/EX1 各有唯一 semantic writer，并确认
@@ -285,16 +285,16 @@ r19/r20/r21 package bytes、r19 AcceptanceRecord、BP03R1、BP03R3、BP04 计划
   race、source-cut drift、consent withdrawal、policy-basis conflict、retention/hold race、partial deletion、shared-key
   crypto erasure、backup restore、projection resurrection、secret/metadata leakage、no-export bypass、destination
   drift 和 unknown class/profile mapping。
-- 对 r21 执行 candidate integrity 与 no-Git adversarial self-test，确认九成员、三十三项 effective ADR、
-  empty replacements、canonical bytes 与下列 Digests；确认不存在 AcceptanceRecord：
+- 对 r21 执行 strict accepted-consumption 与 no-Git adversarial self-test，确认九成员、三十三项 effective ADR、
+  empty replacements、canonical bytes、唯一 AcceptanceRecord 与下列 Digests：
   `sha256:b92107877586eb761c5d932833b829ab43f13c83114c71529764fb3d6b965dbb`；
   `ADR-BP03R2-001-R1=sha256:8fa50b783298885ed306d138d5f26aaf47143fddb668e62e17bb50256c3c321a`；
   `ADR-BP03R2-002-R2=sha256:59152a04f86030962cb462f6e388e4c5de7aaf9ea4aa9746a9a835b6639575eb`；
   `ADR-BP03R2-003-R2=sha256:0f6e007c0b2591db2c8518452682f6fe17a329106c75e83b4461e1c63fac3b6b`；
   `ADR-BP03R2-004-R2=sha256:14e56790d9dc9849d8edccd41807f889622c43ff3e3f6041ef28d20efde776c1`。
-- 当前 exact three-path D0 candidate 需要未参与修改者 security/privacy-oriented
-  `0 blocker / 0 major / 0 minor` review；该结果只允许进入 D1，不是 trusted tuple、AcceptanceRecord、
-  Blueprint acceptance、privacy compliance、Contract Gate 或 security maturity。
+- D0 successor 与 D3 exact candidates 的未参与修改者 security/privacy-oriented reviews 均为
+  `0 blocker / 0 major / 0 minor`。D4 closeout 只记录已闭合 lifecycle，不是 privacy compliance、Contract Gate
+  或 security maturity。
 
 首次 candidate self-check 通过，但 independent review=`0 blocker / 3 major / 0 minor`：proposal 缺少
 metadata/canonicalization/package/helper exact inputs，handling 与 final authorization 有循环歧义，consent/
@@ -393,7 +393,7 @@ paths 加一个 helper 的 exact r21 writer、必要本地 candidate commits 与
 review=`0/1/0`；successor helper 闭合 README/普通成员 hidden governance field bypass 后，最终 exact B1
 review=`0/0/0`。r21 Blueprint Digest 为
 `sha256:b92107877586eb761c5d932833b829ab43f13c83114c71529764fb3d6b965dbb`，九个 canonical bytes 在 helper
-successor 中保持不变。repository owner 现已进一步授权 r21 D0-D4 staged lifecycle。
+successor 中保持不变。repository owner 随后进一步授权 r21 D0-D4 staged lifecycle。
 
 ## D0 acceptance envelope
 
@@ -418,11 +418,25 @@ successor 中保持不变。repository owner 现已进一步授权 r21 D0-D4 sta
   accepted predecessor；r20 继续 immutable unaccepted，BP03R3 继续 `planned` 且无 writer。D4 不启动
   Contract、Application、Gate/Evidence 或 maturity。
 
-当前 D0 尚不执行或合并 D1-D4，也不授权 BP03R3、Contract、Application 或 maturity。
+## Lifecycle result
+
+- corrected D0 exact candidate independent review=`0/0/0`。D1 package-external trusted tuple 已发行：
+  - revision=`veronica-blueprint-kernel-v1-revision-0021`
+  - Blueprint Digest=`sha256:b92107877586eb761c5d932833b829ab43f13c83114c71529764fb3d6b965dbb`
+  - authority=`veronica-repository-owner`
+  - record identity=`bb15f661-2f85-4368-a63f-e914d9b32215`
+  - record Digest=`sha256:31697641d2f203a46b52a7b552f6be92d15020e452f92c094d6e2574be51873f`
+- D2 只新增唯一 revision-scoped noncanonical `ACCEPTANCE_RECORD`；九个 canonical members 与 helper 均与
+  B1 bytes 一致。D3 exact D2 candidate independent review=`0/0/0`；current tree 与无 `.git` export 的 strict
+  accepted-consumption 均通过，错误 authority、record identity/Digest、Blueprint Digest、ADR binding、record
+  bytes 与 canonical bytes 全部 fail closed。
+- D4 只更新本计划、`plans/README.md` 与 `STATUS.md`。BP03R2=`accepted`，r21 成为 current selected accepted
+  input；r19 转为 immutable historical accepted predecessor，r20 继续 immutable unaccepted。BP03R3 继续
+  `planned` 且无 writer。该 closeout 不启动 Contract、Application、Gate/Evidence 或 maturity。
 
 ## 停止条件
 
-- r19 tuple 漂移、strict accepted-consumption 失败，r21 需要读取 r16/r18/r20/history 才能自包含，或 historical
+- r21 tuple 漂移、strict accepted-consumption 失败，r21 需要读取 r19/r16/r18/r20/history 才能自包含，或 historical
   identity 必须被 repair/rebind。
 - Data Classification、Data Handling、Consent Projection、Privacy Access、Data Lifecycle 或 Export Governance
   出现双重 semantic writer；BP01、BP02、BP03R3、BP04、exporter/backend 或 storage observation 必须反向定义

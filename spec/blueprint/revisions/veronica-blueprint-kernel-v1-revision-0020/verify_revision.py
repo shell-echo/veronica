@@ -131,7 +131,8 @@ LIFECYCLE_FIELD_RE = re.compile(
     r"(?i)(?<![A-Za-z0-9_])(?:status|lifecycle_status|decision_status)\s*:"
 )
 ADR_IDENTITY_FIELD_RE = re.compile(
-    r"(?i)(?<![A-Za-z0-9_])Decision Revision identity\s*:\s*`([^`\n]+)`"
+    r"(?i)(?<![A-Za-z0-9_])Decision[\s\u200b\ufeff]+Revision"
+    r"[\s\u200b\ufeff]+identity[\s\u200b\ufeff]*:[\s\u200b\ufeff]*`([^`\n]+)`"
 )
 
 
@@ -710,6 +711,9 @@ def run_self_test(args: argparse.Namespace) -> None:
             b"Decision Revision identity: `ADR-BP00-002-R2`\n",
             b"- Decision Revision identity : `ADR-BP00-002-R2`\n",
             b"\t- Decision Revision identity: `ADR-BP00-002-R2`\n",
+            "Decision\u2003Revision\u2003identity\u2003: `ADR-BP00-002-R2`\n".encode(
+                "utf-8"
+            ),
         )
         for variant_index, variant in enumerate(identity_variants):
             foreign_identity_root = temporary_root / f"foreign-identity-field-{variant_index}"

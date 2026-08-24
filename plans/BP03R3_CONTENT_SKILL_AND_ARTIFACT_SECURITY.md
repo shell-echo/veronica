@@ -5,7 +5,9 @@
 `in_progress`。BP03R2/r21 已 accepted；当前只在本计划、`plans/README.md` 与 `STATUS.md` 三条
 ProjectControl paths 执行独立 readiness reconciliation。readiness 提出 distinct r22 standalone successor、
 十个 canonical members、一个 noncanonical verifier 与四项新 ADR，但尚无 Blueprint writer、Candidate、
-Digest、AcceptanceRecord、trusted tuple 或 acceptance。
+Digest、AcceptanceRecord、trusted tuple 或 acceptance。首次 exact readiness review=`0 blocker / 1 major /
+0 minor`：四类 decision 尚缺统一的 initial expected-absence、exact predecessor CAS、unique-current 与全部
+negative/stale/conflicting/multiply-current no-grant contract；当前 successor correction 补齐该 finding，等待复审。
 
 ## 目标
 
@@ -57,6 +59,34 @@ source role/precedence；Content Interpretation Safety 只判断一种 exact int
 一个 exact SkillPackageRevision 的安全谓词；Artifact Scan 只把 governed evidence 转为一个 exact scan outcome。
 任何 `satisfied`、`allowed` 或 `passed` 都不是 lifecycle、eligibility、installation、execution、authorization、
 delivery、qualification、business/production use 或 maturity。
+
+## Common decision revision and current-head contract
+
+UC1/IM1/SK1/AS1 全部遵守同一 immutable revision discipline，但四种 identity namespace 与 current sequence
+保持分离，不能共享或替代 current head：
+
+- 每个 semantic authority 是其 decision identity/revision 的唯一 writer。每个 revision 必须绑定 opaque own
+  decision identity、opaque revision identity、canonical payload Digest、exact subject与 lineage、kind、
+  action/mode、purpose、representation、policy scope、issuer、issued-at、idempotency和完整 decision payload。
+- initial issuance 必须对该完整 decision key 绑定 `expected-absence`，并以 authority-owned atomic compare-and-set
+  从 absent 建立唯一 current head。same-idempotency/same-payload 是同一 issuance；same-idempotency/different-
+  payload、两个 competing initial revisions 或 stale expected-absence 都是 conflict，不能建立第二个 head。
+- 每个 successor 必须绑定 exact predecessor decision identity、predecessor revision identity与 payload Digest，
+  并以 `expected-current` atomic compare-and-set替换唯一 current head。stale predecessor、Digest mismatch、fork、
+  duplicate successor、reordered revision或 competing CAS全部 fail closed，不得发行或选择一个隐式 winner。
+- denial、unresolved、expiry、revocation、policy/content/representation/evidence drift或 supersession通过新的 immutable
+  successor表达，不重写历史 positive revision。检测到 drift但尚无有效 successor时，旧 positive结果立即不再
+  current-applicable并提供 no grant；observation、cache、receipt或历史 success不能恢复它。
+- consumer只有在恰有一个可验证 current head、该 head是对应 decision kind唯一声明的 positive outcome、且 exact
+  revision/Digest/subject/lineage/action/mode/purpose/representation/policy/evidence/coverage/expiry与全部 upstream
+  current references一致时，才能消费 positive predicate。`denied`、`failed`、`unresolved`、missing、expired、
+  revoked、stale、conflicting、forked、multiply-current或无法证明 current的状态全部 no-grant/fail-closed。
+- multiply-current或损坏的 head state不是可自动合并的 ordinary successor input；所有消费和后继发行停止，保留
+  conflicting immutable evidence，并进入 separately governed recovery/incident boundary。BP04/Contract可以可靠
+  恢复/隔离存储，但不能选择 semantic winner或重写 decision history。
+- 一个 decision引用另一个predicate时，必须绑定对方 exact identity/revision/Digest并在消费时验证其 unique current
+  head；任何 upstream漂移使 dependent positive predicate不可继续消费，且不能由依赖缓存、same bytes或latest alias
+  维持 currentness。
 
 ## r22 successor proposal
 
@@ -111,7 +141,8 @@ AcceptanceRecord 或 package 外依赖。
   revision、applicable classification/privacy/lifecycle/export references、evidence/coverage sequence、expiry、
   idempotency、reason 与 expected-current。
 - outcome closed 为 `satisfied`、`denied`、`unresolved`。只有 unique current `satisfied` 可作为同一 exact
-  consumption 的 predicate；它不把 content 变成 instruction/control authority，也不改变 BP01 precedence。
+  consumption 的 positive predicate；其他 outcome与任何 non-current状态全部 no-grant。它不把 content 变成
+  instruction/control authority，也不改变 BP01 precedence。
 - nested instruction、quoted policy、retrieval result、Memory、Tool/Provider/model output、document metadata、
   image/audio/video text、steganographic/encoded content、generated tool call 或 claimed system message 都保持
   subject content。缺少 authoritative BP01 role、current policy、完整 evidence/coverage、lineage 或 exact
@@ -129,7 +160,8 @@ AcceptanceRecord 或 package 外依赖。
   downstream `DataHandlingDecision`）、coverage、expiry、reason、idempotency 与 expected-current。
   dependency graph必须由 current policy显式声明并保持无环；为产生 Skill/scan predicate 而执行的 governance
   operation不得消费正在产生的同一 decision或其 downstream consumer。
-- outcome closed 为 `allowed`、`denied`、`unresolved`。一个 mode 的 `allowed` 不传递给另一 mode；
+- outcome closed 为 `allowed`、`denied`、`unresolved`。只有 unique current `allowed` 是该 exact mode的 positive
+  predicate；其他 outcome与任何 non-current状态全部 no-grant。一个 mode 的 `allowed` 不传递给另一 mode；
   `opaque_store` 或 `opaque_pass_through` 绝不授予 parse/render/model-consume/transform/execute。extension、MIME、
   filename、magic bytes、outer archive/manifest、Provider claim、historical success 或 sandbox presence 都不能
   单独产生 `allowed`。
@@ -143,7 +175,8 @@ AcceptanceRecord 或 package 外依赖。
   lifecycle/export predicates（不含 downstream `DataHandlingDecision`）、revocation/expiry、policy、
   evidence/coverage、reason、idempotency 与 expected-current。
 - outcome closed 为 `satisfied`、`denied`、`unresolved`。只有 unique current `satisfied` 是 later BP02 decision
-  的一个 predicate；它不安装、激活、resolve、dispatch、execute、admit、qualify 或提升 Skill。
+  的一个 positive predicate；其他 outcome与任何 non-current状态全部 no-grant。它不安装、激活、resolve、
+  dispatch、execute、admit、qualify 或提升 Skill。
 - `declarative_only` 仍需 exact current predicate；`executable_bearing` 不自动 denied，但必须由 current policy
   明确覆盖其 exact capabilities/isolation；`unresolved`、mutable/missing dependency、dynamic download、signer/
   provenance conflict、scope expansion、revocation或 content drift 必须 `unresolved/denied`。
@@ -161,7 +194,8 @@ AcceptanceRecord 或 package 外依赖。
   classification/privacy/lifecycle/export predicates（不含 downstream `DataHandlingDecision`）、expiry、reason、
   idempotency 与 expected-current；这些 operation predicates不得反向消费正在产生的 scan outcome。scanner/
   engine identity/version保留为protected observation/attestation，不成为平台公共identity或兼容承诺。
-- outcome closed 为 `passed`、`failed`、`unresolved`。`passed` 要求 current policy要求的 exact closure 全覆盖、
+- outcome closed 为 `passed`、`failed`、`unresolved`。只有 unique current `passed` 是 positive predicate；其他
+  outcome与任何 non-current状态全部 no-grant。`passed` 要求 current policy要求的 exact closure 全覆盖、
   no unresolved region、evidence与 subject完全匹配；它仍只是 BP03 predicate。partial scan、timeout、engine exit 0、
   clean Provider claim、old pass、unknown format/rule、encrypted/unreachable nested content 或 coverage mismatch
   必须 `unresolved/failed`。
@@ -235,6 +269,9 @@ Blueprint candidate commit。review 达 `0/0/0` 后仍需 repository owner 另�
 - writer/decision检查：UC1/IM1/SK1/AS1各有唯一 writer；所有 identity/revision、subject、lineage、action/mode、
   purpose、representation、policy、evidence/coverage、closed outcome、expiry、idempotency、expected-current及
   downstream reference matching可区分且 fail closed。
+- current-head检查：四类 initial expected-absence、same-idempotency replay/conflict、exact predecessor identity/
+  revision/Digest、atomic CAS、single current head、negative successor、drift invalidation与 unique-current positive
+  consumption完整；stale/fork/competing/multiply-current必须 no-grant且不得隐式选winner。
 - anti-cycle检查：BP01/BP02 source -> BP03R2 predicates -> BP03R3 predicates -> DataHandling -> final authorization
   -> executor；BP03R3不消费自身 downstream authorization来定义同一 predicate。
 - adversarial fixtures 至少覆盖：nested/quoted/encoded/steganographic injection、retrieval/Memory poisoning、
@@ -244,6 +281,9 @@ Blueprint candidate commit。review 达 `0/0/0` 后仍需 repository owner 另�
   reordered/mismatched coverage、scanner timeout/exit-0 false pass、rule/profile drift、output pass inheritance、
   dynamic Skill download、dependency/signer/provenance drift、Credential/network/file/process scope expansion、
   cross-Tenant escape、revocation/cleanup race与 stale decision replay。
+- 并发/currentness fixtures至少覆盖：两个initial expected-absence竞争、两个successor竞争、stale predecessor、
+  predecessor Digest mismatch、same-idempotency different-payload、negative successor后的old-positive replay、
+  policy/content/evidence drift未闭合、duplicate/fork/reordered revision与multiply-current corruption。
 - positive controls 必须证明 opaque pass-through、declarative-only Skill 或 clean scan 在 exact current policy允许时
   可以产生对应 predicate，而仍不产生 instruction authority、lifecycle、eligibility、authorization或 maturity。
 - 需要未参与修改者 security-oriented review exact immutable ProjectControl candidate，verdict 必须为
@@ -264,6 +304,8 @@ Blueprint candidate commit。review 达 `0/0/0` 后仍需 repository owner 另�
   unknown/missing/stale/conflicting/partial/coverage mismatch必须被当作 positive outcome。
 - 无法区分subject、mode/action、purpose、representation、policy/rules、evidence coverage、expiry或current successor，
   或同一 decision可跨Tenant、purpose、representation、output revision复用。
+- 任一 decision无法使用 initial expected-absence、exact predecessor identity/revision/Digest与atomic CAS保持single
+  current head，或negative/stale/conflicting/forked/multiply-current状态必须被当作positive或隐式选择winner。
 - 必须选择具体框架/产品、引入依赖、创建Contract/Gate/Evidence/Application/implementation，或修改当前三路径外
   任何文件才能完成 readiness。
 - Scope、Non-goals、四ADR proposal、ten canonical + one helper完整writer set、验证、review或停止条件实质变化。
@@ -283,6 +325,9 @@ readiness candidate提交前只撤销当前三路径修改；提交后使用新�
   standalone package，同时保持 accepted c14n-v2/ADR/record协议不变。
 - 原计划只写“unknown fail closed”，未固定 identity/currentness/coverage/outcome；readiness补齐每个 decision的
   exact subject/action/purpose/representation/policy/evidence/expiry/expected-current binding。
+- 首次 readiness review的 current-head Major由successor correction闭合：四类decision统一增加immutable own
+  identity/revision/payload Digest、initial expected-absence、exact predecessor CAS、unique-current positive与全部
+  negative/stale/conflicting/forked/multiply-current no-grant。
 
 ## 剩余风险
 

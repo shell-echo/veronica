@@ -20,7 +20,9 @@ writer 已完成。首次 B1 review=`0 blocker / 1 major / 0 minor`，唯一 Maj
 同一 fail-closed 检查覆盖全部 canonical members，并补齐重算 Digest 的 adversarial fixtures。最终 exact
 B1 review=`0 blocker / 0 major / 0 minor`。repository owner 已授权 r21 D0-D4 lifecycle、必要本地 commits、
 D1 package-external trusted tuple、D2 唯一 revision-scoped AcceptanceRecord、D0/D3 未参与修改者 exact
-`0/0/0` reviews 与 D4 closeout。当前只执行 D0 acceptance envelope；尚无 r21 tuple、record 或 acceptance。
+`0/0/0` reviews 与 D4 closeout。首次 D0 review=`0 blocker / 1 major / 0 minor`：envelope 未唯一冻结 D1
+tuple fields、D2 record contract、D3 strict-consumption matrix 与 D4 三路径状态转换；当前 successor 已补齐
+这些派发契约并等待 exact review。尚无 r21 tuple、record 或 acceptance。
 
 ## 目标
 
@@ -391,10 +393,32 @@ paths 加一个 helper 的 exact r21 writer、必要本地 candidate commits 与
 review=`0/1/0`；successor helper 闭合 README/普通成员 hidden governance field bypass 后，最终 exact B1
 review=`0/0/0`。r21 Blueprint Digest 为
 `sha256:b92107877586eb761c5d932833b829ab43f13c83114c71529764fb3d6b965dbb`，九个 canonical bytes 在 helper
-successor 中保持不变。repository owner 现已进一步授权 r21 D0-D4 staged lifecycle；D0 只写当前三份
-ProjectControl 文档，D1 才能发行 package-external trusted tuple，D2 只能增加唯一 revision-scoped
-AcceptanceRecord，D3 必须审查 exact immutable D2 candidate，D4 才能 closeout。当前 D0 尚不执行或合并
-D1-D4，也不授权 BP03R3、Contract、Application 或 maturity。
+successor 中保持不变。repository owner 现已进一步授权 r21 D0-D4 staged lifecycle。
+
+## D0 acceptance envelope
+
+- D0 writable paths 恰为本计划、`plans/README.md` 与 `STATUS.md`；只记录 B1 review，并冻结下述 D1 tuple、
+  D2 sole noncanonical record、D3 exact review/strict consumption 与 D4 closeout 顺序。
+- D1 才能在可见任务上下文发行 package-external trusted tuple：revision=
+  `veronica-blueprint-kernel-v1-revision-0021`、Blueprint Digest=
+  `sha256:b92107877586eb761c5d932833b829ab43f13c83114c71529764fb3d6b965dbb`、authority=
+  `veronica-repository-owner`，以及届时新生成的 record identity/Digest。D0 不预造后两项；D1 只发行完整
+  tuple，不写 tracked 文件。
+- D2 唯一 writable path 将是
+  `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0021/ACCEPTANCE_RECORD`；record 必须保持
+  noncanonical，声明 `decision=accepted`，并精确绑定 D1 tuple 的 authority、record identity/Digest、r21
+  revision/Blueprint Digest 与 `DECISIONS.md` 的完整有序三十三项 effective ADR identity/Digest。D2 不得
+  修改九个 canonical members、helper 或任何 ProjectControl 文件。
+- D2 后必须由未参与修改者对 exact immutable commit 做 D3 `0/0/0`。D3 必须使用 D1 完整 tuple 对无 Git
+  filesystem export 执行 r21 strict accepted-consumption，并证明错误 authority、record identity、record
+  Digest、Blueprint Digest、ADR binding、record bytes 或 canonical bytes 全部 fail closed；r19/r20 bytes 与
+  lifecycle state 也必须无漂移。D3 不修改任何文件。
+- D4 writable paths 恰为本计划、`plans/README.md` 与 `STATUS.md`。只有 D3 `0/0/0` 与上述严格消费全部通过后，
+  D4 才能将 BP03R2 设为 `accepted`、r21 设为 current selected accepted input、r19 转为 immutable historical
+  accepted predecessor；r20 继续 immutable unaccepted，BP03R3 继续 `planned` 且无 writer。D4 不启动
+  Contract、Application、Gate/Evidence 或 maturity。
+
+当前 D0 尚不执行或合并 D1-D4，也不授权 BP03R3、Contract、Application 或 maturity。
 
 ## 停止条件
 

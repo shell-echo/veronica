@@ -137,9 +137,11 @@ canonical source、Digest input、record input 或 trust authority。
   `ADR-BP03R2-002-R2=sha256:59152a04f86030962cb462f6e388e4c5de7aaf9ea4aa9746a9a835b6639575eb`、
   `ADR-BP03R2-003-R2=sha256:0f6e007c0b2591db2c8518452682f6fe17a329106c75e83b4461e1c63fac3b6b`、
   `ADR-BP03R2-004-R2=sha256:14e56790d9dc9849d8edccd41807f889622c43ff3e3f6041ef28d20efde776c1`。
-  owner 现已授权 r21 D0-D4 staged lifecycle；当前只在 BP03R2 计划、计划索引与本状态文件准备 D0
-  acceptance envelope，尚未发行 D1 trusted tuple、创建 D2 AcceptanceRecord 或声明 acceptance。r19 继续是
-  current selected accepted input，BP03R3 继续 `planned` 且无 writer。
+  owner 现已授权 r21 D0-D4 staged lifecycle；首次 D0 review=`0 blocker / 1 major / 0 minor`，因为 envelope
+  未唯一冻结 D1 tuple fields、D2 record contract、D3 strict-consumption matrix 与 D4 三路径状态转换。当前
+  successor 已在 BP03R2 计划、计划索引与本状态文件三路径补齐派发契约，仍只准备 D0 envelope，尚未发行
+  D1 trusted tuple、创建 D2 AcceptanceRecord 或声明 acceptance。r19 继续是 current selected accepted input，
+  BP03R3 继续 `planned` 且无 writer。
 - BP02R1 r15 exact B1 candidate 的 Blueprint Digest 是
   `sha256:d6eae2c21f1e666292bafb44741182affec123eba5224404558205551c24a38f`；新增 ADR Digests 分别是
   `ADR-BP02-003-R1=sha256:b1d34334d151bb802bd9cc77ca46a1de8027a340823efd46926ffd8eb1b4cb0d`

@@ -118,9 +118,10 @@ Rollback/Risk 统一为 r21，并只对移除 `Cf`/非 LF `Cc` 后暴露 forbidd
 helper 未对 README/普通 canonical members 执行 hidden-governance shadow；successor helper 已闭合并补齐
 adversarial fixtures，九 canonical bytes 与 Blueprint Digest
 `sha256:b92107877586eb761c5d932833b829ab43f13c83114c71529764fb3d6b965dbb` 不变，最终 exact B1
-review=`0/0/0`。owner 现授权 r21 D0-D4 staged lifecycle；当前 D0 writable paths 仅为本索引、BP03R2
-计划与 `STATUS.md`，只准备 acceptance envelope，尚不发行 D1 tuple、不创建 D2 record、不声明 acceptance。
-BP03R3 继续 `planned` 且无 writer。
+review=`0/0/0`。owner 现授权 r21 D0-D4 staged lifecycle；首次 D0 review=`0/1/0`，因为 envelope 未唯一
+冻结 D1 tuple fields、D2 record contract、D3 strict-consumption matrix 与 D4 三路径状态转换。当前 successor
+已在本索引、BP03R2 计划与 `STATUS.md` 三路径补齐派发契约，仍只准备 acceptance envelope，尚不发行 D1
+tuple、不创建 D2 record、不声明 acceptance。BP03R3 继续 `planned` 且无 writer。
 
 ## 执行规则
 

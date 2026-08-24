@@ -3,13 +3,13 @@
 > 最后更新：2026-08-24
 
 Veronica 仍处于 Blueprint architecture design。BP00、BP00R1、BP00R2、BP00R3、BP00R4、BP01、
-BP02、BP02R1、BP02R2、BP03、BP03R1 与 BP03R2 均为 `accepted`；BP03R3 为 `in_progress`，BP04 与 BP05 为 `planned`。
-BP03R2 r21 已完成 corrected B1、corrected D0 与 D3 independent `0/0/0` reviews、D1 package-external trusted
-tuple、D2 revision-scoped AcceptanceRecord、strict accepted-consumption 与 D4 Repository closeout，是 current
-selected accepted Blueprint input。BP03R1 r19 与 BP03 r18 已转为 immutable historical accepted predecessor。
+BP02、BP02R1、BP02R2、BP03、BP03R1、BP03R2 与 BP03R3 均为 `accepted`；BP04 与 BP05 为 `planned`。
+BP03R3 r22 已完成 B1、D0 与 D3 independent `0/0/0` reviews、D1 package-external trusted tuple、D2
+revision-scoped AcceptanceRecord、strict accepted-consumption 与 D4 Repository closeout，是 current selected
+accepted Blueprint input。BP03R2 r21、BP03R1 r19 与 BP03 r18 已转为 immutable historical accepted predecessor。
 r16、r15、r14、r12、r11、r7、
 revision-0004 与更早 accepted revisions 均保持 immutable historical accepted history；r5、r6、r8、r9、r10
-与 r13、r17 standalone snapshot Candidates 均保持 immutable unaccepted history。历史 snapshots 都不是 r21 input。
+与 r13、r17 standalone snapshot Candidates 均保持 immutable unaccepted history。历史 snapshots 都不是 r22 input。
 BP02 已接受的内容只覆盖 Capability Port/Profile identity、compatible evolution 与 classification/non-grant
 boundary 的 initial slice。owner 已接受 P0 split：BP02R1 只规划 Capability scope/checkpoint 与必要
 Provider/Binding boundary，BP02R2 只规划 Artifact、transformation 与 Skill content boundary。BP02R1
@@ -41,40 +41,41 @@ Gate/Evidence 和 Application implementation 均未开始。
 | BP02R2 | `accepted` | r16 lifecycle 已闭合，现为 immutable historical accepted predecessor。 |
 | BP03 | `accepted` | r18 B1、D1-D4、strict accepted-consumption 与 required independent reviews 已闭合；现为 immutable historical accepted predecessor，r17 保持 immutable unaccepted history。 |
 | BP03R1 | `accepted` | r19 lifecycle 已闭合，现为 immutable historical accepted predecessor。 |
-| BP03R2 | `accepted` | r20 B1 review=`0/2/0` 并保持 immutable unaccepted；r21 B1/D0/D3 reviews、D1-D2、strict accepted-consumption 与 D4 closeout 已闭合，r21 为 current selected accepted input。 |
-| BP03R3 | `in_progress` | r22 十 canonical + one helper、37 ADR B1 Candidate 与 independent review=`0/0/0` 已闭合；当前执行三路径 D0 envelope，无 record/tuple/acceptance。 |
-| BP04-BP05 | `planned` | BP04 等待 BP03R3 accepted；BP05 继续等待 BP04 accepted 与单独索引的 TF00 work。 |
+| BP03R2 | `accepted` | r21 lifecycle 已闭合，现为 immutable historical accepted predecessor；r20 保持 immutable unaccepted。 |
+| BP03R3 | `accepted` | r22 B1/D0/D3 reviews、D1-D2、strict accepted-consumption 与 D4 closeout 已闭合；r22 为 current selected accepted input。 |
+| BP04-BP05 | `planned` | BP04 readiness 尚未启动；BP05 继续等待 BP04 accepted 与单独索引的 TF00 work。 |
 
 ## 当前 accepted upstream input
 
 当前 selected accepted BlueprintRevision 为
-`veronica-blueprint-kernel-v1-revision-0021`，canonical Digest 为
-`sha256:b92107877586eb761c5d932833b829ab43f13c83114c71529764fb3d6b965dbb`。
+`veronica-blueprint-kernel-v1-revision-0022`，canonical Digest 为
+`sha256:c39b130005333e6d4894a62d649556ddf92a279881843ba6d3dfcd1dc91d28b7`。
 其 package-external acceptance authority 是 `veronica-repository-owner`；
-AcceptanceRecord/trusted record identity 为 `bb15f661-2f85-4368-a63f-e914d9b32215`，canonical
-record Digest 为 `sha256:31697641d2f203a46b52a7b552f6be92d15020e452f92c094d6e2574be51873f`。
+AcceptanceRecord/trusted record identity 为 `3887c575-bd27-4894-93eb-b828d42749d6`，canonical
+record Digest 为 `sha256:d3181769fdb802247f3490b1c3f4a5eadae1299b65fd421cb1c19d75dd2a0a18`。
 D2 strict accepted-consumption 已验证该 binding，D3 对 exact immutable D2 candidate 的独立
-只读 verdict 为 `0 blocker / 0 major / 0 minor`，完整有序 r21 effective ADR binding 也已
+只读 verdict 为 `0 blocker / 0 major / 0 minor`，完整有序 r22 effective ADR binding 也已
 验证（ADR-BP00-001-R2 至 ADR-BP00-007-R2，随后 ADR-BP00-008-R4，再随后
 ADR-BP01-001-R1 至 ADR-BP01-008-R1，随后 ADR-BP02-001-R1 至 ADR-BP02-007-R1，随后
 ADR-BP03-001-R1 至 ADR-BP03-003-R1，随后 ADR-BP03R1-001-R1 至 ADR-BP03R1-003-R1，最后
-ADR-BP03R2-001-R1、ADR-BP03R2-002-R2、ADR-BP03R2-003-R2 与 ADR-BP03R2-004-R2）。AcceptanceRecord 与 package-external tuple 承担
+ADR-BP03R2-001-R1、ADR-BP03R2-002-R2、ADR-BP03R2-003-R2 与 ADR-BP03R2-004-R2，最后
+ADR-BP03R3-001-R1、ADR-BP03R3-002-R1、ADR-BP03R3-003-R1 与 ADR-BP03R3-004-R1）。AcceptanceRecord 与 package-external tuple 承担
 lifecycle authority；这些 Digest、Repository review 与状态文档不构成 trust anchor 或 maturity conclusion。
 
-r19、r18、r16、r15、r14、r12、r11、r7、accepted revision-0004 与更早 accepted revisions 均是 immutable historical accepted
-revisions，但不再是 current selected downstream input。它们不作为 r21 的 base、dependency、
+r21、r19、r18、r16、r15、r14、r12、r11、r7、accepted revision-0004 与更早 accepted revisions 均是 immutable historical accepted
+revisions，但不再是 current selected downstream input。它们不作为 r22 的 base、dependency、
 canonical source、Digest input、record input 或 trust authority。
 
 ## 未关闭风险
 
 - r5、r6、r8、r9 与 r10 Candidate 均保持 immutable historical content。r6 review 的
   package-locator Major 由 r7 standalone snapshot 闭合；r7 与 r11 仅为历史 accepted revisions
-  与 Repository ProjectControl context，绝不进入 r21 的 architecture applicability 或任何验证 input。
-  历史 Candidate 与 ADR-BP00-008-R1/R2/R3 均不得 rebind、repair in place、accept 或成为 r21
+  与 Repository ProjectControl context，绝不进入 r22 的 architecture applicability 或任何验证 input。
+  历史 Candidate 与 ADR-BP00-008-R1/R2/R3 均不得 rebind、repair in place、accept 或成为 r22
   当前 authority。
 - BP01 已接受 r12 的 Blueprint architecture content，BP02 已接受 r14 initial slice，BP02R1 已接受 r15
   Capability/Provider boundary，BP02R2 已接受 r16 Artifact/transformation/Skill content boundary；这些
-  closeout 不启动 BP03R3-BP05、Contract、
+  closeout 不启动 BP04-BP05、Contract、
   Application、Module、TF00、Gate/Evidence、Kernel Freeze、Evaluation 或任何成熟度结论。历史
   readiness、dispatch 和 execution baseline 均不构成后继 implementation authorization。
 - BP03 readiness 已确认 r16 提供 BP00 product lineage、BP01 execution/context 与 BP02 Capability/
@@ -161,9 +162,12 @@ canonical source、Digest input、record input 或 trust authority。
   verifier 与三十七项 effective ADR 随后形成 B1 Candidate；Blueprint Digest 为
   `sha256:c39b130005333e6d4894a62d649556ddf92a279881843ba6d3dfcd1dc91d28b7`。candidate integrity、no-Git
   self-test、r21 三十三项 inherited payload byte comparison 与 exact independent B1 review=`0/0/0` 均通过。
-  BP03R3=`in_progress`，当前仅在本计划、计划索引与本状态文件准备 D0 acceptance envelope；尚无 trusted
-  tuple、AcceptanceRecord 或 acceptance。owner 已授权自主完成当前模块所需后继计划、必要本地 commits 与
-  exact-candidate 独立审查，但未授权 push 或外部发布。BP04 继续 `planned`，没有 reliability writer。
+  D0 与 D3 exact reviews=`0/0/0`；D1 tuple、D2 sole noncanonical AcceptanceRecord、current/no-Git strict
+  accepted-consumption 与错误 tuple/ADR/record/canonical bytes fail-closed 均已闭合。record identity 为
+  `3887c575-bd27-4894-93eb-b828d42749d6`，record Digest 为
+  `sha256:d3181769fdb802247f3490b1c3f4a5eadae1299b65fd421cb1c19d75dd2a0a18`。D4 只更新三份
+  ProjectControl：BP03R3=`accepted`，r22 为 current selected accepted input，r21 为 immutable historical
+  accepted predecessor。未授权 push 或外部发布；BP04 继续 `planned`，没有 reliability writer。
 - BP02R1 r15 exact B1 candidate 的 Blueprint Digest 是
   `sha256:d6eae2c21f1e666292bafb44741182affec123eba5224404558205551c24a38f`；新增 ADR Digests 分别是
   `ADR-BP02-003-R1=sha256:b1d34334d151bb802bd9cc77ca46a1de8027a340823efd46926ffd8eb1b4cb0d`

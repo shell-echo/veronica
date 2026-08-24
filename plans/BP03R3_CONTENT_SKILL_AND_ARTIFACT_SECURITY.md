@@ -2,15 +2,16 @@
 
 ## 状态
 
-`in_progress`。BP03R2/r21 已 accepted；本计划、`plans/README.md` 与 `STATUS.md` 三条 ProjectControl paths 已完成
+`accepted`。BP03R2/r21 已转为 immutable historical accepted predecessor；本计划、`plans/README.md` 与 `STATUS.md` 三条 ProjectControl paths 已完成
 独立 readiness reconciliation。readiness 提出 distinct r22 standalone successor、
 十个 canonical members、一个 noncanonical verifier 与四项新 ADR，但尚无 Blueprint writer、Candidate、
 Digest、AcceptanceRecord、trusted tuple 或 acceptance。首次 exact readiness review=`0 blocker / 1 major /
 0 minor`：四类 decision 尚缺统一的 initial expected-absence、exact predecessor CAS、unique-current 与全部
 negative/stale/conflicting/multiply-current no-grant contract；successor correction 已补齐该 finding，exact
 independent review=`0 blocker / 0 major / 0 minor`。exact r22 B1 Candidate 已按十一条路径物化；Candidate
-integrity、no-Git self-test、继承载荷比较与独立 B1 review=`0 blocker / 0 major / 0 minor` 均通过。当前只执行
-三路径 D0 acceptance envelope；尚无 trusted tuple、AcceptanceRecord 或 acceptance。
+integrity、no-Git self-test、继承载荷比较与独立 B1 review=`0 blocker / 0 major / 0 minor` 均通过。D0 review、
+D1 package-external tuple、D2 sole revision-scoped AcceptanceRecord、D3 exact `0/0/0` review、
+strict accepted-consumption 与 D4 closeout 均已闭合。r22 是 current selected accepted input。
 repository owner 已授权自主安排本模块后继计划直至完成，并允许必要本地 ProjectControl/candidate commits
 与未参与修改者对 exact candidate Commit 执行独立 `0/0/0` 审查；该授权不包含 push 或任何外部发布。
 
@@ -26,11 +27,12 @@ executable-bearing Skill 和 Artifact scanning 建立四组可区分、具名、
 
 - 根 `AGENTS.md`、`STATUS.md`、[计划索引](README.md)、本计划与 Blueprint 子目录 `AGENTS.md`。
 - 当前唯一 selected accepted Blueprint input 是
-  `veronica-blueprint-kernel-v1-revision-0021`，Blueprint Digest 为
-  `sha256:b92107877586eb761c5d932833b829ab43f13c83114c71529764fb3d6b965dbb`；acceptance authority 是
-  `veronica-repository-owner`，record identity 是 `bb15f661-2f85-4368-a63f-e914d9b32215`，record Digest
-  是 `sha256:31697641d2f203a46b52a7b552f6be92d15020e452f92c094d6e2574be51873f`。任何 dispatch 前必须重新
-  通过 filesystem-only strict accepted-consumption；r16、r18、r19、r20 或其他历史 package 都不是 r22 input。
+  `veronica-blueprint-kernel-v1-revision-0022`，Blueprint Digest 为
+  `sha256:c39b130005333e6d4894a62d649556ddf92a279881843ba6d3dfcd1dc91d28b7`；acceptance authority 是
+  `veronica-repository-owner`，record identity 是 `3887c575-bd27-4894-93eb-b828d42749d6`，record Digest
+  是 `sha256:d3181769fdb802247f3490b1c3f4a5eadae1299b65fd421cb1c19d75dd2a0a18`。任何 dispatch 前必须重新
+  通过 filesystem-only strict accepted-consumption；r21 是 r22 的 historical execution input，r16、r18、r19、
+  r20 或其他历史 package 都不是 r22 input。
 - r21-local BP01 语义固定 immutable authorized source cut、provenance、trust classification、instruction
   precedence、Context projection 与 final-authority revalidation。Prompt、History、Memory、retrieval、Tool/
   Provider/model output、Skill、Artifact 或 external content 进入 Context 不会取得 control authority；BP03R3
@@ -251,20 +253,19 @@ boolean safe、latest/current alias、same-Tenant、same Digest、历史 pass �
 
 ## 所有权边界
 
-当前 D0 acceptance-envelope writable paths 恰为：
+BP03R3 writer 已关闭。D4 writable paths 恰为：
 
 - `plans/BP03R3_CONTENT_SKILL_AND_ARTIFACT_SECURITY.md`
 - `plans/README.md`
 - `STATUS.md`
 
-`spec/**`（包括已冻结的 r22 Candidate 与 helper）、r21 accepted package/record/helper、r20、BP03R2、BP04及
-其他路径全部只读。D0 只记录 B1 结果并冻结 D1-D4 的顺序与边界，不发行 trusted tuple、不创建
-AcceptanceRecord、不声明 acceptance；未参与修改者必须审查 exact immutable D0 candidate，未达 `0/0/0`
-不得进入 D1。
+r22 的十个 canonical members、唯一 helper 与 AcceptanceRecord 均已冻结并恢复只读；r21 accepted
+package/record/helper、r20、BP03R2、BP04及上述三路径以外的其他文件全部受保护。D4 closeout 后上述三路径也
+恢复只读；后继工作必须先独立索引并满足自己的 readiness。
 
 ## 验证与审查
 
-- 当前 D0 ProjectControl candidate：branch/HEAD/三棵树、exact three-path allowlist、`git diff --check`、
+- 当前 D4 ProjectControl candidate：branch/HEAD/三棵树、exact three-path allowlist、`git diff --check`、
   `git show --check`（仅在获准提交后）、本地 Markdown links、UTF-8/LF/final-LF、无新增依赖/外部副作用与
   `spec/**` 零 diff。
 - 对 r21 complete external tuple 执行 current tree 与无 `.git` export 的 strict accepted-consumption；错误
@@ -292,8 +293,8 @@ AcceptanceRecord、不声明 acceptance；未参与修改者必须审查 exact i
 - positive controls 必须证明 opaque pass-through、declarative-only Skill 或 clean scan 在 exact current policy允许时
   可以产生对应 predicate，而仍不产生 instruction authority、lifecycle、eligibility、authorization或 maturity。
 - exact immutable readiness candidates 的两轮未参与修改者 security-oriented verdict依次为 `0/1/0` 与
-  corrected `0/0/0`；exact r22 B1 Candidate 的独立 verdict=`0/0/0`。当前 D0 candidate 还需独立
-  `0/0/0`；这些 Repository review 都不替代 acceptance、Contract Gate或 security maturity。
+  corrected `0/0/0`；exact r22 B1、D0 与 D3 candidates 的独立 verdict 均=`0/0/0`。D4 closeout 只记录
+  已闭合 lifecycle，不是 Contract Gate、security certification 或 maturity。
 
 ## D0 acceptance envelope
 
@@ -318,9 +319,25 @@ AcceptanceRecord、不声明 acceptance；未参与修改者必须审查 exact i
   historical accepted predecessor，并保持 BP04=`planned`。D4 不启动 Contract、Application、Gate/Evidence
   或 maturity。
 
+## Lifecycle result
+
+- D0 exact candidate independent review=`0/0/0`。D1 package-external trusted tuple 已发行：
+  - revision=`veronica-blueprint-kernel-v1-revision-0022`
+  - Blueprint Digest=`sha256:c39b130005333e6d4894a62d649556ddf92a279881843ba6d3dfcd1dc91d28b7`
+  - authority=`veronica-repository-owner`
+  - record identity=`3887c575-bd27-4894-93eb-b828d42749d6`
+  - record Digest=`sha256:d3181769fdb802247f3490b1c3f4a5eadae1299b65fd421cb1c19d75dd2a0a18`
+- D2 只新增唯一 revision-scoped noncanonical `ACCEPTANCE_RECORD`；十个 canonical members 与 helper 均与
+  B1 bytes 一致。D3 exact D2 candidate independent review=`0/0/0`；current tree 与无 `.git` export 的 strict
+  accepted-consumption 均通过，错误 authority、record identity/Digest、Blueprint Digest、ADR binding、record
+  bytes 与 canonical bytes 全部 fail closed。
+- D4 只更新本计划、`plans/README.md` 与 `STATUS.md`。BP03R3=`accepted`，r22 成为 current selected accepted
+  input；r21 转为 immutable historical accepted predecessor，BP04 保持 `planned`。该 closeout 不启动
+  Contract、Application、Gate/Evidence 或 maturity。
+
 ## 停止条件
 
-- r21 tuple漂移、strict accepted-consumption失败，r22需要读取r16-r21/history才能自包含，或historical identity
+- r22 tuple漂移、strict accepted-consumption失败，r22需要读取r16-r21/history才能自包含，或historical identity
   必须被 repair/rebind。
 - UC1/IM1/SK1/AS1出现双重 writer，或 BP01/BP02/BP03R2/BP04/Provider/scanner observation必须反向定义其 outcome。
 - ContentSafetyDecision需要写 BP01 role/precedence或让 content自证 instruction/control authority；model/tool output
@@ -341,7 +358,7 @@ AcceptanceRecord、不声明 acceptance；未参与修改者必须审查 exact i
 
 ## Rollback
 
-readiness candidate提交前只撤销当前三路径修改；提交后使用新显式 Commit。未来 r22 若已发行或被消费，必须
+D4 candidate提交前只撤销当前三路径修改；提交后使用新显式 Commit。r22 已发行并被 selected consumption，必须
 索引 distinct rollback/successor；r20、r21、r22或任何 historical identity均不得修改、amend、repair或 rebind。
 
 ## 偏差

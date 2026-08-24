@@ -42,7 +42,7 @@ Gate/Evidence 和 Application implementation 均未开始。
 | BP02R2 | `accepted` | r16 lifecycle 已闭合，现为 immutable historical accepted predecessor。 |
 | BP03 | `accepted` | r18 B1、D1-D4、strict accepted-consumption 与 required independent reviews 已闭合；现为 immutable historical accepted predecessor，r17 保持 immutable unaccepted history。 |
 | BP03R1 | `accepted` | r19 corrected readiness、B1、D0、D3 reviews、D1-D2、strict accepted-consumption 与 D4 closeout 已闭合；r19 为 current selected accepted Blueprint input。 |
-| BP03R2 | `in_progress` | r20 B1 review=`0/2/0` 并保持 immutable unaccepted；distinct r21 ProjectControl correction 最终 review=`0/0/0`，exact 十路径 B1 writer 已授权，尚无 record/tuple/acceptance。 |
+| BP03R2 | `in_progress` | r20 B1 review=`0/2/0` 并保持 immutable unaccepted；r21 final B1 review=`0/0/0`，十路径已冻结，当前执行三路径 D0 envelope，尚无 record/tuple/acceptance。 |
 | BP03R3 | `planned` | 等待 BP03R2 accepted 后独立 readiness；当前无 writer。 |
 | BP04-BP05 | `planned` | BP04 等待 BP03R3 accepted；BP05 继续等待 BP04 accepted 与单独索引的 TF00 work。 |
 
@@ -126,9 +126,20 @@ canonical source、Digest input、record input 或 trust authority。
   其首次 exact review=`0 blocker / 2 major / 0 minor`：active plan 仍混用 r20 current wording，且 blanket
   Unicode rejection 越权收紧 accepted protocol grammar。当前 distinct successor correction 已统一 r21
   Scope/Validation/Rollback/Risk，并只在移除 `Cf`/非 LF `Cc` 的 line shadow 暴露 forbidden governance field
-  时 fail closed，不拒绝其他 protocol-valid Unicode/TAB payload。该 corrected proposal 尚待 exact `0/0/0`
-  review=`0/0/0`。repository owner 已授权 exact r21 十路径 writer、必要本地 candidate commits 与未参与
-  修改者 B1 review；当前不创建 AcceptanceRecord/trusted tuple、不进入 D0，BP03R3 继续 `planned`。
+  时 fail closed，不拒绝其他 protocol-valid Unicode/TAB payload。该 corrected proposal exact review=`0/0/0`。
+  repository owner 随后授权 exact r21 十路径 writer、必要本地 candidate commits 与未参与修改者 B1 review。
+  首次 B1 review=`0 blocker / 1 major / 0 minor`：helper 只对 ADR payload 执行 governance shadow，README 与
+  普通 canonical member 仍可隐藏 lifecycle field；successor helper 已将同一 fail-closed 检查覆盖全部
+  canonical members，并补齐重算 Digest 的 adversarial fixtures。九个 canonical bytes 保持稳定，最终 exact
+  B1 review=`0 blocker / 0 major / 0 minor`。r21 Blueprint Digest 为
+  `sha256:b92107877586eb761c5d932833b829ab43f13c83114c71529764fb3d6b965dbb`；新增/延续四项 ADR Digests 为
+  `ADR-BP03R2-001-R1=sha256:8fa50b783298885ed306d138d5f26aaf47143fddb668e62e17bb50256c3c321a`、
+  `ADR-BP03R2-002-R2=sha256:59152a04f86030962cb462f6e388e4c5de7aaf9ea4aa9746a9a835b6639575eb`、
+  `ADR-BP03R2-003-R2=sha256:0f6e007c0b2591db2c8518452682f6fe17a329106c75e83b4461e1c63fac3b6b`、
+  `ADR-BP03R2-004-R2=sha256:14e56790d9dc9849d8edccd41807f889622c43ff3e3f6041ef28d20efde776c1`。
+  owner 现已授权 r21 D0-D4 staged lifecycle；当前只在 BP03R2 计划、计划索引与本状态文件准备 D0
+  acceptance envelope，尚未发行 D1 trusted tuple、创建 D2 AcceptanceRecord 或声明 acceptance。r19 继续是
+  current selected accepted input，BP03R3 继续 `planned` 且无 writer。
 - BP02R1 r15 exact B1 candidate 的 Blueprint Digest 是
   `sha256:d6eae2c21f1e666292bafb44741182affec123eba5224404558205551c24a38f`；新增 ADR Digests 分别是
   `ADR-BP02-003-R1=sha256:b1d34334d151bb802bd9cc77ca46a1de8027a340823efd46926ffd8eb1b4cb0d`

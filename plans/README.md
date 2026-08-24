@@ -56,7 +56,7 @@ authority 或长期 ProjectControl fact。
 | BP02R2 | `accepted` | Artifact、transformation lifecycle/completion 与 Skill content classification boundary | [Artifact transformation and Skill content](BP02R2_ARTIFACT_TRANSFORMATION_AND_SKILL_CONTENT_BOUNDARY.md) | r16 lifecycle 已闭合，现为 immutable historical accepted predecessor |
 | BP03 | `accepted` | Authorization、Approval/control 与 Credential boundary | [Authorization and Credential](BP03_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md) | r18 lifecycle 已闭合；r18 为 immutable historical accepted predecessor，r17 为 immutable unaccepted history |
 | BP03R1 | `accepted` | Technical usage、Budget、adjustment、settlement 与 closure/reopen boundary | [Technical usage and settlement](BP03R1_TECHNICAL_USAGE_AND_SETTLEMENT.md) | r19 corrected readiness、B1、D0、D3 reviews、D1-D2、strict accepted-consumption 与 D4 closeout 已闭合；r19 为 current selected accepted input |
-| BP03R2 | `in_progress` | Data classification、Conversation/Memory、retention/deletion 与 export governance | [Data Conversation Memory and deletion](BP03R2_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md) | r20 B1 review=`0/2/0` 并保持 immutable unaccepted；distinct r21 proposal 最终 review=`0/0/0`，exact 十路径 writer 已授权，尚无 record/tuple/acceptance |
+| BP03R2 | `in_progress` | Data classification、Conversation/Memory、retention/deletion 与 export governance | [Data Conversation Memory and deletion](BP03R2_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md) | r20 B1 review=`0/2/0` 并保持 immutable unaccepted；r21 final B1 review=`0/0/0`，十路径已冻结，当前执行三路径 D0 envelope，尚无 record/tuple/acceptance |
 | BP03R3 | `planned` | Untrusted content、multimedia、Skill safety 与 ArtifactScanDecision predicates | [Content Skill and Artifact security](BP03R3_CONTENT_SKILL_AND_ARTIFACT_SECURITY.md) | BP03R2=`accepted` 后独立 readiness |
 | BP04 | `planned` | Control plane、reliability、recovery、capacity 与 operations | [Reliability and operations](BP04_CONTROL_PLANE_RELIABILITY_AND_OPERABILITY.md) | BP03R3=`accepted` |
 | BP05 | `planned` | Witness、freeze input 与 later evaluation | [Witness and freeze acceptance](BP05_KERNEL_WITNESS_EVALUATION_AND_FREEZE.md) | BP04=`accepted` 与单独索引的 TF00 work |
@@ -114,8 +114,13 @@ identity/closed outcome/current successor contract。r20 保持 immutable unacce
 rejection 越权收紧 accepted protocol grammar。当前 distinct successor correction 已把 Scope/Validation/
 Rollback/Risk 统一为 r21，并只对移除 `Cf`/非 LF `Cc` 后暴露 forbidden governance field 的 line fail closed，
 不拒绝其他 protocol-valid Unicode/TAB payload。corrected proposal 最终 review=`0/0/0`；repository owner 已
-授权 exact r21 十路径 writer、必要本地 candidate commits 与未参与修改者 B1 review。当前只允许物化并审查
-r21 B1 Candidate，不创建 record/tuple、不进入 D0，BP03R3 继续 `planned`。
+授权 exact r21 十路径 writer、必要本地 candidate commits 与未参与修改者 B1 review。首次 B1 review=`0/1/0`：
+helper 未对 README/普通 canonical members 执行 hidden-governance shadow；successor helper 已闭合并补齐
+adversarial fixtures，九 canonical bytes 与 Blueprint Digest
+`sha256:b92107877586eb761c5d932833b829ab43f13c83114c71529764fb3d6b965dbb` 不变，最终 exact B1
+review=`0/0/0`。owner 现授权 r21 D0-D4 staged lifecycle；当前 D0 writable paths 仅为本索引、BP03R2
+计划与 `STATUS.md`，只准备 acceptance envelope，尚不发行 D1 tuple、不创建 D2 record、不声明 acceptance。
+BP03R3 继续 `planned` 且无 writer。
 
 ## 执行规则
 

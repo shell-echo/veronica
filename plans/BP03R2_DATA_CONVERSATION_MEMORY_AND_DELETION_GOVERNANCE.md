@@ -15,7 +15,12 @@ Candidate integrity 与 no-Git adversarial self-test 已通过，但 exact B1 re
 helper 可被 ADR 关键词内部 Unicode format characters 绕过，且 privacy/lifecycle/export 下游事实缺少完整具名
 identity 与 closed outcome contract。r20 保持 immutable unaccepted、没有 AcceptanceRecord/trusted tuple，
 不得进入 D0 或原位修复。distinct r21 ProjectControl correction 已通过最终 `0/0/0`；exact r21 十路径
-writer 与 B1 review 现已授权，但 record/tuple、D0-D4 与后继 writer 均未授权。
+writer 已完成。首次 B1 review=`0 blocker / 1 major / 0 minor`，唯一 Major 是 helper 只对 ADR payload
+执行 governance shadow，README 与普通 canonical member 仍可隐藏 lifecycle field；successor helper 已把
+同一 fail-closed 检查覆盖全部 canonical members，并补齐重算 Digest 的 adversarial fixtures。最终 exact
+B1 review=`0 blocker / 0 major / 0 minor`。repository owner 已授权 r21 D0-D4 lifecycle、必要本地 commits、
+D1 package-external trusted tuple、D2 唯一 revision-scoped AcceptanceRecord、D0/D3 未参与修改者 exact
+`0/0/0` reviews 与 D4 closeout。当前只执行 D0 acceptance envelope；尚无 r21 tuple、record 或 acceptance。
 
 ## 目标
 
@@ -252,21 +257,21 @@ AcceptanceRecord、tracked fixture/tuple、第二个 helper 或第十个 canonic
 
 ## 所有权边界
 
-当前 ProjectControl reconciliation writable paths 恰为：
+当前 D0 acceptance-envelope writable paths 恰为：
 
 - `plans/BP03R2_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md`
 - `plans/README.md`
 - `STATUS.md`
 
-r20 B1 Candidate 的九个 canonical members 与唯一 helper 已冻结为 immutable unaccepted history。当前 r21
-writer allowlist 恰为上述 distinct r21 proposal 的九个 canonical paths 与唯一 noncanonical
-`verify_revision.py`；没有 glob 或额外 path。r19/r20 全部 bytes、r19 AcceptanceRecord、BP03R1、BP03R3、
-BP04 计划、当前三份 ProjectControl 文档及其他路径均受保护。B1 candidate commit 后 r21 十路径恢复只读；
-未参与修改者必须审查 exact immutable candidate，未达 `0/0/0` 不得进入 D0。
+r20 B1 Candidate 的九个 canonical members 与唯一 helper 已冻结为 immutable unaccepted history。r21 的九个
+canonical members 与唯一 noncanonical `verify_revision.py` 也已冻结并恢复只读；没有 glob 或额外 path。
+r19/r20/r21 package bytes、r19 AcceptanceRecord、BP03R1、BP03R3、BP04 计划及上述三路径以外的所有文件均
+受保护。D0 只建立未来 D1-D4 的 staged acceptance envelope，不发行 trusted tuple、不创建 AcceptanceRecord、
+不声明 acceptance；未参与修改者必须审查 exact immutable D0 candidate，未达 `0/0/0` 不得进入 D1。
 
 ## 验证与审查
 
-- current r21 ProjectControl proposal：`git diff --check`、exact three-path allowlist、本地 Markdown links、UTF-8/LF/final-LF、
+- current r21 D0 envelope：`git diff --check`、exact three-path allowlist、本地 Markdown links、UTF-8/LF/final-LF、
   无新增依赖/外部副作用，以及所有 `spec/**` bytes 不变。
 - 对 r19 complete external tuple 执行 filesystem-only strict accepted-consumption 与 no-Git adversarial
   self-test；错误 authority、record identity/Digest、Blueprint Digest、ADR binding 或 canonical bytes 必须
@@ -278,8 +283,15 @@ BP04 计划、当前三份 ProjectControl 文档及其他路径均受保护。B1
   race、source-cut drift、consent withdrawal、policy-basis conflict、retention/hold race、partial deletion、shared-key
   crypto erasure、backup restore、projection resurrection、secret/metadata leakage、no-export bypass、destination
   drift 和 unknown class/profile mapping。
-- 当前 exact three-path r21 ProjectControl proposal 需要未参与修改者 security/privacy-oriented
-  `0 blocker / 0 major / 0 minor` review；该结果只证明是否可请求独立 r21 writer，不是 B1 Candidate review、
+- 对 r21 执行 candidate integrity 与 no-Git adversarial self-test，确认九成员、三十三项 effective ADR、
+  empty replacements、canonical bytes 与下列 Digests；确认不存在 AcceptanceRecord：
+  `sha256:b92107877586eb761c5d932833b829ab43f13c83114c71529764fb3d6b965dbb`；
+  `ADR-BP03R2-001-R1=sha256:8fa50b783298885ed306d138d5f26aaf47143fddb668e62e17bb50256c3c321a`；
+  `ADR-BP03R2-002-R2=sha256:59152a04f86030962cb462f6e388e4c5de7aaf9ea4aa9746a9a835b6639575eb`；
+  `ADR-BP03R2-003-R2=sha256:0f6e007c0b2591db2c8518452682f6fe17a329106c75e83b4461e1c63fac3b6b`；
+  `ADR-BP03R2-004-R2=sha256:14e56790d9dc9849d8edccd41807f889622c43ff3e3f6041ef28d20efde776c1`。
+- 当前 exact three-path D0 candidate 需要未参与修改者 security/privacy-oriented
+  `0 blocker / 0 major / 0 minor` review；该结果只允许进入 D1，不是 trusted tuple、AcceptanceRecord、
   Blueprint acceptance、privacy compliance、Contract Gate 或 security maturity。
 
 首次 candidate self-check 通过，但 independent review=`0 blocker / 3 major / 0 minor`：proposal 缺少
@@ -375,8 +387,14 @@ set 恰为该 package 下的 `00_ARCHITECTURE_BASELINE.md`、`01_STABLE_KERNEL_A
   Blueprint Digests 也必须非零，并包含非治理 Unicode/TAB payload 不因 helper 自选 grammar 被拒绝的 control。
 
 该 r21 correction 的最终 exact ProjectControl review=`0/0/0`。repository owner 随后明确授权九 canonical
-paths 加一个 helper 的 exact r21 writer、必要本地 candidate commits 与未参与修改者 B1 review。该授权不
-创建 AcceptanceRecord/trusted tuple，不进入 D0-D4，也不授权 BP03R3、Contract、Application 或 maturity。
+paths 加一个 helper 的 exact r21 writer、必要本地 candidate commits 与未参与修改者 B1 review。首次 B1
+review=`0/1/0`；successor helper 闭合 README/普通成员 hidden governance field bypass 后，最终 exact B1
+review=`0/0/0`。r21 Blueprint Digest 为
+`sha256:b92107877586eb761c5d932833b829ab43f13c83114c71529764fb3d6b965dbb`，九个 canonical bytes 在 helper
+successor 中保持不变。repository owner 现已进一步授权 r21 D0-D4 staged lifecycle；D0 只写当前三份
+ProjectControl 文档，D1 才能发行 package-external trusted tuple，D2 只能增加唯一 revision-scoped
+AcceptanceRecord，D3 必须审查 exact immutable D2 candidate，D4 才能 closeout。当前 D0 尚不执行或合并
+D1-D4，也不授权 BP03R3、Contract、Application 或 maturity。
 
 ## 停止条件
 

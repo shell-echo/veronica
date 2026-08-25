@@ -9,8 +9,9 @@ F2A corrected六路径已完成15项对抗测试、current/no-Git F1/F2A/r24验�
 acquisition/build 已完成21项对抗测试、真实官方source构建、current/no-Git验证和最终独立`0/0/0`审查。F2B2
 已完成34项对抗测试、PostgreSQL 18.6临时cluster、T1/T4各三次真实run、current/no-Git验证与最终累计独立
 `0/0/0`审查。F2B3已完成11项对抗测试、reference runs、F1 exact reduction、current/no-Git验证与独立
-`0/0/0`审查；F2的T1/T4 HypothesisDisposition均为`pass`。F2已闭合，下一单元为F3 T2/T3，但尚未dispatch
-F3 writer、下载或服务执行，亦未发行report或授权BP05 writer。首次F0 exact
+`0/0/0`审查；F2的T1/T4 HypothesisDisposition均为`pass`。F2已闭合；当前三路径ProjectControl正冻结
+F3A六路径无副作用preflight、exact Temporal/Python候选供应链与后继停止边界。F3A exact candidate独立
+`0/0/0`前不dispatch writer，当前尚无下载或服务/workflow执行，亦未发行report或授权BP05 writer。首次F0 exact
 independent review=`0 blocker / 1 major / 0 minor`：多候选run outcome缺少到单一T项disposition的确定归约，
 且upstream non-applicable例外与TF00 accepted条件不闭合；successor correction已闭合两层结果模型，corrected
 exact review=`0 blocker / 0 major / 0 minor`。F1首次审查发现三个Major，第二次审查发现一个Major与一个
@@ -312,6 +313,48 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
   方案，锁定exact family/candidate/version/Digest/license/security/supply-chain、路径、资源、网络、process/
   service cleanup、RunRecord/result schema、验证与停止条件，并取得独立`0/0/0`审查。此前F2 pass不得外推为
   T2/T3、TF00 report或任何更高成熟度结论。
+
+### F3A T2/T3 preflight dispatch envelope
+
+- 2026-08-25只读复查确认宿主为macOS 26.6.2 arm64；仅有Python 3.9.6，`temporal`、Docker/Podman/
+  Colima、Go与可用JRE均不存在。当前Temporal Python SDK 1.31.0要求Python `>=3.10`，因此不得在宿主
+  Python内隐式降级SDK、全局安装runtime或借由package manager补依赖。旧SDK 1.18.0虽可消费Python 3.9，
+  但已落后当前security/cancellation fixes，不作为F3候选或fallback。
+- 适用成熟方案为官方Temporal CLI `v1.8.2`的Darwin arm64 release artifact；其exact source dependency为
+  Temporal Server `v1.31.2`，官方dev server以SQLite提供测试/开发用完整Temporal Service。CLI artifact、
+  embedded server、Python SDK `1.31.0`、task-local CPython `3.14.7+20260814`与SDK全部直接依赖必须以
+  `artifacts.lock.json`冻结官方URL、size、SHA-256、license/source与用途；任何版本、Digest、dependency、
+  advisory或Python ABI漂移立即停止。Python standalone只是隔离实验runtime供应链，不成为Application选择。
+- 当前ProjectControl writer恰为本计划、`plans/README.md`与`STATUS.md`。下述F3A六个新路径在本三路径
+  exact candidate独立review=`0/0/0`前必须不存在且只读；F1/F2全部tracked assets、accepted r24、`spec/**`、
+  `modules/**`与BP05保持只读：
+  - `feasibility/tf00/f3/README.md`
+  - `feasibility/tf00/f3/LOCKS.md`
+  - `feasibility/tf00/f3/artifacts.lock.json`
+  - `feasibility/tf00/f3/reference_model.py`
+  - `feasibility/tf00/f3/verify_preflight.py`
+  - `feasibility/tf00/f3/tests/test_reference_model.py`
+- F3A只允许标准库filesystem verifier与进程内deterministic reference model。模型必须分别覆盖T2的
+  immutable lifecycle decision、generation/fencing、wait/timer/resume/cancel/crash/re-crash、migration、
+  clock skew/jump、process pause与expiry/renew race，以及T3的disconnect、user stop、provider/backend cancel、
+  late usage ownership、partial/final delivery、Backpressure、resume cursor与duplicate-effect rejection；所有
+  private workflow history/API/ID/retry policy只能作为候选私有对象，不能成为Veronica事实。F3A不得生成
+  RunOutcome/CandidateDisposition/HypothesisDisposition或伪造Temporal observation。
+- F3A明确禁止下载、解包、安装、启动process/service/worker、创建SQLite、socket/listener/port/temp runtime、
+  访问credential或写入六路径外。`verify_preflight.py`必须精确验证六个regular UTF-8/LF文件、r24五字段、
+  F1 T2/T3 exact family/pass规则、artifact集合/URL/size/SHA/license、无secret/symlink/extra file、模型无
+  disposition输出，并在收缩环境中运行全部对抗测试；current/no-Git F1/F2/F3A/r24、`git diff --check`、
+  secret与残留检查均须通过。
+- F3A完成后必须由新的三路径ProjectControl决定F3B1；F3A本身不授权artifact acquisition。F3B1至少要冻结
+  safe download/extraction、task-local Python/site-packages、offline hash-required wheel installation、binary/
+  SDK version inspection、loopback-only dev-server配置、headless/UI/news/HTTP/metrics关闭、SQLite绝对临时路径、
+  process-group/deadline/signal/cleanup与后继F3B2 experiment seam。F3B1不得运行T2/T3；F3B2才可在独立审查
+  后运行三次Temporal与reference experiments，F3B3才可比较/归约。任何阶段都不允许Homebrew、全局安装、
+  public listener、外部service/credential、production配置或不受控latest resolution。
+- 停止条件包括：官方CLI源码不再exact绑定Server 1.31.2，release/PyPI/artifact metadata或advisory漂移，
+  Python standalone许可证/来源/ABI不能闭合，完整SDK dependency closure不能离线复现，reference fixture
+  无法观察accepted boundary，F1/r24验证漂移，或独立review非`0/0/0`。提交前回滚只撤销三份ProjectControl；
+  提交后使用显式后继Commit。F3A写入后命中停止条件时只撤销六个F3A路径或保留可审查diff，不改F1/F2。
 
 ### F2 T1 与 T4：事务、Outbox/Inbox 与未知副作用
 

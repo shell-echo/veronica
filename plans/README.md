@@ -58,7 +58,7 @@ authority 或长期 ProjectControl fact。
 | BP03R2 | `accepted` | Data classification、Conversation/Memory、retention/deletion 与 export governance | [Data Conversation Memory and deletion](BP03R2_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md) | r21 lifecycle 已闭合，现为 immutable historical accepted predecessor |
 | BP03R3 | `accepted` | Untrusted content、multimedia、Skill safety 与 ArtifactScanDecision predicates | [Content Skill and Artifact security](BP03R3_CONTENT_SKILL_AND_ARTIFACT_SECURITY.md) | r22 lifecycle 已闭合，现为 immutable historical accepted predecessor |
 | BP04 | `accepted` | Control plane、reliability、recovery、capacity 与 operations | [Reliability and operations](BP04_CONTROL_PLANE_RELIABILITY_AND_OPERABILITY.md) | r23 immutable unaccepted；r24 B1/corrected D0/D3 reviews、D1-D2、strict consumption、负向矩阵与 D4 closeout 已闭合；r24 为 current selected accepted input |
-| TF00 | `in_progress` | BP04 T1-T7 受限、非权威技术可行性验证 | [Bounded technology feasibility](TF00_BOUNDED_TECHNOLOGY_FEASIBILITY.md) | F2完成且T1/T4均为`pass`；F3A六路径、28项测试、current/no-Git验证与最终独立`0/0/0`已闭合。首次F3B1 ProjectControl审查=`0/1/0`；当前三路径corrected successor冻结精确transport/resource caps与五路径acquisition/runtime/version-inspection单元；审查前不dispatch，尚无下载、service/workflow执行或TF00 report |
+| TF00 | `in_progress` | BP04 T1-T7 受限、非权威技术可行性验证 | [Bounded technology feasibility](TF00_BOUNDED_TECHNOLOGY_FEASIBILITY.md) | F2完成且T1/T4均为`pass`；F3A六路径、28项测试与最终独立`0/0/0`已闭合。F3B1 transport correction审查=`0/0/0`，但pre-write发现F3A exact-directory composability stop。当前三路径composition successor冻结六文件Digest投影与完整F3B1树验证；审查前不dispatch，尚无下载、service/workflow执行或TF00 report |
 | BP05 | `planned` | Witness、freeze input 与 later evaluation | [Witness and freeze acceptance](BP05_KERNEL_WITNESS_EVALUATION_AND_FREEZE.md) | BP04 dependency 已满足；继续等待 TF00 accepted report，当前无 writer |
 
 BP01 successor revision proposal、D0 acceptance envelope、D1 external tuple、D2 record、D3
@@ -200,8 +200,9 @@ not dispatch BP01 or change the implementation order above.
 
 TF00现已单独索引，F1与F2A-F2B3均已闭合；F2完成，T1/T4 HypothesisDisposition均为`pass`且Python reference
 exclusions保持可见。F3A六路径、28项测试、current/no-Git验证与最终独立`0/0/0`已闭合且未下载或执行候选。
-首次F3B1 ProjectControl审查因redirect/resource caps未前置冻结而为`0/1/0`；当前三路径corrected successor
-精确冻结这些边界与F3B1五路径official acquisition、task-local runtime/offline SDK installation、version
-inspection；exact candidate独立`0/0/0`前不dispatch writer。它是non-authoritative feasibility slice，不形成
+首次F3B1 ProjectControl审查因redirect/resource caps未前置冻结而为`0/1/0`，transport correction审查=`0/0/0`；
+pre-write又发现F3A exact-directory verifier不能直接消费加入五个后继文件的完整树。当前三路径composition
+successor冻结F3A六文件Digest投影验证与完整F3B1树验证；exact candidate独立`0/0/0`前不dispatch writer。
+它是non-authoritative feasibility slice，不形成
 Gate/Evidence、selection authority或maturity，当前尚未发行TF00 report。Contract编码accepted Blueprint semantics；Application
 消费 accepted Contract inputs；两者均不得反向定义 upstream authority boundary。

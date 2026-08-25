@@ -11,9 +11,10 @@ acquisition/build 已完成21项对抗测试、真实官方source构建、curren
 `0/0/0`审查。F2B3已完成11项对抗测试、reference runs、F1 exact reduction、current/no-Git验证与独立
 `0/0/0`审查；F2的T1/T4 HypothesisDisposition均为`pass`。F2已闭合；F3A六路径、28项对抗测试、current/
 no-Git F1/F2/F3A/r24验证与最终独立`0/0/0`审查已闭合，且没有下载、安装或执行候选。当前三路径
-ProjectControl corrected successor正冻结F3B1五路径official acquisition、task-local runtime/offline SDK
-installation与version inspection；首次F3B1 ProjectControl审查因redirect/resource caps由后继writer决定而为
-`0/1/0`，corrected exact candidate独立`0/0/0`前不dispatch writer。当前尚无下载或服务/workflow执行，亦未发行report或授权BP05 writer。首次F0 exact
+ProjectControl composition successor正冻结F3A只读投影验证与F3B1完整树验证；首次F3B1 ProjectControl审查
+因redirect/resource caps由后继writer决定而为`0/1/0`，transport correction审查=`0/0/0`，但pre-write发现
+F3A exact-directory verifier不能直接消费加入五个后继文件的完整树，因此仍未dispatch。composition exact
+candidate独立`0/0/0`前不得开始下载或writer。当前尚无下载或服务/workflow执行，亦未发行report或授权BP05 writer。首次F0 exact
 independent review=`0 blocker / 1 major / 0 minor`：多候选run outcome缺少到单一T项disposition的确定归约，
 且upstream non-applicable例外与TF00 accepted条件不闭合；successor correction已闭合两层结果模型，corrected
 exact review=`0 blocker / 0 major / 0 minor`。F1首次审查发现三个Major，第二次审查发现一个Major与一个
@@ -361,11 +362,32 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
   - `feasibility/tf00/f3/tests/test_acquire_runtime.py`
 - 首次F3B1三路径candidate的independent review=`0 blocker / 1 major / 0 minor`：它把redirect hosts、hop、
   acquisition deadline和archive数值上限留给同一F3B1 writer-owned lock，不能在首次真实副作用前形成精确
-  authorization。当前corrected successor不修改五路径allowlist与阶段目标，只在本ProjectControl中前置冻结
-  下述transport、environment、deadline、archive与process caps；corrected review非`0/0/0`时仍不得dispatch。
+  authorization。该transport-corrected successor不修改五路径allowlist与阶段目标，只在ProjectControl中
+  前置冻结下述transport、environment、deadline、archive与process caps；其review前不得dispatch。
+- transport-corrected successor的independent review=`0 blocker / 0 major / 0 minor`。writer开始前的路径核对
+  进一步发现：只读F3A verifier刻意要求F3目录恰为六文件，加入F3B1五路径后直接以完整current root调用必然
+  fail closed；修改已闭合F3A或把后继文件伪装成F3A成员都不允许。该composability stop触发validation实质变化，
+  所以仍未创建五路径、下载或执行artifact。当前composition successor只新增下述组合验证规则，不放宽F3A、
+  transport/resource caps、五路径或阶段边界；本successor independent review非`0/0/0`时不得dispatch。
+- `verify_runtime_unit.py`必须把F3A六路径作为immutable inputs并在执行任何F3B1 test、创建acquisition scratch或
+  联网前逐项验证regular/no-symlink与以下SHA-256：`README.md=96c2bf722b2a815fdc01d953eb78e53317bc508704bd0c1e6c06dbdc52321c40`、
+  `LOCKS.md=f31a9313b17d1f2a05e276107ea380e5d4124a24e35034e9d840eee7882384c7`、
+  `artifacts.lock.json=8734b4e48faff57e414becc98ea6e5ab52eef0d134383c5fea935eb3f2bb8e3c`、
+  `reference_model.py=cf7ef58609936793bdb7d33d338725cbc1ba278ae15fea80442ace71025bf98b`、
+  `verify_preflight.py=3e7a704fd5115aace69574da2562bb5d2118f58b5a8f28da3a23c96df79deb83`、
+  `tests/test_reference_model.py=491f3346167a3c50693c33d71e6fb3ef4572f012282fc3ad79844ac010fb8e89`。
+- F3B1 verifier随后只在verification-only `TemporaryDirectory`中构造无`.git`最小投影：原样复制F1六文件、
+  accepted r24完整package和上述F3A六文件，不复制F2、F3B1、其他revision或任何额外路径；禁止symlink、hardlink、
+  path loader与bytecode复用。它必须从已验证F3A verifier source bytes使用`compile(data)`/`exec`加载，并令其在
+  该投影运行28项测试与F1/r24 strict consumption；失败时清理投影并在联网前停止。projection缺失/额外文件、
+  任一Digest漂移、恶意`.pyc`、投影外路径引用或cleanup残留均由本地tests证明fail closed。
+- 投影通过后，F3B1 verifier才检查完整current/no-Git tree恰为F3A六路径+F3B1五路径及`tests`目录、四个静态
+  F3B1文件与observation的阶段状态、所有input bindings和下述transport/resource语义。完成条件中的
+  “current/no-Git F3A”精确定义为从各自完整树构造并验证上述Digest-bound F3A-only投影；直接对包含F3B1的
+  完整F3目录调用历史F3A verifier仍应拒绝extra files，该预期拒绝不是回归、也不得通过修改F3A消除。
 - F3B1只消费F3A已验证的`artifacts.lock.json`、F1 exact T2/T3 family/pass规则与accepted r24 tuple。它只允许
   Python标准库downloader/extractor，加上从已验证task-local CPython调用其bundled `pip`。前置preflight必须在
-  创建temp或联网前证明effective UID非0、四个静态F3B1文件均为regular UTF-8/LF且observation尚不存在、
+  创建acquisition scratch或联网前证明effective UID非0、四个静态F3B1文件均为regular UTF-8/LF且observation尚不存在、
   F3目录没有allowlist外文件、F1/F3A/r24通过，且使用显式最小环境。敏感env只检查名称存在性、不读取值；
   任何root/sudo、credential/cookie配置、`HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY`/`NO_PROXY`、netrc/keychain访问、
   user/system site、pip config或继承的Python path均fail closed，不得以清空后继续掩盖调用环境漂移。

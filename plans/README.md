@@ -58,7 +58,7 @@ authority 或长期 ProjectControl fact。
 | BP03R2 | `accepted` | Data classification、Conversation/Memory、retention/deletion 与 export governance | [Data Conversation Memory and deletion](BP03R2_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md) | r21 lifecycle 已闭合，现为 immutable historical accepted predecessor |
 | BP03R3 | `accepted` | Untrusted content、multimedia、Skill safety 与 ArtifactScanDecision predicates | [Content Skill and Artifact security](BP03R3_CONTENT_SKILL_AND_ARTIFACT_SECURITY.md) | r22 lifecycle 已闭合，现为 immutable historical accepted predecessor |
 | BP04 | `accepted` | Control plane、reliability、recovery、capacity 与 operations | [Reliability and operations](BP04_CONTROL_PLANE_RELIABILITY_AND_OPERABILITY.md) | r23 immutable unaccepted；r24 B1/corrected D0/D3 reviews、D1-D2、strict consumption、负向矩阵与 D4 closeout 已闭合；r24 为 current selected accepted input |
-| TF00 | `in_progress` | BP04 T1-T7 受限、非权威技术可行性验证 | [Bounded technology feasibility](TF00_BOUNDED_TECHNOLOGY_FEASIBILITY.md) | F1六路径、23项测试、current/no-Git验证与最终独立`0/0/0`审查已闭合；当前只冻结F2A T1/T4 preflight，尚无T项结果/report |
+| TF00 | `in_progress` | BP04 T1-T7 受限、非权威技术可行性验证 | [Bounded technology feasibility](TF00_BOUNDED_TECHNOLOGY_FEASIBILITY.md) | F1已闭合；F2A首次写入因F1 verifier递归占有future root停止，当前冻结corrected六路径dispatch，尚无T项结果/report |
 | BP05 | `planned` | Witness、freeze input 与 later evaluation | [Witness and freeze acceptance](BP05_KERNEL_WITNESS_EVALUATION_AND_FREEZE.md) | BP04 dependency 已满足；继续等待 TF00 accepted report，当前无 writer |
 
 BP01 successor revision proposal、D0 acceptance envelope、D1 external tuple、D2 record、D3
@@ -198,6 +198,7 @@ BP00 -> BP01 -> BP02 -> BP02R1 -> BP02R2 -> BP03 -> BP03R1 -> BP03R2 -> BP03R3 -
 BP00R4 was a required BP00-owned predecessor to BP01 reconciliation. Its plan-only work did
 not dispatch BP01 or change the implementation order above.
 
-TF00现已单独索引，F1 reproducibility baseline已闭合且当前只冻结F2A T1/T4 preflight；它是non-authoritative
+TF00现已单独索引，F1 reproducibility baseline已闭合；F2A首次写入命中verifier scope停止条件，当前只冻结
+corrected F2A T1/T4 preflight；它是non-authoritative
 feasibility slice，不形成Gate/Evidence、selection authority或maturity，当前尚未运行实验或发行report。Contract编码accepted Blueprint semantics；Application
 消费 accepted Contract inputs；两者均不得反向定义 upstream authority boundary。

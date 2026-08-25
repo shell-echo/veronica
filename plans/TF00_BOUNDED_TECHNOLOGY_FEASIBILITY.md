@@ -5,7 +5,8 @@
 `in_progress`。BP04 已 `accepted`，current selected accepted BlueprintRevision 是
 `veronica-blueprint-kernel-v1-revision-0024`。F1 reproducibility baseline已创建并通过current/no-Git验证与
 最终独立`0/0/0`审查；它没有运行T1-T7、下载依赖/镜像、访问外部服务或形成feasibility disposition。
-当前只冻结F2A T1/T4 preflight dispatch，尚未运行实验或发行report，亦未授权BP05 writer。首次F0 exact
+当前F2A首次写入已因F1 verifier错误地递归占有整个未来`tf00/`目录而停止；保留五路径可审查diff，只在
+ProjectControl修正调度通过后继续。尚未运行实验或发行report，亦未授权BP05 writer。首次F0 exact
 independent review=`0 blocker / 1 major / 0 minor`：多候选run outcome缺少到单一T项disposition的确定归约，
 且upstream non-applicable例外与TF00 accepted条件不闭合；successor correction已闭合两层结果模型，corrected
 exact review=`0 blocker / 0 major / 0 minor`。F1首次审查发现三个Major，第二次审查发现一个Major与一个
@@ -97,12 +98,18 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
   F1只闭合可复现协议、环境观察、候选研究与归约前置校验，不形成任何T项结果或技术准入。
 - 当前ProjectControl writer恰为本计划、`plans/README.md`与`STATUS.md`。本三路径candidate只记录F1闭合并
   冻结F2A；在其独立审查=`0/0/0`前，`feasibility/tf00/f2/**`不存在且只读。
-- F2A writable paths恰为：
+- F2A首次五路径写入证明F1 verifier会把合法`f2/`子目录当作extra file而失败；这使计划要求的F1 current-tree
+  复验与任何后继单元不相容。该停止条件不改变F1已发行六文件或其历史验证，只要求收缩verifier的未来目录
+  占有。F2A corrected writable paths恰为：
   - `feasibility/tf00/f2/README.md`
   - `feasibility/tf00/f2/LOCKS.md`
   - `feasibility/tf00/f2/reference_model.py`
   - `feasibility/tf00/f2/verify_preflight.py`
   - `feasibility/tf00/f2/tests/test_reference_model.py`
+  - `feasibility/tf00/verify_baseline.py`
+- `verify_baseline.py`唯一允许的修正是继续精确验证F1自身六个regular UTF-8/LF文件及其语义/测试，同时不
+  枚举或解释已由独立indexed unit拥有的后继目录；不得放宽任一F1文件、secret、input binding、runner或
+  对抗测试检查，不得让F2内容成为F1 pass输入。F2A verifier继续独立验证exact五个`f2/`文件。
 - F2A只做无副作用preflight：绑定r24五字段tuple与F1 frozen T1/T4 family/pass rules；以官方primary source
   锁定PostgreSQL `18.6`候选的精确artifact identity、Digest、许可证、安全状态、构建/运行前置、升级/退出
   和逐项清理计划；建立标准库reference model及positive/negative/fault fixtures。只读官方HTTPS研究允许，
@@ -110,11 +117,11 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
   candidate/hypothesis disposition。
 - PostgreSQL artifact Digest或官方来源、安全、许可证、宿主兼容、构建/运行资源、清理/退出任一无法闭合，
   F2A立即停止并保持T1/T4未运行；不得改用未审查package、容器image或全局安装，不得为了pass扩大资源。
-- F2A验证至少包含exact五路径、F1与r24 current/no-Git复验、标准库tests、deterministic crash-window负向矩阵、
+- F2A验证至少包含corrected exact六路径、F1与r24 current/no-Git复验、标准库tests、deterministic crash-window负向矩阵、
   锁与文档交叉检查、secret/regular-file/UTF-8/LF、无下载/进程/端口/数据库/临时资源，以及未参与修改者
   exact review=`0/0/0`。F2A闭合后必须先用新的三路径ProjectControl candidate冻结F2B下载/构建/执行路径；
   F2A本身不授权F2B网络或实验。
-- F2A提交前只撤销上述五路径；提交后使用显式后继Commit回滚，不重写共享历史。输入或allowlist漂移先停止
+- F2A提交前只撤销上述六路径；提交后使用显式后继Commit回滚，不重写共享历史。输入或allowlist漂移先停止
   并更新本计划。剩余风险是本机没有PostgreSQL executable或已审查容器runtime，源码构建可能因toolchain、
   依赖、安全或资源边界不可行并使F2停在preflight，而不是降低验证标准。
 

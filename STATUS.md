@@ -23,8 +23,8 @@ readiness exact candidate independent review=`0/0/0`。r17 B1 Candidate 因六/�
 冲突得到 `0 blocker / 1 major / 0 minor`，原位修复又因 issued identity rebind 得到 `1 blocker / 0 major /
 0 minor`；r17 已恢复 issued bytes并保持 immutable unaccepted history。distinct r18 successor proposal
 与 exact B1、corrected D0、D3 independent review 均=`0/0/0`；D1 tuple、D2 record、strict
-accepted-consumption 与 D4 closeout 已闭合。TF00 F1 baseline及最终独立`0/0/0`审查已闭合，当前只冻结
-F2A T1/T4 preflight；T1-T7实验与report尚未开始。Contract、
+accepted-consumption 与 D4 closeout 已闭合。TF00 F1 baseline及最终独立`0/0/0`审查已闭合；F2A首次写入
+因F1 verifier错误递归占有future root而停止，当前冻结corrected六路径preflight；T1-T7实验与report尚未开始。Contract、
 Application、Module、Gate/Evidence 和 Application implementation 均未开始。
 
 ## 当前切片
@@ -45,7 +45,7 @@ Application、Module、Gate/Evidence 和 Application implementation 均未开始
 | BP03R2 | `accepted` | r21 lifecycle 已闭合，现为 immutable historical accepted predecessor；r20 保持 immutable unaccepted。 |
 | BP03R3 | `accepted` | r22 lifecycle 已闭合，现为 immutable historical accepted predecessor。 |
 | BP04 | `accepted` | r23 保持 immutable unaccepted；r24 B1/corrected D0/D3 reviews、D1-D2、current/no-Git strict accepted-consumption、完整负向矩阵与 D4 closeout 已闭合；r24 为 current selected accepted input。 |
-| TF00 | `in_progress` | F1六路径、23项对抗测试、current/no-Git验证与最终独立`0/0/0`审查已闭合；当前只冻结F2A五路径preflight，尚未下载依赖、运行T1-T7或发行report。 |
+| TF00 | `in_progress` | F1已闭合；F2A首次写入命中F1 verifier scope停止条件，当前冻结五个F2A文件加F1 verifier的corrected六路径dispatch；尚未下载依赖、运行T1-T7或发行report。 |
 | BP05 | `planned` | BP04 accepted dependency 已满足；继续等待 TF00 accepted report，当前无 writer。 |
 
 ## 当前 accepted upstream input
@@ -203,7 +203,8 @@ canonical source、Digest input、record input 或 trust authority。
   accepted-consumption及错误tuple、ADR binding/order、record/canonical bytes、missing/duplicate/extra fields
   负向矩阵全部fail closed。D4只更新三份ProjectControl：BP04=`accepted`、r24为current selected accepted
   input、r22为immutable historical accepted predecessor，r23继续immutable unaccepted，BP05保持`planned`。
-  TF00 F1 baseline已闭合，当前只在三条ProjectControl路径冻结F2A T1/T4 preflight，尚无依赖下载、T项实验或report；当前无
+  TF00 F1 baseline已闭合；F2A首次写入因F1 verifier scope停止，当前只在三条ProjectControl路径冻结corrected
+  六路径T1/T4 preflight，尚无依赖下载、T项实验或report；当前无
   Contract、Application、Gate/Evidence、technology selection或maturity。
 - BP02R1 r15 exact B1 candidate 的 Blueprint Digest 是
   `sha256:d6eae2c21f1e666292bafb44741182affec123eba5224404558205551c24a38f`；新增 ADR Digests 分别是
@@ -244,5 +245,6 @@ canonical source、Digest input、record input 或 trust authority。
   r11/ADR-BP00-008-R4 已按 c14n-v2 完成 exact issuance、B1 writer、D1-D3 review 与 D4
   closeout；该流程只修复 verifier 对 exactly-one identity field 的执行，不改变已接受的
   c14n-v2 语义。
-- TF00 F1 baseline已闭合，当前只冻结F2A T1/T4 preflight，T1-T7实验与report尚未开始；Contract、Application、Module、Gate/Evidence、
+- TF00 F1 baseline已闭合；F2A首次写入命中verifier scope停止条件，当前冻结corrected六路径preflight，
+  T1-T7实验与report尚未开始；Contract、Application、Module、Gate/Evidence、
   Kernel Freeze、Evaluation 和所有后继 maturity conclusion 均未开始。

@@ -8,8 +8,9 @@
 F2A corrected六路径已完成15项对抗测试、current/no-Git F1/F2A/r24验证和最终独立`0/0/0`审查。F2B1
 acquisition/build 已完成21项对抗测试、真实官方source构建、current/no-Git验证和最终独立`0/0/0`审查。F2B2
 已完成34项对抗测试、PostgreSQL 18.6临时cluster、T1/T4各三次真实run、current/no-Git验证与最终累计独立
-`0/0/0`审查；当前仅以本计划、计划索引和`STATUS.md`三路径冻结F2B3 reference execution、comparison与
-reduction，尚未发行Candidate/Hypothesis disposition或report，亦未授权BP05 writer。首次F0 exact
+`0/0/0`审查。F2B3已完成11项对抗测试、reference runs、F1 exact reduction、current/no-Git验证与独立
+`0/0/0`审查；F2的T1/T4 HypothesisDisposition均为`pass`。F2已闭合，下一单元为F3 T2/T3，但尚未dispatch
+F3 writer、下载或服务执行，亦未发行report或授权BP05 writer。首次F0 exact
 independent review=`0 blocker / 1 major / 0 minor`：多候选run outcome缺少到单一T项disposition的确定归约，
 且upstream non-applicable例外与TF00 accepted条件不闭合；successor correction已闭合两层结果模型，corrected
 exact review=`0 blocker / 0 major / 0 minor`。F1首次审查发现三个Major，第二次审查发现一个Major与一个
@@ -176,7 +177,7 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
   process/socket/temp验证全部通过。首次独立审查=`0/4/0`；process-group全路径清理、前置root拒绝与统一
   5400秒/30GiB运行时强制、exact version输出和唯一allowlisted output修正后，最终审查=`0/0/0`。这些事实
   只证明精确source可安全获取/构建，不是T1/T4 RunOutcome、候选准入或Application dependency lock。
-- 当前ProjectControl writer恰为本计划、`plans/README.md`与`STATUS.md`，只记录F2B1 closeout并冻结F2B2；
+- 当时ProjectControl writer恰为本计划、`plans/README.md`与`STATUS.md`，只记录F2B1 closeout并冻结F2B2；
   下述六个F2B2新路径在本三路径candidate独立审查=`0/0/0`前不存在且只读，F1/F2A/F2B1全部保持只读。
 - F2B2 writable paths恰为：
   - `feasibility/tf00/f2/DB_EXECUTION_LOCK.md`
@@ -249,7 +250,7 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
   fail closed。34项对抗测试、current/no-Git F1/F2A/F2B1/F2B2/r24、secret/regular-file/UTF-8/LF与三项
   cleanup均通过；最终累计独立审查=`0 blocker / 0 major / 0 minor`。这些仍只是六个PostgreSQL RunOutcome，
   不是CandidateDisposition、HypothesisDisposition、technology selection或Application dependency lock。
-- 当前ProjectControl writer恰为本计划、`plans/README.md`与`STATUS.md`，只记录F2B2 closeout并冻结F2B3。
+- 当时ProjectControl writer恰为本计划、`plans/README.md`与`STATUS.md`，只记录F2B2 closeout并冻结F2B3。
   下述七个F2B3新路径在本三路径candidate独立审查=`0/0/0`前不存在且只读；F1、F2A、F2B1、F2B2与r24
   全部保持只读。
 - F2B3 writable paths恰为：
@@ -288,6 +289,29 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
   任一输入漂移、reference fixture不完整、reducer与F1不一致、非closed disposition或review finding立即停止；
   不得为得到T-level pass修改F1/F2A/F2B2、隐藏candidate或硬编码结论。F2B3闭合后才可用新的三路径
   ProjectControl决定F2 closeout与下一实验单元。
+
+### F2B3 closeout、F2 completion 与 F3 next-unit boundary
+
+- F2B3七路径已完成deterministic reference execution与F1原样归约。Python reference在T1三次均以
+  `receipt-attempt-binding-unobservable`形成`fail`，在T4三次均以
+  `dispatch-protected-observation-unobservable`形成`fail`，两个CandidateDisposition均为`excluded`且保持
+  可见；这两个candidate limitation不是accepted Blueprint failure。PostgreSQL retained T1/T4各三次均为
+  `pass`，两个CandidateDisposition均为`pass`。exact frozen matrix、mature pass eligibility与normalized
+  reference boundary经F1 `derive_hypothesis()`归约后，T1与T4唯一HypothesisDisposition均为`pass`。
+- F2B3 11项对抗测试通过；F2目录累计81项测试通过。current/no-Git F1/F2A/F2B1/F2B2/F2B3/r24、raw
+  observation/result Digests、deterministic regeneration、secret/regular-file/UTF-8/LF、无network/process/
+  listener/credential/temp residue与独立review=`0 blocker / 0 major / 0 minor`全部闭合。F2_RESULT仍是
+  non-authoritative feasibility result，不选择PostgreSQL、不提升Python/PostgreSQL私有对象、不形成Gate/
+  Evidence、Application dependency lock、compatibility、maturity或BP05 authorization。
+- 当前ProjectControl writer恰为本计划、`plans/README.md`与`STATUS.md`，只记录F2B3 closeout和F2完成。
+  F1/F2全部tracked assets、r24、`spec/**`与`modules/**`保持只读。F2不再有writer；后续发现使用显式后继
+  ProjectControl/Commit，不改写retained runs或result。
+- TF00继续为`in_progress`，下一实验单元按既定阶段顺序是F3 T2/T3 durable execution与streaming lifecycle。
+  本closeout只选择下一单元，不dispatch任何F3路径、candidate、download、server、workflow run、socket/port
+  或外部操作。F3开始前必须以新的三路径ProjectControl比较适用成熟durable-execution候选与custom/reference
+  方案，锁定exact family/candidate/version/Digest/license/security/supply-chain、路径、资源、网络、process/
+  service cleanup、RunRecord/result schema、验证与停止条件，并取得独立`0/0/0`审查。此前F2 pass不得外推为
+  T2/T3、TF00 report或任何更高成熟度结论。
 
 ### F2 T1 与 T4：事务、Outbox/Inbox 与未知副作用
 

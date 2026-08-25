@@ -58,7 +58,7 @@ authority 或长期 ProjectControl fact。
 | BP03R2 | `accepted` | Data classification、Conversation/Memory、retention/deletion 与 export governance | [Data Conversation Memory and deletion](BP03R2_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md) | r21 lifecycle 已闭合，现为 immutable historical accepted predecessor |
 | BP03R3 | `accepted` | Untrusted content、multimedia、Skill safety 与 ArtifactScanDecision predicates | [Content Skill and Artifact security](BP03R3_CONTENT_SKILL_AND_ARTIFACT_SECURITY.md) | r22 lifecycle 已闭合，现为 immutable historical accepted predecessor |
 | BP04 | `accepted` | Control plane、reliability、recovery、capacity 与 operations | [Reliability and operations](BP04_CONTROL_PLANE_RELIABILITY_AND_OPERABILITY.md) | r23 immutable unaccepted；r24 B1/corrected D0/D3 reviews、D1-D2、strict consumption、负向矩阵与 D4 closeout 已闭合；r24 为 current selected accepted input |
-| TF00 | `in_progress` | BP04 T1-T7 受限、非权威技术可行性验证 | [Bounded technology feasibility](TF00_BOUNDED_TECHNOLOGY_FEASIBILITY.md) | F2B2 exact六路径、34项测试、T1/T4各三次真实PostgreSQL run、current/no-Git验证与最终累计独立`0/0/0`已闭合；当前冻结F2B3七路径reference execution/comparison/reduction，尚无T项归约/report |
+| TF00 | `in_progress` | BP04 T1-T7 受限、非权威技术可行性验证 | [Bounded technology feasibility](TF00_BOUNDED_TECHNOLOGY_FEASIBILITY.md) | F2B3七路径、11项测试、reference runs、F1 reduction、current/no-Git与独立`0/0/0`已闭合；F2完成，T1/T4均为`pass`且reference exclusions可见。下一单元F3 T2/T3尚未dispatch writer，仍无TF00 report |
 | BP05 | `planned` | Witness、freeze input 与 later evaluation | [Witness and freeze acceptance](BP05_KERNEL_WITNESS_EVALUATION_AND_FREEZE.md) | BP04 dependency 已满足；继续等待 TF00 accepted report，当前无 writer |
 
 BP01 successor revision proposal、D0 acceptance envelope、D1 external tuple、D2 record、D3
@@ -198,7 +198,7 @@ BP00 -> BP01 -> BP02 -> BP02R1 -> BP02R2 -> BP03 -> BP03R1 -> BP03R2 -> BP03R3 -
 BP00R4 was a required BP00-owned predecessor to BP01 reconciliation. Its plan-only work did
 not dispatch BP01 or change the implementation order above.
 
-TF00现已单独索引，F1、corrected F2A、F2B1 acquisition/build与F2B2 database runs已闭合，当前只冻结F2B3
-reference execution/comparison/reduction；它是non-authoritative feasibility slice，不形成Gate/Evidence、selection authority或maturity，
-当前尚未发行Candidate/Hypothesis disposition或report。Contract编码accepted Blueprint semantics；Application
+TF00现已单独索引，F1与F2A-F2B3均已闭合；F2完成，T1/T4 HypothesisDisposition均为`pass`且Python reference
+exclusions保持可见。下一单元F3 T2/T3尚未dispatch writer。它是non-authoritative feasibility slice，不形成
+Gate/Evidence、selection authority或maturity，当前尚未发行TF00 report。Contract编码accepted Blueprint semantics；Application
 消费 accepted Contract inputs；两者均不得反向定义 upstream authority boundary。

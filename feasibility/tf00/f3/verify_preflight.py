@@ -47,6 +47,17 @@ EXPECTED_IDS = (
     "typing-extensions-4.16.0-py3-none-any",
 )
 LOCK_SHA256 = "8734b4e48faff57e414becc98ea6e5ab52eef0d134383c5fea935eb3f2bb8e3c"
+EXECUTABLE_INPUT_SHA256 = {
+    "feasibility/tf00/runner.py": (
+        "94835c5ddc79220cf2b0075ae285224297e84e812ce5022efcf4519df25f9323"
+    ),
+    "feasibility/tf00/verify_baseline.py": (
+        "bf2dfb56dca8d342d32b3ab6071e27c7966183760a409989f6800faf81d8bab4"
+    ),
+    f"{R24_PACKAGE}/verify_revision.py": (
+        "04873bd06ad680f146b2cae6d678a7fc51f6f281487960926f272954bbfcc64d"
+    ),
+}
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
 SECRET_PATTERNS = (
     re.compile(rb"BEGIN [A-Z ]*PRIVATE KEY"),
@@ -107,9 +118,10 @@ def checked_relative_file(package: Path, relative: str) -> bytes:
     return checked_file(path)
 
 
-def load_module(path: Path, name: str):
-    if path.is_symlink() or not path.is_file():
-        fail(f"required verifier input is not a regular file: {path}")
+def load_module(path: Path, name: str, expected_sha256: str):
+    data = checked_file(path)
+    if hashlib.sha256(data).hexdigest() != expected_sha256:
+        fail(f"executable verifier input byte Digest mismatch: {path}")
     spec = importlib.util.spec_from_file_location(name, path)
     if spec is None or spec.loader is None:
         fail(f"cannot load required verifier input: {path}")
@@ -137,8 +149,16 @@ def verify_f1_inputs(root: Path) -> None:
         row = f"| {hypothesis} | `temporal-server`, `python-state-machine-reference` |"
         if candidates.count(row) != 1:
             fail(f"F1 candidate family row drift: {hypothesis}")
-    runner = load_module(package / "runner.py", "_tf00_f3_runner_input")
-    baseline = load_module(package / "verify_baseline.py", "_tf00_f3_baseline_input")
+    runner = load_module(
+        package / "runner.py",
+        "_tf00_f3_runner_input",
+        EXECUTABLE_INPUT_SHA256["feasibility/tf00/runner.py"],
+    )
+    baseline = load_module(
+        package / "verify_baseline.py",
+        "_tf00_f3_baseline_input",
+        EXECUTABLE_INPUT_SHA256["feasibility/tf00/verify_baseline.py"],
+    )
     for source, label in ((runner, "runner"), (baseline, "baseline verifier")):
         for hypothesis in ("T2", "T3"):
             if source.FROZEN_REQUIRED_FAMILIES.get(hypothesis) != expected_families:
@@ -175,7 +195,11 @@ def exact_directory_at(root: Path, parts: tuple[str, ...], label: str) -> Path:
 
 def verify_r24_input(root: Path) -> None:
     package = exact_directory_at(root, tuple(Path(R24_PACKAGE).parts), "r24 package")
-    verifier = load_module(package / "verify_revision.py", "_tf00_f3_r24_input")
+    verifier = load_module(
+        package / "verify_revision.py",
+        "_tf00_f3_r24_input",
+        EXECUTABLE_INPUT_SHA256[f"{R24_PACKAGE}/verify_revision.py"],
+    )
     arguments = argparse.Namespace(
         root=str(root),
         expected_revision_id=BOUND_VALUES[0],

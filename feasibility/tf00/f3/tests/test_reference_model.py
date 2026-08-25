@@ -404,6 +404,30 @@ class PreflightVerifierTests(unittest.TestCase):
         )
         self.assert_rejected()
 
+    def test_unverified_helper_code_is_rejected_before_execution(self):
+        targets = (
+            self.root / "feasibility/tf00/runner.py",
+            self.root / "feasibility/tf00/verify_baseline.py",
+            self.root / R24_PACKAGE / "verify_revision.py",
+        )
+        for index, target in enumerate(targets):
+            with self.subTest(target=target.name):
+                self.reset_export()
+                target = (
+                    self.root / "feasibility/tf00/runner.py",
+                    self.root / "feasibility/tf00/verify_baseline.py",
+                    self.root / R24_PACKAGE / "verify_revision.py",
+                )[index]
+                marker = self.root / f"executed-{index}"
+                target.write_text(
+                    target.read_text(encoding="utf-8")
+                    + "from pathlib import Path as _InjectedPath\n"
+                    + f"_InjectedPath({str(marker)!r}).write_text('executed')\n",
+                    encoding="utf-8",
+                )
+                self.assert_rejected()
+                self.assertFalse(marker.exists())
+
 
 if __name__ == "__main__":
     unittest.main()

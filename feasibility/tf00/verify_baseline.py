@@ -88,10 +88,27 @@ def checked_relative_file(package: Path, relative: str) -> bytes:
     return checked_file(path)
 
 
+def exact_directory(root: Path, parts: tuple[str, ...]) -> Path:
+    path = root
+    try:
+        root_mode = path.lstat().st_mode
+    except OSError as error:
+        fail(f"cannot inspect export root: {error}")
+    if stat.S_ISLNK(root_mode) or not stat.S_ISDIR(root_mode):
+        fail("export root must be a regular directory, not a symlink")
+    for part in parts:
+        path = path / part
+        try:
+            mode = path.lstat().st_mode
+        except OSError as error:
+            fail(f"cannot resolve package directory: {error}")
+        if stat.S_ISLNK(mode) or not stat.S_ISDIR(mode):
+            fail(f"package path component must be a regular directory: {part}")
+    return path
+
+
 def verify(root: Path, run_tests: bool = True) -> None:
-    package = root / "feasibility" / "tf00"
-    if package.is_symlink() or not package.is_dir():
-        fail("missing regular feasibility/tf00 directory")
+    package = exact_directory(root, ("feasibility", "tf00"))
     # F1 owns and verifies exactly these six relative files. Independently indexed successor units
     # own their own subdirectories and verifiers; their bytes are neither enumerated nor consumed.
     contents = {relative: checked_relative_file(package, relative) for relative in FILES}
@@ -151,13 +168,7 @@ def verify(root: Path, run_tests: bool = True) -> None:
         completed = subprocess.run(
             [
                 sys.executable,
-                "-m",
-                "unittest",
-                "discover",
-                "-s",
-                str(package / "tests"),
-                "-p",
-                "test_*.py",
+                str(package / "tests" / "test_baseline.py"),
             ],
             cwd=str(root),
             check=False,
@@ -183,7 +194,7 @@ def main() -> int:
     parser.add_argument("--root", required=True, type=Path)
     parser.add_argument("--skip-tests", action="store_true")
     args = parser.parse_args()
-    verify(args.root.resolve(), run_tests=not args.skip_tests)
+    verify(args.root.absolute(), run_tests=not args.skip_tests)
     return 0
 
 

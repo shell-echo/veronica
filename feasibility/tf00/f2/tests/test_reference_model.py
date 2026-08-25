@@ -79,6 +79,12 @@ class PublicationInboxTests(unittest.TestCase):
         self.assertEqual(self.model.side_effect_count("message-a"), 0)
         commit = self.model.process_message("message-a", self.payload, "attempt-b")
         self.assertEqual(commit.source_watermark, "message-a")
+        self.assertEqual(commit.successor.revision, 1)
+        self.assertEqual(
+            self.model.outbox_entry("consumer-outbox-message-a"),
+            commit.generated_outbox,
+        )
+        self.assertEqual(commit.generated_outbox.payload_digest, self.payload)
         self.assertEqual(self.model.side_effect_count("message-a"), 1)
 
     def test_commit_before_response_loss_converges_without_duplicate_effect(self):
@@ -92,7 +98,24 @@ class PublicationInboxTests(unittest.TestCase):
         committed = self.model.commits[0]
         resolved = self.model.process_message("message-a", self.payload, "attempt-b")
         self.assertEqual(resolved, committed)
+        self.assertEqual(
+            self.model.outbox_entry("consumer-outbox-message-a"),
+            committed.generated_outbox,
+        )
         self.assertEqual(self.model.side_effect_count("message-a"), 1)
+
+    def test_generated_outbox_conflict_prevents_entire_consumer_commit(self):
+        self.model.commit_source_and_outbox(
+            "source-b",
+            1,
+            digest("collision"),
+            "consumer-outbox-message-a",
+            "unrelated-message",
+        )
+        with self.assertRaises(ModelError):
+            self.model.process_message("message-a", self.payload, "attempt-a")
+        self.assertEqual(self.model.commits, ())
+        self.assertEqual(self.model.side_effect_count("message-a"), 0)
 
     def test_same_message_with_different_digest_is_conflict(self):
         with self.assertRaises(ModelError):
@@ -212,6 +235,25 @@ class DispatchTests(unittest.TestCase):
                 "evidence-d",
             )
         self.assertEqual(self.model.current("operation-a"), successor)
+
+    def test_reconciliation_expected_revision_is_strict_integer(self):
+        initial = self.model.issue(
+            "operation-a",
+            self.payload,
+            DispatchDisposition.POSSIBLY_DISPATCHED,
+            NormalizedOutcome.UNKNOWN,
+            "evidence-a",
+        )
+        for invalid in (True, 1.0, "1", 0, -1):
+            with self.assertRaises(ModelError, msg=repr(invalid)):
+                self.model.reconcile(
+                    "operation-a",
+                    invalid,
+                    DispatchDisposition.DISPATCHED,
+                    NormalizedOutcome.SUCCEEDED,
+                    "evidence-b",
+                )
+        self.assertEqual(self.model.current("operation-a"), initial)
 
     def test_reconciliation_cannot_leave_same_unknown_state(self):
         initial = self.model.issue(

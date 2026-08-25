@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import re
+import stat
 import subprocess
 import sys
 from pathlib import Path
@@ -54,10 +55,27 @@ def checked_file(path: Path) -> bytes:
     return data
 
 
+def exact_directory(root: Path, parts: tuple[str, ...]) -> Path:
+    path = root
+    try:
+        root_mode = path.lstat().st_mode
+    except OSError as error:
+        fail(f"cannot inspect export root: {error}")
+    if stat.S_ISLNK(root_mode) or not stat.S_ISDIR(root_mode):
+        fail("export root must be a regular directory, not a symlink")
+    for part in parts:
+        path = path / part
+        try:
+            mode = path.lstat().st_mode
+        except OSError as error:
+            fail(f"cannot resolve package directory: {error}")
+        if stat.S_ISLNK(mode) or not stat.S_ISDIR(mode):
+            fail(f"package path component must be a regular directory: {part}")
+    return path
+
+
 def verify(root: Path, run_tests: bool = True) -> None:
-    package = root / "feasibility" / "tf00" / "f2"
-    if package.is_symlink() or not package.is_dir():
-        fail("missing regular F2A directory")
+    package = exact_directory(root, ("feasibility", "tf00", "f2"))
     actual = []
     for path in package.rglob("*"):
         if path.is_dir() and not path.is_symlink():
@@ -115,7 +133,7 @@ def main() -> int:
     parser.add_argument("--root", required=True, type=Path)
     parser.add_argument("--skip-tests", action="store_true")
     args = parser.parse_args()
-    verify(args.root.resolve(), run_tests=not args.skip_tests)
+    verify(args.root.absolute(), run_tests=not args.skip_tests)
     return 0
 
 

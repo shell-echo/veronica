@@ -76,9 +76,9 @@ class ConsumerCommit:
     message_id: str
     payload_digest: str
     receipt_id: str
-    successor_revision: int
+    successor: SourceRevision
     source_watermark: str
-    generated_outbox_id: str
+    generated_outbox: OutboxEntry
 
 
 @dataclass(frozen=True)
@@ -126,6 +126,12 @@ class PublicationInboxModel:
 
     def side_effect_count(self, message_id: str) -> int:
         return self._side_effect_counts.get(message_id, 0)
+
+    def outbox_entry(self, outbox_id: str) -> OutboxEntry:
+        try:
+            return self._outbox[outbox_id]
+        except KeyError as error:
+            raise ModelError("outbox: unknown identity") from error
 
     def commit_source_and_outbox(
         self,
@@ -197,16 +203,31 @@ class PublicationInboxModel:
             raise SimulatedCrash(fault.value)
 
         next_revision = self._consumer_revision + 1
+        successor = SourceRevision("consumer-state", next_revision, payload_digest)
+        generated_outbox = OutboxEntry(
+            outbox_id=f"consumer-outbox-{message_id}",
+            message_id=f"consumer-message-{message_id}",
+            source=successor,
+            payload_digest=payload_digest,
+        )
+        if (
+            generated_outbox.outbox_id in self._outbox
+            or generated_outbox.message_id in self._messages
+        ):
+            raise ModelError("consumer commit: generated Outbox identity conflict")
         commit = ConsumerCommit(
             message_id=message_id,
             payload_digest=payload_digest,
             receipt_id=f"receipt-{message_id}",
-            successor_revision=next_revision,
+            successor=successor,
             source_watermark=message_id,
-            generated_outbox_id=f"consumer-outbox-{message_id}",
+            generated_outbox=generated_outbox,
         )
-        # One assignment block represents receipt + successor + watermark + new Outbox atomically.
+        # No fault point exists inside this assignment block: receipt, successor, watermark and the
+        # immutable generated Outbox become visible together or not at all.
         self._commits[message_id] = commit
+        self._outbox[generated_outbox.outbox_id] = generated_outbox
+        self._messages[generated_outbox.message_id] = generated_outbox
         self._consumer_revision = next_revision
         self._side_effect_counts[message_id] = 1
         if fault is ConsumerFault.CRASH_AFTER_COMMIT_BEFORE_RESPONSE:
@@ -276,6 +297,12 @@ class DispatchModel:
     ) -> DispatchRevision:
         _identifier(evidence_id, "evidence_id")
         self._validate_pair(disposition, outcome)
+        if (
+            not isinstance(expected_revision, int)
+            or isinstance(expected_revision, bool)
+            or expected_revision < 1
+        ):
+            raise ModelError("dispatch: expected_revision must be a positive integer")
         current = self.current(operation_id)
         if expected_revision != current.revision:
             raise ModelError("dispatch: stale reconciliation predecessor")

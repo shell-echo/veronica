@@ -28,8 +28,9 @@ accepted-consumption 与 D4 closeout 已闭合。TF00 F1与corrected F2A preflig
 也已闭合；F2B2的34项测试、T1/T4各三次真实PostgreSQL run与最终累计`0/0/0`审查已闭合；F2B3的
 reference execution、11项测试、F1 reduction、current/no-Git验证与独立`0/0/0`审查也已闭合。PostgreSQL
 T1/T4 candidates与两个HypothesisDisposition均为`pass`；Python reference T1/T4 candidates以精确模型缺口
-保持`excluded`。F2已完成；当前三路径ProjectControl正冻结F3A T2/T3无副作用preflight，F3A六路径须在
-exact candidate独立`0/0/0`审查后才可dispatch writer；当前尚未下载/执行候选，仍无TF00 report。Contract、
+保持`excluded`。F2已完成；F3A六路径、28项对抗测试、current/no-Git全链及最终独立`0/0/0`审查已闭合，
+且未下载或执行候选。当前三路径ProjectControl正冻结F3B1五路径官方制品获取、隔离runtime/offline SDK安装
+与版本检查；其exact candidate独立`0/0/0`前不dispatch writer，仍无service/workflow执行或TF00 report。Contract、
 Application、Module、Gate/Evidence 和 Application implementation 均未开始。
 
 ## 当前切片
@@ -50,7 +51,7 @@ Application、Module、Gate/Evidence 和 Application implementation 均未开始
 | BP03R2 | `accepted` | r21 lifecycle 已闭合，现为 immutable historical accepted predecessor；r20 保持 immutable unaccepted。 |
 | BP03R3 | `accepted` | r22 lifecycle 已闭合，现为 immutable historical accepted predecessor。 |
 | BP04 | `accepted` | r23 保持 immutable unaccepted；r24 B1/corrected D0/D3 reviews、D1-D2、current/no-Git strict accepted-consumption、完整负向矩阵与 D4 closeout 已闭合；r24 为 current selected accepted input。 |
-| TF00 | `in_progress` | F2完成且T1/T4均为`pass`。当前只由三路径ProjectControl冻结F3A六路径、exact Temporal/Python候选供应链与无副作用reference preflight；F3A须先通过独立`0/0/0`，尚无下载、service/workflow执行或TF00 report。 |
+| TF00 | `in_progress` | F2完成且T1/T4均为`pass`；F3A六路径、28项测试、current/no-Git验证与最终独立`0/0/0`已闭合。当前三路径ProjectControl冻结F3B1五路径acquisition/runtime/version-inspection单元；审查前不dispatch，尚无下载、service/workflow执行或TF00 report。 |
 | BP05 | `planned` | BP04 accepted dependency 已满足；继续等待 TF00 accepted report，当前无 writer。 |
 
 ## 当前 accepted upstream input
@@ -208,8 +209,9 @@ canonical source、Digest input、record input 或 trust authority。
   accepted-consumption及错误tuple、ADR binding/order、record/canonical bytes、missing/duplicate/extra fields
   负向矩阵全部fail closed。D4只更新三份ProjectControl：BP04=`accepted`、r24为current selected accepted
   input、r22为immutable historical accepted predecessor，r23继续immutable unaccepted，BP05保持`planned`。
-  TF00 F1与F2A-F2B3均已闭合，T1/T4 HypothesisDisposition均为`pass`；当前只在三条ProjectControl路径
-  冻结F3A六路径与无副作用preflight，独立`0/0/0`前不dispatch writer且无TF00 report；当前无
+  TF00 F1与F2A-F2B3均已闭合，T1/T4 HypothesisDisposition均为`pass`；F3A六路径、28项测试、current/
+  no-Git验证与最终独立`0/0/0`已闭合且没有下载或执行候选。当前只在三条ProjectControl路径冻结F3B1
+  五路径acquisition/runtime/version-inspection单元，独立`0/0/0`前不dispatch writer且无TF00 report；当前无
   Contract、Application、Gate/Evidence、technology selection或maturity。
 - BP02R1 r15 exact B1 candidate 的 Blueprint Digest 是
   `sha256:d6eae2c21f1e666292bafb44741182affec123eba5224404558205551c24a38f`；新增 ADR Digests 分别是
@@ -250,8 +252,9 @@ canonical source、Digest input、record input 或 trust authority。
   r11/ADR-BP00-008-R4 已按 c14n-v2 完成 exact issuance、B1 writer、D1-D3 review 与 D4
   closeout；该流程只修复 verifier 对 exactly-one identity field 的执行，不改变已接受的
   c14n-v2 语义。
-- TF00 F1与F2A-F2B3均已闭合，F2完成且T1/T4 HypothesisDisposition均为`pass`；当前三路径冻结F3A
-  六路径、exact候选供应链与无副作用preflight，独立`0/0/0`前不dispatch writer；
+- TF00 F1与F2A-F2B3均已闭合，F2完成且T1/T4 HypothesisDisposition均为`pass`；F3A六路径、28项测试、
+  current/no-Git验证与最终独立`0/0/0`已闭合。当前三路径冻结F3B1五路径official acquisition、task-local
+  runtime/offline SDK installation与version inspection，独立`0/0/0`前不dispatch writer；
   已有范围仅限T1/T4的Candidate/Hypothesis disposition，尚无TF00 report；
   Contract、Application、Module、Gate/Evidence、
   Kernel Freeze、Evaluation 和所有后继 maturity conclusion 均未开始。

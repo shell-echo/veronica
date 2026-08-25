@@ -9,9 +9,10 @@ F2A corrected六路径已完成15项对抗测试、current/no-Git F1/F2A/r24验�
 acquisition/build 已完成21项对抗测试、真实官方source构建、current/no-Git验证和最终独立`0/0/0`审查。F2B2
 已完成34项对抗测试、PostgreSQL 18.6临时cluster、T1/T4各三次真实run、current/no-Git验证与最终累计独立
 `0/0/0`审查。F2B3已完成11项对抗测试、reference runs、F1 exact reduction、current/no-Git验证与独立
-`0/0/0`审查；F2的T1/T4 HypothesisDisposition均为`pass`。F2已闭合；当前三路径ProjectControl正冻结
-F3A六路径无副作用preflight、exact Temporal/Python候选供应链与后继停止边界。F3A exact candidate独立
-`0/0/0`前不dispatch writer，当前尚无下载或服务/workflow执行，亦未发行report或授权BP05 writer。首次F0 exact
+`0/0/0`审查；F2的T1/T4 HypothesisDisposition均为`pass`。F2已闭合；F3A六路径、28项对抗测试、current/
+no-Git F1/F2/F3A/r24验证与最终独立`0/0/0`审查已闭合，且没有下载、安装或执行候选。当前三路径
+ProjectControl正冻结F3B1五路径official acquisition、task-local runtime/offline SDK installation与version
+inspection；其exact candidate独立`0/0/0`前不dispatch writer，当前尚无下载或服务/workflow执行，亦未发行report或授权BP05 writer。首次F0 exact
 independent review=`0 blocker / 1 major / 0 minor`：多候选run outcome缺少到单一T项disposition的确定归约，
 且upstream non-applicable例外与TF00 accepted条件不闭合；successor correction已闭合两层结果模型，corrected
 exact review=`0 blocker / 0 major / 0 minor`。F1首次审查发现三个Major，第二次审查发现一个Major与一个
@@ -304,10 +305,10 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
   listener/credential/temp residue与独立review=`0 blocker / 0 major / 0 minor`全部闭合。F2_RESULT仍是
   non-authoritative feasibility result，不选择PostgreSQL、不提升Python/PostgreSQL私有对象、不形成Gate/
   Evidence、Application dependency lock、compatibility、maturity或BP05 authorization。
-- 当前ProjectControl writer恰为本计划、`plans/README.md`与`STATUS.md`，只记录F2B3 closeout和F2完成。
+- 该F2B3 closeout的ProjectControl writer恰为本计划、`plans/README.md`与`STATUS.md`，只记录F2B3 closeout和F2完成。
   F1/F2全部tracked assets、r24、`spec/**`与`modules/**`保持只读。F2不再有writer；后续发现使用显式后继
   ProjectControl/Commit，不改写retained runs或result。
-- TF00继续为`in_progress`，下一实验单元按既定阶段顺序是F3 T2/T3 durable execution与streaming lifecycle。
+- TF00继续为`in_progress`；该closeout当时选择的下一实验单元是F3 T2/T3 durable execution与streaming lifecycle。
   本closeout只选择下一单元，不dispatch任何F3路径、candidate、download、server、workflow run、socket/port
   或外部操作。F3开始前必须以新的三路径ProjectControl比较适用成熟durable-execution候选与custom/reference
   方案，锁定exact family/candidate/version/Digest/license/security/supply-chain、路径、资源、网络、process/
@@ -325,36 +326,73 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
   embedded server、Python SDK `1.31.0`、task-local CPython `3.14.7+20260814`与SDK全部直接依赖必须以
   `artifacts.lock.json`冻结官方URL、size、SHA-256、license/source与用途；任何版本、Digest、dependency、
   advisory或Python ABI漂移立即停止。Python standalone只是隔离实验runtime供应链，不成为Application选择。
-- 当前ProjectControl writer恰为本计划、`plans/README.md`与`STATUS.md`。下述F3A六个新路径在本三路径
-  exact candidate独立review=`0/0/0`前必须不存在且只读；F1/F2全部tracked assets、accepted r24、`spec/**`、
-  `modules/**`与BP05保持只读：
+- F3A已完成，下述六个路径现保持只读；F1/F2全部tracked assets、accepted r24、`spec/**`、`modules/**`
+  与BP05也保持只读：
   - `feasibility/tf00/f3/README.md`
   - `feasibility/tf00/f3/LOCKS.md`
   - `feasibility/tf00/f3/artifacts.lock.json`
   - `feasibility/tf00/f3/reference_model.py`
   - `feasibility/tf00/f3/verify_preflight.py`
   - `feasibility/tf00/f3/tests/test_reference_model.py`
-- F3A只允许标准库filesystem verifier与进程内deterministic reference model。模型必须分别覆盖T2的
+- F3A标准库filesystem verifier与进程内deterministic reference model分别覆盖T2的
   immutable lifecycle decision、generation/fencing、wait/timer/resume/cancel/crash/re-crash、migration、
   clock skew/jump、process pause与expiry/renew race，以及T3的disconnect、user stop、provider/backend cancel、
   late usage ownership、partial/final delivery、Backpressure、resume cursor与duplicate-effect rejection；所有
-  private workflow history/API/ID/retry policy只能作为候选私有对象，不能成为Veronica事实。F3A不得生成
+  private workflow history/API/ID/retry policy只能作为候选私有对象，不能成为Veronica事实。F3A没有生成
   RunOutcome/CandidateDisposition/HypothesisDisposition或伪造Temporal observation。
-- F3A明确禁止下载、解包、安装、启动process/service/worker、创建SQLite、socket/listener/port/temp runtime、
-  访问credential或写入六路径外。`verify_preflight.py`必须精确验证六个regular UTF-8/LF文件、r24五字段、
+- F3A没有下载、解包、安装、启动process/service/worker、创建SQLite、socket/listener/port/temp runtime、
+  访问credential或写入六路径外。`verify_preflight.py`精确验证六个regular UTF-8/LF文件、r24五字段、
   F1 T2/T3 exact family/pass规则、artifact集合/URL/size/SHA/license、无secret/symlink/extra file、模型无
-  disposition输出，并在收缩环境中运行全部对抗测试；current/no-Git F1/F2/F3A/r24、`git diff --check`、
-  secret与残留检查均须通过。
-- F3A完成后必须由新的三路径ProjectControl决定F3B1；F3A本身不授权artifact acquisition。F3B1至少要冻结
-  safe download/extraction、task-local Python/site-packages、offline hash-required wheel installation、binary/
-  SDK version inspection、loopback-only dev-server配置、headless/UI/news/HTTP/metrics关闭、SQLite绝对临时路径、
-  process-group/deadline/signal/cleanup与后继F3B2 experiment seam。F3B1不得运行T2/T3；F3B2才可在独立审查
-  后运行三次Temporal与reference experiments，F3B3才可比较/归约。任何阶段都不允许Homebrew、全局安装、
-  public listener、外部service/credential、production配置或不受控latest resolution。
-- 停止条件包括：官方CLI源码不再exact绑定Server 1.31.2，release/PyPI/artifact metadata或advisory漂移，
-  Python standalone许可证/来源/ABI不能闭合，完整SDK dependency closure不能离线复现，reference fixture
-  无法观察accepted boundary，F1/r24验证漂移，或独立review非`0/0/0`。提交前回滚只撤销三份ProjectControl；
-  提交后使用显式后继Commit。F3A写入后命中停止条件时只撤销六个F3A路径或保留可审查diff，不改F1/F2。
+  disposition输出，并在收缩环境中运行全部对抗测试。28项测试、current/no-Git F1/F2/F3A/r24、
+  `git diff --check`、secret与残留检查及最终累计独立review=`0 blocker / 0 major / 0 minor`均已闭合。
+  审查中发现并闭合了F1/r24 helper未验证执行、timestamp-valid `.pyc`绕过和macOS全局pycache残留；最终
+  verifier只编译执行已读取且Digest匹配的source bytes，恶意bytecode fixture限定在可证明清理的临时目录。
+
+### F3B1 acquisition/runtime/version-inspection dispatch envelope
+
+- 当前ProjectControl writer恰为本计划、`plans/README.md`与`STATUS.md`。下述F3B1五个新路径在本三路径
+  exact candidate独立review=`0/0/0`前必须不存在且只读；F3A六路径、F1/F2全部tracked assets、accepted r24、
+  `spec/**`、`modules/**`与BP05保持只读：
+  - `feasibility/tf00/f3/RUNTIME_LOCK.md`
+  - `feasibility/tf00/f3/RUNTIME_OBSERVATION.json`
+  - `feasibility/tf00/f3/acquire_runtime.py`
+  - `feasibility/tf00/f3/verify_runtime_unit.py`
+  - `feasibility/tf00/f3/tests/test_acquire_runtime.py`
+- F3B1只消费F3A已验证的`artifacts.lock.json`、F1 exact T2/T3 family/pass规则与accepted r24 tuple。它只允许
+  Python标准库downloader/extractor，加上从已验证task-local CPython调用其bundled `pip`；所有网络请求必须
+  是lock中exact HTTPS URL，不带credential/cookie/proxy，redirect chain只允许`RUNTIME_LOCK.md`冻结的官方
+  HTTPS host。每个响应在使用前按exact size与SHA-256验证；缺失、额外、重复、重排、版本、ABI、URL、host、
+  redirect、size、Digest、license/source或dependency closure漂移全部fail closed。
+- archive检查必须在写入前拒绝absolute/parent traversal、NUL、重复normalized path、case-fold collision、
+  device/FIFO/socket及逃逸root的symlink/hardlink target，并限制member count、单文件与总展开bytes。CLI和
+  CPython分别解包到新建task-local目录；wheel保留verified bytes并以临时hash requirements、`--no-index`、
+  `--no-deps`、`--require-hashes`、`--only-binary=:all:`离线安装到该runtime，不读取user/system site或pip config，
+  不写Home、全局cache、keychain或仓库外持久路径。
+- 唯一实际执行是已验证CLI的无服务版本命令，以及task-local Python的版本、`temporalio`/direct-dependency
+  import/version与`pip check`。expected CLI=`1.8.2`、embedded Server=`1.31.2`、Python=`3.14.7`、SDK=`1.31.0`；
+  private SDK/API对象不进入Veronica事实。F3B1不得启动Temporal dev server/worker、创建SQLite、socket、
+  listener/port、运行workflow或T2/T3，也不得生成RunOutcome/CandidateDisposition/HypothesisDisposition。
+- `RUNTIME_OBSERVATION.json`只记录一次受限acquisition的r24/F1/F3A bindings、宿主、artifact computed
+  size/Digest、transport/extraction/install/version命令边界、退出码、归一化版本观察、清理与偏差；不记录
+  artifact bytes、绝对临时路径、环境变量值、secret、选型或maturity。`RUNTIME_LOCK.md`冻结transport、archive、
+  process、deadline、resource、signal与cleanup边界；下载/runtime/site-packages全部在单一可枚举临时root中，
+  每个child使用新process group与hard deadline，异常/信号后同样清理，完成后证明无child、listener、temp、
+  global package/cache或credential残留。
+- tests必须用本地合成archives/responses覆盖Digest/size/redirect/host/HTML替换、partial download、path traversal、
+  symlink/hardlink escape、duplicate/case collision、archive bomb/resource cap、wheel set/requirements/version输出、
+  timeout/child termination与cleanup负向矩阵；测试不得访问网络或执行下载制品。完成条件是一次真实official
+  acquisition/version inspection、exact五路径、current/no-Git F1/F2/F3A/F3B1/r24、全部测试、
+  `git diff --check`、regular-file/UTF-8/LF、secret、process/listener/global-install/cache/temp残留检查和累计
+  independent `0/0/0`审查均通过。
+- 停止条件包括：官方CLI source不再exact绑定Server 1.31.2，release/PyPI/artifact metadata或advisory漂移，
+  Python standalone许可证/来源/ABI不能闭合，SDK dependency closure不能offline hash-required安装，archive
+  不能安全解包，任何version probe需启动service/读取credential/写global state，清理无法证明，F1/F3A/r24
+  验证漂移，五路径外需要修改，或独立review非`0/0/0`。提交前回滚只撤销三份ProjectControl；提交后使用
+  显式后继Commit。F3B1命中停止条件时只撤销五个F3B1路径或保留可审查diff，不改F1/F2/F3A。
+- F3B1闭合后仍需新的三路径ProjectControl决定F3B2 loopback dev-server execution与experiment seam；F3B2才可
+  冻结headless/UI/news/HTTP/metrics关闭、SQLite绝对临时路径、process-group/deadline/signal/cleanup，但仍不得
+  运行T2/T3。F3B3才可在独立审查后运行三次Temporal与reference experiments，F3B4才可比较/归约。任何阶段
+  都不允许Homebrew、全局安装、public listener、外部service/credential、production配置或latest resolution。
 
 ### F2 T1 与 T4：事务、Outbox/Inbox 与未知副作用
 

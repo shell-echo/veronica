@@ -4,7 +4,9 @@
 
 `in_progress`。BP04 已 `accepted`，current selected accepted BlueprintRevision 是
 `veronica-blueprint-kernel-v1-revision-0024`。本轮只建立 TF00 readiness envelope；尚未创建或运行
-实验 Harness、下载依赖/镜像、访问外部服务、发行 feasibility report，亦未授权 BP05 writer。
+实验 Harness、下载依赖/镜像、访问外部服务、发行 feasibility report，亦未授权 BP05 writer。首次F0 exact
+independent review=`0 blocker / 1 major / 0 minor`：多候选run outcome缺少到单一T项disposition的确定归约，
+且upstream non-applicable例外与TF00 accepted条件不闭合；当前successor correction只修正该结果模型。
 
 ## 目标
 
@@ -45,8 +47,15 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
   asset，不是 Blueprint、Contract、Application、Gate/Evidence 或 Module。
 - 建立最小 runner、环境探针、固定 seed/clock/fault schedule、候选锁与清理检查。所有输出必须可从无
   `.git` export 理解；Git commit、路径或 history 不能成为报告 identity、输入或通过条件。
-- 报告结果只允许 `pass`、`fail`、`unknown`：`pass` 表示列明候选在精确条件下未被该假设否决；`fail`
-  表示命中 accepted BP04 否决条件；`unknown` 表示输入、环境、观测或可复现性不足。三者都不是平台 Gate。
+- 每次运行形成immutable `RunOutcome=pass|fail|unknown`，每个候选在预声明runs完成后形成immutable
+  `CandidateDisposition=pass|excluded|unknown`。candidate `pass`表示该候选在精确条件下未被对应假设否决；
+  `excluded`只表示该候选命中列明失败条件；`unknown`表示该候选输入、环境、观测或可复现性不足。候选结果
+  不直接成为T项结论，不以多数票归约，也不因另一候选通过而删除、覆盖或隐藏excluded/unknown记录。
+- 每个T项另形成唯一`HypothesisDisposition=pass|fail|unknown`：`pass`要求至少一个满足该T项预声明资格的
+  成熟候选完整通过全部mandatory positive/negative/fault fixtures，且required custom/reference comparison
+  没有暴露私有对象反向成为Veronica authority；所有其他候选结果仍逐项可见。`fail`只在F1冻结矩阵中全部
+  预声明的实质不同候选族和custom/reference boundary均直接重现同一accepted BP04否决条件、没有合格pass候选，且独立
+  review确认问题属于该架构边界而非候选局限时成立。其余情况一律`unknown`。三种disposition都不是平台Gate。
 - F1 只定义 harness-local protocol/fixture，不得把实验对象、私有 workflow history、数据库 row、trace/span、
   provider payload 或 sandbox handle提升为 Veronica identity或公共 Contract。
 - F1-F7默认单元资源上限为6 logical CPU、12 GiB RAM、30 GiB可清理scratch、24个子进程、8个容器、2个VM、
@@ -106,14 +115,16 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
 - 形成 `feasibility/tf00/REPORT.md` 及最小必要的锁、fixture、runner 和 machine-readable result attachments。
   报告必须自包含绑定 r24 tuple、T1-T7 原始假设、精确候选版本/Digest、环境、seed/fault schedule、预期与
   实际观测、结果、偏差、清理、剩余风险和重现入口；不得依赖 Git provenance 才能理解。
-- 每项 T1-T7 必须有且仅有一个 current `pass|fail|unknown` 结论并保留原始逐次运行记录；不得以多数票、
-  聚合分数或 `not_applicable` 掩盖 fail/unknown。重跑若改变结论，必须显式追加 superseding run 与原因。
+- 每项T1-T7必须有且仅有一个current `HypothesisDisposition`并保留immutable逐次run、candidate disposition与
+  归约理由；不得以多数票、聚合分数或`not_applicable`掩盖excluded/unknown/fail。重跑不修改旧结果，只能
+  显式追加run并在同一report identity发行前重算candidate/T disposition；report发行后使用新identity supersede。
 - report identity/Digest 只保证 report 内容完整性，不形成 trust anchor、GateSubject、EvidenceBundle/
   EvidenceManifest 或 maturity。独立 reviewer 对 exact immutable report candidate 做可靠性、安全、供应链和
-  边界审查；finding、fail、unknown 与 input drift 必须 fail closed。
-- 全部 T1-T7 为 `pass` 且无未关闭 finding 时，TF00 可 `accepted` 并只允许 BP05 readiness；任何 `fail`
-  路由到精确 BP00-BP04 owner 的新 revision，任何 `unknown` 保持 BP05 blocked，除非 accepted upstream 明确
-  判定该假设对 Kernel v1 不适用。
+  边界审查；finding、T项fail/unknown与input drift必须fail closed，candidate `excluded`则完整保留并按归约规则处理。
+- r24已把T1-T7全部列为当前适用输入；全部七项HypothesisDisposition=`pass`且无未关闭finding时，TF00才可
+  `accepted`并只允许BP05 readiness。T项`fail`才路由到精确BP00-BP04 owner的新revision；单一candidate
+  `excluded`只淘汰该候选。任一T项`unknown`保持TF00 `blocked`且BP05不得开始。若future accepted upstream
+  改变适用性，属于r24 input drift，当前TF00立即停止并在新accepted input下重新索引，不能原报告内豁免。
 
 ## Non-goals
 
@@ -153,7 +164,8 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
 - r24 tuple、canonical/ADR/record bytes或T1-T7 accepted语义漂移，或实验需要TF00反向定义/修补架构事实。
 - 需要生产数据/流量、持久凭据、付费操作、公开写入、提权、修改宿主全局安全/网络配置或无法证明清理。
 - 候选来源、版本/Digest、许可证、安全、供应链、升级/退出无法锁定，或必须把框架私有对象提升为平台事实。
-- 任一假设命中accepted否决条件、结果不可复现、关键观测缺失、三次运行不一致或负向fixture未fail closed。
+- 任一T项满足上述`fail`归约、结果不可复现、关键观测缺失、三次运行不一致或负向fixture未fail closed。
+  单一candidate `excluded`本身不触发Blueprint修订；在安全/清理边界仍闭合时继续预声明候选集比较并保留结果。
 - 资源超过单元预先声明的 CPU、内存、磁盘、时间、端口、进程/容器/VM上限；不得为得到pass静默放宽。
 - exact review非`0/0/0`、工作区漂移、超出allowlist、secret/残留资源未清零，或BP05/Contract/Application/
   Gate/Evidence/selection/maturity被提前启动。
@@ -169,6 +181,8 @@ report identity与显式supersession，不修改已发行report或accepted r24�
 - TF00位于BP04 accepted与BP05之间，是独立non-authoritative feasibility slice；它不是Blueprint阶段、
   Application spike、Gate/Evidence或选型阶段。
 - `feasibility/tf00/`是待F0 review后才可创建的research asset root；目录位置不赋予authority。
+- 首次F0 review的Major由两层结果模型闭合：candidate淘汰不等于架构fail，T项pass不能隐藏其他candidate
+  结果，T项fail需要预声明候选族/reference共同重现并独立确认；r24适用性漂移只能重启TF00，不能原报告豁免。
 
 ## 剩余风险
 
@@ -176,4 +190,4 @@ report identity与显式supersession，不修改已发行report或accepted r24�
 - T2/T5/T6可能因本机缺少durable service、第二实质Provider或隔离能力而得到`unknown`；不得用mock或同实现
   wrapper伪造pass。
 - 实验依赖可能暴露许可证、安全、架构或资源缺口并要求更换候选；更换必须保留原结论并重新审查输入。
-- 任何fail可能要求BP00-BP04精确owner形成distinct Blueprint/ADR successor，延后BP05。
+- 任何T项fail可能要求BP00-BP04精确owner形成distinct Blueprint/ADR successor，延后BP05。

@@ -44,7 +44,7 @@ Application、Module、Gate/Evidence 和 Application implementation 均未开始
 | BP03R2 | `accepted` | r21 lifecycle 已闭合，现为 immutable historical accepted predecessor；r20 保持 immutable unaccepted。 |
 | BP03R3 | `accepted` | r22 lifecycle 已闭合，现为 immutable historical accepted predecessor。 |
 | BP04 | `accepted` | r23 保持 immutable unaccepted；r24 B1/corrected D0/D3 reviews、D1-D2、current/no-Git strict accepted-consumption、完整负向矩阵与 D4 closeout 已闭合；r24 为 current selected accepted input。 |
-| TF00 | `in_progress` | 当前仅执行 F0 readiness/indexing，绑定 accepted r24 与 BP04 T1-T7；尚未创建 Harness、下载依赖、运行实验或发行 report。 |
+| TF00 | `in_progress` | 当前仅执行F0 readiness；首次review=`0/1/0`，successor正在闭合candidate/T两层结果归约；尚未创建Harness、下载依赖、运行实验或发行report。 |
 | BP05 | `planned` | BP04 accepted dependency 已满足；继续等待 TF00 accepted report，当前无 writer。 |
 
 ## 当前 accepted upstream input

@@ -2,17 +2,18 @@
 
 ## 状态
 
-`in_progress`。BP03R3/r22 已 accepted并仍是current selected input。r23 B1 Candidate的Blueprint Digest为
+`accepted`。r23 B1 Candidate的Blueprint Digest为
 `sha256:5e6895fec2178209a0faeef8b80e66cebb122414f3003b10b9a3b7c7662f3d9c`，exact independent B1
 review=`0 blocker / 1 major / 0 minor`；r23保持immutable unaccepted，不得修改、amend、repair、rebind、
 accept或进入lifecycle。distinct r24三路径ProjectControl successor与r24 B1 exact independent review均为
-`0 blocker / 0 major / 0 minor`。r24 B1 Candidate已发行，Blueprint Digest为
+`0 blocker / 0 major / 0 minor`。r24已成为current selected accepted input，Blueprint Digest为
 `sha256:b42b15fbba5f3e8a8e61406b98ebe845b055bd46ad692d480d6093c9ac4e7607`；CandidateIntegrity、
 current/no-Git self-test、四十六项ADR payload comparison与exact B1 independent review=`0 blocker / 0 major /
-0 minor`均已通过。repository owner已授权D0-D4 staged lifecycle；当前只在本计划、`plans/README.md`与
-`STATUS.md`三路径执行D0 acceptance envelope。首次D0 exact review=`0 blocker / 1 major / 0 minor`，唯一
-Major是本状态段残留旧阶段措辞；当前successor correction统一active D0阶段。r24仍是Candidate；尚无
-AcceptanceRecord、trusted tuple或acceptance，D1-D4尚未开始。
+0 minor`均已通过。repository owner授权的D0-D4 staged lifecycle已闭合：首次D0 exact review=
+`0 blocker / 1 major / 0 minor`，唯一Major是本状态段残留旧阶段措辞；successor correction统一active D0
+阶段后corrected D0 review=`0/0/0`。D1 package-external tuple、D2 sole noncanonical AcceptanceRecord、D3
+exact `0/0/0` review、current/no-Git strict accepted-consumption、完整负向矩阵与D4三路径closeout均已完成。
+r22现为immutable historical accepted predecessor，r23保持immutable unaccepted，BP05保持`planned`且无writer。
 首次 exact readiness review=`0 blocker / 2 major / 0 minor`：RP1 未给 `InboxProcessingAttempt` 分配唯一
 writer，DK1/PC1 又可能同时发行 callback/poll 后的同一 convergence outcome。successor correction补齐逐事实
 producer/transaction matrix，并固定 PC1 facts 单向进入 DK1 outcome；exact independent review=`0/0/0`。
@@ -181,25 +182,25 @@ evidence, DK1 consumes the exact immutable result only as protected input and re
 
 ## 所有权边界
 
-当前 D0 writable paths 恰为：
+D4 closeout writable paths 恰为：
 
 - `plans/BP04_CONTROL_PLANE_RELIABILITY_AND_OPERABILITY.md`
 - `plans/README.md`
 - `STATUS.md`
 
-`spec/**`、r22 accepted package/record/helper、immutable unaccepted r23 package/helper、exact r24 Candidate/helper、
+`spec/**`、r22 accepted package/record/helper、immutable unaccepted r23 package/helper、accepted r24 package/record/helper、
 BP03R3、BP05、future TF00与其他路径全部只读。B1已闭合；repository owner已授权r24 D0-D4 lifecycle。
-当前D0 writable paths只限上述三份ProjectControl，用于冻结下述envelope；尚未发行D1 tuple或D2 record。
-未授权push。
+D4只使用上述三份ProjectControl记录已完成lifecycle与状态转换；closeout后无active writer。未授权push。
 
 ## 验证与证据
 
-- 当前 D0 successor candidate：branch/HEAD/三棵树、exact three-path allowlist、`git diff --check`、本地
+- D4 closeout candidate：branch/HEAD/三棵树、exact three-path allowlist、`git diff --check`、本地
   Markdown links、UTF-8/LF/final-LF、无新增依赖/外部副作用与`spec/**`零diff。
-- 对r22 complete external tuple执行current tree与无`.git` export的strict accepted-consumption；错误
+- 对r24 complete external tuple执行current tree与无`.git` export的strict accepted-consumption；错误
   authority、record identity/Digest、Blueprint Digest、ADR binding、record/canonical bytes必须fail closed。
-- proposal结构核对：r24 identity、existing protocol、eleven-member order、one helper、46 inherited/46
-  effective ADR、empty replacements、twelve exact paths、无AcceptanceRecord/trusted tuple与no-Git self-contained。
+- B1结构与D2 noncanonical boundary核对：r24 identity、existing protocol、eleven-member order、one helper、
+  46 inherited/46 effective ADR、empty replacements、twelve exact B1 paths、sole AcceptanceRecord不进入canonical
+  member/Digest且no-Git self-contained。
 - r23 immutable check：exact package/helper bytes与Digest保持不变；r23无AcceptanceRecord/trusted tuple且
   independent B1 review=`0 blocker / 1 major / 0 minor`。r24只修正`08`两处crash-window wording与全包
   r24 identity/self-description；四十六项ADR payload byte-identical，不创建ADR replacement或新identity。
@@ -222,35 +223,35 @@ BP03R3、BP05、future TF00与其他路径全部只读。B1已闭合；repositor
 - T1-T7 每项形成可由 future TF00 执行的假设、受限环境、比较方法、预期观测、失败/否决条件、停止与清理要求及候选技术 ADR；它们是可行性输入，不是 GateDefinition、实现计划、依赖锁或成熟度证据。T7 的观测范围严格限于 propagation/correlation/long wait/resume/callback/sampling/redaction/no-export/export failure/usage projection，且不得形成 OTel/Langfuse 选型。
 - historical readiness reviews依次为`0 blocker / 2 major / 0 minor`与corrected
   `0 blocker / 0 major / 0 minor`；r23 exact B1 review=`0 blocker / 1 major / 0 minor`。当前r24三路径
-  successor与r24 exact B1 independent review均=`0 blocker / 0 major / 0 minor`；所有Repository review都不是acceptance、Reliability
+  successor、r24 exact B1、corrected D0与D3 independent review均=`0 blocker / 0 major / 0 minor`；所有Repository review都不是acceptance、Reliability
   Gate、Evidence或maturity。
 
-## D0 acceptance envelope
+## D0-D4 acceptance lifecycle
 
 - D0 writable paths 恰为本计划、`plans/README.md` 与 `STATUS.md`；只记录 B1 结果，并冻结下述 D1 tuple、
   D2 sole noncanonical record、D3 exact review/strict consumption 与 D4 closeout 顺序。D0 不修改 `spec/**`、
   不发行 tuple、record或acceptance。
-- D1 才能在可见任务上下文发行 package-external trusted tuple：revision=
+- D1 已在可见任务上下文发行 package-external trusted tuple：revision=
   `veronica-blueprint-kernel-v1-revision-0024`、Blueprint Digest=
   `sha256:b42b15fbba5f3e8a8e61406b98ebe845b055bd46ad692d480d6093c9ac4e7607`、authority=
-  `veronica-repository-owner`，以及届时新生成的 record identity/Digest。D0 不预造后两项；D1 必须一次发行
-  完整五字段tuple且不写tracked文件，不得使用Git、路径、review或ProjectControl作为trust input。
-- D2 唯一 writable path 将是
+  `veronica-repository-owner`、record identity=`acc91327-c65a-45dd-a99b-c8e9f7ce74d0`、record Digest=
+  `sha256:c54b6270919c9a066090a1d55e402890234fb3a6a6c08fe2b34a6b40f9f95332`。完整五字段tuple一次发行且未写
+  tracked文件，未使用Git、路径、review或ProjectControl作为trust input。
+- D2 唯一 writable path 是
   `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0024/ACCEPTANCE_RECORD`；record 必须保持
   noncanonical，声明 `decision=accepted`，并精确绑定 D1 tuple 的 authority、record identity/Digest、r24
   revision/Blueprint Digest 与 `DECISIONS.md` 的完整有序四十六项 effective ADR identity/Digest。D2 不得
   修改十一个 canonical members、helper、r22/r23或任何 ProjectControl 文件；不得创建第二record、tracked
-  tuple、signature、attestation、symlink、nonregular file或其他helper。
-- D2 后必须由未参与修改者对 exact immutable D2 commit 做 D3 `0/0/0`。D3 必须使用 D1 完整 tuple 对当前树
+  tuple、signature、attestation、symlink、nonregular file或其他helper；该sole record已完成。
+- D2 后由未参与修改者对 exact immutable D2 candidate 完成 D3 `0/0/0`。D3 使用 D1 完整 tuple 对当前树
   与无 Git filesystem export 执行 r24 strict accepted-consumption，并证明错误 authority、record identity、
   record Digest、Blueprint Digest、任一ADR identity/Digest/order、record bytes或canonical bytes全部fail closed；
   缺失/额外/重复record也必须fail closed。r22 accepted bytes/lifecycle、r23 immutable unaccepted bytes/lifecycle
-  与r24 B1 canonical/helper bytes必须无漂移。D3不修改任何文件。
-- D4 writable paths 恰为本计划、`plans/README.md` 与 `STATUS.md`。只有 D3 exact `0/0/0`、current/no-Git
-  strict accepted-consumption与全部负向矩阵通过后，D4 才能将 BP04 设为 `accepted`、r24 设为 current
-  selected accepted input、r22 转为 immutable historical accepted predecessor，并保持 r23 immutable
-  unaccepted、BP05=`planned`。D4 不启动 TF00、Contract、Application、Gate/Evidence、technology selection、
-  Kernel freeze、Evaluation或任何maturity。
+  与r24 B1 canonical/helper bytes无漂移；D3未修改任何文件。
+- D4 writable paths恰为本计划、`plans/README.md`与`STATUS.md`。D3 exact `0/0/0`、current/no-Git strict
+  accepted-consumption与全部负向矩阵通过后，D4将BP04设为`accepted`、r24设为current selected accepted input、
+  r22转为immutable historical accepted predecessor，并保持r23 immutable unaccepted、BP05=`planned`。
+  D4未启动TF00、Contract、Application、Gate/Evidence、technology selection、Kernel freeze、Evaluation或任何maturity。
 
 ## 停止条件
 
@@ -275,8 +276,8 @@ BP03R3、BP05、future TF00与其他路径全部只读。B1已闭合；repositor
 
 ## Rollback
 
-当前三路径candidate提交前只撤销当前三路径修改；提交后使用新的显式Commit。r23已发行并保持immutable
-unaccepted；r24若发行或被消费，任何回滚/修正也必须索引distinct successor。r22、r23、r24或任何historical
+当前D4三路径candidate提交前只撤销当前三路径修改；提交后使用新的显式Commit。r23保持immutable
+unaccepted；r24已accepted并被选为current input，任何回滚/修正必须索引distinct successor。r22、r23、r24或任何historical
 identity均不得修改、amend、repair或rebind。
 
 ## 偏差
@@ -295,6 +296,9 @@ identity均不得修改、amend、repair或rebind。
   `commit-before crash`错误分支与`ADR-BP04-001-R1`矛盾。r24 distinct successor保留全部九项BP04 ADR
   payload与其他规范含义，只把正文统一为crash-before-commit可重试、commit-before-crash/response-loss
   从final receipt收敛且禁止重放；这不是原位repair或identity rebind。
+- r24首次D0 review的active-stage Major由successor correction闭合，corrected D0 review=`0/0/0`；D1-D3及
+  strict consumption/负向矩阵随后闭合。D4仅转换三份ProjectControl状态，没有修改任何Blueprint bytes、
+  启动后继工作或形成Reliability Gate/Evidence/maturity。
 
 ## 剩余风险
 

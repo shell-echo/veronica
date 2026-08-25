@@ -5,7 +5,7 @@ ownership boundary 同时只允许一个 writer；read-only research 可以并�
 deliverable 或 authority input。
 
 BP00、BP00R1、BP00R2、BP00R3、BP00R4、BP01、BP02、BP02R1、BP02R2、BP03、BP03R1、BP03R2、BP03R3 与 BP04 均为
-`accepted`；TF00 为 `in_progress`，BP05 为 `planned`。r24 B1、corrected D0 与 D3 exact candidates 均通过 independent `0/0/0`；
+`accepted`；TF00 为 `in_progress`，RC00 与 BP05 为 `planned`。r24 B1、corrected D0 与 D3 exact candidates 均通过 independent `0/0/0`；
 D1 trusted tuple、D2 record、current/no-Git strict accepted-consumption、完整负向矩阵与 D4 closeout 已闭合，
 r24 为 current selected accepted input。r5、r6、r8、r9、r10、r13、r17、r20 与 r23
 standalone snapshot Candidates 均为 unaccepted immutable history。BP02R1 的 r15 standalone snapshot 已完成
@@ -59,6 +59,7 @@ authority 或长期 ProjectControl fact。
 | BP03R3 | `accepted` | Untrusted content、multimedia、Skill safety 与 ArtifactScanDecision predicates | [Content Skill and Artifact security](BP03R3_CONTENT_SKILL_AND_ARTIFACT_SECURITY.md) | r22 lifecycle 已闭合，现为 immutable historical accepted predecessor |
 | BP04 | `accepted` | Control plane、reliability、recovery、capacity 与 operations | [Reliability and operations](BP04_CONTROL_PLANE_RELIABILITY_AND_OPERABILITY.md) | r23 immutable unaccepted；r24 B1/corrected D0/D3 reviews、D1-D2、strict consumption、负向矩阵与 D4 closeout 已闭合；r24 为 current selected accepted input |
 | TF00 | `in_progress` | BP04 T1-T7 受限、非权威技术可行性验证 | [Bounded technology feasibility](TF00_BOUNDED_TECHNOLOGY_FEASIBILITY.md) | F2完成且T1/T4均为`pass`；F3A已闭合。F3B1五路径、34项测试、7个精确artifact的受限runtime/version inspection、current/no-Git全链与最终累计独立`0/0/0`已闭合；未启动service/workflow或形成disposition/report。下一步F3B2仍需新的三路径ProjectControl，当前未派发。 |
+| RC00 | `planned` | current authority worktree 与 historical Repository asset 分离 | [Active-tree history separation](RC00_ACTIVE_TREE_HISTORY_SEPARATION.md) | 推荐换机后先执行只读 R0 readiness；R0 不删除历史，完成后由 owner 决定先 cleanup 或恢复 TF00 F3B2；当前无 writer |
 | BP05 | `planned` | Witness、freeze input 与 later evaluation | [Witness and freeze acceptance](BP05_KERNEL_WITNESS_EVALUATION_AND_FREEZE.md) | BP04 dependency 已满足；继续等待 TF00 accepted report；随后先完成 runtime-composition completeness disposition，当前无 writer |
 
 BP01 successor revision proposal、D0 acceptance envelope、D1 external tuple、D2 record、D3
@@ -207,3 +208,8 @@ Python `3.14.7`与Temporal SDK `1.31.0`，未启动service/workflow、运行T2/T
 它是non-authoritative feasibility slice，不形成
 Gate/Evidence、selection authority或maturity，当前尚未发行TF00 report。Contract编码accepted Blueprint semantics；Application
 消费 accepted Contract inputs；两者均不得反向定义 upstream authority boundary。
+
+RC00 是独立 Repository maintenance lane，不属于上述平台成熟度顺序。换机后的推荐下一步是先派发 RC00
+R0 只读 readiness，验证 r24/TF00/current docs 对历史路径的零依赖并冻结后继 exact allowlist；R0 不执行删除。
+RC00 与 TF00 共享状态/计划 writer，不能并行写入。R0 review 后由 repository owner 明确决定先完成 cleanup
+还是恢复 TF00 F3B2。

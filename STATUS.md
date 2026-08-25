@@ -3,7 +3,7 @@
 > 最后更新：2026-08-25
 
 Veronica 仍处于 Blueprint architecture design。BP00、BP00R1、BP00R2、BP00R3、BP00R4、BP01、
-BP02、BP02R1、BP02R2、BP03、BP03R1、BP03R2、BP03R3 与 BP04 均为 `accepted`；TF00 为 `in_progress`，BP05 为 `planned`。
+BP02、BP02R1、BP02R2、BP03、BP03R1、BP03R2、BP03R3 与 BP04 均为 `accepted`；TF00 为 `in_progress`，RC00 与 BP05 为 `planned`。
 BP04 r24 已完成 B1、corrected D0 与 D3 independent `0/0/0` reviews、D1 package-external trusted tuple、D2
 revision-scoped AcceptanceRecord、current/no-Git strict accepted-consumption、完整负向矩阵与 D4 Repository
 closeout，是 current selected accepted Blueprint input。BP03R3 r22、BP03R2 r21、BP03R1 r19 与 BP03 r18
@@ -54,7 +54,18 @@ Application、Module、Gate/Evidence 和 Application implementation 均未开始
 | BP03R3 | `accepted` | r22 lifecycle 已闭合，现为 immutable historical accepted predecessor。 |
 | BP04 | `accepted` | r23 保持 immutable unaccepted；r24 B1/corrected D0/D3 reviews、D1-D2、current/no-Git strict accepted-consumption、完整负向矩阵与 D4 closeout 已闭合；r24 为 current selected accepted input。 |
 | TF00 | `in_progress` | F2完成且T1/T4均为`pass`；F3A已闭合。F3B1五路径、34项测试、受限runtime/version inspection、current/no-Git全链与最终累计独立`0/0/0`已闭合；未启动service/workflow或形成disposition/report。下一步F3B2需新ProjectControl，当前未派发。 |
+| RC00 | `planned` | current authority worktree 与 historical Repository asset 分离；推荐换机后先执行只读 R0 readiness，R0 不删除历史，完成后由 owner 决定先 cleanup 或恢复 TF00 F3B2；当前无 writer。 |
 | BP05 | `planned` | BP04 accepted dependency 已满足；继续等待 TF00 accepted report；随后先完成 runtime-composition completeness disposition，当前无 writer。 |
+
+## 换机续作入口
+
+- 默认读取根 `AGENTS.md`、本文件、`plans/README.md`、
+  `plans/RC00_ACTIVE_TREE_HISTORY_SEPARATION.md`，以及 RC00 声明的 current r24/TF00 输入；不要默认读取全部
+  historical plans 或 revisions。
+- 推荐下一 dispatch 是 RC00 R0，只做 dependency inventory、current/historical 分类和后继 exact allowlist；
+  R0 的 writer 仅限 RC00 plan、计划索引与本状态文件，不删除或改写历史。
+- TF00 F3B2 保持未派发。RC00 R0 review 后由 repository owner 决定先完成 cleanup 还是恢复 F3B2；两者不得
+  同时写 `STATUS.md`/`plans/README.md`。
 
 ## 当前 accepted upstream input
 

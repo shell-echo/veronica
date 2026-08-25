@@ -1,0 +1,365 @@
+{
+  "cleanup": {
+    "server_process_group_stopped": true,
+    "temporary_root_removed_after_context": true,
+    "unix_socket_removed_after_context": true
+  },
+  "inputs": {
+    "acceptance_record_digest": "sha256:c54b6270919c9a066090a1d55e402890234fb3a6a6c08fe2b34a6b40f9f95332",
+    "acceptance_record_id": "acc91327-c65a-45dd-a99b-c8e9f7ce74d0",
+    "blueprint_digest": "sha256:b42b15fbba5f3e8a8e61406b98ebe845b055bd46ad692d480d6093c9ac4e7607",
+    "blueprint_revision": "veronica-blueprint-kernel-v1-revision-0024"
+  },
+  "runs": [
+    {
+      "fixtures": {
+        "crash_before_rollback": true,
+        "duplicate_effect_count": 1,
+        "generated_outbox_conflict_rolled_back": true,
+        "payload_conflict_rejected": true,
+        "receipt_immutable": true,
+        "response_loss_converged": true,
+        "retry_committed_once": true,
+        "source_outbox_atomic": true
+      },
+      "fixtures_digest": "sha256:a1e79c206c4cd9467fd83961201553a15fa3a34176f86e64eec57325872c9b76",
+      "record": {
+        "candidate_id": "postgresql-18.6-source",
+        "failure_code": null,
+        "family_id": "postgresql",
+        "fault_schedule": [
+          "export-unavailable",
+          "stale-fencing-token",
+          "late-observation",
+          "after-authoritative-commit-before-response",
+          "duplicate-delivery",
+          "before-authoritative-commit"
+        ],
+        "hypothesis_id": "T1",
+        "observations_digest": "sha256:a1e79c206c4cd9467fd83961201553a15fa3a34176f86e64eec57325872c9b76",
+        "outcome": "pass",
+        "resources": {
+          "child_processes": 24,
+          "containers": 0,
+          "credential_values_read": false,
+          "listener_endpoints": [],
+          "logical_cpu": 6,
+          "memory_gib": 12,
+          "public_network_access": false,
+          "run_minutes": 90,
+          "scratch_gib": 30,
+          "vms": 0
+        },
+        "run_id": "t1-postgresql-000",
+        "run_index": 0,
+        "seed": 20260825
+      },
+      "unix_socket": {
+        "namespace_port": 65432,
+        "path": "/var/folders/n3/37m8wb895wscnsyxfk_mc_h80000gn/T/veronica-tf00-f2b2-qqjct37k/socket/.s.PGSQL.65432",
+        "tcp_listener": false
+      }
+    },
+    {
+      "fixtures": {
+        "crash_before_rollback": true,
+        "duplicate_effect_count": 1,
+        "generated_outbox_conflict_rolled_back": true,
+        "payload_conflict_rejected": true,
+        "receipt_immutable": true,
+        "response_loss_converged": true,
+        "retry_committed_once": true,
+        "source_outbox_atomic": true
+      },
+      "fixtures_digest": "sha256:a1e79c206c4cd9467fd83961201553a15fa3a34176f86e64eec57325872c9b76",
+      "record": {
+        "candidate_id": "postgresql-18.6-source",
+        "failure_code": null,
+        "family_id": "postgresql",
+        "fault_schedule": [
+          "stale-fencing-token",
+          "duplicate-delivery",
+          "before-authoritative-commit",
+          "export-unavailable",
+          "after-authoritative-commit-before-response",
+          "late-observation"
+        ],
+        "hypothesis_id": "T1",
+        "observations_digest": "sha256:a1e79c206c4cd9467fd83961201553a15fa3a34176f86e64eec57325872c9b76",
+        "outcome": "pass",
+        "resources": {
+          "child_processes": 24,
+          "containers": 0,
+          "credential_values_read": false,
+          "listener_endpoints": [],
+          "logical_cpu": 6,
+          "memory_gib": 12,
+          "public_network_access": false,
+          "run_minutes": 90,
+          "scratch_gib": 30,
+          "vms": 0
+        },
+        "run_id": "t1-postgresql-001",
+        "run_index": 1,
+        "seed": 20260825
+      },
+      "unix_socket": {
+        "namespace_port": 65432,
+        "path": "/var/folders/n3/37m8wb895wscnsyxfk_mc_h80000gn/T/veronica-tf00-f2b2-qqjct37k/socket/.s.PGSQL.65432",
+        "tcp_listener": false
+      }
+    },
+    {
+      "fixtures": {
+        "crash_before_rollback": true,
+        "duplicate_effect_count": 1,
+        "generated_outbox_conflict_rolled_back": true,
+        "payload_conflict_rejected": true,
+        "receipt_immutable": true,
+        "response_loss_converged": true,
+        "retry_committed_once": true,
+        "source_outbox_atomic": true
+      },
+      "fixtures_digest": "sha256:a1e79c206c4cd9467fd83961201553a15fa3a34176f86e64eec57325872c9b76",
+      "record": {
+        "candidate_id": "postgresql-18.6-source",
+        "failure_code": null,
+        "family_id": "postgresql",
+        "fault_schedule": [
+          "before-authoritative-commit",
+          "duplicate-delivery",
+          "late-observation",
+          "after-authoritative-commit-before-response",
+          "stale-fencing-token",
+          "export-unavailable"
+        ],
+        "hypothesis_id": "T1",
+        "observations_digest": "sha256:a1e79c206c4cd9467fd83961201553a15fa3a34176f86e64eec57325872c9b76",
+        "outcome": "pass",
+        "resources": {
+          "child_processes": 24,
+          "containers": 0,
+          "credential_values_read": false,
+          "listener_endpoints": [],
+          "logical_cpu": 6,
+          "memory_gib": 12,
+          "public_network_access": false,
+          "run_minutes": 90,
+          "scratch_gib": 30,
+          "vms": 0
+        },
+        "run_id": "t1-postgresql-002",
+        "run_index": 2,
+        "seed": 20260825
+      },
+      "unix_socket": {
+        "namespace_port": 65432,
+        "path": "/var/folders/n3/37m8wb895wscnsyxfk_mc_h80000gn/T/veronica-tf00-f2b2-qqjct37k/socket/.s.PGSQL.65432",
+        "tcp_listener": false
+      }
+    },
+    {
+      "fixtures": {
+        "blind_retry_forbidden": true,
+        "concurrent_winner_count": 1,
+        "contract_immutable": true,
+        "current_regression_rejected": true,
+        "current_revision": 2,
+        "exact_contract_allowed": true,
+        "history_revisions": 2,
+        "protected_observation_immutable": true,
+        "single_reconcile_successor": true,
+        "stale_reconcile_rejected": true,
+        "wrong_contract_rejected": true
+      },
+      "fixtures_digest": "sha256:c15046b5e4a460267b2709eb48adc3d1a179a740784a4a5f45f01b219d692a14",
+      "record": {
+        "candidate_id": "postgresql-18.6-source",
+        "failure_code": null,
+        "family_id": "postgresql",
+        "fault_schedule": [
+          "export-unavailable",
+          "stale-fencing-token",
+          "late-observation",
+          "after-authoritative-commit-before-response",
+          "duplicate-delivery",
+          "before-authoritative-commit"
+        ],
+        "hypothesis_id": "T4",
+        "observations_digest": "sha256:c15046b5e4a460267b2709eb48adc3d1a179a740784a4a5f45f01b219d692a14",
+        "outcome": "pass",
+        "resources": {
+          "child_processes": 24,
+          "containers": 0,
+          "credential_values_read": false,
+          "listener_endpoints": [],
+          "logical_cpu": 6,
+          "memory_gib": 12,
+          "public_network_access": false,
+          "run_minutes": 90,
+          "scratch_gib": 30,
+          "vms": 0
+        },
+        "run_id": "t4-postgresql-000",
+        "run_index": 0,
+        "seed": 20260825
+      },
+      "unix_socket": {
+        "namespace_port": 65432,
+        "path": "/var/folders/n3/37m8wb895wscnsyxfk_mc_h80000gn/T/veronica-tf00-f2b2-qqjct37k/socket/.s.PGSQL.65432",
+        "tcp_listener": false
+      }
+    },
+    {
+      "fixtures": {
+        "blind_retry_forbidden": true,
+        "concurrent_winner_count": 1,
+        "contract_immutable": true,
+        "current_regression_rejected": true,
+        "current_revision": 2,
+        "exact_contract_allowed": true,
+        "history_revisions": 2,
+        "protected_observation_immutable": true,
+        "single_reconcile_successor": true,
+        "stale_reconcile_rejected": true,
+        "wrong_contract_rejected": true
+      },
+      "fixtures_digest": "sha256:c15046b5e4a460267b2709eb48adc3d1a179a740784a4a5f45f01b219d692a14",
+      "record": {
+        "candidate_id": "postgresql-18.6-source",
+        "failure_code": null,
+        "family_id": "postgresql",
+        "fault_schedule": [
+          "stale-fencing-token",
+          "duplicate-delivery",
+          "before-authoritative-commit",
+          "export-unavailable",
+          "after-authoritative-commit-before-response",
+          "late-observation"
+        ],
+        "hypothesis_id": "T4",
+        "observations_digest": "sha256:c15046b5e4a460267b2709eb48adc3d1a179a740784a4a5f45f01b219d692a14",
+        "outcome": "pass",
+        "resources": {
+          "child_processes": 24,
+          "containers": 0,
+          "credential_values_read": false,
+          "listener_endpoints": [],
+          "logical_cpu": 6,
+          "memory_gib": 12,
+          "public_network_access": false,
+          "run_minutes": 90,
+          "scratch_gib": 30,
+          "vms": 0
+        },
+        "run_id": "t4-postgresql-001",
+        "run_index": 1,
+        "seed": 20260825
+      },
+      "unix_socket": {
+        "namespace_port": 65432,
+        "path": "/var/folders/n3/37m8wb895wscnsyxfk_mc_h80000gn/T/veronica-tf00-f2b2-qqjct37k/socket/.s.PGSQL.65432",
+        "tcp_listener": false
+      }
+    },
+    {
+      "fixtures": {
+        "blind_retry_forbidden": true,
+        "concurrent_winner_count": 1,
+        "contract_immutable": true,
+        "current_regression_rejected": true,
+        "current_revision": 2,
+        "exact_contract_allowed": true,
+        "history_revisions": 2,
+        "protected_observation_immutable": true,
+        "single_reconcile_successor": true,
+        "stale_reconcile_rejected": true,
+        "wrong_contract_rejected": true
+      },
+      "fixtures_digest": "sha256:c15046b5e4a460267b2709eb48adc3d1a179a740784a4a5f45f01b219d692a14",
+      "record": {
+        "candidate_id": "postgresql-18.6-source",
+        "failure_code": null,
+        "family_id": "postgresql",
+        "fault_schedule": [
+          "before-authoritative-commit",
+          "duplicate-delivery",
+          "late-observation",
+          "after-authoritative-commit-before-response",
+          "stale-fencing-token",
+          "export-unavailable"
+        ],
+        "hypothesis_id": "T4",
+        "observations_digest": "sha256:c15046b5e4a460267b2709eb48adc3d1a179a740784a4a5f45f01b219d692a14",
+        "outcome": "pass",
+        "resources": {
+          "child_processes": 24,
+          "containers": 0,
+          "credential_values_read": false,
+          "listener_endpoints": [],
+          "logical_cpu": 6,
+          "memory_gib": 12,
+          "public_network_access": false,
+          "run_minutes": 90,
+          "scratch_gib": 30,
+          "vms": 0
+        },
+        "run_id": "t4-postgresql-002",
+        "run_index": 2,
+        "seed": 20260825
+      },
+      "unix_socket": {
+        "namespace_port": 65432,
+        "path": "/var/folders/n3/37m8wb895wscnsyxfk_mc_h80000gn/T/veronica-tf00-f2b2-qqjct37k/socket/.s.PGSQL.65432",
+        "tcp_listener": false
+      }
+    }
+  ],
+  "schema_version": "tf00-f2b2-postgres-observation-v1",
+  "setup": {
+    "artifact": {
+      "sha256": "983ee554ec53dbeb9b70797bef9fcf4e67e117e7e48ca1463cc80b3ff8e8ff3f",
+      "size_bytes": 29598283,
+      "url": "https://ftp.postgresql.org/pub/source/v18.6/postgresql-18.6.tar.gz"
+    },
+    "build": {
+      "binary_versions": {
+        "initdb": "initdb (PostgreSQL) 18.6",
+        "postgres": "postgres (PostgreSQL) 18.6",
+        "psql": "psql (PostgreSQL) 18.6"
+      },
+      "configure_flags": [
+        "--without-readline",
+        "--without-icu",
+        "--without-zlib"
+      ],
+      "make_jobs": 6
+    },
+    "cluster": {
+      "auth_host": "reject",
+      "auth_local": "trust",
+      "encoding": "UTF8",
+      "listen_addresses": "",
+      "locale": "C",
+      "max_connections": 8,
+      "namespace_port": 65432,
+      "owner": "tf00_owner",
+      "shared_buffers": "64MB",
+      "tcp_listener": false,
+      "unix_socket_path": "/var/folders/n3/37m8wb895wscnsyxfk_mc_h80000gn/T/veronica-tf00-f2b2-qqjct37k/socket/.s.PGSQL.65432",
+      "work_mem": "4MB"
+    },
+    "elapsed_seconds_ceil": 97,
+    "limits": {
+      "child_processes": 24,
+      "deadline_seconds": 5400,
+      "memory_gib": 12,
+      "scratch_limit_bytes": 32212254720
+    },
+    "official_public_https_acquisition": true,
+    "response_closed_before_runs": true,
+    "run_public_network_access": false,
+    "schema_sha256": "sha256:93168e3f5641c87e5b4f463a0574fc3f70e469ac5da6ec76da72c0754db75713",
+    "scratch_peak_bytes": 305036669
+  }
+}

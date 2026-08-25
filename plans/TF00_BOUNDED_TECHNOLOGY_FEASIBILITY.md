@@ -143,12 +143,14 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
   - `feasibility/tf00/f2/verify_preflight.py`
 - F2B1唯一网络副作用是从`https://ftp.postgresql.org/pub/source/v18.6/postgresql-18.6.tar.gz`读取官方artifact；
   下载前后必须绑定报告size=`29598283`和SHA-256=`983ee554ec53dbeb9b70797bef9fcf4e67e117e7e48ca1463cc80b3ff8e8ff3f`，
-  禁止redirect到非`ftp.postgresql.org` origin、禁止proxy/credential/cookie、禁止未校验解包。archive member
+  禁止任何3xx/redirect，请求URL与最终response URL都必须逐字等于上述冻结URL；禁止proxy/credential/cookie、
+  禁止未校验解包。archive member
   必须是regular file或directory，拒绝absolute/`..`/NUL/symlink/hardlink/device/FIFO及重复normalized path。
 - 下载、source、build、install和logs全部位于脚本拥有的单一task-local temporary directory；构建以当前
   unprivileged user、最多6 jobs、30 GiB scratch和90分钟执行，prefix只在临时目录。只运行configure/make/
-  task-local install及`postgres`/`initdb`/`psql --version`观察；不得`initdb`、启动server、创建database、绑定
-  socket/port、访问公网registry、读取credential value或修改global package/security/network配置。
+  task-local install及逐项`postgres --version`、`initdb --version`、`psql --version`观察；禁止以任何其他参数
+  或无参数执行这三个binary，不得初始化cluster、启动server、创建database、绑定socket/port、访问公网
+  registry、读取credential value或修改global package/security/network配置。
 - F2B1必须在成功、下载失败、Digest/size mismatch、unsafe archive、configure/build/install失败和timeout
   全路径清理临时目录与child process；`BUILD_OBSERVATION.json`只记录精确input、工具/flags、版本输出、
   bounded resource与cleanup observation，不是RunOutcome/CandidateDisposition/HypothesisDisposition或准入。

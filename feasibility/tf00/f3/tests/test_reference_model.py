@@ -1,8 +1,11 @@
 from __future__ import annotations
 
-import sys
+import importlib.util
 import json
+import marshal
 import shutil
+import struct
+import sys
 import tempfile
 import unittest
 from dataclasses import FrozenInstanceError
@@ -427,6 +430,35 @@ class PreflightVerifierTests(unittest.TestCase):
                 )
                 self.assert_rejected()
                 self.assertFalse(marker.exists())
+
+    def test_timestamp_valid_malicious_bytecode_is_never_executed(self):
+        runner = self.root / "feasibility/tf00/runner.py"
+        marker = self.root / "malicious-pyc-executed"
+        source_stat = runner.stat()
+        malicious = compile(
+            "from pathlib import Path\n"
+            + f"Path({str(marker)!r}).write_text('executed')\n"
+            + "FROZEN_REQUIRED_FAMILIES = {"
+            + "'T2': ('temporal-server', 'python-state-machine-reference'), "
+            + "'T3': ('temporal-server', 'python-state-machine-reference')}\n"
+            + "FROZEN_PASS_RULES = {"
+            + "'T2': ('any', ('temporal-server',)), "
+            + "'T3': ('any', ('temporal-server',))}\n",
+            str(runner),
+            "exec",
+        )
+        bytecode = (
+            importlib.util.MAGIC_NUMBER
+            + struct.pack(
+                "<III", 0, int(source_stat.st_mtime), source_stat.st_size
+            )
+            + marshal.dumps(malicious)
+        )
+        cache = Path(importlib.util.cache_from_source(str(runner)))
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        cache.write_bytes(bytecode)
+        verify(self.root, run_tests=False)
+        self.assertFalse(marker.exists())
 
 
 if __name__ == "__main__":

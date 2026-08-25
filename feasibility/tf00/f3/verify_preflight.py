@@ -4,12 +4,12 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import importlib.util
 import json
 import re
 import stat
 import subprocess
 import sys
+import types
 from pathlib import Path
 
 
@@ -122,13 +122,13 @@ def load_module(path: Path, name: str, expected_sha256: str):
     data = checked_file(path)
     if hashlib.sha256(data).hexdigest() != expected_sha256:
         fail(f"executable verifier input byte Digest mismatch: {path}")
-    spec = importlib.util.spec_from_file_location(name, path)
-    if spec is None or spec.loader is None:
-        fail(f"cannot load required verifier input: {path}")
-    module = importlib.util.module_from_spec(spec)
+    module = types.ModuleType(name)
+    module.__file__ = str(path)
+    module.__package__ = ""
     sys.modules[name] = module
     try:
-        spec.loader.exec_module(module)
+        code = compile(data, str(path), "exec", dont_inherit=True)
+        exec(code, module.__dict__)
     except (OSError, ImportError, SyntaxError) as error:
         fail(f"cannot execute required verifier input {path}: {error}")
     finally:

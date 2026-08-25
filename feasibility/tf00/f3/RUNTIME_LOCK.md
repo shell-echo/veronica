@@ -75,23 +75,25 @@ the task-local runtime using a generated hash requirements file with `--no-index
 
 Only one child runs at a time, with at most 12 child invocations total and at most 8 processes in a
 child process group. Each child has at most 256 open files, 300 CPU seconds, a 1 GiB file-size cap,
-and a 4 GiB address/RSS ceiling. Timeout, signal, or limit breach terminates and reaps the whole
+and a 4 GiB RSS ceiling. Timeout, signal, or limit breach terminates and reaps the whole
 process group before cleanup.
 
 The only artifact execution is the verified CLI version command and task-local Python version,
-distribution import/version, and offline `pip check` probes. Expected versions are CLI `1.8.2`,
-embedded Server `1.31.2`, Python `3.14.7`, and Temporal Python SDK `1.31.0`. F3B1 does not start a
-Temporal service or worker, create SQLite, bind a socket/listener/port, run a workflow or T2/T3,
-or emit a RunOutcome, CandidateDisposition, or HypothesisDisposition.
+distribution import/version, and offline `pip check` probes. Read-only `lsof` snapshots run before
+and after those commands and must be byte-identical after normalization. Expected versions are CLI
+`1.8.2`, embedded Server `1.31.2`, Python `3.14.7`, and Temporal Python SDK `1.31.0`. F3B1 does not start a
+Temporal service or worker, create SQLite, bind a socket/listener/port, run a workflow or T2/T3, or
+emit a RunOutcome, CandidateDisposition, or HypothesisDisposition.
 
 ## Observation and cleanup
 
 `RUNTIME_OBSERVATION.json` contains only normalized bindings, host facts, computed artifact
 size/Digest, transport/extraction/install/version observations, command boundaries, exit codes,
-cleanup facts, and deviations. It never contains artifact bytes, signed queries, absolute temporary
-paths, environment values, secrets, selection, or maturity claims. It is exclusively and atomically
-created only after every probe and cleanup check passes. A failed or partial run leaves no
-observation, and an existing observation is never overwritten.
+cleanup facts, exact process-group emptiness, unchanged listener snapshots, and deviations. It never
+contains artifact bytes, signed queries, absolute temporary paths, environment values, secrets,
+selection, or maturity claims. It is exclusively and atomically created only after every probe and
+cleanup check passes. A failed or partial run leaves no observation, and an existing observation is
+never overwritten.
 
 F3B1 stops after version inspection. A new independently reviewed three-path ProjectControl unit is
 required before any loopback Temporal service setup or later experiment work.

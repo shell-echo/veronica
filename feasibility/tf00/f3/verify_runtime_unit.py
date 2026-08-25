@@ -80,11 +80,13 @@ EXPECTED_ARTIFACT_IDS = (
     "typing-extensions-4.16.0-py3-none-any",
 )
 EXPECTED_COMMANDS = (
+    "listener-snapshot-before",
     "temporal-cli-version",
     "python-version",
     "offline-hash-install",
     "distribution-import-version",
     "offline-pip-check",
+    "listener-snapshot-after",
 )
 DIGEST_RE = re.compile(r"^sha256:[0-9a-f]{64}$")
 SECRET_PATTERNS = (
@@ -103,16 +105,48 @@ def fail(message: str) -> None:
     raise VerificationError(message)
 
 
-def checked_regular(path: Path, text: bool = True, single_link: bool = False) -> bytes:
+def checked_root(root: Path) -> Path:
+    absolute = Path(os.path.abspath(os.fspath(root)))
     try:
-        details = path.lstat()
+        details = absolute.lstat()
     except OSError as error:
-        fail(f"cannot inspect file {path}: {error}")
-    if stat.S_ISLNK(details.st_mode) or not stat.S_ISREG(details.st_mode):
-        fail(f"non-regular file: {path}")
-    if single_link and details.st_nlink != 1:
-        fail(f"hardlinked projection input: {path}")
-    data = path.read_bytes()
+        fail(f"cannot inspect root {absolute}: {error}")
+    if stat.S_ISLNK(details.st_mode) or not stat.S_ISDIR(details.st_mode):
+        fail(f"root is not a regular directory: {absolute}")
+    return absolute
+
+
+def checked_regular(path: Path, text: bool = True, single_link: bool = False) -> bytes:
+    flags = os.O_RDONLY
+    if hasattr(os, "O_NOFOLLOW"):
+        flags |= os.O_NOFOLLOW
+    try:
+        descriptor = os.open(path, flags)
+    except OSError as error:
+        fail(f"cannot open file {path}: {error}")
+    try:
+        before = os.fstat(descriptor)
+        if not stat.S_ISREG(before.st_mode):
+            fail(f"non-regular file: {path}")
+        if single_link and before.st_nlink != 1:
+            fail(f"hardlinked input: {path}")
+        chunks: list[bytes] = []
+        while True:
+            chunk = os.read(descriptor, 1024 * 1024)
+            if not chunk:
+                break
+            chunks.append(chunk)
+        after = os.fstat(descriptor)
+        if (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns) != (
+            after.st_dev,
+            after.st_ino,
+            after.st_size,
+            after.st_mtime_ns,
+        ):
+            fail(f"file changed while reading: {path}")
+        data = b"".join(chunks)
+    finally:
+        os.close(descriptor)
     if text:
         if not data or not data.endswith(b"\n") or data.endswith(b"\n\n"):
             fail(f"invalid final LF: {path}")
@@ -165,7 +199,10 @@ def exact_f3_tree(root: Path, expect_observation: bool) -> dict[str, bytes]:
         fail("F3 files are missing, extra or replaced")
     if actual_directories != {"tests"}:
         fail("F3 directories are missing, extra or replaced")
-    contents = {relative: checked_path(package, relative) for relative in expected_files}
+    contents = {
+        relative: checked_path(package, relative, single_link=True)
+        for relative in expected_files
+    }
     for relative, expected in F3A_DIGESTS.items():
         if hashlib.sha256(contents[relative]).hexdigest() != expected:
             fail(f"F3A immutable input Digest mismatch: {relative}")
@@ -204,7 +241,11 @@ def copy_projection_input(source_root: Path, destination_root: Path, relative: s
     exclusive_copy(destination_root / relative, data)
 
 
-def verify_f3a_projection(root: Path, f3a_contents: dict[str, bytes]) -> None:
+def verify_f3a_projection(
+    root: Path,
+    f3a_contents: dict[str, bytes],
+    run_tests: bool,
+) -> None:
     temporary_path: Path | None = None
     previous_bytecode = sys.dont_write_bytecode
     try:
@@ -223,7 +264,7 @@ def verify_f3a_projection(root: Path, f3a_contents: dict[str, bytes]) -> None:
                 "_tf00_f3b1_f3a_projection",
             )
             try:
-                verifier.verify(temporary_path, run_tests=True)
+                verifier.verify(temporary_path, run_tests=run_tests)
             except (SystemExit, OSError, subprocess.SubprocessError) as error:
                 fail(f"F3A projection verification failed: {error}")
     finally:
@@ -266,7 +307,8 @@ def load_acquisition_module(contents: dict[str, bytes], package: Path):
         "ARCHIVE_EXPANDED_LIMIT": 768 * 1024**2,
         "COMBINED_EXPANDED_LIMIT": 1024**3,
         "MAX_CHILD_INVOCATIONS": 12,
-        "PRE_ACQUISITION_CHILD_INVOCATIONS": 6,
+        "PRE_ACQUISITION_CHILD_INVOCATIONS": 4,
+        "ACQUISITION_CHILD_INVOCATIONS": 11,
     }
     for name, value in expected.items():
         if getattr(module, name, None) != value:
@@ -413,24 +455,26 @@ def verify_observation(data: bytes, lock: dict, acquisition) -> None:
         fail("observation versions mismatch")
     cleanup = document["cleanup"]
     if set(cleanup) != {
+        "artifact_process_groups_empty",
         "child_invocations",
         "global_state_unchanged",
-        "listeners_started",
+        "listener_snapshot_unchanged",
         "scratch_removed",
-        "service_started",
+        "service_command_executed",
     }:
         fail("observation cleanup fields mismatch")
     if (
         not isinstance(cleanup["child_invocations"], int)
         or isinstance(cleanup["child_invocations"], bool)
-        or not 1 <= cleanup["child_invocations"] <= 12
+        or cleanup["child_invocations"] != acquisition.ACQUISITION_CHILD_INVOCATIONS
     ):
         fail("observation child invocation count invalid")
     if not (
-        cleanup["global_state_unchanged"] is True
-        and cleanup["listeners_started"] is False
+        cleanup["artifact_process_groups_empty"] is True
+        and cleanup["global_state_unchanged"] is True
+        and cleanup["listener_snapshot_unchanged"] is True
         and cleanup["scratch_removed"] is True
-        and cleanup["service_started"] is False
+        and cleanup["service_command_executed"] is False
     ):
         fail("observation cleanup proof mismatch")
     serialized = json.dumps(document, sort_keys=True)
@@ -461,12 +505,12 @@ def run_unit_tests(root: Path, package: Path) -> None:
 
 
 def verify(root: Path, run_tests: bool = True, expect_observation: bool | None = None) -> None:
-    root = root.resolve(strict=True)
+    root = checked_root(root)
     package = root / "feasibility/tf00/f3"
     if expect_observation is None:
         expect_observation = (package / OBSERVATION).exists()
     contents = exact_f3_tree(root, expect_observation)
-    verify_f3a_projection(root, contents)
+    verify_f3a_projection(root, contents, run_tests=run_tests)
     verify_runtime_lock(contents["RUNTIME_LOCK.md"])
     acquisition = load_acquisition_module(contents, package)
     lock = json.loads(contents["artifacts.lock.json"])

@@ -6,9 +6,11 @@ import io
 import json
 import marshal
 import os
+import signal
 import shutil
 import struct
 import subprocess
+import time
 import sys
 import tarfile
 import tempfile
@@ -74,6 +76,12 @@ class AcquisitionUnitTests(unittest.TestCase):
         with self.assertRaises(acquire.AcquisitionError):
             acquire.check_environment({"HTTPS_PROXY": "do-not-read"})
 
+    def test_environment_rejects_keylog_sudo_and_pycache_prefix(self):
+        for name in ("SSLKEYLOGFILE", "SUDO_UID", "PYTHONPYCACHEPREFIX"):
+            with self.subTest(name=name):
+                with self.assertRaises(acquire.AcquisitionError):
+                    acquire.check_environment({name: "do-not-read"})
+
     def test_initial_url_and_redirect_boundaries_fail_closed(self):
         lock = acquire.load_artifact_lock(Path(__file__).resolve().parents[4])
         github = dict(lock["artifacts"][0])
@@ -108,6 +116,21 @@ class AcquisitionUnitTests(unittest.TestCase):
         self.assertEqual(count, len(data))
         self.assertEqual(digest, hashlib.sha256(data).hexdigest())
         self.assertEqual(destination.read_bytes(), data)
+
+    def test_header_and_expired_body_deadlines_fail_before_unbounded_read(self):
+        limited = acquire.HeaderLimitedReader(io.BytesIO(b"x" * (acquire.HEADER_LIMIT + 1) + b"\n"), acquire.HEADER_LIMIT)
+        with self.assertRaises(Exception):
+            limited.readline()
+        destination = self.root / "expired"
+        with self.assertRaises(acquire.AcquisitionError):
+            acquire.stream_verified_body(
+                FakeResponse(b"data"),
+                destination,
+                4,
+                hashlib.sha256(b"data").hexdigest(),
+                acquire.time.monotonic() - 1,
+            )
+        self.assertFalse(destination.exists())
 
     def test_partial_extra_encoded_and_html_bodies_fail_closed(self):
         cases = (
@@ -192,6 +215,14 @@ class AcquisitionUnitTests(unittest.TestCase):
         with mock.patch.object(acquire, "ARCHIVE_EXPANDED_LIMIT", 3):
             with self.assertRaises(acquire.AcquisitionError):
                 acquire.inspect_archive(archive, "fixture")
+        with self.assertRaises(acquire.AcquisitionError):
+            acquire.extract_archive(
+                archive,
+                self.root / "expired-extract",
+                "fixture",
+                acquire.time.monotonic() - 1,
+            )
+        self.assertFalse((self.root / "expired-extract").exists())
 
     def test_scratch_cap_fails_closed(self):
         (self.root / "data").write_bytes(b"1234")
@@ -216,6 +247,71 @@ class AcquisitionUnitTests(unittest.TestCase):
                 budget,
             )
         self.assertEqual(budget.invocations, 1)
+
+    def test_leader_first_and_term_resistant_descendant_is_killed(self):
+        pid_file = self.root / "descendant.pid"
+        descendant = (
+            "import signal,time;"
+            "signal.signal(signal.SIGHUP, signal.SIG_IGN);"
+            "signal.signal(signal.SIGTERM, signal.SIG_IGN);"
+            "time.sleep(60)"
+        )
+        leader = (
+            "import subprocess,sys;"
+            f"p=subprocess.Popen([sys.executable,'-c',{descendant!r}]);"
+            f"open({str(pid_file)!r},'w').write(str(p.pid))"
+        )
+        environment = {
+            "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
+            "LANG": "C",
+            "LC_ALL": "C",
+            "PYTHONDONTWRITEBYTECODE": "1",
+        }
+        with self.assertRaises(acquire.AcquisitionError):
+            acquire.run_child(
+                [sys.executable, "-c", leader],
+                self.root,
+                environment,
+                10,
+                acquire.ChildBudget(),
+                self.root,
+            )
+        pid = int(pid_file.read_text())
+        deadline = time.monotonic() + 3
+        while time.monotonic() < deadline:
+            try:
+                os.kill(pid, 0)
+            except ProcessLookupError:
+                break
+            time.sleep(0.05)
+        else:
+            self.fail("TERM-resistant descendant survived process-group cleanup")
+
+    def test_scratch_growth_is_enforced_while_child_runs(self):
+        environment = {
+            "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
+            "LANG": "C",
+            "LC_ALL": "C",
+            "PYTHONDONTWRITEBYTECODE": "1",
+        }
+        script = "open('growth','wb').write(b'x'*4096); import time; time.sleep(5)"
+        with mock.patch.object(acquire, "SCRATCH_LIMIT", 1024):
+            with self.assertRaises(acquire.AcquisitionError):
+                acquire.run_child(
+                    [sys.executable, "-c", script],
+                    self.root,
+                    environment,
+                    10,
+                    acquire.ChildBudget(),
+                    self.root,
+                )
+
+    def test_signal_handler_interrupts_and_restores(self):
+        previous = signal.getsignal(signal.SIGTERM)
+        with self.assertRaises(acquire.AcquisitionError):
+            with acquire.acquisition_signal_handlers():
+                os.kill(os.getpid(), signal.SIGTERM)
+        self.assertIs(signal.getsignal(signal.SIGTERM), previous)
 
     def test_child_invocation_and_output_caps_fail(self):
         budget = acquire.ChildBudget()
@@ -282,7 +378,10 @@ class AcquisitionUnitTests(unittest.TestCase):
             "typing-extensions": "4.16.0",
         }
         outputs = (
-            subprocess_result(["temporal"], "temporal version 1.8.2\n"),
+            subprocess_result(
+                ["temporal"],
+                "temporal version 1.8.2 (Server 1.31.2, UI 2.42.1)\n",
+            ),
             subprocess_result(["python"], "Python 3.14.7\n"),
             subprocess_result(["pip", "install"], "installed\n"),
             subprocess_result(["probe"], json.dumps(distributions) + "\n"),
@@ -299,7 +398,7 @@ class AcquisitionUnitTests(unittest.TestCase):
                 acquire.time.monotonic() + 60,
             )
         self.assertEqual(versions["distributions"], distributions)
-        self.assertEqual(tuple(item["id"] for item in commands), verifier.EXPECTED_COMMANDS)
+        self.assertEqual(tuple(item["id"] for item in commands), verifier.EXPECTED_COMMANDS[1:-1])
         install_argv = runner.call_args_list[2].args[0]
         self.assertIn("--no-index", install_argv)
         self.assertIn("--no-deps", install_argv)
@@ -322,7 +421,10 @@ class AcquisitionUnitTests(unittest.TestCase):
         wheel = self.root / "only.whl"
         wheel.write_bytes(b"fixture")
         outputs = (
-            subprocess_result(["temporal"], "1.8.2\n"),
+            subprocess_result(
+                ["temporal"],
+                "temporal version 1.8.2 (Server 1.31.2, UI 2.42.1)\n",
+            ),
             subprocess_result(["python"], "Python 3.14.7\n"),
             subprocess_result(["pip", "install"], "installed\n"),
             subprocess_result(["probe"], "{}\n"),
@@ -337,6 +439,49 @@ class AcquisitionUnitTests(unittest.TestCase):
                     {"only": wheel},
                     acquire.ChildBudget(),
                     acquire.time.monotonic() + 60,
+                )
+
+    def test_exact_version_and_pip_output_grammars_reject_substrings(self):
+        with self.assertRaises(acquire.AcquisitionError):
+            acquire.parse_cli_versions(
+                "temporal version 1.8.20 (Server 1.31.2, UI 2.42.1)\n",
+                "",
+            )
+        with self.assertRaises(acquire.AcquisitionError):
+            acquire.parse_cli_versions(
+                "prefix temporal version 1.8.2 (Server 1.31.2, UI 2.42.1)\n",
+                "",
+            )
+        acquire.validate_pip_check("No broken requirements found.\n", "")
+        with self.assertRaises(acquire.AcquisitionError):
+            acquire.validate_pip_check(
+                "prefix No broken requirements found. suffix\n",
+                "",
+            )
+
+    def test_listener_snapshot_uses_exact_read_only_command_and_rejects_stderr(self):
+        completed = subprocess_result([], "p12\nn127.0.0.1:9000\n")
+        with mock.patch.object(acquire, "run_child", return_value=completed) as run:
+            observed = acquire.listener_snapshot(
+                self.root,
+                {"PATH": "/usr/bin:/bin:/usr/sbin:/sbin"},
+                acquire.ChildBudget(),
+                time.monotonic() + 30,
+            )
+        self.assertEqual(observed.stdout, "n127.0.0.1:9000\np12\n")
+        self.assertEqual(observed.stderr, "")
+        self.assertEqual(
+            run.call_args.args[0],
+            ["/usr/sbin/lsof", "-nP", "-iTCP", "-sTCP:LISTEN", "-Fpn"],
+        )
+        failing = subprocess_result([], "", "unexpected\n")
+        with mock.patch.object(acquire, "run_child", return_value=failing):
+            with self.assertRaises(acquire.AcquisitionError):
+                acquire.listener_snapshot(
+                    self.root,
+                    {"PATH": "/usr/bin:/bin:/usr/sbin:/sbin"},
+                    acquire.ChildBudget(),
+                    time.monotonic() + 30,
                 )
 
 
@@ -395,6 +540,20 @@ class CompositionVerifierTests(unittest.TestCase):
 
     def test_extra_file_and_hardlinked_projection_input_fail(self):
         (self.root / "feasibility/tf00/f3/extra").write_text("extra\n", encoding="utf-8")
+        with self.assertRaises(verifier.VerificationError):
+            verifier.verify(self.root, run_tests=False, expect_observation=False)
+
+    def test_symlink_root_and_hardlinked_static_file_fail(self):
+        symlink_root = self.root.parent / (self.root.name + "-link")
+        symlink_root.symlink_to(self.root, target_is_directory=True)
+        try:
+            with self.assertRaises(verifier.VerificationError):
+                verifier.verify(symlink_root, run_tests=False, expect_observation=False)
+        finally:
+            symlink_root.unlink()
+        acquisition = self.root / "feasibility/tf00/f3/acquire_runtime.py"
+        external = self.root / "acquire-hardlink"
+        os.link(acquisition, external)
         with self.assertRaises(verifier.VerificationError):
             verifier.verify(self.root, run_tests=False, expect_observation=False)
         self.setUp_clean_export()

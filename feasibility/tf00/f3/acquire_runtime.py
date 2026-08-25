@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import ctypes
 import hashlib
 import http.client
@@ -45,7 +46,8 @@ ARCHIVE_EXPANDED_LIMIT = 768 * 1024**2
 COMBINED_EXPANDED_LIMIT = 1024**3
 OUTPUT_LIMIT = 1024 * 1024
 MAX_CHILD_INVOCATIONS = 12
-PRE_ACQUISITION_CHILD_INVOCATIONS = 6
+PRE_ACQUISITION_CHILD_INVOCATIONS = 4
+ACQUISITION_CHILD_INVOCATIONS = 11
 MAX_PROCESS_GROUP_MEMBERS = 8
 RSS_LIMIT = 4 * 1024**3
 EXPECTED_VERSIONS = {
@@ -80,8 +82,19 @@ FORBIDDEN_ENVIRONMENT = {
     "requests_ca_bundle",
     "ssl_cert_dir",
     "ssl_cert_file",
+    "sslkeylogfile",
+    "pythonpycacheprefix",
+    "git_askpass",
+    "ssh_askpass",
+    "pip_cert",
 }
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+CLI_VERSION_RE = re.compile(
+    r"\Atemporal version (?P<cli>[0-9]+\.[0-9]+\.[0-9]+) "
+    r"\(Server (?P<server>[0-9]+\.[0-9]+\.[0-9]+), "
+    r"UI (?P<ui>[0-9]+\.[0-9]+\.[0-9]+)\)\n?\Z"
+)
+PYTHON_VERSION_RE = re.compile(r"\APython (?P<python>[0-9]+\.[0-9]+\.[0-9]+)\n?\Z")
 
 
 class AcquisitionError(RuntimeError):
@@ -131,9 +144,34 @@ def sha256_bytes(data: bytes) -> str:
 
 
 def checked_text(path: Path) -> bytes:
-    if path.is_symlink() or not path.is_file():
-        raise AcquisitionError(f"non-regular text file: {path}")
-    data = path.read_bytes()
+    flags = os.O_RDONLY
+    if hasattr(os, "O_NOFOLLOW"):
+        flags |= os.O_NOFOLLOW
+    try:
+        descriptor = os.open(path, flags)
+    except OSError as error:
+        raise AcquisitionError(f"cannot open regular text file: {path}") from error
+    try:
+        before = os.fstat(descriptor)
+        if not stat.S_ISREG(before.st_mode) or before.st_nlink != 1:
+            raise AcquisitionError(f"non-regular or hardlinked text file: {path}")
+        chunks: list[bytes] = []
+        while True:
+            chunk = os.read(descriptor, READ_SIZE)
+            if not chunk:
+                break
+            chunks.append(chunk)
+        after = os.fstat(descriptor)
+        if (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns) != (
+            after.st_dev,
+            after.st_ino,
+            after.st_size,
+            after.st_mtime_ns,
+        ):
+            raise AcquisitionError(f"text file changed while reading: {path}")
+        data = b"".join(chunks)
+    finally:
+        os.close(descriptor)
     if not data or not data.endswith(b"\n") or data.endswith(b"\n\n"):
         raise AcquisitionError(f"invalid final LF: {path}")
     if b"\r" in data or b"\x00" in data:
@@ -143,6 +181,17 @@ def checked_text(path: Path) -> bytes:
     except UnicodeDecodeError as error:
         raise AcquisitionError(f"not UTF-8: {path}") from error
     return data
+
+
+def checked_root(root: Path) -> Path:
+    absolute = Path(os.path.abspath(os.fspath(root)))
+    try:
+        details = absolute.lstat()
+    except OSError as error:
+        raise AcquisitionError(f"cannot inspect root: {absolute}") from error
+    if stat.S_ISLNK(details.st_mode) or not stat.S_ISDIR(details.st_mode):
+        raise AcquisitionError(f"root is not a regular directory: {absolute}")
+    return absolute
 
 
 def load_artifact_lock(root: Path) -> dict:
@@ -219,13 +268,48 @@ def validate_redirect(artifact_id: str, location: str) -> SplitResult:
 
 
 def check_environment(environ: dict[str, str] | os._Environ[str]) -> None:
-    forbidden = sorted(key for key in environ if key.casefold() in FORBIDDEN_ENVIRONMENT)
+    forbidden = sorted(
+        key
+        for key in environ
+        if key.casefold() in FORBIDDEN_ENVIRONMENT or key.casefold().startswith("sudo_")
+    )
     if forbidden:
         raise AcquisitionError("forbidden inherited environment names: " + ", ".join(forbidden))
     if hasattr(os, "geteuid") and os.geteuid() == 0:
         raise AcquisitionError("root execution is forbidden")
     if platform.system() != "Darwin" or platform.machine() != "arm64":
         raise AcquisitionError("F3B1 requires macOS arm64")
+
+
+class HeaderLimitedReader:
+    def __init__(self, raw, limit: int):
+        self.raw = raw
+        self.limit = limit
+        self.count = 0
+        self.enabled = True
+
+    def readline(self, size: int = -1) -> bytes:
+        data = self.raw.readline(size)
+        if self.enabled:
+            self.count += len(data)
+            if self.count > self.limit:
+                raise http.client.LineTooLong("response header block exceeds 64 KiB")
+        return data
+
+    def __getattr__(self, name):
+        return getattr(self.raw, name)
+
+
+class BoundedHTTPResponse(http.client.HTTPResponse):
+    def begin(self) -> None:
+        if self.headers is not None:
+            return
+        limited = HeaderLimitedReader(self.fp, HEADER_LIMIT)
+        self.fp = limited
+        try:
+            super().begin()
+        finally:
+            limited.enabled = False
 
 
 def response_header_bytes(response: http.client.HTTPResponse) -> int:
@@ -235,13 +319,21 @@ def response_header_bytes(response: http.client.HTTPResponse) -> int:
     return total + 2
 
 
-def open_response(parts: SplitResult, context: ssl.SSLContext) -> tuple[http.client.HTTPSConnection, http.client.HTTPResponse]:
+def open_response(
+    parts: SplitResult,
+    context: ssl.SSLContext,
+    deadline: float,
+) -> tuple[http.client.HTTPSConnection, http.client.HTTPResponse]:
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        raise AcquisitionError("artifact deadline exceeded before connection")
     connection = http.client.HTTPSConnection(
         parts.hostname,
         port=443,
-        timeout=IO_TIMEOUT,
+        timeout=min(IO_TIMEOUT, remaining),
         context=context,
     )
+    connection.response_class = BoundedHTTPResponse
     target = parts.path + (("?" + parts.query) if parts.query else "")
     try:
         connection.putrequest("GET", target, skip_accept_encoding=True)
@@ -272,6 +364,8 @@ def stream_verified_body(
     expected_size: int,
     expected_sha256: str,
     deadline: float,
+    connection: http.client.HTTPSConnection | None = None,
+    scratch_baseline: int = 0,
 ) -> tuple[int, str]:
     content_length = response.getheader("Content-Length")
     if content_length is None or not content_length.isdecimal() or int(content_length) != expected_size:
@@ -285,16 +379,26 @@ def stream_verified_body(
     try:
         with exclusive_binary_file(destination) as output:
             while count < expected_size:
-                if time.monotonic() >= deadline:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
                     raise AcquisitionError("artifact deadline exceeded")
+                if connection is not None and connection.sock is not None:
+                    connection.sock.settimeout(min(IO_TIMEOUT, remaining))
                 chunk = response.read(min(READ_SIZE, expected_size - count))
                 if not chunk:
                     raise AcquisitionError("partial artifact response")
                 if len(prefix) < 256:
                     prefix.extend(chunk[: 256 - len(prefix)])
                 count += len(chunk)
+                if scratch_baseline + count > SCRATCH_LIMIT:
+                    raise AcquisitionError("scratch byte cap exceeded during download")
                 digest.update(chunk)
                 output.write(chunk)
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise AcquisitionError("artifact deadline exceeded")
+            if connection is not None and connection.sock is not None:
+                connection.sock.settimeout(min(IO_TIMEOUT, remaining))
             if response.read(1):
                 raise AcquisitionError("extra artifact response bytes")
             output.flush()
@@ -319,11 +423,12 @@ def download_artifact(
     destination: Path,
     context: ssl.SSLContext,
     whole_deadline: float,
+    scratch_baseline: int,
 ) -> DownloadObservation:
     started = time.monotonic()
     deadline = min(started + ARTIFACT_DEADLINE, whole_deadline)
     initial = validate_initial_url(item)
-    connection, response = open_response(initial, context)
+    connection, response = open_response(initial, context, deadline)
     redirect_count = 0
     final = initial
     try:
@@ -337,7 +442,7 @@ def download_artifact(
             redirect_count = 1
             response.close()
             connection.close()
-            connection, response = open_response(final, context)
+            connection, response = open_response(final, context, deadline)
         if response.status != 200:
             raise AcquisitionError("final artifact response is not 200")
         size, digest = stream_verified_body(
@@ -346,6 +451,8 @@ def download_artifact(
             item["size"],
             item["sha256"],
             deadline,
+            connection,
+            scratch_baseline,
         )
     finally:
         response.close()
@@ -407,6 +514,8 @@ def inspect_archive(
     deadline: float | None = None,
 ) -> tuple[list[ArchiveEntry], ArchiveObservation]:
     deadline = time.monotonic() + ARCHIVE_DEADLINE if deadline is None else deadline
+    if time.monotonic() >= deadline:
+        raise AcquisitionError("archive inspection deadline exceeded")
     entries: list[ArchiveEntry] = []
     by_name: dict[str, ArchiveEntry] = {}
     casefolded: set[str] = set()
@@ -485,9 +594,14 @@ def extract_archive(
     destination: Path,
     artifact_id: str,
     deadline: float | None = None,
+    scratch_baseline: int = 0,
 ) -> ArchiveObservation:
     deadline = time.monotonic() + ARCHIVE_DEADLINE if deadline is None else deadline
+    if time.monotonic() >= deadline:
+        raise AcquisitionError("archive extraction deadline exceeded")
     entries, observation = inspect_archive(path, artifact_id, deadline)
+    if scratch_baseline + observation.expanded_bytes > SCRATCH_LIMIT:
+        raise AcquisitionError("scratch cap would be exceeded by archive")
     destination.mkdir(mode=0o700, parents=False, exist_ok=False)
     with tarfile.open(path, mode="r:gz") as archive:
         for entry in entries:
@@ -515,6 +629,10 @@ def extract_archive(
                     if not chunk:
                         raise AcquisitionError("archive member truncated")
                     written += len(chunk)
+                    if time.monotonic() >= deadline:
+                        raise AcquisitionError("archive extraction deadline exceeded")
+                    if scratch_baseline + written > SCRATCH_LIMIT:
+                        raise AcquisitionError("scratch cap exceeded during extraction")
                     output.write(chunk)
                 if source.read(1):
                     raise AcquisitionError("archive member has extra bytes")
@@ -553,8 +671,6 @@ def apply_child_limits() -> None:
         (resource.RLIMIT_CPU, 300),
         (resource.RLIMIT_FSIZE, 1024**3),
     )
-    if hasattr(resource, "RLIMIT_NPROC"):
-        limits += ((resource.RLIMIT_NPROC, 8),)
     for key, requested in limits:
         soft, hard = resource.getrlimit(key)
         value = requested if hard == resource.RLIM_INFINITY else min(requested, hard)
@@ -579,40 +695,85 @@ class RusageInfoV0(ctypes.Structure):
 
 def process_group_resources(process_group: int) -> tuple[int, int]:
     library = ctypes.CDLL("/usr/lib/libproc.dylib", use_errno=True)
-    library.proc_listpgrppids.argtypes = [ctypes.c_int, ctypes.c_void_p, ctypes.c_int]
-    library.proc_listpgrppids.restype = ctypes.c_int
+    library.proc_listallpids.argtypes = [ctypes.c_void_p, ctypes.c_int]
+    library.proc_listallpids.restype = ctypes.c_int
     library.proc_pid_rusage.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_void_p]
     library.proc_pid_rusage.restype = ctypes.c_int
-    pids = (ctypes.c_int * (MAX_PROCESS_GROUP_MEMBERS + 1))()
-    returned = library.proc_listpgrppids(process_group, pids, ctypes.sizeof(pids))
+    required = library.proc_listallpids(None, 0)
+    if required <= 0:
+        raise AcquisitionError("cannot size process enumeration")
+    capacity = required + 256
+    pids = (ctypes.c_int * capacity)()
+    returned = library.proc_listallpids(pids, ctypes.sizeof(pids))
     if returned < 0:
-        raise AcquisitionError("cannot enumerate child process group")
-    count = returned // ctypes.sizeof(ctypes.c_int)
+        raise AcquisitionError("cannot enumerate processes")
+    if returned >= capacity:
+        raise AcquisitionError("process enumeration was truncated")
+    members: list[int] = []
+    for pid in pids[:returned]:
+        try:
+            if pid > 0 and os.getpgid(pid) == process_group:
+                members.append(pid)
+        except ProcessLookupError:
+            continue
     resident = 0
-    for pid in pids[:count]:
+    for pid in members:
         usage = RusageInfoV0()
-        if library.proc_pid_rusage(pid, 0, ctypes.byref(usage)) == 0:
-            resident += usage.ri_resident_size
-    return count, resident
+        if library.proc_pid_rusage(pid, 0, ctypes.byref(usage)) != 0:
+            try:
+                os.kill(pid, 0)
+            except ProcessLookupError:
+                continue
+            raise AcquisitionError("cannot inspect child process RSS")
+        resident += usage.ri_resident_size
+    return len(members), resident
 
 
-def terminate_group(process: subprocess.Popen[bytes]) -> None:
-    if process.poll() is not None:
-        return
+def group_is_empty(process_group: int) -> bool:
+    members, _ = process_group_resources(process_group)
+    return members == 0
+
+
+def wait_for_empty_group(process_group: int, timeout: float) -> bool:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if group_is_empty(process_group):
+            return True
+        time.sleep(0.05)
+    return group_is_empty(process_group)
+
+
+def terminate_group(process_group: int, leader: subprocess.Popen[str] | None = None) -> None:
     try:
-        os.killpg(process.pid, signal.SIGTERM)
+        os.killpg(process_group, signal.SIGTERM)
     except ProcessLookupError:
-        return
-    try:
-        process.wait(timeout=2)
-        return
-    except subprocess.TimeoutExpired:
         pass
+    if leader is not None:
+        try:
+            leader.wait(timeout=2)
+        except subprocess.TimeoutExpired:
+            pass
     try:
-        os.killpg(process.pid, signal.SIGKILL)
+        empty_after_term = wait_for_empty_group(process_group, 2)
+    except AcquisitionError:
+        empty_after_term = False
+    if empty_after_term and (leader is None or leader.poll() is not None):
+        return
+    try:
+        os.killpg(process_group, signal.SIGKILL)
     except ProcessLookupError:
         pass
-    process.wait(timeout=2)
+    if leader is not None:
+        try:
+            leader.wait(timeout=2)
+        except subprocess.TimeoutExpired:
+            leader.kill()
+            leader.wait()
+    if leader is not None and leader.poll() is None:
+        leader.kill()
+        leader.wait()
+    if not wait_for_empty_group(process_group, 2):
+        raise AcquisitionError("child process group could not be emptied")
 
 
 def run_child(
@@ -621,6 +782,7 @@ def run_child(
     environment: dict[str, str],
     timeout: int,
     budget: ChildBudget,
+    scratch_root: Path | None = None,
 ) -> subprocess.CompletedProcess[str]:
     budget.consume()
     with tempfile.TemporaryFile(dir=cwd) as stdout_file, tempfile.TemporaryFile(dir=cwd) as stderr_file:
@@ -636,21 +798,30 @@ def run_child(
         )
         try:
             deadline = time.monotonic() + timeout
+            next_scratch_check = time.monotonic()
             while True:
                 returncode = process.poll()
-                if returncode is not None:
+                members, resident = process_group_resources(process.pid)
+                if returncode is not None and members == 0:
                     break
+                if returncode is not None and members != 0:
+                    raise AcquisitionError("child descendant outlived group leader")
                 if time.monotonic() >= deadline:
                     raise AcquisitionError("child deadline exceeded")
-                members, resident = process_group_resources(process.pid)
                 if members > MAX_PROCESS_GROUP_MEMBERS:
                     raise AcquisitionError("child process-group cap exceeded")
                 if resident > RSS_LIMIT:
                     raise AcquisitionError("child RSS cap exceeded")
+                if scratch_root is not None and time.monotonic() >= next_scratch_check:
+                    scratch_bytes(scratch_root)
+                    next_scratch_check = time.monotonic() + 0.25
                 time.sleep(0.05)
         except BaseException:
-            terminate_group(process)
+            terminate_group(process.pid, process)
             raise
+        if not group_is_empty(process.pid):
+            terminate_group(process.pid, process)
+            raise AcquisitionError("child process group not empty after success")
         stdout_file.seek(0, os.SEEK_END)
         stderr_file.seek(0, os.SEEK_END)
         if stdout_file.tell() > OUTPUT_LIMIT or stderr_file.tell() > OUTPUT_LIMIT:
@@ -704,6 +875,35 @@ def normalized_output_digest(completed: subprocess.CompletedProcess[str]) -> str
     return "sha256:" + sha256_bytes((completed.stdout + completed.stderr).encode("utf-8"))
 
 
+def parse_cli_versions(stdout: str, stderr: str) -> tuple[str, str]:
+    if stderr:
+        raise AcquisitionError("Temporal CLI version command wrote stderr")
+    match = CLI_VERSION_RE.fullmatch(stdout)
+    if match is None:
+        raise AcquisitionError("Temporal CLI version output grammar mismatch")
+    cli = match.group("cli")
+    server = match.group("server")
+    if cli != EXPECTED_VERSIONS["cli"] or server != EXPECTED_VERSIONS["embedded_server"]:
+        raise AcquisitionError("Temporal CLI or embedded Server version mismatch")
+    return cli, server
+
+
+def parse_python_version(stdout: str, stderr: str) -> str:
+    combined = stdout + stderr
+    match = PYTHON_VERSION_RE.fullmatch(combined)
+    if match is None or (stdout and stderr):
+        raise AcquisitionError("task-local Python version output grammar mismatch")
+    version = match.group("python")
+    if version != EXPECTED_VERSIONS["python"]:
+        raise AcquisitionError("task-local Python version mismatch")
+    return version
+
+
+def validate_pip_check(stdout: str, stderr: str) -> None:
+    if stdout != "No broken requirements found.\n" or stderr:
+        raise AcquisitionError("offline pip check did not confirm dependency closure")
+
+
 def bounded_timeout(whole_deadline: float, requested: int) -> int:
     remaining = whole_deadline - time.monotonic()
     if remaining < 1:
@@ -734,10 +934,9 @@ def inspect_runtime(
         environment,
         bounded_timeout(whole_deadline, PROBE_DEADLINE),
         budget,
+        scratch,
     )
-    cli_text = (cli_version.stdout + cli_version.stderr).strip()
-    if EXPECTED_VERSIONS["cli"] not in cli_text:
-        raise AcquisitionError("Temporal CLI version mismatch")
+    cli_observed, server_observed = parse_cli_versions(cli_version.stdout, cli_version.stderr)
     commands.append({"id": "temporal-cli-version", "exit_code": 0, "output_digest": normalized_output_digest(cli_version)})
 
     python_version = run_child(
@@ -746,10 +945,9 @@ def inspect_runtime(
         environment,
         bounded_timeout(whole_deadline, PROBE_DEADLINE),
         budget,
+        scratch,
     )
-    python_text = (python_version.stdout + python_version.stderr).strip()
-    if python_text != "Python " + EXPECTED_VERSIONS["python"]:
-        raise AcquisitionError("task-local Python version mismatch")
+    python_observed = parse_python_version(python_version.stdout, python_version.stderr)
     commands.append({"id": "python-version", "exit_code": 0, "output_digest": normalized_output_digest(python_version)})
 
     requirements = scratch / "requirements.txt"
@@ -779,6 +977,7 @@ def inspect_runtime(
         environment,
         bounded_timeout(whole_deadline, PIP_DEADLINE),
         budget,
+        scratch,
     )
     commands.append({"id": "offline-hash-install", "exit_code": 0, "output_digest": normalized_output_digest(install)})
 
@@ -795,11 +994,14 @@ def inspect_runtime(
         environment,
         bounded_timeout(whole_deadline, PROBE_DEADLINE),
         budget,
+        scratch,
     )
     try:
         distributions = json.loads(probe.stdout)
     except json.JSONDecodeError as error:
         raise AcquisitionError("distribution probe output malformed") from error
+    if probe.stderr or probe.stdout != json.dumps(distributions, sort_keys=True) + "\n":
+        raise AcquisitionError("distribution probe output grammar mismatch")
     expected_distributions = {
         "temporalio": "1.31.0",
         "nexus-rpc": "1.4.0",
@@ -819,19 +1021,39 @@ def inspect_runtime(
         check_environment_values,
         bounded_timeout(whole_deadline, PROBE_DEADLINE),
         budget,
+        scratch,
     )
-    if "No broken requirements found." not in pip_check.stdout:
-        raise AcquisitionError("offline pip check did not confirm dependency closure")
+    validate_pip_check(pip_check.stdout, pip_check.stderr)
     commands.append({"id": "offline-pip-check", "exit_code": 0, "output_digest": normalized_output_digest(pip_check)})
 
     versions = {
-        "cli": EXPECTED_VERSIONS["cli"],
-        "embedded_server": EXPECTED_VERSIONS["embedded_server"],
-        "python": EXPECTED_VERSIONS["python"],
+        "cli": cli_observed,
+        "embedded_server": server_observed,
+        "python": python_observed,
         "temporalio": distributions["temporalio"],
         "distributions": distributions,
     }
     return versions, commands
+
+
+def listener_snapshot(
+    scratch: Path,
+    environment: dict[str, str],
+    budget: ChildBudget,
+    whole_deadline: float,
+) -> subprocess.CompletedProcess[str]:
+    completed = run_child(
+        ["/usr/sbin/lsof", "-nP", "-iTCP", "-sTCP:LISTEN", "-Fpn"],
+        scratch,
+        environment,
+        bounded_timeout(whole_deadline, PROBE_DEADLINE),
+        budget,
+        scratch,
+    )
+    if completed.stderr:
+        raise AcquisitionError("listener snapshot wrote stderr")
+    normalized = "\n".join(sorted(line for line in completed.stdout.splitlines() if line)) + "\n"
+    return subprocess.CompletedProcess(completed.args, 0, normalized, "")
 
 
 def global_state_signature(root: Path) -> str:
@@ -917,13 +1139,21 @@ def perform_acquisition(root: Path, document: dict, whole_deadline: float) -> tu
         downloads = temporary_path / "downloads"
         downloads.mkdir(mode=0o700)
         context = ssl.create_default_context()
+        if context.keylog_filename is not None:
+            raise AcquisitionError("TLS key logging is forbidden")
         download_observations: list[DownloadObservation] = []
         downloaded: dict[str, Path] = {}
         for item in document["artifacts"]:
             if time.monotonic() >= whole_deadline:
                 raise AcquisitionError("whole F3B1 deadline exceeded")
             destination = downloads / item["filename"]
-            result = download_artifact(item, destination, context, whole_deadline)
+            result = download_artifact(
+                item,
+                destination,
+                context,
+                whole_deadline,
+                scratch_bytes(temporary_path),
+            )
             download_observations.append(result)
             downloaded[item["id"]] = destination
             scratch_bytes(temporary_path)
@@ -934,17 +1164,21 @@ def perform_acquisition(root: Path, document: dict, whole_deadline: float) -> tu
         python_id = "cpython-3.14.7-20260814-darwin-arm64"
         cli_root = temporary_path / "cli"
         python_root = temporary_path / "runtime"
+        cli_scratch_baseline = scratch_bytes(temporary_path)
         cli_archive = extract_archive(
             downloaded[cli_id],
             cli_root,
             cli_id,
             min(time.monotonic() + ARCHIVE_DEADLINE, whole_deadline),
+            cli_scratch_baseline,
         )
+        python_scratch_baseline = scratch_bytes(temporary_path)
         python_archive = extract_archive(
             downloaded[python_id],
             python_root,
             python_id,
             min(time.monotonic() + ARCHIVE_DEADLINE, whole_deadline),
+            python_scratch_baseline,
         )
         if cli_archive.expanded_bytes + python_archive.expanded_bytes > COMBINED_EXPANDED_LIMIT:
             raise AcquisitionError("combined archive expanded byte cap exceeded")
@@ -952,6 +1186,13 @@ def perform_acquisition(root: Path, document: dict, whole_deadline: float) -> tu
 
         wheel_items = document["artifacts"][2:]
         budget = ChildBudget(PRE_ACQUISITION_CHILD_INVOCATIONS)
+        control_environment = minimal_child_environment(temporary_path)
+        listeners_before = listener_snapshot(
+            temporary_path,
+            control_environment,
+            budget,
+            whole_deadline,
+        )
         versions, commands = inspect_runtime(
             temporary_path,
             cli_root,
@@ -961,6 +1202,29 @@ def perform_acquisition(root: Path, document: dict, whole_deadline: float) -> tu
             budget,
             whole_deadline,
         )
+        listeners_after = listener_snapshot(
+            temporary_path,
+            control_environment,
+            budget,
+            whole_deadline,
+        )
+        if listeners_after.stdout != listeners_before.stdout:
+            raise AcquisitionError("listener snapshot changed during runtime inspection")
+        if budget.invocations != ACQUISITION_CHILD_INVOCATIONS:
+            raise AcquisitionError("acquisition child invocation count mismatch")
+        commands = [
+            {
+                "id": "listener-snapshot-before",
+                "exit_code": 0,
+                "output_digest": normalized_output_digest(listeners_before),
+            },
+            *commands,
+            {
+                "id": "listener-snapshot-after",
+                "exit_code": 0,
+                "output_digest": normalized_output_digest(listeners_after),
+            },
+        ]
         scratch_bytes(temporary_path)
         payload = {
             "artifacts": [item.__dict__ for item in download_observations],
@@ -994,8 +1258,28 @@ def perform_acquisition(root: Path, document: dict, whole_deadline: float) -> tu
     return payload, budget
 
 
-def execute(root: Path) -> dict:
-    root = root.resolve(strict=True)
+@contextlib.contextmanager
+def acquisition_signal_handlers():
+    previous: dict[int, object] = {}
+
+    def interrupt(signum, _frame):
+        raise AcquisitionError(f"acquisition interrupted by signal {signum}")
+
+    try:
+        for signum in (signal.SIGINT, signal.SIGTERM):
+            previous[signum] = signal.getsignal(signum)
+            signal.signal(signum, interrupt)
+    except ValueError as error:
+        raise AcquisitionError("acquisition must run on the main thread") from error
+    try:
+        yield
+    finally:
+        for signum, handler in previous.items():
+            signal.signal(signum, handler)
+
+
+def _execute_guarded(root: Path) -> dict:
+    root = checked_root(root)
     whole_deadline = time.monotonic() + WHOLE_DEADLINE
     check_environment(os.environ)
     before_global = global_state_signature(root)
@@ -1012,15 +1296,23 @@ def execute(root: Path) -> dict:
         raise
     if global_state_signature(root) != before_global:
         raise AcquisitionError("global cache or package state changed")
+    if budget.invocations != ACQUISITION_CHILD_INVOCATIONS:
+        raise AcquisitionError("cleanup child invocation count mismatch")
     payload["cleanup"] = {
         "child_invocations": budget.invocations,
+        "artifact_process_groups_empty": True,
         "global_state_unchanged": True,
-        "listeners_started": False,
+        "listener_snapshot_unchanged": True,
         "scratch_removed": True,
-        "service_started": False,
+        "service_command_executed": False,
     }
     exclusive_atomic_json(observation_path, payload)
     return payload
+
+
+def execute(root: Path) -> dict:
+    with acquisition_signal_handlers():
+        return _execute_guarded(root)
 
 
 def main() -> int:

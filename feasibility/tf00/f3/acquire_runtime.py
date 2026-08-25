@@ -11,6 +11,7 @@ import http.client
 import json
 import os
 import platform
+import pwd
 import re
 import resource
 import signal
@@ -20,6 +21,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import threading
 import time
 import types
 import unicodedata
@@ -46,8 +48,8 @@ ARCHIVE_EXPANDED_LIMIT = 768 * 1024**2
 COMBINED_EXPANDED_LIMIT = 1024**3
 OUTPUT_LIMIT = 1024 * 1024
 MAX_CHILD_INVOCATIONS = 12
-PRE_ACQUISITION_CHILD_INVOCATIONS = 4
-ACQUISITION_CHILD_INVOCATIONS = 11
+PRE_ACQUISITION_CHILD_INVOCATIONS = 0
+ACQUISITION_CHILD_INVOCATIONS = 7
 MAX_PROCESS_GROUP_MEMBERS = 8
 RSS_LIMIT = 4 * 1024**3
 EXPECTED_VERSIONS = {
@@ -281,15 +283,47 @@ def check_environment(environ: dict[str, str] | os._Environ[str]) -> None:
         raise AcquisitionError("F3B1 requires macOS arm64")
 
 
+@contextlib.contextmanager
+def absolute_deadline(deadline: float, message: str):
+    if threading.current_thread() is not threading.main_thread():
+        raise AcquisitionError("hard deadline requires the main thread")
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        raise AcquisitionError(message)
+    previous_handler = signal.getsignal(signal.SIGALRM)
+    previous_delay, previous_interval = signal.getitimer(signal.ITIMER_REAL)
+    delay = min(remaining, previous_delay) if previous_delay > 0 else remaining
+    started = time.monotonic()
+
+    def expire(_signum, _frame):
+        raise AcquisitionError(message)
+
+    signal.signal(signal.SIGALRM, expire)
+    signal.setitimer(signal.ITIMER_REAL, delay)
+    try:
+        yield
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, previous_handler)
+        if previous_delay > 0:
+            restored = max(0.000001, previous_delay - (time.monotonic() - started))
+            signal.setitimer(signal.ITIMER_REAL, restored, previous_interval)
+
+
 class HeaderLimitedReader:
-    def __init__(self, raw, limit: int):
+    def __init__(self, raw, limit: int, deadline: float):
         self.raw = raw
         self.limit = limit
+        self.deadline = deadline
         self.count = 0
         self.enabled = True
 
     def readline(self, size: int = -1) -> bytes:
+        if time.monotonic() >= self.deadline:
+            raise AcquisitionError("artifact deadline exceeded while reading headers")
         data = self.raw.readline(size)
+        if time.monotonic() >= self.deadline:
+            raise AcquisitionError("artifact deadline exceeded while reading headers")
         if self.enabled:
             self.count += len(data)
             if self.count > self.limit:
@@ -301,10 +335,14 @@ class HeaderLimitedReader:
 
 
 class BoundedHTTPResponse(http.client.HTTPResponse):
+    def __init__(self, sock, *, deadline: float, **kwargs):
+        self.deadline = deadline
+        super().__init__(sock, **kwargs)
+
     def begin(self) -> None:
         if self.headers is not None:
             return
-        limited = HeaderLimitedReader(self.fp, HEADER_LIMIT)
+        limited = HeaderLimitedReader(self.fp, HEADER_LIMIT, self.deadline)
         self.fp = limited
         try:
             super().begin()
@@ -333,14 +371,19 @@ def open_response(
         timeout=min(IO_TIMEOUT, remaining),
         context=context,
     )
-    connection.response_class = BoundedHTTPResponse
+    connection.response_class = lambda sock, **kwargs: BoundedHTTPResponse(
+        sock,
+        deadline=deadline,
+        **kwargs,
+    )
     target = parts.path + (("?" + parts.query) if parts.query else "")
     try:
-        connection.putrequest("GET", target, skip_accept_encoding=True)
-        connection.putheader("User-Agent", USER_AGENT)
-        connection.putheader("Accept", "application/octet-stream")
-        connection.endheaders()
-        response = connection.getresponse()
+        with absolute_deadline(deadline, "artifact deadline exceeded during TLS or headers"):
+            connection.putrequest("GET", target, skip_accept_encoding=True)
+            connection.putheader("User-Agent", USER_AGENT)
+            connection.putheader("Accept", "application/octet-stream")
+            connection.endheaders()
+            response = connection.getresponse()
     except BaseException:
         connection.close()
         raise
@@ -508,7 +551,7 @@ def normalize_link_target(member_name: str, linkname: str, relative: bool) -> st
     return "/".join(pieces)
 
 
-def inspect_archive(
+def _inspect_archive(
     path: Path,
     artifact_id: str,
     deadline: float | None = None,
@@ -581,6 +624,16 @@ def inspect_archive(
     return entries, ArchiveObservation(artifact_id, len(entries), expanded)
 
 
+def inspect_archive(
+    path: Path,
+    artifact_id: str,
+    deadline: float | None = None,
+) -> tuple[list[ArchiveEntry], ArchiveObservation]:
+    deadline = time.monotonic() + ARCHIVE_DEADLINE if deadline is None else deadline
+    with absolute_deadline(deadline, "archive inspection deadline exceeded"):
+        return _inspect_archive(path, artifact_id, deadline)
+
+
 def destination_for(root: Path, name: str) -> Path:
     destination = root.joinpath(*PurePosixPath(name).parts)
     resolved_parent = destination.parent.resolve()
@@ -589,7 +642,7 @@ def destination_for(root: Path, name: str) -> Path:
     return destination
 
 
-def extract_archive(
+def _extract_archive(
     path: Path,
     destination: Path,
     artifact_id: str,
@@ -651,6 +704,18 @@ def extract_archive(
     return observation
 
 
+def extract_archive(
+    path: Path,
+    destination: Path,
+    artifact_id: str,
+    deadline: float | None = None,
+    scratch_baseline: int = 0,
+) -> ArchiveObservation:
+    deadline = time.monotonic() + ARCHIVE_DEADLINE if deadline is None else deadline
+    with absolute_deadline(deadline, "archive extraction deadline exceeded"):
+        return _extract_archive(path, destination, artifact_id, deadline, scratch_baseline)
+
+
 def scratch_bytes(root: Path) -> int:
     total = 0
     for directory, directories, files in os.walk(root, followlinks=False):
@@ -665,16 +730,22 @@ def scratch_bytes(root: Path) -> int:
     return total
 
 
-def apply_child_limits() -> None:
+def apply_child_limits(forbid_descendants: bool = False) -> None:
     limits = (
         (resource.RLIMIT_NOFILE, 256),
         (resource.RLIMIT_CPU, 300),
         (resource.RLIMIT_FSIZE, 1024**3),
     )
+    if forbid_descendants:
+        limits += ((resource.RLIMIT_NPROC, 1),)
     for key, requested in limits:
         soft, hard = resource.getrlimit(key)
         value = requested if hard == resource.RLIM_INFINITY else min(requested, hard)
         resource.setrlimit(key, (value, value))
+
+
+def apply_strict_child_limits() -> None:
+    apply_child_limits(forbid_descendants=True)
 
 
 class RusageInfoV0(ctypes.Structure):
@@ -783,18 +854,30 @@ def run_child(
     timeout: int,
     budget: ChildBudget,
     scratch_root: Path | None = None,
+    forbid_descendants: bool = False,
+    deny_network: bool = False,
 ) -> subprocess.CompletedProcess[str]:
     budget.consume()
+    executed_argv = (
+        [
+            "/usr/bin/sandbox-exec",
+            "-p",
+            "(version 1) (deny network*) (allow default)",
+            *argv,
+        ]
+        if deny_network
+        else argv
+    )
     with tempfile.TemporaryFile(dir=cwd) as stdout_file, tempfile.TemporaryFile(dir=cwd) as stderr_file:
         process = subprocess.Popen(
-            argv,
+            executed_argv,
             cwd=cwd,
             env=environment,
             stdin=subprocess.DEVNULL,
             stdout=stdout_file,
             stderr=stderr_file,
             start_new_session=True,
-            preexec_fn=apply_child_limits,
+            preexec_fn=apply_strict_child_limits if forbid_descendants else apply_child_limits,
         )
         try:
             deadline = time.monotonic() + timeout
@@ -935,6 +1018,8 @@ def inspect_runtime(
         bounded_timeout(whole_deadline, PROBE_DEADLINE),
         budget,
         scratch,
+        forbid_descendants=True,
+        deny_network=True,
     )
     cli_observed, server_observed = parse_cli_versions(cli_version.stdout, cli_version.stderr)
     commands.append({"id": "temporal-cli-version", "exit_code": 0, "output_digest": normalized_output_digest(cli_version)})
@@ -946,6 +1031,8 @@ def inspect_runtime(
         bounded_timeout(whole_deadline, PROBE_DEADLINE),
         budget,
         scratch,
+        forbid_descendants=True,
+        deny_network=True,
     )
     python_observed = parse_python_version(python_version.stdout, python_version.stderr)
     commands.append({"id": "python-version", "exit_code": 0, "output_digest": normalized_output_digest(python_version)})
@@ -978,6 +1065,8 @@ def inspect_runtime(
         bounded_timeout(whole_deadline, PIP_DEADLINE),
         budget,
         scratch,
+        forbid_descendants=True,
+        deny_network=True,
     )
     commands.append({"id": "offline-hash-install", "exit_code": 0, "output_digest": normalized_output_digest(install)})
 
@@ -995,6 +1084,8 @@ def inspect_runtime(
         bounded_timeout(whole_deadline, PROBE_DEADLINE),
         budget,
         scratch,
+        forbid_descendants=True,
+        deny_network=True,
     )
     try:
         distributions = json.loads(probe.stdout)
@@ -1022,6 +1113,8 @@ def inspect_runtime(
         bounded_timeout(whole_deadline, PROBE_DEADLINE),
         budget,
         scratch,
+        forbid_descendants=True,
+        deny_network=True,
     )
     validate_pip_check(pip_check.stdout, pip_check.stderr)
     commands.append({"id": "offline-pip-check", "exit_code": 0, "output_digest": normalized_output_digest(pip_check)})
@@ -1049,6 +1142,7 @@ def listener_snapshot(
         bounded_timeout(whole_deadline, PROBE_DEADLINE),
         budget,
         scratch,
+        forbid_descendants=True,
     )
     if completed.stderr:
         raise AcquisitionError("listener snapshot wrote stderr")
@@ -1056,23 +1150,52 @@ def listener_snapshot(
     return subprocess.CompletedProcess(completed.args, 0, normalized, "")
 
 
-def global_state_signature(root: Path) -> str:
-    candidates = [
-        Path.home() / "Library/Caches/pip",
-        Path.home() / "Library/Python",
-        Path(sys.pycache_prefix) / root.resolve().relative_to("/") if sys.pycache_prefix else None,
-    ]
+def recursive_state_signature(candidates: list[Path | None]) -> str:
     rows: list[str] = []
-    for candidate in candidates:
+    for index, candidate in enumerate(candidates):
         if candidate is None:
             continue
         try:
-            details = candidate.lstat()
+            root_details = candidate.lstat()
         except FileNotFoundError:
-            rows.append("absent")
-        else:
-            rows.append(f"{stat.S_IFMT(details.st_mode)}:{details.st_ino}:{details.st_size}:{details.st_mtime_ns}")
+            rows.append(f"{index}:absent")
+            continue
+        rows.append(
+            f"{index}:root:{stat.S_IFMT(root_details.st_mode)}:{root_details.st_dev}:"
+            f"{root_details.st_ino}:{root_details.st_nlink}:{root_details.st_size}:"
+            f"{root_details.st_mtime_ns}:{root_details.st_ctime_ns}"
+        )
+        if not stat.S_ISDIR(root_details.st_mode) or stat.S_ISLNK(root_details.st_mode):
+            continue
+        for directory, directories, files in os.walk(candidate, followlinks=False):
+            directories.sort()
+            files.sort()
+            directory_path = Path(directory)
+            for name in [*directories, *files]:
+                item = directory_path / name
+                details = item.lstat()
+                relative = item.relative_to(candidate).as_posix()
+                rows.append(
+                    f"{index}:{relative}:{stat.S_IFMT(details.st_mode)}:{details.st_dev}:"
+                    f"{details.st_ino}:{details.st_nlink}:{details.st_size}:"
+                    f"{details.st_mtime_ns}:{details.st_ctime_ns}"
+                )
+            directories[:] = [name for name in directories if not (directory_path / name).is_symlink()]
     return sha256_bytes("\n".join(rows).encode("utf-8"))
+
+
+def global_state_signature(root: Path) -> str:
+    user_home = Path(pwd.getpwuid(os.geteuid()).pw_dir)
+    return recursive_state_signature(
+        [
+            user_home / "Library/Caches/pip",
+            user_home / "Library/Python",
+            user_home / ".cache/pip",
+            user_home / ".local/lib",
+            Path("/Library/Python"),
+            Path(sys.pycache_prefix) / root.resolve().relative_to("/") if sys.pycache_prefix else None,
+        ]
+    )
 
 
 def exclusive_atomic_json(path: Path, document: dict) -> None:
@@ -1123,7 +1246,7 @@ def verify_pre_acquisition(root: Path) -> None:
         except (OSError, SyntaxError) as error:
             raise AcquisitionError(f"cannot load pre-acquisition verifier: {error}") from error
         try:
-            module.verify(root, run_tests=True, expect_observation=False)
+            module.verify(root, run_tests=False, expect_observation=False)
         except module.VerificationError as error:
             raise AcquisitionError(f"pre-acquisition verification failed: {error}") from error
     finally:
@@ -1312,7 +1435,11 @@ def _execute_guarded(root: Path) -> dict:
 
 def execute(root: Path) -> dict:
     with acquisition_signal_handlers():
-        return _execute_guarded(root)
+        with absolute_deadline(
+            time.monotonic() + WHOLE_DEADLINE,
+            "whole F3B1 deadline exceeded",
+        ):
+            return _execute_guarded(root)
 
 
 def main() -> int:

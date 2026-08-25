@@ -53,6 +53,10 @@ pip configuration, Home, global caches, keychain, or credential values.
 - Offline pip installation: 300 seconds.
 - One version probe: 60 seconds.
 
+An absolute `SIGALRM` watchdog spans DNS, connect, TLS, response-header parsing, archive opening,
+member iteration, decompression, and extraction. The 30-second idle timeout is also shrunk to the
+remaining absolute deadline, so repeated short operations cannot extend a phase.
+
 ## Archive and scratch
 
 The single acquisition scratch root is at most 2 GiB and is removed on success, failure, timeout,
@@ -76,7 +80,11 @@ the task-local runtime using a generated hash requirements file with `--no-index
 Only one child runs at a time, with at most 12 child invocations total and at most 8 processes in a
 child process group. Each child has at most 256 open files, 300 CPU seconds, a 1 GiB file-size cap,
 and a 4 GiB RSS ceiling. Timeout, signal, or limit breach terminates and reaps the whole
-process group before cleanup.
+process group before cleanup. Reviewed pre-acquisition verification runs in-process without tests or
+child invocations during real acquisition, and the seven permitted acquisition commands are counted
+from zero. Every permitted command is forbidden from creating descendants. The five artifact/runtime
+commands additionally run under the macOS network-deny sandbox, so they cannot create TCP, UDP, or
+Unix-domain listeners or other network endpoints.
 
 The only artifact execution is the verified CLI version command and task-local Python version,
 distribution import/version, and offline `pip check` probes. Read-only `lsof` snapshots run before

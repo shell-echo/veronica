@@ -200,7 +200,11 @@ def exact_f3_tree(root: Path, expect_observation: bool) -> dict[str, bytes]:
     if actual_directories != {"tests"}:
         fail("F3 directories are missing, extra or replaced")
     contents = {
-        relative: checked_path(package, relative, single_link=True)
+        relative: checked_path(
+            root,
+            f"feasibility/tf00/f3/{relative}",
+            single_link=True,
+        )
         for relative in expected_files
     }
     for relative, expected in F3A_DIGESTS.items():
@@ -307,8 +311,8 @@ def load_acquisition_module(contents: dict[str, bytes], package: Path):
         "ARCHIVE_EXPANDED_LIMIT": 768 * 1024**2,
         "COMBINED_EXPANDED_LIMIT": 1024**3,
         "MAX_CHILD_INVOCATIONS": 12,
-        "PRE_ACQUISITION_CHILD_INVOCATIONS": 4,
-        "ACQUISITION_CHILD_INVOCATIONS": 11,
+        "PRE_ACQUISITION_CHILD_INVOCATIONS": 0,
+        "ACQUISITION_CHILD_INVOCATIONS": 7,
     }
     for name, value in expected.items():
         if getattr(module, name, None) != value:

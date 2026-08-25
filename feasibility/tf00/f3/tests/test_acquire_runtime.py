@@ -118,7 +118,11 @@ class AcquisitionUnitTests(unittest.TestCase):
         self.assertEqual(destination.read_bytes(), data)
 
     def test_header_and_expired_body_deadlines_fail_before_unbounded_read(self):
-        limited = acquire.HeaderLimitedReader(io.BytesIO(b"x" * (acquire.HEADER_LIMIT + 1) + b"\n"), acquire.HEADER_LIMIT)
+        limited = acquire.HeaderLimitedReader(
+            io.BytesIO(b"x" * (acquire.HEADER_LIMIT + 1) + b"\n"),
+            acquire.HEADER_LIMIT,
+            time.monotonic() + 5,
+        )
         with self.assertRaises(Exception):
             limited.readline()
         destination = self.root / "expired"
@@ -131,6 +135,25 @@ class AcquisitionUnitTests(unittest.TestCase):
                 acquire.time.monotonic() - 1,
             )
         self.assertFalse(destination.exists())
+
+    def test_absolute_watchdog_interrupts_blocking_header_and_archive_work(self):
+        with self.assertRaises(acquire.AcquisitionError):
+            with acquire.absolute_deadline(
+                time.monotonic() + 0.05,
+                "fixture deadline",
+            ):
+                time.sleep(5)
+        with mock.patch.object(
+            acquire,
+            "_inspect_archive",
+            side_effect=lambda *_args: time.sleep(5),
+        ):
+            with self.assertRaises(acquire.AcquisitionError):
+                acquire.inspect_archive(
+                    self.root / "never-opened.tar.gz",
+                    "fixture",
+                    time.monotonic() + 0.05,
+                )
 
     def test_partial_extra_encoded_and_html_bodies_fail_closed(self):
         cases = (
@@ -306,6 +329,62 @@ class AcquisitionUnitTests(unittest.TestCase):
                     self.root,
                 )
 
+    def test_strict_child_cannot_fork_or_create_network_endpoints(self):
+        environment = {
+            "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
+            "LANG": "C",
+            "LC_ALL": "C",
+            "PYTHONDONTWRITEBYTECODE": "1",
+        }
+        fork_script = (
+            "import os;"
+            "\ntry: pid=os.fork()"
+            "\nexcept OSError: print('fork-blocked')"
+            "\nelse:"
+            "\n if pid == 0: os.setsid(); os._exit(0)"
+            "\n os.waitpid(pid,0); print('fork-escaped')"
+        )
+        completed = acquire.run_child(
+            [sys.executable, "-c", fork_script],
+            self.root,
+            environment,
+            10,
+            acquire.ChildBudget(),
+            self.root,
+            forbid_descendants=True,
+            deny_network=True,
+        )
+        self.assertEqual(completed.stdout, "fork-blocked\n")
+        endpoint_scripts = (
+            "import socket;s=socket.socket();s.bind(('127.0.0.1',0))",
+            "import socket;s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM);s.bind(('127.0.0.1',0))",
+            "import socket;s=socket.socket(socket.AF_UNIX);s.bind('forbidden.sock')",
+        )
+        for script in endpoint_scripts:
+            with self.subTest(script=script):
+                with self.assertRaises(acquire.AcquisitionError):
+                    acquire.run_child(
+                        [sys.executable, "-c", script],
+                        self.root,
+                        environment,
+                        10,
+                        acquire.ChildBudget(),
+                        self.root,
+                        forbid_descendants=True,
+                        deny_network=True,
+                    )
+        self.assertFalse((self.root / "forbidden.sock").exists())
+
+    def test_recursive_global_signature_detects_nested_write(self):
+        state = self.root / "state"
+        nested = state / "nested"
+        nested.mkdir(parents=True)
+        target = nested / "entry"
+        target.write_text("before\n", encoding="utf-8")
+        before = acquire.recursive_state_signature([state])
+        target.write_text("after!\n", encoding="utf-8")
+        self.assertNotEqual(acquire.recursive_state_signature([state]), before)
+
     def test_signal_handler_interrupts_and_restores(self):
         previous = signal.getsignal(signal.SIGTERM)
         with self.assertRaises(acquire.AcquisitionError):
@@ -403,6 +482,9 @@ class AcquisitionUnitTests(unittest.TestCase):
         self.assertIn("--no-index", install_argv)
         self.assertIn("--no-deps", install_argv)
         self.assertIn("--require-hashes", install_argv)
+        for call in runner.call_args_list:
+            self.assertIs(call.kwargs["forbid_descendants"], True)
+            self.assertIs(call.kwargs["deny_network"], True)
         requirements = (self.root / "requirements.txt").read_text()
         for item in wheel_items:
             self.assertIn("--hash=sha256:" + item["sha256"], requirements)
@@ -474,6 +556,8 @@ class AcquisitionUnitTests(unittest.TestCase):
             run.call_args.args[0],
             ["/usr/sbin/lsof", "-nP", "-iTCP", "-sTCP:LISTEN", "-Fpn"],
         )
+        self.assertIs(run.call_args.kwargs["forbid_descendants"], True)
+        self.assertNotIn("deny_network", run.call_args.kwargs)
         failing = subprocess_result([], "", "unexpected\n")
         with mock.patch.object(acquire, "run_child", return_value=failing):
             with self.assertRaises(acquire.AcquisitionError):
@@ -560,6 +644,14 @@ class CompositionVerifierTests(unittest.TestCase):
         runner = self.root / "feasibility/tf00/runner.py"
         linked = self.root / "runner-hardlink"
         os.link(runner, linked)
+        with self.assertRaises(verifier.VerificationError):
+            verifier.verify(self.root, run_tests=False, expect_observation=False)
+
+    def test_intermediate_feasibility_symlink_fails_closed(self):
+        feasibility = self.root / "feasibility"
+        backing = self.root / "feasibility-backing"
+        feasibility.rename(backing)
+        feasibility.symlink_to(backing, target_is_directory=True)
         with self.assertRaises(verifier.VerificationError):
             verifier.verify(self.root, run_tests=False, expect_observation=False)
 

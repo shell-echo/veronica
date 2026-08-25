@@ -350,25 +350,25 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
   审查中发现并闭合了F1/r24 helper未验证执行、timestamp-valid `.pyc`绕过和macOS全局pycache残留；最终
   verifier只编译执行已读取且Digest匹配的source bytes，恶意bytecode fixture限定在可证明清理的临时目录。
 
-### F3B1 acquisition/runtime/version-inspection dispatch envelope
+### F3B1 acquisition/runtime/version-inspection historical dispatch envelope and closeout
 
-- 当前ProjectControl writer恰为本计划、`plans/README.md`与`STATUS.md`。下述F3B1五个新路径在本三路径
-  exact candidate独立review=`0/0/0`前必须不存在且只读；F3A六路径、F1/F2全部tracked assets、accepted r24、
-  `spec/**`、`modules/**`与BP05保持只读：
+- F3B1 dispatch当时的ProjectControl writer恰为本计划、`plans/README.md`与`STATUS.md`。下述五个新路径在
+  当时三路径exact candidate独立review=`0/0/0`前必须不存在且只读；F3A六路径、F1/F2全部tracked assets、
+  accepted r24、`spec/**`、`modules/**`与BP05在该阶段保持只读：
   - `feasibility/tf00/f3/RUNTIME_LOCK.md`
   - `feasibility/tf00/f3/RUNTIME_OBSERVATION.json`
   - `feasibility/tf00/f3/acquire_runtime.py`
   - `feasibility/tf00/f3/verify_runtime_unit.py`
   - `feasibility/tf00/f3/tests/test_acquire_runtime.py`
-- 首次F3B1三路径candidate的independent review=`0 blocker / 1 major / 0 minor`：它把redirect hosts、hop、
+- 当时首次F3B1三路径candidate的independent review=`0 blocker / 1 major / 0 minor`：它把redirect hosts、hop、
   acquisition deadline和archive数值上限留给同一F3B1 writer-owned lock，不能在首次真实副作用前形成精确
   authorization。该transport-corrected successor不修改五路径allowlist与阶段目标，只在ProjectControl中
   前置冻结下述transport、environment、deadline、archive与process caps；其review前不得dispatch。
-- transport-corrected successor的independent review=`0 blocker / 0 major / 0 minor`。writer开始前的路径核对
+- transport-corrected successor的independent review=`0 blocker / 0 major / 0 minor`。当时writer开始前的路径核对
   进一步发现：只读F3A verifier刻意要求F3目录恰为六文件，加入F3B1五路径后直接以完整current root调用必然
   fail closed；修改已闭合F3A或把后继文件伪装成F3A成员都不允许。该composability stop触发validation实质变化，
-  所以仍未创建五路径、下载或执行artifact。当前composition successor只新增下述组合验证规则，不放宽F3A、
-  transport/resource caps、五路径或阶段边界；本successor independent review非`0/0/0`时不得dispatch。
+  所以该阶段尚未创建五路径、下载或执行artifact。composition successor当时只新增下述组合验证规则，不放宽
+  F3A、transport/resource caps、五路径或阶段边界；该successor independent review非`0/0/0`时不得dispatch。
 - `verify_runtime_unit.py`必须把F3A六路径作为immutable inputs并在执行任何F3B1 test、创建acquisition scratch或
   联网前逐项验证regular/no-symlink与以下SHA-256：`README.md=96c2bf722b2a815fdc01d953eb78e53317bc508704bd0c1e6c06dbdc52321c40`、
   `LOCKS.md=f31a9313b17d1f2a05e276107ea380e5d4124a24e35034e9d840eee7882384c7`、

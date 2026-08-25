@@ -454,11 +454,25 @@ class PreflightVerifierTests(unittest.TestCase):
             )
             + marshal.dumps(malicious)
         )
-        cache = Path(importlib.util.cache_from_source(str(runner)))
-        cache.parent.mkdir(parents=True, exist_ok=True)
-        cache.write_bytes(bytecode)
-        verify(self.root, run_tests=False)
-        self.assertFalse(marker.exists())
+        previous_cache_prefix = sys.pycache_prefix
+        with tempfile.TemporaryDirectory(
+            dir=self.root, prefix="malicious-pyc-cache-"
+        ) as cache_prefix:
+            cache_root = Path(cache_prefix).resolve()
+            try:
+                sys.pycache_prefix = str(cache_root)
+                cache = Path(
+                    importlib.util.cache_from_source(str(runner))
+                ).resolve()
+                self.assertTrue(cache.is_relative_to(cache_root))
+                cache.parent.mkdir(parents=True, exist_ok=True)
+                cache.write_bytes(bytecode)
+                verify(self.root, run_tests=False)
+                self.assertFalse(marker.exists())
+                self.assertTrue(cache.exists())
+            finally:
+                sys.pycache_prefix = previous_cache_prefix
+        self.assertFalse(cache_root.exists())
 
 
 if __name__ == "__main__":

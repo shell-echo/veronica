@@ -88,7 +88,10 @@ def recv_exact(stream: socket.socket, size: int) -> bytes:
     chunks = []
     remaining = size
     while remaining:
-        chunk = stream.recv(remaining)
+        try:
+            chunk = stream.recv(remaining)
+        except OSError as error:
+            raise DatabaseProtocolError("database receive transport failed") from error
         if not chunk:
             raise DatabaseProtocolError("database connection closed mid-message")
         chunks.append(chunk)
@@ -122,6 +125,29 @@ def decode_data_row(payload: bytes) -> Tuple[Optional[str], ...]:
         raise DatabaseProtocolError("malformed DataRow encoding") from error
 
 
+def decode_error_response(payload: bytes) -> Dict[str, str]:
+    if not payload or not payload.endswith(b"\x00"):
+        raise DatabaseProtocolError("malformed ErrorResponse terminator")
+    items = payload[:-1].split(b"\x00")
+    if not items or items[-1] != b"":
+        raise DatabaseProtocolError("malformed ErrorResponse field terminator")
+    fields: Dict[str, str] = {}
+    try:
+        for item in items[:-1]:
+            if len(item) < 2 or item[0] > 0x7F:
+                raise DatabaseProtocolError("malformed ErrorResponse field")
+            name = item[:1].decode("ascii", errors="strict")
+            if name in fields:
+                raise DatabaseProtocolError("duplicate ErrorResponse field")
+            fields[name] = item[1:].decode("utf-8", errors="strict")
+    except UnicodeDecodeError as error:
+        raise DatabaseProtocolError("malformed ErrorResponse encoding") from error
+    sqlstate = fields.get("C")
+    if sqlstate is None or len(sqlstate) != 5 or not sqlstate.isascii() or not sqlstate.isalnum():
+        raise DatabaseProtocolError("malformed ErrorResponse SQLSTATE")
+    return fields
+
+
 @dataclass(frozen=True)
 class QueryResult:
     rows: Tuple[Tuple[Optional[str], ...], ...]
@@ -142,6 +168,9 @@ class WireClient:
             packet = struct.pack("!II", len(parameters) + 8, 196608) + parameters
             self.stream.sendall(packet)
             self._read_until_ready(expect_auth=True)
+        except OSError as error:
+            self.stream.close()
+            raise DatabaseProtocolError("database startup transport failed") from error
         except BaseException:
             self.stream.close()
             raise
@@ -168,15 +197,13 @@ class WireClient:
                 rows.append(decode_data_row(payload))
             elif kind == b"C":
                 try:
-                    commands.append(payload.rstrip(b"\x00").decode("utf-8", errors="strict"))
+                    if not payload or not payload.endswith(b"\x00"):
+                        raise DatabaseProtocolError("malformed CommandComplete terminator")
+                    commands.append(payload[:-1].decode("utf-8", errors="strict"))
                 except UnicodeDecodeError as error:
                     raise DatabaseProtocolError("malformed CommandComplete encoding") from error
             elif kind == b"E":
-                fields: Dict[str, str] = {}
-                for item in payload.rstrip(b"\x00").split(b"\x00"):
-                    if item:
-                        fields[item[:1].decode("ascii")] = item[1:].decode("utf-8", errors="replace")
-                error_fields = fields
+                error_fields = decode_error_response(payload)
             elif kind == b"Z":
                 if not authenticated:
                     raise DatabaseProtocolError("database did not authenticate")
@@ -191,7 +218,10 @@ class WireClient:
 
     def send_query(self, sql: str) -> None:
         data = sql.encode("utf-8") + b"\x00"
-        self.stream.sendall(b"Q" + struct.pack("!I", len(data) + 4) + data)
+        try:
+            self.stream.sendall(b"Q" + struct.pack("!I", len(data) + 4) + data)
+        except OSError as error:
+            raise DatabaseProtocolError("database send transport failed") from error
 
     def query(self, sql: str) -> QueryResult:
         self.send_query(sql)
@@ -268,12 +298,23 @@ def source_outbox_sql(prefix: str, payload: str, outbox_id: str, message_id: str
     )
 
 
-def consumer_sql(message_id: str, payload: str) -> str:
-    return f"SELECT process_message({sql_literal(message_id)},{sql_literal(payload)});"
+def append_attempt(socket_path: Path, attempt_id: str, message_id: str, payload: str) -> None:
+    execute(
+        socket_path,
+        "INSERT INTO inbox_attempt VALUES ("
+        f"{sql_literal(attempt_id)},{sql_literal(message_id)},{sql_literal(payload)});",
+    )
 
 
-def process_or_get(socket_path: Path, message_id: str, payload: str) -> str:
-    return query_scalar(socket_path, consumer_sql(message_id, payload))
+def consumer_sql(attempt_id: str, message_id: str, payload: str) -> str:
+    return (
+        f"SELECT process_message({sql_literal(attempt_id)},{sql_literal(message_id)},"
+        f"{sql_literal(payload)});"
+    )
+
+
+def process_or_get(socket_path: Path, attempt_id: str, message_id: str, payload: str) -> str:
+    return query_scalar(socket_path, consumer_sql(attempt_id, message_id, payload))
 
 
 def run_t1(socket_path: Path, index: int, schedule: Tuple[str, ...]) -> Dict[str, object]:
@@ -305,33 +346,42 @@ def run_t1(socket_path: Path, index: int, schedule: Tuple[str, ...]) -> Dict[str
 
         crash_message = f"message-crash-{prefix}"
         execute(socket_path, source_outbox_sql(f"crash-{prefix}", payload, f"outbox-crash-{prefix}", crash_message))
-        execute(
-            socket_path,
-            f"INSERT INTO inbox_attempt VALUES ({sql_literal('attempt-crash-' + prefix)},"
-            f"{sql_literal(crash_message)},{sql_literal(payload)});",
-        )
+        crash_attempt = f"attempt-crash-{prefix}"
+        append_attempt(socket_path, crash_attempt, crash_message, payload)
         crash_client = WireClient(socket_path)
-        crash_client.query("BEGIN;" + consumer_sql(crash_message, payload))
+        crash_client.query("BEGIN;" + consumer_sql(crash_attempt, crash_message, payload))
         crash_client.abort()
         rollback_count = query_scalar(
             socket_path, "SELECT count(*) FROM consumer_receipt WHERE message_id=" + sql_literal(crash_message)
         )
         assert_equal(rollback_count, "0", "crash-before-commit rollback")
-        process_or_get(socket_path, crash_message, payload)
+        crash_attempt_count = query_scalar(
+            socket_path, "SELECT count(*) FROM inbox_attempt WHERE attempt_id=" + sql_literal(crash_attempt)
+        )
+        retry_attempt = f"attempt-crash-retry-{prefix}"
+        append_attempt(socket_path, retry_attempt, crash_message, payload)
+        process_or_get(socket_path, retry_attempt, crash_message, payload)
         retry_count = query_scalar(
             socket_path, "SELECT count(*) FROM synthetic_effect WHERE message_id=" + sql_literal(crash_message)
         )
+        retry_bound = query_scalar(
+            socket_path, "SELECT attempt_id FROM consumer_receipt WHERE message_id=" + sql_literal(crash_message)
+        ) == retry_attempt
         return {
             "source_outbox_atomic": atomic,
             "crash_before_rollback": rollback_count == "0",
+            "crash_attempt_without_final": crash_attempt_count == "1" and rollback_count == "0",
             "retry_committed_once": retry_count == "1",
+            "retry_receipt_bound_attempt": retry_bound,
         }
 
     def after_commit_before_response() -> Dict[str, object]:
         message = f"message-response-{prefix}"
+        attempt = f"attempt-response-{prefix}"
         execute(socket_path, source_outbox_sql(f"response-{prefix}", payload, f"outbox-response-{prefix}", message))
+        append_attempt(socket_path, attempt, message, payload)
         response_client = WireClient(socket_path)
-        response_client.query("BEGIN;" + consumer_sql(message, payload))
+        response_client.query("BEGIN;" + consumer_sql(attempt, message, payload))
         response_client.send_query("COMMIT;")
         response_client.abort()
         deadline = time.monotonic() + 5
@@ -342,23 +392,29 @@ def run_t1(socket_path: Path, index: int, schedule: Tuple[str, ...]) -> Dict[str
                 break
             time.sleep(0.02)
         assert_equal(committed, True, "commit-before-response-loss convergence")
-        assert_equal(process_or_get(socket_path, message, payload), f"receipt-{message}", "response-loss receipt")
-        return {"response_loss_converged": committed}
+        assert_equal(process_or_get(socket_path, attempt, message, payload), f"receipt-{message}", "response-loss receipt")
+        bound = query_scalar(
+            socket_path, "SELECT attempt_id FROM consumer_receipt WHERE message_id=" + sql_literal(message)
+        ) == attempt
+        return {"response_loss_converged": committed, "response_receipt_bound_attempt": bound}
 
     def duplicate_delivery() -> Dict[str, object]:
         message = f"message-concurrent-{prefix}"
+        attempts = (f"attempt-concurrent-a-{prefix}", f"attempt-concurrent-b-{prefix}")
+        for attempt in attempts:
+            append_attempt(socket_path, attempt, message, payload)
         barrier = threading.Barrier(2)
         receipts: List[str] = []
         errors: List[BaseException] = []
 
-        def contender() -> None:
+        def contender(attempt: str) -> None:
             try:
                 barrier.wait(timeout=5)
-                receipts.append(process_or_get(socket_path, message, payload))
+                receipts.append(process_or_get(socket_path, attempt, message, payload))
             except BaseException as error:
                 errors.append(error)
 
-        threads = (threading.Thread(target=contender), threading.Thread(target=contender))
+        threads = tuple(threading.Thread(target=contender, args=(attempt,)) for attempt in attempts)
         for thread in threads:
             thread.start()
         for thread in threads:
@@ -369,6 +425,7 @@ def run_t1(socket_path: Path, index: int, schedule: Tuple[str, ...]) -> Dict[str
         assert_equal(receipts, [expected_receipt, expected_receipt], "concurrent duplicate receipts")
         source_id = f"consumer-{message}"
         counts = {
+            "attempt": int(query_scalar(socket_path, "SELECT count(*) FROM inbox_attempt WHERE message_id=" + sql_literal(message))),
             "receipt": int(query_scalar(socket_path, "SELECT count(*) FROM consumer_receipt WHERE message_id=" + sql_literal(message))),
             "state": int(query_scalar(socket_path, "SELECT count(*) FROM consumer_state WHERE state_id=" + sql_literal("state-" + message))),
             "watermark": int(query_scalar(socket_path, "SELECT count(*) FROM consumer_watermark WHERE message_id=" + sql_literal(message))),
@@ -377,12 +434,23 @@ def run_t1(socket_path: Path, index: int, schedule: Tuple[str, ...]) -> Dict[str
             "source_current": int(query_scalar(socket_path, "SELECT count(*) FROM source_current WHERE source_id=" + sql_literal(source_id))),
             "generated_outbox": int(query_scalar(socket_path, "SELECT count(*) FROM outbox_entry WHERE outbox_id=" + sql_literal("generated-" + message))),
         }
-        assert_equal(counts, {key: 1 for key in counts}, "concurrent duplicate fact counts")
-        return {"concurrent_duplicate_receipt": True, "concurrent_duplicate_fact_counts": counts}
+        expected_counts = {key: 1 for key in counts}
+        expected_counts["attempt"] = 2
+        assert_equal(counts, expected_counts, "concurrent duplicate fact counts")
+        receipt_attempt = query_scalar(
+            socket_path, "SELECT attempt_id FROM consumer_receipt WHERE message_id=" + sql_literal(message)
+        )
+        return {
+            "concurrent_duplicate_receipt": True,
+            "concurrent_duplicate_fact_counts": counts,
+            "concurrent_receipt_bound_valid_attempt": receipt_attempt in attempts,
+        }
 
     def late_observation() -> Dict[str, object]:
         message = f"message-immutable-{prefix}"
-        process_or_get(socket_path, message, payload)
+        attempt = f"attempt-immutable-{prefix}"
+        append_attempt(socket_path, attempt, message, payload)
+        process_or_get(socket_path, attempt, message, payload)
         try:
             execute(socket_path, "UPDATE consumer_receipt SET receipt_id='mutated' WHERE message_id=" + sql_literal(message))
             raise FixtureInvariantError("consumer receipt mutation unexpectedly succeeded")
@@ -392,20 +460,32 @@ def run_t1(socket_path: Path, index: int, schedule: Tuple[str, ...]) -> Dict[str
 
     def export_unavailable() -> Dict[str, object]:
         message = f"message-payload-conflict-{prefix}"
-        process_or_get(socket_path, message, payload)
+        attempt = f"attempt-payload-{prefix}"
+        append_attempt(socket_path, attempt, message, payload)
+        process_or_get(socket_path, attempt, message, payload)
+        wrong_payload = payload_digest(prefix + "-wrong")
+        wrong_attempt = f"attempt-payload-wrong-{prefix}"
+        append_attempt(socket_path, wrong_attempt, message, wrong_payload)
         try:
-            process_or_get(socket_path, message, payload_digest(prefix + "-wrong"))
+            process_or_get(socket_path, wrong_attempt, message, payload)
+            raise FixtureInvariantError("attempt Digest mismatch unexpectedly converged")
+        except DatabaseCommandError as error:
+            require_sqlstate(error, "P1002", "attempt Digest mismatch")
+        try:
+            process_or_get(socket_path, wrong_attempt, message, wrong_payload)
             raise FixtureInvariantError("payload conflict unexpectedly converged")
         except DatabaseCommandError as error:
             require_sqlstate(error, "P1001", "payload conflict")
-        return {"payload_conflict_rejected": True}
+        return {"attempt_digest_mismatch_rejected": True, "payload_conflict_rejected": True}
 
     def stale_fencing_token() -> Dict[str, object]:
         conflict_message = f"message-generated-conflict-{prefix}"
         generated_id = f"generated-{conflict_message}"
         execute(socket_path, source_outbox_sql(f"preconflict-{prefix}", payload, generated_id, f"preexisting-{prefix}"))
+        attempt = f"attempt-generated-conflict-{prefix}"
+        append_attempt(socket_path, attempt, conflict_message, payload)
         try:
-            process_or_get(socket_path, conflict_message, payload)
+            process_or_get(socket_path, attempt, conflict_message, payload)
             raise FixtureInvariantError("generated outbox conflict unexpectedly committed")
         except DatabaseCommandError as error:
             require_sqlstate(error, "23505", "generated outbox conflict")
@@ -445,14 +525,19 @@ def run_t1(socket_path: Path, index: int, schedule: Tuple[str, ...]) -> Dict[str
     expected = {
         "source_outbox_atomic": True,
         "crash_before_rollback": True,
+        "crash_attempt_without_final": True,
         "retry_committed_once": True,
+        "retry_receipt_bound_attempt": True,
         "response_loss_converged": True,
+        "response_receipt_bound_attempt": True,
         "concurrent_duplicate_receipt": True,
         "concurrent_duplicate_fact_counts": {
-            "receipt": 1, "state": 1, "watermark": 1, "effect": 1,
+            "attempt": 2, "receipt": 1, "state": 1, "watermark": 1, "effect": 1,
             "source_revision": 1, "source_current": 1, "generated_outbox": 1,
         },
+        "concurrent_receipt_bound_valid_attempt": True,
         "receipt_immutable": True,
+        "attempt_digest_mismatch_rejected": True,
         "payload_conflict_rejected": True,
         "generated_outbox_conflict_rolled_back": True,
         "source_digest_mismatch_rejected": True,

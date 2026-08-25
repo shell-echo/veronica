@@ -25,13 +25,17 @@ CREATE TABLE outbox_entry (
 CREATE TABLE inbox_attempt (
     attempt_id text PRIMARY KEY,
     message_id text NOT NULL,
-    payload_digest text NOT NULL CHECK (payload_digest ~ '^sha256:[0-9a-f]{64}$')
+    payload_digest text NOT NULL CHECK (payload_digest ~ '^sha256:[0-9a-f]{64}$'),
+    UNIQUE (attempt_id, message_id, payload_digest)
 );
 
 CREATE TABLE consumer_receipt (
     message_id text PRIMARY KEY,
     payload_digest text NOT NULL CHECK (payload_digest ~ '^sha256:[0-9a-f]{64}$'),
-    receipt_id text NOT NULL UNIQUE
+    attempt_id text NOT NULL UNIQUE,
+    receipt_id text NOT NULL UNIQUE,
+    FOREIGN KEY (attempt_id, message_id, payload_digest)
+        REFERENCES inbox_attempt(attempt_id, message_id, payload_digest)
 );
 
 CREATE TABLE consumer_state (
@@ -129,13 +133,24 @@ RETURNS boolean LANGUAGE sql STABLE AS $$
     WHERE c.operation_id = request_operation AND r.payload_digest = request_payload;
 $$;
 
-CREATE FUNCTION process_message(request_message text, request_payload text) RETURNS text
+CREATE FUNCTION process_message(
+    request_attempt text,
+    request_message text,
+    request_payload text
+) RETURNS text
 LANGUAGE plpgsql AS $$
 DECLARE
     existing_digest text;
     existing_receipt text;
     source_identity text := 'consumer-' || request_message;
 BEGIN
+    PERFORM 1 FROM inbox_attempt
+    WHERE attempt_id = request_attempt
+      AND message_id = request_message
+      AND payload_digest = request_payload;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION USING ERRCODE = 'P1002', MESSAGE = 'processing attempt identity conflict';
+    END IF;
     SELECT payload_digest, receipt_id INTO existing_digest, existing_receipt
     FROM consumer_receipt WHERE message_id = request_message;
     IF FOUND THEN
@@ -146,7 +161,7 @@ BEGIN
     END IF;
     BEGIN
         INSERT INTO consumer_receipt VALUES
-            (request_message, request_payload, 'receipt-' || request_message);
+            (request_message, request_payload, request_attempt, 'receipt-' || request_message);
         INSERT INTO consumer_state VALUES
             ('state-' || request_message, 1, request_payload);
         INSERT INTO consumer_watermark VALUES (request_message, request_message);

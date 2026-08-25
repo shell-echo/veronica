@@ -38,7 +38,10 @@ before COMMIT must roll back; a COMMIT sent before response loss must converge f
 receipt without duplicate receipt, state, watermark, effect, source successor, or generated outbox
 facts. Concurrent duplicate delivery is resolved by one database-atomic operation, source/outbox
 identity includes the payload Digest, and every expected rejection is accepted only with its frozen
-SQLSTATE; other database errors remain UNKNOWN. T4 must retain possibly-dispatched/unknown, forbid
+SQLSTATE; every final receipt binds one exact immutable processing attempt, while a pre-commit crash
+may retain an attempt without a final receipt. Timeout, reset, broken-pipe, malformed framing, and
+other protocol uncertainty close as UNKNOWN rather than escaping the RunRecord. Other database
+errors also remain UNKNOWN. T4 must retain possibly-dispatched/unknown, forbid
 blind retry, accept only an exact external-idempotency tuple, and permit exactly one current CAS
 successor while rejecting stale/conflicting reconciliation.
 

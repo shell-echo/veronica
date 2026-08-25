@@ -13,7 +13,9 @@
   "runs": [
     {
       "fixtures": {
+        "attempt_digest_mismatch_rejected": true,
         "concurrent_duplicate_fact_counts": {
+          "attempt": 2,
           "effect": 1,
           "generated_outbox": 1,
           "receipt": 1,
@@ -23,6 +25,8 @@
           "watermark": 1
         },
         "concurrent_duplicate_receipt": true,
+        "concurrent_receipt_bound_valid_attempt": true,
+        "crash_attempt_without_final": true,
         "crash_before_rollback": true,
         "execution_order": [
           "export-unavailable",
@@ -36,11 +40,13 @@
         "payload_conflict_rejected": true,
         "receipt_immutable": true,
         "response_loss_converged": true,
+        "response_receipt_bound_attempt": true,
         "retry_committed_once": true,
+        "retry_receipt_bound_attempt": true,
         "source_digest_mismatch_rejected": true,
         "source_outbox_atomic": true
       },
-      "fixtures_digest": "sha256:4ae16ea10ea08f8eedb72090dc912148953d11556f6aea6034c5f83284418b13",
+      "fixtures_digest": "sha256:cc6d33c5d983ea5d958785b991850f19db69b708a12d0e4f94e37edae4b791e0",
       "record": {
         "candidate_id": "postgresql-18.6-source",
         "failure_code": null,
@@ -54,7 +60,7 @@
           "before-authoritative-commit"
         ],
         "hypothesis_id": "T1",
-        "observations_digest": "sha256:4ae16ea10ea08f8eedb72090dc912148953d11556f6aea6034c5f83284418b13",
+        "observations_digest": "sha256:cc6d33c5d983ea5d958785b991850f19db69b708a12d0e4f94e37edae4b791e0",
         "outcome": "pass",
         "resources": {
           "child_processes": 24,
@@ -74,13 +80,15 @@
       },
       "unix_socket": {
         "namespace_port": 65432,
-        "path": "/var/folders/n3/37m8wb895wscnsyxfk_mc_h80000gn/T/veronica-tf00-f2b2-sm_fxb3_/socket/.s.PGSQL.65432",
+        "path": "/var/folders/n3/37m8wb895wscnsyxfk_mc_h80000gn/T/veronica-tf00-f2b2-uk20uxt7/socket/.s.PGSQL.65432",
         "tcp_listener": false
       }
     },
     {
       "fixtures": {
+        "attempt_digest_mismatch_rejected": true,
         "concurrent_duplicate_fact_counts": {
+          "attempt": 2,
           "effect": 1,
           "generated_outbox": 1,
           "receipt": 1,
@@ -90,6 +98,8 @@
           "watermark": 1
         },
         "concurrent_duplicate_receipt": true,
+        "concurrent_receipt_bound_valid_attempt": true,
+        "crash_attempt_without_final": true,
         "crash_before_rollback": true,
         "execution_order": [
           "stale-fencing-token",
@@ -103,11 +113,13 @@
         "payload_conflict_rejected": true,
         "receipt_immutable": true,
         "response_loss_converged": true,
+        "response_receipt_bound_attempt": true,
         "retry_committed_once": true,
+        "retry_receipt_bound_attempt": true,
         "source_digest_mismatch_rejected": true,
         "source_outbox_atomic": true
       },
-      "fixtures_digest": "sha256:503963a3202194297ec0fc4cad4ddf9828012504c0d6f6d3b06c04386ae3a6b4",
+      "fixtures_digest": "sha256:80b4919d4b65f6735be0cf5d5aec94a476052141fa5a991527007ea6a8a2e82a",
       "record": {
         "candidate_id": "postgresql-18.6-source",
         "failure_code": null,
@@ -121,7 +133,7 @@
           "late-observation"
         ],
         "hypothesis_id": "T1",
-        "observations_digest": "sha256:503963a3202194297ec0fc4cad4ddf9828012504c0d6f6d3b06c04386ae3a6b4",
+        "observations_digest": "sha256:80b4919d4b65f6735be0cf5d5aec94a476052141fa5a991527007ea6a8a2e82a",
         "outcome": "pass",
         "resources": {
           "child_processes": 24,
@@ -141,13 +153,15 @@
       },
       "unix_socket": {
         "namespace_port": 65432,
-        "path": "/var/folders/n3/37m8wb895wscnsyxfk_mc_h80000gn/T/veronica-tf00-f2b2-sm_fxb3_/socket/.s.PGSQL.65432",
+        "path": "/var/folders/n3/37m8wb895wscnsyxfk_mc_h80000gn/T/veronica-tf00-f2b2-uk20uxt7/socket/.s.PGSQL.65432",
         "tcp_listener": false
       }
     },
     {
       "fixtures": {
+        "attempt_digest_mismatch_rejected": true,
         "concurrent_duplicate_fact_counts": {
+          "attempt": 2,
           "effect": 1,
           "generated_outbox": 1,
           "receipt": 1,
@@ -157,6 +171,8 @@
           "watermark": 1
         },
         "concurrent_duplicate_receipt": true,
+        "concurrent_receipt_bound_valid_attempt": true,
+        "crash_attempt_without_final": true,
         "crash_before_rollback": true,
         "execution_order": [
           "before-authoritative-commit",
@@ -170,11 +186,13 @@
         "payload_conflict_rejected": true,
         "receipt_immutable": true,
         "response_loss_converged": true,
+        "response_receipt_bound_attempt": true,
         "retry_committed_once": true,
+        "retry_receipt_bound_attempt": true,
         "source_digest_mismatch_rejected": true,
         "source_outbox_atomic": true
       },
-      "fixtures_digest": "sha256:842254da610e6385fe42f5a21eb347b7f57715cb98f2036fbb30d19610001cbe",
+      "fixtures_digest": "sha256:65f3570b11676538599dbd8049bc71a8c0dbeb934a45601f10fe4da674f4fd38",
       "record": {
         "candidate_id": "postgresql-18.6-source",
         "failure_code": null,
@@ -188,7 +206,7 @@
           "export-unavailable"
         ],
         "hypothesis_id": "T1",
-        "observations_digest": "sha256:842254da610e6385fe42f5a21eb347b7f57715cb98f2036fbb30d19610001cbe",
+        "observations_digest": "sha256:65f3570b11676538599dbd8049bc71a8c0dbeb934a45601f10fe4da674f4fd38",
         "outcome": "pass",
         "resources": {
           "child_processes": 24,
@@ -208,7 +226,7 @@
       },
       "unix_socket": {
         "namespace_port": 65432,
-        "path": "/var/folders/n3/37m8wb895wscnsyxfk_mc_h80000gn/T/veronica-tf00-f2b2-sm_fxb3_/socket/.s.PGSQL.65432",
+        "path": "/var/folders/n3/37m8wb895wscnsyxfk_mc_h80000gn/T/veronica-tf00-f2b2-uk20uxt7/socket/.s.PGSQL.65432",
         "tcp_listener": false
       }
     },
@@ -268,7 +286,7 @@
       },
       "unix_socket": {
         "namespace_port": 65432,
-        "path": "/var/folders/n3/37m8wb895wscnsyxfk_mc_h80000gn/T/veronica-tf00-f2b2-sm_fxb3_/socket/.s.PGSQL.65432",
+        "path": "/var/folders/n3/37m8wb895wscnsyxfk_mc_h80000gn/T/veronica-tf00-f2b2-uk20uxt7/socket/.s.PGSQL.65432",
         "tcp_listener": false
       }
     },
@@ -328,7 +346,7 @@
       },
       "unix_socket": {
         "namespace_port": 65432,
-        "path": "/var/folders/n3/37m8wb895wscnsyxfk_mc_h80000gn/T/veronica-tf00-f2b2-sm_fxb3_/socket/.s.PGSQL.65432",
+        "path": "/var/folders/n3/37m8wb895wscnsyxfk_mc_h80000gn/T/veronica-tf00-f2b2-uk20uxt7/socket/.s.PGSQL.65432",
         "tcp_listener": false
       }
     },
@@ -388,7 +406,7 @@
       },
       "unix_socket": {
         "namespace_port": 65432,
-        "path": "/var/folders/n3/37m8wb895wscnsyxfk_mc_h80000gn/T/veronica-tf00-f2b2-sm_fxb3_/socket/.s.PGSQL.65432",
+        "path": "/var/folders/n3/37m8wb895wscnsyxfk_mc_h80000gn/T/veronica-tf00-f2b2-uk20uxt7/socket/.s.PGSQL.65432",
         "tcp_listener": false
       }
     }
@@ -424,10 +442,10 @@
       "owner": "tf00_owner",
       "shared_buffers": "64MB",
       "tcp_listener": false,
-      "unix_socket_path": "/var/folders/n3/37m8wb895wscnsyxfk_mc_h80000gn/T/veronica-tf00-f2b2-sm_fxb3_/socket/.s.PGSQL.65432",
+      "unix_socket_path": "/var/folders/n3/37m8wb895wscnsyxfk_mc_h80000gn/T/veronica-tf00-f2b2-uk20uxt7/socket/.s.PGSQL.65432",
       "work_mem": "4MB"
     },
-    "elapsed_seconds_ceil": 114,
+    "elapsed_seconds_ceil": 87,
     "limits": {
       "child_processes": 24,
       "deadline_seconds": 5400,
@@ -437,7 +455,7 @@
     "official_public_https_acquisition": true,
     "response_closed_before_runs": true,
     "run_public_network_access": false,
-    "schema_sha256": "sha256:4992963646ee82352d334c3ae5737c9a41c98a303c04b7d85428ce8cfde7cee9",
-    "scratch_peak_bytes": 305061531
+    "schema_sha256": "sha256:18452338d3b6837c45b7f2930f92a974e6cd19930ccf003d1a45cf0ed8b00c24",
+    "scratch_peak_bytes": 305096255
   }
 }

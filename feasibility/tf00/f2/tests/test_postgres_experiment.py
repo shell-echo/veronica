@@ -22,6 +22,7 @@ from postgres_experiment import (
     checked_output_path,
     consumer_sql,
     decode_data_row,
+    decode_error_response,
     execute_phases,
     reconcile_sql,
     record_json,
@@ -114,7 +115,7 @@ class PureFunctionTests(unittest.TestCase):
             sql_literal("bad\x00value")
 
     def test_consumer_sql_contains_one_atomic_fact_set(self):
-        sql = consumer_sql("message-a", "sha256:" + "a" * 64)
+        sql = consumer_sql("attempt-a", "message-a", "sha256:" + "a" * 64)
         self.assertEqual(sql.count("process_message"), 1)
         self.assertNotIn("INSERT", sql)
         self.assertNotIn("COMMIT", sql)
@@ -131,6 +132,8 @@ class PureFunctionTests(unittest.TestCase):
         self.assertIn("request_contract IS NOT NULL", schema)
         self.assertIn("CREATE FUNCTION process_message", schema)
         self.assertIn("ERRCODE = 'P1001'", schema)
+        self.assertIn("ERRCODE = 'P1002'", schema)
+        self.assertIn("FOREIGN KEY (attempt_id, message_id, payload_digest)", schema)
         self.assertIn("FOREIGN KEY (source_id, source_revision, payload_digest)", schema)
 
     def test_reconcile_sql_is_exact_cas_with_one_successor(self):
@@ -194,6 +197,28 @@ class WireProtocolTests(unittest.TestCase):
         finally:
             left.close()
 
+    def test_recv_exact_normalizes_timeout_and_connection_reset(self):
+        for error in (socket.timeout("timed out"), ConnectionResetError("reset")):
+            stream = mock.Mock()
+            stream.recv.side_effect = error
+            with self.subTest(error=type(error).__name__), self.assertRaises(DatabaseProtocolError):
+                recv_exact(stream, 1)
+
+    def test_send_query_normalizes_broken_pipe(self):
+        client = WireClient.__new__(WireClient)
+        client.stream = mock.Mock()
+        client.stream.sendall.side_effect = BrokenPipeError("broken pipe")
+        with self.assertRaises(DatabaseProtocolError):
+            client.send_query("SELECT 1")
+
+    def test_startup_normalizes_connection_reset(self):
+        stream = mock.Mock()
+        stream.connect.side_effect = ConnectionResetError("reset")
+        with mock.patch("postgres_experiment.socket.socket", return_value=stream):
+            with self.assertRaises(DatabaseProtocolError):
+                WireClient(Path("/tmp/fixture.sock"))
+        stream.close.assert_called_once()
+
     def test_query_decoder_reads_data_command_and_ready(self):
         left, right = socket.socketpair()
         client = WireClient.__new__(WireClient)
@@ -227,6 +252,21 @@ class WireProtocolTests(unittest.TestCase):
             with self.subTest(payload=payload), self.assertRaises(DatabaseProtocolError):
                 decode_data_row(payload)
 
+    def test_error_response_decoder_fails_closed_on_framing_and_encoding(self):
+        malformed = (
+            b"C23505\x00",
+            b"\xffbad\x00\x00",
+            b"C23505\x00C40P01\x00\x00",
+            b"C23\x00\x00",
+            b"C23505\x00M\xff\x00\x00",
+        )
+        for payload in malformed:
+            with self.subTest(payload=payload), self.assertRaises(DatabaseProtocolError):
+                decode_error_response(payload)
+
+    def test_error_response_decoder_accepts_exact_sqlstate(self):
+        self.assertEqual(decode_error_response(b"SERROR\x00C23505\x00Mconflict\x00\x00")["C"], "23505")
+
 
 class OutcomeClassificationTests(unittest.TestCase):
     def test_unexpected_database_sqlstates_are_unknown(self):
@@ -240,6 +280,15 @@ class OutcomeClassificationTests(unittest.TestCase):
             self.assertEqual(result["fixtures"], {
                 "completed": False, "failure_category": "database-execution-incomplete"
             })
+
+    def test_protocol_error_is_closed_unknown(self):
+        with mock.patch("postgres_experiment.run_t1", side_effect=DatabaseProtocolError("transport")):
+            result = run_one(Path("/tmp/fixture.sock"), "T1", 0)
+        self.assertEqual(result["record"]["outcome"], "unknown")
+        self.assertEqual(result["record"]["failure_code"], "server-protocol-uncertain")
+        self.assertEqual(result["fixtures"], {
+            "completed": False, "failure_category": "server-protocol-uncertain"
+        })
 
 
 class ObservationValidationTests(unittest.TestCase):

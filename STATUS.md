@@ -23,7 +23,7 @@ readiness exact candidate independent review=`0/0/0`。r17 B1 Candidate 因六/�
 冲突得到 `0 blocker / 1 major / 0 minor`，原位修复又因 issued identity rebind 得到 `1 blocker / 0 major /
 0 minor`；r17 已恢复 issued bytes并保持 immutable unaccepted history。distinct r18 successor proposal
 与 exact B1、corrected D0、D3 independent review 均=`0/0/0`；D1 tuple、D2 record、strict
-accepted-consumption 与 D4 closeout 已闭合。TF00仅F0 readiness已开始；实验与report尚未开始。Contract、
+accepted-consumption 与 D4 closeout 已闭合。TF00 F0已闭合，当前只冻结F1 dispatch envelope；实验与report尚未开始。Contract、
 Application、Module、Gate/Evidence 和 Application implementation 均未开始。
 
 ## 当前切片
@@ -44,7 +44,7 @@ Application、Module、Gate/Evidence 和 Application implementation 均未开始
 | BP03R2 | `accepted` | r21 lifecycle 已闭合，现为 immutable historical accepted predecessor；r20 保持 immutable unaccepted。 |
 | BP03R3 | `accepted` | r22 lifecycle 已闭合，现为 immutable historical accepted predecessor。 |
 | BP04 | `accepted` | r23 保持 immutable unaccepted；r24 B1/corrected D0/D3 reviews、D1-D2、current/no-Git strict accepted-consumption、完整负向矩阵与 D4 closeout 已闭合；r24 为 current selected accepted input。 |
-| TF00 | `in_progress` | 当前仅执行F0 readiness；首次review=`0/1/0`，successor正在闭合candidate/T两层结果归约；尚未创建Harness、下载依赖、运行实验或发行report。 |
+| TF00 | `in_progress` | F0 review=`0/1/0 -> 0/0/0`已闭合；当前只冻结F1六路径dispatch envelope，尚未创建Harness、下载依赖、运行实验或发行report。 |
 | BP05 | `planned` | BP04 accepted dependency 已满足；继续等待 TF00 accepted report，当前无 writer。 |
 
 ## 当前 accepted upstream input
@@ -202,7 +202,7 @@ canonical source、Digest input、record input 或 trust authority。
   accepted-consumption及错误tuple、ADR binding/order、record/canonical bytes、missing/duplicate/extra fields
   负向矩阵全部fail closed。D4只更新三份ProjectControl：BP04=`accepted`、r24为current selected accepted
   input、r22为immutable historical accepted predecessor，r23继续immutable unaccepted，BP05保持`planned`。
-  TF00现只在六条ProjectControl/稳定文档路径执行F0 readiness，尚无Harness、依赖下载、实验或report；当前无
+  TF00 F0已闭合，当前只在三条ProjectControl路径冻结F1 dispatch envelope，尚无Harness、依赖下载、实验或report；当前无
   Contract、Application、Gate/Evidence、technology selection或maturity。
 - BP02R1 r15 exact B1 candidate 的 Blueprint Digest 是
   `sha256:d6eae2c21f1e666292bafb44741182affec123eba5224404558205551c24a38f`；新增 ADR Digests 分别是
@@ -243,5 +243,5 @@ canonical source、Digest input、record input 或 trust authority。
   r11/ADR-BP00-008-R4 已按 c14n-v2 完成 exact issuance、B1 writer、D1-D3 review 与 D4
   closeout；该流程只修复 verifier 对 exactly-one identity field 的执行，不改变已接受的
   c14n-v2 语义。
-- TF00仅F0 readiness已开始，实验与report尚未开始；Contract、Application、Module、Gate/Evidence、
+- TF00 F0已闭合，当前只冻结F1 dispatch envelope，实验与report尚未开始；Contract、Application、Module、Gate/Evidence、
   Kernel Freeze、Evaluation 和所有后继 maturity conclusion 均未开始。

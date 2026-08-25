@@ -3,10 +3,12 @@
 ## 状态
 
 `in_progress`。BP04 已 `accepted`，current selected accepted BlueprintRevision 是
-`veronica-blueprint-kernel-v1-revision-0024`。本轮只建立 TF00 readiness envelope；尚未创建或运行
+`veronica-blueprint-kernel-v1-revision-0024`。TF00当前仍只进行ProjectControl/readiness；尚未创建或运行
 实验 Harness、下载依赖/镜像、访问外部服务、发行 feasibility report，亦未授权 BP05 writer。首次F0 exact
 independent review=`0 blocker / 1 major / 0 minor`：多候选run outcome缺少到单一T项disposition的确定归约，
-且upstream non-applicable例外与TF00 accepted条件不闭合；当前successor correction只修正该结果模型。
+且upstream non-applicable例外与TF00 accepted条件不闭合；successor correction已闭合两层结果模型，corrected
+exact review=`0 blocker / 0 major / 0 minor`。F0 readiness现已闭合，当前只冻结F1 dispatch envelope；尚未
+创建`feasibility/`或开始环境探针/候选锁。
 
 ## 目标
 
@@ -62,6 +64,29 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
   12个仅绑定loopback的动态端口，以及每个candidate run 90分钟。F1环境探针若证明宿主无法安全满足上限，
   必须向下收缩并记录；任何向上调整先停止并更新/审查计划。除经审查的官方source/package/image只读HTTPS
   下载外禁止公网访问；服务交互限loopback，不开放监听、不使用持久凭据或外部写入。
+
+### F1 dispatch envelope
+
+- 当前ProjectControl writer恰为本计划、`plans/README.md`与`STATUS.md`，只记录F0 review链并冻结F1；
+  `feasibility/**`在本envelope candidate中仍不存在且只读。该三路径exact candidate需未参与修改者
+  review=`0/0/0`后，F1 baseline writer才可开始。
+- F1 baseline writable paths恰为：
+  - `feasibility/tf00/README.md`
+  - `feasibility/tf00/CANDIDATES.md`
+  - `feasibility/tf00/environment_probe.py`
+  - `feasibility/tf00/runner.py`
+  - `feasibility/tf00/verify_baseline.py`
+  - `feasibility/tf00/tests/test_baseline.py`
+- F1只允许Python标准库。`environment_probe.py`只读取OS/architecture、Python、CPU/RAM/disk上限及可选
+  container/VM/database/workflow/telemetry工具是否存在和版本输出，不启动service、不访问网络、不读取
+  credential value。`CANDIDATES.md`可通过浏览器只读访问官方source/release/license/security入口并记录届时
+  精确版本/Digest待锁项，但F1不下载package/image/source、不选择候选。
+- `runner.py`只实现RunOutcome/CandidateDisposition/HypothesisDisposition的harness-local immutable data model、
+  deterministic seed/fault schedule与归约前置校验；F1不得预造T1-T7结果。`verify_baseline.py`与tests必须覆盖
+  missing/duplicate/extra/invalid result、隐藏excluded/unknown、多数票归约、candidate fail误触发T fail、
+  non-applicable豁免、超资源/非loopback/credential value等fail-closed负向场景。
+- F1完成条件是六路径exact candidate、环境探针与candidate research自包含、标准库tests/current+no-Git
+  verification通过、无secret/残留进程/端口/资源，且独立review=`0/0/0`。F1不形成任何T项disposition。
 
 ### F2 T1 与 T4：事务、Outbox/Inbox 与未知副作用
 

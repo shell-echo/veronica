@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import re
+import stat
 import subprocess
 import sys
 from pathlib import Path
@@ -69,18 +70,31 @@ def checked_file(path: Path) -> bytes:
     return data
 
 
+def checked_relative_file(package: Path, relative: str) -> bytes:
+    path = package
+    parts = Path(relative).parts
+    for index, part in enumerate(parts):
+        path = path / part
+        try:
+            mode = path.lstat().st_mode
+        except OSError as error:
+            fail(f"cannot resolve F1 file {relative}: {error}")
+        if stat.S_ISLNK(mode):
+            fail(f"symlink path component: {relative}")
+        if index < len(parts) - 1 and not stat.S_ISDIR(mode):
+            fail(f"non-directory path component: {relative}")
+        if index == len(parts) - 1 and not stat.S_ISREG(mode):
+            fail(f"non-regular F1 file: {relative}")
+    return checked_file(path)
+
+
 def verify(root: Path, run_tests: bool = True) -> None:
     package = root / "feasibility" / "tf00"
     if package.is_symlink() or not package.is_dir():
         fail("missing regular feasibility/tf00 directory")
-    actual = []
-    for path in package.rglob("*"):
-        if path.is_dir() and not path.is_symlink():
-            continue
-        actual.append(path.relative_to(package).as_posix())
-    if tuple(sorted(actual)) != tuple(sorted(FILES)):
-        fail(f"exact F1 file set mismatch: {sorted(actual)}")
-    contents = {relative: checked_file(package / relative) for relative in FILES}
+    # F1 owns and verifies exactly these six relative files. Independently indexed successor units
+    # own their own subdirectories and verifiers; their bytes are neither enumerated nor consumed.
+    contents = {relative: checked_relative_file(package, relative) for relative in FILES}
     readme = contents["README.md"].decode("utf-8")
     for expected in (BLUEPRINT_REVISION, BLUEPRINT_DIGEST, RECORD_ID, RECORD_DIGEST):
         if readme.count(expected) != 1:

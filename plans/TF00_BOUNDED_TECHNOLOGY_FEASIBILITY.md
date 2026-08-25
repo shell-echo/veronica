@@ -189,6 +189,11 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
   task-local temporary directory重新下载、校验、构建并初始化一次临时cluster；禁止缓存、Homebrew、全局安装、
   container image、registry或其他artifact。全单元继续以当前非特权user、最多6 build jobs、12GiB内存配置
   上界、30GiB aggregate scratch、24个child processes和单一5400秒deadline执行。
+- acquisition/build/cluster-init/server-readiness是F2B2 unit-level setup phase，不属于任一T1/T4 `RunRecord`
+  resource measurement。`POSTGRES_OBSERVATION.json`必须在独立`setup`对象记录exact official URL、一次只读
+  public HTTPS acquisition、size/SHA-256、build/initdb/server配置、setup资源观察与最终cleanup；不得把下载
+  隐藏进`RunRecord`。official response关闭且artifact验证完成后，下载opener必须退出作用域；server readiness
+  闭合后才允许开始六个run，run phase禁止任何public/loopback TCP/UDP访问，只允许既有task-local Unix socket。
 - `initdb`只允许task-local data directory、synthetic owner、UTF-8、no-locale、local trust与host reject；
   `postgres`只允许该data directory、task-local Unix socket directory、`listen_addresses=''`、socket namespace
   port `65432`、`max_connections=8`、`shared_buffers=64MB`和`work_mem=4MB`。禁止TCP/public/loopback listener、
@@ -211,13 +216,20 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
   `t1-postgresql-000..002`与`t4-postgresql-000..002`；schedule必须由F1 `make_fault_schedule`重算且每个run仍
   执行全部mandatory fixtures。pass只能在全部fixture匹配exact row/count/value时形成；fail code仅允许
   `fixture-invariant-violation`，unknown code仅允许`database-execution-incomplete`或
-  `server-protocol-uncertain`，cleanup无法证明则停止且不得写伪造RunRecord。`POSTGRES_OBSERVATION.json`可以保留T1/T4逐次
+  `server-protocol-uncertain`。每个RunRecord resources精确冻结`logical_cpu=6`、`memory_gib=12`、
+  `scratch_gib=30`、`child_processes=24`、`containers=0`、`vms=0`、`run_minutes=90`、
+  `credential_values_read=false`、`public_network_access=false`与`listener_endpoints=[]`；这些是run硬上限/实际
+  网络事实，不覆盖setup download。Unix socket absolute task-local path、namespace port `65432`与no-TCP事实
+  只进入独立fixture observation，不得塞入IP-only `listener_endpoints`或伪造`127.0.0.1:65432`。cleanup无法证明
+  则停止且不得写伪造RunRecord。`POSTGRES_OBSERVATION.json`可以保留T1/T4逐次
   `RunOutcome=pass|fail|unknown`及failure code，但不得发行CandidateDisposition/HypothesisDisposition、选型、
   Gate/Evidence或maturity；F2B3才允许在独立ProjectControl后比较PostgreSQL与Python reference并归约。
 - F2B2 verifier必须精确验证六个新文件、r24/F1 bindings、artifact/schema/command/resource/result schema、三次
   run identity/seed/fault schedule与observation Digest，并以不连接数据库的标准库负向fixture拒绝duplicate/extra/
   missing JSON、伪造pass、错误Digest、非task-local socket、TCP listener、宽auth、任意SQL/command/output、
-  cleanup false和隐藏disposition。完成条件是current/no-Git F1/F2A/F2B1/F2B2/r24、三次T1与三次T4实际运行
+  cleanup false和隐藏disposition；还必须拒绝RunRecord `public_network_access=true`、把setup download隐藏后
+  伪写false、把Unix path写作host、非空IP endpoint或伪造loopback endpoint。完成条件是current/no-Git
+  F1/F2A/F2B1/F2B2/r24、三次T1与三次T4实际运行
   全部自包含记录、`git diff --check`/`git show --check`、无secret/process/socket/temp与独立review=`0/0/0`。
 - artifact/官方安全状态漂移、无法精确构建、server readiness/协议不确定、任一SQL fixture未确定性收敛、三次
   关键观测不一致、resource/cleanup越界或review finding立即停止；保留已证明且清理完成的fail/unknown run，

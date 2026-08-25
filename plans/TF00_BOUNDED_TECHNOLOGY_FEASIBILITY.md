@@ -96,8 +96,9 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
 - F1 exact六路径、23项标准库对抗测试、current/no-Git baseline verifier、r24 current/no-Git strict
   accepted-consumption、secret/文件类型/UTF-8/LF与无残留检查均通过；最终未参与修改者审查=`0/0/0`。
   F1只闭合可复现协议、环境观察、候选研究与归约前置校验，不形成任何T项结果或技术准入。
-- 当前ProjectControl writer恰为本计划、`plans/README.md`与`STATUS.md`。本三路径candidate只记录F1闭合并
-  冻结F2A；在其独立审查=`0/0/0`前，`feasibility/tf00/f2/**`不存在且只读。
+- 初次F2A dispatch的ProjectControl writer恰为本计划、`plans/README.md`与`STATUS.md`；该历史三路径
+  candidate审查通过前，`feasibility/tf00/f2/**`确实不存在且只读。首次F2A随后写入五路径并命中下述停止
+  条件；当前保留的五路径diff在corrected ProjectControl独立审查=`0/0/0`前保持冻结、只读且不得提交。
 - F2A首次五路径写入证明F1 verifier会把合法`f2/`子目录当作extra file而失败；这使计划要求的F1 current-tree
   复验与任何后继单元不相容。该停止条件不改变F1已发行六文件或其历史验证，只要求收缩verifier的未来目录
   占有。F2A corrected writable paths恰为：
@@ -245,6 +246,9 @@ report identity与显式supersession，不修改已发行report或accepted r24�
 - `feasibility/tf00/`是待F0 review后才可创建的research asset root；目录位置不赋予authority。
 - 首次F0 review的Major由两层结果模型闭合：candidate淘汰不等于架构fail，T项pass不能隐藏其他candidate
   结果，T项fail需要预声明候选族/reference共同重现并独立确认；r24适用性漂移只能重启TF00，不能原报告豁免。
+- F2A首次五路径dispatch暴露F1 verifier递归占有future root的ownership偏差；corrected dispatch只新增
+  `feasibility/tf00/verify_baseline.py`，把F1验证收缩到F1自身六文件，同时保持F2A五文件由F2A verifier
+  独立治理。该修正不改变F1内容/结论，不把F2变成F1输入，也不授权F2B下载或执行。
 
 ## 剩余风险
 

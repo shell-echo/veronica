@@ -9,6 +9,7 @@ from typing import Dict, Optional, Tuple
 
 
 IDENTIFIER = re.compile(r"^[a-z0-9][a-z0-9._-]{1,63}$")
+DIGEST = re.compile(r"^sha256:[0-9a-f]{64}$")
 
 
 class ModelError(ValueError):
@@ -38,6 +39,11 @@ class UsageOwner(str, Enum):
     PROVIDER_LATE = "provider_late"
 
 
+class CancelOrigin(str, Enum):
+    USER = "user"
+    PROVIDER = "provider"
+
+
 def _identifier(value: str, label: str) -> None:
     if not isinstance(value, str) or not IDENTIFIER.fullmatch(value):
         raise ModelError(f"{label}: invalid identifier")
@@ -46,6 +52,11 @@ def _identifier(value: str, label: str) -> None:
 def _strict_int(value: int, label: str, minimum: int = 0) -> None:
     if not isinstance(value, int) or isinstance(value, bool) or value < minimum:
         raise ModelError(f"{label}: integer >= {minimum} required")
+
+
+def _digest(value: str, label: str) -> None:
+    if not isinstance(value, str) or not DIGEST.fullmatch(value):
+        raise ModelError(f"{label}: invalid Digest")
 
 
 @dataclass(frozen=True)
@@ -290,6 +301,7 @@ class DeliveryFact:
     sequence: int
     generation: int
     effect_id: str
+    payload_digest: str
     final: bool
 
 
@@ -311,6 +323,7 @@ class StreamDecision:
     cursor: int
     credits: int
     cancel_boundary: Optional[int]
+    cancel_origin: Optional[CancelOrigin]
     predecessor_revision: Optional[int]
 
 
@@ -342,7 +355,9 @@ class StreamingLifecycleModel:
         _strict_int(credits, "credits")
         if stream_id in self._current:
             raise ModelError("stream: initial expected absence violated")
-        return self._append(StreamDecision(stream_id, 1, 1, StreamState.OPEN, 0, credits, None, None))
+        return self._append(
+            StreamDecision(stream_id, 1, 1, StreamState.OPEN, 0, credits, None, None, None)
+        )
 
     def grant_credit(
         self, stream_id: str, expected_revision: int, amount: int
@@ -360,14 +375,21 @@ class StreamingLifecycleModel:
         expected_generation: int,
         sequence: int,
         effect_id: str,
+        payload_digest: str,
         final: bool = False,
     ) -> DeliveryFact:
         current = self._cas_generation(stream_id, expected_revision, expected_generation)
         _strict_int(sequence, "sequence", 1)
         _identifier(effect_id, "effect_id")
+        _digest(payload_digest, "payload_digest")
         existing = self._deliveries.get((stream_id, sequence))
         if sequence <= current.cursor:
-            if existing is not None and existing.effect_id == effect_id and existing.final == final:
+            if (
+                existing is not None
+                and existing.effect_id == effect_id
+                and existing.payload_digest == payload_digest
+                and existing.final == final
+            ):
                 return existing
             raise ModelError("delivery: replay conflicts with retained fact")
         if current.state is not StreamState.OPEN:
@@ -376,7 +398,9 @@ class StreamingLifecycleModel:
             raise ModelError("delivery: backpressure credit exhausted")
         if sequence != current.cursor + 1:
             raise ModelError("delivery: non-successive or conflicting cursor")
-        fact = DeliveryFact(stream_id, sequence, current.generation, effect_id, final)
+        fact = DeliveryFact(
+            stream_id, sequence, current.generation, effect_id, payload_digest, final
+        )
         existing_effect = self._effects.get(effect_id)
         if existing_effect is not None and existing_effect != fact:
             raise ModelError("delivery: duplicate effect identity conflict")
@@ -412,7 +436,23 @@ class StreamingLifecycleModel:
         if current.state not in (StreamState.OPEN, StreamState.DISCONNECTED):
             raise ModelError("stop: stream cannot accept user stop")
         return self._successor(
-            current, state=StreamState.STOP_REQUESTED, cancel_boundary=current.cursor
+            current,
+            state=StreamState.STOP_REQUESTED,
+            cancel_boundary=current.cursor,
+            cancel_origin=CancelOrigin.USER,
+        )
+
+    def provider_cancel(
+        self, stream_id: str, expected_revision: int
+    ) -> StreamDecision:
+        current = self._cas(stream_id, expected_revision)
+        if current.state not in (StreamState.OPEN, StreamState.DISCONNECTED):
+            raise ModelError("cancel: provider cannot initiate from current state")
+        return self._successor(
+            current,
+            state=StreamState.CANCEL_PENDING,
+            cancel_boundary=current.cursor,
+            cancel_origin=CancelOrigin.PROVIDER,
         )
 
     def provider_cancel_sent(
@@ -442,8 +482,8 @@ class StreamingLifecycleModel:
         _identifier(usage_id, "usage_id")
         _strict_int(sequence, "sequence", 1)
         _strict_int(producer_generation, "producer_generation", 1)
-        if producer_generation != current.generation:
-            raise ModelError("usage: stale or unknown producer generation")
+        if producer_generation > current.generation:
+            raise ModelError("usage: unknown future producer generation")
         boundary = current.cancel_boundary
         if boundary is None or sequence <= boundary:
             delivery = self._deliveries.get((stream_id, sequence))
@@ -455,6 +495,8 @@ class StreamingLifecycleModel:
         else:
             if current.state not in (StreamState.CANCEL_PENDING, StreamState.CANCELLED):
                 raise ModelError("usage: late provider ownership is not established")
+            if producer_generation != current.generation:
+                raise ModelError("usage: late provider generation is not current at cancellation")
             owner = UsageOwner.PROVIDER_LATE
         fact = UsageFact(usage_id, stream_id, sequence, producer_generation, owner)
         existing = self._usage.get(usage_id)
@@ -488,6 +530,7 @@ class StreamingLifecycleModel:
             "cursor": current.cursor,
             "credits": current.credits,
             "cancel_boundary": current.cancel_boundary,
+            "cancel_origin": current.cancel_origin,
             "predecessor_revision": current.revision,
         }
         values.update(changes)

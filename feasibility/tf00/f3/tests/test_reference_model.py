@@ -11,6 +11,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from reference_model import (
+    CancelOrigin,
     DurableExecutionModel,
     LifecycleState,
     ModelError,
@@ -18,7 +19,7 @@ from reference_model import (
     StreamingLifecycleModel,
     UsageOwner,
 )
-from verify_preflight import FILES, verify
+from verify_preflight import F1_FILES, FILES, R24_PACKAGE, verify
 
 
 class DurableExecutionTests(unittest.TestCase):
@@ -124,21 +125,22 @@ class StreamingLifecycleTests(unittest.TestCase):
     def setUp(self):
         self.model = StreamingLifecycleModel()
         self.started = self.model.start("stream-a", 1)
+        self.payload = "sha256:" + "a" * 64
 
     def test_backpressure_requires_credit(self):
-        self.model.deliver("stream-a", 1, 1, 1, "effect-a")
+        self.model.deliver("stream-a", 1, 1, 1, "effect-a", self.payload)
         current = self.model.current("stream-a")
         with self.assertRaises(ModelError):
             self.model.deliver(
-                "stream-a", current.revision, 1, 2, "effect-b"
+                "stream-a", current.revision, 1, 2, "effect-b", self.payload
             )
         credited = self.model.grant_credit("stream-a", current.revision, 1)
         self.model.deliver(
-            "stream-a", credited.revision, 1, 2, "effect-b"
+            "stream-a", credited.revision, 1, 2, "effect-b", self.payload
         )
 
     def test_disconnect_resume_requires_exact_cursor_and_new_generation(self):
-        self.model.deliver("stream-a", 1, 1, 1, "effect-a")
+        self.model.deliver("stream-a", 1, 1, 1, "effect-a", self.payload)
         disconnected = self.model.disconnect(
             "stream-a", self.model.current("stream-a").revision
         )
@@ -155,25 +157,47 @@ class StreamingLifecycleTests(unittest.TestCase):
             self.model.grant_credit("stream-a", disconnected.revision, 1)
 
     def test_replayed_delivery_is_idempotent_but_conflict_fails(self):
-        first = self.model.deliver("stream-a", 1, 1, 1, "effect-a")
+        first = self.model.deliver(
+            "stream-a", 1, 1, 1, "effect-a", self.payload
+        )
         current = self.model.current("stream-a")
         replay = self.model.deliver(
-            "stream-a", current.revision, 1, 1, "effect-a"
+            "stream-a", current.revision, 1, 1, "effect-a", self.payload
         )
         self.assertEqual(replay, first)
         with self.assertRaises(ModelError):
             self.model.deliver(
-                "stream-a", current.revision, 1, 1, "effect-conflict"
+                "stream-a",
+                current.revision,
+                1,
+                1,
+                "effect-conflict",
+                self.payload,
+            )
+        with self.assertRaises(ModelError):
+            self.model.deliver(
+                "stream-a",
+                current.revision,
+                1,
+                1,
+                "effect-a",
+                "sha256:" + "b" * 64,
             )
         self.assertEqual(len(self.model.deliveries), 1)
 
     def test_partial_then_final_is_unique_and_terminal(self):
-        self.model.deliver("stream-a", 1, 1, 1, "effect-a")
+        self.model.deliver("stream-a", 1, 1, 1, "effect-a", self.payload)
         credited = self.model.grant_credit(
             "stream-a", self.model.current("stream-a").revision, 1
         )
         final = self.model.deliver(
-            "stream-a", credited.revision, 1, 2, "effect-final", final=True
+            "stream-a",
+            credited.revision,
+            1,
+            2,
+            "effect-final",
+            self.payload,
+            final=True,
         )
         self.assertTrue(final.final)
         self.assertEqual(self.model.current("stream-a").state, StreamState.COMPLETED)
@@ -183,13 +207,14 @@ class StreamingLifecycleTests(unittest.TestCase):
             )
 
     def test_stop_provider_cancel_and_usage_ownership_converge(self):
-        self.model.deliver("stream-a", 1, 1, 1, "effect-a")
+        self.model.deliver("stream-a", 1, 1, 1, "effect-a", self.payload)
         stopped = self.model.user_stop(
             "stream-a", self.model.current("stream-a").revision
         )
         pending = self.model.provider_cancel_sent("stream-a", stopped.revision)
         cancelled = self.model.provider_cancelled("stream-a", pending.revision)
         self.assertEqual(cancelled.state, StreamState.CANCELLED)
+        self.assertEqual(cancelled.cancel_origin, CancelOrigin.USER)
         usage = self.model.record_usage("stream-a", "usage-a", 1, 1)
         self.assertEqual(usage.owner, UsageOwner.BEFORE_CANCEL)
         self.assertEqual(self.model.record_usage("stream-a", "usage-a", 1, 1), usage)
@@ -201,7 +226,7 @@ class StreamingLifecycleTests(unittest.TestCase):
             self.model.record_usage("stream-a", "usage-missing", 3, 2)
 
     def test_usage_identity_conflict_and_stale_generation_fail(self):
-        self.model.deliver("stream-a", 1, 1, 1, "effect-a")
+        self.model.deliver("stream-a", 1, 1, 1, "effect-a", self.payload)
         self.model.record_usage("stream-a", "usage-a", 1, 1)
         with self.assertRaises(ModelError):
             self.model.record_usage("stream-a", "usage-a", 2, 1)
@@ -213,13 +238,29 @@ class StreamingLifecycleTests(unittest.TestCase):
         )
         with self.assertRaises(ModelError):
             self.model.deliver(
-                "stream-a", resumed.revision, 1, 2, "effect-b"
+                "stream-a", resumed.revision, 1, 2, "effect-b", self.payload
             )
+        historical = self.model.record_usage(
+            "stream-a", "usage-after-resume-valid", 1, 1
+        )
+        self.assertEqual(historical.owner, UsageOwner.BEFORE_CANCEL)
         with self.assertRaises(ModelError):
             self.model.record_usage("stream-a", "usage-after-resume", 1, 2)
 
+    def test_provider_originated_cancel_is_distinct_and_converges(self):
+        pending = self.model.provider_cancel("stream-a", 1)
+        self.assertEqual(pending.state, StreamState.CANCEL_PENDING)
+        self.assertEqual(pending.cancel_origin, CancelOrigin.PROVIDER)
+        cancelled = self.model.provider_cancelled("stream-a", pending.revision)
+        self.assertEqual(cancelled.state, StreamState.CANCELLED)
+        self.assertEqual(cancelled.cancel_origin, CancelOrigin.PROVIDER)
+        with self.assertRaises(ModelError):
+            self.model.user_stop("stream-a", cancelled.revision)
+
     def test_stream_decisions_and_facts_are_immutable(self):
-        fact = self.model.deliver("stream-a", 1, 1, 1, "effect-a")
+        fact = self.model.deliver(
+            "stream-a", 1, 1, 1, "effect-a", self.payload
+        )
         with self.assertRaises(FrozenInstanceError):
             fact.sequence = 2
         with self.assertRaises(FrozenInstanceError):
@@ -237,11 +278,19 @@ class PreflightVerifierTests(unittest.TestCase):
         self.temporary = tempfile.TemporaryDirectory()
         self.root = Path(self.temporary.name)
         self.package = self.root / "feasibility/tf00/f3"
-        source = Path(__file__).resolve().parents[1]
+        repository = Path(__file__).resolve().parents[4]
+        source = repository / "feasibility/tf00/f3"
         for relative in FILES:
             destination = self.package / relative
             destination.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(source / relative, destination)
+        f1_source = repository / "feasibility/tf00"
+        f1_destination = self.root / "feasibility/tf00"
+        for relative in F1_FILES:
+            destination = f1_destination / relative
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(f1_source / relative, destination)
+        shutil.copytree(repository / R24_PACKAGE, self.root / R24_PACKAGE)
 
     def tearDown(self):
         if self.temporary is not None:
@@ -294,9 +343,10 @@ class PreflightVerifierTests(unittest.TestCase):
         ):
             with self.subTest(field=field):
                 self.reset_export()
-                self.rewrite_lock(
-                    lambda document, field=field, value=value: document["artifacts"][0].__setitem__(field, value)
-                )
+                def mutate(document, field=field, value=value):
+                    document["artifacts"][0][field] = value
+
+                self.rewrite_lock(mutate)
                 self.assert_rejected()
 
     def test_embedded_server_drift_fails_closed(self):
@@ -320,6 +370,36 @@ class PreflightVerifierTests(unittest.TestCase):
         path = self.package / "reference_model.py"
         path.write_text(
             path.read_text(encoding="utf-8") + "# RunOutcome\n",
+            encoding="utf-8",
+        )
+        self.assert_rejected()
+
+    def test_missing_and_drifted_f1_input_fail_closed(self):
+        runner = self.root / "feasibility/tf00/runner.py"
+        runner.unlink()
+        self.assert_rejected()
+        self.reset_export()
+        runner = self.root / "feasibility/tf00/runner.py"
+        runner.write_text(
+            runner.read_text(encoding="utf-8").replace(
+                '"T2": ("temporal-server", "python-state-machine-reference"),',
+                '"T2": ("python-state-machine-reference",),',
+                1,
+            ),
+            encoding="utf-8",
+        )
+        self.assert_rejected()
+
+    def test_missing_and_drifted_r24_acceptance_fail_closed(self):
+        record = self.root / R24_PACKAGE / "ACCEPTANCE_RECORD"
+        record.unlink()
+        self.assert_rejected()
+        self.reset_export()
+        record = self.root / R24_PACKAGE / "ACCEPTANCE_RECORD"
+        record.write_text(
+            record.read_text(encoding="utf-8").replace(
+                "veronica-repository-owner", "unexpected-authority", 1
+            ),
             encoding="utf-8",
         )
         self.assert_rejected()

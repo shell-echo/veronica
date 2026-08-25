@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.util
 import json
 import re
 import stat
@@ -20,9 +21,19 @@ FILES = (
     "verify_preflight.py",
     "tests/test_reference_model.py",
 )
+F1_FILES = (
+    "README.md",
+    "CANDIDATES.md",
+    "environment_probe.py",
+    "runner.py",
+    "verify_baseline.py",
+    "tests/test_baseline.py",
+)
+R24_PACKAGE = "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0024"
 BOUND_VALUES = (
     "veronica-blueprint-kernel-v1-revision-0024",
     "sha256:b42b15fbba5f3e8a8e61406b98ebe845b055bd46ad692d480d6093c9ac4e7607",
+    "veronica-repository-owner",
     "acc91327-c65a-45dd-a99b-c8e9f7ce74d0",
     "sha256:c54b6270919c9a066090a1d55e402890234fb3a6a6c08fe2b34a6b40f9f95332",
 )
@@ -96,6 +107,109 @@ def checked_relative_file(package: Path, relative: str) -> bytes:
     return checked_file(path)
 
 
+def load_module(path: Path, name: str):
+    if path.is_symlink() or not path.is_file():
+        fail(f"required verifier input is not a regular file: {path}")
+    spec = importlib.util.spec_from_file_location(name, path)
+    if spec is None or spec.loader is None:
+        fail(f"cannot load required verifier input: {path}")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    try:
+        spec.loader.exec_module(module)
+    except (OSError, ImportError, SyntaxError) as error:
+        fail(f"cannot execute required verifier input {path}: {error}")
+    finally:
+        sys.modules.pop(name, None)
+    return module
+
+
+def verify_f1_inputs(root: Path) -> None:
+    package = exact_directory_at(root, ("feasibility", "tf00"), "F1 package")
+    contents = {relative: checked_relative_file(package, relative) for relative in F1_FILES}
+    expected_families = (
+        "temporal-server",
+        "python-state-machine-reference",
+    )
+    expected_pass_rule = ("any", ("temporal-server",))
+    candidates = contents["CANDIDATES.md"].decode("utf-8")
+    for hypothesis in ("T2", "T3"):
+        row = f"| {hypothesis} | `temporal-server`, `python-state-machine-reference` |"
+        if candidates.count(row) != 1:
+            fail(f"F1 candidate family row drift: {hypothesis}")
+    runner = load_module(package / "runner.py", "_tf00_f3_runner_input")
+    baseline = load_module(package / "verify_baseline.py", "_tf00_f3_baseline_input")
+    for source, label in ((runner, "runner"), (baseline, "baseline verifier")):
+        for hypothesis in ("T2", "T3"):
+            if source.FROZEN_REQUIRED_FAMILIES.get(hypothesis) != expected_families:
+                fail(f"F1 {label} family mapping drift: {hypothesis}")
+            if source.FROZEN_PASS_RULES.get(hypothesis) != expected_pass_rule:
+                fail(f"F1 {label} pass rule drift: {hypothesis}")
+    if (
+        baseline.BLUEPRINT_REVISION,
+        baseline.BLUEPRINT_DIGEST,
+        baseline.RECORD_ID,
+        baseline.RECORD_DIGEST,
+    ) != (BOUND_VALUES[0], BOUND_VALUES[1], BOUND_VALUES[3], BOUND_VALUES[4]):
+        fail("F1 accepted input tuple drift")
+
+
+def exact_directory_at(root: Path, parts: tuple[str, ...], label: str) -> Path:
+    path = root
+    try:
+        mode = path.lstat().st_mode
+    except OSError as error:
+        fail(f"cannot inspect {label} root: {error}")
+    if stat.S_ISLNK(mode) or not stat.S_ISDIR(mode):
+        fail(f"{label} root is not a regular directory")
+    for part in parts:
+        path = path / part
+        try:
+            mode = path.lstat().st_mode
+        except OSError as error:
+            fail(f"cannot resolve {label}: {error}")
+        if stat.S_ISLNK(mode) or not stat.S_ISDIR(mode):
+            fail(f"{label} path component is not a regular directory")
+    return path
+
+
+def verify_r24_input(root: Path) -> None:
+    package = exact_directory_at(root, tuple(Path(R24_PACKAGE).parts), "r24 package")
+    verifier = load_module(package / "verify_revision.py", "_tf00_f3_r24_input")
+    arguments = argparse.Namespace(
+        root=str(root),
+        expected_revision_id=BOUND_VALUES[0],
+        expected_blueprint_digest=BOUND_VALUES[1],
+        require_accepted=True,
+        trusted_authority_id=BOUND_VALUES[2],
+        trusted_record_id=BOUND_VALUES[3],
+        trusted_record_digest=BOUND_VALUES[4],
+        self_test=False,
+    )
+    try:
+        metadata, adrs, digest = verifier.verify_candidate(arguments)
+        record = verifier.checked_bytes(
+            verifier.exact_path(
+                root.resolve(strict=True),
+                f"{verifier.CANONICAL_PACKAGE_PATH}/ACCEPTANCE_RECORD",
+                "AcceptanceRecord",
+                False,
+            ),
+            "AcceptanceRecord",
+        )
+        authority, record_id, record_digest = verifier.parse_record(
+            record, metadata.revision_id, digest, adrs
+        )
+    except (verifier.VerificationError, OSError) as error:
+        fail(f"r24 strict accepted-consumption failed: {error}")
+    if (authority, record_id, record_digest) != (
+        BOUND_VALUES[2],
+        BOUND_VALUES[3],
+        BOUND_VALUES[4],
+    ):
+        fail("r24 trusted tuple mismatch")
+
+
 def verify_lock(data: bytes) -> None:
     if hashlib.sha256(data).hexdigest() != LOCK_SHA256:
         fail("artifact lock byte Digest mismatch")
@@ -119,9 +233,22 @@ def verify_lock(data: bytes) -> None:
     }:
         fail("embedded server binding mismatch")
     artifacts = document["artifacts"]
-    if not isinstance(artifacts, list) or tuple(item.get("id") for item in artifacts) != EXPECTED_IDS:
+    if not isinstance(artifacts, list) or tuple(
+        item.get("id") for item in artifacts
+    ) != EXPECTED_IDS:
         fail("artifact identities are missing, extra, duplicate or reordered")
-    required = {"family", "filename", "id", "license", "role", "sha256", "size", "source", "url", "version"}
+    required = {
+        "family",
+        "filename",
+        "id",
+        "license",
+        "role",
+        "sha256",
+        "size",
+        "source",
+        "url",
+        "version",
+    }
     urls = set()
     filenames = set()
     for item in artifacts:
@@ -142,6 +269,8 @@ def verify_lock(data: bytes) -> None:
 
 
 def verify(root: Path, run_tests: bool = True) -> None:
+    verify_f1_inputs(root)
+    verify_r24_input(root)
     package = exact_directory(root)
     actual_files = set()
     actual_directories = set()

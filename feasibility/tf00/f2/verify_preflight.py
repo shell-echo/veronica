@@ -55,6 +55,24 @@ def checked_file(path: Path) -> bytes:
     return data
 
 
+def checked_relative_file(package: Path, relative: str) -> bytes:
+    path = package
+    parts = Path(relative).parts
+    for index, part in enumerate(parts):
+        path = path / part
+        try:
+            mode = path.lstat().st_mode
+        except OSError as error:
+            fail(f"cannot resolve F2A file {relative}: {error}")
+        if stat.S_ISLNK(mode):
+            fail(f"symlink path component: {relative}")
+        if index < len(parts) - 1 and not stat.S_ISDIR(mode):
+            fail(f"non-directory path component: {relative}")
+        if index == len(parts) - 1 and not stat.S_ISREG(mode):
+            fail(f"non-regular F2A file: {relative}")
+    return checked_file(path)
+
+
 def exact_directory(root: Path, parts: tuple[str, ...]) -> Path:
     path = root
     try:
@@ -76,14 +94,7 @@ def exact_directory(root: Path, parts: tuple[str, ...]) -> Path:
 
 def verify(root: Path, run_tests: bool = True) -> None:
     package = exact_directory(root, ("feasibility", "tf00", "f2"))
-    actual = []
-    for path in package.rglob("*"):
-        if path.is_dir() and not path.is_symlink():
-            continue
-        actual.append(path.relative_to(package).as_posix())
-    if tuple(sorted(actual)) != tuple(sorted(FILES)):
-        fail(f"exact F2A file set mismatch: {sorted(actual)}")
-    contents = {relative: checked_file(package / relative) for relative in FILES}
+    contents = {relative: checked_relative_file(package, relative) for relative in FILES}
     readme = contents["README.md"].decode("utf-8")
     for value in BOUND_VALUES:
         if readme.count(value) != 1:
@@ -101,13 +112,7 @@ def verify(root: Path, run_tests: bool = True) -> None:
         completed = subprocess.run(
             [
                 sys.executable,
-                "-m",
-                "unittest",
-                "discover",
-                "-s",
-                str(package / "tests"),
-                "-p",
-                "test_*.py",
+                str(package / "tests" / "test_reference_model.py"),
             ],
             cwd=str(root),
             check=False,

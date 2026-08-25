@@ -54,7 +54,7 @@ Application、Module、Gate/Evidence 和 Application implementation 均未开始
 | BP03R3 | `accepted` | r22 lifecycle 已闭合，现为 immutable historical accepted predecessor。 |
 | BP04 | `accepted` | r23 保持 immutable unaccepted；r24 B1/corrected D0/D3 reviews、D1-D2、current/no-Git strict accepted-consumption、完整负向矩阵与 D4 closeout 已闭合；r24 为 current selected accepted input。 |
 | TF00 | `in_progress` | F2完成且T1/T4均为`pass`；F3A已闭合。F3B1五路径、34项测试、受限runtime/version inspection、current/no-Git全链与最终累计独立`0/0/0`已闭合；未启动service/workflow或形成disposition/report。下一步F3B2需新ProjectControl，当前未派发。 |
-| BP05 | `planned` | BP04 accepted dependency 已满足；继续等待 TF00 accepted report，当前无 writer。 |
+| BP05 | `planned` | BP04 accepted dependency 已满足；继续等待 TF00 accepted report；随后先完成 runtime-composition completeness disposition，当前无 writer。 |
 
 ## 当前 accepted upstream input
 

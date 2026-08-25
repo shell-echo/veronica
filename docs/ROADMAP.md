@@ -4,14 +4,9 @@
 
 本文件只描述阶段顺序、阶段边界和候选交付方向，不是可直接派发的实施计划，也不定义平台 Gate 状态机。可执行切片只以 [计划索引](../plans/README.md) 为准，当前进度和开放风险以 [项目状态](../STATUS.md) 为准。
 
-BP00-BP04均已完成各自适用的Blueprint acceptance lifecycle。当前selected accepted BlueprintRevision是
-`veronica-blueprint-kernel-v1-revision-0024`，Blueprint Digest为
-`sha256:b42b15fbba5f3e8a8e61406b98ebe845b055bd46ad692d480d6093c9ac4e7607`，record identity为
-`acc91327-c65a-45dd-a99b-c8e9f7ce74d0`，record Digest为
-`sha256:c54b6270919c9a066090a1d55e402890234fb3a6a6c08fe2b34a6b40f9f95332`。r22及更早accepted revisions保持
-immutable historical accepted history；r23及其他未接受Candidates保持immutable unaccepted history。TF00已
-单独索引，当前只执行F0 readiness；Contract、Application、Gate/Evidence和后继平台成熟度均未开始。下述
-后继阶段必须等待各自上游正式闭合，不能把路线图目标、Repository review或feasibility结果当作已实现事实。
+本路线图不复制 selected revision、Digest、AcceptanceRecord、当前 TF00 单元或切片状态；这些动态事实由
+`STATUS.md` 与 `plans/README.md` 自包含维护。下述后继阶段必须等待各自上游正式闭合，不能把路线图目标、
+Repository review 或 feasibility 结果当作已实现事实。
 
 ## Blueprint Candidate 阶段
 
@@ -23,9 +18,9 @@ BP00 -> BP01 -> BP02 -> BP03 -> BP04
   -> BP05
 ```
 
-TF00已在BP04 accepted后按独立计划索引；当前只有F0 readiness可派发，Harness、实验与report尚未开始。
-TF00向BP05提交非权威feasibility report；它可以否决候选，但不能拥有Blueprint/Contract事实、形成
-Application、平台Gate/Evidence、选型锁或成熟度。
+TF00在BP04 accepted后按独立计划执行，并向BP05提交非权威feasibility report；其当前单元与结果只从
+`STATUS.md` 和 `plans/TF00_BOUNDED_TECHNOLOGY_FEASIBILITY.md`读取。它可以否决候选，但不能拥有
+Blueprint/Contract事实、形成Application、平台Gate/Evidence、选型锁或成熟度。
 
 | 切片 | 候选交付责任 | 明确不在该切片完成 |
 |---|---|---|

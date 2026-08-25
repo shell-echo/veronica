@@ -1,6 +1,6 @@
 # Veronica 项目级术语
 
-本文只固定项目级规范命名、最低防冲突边界和文档导航，不替代 Blueprint 或 Contract。BP00、BP00R1、BP00R2、BP00R3、BP00R4、BP01 与 BP02 均已通过各自的 AcceptanceRecord 与 package-external trusted tuple 被接受。当前 selected accepted BlueprintRevision 是 `veronica-blueprint-kernel-v1-revision-0014`，record identity/trusted record ID 为 `ded13f5f-f822-476b-beef-1279d51cb76a`，record Digest 为 `sha256:d9e51865c38a60115ca296639f1c6127983cbe410a0c7c1784f8e86c023df0ee`。r5、r6、r8、r9、r10 与 r13 保持 immutable unaccepted history；r12、r11、r7 与更早 accepted revisions 是 immutable historical accepted revisions，不是 r14 input。BP02 已接受 Capability Port/Profile identity、compatible evolution 与 classification/non-grant boundary 的 initial slice；BP03-BP05 仍为 `planned`。Contract、Application、TF00、Gate/Evidence 和后继平台成熟度均未开始。后继 Contract 不得直接从本文补齐字段、状态机、CAS、并发、Gate 或兼容语义。
+本文只固定项目级规范命名、最低防冲突边界和文档导航，不替代 Blueprint 或 Contract。当前已证明状态、selected accepted BlueprintRevision、开放风险和可派发计划只以根 [STATUS.md](../STATUS.md) 与 [plans/README.md](../plans/README.md) 为准；本文不复制易漂移的 revision、Digest、AcceptanceRecord 或阶段状态。后继 Contract 不得直接从本文补齐字段、状态机、CAS、并发、Gate 或兼容语义。
 
 正式架构含义以 accepted BlueprintRevision 与适用 ADR Decision Revision 为准，机器编码以其授权的 ContractRevision 为准。项目术语变化必须由精确上游 owner 形成新 Revision，并同步本文的导航性摘要。
 
@@ -41,7 +41,7 @@
 | `Telemetry` | Trace、Metric、Log、health 等非权威观测层的统称。 |
 | `WitnessScenarioRevision` | 锁定见证场景的不可变输入身份；一次运行或 Repository review 不能替代平台 Gate/Evidence。 |
 
-`WorkflowRun`、Conversation/Workspace/Context/Memory、Recovery、Capability Port/Profile、Provider/Module/Skill、Model、Artifact lifecycle、policy/approval/credential、usage/budget/capacity、Gate/Evidence 等详细候选概念分别由 BP01-BP05 处理。除 accepted BP00 BlueprintRevision 已明确 retain 的最低边界外，它们在对应上游被 accepted 前不能由本文提升为稳定 Kernel 事实。
+`WorkflowRun`、Conversation/Workspace/Context/Memory、Recovery、Capability Port/Profile、Provider/Module/Skill、Model、Artifact lifecycle、policy/approval/credential、usage/budget/capacity、Gate/Evidence 等详细概念由对应 Blueprint owner 与后继 Contract 分别治理。本文不能把 selected accepted Blueprint 已 demote、defer、remove 或保持 governed open 的概念提升为稳定 Kernel 事实，也不能替代后继 revision 关闭仍明确 deferred 的语义。
 
 `Provider` 只可作为未来精确 ProviderDefinition、Binding、Instance 或 ExternalProviderService 等概念的自然语言统称，不是独立事实所有者。`ControlPlane`、Worker、AgentRuntime、Sandbox、Adapter 和 Gateway 是可被 Application 拆分或合并的角色；角色不因执行或保存数据而获得领域权威。
 
@@ -72,7 +72,7 @@ RuntimeSession、WorkflowHistory、ProviderCheckpointHandle、ProviderCursor、P
 
 ## Revision、稳定性与成熟度
 
-`BlueprintRevision identity + canonical Digest` 与 `ADR Decision Revision identity + canonical Digest` 是独立的 VCS-neutral 内容身份。Git commit、branch、tag、路径和 working tree 只可作为可选 Repository provenance/location，不能成为内容 identity、canonical Digest、必填验证输入或 applicability 输入。accepted BP00 BlueprintRevision 的成员、canonicalization、自引用规避和无 Git Fixture 见 [Blueprint 入口](../spec/blueprint/README.md) 与 ADR-BP00-003。
+`BlueprintRevision identity + canonical Digest` 与 `ADR Decision Revision identity + canonical Digest` 是独立的 VCS-neutral 内容身份。Git commit、branch、tag、路径和 working tree 只可作为可选 Repository provenance/location，不能成为内容 identity、canonical Digest、必填验证输入或 applicability 输入。selected accepted BlueprintRevision 必须先从 [STATUS.md](../STATUS.md) 的精确 identity、Digest 与 trusted record tuple 选择，再读取该独立 package 自己的 README、canonical members、verifier 与适用 accepted BP00 revision protocol；不得从仓库根目录、历史 package 或 `current`/`latest` 猜测。
 
 Contract Stability 使用六个候选 Tier：`application_facing_stable`、`public_extension_stable`、`internal_governed`、`persistent_internal`、`experimental`、`adapter_private`。它们是兼容/迁移承诺类别，不是成熟度顺序；精确 consumer、owner、versioning、promotion/demotion/removal 规则见 ADR-BP00-002。
 

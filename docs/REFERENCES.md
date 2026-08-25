@@ -1,6 +1,6 @@
 # 技术基础与参考项目
 
-> 最后核对：2026-08-14
+> 最后核对：2026-08-25
 
 本清单用于快速访问候选技术基础、设计参考项目和互操作规范。列入清单不代表已经选型、通过依赖准入、承诺兼容或获得生产成熟度证明。实际引入前必须锁定版本，并完成许可证、来源、安全、升级和 Conformance 审查。
 
@@ -48,7 +48,7 @@
 |---|---|
 | [OpenAI Codex](https://github.com/openai/codex) | Turn 与 Step Context、Context 管理、Tool Router、Agent Graph 与执行体验 |
 | [OpenCode](https://github.com/anomalyco/opencode) | Coding Agent 的 Build/Plan 权限模式、Subagent、终端与桌面交互、多模型产品形态 |
-| [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) | Plugin-first Agent Harness、可组合扩展边界与 CLI/Web 产品体验；当前为 developer preview，破坏性变更风险仅作调研输入 |
+| [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) | Cordis service/context、typed event、scoped reversible effect、Profile/bundle composition、Capability seam 与 CLI/Web 产品体验；只作非权威调研输入 |
 | [Pi](https://github.com/earendil-works/pi) | 自扩展 Coding Agent Harness、Agent Runtime、Tool Calling、状态管理、多模型 Provider API 与终端交互；不将其进程权限视为平台安全边界 |
 | [DeerFlow](https://github.com/bytedance/deer-flow) | 通用 Agent、Research 与 Coding、Sub-agent、Skill、Sandbox 与 Workbench |
 | [Dify](https://github.com/langgenius/dify) | Workflow、Plugin Catalog、RAG、契约生成、SSE 与产品化体验 |
@@ -59,6 +59,65 @@
 | [OpenManus](https://github.com/FoundationAgents/OpenManus) | 简洁 Plan、Tool、Browser Flow |
 | [AgenticSeek](https://github.com/Fosowl/agenticSeek) | 本地模型、Browser 与 Coding Agent、离线体验 |
 | [AutoGPT](https://github.com/Significant-Gravitas/AutoGPT) | Block 与 Workflow Builder、Preset 与 Marketplace UX |
+
+### DeepSeek Harness 与 Cordis 设计评估
+
+本节只记录从 DeepSeek Harness 当前公开
+[Architecture](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/architecture.md)、
+[Cordis Primer](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/cordis-primer.md)、
+[Scope subsystem](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/subsystems/scope.md) 与
+[Capability seams](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/capability-seams.md)
+观察到的设计问题。它不是 Veronica Blueprint input、技术选型、依赖准入、兼容承诺或成熟度依据；后续若要改变
+Veronica 架构，必须由新的 indexed Blueprint successor 独立比较候选方案、自定义方案和 accepted upstream
+constraints。
+
+| Cordis 机制 | 对 Veronica 的候选启发 | 必须保持的 Veronica 边界 |
+|---|---|---|
+| stable context service key 与显式 `inject` dependency | 在未来 Runtime Composition 层以 exact Capability Port/Profile 和 Provider Binding 组合可替换实现，并对缺失依赖 fail closed | service presence、load order 或成功注入不产生 scope、eligibility、authorization、trust 或 maturity |
+| typed event 与 `emit`/`waterfall`/`parallel`/`serial` dispatch mode | 未来 Contract 可显式约束 observer、interceptor、ordered decision contribution 的顺序、等待、短路、错误和取消语义 | live hook 不得成为 authoritative fact writer；不得通过 waterfall listener 扩大或替代当前 final authorization |
+| reversible effect 与 disposer | 注册 Tool、Prompt section、Adapter、Provider、listener 或 background work 时形成可撤销 effect，并由所属运行 Scope 统一回收 | unload 必须幂等、可等待并达到 quiescent；删除 registry entry 不能证明外部副作用、Lease、Credential 或资源已收敛 |
+| per-agent scoped registration | 研究 global registration 与 exact AgentRun/ExecutionContext overlay 的确定性可见性、shadowing 和 exact undo | 进程内 opaque ScopeKey 只能是 Adapter 私有身份；持久事实继续使用 canonical Veronica identity、lineage、revision 和 scope reference |
+| Profile/bundle ordered composition 与 effective-config inspection | 未来可提供脱敏、确定性的 Effective Runtime Composition projection，说明 exact revision、来源层、替换原因和最终 Binding | mutable local patch 不得静默改变 accepted authority、Credential、policy 或授权；override 必须有 provenance、允许字段、冲突检测和 fail-closed 规则 |
+| Service Definition + Provider + Consumer capability seam | 可作为 Capability 完整性检查：稳定定义、可替换 Provider、受治理 Consumer 缺一不可 | 三者齐备不等于已安装、已激活、可解析、可派发、已授权、已准入或已达成熟度 |
+| shared execution world | 研究把 filesystem、subprocess、shell、PTY、LSP、Workspace 与 Sandbox 绑定到同一 exact execution world/generation | 组合仍须消费 current authorization、data handling、Lease 与 fencing；禁止远程 filesystem 与未受同一边界约束的本地 process 撕裂 |
+| model-visible state reconstructable from durable session log | 强化模型实际消费内容必须可追溯到 exact、immutable、provenance-bound Context source cut | 不要求无条件持久化原始敏感内容；原文、受保护引用、Digest 或脱敏投影由分类、访问、保留、删除与 export policy 决定 |
+
+#### 当前 Veronica 处置
+
+以下处置只解释 current selected accepted r24 已有边界和当前 Repository 计划，不把 Cordis 文档变成 r24
+input，也不修改任何 accepted bytes。精确语义仍只来自 r24 的
+[Agent execution/context](../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0024/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md)、
+[Capability/Provider](../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0024/03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md)
+与 [Control-plane reliability](../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0024/08_CONTROL_PLANE_RELIABILITY_AND_OPERABILITY.md)。
+
+| 关注项 | r24 当前处置 | 当前资产与后继动作 |
+|---|---|---|
+| service key 与 dependency activation | Capability Port/Profile、scope、checkpoint 和 Provider Binding 已覆盖稳定语义边界；具体 DI container、service key 与 boot ordering 没有成为平台事实 | 当前没有 Application Runtime 可改；后继 Application 可比较成熟 composition/DI 方案并保持 Adapter 私有，无需仅为该机制修订 r24 |
+| durable event 与 live hook | authoritative fact 与 immutable `PlatformEvent` projection 已严格分离；live interceptor 的 dispatch mode 尚未成为 Blueprint/Contract | 当前 TF00 不实现 Agent hook；后继 Contract/Application 只有在 hook 影响受治理操作时才需固定 ordering、short-circuit、error 和 cancellation，且不得改变唯一 fact writer |
+| reversible effect 与 quiescent disposal | BP04 已覆盖 Worker、Runtime、Sandbox、Provider session 和外部资源的 activation/drain/revoke/release/cleanup/destroy/recovery；进程内 Tool/listener/Prompt registration 没有独立规范生命周期 | 当前生产实现不存在，无代码迁移；BP05 先判定该问题是实现私有、post-freeze Module lifecycle，还是 accepted Kernel obligation 的真实缺口，最后一种必须返回 BP02/BP04 successor |
+| per-agent scoped registry overlay | `CapabilityScopeRef`、AgentRun/ExecutionContext lineage 与 non-grant boundary 已覆盖 canonical scope；global-plus-overlay、shadowing 与 opaque `ScopeKey` 是未选实现机制 | 不新增第二套持久 Scope identity；Application 可以采用 scoped registry，但必须从 canonical refs 投影并对 stale/cross-lineage input fail closed |
+| effective composition projection | exact Profile/Binding/configuration references、配置轮换和 operability 已有边界；面向运维的 effective composition view 尚未定义 | 后继 Application/operability 设计可增加脱敏 projection；若它参与 authorization、admission 或 recovery，则必须先由适用 Blueprint owner 明确 writer/currentness，而不是从本地 patch 推断 |
+| Definition + Provider + Consumer seam | Port/Profile、Provider definition/external-service/binding 已部分覆盖；完整 Tool、Model、offering/routing、Provider instance/activation 与 formal Module governance 明确 deferred | 不因 Cordis 补写 r24；只有进入 accepted target 或 Kernel obligation 的 surface 才在独立 successor/Contract 中补齐 Consumer、activation 与 qualification |
+| coherent execution world | Workspace source cut、Sandbox/resource lifecycle、filesystem/network/Credential scope、generation/Lease/fencing 与 T6 veto property 已覆盖所需安全性质；未规定名为 `ExecutionWorld` 的 canonical object | TF00 按既有 T6 验证性质，不选择 Cordis 抽象；只有候选实现无法在不提升私有对象的情况下满足 T6，才由 TF00 fail 路由到精确上游 owner |
+| model-visible reconstruction | BP01 已要求 exact immutable Context source cut、provenance、representation 与每次 side-effect dispatch 重验；BP03R2 已约束分类、访问、保留、删除和 export | 不采用“原始模型输入全部永久写 Session Log”；未来 Contract 编码 provenance-bound context admission/reconstruction，并按数据治理选择原文、保护引用、Digest 或脱敏投影 |
+
+当前仓库没有 Contract、Application、Module 或生产 Runtime 实现；`feasibility/tf00/**` 只是受限、非权威的
+技术可行性 Harness。因此本次评估不要求修改现有 Python/PostgreSQL/Temporal feasibility 代码，也不把 Cordis
+加入依赖。当前唯一计划调整是在 BP05 readiness 增加 runtime-composition completeness disposition；TF00
+F3B2-F7 的既有候选验证顺序保持不变。
+
+Cordis 的“所有组件均可作为 peer plugin、没有 privileged core”不直接适用于 Veronica。Agent Loop、Model
+Adapter、Tool、Sandbox backend、UI 与 telemetry 可以作为可替换实现；canonical identity、authoritative fact、
+final authorization、admission、Lease/fencing、data handling、audit 和 failure convergence 必须继续由 accepted
+Blueprint 分配的稳定 authority owner 决定，不能降为普通插件间的注册顺序或短路结果。
+
+后继 Blueprint/readiness 若消费本评估，至少应分别回答以下问题，不能以“采用 Cordis”合并跳过：
+
+1. Runtime Composition 是否需要独立于 authoritative control plane 的规范边界，哪些对象只允许为 Adapter 私有。
+2. Scoped registration 的 identity、visibility、lifetime ownership、quiescent disposal、error/cancellation 和 crash recovery 如何闭合。
+3. Authoritative fact、immutable append-only projection、durable context-admission record 与 ephemeral runtime hook 如何分类，谁是唯一 writer。
+4. Effective composition 如何绑定 exact Profile/Port/Provider/Binding revision、来源和 override provenance，同时排除 secret 泄露和本地漂移。
+5. Execution world 如何让 Workspace、Sandbox、filesystem 与 process capability 共享同一 scope、generation、Lease 和 fencing boundary。
 
 ## 专项能力与工程体验
 

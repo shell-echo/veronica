@@ -2,9 +2,10 @@
 
 ## 状态
 
-`planned`。BP01-BP04已依次`accepted`，current selected accepted input为r24；TF00现已单独索引且仅执行F0
-readiness，尚无Harness、实验或non-authoritative feasibility report。BP05继续等待TF00完成适用T1-T7、
-输入/报告完整性与必要独立审查；TF00任何fail/unknown或输入漂移未闭合时，BP05不得开始且无writer。
+`planned`。BP01-BP04已依次`accepted`，current selected accepted input为r24。TF00 F2已完成且T1/T4均为
+`pass`；F3A与F3B1已闭合，F3B1没有启动service/workflow、运行T2/T3或形成disposition/report，下一步F3B2
+仍需新的ProjectControl。BP05继续等待TF00完成适用T1-T7、输入/报告完整性与必要独立审查；TF00任何
+fail/unknown或输入漂移未闭合时，BP05不得开始且无writer。
 
 ## 目标
 
@@ -47,6 +48,13 @@ readiness，尚无Harness、实验或non-authoritative feasibility report。BP05
 - 缺失适用 TF00 结果、关键假设未验证，或报告已否决上游但精确 owner 尚未形成并重新验证修订时，BP05 停止，不得 accepted 或进入 CT00。TF00 不是 KernelFreezeGate、Witness layer 或场景 Evaluation。
 - 非 BP02 accepted target 的 future capability 不阻塞 Kernel Freeze；它只能由 future TF00 提供 non-authoritative feasibility input，或在 post-freeze Module/Evaluation 中另行验收。任何路径都不得把 TF00 提升为 Gate、Witness、平台 Evidence、兼容承诺、正式支持或成熟度结论。
 
+### Runtime composition 完整性处置
+
+- BP05 readiness 只从 accepted BP00-BP04 obligations 审计 runtime service composition、dependency activation、durable event/live hook 分界、scoped registration/lifetime ownership、effective configuration projection、Capability Definition/Provider/Consumer 完整性与 Workspace/Sandbox/filesystem/process coherence；外部参考项目和 `docs/REFERENCES.md` 不是 authority input。
+- 每项关注必须唯一归类为 `accepted_covered`、`implementation_private`、`post_freeze_deferred` 或 `upstream_revision_required`，并记录 accepted owner、理由、Contract/Application 边界和停止条件。这四类只用于 BP05 Repository/readiness 审计，不形成 Blueprint/Contract enum、平台事实或成熟度。unknown、冲突分类、无 owner 或把 Adapter 私有对象提升为平台事实均不得进入 BP05 writer。
+- `accepted_covered` 不复制上游事实；`implementation_private` 不创建 canonical identity 或兼容承诺；`post_freeze_deferred` 不得隐藏 accepted Kernel obligation；`upstream_revision_required` 必须停止 BP05，并返回精确 BP00-BP04 owner 的 distinct successor，不能由 BP05、Contract 或 Application 补写。
+- 本处置不选择 Cordis、DI container、plugin framework、event bus、registry、配置格式或名为 `ExecutionWorld` 的新平台对象，也不要求原始模型输入无条件永久持久化。
+
 ## Non-goals
 
 - 不创建 Contract Schema/OpenAPI/Fixture/ConformanceSuite/Manifest，不实现 reference/thin implementations、故障 Harness 或 Benchmark Runner。
@@ -73,6 +81,7 @@ readiness，尚无Harness、实验或non-authoritative feasibility report。BP05
 - Isolation 层覆盖跨 BusinessApplication/ClientApplication/Tenant/Principal、四种 MCP/Skill、Credential 与资源/数据路径；Core/Multi-agent 只覆盖各自最小义务。
 - Evaluation evidence 为每个结论记录 owner、Profile、环境、阈值冻结时点、重复/方差、漂移、时延归因和禁止替代；ADR 给出唯一 Freeze 后消费点。
 - TF00 consumption matrix 将每项适用 T1-T7 假设追溯到 BP04 输入、报告观测、比较标准和 pass/fail/unknown 结论；证明报告只是 non-authoritative feasibility input、不是平台 Evidence，并记录否决项的精确 Blueprint/ADR owner 与新 Revision。缺失、unknown、输入漂移或未修订否决项均不得以 `not_applicable` 掩盖。
+- Runtime composition completeness disposition 对每项关注给出唯一分类、accepted owner 与 Contract/Application 边界；正负检查证明实现私有 service key、ScopeKey、plugin row、event listener、session log、configuration patch 或 execution-world object 不会成为 identity、authority、authorization、current state、Lease/fencing、compatibility 或 maturity shortcut。
 - target Witness matrix 逐项绑定 BP02 accepted target PublicExtensionPort Profiles 中的成员及其由 accepted Blueprint 授权、Contract 编码的 applicable obligations，并只证明对应义务；每个 target 都包含 mandatory replacement/qualification，其他义务保持 Profile-specific。正负 Fixture 证明 Contract 没有发明/扩大 applicability，unknown/missing mapping fail closed，且 Profile/Witness 表不形成固定 enum。其他适用义务可包含多模态/模型选择 lineage、CapabilityInvocation/InvocationAttempt/CapabilityInvocationOutcome、Usage、telemetry correlation、隔离及 telemetry backend 故障隔离；非 target future capability 明确不阻塞 Freeze，也不借 TF00 取得正式支持或 Kernel 资格。
 - 记录最终 BlueprintRevision、适用 ADR identities/Digests、Freeze 输入矩阵、分层 Witness、删减结果、评价矩阵、验证、独立架构审查、偏差和风险。只有无 authority gap 且审查无阻塞，BP05 才可 `accepted` 并允许规划 CT00。
 
@@ -87,6 +96,7 @@ readiness，尚无Harness、实验或non-authoritative feasibility report。BP05
 - 执行/Workspace/Capability scope、Port/Profile identity、派发/恢复、资源/usage closure 可以绕过上游 Request/Decision/authorization/CAS/对账链。
 - KernelFreezeGate 不精确消费八个 Gate 或冻结主体不完整；场景 Evaluation 仍阻塞 Freeze、替代 Kernel/Contract/Reliability/Security/Compatibility，或没有 ADR 决定 Freeze 后消费点。
 - Contract 仍需决定事实 owner、权限扩大、终态或副作用重试语义，或必须创建 Contract/实现/超出所有权边界才能交付。
+- Runtime composition 关注项缺少唯一处置/accepted owner，分类为 unknown/冲突，`implementation_private` 或 `post_freeze_deferred` 隐藏 accepted Kernel obligation，或任何 DI/plugin/event/config/runtime 私有对象必须成为平台事实才能成立。
 - TF00 必须拥有架构事实、替代 Contract/Gate/Evidence/Application/可靠性/安全验收、成为 KernelFreezeGate/Evaluation，或 BP05 必须执行实现试验才能成立。
 
 ## Rollback
@@ -97,7 +107,7 @@ readiness，尚无Harness、实验或non-authoritative feasibility report。BP05
 
 - Blueprint 一致不等于 Contract 可执行；后继 Contract 可能暴露 Schema/状态机表达缺口。
 - 双真实实现需要凭据、配额与环境成本；minimum test admission 不证明正式兼容、运维或生产成熟度。
-- future TF00 需要独立索引、环境、凭据、依赖与清理成本；其失败可能要求回退 BP00-BP04 修订，成功也只降低已列明的可行性不确定性。
+- TF00 剩余 F3B2-F7 仍需要逐单元 ProjectControl、环境、凭据、依赖与清理成本；其失败可能要求回退 BP00-BP04 修订，成功也只降低已列明的可行性不确定性。
 - Evaluation 只覆盖锁定数据集/Profile，不能外推全部业务；解释性覆盖视角的组合、运行次数和共享 Fixture 仍待 accepted Blueprint 决定。
 - BP02 target PublicExtensionPort Profiles 仍未决定；因此具体多模态与 async Witness 范围、telemetry 关联深度和 post-freeze 验收成本都不能提前视为 Kernel v1 承诺。
 - 除 target PublicExtensionPort 固有的 mandatory replacement/qualification 外，其他 Profile-specific applicability semantics 仍待 accepted Blueprint 授权和 Contract 编码；未知/缺失映射将 fail closed，可能增加 Witness 拆分、Fixture 与审查成本。

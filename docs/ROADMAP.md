@@ -1,10 +1,17 @@
 # Veronica 路线图
 
-> 最后更新：2026-08-21
+> 最后更新：2026-08-25
 
 本文件只描述阶段顺序、阶段边界和候选交付方向，不是可直接派发的实施计划，也不定义平台 Gate 状态机。可执行切片只以 [计划索引](../plans/README.md) 为准，当前进度和开放风险以 [项目状态](../STATUS.md) 为准。
 
-BP00、BP00R1、BP00R2、BP00R3、BP00R4、BP01 与 BP02 均已通过各自的 AcceptanceRecord 与 package-external trusted tuple 被接受。当前 selected accepted BlueprintRevision 是 BP02 的 `veronica-blueprint-kernel-v1-revision-0014`，Blueprint Digest 为 `sha256:c67e6134d35d63295b6c94de2346339d8d0ae23be6c9d4fa610ee409e41a8ff5`，record identity/trusted record ID 为 `ded13f5f-f822-476b-beef-1279d51cb76a`，record Digest 为 `sha256:d9e51865c38a60115ca296639f1c6127983cbe410a0c7c1784f8e86c023df0ee`。r5、r6、r8、r9、r10 与 r13 保持 immutable unaccepted history；r12、r11、r7 与更早 accepted revisions 是 immutable historical accepted revisions，不是 r14 input。BP02 已接受 Capability Port/Profile identity、compatible evolution 与 classification/non-grant boundary 的 initial slice；Contract、Application、TF00、Gate/Evidence 和后继平台成熟度均未开始。下述后继阶段必须等待各自上游被正式接受，不能把路线图目标当作已实现事实。
+BP00-BP04均已完成各自适用的Blueprint acceptance lifecycle。当前selected accepted BlueprintRevision是
+`veronica-blueprint-kernel-v1-revision-0024`，Blueprint Digest为
+`sha256:b42b15fbba5f3e8a8e61406b98ebe845b055bd46ad692d480d6093c9ac4e7607`，record identity为
+`acc91327-c65a-45dd-a99b-c8e9f7ce74d0`，record Digest为
+`sha256:c54b6270919c9a066090a1d55e402890234fb3a6a6c08fe2b34a6b40f9f95332`。r22及更早accepted revisions保持
+immutable historical accepted history；r23及其他未接受Candidates保持immutable unaccepted history。TF00已
+单独索引，当前只执行F0 readiness；Contract、Application、Gate/Evidence和后继平台成熟度均未开始。下述
+后继阶段必须等待各自上游正式闭合，不能把路线图目标、Repository review或feasibility结果当作已实现事实。
 
 ## Blueprint Candidate 阶段
 
@@ -12,11 +19,13 @@ BP00、BP00R1、BP00R2、BP00R3、BP00R4、BP01 与 BP02 均已通过各自的 A
 
 ```text
 BP00 -> BP01 -> BP02 -> BP03 -> BP04
-  -> future TF00 bounded technology feasibility
+  -> TF00 bounded technology feasibility
   -> BP05
 ```
 
-future TF00 不是当前可派发任务。它只能在 BP04 accepted 后按未来另行索引的计划执行，并向 BP05 提交非权威 feasibility report；它可以否决候选，但不能拥有 Blueprint/Contract 事实、形成 Application、平台 Gate/Evidence、选型锁或成熟度。
+TF00已在BP04 accepted后按独立计划索引；当前只有F0 readiness可派发，Harness、实验与report尚未开始。
+TF00向BP05提交非权威feasibility report；它可以否决候选，但不能拥有Blueprint/Contract事实、形成
+Application、平台Gate/Evidence、选型锁或成熟度。
 
 | 切片 | 候选交付责任 | 明确不在该切片完成 |
 |---|---|---|

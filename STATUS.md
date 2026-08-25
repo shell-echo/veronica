@@ -3,7 +3,7 @@
 > 最后更新：2026-08-25
 
 Veronica 仍处于 Blueprint architecture design。BP00、BP00R1、BP00R2、BP00R3、BP00R4、BP01、
-BP02、BP02R1、BP02R2、BP03、BP03R1、BP03R2、BP03R3 与 BP04 均为 `accepted`；BP05 为 `planned`。
+BP02、BP02R1、BP02R2、BP03、BP03R1、BP03R2、BP03R3 与 BP04 均为 `accepted`；TF00 为 `in_progress`，BP05 为 `planned`。
 BP04 r24 已完成 B1、corrected D0 与 D3 independent `0/0/0` reviews、D1 package-external trusted tuple、D2
 revision-scoped AcceptanceRecord、current/no-Git strict accepted-consumption、完整负向矩阵与 D4 Repository
 closeout，是 current selected accepted Blueprint input。BP03R3 r22、BP03R2 r21、BP03R1 r19 与 BP03 r18
@@ -23,8 +23,8 @@ readiness exact candidate independent review=`0/0/0`。r17 B1 Candidate 因六/�
 冲突得到 `0 blocker / 1 major / 0 minor`，原位修复又因 issued identity rebind 得到 `1 blocker / 0 major /
 0 minor`；r17 已恢复 issued bytes并保持 immutable unaccepted history。distinct r18 successor proposal
 与 exact B1、corrected D0、D3 independent review 均=`0/0/0`；D1 tuple、D2 record、strict
-accepted-consumption 与 D4 closeout 已闭合。Contract、Application、Module、TF00、
-Gate/Evidence 和 Application implementation 均未开始。
+accepted-consumption 与 D4 closeout 已闭合。TF00仅F0 readiness已开始；实验与report尚未开始。Contract、
+Application、Module、Gate/Evidence 和 Application implementation 均未开始。
 
 ## 当前切片
 
@@ -44,7 +44,8 @@ Gate/Evidence 和 Application implementation 均未开始。
 | BP03R2 | `accepted` | r21 lifecycle 已闭合，现为 immutable historical accepted predecessor；r20 保持 immutable unaccepted。 |
 | BP03R3 | `accepted` | r22 lifecycle 已闭合，现为 immutable historical accepted predecessor。 |
 | BP04 | `accepted` | r23 保持 immutable unaccepted；r24 B1/corrected D0/D3 reviews、D1-D2、current/no-Git strict accepted-consumption、完整负向矩阵与 D4 closeout 已闭合；r24 为 current selected accepted input。 |
-| BP05 | `planned` | BP04 accepted dependency 已满足；仍等待单独索引且完成的 TF00 work，当前无 writer。 |
+| TF00 | `in_progress` | 当前仅执行 F0 readiness/indexing，绑定 accepted r24 与 BP04 T1-T7；尚未创建 Harness、下载依赖、运行实验或发行 report。 |
+| BP05 | `planned` | BP04 accepted dependency 已满足；继续等待 TF00 accepted report，当前无 writer。 |
 
 ## 当前 accepted upstream input
 
@@ -201,7 +202,8 @@ canonical source、Digest input、record input 或 trust authority。
   accepted-consumption及错误tuple、ADR binding/order、record/canonical bytes、missing/duplicate/extra fields
   负向矩阵全部fail closed。D4只更新三份ProjectControl：BP04=`accepted`、r24为current selected accepted
   input、r22为immutable historical accepted predecessor，r23继续immutable unaccepted，BP05保持`planned`。
-  当前无TF00、Contract、Application、Gate/Evidence、technology selection或maturity。
+  TF00现只在六条ProjectControl/稳定文档路径执行F0 readiness，尚无Harness、依赖下载、实验或report；当前无
+  Contract、Application、Gate/Evidence、technology selection或maturity。
 - BP02R1 r15 exact B1 candidate 的 Blueprint Digest 是
   `sha256:d6eae2c21f1e666292bafb44741182affec123eba5224404558205551c24a38f`；新增 ADR Digests 分别是
   `ADR-BP02-003-R1=sha256:b1d34334d151bb802bd9cc77ca46a1de8027a340823efd46926ffd8eb1b4cb0d`
@@ -241,5 +243,5 @@ canonical source、Digest input、record input 或 trust authority。
   r11/ADR-BP00-008-R4 已按 c14n-v2 完成 exact issuance、B1 writer、D1-D3 review 与 D4
   closeout；该流程只修复 verifier 对 exactly-one identity field 的执行，不改变已接受的
   c14n-v2 语义。
-- Contract、Application、Module、TF00、Gate/Evidence、Kernel Freeze、Evaluation 和
-  所有后继 maturity conclusion 均未开始。
+- TF00仅F0 readiness已开始，实验与report尚未开始；Contract、Application、Module、Gate/Evidence、
+  Kernel Freeze、Evaluation 和所有后继 maturity conclusion 均未开始。

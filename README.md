@@ -24,7 +24,16 @@ Business Application 保留用户、组织、产品、订单、支付、Entitlem
 
 Veronica 遵守 Blueprint -> Contract -> Application 的单向权威顺序：Blueprint 决定架构和领域边界，Contract 只编码 accepted Blueprint 授权的语义，Application 只消费锁定且通过适用验收的上游输入。
 
-BP00、BP00R1、BP00R2、BP00R3、BP00R4、BP01 与 BP02 均已通过各自的 AcceptanceRecord 与 package-external trusted tuple 被接受。当前 selected accepted BlueprintRevision 为 BP02 的 `veronica-blueprint-kernel-v1-revision-0014`，Blueprint Digest 为 `sha256:c67e6134d35d63295b6c94de2346339d8d0ae23be6c9d4fa610ee409e41a8ff5`，AcceptanceRecord/trusted record identity 为 `ded13f5f-f822-476b-beef-1279d51cb76a`，record Digest 为 `sha256:d9e51865c38a60115ca296639f1c6127983cbe410a0c7c1784f8e86c023df0ee`。r5、r6、r8、r9、r10 与 r13 保持 immutable unaccepted history；r12、r11、r7 与更早 accepted revisions 均为 immutable historical accepted revisions，不是 r14 的 base、dependency、canonical source、Digest/record/trust input。BP02 只接受 Capability Port/Profile identity、compatible evolution 与 classification/non-grant boundary 的 initial slice；其余 BP02 concern 仍须后续独立选择、授权与 revision。Contract、Application、TF00、Gate/Evidence 和后继平台成熟度均未开始。当前进度和开放风险以 [STATUS.md](STATUS.md) 为准，可派发切片只以 [plans/README.md](plans/README.md) 为准。
+BP00-BP04 均已完成各自适用的 Blueprint acceptance lifecycle。当前 selected accepted BlueprintRevision 是
+`veronica-blueprint-kernel-v1-revision-0024`，Blueprint Digest 为
+`sha256:b42b15fbba5f3e8a8e61406b98ebe845b055bd46ad692d480d6093c9ac4e7607`，package-external authority 为
+`veronica-repository-owner`，AcceptanceRecord/trusted record identity 为
+`acc91327-c65a-45dd-a99b-c8e9f7ce74d0`，record Digest 为
+`sha256:c54b6270919c9a066090a1d55e402890234fb3a6a6c08fe2b34a6b40f9f95332`。r22 及更早 accepted revisions
+保持 immutable historical accepted history；r23及其他未接受 Candidates保持immutable unaccepted history，
+均不是r24的authority input。TF00现只进行受限feasibility readiness，不形成技术选型、Contract、Application、
+Gate/Evidence或成熟度。当前进度和开放风险以 [STATUS.md](STATUS.md) 为准，可派发切片只以
+[plans/README.md](plans/README.md) 为准。
 
 根 README 只保留长期项目介绍和总体边界，不定义事实字段、状态机、CAS、Gate 输入或兼容承诺。Canonical 候选架构、事实所有权、Kernel Admission 与 ADR Decision Revision 均从 `spec/blueprint/README.md` 进入。
 

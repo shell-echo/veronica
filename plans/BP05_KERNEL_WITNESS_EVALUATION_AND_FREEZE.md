@@ -2,7 +2,9 @@
 
 ## 状态
 
-`planned`。BP00 的精确 BlueprintRevision 与适用 ADR Decision Revisions 已 accepted；BP05 仍等待 BP01-BP04 依次 `accepted`、BP04 accepted 累计 BlueprintRevision/适用 ADR identities 与 canonical Digests，以及 BP04 accepted 后另行索引的 future TF00 完成适用高风险假设验证。TF00 必须在 BP05 acceptance 前完成；BP05 仍不得开始。
+`planned`。BP01-BP04已依次`accepted`，current selected accepted input为r24；TF00现已单独索引且仅执行F0
+readiness，尚无Harness、实验或non-authoritative feasibility report。BP05继续等待TF00完成适用T1-T7、
+输入/报告完整性与必要独立审查；TF00任何fail/unknown或输入漂移未闭合时，BP05不得开始且无writer。
 
 ## 目标
 

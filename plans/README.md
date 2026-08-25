@@ -5,7 +5,7 @@ ownership boundary 同时只允许一个 writer；read-only research 可以并�
 deliverable 或 authority input。
 
 BP00、BP00R1、BP00R2、BP00R3、BP00R4、BP01、BP02、BP02R1、BP02R2、BP03、BP03R1、BP03R2、BP03R3 与 BP04 均为
-`accepted`；BP05 为 `planned`。r24 B1、corrected D0 与 D3 exact candidates 均通过 independent `0/0/0`；
+`accepted`；TF00 为 `in_progress`，BP05 为 `planned`。r24 B1、corrected D0 与 D3 exact candidates 均通过 independent `0/0/0`；
 D1 trusted tuple、D2 record、current/no-Git strict accepted-consumption、完整负向矩阵与 D4 closeout 已闭合，
 r24 为 current selected accepted input。r5、r6、r8、r9、r10、r13、r17、r20 与 r23
 standalone snapshot Candidates 均为 unaccepted immutable history。BP02R1 的 r15 standalone snapshot 已完成
@@ -58,7 +58,8 @@ authority 或长期 ProjectControl fact。
 | BP03R2 | `accepted` | Data classification、Conversation/Memory、retention/deletion 与 export governance | [Data Conversation Memory and deletion](BP03R2_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md) | r21 lifecycle 已闭合，现为 immutable historical accepted predecessor |
 | BP03R3 | `accepted` | Untrusted content、multimedia、Skill safety 与 ArtifactScanDecision predicates | [Content Skill and Artifact security](BP03R3_CONTENT_SKILL_AND_ARTIFACT_SECURITY.md) | r22 lifecycle 已闭合，现为 immutable historical accepted predecessor |
 | BP04 | `accepted` | Control plane、reliability、recovery、capacity 与 operations | [Reliability and operations](BP04_CONTROL_PLANE_RELIABILITY_AND_OPERABILITY.md) | r23 immutable unaccepted；r24 B1/corrected D0/D3 reviews、D1-D2、strict consumption、负向矩阵与 D4 closeout 已闭合；r24 为 current selected accepted input |
-| BP05 | `planned` | Witness、freeze input 与 later evaluation | [Witness and freeze acceptance](BP05_KERNEL_WITNESS_EVALUATION_AND_FREEZE.md) | BP04 accepted dependency 已满足；仍等待单独索引且完成的 TF00 work，当前无 writer |
+| TF00 | `in_progress` | BP04 T1-T7 受限、非权威技术可行性验证 | [Bounded technology feasibility](TF00_BOUNDED_TECHNOLOGY_FEASIBILITY.md) | 当前仅执行 F0 readiness；r24 为精确输入，尚无 Harness/report/feasibility 结论 |
+| BP05 | `planned` | Witness、freeze input 与 later evaluation | [Witness and freeze acceptance](BP05_KERNEL_WITNESS_EVALUATION_AND_FREEZE.md) | BP04 dependency 已满足；继续等待 TF00 accepted report，当前无 writer |
 
 BP01 successor revision proposal、D0 acceptance envelope、D1 external tuple、D2 record、D3
 exact-candidate review 与 D4 closeout 均已完成；其历史 ProjectControl 记录见
@@ -189,7 +190,7 @@ state machine：
 
 ```text
 BP00 -> BP01 -> BP02 -> BP02R1 -> BP02R2 -> BP03 -> BP03R1 -> BP03R2 -> BP03R3 -> BP04
-  -> future TF00 technology feasibility
+  -> TF00 technology feasibility
   -> BP05
   -> Contract -> Application dependency lock -> Application implementation
 ```
@@ -197,6 +198,6 @@ BP00 -> BP01 -> BP02 -> BP02R1 -> BP02R2 -> BP03 -> BP03R1 -> BP03R2 -> BP03R3 -
 BP00R4 was a required BP00-owned predecessor to BP01 reconciliation. Its plan-only work did
 not dispatch BP01 or change the implementation order above.
 
-future TF00 是单独索引的 non-authoritative feasibility slice，不形成 Gate/Evidence、
-selection authority 或 maturity。Contract 编码 accepted Blueprint semantics；Application
+TF00 现已单独索引，并仅在F0 readiness范围内`in_progress`；它是non-authoritative feasibility slice，不形成
+Gate/Evidence、selection authority或maturity，当前尚未创建Harness或report。Contract编码accepted Blueprint semantics；Application
 消费 accepted Contract inputs；两者均不得反向定义 upstream authority boundary。

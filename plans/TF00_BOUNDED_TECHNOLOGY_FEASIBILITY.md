@@ -11,8 +11,9 @@ acquisition/build 已完成21项对抗测试、真实官方source构建、curren
 `0/0/0`审查。F2B3已完成11项对抗测试、reference runs、F1 exact reduction、current/no-Git验证与独立
 `0/0/0`审查；F2的T1/T4 HypothesisDisposition均为`pass`。F2已闭合；F3A六路径、28项对抗测试、current/
 no-Git F1/F2/F3A/r24验证与最终独立`0/0/0`审查已闭合，且没有下载、安装或执行候选。当前三路径
-ProjectControl正冻结F3B1五路径official acquisition、task-local runtime/offline SDK installation与version
-inspection；其exact candidate独立`0/0/0`前不dispatch writer，当前尚无下载或服务/workflow执行，亦未发行report或授权BP05 writer。首次F0 exact
+ProjectControl corrected successor正冻结F3B1五路径official acquisition、task-local runtime/offline SDK
+installation与version inspection；首次F3B1 ProjectControl审查因redirect/resource caps由后继writer决定而为
+`0/1/0`，corrected exact candidate独立`0/0/0`前不dispatch writer。当前尚无下载或服务/workflow执行，亦未发行report或授权BP05 writer。首次F0 exact
 independent review=`0 blocker / 1 major / 0 minor`：多候选run outcome缺少到单一T项disposition的确定归约，
 且upstream non-applicable例外与TF00 accepted条件不闭合；successor correction已闭合两层结果模型，corrected
 exact review=`0 blocker / 0 major / 0 minor`。F1首次审查发现三个Major，第二次审查发现一个Major与一个
@@ -358,13 +359,36 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
   - `feasibility/tf00/f3/acquire_runtime.py`
   - `feasibility/tf00/f3/verify_runtime_unit.py`
   - `feasibility/tf00/f3/tests/test_acquire_runtime.py`
+- 首次F3B1三路径candidate的independent review=`0 blocker / 1 major / 0 minor`：它把redirect hosts、hop、
+  acquisition deadline和archive数值上限留给同一F3B1 writer-owned lock，不能在首次真实副作用前形成精确
+  authorization。当前corrected successor不修改五路径allowlist与阶段目标，只在本ProjectControl中前置冻结
+  下述transport、environment、deadline、archive与process caps；corrected review非`0/0/0`时仍不得dispatch。
 - F3B1只消费F3A已验证的`artifacts.lock.json`、F1 exact T2/T3 family/pass规则与accepted r24 tuple。它只允许
-  Python标准库downloader/extractor，加上从已验证task-local CPython调用其bundled `pip`；所有网络请求必须
-  是lock中exact HTTPS URL，不带credential/cookie/proxy，redirect chain只允许`RUNTIME_LOCK.md`冻结的官方
-  HTTPS host。每个响应在使用前按exact size与SHA-256验证；缺失、额外、重复、重排、版本、ABI、URL、host、
-  redirect、size、Digest、license/source或dependency closure漂移全部fail closed。
+  Python标准库downloader/extractor，加上从已验证task-local CPython调用其bundled `pip`。前置preflight必须在
+  创建temp或联网前证明effective UID非0、四个静态F3B1文件均为regular UTF-8/LF且observation尚不存在、
+  F3目录没有allowlist外文件、F1/F3A/r24通过，且使用显式最小环境。敏感env只检查名称存在性、不读取值；
+  任何root/sudo、credential/cookie配置、`HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY`/`NO_PROXY`、netrc/keychain访问、
+  user/system site、pip config或继承的Python path均fail closed，不得以清空后继续掩盖调用环境漂移。
+- 七个initial request必须逐字等于`artifacts.lock.json`的HTTPS URL，method=`GET`，port=443，无userinfo/fragment，
+  headers只允许固定User-Agent与`Accept: application/octet-stream`。五个`files.pythonhosted.org` wheel URL必须
+  直接返回200且禁止redirect。两个`github.com` URL只允许一次302：Temporal CLI只能转到HTTPS host
+  `release-assets.githubusercontent.com`和path
+  `/github-production-release-asset/559700601/6e8fa200-6b71-4e27-a1f3-970099d0bebb`；CPython只能转到同一host
+  和path`/github-production-release-asset/162334160/c2675dbc-3ec0-418f-83f2-cb32f38f5a2a`。redirect target
+  必须port=443、无userinfo/fragment，opaque signed query不得记录或再次解析为authority；final response必须
+  200且不得再redirect。DNS/IP与query可变不形成兼容承诺，host/path/status/hop任一漂移立即停止并返回
+  ProjectControl，不得由`RUNTIME_LOCK.md`扩大。每个响应header最多64 KiB、body bytes必须exact size，总下载
+  bytes必须exact `80194803`，使用前逐项复算SHA-256；HTML替换、partial/extra bytes全部fail closed。
+- 整个F3B1 wall deadline为1200秒；每次connect/read idle timeout为30秒、单artifact wall deadline为300秒、
+  每个archive inspection/extraction为180秒、offline pip install为300秒、每个version probe为60秒。scratch
+  root hard cap为2 GiB，最多1个并发child、12个累计child invocation、child process group最多8个process；
+  超限、timeout或signal必须终止整个group、等待reap并清理后fail closed。child继承的open-file cap最多256、
+  CPU time最多300秒、file-size cap 1 GiB；RSS达到4 GiB即终止。F3B1不得使用通用TF00较宽上限扩张这些值。
 - archive检查必须在写入前拒绝absolute/parent traversal、NUL、重复normalized path、case-fold collision、
-  device/FIFO/socket及逃逸root的symlink/hardlink target，并限制member count、单文件与总展开bytes。CLI和
+  device/FIFO/socket及逃逸root的symlink/hardlink target。每个archive最多20000 members、单个regular file
+  最多512 MiB、单archive expanded bytes最多768 MiB、两个archive combined expanded bytes最多1 GiB；
+  symlink chain最多8跳、不得成环且ultimate target必须是同archive中已声明的in-root regular/directory member，
+  hardlink必须直接指向已声明的in-root regular member；link本身不计regular bytes。CLI和
   CPython分别解包到新建task-local目录；wheel保留verified bytes并以临时hash requirements、`--no-index`、
   `--no-deps`、`--require-hashes`、`--only-binary=:all:`离线安装到该runtime，不读取user/system site或pip config，
   不写Home、全局cache、keychain或仓库外持久路径。
@@ -374,10 +398,12 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
   listener/port、运行workflow或T2/T3，也不得生成RunOutcome/CandidateDisposition/HypothesisDisposition。
 - `RUNTIME_OBSERVATION.json`只记录一次受限acquisition的r24/F1/F3A bindings、宿主、artifact computed
   size/Digest、transport/extraction/install/version命令边界、退出码、归一化版本观察、清理与偏差；不记录
-  artifact bytes、绝对临时路径、环境变量值、secret、选型或maturity。`RUNTIME_LOCK.md`冻结transport、archive、
-  process、deadline、resource、signal与cleanup边界；下载/runtime/site-packages全部在单一可枚举临时root中，
+  artifact bytes、绝对临时路径、环境变量值、secret、选型或maturity。`RUNTIME_LOCK.md`只能逐字镜像本
+  ProjectControl已冻结的transport、archive、process、deadline、resource、signal与cleanup边界，不得补充
+  host或放宽数值；下载/runtime/site-packages全部在单一可枚举临时root中，
   每个child使用新process group与hard deadline，异常/信号后同样清理，完成后证明无child、listener、temp、
-  global package/cache或credential残留。
+  global package/cache或credential残留。observation只能在全部version probes与cleanup证明通过后以exclusive
+  atomic create写入；失败、timeout或partial run不得留下observation，重跑不得覆盖既有observation。
 - tests必须用本地合成archives/responses覆盖Digest/size/redirect/host/HTML替换、partial download、path traversal、
   symlink/hardlink escape、duplicate/case collision、archive bomb/resource cap、wheel set/requirements/version输出、
   timeout/child termination与cleanup负向矩阵；测试不得访问网络或执行下载制品。完成条件是一次真实official

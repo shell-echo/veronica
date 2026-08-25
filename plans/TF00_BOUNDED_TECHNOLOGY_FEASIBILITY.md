@@ -248,7 +248,8 @@ report identity与显式supersession，不修改已发行report或accepted r24�
   结果，T项fail需要预声明候选族/reference共同重现并独立确认；r24适用性漂移只能重启TF00，不能原报告豁免。
 - F2A首次五路径dispatch暴露F1 verifier递归占有future root的ownership偏差；corrected dispatch只新增
   `feasibility/tf00/verify_baseline.py`，把F1验证收缩到F1自身六文件，同时保持F2A五文件由F2A verifier
-  独立治理。该修正不改变F1内容/结论，不把F2变成F1输入，也不授权F2B下载或执行。
+  独立治理。该修正不改变其余五个F1文件、F1已闭合语义/结论或历史review事实，不把F2变成F1输入，
+  也不授权F2B下载或执行。
 
 ## 剩余风险
 

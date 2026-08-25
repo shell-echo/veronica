@@ -6,9 +6,10 @@
 `veronica-blueprint-kernel-v1-revision-0024`。F1 reproducibility baseline已创建并通过current/no-Git验证与
 最终独立`0/0/0`审查；它没有运行T1-T7、下载依赖/镜像、访问外部服务或形成feasibility disposition。
 F2A corrected六路径已完成15项对抗测试、current/no-Git F1/F2A/r24验证和最终独立`0/0/0`审查。F2B1
-acquisition/build 已完成21项对抗测试、真实官方source构建、current/no-Git验证和最终独立`0/0/0`审查；当前只
-冻结F2B2 PostgreSQL临时cluster与T1/T4 run execution dispatch。尚未初始化数据库、启动服务、运行T1/T4或发行report，
-亦未授权BP05 writer。首次F0 exact
+acquisition/build 已完成21项对抗测试、真实官方source构建、current/no-Git验证和最终独立`0/0/0`审查。F2B2
+已完成34项对抗测试、PostgreSQL 18.6临时cluster、T1/T4各三次真实run、current/no-Git验证与最终累计独立
+`0/0/0`审查；当前仅以本计划、计划索引和`STATUS.md`三路径冻结F2B3 reference execution、comparison与
+reduction，尚未发行Candidate/Hypothesis disposition或report，亦未授权BP05 writer。首次F0 exact
 independent review=`0 blocker / 1 major / 0 minor`：多候选run outcome缺少到单一T项disposition的确定归约，
 且upstream non-applicable例外与TF00 accepted条件不闭合；successor correction已闭合两层结果模型，corrected
 exact review=`0 blocker / 0 major / 0 minor`。F1首次审查发现三个Major，第二次审查发现一个Major与一个
@@ -235,6 +236,58 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
   关键观测不一致、resource/cleanup越界或review finding立即停止；保留已证明且清理完成的fail/unknown run，
   不得为得到pass改schema、重跑有利seed、放宽auth/network/resource或隐藏结果。F2B2闭合后必须再以三路径
   ProjectControl冻结F2B3 comparison/reduction；F2B2提交前只撤销上述六路径，提交后显式后继Commit回滚。
+
+### F2B2 closeout 与 F2B3 reference/comparison/reduction dispatch
+
+- F2B2累计六路径已完成最终代码对应的真实PostgreSQL 18.6执行：T1与T4各三个RunRecord全部`pass`，每次
+  frozen fault schedule均实际驱动全部六阶段且与retained `execution_order`一致；最终运行耗时89秒，aggregate
+  scratch peak=`305096255` bytes。T1证明immutable processing attempt、final receipt exact
+  attempt/message/payload binding、crash attempt without final、retry/response-loss convergence、并发两个
+  attempts只形成一个valid-bound final fact set、payload/Digest conflict与source/Outbox复合绑定；T4证明
+  unknown保留、exact idempotency contract、immutable observation与single-current CAS reconciliation。
+  socket创建/timeout/reset/broken-pipe及DataRow/ErrorResponse/CommandComplete/ReadyForQuery framing全部
+  fail closed。34项对抗测试、current/no-Git F1/F2A/F2B1/F2B2/r24、secret/regular-file/UTF-8/LF与三项
+  cleanup均通过；最终累计独立审查=`0 blocker / 0 major / 0 minor`。这些仍只是六个PostgreSQL RunOutcome，
+  不是CandidateDisposition、HypothesisDisposition、technology selection或Application dependency lock。
+- 当前ProjectControl writer恰为本计划、`plans/README.md`与`STATUS.md`，只记录F2B2 closeout并冻结F2B3。
+  下述七个F2B3新路径在本三路径candidate独立审查=`0/0/0`前不存在且只读；F1、F2A、F2B1、F2B2与r24
+  全部保持只读。
+- F2B3 writable paths恰为：
+  - `feasibility/tf00/f2/REDUCTION_LOCK.md`
+  - `feasibility/tf00/f2/reference_experiment.py`
+  - `feasibility/tf00/f2/REFERENCE_OBSERVATION.json`
+  - `feasibility/tf00/f2/reduce_results.py`
+  - `feasibility/tf00/f2/F2_RESULT.json`
+  - `feasibility/tf00/f2/verify_reduction.py`
+  - `feasibility/tf00/f2/tests/test_reduction.py`
+- F2B3只读消费accepted r24 tuple、F1 `runner.py`/`CANDIDATES.md`、F2A `reference_model.py`与其tests、
+  F2B2 `POSTGRES_OBSERVATION.json`及全部适用verifier。不得修改或包装旧RunRecord以改变outcome，不得重跑
+  PostgreSQL、下载artifact、启动process/socket/database、访问网络或引入依赖。PostgreSQL CandidateRecord
+  只能从通过F2B2 verifier的exact retained三次T1/T4 records构造。
+- `reference_experiment.py`以family=`python-state-machine-reference`和candidate=
+  `python-state-machine-reference-v1`对T1/T4各执行index `0..2`；seed=`20260825`、fault-schedule width=`6`，
+  schedule必须实际驱动全部mandatory model fixtures。每个run只允许标准库、进程内synthetic facts、1 logical
+  CPU、1 GiB memory/scratch、0 child/container/VM/listener、5分钟、无credential与network。它必须明确观察
+  source+Outbox atomicity、attempt/final receipt、crash windows、duplicate/conflict/generated-Outbox、unknown
+  dispatch、idempotency condition、protected observation与exact CAS；模型缺少可证明的mandatory boundary时
+  必须形成closed `fail`或`unknown`，不得由reducer补造pass。
+- `reduce_results.py`必须用F1 `CandidateRecord.disposition()`和`derive_hypothesis()`原样归约exact frozen matrix：
+  T1/T4各恰有`postgresql`与`python-state-machine-reference`两个family；reference-only family不可满足mature
+  pass eligibility。`reference_boundary_ok`只能在reference输出保持harness-normalized、未把Python object或
+  PostgreSQL row/function提升为Veronica authority且输入/观测完整时为true；无法证明为null，直接重现accepted
+  failure才可为false。F2B3允许发行T1/T4逐候选`CandidateDisposition`与唯一`HypothesisDisposition`，但不得
+  发行其他T项、report、Gate/Evidence、selection、compatibility、maturity或BP05 authorization。
+- `F2_RESULT.json`必须自包含绑定r24 tuple、F1 matrix、两个input observation Digests、每个candidate的exact
+  三个run identity/outcome/failure code与derived disposition、reference-boundary判定、T1/T4唯一归约和理由。
+  verifier必须closed-schema重算全部RunRecord/fixture/input/result Digests，拒绝missing/duplicate/extra、伪造
+  pass、隐藏excluded/unknown、family/candidate substitution、错误run/schedule、手写disposition、private-object
+  authority、其他T项/结果类型与Git依赖。tests至少覆盖tamper、partial matrix、reference unknown/fail、eligible
+  mature pass、failure-code mismatch和unauthorized result。
+- F2B3完成条件是reference三次T1/T4 run、deterministic repeat、current/no-Git F1/F2A/F2B1/F2B2/F2B3/r24、
+  exact七路径、`git diff --check`/`git show --check`、无secret/process/socket/temp及独立review=`0/0/0`。
+  任一输入漂移、reference fixture不完整、reducer与F1不一致、非closed disposition或review finding立即停止；
+  不得为得到T-level pass修改F1/F2A/F2B2、隐藏candidate或硬编码结论。F2B3闭合后才可用新的三路径
+  ProjectControl决定F2 closeout与下一实验单元。
 
 ### F2 T1 与 T4：事务、Outbox/Inbox 与未知副作用
 

@@ -28,13 +28,17 @@ all terminate the server process group and remove the complete temporary root.
 
 T1 and T4 each run at indexes `0`, `1`, and `2` with seed `20260825`, all six frozen F1 faults, family
 `postgresql`, and candidate `postgresql-18.6-source`. Every run executes all mandatory fixtures;
-the schedule changes only their immutable record ordering. Each F1-compatible resource envelope is
+the schedule directly drives fixture execution, and the retained execution order must exactly match
+the immutable RunRecord schedule. Each F1-compatible resource envelope is
 exactly six logical CPUs, 12 GiB memory, 30 GiB scratch, 24 child processes, zero containers/VMs,
 zero IP listener endpoints, 90 minutes, no credential read, and no public network access.
 
 The Python standard-library wire client connects only to the task-local Unix socket. A disconnect
 before COMMIT must roll back; a COMMIT sent before response loss must converge from the retained
-receipt without a duplicate synthetic effect. T4 must retain possibly-dispatched/unknown, forbid
+receipt without duplicate receipt, state, watermark, effect, source successor, or generated outbox
+facts. Concurrent duplicate delivery is resolved by one database-atomic operation, source/outbox
+identity includes the payload Digest, and every expected rejection is accepted only with its frozen
+SQLSTATE; other database errors remain UNKNOWN. T4 must retain possibly-dispatched/unknown, forbid
 blind retry, accept only an exact external-idempotency tuple, and permit exactly one current CAS
 successor while rejecting stale/conflicting reconciliation.
 

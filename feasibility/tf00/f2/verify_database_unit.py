@@ -43,9 +43,14 @@ T1_PASS = {
     "crash_before_rollback": True,
     "retry_committed_once": True,
     "response_loss_converged": True,
-    "duplicate_effect_count": 1,
+    "concurrent_duplicate_receipt": True,
+    "concurrent_duplicate_fact_counts": {
+        "receipt": 1, "state": 1, "watermark": 1, "effect": 1,
+        "source_revision": 1, "source_current": 1, "generated_outbox": 1,
+    },
     "payload_conflict_rejected": True,
     "generated_outbox_conflict_rolled_back": True,
+    "source_digest_mismatch_rejected": True,
     "receipt_immutable": True,
 }
 T4_PASS = {
@@ -231,14 +236,20 @@ def verify_observation(observation, schema_digest: str) -> None:
         if record.observations_digest != item["fixtures_digest"]:
             fail("RunRecord/fixture Digest mismatch")
         if record.outcome is RunOutcome.PASS:
-            expected = T1_PASS if record.hypothesis_id == "T1" else T4_PASS
+            expected = dict(T1_PASS if record.hypothesis_id == "T1" else T4_PASS)
+            expected["execution_order"] = list(record.fault_schedule)
             if item["fixtures"] != expected or record.failure_code is not None:
                 fail("pass record lacks exact mandatory observations")
         elif record.outcome is RunOutcome.FAIL:
-            if record.failure_code != "fixture-invariant-violation":
+            if record.failure_code != "fixture-invariant-violation" or item["fixtures"] != {
+                "completed": False, "failure_category": "fixture-invariant-violation"
+            }:
                 fail("unknown fail code")
-        elif record.failure_code not in ("database-execution-incomplete", "server-protocol-uncertain"):
-            fail("unknown unknown-code")
+        else:
+            if record.failure_code not in ("database-execution-incomplete", "server-protocol-uncertain"):
+                fail("unknown unknown-code")
+            if item["fixtures"] != {"completed": False, "failure_category": record.failure_code}:
+                fail("unknown record lacks exact non-pass observations")
         unix_socket = item["unix_socket"]
         if unix_socket != {"path": socket_path, "namespace_port": 65432, "tcp_listener": False}:
             fail("run Unix-socket observation mismatch")

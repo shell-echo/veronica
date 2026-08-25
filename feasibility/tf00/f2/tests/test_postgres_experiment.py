@@ -8,24 +8,30 @@ import tempfile
 import threading
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).absolute().parents[1]))
 
 from postgres_experiment import (
     PORT,
+    DatabaseCommandError,
     DatabaseProtocolError,
     QueryResult,
     WireClient,
     canonical_digest,
     checked_output_path,
     consumer_sql,
+    decode_data_row,
+    execute_phases,
     reconcile_sql,
     record_json,
     recv_exact,
+    require_sqlstate,
     resource_json,
+    run_one,
     sql_literal,
 )
-from runner import RunOutcome
+from runner import RunOutcome, make_fault_schedule
 from verify_database_unit import R24, T1_PASS, T4_PASS, canonical_digest as verifier_digest
 from verify_database_unit import strict_json, verify_observation
 
@@ -36,6 +42,7 @@ SOCKET_PATH = "/tmp/veronica-tf00-f2b2-fixture/socket/.s.PGSQL.65432"
 
 def sample_run(hypothesis: str, index: int):
     fixtures = copy.deepcopy(T1_PASS if hypothesis == "T1" else T4_PASS)
+    fixtures["execution_order"] = list(make_fault_schedule(20_260_825, index, 6))
     digest = canonical_digest(fixtures)
     return {
         "record": record_json(hypothesis, index, RunOutcome.PASS, None, digest),
@@ -108,11 +115,8 @@ class PureFunctionTests(unittest.TestCase):
 
     def test_consumer_sql_contains_one_atomic_fact_set(self):
         sql = consumer_sql("message-a", "sha256:" + "a" * 64)
-        for table in (
-            "consumer_receipt", "consumer_state", "consumer_watermark", "synthetic_effect",
-            "source_revision", "source_current", "outbox_entry",
-        ):
-            self.assertEqual(sql.count("INSERT INTO " + table), 1)
+        self.assertEqual(sql.count("process_message"), 1)
+        self.assertNotIn("INSERT", sql)
         self.assertNotIn("COMMIT", sql)
 
     def test_schema_has_current_pointer_and_immutable_fact_guards(self):
@@ -125,6 +129,9 @@ class PureFunctionTests(unittest.TestCase):
         self.assertIn("NEW.revision <> OLD.revision + 1", schema)
         self.assertIn("CREATE FUNCTION retry_allowed", schema)
         self.assertIn("request_contract IS NOT NULL", schema)
+        self.assertIn("CREATE FUNCTION process_message", schema)
+        self.assertIn("ERRCODE = 'P1001'", schema)
+        self.assertIn("FOREIGN KEY (source_id, source_revision, payload_digest)", schema)
 
     def test_reconcile_sql_is_exact_cas_with_one_successor(self):
         sql = reconcile_sql("operation-a", 1, "dispatched", "succeeded", "evidence-a")
@@ -157,6 +164,24 @@ class PureFunctionTests(unittest.TestCase):
             with self.assertRaises(Exception):
                 checked_output_path(root.parent, script)
 
+    def test_fault_schedule_drives_phase_execution_order(self):
+        called = []
+        phases = {
+            "a": lambda: (called.append("a") or {"a_result": True}),
+            "b": lambda: (called.append("b") or {"b_result": True}),
+        }
+        result = execute_phases(("b", "a"), phases)
+        self.assertEqual(called, ["b", "a"])
+        self.assertEqual(result["execution_order"], ["b", "a"])
+
+    def test_fault_schedule_requires_exact_phase_set(self):
+        with self.assertRaises(Exception):
+            execute_phases(("a",), {"a": lambda: {}, "b": lambda: {}})
+
+    def test_expected_sqlstate_rejects_wrong_database_error(self):
+        with self.assertRaises(DatabaseCommandError):
+            require_sqlstate(DatabaseCommandError("42601"), "23505", "fixture")
+
 
 class WireProtocolTests(unittest.TestCase):
     def test_recv_exact_rejects_truncated_message(self):
@@ -187,6 +212,34 @@ class WireProtocolTests(unittest.TestCase):
         finally:
             left.close()
             thread.join()
+
+    def test_data_row_decoder_fails_closed_on_malformed_frames(self):
+        malformed = (
+            b"",
+            b"\x00",
+            struct.pack("!H", 1),
+            struct.pack("!H", 1) + struct.pack("!i", 2) + b"x",
+            struct.pack("!H", 1) + struct.pack("!i", -2),
+            struct.pack("!H", 1) + struct.pack("!i", 1) + b"\xff",
+            struct.pack("!H", 0) + b"extra",
+        )
+        for payload in malformed:
+            with self.subTest(payload=payload), self.assertRaises(DatabaseProtocolError):
+                decode_data_row(payload)
+
+
+class OutcomeClassificationTests(unittest.TestCase):
+    def test_unexpected_database_sqlstates_are_unknown(self):
+        for sqlstate in ("42601", "40P01", "XX000"):
+            with self.subTest(sqlstate=sqlstate), mock.patch(
+                "postgres_experiment.run_t1", side_effect=DatabaseCommandError(sqlstate)
+            ):
+                result = run_one(Path("/tmp/fixture.sock"), "T1", 0)
+            self.assertEqual(result["record"]["outcome"], "unknown")
+            self.assertEqual(result["record"]["failure_code"], "database-execution-incomplete")
+            self.assertEqual(result["fixtures"], {
+                "completed": False, "failure_category": "database-execution-incomplete"
+            })
 
 
 class ObservationValidationTests(unittest.TestCase):
@@ -232,6 +285,38 @@ class ObservationValidationTests(unittest.TestCase):
         observation["runs"][0]["record"]["observations_digest"] = observation["runs"][0]["fixtures_digest"]
         with self.assertRaises(SystemExit):
             verify_observation(observation, SCHEMA_DIGEST)
+
+    def test_fault_execution_order_must_match_run_schedule(self):
+        observation = sample_observation()
+        fixture = observation["runs"][0]["fixtures"]
+        fixture["execution_order"] = list(reversed(fixture["execution_order"]))
+        observation["runs"][0]["fixtures_digest"] = canonical_digest(fixture)
+        observation["runs"][0]["record"]["observations_digest"] = observation["runs"][0]["fixtures_digest"]
+        with self.assertRaises(SystemExit):
+            verify_observation(observation, SCHEMA_DIGEST)
+
+    def test_nonpass_fixture_schema_is_closed(self):
+        invalid_extras = (
+            {"CandidateDisposition": "pass"},
+            {"disposition": "pass"},
+            {"details": {"failure_category": "database-execution-incomplete"}},
+        )
+        for extra in invalid_extras:
+            with self.subTest(extra=extra):
+                observation = sample_observation()
+                run = observation["runs"][0]
+                run["fixtures"] = {
+                    "completed": False,
+                    "failure_category": "database-execution-incomplete",
+                    **extra,
+                }
+                digest = canonical_digest(run["fixtures"])
+                run["record"] = record_json(
+                    "T1", 0, RunOutcome.UNKNOWN, "database-execution-incomplete", digest
+                )
+                run["fixtures_digest"] = digest
+                with self.assertRaises(SystemExit):
+                    verify_observation(observation, SCHEMA_DIGEST)
 
     def test_cleanup_false_fails(self):
         observation = sample_observation()

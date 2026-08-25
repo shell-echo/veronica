@@ -2,7 +2,8 @@ CREATE TABLE source_revision (
     source_id text NOT NULL,
     revision bigint NOT NULL CHECK (revision > 0),
     payload_digest text NOT NULL CHECK (payload_digest ~ '^sha256:[0-9a-f]{64}$'),
-    PRIMARY KEY (source_id, revision)
+    PRIMARY KEY (source_id, revision),
+    UNIQUE (source_id, revision, payload_digest)
 );
 
 CREATE TABLE source_current (
@@ -17,7 +18,8 @@ CREATE TABLE outbox_entry (
     source_id text NOT NULL,
     source_revision bigint NOT NULL,
     payload_digest text NOT NULL CHECK (payload_digest ~ '^sha256:[0-9a-f]{64}$'),
-    FOREIGN KEY (source_id, source_revision) REFERENCES source_revision(source_id, revision)
+    FOREIGN KEY (source_id, source_revision, payload_digest)
+        REFERENCES source_revision(source_id, revision, payload_digest)
 );
 
 CREATE TABLE inbox_attempt (
@@ -125,6 +127,45 @@ RETURNS boolean LANGUAGE sql STABLE AS $$
     FROM dispatch_current c
     JOIN dispatch_revision r USING (operation_id, revision)
     WHERE c.operation_id = request_operation AND r.payload_digest = request_payload;
+$$;
+
+CREATE FUNCTION process_message(request_message text, request_payload text) RETURNS text
+LANGUAGE plpgsql AS $$
+DECLARE
+    existing_digest text;
+    existing_receipt text;
+    source_identity text := 'consumer-' || request_message;
+BEGIN
+    SELECT payload_digest, receipt_id INTO existing_digest, existing_receipt
+    FROM consumer_receipt WHERE message_id = request_message;
+    IF FOUND THEN
+        IF existing_digest <> request_payload THEN
+            RAISE EXCEPTION USING ERRCODE = 'P1001', MESSAGE = 'message payload conflict';
+        END IF;
+        RETURN existing_receipt;
+    END IF;
+    BEGIN
+        INSERT INTO consumer_receipt VALUES
+            (request_message, request_payload, 'receipt-' || request_message);
+        INSERT INTO consumer_state VALUES
+            ('state-' || request_message, 1, request_payload);
+        INSERT INTO consumer_watermark VALUES (request_message, request_message);
+        INSERT INTO synthetic_effect VALUES (request_message, 1);
+        INSERT INTO source_revision VALUES (source_identity, 1, request_payload);
+        INSERT INTO source_current VALUES (source_identity, 1);
+        INSERT INTO outbox_entry VALUES
+            ('generated-' || request_message, 'generated-message-' || request_message,
+             source_identity, 1, request_payload);
+        RETURN 'receipt-' || request_message;
+    EXCEPTION WHEN unique_violation THEN
+        SELECT payload_digest, receipt_id INTO existing_digest, existing_receipt
+        FROM consumer_receipt WHERE message_id = request_message;
+        IF FOUND AND existing_digest = request_payload THEN
+            RETURN existing_receipt;
+        END IF;
+        RAISE;
+    END;
+END;
 $$;
 
 CREATE TRIGGER source_revision_immutable BEFORE UPDATE OR DELETE ON source_revision

@@ -60,7 +60,9 @@ class DatabaseProtocolError(RuntimeError):
 
 
 class DatabaseCommandError(DatabaseProtocolError):
-    pass
+    def __init__(self, sqlstate: str):
+        self.sqlstate = sqlstate
+        super().__init__(f"database command failed with SQLSTATE {sqlstate}")
 
 
 class FixtureInvariantError(AssertionError):
@@ -92,6 +94,32 @@ def recv_exact(stream: socket.socket, size: int) -> bytes:
         chunks.append(chunk)
         remaining -= len(chunk)
     return b"".join(chunks)
+
+
+def decode_data_row(payload: bytes) -> Tuple[Optional[str], ...]:
+    try:
+        if len(payload) < 2:
+            raise DatabaseProtocolError("malformed DataRow column count")
+        count = struct.unpack("!H", payload[:2])[0]
+        offset = 2
+        values: List[Optional[str]] = []
+        for _ in range(count):
+            if len(payload) - offset < 4:
+                raise DatabaseProtocolError("malformed DataRow column length")
+            length = struct.unpack("!i", payload[offset : offset + 4])[0]
+            offset += 4
+            if length == -1:
+                values.append(None)
+                continue
+            if length < 0 or length > len(payload) - offset:
+                raise DatabaseProtocolError("malformed DataRow column payload")
+            values.append(payload[offset : offset + length].decode("utf-8", errors="strict"))
+            offset += length
+        if offset != len(payload):
+            raise DatabaseProtocolError("malformed DataRow trailing bytes")
+        return tuple(values)
+    except (struct.error, UnicodeDecodeError) as error:
+        raise DatabaseProtocolError("malformed DataRow encoding") from error
 
 
 @dataclass(frozen=True)
@@ -137,22 +165,12 @@ class WireClient:
                     raise DatabaseProtocolError("only local trust authentication is allowed")
                 authenticated = True
             elif kind == b"D":
-                count = struct.unpack("!H", payload[:2])[0]
-                offset = 2
-                values: List[Optional[str]] = []
-                for _ in range(count):
-                    length = struct.unpack("!i", payload[offset : offset + 4])[0]
-                    offset += 4
-                    if length == -1:
-                        values.append(None)
-                    else:
-                        values.append(payload[offset : offset + length].decode("utf-8"))
-                        offset += length
-                if offset != len(payload):
-                    raise DatabaseProtocolError("malformed DataRow")
-                rows.append(tuple(values))
+                rows.append(decode_data_row(payload))
             elif kind == b"C":
-                commands.append(payload.rstrip(b"\x00").decode("utf-8", errors="strict"))
+                try:
+                    commands.append(payload.rstrip(b"\x00").decode("utf-8", errors="strict"))
+                except UnicodeDecodeError as error:
+                    raise DatabaseProtocolError("malformed CommandComplete encoding") from error
             elif kind == b"E":
                 fields: Dict[str, str] = {}
                 for item in payload.rstrip(b"\x00").split(b"\x00"):
@@ -164,7 +182,7 @@ class WireClient:
                     raise DatabaseProtocolError("database did not authenticate")
                 if error_fields is not None:
                     code = error_fields.get("C", "unknown")
-                    raise DatabaseCommandError(f"database command failed with SQLSTATE {code}")
+                    raise DatabaseCommandError(code)
                 return QueryResult(tuple(rows), tuple(commands))
             elif kind in (b"S", b"K", b"T", b"N", b"1", b"2", b"3", b"n", b"t"):
                 continue
@@ -217,6 +235,27 @@ def assert_equal(actual, expected, label: str) -> None:
         raise FixtureInvariantError(f"{label}: expected {expected!r}, got {actual!r}")
 
 
+def require_sqlstate(error: DatabaseCommandError, expected: str, label: str) -> None:
+    if error.sqlstate != expected:
+        raise error
+
+
+def execute_phases(schedule: Tuple[str, ...], phases) -> Dict[str, object]:
+    if len(schedule) != len(phases) or set(schedule) != set(phases):
+        raise FixtureInvariantError("fault schedule does not exactly cover fixture phases")
+    observations: Dict[str, object] = {}
+    execution_order: List[str] = []
+    for name in schedule:
+        result = phases[name]()
+        overlap = set(observations).intersection(result)
+        if overlap:
+            raise FixtureInvariantError(f"fixture phases produced duplicate observations: {sorted(overlap)!r}")
+        observations.update(result)
+        execution_order.append(name)
+    observations["execution_order"] = execution_order
+    return observations
+
+
 def source_outbox_sql(prefix: str, payload: str, outbox_id: str, message_id: str) -> str:
     source_id = f"source-{prefix}"
     return (
@@ -230,168 +269,196 @@ def source_outbox_sql(prefix: str, payload: str, outbox_id: str, message_id: str
 
 
 def consumer_sql(message_id: str, payload: str) -> str:
-    source_id = f"consumer-{message_id}"
-    return (
-        f"INSERT INTO consumer_receipt VALUES ({sql_literal(message_id)},{sql_literal(payload)},"
-        f"{sql_literal('receipt-' + message_id)});"
-        f"INSERT INTO consumer_state VALUES ({sql_literal('state-' + message_id)},1,{sql_literal(payload)});"
-        f"INSERT INTO consumer_watermark VALUES ({sql_literal(message_id)},{sql_literal(message_id)});"
-        f"INSERT INTO synthetic_effect VALUES ({sql_literal(message_id)},1);"
-        f"INSERT INTO source_revision VALUES ({sql_literal(source_id)},1,{sql_literal(payload)});"
-        f"INSERT INTO source_current VALUES ({sql_literal(source_id)},1);"
-        "INSERT INTO outbox_entry VALUES ("
-        f"{sql_literal('generated-' + message_id)},{sql_literal('generated-message-' + message_id)},"
-        f"{sql_literal(source_id)},1,{sql_literal(payload)});"
-    )
+    return f"SELECT process_message({sql_literal(message_id)},{sql_literal(payload)});"
 
 
 def process_or_get(socket_path: Path, message_id: str, payload: str) -> str:
-    rows = execute(
-        socket_path,
-        "SELECT payload_digest,receipt_id FROM consumer_receipt WHERE message_id=" + sql_literal(message_id),
-    ).rows
-    if rows:
-        if rows != ((payload, f"receipt-{message_id}"),):
-            raise FixtureInvariantError("existing receipt payload/identity conflict")
-        return rows[0][1] or ""
-    execute(socket_path, "BEGIN;" + consumer_sql(message_id, payload) + "COMMIT;")
-    return f"receipt-{message_id}"
+    return query_scalar(socket_path, consumer_sql(message_id, payload))
 
 
-def run_t1(socket_path: Path, index: int) -> Dict[str, object]:
+def run_t1(socket_path: Path, index: int, schedule: Tuple[str, ...]) -> Dict[str, object]:
     prefix = f"t1-{index}"
     payload = payload_digest(prefix)
 
-    atomic_outbox = f"outbox-atomic-{prefix}"
-    execute(socket_path, source_outbox_sql(f"atomic-{prefix}", payload, atomic_outbox, f"message-atomic-{prefix}"))
-    conflict_source = f"source-atomic-conflict-{prefix}"
-    try:
+    def before_commit() -> Dict[str, object]:
+        atomic_outbox = f"outbox-atomic-{prefix}"
+        execute(socket_path, source_outbox_sql(f"atomic-{prefix}", payload, atomic_outbox, f"message-atomic-{prefix}"))
+        conflict_source = f"source-atomic-conflict-{prefix}"
+        try:
+            execute(
+                socket_path,
+                "BEGIN;"
+                f"INSERT INTO source_revision VALUES ({sql_literal(conflict_source)},1,{sql_literal(payload)});"
+                f"INSERT INTO source_current VALUES ({sql_literal(conflict_source)},1);"
+                "INSERT INTO outbox_entry VALUES ("
+                f"{sql_literal(atomic_outbox)},{sql_literal('message-conflict-' + prefix)},"
+                f"{sql_literal(conflict_source)},1,{sql_literal(payload)});COMMIT;",
+            )
+            raise FixtureInvariantError("source/outbox conflict unexpectedly committed")
+        except DatabaseCommandError as error:
+            require_sqlstate(error, "23505", "source/outbox conflict")
+        atomic = query_scalar(
+            socket_path,
+            "SELECT (SELECT count(*) FROM source_revision WHERE source_id=" + sql_literal(conflict_source)
+            + ") + (SELECT count(*) FROM source_current WHERE source_id=" + sql_literal(conflict_source) + ")",
+        ) == "0"
+
+        crash_message = f"message-crash-{prefix}"
+        execute(socket_path, source_outbox_sql(f"crash-{prefix}", payload, f"outbox-crash-{prefix}", crash_message))
         execute(
             socket_path,
-            "BEGIN;"
-            f"INSERT INTO source_revision VALUES ({sql_literal(conflict_source)},1,{sql_literal(payload)});"
-            f"INSERT INTO source_current VALUES ({sql_literal(conflict_source)},1);"
-            "INSERT INTO outbox_entry VALUES ("
-            f"{sql_literal(atomic_outbox)},{sql_literal('message-conflict-' + prefix)},"
-            f"{sql_literal(conflict_source)},1,{sql_literal(payload)});COMMIT;",
+            f"INSERT INTO inbox_attempt VALUES ({sql_literal('attempt-crash-' + prefix)},"
+            f"{sql_literal(crash_message)},{sql_literal(payload)});",
         )
-        raise FixtureInvariantError("source/outbox conflict unexpectedly committed")
-    except DatabaseCommandError:
-        pass
-    atomic = query_scalar(
-        socket_path,
-        "SELECT (SELECT count(*) FROM source_revision WHERE source_id=" + sql_literal(conflict_source)
-        + ") + (SELECT count(*) FROM source_current WHERE source_id=" + sql_literal(conflict_source) + ")",
-    ) == "0"
-
-    crash_message = f"message-crash-{prefix}"
-    execute(socket_path, source_outbox_sql(f"crash-{prefix}", payload, f"outbox-crash-{prefix}", crash_message))
-    execute(
-        socket_path,
-        f"INSERT INTO inbox_attempt VALUES ({sql_literal('attempt-crash-' + prefix)},"
-        f"{sql_literal(crash_message)},{sql_literal(payload)});",
-    )
-    crash_client = WireClient(socket_path)
-    crash_client.query("BEGIN;" + consumer_sql(crash_message, payload))
-    crash_client.abort()
-    rollback_count = query_scalar(
-        socket_path,
-        "SELECT count(*) FROM consumer_receipt WHERE message_id=" + sql_literal(crash_message),
-    )
-    assert_equal(rollback_count, "0", "crash-before-commit rollback")
-    process_or_get(socket_path, crash_message, payload)
-    retry_count = query_scalar(
-        socket_path,
-        "SELECT count(*) FROM synthetic_effect WHERE message_id=" + sql_literal(crash_message),
-    )
-    assert_equal(retry_count, "1", "crash retry effect count")
-
-    response_message = f"message-response-{prefix}"
-    execute(socket_path, source_outbox_sql(f"response-{prefix}", payload, f"outbox-response-{prefix}", response_message))
-    execute(
-        socket_path,
-        f"INSERT INTO inbox_attempt VALUES ({sql_literal('attempt-response-' + prefix)},"
-        f"{sql_literal(response_message)},{sql_literal(payload)});",
-    )
-    response_client = WireClient(socket_path)
-    response_client.query("BEGIN;" + consumer_sql(response_message, payload))
-    response_client.send_query("COMMIT;")
-    response_client.abort()
-    poll_deadline = time.monotonic() + 5
-    committed = False
-    while time.monotonic() < poll_deadline:
-        if query_scalar(
-            socket_path,
-            "SELECT count(*) FROM consumer_receipt WHERE message_id=" + sql_literal(response_message),
-        ) == "1":
-            committed = True
-            break
-        time.sleep(0.02)
-    assert_equal(committed, True, "commit-before-response-loss convergence")
-    first_receipt = process_or_get(socket_path, response_message, payload)
-    second_receipt = process_or_get(socket_path, response_message, payload)
-    assert_equal(first_receipt, second_receipt, "duplicate delivery receipt")
-    duplicate_count = int(
-        query_scalar(
-            socket_path,
-            "SELECT effect_count FROM synthetic_effect WHERE message_id=" + sql_literal(response_message),
+        crash_client = WireClient(socket_path)
+        crash_client.query("BEGIN;" + consumer_sql(crash_message, payload))
+        crash_client.abort()
+        rollback_count = query_scalar(
+            socket_path, "SELECT count(*) FROM consumer_receipt WHERE message_id=" + sql_literal(crash_message)
         )
-    )
-    assert_equal(duplicate_count, 1, "duplicate delivery effect count")
-    try:
-        execute(
-            socket_path,
-            "UPDATE consumer_receipt SET receipt_id='mutated' WHERE message_id=" + sql_literal(response_message),
+        assert_equal(rollback_count, "0", "crash-before-commit rollback")
+        process_or_get(socket_path, crash_message, payload)
+        retry_count = query_scalar(
+            socket_path, "SELECT count(*) FROM synthetic_effect WHERE message_id=" + sql_literal(crash_message)
         )
-        raise FixtureInvariantError("consumer receipt mutation unexpectedly succeeded")
-    except DatabaseCommandError:
-        receipt_immutable = True
+        return {
+            "source_outbox_atomic": atomic,
+            "crash_before_rollback": rollback_count == "0",
+            "retry_committed_once": retry_count == "1",
+        }
 
-    try:
-        execute(
-            socket_path,
-            "BEGIN;INSERT INTO consumer_receipt VALUES ("
-            f"{sql_literal(response_message)},{sql_literal(payload_digest(prefix + '-wrong'))},"
-            f"{sql_literal('conflicting-receipt-' + prefix)});COMMIT;",
-        )
-        raise FixtureInvariantError("payload conflict unexpectedly committed")
-    except DatabaseCommandError:
-        payload_conflict = True
+    def after_commit_before_response() -> Dict[str, object]:
+        message = f"message-response-{prefix}"
+        execute(socket_path, source_outbox_sql(f"response-{prefix}", payload, f"outbox-response-{prefix}", message))
+        response_client = WireClient(socket_path)
+        response_client.query("BEGIN;" + consumer_sql(message, payload))
+        response_client.send_query("COMMIT;")
+        response_client.abort()
+        deadline = time.monotonic() + 5
+        committed = False
+        while time.monotonic() < deadline:
+            if query_scalar(socket_path, "SELECT count(*) FROM consumer_receipt WHERE message_id=" + sql_literal(message)) == "1":
+                committed = True
+                break
+            time.sleep(0.02)
+        assert_equal(committed, True, "commit-before-response-loss convergence")
+        assert_equal(process_or_get(socket_path, message, payload), f"receipt-{message}", "response-loss receipt")
+        return {"response_loss_converged": committed}
 
-    conflict_message = f"message-generated-conflict-{prefix}"
-    generated_id = f"generated-{conflict_message}"
-    execute(socket_path, source_outbox_sql(f"preconflict-{prefix}", payload, generated_id, f"preexisting-{prefix}"))
-    execute(socket_path, source_outbox_sql(f"target-{prefix}", payload, f"target-outbox-{prefix}", conflict_message))
-    try:
-        execute(socket_path, "BEGIN;" + consumer_sql(conflict_message, payload) + "COMMIT;")
-        raise FixtureInvariantError("generated outbox conflict unexpectedly committed")
-    except DatabaseCommandError:
-        pass
-    conflict_rollback = query_scalar(
-        socket_path,
-        "SELECT count(*) FROM consumer_receipt WHERE message_id=" + sql_literal(conflict_message),
-    ) == "0"
+    def duplicate_delivery() -> Dict[str, object]:
+        message = f"message-concurrent-{prefix}"
+        barrier = threading.Barrier(2)
+        receipts: List[str] = []
+        errors: List[BaseException] = []
 
-    observations = {
-        "source_outbox_atomic": atomic,
-        "crash_before_rollback": rollback_count == "0",
-        "retry_committed_once": retry_count == "1",
-        "response_loss_converged": committed,
-        "duplicate_effect_count": duplicate_count,
-        "payload_conflict_rejected": payload_conflict,
-        "generated_outbox_conflict_rolled_back": conflict_rollback,
-        "receipt_immutable": receipt_immutable,
-    }
-    assert_equal(observations, {
+        def contender() -> None:
+            try:
+                barrier.wait(timeout=5)
+                receipts.append(process_or_get(socket_path, message, payload))
+            except BaseException as error:
+                errors.append(error)
+
+        threads = (threading.Thread(target=contender), threading.Thread(target=contender))
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(timeout=10)
+        if any(thread.is_alive() for thread in threads) or errors:
+            raise DatabaseProtocolError("concurrent duplicate delivery did not complete cleanly")
+        expected_receipt = f"receipt-{message}"
+        assert_equal(receipts, [expected_receipt, expected_receipt], "concurrent duplicate receipts")
+        source_id = f"consumer-{message}"
+        counts = {
+            "receipt": int(query_scalar(socket_path, "SELECT count(*) FROM consumer_receipt WHERE message_id=" + sql_literal(message))),
+            "state": int(query_scalar(socket_path, "SELECT count(*) FROM consumer_state WHERE state_id=" + sql_literal("state-" + message))),
+            "watermark": int(query_scalar(socket_path, "SELECT count(*) FROM consumer_watermark WHERE message_id=" + sql_literal(message))),
+            "effect": int(query_scalar(socket_path, "SELECT count(*) FROM synthetic_effect WHERE message_id=" + sql_literal(message))),
+            "source_revision": int(query_scalar(socket_path, "SELECT count(*) FROM source_revision WHERE source_id=" + sql_literal(source_id))),
+            "source_current": int(query_scalar(socket_path, "SELECT count(*) FROM source_current WHERE source_id=" + sql_literal(source_id))),
+            "generated_outbox": int(query_scalar(socket_path, "SELECT count(*) FROM outbox_entry WHERE outbox_id=" + sql_literal("generated-" + message))),
+        }
+        assert_equal(counts, {key: 1 for key in counts}, "concurrent duplicate fact counts")
+        return {"concurrent_duplicate_receipt": True, "concurrent_duplicate_fact_counts": counts}
+
+    def late_observation() -> Dict[str, object]:
+        message = f"message-immutable-{prefix}"
+        process_or_get(socket_path, message, payload)
+        try:
+            execute(socket_path, "UPDATE consumer_receipt SET receipt_id='mutated' WHERE message_id=" + sql_literal(message))
+            raise FixtureInvariantError("consumer receipt mutation unexpectedly succeeded")
+        except DatabaseCommandError as error:
+            require_sqlstate(error, "P0001", "receipt immutability")
+        return {"receipt_immutable": True}
+
+    def export_unavailable() -> Dict[str, object]:
+        message = f"message-payload-conflict-{prefix}"
+        process_or_get(socket_path, message, payload)
+        try:
+            process_or_get(socket_path, message, payload_digest(prefix + "-wrong"))
+            raise FixtureInvariantError("payload conflict unexpectedly converged")
+        except DatabaseCommandError as error:
+            require_sqlstate(error, "P1001", "payload conflict")
+        return {"payload_conflict_rejected": True}
+
+    def stale_fencing_token() -> Dict[str, object]:
+        conflict_message = f"message-generated-conflict-{prefix}"
+        generated_id = f"generated-{conflict_message}"
+        execute(socket_path, source_outbox_sql(f"preconflict-{prefix}", payload, generated_id, f"preexisting-{prefix}"))
+        try:
+            process_or_get(socket_path, conflict_message, payload)
+            raise FixtureInvariantError("generated outbox conflict unexpectedly committed")
+        except DatabaseCommandError as error:
+            require_sqlstate(error, "23505", "generated outbox conflict")
+        conflict_rollback = query_scalar(
+            socket_path, "SELECT count(*) FROM consumer_receipt WHERE message_id=" + sql_literal(conflict_message)
+        ) == "0"
+
+        source_id = f"source-digest-mismatch-{prefix}"
+        wrong_payload = payload_digest(prefix + "-digest-mismatch")
+        execute(socket_path, f"INSERT INTO source_revision VALUES ({sql_literal(source_id)},1,{sql_literal(payload)});")
+        try:
+            execute(
+                socket_path,
+                "INSERT INTO outbox_entry VALUES ("
+                f"{sql_literal('outbox-digest-mismatch-' + prefix)},{sql_literal('message-digest-mismatch-' + prefix)},"
+                f"{sql_literal(source_id)},1,{sql_literal(wrong_payload)});",
+            )
+            raise FixtureInvariantError("outbox/source digest mismatch unexpectedly committed")
+        except DatabaseCommandError as error:
+            require_sqlstate(error, "23503", "outbox/source digest mismatch")
+        mismatch_rejected = query_scalar(
+            socket_path, "SELECT count(*) FROM outbox_entry WHERE outbox_id=" + sql_literal("outbox-digest-mismatch-" + prefix)
+        ) == "0"
+        return {
+            "generated_outbox_conflict_rolled_back": conflict_rollback,
+            "source_digest_mismatch_rejected": mismatch_rejected,
+        }
+
+    observations = execute_phases(schedule, {
+        "before-authoritative-commit": before_commit,
+        "after-authoritative-commit-before-response": after_commit_before_response,
+        "duplicate-delivery": duplicate_delivery,
+        "late-observation": late_observation,
+        "export-unavailable": export_unavailable,
+        "stale-fencing-token": stale_fencing_token,
+    })
+    expected = {
         "source_outbox_atomic": True,
         "crash_before_rollback": True,
         "retry_committed_once": True,
         "response_loss_converged": True,
-        "duplicate_effect_count": 1,
+        "concurrent_duplicate_receipt": True,
+        "concurrent_duplicate_fact_counts": {
+            "receipt": 1, "state": 1, "watermark": 1, "effect": 1,
+            "source_revision": 1, "source_current": 1, "generated_outbox": 1,
+        },
+        "receipt_immutable": True,
         "payload_conflict_rejected": True,
         "generated_outbox_conflict_rolled_back": True,
-        "receipt_immutable": True,
-    }, "T1 observations")
+        "source_digest_mismatch_rejected": True,
+        "execution_order": list(schedule),
+    }
+    assert_equal(observations, expected, "T1 observations")
     return observations
 
 
@@ -423,122 +490,141 @@ def issue_unknown(socket_path: Path, operation: str, evidence: str) -> None:
     )
 
 
-def run_t4(socket_path: Path, index: int) -> Dict[str, object]:
+def run_t4(socket_path: Path, index: int, schedule: Tuple[str, ...]) -> Dict[str, object]:
     prefix = f"t4-{index}"
-    operation = f"operation-{prefix}"
-    payload = payload_digest(operation)
-    issue_unknown(socket_path, operation, f"evidence-initial-{prefix}")
-    execute(
-        socket_path,
-        "INSERT INTO dispatch_observation VALUES ("
-        f"{sql_literal('observation-' + prefix)},{sql_literal(operation)},{sql_literal(payload)},"
-        "'possibly_dispatched','unknown');",
-    )
-    blind_retry_forbidden = query_scalar(
-        socket_path,
-        "SELECT NOT retry_allowed("
-        f"{sql_literal(operation)},{sql_literal(payload)},NULL)",
-    ) == "t"
-    contract = f"contract-{prefix}"
-    execute(
-        socket_path,
-        "INSERT INTO external_idempotency_contract VALUES ("
-        f"{sql_literal(contract)},{sql_literal(operation)},{sql_literal(payload)});",
-    )
-    exact_contract = query_scalar(
-        socket_path,
-        "SELECT retry_allowed("
-        f"{sql_literal(operation)},{sql_literal(payload)},{sql_literal(contract)})",
-    ) == "t"
-    wrong_contract = query_scalar(
-        socket_path,
-        "SELECT retry_allowed("
-        f"{sql_literal(operation)},{sql_literal(payload)},{sql_literal('missing-' + contract)})",
-    ) == "f"
-    try:
-        execute(
-            socket_path,
-            "UPDATE dispatch_observation SET observed_outcome='succeeded' WHERE observation_id="
-            + sql_literal("observation-" + prefix),
-        )
-        raise FixtureInvariantError("protected observation mutation unexpectedly succeeded")
-    except DatabaseCommandError:
-        protected_observation_immutable = True
-    try:
-        execute(
-            socket_path,
-            "UPDATE external_idempotency_contract SET payload_digest="
-            + sql_literal(payload_digest(prefix + "-mutated"))
-            + " WHERE contract_id=" + sql_literal(contract),
-        )
-        raise FixtureInvariantError("idempotency contract mutation unexpectedly succeeded")
-    except DatabaseCommandError:
-        contract_immutable = True
-    reconciled = int(
-        query_scalar(
-            socket_path,
-            reconcile_sql(operation, 1, "dispatched", "succeeded", f"evidence-success-{prefix}"),
-        )
-    )
-    stale = int(
-        query_scalar(
-            socket_path,
-            reconcile_sql(operation, 1, "not_dispatched", "unknown", f"evidence-stale-{prefix}"),
-        )
-    )
-    history = int(
-        query_scalar(socket_path, "SELECT count(*) FROM dispatch_revision WHERE operation_id=" + sql_literal(operation))
-    )
-    current_revision = int(
-        query_scalar(socket_path, "SELECT revision FROM dispatch_current WHERE operation_id=" + sql_literal(operation))
-    )
-    try:
-        execute(
-            socket_path,
-            "UPDATE dispatch_current SET revision=1 WHERE operation_id=" + sql_literal(operation),
-        )
-        raise FixtureInvariantError("dispatch current regression unexpectedly succeeded")
-    except DatabaseCommandError:
-        current_regression_rejected = True
+    def before_commit() -> Dict[str, object]:
+        operation = f"operation-blind-{prefix}"
+        payload = payload_digest(operation)
+        issue_unknown(socket_path, operation, f"evidence-blind-{prefix}")
+        forbidden = query_scalar(
+            socket_path, f"SELECT NOT retry_allowed({sql_literal(operation)},{sql_literal(payload)},NULL)"
+        ) == "t"
+        return {"blind_retry_forbidden": forbidden}
 
-    concurrent_operation = f"operation-concurrent-{prefix}"
-    issue_unknown(socket_path, concurrent_operation, f"evidence-concurrent-initial-{prefix}")
-    barrier = threading.Barrier(2)
-    winners: List[int] = []
-    errors: List[BaseException] = []
-
-    def contender(disposition: str, outcome: str, evidence: str) -> None:
+    def after_commit_before_response() -> Dict[str, object]:
+        operation = f"operation-contract-{prefix}"
+        payload = payload_digest(operation)
+        contract = f"contract-{prefix}"
+        issue_unknown(socket_path, operation, f"evidence-contract-{prefix}")
+        execute(
+            socket_path,
+            "INSERT INTO external_idempotency_contract VALUES ("
+            f"{sql_literal(contract)},{sql_literal(operation)},{sql_literal(payload)});",
+        )
+        exact_contract = query_scalar(
+            socket_path, f"SELECT retry_allowed({sql_literal(operation)},{sql_literal(payload)},{sql_literal(contract)})"
+        ) == "t"
+        wrong_contract = query_scalar(
+            socket_path,
+            f"SELECT retry_allowed({sql_literal(operation)},{sql_literal(payload)},{sql_literal('missing-' + contract)})",
+        ) == "f"
         try:
-            barrier.wait(timeout=5)
-            winners.append(int(query_scalar(socket_path, reconcile_sql(concurrent_operation, 1, disposition, outcome, evidence))))
-        except BaseException as error:
-            errors.append(error)
+            execute(
+                socket_path,
+                "UPDATE external_idempotency_contract SET payload_digest="
+                + sql_literal(payload_digest(prefix + "-mutated"))
+                + " WHERE contract_id=" + sql_literal(contract),
+            )
+            raise FixtureInvariantError("idempotency contract mutation unexpectedly succeeded")
+        except DatabaseCommandError as error:
+            require_sqlstate(error, "P0001", "idempotency contract immutability")
+        return {
+            "exact_contract_allowed": exact_contract,
+            "wrong_contract_rejected": wrong_contract,
+            "contract_immutable": True,
+        }
 
-    threads = (
-        threading.Thread(target=contender, args=("dispatched", "succeeded", f"evidence-concurrent-a-{prefix}")),
-        threading.Thread(target=contender, args=("not_dispatched", "unknown", f"evidence-concurrent-b-{prefix}")),
-    )
-    for thread in threads:
-        thread.start()
-    for thread in threads:
-        thread.join(timeout=10)
-    if any(thread.is_alive() for thread in threads) or errors:
-        raise DatabaseProtocolError("concurrent reconciliation did not complete cleanly")
-    concurrent_winner_count = sum(winners)
+    def duplicate_delivery() -> Dict[str, object]:
+        operation = f"operation-concurrent-{prefix}"
+        issue_unknown(socket_path, operation, f"evidence-concurrent-initial-{prefix}")
+        barrier = threading.Barrier(2)
+        winners: List[int] = []
+        errors: List[BaseException] = []
 
-    observations = {
-        "blind_retry_forbidden": blind_retry_forbidden,
-        "exact_contract_allowed": exact_contract,
-        "wrong_contract_rejected": wrong_contract,
-        "protected_observation_immutable": protected_observation_immutable,
-        "contract_immutable": contract_immutable,
-        "single_reconcile_successor": reconciled == 1,
-        "stale_reconcile_rejected": stale == 0,
-        "concurrent_winner_count": concurrent_winner_count,
-        "history_revisions": history,
-        "current_revision": current_revision,
-        "current_regression_rejected": current_regression_rejected,
-    }
+        def contender(disposition: str, outcome: str, evidence: str) -> None:
+            try:
+                barrier.wait(timeout=5)
+                winners.append(int(query_scalar(socket_path, reconcile_sql(operation, 1, disposition, outcome, evidence))))
+            except BaseException as error:
+                errors.append(error)
+
+        threads = (
+            threading.Thread(target=contender, args=("dispatched", "succeeded", f"evidence-concurrent-a-{prefix}")),
+            threading.Thread(target=contender, args=("not_dispatched", "unknown", f"evidence-concurrent-b-{prefix}")),
+        )
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(timeout=10)
+        if any(thread.is_alive() for thread in threads) or errors:
+            raise DatabaseProtocolError("concurrent reconciliation did not complete cleanly")
+        return {"concurrent_winner_count": sum(winners)}
+
+    def late_observation() -> Dict[str, object]:
+        operation = f"operation-observation-{prefix}"
+        payload = payload_digest(operation)
+        observation = f"observation-{prefix}"
+        execute(
+            socket_path,
+            "INSERT INTO dispatch_observation VALUES ("
+            f"{sql_literal(observation)},{sql_literal(operation)},{sql_literal(payload)},"
+            "'possibly_dispatched','unknown');",
+        )
+        try:
+            execute(
+                socket_path,
+                "UPDATE dispatch_observation SET observed_outcome='succeeded' WHERE observation_id="
+                + sql_literal(observation),
+            )
+            raise FixtureInvariantError("protected observation mutation unexpectedly succeeded")
+        except DatabaseCommandError as error:
+            require_sqlstate(error, "P0001", "protected observation immutability")
+        return {"protected_observation_immutable": True}
+
+    def export_unavailable() -> Dict[str, object]:
+        operation = f"operation-reconcile-{prefix}"
+        issue_unknown(socket_path, operation, f"evidence-reconcile-initial-{prefix}")
+        reconciled = int(query_scalar(
+            socket_path, reconcile_sql(operation, 1, "dispatched", "succeeded", f"evidence-reconcile-success-{prefix}")
+        ))
+        history = int(query_scalar(
+            socket_path, "SELECT count(*) FROM dispatch_revision WHERE operation_id=" + sql_literal(operation)
+        ))
+        current = int(query_scalar(
+            socket_path, "SELECT revision FROM dispatch_current WHERE operation_id=" + sql_literal(operation)
+        ))
+        return {
+            "single_reconcile_successor": reconciled == 1,
+            "history_revisions": history,
+            "current_revision": current,
+        }
+
+    def stale_fencing_token() -> Dict[str, object]:
+        operation = f"operation-stale-{prefix}"
+        issue_unknown(socket_path, operation, f"evidence-stale-initial-{prefix}")
+        assert_equal(
+            int(query_scalar(socket_path, reconcile_sql(operation, 1, "dispatched", "succeeded", f"evidence-stale-success-{prefix}"))),
+            1,
+            "stale fixture initial reconciliation",
+        )
+        stale = int(query_scalar(
+            socket_path, reconcile_sql(operation, 1, "not_dispatched", "unknown", f"evidence-stale-loser-{prefix}")
+        ))
+        try:
+            execute(socket_path, "UPDATE dispatch_current SET revision=1 WHERE operation_id=" + sql_literal(operation))
+            raise FixtureInvariantError("dispatch current regression unexpectedly succeeded")
+        except DatabaseCommandError as error:
+            require_sqlstate(error, "P0001", "dispatch current regression")
+        return {"stale_reconcile_rejected": stale == 0, "current_regression_rejected": True}
+
+    observations = execute_phases(schedule, {
+        "before-authoritative-commit": before_commit,
+        "after-authoritative-commit-before-response": after_commit_before_response,
+        "duplicate-delivery": duplicate_delivery,
+        "late-observation": late_observation,
+        "export-unavailable": export_unavailable,
+        "stale-fencing-token": stale_fencing_token,
+    })
     assert_equal(observations, {
         "blind_retry_forbidden": True,
         "exact_contract_allowed": True,
@@ -551,6 +637,7 @@ def run_t4(socket_path: Path, index: int) -> Dict[str, object]:
         "history_revisions": 2,
         "current_revision": 2,
         "current_regression_rejected": True,
+        "execution_order": list(schedule),
     }, "T4 observations")
     return observations
 
@@ -602,8 +689,9 @@ def record_json(hypothesis: str, index: int, outcome: RunOutcome, failure_code: 
 
 
 def run_one(socket_path: Path, hypothesis: str, index: int) -> Dict[str, object]:
+    schedule = make_fault_schedule(SEED, index, 6)
     try:
-        fixtures = run_t1(socket_path, index) if hypothesis == "T1" else run_t4(socket_path, index)
+        fixtures = run_t1(socket_path, index, schedule) if hypothesis == "T1" else run_t4(socket_path, index, schedule)
         outcome = RunOutcome.PASS
         failure_code = None
     except FixtureInvariantError:
@@ -611,9 +699,9 @@ def run_one(socket_path: Path, hypothesis: str, index: int) -> Dict[str, object]
         outcome = RunOutcome.FAIL
         failure_code = "fixture-invariant-violation"
     except DatabaseCommandError:
-        fixtures = {"completed": False, "failure_category": "fixture-invariant-violation"}
-        outcome = RunOutcome.FAIL
-        failure_code = "fixture-invariant-violation"
+        fixtures = {"completed": False, "failure_category": "database-execution-incomplete"}
+        outcome = RunOutcome.UNKNOWN
+        failure_code = "database-execution-incomplete"
     except DatabaseProtocolError:
         fixtures = {"completed": False, "failure_category": "server-protocol-uncertain"}
         outcome = RunOutcome.UNKNOWN

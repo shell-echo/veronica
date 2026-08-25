@@ -33,8 +33,10 @@ later unit that actually uses the artifact.
 ## Resource envelope
 
 The maximum future per-unit envelope is 6 logical CPUs, 12 GiB RAM, 30 GiB cleanable scratch, 24
-child processes, 8 containers, 2 VMs, 12 loopback-only dynamic ports, and 90 minutes per candidate
-run. F1 itself starts no service, container, or VM and binds no port.
+child processes, 8 containers, 2 VMs, 12 distinct loopback-only allocated port endpoints, and 90
+minutes per candidate run. Each recorded listener endpoint contains one IP literal and one concrete
+port in `1..65535`; the cap counts endpoints, not distinct host strings. F1 itself starts no service,
+container, or VM and binds no port.
 
 ## Commands
 
@@ -59,8 +61,11 @@ voting:
 
 - one candidate being excluded never means the architecture failed;
 - a passing candidate never removes or hides other excluded or unknown candidates;
+- neither pass nor fail can be derived before the exact T-specific family matrix is frozen, and the
+  runner rejects caller-selected family substitutions;
 - a T-level failure additionally requires every family in the frozen matrix and the reference
-  boundary to reproduce the same accepted BP04 failure, with independent architecture confirmation;
+  boundary to reproduce the same identified accepted BP04 failure code, with independent
+  architecture confirmation;
 - everything not satisfying the exact pass or fail rule remains unknown.
 
 All seven T items remain applicable under r24. A later applicability change is upstream input drift

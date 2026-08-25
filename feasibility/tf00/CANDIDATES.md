@@ -36,7 +36,24 @@ a live system inventory.
 
 ## Candidate-family rule
 
-F2-F6 must freeze their exact candidate families before the first run. A candidate exclusion is kept
+The F1-frozen family identifiers are:
+
+| T item | Exact required family identifiers |
+|---|---|
+| T1 | `postgresql`, `python-state-machine-reference` |
+| T2 | `temporal-server`, `python-state-machine-reference` |
+| T3 | `temporal-server`, `python-state-machine-reference` |
+| T4 | `postgresql`, `python-state-machine-reference` |
+| T5 | `http-sse-provider`, `subprocess-stdio-provider` |
+| T6 | `apple-container`, `boxlite` |
+| T7 | `otel-collector`, `in-memory-telemetry-reference` |
+
+The runner owns this exact mapping; a result producer cannot substitute a smaller or caller-chosen
+family set. A later family change is input drift and requires updating and re-reviewing this baseline
+before any affected result is reduced.
+
+F2-F6 must execute the applicable exact F1-frozen families and candidates declared by their reviewed
+dispatch before the first run. A candidate exclusion is kept
 as a result of that candidate and never directly routes to Blueprint revision. A T-level failure is
 available only when every family frozen for that T item and its custom/reference boundary reproduce
 the same accepted BP04 failure and an independent reviewer confirms the architecture route. Otherwise

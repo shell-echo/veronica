@@ -51,6 +51,16 @@ MAX_VMS = 2
 MAX_PORTS = 12
 MAX_RUN_MINUTES = 90
 
+FROZEN_REQUIRED_FAMILIES = {
+    "T1": ("postgresql", "python-state-machine-reference"),
+    "T2": ("temporal-server", "python-state-machine-reference"),
+    "T3": ("temporal-server", "python-state-machine-reference"),
+    "T4": ("postgresql", "python-state-machine-reference"),
+    "T5": ("http-sse-provider", "subprocess-stdio-provider"),
+    "T6": ("apple-container", "boxlite"),
+    "T7": ("otel-collector", "in-memory-telemetry-reference"),
+}
+
 
 def _identifier(value: str, field: str) -> None:
     if not isinstance(value, str) or not IDENTIFIER.fullmatch(value):
@@ -84,6 +94,22 @@ def load_json_strict(text: str) -> Any:
 
 
 @dataclass(frozen=True)
+class ListenerEndpoint:
+    host: str
+    port: int
+
+    def validate(self) -> None:
+        try:
+            address = ipaddress.ip_address(self.host)
+        except (TypeError, ValueError) as error:
+            raise ValidationError("resource: listener host must be an IP literal") from error
+        if not address.is_loopback:
+            raise ValidationError("resource: listener host must be loopback")
+        if not isinstance(self.port, int) or isinstance(self.port, bool) or not 1 <= self.port <= 65535:
+            raise ValidationError("resource: listener port must be an allocated TCP/UDP port")
+
+
+@dataclass(frozen=True)
 class ResourceEnvelope:
     logical_cpu: int
     memory_gib: int
@@ -91,7 +117,7 @@ class ResourceEnvelope:
     child_processes: int
     containers: int
     vms: int
-    listener_hosts: Tuple[str, ...]
+    listener_endpoints: Tuple[ListenerEndpoint, ...]
     run_minutes: int
     credential_values_read: bool = False
     public_network_access: bool = False
@@ -104,7 +130,7 @@ class ResourceEnvelope:
             ("child_processes", self.child_processes, MAX_CHILD_PROCESSES),
             ("containers", self.containers, MAX_CONTAINERS),
             ("vms", self.vms, MAX_VMS),
-            ("listener_hosts", len(self.listener_hosts), MAX_PORTS),
+            ("listener_endpoints", len(self.listener_endpoints), MAX_PORTS),
             ("run_minutes", self.run_minutes, MAX_RUN_MINUTES),
         )
         for name, value, maximum in numeric:
@@ -112,17 +138,22 @@ class ResourceEnvelope:
                 raise ValidationError(f"resource: {name} exceeds frozen envelope")
         if self.logical_cpu == 0 or self.memory_gib == 0 or self.run_minutes == 0:
             raise ValidationError("resource: cpu, memory and time must be positive")
+        if not isinstance(self.credential_values_read, bool):
+            raise ValidationError("resource: credential_values_read must be boolean")
+        if not isinstance(self.public_network_access, bool):
+            raise ValidationError("resource: public_network_access must be boolean")
         if self.credential_values_read:
             raise ValidationError("resource: credential values must never be read")
         if self.public_network_access:
             raise ValidationError("resource: public network access is forbidden")
-        for host in self.listener_hosts:
-            try:
-                address = ipaddress.ip_address(host)
-            except ValueError as error:
-                raise ValidationError("resource: listener must be an IP literal") from error
-            if not address.is_loopback:
-                raise ValidationError("resource: listener must be loopback")
+        if not isinstance(self.listener_endpoints, tuple):
+            raise ValidationError("resource: listener_endpoints must be immutable")
+        for endpoint in self.listener_endpoints:
+            if not isinstance(endpoint, ListenerEndpoint):
+                raise ValidationError("resource: invalid listener endpoint")
+            endpoint.validate()
+        if len(set(self.listener_endpoints)) != len(self.listener_endpoints):
+            raise ValidationError("resource: duplicate listener endpoint")
 
 
 def default_f1_resources() -> ResourceEnvelope:
@@ -133,7 +164,7 @@ def default_f1_resources() -> ResourceEnvelope:
         child_processes=4,
         containers=0,
         vms=0,
-        listener_hosts=(),
+        listener_endpoints=(),
         run_minutes=5,
     )
 
@@ -221,11 +252,12 @@ RESOURCE_KEYS = (
     "child_processes",
     "containers",
     "vms",
-    "listener_hosts",
+    "listener_endpoints",
     "run_minutes",
     "credential_values_read",
     "public_network_access",
 )
+LISTENER_ENDPOINT_KEYS = ("host", "port")
 
 
 def parse_run(data: Mapping[str, Any]) -> RunRecord:
@@ -237,6 +269,14 @@ def parse_run(data: Mapping[str, Any]) -> RunRecord:
         raise ValidationError("resource: object required")
     _exact_keys(resources_data, RESOURCE_KEYS, "resource")
     try:
+        endpoints = []
+        if not isinstance(resources_data["listener_endpoints"], list):
+            raise ValidationError("resource: listener_endpoints array required")
+        for endpoint_data in resources_data["listener_endpoints"]:
+            if not isinstance(endpoint_data, Mapping):
+                raise ValidationError("resource: listener endpoint object required")
+            _exact_keys(endpoint_data, LISTENER_ENDPOINT_KEYS, "listener endpoint")
+            endpoints.append(ListenerEndpoint(host=endpoint_data["host"], port=endpoint_data["port"]))
         resources = ResourceEnvelope(
             logical_cpu=resources_data["logical_cpu"],
             memory_gib=resources_data["memory_gib"],
@@ -244,7 +284,7 @@ def parse_run(data: Mapping[str, Any]) -> RunRecord:
             child_processes=resources_data["child_processes"],
             containers=resources_data["containers"],
             vms=resources_data["vms"],
-            listener_hosts=tuple(resources_data["listener_hosts"]),
+            listener_endpoints=tuple(endpoints),
             run_minutes=resources_data["run_minutes"],
             credential_values_read=resources_data["credential_values_read"],
             public_network_access=resources_data["public_network_access"],
@@ -305,24 +345,46 @@ class CandidateRecord:
             return CandidateDisposition.EXCLUDED
         return CandidateDisposition.UNKNOWN
 
+    def excluded_failure_code(self) -> Optional[str]:
+        if self.disposition() is not CandidateDisposition.EXCLUDED:
+            return None
+        return self.runs[0].failure_code
+
 
 def derive_hypothesis(
     hypothesis_id: str,
     candidates: Sequence[CandidateRecord],
-    required_families: Sequence[str],
     matrix_frozen: bool,
     reference_boundary_ok: Optional[bool],
     reference_reproduces_failure: bool,
+    reference_failure_code: Optional[str],
     independent_architecture_confirmation: bool,
 ) -> HypothesisDisposition:
     if hypothesis_id not in HYPOTHESES:
         raise ValidationError("hypothesis: must be T1 through T7")
-    if not candidates:
+    if not isinstance(matrix_frozen, bool):
+        raise ValidationError("hypothesis: matrix_frozen must be boolean")
+    if reference_boundary_ok is not None and not isinstance(reference_boundary_ok, bool):
+        raise ValidationError("hypothesis: reference_boundary_ok must be boolean or null")
+    for value, field in (
+        (reference_reproduces_failure, "reference_reproduces_failure"),
+        (independent_architecture_confirmation, "independent_architecture_confirmation"),
+    ):
+        if not isinstance(value, bool):
+            raise ValidationError(f"hypothesis: {field} must be boolean")
+    if reference_failure_code is not None:
+        _identifier(reference_failure_code, "hypothesis.reference_failure_code")
+    if reference_boundary_ok is True and (reference_reproduces_failure or reference_failure_code is not None):
+        raise ValidationError("hypothesis: passing reference boundary cannot reproduce a failure")
+    if reference_reproduces_failure and (
+        reference_boundary_ok is not False or reference_failure_code is None
+    ):
+        raise ValidationError("hypothesis: reproduced reference failure requires its exact code")
+    if not reference_reproduces_failure and reference_failure_code is not None:
+        raise ValidationError("hypothesis: reference failure code requires reproduction")
+    if not candidates or not matrix_frozen:
         return HypothesisDisposition.UNKNOWN
-    if len(set(required_families)) != len(required_families) or len(required_families) < 2:
-        raise ValidationError("hypothesis: at least two unique frozen families are required")
-    for family in required_families:
-        _identifier(family, "hypothesis.required_family")
+    required_families = FROZEN_REQUIRED_FAMILIES[hypothesis_id]
     identities = set()
     observed_families = set()
     dispositions = []
@@ -340,9 +402,11 @@ def derive_hypothesis(
         return HypothesisDisposition.UNKNOWN
     if CandidateDisposition.PASS in dispositions and reference_boundary_ok is True:
         return HypothesisDisposition.PASS
+    excluded_failure_codes = {candidate.excluded_failure_code() for candidate in candidates}
     if (
-        matrix_frozen
-        and all(disposition is CandidateDisposition.EXCLUDED for disposition in dispositions)
+        all(disposition is CandidateDisposition.EXCLUDED for disposition in dispositions)
+        and len(excluded_failure_codes) == 1
+        and reference_failure_code in excluded_failure_codes
         and reference_boundary_ok is False
         and reference_reproduces_failure
         and independent_architecture_confirmation

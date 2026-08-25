@@ -92,7 +92,7 @@ def run_mapping() -> dict:
             "child_processes": 4,
             "containers": 0,
             "vms": 0,
-            "listener_hosts": [],
+            "listener_endpoints": [],
             "run_minutes": 5,
             "credential_values_read": False,
             "public_network_access": False,
@@ -137,7 +137,7 @@ class JsonAndRunValidationTests(unittest.TestCase):
 
     def test_non_loopback_and_resource_overage_fail(self):
         mapping = run_mapping()
-        mapping["resources"]["listener_hosts"] = ["0.0.0.0"]
+        mapping["resources"]["listener_endpoints"] = [{"host": "0.0.0.0", "port": 12345}]
         with self.assertRaises(ValidationError):
             parse_run(mapping)
         for field, value in (
@@ -156,8 +156,50 @@ class JsonAndRunValidationTests(unittest.TestCase):
 
     def test_loopback_ipv4_and_ipv6_are_allowed(self):
         mapping = run_mapping()
-        mapping["resources"]["listener_hosts"] = ["127.0.0.1", "::1"]
+        mapping["resources"]["listener_endpoints"] = [
+            {"host": "127.0.0.1", "port": 12345},
+            {"host": "::1", "port": 12346},
+        ]
         parse_run(mapping)
+
+    def test_listener_limit_counts_endpoints_and_rejects_invalid_ports(self):
+        mapping = run_mapping()
+        mapping["resources"]["listener_endpoints"] = [
+            {"host": "127.0.0.1", "port": 20000 + index} for index in range(13)
+        ]
+        with self.assertRaises(ValidationError):
+            parse_run(mapping)
+        for invalid in (0, 65536, True, "12345"):
+            mapping = run_mapping()
+            mapping["resources"]["listener_endpoints"] = [
+                {"host": "127.0.0.1", "port": invalid}
+            ]
+            with self.assertRaises(ValidationError, msg=repr(invalid)):
+                parse_run(mapping)
+
+    def test_duplicate_listener_endpoint_fails(self):
+        endpoint = {"host": "127.0.0.1", "port": 12345}
+        mapping = run_mapping()
+        mapping["resources"]["listener_endpoints"] = [endpoint, endpoint]
+        with self.assertRaises(ValidationError):
+            parse_run(mapping)
+
+    def test_listener_shape_and_resource_flag_types_fail_closed(self):
+        for endpoints in (
+            {"host": "127.0.0.1", "port": 12345},
+            ["127.0.0.1:12345"],
+            [{"host": "127.0.0.1", "port": 12345, "extra": True}],
+            [{"host": ["127.0.0.1"], "port": 12345}],
+        ):
+            mapping = run_mapping()
+            mapping["resources"]["listener_endpoints"] = endpoints
+            with self.assertRaises(ValidationError, msg=repr(endpoints)):
+                parse_run(mapping)
+        for field in ("credential_values_read", "public_network_access"):
+            mapping = run_mapping()
+            mapping["resources"][field] = 0
+            with self.assertRaises(ValidationError, msg=field):
+                parse_run(mapping)
 
 
 class CandidateReductionTests(unittest.TestCase):
@@ -205,21 +247,25 @@ class CandidateReductionTests(unittest.TestCase):
 
 class HypothesisReductionTests(unittest.TestCase):
     def test_pass_keeps_excluded_and_unknown_visible(self):
-        passing = candidate("candidate-pass", "family-a")
-        excluded = candidate("candidate-excluded", "family-b", (RunOutcome.FAIL,) * 3)
+        passing = candidate("candidate-pass", "postgresql")
+        excluded = candidate(
+            "candidate-excluded",
+            "python-state-machine-reference",
+            (RunOutcome.FAIL,) * 3,
+        )
         unknown = candidate(
             "candidate-unknown",
-            "family-c",
+            "postgresql",
             (RunOutcome.PASS, RunOutcome.UNKNOWN, RunOutcome.PASS),
         )
         candidates = (passing, excluded, unknown)
         disposition = derive_hypothesis(
             "T1",
             candidates,
-            ("family-a", "family-b", "family-c"),
             matrix_frozen=True,
             reference_boundary_ok=True,
             reference_reproduces_failure=False,
+            reference_failure_code=None,
             independent_architecture_confirmation=False,
         )
         self.assertEqual(disposition, HypothesisDisposition.PASS)
@@ -230,54 +276,56 @@ class HypothesisReductionTests(unittest.TestCase):
         )
 
     def test_single_candidate_fail_cannot_trigger_hypothesis_fail(self):
-        excluded = candidate("candidate-excluded", "family-a", (RunOutcome.FAIL,) * 3)
+        excluded = candidate("candidate-excluded", "postgresql", (RunOutcome.FAIL,) * 3)
         disposition = derive_hypothesis(
             "T1",
             (excluded,),
-            ("family-a", "family-b"),
             matrix_frozen=True,
             reference_boundary_ok=False,
             reference_reproduces_failure=True,
+            reference_failure_code="fixture-failure",
             independent_architecture_confirmation=True,
         )
         self.assertEqual(disposition, HypothesisDisposition.UNKNOWN)
 
     def test_fail_requires_all_families_reference_and_confirmation(self):
         candidates = (
-            candidate("candidate-a", "family-a", (RunOutcome.FAIL,) * 3),
-            candidate("candidate-b", "family-b", (RunOutcome.FAIL,) * 3),
+            candidate("candidate-a", "postgresql", (RunOutcome.FAIL,) * 3),
+            candidate("candidate-b", "python-state-machine-reference", (RunOutcome.FAIL,) * 3),
         )
         common = dict(
             hypothesis_id="T1",
             candidates=candidates,
-            required_families=("family-a", "family-b"),
             matrix_frozen=True,
             reference_boundary_ok=False,
             reference_reproduces_failure=True,
+            reference_failure_code="fixture-failure",
             independent_architecture_confirmation=True,
         )
         self.assertEqual(derive_hypothesis(**common), HypothesisDisposition.FAIL)
-        for field in (
-            "matrix_frozen",
-            "reference_reproduces_failure",
-            "independent_architecture_confirmation",
-        ):
+        for field in ("matrix_frozen", "independent_architecture_confirmation"):
             changed = copy.copy(common)
             changed[field] = False
             self.assertEqual(derive_hypothesis(**changed), HypothesisDisposition.UNKNOWN)
         changed = copy.copy(common)
+        changed["reference_reproduces_failure"] = False
+        changed["reference_failure_code"] = None
+        self.assertEqual(derive_hypothesis(**changed), HypothesisDisposition.UNKNOWN)
+        changed = copy.copy(common)
         changed["reference_boundary_ok"] = None
+        changed["reference_reproduces_failure"] = False
+        changed["reference_failure_code"] = None
         self.assertEqual(derive_hypothesis(**changed), HypothesisDisposition.UNKNOWN)
 
     def test_missing_family_and_pass_without_reference_are_unknown(self):
-        passing = candidate("candidate-pass", "family-a")
+        passing = candidate("candidate-pass", "postgresql")
         missing = derive_hypothesis(
             "T1",
             (passing,),
-            ("family-a", "family-b"),
             matrix_frozen=True,
             reference_boundary_ok=True,
             reference_reproduces_failure=False,
+            reference_failure_code=None,
             independent_architecture_confirmation=False,
         )
         self.assertEqual(missing, HypothesisDisposition.UNKNOWN)
@@ -285,15 +333,110 @@ class HypothesisReductionTests(unittest.TestCase):
             "T1",
             (
                 passing,
-                candidate("candidate-b", "family-b", (RunOutcome.FAIL,) * 3),
+                candidate(
+                    "candidate-b",
+                    "python-state-machine-reference",
+                    (RunOutcome.FAIL,) * 3,
+                ),
             ),
-            ("family-a", "family-b"),
             matrix_frozen=True,
             reference_boundary_ok=None,
             reference_reproduces_failure=False,
+            reference_failure_code=None,
             independent_architecture_confirmation=False,
         )
         self.assertEqual(no_reference, HypothesisDisposition.UNKNOWN)
+
+    def test_unfrozen_matrix_cannot_pass(self):
+        candidates = (
+            candidate("candidate-pass", "postgresql"),
+            candidate(
+                "candidate-excluded",
+                "python-state-machine-reference",
+                (RunOutcome.FAIL,) * 3,
+            ),
+        )
+        disposition = derive_hypothesis(
+            "T1",
+            candidates,
+            matrix_frozen=False,
+            reference_boundary_ok=True,
+            reference_reproduces_failure=False,
+            reference_failure_code=None,
+            independent_architecture_confirmation=False,
+        )
+        self.assertEqual(disposition, HypothesisDisposition.UNKNOWN)
+
+    def test_different_candidate_or_reference_failures_cannot_fail_hypothesis(self):
+        candidates = (
+            candidate(
+                "candidate-a",
+                "postgresql",
+                (RunOutcome.FAIL,) * 3,
+                ("failure-a",) * 3,
+            ),
+            candidate(
+                "candidate-b",
+                "python-state-machine-reference",
+                (RunOutcome.FAIL,) * 3,
+                ("failure-b",) * 3,
+            ),
+        )
+        disposition = derive_hypothesis(
+            "T1",
+            candidates,
+            matrix_frozen=True,
+            reference_boundary_ok=False,
+            reference_reproduces_failure=True,
+            reference_failure_code="failure-a",
+            independent_architecture_confirmation=True,
+        )
+        self.assertEqual(disposition, HypothesisDisposition.UNKNOWN)
+        same_candidates = (
+            candidate("candidate-a", "postgresql", (RunOutcome.FAIL,) * 3),
+            candidate(
+                "candidate-b",
+                "python-state-machine-reference",
+                (RunOutcome.FAIL,) * 3,
+            ),
+        )
+        disposition = derive_hypothesis(
+            "T1",
+            same_candidates,
+            matrix_frozen=True,
+            reference_boundary_ok=False,
+            reference_reproduces_failure=True,
+            reference_failure_code="different-reference-failure",
+            independent_architecture_confirmation=True,
+        )
+        self.assertEqual(disposition, HypothesisDisposition.UNKNOWN)
+
+    def test_reference_failure_fields_must_be_consistent(self):
+        candidates = (
+            candidate("candidate-a", "postgresql", (RunOutcome.FAIL,) * 3),
+            candidate(
+                "candidate-b",
+                "python-state-machine-reference",
+                (RunOutcome.FAIL,) * 3,
+            ),
+        )
+        invalid = (
+            (True, True, "fixture-failure"),
+            (False, True, None),
+            (None, True, "fixture-failure"),
+            (False, False, "fixture-failure"),
+        )
+        for boundary_ok, reproduces, failure_code in invalid:
+            with self.assertRaises(ValidationError):
+                derive_hypothesis(
+                    "T1",
+                    candidates,
+                    matrix_frozen=True,
+                    reference_boundary_ok=boundary_ok,
+                    reference_reproduces_failure=reproduces,
+                    reference_failure_code=failure_code,
+                    independent_architecture_confirmation=True,
+                )
 
 
 if __name__ == "__main__":

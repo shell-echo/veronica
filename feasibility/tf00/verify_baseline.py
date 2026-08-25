@@ -21,6 +21,15 @@ BLUEPRINT_REVISION = "veronica-blueprint-kernel-v1-revision-0024"
 BLUEPRINT_DIGEST = "sha256:b42b15fbba5f3e8a8e61406b98ebe845b055bd46ad692d480d6093c9ac4e7607"
 RECORD_ID = "acc91327-c65a-45dd-a99b-c8e9f7ce74d0"
 RECORD_DIGEST = "sha256:c54b6270919c9a066090a1d55e402890234fb3a6a6c08fe2b34a6b40f9f95332"
+FROZEN_REQUIRED_FAMILIES = {
+    "T1": ("postgresql", "python-state-machine-reference"),
+    "T2": ("temporal-server", "python-state-machine-reference"),
+    "T3": ("temporal-server", "python-state-machine-reference"),
+    "T4": ("postgresql", "python-state-machine-reference"),
+    "T5": ("http-sse-provider", "subprocess-stdio-provider"),
+    "T6": ("apple-container", "boxlite"),
+    "T7": ("otel-collector", "in-memory-telemetry-reference"),
+}
 SECRET_PATTERNS = (
     re.compile(rb"BEGIN [A-Z ]*PRIVATE KEY"),
     re.compile(rb"AKIA[0-9A-Z]{16}"),
@@ -85,6 +94,10 @@ def verify(root: Path, run_tests: bool = True) -> None:
     for expected in required_candidate_facts:
         if expected not in candidates:
             fail(f"candidate research missing: {expected}")
+    for hypothesis_id, families in FROZEN_REQUIRED_FAMILIES.items():
+        matrix_row = f"| {hypothesis_id} | " + ", ".join(f"`{family}`" for family in families) + " |"
+        if candidates.count(matrix_row) != 1:
+            fail(f"candidate family matrix mismatch: {hypothesis_id}")
 
     sys.path.insert(0, str(package))
     try:
@@ -98,6 +111,8 @@ def verify(root: Path, run_tests: bool = True) -> None:
             fail(f"environment probe unsafe flag: {flag}")
     resources = runner.default_f1_resources()
     resources.validate()
+    if runner.FROZEN_REQUIRED_FAMILIES != FROZEN_REQUIRED_FAMILIES:
+        fail("runner candidate family matrix drift")
     if runner.make_fault_schedule(7, 0) == runner.make_fault_schedule(7, 1):
         fail("deterministic schedules must distinguish run index")
     try:

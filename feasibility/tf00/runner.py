@@ -60,6 +60,15 @@ FROZEN_REQUIRED_FAMILIES = {
     "T6": ("apple-container", "boxlite"),
     "T7": ("otel-collector", "in-memory-telemetry-reference"),
 }
+FROZEN_PASS_RULES = {
+    "T1": ("any", ("postgresql",)),
+    "T2": ("any", ("temporal-server",)),
+    "T3": ("any", ("temporal-server",)),
+    "T4": ("any", ("postgresql",)),
+    "T5": ("all", ("http-sse-provider", "subprocess-stdio-provider")),
+    "T6": ("any", ("apple-container", "boxlite")),
+    "T7": ("any", ("otel-collector",)),
+}
 
 
 def _identifier(value: str, field: str) -> None:
@@ -99,6 +108,8 @@ class ListenerEndpoint:
     port: int
 
     def validate(self) -> None:
+        if not isinstance(self.host, str):
+            raise ValidationError("resource: listener host must be a string IP literal")
         try:
             address = ipaddress.ip_address(self.host)
         except (TypeError, ValueError) as error:
@@ -400,7 +411,18 @@ def derive_hypothesis(
         dispositions.append(candidate.disposition())
     if observed_families != set(required_families):
         return HypothesisDisposition.UNKNOWN
-    if CandidateDisposition.PASS in dispositions and reference_boundary_ok is True:
+    passing_families = {
+        candidate.family_id
+        for candidate, disposition in zip(candidates, dispositions)
+        if disposition is CandidateDisposition.PASS
+    }
+    pass_mode, pass_families = FROZEN_PASS_RULES[hypothesis_id]
+    eligible_pass = (
+        bool(passing_families.intersection(pass_families))
+        if pass_mode == "any"
+        else set(pass_families).issubset(passing_families)
+    )
+    if eligible_pass and reference_boundary_ok is True:
         return HypothesisDisposition.PASS
     excluded_failure_codes = {candidate.excluded_failure_code() for candidate in candidates}
     if (

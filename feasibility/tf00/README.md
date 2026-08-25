@@ -63,6 +63,8 @@ voting:
 - a passing candidate never removes or hides other excluded or unknown candidates;
 - neither pass nor fail can be derived before the exact T-specific family matrix is frozen, and the
   runner rejects caller-selected family substitutions;
+- a pass must satisfy the T-specific mature-family eligibility rule; reference-only candidates never
+  supply that condition, and T5 requires both materially different provider families to pass;
 - a T-level failure additionally requires every family in the frozen matrix and the reference
   boundary to reproduce the same identified accepted BP04 failure code, with independent
   architecture confirmation;

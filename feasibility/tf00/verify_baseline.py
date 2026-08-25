@@ -30,6 +30,15 @@ FROZEN_REQUIRED_FAMILIES = {
     "T6": ("apple-container", "boxlite"),
     "T7": ("otel-collector", "in-memory-telemetry-reference"),
 }
+FROZEN_PASS_RULES = {
+    "T1": ("any", ("postgresql",)),
+    "T2": ("any", ("temporal-server",)),
+    "T3": ("any", ("temporal-server",)),
+    "T4": ("any", ("postgresql",)),
+    "T5": ("all", ("http-sse-provider", "subprocess-stdio-provider")),
+    "T6": ("any", ("apple-container", "boxlite")),
+    "T7": ("any", ("otel-collector",)),
+}
 SECRET_PATTERNS = (
     re.compile(rb"BEGIN [A-Z ]*PRIVATE KEY"),
     re.compile(rb"AKIA[0-9A-Z]{16}"),
@@ -113,6 +122,8 @@ def verify(root: Path, run_tests: bool = True) -> None:
     resources.validate()
     if runner.FROZEN_REQUIRED_FAMILIES != FROZEN_REQUIRED_FAMILIES:
         fail("runner candidate family matrix drift")
+    if runner.FROZEN_PASS_RULES != FROZEN_PASS_RULES:
+        fail("runner pass eligibility rules drift")
     if runner.make_fault_schedule(7, 0) == runner.make_fault_schedule(7, 1):
         fail("deterministic schedules must distinguish run index")
     try:

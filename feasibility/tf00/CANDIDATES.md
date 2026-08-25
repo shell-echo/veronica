@@ -52,6 +52,13 @@ The runner owns this exact mapping; a result producer cannot substitute a smalle
 family set. A later family change is input drift and requires updating and re-reviewing this baseline
 before any affected result is reduced.
 
+The F1-frozen pass eligibility rule is exact: T1 and T4 require a passing `postgresql` candidate; T2
+and T3 require a passing `temporal-server` candidate; T5 requires both `http-sse-provider` and
+`subprocess-stdio-provider` to pass independently; T6 requires a passing `apple-container` or
+`boxlite` candidate; and T7 requires a passing `otel-collector` candidate. Reference-only families
+can satisfy a mandatory comparison and remain visible in results, but can never supply the mature
+candidate pass condition.
+
 F2-F6 must execute the applicable exact F1-frozen families and candidates declared by their reviewed
 dispatch before the first run. A candidate exclusion is kept
 as a result of that candidate and never directly routes to Blueprint revision. A T-level failure is

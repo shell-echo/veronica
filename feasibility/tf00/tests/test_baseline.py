@@ -37,10 +37,11 @@ def run(
     outcome: RunOutcome = RunOutcome.PASS,
     failure_code: str = "fixture-failure",
     resources: ResourceEnvelope = None,
+    hypothesis_id: str = "T1",
 ) -> RunRecord:
     seed = 100 + index
     return RunRecord(
-        hypothesis_id="T1",
+        hypothesis_id=hypothesis_id,
         family_id=family,
         candidate_id=candidate,
         run_id=f"{candidate}-run-{index}",
@@ -59,14 +60,22 @@ def candidate(
     family: str,
     outcomes=(RunOutcome.PASS, RunOutcome.PASS, RunOutcome.PASS),
     failure_codes=None,
+    hypothesis_id="T1",
 ) -> CandidateRecord:
     failure_codes = failure_codes or ("fixture-failure",) * len(outcomes)
     return CandidateRecord(
-        hypothesis_id="T1",
+        hypothesis_id=hypothesis_id,
         family_id=family,
         candidate_id=candidate_id,
         runs=tuple(
-            run(candidate_id, family, index, outcome, failure_codes[index])
+            run(
+                candidate_id,
+                family,
+                index,
+                outcome,
+                failure_codes[index],
+                hypothesis_id=hypothesis_id,
+            )
             for index, outcome in enumerate(outcomes)
         ),
     )
@@ -190,6 +199,7 @@ class JsonAndRunValidationTests(unittest.TestCase):
             ["127.0.0.1:12345"],
             [{"host": "127.0.0.1", "port": 12345, "extra": True}],
             [{"host": ["127.0.0.1"], "port": 12345}],
+            [{"host": 2130706433, "port": 12345}],
         ):
             mapping = run_mapping()
             mapping["resources"]["listener_endpoints"] = endpoints
@@ -366,6 +376,53 @@ class HypothesisReductionTests(unittest.TestCase):
             independent_architecture_confirmation=False,
         )
         self.assertEqual(disposition, HypothesisDisposition.UNKNOWN)
+
+    def test_reference_only_pass_cannot_replace_mature_candidate(self):
+        candidates = (
+            candidate("postgres-excluded", "postgresql", (RunOutcome.FAIL,) * 3),
+            candidate("reference-pass", "python-state-machine-reference"),
+        )
+        disposition = derive_hypothesis(
+            "T1",
+            candidates,
+            matrix_frozen=True,
+            reference_boundary_ok=True,
+            reference_reproduces_failure=False,
+            reference_failure_code=None,
+            independent_architecture_confirmation=False,
+        )
+        self.assertEqual(disposition, HypothesisDisposition.UNKNOWN)
+
+    def test_t5_requires_both_provider_families_to_pass(self):
+        partial = (
+            candidate("http-pass", "http-sse-provider", hypothesis_id="T5"),
+            candidate(
+                "stdio-excluded",
+                "subprocess-stdio-provider",
+                (RunOutcome.FAIL,) * 3,
+                hypothesis_id="T5",
+            ),
+        )
+        common = dict(
+            hypothesis_id="T5",
+            matrix_frozen=True,
+            reference_boundary_ok=True,
+            reference_reproduces_failure=False,
+            reference_failure_code=None,
+            independent_architecture_confirmation=False,
+        )
+        self.assertEqual(
+            derive_hypothesis(candidates=partial, **common),
+            HypothesisDisposition.UNKNOWN,
+        )
+        complete = (
+            candidate("http-pass", "http-sse-provider", hypothesis_id="T5"),
+            candidate("stdio-pass", "subprocess-stdio-provider", hypothesis_id="T5"),
+        )
+        self.assertEqual(
+            derive_hypothesis(candidates=complete, **common),
+            HypothesisDisposition.PASS,
+        )
 
     def test_different_candidate_or_reference_failures_cannot_fail_hypothesis(self):
         candidates = (

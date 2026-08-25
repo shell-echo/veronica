@@ -5,8 +5,9 @@
 `in_progress`。BP04 已 `accepted`，current selected accepted BlueprintRevision 是
 `veronica-blueprint-kernel-v1-revision-0024`。F1 reproducibility baseline已创建并通过current/no-Git验证与
 最终独立`0/0/0`审查；它没有运行T1-T7、下载依赖/镜像、访问外部服务或形成feasibility disposition。
-当前F2A首次写入已因F1 verifier错误地递归占有整个未来`tf00/`目录而停止；保留五路径可审查diff，只在
-ProjectControl修正调度通过后继续。尚未运行实验或发行report，亦未授权BP05 writer。首次F0 exact
+F2A corrected六路径已完成15项对抗测试、current/no-Git F1/F2A/r24验证和最终独立`0/0/0`审查，当前只
+冻结F2B1 PostgreSQL acquisition/build dispatch。尚未初始化数据库、启动服务、运行T1/T4实验或发行report，
+亦未授权BP05 writer。首次F0 exact
 independent review=`0 blocker / 1 major / 0 minor`：多候选run outcome缺少到单一T项disposition的确定归约，
 且upstream non-applicable例外与TF00 accepted条件不闭合；successor correction已闭合两层结果模型，corrected
 exact review=`0 blocker / 0 major / 0 minor`。F1首次审查发现三个Major，第二次审查发现一个Major与一个
@@ -125,6 +126,42 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
 - F2A提交前只撤销上述六路径；提交后使用显式后继Commit回滚，不重写共享历史。输入或allowlist漂移先停止
   并更新本计划。剩余风险是本机没有PostgreSQL executable或已审查容器runtime，源码构建可能因toolchain、
   依赖、安全或资源边界不可行并使F2停在preflight，而不是降低验证标准。
+
+### F2A closeout 与 F2B1 acquisition/build dispatch
+
+- F2A最终exact corrected candidate为五个F2A文件加F1 verifier；15项标准库对抗测试、额外测试非输入、
+  export-root/path-component symlink拒绝、current/no-Git F1/F2A/r24验证、official lock交叉检查与无副作用清理
+  均通过，最终独立审查=`0/0/0`。F2A只证明preflight可复现，没有下载artifact或形成T1/T4 disposition。
+- 当前ProjectControl writer恰为本计划、`plans/README.md`与`STATUS.md`，只记录F2A closeout并冻结F2B1；
+  五个F2B1新路径在本三路径candidate独立审查=`0/0/0`前不存在且只读，既有F2A verifier保持只读。
+- F2B1 writable paths恰为：
+  - `feasibility/tf00/f2/EXECUTION_LOCK.md`
+  - `feasibility/tf00/f2/acquire_build.py`
+  - `feasibility/tf00/f2/BUILD_OBSERVATION.json`
+  - `feasibility/tf00/f2/verify_build_unit.py`
+  - `feasibility/tf00/f2/tests/test_acquire_build.py`
+  - `feasibility/tf00/f2/verify_preflight.py`
+- F2B1唯一网络副作用是从`https://ftp.postgresql.org/pub/source/v18.6/postgresql-18.6.tar.gz`读取官方artifact；
+  下载前后必须绑定报告size=`29598283`和SHA-256=`983ee554ec53dbeb9b70797bef9fcf4e67e117e7e48ca1463cc80b3ff8e8ff3f`，
+  禁止redirect到非`ftp.postgresql.org` origin、禁止proxy/credential/cookie、禁止未校验解包。archive member
+  必须是regular file或directory，拒绝absolute/`..`/NUL/symlink/hardlink/device/FIFO及重复normalized path。
+- 下载、source、build、install和logs全部位于脚本拥有的单一task-local temporary directory；构建以当前
+  unprivileged user、最多6 jobs、30 GiB scratch和90分钟执行，prefix只在临时目录。只运行configure/make/
+  task-local install及`postgres`/`initdb`/`psql --version`观察；不得`initdb`、启动server、创建database、绑定
+  socket/port、访问公网registry、读取credential value或修改global package/security/network配置。
+- F2B1必须在成功、下载失败、Digest/size mismatch、unsafe archive、configure/build/install失败和timeout
+  全路径清理临时目录与child process；`BUILD_OBSERVATION.json`只记录精确input、工具/flags、版本输出、
+  bounded resource与cleanup observation，不是RunOutcome/CandidateDisposition/HypothesisDisposition或准入。
+- `verify_preflight.py`唯一允许修正是继续验证F2A自身五文件而不递归消费F2B1文件；不得放宽F2A文件、input、
+  secret或15项测试。F2B1 verifier独立验证其五个新文件、observation schema/bytes和negative fixtures。
+- F2B1完成需current/no-Git F1/F2A/F2B1/r24、exact六路径、official Digest复算、至少三次deterministic safe-
+  archive/cleanup负向fixture、无secret/残留process/socket/temp artifact及独立review=`0/0/0`。任何官方版本/
+  security drift、redirect、artifact mismatch、toolchain/资源/清理失败立即停止；不得换用Homebrew、容器image、
+  global install或放宽flag。F2B1闭合后仍须新的三路径ProjectControl冻结F2B2数据库/端口/实验与结果路径。
+- F2B1提交前只撤销上述六路径；提交后显式后继Commit回滚。其偏差是官方文档通常建议binary package，
+  但当前无已审查macOS binary/runtime，因此只在临时目录构建官方source以验证候选可执行入口；这不形成
+  Application dependency lock。剩余风险包括可选库缺失、macOS toolchain差异、构建时间和后续database
+  fault injection仍可能使T1/T4保持unknown。
 
 ### F2 T1 与 T4：事务、Outbox/Inbox 与未知副作用
 
@@ -250,11 +287,17 @@ report identity与显式supersession，不修改已发行report或accepted r24�
   `feasibility/tf00/verify_baseline.py`，把F1验证收缩到F1自身六文件，同时保持F2A五文件由F2A verifier
   独立治理。该修正不改变其余五个F1文件、F1已闭合语义/结论或历史review事实，不把F2变成F1输入，
   也不授权F2B下载或执行。
+- F2A首次exact review的四个Major由exact-test consumption、root-to-package symlink检查、严格CAS revision
+  类型和实际immutable generated Outbox闭合；successor最终独立审查=`0/0/0`。这些修正仍只属于reference
+  preflight，不构成T1/T4结果。
 
 ## 剩余风险
 
 - 本地受限环境不能证明生产规模、跨区域、真实Provider配额、长期运行或运维成熟度；pass只降低列明不确定性。
 - T2/T5/T6可能因本机缺少durable service、第二实质Provider或隔离能力而得到`unknown`；不得用mock或同实现
   wrapper伪造pass。
+- 2026-08-25只读环境复查观察到Apple `container`已升级为`1.3.0` arm64；这移除了F1时本机`1.1.0`低于旧
+  security floor的单点阻塞，但官方当前advisory、精确安装artifact/provenance、API兼容和清理仍须在F5/T6
+  dispatch重新锁定，版本存在不等于T6准入或pass。
 - 实验依赖可能暴露许可证、安全、架构或资源缺口并要求更换候选；更换必须保留原结论并重新审查输入。
 - 任何T项fail可能要求BP00-BP04精确owner形成distinct Blueprint/ADR successor，延后BP05。

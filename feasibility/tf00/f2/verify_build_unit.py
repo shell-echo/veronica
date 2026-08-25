@@ -22,6 +22,11 @@ EXPECTED_URL = "https://ftp.postgresql.org/pub/source/v18.6/postgresql-18.6.tar.
 EXPECTED_SIZE = 29_598_283
 EXPECTED_SHA256 = "983ee554ec53dbeb9b70797bef9fcf4e67e117e7e48ca1463cc80b3ff8e8ff3f"
 EXPECTED_FLAGS = ("--without-readline", "--without-icu", "--without-zlib")
+EXPECTED_VERSIONS = {
+    "postgres": "postgres (PostgreSQL) 18.6",
+    "initdb": "initdb (PostgreSQL) 18.6",
+    "psql": "psql (PostgreSQL) 18.6",
+}
 SECRET_PATTERNS = (
     re.compile(rb"BEGIN [A-Z ]*PRIVATE KEY"),
     re.compile(rb"AKIA[0-9A-Z]{16}"),
@@ -98,6 +103,11 @@ def exact_keys(value, expected, label):
         fail(f"{label}: exact keys required")
 
 
+def verify_binary_versions(versions) -> None:
+    if versions != EXPECTED_VERSIONS:
+        fail("binary versions must match exact command-specific outputs")
+
+
 def verify(root: Path, run_tests: bool = True) -> None:
     package = exact_directory(root, ("feasibility", "tf00", "f2"))
     contents = {name: checked_relative_file(package, name) for name in FILES}
@@ -109,6 +119,16 @@ def verify(root: Path, run_tests: bool = True) -> None:
     for value in (EXPECTED_URL, "29_598_283", EXPECTED_SHA256, *EXPECTED_FLAGS):
         if script_text.count(value) != 1:
             fail(f"build script frozen value mismatch: {value}")
+    for value in (
+        "MAX_TOTAL_SECONDS = 5_400",
+        "MAX_SCRATCH_BYTES = 30 * 1024 * 1024 * 1024",
+        "checked_output_path",
+        "script_path.parents[3]",
+    ):
+        if value not in script_text:
+            fail(f"build script resource/output guard missing: {value}")
+    if 'add_argument("--output"' in script_text:
+        fail("build script permits arbitrary output argument")
     for forbidden in ("initdb --auth", "pg_ctl start", "CREATE DATABASE", "docker", "podman"):
         if forbidden in script_text:
             fail(f"build script contains forbidden execution text: {forbidden}")
@@ -121,18 +141,33 @@ def verify(root: Path, run_tests: bool = True) -> None:
     if artifact != {"url": EXPECTED_URL, "size_bytes": EXPECTED_SIZE, "sha256": EXPECTED_SHA256}:
         fail("artifact observation mismatch")
     build = observation["build"]
-    exact_keys(build, ("configure_flags", "make_jobs", "elapsed_seconds_ceil", "temporary_prefix", "unprivileged"), "build")
+    exact_keys(
+        build,
+        (
+            "configure_flags",
+            "make_jobs",
+            "deadline_seconds",
+            "scratch_limit_bytes",
+            "scratch_peak_bytes",
+            "elapsed_seconds_ceil",
+            "temporary_prefix",
+            "unprivileged",
+        ),
+        "build",
+    )
     if build["configure_flags"] != list(EXPECTED_FLAGS):
         fail("configure flags drift")
     if build["make_jobs"] != 6 or build["temporary_prefix"] is not True or build["unprivileged"] is not True:
         fail("build resource/scope observation invalid")
+    if build["deadline_seconds"] != 5400 or build["scratch_limit_bytes"] != 30 * 1024 * 1024 * 1024:
+        fail("build hard resource limits invalid")
+    peak = build["scratch_peak_bytes"]
+    if not isinstance(peak, int) or isinstance(peak, bool) or not 1 <= peak <= build["scratch_limit_bytes"]:
+        fail("scratch peak observation invalid")
     if not isinstance(build["elapsed_seconds_ceil"], int) or isinstance(build["elapsed_seconds_ceil"], bool) or not 1 <= build["elapsed_seconds_ceil"] <= 5400:
         fail("build elapsed observation invalid")
     versions = observation["binary_versions"]
-    exact_keys(versions, ("postgres", "initdb", "psql"), "binary_versions")
-    for name, value in versions.items():
-        if not isinstance(value, str) or "18.6" not in value or "\n" in value:
-            fail(f"binary version invalid: {name}")
+    verify_binary_versions(versions)
     safety = observation["safety"]
     expected_safety = {
         "redirect_followed": False,

@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import io
+import os
 import sys
 import tarfile
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -12,15 +14,20 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from acquire_build import (
     BuildUnitError,
+    ScratchMonitor,
     NoRedirectHandler,
+    build_observation,
+    checked_output_path,
     download_exact,
     extract_safe,
     normalized_member_name,
+    remaining_seconds,
     run_command,
     safe_environment,
     version_command,
     write_observation,
 )
+from verify_build_unit import verify_binary_versions
 
 
 def write_archive(path: Path, members):
@@ -169,6 +176,114 @@ class ExecutionBoundaryTests(unittest.TestCase):
                 )
             self.assertTrue(log.is_file())
 
+    def test_nonzero_exit_cleans_background_descendant(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            child_pid = root / "child.pid"
+            command = ("/bin/sh", "-c", f"sleep 30 & echo $! > {child_pid}; exit 7")
+            with self.assertRaises(BuildUnitError):
+                run_command(command, root, safe_environment(root), 5, root / "failure.log")
+            pid = int(child_pid.read_text(encoding="utf-8"))
+            with self.assertRaises(ProcessLookupError):
+                os.kill(pid, 0)
+
+    def test_timeout_kills_term_resistant_descendant(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            child_pid = root / "child.pid"
+            script = f"trap '' TERM; echo $$ > {child_pid}; while :; do sleep 1; done"
+            command = ("/bin/sh", "-c", f"/bin/sh -c \"{script}\" & wait")
+            with self.assertRaises(BuildUnitError):
+                run_command(command, root, safe_environment(root), 0.05, root / "timeout.log")
+            pid = int(child_pid.read_text(encoding="utf-8"))
+            with self.assertRaises(ProcessLookupError):
+                os.kill(pid, 0)
+
+    def test_root_is_rejected_before_download_side_effect(self):
+        with mock.patch("acquire_build.os.geteuid", return_value=0):
+            with mock.patch("acquire_build.download_exact") as download:
+                with self.assertRaises(BuildUnitError):
+                    build_observation()
+                download.assert_not_called()
+
+    def test_scratch_monitor_enforces_aggregate_cap(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "data").write_bytes(b"12345")
+            with self.assertRaises(BuildUnitError):
+                ScratchMonitor(root, limit=4).check()
+
+    def test_scratch_monitor_throttles_scan_but_force_refreshes(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            monitor = ScratchMonitor(root, limit=10)
+            self.assertEqual(monitor.check(), 0)
+            (root / "data").write_bytes(b"12345")
+            self.assertEqual(monitor.check(), 0)
+            self.assertGreaterEqual(monitor.check(force=True), 5)
+
+    def test_global_deadline_fails_before_command_side_effect(self):
+        with self.assertRaises(BuildUnitError):
+            remaining_seconds(time.monotonic() - 1)
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            marker = root / "ran"
+            with self.assertRaises(BuildUnitError):
+                run_command(
+                    ("/bin/sh", "-c", f"touch {marker}"),
+                    root,
+                    safe_environment(root),
+                    30,
+                    root / "deadline.log",
+                    deadline=time.monotonic() - 1,
+                )
+            self.assertFalse(marker.exists())
+
+    def test_monitor_exception_cleans_running_process_group(self):
+        class InterruptingMonitor:
+            def check(self):
+                time.sleep(0.05)
+                raise RuntimeError("synthetic monitor interruption")
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            process_pid = root / "process.pid"
+            command = ("/bin/sh", "-c", f"echo $$ > {process_pid}; sleep 30")
+            with self.assertRaisesRegex(RuntimeError, "monitor interruption"):
+                run_command(
+                    command,
+                    root,
+                    safe_environment(root),
+                    30,
+                    root / "interrupted.log",
+                    scratch=InterruptingMonitor(),
+                )
+            pid = int(process_pid.read_text(encoding="utf-8"))
+            with self.assertRaises(ProcessLookupError):
+                os.kill(pid, 0)
+
+    def test_output_is_fixed_under_regular_absolute_root(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary).resolve()
+            package = root / "feasibility" / "tf00" / "f2"
+            package.mkdir(parents=True)
+            script = package / "acquire_build.py"
+            self.assertEqual(checked_output_path(root, script), package / "BUILD_OBSERVATION.json")
+            with self.assertRaises(BuildUnitError):
+                checked_output_path(Path("relative"), script)
+            with self.assertRaises(BuildUnitError):
+                checked_output_path(root.parent, script)
+
+    def test_symlink_output_parent_is_rejected(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            target = root / "target"
+            target.mkdir()
+            (root / "feasibility").symlink_to(target, target_is_directory=True)
+            script = root / "feasibility" / "tf00" / "f2" / "acquire_build.py"
+            with self.assertRaises(BuildUnitError):
+                checked_output_path(root, script)
+
     def test_observation_write_is_lf_terminated_and_exclusive(self):
         with tempfile.TemporaryDirectory() as temporary:
             output = Path(temporary) / "observation.json"
@@ -176,6 +291,23 @@ class ExecutionBoundaryTests(unittest.TestCase):
             self.assertEqual(output.read_bytes(), b'{\n  "schema_version": "test"\n}\n')
             with self.assertRaises(BuildUnitError):
                 write_observation(output, {"schema_version": "replacement"})
+
+    def test_binary_versions_are_command_specific_and_exact(self):
+        exact = {
+            "postgres": "postgres (PostgreSQL) 18.6",
+            "initdb": "initdb (PostgreSQL) 18.6",
+            "psql": "psql (PostgreSQL) 18.6",
+        }
+        verify_binary_versions(exact)
+        mutations = (
+            {**exact, "postgres": "forged-binary-output 18.6"},
+            {**exact, "postgres": exact["psql"], "psql": exact["postgres"]},
+            {**exact, "initdb": "prefix " + exact["initdb"]},
+            {**exact, "psql": exact["psql"] + " suffix"},
+        )
+        for mutation in mutations:
+            with self.assertRaises(SystemExit):
+                verify_binary_versions(mutation)
 
 
 if __name__ == "__main__":

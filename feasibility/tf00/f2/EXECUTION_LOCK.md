@@ -35,8 +35,15 @@ configure flags:
 
 Only `configure`, `make -j6`, `make install`, `postgres --version`, `initdb --version`, and
 `psql --version` may execute. Commands use process groups and bounded timeouts so failure terminates
-and reaps descendants. No `initdb` without `--version`, server start, database, listener, package
+and reaps descendants. One global 5400-second deadline covers download through version observation;
+a periodically enforced aggregate 30 GiB cap covers the task-local download, source, build, install
+and logs tree. No `initdb` without `--version`, server start, database, listener, package
 manager, container, registry, credential value, global install or host configuration is allowed.
+
+The only invocation is `python3 feasibility/tf00/f2/acquire_build.py --execute --root <absolute-repository-root>`.
+The root and all output-parent components must be regular directories without symlinks, and retained
+output is fixed to `feasibility/tf00/f2/BUILD_OBSERVATION.json`; arbitrary output paths are rejected
+before network or build side effects.
 
 `BUILD_OBSERVATION.json` is the only retained output. It records artifact/build/version and cleanup
 observations, not raw logs, environment values, a TF00 result, or a support/selection claim. F2B2

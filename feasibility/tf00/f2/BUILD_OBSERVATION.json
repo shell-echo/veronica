@@ -15,8 +15,11 @@
       "--without-icu",
       "--without-zlib"
     ],
-    "elapsed_seconds_ceil": 78,
+    "deadline_seconds": 5400,
+    "elapsed_seconds_ceil": 89,
     "make_jobs": 6,
+    "scratch_limit_bytes": 32212254720,
+    "scratch_peak_bytes": 264103770,
     "temporary_prefix": true,
     "unprivileged": true
   },

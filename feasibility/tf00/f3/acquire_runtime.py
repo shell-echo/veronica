@@ -283,6 +283,11 @@ def check_environment(environ: dict[str, str] | os._Environ[str]) -> None:
         raise AcquisitionError("F3B1 requires macOS arm64")
 
 
+def reject_tls_key_logging(context: ssl.SSLContext) -> None:
+    if getattr(context, "keylog_filename", None) is not None:
+        raise AcquisitionError("TLS key logging is forbidden")
+
+
 @contextlib.contextmanager
 def absolute_deadline(deadline: float, message: str):
     if threading.current_thread() is not threading.main_thread():
@@ -1264,8 +1269,7 @@ def perform_acquisition(root: Path, document: dict, whole_deadline: float) -> tu
         downloads = temporary_path / "downloads"
         downloads.mkdir(mode=0o700)
         context = ssl.create_default_context()
-        if context.keylog_filename is not None:
-            raise AcquisitionError("TLS key logging is forbidden")
+        reject_tls_key_logging(context)
         download_observations: list[DownloadObservation] = []
         downloaded: dict[str, Path] = {}
         for item in document["artifacts"]:

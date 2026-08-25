@@ -82,6 +82,13 @@ class AcquisitionUnitTests(unittest.TestCase):
                 with self.assertRaises(acquire.AcquisitionError):
                     acquire.check_environment({name: "do-not-read"})
 
+    def test_tls_keylog_check_supports_older_ssl_contexts_and_rejects_enabled_logging(self):
+        acquire.reject_tls_key_logging(object())
+        context = mock.Mock()
+        context.keylog_filename = "/forbidden/keylog"
+        with self.assertRaises(acquire.AcquisitionError):
+            acquire.reject_tls_key_logging(context)
+
     def test_initial_url_and_redirect_boundaries_fail_closed(self):
         lock = acquire.load_artifact_lock(Path(__file__).resolve().parents[4])
         github = dict(lock["artifacts"][0])

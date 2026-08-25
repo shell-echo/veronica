@@ -296,22 +296,17 @@ def absolute_deadline(deadline: float, message: str):
         yield
         return
     started = time.monotonic()
-    completed = False
-
     def expire(_signum, _frame):
         raise AcquisitionError(message)
 
-    expire._veronica_deadline = True
     signal.signal(signal.SIGALRM, expire)
     signal.setitimer(signal.ITIMER_REAL, remaining)
     try:
         yield
-        completed = True
     finally:
         signal.setitimer(signal.ITIMER_REAL, 0)
         signal.signal(signal.SIGALRM, previous_handler)
-        previous_is_managed = getattr(previous_handler, "_veronica_deadline", False)
-        if previous_delay > 0 and (completed or not previous_is_managed):
+        if previous_delay > 0:
             restored = previous_delay - (time.monotonic() - started)
             if restored > 0:
                 signal.setitimer(signal.ITIMER_REAL, restored, previous_interval)

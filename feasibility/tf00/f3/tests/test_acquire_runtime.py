@@ -175,6 +175,27 @@ class AcquisitionUnitTests(unittest.TestCase):
         self.assertEqual(cleanup, ["started", "completed"])
         self.assertEqual(signal.getitimer(signal.ITIMER_REAL), (0.0, 0.0))
 
+    def test_inner_watchdog_restores_later_outer_cleanup_deadline(self):
+        cleanup: list[str] = []
+        with self.assertRaisesRegex(acquire.AcquisitionError, "outer deadline"):
+            with acquire.absolute_deadline(
+                time.monotonic() + 0.20,
+                "outer deadline",
+            ):
+                try:
+                    with acquire.absolute_deadline(
+                        time.monotonic() + 0.05,
+                        "inner deadline",
+                    ):
+                        time.sleep(5)
+                except acquire.AcquisitionError as error:
+                    self.assertEqual(str(error), "inner deadline")
+                    cleanup.append("started")
+                    time.sleep(0.30)
+                    cleanup.append("completed")
+        self.assertEqual(cleanup, ["started"])
+        self.assertEqual(signal.getitimer(signal.ITIMER_REAL), (0.0, 0.0))
+
     def test_partial_extra_encoded_and_html_bodies_fail_closed(self):
         cases = (
             (FakeResponse(b"short", content_length=6), 6, hashlib.sha256(b"short!").hexdigest()),

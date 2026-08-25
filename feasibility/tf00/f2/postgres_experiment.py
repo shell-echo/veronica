@@ -156,9 +156,11 @@ class QueryResult:
 
 class WireClient:
     def __init__(self, socket_path: Path, timeout: float = 5.0):
-        self.stream = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        self.stream.settimeout(timeout)
+        stream = None
         try:
+            stream = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            self.stream = stream
+            self.stream.settimeout(timeout)
             self.stream.connect(str(socket_path))
             parameters = (
                 b"user\x00" + OWNER.encode("ascii") + b"\x00"
@@ -169,10 +171,18 @@ class WireClient:
             self.stream.sendall(packet)
             self._read_until_ready(expect_auth=True)
         except OSError as error:
-            self.stream.close()
+            if stream is not None:
+                try:
+                    stream.close()
+                except OSError:
+                    pass
             raise DatabaseProtocolError("database startup transport failed") from error
         except BaseException:
-            self.stream.close()
+            if stream is not None:
+                try:
+                    stream.close()
+                except OSError:
+                    pass
             raise
 
     def _message(self) -> Tuple[bytes, bytes]:
@@ -197,7 +207,7 @@ class WireClient:
                 rows.append(decode_data_row(payload))
             elif kind == b"C":
                 try:
-                    if not payload or not payload.endswith(b"\x00"):
+                    if len(payload) < 2 or not payload.endswith(b"\x00") or b"\x00" in payload[:-1]:
                         raise DatabaseProtocolError("malformed CommandComplete terminator")
                     commands.append(payload[:-1].decode("utf-8", errors="strict"))
                 except UnicodeDecodeError as error:
@@ -205,6 +215,8 @@ class WireClient:
             elif kind == b"E":
                 error_fields = decode_error_response(payload)
             elif kind == b"Z":
+                if payload not in (b"I", b"T", b"E"):
+                    raise DatabaseProtocolError("malformed ReadyForQuery status")
                 if not authenticated:
                     raise DatabaseProtocolError("database did not authenticate")
                 if error_fields is not None:

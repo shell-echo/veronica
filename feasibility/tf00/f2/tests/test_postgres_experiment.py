@@ -219,6 +219,17 @@ class WireProtocolTests(unittest.TestCase):
                 WireClient(Path("/tmp/fixture.sock"))
         stream.close.assert_called_once()
 
+    def test_startup_normalizes_socket_construction_and_timeout_setup(self):
+        with mock.patch("postgres_experiment.socket.socket", side_effect=OSError("fd exhausted")):
+            with self.assertRaises(DatabaseProtocolError):
+                WireClient(Path("/tmp/fixture.sock"))
+        stream = mock.Mock()
+        stream.settimeout.side_effect = OSError("timeout setup failed")
+        with mock.patch("postgres_experiment.socket.socket", return_value=stream):
+            with self.assertRaises(DatabaseProtocolError):
+                WireClient(Path("/tmp/fixture.sock"))
+        stream.close.assert_called_once()
+
     def test_query_decoder_reads_data_command_and_ready(self):
         left, right = socket.socketpair()
         client = WireClient.__new__(WireClient)
@@ -237,6 +248,32 @@ class WireProtocolTests(unittest.TestCase):
         finally:
             left.close()
             thread.join()
+
+    def test_command_complete_rejects_embedded_nul(self):
+        left, right = socket.socketpair()
+        client = WireClient.__new__(WireClient)
+        client.stream = left
+        payload = b"A\x00B\x00"
+        right.sendall(b"C" + struct.pack("!I", len(payload) + 4) + payload)
+        try:
+            with self.assertRaises(DatabaseProtocolError):
+                client._read_until_ready()
+        finally:
+            left.close()
+            right.close()
+
+    def test_ready_for_query_rejects_invalid_status_frames(self):
+        for payload in (b"", b"II", b"X"):
+            left, right = socket.socketpair()
+            client = WireClient.__new__(WireClient)
+            client.stream = left
+            right.sendall(b"Z" + struct.pack("!I", len(payload) + 4) + payload)
+            try:
+                with self.subTest(payload=payload), self.assertRaises(DatabaseProtocolError):
+                    client._read_until_ready()
+            finally:
+                left.close()
+                right.close()
 
     def test_data_row_decoder_fails_closed_on_malformed_frames(self):
         malformed = (

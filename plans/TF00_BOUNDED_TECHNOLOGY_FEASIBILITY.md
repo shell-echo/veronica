@@ -5,8 +5,9 @@
 `in_progress`。BP04 已 `accepted`，current selected accepted BlueprintRevision 是
 `veronica-blueprint-kernel-v1-revision-0024`。F1 reproducibility baseline已创建并通过current/no-Git验证与
 最终独立`0/0/0`审查；它没有运行T1-T7、下载依赖/镜像、访问外部服务或形成feasibility disposition。
-F2A corrected六路径已完成15项对抗测试、current/no-Git F1/F2A/r24验证和最终独立`0/0/0`审查，当前只
-冻结F2B1 PostgreSQL acquisition/build dispatch。尚未初始化数据库、启动服务、运行T1/T4实验或发行report，
+F2A corrected六路径已完成15项对抗测试、current/no-Git F1/F2A/r24验证和最终独立`0/0/0`审查。F2B1
+acquisition/build 已完成21项对抗测试、真实官方source构建、current/no-Git验证和最终独立`0/0/0`审查；当前只
+冻结F2B2 PostgreSQL临时cluster与T1/T4 run execution dispatch。尚未初始化数据库、启动服务、运行T1/T4或发行report，
 亦未授权BP05 writer。首次F0 exact
 independent review=`0 blocker / 1 major / 0 minor`：多候选run outcome缺少到单一T项disposition的确定归约，
 且upstream non-applicable例外与TF00 accepted条件不闭合；successor correction已闭合两层结果模型，corrected
@@ -127,12 +128,12 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
   并更新本计划。剩余风险是本机没有PostgreSQL executable或已审查容器runtime，源码构建可能因toolchain、
   依赖、安全或资源边界不可行并使F2停在preflight，而不是降低验证标准。
 
-### F2A closeout 与 F2B1 acquisition/build dispatch
+### Historical F2A closeout 与 F2B1 acquisition/build dispatch
 
 - F2A最终exact corrected candidate为五个F2A文件加F1 verifier；15项标准库对抗测试、额外测试非输入、
   export-root/path-component symlink拒绝、current/no-Git F1/F2A/r24验证、official lock交叉检查与无副作用清理
   均通过，最终独立审查=`0/0/0`。F2A只证明preflight可复现，没有下载artifact或形成T1/T4 disposition。
-- 当前ProjectControl writer恰为本计划、`plans/README.md`与`STATUS.md`，只记录F2A closeout并冻结F2B1；
+- 当时ProjectControl writer恰为本计划、`plans/README.md`与`STATUS.md`，只记录F2A closeout并冻结F2B1；
   五个F2B1新路径在本三路径candidate独立审查=`0/0/0`前不存在且只读，既有F2A verifier保持只读。
 - F2B1 writable paths恰为：
   - `feasibility/tf00/f2/EXECUTION_LOCK.md`
@@ -159,11 +160,69 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
 - F2B1完成需current/no-Git F1/F2A/F2B1/r24、exact六路径、official Digest复算、至少三次deterministic safe-
   archive/cleanup负向fixture、无secret/残留process/socket/temp artifact及独立review=`0/0/0`。任何官方版本/
   security drift、redirect、artifact mismatch、toolchain/资源/清理失败立即停止；不得换用Homebrew、容器image、
-  global install或放宽flag。F2B1闭合后仍须新的三路径ProjectControl冻结F2B2数据库/端口/实验与结果路径。
+  global install或放宽flag。该envelope要求F2B1闭合后以新的三路径ProjectControl冻结F2B2数据库/端口/实验与
+  结果路径；当前下节履行此要求。
 - F2B1提交前只撤销上述六路径；提交后显式后继Commit回滚。其偏差是官方文档通常建议binary package，
   但当前无已审查macOS binary/runtime，因此只在临时目录构建官方source以验证候选可执行入口；这不形成
   Application dependency lock。剩余风险包括可选库缺失、macOS toolchain差异、构建时间和后续database
   fault injection仍可能使T1/T4保持unknown。
+
+### F2B1 closeout 与 F2B2 database-run dispatch
+
+- F2B1累计exact六路径已完成官方PostgreSQL 18.6 source size/SHA-256复算、非特权临时构建与三个逐命令
+  exact version观察；最终运行耗时89秒、aggregate scratch peak=`264103770` bytes，cluster/database/server/
+  listener均未创建。21项对抗测试、current/no-Git F1/F2A/F2B1/r24、secret/regular-file/UTF-8/LF与无残留
+  process/socket/temp验证全部通过。首次独立审查=`0/4/0`；process-group全路径清理、前置root拒绝与统一
+  5400秒/30GiB运行时强制、exact version输出和唯一allowlisted output修正后，最终审查=`0/0/0`。这些事实
+  只证明精确source可安全获取/构建，不是T1/T4 RunOutcome、候选准入或Application dependency lock。
+- 当前ProjectControl writer恰为本计划、`plans/README.md`与`STATUS.md`，只记录F2B1 closeout并冻结F2B2；
+  下述六个F2B2新路径在本三路径candidate独立审查=`0/0/0`前不存在且只读，F1/F2A/F2B1全部保持只读。
+- F2B2 writable paths恰为：
+  - `feasibility/tf00/f2/DB_EXECUTION_LOCK.md`
+  - `feasibility/tf00/f2/schema.sql`
+  - `feasibility/tf00/f2/postgres_experiment.py`
+  - `feasibility/tf00/f2/POSTGRES_OBSERVATION.json`
+  - `feasibility/tf00/f2/verify_database_unit.py`
+  - `feasibility/tf00/f2/tests/test_postgres_experiment.py`
+- F2B2只读消费最终reviewed F2B1 downloader/safe extractor/process-group/scratch/deadline helpers与同一官方
+  PostgreSQL 18.6 artifact lock；既有helper不在writer集合内且不得修改。每次execution在一个新
+  task-local temporary directory重新下载、校验、构建并初始化一次临时cluster；禁止缓存、Homebrew、全局安装、
+  container image、registry或其他artifact。全单元继续以当前非特权user、最多6 build jobs、12GiB内存配置
+  上界、30GiB aggregate scratch、24个child processes和单一5400秒deadline执行。
+- `initdb`只允许task-local data directory、synthetic owner、UTF-8、no-locale、local trust与host reject；
+  `postgres`只允许该data directory、task-local Unix socket directory、`listen_addresses=''`、socket namespace
+  port `65432`、`max_connections=8`、`shared_buffers=64MB`和`work_mem=4MB`。禁止TCP/public/loopback listener、
+  host socket、真实credential、持久data、extension、replication、external side effect或业务数据。Python
+  标准库PostgreSQL wire client只连该task-local Unix socket；除reviewed configure/make/install外，仅允许精确
+  `initdb`与直接`postgres`server命令，以及只读process-group检查。server必须由writer持有独立process group，
+  所有success/failure/timeout/interruption路径TERM后必要时KILL并证明PID、socket、data与temporary root清零。
+- `schema.sql`只定义harness-local relation、key、unique/check/foreign-key与transaction fixture，不成为Veronica
+  Contract或平台identity。每个T1与T4均以固定seed/index执行三次且每次运行全部mandatory positive/negative/
+  fault fixtures，不按有利结果重试。T1覆盖source+Outbox atomic commit、crash-before-consumer-commit、
+  commit-before-crash/response-loss、duplicate delivery、payload Digest conflict、receipt/successor/watermark/
+  generated-Outbox同事务与exactly-once synthetic side-effect。T4覆盖`possibly_dispatched/unknown`禁止blind
+  retry、exact external-idempotency条件、immutable protected observation、single-current exact CAS reconcile、
+  stale/conflicting/multiply-current rejection与唯一successor。
+- crash-before-commit与commit-before-response-loss由两个独立Unix-socket client session确定性实现：前者在
+  transaction未COMMIT时断开并证明rollback，后者先同步事务前置状态、发送COMMIT后立即丢弃response，再从新
+  session轮询唯一receipt/current successor；不得用sleep概率、修改server或伪造成功。每次运行输出F1 schema
+  compatible immutable `RunRecord`与fixture observation Digest。固定seed=`20260825`、run_index=`0,1,2`、
+  fault-schedule width=`6`、family=`postgresql`、candidate=`postgresql-18.6-source`，run identity分别为
+  `t1-postgresql-000..002`与`t4-postgresql-000..002`；schedule必须由F1 `make_fault_schedule`重算且每个run仍
+  执行全部mandatory fixtures。pass只能在全部fixture匹配exact row/count/value时形成；fail code仅允许
+  `fixture-invariant-violation`，unknown code仅允许`database-execution-incomplete`或
+  `server-protocol-uncertain`，cleanup无法证明则停止且不得写伪造RunRecord。`POSTGRES_OBSERVATION.json`可以保留T1/T4逐次
+  `RunOutcome=pass|fail|unknown`及failure code，但不得发行CandidateDisposition/HypothesisDisposition、选型、
+  Gate/Evidence或maturity；F2B3才允许在独立ProjectControl后比较PostgreSQL与Python reference并归约。
+- F2B2 verifier必须精确验证六个新文件、r24/F1 bindings、artifact/schema/command/resource/result schema、三次
+  run identity/seed/fault schedule与observation Digest，并以不连接数据库的标准库负向fixture拒绝duplicate/extra/
+  missing JSON、伪造pass、错误Digest、非task-local socket、TCP listener、宽auth、任意SQL/command/output、
+  cleanup false和隐藏disposition。完成条件是current/no-Git F1/F2A/F2B1/F2B2/r24、三次T1与三次T4实际运行
+  全部自包含记录、`git diff --check`/`git show --check`、无secret/process/socket/temp与独立review=`0/0/0`。
+- artifact/官方安全状态漂移、无法精确构建、server readiness/协议不确定、任一SQL fixture未确定性收敛、三次
+  关键观测不一致、resource/cleanup越界或review finding立即停止；保留已证明且清理完成的fail/unknown run，
+  不得为得到pass改schema、重跑有利seed、放宽auth/network/resource或隐藏结果。F2B2闭合后必须再以三路径
+  ProjectControl冻结F2B3 comparison/reduction；F2B2提交前只撤销上述六路径，提交后显式后继Commit回滚。
 
 ### F2 T1 与 T4：事务、Outbox/Inbox 与未知副作用
 

@@ -292,22 +292,29 @@ def absolute_deadline(deadline: float, message: str):
         raise AcquisitionError(message)
     previous_handler = signal.getsignal(signal.SIGALRM)
     previous_delay, previous_interval = signal.getitimer(signal.ITIMER_REAL)
-    delay = min(remaining, previous_delay) if previous_delay > 0 else remaining
+    if previous_delay > 0 and previous_delay <= remaining:
+        yield
+        return
     started = time.monotonic()
+    completed = False
 
     def expire(_signum, _frame):
         raise AcquisitionError(message)
 
+    expire._veronica_deadline = True
     signal.signal(signal.SIGALRM, expire)
-    signal.setitimer(signal.ITIMER_REAL, delay)
+    signal.setitimer(signal.ITIMER_REAL, remaining)
     try:
         yield
+        completed = True
     finally:
         signal.setitimer(signal.ITIMER_REAL, 0)
         signal.signal(signal.SIGALRM, previous_handler)
-        if previous_delay > 0:
-            restored = max(0.000001, previous_delay - (time.monotonic() - started))
-            signal.setitimer(signal.ITIMER_REAL, restored, previous_interval)
+        previous_is_managed = getattr(previous_handler, "_veronica_deadline", False)
+        if previous_delay > 0 and (completed or not previous_is_managed):
+            restored = previous_delay - (time.monotonic() - started)
+            if restored > 0:
+                signal.setitimer(signal.ITIMER_REAL, restored, previous_interval)
 
 
 class HeaderLimitedReader:

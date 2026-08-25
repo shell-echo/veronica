@@ -1,0 +1,151 @@
+"""Filesystem-only verifier for the TF00 F1 baseline."""
+
+from __future__ import annotations
+
+import argparse
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+
+FILES = (
+    "README.md",
+    "CANDIDATES.md",
+    "environment_probe.py",
+    "runner.py",
+    "verify_baseline.py",
+    "tests/test_baseline.py",
+)
+BLUEPRINT_REVISION = "veronica-blueprint-kernel-v1-revision-0024"
+BLUEPRINT_DIGEST = "sha256:b42b15fbba5f3e8a8e61406b98ebe845b055bd46ad692d480d6093c9ac4e7607"
+RECORD_ID = "acc91327-c65a-45dd-a99b-c8e9f7ce74d0"
+RECORD_DIGEST = "sha256:c54b6270919c9a066090a1d55e402890234fb3a6a6c08fe2b34a6b40f9f95332"
+SECRET_PATTERNS = (
+    re.compile(rb"BEGIN [A-Z ]*PRIVATE KEY"),
+    re.compile(rb"AKIA[0-9A-Z]{16}"),
+    re.compile(rb"gh[pousr]_[A-Za-z0-9]{20,}"),
+    re.compile(rb"sk-[A-Za-z0-9]{20,}"),
+)
+
+
+def fail(message: str) -> None:
+    raise SystemExit(f"TF00 F1 verification failed: {message}")
+
+
+def checked_file(path: Path) -> bytes:
+    if path.is_symlink() or not path.is_file():
+        fail(f"non-regular file: {path}")
+    data = path.read_bytes()
+    if not data or not data.endswith(b"\n") or data.endswith(b"\n\n"):
+        fail(f"invalid final LF: {path}")
+    if b"\r" in data or b"\x00" in data:
+        fail(f"invalid text encoding: {path}")
+    try:
+        data.decode("utf-8")
+    except UnicodeDecodeError:
+        fail(f"not UTF-8: {path}")
+    for pattern in SECRET_PATTERNS:
+        if pattern.search(data):
+            fail(f"secret-like bytes: {path}")
+    return data
+
+
+def verify(root: Path, run_tests: bool = True) -> None:
+    package = root / "feasibility" / "tf00"
+    if package.is_symlink() or not package.is_dir():
+        fail("missing regular feasibility/tf00 directory")
+    actual = []
+    for path in package.rglob("*"):
+        if path.is_dir() and not path.is_symlink():
+            continue
+        actual.append(path.relative_to(package).as_posix())
+    if tuple(sorted(actual)) != tuple(sorted(FILES)):
+        fail(f"exact F1 file set mismatch: {sorted(actual)}")
+    contents = {relative: checked_file(package / relative) for relative in FILES}
+    readme = contents["README.md"].decode("utf-8")
+    for expected in (BLUEPRINT_REVISION, BLUEPRINT_DIGEST, RECORD_ID, RECORD_DIGEST):
+        if readme.count(expected) != 1:
+            fail(f"README must bind exact input once: {expected}")
+    candidates = contents["CANDIDATES.md"].decode("utf-8")
+    required_candidate_facts = (
+        "PostgreSQL",
+        "18.6",
+        "Temporal Server",
+        "v1.31.2",
+        "Apple container",
+        "1.2.2",
+        "1.1.0",
+        "BoxLite",
+        "0.9.0",
+        "OpenTelemetry Collector",
+        "v0.159.0",
+        "not admitted",
+    )
+    for expected in required_candidate_facts:
+        if expected not in candidates:
+            fail(f"candidate research missing: {expected}")
+
+    sys.path.insert(0, str(package))
+    try:
+        import environment_probe  # type: ignore
+        import runner  # type: ignore
+    finally:
+        sys.path.pop(0)
+    observation = environment_probe.collect_environment(root)
+    for flag in ("credential_values_read", "network_accessed", "service_started", "listener_bound"):
+        if observation.get(flag) is not False:
+            fail(f"environment probe unsafe flag: {flag}")
+    resources = runner.default_f1_resources()
+    resources.validate()
+    if runner.make_fault_schedule(7, 0) == runner.make_fault_schedule(7, 1):
+        fail("deterministic schedules must distinguish run index")
+    try:
+        runner.load_json_strict('{"a":1,"a":2}')
+    except runner.ValidationError:
+        pass
+    else:
+        fail("duplicate JSON key did not fail closed")
+
+    if run_tests:
+        completed = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "unittest",
+                "discover",
+                "-s",
+                str(package / "tests"),
+                "-p",
+                "test_*.py",
+            ],
+            cwd=str(root),
+            check=False,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            timeout=60,
+            env={
+                "PATH": "/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin",
+                "LANG": "C",
+                "LC_ALL": "C",
+                "PYTHONDONTWRITEBYTECODE": "1",
+                "PYTHONPATH": str(package),
+            },
+        )
+        if completed.returncode != 0:
+            fail("unit tests failed:\n" + completed.stdout)
+    print("TF00 F1 reproducibility baseline verified; no feasibility conclusion emitted")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--root", required=True, type=Path)
+    parser.add_argument("--skip-tests", action="store_true")
+    args = parser.parse_args()
+    verify(args.root.resolve(), run_tests=not args.skip_tests)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

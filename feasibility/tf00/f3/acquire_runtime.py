@@ -1149,7 +1149,6 @@ def listener_snapshot(
         bounded_timeout(whole_deadline, PROBE_DEADLINE),
         budget,
         scratch,
-        forbid_descendants=True,
     )
     if completed.stderr:
         raise AcquisitionError("listener snapshot wrote stderr")

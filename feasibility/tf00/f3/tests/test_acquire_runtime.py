@@ -604,7 +604,7 @@ class AcquisitionUnitTests(unittest.TestCase):
             run.call_args.args[0],
             ["/usr/sbin/lsof", "-nP", "-iTCP", "-sTCP:LISTEN", "-Fpn"],
         )
-        self.assertIs(run.call_args.kwargs["forbid_descendants"], True)
+        self.assertNotIn("forbid_descendants", run.call_args.kwargs)
         self.assertNotIn("deny_network", run.call_args.kwargs)
         failing = subprocess_result([], "", "unexpected\n")
         with mock.patch.object(acquire, "run_child", return_value=failing):

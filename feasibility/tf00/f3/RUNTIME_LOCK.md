@@ -82,9 +82,10 @@ child process group. Each child has at most 256 open files, 300 CPU seconds, a 1
 and a 4 GiB RSS ceiling. Timeout, signal, or limit breach terminates and reaps the whole
 process group before cleanup. Reviewed pre-acquisition verification runs in-process without tests or
 child invocations during real acquisition, and the seven permitted acquisition commands are counted
-from zero. Every permitted command is forbidden from creating descendants. The five artifact/runtime
-commands additionally run under the macOS network-deny sandbox, so they cannot create TCP, UDP, or
-Unix-domain listeners or other network endpoints.
+from zero. The five artifact/runtime commands are forbidden from creating descendants and run under
+the macOS network-deny sandbox, so they cannot create TCP, UDP, or Unix-domain listeners or other
+network endpoints. The two exact system `lsof` snapshots may fork only inside their monitored process
+group and remain subject to the 8-process, RSS, deadline, and whole-group cleanup caps.
 
 The only artifact execution is the verified CLI version command and task-local Python version,
 distribution import/version, and offline `pip check` probes. Read-only `lsof` snapshots run before

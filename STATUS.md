@@ -28,11 +28,11 @@ accepted-consumption 与 D4 closeout 已闭合。TF00 F1与corrected F2A preflig
 也已闭合；F2B2的34项测试、T1/T4各三次真实PostgreSQL run与最终累计`0/0/0`审查已闭合；F2B3的
 reference execution、11项测试、F1 reduction、current/no-Git验证与独立`0/0/0`审查也已闭合。PostgreSQL
 T1/T4 candidates与两个HypothesisDisposition均为`pass`；Python reference T1/T4 candidates以精确模型缺口
-保持`excluded`。F2已完成；F3A六路径、28项对抗测试、current/no-Git全链及最终独立`0/0/0`审查已闭合，
-且未下载或执行候选。首次F3B1三路径审查因redirect与resource caps仍由后继writer决定而为`0/1/0`，
-transport-corrected successor审查=`0/0/0`；writer开始前又发现F3A exact-directory verifier与后继文件组合
-不相容，因此仍未dispatch。当前三路径composition successor冻结F3A只读投影验证与F3B1完整树验证；其
-exact candidate独立`0/0/0`前不dispatch writer，仍无service/workflow执行或TF00 report。Contract、
+保持`excluded`。F2已完成；F3A六路径、28项对抗测试、current/no-Git全链及最终独立`0/0/0`审查已闭合。
+F3B1五路径、34项测试、7个精确artifact共`80194803` bytes的受限runtime/version inspection、current/no-Git
+全链与最终累计独立`0/0/0`也已闭合；观察到CLI `1.8.2`、embedded Server `1.31.2`、Python `3.14.7`
+与Temporal SDK `1.31.0`。未启动service/workflow、运行T2/T3或形成disposition/report；下一步F3B2仍需
+新的三路径ProjectControl，当前未派发。Contract、
 Application、Module、Gate/Evidence 和 Application implementation 均未开始。
 
 ## 当前切片
@@ -53,7 +53,7 @@ Application、Module、Gate/Evidence 和 Application implementation 均未开始
 | BP03R2 | `accepted` | r21 lifecycle 已闭合，现为 immutable historical accepted predecessor；r20 保持 immutable unaccepted。 |
 | BP03R3 | `accepted` | r22 lifecycle 已闭合，现为 immutable historical accepted predecessor。 |
 | BP04 | `accepted` | r23 保持 immutable unaccepted；r24 B1/corrected D0/D3 reviews、D1-D2、current/no-Git strict accepted-consumption、完整负向矩阵与 D4 closeout 已闭合；r24 为 current selected accepted input。 |
-| TF00 | `in_progress` | F2完成且T1/T4均为`pass`；F3A六路径、28项测试与最终独立`0/0/0`已闭合。F3B1 transport correction审查=`0/0/0`，但pre-write发现F3A exact-directory composability stop。当前三路径composition successor冻结六文件Digest投影验证与完整F3B1树验证；审查前不dispatch，尚无下载、service/workflow执行或TF00 report。 |
+| TF00 | `in_progress` | F2完成且T1/T4均为`pass`；F3A已闭合。F3B1五路径、34项测试、受限runtime/version inspection、current/no-Git全链与最终累计独立`0/0/0`已闭合；未启动service/workflow或形成disposition/report。下一步F3B2需新ProjectControl，当前未派发。 |
 | BP05 | `planned` | BP04 accepted dependency 已满足；继续等待 TF00 accepted report，当前无 writer。 |
 
 ## 当前 accepted upstream input
@@ -211,11 +211,9 @@ canonical source、Digest input、record input 或 trust authority。
   accepted-consumption及错误tuple、ADR binding/order、record/canonical bytes、missing/duplicate/extra fields
   负向矩阵全部fail closed。D4只更新三份ProjectControl：BP04=`accepted`、r24为current selected accepted
   input、r22为immutable historical accepted predecessor，r23继续immutable unaccepted，BP05保持`planned`。
-  TF00 F1与F2A-F2B3均已闭合，T1/T4 HypothesisDisposition均为`pass`；F3A六路径、28项测试、current/
-  no-Git验证与最终独立`0/0/0`已闭合且没有下载或执行候选。首次F3B1 ProjectControl审查=`0/1/0`；当前
-  transport correction审查=`0/0/0`，但pre-write发现F3A exact-directory composability stop。当前只在三条
-  ProjectControl路径以composition successor冻结六文件Digest投影与完整F3B1树验证，独立`0/0/0`前不dispatch
-  writer且无TF00 report；当前无
+  TF00 F1与F2A-F2B3均已闭合，T1/T4 HypothesisDisposition均为`pass`；F3A已闭合。F3B1五路径、34项测试、
+  7个精确artifact的受限runtime/version inspection、current/no-Git全链与最终累计独立`0/0/0`已闭合；
+  未启动service/workflow、运行T2/T3或形成disposition/report。F3B2需新的三路径ProjectControl且当前未派发；当前无
   Contract、Application、Gate/Evidence、technology selection或maturity。
 - BP02R1 r15 exact B1 candidate 的 Blueprint Digest 是
   `sha256:d6eae2c21f1e666292bafb44741182affec123eba5224404558205551c24a38f`；新增 ADR Digests 分别是
@@ -256,10 +254,9 @@ canonical source、Digest input、record input 或 trust authority。
   r11/ADR-BP00-008-R4 已按 c14n-v2 完成 exact issuance、B1 writer、D1-D3 review 与 D4
   closeout；该流程只修复 verifier 对 exactly-one identity field 的执行，不改变已接受的
   c14n-v2 语义。
-- TF00 F1与F2A-F2B3均已闭合，F2完成且T1/T4 HypothesisDisposition均为`pass`；F3A六路径、28项测试、
-  current/no-Git验证与最终独立`0/0/0`已闭合。首次F3B1 ProjectControl审查=`0/1/0`，transport correction
-  审查=`0/0/0`；pre-write发现F3A exact-directory composability stop。当前三路径composition successor冻结
-  六文件Digest投影验证与完整F3B1树验证，独立`0/0/0`前不dispatch writer；
-  已有范围仅限T1/T4的Candidate/Hypothesis disposition，尚无TF00 report；
+- TF00 F1与F2A-F2B3均已闭合，F2完成且T1/T4 HypothesisDisposition均为`pass`；F3A已闭合。F3B1五路径、
+  34项测试、7个精确artifact的受限runtime/version inspection、current/no-Git全链与最终累计独立`0/0/0`
+  已闭合；未启动service/workflow、运行T2/T3或形成新disposition/report。F3B2需新的三路径ProjectControl，
+  当前未派发；已有disposition范围仍仅限F2的T1/T4，尚无TF00 report；
   Contract、Application、Module、Gate/Evidence、
   Kernel Freeze、Evaluation 和所有后继 maturity conclusion 均未开始。

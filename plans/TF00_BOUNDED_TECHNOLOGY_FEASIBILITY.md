@@ -10,11 +10,11 @@ acquisition/build 已完成21项对抗测试、真实官方source构建、curren
 已完成34项对抗测试、PostgreSQL 18.6临时cluster、T1/T4各三次真实run、current/no-Git验证与最终累计独立
 `0/0/0`审查。F2B3已完成11项对抗测试、reference runs、F1 exact reduction、current/no-Git验证与独立
 `0/0/0`审查；F2的T1/T4 HypothesisDisposition均为`pass`。F2已闭合；F3A六路径、28项对抗测试、current/
-no-Git F1/F2/F3A/r24验证与最终独立`0/0/0`审查已闭合，且没有下载、安装或执行候选。当前三路径
-ProjectControl composition successor正冻结F3A只读投影验证与F3B1完整树验证；首次F3B1 ProjectControl审查
-因redirect/resource caps由后继writer决定而为`0/1/0`，transport correction审查=`0/0/0`，但pre-write发现
-F3A exact-directory verifier不能直接消费加入五个后继文件的完整树，因此仍未dispatch。composition exact
-candidate独立`0/0/0`前不得开始下载或writer。当前尚无下载或服务/workflow执行，亦未发行report或授权BP05 writer。首次F0 exact
+no-Git F1/F2/F3A/r24验证与最终独立`0/0/0`审查已闭合。F3B1五路径、34项对抗测试、7个精确artifact共
+`80194803` bytes的受限acquisition/runtime/version inspection、current/no-Git F1/F2/F3A/F3B1/r24全链与
+最终累计独立`0/0/0`审查也已闭合；观察到CLI `1.8.2`、embedded Server `1.31.2`、Python `3.14.7`与
+Temporal SDK `1.31.0`，未启动service/worker、workflow或T2/T3，也未形成disposition/report。下一步F3B2
+仍需新的三路径ProjectControl冻结loopback dev-server边界，当前未派发或授权BP05 writer。首次F0 exact
 independent review=`0 blocker / 1 major / 0 minor`：多候选run outcome缺少到单一T项disposition的确定归约，
 且upstream non-applicable例外与TF00 accepted条件不闭合；successor correction已闭合两层结果模型，corrected
 exact review=`0 blocker / 0 major / 0 minor`。F1首次审查发现三个Major，第二次审查发现一个Major与一个
@@ -437,6 +437,12 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
   不能安全解包，任何version probe需启动service/读取credential/写global state，清理无法证明，F1/F3A/r24
   验证漂移，五路径外需要修改，或独立review非`0/0/0`。提交前回滚只撤销三份ProjectControl；提交后使用
   显式后继Commit。F3B1命中停止条件时只撤销五个F3B1路径或保留可审查diff，不改F1/F2/F3A。
+- F3B1现已闭合：五路径与34项测试通过；一次成功的受限inspection验证7个精确artifact、总下载
+  `80194803` bytes、CLI `1.8.2`、embedded Server `1.31.2`、Python `3.14.7`、Temporal SDK `1.31.0`
+  及完整离线distribution closure。observation证明7次受控child、process-group清零、listener snapshot不变、
+  scratch删除与global state不变。current/no-Git F1/F2/F3A/F3B1/r24、文件/secret/残留检查及最终累计
+  independent review=`0 blocker / 0 major / 0 minor`。这些事实只关闭runtime/version inspection，不形成
+  RunOutcome、CandidateDisposition、HypothesisDisposition、technology selection、Gate/Evidence或maturity。
 - F3B1闭合后仍需新的三路径ProjectControl决定F3B2 loopback dev-server execution与experiment seam；F3B2才可
   冻结headless/UI/news/HTTP/metrics关闭、SQLite绝对临时路径、process-group/deadline/signal/cleanup，但仍不得
   运行T2/T3。F3B3才可在独立审查后运行三次Temporal与reference experiments，F3B4才可比较/归约。任何阶段

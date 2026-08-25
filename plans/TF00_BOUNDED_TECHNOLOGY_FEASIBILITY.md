@@ -3,12 +3,14 @@
 ## 状态
 
 `in_progress`。BP04 已 `accepted`，current selected accepted BlueprintRevision 是
-`veronica-blueprint-kernel-v1-revision-0024`。TF00当前仍只进行ProjectControl/readiness；尚未创建或运行
-实验 Harness、下载依赖/镜像、访问外部服务、发行 feasibility report，亦未授权 BP05 writer。首次F0 exact
+`veronica-blueprint-kernel-v1-revision-0024`。F1 reproducibility baseline已创建并通过current/no-Git验证与
+最终独立`0/0/0`审查；它没有运行T1-T7、下载依赖/镜像、访问外部服务或形成feasibility disposition。
+当前只冻结F2A T1/T4 preflight dispatch，尚未运行实验或发行report，亦未授权BP05 writer。首次F0 exact
 independent review=`0 blocker / 1 major / 0 minor`：多候选run outcome缺少到单一T项disposition的确定归约，
 且upstream non-applicable例外与TF00 accepted条件不闭合；successor correction已闭合两层结果模型，corrected
-exact review=`0 blocker / 0 major / 0 minor`。F0 readiness现已闭合，当前只冻结F1 dispatch envelope；尚未
-创建`feasibility/`或开始环境探针/候选锁。
+exact review=`0 blocker / 0 major / 0 minor`。F1首次审查发现三个Major，第二次审查发现一个Major与一个
+Minor；候选族/failure-code归约、端口endpoint、mature pass eligibility、T5双provider规则和严格host类型
+均已fail closed，最终独立审查=`0 blocker / 0 major / 0 minor`。F1现已闭合。
 
 ## 目标
 
@@ -61,23 +63,22 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
 - F1 只定义 harness-local protocol/fixture，不得把实验对象、私有 workflow history、数据库 row、trace/span、
   provider payload 或 sandbox handle提升为 Veronica identity或公共 Contract。
 - F1-F7默认单元资源上限为6 logical CPU、12 GiB RAM、30 GiB可清理scratch、24个子进程、8个容器、2个VM、
-  12个仅绑定loopback的动态端口，以及每个candidate run 90分钟。F1环境探针若证明宿主无法安全满足上限，
+  12个不同的loopback concrete-port endpoints，以及每个candidate run 90分钟。F1环境探针若证明宿主无法安全满足上限，
   必须向下收缩并记录；任何向上调整先停止并更新/审查计划。除经审查的官方source/package/image只读HTTPS
   下载外禁止公网访问；服务交互限loopback，不开放监听、不使用持久凭据或外部写入。
 
-### F1 dispatch envelope
+### Historical F1 dispatch envelope
 
-- 当前ProjectControl writer恰为本计划、`plans/README.md`与`STATUS.md`，只记录F0 review链并冻结F1；
-  `feasibility/**`在本envelope candidate中仍不存在且只读。该三路径exact candidate需未参与修改者
-  review=`0/0/0`后，F1 baseline writer才可开始。
-- F1 baseline writable paths恰为：
+- F1 dispatch前的ProjectControl writer恰为本计划、`plans/README.md`与`STATUS.md`；该历史envelope只记录
+  F0 review链并冻结F1，且其三路径exact candidate在F1 writer开始前已通过独立`0/0/0`审查。
+- F1 baseline writable paths曾精确冻结为：
   - `feasibility/tf00/README.md`
   - `feasibility/tf00/CANDIDATES.md`
   - `feasibility/tf00/environment_probe.py`
   - `feasibility/tf00/runner.py`
   - `feasibility/tf00/verify_baseline.py`
   - `feasibility/tf00/tests/test_baseline.py`
-- F1只允许Python标准库。`environment_probe.py`只读取OS/architecture、Python、CPU/RAM/disk上限及可选
+- F1只使用Python标准库。`environment_probe.py`只读取OS/architecture、Python、CPU/RAM/disk上限及可选
   container/VM/database/workflow/telemetry工具是否存在和版本输出，不启动service、不访问网络、不读取
   credential value。`CANDIDATES.md`可通过浏览器只读访问官方source/release/license/security入口并记录届时
   精确版本/Digest待锁项，但F1不下载package/image/source、不选择候选。
@@ -86,7 +87,36 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
   missing/duplicate/extra/invalid result、隐藏excluded/unknown、多数票归约、candidate fail误触发T fail、
   non-applicable豁免、超资源/非loopback/credential value等fail-closed负向场景。
 - F1完成条件是六路径exact candidate、环境探针与candidate research自包含、标准库tests/current+no-Git
-  verification通过、无secret/残留进程/端口/资源，且独立review=`0/0/0`。F1不形成任何T项disposition。
+  verification通过、无secret/残留进程/端口/资源，且独立review=`0/0/0`；这些条件现已闭合。F1没有形成
+  任何T项disposition。
+
+### F1 closeout 与 F2A dispatch envelope
+
+- F1 exact六路径、23项标准库对抗测试、current/no-Git baseline verifier、r24 current/no-Git strict
+  accepted-consumption、secret/文件类型/UTF-8/LF与无残留检查均通过；最终未参与修改者审查=`0/0/0`。
+  F1只闭合可复现协议、环境观察、候选研究与归约前置校验，不形成任何T项结果或技术准入。
+- 当前ProjectControl writer恰为本计划、`plans/README.md`与`STATUS.md`。本三路径candidate只记录F1闭合并
+  冻结F2A；在其独立审查=`0/0/0`前，`feasibility/tf00/f2/**`不存在且只读。
+- F2A writable paths恰为：
+  - `feasibility/tf00/f2/README.md`
+  - `feasibility/tf00/f2/LOCKS.md`
+  - `feasibility/tf00/f2/reference_model.py`
+  - `feasibility/tf00/f2/verify_preflight.py`
+  - `feasibility/tf00/f2/tests/test_reference_model.py`
+- F2A只做无副作用preflight：绑定r24五字段tuple与F1 frozen T1/T4 family/pass rules；以官方primary source
+  锁定PostgreSQL `18.6`候选的精确artifact identity、Digest、许可证、安全状态、构建/运行前置、升级/退出
+  和逐项清理计划；建立标准库reference model及positive/negative/fault fixtures。只读官方HTTPS研究允许，
+  但不得用shell下载artifact/source/image，不得安装、构建、启动PostgreSQL、创建数据库、绑定端口或生成run/
+  candidate/hypothesis disposition。
+- PostgreSQL artifact Digest或官方来源、安全、许可证、宿主兼容、构建/运行资源、清理/退出任一无法闭合，
+  F2A立即停止并保持T1/T4未运行；不得改用未审查package、容器image或全局安装，不得为了pass扩大资源。
+- F2A验证至少包含exact五路径、F1与r24 current/no-Git复验、标准库tests、deterministic crash-window负向矩阵、
+  锁与文档交叉检查、secret/regular-file/UTF-8/LF、无下载/进程/端口/数据库/临时资源，以及未参与修改者
+  exact review=`0/0/0`。F2A闭合后必须先用新的三路径ProjectControl candidate冻结F2B下载/构建/执行路径；
+  F2A本身不授权F2B网络或实验。
+- F2A提交前只撤销上述五路径；提交后使用显式后继Commit回滚，不重写共享历史。输入或allowlist漂移先停止
+  并更新本计划。剩余风险是本机没有PostgreSQL executable或已审查容器runtime，源码构建可能因toolchain、
+  依赖、安全或资源边界不可行并使F2停在preflight，而不是降低验证标准。
 
 ### F2 T1 与 T4：事务、Outbox/Inbox 与未知副作用
 

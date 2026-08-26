@@ -71,25 +71,28 @@ allowlist；R1 只重写稳定入口，不删除、移动或改写任何历史�
 
 #### Successor exact allowlist and decision point
 
-- **R1 link/entry rewrite candidate**：允许修改 `README.md`、`docs/TERMINOLOGY.md`，以及为同步当前状态而明确
-  列入的 `STATUS.md`、`plans/README.md`；将 root old-package 描述/链接改为显式 r24 selection/navigation，不能
+- **R1 link/entry rewrite candidate**：允许修改 `README.md`、`docs/TERMINOLOGY.md`，以及本计划和为同步当前状态
+  而明确列入的 `STATUS.md`、`plans/README.md`；将 root old-package 描述/链接改为显式 r24 selection/navigation，不能
   修改 r24 canonical bytes、AcceptanceRecord 或 trusted tuple。`docs/REFERENCES.md` 当前 r24 links 无需改写。
-- **R2 removal candidate**：在 R1 证明旧链接已消失且再次确认零 current reader 后，才可逐项处理
-  `spec/blueprint/00_ARCHITECTURE_BASELINE.md`、`spec/blueprint/01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md`、
-  `spec/blueprint/DECISIONS.md`、`spec/blueprint/README.md`、`spec/blueprint/ACCEPTANCE_RECORD`、
-  `spec/blueprint/verify_revision.py`，以及 revision-0003..0023 的 150 个 baseline paths；
-  `spec/blueprint/AGENTS.md`、整个 r24 package（13 paths）和外部 trusted tuple 永远不在 removal allowlist。
-- **R3 removal candidate**：仅在 R2 后重新证明没有 current plan/link/verifier consumer，才可处理下列 15 个 closed
-  plan paths：`plans/BP00_MINIMUM_ARCHITECTURE_BASELINE.md`、`plans/BP00R1_BLUEPRINT_REVISION_PACKAGING_AND_EVOLUTION.md`、
-  `plans/BP00R2_ACCEPTED_REVISION_LIFECYCLE_CONSISTENCY.md`、`plans/BP00R3_RECURSIVE_BLUEPRINT_REVISION_RESOLUTION.md`、
-  `plans/BP00R4_GENERIC_STANDALONE_SUCCESSOR_SNAPSHOT_PROTOCOL.md`、`plans/BP01_AGENT_EXECUTION_CONTEXT_AND_MULTI_AGENT.md`、
-  `plans/BP01_SUCCESSOR_REVISION_PROPOSAL.md`、`plans/BP02_EXTENSION_PROVIDER_MODULE_AND_MODEL.md`、
-  `plans/BP02R1_CAPABILITY_SCOPE_AND_PROVIDER_BINDING_BOUNDARY.md`、`plans/BP02R2_ARTIFACT_TRANSFORMATION_AND_SKILL_CONTENT_BOUNDARY.md`、
-  `plans/BP03_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md`、`plans/BP03R1_TECHNICAL_USAGE_AND_SETTLEMENT.md`、
-  `plans/BP03R2_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md`、`plans/BP03R3_CONTENT_SKILL_AND_ARTIFACT_SECURITY.md`、
-  `plans/BP04_CONTROL_PLANE_RELIABILITY_AND_OPERABILITY.md`；`AGENTS.md`、当前索引、RC00、TF00、BP05、稳定文档和仍需
-  解释开放风险的内容必须保留。
-- R1-R3 每个后继单元都需要新的 exact candidate、path/link/no-Git 验证和适用的未参与修改者 review；R0 记录本身
+- **R3 removal candidate (must precede R2)**：R3 先同步保留的 `plans/README.md`，移除指向待删除 closed
+  plans 的索引链接/条目，再处理下列 15 个 closed plan paths：`plans/BP00_MINIMUM_ARCHITECTURE_BASELINE.md`、
+  `plans/BP00R1_BLUEPRINT_REVISION_PACKAGING_AND_EVOLUTION.md`、`plans/BP00R2_ACCEPTED_REVISION_LIFECYCLE_CONSISTENCY.md`、
+  `plans/BP00R3_RECURSIVE_BLUEPRINT_REVISION_RESOLUTION.md`、`plans/BP00R4_GENERIC_STANDALONE_SUCCESSOR_SNAPSHOT_PROTOCOL.md`、
+  `plans/BP01_AGENT_EXECUTION_CONTEXT_AND_MULTI_AGENT.md`、`plans/BP01_SUCCESSOR_REVISION_PROPOSAL.md`、
+  `plans/BP02_EXTENSION_PROVIDER_MODULE_AND_MODEL.md`、`plans/BP02R1_CAPABILITY_SCOPE_AND_PROVIDER_BINDING_BOUNDARY.md`、
+  `plans/BP02R2_ARTIFACT_TRANSFORMATION_AND_SKILL_CONTENT_BOUNDARY.md`、`plans/BP03_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md`、
+  `plans/BP03R1_TECHNICAL_USAGE_AND_SETTLEMENT.md`、`plans/BP03R2_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md`、
+  `plans/BP03R3_CONTENT_SKILL_AND_ARTIFACT_SECURITY.md`、`plans/BP04_CONTROL_PLANE_RELIABILITY_AND_OPERABILITY.md`。
+  The R3 candidate must prove no dangling links after the index update and removal; `AGENTS.md`, RC00, TF00, BP05,
+  the retained current index, stable docs and content needed to explain open risks remain.
+- **R2 removal candidate (after R3 closeout)**：仅在 R3 已移除所有 current plan links to historical package members、
+  再次确认零 current reader 后，才可逐项处理 `spec/blueprint/00_ARCHITECTURE_BASELINE.md`、
+  `spec/blueprint/01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md`、`spec/blueprint/DECISIONS.md`、
+  `spec/blueprint/README.md`、`spec/blueprint/ACCEPTANCE_RECORD`、`spec/blueprint/verify_revision.py`，以及
+  revision-0003..0023 的 150 个 baseline paths。`spec/blueprint/AGENTS.md`、整个 r24 package（13 paths）和外部
+  trusted tuple 永远不在 removal allowlist。
+- R1-R3 每个后继单元都需要新的 exact candidate、path/link/no-Git 验证和适用的未参与修改者 review；R3 的
+  `plans/README.md` 索引同步必须先于 15 个 closed plan 的删除，R3 closeout 必须先于 R2 package removal；R0 记录本身
   不授权删除、Git tag/archive、TF00 F3B2 或 BP05。
 
 ### R1 execution record (2026-08-26)
@@ -116,21 +119,38 @@ allowlist；R1 只重写稳定入口，不删除、移动或改写任何历史�
   `feasibility/tf00/**`. Current and no-Git temporary-export runs passed r24 accepted-consumption, TF00 F1 and TF00
   F3B1 verification. The first default-sandbox F3B1 attempt was blocked by macOS `sandbox-exec` permission
   (`Operation not permitted`); the identical verifier passed after an approved local-permission rerun.
-- R1 已完成验证，但尚未 candidate-frozen 或独立审查；R2-R4 仍未派发，且没有历史资产被删除、移动或改写。
+- 原候选 `53764ba` 已冻结但因独立 review 非零而未接受；纠正候选尚未重新冻结或独立审查。R2-R4 仍未派发，且没有
+  历史资产被删除、移动或改写。
+
+#### R1 scope correction after review (2026-08-26)
+
+- Independent review of candidate `53764ba` returned `0 blocker / 1 major / 0 minor`: the candidate changed
+  this active plan, but the R0 R1 allowlist did not name the plan as an allowed ProjectControl record path.
+- The correction is explicit and bounded: R1 content paths remain `README.md` and `docs/TERMINOLOGY.md`; this plan
+  is allowed only for ProjectControl execution/verification records, while `STATUS.md` and `plans/README.md` are
+  allowed only for synchronized status text. This does not authorize changes under `spec/**`, `feasibility/**` or
+  historical assets.
+- Candidate `53764ba` remains an immutable failed candidate and is not accepted. The corrected successor candidate
+  must be reviewed against the combined diff from execution baseline `a758c219fd9f14a015368ab95914ed7386c05afc`.
+- Follow-up review also found two independent ordering gaps: R2 would remove historical package members still linked
+  by closed plans, and R3 would remove closed plans still linked from `plans/README.md`. The corrected order is R3
+  first (synchronize the retained index, then remove the 15 closed plans), followed by R2 package removal; each
+  successor must re-run the full link and no-Git checks.
 
 ### R1 current entry 与稳定文档收敛
 
 - 在不修改 `spec/**` 的前提下，稳定文档不再把 `spec/blueprint/` 根的 historical revision-0002
   materialization 作为默认入口；该根在 R2 前继续只读保留。current authority 仍只来自显式选择的 r24 package
   + trusted AcceptanceRecord tuple。
-- `README.md`、`STATUS.md`、`docs/**` 与 `plans/README.md` 只保留当前状态、当前输入、开放风险和后继计划，
-  不复制可由 Git 恢复的 candidate/review/closeout 流水或整套历史 Digest。
+- R1 改写的 `README.md`、`docs/TERMINOLOGY.md` 与同步状态文字只表达当前入口、当前输入、开放风险和后继计划；
+  `STATUS.md` 与 `plans/README.md` 中已有的历史 ProjectControl 流水保留到 R3 收敛，不在 R1 新增或复制历史
+  candidate/review/closeout 流水或整套历史 Digest。
 - 不在原历史 identity 上修补 canonical bytes；路径角色变化必须通过显式删除/新增 diff 表达，并保持 Git
   provenance 可恢复。
 
-### R2 historical Blueprint package 退出 active tree
+### R2 historical Blueprint package 退出 active tree (after R3)
 
-- 在 R0 证明零 current consumer 后，先处理 immutable unaccepted Candidates，再处理已被 standalone r24
+- 在 R3 closeout 证明没有残留 historical-plan links 后，且 R0 仍证明零 current consumer，先处理 immutable unaccepted Candidates，再处理已被 standalone r24
   取代的 historical accepted predecessors；current r24 package、record、verifier 与 trusted tuple 永远不在
   removal allowlist。
 - 是否仅依赖 Git history、增加 tag、archive branch 或独立 release bundle，必须由 repository owner 在 R0
@@ -138,12 +158,13 @@ allowlist；R1 只重写稳定入口，不删除、移动或改写任何历史�
 - 删除 historical tracked paths 只改变 active Repository presentation，不改变其历史内容、旧 identity、旧
   verdict 或 r24 architecture meaning，也不声称历史从未存在。
 
-### R3 historical ProjectControl 收敛
+### R3 historical ProjectControl 收敛 (before R2)
 
-- 只在证明不被 current plan、link 或 verifier 消费后，将 closed BP00-BP04 plan/proposal 流水退出默认 active
-  plan set；保留 `AGENTS.md`、当前计划索引、TF00、BP05、RC00 和仍未关闭风险所需内容。
-- `STATUS.md` 只保留 current selected r24、TF00 current unit、RC00/BP05 状态、开放风险和下一步；历史 finding
-  与 exact commit/review sequence 留给 Git provenance。
+- R3 必须先证明其待删除的 closed plans 不再被 current links 消费，再将 closed BP00-BP04 plan/proposal 流水退出
+  默认 active plan set；保留 `AGENTS.md`、当前计划索引、TF00、BP05、RC00 和仍未关闭风险所需内容。
+- 删除前先同步保留的 `plans/README.md`，移除指向 15 个待删除计划的表格条目/链接；再删除 exact plan paths，
+  并验证无 dangling links。`STATUS.md` 只在 R3 明确需要时收敛历史 ProjectControl 流水；历史 finding 与 exact
+  commit/review sequence 留给 Git provenance。
 
 ### R4 self-contained closeout
 

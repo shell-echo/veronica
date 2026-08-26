@@ -16,7 +16,7 @@ no-Git F1/F2/F3A/r24验证与最终独立`0/0/0`审查已闭合。F3B1五路径�
 Temporal SDK `1.31.0`，未启动service/worker、workflow或T2/T3，也未形成disposition/report。三路径 F3B2
 ProjectControl dispatch 的初始 candidate `cff7b7e` 与后续 correction candidates 已完成修正；最终 successor
 `dfe6869` 通过独立 `0 blocker / 0 major / 0 minor` review，ProjectControl 派发已接受。technical candidate 五路径
-dispatch `e2d7b9b` 也已通过独立 `0 blocker / 0 major / 0 minor` review；五个技术文件仍未创建，service smoke 与
+dispatch 的语义审查也已通过独立 `0 blocker / 0 major / 0 minor` review；provenance correction 正在独立复核，五个技术文件仍未创建，service smoke 与
 实验仍未授权，BP05 writer仍未授权。首次F0 exact
 independent review=`0 blocker / 1 major / 0 minor`：多候选run outcome缺少到单一T项disposition的确定归约，
 且upstream non-applicable例外与TF00 accepted条件不闭合；successor correction已闭合两层结果模型，corrected
@@ -614,7 +614,7 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
 
 ### F3B2 technical candidate dispatch closeout (2026-08-26)
 
-- technical candidate dispatch `e2d7b9b` 相对 `dfe6869` 的最终独立 review 为 `0 blocker / 0 major / 0 minor`。
+- technical candidate dispatch 相对已接受的 ProjectControl dispatch 的最终独立 review 为 `0 blocker / 0 major / 0 minor`。
   五个技术路径在 review 时均不存在，三路径 ProjectControl 差异、r24/F3A/F3B1 immutable bytes/Digests、no-Git
   reader chain、编码/链接/secret 与 protected-path 检查均通过；既有 F3A/F3B1 verifier 的 exact-directory 或
   受限 sandbox 行为未被修改。
@@ -623,8 +623,22 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
   disposition。writer 创建五路径后，必须以新的 immutable technical candidate 获得独立 `0/0/0` review，随后才可
   运行一次 F3B2 smoke，并继续满足 smoke pass、cleanup evidence、F3B2 closeout review 与 F3B3 dispatch review 的顺序。
 - 五个路径当前仍不存在且保持只读；后继 writer 只可在该 exact allowlist 内写入。任何新增路径、上游 drift、
-  review finding 或未授权副作用均停止并保留可审查 diff；回滚使用显式 successor Commit，不修改 `e2d7b9b`、
-  `dfe6869` 或已接受上游资产。
+  review finding 或未授权副作用均停止并保留可审查 diff；回滚使用显式 successor，不修改已接受的 ProjectControl
+  或上游资产。
+
+### F3B2 technical candidate dispatch provenance correction (2026-08-26, pre-review)
+
+- Independent review of the prior closeout found `0 blocker / 0 major / 1 minor`: the closeout copied exact Git
+  Commit identifiers into tracked `STATUS.md`, `plans/README.md` and this active plan, although repository rules reserve
+  that provenance for transient writer/reviewer context. The finding does not change the technical allowlist, accepted
+  r24/F3A/F3B1 inputs, or the smoke sequence.
+- This correction successor changes only those three ProjectControl records. It removes the newly introduced exact
+  Commit identifiers while retaining self-contained semantic status, review outcomes, allowlist, and fail-closed
+  ordering. No `feasibility/tf00/f3/**` technical path, upstream input, artifact, service, socket, network, or
+  observation is created or modified.
+- Until this correction receives an independent `0 blocker / 0 major / 0 minor` review, the technical candidate remains
+  unauthorized and all five technical paths remain absent. Validation requires exact three-path scope, regular
+  UTF-8/LF files, `git diff --check`, local-link and secret checks, and current/no-Git F1/F2/F3A/F3B1/r24 verification.
 
 ### F2 T1 与 T4：事务、Outbox/Inbox 与未知副作用
 

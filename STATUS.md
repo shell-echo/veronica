@@ -76,7 +76,8 @@ reference 的 ProjectControl 澄清和 156 个 historical Blueprint package path
   并接受；R3 已删除 15 个 closed-plan 文件，R2 candidate `5042795` 已完成 BP05 historical-root reference
   澄清和 156 个 historical Blueprint package paths 删除。初始 candidate `53764ba` 与 R3 `f99ed1c` 的 `0/0/2`
   review 纠正记录见 RC00 计划；root historical
-  Blueprint package 已由 R2 candidate `5042795` 删除，r24 package 保持当前输入，R2 独立 review 尚未完成。
+  Blueprint package 已由 R2 candidate `5042795` 删除，r24 package 保持当前输入；该 candidate 未接受，R2 独立
+  review=`0/0/1`，correction successor 待完成。
 - TF00 F3B2 保持未派发。R1-R4 cleanup 与 F3B2 不能并行，因为共享 `STATUS.md`/`plans/README.md` writer；若恢复
   F3B2，仍需新的三路径 ProjectControl 冻结 loopback dev-server 边界。
 

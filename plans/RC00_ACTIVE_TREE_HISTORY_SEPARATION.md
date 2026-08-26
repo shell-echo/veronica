@@ -6,7 +6,8 @@
 `a758c219fd9f14a015368ab95914ed7386c05afc` 完成；R1 successor `6de85d1` 与 R3 correction candidate `11df0c1`
 已通过独立 `0 blocker / 0 major / 0 minor` review 并接受。R2 correction successor `2a513be` 已独立 review=`0/0/0`
 并接受；原 candidate `5042795` 的 `0/0/1` finding 已纠正，BP05 对 root historical path 的 ProjectControl 澄清和
-156 个 historical Blueprint package 删除已完成；R4 尚未派发。TF00 F3B1 已闭合、F3B2
+156 个 historical Blueprint package 删除已完成；R4 从 baseline `5e305f2` 派发，正在进行 self-contained closeout。
+TF00 F3B1 已闭合、F3B2
 尚未派发。R0/R1 只记录依赖、分类、入口和 ProjectControl 状态；R3 已删除 15 个 closed plans，R2 删除仅限
 本计划冻结的 exact paths。
 
@@ -281,6 +282,16 @@
   paths are removed from the active tree and remain recoverable from dispatch baseline `26eadb4`; `spec/blueprint/AGENTS.md`,
   the complete r24 package, TF00 assets, BP05 semantics and the external trusted tuple remain unchanged. RC00 remains
   `in_progress`; R4 and TF00 F3B2 remain un派发.
+
+### R4 dispatch record (2026-08-26)
+
+- R4 starts from clean accepted R2 closeout baseline `5e305f2`. It is a Repository ProjectControl closeout only; the exact
+  writer allowlist is `STATUS.md`, `plans/README.md` and this active plan for synchronized status, dispatch, verification
+  and closeout records. No Blueprint, TF00, BP05 semantic, trusted-tuple or historical-content path is writable.
+- R4 must prove that a no-`.git` export of the 65-path retained tree is self-contained: a reader can proceed through
+  `AGENTS.md` -> `STATUS.md` -> `plans/README.md` -> this active plan -> the selected r24 package, with current state,
+  open risks, validation entries and next-step order visible without Git. It must rerun current/no-Git checks and obtain an
+  independent `0 blocker / 0 major / 0 minor` review before RC00 can be accepted.
 
 ### R1 current entry 与稳定文档收敛
 

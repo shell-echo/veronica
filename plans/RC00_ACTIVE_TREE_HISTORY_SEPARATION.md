@@ -2,12 +2,12 @@
 
 ## 状态
 
-`in_progress`。R0 只读 readiness 已于 2026-08-26 在 execution baseline
+`accepted`。R0 只读 readiness 已于 2026-08-26 在 execution baseline
 `a758c219fd9f14a015368ab95914ed7386c05afc` 完成；R1 successor `6de85d1` 与 R3 correction candidate `11df0c1`
 已通过独立 `0 blocker / 0 major / 0 minor` review 并接受。R2 correction successor `2a513be` 已独立 review=`0/0/0`
 并接受；原 candidate `5042795` 的 `0/0/1` finding 已纠正，BP05 对 root historical path 的 ProjectControl 澄清和
-156 个 historical Blueprint package 删除已完成；R4 从 baseline `5e305f2` 派发，self-contained candidate 验证已通过，
-独立 review 尚未完成。
+156 个 historical Blueprint package 删除已完成；R4 从 baseline `5e305f2` 派发的 candidate `b917d1a` 已完成
+self-contained 验证并通过独立 `0/0/0` review，RC00 已接受。
 TF00 F3B1 已闭合、F3B2
 尚未派发。R0/R1 只记录依赖、分类、入口和 ProjectControl 状态；R3 已删除 15 个 closed plans，R2 删除仅限
 本计划冻结的 exact paths。
@@ -307,6 +307,19 @@ TF00 F3B1 已闭合、F3B2
 - The candidate preserves the 65-path retained set, the r24 exact identity/Digest/AcceptanceRecord tuple, current TF00
   state, open risks and next-step order without Git. It is ready for the required independent review; RC00 remains
   `in_progress` until that review returns `0 blocker / 0 major / 0 minor`.
+
+### R4 closeout record (2026-08-26)
+
+- Exact R4 candidate `b917d1a` was reviewed against dispatch baseline `71e5d73`; the independent final verdict was
+  `0 blocker / 0 major / 0 minor`. The candidate changed only the three R4 ProjectControl paths and introduced no
+  authority, semantic or protected-input drift.
+- The no-`.git` retained tree contains 65 regular files with the required `AGENTS.md` -> `STATUS.md` -> `plans/README.md`
+  -> active plan -> selected r24 reader chain. Its Markdown set has 33 files, 47 local links and zero dangling targets;
+  current and no-Git r24 accepted-consumption, TF00 F1, F2A, F2B1, F2B2, F2B3 and F3B1 verification passed, with no
+  service or workflow started. The F3B1 subprocess checks used the documented escalated local permission.
+- R4 and RC00 are accepted as Repository maintenance. The retained active tree is self-contained for current meaning,
+  selected r24 input, TF00 state, open risks and next-step order without Git. TF00 F3B2 remains un派发 and requires its
+  own three-path ProjectControl freeze; BP05 remains `planned` pending a TF00 accepted report.
 
 ### R1 current entry 与稳定文档收敛
 

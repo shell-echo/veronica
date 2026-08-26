@@ -4,8 +4,8 @@
 ownership boundary 同时只允许一个 writer；read-only research 可以并行，但不得修改
 deliverable 或 authority input。
 
-BP00、BP00R1、BP00R2、BP00R3、BP00R4、BP01、BP02、BP02R1、BP02R2、BP03、BP03R1、BP03R2、BP03R3 与 BP04 均为
-`accepted`；TF00 为 `in_progress`，RC00 为 `in_progress`，BP05 为 `planned`。r24 B1、corrected D0 与 D3 exact candidates 均通过 independent `0/0/0`；
+BP00、BP00R1、BP00R2、BP00R3、BP00R4、BP01、BP02、BP02R1、BP02R2、BP03、BP03R1、BP03R2、BP03R3、BP04 与 RC00 均为
+`accepted`；TF00 为 `in_progress`，BP05 为 `planned`。r24 B1、corrected D0 与 D3 exact candidates 均通过 independent `0/0/0`；
 D1 trusted tuple、D2 record、current/no-Git strict accepted-consumption、完整负向矩阵与 D4 closeout 已闭合，
 r24 为 current selected accepted input。r5、r6、r8、r9、r10、r13、r17、r20 与 r23
 standalone snapshot Candidates 均为 unaccepted immutable history。BP02R1 的 r15 standalone snapshot 已完成
@@ -45,7 +45,7 @@ authority 或长期 ProjectControl fact。
 | ID | 状态 | 唯一交付责任 | 计划 | 当前依赖 |
 |---|---|---|---|---|
 | TF00 | `in_progress` | BP04 T1-T7 受限、非权威技术可行性验证 | [Bounded technology feasibility](TF00_BOUNDED_TECHNOLOGY_FEASIBILITY.md) | F2完成且T1/T4均为`pass`；F3A已闭合。F3B1五路径、34项测试、7个精确artifact的受限runtime/version inspection、current/no-Git全链与最终累计独立`0/0/0`已闭合；未启动service/workflow或形成disposition/report。下一步F3B2仍需新的三路径ProjectControl，当前未派发。 |
-| RC00 | `in_progress` | current authority worktree 与 historical Repository asset 分离 | [Active-tree history separation](RC00_ACTIVE_TREE_HISTORY_SEPARATION.md) | R0 只读 readiness 已完成；R1 successor `6de85d1` 与 R3 correction candidate `11df0c1` 均已独立 review=`0/0/0` 并接受；R2 correction successor `2a513be` 已独立 review=`0/0/0` 并接受，原 candidate `5042795` 的 `0/0/1` finding 已纠正，BP05 澄清和 156 个 historical Blueprint package paths 删除已完成；R4 从 baseline `5e305f2` 派发，self-contained candidate 验证已通过，独立 review 尚未完成 |
+| RC00 | `accepted` | current authority worktree 与 historical Repository asset 分离 | [Active-tree history separation](RC00_ACTIVE_TREE_HISTORY_SEPARATION.md) | R0-R4 均已完成；R4 candidate `b917d1a` 相对 baseline `71e5d73` 通过独立 review=`0/0/0`，65-path retained tree 的 no-Git self-contained 验证已闭合；未修改 r24、TF00、BP05 semantic 或 trusted tuple |
 | BP05 | `planned` | Witness、freeze input 与 later evaluation | [Witness and freeze acceptance](BP05_KERNEL_WITNESS_EVALUATION_AND_FREEZE.md) | BP04 dependency 已满足；继续等待 TF00 accepted report；随后先完成 runtime-composition completeness disposition，当前无 writer |
 
 RC00 R0 的 2026-08-26 readiness record 已确认：r24 package 与 TF00 F1-F3B1 不读取历史 revision；完整 236-file
@@ -55,7 +55,7 @@ layout boundary 不是历史路径依赖。R1 successor `6de85d1` 已把根 READ
 入口，并同步术语路径职责，独立 review=`0/0/0`；R3 correction candidate `11df0c1` 已独立 review=`0/0/0`
 并完成 closeout；R2 correction successor `2a513be` 已独立 review=`0/0/0` 并接受，原 candidate `5042795` 的
 `0/0/1` finding 已纠正；BP05 historical-root references 澄清和 156 个 historical Blueprint package paths 删除
-均已完成；R4 从 baseline `5e305f2` 派发，self-contained candidate 验证已通过，独立 review 尚未完成。R3 已先同步并移除 closed-plan links；r24 package
+均已完成；R4 candidate `b917d1a` 从 baseline `5e305f2` 派发并通过独立 `0/0/0` review，self-contained 验证已闭合，RC00 已接受。R3 已先同步并移除 closed-plan links；r24 package
 仍保持当前输入。
 
 BP01 successor revision proposal、D0 acceptance envelope、D1 external tuple、D2 record、D3
@@ -206,6 +206,6 @@ Gate/Evidence、selection authority或maturity，当前尚未发行TF00 report�
 
 RC00 是独立 Repository maintenance lane，不属于上述平台成熟度顺序。R0 只读 readiness 已完成并冻结后继
 exact allowlist；R1 已接受，R3 correction candidate `11df0c1` 已独立 review=`0/0/0` 并完成 closeout；R2 删除候选
-验证已通过，R2 correction successor `2a513be` 已独立 review=`0/0/0` 并接受；BP05 historical-root reference 澄清和 156 个 historical Blueprint package paths 删除均已完成，R4 从 baseline `5e305f2` 派发，self-contained candidate 验证已通过，独立 review 尚未完成。RC00 与 TF00
+验证已通过，R2 correction successor `2a513be` 已独立 review=`0/0/0` 并接受；BP05 historical-root reference 澄清和 156 个 historical Blueprint package paths 删除均已完成，R4 candidate `b917d1a` 已独立 review=`0/0/0` 并接受，RC00 已完成。RC00 与 TF00
 共享状态/计划 writer，不能并行写入；root historical Blueprint package 已由 R2 candidate 删除，F3B2 也仍需新的三路径
 ProjectControl 冻结 loopback dev-server 边界。

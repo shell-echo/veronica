@@ -3,7 +3,7 @@
 > 最后更新：2026-08-26
 
 Veronica 仍处于 Blueprint architecture design。BP00、BP00R1、BP00R2、BP00R3、BP00R4、BP01、
-BP02、BP02R1、BP02R2、BP03、BP03R1、BP03R2、BP03R3 与 BP04 均为 `accepted`；TF00 为 `in_progress`，RC00 为 `in_progress`，BP05 为 `planned`。
+BP02、BP02R1、BP02R2、BP03、BP03R1、BP03R2、BP03R3、BP04 与 RC00 均为 `accepted`；TF00 为 `in_progress`，BP05 为 `planned`。
 BP04 r24 已完成 B1、corrected D0 与 D3 independent `0/0/0` reviews、D1 package-external trusted tuple、D2
 revision-scoped AcceptanceRecord、current/no-Git strict accepted-consumption、完整负向矩阵与 D4 Repository
 closeout，是 current selected accepted Blueprint input。BP03R3 r22、BP03R2 r21、BP03R1 r19 与 BP03 r18
@@ -43,8 +43,8 @@ navigation 历史链接已由 R1 candidate 改写为显式 r24 package 入口；
 `0 blocker / 0 major / 0 minor` review，R1 已接受；R3 correction candidate `11df0c1` 已通过独立
 `0 blocker / 0 major / 0 minor` review 并完成 closeout；R2 candidate `5042795` 已完成 BP05 historical-root
 reference 的 ProjectControl 澄清和 156 个 historical Blueprint package paths 删除，其独立 review 为 `0/0/1`；
-correction successor `2a513be` 已通过独立 `0/0/0` review 并接受；R4 已从 baseline `5e305f2` 派发，candidate
-self-contained 验证已通过，独立 review 尚未完成，r24 package 与 trusted tuple 保持不变。
+correction successor `2a513be` 已通过独立 `0/0/0` review 并接受；R4 candidate `b917d1a` 已从 baseline `5e305f2`
+派发、完成 self-contained 验证并通过独立 `0/0/0` review，RC00 已接受；r24 package 与 trusted tuple 保持不变。
 
 ## 当前切片
 
@@ -65,7 +65,7 @@ self-contained 验证已通过，独立 review 尚未完成，r24 package 与 tr
 | BP03R3 | `accepted` | r22 lifecycle 已闭合，现为 immutable historical accepted predecessor。 |
 | BP04 | `accepted` | r23 保持 immutable unaccepted；r24 B1/corrected D0/D3 reviews、D1-D2、current/no-Git strict accepted-consumption、完整负向矩阵与 D4 closeout 已闭合；r24 为 current selected accepted input。 |
 | TF00 | `in_progress` | F2完成且T1/T4均为`pass`；F3A已闭合。F3B1五路径、34项测试、受限runtime/version inspection、current/no-Git全链与最终累计独立`0/0/0`已闭合；未启动service/workflow或形成disposition/report。下一步F3B2需新ProjectControl，当前未派发。 |
-| RC00 | `in_progress` | R0 只读 readiness 已完成；R1 successor `6de85d1` 与 R3 correction candidate `11df0c1` 均已独立 review=`0/0/0` 并接受；R2 correction successor `2a513be` 已独立 review=`0/0/0` 并接受，原 candidate `5042795` 的 `0/0/1` finding 已纠正，BP05 澄清和 156 个 historical Blueprint package paths 删除已完成；R4 从 baseline `5e305f2` 派发，self-contained candidate 验证已通过，独立 review 尚未完成。 |
+| RC00 | `accepted` | R0 只读 readiness、R1、R2、R3 与 R4 均已完成；R4 candidate `b917d1a` 相对 baseline `71e5d73` 通过独立 review=`0/0/0`，65-path retained tree 的 no-Git self-contained 验证已闭合；R4 未修改 r24、TF00、BP05 semantic 或 trusted tuple。 |
 | BP05 | `planned` | BP04 accepted dependency 已满足；继续等待 TF00 accepted report；随后先完成 runtime-composition completeness disposition，当前无 writer。 |
 
 ## 换机续作入口
@@ -77,8 +77,8 @@ self-contained 验证已通过，独立 review 尚未完成，r24 package 与 tr
   并接受；R3 已删除 15 个 closed-plan 文件，R2 candidate `5042795` 的 BP05 historical-root reference 澄清和
   156 个 historical Blueprint package paths 删除已完成。初始 candidate `53764ba` 与 R3 `f99ed1c` 的 `0/0/2`
   review 纠正记录、R2 `5042795` 的 `0/0/1` finding 与 successor `2a513be` 的 `0/0/0` closeout 见 RC00 计划；
-  root historical Blueprint package 已删除，r24 package 保持当前输入。R4 从 baseline `5e305f2` 派发，self-contained
-  candidate 验证已通过，独立 review 尚未完成。
+  root historical Blueprint package 已删除，r24 package 保持当前输入。R4 从 baseline `5e305f2` 派发的 candidate
+  `b917d1a` 已完成 self-contained 验证并通过独立 `0/0/0` review，RC00 已接受。
 - TF00 F3B2 保持未派发。R1-R4 cleanup 与 F3B2 不能并行，因为共享 `STATUS.md`/`plans/README.md` writer；若恢复
   F3B2，仍需新的三路径 ProjectControl 冻结 loopback dev-server 边界。
 

@@ -48,6 +48,10 @@ class ContractTests(unittest.TestCase):
             link.symlink_to(target)
             with self.assertRaises(smoke.SmokeError):
                 smoke.validate_database_path(link, scratch)
+            dangling = scratch / "dangling.sqlite"
+            dangling.symlink_to(scratch / "missing.sqlite")
+            with self.assertRaises(smoke.SmokeError):
+                smoke.validate_database_path(dangling, scratch)
 
     def test_command_contains_explicit_loopback_sqlite_and_disabled_surfaces(self):
         command = smoke.build_server_command(

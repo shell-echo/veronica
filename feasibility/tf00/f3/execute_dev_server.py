@@ -190,7 +190,7 @@ def validate_database_path(database: Path, scratch: Path) -> Path:
         _fail("SQLite filename must be below task-local scratch root")
     if database_resolved == scratch_resolved:
         _fail("SQLite filename must name a file below scratch root")
-    if database.exists() and database.is_symlink():
+    if database.is_symlink():
         _fail("SQLite filename must not be a symlink")
     return database_resolved
 

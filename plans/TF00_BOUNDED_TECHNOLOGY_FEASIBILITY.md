@@ -14,8 +14,9 @@ no-Git F1/F2/F3A/r24验证与最终独立`0/0/0`审查已闭合。F3B1五路径�
 `80194803` bytes的受限acquisition/runtime/version inspection、current/no-Git F1/F2/F3A/F3B1/r24全链与
 最终累计独立`0/0/0`审查也已闭合；观察到CLI `1.8.2`、embedded Server `1.31.2`、Python `3.14.7`与
 Temporal SDK `1.31.0`，未启动service/worker、workflow或T2/T3，也未形成disposition/report。三路径 F3B2
-ProjectControl dispatch 已从 baseline `459da6e` 开始，待独立 `0/0/0` review；技术文件、service smoke 与
-实验仍未授权，BP05 writer仍未授权。首次F0 exact
+ProjectControl dispatch 的初始 candidate `cff7b7e` 已完成静态验证，但独立 review 发现 `0 blocker / 1 major /
+0 minor` 顺序缺口；当前 distinct successor correction 正在准备，技术文件、service smoke 与实验仍未授权，
+BP05 writer仍未授权。首次F0 exact
 independent review=`0 blocker / 1 major / 0 minor`：多候选run outcome缺少到单一T项disposition的确定归约，
 且upstream non-applicable例外与TF00 accepted条件不闭合；successor correction已闭合两层结果模型，corrected
 exact review=`0 blocker / 0 major / 0 minor`。F1首次审查发现三个Major，第二次审查发现一个Major与一个
@@ -499,6 +500,33 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
   与本地链接检查、secret/进程/端口/临时资源清零、以及 current/no-Git F1/F2/F3A/F3B1/r24 复验；这些检查
   只证明 ProjectControl 自包含，不证明 F3B2 技术可行或授权 BP05。未提交时只撤销三份 ProjectControl；提交后
   使用显式 successor Commit 回滚，不修改或重写已接受的 F1-F3B1、r24 或 RC00 内容。
+
+### F3B2 ProjectControl correction successor (2026-08-26)
+
+- 初始 candidate `cff7b7e` 相对 baseline `459da6e` 的独立 review 发现 `0 blocker / 1 major / 0 minor`：原
+  条款允许技术候选 review 后直接进入 F3B2 smoke，并紧接 F3B3 T2/T3，但没有把 smoke/readiness/teardown
+  成功、cleanup 证明和 F3B2 closeout review 明确冻结为 F3B3 的硬前置。该 finding 只属于 ProjectControl
+  顺序，不改变任何 accepted Blueprint、F1-F3B1 artifact、r24 tuple 或技术候选内容；初始 candidate 保持
+  immutable，不原位修复或重新发行。
+- correction successor 从 immutable candidate `cff7b7e` 的三路径结果继续，allowlist 仍严格只有
+  `STATUS.md`、`plans/README.md` 与本计划；不得创建、修改或删除 `feasibility/tf00/f3/**`、r24、F1-F3B1、
+  Blueprint/Contract/Application/BP05 路径。successor 必须先通过独立 `0 blocker / 0 major / 0 minor` review；
+  在该 review 前不得启动 service、worker、workflow、T2/T3、socket/listener、网络请求或其他外部副作用。
+- correction 明确四级顺序 gate：第一，后继技术 candidate 的 exact allowlist、lock、runner、fixtures、
+  observation/result schema 和 verifier 必须另行冻结并通过独立 `0/0/0` review；第二，只有该 review 通过后
+  才能运行 F3B2 smoke，且 smoke 必须同时证明 server start、loopback readiness、显式关闭项、绝对 task-local
+  SQLite、process-group ownership、single absolute deadline、受控 teardown 与全路径 cleanup，所有项均为
+  `pass` 才能形成 F3B2 closeout 输入；第三，F3B2 closeout 只能在 smoke/readiness/teardown 全部成功、PID/
+  SQLite/socket/listener/temporary-root 清零、无输入或工作树漂移并记录可复核 cleanup evidence 后发行，并须
+  经未参与修改者独立 `0/0/0` review；第四，只有该 F3B2 closeout review 通过后，才能派发 F3B3 的三路径
+  ProjectControl，且 F3B3 自身仍须独立 `0/0/0` review 后才可运行三次 Temporal/reference T2/T3 experiments。
+- 任一 smoke/readiness/teardown/cleanup 项失败、超时、被中断、证据缺失或 review 非 `0/0/0`，均 fail closed：
+  保留可审查的失败/未知 observation（若技术候选已授权并且其 schema允许），不得发行 F3B2 closeout，不得
+  派发或启动 F3B3，也不得通过重置 deadline、放宽 loopback/SQLite/process 边界或删除失败记录继续。
+- correction successor 的验证仍至少包括 branch/HEAD/三棵树、三路径 exact allowlist、`git diff --check`、
+  regular UTF-8/LF、本地链接、secret/进程/端口/临时资源清零和 current/no-Git F1/F2/F3A/F3B1/r24 复验；
+  这些检查只证明顺序与 ProjectControl 自包含，不授权技术 smoke。未提交时只撤销三份 ProjectControl；已提交
+  candidate 使用显式 successor Commit 回滚，不修改或重写初始 candidate、F1-F3B1、r24 或 RC00。
 
 ### F2 T1 与 T4：事务、Outbox/Inbox 与未知副作用
 

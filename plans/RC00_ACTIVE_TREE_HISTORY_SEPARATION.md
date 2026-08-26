@@ -3,10 +3,11 @@
 ## 状态
 
 `in_progress`。R0 只读 readiness 已于 2026-08-26 在 execution baseline
-`a758c219fd9f14a015368ab95914ed7386c05afc` 完成；R1 successor `6de85d1` 已通过独立 `0 blocker / 0 major /
-0 minor` review 并接受。R3 已派发并进入 `in_progress`，负责先收敛 closed-plan 索引/计划；R2、R4 尚未派发。
-TF00 F3B1 已闭合、F3B2 尚未派发。R0/R1 只记录依赖、分类、入口和 ProjectControl 状态，不删除、移动或改写任何
-历史资产；R3 删除仅限本计划冻结的 15 个 exact paths。
+`a758c219fd9f14a015368ab95914ed7386c05afc` 完成；R1 successor `6de85d1` 与 R3 correction candidate `11df0c1`
+已通过独立 `0 blocker / 0 major / 0 minor` review 并接受。R2 已派发，先处理 BP05 对 root historical path 的
+ProjectControl 澄清，再执行 156 个 historical Blueprint package 删除；R4 尚未派发。TF00 F3B1 已闭合、F3B2
+尚未派发。R0/R1 只记录依赖、分类、入口和 ProjectControl 状态；R3 已删除 15 个 closed plans，R2 删除仅限
+本计划冻结的 exact paths。
 
 ## 目标
 
@@ -88,11 +89,13 @@ TF00 F3B1 已闭合、F3B2 尚未派发。R0/R1 只记录依赖、分类、入�
   The R3 candidate must prove no dangling links after the index update and removal; `AGENTS.md`, RC00, TF00, BP05,
   the retained current index, stable docs and content needed to explain open risks remain.
 - **R2 removal candidate (after R3 closeout)**：仅在 R3 已移除所有 current plan links to historical package members、
-  再次确认零 current reader 后，才可逐项处理 `spec/blueprint/00_ARCHITECTURE_BASELINE.md`、
+  再次确认零 current reader，并先澄清 BP05 中的历史 root 路径引用后，才可逐项处理
+  `spec/blueprint/00_ARCHITECTURE_BASELINE.md`、
   `spec/blueprint/01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md`、`spec/blueprint/DECISIONS.md`、
   `spec/blueprint/README.md`、`spec/blueprint/ACCEPTANCE_RECORD`、`spec/blueprint/verify_revision.py`，以及
   revision-0003..0023 的 150 个 baseline paths。`spec/blueprint/AGENTS.md`、整个 r24 package（13 paths）和外部
-  trusted tuple 永远不在 removal allowlist。
+  trusted tuple 永远不在 removal allowlist。BP05 的澄清只允许更新其 ProjectControl ownership 文字，不能创建
+  Blueprint 内容或改变其 planned 状态。
 - R1-R3 每个后继单元都需要新的 exact candidate、path/link/no-Git 验证和适用的未参与修改者 review；R3 的
   `plans/README.md` 索引同步必须先于 15 个 closed plan 的删除，R3 closeout 必须先于 R2 package removal；R0 记录本身
   不授权删除、Git tag/archive、TF00 F3B2 或 BP05。
@@ -214,6 +217,24 @@ TF00 F3B1 已闭合、F3B2 尚未派发。R0/R1 只记录依赖、分类、入�
 - R3 is accepted as a Repository maintenance unit. The 15 closed BP00-BP04 plans are removed from the active tree;
   their content remains recoverable from the parent of `f99ed1c`. The root historical Blueprint package is unchanged
   and remains present. RC00 stays `in_progress`; R2、R4 尚未派发，TF00 F3B2 也仍未派发.
+
+### R2 dispatch record (2026-08-26)
+
+- R2 starts from clean closeout baseline `9636bdd`, after R3 has completed with independent `0 blocker / 0 major /
+  0 minor` review. R2 is a separate Repository maintenance unit; it does not modify accepted r24 bytes, TF00 assets,
+  `spec/blueprint/AGENTS.md`, or the package-external trusted tuple.
+- The exact deletion set is 156 paths: the six root historical package files
+  (`spec/blueprint/00_ARCHITECTURE_BASELINE.md`, `01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md`, `DECISIONS.md`,
+  `README.md`, `ACCEPTANCE_RECORD`, `verify_revision.py`) plus all 150 baseline paths under revision-0003 through
+  revision-0023. The exact retained Blueprint set is `spec/blueprint/AGENTS.md` and all 13 r24 package paths.
+- A readiness check found that retained BP05 still named old root paths in its prospective Blueprint ownership text.
+  The R2 ProjectControl allowlist therefore includes `plans/BP05_KERNEL_WITNESS_EVALUATION_AND_FREEZE.md` for one
+  clarification that those paths are future candidate outputs, not current authority or input; it may not create
+  Blueprint content or change BP05's `planned` status. `STATUS.md`, `plans/README.md` and this plan remain status/
+  execution-record paths.
+- Before any deletion, the candidate must update that BP05 clarification, prove no retained current reader/link
+  consumes the root or revision-0003..0023 paths, and rerun exact path, Markdown, no-Git r24/TF00 and recoverability
+  checks. R2 deletion and BP05 clarification are one candidate; R4 and TF00 F3B2 remain un派发.
 
 ### R1 current entry 与稳定文档收敛
 

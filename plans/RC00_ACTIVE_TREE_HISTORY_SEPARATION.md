@@ -3,9 +3,9 @@
 ## 状态
 
 `in_progress`。R0 只读 readiness 已于 2026-08-26 在 execution baseline
-`a758c219fd9f14a015368ab95914ed7386c05afc` 完成；R1 已按 R0 冻结的 exact allowlist 派发并进入
-`in_progress`，R2-R4 尚未派发。TF00 F3B1 已闭合、F3B2 尚未派发。R0 只记录依赖、分类和后继
-allowlist；R1 只重写稳定入口，不删除、移动或改写任何历史资产。
+`a758c219fd9f14a015368ab95914ed7386c05afc` 完成；R1 已按纠正后的 exact allowlist 派发并完成，successor
+candidate `6de85d1` 已通过独立 `0 blocker / 0 major / 0 minor` review 并接受；R2-R4 尚未派发。TF00 F3B1
+已闭合、F3B2 尚未派发。R0/R1 只记录依赖、分类、入口和 ProjectControl 状态，不删除、移动或改写任何历史资产。
 
 ## 目标
 
@@ -119,8 +119,8 @@ allowlist；R1 只重写稳定入口，不删除、移动或改写任何历史�
   `feasibility/tf00/**`. Current and no-Git temporary-export runs passed r24 accepted-consumption, TF00 F1 and TF00
   F3B1 verification. The first default-sandbox F3B1 attempt was blocked by macOS `sandbox-exec` permission
   (`Operation not permitted`); the identical verifier passed after an approved local-permission rerun.
-- 原候选 `53764ba` 已冻结但因独立 review 非零而未接受；纠正候选尚未重新冻结或独立审查。R2-R4 仍未派发，且没有
-  历史资产被删除、移动或改写。
+- 原候选 `53764ba` 已冻结但因独立 review 非零而未接受；纠正候选 `6de85d1` 已重新冻结并通过独立 `0/0/0`
+  review，R1 closeout 已记录。R2-R4 仍未派发，且没有历史资产被删除、移动或改写。
 
 #### R1 scope correction after review (2026-08-26)
 
@@ -130,12 +130,22 @@ allowlist；R1 只重写稳定入口，不删除、移动或改写任何历史�
   is allowed only for ProjectControl execution/verification records, while `STATUS.md` and `plans/README.md` are
   allowed only for synchronized status text. This does not authorize changes under `spec/**`, `feasibility/**` or
   historical assets.
-- Candidate `53764ba` remains an immutable failed candidate and is not accepted. The corrected successor candidate
-  must be reviewed against the combined diff from execution baseline `a758c219fd9f14a015368ab95914ed7386c05afc`.
+- Candidate `53764ba` remains an immutable failed candidate and is not accepted. Corrected successor `6de85d1` was
+  reviewed against the combined diff from execution baseline `a758c219fd9f14a015368ab95914ed7386c05afc`.
 - Follow-up review also found two independent ordering gaps: R2 would remove historical package members still linked
   by closed plans, and R3 would remove closed plans still linked from `plans/README.md`. The corrected order is R3
   first (synchronize the retained index, then remove the 15 closed plans), followed by R2 package removal; each
   successor must re-run the full link and no-Git checks.
+
+#### R1 closeout record (2026-08-26)
+
+- Exact candidate `6de85d1` was reviewed against the combined diff from baseline `a758c219fd9f14a015368ab95914ed7386c05afc`;
+  the independent verdict is `0 blocker / 0 major / 0 minor`.
+- `git show --check`, exact-path allowlist, UTF-8/LF/final-LF, Markdown local-link (`178` files, `224` links, `0`
+  dangling), protected-path, current verifier and no-Git export checks all passed. r24 accepted-consumption, TF00 F1
+  and TF00 F3B1 verification passed without changing canonical or feasibility inputs.
+- R1 is accepted as a Repository maintenance unit. RC00 remains `in_progress`; R3 must be separately dispatched and
+  completed before R2 package removal. TF00 F3B2 remains 未派发.
 
 ### R1 current entry 与稳定文档收敛
 

@@ -202,6 +202,19 @@ TF00 F3B1 已闭合、F3B2 尚未派发。R0/R1 只记录依赖、分类、入�
   final-LF validation passed. Current and no-Git checks for r24 accepted-consumption, TF00 F1 and TF00 F3B1 passed;
   F3B1's F3A-only projection also passed. The correction candidate is ready for independent re-review.
 
+### R3 closeout record (2026-08-26)
+
+- Exact correction candidate `11df0c1` was reviewed against the combined R3 baseline `e029ad0` by an independent
+  reviewer. The final verdict was `0 blocker / 0 major / 0 minor`; the earlier `f99ed1c` `0/0/2` findings were
+  corrected without changing the 15-path deletion set.
+- The final candidate passed exact allowlist and protected-path checks, 221 tracked-path regular-file/UTF-8/LF/
+  final-LF and secret checks, 163-file/157-link Markdown validation with zero dangling targets, and Git recovery
+  checks for all 15 deleted plans. Current and no-Git r24 accepted-consumption, TF00 F1/F2A/F3A/F3B1 verification
+  passed, with F3B1's F3A-only projection covering the known merged-tree exact-directory boundary.
+- R3 is accepted as a Repository maintenance unit. The 15 closed BP00-BP04 plans are removed from the active tree;
+  their content remains recoverable from the parent of `f99ed1c`. The root historical Blueprint package is unchanged
+  and remains present. RC00 stays `in_progress`; R2、R4 尚未派发，TF00 F3B2 也仍未派发.
+
 ### R1 current entry 与稳定文档收敛
 
 - 在不修改 `spec/**` 的前提下，稳定文档不再把 `spec/blueprint/` 根的 historical revision-0002

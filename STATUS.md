@@ -40,9 +40,9 @@ r24 accepted-consumption、F1、F2A-F2B3 与 F3B1 runtime verifier 均通过；F
 运行会按 exact-directory contract 拒绝，但 F3B1 verifier 的 F3A exact projection 已通过。当前唯一 stable
 navigation 历史链接已由 R1 candidate 改写为显式 r24 package 入口；初始 candidate `53764ba` 的独立 review 为
 `0 blocker / 1 major / 0 minor`，allowlist 与 R2/R3 顺序缺口已纠正。successor candidate `6de85d1` 已通过独立
-`0 blocker / 0 major / 0 minor` review，R1 已接受；R3 删除候选 `f99ed1c` 的验证已通过，但独立 review 返回
-`0 blocker / 0 major / 2 minor`，当前正在收敛纠正并处于 `in_progress`，R2/R4 尚未派发。在 R3 closeout
-前不得删除 root historical package。
+`0 blocker / 0 major / 0 minor` review，R1 已接受；R3 correction candidate `11df0c1` 已通过独立
+`0 blocker / 0 major / 0 minor` review 并完成 closeout，R2/R4 尚未派发。R3 仅删除 15 个 closed plans；root
+historical Blueprint package 尚未删除，后续 R2 仍需独立 dispatch。
 
 ## 当前切片
 
@@ -63,7 +63,7 @@ navigation 历史链接已由 R1 candidate 改写为显式 r24 package 入口；
 | BP03R3 | `accepted` | r22 lifecycle 已闭合，现为 immutable historical accepted predecessor。 |
 | BP04 | `accepted` | r23 保持 immutable unaccepted；r24 B1/corrected D0/D3 reviews、D1-D2、current/no-Git strict accepted-consumption、完整负向矩阵与 D4 closeout 已闭合；r24 为 current selected accepted input。 |
 | TF00 | `in_progress` | F2完成且T1/T4均为`pass`；F3A已闭合。F3B1五路径、34项测试、受限runtime/version inspection、current/no-Git全链与最终累计独立`0/0/0`已闭合；未启动service/workflow或形成disposition/report。下一步F3B2需新ProjectControl，当前未派发。 |
-| RC00 | `in_progress` | R0 只读 readiness 已完成；R1 successor `6de85d1` 已独立 review=`0/0/0` 并接受；R3 candidate `f99ed1c` 验证已通过但 review=`0/0/2`，正在纠正文档状态与 baseline 记录，R2/R4 尚未派发。 |
+| RC00 | `in_progress` | R0 只读 readiness 已完成；R1 successor `6de85d1` 与 R3 correction candidate `11df0c1` 均已独立 review=`0/0/0` 并接受；R3 仅删除 15 个 closed plans，root historical Blueprint package 保持未删除；R2/R4 尚未派发。 |
 | BP05 | `planned` | BP04 accepted dependency 已满足；继续等待 TF00 accepted report；随后先完成 runtime-composition completeness disposition，当前无 writer。 |
 
 ## 换机续作入口
@@ -71,10 +71,10 @@ navigation 历史链接已由 R1 candidate 改写为显式 r24 package 入口；
 - 默认读取根 `AGENTS.md`、本文件、`plans/README.md`、
   `plans/RC00_ACTIVE_TREE_HISTORY_SEPARATION.md`，以及 RC00 声明的 current r24/TF00 输入；不要默认读取全部
   historical plans 或 revisions。
-- RC00 R0 已完成，R1 successor `6de85d1` 已完成独立 `0/0/0` review 并接受；R3 candidate `f99ed1c` 已派发并
-  删除 15 个 closed-plan 文件，当前 writer 只处理其 ProjectControl 纠正记录。初始 candidate `53764ba` 与 R3
-  `0/0/2` review 的纠正记录见 RC00 计划；root historical Blueprint package 尚未删除，R3 closeout 后 owner 再决定
-  R2 package cleanup。
+- RC00 R0 已完成，R1 successor `6de85d1` 与 R3 correction candidate `11df0c1` 均已完成独立 `0/0/0` review
+  并接受；R3 已删除 15 个 closed-plan 文件，当前无 cleanup writer。初始 candidate `53764ba` 与 R3 `f99ed1c`
+  的 `0/0/2` review 纠正记录见 RC00 计划；root historical Blueprint package 尚未删除，owner 可另行决定 R2
+  package cleanup。
 - TF00 F3B2 保持未派发。R1-R4 cleanup 与 F3B2 不能并行，因为共享 `STATUS.md`/`plans/README.md` writer；若恢复
   F3B2，仍需新的三路径 ProjectControl 冻结 loopback dev-server 边界。
 

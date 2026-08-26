@@ -13,8 +13,9 @@ acquisition/build 已完成21项对抗测试、真实官方source构建、curren
 no-Git F1/F2/F3A/r24验证与最终独立`0/0/0`审查已闭合。F3B1五路径、34项对抗测试、7个精确artifact共
 `80194803` bytes的受限acquisition/runtime/version inspection、current/no-Git F1/F2/F3A/F3B1/r24全链与
 最终累计独立`0/0/0`审查也已闭合；观察到CLI `1.8.2`、embedded Server `1.31.2`、Python `3.14.7`与
-Temporal SDK `1.31.0`，未启动service/worker、workflow或T2/T3，也未形成disposition/report。下一步F3B2
-仍需新的三路径ProjectControl冻结loopback dev-server边界，当前未派发或授权BP05 writer。首次F0 exact
+Temporal SDK `1.31.0`，未启动service/worker、workflow或T2/T3，也未形成disposition/report。三路径 F3B2
+ProjectControl dispatch 已从 baseline `459da6e` 开始，待独立 `0/0/0` review；技术文件、service smoke 与
+实验仍未授权，BP05 writer仍未授权。首次F0 exact
 independent review=`0 blocker / 1 major / 0 minor`：多候选run outcome缺少到单一T项disposition的确定归约，
 且upstream non-applicable例外与TF00 accepted条件不闭合；successor correction已闭合两层结果模型，corrected
 exact review=`0 blocker / 0 major / 0 minor`。F1首次审查发现三个Major，第二次审查发现一个Major与一个
@@ -447,6 +448,57 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
   冻结headless/UI/news/HTTP/metrics关闭、SQLite绝对临时路径、process-group/deadline/signal/cleanup，但仍不得
   运行T2/T3。F3B3才可在独立审查后运行三次Temporal与reference experiments，F3B4才可比较/归约。任何阶段
   都不允许Homebrew、全局安装、public listener、外部service/credential、production配置或latest resolution。
+
+### F3B2 loopback dev-server execution 与 experiment seam dispatch (2026-08-26)
+
+- 本派发从已接受 RC00 closeout 后的干净 execution baseline `459da6e` 开始：branch=`main`，HEAD 与
+  `origin/main` 的关系仅作 Git provenance，working/index/untracked 三棵树均须保持无漂移。当前 exact writer
+  allowlist 只有 `STATUS.md`、`plans/README.md` 与本计划，用于同步派发、验证、停止条件和后续 closeout；本候选
+  不创建或修改 `feasibility/tf00/f3/**`、accepted r24、F1-F3B1 或任何 Blueprint/Contract/Application/BP05
+  路径。该候选独立审查返回 `0 blocker / 0 major / 0 minor` 前，不得启动 service、worker、workflow、T2/T3、
+  socket/listener、网络请求或其他外部副作用。
+- 只读输入精确绑定 accepted r24 五字段 tuple：revision=`veronica-blueprint-kernel-v1-revision-0024`、
+  Blueprint Digest=`sha256:b42b15fbba5f3e8a8e61406b98ebe845b055bd46ad692d480d6093c9ac4e7607`、authority=
+  `veronica-repository-owner`、AcceptanceRecord identity=`acc91327-c65a-45dd-a99b-c8e9f7ce74d0`、record
+  Digest=`sha256:c54b6270919c9a066090a1d55e402890234fb3a6a6c08fe2b34a6b40f9f95332`；以及已审查的 F1 T2/T3
+  family/pass 规则、F3A 六路径、F3B1 五路径、F3A artifact lock Digest=
+  `sha256:8734b4e48faff57e414becc98ea6e5ab52eef0d134383c5fea935eb3f2bb8e3c` 与 F3B1 observation。任何
+  bytes、Digest、版本、依赖或适用性漂移立即停止并返回 ProjectControl，不得在本候选内重绑或修复上游输入。
+- 该 dispatch 只冻结后继技术候选必须满足的实验 seam，不发行技术文件路径。后继 writer 必须另行提交精确的
+  `feasibility/tf00/f3/**` allowlist、lock、runner、fixtures、observation/result schema 与 verifier，并在该
+  allowlist 经独立审查前保持这些路径不存在且只读；不得以本三路径审查代替技术候选审查。F3B2 技术候选只能
+  消费上述 immutable inputs，不能修改或包装 F3A/F3B1 文件。
+- Temporal 候选固定为已核验的 CLI `1.8.2`（embedded Server `1.31.2`）和 task-local Python `3.14.7` /
+  Temporal SDK `1.31.0`。server execution 必须使用已锁定 CLI 的 development-server 入口并显式给出全部
+  运行参数：绑定地址只允许 runner 明确分配的 `127.0.0.1`/`::1` task-local loopback（拒绝 wildcard 或 host
+  bind），SQLite database filename 必须是 task-local temporary
+  root 内的绝对路径；禁止相对路径、持久目录、home/global cache、真实 credential 或 production config。
+  headless、UI、news、HTTP、metrics 及任何未列入 seam 的管理/观测 endpoint 必须关闭；若 CLI 不支持可验证的
+  关闭语义，立即停止，不得依赖默认值或把端口藏入 observation。
+- 服务、可选的 readiness client/worker 与 runner 必须由 writer 显式拥有 process-group。watchdog 使用覆盖
+  启动、readiness、smoke、停止和 cleanup 的单一 monotonic absolute deadline，不得通过重置子阶段延长；超时、
+  异常或中断时按 `SIGTERM` -> 有界等待 -> `SIGKILL`（必要时）终止并 reap 整个 group，随后证明 PID、SQLite
+  文件、socket、listener 与 temporary root 均清零。所有资源继续受 F1/F3B1 已锁定上限约束，只允许进一步收缩，
+  不得在技术 lock 中向上扩张。
+- F3B2 的唯一可执行验证（须在技术候选独立审查后）是启动/loopback readiness/受控 teardown smoke，用于证明
+  上述 server、绝对 SQLite 路径、process-group、deadline、signal 与 cleanup seam；不得启动 workflow、worker
+  task、activity、stream、timer、T2/T3 fixture 或形成任何 `RunOutcome`、`CandidateDisposition`、
+  `HypothesisDisposition`、TF00 report 或 selection/maturity 结论。F3B3 才能按 F1 的 fixed seed/fault schedule
+  对 `temporal-server` 与 `python-state-machine-reference` 各运行三次 T2/T3；F3B4 才能比较并用 F1 原样归约。
+- 实验 seam 必须以 harness-local、可序列化且 vendor-neutral 的 lifecycle/streaming facts 交换；Temporal
+  workflow history、workflow/run ID、retry policy、SDK private object、SQLite row 或 CLI output 只能作为
+  candidate-private observation，不能进入 Veronica identity、平台状态、receipt、usage、Contract 或兼容承诺。
+  reference harness 必须独立表达 T2 的 LifecycleDecision/generation/CAS/Fencing 与 T3 的取消、晚到用量、
+  partial/final delivery、Backpressure、resume cursor 和 duplicate-effect 边界。
+- F3B2 停止条件为：输入或 artifact/version/security drift；非 loopback bind 或残留 endpoint；UI/news/HTTP/
+  metrics 无法关闭；SQLite 路径非绝对 task-local；deadline、process-group、signal 或 cleanup 无法证明；
+  需要新增未审查依赖、提权、Homebrew、全局安装、公网/外部 service/credential；技术路径超出后继 allowlist；
+  任何 workflow/T2/T3 或结果/disposition 提前运行；current/no-Git/verifier/test 漂移；或独立 review 非
+  `0 blocker / 0 major / 0 minor`。命中后保留可审查 diff，禁止以放宽边界或删除失败观测继续。
+- 本派发候选的验证至少包括 branch/HEAD/三棵树、三路径 exact allowlist、`git diff --check`、regular UTF-8/LF
+  与本地链接检查、secret/进程/端口/临时资源清零、以及 current/no-Git F1/F2/F3A/F3B1/r24 复验；这些检查
+  只证明 ProjectControl 自包含，不证明 F3B2 技术可行或授权 BP05。未提交时只撤销三份 ProjectControl；提交后
+  使用显式 successor Commit 回滚，不修改或重写已接受的 F1-F3B1、r24 或 RC00 内容。
 
 ### F2 T1 与 T4：事务、Outbox/Inbox 与未知副作用
 

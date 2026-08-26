@@ -44,7 +44,7 @@ authority 或长期 ProjectControl fact。
 
 | ID | 状态 | 唯一交付责任 | 计划 | 当前依赖 |
 |---|---|---|---|---|
-| TF00 | `in_progress` | BP04 T1-T7 受限、非权威技术可行性验证 | [Bounded technology feasibility](TF00_BOUNDED_TECHNOLOGY_FEASIBILITY.md) | F2完成且T1/T4均为`pass`；F3A已闭合。F3B1五路径、34项测试、7个精确artifact的受限runtime/version inspection、current/no-Git全链与最终累计独立`0/0/0`已闭合；未启动service/workflow或形成disposition/report。下一步F3B2仍需新的三路径ProjectControl，当前未派发。 |
+| TF00 | `in_progress` | BP04 T1-T7 受限、非权威技术可行性验证 | [Bounded technology feasibility](TF00_BOUNDED_TECHNOLOGY_FEASIBILITY.md) | F2完成且T1/T4均为`pass`；F3A已闭合。F3B1五路径、34项测试、7个精确artifact的受限runtime/version inspection、current/no-Git全链与最终累计独立`0/0/0`已闭合；三路径 F3B2 ProjectControl dispatch 已从 baseline `459da6e` 开始，待独立 `0/0/0` review；未启动 service/worker/workflow、T2/T3 或形成新 disposition/report。 |
 | RC00 | `accepted` | current authority worktree 与 historical Repository asset 分离 | [Active-tree history separation](RC00_ACTIVE_TREE_HISTORY_SEPARATION.md) | R0-R4 均已完成；R4 candidate `b917d1a` 相对 baseline `71e5d73` 通过独立 review=`0/0/0`，65-path retained tree 的 no-Git self-contained 验证已闭合；未修改 r24、TF00、BP05 semantic 或 trusted tuple |
 | BP05 | `planned` | Witness、freeze input 与 later evaluation | [Witness and freeze acceptance](BP05_KERNEL_WITNESS_EVALUATION_AND_FREEZE.md) | BP04 dependency 已满足；继续等待 TF00 accepted report；随后先完成 runtime-composition completeness disposition，当前无 writer |
 
@@ -198,8 +198,8 @@ TF00现已单独索引，F1与F2A-F2B3均已闭合；F2完成，T1/T4 Hypothesis
 exclusions保持可见。F3A六路径、28项测试、current/no-Git验证与最终独立`0/0/0`已闭合。F3B1随后完成五路径、
 34项测试、7个精确artifact共`80194803` bytes的受限acquisition/runtime/version inspection、current/no-Git
 F1/F2/F3A/F3B1/r24全链及最终累计独立`0/0/0`；观察到CLI `1.8.2`、embedded Server `1.31.2`、
-Python `3.14.7`与Temporal SDK `1.31.0`，未启动service/workflow、运行T2/T3或形成disposition。
-下一步F3B2仍需新的三路径ProjectControl冻结loopback dev-server边界，当前未派发。
+Python `3.14.7`与Temporal SDK `1.31.0`，未启动service/workflow、运行T2/T3或形成disposition。三路径 F3B2
+ProjectControl dispatch 已从 baseline `459da6e` 开始，待独立 `0/0/0` review；技术文件与 service smoke 尚未授权。
 它是non-authoritative feasibility slice，不形成
 Gate/Evidence、selection authority或maturity，当前尚未发行TF00 report。Contract编码accepted Blueprint semantics；Application
 消费 accepted Contract inputs；两者均不得反向定义 upstream authority boundary。
@@ -207,5 +207,5 @@ Gate/Evidence、selection authority或maturity，当前尚未发行TF00 report�
 RC00 是独立 Repository maintenance lane，不属于上述平台成熟度顺序。R0 只读 readiness 已完成并冻结后继
 exact allowlist；R1 已接受，R3 correction candidate `11df0c1` 已独立 review=`0/0/0` 并完成 closeout；R2 删除候选
 验证已通过，R2 correction successor `2a513be` 已独立 review=`0/0/0` 并接受；BP05 historical-root reference 澄清和 156 个 historical Blueprint package paths 删除均已完成，R4 candidate `b917d1a` 已独立 review=`0/0/0` 并接受，RC00 已完成。RC00 与 TF00
-共享状态/计划 writer，不能并行写入；root historical Blueprint package 已由 R2 candidate 删除，F3B2 也仍需新的三路径
-ProjectControl 冻结 loopback dev-server 边界。
+共享状态/计划 writer，不能并行写入；root historical Blueprint package 已由 R2 candidate 删除，F3B2 三路径
+ProjectControl dispatch 正在等待独立 review，技术文件与 service smoke 仍未授权。

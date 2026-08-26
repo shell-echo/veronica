@@ -31,8 +31,8 @@ T1/T4 candidates与两个HypothesisDisposition均为`pass`；Python reference T1
 保持`excluded`。F2已完成；F3A六路径、28项对抗测试、current/no-Git全链及最终独立`0/0/0`审查已闭合。
 F3B1五路径、34项测试、7个精确artifact共`80194803` bytes的受限runtime/version inspection、current/no-Git
 全链与最终累计独立`0/0/0`也已闭合；观察到CLI `1.8.2`、embedded Server `1.31.2`、Python `3.14.7`
-与Temporal SDK `1.31.0`。未启动service/workflow、运行T2/T3或形成disposition/report；下一步F3B2仍需
-新的三路径ProjectControl，当前未派发。Contract、
+与Temporal SDK `1.31.0`。未启动service/workflow、运行T2/T3或形成disposition/report；三路径 F3B2 ProjectControl
+dispatch 已从 baseline `459da6e` 开始，待独立 `0/0/0` review；技术文件与 service smoke 尚未授权。Contract、
 Application、Module、Gate/Evidence 和 Application implementation 均未开始。RC00 R0 只读 readiness 已在
 2026-08-26 完成：baseline `a758c219fd9f14a015368ab95914ed7386c05afc` 的 236 个 tracked paths 已分类，r24
 与 TF00 F1-F3B1 的 current-reader/history 依赖已盘点，R1-R3 exact allowlist 已冻结。完整 no-Git export 的
@@ -64,7 +64,7 @@ correction successor `2a513be` 已通过独立 `0/0/0` review 并接受；R4 can
 | BP03R2 | `accepted` | r21 lifecycle 已闭合，现为 immutable historical accepted predecessor；r20 保持 immutable unaccepted。 |
 | BP03R3 | `accepted` | r22 lifecycle 已闭合，现为 immutable historical accepted predecessor。 |
 | BP04 | `accepted` | r23 保持 immutable unaccepted；r24 B1/corrected D0/D3 reviews、D1-D2、current/no-Git strict accepted-consumption、完整负向矩阵与 D4 closeout 已闭合；r24 为 current selected accepted input。 |
-| TF00 | `in_progress` | F2完成且T1/T4均为`pass`；F3A已闭合。F3B1五路径、34项测试、受限runtime/version inspection、current/no-Git全链与最终累计独立`0/0/0`已闭合；未启动service/workflow或形成disposition/report。下一步F3B2需新ProjectControl，当前未派发。 |
+| TF00 | `in_progress` | F2完成且T1/T4均为`pass`；F3A已闭合。F3B1五路径、34项测试、受限runtime/version inspection、current/no-Git全链与最终累计独立`0/0/0`已闭合；三路径 F3B2 ProjectControl dispatch 已从 baseline `459da6e` 开始，待独立 `0/0/0` review；未启动 service/worker/workflow、T2/T3 或形成新 disposition/report。 |
 | RC00 | `accepted` | R0 只读 readiness、R1、R2、R3 与 R4 均已完成；R4 candidate `b917d1a` 相对 baseline `71e5d73` 通过独立 review=`0/0/0`，65-path retained tree 的 no-Git self-contained 验证已闭合；R4 未修改 r24、TF00、BP05 semantic 或 trusted tuple。 |
 | BP05 | `planned` | BP04 accepted dependency 已满足；继续等待 TF00 accepted report；随后先完成 runtime-composition completeness disposition，当前无 writer。 |
 
@@ -79,8 +79,9 @@ correction successor `2a513be` 已通过独立 `0/0/0` review 并接受；R4 can
   review 纠正记录、R2 `5042795` 的 `0/0/1` finding 与 successor `2a513be` 的 `0/0/0` closeout 见 RC00 计划；
   root historical Blueprint package 已删除，r24 package 保持当前输入。R4 从 baseline `5e305f2` 派发的 candidate
   `b917d1a` 已完成 self-contained 验证并通过独立 `0/0/0` review，RC00 已接受。
-- TF00 F3B2 保持未派发。R1-R4 cleanup 与 F3B2 不能并行，因为共享 `STATUS.md`/`plans/README.md` writer；若恢复
-  F3B2，仍需新的三路径 ProjectControl 冻结 loopback dev-server 边界。
+- TF00 F3B2 三路径 ProjectControl dispatch 正在等待独立 `0/0/0` review。R1-R4 cleanup 与 F3B2 不能并行，因为
+  共享 `STATUS.md`/`plans/README.md` writer；review 通过后仍需另行冻结精确技术文件 allowlist，才能进入受限
+  service smoke，F3B2 阶段仍不得运行 T2/T3。
 
 ## 当前 accepted upstream input
 
@@ -239,7 +240,8 @@ canonical source、Digest input、record input 或 trust authority。
   input、r22为immutable historical accepted predecessor，r23继续immutable unaccepted，BP05保持`planned`。
   TF00 F1与F2A-F2B3均已闭合，T1/T4 HypothesisDisposition均为`pass`；F3A已闭合。F3B1五路径、34项测试、
   7个精确artifact的受限runtime/version inspection、current/no-Git全链与最终累计独立`0/0/0`已闭合；
-  未启动service/workflow、运行T2/T3或形成disposition/report。F3B2需新的三路径ProjectControl且当前未派发；当前无
+  未启动service/workflow、运行T2/T3或形成disposition/report。三路径 F3B2 ProjectControl dispatch 已从 baseline
+  `459da6e` 开始，待独立 `0/0/0` review；当前无
   Contract、Application、Gate/Evidence、technology selection或maturity。
 - BP02R1 r15 exact B1 candidate 的 Blueprint Digest 是
   `sha256:d6eae2c21f1e666292bafb44741182affec123eba5224404558205551c24a38f`；新增 ADR Digests 分别是
@@ -282,7 +284,7 @@ canonical source、Digest input、record input 或 trust authority。
   c14n-v2 语义。
 - TF00 F1与F2A-F2B3均已闭合，F2完成且T1/T4 HypothesisDisposition均为`pass`；F3A已闭合。F3B1五路径、
   34项测试、7个精确artifact的受限runtime/version inspection、current/no-Git全链与最终累计独立`0/0/0`
-  已闭合；未启动service/workflow、运行T2/T3或形成新disposition/report。F3B2需新的三路径ProjectControl，
-  当前未派发；已有disposition范围仍仅限F2的T1/T4，尚无TF00 report；
+  已闭合；未启动service/workflow、运行T2/T3或形成新disposition/report。三路径 F3B2 ProjectControl dispatch
+  已从 baseline `459da6e` 开始，待独立 `0/0/0` review；已有disposition范围仍仅限F2的T1/T4，尚无TF00 report；
   Contract、Application、Module、Gate/Evidence、
   Kernel Freeze、Evaluation 和所有后继 maturity conclusion 均未开始。

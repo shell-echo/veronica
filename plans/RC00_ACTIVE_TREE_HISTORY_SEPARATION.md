@@ -3,9 +3,10 @@
 ## 状态
 
 `in_progress`。R0 只读 readiness 已于 2026-08-26 在 execution baseline
-`a758c219fd9f14a015368ab95914ed7386c05afc` 完成；R1 已按纠正后的 exact allowlist 派发并完成，successor
-candidate `6de85d1` 已通过独立 `0 blocker / 0 major / 0 minor` review 并接受；R2-R4 尚未派发。TF00 F3B1
-已闭合、F3B2 尚未派发。R0/R1 只记录依赖、分类、入口和 ProjectControl 状态，不删除、移动或改写任何历史资产。
+`a758c219fd9f14a015368ab95914ed7386c05afc` 完成；R1 successor `6de85d1` 已通过独立 `0 blocker / 0 major /
+0 minor` review 并接受。R3 已派发并进入 `in_progress`，负责先收敛 closed-plan 索引/计划；R2、R4 尚未派发。
+TF00 F3B1 已闭合、F3B2 尚未派发。R0/R1 只记录依赖、分类、入口和 ProjectControl 状态，不删除、移动或改写任何
+历史资产；R3 删除仅限本计划冻结的 15 个 exact paths。
 
 ## 目标
 
@@ -74,8 +75,9 @@ candidate `6de85d1` 已通过独立 `0 blocker / 0 major / 0 minor` review 并�
 - **R1 link/entry rewrite candidate**：允许修改 `README.md`、`docs/TERMINOLOGY.md`，以及本计划和为同步当前状态
   而明确列入的 `STATUS.md`、`plans/README.md`；将 root old-package 描述/链接改为显式 r24 selection/navigation，不能
   修改 r24 canonical bytes、AcceptanceRecord 或 trusted tuple。`docs/REFERENCES.md` 当前 r24 links 无需改写。
-- **R3 removal candidate (must precede R2)**：R3 先同步保留的 `plans/README.md`，移除指向待删除 closed
-  plans 的索引链接/条目，再处理下列 15 个 closed plan paths：`plans/BP00_MINIMUM_ARCHITECTURE_BASELINE.md`、
+- **R3 removal candidate (must precede R2)**：R3 的 ProjectControl writer 可更新本计划与 `STATUS.md` 的状态/验证
+  记录，且可先同步保留的 `plans/README.md`，移除指向待删除 closed plans 的索引链接/条目，再处理下列 15 个
+  closed plan paths：`plans/BP00_MINIMUM_ARCHITECTURE_BASELINE.md`、
   `plans/BP00R1_BLUEPRINT_REVISION_PACKAGING_AND_EVOLUTION.md`、`plans/BP00R2_ACCEPTED_REVISION_LIFECYCLE_CONSISTENCY.md`、
   `plans/BP00R3_RECURSIVE_BLUEPRINT_REVISION_RESOLUTION.md`、`plans/BP00R4_GENERIC_STANDALONE_SUCCESSOR_SNAPSHOT_PROTOCOL.md`、
   `plans/BP01_AGENT_EXECUTION_CONTEXT_AND_MULTI_AGENT.md`、`plans/BP01_SUCCESSOR_REVISION_PROPOSAL.md`、
@@ -146,6 +148,18 @@ candidate `6de85d1` 已通过独立 `0 blocker / 0 major / 0 minor` review 并�
   and TF00 F3B1 verification passed without changing canonical or feasibility inputs.
 - R1 is accepted as a Repository maintenance unit. RC00 remains `in_progress`; R3 must be separately dispatched and
   completed before R2 package removal. TF00 F3B2 remains 未派发.
+
+### R3 execution record (2026-08-26)
+
+- Execution baseline for the R3 candidate is `fba44c0`, with R1 accepted and no worktree drift. The exact R3 path set
+  is this plan and `STATUS.md` for ProjectControl records, `plans/README.md` for index/status synchronization, and
+  the 15 closed plan paths listed in the R3 removal allowlist; no `spec/**`, `feasibility/**`, r24 package or trusted
+  tuple path is writable.
+- Before deletion, `plans/README.md` must remove all 15 table rows and its inline link to
+  `BP01_SUCCESSOR_REVISION_PROPOSAL.md`; the 15 target files are then removed in the same candidate so the retained
+  tree has no dangling links. Historical content remains recoverable through Git provenance and is not reinterpreted.
+- R3 candidate verification must include exact deletion-target checks, post-removal Markdown link comparison, no-Git
+  current r24/TF00 checks, and independent review. R2、R4 尚未派发.
 
 ### R1 current entry 与稳定文档收敛
 

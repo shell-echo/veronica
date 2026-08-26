@@ -341,7 +341,9 @@ def verify_observation(data: bytes) -> None:
     }
     if set(document) != expected_fields:
         fail("observation fields mismatch")
-    if document["schema_version"] != 1 or document["observation_kind"] != OBSERVATION_KIND:
+    if type(document["schema_version"]) is not int or document["schema_version"] != 1:
+        fail("observation schema version mismatch")
+    if type(document["observation_kind"]) is not str or document["observation_kind"] != OBSERVATION_KIND:
         fail("observation identity mismatch")
     if document["bindings"] != {
         "acceptance_authority": BOUND_VALUES[2],
@@ -356,11 +358,30 @@ def verify_observation(data: bytes) -> None:
         },
     }:
         fail("observation bindings mismatch")
-    if document["versions"] != EXPECTED_VERSIONS:
+    versions = document["versions"]
+    if (
+        not isinstance(versions, dict)
+        or set(versions) != set(EXPECTED_VERSIONS)
+        or any(type(value) is not str for value in versions.values())
+        or versions != EXPECTED_VERSIONS
+    ):
         fail("observation versions mismatch")
-    if document["controls"] != {"headless": True, "http": False, "metrics": False, "news": False, "ui": False}:
+    controls = document["controls"]
+    if (
+        not isinstance(controls, dict)
+        or set(controls) != {"headless", "http", "metrics", "news", "ui"}
+        or any(type(value) is not bool for value in controls.values())
+        or controls != {"headless": True, "http": False, "metrics": False, "news": False, "ui": False}
+    ):
         fail("disabled-control proof mismatch")
-    if document["deadline"] != {"seconds": 300, "single_monotonic_absolute": True}:
+    deadline = document["deadline"]
+    if (
+        not isinstance(deadline, dict)
+        or set(deadline) != {"seconds", "single_monotonic_absolute"}
+        or type(deadline.get("seconds")) is not int
+        or type(deadline.get("single_monotonic_absolute")) is not bool
+        or deadline != {"seconds": 300, "single_monotonic_absolute": True}
+    ):
         fail("deadline proof mismatch")
     loopback = document["loopback"]
     if (
@@ -372,16 +393,38 @@ def verify_observation(data: bytes) -> None:
         or loopback.get("readiness") != "pass"
     ):
         fail("loopback readiness proof mismatch")
-    if document["process_group"] != {"owned": True, "reaped": True, "signal_escalation": ["SIGTERM", "SIGKILL"]}:
+    process_group = document["process_group"]
+    if (
+        not isinstance(process_group, dict)
+        or set(process_group) != {"owned", "reaped", "signal_escalation"}
+        or type(process_group.get("owned")) is not bool
+        or type(process_group.get("reaped")) is not bool
+        or process_group != {"owned": True, "reaped": True, "signal_escalation": ["SIGTERM", "SIGKILL"]}
+    ):
         fail("process-group proof mismatch")
-    if document["cleanup"] != {
+    cleanup = document["cleanup"]
+    if (
+        not isinstance(cleanup, dict)
+        or set(cleanup)
+        != {
+            "listener_snapshot_unchanged",
+            "owned_process_group_empty",
+            "scratch_removed",
+            "socket_absent",
+            "sqlite_removed",
+            "temporary_root_removed",
+        }
+        or any(type(value) is not bool for value in cleanup.values())
+        or cleanup
+        != {
         "listener_snapshot_unchanged": True,
         "owned_process_group_empty": True,
         "scratch_removed": True,
         "socket_absent": True,
         "sqlite_removed": True,
         "temporary_root_removed": True,
-    }:
+        }
+    ):
         fail("cleanup proof mismatch")
     serialized = json.dumps(document, sort_keys=True)
     for forbidden in (

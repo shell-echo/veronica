@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import signal
 import sys
 import tempfile
 import unittest
@@ -11,6 +12,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import execute_dev_server as smoke
+import verify_dev_server_unit as verifier
 
 
 class ContractTests(unittest.TestCase):
@@ -122,6 +124,111 @@ class ContractTests(unittest.TestCase):
             process = FakeProcess()
             smoke.terminate_process_group(process, 99, smoke.Deadline(5))
         self.assertTrue(any(call.args[1] == smoke.signal.SIGTERM for call in killpg.call_args_list))
+
+    def test_signal_handler_interrupts_and_restores(self):
+        previous = {signum: signal.getsignal(signum) for signum in (signal.SIGTERM, signal.SIGINT)}
+        installed = smoke.install_signal_handlers()
+        try:
+            with self.assertRaises(smoke.SmokeError):
+                os.kill(os.getpid(), signal.SIGTERM)
+        finally:
+            smoke.restore_signal_handlers(installed)
+        self.assertEqual(
+            {signum: signal.getsignal(signum) for signum in previous},
+            previous,
+        )
+
+    def test_bounded_child_timeout_uses_group_termination(self):
+        class FakeStream:
+            def fileno(self):
+                return 1
+
+        class FakeProcess:
+            pid = 101
+            stdout = FakeStream()
+            stderr = FakeStream()
+            returncode = None
+
+            def poll(self):
+                return self.returncode
+
+        class FakeSelector:
+            def register(self, *_args):
+                pass
+
+            def get_map(self):
+                return {1: object()}
+
+            def select(self, **_kwargs):
+                return []
+
+            def close(self):
+                pass
+
+        process = FakeProcess()
+        with mock.patch.object(smoke.subprocess, "Popen", return_value=process), mock.patch.object(
+            smoke.os, "getpgid", return_value=101
+        ), mock.patch.object(smoke.selectors, "DefaultSelector", return_value=FakeSelector()), mock.patch.object(
+            smoke, "terminate_process_group", return_value=(b"", b"")
+        ) as terminate:
+            with self.assertRaises(smoke.SmokeError):
+                smoke.run_bounded_child(
+                    ["synthetic-child"],
+                    cwd=Path("/tmp"),
+                    environment={"PATH": "/usr/bin"},
+                    deadline=smoke.Deadline(5),
+                    timeout_seconds=0,
+                )
+        terminate.assert_called_once()
+
+    def test_scratch_socket_residue_fails_closed(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            scratch = Path(temporary)
+            socket_path = scratch / "leftover.sock"
+            socket_path.write_bytes(b"")
+            with mock.patch.object(Path, "is_socket", return_value=True):
+                with self.assertRaises(smoke.SmokeError):
+                    smoke.validate_scratch_residue(scratch)
+
+    def test_observation_verifier_rejects_tamper_and_shape_changes(self):
+        document = smoke.make_observation(
+            "127.0.0.1", 7233, dict(smoke.EXPECTED_VERSIONS), "before\n", "before\n", True
+        )
+
+        def verify(candidate):
+            payload = (json.dumps(candidate, indent=2, sort_keys=True) + "\n").encode("utf-8")
+            verifier.verify_observation(payload)
+
+        verify(document)
+        for mutation in (
+            lambda value: value["schema_version"] == 1,
+            lambda value: value["controls"].update(headless=1),
+            lambda value: value["deadline"].update(seconds=True),
+            lambda value: value["cleanup"].update(extra=True),
+            lambda value: value.pop("process_group"),
+            lambda value: value["bindings"].update(
+                note=(
+                    "RunOutcome CandidateDisposition HypothesisDisposition selection report "
+                    "maturity workflow history"
+                )
+            ),
+        ):
+            candidate = json.loads(json.dumps(document))
+            if mutation(candidate) is True:
+                candidate["schema_version"] = True
+            with self.assertRaises(verifier.VerificationError):
+                verify(candidate)
+
+    def test_upstream_projection_rejects_runtime_observation_drift(self):
+        root = Path(__file__).resolve().parents[4]
+        contents = {}
+        for relative in verifier.F3A_FILES + verifier.F3B1_STATIC_FILES + (verifier.RUNTIME_OBSERVATION,):
+            contents[relative] = (root / "feasibility/tf00/f3" / relative).read_bytes()
+        contents[verifier.RUNTIME_OBSERVATION] = contents[verifier.RUNTIME_OBSERVATION].replace(
+            b'"schema_version": 1', b'"schema_version": 2', 1
+        )
+        with self.assertRaises(verifier.VerificationError):
+            verifier.verify_upstream_projection(root, contents)
 
 
 if __name__ == "__main__":

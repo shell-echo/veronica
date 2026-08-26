@@ -8,6 +8,7 @@ the normalized observation after every cleanup assertion succeeds.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import ctypes
 import hashlib
 import ipaddress
@@ -48,6 +49,7 @@ WHOLE_DEADLINE_SECONDS = 300
 READINESS_TIMEOUT_SECONDS = 30
 STOP_GRACE_SECONDS = 5
 KILL_GRACE_SECONDS = 5
+EMERGENCY_CLEANUP_GRACE_SECONDS = 4 * KILL_GRACE_SECONDS
 MAX_OUTPUT_BYTES = 128 * 1024
 MAX_OPEN_FILES = 256
 MAX_CPU_SECONDS = 300
@@ -225,6 +227,13 @@ def scratch_bytes(scratch: Path) -> int:
     return total
 
 
+def validate_scratch_residue(scratch: Path) -> None:
+    for item in scratch.rglob("*"):
+        if item.is_socket():
+            _fail("socket file remains in scratch root")
+    scratch_bytes(scratch)
+
+
 def build_server_command(cli: Path, host: str, port: int, database: Path) -> list[str]:
     validate_loopback_host(host)
     validate_port(port)
@@ -295,7 +304,12 @@ def allocate_loopback_port(host: str) -> int:
         return int(listener.getsockname()[1])
 
 
-def normalized_listener_snapshot(deadline: Deadline) -> str:
+def normalized_listener_snapshot(
+    deadline: Deadline,
+    *,
+    monitor_pgid: int | None = None,
+    scratch_root: Path | None = None,
+) -> str:
     command = ["/usr/sbin/lsof", "-nP", "-iTCP", "-sTCP:LISTEN", "-Fpn"]
     if not Path(command[0]).is_file():
         _fail("required read-only listener snapshot command is unavailable")
@@ -306,6 +320,8 @@ def normalized_listener_snapshot(deadline: Deadline) -> str:
             environment={"PATH": "/usr/sbin:/usr/bin:/bin", "LANG": "C", "LC_ALL": "C"},
             deadline=deadline,
             timeout_seconds=15,
+            monitor_pgid=monitor_pgid,
+            scratch_root=scratch_root,
         )
     except SmokeError as error:
         raise SmokeError("listener snapshot failed") from error
@@ -347,16 +363,19 @@ def apply_child_limits() -> None:
         (resource.RLIMIT_FSIZE, MAX_FILE_SIZE_BYTES),
     )
     for kind, maximum in limits:
-        try:
-            current_soft, current_hard = resource.getrlimit(kind)
-            hard = min(current_hard, maximum) if current_hard != resource.RLIM_INFINITY else maximum
-            soft = min(current_soft, hard) if current_soft != resource.RLIM_INFINITY else hard
-            resource.setrlimit(kind, (soft, hard))
-        except (OSError, ValueError):
-            continue
+        current_soft, current_hard = resource.getrlimit(kind)
+        hard = min(current_hard, maximum) if current_hard != resource.RLIM_INFINITY else maximum
+        soft = min(current_soft, hard) if current_soft != resource.RLIM_INFINITY else hard
+        resource.setrlimit(kind, (soft, hard))
 
 
-def probe_version(cli: Path, environment: Mapping[str, str], deadline: Deadline) -> dict[str, str]:
+def probe_version(
+    cli: Path,
+    environment: Mapping[str, str],
+    deadline: Deadline,
+    *,
+    scratch_root: Path | None = None,
+) -> dict[str, str]:
     try:
         completed = run_bounded_child(
             [os.fspath(cli), "version"],
@@ -364,6 +383,7 @@ def probe_version(cli: Path, environment: Mapping[str, str], deadline: Deadline)
             environment=environment,
             deadline=deadline,
             timeout_seconds=READINESS_TIMEOUT_SECONDS,
+            scratch_root=scratch_root,
         )
     except SmokeError as error:
         raise SmokeError("CLI version probe failed") from error
@@ -380,7 +400,11 @@ def probe_version(cli: Path, environment: Mapping[str, str], deadline: Deadline)
 
 
 def probe_python_runtime(
-    python: Path, environment: Mapping[str, str], deadline: Deadline
+    python: Path,
+    environment: Mapping[str, str],
+    deadline: Deadline,
+    *,
+    scratch_root: Path | None = None,
 ) -> dict[str, str]:
     commands = (
         ([os.fspath(python), "--version"], "version"),
@@ -402,6 +426,7 @@ def probe_python_runtime(
                 environment=environment,
                 deadline=deadline,
                 timeout_seconds=READINESS_TIMEOUT_SECONDS,
+                scratch_root=scratch_root,
             )
         except SmokeError as error:
             raise SmokeError("task-local Python version probe failed") from error
@@ -423,7 +448,11 @@ def probe_python_runtime(
 
 
 def verify_start_dev_capabilities(
-    cli: Path, environment: Mapping[str, str], deadline: Deadline
+    cli: Path,
+    environment: Mapping[str, str],
+    deadline: Deadline,
+    *,
+    scratch_root: Path | None = None,
 ) -> None:
     try:
         completed = run_bounded_child(
@@ -432,6 +461,7 @@ def verify_start_dev_capabilities(
             environment=environment,
             deadline=deadline,
             timeout_seconds=READINESS_TIMEOUT_SECONDS,
+            scratch_root=scratch_root,
         )
     except SmokeError as error:
         raise SmokeError("start-dev capability probe failed") from error
@@ -446,19 +476,33 @@ def verify_start_dev_capabilities(
             _fail(f"locked start-dev flag is unsupported: {flag}")
 
 
-def wait_ready(process: subprocess.Popen, host: str, port: int, deadline: Deadline) -> None:
+def wait_ready(
+    process: subprocess.Popen,
+    host: str,
+    port: int,
+    deadline: Deadline,
+    *,
+    monitor_pgid: int | None = None,
+    scratch_root: Path | None = None,
+) -> None:
     validate_loopback_host(host)
     validate_port(port)
+    next_scratch_check = time.monotonic()
     while True:
         if process.poll() is not None:
             _fail("server exited before loopback readiness")
+        if monitor_pgid is not None:
+            assert_group_limits(monitor_pgid)
+        if scratch_root is not None and time.monotonic() >= next_scratch_check:
+            scratch_bytes(scratch_root)
+            next_scratch_check = time.monotonic() + 0.25
         try:
             family = socket.AF_INET6 if ":" in host else socket.AF_INET
             with socket.socket(family, socket.SOCK_STREAM) as connection:
                 connection.settimeout(deadline.bounded(0.5))
                 connection.connect((host, port))
             return
-        except (OSError, SmokeError):
+        except OSError:
             if deadline.remaining() <= 0:
                 _fail("loopback readiness deadline expired")
             time.sleep(min(0.05, deadline.bounded(0.05)))
@@ -529,7 +573,33 @@ def process_group_empty(pgid: int) -> bool:
     return members == 0
 
 
-def terminate_process_group(process: subprocess.Popen, pgid: int, deadline: Deadline) -> tuple[bytes, bytes]:
+def terminate_process_group(
+    process: subprocess.Popen,
+    pgid: int,
+    deadline: Deadline,
+    *,
+    scratch_root: Path | None = None,
+) -> tuple[bytes, bytes]:
+    # Cleanup must finish even when the caller is unwinding from an interrupt or timeout.
+    with ignored_interrupt_signals():
+        return _terminate_process_group(process, pgid, deadline, scratch_root=scratch_root)
+
+
+def _terminate_process_group(
+    process: subprocess.Popen,
+    pgid: int,
+    deadline: Deadline,
+    *,
+    scratch_root: Path | None = None,
+) -> tuple[bytes, bytes]:
+    scratch_violation = False
+
+    def cleanup_seconds(maximum: float) -> float:
+        # Normal teardown stays inside the absolute deadline. A single shared emergency window
+        # covers group stop/kill, leader reap, and pipe drain if the deadline expires mid-cleanup.
+        remaining = deadline.end + EMERGENCY_CLEANUP_GRACE_SECONDS - time.monotonic()
+        return min(maximum, remaining) if remaining > 0 else 0.0
+
     def group_empty_or_unknown() -> bool:
         try:
             return process_group_empty(pgid)
@@ -537,9 +607,16 @@ def terminate_process_group(process: subprocess.Popen, pgid: int, deadline: Dead
             return False
 
     def wait_for_group(seconds: float) -> bool:
-        end = min(deadline.end, time.monotonic() + seconds)
+        nonlocal scratch_violation
+        end = time.monotonic() + cleanup_seconds(seconds)
         while not group_empty_or_unknown() and time.monotonic() < end:
             process.poll()
+            if scratch_root is not None:
+                try:
+                    scratch_bytes(scratch_root)
+                except (SmokeError, OSError):
+                    scratch_violation = True
+                    return False
             time.sleep(min(0.05, max(0.0, end - time.monotonic())))
         process.poll()
         return group_empty_or_unknown()
@@ -555,17 +632,24 @@ def terminate_process_group(process: subprocess.Popen, pgid: int, deadline: Dead
                     os.killpg(pgid, signal.SIGKILL)
                 except ProcessLookupError:
                     pass
-                if not wait_for_group(KILL_GRACE_SECONDS):
-                    _fail("process-group did not terminate within bounded grace")
+                group_termination_failed = not wait_for_group(KILL_GRACE_SECONDS)
+            else:
+                group_termination_failed = False
+        else:
+            group_termination_failed = False
         if process.poll() is None:
-            process.wait(timeout=deadline.bounded(KILL_GRACE_SECONDS))
+            process.wait(timeout=cleanup_seconds(KILL_GRACE_SECONDS))
         else:
             process.wait()
-        stdout, stderr = process.communicate(timeout=deadline.bounded(KILL_GRACE_SECONDS))
+        stdout, stderr = process.communicate(timeout=cleanup_seconds(KILL_GRACE_SECONDS))
     except (OSError, subprocess.TimeoutExpired) as error:
         raise SmokeError("process-group termination or reap failed") from error
     if not process_group_empty(pgid):
         _fail("owned process-group is not empty after reap")
+    if group_termination_failed:
+        _fail("process-group did not terminate within bounded grace")
+    if scratch_violation:
+        _fail("scratch byte cap exceeded during teardown")
     return _read_bounded(stdout), _read_bounded(stderr)
 
 
@@ -576,8 +660,13 @@ def run_bounded_child(
     environment: Mapping[str, str],
     deadline: Deadline,
     timeout_seconds: float,
+    monitor_pgid: int | None = None,
+    scratch_root: Path | None = None,
 ) -> subprocess.CompletedProcess:
     """Drain bounded stdout/stderr while retaining group cleanup on timeout."""
+    deadline.remaining()
+    process: subprocess.Popen | None = None
+    pgid: int | None = None
     try:
         process = subprocess.Popen(
             list(argv),
@@ -590,37 +679,57 @@ def run_bounded_child(
             preexec_fn=apply_child_limits,
         )
         pgid = os.getpgid(process.pid)
-    except OSError as error:
-        raise SmokeError("bounded child could not start") from error
+    except BaseException as error:
+        if process is not None:
+            try:
+                if pgid is None:
+                    try:
+                        pgid = os.getpgid(process.pid)
+                    except ProcessLookupError:
+                        process.wait()
+                if pgid is not None:
+                    terminate_process_group(process, pgid, deadline, scratch_root=scratch_root)
+            except BaseException as cleanup_error:
+                raise SmokeError("bounded child startup cleanup failed") from cleanup_error
+        if isinstance(error, (OSError, subprocess.SubprocessError)):
+            raise SmokeError("bounded child could not start") from error
+        raise
     selector = selectors.DefaultSelector()
-    streams = {process.stdout: bytearray(), process.stderr: bytearray()}
-    for stream in streams:
-        if stream is not None:
-            selector.register(stream, selectors.EVENT_READ)
-    child_end = min(deadline.end, time.monotonic() + timeout_seconds)
     terminated = False
     try:
+        streams = {process.stdout: bytearray(), process.stderr: bytearray()}
+        for stream in streams:
+            if stream is not None:
+                selector.register(stream, selectors.EVENT_READ)
+        child_end = min(deadline.end, time.monotonic() + timeout_seconds)
+        next_scratch_check = time.monotonic()
         while selector.get_map() or process.poll() is None:
             remaining = child_end - time.monotonic()
             if remaining <= 0:
-                terminate_process_group(process, pgid, deadline)
+                terminate_process_group(process, pgid, deadline, scratch_root=scratch_root)
                 terminated = True
                 raise SmokeError("bounded child deadline expired")
+            if process.poll() is None:
+                assert_group_limits(pgid)
+            if monitor_pgid is not None:
+                assert_group_limits(monitor_pgid)
+            if scratch_root is not None and time.monotonic() >= next_scratch_check:
+                scratch_bytes(scratch_root)
+                next_scratch_check = time.monotonic() + 0.25
             for key, _ in selector.select(timeout=min(0.25, remaining)):
                 chunk = os.read(key.fileobj.fileno(), 65536)
                 if not chunk:
                     selector.unregister(key.fileobj)
-                    key.fileobj.close()
                     continue
                 buffer = streams[key.fileobj]
                 buffer.extend(chunk)
                 if len(buffer) > MAX_OUTPUT_BYTES:
-                    terminate_process_group(process, pgid, deadline)
+                    terminate_process_group(process, pgid, deadline, scratch_root=scratch_root)
                     terminated = True
                     raise SmokeError("child output exceeds bounded limit")
-        process.wait(timeout=deadline.bounded(KILL_GRACE_SECONDS))
+        process.wait(timeout=KILL_GRACE_SECONDS)
         if not process_group_empty(pgid):
-            terminate_process_group(process, pgid, deadline)
+            terminate_process_group(process, pgid, deadline, scratch_root=scratch_root)
             terminated = True
             _fail("bounded child left a descendant")
         return subprocess.CompletedProcess(
@@ -629,19 +738,14 @@ def run_bounded_child(
             bytes(streams.get(process.stdout, b"")),
             bytes(streams.get(process.stderr, b"")),
         )
-    except (OSError, subprocess.TimeoutExpired) as error:
+    except BaseException as error:
         if not terminated:
             try:
-                terminate_process_group(process, pgid, deadline)
-            except SmokeError:
-                pass
-        raise SmokeError("bounded child termination failed") from error
-    except Exception:
-        if not terminated:
-            try:
-                terminate_process_group(process, pgid, deadline)
-            except SmokeError:
-                pass
+                terminate_process_group(process, pgid, deadline, scratch_root=scratch_root)
+            except BaseException as cleanup_error:
+                raise SmokeError("bounded child termination failed") from cleanup_error
+        if isinstance(error, (OSError, subprocess.TimeoutExpired)):
+            raise SmokeError("bounded child termination failed") from error
         raise
     finally:
         selector.close()
@@ -657,10 +761,10 @@ def install_signal_handlers() -> dict[int, object]:
         for signum in (signal.SIGTERM, signal.SIGINT):
             previous[signum] = signal.getsignal(signum)
             signal.signal(signum, interrupted)
-    except ValueError:
+    except ValueError as error:
         for signum, handler in previous.items():
             signal.signal(signum, handler)
-        return {}
+        raise SmokeError("smoke must run on the main thread") from error
     return previous
 
 
@@ -669,28 +773,84 @@ def restore_signal_handlers(previous: Mapping[int, object]) -> None:
         signal.signal(signum, handler)
 
 
+@contextlib.contextmanager
+def ignored_interrupt_signals():
+    previous: dict[int, object] = {}
+    try:
+        for signum in (signal.SIGTERM, signal.SIGINT):
+            previous[signum] = signal.getsignal(signum)
+            signal.signal(signum, signal.SIG_IGN)
+    except ValueError as error:
+        for signum, handler in previous.items():
+            signal.signal(signum, handler)
+        raise SmokeError("cleanup must run on the main thread") from error
+    try:
+        yield
+    finally:
+        restore_signal_handlers(previous)
+
+
 def exclusive_atomic_json(path: Path, document: dict) -> None:
     if path.exists() or path.is_symlink():
         _fail("observation already exists")
     encoded = (json.dumps(document, indent=2, sort_keys=True) + "\n").encode("utf-8")
-    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
-    if hasattr(os, "O_NOFOLLOW"):
-        flags |= os.O_NOFOLLOW
+    temporary_path: Path | None = None
+    published = False
+    descriptor = -1
     try:
-        descriptor = os.open(path, flags, 0o600)
-    except OSError as error:
-        raise SmokeError("observation exclusive create failed") from error
-    try:
+        descriptor, temporary_name = tempfile.mkstemp(
+            prefix=f".{path.name}.", dir=path.parent
+        )
+        temporary_path = Path(temporary_name)
+        os.fchmod(descriptor, 0o600)
         with os.fdopen(descriptor, "wb") as output:
+            descriptor = -1
             output.write(encoded)
             output.flush()
             os.fsync(output.fileno())
-    except Exception:
+        os.link(temporary_path, path)
+        published = True
+        parent_descriptor = os.open(path.parent, os.O_RDONLY)
         try:
-            path.unlink()
-        except OSError:
-            pass
+            os.fsync(parent_descriptor)
+        finally:
+            os.close(parent_descriptor)
+    except FileExistsError as error:
+        if published:
+            try:
+                path.unlink()
+            except OSError:
+                pass
+        raise SmokeError("observation already exists") from error
+    except OSError as error:
+        if published:
+            try:
+                path.unlink()
+            except OSError:
+                pass
+        raise SmokeError("observation exclusive create failed") from error
+    except Exception:
+        if published:
+            try:
+                path.unlink()
+            except OSError:
+                pass
         raise
+    finally:
+        if descriptor != -1:
+            os.close(descriptor)
+        if temporary_path is not None:
+            try:
+                temporary_path.unlink()
+            except FileNotFoundError:
+                pass
+            except OSError:
+                if published:
+                    try:
+                        path.unlink()
+                    except OSError:
+                        pass
+                raise SmokeError("observation temporary cleanup failed")
 
 
 def make_observation(
@@ -740,7 +900,7 @@ def make_observation(
     }
 
 
-def run_smoke(
+def _run_smoke(
     cli: Path,
     python_runtime: Path,
     runtime_root: Path,
@@ -772,21 +932,23 @@ def run_smoke(
     after_listeners = ""
     result: dict | None = None
     deadline = Deadline(WHOLE_DEADLINE_SECONDS)
-    with tempfile.TemporaryDirectory(prefix="veronica-f3b2-", dir=scratch_parent) as scratch_name:
-        scratch = Path(scratch_name)
+    temporary = tempfile.TemporaryDirectory(prefix="veronica-f3b2-", dir=scratch_parent)
+    scratch = Path(temporary.name)
+    try:
         before_scratch = scratch
         environment = minimal_environment(scratch, runtime_cli)
-        versions = probe_version(runtime_cli, environment, deadline)
-        versions.update(probe_python_runtime(runtime_python, environment, deadline))
-        verify_start_dev_capabilities(runtime_cli, environment, deadline)
+        versions = probe_version(runtime_cli, environment, deadline, scratch_root=scratch)
+        versions.update(
+            probe_python_runtime(runtime_python, environment, deadline, scratch_root=scratch)
+        )
+        verify_start_dev_capabilities(runtime_cli, environment, deadline, scratch_root=scratch)
         port = allocate_loopback_port(host)
         database = validate_database_path(scratch / "state" / "temporal.sqlite", scratch)
         database.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-        before_listeners = normalized_listener_snapshot(deadline)
+        before_listeners = normalized_listener_snapshot(deadline, scratch_root=scratch)
         command = build_server_command(runtime_cli, host, port, database)
         process: subprocess.Popen | None = None
         pgid: int | None = None
-        previous_signals = install_signal_handlers()
         try:
             process = subprocess.Popen(
                 command,
@@ -799,24 +961,25 @@ def run_smoke(
                 preexec_fn=apply_child_limits,
             )
             pgid = os.getpgid(process.pid)
-            wait_ready(process, host, port, deadline)
+            wait_ready(process, host, port, deadline, monitor_pgid=pgid, scratch_root=scratch)
             assert_group_limits(pgid)
-            running_listeners = normalized_listener_snapshot(deadline)
+            running_listeners = normalized_listener_snapshot(
+                deadline, monitor_pgid=pgid, scratch_root=scratch
+            )
             verify_running_listener_delta(before_listeners, running_listeners, host, port)
         finally:
-            for signum in previous_signals:
-                signal.signal(signum, signal.SIG_IGN)
-            try:
-                if process is not None and pgid is not None:
-                    terminate_process_group(process, pgid, deadline)
-            finally:
-                restore_signal_handlers(previous_signals)
-        cleanup_sqlite_files(database)
-        for item in scratch.rglob("*"):
-            if item.is_socket():
-                _fail("socket file remains in scratch root")
+            if process is not None:
+                if pgid is None:
+                    try:
+                        pgid = os.getpgid(process.pid)
+                    except ProcessLookupError:
+                        process.wait()
+                if pgid is not None:
+                    terminate_process_group(process, pgid, deadline, scratch_root=scratch)
         scratch_bytes(scratch)
-        after_listeners = normalized_listener_snapshot(deadline)
+        cleanup_sqlite_files(database)
+        validate_scratch_residue(scratch)
+        after_listeners = normalized_listener_snapshot(deadline, scratch_root=scratch)
         result = {
             "host": host,
             "port": port,
@@ -829,6 +992,9 @@ def run_smoke(
             "before_listeners": before_listeners,
             "after_listeners": after_listeners,
         }
+    finally:
+        with ignored_interrupt_signals():
+            temporary.cleanup()
     if before_scratch is None or before_scratch.exists():
         _fail("temporary scratch root remains")
     if result is None:
@@ -844,8 +1010,38 @@ def run_smoke(
     for forbidden in FORBIDDEN_RESULT_WORDS:
         if forbidden in json.dumps(result, sort_keys=True):
             _fail("observation contains forbidden private result identity")
-    exclusive_atomic_json(package / OBSERVATION_FILENAME, result)
+    # Once all evidence is proven, make publication and the successful return an uninterruptible
+    # completion window; an interrupt cannot leave a published observation marked as unknown.
+    with ignored_interrupt_signals():
+        exclusive_atomic_json(package / OBSERVATION_FILENAME, result)
     return result
+
+
+def run_smoke(
+    cli: Path,
+    python_runtime: Path,
+    runtime_root: Path,
+    scratch_parent: Path,
+    package: Path,
+    *,
+    host: str = "127.0.0.1",
+    project_control_review: str = "",
+    technical_candidate_review: str = "",
+) -> dict:
+    previous_signals = install_signal_handlers()
+    try:
+        return _run_smoke(
+            cli,
+            python_runtime,
+            runtime_root,
+            scratch_parent,
+            package,
+            host=host,
+            project_control_review=project_control_review,
+            technical_candidate_review=technical_candidate_review,
+        )
+    finally:
+        restore_signal_handlers(previous_signals)
 
 
 def main() -> int:
@@ -869,7 +1065,7 @@ def main() -> int:
             project_control_review=arguments.project_control_review,
             technical_candidate_review=arguments.technical_candidate_review,
         )
-    except (SmokeError, OSError, ValueError) as error:
+    except (SmokeError, OSError, ValueError, subprocess.SubprocessError) as error:
         raise SystemExit(f"TF00 F3B2 smoke failed: {error}") from error
     print("TF00 F3B2 loopback dev-server smoke passed; observation created")
     return 0

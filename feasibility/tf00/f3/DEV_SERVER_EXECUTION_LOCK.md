@@ -44,9 +44,12 @@ management or observation endpoint is permitted.
 ## Resource, deadline and cleanup boundary
 
 The smoke has a single monotonic absolute deadline of 300 seconds covering version probes, start,
-readiness, teardown and cleanup. It cannot be reset between phases. The runner owns the service
-process group. On timeout, exception, signal or interruption it sends `SIGTERM`, waits a bounded
-five seconds, then sends `SIGKILL` when necessary, waits and reaps the complete process group.
+readiness, teardown and normal cleanup. It cannot be reset between phases. The runner owns the
+service process group. On timeout, exception, signal or interruption it sends `SIGTERM`, waits a
+bounded five seconds, then sends `SIGKILL` when necessary, waits and reaps the complete process
+group. If the absolute deadline expires during cleanup, the runner retains one shared emergency
+cleanup window of at most twenty seconds for the two signal stages plus leader/pipe reap; it never
+starts a new phase, resets the clock, or extends the smoke deadline.
 
 At most one server process-group child is started and at most eight group members may exist. The
 runner uses a minimal task-local environment, no inherited proxy or credential settings, no global

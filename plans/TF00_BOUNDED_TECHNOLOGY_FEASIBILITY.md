@@ -483,14 +483,15 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
   异常或中断时按 `SIGTERM` -> 有界等待 -> `SIGKILL`（必要时）终止并 reap 整个 group，随后证明 PID、SQLite
   文件、socket、listener 与 temporary root 均清零。所有资源继续受 F1/F3B1 已锁定上限约束，只允许进一步收缩，
   不得在技术 lock 中向上扩张。
-- F3B2 的唯一可执行验证（须在技术候选独立审查且下述 correction gate 已满足后）是启动/loopback readiness/
-  受控 teardown smoke，用于证明
+- F3B2 的唯一可执行验证（须先满足两个明确的 pre-smoke gate：本 ProjectControl correction successor 独立
+  `0/0/0` review，以及后继技术 candidate 的 exact allowlist/lock/runner/verifier 独立 `0/0/0` review）是启动/
+  loopback readiness/受控 teardown smoke，用于证明
   上述 server、绝对 SQLite 路径、process-group、deadline、signal 与 cleanup seam；不得启动 workflow、worker
   task、activity、stream、timer、T2/T3 fixture 或形成任何 `RunOutcome`、`CandidateDisposition`、
   `HypothesisDisposition`、TF00 report 或 selection/maturity 结论。smoke/readiness/teardown/cleanup 未全部
-  `pass` 或 F3B2 closeout review 未通过时，F3B3 不得派发或运行；只有其后 F3B3 自身 dispatch review 通过，才
-  能按 F1 的 fixed seed/fault schedule 对 `temporal-server` 与 `python-state-machine-reference` 各运行三次
-  T2/T3；F3B4 才能比较并用 F1 原样归约。
+  `pass` 时不得发行 F3B2 closeout，F3B3 不得派发或运行；smoke 全部 `pass` 且 cleanup evidence 已记录、F3B2
+  closeout 独立 review 通过后，仍须 F3B3 自身 dispatch review 通过，才可按 F1 的 fixed seed/fault schedule
+  对 `temporal-server` 与 `python-state-machine-reference` 各运行三次 T2/T3；F3B4 才能比较并用 F1 原样归约。
 - 实验 seam 必须以 harness-local、可序列化且 vendor-neutral 的 lifecycle/streaming facts 交换；Temporal
   workflow history、workflow/run ID、retry policy、SDK private object、SQLite row 或 CLI output 只能作为
   candidate-private observation，不能进入 Veronica identity、平台状态、receipt、usage、Contract 或兼容承诺。
@@ -498,7 +499,8 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
   partial/final delivery、Backpressure、resume cursor 和 duplicate-effect 边界。
 - F3B2 停止条件为：输入或 artifact/version/security drift；非 loopback bind 或残留 endpoint；UI/news/HTTP/
   metrics 无法关闭；SQLite 路径非绝对 task-local；deadline、process-group、signal 或 cleanup 无法证明；
-  smoke/readiness/teardown 任一不为 `pass`、cleanup evidence 缺失、F3B2 closeout 未发行或未通过独立 review；
+  任一 pre-smoke gate 未通过时不得启动 smoke；smoke/readiness/teardown 任一不为 `pass` 或 cleanup evidence
+  缺失时不得发行 F3B2 closeout；F3B2 closeout 未发行或未通过独立 review 时只阻断 F3B3 dispatch/run；
   需要新增未审查依赖、提权、Homebrew、全局安装、公网/外部 service/credential；技术路径超出后继 allowlist；
   任何 workflow/T2/T3 或结果/disposition 提前运行；current/no-Git/verifier/test 漂移；或独立 review 非
   `0 blocker / 0 major / 0 minor`。命中后保留可审查 diff，禁止以放宽边界或删除失败观测继续。
@@ -549,6 +551,22 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
 - second correction 的验证至少包括 exact 三路径 allowlist、`git diff --check`、regular UTF-8/LF、本地链接、
   secret/进程/端口/临时资源清零与 current/no-Git F1/F2/F3A/F3B1/r24 复验。任一 gate 或 review 未闭合即停止，
   保留 candidate 与 finding，使用显式 successor 回滚，不修改 `a03a670` 或任何已接受上游资产。
+
+### F3B2 ProjectControl third correction successor (2026-08-26)
+
+- successor candidate `712a5a5` 的第三轮独立 review 仍为 `0 blocker / 1 major / 0 minor`：虽然已增加四级
+  顺序 gate，活动条款仍未把 correction gate 限定为 smoke 前置，且把尚未发行的 F3B2 closeout 写成 F3B2 stop
+  condition，按字面会在 smoke 前永久 fail closed。该 finding 只属于 ProjectControl 语义；`712a5a5` 保持
+  immutable，不原位修复、rebind 或重发行。
+- third correction successor 从 `712a5a5` 继续，仍只修改 `STATUS.md`、`plans/README.md` 与本计划。它直接在
+  活动条款中列出两个 pre-smoke gate（ProjectControl correction review 与 technical candidate review），并把
+  closeout 缺失/未审查限定为 F3B3 dispatch/run 的前置，而非 smoke 的前置；所有 `feasibility/tf00/f3/**`、r24、
+  F1-F3B1、Blueprint/Contract/Application/BP05 路径保持只读。
+- third correction successor 独立 review 返回 `0/0/0` 前，仍不得启动 service、worker、workflow、T2/T3、
+  socket/listener、网络请求或任何外部副作用；成功 review 只解除 ProjectControl 顺序 finding，不授权技术文件写入。
+- third correction 的验证至少包括 exact 三路径 allowlist、`git diff --check`、regular UTF-8/LF、本地链接、
+  secret/进程/端口/临时资源清零与 current/no-Git F1/F2/F3A/F3B1/r24 复验；任何 gate/review 未闭合即停止，
+  保留 candidate 与 finding，使用显式 successor 回滚，不修改 `712a5a5` 或任何已接受上游资产。
 
 ### F2 T1 与 T4：事务、Outbox/Inbox 与未知副作用
 

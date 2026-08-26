@@ -42,8 +42,8 @@ navigation 历史链接已由 R1 candidate 改写为显式 r24 package 入口；
 `0 blocker / 1 major / 0 minor`，allowlist 与 R2/R3 顺序缺口已纠正。successor candidate `6de85d1` 已通过独立
 `0 blocker / 0 major / 0 minor` review，R1 已接受；R3 correction candidate `11df0c1` 已通过独立
 `0 blocker / 0 major / 0 minor` review 并完成 closeout；R2 已派发，先处理 BP05 historical-root reference 的
-ProjectControl 澄清，再删除 156 个 historical Blueprint package paths；R4 尚未派发。r24 package 与 trusted tuple
-保持不变。
+ProjectControl 澄清；R2 删除候选验证已通过，目标为 156 个 historical Blueprint package paths；独立 review
+尚未完成，R4 尚未派发。r24 package 与 trusted tuple 保持不变。
 
 ## 当前切片
 
@@ -64,7 +64,7 @@ ProjectControl 澄清，再删除 156 个 historical Blueprint package paths；R
 | BP03R3 | `accepted` | r22 lifecycle 已闭合，现为 immutable historical accepted predecessor。 |
 | BP04 | `accepted` | r23 保持 immutable unaccepted；r24 B1/corrected D0/D3 reviews、D1-D2、current/no-Git strict accepted-consumption、完整负向矩阵与 D4 closeout 已闭合；r24 为 current selected accepted input。 |
 | TF00 | `in_progress` | F2完成且T1/T4均为`pass`；F3A已闭合。F3B1五路径、34项测试、受限runtime/version inspection、current/no-Git全链与最终累计独立`0/0/0`已闭合；未启动service/workflow或形成disposition/report。下一步F3B2需新ProjectControl，当前未派发。 |
-| RC00 | `in_progress` | R0 只读 readiness 已完成；R1 successor `6de85d1` 与 R3 correction candidate `11df0c1` 均已独立 review=`0/0/0` 并接受；R2 已派发，先澄清 BP05 historical-root references，再删除 156 个 historical Blueprint package paths；R4 尚未派发。 |
+| RC00 | `in_progress` | R0 只读 readiness 已完成；R1 successor `6de85d1` 与 R3 correction candidate `11df0c1` 均已独立 review=`0/0/0` 并接受；R2 删除候选验证已通过，包含 BP05 reference 澄清和 156 个 historical Blueprint package paths，独立 review 尚未完成；R4 尚未派发。 |
 | BP05 | `planned` | BP04 accepted dependency 已满足；继续等待 TF00 accepted report；随后先完成 runtime-composition completeness disposition，当前无 writer。 |
 
 ## 换机续作入口
@@ -73,9 +73,9 @@ ProjectControl 澄清，再删除 156 个 historical Blueprint package paths；R
   `plans/RC00_ACTIVE_TREE_HISTORY_SEPARATION.md`，以及 RC00 声明的 current r24/TF00 输入；不要默认读取全部
   historical plans 或 revisions。
 - RC00 R0 已完成，R1 successor `6de85d1` 与 R3 correction candidate `11df0c1` 均已完成独立 `0/0/0` review
-  并接受；R3 已删除 15 个 closed-plan 文件，R2 已派发并先处理 BP05 historical-root reference 澄清。初始
-  candidate `53764ba` 与 R3 `f99ed1c` 的 `0/0/2` review 纠正记录见 RC00 计划；root historical Blueprint
-  package 尚未删除，r24 package 保持当前输入。
+  并接受；R3 已删除 15 个 closed-plan 文件，R2 删除候选验证已通过并先处理 BP05 historical-root reference
+  澄清。初始 candidate `53764ba` 与 R3 `f99ed1c` 的 `0/0/2` review 纠正记录见 RC00 计划；root historical
+  Blueprint package 尚未删除，r24 package 保持当前输入，R2 独立 review 尚未完成。
 - TF00 F3B2 保持未派发。R1-R4 cleanup 与 F3B2 不能并行，因为共享 `STATUS.md`/`plans/README.md` writer；若恢复
   F3B2，仍需新的三路径 ProjectControl 冻结 loopback dev-server 边界。
 

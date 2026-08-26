@@ -236,6 +236,28 @@ ProjectControl 澄清，再执行 156 个 historical Blueprint package 删除；
   consumes the root or revision-0003..0023 paths, and rerun exact path, Markdown, no-Git r24/TF00 and recoverability
   checks. R2 deletion and BP05 clarification are one candidate; R4 and TF00 F3B2 remain un派发.
 
+### R2 removal candidate staging (2026-08-26)
+
+- The candidate starts from dispatch baseline `26eadb4`. It updates the BP05 ownership paragraph to mark the old root
+  package and revision-0003..0023 as provenance-only, then deletes the exact 156-path R2 removal set. The six root
+  package files and 150 revision paths are validated against the baseline tracked set before deletion.
+- `STATUS.md`, `plans/README.md` and this plan carry only synchronized ProjectControl state/verification records.
+  `spec/blueprint/AGENTS.md`, all 13 r24 package paths, TF00, the trusted tuple and BP05 semantic scope remain read-only
+  apart from the single clarified ownership paragraph. Independent review and closeout remain open.
+
+### R2 candidate verification (2026-08-26, pre-review)
+
+- `git diff --check` and the exact 160-path candidate scope passed: four ProjectControl paths (including the single
+  BP05 clarification) plus the 156 frozen deletion targets. The resulting tree has 65 tracked paths; Blueprint retains
+  only `spec/blueprint/AGENTS.md` and the 13 r24 package paths.
+- All 156 deletion targets are absent, while each remains recoverable from dispatch baseline `26eadb4`. The retained
+  Markdown set has 33 files and 47 local links with zero dangling targets; all 65 present tracked files are regular
+  UTF-8/LF files with exactly one final LF, and the repository-wide secret-pattern scan found no matches.
+- Current and no-Git verification passed for r24 accepted-consumption and TF00 F1, F2A, F2B1, F2B2, F2B3 and F3B1;
+  F3B1's F3A-only projection passed. No retained current reader consumes the deleted root or revision-0003..0023
+  paths; BP05 now labels its prospective output paths and historical package references accordingly. Independent review
+  and closeout remain open.
+
 ### R1 current entry 与稳定文档收敛
 
 - 在不修改 `spec/**` 的前提下，稳定文档不再把 `spec/blueprint/` 根的 historical revision-0002

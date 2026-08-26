@@ -45,7 +45,7 @@ authority 或长期 ProjectControl fact。
 | ID | 状态 | 唯一交付责任 | 计划 | 当前依赖 |
 |---|---|---|---|---|
 | TF00 | `in_progress` | BP04 T1-T7 受限、非权威技术可行性验证 | [Bounded technology feasibility](TF00_BOUNDED_TECHNOLOGY_FEASIBILITY.md) | F2完成且T1/T4均为`pass`；F3A已闭合。F3B1五路径、34项测试、7个精确artifact的受限runtime/version inspection、current/no-Git全链与最终累计独立`0/0/0`已闭合；未启动service/workflow或形成disposition/report。下一步F3B2仍需新的三路径ProjectControl，当前未派发。 |
-| RC00 | `in_progress` | current authority worktree 与 historical Repository asset 分离 | [Active-tree history separation](RC00_ACTIVE_TREE_HISTORY_SEPARATION.md) | R0 只读 readiness 已完成；R1 successor `6de85d1` 与 R3 correction candidate `11df0c1` 均已独立 review=`0/0/0` 并接受；R2 已派发，先澄清 BP05 historical-root references，再删除 156 个 historical Blueprint package paths；R4 尚未派发 |
+| RC00 | `in_progress` | current authority worktree 与 historical Repository asset 分离 | [Active-tree history separation](RC00_ACTIVE_TREE_HISTORY_SEPARATION.md) | R0 只读 readiness 已完成；R1 successor `6de85d1` 与 R3 correction candidate `11df0c1` 均已独立 review=`0/0/0` 并接受；R2 删除候选验证已通过，包含 BP05 reference 澄清和 156 个 historical Blueprint package paths，独立 review 尚未完成；R4 尚未派发 |
 | BP05 | `planned` | Witness、freeze input 与 later evaluation | [Witness and freeze acceptance](BP05_KERNEL_WITNESS_EVALUATION_AND_FREEZE.md) | BP04 dependency 已满足；继续等待 TF00 accepted report；随后先完成 runtime-composition completeness disposition，当前无 writer |
 
 RC00 R0 的 2026-08-26 readiness record 已确认：r24 package 与 TF00 F1-F3B1 不读取历史 revision；完整 236-file
@@ -53,8 +53,9 @@ no-Git export 的 r24 accepted-consumption、F1、F2A-F2B3 与 F3B1 runtime veri
 F3B1 文件的合并目录运行会按 exact-directory contract 拒绝，但 F3B1 verifier 的 F3A exact projection 已通过；该
 layout boundary 不是历史路径依赖。R1 successor `6de85d1` 已把根 README 的 stable navigation 改写为显式 r24 package
 入口，并同步术语路径职责，独立 review=`0/0/0`；R3 correction candidate `11df0c1` 已独立 review=`0/0/0`
-并完成 closeout；R2 已派发，先澄清 BP05 historical-root references，再处理 156 个 historical Blueprint package
-paths；R4 尚未派发。R3 已先同步并移除 closed-plan links；r24 package 仍保持当前输入。
+并完成 closeout；R2 删除候选验证已通过，先澄清 BP05 historical-root references，再处理 156 个 historical
+Blueprint package paths，独立 review 尚未完成；R4 尚未派发。R3 已先同步并移除 closed-plan links；r24 package
+仍保持当前输入。
 
 BP01 successor revision proposal、D0 acceptance envelope、D1 external tuple、D2 record、D3
 exact-candidate review 与 D4 closeout 均已完成；这些历史 ProjectControl 记录不替代 r12
@@ -203,6 +204,7 @@ Gate/Evidence、selection authority或maturity，当前尚未发行TF00 report�
 消费 accepted Contract inputs；两者均不得反向定义 upstream authority boundary。
 
 RC00 是独立 Repository maintenance lane，不属于上述平台成熟度顺序。R0 只读 readiness 已完成并冻结后继
-exact allowlist；R1 已接受，R3 correction candidate `11df0c1` 已独立 review=`0/0/0` 并完成 closeout；R2 已派发，
-当前先处理 BP05 historical-root reference 澄清，R4 尚未派发。RC00 与 TF00 共享状态/计划 writer，不能并行写入；
-root historical Blueprint package 尚未删除，F3B2 也仍需新的三路径 ProjectControl 冻结 loopback dev-server 边界。
+exact allowlist；R1 已接受，R3 correction candidate `11df0c1` 已独立 review=`0/0/0` 并完成 closeout；R2 删除候选
+验证已通过，当前先处理 BP05 historical-root reference 澄清，独立 review 尚未完成，R4 尚未派发。RC00 与 TF00
+共享状态/计划 writer，不能并行写入；root historical Blueprint package 尚未删除，F3B2 也仍需新的三路径
+ProjectControl 冻结 loopback dev-server 边界。

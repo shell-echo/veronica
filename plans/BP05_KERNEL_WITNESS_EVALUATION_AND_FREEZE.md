@@ -67,7 +67,13 @@ fail/unknown或输入漂移未闭合时，BP05不得开始且无writer。
 ## 所有权边界
 
 - 状态与记录：本计划、`plans/README.md`、`STATUS.md`。
-- Blueprint：`spec/blueprint/06_KERNEL_V1_WITNESS_AND_EVALUATION.md`、`spec/blueprint/13_ARCHITECTURE_ACCEPTANCE.md`、`spec/blueprint/14_EXTENSION_FREEZE_GATE.md`、`spec/blueprint/README.md`、`spec/blueprint/DECISIONS.md`。
+- Current accepted Blueprint input is the explicitly selected r24 standalone package under
+  `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0024/`, resolved by the tuple in `STATUS.md`; its
+  13 paths remain read-only. Prospective BP05 Blueprint output paths are
+  `spec/blueprint/06_KERNEL_V1_WITNESS_AND_EVALUATION.md`, `spec/blueprint/13_ARCHITECTURE_ACCEPTANCE.md` and
+  `spec/blueprint/14_EXTENSION_FREEZE_GATE.md`; they are not materialized or current inputs, and any future writer
+  must first index an exact BP05 candidate. The root `spec/blueprint/` package and revision-0003..0023 packages are
+  Repository provenance only and are not read or consumed by BP05.
 - future TF00 报告仅是只读输入；BP05 只在上述 Blueprint 路径记录消费、停止或上游修订结论，不创建、修改或接管 TF00 执行资产与报告。
 - 其他路径只读；不创建 `START_HERE.md`。
 

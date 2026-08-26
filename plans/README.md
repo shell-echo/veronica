@@ -45,7 +45,7 @@ authority 或长期 ProjectControl fact。
 | ID | 状态 | 唯一交付责任 | 计划 | 当前依赖 |
 |---|---|---|---|---|
 | TF00 | `in_progress` | BP04 T1-T7 受限、非权威技术可行性验证 | [Bounded technology feasibility](TF00_BOUNDED_TECHNOLOGY_FEASIBILITY.md) | F2完成且T1/T4均为`pass`；F3A已闭合。F3B1五路径、34项测试、7个精确artifact的受限runtime/version inspection、current/no-Git全链与最终累计独立`0/0/0`已闭合；未启动service/workflow或形成disposition/report。下一步F3B2仍需新的三路径ProjectControl，当前未派发。 |
-| RC00 | `in_progress` | current authority worktree 与 historical Repository asset 分离 | [Active-tree history separation](RC00_ACTIVE_TREE_HISTORY_SEPARATION.md) | R0 只读 readiness 已完成；R1 successor `6de85d1` 已独立 review=`0/0/0` 并接受；R3 删除候选已暂存，验证与独立 review 尚未完成，R2/R4 尚未派发 |
+| RC00 | `in_progress` | current authority worktree 与 historical Repository asset 分离 | [Active-tree history separation](RC00_ACTIVE_TREE_HISTORY_SEPARATION.md) | R0 只读 readiness 已完成；R1 successor `6de85d1` 已独立 review=`0/0/0` 并接受；R3 candidate `f99ed1c` 验证已通过但 review=`0/0/2`，正在纠正文档状态与 baseline 记录，R2/R4 尚未派发 |
 | BP05 | `planned` | Witness、freeze input 与 later evaluation | [Witness and freeze acceptance](BP05_KERNEL_WITNESS_EVALUATION_AND_FREEZE.md) | BP04 dependency 已满足；继续等待 TF00 accepted report；随后先完成 runtime-composition completeness disposition，当前无 writer |
 
 RC00 R0 的 2026-08-26 readiness record 已确认：r24 package 与 TF00 F1-F3B1 不读取历史 revision；完整 236-file
@@ -202,6 +202,7 @@ Gate/Evidence、selection authority或maturity，当前尚未发行TF00 report�
 消费 accepted Contract inputs；两者均不得反向定义 upstream authority boundary。
 
 RC00 是独立 Repository maintenance lane，不属于上述平台成熟度顺序。R0 只读 readiness 已完成并冻结后继
-exact allowlist；R1 当前只处理入口与术语收敛，R2-R4 仍需 repository owner 另行派发，或恢复 TF00 F3B2。RC00 与 TF00
-共享状态/计划 writer，不能并行写入；在 R1-R4 未完成前不得删除历史 package，F3B2 也仍需新的三路径
-ProjectControl 冻结 loopback dev-server 边界。
+exact allowlist；R1 已接受，R3 candidate `f99ed1c` 验证已通过但 independent review=`0/0/2`，当前正在纠正
+ProjectControl 状态与 baseline 记录；R2、R4 尚未派发。RC00 与 TF00 共享状态/计划 writer，不能并行写入；R3
+closeout 前不得删除 historical Blueprint package，F3B2 也仍需新的三路径 ProjectControl 冻结 loopback dev-server
+边界。

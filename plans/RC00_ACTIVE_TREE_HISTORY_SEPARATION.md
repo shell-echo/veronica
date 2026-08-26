@@ -151,10 +151,10 @@ TF00 F3B1 已闭合、F3B2 尚未派发。R0/R1 只记录依赖、分类、入�
 
 ### R3 execution record (2026-08-26)
 
-- Execution baseline for the R3 candidate is `fba44c0`, with R1 accepted and no worktree drift. The exact R3 path set
-  is this plan and `STATUS.md` for ProjectControl records, `plans/README.md` for index/status synchronization, and
-  the 15 closed plan paths listed in the R3 removal allowlist; no `spec/**`, `feasibility/**`, r24 package or trusted
-  tuple path is writable.
+- R3 dispatch was prepared from `fba44c0`; dispatch record `e029ad0` then became the execution baseline for the R3
+  removal candidate. The exact R3 path set is this plan and `STATUS.md` for ProjectControl records, `plans/README.md`
+  for index/status synchronization, and the 15 closed plan paths listed in the R3 removal allowlist; no `spec/**`,
+  `feasibility/**`, r24 package or trusted tuple path is writable.
 - Before deletion, `plans/README.md` must remove all 15 table rows and its inline link to
   `BP01_SUCCESSOR_REVISION_PROPOSAL.md`; the 15 target files are then removed in the same candidate so the retained
   tree has no dangling links. Historical content remains recoverable through Git provenance and is not reinterpreted.
@@ -182,6 +182,25 @@ TF00 F3B1 已闭合、F3B2 尚未派发。R0/R1 只记录依赖、分类、入�
   covered by the F3B1 F3A-only projection.
 - The candidate is ready to freeze as an exact commit and send to an independent reviewer; R3 remains `in_progress`
   until that review returns `0 blocker / 0 major / 0 minor` and the closeout record is written.
+
+### R3 candidate review and correction dispatch (2026-08-26)
+
+- Independent review of exact candidate `f99ed1c` against `e029ad0` returned `0 blocker / 0 major / 2 minor`.
+  The findings were a stale current-status statement spanning the RC00 rows/continuation entries in `STATUS.md` and
+  `plans/README.md`, plus ambiguous wording that conflated the R3 dispatch baseline `fba44c0` with the deletion
+  candidate baseline `e029ad0`.
+- `f99ed1c` remains an immutable failed candidate. The correction successor changes only the three ProjectControl
+  records: it records the `0/0/2` finding, makes the status row match the frozen candidate/review state, and
+  distinguishes dispatch from candidate baselines. The 15 deletion paths and all protected inputs remain unchanged.
+
+### R3 correction candidate verification (2026-08-26, pre-review)
+
+- The correction successor starts from `f99ed1c` and changes exactly the three ProjectControl records. It updates
+  both current-status continuations to reflect the 15 closed-plan deletions and retains the root historical Blueprint
+  package as not yet removed; no deletion target or protected input changes.
+- `git diff --check`, the 163-file/157-link Markdown check with zero dangling targets, and regular-file/UTF-8/LF/
+  final-LF validation passed. Current and no-Git checks for r24 accepted-consumption, TF00 F1 and TF00 F3B1 passed;
+  F3B1's F3A-only projection also passed. The correction candidate is ready for independent re-review.
 
 ### R1 current entry 与稳定文档收敛
 

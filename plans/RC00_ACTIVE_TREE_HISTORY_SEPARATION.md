@@ -4,8 +4,9 @@
 
 `in_progress`。R0 只读 readiness 已于 2026-08-26 在 execution baseline
 `a758c219fd9f14a015368ab95914ed7386c05afc` 完成；R1 successor `6de85d1` 与 R3 correction candidate `11df0c1`
-已通过独立 `0 blocker / 0 major / 0 minor` review 并接受。R2 已派发，先处理 BP05 对 root historical path 的
-ProjectControl 澄清，再执行 156 个 historical Blueprint package 删除；R4 尚未派发。TF00 F3B1 已闭合、F3B2
+已通过独立 `0 blocker / 0 major / 0 minor` review 并接受。R2 candidate `5042795` 已完成 BP05 对 root historical
+path 的 ProjectControl 澄清和 156 个 historical Blueprint package 删除，独立 review=`0/0/1`，当前准备 correction
+successor；R4 尚未派发。TF00 F3B1 已闭合、F3B2
 尚未派发。R0/R1 只记录依赖、分类、入口和 ProjectControl 状态；R3 已删除 15 个 closed plans，R2 删除仅限
 本计划冻结的 exact paths。
 
@@ -257,6 +258,15 @@ ProjectControl 澄清，再执行 156 个 historical Blueprint package 删除；
   F3B1's F3A-only projection passed. No retained current reader consumes the deleted root or revision-0003..0023
   paths; BP05 now labels its prospective output paths and historical package references accordingly. Independent review
   and closeout remain open.
+
+### R2 candidate review and correction dispatch (2026-08-26)
+
+- Independent review of exact candidate `5042795` against dispatch baseline `26eadb4` returned `0 blocker / 0 major / 1
+  minor`. The finding was stale current-status wording in `STATUS.md` and `plans/README.md` that still said the root
+  historical Blueprint package had not been deleted, despite the frozen candidate removing it.
+- Candidate `5042795` remains immutable and is not accepted. The correction successor changes only the synchronized
+  current ProjectControl status records (including this plan's status header and execution record); the 156-path deletion
+  set, BP05 clarification, retained r24 package, and all protected inputs remain unchanged.
 
 ### R1 current entry 与稳定文档收敛
 

@@ -161,6 +161,28 @@ TF00 F3B1 已闭合、F3B2 尚未派发。R0/R1 只记录依赖、分类、入�
 - R3 candidate verification must include exact deletion-target checks, post-removal Markdown link comparison, no-Git
   current r24/TF00 checks, and independent review. R2、R4 尚未派发.
 
+### R3 removal candidate staging (2026-08-26)
+
+- The candidate starts from execution baseline `e029ad0`. `plans/README.md` now retains only active/current slices and
+  no longer links to the 15 closed plans; `git rm` stages exactly those 15 paths from the frozen R3 allowlist.
+- The candidate does not touch `AGENTS.md`, the r24 package or its `ACCEPTANCE_RECORD`, `spec/blueprint/AGENTS.md`,
+  TF00 F1-F3B1 assets, BP05, or the trusted tuple. Verification and independent review remain open until the exact
+  candidate commit is frozen.
+
+### R3 candidate verification (2026-08-26, pre-review)
+
+- `git diff --check` and the exact 18-path allowlist passed: three ProjectControl files plus the 15 frozen deletion
+  targets. All 15 targets are absent; the retained tree has 221 tracked paths. Protected r24, TF00, `AGENTS.md`,
+  `spec/blueprint/AGENTS.md`, and BP05 paths are unchanged.
+- The retained Markdown set has 163 files and 157 local links with zero dangling targets. All 221 present tracked files
+  are regular UTF-8/LF files with exactly one final LF, and the repository-wide secret-pattern scan found no matches.
+- Current-tree verification passed for r24 accepted-consumption, TF00 F1, F2A, F2B1, F2B2, F2B3, F3A projection and
+  F3B1 completed observation. A no-Git export also passed r24 accepted-consumption, F1, F2A, F2B1, F2B2, F2B3 and
+  F3B1; the direct F3A verifier rejection on the merged F3 tree remains the known exact-directory boundary and is
+  covered by the F3B1 F3A-only projection.
+- The candidate is ready to freeze as an exact commit and send to an independent reviewer; R3 remains `in_progress`
+  until that review returns `0 blocker / 0 major / 0 minor` and the closeout record is written.
+
 ### R1 current entry 与稳定文档收敛
 
 - 在不修改 `spec/**` 的前提下，稳定文档不再把 `spec/blueprint/` 根的 historical revision-0002

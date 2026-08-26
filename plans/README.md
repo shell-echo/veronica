@@ -44,22 +44,8 @@ authority 或长期 ProjectControl fact。
 
 | ID | 状态 | 唯一交付责任 | 计划 | 当前依赖 |
 |---|---|---|---|---|
-| BP00 | `accepted` | 核心 architecture authority 与原始 acceptance boundary | [最小架构基线](BP00_MINIMUM_ARCHITECTURE_BASELINE.md) | accepted baseline package |
-| BP00R1 | `accepted` | historical revision packaging/evolution | [Revision packaging and evolution](BP00R1_BLUEPRINT_REVISION_PACKAGING_AND_EVOLUTION.md) | retained historical revision |
-| BP00R2 | `accepted` | 历史 accepted lifecycle-neutral Blueprint revision | [Accepted revision lifecycle consistency](BP00R2_ACCEPTED_REVISION_LIFECYCLE_CONSISTENCY.md) | retained revision-0004 package 与 external tuple |
-| BP00R3 | `accepted` | standalone snapshot packaging、selection、integrity 与 acceptance closeout boundary | [独立 Blueprint 快照重规划](BP00R3_RECURSIVE_BLUEPRINT_REVISION_RESOLUTION.md) | retained historical r7 package、revision-scoped record 与 package-external trusted tuple |
-| BP00R4 | `accepted` | successor standalone snapshot 的 issuance、canonicalization、package 与 verifier boundary | [通用独立后继快照协议](BP00R4_GENERIC_STANDALONE_SUCCESSOR_SNAPSHOT_PROTOCOL.md) | immutable historical accepted r11 standalone snapshot；r8-r10 Candidates 均为 immutable unaccepted history |
-| BP01 | `accepted` | Agent execution、context、workspace、recovery 与 multi-agent semantics | [Agent execution and multi-agent](BP01_AGENT_EXECUTION_CONTEXT_AND_MULTI_AGENT.md) | accepted r12 standalone snapshot；r11 仅为 historical accepted snapshot，BP01 acceptance 不授权后继 implementation |
-| BP02 | `accepted` | Capability Port/Profile identity、compatible evolution 与 classification/non-grant boundary 的 initial slice | [Extension and Provider model](BP02_EXTENSION_PROVIDER_MODULE_AND_MODEL.md) | r14 historical accepted binding；其 deferred concerns 由独立后继切片治理 |
-| BP02R1 | `accepted` | Capability scope/checkpoint 与必要 Provider/Binding reference boundary | [Capability scope and Provider binding](BP02R1_CAPABILITY_SCOPE_AND_PROVIDER_BINDING_BOUNDARY.md) | r15 lifecycle 与 required independent reviews 已闭合；r15 为 immutable historical accepted predecessor，不是 r16 input |
-| BP02R2 | `accepted` | Artifact、transformation lifecycle/completion 与 Skill content classification boundary | [Artifact transformation and Skill content](BP02R2_ARTIFACT_TRANSFORMATION_AND_SKILL_CONTENT_BOUNDARY.md) | r16 lifecycle 已闭合，现为 immutable historical accepted predecessor |
-| BP03 | `accepted` | Authorization、Approval/control 与 Credential boundary | [Authorization and Credential](BP03_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md) | r18 lifecycle 已闭合；r18 为 immutable historical accepted predecessor，r17 为 immutable unaccepted history |
-| BP03R1 | `accepted` | Technical usage、Budget、adjustment、settlement 与 closure/reopen boundary | [Technical usage and settlement](BP03R1_TECHNICAL_USAGE_AND_SETTLEMENT.md) | r19 lifecycle 已闭合，现为 immutable historical accepted predecessor |
-| BP03R2 | `accepted` | Data classification、Conversation/Memory、retention/deletion 与 export governance | [Data Conversation Memory and deletion](BP03R2_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md) | r21 lifecycle 已闭合，现为 immutable historical accepted predecessor |
-| BP03R3 | `accepted` | Untrusted content、multimedia、Skill safety 与 ArtifactScanDecision predicates | [Content Skill and Artifact security](BP03R3_CONTENT_SKILL_AND_ARTIFACT_SECURITY.md) | r22 lifecycle 已闭合，现为 immutable historical accepted predecessor |
-| BP04 | `accepted` | Control plane、reliability、recovery、capacity 与 operations | [Reliability and operations](BP04_CONTROL_PLANE_RELIABILITY_AND_OPERABILITY.md) | r23 immutable unaccepted；r24 B1/corrected D0/D3 reviews、D1-D2、strict consumption、负向矩阵与 D4 closeout 已闭合；r24 为 current selected accepted input |
 | TF00 | `in_progress` | BP04 T1-T7 受限、非权威技术可行性验证 | [Bounded technology feasibility](TF00_BOUNDED_TECHNOLOGY_FEASIBILITY.md) | F2完成且T1/T4均为`pass`；F3A已闭合。F3B1五路径、34项测试、7个精确artifact的受限runtime/version inspection、current/no-Git全链与最终累计独立`0/0/0`已闭合；未启动service/workflow或形成disposition/report。下一步F3B2仍需新的三路径ProjectControl，当前未派发。 |
-| RC00 | `in_progress` | current authority worktree 与 historical Repository asset 分离 | [Active-tree history separation](RC00_ACTIVE_TREE_HISTORY_SEPARATION.md) | R0 只读 readiness 已完成；R1 successor `6de85d1` 已独立 review=`0/0/0` 并接受；R3 已派发，当前正在收敛 closed-plan 索引/计划，R2/R4 尚未派发，当前无删除 writer |
+| RC00 | `in_progress` | current authority worktree 与 historical Repository asset 分离 | [Active-tree history separation](RC00_ACTIVE_TREE_HISTORY_SEPARATION.md) | R0 只读 readiness 已完成；R1 successor `6de85d1` 已独立 review=`0/0/0` 并接受；R3 删除候选已暂存，验证与独立 review 尚未完成，R2/R4 尚未派发 |
 | BP05 | `planned` | Witness、freeze input 与 later evaluation | [Witness and freeze acceptance](BP05_KERNEL_WITNESS_EVALUATION_AND_FREEZE.md) | BP04 dependency 已满足；继续等待 TF00 accepted report；随后先完成 runtime-composition completeness disposition，当前无 writer |
 
 RC00 R0 的 2026-08-26 readiness record 已确认：r24 package 与 TF00 F1-F3B1 不读取历史 revision；完整 236-file
@@ -70,8 +56,7 @@ layout boundary 不是历史路径依赖。R1 successor `6de85d1` 已把根 READ
 再进入 R2 removal；R0/R1 均不删除、移动或改写历史资产。
 
 BP01 successor revision proposal、D0 acceptance envelope、D1 external tuple、D2 record、D3
-exact-candidate review 与 D4 closeout 均已完成；其历史 ProjectControl 记录见
-[proposal envelope](BP01_SUCCESSOR_REVISION_PROPOSAL.md)。这些记录不替代 r12
+exact-candidate review 与 D4 closeout 均已完成；这些历史 ProjectControl 记录不替代 r12
 AcceptanceRecord 或 package-external trusted tuple，也不构成后继 implementation authorization。
 
 BP02 的 r13 B1 Candidate review 未满足 `0/0/0`：README 选择 successor revision，但三个保留的规范

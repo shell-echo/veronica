@@ -40,7 +40,7 @@ r24 accepted-consumption、F1、F2A-F2B3 与 F3B1 runtime verifier 均通过；F
 运行会按 exact-directory contract 拒绝，但 F3B1 verifier 的 F3A exact projection 已通过。当前唯一 stable
 navigation 历史链接已由 R1 candidate 改写为显式 r24 package 入口；初始 candidate `53764ba` 的独立 review 为
 `0 blocker / 1 major / 0 minor`，allowlist 与 R2/R3 顺序缺口已纠正。successor candidate `6de85d1` 已通过独立
-`0 blocker / 0 major / 0 minor` review，R1 已接受；R3 已派发，当前正在收敛并处于 `in_progress`，R2/R4 尚未派发。在 R3 closeout
+`0 blocker / 0 major / 0 minor` review，R1 已接受；R3 已派发，删除候选验证已通过，独立 review 尚未完成并处于 `in_progress`，R2/R4 尚未派发。在 R3 closeout
 前不得删除 root historical package。
 
 ## 当前切片
@@ -62,7 +62,7 @@ navigation 历史链接已由 R1 candidate 改写为显式 r24 package 入口；
 | BP03R3 | `accepted` | r22 lifecycle 已闭合，现为 immutable historical accepted predecessor。 |
 | BP04 | `accepted` | r23 保持 immutable unaccepted；r24 B1/corrected D0/D3 reviews、D1-D2、current/no-Git strict accepted-consumption、完整负向矩阵与 D4 closeout 已闭合；r24 为 current selected accepted input。 |
 | TF00 | `in_progress` | F2完成且T1/T4均为`pass`；F3A已闭合。F3B1五路径、34项测试、受限runtime/version inspection、current/no-Git全链与最终累计独立`0/0/0`已闭合；未启动service/workflow或形成disposition/report。下一步F3B2需新ProjectControl，当前未派发。 |
-| RC00 | `in_progress` | R0 只读 readiness 已完成；R1 successor `6de85d1` 已独立 review=`0/0/0` 并接受；R3 已派发，当前正在收敛 closed-plan 索引/计划，R2/R4 尚未派发，当前无删除 writer。 |
+| RC00 | `in_progress` | R0 只读 readiness 已完成；R1 successor `6de85d1` 已独立 review=`0/0/0` 并接受；R3 删除候选验证已通过，独立 review 尚未完成，R2/R4 尚未派发。 |
 | BP05 | `planned` | BP04 accepted dependency 已满足；继续等待 TF00 accepted report；随后先完成 runtime-composition completeness disposition，当前无 writer。 |
 
 ## 换机续作入口

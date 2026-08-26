@@ -15,8 +15,9 @@ no-Git F1/F2/F3A/r24验证与最终独立`0/0/0`审查已闭合。F3B1五路径�
 最终累计独立`0/0/0`审查也已闭合；观察到CLI `1.8.2`、embedded Server `1.31.2`、Python `3.14.7`与
 Temporal SDK `1.31.0`，未启动service/worker、workflow或T2/T3，也未形成disposition/report。三路径 F3B2
 ProjectControl dispatch 的初始 candidate `cff7b7e` 与后续 correction candidates 已完成修正；最终 successor
-`dfe6869` 通过独立 `0 blocker / 0 major / 0 minor` review，ProjectControl 派发已接受。当前正在准备技术候选
-五路径 dispatch，技术文件、service smoke 与实验仍未授权，BP05 writer仍未授权。首次F0 exact
+`dfe6869` 通过独立 `0 blocker / 0 major / 0 minor` review，ProjectControl 派发已接受。technical candidate 五路径
+dispatch `e2d7b9b` 也已通过独立 `0 blocker / 0 major / 0 minor` review；五个技术文件仍未创建，service smoke 与
+实验仍未授权，BP05 writer仍未授权。首次F0 exact
 independent review=`0 blocker / 1 major / 0 minor`：多候选run outcome缺少到单一T项disposition的确定归约，
 且upstream non-applicable例外与TF00 accepted条件不闭合；successor correction已闭合两层结果模型，corrected
 exact review=`0 blocker / 0 major / 0 minor`。F1首次审查发现三个Major，第二次审查发现一个Major与一个
@@ -610,6 +611,20 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
   regular UTF-8/LF、local-link/secret/残留检查、current/no-Git F1/F2/F3A/F3B1/r24 复验和上游 projection；命中
   scope/input/verifier drift 或 review 非 `0/0/0` 即停止，保留 immutable candidate 与 finding。未提交只撤销三份
   ProjectControl；已提交使用 successor Commit 回滚，不修改 `dfe6869` 或任何已接受上游资产。
+
+### F3B2 technical candidate dispatch closeout (2026-08-26)
+
+- technical candidate dispatch `e2d7b9b` 相对 `dfe6869` 的最终独立 review 为 `0 blocker / 0 major / 0 minor`。
+  五个技术路径在 review 时均不存在，三路径 ProjectControl 差异、r24/F3A/F3B1 immutable bytes/Digests、no-Git
+  reader chain、编码/链接/secret 与 protected-path 检查均通过；既有 F3A/F3B1 verifier 的 exact-directory 或
+  受限 sandbox 行为未被修改。
+- F3B2 technical candidate allowlist 现已冻结并可由后继 writer 创建；该 closeout 不等于技术文件已通过 review，
+  也不授权 artifact acquisition、service/worker/workflow、socket/listener、网络请求、smoke、T2/T3 或任何
+  disposition。writer 创建五路径后，必须以新的 immutable technical candidate 获得独立 `0/0/0` review，随后才可
+  运行一次 F3B2 smoke，并继续满足 smoke pass、cleanup evidence、F3B2 closeout review 与 F3B3 dispatch review 的顺序。
+- 五个路径当前仍不存在且保持只读；后继 writer 只可在该 exact allowlist 内写入。任何新增路径、上游 drift、
+  review finding 或未授权副作用均停止并保留可审查 diff；回滚使用显式 successor Commit，不修改 `e2d7b9b`、
+  `dfe6869` 或已接受上游资产。
 
 ### F2 T1 与 T4：事务、Outbox/Inbox 与未知副作用
 

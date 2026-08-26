@@ -4,9 +4,9 @@
 
 `in_progress`。R0 只读 readiness 已于 2026-08-26 在 execution baseline
 `a758c219fd9f14a015368ab95914ed7386c05afc` 完成；R1 successor `6de85d1` 与 R3 correction candidate `11df0c1`
-已通过独立 `0 blocker / 0 major / 0 minor` review 并接受。R2 candidate `5042795` 已完成 BP05 对 root historical
-path 的 ProjectControl 澄清和 156 个 historical Blueprint package 删除，独立 review=`0/0/1`，当前准备 correction
-successor；R4 尚未派发。TF00 F3B1 已闭合、F3B2
+已通过独立 `0 blocker / 0 major / 0 minor` review 并接受。R2 correction successor `2a513be` 已独立 review=`0/0/0`
+并接受；原 candidate `5042795` 的 `0/0/1` finding 已纠正，BP05 对 root historical path 的 ProjectControl 澄清和
+156 个 historical Blueprint package 删除已完成；R4 尚未派发。TF00 F3B1 已闭合、F3B2
 尚未派发。R0/R1 只记录依赖、分类、入口和 ProjectControl 状态；R3 已删除 15 个 closed plans，R2 删除仅限
 本计划冻结的 exact paths。
 
@@ -267,6 +267,20 @@ successor；R4 尚未派发。TF00 F3B1 已闭合、F3B2
 - Candidate `5042795` remains immutable and is not accepted. The correction successor changes only the synchronized
   current ProjectControl status records (including this plan's status header and execution record); the 156-path deletion
   set, BP05 clarification, retained r24 package, and all protected inputs remain unchanged.
+
+### R2 closeout record (2026-08-26)
+
+- Exact correction successor `2a513be` was reviewed against the combined R2 baseline `26eadb4`; the independent final
+  verdict was `0 blocker / 0 major / 0 minor`. The earlier `5042795` `0/0/1` finding was corrected without changing the
+  156-path deletion set or BP05 clarification.
+- The successor passed the exact 160-path scope check (4 ProjectControl modifications plus 156 deletions), protected-path
+  and recoverability checks, 65-file UTF-8/LF/final-LF and secret scan, and 33-file/47-link/0-dangling Markdown validation.
+  Current and no-Git r24 accepted-consumption, TF00 F1, F2A, F2B1, F2B2, F2B3 and F3B1 verification passed; F3B1
+  subprocess tests required the documented escalated local permission and started no service or workflow.
+- R2 is accepted as a Repository maintenance unit. The six root historical package files and all 150 revision-0003..0023
+  paths are removed from the active tree and remain recoverable from dispatch baseline `26eadb4`; `spec/blueprint/AGENTS.md`,
+  the complete r24 package, TF00 assets, BP05 semantics and the external trusted tuple remain unchanged. RC00 remains
+  `in_progress`; R4 and TF00 F3B2 remain un派发.
 
 ### R1 current entry 与稳定文档收敛
 

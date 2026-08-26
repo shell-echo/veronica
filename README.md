@@ -35,7 +35,7 @@ BP00-BP04 均已完成各自适用的 Blueprint acceptance lifecycle。当前 se
 Gate/Evidence或成熟度。当前进度和开放风险以 [STATUS.md](STATUS.md) 为准，可派发切片只以
 [plans/README.md](plans/README.md) 为准。
 
-根 README 只保留长期项目介绍和总体边界，不定义事实字段、状态机、CAS、Gate 输入或兼容承诺。Canonical 候选架构、事实所有权、Kernel Admission 与 ADR Decision Revision 均从 `spec/blueprint/README.md` 进入。
+根 README 只保留长期项目介绍和总体边界，不定义事实字段、状态机、CAS、Gate 输入或兼容承诺。当前 selected accepted Blueprint 的显式入口是 [r24 standalone package](spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0024/README.md)；其 canonical members、verifier 与 revision-scoped `ACCEPTANCE_RECORD` 只从该 package 路径解析，package-external trusted tuple 由 [STATUS.md](STATUS.md) 选择。不要从 `spec/blueprint/` 根或历史 package 猜测当前 authority。
 
 ## 长期职责
 
@@ -57,7 +57,7 @@ Veronica 优先复用适用且成熟的框架能力，但第三方 RuntimeSessio
 
 - [项目状态](STATUS.md)
 - [实施切片计划](plans/README.md)
-- [Blueprint Candidate](spec/blueprint/README.md)
+- [当前 selected accepted Blueprint package](spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0024/README.md)
 - [项目级术语](docs/TERMINOLOGY.md)
 - [路线图](docs/ROADMAP.md)
 - [文档索引](docs/README.md)

@@ -2,9 +2,10 @@
 
 ## 状态
 
-`planned`。当前无 writer。TF00 F3B1 已闭合、F3B2 尚未派发；RC00 推荐在下一台电脑先执行只读 R0
-readiness，证明 current r24、TF00 与稳定文档对历史路径的实际依赖，再由 repository owner 决定是先完成
-cleanup，还是恢复 TF00 F3B2。R0 本身不删除、移动或改写任何历史资产。
+`in_progress`。R0 只读 readiness 已于 2026-08-26 在 execution baseline
+`a758c219fd9f14a015368ab95914ed7386c05afc` 完成；R1 已按 R0 冻结的 exact allowlist 派发并进入
+`in_progress`，R2-R4 尚未派发。TF00 F3B1 已闭合、F3B2 尚未派发。R0 只记录依赖、分类和后继
+allowlist；R1 只重写稳定入口，不删除、移动或改写任何历史资产。
 
 ## 目标
 
@@ -32,11 +33,96 @@ cleanup，还是恢复 TF00 F3B2。R0 本身不删除、移动或改写任何历
 - 形成后继单元的 exact removal/retention/link-rewrite allowlist、验证矩阵、停止条件与恢复入口。R0 writer 仅可
   修改本计划、`plans/README.md` 与 `STATUS.md`；其他路径全部只读。
 
+### R0 readiness record (2026-08-26)
+
+#### Baseline and write boundary
+
+- Branch `main`、`HEAD` 与 `origin/main` 均为 `a758c219fd9f14a015368ab95914ed7386c05afc`；单一 worktree，
+  无 staged、unstaged、untracked 或 lock 漂移。
+- R0 的实际 writer allowlist 只有本计划、`plans/README.md` 与 `STATUS.md`。本次未修改
+  `README.md`、`docs/**`、`spec/**`、`feasibility/**` 或任何历史计划/revision。
+
+#### Tracked-tree classification
+
+`git ls-files` 在该 baseline 得到 236 个 tracked paths。以下分类是 RC00 Repository ProjectControl 标签，
+不是 Blueprint/Contract taxonomy、平台事实或成熟度结论；目录前缀均只允许 baseline 中已经列出的文件集合。
+
+| 分类 | baseline exact tracked set | 数量 |
+|---|---|---:|
+| `current_authority` | r24 canonical members `00_ARCHITECTURE_BASELINE.md`、`01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md`、`02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md`、`03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md`、`04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md`、`05_TECHNICAL_USAGE_BUDGET_AND_SETTLEMENT.md`、`06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md`、`07_UNTRUSTED_CONTENT_SKILL_AND_ARTIFACT_SECURITY.md`、`08_CONTROL_PLANE_RELIABILITY_AND_OPERABILITY.md`、`DECISIONS.md`、`README.md`，以及该 package 的 `ACCEPTANCE_RECORD` | 12 |
+| `current_in_progress` | `STATUS.md`、`plans/README.md`、本计划、`plans/TF00_BOUNDED_TECHNOLOGY_FEASIBILITY.md`、r24 `verify_revision.py`，以及 baseline 的 40 个 `feasibility/tf00/**` paths（F1-F3B1；没有 F3B2 文件） | 45 |
+| `stable_navigation` | 根 `AGENTS.md`、根 `README.md`、4 个 `docs/**` 文件、`spec/blueprint/AGENTS.md` 与 `plans/BP05_KERNEL_WITNESS_EVALUATION_AND_FREEZE.md` | 8 |
+| `historical_repository_only` | 根旧 package 的 6 个文件（保留 `spec/blueprint/AGENTS.md`）；revision-0003..0023 的 150 个文件（12 个 accepted predecessor dirs、9 个 unaccepted Candidate dirs）；15 个已关闭 BP00-BP04 plans | 171 |
+
+#### Current-reader and link findings
+
+- r24 verifier 由显式 `(revision_id, expected_blueprint_digest, export_root)` 解析固定 package path；静态检查未发现
+  对 root/earlier package、Git、registry、`current`、`latest` 或 sibling/filesystem discovery 的读取。代码中的 `.git`
+  只出现在 transient self-test 的拒绝 fixture，不是 authority input。
+- TF00 F1-F3B1 当前 verifier/runner 均绑定 r24 exact identity/Digest/record tuple；唯一出现
+  `revision-0023` 的位置是 `feasibility/tf00/f3/tests/test_reference_model.py` 的错误 identity 负向 fixture，
+  用于验证 mismatch rejection，不读取或消费历史 package。
+- 236-file no-Git export 中，r24 accepted-consumption、F1、F2A、F2B1、F2B2、F2B3 与 F3B1 runtime verifier
+  均通过。F3A verifier 直接作用于包含 F3B1 文件的合并目录会按其 exact-directory contract 拒绝；F3B1 verifier
+  对 F3A exact projection 的检查通过，这是当前 F3 layout 的已知边界，不是历史路径依赖。
+- 所有 tracked Markdown 共检查 222 个 local links，0 dangling link。当前 stable navigation 唯一指向历史 root package
+  的链接是 `README.md -> spec/blueprint/README.md`；r24 的 3 个 current links 已直接指向 r24 members。该旧链接
+  必须在 R1 rewrite 中处理，R1/R2 在此之前不得删除 root package。
+
+#### Successor exact allowlist and decision point
+
+- **R1 link/entry rewrite candidate**：允许修改 `README.md`、`docs/TERMINOLOGY.md`，以及为同步当前状态而明确
+  列入的 `STATUS.md`、`plans/README.md`；将 root old-package 描述/链接改为显式 r24 selection/navigation，不能
+  修改 r24 canonical bytes、AcceptanceRecord 或 trusted tuple。`docs/REFERENCES.md` 当前 r24 links 无需改写。
+- **R2 removal candidate**：在 R1 证明旧链接已消失且再次确认零 current reader 后，才可逐项处理
+  `spec/blueprint/00_ARCHITECTURE_BASELINE.md`、`spec/blueprint/01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md`、
+  `spec/blueprint/DECISIONS.md`、`spec/blueprint/README.md`、`spec/blueprint/ACCEPTANCE_RECORD`、
+  `spec/blueprint/verify_revision.py`，以及 revision-0003..0023 的 150 个 baseline paths；
+  `spec/blueprint/AGENTS.md`、整个 r24 package（13 paths）和外部 trusted tuple 永远不在 removal allowlist。
+- **R3 removal candidate**：仅在 R2 后重新证明没有 current plan/link/verifier consumer，才可处理下列 15 个 closed
+  plan paths：`plans/BP00_MINIMUM_ARCHITECTURE_BASELINE.md`、`plans/BP00R1_BLUEPRINT_REVISION_PACKAGING_AND_EVOLUTION.md`、
+  `plans/BP00R2_ACCEPTED_REVISION_LIFECYCLE_CONSISTENCY.md`、`plans/BP00R3_RECURSIVE_BLUEPRINT_REVISION_RESOLUTION.md`、
+  `plans/BP00R4_GENERIC_STANDALONE_SUCCESSOR_SNAPSHOT_PROTOCOL.md`、`plans/BP01_AGENT_EXECUTION_CONTEXT_AND_MULTI_AGENT.md`、
+  `plans/BP01_SUCCESSOR_REVISION_PROPOSAL.md`、`plans/BP02_EXTENSION_PROVIDER_MODULE_AND_MODEL.md`、
+  `plans/BP02R1_CAPABILITY_SCOPE_AND_PROVIDER_BINDING_BOUNDARY.md`、`plans/BP02R2_ARTIFACT_TRANSFORMATION_AND_SKILL_CONTENT_BOUNDARY.md`、
+  `plans/BP03_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md`、`plans/BP03R1_TECHNICAL_USAGE_AND_SETTLEMENT.md`、
+  `plans/BP03R2_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md`、`plans/BP03R3_CONTENT_SKILL_AND_ARTIFACT_SECURITY.md`、
+  `plans/BP04_CONTROL_PLANE_RELIABILITY_AND_OPERABILITY.md`；`AGENTS.md`、当前索引、RC00、TF00、BP05、稳定文档和仍需
+  解释开放风险的内容必须保留。
+- R1-R3 每个后继单元都需要新的 exact candidate、path/link/no-Git 验证和适用的未参与修改者 review；R0 记录本身
+  不授权删除、Git tag/archive、TF00 F3B2 或 BP05。
+
+### R1 execution record (2026-08-26)
+
+- Execution baseline remains `a758c219fd9f14a015368ab95914ed7386c05afc`; the pre-existing R0 changes in
+  `STATUS.md`, `plans/README.md` and this plan are retained as part of the candidate context.
+- R1 content paths are `README.md` and `docs/TERMINOLOGY.md`; `STATUS.md`, `plans/README.md` and this plan are
+  included only for synchronized ProjectControl status text and the execution record. These updates do not alter
+  any authority input.
+- The candidate replaces the root historical Blueprint entry with the explicitly selected r24 package navigation
+  and states that current authority comes from the selected package plus its revision-scoped `ACCEPTANCE_RECORD`
+  and package-external trusted tuple. The r24 package bytes, record, trusted tuple and all historical paths remain
+  read-only.
+
+#### R1 candidate verification (2026-08-26)
+
+- Changed paths are exactly the R1 allowlist: `README.md`, `docs/TERMINOLOGY.md`, `STATUS.md`,
+  `plans/README.md` and this plan. `git diff --check` passed; all changed files are regular UTF-8 files with LF
+  endings and one final LF.
+- The root README no longer links to `spec/blueprint/README.md`. Remaining textual references occur in R0
+  baseline/history and historical package/plan material; they are not current navigation. The full Markdown set has
+  178 files and 224 local links; all resolve with zero dangling links.
+- No diff exists under the r24 package, its `ACCEPTANCE_RECORD`, `spec/blueprint/AGENTS.md` or
+  `feasibility/tf00/**`. Current and no-Git temporary-export runs passed r24 accepted-consumption, TF00 F1 and TF00
+  F3B1 verification. The first default-sandbox F3B1 attempt was blocked by macOS `sandbox-exec` permission
+  (`Operation not permitted`); the identical verifier passed after an approved local-permission rerun.
+- R1 已完成验证，但尚未 candidate-frozen 或独立审查；R2-R4 仍未派发，且没有历史资产被删除、移动或改写。
+
 ### R1 current entry 与稳定文档收敛
 
-- 在独立派发和 exact allowlist 下，把 `spec/blueprint/` 根从容易误读的 historical revision-0002
-  materialization 收敛为非权威 current-selection/navigation 入口；current authority 仍只来自显式选择的 r24
-  package + trusted AcceptanceRecord tuple。
+- 在不修改 `spec/**` 的前提下，稳定文档不再把 `spec/blueprint/` 根的 historical revision-0002
+  materialization 作为默认入口；该根在 R2 前继续只读保留。current authority 仍只来自显式选择的 r24 package
+  + trusted AcceptanceRecord tuple。
 - `README.md`、`STATUS.md`、`docs/**` 与 `plans/README.md` 只保留当前状态、当前输入、开放风险和后继计划，
   不复制可由 Git 恢复的 candidate/review/closeout 流水或整套历史 Digest。
 - 不在原历史 identity 上修补 canonical bytes；路径角色变化必须通过显式删除/新增 diff 表达，并保持 Git

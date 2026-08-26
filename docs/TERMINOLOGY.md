@@ -82,7 +82,8 @@ Blueprint Candidate、Contract、Application input lock、Application baseline�
 
 | 路径 | 职责 |
 |---|---|
-| `spec/blueprint/` | Blueprint、架构边界、ADR 与验收 obligation 的 canonical 根路径 |
+| `spec/blueprint/` | Blueprint 生命周期资产的存储根；目录本身不形成当前 authority。当前 authority 只来自 `STATUS.md` 选择的 r24 package、其 revision-scoped `ACCEPTANCE_RECORD` 与 package-external trusted tuple |
+| `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0024/` | 当前 selected accepted Blueprint 的显式 canonical package；必须按 exact revision identity、Digest 与 trusted tuple 选择和验证 |
 | `spec/contract/` | future machine Contract、Fixture 和 Conformance 资产根路径；目录存在不形成 Contract authority |
 | 仓库根实现 workspace | future Application 实现位置；不预设固定 `application/` 目录 |
 | `modules/` | future 可独立准入的 Module 生命周期资产 |

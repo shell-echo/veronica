@@ -14,9 +14,9 @@ no-Git F1/F2/F3A/r24验证与最终独立`0/0/0`审查已闭合。F3B1五路径�
 `80194803` bytes的受限acquisition/runtime/version inspection、current/no-Git F1/F2/F3A/F3B1/r24全链与
 最终累计独立`0/0/0`审查也已闭合；观察到CLI `1.8.2`、embedded Server `1.31.2`、Python `3.14.7`与
 Temporal SDK `1.31.0`，未启动service/worker、workflow或T2/T3，也未形成disposition/report。三路径 F3B2
-ProjectControl dispatch 的初始 candidate `cff7b7e` 已完成静态验证，但独立 review 发现 `0 blocker / 1 major /
-0 minor` 顺序缺口；当前 distinct successor correction 正在准备，技术文件、service smoke 与实验仍未授权，
-BP05 writer仍未授权。首次F0 exact
+ProjectControl dispatch 的初始 candidate `cff7b7e` 与后续 correction candidates 已完成修正；最终 successor
+`dfe6869` 通过独立 `0 blocker / 0 major / 0 minor` review，ProjectControl 派发已接受。当前正在准备技术候选
+五路径 dispatch，技术文件、service smoke 与实验仍未授权，BP05 writer仍未授权。首次F0 exact
 independent review=`0 blocker / 1 major / 0 minor`：多候选run outcome缺少到单一T项disposition的确定归约，
 且upstream non-applicable例外与TF00 accepted条件不闭合；successor correction已闭合两层结果模型，corrected
 exact review=`0 blocker / 0 major / 0 minor`。F1首次审查发现三个Major，第二次审查发现一个Major与一个
@@ -567,6 +567,49 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
 - third correction 的验证至少包括 exact 三路径 allowlist、`git diff --check`、regular UTF-8/LF、本地链接、
   secret/进程/端口/临时资源清零与 current/no-Git F1/F2/F3A/F3B1/r24 复验；任何 gate/review 未闭合即停止，
   保留 candidate 与 finding，使用显式 successor 回滚，不修改 `712a5a5` 或任何已接受上游资产。
+
+### F3B2 ProjectControl closeout 与 technical candidate dispatch (2026-08-26)
+
+- successor `dfe6869` 相对 `712a5a5` 的独立 review 为 `0 blocker / 0 major / 0 minor`；它修正了 smoke 前置与
+  closeout 阶段语义。F3B2 ProjectControl dispatch 至此 accepted，但只授权以下 technical candidate 的
+  ProjectControl 派发，不授权技术文件写入、artifact acquisition、service/worker/workflow、socket/listener、
+  网络请求、smoke、T2/T3 或任何 disposition。
+- 下一 technical candidate 的 exact writer allowlist 固定为以下五个新路径；在这组路径的独立 `0 blocker / 0 major /
+  0 minor` review 前，路径必须不存在且保持只读：
+  - `feasibility/tf00/f3/DEV_SERVER_EXECUTION_LOCK.md`
+  - `feasibility/tf00/f3/execute_dev_server.py`
+  - `feasibility/tf00/f3/DEV_SERVER_OBSERVATION.json`
+  - `feasibility/tf00/f3/verify_dev_server_unit.py`
+  - `feasibility/tf00/f3/tests/test_execute_dev_server.py`
+- Technical candidate 只读消费 F3A 六路径、F3B1 五路径及其已验证 observation、F3A artifact lock 和 accepted r24
+  五字段 tuple；不得修改、重写、重新解释或把 F3A/F3B1/r24 内容包装成新的 authority。由于 F3A/F3B1 verifier
+  对各自 exact-directory 有意拒绝后继文件，`verify_dev_server_unit.py` 必须在验证任何技术文件前构造无 Git 的
+  F3A-only/F3B1-static projection，证明上游 verifier 仍通过，再单独验证扩展后的五路径；不得放宽既有 verifier。
+- `DEV_SERVER_EXECUTION_LOCK.md` 必须逐字冻结本计划的两个 pre-smoke gate、CLI `1.8.2`/embedded Server `1.31.2`、
+  task-local Python `3.14.7`/SDK `1.31.0`、`127.0.0.1`/`::1` loopback-only bind、绝对 task-local SQLite filename、
+  headless/UI/news/HTTP/metrics 关闭、process-group、single monotonic deadline、SIGTERM/SIGKILL/reap、资源上限、
+  listener snapshot 与全路径 cleanup；不得增加 endpoint、依赖、权限、持久目录或放宽数值。
+- `execute_dev_server.py` 只能在两个 pre-smoke gate 通过后获取/使用已锁定 runtime，并执行一次 deterministic
+  start/readiness/teardown smoke；不得启动 workflow、worker task、activity、stream、timer、T2/T3 fixture，不得
+  访问公网（除已审查 artifact acquisition 的明确 lock 范围）、读取 credential、写 global state，或创建持久
+  SQLite/socket/listener。所有成功、失败、超时和信号路径必须终止并 reap process-group，证明 PID、SQLite、socket、
+  listener 与 scratch root 清零。
+- `DEV_SERVER_OBSERVATION.json` 只能在 smoke/readiness/teardown 全部 `pass`、cleanup evidence 完整且技术候选
+  verifier 通过后以 exclusive atomic create 写入；它只能记录归一化版本、loopback/readiness、关闭项、deadline、
+  process-group 与 cleanup facts，不得记录绝对临时路径、secret、私有 workflow history/ID、SQLite row、CLI 私有
+  output、RunOutcome/CandidateDisposition/HypothesisDisposition、selection、report 或 maturity。失败/未知执行不得
+  伪造 observation；不得覆盖既有 observation。
+- `verify_dev_server_unit.py` 必须是标准库、无副作用、closed-schema verifier；tests 只能使用本地 synthetic fixtures
+  覆盖路径/参数/关闭项、非 loopback、相对 SQLite、超时/信号/reap、残留资源、observation tamper、extra/missing
+  fields、上游 projection 漂移和提前结果/disposition。它必须拒绝未通过 pre-smoke gate 的执行授权，并拒绝任何
+  technical path 以外的写入。
+- Technical candidate 的独立 review 返回 `0/0/0` 前不允许执行其 runner 或 tests 中的真实 artifact/service 副作用；
+  review 通过后也只能形成 F3B2 smoke/closeout，仍须遵守已接受的 smoke pass、cleanup evidence、F3B2 closeout
+  review 与 F3B3 dispatch review 四级顺序。该 dispatch 不预先定义 F3B3 文件或允许 T2/T3。
+- Technical candidate dispatch 的验证至少包括 exact 五路径 allowlist、branch/HEAD/三棵树、`git diff --check`、
+  regular UTF-8/LF、local-link/secret/残留检查、current/no-Git F1/F2/F3A/F3B1/r24 复验和上游 projection；命中
+  scope/input/verifier drift 或 review 非 `0/0/0` 即停止，保留 immutable candidate 与 finding。未提交只撤销三份
+  ProjectControl；已提交使用 successor Commit 回滚，不修改 `dfe6869` 或任何已接受上游资产。
 
 ### F2 T1 与 T4：事务、Outbox/Inbox 与未知副作用
 

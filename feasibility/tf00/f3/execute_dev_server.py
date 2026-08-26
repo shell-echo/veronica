@@ -694,9 +694,10 @@ def run_bounded_child(
         if isinstance(error, (OSError, subprocess.SubprocessError)):
             raise SmokeError("bounded child could not start") from error
         raise
-    selector = selectors.DefaultSelector()
+    selector = None
     terminated = False
     try:
+        selector = selectors.DefaultSelector()
         streams = {process.stdout: bytearray(), process.stderr: bytearray()}
         for stream in streams:
             if stream is not None:
@@ -748,7 +749,8 @@ def run_bounded_child(
             raise SmokeError("bounded child termination failed") from error
         raise
     finally:
-        selector.close()
+        if selector is not None:
+            selector.close()
 
 
 def install_signal_handlers() -> dict[int, object]:

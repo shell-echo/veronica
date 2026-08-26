@@ -16,7 +16,7 @@ no-Git F1/F2/F3A/r24验证与最终独立`0/0/0`审查已闭合。F3B1五路径�
 Temporal SDK `1.31.0`，未启动service/worker、workflow或T2/T3，也未形成disposition/report。三路径 F3B2
 ProjectControl dispatch 的初始 candidate `cff7b7e` 与后续 correction candidates 已完成修正；最终 successor
 `dfe6869` 通过独立 `0 blocker / 0 major / 0 minor` review，ProjectControl 派发已接受。technical candidate 五路径
-dispatch 的语义审查也已通过独立 `0 blocker / 0 major / 0 minor` review；provenance correction 正在独立复核，五个技术文件仍未创建，service smoke 与
+dispatch 的语义审查和 provenance correction 均已通过独立 `0 blocker / 0 major / 0 minor` review；五个技术文件仍未创建，service smoke 与
 实验仍未授权，BP05 writer仍未授权。首次F0 exact
 independent review=`0 blocker / 1 major / 0 minor`：多候选run outcome缺少到单一T项disposition的确定归约，
 且upstream non-applicable例外与TF00 accepted条件不闭合；successor correction已闭合两层结果模型，corrected
@@ -639,6 +639,14 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
 - Until this correction receives an independent `0 blocker / 0 major / 0 minor` review, the technical candidate remains
   unauthorized and all five technical paths remain absent. Validation requires exact three-path scope, regular
   UTF-8/LF files, `git diff --check`, local-link and secret checks, and current/no-Git F1/F2/F3A/F3B1/r24 verification.
+
+### F3B2 technical candidate dispatch provenance correction closeout (2026-08-26)
+
+- The provenance correction received an independent `0 blocker / 0 major / 0 minor` review. The three ProjectControl
+  records are now self-contained and contain no newly copied exact Commit provenance.
+- The technical candidate dispatch is accepted for its exact five-path writer allowlist. The five technical paths remain
+  absent until the technical candidate is created; its own independent `0 blocker / 0 major / 0 minor` review remains a
+  precondition to any F3B2 smoke or other external side effect.
 
 ### F2 T1 与 T4：事务、Outbox/Inbox 与未知副作用
 

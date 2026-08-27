@@ -2,7 +2,7 @@
 
 ## 状态
 
-`in_progress`。这是 F3B2 transfer attribution capability assessment 已接受后的独立、只读 ProjectControl readiness candidate。它只判定能否以顺序 F3B1 successor 与 F3B2 successor 恢复对下载传输子阶段的安全归因；不修改 helper、runner、verifier、tests、lock 或 observation，不下载 artifact，也不授权 retry。
+`accepted`。这是 F3B2 transfer attribution capability assessment 已接受后的独立、只读 ProjectControl readiness assessment。其 exact candidate 已通过 independent `0 blocker / 0 major / 0 minor` review。结论是：顺序 F3B1 successor -> F3B2 successor 是唯一未被现有边界排除的后继方向，但 runtime observation provenance 未闭合，因此尚不能派发任一技术 writer、修改 helper 或授权重新执行。
 
 ## 已证明事实与问题
 
@@ -10,6 +10,13 @@
 - 已接受的 capability assessment 证明当前 F3B2 runner 只在 immutable F3B1 `download_artifact()` 的外层捕获单次异常，不能把 helper 内部控制流安全地归为连接、请求/响应、正文读取、DNS 或 TLS。
 - F3B2 verifier 的 current/no-Git projection 固定消费 F3B1 的 `RUNTIME_LOCK.md`、`acquire_runtime.py`、`verify_runtime_unit.py`、`tests/test_acquire_runtime.py` 与 `RUNTIME_OBSERVATION.json`；runner 也以固定 SHA-256 加载 `acquire_runtime.py`。因此局部修改 helper 会立即使当前 F3B2 链 fail closed，不能作为 F3B2 内的 patch。
 - 不读取 raw exception 文本的外层分类仍不能提供可靠阶段，且可能突破 URL/path/query、response body、credential 与临时路径不进入诊断文字的边界。额外网络诊断或 sidecar 改变受限 transport boundary，也不能作为替代方案。
+
+## Readiness 结论
+
+- 保持 current F3B2 或从外层 wrapper 推断阶段均不能提供可靠的新证据；out-of-band network diagnostics 同时越过既有 transport 与脱敏边界。它们都不是可派发的后继方案。
+- 只有新的 F3B1 successor 先定义并验证受限、脱敏的 helper-level failure-phase contract，随后新的 F3B2 successor 显式重新绑定并消费该 successor input，才可能形成可审查的后继链。这个顺序不构成技术选型、兼容承诺或真实执行授权。
+- successor 目前 `blocked`：必须先由新的独立 ProjectControl 切片冻结 runtime observation 对新 helper 的 provenance/消费规则，并据此明确 F3B1 static contract、verifier/test 更新、是否需要新 acquisition observation、F3B2 rebind 与每阶段独立 review 的最小 allowlist。未闭合前不得派发 F3B1 writer 或实际 acquisition。
+- F3B2 保持 `blocked`，F3B3 不得派发或运行。后续需要的是 F3B1 successor provenance/contract 的 readiness 切片，而不是第三次 F3B2 retry。
 
 ## Scope
 
@@ -42,7 +49,7 @@
 - `plans/TF00_BOUNDED_TECHNOLOGY_FEASIBILITY.md`
 - `STATUS.md`
 
-同一边界只有一个 writer。候选冻结后必须取得未参与修改者的 independent `0 blocker / 0 major / 0 minor` review。通过 review 只接受 readiness 结论，不解除 F3B2 blocking，不授权任何技术或外部副作用。
+同一边界只有一个 writer。候选已通过未参与修改者的 independent `0 blocker / 0 major / 0 minor` review；本计划至此闭合。readiness assessment 只接受上述阻断与顺序结论，不解除 F3B2 blocking，不授权任何技术或外部副作用。
 
 ## 验证
 

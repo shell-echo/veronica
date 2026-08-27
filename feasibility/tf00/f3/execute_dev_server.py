@@ -784,6 +784,20 @@ def assert_group_limits(pgid: int) -> None:
         _fail("process-group RSS exceeds the locked boundary")
 
 
+def assert_bounded_child_group_limits(
+    process: subprocess.Popen, pgid: int
+) -> None:
+    members, resident = process_group_resources(pgid)
+    if members == 0:
+        if process.poll() is not None:
+            return
+        _fail("process-group member count exceeds the locked boundary")
+    if members > MAX_GROUP_MEMBERS:
+        _fail("process-group member count exceeds the locked boundary")
+    if resident > MAX_GROUP_RSS_BYTES:
+        _fail("process-group RSS exceeds the locked boundary")
+
+
 def process_group_empty(pgid: int) -> bool:
     return not process_group_pids(pgid)
 
@@ -1071,7 +1085,7 @@ def run_bounded_child(
                 terminated = True
                 raise SmokeError("bounded child deadline expired")
             if process.poll() is None:
-                assert_group_limits(pgid)
+                assert_bounded_child_group_limits(process, pgid)
             if monitor_pgid is not None:
                 assert_group_limits(monitor_pgid)
             if scratch_root is not None and time.monotonic() >= next_scratch_check:

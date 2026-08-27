@@ -93,6 +93,9 @@ are both proven cleared. A failed enumeration, termination or root deletion reta
 ownership state. Residue after the window is fail closed.
 
 At most one server process-group child is started and at most eight group members may exist. The
+bounded-child monitor accepts zero enumerated group members only when an immediate second poll proves
+that the group leader exited; zero members with a still-running leader fail closed. Long-running
+service group checks continue to require at least one member. The
 runner uses a minimal task-local environment, no inherited proxy or credential settings, no global
 state, and no network except one loopback TCP readiness probe and read-only listener snapshots.
 The resource caps are at most 256 open files per child, 300 CPU seconds, a 1 GiB file-size limit, a

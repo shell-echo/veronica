@@ -357,6 +357,7 @@ def verify_runner_module(data: bytes, filename: Path) -> None:
         "emergency_lifecycle_cleanup(",
         "rollback_owned_publication(publication_state)",
         "assert_group_limits(pgid)",
+        "assert_bounded_child_group_limits(process, pgid)",
         "verify_running_listener_delta(before_listeners, running_listeners, host, port)",
         "cleanup_sqlite_files(database)",
         "install_signal_handlers(interruption_state)",

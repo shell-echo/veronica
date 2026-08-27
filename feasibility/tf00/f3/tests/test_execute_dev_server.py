@@ -984,6 +984,79 @@ class ContractTests(unittest.TestCase):
                 )
         terminate.assert_called_once()
 
+    def test_bounded_child_accepts_empty_group_after_leader_exit(self):
+        class FakeStream:
+            def fileno(self):
+                return 1
+
+        class FakeProcess:
+            pid = 101
+            stdout = FakeStream()
+            stderr = FakeStream()
+            returncode = 0
+
+            def __init__(self):
+                self.poll_results = iter((None, 0, 0))
+
+            def poll(self):
+                return next(self.poll_results)
+
+            def wait(self, **_kwargs):
+                return self.returncode
+
+        class FakeKey:
+            def __init__(self, fileobj):
+                self.fileobj = fileobj
+
+        class FakeSelector:
+            def __init__(self):
+                self.streams = []
+
+            def register(self, stream, *_args):
+                self.streams.append(stream)
+
+            def unregister(self, stream):
+                self.streams.remove(stream)
+
+            def get_map(self):
+                return {id(stream): stream for stream in self.streams}
+
+            def select(self, **_kwargs):
+                return [(FakeKey(stream), None) for stream in tuple(self.streams)]
+
+            def close(self):
+                pass
+
+        process = FakeProcess()
+        with mock.patch.object(
+            smoke.subprocess, "Popen", return_value=process
+        ), mock.patch.object(
+            smoke.selectors, "DefaultSelector", return_value=FakeSelector()
+        ), mock.patch.object(
+            smoke, "process_group_resources", return_value=(0, 0)
+        ), mock.patch.object(
+            smoke, "process_group_empty", return_value=True
+        ), mock.patch.object(smoke.os, "read", return_value=b""):
+            completed = smoke.run_bounded_child(
+                ["synthetic-child"],
+                cwd=Path("/tmp"),
+                environment={"PATH": "/usr/bin"},
+                deadline=smoke.Deadline(5),
+                timeout_seconds=1,
+            )
+
+        self.assertEqual(completed.returncode, 0)
+
+    def test_bounded_child_rejects_empty_group_while_leader_runs(self):
+        process = mock.Mock()
+        process.poll.return_value = None
+        with mock.patch.object(
+            smoke, "process_group_resources", return_value=(0, 0)
+        ):
+            with self.assertRaises(smoke.SmokeError):
+                smoke.assert_bounded_child_group_limits(process, 101)
+        process.poll.assert_called_once_with()
+
     def test_scratch_socket_residue_fails_closed(self):
         with tempfile.TemporaryDirectory() as temporary:
             scratch = Path(temporary)
@@ -1174,7 +1247,7 @@ class ContractTests(unittest.TestCase):
         with mock.patch.object(smoke.subprocess, "Popen", return_value=FakeProcess()), mock.patch.object(
             smoke.os, "getpgid", return_value=101
         ), mock.patch.object(smoke.selectors, "DefaultSelector", return_value=FakeSelector()), mock.patch.object(
-            smoke, "assert_group_limits"
+            smoke, "assert_bounded_child_group_limits"
         ), mock.patch.object(smoke, "terminate_process_group", return_value=(b"", b"")):
             with self.assertRaises(smoke.SmokeError):
                 smoke.run_bounded_child(

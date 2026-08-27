@@ -44,7 +44,7 @@ authority 或长期 ProjectControl fact。
 
 | ID | 状态 | 唯一交付责任 | 计划 | 当前依赖 |
 |---|---|---|---|---|
-| TF00 | `in_progress` | BP04 T1-T7 受限、非权威技术可行性验证 | [Bounded technology feasibility](TF00_BOUNDED_TECHNOLOGY_FEASIBILITY.md) | F2完成且T1/T4均为`pass`；F3A与F3B1已闭合。F3B2 ProjectControl/technical dispatch与pre-smoke technical candidate均已通过适用独立`0/0/0`；四个technical文件和12项测试已闭合，observation缺失且smoke未运行。首个runtime-handoff三路径candidate review=`0/1/0`，当前distinct successor修正外层deadline与2 GiB aggregate scratch finding；未授权技术correction、artifact acquisition、worker/workflow、T2/T3或新disposition/report。 |
+| TF00 | `in_progress` | BP04 T1-T7 受限、非权威技术可行性验证 | [Bounded technology feasibility](TF00_BOUNDED_TECHNOLOGY_FEASIBILITY.md) | F2完成且T1/T4均为`pass`；F3A与F3B1已闭合。F3B2既有ProjectControl/technical dispatch与pre-smoke technical candidate均已通过适用独立`0/0/0`；四个technical文件和12项测试已闭合，observation缺失且smoke未运行。首个runtime-handoff candidate review=`0/1/0`，distinct successor review=`0/0/0`；当前三路径closeout正派发四路径technical correction，closeout review前未授权技术写入、artifact acquisition、worker/workflow、T2/T3或新disposition/report。 |
 | RC00 | `accepted` | current authority worktree 与 historical Repository asset 分离 | [Active-tree history separation](RC00_ACTIVE_TREE_HISTORY_SEPARATION.md) | R0-R4 均已完成；R4 candidate `b917d1a` 相对 baseline `71e5d73` 通过独立 review=`0/0/0`，65-path retained tree 的 no-Git self-contained 验证已闭合；未修改 r24、TF00、BP05 semantic 或 trusted tuple |
 | BP05 | `planned` | Witness、freeze input 与 later evaluation | [Witness and freeze acceptance](BP05_KERNEL_WITNESS_EVALUATION_AND_FREEZE.md) | BP04 dependency 已满足；继续等待 TF00 accepted report；随后先完成 runtime-composition completeness disposition，当前无 writer |
 
@@ -199,7 +199,7 @@ exclusions保持可见。F3A六路径、28项测试、current/no-Git验证与最
 34项测试、7个精确artifact共`80194803` bytes的受限acquisition/runtime/version inspection、current/no-Git
 F1/F2/F3A/F3B1/r24全链及最终累计独立`0/0/0`；观察到CLI `1.8.2`、embedded Server `1.31.2`、
 Python `3.14.7`与Temporal SDK `1.31.0`，未启动service/workflow、运行T2/T3或形成disposition。F3B2 初始三路径
-ProjectControl candidate `cff7b7e` review=`0/1/0`，correction candidate `a03a670` 第二轮 review=`0/1/0`，successor `712a5a5` 第三轮 review=`0/1/0`，最终 successor `dfe6869` review=`0/0/0`，ProjectControl dispatch 已接受；technical candidate dispatch、provenance correction与最终technical candidate均已通过独立`0/0/0`。四个pre-smoke technical文件已创建，observation保持缺失且service smoke未运行；首个runtime-handoff三路径candidate review=`0/1/0`，当前distinct successor只修正外层deadline与2 GiB aggregate scratch finding。
+ProjectControl candidate `cff7b7e` review=`0/1/0`，correction candidate `a03a670` 第二轮 review=`0/1/0`，successor `712a5a5` 第三轮 review=`0/1/0`，最终 successor `dfe6869` review=`0/0/0`，ProjectControl dispatch 已接受；technical candidate dispatch、provenance correction与最终technical candidate均已通过独立`0/0/0`。四个pre-smoke technical文件已创建，observation保持缺失且service smoke未运行；首个runtime-handoff candidate review=`0/1/0`，distinct successor review=`0/0/0`，当前三路径closeout派发四路径technical correction。
 它是non-authoritative feasibility slice，不形成
 Gate/Evidence、selection authority或maturity，当前尚未发行TF00 report。Contract编码accepted Blueprint semantics；Application
 消费 accepted Contract inputs；两者均不得反向定义 upstream authority boundary。
@@ -208,4 +208,4 @@ RC00 是独立 Repository maintenance lane，不属于上述平台成熟度顺�
 exact allowlist；R1 已接受，R3 correction candidate `11df0c1` 已独立 review=`0/0/0` 并完成 closeout；R2 删除候选
 验证已通过，R2 correction successor `2a513be` 已独立 review=`0/0/0` 并接受；BP05 historical-root reference 澄清和 156 个 historical Blueprint package paths 删除均已完成，R4 candidate `b917d1a` 已独立 review=`0/0/0` 并接受，RC00 已完成。RC00 与 TF00
 共享状态/计划 writer，不能并行写入；root historical Blueprint package 已由 R2 candidate 删除，F3B2 初始 candidate
-`cff7b7e`、correction candidate `a03a670` 与 successor `712a5a5` 均有 `0/1/0` review，最终 successor `dfe6869`、technical candidate dispatch、provenance correction与最终technical candidate均有独立`0/0/0` review；四个pre-smoke technical文件已创建，observation保持缺失。首个runtime-handoff三路径candidate review=`0/1/0`，distinct successor与后继技术review前仍不得获取artifact或运行service。
+`cff7b7e`、correction candidate `a03a670` 与 successor `712a5a5` 均有 `0/1/0` review，最终 successor `dfe6869`、technical candidate dispatch、provenance correction与最终technical candidate均有独立`0/0/0` review；四个pre-smoke technical文件已创建，observation保持缺失。首个runtime-handoff candidate review=`0/1/0`，distinct successor review=`0/0/0`；当前closeout与后继technical review前仍不得获取artifact或运行service。

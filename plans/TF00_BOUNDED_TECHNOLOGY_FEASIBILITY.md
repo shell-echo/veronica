@@ -19,8 +19,9 @@ ProjectControl dispatch 的初始 candidate `cff7b7e` 与后续 correction candi
 dispatch、provenance correction 与最终 technical candidate 均已通过独立 `0 blocker / 0 major / 0 minor`
 review；四个 pre-smoke technical 文件与12项专项测试已闭合，`DEV_SERVER_OBSERVATION.json`保持缺失，service
 smoke尚未运行。F3B1 cleanup与F3B2所需已装配runtime之间缺少reviewed handoff；首个三路径candidate独立
-review=`0 blocker / 1 major / 0 minor`，当前distinct successor只修正外层deadline与2 GiB aggregate scratch
-finding，artifact acquisition与实验仍未授权，BP05 writer仍未授权。首次F0 exact
+review=`0 blocker / 1 major / 0 minor`，distinct successor修正外层deadline与2 GiB aggregate scratch后通过
+独立`0 blocker / 0 major / 0 minor` review；当前三路径closeout只派发四路径technical correction，artifact
+acquisition与实验仍未授权，BP05 writer仍未授权。首次F0 exact
 independent review=`0 blocker / 1 major / 0 minor`：多候选run outcome缺少到单一T项disposition的确定归约，
 且upstream non-applicable例外与TF00 accepted条件不闭合；successor correction已闭合两层结果模型，corrected
 exact review=`0 blocker / 0 major / 0 minor`。F1首次审查发现三个Major，第二次审查发现一个Major与一个
@@ -716,6 +717,21 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
   loopback/SQLite/headless、signal、no-observation-on-failure与delayed publication要求保持不变。successor必须重新
   完成exact三路径scope、`git diff --check`、regular UTF-8/LF、current/no-Git F1/F2/F3A/F3B1/F3B2/r24及未参与
   修改者独立`0/0/0` review；通过前不得写technical correction、获取artifact或启动service。
+
+### F3B2 runtime-handoff ProjectControl closeout 与 technical correction dispatch (2026-08-27)
+
+- distinct ProjectControl successor已完整闭合首轮外层deadline/cleanup与2 GiB aggregate scratch Major，其独立
+  review=`0 blocker / 0 major / 0 minor`。该review只接受runtime-handoff的ProjectControl输入，不证明技术实现、
+  artifact、service或cleanup evidence。
+- 本closeout仍只写本计划、`plans/README.md`与`STATUS.md`，并派发前节冻结的四路径technical correction；
+  `DEV_SERVER_OBSERVATION.json`继续保持缺失，F3A/F3B1/r24、F1/F2及所有其他路径保持immutable、只读。
+- closeout candidate自身必须通过未参与修改者独立`0/0/0` review，才授权四路径writer实施前节完整要求。writer
+  从review后未漂移的HEAD锁定transient execution baseline；技术实现期间不得修改三份ProjectControl、获取
+  artifact、启动service或写observation。四路径candidate完成current/no-Git verifier与synthetic tests并取得
+  独立`0/0/0` review后，才可按既有gate运行一次真实smoke。
+- closeout验证至少包括exact三路径scope、`git diff --check`、regular UTF-8/LF、current/no-Git
+  F1/F2/F3A/F3B1/F3B2/r24、observation缺失、无secret与残留。review非`0/0/0`即停止并使用distinct successor；
+  不得把ProjectControl review外推为技术、feasibility、Gate/Evidence、selection或maturity结论。
 
 ### F2 T1 与 T4：事务、Outbox/Inbox 与未知副作用
 

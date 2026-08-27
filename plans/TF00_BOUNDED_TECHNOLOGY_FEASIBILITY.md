@@ -770,6 +770,16 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
   阶段顺序。此前不得派发 helper/runner/verifier/test writer，也不授权 artifact acquisition、service、retry、F3B3、
   T2/T3 或新 disposition。
 
+### F3B1 successor provenance and failure-phase contract readiness (2026-08-27, ProjectControl candidate)
+
+- [F3B1 successor provenance/contract readiness](TF00_F3B1_SUCCESSOR_PROVENANCE_CONTRACT_READINESS.md) 只读冻结
+  new helper、failure-phase contract 与 successor runtime observation 的同一 digest-bound provenance，以及 F3B2
+  successor 的后继消费顺序。它不定义具体 phase model、技术路径或 writer allowlist，不授权 acquisition、retry、
+  F3B3、T2/T3、service 或新 disposition。
+- candidate 的 exact writer allowlist 只有该新计划、`plans/README.md`、本计划与 `STATUS.md`。它必须独立
+  review=`0/0/0`；在该规则闭合并由后继 dispatch 明确技术 scope、review 和一次真实 F3B1 successor acquisition 前，
+  legacy F3B1/F3B2 保持 immutable，F3B2 继续 blocked。
+
 ### F2 T1 与 T4：事务、Outbox/Inbox 与未知副作用
 
 - T1 验证权威状态+Outbox 原子边界、发布响应丢失、重复发布、Inbox attempt/final receipt、payload Digest

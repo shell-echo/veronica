@@ -2,7 +2,7 @@
 
 ## 状态
 
-`in_progress`。这是 F3B1/F3B2 observability successor readiness 已接受后的独立、只读 ProjectControl readiness candidate。它只冻结新 F3B1 helper 与 runtime observation 的 provenance/消费规则，为未来是否派发 F3B1 successor writer 提供输入；不修改或创建 helper、observation、verifier、tests、lock、网络执行或 retry。
+`accepted`。这是 F3B1/F3B2 observability successor readiness 已接受后的独立、只读 ProjectControl readiness assessment。其 exact candidate 已通过 independent `0 blocker / 0 major / 0 minor` review。它冻结新 F3B1 helper 与 runtime observation 的 provenance/消费规则，为未来是否派发 F3B1 successor writer 提供输入；不修改或创建 helper、observation、verifier、tests、lock、网络执行或 retry。
 
 ## 已证明事实与问题
 
@@ -10,6 +10,13 @@
 - current F3B2 verifier 将四个 F3B1 static files 和 `RUNTIME_OBSERVATION.json` 分别以固定 digest 锁定；runner 另以固定 SHA-256 加载 `acquire_runtime.py`。这些并列完整性检查不能建立“该 observation 由某个新 helper 产生”的 provenance。
 - 因此旧 observation 是 immutable historical F3B1 runtime/version fact，不能原位修改、重绑或作为新 helper 的 attestation。保持 old observation 作为新 helper 的成功证据会产生未证明的跨版本绑定。
 - current `f3` exact-tree verifiers 也拒绝额外或替换 F3B1 technical paths。任何 F3B1 successor 必须与 legacy exact tree 隔离，并由新的 F3B2 successor 显式消费；不得就地修补 current F3B1/F3B2 chain。
+
+## Readiness 结论
+
+- legacy `RUNTIME_OBSERVATION.json` 继续是 immutable historical runtime/version fact。它既不能重写、复制或重绑，也不能作为 new helper、new failure-phase contract 或 successor F3B2 的 attestation。
+- new F3B1 helper、failure-phase contract identity 和 successor runtime observation 必须由同一 successor verifier 以 digest-bound provenance 绑定。successor observation 只可在该 helper 完成一次独立授权的完整受限 acquisition/runtime/version-inspection、cleanup 与适用验证后独占发布。
+- new F3B2 successor 只能在该 exact successor observation、helper contract、完整性验证和独立 review 都闭合后显式消费。F3B2 保持 `blocked`，F3B3 仍不得派发或运行。
+- 该 readiness 不派发技术 writer：下一项必须是新的 F3B1 successor technical-design/dispatch 切片，先定义有限、脱敏 failure-phase model、successor namespace、F3B1/F3B2 verifier bindings、测试矩阵、实际 acquisition gate 与 rollback；这些输入目前尚未冻结。
 
 ## Scope
 
@@ -43,7 +50,7 @@
 - `plans/TF00_BOUNDED_TECHNOLOGY_FEASIBILITY.md`
 - `STATUS.md`
 
-同一边界只有一个 writer。候选冻结后必须取得未参与修改者的 independent `0 blocker / 0 major / 0 minor` review。通过 review 只接受 provenance/contract readiness，不解除 F3B2 blocking，不授权 F3B1/F3B2 technical writer、actual acquisition、retry 或 F3B3。
+同一边界只有一个 writer。候选已通过未参与修改者的 independent `0 blocker / 0 major / 0 minor` review；本计划至此闭合。readiness assessment 只接受 provenance/contract 规则，不解除 F3B2 blocking，不授权 F3B1/F3B2 technical writer、actual acquisition、retry 或 F3B3。
 
 ## 验证
 

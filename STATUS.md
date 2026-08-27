@@ -47,7 +47,8 @@ candidates 均已通过独立`0/0/0` review；唯一 diagnostic retry 在 `tempo
 派发/运行 F3B3。当前 [F3B1/F3B2 observability successor readiness](plans/TF00_F3B1_F3B2_OBSERVABILITY_SUCCESSOR_READINESS.md)
 已通过独立`0/0/0` review：顺序 F3B1 successor -> F3B2 successor 是唯一未被排除的方向，但 runtime observation
 provenance 未闭合。当前 [F3B1 successor provenance/contract readiness](plans/TF00_F3B1_SUCCESSOR_PROVENANCE_CONTRACT_READINESS.md)
-只冻结 new helper/new observation binding，不派发技术 writer 或外部副作用。Contract、
+已通过独立`0/0/0` review，要求 new helper/new observation 同一 digest-bound binding；仍等待 F3B1 successor
+technical-design/dispatch，不派发技术 writer 或外部副作用。Contract、
 Application、Module、Gate/Evidence 和 Application implementation 均未开始。RC00 R0 只读 readiness 已在
 2026-08-26 完成：baseline `a758c219fd9f14a015368ab95914ed7386c05afc` 的 236 个 tracked paths 已分类，r24
 与 TF00 F1-F3B1 的 current-reader/history 依赖已盘点，R1-R3 exact allowlist 已冻结。完整 no-Git export 的
@@ -79,7 +80,7 @@ correction successor `2a513be` 已通过独立 `0/0/0` review 并接受；R4 can
 | BP03R2 | `accepted` | r21 lifecycle 已闭合，现为 immutable historical accepted predecessor；r20 保持 immutable unaccepted。 |
 | BP03R3 | `accepted` | r22 lifecycle 已闭合，现为 immutable historical accepted predecessor。 |
 | BP04 | `accepted` | r23 保持 immutable unaccepted；r24 B1/corrected D0/D3 reviews、D1-D2、current/no-Git strict accepted-consumption、完整负向矩阵与 D4 closeout 已闭合；r24 为 current selected accepted input。 |
-| TF00 | `in_progress` | F2完成且T1/T4均为`pass`；F3A/F3B1已闭合。F3B2 一次 actual smoke timeout 后，唯一 diagnostic retry 在 `temporalio-1.31.0-cp310-abi3-darwin-arm64` 的 locked `download-transfer` 阶段失败；observation仍缺失且 cleanup 已复核。仅顺序 F3B1 successor -> F3B2 successor 未被排除；当前 [F3B1 successor provenance/contract readiness](plans/TF00_F3B1_SUCCESSOR_PROVENANCE_CONTRACT_READINESS.md) 只冻结 new helper/new observation binding，不派发技术 writer。F3B2 仍 blocked，不得 retry、派发/运行 F3B3、worker/workflow、T2/T3或形成新 disposition/report。 |
+| TF00 | `in_progress` | F2完成且T1/T4均为`pass`；F3A/F3B1已闭合。F3B2 一次 actual smoke timeout 后，唯一 diagnostic retry 在 `temporalio-1.31.0-cp310-abi3-darwin-arm64` 的 locked `download-transfer` 阶段失败；observation仍缺失且 cleanup 已复核。仅顺序 F3B1 successor -> F3B2 successor 未被排除；[F3B1 successor provenance/contract readiness](plans/TF00_F3B1_SUCCESSOR_PROVENANCE_CONTRACT_READINESS.md) 已接受，要求 new helper/new observation 同一 digest-bound binding。F3B2 仍 blocked，等待新的 F3B1 successor technical-design/dispatch；不得 retry、派发/运行 F3B3、worker/workflow、T2/T3或形成新 disposition/report。 |
 | RC00 | `accepted` | R0 只读 readiness、R1、R2、R3 与 R4 均已完成；R4 candidate `b917d1a` 相对 baseline `71e5d73` 通过独立 review=`0/0/0`，65-path retained tree 的 no-Git self-contained 验证已闭合；R4 未修改 r24、TF00、BP05 semantic 或 trusted tuple。 |
 | BP05 | `planned` | BP04 accepted dependency 已满足；继续等待 TF00 accepted report；随后先完成 runtime-composition completeness disposition，当前无 writer。 |
 
@@ -109,7 +110,8 @@ correction successor `2a513be` 已通过独立 `0/0/0` review 并接受；R4 can
   `files.pythonhosted.org` 的 `download-transfer`。这不确定系统原因；retry 已用尽，F3B2 保持 blocked。已接受的
   transfer attribution capability assessment 确认当前 runner/immutable helper 边界无法可靠细分该失败；已接受的
   F3B1/F3B2 observability successor readiness 确认仅顺序 successor 未被排除，但 runtime observation provenance
-  未闭合；当前 F3B1 successor provenance/contract readiness 只冻结 new helper/new observation binding，仍未授权技术或外部副作用。
+  未闭合；已接受的 F3B1 successor provenance/contract readiness 冻结 new helper/new observation binding，下一项是
+  F3B1 successor technical-design/dispatch，仍未授权技术或外部副作用。
 
 ## 当前 accepted upstream input
 

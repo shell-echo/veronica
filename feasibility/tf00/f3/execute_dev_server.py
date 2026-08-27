@@ -17,12 +17,15 @@ import os
 import resource
 import selectors
 import signal
+import shutil
 import socket
+import ssl
 import stat
 import subprocess
 import sys
 import tempfile
 import time
+import types
 from pathlib import Path
 from typing import Callable, Mapping, Sequence
 
@@ -33,6 +36,7 @@ ACCEPTANCE_AUTHORITY = "veronica-repository-owner"
 ACCEPTANCE_RECORD_ID = "acc91327-c65a-45dd-a99b-c8e9f7ce74d0"
 ACCEPTANCE_RECORD_DIGEST = "sha256:c54b6270919c9a066090a1d55e402890234fb3a6a6c08fe2b34a6b40f9f95332"
 F3A_ARTIFACT_LOCK_DIGEST = "sha256:8734b4e48faff57e414becc98ea6e5ab52eef0d134383c5fea935eb3f2bb8e3c"
+F3B1_ACQUISITION_HELPER_SHA256 = "201b10c4d9b8fd0c48bb9587496bb33929505bf34ad20137fa1ce5b6a24087d4"
 CLI_VERSION = "1.8.2"
 EMBEDDED_SERVER_VERSION = "1.31.2"
 PYTHON_VERSION = "3.14.7"
@@ -46,10 +50,14 @@ EXPECTED_VERSIONS = {
 OBSERVATION_KIND = "tf00-f3b2-dev-server-smoke-v1"
 OBSERVATION_SCHEMA_VERSION = 1
 WHOLE_DEADLINE_SECONDS = 300
+OUTER_LIFECYCLE_DEADLINE_SECONDS = 1560
+ACQUISITION_DEADLINE_SECONDS = 1200
+NORMAL_CLEANUP_RESERVE_SECONDS = 60
+EMERGENCY_LIFECYCLE_CLEANUP_SECONDS = 30
 READINESS_TIMEOUT_SECONDS = 30
 STOP_GRACE_SECONDS = 5
 KILL_GRACE_SECONDS = 5
-EMERGENCY_CLEANUP_GRACE_SECONDS = 4 * KILL_GRACE_SECONDS
+EMERGENCY_CLEANUP_GRACE_SECONDS = 0
 MAX_OUTPUT_BYTES = 128 * 1024
 MAX_OPEN_FILES = 256
 MAX_CPU_SECONDS = 300
@@ -58,6 +66,12 @@ MAX_SCRATCH_BYTES = 2 * 1024**3
 MAX_GROUP_MEMBERS = 8
 MAX_GROUP_RSS_BYTES = 4 * 1024**3
 OBSERVATION_FILENAME = "DEV_SERVER_OBSERVATION.json"
+TECHNICAL_CANDIDATE_FILES = (
+    "DEV_SERVER_EXECUTION_LOCK.md",
+    "execute_dev_server.py",
+    "verify_dev_server_unit.py",
+    "tests/test_execute_dev_server.py",
+)
 ALLOWED_LOOPBACK_HOSTS = frozenset(("127.0.0.1", "::1"))
 REQUIRED_START_DEV_FLAGS = (
     "--db-filename",
@@ -90,6 +104,17 @@ class Deadline:
             _fail("deadline must be positive")
         self._clock = clock
         self.end = clock() + seconds
+
+    @classmethod
+    def from_end(
+        cls, end: float, clock: Callable[[], float] = time.monotonic
+    ) -> "Deadline":
+        if end <= clock():
+            _fail("deadline must end in the future")
+        instance = cls.__new__(cls)
+        instance._clock = clock
+        instance.end = end
+        return instance
 
     def remaining(self) -> float:
         value = self.end - self._clock()
@@ -143,12 +168,93 @@ def checked_regular(path: Path, *, executable: bool = False) -> Path:
     return path
 
 
+def checked_local_bytes(path: Path) -> bytes:
+    flags = os.O_RDONLY
+    if hasattr(os, "O_NOFOLLOW"):
+        flags |= os.O_NOFOLLOW
+    try:
+        descriptor = os.open(path, flags)
+    except OSError as error:
+        raise SmokeError("cannot open local candidate input") from error
+    try:
+        before = os.fstat(descriptor)
+        if not stat.S_ISREG(before.st_mode) or before.st_nlink != 1:
+            _fail("local candidate input is not a regular single-link file")
+        chunks: list[bytes] = []
+        while True:
+            chunk = os.read(descriptor, 1024 * 1024)
+            if not chunk:
+                break
+            chunks.append(chunk)
+        after = os.fstat(descriptor)
+        if (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns) != (
+            after.st_dev,
+            after.st_ino,
+            after.st_size,
+            after.st_mtime_ns,
+        ):
+            _fail("local candidate input changed while reading")
+    finally:
+        os.close(descriptor)
+    data = b"".join(chunks)
+    if not data or b"\x00" in data or b"\r" in data:
+        _fail("local candidate input bytes are invalid")
+    try:
+        data.decode("utf-8")
+    except UnicodeDecodeError as error:
+        raise SmokeError("local candidate input is not UTF-8") from error
+    return data
+
+
+def technical_candidate_signature(package: Path) -> str:
+    digest = hashlib.sha256()
+    for relative in TECHNICAL_CANDIDATE_FILES:
+        data = checked_local_bytes(package / relative)
+        digest.update(relative.encode("utf-8") + b"\x00")
+        digest.update(len(data).to_bytes(8, "big"))
+        digest.update(data)
+    return digest.hexdigest()
+
+
+def load_local_module(path: Path, name: str, *, expected_sha256: str | None = None):
+    data = checked_local_bytes(path)
+    if expected_sha256 is not None and hashlib.sha256(data).hexdigest() != expected_sha256:
+        _fail("local helper module Digest mismatch")
+    module = types.ModuleType(name)
+    module.__file__ = os.fspath(path)
+    module.__package__ = ""
+    previous = sys.dont_write_bytecode
+    sys.dont_write_bytecode = True
+    sys.modules[name] = module
+    try:
+        exec(compile(data, os.fspath(path), "exec", dont_inherit=True), module.__dict__)
+    except (ImportError, OSError, SyntaxError) as error:
+        raise SmokeError("cannot load authenticated local helper") from error
+    finally:
+        sys.dont_write_bytecode = previous
+        sys.modules.pop(name, None)
+    return module
+
+
 def path_below(path: Path, root: Path) -> bool:
     try:
         path.resolve(strict=False).relative_to(root.resolve(strict=False))
     except ValueError:
         return False
     return True
+
+
+def validate_package_root(root: Path) -> Path:
+    package = root
+    for part in ("feasibility", "tf00", "f3"):
+        package /= part
+        try:
+            details = package.lstat()
+        except OSError as error:
+            raise SmokeError("cannot inspect candidate package path") from error
+        if stat.S_ISLNK(details.st_mode) or not stat.S_ISDIR(details.st_mode):
+            _fail("candidate package path components must be regular directories")
+    return package.resolve(strict=True)
 
 
 def validate_task_path(path: Path, root: Path, *, executable: bool = False) -> Path:
@@ -178,6 +284,34 @@ def validate_runtime_root(root: Path, scratch_parent: Path) -> Path:
         _fail("runtime root must be below the task-local scratch parent")
     if resolved == scratch_parent.resolve(strict=True):
         _fail("runtime root must be a dedicated task-local child")
+    return resolved
+
+
+def validate_sdk_root(root: Path, runtime_root: Path) -> Path:
+    try:
+        details = root.lstat()
+    except OSError as error:
+        raise SmokeError("cannot inspect task-local SDK root") from error
+    if stat.S_ISLNK(details.st_mode) or not stat.S_ISDIR(details.st_mode):
+        _fail("task-local SDK root must be a regular directory")
+    resolved = root.resolve(strict=True)
+    if resolved == runtime_root or not path_below(resolved, runtime_root):
+        _fail("task-local SDK root must be below the runtime root")
+    for current, directories, files in os.walk(resolved, followlinks=False):
+        current_path = Path(current)
+        for name in directories:
+            item = current_path / name
+            if item.is_symlink() or not item.is_dir():
+                _fail("task-local SDK root contains a symlink or non-directory")
+        for name in files:
+            item = current_path / name
+            item_details = item.lstat()
+            if (
+                stat.S_ISLNK(item_details.st_mode)
+                or not stat.S_ISREG(item_details.st_mode)
+                or item_details.st_nlink != 1
+            ):
+                _fail("task-local SDK root contains a non-regular file")
     return resolved
 
 
@@ -227,6 +361,34 @@ def scratch_bytes(scratch: Path) -> int:
     return total
 
 
+def check_scratch_usage(
+    root: Path | None,
+    counter: Callable[[Path], int],
+) -> None:
+    if root is not None:
+        counter(root)
+
+
+def aggregate_regular_bytes(root: Path) -> int:
+    total = 0
+    for current, directories, files in os.walk(root, followlinks=False):
+        current_path = Path(current)
+        directories[:] = [
+            name for name in directories if not (current_path / name).is_symlink()
+        ]
+        for name in files:
+            item = current_path / name
+            details = item.lstat()
+            if stat.S_ISLNK(details.st_mode):
+                continue
+            if not stat.S_ISREG(details.st_mode):
+                _fail("lifecycle root contains a non-regular file")
+            total += details.st_size
+            if total > MAX_SCRATCH_BYTES:
+                _fail("aggregate lifecycle scratch byte cap exceeded")
+    return total
+
+
 def validate_scratch_residue(scratch: Path) -> None:
     for item in scratch.rglob("*"):
         if item.is_socket():
@@ -273,7 +435,7 @@ def validate_scratch_parent(parent: Path) -> Path:
     return resolved
 
 
-def minimal_environment(scratch: Path, cli: Path) -> dict[str, str]:
+def minimal_environment(scratch: Path, cli: Path, sdk_root: Path) -> dict[str, str]:
     home = scratch / "home"
     config = scratch / "config"
     cache = scratch / "cache"
@@ -292,6 +454,7 @@ def minimal_environment(scratch: Path, cli: Path) -> dict[str, str]:
         "LC_ALL": "C",
         "PYTHONDONTWRITEBYTECODE": "1",
         "PYTHONNOUSERSITE": "1",
+        "PYTHONPATH": os.fspath(sdk_root),
     }
 
 
@@ -309,6 +472,7 @@ def normalized_listener_snapshot(
     *,
     monitor_pgid: int | None = None,
     scratch_root: Path | None = None,
+    scratch_counter: Callable[[Path], int] = scratch_bytes,
 ) -> str:
     command = ["/usr/sbin/lsof", "-nP", "-iTCP", "-sTCP:LISTEN", "-Fpn"]
     if not Path(command[0]).is_file():
@@ -322,6 +486,7 @@ def normalized_listener_snapshot(
             timeout_seconds=15,
             monitor_pgid=monitor_pgid,
             scratch_root=scratch_root,
+            scratch_counter=scratch_counter,
         )
     except SmokeError as error:
         raise SmokeError("listener snapshot failed") from error
@@ -375,6 +540,7 @@ def probe_version(
     deadline: Deadline,
     *,
     scratch_root: Path | None = None,
+    scratch_counter: Callable[[Path], int] = scratch_bytes,
 ) -> dict[str, str]:
     try:
         completed = run_bounded_child(
@@ -384,6 +550,7 @@ def probe_version(
             deadline=deadline,
             timeout_seconds=READINESS_TIMEOUT_SECONDS,
             scratch_root=scratch_root,
+            scratch_counter=scratch_counter,
         )
     except SmokeError as error:
         raise SmokeError("CLI version probe failed") from error
@@ -401,10 +568,12 @@ def probe_version(
 
 def probe_python_runtime(
     python: Path,
+    sdk_root: Path,
     environment: Mapping[str, str],
     deadline: Deadline,
     *,
     scratch_root: Path | None = None,
+    scratch_counter: Callable[[Path], int] = scratch_bytes,
 ) -> dict[str, str]:
     commands = (
         ([os.fspath(python), "--version"], "version"),
@@ -417,6 +586,8 @@ def probe_python_runtime(
             "sdk",
         ),
     )
+    if environment.get("PYTHONPATH") != os.fspath(sdk_root):
+        _fail("task-local SDK root is not the only Python path")
     values: dict[str, str] = {}
     for command, kind in commands:
         try:
@@ -427,6 +598,7 @@ def probe_python_runtime(
                 deadline=deadline,
                 timeout_seconds=READINESS_TIMEOUT_SECONDS,
                 scratch_root=scratch_root,
+                scratch_counter=scratch_counter,
             )
         except SmokeError as error:
             raise SmokeError("task-local Python version probe failed") from error
@@ -453,6 +625,7 @@ def verify_start_dev_capabilities(
     deadline: Deadline,
     *,
     scratch_root: Path | None = None,
+    scratch_counter: Callable[[Path], int] = scratch_bytes,
 ) -> None:
     try:
         completed = run_bounded_child(
@@ -462,6 +635,7 @@ def verify_start_dev_capabilities(
             deadline=deadline,
             timeout_seconds=READINESS_TIMEOUT_SECONDS,
             scratch_root=scratch_root,
+            scratch_counter=scratch_counter,
         )
     except SmokeError as error:
         raise SmokeError("start-dev capability probe failed") from error
@@ -484,6 +658,7 @@ def wait_ready(
     *,
     monitor_pgid: int | None = None,
     scratch_root: Path | None = None,
+    scratch_counter: Callable[[Path], int] = scratch_bytes,
 ) -> None:
     validate_loopback_host(host)
     validate_port(port)
@@ -494,7 +669,7 @@ def wait_ready(
         if monitor_pgid is not None:
             assert_group_limits(monitor_pgid)
         if scratch_root is not None and time.monotonic() >= next_scratch_check:
-            scratch_bytes(scratch_root)
+            check_scratch_usage(scratch_root, scratch_counter)
             next_scratch_check = time.monotonic() + 0.25
         try:
             family = socket.AF_INET6 if ":" in host else socket.AF_INET
@@ -579,10 +754,17 @@ def terminate_process_group(
     deadline: Deadline,
     *,
     scratch_root: Path | None = None,
+    scratch_counter: Callable[[Path], int] = scratch_bytes,
 ) -> tuple[bytes, bytes]:
     # Cleanup must finish even when the caller is unwinding from an interrupt or timeout.
     with ignored_interrupt_signals():
-        return _terminate_process_group(process, pgid, deadline, scratch_root=scratch_root)
+        return _terminate_process_group(
+            process,
+            pgid,
+            deadline,
+            scratch_root=scratch_root,
+            scratch_counter=scratch_counter,
+        )
 
 
 def _terminate_process_group(
@@ -591,12 +773,12 @@ def _terminate_process_group(
     deadline: Deadline,
     *,
     scratch_root: Path | None = None,
+    scratch_counter: Callable[[Path], int] = scratch_bytes,
 ) -> tuple[bytes, bytes]:
     scratch_violation = False
 
     def cleanup_seconds(maximum: float) -> float:
-        # Normal teardown stays inside the absolute deadline. A single shared emergency window
-        # covers group stop/kill, leader reap, and pipe drain if the deadline expires mid-cleanup.
+        # The caller supplies either the service deadline or the one outer emergency deadline.
         remaining = deadline.end + EMERGENCY_CLEANUP_GRACE_SECONDS - time.monotonic()
         return min(maximum, remaining) if remaining > 0 else 0.0
 
@@ -613,7 +795,7 @@ def _terminate_process_group(
             process.poll()
             if scratch_root is not None:
                 try:
-                    scratch_bytes(scratch_root)
+                    check_scratch_usage(scratch_root, scratch_counter)
                 except (SmokeError, OSError):
                     scratch_violation = True
                     return False
@@ -662,6 +844,7 @@ def run_bounded_child(
     timeout_seconds: float,
     monitor_pgid: int | None = None,
     scratch_root: Path | None = None,
+    scratch_counter: Callable[[Path], int] = scratch_bytes,
 ) -> subprocess.CompletedProcess:
     """Drain bounded stdout/stderr while retaining group cleanup on timeout."""
     deadline.remaining()
@@ -688,7 +871,13 @@ def run_bounded_child(
                     except ProcessLookupError:
                         process.wait()
                 if pgid is not None:
-                    terminate_process_group(process, pgid, deadline, scratch_root=scratch_root)
+                    terminate_process_group(
+                        process,
+                        pgid,
+                        deadline,
+                        scratch_root=scratch_root,
+                        scratch_counter=scratch_counter,
+                    )
             except BaseException as cleanup_error:
                 raise SmokeError("bounded child startup cleanup failed") from cleanup_error
         if isinstance(error, (OSError, subprocess.SubprocessError)):
@@ -707,7 +896,13 @@ def run_bounded_child(
         while selector.get_map() or process.poll() is None:
             remaining = child_end - time.monotonic()
             if remaining <= 0:
-                terminate_process_group(process, pgid, deadline, scratch_root=scratch_root)
+                terminate_process_group(
+                    process,
+                    pgid,
+                    deadline,
+                    scratch_root=scratch_root,
+                    scratch_counter=scratch_counter,
+                )
                 terminated = True
                 raise SmokeError("bounded child deadline expired")
             if process.poll() is None:
@@ -715,7 +910,7 @@ def run_bounded_child(
             if monitor_pgid is not None:
                 assert_group_limits(monitor_pgid)
             if scratch_root is not None and time.monotonic() >= next_scratch_check:
-                scratch_bytes(scratch_root)
+                check_scratch_usage(scratch_root, scratch_counter)
                 next_scratch_check = time.monotonic() + 0.25
             for key, _ in selector.select(timeout=min(0.25, remaining)):
                 chunk = os.read(key.fileobj.fileno(), 65536)
@@ -725,12 +920,24 @@ def run_bounded_child(
                 buffer = streams[key.fileobj]
                 buffer.extend(chunk)
                 if len(buffer) > MAX_OUTPUT_BYTES:
-                    terminate_process_group(process, pgid, deadline, scratch_root=scratch_root)
+                    terminate_process_group(
+                        process,
+                        pgid,
+                        deadline,
+                        scratch_root=scratch_root,
+                        scratch_counter=scratch_counter,
+                    )
                     terminated = True
                     raise SmokeError("child output exceeds bounded limit")
         process.wait(timeout=KILL_GRACE_SECONDS)
         if not process_group_empty(pgid):
-            terminate_process_group(process, pgid, deadline, scratch_root=scratch_root)
+            terminate_process_group(
+                process,
+                pgid,
+                deadline,
+                scratch_root=scratch_root,
+                scratch_counter=scratch_counter,
+            )
             terminated = True
             _fail("bounded child left a descendant")
         return subprocess.CompletedProcess(
@@ -742,7 +949,13 @@ def run_bounded_child(
     except BaseException as error:
         if not terminated:
             try:
-                terminate_process_group(process, pgid, deadline, scratch_root=scratch_root)
+                terminate_process_group(
+                    process,
+                    pgid,
+                    deadline,
+                    scratch_root=scratch_root,
+                    scratch_counter=scratch_counter,
+                )
             except BaseException as cleanup_error:
                 raise SmokeError("bounded child termination failed") from cleanup_error
         if isinstance(error, (OSError, subprocess.TimeoutExpired)):
@@ -862,6 +1075,7 @@ def make_observation(
     before: str,
     after: str,
     scratch_removed: bool,
+    runtime_root_removed: bool,
 ) -> dict:
     validate_loopback_host(host)
     validate_port(port)
@@ -869,6 +1083,8 @@ def make_observation(
         _fail("listener snapshots differ")
     if not scratch_removed:
         _fail("scratch root was not removed")
+    if not runtime_root_removed:
+        _fail("runtime root was not removed")
     if dict(versions) != EXPECTED_VERSIONS:
         _fail("locked runtime version set is incomplete or drifted")
     return {
@@ -887,13 +1103,21 @@ def make_observation(
         "cleanup": {
             "listener_snapshot_unchanged": True,
             "owned_process_group_empty": True,
+            "runtime_root_removed": True,
             "scratch_removed": True,
             "socket_absent": True,
             "sqlite_removed": True,
             "temporary_root_removed": True,
         },
         "controls": {"headless": True, "http": False, "metrics": False, "news": False, "ui": False},
-        "deadline": {"seconds": WHOLE_DEADLINE_SECONDS, "single_monotonic_absolute": True},
+        "deadline": {
+            "acquisition_seconds": ACQUISITION_DEADLINE_SECONDS,
+            "emergency_cleanup_seconds": EMERGENCY_LIFECYCLE_CLEANUP_SECONDS,
+            "normal_cleanup_reserve_seconds": NORMAL_CLEANUP_RESERVE_SECONDS,
+            "outer_lifecycle_seconds": OUTER_LIFECYCLE_DEADLINE_SECONDS,
+            "service_seconds": WHOLE_DEADLINE_SECONDS,
+            "single_monotonic_outer": True,
+        },
         "loopback": {"host": host, "port": port, "readiness": "pass"},
         "observation_kind": OBSERVATION_KIND,
         "process_group": {"owned": True, "reaped": True, "signal_escalation": ["SIGTERM", "SIGKILL"]},
@@ -905,9 +1129,13 @@ def make_observation(
 def _run_smoke(
     cli: Path,
     python_runtime: Path,
+    sdk_root: Path,
     runtime_root: Path,
     scratch_parent: Path,
     package: Path,
+    deadline: Deadline,
+    aggregate_root: Path,
+    lifecycle_state: dict[str, object | None],
     *,
     host: str = "127.0.0.1",
     project_control_review: str = "",
@@ -919,6 +1147,7 @@ def _run_smoke(
     runtime_root = validate_runtime_root(runtime_root, scratch_parent)
     runtime_cli = validate_task_path(cli, runtime_root, executable=True)
     runtime_python = validate_task_path(python_runtime, runtime_root, executable=True)
+    runtime_sdk = validate_sdk_root(sdk_root, runtime_root)
     try:
         package_details = package.lstat()
     except OSError as error:
@@ -933,55 +1162,95 @@ def _run_smoke(
     before_listeners = ""
     after_listeners = ""
     result: dict | None = None
-    deadline = Deadline(WHOLE_DEADLINE_SECONDS)
-    temporary = tempfile.TemporaryDirectory(prefix="veronica-f3b2-", dir=scratch_parent)
-    scratch = Path(temporary.name)
+    scratch = Path(tempfile.mkdtemp(prefix="veronica-f3b2-smoke-", dir=scratch_parent))
+    scratch.chmod(0o700)
+    lifecycle_state["scratch"] = scratch
     try:
         before_scratch = scratch
-        environment = minimal_environment(scratch, runtime_cli)
-        versions = probe_version(runtime_cli, environment, deadline, scratch_root=scratch)
-        versions.update(
-            probe_python_runtime(runtime_python, environment, deadline, scratch_root=scratch)
+        environment = minimal_environment(scratch, runtime_cli, runtime_sdk)
+        aggregate_regular_bytes(aggregate_root)
+        versions = probe_version(
+            runtime_cli,
+            environment,
+            deadline,
+            scratch_root=aggregate_root,
+            scratch_counter=aggregate_regular_bytes,
         )
-        verify_start_dev_capabilities(runtime_cli, environment, deadline, scratch_root=scratch)
+        versions.update(
+            probe_python_runtime(
+                runtime_python,
+                runtime_sdk,
+                environment,
+                deadline,
+                scratch_root=aggregate_root,
+                scratch_counter=aggregate_regular_bytes,
+            )
+        )
+        verify_start_dev_capabilities(
+            runtime_cli,
+            environment,
+            deadline,
+            scratch_root=aggregate_root,
+            scratch_counter=aggregate_regular_bytes,
+        )
         port = allocate_loopback_port(host)
         database = validate_database_path(scratch / "state" / "temporal.sqlite", scratch)
+        lifecycle_state["database"] = database
         database.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-        before_listeners = normalized_listener_snapshot(deadline, scratch_root=scratch)
+        before_listeners = normalized_listener_snapshot(
+            deadline,
+            scratch_root=aggregate_root,
+            scratch_counter=aggregate_regular_bytes,
+        )
         command = build_server_command(runtime_cli, host, port, database)
-        process: subprocess.Popen | None = None
-        pgid: int | None = None
-        try:
-            process = subprocess.Popen(
-                command,
-                stdin=subprocess.DEVNULL,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                cwd=scratch,
-                env=environment,
-                start_new_session=True,
-                preexec_fn=apply_child_limits,
-            )
-            pgid = os.getpgid(process.pid)
-            wait_ready(process, host, port, deadline, monitor_pgid=pgid, scratch_root=scratch)
-            assert_group_limits(pgid)
-            running_listeners = normalized_listener_snapshot(
-                deadline, monitor_pgid=pgid, scratch_root=scratch
-            )
-            verify_running_listener_delta(before_listeners, running_listeners, host, port)
-        finally:
-            if process is not None:
-                if pgid is None:
-                    try:
-                        pgid = os.getpgid(process.pid)
-                    except ProcessLookupError:
-                        process.wait()
-                if pgid is not None:
-                    terminate_process_group(process, pgid, deadline, scratch_root=scratch)
-        scratch_bytes(scratch)
+        process = subprocess.Popen(
+            command,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            cwd=scratch,
+            env=environment,
+            start_new_session=True,
+            preexec_fn=apply_child_limits,
+        )
+        lifecycle_state["process"] = process
+        pgid = os.getpgid(process.pid)
+        lifecycle_state["pgid"] = pgid
+        wait_ready(
+            process,
+            host,
+            port,
+            deadline,
+            monitor_pgid=pgid,
+            scratch_root=aggregate_root,
+            scratch_counter=aggregate_regular_bytes,
+        )
+        assert_group_limits(pgid)
+        running_listeners = normalized_listener_snapshot(
+            deadline,
+            monitor_pgid=pgid,
+            scratch_root=aggregate_root,
+            scratch_counter=aggregate_regular_bytes,
+        )
+        verify_running_listener_delta(before_listeners, running_listeners, host, port)
+        terminate_process_group(
+            process,
+            pgid,
+            deadline,
+            scratch_root=aggregate_root,
+            scratch_counter=aggregate_regular_bytes,
+        )
+        lifecycle_state["process"] = None
+        lifecycle_state["pgid"] = None
+        aggregate_regular_bytes(aggregate_root)
         cleanup_sqlite_files(database)
+        lifecycle_state["database"] = None
         validate_scratch_residue(scratch)
-        after_listeners = normalized_listener_snapshot(deadline, scratch_root=scratch)
+        after_listeners = normalized_listener_snapshot(
+            deadline,
+            scratch_root=aggregate_root,
+            scratch_counter=aggregate_regular_bytes,
+        )
         result = {
             "host": host,
             "port": port,
@@ -994,76 +1263,374 @@ def _run_smoke(
             "before_listeners": before_listeners,
             "after_listeners": after_listeners,
         }
-    finally:
-        with ignored_interrupt_signals():
-            temporary.cleanup()
+    except BaseException:
+        raise
+    remove_lifecycle_root(scratch)
+    lifecycle_state["scratch"] = None
     if before_scratch is None or before_scratch.exists():
         _fail("temporary scratch root remains")
     if result is None:
         _fail("smoke produced no result")
-    result = make_observation(
-        result["host"],
-        result["port"],
-        result["versions"],
-        result["before_listeners"],
-        result["after_listeners"],
-        scratch_removed=True,
-    )
-    for forbidden in FORBIDDEN_RESULT_WORDS:
-        if forbidden in json.dumps(result, sort_keys=True):
-            _fail("observation contains forbidden private result identity")
-    # Once all evidence is proven, make publication and the successful return an uninterruptible
-    # completion window; an interrupt cannot leave a published observation marked as unknown.
-    with ignored_interrupt_signals():
-        exclusive_atomic_json(package / OBSERVATION_FILENAME, result)
     return result
 
 
-def run_smoke(
-    cli: Path,
-    python_runtime: Path,
-    runtime_root: Path,
+def verify_helper_constants(acquisition) -> None:
+    expected = {
+        "ARTIFACT_LOCK_SHA256": F3A_ARTIFACT_LOCK_DIGEST.removeprefix("sha256:"),
+        "TOTAL_DOWNLOAD_BYTES": 80_194_803,
+        "WHOLE_DEADLINE": ACQUISITION_DEADLINE_SECONDS,
+        "SCRATCH_LIMIT": MAX_SCRATCH_BYTES,
+        "RSS_LIMIT": MAX_GROUP_RSS_BYTES,
+    }
+    for name, value in expected.items():
+        if getattr(acquisition, name, None) != value:
+            _fail(f"immutable acquisition helper drift: {name}")
+    if getattr(acquisition, "EXPECTED_VERSIONS", None) != {
+        "cli": CLI_VERSION,
+        "embedded_server": EMBEDDED_SERVER_VERSION,
+        "python": PYTHON_VERSION,
+        "temporalio": TEMPORAL_SDK_VERSION,
+    }:
+        _fail("immutable acquisition version set drift")
+
+
+def acquire_runtime_bundle(
+    root: Path,
+    lifecycle_root: Path,
+    acquisition,
+    acquisition_end: float,
+) -> dict[str, Path]:
+    document = acquisition.load_artifact_lock(root)
+    bundle = lifecycle_root / "runtime-bundle"
+    bundle.mkdir(mode=0o700)
+    downloads = bundle / "downloads"
+    downloads.mkdir(mode=0o700)
+    context = ssl.create_default_context()
+    acquisition.reject_tls_key_logging(context)
+    downloaded: dict[str, Path] = {}
+    observed = []
+    for item in document["artifacts"]:
+        if time.monotonic() >= acquisition_end:
+            _fail("runtime acquisition deadline exceeded")
+        destination = downloads / item["filename"]
+        observed.append(
+            acquisition.download_artifact(
+                item,
+                destination,
+                context,
+                acquisition_end,
+                aggregate_regular_bytes(lifecycle_root),
+            )
+        )
+        downloaded[item["id"]] = destination
+        aggregate_regular_bytes(lifecycle_root)
+    if sum(item.size for item in observed) != acquisition.TOTAL_DOWNLOAD_BYTES:
+        _fail("runtime acquisition byte total mismatch")
+
+    cli_id = "temporal-cli-1.8.2-darwin-arm64"
+    python_id = "cpython-3.14.7-20260814-darwin-arm64"
+    cli_root = bundle / "cli"
+    python_root = bundle / "runtime"
+    cli_observation = acquisition.extract_archive(
+        downloaded[cli_id],
+        cli_root,
+        cli_id,
+        min(time.monotonic() + acquisition.ARCHIVE_DEADLINE, acquisition_end),
+        aggregate_regular_bytes(lifecycle_root),
+    )
+    python_observation = acquisition.extract_archive(
+        downloaded[python_id],
+        python_root,
+        python_id,
+        min(time.monotonic() + acquisition.ARCHIVE_DEADLINE, acquisition_end),
+        aggregate_regular_bytes(lifecycle_root),
+    )
+    if (
+        cli_observation.expanded_bytes + python_observation.expanded_bytes
+        > acquisition.COMBINED_EXPANDED_LIMIT
+    ):
+        _fail("combined runtime archive cap exceeded")
+    aggregate_regular_bytes(lifecycle_root)
+
+    budget = acquisition.ChildBudget(acquisition.PRE_ACQUISITION_CHILD_INVOCATIONS)
+    environment = acquisition.minimal_child_environment(bundle)
+    listeners_before = acquisition.listener_snapshot(
+        bundle, environment, budget, acquisition_end
+    )
+    versions, _commands = acquisition.inspect_runtime(
+        bundle,
+        cli_root,
+        python_root,
+        document["artifacts"][2:],
+        downloaded,
+        budget,
+        acquisition_end,
+    )
+    listeners_after = acquisition.listener_snapshot(
+        bundle, environment, budget, acquisition_end
+    )
+    if listeners_before.stdout != listeners_after.stdout:
+        _fail("runtime acquisition listener snapshot changed")
+    if budget.invocations != acquisition.ACQUISITION_CHILD_INVOCATIONS:
+        _fail("runtime acquisition child invocation count mismatch")
+    if {
+        "cli": versions.get("cli"),
+        "embedded_server": versions.get("embedded_server"),
+        "python": versions.get("python"),
+        "temporalio": versions.get("temporalio"),
+    } != {
+        "cli": CLI_VERSION,
+        "embedded_server": EMBEDDED_SERVER_VERSION,
+        "python": PYTHON_VERSION,
+        "temporalio": TEMPORAL_SDK_VERSION,
+    }:
+        _fail("acquired runtime versions drifted")
+
+    cli = acquisition.find_exact_name(cli_root, "temporal")
+    python = (python_root / "python/bin/python3").resolve(strict=True)
+    sdk_root = validate_sdk_root(bundle / "site-packages", bundle.resolve(strict=True))
+    validate_task_path(cli, bundle, executable=True)
+    validate_task_path(python, bundle, executable=True)
+    aggregate_regular_bytes(lifecycle_root)
+    return {
+        "cli": cli,
+        "python": python,
+        "sdk_root": sdk_root,
+        "runtime_root": bundle.resolve(strict=True),
+    }
+
+
+def remove_lifecycle_root(path: Path) -> None:
+    if path.is_symlink():
+        _fail("lifecycle root became a symlink")
+    if path.exists():
+        shutil.rmtree(path)
+    if path.exists() or path.is_symlink():
+        _fail("lifecycle root cleanup failed")
+
+
+def rollback_observation(path: Path) -> None:
+    if path.is_symlink():
+        _fail("observation rollback encountered a symlink")
+    if path.exists():
+        path.unlink()
+        parent = os.open(path.parent, os.O_RDONLY)
+        try:
+            os.fsync(parent)
+        finally:
+            os.close(parent)
+    if path.exists() or path.is_symlink():
+        _fail("observation rollback failed")
+
+
+def emergency_lifecycle_cleanup(
+    observation: Path,
+    lifecycle_root: Path | None,
+    lifecycle_state: Mapping[str, object | None],
+    acquisition,
+) -> None:
+    failures: list[BaseException] = []
+    emergency_end = time.monotonic() + EMERGENCY_LIFECYCLE_CLEANUP_SECONDS
+
+    def attempt(action: Callable[[], None]) -> None:
+        try:
+            action()
+        except BaseException as error:
+            failures.append(error)
+        if time.monotonic() >= emergency_end:
+            raise SmokeError("emergency F3B2 lifecycle cleanup deadline exceeded")
+
+    with ignored_interrupt_signals(), acquisition.absolute_deadline(
+        emergency_end,
+        "emergency F3B2 lifecycle cleanup deadline exceeded",
+    ):
+        if observation.exists() or observation.is_symlink():
+            attempt(lambda: rollback_observation(observation))
+        process = lifecycle_state.get("process")
+        if process is not None:
+            pgid = lifecycle_state.get("pgid")
+            process_group = pgid if isinstance(pgid, int) else process.pid
+            attempt(
+                lambda: terminate_process_group(
+                    process,
+                    process_group,
+                    Deadline.from_end(emergency_end),
+                    scratch_root=lifecycle_root,
+                    scratch_counter=aggregate_regular_bytes,
+                )
+            )
+        if lifecycle_root is not None:
+            attempt(lambda: remove_lifecycle_root(lifecycle_root))
+    if failures:
+        raise SmokeError("emergency lifecycle cleanup failed") from failures[0]
+
+
+def run_acquired_smoke(
+    root: Path,
     scratch_parent: Path,
-    package: Path,
     *,
     host: str = "127.0.0.1",
     project_control_review: str = "",
     technical_candidate_review: str = "",
 ) -> dict:
-    previous_signals = install_signal_handlers()
+    require_pre_smoke_gates(project_control_review, technical_candidate_review)
+    outer_started = time.monotonic()
+    outer_end = outer_started + OUTER_LIFECYCLE_DEADLINE_SECONDS
+    acquisition_end = outer_started + ACQUISITION_DEADLINE_SECONDS
+    root = Path(os.path.abspath(os.fspath(root)))
     try:
-        return _run_smoke(
-            cli,
-            python_runtime,
-            runtime_root,
-            scratch_parent,
-            package,
-            host=host,
-            project_control_review=project_control_review,
-            technical_candidate_review=technical_candidate_review,
+        root_details = root.lstat()
+    except OSError as error:
+        raise SmokeError("cannot inspect repository root") from error
+    if stat.S_ISLNK(root_details.st_mode) or not stat.S_ISDIR(root_details.st_mode):
+        _fail("repository root must be a regular directory")
+    root = root.resolve(strict=True)
+    package = validate_package_root(root)
+    candidate_signature = technical_candidate_signature(package)
+    scratch_parent = validate_scratch_parent(scratch_parent)
+    observation = package / OBSERVATION_FILENAME
+    if observation.exists() or observation.is_symlink():
+        _fail("observation must be absent before acquired smoke")
+    previous_signals = install_signal_handlers()
+    lifecycle_root: Path | None = None
+    succeeded = False
+    acquisition = None
+    lifecycle_state: dict[str, object | None] = {
+        "database": None,
+        "pgid": None,
+        "process": None,
+        "scratch": None,
+    }
+    document: dict | None = None
+    try:
+        acquisition = load_local_module(
+            package / "acquire_runtime.py",
+            "_tf00_f3b2_acquisition_helper",
+            expected_sha256=F3B1_ACQUISITION_HELPER_SHA256,
         )
+        verifier = load_local_module(
+            package / "verify_dev_server_unit.py", "_tf00_f3b2_final_verifier"
+        )
+        verify_helper_constants(acquisition)
+        acquisition.check_environment(os.environ)
+        before_global = acquisition.global_state_signature(root)
+        with acquisition.absolute_deadline(
+            outer_end, "outer F3B2 lifecycle deadline exceeded"
+        ):
+            before_listeners = normalized_listener_snapshot(
+                Deadline.from_end(acquisition_end)
+            )
+            lifecycle_root = Path(
+                tempfile.mkdtemp(prefix="veronica-f3b2-lifecycle-", dir=scratch_parent)
+            )
+            lifecycle_root.chmod(0o700)
+            try:
+                verifier.verify(
+                    root,
+                    run_tests=False,
+                    expect_observation=False,
+                    verify_projection=True,
+                    projection_parent=lifecycle_root,
+                )
+            except Exception as error:
+                raise SmokeError("pre-smoke candidate verification failed") from error
+            aggregate_regular_bytes(lifecycle_root)
+            runtime = acquire_runtime_bundle(
+                root, lifecycle_root, acquisition, acquisition_end
+            )
+            service_end = min(
+                time.monotonic() + WHOLE_DEADLINE_SECONDS,
+                outer_end - NORMAL_CLEANUP_RESERVE_SECONDS,
+            )
+            if service_end <= time.monotonic():
+                _fail("normal lifecycle cleanup reserve was exhausted")
+            evidence = _run_smoke(
+                runtime["cli"],
+                runtime["python"],
+                runtime["sdk_root"],
+                runtime["runtime_root"],
+                lifecycle_root,
+                package,
+                Deadline.from_end(service_end),
+                lifecycle_root,
+                lifecycle_state,
+                host=host,
+                project_control_review=project_control_review,
+                technical_candidate_review=technical_candidate_review,
+            )
+            aggregate_regular_bytes(lifecycle_root)
+            remove_lifecycle_root(lifecycle_root)
+            if technical_candidate_signature(package) != candidate_signature:
+                _fail("technical candidate bytes drifted during smoke")
+            after_listeners = normalized_listener_snapshot(
+                Deadline.from_end(outer_end)
+            )
+            if before_listeners != after_listeners:
+                _fail("outer lifecycle listener snapshot changed")
+            if acquisition.global_state_signature(root) != before_global:
+                _fail("global cache or package state changed")
+            document = make_observation(
+                evidence["host"],
+                evidence["port"],
+                evidence["versions"],
+                before_listeners,
+                after_listeners,
+                scratch_removed=True,
+                runtime_root_removed=True,
+            )
+            for forbidden in FORBIDDEN_RESULT_WORDS:
+                if forbidden in json.dumps(document, sort_keys=True):
+                    _fail("observation contains forbidden private result identity")
+            exclusive_atomic_json(observation, document)
+            try:
+                verifier.verify(
+                    root,
+                    run_tests=False,
+                    expect_observation=True,
+                    verify_projection=False,
+                )
+                if technical_candidate_signature(package) != candidate_signature:
+                    _fail("technical candidate bytes drifted during final verification")
+            except Exception as error:
+                rollback_observation(observation)
+                raise SmokeError("final observation verification failed") from error
+        if document is None:
+            _fail("smoke produced no publishable observation")
+        with ignored_interrupt_signals():
+            succeeded = True
+            return document
     finally:
-        restore_signal_handlers(previous_signals)
+        cleanup_error: BaseException | None = None
+        try:
+            if not succeeded and acquisition is not None:
+                emergency_lifecycle_cleanup(
+                    observation,
+                    lifecycle_root,
+                    lifecycle_state,
+                    acquisition,
+                )
+        except BaseException as error:
+            cleanup_error = error
+        finally:
+            restore_signal_handlers(previous_signals)
+        if cleanup_error is not None:
+            raise SmokeError("emergency lifecycle cleanup failed") from cleanup_error
 
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--temporal-cli", required=True, type=Path)
-    parser.add_argument("--python-runtime", required=True, type=Path)
-    parser.add_argument("--runtime-root", required=True, type=Path)
     parser.add_argument("--scratch-parent", required=True, type=Path)
     parser.add_argument("--project-control-review", required=True)
     parser.add_argument("--technical-candidate-review", required=True)
     parser.add_argument("--root", type=Path, default=Path.cwd())
+    parser.add_argument("--execute", action="store_true")
     arguments = parser.parse_args()
-    package = arguments.root / "feasibility/tf00/f3"
+    if not arguments.execute:
+        raise SystemExit("F3B2 acquired smoke requires explicit --execute")
     try:
-        run_smoke(
-            arguments.temporal_cli,
-            arguments.python_runtime,
-            arguments.runtime_root,
+        run_acquired_smoke(
+            arguments.root,
             arguments.scratch_parent,
-            package,
             project_control_review=arguments.project_control_review,
             technical_candidate_review=arguments.technical_candidate_review,
         )

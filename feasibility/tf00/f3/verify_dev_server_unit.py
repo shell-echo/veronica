@@ -31,6 +31,13 @@ F3B1_STATIC_FILES = (
     "verify_runtime_unit.py",
     "tests/test_acquire_runtime.py",
 )
+F3B1_DIGESTS = {
+    "RUNTIME_LOCK.md": "3d23f3682ddf1ee2d02f3a09489702ee4b7adb00a00f7d45d7b0f9b63baa3c63",
+    "acquire_runtime.py": "201b10c4d9b8fd0c48bb9587496bb33929505bf34ad20137fa1ce5b6a24087d4",
+    "verify_runtime_unit.py": "847d4f2d6a72189ecfeecbb355c37619489e1497a6bb2d1f9f3bccf80270e6f6",
+    "tests/test_acquire_runtime.py": "4baa76aab4b07d3678c9a48ccb344b0bb946008c69a9bef52218a7ae9fa70390",
+    "RUNTIME_OBSERVATION.json": "e1e613dc0bd2276bba999e99645fa147dcfcff4320650f5411ca236be56b4811",
+}
 RUNTIME_OBSERVATION = "RUNTIME_OBSERVATION.json"
 TECHNICAL_FILES = (
     "DEV_SERVER_EXECUTION_LOCK.md",
@@ -205,6 +212,9 @@ def exact_tree(root: Path, expect_observation: bool | None = None) -> dict[str, 
     if actual_files != expected or actual_directories != {"tests"}:
         fail("F3 technical tree has missing, extra, or replaced paths")
     contents = {relative: checked_relative(package, relative) for relative in sorted(expected)}
+    for relative, expected_digest in F3B1_DIGESTS.items():
+        if hashlib.sha256(contents[relative]).hexdigest() != expected_digest:
+            fail(f"F3B1 immutable input Digest mismatch: {relative}")
     return contents
 
 
@@ -229,16 +239,24 @@ def verify_lock(data: bytes) -> None:
         "SIGTERM",
         "SIGKILL",
         "process group",
-        "single monotonic absolute deadline",
+        "1560-second single monotonic absolute outer deadline",
+        "first 1200",
+        "60-second normal cleanup reserve",
+        "shared 30-second",
         "256 open files",
         "300 CPU seconds",
         "1 GiB file-size limit",
         "4 GiB process-group RSS limit",
         "2 GiB total scratch bytes",
+        "regular-file aggregate",
+        "exactly the seven locked artifacts",
+        "`PYTHONPATH`",
         "RunOutcome",
         "CandidateDisposition",
         "HypothesisDisposition",
         "exclusive atomic create",
+        "final no-side-effect verifier",
+        "explicit runtime-root cleanup facts",
         "F3A artifact lock Digest",
         "F3B1 runtime observation",
     )
@@ -255,6 +273,12 @@ def verify_runner_module(data: bytes, filename: Path) -> None:
         "PYTHON_VERSION": "3.14.7",
         "TEMPORAL_SDK_VERSION": "1.31.0",
         "WHOLE_DEADLINE_SECONDS": 300,
+        "OUTER_LIFECYCLE_DEADLINE_SECONDS": 1560,
+        "ACQUISITION_DEADLINE_SECONDS": 1200,
+        "NORMAL_CLEANUP_RESERVE_SECONDS": 60,
+        "EMERGENCY_LIFECYCLE_CLEANUP_SECONDS": 30,
+        "EMERGENCY_CLEANUP_GRACE_SECONDS": 0,
+        "F3B1_ACQUISITION_HELPER_SHA256": F3B1_DIGESTS["acquire_runtime.py"],
         "MAX_OPEN_FILES": 256,
         "MAX_CPU_SECONDS": 300,
         "MAX_FILE_SIZE_BYTES": 1024**3,
@@ -268,13 +292,38 @@ def verify_runner_module(data: bytes, filename: Path) -> None:
             fail(f"runner constant drift: {name}")
     if getattr(runner, "EXPECTED_VERSIONS", None) != EXPECTED_VERSIONS:
         fail("runner version map drift")
-    smoke_parameters = tuple(inspect.signature(runner.run_smoke).parameters)
-    if smoke_parameters[:4] != ("cli", "python_runtime", "runtime_root", "scratch_parent"):
-        fail("runner does not require task-local Python and scratch roots")
+    acquired_parameters = tuple(inspect.signature(runner.run_acquired_smoke).parameters)
+    if acquired_parameters[:2] != ("root", "scratch_parent"):
+        fail("runner does not own acquisition from the caller scratch parent")
+    smoke_parameters = tuple(inspect.signature(runner._run_smoke).parameters)
+    if smoke_parameters[:5] != (
+        "cli",
+        "python_runtime",
+        "sdk_root",
+        "runtime_root",
+        "scratch_parent",
+    ):
+        fail("low-level smoke does not require the task-local SDK and runtime roots")
     source = data.decode("utf-8")
     for marker in (
-        "probe_python_runtime(runtime_python",
-        "TemporaryDirectory(prefix=\"veronica-f3b2-\", dir=scratch_parent)",
+        "probe_python_runtime(",
+        "tempfile.mkdtemp(prefix=\"veronica-f3b2-lifecycle-\", dir=scratch_parent)",
+        "tempfile.mkdtemp(prefix=\"veronica-f3b2-smoke-\", dir=scratch_parent)",
+        "sdk_root = validate_sdk_root(bundle / \"site-packages\"",
+        "expected_sha256=F3B1_ACQUISITION_HELPER_SHA256",
+        "package = validate_package_root(root)",
+        "candidate_signature = technical_candidate_signature(package)",
+        "projection_parent=lifecycle_root",
+        "verify_projection=False",
+        "technical candidate bytes drifted during smoke",
+        "technical candidate bytes drifted during final verification",
+        "scratch_counter=aggregate_regular_bytes",
+        "aggregate_regular_bytes(lifecycle_root)",
+        "acquire_runtime_bundle(",
+        "remove_lifecycle_root(lifecycle_root)",
+        "runtime_root_removed=True",
+        "emergency_lifecycle_cleanup(",
+        "rollback_observation(observation)",
         "assert_group_limits(pgid)",
         "verify_running_listener_delta(before_listeners, running_listeners, host, port)",
         "cleanup_sqlite_files(database)",
@@ -283,6 +332,21 @@ def verify_runner_module(data: bytes, filename: Path) -> None:
     ):
         if marker not in source:
             fail(f"runner proof boundary missing: {marker}")
+    acquired_source = inspect.getsource(runner.run_acquired_smoke)
+    ordering = (
+        "require_pre_smoke_gates(",
+        "outer_started = time.monotonic()",
+        "tempfile.mkdtemp(prefix=\"veronica-f3b2-lifecycle-\"",
+        "projection_parent=lifecycle_root",
+        "acquire_runtime_bundle(",
+        "evidence = _run_smoke(",
+        "remove_lifecycle_root(lifecycle_root)",
+        "exclusive_atomic_json(observation, document)",
+        "expect_observation=True",
+    )
+    positions = [acquired_source.find(marker) for marker in ordering]
+    if any(position < 0 for position in positions) or positions != sorted(positions):
+        fail("gate, lifecycle, cleanup, publication or final-verifier ordering drift")
     if tuple(runner.ALLOWED_LOOPBACK_HOSTS) not in (("127.0.0.1", "::1"), ("::1", "127.0.0.1")):
         fail("loopback allowlist drift")
     for invalid in ("0.0.0.0", "localhost", "", "192.0.2.1"):
@@ -377,10 +441,26 @@ def verify_observation(data: bytes) -> None:
     deadline = document["deadline"]
     if (
         not isinstance(deadline, dict)
-        or set(deadline) != {"seconds", "single_monotonic_absolute"}
-        or type(deadline.get("seconds")) is not int
-        or type(deadline.get("single_monotonic_absolute")) is not bool
-        or deadline != {"seconds": 300, "single_monotonic_absolute": True}
+        or set(deadline)
+        != {
+            "acquisition_seconds",
+            "emergency_cleanup_seconds",
+            "normal_cleanup_reserve_seconds",
+            "outer_lifecycle_seconds",
+            "service_seconds",
+            "single_monotonic_outer",
+        }
+        or any(type(value) is not int for key, value in deadline.items() if key != "single_monotonic_outer")
+        or type(deadline.get("single_monotonic_outer")) is not bool
+        or deadline
+        != {
+            "acquisition_seconds": 1200,
+            "emergency_cleanup_seconds": 30,
+            "normal_cleanup_reserve_seconds": 60,
+            "outer_lifecycle_seconds": 1560,
+            "service_seconds": 300,
+            "single_monotonic_outer": True,
+        }
     ):
         fail("deadline proof mismatch")
     loopback = document["loopback"]
@@ -409,6 +489,7 @@ def verify_observation(data: bytes) -> None:
         != {
             "listener_snapshot_unchanged",
             "owned_process_group_empty",
+            "runtime_root_removed",
             "scratch_removed",
             "socket_absent",
             "sqlite_removed",
@@ -419,6 +500,7 @@ def verify_observation(data: bytes) -> None:
         != {
         "listener_snapshot_unchanged": True,
         "owned_process_group_empty": True,
+        "runtime_root_removed": True,
         "scratch_removed": True,
         "socket_absent": True,
         "sqlite_removed": True,
@@ -440,11 +522,26 @@ def verify_observation(data: bytes) -> None:
             fail("observation contains forbidden private or temporary data")
 
 
-def verify_upstream_projection(root: Path, contents: dict[str, bytes]) -> None:
+def verify_upstream_projection(
+    root: Path,
+    contents: dict[str, bytes],
+    temporary_parent: Path | None = None,
+) -> None:
+    if temporary_parent is not None:
+        try:
+            parent_details = temporary_parent.lstat()
+        except OSError as error:
+            raise VerificationError("cannot inspect projection parent") from error
+        if stat.S_ISLNK(parent_details.st_mode) or not stat.S_ISDIR(parent_details.st_mode):
+            fail("projection parent is not a regular directory")
+        temporary_parent = temporary_parent.resolve(strict=True)
     projection: Path | None = None
     previous = sys.dont_write_bytecode
     try:
-        with tempfile.TemporaryDirectory(prefix="veronica-f3b2-upstream-") as temporary_name:
+        with tempfile.TemporaryDirectory(
+            prefix="veronica-f3b2-upstream-",
+            dir=temporary_parent,
+        ) as temporary_name:
             projection = Path(temporary_name)
             for relative in F1_FILES:
                 exclusive_copy(projection / "feasibility/tf00" / relative, checked_relative(root / "feasibility/tf00", relative))
@@ -489,13 +586,23 @@ def run_unit_tests(root: Path, package: Path) -> None:
         fail("technical candidate tests failed:\n" + completed.stdout[-4000:])
 
 
-def verify(root: Path, *, run_tests: bool = True, expect_observation: bool | None = None) -> None:
+def verify(
+    root: Path,
+    *,
+    run_tests: bool = True,
+    expect_observation: bool | None = None,
+    verify_projection: bool = True,
+    projection_parent: Path | None = None,
+) -> None:
     root = checked_root(root)
     package = root / "feasibility/tf00/f3"
     contents = exact_tree(root, expect_observation=expect_observation)
     verify_lock(contents["DEV_SERVER_EXECUTION_LOCK.md"])
     verify_runner_module(contents["execute_dev_server.py"], package / "execute_dev_server.py")
-    verify_upstream_projection(root, contents)
+    if verify_projection:
+        verify_upstream_projection(root, contents, temporary_parent=projection_parent)
+    elif projection_parent is not None:
+        fail("projection parent supplied while upstream projection is disabled")
     if OBSERVATION_FILENAME in contents:
         verify_observation(contents[OBSERVATION_FILENAME])
     if run_tests:

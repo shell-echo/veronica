@@ -28,10 +28,22 @@ Neither gate is inferred from Git, a mutable worktree, a caller-supplied file, o
 ## Runtime and command boundary
 
 The locked candidate is Temporal CLI `1.8.2` with embedded Server `1.31.2`, plus task-local Python
-`3.14.7` and Temporal SDK `1.31.0`. Locked runtime: Python `3.14.7`. The runner receives an already acquired task-local CLI and
-Python runtime; it does not resolve `latest`, use a package manager, read credentials, or access a
-registry. Runtime roots are regular, non-symlink, single-link directories below a task-local scratch
-area and are removed by the caller after the run.
+`3.14.7` and Temporal SDK `1.31.0`. Locked runtime: Python `3.14.7`. After the two review gates pass,
+the runner reads the immutable F3A artifact lock and reuses the immutable F3B1 exact downloader,
+safe extractor, offline hash installation, version inspection, process/resource and global-state
+helpers. The acquisition helper is read without following links and its accepted byte Digest is
+checked before execution. It acquires exactly the seven locked artifacts itself. It does not resolve `latest`, retry,
+use a package manager or global install, read credentials, use a cache, or access an unlisted host or
+registry.
+
+The caller supplies only the repository root and a task-local scratch parent. Before any network or
+scratch side effect, the runner creates one 1560-second monotonic outer lifecycle deadline. It then
+creates one exclusive lifecycle root below that scratch parent. Downloads, extracted CLI and Python,
+the installed SDK `site-packages`, the full pre-smoke verifier projection, acquisition temporary files,
+service SQLite files and smoke scratch all remain below that lifecycle root. The CLI, resolved regular
+single-link Python executable, SDK root and runtime root are fail-closed children of it. The SDK root
+is passed explicitly as the only
+`PYTHONPATH`; no user or system site is consumed.
 
 The only server command is `temporal server start-dev` with an explicitly allocated `127.0.0.1` or
 `::1` address, a concrete loopback port, and a task-local SQLite database filename that is absolute
@@ -43,38 +55,57 @@ management or observation endpoint is permitted.
 
 ## Resource, deadline and cleanup boundary
 
-The smoke has a single monotonic absolute deadline of 300 seconds covering version probes, start,
-readiness, teardown and normal cleanup. It cannot be reset between phases. The runner owns the
-service process group. On timeout, exception, signal or interruption it sends `SIGTERM`, waits a
-bounded five seconds, then sends `SIGKILL` when necessary, waits and reaps the complete process
-group. If the absolute deadline expires during cleanup, the runner retains one shared emergency
-cleanup window of at most twenty seconds for the two signal stages plus leader/pipe reap; it never
-starts a new phase, resets the clock, or extends the smoke deadline.
+The 1560-second single monotonic absolute outer deadline starts before any scratch or network side
+effect and covers acquisition, service smoke, all root deletion, post-cleanup global/listener checks,
+the final verifier, exclusive publication and rollback. Acquisition is limited to the first 1200
+seconds measured from that same origin. The service smoke has one deadline of at most 300 seconds,
+also capped at outer deadline minus a 60-second normal cleanup reserve. It covers version and
+capability probes, start, readiness, stop, reap, SQLite cleanup, listener proof and smoke-root removal;
+it is never reset between phases.
+
+The runner owns the service process group. Normal success sends `SIGTERM`, waits a bounded five
+seconds, sends `SIGKILL` when necessary, then waits and reaps the complete process group inside the
+service deadline. On exception, signal, interruption or outer deadline, only one shared 30-second
+emergency cleanup window may terminate/reap that group, roll back an observation and delete smoke,
+acquisition and runtime roots. That window starts no probe, verifier, publication, retry, service or
+new phase. Residue after it is fail closed.
 
 At most one server process-group child is started and at most eight group members may exist. The
 runner uses a minimal task-local environment, no inherited proxy or credential settings, no global
 state, and no network except one loopback TCP readiness probe and read-only listener snapshots.
 The resource caps are at most 256 open files per child, 300 CPU seconds, a 1 GiB file-size limit, a
-4 GiB process-group RSS limit, and 2 GiB total scratch bytes. These values are inherited from the
-F3B1 envelope and may only be reduced by a successor; they are not an allowance to expand runtime
-or storage.
+4 GiB process-group RSS limit, and 2 GiB total scratch bytes. The 2 GiB cap is one continuously
+checked regular-file aggregate over the exclusive lifecycle root, including retained downloads,
+extracted runtime, SDK, acquisition output, SQLite/sidecars and smoke scratch. Symlinks are not
+followed or counted as regular bytes. The runtime and smoke do not receive separate allowances, and
+other caller scratch-parent contents are not inputs. These values are inherited from the F3B1
+envelope and may only be reduced by a successor; they are not an allowance to expand runtime or
+storage.
 The runner does not start a worker, workflow, activity, stream, timer, or T2/T3 fixture. It does
 not produce `RunOutcome`, `CandidateDisposition`, `HypothesisDisposition`, a report, selection, or
 maturity conclusion.
 
-Before start and after cleanup the runner records a normalized listener snapshot. Success requires
-the snapshots to be identical, the process group to be empty, the SQLite file and sockets to be
-absent, and the task-local scratch root to be removed. Any residue, unsupported flag, non-loopback
-bind, missing readiness, timeout, signal, or incomplete cleanup is a failed/unknown execution and
-cannot create an observation.
+Before acquisition and after complete lifecycle cleanup the runner records a normalized listener
+snapshot and a global cache/package state signature. The service also checks its listener delta.
+Success requires the outer snapshots and signatures to be identical, the process group to be empty,
+the SQLite file and sockets to be absent, and both smoke and complete lifecycle roots to be removed.
+The four-file technical candidate byte signature must also remain unchanged from before acquisition
+through final verification.
+Any residue, unsupported flag, non-loopback bind, missing readiness, timeout, signal, drift or
+incomplete cleanup is a failed/unknown execution and cannot create an observation.
 
 ## Observation contract
 
-`DEV_SERVER_OBSERVATION.json` is absent before smoke. After and only after every smoke, readiness,
-teardown and cleanup fact is `pass`, the candidate verifier has passed, and the destination does not
-exist, the runner creates it with an exclusive atomic create and `fsync`. The JSON is canonical
+`DEV_SERVER_OBSERVATION.json` is absent before smoke. The low-level service smoke returns only
+unpublished evidence. After and only after every smoke, readiness and teardown fact is `pass`, the
+service process group, SQLite/socket, smoke root and complete acquisition/runtime lifecycle root are
+gone, global state and listeners are unchanged, the pre-smoke verifier has passed, and the destination
+does not exist, the runner creates it with an exclusive atomic create and `fsync`. It immediately runs
+the final no-side-effect verifier without constructing another projection or temporary root; verifier
+failure atomically rolls publication back. The JSON is canonical
 sorted UTF-8 with one final LF. It contains normalized version, loopback/readiness, explicit disabled
-UI/news/HTTP/metrics controls, deadline, process-group and cleanup facts. It never contains an
+UI/news/HTTP/metrics controls, acquisition/service/outer/cleanup deadline controls, process-group and
+explicit runtime-root cleanup facts. It never contains an
 absolute temporary path, secret, signed URL, CLI-private output, SQLite row, workflow/history/ID,
 `RunOutcome`, `CandidateDisposition`, `HypothesisDisposition`, selection, report, or maturity claim.
 An existing observation is never overwritten. Failed, timed-out, interrupted, or partial execution

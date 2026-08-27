@@ -18,8 +18,9 @@ ProjectControl dispatch 的初始 candidate `cff7b7e` 与后续 correction candi
 `dfe6869` 通过独立 `0 blocker / 0 major / 0 minor` review，ProjectControl 派发已接受。technical candidate
 dispatch、provenance correction 与最终 technical candidate 均已通过独立 `0 blocker / 0 major / 0 minor`
 review；四个 pre-smoke technical 文件与12项专项测试已闭合，`DEV_SERVER_OBSERVATION.json`保持缺失，service
-smoke尚未运行。F3B1 cleanup与F3B2所需已装配runtime之间缺少reviewed handoff，当前三路径correction只冻结
-后继技术修正，artifact acquisition与实验仍未授权，BP05 writer仍未授权。首次F0 exact
+smoke尚未运行。F3B1 cleanup与F3B2所需已装配runtime之间缺少reviewed handoff；首个三路径candidate独立
+review=`0 blocker / 1 major / 0 minor`，当前distinct successor只修正外层deadline与2 GiB aggregate scratch
+finding，artifact acquisition与实验仍未授权，BP05 writer仍未授权。首次F0 exact
 independent review=`0 blocker / 1 major / 0 minor`：多候选run outcome缺少到单一T项disposition的确定归约，
 且upstream non-applicable例外与TF00 accepted条件不闭合；successor correction已闭合两层结果模型，corrected
 exact review=`0 blocker / 0 major / 0 minor`。F1首次审查发现三个Major，第二次审查发现一个Major与一个
@@ -689,6 +690,32 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
   cleanup拒绝、observation schema tamper及全路径无observation；并复验12项既有测试、current/no-Git verifier、
   F1/F2/F3A/F3B1/r24、regular UTF-8/LF、secret/残留与`git diff --check`。exact candidate必须取得未参与修改者
   独立`0/0/0` review后才可运行一次真实smoke；任何finding均停止并使用显式successor修正。
+
+### F3B2 runtime-handoff ProjectControl correction successor (2026-08-27)
+
+- 首个runtime-handoff三路径candidate的独立review为`0 blocker / 1 major / 0 minor`。唯一Major是外层资源与
+  时限边界未闭合：独立1200秒acquisition和300秒service deadline均未覆盖caller-owned runtime删除、post-cleanup
+  global/listener复核、final verifier与publication rollback；同时retained runtime/downloads与smoke scratch并存
+  时若各自检查2 GiB，会实质放宽冻结的2 GiB total scratch上限。首个candidate保持immutable，不原位修复。
+- distinct successor仍只修改本计划、`plans/README.md`与`STATUS.md`。后继技术修正必须从任何scratch/network
+  side effect之前建立单一1560秒monotonic outer lifecycle deadline，覆盖acquisition、service smoke、runtime与
+  smoke-root删除、post-cleanup global/listener复核、final no-side-effect verifier、exclusive publication及其rollback。
+  acquisition继续至多使用从同一outer origin起算的前1200秒；service smoke继续至多300秒，但其deadline必须
+  同时受`outer deadline - 60 seconds`约束，为正常runtime删除、复核、verifier和publication保留至少60秒，
+  不得重置或串联成无界阶段。
+- 正常路径的全部删除、复核、verifier、publication和rollback必须在1560秒outer deadline内完成。异常、信号或
+  outer deadline命中后只允许一个共享30秒emergency cleanup window，用于终止/reap仍存process group并删除
+  acquisition/runtime与smoke roots；该window不得启动新probe、verifier、publication、retry或service。30秒后
+  仍有PID、listener、SQLite/socket、runtime/scratch或publication residue即fail closed并不得创建/保留observation。
+- 后继入口必须在caller提供的task-local scratch parent下创建单一专用lifecycle root；downloads、解包的CLI/
+  Python、SDK root、acquisition temporaries、service SQLite/socket与smoke scratch全部只能位于该root。runner必须
+  从acquisition开始到lifecycle root最终删除前持续按同一root计算regular-file aggregate bytes，峰值合计硬上限
+  为2 GiB；不得分别给runtime与smoke scratch各2 GiB，也不得漏计retained downloads、sidecars或安装输出。
+  caller scratch parent的其他内容不得计入或成为该unit输入，lifecycle root name必须exclusive且全路径删除。
+- 该successor其余allowlist、SDK root、resolved regular Python、gate-before-network、immutable F3A/F3B1/r24、
+  loopback/SQLite/headless、signal、no-observation-on-failure与delayed publication要求保持不变。successor必须重新
+  完成exact三路径scope、`git diff --check`、regular UTF-8/LF、current/no-Git F1/F2/F3A/F3B1/F3B2/r24及未参与
+  修改者独立`0/0/0` review；通过前不得写technical correction、获取artifact或启动service。
 
 ### F2 T1 与 T4：事务、Outbox/Inbox 与未知副作用
 

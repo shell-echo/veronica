@@ -1948,6 +1948,37 @@ def call_immutable_acquisition_child(
     return result
 
 
+def download_locked_artifact(
+    acquisition,
+    item: Mapping[str, object],
+    destination: Path,
+    context: ssl.SSLContext,
+    acquisition_end: float,
+    scratch_baseline: int,
+):
+    initial = acquisition.validate_initial_url(item)
+    artifact_id = item.get("id")
+    initial_host = initial.hostname
+    if not isinstance(artifact_id, str) or not artifact_id:
+        _fail("locked artifact ID is invalid")
+    if not isinstance(initial_host, str) or not initial_host:
+        _fail("locked artifact initial host is invalid")
+    try:
+        return acquisition.download_artifact(
+            item,
+            destination,
+            context,
+            acquisition_end,
+            scratch_baseline,
+        )
+    except Exception as error:
+        raise SmokeError(
+            "locked artifact download transfer failed: "
+            f"artifact_id={artifact_id} initial_host={initial_host} "
+            "phase=download-transfer"
+        ) from error
+
+
 def acquire_runtime_bundle(
     root: Path,
     lifecycle_root: Path,
@@ -1969,7 +2000,8 @@ def acquire_runtime_bundle(
             _fail("runtime acquisition deadline exceeded")
         destination = downloads / item["filename"]
         observed.append(
-            acquisition.download_artifact(
+            download_locked_artifact(
+                acquisition,
                 item,
                 destination,
                 context,

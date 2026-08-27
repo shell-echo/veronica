@@ -416,6 +416,21 @@ def verify_runner_module(data: bytes, filename: Path) -> None:
         fail("service readiness does not preserve leader identity")
     if "process.poll()" in readiness_source:
         fail("service readiness reaps the leader before teardown")
+    download_source = inspect.getsource(runner.download_locked_artifact)
+    for marker in (
+        "acquisition.validate_initial_url(item)",
+        "artifact_id={artifact_id}",
+        "initial_host={initial_host}",
+        "phase=download-transfer",
+        "raise SmokeError(",
+    ):
+        if marker not in download_source:
+            fail(f"locked artifact download attribution missing: {marker}")
+    acquisition_source = inspect.getsource(runner.acquire_runtime_bundle)
+    if "download_locked_artifact(" not in acquisition_source:
+        fail("runtime acquisition bypasses locked artifact attribution")
+    if "acquisition.download_artifact(" in acquisition_source:
+        fail("runtime acquisition directly calls the immutable downloader")
     acquired_source = inspect.getsource(runner.run_acquired_smoke)
     ordering = (
         "require_pre_smoke_gates(",

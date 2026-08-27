@@ -2,7 +2,8 @@
 
 This is a non-authoritative feasibility lock. It is not a Blueprint, Contract, Application
 dependency lock, technology selection, Gate/Evidence result, compatibility promise, or maturity
-claim. It permits one bounded smoke only after all four pre-smoke reviews are independently `0/0/0`.
+claim. This exact candidate permits one bounded diagnostic retry only after all four pre-smoke reviews
+are independently `0/0/0`.
 
 ## Bound inputs
 
@@ -23,8 +24,8 @@ claim. It permits one bounded smoke only after all four pre-smoke reviews are in
    has an independent `0 blocker / 0 major / 0 minor` review.
 3. `runtime_handoff_correction_review`: the three-path runtime-handoff ProjectControl correction
    has an independent `0 blocker / 0 major / 0 minor` review.
-4. `technical_correction_candidate_review`: this exact four-path technical correction candidate
-   has an independent `0 blocker / 0 major / 0 minor` review.
+4. `technical_correction_candidate_review`: this exact four-path timeout diagnostic candidate has an
+   independent `0 blocker / 0 major / 0 minor` review.
 
 The runner accepts no other review status. A missing, malformed, or non-zero gate is fail closed.
 No gate is inferred from Git, a mutable worktree, a caller-supplied file, or a command output.
@@ -39,6 +40,13 @@ helpers. The acquisition helper is read without following links and its accepted
 checked before execution. It acquires exactly the seven locked artifacts itself. It does not resolve
 `latest`, retry, use a package manager or global install, read credentials, use a cache, or access an
 unlisted host or registry.
+
+Each locked artifact download is wrapped outside the immutable helper. A transfer failure reports only
+the lock artifact ID, its locked initial host, and `phase=download-transfer`; the underlying exception
+is retained only as an exception cause. The diagnostic text never includes a URL path/query, response
+body, credential, temporary path, or persistent failure artifact. It does not identify a sub-operation
+inside the immutable helper and cannot change the helper, URL, Digest, deadline, host, retry policy or
+network boundary.
 
 The caller supplies only the repository root and a task-local scratch parent. Before any network or
 scratch side effect, the runner creates one 1560-second monotonic outer lifecycle deadline. It then

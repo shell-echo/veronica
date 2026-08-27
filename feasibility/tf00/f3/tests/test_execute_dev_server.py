@@ -85,6 +85,34 @@ class ContractTests(unittest.TestCase):
         exited.assert_called_once_with(101)
         process.poll.assert_not_called()
 
+    def test_locked_artifact_download_failure_preserves_safe_attribution(self):
+        timeout = OSError(60, "Operation timed out")
+        acquisition = mock.Mock()
+        acquisition.validate_initial_url.return_value = mock.Mock(
+            hostname="files.pythonhosted.org"
+        )
+        acquisition.download_artifact.side_effect = timeout
+        item = {
+            "id": "temporalio-1.31.0-py3-none-any.whl",
+            "url": "https://files.pythonhosted.org/packages/private-path?ignored=true",
+        }
+        with self.assertRaisesRegex(
+            smoke.SmokeError,
+            "artifact_id=temporalio-1.31.0-py3-none-any.whl "
+            "initial_host=files.pythonhosted.org phase=download-transfer",
+        ) as raised:
+            smoke.download_locked_artifact(
+                acquisition,
+                item,
+                Path("/synthetic-destination"),
+                mock.Mock(),
+                100.0,
+                0,
+            )
+        self.assertIs(raised.exception.__cause__, timeout)
+        self.assertNotIn("private-path", str(raised.exception))
+        self.assertNotIn("Operation timed out", str(raised.exception))
+
     def test_loopback_and_port_boundaries_fail_closed(self):
         for host in ("0.0.0.0", "::", "localhost", "192.0.2.1"):
             with self.subTest(host=host):

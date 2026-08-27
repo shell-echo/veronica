@@ -759,6 +759,15 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
   T2/T3、observation 或新 disposition/report。F3B2 保持 blocked；任何评估 helper 边界变更的后继技术调查都必须另建并
   独立 review 的切片，先明确安全、兼容、供应链、测试与重新执行成本。
 
+### F3B1/F3B2 observability successor readiness (2026-08-27, ProjectControl candidate)
+
+- [F3B1/F3B2 observability successor readiness](TF00_F3B1_F3B2_OBSERVABILITY_SUCCESSOR_READINESS.md) 只读比较
+  保持 blocked、outer-wrapper inference 与顺序 F3B1 successor -> F3B2 successor 三条路径。它不选择或实现技术方案，
+  不派发 helper/runner/verifier/test writer，也不授权 artifact acquisition、service、retry、F3B3、T2/T3 或新 disposition。
+- candidate 的 exact writer allowlist 只有该新计划、`plans/README.md`、本计划与 `STATUS.md`。它必须独立
+  review=`0/0/0`；当前核心未决项是 successor F3B1 helper 与 runtime observation 的 provenance/消费规则。在该项
+  闭合并由新的后继切片独立 review 前，F3B2 继续 blocked。
+
 ### F2 T1 与 T4：事务、Outbox/Inbox 与未知副作用
 
 - T1 验证权威状态+Outbox 原子边界、发布响应丢失、重复发布、Inbox attempt/final receipt、payload Digest

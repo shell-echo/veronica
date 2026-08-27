@@ -93,10 +93,12 @@ are both proven cleared. A failed enumeration, termination or root deletion reta
 ownership state. Residue after the window is fail closed.
 
 At most one server process-group child is started and at most eight group members may exist. The
-bounded-child monitor accepts zero enumerated group members only when an immediate poll proves that
-the group leader exited. It records that proof as a terminal ownership state while interrupt signals
-are deferred, then never queries or signals the released PGID again; zero members with a still-running
-leader fail closed. Long-running service group checks continue to require at least one member. The
+bounded-child monitor uses Darwin `waitid` with `WNOWAIT` to prove the group leader exited without
+reaping it, then enumerates the still-reserved process group. Only a snapshot with no member other
+than that unreaped leader becomes a terminal ownership state. It records that state while interrupt
+signals are deferred, reaps the leader only afterward, and never queries or signals the released PGID
+again; an empty snapshot with a still-running leader fails closed. Long-running service group checks
+continue to require at least one member. The
 runner uses a minimal task-local environment, no inherited proxy or credential settings, no global
 state, and no network except one loopback TCP readiness probe and read-only listener snapshots.
 The resource caps are at most 256 open files per child, 300 CPU seconds, a 1 GiB file-size limit, a

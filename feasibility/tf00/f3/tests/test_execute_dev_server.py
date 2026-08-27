@@ -995,11 +995,8 @@ class ContractTests(unittest.TestCase):
             stderr = FakeStream()
             returncode = 0
 
-            def __init__(self):
-                self.poll_results = iter((0,))
-
             def poll(self):
-                return next(self.poll_results)
+                raise AssertionError("bounded child leader was reaped before group settlement")
 
             def wait(self, **_kwargs):
                 return self.returncode
@@ -1033,7 +1030,9 @@ class ContractTests(unittest.TestCase):
         ), mock.patch.object(
             smoke.selectors, "DefaultSelector", return_value=FakeSelector()
         ), mock.patch.object(
-            smoke, "process_group_resources", return_value=(0, 0)
+            smoke, "child_exited_without_reap", return_value=True
+        ), mock.patch.object(
+            smoke, "process_group_snapshot", return_value=(set(), 0)
         ), mock.patch.object(
             smoke, "process_group_empty", return_value=False
         ) as empty, mock.patch.object(
@@ -1053,13 +1052,39 @@ class ContractTests(unittest.TestCase):
 
     def test_bounded_child_rejects_empty_group_while_leader_runs(self):
         process = mock.Mock()
-        process.poll.return_value = None
+        process.pid = 101
         with mock.patch.object(
-            smoke, "process_group_resources", return_value=(0, 0)
+            smoke, "child_exited_without_reap", return_value=False
+        ), mock.patch.object(
+            smoke, "process_group_snapshot", return_value=(set(), 0)
         ):
             with self.assertRaises(smoke.SmokeError):
                 smoke.assert_bounded_child_group_limits(process, 101)
-        process.poll.assert_called_once_with()
+        process.poll.assert_not_called()
+
+    def test_bounded_child_waits_for_post_exit_group_quiescence(self):
+        process = mock.Mock()
+        process.pid = 101
+        events = []
+
+        def leader_exited(_pid):
+            events.append("wnowait")
+            return True
+
+        def group_snapshot(_pgid):
+            events.append("snapshot")
+            return ({101, 202}, 0) if events.count("snapshot") == 1 else ({101}, 0)
+
+        with mock.patch.object(
+            smoke, "child_exited_without_reap", side_effect=leader_exited
+        ), mock.patch.object(
+            smoke, "process_group_snapshot", side_effect=group_snapshot
+        ):
+            self.assertFalse(smoke.assert_bounded_child_group_limits(process, 101))
+            self.assertTrue(smoke.assert_bounded_child_group_limits(process, 101))
+
+        self.assertEqual(events, ["wnowait", "snapshot", "wnowait", "snapshot"])
+        process.poll.assert_not_called()
 
     def test_bounded_child_terminal_group_is_not_signaled_after_later_failure(self):
         class FakeStream:
@@ -1092,7 +1117,9 @@ class ContractTests(unittest.TestCase):
         ), mock.patch.object(
             smoke.selectors, "DefaultSelector", return_value=FakeSelector()
         ), mock.patch.object(
-            smoke, "process_group_resources", return_value=(0, 0)
+            smoke, "child_exited_without_reap", return_value=True
+        ), mock.patch.object(
+            smoke, "process_group_snapshot", return_value=(set(), 0)
         ), mock.patch.object(
             smoke, "process_group_empty", return_value=False
         ) as empty, mock.patch.object(

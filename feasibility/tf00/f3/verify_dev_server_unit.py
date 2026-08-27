@@ -358,6 +358,8 @@ def verify_runner_module(data: bytes, filename: Path) -> None:
         "rollback_owned_publication(publication_state)",
         "assert_group_limits(pgid)",
         "group_settled = assert_bounded_child_group_limits(process, pgid)",
+        "leader_exited = child_exited_without_reap(process.pid)",
+        "members, resident = process_group_snapshot(pgid)",
         "if not terminated and not group_settled:",
         "verify_running_listener_delta(before_listeners, running_listeners, host, port)",
         "cleanup_sqlite_files(database)",

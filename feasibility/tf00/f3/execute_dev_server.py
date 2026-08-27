@@ -740,7 +740,7 @@ def process_group_pids(pgid: int) -> set[int]:
     return members
 
 
-def process_group_resources(pgid: int) -> tuple[int, int]:
+def process_group_snapshot(pgid: int) -> tuple[set[int], int]:
     members = process_group_pids(pgid)
     library = ctypes.CDLL("/usr/lib/libproc.dylib", use_errno=True)
     library.proc_pid_rusage.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_void_p]
@@ -755,6 +755,11 @@ def process_group_resources(pgid: int) -> tuple[int, int]:
                 continue
             _fail("cannot inspect process-group RSS")
         resident += usage.ri_resident_size
+    return members, resident
+
+
+def process_group_resources(pgid: int) -> tuple[int, int]:
+    members, resident = process_group_snapshot(pgid)
     return len(members), resident
 
 
@@ -787,12 +792,13 @@ def assert_group_limits(pgid: int) -> None:
 def assert_bounded_child_group_limits(
     process: subprocess.Popen, pgid: int
 ) -> bool:
-    members, resident = process_group_resources(pgid)
-    if members == 0:
-        if process.poll() is not None:
-            return True
+    leader_exited = child_exited_without_reap(process.pid)
+    members, resident = process_group_snapshot(pgid)
+    if leader_exited and not members - {process.pid}:
+        return True
+    if not members:
         _fail("process-group member count exceeds the locked boundary")
-    if members > MAX_GROUP_MEMBERS:
+    if len(members) > MAX_GROUP_MEMBERS:
         _fail("process-group member count exceeds the locked boundary")
     if resident > MAX_GROUP_RSS_BYTES:
         _fail("process-group RSS exceeds the locked boundary")

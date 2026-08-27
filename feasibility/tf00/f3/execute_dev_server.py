@@ -786,16 +786,17 @@ def assert_group_limits(pgid: int) -> None:
 
 def assert_bounded_child_group_limits(
     process: subprocess.Popen, pgid: int
-) -> None:
+) -> bool:
     members, resident = process_group_resources(pgid)
     if members == 0:
         if process.poll() is not None:
-            return
+            return True
         _fail("process-group member count exceeds the locked boundary")
     if members > MAX_GROUP_MEMBERS:
         _fail("process-group member count exceeds the locked boundary")
     if resident > MAX_GROUP_RSS_BYTES:
         _fail("process-group RSS exceeds the locked boundary")
+    return False
 
 
 def process_group_empty(pgid: int) -> bool:
@@ -1064,6 +1065,7 @@ def run_bounded_child(
         raise
     selector = None
     terminated = False
+    group_settled = False
     try:
         selector = selectors.DefaultSelector()
         streams = {process.stdout: bytearray(), process.stderr: bytearray()}
@@ -1072,20 +1074,22 @@ def run_bounded_child(
                 selector.register(stream, selectors.EVENT_READ)
         child_end = min(deadline.end, time.monotonic() + timeout_seconds)
         next_scratch_check = time.monotonic()
-        while selector.get_map() or process.poll() is None:
+        while selector.get_map() or not group_settled:
             remaining = child_end - time.monotonic()
             if remaining <= 0:
-                terminate_process_group(
-                    process,
-                    pgid,
-                    deadline,
-                    scratch_root=scratch_root,
-                    scratch_counter=scratch_counter,
-                )
-                terminated = True
+                if not group_settled:
+                    terminate_process_group(
+                        process,
+                        pgid,
+                        deadline,
+                        scratch_root=scratch_root,
+                        scratch_counter=scratch_counter,
+                    )
+                    terminated = True
                 raise SmokeError("bounded child deadline expired")
-            if process.poll() is None:
-                assert_bounded_child_group_limits(process, pgid)
+            if not group_settled:
+                with deferred_interrupt_signals():
+                    group_settled = assert_bounded_child_group_limits(process, pgid)
             if monitor_pgid is not None:
                 assert_group_limits(monitor_pgid)
             if scratch_root is not None and time.monotonic() >= next_scratch_check:
@@ -1099,17 +1103,18 @@ def run_bounded_child(
                 buffer = streams[key.fileobj]
                 buffer.extend(chunk)
                 if len(buffer) > MAX_OUTPUT_BYTES:
-                    terminate_process_group(
-                        process,
-                        pgid,
-                        deadline,
-                        scratch_root=scratch_root,
-                        scratch_counter=scratch_counter,
-                    )
-                    terminated = True
+                    if not group_settled:
+                        terminate_process_group(
+                            process,
+                            pgid,
+                            deadline,
+                            scratch_root=scratch_root,
+                            scratch_counter=scratch_counter,
+                        )
+                        terminated = True
                     raise SmokeError("child output exceeds bounded limit")
         process.wait(timeout=KILL_GRACE_SECONDS)
-        if not process_group_empty(pgid):
+        if not group_settled and not process_group_empty(pgid):
             terminate_process_group(
                 process,
                 pgid,
@@ -1126,7 +1131,7 @@ def run_bounded_child(
             bytes(streams.get(process.stderr, b"")),
         )
     except BaseException as error:
-        if not terminated:
+        if not terminated and not group_settled:
             try:
                 terminate_process_group(
                     process,

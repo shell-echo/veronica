@@ -996,7 +996,7 @@ class ContractTests(unittest.TestCase):
             returncode = 0
 
             def __init__(self):
-                self.poll_results = iter((None, 0, 0))
+                self.poll_results = iter((0,))
 
             def poll(self):
                 return next(self.poll_results)
@@ -1035,8 +1035,10 @@ class ContractTests(unittest.TestCase):
         ), mock.patch.object(
             smoke, "process_group_resources", return_value=(0, 0)
         ), mock.patch.object(
-            smoke, "process_group_empty", return_value=True
-        ), mock.patch.object(smoke.os, "read", return_value=b""):
+            smoke, "process_group_empty", return_value=False
+        ) as empty, mock.patch.object(
+            smoke, "terminate_process_group", return_value=(b"", b"")
+        ) as terminate, mock.patch.object(smoke.os, "read", return_value=b""):
             completed = smoke.run_bounded_child(
                 ["synthetic-child"],
                 cwd=Path("/tmp"),
@@ -1046,6 +1048,8 @@ class ContractTests(unittest.TestCase):
             )
 
         self.assertEqual(completed.returncode, 0)
+        empty.assert_not_called()
+        terminate.assert_not_called()
 
     def test_bounded_child_rejects_empty_group_while_leader_runs(self):
         process = mock.Mock()
@@ -1056,6 +1060,57 @@ class ContractTests(unittest.TestCase):
             with self.assertRaises(smoke.SmokeError):
                 smoke.assert_bounded_child_group_limits(process, 101)
         process.poll.assert_called_once_with()
+
+    def test_bounded_child_terminal_group_is_not_signaled_after_later_failure(self):
+        class FakeStream:
+            def fileno(self):
+                return 1
+
+        class FakeProcess:
+            pid = 101
+            stdout = FakeStream()
+            stderr = FakeStream()
+            returncode = 0
+
+            def poll(self):
+                return self.returncode
+
+        class FakeSelector:
+            def register(self, *_args):
+                pass
+
+            def get_map(self):
+                return {1: object()}
+
+            def close(self):
+                pass
+
+        process = FakeProcess()
+        counter = mock.Mock(side_effect=smoke.SmokeError("synthetic scratch failure"))
+        with mock.patch.object(
+            smoke.subprocess, "Popen", return_value=process
+        ), mock.patch.object(
+            smoke.selectors, "DefaultSelector", return_value=FakeSelector()
+        ), mock.patch.object(
+            smoke, "process_group_resources", return_value=(0, 0)
+        ), mock.patch.object(
+            smoke, "process_group_empty", return_value=False
+        ) as empty, mock.patch.object(
+            smoke, "terminate_process_group", return_value=(b"", b"")
+        ) as terminate:
+            with self.assertRaisesRegex(smoke.SmokeError, "synthetic scratch failure"):
+                smoke.run_bounded_child(
+                    ["synthetic-child"],
+                    cwd=Path("/tmp"),
+                    environment={"PATH": "/usr/bin"},
+                    deadline=smoke.Deadline(5),
+                    timeout_seconds=1,
+                    scratch_root=Path("/synthetic-lifecycle"),
+                    scratch_counter=counter,
+                )
+
+        empty.assert_not_called()
+        terminate.assert_not_called()
 
     def test_scratch_socket_residue_fails_closed(self):
         with tempfile.TemporaryDirectory() as temporary:

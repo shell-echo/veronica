@@ -10,6 +10,8 @@ from __future__ import annotations
 import argparse
 import contextlib
 import ctypes
+import errno
+import fcntl
 import hashlib
 import ipaddress
 import json
@@ -89,6 +91,7 @@ FORBIDDEN_RESULT_WORDS = (
     "history_id",
 )
 INTERRUPT_SIGNALS = frozenset((signal.SIGTERM, signal.SIGINT))
+RENAME_EXCL = 0x00000004
 
 
 class SmokeError(RuntimeError):
@@ -1038,16 +1041,19 @@ def regular_file_identity(path: Path) -> tuple[int, int]:
     return details.st_dev, details.st_ino
 
 
-def fsync_directory(path: Path) -> None:
+def fsync_directory(path: Path, descriptor: int | None = None) -> None:
     flags = os.O_RDONLY
     if hasattr(os, "O_DIRECTORY"):
         flags |= os.O_DIRECTORY
+    owned_descriptor = descriptor is None
     try:
-        descriptor = os.open(path, flags)
+        if descriptor is None:
+            descriptor = os.open(path, flags)
         try:
             os.fsync(descriptor)
         finally:
-            os.close(descriptor)
+            if owned_descriptor:
+                os.close(descriptor)
     except OSError as error:
         raise SmokeError("publication directory fsync failed") from error
 
@@ -1056,71 +1062,268 @@ class PublicationState:
     def __init__(self, observation_path: Path) -> None:
         self.observation_path = observation_path
         self.observation_identity: tuple[int, int] | None = None
+        self.observation_fsync_pending = False
+        self.observation_quarantine_path: Path | None = None
+        self.observation_quarantine_external = False
         self.temporary_path: Path | None = None
         self.temporary_identity: tuple[int, int] | None = None
+        self.temporary_fsync_pending = False
+        self.lock_descriptor = -1
         self.committed = False
 
 
-def unlink_owned_file(path: Path, identity: tuple[int, int]) -> bool:
+def acquire_publication_lock(state: PublicationState) -> None:
+    if state.lock_descriptor != -1:
+        return
+    flags = os.O_RDONLY
+    if hasattr(os, "O_DIRECTORY"):
+        flags |= os.O_DIRECTORY
+    try:
+        with deferred_interrupt_signals():
+            descriptor = os.open(state.observation_path.parent, flags)
+            state.lock_descriptor = descriptor
+            try:
+                fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BaseException as lock_error:
+                try:
+                    release_publication_lock(state)
+                except BaseException as cleanup_error:
+                    raise SmokeError("failed publication lock cleanup failed") from cleanup_error
+                if isinstance(lock_error, OSError):
+                    raise SmokeError("cannot acquire exclusive publication directory lock") from lock_error
+                raise
+    except OSError as error:
+        raise SmokeError("cannot acquire exclusive publication directory lock") from error
+
+
+def release_publication_lock(state: PublicationState) -> None:
+    if state.lock_descriptor == -1:
+        return
+    descriptor = state.lock_descriptor
+    try:
+        with deferred_interrupt_signals():
+            os.close(descriptor)
+            state.lock_descriptor = -1
+    except OSError as error:
+        try:
+            fcntl.fcntl(descriptor, fcntl.F_GETFD)
+        except OSError as inspection_error:
+            if inspection_error.errno == errno.EBADF:
+                state.lock_descriptor = -1
+            else:
+                raise SmokeError("publication lock release state is unknown") from inspection_error
+        raise SmokeError("cannot release publication directory lock") from error
+
+
+def rename_publication_exclusive(state: PublicationState, source: Path, target: Path) -> None:
+    if state.lock_descriptor == -1 or source.parent != target.parent:
+        _fail("publication rename requires one locked parent directory")
+    try:
+        library = ctypes.CDLL(None, use_errno=True)
+        rename = library.renameatx_np
+    except (AttributeError, OSError) as error:
+        raise SmokeError("exclusive publication rename is unavailable") from error
+    rename.argtypes = [
+        ctypes.c_int,
+        ctypes.c_char_p,
+        ctypes.c_int,
+        ctypes.c_char_p,
+        ctypes.c_uint,
+    ]
+    rename.restype = ctypes.c_int
+    result = rename(
+        state.lock_descriptor,
+        os.fsencode(source.name),
+        state.lock_descriptor,
+        os.fsencode(target.name),
+        RENAME_EXCL,
+    )
+    if result != 0:
+        error_number = ctypes.get_errno()
+        raise SmokeError("exclusive publication rename failed") from OSError(
+            error_number, os.strerror(error_number)
+        )
+
+
+def new_observation_quarantine(state: PublicationState) -> Path:
+    for _attempt in range(8):
+        candidate = state.observation_path.parent / (
+            f".{state.observation_path.name}.rollback.{os.urandom(16).hex()}"
+        )
+        if not candidate.exists() and not candidate.is_symlink():
+            return candidate
+    _fail("cannot allocate publication rollback quarantine name")
+
+
+def publication_cleanup_complete(state: PublicationState) -> bool:
+    return (
+        state.temporary_identity is None
+        and not state.temporary_fsync_pending
+        and state.observation_identity is None
+        and not state.observation_fsync_pending
+        and state.observation_quarantine_path is None
+    )
+
+
+def clear_observation_ownership(state: PublicationState) -> None:
+    state.observation_identity = None
+    state.observation_fsync_pending = False
+    state.observation_quarantine_path = None
+    state.observation_quarantine_external = False
+
+
+def restore_quarantined_observation(state: PublicationState) -> bool:
+    quarantine = state.observation_quarantine_path
+    if quarantine is None:
+        return False
+    rename_publication_exclusive(state, quarantine, state.observation_path)
+    state.observation_quarantine_path = None
+    state.observation_quarantine_external = False
+    state.observation_identity = None
+    state.observation_fsync_pending = True
+    fsync_directory(state.observation_path.parent, state.lock_descriptor)
+    clear_observation_ownership(state)
+    return False
+
+
+def unlink_owned_observation(state: PublicationState) -> bool:
+    if state.observation_fsync_pending:
+        fsync_directory(state.observation_path.parent, state.lock_descriptor)
+        clear_observation_ownership(state)
+        return True
+    if state.observation_quarantine_path is not None:
+        if state.observation_quarantine_external:
+            return restore_quarantined_observation(state)
+        quarantine = state.observation_quarantine_path
+        try:
+            quarantine.unlink()
+        except OSError as error:
+            raise SmokeError("quarantined observation cleanup failed") from error
+        state.observation_fsync_pending = True
+        fsync_directory(state.observation_path.parent, state.lock_descriptor)
+        clear_observation_ownership(state)
+        return True
+    identity = state.observation_identity
+    if identity is None:
+        return False
+    try:
+        details = state.observation_path.lstat()
+    except FileNotFoundError:
+        clear_observation_ownership(state)
+        return False
+    except OSError as error:
+        raise SmokeError("cannot inspect observation cleanup path") from error
+    if (
+        stat.S_ISLNK(details.st_mode)
+        or not stat.S_ISREG(details.st_mode)
+        or (details.st_dev, details.st_ino) != identity
+    ):
+        clear_observation_ownership(state)
+        return False
+    quarantine = new_observation_quarantine(state)
+    rename_publication_exclusive(state, state.observation_path, quarantine)
+    state.observation_quarantine_path = quarantine
+    try:
+        moved = quarantine.lstat()
+    except OSError:
+        state.observation_quarantine_external = True
+        raise
+    if (
+        stat.S_ISLNK(moved.st_mode)
+        or not stat.S_ISREG(moved.st_mode)
+        or (moved.st_dev, moved.st_ino) != identity
+    ):
+        state.observation_quarantine_external = True
+        return restore_quarantined_observation(state)
+    try:
+        quarantine.unlink()
+    except OSError as error:
+        raise SmokeError("quarantined observation cleanup failed") from error
+    state.observation_fsync_pending = True
+    fsync_directory(state.observation_path.parent, state.lock_descriptor)
+    clear_observation_ownership(state)
+    return True
+
+
+def unlink_owned_file(state: PublicationState, kind: str) -> bool:
+    if state.lock_descriptor == -1:
+        _fail("publication cleanup requires the exclusive directory lock")
+    if kind == "observation":
+        return unlink_owned_observation(state)
+    if kind != "temporary":
+        _fail("unknown publication ownership kind")
+    path = state.temporary_path
+    identity = state.temporary_identity
+    pending = state.temporary_fsync_pending
+    if pending:
+        fsync_directory(state.observation_path.parent, state.lock_descriptor)
+        state.temporary_path = None
+        state.temporary_identity = None
+        state.temporary_fsync_pending = False
+        return True
+    if path is None or identity is None:
+        return False
     try:
         details = path.lstat()
     except FileNotFoundError:
+        state.temporary_path = None
+        state.temporary_identity = None
         return False
     except OSError as error:
         raise SmokeError("cannot inspect publication cleanup path") from error
-    if stat.S_ISLNK(details.st_mode) or not stat.S_ISREG(details.st_mode):
-        return False
-    if (details.st_dev, details.st_ino) != identity:
+    if (
+        stat.S_ISLNK(details.st_mode)
+        or not stat.S_ISREG(details.st_mode)
+        or (details.st_dev, details.st_ino) != identity
+    ):
+        state.temporary_path = None
+        state.temporary_identity = None
         return False
     try:
         path.unlink()
     except OSError as error:
         raise SmokeError("publication-owned file cleanup failed") from error
-    fsync_directory(path.parent)
-    try:
-        remaining = path.lstat()
-    except FileNotFoundError:
-        return True
-    except OSError as error:
-        raise SmokeError("cannot verify publication cleanup") from error
-    if (remaining.st_dev, remaining.st_ino) == identity:
-        _fail("publication-owned file remains after cleanup")
+    state.temporary_fsync_pending = True
+    fsync_directory(state.observation_path.parent, state.lock_descriptor)
+    state.temporary_path = None
+    state.temporary_identity = None
+    state.temporary_fsync_pending = False
     return True
 
 
 def rollback_owned_publication(state: PublicationState) -> None:
     failures: list[BaseException] = []
-    owned = (
-        (state.temporary_path, state.temporary_identity, "temporary"),
-        (state.observation_path, state.observation_identity, "observation"),
-    )
-    for path, identity, kind in owned:
-        if path is None or identity is None:
-            continue
+    acquire_publication_lock(state)
+    for kind in ("temporary", "observation"):
         try:
-            unlink_owned_file(path, identity)
+            unlink_owned_file(state, kind)
         except BaseException as error:
             failures.append(error)
-            continue
-        if kind == "temporary":
-            state.temporary_path = None
-            state.temporary_identity = None
-        else:
-            state.observation_identity = None
+    if publication_cleanup_complete(state):
+        try:
+            release_publication_lock(state)
+        except BaseException as error:
+            failures.append(error)
     if failures:
         raise SmokeError("owned publication rollback failed") from failures[0]
 
 
 def exclusive_atomic_json(
-    path: Path, document: dict, publication_state: PublicationState | None = None
+    path: Path, document: dict, state: PublicationState
 ) -> PublicationState:
-    if path.exists() or path.is_symlink():
-        _fail("observation already exists")
-    state = publication_state if publication_state is not None else PublicationState(path)
     if state.observation_path != path or state.committed:
         _fail("publication ownership state mismatch")
-    if state.observation_identity is not None or state.temporary_identity is not None:
+    if (
+        state.observation_identity is not None
+        or state.temporary_identity is not None
+        or state.observation_fsync_pending
+        or state.temporary_fsync_pending
+    ):
         _fail("publication ownership state is not empty")
+    acquire_publication_lock(state)
+    if path.exists() or path.is_symlink():
+        release_publication_lock(state)
+        _fail("observation already exists")
     encoded = (json.dumps(document, indent=2, sort_keys=True) + "\n").encode("utf-8")
     descriptor = -1
     publication_error: BaseException | None = None
@@ -1147,13 +1350,9 @@ def exclusive_atomic_json(
             state.observation_identity = state.temporary_identity
             if regular_file_identity(path) != state.observation_identity:
                 _fail("atomic publication identity mismatch")
-            fsync_directory(path.parent)
+            fsync_directory(path.parent, state.lock_descriptor)
         with deferred_interrupt_signals():
-            assert state.temporary_path is not None
-            assert state.temporary_identity is not None
-            unlink_owned_file(state.temporary_path, state.temporary_identity)
-            state.temporary_path = None
-            state.temporary_identity = None
+            unlink_owned_file(state, "temporary")
     except FileExistsError as error:
         publication_error = SmokeError("observation already exists")
         publication_error.__cause__ = error
@@ -1176,6 +1375,35 @@ def exclusive_atomic_json(
     if isinstance(publication_error, (OSError, subprocess.SubprocessError)):
         raise SmokeError("observation exclusive create failed") from publication_error
     raise publication_error
+
+
+def verify_owned_observation(state: PublicationState) -> None:
+    if state.lock_descriptor == -1 or state.observation_identity is None:
+        _fail("publication commit lacks observation ownership")
+    if state.temporary_identity is not None or state.temporary_fsync_pending:
+        _fail("publication commit retains a hidden temporary")
+    if state.observation_fsync_pending:
+        _fail("publication commit has an unpersisted directory update")
+    if regular_file_identity(state.observation_path) != state.observation_identity:
+        _fail("publication destination ownership changed before commit")
+
+
+def commit_owned_publication(
+    state: PublicationState,
+    previous_signals: Mapping[int, object],
+    completion_state: dict[str, bool],
+) -> None:
+    # Phase one flushes every interrupt that predates the atomic final mask transition.
+    with deferred_interrupt_signals():
+        verify_owned_observation(state)
+    # Entering this second blocked section is the success commit point. Later interrupts belong to
+    # the caller and are delivered only after its handlers have been restored.
+    with deferred_interrupt_signals():
+        state.committed = True
+        release_publication_lock(state)
+        restore_signal_handlers(previous_signals)
+        completion_state["handlers_restored"] = True
+        completion_state["succeeded"] = True
 
 
 def make_observation(
@@ -1413,6 +1641,13 @@ def verify_helper_constants(acquisition) -> None:
         _fail("immutable acquisition version set drift")
 
 
+def call_immutable_acquisition_child(action: Callable, *arguments):
+    # The immutable F3B1 helper registers its own process group immediately after this bounded call
+    # returns from Popen. Deferring only these exact calls closes that unmodifiable registration gap.
+    with deferred_interrupt_signals():
+        return action(*arguments)
+
+
 def acquire_runtime_bundle(
     root: Path,
     lifecycle_root: Path,
@@ -1473,10 +1708,11 @@ def acquire_runtime_bundle(
 
     budget = acquisition.ChildBudget(acquisition.PRE_ACQUISITION_CHILD_INVOCATIONS)
     environment = acquisition.minimal_child_environment(bundle)
-    listeners_before = acquisition.listener_snapshot(
-        bundle, environment, budget, acquisition_end
+    listeners_before = call_immutable_acquisition_child(
+        acquisition.listener_snapshot, bundle, environment, budget, acquisition_end
     )
-    versions, _commands = acquisition.inspect_runtime(
+    versions, _commands = call_immutable_acquisition_child(
+        acquisition.inspect_runtime,
         bundle,
         cli_root,
         python_root,
@@ -1485,8 +1721,8 @@ def acquire_runtime_bundle(
         budget,
         acquisition_end,
     )
-    listeners_after = acquisition.listener_snapshot(
-        bundle, environment, budget, acquisition_end
+    listeners_after = call_immutable_acquisition_child(
+        acquisition.listener_snapshot, bundle, environment, budget, acquisition_end
     )
     if listeners_before.stdout != listeners_after.stdout:
         _fail("runtime acquisition listener snapshot changed")
@@ -1609,9 +1845,8 @@ def run_acquired_smoke(
         _fail("observation must be absent before acquired smoke")
     interruption_state = {"interrupted": False}
     previous_signals = install_signal_handlers(interruption_state)
-    handlers_restored = False
+    completion_state = {"handlers_restored": False, "succeeded": False}
     lifecycle_root: Path | None = None
-    succeeded = False
     acquisition = None
     publication_state = PublicationState(observation)
     lifecycle_state: dict[str, object | None] = {
@@ -1725,17 +1960,13 @@ def run_acquired_smoke(
                 raise SmokeError("final observation verification failed") from error
         if document is None:
             _fail("smoke produced no publishable observation")
-        with deferred_interrupt_signals():
-            if signal.sigpending().intersection(INTERRUPT_SIGNALS):
-                _fail("smoke interrupted before publication commit")
-            publication_state.committed = True
-            succeeded = True
-            restore_signal_handlers(previous_signals)
-            handlers_restored = True
+        commit_owned_publication(publication_state, previous_signals, completion_state)
     finally:
         cleanup_error: BaseException | None = None
         try:
-            if (not succeeded or interruption_state["interrupted"]) and acquisition is not None:
+            if (
+                not completion_state["succeeded"] or interruption_state["interrupted"]
+            ) and acquisition is not None:
                 emergency_lifecycle_cleanup(
                     publication_state,
                     lifecycle_state,
@@ -1744,7 +1975,7 @@ def run_acquired_smoke(
         except BaseException as error:
             cleanup_error = error
         finally:
-            if not handlers_restored:
+            if not completion_state["handlers_restored"]:
                 restore_signal_handlers(previous_signals)
         if cleanup_error is not None:
             raise SmokeError("emergency lifecycle cleanup failed") from cleanup_error

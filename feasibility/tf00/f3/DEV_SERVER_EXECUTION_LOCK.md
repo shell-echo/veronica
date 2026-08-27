@@ -36,9 +36,9 @@ The locked candidate is Temporal CLI `1.8.2` with embedded Server `1.31.2`, plus
 the runner reads the immutable F3A artifact lock and reuses the immutable F3B1 exact downloader,
 safe extractor, offline hash installation, version inspection, process/resource and global-state
 helpers. The acquisition helper is read without following links and its accepted byte Digest is
-checked before execution. It acquires exactly the seven locked artifacts itself. It does not resolve `latest`, retry,
-use a package manager or global install, read credentials, use a cache, or access an unlisted host or
-registry.
+checked before execution. It acquires exactly the seven locked artifacts itself. It does not resolve
+`latest`, retry, use a package manager or global install, read credentials, use a cache, or access an
+unlisted host or registry.
 
 The caller supplies only the repository root and a task-local scratch parent. Before any network or
 scratch side effect, the runner creates one 1560-second monotonic outer lifecycle deadline. It then
@@ -70,6 +70,11 @@ it is never reset between phases.
 The runner owns the service process group. Signal delivery is deferred with `pthread_sigmask` only
 while a newly created lifecycle/smoke root, child process group, or publication inode is registered
 for cleanup; deferred `SIGTERM` or `SIGINT` is then delivered to the installed fail-closed handler.
+The immutable F3B1 helper cannot expose its post-`Popen` local process state to this runner, so each
+of its three exact, absolute-deadline-bounded child-producing calls is also enclosed by the same
+deferred-delivery boundary. Its child finishes or its unchanged deadline handler terminates/reaps the
+group before the deferred interrupt reaches the outer handler; the wrapper does not monkeypatch the
+helper or defer `SIGALRM`.
 Normal success sends `SIGTERM`, waits a bounded five
 seconds, sends `SIGKILL` when necessary, then waits and reaps the complete process group inside the
 service deadline. On exception, signal, interruption or outer deadline, only one shared 30-second
@@ -109,13 +114,25 @@ service process group, SQLite/socket, smoke root and complete acquisition/runtim
 gone, global state and listeners are unchanged, the pre-smoke verifier has passed, and the destination
 does not exist, the runner creates it with an exclusive atomic create and file plus parent-directory
 `fsync`. The hidden temporary and destination are registered by `(st_dev, st_ino)` ownership before
-signals are unblocked. Every owned unlink, including temporary removal and rollback, is followed by
-parent-directory `fsync`; cleanup preserves an absent, replaced, or independently created path whose
-identity is not owned by this run. It immediately runs the final no-side-effect verifier without
+signals are unblocked. Before that check it takes a non-blocking exclusive advisory `flock` on the
+package directory; every runner must hold that same lock across destination creation, the final
+verifier, ownership recheck, commit or rollback, so two cooperating runners cannot replace a pathname
+between inode comparison and cleanup. Observation rollback does not unlink the public pathname after
+a check: it uses Darwin `RENAME_EXCL` to atomically move the then-current entry to a per-run random
+quarantine, verifies the moved inode there, and deletes it only on an ownership match. A mismatched
+entry is atomically restored rather than deleted. Thus a pre-existing, replaced, or independently
+created path whose identity is not owned by this run is preserved. Every owned unlink, including
+temporary removal and rollback, is followed by parent-directory `fsync`; if unlink succeeds but
+`fsync` fails, the state retains a distinct durability-pending flag and retries the directory `fsync`
+even when the pathname is already absent. Ownership and the directory lock are released only after
+that retry succeeds.
+It immediately runs the final no-side-effect verifier without
 constructing another projection or temporary root; verifier failure atomically rolls publication
-back. After final verification the success commit explicitly rejects pending interrupt signals and
-restores the caller's handlers while delivery remains deferred; normal cleanup and commit never
-replace interrupts with `SIG_IGN`. The JSON is canonical
+back. After final verification, a first deferred section rechecks the owned destination and then
+unblocks with the runner handler still installed, delivering all pending interrupt signals fail closed.
+The atomic mask transition entering the second section is the success commit point; it releases the
+directory lock and restores the caller's handlers before later interrupts are unblocked. Normal
+cleanup and commit never replace interrupts with `SIG_IGN`. The JSON is canonical
 sorted UTF-8 with one final LF. It contains normalized version, loopback/readiness, explicit disabled
 UI/news/HTTP/metrics controls, acquisition/service/outer/cleanup deadline controls, process-group and
 explicit runtime-root cleanup facts. It never contains an

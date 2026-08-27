@@ -133,10 +133,13 @@ class ContractTests(unittest.TestCase):
         self.assertNotIn("RunOutcome", json.dumps(document, sort_keys=True))
         with tempfile.TemporaryDirectory() as temporary:
             path = Path(temporary) / "observation.json"
-            smoke.exclusive_atomic_json(path, document)
+            state = smoke.PublicationState(path)
+            smoke.exclusive_atomic_json(path, document, state)
             self.assertEqual(json.loads(path.read_text()), document)
+            smoke.release_publication_lock(state)
             with self.assertRaises(smoke.SmokeError):
-                smoke.exclusive_atomic_json(path, document)
+                smoke.exclusive_atomic_json(path, document, smoke.PublicationState(path))
+            smoke.rollback_owned_publication(state)
 
     def test_owned_publication_rollback_fsyncs_each_unlink(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -155,6 +158,123 @@ class ContractTests(unittest.TestCase):
             self.assertFalse(hidden.exists())
             self.assertFalse(observation.exists())
             self.assertEqual(directory_sync.call_count, 2)
+
+    def test_publication_directory_lock_rejects_concurrent_runner(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            observation = Path(temporary) / "observation.json"
+            first = smoke.PublicationState(observation)
+            second = smoke.PublicationState(observation)
+            smoke.acquire_publication_lock(first)
+            try:
+                with self.assertRaises(smoke.SmokeError):
+                    smoke.acquire_publication_lock(second)
+            finally:
+                smoke.release_publication_lock(first)
+            self.assertEqual(first.lock_descriptor, -1)
+            self.assertEqual(second.lock_descriptor, -1)
+
+    def test_publication_lock_close_failure_retains_retryable_ownership(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            observation = Path(temporary) / "observation.json"
+            state = smoke.PublicationState(observation)
+            smoke.acquire_publication_lock(state)
+            descriptor = state.lock_descriptor
+            close = os.close
+            calls = 0
+
+            def fail_once(candidate):
+                nonlocal calls
+                calls += 1
+                if calls == 1:
+                    raise OSError("synthetic close failure")
+                close(candidate)
+
+            with mock.patch.object(smoke.os, "close", side_effect=fail_once):
+                with self.assertRaises(smoke.SmokeError):
+                    smoke.release_publication_lock(state)
+                self.assertEqual(state.lock_descriptor, descriptor)
+                smoke.release_publication_lock(state)
+            self.assertEqual(state.lock_descriptor, -1)
+
+    def test_publication_lock_close_error_detects_already_closed_descriptor(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            observation = Path(temporary) / "observation.json"
+            state = smoke.PublicationState(observation)
+            smoke.acquire_publication_lock(state)
+            close = os.close
+
+            def close_then_fail(descriptor):
+                close(descriptor)
+                raise OSError(smoke.errno.EINTR, "synthetic interrupted close")
+
+            with mock.patch.object(smoke.os, "close", side_effect=close_then_fail):
+                with self.assertRaises(smoke.SmokeError):
+                    smoke.release_publication_lock(state)
+            self.assertEqual(state.lock_descriptor, -1)
+
+    def test_publication_lock_is_registered_before_deferred_signal_delivery(self):
+        previous = smoke.install_signal_handlers()
+        try:
+            with tempfile.TemporaryDirectory() as temporary:
+                observation = Path(temporary) / "observation.json"
+                state = smoke.PublicationState(observation)
+                flock = smoke.fcntl.flock
+
+                def interrupting_flock(descriptor, operation):
+                    result = flock(descriptor, operation)
+                    os.kill(os.getpid(), signal.SIGTERM)
+                    return result
+
+                with mock.patch.object(
+                    smoke.fcntl, "flock", side_effect=interrupting_flock
+                ):
+                    with self.assertRaises(smoke.SmokeError):
+                        smoke.acquire_publication_lock(state)
+                self.assertNotEqual(state.lock_descriptor, -1)
+                smoke.release_publication_lock(state)
+        finally:
+            smoke.restore_signal_handlers(previous)
+
+    def test_publication_lock_is_cleared_before_deferred_signal_delivery(self):
+        previous = smoke.install_signal_handlers()
+        try:
+            with tempfile.TemporaryDirectory() as temporary:
+                observation = Path(temporary) / "observation.json"
+                state = smoke.PublicationState(observation)
+                smoke.acquire_publication_lock(state)
+                close = os.close
+
+                def interrupting_close(descriptor):
+                    close(descriptor)
+                    os.kill(os.getpid(), signal.SIGTERM)
+
+                with mock.patch.object(
+                    smoke.os, "close", side_effect=interrupting_close
+                ):
+                    with self.assertRaises(smoke.SmokeError):
+                        smoke.release_publication_lock(state)
+                self.assertEqual(state.lock_descriptor, -1)
+        finally:
+            smoke.restore_signal_handlers(previous)
+
+    def test_publication_rename_unavailable_fails_closed(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            observation = Path(temporary) / "observation.json"
+            source = Path(temporary) / "source"
+            target = Path(temporary) / "target"
+            source.write_bytes(b"owned")
+            state = smoke.PublicationState(observation)
+            smoke.acquire_publication_lock(state)
+            try:
+                with mock.patch.object(
+                    smoke.ctypes, "CDLL", side_effect=OSError("synthetic symbol failure")
+                ):
+                    with self.assertRaises(smoke.SmokeError):
+                        smoke.rename_publication_exclusive(state, source, target)
+                self.assertTrue(source.exists())
+                self.assertFalse(target.exists())
+            finally:
+                smoke.release_publication_lock(state)
 
     def test_publication_cleanup_preserves_replaced_or_concurrent_observation(self):
         document = smoke.make_observation(
@@ -208,7 +328,7 @@ class ContractTests(unittest.TestCase):
             smoke.rollback_owned_publication(state)
             self.assertIsNone(state.temporary_path)
 
-    def test_destination_unlink_failure_remains_owned_for_emergency_retry(self):
+    def test_quarantined_unlink_failure_remains_owned_for_emergency_retry(self):
         with tempfile.TemporaryDirectory() as temporary:
             observation = Path(temporary) / "observation.json"
             observation.write_bytes(b"owned")
@@ -216,31 +336,77 @@ class ContractTests(unittest.TestCase):
             state.observation_identity = smoke.regular_file_identity(observation)
             original_unlink = Path.unlink
 
-            def fail_destination(path, *arguments, **keywords):
-                if path == observation:
-                    raise OSError("synthetic destination unlink failure")
+            def fail_quarantine(path, *arguments, **keywords):
+                if ".rollback." in path.name:
+                    raise OSError("synthetic quarantine unlink failure")
                 return original_unlink(path, *arguments, **keywords)
 
-            with mock.patch.object(Path, "unlink", new=fail_destination):
+            with mock.patch.object(Path, "unlink", new=fail_quarantine):
                 with self.assertRaises(smoke.SmokeError):
                     smoke.rollback_owned_publication(state)
-            self.assertTrue(observation.exists())
+            self.assertFalse(observation.exists())
             self.assertIsNotNone(state.observation_identity)
+            self.assertIsNotNone(state.observation_quarantine_path)
+            self.assertTrue(state.observation_quarantine_path.exists())
             smoke.rollback_owned_publication(state)
             self.assertFalse(observation.exists())
             self.assertIsNone(state.observation_identity)
+
+    def test_exclusive_rename_failure_preserves_owned_destination_for_retry(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            observation = Path(temporary) / "observation.json"
+            observation.write_bytes(b"owned")
+            state = smoke.PublicationState(observation)
+            state.observation_identity = smoke.regular_file_identity(observation)
+            with mock.patch.object(
+                smoke,
+                "rename_publication_exclusive",
+                side_effect=smoke.SmokeError("synthetic exclusive rename failure"),
+            ):
+                with self.assertRaises(smoke.SmokeError):
+                    smoke.rollback_owned_publication(state)
+            self.assertEqual(observation.read_bytes(), b"owned")
+            self.assertIsNotNone(state.observation_identity)
+            smoke.rollback_owned_publication(state)
+            self.assertFalse(observation.exists())
+
+    def test_replacement_in_check_to_rename_window_is_restored_not_unlinked(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            observation = Path(temporary) / "observation.json"
+            observation.write_bytes(b"owned")
+            state = smoke.PublicationState(observation)
+            state.observation_identity = smoke.regular_file_identity(observation)
+            rename = smoke.rename_publication_exclusive
+            replaced = False
+
+            def replace_then_rename(publication, source, target):
+                nonlocal replaced
+                if source == observation and not replaced:
+                    replaced = True
+                    observation.unlink()
+                    observation.write_bytes(b"external")
+                return rename(publication, source, target)
+
+            with mock.patch.object(
+                smoke, "rename_publication_exclusive", side_effect=replace_then_rename
+            ):
+                smoke.rollback_owned_publication(state)
+            self.assertTrue(replaced)
+            self.assertEqual(observation.read_bytes(), b"external")
+            self.assertIsNone(state.observation_identity)
+            self.assertIsNone(state.observation_quarantine_path)
 
     def test_directory_fsync_failures_roll_back_destination_without_residue(self):
         document = smoke.make_observation(
             "127.0.0.1", 7233, dict(smoke.EXPECTED_VERSIONS), "before\n", "before\n", True, True
         )
-        for failure_call, expected_calls in ((1, 3), (2, 3)):
+        for failure_call, expected_calls in ((1, 3), (2, 4)):
             with self.subTest(failure_call=failure_call), tempfile.TemporaryDirectory() as temporary:
                 observation = Path(temporary) / "observation.json"
                 state = smoke.PublicationState(observation)
                 call_count = 0
 
-                def fail_selected_sync(_parent):
+                def fail_selected_sync(_parent, *_arguments):
                     nonlocal call_count
                     call_count += 1
                     if call_count == failure_call:
@@ -253,6 +419,25 @@ class ContractTests(unittest.TestCase):
                 self.assertFalse(observation.exists())
                 self.assertIsNone(state.temporary_path)
                 self.assertIsNone(state.observation_identity)
+
+    def test_isolated_unlink_fsync_failure_retries_directory_durability(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            observation = Path(temporary) / "observation.json"
+            observation.write_bytes(b"owned")
+            state = smoke.PublicationState(observation)
+            state.observation_identity = smoke.regular_file_identity(observation)
+            sync = mock.Mock(side_effect=[smoke.SmokeError("synthetic fsync failure"), None])
+            with mock.patch.object(smoke, "fsync_directory", sync):
+                with self.assertRaises(smoke.SmokeError):
+                    smoke.rollback_owned_publication(state)
+                self.assertFalse(observation.exists())
+                self.assertTrue(state.observation_fsync_pending)
+                self.assertIsNotNone(state.observation_identity)
+                smoke.rollback_owned_publication(state)
+            self.assertEqual(sync.call_count, 2)
+            self.assertFalse(state.observation_fsync_pending)
+            self.assertIsNone(state.observation_identity)
+            self.assertEqual(state.lock_descriptor, -1)
 
     def test_process_group_cleanup_escalates_when_leader_exits_first(self):
         class FakeProcess:
@@ -316,6 +501,23 @@ class ContractTests(unittest.TestCase):
                 with self.assertRaises(smoke.SmokeError):
                     smoke.run_acquired_smoke(root, scratch_parent, **self.valid_gates())
             self.assertEqual(list(scratch_parent.iterdir()), [])
+
+    def test_immutable_acquisition_child_call_defers_signal_until_return(self):
+        interruption = {"interrupted": False}
+        previous = smoke.install_signal_handlers(interruption)
+        returned = []
+        try:
+            def interrupting_child_call():
+                os.kill(os.getpid(), signal.SIGTERM)
+                returned.append(True)
+                return "completed"
+
+            with self.assertRaises(smoke.SmokeError):
+                smoke.call_immutable_acquisition_child(interrupting_child_call)
+            self.assertEqual(returned, [True])
+            self.assertTrue(interruption["interrupted"])
+        finally:
+            smoke.restore_signal_handlers(previous)
 
     def test_service_process_is_registered_before_deferred_signal_delivery(self):
         root = Path(__file__).resolve().parents[4]
@@ -802,7 +1004,7 @@ class ContractTests(unittest.TestCase):
                 previous,
             )
 
-    def test_pending_signal_at_success_commit_rolls_back_owned_observation(self):
+    def test_signal_before_success_commit_boundary_rolls_back_owned_observation(self):
         root = Path(__file__).resolve().parents[4]
         observation = root / "feasibility/tf00/f3" / smoke.OBSERVATION_FILENAME
         acquisition = self.FakeAcquisition()
@@ -818,6 +1020,12 @@ class ContractTests(unittest.TestCase):
                     "runtime_root": lifecycle_root,
                 }
 
+            verify_owned = smoke.verify_owned_observation
+
+            def interrupting_verify(state):
+                os.kill(os.getpid(), signal.SIGTERM)
+                verify_owned(state)
+
             with mock.patch.object(
                 smoke, "load_local_module", side_effect=[acquisition, verifier_module]
             ), mock.patch.object(smoke, "verify_helper_constants"), mock.patch.object(
@@ -825,12 +1033,55 @@ class ContractTests(unittest.TestCase):
             ), mock.patch.object(smoke, "acquire_runtime_bundle", side_effect=acquire), mock.patch.object(
                 smoke, "_run_smoke", return_value=self.evidence()
             ), mock.patch.object(
-                smoke.signal, "sigpending", return_value={signal.SIGTERM}
+                smoke, "verify_owned_observation", side_effect=interrupting_verify
             ):
                 with self.assertRaises(smoke.SmokeError):
                     smoke.run_acquired_smoke(root, scratch_parent, **self.valid_gates())
             self.assertFalse(observation.exists())
             self.assertEqual(list(scratch_parent.iterdir()), [])
+
+    def test_signal_after_commit_mask_transition_uses_caller_handler(self):
+        observed = []
+
+        def caller_handler(signum, _frame):
+            observed.append(signum)
+
+        previous_caller = {signum: signal.getsignal(signum) for signum in smoke.INTERRUPT_SIGNALS}
+        for signum in smoke.INTERRUPT_SIGNALS:
+            signal.signal(signum, caller_handler)
+        installed = smoke.install_signal_handlers()
+        try:
+            with tempfile.TemporaryDirectory() as temporary:
+                observation = Path(temporary) / "observation.json"
+                document = smoke.make_observation(
+                    "127.0.0.1",
+                    7233,
+                    dict(smoke.EXPECTED_VERSIONS),
+                    "before\n",
+                    "before\n",
+                    True,
+                    True,
+                )
+                state = smoke.PublicationState(observation)
+                smoke.exclusive_atomic_json(observation, document, state)
+                completion = {"handlers_restored": False, "succeeded": False}
+                release = smoke.release_publication_lock
+
+                def interrupting_release(publication):
+                    os.kill(os.getpid(), signal.SIGTERM)
+                    release(publication)
+
+                with mock.patch.object(
+                    smoke, "release_publication_lock", side_effect=interrupting_release
+                ):
+                    smoke.commit_owned_publication(state, installed, completion)
+                self.assertEqual(observed, [signal.SIGTERM])
+                self.assertTrue(completion["handlers_restored"])
+                self.assertTrue(completion["succeeded"])
+                self.assertTrue(observation.exists())
+        finally:
+            for signum, handler in previous_caller.items():
+                signal.signal(signum, handler)
 
 
 if __name__ == "__main__":

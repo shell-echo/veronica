@@ -265,6 +265,12 @@ def verify_lock(data: bytes) -> None:
         "`(st_dev, st_ino)`",
         "parent-directory `fsync`",
         "pending interrupt signals",
+        "exclusive advisory `flock`",
+        "`RENAME_EXCL`",
+        "quarantine",
+        "durability-pending",
+        "atomic mask transition",
+        "does not monkeypatch",
         "F3A artifact lock Digest",
         "F3B1 runtime observation",
     )
@@ -346,8 +352,14 @@ def verify_runner_module(data: bytes, filename: Path) -> None:
         "deferred_interrupt_signals()",
         "regular_file_identity(",
         "unlink_owned_file(",
-        "fsync_directory(path.parent)",
-        "signal.sigpending().intersection(INTERRUPT_SIGNALS)",
+        "fcntl.flock(",
+        "rename_publication_exclusive(",
+        "observation_quarantine_path",
+        "observation_fsync_pending",
+        "fsync_directory(state.observation_path.parent, state.lock_descriptor)",
+        "call_immutable_acquisition_child(",
+        "verify_owned_observation(",
+        "commit_owned_publication(",
         "restore_signal_handlers(previous_signals)",
         "run_bounded_child(",
     ):
@@ -364,6 +376,7 @@ def verify_runner_module(data: bytes, filename: Path) -> None:
         "remove_lifecycle_root(lifecycle_root)",
         "exclusive_atomic_json(observation, document, publication_state)",
         "expect_observation=True",
+        "commit_owned_publication(publication_state, previous_signals, completion_state)",
     )
     positions = [acquired_source.find(marker) for marker in ordering]
     if any(position < 0 for position in positions) or positions != sorted(positions):

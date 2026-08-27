@@ -31,16 +31,16 @@ T1/T4 candidates与两个HypothesisDisposition均为`pass`；Python reference T1
 保持`excluded`。F2已完成；F3A六路径、28项对抗测试、current/no-Git全链及最终独立`0/0/0`审查已闭合。
 F3B1五路径、34项测试、7个精确artifact共`80194803` bytes的受限runtime/version inspection、current/no-Git
 全链与最终累计独立`0/0/0`也已闭合；观察到CLI `1.8.2`、embedded Server `1.31.2`、Python `3.14.7`
-与Temporal SDK `1.31.0`。未启动service/workflow、运行T2/T3或形成disposition/report；F3B2 初始 ProjectControl
+与Temporal SDK `1.31.0`。F3B1未启动service/workflow、运行T2/T3或形成disposition/report；F3B2 初始 ProjectControl
 candidate `cff7b7e` 的独立 review 发现 `0 blocker / 1 major / 0 minor` 顺序缺口；correction candidate `a03a670`
 的第二轮 review 与 successor `712a5a5` 的第三轮 review 均为 `0 blocker / 1 major / 0 minor`，最终 successor
 `dfe6869` 通过独立 `0/0/0`，ProjectControl dispatch 已接受；technical candidate dispatch 的语义审查和
 provenance correction 均通过独立 `0/0/0`。四个 pre-smoke technical 文件、12项专项测试、current/no-Git
 verifier 与最终独立 `0/0/0` 审查已闭合，`DEV_SERVER_OBSERVATION.json` 按 pre-smoke contract 保持缺失，
-service smoke 尚未运行。后续核对发现 F3B1 cleanup 与 F3B2 所需已装配 runtime 之间缺少 reviewed handoff。
-首个三路径 runtime-handoff candidate 的独立 review=`0/1/0`：外层 deadline 与2 GiB aggregate scratch未闭合；
-distinct successor 已完整修正并通过独立`0/0/0`。当前只在同三份 ProjectControl closeout 并派发四路径
-technical correction；该 closeout 通过独立审查前，技术写入、artifact acquisition 与smoke均未授权。Contract、
+service smoke 已实际运行一次并以 acquisition network I/O 的 `[Errno 60] Operation timed out` 停止。没有
+observation；task-local lifecycle root、listener 与相关进程均已 cleanup。当前 [F3B2 timeout observability
+recovery](plans/TF00_F3B2_TIMEOUT_OBSERVABILITY_RECOVERY.md) 只派发 ProjectControl candidate；该 candidate
+独立`0/0/0` review 前，技术写入、artifact acquisition 与 retry 均未授权。Contract、
 Application、Module、Gate/Evidence 和 Application implementation 均未开始。RC00 R0 只读 readiness 已在
 2026-08-26 完成：baseline `a758c219fd9f14a015368ab95914ed7386c05afc` 的 236 个 tracked paths 已分类，r24
 与 TF00 F1-F3B1 的 current-reader/history 依赖已盘点，R1-R3 exact allowlist 已冻结。完整 no-Git export 的
@@ -72,7 +72,7 @@ correction successor `2a513be` 已通过独立 `0/0/0` review 并接受；R4 can
 | BP03R2 | `accepted` | r21 lifecycle 已闭合，现为 immutable historical accepted predecessor；r20 保持 immutable unaccepted。 |
 | BP03R3 | `accepted` | r22 lifecycle 已闭合，现为 immutable historical accepted predecessor。 |
 | BP04 | `accepted` | r23 保持 immutable unaccepted；r24 B1/corrected D0/D3 reviews、D1-D2、current/no-Git strict accepted-consumption、完整负向矩阵与 D4 closeout 已闭合；r24 为 current selected accepted input。 |
-| TF00 | `in_progress` | F2完成且T1/T4均为`pass`；F3A与F3B1已闭合。F3B2既有ProjectControl/technical dispatch与pre-smoke technical candidate均已通过适用独立`0/0/0`；四个technical文件和12项测试已闭合，observation缺失且smoke未运行。首个runtime-handoff candidate review=`0/1/0`，distinct successor review=`0/0/0`；当前三路径closeout正派发四路径technical correction，closeout review前未授权技术写入、artifact acquisition、worker/workflow、T2/T3或新disposition/report。 |
+| TF00 | `in_progress` | F2完成且T1/T4均为`pass`；F3A/F3B1已闭合。F3B2 一次 actual smoke 在 acquisition network I/O timeout 后完成 cleanup，observation仍缺失；当前 timeout observability recovery 只派发 ProjectControl candidate。其独立`0/0/0` review 前不得修改技术文件、获取 artifact、运行 service/retry、worker/workflow、T2/T3或新disposition/report。 |
 | RC00 | `accepted` | R0 只读 readiness、R1、R2、R3 与 R4 均已完成；R4 candidate `b917d1a` 相对 baseline `71e5d73` 通过独立 review=`0/0/0`，65-path retained tree 的 no-Git self-contained 验证已闭合；R4 未修改 r24、TF00、BP05 semantic 或 trusted tuple。 |
 | BP05 | `planned` | BP04 accepted dependency 已满足；继续等待 TF00 accepted report；随后先完成 runtime-composition completeness disposition，当前无 writer。 |
 
@@ -95,6 +95,10 @@ correction successor `2a513be` 已通过独立 `0/0/0` review 并接受；R4 can
   aggregate scratch修正finding并通过独立`0/0/0`。当前closeout仍只写本文件、`plans/README.md`与TF00计划，
   派发后继四路径technical correction；closeout与后继technical candidate各自独立`0/0/0`前不得获取artifact或
   运行service，smoke pass/cleanup与F3B2 closeout review全部通过前仍不得进入F3B3 T2/T3。
+- F3B2 已发生一次 actual smoke：已通过 pre-smoke verifier，但 locked acquisition network I/O 以 `[Errno 60]
+  Operation timed out` 停止。没有 observation；task-local lifecycle root、listener 与相关进程均已 cleanup。
+  该错误目前只能归因到 acquisition transfer 边界，不能确定 artifact/operation 或系统原因；后继仅由
+  `TF00_F3B2_TIMEOUT_OBSERVABILITY_RECOVERY.md` 的独立审查后续派发。
 
 ## 当前 accepted upstream input
 
@@ -253,8 +257,10 @@ canonical source、Digest input、record input 或 trust authority。
   input、r22为immutable historical accepted predecessor，r23继续immutable unaccepted，BP05保持`planned`。
   TF00 F1与F2A-F2B3均已闭合，T1/T4 HypothesisDisposition均为`pass`；F3A已闭合。F3B1五路径、34项测试、
   7个精确artifact的受限runtime/version inspection、current/no-Git全链与最终累计独立`0/0/0`已闭合；
-  未启动service/workflow、运行T2/T3或形成disposition/report。F3B2 初始 candidate `cff7b7e` review=`0/1/0`，
-  correction candidate `a03a670` 第二轮 review=`0/1/0`，successor `712a5a5` 第三轮 review=`0/1/0`，最终 successor `dfe6869` review=`0/0/0`，technical candidate dispatch、provenance correction与最终technical candidate均已通过独立`0/0/0`；四个pre-smoke technical文件已创建，observation保持缺失；首个runtime-handoff candidate review=`0/1/0`，distinct successor review=`0/0/0`，当前三路径closeout派发四路径technical correction；当前无
+  F3B1未启动service/workflow、运行T2/T3或形成disposition/report。F3B2 既有 ProjectControl 与 technical
+  candidate 均已通过适用独立`0/0/0`；一次 actual smoke 在 acquisition network I/O timeout 后 cleanup，
+  observation保持缺失。当前 timeout observability recovery 只派发 ProjectControl candidate，review 前不授权
+  技术写入、artifact acquisition、service 或 retry；当前无
   Contract、Application、Gate/Evidence、technology selection或maturity。
 - BP02R1 r15 exact B1 candidate 的 Blueprint Digest 是
   `sha256:d6eae2c21f1e666292bafb44741182affec123eba5224404558205551c24a38f`；新增 ADR Digests 分别是
@@ -297,8 +303,9 @@ canonical source、Digest input、record input 或 trust authority。
   c14n-v2 语义。
 - TF00 F1与F2A-F2B3均已闭合，F2完成且T1/T4 HypothesisDisposition均为`pass`；F3A已闭合。F3B1五路径、
   34项测试、7个精确artifact的受限runtime/version inspection、current/no-Git全链与最终累计独立`0/0/0`
-  已闭合；未启动service/workflow、运行T2/T3或形成新disposition/report。F3B2 初始 candidate `cff7b7e` review=
-  `0/1/0`，correction candidate `a03a670` 第二轮 review=`0/1/0`，successor `712a5a5` 第三轮 review=`0/1/0`，最终 successor `dfe6869` review=`0/0/0`，technical candidate dispatch、provenance correction与最终technical candidate均已通过独立`0/0/0`；四个pre-smoke technical文件已创建，observation保持缺失；首个runtime-handoff candidate review=`0/1/0`，distinct successor review=`0/0/0`，当前三路径closeout派发四路径technical correction；已有
+  已闭合；F3B1未启动service/workflow、运行T2/T3或形成新disposition/report。F3B2 既有 ProjectControl 与
+  technical candidate 已通过适用独立`0/0/0`；一次 actual smoke 在 acquisition network I/O timeout 后 cleanup，
+  observation保持缺失。当前 timeout observability recovery 只派发 ProjectControl candidate；已有
   disposition范围仍仅限F2的T1/T4，尚无TF00 report；
   Contract、Application、Module、Gate/Evidence、
   Kernel Freeze、Evaluation 和所有后继 maturity conclusion 均未开始。

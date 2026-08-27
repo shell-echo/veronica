@@ -18,10 +18,9 @@ ProjectControl dispatch 的初始 candidate `cff7b7e` 与后续 correction candi
 `dfe6869` 通过独立 `0 blocker / 0 major / 0 minor` review，ProjectControl 派发已接受。technical candidate
 dispatch、provenance correction 与最终 technical candidate 均已通过独立 `0 blocker / 0 major / 0 minor`
 review；四个 pre-smoke technical 文件与12项专项测试已闭合，`DEV_SERVER_OBSERVATION.json`保持缺失，service
-smoke尚未运行。F3B1 cleanup与F3B2所需已装配runtime之间缺少reviewed handoff；首个三路径candidate独立
-review=`0 blocker / 1 major / 0 minor`，distinct successor修正外层deadline与2 GiB aggregate scratch后通过
-独立`0 blocker / 0 major / 0 minor` review；当前三路径closeout只派发四路径technical correction，artifact
-acquisition与实验仍未授权，BP05 writer仍未授权。首次F0 exact
+smoke 已实际运行一次并以 acquisition network I/O 的 `[Errno 60] Operation timed out` 停止；没有 observation，
+task-local lifecycle root、listener 与相关进程均已清零。当前 F3B2 由独立的 timeout observability recovery
+ProjectControl 切片治理：在其 review 通过前不得修改技术文件、获取 artifact 或运行另一 smoke，BP05 writer仍未授权。首次F0 exact
 independent review=`0 blocker / 1 major / 0 minor`：多候选run outcome缺少到单一T项disposition的确定归约，
 且upstream non-applicable例外与TF00 accepted条件不闭合；successor correction已闭合两层结果模型，corrected
 exact review=`0 blocker / 0 major / 0 minor`。F1首次审查发现三个Major，第二次审查发现一个Major与一个
@@ -732,6 +731,19 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
 - closeout验证至少包括exact三路径scope、`git diff --check`、regular UTF-8/LF、current/no-Git
   F1/F2/F3A/F3B1/F3B2/r24、observation缺失、无secret与残留。review非`0/0/0`即停止并使用distinct successor；
   不得把ProjectControl review外推为技术、feasibility、Gate/Evidence、selection或maturity结论。
+
+### F3B2 timeout observability recovery dispatch (2026-08-27)
+
+- F3B2 在既有 review gates 通过后进行了一次实际 smoke，并在通过 pre-smoke verifier 后以
+  `[Errno 60] Operation timed out` 失败。`DEV_SERVER_OBSERVATION.json` 保持缺失，task-local lifecycle root、
+  loopback listener 与相关进程均经 cleanup 核对清零。
+- 该裸 I/O error 只能由 current runner 的 locked acquisition transfer 边界向上传播；它不能确定具体 artifact 或
+  transfer 子操作，也不证明公网、远端、Temporal 或架构问题。F3B2 closeout 未发行，F3B3 继续阻断。
+- 后继工作只由 [timeout observability recovery](TF00_F3B2_TIMEOUT_OBSERVABILITY_RECOVERY.md) 派发：在该
+  ProjectControl candidate independent `0/0/0` review 前，technical paths、artifact acquisition、service 和 retry
+  均未授权。其后技术候选只可为 locked artifact transfer 增加无 secret 的归因；技术候选 review=`0/0/0` 后才可
+  运行一次 diagnostic retry。它不得改变 F3B1 helper、locked inputs、deadlines、limits、network boundary 或 F3B2
+  pass/closeout 条件。
 
 ### F2 T1 与 T4：事务、Outbox/Inbox 与未知副作用
 

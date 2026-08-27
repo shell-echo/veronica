@@ -685,7 +685,7 @@ def wait_ready(
     validate_port(port)
     next_scratch_check = time.monotonic()
     while True:
-        if process.poll() is not None:
+        if child_exited_without_reap(process.pid):
             _fail("server exited before loopback readiness")
         if monitor_pgid is not None:
             assert_group_limits(monitor_pgid)
@@ -1003,11 +1003,12 @@ def _terminate_process_group(
         return group_settled_or_unknown()
 
     try:
-        signal_owned_process_group(pgid, signal.SIGTERM)
-        if not wait_for_group(STOP_GRACE_SECONDS):
-            signal_owned_process_group(pgid, signal.SIGKILL)
-            if not wait_for_group(KILL_GRACE_SECONDS):
-                _fail("process-group did not terminate within bounded grace")
+        if not group_settled_or_unknown():
+            signal_owned_process_group(pgid, signal.SIGTERM)
+            if not wait_for_group(STOP_GRACE_SECONDS):
+                signal_owned_process_group(pgid, signal.SIGKILL)
+                if not wait_for_group(KILL_GRACE_SECONDS):
+                    _fail("process-group did not terminate within bounded grace")
         process.wait(timeout=cleanup_seconds(KILL_GRACE_SECONDS))
         stdout, stderr = process.communicate(timeout=cleanup_seconds(KILL_GRACE_SECONDS))
     except (OSError, subprocess.TimeoutExpired) as error:

@@ -405,6 +405,11 @@ def verify_runner_module(data: bytes, filename: Path) -> None:
     for forbidden in ("proc_listallpids", "os.getpgid"):
         if forbidden in group_source:
             fail(f"process-group enumeration has a per-PID race: {forbidden}")
+    readiness_source = inspect.getsource(runner.wait_ready)
+    if "child_exited_without_reap(process.pid)" not in readiness_source:
+        fail("service readiness does not preserve leader identity")
+    if "process.poll()" in readiness_source:
+        fail("service readiness reaps the leader before teardown")
     acquired_source = inspect.getsource(runner.run_acquired_smoke)
     ordering = (
         "require_pre_smoke_gates(",

@@ -69,6 +69,22 @@ class ContractTests(unittest.TestCase):
             signal.SIG_UNBLOCK, smoke.INTERRUPT_SIGNALS
         )
 
+    def test_service_readiness_observes_early_exit_without_reaping(self):
+        process = mock.Mock()
+        process.pid = 101
+        with mock.patch.object(
+            smoke, "child_exited_without_reap", return_value=True
+        ) as exited:
+            with self.assertRaisesRegex(smoke.SmokeError, "server exited"):
+                smoke.wait_ready(
+                    process,
+                    "127.0.0.1",
+                    7233,
+                    smoke.Deadline(5),
+                )
+        exited.assert_called_once_with(101)
+        process.poll.assert_not_called()
+
     def test_loopback_and_port_boundaries_fail_closed(self):
         for host in ("0.0.0.0", "::", "localhost", "192.0.2.1"):
             with self.subTest(host=host):
@@ -449,11 +465,12 @@ class ContractTests(unittest.TestCase):
                 return b"", b""
 
         process = FakeProcess()
+        states = iter((False, True, True))
 
         def group_state(_process, _pgid):
             if process.reaped:
                 raise AssertionError("released PGID was queried after reap")
-            return True, {99}, 0
+            return next(states), {99}, 0
 
         with mock.patch.object(
             smoke, "inspect_owned_process_group", side_effect=group_state

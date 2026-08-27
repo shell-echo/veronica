@@ -72,6 +72,8 @@ while a newly created lifecycle/smoke root, child process group, or publication 
 for cleanup; deferred `SIGTERM` or `SIGINT` is then delivered to the installed fail-closed handler.
 Every F3B2 bounded or service child explicitly unblocks `SIGTERM` and `SIGINT` in its pre-exec limits
 hook, so the parent's short registration mask is never inherited across exec.
+Readiness observes early service exit through `waitid` with `WNOWAIT`; it never polls or reaps the
+service leader before the same owned-group teardown completes.
 The immutable F3B1 helper cannot expose its post-`Popen` local process state to this runner, so each
 of its three exact, absolute-deadline-bounded child-producing calls instead starts with no existing
 direct child and keeps `SIGTERM` and `SIGINT` deliverable. The wrapper uses Darwin

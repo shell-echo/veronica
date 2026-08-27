@@ -76,20 +76,21 @@ direct child and keeps `SIGTERM` and `SIGINT` deliverable. The wrapper uses Darw
 `proc_listchildpids` after any exceptional unwind to identify a child exposed in the immutable
 helper's `Popen`-to-registration gap. An explicit enumeration-pending ownership state is registered
 before every enumeration; emergency cleanup re-enumerates that state, and a repeated enumeration
-failure remains owned and fails closed. Before `SIGTERM`, the wrapper freezes each PID and PGID and
-never resolves a PGID from that PID again. Darwin `waitid` with `WNOWAIT` observes direct-child exit
-without reaping; the frozen PID/PGID targets remain reserved through any `SIGKILL` decision, and only
-then are direct children reaped. A normal return must also have no direct child. Thus an interrupt
-stops the current helper call before a later child-producing call can begin, every child inherits an
-unblocked interrupt
-signal mask, and PID reuse cannot redirect escalation. The wrapper does not monkeypatch the helper
-or defer `SIGALRM`.
+failure remains owned and fails closed without deleting or clearing lifecycle-root ownership. Before
+`SIGTERM`, the wrapper freezes each PID and PGID and never resolves a PGID from that PID again. Darwin
+`waitid` with `WNOWAIT` observes direct-child exit without reaping; the frozen PID/PGID targets remain
+reserved through any `SIGKILL` decision, and only then are direct children reaped. A normal return
+must also have no direct child. Thus an interrupt stops the current helper call before a later
+child-producing call can begin, every child inherits an unblocked interrupt signal mask, and PID
+reuse cannot redirect escalation. The wrapper does not monkeypatch the helper or defer `SIGALRM`.
 Normal success sends `SIGTERM`, waits a bounded five
 seconds, sends `SIGKILL` when necessary, then waits and reaps the complete process group inside the
 service deadline. On exception, signal, interruption or outer deadline, only one shared 30-second
 emergency cleanup window may terminate/reap that group, roll back an observation and delete smoke,
 acquisition and runtime roots. That window starts no probe, verifier, publication, retry, service or
-new phase. Residue after it is fail closed.
+new phase. Emergency root deletion starts only after acquisition-child and service-process ownership
+are both proven cleared. A failed enumeration, termination or root deletion retains the corresponding
+ownership state. Residue after the window is fail closed.
 
 At most one server process-group child is started and at most eight group members may exist. The
 runner uses a minimal task-local environment, no inherited proxy or credential settings, no global

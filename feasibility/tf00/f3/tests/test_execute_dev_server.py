@@ -618,7 +618,14 @@ class ContractTests(unittest.TestCase):
         )
 
     def test_post_action_child_enumeration_failure_stays_unknown(self):
-        lifecycle_state = {"acquisition_children": None}
+        lifecycle_state = {
+            "acquisition_children": None,
+            "database": None,
+            "lifecycle_root": None,
+            "pgid": None,
+            "process": None,
+            "scratch": None,
+        }
         empty = smoke.AcquisitionChildOwnership(frozenset(), frozenset(), frozenset())
         action = mock.Mock(return_value="completed")
         with mock.patch.object(
@@ -635,7 +642,19 @@ class ContractTests(unittest.TestCase):
         )
 
         with tempfile.TemporaryDirectory() as temporary:
-            publication = smoke.PublicationState(Path(temporary) / "observation.json")
+            temporary_root = Path(temporary)
+            lifecycle_root = temporary_root / "lifecycle"
+            lifecycle_root.mkdir()
+            scratch = lifecycle_root / "scratch"
+            scratch.mkdir()
+            database = scratch / "state.sqlite"
+            database.write_bytes(b"state")
+            lifecycle_state.update(
+                lifecycle_root=lifecycle_root,
+                scratch=scratch,
+                database=database,
+            )
+            publication = smoke.PublicationState(temporary_root / "observation.json")
             with mock.patch.object(
                 smoke,
                 "capture_acquisition_child_ownership",
@@ -645,10 +664,14 @@ class ContractTests(unittest.TestCase):
                     smoke.emergency_lifecycle_cleanup(
                         publication, lifecycle_state, self.FakeAcquisition()
                     )
-        self.assertEqual(
-            lifecycle_state["acquisition_children"],
-            smoke.ACQUISITION_CHILDREN_UNKNOWN,
-        )
+            self.assertEqual(
+                lifecycle_state["acquisition_children"],
+                smoke.ACQUISITION_CHILDREN_UNKNOWN,
+            )
+            self.assertEqual(lifecycle_state["lifecycle_root"], lifecycle_root)
+            self.assertEqual(lifecycle_state["scratch"], scratch)
+            self.assertEqual(lifecycle_state["database"], database)
+            self.assertTrue(lifecycle_root.exists())
 
     def test_emergency_reenumerates_unknown_children_before_cleanup(self):
         lifecycle_state = {
@@ -663,7 +686,11 @@ class ContractTests(unittest.TestCase):
             frozenset({4321}), frozenset({4321}), frozenset()
         )
         with tempfile.TemporaryDirectory() as temporary:
-            publication = smoke.PublicationState(Path(temporary) / "observation.json")
+            temporary_root = Path(temporary)
+            lifecycle_root = temporary_root / "lifecycle"
+            lifecycle_root.mkdir()
+            lifecycle_state["lifecycle_root"] = lifecycle_root
+            publication = smoke.PublicationState(temporary_root / "observation.json")
             with mock.patch.object(
                 smoke, "capture_acquisition_child_ownership", return_value=ownership
             ) as capture, mock.patch.object(
@@ -675,6 +702,70 @@ class ContractTests(unittest.TestCase):
         capture.assert_called_once_with()
         terminate.assert_called_once_with(ownership)
         self.assertIsNone(lifecycle_state["acquisition_children"])
+        self.assertIsNone(lifecycle_state["lifecycle_root"])
+        self.assertFalse(lifecycle_root.exists())
+
+    def test_emergency_retains_process_and_root_when_service_cleanup_fails(self):
+        class FakeProcess:
+            pid = 4321
+
+        process = FakeProcess()
+        with tempfile.TemporaryDirectory() as temporary:
+            temporary_root = Path(temporary)
+            lifecycle_root = temporary_root / "lifecycle"
+            lifecycle_root.mkdir()
+            lifecycle_state = {
+                "acquisition_children": None,
+                "database": lifecycle_root / "state.sqlite",
+                "lifecycle_root": lifecycle_root,
+                "pgid": 4321,
+                "process": process,
+                "scratch": lifecycle_root,
+            }
+            publication = smoke.PublicationState(temporary_root / "observation.json")
+            with mock.patch.object(
+                smoke,
+                "terminate_process_group",
+                side_effect=smoke.SmokeError("synthetic process cleanup failure"),
+            ):
+                with self.assertRaises(smoke.SmokeError):
+                    smoke.emergency_lifecycle_cleanup(
+                        publication, lifecycle_state, self.FakeAcquisition()
+                    )
+            self.assertIs(lifecycle_state["process"], process)
+            self.assertEqual(lifecycle_state["pgid"], 4321)
+            self.assertEqual(lifecycle_state["lifecycle_root"], lifecycle_root)
+            self.assertTrue(lifecycle_root.exists())
+
+    def test_emergency_retains_root_state_when_root_deletion_fails(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            temporary_root = Path(temporary)
+            lifecycle_root = temporary_root / "lifecycle"
+            lifecycle_root.mkdir()
+            database = lifecycle_root / "state.sqlite"
+            database.write_bytes(b"state")
+            lifecycle_state = {
+                "acquisition_children": None,
+                "database": database,
+                "lifecycle_root": lifecycle_root,
+                "pgid": None,
+                "process": None,
+                "scratch": lifecycle_root,
+            }
+            publication = smoke.PublicationState(temporary_root / "observation.json")
+            with mock.patch.object(
+                smoke,
+                "remove_lifecycle_root",
+                side_effect=smoke.SmokeError("synthetic root cleanup failure"),
+            ):
+                with self.assertRaises(smoke.SmokeError):
+                    smoke.emergency_lifecycle_cleanup(
+                        publication, lifecycle_state, self.FakeAcquisition()
+                    )
+            self.assertEqual(lifecycle_state["lifecycle_root"], lifecycle_root)
+            self.assertEqual(lifecycle_state["scratch"], lifecycle_root)
+            self.assertEqual(lifecycle_state["database"], database)
+            self.assertTrue(lifecycle_root.exists())
 
     def test_acquisition_escalation_never_rediscovers_reaped_pid_group(self):
         ownership = smoke.AcquisitionChildOwnership(

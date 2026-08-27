@@ -2056,13 +2056,16 @@ def emergency_lifecycle_cleanup(
     failures: list[BaseException] = []
     emergency_end = time.monotonic() + EMERGENCY_LIFECYCLE_CLEANUP_SECONDS
 
-    def attempt(action: Callable[[], None]) -> None:
+    def attempt(action: Callable[[], None]) -> bool:
+        succeeded = False
         try:
             action()
+            succeeded = True
         except BaseException as error:
             failures.append(error)
         if time.monotonic() >= emergency_end:
             raise SmokeError("emergency F3B2 lifecycle cleanup deadline exceeded")
+        return succeeded
 
     with ignored_interrupt_signals(), acquisition.absolute_deadline(
         emergency_end,
@@ -2070,6 +2073,7 @@ def emergency_lifecycle_cleanup(
     ):
         attempt(lambda: rollback_owned_publication(publication_state))
         acquisition_children = lifecycle_state.get("acquisition_children")
+        acquisition_children_settled = acquisition_children is None
         if acquisition_children == ACQUISITION_CHILDREN_UNKNOWN:
             try:
                 acquisition_children = capture_acquisition_child_ownership()
@@ -2077,15 +2081,17 @@ def emergency_lifecycle_cleanup(
             except BaseException as error:
                 failures.append(error)
         if isinstance(acquisition_children, AcquisitionChildOwnership):
-            previous_failures = len(failures)
-            attempt(lambda: terminate_unregistered_acquisition_children(acquisition_children))
-            if len(failures) == previous_failures:
+            if attempt(lambda: terminate_unregistered_acquisition_children(acquisition_children)):
                 lifecycle_state["acquisition_children"] = None
+                acquisition_children_settled = True
+        elif acquisition_children not in (None, ACQUISITION_CHILDREN_UNKNOWN):
+            failures.append(SmokeError("unknown acquisition-child ownership state"))
         process = lifecycle_state.get("process")
+        service_process_settled = process is None
         if process is not None:
             pgid = lifecycle_state.get("pgid")
             process_group = pgid if isinstance(pgid, int) else process.pid
-            attempt(
+            if attempt(
                 lambda: terminate_process_group(
                     process,
                     process_group,
@@ -2093,12 +2099,17 @@ def emergency_lifecycle_cleanup(
                     scratch_root=lifecycle_state.get("lifecycle_root"),
                     scratch_counter=aggregate_regular_bytes,
                 )
-            )
-            lifecycle_state["process"] = None
-            lifecycle_state["pgid"] = None
+            ):
+                lifecycle_state["process"] = None
+                lifecycle_state["pgid"] = None
+                service_process_settled = True
         lifecycle_root = lifecycle_state.get("lifecycle_root")
-        if lifecycle_root is not None:
-            attempt(lambda: remove_lifecycle_root(lifecycle_root))
+        if (
+            lifecycle_root is not None
+            and acquisition_children_settled
+            and service_process_settled
+            and attempt(lambda: remove_lifecycle_root(lifecycle_root))
+        ):
             lifecycle_state["lifecycle_root"] = None
             lifecycle_state["scratch"] = None
             lifecycle_state["database"] = None

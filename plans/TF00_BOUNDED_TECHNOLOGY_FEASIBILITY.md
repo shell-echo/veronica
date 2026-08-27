@@ -749,15 +749,15 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
   selection、Gate/Evidence 或 BP05 输入。retry 已用尽；F3B2 保持 blocked，F3B3 不得派发或运行。后继调查只能由新的
   已索引、独立 review 的切片授权，不能修改 F3B1 helper、locked inputs、deadlines、limits、network boundary 或 retry policy。
 
-### F3B2 transfer attribution capability assessment (2026-08-27, ProjectControl candidate)
+### F3B2 transfer attribution capability assessment (2026-08-27, accepted)
 
-- [transfer attribution capability assessment](TF00_F3B2_TRANSFER_ATTRIBUTION_CAPABILITY_ASSESSMENT.md) 只读检查
-  current runner、immutable helper、execution lock 与既有 tests，判定现有边界能否可靠细分既有
-  `download-transfer` failure。它不派发技术 writer，不授权 artifact acquisition、service、socket、scratch、retry、
-  F3B3、worker/workflow、T2/T3、observation 或新 disposition/report。
-- candidate 的 exact writer allowlist 只有该新计划、`plans/README.md`、本计划与 `STATUS.md`。它必须独立
-  review=`0/0/0`；非零 finding 或任何 protected-path/network/service drift 立即停止。即使 review 通过，F3B2
-  仍保持 blocked，后继技术调查也必须另建并独立 review 的切片。
+- [transfer attribution capability assessment](TF00_F3B2_TRANSFER_ATTRIBUTION_CAPABILITY_ASSESSMENT.md) 已通过
+  independent `0/0/0` review。它只读检查 current runner、immutable helper、execution lock 与既有 tests，结论是：
+  现有边界无法可靠细分既有 `download-transfer` failure，不能把 helper 内部控制流或 timeout 归为连接、请求/响应、
+  正文读取、DNS 或 TLS。
+- assessment 不派发技术 writer，不授权 artifact acquisition、service、socket、scratch、retry、F3B3、worker/workflow、
+  T2/T3、observation 或新 disposition/report。F3B2 保持 blocked；任何评估 helper 边界变更的后继技术调查都必须另建并
+  独立 review 的切片，先明确安全、兼容、供应链、测试与重新执行成本。
 
 ### F2 T1 与 T4：事务、Outbox/Inbox 与未知副作用
 

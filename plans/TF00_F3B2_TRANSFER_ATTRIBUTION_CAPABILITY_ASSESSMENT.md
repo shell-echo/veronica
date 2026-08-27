@@ -2,7 +2,7 @@
 
 ## 状态
 
-`in_progress`。这是在 timeout observability recovery 已 `blocked` 后的独立、只读 ProjectControl candidate。它只判定当前锁定边界能否为既有下载失败提供更细的、可靠且无 secret 的传输子阶段归因；不派发技术 writer、artifact acquisition、service 或 retry。
+`accepted`。这是在 timeout observability recovery 已 `blocked` 后的独立、只读 ProjectControl assessment。其 exact candidate 已通过 independent `0 blocker / 0 major / 0 minor` review。判定结论是：在不改变 immutable helper 或锁定运行边界的条件下，当前 runner 不具备可靠、脱敏且可归一化消费的传输子阶段归因能力；不派发技术 writer、artifact acquisition、service 或 retry。
 
 ## 已证明事实与问题
 
@@ -10,6 +10,12 @@
 - 当前 F3B2 runner 只能在 immutable F3B1 `download_artifact()` 调用的外层捕获异常，因而只能稳定报告 artifact ID、locked initial host 与 `phase=download-transfer`。它没有 helper 内部操作的完成或失败信号。
 - immutable helper 内部包含 `open_response()` 的连接/请求/响应路径和 `stream_verified_body()` 的 header/body-read 路径，但这些边界都不经当前 helper public result 或异常类型归一化后暴露给 runner。
 - F3B1 helper、locked URL/Digest、版本、deadline、host、retry policy 与 network boundary 都是只读输入；既有 lock 明确禁止 helper 修改、monkeypatch、额外网络探测和持久失败产物。
+
+## 判定结论
+
+- 现有证据只能稳定支持 artifact ID、locked initial host 与 `download-transfer`；它不能可靠区分连接、请求/响应或正文读取，更不能把本次 timeout 归为 DNS、TLS 或任一 helper 内部操作。
+- 因为任何细分标签都需要修改 immutable helper、改变对 raw exception 的安全归一化契约，或引入额外网络证据，本计划不派发技术修正、不授权第三次运行，也不修改锁定输入。
+- F3B2 保持 `blocked`，F3B3 不得派发或运行。后继如果要评估 helper 边界的变更，必须先以新的、已索引并独立 review 的切片明确安全、兼容、供应链、测试与重新执行成本。
 
 ## Scope
 
@@ -41,7 +47,7 @@
 - `plans/TF00_BOUNDED_TECHNOLOGY_FEASIBILITY.md`
 - `STATUS.md`
 
-同一边界只有一个 writer。该 candidate 只记录分析与阻断结论；它不授权技术文件、外部副作用或 F3B3。候选冻结后必须取得未参与修改者的 independent `0 blocker / 0 major / 0 minor` review；非零 finding 保留 candidate 并停止，不得以该 finding 为由接触网络或修改锁定输入。
+同一边界只有一个 writer。该 candidate 已通过未参与修改者的 independent `0 blocker / 0 major / 0 minor` review；本计划至此闭合。该 assessment 不授权技术文件、外部副作用或 F3B3；任何非零后继 finding 仍不得作为接触网络或修改锁定输入的理由。
 
 ## 验证
 

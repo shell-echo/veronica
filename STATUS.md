@@ -42,8 +42,9 @@ observation；task-local lifecycle root、listener 与相关进程均已 cleanup
 recovery](plans/TF00_F3B2_TIMEOUT_OBSERVABILITY_RECOVERY.md) 的 ProjectControl 与四路径 technical diagnostic
 candidates 均已通过独立`0/0/0` review；唯一 diagnostic retry 在 `temporalio-1.31.0-cp310-abi3-darwin-arm64`
 的 locked `download-transfer` 阶段失败。没有 observation、7233 listener 或工作树漂移；F3B2 保持 blocked。
-当前 [transfer attribution capability assessment](plans/TF00_F3B2_TRANSFER_ATTRIBUTION_CAPABILITY_ASSESSMENT.md)
-只进行现有 runner/immutable helper 边界的只读 ProjectControl 判定，不得 retry、派发/运行 F3B3。Contract、
+[transfer attribution capability assessment](plans/TF00_F3B2_TRANSFER_ATTRIBUTION_CAPABILITY_ASSESSMENT.md) 已通过
+独立`0/0/0` review，确认现有 runner/immutable helper 边界无法可靠细分该失败；F3B2 继续 blocked，不得 retry、
+派发/运行 F3B3。Contract、
 Application、Module、Gate/Evidence 和 Application implementation 均未开始。RC00 R0 只读 readiness 已在
 2026-08-26 完成：baseline `a758c219fd9f14a015368ab95914ed7386c05afc` 的 236 个 tracked paths 已分类，r24
 与 TF00 F1-F3B1 的 current-reader/history 依赖已盘点，R1-R3 exact allowlist 已冻结。完整 no-Git export 的
@@ -75,7 +76,7 @@ correction successor `2a513be` 已通过独立 `0/0/0` review 并接受；R4 can
 | BP03R2 | `accepted` | r21 lifecycle 已闭合，现为 immutable historical accepted predecessor；r20 保持 immutable unaccepted。 |
 | BP03R3 | `accepted` | r22 lifecycle 已闭合，现为 immutable historical accepted predecessor。 |
 | BP04 | `accepted` | r23 保持 immutable unaccepted；r24 B1/corrected D0/D3 reviews、D1-D2、current/no-Git strict accepted-consumption、完整负向矩阵与 D4 closeout 已闭合；r24 为 current selected accepted input。 |
-| TF00 | `in_progress` | F2完成且T1/T4均为`pass`；F3A/F3B1已闭合。F3B2 一次 actual smoke timeout 后，唯一 diagnostic retry 在 `temporalio-1.31.0-cp310-abi3-darwin-arm64` 的 locked `download-transfer` 阶段失败；observation仍缺失且 cleanup 已复核。F3B2 保持 blocked；当前只进行 [transfer attribution capability assessment](plans/TF00_F3B2_TRANSFER_ATTRIBUTION_CAPABILITY_ASSESSMENT.md) 的只读 ProjectControl candidate，不得 retry、派发/运行 F3B3、worker/workflow、T2/T3或形成新 disposition/report。 |
+| TF00 | `in_progress` | F2完成且T1/T4均为`pass`；F3A/F3B1已闭合。F3B2 一次 actual smoke timeout 后，唯一 diagnostic retry 在 `temporalio-1.31.0-cp310-abi3-darwin-arm64` 的 locked `download-transfer` 阶段失败；observation仍缺失且 cleanup 已复核。[transfer attribution capability assessment](plans/TF00_F3B2_TRANSFER_ATTRIBUTION_CAPABILITY_ASSESSMENT.md) 已接受，确认现有 immutable 边界无法可靠细分该失败。F3B2 保持 blocked，不得 retry、派发/运行 F3B3、worker/workflow、T2/T3或形成新 disposition/report。 |
 | RC00 | `accepted` | R0 只读 readiness、R1、R2、R3 与 R4 均已完成；R4 candidate `b917d1a` 相对 baseline `71e5d73` 通过独立 review=`0/0/0`，65-path retained tree 的 no-Git self-contained 验证已闭合；R4 未修改 r24、TF00、BP05 semantic 或 trusted tuple。 |
 | BP05 | `planned` | BP04 accepted dependency 已满足；继续等待 TF00 accepted report；随后先完成 runtime-composition completeness disposition，当前无 writer。 |
 
@@ -102,8 +103,8 @@ correction successor `2a513be` 已通过独立 `0/0/0` review 并接受；R4 can
   Operation timed out` 停止。没有 observation；task-local lifecycle root、listener 与相关进程均已 cleanup。
   该错误目前只能归因到 acquisition transfer 边界，不能确定 artifact/operation 或系统原因；recovery 的唯一
   diagnostic retry 已将失败标记为 `temporalio-1.31.0-cp310-abi3-darwin-arm64`、initial host
-  `files.pythonhosted.org` 的 `download-transfer`。这不确定系统原因；retry 已用尽，F3B2 保持 blocked。当前
-  transfer attribution capability assessment 只读判定 runner/immutable helper 边界，不授权技术或外部副作用。
+  `files.pythonhosted.org` 的 `download-transfer`。这不确定系统原因；retry 已用尽，F3B2 保持 blocked。已接受的
+  transfer attribution capability assessment 确认当前 runner/immutable helper 边界无法可靠细分该失败，未授权技术或外部副作用。
 
 ## 当前 accepted upstream input
 

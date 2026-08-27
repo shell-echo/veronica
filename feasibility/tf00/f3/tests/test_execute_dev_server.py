@@ -58,6 +58,17 @@ class ContractTests(unittest.TestCase):
                     with self.assertRaises(smoke.SmokeError):
                         smoke.require_pre_smoke_gates(*gates)
 
+    def test_child_limits_unblock_interrupt_signals_before_exec(self):
+        with mock.patch.object(
+            smoke.signal, "pthread_sigmask"
+        ) as pthread_sigmask, mock.patch.object(
+            smoke.resource, "getrlimit", return_value=(1024, 1024)
+        ), mock.patch.object(smoke.resource, "setrlimit"):
+            smoke.apply_child_limits()
+        pthread_sigmask.assert_called_once_with(
+            signal.SIG_UNBLOCK, smoke.INTERRUPT_SIGNALS
+        )
+
     def test_loopback_and_port_boundaries_fail_closed(self):
         for host in ("0.0.0.0", "::", "localhost", "192.0.2.1"):
             with self.subTest(host=host):
@@ -421,29 +432,38 @@ class ContractTests(unittest.TestCase):
 
     def test_process_group_cleanup_escalates_when_leader_exits_first(self):
         class FakeProcess:
+            pid = 99
+
             def __init__(self):
                 self.returncode = 0
+                self.reaped = False
 
             def poll(self):
-                return self.returncode
+                raise AssertionError("termination reaped leader through poll")
 
             def wait(self, timeout=None):
+                self.reaped = True
                 return self.returncode
 
             def communicate(self, timeout=None):
                 return b"", b""
 
-        calls = [0]
-        def group_empty(_pgid):
-            calls[0] += 1
-            return calls[0] > 1
+        process = FakeProcess()
 
-        with mock.patch.object(smoke, "process_group_empty", side_effect=group_empty), mock.patch.object(
-            smoke.os, "killpg"
-        ) as killpg:
-            process = FakeProcess()
+        def group_state(_process, _pgid):
+            if process.reaped:
+                raise AssertionError("released PGID was queried after reap")
+            return True, {99}, 0
+
+        with mock.patch.object(
+            smoke, "inspect_owned_process_group", side_effect=group_state
+        ), mock.patch.object(smoke.os, "killpg") as killpg:
             smoke.terminate_process_group(process, 99, smoke.Deadline(5))
-        self.assertTrue(any(call.args[1] == smoke.signal.SIGTERM for call in killpg.call_args_list))
+        self.assertEqual(
+            [call.args[1] for call in killpg.call_args_list],
+            [smoke.signal.SIGTERM],
+        )
+        self.assertTrue(process.reaped)
 
     def test_signal_handler_interrupts_and_restores(self):
         previous = {signum: signal.getsignal(signum) for signum in (signal.SIGTERM, signal.SIGINT)}
@@ -941,6 +961,63 @@ class ContractTests(unittest.TestCase):
         finally:
             smoke.restore_signal_handlers(previous)
 
+    def test_bounded_child_reaps_settled_leader_after_deferred_signal(self):
+        class FakeStream:
+            def fileno(self):
+                return 1
+
+        class FakeProcess:
+            pid = 910
+            stdout = FakeStream()
+            stderr = FakeStream()
+            returncode = 0
+            wait_calls = 0
+
+            def wait(self, **_kwargs):
+                self.wait_calls += 1
+                return self.returncode
+
+        class FakeSelector:
+            def register(self, *_args):
+                pass
+
+            def get_map(self):
+                return {1: object()}
+
+            def close(self):
+                pass
+
+        process = FakeProcess()
+        previous = smoke.install_signal_handlers()
+        try:
+            def settle_then_interrupt(_process, _pgid):
+                os.kill(os.getpid(), signal.SIGTERM)
+                return True
+
+            with mock.patch.object(
+                smoke.subprocess, "Popen", return_value=process
+            ), mock.patch.object(
+                smoke.selectors, "DefaultSelector", return_value=FakeSelector()
+            ), mock.patch.object(
+                smoke,
+                "assert_bounded_child_group_limits",
+                side_effect=settle_then_interrupt,
+            ), mock.patch.object(
+                smoke, "terminate_process_group", return_value=(b"", b"")
+            ) as terminate:
+                with self.assertRaisesRegex(smoke.SmokeError, "smoke interrupted"):
+                    smoke.run_bounded_child(
+                        ["synthetic-child"],
+                        cwd=Path("/tmp"),
+                        environment={"PATH": "/usr/bin"},
+                        deadline=smoke.Deadline(5),
+                        timeout_seconds=1,
+                    )
+            self.assertEqual(process.wait_calls, 1)
+            terminate.assert_not_called()
+        finally:
+            smoke.restore_signal_handlers(previous)
+
     def test_bounded_child_timeout_uses_group_termination(self):
         class FakeStream:
             def fileno(self):
@@ -994,11 +1071,13 @@ class ContractTests(unittest.TestCase):
             stdout = FakeStream()
             stderr = FakeStream()
             returncode = 0
+            wait_calls = 0
 
             def poll(self):
                 raise AssertionError("bounded child leader was reaped before group settlement")
 
             def wait(self, **_kwargs):
+                self.wait_calls += 1
                 return self.returncode
 
         class FakeKey:
@@ -1047,6 +1126,7 @@ class ContractTests(unittest.TestCase):
             )
 
         self.assertEqual(completed.returncode, 0)
+        self.assertEqual(process.wait_calls, 1)
         empty.assert_not_called()
         terminate.assert_not_called()
 
@@ -1067,23 +1147,39 @@ class ContractTests(unittest.TestCase):
         process.pid = 101
         events = []
 
-        def leader_exited(_pid):
+        with mock.patch.object(
+            smoke, "child_exited_without_reap", return_value=True
+        ), mock.patch.object(
+            smoke,
+            "process_group_snapshot",
+            side_effect=[({101, 202}, 0), ({101}, 0)],
+        ):
+            self.assertFalse(smoke.assert_bounded_child_group_limits(process, 101))
+            self.assertTrue(smoke.assert_bounded_child_group_limits(process, 101))
+
+        process.poll.assert_not_called()
+
+    def test_bounded_child_checks_wnowait_before_native_group_snapshot(self):
+        process = mock.Mock()
+        process.pid = 101
+        events = []
+
+        def child_exited(_pid):
             events.append("wnowait")
             return True
 
         def group_snapshot(_pgid):
             events.append("snapshot")
-            return ({101, 202}, 0) if events.count("snapshot") == 1 else ({101}, 0)
+            return {101}, 0
 
         with mock.patch.object(
-            smoke, "child_exited_without_reap", side_effect=leader_exited
+            smoke, "child_exited_without_reap", side_effect=child_exited
         ), mock.patch.object(
             smoke, "process_group_snapshot", side_effect=group_snapshot
         ):
-            self.assertFalse(smoke.assert_bounded_child_group_limits(process, 101))
             self.assertTrue(smoke.assert_bounded_child_group_limits(process, 101))
 
-        self.assertEqual(events, ["wnowait", "snapshot", "wnowait", "snapshot"])
+        self.assertEqual(events, ["wnowait", "snapshot"])
         process.poll.assert_not_called()
 
     def test_bounded_child_terminal_group_is_not_signaled_after_later_failure(self):
@@ -1096,8 +1192,13 @@ class ContractTests(unittest.TestCase):
             stdout = FakeStream()
             stderr = FakeStream()
             returncode = 0
+            wait_calls = 0
 
             def poll(self):
+                return self.returncode
+
+            def wait(self, **_kwargs):
+                self.wait_calls += 1
                 return self.returncode
 
         class FakeSelector:
@@ -1138,6 +1239,7 @@ class ContractTests(unittest.TestCase):
 
         empty.assert_not_called()
         terminate.assert_not_called()
+        self.assertEqual(process.wait_calls, 1)
 
     def test_scratch_socket_residue_fails_closed(self):
         with tempfile.TemporaryDirectory() as temporary:

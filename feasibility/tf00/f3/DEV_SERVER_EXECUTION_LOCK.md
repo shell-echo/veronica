@@ -70,6 +70,8 @@ it is never reset between phases.
 The runner owns the service process group. Signal delivery is deferred with `pthread_sigmask` only
 while a newly created lifecycle/smoke root, child process group, or publication inode is registered
 for cleanup; deferred `SIGTERM` or `SIGINT` is then delivered to the installed fail-closed handler.
+Every F3B2 bounded or service child explicitly unblocks `SIGTERM` and `SIGINT` in its pre-exec limits
+hook, so the parent's short registration mask is never inherited across exec.
 The immutable F3B1 helper cannot expose its post-`Popen` local process state to this runner, so each
 of its three exact, absolute-deadline-bounded child-producing calls instead starts with no existing
 direct child and keeps `SIGTERM` and `SIGINT` deliverable. The wrapper uses Darwin
@@ -94,11 +96,15 @@ ownership state. Residue after the window is fail closed.
 
 At most one server process-group child is started and at most eight group members may exist. The
 bounded-child monitor uses Darwin `waitid` with `WNOWAIT` to prove the group leader exited without
-reaping it, then enumerates the still-reserved process group. Only a snapshot with no member other
-than that unreaped leader becomes a terminal ownership state. It records that state while interrupt
-signals are deferred, reaps the leader only afterward, and never queries or signals the released PGID
-again; an empty snapshot with a still-running leader fails closed. Long-running service group checks
-continue to require at least one member. The
+reaping it, then uses Darwin's group-native `proc_listpgrppids` snapshot while the leader still
+reserves PID/PGID identity. A snapshot with no member other than that unreaped leader becomes a
+terminal ownership state; a captured descendant prevents settlement even if that PID exits before a
+later user-space check. The runner records terminal state while interrupt signals are deferred, reaps
+the leader on every normal or exceptional successor path, and never queries or signals the released
+PGID again. TERM/KILL teardown uses the same group-native quiescence proof and never polls or reaps
+the leader before the complete group is settled; failure retains the unreaped leader and reserved
+PGID for retry. An empty snapshot with a still-running leader fails closed. Long-running service group
+checks continue to require at least one member. The
 runner uses a minimal task-local environment, no inherited proxy or credential settings, no global
 state, and no network except one loopback TCP readiness probe and read-only listener snapshots.
 The resource caps are at most 256 open files per child, 300 CPU seconds, a 1 GiB file-size limit, a

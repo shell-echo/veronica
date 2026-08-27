@@ -360,11 +360,15 @@ def verify_runner_module(data: bytes, filename: Path) -> None:
         "group_settled = assert_bounded_child_group_limits(process, pgid)",
         "leader_exited = child_exited_without_reap(process.pid)",
         "members, resident = process_group_snapshot(pgid)",
-        "if not terminated and not group_settled:",
+        "proc_listpgrppids",
+        "leader_reaped = False",
+        "reap_settled_leader()",
+        "elif not terminated:",
         "verify_running_listener_delta(before_listeners, running_listeners, host, port)",
         "cleanup_sqlite_files(database)",
         "install_signal_handlers(interruption_state)",
         "deferred_interrupt_signals()",
+        "signal.pthread_sigmask(signal.SIG_UNBLOCK, INTERRUPT_SIGNALS)",
         "regular_file_identity(",
         "delete_owned_file(",
         "fcntl.flock(",
@@ -391,6 +395,16 @@ def verify_runner_module(data: bytes, filename: Path) -> None:
     ):
         if marker not in source:
             fail(f"runner proof boundary missing: {marker}")
+    termination_source = inspect.getsource(runner._terminate_process_group)
+    for forbidden in ("process.poll()", "process_group_empty("):
+        if forbidden in termination_source:
+            fail(f"termination reuses released process-group identity: {forbidden}")
+    group_source = inspect.getsource(runner.process_group_pids)
+    if "proc_listpgrppids" not in group_source:
+        fail("process-group enumeration is not group-native")
+    for forbidden in ("proc_listallpids", "os.getpgid"):
+        if forbidden in group_source:
+            fail(f"process-group enumeration has a per-PID race: {forbidden}")
     acquired_source = inspect.getsource(runner.run_acquired_smoke)
     ordering = (
         "require_pre_smoke_gates(",

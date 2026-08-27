@@ -539,6 +539,10 @@ def _read_bounded(stream, limit: int = MAX_OUTPUT_BYTES) -> bytes:
 
 def apply_child_limits() -> None:
     """Apply only limits already below the inherited F3B1 envelope."""
+    try:
+        signal.pthread_sigmask(signal.SIG_UNBLOCK, INTERRUPT_SIGNALS)
+    except (AttributeError, OSError) as error:
+        raise SmokeError("child interrupt signals could not be unblocked") from error
     limits = (
         (resource.RLIMIT_NOFILE, MAX_OPEN_FILES),
         (resource.RLIMIT_CPU, MAX_CPU_SECONDS),
@@ -720,24 +724,17 @@ def process_group_pids(pgid: int) -> set[int]:
     if sys.platform != "darwin":
         _fail("process-group resource proof requires the locked Darwin host")
     library = ctypes.CDLL("/usr/lib/libproc.dylib", use_errno=True)
-    library.proc_listallpids.argtypes = [ctypes.c_void_p, ctypes.c_int]
-    library.proc_listallpids.restype = ctypes.c_int
-    required = library.proc_listallpids(None, 0)
-    if required <= 0:
-        _fail("cannot size process enumeration")
+    library.proc_listpgrppids.argtypes = [ctypes.c_int, ctypes.c_void_p, ctypes.c_int]
+    library.proc_listpgrppids.restype = ctypes.c_int
+    required = library.proc_listpgrppids(pgid, None, 0)
+    if required < 0:
+        _fail("cannot size process-group enumeration")
     capacity = required + 256
     pids = (ctypes.c_int * capacity)()
-    returned = library.proc_listallpids(pids, ctypes.sizeof(pids))
+    returned = library.proc_listpgrppids(pgid, pids, ctypes.sizeof(pids))
     if returned < 0 or returned >= capacity:
-        _fail("process enumeration failed or was truncated")
-    members: set[int] = set()
-    for pid in pids[:returned]:
-        try:
-            if pid > 0 and os.getpgid(pid) == pgid:
-                members.add(pid)
-        except ProcessLookupError:
-            continue
-    return members
+        _fail("process-group enumeration failed or was truncated")
+    return {pid for pid in pids[:returned] if pid > 0}
 
 
 def process_group_snapshot(pgid: int) -> tuple[set[int], int]:
@@ -792,9 +789,8 @@ def assert_group_limits(pgid: int) -> None:
 def assert_bounded_child_group_limits(
     process: subprocess.Popen, pgid: int
 ) -> bool:
-    leader_exited = child_exited_without_reap(process.pid)
-    members, resident = process_group_snapshot(pgid)
-    if leader_exited and not members - {process.pid}:
+    settled, members, resident = inspect_owned_process_group(process, pgid)
+    if settled:
         return True
     if not members:
         _fail("process-group member count exceeds the locked boundary")
@@ -848,6 +844,25 @@ def child_exited_without_reap(pid: int) -> bool:
             error_number, os.strerror(error_number)
         )
     return information.si_pid == pid
+
+
+def signal_owned_process_group(pgid: int, signum: int) -> bool:
+    try:
+        os.killpg(pgid, signum)
+    except ProcessLookupError:
+        return False
+    except OSError as error:
+        raise SmokeError("cannot signal owned process group") from error
+    return True
+
+
+def inspect_owned_process_group(
+    process: subprocess.Popen, pgid: int
+) -> tuple[bool, set[int], int]:
+    leader_exited = child_exited_without_reap(process.pid)
+    members, resident = process_group_snapshot(pgid)
+    settled = leader_exited and not members - {process.pid}
+    return settled, members, resident
 
 
 def freeze_acquisition_child_ownership(pids: set[int]) -> AcquisitionChildOwnership:
@@ -967,17 +982,17 @@ def _terminate_process_group(
         remaining = deadline.end + EMERGENCY_CLEANUP_GRACE_SECONDS - time.monotonic()
         return min(maximum, remaining) if remaining > 0 else 0.0
 
-    def group_empty_or_unknown() -> bool:
+    def group_settled_or_unknown() -> bool:
         try:
-            return process_group_empty(pgid)
+            settled, _members, _resident = inspect_owned_process_group(process, pgid)
+            return settled
         except SmokeError:
             return False
 
     def wait_for_group(seconds: float) -> bool:
         nonlocal scratch_violation
         end = time.monotonic() + cleanup_seconds(seconds)
-        while not group_empty_or_unknown() and time.monotonic() < end:
-            process.poll()
+        while not group_settled_or_unknown() and time.monotonic() < end:
             if scratch_root is not None:
                 try:
                     check_scratch_usage(scratch_root, scratch_counter)
@@ -985,36 +1000,18 @@ def _terminate_process_group(
                     scratch_violation = True
                     return False
             time.sleep(min(0.05, max(0.0, end - time.monotonic())))
-        process.poll()
-        return group_empty_or_unknown()
+        return group_settled_or_unknown()
 
     try:
-        if not group_empty_or_unknown():
-            try:
-                os.killpg(pgid, signal.SIGTERM)
-            except ProcessLookupError:
-                pass
-            if not wait_for_group(STOP_GRACE_SECONDS):
-                try:
-                    os.killpg(pgid, signal.SIGKILL)
-                except ProcessLookupError:
-                    pass
-                group_termination_failed = not wait_for_group(KILL_GRACE_SECONDS)
-            else:
-                group_termination_failed = False
-        else:
-            group_termination_failed = False
-        if process.poll() is None:
-            process.wait(timeout=cleanup_seconds(KILL_GRACE_SECONDS))
-        else:
-            process.wait()
+        signal_owned_process_group(pgid, signal.SIGTERM)
+        if not wait_for_group(STOP_GRACE_SECONDS):
+            signal_owned_process_group(pgid, signal.SIGKILL)
+            if not wait_for_group(KILL_GRACE_SECONDS):
+                _fail("process-group did not terminate within bounded grace")
+        process.wait(timeout=cleanup_seconds(KILL_GRACE_SECONDS))
         stdout, stderr = process.communicate(timeout=cleanup_seconds(KILL_GRACE_SECONDS))
     except (OSError, subprocess.TimeoutExpired) as error:
         raise SmokeError("process-group termination or reap failed") from error
-    if not process_group_empty(pgid):
-        _fail("owned process-group is not empty after reap")
-    if group_termination_failed:
-        _fail("process-group did not terminate within bounded grace")
     if scratch_violation:
         _fail("scratch byte cap exceeded during teardown")
     return _read_bounded(stdout), _read_bounded(stderr)
@@ -1072,6 +1069,16 @@ def run_bounded_child(
     selector = None
     terminated = False
     group_settled = False
+    leader_reaped = False
+
+    def reap_settled_leader() -> None:
+        nonlocal leader_reaped
+        if leader_reaped:
+            return
+        with deferred_interrupt_signals():
+            process.wait(timeout=KILL_GRACE_SECONDS)
+            leader_reaped = True
+
     try:
         selector = selectors.DefaultSelector()
         streams = {process.stdout: bytearray(), process.stderr: bytearray()}
@@ -1119,17 +1126,7 @@ def run_bounded_child(
                         )
                         terminated = True
                     raise SmokeError("child output exceeds bounded limit")
-        process.wait(timeout=KILL_GRACE_SECONDS)
-        if not group_settled and not process_group_empty(pgid):
-            terminate_process_group(
-                process,
-                pgid,
-                deadline,
-                scratch_root=scratch_root,
-                scratch_counter=scratch_counter,
-            )
-            terminated = True
-            _fail("bounded child left a descendant")
+        reap_settled_leader()
         return subprocess.CompletedProcess(
             list(argv),
             process.returncode,
@@ -1137,7 +1134,12 @@ def run_bounded_child(
             bytes(streams.get(process.stderr, b"")),
         )
     except BaseException as error:
-        if not terminated and not group_settled:
+        if group_settled and not leader_reaped:
+            try:
+                reap_settled_leader()
+            except BaseException as cleanup_error:
+                raise SmokeError("bounded child settled leader reap failed") from cleanup_error
+        elif not terminated:
             try:
                 terminate_process_group(
                     process,

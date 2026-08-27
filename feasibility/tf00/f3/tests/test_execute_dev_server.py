@@ -482,6 +482,40 @@ class ContractTests(unittest.TestCase):
         )
         self.assertTrue(process.reaped)
 
+    def test_process_group_cleanup_reaps_settled_zombie_without_signal(self):
+        class FakeProcess:
+            pid = 99
+
+            def __init__(self):
+                self.returncode = None
+                self.reaped = False
+
+            def poll(self):
+                raise AssertionError("termination reaped leader through poll")
+
+            def wait(self, timeout=None):
+                self.reaped = True
+                self.returncode = 0
+                return self.returncode
+
+            def communicate(self, timeout=None):
+                return b"", b""
+
+        process = FakeProcess()
+
+        def group_state(_process, _pgid):
+            if process.reaped:
+                raise AssertionError("released PGID was queried after reap")
+            return True, {99}, 0
+
+        with mock.patch.object(
+            smoke, "inspect_owned_process_group", side_effect=group_state
+        ), mock.patch.object(smoke.os, "killpg") as killpg:
+            smoke.terminate_process_group(process, 99, smoke.Deadline(5))
+        killpg.assert_not_called()
+        self.assertTrue(process.reaped)
+        self.assertEqual(process.returncode, 0)
+
     def test_signal_handler_interrupts_and_restores(self):
         previous = {signum: signal.getsignal(signum) for signum in (signal.SIGTERM, signal.SIGINT)}
         installed = smoke.install_signal_handlers()

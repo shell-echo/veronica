@@ -399,6 +399,12 @@ def verify_runner_module(data: bytes, filename: Path) -> None:
     for forbidden in ("process.poll()", "process_group_empty("):
         if forbidden in termination_source:
             fail(f"termination reuses released process-group identity: {forbidden}")
+    settled_guard = "if not group_settled_or_unknown():"
+    first_term = "signal_owned_process_group(pgid, signal.SIGTERM)"
+    if settled_guard not in termination_source:
+        fail("termination does not preserve an already-settled group for reap")
+    if termination_source.index(settled_guard) > termination_source.index(first_term):
+        fail("termination signals an already-settled group before reap")
     group_source = inspect.getsource(runner.process_group_pids)
     if "proc_listpgrppids" not in group_source:
         fail("process-group enumeration is not group-native")

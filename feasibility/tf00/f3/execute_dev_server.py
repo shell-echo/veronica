@@ -28,6 +28,7 @@ import sys
 import tempfile
 import time
 import types
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Mapping, Sequence
 
@@ -91,7 +92,14 @@ FORBIDDEN_RESULT_WORDS = (
     "history_id",
 )
 INTERRUPT_SIGNALS = frozenset((signal.SIGTERM, signal.SIGINT))
-RENAME_EXCL = 0x00000004
+ACQUISITION_CHILDREN_UNKNOWN = "enumeration-pending"
+CORESERVICES_PATH = "/System/Library/Frameworks/CoreServices.framework/CoreServices"
+FS_FILE_NOT_FOUND = -43
+FS_DUPLICATE_NAME = -48
+FS_REFS_DIFFERENT = -1420
+FS_WRITE_PERMISSION = 0x02
+FS_FROM_START = 1
+TEXT_ENCODING_UNKNOWN = 0xFFFF
 
 
 class SmokeError(RuntimeError):
@@ -708,14 +716,12 @@ class RusageInfoV0(ctypes.Structure):
     ]
 
 
-def process_group_resources(pgid: int) -> tuple[int, int]:
+def process_group_pids(pgid: int) -> set[int]:
     if sys.platform != "darwin":
         _fail("process-group resource proof requires the locked Darwin host")
     library = ctypes.CDLL("/usr/lib/libproc.dylib", use_errno=True)
     library.proc_listallpids.argtypes = [ctypes.c_void_p, ctypes.c_int]
     library.proc_listallpids.restype = ctypes.c_int
-    library.proc_pid_rusage.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_void_p]
-    library.proc_pid_rusage.restype = ctypes.c_int
     required = library.proc_listallpids(None, 0)
     if required <= 0:
         _fail("cannot size process enumeration")
@@ -724,13 +730,21 @@ def process_group_resources(pgid: int) -> tuple[int, int]:
     returned = library.proc_listallpids(pids, ctypes.sizeof(pids))
     if returned < 0 or returned >= capacity:
         _fail("process enumeration failed or was truncated")
-    members: list[int] = []
+    members: set[int] = set()
     for pid in pids[:returned]:
         try:
             if pid > 0 and os.getpgid(pid) == pgid:
-                members.append(pid)
+                members.add(pid)
         except ProcessLookupError:
             continue
+    return members
+
+
+def process_group_resources(pgid: int) -> tuple[int, int]:
+    members = process_group_pids(pgid)
+    library = ctypes.CDLL("/usr/lib/libproc.dylib", use_errno=True)
+    library.proc_pid_rusage.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_void_p]
+    library.proc_pid_rusage.restype = ctypes.c_int
     resident = 0
     for pid in members:
         usage = RusageInfoV0()
@@ -771,57 +785,130 @@ def assert_group_limits(pgid: int) -> None:
 
 
 def process_group_empty(pgid: int) -> bool:
-    members, _ = process_group_resources(pgid)
-    return members == 0
+    return not process_group_pids(pgid)
 
 
-def terminate_unregistered_acquisition_children(pids: set[int]) -> None:
-    if not pids:
-        return
-    owned_groups: set[int] = set()
+class DarwinSiginfo(ctypes.Structure):
+    _fields_ = [
+        ("si_signo", ctypes.c_int),
+        ("si_errno", ctypes.c_int),
+        ("si_code", ctypes.c_int),
+        ("si_pid", ctypes.c_int),
+        ("si_uid", ctypes.c_uint),
+        ("si_status", ctypes.c_int),
+        ("si_addr", ctypes.c_void_p),
+        ("si_value", ctypes.c_void_p),
+        ("si_band", ctypes.c_long),
+        ("_pad", ctypes.c_ulong * 7),
+    ]
+
+
+@dataclass
+class AcquisitionChildOwnership:
+    pids: frozenset[int]
+    groups: frozenset[int]
+    individuals: frozenset[int]
+    signaling_complete: bool = False
+
+
+def child_exited_without_reap(pid: int) -> bool:
+    library = ctypes.CDLL(None, use_errno=True)
+    try:
+        waitid = library.waitid
+    except AttributeError as error:
+        raise SmokeError("Darwin waitid with WNOWAIT is unavailable") from error
+    waitid.argtypes = [ctypes.c_int, ctypes.c_uint, ctypes.POINTER(DarwinSiginfo), ctypes.c_int]
+    waitid.restype = ctypes.c_int
+    information = DarwinSiginfo()
+    options = os.WEXITED | os.WNOHANG | os.WNOWAIT
+    if waitid(os.P_PID, pid, ctypes.byref(information), options) != 0:
+        error_number = ctypes.get_errno()
+        raise SmokeError("cannot inspect acquisition child without reaping") from OSError(
+            error_number, os.strerror(error_number)
+        )
+    return information.si_pid == pid
+
+
+def freeze_acquisition_child_ownership(pids: set[int]) -> AcquisitionChildOwnership:
+    groups: set[int] = set()
+    individuals: set[int] = set()
     own_group = os.getpgrp()
+    for pid in sorted(pids):
+        try:
+            pgid = os.getpgid(pid)
+        except ProcessLookupError:
+            if not child_exited_without_reap(pid):
+                _fail("acquisition child identity disappeared before ownership freeze")
+            # Every immutable-helper child starts a new session. Darwin no longer exposes
+            # getpgid() for its zombie leader, but the unreaped PID still reserves PGID == PID.
+            groups.add(pid)
+            continue
+        if pgid == own_group:
+            individuals.add(pid)
+        else:
+            groups.add(pgid)
+    return AcquisitionChildOwnership(
+        pids=frozenset(pids),
+        groups=frozenset(groups),
+        individuals=frozenset(individuals),
+    )
+
+
+def capture_acquisition_child_ownership() -> AcquisitionChildOwnership:
+    return freeze_acquisition_child_ownership(direct_child_pids())
+
+
+def terminate_unregistered_acquisition_children(
+    ownership: AcquisitionChildOwnership,
+) -> None:
+    if not ownership.pids:
+        return
 
     def signal_children(signum: int) -> None:
-        for pid in pids:
+        for pid in ownership.individuals:
             try:
-                pgid = os.getpgid(pid)
+                os.kill(pid, signum)
             except ProcessLookupError:
-                continue
-            if pgid == own_group:
-                try:
-                    os.kill(pid, signum)
-                except ProcessLookupError:
-                    pass
-            else:
-                owned_groups.add(pgid)
-                try:
-                    os.killpg(pgid, signum)
-                except ProcessLookupError:
-                    pass
-
-    def reap_and_check() -> bool:
-        for pid in pids:
-            try:
-                os.waitpid(pid, os.WNOHANG)
-            except (ChildProcessError, ProcessLookupError):
                 pass
-        try:
-            children_empty = not direct_child_pids()
-            groups_empty = all(process_group_empty(pgid) for pgid in owned_groups)
-        except SmokeError:
-            return False
-        return children_empty and groups_empty
+        for pgid in ownership.groups:
+            try:
+                os.killpg(pgid, signum)
+            except ProcessLookupError:
+                pass
 
-    signal_children(signal.SIGTERM)
-    term_end = time.monotonic() + STOP_GRACE_SECONDS
-    while not reap_and_check() and time.monotonic() < term_end:
-        time.sleep(0.05)
-    if not reap_and_check():
-        signal_children(signal.SIGKILL)
-        kill_end = time.monotonic() + KILL_GRACE_SECONDS
-        while not reap_and_check() and time.monotonic() < kill_end:
+    def targets_settled() -> bool:
+        exited = {pid for pid in ownership.pids if child_exited_without_reap(pid)}
+        if exited != set(ownership.pids):
+            return False
+        for pgid in ownership.groups:
+            if process_group_pids(pgid) - exited:
+                return False
+        return True
+
+    def wait_for_targets(seconds: float) -> bool:
+        end = time.monotonic() + seconds
+        while not targets_settled() and time.monotonic() < end:
             time.sleep(0.05)
-    if not reap_and_check():
+        return targets_settled()
+
+    if not ownership.signaling_complete:
+        signal_children(signal.SIGTERM)
+        if not wait_for_targets(STOP_GRACE_SECONDS):
+            signal_children(signal.SIGKILL)
+            if not wait_for_targets(KILL_GRACE_SECONDS):
+                _fail("unregistered acquisition child cleanup failed")
+        ownership.signaling_complete = True
+
+    for pid in ownership.pids:
+        try:
+            waited, _status = os.waitpid(pid, os.WNOHANG)
+        except (ChildProcessError, ProcessLookupError):
+            waited = pid
+        if waited not in (0, pid):
+            _fail("unexpected acquisition child reap identity")
+        if waited == 0:
+            _fail("acquisition child remained live after frozen escalation")
+    if direct_child_pids() or any(process_group_pids(pgid) for pgid in ownership.groups):
         _fail("unregistered acquisition child cleanup failed")
 
 
@@ -1126,18 +1213,214 @@ def fsync_directory(path: Path, descriptor: int | None = None) -> None:
         raise SmokeError("publication directory fsync failed") from error
 
 
+class DarwinFileReference(ctypes.Structure):
+    _fields_ = [("opaque", ctypes.c_uint8 * 80)]
+
+
+def darwin_file_manager():
+    if sys.platform != "darwin":
+        _fail("object-referenced publication requires the locked Darwin host")
+    try:
+        library = ctypes.CDLL(CORESERVICES_PATH, use_errno=True)
+        library.FSPathMakeRef.argtypes = [
+            ctypes.c_char_p,
+            ctypes.POINTER(DarwinFileReference),
+            ctypes.POINTER(ctypes.c_uint8),
+        ]
+        library.FSPathMakeRef.restype = ctypes.c_int32
+        library.FSCreateFileUnicode.argtypes = [
+            ctypes.POINTER(DarwinFileReference),
+            ctypes.c_ulong,
+            ctypes.POINTER(ctypes.c_uint16),
+            ctypes.c_uint32,
+            ctypes.c_void_p,
+            ctypes.POINTER(DarwinFileReference),
+            ctypes.c_void_p,
+        ]
+        library.FSCreateFileUnicode.restype = ctypes.c_int16
+        library.FSOpenFork.argtypes = [
+            ctypes.POINTER(DarwinFileReference),
+            ctypes.c_ulong,
+            ctypes.POINTER(ctypes.c_uint16),
+            ctypes.c_int8,
+            ctypes.POINTER(ctypes.c_int),
+        ]
+        library.FSOpenFork.restype = ctypes.c_int16
+        library.FSWriteFork.argtypes = [
+            ctypes.c_int,
+            ctypes.c_uint16,
+            ctypes.c_int64,
+            ctypes.c_ulong,
+            ctypes.c_void_p,
+            ctypes.POINTER(ctypes.c_ulong),
+        ]
+        library.FSWriteFork.restype = ctypes.c_int16
+        library.FSFlushFork.argtypes = [ctypes.c_int]
+        library.FSFlushFork.restype = ctypes.c_int16
+        library.FSCloseFork.argtypes = [ctypes.c_int]
+        library.FSCloseFork.restype = ctypes.c_int16
+        library.FSRenameUnicode.argtypes = [
+            ctypes.POINTER(DarwinFileReference),
+            ctypes.c_ulong,
+            ctypes.POINTER(ctypes.c_uint16),
+            ctypes.c_uint32,
+            ctypes.POINTER(DarwinFileReference),
+        ]
+        library.FSRenameUnicode.restype = ctypes.c_int16
+        library.FSCompareFSRefs.argtypes = [
+            ctypes.POINTER(DarwinFileReference),
+            ctypes.POINTER(DarwinFileReference),
+        ]
+        library.FSCompareFSRefs.restype = ctypes.c_int16
+        library.FSDeleteObject.argtypes = [ctypes.POINTER(DarwinFileReference)]
+        library.FSDeleteObject.restype = ctypes.c_int16
+    except (AttributeError, OSError) as error:
+        raise SmokeError("Darwin object-reference file operations are unavailable") from error
+    return library
+
+
+def darwin_unicode_name(name: str):
+    if not name or not name.isascii() or "/" in name or "\x00" in name:
+        _fail("publication name is not a non-empty ASCII leaf")
+    return (ctypes.c_uint16 * len(name))(*(ord(character) for character in name))
+
+
+def darwin_path_reference(path: Path, *, directory: bool = False) -> DarwinFileReference:
+    library = darwin_file_manager()
+    reference = DarwinFileReference()
+    is_directory = ctypes.c_uint8()
+    status = library.FSPathMakeRef(
+        os.fsencode(path), ctypes.byref(reference), ctypes.byref(is_directory)
+    )
+    if status == FS_FILE_NOT_FOUND:
+        raise FileNotFoundError(errno.ENOENT, "Darwin file reference path is absent", path)
+    if status != 0:
+        raise SmokeError("cannot create Darwin file reference") from OSError(status)
+    if directory != bool(is_directory.value):
+        _fail("Darwin file reference type mismatch")
+    return reference
+
+
+def create_darwin_file_reference(
+    parent: DarwinFileReference,
+    name: str,
+) -> DarwinFileReference:
+    library = darwin_file_manager()
+    encoded_name = darwin_unicode_name(name)
+    reference = DarwinFileReference()
+    previous_umask = os.umask(0o077)
+    try:
+        status = library.FSCreateFileUnicode(
+            ctypes.byref(parent),
+            len(encoded_name),
+            encoded_name,
+            0,
+            None,
+            ctypes.byref(reference),
+            None,
+        )
+    finally:
+        os.umask(previous_umask)
+    if status == FS_DUPLICATE_NAME:
+        raise FileExistsError(errno.EEXIST, "Darwin publication name already exists", name)
+    if status != 0:
+        raise SmokeError("Darwin object-referenced file creation failed") from OSError(status)
+    return reference
+
+
+def write_darwin_file_reference(reference: DarwinFileReference, data: bytes) -> None:
+    library = darwin_file_manager()
+    fork = ctypes.c_int(-1)
+    status = library.FSOpenFork(
+        ctypes.byref(reference), 0, None, FS_WRITE_PERMISSION, ctypes.byref(fork)
+    )
+    if status != 0:
+        raise SmokeError("Darwin publication fork open failed") from OSError(status)
+    operation_error: BaseException | None = None
+    try:
+        payload = ctypes.create_string_buffer(data)
+        written = ctypes.c_ulong()
+        status = library.FSWriteFork(
+            fork.value,
+            FS_FROM_START,
+            0,
+            len(data),
+            payload,
+            ctypes.byref(written),
+        )
+        if status != 0 or written.value != len(data):
+            raise SmokeError("Darwin publication fork write failed") from OSError(status)
+        status = library.FSFlushFork(fork.value)
+        if status != 0:
+            raise SmokeError("Darwin publication fork flush failed") from OSError(status)
+    except BaseException as error:
+        operation_error = error
+    close_status = library.FSCloseFork(fork.value)
+    if close_status != 0 and operation_error is None:
+        operation_error = SmokeError("Darwin publication fork close failed")
+        operation_error.__cause__ = OSError(close_status)
+    if operation_error is not None:
+        raise operation_error
+
+
+def rename_darwin_file_reference(
+    reference: DarwinFileReference,
+    destination_name: str,
+) -> DarwinFileReference:
+    library = darwin_file_manager()
+    encoded_name = darwin_unicode_name(destination_name)
+    renamed = DarwinFileReference()
+    status = library.FSRenameUnicode(
+        ctypes.byref(reference),
+        len(encoded_name),
+        encoded_name,
+        TEXT_ENCODING_UNKNOWN,
+        ctypes.byref(renamed),
+    )
+    if status == FS_DUPLICATE_NAME:
+        raise FileExistsError(
+            errno.EEXIST, "Darwin publication destination already exists", destination_name
+        )
+    if status != 0:
+        raise SmokeError("Darwin object-referenced rename failed") from OSError(status)
+    return renamed
+
+
+def darwin_reference_matches_path(reference: DarwinFileReference, path: Path) -> bool:
+    try:
+        current = darwin_path_reference(path)
+    except FileNotFoundError:
+        return False
+    status = darwin_file_manager().FSCompareFSRefs(
+        ctypes.byref(reference), ctypes.byref(current)
+    )
+    if status == 0:
+        return True
+    if status == FS_REFS_DIFFERENT:
+        return False
+    raise SmokeError("Darwin file-reference comparison failed") from OSError(status)
+
+
+def delete_darwin_file_reference(reference: DarwinFileReference) -> bool:
+    status = darwin_file_manager().FSDeleteObject(ctypes.byref(reference))
+    if status == 0:
+        return True
+    if status == FS_FILE_NOT_FOUND:
+        return False
+    raise SmokeError("Darwin object-referenced deletion failed") from OSError(status)
+
+
 class PublicationState:
     def __init__(self, observation_path: Path) -> None:
         self.observation_path = observation_path
+        self.parent_reference: DarwinFileReference | None = None
+        self.observation_reference: DarwinFileReference | None = None
         self.observation_identity: tuple[int, int] | None = None
         self.observation_fsync_pending = False
-        self.observation_quarantine_path: Path | None = None
-        self.observation_quarantine_external = False
         self.temporary_path: Path | None = None
+        self.temporary_reference: DarwinFileReference | None = None
         self.temporary_identity: tuple[int, int] | None = None
         self.temporary_fsync_pending = False
-        self.temporary_quarantine_path: Path | None = None
-        self.temporary_quarantine_external = False
         self.lock_descriptor = -1
         self.committed = False
 
@@ -1185,224 +1468,60 @@ def release_publication_lock(state: PublicationState) -> None:
         raise SmokeError("cannot release publication directory lock") from error
 
 
-def rename_publication_exclusive(state: PublicationState, source: Path, target: Path) -> None:
-    if state.lock_descriptor == -1 or source.parent != target.parent:
-        _fail("publication rename requires one locked parent directory")
-    try:
-        library = ctypes.CDLL(None, use_errno=True)
-        rename = library.renameatx_np
-    except (AttributeError, OSError) as error:
-        raise SmokeError("exclusive publication rename is unavailable") from error
-    rename.argtypes = [
-        ctypes.c_int,
-        ctypes.c_char_p,
-        ctypes.c_int,
-        ctypes.c_char_p,
-        ctypes.c_uint,
-    ]
-    rename.restype = ctypes.c_int
-    result = rename(
-        state.lock_descriptor,
-        os.fsencode(source.name),
-        state.lock_descriptor,
-        os.fsencode(target.name),
-        RENAME_EXCL,
-    )
-    if result != 0:
-        error_number = ctypes.get_errno()
-        raise SmokeError("exclusive publication rename failed") from OSError(
-            error_number, os.strerror(error_number)
-        )
-
-
-def new_publication_quarantine(state: PublicationState, source: Path) -> Path:
-    for _attempt in range(8):
-        candidate = state.observation_path.parent / (
-            f".{source.name}.rollback.{os.urandom(16).hex()}"
-        )
-        if not candidate.exists() and not candidate.is_symlink():
-            return candidate
-    _fail("cannot allocate publication rollback quarantine name")
-
-
 def publication_cleanup_complete(state: PublicationState) -> bool:
     return (
-        state.temporary_identity is None
+        state.temporary_reference is None
+        and state.temporary_identity is None
         and not state.temporary_fsync_pending
-        and state.temporary_quarantine_path is None
+        and state.observation_reference is None
         and state.observation_identity is None
         and not state.observation_fsync_pending
-        and state.observation_quarantine_path is None
     )
 
 
 def clear_observation_ownership(state: PublicationState) -> None:
+    state.observation_reference = None
     state.observation_identity = None
     state.observation_fsync_pending = False
-    state.observation_quarantine_path = None
-    state.observation_quarantine_external = False
 
 
 def clear_temporary_ownership(state: PublicationState) -> None:
     state.temporary_path = None
+    state.temporary_reference = None
     state.temporary_identity = None
     state.temporary_fsync_pending = False
-    state.temporary_quarantine_path = None
-    state.temporary_quarantine_external = False
 
 
-def quarantine_identity_matches(
-    path: Path,
-    identity: tuple[int, int],
-    *,
-    kind: str,
-) -> bool:
-    try:
-        details = path.lstat()
-    except OSError as error:
-        raise SmokeError(f"cannot inspect quarantined {kind}") from error
-    return (
-        not stat.S_ISLNK(details.st_mode)
-        and stat.S_ISREG(details.st_mode)
-        and (details.st_dev, details.st_ino) == identity
-    )
-
-
-def restore_quarantined_observation(state: PublicationState) -> bool:
-    quarantine = state.observation_quarantine_path
-    if quarantine is None:
-        return False
-    rename_publication_exclusive(state, quarantine, state.observation_path)
-    state.observation_quarantine_path = None
-    state.observation_quarantine_external = False
-    state.observation_identity = None
-    state.observation_fsync_pending = True
-    fsync_directory(state.observation_path.parent, state.lock_descriptor)
-    clear_observation_ownership(state)
-    return False
-
-
-def restore_quarantined_temporary(state: PublicationState) -> bool:
-    quarantine = state.temporary_quarantine_path
-    destination = state.temporary_path
-    if quarantine is None or destination is None:
-        return False
-    rename_publication_exclusive(state, quarantine, destination)
-    state.temporary_quarantine_path = None
-    state.temporary_quarantine_external = False
-    state.temporary_identity = None
-    state.temporary_fsync_pending = True
-    fsync_directory(state.observation_path.parent, state.lock_descriptor)
-    clear_temporary_ownership(state)
-    return False
-
-
-def unlink_owned_observation(state: PublicationState) -> bool:
-    if state.observation_fsync_pending:
-        fsync_directory(state.observation_path.parent, state.lock_descriptor)
-        clear_observation_ownership(state)
-        return True
-    if state.observation_quarantine_path is not None:
-        if state.observation_quarantine_external:
-            return restore_quarantined_observation(state)
-        quarantine = state.observation_quarantine_path
-        if not quarantine_identity_matches(
-            quarantine,
-            state.observation_identity,
-            kind="observation",
-        ):
-            state.observation_quarantine_external = True
-            return restore_quarantined_observation(state)
-        try:
-            quarantine.unlink()
-        except OSError as error:
-            raise SmokeError("quarantined observation cleanup failed") from error
-        state.observation_fsync_pending = True
-        fsync_directory(state.observation_path.parent, state.lock_descriptor)
-        clear_observation_ownership(state)
-        return True
-    identity = state.observation_identity
-    if identity is None:
-        return False
-    try:
-        details = state.observation_path.lstat()
-    except FileNotFoundError:
-        clear_observation_ownership(state)
-        return False
-    except OSError as error:
-        raise SmokeError("cannot inspect observation cleanup path") from error
-    if (
-        stat.S_ISLNK(details.st_mode)
-        or not stat.S_ISREG(details.st_mode)
-        or (details.st_dev, details.st_ino) != identity
-    ):
-        clear_observation_ownership(state)
-        return False
-    quarantine = new_publication_quarantine(state, state.observation_path)
-    rename_publication_exclusive(state, state.observation_path, quarantine)
-    state.observation_quarantine_path = quarantine
-    if not quarantine_identity_matches(quarantine, identity, kind="observation"):
-        state.observation_quarantine_external = True
-        return restore_quarantined_observation(state)
-    try:
-        quarantine.unlink()
-    except OSError as error:
-        raise SmokeError("quarantined observation cleanup failed") from error
-    state.observation_fsync_pending = True
-    fsync_directory(state.observation_path.parent, state.lock_descriptor)
-    clear_observation_ownership(state)
-    return True
-
-
-def unlink_owned_file(state: PublicationState, kind: str) -> bool:
+def delete_owned_file(state: PublicationState, kind: str) -> bool:
     if state.lock_descriptor == -1:
         _fail("publication cleanup requires the exclusive directory lock")
-    if kind == "observation":
-        return unlink_owned_observation(state)
-    if kind != "temporary":
+    if kind not in ("observation", "temporary"):
         _fail("unknown publication ownership kind")
-    path = state.temporary_path
-    identity = state.temporary_identity
-    pending = state.temporary_fsync_pending
+    reference = getattr(state, f"{kind}_reference")
+    pending = getattr(state, f"{kind}_fsync_pending")
     if pending:
         fsync_directory(state.observation_path.parent, state.lock_descriptor)
-        clear_temporary_ownership(state)
+        if kind == "observation":
+            clear_observation_ownership(state)
+        else:
+            clear_temporary_ownership(state)
         return True
-    if path is None or identity is None:
+    if reference is None:
         return False
-    if state.temporary_quarantine_path is not None:
-        if state.temporary_quarantine_external:
-            return restore_quarantined_temporary(state)
-        quarantine = state.temporary_quarantine_path
-        if not quarantine_identity_matches(quarantine, identity, kind="temporary"):
-            state.temporary_quarantine_external = True
-            return restore_quarantined_temporary(state)
-        try:
-            quarantine.unlink()
-        except OSError as error:
-            raise SmokeError("quarantined temporary cleanup failed") from error
-        state.temporary_fsync_pending = True
-        fsync_directory(state.observation_path.parent, state.lock_descriptor)
-        clear_temporary_ownership(state)
-        return True
-    try:
-        details = path.lstat()
-    except FileNotFoundError:
-        clear_temporary_ownership(state)
+    deleted = delete_darwin_file_reference(reference)
+    if not deleted:
+        if kind == "observation":
+            clear_observation_ownership(state)
+        else:
+            clear_temporary_ownership(state)
         return False
-    except OSError as error:
-        raise SmokeError("cannot inspect publication cleanup path") from error
-    if (
-        stat.S_ISLNK(details.st_mode)
-        or not stat.S_ISREG(details.st_mode)
-        or (details.st_dev, details.st_ino) != identity
-    ):
+    setattr(state, f"{kind}_fsync_pending", True)
+    fsync_directory(state.observation_path.parent, state.lock_descriptor)
+    if kind == "observation":
+        clear_observation_ownership(state)
+    else:
         clear_temporary_ownership(state)
-        return False
-    quarantine = new_publication_quarantine(state, path)
-    rename_publication_exclusive(state, path, quarantine)
-    state.temporary_quarantine_path = quarantine
-    return unlink_owned_file(state, "temporary")
+    return True
 
 
 def rollback_owned_publication(state: PublicationState) -> None:
@@ -1410,7 +1529,8 @@ def rollback_owned_publication(state: PublicationState) -> None:
     acquire_publication_lock(state)
     for kind in ("temporary", "observation"):
         try:
-            unlink_owned_file(state, kind)
+            with deferred_interrupt_signals():
+                delete_owned_file(state, kind)
         except BaseException as error:
             failures.append(error)
     if publication_cleanup_complete(state):
@@ -1429,56 +1549,55 @@ def exclusive_atomic_json(
         _fail("publication ownership state mismatch")
     if (
         state.observation_identity is not None
+        or state.observation_reference is not None
         or state.temporary_identity is not None
+        or state.temporary_reference is not None
         or state.observation_fsync_pending
         or state.temporary_fsync_pending
     ):
         _fail("publication ownership state is not empty")
-    acquire_publication_lock(state)
-    if path.exists() or path.is_symlink():
-        release_publication_lock(state)
-        _fail("observation already exists")
     encoded = (json.dumps(document, indent=2, sort_keys=True) + "\n").encode("utf-8")
-    descriptor = -1
+    acquire_publication_lock(state)
     publication_error: BaseException | None = None
     try:
+        state.parent_reference = darwin_path_reference(path.parent, directory=True)
+        if path.exists() or path.is_symlink():
+            _fail("observation already exists")
         with deferred_interrupt_signals():
-            descriptor, temporary_name = tempfile.mkstemp(
-                prefix=f".{path.name}.", dir=path.parent
+            for _attempt in range(8):
+                temporary_name = f".{path.name}.{os.urandom(16).hex()}"
+                try:
+                    state.temporary_reference = create_darwin_file_reference(
+                        state.parent_reference, temporary_name
+                    )
+                except FileExistsError:
+                    continue
+                state.temporary_path = path.parent / temporary_name
+                break
+            else:
+                _fail("cannot allocate object-referenced publication temporary")
+        write_darwin_file_reference(state.temporary_reference, encoded)
+        if not darwin_reference_matches_path(
+            state.temporary_reference, state.temporary_path
+        ):
+            _fail("publication temporary path no longer names the owned object")
+        state.temporary_identity = regular_file_identity(state.temporary_path)
+        with deferred_interrupt_signals():
+            state.observation_reference = rename_darwin_file_reference(
+                state.temporary_reference, path.name
             )
-            state.temporary_path = Path(temporary_name)
-            details = os.fstat(descriptor)
-            state.temporary_identity = (details.st_dev, details.st_ino)
-            if stat.S_ISLNK(details.st_mode) or not stat.S_ISREG(details.st_mode):
-                _fail("publication temporary is not a regular file")
-            if regular_file_identity(state.temporary_path) != state.temporary_identity:
-                _fail("publication temporary identity mismatch")
-        os.fchmod(descriptor, 0o600)
-        with os.fdopen(descriptor, "wb") as output:
-            descriptor = -1
-            output.write(encoded)
-            output.flush()
-            os.fsync(output.fileno())
-        with deferred_interrupt_signals():
-            os.link(state.temporary_path, path, follow_symlinks=False)
-            state.observation_identity = state.temporary_identity
-            if regular_file_identity(path) != state.observation_identity:
-                _fail("atomic publication identity mismatch")
+            state.temporary_reference = None
+            state.temporary_path = None
+            state.temporary_identity = None
+            if not darwin_reference_matches_path(state.observation_reference, path):
+                _fail("object-referenced publication destination mismatch")
+            state.observation_identity = regular_file_identity(path)
             fsync_directory(path.parent, state.lock_descriptor)
-        with deferred_interrupt_signals():
-            unlink_owned_file(state, "temporary")
     except FileExistsError as error:
         publication_error = SmokeError("observation already exists")
         publication_error.__cause__ = error
     except BaseException as error:
         publication_error = error
-    finally:
-        if descriptor != -1:
-            try:
-                os.close(descriptor)
-            except OSError as error:
-                if publication_error is None:
-                    publication_error = error
     if publication_error is None:
         return state
     try:
@@ -1492,12 +1611,24 @@ def exclusive_atomic_json(
 
 
 def verify_owned_observation(state: PublicationState) -> None:
-    if state.lock_descriptor == -1 or state.observation_identity is None:
+    if (
+        state.lock_descriptor == -1
+        or state.observation_reference is None
+        or state.observation_identity is None
+    ):
         _fail("publication commit lacks observation ownership")
-    if state.temporary_identity is not None or state.temporary_fsync_pending:
+    if (
+        state.temporary_reference is not None
+        or state.temporary_identity is not None
+        or state.temporary_fsync_pending
+    ):
         _fail("publication commit retains a hidden temporary")
     if state.observation_fsync_pending:
         _fail("publication commit has an unpersisted directory update")
+    if not darwin_reference_matches_path(
+        state.observation_reference, state.observation_path
+    ):
+        _fail("publication destination object changed before commit")
     if regular_file_identity(state.observation_path) != state.observation_identity:
         _fail("publication destination ownership changed before commit")
 
@@ -1762,25 +1893,30 @@ def call_immutable_acquisition_child(
 ):
     # The immutable helper has a Popen-to-try gap. Keep signals deliverable, then own any direct child
     # exposed by exceptional unwinding before the helper had a chance to register its local Popen.
-    if direct_child_pids():
+    lifecycle_state["acquisition_children"] = ACQUISITION_CHILDREN_UNKNOWN
+    initial = capture_acquisition_child_ownership()
+    if initial.pids:
+        lifecycle_state["acquisition_children"] = initial
         _fail("acquisition helper started with an unowned direct child")
+    lifecycle_state["acquisition_children"] = ACQUISITION_CHILDREN_UNKNOWN
     try:
         result = action(*arguments)
     except BaseException as action_error:
-        children = direct_child_pids()
-        lifecycle_state["acquisition_children"] = children
+        ownership = capture_acquisition_child_ownership()
+        lifecycle_state["acquisition_children"] = ownership
         try:
-            terminate_unregistered_acquisition_children(children)
+            terminate_unregistered_acquisition_children(ownership)
             lifecycle_state["acquisition_children"] = None
         except BaseException as cleanup_error:
             raise SmokeError("immutable acquisition child cleanup failed") from cleanup_error
         raise action_error
-    leftovers = direct_child_pids()
-    if leftovers:
-        lifecycle_state["acquisition_children"] = leftovers
-        terminate_unregistered_acquisition_children(leftovers)
+    ownership = capture_acquisition_child_ownership()
+    lifecycle_state["acquisition_children"] = ownership
+    if ownership.pids:
+        terminate_unregistered_acquisition_children(ownership)
         lifecycle_state["acquisition_children"] = None
         _fail("immutable acquisition helper left an unowned direct child")
+    lifecycle_state["acquisition_children"] = None
     return result
 
 
@@ -1934,9 +2070,17 @@ def emergency_lifecycle_cleanup(
     ):
         attempt(lambda: rollback_owned_publication(publication_state))
         acquisition_children = lifecycle_state.get("acquisition_children")
-        if isinstance(acquisition_children, set):
+        if acquisition_children == ACQUISITION_CHILDREN_UNKNOWN:
+            try:
+                acquisition_children = capture_acquisition_child_ownership()
+                lifecycle_state["acquisition_children"] = acquisition_children
+            except BaseException as error:
+                failures.append(error)
+        if isinstance(acquisition_children, AcquisitionChildOwnership):
+            previous_failures = len(failures)
             attempt(lambda: terminate_unregistered_acquisition_children(acquisition_children))
-            lifecycle_state["acquisition_children"] = None
+            if len(failures) == previous_failures:
+                lifecycle_state["acquisition_children"] = None
         process = lifecycle_state.get("process")
         if process is not None:
             pgid = lifecycle_state.get("pgid")

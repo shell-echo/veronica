@@ -74,10 +74,16 @@ The immutable F3B1 helper cannot expose its post-`Popen` local process state to 
 of its three exact, absolute-deadline-bounded child-producing calls instead starts with no existing
 direct child and keeps `SIGTERM` and `SIGINT` deliverable. The wrapper uses Darwin
 `proc_listchildpids` after any exceptional unwind to identify a child exposed in the immutable
-helper's `Popen`-to-registration gap, terminate its process group and reap it before propagating the
-failure. A normal return must also have no direct child. Thus an interrupt stops the current helper
-call before a later child-producing call can begin, and every child inherits an unblocked interrupt
-signal mask. The wrapper does not monkeypatch the helper or defer `SIGALRM`.
+helper's `Popen`-to-registration gap. An explicit enumeration-pending ownership state is registered
+before every enumeration; emergency cleanup re-enumerates that state, and a repeated enumeration
+failure remains owned and fails closed. Before `SIGTERM`, the wrapper freezes each PID and PGID and
+never resolves a PGID from that PID again. Darwin `waitid` with `WNOWAIT` observes direct-child exit
+without reaping; the frozen PID/PGID targets remain reserved through any `SIGKILL` decision, and only
+then are direct children reaped. A normal return must also have no direct child. Thus an interrupt
+stops the current helper call before a later child-producing call can begin, every child inherits an
+unblocked interrupt
+signal mask, and PID reuse cannot redirect escalation. The wrapper does not monkeypatch the helper
+or defer `SIGALRM`.
 Normal success sends `SIGTERM`, waits a bounded five
 seconds, sends `SIGKILL` when necessary, then waits and reaps the complete process group inside the
 service deadline. On exception, signal, interruption or outer deadline, only one shared 30-second
@@ -116,21 +122,25 @@ unpublished evidence. After and only after every smoke, readiness and teardown f
 service process group, SQLite/socket, smoke root and complete acquisition/runtime lifecycle root are
 gone, global state and listeners are unchanged, the pre-smoke verifier has passed, and the destination
 does not exist, the runner creates it with an exclusive atomic create and file plus parent-directory
-`fsync`. The hidden temporary and destination are registered by `(st_dev, st_ino)` ownership before
-signals are unblocked. Before that check it takes a non-blocking exclusive advisory `flock` on the
-package directory; every runner must hold that same lock across destination creation, the final
-verifier, ownership recheck, commit or rollback, so two cooperating runners cannot replace a pathname
-between inode comparison and cleanup. Cleanup does not unlink either the public observation or known
-hidden temporary pathname after a check: it uses Darwin `RENAME_EXCL` to atomically move the
-then-current entry to a per-run random quarantine, verifies the moved inode there, and deletes it only
-on an ownership match. A mismatched entry is atomically restored rather than deleted. A quarantine
-inspection error retains ownership and retries inspection; only a positively mismatched inode is
-classified as external and restored. Thus a pre-existing, replaced, or independently created path
-whose identity is not owned by this run is preserved. Every owned unlink, including temporary
-removal and rollback, is followed by parent-directory `fsync`; if unlink succeeds but
-`fsync` fails, the state retains a distinct durability-pending flag and retries the directory `fsync`
-even when the pathname is already absent. Ownership and the directory lock are released only after
-that retry succeeds.
+`fsync`. Before creation it takes a non-blocking exclusive advisory `flock` on the package directory;
+every cooperating runner must hold that same lock across destination creation, the final verifier,
+ownership recheck, commit or rollback. Publication uses the locked Darwin CarbonCore object-reference
+API: `FSCreateFileUnicode` atomically creates the mode-0600 hidden temporary and returns its `FSRef`,
+the data fork is written and flushed through that object reference, and `FSRenameUnicode` atomically
+renames that exact object to the absent public leaf. The runner additionally records `(st_dev, st_ino)`
+for commit-time path verification, but cleanup authority is the `FSRef`, never a pathname
+observed after a check.
+
+Darwin `F_UNLINKFROM` was rejected because it only performs another relative pathname lookup, and
+file leases are unavailable to this unentitled process. Rollback instead calls `FSDeleteObject` on
+the already-owned object reference. If another actor replaces either visible pathname, deletion
+removes only the referenced owned object or returns file-not-found when that object is already gone;
+it never resolves and deletes the replacement. Thus a pre-existing, replaced, or independently
+created path whose object reference is not owned by this run is preserved, including a replacement
+inserted after the last successful identity check. Every successful object deletion is followed by
+parent-directory `fsync`; if deletion succeeds but `fsync` fails, the state retains a distinct
+durability-pending flag and retries only the directory `fsync` even when the pathname is already
+absent. Ownership and the directory lock are released only after that retry succeeds.
 It immediately runs the final no-side-effect verifier without
 constructing another projection or temporary root; verifier failure atomically rolls publication
 back. After final verification, a first deferred section rechecks the owned destination and then

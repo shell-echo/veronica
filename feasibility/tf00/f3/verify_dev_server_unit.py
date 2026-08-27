@@ -226,6 +226,10 @@ def verify_lock(data: bytes) -> None:
     required = (
         "pre-smoke",
         "0 blocker / 0 major / 0 minor",
+        "`project_control_review`",
+        "`previous_technical_candidate_review`",
+        "`runtime_handoff_correction_review`",
+        "`technical_correction_candidate_review`",
         "CLI `1.8.2`",
         "Server `1.31.2`",
         "Python `3.14.7`",
@@ -257,6 +261,10 @@ def verify_lock(data: bytes) -> None:
         "exclusive atomic create",
         "final no-side-effect verifier",
         "explicit runtime-root cleanup facts",
+        "`pthread_sigmask`",
+        "`(st_dev, st_ino)`",
+        "parent-directory `fsync`",
+        "pending interrupt signals",
         "F3A artifact lock Digest",
         "F3B1 runtime observation",
     )
@@ -295,6 +303,13 @@ def verify_runner_module(data: bytes, filename: Path) -> None:
     acquired_parameters = tuple(inspect.signature(runner.run_acquired_smoke).parameters)
     if acquired_parameters[:2] != ("root", "scratch_parent"):
         fail("runner does not own acquisition from the caller scratch parent")
+    if acquired_parameters[3:] != (
+        "project_control_review",
+        "previous_technical_candidate_review",
+        "runtime_handoff_correction_review",
+        "technical_correction_candidate_review",
+    ):
+        fail("runner review-gate API drift")
     smoke_parameters = tuple(inspect.signature(runner._run_smoke).parameters)
     if smoke_parameters[:5] != (
         "cli",
@@ -323,11 +338,17 @@ def verify_runner_module(data: bytes, filename: Path) -> None:
         "remove_lifecycle_root(lifecycle_root)",
         "runtime_root_removed=True",
         "emergency_lifecycle_cleanup(",
-        "rollback_observation(observation)",
+        "rollback_owned_publication(publication_state)",
         "assert_group_limits(pgid)",
         "verify_running_listener_delta(before_listeners, running_listeners, host, port)",
         "cleanup_sqlite_files(database)",
-        "install_signal_handlers()",
+        "install_signal_handlers(interruption_state)",
+        "deferred_interrupt_signals()",
+        "regular_file_identity(",
+        "unlink_owned_file(",
+        "fsync_directory(path.parent)",
+        "signal.sigpending().intersection(INTERRUPT_SIGNALS)",
+        "restore_signal_handlers(previous_signals)",
         "run_bounded_child(",
     ):
         if marker not in source:
@@ -341,12 +362,14 @@ def verify_runner_module(data: bytes, filename: Path) -> None:
         "acquire_runtime_bundle(",
         "evidence = _run_smoke(",
         "remove_lifecycle_root(lifecycle_root)",
-        "exclusive_atomic_json(observation, document)",
+        "exclusive_atomic_json(observation, document, publication_state)",
         "expect_observation=True",
     )
     positions = [acquired_source.find(marker) for marker in ordering]
     if any(position < 0 for position in positions) or positions != sorted(positions):
         fail("gate, lifecycle, cleanup, publication or final-verifier ordering drift")
+    if "ignored_interrupt_signals" in inspect.getsource(runner.terminate_process_group):
+        fail("normal process-group cleanup ignores interrupt signals")
     if tuple(runner.ALLOWED_LOOPBACK_HOSTS) not in (("127.0.0.1", "::1"), ("::1", "127.0.0.1")):
         fail("loopback allowlist drift")
     for invalid in ("0.0.0.0", "localhost", "", "192.0.2.1"):
@@ -370,16 +393,20 @@ def verify_runner_module(data: bytes, filename: Path) -> None:
         if flag not in command:
             fail(f"server command missing explicit boundary: {flag}")
     try:
-        runner.require_pre_smoke_gates("0/0/0", "0/0/0")
+        runner.require_pre_smoke_gates("0/0/0", "0/0/0", "0/0/0", "0/0/0")
     except runner.SmokeError as error:
         raise VerificationError("valid pre-smoke gates rejected") from error
-    for gate in ("0/1/0", "1/0/0", "", "pass"):
-        try:
-            runner.require_pre_smoke_gates(gate, "0/0/0")
-        except runner.SmokeError:
-            pass
-        else:
-            fail("non-zero ProjectControl gate accepted")
+    valid = ["0/0/0"] * 4
+    for position in range(4):
+        for gate in ("0/1/0", "1/0/0", "", "pass"):
+            candidate = list(valid)
+            candidate[position] = gate
+            try:
+                runner.require_pre_smoke_gates(*candidate)
+            except runner.SmokeError:
+                pass
+            else:
+                fail("non-zero pre-smoke gate accepted")
 
 
 def verify_observation(data: bytes) -> None:

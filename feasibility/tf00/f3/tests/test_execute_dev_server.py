@@ -38,12 +38,25 @@ class ContractTests(unittest.TestCase):
             "after_listeners": "stable\n",
         }
 
+    @staticmethod
+    def valid_gates():
+        return {
+            "project_control_review": "0/0/0",
+            "previous_technical_candidate_review": "0/0/0",
+            "runtime_handoff_correction_review": "0/0/0",
+            "technical_correction_candidate_review": "0/0/0",
+        }
+
     def test_review_gates_require_exact_zero_tuple(self):
-        smoke.require_pre_smoke_gates("0/0/0", "0/0/0")
-        for project, technical in (("0/1/0", "0/0/0"), ("0/0/0", "1/0/0"), ("pass", "0/0/0")):
-            with self.subTest(project=project, technical=technical):
-                with self.assertRaises(smoke.SmokeError):
-                    smoke.require_pre_smoke_gates(project, technical)
+        valid = ["0/0/0"] * 4
+        smoke.require_pre_smoke_gates(*valid)
+        for position in range(4):
+            for invalid in ("0/1/0", "1/0/0", "", "pass"):
+                gates = list(valid)
+                gates[position] = invalid
+                with self.subTest(position=position, invalid=invalid):
+                    with self.assertRaises(smoke.SmokeError):
+                        smoke.require_pre_smoke_gates(*gates)
 
     def test_loopback_and_port_boundaries_fail_closed(self):
         for host in ("0.0.0.0", "::", "localhost", "192.0.2.1"):
@@ -125,6 +138,122 @@ class ContractTests(unittest.TestCase):
             with self.assertRaises(smoke.SmokeError):
                 smoke.exclusive_atomic_json(path, document)
 
+    def test_owned_publication_rollback_fsyncs_each_unlink(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            observation = root / "observation.json"
+            hidden = root / ".observation.json.owned"
+            hidden.write_bytes(b"owned")
+            os.link(hidden, observation)
+            identity = smoke.regular_file_identity(hidden)
+            state = smoke.PublicationState(observation)
+            state.temporary_path = hidden
+            state.temporary_identity = identity
+            state.observation_identity = identity
+            with mock.patch.object(smoke, "fsync_directory") as directory_sync:
+                smoke.rollback_owned_publication(state)
+            self.assertFalse(hidden.exists())
+            self.assertFalse(observation.exists())
+            self.assertEqual(directory_sync.call_count, 2)
+
+    def test_publication_cleanup_preserves_replaced_or_concurrent_observation(self):
+        document = smoke.make_observation(
+            "127.0.0.1", 7233, dict(smoke.EXPECTED_VERSIONS), "before\n", "before\n", True, True
+        )
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            observation = root / "observation.json"
+            prior = root / "prior.json"
+            prior.write_bytes(b"prior")
+            state = smoke.PublicationState(observation)
+            state.observation_identity = smoke.regular_file_identity(prior)
+            observation.write_bytes(b"external")
+            smoke.rollback_owned_publication(state)
+            self.assertEqual(observation.read_bytes(), b"external")
+
+            observation.unlink()
+
+            def concurrent_create(_source, destination, **_options):
+                Path(destination).write_bytes(b"concurrent")
+                raise FileExistsError("synthetic publication collision")
+
+            collision_state = smoke.PublicationState(observation)
+            with mock.patch.object(smoke.os, "link", side_effect=concurrent_create):
+                with self.assertRaises(smoke.SmokeError):
+                    smoke.exclusive_atomic_json(observation, document, collision_state)
+            self.assertEqual(observation.read_bytes(), b"concurrent")
+            self.assertIsNone(collision_state.observation_identity)
+            self.assertIsNone(collision_state.temporary_path)
+
+    def test_temporary_unlink_failure_remains_owned_for_emergency_retry(self):
+        document = smoke.make_observation(
+            "127.0.0.1", 7233, dict(smoke.EXPECTED_VERSIONS), "before\n", "before\n", True, True
+        )
+        with tempfile.TemporaryDirectory() as temporary:
+            observation = Path(temporary) / "observation.json"
+            state = smoke.PublicationState(observation)
+            original_unlink = Path.unlink
+
+            def fail_hidden(path, *arguments, **keywords):
+                if state.temporary_path is not None and path == state.temporary_path:
+                    raise OSError("synthetic hidden unlink failure")
+                return original_unlink(path, *arguments, **keywords)
+
+            with mock.patch.object(Path, "unlink", new=fail_hidden):
+                with self.assertRaises(smoke.SmokeError):
+                    smoke.exclusive_atomic_json(observation, document, state)
+            self.assertFalse(observation.exists())
+            self.assertIsNotNone(state.temporary_path)
+            self.assertTrue(state.temporary_path.exists())
+            smoke.rollback_owned_publication(state)
+            self.assertIsNone(state.temporary_path)
+
+    def test_destination_unlink_failure_remains_owned_for_emergency_retry(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            observation = Path(temporary) / "observation.json"
+            observation.write_bytes(b"owned")
+            state = smoke.PublicationState(observation)
+            state.observation_identity = smoke.regular_file_identity(observation)
+            original_unlink = Path.unlink
+
+            def fail_destination(path, *arguments, **keywords):
+                if path == observation:
+                    raise OSError("synthetic destination unlink failure")
+                return original_unlink(path, *arguments, **keywords)
+
+            with mock.patch.object(Path, "unlink", new=fail_destination):
+                with self.assertRaises(smoke.SmokeError):
+                    smoke.rollback_owned_publication(state)
+            self.assertTrue(observation.exists())
+            self.assertIsNotNone(state.observation_identity)
+            smoke.rollback_owned_publication(state)
+            self.assertFalse(observation.exists())
+            self.assertIsNone(state.observation_identity)
+
+    def test_directory_fsync_failures_roll_back_destination_without_residue(self):
+        document = smoke.make_observation(
+            "127.0.0.1", 7233, dict(smoke.EXPECTED_VERSIONS), "before\n", "before\n", True, True
+        )
+        for failure_call, expected_calls in ((1, 3), (2, 3)):
+            with self.subTest(failure_call=failure_call), tempfile.TemporaryDirectory() as temporary:
+                observation = Path(temporary) / "observation.json"
+                state = smoke.PublicationState(observation)
+                call_count = 0
+
+                def fail_selected_sync(_parent):
+                    nonlocal call_count
+                    call_count += 1
+                    if call_count == failure_call:
+                        raise smoke.SmokeError("synthetic directory fsync failure")
+
+                with mock.patch.object(smoke, "fsync_directory", side_effect=fail_selected_sync):
+                    with self.assertRaises(smoke.SmokeError):
+                        smoke.exclusive_atomic_json(observation, document, state)
+                self.assertEqual(call_count, expected_calls)
+                self.assertFalse(observation.exists())
+                self.assertIsNone(state.temporary_path)
+                self.assertIsNone(state.observation_identity)
+
     def test_process_group_cleanup_escalates_when_leader_exits_first(self):
         class FakeProcess:
             def __init__(self):
@@ -163,6 +292,127 @@ class ContractTests(unittest.TestCase):
             {signum: signal.getsignal(signum) for signum in previous},
             previous,
         )
+
+    def test_lifecycle_root_is_registered_before_deferred_signal_delivery(self):
+        root = Path(__file__).resolve().parents[4]
+        acquisition = self.FakeAcquisition()
+        verifier_module = mock.Mock()
+        real_mkdtemp = tempfile.mkdtemp
+        with tempfile.TemporaryDirectory() as temporary:
+            scratch_parent = Path(temporary)
+
+            def interrupting_mkdtemp(*arguments, **keywords):
+                created = real_mkdtemp(*arguments, **keywords)
+                os.kill(os.getpid(), signal.SIGTERM)
+                return created
+
+            with mock.patch.object(
+                smoke, "load_local_module", side_effect=[acquisition, verifier_module]
+            ), mock.patch.object(smoke, "verify_helper_constants"), mock.patch.object(
+                smoke, "normalized_listener_snapshot", return_value="stable\n"
+            ), mock.patch.object(
+                smoke.tempfile, "mkdtemp", side_effect=interrupting_mkdtemp
+            ):
+                with self.assertRaises(smoke.SmokeError):
+                    smoke.run_acquired_smoke(root, scratch_parent, **self.valid_gates())
+            self.assertEqual(list(scratch_parent.iterdir()), [])
+
+    def test_service_process_is_registered_before_deferred_signal_delivery(self):
+        root = Path(__file__).resolve().parents[4]
+        package = root / "feasibility/tf00/f3"
+
+        class FakeProcess:
+            pid = 808
+
+        process = FakeProcess()
+        previous = smoke.install_signal_handlers()
+        try:
+            with tempfile.TemporaryDirectory() as temporary:
+                lifecycle_root = Path(temporary) / "lifecycle"
+                runtime_root = lifecycle_root / "runtime"
+                sdk_root = runtime_root / "site-packages"
+                sdk_root.mkdir(parents=True)
+                (sdk_root / "module.py").write_bytes(b"value = 1\n")
+                cli = runtime_root / "temporal"
+                python = runtime_root / "python3"
+                for executable in (cli, python):
+                    executable.write_bytes(b"runtime")
+                    executable.chmod(0o700)
+                state = {
+                    "database": None,
+                    "lifecycle_root": lifecycle_root,
+                    "pgid": None,
+                    "process": None,
+                    "scratch": None,
+                }
+
+                def interrupting_popen(*_arguments, **_keywords):
+                    os.kill(os.getpid(), signal.SIGTERM)
+                    return process
+
+                with mock.patch.object(
+                    smoke, "probe_version", return_value={"cli": "1.8.2", "embedded_server": "1.31.2"}
+                ), mock.patch.object(
+                    smoke,
+                    "probe_python_runtime",
+                    return_value={"python": "3.14.7", "temporal_sdk": "1.31.0"},
+                ), mock.patch.object(smoke, "verify_start_dev_capabilities"), mock.patch.object(
+                    smoke, "allocate_loopback_port", return_value=7233
+                ), mock.patch.object(
+                    smoke, "normalized_listener_snapshot", return_value="stable\n"
+                ), mock.patch.object(
+                    smoke, "aggregate_regular_bytes", return_value=0
+                ), mock.patch.object(
+                    smoke.subprocess, "Popen", side_effect=interrupting_popen
+                ):
+                    with self.assertRaises(smoke.SmokeError):
+                        smoke._run_smoke(
+                            cli,
+                            python,
+                            sdk_root,
+                            runtime_root,
+                            lifecycle_root,
+                            package,
+                            smoke.Deadline(5),
+                            lifecycle_root,
+                            state,
+                            **self.valid_gates(),
+                        )
+                self.assertIs(state["process"], process)
+                self.assertEqual(state["pgid"], 808)
+                self.assertIsNotNone(state["scratch"])
+        finally:
+            smoke.restore_signal_handlers(previous)
+
+    def test_bounded_child_process_is_cleanup_owned_before_signal_delivery(self):
+        class FakeProcess:
+            pid = 909
+
+        process = FakeProcess()
+        previous = smoke.install_signal_handlers()
+        try:
+            def interrupting_popen(*_arguments, **_keywords):
+                os.kill(os.getpid(), signal.SIGTERM)
+                return process
+
+            with mock.patch.object(
+                smoke.subprocess, "Popen", side_effect=interrupting_popen
+            ), mock.patch.object(
+                smoke, "terminate_process_group", return_value=(b"", b"")
+            ) as terminate:
+                with self.assertRaises(smoke.SmokeError):
+                    smoke.run_bounded_child(
+                        ["synthetic-child"],
+                        cwd=Path("/tmp"),
+                        environment={"PATH": "/usr/bin"},
+                        deadline=smoke.Deadline(5),
+                        timeout_seconds=1,
+                    )
+            terminate.assert_called_once()
+            self.assertIs(terminate.call_args.args[0], process)
+            self.assertEqual(terminate.call_args.args[1], 909)
+        finally:
+            smoke.restore_signal_handlers(previous)
 
     def test_bounded_child_timeout_uses_group_termination(self):
         class FakeStream:
@@ -274,19 +524,23 @@ class ContractTests(unittest.TestCase):
             verifier.verify_upstream_projection(root, contents)
 
     def test_gate_failure_precedes_helper_load_network_and_scratch(self):
-        with mock.patch.object(smoke, "load_local_module") as load, mock.patch.object(
-            smoke.tempfile, "mkdtemp"
-        ) as make_scratch, mock.patch.object(smoke.ssl, "create_default_context") as tls:
-            with self.assertRaises(smoke.SmokeError):
-                smoke.run_acquired_smoke(
-                    Path.cwd(),
-                    Path(tempfile.gettempdir()) / "unused",
-                    project_control_review="0/1/0",
-                    technical_candidate_review="0/0/0",
-                )
-        load.assert_not_called()
-        make_scratch.assert_not_called()
-        tls.assert_not_called()
+        for gate_name in self.valid_gates():
+            gates = self.valid_gates()
+            gates[gate_name] = "0/1/0"
+            with self.subTest(gate_name=gate_name), mock.patch.object(
+                smoke, "load_local_module"
+            ) as load, mock.patch.object(
+                smoke.tempfile, "mkdtemp"
+            ) as make_scratch, mock.patch.object(
+                smoke.ssl, "create_default_context"
+            ) as tls:
+                with self.assertRaises(smoke.SmokeError):
+                    smoke.run_acquired_smoke(
+                        Path.cwd(), Path(tempfile.gettempdir()) / "unused", **gates
+                    )
+            load.assert_not_called()
+            make_scratch.assert_not_called()
+            tls.assert_not_called()
 
     def test_local_helper_digest_is_checked_before_execution(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -456,8 +710,7 @@ class ContractTests(unittest.TestCase):
                         smoke.run_acquired_smoke(
                             root,
                             scratch_parent,
-                            project_control_review="0/0/0",
-                            technical_candidate_review="0/0/0",
+                            **self.valid_gates(),
                         )
                 if failure_phase == "service":
                     terminate.assert_called_once()
@@ -495,8 +748,7 @@ class ContractTests(unittest.TestCase):
                     smoke.run_acquired_smoke(
                         root,
                         scratch_parent,
-                        project_control_review="0/0/0",
-                        technical_candidate_review="0/0/0",
+                        **self.valid_gates(),
                     )
             publish.assert_not_called()
             self.assertFalse(observation.exists())
@@ -541,8 +793,7 @@ class ContractTests(unittest.TestCase):
                     smoke.run_acquired_smoke(
                         root,
                         scratch_parent,
-                        project_control_review="0/0/0",
-                        technical_candidate_review="0/0/0",
+                        **self.valid_gates(),
                     )
             self.assertFalse(observation.exists())
             self.assertEqual(list(scratch_parent.iterdir()), [])
@@ -550,6 +801,36 @@ class ContractTests(unittest.TestCase):
                 {signum: signal.getsignal(signum) for signum in previous},
                 previous,
             )
+
+    def test_pending_signal_at_success_commit_rolls_back_owned_observation(self):
+        root = Path(__file__).resolve().parents[4]
+        observation = root / "feasibility/tf00/f3" / smoke.OBSERVATION_FILENAME
+        acquisition = self.FakeAcquisition()
+        verifier_module = mock.Mock()
+        with tempfile.TemporaryDirectory() as temporary:
+            scratch_parent = Path(temporary)
+
+            def acquire(_root, lifecycle_root, _helper, _deadline):
+                return {
+                    "cli": lifecycle_root / "cli",
+                    "python": lifecycle_root / "python",
+                    "sdk_root": lifecycle_root / "sdk",
+                    "runtime_root": lifecycle_root,
+                }
+
+            with mock.patch.object(
+                smoke, "load_local_module", side_effect=[acquisition, verifier_module]
+            ), mock.patch.object(smoke, "verify_helper_constants"), mock.patch.object(
+                smoke, "normalized_listener_snapshot", return_value="stable\n"
+            ), mock.patch.object(smoke, "acquire_runtime_bundle", side_effect=acquire), mock.patch.object(
+                smoke, "_run_smoke", return_value=self.evidence()
+            ), mock.patch.object(
+                smoke.signal, "sigpending", return_value={signal.SIGTERM}
+            ):
+                with self.assertRaises(smoke.SmokeError):
+                    smoke.run_acquired_smoke(root, scratch_parent, **self.valid_gates())
+            self.assertFalse(observation.exists())
+            self.assertEqual(list(scratch_parent.iterdir()), [])
 
 
 if __name__ == "__main__":

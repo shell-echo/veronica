@@ -88,6 +88,7 @@ FORBIDDEN_RESULT_WORDS = (
     "workflow_id",
     "history_id",
 )
+INTERRUPT_SIGNALS = frozenset((signal.SIGTERM, signal.SIGINT))
 
 
 class SmokeError(RuntimeError):
@@ -132,10 +133,15 @@ def validate_review_gate(value: str) -> None:
 
 
 def require_pre_smoke_gates(
-    project_control_review: str, technical_candidate_review: str
+    project_control_review: str,
+    previous_technical_candidate_review: str,
+    runtime_handoff_correction_review: str,
+    technical_correction_candidate_review: str,
 ) -> None:
     validate_review_gate(project_control_review)
-    validate_review_gate(technical_candidate_review)
+    validate_review_gate(previous_technical_candidate_review)
+    validate_review_gate(runtime_handoff_correction_review)
+    validate_review_gate(technical_correction_candidate_review)
 
 
 def validate_loopback_host(host: str) -> str:
@@ -756,8 +762,8 @@ def terminate_process_group(
     scratch_root: Path | None = None,
     scratch_counter: Callable[[Path], int] = scratch_bytes,
 ) -> tuple[bytes, bytes]:
-    # Cleanup must finish even when the caller is unwinding from an interrupt or timeout.
-    with ignored_interrupt_signals():
+    # Ownership remains registered until deferred interrupts are delivered after teardown.
+    with deferred_interrupt_signals():
         return _terminate_process_group(
             process,
             pgid,
@@ -851,17 +857,18 @@ def run_bounded_child(
     process: subprocess.Popen | None = None
     pgid: int | None = None
     try:
-        process = subprocess.Popen(
-            list(argv),
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            cwd=cwd,
-            env=dict(environment),
-            start_new_session=True,
-            preexec_fn=apply_child_limits,
-        )
-        pgid = os.getpgid(process.pid)
+        with deferred_interrupt_signals():
+            process = subprocess.Popen(
+                list(argv),
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                cwd=cwd,
+                env=dict(environment),
+                start_new_session=True,
+                preexec_fn=apply_child_limits,
+            )
+            pgid = process.pid
     except BaseException as error:
         if process is not None:
             try:
@@ -966,14 +973,18 @@ def run_bounded_child(
             selector.close()
 
 
-def install_signal_handlers() -> dict[int, object]:
+def install_signal_handlers(
+    interruption_state: dict[str, bool] | None = None,
+) -> dict[int, object]:
     previous: dict[int, object] = {}
 
     def interrupted(signum, _frame):
+        if interruption_state is not None:
+            interruption_state["interrupted"] = True
         raise SmokeError(f"smoke interrupted by signal {signum}")
 
     try:
-        for signum in (signal.SIGTERM, signal.SIGINT):
+        for signum in INTERRUPT_SIGNALS:
             previous[signum] = signal.getsignal(signum)
             signal.signal(signum, interrupted)
     except ValueError as error:
@@ -992,7 +1003,7 @@ def restore_signal_handlers(previous: Mapping[int, object]) -> None:
 def ignored_interrupt_signals():
     previous: dict[int, object] = {}
     try:
-        for signum in (signal.SIGTERM, signal.SIGINT):
+        for signum in INTERRUPT_SIGNALS:
             previous[signum] = signal.getsignal(signum)
             signal.signal(signum, signal.SIG_IGN)
     except ValueError as error:
@@ -1005,67 +1016,166 @@ def ignored_interrupt_signals():
         restore_signal_handlers(previous)
 
 
-def exclusive_atomic_json(path: Path, document: dict) -> None:
+@contextlib.contextmanager
+def deferred_interrupt_signals():
+    try:
+        previous = signal.pthread_sigmask(signal.SIG_BLOCK, INTERRUPT_SIGNALS)
+    except (AttributeError, OSError) as error:
+        raise SmokeError("cannot defer interrupt signals for cleanup ownership") from error
+    try:
+        yield
+    finally:
+        signal.pthread_sigmask(signal.SIG_SETMASK, previous)
+
+
+def regular_file_identity(path: Path) -> tuple[int, int]:
+    try:
+        details = path.lstat()
+    except OSError as error:
+        raise SmokeError("cannot inspect publication-owned file") from error
+    if stat.S_ISLNK(details.st_mode) or not stat.S_ISREG(details.st_mode):
+        _fail("publication-owned path is not a regular file")
+    return details.st_dev, details.st_ino
+
+
+def fsync_directory(path: Path) -> None:
+    flags = os.O_RDONLY
+    if hasattr(os, "O_DIRECTORY"):
+        flags |= os.O_DIRECTORY
+    try:
+        descriptor = os.open(path, flags)
+        try:
+            os.fsync(descriptor)
+        finally:
+            os.close(descriptor)
+    except OSError as error:
+        raise SmokeError("publication directory fsync failed") from error
+
+
+class PublicationState:
+    def __init__(self, observation_path: Path) -> None:
+        self.observation_path = observation_path
+        self.observation_identity: tuple[int, int] | None = None
+        self.temporary_path: Path | None = None
+        self.temporary_identity: tuple[int, int] | None = None
+        self.committed = False
+
+
+def unlink_owned_file(path: Path, identity: tuple[int, int]) -> bool:
+    try:
+        details = path.lstat()
+    except FileNotFoundError:
+        return False
+    except OSError as error:
+        raise SmokeError("cannot inspect publication cleanup path") from error
+    if stat.S_ISLNK(details.st_mode) or not stat.S_ISREG(details.st_mode):
+        return False
+    if (details.st_dev, details.st_ino) != identity:
+        return False
+    try:
+        path.unlink()
+    except OSError as error:
+        raise SmokeError("publication-owned file cleanup failed") from error
+    fsync_directory(path.parent)
+    try:
+        remaining = path.lstat()
+    except FileNotFoundError:
+        return True
+    except OSError as error:
+        raise SmokeError("cannot verify publication cleanup") from error
+    if (remaining.st_dev, remaining.st_ino) == identity:
+        _fail("publication-owned file remains after cleanup")
+    return True
+
+
+def rollback_owned_publication(state: PublicationState) -> None:
+    failures: list[BaseException] = []
+    owned = (
+        (state.temporary_path, state.temporary_identity, "temporary"),
+        (state.observation_path, state.observation_identity, "observation"),
+    )
+    for path, identity, kind in owned:
+        if path is None or identity is None:
+            continue
+        try:
+            unlink_owned_file(path, identity)
+        except BaseException as error:
+            failures.append(error)
+            continue
+        if kind == "temporary":
+            state.temporary_path = None
+            state.temporary_identity = None
+        else:
+            state.observation_identity = None
+    if failures:
+        raise SmokeError("owned publication rollback failed") from failures[0]
+
+
+def exclusive_atomic_json(
+    path: Path, document: dict, publication_state: PublicationState | None = None
+) -> PublicationState:
     if path.exists() or path.is_symlink():
         _fail("observation already exists")
+    state = publication_state if publication_state is not None else PublicationState(path)
+    if state.observation_path != path or state.committed:
+        _fail("publication ownership state mismatch")
+    if state.observation_identity is not None or state.temporary_identity is not None:
+        _fail("publication ownership state is not empty")
     encoded = (json.dumps(document, indent=2, sort_keys=True) + "\n").encode("utf-8")
-    temporary_path: Path | None = None
-    published = False
     descriptor = -1
+    publication_error: BaseException | None = None
     try:
-        descriptor, temporary_name = tempfile.mkstemp(
-            prefix=f".{path.name}.", dir=path.parent
-        )
-        temporary_path = Path(temporary_name)
+        with deferred_interrupt_signals():
+            descriptor, temporary_name = tempfile.mkstemp(
+                prefix=f".{path.name}.", dir=path.parent
+            )
+            state.temporary_path = Path(temporary_name)
+            details = os.fstat(descriptor)
+            state.temporary_identity = (details.st_dev, details.st_ino)
+            if stat.S_ISLNK(details.st_mode) or not stat.S_ISREG(details.st_mode):
+                _fail("publication temporary is not a regular file")
+            if regular_file_identity(state.temporary_path) != state.temporary_identity:
+                _fail("publication temporary identity mismatch")
         os.fchmod(descriptor, 0o600)
         with os.fdopen(descriptor, "wb") as output:
             descriptor = -1
             output.write(encoded)
             output.flush()
             os.fsync(output.fileno())
-        os.link(temporary_path, path)
-        published = True
-        parent_descriptor = os.open(path.parent, os.O_RDONLY)
-        try:
-            os.fsync(parent_descriptor)
-        finally:
-            os.close(parent_descriptor)
+        with deferred_interrupt_signals():
+            os.link(state.temporary_path, path, follow_symlinks=False)
+            state.observation_identity = state.temporary_identity
+            if regular_file_identity(path) != state.observation_identity:
+                _fail("atomic publication identity mismatch")
+            fsync_directory(path.parent)
+        with deferred_interrupt_signals():
+            assert state.temporary_path is not None
+            assert state.temporary_identity is not None
+            unlink_owned_file(state.temporary_path, state.temporary_identity)
+            state.temporary_path = None
+            state.temporary_identity = None
     except FileExistsError as error:
-        if published:
-            try:
-                path.unlink()
-            except OSError:
-                pass
-        raise SmokeError("observation already exists") from error
-    except OSError as error:
-        if published:
-            try:
-                path.unlink()
-            except OSError:
-                pass
-        raise SmokeError("observation exclusive create failed") from error
-    except Exception:
-        if published:
-            try:
-                path.unlink()
-            except OSError:
-                pass
-        raise
+        publication_error = SmokeError("observation already exists")
+        publication_error.__cause__ = error
+    except BaseException as error:
+        publication_error = error
     finally:
         if descriptor != -1:
-            os.close(descriptor)
-        if temporary_path is not None:
             try:
-                temporary_path.unlink()
-            except FileNotFoundError:
-                pass
-            except OSError:
-                if published:
-                    try:
-                        path.unlink()
-                    except OSError:
-                        pass
-                raise SmokeError("observation temporary cleanup failed")
+                os.close(descriptor)
+            except OSError as error:
+                if publication_error is None:
+                    publication_error = error
+    if publication_error is None:
+        return state
+    try:
+        with deferred_interrupt_signals():
+            rollback_owned_publication(state)
+    except BaseException as cleanup_error:
+        raise SmokeError("observation publication cleanup failed") from cleanup_error
+    if isinstance(publication_error, (OSError, subprocess.SubprocessError)):
+        raise SmokeError("observation exclusive create failed") from publication_error
+    raise publication_error
 
 
 def make_observation(
@@ -1139,9 +1249,16 @@ def _run_smoke(
     *,
     host: str = "127.0.0.1",
     project_control_review: str = "",
-    technical_candidate_review: str = "",
+    previous_technical_candidate_review: str = "",
+    runtime_handoff_correction_review: str = "",
+    technical_correction_candidate_review: str = "",
 ) -> dict:
-    require_pre_smoke_gates(project_control_review, technical_candidate_review)
+    require_pre_smoke_gates(
+        project_control_review,
+        previous_technical_candidate_review,
+        runtime_handoff_correction_review,
+        technical_correction_candidate_review,
+    )
     validate_loopback_host(host)
     scratch_parent = validate_scratch_parent(scratch_parent)
     runtime_root = validate_runtime_root(runtime_root, scratch_parent)
@@ -1162,9 +1279,10 @@ def _run_smoke(
     before_listeners = ""
     after_listeners = ""
     result: dict | None = None
-    scratch = Path(tempfile.mkdtemp(prefix="veronica-f3b2-smoke-", dir=scratch_parent))
-    scratch.chmod(0o700)
-    lifecycle_state["scratch"] = scratch
+    with deferred_interrupt_signals():
+        scratch = Path(tempfile.mkdtemp(prefix="veronica-f3b2-smoke-", dir=scratch_parent))
+        lifecycle_state["scratch"] = scratch
+        scratch.chmod(0o700)
     try:
         before_scratch = scratch
         environment = minimal_environment(scratch, runtime_cli, runtime_sdk)
@@ -1203,19 +1321,20 @@ def _run_smoke(
             scratch_counter=aggregate_regular_bytes,
         )
         command = build_server_command(runtime_cli, host, port, database)
-        process = subprocess.Popen(
-            command,
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            cwd=scratch,
-            env=environment,
-            start_new_session=True,
-            preexec_fn=apply_child_limits,
-        )
-        lifecycle_state["process"] = process
-        pgid = os.getpgid(process.pid)
-        lifecycle_state["pgid"] = pgid
+        with deferred_interrupt_signals():
+            process = subprocess.Popen(
+                command,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                cwd=scratch,
+                env=environment,
+                start_new_session=True,
+                preexec_fn=apply_child_limits,
+            )
+            lifecycle_state["process"] = process
+            pgid = process.pid
+            lifecycle_state["pgid"] = pgid
         wait_ready(
             process,
             host,
@@ -1409,24 +1528,9 @@ def remove_lifecycle_root(path: Path) -> None:
         _fail("lifecycle root cleanup failed")
 
 
-def rollback_observation(path: Path) -> None:
-    if path.is_symlink():
-        _fail("observation rollback encountered a symlink")
-    if path.exists():
-        path.unlink()
-        parent = os.open(path.parent, os.O_RDONLY)
-        try:
-            os.fsync(parent)
-        finally:
-            os.close(parent)
-    if path.exists() or path.is_symlink():
-        _fail("observation rollback failed")
-
-
 def emergency_lifecycle_cleanup(
-    observation: Path,
-    lifecycle_root: Path | None,
-    lifecycle_state: Mapping[str, object | None],
+    publication_state: PublicationState,
+    lifecycle_state: dict[str, object | None],
     acquisition,
 ) -> None:
     failures: list[BaseException] = []
@@ -1444,8 +1548,7 @@ def emergency_lifecycle_cleanup(
         emergency_end,
         "emergency F3B2 lifecycle cleanup deadline exceeded",
     ):
-        if observation.exists() or observation.is_symlink():
-            attempt(lambda: rollback_observation(observation))
+        attempt(lambda: rollback_owned_publication(publication_state))
         process = lifecycle_state.get("process")
         if process is not None:
             pgid = lifecycle_state.get("pgid")
@@ -1455,12 +1558,18 @@ def emergency_lifecycle_cleanup(
                     process,
                     process_group,
                     Deadline.from_end(emergency_end),
-                    scratch_root=lifecycle_root,
+                    scratch_root=lifecycle_state.get("lifecycle_root"),
                     scratch_counter=aggregate_regular_bytes,
                 )
             )
+            lifecycle_state["process"] = None
+            lifecycle_state["pgid"] = None
+        lifecycle_root = lifecycle_state.get("lifecycle_root")
         if lifecycle_root is not None:
             attempt(lambda: remove_lifecycle_root(lifecycle_root))
+            lifecycle_state["lifecycle_root"] = None
+            lifecycle_state["scratch"] = None
+            lifecycle_state["database"] = None
     if failures:
         raise SmokeError("emergency lifecycle cleanup failed") from failures[0]
 
@@ -1471,9 +1580,16 @@ def run_acquired_smoke(
     *,
     host: str = "127.0.0.1",
     project_control_review: str = "",
-    technical_candidate_review: str = "",
+    previous_technical_candidate_review: str = "",
+    runtime_handoff_correction_review: str = "",
+    technical_correction_candidate_review: str = "",
 ) -> dict:
-    require_pre_smoke_gates(project_control_review, technical_candidate_review)
+    require_pre_smoke_gates(
+        project_control_review,
+        previous_technical_candidate_review,
+        runtime_handoff_correction_review,
+        technical_correction_candidate_review,
+    )
     outer_started = time.monotonic()
     outer_end = outer_started + OUTER_LIFECYCLE_DEADLINE_SECONDS
     acquisition_end = outer_started + ACQUISITION_DEADLINE_SECONDS
@@ -1491,12 +1607,16 @@ def run_acquired_smoke(
     observation = package / OBSERVATION_FILENAME
     if observation.exists() or observation.is_symlink():
         _fail("observation must be absent before acquired smoke")
-    previous_signals = install_signal_handlers()
+    interruption_state = {"interrupted": False}
+    previous_signals = install_signal_handlers(interruption_state)
+    handlers_restored = False
     lifecycle_root: Path | None = None
     succeeded = False
     acquisition = None
+    publication_state = PublicationState(observation)
     lifecycle_state: dict[str, object | None] = {
         "database": None,
+        "lifecycle_root": None,
         "pgid": None,
         "process": None,
         "scratch": None,
@@ -1520,10 +1640,12 @@ def run_acquired_smoke(
             before_listeners = normalized_listener_snapshot(
                 Deadline.from_end(acquisition_end)
             )
-            lifecycle_root = Path(
-                tempfile.mkdtemp(prefix="veronica-f3b2-lifecycle-", dir=scratch_parent)
-            )
-            lifecycle_root.chmod(0o700)
+            with deferred_interrupt_signals():
+                lifecycle_root = Path(
+                    tempfile.mkdtemp(prefix="veronica-f3b2-lifecycle-", dir=scratch_parent)
+                )
+                lifecycle_state["lifecycle_root"] = lifecycle_root
+                lifecycle_root.chmod(0o700)
             try:
                 verifier.verify(
                     root,
@@ -1556,10 +1678,16 @@ def run_acquired_smoke(
                 lifecycle_state,
                 host=host,
                 project_control_review=project_control_review,
-                technical_candidate_review=technical_candidate_review,
+                previous_technical_candidate_review=previous_technical_candidate_review,
+                runtime_handoff_correction_review=runtime_handoff_correction_review,
+                technical_correction_candidate_review=technical_correction_candidate_review,
             )
             aggregate_regular_bytes(lifecycle_root)
-            remove_lifecycle_root(lifecycle_root)
+            with deferred_interrupt_signals():
+                remove_lifecycle_root(lifecycle_root)
+                lifecycle_state["lifecycle_root"] = None
+                lifecycle_state["scratch"] = None
+                lifecycle_state["database"] = None
             if technical_candidate_signature(package) != candidate_signature:
                 _fail("technical candidate bytes drifted during smoke")
             after_listeners = normalized_listener_snapshot(
@@ -1581,7 +1709,7 @@ def run_acquired_smoke(
             for forbidden in FORBIDDEN_RESULT_WORDS:
                 if forbidden in json.dumps(document, sort_keys=True):
                     _fail("observation contains forbidden private result identity")
-            exclusive_atomic_json(observation, document)
+            exclusive_atomic_json(observation, document, publication_state)
             try:
                 verifier.verify(
                     root,
@@ -1592,36 +1720,46 @@ def run_acquired_smoke(
                 if technical_candidate_signature(package) != candidate_signature:
                     _fail("technical candidate bytes drifted during final verification")
             except Exception as error:
-                rollback_observation(observation)
+                with deferred_interrupt_signals():
+                    rollback_owned_publication(publication_state)
                 raise SmokeError("final observation verification failed") from error
         if document is None:
             _fail("smoke produced no publishable observation")
-        with ignored_interrupt_signals():
+        with deferred_interrupt_signals():
+            if signal.sigpending().intersection(INTERRUPT_SIGNALS):
+                _fail("smoke interrupted before publication commit")
+            publication_state.committed = True
             succeeded = True
-            return document
+            restore_signal_handlers(previous_signals)
+            handlers_restored = True
     finally:
         cleanup_error: BaseException | None = None
         try:
-            if not succeeded and acquisition is not None:
+            if (not succeeded or interruption_state["interrupted"]) and acquisition is not None:
                 emergency_lifecycle_cleanup(
-                    observation,
-                    lifecycle_root,
+                    publication_state,
                     lifecycle_state,
                     acquisition,
                 )
         except BaseException as error:
             cleanup_error = error
         finally:
-            restore_signal_handlers(previous_signals)
+            if not handlers_restored:
+                restore_signal_handlers(previous_signals)
         if cleanup_error is not None:
             raise SmokeError("emergency lifecycle cleanup failed") from cleanup_error
+    if document is None:
+        _fail("smoke produced no publishable observation")
+    return document
 
 
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--scratch-parent", required=True, type=Path)
     parser.add_argument("--project-control-review", required=True)
-    parser.add_argument("--technical-candidate-review", required=True)
+    parser.add_argument("--previous-technical-candidate-review", required=True)
+    parser.add_argument("--runtime-handoff-correction-review", required=True)
+    parser.add_argument("--technical-correction-candidate-review", required=True)
     parser.add_argument("--root", type=Path, default=Path.cwd())
     parser.add_argument("--execute", action="store_true")
     arguments = parser.parse_args()
@@ -1632,7 +1770,9 @@ def main() -> int:
             arguments.root,
             arguments.scratch_parent,
             project_control_review=arguments.project_control_review,
-            technical_candidate_review=arguments.technical_candidate_review,
+            previous_technical_candidate_review=arguments.previous_technical_candidate_review,
+            runtime_handoff_correction_review=arguments.runtime_handoff_correction_review,
+            technical_correction_candidate_review=arguments.technical_correction_candidate_review,
         )
     except (SmokeError, OSError, ValueError, subprocess.SubprocessError) as error:
         raise SystemExit(f"TF00 F3B2 smoke failed: {error}") from error

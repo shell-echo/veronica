@@ -2,7 +2,7 @@
 
 This is a non-authoritative feasibility lock. It is not a Blueprint, Contract, Application
 dependency lock, technology selection, Gate/Evidence result, compatibility promise, or maturity
-claim. It permits one bounded smoke only after both pre-smoke reviews are independently `0/0/0`.
+claim. It permits one bounded smoke only after all four pre-smoke reviews are independently `0/0/0`.
 
 ## Bound inputs
 
@@ -17,18 +17,22 @@ claim. It permits one bounded smoke only after both pre-smoke reviews are indepe
 
 ## Pre-smoke gates
 
-1. The F3B2 ProjectControl correction successor has an independent `0 blocker / 0 major / 0 minor`
-   review.
-2. This exact five-path technical candidate has an independent `0 blocker / 0 major / 0 minor`
-   review.
+1. `project_control_review`: the F3B2 ProjectControl correction successor has an independent
+   `0 blocker / 0 major / 0 minor` review.
+2. `previous_technical_candidate_review`: the prior exact five-path pre-smoke technical candidate
+   has an independent `0 blocker / 0 major / 0 minor` review.
+3. `runtime_handoff_correction_review`: the three-path runtime-handoff ProjectControl correction
+   has an independent `0 blocker / 0 major / 0 minor` review.
+4. `technical_correction_candidate_review`: this exact four-path technical correction candidate
+   has an independent `0 blocker / 0 major / 0 minor` review.
 
 The runner accepts no other review status. A missing, malformed, or non-zero gate is fail closed.
-Neither gate is inferred from Git, a mutable worktree, a caller-supplied file, or a command output.
+No gate is inferred from Git, a mutable worktree, a caller-supplied file, or a command output.
 
 ## Runtime and command boundary
 
 The locked candidate is Temporal CLI `1.8.2` with embedded Server `1.31.2`, plus task-local Python
-`3.14.7` and Temporal SDK `1.31.0`. Locked runtime: Python `3.14.7`. After the two review gates pass,
+`3.14.7` and Temporal SDK `1.31.0`. Locked runtime: Python `3.14.7`. After the four review gates pass,
 the runner reads the immutable F3A artifact lock and reuses the immutable F3B1 exact downloader,
 safe extractor, offline hash installation, version inspection, process/resource and global-state
 helpers. The acquisition helper is read without following links and its accepted byte Digest is
@@ -63,7 +67,10 @@ also capped at outer deadline minus a 60-second normal cleanup reserve. It cover
 capability probes, start, readiness, stop, reap, SQLite cleanup, listener proof and smoke-root removal;
 it is never reset between phases.
 
-The runner owns the service process group. Normal success sends `SIGTERM`, waits a bounded five
+The runner owns the service process group. Signal delivery is deferred with `pthread_sigmask` only
+while a newly created lifecycle/smoke root, child process group, or publication inode is registered
+for cleanup; deferred `SIGTERM` or `SIGINT` is then delivered to the installed fail-closed handler.
+Normal success sends `SIGTERM`, waits a bounded five
 seconds, sends `SIGKILL` when necessary, then waits and reaps the complete process group inside the
 service deadline. On exception, signal, interruption or outer deadline, only one shared 30-second
 emergency cleanup window may terminate/reap that group, roll back an observation and delete smoke,
@@ -100,9 +107,15 @@ incomplete cleanup is a failed/unknown execution and cannot create an observatio
 unpublished evidence. After and only after every smoke, readiness and teardown fact is `pass`, the
 service process group, SQLite/socket, smoke root and complete acquisition/runtime lifecycle root are
 gone, global state and listeners are unchanged, the pre-smoke verifier has passed, and the destination
-does not exist, the runner creates it with an exclusive atomic create and `fsync`. It immediately runs
-the final no-side-effect verifier without constructing another projection or temporary root; verifier
-failure atomically rolls publication back. The JSON is canonical
+does not exist, the runner creates it with an exclusive atomic create and file plus parent-directory
+`fsync`. The hidden temporary and destination are registered by `(st_dev, st_ino)` ownership before
+signals are unblocked. Every owned unlink, including temporary removal and rollback, is followed by
+parent-directory `fsync`; cleanup preserves an absent, replaced, or independently created path whose
+identity is not owned by this run. It immediately runs the final no-side-effect verifier without
+constructing another projection or temporary root; verifier failure atomically rolls publication
+back. After final verification the success commit explicitly rejects pending interrupt signals and
+restores the caller's handlers while delivery remains deferred; normal cleanup and commit never
+replace interrupts with `SIG_IGN`. The JSON is canonical
 sorted UTF-8 with one final LF. It contains normalized version, loopback/readiness, explicit disabled
 UI/news/HTTP/metrics controls, acquisition/service/outer/cleanup deadline controls, process-group and
 explicit runtime-root cleanup facts. It never contains an

@@ -2,7 +2,7 @@
 
 ## 状态
 
-`in_progress`。本切片只处理一次已清理的 F3B2 smoke timeout 的 ProjectControl 事实、最小错误归因和一次受控诊断性重试的前置顺序；它不把 timeout 解释为 Temporal、网络、锁定 artifact 或 Veronica 架构的结论。
+`in_progress`。ProjectControl candidate 已通过 independent `0 blocker / 0 major / 0 minor` review；本切片现只派发四路径 technical diagnostic candidate。它只处理一次已清理的 F3B2 smoke timeout 的最小错误归因和一次受控诊断性重试的前置顺序；不把 timeout 解释为 Temporal、网络、锁定 artifact 或 Veronica 架构的结论。
 
 ## 已证明事实与问题
 
@@ -39,11 +39,11 @@
 - `plans/TF00_BOUNDED_TECHNOLOGY_FEASIBILITY.md`
 - `STATUS.md`
 
-本阶段只允许文档写入、文档/链接/编码检查、local Git checks 和独立 review。它不授权修改技术文件、联网、获取 artifact、创建 scratch、启动 service 或执行 retry。
+本阶段已完成并通过 independent `0/0/0` review。ProjectControl 当前事实和技术派发已闭合；它不授权新的文档以外 scope，也不把 review 外推为 retry pass 或 F3B2 closeout。
 
 ### 后继 technical diagnostic candidate
 
-仅在 ProjectControl exact candidate independent review=`0/0/0` 后，后继 writer allowlist 才恰为：
+ProjectControl exact candidate 已通过 independent review=`0/0/0`；当前 technical writer allowlist 恰为：
 
 - `feasibility/tf00/f3/DEV_SERVER_EXECUTION_LOCK.md`
 - `feasibility/tf00/f3/execute_dev_server.py`
@@ -51,6 +51,8 @@
 - `feasibility/tf00/f3/tests/test_execute_dev_server.py`
 
 `DEV_SERVER_OBSERVATION.json` 在 retry 成功前必须保持缺失；F1/F2/F3A/F3B1/r24 与所有其他路径只读。technical candidate independent review=`0/0/0` 是单次 diagnostic retry 的不可跳过前置。
+
+technical writer 开始实际写入前必须重新核对 branch/HEAD、三棵树、上述输入与 allowlist；技术实现期间不得获取 artifact、创建 scratch、启动 service 或执行 retry。
 
 ## 验证
 

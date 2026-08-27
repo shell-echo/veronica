@@ -739,11 +739,11 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
   loopback listener 与相关进程均经 cleanup 核对清零。
 - 该裸 I/O error 只能由 current runner 的 locked acquisition transfer 边界向上传播；它不能确定具体 artifact 或
   transfer 子操作，也不证明公网、远端、Temporal 或架构问题。F3B2 closeout 未发行，F3B3 继续阻断。
-- 后继工作只由 [timeout observability recovery](TF00_F3B2_TIMEOUT_OBSERVABILITY_RECOVERY.md) 派发：在该
-  ProjectControl candidate independent `0/0/0` review 前，technical paths、artifact acquisition、service 和 retry
-  均未授权。其后技术候选只可为 locked artifact transfer 增加无 secret 的归因；技术候选 review=`0/0/0` 后才可
-  运行一次 diagnostic retry。它不得改变 F3B1 helper、locked inputs、deadlines、limits、network boundary 或 F3B2
-  pass/closeout 条件。
+- [timeout observability recovery](TF00_F3B2_TIMEOUT_OBSERVABILITY_RECOVERY.md) ProjectControl candidate 已通过
+  independent `0/0/0` review，并派发四路径 technical diagnostic candidate。它只可为 locked artifact download
+  transfer 增加无 secret 的归因；技术候选 review=`0/0/0` 后才可运行一次 diagnostic retry。它不得改变 F3B1 helper、
+  locked inputs、deadlines、limits、network boundary 或 F3B2 pass/closeout 条件；在技术 review 前 artifact
+  acquisition、service 和 retry 仍未授权。
 
 ### F2 T1 与 T4：事务、Outbox/Inbox 与未知副作用
 

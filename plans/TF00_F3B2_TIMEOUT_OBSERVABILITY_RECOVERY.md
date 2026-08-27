@@ -2,12 +2,13 @@
 
 ## 状态
 
-`in_progress`。ProjectControl candidate 已通过 independent `0 blocker / 0 major / 0 minor` review；本切片现只派发四路径 technical diagnostic candidate。它只处理一次已清理的 F3B2 smoke timeout 的最小错误归因和一次受控诊断性重试的前置顺序；不把 timeout 解释为 Temporal、网络、锁定 artifact 或 Veronica 架构的结论。
+`blocked`。ProjectControl candidate 与四路径 technical diagnostic candidate 均已通过 independent `0 blocker / 0 major / 0 minor` review；唯一允许的 diagnostic retry 已结束并在 locked artifact download transfer 阶段失败。该失败触发停止条件：F3B2 保持 blocked，F3B3 不得派发或运行，且本切片不再授权 retry。它只提供最小错误归因和 cleanup 事实，不把 timeout 解释为 Temporal、网络、锁定 artifact 或 Veronica 架构的结论。
 
 ## 已证明事实与问题
 
 - 随后的干净环境调用通过 pre-smoke verifier 后以 `[Errno 60] Operation timed out` 失败。`DEV_SERVER_OBSERVATION.json` 保持缺失；task-local lifecycle root、loopback listener 和相关进程均已清零。
 - runner 对 locked acquisition helper 的 `download_artifact()` 只向上传播原始 I/O error。service readiness 对 socket `OSError` 归约为明确的 readiness deadline error，因此当前证据把失败收窄为 acquisition network I/O，但不能识别具体 artifact 或 transfer 子操作。
+- 唯一的 diagnostic retry 在全部既有 review gate 与新的 technical review 通过后执行。它以 `artifact_id=temporalio-1.31.0-cp310-abi3-darwin-arm64`、`initial_host=files.pythonhosted.org` 和 `phase=download-transfer` 失败；`DEV_SERVER_OBSERVATION.json` 未生成，task-local lifecycle root 与任务临时父目录均已删除，7233 未监听，工作树无漂移。受限环境拒绝直接枚举全局进程；控制流显示服务 `Popen` 位于该下载点之后，异常路径拥有 acquisition-child 与 lifecycle cleanup，因此没有把无法直接枚举的进程状态误报为额外观测。
 
 ## Scope
 
@@ -43,14 +44,14 @@
 
 ### 后继 technical diagnostic candidate
 
-ProjectControl exact candidate 已通过 independent review=`0/0/0`；当前 technical writer allowlist 恰为：
+ProjectControl exact candidate 已通过 independent review=`0/0/0`；technical writer 的 exact allowlist 为：
 
 - `feasibility/tf00/f3/DEV_SERVER_EXECUTION_LOCK.md`
 - `feasibility/tf00/f3/execute_dev_server.py`
 - `feasibility/tf00/f3/verify_dev_server_unit.py`
 - `feasibility/tf00/f3/tests/test_execute_dev_server.py`
 
-`DEV_SERVER_OBSERVATION.json` 在 retry 成功前必须保持缺失；F1/F2/F3A/F3B1/r24 与所有其他路径只读。technical candidate independent review=`0/0/0` 是单次 diagnostic retry 的不可跳过前置。
+technical candidate 已通过 independent review=`0/0/0`，并已消耗单次 diagnostic retry。retry failure 使 `DEV_SERVER_OBSERVATION.json` 保持缺失；F1/F2/F3A/F3B1/r24 与所有其他路径保持只读。任何后继行动都必须是新的、已索引且独立 review 的切片，不能在此计划下重试或改变锁定输入。
 
 technical writer 开始实际写入前必须重新核对 branch/HEAD、三棵树、上述输入与 allowlist；技术实现期间不得获取 artifact、创建 scratch、启动 service 或执行 retry。
 
@@ -72,4 +73,4 @@ technical writer 开始实际写入前必须重新核对 branch/HEAD、三棵树
 
 ## 偏差与剩余风险
 
-目前只能证明 cleanup 成功与 acquisition network I/O 归因边界，不能确定实际 timeout 原因或 download transfer 内的子操作。新的标签会降低下一次 failure 的 artifact 级定位不确定性，但不会替代独立 review、锁定输入、安全边界或成功 smoke 的 cleanup evidence。
+目前只能证明 cleanup 成功与 acquisition network I/O 的 artifact/download-transfer 归因边界，不能确定实际 timeout 原因或 download transfer 内的子操作。新的标签降低了本次 failure 的 artifact 级定位不确定性，但不会替代独立 review、锁定输入、安全边界或成功 smoke 的 cleanup evidence。

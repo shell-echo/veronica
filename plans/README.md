@@ -44,7 +44,7 @@ authority 或长期 ProjectControl fact。
 
 | ID | 状态 | 唯一交付责任 | 计划 | 当前依赖 |
 |---|---|---|---|---|
-| TF00 | `in_progress` | BP04 T1-T7 受限、非权威技术可行性验证 | [Bounded technology feasibility](TF00_BOUNDED_TECHNOLOGY_FEASIBILITY.md) | F2完成且T1/T4均为`pass`；F3A/F3B1已闭合。F3B2 一次实际 smoke 在 acquisition network I/O timeout 后完成 cleanup，observation仍缺失；[timeout observability recovery](TF00_F3B2_TIMEOUT_OBSERVABILITY_RECOVERY.md) ProjectControl review=`0/0/0` 已派发四路径 technical diagnostic candidate。其审查前不得获取 artifact、运行 service/retry、worker/workflow、T2/T3或新disposition/report。 |
+| TF00 | `in_progress` | BP04 T1-T7 受限、非权威技术可行性验证 | [Bounded technology feasibility](TF00_BOUNDED_TECHNOLOGY_FEASIBILITY.md) | F2完成且T1/T4均为`pass`；F3A/F3B1已闭合。F3B2 的一次 actual smoke timeout 后，唯一允许的 [timeout observability recovery](TF00_F3B2_TIMEOUT_OBSERVABILITY_RECOVERY.md) diagnostic retry 在 `temporalio-1.31.0-cp310-abi3-darwin-arm64` 的 locked `download-transfer` 阶段失败；observation仍缺失且 cleanup 已核对。F3B2 保持 blocked，不得 retry、派发 F3B3、运行 worker/workflow、T2/T3 或形成新 disposition/report。 |
 | RC00 | `accepted` | current authority worktree 与 historical Repository asset 分离 | [Active-tree history separation](RC00_ACTIVE_TREE_HISTORY_SEPARATION.md) | R0-R4 均已完成；R4 candidate `b917d1a` 相对 baseline `71e5d73` 通过独立 review=`0/0/0`，65-path retained tree 的 no-Git self-contained 验证已闭合；未修改 r24、TF00、BP05 semantic 或 trusted tuple |
 | BP05 | `planned` | Witness、freeze input 与 later evaluation | [Witness and freeze acceptance](BP05_KERNEL_WITNESS_EVALUATION_AND_FREEZE.md) | BP04 dependency 已满足；继续等待 TF00 accepted report；随后先完成 runtime-composition completeness disposition，当前无 writer |
 
@@ -202,8 +202,9 @@ Python `3.14.7`与Temporal SDK `1.31.0`，F3B1未启动service/workflow、运行
 ProjectControl dispatch 与最终 technical candidate 均已通过适用独立`0/0/0`。一次实际 smoke 的 acquisition
 network I/O 以 `[Errno 60] Operation timed out` 停止；observation保持缺失且 lifecycle root、listener、相关进程
 均已 cleanup。[F3B2 timeout observability recovery](TF00_F3B2_TIMEOUT_OBSERVABILITY_RECOVERY.md) 的
-ProjectControl review=`0/0/0` 已闭合，并派发四路径 technical diagnostic candidate；其 review 前技术写入以外的
-artifact 获取与另一 smoke 均未授权。
+ProjectControl 与四路径 technical diagnostic candidates 均已通过 independent `0/0/0` review；唯一 retry 已在
+`temporalio-1.31.0-cp310-abi3-darwin-arm64` 的 locked `download-transfer` 阶段失败。F3B2 保持 blocked，
+不得再获取 artifact、运行 smoke 或派发 F3B3。
 它是non-authoritative feasibility slice，不形成
 Gate/Evidence、selection authority或maturity，当前尚未发行TF00 report。Contract编码accepted Blueprint semantics；Application
 消费 accepted Contract inputs；两者均不得反向定义 upstream authority boundary。
@@ -213,5 +214,6 @@ exact allowlist；R1 已接受，R3 correction candidate `11df0c1` 已独立 rev
 验证已通过，R2 correction successor `2a513be` 已独立 review=`0/0/0` 并接受；BP05 historical-root reference 澄清和 156 个 historical Blueprint package paths 删除均已完成，R4 candidate `b917d1a` 已独立 review=`0/0/0` 并接受，RC00 已完成。RC00 与 TF00
 共享状态/计划 writer，不能并行写入；root historical Blueprint package 已由 R2 candidate 删除，F3B2 初始 candidate
 F3B2 的既有 ProjectControl/technical candidate reviews 均已满足适用`0/0/0`；一次 actual smoke 以 acquisition
-network I/O timeout 停止且 cleanup 已核对。timeout observability recovery ProjectControl review=`0/0/0` 已派发
-四路径 technical diagnostic candidate；其 review 前仍不得获取 artifact、运行 service 或 retry。
+network I/O timeout 停止且 cleanup 已核对。timeout observability recovery 的唯一 diagnostic retry 已在
+`temporalio-1.31.0-cp310-abi3-darwin-arm64` 的 locked `download-transfer` 阶段失败；F3B2 保持 blocked，
+不得再获取 artifact、运行 service、retry 或派发 F3B3。

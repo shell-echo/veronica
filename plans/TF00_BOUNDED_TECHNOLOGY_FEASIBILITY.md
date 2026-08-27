@@ -15,9 +15,11 @@ no-Git F1/F2/F3A/r24验证与最终独立`0/0/0`审查已闭合。F3B1五路径�
 最终累计独立`0/0/0`审查也已闭合；观察到CLI `1.8.2`、embedded Server `1.31.2`、Python `3.14.7`与
 Temporal SDK `1.31.0`，未启动service/worker、workflow或T2/T3，也未形成disposition/report。三路径 F3B2
 ProjectControl dispatch 的初始 candidate `cff7b7e` 与后续 correction candidates 已完成修正；最终 successor
-`dfe6869` 通过独立 `0 blocker / 0 major / 0 minor` review，ProjectControl 派发已接受。technical candidate 五路径
-dispatch 的语义审查和 provenance correction 均已通过独立 `0 blocker / 0 major / 0 minor` review；五个技术文件仍未创建，service smoke 与
-实验仍未授权，BP05 writer仍未授权。首次F0 exact
+`dfe6869` 通过独立 `0 blocker / 0 major / 0 minor` review，ProjectControl 派发已接受。technical candidate
+dispatch、provenance correction 与最终 technical candidate 均已通过独立 `0 blocker / 0 major / 0 minor`
+review；四个 pre-smoke technical 文件与12项专项测试已闭合，`DEV_SERVER_OBSERVATION.json`保持缺失，service
+smoke尚未运行。F3B1 cleanup与F3B2所需已装配runtime之间缺少reviewed handoff，当前三路径correction只冻结
+后继技术修正，artifact acquisition与实验仍未授权，BP05 writer仍未授权。首次F0 exact
 independent review=`0 blocker / 1 major / 0 minor`：多候选run outcome缺少到单一T项disposition的确定归约，
 且upstream non-applicable例外与TF00 accepted条件不闭合；successor correction已闭合两层结果模型，corrected
 exact review=`0 blocker / 0 major / 0 minor`。F1首次审查发现三个Major，第二次审查发现一个Major与一个
@@ -647,6 +649,46 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
 - The technical candidate dispatch is accepted for its exact five-path writer allowlist. The five technical paths remain
   absent until the technical candidate is created; its own independent `0 blocker / 0 major / 0 minor` review remains a
   precondition to any F3B2 smoke or other external side effect.
+
+### F3B2 technical candidate closeout 与 runtime-handoff correction successor (2026-08-27)
+
+- 后继 writer 已创建四个 pre-smoke technical 文件；第五个 allowlisted path
+  `DEV_SERVER_OBSERVATION.json` 按 contract 在成功 smoke 前保持缺失。12项专项测试、current/no-Git technical
+  verifier、F3A/F3B1 projection 与最终未参与修改者独立 `0 blocker / 0 major / 0 minor` review 已闭合；这些
+  事实只证明 pre-smoke candidate，不证明 service、runtime cleanup、T2/T3 或任何 disposition。
+- closeout 核对发现一个新的 ProjectControl 停止条件：immutable F3B1 acquisition 在 version inspection 后删除
+  全部下载、CLI、Python 与独立 `site-packages` temporary root；F3B2 runner只接收caller提供的CLI、Python、
+  runtime root和scratch parent，既不接收已验证SDK root，也不拥有获取到最终runtime删除的完整生命周期。
+  现有runner还会在caller-owned runtime删除前发布observation，因此外部临时脚本即使能启动service，也不能证明
+  runtime cleanup或形成可复现的F3B2 evidence。此前未成功启动service，也未创建observation。
+- 当前 correction 的 exact writer allowlist 只有本计划、`plans/README.md` 与 `STATUS.md`。它只纠正当前事实并
+  冻结后继技术修正；本三路径candidate独立 `0/0/0` review前，不得修改技术路径、获取artifact、启动service、
+  创建socket/listener/SQLite或运行T2/T3。
+- 后继 technical correction 的 exact writer allowlist 固定为：
+  - `feasibility/tf00/f3/DEV_SERVER_EXECUTION_LOCK.md`
+  - `feasibility/tf00/f3/execute_dev_server.py`
+  - `feasibility/tf00/f3/verify_dev_server_unit.py`
+  - `feasibility/tf00/f3/tests/test_execute_dev_server.py`
+  `DEV_SERVER_OBSERVATION.json`继续只允许成功smoke的runner exclusive atomic create；F3A六路径、F3B1五路径、
+  accepted r24与其verifier全部保持immutable、只读，不得为实现handoff修改或放宽。
+- technical correction必须在任何network/service副作用前验证两个既有pre-smoke review gates和本三路径
+  correction review；只读复用F3B1已审查的exact URL/Digest、downloader、safe extractor、offline hash install、
+  version、process/resource与global-state helpers，不允许monkeypatch、外部临时脚本、cache、retry、package
+  manager、global install或新增dependency。runtime acquisition使用F3B1既有1200秒absolute deadline；service
+  smoke继续使用单一300秒monotonic absolute deadline，覆盖version/capability probes、start、readiness、stop与
+  smoke scratch cleanup，不得按子阶段重置。
+- 新入口必须在一个caller-owned、task-local且位于scratch parent下的runtime root内获取精确七artifact，保留
+  F3B1验证后的task-local SDK root并显式传给Python probe；CLI、解析后的regular Python executable、SDK root与
+  runtime root都须fail-closed验证位于同一root。service smoke只允许现有loopback/SQLite/headless边界。
+- observation publication必须延迟到service process-group、SQLite/socket/listener、smoke scratch以及caller-owned
+  acquisition/runtime root全部清零，并再次证明global state与listener snapshot未漂移之后；任一下载、安装、
+  probe、signal、timeout、service、teardown、runtime删除、publication或最终verifier失败，均不得留下observation。
+  observation cleanup schema必须显式记录runtime root已删除，不得用既有temporary-root字段暗示未证明事实。
+- technical correction至少新增synthetic tests覆盖：gate-before-network、SDK root逃逸/符号链接、解析后的Python
+  regular-file要求、acquisition failure、service failure、signal/timeout、runtime cleanup failure、publish-before-
+  cleanup拒绝、observation schema tamper及全路径无observation；并复验12项既有测试、current/no-Git verifier、
+  F1/F2/F3A/F3B1/r24、regular UTF-8/LF、secret/残留与`git diff --check`。exact candidate必须取得未参与修改者
+  独立`0/0/0` review后才可运行一次真实smoke；任何finding均停止并使用显式successor修正。
 
 ### F2 T1 与 T4：事务、Outbox/Inbox 与未知副作用
 

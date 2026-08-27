@@ -71,10 +71,13 @@ The runner owns the service process group. Signal delivery is deferred with `pth
 while a newly created lifecycle/smoke root, child process group, or publication inode is registered
 for cleanup; deferred `SIGTERM` or `SIGINT` is then delivered to the installed fail-closed handler.
 The immutable F3B1 helper cannot expose its post-`Popen` local process state to this runner, so each
-of its three exact, absolute-deadline-bounded child-producing calls is also enclosed by the same
-deferred-delivery boundary. Its child finishes or its unchanged deadline handler terminates/reaps the
-group before the deferred interrupt reaches the outer handler; the wrapper does not monkeypatch the
-helper or defer `SIGALRM`.
+of its three exact, absolute-deadline-bounded child-producing calls instead starts with no existing
+direct child and keeps `SIGTERM` and `SIGINT` deliverable. The wrapper uses Darwin
+`proc_listchildpids` after any exceptional unwind to identify a child exposed in the immutable
+helper's `Popen`-to-registration gap, terminate its process group and reap it before propagating the
+failure. A normal return must also have no direct child. Thus an interrupt stops the current helper
+call before a later child-producing call can begin, and every child inherits an unblocked interrupt
+signal mask. The wrapper does not monkeypatch the helper or defer `SIGALRM`.
 Normal success sends `SIGTERM`, waits a bounded five
 seconds, sends `SIGKILL` when necessary, then waits and reaps the complete process group inside the
 service deadline. On exception, signal, interruption or outer deadline, only one shared 30-second
@@ -117,12 +120,14 @@ does not exist, the runner creates it with an exclusive atomic create and file p
 signals are unblocked. Before that check it takes a non-blocking exclusive advisory `flock` on the
 package directory; every runner must hold that same lock across destination creation, the final
 verifier, ownership recheck, commit or rollback, so two cooperating runners cannot replace a pathname
-between inode comparison and cleanup. Observation rollback does not unlink the public pathname after
-a check: it uses Darwin `RENAME_EXCL` to atomically move the then-current entry to a per-run random
-quarantine, verifies the moved inode there, and deletes it only on an ownership match. A mismatched
-entry is atomically restored rather than deleted. Thus a pre-existing, replaced, or independently
-created path whose identity is not owned by this run is preserved. Every owned unlink, including
-temporary removal and rollback, is followed by parent-directory `fsync`; if unlink succeeds but
+between inode comparison and cleanup. Cleanup does not unlink either the public observation or known
+hidden temporary pathname after a check: it uses Darwin `RENAME_EXCL` to atomically move the
+then-current entry to a per-run random quarantine, verifies the moved inode there, and deletes it only
+on an ownership match. A mismatched entry is atomically restored rather than deleted. A quarantine
+inspection error retains ownership and retries inspection; only a positively mismatched inode is
+classified as external and restored. Thus a pre-existing, replaced, or independently created path
+whose identity is not owned by this run is preserved. Every owned unlink, including temporary
+removal and rollback, is followed by parent-directory `fsync`; if unlink succeeds but
 `fsync` fails, the state retains a distinct durability-pending flag and retries the directory `fsync`
 even when the pathname is already absent. Ownership and the directory lock are released only after
 that retry succeeds.

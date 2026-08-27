@@ -315,7 +315,10 @@ class ContractTests(unittest.TestCase):
             original_unlink = Path.unlink
 
             def fail_hidden(path, *arguments, **keywords):
-                if state.temporary_path is not None and path == state.temporary_path:
+                if (
+                    state.temporary_quarantine_path is not None
+                    and path == state.temporary_quarantine_path
+                ):
                     raise OSError("synthetic hidden unlink failure")
                 return original_unlink(path, *arguments, **keywords)
 
@@ -324,9 +327,11 @@ class ContractTests(unittest.TestCase):
                     smoke.exclusive_atomic_json(observation, document, state)
             self.assertFalse(observation.exists())
             self.assertIsNotNone(state.temporary_path)
-            self.assertTrue(state.temporary_path.exists())
+            self.assertFalse(state.temporary_path.exists())
+            self.assertTrue(state.temporary_quarantine_path.exists())
             smoke.rollback_owned_publication(state)
             self.assertIsNone(state.temporary_path)
+            self.assertIsNone(state.temporary_quarantine_path)
 
     def test_quarantined_unlink_failure_remains_owned_for_emergency_retry(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -392,6 +397,84 @@ class ContractTests(unittest.TestCase):
             ):
                 smoke.rollback_owned_publication(state)
             self.assertTrue(replaced)
+            self.assertEqual(observation.read_bytes(), b"external")
+            self.assertIsNone(state.observation_identity)
+            self.assertIsNone(state.observation_quarantine_path)
+
+    def test_temporary_replacement_in_check_to_rename_window_is_preserved(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            observation = Path(temporary) / "observation.json"
+            hidden = Path(temporary) / ".observation.json.owned"
+            hidden.write_bytes(b"owned")
+            state = smoke.PublicationState(observation)
+            state.temporary_path = hidden
+            state.temporary_identity = smoke.regular_file_identity(hidden)
+            rename = smoke.rename_publication_exclusive
+            replaced = False
+
+            def replace_then_rename(publication, source, target):
+                nonlocal replaced
+                if source == hidden and not replaced:
+                    replaced = True
+                    hidden.unlink()
+                    hidden.write_bytes(b"external")
+                return rename(publication, source, target)
+
+            with mock.patch.object(
+                smoke, "rename_publication_exclusive", side_effect=replace_then_rename
+            ):
+                smoke.rollback_owned_publication(state)
+            self.assertTrue(replaced)
+            self.assertEqual(hidden.read_bytes(), b"external")
+            self.assertIsNone(state.temporary_identity)
+            self.assertIsNone(state.temporary_quarantine_path)
+
+    def test_transient_quarantine_inspection_error_retries_owned_cleanup(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            observation = Path(temporary) / "observation.json"
+            observation.write_bytes(b"owned")
+            state = smoke.PublicationState(observation)
+            state.observation_identity = smoke.regular_file_identity(observation)
+            original_lstat = Path.lstat
+            failed = False
+
+            def fail_once(path):
+                nonlocal failed
+                if path == state.observation_quarantine_path and not failed:
+                    failed = True
+                    raise OSError("synthetic transient quarantine inspection failure")
+                return original_lstat(path)
+
+            with mock.patch.object(Path, "lstat", new=fail_once):
+                with self.assertRaises(smoke.SmokeError):
+                    smoke.rollback_owned_publication(state)
+            self.assertFalse(observation.exists())
+            self.assertFalse(state.observation_quarantine_external)
+            self.assertTrue(state.observation_quarantine_path.exists())
+            smoke.rollback_owned_publication(state)
+            self.assertFalse(observation.exists())
+            self.assertIsNone(state.observation_identity)
+
+    def test_replaced_quarantine_is_restored_instead_of_unlinked(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            observation = Path(temporary) / "observation.json"
+            observation.write_bytes(b"owned")
+            state = smoke.PublicationState(observation)
+            state.observation_identity = smoke.regular_file_identity(observation)
+            original_unlink = Path.unlink
+
+            def fail_owned_quarantine(path, *arguments, **keywords):
+                if ".rollback." in path.name:
+                    raise OSError("synthetic quarantine unlink failure")
+                return original_unlink(path, *arguments, **keywords)
+
+            with mock.patch.object(Path, "unlink", new=fail_owned_quarantine):
+                with self.assertRaises(smoke.SmokeError):
+                    smoke.rollback_owned_publication(state)
+            quarantine = state.observation_quarantine_path
+            quarantine.unlink()
+            quarantine.write_bytes(b"external")
+            smoke.rollback_owned_publication(state)
             self.assertEqual(observation.read_bytes(), b"external")
             self.assertIsNone(state.observation_identity)
             self.assertIsNone(state.observation_quarantine_path)
@@ -502,10 +585,11 @@ class ContractTests(unittest.TestCase):
                     smoke.run_acquired_smoke(root, scratch_parent, **self.valid_gates())
             self.assertEqual(list(scratch_parent.iterdir()), [])
 
-    def test_immutable_acquisition_child_call_defers_signal_until_return(self):
+    def test_immutable_acquisition_child_call_stops_on_signal(self):
         interruption = {"interrupted": False}
         previous = smoke.install_signal_handlers(interruption)
         returned = []
+        lifecycle_state = {"acquisition_children": None}
         try:
             def interrupting_child_call():
                 os.kill(os.getpid(), signal.SIGTERM)
@@ -513,11 +597,103 @@ class ContractTests(unittest.TestCase):
                 return "completed"
 
             with self.assertRaises(smoke.SmokeError):
-                smoke.call_immutable_acquisition_child(interrupting_child_call)
-            self.assertEqual(returned, [True])
+                smoke.call_immutable_acquisition_child(
+                    interrupting_child_call, lifecycle_state
+                )
+            self.assertEqual(returned, [])
             self.assertTrue(interruption["interrupted"])
+            self.assertIsNone(lifecycle_state["acquisition_children"])
         finally:
             smoke.restore_signal_handlers(previous)
+
+    def test_immutable_acquisition_child_inherits_no_blocked_interrupts(self):
+        script = (
+            "import json,signal;"
+            "mask=signal.pthread_sigmask(signal.SIG_BLOCK,[]);"
+            "print(json.dumps(sorted(int(value) for value in mask)))"
+        )
+
+        def run_child():
+            return smoke.subprocess.run(
+                [sys.executable, "-c", script],
+                check=True,
+                stdout=smoke.subprocess.PIPE,
+                text=True,
+            )
+
+        completed = smoke.call_immutable_acquisition_child(
+            run_child, {"acquisition_children": None}
+        )
+        inherited = json.loads(completed.stdout)
+        self.assertNotIn(int(signal.SIGINT), inherited)
+        self.assertNotIn(int(signal.SIGTERM), inherited)
+
+    def test_immutable_acquisition_popen_gap_child_is_terminated_and_reaped(self):
+        previous = smoke.install_signal_handlers()
+        processes = []
+        lifecycle_state = {"acquisition_children": None}
+        try:
+            def interrupt_after_popen():
+                process = smoke.subprocess.Popen(
+                    [sys.executable, "-c", "import time; time.sleep(30)"],
+                    stdin=smoke.subprocess.DEVNULL,
+                    stdout=smoke.subprocess.DEVNULL,
+                    stderr=smoke.subprocess.DEVNULL,
+                    start_new_session=True,
+                )
+                processes.append(process)
+                os.kill(os.getpid(), signal.SIGTERM)
+
+            with self.assertRaises(smoke.SmokeError):
+                smoke.call_immutable_acquisition_child(
+                    interrupt_after_popen, lifecycle_state
+                )
+            self.assertEqual(smoke.direct_child_pids(), set())
+            self.assertIsNotNone(processes[0].poll())
+            self.assertIsNone(lifecycle_state["acquisition_children"])
+        finally:
+            smoke.restore_signal_handlers(previous)
+
+    def test_immutable_acquisition_cleanup_failure_is_retained_for_emergency_retry(self):
+        lifecycle_state = {
+            "acquisition_children": None,
+            "database": None,
+            "lifecycle_root": None,
+            "pgid": None,
+            "process": None,
+            "scratch": None,
+        }
+
+        def fail_action():
+            raise smoke.SmokeError("synthetic helper failure")
+
+        with mock.patch.object(
+            smoke, "direct_child_pids", side_effect=[set(), {4321}]
+        ), mock.patch.object(
+            smoke,
+            "terminate_unregistered_acquisition_children",
+            side_effect=smoke.SmokeError("synthetic first cleanup failure"),
+        ):
+            with self.assertRaises(smoke.SmokeError):
+                smoke.call_immutable_acquisition_child(
+                    fail_action, lifecycle_state
+                )
+        self.assertEqual(lifecycle_state["acquisition_children"], {4321})
+
+        with tempfile.TemporaryDirectory() as temporary:
+            publication = smoke.PublicationState(
+                Path(temporary) / "observation.json"
+            )
+            with mock.patch.object(
+                smoke, "terminate_unregistered_acquisition_children"
+            ) as terminate:
+                smoke.emergency_lifecycle_cleanup(
+                    publication,
+                    lifecycle_state,
+                    self.FakeAcquisition(),
+                )
+            terminate.assert_called_once_with({4321})
+        self.assertIsNone(lifecycle_state["acquisition_children"])
 
     def test_service_process_is_registered_before_deferred_signal_delivery(self):
         root = Path(__file__).resolve().parents[4]
@@ -873,7 +1049,7 @@ class ContractTests(unittest.TestCase):
             with self.subTest(failure_phase=failure_phase), tempfile.TemporaryDirectory() as temporary:
                 scratch_parent = Path(temporary)
 
-                def acquire(_root, lifecycle_root, _helper, _deadline):
+                def acquire(_root, lifecycle_root, _state, _helper, _deadline):
                     (lifecycle_root / "partial.bin").write_bytes(b"partial")
                     if failure_phase == "acquisition":
                         raise smoke.SmokeError("synthetic acquisition failure")
@@ -929,7 +1105,7 @@ class ContractTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             scratch_parent = Path(temporary)
 
-            def acquire(_root, lifecycle_root, _helper, _deadline):
+            def acquire(_root, lifecycle_root, _state, _helper, _deadline):
                 return {
                     "cli": lifecycle_root / "cli",
                     "python": lifecycle_root / "python",
@@ -976,7 +1152,7 @@ class ContractTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             scratch_parent = Path(temporary)
 
-            def acquire(_root, lifecycle_root, _helper, _deadline):
+            def acquire(_root, lifecycle_root, _state, _helper, _deadline):
                 return {
                     "cli": lifecycle_root / "cli",
                     "python": lifecycle_root / "python",
@@ -1012,7 +1188,7 @@ class ContractTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             scratch_parent = Path(temporary)
 
-            def acquire(_root, lifecycle_root, _helper, _deadline):
+            def acquire(_root, lifecycle_root, _state, _helper, _deadline):
                 return {
                     "cli": lifecycle_root / "cli",
                     "python": lifecycle_root / "python",

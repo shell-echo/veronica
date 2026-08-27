@@ -744,6 +744,24 @@ def process_group_resources(pgid: int) -> tuple[int, int]:
     return len(members), resident
 
 
+def direct_child_pids(parent_pid: int | None = None) -> set[int]:
+    if sys.platform != "darwin":
+        _fail("direct-child ownership proof requires the locked Darwin host")
+    parent_pid = os.getpid() if parent_pid is None else parent_pid
+    library = ctypes.CDLL("/usr/lib/libproc.dylib", use_errno=True)
+    library.proc_listchildpids.argtypes = [ctypes.c_int, ctypes.c_void_p, ctypes.c_int]
+    library.proc_listchildpids.restype = ctypes.c_int
+    required = library.proc_listchildpids(parent_pid, None, 0)
+    if required < 0:
+        _fail("cannot size direct-child enumeration")
+    capacity = required + 256
+    pids = (ctypes.c_int * capacity)()
+    returned = library.proc_listchildpids(parent_pid, pids, ctypes.sizeof(pids))
+    if returned < 0 or returned >= capacity:
+        _fail("direct-child enumeration failed or was truncated")
+    return {pid for pid in pids[:returned] if pid > 0}
+
+
 def assert_group_limits(pgid: int) -> None:
     members, resident = process_group_resources(pgid)
     if not 1 <= members <= MAX_GROUP_MEMBERS:
@@ -755,6 +773,56 @@ def assert_group_limits(pgid: int) -> None:
 def process_group_empty(pgid: int) -> bool:
     members, _ = process_group_resources(pgid)
     return members == 0
+
+
+def terminate_unregistered_acquisition_children(pids: set[int]) -> None:
+    if not pids:
+        return
+    owned_groups: set[int] = set()
+    own_group = os.getpgrp()
+
+    def signal_children(signum: int) -> None:
+        for pid in pids:
+            try:
+                pgid = os.getpgid(pid)
+            except ProcessLookupError:
+                continue
+            if pgid == own_group:
+                try:
+                    os.kill(pid, signum)
+                except ProcessLookupError:
+                    pass
+            else:
+                owned_groups.add(pgid)
+                try:
+                    os.killpg(pgid, signum)
+                except ProcessLookupError:
+                    pass
+
+    def reap_and_check() -> bool:
+        for pid in pids:
+            try:
+                os.waitpid(pid, os.WNOHANG)
+            except (ChildProcessError, ProcessLookupError):
+                pass
+        try:
+            children_empty = not direct_child_pids()
+            groups_empty = all(process_group_empty(pgid) for pgid in owned_groups)
+        except SmokeError:
+            return False
+        return children_empty and groups_empty
+
+    signal_children(signal.SIGTERM)
+    term_end = time.monotonic() + STOP_GRACE_SECONDS
+    while not reap_and_check() and time.monotonic() < term_end:
+        time.sleep(0.05)
+    if not reap_and_check():
+        signal_children(signal.SIGKILL)
+        kill_end = time.monotonic() + KILL_GRACE_SECONDS
+        while not reap_and_check() and time.monotonic() < kill_end:
+            time.sleep(0.05)
+    if not reap_and_check():
+        _fail("unregistered acquisition child cleanup failed")
 
 
 def terminate_process_group(
@@ -1068,6 +1136,8 @@ class PublicationState:
         self.temporary_path: Path | None = None
         self.temporary_identity: tuple[int, int] | None = None
         self.temporary_fsync_pending = False
+        self.temporary_quarantine_path: Path | None = None
+        self.temporary_quarantine_external = False
         self.lock_descriptor = -1
         self.committed = False
 
@@ -1145,10 +1215,10 @@ def rename_publication_exclusive(state: PublicationState, source: Path, target: 
         )
 
 
-def new_observation_quarantine(state: PublicationState) -> Path:
+def new_publication_quarantine(state: PublicationState, source: Path) -> Path:
     for _attempt in range(8):
         candidate = state.observation_path.parent / (
-            f".{state.observation_path.name}.rollback.{os.urandom(16).hex()}"
+            f".{source.name}.rollback.{os.urandom(16).hex()}"
         )
         if not candidate.exists() and not candidate.is_symlink():
             return candidate
@@ -1159,6 +1229,7 @@ def publication_cleanup_complete(state: PublicationState) -> bool:
     return (
         state.temporary_identity is None
         and not state.temporary_fsync_pending
+        and state.temporary_quarantine_path is None
         and state.observation_identity is None
         and not state.observation_fsync_pending
         and state.observation_quarantine_path is None
@@ -1170,6 +1241,31 @@ def clear_observation_ownership(state: PublicationState) -> None:
     state.observation_fsync_pending = False
     state.observation_quarantine_path = None
     state.observation_quarantine_external = False
+
+
+def clear_temporary_ownership(state: PublicationState) -> None:
+    state.temporary_path = None
+    state.temporary_identity = None
+    state.temporary_fsync_pending = False
+    state.temporary_quarantine_path = None
+    state.temporary_quarantine_external = False
+
+
+def quarantine_identity_matches(
+    path: Path,
+    identity: tuple[int, int],
+    *,
+    kind: str,
+) -> bool:
+    try:
+        details = path.lstat()
+    except OSError as error:
+        raise SmokeError(f"cannot inspect quarantined {kind}") from error
+    return (
+        not stat.S_ISLNK(details.st_mode)
+        and stat.S_ISREG(details.st_mode)
+        and (details.st_dev, details.st_ino) == identity
+    )
 
 
 def restore_quarantined_observation(state: PublicationState) -> bool:
@@ -1186,6 +1282,21 @@ def restore_quarantined_observation(state: PublicationState) -> bool:
     return False
 
 
+def restore_quarantined_temporary(state: PublicationState) -> bool:
+    quarantine = state.temporary_quarantine_path
+    destination = state.temporary_path
+    if quarantine is None or destination is None:
+        return False
+    rename_publication_exclusive(state, quarantine, destination)
+    state.temporary_quarantine_path = None
+    state.temporary_quarantine_external = False
+    state.temporary_identity = None
+    state.temporary_fsync_pending = True
+    fsync_directory(state.observation_path.parent, state.lock_descriptor)
+    clear_temporary_ownership(state)
+    return False
+
+
 def unlink_owned_observation(state: PublicationState) -> bool:
     if state.observation_fsync_pending:
         fsync_directory(state.observation_path.parent, state.lock_descriptor)
@@ -1195,6 +1306,13 @@ def unlink_owned_observation(state: PublicationState) -> bool:
         if state.observation_quarantine_external:
             return restore_quarantined_observation(state)
         quarantine = state.observation_quarantine_path
+        if not quarantine_identity_matches(
+            quarantine,
+            state.observation_identity,
+            kind="observation",
+        ):
+            state.observation_quarantine_external = True
+            return restore_quarantined_observation(state)
         try:
             quarantine.unlink()
         except OSError as error:
@@ -1220,19 +1338,10 @@ def unlink_owned_observation(state: PublicationState) -> bool:
     ):
         clear_observation_ownership(state)
         return False
-    quarantine = new_observation_quarantine(state)
+    quarantine = new_publication_quarantine(state, state.observation_path)
     rename_publication_exclusive(state, state.observation_path, quarantine)
     state.observation_quarantine_path = quarantine
-    try:
-        moved = quarantine.lstat()
-    except OSError:
-        state.observation_quarantine_external = True
-        raise
-    if (
-        stat.S_ISLNK(moved.st_mode)
-        or not stat.S_ISREG(moved.st_mode)
-        or (moved.st_dev, moved.st_ino) != identity
-    ):
+    if not quarantine_identity_matches(quarantine, identity, kind="observation"):
         state.observation_quarantine_external = True
         return restore_quarantined_observation(state)
     try:
@@ -1257,17 +1366,29 @@ def unlink_owned_file(state: PublicationState, kind: str) -> bool:
     pending = state.temporary_fsync_pending
     if pending:
         fsync_directory(state.observation_path.parent, state.lock_descriptor)
-        state.temporary_path = None
-        state.temporary_identity = None
-        state.temporary_fsync_pending = False
+        clear_temporary_ownership(state)
         return True
     if path is None or identity is None:
         return False
+    if state.temporary_quarantine_path is not None:
+        if state.temporary_quarantine_external:
+            return restore_quarantined_temporary(state)
+        quarantine = state.temporary_quarantine_path
+        if not quarantine_identity_matches(quarantine, identity, kind="temporary"):
+            state.temporary_quarantine_external = True
+            return restore_quarantined_temporary(state)
+        try:
+            quarantine.unlink()
+        except OSError as error:
+            raise SmokeError("quarantined temporary cleanup failed") from error
+        state.temporary_fsync_pending = True
+        fsync_directory(state.observation_path.parent, state.lock_descriptor)
+        clear_temporary_ownership(state)
+        return True
     try:
         details = path.lstat()
     except FileNotFoundError:
-        state.temporary_path = None
-        state.temporary_identity = None
+        clear_temporary_ownership(state)
         return False
     except OSError as error:
         raise SmokeError("cannot inspect publication cleanup path") from error
@@ -1276,19 +1397,12 @@ def unlink_owned_file(state: PublicationState, kind: str) -> bool:
         or not stat.S_ISREG(details.st_mode)
         or (details.st_dev, details.st_ino) != identity
     ):
-        state.temporary_path = None
-        state.temporary_identity = None
+        clear_temporary_ownership(state)
         return False
-    try:
-        path.unlink()
-    except OSError as error:
-        raise SmokeError("publication-owned file cleanup failed") from error
-    state.temporary_fsync_pending = True
-    fsync_directory(state.observation_path.parent, state.lock_descriptor)
-    state.temporary_path = None
-    state.temporary_identity = None
-    state.temporary_fsync_pending = False
-    return True
+    quarantine = new_publication_quarantine(state, path)
+    rename_publication_exclusive(state, path, quarantine)
+    state.temporary_quarantine_path = quarantine
+    return unlink_owned_file(state, "temporary")
 
 
 def rollback_owned_publication(state: PublicationState) -> None:
@@ -1641,16 +1755,39 @@ def verify_helper_constants(acquisition) -> None:
         _fail("immutable acquisition version set drift")
 
 
-def call_immutable_acquisition_child(action: Callable, *arguments):
-    # The immutable F3B1 helper registers its own process group immediately after this bounded call
-    # returns from Popen. Deferring only these exact calls closes that unmodifiable registration gap.
-    with deferred_interrupt_signals():
-        return action(*arguments)
+def call_immutable_acquisition_child(
+    action: Callable,
+    lifecycle_state: dict[str, object | None],
+    *arguments,
+):
+    # The immutable helper has a Popen-to-try gap. Keep signals deliverable, then own any direct child
+    # exposed by exceptional unwinding before the helper had a chance to register its local Popen.
+    if direct_child_pids():
+        _fail("acquisition helper started with an unowned direct child")
+    try:
+        result = action(*arguments)
+    except BaseException as action_error:
+        children = direct_child_pids()
+        lifecycle_state["acquisition_children"] = children
+        try:
+            terminate_unregistered_acquisition_children(children)
+            lifecycle_state["acquisition_children"] = None
+        except BaseException as cleanup_error:
+            raise SmokeError("immutable acquisition child cleanup failed") from cleanup_error
+        raise action_error
+    leftovers = direct_child_pids()
+    if leftovers:
+        lifecycle_state["acquisition_children"] = leftovers
+        terminate_unregistered_acquisition_children(leftovers)
+        lifecycle_state["acquisition_children"] = None
+        _fail("immutable acquisition helper left an unowned direct child")
+    return result
 
 
 def acquire_runtime_bundle(
     root: Path,
     lifecycle_root: Path,
+    lifecycle_state: dict[str, object | None],
     acquisition,
     acquisition_end: float,
 ) -> dict[str, Path]:
@@ -1709,10 +1846,16 @@ def acquire_runtime_bundle(
     budget = acquisition.ChildBudget(acquisition.PRE_ACQUISITION_CHILD_INVOCATIONS)
     environment = acquisition.minimal_child_environment(bundle)
     listeners_before = call_immutable_acquisition_child(
-        acquisition.listener_snapshot, bundle, environment, budget, acquisition_end
+        acquisition.listener_snapshot,
+        lifecycle_state,
+        bundle,
+        environment,
+        budget,
+        acquisition_end,
     )
     versions, _commands = call_immutable_acquisition_child(
         acquisition.inspect_runtime,
+        lifecycle_state,
         bundle,
         cli_root,
         python_root,
@@ -1722,7 +1865,12 @@ def acquire_runtime_bundle(
         acquisition_end,
     )
     listeners_after = call_immutable_acquisition_child(
-        acquisition.listener_snapshot, bundle, environment, budget, acquisition_end
+        acquisition.listener_snapshot,
+        lifecycle_state,
+        bundle,
+        environment,
+        budget,
+        acquisition_end,
     )
     if listeners_before.stdout != listeners_after.stdout:
         _fail("runtime acquisition listener snapshot changed")
@@ -1785,6 +1933,10 @@ def emergency_lifecycle_cleanup(
         "emergency F3B2 lifecycle cleanup deadline exceeded",
     ):
         attempt(lambda: rollback_owned_publication(publication_state))
+        acquisition_children = lifecycle_state.get("acquisition_children")
+        if isinstance(acquisition_children, set):
+            attempt(lambda: terminate_unregistered_acquisition_children(acquisition_children))
+            lifecycle_state["acquisition_children"] = None
         process = lifecycle_state.get("process")
         if process is not None:
             pgid = lifecycle_state.get("pgid")
@@ -1850,6 +2002,7 @@ def run_acquired_smoke(
     acquisition = None
     publication_state = PublicationState(observation)
     lifecycle_state: dict[str, object | None] = {
+        "acquisition_children": None,
         "database": None,
         "lifecycle_root": None,
         "pgid": None,
@@ -1893,7 +2046,11 @@ def run_acquired_smoke(
                 raise SmokeError("pre-smoke candidate verification failed") from error
             aggregate_regular_bytes(lifecycle_root)
             runtime = acquire_runtime_bundle(
-                root, lifecycle_root, acquisition, acquisition_end
+                root,
+                lifecycle_root,
+                lifecycle_state,
+                acquisition,
+                acquisition_end,
             )
             service_end = min(
                 time.monotonic() + WHOLE_DEADLINE_SECONDS,

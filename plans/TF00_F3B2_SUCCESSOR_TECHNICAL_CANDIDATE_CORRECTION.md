@@ -2,12 +2,14 @@
 
 ## Status
 
-`in_progress`. This is a distinct ProjectControl correction successor for the rejected
+`blocked`. This is a distinct ProjectControl correction successor for the rejected
 `f3b2_successor_r1` technical candidate. The rejected candidate received an independent
 `0 blocker / 2 major / 0 minor` review and remains immutable rejected history; its exact
 candidate identity is retained only in the transient review task context.
-This correction plan received an independent `0 blocker / 0 major / 0 minor` review and the
-technical writer has started the new namespace. It does not authorize artifact acquisition, network access,
+This correction plan received an independent `0 blocker / 0 major / 0 minor` review and its r2
+technical candidate received an independent `0 blocker / 1 major / 0 minor` review. The r2
+candidate remains immutable rejected history because signal restoration can exceed the declared
+outer and emergency deadlines. This plan does not authorize artifact acquisition, network access,
 service execution, observation publication, F3B2 retry, F3B3, T2/T3, or any disposition.
 
 ## Findings and objective

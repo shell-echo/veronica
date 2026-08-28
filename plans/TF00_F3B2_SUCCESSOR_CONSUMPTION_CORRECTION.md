@@ -2,12 +2,13 @@
 
 ## 状态
 
-`in_progress`。这是 `TF00-F3B2S` 的 distinct ProjectControl correction successor。
+`accepted`。这是 `TF00-F3B2S` 的 distinct ProjectControl correction successor。
 首轮 consumption plan 的独立 review 发现 `0 blocker / 1 major / 0 minor`：
 `DEV_SERVER_OBSERVATION.json` 被写成必须在 post-run closeout 之后才发布，但 closeout
 又必须审查该 observation，形成不可满足的顺序循环。首轮 candidate 保持 immutable
 rejected history，不原位修改；本 correction 只修正 publication 与 post-run closeout
-的先后顺序。
+的先后顺序。本 correction candidate 已通过未参与修改者的独立
+`0 blocker / 0 major / 0 minor` review。
 
 ## 修正目标
 

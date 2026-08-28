@@ -57,8 +57,8 @@ provenance 缺口已由后继 r4 binding 处理。当前 [F3B1 successor provena
   post-run closeout review=`0/0/0`；该 observation 仍不能被 legacy F3B2 直接消费。当前已索引独立的
   [F3B2 successor observation consumption](plans/TF00_F3B2_SUCCESSOR_CONSUMPTION.md) 计划；其首轮 candidate
   review 发现 publication 与 post-run closeout 的顺序循环，已保留为 immutable rejected history，并建立
-  [F3B2 successor consumption correction](plans/TF00_F3B2_SUCCESSOR_CONSUMPTION_CORRECTION.md) 继续修正；尚未创建
-  technical candidate 或授权 F3B2 运行。Contract、Application、Module、Gate/Evidence
+  [F3B2 successor consumption correction](plans/TF00_F3B2_SUCCESSOR_CONSUMPTION_CORRECTION.md)，该 correction
+  已通过独立 `0/0/0` review；尚未创建 technical candidate 或授权 F3B2 运行。Contract、Application、Module、Gate/Evidence
   和 Application implementation 均未开始。RC00 R0 只读 readiness 已在
 2026-08-26 完成：baseline `a758c219fd9f14a015368ab95914ed7386c05afc` 的 236 个 tracked paths 已分类，r24
 与 TF00 F1-F3B1 的 current-reader/history 依赖已盘点，R1-R3 exact allowlist 已冻结。完整 no-Git export 的
@@ -96,7 +96,7 @@ correction successor `2a513be` 已通过独立 `0/0/0` review 并接受；R4 can
 | TF00-F3B1S-RSTATE | `blocked` | F3B1 successor runtime-state recovery（bytecode guard 与 global-state attribution） | [F3B1 successor runtime-state recovery](plans/TF00_F3B1_SUCCESSOR_RUNTIME_STATE_RECOVERY.md) | r3 candidate 独立 review=`0 blocker / 0 major / 1 minor`：缺少 global-state drift 与 observation-on-failure 集成覆盖；candidate 保持 immutable rejected history，不得原位修复或 retry。 |
 | TF00-F3B1S-RSTATE-CORR | `accepted` | r3 coverage correction（global-state drift 与 observation-on-failure synthetic integration） | [F3B1 successor runtime-state coverage correction](plans/TF00_F3B1_SUCCESSOR_RUNTIME_STATE_COVERAGE_CORRECTION.md) | r4 technical candidate 独立 review=`0 blocker / 0 major / 0 minor`；23 项测试、pre-acquisition/no-Git、编译、scalar fuzz 与副作用检查闭合。一次 owner-authorized acquisition 成功，observation digest=`sha256:ccc0f305ad16b883c1e8c7cd2ed9467d49ab231d1731fdd98889222df0156531`，独立 post-run closeout=`0/0/0`；F3B2 仍 blocked，未授权 retry 或消费。 |
 | TF00-F3B2S | `blocked` | F3B2 successor 对 F3B1 r4 observation 的显式消费计划与后继技术 dispatch 边界 | [F3B2 successor observation consumption](plans/TF00_F3B2_SUCCESSOR_CONSUMPTION.md) | 首轮 candidate 独立 review=`0 blocker / 1 major / 0 minor`：observation publication 与 post-run closeout 顺序循环；candidate 保持 immutable rejected history，不得原位修复。 |
-| TF00-F3B2S-CORR | `in_progress` | F3B2 successor consumption publication/closeout ordering correction | [F3B2 successor consumption correction](plans/TF00_F3B2_SUCCESSOR_CONSUMPTION_CORRECTION.md) | 只修正 observation 在 smoke/cleanup/final verifier 后、post-run closeout 前的发布顺序；r4 binding、legacy F3B2/F3B3 blocking、technical candidate 与运行授权保持不变。 |
+| TF00-F3B2S-CORR | `accepted` | F3B2 successor consumption publication/closeout ordering correction | [F3B2 successor consumption correction](plans/TF00_F3B2_SUCCESSOR_CONSUMPTION_CORRECTION.md) | correction 独立 review=`0 blocker / 0 major / 0 minor`；唯一顺序为 smoke/cleanup/final verifier -> observation publication -> post-run closeout -> consumption。r4 binding、legacy F3B2/F3B3 blocking、technical candidate 与运行授权均保持不变。 |
 | RC00 | `accepted` | R0 只读 readiness、R1、R2、R3 与 R4 均已完成；R4 candidate `b917d1a` 相对 baseline `71e5d73` 通过独立 review=`0/0/0`，65-path retained tree 的 no-Git self-contained 验证已闭合；R4 未修改 r24、TF00、BP05 semantic 或 trusted tuple。 |
 | BP05 | `planned` | BP04 accepted dependency 已满足；继续等待 TF00 accepted report；随后先完成 runtime-composition completeness disposition，当前无 writer。 |
 

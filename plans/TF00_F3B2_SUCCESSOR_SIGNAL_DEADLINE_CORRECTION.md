@@ -2,11 +2,11 @@
 
 ## Status
 
-`planned`. This is a distinct ProjectControl correction successor for the rejected r2 technical
+`in_progress`. This is a distinct ProjectControl correction successor for the rejected r2 technical
 candidate. Its independent review found `0 blocker / 1 major / 0 minor`: failure and cleanup paths
 restore signal handlers after the outer or emergency `absolute_deadline` context has already exited.
-The r2 candidate remains immutable rejected history. This plan must receive an independent
-`0 blocker / 0 major / 0 minor` review before a new technical namespace is written.
+The r2 candidate remains immutable rejected history. This plan received an independent
+`0 blocker / 0 major / 0 minor` review and the r3 technical writer has started the new namespace.
 
 ## Findings and objective
 
@@ -83,7 +83,7 @@ owns this technical boundary at a time.
 
 The sequence is:
 
-1. Independent review of this correction plan is exact `0 blocker / 0 major / 0 minor`.
+1. Independent review of this correction plan is complete at exact `0 blocker / 0 major / 0 minor`.
 2. Write and freeze the r3 technical candidate with observation absent.
 3. Run no-side-effect verifier, synthetic tests, no-Git projection, in-memory compilation and
    residue checks.

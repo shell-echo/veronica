@@ -88,7 +88,7 @@ correction successor `2a513be` 已通过独立 `0/0/0` review 并接受；R4 can
 | TF00-F3B1S | `accepted` | F3B1 successor technical design、provenance binding 与一次性 acquisition gate | [F3B1 successor technical design and dispatch](plans/TF00_F3B1_SUCCESSOR_TECHNICAL_DESIGN_DISPATCH.md) | 首轮 candidate `c48cc61` 的 independent review 为 `0 blocker / 2 major / 0 minor`，保持 immutable rejected history；ProjectControl correction 已独立索引为 `TF00-F3B1S-CORR`，且 correction 已通过独立 `0 blocker / 0 major / 0 minor` review。单次 actual acquisition gate 已失败并未生成 observation；F3B2 继续 blocked，不得 retry 或消费 successor input。 |
 | TF00-F3B1S-CORR | `accepted` | F3B1 successor technical candidate correction | [F3B1 successor technical candidate correction](plans/TF00_F3B1_SUCCESSOR_TECHNICAL_CANDIDATE_CORRECTION.md) | `f3b1_successor_r2` immutable technical candidate 已通过独立 `0 blocker / 0 major / 0 minor` review；20 项测试、pre-acquisition verifier、内存编译、exact-tree/no-Git 与 scalar fuzz 已闭合。单次 actual acquisition gate 失败、observation 缺失；F3B2 仍 blocked，禁止 retry 或消费 successor input。 |
 | TF00-F3B1S-RSTATE | `blocked` | F3B1 successor runtime-state recovery（bytecode guard 与 global-state attribution） | [F3B1 successor runtime-state recovery](plans/TF00_F3B1_SUCCESSOR_RUNTIME_STATE_RECOVERY.md) | r3 candidate 独立 review=`0 blocker / 0 major / 1 minor`：缺少 global-state drift 与 observation-on-failure 集成覆盖；candidate 保持 immutable rejected history，不得原位修复或 retry。 |
-| TF00-F3B1S-RSTATE-CORR | `ready` | r3 coverage correction（global-state drift 与 observation-on-failure synthetic integration） | [F3B1 successor runtime-state coverage correction](plans/TF00_F3B1_SUCCESSOR_RUNTIME_STATE_COVERAGE_CORRECTION.md) | correction plan 已通过独立 `0 blocker / 0 major / 0 minor` review；可派发 r4 technical writer。仍不得 acquisition、network、service、observation 或 F3B2 consumption。 |
+| TF00-F3B1S-RSTATE-CORR | `accepted` | r3 coverage correction（global-state drift 与 observation-on-failure synthetic integration） | [F3B1 successor runtime-state coverage correction](plans/TF00_F3B1_SUCCESSOR_RUNTIME_STATE_COVERAGE_CORRECTION.md) | r4 technical candidate 独立 review=`0 blocker / 0 major / 0 minor`；23 项测试、pre-acquisition/no-Git、编译、scalar fuzz 与副作用检查闭合。仅接受技术候选，不授权 acquisition、retry 或 F3B2 consumption。 |
 | RC00 | `accepted` | R0 只读 readiness、R1、R2、R3 与 R4 均已完成；R4 candidate `b917d1a` 相对 baseline `71e5d73` 通过独立 review=`0/0/0`，65-path retained tree 的 no-Git self-contained 验证已闭合；R4 未修改 r24、TF00、BP05 semantic 或 trusted tuple。 |
 | BP05 | `planned` | BP04 accepted dependency 已满足；继续等待 TF00 accepted report；随后先完成 runtime-composition completeness disposition，当前无 writer。 |
 
@@ -128,8 +128,8 @@ correction successor `2a513be` 已通过独立 `0/0/0` review 并接受；R4 can
   `0 blocker / 0 major / 0 minor` plan review，但 immutable r3 candidate 的 exact review 为
   `0 blocker / 0 major / 1 minor`，当前切片为 `blocked`；不得原位修复或 retry。新的 [F3B1 successor
   runtime-state coverage correction](plans/TF00_F3B1_SUCCESSOR_RUNTIME_STATE_COVERAGE_CORRECTION.md)
-  已建立并索引为 `ready`，plan review=`0 blocker / 0 major / 0 minor`；可派发 r4 technical writer，但不授权
-  retry 或 acquisition。
+  已建立并索引为 `accepted`，plan review 与 r4 technical candidate review 均为 `0 blocker / 0 major / 0 minor`；
+  23 项测试及完整静态验证闭合。该 acceptance 不授权 retry 或 acquisition，F3B2 继续 blocked。
 
 ## 当前 accepted upstream input
 

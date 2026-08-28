@@ -2,10 +2,19 @@
 
 ## 状态
 
-`ready`。本 correction plan 已通过独立 `0 blocker / 0 major / 0 minor` review。r3 technical candidate 已冻结，但独立 review 为 `0 blocker / 0 major / 1 minor`：
+`accepted`。本 correction plan 已通过独立 `0 blocker / 0 major / 0 minor` review，r4 technical writer 已完成写入；r3 technical candidate 已冻结，但独立 review 为 `0 blocker / 0 major / 1 minor`：
 Required validation 缺少直接驱动 global-state drift fail-closed 与 observation-on-failure 的集成测试。
 本 distinct correction 只补齐该测试矩阵，r3 保持 immutable rejected history；本 plan review 通过前不得
 写入 r4 technical namespace 或执行 acquisition。
+
+### Technical candidate closeout
+
+r4 technical candidate 已按 7-path allowlist 冻结，并通过独立 `0 blocker / 0 major / 0 minor` review。23
+项变更相关测试、4 文件内存编译、pre-acquisition exact-tree/no-Git verifier、artifact-lock byte equality、
+324 个 scalar fuzz 与残留/副作用检查均通过；两个新增 fixture 真实驱动 global-state drift 与 acquisition
+failure，并证明 `AcquisitionError` fail-closed 且 `RUNTIME_OBSERVATION.json` 缺失。technical-candidate 阶段
+未访问网络、未启动 service/worker/workflow、未创建持久 scratch 或 observation。该 acceptance 只关闭测试
+覆盖 finding，不授权 acquisition、retry、F3B2 consumption 或 F3B3。
 
 ## Objective and bounded correction
 
@@ -77,10 +86,9 @@ r3 review finding 是 correction trigger，不是新的 artifact、network 或 r
 
 ## Ownership and gates
 
-本 plan 先完成独立 `0 blocker / 0 major / 0 minor` review，随后才可把 slice 从 `planned` 转为 `ready`。
-ready 后 owner 另行授权 technical writer；writer 完成后冻结 exact candidate，再进行 independent review。
-review 通过不授权 acquisition；任何未来 acquisition 仍需独立 pre-acquisition verifier 与单独 owner dispatch，
-且只能尝试一次。
+本 plan 已完成独立 `0 blocker / 0 major / 0 minor` review、technical writer、candidate freeze 与独立
+`0 blocker / 0 major / 0 minor` candidate review，slice 现为 `accepted`。review 通过不授权 acquisition；
+任何未来 acquisition 仍需独立 pre-acquisition verifier 与单独 owner dispatch，且只能尝试一次。
 
 ## Rollback and remaining risk
 

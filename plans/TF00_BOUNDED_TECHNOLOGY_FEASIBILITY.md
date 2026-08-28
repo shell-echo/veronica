@@ -780,16 +780,19 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
   successor namespace、F3B1/F3B2 verifier bindings、测试矩阵、actual acquisition gate 与 rollback。此前 legacy F3B1/F3B2
   保持 immutable，不授权 writer、acquisition、retry、F3B3、T2/T3、service 或新 disposition。
 
-### F3B1 successor technical design and dispatch (2026-08-28, ProjectControl candidate)
+### F3B1 successor technical design and dispatch (2026-08-28, accepted)
 
+- 首轮 candidate 的 independent review 为 `0 blocker / 3 major / 0 minor`；当前 distinct correction
+  修正 phase transition graph、observation 自身 digest anchor 与 post-run closeout gate。
 - [F3B1 successor technical design and dispatch](TF00_F3B1_SUCCESSOR_TECHNICAL_DESIGN_DISPATCH.md) 只在
   ProjectControl 中冻结独立 `feasibility/tf00/f3b1_successor/` namespace、有限脱敏 phase/code contract、
   helper/contract/observation/verifier 的 digest-bound provenance、synthetic test matrix、一次性 actual
   acquisition gate 与 rollback。它不创建 successor technical files，不修改 legacy F3B1/F3B2、r24 或任何
   accepted input。
 - 本候选的四路径 ProjectControl writer allowlist 恰为本计划、`plans/README.md`、本主计划与 `STATUS.md`。
-  只有未参与修改者独立 `0/0/0` review 后，才可按计划中列出的八路径派发后继 technical candidate；该
-  dispatch 仍不等同于 actual acquisition 授权。F3B2 保持 blocked，legacy observation 保持 immutable。
+  已通过未参与修改者独立 `0/0/0` review 并完成 ProjectControl closeout。现在才可按计划中列出的八路径派发后继
+  technical candidate；该 dispatch 仍不等同于 actual acquisition 授权。F3B2 保持 blocked，legacy observation
+  保持 immutable。
 
 ### F2 T1 与 T4：事务、Outbox/Inbox 与未知副作用
 

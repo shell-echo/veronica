@@ -824,6 +824,19 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
   启动 service/worker/workflow、运行 smoke/T2/T3、生成新的 observation/closeout 或派发 F3B3；这些动作仍需
   后继独立 dispatch、technical review 与 owner authorization，F3B2 继续 `blocked`。
 
+### F3B2 successor technical candidate correction (2026-08-28, in_progress)
+
+- rejected r1 是 `f3b2_successor_r1` 的 immutable technical candidate；独立 review 为
+  `0 blocker / 2 major / 0 minor`。两个 Major 分别是 publication commit 越过 1560 秒 outer deadline，
+  以及 r24 AcceptanceRecord 只做五字段字符串计数、未调用权威 `verify_revision` 的 accepted-consumption。
+- [F3B2 successor technical candidate correction](TF00_F3B2_SUCCESSOR_TECHNICAL_CANDIDATE_CORRECTION.md) 已建立并索引，
+  将以 distinct `feasibility/tf00/f3b2_successor_r2/` 修复这两个 finding；r1、legacy F3B2、r4、F3A、r24 与
+  其他 accepted inputs 保持 immutable read-only。新 plan 独立 review 通过前不得创建 r2 technical files。
+- correction plan 已通过独立 `0 blocker / 0 major / 0 minor` review，technical writer 已开始创建五个 r2 静态文件；
+  该 in_progress 状态不授权 observation、artifact acquisition、network/service、smoke、retry、disposition 或 F3B3。
+- 当前仍无新的 observation、artifact acquisition、network/service/worker/workflow、T2/T3、retry、disposition 或
+  F3B3；F3B2 继续 `blocked`。
+
 ### F2 T1 与 T4：事务、Outbox/Inbox 与未知副作用
 
 - T1 验证权威状态+Outbox 原子边界、发布响应丢失、重复发布、Inbox attempt/final receipt、payload Digest

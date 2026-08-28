@@ -2,12 +2,22 @@
 
 ## 状态
 
-`ready`。本 recovery plan 已通过独立 `0 blocker / 0 major / 0 minor` review。`f3b1_successor_r2` technical candidate 已通过独立 `0 blocker / 0 major / 0 minor`
+`blocked`。本 recovery plan 已通过独立 `0 blocker / 0 major / 0 minor` review，r3 technical writer 已完成写入；immutable r3 technical candidate 的独立 review 为 `0 blocker / 0 major / 1 minor`，因此 r3 不接受且不得原位修复。`f3b1_successor_r2` technical candidate 已通过独立 `0 blocker / 0 major / 0 minor`
 review，但其唯一 actual acquisition gate 因 `global cache or package state changed` fail closed，
 未生成 observation。失败后在 Python cache prefix 映射的仓库缓存树中观察到
 `acquire_runtime.cpython-39.pyc`；这支持“helper 自身或并发 Python 写入被 global-state guard 捕获”的
 可能性，但不能证明具体写入者或底层 acquisition 根因。本计划创建 distinct r3 successor，禁止重试
 r2 gate，禁止在 plan review 和 technical-candidate review 完成前访问网络。
+
+### Review outcome and recovery
+
+独立 reviewer 对精确 immutable r3 candidate 完成 21 项测试、pre-acquisition verifier、4 文件内存编译、
+324 个 synthetic scalar fuzz 与副作用审查，功能层未发现 blocker/major。唯一 minor 是 Required
+validation 所列的集成覆盖缺口：测试没有直接驱动 global-state signature 漂移 fail-closed，也没有
+直接驱动 acquisition failure 后 `RUNTIME_OBSERVATION.json` 缺失。standalone verifier 在外部自定义
+`PYTHONPYCACHEPREFIX` 且未设置 `PYTHONDONTWRITEBYTECODE` 时可能产生 loader bytecode，该项是 residual
+risk，不是本次 finding。r3 失败原因和恢复条件已固定为新的 indexed correction plan；不得 retry r3
+candidate 或 acquisition gate。
 
 ## Objective and bounded correction
 
@@ -65,8 +75,9 @@ inputs 及 legacy lock/helper/verifier/tests/observation；上述输入只读。
 
 ## Rollback and remaining risk
 
-r2 candidate 与其失败 gate 记录保持 immutable；r3 失败必须保留为新的 rejected successor，不得原位修复
-或重试。`sys.dont_write_bytecode` 只能阻止 helper 自身 Python bytecode 写入，不能证明并发进程或系统
+r2 candidate 与其失败 gate 记录保持 immutable；r3 candidate 保持新的 rejected successor，
+不得原位修复或重试。coverage correction 使用新的 indexed successor，不得把新增测试写回 r3。
+`sys.dont_write_bytecode` 只能阻止 helper 自身 Python bytecode 写入，不能证明并发进程或系统
 服务没有修改 global cache；global-state drift 仍应 fail closed。即使 r3 acquisition 成功，也只产生
 digest-bound runtime observation，不构成技术选型、正式支持、Gate/Evidence、BP05 input 或 maturity
 结论。

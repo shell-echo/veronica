@@ -808,6 +808,19 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
   technical candidate review、一次 owner-authorized smoke 与 post-run closeout 仍是后续独立 gates；F3B2 继续
   `blocked`。
 
+### F3B2 successor consumption ordering correction (2026-08-28, in progress)
+
+- 首轮 `TF00-F3B2S` consumption plan 的独立 review 为 `0 blocker / 1 major / 0 minor`：
+  `DEV_SERVER_OBSERVATION.json` 的 publication 被错误地放在 post-run closeout 之后，而 closeout 又要求审查
+  该 observation，形成不可满足的循环。首轮 candidate 保持 immutable rejected history，不原位修改。
+- [F3B2 successor consumption correction](TF00_F3B2_SUCCESSOR_CONSUMPTION_CORRECTION.md) 已建立并索引为
+  `TF00-F3B2S-CORR`，只修正唯一顺序为 `smoke/cleanup/final verifier -> observation publication ->
+  post-run closeout -> consumption`；r4 digest-bound binding、未来 technical namespace、F3B2 inherited
+  envelope 与所有禁止项保持不变。
+- correction review 通过前不得创建 `f3b2_successor_r1` technical candidate、获取 artifact、访问网络、
+  启动 service/worker/workflow、运行 smoke/T2/T3、生成新的 observation/closeout 或派发 F3B3；F3B2 继续
+  `blocked`。
+
 ### F2 T1 与 T4：事务、Outbox/Inbox 与未知副作用
 
 - T1 验证权威状态+Outbox 原子边界、发布响应丢失、重复发布、Inbox attempt/final receipt、payload Digest

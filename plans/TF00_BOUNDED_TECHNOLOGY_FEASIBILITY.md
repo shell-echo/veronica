@@ -794,6 +794,20 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
   technical candidate；该 dispatch 仍不等同于 actual acquisition 授权。F3B2 保持 blocked，legacy observation
   保持 immutable。
 
+### F3B2 successor observation consumption (2026-08-28, in progress)
+
+- [F3B2 successor observation consumption](TF00_F3B2_SUCCESSOR_CONSUMPTION.md) 已建立并索引为
+  `TF00-F3B2S`，用于定义新的 F3B2 successor 如何显式消费 F3B1 r4 observation。r4 observation digest 为
+  `sha256:ccc0f305ad16b883c1e8c7cd2ed9467d49ab231d1731fdd98889222df0156531`；它绑定同一 successor namespace
+  的 helper、failure-phase contract、runtime lock、verifier、tests、artifact lock、版本事实与 cleanup proof。
+- 计划冻结未来 `feasibility/tf00/f3b2_successor_r1/` 的隔离边界、r4 provenance/digest 重算、accepted r24
+  tuple 与继承的 F3B2 loopback/headless/SQLite/process/cleanup envelope；legacy `feasibility/tf00/f3/`、
+  r4 namespace 与所有 accepted upstream inputs 保持只读。
+- 当前只进行 ProjectControl 计划写入与审查；尚未创建 technical candidate、获取 artifact、访问网络、启动
+  service/worker/workflow、运行 smoke/T2/T3、生成 F3B2 observation/closeout 或派发 F3B3。计划独立 review、
+  technical candidate review、一次 owner-authorized smoke 与 post-run closeout 仍是后续独立 gates；F3B2 继续
+  `blocked`。
+
 ### F2 T1 与 T4：事务、Outbox/Inbox 与未知副作用
 
 - T1 验证权威状态+Outbox 原子边界、发布响应丢失、重复发布、Inbox attempt/final receipt、payload Digest

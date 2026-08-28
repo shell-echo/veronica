@@ -837,13 +837,13 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
   `0 blocker / 1 major / 0 minor`：failure/cleanup signal restoration 仍可越过 outer/emergency deadline；r2
   保持 immutable rejected history，不能原位修复或 retry。
 
-### F3B2 successor signal-restoration deadline correction (2026-08-28, planned)
+### F3B2 successor signal-restoration deadline correction (2026-08-28, in_progress)
 
 - [F3B2 successor signal-restoration deadline correction](TF00_F3B2_SUCCESSOR_SIGNAL_DEADLINE_CORRECTION.md)
   将以 distinct `feasibility/tf00/f3b2_successor_r3/` 修复 signal restoration 的 outer/emergency deadline
   覆盖与 context ordering；r2、r1、legacy F3B2、r4、F3A、r24 与其他 accepted inputs 保持 immutable read-only。
-- 新 plan review 通过前不得创建 r3 technical files；当前无新 observation、artifact acquisition、network/service、
-  smoke、retry、disposition 或 F3B3，F3B2 继续 blocked。
+- 新 plan 已通过独立 `0 blocker / 0 major / 0 minor` review，technical writer 已开始创建五个 r3 static files；
+  当前无新 observation、artifact acquisition、network/service、smoke、retry、disposition 或 F3B3，F3B2 继续 blocked。
 - 当前仍无新的 observation、artifact acquisition、network/service/worker/workflow、T2/T3、retry、disposition 或
   F3B3；F3B2 继续 `blocked`。
 

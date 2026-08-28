@@ -45,15 +45,17 @@ candidates 均已通过独立`0/0/0` review；唯一 diagnostic retry 在 `tempo
 [transfer attribution capability assessment](plans/TF00_F3B2_TRANSFER_ATTRIBUTION_CAPABILITY_ASSESSMENT.md) 已通过
 独立`0/0/0` review，确认现有 runner/immutable helper 边界无法可靠细分该失败；F3B2 继续 blocked，不得 retry、
 派发/运行 F3B3。当前 [F3B1/F3B2 observability successor readiness](plans/TF00_F3B1_F3B2_OBSERVABILITY_SUCCESSOR_READINESS.md)
-已通过独立`0/0/0` review：顺序 F3B1 successor -> F3B2 successor 是唯一未被排除的方向，但 runtime observation
-provenance 未闭合。当前 [F3B1 successor provenance/contract readiness](plans/TF00_F3B1_SUCCESSOR_PROVENANCE_CONTRACT_READINESS.md)
+已通过独立`0/0/0` review：顺序 F3B1 successor -> F3B2 successor 是唯一未被排除的方向；当时的 runtime observation
+provenance 缺口已由后继 r4 binding 处理。当前 [F3B1 successor provenance/contract readiness](plans/TF00_F3B1_SUCCESSOR_PROVENANCE_CONTRACT_READINESS.md)
 已通过独立`0/0/0` review，要求 new helper/new observation 同一 digest-bound binding；F3B1 successor
   technical-design/dispatch 已通过独立`0/0/0` review并完成 ProjectControl closeout；首轮 technical candidate
   `c48cc61` 已以 `0 blocker / 2 major / 0 minor` 保持 immutable rejected history；独立
   `f3b1_successor_r2` correction candidate 已冻结并以 `0 blocker / 0 major / 0 minor` review 通过。
   20 项测试、pre-acquisition verifier、内存编译、exact-tree/no-Git 与 scalar fuzz 均闭合；随后按单独
-  dispatch 尝试了一次 acquisition gate，但因 `global cache or package state changed` fail closed，未生成 observation。Contract、
-Application、Module、Gate/Evidence 和 Application implementation 均未开始。RC00 R0 只读 readiness 已在
+  dispatch 尝试了一次 acquisition gate，但因 `global cache or package state changed` fail closed，未生成 observation；该 r2 gate
+  不得重试。r4 coverage correction 随后完成一次 owner-authorized acquisition，生成 digest-bound observation，并通过独立
+  post-run closeout review=`0/0/0`；该 observation 仍不能被 legacy F3B2 直接消费。Contract、Application、Module、Gate/Evidence
+  和 Application implementation 均未开始。RC00 R0 只读 readiness 已在
 2026-08-26 完成：baseline `a758c219fd9f14a015368ab95914ed7386c05afc` 的 236 个 tracked paths 已分类，r24
 与 TF00 F1-F3B1 的 current-reader/history 依赖已盘点，R1-R3 exact allowlist 已冻结。完整 no-Git export 的
 r24 accepted-consumption、F1、F2A-F2B3 与 F3B1 runtime verifier 均通过；F3A 直接对包含 F3B1 文件的合并目录
@@ -84,11 +86,11 @@ correction successor `2a513be` 已通过独立 `0/0/0` review 并接受；R4 can
 | BP03R2 | `accepted` | r21 lifecycle 已闭合，现为 immutable historical accepted predecessor；r20 保持 immutable unaccepted。 |
 | BP03R3 | `accepted` | r22 lifecycle 已闭合，现为 immutable historical accepted predecessor。 |
 | BP04 | `accepted` | r23 保持 immutable unaccepted；r24 B1/corrected D0/D3 reviews、D1-D2、current/no-Git strict accepted-consumption、完整负向矩阵与 D4 closeout 已闭合；r24 为 current selected accepted input。 |
-| TF00 | `in_progress` | F2完成且T1/T4均为`pass`；F3A/F3B1已闭合。F3B2 一次 actual smoke timeout 后，唯一 diagnostic retry 在 `temporalio-1.31.0-cp310-abi3-darwin-arm64` 的 locked `download-transfer` 阶段失败；observation仍缺失且 cleanup 已复核。仅顺序 F3B1 successor -> F3B2 successor 未被排除；[F3B1 successor provenance/contract readiness](plans/TF00_F3B1_SUCCESSOR_PROVENANCE_CONTRACT_READINESS.md) 已接受，要求 new helper/new observation 同一 digest-bound binding。F3B2 仍 blocked；F3B1 successor correction 已接受，但单次 actual acquisition gate 因 `global cache or package state changed` 失败且未生成 observation；不得 retry、派发/运行 F3B3、worker/workflow、T2/T3或形成新 disposition/report。 |
+| TF00 | `in_progress` | F2完成且T1/T4均为`pass`；F3A/F3B1已闭合。F3B2 一次 actual smoke timeout 后，唯一 diagnostic retry 在 `temporalio-1.31.0-cp310-abi3-darwin-arm64` 的 locked `download-transfer` 阶段失败；F3B2 observation仍缺失且 cleanup 已复核。F3B1 r4 successor 的一次 owner-authorized acquisition 已成功并完成独立 post-run closeout，但该 observation 尚未授权 legacy F3B2 消费。F3B2 仍 blocked；不得 retry、派发/运行 F3B3、worker/workflow、T2/T3或形成新 disposition/report。 |
 | TF00-F3B1S | `accepted` | F3B1 successor technical design、provenance binding 与一次性 acquisition gate | [F3B1 successor technical design and dispatch](plans/TF00_F3B1_SUCCESSOR_TECHNICAL_DESIGN_DISPATCH.md) | 首轮 candidate `c48cc61` 的 independent review 为 `0 blocker / 2 major / 0 minor`，保持 immutable rejected history；ProjectControl correction 已独立索引为 `TF00-F3B1S-CORR`，且 correction 已通过独立 `0 blocker / 0 major / 0 minor` review。单次 actual acquisition gate 已失败并未生成 observation；F3B2 继续 blocked，不得 retry 或消费 successor input。 |
 | TF00-F3B1S-CORR | `accepted` | F3B1 successor technical candidate correction | [F3B1 successor technical candidate correction](plans/TF00_F3B1_SUCCESSOR_TECHNICAL_CANDIDATE_CORRECTION.md) | `f3b1_successor_r2` immutable technical candidate 已通过独立 `0 blocker / 0 major / 0 minor` review；20 项测试、pre-acquisition verifier、内存编译、exact-tree/no-Git 与 scalar fuzz 已闭合。单次 actual acquisition gate 失败、observation 缺失；F3B2 仍 blocked，禁止 retry 或消费 successor input。 |
 | TF00-F3B1S-RSTATE | `blocked` | F3B1 successor runtime-state recovery（bytecode guard 与 global-state attribution） | [F3B1 successor runtime-state recovery](plans/TF00_F3B1_SUCCESSOR_RUNTIME_STATE_RECOVERY.md) | r3 candidate 独立 review=`0 blocker / 0 major / 1 minor`：缺少 global-state drift 与 observation-on-failure 集成覆盖；candidate 保持 immutable rejected history，不得原位修复或 retry。 |
-| TF00-F3B1S-RSTATE-CORR | `accepted` | r3 coverage correction（global-state drift 与 observation-on-failure synthetic integration） | [F3B1 successor runtime-state coverage correction](plans/TF00_F3B1_SUCCESSOR_RUNTIME_STATE_COVERAGE_CORRECTION.md) | r4 technical candidate 独立 review=`0 blocker / 0 major / 0 minor`；23 项测试、pre-acquisition/no-Git、编译、scalar fuzz 与副作用检查闭合。仅接受技术候选，不授权 acquisition、retry 或 F3B2 consumption。 |
+| TF00-F3B1S-RSTATE-CORR | `accepted` | r3 coverage correction（global-state drift 与 observation-on-failure synthetic integration） | [F3B1 successor runtime-state coverage correction](plans/TF00_F3B1_SUCCESSOR_RUNTIME_STATE_COVERAGE_CORRECTION.md) | r4 technical candidate 独立 review=`0 blocker / 0 major / 0 minor`；23 项测试、pre-acquisition/no-Git、编译、scalar fuzz 与副作用检查闭合。一次 owner-authorized acquisition 成功，observation digest=`sha256:ccc0f305ad16b883c1e8c7cd2ed9467d49ab231d1731fdd98889222df0156531`，独立 post-run closeout=`0/0/0`；F3B2 仍 blocked，未授权 retry 或消费。 |
 | RC00 | `accepted` | R0 只读 readiness、R1、R2、R3 与 R4 均已完成；R4 candidate `b917d1a` 相对 baseline `71e5d73` 通过独立 review=`0/0/0`，65-path retained tree 的 no-Git self-contained 验证已闭合；R4 未修改 r24、TF00、BP05 semantic 或 trusted tuple。 |
 | BP05 | `planned` | BP04 accepted dependency 已满足；继续等待 TF00 accepted report；随后先完成 runtime-composition completeness disposition，当前无 writer。 |
 
@@ -128,8 +130,9 @@ correction successor `2a513be` 已通过独立 `0/0/0` review 并接受；R4 can
   `0 blocker / 0 major / 0 minor` plan review，但 immutable r3 candidate 的 exact review 为
   `0 blocker / 0 major / 1 minor`，当前切片为 `blocked`；不得原位修复或 retry。新的 [F3B1 successor
   runtime-state coverage correction](plans/TF00_F3B1_SUCCESSOR_RUNTIME_STATE_COVERAGE_CORRECTION.md)
-  已建立并索引为 `accepted`，plan review 与 r4 technical candidate review 均为 `0 blocker / 0 major / 0 minor`；
-  23 项测试及完整静态验证闭合。该 acceptance 不授权 retry 或 acquisition，F3B2 继续 blocked。
+  已建立并索引为 `accepted`，plan review、r4 technical candidate review 与 post-run closeout review 均为
+  `0 blocker / 0 major / 0 minor`；23 项测试及完整静态验证闭合，一次 owner-authorized acquisition 已成功并生成
+  digest-bound observation。该 acceptance 不授权 retry 或 legacy F3B2 消费，F3B2 继续 blocked。
 
 ## 当前 accepted upstream input
 

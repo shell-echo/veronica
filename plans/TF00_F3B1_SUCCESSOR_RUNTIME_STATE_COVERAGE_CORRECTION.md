@@ -16,6 +16,20 @@ failure，并证明 `AcquisitionError` fail-closed 且 `RUNTIME_OBSERVATION.json
 未访问网络、未启动 service/worker/workflow、未创建持久 scratch 或 observation。该 acceptance 只关闭测试
 覆盖 finding，不授权 acquisition、retry、F3B2 consumption 或 F3B3。
 
+### Actual acquisition and post-run closeout
+
+在 technical-candidate review、pre-acquisition verifier 与锁定输入核对均闭合后，owner 单独授权并完成了
+唯一一次 r4 acquisition gate。7 个锁定 artifact 共 `80194803` bytes，CLI `1.8.2`、embedded Server
+`1.31.2`、Python `3.14.7` 与 Temporal SDK `1.31.0` 均按锁定值完成受限 inspection；observation 的
+`observation_sha256` 为 `sha256:ccc0f305ad16b883c1e8c7cd2ed9467d49ab231d1731fdd98889222df0156531`。
+Observation verifier 与未参与 technical writer 的独立 post-run closeout review 均为
+`0 blocker / 0 major / 0 minor`；51 个 phase events 无 failures/deviations，cleanup proof 的 process-group、
+listener、global-state、scratch 与 no-service 字段均通过。technical helper 未启动 service/worker/workflow，
+未运行 T2/T3，也未形成 disposition/report。主机 `pgrep/ps` 因 `sysmond` 不可用无法提供额外进程列表，但
+helper 内部 process-group proof、listener snapshot 和无残留路径核对均通过；该限制作为环境风险保留。
+该 observation 仅是 successor runtime fact，不能被 legacy F3B2 直接消费；F3B2 仍 blocked，后继消费仍需
+独立计划、绑定与审查。
+
 ## Objective and bounded correction
 
 建立 successor helper 的最小 synthetic integration coverage：
@@ -77,8 +91,9 @@ r3 review finding 是 correction trigger，不是新的 artifact、network 或 r
 - 不修改 r3、r2、legacy、artifact lock、accepted upstream inputs、version/host/redirect/security/deadline/
   resource/retry policy；不把测试补齐误写成 root-cause、support、selection、Gate/Evidence、BP05 或 maturity
   结论。
-- 不执行 acquisition、网络、scratch、service/worker/workflow、socket、T2/T3、F3B2 retry、observation、
-  disposition/report 或 F3B3。
+- technical-candidate 阶段不执行 acquisition、网络、scratch、service/worker/workflow、socket、T2/T3、
+  F3B2 retry、observation、disposition/report 或 F3B3；实际 gate 仅按上方独立授权与 post-run closeout
+  规则执行一次。
 - 任一 allowlist/protected input 漂移、测试或 verifier 失败、secret/raw error/path 持久化、残留副作用或
   independent review 非 `0/0/0` 时立即停止；r4 失败必须保留为新的 rejected successor，不得原位修复。
 - standalone verifier 在外部自定义 `PYTHONPYCACHEPREFIX` 且未设置 `PYTHONDONTWRITEBYTECODE` 时的 loader
@@ -87,8 +102,9 @@ r3 review finding 是 correction trigger，不是新的 artifact、network 或 r
 ## Ownership and gates
 
 本 plan 已完成独立 `0 blocker / 0 major / 0 minor` review、technical writer、candidate freeze 与独立
-`0 blocker / 0 major / 0 minor` candidate review，slice 现为 `accepted`。review 通过不授权 acquisition；
-任何未来 acquisition 仍需独立 pre-acquisition verifier 与单独 owner dispatch，且只能尝试一次。
+`0 blocker / 0 major / 0 minor` candidate review，slice 现为 `accepted`。candidate review 本身不授权
+acquisition；本次唯一 gate 已按单独 owner dispatch 完成，不能在该 namespace 再次执行。后继消费仍需独立
+计划、绑定与审查。
 
 ## Rollback and remaining risk
 

@@ -2,11 +2,14 @@
 
 ## Status
 
-`in_progress`. This is a distinct ProjectControl correction successor for the rejected r2 technical
+`blocked`. This is a distinct ProjectControl correction successor for the rejected r2 technical
 candidate. Its independent review found `0 blocker / 1 major / 0 minor`: failure and cleanup paths
 restore signal handlers after the outer or emergency `absolute_deadline` context has already exited.
 The r2 candidate remains immutable rejected history. This plan received an independent
-`0 blocker / 0 major / 0 minor` review and the r3 technical writer has started the new namespace.
+`0 blocker / 0 major / 0 minor` review, but its r3 candidate received an independent
+`0 blocker / 1 major / 0 minor` review: emergency cleanup can restart a 30-second timer after the
+outer alarm has already fired, extending beyond the declared outer deadline. The r3 candidate
+remains immutable rejected history.
 
 ## Findings and objective
 

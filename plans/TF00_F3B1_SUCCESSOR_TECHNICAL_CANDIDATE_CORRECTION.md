@@ -6,8 +6,11 @@
 review 发现一个 schema 类型缺口和测试矩阵不完整；该 candidate 不接受且不得原位修复。
 本 correction 已在独立 namespace 冻结为 immutable technical candidate，并完成独立
 `0 blocker / 0 major / 0 minor` review。20 项 synthetic tests、pre-acquisition verifier、
-4 文件内存编译、exact-tree/no-Git 检查和 318 个嵌套 scalar 变异均通过；未获取 artifact、访问
-网络、启动 service/worker/workflow 或生成 observation。
+4 文件内存编译、exact-tree/no-Git 检查和 318 个嵌套 scalar 变异均通过；technical-candidate
+阶段未获取 artifact、访问网络、启动 service/worker/workflow 或生成 observation。
+候选接受后，按已接受 dispatch 单独尝试了一次 actual acquisition gate；helper 在失败路径检测到
+`global cache or package state changed` 并返回失败，未生成 observation。该 gate 已用尽，不能
+retry 或据此推断 artifact、网络、系统或远端根因。
 
 ## Findings and objective
 
@@ -93,7 +96,16 @@ runtime execution or change any protected input.
 
 The rejected `c48cc61` remains immutable and is not consumed. This correction is accepted only as a
 technical candidate; it improves local observability and does not establish a timeout root cause,
-support commitment, technology selection, Gate/Evidence, BP05 input or maturity conclusion. A
-separate owner dispatch and one-time acquisition gate are still required before any artifact/network
-execution, observation creation, or F3B2 successor consumption. Any later failed successor remains
-rejected and requires another indexed successor.
+support commitment, technology selection, Gate/Evidence, BP05 input or maturity conclusion. The
+separate one-time acquisition gate was attempted and failed closed without an observation; F3B2
+remains blocked and no retry, observation creation, or F3B2 successor consumption is permitted.
+Any later change requires another indexed successor and explicit authorization.
+
+## Actual acquisition gate outcome
+
+The reviewed helper was executed once after the pre-acquisition gate. It exited with
+`TF00 F3B1 acquisition failed: global cache or package state changed`; the helper did not start a
+service, worker, workflow, or T2/T3, and `RUNTIME_OBSERVATION.json` remains absent. The repository
+worktree, candidate namespace, and legacy paths remained unchanged after cleanup. The failure is a
+bounded cleanup/global-state fact only; it is not evidence of a network, artifact, operating-system,
+or remote cause. Per the stop condition, the acquisition gate is exhausted and F3B2 stays blocked.

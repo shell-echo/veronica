@@ -2,13 +2,24 @@
 
 ## Status
 
-`in_progress`. This is a distinct ProjectControl correction successor for the rejected r3 technical
+`accepted`. This is a distinct ProjectControl correction successor for the rejected r3 technical
 candidate. Its independent review found `0 blocker / 1 major / 0 minor`: after the outer alarm fires,
 `emergency_lifecycle_cleanup()` can observe no previous timer and start a fresh 30-second timer,
 extending cleanup beyond the declared 1560-second outer lifecycle deadline. The r3 candidate remains
 immutable rejected history. This plan must receive an independent `0 blocker / 0 major / 0 minor`
-review and its r4 technical writer has started the new namespace. It does not authorize artifact acquisition,
-network access, service execution, observation publication or F3B2 retry.
+review. Its r4 technical candidate also received an independent `0 blocker / 0 major / 0 minor`
+review and is accepted as the current static/pre-smoke successor candidate. It does not authorize
+artifact acquisition, network access, service execution, observation publication or F3B2 retry.
+
+### Technical candidate closeout
+
+The r4 candidate is frozen at the five-path allowlist. All 83 offline synthetic tests, the pre-smoke
+verifier with exact no-Git upstream projection, in-memory compilation, `git diff --check`, path,
+secret and residue checks passed. The tests prove that an expired parent deadline does not enter a
+new emergency `absolute_deadline`, that unresolved ownership is preserved rather than reported as
+cleaned, and that a live parent with less than 30 seconds clamps the emergency deadline exactly.
+The candidate observation remains absent. No network, artifact acquisition, service, process,
+socket, worker/workflow, T2/T3, disposition or F3B3 action occurred.
 
 ## Findings and objective
 
@@ -81,9 +92,9 @@ The sequence is:
 2. Write and freeze the r4 technical candidate with observation absent.
 3. Run no-side-effect verifier, synthetic tests, no-Git projection, in-memory compilation and
    residue checks.
-4. Obtain independent review of the exact immutable r4 candidate commit; any non-zero review keeps
-   r4 rejected and requires another indexed successor.
-5. Only after that review may separate owner authorization consider one bounded smoke.
+4. Independent review of the exact immutable r4 candidate is complete at
+   `0 blocker / 0 major / 0 minor`.
+5. Only separate owner authorization may now consider one bounded smoke.
 
 ## Validation
 

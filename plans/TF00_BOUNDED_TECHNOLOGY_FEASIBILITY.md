@@ -846,13 +846,15 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
   `0 blocker / 1 major / 0 minor`：outer alarm 后 emergency cleanup 可重开 30 秒 timer，越过 outer deadline；
   r3 保持 immutable rejected history，不能原位修复或 retry。
 
-### F3B2 successor emergency deadline inheritance correction (2026-08-29, in_progress)
+### F3B2 successor emergency deadline inheritance correction (2026-08-29, accepted)
 
 - [F3B2 successor emergency deadline inheritance correction](TF00_F3B2_SUCCESSOR_EMERGENCY_DEADLINE_CORRECTION.md)
   将以 distinct `feasibility/tf00/f3b2_successor_r4/` 修复 emergency cleanup 对 parent outer deadline 的继承与
   nested-timer 夹紧；r3、r2、r1、legacy F3B2、r4 observation、F3A、r24 与其他 accepted inputs 保持 immutable read-only。
-- 新 plan 已通过独立 `0 blocker / 0 major / 0 minor` review，technical writer 已开始创建 r4 technical files；当前无新 observation、
-  artifact acquisition、network/service、smoke、retry、disposition 或 F3B3，F3B2 继续 blocked。
+- 新 plan 与 r4 technical candidate 均已通过独立 `0 blocker / 0 major / 0 minor` review。83 项 offline tests、
+  pre-smoke/no-Git verifier、内存编译、路径/secret/残留检查均通过；r4 observation 缺失。该 acceptance 只关闭
+  parent/emergency deadline inheritance finding，不授权 artifact acquisition、network/service、smoke、retry、
+  disposition 或 F3B3，F3B2 继续 blocked。
 - 当前仍无新的 observation、artifact acquisition、network/service/worker/workflow、T2/T3、retry、disposition 或
   F3B3；F3B2 继续 `blocked`。
 

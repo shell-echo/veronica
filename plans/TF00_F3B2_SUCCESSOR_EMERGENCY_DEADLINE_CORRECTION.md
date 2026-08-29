@@ -2,12 +2,12 @@
 
 ## Status
 
-`ready`. This is a distinct ProjectControl correction successor for the rejected r3 technical
+`in_progress`. This is a distinct ProjectControl correction successor for the rejected r3 technical
 candidate. Its independent review found `0 blocker / 1 major / 0 minor`: after the outer alarm fires,
 `emergency_lifecycle_cleanup()` can observe no previous timer and start a fresh 30-second timer,
 extending cleanup beyond the declared 1560-second outer lifecycle deadline. The r3 candidate remains
 immutable rejected history. This plan must receive an independent `0 blocker / 0 major / 0 minor`
-review and is now ready for its technical writer. It does not authorize artifact acquisition,
+review and its r4 technical writer has started the new namespace. It does not authorize artifact acquisition,
 network access, service execution, observation publication or F3B2 retry.
 
 ## Findings and objective

@@ -16,8 +16,9 @@ The r4 namespace contains the seven allowlisted static files and no failure reco
 offline tests, including signal handoff, deadline crossing, emergency fail-closed, publication,
 ownership, ordinal, redaction, and digest cases, pass. The explicit record-absence verifier CLI,
 in-memory compilation, exact-tree/no-Git, UTF-8/LF and residue checks, and `git diff --check` pass.
-The candidate is frozen and has passed independent exact review at `0 blocker / 0 major / 0 minor`;
-network, retry, acquisition, observation, disposition, and F3B3 remain unauthorized.
+The candidate is frozen and has passed independent exact review at `0 blocker / 0 major / 0 minor`.
+At that static-candidate closeout, network, retry, acquisition, observation, disposition, and F3B3
+remained unauthorized; the later separately authorized bounded outcome is recorded below.
 
 Frozen r4 file SHA-256 values:
 
@@ -28,6 +29,20 @@ Frozen r4 file SHA-256 values:
 - `verify_transfer_diagnostic_unit.py`: `6284470fc01c8998fc581f559af5d2c5e2defcf4e7d68aa45dee55415f9ed570`
 - `tests/test_execute_transfer_diagnostic.py`: `b182db9de2198bd03f1b42a598c4ff55d4b3f5034cd73173d02013049ea75561`
 - `tests/test_verify_transfer_diagnostic_unit.py`: `a325c924dcdd00fe38ff215a0c00402388543c738483c109a118d6327bc258d3`
+
+## Owner-authorized bounded acquisition outcome (2026-08-31)
+
+After the four exact `0/0/0` review gates, 34 offline tests, record-absence verifier, frozen Digest,
+and clean-worktree checks passed, the owner separately authorized exactly one bounded transfer
+invocation. The runner exited fail closed with code `2` and published no
+`TRANSFER_FAILURE_RECORD.json`, observation, or disposition. The lifecycle child was removed; the
+empty caller scratch parent was removed after no open handle or associated runner process was
+observed, and the worktree remained clean. No service, worker, workflow, T2, T3, or F3B3 started.
+
+Without a record there is no contract-valid phase/code or reviewable attribution. Runtime duration
+and exit code cannot identify a network, remote, artifact, TLS, cleanup, or system cause. The
+record-specific post-run review has no review subject and is not claimed passed. The one-run
+authorization is consumed; retry remains forbidden and F3B2 remains blocked.
 
 ## Finding and bounded objective
 
@@ -113,9 +128,10 @@ plan review; an independent reviewer receives the exact immutable candidate snap
    technical correction candidate. Any later drift or non-zero re-review requires another indexed
    successor; no in-place repair is allowed.
 4. Only after this plan and candidate review plus separate owner authorization may one bounded
-   transfer acquisition be considered. A successful acquisition publishes no record and authorizes
-   no F3B2 consumption. Any record requires a separate post-run closeout review at exact `0/0/0`;
-   F3B2 remains blocked.
+   transfer acquisition be considered. **Consumed:** the single authorized invocation exited with
+   code `2` and no record or observation. Cleanup and residue checks closed, but no phase attribution
+   exists. Because there is no record, record-specific post-run review has no subject and is not
+   claimed passed. No retry or F3B2 consumption is authorized; F3B2 remains blocked.
 
 ## Stop, rollback, deviation, and remaining risk
 

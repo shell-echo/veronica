@@ -916,7 +916,18 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
   review=`0 blocker / 4 major / 0 minor`，涉及 handler restoration deadline、publication temporary ownership/rollback、
   emergency root ownership 与 locked ordinal upper bound；r2 保持 immutable rejected history。已建立新的
   [F3B2 transfer diagnostic technical correction successor r3](TF00_F3B2_TRANSFER_TECHNICAL_CORRECTION_R3.md)。r3 namespace 已创建并冻结 7 个静态文件；30 项离线测试、verifier CLI、内存编译、exact-tree/no-Git、文本边界、record absent 与 `git diff --check` 已通过，但独立 exact review=`0 blocker / 1 major / 0 minor`：normal cleanup 期间信号到达时使用过期 `interrupted_or_expired` 快照，未切换到 emergency cleanup，可能留下 lifecycle root。r3 保持 immutable rejected history，不得原位修复或运行。新的
-  [F3B2 transfer diagnostic technical correction successor r4](TF00_F3B2_TRANSFER_TECHNICAL_CORRECTION_R4.md) 已建立并索引；其计划与 candidate 随后均通过 independent `0 blocker / 0 major / 0 minor` review。r4 namespace 已创建并冻结 7 个静态文件，34 项离线测试及静态验证已通过，r4 accepted 为静态 technical correction。实际网络、retry、acquisition、observation、disposition 与 F3B3 均未开始或未授权；该 acceptance 不授权 acquisition 或 F3B2 consumption。
+  [F3B2 transfer diagnostic technical correction successor r4](TF00_F3B2_TRANSFER_TECHNICAL_CORRECTION_R4.md) 已建立并索引；其计划与 candidate 随后均通过 independent `0 blocker / 0 major / 0 minor` review。r4 namespace 已创建并冻结 7 个静态文件，34 项离线测试及静态验证已通过，r4 accepted 为静态 technical correction。该 acceptance 当时不授权 acquisition 或 F3B2 consumption；后续唯一 bounded invocation 的结果见下节。
+
+### F3B2 transfer diagnostic r4 bounded acquisition outcome (2026-08-31)
+
+- 在四个 exact `0/0/0` review gates、34 项离线测试、record-absence verifier、冻结 Digest 与 clean worktree
+  pre-run checks 通过后，按单独 owner 授权执行了唯一一次 bounded transfer invocation。runner 以 exit code `2`
+  fail closed；没有发布 `TRANSFER_FAILURE_RECORD.json`、observation 或 disposition。
+- lifecycle child 已移除；caller scratch parent 为空且随后删除。scratch 路径无 open handle，受限进程检查未观察到
+  关联 runner process，工作树保持干净。没有启动 service、worker、workflow、T2、T3 或 F3B3。
+- record 缺失意味着没有 contract-valid phase/code 或可审查 attribution；不能从时长或 exit code 推断网络、远端、
+  artifact、TLS、cleanup 或系统原因。record-specific post-run review 没有审查对象，不能声明通过。该一次性授权已
+  耗尽，不得 retry；F3B2 继续 `blocked`，F3B3 仍未授权。
 
 ### F2 T1 与 T4：事务、Outbox/Inbox 与未知副作用
 

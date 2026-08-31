@@ -1,6 +1,6 @@
 # Veronica 项目状态
 
-> 最后更新：2026-08-29
+> 最后更新：2026-08-31
 
 Veronica 仍处于 Blueprint architecture design。BP00、BP00R1、BP00R2、BP00R3、BP00R4、BP01、
 BP02、BP02R1、BP02R2、BP03、BP03R1、BP03R2、BP03R3、BP04 与 RC00 均为 `accepted`；TF00 为 `in_progress`，BP05 为 `planned`。
@@ -41,7 +41,10 @@ service smoke 已实际运行一次并以 acquisition network I/O 的 `[Errno 60
 observation；task-local lifecycle root、listener 与相关进程均已 cleanup。[F3B2 timeout observability
 recovery](plans/TF00_F3B2_TIMEOUT_OBSERVABILITY_RECOVERY.md) 的 ProjectControl 与四路径 technical diagnostic
 candidates 均已通过独立`0/0/0` review；唯一 diagnostic retry 在 `temporalio-1.31.0-cp310-abi3-darwin-arm64`
-的 locked `download-transfer` 阶段失败。没有 observation、7233 listener 或工作树漂移；F3B2 保持 blocked。
+的 locked `download-transfer` 阶段失败。随后 r4 successor 按 owner 授权执行唯一一次 bounded smoke：pre-smoke
+verifier 通过，但首个锁定 artifact `temporal-cli-1.8.2-darwin-arm64` 在 initial host `github.com` 的
+`download-transfer` 阶段失败，service/worker/workflow/T2/T3 未启动，observation 仍缺失，lifecycle root 与 caller
+scratch parent 已删除，`lsof` 未观察到 TCP listener，工作树无漂移；F3B2 保持 blocked。
 [transfer attribution capability assessment](plans/TF00_F3B2_TRANSFER_ATTRIBUTION_CAPABILITY_ASSESSMENT.md) 已通过
 独立`0/0/0` review，确认现有 runner/immutable helper 边界无法可靠细分该失败；F3B2 继续 blocked，不得 retry、
 派发/运行 F3B3。当前 [F3B1/F3B2 observability successor readiness](plans/TF00_F3B1_F3B2_OBSERVABILITY_SUCCESSOR_READINESS.md)
@@ -65,8 +68,17 @@ provenance 缺口已由后继 r4 binding 处理。当前 [F3B1 successor provena
   已完成 plan review，r2 technical candidate review 为 `0 blocker / 1 major / 0 minor`，当前为 `blocked`；r3
   signal-restoration candidate review 也因 nested emergency timer 得到 `0 blocker / 1 major / 0 minor` 并保持
   immutable rejected history。distinct r4 emergency deadline correction 的 plan 与 technical candidate reviews
-  均为 `0 blocker / 0 major / 0 minor`，83 tests 与静态验证已闭合；尚未授权 F3B2 运行。Contract、Application、Module、Gate/Evidence
-  和 Application implementation 均未开始。RC00 R0 只读 readiness 已在
+  均为 `0 blocker / 0 major / 0 minor`，83 tests 与静态验证已闭合；唯一 bounded smoke 已按授权执行并在 acquisition transfer 阶段 fail closed。新计划 [F3B2 transfer-phase diagnostic successor](plans/TF00_F3B2_TRANSFER_DIAGNOSTIC_SUCCESSOR.md) 的计划与 assessment 均已完成独立 `0 blocker / 0 major / 0 minor` review，切片已接受；runner trace reuse 只是下一 technical-dispatch 的 candidate direction，不授权 retry、修改 helper 或派发 F3B3。Contract、Application、Module、Gate/Evidence
+  和 Application implementation 均未开始。当前 [F3B2 transfer diagnostic technical dispatch](plans/TF00_F3B2_TRANSFER_TECHNICAL_DISPATCH.md)
+  已通过独立 `0/0/0` review 并接受；它只冻结独立 candidate namespace、PhaseTrace 复用、failure-record schema、offline
+  matrix 与一次性 acquisition gate。r1 的 7 个静态 technical candidate 文件已创建，10 项离线测试、内存编译与
+  pre-review verifier 已通过；独立 candidate review 为 `0 blocker / 6 major / 0 minor`，r1 保持 immutable rejected
+  history，不得原位修复或授权运行。后继 r2 与 r3 correction candidates 分别以 `0 blocker / 4 major / 0 minor`
+  和 `0 blocker / 1 major / 0 minor` 保持 immutable rejected history；distinct r4 correction 的 plan 与 candidate
+  independent reviews 均为 `0 blocker / 0 major / 0 minor`，34 项离线测试与静态验证已闭合，r4 已接受为静态
+  technical correction。该 transfer diagnostic r4 的 failure record、实际网络、retry、acquisition 与 observation
+  均未开始或未授权，F3B3 也未授权派发。
+  RC00 R0 只读 readiness 已在
 2026-08-26 完成：baseline `a758c219fd9f14a015368ab95914ed7386c05afc` 的 236 个 tracked paths 已分类，r24
 与 TF00 F1-F3B1 的 current-reader/history 依赖已盘点，R1-R3 exact allowlist 已冻结。完整 no-Git export 的
 r24 accepted-consumption、F1、F2A-F2B3 与 F3B1 runtime verifier 均通过；F3A 直接对包含 F3B1 文件的合并目录
@@ -97,10 +109,15 @@ correction successor `2a513be` 已通过独立 `0/0/0` review 并接受；R4 can
 | BP03R2 | `accepted` | r21 lifecycle 已闭合，现为 immutable historical accepted predecessor；r20 保持 immutable unaccepted。 |
 | BP03R3 | `accepted` | r22 lifecycle 已闭合，现为 immutable historical accepted predecessor。 |
 | BP04 | `accepted` | r23 保持 immutable unaccepted；r24 B1/corrected D0/D3 reviews、D1-D2、current/no-Git strict accepted-consumption、完整负向矩阵与 D4 closeout 已闭合；r24 为 current selected accepted input。 |
-| TF00 | `in_progress` | F2完成且T1/T4均为`pass`；F3A/F3B1已闭合。F3B2 一次 actual smoke timeout 后，唯一 diagnostic retry 在 `temporalio-1.31.0-cp310-abi3-darwin-arm64` 的 locked `download-transfer` 阶段失败；F3B2 observation仍缺失且 cleanup 已复核。F3B1 r4 successor 的一次 owner-authorized acquisition 已成功并完成独立 post-run closeout；`TF00-F3B2S` 正在建立其独立消费边界，但尚未授权 legacy F3B2 消费。F3B2 仍 blocked；不得 retry、派发/运行 F3B3、worker/workflow、T2/T3或形成新 disposition/report。 |
+| TF00 | `in_progress` | F2完成且T1/T4均为`pass`；F3A/F3B1已闭合。F3B2 一次 actual smoke timeout 后，唯一 diagnostic retry 在 `temporalio-1.31.0-cp310-abi3-darwin-arm64` 的 locked `download-transfer` 阶段失败；随后 F3B2 successor r4 的唯一 owner-authorized bounded smoke 在首个锁定 artifact `temporal-cli-1.8.2-darwin-arm64`、initial host `github.com` 的 `download-transfer` 阶段失败。F3B2 observation仍缺失且 cleanup 已复核。F3B1 r4 successor 的一次 owner-authorized acquisition 已成功并完成独立 post-run closeout；该 observation 尚未授权 legacy F3B2 消费。F3B2 仍 blocked；不得 retry、派发/运行 F3B3、worker/workflow、T2/T3或形成新 disposition/report。 |
 | TF00-F3B2S-TECH-CORR | `blocked` | correction plan review=`0 blocker / 0 major / 0 minor`；r2 technical candidate review=`0 blocker / 1 major / 0 minor`；failure/cleanup signal restoration 仍可越过 outer/emergency deadline；r2 保持 immutable rejected history。 |
 | TF00-F3B2S-SIGNAL-CORR | `blocked` | distinct `f3b2_successor_r3` signal-restoration deadline correction；plan review=`0 blocker / 0 major / 0 minor`，r3 technical candidate review=`0 blocker / 1 major / 0 minor`：outer alarm 后 emergency cleanup 可重开 30 秒 timer，越过 outer deadline；r3 保持 immutable rejected history。 |
-| TF00-F3B2S-EMERGENCY-CORR | `accepted` | distinct `f3b2_successor_r4` emergency deadline inheritance correction；plan 与 technical candidate reviews 均=`0 blocker / 0 major / 0 minor`，83 tests、pre-smoke/no-Git、编译与残留检查闭合，observation 缺失；不授权 smoke、retry 或 F3B3。 |
+| TF00-F3B2S-EMERGENCY-CORR | `accepted` | distinct `f3b2_successor_r4` emergency deadline inheritance correction；plan 与 technical candidate reviews 均=`0 blocker / 0 major / 0 minor`，83 tests、pre-smoke/no-Git、编译与残留检查闭合。唯一 owner-authorized bounded smoke 在首个锁定 artifact `temporal-cli-1.8.2-darwin-arm64`、initial host `github.com` 的 `download-transfer` 阶段 fail closed；observation 缺失、lifecycle/scratch 已清理；不得 retry、消费 observation 或派发 F3B3。 |
+| TF00-F3B2-TRANSFER-S | `accepted` | F3B2 transfer-phase diagnostic successor capability assessment and dispatch boundary | [F3B2 transfer-phase diagnostic successor](plans/TF00_F3B2_TRANSFER_DIAGNOSTIC_SUCCESSOR.md) | 计划与 assessment 独立 review=`0 blocker / 0 major / 0 minor`；只读证据确认 helper 已有可选脱敏 `PhaseTrace`，r4 runner 未传入；runner trace reuse 是最低成本 candidate direction，proxy/interceptor 在当前 lock 下 excluded，离线 harness 仅 validation supplement。尚未创建 technical candidate、访问网络、retry、observation 或派发 F3B3；下一步须另建 technical-dispatch 计划。 |
+| TF00-F3B2-TRANSFER-D | `accepted` | F3B2 transfer diagnostic technical candidate dispatch | [F3B2 transfer diagnostic technical dispatch](plans/TF00_F3B2_TRANSFER_TECHNICAL_DISPATCH.md) | 计划 independent `0 blocker / 0 major / 0 minor` review 已闭合；r1 candidate 独立 review=`0 blocker / 6 major / 0 minor`，r1 保持 immutable rejected history，不得原位修复或运行。 |
+| TF00-F3B2-TRANSFER-CORR | `blocked` | F3B2 transfer diagnostic technical candidate correction | [F3B2 transfer diagnostic technical correction](plans/TF00_F3B2_TRANSFER_TECHNICAL_CORRECTION.md) | correction plan review=`0 blocker / 0 major / 0 minor`；r2 candidate 独立 review=`0 blocker / 4 major / 0 minor`：handler restoration deadline、publication temporary ownership/rollback、emergency root ownership、locked ordinal upper bound 缺口；r2 保持 immutable rejected history，不得原位修复或运行。 |
+| TF00-F3B2-TRANSFER-CORR2 | `blocked` | F3B2 transfer diagnostic technical correction successor r3 | [F3B2 transfer diagnostic technical correction successor r3](plans/TF00_F3B2_TRANSFER_TECHNICAL_CORRECTION_R3.md) | r3 namespace 的 7 个静态文件、30 项离线测试、verifier CLI、内存编译、exact-tree/no-Git、文本边界、record absent 与 `git diff --check` 均通过；独立 exact review=`0 blocker / 1 major / 0 minor`：normal cleanup 期间信号到达时使用过期 `interrupted_or_expired` 快照，未切换到 emergency cleanup，可能留下 lifecycle root。r3 保持 immutable rejected history，不得原位修复或运行；未访问网络、retry、acquisition 或生成 failure record。 |
+| TF00-F3B2-TRANSFER-CORR3 | `accepted` | F3B2 transfer diagnostic technical correction successor r4 | [F3B2 transfer diagnostic technical correction successor r4](plans/TF00_F3B2_TRANSFER_TECHNICAL_CORRECTION_R4.md) | 针对 r3 唯一 Major 建立 distinct successor；计划与 candidate independent exact review 均=`0 blocker / 0 major / 0 minor`。r4 namespace 的 7 个静态文件、34 项离线测试、verifier CLI、内存编译、exact-tree/no-Git、文本边界、record absent 与 `git diff --check` 已通过；未访问网络、retry、acquisition 或生成 failure record。该 acceptance 只覆盖静态 technical correction，不授权 acquisition、observation、F3B2 consumption 或 F3B3。 |
 | TF00-F3B1S | `accepted` | F3B1 successor technical design、provenance binding 与一次性 acquisition gate | [F3B1 successor technical design and dispatch](plans/TF00_F3B1_SUCCESSOR_TECHNICAL_DESIGN_DISPATCH.md) | 首轮 candidate `c48cc61` 的 independent review 为 `0 blocker / 2 major / 0 minor`，保持 immutable rejected history；ProjectControl correction 已独立索引为 `TF00-F3B1S-CORR`，且 correction 已通过独立 `0 blocker / 0 major / 0 minor` review。单次 actual acquisition gate 已失败并未生成 observation；F3B2 继续 blocked，不得 retry 或消费 successor input。 |
 | TF00-F3B1S-CORR | `accepted` | F3B1 successor technical candidate correction | [F3B1 successor technical candidate correction](plans/TF00_F3B1_SUCCESSOR_TECHNICAL_CANDIDATE_CORRECTION.md) | `f3b1_successor_r2` immutable technical candidate 已通过独立 `0 blocker / 0 major / 0 minor` review；20 项测试、pre-acquisition verifier、内存编译、exact-tree/no-Git 与 scalar fuzz 已闭合。单次 actual acquisition gate 失败、observation 缺失；F3B2 仍 blocked，禁止 retry 或消费 successor input。 |
 | TF00-F3B1S-RSTATE | `blocked` | F3B1 successor runtime-state recovery（bytecode guard 与 global-state attribution） | [F3B1 successor runtime-state recovery](plans/TF00_F3B1_SUCCESSOR_RUNTIME_STATE_RECOVERY.md) | r3 candidate 独立 review=`0 blocker / 0 major / 1 minor`：缺少 global-state drift 与 observation-on-failure 集成覆盖；candidate 保持 immutable rejected history，不得原位修复或 retry。 |

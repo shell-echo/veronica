@@ -21,7 +21,11 @@ review；四个 pre-smoke technical 文件与12项专项测试已闭合，`DEV_S
 smoke 已实际运行一次并以 acquisition network I/O 的 `[Errno 60] Operation timed out` 停止；没有 observation，
 task-local lifecycle root、listener 与相关进程均已清零。唯一允许的 timeout observability recovery diagnostic retry
 已把失败归因到 `temporalio-1.31.0-cp310-abi3-darwin-arm64` 的 locked download-transfer（initial host 为
-`files.pythonhosted.org`）；F3B2 现保持 blocked，不再授权 retry 或 F3B3，BP05 writer仍未授权。首次F0 exact
+`files.pythonhosted.org`）；随后 r4 successor 于 2026-08-30 在 owner 授权的单次 bounded smoke 中通过
+pre-smoke verifier，但首个锁定 artifact `temporal-cli-1.8.2-darwin-arm64` 在 `github.com` 的
+`download-transfer` 阶段失败；service/worker/workflow/T2/T3 未启动，observation 仍缺失，lifecycle root 与
+caller scratch parent 已删除，`lsof` 未观察到 TCP listener，工作树无漂移。该失败仍只证明 acquisition transfer
+边界，不能确定网络、远端、artifact 或架构原因；F3B2 现保持 blocked，不再授权 retry 或 F3B3，BP05 writer仍未授权。首次F0 exact
 independent review=`0 blocker / 1 major / 0 minor`：多候选run outcome缺少到单一T项disposition的确定归约，
 且upstream non-applicable例外与TF00 accepted条件不闭合；successor correction已闭合两层结果模型，corrected
 exact review=`0 blocker / 0 major / 0 minor`。F1首次审查发现三个Major，第二次审查发现一个Major与一个
@@ -855,8 +859,64 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
   pre-smoke/no-Git verifier、内存编译、路径/secret/残留检查均通过；r4 observation 缺失。该 acceptance 只关闭
   parent/emergency deadline inheritance finding，不授权 artifact acquisition、network/service、smoke、retry、
   disposition 或 F3B3，F3B2 继续 blocked。
-- 当前仍无新的 observation、artifact acquisition、network/service/worker/workflow、T2/T3、retry、disposition 或
-  F3B3；F3B2 继续 `blocked`。
+- technical-candidate closeout 时仍无新的 observation、artifact acquisition、network/service/worker/workflow、T2/T3、
+  retry、disposition 或 F3B3；后续唯一 bounded smoke 的结果见下节，F3B2 继续 `blocked`。
+
+### F3B2 successor r4 bounded smoke outcome (2026-08-30)
+
+- 在四个 `0/0/0` pre-smoke gate 通过后，按 owner 授权执行了唯一一次 bounded smoke。r4 pre-smoke verifier
+  通过；随后首个锁定 artifact `temporal-cli-1.8.2-darwin-arm64` 的 `download-transfer` 在 initial host
+  `github.com` 失败。失败发生在 service 启动前，因此没有启动 service、worker、workflow、T2 或 T3，也没有生成
+  `DEV_SERVER_OBSERVATION.json`。
+- runner 的 fail-closed cleanup 已移除 task-local lifecycle root；caller 创建的空 scratch parent 也已删除。
+  `lsof` 未观察到 TCP listener，工作树保持干净。macOS `pgrep` 因本机 `sysmond` 不可用，未作为独立进程枚举证据；
+  service 路径未被调用且 runner 的 acquisition-child cleanup 已完成。
+- 该结果不构成 F3B2 closeout、observation、disposition 或 F3B3 输入，也不能将 transfer 阶段归因到具体网络、
+  远端、artifact 或系统原因。F3B2 继续 `blocked`；不得 retry、消费 observation、运行 T2/T3、形成 disposition/report
+  或派发 F3B3。后续若要调查必须建立新的已索引 successor 并重新审查授权。
+
+### F3B2 transfer-phase diagnostic successor (2026-08-30, accepted)
+
+- [F3B2 transfer-phase diagnostic successor](TF00_F3B2_TRANSFER_DIAGNOSTIC_SUCCESSOR.md) 已建立并索引为
+  `TF00-F3B2-TRANSFER-S`。它针对 r4 bounded smoke 在首个锁定 artifact、initial host `github.com` 的
+  `download-transfer` 失败，只冻结后继 capability assessment 与 technical-dispatch 前置条件。
+- 计划将只读比较新版本 immutable helper instrumentation、外部 transport proxy/interceptor 与离线
+  fault-injection harness，评估 phase event 的脱敏、provenance、供应链、兼容、运维、退出和重新 acquisition
+  成本；不预设任何候选可行，也不把比较提升为技术选型。
+- 计划与 assessment 独立 review 均=`0 blocker / 0 major / 0 minor`；只读评估确认 accepted F3B1 r4 helper 已有可选脱敏
+  `PhaseTrace`，但 r4 runner 未传入；当前比较 runner trace reuse、新 helper instrumentation、proxy/interceptor
+  与离线 fault-injection harness。尚未修改现有 helper、lock、runner、verifier、observation 或 namespace，尚未访问
+  网络、retry、创建 technical candidate、生成 observation、形成 disposition 或派发 F3B3。下一步须另建
+  technical-dispatch 计划，并重新完成其独立 review。
+
+### F3B2 transfer diagnostic technical dispatch (2026-08-30, accepted)
+
+- [F3B2 transfer diagnostic technical dispatch](TF00_F3B2_TRANSFER_TECHNICAL_DISPATCH.md) 已建立并索引为
+  `TF00-F3B2-TRANSFER-D`，只冻结独立 `feasibility/tf00/f3b2_transfer_diagnostic_r1/` namespace、现有
+  F3B1 r4 helper `PhaseTrace` 复用、有限脱敏 failure-record schema、offline synthetic matrix、digest-bound
+  provenance、一次性 diagnostic acquisition gate 与 post-run closeout 顺序。
+- 本计划已通过 independent `0 blocker / 0 major / 0 minor` review并接受；dispatch closeout 当时要求在后继 technical
+  candidate review 前不得创建或运行 candidate。随后 7 个静态 technical candidate 文件已创建并通过 8 项离线测试、
+  内存编译与 pre-review verifier，当时等待独立 candidate review；后续 r1 review 与 r2-r4 corrections 见下一节。
+  该阶段尚未修改既有 helper、r4 runner 或任何 locked input，尚未访问网络、retry、创建
+  scratch、启动 service/worker/workflow、生成 failure record/observation、形成 disposition 或派发 F3B3。即使 candidate
+  review 通过，也必须另行取得 owner authorization，且一次诊断运行只允许锁定 artifact acquisition，不启动
+  service/worker/workflow/T2/T3。
+
+### F3B2 transfer diagnostic technical candidate r1 review (2026-08-30, rejected)
+
+- `feasibility/tf00/f3b2_transfer_diagnostic_r1/` 的 7 个静态文件已完成 10 项离线测试、内存编译、candidate verifier
+  与路径/编码/残留检查；其独立 exact review 为 `0 blocker / 6 major / 0 minor`。
+- 六项 Major 涉及全生命周期 deadline/signal、删除后的 listener/global 复核、task-local scratch 限制、accepted r24
+  权威 verifier/`parse_record`、transfer-only phase scope，以及 verifier CLI 与完整负向测试矩阵。r1 保持 immutable
+  rejected history，不原位修复、不运行 acquisition、不发布 failure record。
+- 已建立 distinct [F3B2 transfer diagnostic technical correction](TF00_F3B2_TRANSFER_TECHNICAL_CORRECTION.md)，其
+  ProjectControl independent review=`0 blocker / 0 major / 0 minor` 已闭合。`f3b2_transfer_diagnostic_r2/` 七个静态
+  文件已冻结，23 项离线测试、内存编译、verifier CLI、exact-tree/no-Git 与 `git diff --check` 通过，但独立 candidate
+  review=`0 blocker / 4 major / 0 minor`，涉及 handler restoration deadline、publication temporary ownership/rollback、
+  emergency root ownership 与 locked ordinal upper bound；r2 保持 immutable rejected history。已建立新的
+  [F3B2 transfer diagnostic technical correction successor r3](TF00_F3B2_TRANSFER_TECHNICAL_CORRECTION_R3.md)。r3 namespace 已创建并冻结 7 个静态文件；30 项离线测试、verifier CLI、内存编译、exact-tree/no-Git、文本边界、record absent 与 `git diff --check` 已通过，但独立 exact review=`0 blocker / 1 major / 0 minor`：normal cleanup 期间信号到达时使用过期 `interrupted_or_expired` 快照，未切换到 emergency cleanup，可能留下 lifecycle root。r3 保持 immutable rejected history，不得原位修复或运行。新的
+  [F3B2 transfer diagnostic technical correction successor r4](TF00_F3B2_TRANSFER_TECHNICAL_CORRECTION_R4.md) 已建立并索引；其计划与 candidate 随后均通过 independent `0 blocker / 0 major / 0 minor` review。r4 namespace 已创建并冻结 7 个静态文件，34 项离线测试及静态验证已通过，r4 accepted 为静态 technical correction。实际网络、retry、acquisition、observation、disposition 与 F3B3 均未开始或未授权；该 acceptance 不授权 acquisition 或 F3B2 consumption。
 
 ### F2 T1 与 T4：事务、Outbox/Inbox 与未知副作用
 

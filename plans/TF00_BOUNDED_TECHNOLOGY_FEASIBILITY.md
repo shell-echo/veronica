@@ -1012,15 +1012,25 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
   atomic-no-replace contract；terminal partition、second-verifier false、r4 lock、r24 matrix 与 resource overflow 覆盖仍缺失。
   r4 immutable rejected；无 candidate Commit，不形成 formal acceptance review，且不授权 runtime。
 
-### F3B2 transfer no-record ownership creation successor r5 (2026-09-01, frozen static candidate)
+### F3B2 transfer no-record ownership creation successor r5 (2026-09-01, blocked)
 
 - [F3B2 transfer no-record ownership creation successor r5](TF00_F3B2_TRANSFER_NO_RECORD_OWNERSHIP_CREATION_SUCCESSOR.md)
   已索引为 `TF00-F3B2-TRANSFER-NORECORD-OWN-CORR`。它只处理 r4 pre-review 的 `1/2/0`：要求 capability 原子
   create-and-pin 并在 helper/use/cleanup 全区间保持 namespace identity；将 test-only adapter 明确限制为 runner protocol
   model、不得作为 Darwin primitive evidence；补齐 terminal、second-verifier false、r4 lock、r24 与 resource-overflow
   matrix。independent exact plan review=`0 blocker / 0 major / 0 minor`；七文件 frozen manifest、95/95 offline tests、
-  verifier CLI、内存编译、exact-tree/current/no-Git、UTF-8/LF、absence 与 `git diff --check` 已闭合。当前等待 owner
-  授权本地 candidate Commit 与 exact-Commit 独立审查；不授权 network/acquisition/retry/runtime/F3B3。
+  verifier CLI、内存编译、exact-tree/current/no-Git、UTF-8/LF、absence 与 `git diff --check` 已闭合。formal exact-Commit
+  review=`0 blocker / 1 major / 0 minor`：helper-no-trace 用例被 empty artifact-lock earlier gate 掩盖，unexpected
+  `run()` result 未实际经过 `main()`。r5 immutable rejected；不授权 network/acquisition/retry/runtime/F3B3。
+
+### F3B2 transfer no-record matrix completeness successor r6 (2026-09-01, ready)
+
+- [F3B2 transfer no-record matrix completeness successor r6](TF00_F3B2_TRANSFER_NO_RECORD_MATRIX_COMPLETENESS_SUCCESSOR.md)
+  已索引为 `TF00-F3B2-TRANSFER-NORECORD-MATRIX-CORR`。它只修正 r5 formal review 的一个 Major：用 exact valid
+  artifact lock 证明 helper `PhaseTrace` 缺失分支被实际到达并验证完整 route/output；让 unexpected `run()` result
+  实际经过 `main()` 并断言 exit `2`/no output。independent exact plan review=`0/0/0`；当前等待 owner 授权
+  ProjectControl 本地提交并恢复 clean three trees，之后才可创建 r6 technical namespace；不授权
+  network/acquisition/retry/runtime/F3B3。
 
 ### F3B2 transfer no-record publication-order dispatch successor (2026-09-01, accepted)
 

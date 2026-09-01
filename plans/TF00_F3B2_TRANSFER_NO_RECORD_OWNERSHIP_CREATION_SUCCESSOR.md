@@ -2,7 +2,7 @@
 
 ## Status
 
-`in_progress`. This is a distinct ProjectControl successor for the immutable rejected
+`blocked`. This is a distinct ProjectControl successor for the immutable rejected
 `f3b2_transfer_diagnostic_norecord_r4` candidate. r4's plan reviews reached exact `0/0/0`, its 82
 offline tests and static validation passed, and its frozen seven-file SHA-256 manifest remains
 unchanged. Independent frozen-manifest candidate pre-review then returned `1 blocker / 2 major / 0
@@ -11,8 +11,8 @@ acceptance review; its non-zero findings are sufficient to reject r4 and define 
 
 This plan authorizes no runtime. It received an independent exact `0 blocker / 0 major / 0 minor`
 plan review before the r5 namespace was created. Exactly seven allowlisted static files are now
-frozen with the manifest below; no candidate Commit or formal exact-Commit acceptance review exists
-yet.
+frozen with the manifest below. A repository-owner-authorized candidate Commit was later created and
+failed formal exact-Commit review as recorded in the frozen result below.
 
 ## Evidenced findings and objective
 
@@ -191,9 +191,12 @@ worker, workflow, T2/T3, record, observation, disposition, report or F3B3 action
 | `tests/test_execute_no_record_diagnostic.py` | `b618f5a47104ed9f50da4b855f4d876b0389e7004808f3d1c53ae1a04f0ab8c1` |
 | `tests/test_verify_no_record_diagnostic_unit.py` | `33b0fc1bbab84a00f1db200b9b4638a93f927c074250a160e1962480614900c9` |
 
-The next gate is repository-owner authorization for one local candidate Commit, followed by an
-independent exact-Commit review=`0/0/0`. Until both occur, status remains `in_progress`; the frozen
-technical files must not be modified and r5 is not accepted.
+One repository-owner-authorized local candidate Commit was created and received formal independent
+exact-Commit review=`0 blocker / 1 major / 0 minor`. The named helper-no-trace test was masked by an
+earlier empty-artifact-lock failure, and the unexpected `run()` result was not exercised through
+`main()`. The non-zero verdict rejects r5. Its frozen technical files must not be modified; only the
+indexed matrix-completeness successor may correct the findings. r5 is not accepted and authorizes no
+runtime.
 
 ## Stop, rollback, deviation, and remaining risk
 

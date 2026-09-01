@@ -1,0 +1,28 @@
+# F3B2 no-record terminal-reason candidate r4
+
+This is a non-authoritative, candidate-private diagnostic candidate. It addresses only a future
+local `exit code 2 + no record` invocation by retaining one finite terminal region and sanitized
+code in memory, then optionally publishing `NO_RECORD_TERMINAL_REASON.json` after cleanup and proof.
+It cannot recover or classify the consumed r4 invocation, and it never becomes an observation,
+phase attribution, disposition, report, Gate/Evidence result, or F3B2/F3B3 input.
+
+The candidate has exactly seven static review files. The generated envelope is deliberately absent
+during review and is excluded from its own candidate file Digest map. The candidate never reads,
+writes, or arbitrates the legacy `TRANSFER_FAILURE_RECORD.json` filename.
+
+All validation tests are offline and synthetic. A future run requires exact `0/0/0` review gates,
+`--owner-authorized`, the immutable r24 verifier, all locked source Digests, and the exact r4
+`1560`-second outer deadline before loading the immutable F3B1 helper or touching the network.
+The filesystem-safety capability is checked before scratch access or any candidate-owned filesystem
+creation. Darwin has no accepted identity-preserving removal/publication capability, so the default
+entrypoint fails closed without lifecycle root, temporary or marker. Only an explicitly injected
+synthetic capability can exercise offline success paths; it is not a runtime compatibility claim.
+
+After cleanup the candidate blocks control signals, rereads the candidate latch/pending set,
+restores caller handlers under the block, and restores the caller mask as the ownership handoff.
+Final proof then constructs canonical bytes. The same complete verifier checks the in-memory bytes
+and the exact pinned-descriptor reread bytes. The capability must finish staging and every fallible
+check before returning a `PreparedPublication`; its `commit()` may expose the final name only
+through one atomic no-replace move that preserves the verified source identity/bytes and deadline.
+That move is the last candidate operation. The runner does not inspect a commit return value, and
+there is no postcommit verifier, rollback, signal restoration, cleanup or deadline check.

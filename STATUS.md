@@ -1,6 +1,6 @@
 # Veronica 项目状态
 
-> 最后更新：2026-08-31
+> 最后更新：2026-09-01
 
 Veronica 仍处于 Blueprint architecture design。BP00、BP00R1、BP00R2、BP00R3、BP00R4、BP01、
 BP02、BP02R1、BP02R2、BP03、BP03R1、BP03R2、BP03R3、BP04 与 RC00 均为 `accepted`；TF00 为 `in_progress`，BP05 为 `planned`。
@@ -80,7 +80,29 @@ provenance 缺口已由后继 r4 binding 处理。当前 [F3B1 successor provena
   均为 exact `0/0/0`，runner 以 exit code `2` fail closed，未发布 `TRANSFER_FAILURE_RECORD.json` 或 observation。
   lifecycle child 已移除，caller scratch parent 为空并已删除，未观察到关联 open handle 或残留 runner process，
   工作树保持干净。record 缺失意味着没有可接受的 phase/code 或 attribution；该授权已耗尽，不得 retry，F3B2
-  继续 blocked，F3B3 仍未授权派发。
+  继续 blocked，F3B3 仍未授权派发。当前已索引 [F3B2 transfer diagnostic no-record exit successor](plans/TF00_F3B2_TRANSFER_NO_RECORD_EXIT_SUCCESSOR.md)：
+  它只读枚举折叠为 exit code `2` 的 argument parsing、signal setup/rollback boundary、preflight、acquisition-before-record、
+  cleanup/signal restoration、post-cleanup proof 与 publication/rollback 终止区域，并比较离线 branch/outcome matrix 与有限脱敏 terminal-reason envelope。
+  该 ProjectControl assessment 已接受；首轮 independent plan review=`0 blocker / 0 major / 1 minor`，finding 为
+  `install_signal_handlers()`/partial rollback 与主 `try/finally` 前 signal boundary 未显式纳入矩阵，已修正并经
+  re-review=`0 blocker / 0 major / 0 minor`。未创建 technical candidate，未授权 acquisition/retry/F3B3，不能安全分类
+  的路径继续保持 `unknown`。后继 no-record dispatch 已接受；r1/r2 candidates 保持 immutable rejected history。r3
+  publication/coverage successor 的 plan review=`0/0/0` 且 60 项 offline tests 与静态验证通过，但 immutable candidate
+  review=`2 blocker / 2 major / 0 minor`：setup rollback 可删除 replacement foreign directory，Darwin default publication
+  与 rollback 可留下有效 marker/temp，signal latch/mask 存在 delivered-signal 窗口，且 inherited matrix 不完整。r3 已
+  rejected/blocked，不得原位修复或运行。distinct r4 identity/publication successor 首轮 plan review=`2/1/0`，corrected
+  re-review=`1 blocker / 0 major / 1 minor`：安全的 atomic-last-commit 协议与 accepted dispatch postcommit verification
+  authority 冲突，且 TF00 summary 有旧 wording；r4 当时 blocked、namespace absent。publication-order dispatch successor
+  首轮 plan review=`0/0/1`，唯一 current-writer wording finding 已修正，exact re-review=`0/0/0`，现为 accepted。r4 已
+  更新适用输入并完成新一轮 plan review；通过前未创建 technical namespace，也不授权 network/acquisition/retry/F3B3。
+  fresh r4 plan review=`0 blocker / 1 major / 0 minor`：staged raw-byte proof chain 的逐项 matrix 缺失；已补齐
+  write/flush、fd reread、same-inode byte drift、同一 verifier 双次调用和 final commit proofs，exact re-review=`0/0/0`。
+  七文件 static candidate 冻结后，82 项 offline tests 与静态验证通过；frozen-manifest pre-review=`1 blocker / 2 major /
+  0 minor`，发现 setup ownership-acquisition race、无效 synthetic primitive evidence 和遗漏 matrix。r4 已 immutable
+  rejected；无 candidate Commit，未形成 formal acceptance review。distinct r5 ownership-creation successor 的
+  independent plan review=`0/0/0`；七文件已冻结，95 项 offline tests、verifier CLI、内存编译、exact-tree/current/no-Git、
+  UTF-8/LF、absence 与 `git diff --check` 均通过。当前等待 owner 授权本地 candidate Commit 与后续 exact-Commit 独立审查，
+  不授权 runtime。
   RC00 R0 只读 readiness 已在
 2026-08-26 完成：baseline `a758c219fd9f14a015368ab95914ed7386c05afc` 的 236 个 tracked paths 已分类，r24
 与 TF00 F1-F3B1 的 current-reader/history 依赖已盘点，R1-R3 exact allowlist 已冻结。完整 no-Git export 的
@@ -121,6 +143,13 @@ correction successor `2a513be` 已通过独立 `0/0/0` review 并接受；R4 can
 | TF00-F3B2-TRANSFER-CORR | `blocked` | F3B2 transfer diagnostic technical candidate correction | [F3B2 transfer diagnostic technical correction](plans/TF00_F3B2_TRANSFER_TECHNICAL_CORRECTION.md) | correction plan review=`0 blocker / 0 major / 0 minor`；r2 candidate 独立 review=`0 blocker / 4 major / 0 minor`：handler restoration deadline、publication temporary ownership/rollback、emergency root ownership、locked ordinal upper bound 缺口；r2 保持 immutable rejected history，不得原位修复或运行。 |
 | TF00-F3B2-TRANSFER-CORR2 | `blocked` | F3B2 transfer diagnostic technical correction successor r3 | [F3B2 transfer diagnostic technical correction successor r3](plans/TF00_F3B2_TRANSFER_TECHNICAL_CORRECTION_R3.md) | r3 namespace 的 7 个静态文件、30 项离线测试、verifier CLI、内存编译、exact-tree/no-Git、文本边界、record absent 与 `git diff --check` 均通过；独立 exact review=`0 blocker / 1 major / 0 minor`：normal cleanup 期间信号到达时使用过期 `interrupted_or_expired` 快照，未切换到 emergency cleanup，可能留下 lifecycle root。r3 保持 immutable rejected history，不得原位修复或运行；未访问网络、retry、acquisition 或生成 failure record。 |
 | TF00-F3B2-TRANSFER-CORR3 | `accepted` | F3B2 transfer diagnostic technical correction successor r4 | [F3B2 transfer diagnostic technical correction successor r4](plans/TF00_F3B2_TRANSFER_TECHNICAL_CORRECTION_R4.md) | 针对 r3 唯一 Major 建立 distinct successor；计划与 candidate independent exact review 均=`0 blocker / 0 major / 0 minor`。r4 namespace 的 7 个静态文件、34 项离线测试、verifier CLI、内存编译、exact-tree/no-Git、文本边界、record absent 与 `git diff --check` 已通过。唯一 owner-authorized bounded invocation 以 exit code `2` fail closed；无 failure record/observation，cleanup 与残留检查闭合，无法形成 phase attribution。授权已耗尽，不得 retry、消费或派发 F3B3；static acceptance 不提升 F3B2。 |
+| TF00-F3B2-TRANSFER-NORECORD-S | `accepted` | F3B2 transfer diagnostic `exit code 2 + no record` 的只读终止归因能力评估 | [F3B2 transfer diagnostic no-record exit successor](plans/TF00_F3B2_TRANSFER_NO_RECORD_EXIT_SUCCESSOR.md) | 首轮 independent review=`0 blocker / 0 major / 1 minor`：`install_signal_handlers()`/partial rollback 与 pre-`try/finally` signal boundary 未显式纳入矩阵；修正后 re-review=`0 blocker / 0 major / 0 minor`。只读 assessment 已闭合；r4 process 与 `run()` 将至少七类 no-record terminal path 折叠为 exit code `2`；不创建 technical candidate，不授权 retry/acquisition/F3B3，F3B2 继续 blocked。 |
+| TF00-F3B2-TRANSFER-NORECORD-D | `accepted` | F3B2 no-record terminal-reason envelope technical dispatch | [F3B2 transfer no-record terminal-reason technical dispatch](plans/TF00_F3B2_TRANSFER_NO_RECORD_TECHNICAL_DISPATCH.md) | 首轮 plan review=`1 blocker / 2 major / 0 minor`，修正后 re-review=`0/0/0`，dispatch 已接受。r1 的 7 个 static files、26 tests 与静态检查通过，但 candidate audit 发现 signal、verifier Digest、descriptor、CLI、partial lifecycle、parent pin 与 replacement-race 七项缺口；r1 保持 immutable rejected history，不得运行。 |
+| TF00-F3B2-TRANSFER-NORECORD-D-PUB-CORR | `accepted` | F3B2 no-record publication ordering dispatch successor | [F3B2 no-record publication-order dispatch successor](plans/TF00_F3B2_TRANSFER_NO_RECORD_PUBLICATION_ORDER_DISPATCH_SUCCESSOR.md) | exact bytes/source identity precommit verification + atomic no-replace last commit；首轮 review=`0/0/1` 的 current-writer wording 已修正，exact re-review=`0/0/0`。只授权 r4 更新输入并重新 plan review。 |
+| TF00-F3B2-TRANSFER-NORECORD-CORR | `blocked` | F3B2 no-record terminal-reason successor r2（signal/provenance/ownership fail-closed correction） | [F3B2 transfer no-record successor r2](plans/TF00_F3B2_TRANSFER_NO_RECORD_SIGNAL_ORDER_SUCCESSOR.md) | plan review=`0 blocker / 0 major / 0 minor`；r2 七个静态文件的 37 项 offline tests、verifier CLI、内存编译、exact-tree/no-Git、marker absence 与 `git diff --check` 已通过；immutable audit 仍发现 publication/final-unmask rollback、descriptor-close/tree-cleanup handoff residue 与 inherited matrix coverage 缺口。r2 保持 rejected history，不得原位修复或运行。 |
+| TF00-F3B2-TRANSFER-NORECORD-PUB-CORR | `blocked` | F3B2 no-record successor r3（publication deadline、cleanup handoff 与完整 offline matrix） | [F3B2 transfer no-record publication and coverage successor r3](plans/TF00_F3B2_TRANSFER_NO_RECORD_PUBLICATION_SUCCESSOR.md) | plan review=`0 blocker / 0 major / 0 minor`；60 tests 与静态验证通过，但 immutable candidate review=`2 blocker / 2 major / 0 minor`：setup rollback foreign deletion、publication marker/temp residue、signal latch window 与 incomplete matrix。r3 保持 immutable rejected history，不得原位修复或运行。 |
+| TF00-F3B2-TRANSFER-NORECORD-ID-CORR | `blocked` | F3B2 no-record successor r4（identity removal capability、publication state、signal latch 与完整矩阵） | [F3B2 transfer no-record identity and publication successor r4](plans/TF00_F3B2_TRANSFER_NO_RECORD_IDENTITY_PUBLICATION_SUCCESSOR.md) | plan re-review=`0/0/0`；七文件 candidate、82 tests 与静态验证完成，但 frozen-manifest pre-review=`1/2/0`：setup ownership acquisition、synthetic primitive evidence、matrix completeness。r4 immutable rejected；无 candidate Commit/formal acceptance review。 |
+| TF00-F3B2-TRANSFER-NORECORD-OWN-CORR | `in_progress` | F3B2 no-record successor r5（atomic create-and-pin ownership、capability evidence boundary、完整矩阵） | [F3B2 transfer no-record ownership creation successor r5](plans/TF00_F3B2_TRANSFER_NO_RECORD_OWNERSHIP_CREATION_SUCCESSOR.md) | independent exact plan review=`0/0/0`；七文件 frozen manifest、95/95 offline tests 与全套 current/no-Git 静态验证已闭合。等待 owner 授权本地 candidate Commit 与 exact-Commit 独立审查；runtime/network/acquisition/retry/F3B3 均未授权。 |
 | TF00-F3B1S | `accepted` | F3B1 successor technical design、provenance binding 与一次性 acquisition gate | [F3B1 successor technical design and dispatch](plans/TF00_F3B1_SUCCESSOR_TECHNICAL_DESIGN_DISPATCH.md) | 首轮 candidate `c48cc61` 的 independent review 为 `0 blocker / 2 major / 0 minor`，保持 immutable rejected history；ProjectControl correction 已独立索引为 `TF00-F3B1S-CORR`，且 correction 已通过独立 `0 blocker / 0 major / 0 minor` review。单次 actual acquisition gate 已失败并未生成 observation；F3B2 继续 blocked，不得 retry 或消费 successor input。 |
 | TF00-F3B1S-CORR | `accepted` | F3B1 successor technical candidate correction | [F3B1 successor technical candidate correction](plans/TF00_F3B1_SUCCESSOR_TECHNICAL_CANDIDATE_CORRECTION.md) | `f3b1_successor_r2` immutable technical candidate 已通过独立 `0 blocker / 0 major / 0 minor` review；20 项测试、pre-acquisition verifier、内存编译、exact-tree/no-Git 与 scalar fuzz 已闭合。单次 actual acquisition gate 失败、observation 缺失；F3B2 仍 blocked，禁止 retry 或消费 successor input。 |
 | TF00-F3B1S-RSTATE | `blocked` | F3B1 successor runtime-state recovery（bytecode guard 与 global-state attribution） | [F3B1 successor runtime-state recovery](plans/TF00_F3B1_SUCCESSOR_RUNTIME_STATE_RECOVERY.md) | r3 candidate 独立 review=`0 blocker / 0 major / 1 minor`：缺少 global-state drift 与 observation-on-failure 集成覆盖；candidate 保持 immutable rejected history，不得原位修复或 retry。 |

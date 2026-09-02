@@ -1,6 +1,6 @@
 # Veronica 项目状态
 
-> 最后更新：2026-09-01
+> 最后更新：2026-09-02
 
 Veronica 仍处于 Blueprint architecture design。BP00、BP00R1、BP00R2、BP00R3、BP00R4、BP01、
 BP02、BP02R1、BP02R2、BP03、BP03R1、BP03R2、BP03R3、BP04 与 RC00 均为 `accepted`；TF00 为 `in_progress`，BP05 为 `planned`。

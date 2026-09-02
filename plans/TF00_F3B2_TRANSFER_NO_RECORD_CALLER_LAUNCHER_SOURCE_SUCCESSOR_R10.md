@@ -2,11 +2,12 @@
 
 ## Status
 
-`blocked` pending correction after the first independent exact plan review returned
-`0 blocker / 1 major / 0 minor`. This is a distinct ProjectControl successor for the missing
-caller-owned launcher source required by accepted r9. It authorizes no source file, r9 candidate
-file, local Commit, real runtime, network, artifact acquisition, retry, observation, disposition,
-report or F3B3.
+`accepted` as a Repository ProjectControl plan after correction. The first independent exact plan
+review returned `0 blocker / 1 major / 0 minor`; the corrected plan exact re-review returned
+`0 blocker / 0 major / 0 minor`; and owner-authorized local Commit
+`3aa69326ef3fc6c65c9de32bcfe93d62e9ea33c5` passed independent exact-Commit review=`0 blocker / 0 major / 0 minor`.
+This acceptance covers the plan correction only. It authorizes no source file, r9 candidate file,
+real runtime, network, artifact acquisition, retry, observation, disposition, report or F3B3.
 
 The accepted r9 plan and its correction/closeout Commits remain immutable ProjectControl inputs.
 This plan does not weaken r9's external trust-root requirement, reclassify r8, or infer the
@@ -26,7 +27,9 @@ A subsequent independent audit also found that source oversized/read limits and 
 authentication protocol were unspecified: the matrix named those cases, but the plan did not define a
 maximum, bounded read budget, or no-follow/fstat/nonblocking procedure before the external Digest.
 This correction freezes those ProjectControl bounds and source descriptor procedure below. The plan
-remains blocked until a fresh exact review returns `0 blocker / 0 major / 0 minor`.
+received an independent corrected exact re-review of `0 blocker / 0 major / 0 minor`; the owner-authorized
+Commit above also received exact-Commit review=`0 blocker / 0 major / 0 minor`. Technical source creation,
+r9 handoff and runtime action remain separately gated and unauthorized.
 
 ## Problem and bounded objective
 
@@ -161,8 +164,10 @@ the source-authentication, gate, descriptor, byte-identity, compile, or redactio
 
 1. Reconfirm branch/HEAD, clean three trees, accepted r9 inputs, exact one-path future allowlist and
    absence of the launcher path and all ten r9 technical paths.
-2. Obtain independent exact plan review=`0 blocker / 0 major / 0 minor`. Any non-zero finding keeps
-   this plan blocked and permits only a distinct ProjectControl correction; no source may be created.
+2. **Closed for this plan:** corrected independent exact plan review=`0 blocker / 0 major / 0 minor`
+   and exact-Commit review of `3aa69326ef3fc6c65c9de32bcfe93d62e9ea33c5`=`0 blocker / 0 major / 0 minor`.
+   Any future non-zero finding permits only a distinct ProjectControl correction and re-review; this
+   closeout does not authorize source or technical files.
 3. Obtain separate repository-owner authorization for the source-writer step. Create exactly the one
    launcher path, run the offline source matrix and a bounded synthetic harness using only
    in-memory/task-local fake bootstrap bytes, and preserve no real runtime or persistent residue.

@@ -1023,14 +1023,42 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
   review=`0 blocker / 1 major / 0 minor`：helper-no-trace 用例被 empty artifact-lock earlier gate 掩盖，unexpected
   `run()` result 未实际经过 `main()`。r5 immutable rejected；不授权 network/acquisition/retry/runtime/F3B3。
 
-### F3B2 transfer no-record matrix completeness successor r6 (2026-09-01, ready)
+### F3B2 transfer no-record matrix completeness successor r6 (2026-09-01, blocked)
 
 - [F3B2 transfer no-record matrix completeness successor r6](TF00_F3B2_TRANSFER_NO_RECORD_MATRIX_COMPLETENESS_SUCCESSOR.md)
   已索引为 `TF00-F3B2-TRANSFER-NORECORD-MATRIX-CORR`。它只修正 r5 formal review 的一个 Major：用 exact valid
   artifact lock 证明 helper `PhaseTrace` 缺失分支被实际到达并验证完整 route/output；让 unexpected `run()` result
-  实际经过 `main()` 并断言 exit `2`/no output。independent exact plan review=`0/0/0`；当前等待 owner 授权
-  ProjectControl 本地提交并恢复 clean three trees，之后才可创建 r6 technical namespace；不授权
+  实际经过 `main()` 并断言 exit `2`/no output。independent exact plan review=`0/0/0`；ProjectControl 本地提交与
+  clean-three-trees 检查后，七文件 frozen manifest、current/no-Git 96/96 tests、verifier CLI、编译、文本边界、
+  exact-tree、absence 与 `git diff --check` 均通过；但 pre-Commit frozen-manifest audit=`0/1/0`：verifier 动态重算
+  当前七文件 Digest，无 Git `README.md` 单文件漂移仍验证成功。r6 无 candidate Commit且 immutable rejected；不授权
   network/acquisition/retry/runtime/F3B3。
+
+### F3B2 transfer no-record frozen-manifest authority successor r7 (2026-09-01, blocked)
+
+- [F3B2 transfer no-record frozen-manifest authority successor r7](TF00_F3B2_TRANSFER_NO_RECORD_FROZEN_MANIFEST_AUTHORITY_SUCCESSOR.md)
+  已索引为 `TF00-F3B2-TRANSFER-NORECORD-FREEZE-CORR`。它只处理 r6 frozen identity Major：以候选七文件之外、
+  由 freeze/review context 提供 Digest 的 canonical manifest 终止信任链，并要求 verifier 载入前校验与完整 no-Git
+  七文件逐一漂移/manifest 伪造负向矩阵。七文件+外部 manifest 与 recorded 103/103 static result 已冻结；此前 live
+  reviews 均因目标漂移成为 `TARGET INVALID`，没有独立 formal r7 candidate verdict。后续 formal current-state
+  review=`2/5/0` 独立确认 pre-load authority、same authenticated bytes 与 pathname traversal 风险，但不回填历史 verdict。
+  r7 保持 frozen unaccepted evidence，无 candidate Commit，也不授权 network/acquisition/retry/runtime/F3B3。
+
+### F3B2 transfer no-record pre-load authority successor r8 (2026-09-01, blocked)
+
+- [F3B2 transfer no-record pre-load authority successor r8](TF00_F3B2_TRANSFER_NO_RECORD_PRELOAD_AUTHORITY_SUCCESSOR.md)
+  已索引为 `TF00-F3B2-TRANSFER-NORECORD-PRELOAD-CORR`。它试图处理 r7 已独立确认的三类技术风险：建立候选之外、先于候选加载且
+  由外部 review Digest 认证的 bootstrap；将同一 authenticated manifest bytes 与 pinned repository descriptor 传入
+  verifier/runner；以逐段 `openat`/`O_NOFOLLOW`/`fstat` 排除 ancestor replacement。九技术路径在有效 plan review 与
+  owner technical-writer authorization 均缺失时被并发 writer 创建；formal exact current-state review=`2/5/0`，r8
+  immutable rejected，不得原位修复/测试/提交，也未授权任何 runtime/external action。
+
+### F3B2 no-record review-provenance and rejected-asset consolidation (2026-09-01, ready)
+
+- [Review provenance and rejected-asset consolidation](TF00_F3B2_TRANSFER_NO_RECORD_REVIEW_PROVENANCE_REJECTED_ASSET_CONSOLIDATION.md)
+  已索引为 `TF00-F3B2-TRANSFER-NORECORD-PC-CONSOLIDATE`。它只纠正不存在的 review provenance，并定义 r6-r8
+  24 个 frozen rejected/unaccepted technical evidence 与 7 个 ProjectControl 文档的 31-path local consolidation。
+  当前只允许 independent exact plan review；通过后仍需 owner 单独授权 Commit。r9 与 runtime 均未授权。
 
 ### F3B2 transfer no-record publication-order dispatch successor (2026-09-01, accepted)
 

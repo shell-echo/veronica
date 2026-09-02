@@ -2,10 +2,12 @@
 
 ## Status
 
-`blocked` pending correction after the first independent exact plan review returned
-`0 blocker / 3 major / 0 minor`. This is a distinct ProjectControl plan after the accepted
-rejected-asset consolidation. It authorizes no technical writer, candidate file, local Commit,
-runtime, network, artifact acquisition, retry, observation, disposition, report or F3B3.
+`accepted` as a Repository ProjectControl plan after correction. The first independent exact plan
+review returned `0 blocker / 3 major / 0 minor`; the corrected plan exact re-review returned
+`0 blocker / 0 major / 0 minor`; and owner-authorized local Commit
+`d6b3001d6506379d53af7ee9d45cb0c387fce688` passed independent exact-Commit review=`0 blocker / 0 major / 0 minor`. This acceptance covers the plan correction only. It authorizes no technical
+writer, candidate file, runtime, network, artifact acquisition, retry, observation, disposition,
+report or F3B3.
 
 The r6, r7 and r8 bytes remain immutable rejected or unaccepted evidence. The valid current-state
 review of that evidence was `2 blocker / 5 major / 0 minor`; the r8 technical paths were created
@@ -20,8 +22,10 @@ pathname replacement; final descriptor opens did not require a nonblocking FIFO-
 publication paragraph left the precommit verifier/self-Digest and atomic last-operation order
 ambiguous. The r24 API was checked against the selected verifier: `verify_candidate()` returns only
 `metadata`, ordered ADRs and the computed Blueprint Digest, while `parse_record()` returns and binds
-the authority, record identity and record Digest. This correction addresses those findings only;
-technical paths remain absent and a fresh exact plan review is required.
+the authority, record identity and record Digest. The corrected plan received an independent exact
+re-review of `0 blocker / 0 major / 0 minor`, and the owner-authorized correction Commit above
+received exact-Commit review=`0 blocker / 0 major / 0 minor`. Technical paths remain absent; any
+technical writer or runtime action requires a separate indexed plan and authorization.
 
 ## Scope and objective
 
@@ -249,8 +253,9 @@ import candidate code at module scope.
 
 1. Reconfirm branch/HEAD, clean three trees, the accepted inputs, r6-r8 frozen hashes, the exact
    future ten-path allowlist and absence of all r9 paths.
-2. Obtain independent exact plan review=`0 blocker / 0 major / 0 minor`. Any non-zero finding permits
-   only a distinct ProjectControl correction and re-review; it does not authorize technical files.
+2. **Closed for this plan:** corrected independent exact plan review=`0 blocker / 0 major / 0 minor`
+   and exact-Commit review of `d6b3001d6506379d53af7ee9d45cb0c387fce688`=`0 blocker / 0 major / 0 minor`. Any future non-zero finding permits only a distinct ProjectControl correction and
+   re-review; this closeout does not authorize technical files.
 3. Freeze the launcher source bytes and externally supplied launcher/bootstrap/manifest/r24 Digests
    in the review context. Obtain separate repository-owner authorization for the caller-owned
    launcher-source step and the future technical writer.

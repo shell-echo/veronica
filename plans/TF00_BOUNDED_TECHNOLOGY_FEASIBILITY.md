@@ -1062,17 +1062,17 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
   exact-Commit review=`0/0/0` 与 clean three trees 已闭合。该结果只表示 Repository retention，不接受技术候选；r9 与
   runtime、network、acquisition、retry、F3B3 均未授权。
 
-### F3B2 transfer no-record pre-load authority successor r9 (2026-09-02, blocked)
+### F3B2 transfer no-record pre-load authority successor r9 (2026-09-02, accepted)
 
 - [F3B2 no-record pre-load authority successor r9](TF00_F3B2_TRANSFER_NO_RECORD_PRELOAD_AUTHORITY_SUCCESSOR_R9.md)
   已索引为 `TF00-F3B2-TRANSFER-NORECORD-PRELOAD-R9`。它是 r8 `2 blocker / 5 major / 0 minor` rejection
   context 之后的 distinct plan-only successor，要求可复现 caller-owned launcher source、外部 Digest trust root、同一
   pinned descriptor namespace、r24 `verify_candidate()` 与 `metadata.declared_digest` 绑定，以及完整 launcher/bootstrap/
-  manifest/descriptor/inventory/parser/terminal matrix。首轮 independent exact plan review=`0 blocker / 3 major / 0 minor`，
-  finding 涉及 launcher 同字节执行与认证后替换、`O_NONBLOCK` FIFO 替换门、以及 publication precommit/last-op 顺序；r24
-  API 已核实为 `verify_candidate()` 返回 metadata/ADRs/digest、后续 `parse_record()` 绑定 authority/record tuple。已 fail
-  closed，修正后须重新 exact plan review；未创建 r9 technical files，也未授权 technical writer、runtime、network、acquisition、retry
-  或 F3B3。
+  manifest/descriptor/inventory/parser/terminal matrix。首轮 independent exact plan review=`0 blocker / 3 major / 0 minor`，修正后
+  exact plan re-review=`0 blocker / 0 major / 0 minor`；owner-authorized local correction Commit `d6b3001d6506379d53af7ee9d45cb0c387fce688`
+  的 exact-Commit review=`0/0/0`。r24 API 已核实为 `verify_candidate()` 返回 metadata/ADRs/digest、后续 `parse_record()` 绑定
+  authority/record tuple。该 ProjectControl acceptance 不创建 r9 technical files，也未授权 technical writer、runtime、network,
+  acquisition、retry 或 F3B3。
 
 ### F3B2 transfer no-record publication-order dispatch successor (2026-09-01, accepted)
 

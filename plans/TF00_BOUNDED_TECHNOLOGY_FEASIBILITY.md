@@ -1074,6 +1074,15 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
   authority/record tuple。该 ProjectControl acceptance 不创建 r9 technical files，也未授权 technical writer、runtime、network,
   acquisition、retry 或 F3B3。
 
+### F3B2 transfer no-record caller launcher source successor r10 (2026-09-02, blocked)
+
+- [F3B2 no-record caller launcher source successor r10](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_SOURCE_SUCCESSOR_R10.md)
+  已索引为 `TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R10`。它只处理 accepted r9 所需 caller-owned launcher source 缺失：
+  以单一路径、外部 Digest、同字节执行、descriptor/FIFO 矩阵和独立 source review 建立 source freeze，再交给 r9 handoff。
+  首轮 independent exact plan review=`0 blocker / 1 major / 0 minor`，发现同字节执行证据与禁止执行 launcher 的矛盾；复核又发现 source 最大字节数、读取上限及 source-side 认证协议未定义；已 fail closed，修正为
+  仅允许受控离线 synthetic harness（fake bootstrap、不加载真实 candidate、不联网），并冻结 256 KiB source、64 KiB 单次读取、有限 read/EOF 预算及 source descriptor/no-follow/fstat 认证；修正后须重新 exact plan review。未创建 launcher、r9
+  technical files，也未授权 source writer、technical writer、runtime、network、acquisition、retry 或 F3B3。
+
 ### F3B2 transfer no-record publication-order dispatch successor (2026-09-01, accepted)
 
 - [F3B2 transfer no-record publication-order dispatch successor](TF00_F3B2_TRANSFER_NO_RECORD_PUBLICATION_ORDER_DISPATCH_SUCCESSOR.md)

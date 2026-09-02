@@ -1053,12 +1053,14 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
   owner technical-writer authorization 均缺失时被并发 writer 创建；formal exact current-state review=`2/5/0`，r8
   immutable rejected，不得原位修复/测试/提交，也未授权任何 runtime/external action。
 
-### F3B2 no-record review-provenance and rejected-asset consolidation (2026-09-01, ready)
+### F3B2 no-record review-provenance and rejected-asset consolidation (2026-09-02, accepted)
 
 - [Review provenance and rejected-asset consolidation](TF00_F3B2_TRANSFER_NO_RECORD_REVIEW_PROVENANCE_REJECTED_ASSET_CONSOLIDATION.md)
   已索引为 `TF00-F3B2-TRANSFER-NORECORD-PC-CONSOLIDATE`。它只纠正不存在的 review provenance，并定义 r6-r8
   24 个 frozen rejected/unaccepted technical evidence 与 7 个 ProjectControl 文档的 31-path local consolidation。
-  当前只允许 independent exact plan review；通过后仍需 owner 单独授权 Commit。r9 与 runtime 均未授权。
+  plan review=`0/0/0`；owner-authorized local Commit `f9a2f99f68ce7b7930627209c8c951865e5cf8d6` 的 independent
+  exact-Commit review=`0/0/0` 与 clean three trees 已闭合。该结果只表示 Repository retention，不接受技术候选；r9 与
+  runtime、network、acquisition、retry、F3B3 均未授权。
 
 ### F3B2 transfer no-record publication-order dispatch successor (2026-09-01, accepted)
 

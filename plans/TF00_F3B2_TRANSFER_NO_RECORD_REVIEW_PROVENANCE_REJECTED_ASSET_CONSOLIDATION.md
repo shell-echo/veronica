@@ -2,8 +2,10 @@
 
 ## Status
 
-`ready` for independent exact plan review only. No repository writer, local Commit, technical
-successor, runtime or external action is authorized by this document.
+`accepted` as a Repository ProjectControl consolidation closeout. Owner-authorized local Commit
+`f9a2f99f68ce7b7930627209c8c951865e5cf8d6` passed independent exact-Commit review=`0 blocker / 0 major /
+0 minor`; its 31-path retention is complete and the worktree/index are clean. This document does not
+accept r6-r8 technical evidence or authorize a technical successor, runtime or external action.
 
 The current working tree contains the frozen r6 and r7 rejected/unaccepted evidence, nine r8
 technical paths created without a valid plan review or repository-owner technical-writer

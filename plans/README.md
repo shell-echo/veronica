@@ -69,7 +69,7 @@ authority 或长期 ProjectControl fact。
 | TF00-F3B2-TRANSFER-NORECORD-MATRIX-CORR | `blocked` | F3B2 no-record successor r6（helper no-trace 与 unexpected-main-result 可归因矩阵） | [F3B2 transfer no-record matrix completeness successor r6](TF00_F3B2_TRANSFER_NO_RECORD_MATRIX_COMPLETENESS_SUCCESSOR.md) | plan review=`0/0/0`；七文件与 96/96 tests 闭合，但 pre-Commit frozen-manifest audit=`0/1/0`：当前树动态 Digest 不能证明冻结身份，无 Git `README.md` 漂移仍验证成功。r6 无 candidate Commit且 immutable rejected；runtime 未授权。 |
 | TF00-F3B2-TRANSFER-NORECORD-FREEZE-CORR | `blocked` | F3B2 no-record successor r7（非循环 frozen-manifest authority 与 no-Git 单文件漂移矩阵） | [F3B2 transfer no-record frozen-manifest authority successor r7](TF00_F3B2_TRANSFER_NO_RECORD_FROZEN_MANIFEST_AUTHORITY_SUCCESSOR.md) | 七文件+外部 manifest 与 recorded 103/103 static result 已冻结；此前 live reviews 均=`TARGET INVALID`，无独立 formal candidate verdict。current-state `2/5/0` review 独立确认其技术风险但不回填历史 verdict。r7 frozen unaccepted，无 Commit/runtime 授权。 |
 | TF00-F3B2-TRANSFER-NORECORD-PRELOAD-CORR | `blocked` | F3B2 no-record successor r8（独立 pre-load bootstrap、pinned bytes 与 descriptor-relative no-follow traversal） | [F3B2 transfer no-record pre-load authority successor r8](TF00_F3B2_TRANSFER_NO_RECORD_PRELOAD_AUTHORITY_SUCCESSOR.md) | 九技术路径绕过有效 plan review 与 owner authorization；formal exact current-state review=`2/5/0`。r8 immutable rejected，无 candidate Commit，不得原位修复/测试/提交。 |
-| TF00-F3B2-TRANSFER-NORECORD-PC-CONSOLIDATE | `ready` | review provenance 修正与 r6-r8 rejected evidence consolidation | [Review provenance and rejected-asset consolidation](TF00_F3B2_TRANSFER_NO_RECORD_REVIEW_PROVENANCE_REJECTED_ASSET_CONSOLIDATION.md) | 只允许 independent exact plan review；通过后仍需 owner 单独授权 31-path local consolidation Commit。未授权 r9、runtime 或 external action。 |
+| TF00-F3B2-TRANSFER-NORECORD-PC-CONSOLIDATE | `accepted` | review provenance 修正与 r6-r8 rejected evidence consolidation | [Review provenance and rejected-asset consolidation](TF00_F3B2_TRANSFER_NO_RECORD_REVIEW_PROVENANCE_REJECTED_ASSET_CONSOLIDATION.md) | plan review=`0/0/0`；owner-authorized local 31-path Commit `f9a2f99f68ce7b7930627209c8c951865e5cf8d6` 的 exact-Commit review=`0/0/0`，clean three trees 已闭合。仅为 Repository retention；r6-r8 仍 rejected/unaccepted，未授权 r9、runtime 或 external action。 |
 | RC00 | `accepted` | current authority worktree 与 historical Repository asset 分离 | [Active-tree history separation](RC00_ACTIVE_TREE_HISTORY_SEPARATION.md) | R0-R4 均已完成；R4 candidate `b917d1a` 相对 baseline `71e5d73` 通过独立 review=`0/0/0`，65-path retained tree 的 no-Git self-contained 验证已闭合；未修改 r24、TF00、BP05 semantic 或 trusted tuple |
 | BP05 | `planned` | Witness、freeze input 与 later evaluation | [Witness and freeze acceptance](BP05_KERNEL_WITNESS_EVALUATION_AND_FREEZE.md) | BP04 dependency 已满足；继续等待 TF00 accepted report；随后先完成 runtime-composition completeness disposition，当前无 writer |
 
@@ -272,6 +272,7 @@ ProjectControl 本地提交后，七文件与 current/no-Git 96/96 tests 闭合�
 manifest 与 recorded 103/103 static result 已冻结，但此前 live reviews 均因漂移成为 `TARGET INVALID`，没有独立 formal
 candidate verdict。并发 writer 随后越过有效 plan review 和 owner authorization 写入 r8 九路径。稳定 no-Git exact
 snapshot 的 formal current-state review=`2/5/0`；r7 保持 frozen unaccepted evidence，r8 immutable rejected。当前只允许
-review-provenance/rejected-asset consolidation plan 的 exact review；其通过后仍需 owner 单独授权 31-path local Commit。
-没有计划可回溯解释 historical invocation，也不授权
+review-provenance/rejected-asset consolidation plan 的 exact review=`0/0/0`；owner-authorized local 31-path Commit
+`f9a2f99f68ce7b7930627209c8c951865e5cf8d6` 的 independent exact-Commit review=`0/0/0` 与 clean three trees 已闭合。
+该 Commit 仅保留 rejected/unaccepted evidence；没有计划可回溯解释 historical invocation，也不授权
 acquisition/retry/F3B3；F3B2 继续 blocked。

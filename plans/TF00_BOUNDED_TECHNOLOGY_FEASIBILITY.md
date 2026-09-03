@@ -1100,14 +1100,61 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
   exact-Commit review=`0/0/0`。未创建 r11 source 或其余 r9 technical paths，未授权后续 ProjectControl Commit、source writer、
   source/technical Commit、runtime、network、acquisition、retry 或 F3B3。
 
-### F3B2 transfer no-record caller launcher capability successor r12 (2026-09-03, ready)
+### F3B2 transfer no-record caller launcher capability successor r12 (2026-09-03, blocked)
 
 - [F3B2 no-record caller launcher capability successor r12](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_CAPABILITY_SUCCESSOR_R12.md)
   已索引为 `TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R12`。r11 exact source+harness review=`3 blocker / 8 major / 0 minor`：child
   audit hook 同时阻断自身 `import`/`exec`，harness fake bootstrap 清理顺序必然留下 residue，并存在 frame/broker/read budget、
   descriptor/process-group/pipe EOF、deadline reserve、redaction 与 first-gate cleanup 缺口。r12 是 distinct ProjectControl
   successor，只定义新 `r12_launcher.py` source namespace、inert caller harness 和完整静态矩阵；r11/r10 source 保持 immutable
-  rejected preservation，r12 independent exact plan review=`0/0/0`，未创建 r12 technical path，未授权 source writer、Commit、runtime、network、
+  rejected preservation，r12 independent exact plan review=`0/0/0`。随后 owner-authorized r12 source
+  `05427351c7f7ce7191eb81e5b9242fd564da82ed815059de6d034c2357e57fe8`（44975 bytes/1367 lines）与 task-local
+  harness `ebd5d615b045df3a635e850c38806eddb409af0d82a6c97e6f3b81bb12b4af13`（12899 bytes/380 lines）完成静态冻结，未
+  compile/import/invoke；exact source+harness review=`3 blocker / 4 major / 0 minor`。findings 是 Python callback 经 globals
+  暴露并可重启 compile/exec capability、direct child 退出后 descendant process group 未终止、close 失败却被 ledger 记为 closed，
+  以及 spawn/final cleanup deadline、raw traceback/首时钟 redaction 和 cleanup-only result 未闭合。r12 immutable rejected，
+  不得原位修复、执行或提交为 accepted source。
+
+### F3B2 transfer no-record caller launcher reviewed-code supervision successor r13 (2026-09-03, blocked)
+
+- [F3B2 no-record caller launcher reviewed-code supervision successor r13](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_REVIEWED_CODE_SUPERVISION_SUCCESSOR_R13.md)
+  已索引为 `TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R13`。Exact plan review=`2 blocker / 3 major / 1 minor`：
+  unreaped zombie 使 group-absence-before-reap 不可满足；r13 实质改变 manifest authority/load order 却未显式 supersede
+  r9，并允许完整 manifest binding 前 compile；review-gate/owner-authorization 绝对前置矩阵、current active-launcher
+  状态、显式 Deviation/Remaining risks 与状态日期也不完整。r13 immutable rejected，不得原位修复、创建 source 或
+  扩展其授权。r12/r11/r10 保持 immutable rejected；未授权 Commit、compile/invoke、runtime、network、acquisition、
+  retry 或 F3B3。
+
+### F3B2 transfer no-record caller launcher manifest authority and reap-order successor r14 (2026-09-03, blocked)
+
+- [F3B2 no-record caller launcher manifest authority and reap-order successor r14](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_MANIFEST_AUTHORITY_REAP_ORDER_SUCCESSOR_R14.md)
+  已索引为 `TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R14`。Exact plan review=`2 blocker / 0 major / 0 minor`：
+  inherited SIGCHLD auto-reap、handler 或 competing wait 可在 TERM/KILL 前丢失 PID/PGID anchor，使 signal 可能命中
+  reused group；r14 同时引用 rejected r13 matrix，重新引入 group-absence-before-reap 矛盾。r14 immutable rejected，
+  不得原位修复、创建 source 或扩展授权。r13/r12/r11/r10 保持 immutable rejected；未授权 Commit、compile/invoke、
+  runtime、network、acquisition、retry 或 F3B3。
+
+### F3B2 transfer no-record caller launcher exclusive reaper and complete-matrix successor r15 (2026-09-03, blocked)
+
+- [F3B2 no-record caller launcher exclusive reaper and complete-matrix successor r15](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_EXCLUSIVE_REAPER_COMPLETE_MATRIX_SUCCESSOR_R15.md)
+  已索引为 `TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R15`。Exact plan review=`0 blocker / 1 major / 0 minor`：
+  fresh supervisor harness 没有 independently frozen external Digest 与 same-authenticated-byte execution binding；stale/
+  replaced task-local harness 可在任何 downstream protection 前控制 SIGCHLD、wait、group signal、review gates 与 evidence。
+  r15 immutable rejected，不得原位修复、创建 source 或扩展授权。r14-r10 保持 immutable rejected；未授权 Commit、
+  compile/invoke、runtime、network、acquisition、retry 或 F3B3。
+
+### F3B2 transfer no-record caller launcher exact-harness execution successor r16 (2026-09-03, ready)
+
+- [F3B2 no-record caller launcher exact-harness execution successor r16](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_EXACT_HARNESS_EXECUTION_SUCCESSOR_R16.md)
+  已索引为 `TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R16`。Exact four-file plan review=`0 blocker / 0 major / 0 minor`；
+  Owner 仅授权本次四路径 local ProjectControl candidate Commit，exact-Commit review pending。r16 要求 external caller
+  先认证 independently frozen、root-owned/non-writable absolute interpreter tuple，
+  再从 pinned task-local descriptor boundedly读取并以独立 external Digest 认证 harness，把相同 immutable bytes 作为唯一
+  stdin source 交给 exact `python -I -S -` fresh interpreter；禁止 script pathname、module、`-c`、`/dev/fd` 或 temporary-
+  copy reopen。该 supervisor 先完成 context/review/owner/r24 gates、SIGCHLD reset/block 与 sentinel exclusive-reaper proof，
+  之后才 open/read/authenticate/compile r16 source，并继续完整 manifest/material binding 与安全的 TERM/KILL -> exact-PID
+  reap -> non-mutating post-reap probe。r16 在自身完整重述全部 static matrix，不引用 rejected
+  matrix。r15-r10 保持 immutable rejected；未授权任何后续 Commit、r16 source、compile/invoke、runtime、network、
   acquisition、retry 或 F3B3。
 
 ### F3B2 transfer no-record publication-order dispatch successor (2026-09-01, accepted)

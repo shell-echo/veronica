@@ -1143,19 +1143,36 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
   r15 immutable rejected，不得原位修复、创建 source 或扩展授权。r14-r10 保持 immutable rejected；未授权 Commit、
   compile/invoke、runtime、network、acquisition、retry 或 F3B3。
 
-### F3B2 transfer no-record caller launcher exact-harness execution successor r16 (2026-09-03, ready)
+### F3B2 transfer no-record caller launcher exact-harness execution successor r16 (2026-09-03, blocked)
 
 - [F3B2 no-record caller launcher exact-harness execution successor r16](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_EXACT_HARNESS_EXECUTION_SUCCESSOR_R16.md)
-  已索引为 `TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R16`。Exact four-file plan review=`0 blocker / 0 major / 0 minor`；
-  Owner 仅授权本次四路径 local ProjectControl candidate Commit，exact-Commit review pending。r16 要求 external caller
-  先认证 independently frozen、root-owned/non-writable absolute interpreter tuple，
-  再从 pinned task-local descriptor boundedly读取并以独立 external Digest 认证 harness，把相同 immutable bytes 作为唯一
-  stdin source 交给 exact `python -I -S -` fresh interpreter；禁止 script pathname、module、`-c`、`/dev/fd` 或 temporary-
-  copy reopen。该 supervisor 先完成 context/review/owner/r24 gates、SIGCHLD reset/block 与 sentinel exclusive-reaper proof，
-  之后才 open/read/authenticate/compile r16 source，并继续完整 manifest/material binding 与安全的 TERM/KILL -> exact-PID
-  reap -> non-mutating post-reap probe。r16 在自身完整重述全部 static matrix，不引用 rejected
-  matrix。r15-r10 保持 immutable rejected；未授权任何后续 Commit、r16 source、compile/invoke、runtime、network、
+  已索引为 `TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R16`。Exact four-file plan review=`0 blocker / 0 major / 0 minor`，
+  但 local four-path candidate Commit exact review=`0 blocker / 1 major / 0 minor`：`STATUS.md`、`plans/README.md` 与本
+  计划新增 r13-r15 当前索引/输入引用，而三个目标 plan 未进入 Commit tree，只存在为 untracked working-tree files；
+  no-Git projection 因而丢失链接和声明的 ProjectControl chain。r16 candidate/Commit immutable rejected，不得 amend、
+  原位补文件或授权 source。r15-r10 保持 immutable rejected；未授权任何后续 Commit、compile/invoke、runtime、network、
   acquisition、retry 或 F3B3。
+
+### F3B2 transfer no-record caller launcher commit-tree completeness successor r17 (2026-09-03, blocked)
+
+- [F3B2 no-record caller launcher commit-tree completeness successor r17](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_COMMIT_TREE_COMPLETENESS_SUCCESSOR_R17.md)
+  已索引为 `TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R17`。Exact four-file plan review=`0 blocker / 1 major / 0 minor`：
+  `plans/README.md` 与 `STATUS.md` 的 R9 current dependency 仍称 r16 是待审 ProjectControl candidate，与同一索引中的
+  r16 blocked/r17 in_progress 冲突，使 no-Git reader 无法唯一判断 current successor。r17 immutable rejected，不得
+  原位修复、提交或授权 source。r16-r10 保持 immutable rejected；未授权 Commit、compile/invoke、runtime、network、
+  acquisition、retry 或 F3B3。
+
+### F3B2 transfer no-record caller launcher current-state and commit-tree completeness successor r18 (2026-09-03, ready)
+
+- [F3B2 no-record caller launcher current-state and commit-tree completeness successor r18](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_CURRENT_STATE_COMMIT_TREE_COMPLETENESS_SUCCESSOR_R18.md)
+  已索引为 `TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R18`。Exact four-file plan review=`0 blocker / 0 major / 0 minor`；
+  Owner 仅授权本次精确 11 路径 local ProjectControl candidate Commit，exact-Commit review pending。r18 修正
+  全部 R9/current-successor 断言，不从 rejected r16/r17 引用规范内容，并完整重述 protected
+  interpreter、exact-harness stdin、gates-before-source、SIGCHLD/sentinel exclusive reaper、material binding、safe group
+  lifecycle 与 publication/no-record matrix。本次 candidate Commit 必须恰好包含四个 r18 ProjectControl 变更加当前七个
+  byte-identical rejected preservation paths；三份 Python source 的 Git inclusion 只保留 rejection provenance，不形成
+  authority 或执行许可。未授权任何后续 Commit、r18
+  source、compile/invoke、runtime、network、acquisition、retry 或 F3B3。
 
 ### F3B2 transfer no-record publication-order dispatch successor (2026-09-01, accepted)
 

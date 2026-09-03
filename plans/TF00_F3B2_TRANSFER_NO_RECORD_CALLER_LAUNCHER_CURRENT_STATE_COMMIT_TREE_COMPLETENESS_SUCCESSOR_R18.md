@@ -2,12 +2,13 @@
 
 ## Status
 
-`ready` as a distinct Repository ProjectControl candidate. Its independent exact four-file plan
-review returned `0 blocker / 0 major / 0 minor`, and the owner separately authorized staging the
-exact four ProjectControl paths plus seven byte-identical preservation paths for one local
-candidate Commit. Exact-Commit review is pending. This plan creates no r18 source, harness,
-bootstrap, manifest, technical candidate, record or observation and authorizes no later Commit,
-source/technical writer, compile, import, invocation, runtime, acquisition or external operation.
+`accepted` as a Repository ProjectControl plan. Its independent exact four-file plan review returned
+`0 blocker / 0 major / 0 minor`, and the owner-authorized exact eleven-path local candidate Commit
+passed independent exact-Commit review=`0 blocker / 0 major / 0 minor`. This acceptance covers
+ProjectControl planning, rejected-asset preservation and closeout only. It creates no r18 source,
+harness, bootstrap, manifest, technical candidate, record or observation and authorizes no later
+Commit, source/technical writer, compile, import, invocation, runtime, acquisition or external
+operation.
 
 The r17 ProjectControl candidate is immutable rejected review input. Its independent exact four-
 file plan review returned `0 blocker / 1 major / 0 minor`. r18 does not edit r17 and does not extend
@@ -100,15 +101,15 @@ the sole r24 acceptance authority.
 
 ## Scope, ownership and future namespace
 
-The current ProjectControl writer owns exactly these four paths:
+The completed ProjectControl writer owned exactly these four paths:
 
 - `plans/TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_CURRENT_STATE_COMMIT_TREE_COMPLETENESS_SUCCESSOR_R18.md`;
 - `plans/README.md`;
 - `STATUS.md`; and
 - `plans/TF00_BOUNDED_TECHNOLOGY_FEASIBILITY.md`.
 
-r13-r17 plans and r10-r12 rejected source are immutable and outside this writer boundary. The seven
-currently untracked preservation paths are exactly:
+r13-r17 plans and r10-r12 rejected source remained immutable and outside that writer boundary. The
+candidate Commit byte-identically includes exactly these seven preservation paths:
 
 - `feasibility/tf00/f3b2_transfer_diagnostic_norecord_r9_launcher.py`;
 - `feasibility/tf00/f3b2_transfer_diagnostic_norecord_r11_launcher.py`;
@@ -119,17 +120,16 @@ currently untracked preservation paths are exactly:
   and
 - `plans/TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_COMMIT_TREE_COMPLETENESS_SUCCESSOR_R17.md`.
 
-The current writer may read and hash those seven paths but must not edit, delete, rename, compile,
-import or invoke them. Following exact plan review=`0/0/0` and separate owner authorization, the
-r18 ProjectControl candidate Commit must stage exactly the four r18 ProjectControl paths plus those
-seven byte-identical preservation paths. Its candidate tree must also contain the
+The ProjectControl writer could read and hash those seven paths but did not edit, delete, rename,
+compile, import or invoke them. The reviewed candidate Commit contains exactly the four r18
+ProjectControl paths plus those seven byte-identical preservation paths. Its tree also contains the
 unchanged rejected r16 plan inherited from the execution baseline. No subset, replacement,
-generated copy or additional path is allowed. Inclusion records rejected provenance only; the
+generated copy or additional path was included. Inclusion records rejected provenance only; the
 three Python files remain non-authoritative and non-executable.
 
-No source writer exists. Only after that eleven-path candidate Commit receives independent exact-
-Commit review=`0/0/0`, r18 ProjectControl is accepted and the owner separately authorizes source
-authoring may one writer create exactly:
+No source writer exists. The eleven-path candidate Commit has passed independent exact-Commit
+review=`0/0/0` and r18 is accepted only as ProjectControl. Only after the owner separately
+authorizes source authoring may one writer create exactly:
 
 `feasibility/tf00/f3b2_transfer_diagnostic_norecord_r18_launcher.py`
 
@@ -161,7 +161,7 @@ remain undispatched.
 
 ## Normative successor and precedence
 
-For a future accepted r18 handoff, this plan supersedes accepted r11 only for the launcher member,
+For any future r18 technical handoff, this accepted plan supersedes accepted r11 only for the launcher member,
 external harness transport, dedicated-supervisor transport and direct-child reaping order. It
 supersedes accepted r9 only where r9 assigns manifest reading/member loading to a bootstrap reader
 callback. r10 remains historical source-authoring ProjectControl. Rejected r12-r17 supply no
@@ -482,7 +482,7 @@ state or exception-code assertions earn no coverage credit.
   replace last commit and no postcommit obligation; uncertainty leaves marker/legacy record absent;
 - immutable r17/r16/r15/r14/r13/r12/r11/r10 identities; exact seven-path preservation hashes;
   exact eleven-path candidate diff allowlist; inherited r16 plan present; every R9 and current
-  successor statement agreeing that r18 alone is `ready`; every current index link resolving
+  successor statement agreeing that r18 alone is the accepted ProjectControl successor; every current index link resolving
   inside the candidate tree; rejected Python files remaining non-authoritative and unexecuted;
   omitted/extra/substituted preservation path and regenerated-byte rejection; exact no-Git
   projection, UTF-8/LF/final-LF, bytecode/cache/marker/output absence and no network/acquisition/
@@ -493,21 +493,21 @@ is task-local static/offline evidence and cannot become a runtime record or matu
 
 ## Validation and staged gates
 
-1. Reconfirm branch/HEAD, empty index, actual paths, the rejected r16 exact-Commit and r17 exact-plan
-   findings, unchanged r16 plan and the seven frozen preservation identities. Confirm every current
-   successor statement agrees and the r18 writer touches only its four ProjectControl paths.
+1. **Closed for the candidate:** branch/HEAD, empty index, actual paths, the rejected r16 exact-
+   Commit and r17 exact-plan findings, unchanged r16 plan and seven frozen preservation identities
+   were confirmed. Every current successor statement agreed and the r18 writer touched only its
+   four ProjectControl paths.
 2. **Closed:** the independent exact four-file plan review returned `0 blocker / 0 major / 0 minor`.
-   Any later non-zero finding rejects r18 and requires a distinct ProjectControl successor.
-3. The owner separately authorized staging the seven frozen preservation paths unchanged together
-   with the four r18 ProjectControl paths for one exact eleven-path local candidate Commit. No
-   authorization is inferred from r16, r17 or the earlier writer grant. Recheck exact staged names,
-   bytes, hashes, diff, current-state assertions, links, format and no-Git tree.
-4. Obtain independent exact-Commit review=`0/0/0`. Any non-zero finding rejects the candidate and
-   r18 and requires a distinct successor; do not amend or repair the Commit in place.
-5. Only after exact-Commit review=`0/0/0`, ProjectControl acceptance and fresh source-authoring-
-   specific owner authorization may
-   the one r18 source and fresh task-local harness file be authored. This step is static text only:
-   no compile, import or invocation.
+   Any later correction or newly discovered finding requires a distinct ProjectControl successor
+   and does not rewrite this accepted snapshot.
+3. **Closed:** the owner separately authorized one exact eleven-path local candidate Commit; it
+   contains the four r18 ProjectControl paths plus seven unchanged preservation paths. No
+   authorization was inferred from r16, r17 or the earlier writer grant. Exact staged names, bytes,
+   hashes, diff, current-state assertions, links, format and no-Git tree were rechecked.
+4. **Closed:** independent exact-Commit review returned `0 blocker / 0 major / 0 minor`.
+5. Only after fresh source-authoring-specific owner authorization may the one r18 source and fresh
+   task-local harness file be authored. That step is static text only: no compile, import or
+   invocation.
 6. Freeze the independently supplied interpreter path/device/inode/mode/owner/size/SHA-256/version
    tuple and exact source+harness paths, bytes, lengths and external Digests. Run only ASCII/UTF-8,
    LF/final-LF, size, exact-path, `git diff --check`, no-cache/bytecode/marker/residue and forbidden-
@@ -536,10 +536,9 @@ side effect. Preserve the reviewable diff and fail closed.
 
 ## Rollback
 
-Before a shared Commit, rollback is limited to the four r18 ProjectControl paths and requires
-explicit owner direction. The seven preservation paths are not writer or rollback targets; a staged
-candidate may only unstage them without changing bytes. After a shared Commit, correction uses a
-new indexed successor and separately authorized Commit, never amend or history rewrite.
+The reviewed candidate Commit is immutable. The seven preservation paths are not writer or rollback
+targets. Any later correction uses a new indexed successor and separately authorized Commit, never
+amend or history rewrite.
 
 ## Deviation
 
@@ -556,12 +555,12 @@ F3B2/F3B3 semantics.
 
 ## Remaining risks
 
-- The owner-authorized preservation candidate intentionally contains three rejected Python sources. Their paths,
+- The accepted ProjectControl tree intentionally contains three rejected Python sources. Their paths,
   immutable Digests and rejection labels must remain explicit so repository presence is never
   mistaken for active, accepted or executable status. No validation may compile or import them.
-- Current-state consistency and Commit-tree completeness are not accepted from the live working tree
-  or candidate existence alone. The exact candidate Commit and its no-Git export must independently
-  show one current successor plus all indexed targets and declared inputs.
+- Current-state consistency and Commit-tree completeness are closed only for the reviewed
+  ProjectControl tree. They do not prove source correctness, runtime behavior or F3B2 completion;
+  future changes must preserve one current successor plus all indexed targets and declared inputs.
 - The external caller is the trust root for validating the protected interpreter path and mapping
   an authenticated immutable harness object to its stdin pipe. Its implementation and exact
   invocation evidence must be separately reviewed during the offline invocation gate; r18 does
@@ -583,5 +582,6 @@ F3B2/F3B3 semantics.
 - POSIX close errors leave descriptor state unknowable; `close-unknown` remains hard residue.
 - Interpreter/harness/source authentication, transfer, sentinel and full bundle add framing,
   memory, process and deadline pressure. All limits must fit existing TF00 caps.
-- Static `0/0/0` review would prove only this frozen plan. It would not prove Darwin conformance,
-  runtime safety, historical attribution, F3B2 completion, TF00 acceptance or higher maturity.
+- The closed ProjectControl reviews prove only this plan and its eleven-path preservation tree.
+  They do not prove Darwin conformance, runtime safety, historical attribution, F3B2 completion,
+  TF00 acceptance or higher maturity.

@@ -1162,16 +1162,17 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
   原位修复、提交或授权 source。r16-r10 保持 immutable rejected；未授权 Commit、compile/invoke、runtime、network、
   acquisition、retry 或 F3B3。
 
-### F3B2 transfer no-record caller launcher current-state and commit-tree completeness successor r18 (2026-09-03, ready)
+### F3B2 transfer no-record caller launcher current-state and commit-tree completeness successor r18 (2026-09-03, accepted)
 
 - [F3B2 no-record caller launcher current-state and commit-tree completeness successor r18](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_CURRENT_STATE_COMMIT_TREE_COMPLETENESS_SUCCESSOR_R18.md)
   已索引为 `TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R18`。Exact four-file plan review=`0 blocker / 0 major / 0 minor`；
-  Owner 仅授权本次精确 11 路径 local ProjectControl candidate Commit，exact-Commit review pending。r18 修正
-  全部 R9/current-successor 断言，不从 rejected r16/r17 引用规范内容，并完整重述 protected
+  owner-authorized 精确 11 路径 local ProjectControl candidate Commit 的 independent exact-Commit review=`0/0/0`，现已
+  accepted as ProjectControl。r18 修正全部 R9/current-successor 断言，不从 rejected r16/r17 引用规范内容，
+  并完整重述 protected
   interpreter、exact-harness stdin、gates-before-source、SIGCHLD/sentinel exclusive reaper、material binding、safe group
-  lifecycle 与 publication/no-record matrix。本次 candidate Commit 必须恰好包含四个 r18 ProjectControl 变更加当前七个
-  byte-identical rejected preservation paths；三份 Python source 的 Git inclusion 只保留 rejection provenance，不形成
-  authority 或执行许可。未授权任何后续 Commit、r18
+  lifecycle 与 publication/no-record matrix。Candidate Commit 以四个 r18 ProjectControl 变更加七个 byte-identical
+  rejected preservation paths 闭合 Commit tree；三份 Python source 的 Git inclusion 只保留 rejection provenance，
+  不形成 authority 或执行许可。该 acceptance 仅覆盖 ProjectControl；未授权任何后续 Commit、r18
   source、compile/invoke、runtime、network、acquisition、retry 或 F3B3。
 
 ### F3B2 transfer no-record publication-order dispatch successor (2026-09-01, accepted)

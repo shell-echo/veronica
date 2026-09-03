@@ -1081,7 +1081,7 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
   以单一路径、外部 Digest、同字节执行、descriptor/FIFO 矩阵和独立 source review 建立 source freeze，再交给 r9 handoff。
   首轮 independent exact plan review=`0 blocker / 1 major / 0 minor`，发现同字节执行证据与禁止执行 launcher 的矛盾；复核又发现 source 最大字节数、读取上限及 source-side 认证协议未定义；修正后 exact plan re-review=`0/0/0`，owner-authorized local Commit `3aa69326ef3fc6c65c9de32bcfe93d62e9ea33c5` 的 exact-Commit review=`0/0/0`。修正冻结 256 KiB source、64 KiB 单次读取、有限 read/EOF 预算及 source descriptor/no-follow/fstat 认证，并仅允许受控离线 synthetic harness（fake bootstrap、不加载真实 candidate、不联网）。该 ProjectControl acceptance 不创建 launcher、r9 technical files，也未授权 source writer、technical writer、runtime、network、acquisition、retry 或 F3B3。
 
-### F3B2 transfer no-record caller launcher capability successor r11 (2026-09-02, ready)
+### F3B2 transfer no-record caller launcher capability successor r11 (2026-09-02, accepted)
 
 - [F3B2 no-record caller launcher capability successor r11](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_CAPABILITY_SUCCESSOR_R11.md)
   已索引为 `TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R11`。owner-authorized r10 source 已冻结为
@@ -1096,8 +1096,9 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
   descriptor/lifecycle isolation，ambient access 仍由 authenticated reviewed-code contract、empty cwd/env、isolated mode、
   audit deny 与 matrix 约束；child 对收到的 exact object 重新核验 external Digest；work/TERM/KILL/reap 使用同一 deadline
   的预留 cutoff并覆盖完整 IPC/output cases。两份 corrected exact re-reviews 均=`0/0/0`，r11 ProjectControl 现为
-  `ready`。未创建 r11 source 或其余 r9 technical paths，未授权 ProjectControl Commit、source writer、runtime、network、
-  acquisition、retry 或 F3B3。
+  `accepted` as ProjectControl after owner-authorized local plan Commit `6867a99c5bd3a047f23f9561a29266c4e9723879` passed
+  exact-Commit review=`0/0/0`。未创建 r11 source 或其余 r9 technical paths，未授权后续 ProjectControl Commit、source writer、
+  source/technical Commit、runtime、network、acquisition、retry 或 F3B3。
 
 ### F3B2 transfer no-record publication-order dispatch successor (2026-09-01, accepted)
 

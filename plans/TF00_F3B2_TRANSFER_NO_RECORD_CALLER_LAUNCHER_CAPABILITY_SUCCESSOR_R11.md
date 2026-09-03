@@ -2,11 +2,13 @@
 
 ## Status
 
-`ready` after two corrected independent exact plan re-reviews returned
-`0 blocker / 0 major / 0 minor`. The first reviews returned `2 blocker / 3 major / 1 minor` and
-`2 blocker / 4 major / 0 minor`. This is a distinct ProjectControl successor for the immutable
-rejected r10 launcher source. Readiness authorizes no source writer, technical writer, local Commit,
-runtime, network, artifact acquisition, retry, observation, disposition, report or F3B3.
+`accepted` as a Repository ProjectControl plan. The first exact plan reviews returned
+`2 blocker / 3 major / 1 minor` and `2 blocker / 4 major / 0 minor`; both corrected exact plan
+re-reviews returned `0 blocker / 0 major / 0 minor`. Owner-authorized local plan Commit
+`6867a99c5bd3a047f23f9561a29266c4e9723879` passed independent exact-Commit review=`0 blocker / 0 major / 0 minor`.
+This acceptance covers ProjectControl planning and closeout only. It authorizes no source writer,
+technical writer, source Commit, runtime, network, artifact acquisition, retry, observation,
+disposition, report or F3B3.
 
 The r10 ProjectControl plan remains accepted as the plan that authorized its bounded source-authoring
 step. Its frozen source result did not pass review and is not an accepted r9 input. The r9 plan remains
@@ -26,9 +28,10 @@ review and owner acceptance before any r11 compilation; normatively replaces exa
 the r9 active ten-path set; treats the child only as descriptor/lifecycle isolation over authenticated
 and reviewed code; reauthenticates the exact child-received bootstrap object; reserves deadline cleanup
 cutoffs and a process group; and expands the IPC/output matrix. It also corrects both current-state
-tables. Both corrected exact re-reviews returned `0 blocker / 0 major / 0 minor`. A separate
-repository-owner authorization is still required before the local ProjectControl Commit; that
-authorization would not cover a source writer or any later Commit.
+tables. Both corrected exact re-reviews returned `0 blocker / 0 major / 0 minor`. The owner-authorized
+local plan Commit above passed exact-Commit review=`0 blocker / 0 major / 0 minor`; this closeout records
+that ProjectControl delivery. A separate repository-owner authorization is still required before any
+source writer, source Commit, technical handoff or runtime action.
 
 ## Frozen rejection input
 
@@ -266,10 +269,11 @@ exception-code assertions do not earn credit. It must independently cover:
 1. Reconfirm branch/HEAD, three trees, exact r10 source identity and reviews, accepted inputs, the active
    ten-path successor binding, r11 path absence, and other nine r9 active-path absence.
 2. **Closed:** both corrected independent exact plan re-reviews returned
-   `0 blocker / 0 major / 0 minor`. Any future drift or finding reopens this gate before a Commit.
-3. After a `0/0/0` plan review, obtain separate repository-owner authorization before staging only this
-   plan and its three ProjectControl index/status updates for a local plan Commit. Do not infer that
-   authorization from source-writer, source-Commit or earlier Commit approvals.
+   `0 blocker / 0 major / 0 minor`. Any future drift or finding reopens this gate before new work.
+3. **Closed:** separate repository-owner authorization was obtained for, and only four ProjectControl
+   paths were included in, local plan Commit `6867a99c5bd3a047f23f9561a29266c4e9723879`; its exact-
+   Commit review returned `0 blocker / 0 major / 0 minor`. That authorization does not extend to any
+   later Commit or source/technical path.
 4. Obtain a fresh, separate repository-owner authorization for the r11 source writer. Create only the
    new r11 launcher and a task-local external caller harness. Source authoring may use text/static checks
    but must not compile or invoke either artifact and must not create any other Repository path.

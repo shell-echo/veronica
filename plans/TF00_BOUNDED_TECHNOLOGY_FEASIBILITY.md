@@ -1100,6 +1100,16 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
   exact-Commit review=`0/0/0`。未创建 r11 source 或其余 r9 technical paths，未授权后续 ProjectControl Commit、source writer、
   source/technical Commit、runtime、network、acquisition、retry 或 F3B3。
 
+### F3B2 transfer no-record caller launcher capability successor r12 (2026-09-03, ready)
+
+- [F3B2 no-record caller launcher capability successor r12](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_CAPABILITY_SUCCESSOR_R12.md)
+  已索引为 `TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R12`。r11 exact source+harness review=`3 blocker / 8 major / 0 minor`：child
+  audit hook 同时阻断自身 `import`/`exec`，harness fake bootstrap 清理顺序必然留下 residue，并存在 frame/broker/read budget、
+  descriptor/process-group/pipe EOF、deadline reserve、redaction 与 first-gate cleanup 缺口。r12 是 distinct ProjectControl
+  successor，只定义新 `r12_launcher.py` source namespace、inert caller harness 和完整静态矩阵；r11/r10 source 保持 immutable
+  rejected preservation，r12 independent exact plan review=`0/0/0`，未创建 r12 technical path，未授权 source writer、Commit、runtime、network、
+  acquisition、retry 或 F3B3。
+
 ### F3B2 transfer no-record publication-order dispatch successor (2026-09-01, accepted)
 
 - [F3B2 transfer no-record publication-order dispatch successor](TF00_F3B2_TRANSFER_NO_RECORD_PUBLICATION_ORDER_DISPATCH_SUCCESSOR.md)

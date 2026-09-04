@@ -1172,8 +1172,68 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
   interpreter、exact-harness stdin、gates-before-source、SIGCHLD/sentinel exclusive reaper、material binding、safe group
   lifecycle 与 publication/no-record matrix。Candidate Commit 以四个 r18 ProjectControl 变更加七个 byte-identical
   rejected preservation paths 闭合 Commit tree；三份 Python source 的 Git inclusion 只保留 rejection provenance，
-  不形成 authority 或执行许可。该 acceptance 仅覆盖 ProjectControl；未授权任何后续 Commit、r18
-  source、compile/invoke、runtime、network、acquisition、retry 或 F3B3。
+  不形成 authority 或执行许可。该 acceptance 仅覆盖 ProjectControl。later r18 source
+  `0d0fe062...f46f86` 与 task-local harness `a691f5f1...034660` 在未 compile/import/invoke 的静态冻结后，
+  independent exact review=`3 blocker / 4 major / 0 minor`：sentinel/PID ownership、post-fork child、result
+  credit、first-gate cleanup、descriptor ledger、child closed-schema 与 audit deny 均未闭合。technical pair
+  immutable rejected，不得原位修复、执行或提交为 accepted source；未授权 runtime、network、acquisition、retry
+  或 F3B3。
+
+### F3B2 transfer no-record caller launcher lifecycle, result and child-boundary successor r19 (2026-09-03, blocked)
+
+- [F3B2 no-record caller launcher lifecycle, result and child-boundary successor r19](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_LIFECYCLE_RESULT_CHILD_BOUNDARY_SUCCESSOR_R19.md)
+  已索引为 `TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R19`。它以 accepted r18 ProjectControl plan 为 predecessor，
+  重述 r18 technical review 的七类 correction，但 independent exact plan review=`0 blocker / 3 major / 0 minor`：
+  readiness 缺少 parent-to-child anchor release barrier；`anchor_unknown` 错误移除 group-signal uncertainty 后仍安全的
+  exact-child reap right；继承的 r18 matrix 仍要求 `r18 alone` current，与 r19 current assertion 冲突。r19 immutable
+  rejected，不得原位修复、提交或授权 source；r18 source/harness 同样保持 immutable rejected。
+
+### F3B2 transfer no-record caller launcher anchor, reaper and matrix successor r20 (2026-09-03, blocked)
+
+- [F3B2 no-record caller launcher anchor, reaper and matrix successor r20](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_ANCHOR_REAPER_MATRIX_SUCCESSOR_R20.md)
+  已索引为 `TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R20`。它不消费 rejected r19 plan，完整重述适用 correction，
+  并增加双向 anchor release barrier、正交 signal/reap state 与 phase-specific current-state matrix；但 independent exact
+  plan review=`0 blocker / 1 major / 0 minor`：`capability-unavailable` 的 exit-zero primary-gate allowlist 未封闭枚举，
+  harness 不能排除普通 failure 被归类为成功。r20 immutable rejected，不得原位修复、提交或授权 source。
+
+### F3B2 transfer no-record caller launcher closed failure-credit successor r21 (2026-09-03, blocked)
+
+- [F3B2 no-record caller launcher closed failure-credit successor r21](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_CLOSED_FAILURE_CREDIT_SUCCESSOR_R21.md)
+  已索引为 `TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R21`。Exact four-path plan review=`1 blocker / 0 major /
+  0 minor`：TERM success 后允许 pre-reap drain=`absent` 关闭 KILL latch 并跳过 group KILL，违反 accepted r18 的
+  intact-anchor mandatory KILL 次序。r21 immutable rejected，不得原位修复、提交或授权 source。
+
+### F3B2 transfer no-record caller launcher mandatory-KILL successor r22 (2026-09-03, blocked)
+
+- [F3B2 no-record caller launcher mandatory-KILL successor r22](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_MANDATORY_KILL_SUCCESSOR_R22.md)
+  已索引为 `TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R22`。Exact four-path plan review=`0 blocker / 1 major /
+  0 minor`：TERM `ESRCH` 只关闭 group latches 并进入 reap，未保留 non-clean anchor/exit-2 cleanup outcome，后续
+  absent probe 可能错误恢复 success。r22 immutable rejected，不得原位修复、提交或授权 source。
+
+### F3B2 transfer no-record caller launcher signal-error fail-closed successor r23 (2026-09-03, blocked)
+
+- [F3B2 no-record caller launcher signal-error fail-closed successor r23](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_SIGNAL_ERROR_FAIL_CLOSED_SUCCESSOR_R23.md)
+  已索引为 `TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R23`。Exact four-path ProjectControl plan review=`0 blocker / 1 major /
+  0 minor`：R9/current dependency prose 未区分 accepted r9/r10/r11 ProjectControl plans 与 rejected r10/r11 technical
+  sources、r12 source/harness、r18 source/harness 及后续 rejected plans，导致 no-Git reader 无法唯一判断 current dependency。
+  r23 immutable rejected，不得原位修复、提交或授权 source。
+
+### F3B2 transfer no-record caller launcher plan-artifact-state successor r24 (2026-09-03, blocked)
+
+- [F3B2 no-record caller launcher plan-artifact-state successor r24](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_PLAN_ARTIFACT_STATE_SUCCESSOR_R24.md)
+  已索引为 `TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R24`。Exact four-path ProjectControl plan review=`0 blocker / 0 major /
+  1 minor`：r18 harness review provenance 被描述为非 reusable `r23 trust root`，但 rejected r23 未定义 trust root。
+  r24 immutable rejected，不得原位修复、提交或授权 source。
+
+### F3B2 transfer no-record caller launcher trust-root wording successor r25 (2026-09-04, in_progress)
+
+- [F3B2 no-record caller launcher trust-root wording successor r25](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_TRUST_ROOT_WORDING_SUCCESSOR_R25.md)
+  已索引为 `TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R25`。当前 owner authorization 仅覆盖精确四路径 ProjectControl
+  plan 静态编写与 independent exact plan review。r25 独立重述 accepted r18 及全部 correction，把 r18 harness identity
+  精确归类为 review provenance、非 Repository authority 且非 reusable trust root；accepted/rejected plan/artifact
+  分类保持显式，r25 是唯一 current successor。未来 ProjectControl candidate Commit 必须是四个 current ProjectControl
+  paths 加 byte-identical rejected r19-r24 plans 与 r18 source 的精确十一路径。未授权 Commit、r25 source/harness、
+  compile/import/invoke、tests、runtime、network、acquisition、retry 或 F3B3。
 
 ### F3B2 transfer no-record publication-order dispatch successor (2026-09-01, accepted)
 

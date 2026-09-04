@@ -2,12 +2,13 @@
 
 ## Status
 
-`in_progress` in the timeless `candidate_commit` phase defined below. Fresh independent exact plan
-review returned `0 blocker / 0 major / 0 minor`. The repository owner then separately authorized
-updating and staging exactly four r30 ProjectControl paths, their static staged checks and one local
-candidate Commit. No authorization permits push, source/harness creation or modification,
-compilation, import, execution, testing, network access, acquisition, retry, service/worker/
-workflow, T2/T3 or F3B3.
+Conditionally `accepted` in the timeless `accepted_closeout` phase defined below. Fresh independent
+exact plan review and candidate exact-Commit review each returned `0 blocker / 0 major / 0 minor`.
+The repository owner then separately authorized updating and staging exactly four r30 ProjectControl
+paths, their static staged checks and one local closeout Commit. This `accepted` label is effective
+if and only if that closeout exact-Commit review returns `0 blocker / 0 major / 0 minor`. No
+authorization permits push, source/harness creation or modification, compilation, import,
+execution, testing, network access, acquisition, retry, service/worker/workflow, T2/T3 or F3B3.
 
 The accepted r26 ProjectControl plan remains the normative predecessor. The later r26 technical
 pair is immutable rejected at formal exact static review=`2 blocker / 4 major / 0 minor`. The
@@ -413,12 +414,15 @@ authority from the mutable object under test.
    readability and forbidden-side-effect absence closed without Python, compilation or tests.
 3. **Closed:** the exact four-path `plan_review` candidate was frozen and fresh independent exact
    plan review returned `0 blocker / 0 major / 0 minor` without a filesystem write.
-4. Under the `candidate_commit` row, stage exactly these four paths, recheck bytes/current links/
-   no-Git state and create one local Commit without push. That exact Commit then needs independent
-   review=`0/0/0`; any non-zero finding rejects r30 and requires a distinct indexed successor.
-5. Acceptance/closeout requires another separate owner authorization. All four readers must carry
-   the same conditional `accepted` phase wording before the local closeout Commit; acceptance is
-   effective only if its exact-Commit review=`0/0/0`. Every later Commit needs fresh authorization.
+4. **Closed:** under the `candidate_commit` row, exactly these four paths were staged and their bytes,
+   current links and no-Git state were rechecked before one local Commit without push. Fresh
+   independent exact-Commit review returned `0 blocker / 0 major / 0 minor`.
+5. **Acceptance condition:** the owner separately authorized this exact four-path
+   `accepted_closeout` update, its static staged checks and one local closeout Commit. All four
+   readers carry the same conditional `accepted` phase wording. This `accepted` label is effective
+   if and only if the closeout exact-Commit review is `0 blocker / 0 major / 0 minor`; non-zero
+   rejects r30 and requires a distinct indexed successor. Every later Commit needs fresh
+   authorization.
 6. Only after accepted ProjectControl closeout and fresh source-writer authorization may r30 source
    and a fresh task-local harness be authored and statically frozen. Compile, execution, tests,
    runtime, acquisition and external operations remain separate later authorizations.

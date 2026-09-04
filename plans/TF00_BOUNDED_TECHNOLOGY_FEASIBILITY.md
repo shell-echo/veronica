@@ -1270,9 +1270,11 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
   4 major / 0 minor`与r27 plan review=`1 blocker / 2 major / 1 minor`的全部correction，并关闭r28 plan/candidate
   reviews=`0 blocker / 0 major / 0 minor`后closeout review=`0 blocker / 1 major / 0 minor`及r29 plan
   review=`0 blocker / 0 major / 0 minor`后candidate review=`0 blocker / 1 major / 0 minor`的reader/self-description
-  phase findings。Fresh independent exact plan review=`0 blocker / 0 major / 0 minor`；当前精确四路径处于
-  `candidate_commit`/`in_progress`，仓库所有者已单独授权四路径更新、暂存、静态staged checks与一个本地candidate
-  Commit（不push）。不授权source/harness、compile/import/invoke、tests、push、runtime、network、acquisition、retry或F3B3。
+  phase findings。Fresh independent exact plan review与candidate exact-Commit review均=`0 blocker / 0 major / 0 minor`；
+  当前相同四路径处于`accepted_closeout`，仓库所有者已单独授权四路径更新、暂存、静态staged checks与一个本地
+  closeout Commit（不push）。r30的条件式`accepted`仅在本closeout exact-Commit review=`0 blocker / 0 major / 0 minor`
+  时生效，且只覆盖ProjectControl。不授权source/harness、compile/import/invoke、tests、push、runtime、network、
+  acquisition、retry或F3B3。
 
 ### F3B2 transfer no-record publication-order dispatch successor (2026-09-01, accepted)
 

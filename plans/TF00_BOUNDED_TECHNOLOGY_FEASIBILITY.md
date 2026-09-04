@@ -1255,15 +1255,24 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
   仍为`in progress`，与另外三份current reader的条件式`accepted`冲突，命中r28自己的`mixed phase status`停止条件。
   r28整体immutable rejected，不得原位修复、提交或授权source。
 
-### F3B2 transfer no-record caller launcher current-reader phase consistency successor r29 (2026-09-04, in_progress)
+### F3B2 transfer no-record caller launcher current-reader phase consistency successor r29 (2026-09-04, blocked)
 
 - [F3B2 no-record caller launcher current-reader phase consistency successor r29](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_CURRENT_READER_PHASE_CONSISTENCY_SUCCESSOR_R29.md)
-  已索引为`TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R29`。r29从accepted r26独立重述r26 technical review=`2 blocker /
-  4 major / 0 minor`与r27 plan review=`1 blocker / 2 major / 1 minor`的全部correction，并关闭r28 closeout
-  review=`0 blocker / 1 major / 0 minor`的四-reader mixed-phase。Fresh independent exact plan review=`0 blocker /
-  0 major / 0 minor`；当前精确四路径处于`candidate_commit`/`in_progress`，仓库所有者已单独授权四路径更新、暂存、
-  静态staged checks与一个本地candidate Commit（不push）。不授权source/harness、compile/import/invoke、tests、push、
-  runtime、network、acquisition、retry或F3B3。
+  已索引为`TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R29`。Exact plan review=`0/0/0`，但candidate exact-Commit
+  review=`0 blocker / 1 major / 0 minor`：顶部及三个外部reader已进入`candidate_commit`，r29本体current-state与
+  provenance段仍称`plan_review`，命中自身mixed-phase stop condition。r29整体immutable rejected，不得原位修复、
+  amend、closeout或授权source。
+
+### F3B2 transfer no-record caller launcher current-phase self-description successor r30 (2026-09-04)
+
+- [F3B2 no-record caller launcher current-phase self-description successor r30](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_CURRENT_PHASE_SELF_DESCRIPTION_SUCCESSOR_R30.md)
+  已索引为`TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R30`。r30从accepted r26独立重述r26 technical review=`2 blocker /
+  4 major / 0 minor`与r27 plan review=`1 blocker / 2 major / 1 minor`的全部correction，并关闭r28 plan/candidate
+  reviews=`0 blocker / 0 major / 0 minor`后closeout review=`0 blocker / 1 major / 0 minor`及r29 plan
+  review=`0 blocker / 0 major / 0 minor`后candidate review=`0 blocker / 1 major / 0 minor`的reader/self-description
+  phase findings。Fresh independent exact plan review=`0 blocker / 0 major / 0 minor`；当前精确四路径处于
+  `candidate_commit`/`in_progress`，仓库所有者已单独授权四路径更新、暂存、静态staged checks与一个本地candidate
+  Commit（不push）。不授权source/harness、compile/import/invoke、tests、push、runtime、network、acquisition、retry或F3B3。
 
 ### F3B2 transfer no-record publication-order dispatch successor (2026-09-01, accepted)
 

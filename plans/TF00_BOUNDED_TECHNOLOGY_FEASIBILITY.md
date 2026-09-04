@@ -1250,10 +1250,10 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
   4 major / 0 minor`；distinct r27 exact plan review=`1 blocker / 2 major / 1 minor`：authenticated bytes 或 broker
   observation 的 OR 规则仍允许 executor success 被升级，signal count 仍在 actual syscall receipt 之前，rejected r26 harness
   retention 同时被定义为 mandatory/optional，且 tracked r27 plan 错误记录 transient exact Commit。r27 immutable rejected，
-  byte-identical 保持为 untracked review evidence，不进入 candidate Commit 或 current index。r28 exact plan review=`0
-  blocker / 0 major / 0 minor`，当前进入 `candidate_commit`；owner 仅授权四个 ProjectControl paths 的本地 Commit 与
-  后续 independent exact-Commit review。不授权 r28 source/harness、compile/import/invoke、tests、push、runtime、network、
-  acquisition、retry 或 F3B3。
+  byte-identical保持为untracked review evidence，不进入Commit或current index。r28 exact plan与candidate exact-Commit
+  reviews均=`0 blocker / 0 major / 0 minor`；owner另行授权四个ProjectControl paths的`accepted_closeout`更新与本地
+  Commit，tracked `accepted`仅在该closeout exact-Commit review=`0/0/0`时生效。不授权r28 source/harness、compile/
+  import/invoke、tests、push、runtime、network、acquisition、retry或F3B3。
 
 ### F3B2 transfer no-record publication-order dispatch successor (2026-09-01, accepted)
 

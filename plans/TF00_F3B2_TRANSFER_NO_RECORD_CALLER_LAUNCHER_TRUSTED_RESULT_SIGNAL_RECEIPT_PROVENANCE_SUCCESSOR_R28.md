@@ -2,13 +2,17 @@
 
 ## Status
 
-`in_progress` in the timeless `candidate_commit` phase defined below. Independent exact plan
+`accepted` under the timeless `accepted_closeout` condition defined below. Independent exact plan
 review of the frozen four-path `plan_review` candidate returned `0 blocker / 0 major / 0 minor`.
 The repository owner then separately authorized updating and creating the local four-path r28
 ProjectControl candidate Commit, with byte-identical preservation and exclusion of the rejected
-untracked r26 source and r27 plan. This authorization does not permit source/harness creation or
-modification, compilation, import, execution, testing, push, network access, acquisition, retry or
-F3B3.
+untracked r26 source and r27 plan. Independent exact review of that candidate Commit returned `0
+blocker / 0 major / 0 minor`. The owner has now separately authorized this four-path
+`accepted_closeout` update and its local Commit. The tracked `accepted` label is effective if and
+only if that exact closeout Commit receives independent exact-Commit review=`0 blocker / 0 major /
+0 minor`; any non-zero verdict rejects r28 as a whole and requires a distinct successor. No
+authorization permits source/harness creation or modification, compilation, import, execution,
+testing, push, network access, acquisition, retry or F3B3.
 
 The accepted r26 ProjectControl plan remains the normative predecessor. The later frozen r26
 technical pair is immutable rejected at formal exact static review=`2 blocker / 4 major / 0 minor`.
@@ -17,10 +21,11 @@ returned `1 blocker / 2 major / 1 minor`. r27 is therefore immutable rejected re
 is not a normative layer. r28 neither repairs r26/r27 in place nor imports requirements from their
 rejected bytes.
 
-The exact plan review closed at `0 blocker / 0 major / 0 minor`; it granted no source, test, runtime
-or external authority. The separately authorized candidate Commit must contain exactly the four
-r28 ProjectControl paths and then receive independent exact-Commit review=`0/0/0`. Any non-zero
-verdict rejects r28 and requires a distinct successor.
+The exact plan review and candidate exact-Commit review both closed at `0 blocker / 0 major / 0
+minor`; neither granted source, test, runtime or external authority. The owner separately authorized
+the exact four-path `accepted_closeout` local Commit. Its `accepted` label is effective only if the
+resulting closeout exact-Commit review is `0 blocker / 0 major / 0 minor`. Any non-zero verdict
+rejects r28 and requires a distinct successor.
 
 ## Premise correction and bounded objective
 
@@ -402,15 +407,16 @@ exit-zero primary allowlist remain unchanged. Ordinary exit `0` additionally req
 conjunctive trusted-result AND-set, exact clean signal receipts, exact reap, absent post-reap group,
 closed descriptors and fresh terminal namespace proof. Every uncertainty exits `2`.
 
-Every current reader in `candidate_commit` must agree:
+Every current reader in `accepted_closeout` must agree:
 
 1. r9/r10/r11 are accepted historical ProjectControl plans;
 2. r18 and r26 are accepted ProjectControl predecessors, with r26 normative for r28;
 3. r13-r17, r19-r25 and the untracked r27 draft are immutable rejected ProjectControl evidence;
 4. r10/r11/r12/r18/r26 technical sources or harnesses are rejected and none is active;
-5. r28 is `in_progress` in `candidate_commit`, owns four writable ProjectControl paths, has exact
-   plan review=`0/0/0` and separate local candidate-Commit authorization, but has no source,
-   harness, technical writer, test, runtime, external or push authorization; and
+5. r28 is `accepted` if and only if its owner-authorized exact four-path `accepted_closeout` Commit
+   receives independent exact-Commit review=`0/0/0`; plan and candidate exact-Commit reviews are
+   already `0/0/0`, while source, harness, technical writer, test, runtime, external and push remain
+   unauthorized; and
 6. TF00 remains `in_progress`, F3B2 remains `blocked`, and retry/acquisition/F3B3 remain forbidden.
 
 No-Git review reproduces all current authority/status/correction facts from the tracked four-path
@@ -459,13 +465,15 @@ expected authority values and then claim authentication coverage.
    whitespace, no-Git readability and forbidden side-effect absence closed without Python or tests.
 3. **Closed:** the exact four-path `plan_review` candidate was frozen; independent exact plan review
    returned `0 blocker / 0 major / 0 minor` without target drift.
-4. **In progress:** the owner separately authorized `candidate_commit`. Stage exactly the four r28
+4. **Closed:** the owner separately authorized `candidate_commit`. Stage exactly the four r28
    paths; do not stage r26 source, r27 plan or any task-local harness. Recheck bytes, current links
-   and no-Git self-containment; create one local Commit and do not push.
-5. The exact candidate Commit requires independent exact-Commit review=`0/0/0`. Any finding rejects
-   r28 and forbids closeout.
-6. A later `accepted_closeout` update and local Commit each require separate owner authorization and
-   independent exact-Commit review=`0/0/0` before `accepted` is effective.
+   and no-Git self-containment; one local four-path Commit was created without push.
+5. **Closed:** independent exact review of the candidate Commit returned `0 blocker / 0 major / 0
+   minor`; no finding or target drift occurred.
+6. **Acceptance condition:** the owner separately authorized this exact four-path
+   `accepted_closeout` update and local Commit. Its `accepted` label is effective if and only if the
+   closeout exact-Commit review is `0 blocker / 0 major / 0 minor`; non-zero rejects r28 and requires
+   a distinct successor. Any later local Commit requires separate owner authorization.
 7. Only after accepted ProjectControl closeout and fresh source-writer authorization may r28 source
    and a fresh task-local harness be authored and statically frozen. Compile, execution, tests,
    runtime, acquisition and external operations remain separate later authorizations.

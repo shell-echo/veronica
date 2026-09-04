@@ -1243,6 +1243,18 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
   仅覆盖 ProjectControl；不授权 r26 source/harness、compile/import/invoke、tests、runtime、network、acquisition、
   retry 或 F3B3。
 
+### F3B2 transfer no-record caller launcher trusted-result, signal-receipt and provenance successor r28 (2026-09-04, in progress)
+
+- [F3B2 no-record caller launcher trusted-result, signal-receipt and provenance successor r28](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_TRUSTED_RESULT_SIGNAL_RECEIPT_PROVENANCE_SUCCESSOR_R28.md)
+  已索引为 `TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R28`。r26 frozen technical pair exact static review=`2 blocker /
+  4 major / 0 minor`；distinct r27 exact plan review=`1 blocker / 2 major / 1 minor`：authenticated bytes 或 broker
+  observation 的 OR 规则仍允许 executor success 被升级，signal count 仍在 actual syscall receipt 之前，rejected r26 harness
+  retention 同时被定义为 mandatory/optional，且 tracked r27 plan 错误记录 transient exact Commit。r27 immutable rejected，
+  byte-identical 保持为 untracked review evidence，不进入 candidate Commit 或 current index。r28 exact plan review=`0
+  blocker / 0 major / 0 minor`，当前进入 `candidate_commit`；owner 仅授权四个 ProjectControl paths 的本地 Commit 与
+  后续 independent exact-Commit review。不授权 r28 source/harness、compile/import/invoke、tests、push、runtime、network、
+  acquisition、retry 或 F3B3。
+
 ### F3B2 transfer no-record publication-order dispatch successor (2026-09-01, accepted)
 
 - [F3B2 transfer no-record publication-order dispatch successor](TF00_F3B2_TRANSFER_NO_RECORD_PUBLICATION_ORDER_DISPATCH_SUCCESSOR.md)

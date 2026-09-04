@@ -2,11 +2,14 @@
 
 ## Status
 
-`in_progress` as an exact four-path Repository ProjectControl plan candidate. The repository owner
-authorized only static authoring of this plan plus `plans/README.md`, `STATUS.md` and the accepted
-TF00 main plan, followed by independent exact plan review. No local Commit, source/harness edit,
-compile, import, invocation, test, runtime, acquisition, network or external operation is
-authorized.
+`accepted` under the timeless `accepted_closeout` condition defined below. Independent exact plan
+review and independent review of the separately authorized exact four-path ProjectControl
+candidate Commit both returned `0 blocker / 0 major / 0 minor`. The repository owner then
+separately authorized this four-path closeout and its local Commit. The tracked `accepted` label is
+effective if and only if that exact closeout Commit receives independent exact-Commit review=`0
+blocker / 0 major / 0 minor`; any non-zero verdict rejects r26 as a whole and requires a distinct
+successor. This acceptance covers ProjectControl requirements only and authorizes no source/harness
+writer, test, compile, import, invocation, runtime, acquisition, network, F3B3 or push.
 
 The accepted r18 ProjectControl plan remains the immutable normative predecessor. r19-r25 are
 immutable rejected ProjectControl successors. r25's exact plan review and eleven-path candidate
@@ -22,11 +25,11 @@ for a `future exact eleven-path candidate tree`. That stale pre-closeout phrase 
 second future eleven-path candidate after the only such candidate had closed. The formal review
 therefore failed closed at `0 blocker / 0 major / 1 minor`.
 
-The correction is not merely a word deletion. Repository state must be phase-specific and must
-distinguish an exact Commit delta from the complete inherited tree. The r18 source and r19-r25 plans
-are already tracked immutable preservation in the current baseline; a later r26 candidate Commit
-would therefore change exactly the four current ProjectControl paths, while its complete tree must
-continue to contain all preservation objects byte-identically.
+The correction is not merely a word deletion. Repository state is phase-specific and distinguishes
+an exact Commit delta from the complete inherited tree. In `candidate_commit`, the r26 candidate
+changed exactly the four current ProjectControl paths; the r18 source and r19-r25 plans were already
+tracked immutable preservation in its baseline and remained byte-identical in the complete tree.
+The same distinction remains invariant in `accepted_closeout`.
 
 r26 independently restates the applicable accepted r18 requirements and every correction
 obligation exposed by the r18 technical review and rejected r19-r25 plans. Its bounded objective is
@@ -359,20 +362,21 @@ after terminal. This is reviewed-code governance, not hostile same-UID confineme
 
 ## Current-state matrix
 
-Every current reader in `plan_review` must agree:
+Every current reader under the `accepted_closeout` condition must agree:
 
 1. r9/r10/r11 are accepted historical ProjectControl plans only;
 2. r18 is the accepted normative ProjectControl predecessor;
 3. r10/r11 technical sources, r12 source/harness and r18 source/harness are rejected artifacts;
 4. r13-r17 and r19-r25 are immutable rejected ProjectControl plans;
-5. r26 is the only current ProjectControl successor and remains `in_progress`;
+5. r26 is the accepted current ProjectControl successor if and only if the closeout exact-Commit
+   review is `0 blocker / 0 major / 0 minor`;
 6. no accepted active launcher exists, and no r10/r11/r12/r18/r25/r26 source or harness is accepted
    or authorized to execute; and
 7. TF00 remains `in_progress`, F3B2 remains `blocked`, and no retry/acquisition/F3B3 is authorized.
 
-The phase table under Scope defines the only legal later transitions. Tests must freeze the exact
-phase tuple and reject mixed-phase assertions. No-Git validation resolves all current links and
-reproduces the same authority/status facts without Commit history.
+The phase table under Scope remains the complete state invariant and defines the only legal phase
+tuple. Tests must freeze that tuple and reject mixed-phase assertions. No-Git validation resolves
+all current links and reproduces the same authority/status facts without Commit history.
 
 ## Required static matrix
 
@@ -403,23 +407,22 @@ cover at least:
 
 ## Validation and staged gates
 
-1. **Closed for authoring start:** branch/HEAD, empty index/worktree, applicable accepted inputs,
+1. **Closed:** branch/HEAD, empty index/worktree, applicable accepted inputs,
    rejected r18 source/harness, r19-r25 plan identities and exact reviews were checked. No
    preservation object changed.
-2. **In progress:** one writer authors exactly the four `plan_review` paths. Validate exact names/
-   diff, links, phase state, UTF-8/LF/final-LF, `git diff --check`, no-Git readability and forbidden
-   source/output/side-effect absence without executing Python or technical objects.
-3. Freeze the exact four-path r26 plan candidate and obtain independent exact plan review. Any
-   blocker, major or minor rejects r26 and requires a distinct successor; do not repair r26 in
-   place.
-4. Only after plan review=`0/0/0` may the owner separately authorize the `candidate_commit` phase.
-   Its Commit delta is exactly the same four paths; its complete tree must preserve all frozen
-   inputs. Recheck staged names, bytes, links, state and no-Git tree. Do not push.
-5. Obtain independent candidate exact-Commit review=`0/0/0`. Any non-zero finding rejects the
-   candidate and requires a distinct successor.
-6. `accepted_closeout` requires separate owner authorization, a four-path closeout Commit and
-   independent closeout exact-Commit review=`0/0/0`. Any later local Commit needs its own owner
-   authorization.
+2. **Closed:** one writer authored exactly the four `plan_review` paths. Exact names/diff, links,
+   phase state, UTF-8/LF/final-LF, `git diff --check`, no-Git readability and forbidden source/
+   output/side-effect absence closed without executing Python or technical objects.
+3. **Closed:** the exact four-path r26 plan candidate was frozen and independent exact plan review
+   returned `0 blocker / 0 major / 0 minor`.
+4. **Closed:** after separate owner authorization, `candidate_commit` changed exactly the same four
+   paths while the complete tree preserved all frozen inputs. Staged names, bytes, links, state and
+   no-Git tree were rechecked; it was not pushed.
+5. **Closed:** independent candidate exact-Commit review returned `0 blocker / 0 major / 0 minor`.
+6. **Acceptance condition:** the owner separately authorized this exact four-path
+   `accepted_closeout` update and local Commit. Its `accepted` label is effective if and only if the
+   closeout exact-Commit review is `0 blocker / 0 major / 0 minor`; non-zero rejects r26 and requires
+   a distinct successor. Any later local Commit needs separate owner authorization.
 7. Only after accepted ProjectControl closeout and fresh source-writer authorization may r26 source
    and a fresh task-local harness be authored, statically frozen and independently reviewed.
 8. Compile/import/invocation, offline matrix execution, r9 handoff, runtime, acquisition, retry and
@@ -442,11 +445,11 @@ reviewable diff and fail closed.
 
 ## Rollback
 
-No Commit is authorized in `plan_review`. A non-zero exact plan review preserves the four-path diff
-and all existing preservation objects as rejected review input and permits only a separately
-indexed successor after fresh authorization. After any later authorized Commit, correction uses a
-new explicit owner-authorized Commit and never amend/history rewrite. Rejected objects are not
-rollback targets; no authorization here permits push.
+The separately authorized candidate and closeout Commits remain local; no authorization here
+permits push. A non-zero closeout exact-Commit review rejects r26 as a whole and permits only a
+separately indexed successor after fresh authorization; r26 is not repaired in place. Any later
+correction uses a new explicit owner-authorized Commit and never amend/history rewrite. Rejected
+objects are not rollback targets.
 
 ## Deviation
 

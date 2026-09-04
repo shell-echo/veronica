@@ -1233,14 +1233,15 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
   中 closed 的十一文件 candidate 仍称为 future，错误暗示第二个 future candidate。r25 整体 immutable rejected，
   不得原位修复、提交或授权 source。
 
-### F3B2 transfer no-record caller launcher candidate-phase state successor r26 (2026-09-04, in_progress)
+### F3B2 transfer no-record caller launcher candidate-phase state successor r26 (2026-09-04, accepted)
 
 - [F3B2 no-record caller launcher candidate-phase state successor r26](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_CANDIDATE_PHASE_STATE_SUCCESSOR_R26.md)
-  已索引为 `TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R26`。当前 owner authorization 仅覆盖精确四路径 ProjectControl
-  plan 静态编写与 independent exact plan review。r26 从 accepted r18 独立重述 correction，并以 timeless
-  `plan_review` / `candidate_commit` / `accepted_closeout` 三相矩阵区分精确四路径 writable delta 与 inherited
-  complete-tree preservation；r19-r25 plans 与 r18 source 保持 immutable rejected。未授权 Commit、r26 source/
-  harness、compile/import/invoke、tests、runtime、network、acquisition、retry 或 F3B3。
+  已索引为 `TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R26`。Exact plan review 与四路径 candidate exact-Commit review
+  均=`0/0/0`。r26 从 accepted r18 独立重述 correction，并以 timeless `plan_review` / `candidate_commit` /
+  `accepted_closeout` 三相矩阵区分精确四路径 writable delta 与 inherited complete-tree preservation；r19-r25 plans
+  与 r18 source 保持 immutable rejected。r26 acceptance 以本 closeout exact-Commit review=`0/0/0` 为必要条件，且
+  仅覆盖 ProjectControl；不授权 r26 source/harness、compile/import/invoke、tests、runtime、network、acquisition、
+  retry 或 F3B3。
 
 ### F3B2 transfer no-record publication-order dispatch successor (2026-09-01, accepted)
 

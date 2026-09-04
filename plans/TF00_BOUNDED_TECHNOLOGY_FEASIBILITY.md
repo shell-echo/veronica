@@ -1243,7 +1243,7 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
   仅覆盖 ProjectControl；不授权 r26 source/harness、compile/import/invoke、tests、runtime、network、acquisition、
   retry 或 F3B3。
 
-### F3B2 transfer no-record caller launcher trusted-result, signal-receipt and provenance successor r28 (2026-09-04, in progress)
+### F3B2 transfer no-record caller launcher trusted-result, signal-receipt and provenance successor r28 (2026-09-04, blocked)
 
 - [F3B2 no-record caller launcher trusted-result, signal-receipt and provenance successor r28](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_TRUSTED_RESULT_SIGNAL_RECEIPT_PROVENANCE_SUCCESSOR_R28.md)
   已索引为 `TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R28`。r26 frozen technical pair exact static review=`2 blocker /
@@ -1251,9 +1251,19 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
   observation 的 OR 规则仍允许 executor success 被升级，signal count 仍在 actual syscall receipt 之前，rejected r26 harness
   retention 同时被定义为 mandatory/optional，且 tracked r27 plan 错误记录 transient exact Commit。r27 immutable rejected，
   byte-identical保持为untracked review evidence，不进入Commit或current index。r28 exact plan与candidate exact-Commit
-  reviews均=`0 blocker / 0 major / 0 minor`；owner另行授权四个ProjectControl paths的`accepted_closeout`更新与本地
-  Commit，tracked `accepted`仅在该closeout exact-Commit review=`0/0/0`时生效。不授权r28 source/harness、compile/
-  import/invoke、tests、push、runtime、network、acquisition、retry或F3B3。
+  reviews均=`0 blocker / 0 major / 0 minor`，但closeout exact-Commit review=`0 blocker / 1 major / 0 minor`：本小节标题
+  仍为`in progress`，与另外三份current reader的条件式`accepted`冲突，命中r28自己的`mixed phase status`停止条件。
+  r28整体immutable rejected，不得原位修复、提交或授权source。
+
+### F3B2 transfer no-record caller launcher current-reader phase consistency successor r29 (2026-09-04, in_progress)
+
+- [F3B2 no-record caller launcher current-reader phase consistency successor r29](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_CURRENT_READER_PHASE_CONSISTENCY_SUCCESSOR_R29.md)
+  已索引为`TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R29`。r29从accepted r26独立重述r26 technical review=`2 blocker /
+  4 major / 0 minor`与r27 plan review=`1 blocker / 2 major / 1 minor`的全部correction，并关闭r28 closeout
+  review=`0 blocker / 1 major / 0 minor`的四-reader mixed-phase。Fresh independent exact plan review=`0 blocker /
+  0 major / 0 minor`；当前精确四路径处于`candidate_commit`/`in_progress`，仓库所有者已单独授权四路径更新、暂存、
+  静态staged checks与一个本地candidate Commit（不push）。不授权source/harness、compile/import/invoke、tests、push、
+  runtime、network、acquisition、retry或F3B3。
 
 ### F3B2 transfer no-record publication-order dispatch successor (2026-09-01, accepted)
 

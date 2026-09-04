@@ -1225,15 +1225,15 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
   1 minor`：r18 harness review provenance 被描述为非 reusable `r23 trust root`，但 rejected r23 未定义 trust root。
   r24 immutable rejected，不得原位修复、提交或授权 source。
 
-### F3B2 transfer no-record caller launcher trust-root wording successor r25 (2026-09-04, in_progress)
+### F3B2 transfer no-record caller launcher trust-root wording successor r25 (2026-09-04, accepted)
 
 - [F3B2 no-record caller launcher trust-root wording successor r25](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_TRUST_ROOT_WORDING_SUCCESSOR_R25.md)
-  已索引为 `TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R25`。当前 owner authorization 仅覆盖精确四路径 ProjectControl
-  plan 静态编写与 independent exact plan review。r25 独立重述 accepted r18 及全部 correction，把 r18 harness identity
-  精确归类为 review provenance、非 Repository authority 且非 reusable trust root；accepted/rejected plan/artifact
-  分类保持显式，r25 是唯一 current successor。未来 ProjectControl candidate Commit 必须是四个 current ProjectControl
-  paths 加 byte-identical rejected r19-r24 plans 与 r18 source 的精确十一路径。未授权 Commit、r25 source/harness、
-  compile/import/invoke、tests、runtime、network、acquisition、retry 或 F3B3。
+  已索引为 `TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R25`。Exact plan review 与精确十一路径 ProjectControl candidate
+  Commit review 均=`0/0/0`；r25 独立重述 accepted r18 及全部 correction，把 r18 harness identity 精确归类为 review
+  provenance、非 Repository authority 且非 reusable trust root。accepted/rejected plan/artifact 分类保持显式，
+  r25 是 accepted current ProjectControl successor；r19-r24 plans 与 r18 source 仅为 immutable rejected preservation。
+  该 acceptance 仅覆盖 ProjectControl，不授权 r25 source/harness、compile/import/invoke、tests、runtime、network、
+  acquisition、retry 或 F3B3。
 
 ### F3B2 transfer no-record publication-order dispatch successor (2026-09-01, accepted)
 

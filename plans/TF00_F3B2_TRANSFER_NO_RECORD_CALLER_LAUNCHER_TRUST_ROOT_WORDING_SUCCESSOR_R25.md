@@ -2,10 +2,12 @@
 
 ## Status
 
-`in_progress` as an exact four-path Repository ProjectControl plan candidate. The repository owner
-authorized only static authoring of this plan plus `plans/README.md`, `STATUS.md` and the accepted
-TF00 main plan, followed by independent exact plan review. No local Commit, source/harness edit,
-compile, import, invocation, runtime, acquisition or external operation is authorized.
+`accepted` as the current Repository ProjectControl successor. Independent exact plan review and
+independent review of the separately authorized exact eleven-path ProjectControl candidate Commit
+both closed at `0 blocker / 0 major / 0 minor`. The repository owner then separately authorized the
+four-path acceptance/closeout update and its local Commit. This acceptance covers ProjectControl
+requirements and preservation state only; it does not authorize an r25 source/harness writer,
+compile, import, invocation, tests, runtime, acquisition, network operation or F3B3.
 
 The accepted r18 ProjectControl plan remains an immutable predecessor. Its later source and
 task-local harness remain immutable rejected technical material after review=`3 blocker / 4 major /
@@ -163,16 +165,17 @@ The current ProjectControl writer owns exactly these four paths:
 - `STATUS.md`; and
 - `plans/TF00_BOUNDED_TECHNOLOGY_FEASIBILITY.md`.
 
-The rejected r19-r24 plans and r18 source are read-only outside the writer boundary. A later
-owner-authorized ProjectControl candidate Commit must contain exactly eleven paths: the four current
+The rejected r19-r24 plans and r18 source are read-only outside the writer boundary. The separately
+authorized ProjectControl candidate Commit contained exactly eleven paths: the four current
 ProjectControl paths, byte-identical rejected r19-r24 plans as ProjectControl preservation, and the
-byte-identical rejected r18 source as technical preservation. Inclusion records rejection
-provenance and closes the current no-Git tree; it grants neither normative nor execution authority.
-The r18 task-local harness remains outside every repository allowlist.
+byte-identical rejected r18 source as technical preservation. Independent exact-Commit review
+closed at `0 blocker / 0 major / 0 minor`. Inclusion records rejection provenance and closes the
+current no-Git tree; it grants neither normative nor execution authority. The r18 task-local
+harness remains outside every repository allowlist.
 
-No r25 source or harness writer exists. Only after exact plan review=`0/0/0`, a separately
-authorized eleven-path candidate Commit, exact-Commit review=`0/0/0`, separately authorized
-ProjectControl closeout and fresh source-writer authorization may one writer create exactly:
+No r25 source or harness writer exists. The exact plan review, separately authorized eleven-path
+candidate Commit, exact-Commit review and separately authorized ProjectControl closeout are closed.
+Only after a fresh source-writer authorization may one writer create exactly:
 
 `feasibility/tf00/f3b2_transfer_diagnostic_norecord_r25_launcher.py`
 
@@ -491,17 +494,17 @@ For the exact r25 plan-review tree, every current-state reader must agree:
    technical artifacts;
 4. r13-r17 and r19-r24 are immutable rejected ProjectControl plans with reviews recorded in their
    respective entries;
-5. r25 is the only current ProjectControl successor and remains `in_progress`;
+5. r25 is the accepted current ProjectControl successor;
 6. no accepted active launcher exists, and no r10/r11/r12/r18/r25 launcher source or harness is
    accepted or authorized to execute; and
 7. F3B2 remains `blocked`, with no retry, acquisition or F3B3 authority.
 
-These remain current after any plan review until a separately authorized ProjectControl change. A
-future source tree may exist only after r25 ProjectControl acceptance; then all readers must instead
-agree r25 is the accepted current ProjectControl successor while r19-r24 stay rejected and r18 stays
-accepted predecessor with rejected technical pair. Tests freeze the applicable phase tuple and
-reject mixed-phase assertions. No-Git validation resolves all current links and reproduces the same
-facts without Git history.
+These remain current until a separately authorized ProjectControl change. A future source tree may
+exist only after fresh source-writer authorization; all readers must continue to agree r25 is the
+accepted current ProjectControl successor while r19-r24 stay rejected and r18 stays accepted
+predecessor with rejected technical pair. Tests freeze the applicable phase tuple and reject
+mixed-phase assertions. No-Git validation resolves all current links and reproduces the same facts
+without Git history.
 
 ## Required static matrix
 
@@ -586,21 +589,21 @@ branch/state/call-count cases below; generic exception/final-state assertions ea
 
 ## Validation and staged gates
 
-1. **Closed for authoring start:** branch/HEAD, empty index, working paths, accepted r18/publication/
+1. **Closed:** branch/HEAD, empty index, working paths, accepted r18/publication/
    terminal inputs, rejected r18 source/harness, rejected r19-r24 plan identities and reviews were
    checked. No preservation object changed.
-2. **In progress:** one writer authors exactly four ProjectControl paths. Checks are exact names/
-   diff, links, phase state, UTF-8/LF/final-LF, `git diff --check`, no-Git readability and forbidden
-   output/side-effect absence. No Python or technical object executes.
-3. Freeze exact four-path r25 plan candidate and obtain independent exact plan review. Any blocker,
-   major or minor rejects r25 and requires a distinct successor; do not repair r25 in place.
-4. Only after plan review=`0/0/0` may the owner separately authorize one exact eleven-path local
-   ProjectControl candidate Commit: four current ProjectControl paths plus byte-identical rejected
-   r19-r24 plans and r18 source. Recheck staged names, bytes, hashes, links, no-Git tree and rejected
-   labels. Do not push.
-5. Obtain independent exact-Commit review=`0/0/0`. Non-zero rejects the candidate and requires a
-   distinct successor. Acceptance/closeout and any later local Commit each require separate owner
-   authorization.
+2. **Closed:** one writer authored exactly four ProjectControl paths. Exact names/diff, links, phase
+   state, UTF-8/LF/final-LF, `git diff --check`, no-Git readability and forbidden output/side-effect
+   absence closed without executing Python or any technical object.
+3. **Closed:** the exact four-path r25 plan candidate was frozen and independent exact plan review
+   returned `0 blocker / 0 major / 0 minor`.
+4. **Closed:** after separate owner authorization, the exact eleven-path local ProjectControl
+   candidate Commit contained the four current ProjectControl paths plus byte-identical rejected
+   r19-r24 plans and r18 source. Staged names, bytes, hashes, links, no-Git tree and rejected labels
+   were rechecked; it was not pushed.
+5. **Closed:** independent exact-Commit review returned `0 blocker / 0 major / 0 minor`; the owner
+   then separately authorized this four-path acceptance/closeout and its local Commit. Any later
+   local Commit still requires separate owner authorization.
 6. Only after accepted closeout and fresh source-authoring authorization may r25 source and a fresh
    task-local harness be authored, statically frozen and independently reviewed at `0/0/0`.
 7. Compile/import/invocation, offline matrix execution, r9 handoff, runtime, acquisition, retry and
@@ -631,10 +634,11 @@ side effect. Preserve the reviewable diff and fail closed.
 
 ## Rollback
 
-No Commit is authorized. A non-zero exact plan review preserves the four current paths plus r19-r24/
-r18 preservation objects as rejected input and permits only a separately indexed successor after
-fresh authorization. Once a future Commit exists, correction uses a new explicit Commit and never
-amend/history rewrite. Rejected objects are not rollback targets.
+The separately authorized candidate and closeout Commits are local and must not be pushed under this
+authorization. Any correction after acceptance uses a new owner-authorized explicit Commit and
+never amend/history rewrite. A non-zero closeout exact-Commit review rejects this closeout state and
+requires a separately indexed successor; r25 must not be repaired in place. Rejected objects are
+not rollback targets.
 
 ## Deviation
 

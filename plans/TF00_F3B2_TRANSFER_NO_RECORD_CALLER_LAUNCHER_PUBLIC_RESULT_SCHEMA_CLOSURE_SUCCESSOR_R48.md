@@ -2,11 +2,13 @@
 
 ## Status
 
-`in_progress` in the timeless `candidate_commit` phase. The frozen plan-review bytes passed fresh
-independent exact-plan review=`0 blocker / 0 major / 0 minor`. The repository owner then authorized
-the content-first phase transition for exactly this r48 ProjectControl plan, `plans/README.md`,
-`STATUS.md` and `plans/TF00_BOUNDED_TECHNOLOGY_FEASIBILITY.md`, their static working/staged checks,
-staging of exactly those four bytes and one local candidate Commit. This authority does not permit
+Conditionally `accepted` in the timeless `accepted_closeout` phase. Fresh independent exact-plan
+review and candidate exact-Commit review each returned `0 blocker / 0 major / 0 minor`. The
+repository owner then separately authorized the content-first closeout update for exactly this r48
+ProjectControl plan, `plans/README.md`, `STATUS.md` and
+`plans/TF00_BOUNDED_TECHNOLOGY_FEASIBILITY.md`, their static working/staged checks, staging of exactly
+those four bytes and one local closeout Commit. This `accepted` label is effective if and only if the
+closeout exact-Commit review returns `0 blocker / 0 major / 0 minor`. This authority does not permit
 source or harness changes, Python, compilation, import, execution, tests, network access,
 acquisition, service/worker/workflow, T2/T3, F3B3, a fifth staged path, another Commit or push.
 
@@ -78,8 +80,8 @@ defining one exact ordered `CallerFinalResult`, complete scalar and tuple domain
 
 The current classification is exhaustive: r26 is a separately applicable accepted upstream
 predecessor, r30 is the immediate accepted normative predecessor with no active phase or surviving
-authorization, r31-r47 are rejected and excluded, and r48 alone is `in_progress` in
-`candidate_commit`.
+authorization, r31-r47 are rejected and excluded, and r48 alone is conditionally `accepted` in
+`accepted_closeout`.
 Historical self-description inside rejected files does not create a current-reader assertion; the
 three external readers contain only the same r48 phase/authority tuple as this plan.
 
@@ -96,7 +98,7 @@ words cannot be detached, shortened or regrouped into another effect set.
 
 | ID | Accepted r30/r26 responsibility family | Effect | Exhaustive r48 rule |
 |---|---|---|---|
-| E01 | Repository authority, no-Git self-containment, four-path phases, separate owner authorization, no push and fail-closed non-zero review | Retain authority and fail-closed review; refine phase transition and replace current identity | The three phase names, four-path boundary, separate authorization and non-zero-review rejection remain unchanged. r48 independently states the content-first four-reader transition and phase-specific authority tokens. The active tuple is r48 `in_progress/candidate_commit` now after plan review=`0/0/0` and separate owner authorization; r30 is the immediate accepted predecessor, and r31-r47 are rejected/excluded/non-input/no-link/no-presence-gate. |
+| E01 | Repository authority, no-Git self-containment, four-path phases, separate owner authorization, no push and fail-closed non-zero review | Retain authority and fail-closed review; refine phase transition and replace current identity | The three phase names, four-path boundary, separate authorization and non-zero-review rejection remain unchanged. r48 independently states the content-first four-reader transition and phase-specific authority tokens. The active tuple is conditionally r48 `accepted/accepted_closeout` now after exact-plan review and candidate exact-Commit review each returned `0/0/0` and after separate closeout authorization; acceptance remains conditional on closeout exact-Commit review=`0/0/0`. r30 is the immediate accepted predecessor, and r31-r47 are rejected/excluded/non-input/no-link/no-presence-gate. |
 | E02 | Accepted and rejected dependency classification | Retain; refine current classification | r9/r10/r11 remain accepted historical semantic inputs; r18/r26 remain accepted predecessors; r30 is immediate and accepted. Tracked r13-r17, r19-r25, r28-r29 and only the rejected technical artifacts required by accepted r30's complete-tree preservation remain immutable preservation but never normative. r26/r30 source or harness evidence, r27, r31-r47 and associated evidence outside that preserved set are non-inputs with no presence gate. |
 | E03 | Accepted r24 tuple, verifier/record distinction, F3A/F3B1/transfer-r4 Digests and outer deadline `1560` | Retain | Exact values below remain unchanged and no candidate-derived value can replace them. |
 | E04 | Single monotonic boundary, one-time cutoff derivation, bounded attempt-all cleanup and terminal-after-cleanup order | Retain; refine cross-exec transport | The caller alone captures one monotonic boundary before spawn, derives the complete absolute cutoff bundle exactly once and transports its canonical bytes through the fixed launch environment before any supervisor step. The supervisor only compares the same system-wide monotonic clock with those immutable absolute values; it never captures a boundary or derives/rebases a cutoff. A failure never resets or extends a cutoff. Handler and mask restoration are independent attempts; close uncertainty forbids retry/later acquisition but never suppresses another distinct safe generation, restoration or safe exact-reap attempt. Terminal derivation follows every safe bounded attempt. |
@@ -216,10 +218,10 @@ candidate delta and writable allowlist, never the complete tree.
 ### Content-first current-reader phase transition
 
 Repository phase is a tracked content fact, not a conclusion inferred from Git, elapsed workflow or
-an authorization message. The `plan_review` phase remained active until all four working-tree readers
-formed the coherent `candidate_commit` state now asserted here. A writer may edit the four files
-sequentially, but that transient mixed working tree is not a valid phase and nothing may be staged
-from it.
+an authorization message. The `candidate_commit` phase remained active until its exact-Commit review
+passed and all four working-tree readers formed the coherent conditional `accepted_closeout` state
+now asserted here. A writer may edit the four files sequentially, but that transient mixed working
+tree is not a valid phase and nothing may be staged from it.
 
 The only legal `plan_review` to `candidate_commit` transition is:
 
@@ -251,12 +253,12 @@ staging without the prior coherent state, or asking a reviewer to infer phase fr
 repeats the r39 failure. A no-Git export of the candidate tree must state `candidate_commit` without
 history, Commit IDs or task transcript.
 
-After candidate exact-Commit review=`0/0/0`, `accepted_closeout` requires another owner
-authorization and the same order: first update all four unstaged readers to the exact conditional
-`{r48, accepted, accepted_closeout, four-path-closeout-ProjectControl}` tuple and authority, then
-statically check and freeze four new closeout identities, then stage and locally commit, and finally
-review that exact Commit. No candidate or closeout Commit may precede its matching tracked
-self-description.
+Candidate exact-Commit review returned `0/0/0`, and the owner separately authorized the current
+`accepted_closeout` transition. All four unstaged readers first form the exact conditional
+`{r48, accepted, accepted_closeout, four-path-closeout-ProjectControl}` tuple and authority asserted
+here; the four new closeout identities are then statically checked and frozen, then staged and
+locally committed, and finally that exact Commit is reviewed. No candidate or closeout Commit may
+precede its matching tracked self-description.
 
 The current classification is exact and exhaustive:
 
@@ -266,11 +268,11 @@ The current classification is exact and exhaustive:
 | immediate accepted normative predecessor | r30 | accepted ProjectControl input; not current, no active phase and no surviving authorization |
 | tracked immutable rejected preservation | r13-r17, r19-r25, r28-r29 and the rejected technical artifacts already required by accepted r30's complete-tree preservation | preserved baseline history only; never normative or current |
 | immutable rejected/excluded | r26/r30 source or harness evidence, r27, r31-r47 and any associated technical evidence not explicitly listed in the preceding preservation row | review provenance only; non-input; no link or presence requirement |
-| sole active current successor | r48 | `in_progress` / `candidate_commit`; exactly the four-path candidate authority above |
+| sole active current successor | r48 | conditional `accepted` / `accepted_closeout`; exactly the four-path closeout authority above |
 | accepted active launcher/source/harness | none | no technical writer, compile, test, execution or runtime authority |
 
 For each of the four readers, the set of active successor/phase/authority tuples is exactly the
-singleton `{r48, in_progress, candidate_commit, four-path-candidate-ProjectControl}`. Consistent explanatory
+singleton `{r48, accepted, accepted_closeout, four-path-closeout-ProjectControl}`. Consistent explanatory
 restatements of that same tuple do not create a second state; a missing tuple or any distinct,
 mixed or stale tuple rejects. Git Commit/Parent may identify a transient review target but is never
 a tracked r48 input or project authority. Every local Markdown target in a future candidate must be
@@ -2058,7 +2060,7 @@ signal receipt, cleanup, inventory, publication and Darwin behavior remain
 
 1. **Closed:** branch/HEAD, three trees, actual paths, current readers, accepted inputs and current
    material presence classes were checked in visible task context.
-2. **Closed for the current candidate:** one writer changed exactly the four r48 ProjectControl
+2. **Closed for the current closeout:** one writer changed exactly the four r48 ProjectControl
    paths. Exact names, a singleton active r48 tuple per reader, four-reader phase/authority equality,
    UTF-8/LF/final-LF,
    `git diff --check`, the untracked-r48 equivalent
@@ -2066,7 +2068,7 @@ signal receipt, cleanup, inventory, publication and Darwin behavior remain
    with empty whitespace-diagnostic output and expected difference-only exit 1, forbidden-path
    absence and local links
    without Python or tests.
-3. **Closed for the current candidate:** mechanically checked that E01-E19 each occur exactly once
+3. **Closed for the current closeout:** mechanically checked that E01-E19 each occur exactly once
    in the controlling table, every complete
    Effect cell maps to its body rule without any second classification, 21 material rows, 12
    ledgers, 83 receipt units, 130 site rows, three path bindings, 17 pipes, 34 endpoints, phase
@@ -2120,17 +2122,17 @@ signal receipt, cleanup, inventory, publication and Darwin behavior remain
    identities and that review apply only to historical `plan_review` and are not candidate evidence.
 5. **Closed:** fresh independent exact-plan review=`0 blocker / 0 major / 0 minor`; no finding was
    carried into the current phase.
-6. **Current candidate gate:** after separate owner authorization, all four unstaged readers first
-   form the exact `{r48, in_progress, candidate_commit, four-path-candidate-ProjectControl}` tuple and
-   candidate authority. Recheck and freeze those changed bytes, then stage exactly them, run
-   `git diff --cached --check`, prove no fifth staged path and create the one authorized local
-   candidate Commit without push. The exact Commit needs independent review=`0/0/0`; any finding
-   rejects r48 as a whole and requires a distinct indexed successor rather than amendment or in-place
-   repair.
-7. Conditional `accepted_closeout` needs another content-first four-reader transition, another
-   owner authorization, new closeout identities, a local closeout Commit and exact-Commit
-   review=`0/0/0`. Every later Commit requires fresh authorization. Source/harness,
-   compilation/testing and execution remain separate gates.
+6. **Closed:** under the coherent `candidate_commit` tuple, exactly the four candidate paths were
+   checked, frozen, staged and locally committed without push. Fresh independent exact-Commit
+   review returned `0 blocker / 0 major / 0 minor` without a filesystem write.
+7. **Current acceptance condition:** the owner separately authorized this exact four-path
+   `accepted_closeout` update, its static working/staged checks and one local closeout Commit. All
+   four readers carry the same conditional
+   `{r48, accepted, accepted_closeout, four-path-closeout-ProjectControl}` tuple. The `accepted` label
+   is effective if and only if closeout exact-Commit review=`0 blocker / 0 major / 0 minor`; any
+   finding rejects r48 as a whole and requires a distinct indexed successor. Every later Commit
+   requires fresh authorization. Source/harness, compilation/testing and execution remain separate
+   gates.
 
 ## Stop conditions
 
@@ -2293,10 +2295,10 @@ Gate/Evidence or Application fact.
   post-send state denies result credit rather than permitting a self-referential closure claim.
 - Finite matrices and infinite-domain proof review materially increase source/harness size and
   review cost; this is the cost of not mistaking representative samples for completeness.
-- Each later phase requires four coordinated reader edits and therefore creates a transient mixed
-  working tree while editing. Omitting one reader, reusing an earlier phase identity or staging that
-  transient state would reject r48; the writer must finish the content-first transition and prove
-  equality before any future staging.
+- Each Repository phase transition required four coordinated reader edits and therefore created a
+  transient mixed working tree while editing. Omitting one reader, reusing an earlier phase identity
+  or staging that transient state would reject r48; the current closeout must prove four-reader
+  equality before staging.
 - CPython descriptor/signal/wait audit and same-UID ambient capability remain unresolved. Ordinary
   success remains unreachable.
 - F3B2 remains blocked, the historical no-record cause remains unknown, and no retry or F3B3 is

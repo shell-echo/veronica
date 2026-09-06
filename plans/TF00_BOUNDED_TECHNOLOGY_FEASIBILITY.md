@@ -1335,9 +1335,10 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
 
 - [F3B2 no-record caller launcher public-result schema closure successor r48](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_PUBLIC_RESULT_SCHEMA_CLOSURE_SUCCESSOR_R48.md)
   已索引为`TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R48`。当前唯一tuple是
-  `{r48, in_progress, candidate_commit, four-path-candidate-ProjectControl}`；plan review=`0 blocker / 0 major /
-  0 minor`已闭合，owner已授权四reader content-first transition、静态working/staged checks、精确stage四路径和
-  一次本地candidate Commit，不授权push。r31-r47全部
+  `{r48, accepted, accepted_closeout, four-path-closeout-ProjectControl}`；plan review与candidate exact-Commit
+  review均=`0 blocker / 0 major / 0 minor`。owner已另行授权四reader content-first closeout、静态working/staged
+  checks、精确stage四路径和一次本地closeout Commit，不授权push；本`accepted`标签仅在closeout exact-Commit
+  review=`0/0/0`时生效。r31-r47全部
   rejected/excluded/non-input、非current、无active phase/剩余授权、无link/presence requirement。r48保留pipe-03
   transport/cleanup separation，并定义exact ordered `CallerFinalResult`、完整field domains、non-cleanup
   `primary == code`、公共/私有`output_count=0`与`residue_count=len(cleanup)`四-fiber规则。只有caller在实际

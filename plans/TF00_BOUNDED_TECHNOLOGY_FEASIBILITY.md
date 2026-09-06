@@ -1278,18 +1278,72 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
   closed schema未闭合；focused audit同为`0/2/0`并指出ordinary-success no-output缺项及eight-way AND的
   `PURE_MODEL`过度声明。r30 technical pair immutable rejected，不得原位修复、执行、测试、暂存或提交为accepted source。
 
-### F3B2 transfer no-record caller launcher effect-classification consistency successor r39 (2026-09-06)
+### F3B2 transfer no-record caller launcher startup-gate and acknowledgement closure successor r41 (2026-09-06)
 
-- [F3B2 no-record caller launcher effect-classification consistency successor r39](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_EFFECT_CLASSIFICATION_CONSISTENCY_SUCCESSOR_R39.md)
-  已索引为`TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R39`。当前唯一tuple是
-  `{r39, in_progress, plan_review, four-path-static-ProjectControl}`；authority仅覆盖r39 plan与三个current readers的
-  静态authoring/check/independent exact-plan review，禁止stage/Commit。r38 formal exact-plan/exact-byte review=
-  `0 blocker / 1 major / 0 minor`：其effect table将single pre-fork proof、integer/nullable scalar domains、open-ended
-  sampling定义为Replace，但Deviation又把reaper/matrix泛称Refine，并用不完整replacement清单遗漏或缩写这些责任，
-  分类不唯一。r38整体immutable rejected；r31-r38全部rejected/excluded/non-input、非current、无active phase/剩余授权、
-  无link/presence requirement。r39以r30为immediate accepted normative predecessor、r26为separately applicable
-  accepted upstream predecessor，以E01-E19完整原子Effect cells作为唯一分类并独立重述完整模型。当前无accepted active
-  launcher/source/harness；未授权Python、compile/import/execute/tests、network、stage/Commit/push、retry或F3B3。
+- r41 independent exact-plan review=`2 blocker / 1 major / 0 minor`：spawn所需pipes/task-root排在
+  supervisor-only acquisitions之后，supplied harness内digest可在caller receipt前解锁内部访问，且完整closed
+  result对自身pipe 02形成时序自引用。r41整体immutable rejected，不得原位修复、stage、Commit或授权source；
+  其文件是untracked review provenance，无link/presence requirement。
+
+### F3B2 transfer no-record caller launcher spawn, release and finalization closure successor r42 (2026-09-06)
+
+- r42 independent exact-plan review=`1 blocker / 2 major / 0 minor`：一个遗留段落把repository units
+  27..34同时置于gate前后；closed provisional schema未携带result binding所需的supervisor pipe-02
+  receipt；pipe 03在同一provisional-success fiber被赋予两个不同protocol enum。r42整体immutable rejected，
+  不得原位修复、stage、Commit或授权source；其文件是untracked review provenance，无link/presence requirement。
+
+### F3B2 transfer no-record caller launcher spawn, release and finalization closure successor r43 (2026-09-06)
+
+- r43 independent exact-plan review=`2 blocker / 2 major / 0 minor`：pipe-02 release未携caller
+  unit-0..26 evidence与external 21-slot schedule；single monotonic boundary/cutoffs未在supervisor首次
+  需要前跨exec；pathname exec未绑定authenticated descriptor；fixed-success release schema与
+  invalid/false negative fibers冲突。r43整体immutable rejected，不得原位修复、stage、Commit或授权
+  source；其文件是untracked review provenance，无link/presence requirement。
+
+### F3B2 transfer no-record caller launcher descriptor-exec and authority-envelope successor r44 (2026-09-06)
+
+- r44 independent exact-plan review=`3 blocker / 2 major / 0 minor`：pre-source failure可错误形成
+  public result；descriptor-exec/ack/startup record缺kernel-loaded-image receipt；caller global descriptor/pipe
+  projection越过观察权；208-row deadline漏image-capability cutpoint；E02使用未定义effect。Reviewer曾创建后
+  删除`/tmp/veronica-r44-noindex-check.out`；repository/index未变，但违反r44 no-temp-side-effect stop
+  condition，因此review非完全process-compliant。五项finding与流程偏差分别独立拒绝r44；r44整体immutable
+  rejected，不得原位修复、stage、Commit或授权source，且无link/presence requirement。
+
+### F3B2 transfer no-record caller launcher pre-source result and kernel-image successor r45 (2026-09-06)
+
+- r45 independent exact-plan review=`0 blocker / 1 major / 0 minor`：唯一caller projection冻结于
+  `release-presend`，但supervisor在`result-presend`无更新caller receipt时仍声称caller-owned pipe-03 read
+  endpoint当前open，并据此构造global descriptor/pipe state与provisional success。Caller-final validation可阻止
+  false public success，但provisional schema本身不可证明。r45整体immutable rejected，不得原位修复、stage、
+  Commit或授权source；其文件是untracked review provenance，无link/presence requirement。
+
+### F3B2 transfer no-record caller launcher caller-presend endpoint authority successor r46 (2026-09-06)
+
+- r46 independent exact-plan review=`0 blocker / 1 major / 0 minor`：r46将pipe-03 write readiness与其他所有
+  descriptor/pipe cleanup settled绑定，导致任一post-source `close_unknown`都无法形成合法provisional transport，
+  `cleanup-only`与`primary-plus-cleanup` failure因而不可表示。r46整体immutable rejected，不得原位修复、stage、
+  Commit或授权source；其文件是untracked review provenance，无link/presence requirement。
+
+### F3B2 transfer no-record caller launcher result-transport and cleanup-separation successor r47 (2026-09-06)
+
+- r47 independent exact-plan review=`0 blocker / 1 major / 0 minor`：r47只有四个semantic public-result fibers，
+  没有exact ordered public record/完整field types，non-cleanup `primary`未绑定accepted r26的exact code，private
+  `output_count`/`residue_count`也缺type/range与failure-fiber constraints。r47整体immutable rejected，不得原位
+  修复、stage、Commit或授权source；其文件是untracked review provenance，无link/presence requirement。
+
+### F3B2 transfer no-record caller launcher public-result schema closure successor r48 (2026-09-06)
+
+- [F3B2 no-record caller launcher public-result schema closure successor r48](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_PUBLIC_RESULT_SCHEMA_CLOSURE_SUCCESSOR_R48.md)
+  已索引为`TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R48`。当前唯一tuple是
+  `{r48, in_progress, candidate_commit, four-path-candidate-ProjectControl}`；plan review=`0 blocker / 0 major /
+  0 minor`已闭合，owner已授权四reader content-first transition、静态working/staged checks、精确stage四路径和
+  一次本地candidate Commit，不授权push。r31-r47全部
+  rejected/excluded/non-input、非current、无active phase/剩余授权、无link/presence requirement。r48保留pipe-03
+  transport/cleanup separation，并定义exact ordered `CallerFinalResult`、完整field domains、non-cleanup
+  `primary == code`、公共/私有`output_count=0`与`residue_count=len(cleanup)`四-fiber规则。只有caller在实际
+  frame/EOF、read close与exact-PID reap后才能合并final global state。当前accepted inputs仍无image-binding
+  capability，故unit 26后、spawn前fail closed。当前无accepted active launcher/source/harness；未授权Python、
+  compile/import/execute/tests、network、第五个staged path、另一Commit、push、retry或F3B3。
 
 ### F3B2 transfer no-record publication-order dispatch successor (2026-09-01, accepted)
 

@@ -1270,11 +1270,26 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
   4 major / 0 minor`与r27 plan review=`1 blocker / 2 major / 1 minor`的全部correction，并关闭r28 plan/candidate
   reviews=`0 blocker / 0 major / 0 minor`后closeout review=`0 blocker / 1 major / 0 minor`及r29 plan
   review=`0 blocker / 0 major / 0 minor`后candidate review=`0 blocker / 1 major / 0 minor`的reader/self-description
-  phase findings。Fresh independent exact plan review与candidate exact-Commit review均=`0 blocker / 0 major / 0 minor`；
-  当前相同四路径处于`accepted_closeout`，仓库所有者已单独授权四路径更新、暂存、静态staged checks与一个本地
-  closeout Commit（不push）。r30的条件式`accepted`仅在本closeout exact-Commit review=`0 blocker / 0 major / 0 minor`
-  时生效，且只覆盖ProjectControl。不授权source/harness、compile/import/invoke、tests、push、runtime、network、
-  acquisition、retry或F3B3。
+  phase findings。Fresh independent exact plan、candidate exact-Commit与closeout exact-Commit reviews均=
+  `0 blocker / 0 major / 0 minor`，因此r30 ProjectControl已完成`accepted_closeout`并保持accepted；它当前无active
+  Repository phase或剩余授权。该acceptance只覆盖ProjectControl，不授权source/harness、compile/import/invoke、tests、push、runtime、network、
+  acquisition、retry或F3B3。Later source `52cdca6d...93604`与task-local harness `4c1f1865...f1f7`的formal exact
+  static review=`0 blocker / 2 major / 0 minor`：完整material set缺bootstrap/manifest/七成员，first-gate/cleanup
+  closed schema未闭合；focused audit同为`0/2/0`并指出ordinary-success no-output缺项及eight-way AND的
+  `PURE_MODEL`过度声明。r30 technical pair immutable rejected，不得原位修复、执行、测试、暂存或提交为accepted source。
+
+### F3B2 transfer no-record caller launcher effect-classification consistency successor r39 (2026-09-06)
+
+- [F3B2 no-record caller launcher effect-classification consistency successor r39](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_EFFECT_CLASSIFICATION_CONSISTENCY_SUCCESSOR_R39.md)
+  已索引为`TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R39`。当前唯一tuple是
+  `{r39, in_progress, plan_review, four-path-static-ProjectControl}`；authority仅覆盖r39 plan与三个current readers的
+  静态authoring/check/independent exact-plan review，禁止stage/Commit。r38 formal exact-plan/exact-byte review=
+  `0 blocker / 1 major / 0 minor`：其effect table将single pre-fork proof、integer/nullable scalar domains、open-ended
+  sampling定义为Replace，但Deviation又把reaper/matrix泛称Refine，并用不完整replacement清单遗漏或缩写这些责任，
+  分类不唯一。r38整体immutable rejected；r31-r38全部rejected/excluded/non-input、非current、无active phase/剩余授权、
+  无link/presence requirement。r39以r30为immediate accepted normative predecessor、r26为separately applicable
+  accepted upstream predecessor，以E01-E19完整原子Effect cells作为唯一分类并独立重述完整模型。当前无accepted active
+  launcher/source/harness；未授权Python、compile/import/execute/tests、network、stage/Commit/push、retry或F3B3。
 
 ### F3B2 transfer no-record publication-order dispatch successor (2026-09-01, accepted)
 

@@ -1548,15 +1548,17 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
   `terminal_bytes_independently_reviewed=false`。未创建/运行technical candidate，未访问network/source，未调用CUA/browser。
   当前已停在blocked handoff；DeliveryPrecondition闭合前不构成accepted input、future resolution或source authority。
 
-### F4 source-research execution prerequisite delivery (2026-09-09)
+### F4 source-research execution prerequisite delivery (2026-09-10)
 
 - [F4 source-research execution prerequisite delivery](TF00_F4_SOURCE_RESEARCH_EXECUTION_PREREQUISITE_DELIVERY.md) 已索引为
   `TF00-F4-SOURCE-RESEARCH-EXECUTION-PREREQUISITE-DELIVERY`。当前唯一断言是
-  `CurrentF4SourceResearchExecutionPrerequisiteDelivery={f4-source-research-execution-prerequisite-delivery, in_progress, candidate_commit, twenty-three-path-candidate-ProjectControl}; token=f4-source-research-execution-prerequisite-delivery-candidate-commit-v1`。
-- 同一 P0 frozen candidate 的两份 exact-plan reviews 已各自=`0/0/0`；当前记录
-  `PlanReviewState=passed; PlanReviewCounts={slot1=0/0/0,slot2=0/0/0}; CandidateCommitAuthorization=granted; StagingState=not-started; CandidateCommitState=not-created`。
-  它冻结四 writable readers、19个byte-identical preservation paths和future 23-path exact stage set；本次短步骤仅同步
-  current readers并重算静态预检，尚未stage/Commit，不授权source/network/technical/runtime/T5/BP05。
+  `CurrentF4SourceResearchExecutionPrerequisiteDelivery={f4-source-research-execution-prerequisite-delivery, accepted, accepted_closeout, four-path-closeout-ProjectControl}; token=f4-source-research-execution-prerequisite-delivery-accepted-v1`。
+- 同一交付候选的两份完整 P3 independent exact-Commit reviews 已各自=`0/0/0`；当前记录
+  `CandidateReviewState=passed; CandidateReviewCounts={slot1=0/0/0,slot2=0/0/0}; CloseoutPreparationAuthorization=granted; CloseoutPublicationAuthorization=granted; CloseoutReviewState=passed; CloseoutReviewCounts={slot1=0/0/0,slot2=0/0/0}; CloseoutSnapshotSHA256=sha256:252d043234dca4a77e63ae6eebc3d001aaf9cad1060940f02bb2cb6caf02db14; CloseoutPublicationState=effective-on-commit-and-self-check`。
+  P5准备四reader候选并双审，不stage/Commit；P6仅按计划有限替换并在获授权提交及self-check成功后生效。
+  19项preservation与既有输入保持不变。
+  历史P1四文件原文未重新验证；snapshot JSON重建匹配不补齐原文或历史review执行证据，两份P3 reviews均判定该限制
+  不阻止本次delivery。不授权source/network/technical/runtime/T5/BP05。
 
 ### F3B2 transfer no-record publication-order dispatch successor (2026-09-01, accepted)
 

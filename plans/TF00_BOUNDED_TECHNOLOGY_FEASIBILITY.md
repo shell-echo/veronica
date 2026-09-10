@@ -1334,17 +1334,229 @@ Contract、Gate/Evidence、正式支持、兼容承诺或成熟度。
 ### F3B2 transfer no-record caller launcher public-result schema closure successor r48 (2026-09-06)
 
 - [F3B2 no-record caller launcher public-result schema closure successor r48](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_PUBLIC_RESULT_SCHEMA_CLOSURE_SUCCESSOR_R48.md)
-  已索引为`TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R48`。当前唯一tuple是
+  已索引为`TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R48`。其accepted closeout tuple是
   `{r48, accepted, accepted_closeout, four-path-closeout-ProjectControl}`；plan review与candidate exact-Commit
   review均=`0 blocker / 0 major / 0 minor`。owner已另行授权四reader content-first closeout、静态working/staged
   checks、精确stage四路径和一次本地closeout Commit，不授权push；本`accepted`标签仅在closeout exact-Commit
-  review=`0/0/0`时生效。r31-r47全部
+  review=`0/0/0`时生效。r48现为current accepted predecessor，但无active Repository phase或剩余授权。r31-r47全部
   rejected/excluded/non-input、非current、无active phase/剩余授权、无link/presence requirement。r48保留pipe-03
   transport/cleanup separation，并定义exact ordered `CallerFinalResult`、完整field domains、non-cleanup
   `primary == code`、公共/私有`output_count=0`与`residue_count=len(cleanup)`四-fiber规则。只有caller在实际
   frame/EOF、read close与exact-PID reap后才能合并final global state。当前accepted inputs仍无image-binding
   capability，故unit 26后、spawn前fail closed。当前无accepted active launcher/source/harness；未授权Python、
   compile/import/execute/tests、network、第五个staged path、另一Commit、push、retry或F3B3。
+
+### F3B2 transfer no-record caller launcher pre-source capability assessment successor r49 (2026-09-06)
+
+- [F3B2 no-record caller launcher pre-source capability assessment successor r49](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_PRESOURCE_CAPABILITY_ASSESSMENT_SUCCESSOR_R49.md)
+  已索引为`TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R49`，independent exact-plan review=
+  `0 blocker / 4 major / 0 minor`：三个external readers同时声明r48/r49为当前唯一；四项bundle漏interpreter audit与
+  same-UID blockers；assessment phases没有exact tuples/authority/content-first gates；finite inventory没有
+  reproducible discovery/exhaustion却可错误解锁custom。r49整体immutable rejected，不得原位修改；其frozen bytes
+  继续由r55 candidate按hash保留为Repository review evidence，不授权任何后继技术或外部操作。
+
+### F3B2 transfer no-record caller launcher complete capability assessment successor r50 (2026-09-06)
+
+- [F3B2 no-record caller launcher complete capability assessment successor r50](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_COMPLETE_CAPABILITY_ASSESSMENT_SUCCESSOR_R50.md)
+  已索引为`TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R50`，independent exact-plan review=
+  `1 blocker / 4 major / 0 minor`：source absolute deadline自引用；phase数量冲突；TargetReadEnvelope没有
+  invocation/output bounds与独立receipts；source discovery顺序不确定；accepted transition早于owner closeout
+  authorization。r50整体immutable rejected，不得原位修改；其frozen bytes继续由r55 candidate按hash保留为Repository
+  review evidence，不授权target/source reads、stage、Commit或任何后继技术。
+
+### F3B2 transfer no-record caller launcher deterministic capability assessment successor r51 (2026-09-06)
+
+- [F3B2 no-record caller launcher deterministic capability assessment successor r51](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_DETERMINISTIC_CAPABILITY_ASSESSMENT_SUCCESSOR_R51.md)
+  已索引为`TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R51`，independent exact-plan review=
+  `0 blocker / 4 major / 0 minor`：P5没有retained evidence bytes/extraction binding；source timeout receipts没有
+  timing/quiescence proof；K1 exact composition未在reads前冻结；candidate/K4/dependency/overall decision reduction
+  不闭合。r51整体immutable rejected，不得原位修改；其frozen bytes继续由r55 candidate按hash保留为review evidence。
+
+### F3B2 transfer no-record caller launcher auditable capability assessment successor r52 (2026-09-06)
+
+- [F3B2 no-record caller launcher auditable capability assessment successor r52](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_AUDITABLE_CAPABILITY_ASSESSMENT_SUCCESSOR_R52.md)
+  已索引为`TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R52`，independent exact-plan review=
+  `2 blocker / 3 major / 0 minor`：freeze Digest self-reference；failure cleanup没有bounded cutoff；target environment
+  Digest未定义；claim可事后选rule且all-neutral可pass；claim/maturity/cardinality domains不闭合。r52整体immutable
+  rejected，不得原位修改；其frozen bytes继续由r55 candidate按hash保留为review evidence。
+
+### F3B2 transfer no-record caller launcher total capability assessment successor r53 (2026-09-06)
+
+- [F3B2 no-record caller launcher total capability assessment successor r53](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_TOTAL_CAPABILITY_ASSESSMENT_SUCCESSOR_R53.md)
+  已索引为`TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R53`，independent exact-plan review=
+  `0 blocker / 2 major / 0 minor`：target stdout/stderr没有EOF/completeness terminal，exit-0可接受captured prefix；
+  CandidateAssessment metadata与45条ClaimRecords没有严格typed equality，transitive preference count不唯一。r53整体
+  immutable rejected，不得原位修改；其frozen bytes继续由r55 candidate按hash保留为review evidence。
+
+### F3B2 transfer no-record caller launcher closed-projection capability assessment successor r54 (2026-09-06)
+
+- [F3B2 no-record caller launcher closed-projection capability assessment successor r54](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_CLOSED_PROJECTION_CAPABILITY_ASSESSMENT_SUCCESSOR_R54.md)
+  已索引为`TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R54`；P0 independent exact-plan review=
+  `0 blocker / 0 major / 0 minor`。其停止前tuple是
+  `{r54, ready, environment_authorization_pending, nine-path-assessment-ProjectControl}`，token=
+  `r54-environment-pending-v1`。P1随后确认当前command interface、accepted F1 probe与rejected launchers都不能提供R54要求的separate EOF/PID/
+  cleanup receipts，因此controller prerequisite unavailable，r54停在P1并保持frozen bytes；不得伪造envelope或进入P2。
+
+### F3B2 transfer no-record caller launcher target-reader controller bootstrap successor r55 (2026-09-06)
+
+- [F3B2 no-record caller launcher target-reader controller bootstrap successor r55](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_TARGET_READER_CONTROLLER_BOOTSTRAP_SUCCESSOR_R55.md)
+  已索引为`TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R55`，independent exact-plan review=
+  `2 blocker / 4 major / 0 minor`：spawn没有pre-armed ownership/signal/bounded launch closure；leader reap后group
+  mutation有PGID reuse风险；成熟候选比较不足；env/argv/envelope bounds不闭合；payload schema不完整；outer
+  interface无EOF，self-frame不能排除hidden suffix。r55整体immutable rejected，不得原位修改；四个technical paths
+  未创建，未运行Python/tests/process。R55 closeout时无active successor；随后由R56接续，且未授权R54 target reads、
+  dependency adoption、stage、Commit、retry、F3B3或BP05。
+
+### F3B2 transfer no-record caller launcher persistent-supervisor authority assessment successor r56 (2026-09-07)
+
+- [F3B2 no-record caller launcher persistent-supervisor authority assessment successor r56](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_PERSISTENT_SUPERVISOR_AUTHORITY_ASSESSMENT_SUCCESSOR_R56.md)
+  已索引为`TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R56`。Independent exact-plan review=`0 blocker / 6 major /
+  0 minor`：non-exhaustive inventory可解锁custom；authority route无local-authority evidence/mapping且可绕过candidate-inherent
+  fail；Contract/Application层级被合并；K1-K3 dependency acceptance未闭合；source timing与task-browser closure无可复核
+  receipt。R56整体immutable rejected，hash=`54f20186537b165bc2390fb5b77b7bbc8095296d775d0c48da4cc48174604e6a`；P1
+  从未执行，不授权external source、implementation、dependency、stage/Commit、retry、F3B3或BP05。
+
+### F3B2 transfer no-record caller launcher deterministic routing authority assessment successor r57 (2026-09-07)
+
+- [F3B2 no-record caller launcher deterministic routing authority assessment successor r57](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_DETERMINISTIC_ROUTING_AUTHORITY_ASSESSMENT_SUCCESSOR_R57.md)
+  已索引为`TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R57`。Independent exact-plan review=`0 blocker / 5 major /
+  0 minor`：AuthorityDelta无逐维quote binding/equality；receipt与SourceNote未绑定；CUA timeout分支不能构造完整receipt；P2
+  无法验证writer自报调用；overall decision/rationale不total。R57整体immutable rejected，hash=
+  `f05d8bf485fd1742e55cc2009ad16017d8a107ae847be1be11289cf958880667`；P1从未执行。
+
+### F3B2 transfer no-record caller launcher independent-source-verified routing assessment successor r58 (2026-09-07)
+
+- [F3B2 no-record caller launcher independent-source-verified routing assessment successor r58](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_INDEPENDENT_SOURCE_VERIFIED_ROUTING_ASSESSMENT_SUCCESSOR_R58.md)
+  已索引为`TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R58`。Independent exact-plan review=`0 blocker / 4 major /
+  1 minor`：Field 16混用Blueprint authority与ProjectControl；truncated snapshot错误要求重算full hash；truncated note可支撑
+  route-critical prerequisite；七组quote refs被无语义依据地强制pairwise disjoint；缺少明确Deviation记录。R58整体immutable
+  rejected，hash=`fbdd90c95a4d1b0ad38cf798fab9407c52fa5086e1170a1faa9025c60848c564`；P1从未执行。
+
+### F3B2 transfer no-record caller launcher architecture-authority-separated source assessment successor r59 (2026-09-07)
+
+- [F3B2 no-record caller launcher architecture-authority-separated source assessment successor r59](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_ARCHITECTURE_AUTHORITY_SEPARATED_SOURCE_ASSESSMENT_SUCCESSOR_R59.md)
+  已索引为`TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R59`。Independent exact-plan review=`0 blocker / 5 major /
+  0 minor`：node allowed classes与单值SourceNote冲突；历史accepted plans不能证明当前Contract/Application absence；quote未逐consumer
+  绑定且unknown refs可绕过P2；architecture set遗漏canonical baseline/decisions。R59整体immutable rejected，hash=
+  `09239aeaa6271b716b2f2937533d2d3c7ee24427811b7b60ec84c10b0f37e126`；P1从未执行。
+
+### F3B2 transfer no-record caller launcher canonical-current-state-bound source assessment successor r60 (2026-09-07)
+
+- [F3B2 no-record caller launcher canonical-current-state-bound source assessment successor r60](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_CANONICAL_CURRENT_STATE_BOUND_SOURCE_ASSESSMENT_SUCCESSOR_R60.md)
+  已索引为`TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R60`。P0 independent exact-plan review=`0 blocker / 0 major / 0 minor`；P1
+  local nodes1..11与external nodes12..15已读，node16 Python URL create命中15秒timeout并触发stop，nodes17..18未启动。遗留tab已
+  精确匹配关闭且最终tab list为空；无完整notes/reduction/P2或capability/route结论。R60 frozen hash=
+  `81d8e51dde692c7933558098d10ca9664a85d72480dcead9b7d374bedc22af0c`，不得在R60内retry。
+
+### F3B2 transfer no-record caller launcher bounded-quote-capture source assessment successor r61 (2026-09-07)
+
+- [F3B2 no-record caller launcher bounded-quote-capture source assessment successor r61](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_BOUNDED_QUOTE_CAPTURE_SOURCE_ASSESSMENT_SUCCESSOR_R61.md)
+  已索引为`TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R61`。P0 independent exact-plan review=
+  `0 blocker / 1 major / 0 minor`：未被 reduction 引用的 external quote 可逃逸 P2 同 URL 复读与 provenance 验证。R61 frozen
+  hash=`a4bfb8dff8b749c9578a29847486ec6b503bf057a1a926fcd5c38711b106a6c6`，P1/P2从未执行，不得原位修补。
+
+### F3B2 transfer no-record caller launcher external-quote-liveness source assessment successor r62 (2026-09-07)
+
+- [F3B2 no-record caller launcher external-quote-liveness source assessment successor r62](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_EXTERNAL_QUOTE_LIVENESS_SOURCE_ASSESSMENT_SUCCESSOR_R62.md)
+  已索引为`TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R62`。P0 independent exact-plan review=`0/0/0`；P1 local nodes1..11已读，
+  node12 create后因未声明变量丢失tab对象绑定，为关闭exact tab执行的`getTab`形成禁止的second snapshot。tab已关闭且final in-app
+  list为空；nodes13..18未启动，无完整notes/reduction/P2。R62 frozen hash=
+  `4e37b9730f9ab00ff2b9aec0f6ce37d966e7dbab8049cdae7380b868d70f84ea`，不得在R62内retry。
+
+### F3B2 transfer no-record caller launcher persistent-tab-binding source assessment successor r63 (2026-09-07)
+
+- [F3B2 no-record caller launcher persistent-tab-binding source assessment successor r63](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_PERSISTENT_TAB_BINDING_SOURCE_ASSESSMENT_SUCCESSOR_R63.md)
+  已索引为`TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R63`。P0 independent exact-plan review=`0/0/0`；P1 local nodes1..11与
+  external nodes12..15已读并通过同一持久对象direct close。Node16 Python URL create命中30秒timeout，nodes17..18未启动；唯一允许的
+  inventory又因Mac锁定失败，故tab 11 closure与final tab list不可证明。无完整notes/reduction/P2或capability/route结论。R63 frozen
+  hash=`c9f4ff8a92a670fa0c0033cae6d832e7adb230fd5586368d2b4d9ec1752d84a9`，不得在R63内cleanup/retry；R64 cleanup successor已在
+  P0被拒绝。不授权implementation/dependency/stage/Commit/retry F3B2 target/F3B3/BP05。
+
+### F3B2 transfer no-record caller launcher browser-tab cleanup recovery successor r64 (2026-09-07)
+
+- [F3B2 no-record caller launcher browser-tab cleanup recovery successor r64](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_BROWSER_TAB_CLEANUP_RECOVERY_SUCCESSOR_R64.md)
+  已索引为`TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R64`。Independent exact-plan review=
+  `1 blocker / 2 major / 0 minor`：可复用tab ID/URL未证明task ownership且getTab-to-close有TOCTOU；timeout create无terminal
+  quiescence；blocked result/phase不闭合。R64未进入P1，未调用CUA/browser或关闭tab。Frozen hash=
+  `7ca8a313dc4042f3fcd076a0951f4631ba5d55748c002306e1b914018bcf3324`。就R63/R64 browser-cleanup链而言，当前无active cleanup successor，可能遗留tab保持unknown；
+  只允许owner人工UI处置或具备更强provider语义的distinct successor。不授权implementation/dependency/stage/Commit/retry F3B2
+  target/F3B3/BP05。
+
+### F4 Provider replaceability readiness (2026-09-07)
+
+- [F4 Provider replaceability readiness](TF00_F4_PROVIDER_REPLACEABILITY_READINESS.md) 已索引为
+  `TF00-F4-READINESS`。当前唯一断言是
+  `CurrentF4Readiness={f4-readiness, blocked, maturity_eligibility_unresolved, four-path-static-ProjectControl}; token=f4-readiness-maturity-unresolved-v1`。
+  Corrected P0与P1 exact bytes均已取得两份independent reviews=`0/0/0`；P2 record-only closeout/self-check已闭合；
+  P2 closeout时无active writer，随后由已索引的maturity-resolution ProjectControl successor接续，不得直接进入
+  technical work。
+  该readiness不解除F3/F3B3/BP05 stop，也不消费R63/R64 partial reads或browser state。
+- r24只要求两个materially different implementations满足同一minimal normalized boundary；F1又要求T-level
+  pass具有预声明资格的mature candidate，但T5当前仅冻结future repository-owned standard-library pair definition。
+  MCP SDK `2.1.1`同时支持stdio与Streamable HTTP只证明成熟protocol/SDK方向；shared core/transport wrapper仍可能
+  命中r24 veto。aiohttp `3.14.3`与AnyIO `4.15.1`虽是Production/Stable framework/primitives，但成熟性不能
+  自动提升新custom providers；三者都要求Python `>=3.10`。F1观察的Python 3.9.6已于2025-10-31 EOL，
+  `stdlib`不能表述成无供应链或安全风险。
+- 在maturity eligibility单独闭合前，不得创建`feasibility/tf00/f4/`、修改F1、引入dependency或运行
+  Python/tests/provider/service/subprocess/listener，不形成T5 disposition/result/report。F4 readiness P0/P1 exact
+  reviews与P2 record-only closeout已闭合，其blocked tuple保持frozen；后继resolution review只接受ProjectControl
+  conclusion，不构成technical/runtime authorization。
+
+### F4 Provider maturity and materiality resolution (2026-09-07)
+
+- [F4 Provider maturity and materiality resolution](TF00_F4_PROVIDER_MATURITY_MATERIALITY_RESOLUTION.md) 已索引为
+  `TF00-F4-MATURITY-MATERIALITY-RESOLUTION`。当前唯一断言是
+  `CurrentF4MaturityMaterialityResolution={f4-maturity-materiality-resolution, blocked, source_controller_prerequisite_unavailable, four-path-static-ProjectControl}; token=f4-maturity-materiality-source-controller-prerequisite-unavailable-v1`。
+- 第十八版三份原始P0 reviews=`2/2/0`,`2/2/0`,`2/5/0`，有效去重=`3/7/0`。可调用controller/writer、
+  monotonic raw receipt和generic wall-time supervision三个缺口不能在其doc-only四路径Scope内修正；timeout/derivation/
+  jq/cap/capacity/gate reducers也未闭合。本计划固定P0 blocked，P1/source access从未启动；第十八版只保留为
+  immutable rejected design evidence，不得原位resume。
+- 恢复必须先由distinct execution prerequisite chain形成accepted input，再由新的indexed resolution successor
+  重锁全部输入、纠正七个文档Major并从P0重新review；
+  旧owner source-read authorization不构成后继runtime授权。
+
+### F4 source-research execution prerequisite resolution (2026-09-08)
+
+- [F4 source-research execution prerequisite resolution](TF00_F4_SOURCE_RESEARCH_EXECUTION_PREREQUISITE.md) 已索引为
+  `TF00-F4-SOURCE-RESEARCH-EXECUTION-PREREQUISITE`。当前唯一断言是
+  `CurrentF4SourceResearchExecutionPrerequisite={f4-source-research-execution-prerequisite, blocked, delivery_plan_required, four-path-static-ProjectControl}; token=f4-source-research-execution-prerequisite-delivery-plan-required-v1`。
+- 它是当前 delivery plan 的 terminal P2R predecessor，不再是 active Repository successor。首轮两份reviews=`0/6/0`,`2/4/0`，补充audit=`2/4/0`；standard方向未把
+  unknown当success，但stale reader、delivery、selection/build、bound/reservation/cap/record与Commit finding未闭合。
+  第二版两份re-reviews=`0/2/0`,`1/1/0`，有效去重=`1/2/0`：P1 review publication自引用、BoundaryRecord
+  schema/encoding/evidence refs与attempt phase/node/index identity仍未闭合。第二版未进入P1。第三版重新发行只用于boundary
+  identity/sizing的24-node universe，分离source/ProjectControl phases，冻结reservation三唯一键与24/24/48 reducer；record
+  改为required-only closed grammar、fixed evidence allowlists与exact canonical byte domain；candidate review和terminal
+  publication改为单向引用。第三版当时只允许P0 ProjectControl authoring/static re-review。Scope仍只判断standard bounded
+  workflow是否可作为future candidate；不成立时仅路由distinct mature-solution comparison，不比较/选择/实现controller。
+- 第三版两份re-reviews=`0/2/0`,`1/1/0`，有效去重=`1/2/0`：candidate snapshot未绑定完整evidence bytes且schema不可
+  唯一重建，attempt reservation/outcome/disposition schema与reducer不闭合，第一条reread未被durable primary closure
+  门控。第三版未进入P1。第四版已冻结required-only six-path evidence snapshot、三套attempt ledger records及冲突reducer、
+  durable PrimarySourceClosure与first-reread admission。
+- 第四版两份re-reviews=`1/3/0`,`1/0/0`，有效去重=`1/3/0`：unscoped terminal ledger invariant令第一条attempt不可达，
+  no-exit reducer可误归failed，closure未绑定cleanup evidence且可被reread disposition绕过。第四版未进入P1；第五版已逐项
+  闭合four-checkpoint lifecycle、no-exit reducer、two-stage root intent/binding、两phase cleanup/closure与all-reread
+  admission。其首次frozen re-review在final verdict前因cleanup manifest preimage与partial/unknown phase-progress findings
+  主动中止，不形成可消费review结果；后续pre-freeze audit又发现primary disposition缺durable basis。对应manifest、
+  phase-advanceable predicate与phase-specific disposition basis现已闭合；corrected P0 candidate 的两份 fresh exact
+  reviews 已各自=`0/0/0`，P0 随后闭合并进入 P1 record-only assessment。
+- P1 已按固定 evidence registry 逐项归约：B01-B08 均为`positive`，唯一 result=`standard-workflow-candidate`；
+  `record_revision=f4-standard-workflow-boundary-v1`，record SHA-256=
+  `sha256:718e80d2661bcba465f75fd4b610baf8eab53d31e704bae16f967c15dabff2f1`。
+  P1 candidate snapshot SHA-256=`sha256:dd93f205e2c16d288f72fac677ac3e03a4675fa7cc9c9f542f99f2293f8b980b`；
+  `P1CandidateReviewState=passed; P1CandidateReviewCounts={slot1=0/0/0,slot2=0/0/0}; P1CandidateTerminalRoute=P2R`。
+- P2R terminal canonical-plan SHA-256=`sha256:d92e03707b8d3e184f60a7737caa9e85df1b6a4a5e71c658b4e30fe83afdc4e5`；
+  `terminal_bytes_independently_reviewed=false`。未创建/运行technical candidate，未访问network/source，未调用CUA/browser。
+  当前已停在blocked handoff；DeliveryPrecondition闭合前不构成accepted input、future resolution或source authority。
+
+### F4 source-research execution prerequisite delivery (2026-09-09)
+
+- [F4 source-research execution prerequisite delivery](TF00_F4_SOURCE_RESEARCH_EXECUTION_PREREQUISITE_DELIVERY.md) 已索引为
+  `TF00-F4-SOURCE-RESEARCH-EXECUTION-PREREQUISITE-DELIVERY`。当前唯一断言是
+  `CurrentF4SourceResearchExecutionPrerequisiteDelivery={f4-source-research-execution-prerequisite-delivery, in_progress, candidate_commit, twenty-three-path-candidate-ProjectControl}; token=f4-source-research-execution-prerequisite-delivery-candidate-commit-v1`。
+- 同一 P0 frozen candidate 的两份 exact-plan reviews 已各自=`0/0/0`；当前记录
+  `PlanReviewState=passed; PlanReviewCounts={slot1=0/0/0,slot2=0/0/0}; CandidateCommitAuthorization=granted; StagingState=not-started; CandidateCommitState=not-created`。
+  它冻结四 writable readers、19个byte-identical preservation paths和future 23-path exact stage set；本次短步骤仅同步
+  current readers并重算静态预检，尚未stage/Commit，不授权source/network/technical/runtime/T5/BP05。
 
 ### F3B2 transfer no-record publication-order dispatch successor (2026-09-01, accepted)
 

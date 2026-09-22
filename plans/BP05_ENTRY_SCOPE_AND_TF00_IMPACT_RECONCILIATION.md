@@ -2,9 +2,9 @@
 
 ## Status
 
-`in_progress / r1-reviewed-r2-terminal-assessment-selected`
+`in_progress / r2-terminal-assessment-review-pending`
 
-`CurrentBP05EntryScopeTF00ImpactReconciliation={bp05-entry-scope-tf00-impact-reconciliation, in_progress, r1-reviewed-r2-terminal-assessment-selected, this-plan-plus-two-readers}; token=bp05-entry-scope-tf00-impact-reconciliation-r1-reviewed-v1`
+`CurrentBP05EntryScopeTF00ImpactReconciliation={bp05-entry-scope-tf00-impact-reconciliation, in_progress, r2-terminal-assessment-review-pending, this-plan-plus-two-readers}; token=bp05-entry-scope-tf00-impact-reconciliation-r2-review-pending-v1`
 
 The repository owner authorized continued architecture completion work after the
 TF00 terminal closeout. This is a distinct ProjectControl route. It consumes the
@@ -63,6 +63,55 @@ No row may turn `unknown` into `fail`, `pass`, `not_applicable`, a veto, or a
 technology choice. A conclusion is eligible only when its applicability and
 support can be traced to exact accepted r24 content. Absence of an explicit
 mapping fails closed.
+
+## R2 terminal entry assessment candidate
+
+The accepted r24 package and reviewed TF00 v2 report support the following exact
+affected-conclusion map. The feasibility owner remains BP04 under the BP00
+one-way track; the named semantic owners remain responsible for their accepted
+architecture facts. BP05 may only consume those facts and the report.
+
+| ID | Accepted semantic owner boundary | BP05 conclusion affected | Current effect and exact recovery boundary |
+|---|---|---|---|
+| T1 | BP00 fact publication plus BP04 transaction/reconciliation reliability | durable publication, receipt and Outbox/Inbox Witness input | `pass`; this conclusion may consume the current report, without selecting PostgreSQL or claiming a Gate |
+| T2 | BP01 execution/recovery plus BP04 wait, fencing and migration reliability | durable wait, timer, resume, cancel, crash, watermark and migration Witness closure | `unknown`; closure remains blocked until a distinct authorized feasibility report is conclusive or the exact upstream owner issues an accepted revision |
+| T3 | BP01 client/execution lifecycle, BP03 usage ownership and BP04 reconnect/convergence reliability | disconnect, stop/cancel, partial/final delivery, late usage and resume Witness closure | `unknown`; closure remains blocked under the same new-report-or-accepted-upstream-revision boundary |
+| T4 | BP00/BP04 dispatch uncertainty and reconciliation | possibly-dispatched evidence, no-blind-retry and one-successor reconciliation Witness input | `pass`; this conclusion may consume the current report without promoting its candidate to architecture authority |
+| T5 | BP00 Kernel portability, BP02 Provider/extension semantics and BP05 structural-independence evidence | Kernel portability/structural-independence closure, plus replacement/qualification for each exact accepted target profile when present | `unknown`; both layers remain blocked until separately mapped applicability has conclusive feasibility support or an exact accepted upstream revision changes the obligation |
+| T6 | BP01 Workspace/Sandbox lifecycle, BP03 Credential/isolation predicates and BP04 Lease/fencing/recovery reliability | Sandbox scope, stale-token rejection, destroy, reconnect, cleanup and crash-recovery Witness closure | `unknown`; cleanup reconciliation alone is insufficient, so closure requires a distinct conclusive report or exact accepted upstream revision |
+| T7 | BP04 observability/operability with BP03 redaction, no-export and usage-policy inputs | vendor-neutral correlation, sampling, export isolation, backend-failure isolation and one-way usage-projection Witness closure | `unknown`; closure remains blocked even with an empty public-extension target set until a distinct conclusive report or exact accepted upstream revision |
+
+The map yields the candidate terminal decision
+`partitioned-bp05-writer-eligible`:
+
+- A future separately authorized BP05 ProjectControl/canonical route may plan and
+  draft runtime-composition completeness, consume T1/T4 for their exact Witness
+  inputs, and define conclusion-independent Witness/freeze/Evaluation structure.
+- Such a future route must carry explicit blocked cells for T2/T3/T5/T6/T7. It
+  cannot close those Witness conclusions, assert complete portability,
+  structural independence, Sandbox reliability or vendor-neutral observability,
+  accept BP05, authorize CT00, or claim Kernel freeze readiness.
+- The current BP05 plan's blanket statement that any `unknown` prevents all BP05
+  work is too broad as ProjectControl readiness wording. Its final-acceptance
+  stop remains valid for the five affected closures; changing that plan requires
+  a future separately authorized slice after R3.
+- No current Blueprint or BP05 canonical writer becomes authorized by this R2
+  decision candidate. R3 may only publish the exact partition and handoff
+  requirements in this plan's three paths, then stop.
+
+`full-bp05-writer-eligible` is rejected because five applicable conclusions lack
+conclusive feasibility support. `bp05-writer-blocked-with-exact-upstream-requirements`
+is rejected as an all-work decision because r24 says inconclusive input blocks
+only affected conclusions unless accepted applicability requires broader
+blocking; T1/T4 are current passes and runtime-composition classification does
+not require changing a feasibility disposition. CT00 and final BP05 acceptance
+remain blocked, so the partition does not weaken fail-closed behavior.
+
+R2 must receive an independent exact three-path review with
+`0 blocker / 0 major` before this terminal decision is accepted. The R1
+same-scope correction budget is already consumed; any R2 blocker or major closes
+this route as blocked and proceeds directly to an R3 blocked handoff without
+repair or a new stage.
 
 ## Non-goals
 
@@ -192,10 +241,9 @@ the complete BP05 candidate eligible.
 
 ## Next action
 
-Execute R2 as a read-only terminal entry assessment within the same three-path
-boundary. Validate every T1-T7 row against exact accepted authority and issue
-exactly one of the three ProjectControl entry decisions. No BP05 canonical or
-technical writer is authorized by R1 acceptance.
+Obtain an independent exact three-path review of the R2 affected-conclusion map
+and `partitioned-bp05-writer-eligible` candidate. No BP05 canonical or technical
+writer is authorized while that review is pending.
 
 ## Plan review
 
@@ -211,3 +259,8 @@ target-profile layers and limits R3 to a terminal three-path handoff. No input,
 disposition, external authorization, writer path or macro-stage count changed.
 Corrected independent review=`0 blocker / 0 major / 0 minor`; both initial
 findings are closed. R1 is accepted, R2 is selected, and two macro stages remain.
+
+R2 has now materialized the seven-row affected-conclusion map and selected the
+partitioned entry decision as a review candidate. The decision does not change
+TF00, authorize a writer or reduce the remaining stage count. R2 independent
+review is pending.

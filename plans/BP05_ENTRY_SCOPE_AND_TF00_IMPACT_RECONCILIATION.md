@@ -1,0 +1,194 @@
+# BP05 entry scope and TF00 impact reconciliation
+
+## Status
+
+`in_progress / plan-review-pending`
+
+`CurrentBP05EntryScopeTF00ImpactReconciliation={bp05-entry-scope-tf00-impact-reconciliation, in_progress, plan-review-pending, this-plan-plus-two-readers}; token=bp05-entry-scope-tf00-impact-reconciliation-plan-review-pending-v1`
+
+The repository owner authorized continued architecture completion work after the
+TF00 terminal closeout. This is a distinct ProjectControl route. It consumes the
+reviewed TF00 v2 report and accepted r24 without reopening any retired TF00 route
+or inheriting an execution, retry, network, installation, credential, BP05
+canonical-writer, or external-operation authorization.
+
+## Goal
+
+Reconcile the planned BP05 blanket stop with the accepted r24 rule that missing,
+stale, scope-mismatched, or inconclusive feasibility input blocks only the
+affected BP05 conclusion unless an accepted applicability mapping requires wider
+blocking. Produce one exact T1-T7 impact map and one terminal entry decision:
+
+- `full-bp05-writer-eligible`;
+- `partitioned-bp05-writer-eligible`; or
+- `bp05-writer-blocked-with-exact-upstream-requirements`.
+
+These labels are Repository ProjectControl results only. They are not Blueprint
+or Contract enums, GateResults, technology selections, or maturity decisions.
+
+## Scope
+
+1. Verify the selected accepted r24 identity, AcceptanceRecord and effective
+   `ADR-BP00-005-R2` feasibility boundary.
+2. Verify the current TF00 v2 identity, seven dispositions and terminal Stage 2
+   packet state without changing any result.
+3. Map each T1-T7 hypothesis to the exact BP05 conclusion it can support or
+   block, its accepted owner, its applicability source, and the minimum recovery
+   action if blocked.
+4. Determine whether runtime-composition completeness work is independent of the
+   blocked conclusions and can be dispatched before all empirical gaps close.
+5. Reconcile the stale readiness wording in
+   `BP05_KERNEL_WITNESS_EVALUATION_AND_FREEZE.md` through a future separately
+   authorized plan update; this slice records the required delta but does not
+   edit that plan.
+6. Publish a single terminal entry decision and a bounded next route. Findings
+   may block the route or be corrected once within this three-path scope; they do
+   not create new macro stages automatically.
+
+## Preliminary impact candidate
+
+The following is a review candidate, not an accepted BP05 conclusion:
+
+| Hypothesis | Current result | Candidate affected BP05 conclusion | Candidate effect |
+|---|---|---|---|
+| T1 transaction plus Outbox/Inbox | `pass` | durable fact publication, receipt and reconciliation Witness inputs | support available |
+| T2 durable wait/timer/resume/cancel/crash/migration | `unknown` | durable wait, recovery, watermark and migration Witness closure | affected closure blocked |
+| T3 streaming lifecycle | `unknown` | cancellation, partial/final delivery, late usage and resume Witness closure | affected closure blocked |
+| T4 unknown side effect | `pass` | possibly-dispatched evidence and reconciliation Witness inputs | support available |
+| T5 Provider replaceability | `unknown` | Extension replacement/qualification for exact accepted target profiles | applicability and target set must be resolved before breadth is claimed |
+| T6 Sandbox lifecycle | `unknown` | sandbox Lease/fencing/isolation/destroy/reconnect/crash Witness closure | affected closure blocked where the sandbox obligation is applicable |
+| T7 vendor-neutral observability | `unknown` | cross-boundary correlation, policy isolation and one-way usage projection Witness closure | affected closure blocked; r24 keeps T7 relevant even when no public extension target is selected |
+
+No row may turn `unknown` into `fail`, `pass`, `not_applicable`, a veto, or a
+technology choice. A conclusion is eligible only when its applicability and
+support can be traced to exact accepted r24 content. Absence of an explicit
+mapping fails closed.
+
+## Non-goals
+
+- Do not modify r24, create a Blueprint revision, write prospective BP05
+  canonical files, or authorize CT00, Contract, Application, Module or Gate work.
+- Do not rerun, repair or replace T2/T3/T5/T6/T7 candidates; do not access the
+  network, install software, launch a runtime, read credentials or create a
+  container, VM, listener or external side effect.
+- Do not use Repository acceptance, a Git commit, a static candidate or a
+  reference harness as hypothesis evidence or platform maturity.
+- Do not infer that `RemainingProjectMacroStages=0` means Blueprint or project
+  completion; it only closes the predecessor TF00 route.
+- Do not weaken an accepted BP04 observation, veto or fail-closed boundary to
+  make BP05 eligible.
+
+## Applicable authority and inputs
+
+- Root `AGENTS.md`, `STATUS.md`, `plans/README.md` and this plan.
+- Accepted `veronica-blueprint-kernel-v1-revision-0024`, especially
+  `ADR-BP00-005-R2`, the T1-T7 table in
+  `08_CONTROL_PLANE_RELIABILITY_AND_OPERABILITY.md`, and its accepted
+  AcceptanceRecord/trusted tuple.
+- `plans/BP05_KERNEL_WITNESS_EVALUATION_AND_FREEZE.md` as the current planned
+  BP05 scope, not as accepted Blueprint authority.
+- `feasibility/tf00/REPORT.md`, `REPORT_INPUTS.json`, `TF00_RESULT.json`,
+  `verify_report.py` and `tests/test_report.py` as the reviewed v2 terminal
+  report package.
+- `plans/TF00_STAGE3_RECLOSEOUT_AND_BP05_ELIGIBILITY.md` as the predecessor
+  closeout and `docs/ROADMAP.md` for stage order only.
+
+Git identity is temporary Repository provenance and is not a tracked semantic
+input. The execution baseline is locked only in the active task context.
+
+## Ownership boundary
+
+The only writer paths for this assessment are:
+
+1. `plans/BP05_ENTRY_SCOPE_AND_TF00_IMPACT_RECONCILIATION.md`
+2. `plans/README.md`
+3. `STATUS.md`
+
+All Blueprint packages, TF00 assets, the existing BP05 plan, roadmap, Contract,
+Application and Module paths remain read-only. A later BP05 plan correction or
+canonical candidate requires its own explicit allowlist and authorization.
+
+## Bounded route and stage count
+
+This route has exactly three macro stages and cannot expand automatically:
+
+1. **R1 — impact candidate and plan review:** freeze the exact authority set,
+   proposed T1-T7 map, decision vocabulary and validation boundary.
+2. **R2 — terminal entry assessment:** after R1 has no blocker or major finding,
+   validate each row and issue exactly one terminal entry decision.
+3. **R3 — conditional handoff:** if eligible, index one BP05 plan/candidate route;
+   if blocked, publish only the exact upstream requirements and stop. Technical
+   hypothesis-resolution work is a separate future program, not extra stages in
+   this route.
+
+The current stage is R1. Two macro stages remain after R1. R3 does not assert
+that BP05 acceptance is guaranteed; it fixes the handoff without hiding empirical
+cost inside ProjectControl.
+
+## Validation and review
+
+- Verify r24 accepted consumption using its exact revision, Blueprint Digest,
+  authority, record identity and record Digest.
+- Run the TF00 portable verifier and 23 report tests; verify exactly seven
+  hypotheses, `2 pass / 5 unknown / 0 fail`, `blocked-terminal`, no BP05
+  authorization and zero predecessor-route macro stages.
+- Check every preliminary mapping row against exact accepted r24 and BP05 planned
+  text; plans and status cannot supply missing architecture authority.
+- Check the exact three-path writer allowlist, local Markdown links, UTF-8/LF,
+  final LF, trailing whitespace and `git diff --check`.
+- An independent reviewer who did not write these paths reviews the exact
+  three-path candidate. R1 passes only at `0 blocker / 0 major`; minor findings
+  are recorded and may receive one same-scope correction.
+- Confirm no Blueprint, TF00 result, runtime, network, installation, credential,
+  container, listener, external publication or push side effect occurred.
+
+## Stop conditions
+
+- The selected accepted r24 or TF00 v2 package drifts or fails verification.
+- A mapping row lacks an exact accepted owner/applicability source, merges two
+  hypotheses, changes a disposition, treats `unknown` as evidence, or hides a
+  required closure under `post_freeze_deferred` or `implementation_private`.
+- The assessment must edit Blueprint, run a candidate, choose a framework, or
+  invent Contract/Gate semantics to reach a decision.
+- Independent review has any blocker or major after the single allowed
+  same-scope correction.
+- Any writer touches a path outside the three-path allowlist or introduces an
+  external side effect.
+
+On a stop condition, preserve the reviewable diff, set this route to `blocked`,
+publish the exact recovery requirement and do not create a successor
+automatically.
+
+## Rollback
+
+Before a commit, revert only this plan's three-path delta. After an authorized
+commit or downstream consumption, use a new indexed rollback/correction slice;
+do not rewrite shared history or modify accepted r24/TF00 evidence.
+
+## Deviation
+
+The existing BP05 plan says any TF00 `fail/unknown` prevents BP05 from starting.
+Accepted `ADR-BP00-005-R2` is narrower: inconclusive input blocks the affected
+BP05 conclusion unless accepted applicability requires broader blocking, while a
+veto blocks BP05 and CT00. The current TF00 vector has five `unknown` results and
+zero `fail`/veto results. This plan resolves that wording and scope mismatch
+before any BP05 writer is authorized; it does not assume the narrower rule makes
+the complete BP05 candidate eligible.
+
+## Remaining risk
+
+- T2, T3, T5, T6 and T7 remain empirically unresolved. A partition can permit
+  useful architecture work while still leaving final BP05 acceptance and CT00
+  blocked.
+- The accepted target PublicExtensionPort Profile set and per-profile
+  applicability may not be explicit enough for T5; that is an authority gap,
+  not permission to infer an empty set or `not_applicable`.
+- Runtime-composition completeness may expose an upstream BP00-BP04 gap and force
+  a distinct Blueprint revision rather than BP05 continuation.
+- Completing the R1-R3 ProjectControl route is not the same as accepting BP05.
+
+## Next action
+
+Freeze the exact three-path R1 candidate, run the stated local validation, and
+obtain an independent exact review. No BP05 canonical or technical writer is
+authorized by this plan candidate.

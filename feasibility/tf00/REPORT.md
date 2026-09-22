@@ -12,8 +12,8 @@ This is a non-authoritative feasibility report. It does not select infrastructur
 - Blueprint digest: `sha256:b42b15fbba5f3e8a8e61406b98ebe845b055bd46ad692d480d6093c9ac4e7607`
 - Acceptance authority: `veronica-repository-owner`
 - Acceptance record: `acc91327-c65a-45dd-a99b-c8e9f7ce74d0` / `sha256:c54b6270919c9a066090a1d55e402890234fb3a6a6c08fe2b34a6b40f9f95332`
-- Report input manifest: `sha256:d6aca814cb5d99bb9b6736543c9c57e30f8ded0c2051fe23df6047787335649d`
-- TF00 machine result: `sha256:af65a4db41dbfae15056540d67b901ac9f138d6aee31a7e4d72be365b0c705f3`
+- Report input manifest: `sha256:b78537b79c9fcf3af3948a28ff8da31c11b394aed19393cabd9a946661ab22f6`
+- TF00 machine result: `sha256:d11e6fa7304cf4a55dba29e22f9bdf79911cb74ff6e359e5a9a22c738655c6f7`
 - Exact input count: `39`
 
 `REPORT_INPUTS.json` locks every consumed file by repository-relative path, byte count, and SHA-256. The portable verifier validates the complete accepted r24 package and AcceptanceRecord without Git.

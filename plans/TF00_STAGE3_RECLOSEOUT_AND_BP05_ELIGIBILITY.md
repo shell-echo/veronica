@@ -6,7 +6,7 @@
 
 `CurrentTF00Stage3RecloseoutBP05Eligibility={tf00-stage3-recloseout-bp05-eligibility, accepted, v2-report-reviewed-blocked-terminal-closeout, this-plan-plus-three-readers-plus-five-report}; token=tf00-stage3-recloseout-bp05-eligibility-reviewed-blocked-terminal-v1`
 
-`Input=tf00-stage2-u2-t2-t3-route-disposition-reviewed-terminal-blocked-v1; OwnerAuthorization=consumed; DispositionVector=T1-pass,T2-unknown,T3-unknown,T4-pass,T5-unknown,T6-unknown,T7-unknown; Stage2State=terminal-blocked-reviewed; TargetTF00State=blocked-terminal; TargetBP05Authorization=not-granted; InitialPlanReviewState=passed-with-minor; InitialPlanReviewCounts=0/0/1; InitialPlanReviewSubjectSHA256=sha256:1897e65bd3cb753b998c775ea66157d76b6f7929973c86639dca4e850a3ba67b; InitialPlanReviewFindings=stage3-plan-missing-non-goals-section; PlanCorrectionState=completed; CorrectedPlanReviewState=passed; CorrectedPlanReviewCounts=0/0/0; CorrectedPlanReviewSubjectSHA256=sha256:c60e5b8c388740477ab28508279738367fba1a7ea6620a4d90e11c0c888ddd00; ReportWriteAuthorization=consumed; ReportInputSchema=veronica-tf00-report-inputs-v2; ReportInputCount=39; ResultSchema=veronica-tf00-result-v2; ReportCandidateState=accepted; ReportValidationState=passed; ReportValidationSummary=portable-verifier-plus-23-tests-plus-compile-plus-no-git-export-plus-39-input-integrity-plus-git-diff-check; ReportSHA256=sha256:2dcb1fd13ffe92b2d418745d8b862075350fa8953982142d51f023c7c75034b3; ReportInputsSHA256=sha256:d6aca814cb5d99bb9b6736543c9c57e30f8ded0c2051fe23df6047787335649d; TF00ResultSHA256=sha256:af65a4db41dbfae15056540d67b901ac9f138d6aee31a7e4d72be365b0c705f3; VerifierSHA256=sha256:7d21cd1b8b7830447623c4c115039f21002ba6dd95de72265dd39bd4e0155cea; ReportTestsSHA256=sha256:cbcf08eb41951c19cdb3b5a9a23a585df708980bafe2b25b880bf7c1d8fe9b6f; ReportReviewState=passed-with-minor; ReportReviewCounts=0/0/1; ReportReviewSubjectSHA256=sha256:0809569d663d735f4ab40ddae993c4c52fddab093a22bb4a57a7b4f34e70246a; ReportReviewFindings=stage3-plan-next-action-stale-after-report-write; ResultPublicationState=published-reviewed; TF00CloseoutState=blocked-terminal-reviewed; BP04RevisionRequired=false; RuntimeAuthorization=not-granted; NetworkAuthorization=not-granted; InstallAuthorization=not-granted; CredentialAuthorization=not-granted; BP04Authorization=not-granted; BP05Authorization=not-granted; CommitAuthorization=not-granted; NextAction=none-current-project-route-complete; RemainingProjectMacroStages=0; NoAutomaticStepExpansion=true`
+`Input=tf00-stage2-u2-t2-t3-route-disposition-reviewed-terminal-blocked-v1; OwnerAuthorization=consumed; DispositionVector=T1-pass,T2-unknown,T3-unknown,T4-pass,T5-unknown,T6-unknown,T7-unknown; Stage2State=terminal-blocked-reviewed; TargetTF00State=blocked-terminal; TargetBP05Authorization=not-granted; InitialPlanReviewState=passed-with-minor; InitialPlanReviewCounts=0/0/1; InitialPlanReviewSubjectSHA256=sha256:1897e65bd3cb753b998c775ea66157d76b6f7929973c86639dca4e850a3ba67b; InitialPlanReviewFindings=stage3-plan-missing-non-goals-section; PlanCorrectionState=completed; CorrectedPlanReviewState=passed; CorrectedPlanReviewCounts=0/0/0; CorrectedPlanReviewSubjectSHA256=sha256:c60e5b8c388740477ab28508279738367fba1a7ea6620a4d90e11c0c888ddd00; ReportWriteAuthorization=consumed; ReportInputSchema=veronica-tf00-report-inputs-v2; ReportInputCount=39; ResultSchema=veronica-tf00-result-v2; ReportCandidateState=accepted; ReportValidationState=passed; ReportValidationSummary=portable-verifier-plus-23-tests-plus-compile-plus-no-git-export-plus-39-input-integrity-plus-git-diff-check; PreNormalizationReportSHA256=sha256:2dcb1fd13ffe92b2d418745d8b862075350fa8953982142d51f023c7c75034b3; PreNormalizationReportInputsSHA256=sha256:d6aca814cb5d99bb9b6736543c9c57e30f8ded0c2051fe23df6047787335649d; PreNormalizationTF00ResultSHA256=sha256:af65a4db41dbfae15056540d67b901ac9f138d6aee31a7e4d72be365b0c705f3; PreNormalizationVerifierSHA256=sha256:7d21cd1b8b7830447623c4c115039f21002ba6dd95de72265dd39bd4e0155cea; PostCommitInputNormalizationCorrection=accepted-self-reviewed-mechanical-one-byte-trailing-blank-removal; NormalizedInputPath=plans/TF00_F5_ROUTE_DISPOSITION_AND_F6_SELECTION.md; NormalizedInputBytes=8939; NormalizedInputSHA256=sha256:127aee04b01bb02ef68b66ee3d697902b539288e11ea8348305d27dda9eadab1; ReportSHA256=sha256:75e704d14f8cb1f7520e385aec5d843051fd7a34c09e9d53331a2d9f3e6530a4; ReportInputsSHA256=sha256:b78537b79c9fcf3af3948a28ff8da31c11b394aed19393cabd9a946661ab22f6; TF00ResultSHA256=sha256:d11e6fa7304cf4a55dba29e22f9bdf79911cb74ff6e359e5a9a22c738655c6f7; VerifierSHA256=sha256:95545aa7ea28862097b801e75a77fa709f60a4afc5a8253a4edfc2a0f39779db; ReportTestsSHA256=sha256:cbcf08eb41951c19cdb3b5a9a23a585df708980bafe2b25b880bf7c1d8fe9b6f; ReportReviewState=passed-with-minor; ReportReviewCounts=0/0/1; ReportReviewSubjectSHA256=sha256:0809569d663d735f4ab40ddae993c4c52fddab093a22bb4a57a7b4f34e70246a; ReportReviewFindings=stage3-plan-next-action-stale-after-report-write; ResultPublicationState=published-reviewed; TF00CloseoutState=blocked-terminal-reviewed; BP04RevisionRequired=false; RuntimeAuthorization=not-granted; NetworkAuthorization=not-granted; InstallAuthorization=not-granted; CredentialAuthorization=not-granted; BP04Authorization=not-granted; BP05Authorization=not-granted; CommitAuthorization=not-granted; NextAction=none-current-project-route-complete; RemainingProjectMacroStages=0; NoAutomaticStepExpansion=true`
 
 本计划是 Stage 2 reviewed terminal disposition 的唯一后继。它不再尝试解析任何 `unknown`，只重建当前自包含 TF00 report/result，独立审查后发布 `blocked-terminal` 与 BP05 不具备启动资格的结论。内部的 plan review、五输出写入、验证、report review 和机械发布都属于同一个、最后一个宏观步骤。
 
@@ -111,10 +111,10 @@ corrected exact review=`0 blocker / 0 major / 0 minor`，subject=`sha256:c60e5b8
 
 五个 v2 输出已写入。`REPORT_INPUTS.json` 锁定 39 个输入；`TF00_RESULT.json` 保留 `2 pass / 5 unknown / 0 fail` 并发布 Stage 2 packet map、`blocked-terminal`、`bp04_revision_required=false`、`bp05_authorized=false` 与 `remaining_project_macro_stages=0`。输出 identity 为：
 
-- `REPORT.md`：12806 bytes，`sha256:2dcb1fd13ffe92b2d418745d8b862075350fa8953982142d51f023c7c75034b3`
-- `REPORT_INPUTS.json`：7936 bytes，`sha256:d6aca814cb5d99bb9b6736543c9c57e30f8ded0c2051fe23df6047787335649d`
-- `TF00_RESULT.json`：8715 bytes，`sha256:af65a4db41dbfae15056540d67b901ac9f138d6aee31a7e4d72be365b0c705f3`
-- `verify_report.py`：21737 bytes，`sha256:7d21cd1b8b7830447623c4c115039f21002ba6dd95de72265dd39bd4e0155cea`
+- `REPORT.md`：12806 bytes，`sha256:75e704d14f8cb1f7520e385aec5d843051fd7a34c09e9d53331a2d9f3e6530a4`
+- `REPORT_INPUTS.json`：7936 bytes，`sha256:b78537b79c9fcf3af3948a28ff8da31c11b394aed19393cabd9a946661ab22f6`
+- `TF00_RESULT.json`：8715 bytes，`sha256:d11e6fa7304cf4a55dba29e22f9bdf79911cb74ff6e359e5a9a22c738655c6f7`
+- `verify_report.py`：21737 bytes，`sha256:95545aa7ea28862097b801e75a77fa709f60a4afc5a8253a4edfc2a0f39779db`
 - `tests/test_report.py`：5095 bytes，`sha256:cbcf08eb41951c19cdb3b5a9a23a585df708980bafe2b25b880bf7c1d8fe9b6f`
 
 portable verifier、内存编译、23 项 tests、no-Git export、39-input integrity、四项新增 Stage 2/closeout反例、文本格式和 `git diff --check` 已通过。初次 verifier 暴露 readiness token被合法重复引用，writer 将检查收窄为唯一 canonical readiness tuple与原 detail prefix后全量复验通过；这没有改变输入或终态语义。
@@ -122,6 +122,21 @@ portable verifier、内存编译、23 项 tests、no-Git export、39-input integ
 independent exact 九路径 report review=`0 blocker / 0 major / 1 minor`，subject=`sha256:0809569d663d735f4ab40ddae993c4c52fddab093a22bb4a57a7b4f34e70246a`。唯一 finding id=`stage3-plan-next-action-stale-after-report-write`：本计划底部仍保留旧的 plan-review next action。机械 closeout 已把该段更新为最终状态；finding 不涉及任何 report input/output、schema、归约、授权或副作用。
 
 v2 report candidate现已接受并发布：TF00=`blocked-terminal`，`BP04RevisionRequired=false`，`BP05Authorization=not-granted`，`RemainingProjectMacroStages=0`。这结束当前项目路线，不提升任何技术成熟度。
+
+## Post-commit input normalization correction
+
+聚合提交前的 `git diff --cached --check` 发现两个新计划文件有 EOF 空行并执行了格式归一化；其中
+`plans/TF00_F5_ROUTE_DISPOSITION_AND_F6_SELECTION.md` 是 v2 manifest 的一项精确输入。该文件只删除
+一个尾部空行，语义、状态和授权均未变化，但原 manifest 因此正确地报告 input drift。
+
+机械修正把该输入重新锁定为 8939 bytes、
+`sha256:127aee04b01bb02ef68b66ee3d697902b539288e11ea8348305d27dda9eadab1`，并依次重绑
+`REPORT_INPUTS.json`、`TF00_RESULT.json`、`REPORT.md` 与 `verify_report.py`。23 项 report tests、
+portable/no-Git verifier、r24 accepted consumption、文本格式与 `git diff --check` 重新通过；T1-T7
+disposition、Stage 2 packet state、TF00/BP04/BP05决定和全部副作用边界未变化。
+
+原 independent report review及其五个 pre-normalization digests继续作为历史 exact candidate记录；本次一字节
+格式归一化与 digest rebinding按根规则的低风险维护进行提交者机械自检，不声称新的独立 semantic review。
 
 ## Validation
 

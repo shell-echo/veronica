@@ -250,7 +250,7 @@
   ],
   "project_closeout_state": "blocked-terminal",
   "remaining_project_macro_stages": 0,
-  "report_inputs_sha256": "sha256:d6aca814cb5d99bb9b6736543c9c57e30f8ded0c2051fe23df6047787335649d",
+  "report_inputs_sha256": "sha256:b78537b79c9fcf3af3948a28ff8da31c11b394aed19393cabd9a946661ab22f6",
   "schema": "veronica-tf00-result-v2",
   "stage2_closeout": {
     "packet_states": {

@@ -1,0 +1,868 @@
+{
+  "archive": {
+    "cli_required_regular": [
+      "temporal"
+    ],
+    "cli_symlinks": [],
+    "forbid_absolute": true,
+    "forbid_dotdot": true,
+    "forbidden_types": [
+      "block",
+      "character",
+      "fifo",
+      "socket",
+      "hardlink"
+    ],
+    "python_symlinks": {
+      "Misc/mypy/_colorize.py": "../../Lib/_colorize.py",
+      "Misc/mypy/_pyrepl": "../../Lib/_pyrepl",
+      "Misc/mypy/token.py": "../../Lib/token.py",
+      "Misc/mypy/tomllib": "../../Lib/tomllib"
+    },
+    "python_top_level": "Python-3.14.7"
+  },
+  "artifact_aggregate_bytes": 81440737,
+  "artifacts": [
+    {
+      "bytes": 24053924,
+      "name": "Python-3.14.7.tar.xz",
+      "redirects": 0,
+      "role": "python-source",
+      "sha256": "sha256:3b48dac8fb59f62eaa67ac83c1eb12bda1b7a08406dd286e252c11a66be27f81",
+      "url": "https://www.python.org/ftp/python/3.14.7/Python-3.14.7.tar.xz"
+    },
+    {
+      "bytes": 836,
+      "name": "checksums.txt",
+      "redirects": 1,
+      "role": "temporal-cli-checksums",
+      "sha256": "sha256:cc22cb0df0a9bab358500dce212616e8622b0649df68317d9858867d7dc69bd2",
+      "url": "https://github.com/temporalio/cli/releases/download/v1.9.1/checksums.txt"
+    },
+    {
+      "bytes": 43195714,
+      "name": "temporal_cli_1.9.1_darwin_arm64.tar.gz",
+      "redirects": 1,
+      "role": "temporal-cli",
+      "sha256": "sha256:41e0425378fcb4fb5766340b97435e20fe47bbff2d7bf644ec2d51f7662b7c56",
+      "url": "https://github.com/temporalio/cli/releases/download/v1.9.1/temporal_cli_1.9.1_darwin_arm64.tar.gz"
+    },
+    {
+      "bytes": 13572589,
+      "name": "temporalio-1.33.0-cp310-abi3-macosx_11_0_arm64.whl",
+      "redirects": 0,
+      "role": "temporal-sdk",
+      "sha256": "sha256:a46970c35acf77dfe142ee2aa3504462a3ff7aa12abdada57e7e8e2488930cbc",
+      "url": "https://files.pythonhosted.org/packages/dd/89/91e8ed945b6e35f948e4cb01335bd8db0aa973f94d5ed86ead3c0f1fa6c2/temporalio-1.33.0-cp310-abi3-macosx_11_0_arm64.whl"
+    },
+    {
+      "bytes": 29645,
+      "name": "nexus_rpc-1.4.0-py3-none-any.whl",
+      "redirects": 0,
+      "role": "sdk-dependency",
+      "sha256": "sha256:14c953d3519113f8ccec533a9efdb6b10c28afef75d11cdd6d422640c40b3a49",
+      "url": "https://files.pythonhosted.org/packages/11/52/6327a5f4fda01207205038a106a99848a41c83e933cd23ea2cab3d2ebc6c/nexus_rpc-1.4.0-py3-none-any.whl"
+    },
+    {
+      "bytes": 456039,
+      "name": "protobuf-7.36.2-cp310-abi3-macosx_10_9_universal2.whl",
+      "redirects": 0,
+      "role": "sdk-dependency",
+      "sha256": "sha256:cbc70b17ee27e28894c7fee8bb04be1abead49e936bc70eb60052531eee2079e",
+      "url": "https://files.pythonhosted.org/packages/32/72/98342feb672507c8f3a69e34b4fa8961f608edba5c1a48a6f47156d92cb5/protobuf-7.36.2-cp310-abi3-macosx_10_9_universal2.whl"
+    },
+    {
+      "bytes": 86419,
+      "name": "types_protobuf-7.35.1.20260906-py3-none-any.whl",
+      "redirects": 0,
+      "role": "sdk-dependency",
+      "sha256": "sha256:5155e48569e0dabff303fdf578db96cd31ea9a4a63b18018a4ceac6b0ae17462",
+      "url": "https://files.pythonhosted.org/packages/44/4e/f63e826c68f77ef875506d72f225918800346545ee99847bc28f3394f18d/types_protobuf-7.35.1.20260906-py3-none-any.whl"
+    },
+    {
+      "bytes": 45571,
+      "name": "typing_extensions-4.16.0-py3-none-any.whl",
+      "redirects": 0,
+      "role": "sdk-dependency",
+      "sha256": "sha256:481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8",
+      "url": "https://files.pythonhosted.org/packages/49/d3/b8441a820a491ddfc024b0b0cf0393375b75ea13866d9c66727e54c2fc80/typing_extensions-4.16.0-py3-none-any.whl"
+    }
+  ],
+  "authority": {
+    "accepted_authority": "structural-process-envelope-plus-hard-core-and-descriptor-limits-plus-observational-memory",
+    "acquisition_plan_path": "plans/TF00_T2_T3_TOOLCHAIN_ARTIFACT_ACQUISITION.md",
+    "acquisition_projection_bytes": 22992,
+    "acquisition_projection_end": "## Initial review and correction\n",
+    "acquisition_projection_sha256": "sha256:8fafec20e409d73c172a7b2014b14a6b006d44ccc3f9de75dd3a6dda459b2d4e",
+    "acquisition_projection_start": "## Scope\n",
+    "authority_correction_acceptance_subject_sha256": "sha256:ea16e981a614250444429e9cdfb33f596908d1461e69042fce25941215576aa9",
+    "authority_correction_closeout_subject_sha256": "sha256:cbdcddfcd71a9ba87d12a2cae32fac85a829600cad975a640b6c244f74d708e6",
+    "authority_correction_plan_path": "plans/TF00_T2_T3_PROCESS_BUDGET_BUILD_TOPOLOGY_AUTHORITY_CORRECTION.md",
+    "authority_correction_review_subject_sha256": "sha256:6b72da02cef2ff4d1329adb8942c7764aa5d4f3d4ced7b24f203274d9382475e",
+    "authority_correction_state": "accepted",
+    "correction_plan_path": "plans/TF00_T2_T3_TOOLCHAIN_ARTIFACT_ACQUISITION_CORRECTION.md",
+    "correction_plan_review_subject_sha256": "sha256:fdc4693e86b7bca262458b5fbbd24a50dd8a2f0903c6e1d1696b8cdaa876f2f5",
+    "correction_plan_reviewed_sha256": "sha256:58ba6a66b41e47305defd9362a5cfa0bfc0ca80038d4dfc121ee676cb191155d",
+    "predecessor_state": "rejected-preserved",
+    "predecessor_subject_sha256": "sha256:8a7fdf35ce7fac1e301c65506b271046370c0ccc2c8c500c81e6dcc78380f83a",
+    "r2_plan_path": "plans/TF00_T2_T3_TOOLCHAIN_ARTIFACT_ACQUISITION_CORRECTION_R2.md",
+    "r2_review_subject_sha256": "sha256:fa3226bdf5e05364e69b04939bf39b6cbe6bb302476de2a4d44a15359c329f69",
+    "runtime_locks_path": "feasibility/tf00/t2_t3_runtime_v2/LOCKS.json",
+    "runtime_locks_sha256": "sha256:dbc54ed785fe44b94fadfa4741e4c885036d9e32cda24b16bf6fe611a32765dd",
+    "static_manifest_path": "feasibility/tf00/t2_t3_durable_runtime_v1/CANDIDATE_MANIFEST.json",
+    "static_manifest_sha256": "sha256:cea45a71e3ed83cd4638d25dd772831f729eb53d5c85aeefe481d1b521587586"
+  },
+  "authorization": {
+    "artifact_acquisition": "not-granted",
+    "bp05": "not-granted",
+    "commit": "not-granted",
+    "correction_candidate_write": "consumed",
+    "credential": "not-granted",
+    "fixture_execution": "not-granted",
+    "install": "not-granted",
+    "result_publication": "not-granted",
+    "runtime": "not-granted",
+    "runtime_network": "not-granted"
+  },
+  "build_environment": {
+    "AR": "/usr/bin/ar",
+    "CC": "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang",
+    "CONFIG_SITE": "/dev/null",
+    "CPPFLAGS": "-I/opt/homebrew/Cellar/openssl@3/3.6.1/include -I/opt/homebrew/Cellar/readline/8.3.3/include",
+    "CXX": "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang++",
+    "LANG": "C",
+    "LC_ALL": "C",
+    "LDFLAGS": "-L/opt/homebrew/Cellar/openssl@3/3.6.1/lib -L/opt/homebrew/Cellar/readline/8.3.3/lib",
+    "MACOSX_DEPLOYMENT_TARGET": "11.0",
+    "PATH": "/usr/bin:/bin:/usr/sbin:/sbin:/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin",
+    "PIP_CONFIG_FILE": "/dev/null",
+    "PIP_DISABLE_PIP_VERSION_CHECK": "1",
+    "PIP_NO_INDEX": "1",
+    "PKG_CONFIG": "/usr/bin/false",
+    "PKG_CONFIG_LIBDIR": "",
+    "PKG_CONFIG_PATH": "",
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "PYTHONNOUSERSITE": "1",
+    "PYTHONPATH": "",
+    "RANLIB": "/usr/bin/ranlib",
+    "SDKROOT": "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk",
+    "STRIP": "/usr/bin/strip"
+  },
+  "candidate_id": "tf00-t2-t3-toolchain-acquisition-v3",
+  "excluded_dependency": {
+    "marker": "python_full_version < \"3.11\"",
+    "name": "python-dateutil"
+  },
+  "failure": {
+    "ambiguous_ownership": "preserve-root-for-inspection",
+    "metadata_disposition": "owned-root-preserved-partial-metadata-no-retry",
+    "metadata_record": {
+      "cleanup_complete": false,
+      "metadata_complete": false,
+      "root_preserved_for_inspection": true
+    },
+    "other_owned_failure": "remove-only-after-verified-process-absence-and-owner-marker",
+    "retry": "forbidden-without-successor-plan"
+  },
+  "final_verifier": {
+    "dynamic_sources": [
+      "ACQUISITION_RECORD.json",
+      "independent-recomputation"
+    ],
+    "independent_checks": [
+      "owner-marker",
+      "tree-digest",
+      "distribution-metadata",
+      "requirements",
+      "licenses",
+      "bundled-pip-vendor-licenses",
+      "imports",
+      "versions",
+      "cli-version",
+      "macho",
+      "metadata-ledger",
+      "github-provenance",
+      "pypi-projections",
+      "advisories",
+      "network-ledger",
+      "partials",
+      "temporary-paths",
+      "databases",
+      "listeners",
+      "registered-pgids"
+    ],
+    "record_is_claim": true,
+    "static_sources": [
+      "LOCKS.json"
+    ],
+    "walk_fields": [
+      "path",
+      "type",
+      "mode",
+      "bytes",
+      "sha256"
+    ]
+  },
+  "host": {
+    "ar": "/usr/bin/ar",
+    "architecture": "arm64",
+    "build": "25G83",
+    "cc": "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang",
+    "cxx": "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang++",
+    "host_python": "3.9.6",
+    "make": "/usr/bin/make",
+    "make_version": "GNU Make 3.81",
+    "openssl_keg": "/opt/homebrew/Cellar/openssl@3/3.6.1",
+    "openssl_opt": "/opt/homebrew/opt/openssl@3",
+    "otool": "/usr/bin/otool",
+    "product": "macOS",
+    "ranlib": "/usr/bin/ranlib",
+    "readline_keg": "/opt/homebrew/Cellar/readline/8.3.3",
+    "readline_opt": "/opt/homebrew/opt/readline",
+    "sdk_settings_json": "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/SDKSettings.json",
+    "sdk_settings_sha256": "sha256:7b93ad7e534cc4b31c6a4e39d19b5e0288acf2168c2649479a796d1cb51939fb",
+    "sdk_version": "27.0",
+    "sdkroot": "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk",
+    "strip": "/usr/bin/strip",
+    "system_version_plist": "/System/Library/CoreServices/SystemVersion.plist",
+    "system_version_plist_sha256": "sha256:6151cb883e5b48d43a33d4d41956405a1cd502e0c8622319388d943e2cb804a1",
+    "tar": "/usr/bin/tar",
+    "tar_version_prefix": "bsdtar 3.5.3",
+    "tool_sha256": {
+      "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang": "sha256:1590ac950a3d627817d09ade5cb60b2115f17a72182a3141e010b4bcc482a0c9",
+      "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang++": "sha256:1590ac950a3d627817d09ade5cb60b2115f17a72182a3141e010b4bcc482a0c9",
+      "/usr/bin/ar": "sha256:b8763cf250e607a778bb4603cecb5b90338814d0a3dfcba0d57b1de242f610e9",
+      "/usr/bin/bsdtar": "sha256:f96200d5be4a3f99cdbc88892a2e26f14d501d354c72b224472462cc67fa271d",
+      "/usr/bin/make": "sha256:b8763cf250e607a778bb4603cecb5b90338814d0a3dfcba0d57b1de242f610e9",
+      "/usr/bin/otool": "sha256:b8763cf250e607a778bb4603cecb5b90338814d0a3dfcba0d57b1de242f610e9",
+      "/usr/bin/ranlib": "sha256:b8763cf250e607a778bb4603cecb5b90338814d0a3dfcba0d57b1de242f610e9",
+      "/usr/bin/strip": "sha256:b8763cf250e607a778bb4603cecb5b90338814d0a3dfcba0d57b1de242f610e9",
+      "/usr/bin/xcrun": "sha256:178e19cfe796ce33815195c42d34562c20ec4d5131534fb7e6a55b91f14371d5"
+    },
+    "version": "26.6.2",
+    "xcode_clang_version": "Apple clang version 21.0.0"
+  },
+  "macho": {
+    "allowed_prefixes": [
+      "/usr/lib/",
+      "/System/Library/",
+      "/tmp/veronica-tf00-t2-t3-acquisition-v3/",
+      "/opt/homebrew/Cellar/openssl@3/3.6.1/",
+      "/opt/homebrew/Cellar/readline/8.3.3/",
+      "/opt/homebrew/opt/openssl@3/",
+      "/opt/homebrew/opt/readline/"
+    ],
+    "commands": [
+      "/usr/bin/otool -L",
+      "/usr/bin/otool -D",
+      "/usr/bin/otool -l"
+    ],
+    "magic_hex": [
+      "feedface",
+      "cefaedfe",
+      "feedfacf",
+      "cffaedfe",
+      "cafebabe",
+      "bebafeca",
+      "cafebabf",
+      "bfbafeca"
+    ],
+    "opt_realpaths": {
+      "/opt/homebrew/opt/openssl@3": "/opt/homebrew/Cellar/openssl@3/3.6.1",
+      "/opt/homebrew/opt/readline": "/opt/homebrew/Cellar/readline/8.3.3"
+    },
+    "scan": "all-regular-files-under-root"
+  },
+  "memory_budget": {
+    "aggregate_rss_is_hard_cap": false,
+    "aggregate_rss_observation_threshold_bytes": 4294967296,
+    "missing_sample_action": "abort",
+    "receipt_postpublication_tail": "operational-observation-not-acceptance-evidence",
+    "rlimit_as_semantics": "advisory-rss-alias-not-hard-cap",
+    "rlimit_as_used_for_acceptance": false,
+    "sample_period_milliseconds": 250
+  },
+  "metadata_requests": [
+    {
+      "id": "python-release",
+      "method": "GET",
+      "url": "https://www.python.org/downloads/release/python-3147/"
+    },
+    {
+      "id": "python-license",
+      "method": "GET",
+      "sha256": "sha256:b0e25a78cffb43f4d92de8b61ccfa1f1f98ecbc22330b54b5251e7b6ba010231",
+      "url": "https://raw.githubusercontent.com/python/cpython/v3.14.7/LICENSE"
+    },
+    {
+      "id": "cli-release",
+      "method": "GET",
+      "url": "https://api.github.com/repos/temporalio/cli/releases/tags/v1.9.1"
+    },
+    {
+      "id": "cli-tag-ref",
+      "method": "GET",
+      "url": "https://api.github.com/repos/temporalio/cli/git/ref/tags/v1.9.1"
+    },
+    {
+      "id": "cli-commit",
+      "method": "GET",
+      "url": "https://api.github.com/repos/temporalio/cli/commits/1de87a9f26991bf4f5c0a5ff96f2cea8d7a3cbde"
+    },
+    {
+      "id": "cli-license",
+      "method": "GET",
+      "sha256": "sha256:692992f9a78f825b332d03f9b98aeb6cd5823ae884572af02e79f17327aa0612",
+      "url": "https://raw.githubusercontent.com/temporalio/cli/v1.9.1/LICENSE"
+    },
+    {
+      "id": "pypi-temporalio",
+      "method": "GET",
+      "url": "https://pypi.org/pypi/temporalio/1.33.0/json"
+    },
+    {
+      "id": "pypi-nexus-rpc",
+      "method": "GET",
+      "url": "https://pypi.org/pypi/nexus-rpc/1.4.0/json"
+    },
+    {
+      "id": "pypi-protobuf",
+      "method": "GET",
+      "url": "https://pypi.org/pypi/protobuf/7.36.2/json"
+    },
+    {
+      "id": "pypi-types-protobuf",
+      "method": "GET",
+      "url": "https://pypi.org/pypi/types-protobuf/7.35.1.20260906/json"
+    },
+    {
+      "id": "pypi-typing-extensions",
+      "method": "GET",
+      "url": "https://pypi.org/pypi/typing-extensions/4.16.0/json"
+    },
+    {
+      "id": "pypi-pip",
+      "method": "GET",
+      "url": "https://pypi.org/pypi/pip/26.2.1/json"
+    },
+    {
+      "expect": [],
+      "id": "github-advisories-temporal",
+      "method": "GET",
+      "url": "https://api.github.com/repos/temporalio/temporal/security-advisories"
+    },
+    {
+      "expect": [],
+      "id": "github-advisories-cli",
+      "method": "GET",
+      "url": "https://api.github.com/repos/temporalio/cli/security-advisories"
+    },
+    {
+      "expect": [],
+      "id": "github-advisories-sdk-python",
+      "method": "GET",
+      "url": "https://api.github.com/repos/temporalio/sdk-python/security-advisories"
+    },
+    {
+      "expect_vulns": [],
+      "id": "osv-temporalio",
+      "json": {
+        "package": {
+          "ecosystem": "PyPI",
+          "name": "temporalio"
+        },
+        "version": "1.33.0"
+      },
+      "method": "POST",
+      "url": "https://api.osv.dev/v1/query"
+    },
+    {
+      "expect_vulns": [],
+      "id": "osv-nexus-rpc",
+      "json": {
+        "package": {
+          "ecosystem": "PyPI",
+          "name": "nexus-rpc"
+        },
+        "version": "1.4.0"
+      },
+      "method": "POST",
+      "url": "https://api.osv.dev/v1/query"
+    },
+    {
+      "expect_vulns": [],
+      "id": "osv-protobuf",
+      "json": {
+        "package": {
+          "ecosystem": "PyPI",
+          "name": "protobuf"
+        },
+        "version": "7.36.2"
+      },
+      "method": "POST",
+      "url": "https://api.osv.dev/v1/query"
+    },
+    {
+      "expect_vulns": [],
+      "id": "osv-types-protobuf",
+      "json": {
+        "package": {
+          "ecosystem": "PyPI",
+          "name": "types-protobuf"
+        },
+        "version": "7.35.1.20260906"
+      },
+      "method": "POST",
+      "url": "https://api.osv.dev/v1/query"
+    },
+    {
+      "expect_vulns": [],
+      "id": "osv-typing-extensions",
+      "json": {
+        "package": {
+          "ecosystem": "PyPI",
+          "name": "typing-extensions"
+        },
+        "version": "4.16.0"
+      },
+      "method": "POST",
+      "url": "https://api.osv.dev/v1/query"
+    },
+    {
+      "expect_vulns": [],
+      "id": "osv-pip",
+      "json": {
+        "package": {
+          "ecosystem": "PyPI",
+          "name": "pip"
+        },
+        "version": "26.2.1"
+      },
+      "method": "POST",
+      "url": "https://api.osv.dev/v1/query"
+    }
+  ],
+  "network": {
+    "artifact_initial_hosts": [
+      "www.python.org",
+      "github.com",
+      "files.pythonhosted.org"
+    ],
+    "connect_timeout_seconds": 15,
+    "default_port_only": true,
+    "github_redirect_host": "release-assets.githubusercontent.com",
+    "https_only": true,
+    "metadata_hosts": [
+      "www.python.org",
+      "pypi.org",
+      "api.github.com",
+      "api.osv.dev",
+      "raw.githubusercontent.com",
+      "packaging.python.org"
+    ],
+    "metadata_per_response_bytes": 1048576,
+    "metadata_total_bytes": 10485760,
+    "no_progress_timeout_seconds": 30,
+    "reject_ip_literal": true,
+    "reject_scheme_downgrade": true,
+    "reject_userinfo": true,
+    "transfer_deadline_seconds": 600
+  },
+  "packages": [
+    {
+      "license": "MIT",
+      "name": "temporalio",
+      "requires": [
+        "nexus-rpc==1.4.0",
+        "protobuf>=3.20,<8",
+        "types-protobuf>=3.20,<8",
+        "typing-extensions>=4.2,<5"
+      ],
+      "version": "1.33.0"
+    },
+    {
+      "license": "MIT",
+      "name": "nexus-rpc",
+      "requires": [
+        "typing-extensions>=4.12.2"
+      ],
+      "version": "1.4.0"
+    },
+    {
+      "accepted_metadata_license": "3-Clause BSD License",
+      "license": "BSD-3-Clause",
+      "name": "protobuf",
+      "requires": [],
+      "version": "7.36.2"
+    },
+    {
+      "license": "Apache-2.0",
+      "name": "types-protobuf",
+      "requires": [],
+      "version": "7.35.1.20260906"
+    },
+    {
+      "license": "PSF-2.0",
+      "name": "typing-extensions",
+      "requires": [],
+      "version": "4.16.0"
+    }
+  ],
+  "paths": {
+    "closeout": "feasibility/tf00/t2_t3_toolchain_acquisition_v3/ACQUISITION_CLOSEOUT.json",
+    "metadata_body_pattern": "raw-metadata/<ordinal>-<request-id>.body",
+    "metadata_ledger": "raw-metadata/ledger.jsonl",
+    "owner_marker": ".owner.json",
+    "owner_schema": "veronica-tf00-t2-t3-acquisition-owner-v2",
+    "partial_suffix": ".partial",
+    "receipt": "feasibility/tf00/t2_t3_toolchain_acquisition_v3/ACQUISITION_RECEIPT.json",
+    "record": "feasibility/tf00/t2_t3_toolchain_acquisition_v3/ACQUISITION_RECORD.json",
+    "record_temp_pattern": ".ACQUISITION_RECORD.json.tmp.<pid>",
+    "root": "/tmp/veronica-tf00-t2-t3-acquisition-v3",
+    "subpaths": [
+      "artifacts",
+      "source",
+      "build",
+      "python-3.14.7",
+      "temporal-cli-1.9.1",
+      "sdk-site",
+      "home",
+      "tmp",
+      "logs",
+      "raw-metadata"
+    ]
+  },
+  "phase_roles": {
+    "acquisition-through-producer-claim": {
+      "controls": [
+        "terminal-receipt-supervisor",
+        "inner-launcher",
+        "acquisition-worker",
+        "worker-supervisor",
+        "dual-resource-monitor"
+      ],
+      "registered_external_groups": [
+        1,
+        1
+      ],
+      "released_external_groups": [
+        1,
+        1
+      ]
+    },
+    "authorization-bootstrap": {
+      "controls": [
+        "terminal-receipt-supervisor"
+      ],
+      "registered_external_groups": [
+        0,
+        0
+      ],
+      "released_external_groups": [
+        0,
+        0
+      ]
+    },
+    "closeout-publication-readback": {
+      "controls": [
+        "terminal-receipt-supervisor",
+        "inner-launcher",
+        "verification-monitor"
+      ],
+      "registered_external_groups": [
+        1,
+        1
+      ],
+      "released_external_groups": [
+        1,
+        1
+      ]
+    },
+    "launcher-verification": {
+      "controls": [
+        "terminal-receipt-supervisor",
+        "inner-launcher",
+        "verification-monitor"
+      ],
+      "registered_external_groups": [
+        1,
+        1
+      ],
+      "released_external_groups": [
+        1,
+        1
+      ]
+    },
+    "receipt-preparation": {
+      "controls": [
+        "terminal-receipt-supervisor"
+      ],
+      "registered_external_groups": [
+        2,
+        2
+      ],
+      "released_external_groups": [
+        0,
+        1
+      ]
+    },
+    "terminal-cleanup": {
+      "controls": [
+        "terminal-receipt-supervisor"
+      ],
+      "registered_external_groups": [
+        0,
+        2
+      ],
+      "released_external_groups": [
+        0,
+        1
+      ]
+    }
+  },
+  "process_budget": {
+    "build_jobs": 2,
+    "model": "structural-envelope-v1",
+    "registered_control_concurrent_max": 5,
+    "registered_control_role_kinds": [
+      "terminal-receipt-supervisor",
+      "inner-launcher",
+      "acquisition-worker",
+      "worker-supervisor",
+      "dual-resource-monitor",
+      "verification-monitor"
+    ],
+    "registered_external_groups_max": 2,
+    "released_external_groups_max": 1,
+    "rlimit_nproc_used": false,
+    "root_controller_identities": 1,
+    "transitive_descendant_hard_cap": null,
+    "transitive_descendant_hard_cap_reason": "not-enforceable-per-action-on-locked-macos-host",
+    "unregistered_owned_group_allowed": false
+  },
+  "process_contract": {
+    "absence": {
+      "killpg_errno": "ESRCH",
+      "stable_enumeration_passes": 2,
+      "waitpid_count": 1
+    },
+    "acquire_public_modes": [
+      "--describe",
+      "--gate",
+      "--offline-self-test"
+    ],
+    "forbidden_observers": [
+      "/bin/ps"
+    ],
+    "forbidden_wait_apis": [
+      "signal.sigwaitinfo",
+      "signal.sigtimedwait"
+    ],
+    "gate_release_requires": [
+      "identity-authenticated",
+      "immediate-parent-registered",
+      "launcher-ack",
+      "controller-ack",
+      "terminal-supervisor-ack"
+    ],
+    "identity": [
+      "pid",
+      "ppid",
+      "pgid",
+      "sid",
+      "birth_tvsec",
+      "birth_tvusec",
+      "nonce"
+    ],
+    "observer": [
+      "ctypes-libproc-proc_listallpids",
+      "ctypes-libproc-proc_pidinfo",
+      "os.getsid",
+      "killpg-zero"
+    ],
+    "outside_fault_model": [
+      "simultaneous-uncatchable-controller-and-terminal-supervisor-failure",
+      "simultaneous-uncatchable-launcher-and-worker-supervisor-failure",
+      "kernel-failure",
+      "power-loss"
+    ],
+    "private_role_dispatch": "in-memory-fork-return-only",
+    "public_execution_entrypoint": "verify_acquisition.py --execute-once",
+    "publication_states": [
+      "precommit",
+      "publication-committing",
+      "publication-committed"
+    ],
+    "receipt_cleanup_order": [
+      "unreleased-groups",
+      "released-active-group",
+      "receipt-supervisor",
+      "launcher-zombie",
+      "controller"
+    ],
+    "recoverable_failures": [
+      "outer-controller",
+      "terminal-receipt-supervisor",
+      "inner-launcher",
+      "acquisition-worker",
+      "worker-supervisor",
+      "dual-resource-monitor",
+      "verification-monitor",
+      "registered-external-group"
+    ],
+    "registry_mirrors": [
+      "immediate-parent",
+      "inner-launcher",
+      "outer-controller",
+      "terminal-receipt-supervisor"
+    ],
+    "sigchld": {
+      "flags": 0,
+      "forbid_flags": [
+        "SA_NOCLDWAIT"
+      ],
+      "handler": "SIG_DFL"
+    },
+    "signals": [
+      "SIGHUP",
+      "SIGINT",
+      "SIGTERM"
+    ],
+    "spawn": {
+      "acquisition-worker": "fork-then-setsid",
+      "inner-launcher": "fork-then-setsid",
+      "target": "supervisor-fork-then-setsid-scm-rights-gated",
+      "terminal-supervisor": "fork-then-setsid-before-action-clock"
+    },
+    "terminal_exit": "os._exit"
+  },
+  "project_control": {
+    "candidate_review_pending_token": "tf00-t2-t3-process-budget-build-topology-v3-candidate-review-pending-v1",
+    "execution_gate_fields": {
+      "ArtifactAcquisitionAuthorization": "granted",
+      "AuthorityDecisionState": "accepted",
+      "CandidateReviewCounts": "0/0/0",
+      "CandidateReviewState": "passed",
+      "CorrectionCandidateState": "accepted-preexecution-only",
+      "InstallAuthorization": "granted",
+      "ResultPublicationAuthorization": "granted"
+    },
+    "readers": [
+      "plans/TF00_T2_T3_PROCESS_BUDGET_BUILD_TOPOLOGY_AUTHORITY_CORRECTION.md",
+      "plans/TF00_T2_T3_TOOLCHAIN_ARTIFACT_ACQUISITION_CORRECTION_R2.md",
+      "plans/TF00_T2_T3_TOOLCHAIN_ARTIFACT_ACQUISITION_CORRECTION.md",
+      "plans/TF00_T2_T3_TOOLCHAIN_ARTIFACT_ACQUISITION.md",
+      "plans/TF00_T2_T3_RUNTIME_CANDIDATE_CORRECTION.md",
+      "plans/TF00_T2_T3_TOOLCHAIN_ARTIFACT_FIXTURE_BOUNDED_RUNTIME_SUCCESSOR.md",
+      "plans/TF00_T2_T3_COMBINED_DURABLE_RUNTIME_ROUTE.md",
+      "plans/README.md",
+      "plans/TF00_BOUNDED_TECHNOLOGY_FEASIBILITY.md",
+      "STATUS.md"
+    ]
+  },
+  "python": {
+    "bundled_pip": {
+      "bytes": 1816632,
+      "license": "MIT",
+      "license_file_count": 22,
+      "name": "pip-26.2.1-py3-none-any.whl",
+      "relative_path": "Lib/ensurepip/_bundled/pip-26.2.1-py3-none-any.whl",
+      "requires_dist": [],
+      "requires_python": ">=3.10",
+      "sha256": "sha256:71138adf1f4ca900cdb7d289c21b7494329f2332b6d85f0e1c42108c0384ed3e",
+      "vendor_manifest": "pip/_vendor/vendor.txt",
+      "version": "26.2.1"
+    },
+    "commit": "823f0323ee6ec1402088b73bce1a38473cac36dc",
+    "configure_argv": [
+      "./configure",
+      "--prefix=$ROOT/python-3.14.7",
+      "--with-openssl=/opt/homebrew/Cellar/openssl@3/3.6.1",
+      "--with-openssl-rpath=auto",
+      "--with-ensurepip=install",
+      "--with-readline=readline",
+      "--disable-test-modules"
+    ],
+    "deployment_target": "11.0",
+    "install_argv": [
+      "/usr/bin/make",
+      "install"
+    ],
+    "license": "PSF-2.0",
+    "license_sha256": "sha256:b0e25a78cffb43f4d92de8b61ccfa1f1f98ecbc22330b54b5251e7b6ba010231",
+    "license_url": "https://raw.githubusercontent.com/python/cpython/v3.14.7/LICENSE",
+    "make_argv": [
+      "/usr/bin/make",
+      "-j2"
+    ],
+    "openssl_version": "OpenSSL 3.6.1 27 Jan 2026",
+    "prefix": "python-3.14.7",
+    "required_imports": [
+      "_ssl",
+      "_hashlib",
+      "readline",
+      "_sqlite3",
+      "zlib"
+    ],
+    "tag": "v3.14.7",
+    "tree": "d046931f9fab3cb94b7179809be4961977819a8b",
+    "version": "3.14.7"
+  },
+  "resource_limits": {
+    "rlimit_core_hard": 0,
+    "rlimit_nofile_hard": 256
+  },
+  "resources": {
+    "aggregate_log_bytes": 67108864,
+    "aggregate_rss_observation_threshold_bytes": 4294967296,
+    "build_install_seconds": 2700,
+    "build_jobs": 2,
+    "cleanup_seconds": 300,
+    "closeout_bytes": 33554432,
+    "closeout_structure_bytes": 25165824,
+    "launcher_cutoff_seconds": 4440,
+    "launcher_terminal_frame_bytes": 4194304,
+    "preflight_metadata_seconds": 600,
+    "raw_resource_prefix_bytes": 8388608,
+    "receipt_bytes": 8388608,
+    "receipt_structure_bytes": 4194304,
+    "root_bytes": 4294967296,
+    "root_sample_period_milliseconds": 1000,
+    "rss_sample_period_milliseconds": 250,
+    "stream_log_bytes": 16777216,
+    "term_grace_seconds": 5,
+    "terminal_controller_absence_seconds": 4498,
+    "terminal_controller_kill_seconds": 4494,
+    "terminal_controller_term_seconds": 4492,
+    "terminal_kill_active_seconds": 4485,
+    "terminal_noncontroller_absence_seconds": 4490,
+    "terminal_stop_new_work_seconds": 4480,
+    "terminal_supervisor_exit_seconds": 4500,
+    "total_deadline_seconds": 4500,
+    "transfer_seconds": 600,
+    "verification_cutoff_seconds": 4200,
+    "verification_seconds": 300,
+    "work_cutoff_seconds": 3900
+  },
+  "runtime_outputs": [],
+  "schema": "veronica-tf00-t2-t3-toolchain-acquisition-lock-v3",
+  "state": "preexecution-review-pending",
+  "temporal_cli": {
+    "commit_api_url": "https://api.github.com/repos/temporalio/cli/commits/1de87a9f26991bf4f5c0a5ff96f2cea8d7a3cbde",
+    "embedded_server_version": "1.32.0",
+    "license": "MIT",
+    "license_sha256": "sha256:692992f9a78f825b332d03f9b98aeb6cd5823ae884572af02e79f17327aa0612",
+    "license_url": "https://raw.githubusercontent.com/temporalio/cli/v1.9.1/LICENSE",
+    "release_api_url": "https://api.github.com/repos/temporalio/cli/releases/tags/v1.9.1",
+    "release_asset_names": [
+      "checksums.txt",
+      "temporal_cli_1.9.1_darwin_arm64.tar.gz"
+    ],
+    "release_url": "https://github.com/temporalio/cli/releases/tag/v1.9.1",
+    "signature_required": true,
+    "tag": "v1.9.1",
+    "tag_commit": "1de87a9f26991bf4f5c0a5ff96f2cea8d7a3cbde",
+    "tag_ref_api_url": "https://api.github.com/repos/temporalio/cli/git/ref/tags/v1.9.1",
+    "version": "1.9.1"
+  }
+}

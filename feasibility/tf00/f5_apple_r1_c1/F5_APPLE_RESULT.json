@@ -1,0 +1,35 @@
+{
+  "apple_runs": [],
+  "baseline_id": "f5-t6-baseline-v1",
+  "boxlite_calls": 0,
+  "bp05_readiness": "blocked",
+  "candidate_id": "apple-container-1.4.1-local-signed-v1",
+  "cleanup": {
+    "container_cleanup": "not-attempted",
+    "foreign_resource_touched": false,
+    "network_cleanup": "not-attempted",
+    "scratch": "not-created",
+    "service_stop": "forbidden-no-ownership",
+    "state": "not-attempted-foreign-state"
+  },
+  "credential_query": "not-attempted",
+  "docker_calls": 0,
+  "foreign_state": "ambiguous-preexisting-service",
+  "invocation": "d42d8f3ae87de6b92dd9786dbf5ba770",
+  "invocation_consumed": true,
+  "mutation_count": 0,
+  "no_retry": true,
+  "observation_sha256": "sha256:699c15f236c9e941f75c0d21c5047fb9e150e5ed97ba15f7462a14f4dc691dfa",
+  "publication": {
+    "observation": "atomic-replace",
+    "result": "atomic-replace",
+    "secrets_recorded": false
+  },
+  "reduction": "unknown",
+  "reference_runs": [],
+  "result_state": "candidate-awaiting-independent-result-review",
+  "schema": "veronica.tf00.t6.apple.result.v1",
+  "t6_disposition": "unknown",
+  "technical_id": "tf00-t6-apple-container-technical-successor-r1",
+  "tf00_state": "blocked"
+}

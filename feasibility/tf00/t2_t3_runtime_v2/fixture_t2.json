@@ -1,0 +1,46 @@
+{
+  "schema": "veronica-tf00-t2-fixture-contract-v2",
+  "hypothesis": "T2",
+  "observation_schema": "veronica-tf00-t2-observation-v1",
+  "reducer_record": "veronica-tf00-t2-reduction-v1",
+  "authority_fields": [
+    "lifecycle_revision",
+    "lease_id",
+    "generation",
+    "fencing_token",
+    "cancellation_revision",
+    "completion_revision",
+    "platform_watermark"
+  ],
+  "veto_codes": [
+    "private-history-required-as-authority",
+    "timing-bypasses-lifecycle-fencing"
+  ],
+  "fixtures": [
+    "durable-wait",
+    "timer-observation",
+    "wall-clock-skew-forward",
+    "wall-clock-skew-backward",
+    "pause-resume",
+    "cancel-revoke-race",
+    "late-result",
+    "crash-before-checkpoint",
+    "crash-after-checkpoint",
+    "worker-workflow-version-migration",
+    "exportable-platform-watermark",
+    "stale-generation-fencing-rejection"
+  ],
+  "run_ids": {
+    "temporal-server": [
+      "t2-temporal-00",
+      "t2-temporal-01",
+      "t2-temporal-02"
+    ],
+    "python-state-machine-reference": [
+      "t2-reference-00",
+      "t2-reference-01",
+      "t2-reference-02"
+    ]
+  },
+  "execution_state": "future-runtime-implementation-not-authored"
+}

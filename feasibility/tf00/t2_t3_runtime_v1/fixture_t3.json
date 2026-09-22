@@ -1,0 +1,48 @@
+{
+  "schema": "veronica-tf00-t3-fixture-contract-v1",
+  "hypothesis": "T3",
+  "fixture_set_id": "t3-stream-disconnect-stop-late-usage-partial-final-resume-cleanup-v1",
+  "observation_schema": "veronica-tf00-t3-observation-v1",
+  "reducer_record": "veronica-tf00-t3-reduction-v1",
+  "authority_fields": [
+    "lifecycle_revision",
+    "cancellation_revision",
+    "delivery_revision",
+    "partial_delivery_digest",
+    "final_receipt_digest",
+    "usage_revision",
+    "resume_cursor"
+  ],
+  "observation_only_fields": [
+    "temporal_workflow_id",
+    "temporal_run_id",
+    "temporal_history_event_id",
+    "temporal_timer_state",
+    "temporal_task_queue_state",
+    "temporal_callback_state",
+    "temporal_metric"
+  ],
+  "veto_codes": [
+    "cancellation-boundary-unproven",
+    "late-usage-ownership-unproven",
+    "resume-duplicates-semantic-effect"
+  ],
+  "fixtures": [
+    {"id": "stream-disconnect", "failure_injection": "consumer-disconnect", "authority_boundary": "disconnect-does-not-change-usage-authority"},
+    {"id": "stop-cancel-acknowledgement", "failure_injection": "stop-before-cancel-ack", "authority_boundary": "cancel-boundary-is-explicit"},
+    {"id": "late-usage-after-cancel", "failure_injection": "usage-after-cancel", "authority_boundary": "late-usage-owner-is-veronica"},
+    {"id": "partial-delivery", "failure_injection": "partial-chunk-set", "authority_boundary": "partial-delivery-digest-is-authoritative"},
+    {"id": "final-receipt", "failure_injection": "final-receipt", "authority_boundary": "final-receipt-revision-is-authoritative"},
+    {"id": "duplicate-chunk", "failure_injection": "duplicate-chunk", "authority_boundary": "duplicate-does-not-double-effect"},
+    {"id": "reordered-chunk", "failure_injection": "reordered-chunk", "authority_boundary": "delivery-revision-orders-effect"},
+    {"id": "overlapping-chunk", "failure_injection": "overlapping-chunk", "authority_boundary": "overlap-is-rejected-or-deduplicated"},
+    {"id": "resume-cursor-mismatch", "failure_injection": "cursor-mismatch", "authority_boundary": "resume-requires-current-cursor"},
+    {"id": "backpressure-capacity-exhaustion", "failure_injection": "capacity-exhaustion", "authority_boundary": "capacity-does-not-bypass-cancel"},
+    {"id": "consumer-crash-cleanup", "failure_injection": "consumer-crash", "authority_boundary": "cleanup-proves-late-usage-ownership"}
+  ],
+  "run_ids": {
+    "temporal-server": ["t3-temporal-00", "t3-temporal-01", "t3-temporal-02"],
+    "python-state-machine-reference": ["t3-reference-00", "t3-reference-01", "t3-reference-02"]
+  },
+  "execution_state": "future-runtime-implementation-not-authored"
+}

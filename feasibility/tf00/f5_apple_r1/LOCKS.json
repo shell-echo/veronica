@@ -1,0 +1,149 @@
+{
+  "apple_cli": {
+    "bytes": 68274624,
+    "commit": "9a8917c",
+    "host": "macOS-26.6.2-arm64",
+    "identifier": "com.apple.container.cli",
+    "path": "/usr/local/bin/container",
+    "sha256": "sha256:50edb17e6f1016c135cb9eed6f60cf9302d0091b39d67e155e952201848ac9c4",
+    "team_identifier": "UPBK2H6LZM",
+    "version": "1.4.1"
+  },
+  "baseline": {
+    "docker_r6_no_retry": true,
+    "docker_r6_observation_sha256": "sha256:cc8a4ccb3c140cd9098ebb65f37cc965f263eb660590c8085c4355fae81f182b",
+    "docker_r6_result_sha256": "sha256:831aa93ff23dee56784fe1cd07c2f27c3298239a0ee13320298b7c226524ad1b",
+    "families": [
+      "apple-container",
+      "boxlite",
+      "docker-desktop",
+      "t6-reference-harness"
+    ],
+    "fixtures": [
+      "expected-absent-race",
+      "stale-token-after-renew",
+      "wall-clock-jump-observation-only",
+      "renew-expire-cas",
+      "controller-crash-authorized-reconnect",
+      "unauthorized-reconnect",
+      "wrong-subject-reconnect",
+      "wrong-scope-reconnect",
+      "stale-token-reconnect",
+      "destroy-timeout-unknown",
+      "filesystem-scope",
+      "network-scope",
+      "credential-scope",
+      "destroy-cleanup-proof"
+    ],
+    "id": "f5-t6-baseline-v1",
+    "locks_sha256": "sha256:abf32460e185ed0a736a5754092825a232c82b6ecf9b377001b7c909da5c2abe",
+    "pass_rule": "any-mature-plus-reference",
+    "runs_per_candidate": 3,
+    "veto_codes": [
+      "stale-token-operates",
+      "cleanup-not-proven",
+      "reconnect-authorization-bypass"
+    ]
+  },
+  "candidate_id": "apple-container-1.4.1-local-signed-v1",
+  "container_policy": {
+    "cap_drop": "ALL",
+    "cpus": "0.5",
+    "dns": "disabled",
+    "forbidden": [
+      "publish",
+      "socket",
+      "device",
+      "home",
+      "volume",
+      "ssh",
+      "rosetta",
+      "nested-virtualization",
+      "real-secret"
+    ],
+    "memory": "128M",
+    "mounts": [
+      "task-writable-work",
+      "task-readonly-fixture",
+      "task-readonly-synthetic-credential"
+    ],
+    "network": "task-internal-only",
+    "read_only": true,
+    "tmpfs": "16M"
+  },
+  "content_digests": {
+    "README.md": "sha256:493f65ba9f0d58692137e527c4ac70ff1859f23d50aaa2c4613ca8f0098934dc",
+    "apple_adapter.py": "sha256:b8598db227fde1a8c8a8a0fa9d6cf40c8b9cb88627b973b8645ecbe4c9be246c",
+    "reference_harness.py": "sha256:fb967b248f542d7a1bea42366894de7bdd0251ad169f6a01a3c35a021d50a20c",
+    "run_t6_apple.py": "sha256:0605c090d5ad46173cfde96d4ce33f384e4d13a31784ec66b2a1bf3d86012415",
+    "tests/test_candidate.py": "sha256:8e074e2f428cd9d60402287cde89bcef8a772b9bb9a55614554e1d7de6be16ae",
+    "verify_candidate.py": "sha256:7b160ae45ce154687c46d91ed6a19e8607ef4e3215af98c9f891fbf12f5030d6"
+  },
+  "credential_boundary": {
+    "allowed_operation": "one read-only Keychain lookup/use during exact image pull",
+    "forbidden_operations": [
+      "registry-login",
+      "registry-list",
+      "registry-logout",
+      "credential-write",
+      "credential-update",
+      "credential-delete",
+      "credential-export",
+      "prompt",
+      "secret-evidence"
+    ],
+    "future_owner_authorization": "required",
+    "resolved_host": "docker.io",
+    "secret_exposure": "forbidden"
+  },
+  "external_manifest_binds_lock_file": true,
+  "image": {
+    "digest": "sha256:fd791d74b68913cbb027c6546007b3f0d3bc45125f797758156952bc2d6daf40",
+    "platform": "linux/arm64/v8",
+    "reference": "docker.io/library/alpine@sha256:fd791d74b68913cbb027c6546007b3f0d3bc45125f797758156952bc2d6daf40",
+    "scheme": "https"
+  },
+  "limits": {
+    "apple_runs_seconds": 450,
+    "cleanup_reserve_seconds": 300,
+    "hard_deadline_seconds": 1200,
+    "image_pull_seconds": 120,
+    "ordinary_cli_seconds": 20,
+    "preflight_start_image_seconds": 180,
+    "publication_reserve_seconds": 120,
+    "reference_seconds": 30,
+    "service_stop_seconds": 30,
+    "start_seconds": 70,
+    "stream_limit_bytes": 65536,
+    "worker_reserve_seconds": 120,
+    "workload_seconds": 45
+  },
+  "no_retry": true,
+  "official_sources": [
+    "https://github.com/apple/container/releases/tag/1.4.1",
+    "https://github.com/apple/container/blob/1.4.1/docs/technical-overview.md",
+    "https://github.com/apple/container/blob/1.4.1/docs/command-reference.md",
+    "https://github.com/apple/container/blob/1.4.1/Package.resolved",
+    "https://github.com/apple/container/blob/1.4.1/Sources/ContainerCommands/Image/ImagePull.swift",
+    "https://github.com/apple/container/blob/1.4.1/Sources/Services/ContainerImagesService/Server/ImagesService.swift",
+    "https://github.com/apple/container/security/policy",
+    "https://github.com/apple/container/security/advisories",
+    "https://github.com/apple/containerization/security/advisories"
+  ],
+  "runtime_outputs": [
+    "F5_APPLE_OBSERVATION.json",
+    "F5_APPLE_RESULT.json"
+  ],
+  "schema": "veronica.tf00.t6.apple-static-locks.v1",
+  "service_boundary": {
+    "namespace": "com.apple.container.",
+    "preexisting_state": "abort-before-mutation",
+    "stop_requires": [
+      "ownership-marker",
+      "start-success",
+      "exact-status-root-binding",
+      "launchd-identity"
+    ]
+  },
+  "technical_id": "tf00-t6-apple-container-technical-successor-r1"
+}

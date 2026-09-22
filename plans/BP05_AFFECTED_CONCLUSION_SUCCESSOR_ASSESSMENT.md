@@ -2,9 +2,9 @@
 
 ## Status
 
-`in_progress / s1-correction-review-pending`
+`in_progress / s1-accepted-s2-terminal-assessment-pending`
 
-`CurrentBP05AffectedConclusionSuccessorAssessment={bp05-affected-conclusion-successor-assessment, in_progress, s1-correction-review-pending, this-plan-plus-two-readers}; token=bp05-affected-conclusion-successor-assessment-s1-correction-review-pending-v1`
+`CurrentBP05AffectedConclusionSuccessorAssessment={bp05-affected-conclusion-successor-assessment, in_progress, s1-accepted-s2-terminal-assessment-pending, this-plan-plus-two-readers}; token=bp05-affected-conclusion-successor-assessment-s1-accepted-s2-pending-v1`
 
 The repository owner authorized this distinct successor after the predecessor
 BP05 entry route closed with an independently reviewed blocked handoff. This
@@ -168,7 +168,7 @@ This route has exactly two macro stages and cannot expand automatically:
    three-path review, publish the result across the same three paths and close.
    S2 findings do not create a correction stage or successor automatically.
 
-S1 is current. Two unfinished macro stages remain, including S1.
+S1 is accepted. One unfinished macro stage remains: S2.
 
 ## Validation and review
 
@@ -244,10 +244,11 @@ Initial independent exact review=`0 blocker / 2 major / 0 minor`:
 The single allowed S1 same-scope correction changes only those two owner labels
 and their immediately dependent boundary text. Inputs, report dispositions,
 recovery rules, decision vocabulary, writer paths, authorizations and the fixed
-two-stage route are unchanged. Corrected independent review is pending.
+two-stage route are unchanged. Corrected independent exact review=
+`0 blocker / 0 major / 0 minor`; both findings are closed and S1 is accepted.
 
 ## Next action
 
-Obtain the independent S1 correction exact three-path review. If it has no
-blocker or major finding, close S1 and proceed to the one remaining S2 terminal
-assessment.
+Materialize the S2 terminal assessment from the accepted owner-separated map,
+reverify the locked inputs, obtain its independent exact three-path review and
+close this route. One macro stage remains.

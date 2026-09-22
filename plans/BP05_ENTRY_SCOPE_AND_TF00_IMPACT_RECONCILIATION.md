@@ -2,9 +2,9 @@
 
 ## Status
 
-`in_progress / plan-review-pending`
+`in_progress / corrected-plan-review-pending`
 
-`CurrentBP05EntryScopeTF00ImpactReconciliation={bp05-entry-scope-tf00-impact-reconciliation, in_progress, plan-review-pending, this-plan-plus-two-readers}; token=bp05-entry-scope-tf00-impact-reconciliation-plan-review-pending-v1`
+`CurrentBP05EntryScopeTF00ImpactReconciliation={bp05-entry-scope-tf00-impact-reconciliation, in_progress, corrected-plan-review-pending, this-plan-plus-two-readers}; token=bp05-entry-scope-tf00-impact-reconciliation-corrected-plan-review-pending-v1`
 
 The repository owner authorized continued architecture completion work after the
 TF00 terminal closeout. This is a distinct ProjectControl route. It consumes the
@@ -55,7 +55,7 @@ The following is a review candidate, not an accepted BP05 conclusion:
 | T2 durable wait/timer/resume/cancel/crash/migration | `unknown` | durable wait, recovery, watermark and migration Witness closure | affected closure blocked |
 | T3 streaming lifecycle | `unknown` | cancellation, partial/final delivery, late usage and resume Witness closure | affected closure blocked |
 | T4 unknown side effect | `pass` | possibly-dispatched evidence and reconciliation Witness inputs | support available |
-| T5 Provider replaceability | `unknown` | Extension replacement/qualification for exact accepted target profiles | applicability and target set must be resolved before breadth is claimed |
+| T5 Provider replaceability | `unknown` | Kernel portability/structural-independence regardless of target set; additionally Extension replacement/qualification for each exact accepted target profile when present | both layers remain fail closed until their separate accepted applicability and recovery requirements are mapped |
 | T6 Sandbox lifecycle | `unknown` | sandbox Lease/fencing/isolation/destroy/reconnect/crash Witness closure | affected closure blocked where the sandbox obligation is applicable |
 | T7 vendor-neutral observability | `unknown` | cross-boundary correlation, policy isolation and one-way usage projection Witness closure | affected closure blocked; r24 keeps T7 relevant even when no public extension target is selected |
 
@@ -116,10 +116,11 @@ This route has exactly three macro stages and cannot expand automatically:
    proposed T1-T7 map, decision vocabulary and validation boundary.
 2. **R2 — terminal entry assessment:** after R1 has no blocker or major finding,
    validate each row and issue exactly one terminal entry decision.
-3. **R3 — conditional handoff:** if eligible, index one BP05 plan/candidate route;
-   if blocked, publish only the exact upstream requirements and stop. Technical
-   hypothesis-resolution work is a separate future program, not extra stages in
-   this route.
+3. **R3 — terminal handoff:** publish only the terminal decision, exact eligible
+   BP05 scope or exact upstream recovery requirements, and stop this route. Any
+   actual BP05 successor plan/candidate or technical hypothesis-resolution work
+   requires a new owner-authorized indexed slice after R3 and is not an extra
+   stage in this route.
 
 The current stage is R1. Two macro stages remain after R1. R3 does not assert
 that BP05 acceptance is guaranteed; it fixes the handoff without hiding empirical
@@ -180,9 +181,11 @@ the complete BP05 candidate eligible.
 - T2, T3, T5, T6 and T7 remain empirically unresolved. A partition can permit
   useful architecture work while still leaving final BP05 acceptance and CT00
   blocked.
-- The accepted target PublicExtensionPort Profile set and per-profile
-  applicability may not be explicit enough for T5; that is an authority gap,
-  not permission to infer an empty set or `not_applicable`.
+- T5 has two separate impacts: Kernel portability/structural independence is not
+  erased by an empty target PublicExtensionPort Profile set, while Extension
+  replacement/qualification is additionally applicable to exact accepted target
+  profiles. Missing authority for either layer is not permission to infer an
+  empty set or `not_applicable`.
 - Runtime-composition completeness may expose an upstream BP00-BP04 gap and force
   a distinct Blueprint revision rather than BP05 continuation.
 - Completing the R1-R3 ProjectControl route is not the same as accepting BP05.
@@ -192,3 +195,17 @@ the complete BP05 candidate eligible.
 Freeze the exact three-path R1 candidate, run the stated local validation, and
 obtain an independent exact review. No BP05 canonical or technical writer is
 authorized by this plan candidate.
+
+## Plan review
+
+Initial independent exact review=`0 blocker / 2 major / 0 minor`. Finding
+`bp05-r1-t5-impact-narrows-provider-replaceability-to-public-targets` identified
+that the preliminary T5 row omitted the r24 Kernel portability and structural-
+independence obligation that remains relevant when the target set is empty.
+Finding `bp05-r1-r3-handoff-exceeds-three-path-writer-boundary` identified that
+R3 promised to index a successor outside this plan's three-path writer allowlist.
+
+The single allowed same-scope correction now splits T5 into Kernel and exact
+target-profile layers and limits R3 to a terminal three-path handoff. No input,
+disposition, external authorization, writer path or macro-stage count changed.
+Corrected independent review is pending.

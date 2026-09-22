@@ -2,9 +2,9 @@
 
 ## Status
 
-`in_progress / corrected-plan-review-pending`
+`in_progress / r1-reviewed-r2-terminal-assessment-selected`
 
-`CurrentBP05EntryScopeTF00ImpactReconciliation={bp05-entry-scope-tf00-impact-reconciliation, in_progress, corrected-plan-review-pending, this-plan-plus-two-readers}; token=bp05-entry-scope-tf00-impact-reconciliation-corrected-plan-review-pending-v1`
+`CurrentBP05EntryScopeTF00ImpactReconciliation={bp05-entry-scope-tf00-impact-reconciliation, in_progress, r1-reviewed-r2-terminal-assessment-selected, this-plan-plus-two-readers}; token=bp05-entry-scope-tf00-impact-reconciliation-r1-reviewed-v1`
 
 The repository owner authorized continued architecture completion work after the
 TF00 terminal closeout. This is a distinct ProjectControl route. It consumes the
@@ -192,9 +192,10 @@ the complete BP05 candidate eligible.
 
 ## Next action
 
-Freeze the exact three-path R1 candidate, run the stated local validation, and
-obtain an independent exact review. No BP05 canonical or technical writer is
-authorized by this plan candidate.
+Execute R2 as a read-only terminal entry assessment within the same three-path
+boundary. Validate every T1-T7 row against exact accepted authority and issue
+exactly one of the three ProjectControl entry decisions. No BP05 canonical or
+technical writer is authorized by R1 acceptance.
 
 ## Plan review
 
@@ -208,4 +209,5 @@ R3 promised to index a successor outside this plan's three-path writer allowlist
 The single allowed same-scope correction now splits T5 into Kernel and exact
 target-profile layers and limits R3 to a terminal three-path handoff. No input,
 disposition, external authorization, writer path or macro-stage count changed.
-Corrected independent review is pending.
+Corrected independent review=`0 blocker / 0 major / 0 minor`; both initial
+findings are closed. R1 is accepted, R2 is selected, and two macro stages remain.

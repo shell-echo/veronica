@@ -2,9 +2,9 @@
 
 ## Status
 
-`in_progress / s1-plan-review-pending`
+`in_progress / s1-correction-review-pending`
 
-`CurrentBP05AffectedConclusionSuccessorAssessment={bp05-affected-conclusion-successor-assessment, in_progress, s1-plan-review-pending, this-plan-plus-two-readers}; token=bp05-affected-conclusion-successor-assessment-s1-plan-review-pending-v1`
+`CurrentBP05AffectedConclusionSuccessorAssessment={bp05-affected-conclusion-successor-assessment, in_progress, s1-correction-review-pending, this-plan-plus-two-readers}; token=bp05-affected-conclusion-successor-assessment-s1-correction-review-pending-v1`
 
 The repository owner authorized this distinct successor after the predecessor
 BP05 entry route closed with an independently reviewed blocked handoff. This
@@ -70,7 +70,7 @@ rewrite any listed fact.
 
 | Cell | Accepted semantic owner and fact boundary | BP05 conclusion affected | Current effect and recovery |
 |---|---|---|---|
-| T1.a | BP00 source fact owner: authoritative fact successor plus transactional publication intent | durable fact-publication Witness input | T1 `pass` supplies non-authoritative support; authoritative semantics remain r24-owned |
+| T1.a | The corresponding authoritative source fact owner under the BP00-defined fact-ownership matrix: its own authoritative fact successor plus transactional publication intent | durable fact-publication Witness input | T1 `pass` supplies non-authoritative support; the concrete semantic writer remains the accepted owner of that source fact |
 | T1.b | BP04 Publication/Inbox Reliability Authorities and consuming fact owner: attempts, receipts, final idempotent application and reconciliation | response-loss, duplicate-delivery and crash-convergence Witness input | T1 `pass` supplies non-authoritative support; no database or Gate is selected |
 | T2.a | BP01: RecoveryCheckpoint, continuing-successor and resumed execution-ownership relationship | wait/resume/cancel/recovery Witness closure | T2 `unknown`; blocked until current positive T2 support or accepted owner revision/removal |
 | T2.b | BP04 Resource Lifecycle and Provider Convergence Authorities: timer/lifecycle, fencing, migration and convergence facts | timer, crash, watermark and migration Witness closure | T2 `unknown`; same fail-closed recovery rule, without making private workflow history authoritative |
@@ -83,7 +83,7 @@ rewrite any listed fact.
 | T6.a | BP01: Workspace governed head, source cut, merge and recovery-checkpoint relationship | Workspace scope and recovery-coherence Witness closure | T6 `unknown`; blocked without current positive T6 support |
 | T6.b | BP03 Admission/Authorization/Credential Authorities: Tenant/Principal isolation, exact CredentialGrant scope and protected reference use | filesystem/network/Credential isolation Witness closure | T6 `unknown`; blocked without current positive T6 support; lifecycle observations cannot grant access |
 | T6.c | BP04 Resource Lifecycle Authority: Sandbox Lease, activation, renewal, fencing, cleanup, destroy and recovery successors | stale-token rejection, resource absence, reconnect and crash-recovery Witness closure | T6 `unknown`; blocked without current positive T6 support; later cleanup reconciliation does not prove the full hypothesis |
-| T7.a | BP04 Platform Event and Operability Authority: governed correlation, sampling, export isolation, backend-failure isolation and one-way usage projection | vendor-neutral observability Witness closure | T7 `unknown`; blocked even if no public extension target is selected |
+| T7.a | BP04 Observability Policy Authority: governed correlation, propagation, sampling, export, retention, latency attribution, export isolation, backend-failure isolation and one-way usage projection policy | vendor-neutral observability Witness closure | T7 `unknown`; blocked even if no public extension target is selected |
 | T7.b | BP03 data-governance and accounting owners: redaction, retention, no-export and TechnicalUsage authority boundaries consumed by BP04 | policy isolation and telemetry-non-authority Witness closure | T7 `unknown`; blocked without current positive T7 support; telemetry cannot become usage authority |
 
 The candidate assessment decision is
@@ -230,7 +230,24 @@ does not edit the stale plan or infer that BP05 acceptance is available.
 - Even a successful S2 authorizes only a later BP05 plan-correction route. The
   canonical Blueprint candidate and CT00 remain unauthorized.
 
+## S1 plan review
+
+Initial independent exact review=`0 blocker / 2 major / 0 minor`:
+
+- `bp05-s1-t1-source-fact-owner-misattributed-to-bp00`: T1.a incorrectly named
+  BP00 as the source-fact semantic writer rather than the corresponding
+  authoritative source fact owner under the BP00-defined ownership matrix.
+- `bp05-s1-t7-observability-policy-misattributed-to-operability-authority`: T7.a
+  incorrectly assigned observability policy to Platform Event and Operability
+  Authority rather than BP04 Observability Policy Authority.
+
+The single allowed S1 same-scope correction changes only those two owner labels
+and their immediately dependent boundary text. Inputs, report dispositions,
+recovery rules, decision vocabulary, writer paths, authorizations and the fixed
+two-stage route are unchanged. Corrected independent review is pending.
+
 ## Next action
 
-Obtain the independent S1 exact three-path review. If it has no blocker or major
-finding, close S1 and proceed to the one remaining S2 terminal assessment.
+Obtain the independent S1 correction exact three-path review. If it has no
+blocker or major finding, close S1 and proceed to the one remaining S2 terminal
+assessment.

@@ -2,9 +2,9 @@
 
 ## Status
 
-`in_progress / r3-blocked-handoff-review-pending`
+`blocked / r3-reviewed-terminal-handoff-route-closed`
 
-`CurrentBP05EntryScopeTF00ImpactReconciliation={bp05-entry-scope-tf00-impact-reconciliation, in_progress, r3-blocked-handoff-review-pending, this-plan-plus-two-readers}; token=bp05-entry-scope-tf00-impact-reconciliation-r3-blocked-handoff-review-pending-v1`
+`CurrentBP05EntryScopeTF00ImpactReconciliation={bp05-entry-scope-tf00-impact-reconciliation, blocked, r3-reviewed-terminal-handoff-route-closed, this-plan-plus-two-readers}; token=bp05-entry-scope-tf00-impact-reconciliation-r3-reviewed-route-closed-v1`
 
 The repository owner authorized continued architecture completion work after the
 TF00 terminal closeout. This is a distinct ProjectControl route. It consumes the
@@ -171,10 +171,10 @@ This route has exactly three macro stages and cannot expand automatically:
    requires a new owner-authorized indexed slice after R3 and is not an extra
    stage in this route.
 
-R1 is accepted. R2 failed independent review and is immutable within this route;
-the current stage is R3. One macro stage remains. R3 does not assert that BP05
-acceptance is guaranteed; it publishes the blocked handoff without hiding
-architecture or empirical cost inside ProjectControl.
+R1 is accepted. R2 failed independent review and is immutable within this route.
+R3 passed independent review and published the blocked handoff. This route is
+closed with zero remaining macro stages; it does not assert BP05 acceptance or
+hide architecture or empirical cost inside ProjectControl.
 
 ## Validation and review
 
@@ -242,9 +242,9 @@ the complete BP05 candidate eligible.
 
 ## Next action
 
-Obtain an independent exact three-path review of the R3 blocked handoff. If the
-handoff is internally consistent, publish it mechanically and close this route
-with zero remaining stages. No BP05 canonical or technical writer is authorized.
+None within this route. A future owner-authorized distinct successor assessment
+may consume the five R3 recovery requirements with a new identity and fresh
+review/correction budget. No BP05 canonical or technical writer is authorized.
 
 ## Plan review
 
@@ -309,6 +309,7 @@ identity and must satisfy all of these exact handoff requirements:
    this route's correction budget, writer scope, retry rights or external
    authorizations.
 
-R3 creates no successor plan, canonical Blueprint file or technical asset. After
-independent review it may only synchronize this terminal state across the same
-three paths and close with `RemainingRouteMacroStages=0`.
+R3 creates no successor plan, canonical Blueprint file or technical asset.
+Independent exact three-path review=`0 blocker / 0 major / 0 minor`; the terminal
+state is synchronized across the same three paths with
+`RemainingRouteMacroStages=0` and the route is closed.

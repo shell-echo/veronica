@@ -2,9 +2,9 @@
 
 ## Status
 
-`in_progress / r2-terminal-assessment-review-pending`
+`in_progress / r3-blocked-handoff-review-pending`
 
-`CurrentBP05EntryScopeTF00ImpactReconciliation={bp05-entry-scope-tf00-impact-reconciliation, in_progress, r2-terminal-assessment-review-pending, this-plan-plus-two-readers}; token=bp05-entry-scope-tf00-impact-reconciliation-r2-review-pending-v1`
+`CurrentBP05EntryScopeTF00ImpactReconciliation={bp05-entry-scope-tf00-impact-reconciliation, in_progress, r3-blocked-handoff-review-pending, this-plan-plus-two-readers}; token=bp05-entry-scope-tf00-impact-reconciliation-r3-blocked-handoff-review-pending-v1`
 
 The repository owner authorized continued architecture completion work after the
 TF00 terminal closeout. This is a distinct ProjectControl route. It consumes the
@@ -171,9 +171,10 @@ This route has exactly three macro stages and cannot expand automatically:
    requires a new owner-authorized indexed slice after R3 and is not an extra
    stage in this route.
 
-The current stage is R1. Two macro stages remain after R1. R3 does not assert
-that BP05 acceptance is guaranteed; it fixes the handoff without hiding empirical
-cost inside ProjectControl.
+R1 is accepted. R2 failed independent review and is immutable within this route;
+the current stage is R3. One macro stage remains. R3 does not assert that BP05
+acceptance is guaranteed; it publishes the blocked handoff without hiding
+architecture or empirical cost inside ProjectControl.
 
 ## Validation and review
 
@@ -241,9 +242,9 @@ the complete BP05 candidate eligible.
 
 ## Next action
 
-Obtain an independent exact three-path review of the R2 affected-conclusion map
-and `partitioned-bp05-writer-eligible` candidate. No BP05 canonical or technical
-writer is authorized while that review is pending.
+Obtain an independent exact three-path review of the R3 blocked handoff. If the
+handoff is internally consistent, publish it mechanically and close this route
+with zero remaining stages. No BP05 canonical or technical writer is authorized.
 
 ## Plan review
 
@@ -263,4 +264,51 @@ findings are closed. R1 is accepted, R2 is selected, and two macro stages remain
 R2 has now materialized the seven-row affected-conclusion map and selected the
 partitioned entry decision as a review candidate. The decision does not change
 TF00, authorize a writer or reduce the remaining stage count. R2 independent
-review is pending.
+review=`0 blocker / 3 major / 0 minor`, so the candidate is rejected and cannot
+be corrected within this route:
+
+- `bp05-r2-semantic-owner-map-crosses-client-and-sandbox-boundaries`: T3 merged
+  BP01 client/execution semantics with BP04 reconnect reliability, and T6 merged
+  BP01 Workspace semantics with BP04 Resource Lifecycle Authority.
+- `bp05-r2-unknown-recovery-allows-any-conclusive-report`: a merely conclusive
+  report could be fail/veto and therefore cannot automatically unblock a Witness
+  closure.
+- `bp05-r2-current-stage-still-declares-r1`: the bounded-route self-description
+  remained at R1 while the three current readers selected R2.
+
+## R3 blocked handoff candidate
+
+`TerminalDecision=bp05-writer-blocked-with-exact-upstream-requirements`.
+
+This terminal decision rejects the R2 entry candidate, not the accepted r24
+affected-conclusion rule. It authorizes no BP05 writer because the current
+three-path assessment lacks the exact semantic-owner and recovery map required
+to define a safe partition. T1/T4 remain `pass`; T2/T3/T5/T6/T7 remain
+`unknown`; TF00 remains `blocked-terminal`; no veto or BP04 revision requirement
+is inferred.
+
+Any future owner-authorized distinct successor assessment must start with a new
+identity and must satisfy all of these exact handoff requirements:
+
+1. For T3, separately state the BP01-owned client-visible fact/state relationship,
+   BP03-owned late-usage semantics, and BP04-owned delivery, gap/cursor,
+   disconnect/reconnect reliability and convergence. Do not merge consumer
+   boundaries with the reliability writer.
+2. For T6, separately state BP01-owned Workspace facts, BP03-owned Credential and
+   isolation predicates, and BP04 Resource Lifecycle Authority ownership of
+   Sandbox Lease, activation, cleanup, destroy and recovery successors.
+3. For every unknown hypothesis, allow closure only from a current report that
+   positively supports the exact applicable hypothesis. A fail/veto remains a
+   stop and requires the exact upstream Blueprint/ADR owner to issue an accepted
+   revision or explicitly remove the hypothesis through an authorized revision;
+   inconclusive input remains blocked.
+4. Preserve the accepted T5 Kernel portability plus exact-target Extension split,
+   T7 relevance with an empty target set, and T1/T4 non-authoritative support
+   boundary.
+5. Use one current phase across the plan and both external readers. Do not inherit
+   this route's correction budget, writer scope, retry rights or external
+   authorizations.
+
+R3 creates no successor plan, canonical Blueprint file or technical asset. After
+independent review it may only synchronize this terminal state across the same
+three paths and close with `RemainingRouteMacroStages=0`.

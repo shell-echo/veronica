@@ -7,7 +7,7 @@ BP02、BP02R1、BP02R2、BP03、BP03R1、BP03R2、BP03R3、BP04 与 RC00 均为 
 T1/T4=`pass`、T2/T3/T5/T6/T7=`unknown` 完成 reviewed `blocked-terminal` 收口。后续独立 T2/T3
 prebuilt 路线在第 1 个工具链资格关口受阻：decoder 静态证据已审查通过，assets 调用前 canary 失败；
 仍有 2 个未完成关口/2 个原定交付步骤；独立 RSS 监测 v4 技术候选已通过复审并仅接受为
-preexecution-only，旧路线不重试，新 assets 执行计划及 receipt 尚未形成，TF00 v2 结论未改变。
+preexecution-only，旧路线不重试；新 assets 执行计划正待审查、receipt 尚未形成，TF00 v2 结论未改变。
 BP05 仍为 `planned`且未授权；Blueprint、Contract、Application 与项目整体尚未完成。
 BP04 r24 已完成 B1、corrected D0 与 D3 independent `0/0/0` reviews、D1 package-external trusted tuple、D2
 revision-scoped AcceptanceRecord、current/no-Git strict accepted-consumption、完整负向矩阵与 D4 Repository
@@ -353,6 +353,7 @@ correction successor `2a513be` 已通过独立 `0/0/0` review 并接受；R4 can
 | TF00-T2-T3-PREBUILT-DECODER-EVIDENCE-EXECUTION | `accepted` | [T2/T3 prebuilt decoder evidence execution](plans/TF00_T2_T3_PREBUILT_DECODER_EVIDENCE_EXECUTION.md) 独立 exact plan/dispatch 与结果 review 均=`0/0/0`；唯一 decoder 调用完成 2/2 锁定 GET，合计 1,352,073 bytes，SHA-256 匹配。[DECODER_RESULT](feasibility/tf00/t2_t3_prebuilt_supplement_v3/DECODER_RESULT.md) 仅接受为 limited inspection-only；scratch 缺失，单一 wheel quarantine 保留。sdist 的 BSD/GPL 文本、许可证与安全判断仍待后续闭合；不导入 wheel 或启动 assets/runtime。工具链仍 `not-qualified`、T2/T3=`unknown`，剩余 2 关口/2 交付步骤。 |
 | TF00-T2-T3-PREBUILT-ASSETS-EVIDENCE-EXECUTION | `blocked` | [T2/T3 prebuilt assets evidence execution](plans/TF00_T2_T3_PREBUILT_ASSETS_EVIDENCE_EXECUTION.md) 独立 exact plan/dispatch 与受阻 closeout review 均=`0/0/0`；调用前 offline canary 返回 `HALT:rss-monitor-gap`，因此 assets stage 未启动、额外 GET=`0`、decoder 未导入。`RESULT.md` 与 scratch 缺失、无相关 runner；已审 wheel quarantine 保留，执行 receipt 已撤销。路线关闭无自动重试；工具链仍 `not-qualified`、T2/T3=`unknown`、BP05 blocked，原定 2 关口/2 交付步骤均未完成。 |
 | TF00-T2-T3-PREBUILT-RSS-MONITOR-CORRECTION | `accepted` | [T2/T3 prebuilt RSS monitor correction](plans/TF00_T2_T3_PREBUILT_RSS_MONITOR_CORRECTION.md) 计划初审=`0/2/0`、修正复审=`0/0/0`；v4 三文件技术候选初审=`0/1/0`、唯一同范围修正复审=`0/0/0`，接受为 preexecution-only。代码 SHA-256=`bbc53970b9c28e0e506d47f1187e2c15c76d616480d87ff554185f974d3316e9`、锁 SHA-256=`3021e387ef7020f72dafd5ce735b47db9632107497ef38b0fbda01685838a866`；当前/无 Git 投影各 42 项测试与 offline canary 通过。新 assets 执行 receipt 缺失，0 新 GET/import/runtime；工具链=`not-qualified`、T2/T3=`unknown`、BP05 blocked。下一步为独立 assets execution 计划与审查；原 2 关口/2 交付项不增加。 |
+| TF00-T2-T3-PREBUILT-ASSETS-EVIDENCE-EXECUTION-V4 | `in_progress` | [T2/T3 v4 assets evidence execution](plans/TF00_T2_T3_PREBUILT_ASSETS_EVIDENCE_EXECUTION_V4.md) 当前仅为 plan review pending；v4 code/lock 与已审 v3 decoder result 三 Digest 精确绑定在计划，v3 quarantine 身份已只读复核。执行 receipt 缺失、`RESULT.md`/v4 scratch 缺失；不调用 assets/GET/import/runtime。计划 review 后才可发行并复审精确执行 receipt；原 2 关口/2 交付项不增加，工具链=`not-qualified`、T2/T3=`unknown`、BP05 blocked。 |
 | BP05 | `planned` | TF00 v2=`2 pass / 5 unknown / blocked-terminal`；受影响结论规则的计划修正已审查通过。五项结论、BP05 最终接受、CT00 与 canonical writer 仍阻塞。 |
 
 ## 换机续作入口

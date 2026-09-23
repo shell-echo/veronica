@@ -2,10 +2,10 @@
 
 ## Status and bounded result
 
-`in_progress`。本切片由仓库所有者授权，只形成 BP05 的结论无关准备材料。它没有
+`accepted / reviewed-route-closed`。本切片由仓库所有者授权，只形成 BP05 的结论无关准备材料。它没有
 Blueprint canonical writer，不能接受 BP05、规划 CT00 或把 TF00 的未知项改为通过。
 本切片只有 **1 个宏观步骤**：完成下列三张准备表、验证、独立 exact-Commit 审查和收口；
-审查修正若仍在同一所有权范围内，不增加步骤。
+审查修正若仍在同一所有权范围内，不增加步骤。本步骤已完成，剩余 **0 个宏观步骤**。
 
 ## Applicable authority and inputs
 
@@ -130,6 +130,11 @@ patch、`ExecutionWorld` 对象、framework workflow ID、container ID 均不能
 - 未参与写入的 reviewer 审查精确 candidate Commit；blocker/major 未关闭即保持
   `blocked`，不得把本准备材料当作 BP05 writer dispatch。
 
+最终四路径交付的独立审查为 `0 blocker / 0 major / 0 minor`。r24 accepted-consumption、
+TF00 portable report verifier、23 项 report tests、
+四路径范围、格式/新增链接和 Git diff/Commit 检查均通过。审查只接受本 ProjectControl
+准备材料，不证明 BP05 Witness、技术可行性或平台成熟度。
+
 ## Stop conditions
 
 输入 Digest/accepted status 漂移、任一 owner 映射无法由 r24 支持、T1/T4 被提升为
@@ -145,8 +150,10 @@ patch、`ExecutionWorld` 对象、framework workflow ID、container ID 均不能
 
 ## Deviation
 
-本次没有偏离 accepted r24 或已审查 TF00 disposition。现有 BP05 计划是 planned；
-本材料只把其已允许的结论无关准备工作落实为可检查的结构和分类，不改变停止边界。
+本次没有偏离 accepted r24 或已审查 TF00 disposition。T5 的 BP05 Witness evidence
+owner、BP03R1 用量和 BP03R2 数据治理 owner 均按 accepted r24 区分。现有 BP05 计划
+是 planned；本材料只把其已允许的结论无关准备工作落实为可检查的结构和分类，
+不改变停止边界。
 
 ## Remaining risk and next action
 

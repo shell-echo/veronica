@@ -10,7 +10,7 @@
 Witness 结构、TF00 consumption matrix 和 runtime composition classification；当前仍没有 BP05
 canonical Blueprint writer 授权。
 该结论无关准备已由独立的 [BP05 readiness 切片](BP05_CONCLUSION_INDEPENDENT_READINESS.md)
-具体化，仍须完成验证和独立审查；其表格不解除任何 blocked 结论。
+具体化并通过独立审查；其表格不解除任何 blocked 结论。
 本计划的 TF00 受影响结论修正已通过独立 `0 blocker / 0 major / 0 minor` 审查；
 BP05 本身仍为 `planned`。
 

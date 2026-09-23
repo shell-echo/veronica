@@ -150,7 +150,7 @@ durability，也不能启动 BP05。下一交付是 decoder evidence，不能自
 
 ## Current technical candidate
 
-`feasibility/tf00/t2_t3_prebuilt_supplement_v3/` 仅有 `LOCKS.json`、
+已审技术候选只包含 `feasibility/tf00/t2_t3_prebuilt_supplement_v3/` 内的 `LOCKS.json`、
 `inspect_supplement.py`、`tests/test_inspection.py` 三个文件；lock SHA-256 为
 `62af17b3c111a0ee681d5eea6f82544803fd9957ae299ee5fba3577eeb63b8b6`，
 code SHA-256 为
@@ -168,6 +168,9 @@ SHA）41 项测试、语法检查和直接 offline CLI 均通过。原字节异�
 按锁定规则以 `repository-root-drift` fail closed；无 Git 测试不声称原字节
 可异址运行。独立 technical review=`0 blocker / 0 major / 0 minor`，
 确认两个 Major 已关闭、原有边界未扩大，50 ms sampled-RSS 可用性风险
-已如实保留。上述 receipt 现仅供已审查的 decoder execution plan
-一次性调用使用，不授权 decoder import、assets、runtime 或正向资格；
-`DECODER_RESULT.md`、`RESULT.md` 和 v3 scratch/quarantine 均不存在。
+已如实保留。上述 receipt 已由已审查的 decoder execution plan
+用于唯一一次调用，不授权 decoder import、assets、runtime 或正向资格。
+新增 [DECODER_RESULT.md](../feasibility/tf00/t2_t3_prebuilt_supplement_v3/DECODER_RESULT.md)
+为 `evidence-review-pending`，结果 SHA-256 为
+`845261c8fe909a4c0cf15ba567ef4c5416113fb0775ae8eda5ccb571578c445d`；
+v3 scratch 与 `RESULT.md` 缺失，单一 wheel quarantine 留待独立结果审查。

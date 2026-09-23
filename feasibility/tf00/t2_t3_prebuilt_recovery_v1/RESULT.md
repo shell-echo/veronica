@@ -19758,8 +19758,9 @@ T2/T3 runner or Temporal `start-dev` process in a separate `pgrep` check. No
 installer or downloaded binary was executed. The earlier inspection route's
 `URLError` cause remains unknown; this successful transfer does not diagnose it.
 This route's one real acquisition is consumed. The result cannot be promoted
-by an unreviewed retry or by assuming missing facts. After one minor correction
-to the cleanup record, independent exact-candidate result review is pending.
-Until that review closes,
-no downstream runtime planning or execution is authorized; T2/T3 remain
-`unknown` and BP05 remains blocked.
+by an unreviewed retry or by assuming missing facts. Initial independent
+exact-candidate review returned `0 blocker / 0 major / 1 minor` for the omitted
+process-check record. After that record was added, exact re-review returned
+`0 blocker / 0 major / 0 minor`. This route is closed `not-qualified`, with
+0 remaining steps in this route. No downstream runtime planning or execution
+is authorized; T2/T3 remain `unknown` and BP05 remains blocked.

@@ -2,7 +2,7 @@
 
 ## Status and decision boundary
 
-`in_progress / static-result-minor-correction-review-pending`。这是已关闭的
+`blocked / reviewed-not-qualified-route-closed`。这是已关闭的
 [artifact inspection](TF00_T2_T3_PREBUILT_ARTIFACT_INSPECTION.md) 之后的一条独立路线，
 仍属于第 1 个工具链资格关口，不新增 TF00 宏观关口。仓库所有者在得知旧路线因
 传输错误关闭、后续需要另立可审查获取方案后要求继续。本路线只授权受限、只读的
@@ -173,8 +173,11 @@ BP05 不变，本路线不自动扩展。
 
 初次 RESULT exact review=`0 blocker / 0 major / 1 minor`。唯一 Minor
 `REC-RESULT-R1-m1` 是 RESULT/计划未记录已执行的相关进程残留检查；复查仍无
-匹配进程，现已在两处补全。此同范围记录修正待独立 exact re-review，
-未改变 JSON、资格判断或获取次数。
+匹配进程，现已在两处补全。此同范围记录修正的独立 exact re-review=
+`0 blocker / 0 major / 0 minor`；JSON、资格判断和获取次数未变化。
+本路线以 `not-qualified` 关闭，剩余 0 步；第 1 个工具链资格关口仍未通过，
+第 2 个受限 runtime 关口未启动。后继若要继续须另立具体、可审查的
+来源/许可证/原生依赖/内嵌组件/安全评估方案，不自动重试或扩充本路线。
 
 ## Stop conditions
 

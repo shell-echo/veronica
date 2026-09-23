@@ -371,6 +371,44 @@ class InspectionTests(unittest.TestCase):
             self.assertEqual(len(spawned), 2)
             self.assertTrue(all(process.poll() is not None for process in spawned))
 
+    def test_identity_mismatch_after_worker_exit_is_never_accepted(self):
+        with tempfile.TemporaryDirectory(prefix=".t2t3-prebuilt-v4-scratch-", dir=module.SCRATCH_ROOT) as root:
+            scratch = Path(root)
+            local_lock = scratch / "LOCKS.json"
+            local_lock.write_bytes(module.LOCKS.read_bytes())
+            spawned = []
+            original = subprocess.Popen
+            real_sample = module.sample_worker
+            samples = 0
+
+            def launch(*args, **kwargs):
+                process = original(*args, **kwargs)
+                spawned.append(process)
+                return process
+
+            def mismatched_sample(proc, sampler, sequence, bound_start, lock, deadline):
+                nonlocal samples
+                samples += 1
+                if samples == 1:
+                    return real_sample(proc, sampler, sequence, bound_start, lock, deadline)
+
+                def forged_response(*_):
+                    os.killpg(proc.pid, 9)
+                    proc.wait(timeout=5)
+                    return json.dumps({"seq": sequence + 1, "pid": proc.pid, "pgid": proc.pid,
+                                       "start": bound_start, "rss": 1}).encode("ascii")
+
+                with mock.patch.object(module, "read_frame", side_effect=forged_response):
+                    return real_sample(proc, sampler, sequence, bound_start, lock, deadline)
+
+            with mock.patch.object(module, "sample_worker", side_effect=mismatched_sample), \
+                    mock.patch.object(module.subprocess, "Popen", side_effect=launch):
+                with self.assertRaisesRegex(module.Halt, "rss-identity"):
+                    module.supervised_worker(scratch, LOCK, ["rss-burn", str(scratch), str(local_lock)])
+            self.assertEqual(samples, 2)
+            self.assertEqual(len(spawned), 2)
+            self.assertTrue(all(process.poll() is not None for process in spawned))
+
     def test_silent_sampler_times_out_and_reaps_both_groups(self):
         with tempfile.TemporaryDirectory(prefix=".t2t3-prebuilt-v4-scratch-", dir=module.SCRATCH_ROOT) as root:
             scratch = Path(root)

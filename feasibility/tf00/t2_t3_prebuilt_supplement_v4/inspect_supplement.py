@@ -881,10 +881,13 @@ def kill_reap(proc):
 
 
 def sample_worker(proc, sampler, sequence, bound_start, lock, deadline):
-    require(proc.poll() is None and sampler.poll() is None, "rss-identity")
+    require(proc.poll() is None, "rss-worker-exited-before-request")
+    require(sampler.poll() is None, "sampler-exited")
     try:
         require(os.getpgid(proc.pid) == proc.pid, "rss-identity")
     except ProcessLookupError as exc:
+        if proc.poll() is not None:
+            raise Halt("rss-worker-exited-before-request") from exc
         raise Halt("rss-identity") from exc
     expires = min(time.monotonic() + lock["caps"]["sampler_response_ms"] / 1000, deadline)
     write_frame(sampler.stdin.fileno(), (str(sequence) + " " + str(proc.pid) + "\n").encode("ascii"), expires)
@@ -985,7 +988,7 @@ def supervised_worker(scratch, lock, args, *, threshold=None, deadline=None):
                         rss, bound_start = sample_worker(proc, sampler, sequence, bound_start, lock,
                                                          min(deadline, last_sample + interval))
                     except Halt as exc:
-                        if str(exc) != "rss-identity" or proc.poll() is None or sequence == 1:
+                        if str(exc) != "rss-worker-exited-before-request" or proc.poll() is None or sequence == 1:
                             raise
                         sequence -= 1
                     else:

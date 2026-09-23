@@ -2,11 +2,13 @@
 
 ## Status and decision
 
-`in_progress / plan-review-pending`。仓库所有者已授权继续下一个交付项。
+`in_progress / dispatch-reviewed-one-shot-ready`。本计划与 assets 执行
+receipt 的独立 exact review=`0 blocker / 0 major / 0 minor`；仓库所有者已
+授权继续下一个交付项。
 本切片是 T2/T3 第 1 个工具链资格关口内的三个剩余工件静态证据尝试，
 承接已独立审查通过的
 [decoder evidence](TF00_T2_T3_PREBUILT_DECODER_EVIDENCE_EXECUTION.md)。
-独立计划/dispatch review 通过前不得调用 `--stage assets`。本项完成后，
+现可按已审锁执行唯一一次 `--stage assets`。本项完成后，
 原定两个交付步骤中的本项消耗一个；它不增加两个关口或自动打开 runtime。
 工具链=`not-qualified`、T2/T3=`unknown`、BP05 blocked。
 

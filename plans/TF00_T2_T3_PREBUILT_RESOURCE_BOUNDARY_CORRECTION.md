@@ -176,8 +176,8 @@ SHA）41 项测试、语法检查和直接 offline CLI 均通过。原字节异�
 `845261c8fe909a4c0cf15ba567ef4c5416113fb0775ae8eda5ccb571578c445d`；
 独立结果 review=`0/0/0`，仅接受 limited inspection-only decoder evidence。
 v3 scratch 与 `RESULT.md` 缺失，单一 wheel quarantine 保留供后续受限检查；
-以下 assets 执行 receipt 仅作为独立
+以下 assets 执行 receipt 随独立
 [assets evidence execution](TF00_T2_T3_PREBUILT_ASSETS_EVIDENCE_EXECUTION.md)
-计划的待审 dispatch；该计划通过 exact review 前不得调用 assets。
+计划的 dispatch 通过 exact review=`0/0/0`；仅允许其一次 assets 调用。
 
 DecoderEvidenceReview=passed; DecoderEvidenceResultSHA256=845261c8fe909a4c0cf15ba567ef4c5416113fb0775ae8eda5ccb571578c445d

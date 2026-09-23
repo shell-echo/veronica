@@ -2,7 +2,7 @@
 
 ## Status and decision boundary
 
-`in_progress / static-result-review-pending`。这是已关闭的
+`in_progress / static-result-minor-correction-review-pending`。这是已关闭的
 [artifact inspection](TF00_T2_T3_PREBUILT_ARTIFACT_INSPECTION.md) 之后的一条独立路线，
 仍属于第 1 个工具链资格关口，不新增 TF00 宏观关口。仓库所有者在得知旧路线因
 传输错误关闭、后续需要另立可审查获取方案后要求继续。本路线只授权受限、只读的
@@ -160,7 +160,9 @@ finding 已关闭，19 项离线测试、五路径范围和格式检查通过。
 
 唯一真实八文件获取及静态检查已执行一次，8/8 文件均在第一次 GET 中与锁定
 size/SHA-256 匹配，共传输 82,522,277 bytes；CLI checksum 匹配，扫描
-3,294 个成员。scratch 清理后无同前缀目录、7233/7243/9090 listener。
+3,294 个成员。scratch 清理后无同前缀目录、7233/7243/9090 listener，
+独立 `pgrep` 检查亦未发现 inspector、T2/T3 runner 或 Temporal `start-dev`
+残留进程。
 [RESULT](../feasibility/tf00/t2_t3_prebuilt_recovery_v1/RESULT.md) 保存受限
 成员、license、Mach-O、metadata 与来源核对证据，并提出
 `ToolchainQualification=not-qualified`：Python bundle 中 Tcl/Tk/Itcl/Thread
@@ -168,6 +170,11 @@ size/SHA-256 匹配，共传输 82,522,277 bytes；CLI checksum 匹配，扫描
 未闭合。PyPI 对 exact SDK wheel 的 provenance 已另外核对。这个结论待独立
 exact candidate Commit 审查；不能进入第 2 个 runtime 关口。T2/T3=`unknown`，
 BP05 不变，本路线不自动扩展。
+
+初次 RESULT exact review=`0 blocker / 0 major / 1 minor`。唯一 Minor
+`REC-RESULT-R1-m1` 是 RESULT/计划未记录已执行的相关进程残留检查；复查仍无
+匹配进程，现已在两处补全。此同范围记录修正待独立 exact re-review，
+未改变 JSON、资格判断或获取次数。
 
 ## Stop conditions
 

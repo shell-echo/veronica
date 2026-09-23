@@ -19753,10 +19753,13 @@ service, worker nor workflow ran. The following gaps prevent a positive result:
   dependency closure. No absence-of-vulnerability claim is made.
 
 Post-run checks found no `feasibility/tf00/.t2t3-prebuilt-recovery-*` scratch
-directory and no listener on TCP 7233, 7243 or 9090. No installer or downloaded
-binary was executed. The earlier inspection route's `URLError` cause remains
-unknown; this successful transfer does not diagnose it. This route's one real
-acquisition is consumed, so the result cannot be promoted by an unreviewed retry
-or by assuming missing facts. Independent exact-candidate result review is
-pending. Until that review closes, no downstream runtime planning or execution
-is authorized; T2/T3 remain `unknown` and BP05 remains blocked.
+directory, no listener on TCP 7233, 7243 or 9090, and no related inspector,
+T2/T3 runner or Temporal `start-dev` process in a separate `pgrep` check. No
+installer or downloaded binary was executed. The earlier inspection route's
+`URLError` cause remains unknown; this successful transfer does not diagnose it.
+This route's one real acquisition is consumed. The result cannot be promoted
+by an unreviewed retry or by assuming missing facts. After one minor correction
+to the cleanup record, independent exact-candidate result review is pending.
+Until that review closes,
+no downstream runtime planning or execution is authorized; T2/T3 remain
+`unknown` and BP05 remains blocked.

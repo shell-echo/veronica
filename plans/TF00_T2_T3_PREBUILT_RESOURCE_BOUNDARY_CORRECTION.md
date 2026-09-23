@@ -8,14 +8,14 @@ review 与 `v3` 三文件技术候选的独立 exact review 均为
 执行 review receipt 现作为独立
 [decoder evidence execution](TF00_T2_T3_PREBUILT_DECODER_EVIDENCE_EXECUTION.md)
 计划的 dispatch 写入；该计划独立 exact review=`0/0/0` 已通过，
-仅允许其一次 decoder stage。仓库所有者已授权继续处理
+唯一 decoder stage 已执行并完成独立结果审查。仓库所有者已授权继续处理
 [已关闭的资源边界路线](TF00_T2_T3_PREBUILT_RESOURCE_BOUNDARY_SUCCESSOR.md)
 独立技术复审剩余的两个 Major。本计划是 T2/T3 第 1 个工具链资格关口内的
 独立 successor，修复候选必须写入新的 `v3` namespace；不得修改已拒绝的
 `v2` 三文件或旧 `v1` 草稿。计划接受与离线候选创建均不授权
 artifact GET、decoder 导入、安装、runtime、结果发布或工具链资格结论。
 T2/T3=`unknown`，工具链=`not-qualified`，BP05 仍 blocked。原定 2 个
-关口不变；4 个交付步骤中的技术候选已完成，剩余 3 个。
+关口不变；4 个交付步骤中的技术候选与 decoder 证据已完成，剩余 2 个。
 
 ## Applicable authority and inputs
 
@@ -139,14 +139,15 @@ artifact GET 或 decoder 导入。计划和技术 review 各最多允许一次
 
 ## Remaining risk
 
-当前技术候选及执行 dispatch 均通过独立 review，但仍没有实际工件证据。
+当前技术候选、decoder dispatch 与 decoder 证据均通过独立 review；
+其他三个工件仍没有本路线的补充静态证据。
 当前主机的真实 canary
 曾因 50 ms 采样间隔超限和 30 ms `ps` 超时而 fail closed，随后当前树与
 无 Git 投影的离线测试均通过；这说明执行可用性受主机调度影响，不能
 放宽采样边界或据一次通过宣称稳定。采样间隔中的瞬时 RSS 峰值、
 native wheel 供应链、license、
 组件和安全通告闭包仍需按两阶段流程评估；静态资格不能证明 T2/T3
-durability，也不能启动 BP05。下一交付是 decoder evidence，不能自动开始。
+durability，也不能启动 BP05。下一交付是独立授权的 assets evidence。
 
 ## Current technical candidate
 
@@ -175,4 +176,8 @@ SHA）41 项测试、语法检查和直接 offline CLI 均通过。原字节异�
 `845261c8fe909a4c0cf15ba567ef4c5416113fb0775ae8eda5ccb571578c445d`；
 独立结果 review=`0/0/0`，仅接受 limited inspection-only decoder evidence。
 v3 scratch 与 `RESULT.md` 缺失，单一 wheel quarantine 保留供后续受限检查；
-assets 执行 receipt 尚未发布。
+以下 assets 执行 receipt 仅作为独立
+[assets evidence execution](TF00_T2_T3_PREBUILT_ASSETS_EVIDENCE_EXECUTION.md)
+计划的待审 dispatch；该计划通过 exact review 前不得调用 assets。
+
+DecoderEvidenceReview=passed; DecoderEvidenceResultSHA256=845261c8fe909a4c0cf15ba567ef4c5416113fb0775ae8eda5ccb571578c445d

@@ -2,13 +2,13 @@
 
 ## Status and decision
 
-`accepted / plan-reviewed-technical-candidate-ready`。独立 exact plan review 为
-`0 blocker / 0 major / 0 minor`；当前仅 ProjectControl 计划已接受，`v3`
-离线技术候选尚未创建。仓库所有者已授权继续处理
+`in_progress / technical-candidate-review-pending`。独立 exact plan review 为
+`0 blocker / 0 major / 0 minor`；`v3` 三文件离线技术候选已创建并通过
+当前验证，尚未通过独立 technical review。仓库所有者已授权继续处理
 [已关闭的资源边界路线](TF00_T2_T3_PREBUILT_RESOURCE_BOUNDARY_SUCCESSOR.md)
 独立技术复审剩余的两个 Major。本计划是 T2/T3 第 1 个工具链资格关口内的
 独立 successor，修复候选必须写入新的 `v3` namespace；不得修改已拒绝的
-`v2` 三文件或旧 `v1` 草稿。本次只创建和审查 ProjectControl 计划，不授权
+`v2` 三文件或旧 `v1` 草稿。计划接受与离线候选创建均不授权
 artifact GET、decoder 导入、安装、runtime、结果发布或工具链资格结论。
 T2/T3=`unknown`，工具链=`not-qualified`，BP05 仍 blocked。原定 2 个
 关口/4 个交付步骤不变，第 1 个交付尚未完成。
@@ -135,7 +135,26 @@ artifact GET 或 decoder 导入。计划和技术 review 各最多允许一次
 
 ## Remaining risk
 
-本计划还没有技术候选、review receipt 或实际工件证据。未来即使两个
+当前技术候选尚无 review receipt 或实际工件证据。当前主机的真实 canary
+曾因 50 ms 采样间隔超限和 30 ms `ps` 超时而 fail closed，随后当前树与
+无 Git 投影的离线测试均通过；这说明执行可用性受主机调度影响，不能
+放宽采样边界或据一次通过宣称稳定。未来即使两个
 缺陷关闭，采样间隔中的瞬时 RSS 峰值、native wheel 供应链、license、
 组件和安全通告闭包仍需按两阶段流程评估；静态资格不能证明 T2/T3
 durability，也不能启动 BP05。当前第 1 个交付尚未完成。
+
+## Current technical candidate
+
+`feasibility/tf00/t2_t3_prebuilt_supplement_v3/` 仅有 `LOCKS.json`、
+`inspect_supplement.py`、`tests/test_inspection.py` 三个文件；lock SHA-256 为
+`62af17b3c111a0ee681d5eea6f82544803fd9957ae299ee5fba3577eeb63b8b6`，
+code SHA-256 为
+`995d2994f2e0ebe95acf5dbf391820df959fabb2c9ec32997b89d0d907acaf8c`。
+候选把清理边界覆盖到 quarantine claim 后的预算初始化、输入检查、
+preflight 与结果写入；清理成功的普通失败记录 `verified-absent`，清理
+失败或结果无法发布则 fail closed。`cleanup-decoder` 跳过无关静态工具
+检查，仍验证相关记录与隔离区身份。CLI/protobuf native 文件使用独立
+确定性名称，继续使用独占创建与累计 scratch 检查。当前树 41 项离线测试、
+无 Git task-local 投影 41 项测试、语法检查和直接 offline CLI 均通过。
+候选未获独立审查，不得 artifact GET、decoder import 或结果发布；
+`DECODER_RESULT.md`、`RESULT.md` 和 v3 scratch/quarantine 均不存在。

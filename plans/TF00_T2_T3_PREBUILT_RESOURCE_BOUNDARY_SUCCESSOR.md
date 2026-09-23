@@ -2,7 +2,10 @@
 
 ## Status and decision
 
-`in_progress / plan-review-pending`。仓库所有者在
+`ready / reviewed-resource-boundary-plan`。初次独立 exact plan review 为
+`0 blocker / 1 major / 0 minor`；唯一同范围修正的 exact re-review 为
+`0 blocker / 0 major / 0 minor`。现在仅允许 v2 技术候选写入和离线验证，
+不允许 artifact GET 或 decoder 导入。仓库所有者在
 [已关闭的 supplemental route](TF00_T2_T3_PREBUILT_SUPPLEMENTAL_QUALIFICATION.md)
 因本机无法执行 1 GiB 地址空间硬限制而停止后，明确授权继续。
 本计划是同一个 T2/T3 **第 1 个工具链资格关口**内部的独立资源边界
@@ -39,7 +42,7 @@ output-file 限制则能用于 Python 子进程。实际严格 sandbox profile �
 RSS，低阈值负例中确实终止并回收了超阈值 worker。这些是当前主机的
 局部观察，正式执行前必须复验。
 
-初次独立计划审查=`0 blocker / 1 major / 0 minor`，指出旧 v1 draft 的
+初次独立计划审查指出旧 v1 draft 的
 宽泛 Mach/XPC/system-socket、环境与继承 FD 边界不能继承。修正前的
 进一步离线诊断表明：只导入主机
 `/System/Library/Sandbox/Profiles/dyld-support.sb`

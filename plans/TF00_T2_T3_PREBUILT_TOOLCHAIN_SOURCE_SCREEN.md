@@ -2,12 +2,13 @@
 
 ## Status and decision
 
-`in_progress / source-screen-candidate`。本切片承接已接受的
+`accepted / reviewed-source-screen-closed`。本切片承接已接受的
 [distinct re-entry assessment](TF00_T2_T3_DISTINCT_REENTRY_ASSESSMENT.md)，
 只完成第 1 个工具链资格关口中的官方来源与发布元数据筛查。
 **SourceScreen=admissible-for-contained-artifact-inspection；ToolchainQualification=not-qualified**。
 这不选择执行工具链，也不恢复旧 U2、v1-v3 acquisition candidate 或其授权。
 本切片只有一次三路径判断、验证和必要独立审查；finding 不自动增加步骤。
+该判断已完成，本切片剩余 **0 步**。
 
 ## Scope, authority and inputs
 
@@ -83,6 +84,11 @@ exact asset name/bytes/digest 与 SDK requirements，并与旧锁只读比较。
 白名单、链接、UTF-8/LF/final LF、`git diff --check`。因本判断涉及供应链与跨
 BP01/BP03R1/BP04 reliability，独立 reviewer 审查精确 candidate Commit；有
 blocker/major 时不得收口为 accepted。
+
+最终三路径 candidate 的独立 exact-Commit 审查=`0 blocker / 0 major / 0 minor`；
+r24 accepted-consumption、TF00 portable report verifier 与 23 项测试、官方发布
+元数据交叉核对、链接/格式和 Git 检查均通过。审查结论只接受 source screen，
+不授予 artifact acquisition、install、runtime 或 T2/T3 disposition。
 
 ## Stop conditions
 

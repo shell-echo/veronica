@@ -2,15 +2,22 @@
 
 ## Status and decision
 
-`in_progress / dispatch-reviewed-one-shot-ready`。本计划与 assets 执行
+`blocked / preflight-rss-monitor-gap-no-assets-invocation`。本计划与 assets 执行
 receipt 的独立 exact review=`0 blocker / 0 major / 0 minor`；仓库所有者已
 授权继续下一个交付项。
 本切片是 T2/T3 第 1 个工具链资格关口内的三个剩余工件静态证据尝试，
 承接已独立审查通过的
 [decoder evidence](TF00_T2_T3_PREBUILT_DECODER_EVIDENCE_EXECUTION.md)。
-现可按已审锁执行唯一一次 `--stage assets`。本项完成后，
-原定两个交付步骤中的本项消耗一个；它不增加两个关口或自动打开 runtime。
+调用前原样 `--stage offline` canary 返回 `HALT:rss-monitor-gap`，命中
+停止条件；`--stage assets` **未调用**，本路线不重试、不再发起本项 GET。
+原定两个交付步骤均未完成；本切片不增加两个关口或自动打开 runtime。
 工具链=`not-qualified`、T2/T3=`unknown`、BP05 blocked。
+
+预检后 `RESULT.md` 与 v3 scratch 均不存在，未发现相关 runner 进程；
+已审 decoder 的单一 wheel quarantine 仍保持 owner/type/mode/size/Digest
+不变。assets 的额外 artifact GET=`0`，未在 sandbox 中导入 decoder。
+执行 receipt 已从 v3 correction plan 撤销，以使技术 gate 也 fail closed；
+decoder 结果的 limited inspection-only 审查结论仍有效。
 
 ## Applicable authority and inputs
 
@@ -115,13 +122,14 @@ size/SHA-256、预算、静态输出、文件身份、scratch/quarantine absence
 
 本阶段允许在受限 sandbox 中导入已审 decoder wheel，仅用于静态解读
 锁定的 Python full archive；不把该导入称为安装、工具链资格或 runtime。
-50 ms RSS 采样仍是观察性控制，不宣称硬内存隔离。
+50 ms RSS 采样仍是观察性控制，不宣称硬内存隔离。本次未进入导入阶段；
+主机调度使调用前 canary 的采样间隔超限，按计划停止。
 
 ## Remaining risk
 
 decoder sdist 同时含 BSD/GPL 文本，许可证适用性仍须按实际组成判断。
 Python full archive 的嵌入组件版本和通告可能无法由静态扫描闭合；
 PyPI/GitHub/OSV 的一次响应不能证明可复现构建或持续无漏洞。
-若 `RESULT.md` 仍报告 component/license/advisory 缺口，即使三项字节
-完全匹配，工具链仍是 `not-qualified`，第 2 个 T2/T3 runtime 关口
-不能启动。当前剩余 2 个关口/2 个交付步骤；本切片不新增步骤。
+因未生成 `RESULT.md`，三个工件的补充静态证据仍缺失，工具链仍是
+`not-qualified`，第 2 个 T2/T3 runtime 关口不能启动。当前仍有 2 个
+未完成关口/2 个原定交付步骤，但本路线已 blocked，无自动后继或重试。

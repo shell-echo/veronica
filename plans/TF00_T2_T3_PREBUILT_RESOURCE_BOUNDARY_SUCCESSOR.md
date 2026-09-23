@@ -2,11 +2,12 @@
 
 ## Status and decision
 
-`in_progress / technical-candidate-correction-review-pending`。初次独立 exact plan review 为
+`blocked / technical-candidate-correction-review-failed-route-closed`。初次独立 exact plan review 为
 `0 blocker / 1 major / 0 minor`；唯一同范围修正的 exact re-review 为
 `0 blocker / 0 major / 0 minor`。v2 技术候选初次独立 review 为
-`1 blocker / 4 major / 0 minor`；唯一同范围修正已通过离线验证，待 exact re-review。
-不允许 artifact GET 或 decoder 导入。仓库所有者在
+`1 blocker / 4 major / 0 minor`；唯一同范围修正的 exact re-review 为
+`0 blocker / 2 major / 0 minor`。修正候选未被接受，路线按停止条件关闭，
+不得在本路线内二次修正；不允许 artifact GET 或 decoder 导入。仓库所有者在
 [已关闭的 supplemental route](TF00_T2_T3_PREBUILT_SUPPLEMENTAL_QUALIFICATION.md)
 因本机无法执行 1 GiB 地址空间硬限制而停止后，明确授权继续。
 本计划是同一个 T2/T3 **第 1 个工具链资格关口**内部的独立资源边界
@@ -246,10 +247,18 @@ quarantine 清理吞错、离线矩阵不足。唯一同范围修正要求 worke
 member magic 发现安装投影 Mach-O，记录 RPATH 并锁定静态工具 Digest；Go
 dependency 全集超出通告预算或 Python 内嵌组件身份不全时明确保持
 `not-qualified`；quarantine 删除必须证明 absence，失败进入 terminal 状态。
-34 项离线测试、本机 sandbox canary、50 MiB 负向 RSS kill/reap 通过；修正
-**尚未独立复审**，不继承初次失败候选的验证或结论。
-`TechnicalCandidateReview` 尚未通过，`DecoderEvidenceReview` 尚未开始。
+34 项离线测试、本机 sandbox canary、50 MiB 负向 RSS kill/reap 通过；
+但唯一同范围修正的独立 exact re-review=`0 blocker / 2 major / 0 minor`。
+首个 Major：`asset_evidence()` 在 quarantine claim 后、清理 `try/finally`
+之前仍可因输入漂移、preflight 或首次结果写入失败而残留 quarantine；
+`cleanup-decoder` 也会被与清理无关的静态工具漂移阻断。第二个 Major：CLI
+扫描留下的 `scratch/native-00000` 与随后的 protobuf 提取同名，导致
+`FileExistsError`，现有 34 项测试未覆盖这条顺序路径。采样 RSS 的非硬限制
+风险在本次受限静态检查中获得有条件认可，但不能抵消这两个 Major。
+`TechnicalCandidateReview=failed`，v1 草稿和 v2 候选均为未接受的保留证据；
+`DecoderEvidenceReview` 尚未开始。
 代码默认只运行离线探针，decoder/assets 阶段按本计划中的 exact 文件 Digest
 和独立审查记录闸门 fail closed。没有 artifact GET、decoder 导入、安装、runtime
-或正向工具链资格。下一步为冻结同范围修正并做未参与编写者的 exact-Commit 复审，
-审查须特别裁定 50 ms RSS 采样并非硬内存边界这一剩余风险。
+或正向工具链资格。本路线 `RouteDisposition=closed-no-automatic-correction`；
+只有另行授权并索引独立 successor plan，才能处理剩余 Major。该修复仍属于
+第 1 个工具链资格关口，不增加原定 2 个关口/4 个交付步骤。

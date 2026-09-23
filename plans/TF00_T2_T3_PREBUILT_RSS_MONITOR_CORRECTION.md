@@ -2,9 +2,11 @@
 
 ## Status and decision
 
-`in_progress / plan-correction-review-pending`。初次独立 exact plan review=
+`in_progress / corrected-plan-reviewed-v4-candidate-authorized`。初次独立 exact plan review=
 `0 blocker / 2 major / 0 minor`：原生调用缺独立超时/回收控制，且 ABI
-provenance 不足。下述同范围修正待复审；复审通过前不得创建 v4。
+provenance 不足。下述同范围修正独立 exact re-review=
+`0 blocker / 0 major / 0 minor`；仅授权创建离线 preexecution-only v4
+技术候选，不授权 artifact GET、decoder import、assets 或 runtime。
 Owner 已授权继续处理
 [assets evidence execution](TF00_T2_T3_PREBUILT_ASSETS_EVIDENCE_EXECUTION.md)
 调用前的 `rss-monitor-gap`。该路线已 blocked 且不重试；本计划是独立

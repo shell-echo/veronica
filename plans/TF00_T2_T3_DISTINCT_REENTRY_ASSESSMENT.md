@@ -2,7 +2,7 @@
 
 ## Status and decision
 
-`in_progress`。这是仓库所有者本次继续工作所授权的一次只读 ProjectControl 判断，
+`accepted / reviewed-route-closed`。这是仓库所有者本次继续工作所授权的一次只读 ProjectControl 判断，
 不是已退役 U2 的续跑或 acquisition/runtime dispatch。决定只回答：现有输入能否解除
 T2/T3 的 `unknown`，以及是否存在比旧 CPython 源码构建更小的独立后继方向。
 
@@ -11,7 +11,8 @@ T2/T3 的 `unknown`，以及是否存在比旧 CPython 源码构建更小的独�
 acquisition candidates 保持原有终态；TF00 及 BP05 状态不变。
 
 本切片只有一个宏观步骤：完成本判断、三路径状态同步、验证和必要独立审查后收口；
-不因 finding 自动增加步骤。后继若要执行，须新索引独立切片。
+不因 finding 自动增加步骤。本切片已完成，剩余 **0 个宏观步骤**。后继若要执行，
+须新索引独立切片。
 
 ## Applicable authority and observed inputs
 
@@ -118,6 +119,11 @@ observation，不可成为平台权威事实。
   保证旧技术文件和无关未跟踪内容不变。
 - 因涉及跨 BP01/BP03R1/BP04 可靠性和依赖来源，未参与写入者需对精确 candidate
   Commit 独立审查；blocker/major 未关闭则本判断不能 `accepted`。
+
+最终三路径交付的独立审查=`0 blocker / 0 major / 0 minor`。r24 accepted-consumption、
+TF00 portable report verifier、23 项 report tests、runtime v2 verifier/15 项专项测试、
+三路径范围、链接/格式与 Git diff/Commit 检查均通过。此审查不构成工具链资格、
+T2/T3 disposition 或 BP05 接受。
 
 ## Stop conditions
 

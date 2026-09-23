@@ -2,9 +2,9 @@
 
 ## Status
 
-`in_progress / s1-accepted-s2-terminal-assessment-pending`
+`in_progress / s2-terminal-review-pending`
 
-`CurrentBP05AffectedConclusionSuccessorAssessment={bp05-affected-conclusion-successor-assessment, in_progress, s1-accepted-s2-terminal-assessment-pending, this-plan-plus-two-readers}; token=bp05-affected-conclusion-successor-assessment-s1-accepted-s2-pending-v1`
+`CurrentBP05AffectedConclusionSuccessorAssessment={bp05-affected-conclusion-successor-assessment, in_progress, s2-terminal-review-pending, this-plan-plus-two-readers}; token=bp05-affected-conclusion-successor-assessment-s2-terminal-review-pending-v1`
 
 The repository owner authorized this distinct successor after the predecessor
 BP05 entry route closed with an independently reviewed blocked handoff. This
@@ -62,11 +62,11 @@ from the report.
 | T6 | `unknown` | `mature-pass-rule-unsatisfied-and-cleanup-was-later-reconciled` | all separately owned T6 affected cells remain blocked; reference-harness pass is insufficient |
 | T7 | `unknown` | `native-artifact-unavailable-before-candidate-execution` | exact affected closure remains blocked |
 
-## Owner-separated affected-conclusion candidate
+## S1-reviewed owner-separated affected-conclusion map
 
-The following cells are a review candidate. “Owner” names the accepted writer of
-the semantic fact. BP05 owns only the later Witness/freeze conclusion and cannot
-rewrite any listed fact.
+The following cells passed S1 independent review. “Owner” names the accepted
+writer of the semantic fact. BP05 owns only the later Witness/freeze conclusion
+and cannot rewrite any listed fact.
 
 | Cell | Accepted semantic owner and fact boundary | BP05 conclusion affected | Current effect and recovery |
 |---|---|---|---|
@@ -86,9 +86,8 @@ rewrite any listed fact.
 | T7.a | BP04 Observability Policy Authority: governed correlation, propagation, sampling, export, retention, latency attribution, export isolation, backend-failure isolation and one-way usage projection policy | vendor-neutral observability Witness closure | T7 `unknown`; blocked even if no public extension target is selected |
 | T7.b | BP03 data-governance and accounting owners: redaction, retention, no-export and TechnicalUsage authority boundaries consumed by BP04 | policy isolation and telemetry-non-authority Witness closure | T7 `unknown`; blocked without current positive T7 support; telemetry cannot become usage authority |
 
-The candidate assessment decision is
-`partitioned-bp05-plan-correction-eligible`. It means only that a later plan
-correction may:
+The S2 candidate decision is `partitioned-bp05-plan-correction-eligible`. It
+means only that a later separately indexed and authorized plan correction may:
 
 - replace the stale blanket “any unknown prevents all BP05 work” wording with the
   accepted affected-conclusion rule;
@@ -170,6 +169,36 @@ This route has exactly two macro stages and cannot expand automatically:
 
 S1 is accepted. One unfinished macro stage remains: S2.
 
+## S2 terminal assessment candidate
+
+`TerminalDecisionCandidate=partitioned-bp05-plan-correction-eligible`.
+
+The accepted r24 `ADR-BP00-005-R2` blocks an affected BP05 conclusion when its
+applicable feasibility input is inconclusive; it does not make every BP05
+planning action depend on seven positive results. The current report binds
+T1-T7 once each, with T1/T4=`pass`, T2/T3/T5/T6/T7=`unknown`, no reported
+`fail` or veto, and `bp05_authorized=false`. S1 review closed the owner-mapping
+findings without changing this vector. Therefore the only eligible next write
+is a new, separately indexed BP05 **plan correction** that replaces the stale
+blanket stop, carries the S1 owner-separated map, and permits planning of
+conclusion-independent Witness structure and runtime-composition classification.
+
+The five unknown hypotheses still block their exact Witness/freeze conclusions;
+T5 Kernel portability stays blocked even if the target PublicExtensionPort set
+is empty, and T7 stays relevant in that case. T1/T4 passes only support their
+exact inputs and do not select a technology or satisfy a Gate. Missing accepted
+applicability remains blocked rather than becoming `not_applicable`. BP05 final
+acceptance, CT00, Kernel freeze readiness and any canonical Blueprint writer
+remain unauthorized. A current, exact positive report can support reopening an
+affected cell; inconclusive input cannot, and fail/veto requires the exact
+upstream accepted revision or authorized removal specified in Scope.
+
+The alternative `bp05-plan-correction-blocked-with-exact-requirements` is not
+selected because the verified accepted inputs establish a safe boundary for
+correcting the planned text, without closing an unknown cell. This decision is
+only a Repository ProjectControl result. It becomes terminal only after an
+independent exact three-path S2 review with no blocker or major finding.
+
 ## Validation and review
 
 - Run the r24 accepted-consumption verifier with the exact trusted tuple.
@@ -249,6 +278,6 @@ two-stage route are unchanged. Corrected independent exact review=
 
 ## Next action
 
-Materialize the S2 terminal assessment from the accepted owner-separated map,
-reverify the locked inputs, obtain its independent exact three-path review and
-close this route. One macro stage remains.
+Obtain an independent exact three-path review of the S2 terminal assessment
+candidate. If it has no blocker or major finding, publish the decision and
+close this route with zero remaining macro stages.

@@ -1,6 +1,6 @@
 # Veronica 项目状态
 
-> 最后更新：2026-09-22
+> 最后更新：2026-09-23
 
 Veronica 仍处于 Blueprint architecture design。BP00、BP00R1、BP00R2、BP00R3、BP00R4、BP01、
 BP02、BP02R1、BP02R2、BP03、BP03R1、BP03R2、BP03R3、BP04 与 RC00 均为 `accepted`；TF00 已以
@@ -337,7 +337,7 @@ correction successor `2a513be` 已通过独立 `0/0/0` review 并接受；R4 can
 | TF00-F3B2S-CORR | `accepted` | F3B2 successor consumption publication/closeout ordering correction | [F3B2 successor consumption correction](plans/TF00_F3B2_SUCCESSOR_CONSUMPTION_CORRECTION.md) | correction 独立 review=`0 blocker / 0 major / 0 minor`；唯一顺序为 smoke/cleanup/final verifier -> observation publication -> post-run closeout -> consumption。r4 binding、legacy F3B2/F3B3 blocking、technical candidate 与运行授权均保持不变。 |
 | RC00 | `accepted` | R0 只读 readiness、R1、R2、R3 与 R4 均已完成；R4 candidate `b917d1a` 相对 baseline `71e5d73` 通过独立 review=`0/0/0`，65-path retained tree 的 no-Git self-contained 验证已闭合；R4 未修改 r24、TF00、BP05 semantic 或 trusted tuple。 |
 | BP05-ENTRY-TF00-IMPACT | `blocked` | `CurrentBP05EntryScopeTF00ImpactReconciliation={bp05-entry-scope-tf00-impact-reconciliation, blocked, r3-reviewed-terminal-handoff-route-closed, this-plan-plus-two-readers}; token=bp05-entry-scope-tf00-impact-reconciliation-r3-reviewed-route-closed-v1`。R1 corrected review=`0/0/0`；R2 review=`0/3/0`且candidate immutable within this route；R3 blocked handoff review=`0/0/0`。`TerminalDecision=bp05-writer-blocked-with-exact-upstream-requirements` 已发布五项exact recovery requirements；路线关闭且剩余0个宏观阶段。未来只能由owner授权distinct successor assessment；未授权任何 Blueprint/BP05 canonical或技术/外部操作。 |
-| BP05-AFFECTED-CONCLUSION-SUCCESSOR | `in_progress` | `CurrentBP05AffectedConclusionSuccessorAssessment={bp05-affected-conclusion-successor-assessment, in_progress, s1-accepted-s2-terminal-assessment-pending, this-plan-plus-two-readers}; token=bp05-affected-conclusion-successor-assessment-s1-accepted-s2-pending-v1`。S1 initial review=`0/2/0`，唯一same-scope correction复审=`0/0/0`并关闭T1/T7 owner findings；S1已接受。固定两阶段，当前只剩S2一个终态阶段且不得自动扩展；未授权BP05 plan/canonical writer、技术或外部操作。 |
+| BP05-AFFECTED-CONCLUSION-SUCCESSOR | `in_progress` | `CurrentBP05AffectedConclusionSuccessorAssessment={bp05-affected-conclusion-successor-assessment, in_progress, s2-terminal-review-pending, this-plan-plus-two-readers}; token=bp05-affected-conclusion-successor-assessment-s2-terminal-review-pending-v1`。S1 initial review=`0/2/0`，唯一correction复审=`0/0/0`；S2候选决定为`partitioned-bp05-plan-correction-eligible`，独立审查待完成。固定两阶段，当前剩余S2一个阶段；五项unknown结论、BP05 canonical writer及CT00仍阻塞。 |
 | BP05 | `planned` | BP04 accepted dependency 已满足；TF00 v2 report 已接受但终态为`blocked-terminal`，五项hypothesis仍为`unknown`。BP05 canonical writer未授权，当前由`BP05-AFFECTED-CONCLUSION-SUCCESSOR`评估精确plan-correction边界。 |
 
 ## 换机续作入口

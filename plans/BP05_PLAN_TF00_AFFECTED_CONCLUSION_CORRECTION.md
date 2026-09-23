@@ -2,7 +2,7 @@
 
 ## Status
 
-`in_progress / candidate-review-pending`。本切片由仓库所有者授权，独立于已关闭的
+`accepted / reviewed-route-closed`。本切片由仓库所有者授权，独立于已关闭的
 [BP05 affected-conclusion assessment](BP05_AFFECTED_CONCLUSION_SUCCESSOR_ASSESSMENT.md)。
 这是一个受限的 ProjectControl 计划修正，不是 BP05 Blueprint candidate 或 TF00 后继执行。
 
@@ -72,6 +72,8 @@
 审查，然后机械同步终态并关闭。允许一次不扩展范围的同阶段修正；如仍有 blocker/major，记录
 finding 并关闭为 `blocked`。审查和修正不自动增加宏观步骤或授权后继。
 
+该步骤已完成；当前剩余 **0 个宏观步骤**。
+
 ## Validation and review
 
 - 以完整 trusted tuple 运行 r24 accepted-consumption verifier。
@@ -84,6 +86,10 @@ finding 并关闭为 `blocked`。审查和修正不自动增加宏观步骤或�
 - 未参与写入者对精确 candidate Commit 做独立审查。任何 blocker/major 在允许的一次同范围修正后
   仍未关闭即不得接受。
 - 确认 r24、TF00、Blueprint、Contract、Application、Module 和外部状态未改变。
+
+独立 exact-Commit review=`0 blocker / 0 major / 0 minor`。r24 accepted-consumption、
+TF00 portable verifier、23 项 report tests、四路径链接/格式和 `git diff --check` 均通过；
+无需同阶段修正。此审查只是 Repository ProjectControl 验证，不提升 BP05、TF00 或平台成熟度。
 
 ## Stop conditions
 
@@ -119,4 +125,6 @@ finding 并关闭为 `blocked`。审查和修正不自动增加宏观步骤或�
 
 ## Next action
 
-审查本四路径 correction candidate。若通过，则发布 `accepted` 终态并关闭本切片，剩余 0 步。
+本切片无后续步骤。下一项如继续架构工作，应另行索引受限的 BP05 ProjectControl readiness，
+只处理结论无关的 Witness 结构、blocked consumption matrix 与 runtime composition classification；
+五项受影响结论和 canonical writer 仍未获准。

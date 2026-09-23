@@ -9,6 +9,8 @@
 `accepted`，CT00 不能规划。后继可另行索引 ProjectControl 切片，准备与这些结论无关的
 Witness 结构、TF00 consumption matrix 和 runtime composition classification；当前仍没有 BP05
 canonical Blueprint writer 授权。
+本计划的 TF00 受影响结论修正已通过独立 `0 blocker / 0 major / 0 minor` 审查；
+BP05 本身仍为 `planned`。
 
 ## 目标
 

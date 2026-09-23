@@ -2,7 +2,7 @@
 
 ## Status and decision boundary
 
-`in_progress / corrected-technical-candidate-review-pending`。这是已关闭的
+`in_progress / corrected-technical-candidate-reviewed-execution-ready`。这是已关闭的
 [artifact inspection](TF00_T2_T3_PREBUILT_ARTIFACT_INSPECTION.md) 之后的一条独立路线，
 仍属于第 1 个工具链资格关口，不新增 TF00 宏观关口。仓库所有者在得知旧路线因
 传输错误关闭、后续需要另立可审查获取方案后要求继续。本路线只授权受限、只读的
@@ -151,14 +151,18 @@ license/成员/组件/内嵌版本证据，并明确 provenance/advisory 未闭�
 `RESULT.md`。程序保持 `ToolchainQualification=not-qualified`，直到独立
 source/provenance/advisory 与组件审查实际闭合；任何缺口都不能改为正向资格。
 19 项离线测试通过，包含跨 tar PAX/header-only、publisher/CLI checksum、
-redirect hop、完整 license 后缀、内嵌版本和真实静态工具输出回收。修正
-candidate 尚待独立复审，八文件获取仍未执行。
+redirect hop、完整 license 后缀、内嵌版本和真实静态工具输出回收。
+
+修正 technical candidate 独立复审=`0 blocker / 0 major / 0 minor`；三项
+finding 已关闭，19 项离线测试、五路径范围和格式检查通过。RESULT 与 scratch
+在审查时均不存在。现在仅允许本计划的一次真实八文件获取与静态检查；
+这不预判资格或 T2/T3 结果。
 
 ## Stop conditions
 
 上游 accepted input 或锁漂移、发布元数据不匹配、一次允许修正后的程序复审
-仍有 blocker/major、
-预算/来源/路径/清理边界不可强制、任何传输或静态检查异常、所需许可证/来源/
+仍有 blocker/major、预算/来源/路径/清理边界不可强制、任何传输或静态检查异常、
+所需许可证/来源/
 安全证据未闭合、结果审查 blocker/major：停止受影响的后继写入，保留
 可审查差异并记录 `not-qualified`。本路线无自动重试以外的扩容、替代镜像、
 更换版本或 successor。

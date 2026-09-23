@@ -36,6 +36,9 @@ SHA-256；任何错误停止后续请求。下载内容未执行、安装或解�
 `feasibility/tf00/.t2t3-prebuilt-inspection-*` 无残留；目标 TCP 端口
 `7233/7243/9090` 无 listener；无本检查、Temporal dev server 或 T2/T3 runner
 残留进程。下载的四个文件已随 scratch 删除，不能被后继当作可复用或已审查资产。
+独立 result review 为 `0 blocker / 0 major / 0 minor`。reviewer 无法在 scratch
+删除后重新计算这四个文件的 Digest；上述匹配仅是本次终端观察，不构成可复用的
+artifact 资格证据，也不影响 `not-qualified` 结论。
 
 ## Decision and remaining risk
 

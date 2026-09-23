@@ -2,7 +2,7 @@
 
 ## Status and decision boundary
 
-`blocked / transfer-error-before-archive-inspection`。本切片是已接受的
+`blocked / reviewed-transfer-error-route-closed`。本切片是已接受的
 [source screen](TF00_T2_T3_PREBUILT_TOOLCHAIN_SOURCE_SCREEN.md) 所指定的第 1 个
 工具链资格关口后半段，只做一次固定集合的 artifact 获取与静态检查。
 仓库所有者在得知下一步包含隔离下载、字节/许可证/动态依赖/清理检查后明确要求继续。
@@ -109,7 +109,10 @@ corrected exact review=`0 blocker / 0 major / 0 minor` 后才开始获取。
 [RESULT](../feasibility/tf00/t2_t3_prebuilt_artifact_inspection/RESULT.md)：
 前四文件 size/SHA-256 匹配，第五文件 `nexus_rpc-1.4.0` 的唯一请求发生
 `URLError`，exit code `2`；后三文件未请求，也未解包/执行。scratch、目标
-listener 和相关进程的结束检查均无残留。result candidate 仍待独立审查。
+listener 和相关进程的结束检查均无残留。result candidate 独立审查=
+`0 blocker / 0 major / 0 minor`；本路线已关闭，当前切片剩余步骤为 0。
+第 1 个工具链资格关口仍未完成，第 2 个受限实验关口尚未开始；不得自动重试或
+建立 successor。
 
 ## Stop conditions
 

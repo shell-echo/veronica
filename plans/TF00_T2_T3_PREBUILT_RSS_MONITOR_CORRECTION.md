@@ -9,6 +9,9 @@ provenance 不足。下述同范围修正独立 exact re-review=
 请求后身份错误可能在 worker 同时退出时被吞掉；唯一同范围修正复审=
 `0/0/0`，现接受为 preexecution-only 输入，不授权 artifact GET、
 decoder import、assets 或 runtime。
+后继 v4 assets 派发在 receipt 验证期间误触发内部
+`asset_evidence()`，路线已受阻，receipt 已撤销；技术候选的
+preexecution-only review 结论不提升为执行通过。
 Owner 已授权继续处理
 [assets evidence execution](TF00_T2_T3_PREBUILT_ASSETS_EVIDENCE_EXECUTION.md)
 调用前的 `rss-monitor-gap`。该路线已 blocked 且不重试；本计划是独立
@@ -24,8 +27,11 @@ correction，不恢复旧 dispatch。只处理第 1 个工具链资格关口内�
 代码 SHA-256=`bbc53970b9c28e0e506d47f1187e2c15c76d616480d87ff554185f974d3316e9`，
 测试 SHA-256=`6bb80edbafeb6d87e4ee6b632b8fc19aa8b1fb1fcea1eccd50b2f0427765e65b`。
 当前树 42 项离线测试、无 Git task-local 投影 42 项、原样 offline
-canary（0 GET）和格式/diff 检查通过；v3 lock/code/result 与 wheel
-quarantine 身份未漂移，v4 scratch/`RESULT.md` 缺失。只有请求前确认的
+canary（0 GET）和格式/diff 检查在技术审查时通过；v3 lock/code/result
+仍未漂移，但后继事故已清理 wheel quarantine 并产生作为事故记录保留的 v4
+`RESULT.md`，详见
+[v4 assets execution](TF00_T2_T3_PREBUILT_ASSETS_EVIDENCE_EXECUTION_V4.md)。
+只有请求前确认的
 worker 终止可在已有样本时结束采样；请求后的错误 sequence/身份仍
 终止并回收 worker/helper。初审 Major 已经独立复审关闭。
 
@@ -33,11 +39,11 @@ TechnicalCandidateReview=passed; TechnicalCandidateSHA256=bbc53970b9c28e0e506d47
 
 DecoderEvidenceReview=passed; DecoderEvidenceResultSHA256=845261c8fe909a4c0cf15ba567ef4c5416113fb0775ae8eda5ccb571578c445d
 
-前两行分别绑定 v4 technical review 和已独立接受的 v3 decoder 静态结果；
-`AssetsExecutionReview` receipt **不存在**。后继须先索引新的独立 assets
-execution 计划，完成 exact dispatch review，再以该计划授权把精确
-code/lock/decoder 三 Digest 的执行 receipt 写入本计划；之后才能考虑
-`--stage assets` 的一次受限调用。旧 v3 执行路线仍关闭且不能重试。
+前两行分别绑定 v4 technical review 和已独立接受的 v3 decoder 静态结果。
+新 [v4 assets execution](TF00_T2_T3_PREBUILT_ASSETS_EVIDENCE_EXECUTION_V4.md)
+的 dispatch receipt candidate 因预审验证意外触发 `asset_evidence()`
+而已撤销；当前不存在 `AssetsExecutionReview=passed` 精确行。该路线
+停止，旧 v3 执行路线仍关闭且不能重试。
 
 ## Applicable authority and inputs
 
@@ -53,9 +59,10 @@ code/lock/decoder 三 Digest 的执行 receipt 写入本计划；之后才能考
   `sha256:995d2994f2e0ebe95acf5dbf391820df959fabb2c9ec32997b89d0d907acaf8c`，
   [decoder result](../feasibility/tf00/t2_t3_prebuilt_supplement_v3/DECODER_RESULT.md)
   `sha256:845261c8fe909a4c0cf15ba567ef4c5416113fb0775ae8eda5ccb571578c445d`。
-  decoder review=`0/0/0`，用途限于静态检查。受阻路线的 assets
-  `RESULT.md` 不存在，三项新 GET=`0`；v3 wheel quarantine 保留为
-  已验证身份的 task-local 输入，不能因路径存在便视为可信。
+  decoder review=`0/0/0`，用途限于静态检查。旧 v3 受阻路线的 assets
+  `RESULT.md` 不存在，三项新 GET=`0`；当时 v3 wheel quarantine 保留为
+  已验证身份的 task-local 输入，现已被后继 v4 验证事故清理，不可
+  再认领或静默重建。
 - 本机观察：macOS `26.6.2` / build `25G83`，arm64，SDK `27.0`。
   SDK `sys/resource.h` `sha256:1067178025c5fd88c9a1b8206a07c2695ef94dd471fe2783f06c512995382961`
   声明 `RUSAGE_INFO_V0=0` 与 `rusage_info_v0`；SDK `usr/include/libproc.h`

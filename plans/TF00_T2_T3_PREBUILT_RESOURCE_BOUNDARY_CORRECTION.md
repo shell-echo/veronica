@@ -7,8 +7,8 @@ review 与 `v3` 三文件技术候选的独立 exact review 均为
 `0 blocker / 0 major / 0 minor`。候选只接受为 preexecution-only input，
 执行 review receipt 现作为独立
 [decoder evidence execution](TF00_T2_T3_PREBUILT_DECODER_EVIDENCE_EXECUTION.md)
-计划的待审 dispatch 写入；在该计划独立审查通过前仍不得调用 decoder
-stage。仓库所有者已授权继续处理
+计划的 dispatch 写入；该计划独立 exact review=`0/0/0` 已通过，
+仅允许其一次 decoder stage。仓库所有者已授权继续处理
 [已关闭的资源边界路线](TF00_T2_T3_PREBUILT_RESOURCE_BOUNDARY_SUCCESSOR.md)
 独立技术复审剩余的两个 Major。本计划是 T2/T3 第 1 个工具链资格关口内的
 独立 successor，修复候选必须写入新的 `v3` namespace；不得修改已拒绝的
@@ -139,8 +139,8 @@ artifact GET 或 decoder 导入。计划和技术 review 各最多允许一次
 
 ## Remaining risk
 
-当前技术候选虽通过独立 review，执行 receipt 仍待独立 dispatch 审查，
-且没有实际工件证据。当前主机的真实 canary
+当前技术候选及执行 dispatch 均通过独立 review，但仍没有实际工件证据。
+当前主机的真实 canary
 曾因 50 ms 采样间隔超限和 30 ms `ps` 超时而 fail closed，随后当前树与
 无 Git 投影的离线测试均通过；这说明执行可用性受主机调度影响，不能
 放宽采样边界或据一次通过宣称稳定。采样间隔中的瞬时 RSS 峰值、
@@ -168,7 +168,6 @@ SHA）41 项测试、语法检查和直接 offline CLI 均通过。原字节异�
 按锁定规则以 `repository-root-drift` fail closed；无 Git 测试不声称原字节
 可异址运行。独立 technical review=`0 blocker / 0 major / 0 minor`，
 确认两个 Major 已关闭、原有边界未扩大，50 ms sampled-RSS 可用性风险
-已如实保留。上述 receipt 只有在独立 decoder execution plan review
-通过后才可用于本次一次性调用；审查前不得 artifact GET、decoder
-import 或结果发布；
+已如实保留。上述 receipt 现仅供已审查的 decoder execution plan
+一次性调用使用，不授权 decoder import、assets、runtime 或正向资格；
 `DECODER_RESULT.md`、`RESULT.md` 和 v3 scratch/quarantine 均不存在。

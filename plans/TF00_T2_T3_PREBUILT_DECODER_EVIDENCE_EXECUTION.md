@@ -2,12 +2,13 @@
 
 ## Status and decision
 
-`in_progress / plan-review-pending`。仓库所有者已授权继续下一项 decoder
+`in_progress / dispatch-reviewed-one-shot-ready`。本计划与 exact technical
+receipt 的独立 review=`0 blocker / 0 major / 0 minor`；仓库所有者已授权继续下一项 decoder
 evidence 交付。本计划是第 1 个 T2/T3 工具链资格关口内的独立执行切片，
 承接已通过独立 `0 blocker / 0 major / 0 minor` technical review 的
 [v3 resource-boundary correction](TF00_T2_T3_PREBUILT_RESOURCE_BOUNDARY_CORRECTION.md)。
-前一计划的 Non-goals 限定其离线候选阶段；本计划才授权在独立 exact
-计划 review 通过后执行**一次** decoder 证据尝试。它不增加原定 2 个
+前一计划的 Non-goals 限定其离线候选阶段；本计划现授权执行**一次**
+decoder 证据尝试。它不增加原定 2 个
 关口/剩余 3 个交付步骤。工具链仍 `not-qualified`，T2/T3=`unknown`，
 BP05 blocked。
 

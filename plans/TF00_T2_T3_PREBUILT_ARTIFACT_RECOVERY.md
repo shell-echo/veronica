@@ -2,7 +2,7 @@
 
 ## Status and decision boundary
 
-`in_progress / plan-review-pending`。这是已关闭的
+`ready / plan-reviewed-execution-not-started`。这是已关闭的
 [artifact inspection](TF00_T2_T3_PREBUILT_ARTIFACT_INSPECTION.md) 之后的一条独立路线，
 仍属于第 1 个工具链资格关口，不新增 TF00 宏观关口。仓库所有者在得知旧路线因
 传输错误关闭、后续需要另立可审查获取方案后要求继续。本路线只授权受限、只读的
@@ -123,6 +123,12 @@ allowlist、UTF-8/LF/final LF、链接及 `git diff --check`。本计划涉及�
 安全和可靠性，须由未参与写入者审查精确 candidate Commit；审查通过后
 计划才可标为 `ready`。技术程序的离线测试与独立审查、真实运行、结果审查
 是本计划内的后续执行活动，不得把计划审查提升为工具链资格。
+
+计划 exact candidate 独立审查=`0 blocker / 0 major / 0 minor`。八项身份与
+合计字节复算、三路径白名单、authority digest、链接/格式和 Git 检查通过；
+reviewer 未下载或执行 artifact。当前仅计划就绪；技术程序尚未写入，八文件
+获取与静态检查均未开始。本计划准备切片剩余 0 步，后续仍在第 1 个资格
+关口内。
 
 ## Stop conditions
 

@@ -338,7 +338,8 @@ correction successor `2a513be` 已通过独立 `0/0/0` review 并接受；R4 can
 | RC00 | `accepted` | R0 只读 readiness、R1、R2、R3 与 R4 均已完成；R4 candidate `b917d1a` 相对 baseline `71e5d73` 通过独立 review=`0/0/0`，65-path retained tree 的 no-Git self-contained 验证已闭合；R4 未修改 r24、TF00、BP05 semantic 或 trusted tuple。 |
 | BP05-ENTRY-TF00-IMPACT | `blocked` | `CurrentBP05EntryScopeTF00ImpactReconciliation={bp05-entry-scope-tf00-impact-reconciliation, blocked, r3-reviewed-terminal-handoff-route-closed, this-plan-plus-two-readers}; token=bp05-entry-scope-tf00-impact-reconciliation-r3-reviewed-route-closed-v1`。R1 corrected review=`0/0/0`；R2 review=`0/3/0`且candidate immutable within this route；R3 blocked handoff review=`0/0/0`。`TerminalDecision=bp05-writer-blocked-with-exact-upstream-requirements` 已发布五项exact recovery requirements；路线关闭且剩余0个宏观阶段。未来只能由owner授权distinct successor assessment；未授权任何 Blueprint/BP05 canonical或技术/外部操作。 |
 | BP05-AFFECTED-CONCLUSION-SUCCESSOR | `accepted` | `CurrentBP05AffectedConclusionSuccessorAssessment={bp05-affected-conclusion-successor-assessment, accepted, s2-reviewed-route-closed, this-plan-plus-two-readers}; token=bp05-affected-conclusion-successor-assessment-s2-reviewed-route-closed-v1`。S1 initial review=`0/2/0`、唯一correction复审=`0/0/0`；S2 terminal review=`0/0/0`，`TerminalDecision=partitioned-bp05-plan-correction-eligible`。本路线剩余0阶段；下一项是独立索引的BP05计划修正。五项unknown结论、BP05 canonical writer及CT00仍阻塞。 |
-| BP05 | `planned` | BP04 accepted dependency已满足；TF00 v2 report已接受但终态为`blocked-terminal`，五项hypothesis仍为`unknown`。BP05 canonical writer未授权；后继需独立计划修正当前过宽的blanket stop，并保留受影响结论阻塞。 |
+| BP05-PLAN-TF00-CORRECTION | `in_progress` | [BP05 plan TF00 correction](plans/BP05_PLAN_TF00_AFFECTED_CONCLUSION_CORRECTION.md) 已形成四路径受限 candidate，等待独立 exact-Commit review；本切片固定 1 步且不自动扩展。 |
+| BP05 | `planned` | TF00 v2=`2 pass / 5 unknown / blocked-terminal`；当前计划已把过宽 blanket stop 修为受影响结论规则，但 correction review 尚未闭合。五项结论、BP05 最终接受、CT00 与 canonical writer 仍阻塞。 |
 
 ## 换机续作入口
 

@@ -2,10 +2,17 @@
 
 ## Status and decision boundary
 
-`ready / reviewed-supplemental-plan`。初次独立 plan review 为
+`blocked / host-address-space-limit-unenforceable`。初次独立 plan review 为
 `0 blocker / 2 major / 0 minor`；唯一同范围修正的 exact re-review 为
-`0 blocker / 0 major / 0 minor`，允许编写技术候选，但不授权获取发行物或
-导入 decoder。仓库所有者在已审查的
+`0 blocker / 0 major / 0 minor`。技术候选写入后，离线预检发现本机
+macOS/Python 对 `RLIMIT_AS=1 GiB` 返回
+`ValueError: current limit exceeds maximum limit`；`ulimit -v` 与
+`ulimit -m` 也返回 `Invalid argument`。不施加该内存限制的诊断中，
+同一严格 sandbox profile 的标准库、scratch 读写及网络、越界读写、
+子进程拒绝 canary 均通过，但这**不满足**计划要求的完整预检。
+技术草稿仅保留为未审查、不可派发的诊断材料；没有发行物 GET、decoder
+导入、安装或 runtime。命中下方资源停止条件，当前路线关闭且不自动修正。
+仓库所有者在已审查的
 [prebuilt recovery](TF00_T2_T3_PREBUILT_ARTIFACT_RECOVERY.md) 以
 `not-qualified` 关闭并说明下一步后，明确要求继续。本计划只在 T2/T3 的
 **第 1 个工具链资格关口**内补足该结果指出的许可证、来源、原生依赖和安全
@@ -236,6 +243,10 @@ any download, archive, projection, native or source/security finding not
 resolved within this fixed scope; result review blocker/major: stop, preserve
 reviewable evidence and mark `not-qualified` where execution began. No mirror,
 version substitution, second GET, widened budget or automatic correction route.
+
+当前已命中的停止条件是 1 GiB 地址空间硬限制无法在本机执行。只有仓库所有者
+另行授权、并经独立审查接受可执行的替代资源边界，才可恢复技术候选工作；
+当前 draft 与初次 plan review 均不授权绕过该限制。
 
 ## Rollback
 

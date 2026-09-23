@@ -2,9 +2,10 @@
 
 ## Status and decision
 
-`in_progress / technical-candidate-review-pending`。初次独立 exact plan review 为
+`in_progress / technical-candidate-correction-review-pending`。初次独立 exact plan review 为
 `0 blocker / 1 major / 0 minor`；唯一同范围修正的 exact re-review 为
-`0 blocker / 0 major / 0 minor`。v2 技术候选已写入并通过离线验证，
+`0 blocker / 0 major / 0 minor`。v2 技术候选初次独立 review 为
+`1 blocker / 4 major / 0 minor`；唯一同范围修正已通过离线验证，待 exact re-review。
 不允许 artifact GET 或 decoder 导入。仓库所有者在
 [已关闭的 supplemental route](TF00_T2_T3_PREBUILT_SUPPLEMENTAL_QUALIFICATION.md)
 因本机无法执行 1 GiB 地址空间硬限制而停止后，明确授权继续。
@@ -235,12 +236,20 @@ resource-boundary repair stays inside the first of four current deliverables.
 ## Current technical candidate
 
 `feasibility/tf00/t2_t3_prebuilt_supplement_v2/` 的三个 allowlisted 文件已写入；
-`LOCKS.json` 的 SHA-256 为
-`56daf2b6173070271ff03cde79b96056272592b18b4f036844dd7087f49481e5`。
-16 项离线边界测试、本机同一路径 sandbox canary、50 MiB 负向 RSS kill/reap
-及 `git diff --check` 通过。当前为 **technical candidate，尚未独立审查**；
+修正后的 `LOCKS.json` SHA-256 为
+`1c812ebb60e626f173e9e9f5bea0e4902803ac4cd3f66888d476e75e0422e4cd`。
+初次 technical review=`1 blocker / 4 major / 0 minor`：内部 worker 入口绕过
+审查/沙箱、实际 RSS 采样间隔与累计 scratch 未闭合、原生依赖及安全通告覆盖不足、
+quarantine 清理吞错、离线矩阵不足。唯一同范围修正要求 worker 自身核对
+真实审查记录、代码/锁与同启动路径沙箱负例；只允许预创建的固定输出和 22 个
+16 MiB 原生分片写入，记录真实采样间隔并在超时杀死进程组；按每个 regular
+member magic 发现安装投影 Mach-O，记录 RPATH 并锁定静态工具 Digest；Go
+dependency 全集超出通告预算或 Python 内嵌组件身份不全时明确保持
+`not-qualified`；quarantine 删除必须证明 absence，失败进入 terminal 状态。
+34 项离线测试、本机 sandbox canary、50 MiB 负向 RSS kill/reap 通过；修正
+**尚未独立复审**，不继承初次失败候选的验证或结论。
 `TechnicalCandidateReview` 尚未通过，`DecoderEvidenceReview` 尚未开始。
 代码默认只运行离线探针，decoder/assets 阶段按本计划中的 exact 文件 Digest
 和独立审查记录闸门 fail closed。没有 artifact GET、decoder 导入、安装、runtime
-或正向工具链资格。下一步为冻结候选并做未参与编写者的 exact-Commit 审查，
+或正向工具链资格。下一步为冻结同范围修正并做未参与编写者的 exact-Commit 复审，
 审查须特别裁定 50 ms RSS 采样并非硬内存边界这一剩余风险。

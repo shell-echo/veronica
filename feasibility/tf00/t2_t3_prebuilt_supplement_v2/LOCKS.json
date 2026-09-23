@@ -1,6 +1,7 @@
 {
   "schema": "tf00-t2-t3-prebuilt-supplement-v2",
   "inputs": {
+    "repository_root": "/Users/echo/.codex/worktrees/e8ee/veronica",
     "plan": "plans/TF00_T2_T3_PREBUILT_RESOURCE_BOUNDARY_SUCCESSOR.md",
     "recovery_result": "feasibility/tf00/t2_t3_prebuilt_recovery_v1/RESULT.md",
     "recovery_sha256": "707db05871f3d96bb60f3efb2a367ada484ffe1199a876ce6d990db31a4f50c7",
@@ -99,5 +100,19 @@
     "worker_cpu_seconds": 600,
     "worker_open_files": 32,
     "worker_file_output": 16777216
+  },
+  "static_tools": {
+    "lipo": {
+      "path": "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/lipo",
+      "sha256": "f9fefcc95e50e31a65e72f7c186d9da5938a6ec267f3c3fa4bf5074b6a20f020"
+    },
+    "otool": {
+      "path": "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/otool",
+      "sha256": "8353ad3c42743a93e9ca7d0d4e9d3df22305252d169c42c543ee22eeb8c33809"
+    },
+    "go": {
+      "path": "/opt/homebrew/Cellar/go/1.26.5/bin/go",
+      "sha256": "3f947495f00cb7f8088a5cfd694da8dc43869b33f5e7377b048fb18922ffb7e0"
+    }
   }
 }

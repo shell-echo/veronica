@@ -35,7 +35,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 LOCKS = HERE / "LOCKS.json"
-LOCKS_SHA256 = "56daf2b6173070271ff03cde79b96056272592b18b4f036844dd7087f49481e5"
+LOCKS_SHA256 = "1c812ebb60e626f173e9e9f5bea0e4902803ac4cd3f66888d476e75e0422e4cd"
 PYTHON = Path("/Applications/Xcode.app/Contents/Developer/Library/Frameworks/Python3.framework/Versions/3.9/bin/python3")
 SANDBOX = Path("/usr/bin/sandbox-exec")
 SCRATCH_ROOT = ROOT / "feasibility/tf00"
@@ -44,6 +44,8 @@ REDIRECT_HOSTS = frozenset(("release-assets.githubusercontent.com", "files.pytho
 MACHO = frozenset((b"\xfe\xed\xfa\xce", b"\xce\xfa\xed\xfe", b"\xfe\xed\xfa\xcf", b"\xcf\xfa\xed\xfe", b"\xca\xfe\xba\xbe", b"\xbe\xba\xfe\xca", b"\xca\xfe\xba\xbf", b"\xbf\xba\xfe\xca"))
 DECODER_RESULT = HERE / "DECODER_RESULT.md"
 FINAL_RESULT = HERE / "RESULT.md"
+SLOT_COUNT = 22
+SLOT_BYTES = 16 << 20
 
 
 class Halt(Exception):
@@ -86,15 +88,21 @@ def load_locks():
         require(re.fullmatch(r"[0-9a-f]{64}", item["sha256"]), "lock-digest")
         require(item["phase"] in ("decoder", "assets"), "lock-phase")
     require(data["caps"]["zstd_window_kib"] == 65536, "lock-window")
+    worker_inputs = sum(x["bytes"] for x in data["artifacts"][2:]) + data["artifacts"][0]["bytes"]
+    require(worker_inputs + data["caps"]["decoder_expanded"] + data["caps"]["worker_file_output"] +
+            SLOT_COUNT * SLOT_BYTES + (2 << 20) <= data["caps"]["scratch"], "hard-scratch-envelope")
     return data
 
 
 def check_inputs(lock):
     inputs = lock["inputs"]
+    require(Path(inputs["repository_root"]).resolve() == ROOT.resolve(), "repository-root-drift")
     require(digest_file(ROOT / inputs["recovery_result"]) == inputs["recovery_sha256"], "recovery-drift")
     require(digest_file(ROOT / inputs["runtime_lock"]) == inputs["runtime_sha256"], "runtime-drift")
     require(digest_file(inputs["dyld_profile"]) == inputs["dyld_profile_sha256"], "dyld-profile-drift")
     require(PYTHON.is_file() and SANDBOX.is_file(), "host-tool-missing")
+    for tool in lock["static_tools"].values():
+        require(Path(tool["path"]).is_file() and digest_file(tool["path"]) == tool["sha256"], "static-tool-drift")
 
 
 def safe_https(url):
@@ -309,18 +317,66 @@ def pax_parse(raw):
 
 
 def license_path(name):
-    return bool(re.search(r"(^|/)(LICENSE|LICENCE|COPYING|NOTICE)([./_-]|$)", name, re.I))
+    parts = name.lower().split("/")
+    base = parts[-1]
+    return any(part in ("licenses", "licences") for part in parts[:-1]) or bool(
+        re.match(r"^(license|licence|copying|notice|copyright)([._-]|$)", base))
 
 
-def scan_tar(source, caps, *, full=False, prefix="", capture=None, extract_root=None, extract_pred=None, deadline=None):
+class SlotWriter:
+    def __init__(self, root, next_slot):
+        self.root, self.next_slot, self.parts = root, next_slot, []
+        self.stream = None
+        self.length = 0
+        self.digest = hashlib.sha256()
+
+    def _open(self):
+        require(self.next_slot < SLOT_COUNT, "native-slot-count")
+        path = self.root / ("native-slot-" + str(self.next_slot).zfill(2))
+        fd = os.open(str(path), os.O_RDWR | getattr(os, "O_NOFOLLOW", 0))
+        info = os.fstat(fd)
+        require(stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and info.st_size == 0, "native-slot-type")
+        self.stream = os.fdopen(fd, "r+b")
+        self.path = path
+        self.next_slot += 1
+
+    def _close(self):
+        if self.stream is not None:
+            self.stream.flush()
+            self.stream.close()
+            self.parts.append({"file": str(self.path), "bytes": self.length, "sha256": self.digest.hexdigest()})
+            self.stream = None
+            self.length = 0
+            self.digest = hashlib.sha256()
+
+    def write(self, block):
+        offset = 0
+        while offset < len(block):
+            if self.stream is None:
+                self._open()
+            room = SLOT_BYTES - self.length
+            piece = block[offset:offset + room]
+            self.stream.write(piece)
+            self.digest.update(piece)
+            self.length += len(piece)
+            offset += len(piece)
+            if self.length == SLOT_BYTES:
+                self._close()
+
+    def finish(self):
+        self._close()
+        return self.parts, self.next_slot
+
+
+def scan_tar(source, caps, *, full=False, prefix="", capture=None, extract_root=None, detect_native=False, slot_mode=False, deadline=None):
     """Read tar sequentially; every decompressed byte and extension is counted."""
     deadline = min(time.monotonic() + caps["phase_seconds"], deadline or float("inf"))
     reader = CountedReader(source, caps["full_expanded"] if full else caps["decoder_expanded"], deadline)
-    entries, seen, licenses, extracted = [], set(), [], []
+    entries, seen, licenses, extracted, non_install_native = [], set(), [], [], []
     pax_global, pax_next, pax_bytes = {}, {}, 0
     capture = capture or {}
     held = {}
-    members, zero = 0, 0
+    members, zero, next_slot = 0, 0, 0
     while True:
         header = reader.read(512)
         if header and len(header) < 512:
@@ -378,27 +434,43 @@ def scan_tar(source, caps, *, full=False, prefix="", capture=None, extract_root=
         limit = caps["python_json"] if name.endswith("/PYTHON.json") else caps["license_each"] if license_path(name) else capture.get(name, 0)
         if wanted:
             require(kind in (b"0", b"\0") and size <= limit, "captured-file-size")
-        extract = bool(extract_root and extract_pred and extract_pred(name))
-        require(not extract or kind in (b"0", b"\0"), "extract-type")
         destination = None
-        if extract:
-            require(scratch_usage(extract_root) + size <= caps["scratch"], "scratch-cap")
-            destination = extract_root / ("native-" + str(len(extracted)).zfill(5))
+        binary = None
+        slot_writer = None
+        native_magic = False
         h = hashlib.sha256()
         chunks = []
         left = size
-        with open(destination, "xb") if destination else io.BytesIO() as binary:
+        try:
             while left:
                 block = reader.exact(min(CHUNK, left))
+                if left == size and detect_native and extract_root and block[:4] in MACHO:
+                    native_magic = True
+                    require(kind in (b"0", b"\0"), "extract-type")
+                    if prefix and not name.startswith(prefix):
+                        pass
+                    elif slot_mode:
+                        slot_writer = SlotWriter(extract_root, next_slot)
+                    else:
+                        require(scratch_usage(extract_root) + size <= caps["scratch"], "scratch-cap")
+                        destination = extract_root / ("native-" + str(len(extracted)).zfill(5))
+                        binary = open(destination, "xb")
                 h.update(block)
                 if wanted:
                     chunks.append(block)
-                if destination:
+                if slot_writer:
+                    slot_writer.write(block)
+                elif binary:
                     binary.write(block)
                 left -= len(block)
+        finally:
+            if binary:
+                binary.close()
         reader.exact(pad)
         if item["kind"] == "regular":
             item["sha256"] = h.hexdigest()
+        if native_magic and prefix and not name.startswith(prefix):
+            non_install_native.append({"path": name, "bytes": size, "sha256": h.hexdigest()})
         if wanted:
             value = b"".join(chunks)
             if license_path(name):
@@ -406,18 +478,23 @@ def scan_tar(source, caps, *, full=False, prefix="", capture=None, extract_root=
                 require(len(licenses) <= caps["license_count"] and sum(x["bytes"] for x in licenses) <= caps["license_total"], "licenses-total")
             else:
                 held[name] = value
-        if destination:
-            extracted.append({"path": name, "file": str(destination), "bytes": size, "sha256": h.hexdigest()})
+        projected_name = "python/" + name[len(prefix):] if prefix and name.startswith(prefix) else name
+        if slot_writer:
+            parts, next_slot = slot_writer.finish()
+            extracted.append({"path": projected_name, "parts": parts, "bytes": size, "sha256": h.hexdigest()})
+        elif destination:
+            extracted.append({"path": projected_name, "file": str(destination), "bytes": size, "sha256": h.hexdigest()})
         if prefix and name.startswith(prefix):
-            item["path"] = "python/" + name[len(prefix):]
+            item["path"] = projected_name
             entries.append(item)
         elif not prefix:
             entries.append(item)
     require(not pax_next, "pax-orphan")
-    return {"manifest": entries, "licenses": licenses, "captured": held, "extracted": extracted, "members": members, "expanded": reader.count}
+    return {"manifest": entries, "licenses": licenses, "captured": held, "extracted": extracted,
+            "non_install_native": non_install_native, "members": members, "expanded": reader.count}
 
 
-def scan_zip(path, caps, *, decoder=False, capture=None, extract_root=None, extract_pred=None, deadline=None):
+def scan_zip(path, caps, *, decoder=False, capture=None, extract_root=None, detect_native=False, deadline=None):
     entries, seen, licenses, held, extracted = [], set(), [], {}, []
     maximum = caps["decoder_expanded"] if decoder else caps["full_expanded"]
     each = caps["decoder_member"] if decoder else caps["full_member"]
@@ -442,7 +519,9 @@ def scan_zip(path, caps, *, decoder=False, capture=None, extract_root=None, extr
             limit = caps["license_each"] if license_path(name) else capture.get(name, 0)
             wanted = bool(limit)
             require(not wanted or member.file_size <= limit, "zip-capture-size")
-            extract = bool(extract_root and extract_pred and extract_pred(name))
+            with archive.open(member) as probe:
+                magic = probe.read(4)
+            extract = bool(extract_root and detect_native and magic in MACHO)
             destination = None
             if extract:
                 require(scratch_usage(extract_root) + member.file_size <= caps["scratch"], "scratch-cap")
@@ -515,13 +594,10 @@ def metadata_fields(scan):
     return items
 
 
-def candidate_native(name):
-    return name.endswith((".dylib", ".so")) or "/bin/python3.12" in name or name == "temporal"
-
-
 def tool_command(argv, caps, budget, deadline=None):
-    require(argv[0] in ("/usr/bin/lipo", "/usr/bin/otool", "/usr/local/go/bin/go", "/opt/homebrew/bin/go"), "tool-not-locked")
-    require(Path(argv[0]).is_file(), "tool-unavailable")
+    locked = {x["path"]: x["sha256"] for x in load_locks()["static_tools"].values()}
+    require(argv[0] in locked and Path(argv[0]).is_file() and
+            digest_file(argv[0]) == locked[argv[0]], "tool-not-locked")
     deadline = min(time.monotonic() + caps["tool_seconds"], deadline or float("inf"))
     proc = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                             close_fds=True, pass_fds=(), start_new_session=True,
@@ -543,11 +619,15 @@ def tool_command(argv, caps, budget, deadline=None):
                 require(len(output) <= caps["tool_output_each"] and budget["tool_output"] + len(output) <= caps["tool_output_total"], "tool-output")
         require(proc.wait(timeout=max(0.1, deadline - time.monotonic())) == 0, "tool-exit")
     except BaseException:
-        try:
-            os.killpg(proc.pid, 9)
-        except ProcessLookupError:
-            pass
-        proc.wait()
+        if proc.poll() is None:
+            try:
+                require(os.getpgid(proc.pid) == proc.pid, "tool-group-identity")
+                os.killpg(proc.pid, 9)
+            except (ProcessLookupError, PermissionError, Halt) as cleanup_error:
+                proc.kill()
+                proc.wait(timeout=5)
+                raise Halt("tool-group-cleanup-unproven") from cleanup_error
+        proc.wait(timeout=5)
         raise
     finally:
         selector.close()
@@ -557,34 +637,68 @@ def tool_command(argv, caps, budget, deadline=None):
     return output.decode("utf-8", "replace")
 
 
-def inspect_native(extracted, caps, budget, *, cli=False, deadline=None):
+def materialize_native(entry, scratch, caps):
+    if "parts" not in entry:
+        return Path(entry["file"]), False
+    require(scratch is not None and scratch_usage(scratch) + entry["bytes"] <= caps["scratch"], "scratch-reconstruct-cap")
+    path = scratch / "reconstructed-native"
+    require(not path.exists(), "reconstruct-exists")
+    h = hashlib.sha256()
+    used = 0
+    try:
+        with path.open("xb") as out:
+            for part in entry["parts"]:
+                with Path(part["file"]).open("rb") as stream:
+                    for block in iter(lambda: stream.read(CHUNK), b""):
+                        used += len(block)
+                        require(used <= entry["bytes"], "reconstruct-size")
+                        h.update(block)
+                        out.write(block)
+        require(used == entry["bytes"] and h.hexdigest() == entry["sha256"], "reconstruct-digest")
+        return path, True
+    except BaseException:
+        path.unlink(missing_ok=True)
+        raise
+
+
+def inspect_native(extracted, caps, budget, *, cli=False, deadline=None, scratch=None, expected_archs=None):
     results = []
+    tools = load_locks()["static_tools"]
     for entry in extracted:
-        path = Path(entry["file"])
-        with path.open("rb") as stream:
-            magic = stream.read(4)
-        require(magic in MACHO, "native-not-macho")
-        archs = tool_command(["/usr/bin/lipo", "-archs", str(path)], caps, budget, deadline).strip().split()
-        require(archs and set(archs) <= {"arm64", "x86_64"} and "arm64" in archs, "native-arch")
-        deps = tool_command(["/usr/bin/otool", "-L", str(path)], caps, budget, deadline)
-        commands = tool_command(["/usr/bin/otool", "-l", str(path)], caps, budget, deadline)
-        loads, ids = [], []
-        blocks = re.split(r"(?m)^Load command [0-9]+\s*$", commands)[1:]
-        require(bool(blocks), "native-load-commands")
-        for block in blocks:
-            command = re.search(r"(?m)^\s*cmd (LC_[A-Z0-9_]+)\s*$", block)
-            require(command is not None, "native-command-parse")
-            if command.group(1) in ("LC_LOAD_DYLIB", "LC_LOAD_WEAK_DYLIB", "LC_REEXPORT_DYLIB", "LC_LOAD_UPWARD_DYLIB", "LC_ID_DYLIB"):
-                name = re.search(r"(?m)^\s*name (.+?) \(offset [0-9]+\)\s*$", block)
-                require(name is not None, "native-name-parse")
-                (ids if command.group(1) == "LC_ID_DYLIB" else loads).append(name.group(1))
-        results.append({"path": entry["path"], "sha256": entry["sha256"], "archs": archs,
-                        "load_paths": loads, "id_paths": ids, "otool_L_sha256": hashlib.sha256(deps.encode()).hexdigest()})
+        path, temporary = materialize_native(entry, scratch, caps)
+        try:
+            with path.open("rb") as stream:
+                magic = stream.read(4)
+            require(magic in MACHO, "native-not-macho")
+            archs = tool_command([tools["lipo"]["path"], "-archs", str(path)], caps, budget, deadline).strip().split()
+            require(archs and set(archs) <= {"arm64", "x86_64"} and "arm64" in archs, "native-arch")
+            if expected_archs is not None:
+                require(set(archs) == set(expected_archs), "native-arch-identity")
+            deps = tool_command([tools["otool"]["path"], "-L", str(path)], caps, budget, deadline)
+            commands = tool_command([tools["otool"]["path"], "-l", str(path)], caps, budget, deadline)
+            loads, ids, rpaths = [], [], []
+            blocks = re.split(r"(?m)^Load command [0-9]+\s*$", commands)[1:]
+            require(bool(blocks), "native-load-commands")
+            for block in blocks:
+                command = re.search(r"(?m)^\s*cmd (LC_[A-Z0-9_]+)\s*$", block)
+                require(command is not None, "native-command-parse")
+                if command.group(1) in ("LC_LOAD_DYLIB", "LC_LOAD_WEAK_DYLIB", "LC_REEXPORT_DYLIB", "LC_LOAD_UPWARD_DYLIB", "LC_ID_DYLIB"):
+                    name = re.search(r"(?m)^\s*name (.+?) \(offset [0-9]+\)\s*$", block)
+                    require(name is not None, "native-name-parse")
+                    (ids if command.group(1) == "LC_ID_DYLIB" else loads).append(name.group(1))
+                if command.group(1) == "LC_RPATH":
+                    value = re.search(r"(?m)^\s*path (.+?) \(offset [0-9]+\)\s*$", block)
+                    require(value is not None, "native-rpath-parse")
+                    rpaths.append(value.group(1))
+            results.append({"path": entry["path"], "sha256": entry["sha256"], "archs": archs,
+                            "load_paths": loads, "id_paths": ids, "rpaths": rpaths,
+                            "otool_L_sha256": hashlib.sha256(deps.encode()).hexdigest()})
+        finally:
+            if temporary:
+                path.unlink(missing_ok=True)
     if cli:
         require(len(extracted) == 1, "cli-binary-count")
-        go = next((x for x in ("/usr/local/go/bin/go", "/opt/homebrew/bin/go") if Path(x).is_file()), None)
-        require(go is not None, "go-tool-unavailable")
-        results[0]["go_build_info"] = tool_command([go, "version", "-m", extracted[0]["file"]], caps, budget, deadline)
+        results[0]["go_build_info"] = tool_command([tools["go"]["path"], "version", "-m", extracted[0]["file"]], caps, budget, deadline)
     return results
 
 
@@ -593,16 +707,24 @@ def sandbox_profile(scratch, lock):
     require('"' not in path and "\n" not in path, "sandbox-path")
     require(digest_file(lock["inputs"]["dyld_profile"]) == lock["inputs"]["dyld_profile_sha256"], "sandbox-import-drift")
     runtime = str(PYTHON.parent.parent.parent)
+    repo = Path(lock["inputs"]["repository_root"])
+    authority = [repo / lock["inputs"]["plan"], repo / "feasibility/tf00/t2_t3_prebuilt_supplement_v2/LOCKS.json",
+                 repo / "feasibility/tf00/t2_t3_prebuilt_supplement_v2/inspect_supplement.py",
+                 repo / "feasibility/tf00/t2_t3_prebuilt_supplement_v2/DECODER_RESULT.md"]
+    require(all('"' not in str(x) and "\n" not in str(x) for x in authority), "sandbox-authority-path")
+    exact_reads = " ".join('(literal "' + str(x) + '")' for x in authority)
+    output_files = [scratch / "worker-result.json"] + [scratch / ("native-slot-" + str(i).zfill(2)) for i in range(SLOT_COUNT)]
+    exact_writes = " ".join('(literal "' + str(x) + '")' for x in output_files)
     return "\n".join((
         "(version 1)", "(deny default)",
         '(import "' + lock["inputs"]["dyld_profile"] + '")',
         '(allow process-exec (literal "' + str(PYTHON.resolve()) + '"))',
         '(allow process-exec (literal "/Applications/Xcode.app/Contents/Developer/Library/Frameworks/Python3.framework/Versions/3.9/Resources/Python.app/Contents/MacOS/Python"))',
         "(allow syscall*)", "(allow sysctl-read)",
-        '(allow file-read* (subpath "/System/Library") (subpath "/usr/lib") (subpath "' + runtime + '") (subpath "' + path + '") (literal "/dev/null") (literal "/dev/urandom") (literal "/dev/random"))',
+        '(allow file-read* (subpath "/System/Library") (subpath "/usr/lib") (subpath "' + runtime + '") (subpath "' + path + '") (literal "/dev/null") (literal "/dev/urandom") (literal "/dev/random") ' + exact_reads + ')',
         '(allow file-read-metadata (subpath "/Applications") (subpath "/System") (subpath "/usr") (subpath "' + path + '"))',
         '(allow file-test-existence (subpath "/Applications") (subpath "/System") (subpath "/usr") (subpath "' + path + '"))',
-        '(allow file-write* (subpath "' + path + '"))', ""
+        '(allow file-write-data ' + exact_writes + ')', ""
     ))
 
 
@@ -626,50 +748,101 @@ def sample_worker(pid):
 
 
 def kill_reap(proc):
+    if proc.poll() is None:
+        try:
+            require(os.getpgid(proc.pid) == proc.pid, "worker-group-identity")
+            os.killpg(proc.pid, 9)
+        except ProcessLookupError:
+            if proc.poll() is None:
+                proc.kill()
+        except (PermissionError, Halt) as exc:
+            try:
+                proc.kill()
+            except ProcessLookupError:
+                pass
+            proc.wait(timeout=5)
+            raise Halt("worker-group-cleanup-unproven") from exc
+    proc.wait(timeout=5)
+    try:
+        os.killpg(proc.pid, 0)
+    except ProcessLookupError:
+        return
     try:
         os.killpg(proc.pid, 9)
-    except ProcessLookupError:
-        pass
-    proc.wait(timeout=5)
+    except (ProcessLookupError, PermissionError) as exc:
+        raise Halt("worker-group-cleanup-unproven") from exc
+    raise Halt("worker-group-residual-killed-unreaped")
 
 
-def supervised_worker(scratch, lock, args, *, threshold=None, env_extra=None, inherited_fd=None, deadline=None):
+def supervised_worker(scratch, lock, args, *, threshold=None, deadline=None):
     """One reviewed launch path for canaries and decoder; no inherited credentials."""
     profile = scratch / "worker.sb"
     profile.write_text(sandbox_profile(scratch, lock), encoding="utf-8")
     script = scratch / "worker.py"
     shutil.copyfile(__file__, script)
+    for index in range(SLOT_COUNT):
+        slot = scratch / ("native-slot-" + str(index).zfill(2))
+        if not slot.exists():
+            slot.touch(mode=0o600)
+        require(stat.S_ISREG(slot.stat().st_mode) and slot.stat().st_size == 0 and stat.S_IMODE(slot.stat().st_mode) == 0o600, "slot-preflight")
+    result_file = scratch / "worker-result.json"
+    if not result_file.exists():
+        result_file.touch(mode=0o600)
+    else:
+        require(not result_file.is_symlink() and stat.S_ISREG(result_file.stat().st_mode), "result-preflight-type")
+        result_file.write_bytes(b"")
+    require(stat.S_ISREG(result_file.stat().st_mode) and result_file.stat().st_size == 0, "result-preflight")
     caps = lock["caps"]
     env = {"PATH": "/usr/bin:/bin", "LC_ALL": "C", "HOME": "/var/empty", "TMPDIR": str(scratch), "PYTHONDONTWRITEBYTECODE": "1"}
-    require(env_extra is None, "worker-environment-override")
-    cmd = [str(SANDBOX), "-f", str(profile), str(PYTHON), "-I", "-S", str(script), "--worker", *args]
-    proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                            env=env, cwd=scratch, close_fds=True, pass_fds=(), start_new_session=True,
-                            preexec_fn=lambda: worker_limits(caps))
+    read_fd, write_fd = os.pipe()
+    fake_fd = fcntl.fcntl(read_fd, fcntl.F_DUPFD, 100)
+    os.set_inheritable(fake_fd, True)
+    cmd = [str(SANDBOX), "-f", str(profile), str(PYTHON), "-I", "-S", str(script), "--worker", *args, str(fake_fd)]
+    try:
+        proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                env=env, cwd=scratch, close_fds=True, pass_fds=(), start_new_session=True,
+                                preexec_fn=lambda: worker_limits(caps))
+    finally:
+        os.close(read_fd)
+        os.close(write_fd)
+        os.close(fake_fd)
     selector = selectors.DefaultSelector()
     outputs = {proc.stdout.fileno(): bytearray(), proc.stderr.fileno(): bytearray()}
     for stream in (proc.stdout, proc.stderr):
         os.set_blocking(stream.fileno(), False)
         selector.register(stream, selectors.EVENT_READ)
     deadline = min(time.monotonic() + caps["phase_seconds"], deadline or float("inf"))
-    next_sample = time.monotonic()
+    interval = caps["rss_sample_interval_ms"] / 1000
+    last_sample = time.monotonic() - interval * 0.6
     maximum = caps["rss_sample_threshold"] if threshold is None else threshold
     try:
         while selector.get_map() or proc.poll() is None:
             now = time.monotonic()
             require(now <= deadline, "worker-wall")
-            if proc.poll() is None and now >= next_sample:
+            running = proc.poll() is None
+            if running:
+                require(now - last_sample <= interval, "rss-monitor-gap")
+            if running and now - last_sample >= interval * 0.6:
                 require(sample_worker(proc.pid) <= maximum, "worker-rss")
-                next_sample = time.monotonic() + caps["rss_sample_interval_ms"] / 1000 * 0.8
-            for key, _ in selector.select(min(0.01, max(0, next_sample - time.monotonic()))):
+                finished = time.monotonic()
+                require(finished - last_sample <= interval, "rss-monitor-gap")
+                last_sample = finished
+            for key, _ in selector.select(min(0.005, max(0, last_sample + interval * 0.6 - time.monotonic()))):
                 block = os.read(key.fileobj.fileno(), CHUNK)
                 if not block:
                     selector.unregister(key.fileobj)
                     continue
                 outputs[key.fileobj.fileno()].extend(block)
                 require(len(outputs[key.fileobj.fileno()]) <= caps["tool_output_each"], "worker-pipe-cap")
-            require(time.monotonic() - now <= caps["rss_sample_interval_ms"] / 1000, "rss-monitor-late")
+            if proc.poll() is None:
+                require(time.monotonic() - last_sample <= interval, "rss-monitor-gap")
         require(proc.wait(timeout=1) == 0, "worker-exit:" + outputs[proc.stderr.fileno()].decode("utf-8", "replace")[:200])
+        try:
+            os.killpg(proc.pid, 0)
+        except ProcessLookupError:
+            pass
+        else:
+            raise Halt("worker-group-residual")
         return outputs[proc.stdout.fileno()].decode("utf-8", "strict")
     except BaseException:
         kill_reap(proc)
@@ -700,9 +873,18 @@ def worker_canary(scratch, fake_fd):
         require(exc.errno == 9, "canary-fd-error")
     else:
         raise Halt("canary-inherited-fd")
-    target = scratch / "canary"
-    target.write_text("ok", encoding="ascii")
-    require(target.read_text(encoding="ascii") == "ok", "canary-scratch")
+    target = scratch / "worker-result.json"
+    with target.open("r+b") as stream:
+        stream.write(b"ok")
+        stream.flush()
+        stream.seek(0)
+        require(stream.read(2) == b"ok", "canary-scratch")
+    try:
+        (scratch / "unapproved-output").write_text("bad", encoding="ascii")
+    except (PermissionError, OSError):
+        pass
+    else:
+        raise Halt("canary-extra-scratch-write")
     import math
     require(math.sqrt(4) == 2, "canary-stdlib")
     try:
@@ -735,7 +917,7 @@ def worker_canary(scratch, fake_fd):
     require(securityd_lookup() != 0, "canary-securityd")
     for name, limit in ((resource.RLIMIT_CPU, 600), (resource.RLIMIT_NOFILE, 32), (resource.RLIMIT_FSIZE, 16777216)):
         require(resource.getrlimit(name) == (limit, limit), "canary-limit")
-    return {"env": "exact", "fd": "closed", "stdin": "devnull", "stdlib": "ok", "scratch": "ok",
+    return {"env": "exact", "fd": "closed", "stdin": "devnull", "stdlib": "ok", "scratch": "fixed-output-only",
             "outside_read": "denied", "outside_write": "denied", "network": "denied", "process": "denied", "securityd": "lookup-denied"}
 
 
@@ -775,7 +957,8 @@ def prepare_worker_wheel(wheel, scratch, lock):
 def worker_decode(scratch, lock, wheel, archive):
     item = lock["artifacts"][0]
     require(wheel.stat().st_size == item["bytes"] and digest_file(wheel) == item["sha256"], "worker-wheel-drift")
-    package = prepare_worker_wheel(wheel, scratch, lock)
+    package = scratch / "package"
+    require(package.is_dir() and not package.is_symlink(), "worker-package")
     sys.path.insert(0, str(package))
     import zstandard  # Exactly reviewed wheel, in deny-default sandbox only.
     source = lock["artifacts"][2]
@@ -784,7 +967,7 @@ def worker_decode(scratch, lock, wheel, archive):
         decompressor = zstandard.ZstdDecompressor(max_window_size=lock["caps"]["zstd_window_kib"])
         with decompressor.stream_reader(compressed) as stream:
             scan = scan_tar(stream, lock["caps"], full=True, prefix="python/install/", extract_root=scratch,
-                            extract_pred=candidate_native)
+                            detect_native=True, slot_mode=True)
     pyjson = [x for n, x in scan["captured"].items() if n.endswith("/PYTHON.json")]
     require(len(pyjson) == 1 and len(pyjson[0]) <= lock["caps"]["python_json"], "python-json-count")
     scan["python_json"] = json.loads(pyjson[0])
@@ -797,8 +980,10 @@ def worker_decode(scratch, lock, wheel, archive):
     output = scratch / "worker-result.json"
     raw = json.dumps(scan, sort_keys=True, ensure_ascii=False).encode("utf-8")
     require(len(raw) <= lock["caps"]["final_result"], "worker-result-cap")
-    with output.open("xb") as stream:
+    with output.open("r+b") as stream:
+        stream.seek(0)
         stream.write(raw)
+        stream.truncate(len(raw))
     return {"result": str(output), "bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest()}
 
 
@@ -810,7 +995,12 @@ def run_worker(argv):
     parser.add_argument("extra", nargs="*")
     args = parser.parse_args(argv)
     scratch = Path(args.scratch)
+    require(digest_file(args.lock) == LOCKS_SHA256, "worker-lock-drift")
     lock = json.loads(Path(args.lock).read_text(encoding="utf-8"))
+    repo = Path(lock["inputs"]["repository_root"])
+    original = repo / "feasibility/tf00/t2_t3_prebuilt_supplement_v2/inspect_supplement.py"
+    require(original.is_file() and digest_file(original) == digest_file(Path(__file__)), "worker-code-drift")
+    require(digest_file(repo / "feasibility/tf00/t2_t3_prebuilt_supplement_v2/LOCKS.json") == LOCKS_SHA256, "worker-original-lock-drift")
     if args.mode == "canary":
         require(len(args.extra) == 1, "canary-arguments")
         result = worker_canary(scratch, int(args.extra[0]))
@@ -821,7 +1011,9 @@ def run_worker(argv):
         time.sleep(10)
         raise Halt("rss-burn-survived")
     else:
-        require(len(args.extra) == 2, "decode-arguments")
+        require(len(args.extra) == 3, "decode-arguments")
+        reviewed_gate("assets", root=repo, source_path=original, locks_path=repo / "feasibility/tf00/t2_t3_prebuilt_supplement_v2/LOCKS.json")
+        worker_canary(scratch, int(args.extra[2]))
         result = worker_decode(scratch, lock, Path(args.extra[0]), Path(args.extra[1]))
     print(json.dumps(result, sort_keys=True))
 
@@ -833,17 +1025,9 @@ def preflight(lock, deadline=None):
         os.chmod(scratch, 0o700)
         local_lock = scratch / "LOCKS.json"
         shutil.copyfile(LOCKS, local_lock)
-        read_fd, write_fd = os.pipe()
-        fake_fd = fcntl.fcntl(read_fd, fcntl.F_DUPFD, 100)
-        os.set_inheritable(fake_fd, True)
-        try:
-            output = supervised_worker(scratch, lock, ["canary", str(scratch), str(local_lock), str(fake_fd)], inherited_fd=fake_fd, deadline=deadline)
-            result = json.loads(output)
-            require(result["securityd"] == "lookup-denied" and result["fd"] == "closed", "canary-result")
-        finally:
-            os.close(read_fd)
-            os.close(write_fd)
-            os.close(fake_fd)
+        output = supervised_worker(scratch, lock, ["canary", str(scratch), str(local_lock)], deadline=deadline)
+        result = json.loads(output)
+        require(result["securityd"] == "lookup-denied" and result["fd"] == "closed", "canary-result")
         try:
             supervised_worker(scratch, lock, ["rss-burn", str(scratch), str(local_lock)], threshold=50 << 20, deadline=deadline)
         except Halt as exc:
@@ -870,6 +1054,30 @@ def advisory_query(ecosystem, package, version, lock, budget, deadline=None):
     require(isinstance(data.get("vulns", []), list) and not data.get("next_page_token"), "advisory-response")
     return {"ecosystem": ecosystem, "package": package, "version": version, "url": url,
             "response_sha256": hashlib.sha256(raw).hexdigest(), "ids": [x["id"] for x in data.get("vulns", [])]}
+
+
+def go_advisory_inventory(build_info, lock, budget, deadline=None):
+    modules = re.findall(r"(?m)^\s*(?:mod|dep)\s+(\S+)\s+(\S+)", build_info)
+    unique = sorted(set(modules))
+    require(unique and any(name == "github.com/temporalio/cli" for name, _ in unique), "go-module-identity")
+    cap = lock["caps"]["advisory_requests"] - budget["advisory_requests"]
+    unknown = [{"name": name, "version": version} for name, version in unique if not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+(?:[-+][A-Za-z0-9.]+)?", version)]
+    if len(unique) > cap or unknown:
+        return {"state": "not-closed", "reason": "request-cap" if len(unique) > cap else "version-unknown",
+                "modules": [{"name": name, "version": version} for name, version in unique], "unresolved": unknown}
+    return {"state": "queried-needs-human-review", "modules": [advisory_query("Go", name, version, lock, budget, deadline)
+                                                          for name, version in unique]}
+
+
+def python_component_inventory(identity, recovered_metadata):
+    build = identity.get("build_info")
+    require(isinstance(build, dict) and len(json.dumps(build).encode()) <= 8388608, "python-build-info")
+    components = sorted(build.keys())
+    packages = [{"name": x.get("name"), "version": x.get("version"), "license_expression": x.get("license_expression")}
+                for x in recovered_metadata]
+    return {"python_version": identity["python_version"], "build_info_keys": components,
+            "build_info_sha256": hashlib.sha256(json.dumps(build, sort_keys=True).encode()).hexdigest(),
+            "install_packages": packages, "state": "not-closed", "reason": "embedded-component-versions-and-advisories-unresolved"}
 
 
 def read_result(path, maximum):
@@ -903,15 +1111,17 @@ def write_result(path, data, maximum, *, first=False):
             temp.unlink(missing_ok=True)
 
 
-def reviewed_gate(stage):
-    source = (ROOT / "plans/TF00_T2_T3_PREBUILT_RESOURCE_BOUNDARY_SUCCESSOR.md").read_text(encoding="utf-8")
+def reviewed_gate(stage, *, root=ROOT, source_path=None, locks_path=None):
+    source_path = source_path or Path(__file__)
+    locks_path = locks_path or LOCKS
+    source = (root / "plans/TF00_T2_T3_PREBUILT_RESOURCE_BOUNDARY_SUCCESSOR.md").read_text(encoding="utf-8")
     technical = re.search(r"(?m)^TechnicalCandidateReview=passed; TechnicalCandidateSHA256=([0-9a-f]{64}); TechnicalLocksSHA256=([0-9a-f]{64})$", source)
-    require(technical is not None and technical.group(1) == digest_file(Path(__file__)) and
-            technical.group(2) == digest_file(LOCKS), "technical-review-required")
+    require(technical is not None and technical.group(1) == digest_file(source_path) and
+            technical.group(2) == digest_file(locks_path), "technical-review-required")
     if stage == "assets":
         decoder = re.search(r"(?m)^DecoderEvidenceReview=passed; DecoderEvidenceResultSHA256=([0-9a-f]{64})$", source)
-        require(decoder is not None and DECODER_RESULT.is_file() and
-                decoder.group(1) == digest_file(DECODER_RESULT), "decoder-review-required")
+        result = root / "feasibility/tf00/t2_t3_prebuilt_supplement_v2/DECODER_RESULT.md"
+        require(decoder is not None and result.is_file() and decoder.group(1) == digest_file(result), "decoder-review-required")
 
 
 def budget_new():
@@ -924,7 +1134,7 @@ def capture_wheel(path, caps, *, decoder, scratch, deadline=None):
                 if x.filename.endswith((".dist-info/RECORD", ".dist-info/METADATA"))]
     require(len(keys) == 2, "wheel-metadata-count")
     return scan_zip(path, caps, decoder=decoder, capture={x: 524288 for x in keys},
-                    extract_root=scratch, extract_pred=candidate_native, deadline=deadline)
+                    extract_root=scratch, detect_native=True, deadline=deadline)
 
 
 def decoder_evidence(lock):
@@ -957,7 +1167,7 @@ def decoder_evidence(lock):
             record = wheel_record(wheel)
             info = metadata_fields(wheel)
             require(len(info) == 1 and info[0]["name"].lower() == "zstandard" and info[0]["version"] == "0.25.0", "decoder-metadata")
-            native = inspect_native(wheel["extracted"], lock["caps"], budget, deadline=deadline)
+            native = inspect_native(wheel["extracted"], lock["caps"], budget, deadline=deadline, expected_archs=("arm64",))
             with gzip.open(files[1], "rb") as stream:
                 source = scan_tar(stream, lock["caps"], deadline=deadline)
             require(source["members"] and source["licenses"], "decoder-source-license")
@@ -980,10 +1190,18 @@ def decoder_evidence(lock):
             write_result(DECODER_RESULT, record_data, lock["caps"]["decoder_result"])
             return record_data
     except BaseException as exc:
+        cleanup_error = None
         if quarantine is not None:
-            shutil.rmtree(quarantine, ignore_errors=True)
-        failure = {**started, "state": "terminal-failed", "qualification": "not-qualified", "reason": type(exc).__name__ + ":" + str(exc)[:200], "budgets": budget}
+            try:
+                cleanup_quarantine(quarantine)
+            except BaseException as failed:
+                cleanup_error = failed
+        failure = {**started, "state": "terminal-cleanup-failed" if cleanup_error else "terminal-failed",
+                   "qualification": "not-qualified", "reason": type(exc).__name__ + ":" + str(exc)[:200],
+                   "quarantine_cleanup": "failed" if cleanup_error else "verified-absent", "budgets": budget}
         write_result(DECODER_RESULT, failure, lock["caps"]["decoder_result"])
+        if cleanup_error:
+            raise Halt("decoder-cleanup-failed:" + str(cleanup_error)) from exc
         raise
 
 
@@ -1001,13 +1219,49 @@ def validated_quarantine(lock, record):
     return path
 
 
+def cleanup_quarantine(directory):
+    require(directory.parent == SCRATCH_ROOT and directory.name.startswith(".t2t3-prebuilt-v2-quarantine-") and
+            not directory.is_symlink() and directory.is_dir(), "cleanup-quarantine-scope")
+    info = directory.stat()
+    require(info.st_uid == os.getuid() and stat.S_IMODE(info.st_mode) == 0o700, "cleanup-quarantine-owner")
+    shutil.rmtree(directory)
+    require(not directory.exists(), "cleanup-quarantine-absence")
+
+
+def cleanup_rejected_decoder(lock):
+    plan = (ROOT / lock["inputs"]["plan"]).read_text(encoding="utf-8")
+    require(re.search(r"(?m)^DecoderEvidenceReview=rejected$", plan) is not None, "decoder-rejection-required")
+    record = read_result(DECODER_RESULT, lock["caps"]["decoder_result"])
+    require(record.get("state") == "evidence-review-pending", "decoder-cleanup-state")
+    held = validated_quarantine(lock, record)
+    cleanup_quarantine(held.parent)
+    record["state"] = "terminal-review-rejected"
+    record["qualification"] = "not-qualified"
+    record["quarantine_cleanup"] = "verified-absent"
+    write_result(DECODER_RESULT, record, lock["caps"]["decoder_result"])
+    return record
+
+
 def validate_worker_files(scan, scratch):
     index = {x["path"]: x for x in scan["manifest"] if x["kind"] == "regular"}
+    seen_slots = set()
     for entry in scan["extracted"]:
-        path = Path(entry["file"])
-        require(path.parent == scratch and path.name.startswith("native-") and not path.is_symlink(), "worker-output-path")
         require(entry["path"] in index and entry["sha256"] == index[entry["path"]]["sha256"], "worker-output-manifest")
-        require(path.stat().st_size == entry["bytes"] and digest_file(path) == entry["sha256"], "worker-output-drift")
+        h, size = hashlib.sha256(), 0
+        for part in entry["parts"]:
+            path = Path(part["file"])
+            require(path.parent == scratch and path.name.startswith("native-slot-") and
+                    path not in seen_slots and not path.is_symlink(), "worker-output-path")
+            seen_slots.add(path)
+            info = path.stat()
+            require(stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and info.st_uid == os.getuid() and
+                    0 < info.st_size <= SLOT_BYTES and info.st_size == part["bytes"] and
+                    digest_file(path) == part["sha256"], "worker-output-drift")
+            with path.open("rb") as stream:
+                for block in iter(lambda: stream.read(CHUNK), b""):
+                    h.update(block)
+                    size += len(block)
+        require(size == entry["bytes"] and h.hexdigest() == entry["sha256"], "worker-output-member-drift")
 
 
 def asset_evidence(lock):
@@ -1028,6 +1282,7 @@ def asset_evidence(lock):
     started = {"state": "started-one-shot", "qualification": "not-qualified", "artifact_gets": 2, "artifact_get_attempts": 2,
                "sampled_rss_hard_limit": False, "canaries": canaries, "decoder_result_sha256": digest_file(DECODER_RESULT)}
     write_result(FINAL_RESULT, started, lock["caps"]["final_result"], first=True)
+    record = None
     try:
         verify_publisher(lock, "assets", budget, deadline)
         with tempfile.TemporaryDirectory(prefix=".t2t3-prebuilt-v2-scratch-", dir=SCRATCH_ROOT) as dirname:
@@ -1046,6 +1301,7 @@ def asset_evidence(lock):
             shutil.copyfile(quarantine, wheel)
             wheel.chmod(0o600)
             require(digest_file(wheel) == lock["artifacts"][0]["sha256"], "wheel-copy-drift")
+            prepare_worker_wheel(wheel, scratch, lock)
             local_lock = scratch / "LOCKS.json"
             shutil.copyfile(LOCKS, local_lock)
             output = supervised_worker(scratch, lock, ["decode", str(scratch), str(local_lock), str(wheel), str(files["python_full"])], deadline=deadline)
@@ -1060,51 +1316,60 @@ def asset_evidence(lock):
             validate_worker_files(python, scratch)
             installed = recovery_scan(lock, "cpython-3.12.14+20260901-aarch64-apple-darwin-install_only.tar.gz")
             projection = compare_projection(python["manifest"], installed["manifest"], lock["caps"])
-            python_native = inspect_native(python["extracted"], lock["caps"], budget, deadline=deadline)
+            python_native = inspect_native(python["extracted"], lock["caps"], budget, deadline=deadline, scratch=scratch, expected_archs=("arm64",))
             with gzip.open(files["cli"], "rb") as stream:
-                cli = scan_tar(stream, lock["caps"], full=True, extract_root=scratch, extract_pred=candidate_native, deadline=deadline)
+                cli = scan_tar(stream, lock["caps"], full=True, extract_root=scratch, detect_native=True, deadline=deadline)
             cli_projection = compare_projection(cli["manifest"], recovery_scan(lock, lock["artifacts"][3]["name"])["manifest"], lock["caps"])
-            cli_native = inspect_native(cli["extracted"], lock["caps"], budget, cli=True, deadline=deadline)
+            cli_native = inspect_native(cli["extracted"], lock["caps"], budget, cli=True, deadline=deadline, expected_archs=("arm64",))
             protobuf = capture_wheel(files["protobuf"], lock["caps"], decoder=False, scratch=scratch, deadline=deadline)
             proto_record = wheel_record(protobuf)
             proto_info = metadata_fields(protobuf)
             require(len(proto_info) == 1 and proto_info[0]["name"].lower() == "protobuf" and proto_info[0]["version"] == "7.36.2", "protobuf-metadata")
             proto_projection = compare_projection(protobuf["manifest"], recovery_scan(lock, lock["artifacts"][4]["name"])["manifest"], lock["caps"])
-            proto_native = inspect_native(protobuf["extracted"], lock["caps"], budget, deadline=deadline)
+            proto_native = inspect_native(protobuf["extracted"], lock["caps"], budget, deadline=deadline, expected_archs=("arm64", "x86_64"))
             require(scratch_usage(scratch) <= lock["caps"]["scratch"], "scratch-final-cap")
             advisories = [advisory_query("PyPI", "protobuf", "7.36.2", lock, budget, deadline)]
             go_info = cli_native[0]["go_build_info"]
-            modules = re.findall(r"(?m)^\s*mod\s+(\S+)\s+(v\S+)", go_info)
-            require(len(modules) == 1, "cli-go-module")
-            advisories.append(advisory_query("Go", modules[0][0], modules[0][1], lock, budget, deadline))
+            go_advisories = go_advisory_inventory(go_info, lock, budget, deadline)
+            components = python_component_inventory(python["python_json"], installed["metadata"])
             record = {"state": "result-review-pending", "qualification": "not-qualified", "artifact_gets": 5, "artifact_get_attempts": 5,
                       "sampled_rss_hard_limit": False, "canaries": canaries, "decoder_result_sha256": started["decoder_result_sha256"],
                       "transfers": decoder["transfers"] + transfers, "budgets": budget,
                       "python": {"projection": projection, "members": python["members"], "expanded": python["expanded"],
-                                 "python_json": python["python_json"], "licenses": python["licenses"], "native": python_native},
+                                 "python_json": python["python_json"], "licenses": python["licenses"], "native": python_native,
+                                 "non_install_native": python["non_install_native"]},
                       "cli": {"projection": cli_projection, "licenses": cli["licenses"], "native": cli_native},
                       "protobuf": {"projection": proto_projection, "record": proto_record, "metadata": proto_info,
                                    "licenses": protobuf["licenses"], "native": proto_native},
-                      "advisories": advisories,
+                      "advisories": {"direct": advisories, "go": go_advisories, "python_components": components},
                       "unresolved": ["Sampled RSS is not a hard memory bound", "Human license/component/source/advisory assessment pending",
                                      "Static artifact inspection is not T2/T3 runtime evidence"]}
-            write_result(FINAL_RESULT, record, lock["caps"]["final_result"])
             return record
     except BaseException as exc:
         failure = {**started, "state": "terminal-failed", "qualification": "not-qualified", "reason": type(exc).__name__ + ":" + str(exc)[:200], "budgets": budget}
         write_result(FINAL_RESULT, failure, lock["caps"]["final_result"])
         raise
     finally:
-        shutil.rmtree(quarantine.parent, ignore_errors=True)
+        try:
+            cleanup_quarantine(quarantine.parent)
+        except BaseException as exc:
+            failure = {**started, "state": "terminal-cleanup-failed", "qualification": "not-qualified",
+                       "reason": type(exc).__name__ + ":" + str(exc)[:200], "quarantine_cleanup": "failed", "budgets": budget}
+            write_result(FINAL_RESULT, failure, lock["caps"]["final_result"])
+            raise Halt("assets-cleanup-failed") from exc
+        if record is not None:
+            record["quarantine_cleanup"] = "verified-absent"
+            write_result(FINAL_RESULT, record, lock["caps"]["final_result"])
 
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     if argv and argv[0] == "--worker":
+        require(securityd_lookup() != 0, "worker-sandbox-required")
         run_worker(argv[1:])
         return 0
     parser = argparse.ArgumentParser(description="T2/T3 bounded static evidence; offline by default")
-    parser.add_argument("--stage", choices=("offline", "decoder", "assets"), default="offline")
+    parser.add_argument("--stage", choices=("offline", "decoder", "assets", "cleanup-decoder"), default="offline")
     args = parser.parse_args(argv)
     lock = load_locks()
     check_inputs(lock)
@@ -1112,6 +1377,8 @@ def main(argv=None):
         result = decoder_evidence(lock)
     elif args.stage == "assets":
         result = asset_evidence(lock)
+    elif args.stage == "cleanup-decoder":
+        result = cleanup_rejected_decoder(lock)
     else:
         result = {"state": "offline-validated", "artifact_gets": 0, "canaries": preflight(lock)}
     print(json.dumps({"state": result["state"], "artifact_gets": result["artifact_gets"]}, sort_keys=True))

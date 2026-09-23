@@ -2,22 +2,25 @@
 
 ## Status and decision
 
-`in_progress / decoder-result-review-pending`。本计划与 exact technical
+`accepted / decoder-evidence-reviewed-limited`。本计划与 exact technical
 receipt 的独立 review=`0 blocker / 0 major / 0 minor`；仓库所有者已授权继续下一项 decoder
 evidence 交付。本计划是第 1 个 T2/T3 工具链资格关口内的独立执行切片，
 承接已通过独立 `0 blocker / 0 major / 0 minor` technical review 的
 [v3 resource-boundary correction](TF00_T2_T3_PREBUILT_RESOURCE_BOUNDARY_CORRECTION.md)。
 前一计划的 Non-goals 限定其离线候选阶段；本计划授权的**一次**
 decoder 证据尝试已执行。它不增加原定 2 个
-关口/剩余 3 个交付步骤。工具链仍 `not-qualified`，T2/T3=`unknown`，
+关口；本项已完成，剩余 2 个交付步骤。工具链仍 `not-qualified`，T2/T3=`unknown`，
 BP05 blocked。
 
 唯一一次 `--stage decoder` 已执行：锁定 wheel/sdist 各一次 GET，
 `artifact_get_attempts=2`、`artifact_gets=2`、合计 1,352,073 bytes，
 两份 SHA-256 均与锁相符。[DECODER_RESULT.md](../feasibility/tf00/t2_t3_prebuilt_supplement_v3/DECODER_RESULT.md)
-为 `evidence-review-pending`，`sha256:845261c8fe909a4c0cf15ba567ef4c5416113fb0775ae8eda5ccb571578c445d`。
-task scratch 已清空；锁定 wheel 保留于单一隔离区，供独立结果审查。
-尚无 decoder import、assets 获取或 runtime；结果审查前不得进入下一阶段。
+原始状态为 `evidence-review-pending`，`sha256:845261c8fe909a4c0cf15ba567ef4c5416113fb0775ae8eda5ccb571578c445d`。
+精确结果 candidate 的独立 review=`0 blocker / 0 major / 0 minor`，
+接受为 limited inspection-only
+decoder evidence。task scratch 已清空；锁定 wheel 保留于单一隔离区。
+sdist 含 BSD 与 GPL 文本，静态扫描尚未关闭许可证、安全或来源判断。
+尚无 decoder import、assets 获取或 runtime；后续 assets 需独立切片和授权。
 
 ## Applicable authority and inputs
 
@@ -133,7 +136,8 @@ RSS 是已审查的有条件受限方案，不替代硬内存上限；真实调�
 ## Remaining risk
 
 PyPI/GitHub 同名与 Digest 关联不证明 wheel 可复现或附带构建证明；
-静态许可、原生依赖与安全通告审查可能仍不闭合。quarantine 保存的是
+静态许可、原生依赖与安全通告审查仍未闭合；sdist 中同时存在 BSD 与 GPL
+文本，须在后续资格判断中按实际交付组成评估。quarantine 保存的是
 task-local wheel 字节，不是仓库 accepted dependency。结果 review 即使
 通过也只允许后续另行授权的 assets 静态阶段，不证明 T2/T3 durability、
-工具链资格、BP05 或生产成熟度。当前剩余 2 个关口/3 个交付步骤。
+工具链资格、BP05 或生产成熟度。当前剩余 2 个关口/2 个交付步骤。

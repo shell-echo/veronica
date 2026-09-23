@@ -171,6 +171,8 @@ SHA）41 项测试、语法检查和直接 offline CLI 均通过。原字节异�
 已如实保留。上述 receipt 已由已审查的 decoder execution plan
 用于唯一一次调用，不授权 decoder import、assets、runtime 或正向资格。
 新增 [DECODER_RESULT.md](../feasibility/tf00/t2_t3_prebuilt_supplement_v3/DECODER_RESULT.md)
-为 `evidence-review-pending`，结果 SHA-256 为
+原始状态为 `evidence-review-pending`，结果 SHA-256 为
 `845261c8fe909a4c0cf15ba567ef4c5416113fb0775ae8eda5ccb571578c445d`；
-v3 scratch 与 `RESULT.md` 缺失，单一 wheel quarantine 留待独立结果审查。
+独立结果 review=`0/0/0`，仅接受 limited inspection-only decoder evidence。
+v3 scratch 与 `RESULT.md` 缺失，单一 wheel quarantine 保留供后续受限检查；
+assets 执行 receipt 尚未发布。

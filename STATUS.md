@@ -3,9 +3,10 @@
 > 最后更新：2026-09-23
 
 Veronica 仍处于 Blueprint architecture design。BP00、BP00R1、BP00R2、BP00R3、BP00R4、BP01、
-BP02、BP02R1、BP02R2、BP03、BP03R1、BP03R2、BP03R3、BP04 与 RC00 均为 `accepted`；TF00 已以
-T1/T4=`pass`、T2/T3/T5/T6/T7=`unknown` 完成 reviewed `blocked-terminal` 收口。BP05 仍为 `planned`且未授权；
-当前 TF00 路线剩余 0 个宏观阶段，但这不表示 Blueprint、Contract、Application 或项目整体完成。
+BP02、BP02R1、BP02R2、BP03、BP03R1、BP03R2、BP03R3、BP04 与 RC00 均为 `accepted`；TF00 v2 已以
+T1/T4=`pass`、T2/T3/T5/T6/T7=`unknown` 完成 reviewed `blocked-terminal` 收口。后续独立 T2/T3
+prebuilt 路线正在第 1 个工具链资格关口，decoder 静态证据已审查通过；仍剩 2 个关口/2 个交付步骤，
+并未改变 TF00 v2 结论。BP05 仍为 `planned`且未授权；Blueprint、Contract、Application 与项目整体尚未完成。
 BP04 r24 已完成 B1、corrected D0 与 D3 independent `0/0/0` reviews、D1 package-external trusted tuple、D2
 revision-scoped AcceptanceRecord、current/no-Git strict accepted-consumption、完整负向矩阵与 D4 Repository
 closeout，是 current selected accepted Blueprint input。BP03R3 r22、BP03R2 r21、BP03R1 r19 与 BP03 r18
@@ -347,7 +348,7 @@ correction successor `2a513be` 已通过独立 `0/0/0` review 并接受；R4 can
 | TF00-T2-T3-PREBUILT-SUPPLEMENTAL-QUALIFICATION | `blocked` | [T2/T3 prebuilt supplemental qualification](plans/TF00_T2_T3_PREBUILT_SUPPLEMENTAL_QUALIFICATION.md) 计划初次 exact review=`0/2/0`、唯一同范围修正 re-review=`0/0/0`。技术草稿离线预检发现本机拒绝 `RLIMIT_AS=1 GiB`（`current limit exceeds maximum limit`）；独立的严格 sandbox canary 在不施加该限制时通过，但不满足完整资源边界。草稿未审查、不可派发；路线因计划停止条件关闭，无自动修正。0 artifact GET/import/安装/runtime；工具链仍 `not-qualified`，T2/T3=`unknown`，两大关口不变。 |
 | TF00-T2-T3-PREBUILT-RESOURCE-BOUNDARY-SUCCESSOR | `blocked` | [T2/T3 prebuilt resource-boundary successor](plans/TF00_T2_T3_PREBUILT_RESOURCE_BOUNDARY_SUCCESSOR.md) 计划初审=`0/1/0`、修正复审=`0/0/0`。v2 三文件技术候选初审=`1/4/0`；唯一同范围修正完成 34 项离线测试和本机 sandbox/RSS 负例，但 exact re-review=`0/2/0`：quarantine 在清理保护前可能残留且 cleanup 可被无关输入漂移阻断；CLI/protobuf 顺序扫描的 native 文件名冲突。路线关闭，无自动二次修正或 artifact GET；v1 草稿与 v2 候选均未接受。50 ms RSS 采样风险仅获有条件认可，不构成硬内存隔离。0 artifact GET/import/runtime；工具链仍 `not-qualified`、T2/T3=`unknown`，原 2 个关口/4 个交付步骤不增加。 |
 | TF00-T2-T3-PREBUILT-RESOURCE-BOUNDARY-CORRECTION | `accepted` | [T2/T3 prebuilt resource-boundary correction](plans/TF00_T2_T3_PREBUILT_RESOURCE_BOUNDARY_CORRECTION.md) 独立 exact plan 与 v3 technical reviews 均=`0/0/0`；三文件候选接受为 preexecution-only。当前树 41 项测试、无 Git 临时路径/lock SHA 重绑投影 41 项测试、语法和 offline CLI 通过；原字节异址搬迁按锁 fail closed。quarantine 清理和 CLI/protobuf 顺序命名两个 Major 已关闭。exact review receipt 已随独立 decoder dispatch `0/0/0` 审查通过，仅允许其一次调用；不授权 import/assets/runtime。采样超时仍可能 fail closed。工具链=`not-qualified`、T2/T3=`unknown`、BP05 blocked；原 2 个关口不变，4 个交付步骤已完成 1 个、剩余 3 个。 |
-| TF00-T2-T3-PREBUILT-DECODER-EVIDENCE-EXECUTION | `in_progress` | [T2/T3 prebuilt decoder evidence execution](plans/TF00_T2_T3_PREBUILT_DECODER_EVIDENCE_EXECUTION.md) 独立 exact plan/dispatch review=`0/0/0`；唯一 decoder 调用已完成 2/2 锁定 GET，合计 1,352,073 bytes，SHA-256 匹配。[DECODER_RESULT](feasibility/tf00/t2_t3_prebuilt_supplement_v3/DECODER_RESULT.md) `evidence-review-pending`，scratch 缺失，单一 wheel quarantine 保留待审；不导入 wheel 或启动 assets/runtime。工具链仍 `not-qualified`、T2/T3=`unknown`，结果审查前剩余 2 关口/3 交付步骤。 |
+| TF00-T2-T3-PREBUILT-DECODER-EVIDENCE-EXECUTION | `accepted` | [T2/T3 prebuilt decoder evidence execution](plans/TF00_T2_T3_PREBUILT_DECODER_EVIDENCE_EXECUTION.md) 独立 exact plan/dispatch 与结果 review 均=`0/0/0`；唯一 decoder 调用完成 2/2 锁定 GET，合计 1,352,073 bytes，SHA-256 匹配。[DECODER_RESULT](feasibility/tf00/t2_t3_prebuilt_supplement_v3/DECODER_RESULT.md) 仅接受为 limited inspection-only；scratch 缺失，单一 wheel quarantine 保留。sdist 的 BSD/GPL 文本、许可证与安全判断仍待后续闭合；不导入 wheel 或启动 assets/runtime。工具链仍 `not-qualified`、T2/T3=`unknown`，剩余 2 关口/2 交付步骤。 |
 | BP05 | `planned` | TF00 v2=`2 pass / 5 unknown / blocked-terminal`；受影响结论规则的计划修正已审查通过。五项结论、BP05 最终接受、CT00 与 canonical writer 仍阻塞。 |
 
 ## 换机续作入口

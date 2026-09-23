@@ -2,7 +2,7 @@
 
 ## Status and decision boundary
 
-`in_progress / pre-acquisition-review`。本切片是已接受的
+`blocked / transfer-error-before-archive-inspection`。本切片是已接受的
 [source screen](TF00_T2_T3_PREBUILT_TOOLCHAIN_SOURCE_SCREEN.md) 所指定的第 1 个
 工具链资格关口后半段，只做一次固定集合的 artifact 获取与静态检查。
 仓库所有者在得知下一步包含隔离下载、字节/许可证/动态依赖/清理检查后明确要求继续。
@@ -104,7 +104,12 @@ scratch/进程/listener 收敛和结果自包含性。再检查 allowlist、UTF-
 
 初始计划独立审查=`0 blocker / 2 major / 0 minor`：展开/静态检查资源没有
 硬上限，正向资格缺少 provenance/checksum/security 闭包。本修正只补足这两项，
-在 corrected exact review 通过前不获取 artifact。
+corrected exact review=`0 blocker / 0 major / 0 minor` 后才开始获取。
+唯一一次受限获取的结果见
+[RESULT](../feasibility/tf00/t2_t3_prebuilt_artifact_inspection/RESULT.md)：
+前四文件 size/SHA-256 匹配，第五文件 `nexus_rpc-1.4.0` 的唯一请求发生
+`URLError`，exit code `2`；后三文件未请求，也未解包/执行。scratch、目标
+listener 和相关进程的结束检查均无残留。result candidate 仍待独立审查。
 
 ## Stop conditions
 

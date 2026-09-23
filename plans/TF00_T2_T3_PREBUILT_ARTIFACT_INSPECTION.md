@@ -47,6 +47,17 @@ wheel；`nexus-rpc==1.4.0`、`protobuf==7.36.2`、
 `release-assets.githubusercontent.com` 或 PyPI 的 `files.pythonhosted.org`；
 不读 credential。连接超时 15 秒，每文件总传输限时 180 秒，不重试。
 
+静态解析的**硬上限**：每个 tar/wheel 最多 25,000 members，8 文件累计最多
+35,000 members；单 member 声称/实际展开均不超过 256 MiB，单 archive/wheel
+实际流式展开不超过 512 MiB，累计实际流式展开不超过 768 MiB。以 1 MiB 或更小
+chunks 读取并逐块计数，不能只信 header 中的 size；member 数在开始读取正文前
+计数。scratch 内压缩文件与受控 Mach-O 提取文件合计不超过 512 MiB，Mach-O
+提取总量不超过 384 MiB、单文件不超过 256 MiB；仅写 `0600` regular files，
+不创建 link。每个系统 `lipo`/`otool` 调用限时 10 秒，全部静态检查自首个
+archive open 起总计限时 300 秒；超限或工具异常立即 `not-qualified`。所有
+正常/异常终态均进入 scratch `finally` 清理并另行核对无残留；此资源上限
+不作为平台可靠性承诺。
+
 ## Inspection and decision
 
 1. 获取前重新核对 GitHub/PyPI 发布元数据与所有 8 个 name/bytes/SHA-256；
@@ -57,8 +68,18 @@ wheel；`nexus-rpc==1.4.0`、`protobuf==7.36.2`、
    路径、设备/FIFO、目录外 link target；不 materialize archive link，不执行
    `pip`、`ensurepip`、CLI 或 Python。只把 regular Mach-O bytes 写入 scratch
    的受控检查目录。核对 bundle 内 license texts、wheel METADATA 的依赖和
-   license、所有 Mach-O slices/动态依赖、CLI 内嵌 Server 版本/来源。
-4. 在 `RESULT.md` 写明各项已观察事实、未闭合项、命令/工具及终态；检查
+   license、所有 Mach-O slices/动态依赖、CLI 内嵌 Server 版本/来源。按上述
+   硬上限逐块计数，任何声明或实际超限都立即停止。
+4. 仅在 artifact checks 已完成时评估正向资格：PyPI integrity provenance
+   必须把 exact SDK wheel SHA-256 绑定已核对的 publisher repository、workflow
+   和 commit；`checksums.txt` 中 CLI archive 名称必须恰好匹配一次且 Digest
+   等于实际 archive；重新查询 5 个精确 PyPI release JSON 的 vulnerabilities
+   和 CPython/Python-build/CLI/SDK/Server 官方发布安全记录或仓库公开 advisory，
+   以及能够识别的
+   archive 内嵌/native 组件及版本。公开列表为空不等于安全证明；任何已知
+   相关 finding 未评估、身份/证明缺失、内嵌版本无法辨识或供应链来源断裂，
+   均只能 `not-qualified`，不能发布正向结论。
+5. 在 `RESULT.md` 写明各项已观察事实、未闭合项、命令/工具及终态；检查
    scratch 删除、无监听器/运行进程和工作树路径范围。独立 reviewer 对精确
    candidate Commit 审查；任何 blocker/major 未关闭则终态只能 `not-qualified`。
 
@@ -74,16 +95,22 @@ Contract、Application/Module；不安装包、运行下载的代码、打开 li
 
 ## Validation and review
 
-验证输入 digest、8 个发布元数据、传输 bytes/SHA-256、tar/zip 成员安全、
-licenses、Mach-O slices/`otool -L`、wheel METADATA/传递依赖、CLI 内嵌版本、
+验证输入 digest、8 个发布元数据、传输 bytes/SHA-256、展开/成员/时长上限、
+tar/zip 成员安全、licenses、Mach-O slices/`otool -L`、wheel METADATA/
+传递依赖、CLI 内嵌版本、PyPI attestation/CLI checksum 与精确版本 advisory、
 scratch/进程/listener 收敛和结果自包含性。再检查 allowlist、UTF-8/LF/final LF、
 本地链接、`git diff --check` 与相关现有 verifier。涉及供应链和可靠性，
 未参与写入者必须审查精确 candidate Commit；不能用自检替代。
 
+初始计划独立审查=`0 blocker / 2 major / 0 minor`：展开/静态检查资源没有
+硬上限，正向资格缺少 provenance/checksum/security 闭包。本修正只补足这两项，
+在 corrected exact review 通过前不获取 artifact。
+
 ## Stop conditions
 
 上游 accepted 输入、source screen、发布元数据或 digest 漂移；任何网络
-超时/错误、artifact 校验失败、包内路径/许可/依赖/内嵌版本不明、静态
+超时/错误、artifact 校验失败、资源上限触发、包内路径/许可/依赖/内嵌版本不明、
+证明/checksum/security 条件未闭合、静态
 检查需要执行下载内容或访问 credential、scratch 无法证明清理、review
 仍有 blocker/major：停止并记录 `not-qualified`，不自动重试或扩展范围。
 

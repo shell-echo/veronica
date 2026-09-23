@@ -2,7 +2,10 @@
 
 ## Status and decision boundary
 
-`in_progress / plan-review-pending`。仓库所有者在已审查的
+`ready / reviewed-supplemental-plan`。初次独立 plan review 为
+`0 blocker / 2 major / 0 minor`；唯一同范围修正的 exact re-review 为
+`0 blocker / 0 major / 0 minor`，允许编写技术候选，但不授权获取发行物或
+导入 decoder。仓库所有者在已审查的
 [prebuilt recovery](TF00_T2_T3_PREBUILT_ARTIFACT_RECOVERY.md) 以
 `not-qualified` 关闭并说明下一步后，明确要求继续。本计划只在 T2/T3 的
 **第 1 个工具链资格关口**内补足该结果指出的许可证、来源、原生依赖和安全

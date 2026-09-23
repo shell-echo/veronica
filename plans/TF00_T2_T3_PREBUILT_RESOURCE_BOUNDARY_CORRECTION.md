@@ -2,7 +2,9 @@
 
 ## Status and decision
 
-`in_progress / plan-review-pending`。仓库所有者已授权继续处理
+`accepted / plan-reviewed-technical-candidate-ready`。独立 exact plan review 为
+`0 blocker / 0 major / 0 minor`；当前仅 ProjectControl 计划已接受，`v3`
+离线技术候选尚未创建。仓库所有者已授权继续处理
 [已关闭的资源边界路线](TF00_T2_T3_PREBUILT_RESOURCE_BOUNDARY_SUCCESSOR.md)
 独立技术复审剩余的两个 Major。本计划是 T2/T3 第 1 个工具链资格关口内的
 独立 successor，修复候选必须写入新的 `v3` namespace；不得修改已拒绝的

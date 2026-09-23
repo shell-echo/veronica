@@ -39,6 +39,18 @@ output-file 限制则能用于 Python 子进程。实际严格 sandbox profile �
 RSS，低阈值负例中确实终止并回收了超阈值 worker。这些是当前主机的
 局部观察，正式执行前必须复验。
 
+初次独立计划审查=`0 blocker / 1 major / 0 minor`，指出旧 v1 draft 的
+宽泛 Mach/XPC/system-socket、环境与继承 FD 边界不能继承。修正前的
+进一步离线诊断表明：只导入主机
+`/System/Library/Sandbox/Profiles/dyld-support.sb`
+（当前 SHA-256 `06215a5d32689aefe395c29710e182eb54ba22162f50df8b4842290f8a19bf1c`）
+而不导入 `bsd.sb`/`system.sb`，且没有 Mach/XPC 或 system-socket
+allow 时，Python 3.9.6 标准库可启动；同一启动路径的环境、假凭据 FD、
+stdin、网络、越界读写、派生进程及 `com.apple.securityd.xpc` lookup
+负例均通过。`bsd.sb` 会间接引入当前 `system.sb` 的宽泛 XPC lookup，
+因此不得用于新 worker profile。这仍是主机局部观察，不替代技术
+候选与独立审查。
+
 继续尝试有限地址空间/RSS `setrlimit` 不可行。当前主机没有已锁定的
 stdlib Zstandard、系统 Zstandard CLI 或可复用的预审解码器；另写解码器
 会引入更大的供应链与正确性负担。VM/Apple Container 会引入新的服务、
@@ -106,6 +118,21 @@ read allowlist excludes the user home and `/private/etc` by default;
 required system files, if any, must be individually enumerated and tested,
 never covered by a broad credentials-capable directory rule. Offline probes
 confirmed basic imports work without `/private/etc` read access.
+Profile 只可导入上述 exact-digest `dyld-support.sb`；不得导入
+`bsd.sb`/`system.sb`，不得使用 wildcard `mach-lookup`、XPC、
+`system-socket` 或 network allow。Mach/XPC 与系统 socket 默认拒绝，
+如实际解码需要新服务，立即停止，先更新并独立审查计划，不可在技术
+候选中自行放宽。启动环境必须是完整显式 allowlist：`PATH=/usr/bin:/bin`、
+`LC_ALL=C`、`HOME=/var/empty`、`TMPDIR=<exact scratch>`、
+`PYTHONDONTWRITEBYTECODE=1`；不得继承代理、token、session、
+`DYLD_*` 或其他调用方变量。stdin 固定 `/dev/null`，
+`close_fds=True`、`pass_fds=()`，仅以受限 stdout/stderr pipe 和
+明确的 scratch 路径通信。正式 GET 前使用**同一 profile 和启动代码**
+验证环境集合、注入的可继承假凭据 FD 确实关闭、stdin 为
+`/dev/null`，并直接验证 `com.apple.securityd.xpc` 等凭据服务
+lookup 被拒绝；不能仅以禁止调用 `security` CLI 代替服务负例。
+profile/imported source Digest 漂移、canary 失败或无法证明服务拒绝
+都必须停止。
 `RLIMIT_CPU=600 s`, `RLIMIT_NOFILE=32`, `RLIMIT_FSIZE=16 MiB` must
 all succeed; **do not** request unsupported `RLIMIT_AS/RSS/DATA` or silently
 claim equivalent protection. Parent monitors exact worker PID/PGID RSS at
@@ -122,7 +149,8 @@ explicit risk; no hard-memory-containment claim may enter RESULT.
 1. Freeze the new technical candidate in the `v2` namespace. Offline tests
    cover lock/metadata/URL drift, one-shot transfer and all budgets, unsafe
    archives/PAX/Zstd window, manifest mismatch, Mach-O load vs ID, Go build
-   info, source/license/advisory evidence, sandbox denials, resource-limit
+   info, source/license/advisory evidence, sandbox denials, environment/FD/
+   stdin/credential-service isolation, resource-limit
    failure, sampled RSS threshold, sampler failure, process identity,
    group kill/reap, scratch/quarantine cleanup and no-network/no-import
    pre-review behavior. Independent exact technical review with no
@@ -167,7 +195,8 @@ acquisition. Decoder evidence review has no automatic correction/retry.
 
 ## Stop conditions
 
-Input/source/host probe drift; unavailable sandbox or resource controls;
+Input/source/host probe or sandbox imported-profile Digest drift;
+environment/FD/credential-service leakage; unavailable sandbox or resource controls;
 sampler missing/late/ambiguous, any failed canary, unbounded memory path,
 unresolved sampled-RSS risk in plan/technical review, blocker/major after
 the single allowed correction, source/license/security ambiguity, transfer/

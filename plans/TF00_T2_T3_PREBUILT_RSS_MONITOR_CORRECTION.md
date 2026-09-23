@@ -2,17 +2,42 @@
 
 ## Status and decision
 
-`in_progress / corrected-plan-reviewed-v4-candidate-authorized`。初次独立 exact plan review=
+`accepted / v4-technical-candidate-reviewed-preexecution-only`。初次独立 exact plan review=
 `0 blocker / 2 major / 0 minor`：原生调用缺独立超时/回收控制，且 ABI
 provenance 不足。下述同范围修正独立 exact re-review=
-`0 blocker / 0 major / 0 minor`；仅授权创建离线 preexecution-only v4
-技术候选，不授权 artifact GET、decoder import、assets 或 runtime。
+`0 blocker / 0 major / 0 minor`。v4 三文件技术候选初审=`0/1/0`，
+请求后身份错误可能在 worker 同时退出时被吞掉；唯一同范围修正复审=
+`0/0/0`，现接受为 preexecution-only 输入，不授权 artifact GET、
+decoder import、assets 或 runtime。
 Owner 已授权继续处理
 [assets evidence execution](TF00_T2_T3_PREBUILT_ASSETS_EVIDENCE_EXECUTION.md)
 调用前的 `rss-monitor-gap`。该路线已 blocked 且不重试；本计划是独立
 correction，不恢复旧 dispatch。只处理第 1 个工具链资格关口内监测器的
 可用性。原定 2 个未完成关口/2 个交付项不增加；T2/T3=`unknown`、
 工具链=`not-qualified`、BP05 blocked。
+
+## Current technical candidate
+
+`feasibility/tf00/t2_t3_prebuilt_supplement_v4/` 精确只有 `LOCKS.json`、
+`inspect_supplement.py`、`tests/test_inspection.py` 三个 tracked 文件。
+锁 SHA-256=`3021e387ef7020f72dafd5ce735b47db9632107497ef38b0fbda01685838a866`，
+代码 SHA-256=`bbc53970b9c28e0e506d47f1187e2c15c76d616480d87ff554185f974d3316e9`，
+测试 SHA-256=`6bb80edbafeb6d87e4ee6b632b8fc19aa8b1fb1fcea1eccd50b2f0427765e65b`。
+当前树 42 项离线测试、无 Git task-local 投影 42 项、原样 offline
+canary（0 GET）和格式/diff 检查通过；v3 lock/code/result 与 wheel
+quarantine 身份未漂移，v4 scratch/`RESULT.md` 缺失。只有请求前确认的
+worker 终止可在已有样本时结束采样；请求后的错误 sequence/身份仍
+终止并回收 worker/helper。初审 Major 已经独立复审关闭。
+
+TechnicalCandidateReview=passed; TechnicalCandidateSHA256=bbc53970b9c28e0e506d47f1187e2c15c76d616480d87ff554185f974d3316e9; TechnicalLocksSHA256=3021e387ef7020f72dafd5ce735b47db9632107497ef38b0fbda01685838a866
+
+DecoderEvidenceReview=passed; DecoderEvidenceResultSHA256=845261c8fe909a4c0cf15ba567ef4c5416113fb0775ae8eda5ccb571578c445d
+
+前两行分别绑定 v4 technical review 和已独立接受的 v3 decoder 静态结果；
+`AssetsExecutionReview` receipt **不存在**。后继须先索引新的独立 assets
+execution 计划，完成 exact dispatch review，再以该计划授权把精确
+code/lock/decoder 三 Digest 的执行 receipt 写入本计划；之后才能考虑
+`--stage assets` 的一次受限调用。旧 v3 执行路线仍关闭且不能重试。
 
 ## Applicable authority and inputs
 

@@ -54,7 +54,7 @@ class InspectionTests(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 module.main(["--stage", "decoder"])
         with mock.patch.object(module, "verify_publisher", side_effect=AssertionError("network reached")):
-            with self.assertRaisesRegex(module.Halt, "technical-review-required"):
+            with self.assertRaisesRegex(module.Halt, "(technical|decoder|assets-execution)-review-required"):
                 module.asset_evidence(LOCK)
         self.assertFalse(module.FINAL_RESULT.exists())
 

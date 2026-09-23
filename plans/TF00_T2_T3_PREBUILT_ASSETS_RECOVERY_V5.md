@@ -2,10 +2,13 @@
 
 ## Status and decision
 
-`in_progress / plan-review-pending`。仓库所有者已授权在已关闭的
+`in_progress / plan-reviewed-technical-candidate-next`。独立计划初审=
+`0 blocker / 1 major / 0 minor`；网络来源与计数边界修正复审=
+`0 blocker / 0 major / 0 minor`，唯一 Major 已关闭。仓库所有者已授权在已关闭的
 [v4 assets 路线](TF00_T2_T3_PREBUILT_ASSETS_EVIDENCE_EXECUTION_V4.md)
-之外建立独立恢复计划；本计划尚未通过独立审查，**不授权**技术写入、
-wheel 重新获取、assets 调用或任何 runtime。v4 receipt 保持撤销，
+之外建立独立恢复计划；本计划审查通过，下一项仅为 v5 离线技术
+候选。**尚不授权** wheel 重新获取、assets 调用或任何 runtime。
+v4 receipt 保持撤销，
 v4 `RESULT.md` 保持事故原件。恢复属于原第 1 个工具链资格关口的
 未完成交付，不新增原定 2 个关口/2 个交付项。工具链仍
 `not-qualified`，T2/T3=`unknown`，BP05 blocked。

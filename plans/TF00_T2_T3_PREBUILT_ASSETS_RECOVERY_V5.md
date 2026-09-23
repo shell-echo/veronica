@@ -54,11 +54,59 @@ v3 decoder 的代码、锁、`DECODER_RESULT.md`，v4 的代码、锁、测试�
 - 新获取只可针对既有锁中的 `decoder_wheel`：
   `zstandard-0.25.0-cp39-cp39-macosx_11_0_arm64.whl`，`640,560` bytes，
   SHA-256=`4b14abacf83dfb5c25eb4e4a79520de9e7e205f72c9ee7702f91233ae57d33a2`。
-  其官方 URL、release metadata、redirect allowlist 与 host/tool
-  Digest 取 v4 锁，不换来源、版本、镜像或身份。原两项 decoder
+  其工件 URL、release metadata URL 与 host/tool Digest 取 v4 锁；
+  redirect 主机实际定义于 v4 代码 `REDIRECT_HOSTS` 和
+  `RedirectPolicy`，必须在 v5 锁中显式冻结，不误称为 v4 锁字段。
+  不换来源、版本、镜像或身份。原两项 decoder
   `1,352,073` bytes 加一次 wheel 恢复 `640,560` bytes、三项 assets
   `98,334,430` bytes，预算上界内的锁定总量为 `100,327,063` bytes；
-  新旧 GET 计数必须分开记录，不得继续宣称总数 5/5。
+  这是工件 transfer 总量，不包含 metadata/advisory body；新旧
+  **工件** GET 计数必须分开记录，不得继续宣称总数 5/5。
+
+## Network and accounting boundary
+
+wheel 恢复前重新联网核对官方 metadata，恰好允许以下三个不同的
+metadata URL **各最多一次 GET**：
+`https://pypi.org/pypi/zstandard/0.25.0/json`、
+`https://api.github.com/repos/indygreg/python-zstandard/releases/tags/0.25.0`、
+`https://api.github.com/repos/indygreg/python-zstandard/git/ref/tags/0.25.0`。
+只有 metadata 对名称、URL、大小、Digest、yanked 与 tag commit
+的锁定检查全部通过，才允许 v4 锁 `artifacts[0].url` 的 wheel
+**最多一次工件 GET**；不再请求 sdist。assets 阶段另允许 v4 锁内
+三个 metadata URL 各最多一次 GET：
+`https://api.github.com/repos/astral-sh/python-build-standalone/releases/tags/20260901`、
+`https://api.github.com/repos/temporalio/cli/releases/tags/v1.9.1`、
+`https://pypi.org/pypi/protobuf/7.36.2/json`；全部通过后，
+`artifacts[2:5].url` 各最多一次工件 GET。四个精确工件 URL 为：
+
+- wheel：`https://files.pythonhosted.org/packages/ca/aa/ceb8d79cbad6dabd4cb1178ca853f6a4374d791c5e0241a0988173e2a341/zstandard-0.25.0-cp39-cp39-macosx_11_0_arm64.whl`；
+- Python full：`https://github.com/astral-sh/python-build-standalone/releases/download/20260901/cpython-3.12.14%2B20260901-aarch64-apple-darwin-pgo%2Blto-full.tar.zst`；
+- CLI：`https://github.com/temporalio/cli/releases/download/v1.9.1/temporal_cli_1.9.1_darwin_arm64.tar.gz`；
+- protobuf：`https://files.pythonhosted.org/packages/32/72/98342feb672507c8f3a69e34b4fa8961f608edba5c1a48a6f47156d92cb5/protobuf-7.36.2-cp310-abi3-macosx_10_9_universal2.whl`。
+
+离线 canary 和测试的 metadata/工件/advisory 网络请求数均为 `0`。
+
+v5 `LOCKS.json` 必须显式列出上述 metadata URL、会请求的 wheel
+与三项 assets 工件 URL、各 URL 的阶段与最大请求数。metadata
+仅允许原主机、`0` redirect，每响应 `8 MiB`、累计（含 v3 已用
+`251,319` bytes）`32 MiB`、每请求 `15 s`；工件只允许 HTTPS，
+wheel redirect 主机仅 `files.pythonhosted.org`，GitHub assets 仅
+`release-assets.githubusercontent.com`，protobuf 仅
+`files.pythonhosted.org`，各最多 `3` hops。工件连接超时 `15 s`、
+每项 `180 s`、各阶段 `600 s`，继承原 `120 MiB` 累计 transfer。
+禁用 proxy，不传 credential、Authorization 或 Cookie，也不读取
+环境凭据。assets 静态通告仅允许向
+`https://api.osv.dev/v1/query` 发送受控 POST，`0` redirect；
+v3 已用 `1` 次，因此新请求最多 `15` 次，累计上限 `16` 次、
+`16 MiB`，每响应 `2 MiB`、`15 s`。wheel 恢复不发 advisory。
+
+v5 必须把 metadata GET、工件 GET、advisory POST 的**尝试数、
+成功数和实际读取 bytes** 分阶段写入新结果；请求前持久记录尝试，
+失败或短读取也记录实际 bytes，不能只记成功响应。失败工件的
+partial 文件仅按新任务身份清理并证明 absence；成功 wheel 只有
+通过 size/SHA-256 与 owner/type/mode 检查后才能进入新 quarantine。
+任何 URL、redirect、响应、计数、预算或结果持久化异常均停止，
+不得补发请求。
 
 ## Bounded recovery sequence
 
@@ -68,7 +116,8 @@ v3 decoder 的代码、锁、`DECODER_RESULT.md`，v4 的代码、锁、测试�
    blocker/major，不进行技术写入或网络获取。
 2. **技术隔离候选。**在 v5 新目录建立独立代码、锁与测试。v5
    必须读取不可变 v3 decoder 结果和**新的** wheel 恢复记录，并
-   明确区分旧 2 次 GET、新 wheel 1 次 GET、未来 assets 3 次 GET。
+   明确区分旧 2 次工件 GET、新 wheel 1 次工件 GET、未来 assets
+   3 次工件 GET，以及本路线新增的 metadata GET/advisory POST。
    结果路径、quarantine 身份和 receipt 均绑定 v5，不让 v4 事故
    文件成为可覆盖输出。测试在一次性隔离根目录与模拟输入运行，
    即使模拟有效 receipt 也不得触碰真实仓库的 `RESULT.md`、
@@ -76,13 +125,15 @@ v3 decoder 的代码、锁、`DECODER_RESULT.md`，v4 的代码、锁、测试�
    对“有效 receipt + 调用入口”设无真实路径副作用的回归验证。
    技术候选先做离线测试、路径/副作用审计、`git diff --check`，
    再交独立 exact-Commit review；未通过不发行 wheel 恢复派发。
-3. **wheel 恢复。**仅在技术审查通过后，独立核对锁定官方 metadata、
+3. **wheel 恢复。**仅在技术审查通过后，独立核对上述网络边界、
    owner/type/mode、预算、空 v5 结果与空新 quarantine；发行绑定
    v5 code/lock、旧 decoder result 与事故结果 Digest 的单次派发
-   记录并独立审查。通过后，官方 URL 的 wheel 最多一次 GET，
+   记录并独立审查。通过后，按上述三个 metadata GET 和官方 URL 的
+   最多一次 wheel 工件 GET，
    验证 size/SHA-256 后存入**新** task-local `0700` 目录的 `0600`
    单链接常规文件；不导入。`WHEEL_RECOVERY_RESULT.md` 如实记录
-   0/1 次尝试、完成数、来源、Digest、预算、路径身份和终态，
+   metadata 与工件各自尝试/完成数、实际 bytes、来源、Digest、
+   预算、partial 清理、路径身份和终态，
    保留失败记录，不隐去新 GET。该结果再独立审查，只可接受为
    v5 assets 的受限输入，不提升工具链资格。
 4. **assets 单次派发。**wheel 结果通过审查后，重新核对 v5
@@ -91,12 +142,13 @@ v3 decoder 的代码、锁、`DECODER_RESULT.md`，v4 的代码、锁、测试�
    验证测试，再用真实根的**纯只读** offline canary；任何
    `rss-monitor-gap` 停止。只发行一次绑定所有精确输入的 v5
    assets receipt，并独立 review；审查通过后才可执行一次正式
-   `--stage assets`。三项锁定资产各最多一次 GET，仍受原 `120 MiB`
+   `--stage assets`。三个 metadata GET、三项锁定资产各最多一次
+   工件 GET，以及有界 advisory POST 均按上述网络边界记账；仍受原 `120 MiB`
    总 transfer、`600 s` 阶段、`180 s` 每资产、`512 MiB` scratch、
    `1 GiB` sampled RSS、`50 ms` 采样、`30 ms` helper 响应上限约束。
    只允许锁定 wheel 在 deny-default worker 中导入为 decoder，
    不安装或运行下载的 Python/CLI/protobuf/Temporal。
-5. **结果审查。**核对 v5 `RESULT.md`、实际 GET/bytes/Digest、
+5. **结果审查。**核对 v5 `RESULT.md`、各类实际请求/bytes/Digest、
    cleanup、worker/helper 与 listener absence，以及旧事故原件未
    变化。独立 result review 只能决定静态证据是否可供第 1 关口
    的许可证、来源、原生/嵌入组件、安全通告人工评估；不能自动

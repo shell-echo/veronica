@@ -2,7 +2,7 @@
 
 ## Status and decision boundary
 
-`in_progress / technical-candidate-review-pending`。这是已关闭的
+`in_progress / corrected-technical-candidate-review-pending`。这是已关闭的
 [artifact inspection](TF00_T2_T3_PREBUILT_ARTIFACT_INSPECTION.md) 之后的一条独立路线，
 仍属于第 1 个工具链资格关口，不新增 TF00 宏观关口。仓库所有者在得知旧路线因
 传输错误关闭、后续需要另立可审查获取方案后要求继续。本路线只授权受限、只读的
@@ -134,9 +134,30 @@ technical candidate；14 项离线测试通过，覆盖来源/redirect、传输�
 archive 边界、工具超时和 scratch 清理。程序仍待独立 exact candidate Commit
 审查，**未**进行八文件获取；测试结果不是工具链资格。
 
+技术 candidate 的首次独立审查=`0 blocker / 2 major / 1 minor`。Major 是 tar
+原始展开的跨包累计预算漏计，以及 scratch 删除后只留 2 KiB license preview、
+缺少受限成员/组件与 CLI 内嵌版本证据，无法支持正向资格；Minor 是几项关键
+gate 的离线测试不足。真实获取继续暂停。允许在本计划同一技术白名单内**一次**
+修正这三项并重新独立审查；这不重试网络、不开新路线或宏观关口。修正须覆盖
+跨 tar/zip 总展开计数与 PAX/header-only 负向测试；保留有总量上限的完整
+license/成员/组件/内嵌版本证据，并明确 provenance/advisory 未闭合时只能
+`not-qualified`；增加发布元数据、CLI checksum、redirect hop 与真实静态工具
+输出/回收测试。若该次复审仍有 blocker/major，路线以 `not-qualified` 关闭，
+不得再修正或执行八文件获取。
+
+同范围修正已完成：tar 原始字节与 zip 正文共用跨包 `streamed_expanded`
+预算；完整候选 license 文本、逐成员 Digest/类型清单、CLI 内嵌版本 marker
+和 Mach-O 结果受 16 MiB 结果上限约束，静态证据在 scratch 清理后写入
+`RESULT.md`。程序保持 `ToolchainQualification=not-qualified`，直到独立
+source/provenance/advisory 与组件审查实际闭合；任何缺口都不能改为正向资格。
+19 项离线测试通过，包含跨 tar PAX/header-only、publisher/CLI checksum、
+redirect hop、完整 license 后缀、内嵌版本和真实静态工具输出回收。修正
+candidate 尚待独立复审，八文件获取仍未执行。
+
 ## Stop conditions
 
-上游 accepted input 或锁漂移、发布元数据不匹配、程序审查 blocker/major、
+上游 accepted input 或锁漂移、发布元数据不匹配、一次允许修正后的程序复审
+仍有 blocker/major、
 预算/来源/路径/清理边界不可强制、任何传输或静态检查异常、所需许可证/来源/
 安全证据未闭合、结果审查 blocker/major：停止受影响的后继写入，保留
 可审查差异并记录 `not-qualified`。本路线无自动重试以外的扩容、替代镜像、

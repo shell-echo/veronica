@@ -12,6 +12,7 @@ import unittest
 import urllib.error
 import zipfile
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import inspect_artifacts as target
@@ -58,6 +59,10 @@ def make_tar(path, entries):
             elif kind == "device":
                 info.type = tarfile.CHRTYPE
                 archive.addfile(info)
+            elif kind == "directory":
+                info.type = tarfile.DIRTYPE
+                info.pax_headers = {"comment": body}
+                archive.addfile(info)
 
 
 class InspectionTests(unittest.TestCase):
@@ -72,7 +77,33 @@ class InspectionTests(unittest.TestCase):
         redirect = target.RestrictedRedirect({"release-assets.githubusercontent.com"})
         with self.assertRaisesRegex(target.InspectionError, "redirect-boundary"):
             redirect.redirect_request(target._request("https://github.com/a"), None, 302, "Found", {}, "https://evil.invalid/x")
+        redirect.hops = 3
+        with self.assertRaisesRegex(target.InspectionError, "redirect-boundary"):
+            redirect.redirect_request(target._request("https://github.com/a"), None, 302, "Found", {}, "https://release-assets.githubusercontent.com/asset")
         self.assertFalse(target.same_public_url("https://a.invalid/one", "https://b.invalid/one"))
+
+    def test_publisher_identity_and_cli_checksum(self):
+        data = {}
+        for key in ("pbs", "cli"):
+            data[key] = {"assets": []}
+        for artifact_item in target.ARTIFACTS:
+            key = artifact_item["source"]
+            if key in ("pbs", "cli"):
+                data[key]["assets"].append({"name": artifact_item["name"], "size": artifact_item["size"], "digest": "sha256:" + artifact_item["sha256"], "browser_download_url": artifact_item["url"]})
+            else:
+                data[key] = {"urls": [{"filename": artifact_item["name"], "size": artifact_item["size"], "digests": {"sha256": artifact_item["sha256"]}, "url": artifact_item["url"], "yanked": False}]}
+        target.verify_publisher_metadata(data)
+        data["nexus"]["urls"][0]["yanked"] = True
+        with self.assertRaisesRegex(target.InspectionError, "publisher-identity-drift"):
+            target.verify_publisher_metadata(data)
+        with tempfile.TemporaryDirectory() as name:
+            path = Path(name) / "checksums.txt"
+            line = target.ARTIFACTS[2]["sha256"] + "  " + target.ARTIFACTS[2]["name"] + "\n"
+            path.write_text(line, encoding="ascii")
+            target.verify_cli_checksum(path, target.ARTIFACTS[2]["sha256"])
+            path.write_text(line + line, encoding="ascii")
+            with self.assertRaisesRegex(target.InspectionError, "cli-checksum"):
+                target.verify_cli_checksum(path, target.ARTIFACTS[2]["sha256"])
 
     def test_metadata_cap_and_wrong_response(self):
         with self.assertRaisesRegex(target.InspectionError, "metadata-url"):
@@ -218,11 +249,84 @@ class InspectionTests(unittest.TestCase):
             self.assertNotEqual(*paths)
             self.assertTrue(all(Path(path).read_bytes() == magic for path in paths))
 
+    def test_cross_tar_pax_and_zip_aggregate(self):
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            first = root / "first.tar.gz"
+            second = root / "second.tar.gz"
+            make_tar(first, [("one/", "directory", "pax" * 100)])
+            make_tar(second, [("two/", "directory", "pax" * 100)])
+            budget = target.ScanBudget(started=target.time.monotonic())
+            target.scan_archive(first, budget, root)
+            self.assertEqual(budget.expanded, 0)
+            self.assertGreater(budget.streamed_expanded, 0)
+            old = target.MAX_TOTAL_EXPANDED
+            target.MAX_TOTAL_EXPANDED = budget.streamed_expanded + 1
+            try:
+                with self.assertRaisesRegex(target.InspectionError, "archive-raw-cap"):
+                    target.scan_archive(second, budget, root)
+            finally:
+                target.MAX_TOTAL_EXPANDED = old
+            wheel = root / "small.whl"
+            with zipfile.ZipFile(wheel, "w") as archive:
+                archive.writestr("regular", b"abcd")
+            fresh = target.ScanBudget(started=target.time.monotonic())
+            target.scan_archive(wheel, fresh, root)
+            self.assertEqual(fresh.streamed_expanded, 4)
+
+    def test_full_license_manifest_and_embedded_marker(self):
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            path = root / "temporal_cli_1.9.1_darwin_arm64.tar.gz"
+            license_bytes = b"A" * 2048 + b"TERMS-AFTER-PREVIEW"
+            make_tar(path, [("LICENSE", "file", license_bytes), ("temporal", "file", b"prefix server 1.32.0 suffix")])
+            scan = target.scan_archive(path, target.ScanBudget(started=target.time.monotonic()), root)
+            self.assertTrue(scan["licenses"][0]["full_text"].endswith("TERMS-AFTER-PREVIEW"))
+            self.assertEqual({entry["path"] for entry in scan["manifest"]}, {"LICENSE", "temporal"})
+            self.assertTrue(any(marker["marker"] == "1.32.0" for marker in scan["embedded_markers"]))
+            result = {"scan": [scan], "untrusted": "```"}
+            raw = target.serialize_evidence(result)
+            self.assertIn(b"TERMS-AFTER-PREVIEW", raw)
+            self.assertIn(b"\\u0060\\u0060\\u0060", raw)
+            old = target.MAX_EVIDENCE
+            target.MAX_EVIDENCE = 100
+            try:
+                with self.assertRaisesRegex(target.InspectionError, "evidence-size-cap"):
+                    target.serialize_evidence(result)
+            finally:
+                target.MAX_EVIDENCE = old
+
+    def test_evidence_is_retained_once_without_overwrite(self):
+        with tempfile.TemporaryDirectory() as name:
+            path = Path(name) / "RESULT.md"
+            size = target.write_result(path, {"state": "static-evidence-only", "license": "full text"})
+            self.assertEqual(path.stat().st_size, size)
+            self.assertIn("full text", path.read_text("utf-8"))
+            with self.assertRaises(FileExistsError):
+                target.write_result(path, {"state": "different"})
+
     def test_static_tool_timeout(self):
         def timeout(*_args, **_kwargs):
             raise subprocess.TimeoutExpired(["lipo"], 10)
         with self.assertRaisesRegex(target.InspectionError, "static-tool-timeout"):
             target.run_static_tool(["lipo", "-archs", "fake"], timeout)
+
+    def test_real_static_tool_output_cap_kills_and_reaps(self):
+        real_popen = subprocess.Popen
+        spawned = []
+        def substitute(argv, **kwargs):
+            process = real_popen([sys.executable, "-c", "import sys,time;sys.stdout.write('x'*1000);sys.stdout.flush();time.sleep(30)"], **kwargs)
+            spawned.append(process)
+            return process
+        old = target.MAX_TOOL_OUTPUT
+        target.MAX_TOOL_OUTPUT = 32
+        try:
+            with mock.patch.object(target.subprocess, "Popen", side_effect=substitute):
+                with self.assertRaisesRegex(target.InspectionError, "static-tool-output-cap"):
+                    target.run_static_tool(["/usr/bin/lipo", "-archs", "fake"])
+            self.assertIsNotNone(spawned[0].poll())
+        finally:
+            target.MAX_TOOL_OUTPUT = old
 
     def test_scratch_cleanup_after_failure(self):
         with tempfile.TemporaryDirectory() as name:

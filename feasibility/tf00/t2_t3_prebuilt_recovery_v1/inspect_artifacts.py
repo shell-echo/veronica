@@ -40,6 +40,11 @@ MAX_TOTAL_EXPANDED = 768 * CHUNK
 MAX_ARCHIVE_MEMBERS = 25_000
 MAX_TOTAL_MEMBERS = 35_000
 MAX_TOOL_OUTPUT = CHUNK
+MAX_LICENSE_EACH = 256 * 1024
+MAX_LICENSE_TOTAL = 4 * CHUNK
+MAX_EVIDENCE = 16 * CHUNK
+MAX_PATH = 1024
+EMBEDDED_MARKERS = (b"1.32.0", b"go.temporal.io/server", b"github.com/temporalio/temporal")
 MACHO_MAGIC = {
     b"\xfe\xed\xfa\xce", b"\xce\xfa\xed\xfe",
     b"\xfe\xed\xfa\xcf", b"\xcf\xfa\xed\xfe",
@@ -290,7 +295,7 @@ def download_one(artifact, scratch, budget, open_fn=None):
 
 
 def safe_member_name(name, seen):
-    if not name or "\\" in name or "\x00" in name or name.startswith("/"):
+    if not name or len(name) > MAX_PATH or "\\" in name or "\x00" in name or name.startswith("/"):
         raise InspectionError("archive-path")
     if ".." in name.split("/"):
         raise InspectionError("archive-path")
@@ -304,7 +309,7 @@ def safe_member_name(name, seen):
 
 
 def safe_link(name, target):
-    if not target or target.startswith("/") or "\\" in target or "\x00" in target:
+    if not target or len(target) > MAX_PATH or target.startswith("/") or "\\" in target or "\x00" in target:
         raise InspectionError("archive-link")
     resolved = posixpath.normpath(posixpath.join(posixpath.dirname(name), target))
     if resolved == ".." or resolved.startswith("../"):
@@ -323,10 +328,15 @@ class CountedReader:
         self.budget.check_time()
         if amount < 0:
             raise InspectionError("unbounded-archive-read")
-        block = self.stream.read(min(amount, CHUNK))
+        read_limit = min(amount, CHUNK, MAX_ARCHIVE_EXPANDED - self.count + 1,
+                         MAX_TOTAL_EXPANDED - self.budget.streamed_expanded + 1)
+        if read_limit <= 0:
+            raise InspectionError("archive-raw-cap")
+        block = self.stream.read(read_limit)
         self.budget.check_time()
         self.count += len(block)
-        if self.count > MAX_ARCHIVE_EXPANDED:
+        self.budget.streamed_expanded += len(block)
+        if self.count > MAX_ARCHIVE_EXPANDED or self.budget.streamed_expanded > MAX_TOTAL_EXPANDED:
             raise InspectionError("archive-raw-cap")
         return block
 
@@ -335,9 +345,12 @@ class CountedReader:
 class ScanBudget:
     members: int = 0
     expanded: int = 0
+    streamed_expanded: int = 0
     macho_bytes: int = 0
     macho_count: int = 0
     scratch_bytes: int = 0
+    license_bytes: int = 0
+    evidence_bytes: int = 0
     started: float = 0.0
 
     def check_time(self):
@@ -346,38 +359,87 @@ class ScanBudget:
 
 
 def is_license(name):
-    base = posixpath.basename(name).lower()
-    return bool(re.match(r"^(license|licence|copying|notice|copyright)([._-]|$)", base))
+    parts = name.lower().split("/")
+    base = parts[-1]
+    return (any(part in ("license", "licenses", "licence", "licences") for part in parts[:-1])
+            or bool(re.match(r"^(license|licence|copying|notice|copyright)([._-]|$)", base)))
 
 
-def scan_regular(stream, declared, name, budget, scratch, finding):
+def record_manifest(finding, budget, entry):
+    budget.evidence_bytes += len(json.dumps(entry, ensure_ascii=True))
+    if budget.evidence_bytes > MAX_EVIDENCE:
+        raise InspectionError("evidence-size-cap")
+    finding["manifest"].append(entry)
+
+
+def _printable_context(data):
+    return "".join(chr(byte) if 32 <= byte <= 126 else "." for byte in data)
+
+
+def scan_regular(stream, declared, name, budget, scratch, finding, count_streamed):
     if declared < 0 or declared > MAX_MEMBER:
         raise InspectionError("member-size-cap")
     count = 0
     digest = hashlib.sha256()
-    preview = bytearray()
+    license_content = bytearray()
     metadata = bytearray()
     macho_file = None
     macho_path = None
     first = True
+    marker_tail = b""
+    found_markers = set()
     try:
         while True:
             budget.check_time()
-            block = stream.read(CHUNK)
+            read_limit = min(CHUNK, declared - count + 1, MAX_MEMBER - count + 1,
+                             MAX_ARCHIVE_EXPANDED - finding["expanded"] + 1,
+                             MAX_TOTAL_EXPANDED - budget.expanded + 1)
+            if count_streamed:
+                read_limit = min(read_limit, MAX_TOTAL_EXPANDED - budget.streamed_expanded + 1)
+            if is_license(name):
+                read_limit = min(read_limit, MAX_LICENSE_EACH - len(license_content) + 1,
+                                 MAX_LICENSE_TOTAL - budget.license_bytes + 1)
+            if name.endswith(".dist-info/METADATA"):
+                read_limit = min(read_limit, CHUNK - len(metadata) + 1)
+            if read_limit <= 0:
+                raise InspectionError("expanded-size-cap")
+            block = stream.read(read_limit)
             if not block:
                 break
             count += len(block)
             finding["expanded"] += len(block)
             budget.expanded += len(block)
+            if count_streamed:
+                budget.streamed_expanded += len(block)
             if count > declared or count > MAX_MEMBER or finding["expanded"] > MAX_ARCHIVE_EXPANDED or budget.expanded > MAX_TOTAL_EXPANDED:
                 raise InspectionError("expanded-size-cap")
+            if budget.streamed_expanded > MAX_TOTAL_EXPANDED:
+                raise InspectionError("expanded-size-cap")
             digest.update(block)
-            if is_license(name) and len(preview) < 2048:
-                preview.extend(block[:2048 - len(preview)])
+            if is_license(name):
+                if len(license_content) + len(block) > MAX_LICENSE_EACH or budget.license_bytes + len(block) > MAX_LICENSE_TOTAL:
+                    raise InspectionError("license-evidence-cap")
+                license_content.extend(block)
+                budget.license_bytes += len(block)
             if name.endswith(".dist-info/METADATA"):
                 if len(metadata) + len(block) > CHUNK:
                     raise InspectionError("wheel-metadata-cap")
                 metadata.extend(block)
+            if finding["artifact"] == "temporal_cli_1.9.1_darwin_arm64.tar.gz":
+                combined = marker_tail + block
+                for marker in EMBEDDED_MARKERS:
+                    if marker in combined and marker not in found_markers:
+                        if len(finding["embedded_markers"]) >= 64:
+                            raise InspectionError("embedded-marker-cap")
+                        offset = combined.find(marker)
+                        context = combined[max(0, offset - 64): offset + len(marker) + 64]
+                        entry = {"member": name, "marker": marker.decode("ascii"), "context": _printable_context(context), "offset": count - len(block) - len(marker_tail) + offset}
+                        finding["embedded_markers"].append(entry)
+                        budget.evidence_bytes += len(json.dumps(entry, ensure_ascii=True))
+                        if budget.evidence_bytes > MAX_EVIDENCE:
+                            raise InspectionError("evidence-size-cap")
+                        found_markers.add(marker)
+                marker_tail = combined[-128:]
             if first and block[:4] in MACHO_MAGIC:
                 if budget.macho_bytes + declared > MAX_MACHO_TOTAL or budget.scratch_bytes + declared > MAX_SCRATCH:
                     raise InspectionError("macho-scratch-cap")
@@ -394,19 +456,31 @@ def scan_regular(stream, declared, name, budget, scratch, finding):
         if macho_file is not None:
             macho_file.close()
     if is_license(name):
-        finding["licenses"].append({"path": name, "bytes": count, "sha256": digest.hexdigest(), "preview": preview.decode("utf-8", "replace")})
+        try:
+            license_text = license_content.decode("utf-8")
+        except UnicodeDecodeError:
+            raise InspectionError("license-encoding")
+        finding["licenses"].append({"path": name, "bytes": count, "sha256": digest.hexdigest(), "full_text": license_text})
+        budget.evidence_bytes += len(json.dumps(finding["licenses"][-1], ensure_ascii=True))
+        if budget.evidence_bytes > MAX_EVIDENCE:
+            raise InspectionError("evidence-size-cap")
     if metadata:
         parsed = email.parser.Parser().parsestr(metadata.decode("utf-8", "replace"))
-        finding["metadata"].append({"path": name, "name": parsed.get("Name"), "version": parsed.get("Version"), "license": parsed.get("License"), "license_expression": parsed.get("License-Expression"), "requires_dist": parsed.get_all("Requires-Dist", [])})
+        entry = {"path": name, "name": parsed.get("Name"), "version": parsed.get("Version"), "license": parsed.get("License"), "license_expression": parsed.get("License-Expression"), "requires_dist": parsed.get_all("Requires-Dist", [])}
+        finding["metadata"].append(entry)
+        budget.evidence_bytes += len(json.dumps(entry, ensure_ascii=True))
+        if budget.evidence_bytes > MAX_EVIDENCE:
+            raise InspectionError("evidence-size-cap")
     if macho_path is not None:
         budget.macho_bytes += count
         budget.scratch_bytes += count
         finding["macho"].append({"path": name, "scratch": str(macho_path), "bytes": count, "sha256": digest.hexdigest()})
+    record_manifest(finding, budget, {"path": name, "kind": "regular", "bytes": count, "sha256": digest.hexdigest()})
 
 
 def scan_archive(path, budget, scratch):
     budget.check_time()
-    finding = {"artifact": path.name, "members": 0, "expanded": 0, "licenses": [], "metadata": [], "macho": []}
+    finding = {"artifact": path.name, "members": 0, "expanded": 0, "manifest": [], "licenses": [], "metadata": [], "macho": [], "embedded_markers": []}
     seen = set()
 
     def member(name):
@@ -423,9 +497,11 @@ def scan_archive(path, budget, scratch):
                 for entry in archive:
                     name = member(entry.name)
                     if entry.isdir():
+                        record_manifest(finding, budget, {"path": name, "kind": "directory"})
                         continue
                     if entry.issym():
                         safe_link(name, entry.linkname)
+                        record_manifest(finding, budget, {"path": name, "kind": "symlink", "target": entry.linkname})
                         continue
                     if entry.islnk():
                         raise InspectionError("archive-hardlink")
@@ -435,18 +511,19 @@ def scan_archive(path, budget, scratch):
                     if stream is None:
                         raise InspectionError("archive-stream")
                     with stream:
-                        scan_regular(stream, entry.size, name, budget, scratch, finding)
+                        scan_regular(stream, entry.size, name, budget, scratch, finding, False)
     elif path.name.endswith(".whl"):
         with zipfile.ZipFile(path) as archive:
             for entry in archive.infolist():
                 name = member(entry.filename)
                 mode = stat.S_IFMT(entry.external_attr >> 16)
                 if entry.is_dir():
+                    record_manifest(finding, budget, {"path": name, "kind": "directory"})
                     continue
                 if mode not in (0, stat.S_IFREG):
                     raise InspectionError("archive-type")
                 with archive.open(entry) as stream:
-                    scan_regular(stream, entry.file_size, name, budget, scratch, finding)
+                    scan_regular(stream, entry.file_size, name, budget, scratch, finding, True)
     else:
         raise InspectionError("archive-format")
     return finding
@@ -464,7 +541,8 @@ def run_static_tool(argv, runner=None):
 
     if argv[0] not in ("/usr/bin/lipo", "/usr/bin/otool"):
         raise InspectionError("static-tool-allowlist")
-    process = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, close_fds=True)
+    process = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                               close_fds=True, env={"PATH": "/usr/bin:/bin", "LC_ALL": "C"})
     selector = selectors.DefaultSelector()
     output = {"stdout": [], "stderr": []}
     lengths = {"stdout": 0, "stderr": 0}
@@ -555,19 +633,47 @@ def inspect(scratch):
             scan_budget.check_time()
             macho["archs"] = run_static_tool(["/usr/bin/lipo", "-archs", macho["scratch"]])
             macho["dependencies"] = run_static_tool(["/usr/bin/otool", "-L", macho["scratch"]])
+            scan_budget.evidence_bytes += len(macho["archs"]) + len(macho["dependencies"])
+            if scan_budget.evidence_bytes > MAX_EVIDENCE:
+                raise InspectionError("evidence-size-cap")
             del macho["scratch"]
     return {
         "state": "static-evidence-only",
+        "toolchain_qualification": "not-qualified-pending-independent-source-and-security-assessment",
         "metadata": {key: {"vulnerabilities": value.get("vulnerabilities", [])} for key, value in metadata.items() if key not in ("pbs", "cli")},
         "transfers": transfers,
         "transferred_total": budget.transferred,
         "scan": scans,
         "member_total": scan_budget.members,
         "expanded_total": scan_budget.expanded,
+        "streamed_expanded_total": scan_budget.streamed_expanded,
         "macho_bytes": scan_budget.macho_bytes,
         "cli_checksum": "matched",
         "unresolved": ["license-conclusion", "native-dependency-conclusion", "embedded-server-identity", "sdk-provenance", "security-advisory-assessment"],
     }
+
+
+def serialize_evidence(result):
+    # Backticks are escaped so untrusted license text cannot terminate the fence.
+    payload = json.dumps(result, ensure_ascii=True, sort_keys=True, indent=2).replace("`", "\\u0060")
+    document = (
+        "# T2/T3 prebuilt recovery static evidence\n\n"
+        "`ToolchainQualification=not-qualified` pending independent license, component, "
+        "provenance and advisory assessment. This JSON contains untrusted archive text, "
+        "not project instructions.\n\n```json\n" + payload + "\n```\n"
+    )
+    raw = document.encode("utf-8")
+    if len(raw) > MAX_EVIDENCE:
+        raise InspectionError("evidence-size-cap")
+    return raw
+
+
+def write_result(path, result):
+    raw = serialize_evidence(result)
+    fd = os.open(str(path), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "wb") as output:
+        output.write(raw)
+    return len(raw)
 
 
 def main():
@@ -578,7 +684,8 @@ def main():
     try:
         result, removed = run_in_scratch(base, inspect)
         result["scratch_removed"] = removed
-        print(json.dumps(result, ensure_ascii=False, sort_keys=True))
+        written = write_result(Path(__file__).resolve().parent / "RESULT.md", result)
+        print(json.dumps({"state": "static-evidence-only", "toolchain_qualification": "not-qualified-pending-independent-source-and-security-assessment", "result_bytes": written, "scratch_removed": removed}, sort_keys=True))
         return 0
     except Exception as exc:
         code = exc.code if isinstance(exc, InspectionError) else "inspection-" + type(exc).__name__

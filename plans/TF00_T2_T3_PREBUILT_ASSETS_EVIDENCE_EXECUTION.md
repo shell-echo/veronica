@@ -5,6 +5,8 @@
 `blocked / preflight-rss-monitor-gap-no-assets-invocation`。本计划与 assets 执行
 receipt 的独立 exact review=`0 blocker / 0 major / 0 minor`；仓库所有者已
 授权继续下一个交付项。
+受阻 closeout 的独立 exact review 也为 `0 blocker / 0 major / 0 minor`，
+仅接受本次停止与清理状态，不接受 assets 静态证据或工具链资格。
 本切片是 T2/T3 第 1 个工具链资格关口内的三个剩余工件静态证据尝试，
 承接已独立审查通过的
 [decoder evidence](TF00_T2_T3_PREBUILT_DECODER_EVIDENCE_EXECUTION.md)。

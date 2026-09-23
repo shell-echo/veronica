@@ -181,4 +181,5 @@ assets 执行 receipt 曾随独立
 计划的 dispatch 通过 exact review=`0/0/0`；但调用前 offline canary
 以 `rss-monitor-gap` 停止，assets stage 未启动、额外 GET=`0`。
 本路线不重试；为使技术 gate fail closed，已撤销 assets 执行 receipt。
-decoder 证据的 limited inspection-only review 仍为 `0/0/0`。
+受阻 closeout 独立 review=`0/0/0`；decoder 证据的 limited
+inspection-only review 仍为 `0/0/0`。

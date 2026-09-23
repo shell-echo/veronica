@@ -2,16 +2,16 @@
 
 ## Status and decision
 
-`ready / reviewed-resource-boundary-plan`。初次独立 exact plan review 为
+`in_progress / technical-candidate-review-pending`。初次独立 exact plan review 为
 `0 blocker / 1 major / 0 minor`；唯一同范围修正的 exact re-review 为
-`0 blocker / 0 major / 0 minor`。现在仅允许 v2 技术候选写入和离线验证，
+`0 blocker / 0 major / 0 minor`。v2 技术候选已写入并通过离线验证，
 不允许 artifact GET 或 decoder 导入。仓库所有者在
 [已关闭的 supplemental route](TF00_T2_T3_PREBUILT_SUPPLEMENTAL_QUALIFICATION.md)
 因本机无法执行 1 GiB 地址空间硬限制而停止后，明确授权继续。
 本计划是同一个 T2/T3 **第 1 个工具链资格关口**内部的独立资源边界
 successor；不重开旧路线，不增加宏观关口。当前工具链仍
 `not-qualified`、T2/T3 仍 `unknown`、BP05 仍 blocked。计划审查通过
-至多允许新技术候选写入；不授权发行物 GET、decoder 导入、安装或运行。
+至多允许新技术候选写入及其独立审查；不授权发行物 GET、decoder 导入、安装或运行。
 
 ## Applicable authority and inputs
 
@@ -231,3 +231,16 @@ Full/install-only byte identity, license, linkage and advisories may remain
 unresolved. A positive static result would not prove T2/T3 durability or
 authorize runtime, BP05 or CT00. Two T2/T3 macro gates remain; this
 resource-boundary repair stays inside the first of four current deliverables.
+
+## Current technical candidate
+
+`feasibility/tf00/t2_t3_prebuilt_supplement_v2/` 的三个 allowlisted 文件已写入；
+`LOCKS.json` 的 SHA-256 为
+`56daf2b6173070271ff03cde79b96056272592b18b4f036844dd7087f49481e5`。
+16 项离线边界测试、本机同一路径 sandbox canary、50 MiB 负向 RSS kill/reap
+及 `git diff --check` 通过。当前为 **technical candidate，尚未独立审查**；
+`TechnicalCandidateReview` 尚未通过，`DecoderEvidenceReview` 尚未开始。
+代码默认只运行离线探针，decoder/assets 阶段按本计划中的 exact 文件 Digest
+和独立审查记录闸门 fail closed。没有 artifact GET、decoder 导入、安装、runtime
+或正向工具链资格。下一步为冻结候选并做未参与编写者的 exact-Commit 审查，
+审查须特别裁定 50 ms RSS 采样并非硬内存边界这一剩余风险。

@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-`in_progress / reviewed-wheel-dispatch`。Owner 已授权继续完成剩余工作。
+`in_progress / actual-wheel-review-pending`。Owner 已授权继续完成剩余工作。
 本切片不放行重复路径，不形成资格结论，只查清已锁full archive的实际重复条目。
 先审查v8失败结果和本诊断范围，再创建并审查离线技术候选，不增加原两个宏观关口。
 
@@ -94,4 +94,14 @@ scan仍拒绝重复。网络仅wheel四请求与Python两请求，禁止CLI/prot
 
 AuditTechnicalReview=passed; CodeSHA256=39f6af85b452096f35e423a4506d4d3687abfb8bb46d3385e920b007ed5a361e; LocksSHA256=894758265f226ddcb34b50b65346dabfeb9c5bc41fe1b3e3ff7dadfaa2fc7932; TestsSHA256=9e98b3170a19c139be3b96ed68ffb2bb939f0bbe1df986b304693d84b81be857; DecoderSHA256=845261c8fe909a4c0cf15ba567ef4c5416113fb0775ae8eda5ccb571578c445d; IncidentSHA256=fd9bb4d115a05f8f8618c2b3f92b8e56496833256d93017f4d79c965a8b49480
 
-AuditWheelExecutionReview=passed; CodeSHA256=39f6af85b452096f35e423a4506d4d3687abfb8bb46d3385e920b007ed5a361e; LocksSHA256=894758265f226ddcb34b50b65346dabfeb9c5bc41fe1b3e3ff7dadfaa2fc7932; TestsSHA256=9e98b3170a19c139be3b96ed68ffb2bb939f0bbe1df986b304693d84b81be857; DecoderSHA256=845261c8fe909a4c0cf15ba567ef4c5416113fb0775ae8eda5ccb571578c445d; IncidentSHA256=fd9bb4d115a05f8f8618c2b3f92b8e56496833256d93017f4d79c965a8b49480
+AuditWheelExecutionReview=consumed-and-revoked; CodeSHA256=39f6af85b452096f35e423a4506d4d3687abfb8bb46d3385e920b007ed5a361e; LocksSHA256=894758265f226ddcb34b50b65346dabfeb9c5bc41fe1b3e3ff7dadfaa2fc7932; TestsSHA256=9e98b3170a19c139be3b96ed68ffb2bb939f0bbe1df986b304693d84b81be857; DecoderSHA256=845261c8fe909a4c0cf15ba567ef4c5416113fb0775ae8eda5ccb571578c445d; IncidentSHA256=fd9bb4d115a05f8f8618c2b3f92b8e56496833256d93017f4d79c965a8b49480
+
+## Actual wheel and proposed audit dispatch
+
+唯一wheel/probe成功，原始结果SHA-256=`9d4af10c32e49efa6f983f680529afe635749ab1a5266ddb12995ff47e15db35`，4696 bytes。
+256KiB明文/48bytes frame，旧65,536参数拒绝、128MiB参数exact解码；native/origin/canary通过。
+3metadata=251,322 bytes，wheel=640,560 bytes；累计transfer310,589,087、metadata7,917,661，
+advisory仍1次/2bytes，source research单列56,808 bytes。scratch已删除；wheel按原始结果identity
+保留在独立quarantine，wheel receipt已消费撤销。请求独立审查实际结果及一次Python-only audit派发：
+1metadata、1exact Python artifact，128MiB窗口等值与全流只读重复扫描；无CLI/protobuf/advisory，
+无native提取、projection或qualification。无assets receipt，最终RESULT仍须审查。

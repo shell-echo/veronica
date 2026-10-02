@@ -1,4 +1,5 @@
 import hashlib
+import base64
 import importlib.util
 import io
 import json
@@ -240,6 +241,125 @@ class RecoveryTests(unittest.TestCase):
         self.assertEqual(record['source_phase']['state'],'terminal-failed')
         self.assertEqual(record['requests'][-1]['sha256'],q.sha(b'\xff'))
         self.assertNotIn('text',record['requests'][-1])
+
+
+class AdvisoryTests(unittest.TestCase):
+    def setUp(self):
+        self.temp=tempfile.TemporaryDirectory(prefix='.t2t3-qualification-v1-test-',dir=BASE.parent)
+        self.addCleanup(self.temp.cleanup);self.directory=Path(self.temp.name)
+        (self.directory/'input.txt').write_bytes(b'input\n')
+        queries=[{'id':'query-0001','component_ids':['a'],'query':{'package':{'ecosystem':'PyPI','name':'example'},'version':'1.0'}},
+                 {'id':'query-0002','component_ids':['b','c'],'query':{'commit':'a'*40}}]
+        self.payload=json.dumps({'queries':[x['query'] for x in queries]},sort_keys=True,separators=(',',':')).encode()
+        self.inventory={'queries':queries,'input_sha256':{'input.txt':q.sha(b'input\n')},
+                        'request_bytes':len(self.payload),'request_sha256':q.sha(self.payload)}
+        path=self.directory/'INVENTORY.json';path.write_text(json.dumps(self.inventory)+'\n')
+        for name,value in [('ROOT',self.directory),('INVENTORY_SHA',q.sha(path.read_bytes()))]:
+            patcher=mock.patch.object(q,name,value);patcher.start();self.addCleanup(patcher.stop)
+        self.batch={'results':[{},{}]};self.calls=[];self.details={}
+        patcher=mock.patch.object(q,'open_advisory',side_effect=self.transport);patcher.start();self.addCleanup(patcher.stop)
+
+    def transport(self,url,payload,seconds):
+        record=self.record();self.assertEqual(record['requests'][-1]['state'],'attempted')
+        self.assertEqual(record['requests'][-1]['url'],url);self.calls.append(url)
+        if url==q.OSV_BATCH:
+            self.assertEqual(payload,self.payload);body=self.batch
+        else:self.assertIsNone(payload);body=self.details[url[len(q.OSV_DETAIL):]]
+        return Response(url,json.dumps(body).encode())
+
+    def record(self):return json.loads((self.directory/'ADVISORIES.json').read_text())
+    def run_query(self):return q.query_advisories(self.directory)
+    def vuln(self,name):return {'id':name,'modified':'2026-10-02T00:00:00Z'}
+
+    def test_empty_results_keep_association_and_never_qualify(self):
+        result=self.run_query();self.assertEqual(result['state'],'received-review-pending')
+        self.assertEqual(result['qualification'],'not-qualified');self.assertEqual(result['query_results'][1]['component_ids'],['b','c'])
+        raw=base64.b64decode(result['requests'][0]['body_base64']);self.assertEqual(q.sha(raw),result['requests'][0]['sha256'])
+        with self.assertRaisesRegex(q.Stop,'advisory-phase-already-attempted'):self.run_query()
+        self.assertEqual(self.calls,[q.OSV_BATCH])
+
+    def test_shared_ids_get_one_sorted_detail_each(self):
+        self.batch={'results':[{'vulns':[self.vuln('GHSA-z'),self.vuln('GHSA-a')]},{'vulns':[self.vuln('GHSA-z')]}]}
+        self.details={i:{'id':i,'affected':[]} for i in ('GHSA-z','GHSA-a')}
+        result=self.run_query();self.assertEqual(result['allowed_ids'],['GHSA-a','GHSA-z'])
+        self.assertEqual(self.calls,[q.OSV_BATCH,q.OSV_DETAIL+'GHSA-a',q.OSV_DETAIL+'GHSA-z'])
+
+    def test_inventory_and_input_drift_stop_before_socket_and_ledger(self):
+        (self.directory/'input.txt').write_bytes(b'drift')
+        with self.assertRaisesRegex(q.Stop,'inventory-input-drift'):self.run_query()
+        self.assertFalse((self.directory/'ADVISORIES.json').exists());self.assertFalse(self.calls)
+        (self.directory/'INVENTORY.json').write_bytes(b'{}')
+        with self.assertRaisesRegex(q.Stop,'inventory-drift'):self.run_query()
+
+    def test_wrong_result_count_retains_raw_and_stops_details(self):
+        self.batch={'results':[{}]}
+        with self.assertRaisesRegex(q.Stop,'batch-result-count'):self.run_query()
+        self.assertEqual(self.record()['state'],'terminal-failed');self.assertEqual(self.calls,[q.OSV_BATCH])
+        self.assertTrue(self.record()['requests'][0]['body_base64'])
+
+    def test_pagination_preserves_ids_and_stops_without_retry(self):
+        self.batch={'results':[{'vulns':[self.vuln('GHSA-a')],'next_page_token':'more'},{}]}
+        result=self.run_query();self.assertEqual(result['state'],'terminal-incomplete')
+        self.assertEqual(result['allowed_ids'],['GHSA-a']);self.assertEqual(self.calls,[q.OSV_BATCH])
+
+    def test_fourteen_ids_stop_before_any_detail(self):
+        self.batch={'results':[{'vulns':[self.vuln('GHSA-'+str(n)) for n in range(14)]},{}]}
+        result=self.run_query();self.assertEqual(result['state'],'terminal-incomplete')
+        self.assertEqual(len(result['allowed_ids']),14);self.assertEqual(self.calls,[q.OSV_BATCH])
+
+    def test_malicious_id_never_becomes_url(self):
+        self.batch={'results':[{'vulns':[self.vuln('../escape?token')]},{}]}
+        with self.assertRaisesRegex(q.Stop,'vulnerability-shape'):self.run_query()
+        self.assertEqual(self.calls,[q.OSV_BATCH])
+
+    def test_wrong_detail_id_is_preserved_and_rejected(self):
+        self.batch={'results':[{'vulns':[self.vuln('GHSA-a')]},{}]}
+        self.details={'GHSA-a':{'id':'GHSA-other','affected':[]}}
+        with self.assertRaisesRegex(q.Stop,'detail-identity'):self.run_query()
+        self.assertEqual(self.record()['state'],'terminal-failed');self.assertEqual(len(self.calls),2)
+
+    def test_partial_transfer_preserves_received_bytes_and_no_resume(self):
+        q.open_advisory.side_effect=lambda url,payload,seconds:Response(url,b'partial',partial=True)
+        with self.assertRaises(OSError):self.run_query()
+        entry=self.record()['requests'][0];self.assertEqual(entry['bytes'],7)
+        self.assertEqual(base64.b64decode(entry['body_base64']),b'partial')
+        with self.assertRaises(q.Stop):self.run_query()
+        self.assertEqual(q.open_advisory.call_count,1)
+
+    def test_total_budget_and_unlisted_details_stop_before_socket(self):
+        ledger=q.AdvisoryLedger(self.directory,self.inventory,self.payload)
+        with self.assertRaisesRegex(q.Stop,'unlisted-detail'):q.receive_advisory(ledger,'detail',q.OSV_DETAIL+'GHSA-a')
+        ledger.data['allowed_ids']=['GHSA-a'];ledger.data['requests']=[{'url':q.OSV_BATCH,'bytes':15<<20}]
+        with self.assertRaisesRegex(q.Stop,'advisory-byte-budget'):q.receive_advisory(ledger,'detail',q.OSV_DETAIL+'GHSA-a')
+        q.open_advisory.assert_not_called()
+
+    def test_request_deadline_and_signal_are_terminal(self):
+        def interrupted(*_):signal.raise_signal(signal.SIGTERM)
+        q.open_advisory.side_effect=interrupted
+        before=signal.getsignal(signal.SIGTERM)
+        with self.assertRaisesRegex(q.Stop,'cancelled-signal'):
+            with q.cancellation():self.run_query()
+        self.assertEqual(signal.getsignal(signal.SIGTERM),before);self.assertEqual(self.record()['state'],'terminal-failed')
+
+    def test_alarm_deadline_stops_request(self):
+        def expired(*_):signal.raise_signal(signal.SIGALRM)
+        q.open_advisory.side_effect=expired
+        with self.assertRaisesRegex(q.Stop,'request-deadline'):self.run_query()
+        self.assertEqual(self.record()['state'],'terminal-failed');self.assertEqual(signal.getitimer(signal.ITIMER_REAL),(0.0,0.0))
+
+    def test_detail_oversize_is_counted_before_rejection(self):
+        ledger=q.AdvisoryLedger(self.directory,self.inventory,self.payload)
+        ledger.data['allowed_ids']=['GHSA-a']
+        ledger.data['requests']=[{'url':q.OSV_BATCH,'bytes':2}]
+        q.open_advisory.side_effect=lambda url,payload,seconds:Response(url,b'x'*((1<<20)+2))
+        with self.assertRaisesRegex(q.Stop,'advisory-response-size'):q.receive_advisory(ledger,'detail',q.OSV_DETAIL+'GHSA-a')
+        entry=self.record()['requests'][-1];self.assertEqual(entry['bytes'],(1<<20)+1)
+        self.assertEqual(len(base64.b64decode(entry['body_base64'])),(1<<20)+1)
+
+    def test_malformed_json_retains_full_response(self):
+        q.open_advisory.side_effect=lambda url,payload,seconds:Response(url,b'{not-json}')
+        with self.assertRaises(json.JSONDecodeError):self.run_query()
+        self.assertEqual(base64.b64decode(self.record()['requests'][0]['body_base64']),b'{not-json}')
 
 
 if __name__ == '__main__':

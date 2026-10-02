@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-`in_progress / inventory-source-research-dispatched`. The owner authorized completion of remaining work.
+`in_progress / inventory-and-advisory-helper-review-pending`. The owner authorized completion of remaining work.
 This is the remaining assessment within the existing toolchain qualification gate, not a new
 architecture stage. It consumes completed static evidence and resolves the recorded license,
 source, component-version and advisory questions. Only one exact SDK wheel reacquisition is proposed below to recover missing SBOM/lock text; no executable is loaded.
@@ -183,3 +183,44 @@ before starting the exclusive source phase; retained SDK member digests are reva
 
 SDK recovery facts and source helper independently reviewed: 0 blocker / 0 major / 0 minor.
 The four exact source GETs are dispatched once; inventory and any OSV dispatch remain unapproved.
+
+## Source result and advisory inventory scope
+
+All four fixed source requests completed, using 33,731 bytes. Including SDK metadata, this plan
+has used 5 source/metadata GETs and 152,992 source bytes. No source retry is authorized.
+The 317-byte pip vendor.txt matches the reviewed installed member SHA exactly. The SDK release
+source identifies sdk-core at 85b71d7ecd4f2bf677fa1cee17f3fbc1ab10f1b9. Source-declared Python
+build versions are not mislabeled as byte-level provenance or reproducible-build evidence.
+
+The inventory retains every Cargo and SBOM component, every Go build-info module (including
+checksums and the local replacement), Go stdlib, six direct/bundled Python distributions and
+18 pip vendored identities, plus Python native/system dependencies. Unknown license or native
+security mappings remain explicit. Public package queries cover only identities the evidence
+actually supports. Non-registry SDK/core and CLI replacement identities use exact source-commit
+queries supported by the OSV API; identical source commits share a query while preserving every
+component association. Do not query local crate versions as if they were crates.io releases.
+
+The complete inventory and new advisory helper are reviewed together before the single batch
+POST. This review can authorize querying the mapped identities while the other explicit gaps
+remain not-qualified; it cannot authorize a positive full-coverage/security conclusion. Detailed
+vulnerability GETs are limited to the sorted unique IDs in that batch, never arbitrary URLs.
+If there are more than 13 IDs, stop after the batch and preserve all IDs as unresolved, rather
+than select a favorable subset. Pagination, partial/malformed responses, mismatched result count,
+wrong detail ID or transfer failure preserve raw received bytes and stop the affected phase.
+All requests are persisted before I/O, raw response bytes are retained with size/SHA, and an
+existing advisory ledger makes a second invocation fail before any socket.
+
+
+## Inventory and advisory candidate validation
+
+INVENTORY.json records 647 components and 608 mapped queries (50,319 request bytes). The
+34 native/system records without verified advisory mapping and other license/source gaps remain
+explicit; this is not a positive qualification. The SBOM root nested target is retained under its
+parent component. All Cargo, Go and direct/vendored Python identities have source associations.
+The inventory, source phase facts and bounded advisory helper await one independent exact review.
+Twenty-nine synthetic tests passed, covering input drift, one-shot claims, pagination, detail cap,
+unsafe IDs, wrong result count/detail identity, malformed/partial/oversize responses, lifetime
+budget, deadline and signal handling. Offline inputs, JSON/format/path and diff checks passed.
+No ADVISORIES.json, actual OSV batch or runtime state exists. Atomic ledger .tmp files are
+adjacent to their owned ledgers and removed on handled completion; abrupt-host-failure residuals
+remain a stop condition, never permission to resume/retry automatically.

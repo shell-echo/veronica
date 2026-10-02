@@ -1,9 +1,10 @@
 """Bounded public metadata recovery; no downloaded code is imported or executed.
 
-SDK recovery and fixed publisher text research only. Advisory dispatch requires
-a complete independently reviewed inventory.
+SDK recovery, fixed publisher text research, and a bounded OSV batch. Actual
+dispatch requires independent review of the exact helper and inventory.
 """
 import argparse
+import base64
 import contextlib
 import datetime
 import hashlib
@@ -11,6 +12,7 @@ import io
 import json
 import os
 from pathlib import Path
+import re
 import signal
 import stat
 import tempfile
@@ -44,6 +46,10 @@ SOURCE_URLS = (
     "https://api.github.com/repos/temporalio/sdk-python/contents/temporalio/bridge/sdk-core?ref=ab52fdde33ee8ed193402625bfdba25d240a762d",
 )
 SDK_RECEIPT_SHA = "6793e301e741d37c95d0b85cc9f432ffa93dc51ef63655d5adfb14e9cd0a82e4"
+INVENTORY_SHA = "cde7af66d444ba6cd049945f58435c439f22be353012f1363d01aa14a4984694"
+OSV_BATCH = "https://api.osv.dev/v1/querybatch"
+OSV_DETAIL = "https://api.osv.dev/v1/vulns/"
+OSV_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}\Z")
 
 
 class Stop(RuntimeError):
@@ -300,11 +306,145 @@ def recover_sources(directory=HERE):
     return ledger.data["source_phase"]
 
 
+def inventory_request(directory=HERE):
+    path = directory / "INVENTORY.json"
+    require(path.is_file() and not path.is_symlink(), "inventory-path")
+    raw = path.read_bytes()
+    require(sha(raw) == INVENTORY_SHA, "inventory-drift")
+    inventory = json.loads(raw)
+    for name, digest in inventory["input_sha256"].items():
+        require(sha((ROOT / name).read_bytes()) == digest, "inventory-input-drift:" + name)
+    queries = inventory["queries"]
+    require(1 <= len(queries) <= 1000, "query-count")
+    payload = json.dumps({"queries": [x["query"] for x in queries]}, sort_keys=True, separators=(",", ":")).encode()
+    require(len(payload) <= 256 << 10 and len(payload) == inventory["request_bytes"] and
+            sha(payload) == inventory["request_sha256"], "request-drift")
+    return inventory, payload
+
+
+class AdvisoryLedger(Ledger):
+    def __init__(self, directory, inventory, payload):
+        self.directory = directory
+        self.path = directory / "ADVISORIES.json"
+        require(directory.is_dir() and not directory.is_symlink(), "output-directory")
+        require(not self.path.exists() and not self.path.is_symlink(), "advisory-phase-already-attempted")
+        self.data = {"schema": "tf00-qualification-advisories-v1", "state": "started",
+                     "qualification": "not-qualified", "started_at": now(), "requests": [],
+                     "inventory_sha256": INVENTORY_SHA, "request_sha256": sha(payload),
+                     "request_bytes": len(payload), "query_count": len(inventory["queries"]),
+                     "script_sha256": sha(Path(__file__).read_bytes()),
+                     "prior_advisory_requests": 2, "prior_advisory_bytes": 4,
+                     "allowed_ids": [], "query_results": [], "unresolved": []}
+        with self.path.open("x", encoding="utf-8") as stream:
+            json.dump(self.data, stream)
+            stream.write("\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        self.identity = self.path.stat().st_ino
+
+    def begin(self, kind, url):
+        if kind == "batch":
+            require(url == OSV_BATCH and not self.data["requests"], "batch-already-attempted-or-url")
+        else:
+            require(kind == "detail" and url.startswith(OSV_DETAIL) and
+                    url[len(OSV_DETAIL):] in self.data["allowed_ids"], "unlisted-detail")
+        require(not any(x["url"] == url for x in self.data["requests"]), "request-already-attempted")
+        require(len(self.data["requests"]) < 14, "advisory-request-cap")
+        maximum = 8 << 20 if kind == "batch" else 1 << 20
+        require(4 + sum(x["bytes"] for x in self.data["requests"]) + maximum <= 16 << 20,
+                "advisory-byte-budget")
+        entry = {"kind": kind, "url": url, "method": "POST" if kind == "batch" else "GET",
+                 "state": "attempted", "started_at": now(), "bytes": 0, "body_base64": ""}
+        self.data["requests"].append(entry)
+        self.persist()
+        return entry
+
+
+def open_advisory(url, payload, seconds):
+    require((url == OSV_BATCH and payload is not None) or
+            (url.startswith(OSV_DETAIL) and OSV_ID.fullmatch(url[len(OSV_DETAIL):]) and payload is None),
+            "advisory-url-or-method")
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
+    headers = {"User-Agent": "Veronica-static-metadata-assessment"}
+    if payload is not None:
+        headers["Content-Type"] = "application/json"
+    return opener.open(urllib.request.Request(url, data=payload, headers=headers), timeout=15)
+
+
+def receive_advisory(ledger, kind, url, payload=None):
+    entry = ledger.begin(kind, url)
+    maximum, seconds = ((8 << 20), 30) if kind == "batch" else ((1 << 20), 15)
+    raw = bytearray()
+    try:
+        with deadline(seconds) as end:
+            with open_advisory(url, payload, seconds) as response:
+                require(response.status == 200 and response.geturl() == url, "response-status-or-url")
+                while True:
+                    require(time.monotonic() < end, "request-deadline")
+                    block = response.read(min(65536, maximum - len(raw) + 1))
+                    if not block:
+                        break
+                    raw.extend(block)
+                    entry.update(bytes=len(raw), sha256=sha(raw), body_base64=base64.b64encode(raw).decode("ascii"))
+                    ledger.persist()
+                    require(len(raw) <= maximum and 4 + sum(x["bytes"] for x in ledger.data["requests"]) <= 16 << 20,
+                            "advisory-response-size")
+        entry.update(state="received", finished_at=now(), sha256=sha(raw))
+        ledger.persist()
+        return json.loads(raw.decode("utf-8", "strict"))
+    except BaseException as exc:
+        entry.update(state="failed", finished_at=now(), error=type(exc).__name__ + ":" + str(exc)[:300])
+        ledger.persist()
+        raise
+
+
+def query_advisories(directory=HERE):
+    inventory, payload = inventory_request(directory)
+    ledger = AdvisoryLedger(directory, inventory, payload)
+    try:
+        batch = receive_advisory(ledger, "batch", OSV_BATCH, payload)
+        require(isinstance(batch, dict) and set(batch) == {"results"} and
+                isinstance(batch["results"], list) and len(batch["results"]) == len(inventory["queries"]),
+                "batch-result-count-or-shape")
+        ids = set()
+        for query, result in zip(inventory["queries"], batch["results"]):
+            require(isinstance(result, dict) and not (set(result) - {"vulns", "next_page_token"}), "query-result-shape")
+            vulns = result.get("vulns", [])
+            require(isinstance(vulns, list), "vulnerability-list")
+            for vuln in vulns:
+                require(isinstance(vuln, dict) and isinstance(vuln.get("id"), str) and
+                        OSV_ID.fullmatch(vuln["id"]) and isinstance(vuln.get("modified"), str), "vulnerability-shape")
+                ids.add(vuln["id"])
+            ledger.data["query_results"].append({"query_id": query["id"], "component_ids": query["component_ids"], "result": result})
+            if result.get("next_page_token"):
+                ledger.data["unresolved"].append("pagination:" + query["id"])
+        ledger.data["allowed_ids"] = sorted(ids)
+        ledger.persist()
+        if len(ids) > 13:
+            ledger.data["unresolved"].append("detail-count-exceeds-13:" + str(len(ids)))
+        if ledger.data["unresolved"]:
+            ledger.data["state"] = "terminal-incomplete"
+        else:
+            for identity in sorted(ids):
+                record = receive_advisory(ledger, "detail", OSV_DETAIL + identity)
+                require(isinstance(record, dict) and record.get("id") == identity and
+                        isinstance(record.get("affected"), list), "detail-identity-or-shape")
+            ledger.data["state"] = "received-review-pending"
+    except BaseException as exc:
+        ledger.data.update(state="terminal-failed", reason=type(exc).__name__ + ":" + str(exc)[:300])
+        raise
+    finally:
+        ledger.data["finished_at"] = now()
+        ledger.persist()
+    return ledger.data
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--recover-sdk", action="store_true")
     modes.add_argument("--sources", action="store_true")
+    modes.add_argument("--advisories", action="store_true")
     args = parser.parse_args()
     for path, digest in INPUTS.items():
         require(sha((ROOT / path).read_bytes()) == digest, "input-drift:" + path)
@@ -316,6 +456,10 @@ def main():
         with cancellation():
             result = recover_sources()
         print(json.dumps({"source_state": result["state"]}))
+    elif args.advisories:
+        with cancellation():
+            result = query_advisories()
+        print(json.dumps({"advisory_state": result["state"], "ids": result["allowed_ids"]}))
     else:
         print("offline-inputs-validated; no requests")
 

@@ -1,6 +1,6 @@
 # Bounded T2/T3 experiment package
 
-Status: offline implementation candidate, not cleared for target execution.
+Status: corrected independent technical review 0/0/0; one bounded invocation cleared.
 See the [current plan](../../../plans/TF00_T2_T3_BOUNDED_RUNTIME_IMPLEMENTATION.md).
 
 The default `run.py` invocation only verifies exact local inputs and accepted r24 consumption.
@@ -43,4 +43,4 @@ setup failures remain unknown and architectural failure requires independent con
 
 Raw observations are atomically saved before reduction. Terminal cleanup/publication keeps handled
 signals controlled, and publication failure retains raw/pending evidence for inspection. No retry
-is implicit. The corrected candidate awaits independent exact review after 0/8/1 initial findings.
+is implicit. The corrected candidate passed independent exact review 0/0/0; actual result review remains required.

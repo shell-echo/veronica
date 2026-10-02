@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-`in_progress / corrected-technical-candidate-review-pending`. The owner requested autonomous completion of the remaining work.
+`in_progress / technical-reviewed-bounded-invocation-ready`. The owner requested autonomous completion of the remaining work.
 This plan contains the remaining two delivery gates: execution qualification, then actual T2/T3
 experiments. It does not add architecture stages. The component/license assessment is accepted
 for planning only, with final independent review 0/0/0; execution has not been cleared.
@@ -166,7 +166,7 @@ fixture obligations, vetoes, three-run comparison or Blueprint semantics.
 
 ## Remaining risk
 
-The experimental adapters are implemented and await corrected technical review. Older host/Python security fixes,
+The experimental adapters have passed corrected independent technical review; actual execution/result review remains. Older host/Python security fixes,
 source-to-binary trust, incomplete UI/native advisory coverage, local-process interference and
 observational memory/process sampling remain explicit preexecution considerations. A successful
 bounded experiment would not prove production security, scalability or architecture completion.
@@ -202,7 +202,7 @@ The first independent implementation review reported 0 blocker / 8 major / 1 min
 writable stores, incomplete listener observation, hidden migration fields, unattested fault
 schedules/reduction, incomplete RSS aggregation, broad runtime closure, terminal publication and
 worker readiness/query races, plus two trailing blank lines. All have current in-place corrections;
-corrected exact independent review is pending. No original raw observations were rewritten.
+corrected exact independent review passed 0/0/0. No original raw observations were rewritten.
 
 Fifty-five offline/host-only tests pass, including all 23 reference oracles, actual sandbox denials,
 cross-store read/write refusal, unlisted executable mapping, timeout/flood, real SIGTERM during
@@ -259,3 +259,11 @@ Records use exclusive staging, full write/fsync and atomic no-replace linking; r
 saved before reduction. Reduction failure becomes an unknown RESULT. Publication failure leaves
 the raw record and any pending file for inspection; START prohibits another invocation. Disk/media
 failure or SIGKILL/host death can still prevent durable publication and requires manual inspection.
+
+## Current dispatch readiness
+
+Corrected independent technical review is 0/0/0 and permits one bounded synthetic invocation under
+this plan and package digest 9c3b063681284c35298b866cfc3e96347d04928b3cf5d1d2546651a1b6f757cc.
+The reviewer independently ran all 55 tests and default verification; input/format checks passed.
+This closes implementation review, not actual execution qualification or T2/T3 disposition.
+Actual observations, cleanup, reduction and any disposition require separate result review.

@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-`in_progress / inventory-source-helper-review-pending`. The owner authorized completion of remaining work.
+`in_progress / inventory-source-research-dispatched`. The owner authorized completion of remaining work.
 This is the remaining assessment within the existing toolchain qualification gate, not a new
 architecture stage. It consumes completed static evidence and resolves the recorded license,
 source, component-version and advisory questions. Only one exact SDK wheel reacquisition is proposed below to recover missing SBOM/lock text; no executable is loaded.
@@ -180,3 +180,6 @@ Source helper candidate: 15 synthetic tests and offline input verification passe
 UTF-8/LF, scope and diff checks passed; no source-phase requests have run. The publisher SBOM
 has no final LF; it remains byte-identical to the locked raw input and is exempt from normalization. Exact SDK receipt digest is checked
 before starting the exclusive source phase; retained SDK member digests are revalidated.
+
+SDK recovery facts and source helper independently reviewed: 0 blocker / 0 major / 0 minor.
+The four exact source GETs are dispatched once; inventory and any OSV dispatch remain unapproved.

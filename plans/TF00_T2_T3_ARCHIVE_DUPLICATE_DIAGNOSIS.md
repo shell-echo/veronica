@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-`in_progress / reviewed-python-audit-dispatch`。Owner 已授权继续完成剩余工作。
+`blocked / parser-path-observation-invalid`。Owner 已授权继续完成剩余工作。
 本切片不放行重复路径，不形成资格结论，只查清已锁full archive的实际重复条目。
 先审查v8失败结果和本诊断范围，再创建并审查离线技术候选，不增加原两个宏观关口。
 
@@ -113,4 +113,15 @@ actual wheel/probe原件与唯一Python-only audit派发独立审查=`0 blocker 
 
 AuditWheelEvidenceReview=passed; WheelSHA256=9d4af10c32e49efa6f983f680529afe635749ab1a5266ddb12995ff47e15db35
 
-AuditAssetsExecutionReview=passed; CodeSHA256=39f6af85b452096f35e423a4506d4d3687abfb8bb46d3385e920b007ed5a361e; LocksSHA256=894758265f226ddcb34b50b65346dabfeb9c5bc41fe1b3e3ff7dadfaa2fc7932; TestsSHA256=9e98b3170a19c139be3b96ed68ffb2bb939f0bbe1df986b304693d84b81be857; DecoderSHA256=845261c8fe909a4c0cf15ba567ef4c5416113fb0775ae8eda5ccb571578c445d; IncidentSHA256=fd9bb4d115a05f8f8618c2b3f92b8e56496833256d93017f4d79c965a8b49480; WheelSHA256=9d4af10c32e49efa6f983f680529afe635749ab1a5266ddb12995ff47e15db35
+AuditAssetsExecutionReview=consumed-and-revoked; CodeSHA256=39f6af85b452096f35e423a4506d4d3687abfb8bb46d3385e920b007ed5a361e; LocksSHA256=894758265f226ddcb34b50b65346dabfeb9c5bc41fe1b3e3ff7dadfaa2fc7932; TestsSHA256=9e98b3170a19c139be3b96ed68ffb2bb939f0bbe1df986b304693d84b81be857; DecoderSHA256=845261c8fe909a4c0cf15ba567ef4c5416113fb0775ae8eda5ccb571578c445d; IncidentSHA256=fd9bb4d115a05f8f8618c2b3f92b8e56496833256d93017f4d79c965a8b49480; WheelSHA256=9d4af10c32e49efa6f983f680529afe635749ab1a5266ddb12995ff47e15db35
+
+## Actual observation and discovered parser defect
+
+只读scan完成，原始RESULT=`0598fc71e6995d56cd45227265ecb8900e69d993f2c715cf072f96f7aa404219`，
+9,730 bytes；报告3659个member、245,913,600展开bytes及4个重复观察。
+这些不是可信的真实重复结论：pax_parse保留bytes字段名，scan_tar却以str查path/linkpath/size，
+导致PAX长路径被忽略。三项license的SHA在旧recovery中对应不同完整文件名，不能据此判定归档冲突。
+1Python metadata=1,566,221bytes、1artifact=54,682,677bytes；累计transfer365,271,764、
+metadata9,483,882，advisory仍1次/2bytes。scratch/quarantine均清理，receipt撤销。
+没有native提取/projection/资格；旧技术与原始结果保持原字节。后继见
+[PAX parser correction](TF00_T2_T3_PAX_PARSER_CORRECTION.md)，须修复并交叉验证后重新观察。

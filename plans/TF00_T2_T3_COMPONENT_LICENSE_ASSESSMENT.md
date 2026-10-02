@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-`in_progress / sdk-metadata-helper-review-pending`. The owner authorized completion of remaining work.
+`in_progress / sdk-metadata-recovery-dispatched`. The owner authorized completion of remaining work.
 This is the remaining assessment within the existing toolchain qualification gate, not a new
 architecture stage. It consumes completed static evidence and resolves the recorded license,
 source, component-version and advisory questions. Only one exact SDK wheel reacquisition is proposed below to recover missing SBOM/lock text; no executable is loaded.
@@ -145,4 +145,7 @@ member, request persistence, deadline/interruption and SIGTERM cleanup/handler r
 Default offline input verification, scope/format and git diff --check passed. No actual requests,
 metadata outputs, ledger or scratch exist yet. An abrupt host death/SIGKILL cannot run Python
 cleanup; any such residual must be identified and removed before continuing, never auto-retried.
-The exact candidate and one SDK recovery dispatch await independent review.
+The exact helper candidate and one SDK recovery dispatch passed independent review: 0 blocker /
+0 major / 0 minor. The 11 synthetic tests and offline checks were independently reproduced.
+After confirming no candidate drift, the one fixed metadata GET and conditional wheel GET may run.
+Inventory review is still required before OSV; qualification remains not-qualified.

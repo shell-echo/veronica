@@ -2,14 +2,14 @@
 
 ## Status and scope
 
-`planned / v7-result-and-envelope-review-pending`。Owner 已授权持续解决剩余工作。
-本切片仍属第1工具链资格关口；不新增架构阶段。先独立审查v7原始失败及本资源
-边界，再写v8技术候选。计划和技术通过不等于runtime或工具链资格通过。
+`in_progress / technical-and-wheel-dispatch-review-pending`。Owner 已授权持续解决剩余工作。
+本切片仍属第1工具链资格关口；不新增架构阶段。v7原始失败与本资源边界独立审查均=`0/0/0`，已允许创建v8离线技术候选。
+实际请求仍未授权。计划和技术通过不等于runtime或工具链资格通过。
 
 ## Applicable inputs
 
 根AGENTS、STATUS、plans索引、[v7 window correction](TF00_T2_T3_ZSTANDARD_WINDOW_CORRECTION.md)。
-v7技术与wheel/probe结果已审；原始RESULT待本轮审查：SHA-256
+v7技术与wheel/probe结果已审；原始RESULT已独立审查通过：SHA-256
 `fa2b54f9912c35398896a892d854a0c08d2166d980138d7ddc7f3bc0068ad756`，5,011 bytes。
 其exact Python artifact size/SHA验证后，native get_frame_parameters报告window
 134,217,728 bytes；64MiB门槛因此拒绝，未流读归档，CLI/protobuf均未获取。
@@ -46,7 +46,7 @@ v8复用已审v7，锁128MiB bytes/expected frame；更新历史账目与负向�
 历史工件12次GET/254,625,290 bytes、metadata5,812,584 bytes；源码研究2次GET/
 56,808 bytes单列。本轮仍120MiB transfer/32MiB metadata，累计cap为380,454,410/
 39,367,016 bytes；OSV累计16次/16MiB，剩余最多15次，每响应2MiB/15s。
-artifact各180s、metadata各15s、各阶段600s。当前尚无v8文件或执行receipt。
+artifact各180s、metadata各15s、各阶段600s。当前仅写v8技术文件，尚无执行receipt。
 
 ## Validation and review
 
@@ -78,3 +78,9 @@ v7已修复单位/API覆盖问题，但full archive实际窗口大于原意图�
 
 RSS只有采样保障，完整归档扫描、原生静态检查、许可证和内嵌组件/advisory仍未完成。
 128MiB窗口可接受不代表整体工具链资格、T2/T3或Blueprint已经通过。
+
+## Technical candidate validation
+
+v8三文件已创建，53项隔离/真实沙箱合成测试通过，默认offline验证通过；
+128MiB等值、64MiB漂移及大于128MiB拒绝均有回归。历史输入原字节未改。
+当前没有v8结果、quarantine/scratch或execution receipt；技术与一次wheel派发待独立审查。

@@ -2,7 +2,7 @@
 
 ## Status, scope and ownership
 
-`blocked / actual-128mib-window-review-pending`。Owner 已授权连续处理剩余工作。
+`blocked / reviewed-128mib-window-terminal`。Owner 已授权连续处理剩余工作。
 本切片只修复 v6 已实测的 archive window 拒绝，不增加原两个宏观关口。
 唯一 writer 白名单：本计划、STATUS、plans/README，以及
 `feasibility/tf00/t2_t3_prebuilt_supplement_v7/` 的 LOCKS.json、inspect_supplement.py、
@@ -124,3 +124,6 @@ V7AssetsExecutionReview=consumed-and-revoked; CodeSHA256=87189ccaae0898e16783824
 原始RESULT SHA-256=`fa2b54f9912c35398896a892d854a0c08d2166d980138d7ddc7f3bc0068ad756`。
 v7技术与两结果保持原字节，不重试。后继只提议显式
 [128MiB resource envelope](TF00_T2_T3_PREBUILT_ARCHIVE_WINDOW_ENVELOPE.md)，须审查后才写技术候选。
+
+原始失败结果及后继128MiB计划独立审查均=`0 blocker / 0 major / 0 minor`。
+v7已终态收口；后继仅获得离线技术写入范围，不继承v7执行receipt。

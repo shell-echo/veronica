@@ -2,7 +2,7 @@
 
 ## Status, scope and ownership
 
-`in_progress / technical-and-wheel-dispatch-review-pending`。Owner 已授权连续处理剩余工作。
+`in_progress / wheel-dispatch-reviewed`。Owner 已授权连续处理剩余工作。
 本切片只修复 v6 已实测的 archive window 拒绝，不增加原两个宏观关口。
 唯一 writer 白名单：本计划、STATUS、plans/README，以及
 `feasibility/tf00/t2_t3_prebuilt_supplement_v7/` 的 LOCKS.json、inspect_supplement.py、
@@ -82,3 +82,12 @@ RSS仍是采样监测，静态检查不是T2/T3运行证据，也不保证Bluepr
 53项测试通过（50项隔离单元测试、3项真实沙箱合成worker/sampler测试），
 默认offline验证通过；window bytes/stream API、超窗拒绝、Python失败阻止后续GET
 均有回归。现无v7结果、临时目录、执行receipt或实际请求；需独立技术与wheel派发审查。
+
+## Reviewed wheel dispatch
+
+独立技术及本计划的一次wheel派发审查=`0 blocker / 0 major / 0 minor`。
+53项测试及offline复验通过。只发行以下精确许可，assets仍须实际probe证据审查。
+
+V7TechnicalReview=passed; CodeSHA256=87189ccaae0898e167838242a8c660a6ddc6e31d91fcbf36c9841e6cf0e29748; LocksSHA256=8f2eb93429601e549864386f488932d5a3a010af0d77b505155c4a46c25238de; TestsSHA256=43db94dac87fd4f1aeaf389bf9b9fe0ebf007156aa03a78e3c0ad44ed6271da1; DecoderSHA256=845261c8fe909a4c0cf15ba567ef4c5416113fb0775ae8eda5ccb571578c445d; IncidentSHA256=fd9bb4d115a05f8f8618c2b3f92b8e56496833256d93017f4d79c965a8b49480
+
+V7WheelExecutionReview=passed; CodeSHA256=87189ccaae0898e167838242a8c660a6ddc6e31d91fcbf36c9841e6cf0e29748; LocksSHA256=8f2eb93429601e549864386f488932d5a3a010af0d77b505155c4a46c25238de; TestsSHA256=43db94dac87fd4f1aeaf389bf9b9fe0ebf007156aa03a78e3c0ad44ed6271da1; DecoderSHA256=845261c8fe909a4c0cf15ba567ef4c5416113fb0775ae8eda5ccb571578c445d; IncidentSHA256=fd9bb4d115a05f8f8618c2b3f92b8e56496833256d93017f4d79c965a8b49480

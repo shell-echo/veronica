@@ -1001,9 +1001,13 @@ def sample_worker(proc, sampler, sequence, bound_start, lock, deadline):
     try:
         require(os.getpgid(proc.pid) == proc.pid, "rss-identity")
     except ProcessLookupError as exc:
-        if proc.poll() is not None:
-            raise Halt("rss-worker-exited-before-request") from exc
-        raise Halt("rss-identity") from exc
+        # No sampler request has been written yet. Resolve the short gap
+        # between kernel process disappearance and waitpid visibility here.
+        try:
+            proc.wait(timeout=0.005)
+        except subprocess.TimeoutExpired:
+            raise Halt("rss-identity") from exc
+        raise Halt("rss-worker-exited-before-request") from exc
     expires = min(time.monotonic() + lock["caps"]["sampler_response_ms"] / 1000, deadline)
     write_frame(sampler.stdin.fileno(), (str(sequence) + " " + str(proc.pid) + "\n").encode("ascii"), expires)
     raw = read_frame(sampler.stdout.fileno(), expires, lock["caps"]["sampler_output_each"])
@@ -1103,15 +1107,11 @@ def supervised_worker(scratch, lock, args, *, threshold=None, deadline=None):
                         rss, bound_start = sample_worker(proc, sampler, sequence, bound_start, lock,
                                                          min(deadline, last_sample + interval))
                     except Halt as exc:
-                        if str(exc) not in ("rss-worker-exited-before-request", "rss-identity", "sampler-response-eof", "sampler-exited"):
+                        if str(exc) != "rss-worker-exited-before-request" or proc.poll() is None:
                             raise
-                        # The worker can exit between poll, getpgid and the
-                        # sampler response. Preserve its exit diagnostics;
-                        # a live worker still fails the monitor immediately.
-                        try:
-                            proc.wait(timeout=0.005)
-                        except subprocess.TimeoutExpired:
-                            raise exc
+                        # Only a confirmed pre-request exit is harmless.
+                        # Identity/EOF/helper failures after a request are
+                        # always fatal, even if the worker also exits.
                         sequence -= 1
                     else:
                         require(rss <= maximum, "worker-rss")

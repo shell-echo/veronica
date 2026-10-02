@@ -9,7 +9,7 @@ prebuilt v5 路线在第 1 个工具链资格关口受阻：wheel 恢复及其�
 唯一 assets 调用在三个工件 GET/校验成功后因 decode worker 非零退出失败。
 底层异常被日志截断，根因/import 到达情况未知；原始失败结果独立审查=`0/0/0`，已完成终态收口，
 v5 不重试。scratch/quarantine 已清理，执行 receipt 已撤销；历史事故原件不变。
-Owner 已再次授权继续，v6 已补诊断与真实 sandbox 合成 worker 覆盖，48 项测试通过；技术及限定 wheel 派发待独立审查，尚未发行执行 receipt。
+Owner 已再次授权继续，v6 已补诊断与真实 sandbox 合成 worker 覆盖，50 项测试通过；技术及限定 wheel 派发待独立审查，尚未发行执行 receipt。
 工具链仍 `not-qualified`，TF00 v2 结论未改变，原 2 个关口/2 个交付项均未完成。
 BP05 仍为 `planned`且未授权；Blueprint、Contract、Application 与项目整体尚未完成。
 BP04 r24 已完成 B1、corrected D0 与 D3 independent `0/0/0` reviews、D1 package-external trusted tuple、D2

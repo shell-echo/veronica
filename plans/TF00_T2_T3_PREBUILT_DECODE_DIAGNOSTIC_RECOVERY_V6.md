@@ -107,9 +107,14 @@ RSS 为采样监控并非硬内存隔离；许可证、embedded component 和 ad
 
 ## Current validation
 
-48 个独立测试通过：46 项在 deny-default 单元测试沙箱内，2 项在独立 supervisor 下
+50 个独立测试通过：47 项在 deny-default 单元测试沙箱内，3 项在独立 supervisor 下
 启动真实受限 worker/sampler（包括许可接受/撤销、合成导入成功/失败、解码异常，及
 两进程组清理）。无网络、无下载包导入。默认 CLI 静态验证通过。
-补充修正 worker 退出与 RSS 查询之间的竞争：只在已确认进程终止时转入退出诊断，
+补充修正 worker 退出与 RSS 查询之间的竞争：只在发送采样请求之前已确认进程终止时转入退出诊断，
 运行中的采样异常仍停止；没有有效样本的正常退出不能视为成功。
 实际 wheel 导入与最小解码仍未执行；当前仅待技术及限定 wheel 派发独立审查。
+
+初轮独立审查为 `0 blocker / 1 major / 0 minor`，finding 为错误 identity/EOF/sampler
+退出可能被 worker 同时退出掩盖。已收窄到发送请求前的专用退出错误；新增第二次
+采样错误 sequence、响应 EOF、sampler 退出与 worker 同时退出的 supervisor 负例，
+均要求原错误传播并验证两进程组已消失。等待修正精确候选复审，仍无执行 receipt。

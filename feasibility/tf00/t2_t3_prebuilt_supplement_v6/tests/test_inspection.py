@@ -2,7 +2,7 @@
 
 The parent copies this candidate into a disposable root. Unit tests run
 under a deny-default OS sandbox with no network or live repository access.
-Two dedicated supervisor tests launch directly sandboxed workers because
+Three dedicated supervisor tests launch directly sandboxed workers because
 macOS rejects nested sandbox application. Every case uses synthetic inputs;
 no acquired package or live result is consumed.
 """
@@ -943,10 +943,80 @@ class ZstdDecompressor:
             self.assertFalse(scratch.exists())
 
 
+
+    def test_pre_request_exit_has_dedicated_error_without_sending(self):
+        proc = mock.Mock(pid=123)
+        proc.poll.return_value = None
+        proc.wait.return_value = 0
+        sampler = mock.Mock()
+        sampler.poll.return_value = None
+        with mock.patch.object(module.os, 'getpgid', side_effect=ProcessLookupError), \
+                mock.patch.object(module, 'write_frame') as write:
+            with self.assertRaisesRegex(module.Halt, '^rss-worker-exited-before-request$'):
+                module.sample_worker(proc, sampler, 1, None, LOCK, time.monotonic()+1)
+            write.assert_not_called()
+            proc.wait.side_effect = subprocess.TimeoutExpired('synthetic', .005)
+            with self.assertRaisesRegex(module.Halt, '^rss-identity$'):
+                module.sample_worker(proc, sampler, 1, None, LOCK, time.monotonic()+1)
+            write.assert_not_called()
+
+    @unittest.skipUnless(BOUNDARY_ONLY, "dedicated production sandbox supervisor")
+    def test_sampler_errors_fail_closed_when_worker_simultaneously_exits(self):
+        self.recover()
+        host_profile = Path('/System/Library/Sandbox/Profiles/dyld-support.sb')
+        LOCK['inputs']['dyld_profile'] = str(host_profile)
+        LOCK['inputs']['dyld_profile_sha256'] = sha(host_profile.read_bytes())
+        raw = (json.dumps(LOCK, indent=2)+'\n').encode()
+        SOURCE.write_text(SOURCE.read_text().replace(module.LOCKS_SHA256, sha(raw)))
+        module.LOCKS.write_bytes(raw)
+        module.LOCKS_SHA256 = sha(raw)
+        self.bindings = module.input_bindings(self.root, SOURCE, module.LOCKS)
+        self.receipts(assets=True)
+        real_sample = module.sample_worker
+        real_popen = subprocess.Popen
+        for error in ('rss-identity', 'sampler-response-eof', 'sampler-exited'):
+            processes, sequences = [], []
+            def track(command, **kwargs):
+                proc = real_popen(command, **kwargs)
+                processes.append(proc)
+                return proc
+            def sample(proc, sampler, sequence, bound_start, lock, deadline):
+                sequences.append(sequence)
+                if sequence == 1:
+                    return real_sample(proc, sampler, sequence, bound_start, lock, deadline)
+                # Complete a real sample request, then feed a wrong sequence
+                # through the actual response validator as the worker exits.
+                actual = real_sample(proc, sampler, sequence, bound_start, lock, deadline)
+                proc.kill()
+                proc.wait(timeout=1)
+                response = json.dumps({'seq':sequence+1,'pid':proc.pid,'pgid':proc.pid,'start':bound_start,'rss':actual[0]}).encode()
+                with mock.patch.object(proc, 'poll', return_value=None), \
+                        mock.patch.object(module.os, 'getpgid', return_value=proc.pid), \
+                        mock.patch.object(module, 'write_frame'), \
+                        mock.patch.object(module, 'read_frame', return_value=response,
+                                          side_effect=module.Halt('sampler-response-eof') if error == 'sampler-response-eof' else None), \
+                        mock.patch.object(sampler, 'poll', side_effect=[None, 1] if error == 'sampler-exited' else [None, None]):
+                    return real_sample(proc, sampler, sequence, bound_start, lock, deadline)
+            with tempfile.TemporaryDirectory(prefix='.t2t3-prebuilt-v6-scratch-', dir=module.SCRATCH_ROOT) as name:
+                scratch = Path(name)
+                (scratch/'LOCKS.json').write_bytes(raw)
+                with mock.patch.object(module.subprocess, 'Popen', side_effect=track), \
+                        mock.patch.object(module, 'sample_worker', side_effect=sample):
+                    with self.assertRaisesRegex(module.Halt, '^'+error+'$'):
+                        self.real_supervisor(scratch, LOCK, ['gate-probe', str(scratch), str(scratch/'LOCKS.json')])
+                self.assertEqual(sequences, [1, 2])
+                self.assertEqual(len(processes), 2)
+                for proc in processes:
+                    self.assertIsNotNone(proc.returncode)
+                    with self.assertRaises(ProcessLookupError):
+                        os.killpg(proc.pid, 0)
+            self.assertFalse(scratch.exists())
+
+
 if __name__ == '__main__':
     if BOUNDARY_ONLY:
         with mock.patch('socket.create_connection', side_effect=AssertionError('boundary parent network forbidden')), \
                 mock.patch('urllib.request.urlopen', side_effect=AssertionError('boundary parent network forbidden')):
-            unittest.main(argv=[sys.argv[0], 'InspectionTests.test_real_sandbox_receipt_gate_and_failure_tail', 'InspectionTests.test_real_sandbox_probe_success_import_and_decode_failures'], verbosity=2)
+            unittest.main(argv=[sys.argv[0], 'InspectionTests.test_real_sandbox_receipt_gate_and_failure_tail', 'InspectionTests.test_real_sandbox_probe_success_import_and_decode_failures', 'InspectionTests.test_sampler_errors_fail_closed_when_worker_simultaneously_exits'], verbosity=2)
     else:
         unittest.main(argv=[sys.argv[0]], verbosity=2)

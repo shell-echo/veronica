@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-`in_progress / actual-static-result-review-pending`。Owner已授权自主完成剩余工作；本切片修复已证实的
+`accepted / reviewed-static-inspection-assessment-open`。Owner已授权自主完成剩余工作；本切片修复已证实的
 PAX字段类型错误，并恢复第1工具链资格关口的静态补证，不增加宏观步骤。
 先索引本计划再写新technical；原始audit结果、本计划、修复技术与一次wheel派发合并独立审查，
 审查通过前不进行实际GET/import；actual wheel review通过后才执行一次assets。
@@ -163,3 +163,9 @@ Scratch/quarantine are absent; assets receipt is consumed and revoked. No retry.
 Raw result awaits independent review. The next indexed slice is
 [component and license assessment](TF00_T2_T3_COMPONENT_LICENSE_ASSESSMENT.md), consuming
 these records without fetching the same executable artifacts again.
+
+## Static result review
+
+Independent raw v9 result review found no blocker/major/minor. Transport, corrected PAX, exact
+projections, native checks, accounting and cleanup are accepted as static observations only.
+Toolchain remains not-qualified pending the separately indexed component/license assessment.

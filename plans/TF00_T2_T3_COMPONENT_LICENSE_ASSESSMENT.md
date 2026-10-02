@@ -2,10 +2,10 @@
 
 ## Status and scope
 
-`planned / static-result-review-pending`. The owner authorized completion of remaining work.
+`planned / inventory-scope-correction-review-pending`. The owner authorized completion of remaining work.
 This is the remaining assessment within the existing toolchain qualification gate, not a new
 architecture stage. It consumes completed static evidence and resolves the recorded license,
-source, component-version and advisory questions. No executable artifact reacquisition.
+source, component-version and advisory questions. Only one exact SDK wheel reacquisition is proposed below to recover missing SBOM/lock text; no executable is loaded.
 
 ## Applicable inputs
 
@@ -21,8 +21,14 @@ remain immutable; Blueprint r24, TF00 v2 and runtime_v2 LOCKS are unchanged.
 
 One writer owns this plan, STATUS, plans/README and the new directory
 `feasibility/tf00/t2_t3_qualification_assessment_v1/`: INVENTORY.json, SOURCES.json,
-ADVISORIES.json, ASSESSMENT.md and optional query_advisories.py/tests/test_queries.py.
-The inventory comes from exact build information, PYTHON.json and existing inspected metadata.
+ADVISORIES.json, ASSESSMENT.md, SDK_SBOM.json, SDK_CARGO.lock and optional query_advisories.py/tests/test_queries.py.
+Temporary files are limited to `.t2t3-qualification-v1-*` beneath feasibility/tf00 and removed after inspection.
+The inventory covers all originally locked distributions, using exact Go build information,
+PYTHON.json, direct Python metadata, bundled pip dependencies, Rust SDK Cargo.lock and CycloneDX SBOM.
+Go modules map to OSV Go, registry Cargo packages to crates.io, Python distributions to PyPI.
+Deduplicate only identical ecosystem/name/version triples; retain source kind, purl, replacements,
+Cargo checksum and dependency scope separately. Include all SBOM/Cargo entries conservatively;
+missing/ambiguous ecosystem/version or source association cannot silently disappear or become safe.
 No module name, version or license is guessed. Publisher tag/source metadata may identify
 build dependency versions, but it must be distinguished from byte-level reproducibility proof.
 Compare source identities, bundled license texts, use/distribution obligations, native dependency
@@ -40,12 +46,15 @@ After the v9 raw result and this assessment scope are independently reviewed, re
 official publisher/security/license sources. At most 12 exact source/metadata GETs, 1MiB each,
 15s each, 8MiB total, no redirects/proxy/credentials/artifact bytes; log URL/time/bytes/SHA and
 source findings. Browser research is separately identified, without inventing transfer counts.
-One OSV querybatch POST, at most 250 exact package/version queries, <=128KiB request / 8MiB
+Build and review the complete inventory first; record its exact query count before dispatch.
+One OSV querybatch POST, at most 1,000 exact package/version queries, <=256KiB request / 8MiB
 response / 30s; at most 13 follow-up OSV vulnerability GETs, <=1MiB each / 15s. These 14 new
 advisory requests fit the prior lifetime cap of 16 (2 already consumed), with remaining total
 advisory response budget 16MiB minus 4 bytes. Persist attempts before requests; no retry or
 pagination outside this allowance. Stop and retain an unresolved assessment if these bounds
-cannot close the inventory. No artifact transfer budget is extended. Sources have their own ledger.
+cannot close the inventory. No lifetime artifact byte cap is extended. Sources have their own ledger.
+The fixed SDK recovery below uses 13,572,589 bytes of the remaining 26,854,130-byte headroom
+under the existing 491,100,884 cap (current transfer 464,246,754), giving 477,819,343 if complete.
 
 Validate input SHA, inventory identity/counts, request/response association and byte budgets,
 URLs, UTF-8/LF, exact changed paths and git diff --check. Test any newly written request code
@@ -56,7 +65,7 @@ planning; it is not installation permission or T2/T3 success. Runtime requires i
 
 ## Non-goals
 
-No old artifact modification, package install/import, executable artifact GET, build, downloaded
+No old artifact modification, package install/import, artifact GET beyond the one fixed SDK recovery, build, downloaded
 program execution, listener, credential, push/PR/deployment, Blueprint/Contract/Application write,
 production readiness or T2/T3 disposition change. Do not turn source documentation into domain authority.
 
@@ -74,7 +83,8 @@ raw responses and reviewed prior inputs remain preserved. No runtime state is cr
 ## Deviation
 
 The original single-package advisory allowance could not cover 219 Go modules. Batch queries use
-the same remaining request budget and avoid another executable download. The broader remaining
+the same remaining advisory request budget. One explicitly bounded SDK fetch recovers missing
+SBOM/Cargo metadata; its executable contents are neither extracted nor run. The broader remaining
 architecture work is not represented as complete by this assessment.
 
 ## Remaining risk
@@ -83,3 +93,34 @@ Release metadata is not reproducible-build proof; license and security databases
 Python embedded versions may be absent from inspected metadata. Some Go source replacements may
 need publisher association. Any unresolved uncertainty is carried into the explicit qualification
 decision, never silently accepted. T2/T3 experiments and BP05 eligibility remain unfinished.
+
+## Initial review and inventory recovery correction
+
+Initial scope review: 0 blocker / 1 major / 0 minor, CLA-PLAN-R1-M1 (missing explicit Rust/SBOM
+query universe). The v9 raw static RESULT itself was independently reviewed without findings.
+Recover the exact SDK metadata rather than guess crate versions from a different source release.
+SDK association: reviewed PyPI provenance binds the wheel to temporalio/sdk-python commit
+ab52fdde33ee8ed193402625bfdba25d240a762d and release-publish.yml; this is not reproducibility proof.
+
+Allow exactly one GET of https://pypi.org/pypi/temporalio/1.33.0/json (counted among the 12 source
+requests), then only if filename, URL, size, digest and not-yanked match, one artifact GET:
+https://files.pythonhosted.org/packages/dd/89/91e8ed945b6e35f948e4cb01335bd8db0aa973f94d5ed86ead3c0f1fa6c2/temporalio-1.33.0-cp310-abi3-macosx_11_0_arm64.whl
+Exact size 13,572,589; SHA-256 a46970c35acf77dfe142ee2aa3504462a3ff7aa12abdada57e7e8e2488930cbc.
+Artifact deadline 180s, 1MiB chunks, no redirect/proxy/credential/retry; same deny-by-default
+public URL policy. Persist attempt/bytes/outcome before processing. Maximum task scratch 32MiB.
+Check the entire wheel size/SHA before ZIP inspection. Select exactly one of each fixed member,
+reject encrypted/duplicate entries and member size drift, read at most 1MiB per member without
+extracting paths, imports or child processes:
+
+- temporalio/bridge/Cargo.lock: 91,996 bytes,
+  SHA-256 77bb651c9f5c6f45479072051d43409487963382801e784e7771f3f1c3a4a78e.
+- temporalio-1.33.0.dist-info/sboms/temporal-sdk-bridge.cyclonedx.json: 437,818 bytes,
+  SHA-256 3c232cac101a4dcfbd5246aa41c99f7d779b4e404701fb4bda6ca0a98704330b.
+
+These member identities come from the reviewed recovery manifest, not newly guessed paths.
+Retain only these verified metadata bytes plus ledger; remove the compressed wheel on every
+outcome. Verify SBOM schema/components/purls/source/license scope against Cargo package identities;
+include conflicting/unknown identities in unresolved findings. No positive assessment is allowed
+if the complete inventory exceeds 1,000 queries/256KiB or cannot map an included component.
+Review the corrected plan before helper writing, helper/tests before SDK fetch, inventory before
+advisory POST, and final assessment before any qualification conclusion. Existing raw inputs remain immutable.

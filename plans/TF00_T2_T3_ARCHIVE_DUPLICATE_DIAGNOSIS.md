@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-`in_progress / technical-and-wheel-dispatch-review-pending`。Owner 已授权继续完成剩余工作。
+`in_progress / reviewed-wheel-dispatch`。Owner 已授权继续完成剩余工作。
 本切片不放行重复路径，不形成资格结论，只查清已锁full archive的实际重复条目。
 先审查v8失败结果和本诊断范围，再创建并审查离线技术候选，不增加原两个宏观关口。
 
@@ -86,3 +86,12 @@ production sandbox worker/sampler），默认offline验证、路径/格式与旧
 Audit全流扫描仅输出重复identity与计数，无投影/metadata捕获/native提取；ordinary
 scan仍拒绝重复。网络仅wheel四请求与Python两请求，禁止CLI/protobuf/advisory。
 当前尚无实际请求、下载包import或execution receipt；请求独立审查technical及计划内唯一wheel派发。
+
+## Reviewed wheel dispatch
+
+精确technical与唯一wheel派发独立审查=`0 blocker / 0 major / 0 minor`；58测试、offline及旧摘要
+复核通过。仅允许3锁定metadata、1exact wheel与沙箱内256KiB流式probe；assets尚未获许可。
+
+AuditTechnicalReview=passed; CodeSHA256=39f6af85b452096f35e423a4506d4d3687abfb8bb46d3385e920b007ed5a361e; LocksSHA256=894758265f226ddcb34b50b65346dabfeb9c5bc41fe1b3e3ff7dadfaa2fc7932; TestsSHA256=9e98b3170a19c139be3b96ed68ffb2bb939f0bbe1df986b304693d84b81be857; DecoderSHA256=845261c8fe909a4c0cf15ba567ef4c5416113fb0775ae8eda5ccb571578c445d; IncidentSHA256=fd9bb4d115a05f8f8618c2b3f92b8e56496833256d93017f4d79c965a8b49480
+
+AuditWheelExecutionReview=passed; CodeSHA256=39f6af85b452096f35e423a4506d4d3687abfb8bb46d3385e920b007ed5a361e; LocksSHA256=894758265f226ddcb34b50b65346dabfeb9c5bc41fe1b3e3ff7dadfaa2fc7932; TestsSHA256=9e98b3170a19c139be3b96ed68ffb2bb939f0bbe1df986b304693d84b81be857; DecoderSHA256=845261c8fe909a4c0cf15ba567ef4c5416113fb0775ae8eda5ccb571578c445d; IncidentSHA256=fd9bb4d115a05f8f8618c2b3f92b8e56496833256d93017f4d79c965a8b49480

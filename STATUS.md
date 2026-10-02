@@ -10,7 +10,7 @@ v8也已通过exact Python artifact与128MiB窗口检查，但扫描因`tar-dupl
 具体重复路径/type/内容尚未知，不放行重复、不推断归档损坏；未取CLI/protobuf或运行T2/T3。
 scratch/quarantine已清理，执行receipt撤销，旧技术和原始失败证据保留。
 当前下一项是 [archive duplicate diagnosis](plans/TF00_T2_T3_ARCHIVE_DUPLICATE_DIAGNOSIS.md)：
-v8失败与只读诊断范围已独立审查通过，technical离线验证通过并待独立审查；尚无新执行许可，不产生合格归档或runtime结论。
+v8失败与只读诊断范围已独立审查通过，technical及唯一wheel派发已独立审查通过；assets仍等待实际probe审查，不产生合格归档或runtime结论。
 工具链仍 `not-qualified`，TF00 v2 结论未改变，原 2 个关口/2 个交付项均未完成。
 BP05 仍为 `planned`且未授权；Blueprint、Contract、Application 与项目整体尚未完成。
 BP04 r24 已完成 B1、corrected D0 与 D3 independent `0/0/0` reviews、D1 package-external trusted tuple、D2
@@ -362,7 +362,7 @@ correction successor `2a513be` 已通过独立 `0/0/0` review 并接受；R4 can
 | TF00-T2-T3-PREBUILT-DECODE-RECOVERY-V6 | `blocked` | v5 失败后的有界诊断与解码恢复 | [T2/T3 v6 decode recovery](plans/TF00_T2_T3_PREBUILT_DECODE_DIAGNOSTIC_RECOVERY_V6.md) | owner 已再次授权继续；技术与 wheel 派发审查 0/0/0；50 项测试通过；唯一 wheel 获取/native import/probe 成功，wheel 证据及 assets 派发 0/0/0；唯一 assets 在 import 成功后因解码窗口限制终止；完整错误已保留，清理闭合，执行 receipt 已撤销，失败结果及两URL诊断已审通过；源码只读检查完成，v7窗口修正已索引，尚无执行许可。v5 原件不动，工具链仍 not-qualified、T2/T3 unknown。 |
 | TF00-T2-T3-ZSTD-WINDOW-CORRECTION | `blocked` | 第1关口内64MiB窗口单位与流式回归修正 | [T2/T3 Zstandard window correction](plans/TF00_T2_T3_ZSTANDARD_WINDOW_CORRECTION.md) | v6窗口拒绝与源码诊断已保留；v7 bytes/stream修正53项测试通过，technical+wheel派发0/0/0；实际256KiB流式正负探针成功，wheel证据及assets派发0/0/0；实际Python frame为128MiB，超64MiB停止，未取CLI/protobuf；清理闭合、receipt撤销，失败结果0/0/0已收口。 |
 | TF00-T2-T3-ARCHIVE-WINDOW-ENVELOPE | `blocked` | 第1关口内实测128MiB窗口资源边界 | [T2/T3 archive window envelope](plans/TF00_T2_T3_PREBUILT_ARCHIVE_WINDOW_ENVELOPE.md) | v7精确窗口拒绝及v8显式资源边界审查0/0/0；v8技术候选53项测试及offline通过，technical+wheel派发0/0/0，实际wheel/流式probe成功，证据及assets派发0/0/0；实际128MiB窗口通过，扫描因tar-duplicate停止，未取CLI/protobuf；清理闭合、receipt撤销，失败结果独立审查0/0/0。 |
-| TF00-T2-T3-ARCHIVE-DUPLICATE-DIAGNOSIS | `in_progress` | 第1关口内只读重复条目诊断 | [T2/T3 archive duplicate diagnosis](plans/TF00_T2_T3_ARCHIVE_DUPLICATE_DIAGNOSIS.md) | v8 tar-duplicate失败原件与诊断计划独立审查0/0/0；只读technical已完成58项测试及offline检查，待technical/唯一wheel派发独立审查；不放行重复、不形成资格。 |
+| TF00-T2-T3-ARCHIVE-DUPLICATE-DIAGNOSIS | `in_progress` | 第1关口内只读重复条目诊断 | [T2/T3 archive duplicate diagnosis](plans/TF00_T2_T3_ARCHIVE_DUPLICATE_DIAGNOSIS.md) | v8 tar-duplicate失败原件与诊断计划独立审查0/0/0；只读technical已完成58项测试及offline检查，technical/唯一wheel派发独立审查0/0/0；不放行重复、不形成资格。 |
 | BP05 | `planned` | TF00 v2=`2 pass / 5 unknown / blocked-terminal`；受影响结论规则的计划修正已审查通过。五项结论、BP05 最终接受、CT00 与 canonical writer 仍阻塞。 |
 
 ## 换机续作入口

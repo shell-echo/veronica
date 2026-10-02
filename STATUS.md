@@ -5,11 +5,12 @@
 Veronica 仍处于 Blueprint architecture design。BP00、BP00R1、BP00R2、BP00R3、BP00R4、BP01、
 BP02、BP02R1、BP02R2、BP03、BP03R1、BP03R2、BP03R3、BP04 与 RC00 均为 `accepted`；TF00 v2 已以
 T1/T4=`pass`、T2/T3/T5/T6/T7=`unknown` 完成 reviewed `blocked-terminal` 收口。后续独立 T2/T3
-prebuilt v5 路线在第 1 个工具链资格关口受阻：wheel 恢复及其独立审查成功，
-唯一 assets 调用在三个工件 GET/校验成功后因 decode worker 非零退出失败。
-底层异常被日志截断，根因/import 到达情况未知；原始失败结果独立审查=`0/0/0`，已完成终态收口，
-v5 不重试。scratch/quarantine 已清理，执行 receipt 已撤销；历史事故原件不变。
-Owner 已再次授权继续，v6 已补诊断与真实 sandbox 合成 worker 覆盖，50 项测试通过；真实 wheel 获取、native 导入及小型解码探针成功；assets 在 import 成功后因解码窗口限制终止；完整诊断已保留，scratch/quarantine 清理，失败结果及两URL诊断已审通过；源码只读检查完成，v7窗口修正已索引，尚无执行许可。
+prebuilt 路线仍在第 1 个工具链资格关口：v5 失败日志缺失细节，v6 已补全诊断，
+v7 已用真实256KiB流式正负探针证实并修正窗口参数单位。随后唯一Python full检查
+观察到实际窗口128MiB，因超出原64MiB上限而停止；CLI/protobuf未获取，未解码完整归档。
+v7 scratch/quarantine已清理，执行receipt撤销；旧技术与原始失败证据保留。
+当前下一项是 [128MiB archive window envelope](plans/TF00_T2_T3_PREBUILT_ARCHIVE_WINDOW_ENVELOPE.md)：
+先审查v7失败结果及显式资源调整计划，通过后写v8技术候选；v8文件/执行许可尚未创建。
 工具链仍 `not-qualified`，TF00 v2 结论未改变，原 2 个关口/2 个交付项均未完成。
 BP05 仍为 `planned`且未授权；Blueprint、Contract、Application 与项目整体尚未完成。
 BP04 r24 已完成 B1、corrected D0 与 D3 independent `0/0/0` reviews、D1 package-external trusted tuple、D2

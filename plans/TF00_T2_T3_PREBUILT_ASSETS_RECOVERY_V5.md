@@ -2,15 +2,19 @@
 
 ## Status and decision
 
-`in_progress / technical-reviewed-wheel-dispatch-next`。技术候选初审=
+`in_progress / wheel-dispatch-review-pending`。技术候选初审=
 `0 blocker / 1 major / 0 minor`；测试文件摘要绑定修正复审=
 `0 blocker / 0 major / 0 minor`，唯一 Major 已关闭。技术候选接受为
-**preexecution-only**；下一项为 wheel 单次恢复派发的准备和独立审查。
+**preexecution-only**。仓库所有者现已授权连续完成 wheel 恢复、assets
+单次执行与结果审查；本轮先提交 wheel 派发候选供独立审查，通过后
+执行一次 wheel 恢复。后两阶段仍取决于相应输入和审查通过。
 独立计划初审=
 `0 blocker / 1 major / 0 minor`；网络来源与计数边界修正复审=
 `0 blocker / 0 major / 0 minor`，唯一 Major 已关闭。仓库所有者已授权在已关闭的
 [v4 assets 路线](TF00_T2_T3_PREBUILT_ASSETS_EVIDENCE_EXECUTION_V4.md)
-之外建立独立恢复计划；v5 离线技术候选已完成独立精确审查。**尚不授权** wheel 重新获取、assets 调用或任何 runtime。
+之外建立独立恢复计划；v5 离线技术候选已完成独立精确审查。
+新的 owner 授权覆盖本路线剩余三项，但不绕过顺序审查或停止条件，
+也不授权 T2/T3 runtime。
 v4 receipt 保持撤销，
 v4 `RESULT.md` 保持事故原件。恢复属于原第 1 个工具链资格关口的
 未完成交付，不新增原定 2 个关口/2 个交付项。工具链仍
@@ -18,10 +22,10 @@ v4 `RESULT.md` 保持事故原件。恢复属于原第 1 个工具链资格关�
 
 ## Scope and ownership
 
-计划审查已通过。本轮唯一 writer 可修改本计划、`plans/README.md`、
-`STATUS.md`，并在同一所有权边界的新目录
-`feasibility/tf00/t2_t3_prebuilt_supplement_v5/` 编写技术候选：
-`LOCKS.json`、`inspect_supplement.py`、`tests/test_inspection.py`。
+计划及技术审查已通过。本轮唯一 writer 只修改本计划、`plans/README.md`、
+`STATUS.md`，并按派发顺序产生下列结果与任务临时目录。
+`feasibility/tf00/t2_t3_prebuilt_supplement_v5/` 中已审
+`LOCKS.json`、`inspect_supplement.py`、`tests/test_inspection.py` 保持原字节。
 后续执行阶段仅可在该目录增加 `WHEEL_RECOVERY_RESULT.md` 和
 `RESULT.md`，以及任务拥有的临时 scratch/quarantine。技术候选、
 wheel 恢复、assets 派发与结果必须依顺序分别验证和审查；本轮
@@ -162,12 +166,12 @@ partial 文件仅按新任务身份清理并证明 absence；成功 wheel 只有
 
 ## Non-goals
 
-本轮只创建 v5 三文件候选并运行一次性隔离根中的离线测试；
-真实根只做只读检查，不运行旧测试、`asset_evidence()` 或 canary。
-不重获 wheel、调用真实 CLI `--stage assets`、访问网络、导入 wheel、
-安装/运行下载物或启动 Temporal/业务 worker/DB/listener。后续也不
-改变上游版本、来源、预算或 sandbox，不修改 Blueprint、Contract、
-Application、Module、TF00 v2、BP05；不 push、建 PR、部署或生产写入。
+本轮不运行旧候选或旧测试、不重新获取 sdist、不修改已审 v5 技术文件，
+不改变上游版本、来源、预算或 sandbox。只按已审代码进行 wheel 恢复，
+并在独立 wheel 结果审查和 assets 派发审查均通过后做一次 assets 静态检查。
+不得安装或运行下载的 Python/CLI/protobuf，不启动 Temporal/业务 worker/DB/listener。
+不修改 Blueprint、Contract、Application、Module、TF00 v2、BP05；
+不 push、建 PR、部署或生产写入。
 
 ## Current technical candidate
 
@@ -191,27 +195,36 @@ sandbox 内使用每测试独立的合成输入，禁止读取/写入真实仓�
 43 项测试通过，包含有效模拟 receipt + CLI/函数入口、历史/新增计数、
 partial 清理、结果持久化失败和替换、一次性执行及 sandbox 拒绝检查。
 这些是合成离线测试，不是实际 wheel/assets 获取或 native/RSS canary
-通过记录；本轮没有运行实际 worker/helper 或导入 decoder。
+通过记录；技术候选阶段没有运行实际 worker/helper 或导入 decoder。
 
-真实根 `--stage offline` 只做锁、输入、主机/ABI 静态检查，结果为
-`offline-static-validated`、`canary=not-run`；新增的 v5 technical receipt 只记录技术审查通过，
-wheel gate 仍因 execution receipt 缺失关闭，assets gate 仍缺新 wheel 结果。v3/v4 精确输入和事故原件未漂移，v5
-结果、quarantine、scratch/test 临时根均缺失。尚无执行收据，
-不允许 wheel 获取、assets 或 runtime。初审唯一 Major 是测试文件未进入
-收据绑定；已将 TestsSHA256 加入 technical/wheel/assets receipt 与
-wheel result bindings，worker 仅增加该文件的精确只读权限。新增
-漂移负例覆盖两阶段 gate，43 项隔离测试由 writer 和独立 reviewer
-分别通过；修正复审=`0/0/0`。技术交付完成，恢复路线还剩 wheel
-恢复、assets 派发执行、结果审查 3 项；原 2 关口/2 交付项不变。
+当前只读 `--stage offline` 再次通过；主机/ABI、所有锁定输入、v5 技术三文件、
+v3 decoder 结果和 v4 事故原件未漂移，两个 v5 结果与 quarantine/scratch 缺失。
+技术初审唯一 Major 已用 TestsSHA256 共同绑定和两阶段 gate 漂移负例关闭；
+writer 与独立 reviewer 各 43 项隔离测试通过，技术修正复审=`0/0/0`。
+技术交付已完成，当前派发准备不增加原 2 关口/2 交付项。
 
 V5TechnicalReview=passed; CodeSHA256=b5a31ae1504de15befcc1a1e405435ffbf7b14b410212a3b7b154daf288cff15; LocksSHA256=6cbaacb0d5c1b8c625dd9707f84188abc201dbbfcd1414d8bbcf1b057a74fcb9; TestsSHA256=b15ebf64a9d1b00034dfc4a3b07689d83ce60f0a778d94052b691748753facc4; DecoderSHA256=845261c8fe909a4c0cf15ba567ef4c5416113fb0775ae8eda5ccb571578c445d; IncidentSHA256=fd9bb4d115a05f8f8618c2b3f92b8e56496833256d93017f4d79c965a8b49480
 
-以上仅为技术许可绑定，未发行 `V5WheelExecutionReview` 或
-`V5AssetsExecutionReview`；不得将其解释为获取或执行授权。
+## Current wheel dispatch
+
+`WheelDispatchReview=pending`。下行是待审单次 receipt candidate，只有此精确
+候选的独立审查达到 `0/0/0` 后才可调用已审代码的 `--stage wheel-recovery` 一次。
+复审前即使纯只读 gate 能解析 receipt，也不得发请求。调用不得改源码、锁、测试、
+历史 decoder 结果或事故原件；只允许新 `WHEEL_RECOVERY_RESULT.md` 与新 v5 quarantine。
+最多三个锁定 metadata GET、一个锁定 wheel GET；不取 sdist、不发 advisory、不导入。
+全程禁用 proxy/凭据；名称/URL/size/SHA/yanked/tag 和已有预算全部保持不变。
+成功 wheel 需为当前 uid、0700 新目录中的 0600 单链接常规文件，大小 640,560 bytes，
+SHA-256 为已锁值。失败保留终态并停止，无自动重试；无论成功与否都审查结果。
+本次 authorisation 不替代 wheel 结果审查，也不预先发行 assets receipt。
+
+V5WheelExecutionReview=passed; CodeSHA256=b5a31ae1504de15befcc1a1e405435ffbf7b14b410212a3b7b154daf288cff15; LocksSHA256=6cbaacb0d5c1b8c625dd9707f84188abc201dbbfcd1414d8bbcf1b057a74fcb9; TestsSHA256=b15ebf64a9d1b00034dfc4a3b07689d83ce60f0a778d94052b691748753facc4; DecoderSHA256=845261c8fe909a4c0cf15ba567ef4c5416113fb0775ae8eda5ccb571578c445d; IncidentSHA256=fd9bb4d115a05f8f8618c2b3f92b8e56496833256d93017f4d79c965a8b49480
+
+通过派发审查后由当前 writer 直接继续该单次调用和独立结果审查，
+无需再次请求 owner 确认；执行前最后核对 gate、三文件摘要、主机和结果缺失。
 
 ## Validation and review
 
-本轮检查六路径白名单、上述 Digest、链接、UTF-8/LF/final LF、
+本轮派发检查三个 ProjectControl 路径白名单，结果阶段另含本计划允许的两个结果路径；检查、上述 Digest、链接、UTF-8/LF/final LF、
 隔离测试（包括模拟有效 receipt 的入口）、真实路径副作用，
 `git diff --check`、v4 事故原件和 receipt/quarantine/v5 目录状态，
 并请未参与编写者审查精确 candidate Commit。后续每一阶段使用
@@ -240,7 +253,8 @@ v4 事故文件和 v3 decoder 结果永不回滚或覆盖。新 GET 不可撤销
 和锁定 wheel 的一次重新获取，并以新结果路径保全事故原件。
 这是第 1 关口内部恢复，不改变原两个关口或两项未完成交付。
 明确区分只读静态检查与会使用临时 scratch 的 sandbox/RSS canary；
-后者不能描述为完全没有文件写入，本轮仅测试其继承逻辑，未实际调用。
+后者不能描述为完全没有文件写入；技术候选阶段仅测试其继承逻辑，
+后续 assets 准备阶段按本计划单独验证。
 
 ## Remaining risk
 

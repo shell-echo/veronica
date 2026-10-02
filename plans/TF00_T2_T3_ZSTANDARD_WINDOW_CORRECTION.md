@@ -2,7 +2,7 @@
 
 ## Status, scope and ownership
 
-`in_progress / wheel-dispatch-reviewed`。Owner 已授权连续处理剩余工作。
+`in_progress / wheel-result-and-assets-dispatch-review-pending`。Owner 已授权连续处理剩余工作。
 本切片只修复 v6 已实测的 archive window 拒绝，不增加原两个宏观关口。
 唯一 writer 白名单：本计划、STATUS、plans/README，以及
 `feasibility/tf00/t2_t3_prebuilt_supplement_v7/` 的 LOCKS.json、inspect_supplement.py、
@@ -90,4 +90,18 @@ RSS仍是采样监测，静态检查不是T2/T3运行证据，也不保证Bluepr
 
 V7TechnicalReview=passed; CodeSHA256=87189ccaae0898e167838242a8c660a6ddc6e31d91fcbf36c9841e6cf0e29748; LocksSHA256=8f2eb93429601e549864386f488932d5a3a010af0d77b505155c4a46c25238de; TestsSHA256=43db94dac87fd4f1aeaf389bf9b9fe0ebf007156aa03a78e3c0ad44ed6271da1; DecoderSHA256=845261c8fe909a4c0cf15ba567ef4c5416113fb0775ae8eda5ccb571578c445d; IncidentSHA256=fd9bb4d115a05f8f8618c2b3f92b8e56496833256d93017f4d79c965a8b49480
 
-V7WheelExecutionReview=passed; CodeSHA256=87189ccaae0898e167838242a8c660a6ddc6e31d91fcbf36c9841e6cf0e29748; LocksSHA256=8f2eb93429601e549864386f488932d5a3a010af0d77b505155c4a46c25238de; TestsSHA256=43db94dac87fd4f1aeaf389bf9b9fe0ebf007156aa03a78e3c0ad44ed6271da1; DecoderSHA256=845261c8fe909a4c0cf15ba567ef4c5416113fb0775ae8eda5ccb571578c445d; IncidentSHA256=fd9bb4d115a05f8f8618c2b3f92b8e56496833256d93017f4d79c965a8b49480
+V7WheelExecutionReview=consumed-and-revoked; CodeSHA256=87189ccaae0898e167838242a8c660a6ddc6e31d91fcbf36c9841e6cf0e29748; LocksSHA256=8f2eb93429601e549864386f488932d5a3a010af0d77b505155c4a46c25238de; TestsSHA256=43db94dac87fd4f1aeaf389bf9b9fe0ebf007156aa03a78e3c0ad44ed6271da1; DecoderSHA256=845261c8fe909a4c0cf15ba567ef4c5416113fb0775ae8eda5ccb571578c445d; IncidentSHA256=fd9bb4d115a05f8f8618c2b3f92b8e56496833256d93017f4d79c965a8b49480
+
+## Actual streaming probe and proposed assets dispatch
+
+唯一wheel/probe成功：原始WHEEL_RECOVERY_RESULT SHA-256=`e11d0dff4436a99a355640858af84c2c36728bb11dca3bb0afc9716be7a81688`。
+3 metadata GET/251,322 bytes、1 wheel GET/640,560 bytes均成功，未发advisory。
+实际exact cext 0.25.0 对262,144-byte frame，65,536窗口流读拒绝，67,108,864窗口
+流读返回正确length/SHA；证实旧值不代表预期64MiB。该结果只证明API边界，不假称
+full archive已成功，也不证明旧v5执行到了相同阶段。累计transfer=199,942,613，
+metadata=4,210,151，advisory仍1次/2bytes。源码研究56,808 bytes单列。
+wheel receipt已撤销，quarantine按原始结果身份保留，scratch缺失。
+
+提请独立审查实际wheel/probe证据与唯一assets派发：保持已审三metadata/三工件
+每URL最多一次、15个OSV POST上限；先Python full解码/投影/native检查通过才
+取CLI/protobuf。只做静态检查，不运行下载的程序/Temporal。实际RESULT仍须独立审查。

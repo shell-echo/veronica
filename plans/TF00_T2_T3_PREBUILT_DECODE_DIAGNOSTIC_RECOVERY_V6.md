@@ -2,7 +2,7 @@
 
 ## Status and decision
 
-`in_progress / assets-dispatch-reviewed`。Owner 在 v5 失败收口后明确要求
+`blocked / assets-window-failure-review-pending`。Owner 在 v5 失败收口后明确要求
 继续处理并完成剩余工作；本独立切片承接该授权，不恢复 v5 已消费的许可。
 先解决错误信息丢失并用零网络合成 worker 定位边界，再审查精确技术候选，
 按实际诊断决定修复；不能把推测写成 v5 根因。当前未发行执行 receipt，技术候选完成并经独立派发审查后才允许以下有界获取与导入。
@@ -154,4 +154,27 @@ Wheel evidence 与本计划限定的一次 assets 派发独立审查均=`0 block
 
 V6WheelEvidenceReview=passed; WheelSHA256=7e6b5a0bdce1a626a9afb42c56cf7fdc07ad0fa27c93b808ca2fdc44f050d8f9
 
-V6AssetsExecutionReview=passed; CodeSHA256=47232d6a2bf788e570c07d65e866c4cdddaa0e51026593e4188ab427f99bb584; LocksSHA256=8925006e89e86f58fa103006ea4ad3a363e7170948fa95894f1722f72ac8c4b0; TestsSHA256=1e0a9d2018971af6bfc28a7125b630325f45ce4c931205190418b025b922abf0; DecoderSHA256=845261c8fe909a4c0cf15ba567ef4c5416113fb0775ae8eda5ccb571578c445d; IncidentSHA256=fd9bb4d115a05f8f8618c2b3f92b8e56496833256d93017f4d79c965a8b49480; WheelSHA256=7e6b5a0bdce1a626a9afb42c56cf7fdc07ad0fa27c93b808ca2fdc44f050d8f9
+V6AssetsExecutionReview=consumed-and-revoked; CodeSHA256=47232d6a2bf788e570c07d65e866c4cdddaa0e51026593e4188ab427f99bb584; LocksSHA256=8925006e89e86f58fa103006ea4ad3a363e7170948fa95894f1722f72ac8c4b0; TestsSHA256=1e0a9d2018971af6bfc28a7125b630325f45ce4c931205190418b025b922abf0; DecoderSHA256=845261c8fe909a4c0cf15ba567ef4c5416113fb0775ae8eda5ccb571578c445d; IncidentSHA256=fd9bb4d115a05f8f8618c2b3f92b8e56496833256d93017f4d79c965a8b49480; WheelSHA256=7e6b5a0bdce1a626a9afb42c56cf7fdc07ad0fa27c93b808ca2fdc44f050d8f9
+
+## Actual assets failure and bounded source diagnosis
+
+唯一 assets 调用 exit 2；三个 metadata 与三个 exact 工件 GET 均成功，metadata
+1,602,433 bytes、工件 98,334,430 bytes，无新 advisory。真实 worker 已通过 receipt、
+canary、decoder import 和 archive size/SHA；在 archive-scan-started 阶段首次读取失败：
+`zstandard.backend_c.ZstdError: zstd decompress error: Frame requires too much memory for decoding`。
+完整有界诊断保存在原始 RESULT；不是网络、校验或 import 失败。v5 错误仍无法追溯。
+原始 RESULT SHA-256=`a3cd4a30d49d42ff9554cbec0430e0286d08e1cd8885fa37efebcf24feafd8f7`；累计 transfer=199,302,053，
+metadata=3,958,829，advisory 仍1次/2bytes。scratch/quarantine 已缺失，assets receipt 撤销。
+v6 code/lock/tests/两结果从此保留原字节；没有第二次 v6 GET 或导入许可。
+
+为解决已定位的参数/窗口问题，提请与失败结果一并独立审查以下只读诊断范围：
+只访问已锁 decoder tag commit `7a77a7510b8ce068e4a103d29aea1b5ec829d8b6` 的两个官方源文件：
+
+- `https://raw.githubusercontent.com/indygreg/python-zstandard/7a77a7510b8ce068e4a103d29aea1b5ec829d8b6/c-ext/decompressor.c`
+- `https://raw.githubusercontent.com/indygreg/python-zstandard/7a77a7510b8ce068e4a103d29aea1b5ec829d8b6/docs/decompressor.rst`
+
+各最多1次 GET，不重试、无redirect/proxy/credential，每响应最多1MiB、15s，总计2MiB。
+只保存请求计数、响应摘要及必要语义摘录到 `DIAGNOSTIC_RESULT.md`，不执行远程代码；
+本次只读研究不产生工件、安装或新的解码尝试。需独立 review 通过后才执行研究。
+若 source 意义不明或失败，则记录缺口；若明确单位错误，后继修正必须保留 v6 证据、
+先更新白名单与新一轮预算并复审，再考虑任何真实获取，不靠自动放宽 RSS/window 限制。

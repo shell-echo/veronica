@@ -2,7 +2,7 @@
 
 ## Status and decision
 
-`blocked / assets-window-failure-review-pending`。Owner 在 v5 失败收口后明确要求
+`blocked / reviewed-assets-failure-diagnosis-complete`。Owner 在 v5 失败收口后明确要求
 继续处理并完成剩余工作；本独立切片承接该授权，不恢复 v5 已消费的许可。
 先解决错误信息丢失并用零网络合成 worker 定位边界，再审查精确技术候选，
 按实际诊断决定修复；不能把推测写成 v5 根因。当前未发行执行 receipt，技术候选完成并经独立派发审查后才允许以下有界获取与导入。
@@ -178,3 +178,11 @@ v6 code/lock/tests/两结果从此保留原字节；没有第二次 v6 GET 或�
 本次只读研究不产生工件、安装或新的解码尝试。需独立 review 通过后才执行研究。
 若 source 意义不明或失败，则记录缺口；若明确单位错误，后继修正必须保留 v6 证据、
 先更新白名单与新一轮预算并复审，再考虑任何真实获取，不靠自动放宽 RSS/window 限制。
+
+失败结果初审的 reader 状态不一致已修正，复审=`0 blocker / 0 major / 0 minor`。
+结果接受为 terminal-failed 证据；上述两个 exact-tag URL 的一次只读诊断已获独立审查通过，
+只允许生成 DIAGNOSTIC_RESULT，v6 assets/runtime 继续 blocked。
+
+限定源码诊断已完成：2/2 GET、56,808 bytes，原始 DIAGNOSTIC_RESULT 已保留。
+C extension 把参数原值直接传到底层；单位修正由独立 [Zstandard window correction](TF00_T2_T3_ZSTANDARD_WINDOW_CORRECTION.md) 承接，
+v6 不再次获取/import/decode，旧结果与技术文件不变。

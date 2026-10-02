@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-`in_progress / assets-dispatch-reviewed`。Owner 已授权持续解决剩余工作。
+`blocked / tar-duplicate-result-review-pending`。Owner 已授权持续解决剩余工作。
 本切片仍属第1工具链资格关口；不新增架构阶段。v7原始失败与本资源边界独立审查均=`0/0/0`，已允许创建v8离线技术候选。
 实际请求仍未授权。计划和技术通过不等于runtime或工具链资格通过。
 
@@ -113,4 +113,15 @@ wheel按结果内identity保留在新quarantine，scratch缺失；wheel receipt�
 
 V8WheelEvidenceReview=passed; WheelSHA256=d19cbd9cf0a93ab28d319591ca368b349f18fc05b3f9a89c6e264aa67ba04de1
 
-V8AssetsExecutionReview=passed; CodeSHA256=b6586c0f2e55c153abe19b17256866fc2a47347a334a3d2776116bf3535ebc6a; LocksSHA256=f05575ee2f72dec76e13e4389e692a246e867c85ef0d59bb7888354adf7444ae; TestsSHA256=fe2d0fade16c49a9e3f43e4816a6250b4ab092c67e7fbecc94a0dee4c8955585; DecoderSHA256=845261c8fe909a4c0cf15ba567ef4c5416113fb0775ae8eda5ccb571578c445d; IncidentSHA256=fd9bb4d115a05f8f8618c2b3f92b8e56496833256d93017f4d79c965a8b49480; WheelSHA256=d19cbd9cf0a93ab28d319591ca368b349f18fc05b3f9a89c6e264aa67ba04de1
+V8AssetsExecutionReview=consumed-and-revoked; CodeSHA256=b6586c0f2e55c153abe19b17256866fc2a47347a334a3d2776116bf3535ebc6a; LocksSHA256=f05575ee2f72dec76e13e4389e692a246e867c85ef0d59bb7888354adf7444ae; TestsSHA256=fe2d0fade16c49a9e3f43e4816a6250b4ab092c67e7fbecc94a0dee4c8955585; DecoderSHA256=845261c8fe909a4c0cf15ba567ef4c5416113fb0775ae8eda5ccb571578c445d; IncidentSHA256=fd9bb4d115a05f8f8618c2b3f92b8e56496833256d93017f4d79c965a8b49480; WheelSHA256=d19cbd9cf0a93ab28d319591ca368b349f18fc05b3f9a89c6e264aa67ba04de1
+
+## Actual archive scan stop
+
+唯一assets调用在exact Python GET/size/SHA与128MiB窗口等值通过后开始扫描，
+因`tar-duplicate`停止。原始RESULT SHA-256=
+`94ccbb20fd6d265abf69bcd24411a89b49565b2bb0a4b34cf4366bbc5adbe9fd`。
+3metadata/1artifact成功，共1,602,433/54,682,677 bytes；累计transfer309,948,527、
+metadata7,666,339，无新advisory、CLI/protobuf GET或runtime。scratch/quarantine缺失，
+assets receipt撤销。v8技术与原始两结果不变，不重试。
+具体重复路径/type/内容未被记录，不能判断是否相同或冲突；后继只提议
+[duplicate diagnosis](TF00_T2_T3_ARCHIVE_DUPLICATE_DIAGNOSIS.md)，不会自动允许重复。

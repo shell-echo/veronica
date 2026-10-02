@@ -5,12 +5,12 @@
 Veronica 仍处于 Blueprint architecture design。BP00、BP00R1、BP00R2、BP00R3、BP00R4、BP01、
 BP02、BP02R1、BP02R2、BP03、BP03R1、BP03R2、BP03R3、BP04 与 RC00 均为 `accepted`；TF00 v2 已以
 T1/T4=`pass`、T2/T3/T5/T6/T7=`unknown` 完成 reviewed `blocked-terminal` 收口。后续独立 T2/T3
-prebuilt 路线仍在第 1 个工具链资格关口：v5 失败日志缺失细节，v6 已补全诊断，
-v7 已用真实256KiB流式正负探针证实并修正窗口参数单位。随后唯一Python full检查
-观察到实际窗口128MiB，因超出原64MiB上限而停止；CLI/protobuf未获取，未解码完整归档。
-v7 scratch/quarantine已清理，执行receipt撤销；旧技术与原始失败证据保留。
-当前下一项是 [128MiB archive window envelope](plans/TF00_T2_T3_PREBUILT_ARCHIVE_WINDOW_ENVELOPE.md)：
-v7失败结果及资源计划已审查0/0/0，v8离线技术候选53项测试通过，technical+wheel派发已审0/0/0，实际wheel/流式probe成功；证据及assets派发已审0/0/0，唯一assets执行已获准。
+prebuilt 路线仍在第1工具链资格关口：窗口单位错误已由真实流式probe证实并修正，
+v8也已通过exact Python artifact与128MiB窗口检查，但扫描因`tar-duplicate`停止。
+具体重复路径/type/内容尚未知，不放行重复、不推断归档损坏；未取CLI/protobuf或运行T2/T3。
+scratch/quarantine已清理，执行receipt撤销，旧技术和原始失败证据保留。
+当前下一项是 [archive duplicate diagnosis](plans/TF00_T2_T3_ARCHIVE_DUPLICATE_DIAGNOSIS.md)：
+先审查v8失败与只读诊断范围，不产生合格归档或runtime结论；新technical/执行许可尚未创建。
 工具链仍 `not-qualified`，TF00 v2 结论未改变，原 2 个关口/2 个交付项均未完成。
 BP05 仍为 `planned`且未授权；Blueprint、Contract、Application 与项目整体尚未完成。
 BP04 r24 已完成 B1、corrected D0 与 D3 independent `0/0/0` reviews、D1 package-external trusted tuple、D2
@@ -361,7 +361,8 @@ correction successor `2a513be` 已通过独立 `0/0/0` review 并接受；R4 can
 | TF00-T2-T3-PREBUILT-ASSETS-RECOVERY-V5 | `blocked` | [T2/T3 v5 assets recovery](plans/TF00_T2_T3_PREBUILT_ASSETS_RECOVERY_V5.md) 计划/技术、wheel 派发/结果、assets 派发独立审查均=`0/0/0`。wheel 恢复成功；唯一 assets 调用在 metadata 3/3、工件 3/3（98,334,430 bytes）后因 decode worker 非零退出失败。原始 RESULT SHA=`cb1d6b988f367ea515e80a23aa26d8f235f5fba52f3fc992093665ea5ba9ef79`，底层异常被截断，根因/import 到达情况未知；当前 `reviewed-terminal-no-retry`。scratch/quarantine 已清理，两个执行 receipt 撤销，无重试；失败结果独立审查=`0/0/0`，仅接受为失败记录；路线已终态收口，无剩余可派发动作。工具链=`not-qualified`、T2/T3=`unknown`、BP05 blocked，原 2 关口/2 未完成交付项不变。 |
 | TF00-T2-T3-PREBUILT-DECODE-RECOVERY-V6 | `blocked` | v5 失败后的有界诊断与解码恢复 | [T2/T3 v6 decode recovery](plans/TF00_T2_T3_PREBUILT_DECODE_DIAGNOSTIC_RECOVERY_V6.md) | owner 已再次授权继续；技术与 wheel 派发审查 0/0/0；50 项测试通过；唯一 wheel 获取/native import/probe 成功，wheel 证据及 assets 派发 0/0/0；唯一 assets 在 import 成功后因解码窗口限制终止；完整错误已保留，清理闭合，执行 receipt 已撤销，失败结果及两URL诊断已审通过；源码只读检查完成，v7窗口修正已索引，尚无执行许可。v5 原件不动，工具链仍 not-qualified、T2/T3 unknown。 |
 | TF00-T2-T3-ZSTD-WINDOW-CORRECTION | `blocked` | 第1关口内64MiB窗口单位与流式回归修正 | [T2/T3 Zstandard window correction](plans/TF00_T2_T3_ZSTANDARD_WINDOW_CORRECTION.md) | v6窗口拒绝与源码诊断已保留；v7 bytes/stream修正53项测试通过，technical+wheel派发0/0/0；实际256KiB流式正负探针成功，wheel证据及assets派发0/0/0；实际Python frame为128MiB，超64MiB停止，未取CLI/protobuf；清理闭合、receipt撤销，失败结果0/0/0已收口。 |
-| TF00-T2-T3-ARCHIVE-WINDOW-ENVELOPE | `in_progress` | 第1关口内实测128MiB窗口资源边界 | [T2/T3 archive window envelope](plans/TF00_T2_T3_PREBUILT_ARCHIVE_WINDOW_ENVELOPE.md) | v7精确窗口拒绝及v8显式资源边界审查0/0/0；v8技术候选53项测试及offline通过，technical+wheel派发0/0/0，实际wheel/流式probe成功，证据及assets派发0/0/0；wheel receipt撤销，唯一assets receipt已发行。 |
+| TF00-T2-T3-ARCHIVE-WINDOW-ENVELOPE | `blocked` | 第1关口内实测128MiB窗口资源边界 | [T2/T3 archive window envelope](plans/TF00_T2_T3_PREBUILT_ARCHIVE_WINDOW_ENVELOPE.md) | v7精确窗口拒绝及v8显式资源边界审查0/0/0；v8技术候选53项测试及offline通过，technical+wheel派发0/0/0，实际wheel/流式probe成功，证据及assets派发0/0/0；实际128MiB窗口通过，扫描因tar-duplicate停止，未取CLI/protobuf；清理闭合、receipt撤销，结果待审。 |
+| TF00-T2-T3-ARCHIVE-DUPLICATE-DIAGNOSIS | `planned` | 第1关口内只读重复条目诊断 | [T2/T3 archive duplicate diagnosis](plans/TF00_T2_T3_ARCHIVE_DUPLICATE_DIAGNOSIS.md) | v8 tar-duplicate失败原件与诊断计划待审；不放行重复、不形成资格。 |
 | BP05 | `planned` | TF00 v2=`2 pass / 5 unknown / blocked-terminal`；受影响结论规则的计划修正已审查通过。五项结论、BP05 最终接受、CT00 与 canonical writer 仍阻塞。 |
 
 ## 换机续作入口

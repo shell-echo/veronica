@@ -10,13 +10,11 @@ transformation produced exactly the 1,662-entry Python install-only manifest. CL
 projections and 11/1/1 native inspections also passed. Raw static evidence passed independent review.
 Source/license assessment is independently accepted for bounded-runtime planning only (0/0/0).
 Current work is [bounded runtime implementation](plans/TF00_T2_T3_BOUNDED_RUNTIME_IMPLEMENTATION.md).
-The latest invocation reached exact server/SDK preflight and completed eleven of twelve runs,
-but all three Temporal T2 migration checks failed and the last T3 run stopped on a receipt-query
-transport timeout. Raw records remain immutable, cleanup passed and T2/T3 remain unknown.
-The command-scoped workflow patch correction and narrowly classified bounded query retry passed
-independent review 0/0/0. Run the cleared full-matrix receipt-patch invocation and review its result.
-Both delivery gates remain pending final reviewed evidence.
-BP05 仍为 `planned` 且未授权；Blueprint、Contract、Application 与项目整体尚未完成。
+The corrected complete matrix has finished: twelve runs, 174/174 checks passed, 24 actual worker
+kills and three successful v2 migrations. Cleanup passed; F1 reduction proposes standalone T2/T3
+pass/pass. The [result report](feasibility/tf00/t2_t3_bounded_runtime/REPORT.md) awaits exact independent
+review before the two delivery gates or dispositions can be accepted. No further invocation is cleared.
+T5/T6/T7 remain unknown; BP05 remains planned/blocked. Architecture, Contract and Application are incomplete.
 BP04 r24 已完成 B1、corrected D0 与 D3 independent `0/0/0` reviews、D1 package-external trusted tuple、D2
 revision-scoped AcceptanceRecord、current/no-Git strict accepted-consumption、完整负向矩阵与 D4 Repository
 closeout，是 current selected accepted Blueprint input。BP03R3 r22、BP03R2 r21、BP03R1 r19 与 BP03 r18

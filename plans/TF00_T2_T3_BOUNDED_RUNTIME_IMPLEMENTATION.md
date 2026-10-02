@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-`in_progress / receipt-patch-dispatch-cleared`. The owner requested autonomous completion of the remaining work.
+`in_progress / completed-experiment-result-review-pending`. The owner requested autonomous completion of the remaining work.
 This plan contains the remaining two delivery gates: execution qualification, then actual T2/T3
 experiments. It does not add architecture stages. The component/license assessment is accepted
 for planning only, with final independent review 0/0/0; execution has not been cleared.
@@ -398,3 +398,12 @@ is accepted as reviewed unknown, retaining all three migration failures. The rev
 65 tests/default verification and checked the raw records and narrow changes. Package digest
 509b86390e89c547ef7cd840a5149b672b123b3b16b88a09230b0913cda5af17 is cleared for the one receipt-patch
 full-matrix invocation. Its new result requires separate independent review; no later retry implied.
+
+## Completed full matrix awaiting result review
+
+The receipt-patch invocation completed all twelve runs and all 174 named/scheduled instances with
+no failures or execution errors. Actual physical faults, three v2 migrations, listener/resource
+observations and complete cleanup are retained in immutable records. F1 reduction proposes T2/T3
+pass/pass. The [result report](../feasibility/tf00/t2_t3_bounded_runtime/REPORT.md) summarizes exact
+coverage, evidence and limits; it remains pending independent result review. No additional target
+invocation is authorized. Raw pending-review labels remain unchanged after any report acceptance.

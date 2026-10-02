@@ -38,7 +38,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 LOCKS = HERE / "LOCKS.json"
-LOCKS_SHA256 = "94c9a4ec8f658079db2e7c6eb481246cf09ac44bfd32c2d0224e9a1c7a6bc2bc"
+LOCKS_SHA256 = "79d24b844b1e3f389df1404cd8871d22d81f80871be0c78a1c559c501eb6e9bb"
 PYTHON = Path("/Applications/Xcode.app/Contents/Developer/Library/Frameworks/Python3.framework/Versions/3.9/bin/python3")
 SANDBOX = Path("/usr/bin/sandbox-exec")
 SCRATCH_ROOT = ROOT / "feasibility/tf00"
@@ -382,6 +382,48 @@ def compare_projection(actual, expected, cap):
             require(len(mismatches) <= cap["mismatch_count"] and len(json.dumps(mismatches).encode()) <= cap["mismatch_bytes"], "projection-mismatch-cap")
     require(not mismatches, "projection-mismatch:" + str(len(mismatches)))
     return {"members": len(actual), "sha256": hashlib.sha256(json.dumps(actual, sort_keys=True, separators=(",", ":")).encode()).hexdigest()}
+
+
+def install_only_projection(manifest, identity, lock):
+    """Apply the locked publisher conversion to already prefix-renamed entries."""
+    rules = lock["install_only_projection"]
+    require(isinstance(identity, dict) and isinstance(identity.get("python_paths"), dict) and
+            identity["python_paths"].get("stdlib") == rules["stdlib"], "projection-stdlib")
+    packages = identity.get("python_stdlib_test_packages")
+    require(isinstance(packages, list) and len(packages) <= 128 and
+            all(isinstance(p, str) and re.fullmatch(r"[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*", p) for p in packages),
+            "projection-test-packages")
+    require(len(set(packages)) == len(packages), "projection-test-packages-duplicate")
+    stdlib = "python/" + rules["stdlib"][len("install/"):]
+    prefixes = [stdlib + "/" + p.replace(".", "/") + "/" for p in packages]
+    build = identity.get("build_info")
+    require(isinstance(build, dict) and isinstance(build.get("extensions"), dict), "projection-extensions")
+    drop_paths = set()
+    for extension in rules["drop_extensions"]:
+        variants = build["extensions"].get(extension, [])
+        require(isinstance(variants, list) and len(variants) <= 128, "projection-extension-shape")
+        for variant in variants:
+            require(isinstance(variant, dict), "projection-extension-shape")
+            path = variant.get("shared_lib")
+            if path is None:
+                continue
+            require(isinstance(path, str) and path.startswith("install/") and
+                    archive_name(path, lock["caps"]["path_bytes"]) == path, "projection-shared-lib-path")
+            path = "python/" + path[len("install/"):]
+            require(path not in drop_paths, "projection-shared-lib-duplicate")
+            drop_paths.add(path)
+    kept, excluded = [], []
+    for item in manifest:
+        path = item["path"]
+        reason = ("libpython-static" if "/libpython" in path and path.endswith(".a") else
+                  "stdlib-test-package" if any(path.startswith(p) for p in prefixes) else
+                  "test-extension" if path in drop_paths else None)
+        if reason:
+            excluded.append({"path": path, "rule": reason})
+        else:
+            kept.append(item)
+    return kept, {"source_sha256": rules["source_sha256"], "before": len(manifest), "retained": len(kept),
+                  "excluded_count": len(excluded), "exclusions": excluded}
 
 
 class CountedReader:
@@ -1722,18 +1764,21 @@ def inspect_assets(lock, quarantine, ledger, deadline):
         python = json.loads(worker_path.read_text(encoding="utf-8"))
         validate_worker_files(python, scratch)
         installed = recovery_scan(lock, "cpython-3.12.14+20260901-aarch64-apple-darwin-install_only.tar.gz")
+        projected, transformation = install_only_projection(python["manifest"], python["python_json"], lock)
         expected = {x["path"]: x for x in installed["manifest"]}
-        observed = {x["path"]: x for x in python["manifest"]}
+        observed = {x["path"]: x for x in projected}
         different = sorted(p for p in expected.keys() | observed.keys() if expected.get(p) != observed.get(p))
         ledger.record["python_scan"] = {"members": python["members"], "expanded": python["expanded"],
                                         "pax": python["pax"], "frame_window_bytes": python["frame_window_bytes"],
+                                        "publisher_transformation": transformation,
                                         "expected_install_members": len(expected), "observed_install_members": len(observed),
                                         "projection_mismatch_count": len(different),
                                         "projection_mismatch_sample": [{"path": p, "expected": expected.get(p),
                                                                          "observed": observed.get(p)} for p in different[:20]]}
         ledger.persist()
-        projection = compare_projection(python["manifest"], installed["manifest"], lock["caps"])
-        python_native = inspect_native(python["extracted"], lock["caps"], budget, deadline=deadline, scratch=scratch, expected_archs=("arm64",))
+        projection = compare_projection(projected, installed["manifest"], lock["caps"])
+        python_native = inspect_native([x for x in python["extracted"] if x["path"] in observed], lock["caps"], budget,
+                                       deadline=deadline, scratch=scratch, expected_archs=("arm64",))
         # Defer other assets until the full Python archive has passed the
         # real decoder, bounded parser, projection and native inspection.
         for item in lock['artifacts'][3:]:
@@ -1780,7 +1825,7 @@ def execute_stage(lock, stage):
     directory = quarantine.parent if quarantine else None
     identity = object_identity(directory) if directory else None
     record = {"stage": stage, "state": "started-one-shot", "qualification": "not-qualified", "bindings": bindings,
-              "historical": lock["historical"], "prior_v5": lock["prior_v5"], "prior_v6": lock["prior_v6"], "prior_v7": lock["prior_v7"], "prior_v8": lock["prior_v8"], "prior_audit_v1": lock["prior_audit_v1"], "source_diagnostic": lock["source_diagnostic"], "sampled_rss_hard_limit": False, "transfers": [],
+              "historical": lock["historical"], "prior_v5": lock["prior_v5"], "prior_v6": lock["prior_v6"], "prior_v7": lock["prior_v7"], "prior_v8": lock["prior_v8"], "prior_audit_v1": lock["prior_audit_v1"], "source_diagnostic": lock["source_diagnostic"], "projection_source_diagnostic": lock["projection_source_diagnostic"], "sampled_rss_hard_limit": False, "transfers": [],
               "wheel_recovery_network": wheel_record_input["network"] if wheel_record_input else None}
     ledger = RequestLedger(lock, stage, result_path, record, budget)
     error = cleanup_error = None

@@ -154,6 +154,12 @@ def stdlib_manifest(raw):
     return entries
 
 
+def projection_identity():
+    return {'python_paths':{'stdlib':'install/lib/python3.12'},
+            'python_stdlib_test_packages':['test', 'idlelib.idle_test'],
+            'build_info':{'extensions':{'_testcapi':[{'shared_lib':'install/lib/python3.12/lib-dynload/_testcapi.so'}]}}}
+
+
 class InspectionTests(unittest.TestCase):
     def setUp(self):
         global module, SOURCE, LOCK, CAPS
@@ -1124,6 +1130,40 @@ class ZstdDecompressor:
         with self.assertRaisesRegex(module.Halt, 'pax-orphan'):
             module.scan_tar(io.BytesIO(raw[:end]+b'\0'*1024), CAPS)
 
+    def test_publisher_projection_drops_only_exact_rules_and_keeps_equality(self):
+        dropped = ['python/lib/libpython3.12.a', 'python/lib/python3.12/test/example.py',
+                   'python/lib/python3.12/idlelib/idle_test/example.py',
+                   'python/lib/python3.12/lib-dynload/_testcapi.so']
+        retained = ['python/lib/python3.12/testlike/example.py', 'python/lib/python3.12/test.py',
+                    'python/lib/python3.12/idlelib/idle_testlike/example.py',
+                    'python/lib/libpython3.12.dylib', 'python/lib/otherlibpython.a',
+                    'python/lib/python3.12/lib-dynload/_testcapi.so.extra', 'python/bin/python3']
+        entry = lambda p: {'path':p, 'kind':'regular', 'bytes':1, 'sha256':sha(b'a')}
+        expected = [entry(p) for p in retained]
+        got, facts = module.install_only_projection([entry(p) for p in dropped+retained], projection_identity(), LOCK)
+        self.assertEqual(got, expected)
+        self.assertEqual([x['rule'] for x in facts['exclusions']],
+                         ['libpython-static','stdlib-test-package','stdlib-test-package','test-extension'])
+        module.compare_projection(got, expected, CAPS)
+        for bad in (got[:-1], got+[entry('python/extra')], [{**got[0], 'sha256':sha(b'b')}]+got[1:]):
+            with self.assertRaisesRegex(module.Halt, 'projection-mismatch'):
+                module.compare_projection(bad, expected, CAPS)
+
+    def test_publisher_projection_rejects_missing_malformed_or_duplicate_metadata(self):
+        variants = []
+        for key in ('python_paths','python_stdlib_test_packages','build_info'):
+            identity = projection_identity(); del identity[key]; variants.append(identity)
+        for packages in (None, 'test', ['../test'], ['a/b'], ['test','test'], [''], [12]):
+            identity = projection_identity(); identity['python_stdlib_test_packages']=packages; variants.append(identity)
+        for path in ('../escape','install/../escape','/install/x','install//x',12):
+            identity = projection_identity(); identity['build_info']['extensions']['_testcapi'][0]['shared_lib']=path; variants.append(identity)
+        identity=projection_identity();identity['build_info']['extensions']['_testcapi']*=2;variants.append(identity)
+        identity=projection_identity();identity['build_info']['extensions']['_testcapi']={};variants.append(identity)
+        identity=projection_identity();identity['python_paths']['stdlib']='install/../x';variants.append(identity)
+        for identity in variants:
+            with self.subTest(identity=identity), self.assertRaises(module.Halt):
+                module.install_only_projection([], identity, LOCK)
+
     def test_archive_frame_window_is_rejected_before_stream_decode(self):
         path = self.root/'synthetic.zst'
         path.write_bytes(b'x'*18)
@@ -1165,7 +1205,8 @@ class ZstdDecompressor:
         def worker(scratch, *args, **kwargs):
             scan = {'manifest':[{'path':'python/'+str(i), 'kind':'regular', 'bytes':1, 'sha256':sha(b'x')}
                                 for i in range(150)], 'extracted':[], 'members':150, 'expanded':102400,
-                    'pax':{'path_overrides_applied':150}, 'frame_window_bytes':128<<20}
+                    'pax':{'path_overrides_applied':150}, 'frame_window_bytes':128<<20,
+                    'python_json':projection_identity()}
             raw = json.dumps(scan).encode()
             path = scratch/'worker-result.json'
             path.write_bytes(raw)

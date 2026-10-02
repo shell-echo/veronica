@@ -300,7 +300,8 @@
     "feasibility/tf00/t2_t3_prebuilt_duplicate_audit_v1/inspect_supplement.py": "39f6af85b452096f35e423a4506d4d3687abfb8bb46d3385e920b007ed5a361e",
     "feasibility/tf00/t2_t3_prebuilt_duplicate_audit_v1/tests/test_inspection.py": "9e98b3170a19c139be3b96ed68ffb2bb939f0bbe1df986b304693d84b81be857",
     "feasibility/tf00/t2_t3_prebuilt_duplicate_audit_v1/WHEEL_RECOVERY_RESULT.md": "9d4af10c32e49efa6f983f680529afe635749ab1a5266ddb12995ff47e15db35",
-    "feasibility/tf00/t2_t3_prebuilt_duplicate_audit_v1/RESULT.md": "0598fc71e6995d56cd45227265ecb8900e69d993f2c715cf072f96f7aa404219"
+    "feasibility/tf00/t2_t3_prebuilt_duplicate_audit_v1/RESULT.md": "0598fc71e6995d56cd45227265ecb8900e69d993f2c715cf072f96f7aa404219",
+    "feasibility/tf00/t2_t3_prebuilt_supplement_v9/SOURCE_SCREEN.md": "64261fcd40c767eafada068cbda7a13b39943d1f23944bee72aa83ab6250b5ec"
   },
   "diagnostics": {
     "stderr_tail_bytes": 16384,
@@ -359,5 +360,26 @@
     "metadata": 1817543,
     "advisory_requests": 0,
     "advisory_bytes": 0
+  },
+  "install_only_projection": {
+    "source_url": "https://raw.githubusercontent.com/astral-sh/python-build-standalone/20260901/src/release.rs",
+    "source_bytes": 30407,
+    "source_sha256": "f86793a63f077806d64697fdbd870abd31df2d918a39596c77127875bf8f5186",
+    "stdlib": "install/lib/python3.12",
+    "drop_extensions": [
+      "_ctypes_test",
+      "_testbuffer",
+      "_testcapi",
+      "_testexternalinspection",
+      "_testimportmultiple",
+      "_testinternalcapi",
+      "_testlimitedcapi",
+      "_testmultiphase",
+      "_testsinglephase"
+    ]
+  },
+  "projection_source_diagnostic": {
+    "requests": 1,
+    "bytes": 30407
   }
 }

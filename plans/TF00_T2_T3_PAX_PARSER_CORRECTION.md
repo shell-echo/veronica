@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-`in_progress / technical-and-wheel-dispatch-review-pending`。Owner已授权自主完成剩余工作；本切片修复已证实的
+`in_progress / corrected-technical-review-pending`。Owner已授权自主完成剩余工作；本切片修复已证实的
 PAX字段类型错误，并恢复第1工具链资格关口的静态补证，不增加宏观步骤。
 先索引本计划再写新technical；原始audit结果、本计划、修复技术与一次wheel派发合并独立审查，
 审查通过前不进行实际GET/import；actual wheel review通过后才执行一次assets。
@@ -34,7 +34,7 @@ PAX size仅接受与base header相等的冗余值，不新增真正size override
 
 唯一writer白名单：本计划、STATUS、plans/README；新目录
 `feasibility/tf00/t2_t3_prebuilt_supplement_v9/` 的LOCKS.json、inspect_supplement.py、
-tests/test_inspection.py，以及已审执行后的WHEEL_RECOVERY_RESULT.md、RESULT.md。
+tests/test_inspection.py、SOURCE_SCREEN.md，以及已审执行后的WHEEL_RECOVERY_RESULT.md、RESULT.md。
 临时目录仅`.t2t3-prebuilt-v9-*`；本机main与无关修改不动。旧audit计划仅本次终态已记录，不再写技术。
 
 ## Execution, validation and review
@@ -82,3 +82,34 @@ RSS仍为采样约束；工具链资格、真实T2/T3实验与BP05均未完成�
 与stdlib的path/type/size/SHA交叉比对通过。新增失败持久化计数与20条差异样本回归通过。
 默认offline、旧输入摘要、路径与格式检查通过；暂无结果/quarantine/receipt/实际请求。
 计划、旧audit原件与technical/唯一wheel派发待独立审查。
+
+## Publisher transformation correction before dispatch
+
+只读核对旧recovery显示无stdlib test，而full audit观察含test路径。发布方固定版本
+[release.rs](https://raw.githubusercontent.com/astral-sh/python-build-standalone/20260901/src/release.rs)
+的convert_to_install_only除路径改名前缀，还删除libpython静态库、PYTHON.json指定测试包及
+固定测试extension shared_lib；旧纯prefix比较前提不完整。暂停派发并先修正本计划输入。
+允许一次只读raw source GET（128KiB/15s，无redirect/proxy/import），只记录SHA、长度、
+来源/许可及自包含转换规则到SOURCE_SCREEN；不执行或安装源码。该请求独立于artifact预算，
+与先前source research分列；浏览器只读研究不声称已计量传输bytes。
+新candidate按固定发布方转换规则生成内存manifest，所有保留项仍逐path/type/size/SHA或link
+与旧install_only exact比较，不以“交集相同”放行；每个排除项须有明确规则和计数。
+测试覆盖不允许排除的缺失/增加/内容变更、测试包前缀边界、测试扩展metadata及路径逃逸；
+只允许在有效PYTHON.json identity和exact已锁full artifact下应用。排除元数据不形成领域权威。
+同一v9尚未运行、未接受、未发行receipt，更新后交新exact commit独立审查；旧v8/audit不修改。
+
+## Initial candidate review and measured source input
+
+Initial exact review=`0 blocker / 1 major / 0 minor`；PAX-V9-R1-M1为发布方projection规则缺失。
+PAX修复本身通过核对；无receipt或实际下载。source文本只读GET完成，30,407 bytes，
+SHA-256=`f86793a63f077806d64697fdbd870abd31df2d918a39596c77127875bf8f5186`；
+自包含规则见新namespace SOURCE_SCREEN.md并由LOCKS绑定。与旧56,808bytes源码研究分列。
+当前修正该未接受candidate，计划输入/验证以本节及publisher transformation节为准。
+
+## Corrected candidate validation
+
+发布方转换规则已锁到LOCKS与SOURCE_SCREEN：9个固定测试扩展、exact stdlib path、
+metadata测试包后代和libpython静态库规则；所有保留条目仍全量exact比较，排除项逐条带规则。
+missing/malformed/duplicate/path escape与near-miss拒绝已测试。修正后61项测试通过
+（58项外层sandbox及3项production sandbox supervisor）；offline、旧hash、格式/path/diff通过。
+旧59项结果不替代本次61项验证。无新工件、receipt、scratch或quarantine。待新exact独立复审。

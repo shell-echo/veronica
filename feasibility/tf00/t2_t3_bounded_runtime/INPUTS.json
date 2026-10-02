@@ -1,0 +1,16 @@
+{
+  "feasibility/tf00/t2_t3_prebuilt_recovery_v1/RESULT.md": "707db05871f3d96bb60f3efb2a367ada484ffe1199a876ce6d990db31a4f50c7",
+  "feasibility/tf00/t2_t3_prebuilt_supplement_v9/RESULT.md": "f88157b856e2bfab013f16fff9e945790480f3d2b7be88331a3b5c7650578945",
+  "feasibility/tf00/t2_t3_qualification_assessment_v1/ASSESSMENT.md": "8deb9430ba88e3a699330e55217692f42f1812480935fb726530831dd1bad27c",
+  "feasibility/tf00/t2_t3_durable_runtime_v1/CANDIDATE_MANIFEST.json": "cea45a71e3ed83cd4638d25dd772831f729eb53d5c85aeefe481d1b521587586",
+  "feasibility/tf00/t2_t3_durable_runtime_v1/MIGRATION_FIXTURE.json": "56f228ca07dc1e92b455cecaec0000b4803f190a24db4343b674e222c7e50dfc",
+  "feasibility/tf00/t2_t3_durable_runtime_v1/reference_boundary.py": "b347917748a09c73f3befb8d6b8621b2f242a902896e0e80cd170f3fc01c1ac6",
+  "feasibility/tf00/t2_t3_runtime_v2/LOCKS.json": "dbc54ed785fe44b94fadfa4741e4c885036d9e32cda24b16bf6fe611a32765dd",
+  "feasibility/tf00/t2_t3_runtime_v2/fixture_t2.json": "0cbd4e93dd0fda596f34c3a68bdaa0cf02f608c7453243b59b6e59048ff393b4",
+  "feasibility/tf00/t2_t3_runtime_v2/fixture_t3.json": "f08efdd9dfcacaea252ed016299b4bbe178546aacd462534f77dc8e00f2483f4",
+  "feasibility/tf00/runner.py": "94835c5ddc79220cf2b0075ae285224297e84e812ce5022efcf4519df25f9323",
+  "feasibility/tf00/CANDIDATES.md": "fb6a0dc3730a94be899fdcc69533a46ee166a66b45be9c652d58c9cf334358f4",
+  "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0024/verify_revision.py": "04873bd06ad680f146b2cae6d678a7fc51f6f281487960926f272954bbfcc64d",
+  "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0024/08_CONTROL_PLANE_RELIABILITY_AND_OPERABILITY.md": "385261cd70ade908578b2ba0d4a58cb8a3b4ca2b9f0d663d8a20a1b948879c25",
+  "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0024/ACCEPTANCE_RECORD": "ab132fb5b578214885ebcfa7f58caa8e2730bdaa47620f9bfeb4bb88d92276fd"
+}

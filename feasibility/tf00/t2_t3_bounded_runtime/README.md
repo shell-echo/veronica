@@ -1,0 +1,32 @@
+# Bounded T2/T3 experiment package
+
+Status: offline implementation candidate, not cleared for target execution.
+See the [current plan](../../../plans/TF00_T2_T3_BOUNDED_RUNTIME_IMPLEMENTATION.md).
+
+The default `run.py` invocation only verifies exact local inputs and accepted r24 consumption.
+It prints a candidate content digest and performs no target import, acquisition or listener start.
+After independent review, a controller can explicitly consume one invocation with `--execute` and
+`--reviewed-digest` equal to the reviewed package digest. A START record prevents automatic retry.
+The argument binds bytes; it is not an automated substitute for the owner's authorization or review.
+
+`artifacts.py` downloads seven fixed artifacts into private scratch, checks whole-file and every
+selected member digest, and performs manual materialization without installers or pip.
+`control.py` supplies task-local macOS policy, direct-child ownership, time/output/resource checks
+and termination. The source-reviewed six-listener topology includes unused local HTTP/metrics;
+UI, remote exporters, credentials and non-loopback traffic are excluded.
+
+`model.py` is a synthetic owner-side transaction oracle. `cases.py` contains all 23 hand-written
+fixture oracles. `target.py` and the two workflow versions connect those checks to actual Temporal
+signals, timers and activities. The controller kills real workers in explicit pre/post-commit
+windows, restarts them, and migrates an exported checkpoint into a distinct owner database for v2.
+The Python reference labels its crash windows as simulations and cannot supply mature-family pass.
+
+`reduce_result.py` validates exact run/fixture identities and uses the immutable F1 reducer.
+Its output remains a proposal until independent review checks actual observations. Unit-test
+records are synthetic and never published as real T2/T3 evidence. Failed setup/control/cleanup
+keeps the experiment unknown. The previous TF00 v2 result and runtime_v2 placeholder remain intact.
+
+No downloaded target has been executed in this package yet. Current validation is 39 tests,
+including all 23 reference oracles, real host-only sandbox denials and timeout/output-flood cleanup.
+There is no START.json or RESULT.json. The initial HOST_PROBE.json is host-only diagnostic evidence,
+not a Temporal or SDK result.

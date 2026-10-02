@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-`in_progress / topology-revision-review-pending`. The owner requested autonomous completion of the remaining work.
+`in_progress / technical-candidate-review-pending`. The owner requested autonomous completion of the remaining work.
 This plan contains the remaining two delivery gates: execution qualification, then actual T2/T3
 experiments. It does not add architecture stages. The component/license assessment is accepted
 for planning only, with final independent review 0/0/0; execution has not been cleared.
@@ -220,6 +220,18 @@ A hostile same-user process could interfere with unauthenticated loopback ports;
 invalidates the run. This is an isolated experiment on the owner's trusted workstation, not a
 multi-tenant or malicious-native-code security test. No production/sandbox-escape assurance follows.
 
-Independent review of this exact scope/risk change is pending. Offline fixtures can be developed,
+Independent exact review of this scope/risk change returned 0/0/0; the topology revision is accepted. Offline fixtures can be developed,
 but acquisition and target code remain stopped until the new boundary is accepted and the complete
 implementation separately passes its required exact candidate review.
+
+Offline synthetic owner-store implementation now has 16 passing adversarial tests. These are not
+Temporal fixture runs and do not close either execution gate. Full implementation remains in progress.
+
+## Technical candidate validation
+
+The package now implements exact-artifact materialization, host sandbox/process controls, the
+synthetic owner store, all 23 oracles, Temporal worker/client scheduling, actual crash/migration
+orchestration and F1 reduction. Thirty-nine offline/host-only tests pass; default input verification
+also passes r24 AcceptedConsumption. Format/path checks and git diff --check pass. No target was
+acquired/imported/executed, and START/RESULT remain absent. Exact independent technical review is
+pending. These tests are not the actual three-run Temporal comparison and do not close either gate.

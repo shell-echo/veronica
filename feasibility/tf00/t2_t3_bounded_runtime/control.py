@@ -23,16 +23,17 @@ def literal(value):
     return '"' + s + '"'
 
 
-def policy(executable, read_roots, state, *, network):
+def policy(executable, read_roots, state, *, network, inbound=False, native_files=None):
     if hashlib.sha256(DYLD.read_bytes()).hexdigest() != DYLD_SHA:
         raise ValueError('system policy drift')
     executable = Path(executable).resolve(strict=True)
     reads = ' '.join('(subpath ' + literal(Path(p).resolve()) + ')' for p in read_roots)
-    native = '(subpath "/System/Library") (subpath "/usr/lib") ' + reads
+    system = '(subpath "/System/Library") (subpath "/usr/lib") '
+    native = reads if native_files is None else ' '.join('(literal ' + literal(p) + ')' for p in native_files)
     lines = ['(version 1)', '(deny default)', '(import ' + literal(DYLD) + ')',
              '(allow syscall*)', '(allow sysctl-read)',
              '(allow process-exec (literal ' + literal(executable) + '))',
-             '(allow file-read* ' + native + ' (subpath ' + literal(state) + ')'
+             '(allow file-read* ' + system + reads + ' (subpath ' + literal(state) + ')'
              ' (literal "/dev/null") (literal "/dev/random") (literal "/dev/urandom"))',
              '(allow file-map-executable ' + native + ')',
              '(allow file-read-metadata (subpath "/Applications") (subpath "/System") (subpath "/usr"))',
@@ -41,8 +42,9 @@ def policy(executable, read_roots, state, *, network):
         # Xcode's launcher execs the framework's Python.app executable.
         lines.append('(allow process-exec (literal ' + literal(HOST_PYTHON.parent.parent/'Resources/Python.app/Contents/MacOS/Python') + '))')
     if network:
-        lines += ['(allow network-inbound (local tcp "localhost:*"))',
-                  '(allow network-outbound (remote tcp "localhost:*"))']
+        lines.append('(allow network-outbound (remote tcp "localhost:*"))')
+    if inbound:
+        lines.append('(allow network-inbound (local tcp "localhost:*"))')
     return '\n'.join(lines) + '\n'
 
 
@@ -65,6 +67,10 @@ class Processes:
         self.selector = selectors.DefaultSelector()
         self.children = []
         self.logs = {}
+        self.roles = {}
+        self.expected_server = None
+        self.last_network_sample = 0
+        self.observing = False
         self.stats = dict(samples=0, peak_rss=0, peak_children=0, max_sample_gap_seconds=0.0)
         self.last_sample = time.monotonic()
         self.last_scratch_sample = self.last_sample
@@ -74,10 +80,10 @@ class Processes:
         if ctypes.sizeof(Usage)!=96 or Usage.resident.offset!=64 or Usage.start.offset!=80:
             raise RuntimeError('host ABI drift')
 
-    def start(self, argv, *, policy_text=None, state=None, env=None):
+    def start(self, argv, *, policy_text=None, state=None, env=None, role="target"):
         if time.monotonic() >= self.deadline:
             raise TimeoutError('aggregate deadline')
-        if sum(p.poll() is None for p in self.children) >= 4:
+        if sum(p.poll() is None for p in self.children) >= (5 if role == "observer" else 4):
             raise RuntimeError('direct child envelope')
         if policy_text:
             p = self.root / ('policy-' + str(len(self.children)) + '.sb')
@@ -87,6 +93,7 @@ class Processes:
                                  stderr=subprocess.PIPE, cwd=str(state or self.root),
                                  env=env or self.environment(state or self.root), preexec_fn=child_limits)
         self.children.append(child)
+        self.roles[child.pid] = role
         self.logs[child.pid] = [bytearray(),bytearray()]
         for index,stream in enumerate((child.stdout, child.stderr)):
             os.set_blocking(stream.fileno(), False)
@@ -114,7 +121,7 @@ class Processes:
                 if sum(len(v) for logs in self.logs.values() for v in logs)>16<<20:
                     raise RuntimeError('aggregate output cap')
         live = [p for p in self.children if p.poll() is None]
-        rss = 0
+        rss = self.resident(os.getpid())
         for p in live:
             usage = Usage()
             rc = self.usage(p.pid, 0, ctypes.byref(usage))
@@ -134,9 +141,15 @@ class Processes:
         self.stats['peak_children'] = max(self.stats['peak_children'],len(live))
         if live:
             self.stats['max_sample_gap_seconds'] = max(self.stats['max_sample_gap_seconds'],now-self.last_sample)
+        gap = now-self.last_sample
         self.last_sample = now
         if rss > 4<<30:
             raise RuntimeError('RSS observed threshold')
+        if live and gap > 5:
+            raise RuntimeError('resource sample gap')
+        if self.expected_server and not self.observing and now-self.last_network_sample >= 1:
+            self.last_network_sample = now
+            self.check_listeners()
 
     def collect(self, child, seconds=45, callback=None):
         end = min(self.deadline,time.monotonic()+seconds)
@@ -180,10 +193,59 @@ class Processes:
         if errors or any(p.poll() is None for p in self.children):
             raise RuntimeError('cleanup unproven: '+str(errors))
 
+    def resident(self, pid):
+        usage = Usage()
+        if self.usage(pid, 0, ctypes.byref(usage)):
+            raise RuntimeError('controller resource sample unavailable')
+        return usage.resident
+
+    def ready(self, child, expected, seconds=20):
+        end = min(self.deadline, time.monotonic()+seconds)
+        while time.monotonic() < end:
+            self.tick()
+            if child.poll() is not None:
+                raise RuntimeError('worker exited before ready: '+bytes(self.logs[child.pid][1][-4096:]).decode('utf8','replace'))
+            output = bytes(self.logs[child.pid][0])
+            lines = output.splitlines()
+            if lines and output.endswith(b'\n'):
+                if len(lines) != 1 or json.loads(lines[0]) != expected:
+                    raise RuntimeError('unexpected worker ready observation')
+                return dict(expected, pid=child.pid)
+        raise TimeoutError('worker ready deadline')
+
     def listeners(self, child):
-        # Read-only host observation; never invokes a target CLI command.
-        r = subprocess.run(['/usr/sbin/lsof','-nP','-a','-p',str(child.pid),'-iTCP','-sTCP:LISTEN','-Fn'],
-                           capture_output=True,timeout=3,env={'PATH':'/usr/bin:/bin'})
-        if r.returncode not in (0,1) or len(r.stdout)>16384:
+        if child.poll() is not None:
+            return []
+        # This helper is an owned, sampled and reaped direct child too.
+        observer = self.start(['/usr/sbin/lsof','-nP','-a','-p',str(child.pid),
+                               '-iTCP','-sTCP:LISTEN','-Fn'], role='observer')
+        end = time.monotonic()+3
+        while observer.poll() is None or any(k.data[0] is observer for k in self.selector.get_map().values()):
+            if time.monotonic() > end:
+                raise TimeoutError('listener observer deadline')
+            was_observing = self.observing
+            self.observing = True
+            try:
+                self.tick()
+            finally:
+                self.observing = was_observing
+        out, err = self.logs[observer.pid]
+        if observer.returncode not in (0,1) or len(out)>16384 or err:
             raise RuntimeError('listener observation failed')
-        return sorted({line[1:] for line in r.stdout.decode().splitlines() if line.startswith('n')})
+        return sorted({line[1:] for line in out.decode().splitlines() if line.startswith('n')})
+
+    def check_listeners(self):
+        self.observing = True
+        try:
+            server, expected = self.expected_server
+            for child in list(self.children):
+                if child.poll() is not None or self.roles[child.pid]=='observer':
+                    continue
+                observed = self.listeners(child)
+                if observed != (expected if child is server else []):
+                    raise RuntimeError('owned-child listener drift')
+            if server.poll() is not None:
+                raise RuntimeError('server disappeared')
+            self.stats['listener_samples'] = self.stats.get('listener_samples',0)+1
+        finally:
+            self.observing = False

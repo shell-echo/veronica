@@ -13,6 +13,8 @@ T2_FIELDS = ('lifecycle_revision', 'lease_id', 'generation', 'fencing_token',
              'cancellation_revision', 'completion_revision', 'platform_watermark')
 T3_FIELDS = ('lifecycle_revision', 'cancellation_revision', 'delivery_revision',
              'partial_delivery_digest', 'final_receipt_digest', 'usage_revision', 'resume_cursor')
+CHECKPOINT_V1 = 'veronica-tf00-t2-checkpoint-v1'
+CHECKPOINT_V2 = 'veronica-tf00-t2-checkpoint-v2'
 MAX_CHUNKS = 8
 MAX_QUEUE = 2
 
@@ -30,7 +32,7 @@ def initial(hypothesis):
         return dict(lifecycle_revision=0, lease_id='synthetic-lease-a', generation=1,
                     fencing_token='synthetic-fence-1', cancellation_revision=0,
                     completion_revision=0, platform_watermark=0, phase='active',
-                    checkpoint_format='checkpoint-v1')
+                    checkpoint_format=CHECKPOINT_V1)
     if hypothesis == 'T3':
         return dict(lifecycle_revision=0, cancellation_revision=0, delivery_revision=0,
                     partial_delivery_digest=digest([]), final_receipt_digest=None,
@@ -162,15 +164,37 @@ class Store:
         state = initial(hypothesis) if exported is None else json.loads(canonical(exported))
         if set(state)!=set(initial(hypothesis)):
             raise ValueError('checkpoint field set')
-        if hypothesis == 'T2' and state.get('checkpoint_format') not in ('checkpoint-v1', 'checkpoint-v2'):
+        if hypothesis == 'T2' and state.get('checkpoint_format') not in (CHECKPOINT_V1, CHECKPOINT_V2):
             raise ValueError('unsupported checkpoint')
         with self.connection:
             self.connection.execute('INSERT INTO state VALUES (?,?,?)', (subject, hypothesis, canonical(state)))
 
+    def export_checkpoint(self, subject):
+        hypothesis, state = self.read(subject)
+        if hypothesis != 'T2' or state['phase'] != 'active':
+            raise ValueError('unsupported checkpoint lifecycle')
+        return {'schema':state['checkpoint_format'], 'authority':projection(hypothesis,state)}
+
     def restore(self, subject, hypothesis, exported):
         if not isinstance(exported,dict):
             raise ValueError('export unavailable')
-        self.create(subject,hypothesis,exported)
+        if hypothesis != 'T2' or set(exported) != {'schema','authority'}:
+            raise ValueError('checkpoint envelope')
+        if exported['schema'] not in (CHECKPOINT_V1,CHECKPOINT_V2):
+            raise ValueError('unsupported checkpoint')
+        fields = exported['authority']
+        if not isinstance(fields,dict) or set(fields) != set(T2_FIELDS):
+            raise ValueError('checkpoint authority field set')
+        # This fixed fixture exports exactly its first active checkpoint. A generic
+        # lifecycle importer would need separately accepted semantics; do not infer one.
+        wanted = projection('T2',initial('T2'))
+        wanted.update(lifecycle_revision=1,platform_watermark=1)
+        if fields != wanted or any(type(fields[k]) is not type(wanted[k]) for k in wanted):
+            raise ValueError('unsupported checkpoint lifecycle')
+        state = initial('T2')
+        state.update(fields)
+        state['checkpoint_format'] = exported['schema']
+        self.create(subject,hypothesis,state)
 
     def apply(self, subject, identity, event, crash=None, checkpoint_format=None):
         if not isinstance(identity, str) or not 1 <= len(identity) <= 64:
@@ -190,7 +214,7 @@ class Store:
             hypothesis, before = self.read(subject)
             after, outcome = evolve(hypothesis, before, event)
             if checkpoint_format is not None and hypothesis=='T2' and outcome=='applied':
-                if checkpoint_format not in ('checkpoint-v1','checkpoint-v2'):
+                if checkpoint_format not in (CHECKPOINT_V1,CHECKPOINT_V2):
                     raise ValueError('checkpoint format')
                 after['checkpoint_format']=checkpoint_format
             result = {'outcome': outcome, 'before': projection(hypothesis, before),

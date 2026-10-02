@@ -26,7 +26,21 @@ Its output remains a proposal until independent review checks actual observation
 records are synthetic and never published as real T2/T3 evidence. Failed setup/control/cleanup
 keeps the experiment unknown. The previous TF00 v2 result and runtime_v2 placeholder remain intact.
 
-No downloaded target has been executed in this package yet. Current validation is 39 tests,
+No downloaded target has been executed in this package yet. Current validation is 55 tests,
 including all 23 reference oracles, real host-only sandbox denials and timeout/output-flood cleanup.
-There is no START.json or RESULT.json. The initial HOST_PROBE.json is host-only diagnostic evidence,
+There is no START.json, OBSERVATION.json or RESULT.json. The initial HOST_PROBE.json is host-only diagnostic evidence,
 not a Temporal or SDK result.
+
+The corrected candidate separates server/owner/controller directories, uses a deterministic runtime
+projection without pip/vendor/Tcl content, and permits executable mapping only of projected native
+files plus the host dyld bootstrap closure. Six stable server listeners must precede SDK import;
+workers/clients cannot listen. Controller and observer helpers participate in sampled RSS.
+
+Fixed F1 schedules now drive three actual fault slots per run; all named fixtures additionally run
+in locked order. Portable T2 exports contain exact authority fields with locked schema metadata;
+internal phase/maps are not exported. Stable candidate vetoes can be reduced as excluded, while
+setup failures remain unknown and architectural failure requires independent confirmation.
+
+Raw observations are atomically saved before reduction. Terminal cleanup/publication keeps handled
+signals controlled, and publication failure retains raw/pending evidence for inspection. No retry
+is implicit. The corrected candidate awaits independent exact review after 0/8/1 initial findings.

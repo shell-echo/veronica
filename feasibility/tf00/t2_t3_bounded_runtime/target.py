@@ -14,6 +14,7 @@ import sys
 import time
 
 import model
+import polling
 import temporalio
 import google.protobuf
 from temporalio import activity
@@ -21,6 +22,7 @@ from temporalio.api.workflowservice.v1 import GetClusterInfoRequest
 from temporalio.client import Client
 from temporalio.runtime import Runtime, TelemetryConfig
 from temporalio.worker import Worker
+from temporalio.service import RPCError, RPCStatusCode
 
 STATE = Path(sys.argv[2])
 REQUEST = json.loads(Path(sys.argv[3]).read_text())
@@ -102,15 +104,11 @@ async def main():
         if action == 'disconnect':
             print(json.dumps({'disconnected_after_signal': True}), flush=True)
             return
-        end = time.monotonic() + 35
-        while True:
-            receipts = await handle.query('receipts')
-            if REQUEST['command']['identity'] in receipts:
-                result = receipts[REQUEST['command']['identity']]
-                break
-            if time.monotonic() >= end:
-                raise TimeoutError('receipt deadline')
-            await asyncio.sleep(.1)
+        async def query(timeout):
+            return await handle.query('receipts', rpc_timeout=timedelta(seconds=timeout))
+        result = await polling.receipt(query,REQUEST['command']['identity'],
+            lambda exc: isinstance(exc,RPCError) and exc.status in
+            (RPCStatusCode.UNAVAILABLE,RPCStatusCode.DEADLINE_EXCEEDED))
     elif action == 'stop':
         handle = client.get_workflow_handle(workflow_id)
         await handle.signal('stop')

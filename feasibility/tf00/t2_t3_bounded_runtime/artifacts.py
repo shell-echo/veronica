@@ -208,3 +208,41 @@ def download(item, scratch, log):
         raise ValueError('artifact digest/size')
     claim.update(state='verified', sha256=h.hexdigest())
     return dest
+
+
+def runtime_member(index, entry):
+    """Deterministic subset; retained originals/notices are never target-readable."""
+    if entry['kind'] != 'regular':
+        return False
+    path = entry['path']
+    if index != 0:
+        return True
+    if path in ('python/bin/python3.12', 'python/lib/libpython3.12.dylib'):
+        return True
+    prefix = 'python/lib/python3.12/'
+    if not path.startswith(prefix):
+        return False
+    relative = path[len(prefix):]
+    if relative.split('/')[0] in ('site-packages','ensurepip','idlelib','tkinter','turtledemo'):
+        return False
+    if relative.startswith(('config-','lib-dynload/_tkinter')):
+        return False
+    return True
+
+
+def project_runtime(source, dest, index, scan):
+    """Copy only reviewed selected members; no target is run during projection."""
+    import shutil
+    selected = [e for e in scan['manifest'] if runtime_member(index,e)]
+    dest.mkdir(mode=0o700)
+    for entry in selected:
+        target = dest / entry['path']
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source/entry['path'], target)
+        target.chmod(0o444)
+    verify_tree(dest, selected)
+    native = [dest/m['path'] for m in scan['macho'] if runtime_member(index,dict(m,kind='regular'))]
+    for m in scan['macho']:
+        if runtime_member(index,dict(m,kind='regular')) and sha(dest/m['path']) != m['sha256']:
+            raise ValueError('native projection drift')
+    return selected, native

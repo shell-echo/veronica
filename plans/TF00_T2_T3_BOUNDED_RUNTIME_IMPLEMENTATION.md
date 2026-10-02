@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-`in_progress / technical-candidate-review-pending`. The owner requested autonomous completion of the remaining work.
+`in_progress / corrected-technical-candidate-review-pending`. The owner requested autonomous completion of the remaining work.
 This plan contains the remaining two delivery gates: execution qualification, then actual T2/T3
 experiments. It does not add architecture stages. The component/license assessment is accepted
 for planning only, with final independent review 0/0/0; execution has not been cleared.
@@ -166,72 +166,96 @@ fixture obligations, vetoes, three-run comparison or Blueprint semantics.
 
 ## Remaining risk
 
-The experimental adapters still need implementation and review. Older host/Python security fixes,
+The experimental adapters are implemented and await corrected technical review. Older host/Python security fixes,
 source-to-binary trust, incomplete UI/native advisory coverage, local-process interference and
 observational memory/process sampling remain explicit preexecution considerations. A successful
 bounded experiment would not prove production security, scalability or architecture completion.
 T5/T6/T7 and BP05 remain outside this T2/T3 work and unresolved.
 
-## Current source-discovered topology conflict
+## Accepted topology and host boundary
 
-The exact CLI command passes HTTPPort through, automatically allocates metrics when zero, and
-starts the devserver. The devserver replaces zero HTTPPort with a free port and configures four
-gRPC services, with non-frontend ports selected dynamically. Server frontend enables HTTP whenever
-HTTPPort is nonzero. Thus neither `--headless` nor zero port flags meet the proposed no-HTTP/no-metrics
-boundary; the historical three-listener count omitted internal services. Target acquisition and
-execution are stopped while resolving this concrete input conflict.
+The fixed CLI/devserver configures four gRPC services plus HTTP and metrics. Headless disables UI
+only. The worker service also calls Serve on its gRPC listener. Require six stable loopback sockets
+before SDK import; the three explicitly allocated frontend/HTTP/metrics ports and three internal
+gRPC ports form that set. Worker/client policies prohibit inbound listeners and every live owned
+target process is observed. Any socket drift aborts.
 
 Primary sources read on 2026-10-03:
 - https://raw.githubusercontent.com/temporalio/cli/1de87a9f26991bf4f5c0a5ff96f2cea8d7a3cbde/internal/temporalcli/commands.server.go
 - https://raw.githubusercontent.com/temporalio/cli/v1.9.1/internal/devserver/server.go
 - https://raw.githubusercontent.com/temporalio/temporal/v1.32.0/service/frontend/fx.go
+- https://raw.githubusercontent.com/temporalio/temporal/v1.32.0/service/worker/service.go
 
-A host-only synthetic sandbox probe may test whether explicit network-bind without network-inbound
-can preserve process startup while rejecting incoming HTTP/metrics traffic. This is an alternative
-under investigation, not an accepted substitution for the reviewed requirements. It uses only the
-existing host interpreter, task-created canaries and loopback listeners, no target artifacts or
-external packets. Record its real outcome. Any replacement topology/control must be reviewed before
-lifting this stop. If unavailable, compare a separately qualified configurable server or a reviewed
-scope change; do not silently start the current devserver under incorrect assumptions.
-
-## Proposed topology resolution and host probe outcome
-
-The corrected host-only probe completed both cases on macOS 26.6.2: network-bind without inbound
-allowed bind but denied listen with EPERM; adding loopback inbound allowed listen. Both children
-exited 0 and scratch was removed. The first syntax attempt used an unsupported literal IP filter
-and both sandbox launches returned 65; it created no listener. The corrected filter is localhost.
-Therefore socket filtering cannot preserve HTTP/metrics startup while disabling their listeners.
-Do not claim the bind-only alternative works.
-
-Selected proposal: retain the exact inspected CLI and allow its mandatory loopback HTTP/metrics
-surfaces with synthetic content only, no clients/scraping/UI, no credentials or external traffic.
-This explicitly supersedes the assessment's prohibition on any HTTP gateway for this implementation,
-not its other exposure requirements. It does not make HTTP or telemetry a Veronica authority.
-All native and advisory restrictions still apply. No remote OTel exporter or endpoint credential is
-configured, so the recorded exporter/info-log advisory is not activated by the local metrics server.
-SDK telemetry remains fully disabled. The six-listener cap includes four configured gRPC services
-plus HTTP and metrics; actual sockets must all be owned and loopback, and any extra endpoint aborts.
-
-Alternative configurable standalone server adds a different binary, configuration and dependency
-qualification; source rebuilding changes inspected bytes and requires a build chain. Neither is
-justified solely to avoid unused local synthetic-data endpoints. The fixed candidate with explicit
-local exposure is the smaller change, contingent on independent security review and real controls.
-A hostile same-user process could interfere with unauthenticated loopback ports; any interference
-invalidates the run. This is an isolated experiment on the owner's trusted workstation, not a
-multi-tenant or malicious-native-code security test. No production/sandbox-escape assurance follows.
-
-Independent exact review of this scope/risk change returned 0/0/0; the topology revision is accepted. Offline fixtures can be developed,
-but acquisition and target code remain stopped until the new boundary is accepted and the complete
-implementation separately passes its required exact candidate review.
-
-Offline synthetic owner-store implementation now has 16 passing adversarial tests. These are not
-Temporal fixture runs and do not close either execution gate. Full implementation remains in progress.
+The host-only probe showed that bind-only policy denies listen (EPERM); it cannot let inseparable
+HTTP/metrics listeners start while preventing their existence. The accepted topology review was
+0/0/0: permit those unused loopback surfaces with synthetic content, no clients/scraping/UI,
+credentials or external traffic. This supersedes only the assessment's blanket no-HTTP rule.
+It does not introduce a Veronica HTTP or telemetry authority. SDK telemetry remains disabled.
+A hostile same-user process can interfere with unauthenticated loopback ports and invalidate a
+run; this is not a multi-tenant or malicious-native-code test. Separate standalone-server builds
+would change inspected artifacts/dependencies and are not justified solely to avoid unused local
+synthetic-data endpoints. Complete implementation review is still required before acquisition.
 
 ## Technical candidate validation
 
-The package now implements exact-artifact materialization, host sandbox/process controls, the
-synthetic owner store, all 23 oracles, Temporal worker/client scheduling, actual crash/migration
-orchestration and F1 reduction. Thirty-nine offline/host-only tests pass; default input verification
-also passes r24 AcceptedConsumption. Format/path checks and git diff --check pass. No target was
-acquired/imported/executed, and START/RESULT remain absent. Exact independent technical review is
-pending. These tests are not the actual three-run Temporal comparison and do not close either gate.
+The first independent implementation review reported 0 blocker / 8 major / 1 minor: shared
+writable stores, incomplete listener observation, hidden migration fields, unattested fault
+schedules/reduction, incomplete RSS aggregation, broad runtime closure, terminal publication and
+worker readiness/query races, plus two trailing blank lines. All have current in-place corrections;
+corrected exact independent review is pending. No original raw observations were rewritten.
+
+Fifty-five offline/host-only tests pass, including all 23 reference oracles, actual sandbox denials,
+cross-store read/write refusal, unlisted executable mapping, timeout/flood, real SIGTERM during
+execution/cleanup/reduction/publication, atomic record failures and bounded recovery polling.
+Default verification passes r24 AcceptedConsumption. No target was acquired/imported/executed;
+START/OBSERVATION/RESULT remain absent. Tests do not close the two real delivery gates.
+
+## Current implementation corrections
+
+Independent technical review identified enforceable boundary and evidence gaps. Target acquisition
+and execution remain stopped while the same unaccepted implementation is corrected. Separate the
+server persistence directory from the synthetic owner directory with reciprocal process-boundary
+read/write denials. Before SDK import, require six stable server listeners, then observe all owned
+children and forbid worker/client listening. The worker service's actual gRPC listener is confirmed
+by https://raw.githubusercontent.com/temporalio/temporal/v1.32.0/service/worker/service.go.
+
+The migration envelope contains only the exact seven locked T2 authority fields plus a versioned
+schema label. Its import is deliberately limited to this fixture's active checkpoint; unsupported
+lifecycle checkpoints are rejected rather than inferred from framework history. Internal phase,
+receipt maps and implementation metadata are not portable authority inputs. Use the locked full
+checkpoint schema names for the version transition.
+
+Bind every deterministic fault-schedule slot to an actual operation and trace, with explicit
+invariant/veto mapping; absent fault evidence must never reduce to pass. Include controller and
+observer processes in aggregate resource observations. Exclude pip/vendor/Tcl execution paths at
+the OS boundary and test native/search/environment injection and actual caller interruption.
+Transient receipt-query transport errors during deliberate worker death may be polled within one
+fixed deadline; semantic errors and exhausted deadlines remain unknown. These corrections preserve
+the existing two gates, artifact allowance, fixture counts, scope and immutable inputs.
+
+The corrected paired F1 schedule uses width 3 and fixed seed 20261068: each of its three runs
+orders precommit death, postcommit death and duplicate delivery. The seed was selected before
+execution because those three faults apply to both T2 and T3; no run outcome informed it. Separate
+fresh subjects execute each scheduled slot in that exact order. All 23 named fixtures still run
+on fresh subjects in their locked order, including late observations, export rejection and T2
+stale fencing. T3 does not acquire an invented lease/fencing field. This replaces the faulty
+width-six metadata-only ordering and does not remove any locked fixture.
+
+Runtime projection retains only the Python executable/libpython/stdlib subset (excluding site,
+pip, ensurepip, Tcl/Tk, idle and build support), the CLI and the five inspected wheel roots.
+Full received artifacts and notices remain in a controller-only tree during execution. Executable
+mapping permits exact projected Mach-O files plus the hash-locked host dyld bootstrap policy.
+Host system library/framework reads support transitive shared-cache dependencies and are not a
+claim of enumerating all transitive OS internals; user/project/writable native paths remain denied.
+The immutable host baseline, target audit hook and negative mapping test bound this exception.
+
+Receipt polling uses the locked SDK query rpc_timeout and only UNAVAILABLE/DEADLINE_EXCEEDED
+transport classifications inside one 35-second deadline; other errors are preserved. Reviewed API:
+https://raw.githubusercontent.com/temporalio/sdk-python/ab52fdde33ee8ed193402625bfdba25d240a762d/temporalio/client/_workflow.py
+and service.py in the same locked source tree.
+
+Terminal cleanup keeps handled signals controlled through raw observation and result publication.
+Records use exclusive staging, full write/fsync and atomic no-replace linking; raw OBSERVATION is
+saved before reduction. Reduction failure becomes an unknown RESULT. Publication failure leaves
+the raw record and any pending file for inspection; START prohibits another invocation. Disk/media
+failure or SIGKILL/host death can still prevent durable publication and requires manual inspection.

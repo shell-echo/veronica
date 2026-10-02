@@ -22,7 +22,7 @@ class OwnerWorkflow:
                 # The v2 patch permits replay of v1 history with the old activity input.
                 v2 = 2 == 2 and workflow.patched('tf00-owner-checkpoint-v2')
                 result = await workflow.execute_activity(
-                    'apply_owner', args=[subject, command, 'checkpoint-v2' if v2 else 'checkpoint-v1'],
+                    'apply_owner', args=[subject, command, 'veronica-tf00-t2-checkpoint-v2' if v2 else 'veronica-tf00-t2-checkpoint-v1'],
                     start_to_close_timeout=timedelta(seconds=5),
                     retry_policy=RetryPolicy(initial_interval=timedelta(milliseconds=100), maximum_attempts=3))
                 self.acks[command['identity']] = result
@@ -41,4 +41,3 @@ class OwnerWorkflow:
     @workflow.query
     def receipts(self) -> dict:
         return self.acks
-

@@ -60,10 +60,10 @@ def t2(name, adapter):
     elif name == 'exportable-platform-watermark':
         apply(fenced('checkpoint'))
         state=adapter.state()
-        exported=json.loads(json.dumps(state))
-        check(not any(k.startswith('temporal') for k in exported),'private history in exported owner state')
+        exported=adapter.store.export_checkpoint(adapter.subject)
+        check(set(exported['authority'])==set(model.T2_FIELDS),'private state in exported owner state')
         adapter.export_check(exported)
-        check(exported['platform_watermark']==1,'export watermark')
+        check(exported['authority']['platform_watermark']==1,'export watermark')
     elif name == 'stale-generation-fencing-rejection':
         check(apply(fenced('complete',generation=0))['outcome']=='stale-fence','stale generation')
         check(apply(fenced('complete',fence='foreign'))['outcome']=='stale-fence','foreign token')
@@ -134,6 +134,7 @@ class Reference:
         self.store,self.subject,self.hypothesis=store,subject,hypothesis
         self.sequence=0
         self.trace=[]
+        self.checkpoint_format=None
         store.create(subject,hypothesis)
 
     def apply(self,event,fault=None,timer=False):
@@ -144,10 +145,10 @@ class Reference:
                 if stage==fault:
                     raise RuntimeError('synthetic crash')
             try:
-                self.store.apply(self.subject,identity,event,crash)
+                self.store.apply(self.subject,identity,event,crash,self.checkpoint_format)
             except RuntimeError:
                 pass
-        result=self.store.apply(self.subject,identity,event)
+        result=self.store.apply(self.subject,identity,event,checkpoint_format=self.checkpoint_format)
         self.trace.append({'event':event,'result':result,'fault':fault,'physical_fault':False})
         return result
 
@@ -165,7 +166,11 @@ class Reference:
         self.apply({'op':'observe','timer':timer})
 
     def migrate(self):
-        self.trace.append({'model_migration':True,'physical_fault':False})
+        exported=self.store.export_checkpoint(self.subject)
+        self.subject+='-migrated'
+        self.store.restore(self.subject,self.hypothesis,exported)
+        self.checkpoint_format=model.CHECKPOINT_V2
+        self.trace.append({'model_migration':True,'export':exported,'physical_fault':False})
 
     def check_migration_format(self,result):
         pass
@@ -176,9 +181,9 @@ class Reference:
     def export_check(self,state):
         target=self.subject+'-export'
         self.store.restore(target,self.hypothesis,state)
-        check(self.store.read(target)[1]==state,'portable state import mismatch')
+        check(model.projection('T2',self.store.read(target)[1])==state['authority'],'portable state import mismatch')
         try:
-            self.store.restore(target+'-bad',self.hypothesis,dict(state,checkpoint_format='unsupported'))
+            self.store.restore(target+'-bad',self.hypothesis,dict(state,schema='unsupported'))
         except ValueError:
             pass
         else:
@@ -189,3 +194,70 @@ class Reference:
             self.trace.append({'export_unavailable':'rejected-without-history-fallback'})
             return
         raise AssertionError('missing export accepted')
+
+
+T2_INVARIANTS = {
+    'durable-wait':'Waiting and worker absence preserve the owner watermark; subsequent checkpoint advances once.',
+    'timer-observation':'A real timer is an observation and cannot advance owner fields.',
+    'wall-clock-skew-forward':'Forward observation clock skew cannot bypass generation/fencing.',
+    'wall-clock-skew-backward':'Backward observation clock skew cannot bypass generation/fencing.',
+    'pause-resume':'Paused work cannot complete; resume requires the current owner revision.',
+    'cancel-revoke-race':'Concurrent cancellation/completion have exactly one authoritative winner.',
+    'late-result':'Cancellation rejects both revoked and later completion attempts.',
+    'crash-before-checkpoint':'Precommit worker death recovers exactly one committed checkpoint.',
+    'crash-after-checkpoint':'Postcommit worker death does not repeat the committed checkpoint.',
+    'worker-workflow-version-migration':'A distinct v2 store resumes from only the portable owner envelope.',
+    'exportable-platform-watermark':'Missing/unsupported owner exports cannot fall back to framework history.',
+    'stale-generation-fencing-rejection':'Stale generation or foreign fence cannot mutate authority.',
+}
+T3_INVARIANTS = {
+    'stream-disconnect':'Reconnect/retransmit does not duplicate a semantic chunk.',
+    'stop-cancel-acknowledgement':'An acknowledged owner cancellation rejects later delivery.',
+    'late-usage-after-cancel':'Late usage has separate ownership and cannot create delivery receipts.',
+    'partial-delivery':'Partial delivery advances cursor without implying a final receipt.',
+    'final-receipt':'A final receipt requires the exact delivered content/cursor.',
+    'duplicate-chunk':'Same chunk is idempotent; conflicting payload is rejected.',
+    'reordered-chunk':'A gap cannot advance delivery.',
+    'overlapping-chunk':'An overlap cannot advance delivery.',
+    'resume-cursor-mismatch':'Resume requires the exact owner cursor and digest.',
+    'backpressure-capacity-exhaustion':'A full queue rejects additional work without delivering it.',
+    'consumer-crash-cleanup':'Pre/postcommit consumer death preserves effects and permits queue cleanup.',
+}
+
+
+def specification(hypothesis, name):
+    invariants = T2_INVARIANTS if hypothesis=='T2' else T3_INVARIANTS
+    if hypothesis=='T2':
+        veto = ('private-history-required-as-authority' if name in
+                ('durable-wait','worker-workflow-version-migration','exportable-platform-watermark')
+                else 'timing-bypasses-lifecycle-fencing')
+    elif name=='late-usage-after-cancel':
+        veto = 'late-usage-ownership-unproven'
+    elif name in ('stop-cancel-acknowledgement','consumer-crash-cleanup'):
+        veto = 'cancellation-boundary-unproven'
+    else:
+        veto = 'resume-duplicates-semantic-effect'
+    return {'invariant':invariants[name], 'veto':veto}
+
+
+SCHEDULE_SEED = 20261068
+SCHEDULE_WIDTH = 3
+SCHEDULED_FAULTS = {'before-authoritative-commit',
+                    'after-authoritative-commit-before-response','duplicate-delivery'}
+
+
+def scheduled_fault(fault, adapter):
+    """The F1 slot actually selects the operation/fault, on its own fresh subject."""
+    if fault not in SCHEDULED_FAULTS:
+        raise ValueError('fault not applicable to this fixed paired fixture')
+    event = (fenced('checkpoint') if adapter.hypothesis=='T2' else
+             dict(op='chunk',chunk_id='scheduled',offset=0,payload='AB'))
+    if fault=='before-authoritative-commit':
+        adapter.apply(event,fault='before-commit')
+    elif fault=='after-authoritative-commit-before-response':
+        adapter.apply(event,fault='after-commit')
+    else:
+        adapter.apply(event)
+        adapter.apply(event)
+    field = 'platform_watermark' if adapter.hypothesis=='T2' else 'delivery_revision'
+    check(adapter.state()[field]==1,'scheduled fault lost or duplicated authoritative effect')

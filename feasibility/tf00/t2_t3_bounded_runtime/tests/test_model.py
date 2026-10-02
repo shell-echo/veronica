@@ -92,11 +92,16 @@ class OwnerStoreTests(unittest.TestCase):
 
     def test_portable_export_has_no_framework_identifier(self):
         self.apply('t2', t2('checkpoint'))
-        state = self.store.read('t2')[1]
-        self.store.create('migration-target', 'T2', json.loads(json.dumps(state)))
-        self.assertEqual(self.store.read('migration-target')[1], state)
-        self.assertEqual(set(m.projection('T2', state)), set(m.T2_FIELDS))
-        self.assertFalse(any('temporal' in k for k in state))
+        envelope = self.store.export_checkpoint('t2')
+        self.assertEqual(set(envelope),{'schema','authority'})
+        self.assertEqual(set(envelope['authority']),set(m.T2_FIELDS))
+        self.store.restore('migration-target','T2',envelope)
+        self.assertEqual(m.projection('T2',self.store.read('migration-target')[1]),envelope['authority'])
+        for bad in (dict(envelope,phase='active'),dict(envelope,schema='bad'),
+                    dict(envelope,authority=dict(envelope['authority'],phase='active'))):
+            with self.assertRaises(ValueError):self.store.restore('bad','T2',bad)
+        self.apply('t2',t2('pause',1),'pause')
+        with self.assertRaisesRegex(ValueError,'lifecycle'):self.store.export_checkpoint('t2')
 
     def test_chunk_duplicate_and_conflict(self):
         event = dict(op='chunk', chunk_id='a', offset=0, payload='AB')

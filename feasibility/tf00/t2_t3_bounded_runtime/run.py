@@ -20,14 +20,16 @@ import artifacts
 import cases
 import control
 import model
+import terminal
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 BASE = HERE.parent
 R24 = ROOT / 'spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0024'
-CODE = ('bootstrap.py','target.py','model.py','workflows_v1.py','workflows_v2.py')
+CODE = ('bootstrap.py','target.py','model.py','import_boundary.py','polling.py','workflows_v1.py','workflows_v2.py')
 START = HERE/'START.json'
 RESULT = HERE/'RESULT.json'
+OBSERVATION = HERE/'OBSERVATION.json'
 
 
 def load_module(name,path):
@@ -79,12 +81,7 @@ def validate_inputs():
     return items
 
 
-def exclusive_json(path,value):
-    payload=(json.dumps(value,indent=2,sort_keys=True)+'\n').encode()
-    if len(payload)>4<<20:
-        raise RuntimeError('record cap')
-    with path.open('xb') as f:
-        f.write(payload);f.flush();os.fsync(f.fileno())
+exclusive_json = terminal.exclusive_json
 
 
 def free_port():
@@ -116,6 +113,8 @@ class Temporal(cases.Reference):
 
     def start_worker(self):
         self.worker=self.env['launch']('worker',{'queue':self.env['queue'],'version':self.version,'owner_db':self.owner_db})
+        ready=self.env['processes'].ready(self.worker,{'worker':'ready','version':self.version})
+        self.trace.append({'worker_ready':ready})
 
     def client(self,action,command=None,callback=None):
         request={'action':action,'workflow_id':self.workflow_id,'subject':self.subject,'queue':self.env['queue']}
@@ -143,7 +142,7 @@ class Temporal(cases.Reference):
                 self.start_worker()
         result=self.client('event',command,tick)
         if fault and not killed:
-            raise AssertionError('required physical crash not observed')
+            raise RuntimeError('required physical crash not observed')
         self.trace.append({'event':event,'result':result,'fault':fault,'physical_fault':killed})
         return result
 
@@ -185,7 +184,7 @@ class Temporal(cases.Reference):
             raise AssertionError('wait changed owner projection')
 
     def migrate(self):
-        exported=json.loads(json.dumps(self.state()))
+        exported=self.store.export_checkpoint(self.subject)
         self.export_check(exported)
         old=self.worker.pid
         self.env['processes'].stop(self.worker)
@@ -199,7 +198,7 @@ class Temporal(cases.Reference):
                                         'source_version':1,'target_version':2,'export':exported}})
 
     def check_migration_format(self,result):
-        if result.get('worker_checkpoint_format')!='checkpoint-v2' or self.state()['checkpoint_format']!='checkpoint-v2':
+        if result.get('worker_checkpoint_format')!=model.CHECKPOINT_V2 or self.state()['checkpoint_format']!=model.CHECKPOINT_V2:
             raise AssertionError('v2 workflow patch/worker path not exercised')
 
     def disconnect(self,event):
@@ -221,46 +220,67 @@ def sandbox_check(processes,root):
     scratch=root/'host-check';scratch.mkdir()
     forbidden=root/'unavailable-canary';forbidden.write_text('synthetic')
     script=scratch/'check.py'
-    script.write_text('''import errno,json,socket,subprocess,sys\nresult={}\ntry:\n open(sys.argv[1]).read()\nexcept PermissionError:\n result['file_read_denied']=True\nelse:\n raise RuntimeError('outside read allowed')\ntry:\n s=socket.socket();s.settimeout(1);s.connect(('203.0.113.1',9))\nexcept OSError as e:\n if e.errno!=errno.EPERM: raise\n result['public_connect_denied']=True\nfinally:\n s.close()\ntry:\n subprocess.run(['/usr/bin/true'],check=True)\nexcept PermissionError:\n result['child_exec_denied']=True\nelse:\n raise RuntimeError('child exec allowed')\nprint(json.dumps(result))\n''')
+    script.write_text("""import errno,json,mmap,socket,subprocess,sys
+result={}
+for key,mode in [('file_read_denied','r'),('file_write_denied','w')]:
+ try:
+  open(sys.argv[1],mode)
+ except PermissionError:
+  result[key]=True
+ else:
+  raise RuntimeError('outside file access allowed')
+try:
+ s=socket.socket();s.settimeout(1);s.connect(('203.0.113.1',9))
+except OSError as e:
+ if e.errno!=errno.EPERM: raise
+ result['public_connect_denied']=True
+finally:
+ s.close()
+try:
+ s=socket.socket();s.bind(('127.0.0.1',0));s.listen()
+except OSError as e:
+ if e.errno!=errno.EPERM: raise
+ result['listener_denied']=True
+finally:
+ s.close()
+try:
+ subprocess.run(['/usr/bin/true'],check=True)
+except PermissionError:
+ result['child_exec_denied']=True
+else:
+ raise RuntimeError('child exec allowed')
+with open('unlisted-native','w+b') as f:
+ f.write(bytes(4096));f.flush()
+ try:
+  mmap.mmap(f.fileno(),4096,flags=mmap.MAP_PRIVATE,prot=mmap.PROT_READ|mmap.PROT_EXEC)
+ except PermissionError:
+  result['unlisted_native_mapping_denied']=True
+ else:
+  raise RuntimeError('writable native mapping allowed')
+print(json.dumps(result))
+""")
     runtime=control.HOST_PYTHON.parent.parent.parent
-    text=control.policy(control.HOST_PYTHON,[runtime,scratch],scratch,network=True)
+    text=control.policy(control.HOST_PYTHON,[runtime],scratch,network=True)
     p=processes.start([control.HOST_PYTHON,'-I','-S','-B',script,forbidden],policy_text=text,state=scratch)
     return json.loads(processes.collect(p,10))
-
-
-FAULT_CASES = {
-    'before-authoritative-commit': ('crash-before-checkpoint','consumer-crash-cleanup'),
-    'after-authoritative-commit-before-response': ('crash-after-checkpoint','stop-cancel-acknowledgement'),
-    'duplicate-delivery': ('crash-after-checkpoint','duplicate-chunk'),
-    'late-observation': ('late-result','late-usage-after-cancel'),
-    'export-unavailable': ('exportable-platform-watermark','resume-cursor-mismatch'),
-    'stale-fencing-token': ('stale-generation-fencing-rejection','overlapping-chunk'),
-}
-
-
-def fixture_order(names,schedule):
-    priority={name:index for index,fault in enumerate(schedule) for name in FAULT_CASES[fault]}
-    return sorted(names,key=lambda n:(priority.get(n,len(schedule)),names.index(n)))
 
 
 def execute(reviewed):
     items=validate_inputs()
     if reviewed!=package_digest():
         raise ValueError('reviewed candidate digest mismatch')
-    if START.exists() or RESULT.exists():
+    if START.exists() or RESULT.exists() or OBSERVATION.exists():
         raise RuntimeError('invocation already consumed; no automatic retry')
     record={'candidate_digest':reviewed,'qualification':'not-qualified','T2':'unknown','T3':'unknown',
             'transfers':[],'runs':[],'cleanup':False,'errors':[]}
     root=None
     processes=None;store=None;listener_ports=[];server=None
-    previous={}
-    def interrupted(signum,frame):
-        raise RuntimeError('interrupted-'+str(signum))
+    signals=terminal.Signals()
+    signals.__enter__()
     try:
-        for sig in (signal.SIGTERM,signal.SIGINT,signal.SIGALRM):
-            previous[sig]=signal.signal(sig,interrupted)
         exclusive_json(START,{'candidate_digest':reviewed,'state':'consumed-before-acquisition'})
         root=Path(tempfile.mkdtemp(prefix='.t2t3-bounded-run-',dir=BASE)).resolve()
+        record['scratch_root']=str(root)
         signal.setitimer(signal.ITIMER_REAL,1200)
         processes=control.Processes(root,seconds=6600)
         record['host_controls']=sandbox_check(processes,root)
@@ -268,11 +288,17 @@ def execute(reviewed):
         downloads=root/'downloads';downloads.mkdir()
         scans={x['artifact']:x for x in artifacts.evidence()['scan']}
         roots=[]
+        native_roots=[]
+        projection_records=[]
         for index,item in enumerate(items):
             archive=artifacts.download(item,downloads,record['transfers'])
             dest=selected/str(index)
             artifacts.materialize(archive,dest,scans[item['name']]['manifest'])
-            roots.append(dest)
+            projected=root/('runtime-'+str(index))
+            entries,natives=artifacts.project_runtime(dest,projected,index,scans[item['name']])
+            roots.append(projected)
+            native_roots.append(natives)
+            projection_records.append({'artifact':item['name'],'members':len(entries),'manifest_digest':model.digest(entries)})
             archive.unlink()
         # Only reviewed immutable files are loaded; target cannot write selected/code roots.
         python=roots[0]/'python/bin/python3.12';python.chmod(0o555)
@@ -280,7 +306,9 @@ def execute(reviewed):
         code=root/'code';code.mkdir()
         for name in CODE:
             shutil.copyfile(HERE/name,code/name);(code/name).chmod(0o444)
-        state=root/'state';state.mkdir()
+        state=root/'owner';state.mkdir()
+        server_state=root/'server';server_state.mkdir()
+        record['runtime_projection']=projection_records
         config=code/'bootstrap.json'
         stdlib=roots[0]/'python/lib/python3.12'
         config.write_text(json.dumps({'import_roots':[str(code),str(stdlib),str(stdlib/'lib-dynload'),*[str(p) for p in roots[2:]]],'code':str(code)}))
@@ -289,9 +317,10 @@ def execute(reviewed):
         signal.setitimer(signal.ITIMER_REAL,5400)
         processes.deadline=time.monotonic()+5400
         processes.last_sample=time.monotonic()
-        server_policy=control.policy(cli,[roots[1]],state,network=True)
-        python_policy=control.policy(python,[roots[0],*roots[2:],code],state,network=True)
-        probe=processes.start([cli,'--version'],policy_text=server_policy,state=state)
+        server_policy=control.policy(cli,[roots[1]],server_state,network=True,inbound=True,native_files=native_roots[1])
+        python_policy=control.policy(python,[roots[0],*roots[2:],code],state,network=True,
+                                     native_files=[p for i,group in enumerate(native_roots) if i!=1 for p in group])
+        probe=processes.start([cli,'--version'],policy_text=server_policy,state=server_state)
         version=processes.collect(probe,10)
         if '1.9.1' not in version:
             raise RuntimeError('CLI version mismatch')
@@ -305,28 +334,40 @@ def execute(reviewed):
         server=processes.start([cli,'--disable-config-env','--disable-config-file','--log-level','error',
                                'server','start-dev','--ip','127.0.0.1','--port',grpc,
                                '--http-port',http,'--metrics-port',metrics,'--headless',
-                               '--namespace','veronica-tf00-t2t3-v1','--db-filename',state/'temporal.sqlite',
+                               '--namespace','veronica-tf00-t2t3-v1','--db-filename',server_state/'temporal.sqlite',
                                '--dynamic-config-value','frontend.enableServerVersionCheck=false'],
-                              policy_text=server_policy,state=state)
+                              policy_text=server_policy,state=server_state)
         end=time.monotonic()+40
+        stable=[]
+        prior_listeners=None
         while True:
             processes.tick()
             if server.poll() is not None:
                 raise RuntimeError('server exited before ready: '+bytes(processes.logs[server.pid][1][-4096:]).decode('utf-8','replace'))
             listeners=processes.listeners(server)
-            if all('127.0.0.1:'+str(p) in listeners for p in ports):break
+            if len(listeners)>6 or any(not x.startswith('127.0.0.1:') for x in listeners):
+                raise RuntimeError('unexpected listener topology')
+            if len(listeners)==6 and all('127.0.0.1:'+str(p) in listeners for p in ports):
+                stable.append({'at':time.monotonic(),'endpoints':listeners})
+                if prior_listeners!=listeners:stable=stable[-1:]
+                if len(stable)>=3 and stable[-1]['at']-stable[0]['at']>=1:break
+            else:stable=[]
+            prior_listeners=listeners
             if time.monotonic()>end:raise TimeoutError('server readiness')
         if len(listeners)>6 or any(not x.startswith('127.0.0.1:') for x in listeners):
             raise RuntimeError('unexpected listener topology')
         listener_ports=[int(x.rsplit(':',1)[1]) for x in listeners]
         record['listeners']=listeners
+        record['listener_readiness']=[stable[0],stable[len(stable)//2],stable[-1]]
+        processes.expected_server=(server,listeners)
+        processes.check_listeners()
         sequence=[0]
         def launch(mode,request):
             sequence[0]+=1
             path=state/('request-'+str(sequence[0])+'.json')
             path.write_text(json.dumps(dict(request,address=address)))
             return processes.start([python,'-I','-S','-B',code/'bootstrap.py',config,mode,state,path],
-                                   policy_text=python_policy,state=state)
+                                   policy_text=python_policy,state=state,role=mode)
         client=launch('client',{'action':'probe'})
         info=json.loads(processes.collect(client,30))
         if info['server_version']!='1.32.0' or info['sdk_version']!='1.33.0' or info['protobuf_version']!='7.36.2' or not info['default_runtime_rejected']:
@@ -336,48 +377,67 @@ def execute(reviewed):
         store=model.Store(state/'owner.sqlite')
         manifest=json.loads((ROOT/'feasibility/tf00/t2_t3_durable_runtime_v1/CANDIDATE_MANIFEST.json').read_text())
         reducer=load_module('tf00_reducer',BASE/'runner.py')
+        def adapter_for(family,subject,hypothesis):
+            if family=='python-state-machine-reference':
+                return cases.Reference(store,subject,hypothesis)
+            return Temporal(dict(store=store,state=state,processes=processes,launch=launch,
+                                 queue='veronica-tf00-'+hypothesis.lower()+'-v1'),subject,hypothesis)
+        def perform(destination,metadata,family,subject,hypothesis,operation):
+            case_record=dict(metadata,outcome='unknown',trace=[])
+            destination.append(case_record)
+            adapter=adapter_for(family,subject,hypothesis)
+            case_record['trace']=adapter.trace
+            try:
+                operation(adapter)
+                case_record.update(outcome='pass',projection=model.projection(hypothesis,adapter.state()))
+            except AssertionError as exc:
+                case_record.update(outcome='fail',failure_code=metadata['veto'],assertion=str(exc),
+                                   projection=model.projection(hypothesis,adapter.state()))
+            finally:
+                if isinstance(adapter,Temporal):adapter.close()
+            processes.check_listeners()
         for hypothesis in ('T2','T3'):
             for family in ('python-state-machine-reference','temporal-server'):
                 for run_index,run_id in enumerate(manifest['hypotheses'][hypothesis]['candidate_run_ids'][family]):
-                    run={'run_id':run_id,'hypothesis':hypothesis,'family':family,'index':run_index,'seed':20261003,
-                         'fault_schedule':list(reducer.make_fault_schedule(20261003,run_index,6)),'fixtures':[]}
+                    schedule=list(reducer.make_fault_schedule(cases.SCHEDULE_SEED,run_index,cases.SCHEDULE_WIDTH))
+                    if set(schedule)!=cases.SCHEDULED_FAULTS:
+                        raise ValueError('paired applicable fault schedule drift')
+                    run={'run_id':run_id,'hypothesis':hypothesis,'family':family,'index':run_index,
+                         'seed':cases.SCHEDULE_SEED,'fault_schedule':schedule,'scheduled_faults':[],'fixtures':[]}
                     record['runs'].append(run)
-                    for case_index,name in enumerate(fixture_order(manifest['hypotheses'][hypothesis]['fixtures'],run['fault_schedule'])):
-                        subject=run_id+'-'+str(case_index)
-                        adapter=cases.Reference(store,subject,hypothesis) if family=='python-state-machine-reference' else Temporal(
-                            dict(store=store,state=state,processes=processes,launch=launch,queue='veronica-tf00-'+hypothesis.lower()+'-v1'),subject,hypothesis)
-                        case_record={'name':name,'outcome':'unknown','trace':adapter.trace}
-                        run['fixtures'].append(case_record)
-                        try:
-                            (cases.t2 if hypothesis=='T2' else cases.t3)(name,adapter)
-                            case_record.update(outcome='pass',projection=model.projection(hypothesis,adapter.state()))
-                        finally:
-                            if isinstance(adapter,Temporal):adapter.close()
-                        now=processes.listeners(server)
-                        if now!=listeners:raise RuntimeError('listener drift')
+                    for slot,fault in enumerate(schedule):
+                        metadata={'fault':fault,'slot':slot,'invariant':'Exactly one authoritative effect across the selected fault.',
+                                  'veto':('timing-bypasses-lifecycle-fencing' if hypothesis=='T2' else 'resume-duplicates-semantic-effect')}
+                        perform(run['scheduled_faults'],metadata,family,run_id+'-fault-'+str(slot),hypothesis,
+                                lambda adapter:cases.scheduled_fault(fault,adapter))
+                    for case_index,name in enumerate(manifest['hypotheses'][hypothesis]['fixtures']):
+                        metadata=dict(cases.specification(hypothesis,name),name=name)
+                        perform(run['fixtures'],metadata,family,run_id+'-'+str(case_index),hypothesis,
+                                lambda adapter:(cases.t2 if hypothesis=='T2' else cases.t3)(name,adapter))
         record['experiment_execution']='completed-pending-independent-review'
     except BaseException as exc:
         record['errors'].append(type(exc).__name__+': '+str(exc))
     finally:
-        signal.setitimer(signal.ITIMER_REAL,0)
-        for sig in previous:signal.signal(sig,signal.SIG_IGN)
-        try:
-            if store:store.close()
-            if processes:
-                record['resource_observation']=processes.stats
-                processes.close()
-                if server and processes.listeners(server):raise RuntimeError('residual server listener')
-            if not all(bindable(p) for p in listener_ports):raise RuntimeError('listener cleanup unavailable')
-            if root:shutil.rmtree(root)
-            record['cleanup']=root is None or not root.exists()
-        except Exception as exc:
-            record['errors'].append('cleanup: '+str(exc))
-            record['residual_root']=str(root)
-        for sig,old in previous.items():signal.signal(sig,old)
-    from reduce_result import reduce_result
-    record['reduction']=reduce_result(record)
-    exclusive_json(RESULT,record)
-    return 0 if not record['errors'] and record['cleanup'] else 2
+        signals.finalizing()
+    def cleanup():
+        if store:store.close()
+        if processes:
+            processes.expected_server=None
+            record['resource_observation']=processes.stats
+            processes.close()
+            record['reaped_children']=len(processes.children)
+        if not all(bindable(p) for p in listener_ports):
+            raise RuntimeError('listener cleanup unavailable')
+        if root:shutil.rmtree(root)
+        record['cleanup']=root is None or not root.exists()
+        if not record['cleanup']:record['residual_root']=str(root)
+    def reduce(record):
+        from reduce_result import reduce_result
+        return reduce_result(record)
+    try:
+        return terminal.finalize(record,cleanup,reduce,OBSERVATION,RESULT)
+    finally:
+        signals.__exit__(None,None,None)
 
 
 def main():

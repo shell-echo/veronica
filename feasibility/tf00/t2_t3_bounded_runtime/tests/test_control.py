@@ -4,6 +4,8 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
+import time
 
 HERE=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(HERE))
@@ -25,7 +27,7 @@ class ProcessControls(unittest.TestCase):
 
     def test_actual_sandbox_denials(self):
         result=run.sandbox_check(self.ps,self.root)
-        self.assertEqual(result,{'file_read_denied':True,'public_connect_denied':True,'child_exec_denied':True})
+        self.assertEqual(result,{key:True for key in ('file_read_denied','file_write_denied','public_connect_denied','child_exec_denied','listener_denied','unlisted_native_mapping_denied')})
 
     def test_timeout_retains_and_reaps_owned_child(self):
         p=self.ps.start([sys.executable,'-I','-S','-B','-c','import time;time.sleep(10)'])
@@ -55,6 +57,39 @@ class ProcessControls(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'reviewed candidate'):
             run.execute('0'*64)
         self.assertFalse(run.START.exists())
+
+    def test_resource_total_includes_controller_and_helper(self):
+        child=self.ps.start([sys.executable,'-I','-S','-B','-c','import time;time.sleep(.4)'],role='observer')
+        with patch.object(self.ps,'resident',return_value=3<<30):
+            self.ps.tick()
+        self.assertGreaterEqual(self.ps.stats['peak_rss'],3<<30)
+        self.assertEqual(self.ps.roles[child.pid],'observer')
+
+    def test_delayed_worker_readiness_is_observed(self):
+        child=self.ps.start([sys.executable,'-I','-S','-B','-c',
+            'import time,json;time.sleep(.2);print(json.dumps(dict(worker="ready",version=1)),flush=True);time.sleep(2)'])
+        value=self.ps.ready(child,{'worker':'ready','version':1},2)
+        self.assertEqual(value['pid'],child.pid)
+
+    def test_wrong_worker_ready_is_rejected(self):
+        child=self.ps.start([sys.executable,'-I','-S','-B','-c',
+            'import time;print("{}",flush=True);time.sleep(2)'])
+        with self.assertRaisesRegex(RuntimeError,'unexpected worker'):
+            self.ps.ready(child,{'worker':'ready','version':1},2)
+
+    def test_cross_owner_server_roots_are_denied(self):
+        runtime=control.HOST_PYTHON.parent.parent.parent
+        for mine,theirs in (('server','owner'),('owner','server')):
+            owned=self.root/mine;owned.mkdir(exist_ok=True)
+            foreign=self.root/theirs;foreign.mkdir(exist_ok=True)
+            canary=foreign/'db';canary.write_text('synthetic')
+            script=owned/'check.py'
+            script.write_text('import sys\nfor mode in ("r","w"):\n try: open(sys.argv[1],mode)\n except PermissionError: pass\n else: raise RuntimeError("cross-store access")\nprint("denied")\n')
+            pol=control.policy(control.HOST_PYTHON,[runtime],owned,network=False)
+            child=self.ps.start([control.HOST_PYTHON,'-I','-S','-B',script,canary],policy_text=pol,state=owned)
+            self.assertEqual(self.ps.collect(child).strip(),'denied')
+            self.assertEqual(canary.read_text(),'synthetic')
+
 
 
 class ReferenceMatrix(unittest.TestCase):

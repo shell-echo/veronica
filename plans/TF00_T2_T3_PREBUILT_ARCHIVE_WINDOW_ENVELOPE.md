@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-`in_progress / wheel-evidence-and-assets-dispatch-review-pending`。Owner 已授权持续解决剩余工作。
+`in_progress / assets-dispatch-reviewed`。Owner 已授权持续解决剩余工作。
 本切片仍属第1工具链资格关口；不新增架构阶段。v7原始失败与本资源边界独立审查均=`0/0/0`，已允许创建v8离线技术候选。
 实际请求仍未授权。计划和技术通过不等于runtime或工具链资格通过。
 
@@ -105,3 +105,12 @@ wheel按结果内identity保留在新quarantine，scratch缺失；wheel receipt�
 请求独立review actual wheel/probe与一次已计划assets：三metadata/三工件各一次，
 先Python窗口等值/流解码/投影/native通过，才取CLI/protobuf；最多15个OSV POST。
 其他限制不变，无下载程序/runtime执行；实际RESULT仍须审查。
+
+## Reviewed assets dispatch
+
+实际wheel/probe及本计划唯一assets派发独立审查=`0 blocker / 0 major / 0 minor`。
+按已审Python优先顺序执行，禁止runtime，任何失败停止，最终RESULT需审查。
+
+V8WheelEvidenceReview=passed; WheelSHA256=d19cbd9cf0a93ab28d319591ca368b349f18fc05b3f9a89c6e264aa67ba04de1
+
+V8AssetsExecutionReview=passed; CodeSHA256=b6586c0f2e55c153abe19b17256866fc2a47347a334a3d2776116bf3535ebc6a; LocksSHA256=f05575ee2f72dec76e13e4389e692a246e867c85ef0d59bb7888354adf7444ae; TestsSHA256=fe2d0fade16c49a9e3f43e4816a6250b4ab092c67e7fbecc94a0dee4c8955585; DecoderSHA256=845261c8fe909a4c0cf15ba567ef4c5416113fb0775ae8eda5ccb571578c445d; IncidentSHA256=fd9bb4d115a05f8f8618c2b3f92b8e56496833256d93017f4d79c965a8b49480; WheelSHA256=d19cbd9cf0a93ab28d319591ca368b349f18fc05b3f9a89c6e264aa67ba04de1

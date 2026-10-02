@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-`in_progress / corrected-technical-review-pending`。Owner已授权自主完成剩余工作；本切片修复已证实的
+`in_progress / reviewed-wheel-dispatch`。Owner已授权自主完成剩余工作；本切片修复已证实的
 PAX字段类型错误，并恢复第1工具链资格关口的静态补证，不增加宏观步骤。
 先索引本计划再写新technical；原始audit结果、本计划、修复技术与一次wheel派发合并独立审查，
 审查通过前不进行实际GET/import；actual wheel review通过后才执行一次assets。
@@ -113,3 +113,12 @@ metadata测试包后代和libpython静态库规则；所有保留条目仍全量
 missing/malformed/duplicate/path escape与near-miss拒绝已测试。修正后61项测试通过
 （58项外层sandbox及3项production sandbox supervisor）；offline、旧hash、格式/path/diff通过。
 旧59项结果不替代本次61项验证。无新工件、receipt、scratch或quarantine。待新exact独立复审。
+
+## Corrected independent review and wheel dispatch
+
+Corrected exact review=`0 blocker / 0 major / 0 minor`，PAX-V9-R1-M1关闭；61tests/offline复核通过。
+只发行一次3metadata+1wheel及沙箱stream/native probe；实际wheel结果review前不发行assets许可。
+
+V9TechnicalReview=passed; CodeSHA256=44861bf5d018346c75df6a8bce519df0ec0d5c56184b2ae876393661c456ed29; LocksSHA256=79d24b844b1e3f389df1404cd8871d22d81f80871be0c78a1c559c501eb6e9bb; TestsSHA256=1b48ba5cc52dbd36c651666704b4bf9b2b97dfdab705f55c0907aaef0627636b; DecoderSHA256=845261c8fe909a4c0cf15ba567ef4c5416113fb0775ae8eda5ccb571578c445d; IncidentSHA256=fd9bb4d115a05f8f8618c2b3f92b8e56496833256d93017f4d79c965a8b49480
+
+V9WheelExecutionReview=passed; CodeSHA256=44861bf5d018346c75df6a8bce519df0ec0d5c56184b2ae876393661c456ed29; LocksSHA256=79d24b844b1e3f389df1404cd8871d22d81f80871be0c78a1c559c501eb6e9bb; TestsSHA256=1b48ba5cc52dbd36c651666704b4bf9b2b97dfdab705f55c0907aaef0627636b; DecoderSHA256=845261c8fe909a4c0cf15ba567ef4c5416113fb0775ae8eda5ccb571578c445d; IncidentSHA256=fd9bb4d115a05f8f8618c2b3f92b8e56496833256d93017f4d79c965a8b49480

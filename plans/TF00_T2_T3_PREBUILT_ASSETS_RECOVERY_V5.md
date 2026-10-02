@@ -2,15 +2,15 @@
 
 ## Status and decision
 
-`in_progress / technical-correction-review-pending`。技术候选初审=
-`0 blocker / 1 major / 0 minor`：审查/执行收据未绑定测试文件，
-后续派发停止。本轮在原六路径内补入 TestsSHA256 和漂移负例，
-以新显式修订复审，不新增路线或获取机会。独立计划初审=
+`in_progress / technical-reviewed-wheel-dispatch-next`。技术候选初审=
+`0 blocker / 1 major / 0 minor`；测试文件摘要绑定修正复审=
+`0 blocker / 0 major / 0 minor`，唯一 Major 已关闭。技术候选接受为
+**preexecution-only**；下一项为 wheel 单次恢复派发的准备和独立审查。
+独立计划初审=
 `0 blocker / 1 major / 0 minor`；网络来源与计数边界修正复审=
 `0 blocker / 0 major / 0 minor`，唯一 Major 已关闭。仓库所有者已授权在已关闭的
 [v4 assets 路线](TF00_T2_T3_PREBUILT_ASSETS_EVIDENCE_EXECUTION_V4.md)
-之外建立独立恢复计划；v5 离线技术候选已完成自检，等待独立
-精确 candidate 审查。**尚不授权** wheel 重新获取、assets 调用或任何 runtime。
+之外建立独立恢复计划；v5 离线技术候选已完成独立精确审查。**尚不授权** wheel 重新获取、assets 调用或任何 runtime。
 v4 receipt 保持撤销，
 v4 `RESULT.md` 保持事故原件。恢复属于原第 1 个工具链资格关口的
 未完成交付，不新增原定 2 个关口/2 个交付项。工具链仍
@@ -194,13 +194,20 @@ partial 清理、结果持久化失败和替换、一次性执行及 sandbox 拒
 通过记录；本轮没有运行实际 worker/helper 或导入 decoder。
 
 真实根 `--stage offline` 只做锁、输入、主机/ABI 静态检查，结果为
-`offline-static-validated`、`canary=not-run`；两个执行 gate 均因缺少
-v5 technical receipt 关闭。v3/v4 精确输入和事故原件未漂移，v5
+`offline-static-validated`、`canary=not-run`；新增的 v5 technical receipt 只记录技术审查通过，
+wheel gate 仍因 execution receipt 缺失关闭，assets gate 仍缺新 wheel 结果。v3/v4 精确输入和事故原件未漂移，v5
 结果、quarantine、scratch/test 临时根均缺失。尚无执行收据，
 不允许 wheel 获取、assets 或 runtime。初审唯一 Major 是测试文件未进入
 收据绑定；已将 TestsSHA256 加入 technical/wheel/assets receipt 与
 wheel result bindings，worker 仅增加该文件的精确只读权限。新增
-漂移负例覆盖两阶段 gate，43 项隔离测试通过；等待 exact 修正复审。
+漂移负例覆盖两阶段 gate，43 项隔离测试由 writer 和独立 reviewer
+分别通过；修正复审=`0/0/0`。技术交付完成，恢复路线还剩 wheel
+恢复、assets 派发执行、结果审查 3 项；原 2 关口/2 交付项不变。
+
+V5TechnicalReview=passed; CodeSHA256=b5a31ae1504de15befcc1a1e405435ffbf7b14b410212a3b7b154daf288cff15; LocksSHA256=6cbaacb0d5c1b8c625dd9707f84188abc201dbbfcd1414d8bbcf1b057a74fcb9; TestsSHA256=b15ebf64a9d1b00034dfc4a3b07689d83ce60f0a778d94052b691748753facc4; DecoderSHA256=845261c8fe909a4c0cf15ba567ef4c5416113fb0775ae8eda5ccb571578c445d; IncidentSHA256=fd9bb4d115a05f8f8618c2b3f92b8e56496833256d93017f4d79c965a8b49480
+
+以上仅为技术许可绑定，未发行 `V5WheelExecutionReview` 或
+`V5AssetsExecutionReview`；不得将其解释为获取或执行授权。
 
 ## Validation and review
 

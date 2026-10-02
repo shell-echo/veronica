@@ -1,0 +1,261 @@
+"""Bounded public metadata recovery; no downloaded code is imported or executed.
+
+This first candidate exposes only SDK metadata recovery. Advisory dispatch will
+be added after the complete inventory is independently reviewed.
+"""
+import argparse
+import contextlib
+import datetime
+import hashlib
+import io
+import json
+import os
+from pathlib import Path
+import signal
+import stat
+import tempfile
+import time
+import urllib.request
+import zipfile
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[2]
+SDK = {
+    "name": "temporalio-1.33.0-cp310-abi3-macosx_11_0_arm64.whl",
+    "url": "https://files.pythonhosted.org/packages/dd/89/91e8ed945b6e35f948e4cb01335bd8db0aa973f94d5ed86ead3c0f1fa6c2/temporalio-1.33.0-cp310-abi3-macosx_11_0_arm64.whl",
+    "api": "https://pypi.org/pypi/temporalio/1.33.0/json",
+    "bytes": 13572589,
+    "sha256": "a46970c35acf77dfe142ee2aa3504462a3ff7aa12abdada57e7e8e2488930cbc",
+}
+MEMBERS = {
+    "temporalio/bridge/Cargo.lock": ("SDK_CARGO.lock", 91996, "77bb651c9f5c6f45479072051d43409487963382801e784e7771f3f1c3a4a78e"),
+    "temporalio-1.33.0.dist-info/sboms/temporal-sdk-bridge.cyclonedx.json":
+        ("SDK_SBOM.json", 437818, "3c232cac101a4dcfbd5246aa41c99f7d779b4e404701fb4bda6ca0a98704330b"),
+}
+INPUTS = {
+    "feasibility/tf00/t2_t3_prebuilt_supplement_v9/RESULT.md": "f88157b856e2bfab013f16fff9e945790480f3d2b7be88331a3b5c7650578945",
+    "feasibility/tf00/t2_t3_prebuilt_recovery_v1/RESULT.md": "707db05871f3d96bb60f3efb2a367ada484ffe1199a876ce6d990db31a4f50c7",
+    "feasibility/tf00/t2_t3_prebuilt_supplement_v3/DECODER_RESULT.md": "845261c8fe909a4c0cf15ba567ef4c5416113fb0775ae8eda5ccb571578c445d",
+}
+
+
+class Stop(RuntimeError):
+    pass
+
+
+def require(ok, reason):
+    if not ok:
+        raise Stop(reason)
+
+
+def sha(raw):
+    return hashlib.sha256(raw).hexdigest()
+
+
+def now():
+    return datetime.datetime.now(datetime.timezone.utc).isoformat()
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        raise Stop("redirect-forbidden")
+
+
+def open_public(url, seconds):
+    require(url in (SDK["api"], SDK["url"]), "unlisted-url")
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
+    request = urllib.request.Request(url, headers={"User-Agent": "Veronica-static-metadata-assessment"})
+    return opener.open(request, timeout=min(15, seconds))
+
+
+@contextlib.contextmanager
+def deadline(seconds):
+    require(signal.getitimer(signal.ITIMER_REAL) == (0.0, 0.0), "existing-timer")
+    previous = signal.getsignal(signal.SIGALRM)
+    def expired(*_):
+        raise Stop("request-deadline")
+    signal.signal(signal.SIGALRM, expired)
+    signal.setitimer(signal.ITIMER_REAL, seconds)
+    try:
+        yield time.monotonic() + seconds
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, previous)
+
+
+@contextlib.contextmanager
+def cancellation():
+    watched = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
+    previous = {sig: signal.getsignal(sig) for sig in watched}
+    def stop(sig, _):
+        # Let the first cancellation unwind the request and temporary directory.
+        for watched_sig in watched:
+            signal.signal(watched_sig, signal.SIG_IGN)
+        raise Stop("cancelled-signal:" + str(sig))
+    try:
+        for sig in watched:
+            signal.signal(sig, stop)
+        yield
+    finally:
+        for sig, handler in previous.items():
+            signal.signal(sig, handler)
+
+
+class Ledger:
+    def __init__(self, directory):
+        self.directory = directory
+        self.path = directory / "SOURCES.json"
+        require(directory.is_dir() and not directory.is_symlink(), "output-directory")
+        require(not self.path.exists() and not self.path.is_symlink(), "one-shot-ledger-exists")
+        self.data = {"schema": "tf00-qualification-sdk-recovery-v1", "state": "started",
+                     "qualification": "not-qualified", "started_at": now(), "requests": [],
+                     "historical_transfer_bytes": 464246754, "transfer_cap": 491100884,
+                     "prior_advisory_requests": 2, "prior_advisory_bytes": 4,
+                     "script_sha256": sha(Path(__file__).read_bytes()), "members": [],
+                     "scratch_removed": False}
+        with self.path.open("x", encoding="utf-8") as stream:
+            json.dump(self.data, stream)
+            stream.write("\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        self.identity = self.path.stat().st_ino
+
+    def persist(self):
+        require(not self.path.is_symlink() and self.path.stat().st_ino == self.identity, "ledger-replaced")
+        temp = self.path.with_suffix(".tmp")
+        require(not temp.exists() and not temp.is_symlink(), "ledger-temp-exists")
+        try:
+            with temp.open("x", encoding="utf-8") as stream:
+                json.dump(self.data, stream, ensure_ascii=False, sort_keys=True, indent=2)
+                stream.write("\n")
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(temp, self.path)
+            self.identity = self.path.stat().st_ino
+        finally:
+            temp.unlink(missing_ok=True)
+
+    def begin(self, kind, url):
+        require(kind in ("metadata", "artifact"), "request-kind")
+        require(url == SDK["api"] if kind == "metadata" else url == SDK["url"], "unlisted-url")
+        require(not any(x["url"] == url for x in self.data["requests"]), "request-already-attempted")
+        require(len(self.data["requests"]) < 2, "request-count")
+        entry = {"kind": kind, "url": url, "method": "GET", "state": "attempted",
+                 "started_at": now(), "bytes": 0}
+        self.data["requests"].append(entry)
+        self.persist()
+        return entry
+
+
+def receive(ledger, kind, url, maximum, seconds, sink=None):
+    entry = ledger.begin(kind, url)
+    digest = hashlib.sha256()
+    raw = bytearray()
+    try:
+        with deadline(seconds) as end:
+            with open_public(url, seconds) as response:
+                require(response.status == 200 and response.geturl() == url, "response-status-or-url")
+                while True:
+                    require(time.monotonic() < end, "request-deadline")
+                    block = response.read(min(1 << 20, maximum - entry["bytes"] + 1))
+                    if not block:
+                        break
+                    entry["bytes"] += len(block)
+                    digest.update(block)
+                    entry["sha256"] = digest.hexdigest()
+                    ledger.persist()
+                    require(entry["bytes"] <= maximum, "response-size")
+                    if kind == "artifact":
+                        require(ledger.data["historical_transfer_bytes"] + entry["bytes"] <= ledger.data["transfer_cap"], "transfer-cap")
+                    if sink is not None:
+                        sink.write(block)
+                    else:
+                        raw.extend(block)
+        entry.update(state="received", finished_at=now(), sha256=digest.hexdigest())
+        ledger.persist()
+        return bytes(raw), entry
+    except BaseException as exc:
+        entry.update(state="failed", finished_at=now(), error=type(exc).__name__ + ":" + str(exc)[:300])
+        ledger.persist()
+        raise
+
+
+def selected_members(path, spec=MEMBERS):
+    selected = {}
+    with zipfile.ZipFile(path) as archive:
+        members = archive.infolist()
+        require(len(members) <= 100000, "zip-member-count")
+        for name, (output, size, digest) in spec.items():
+            matches = [x for x in members if x.filename == name]
+            require(len(matches) == 1, "metadata-member-count")
+            member = matches[0]
+            require(not member.is_dir() and not member.flag_bits & 1 and
+                    stat.S_IFMT(member.external_attr >> 16) in (0, stat.S_IFREG) and
+                    member.file_size == size and size <= 1 << 20, "metadata-member-shape")
+            with archive.open(member) as stream:
+                raw = stream.read(size + 1)
+            require(len(raw) == size and sha(raw) == digest, "metadata-member-digest")
+            raw.decode("utf-8", "strict")
+            selected[output] = raw
+    return selected
+
+
+def recover_sdk(directory=HERE, scratch_parent=None, sdk=SDK, members=MEMBERS):
+    scratch_parent = scratch_parent or directory.parent
+    for output, _, _ in members.values():
+        require(not (directory / output).exists() and not (directory / output).is_symlink(), "metadata-output-exists")
+    ledger = Ledger(directory)
+    scratch = None
+    try:
+        with tempfile.TemporaryDirectory(prefix=".t2t3-qualification-v1-", dir=scratch_parent) as name:
+            scratch = Path(name)
+            raw, metadata_entry = receive(ledger, "metadata", sdk["api"], 1 << 20, 15)
+            metadata = json.loads(raw)
+            matches = [x for x in metadata.get("urls", []) if x.get("filename") == sdk["name"]]
+            require(len(matches) == 1, "publisher-count")
+            item = matches[0]
+            require(item.get("size") == sdk["bytes"] and item.get("digests", {}).get("sha256") == sdk["sha256"] and
+                    item.get("url") == sdk["url"] and item.get("yanked") is False, "publisher-drift")
+            metadata_entry["state"] = "verified"
+            ledger.persist()
+            path = scratch / "sdk.whl"
+            with path.open("xb") as sink:
+                _, artifact_entry = receive(ledger, "artifact", sdk["url"], sdk["bytes"], 180, sink)
+            require(path.stat().st_size == sdk["bytes"] and sha(path.read_bytes()) == sdk["sha256"], "sdk-digest")
+            require(path.stat().st_size <= 32 << 20, "scratch-cap")
+            artifact_entry["state"] = "verified"
+            ledger.persist()
+            selected = selected_members(path, members)
+            for output, content in selected.items():
+                with (directory / output).open("xb") as target:
+                    target.write(content)
+                    target.flush()
+                    os.fsync(target.fileno())
+                ledger.data["members"].append({"path": output, "bytes": len(content), "sha256": sha(content)})
+            ledger.data["state"] = "metadata-recovered-review-pending"
+    except BaseException as exc:
+        ledger.data.update(state="terminal-failed", reason=type(exc).__name__ + ":" + str(exc)[:300])
+        raise
+    finally:
+        ledger.data["scratch_removed"] = scratch is None or not scratch.exists()
+        ledger.data["finished_at"] = now()
+        ledger.persist()
+    return ledger.data
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--recover-sdk", action="store_true")
+    args = parser.parse_args()
+    for path, digest in INPUTS.items():
+        require(sha((ROOT / path).read_bytes()) == digest, "input-drift:" + path)
+    if args.recover_sdk:
+        with cancellation():
+            result = recover_sdk()
+        print(json.dumps({"state": result["state"], "scratch_removed": result["scratch_removed"]}))
+    else:
+        print("offline-inputs-validated; no requests")
+
+
+if __name__ == "__main__":
+    main()

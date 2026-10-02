@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-`planned / inventory-scope-correction-review-pending`. The owner authorized completion of remaining work.
+`in_progress / sdk-metadata-helper-review-pending`. The owner authorized completion of remaining work.
 This is the remaining assessment within the existing toolchain qualification gate, not a new
 architecture stage. It consumes completed static evidence and resolves the recorded license,
 source, component-version and advisory questions. Only one exact SDK wheel reacquisition is proposed below to recover missing SBOM/lock text; no executable is loaded.
@@ -124,3 +124,25 @@ include conflicting/unknown identities in unresolved findings. No positive asses
 if the complete inventory exceeds 1,000 queries/256KiB or cannot map an included component.
 Review the corrected plan before helper writing, helper/tests before SDK fetch, inventory before
 advisory POST, and final assessment before any qualification conclusion. Existing raw inputs remain immutable.
+
+## Corrected scope review
+
+Corrected exact scope review: 0 blocker / 0 major / 0 minor; CLA-PLAN-R1-M1 closed.
+Helper/data writing is allowed; actual requests require the helper review first.
+The official [OSV batch API](https://google.github.io/osv.dev/post-v1-querybatch/)
+returns results in request order and only vulnerability ID/modified fields; any pagination token
+must remain unresolved under this plan's no-pagination allowance. Full records use separate GETs.
+An existing host Python 3.13.15 provides standard-library tomllib for offline Cargo parsing
+without installing another parser (host binary SHA-256
+2fb4683f9ab944ee39c46ff4184c985cd00b3431610440cf60b9fb8e2d1c8528).
+This host analysis utility is separate from the target Python 3.12 toolchain and does not qualify it.
+
+## SDK metadata helper candidate
+
+The first helper exposes only the reviewed one-shot SDK metadata recovery. It has no advisory
+dispatch yet. Eleven synthetic tests passed (publisher/digest/size drift, partial transfer, duplicate
+member, request persistence, deadline/interruption and SIGTERM cleanup/handler restoration).
+Default offline input verification, scope/format and git diff --check passed. No actual requests,
+metadata outputs, ledger or scratch exist yet. An abrupt host death/SIGKILL cannot run Python
+cleanup; any such residual must be identified and removed before continuing, never auto-retried.
+The exact candidate and one SDK recovery dispatch await independent review.

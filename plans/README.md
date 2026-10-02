@@ -184,7 +184,7 @@ authority 或长期 ProjectControl fact。
 | TF00-T2-T3-ZSTD-WINDOW-CORRECTION | `blocked` | 第1关口内64MiB窗口单位与流式回归修正 | [T2/T3 Zstandard window correction](TF00_T2_T3_ZSTANDARD_WINDOW_CORRECTION.md) | v6窗口拒绝与源码诊断已保留；v7 bytes/stream修正53项测试通过，technical+wheel派发0/0/0；实际256KiB流式正负探针成功，wheel证据及assets派发0/0/0；实际Python frame为128MiB，超64MiB停止，未取CLI/protobuf；清理闭合、receipt撤销，失败结果0/0/0已收口。 |
 | TF00-T2-T3-ARCHIVE-WINDOW-ENVELOPE | `blocked` | 第1关口内实测128MiB窗口资源边界 | [T2/T3 archive window envelope](TF00_T2_T3_PREBUILT_ARCHIVE_WINDOW_ENVELOPE.md) | v7精确窗口拒绝及v8显式资源边界审查0/0/0；v8技术候选53项测试及offline通过，technical+wheel派发0/0/0，实际wheel/流式probe成功，证据及assets派发0/0/0；实际128MiB窗口通过，扫描因tar-duplicate停止，未取CLI/protobuf；清理闭合、receipt撤销，失败结果独立审查0/0/0。 |
 | TF00-T2-T3-ARCHIVE-DUPLICATE-DIAGNOSIS | `blocked` | 第1关口内只读重复条目诊断 | [T2/T3 archive duplicate diagnosis](TF00_T2_T3_ARCHIVE_DUPLICATE_DIAGNOSIS.md) | 实际scan完成，但发现PAX key bytes/str错误，长路径观察无效；保留原件、清理闭合，禁止当作真实冲突或资格。 |
-| TF00-T2-T3-PAX-PARSER-CORRECTION | `in_progress` | 第1关口内PAX语义修复与静态补证 | [T2/T3 PAX parser correction](TF00_T2_T3_PAX_PARSER_CORRECTION.md) | 修复字段类型并以stdlib交叉验证；初审0/1/0为发布方转换规则缺失；已修正并完成61项测试与offline，复审0/0/0，唯一wheel派发已许可；assets仍未许可。 |
+| TF00-T2-T3-PAX-PARSER-CORRECTION | `in_progress` | 第1关口内PAX语义修复与静态补证 | [T2/T3 PAX parser correction](TF00_T2_T3_PAX_PARSER_CORRECTION.md) | v9 corrected review 0/0/0; actual wheel/probe passed; evidence and assets dispatch review pending. |
 | BP05 | `planned` | Witness、freeze input 与 later evaluation | [Witness and freeze acceptance](BP05_KERNEL_WITNESS_EVALUATION_AND_FREEZE.md) | TF00 v2=`2 pass / 5 unknown / blocked-terminal`；受影响结论规则的计划修正已审查通过。五项结论、BP05 最终接受、CT00 与 canonical writer 仍阻塞。 |
 
 RC00 R0 的 2026-08-26 readiness record 已确认：r24 package 与 TF00 F1-F3B1 不读取历史 revision；完整 236-file

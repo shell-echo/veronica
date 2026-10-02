@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-`in_progress / reviewed-wheel-dispatch`。Owner已授权自主完成剩余工作；本切片修复已证实的
+`in_progress / actual-wheel-and-assets-dispatch-review-pending`。Owner已授权自主完成剩余工作；本切片修复已证实的
 PAX字段类型错误，并恢复第1工具链资格关口的静态补证，不增加宏观步骤。
 先索引本计划再写新technical；原始audit结果、本计划、修复技术与一次wheel派发合并独立审查，
 审查通过前不进行实际GET/import；actual wheel review通过后才执行一次assets。
@@ -121,4 +121,16 @@ Corrected exact review=`0 blocker / 0 major / 0 minor`，PAX-V9-R1-M1关闭；61
 
 V9TechnicalReview=passed; CodeSHA256=44861bf5d018346c75df6a8bce519df0ec0d5c56184b2ae876393661c456ed29; LocksSHA256=79d24b844b1e3f389df1404cd8871d22d81f80871be0c78a1c559c501eb6e9bb; TestsSHA256=1b48ba5cc52dbd36c651666704b4bf9b2b97dfdab705f55c0907aaef0627636b; DecoderSHA256=845261c8fe909a4c0cf15ba567ef4c5416113fb0775ae8eda5ccb571578c445d; IncidentSHA256=fd9bb4d115a05f8f8618c2b3f92b8e56496833256d93017f4d79c965a8b49480
 
-V9WheelExecutionReview=passed; CodeSHA256=44861bf5d018346c75df6a8bce519df0ec0d5c56184b2ae876393661c456ed29; LocksSHA256=79d24b844b1e3f389df1404cd8871d22d81f80871be0c78a1c559c501eb6e9bb; TestsSHA256=1b48ba5cc52dbd36c651666704b4bf9b2b97dfdab705f55c0907aaef0627636b; DecoderSHA256=845261c8fe909a4c0cf15ba567ef4c5416113fb0775ae8eda5ccb571578c445d; IncidentSHA256=fd9bb4d115a05f8f8618c2b3f92b8e56496833256d93017f4d79c965a8b49480
+V9WheelExecutionReview=consumed-and-revoked; CodeSHA256=44861bf5d018346c75df6a8bce519df0ec0d5c56184b2ae876393661c456ed29; LocksSHA256=79d24b844b1e3f389df1404cd8871d22d81f80871be0c78a1c559c501eb6e9bb; TestsSHA256=1b48ba5cc52dbd36c651666704b4bf9b2b97dfdab705f55c0907aaef0627636b; DecoderSHA256=845261c8fe909a4c0cf15ba567ef4c5416113fb0775ae8eda5ccb571578c445d; IncidentSHA256=fd9bb4d115a05f8f8618c2b3f92b8e56496833256d93017f4d79c965a8b49480
+
+## Actual wheel and proposed static assets dispatch
+
+The one-shot wheel and native/stream probe succeeded. Raw result SHA-256 `ac240e25362472163164c8b4e6e11abbfdc4c749f8d5076db3e4b19a38afa15e`, 4922 bytes.
+The 256KiB probe rejected 65,536 and decoded exactly with the 128MiB bound.
+Three metadata requests used 251,322 bytes; the wheel used 640,560 bytes.
+Lifetime transfer=365,912,324; metadata=9,735,204; advisory remains 1 request/2 bytes.
+Source research 56,808 and 30,407 bytes remains separate. Scratch is absent; the wheel
+is held by the raw result identity in quarantine. Wheel execution receipt is revoked.
+Actual evidence and the planned assets dispatch await independent review: at most
+three metadata and three artifacts, with Python PAX/projection/native checks before
+CLI/protobuf fetches; at most 15 remaining OSV requests. No install/runtime/qualification.

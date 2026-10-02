@@ -2,12 +2,12 @@
 
 ## Status and scope
 
-`in_progress / license-pagination-review-pending`. The owner authorized autonomous completion of
+`in_progress / license-pagination-dispatch-ready`. The owner authorized autonomous completion of
 remaining work. This assessment is inside the existing toolchain qualification gate; the other
 gate is actual T2/T3 experiments. Neither gate is complete. Toolchain state remains **not-qualified**.
 
 Inventory, fixed source research and all returned advisory detail records now exist. The current
-proposed action is to finish six bounded license response pages, then independently review the
+reviewed action is to finish up to six bounded license response pages, then independently review the
 complete license/security/source assessment. No runtime is authorized by this plan.
 
 ## Applicable inputs
@@ -95,7 +95,7 @@ It excludes Go stdlib and the three commit queries. No new artifact acquisition 
 
 ## Remaining finite license pagination dispatch
 
-The proposed revision replaces no-pagination only for the existing deps.dev response. Allow at
+The reviewed revision replaces no-pagination only for the existing deps.dev response. Allow at
 most six additional POSTs to https://api.deps.dev/v3alpha/versionbatch. Send the same 604 requests
 and only the previous response's pageToken. Source lifetime request cap explicitly changes from
 12 to 14; the 8 MiB response cap is unchanged. Current source usage is 8 requests / 264,736 bytes.
@@ -126,7 +126,9 @@ helper. Forty synthetic tests pass, covering receipt drift, request claims/order
 malformed/partial/oversize responses, wrong IDs/counts, deadline/signals, exact unordered license
 association, cross-page duplicates, repeated/malformed cursor, page exhaustion and full 604 coverage.
 Default offline verification, input/payload SHA, actual paths, UTF-8/LF (raw SBOM exempt), cleanup
-and git diff --check pass. LICENSE_PAGES.json does not exist yet.
+and git diff --check pass. Independent exact review of follow-up facts, scope and helper is
+0 blocker / 0 major / 0 minor. The unique bounded --license-pages invocation is now dispatchable;
+LICENSE_PAGES.json does not exist yet. Qualification and runtime remain unauthorized by this review.
 
 After pagination: review license coverage/obligations, all 10 advisory groups and native/source/host
 limitations. Only an independent review of the exact final assessment can close qualification.

@@ -2,12 +2,12 @@
 
 ## Status and decision
 
-`in_progress / plan-reviewed-technical-candidate-next`。独立计划初审=
+`in_progress / offline-technical-candidate-review-pending`。独立计划初审=
 `0 blocker / 1 major / 0 minor`；网络来源与计数边界修正复审=
 `0 blocker / 0 major / 0 minor`，唯一 Major 已关闭。仓库所有者已授权在已关闭的
 [v4 assets 路线](TF00_T2_T3_PREBUILT_ASSETS_EVIDENCE_EXECUTION_V4.md)
-之外建立独立恢复计划；本计划审查通过，下一项仅为 v5 离线技术
-候选。**尚不授权** wheel 重新获取、assets 调用或任何 runtime。
+之外建立独立恢复计划；v5 离线技术候选已完成自检，等待独立
+精确 candidate 审查。**尚不授权** wheel 重新获取、assets 调用或任何 runtime。
 v4 receipt 保持撤销，
 v4 `RESULT.md` 保持事故原件。恢复属于原第 1 个工具链资格关口的
 未完成交付，不新增原定 2 个关口/2 个交付项。工具链仍
@@ -15,9 +15,8 @@ v4 `RESULT.md` 保持事故原件。恢复属于原第 1 个工具链资格关�
 
 ## Scope and ownership
 
-本轮唯一 writer 只修改本计划、`plans/README.md` 和 `STATUS.md`，
-提交精确 plan candidate 供未参与编写者审查。审查通过后，后续同一
-所有权边界才可在新目录
+计划审查已通过。本轮唯一 writer 可修改本计划、`plans/README.md`、
+`STATUS.md`，并在同一所有权边界的新目录
 `feasibility/tf00/t2_t3_prebuilt_supplement_v5/` 编写技术候选：
 `LOCKS.json`、`inspect_supplement.py`、`tests/test_inspection.py`。
 后续执行阶段仅可在该目录增加 `WHEEL_RECOVERY_RESULT.md` 和
@@ -142,8 +141,9 @@ partial 文件仅按新任务身份清理并证明 absence；成功 wheel 只有
 4. **assets 单次派发。**wheel 结果通过审查后，重新核对 v5
    code/lock、旧 decoder 与新 wheel 记录、事故原件、主机环境、
    quarantine 身份、v5 `RESULT.md`/scratch absence。先在隔离根
-   验证测试，再用真实根的**纯只读** offline canary；任何
-   `rss-monitor-gap` 停止。只发行一次绑定所有精确输入的 v5
+   验证测试；真实根的 gate/主机静态检查保持只读。实际 sandbox/RSS
+   canary 仅在任务拥有的临时 scratch 验证并清理，不触碰真实
+   RESULT/quarantine；任何 `rss-monitor-gap` 停止。只发行一次绑定所有精确输入的 v5
    assets receipt，并独立 review；审查通过后才可执行一次正式
    `--stage assets`。三个 metadata GET、三项锁定资产各最多一次
    工件 GET，以及有界 advisory POST 均按上述网络边界记账；仍受原 `120 MiB`
@@ -159,15 +159,47 @@ partial 文件仅按新任务身份清理并证明 absence；成功 wheel 只有
 
 ## Non-goals
 
-本轮不创建 v5 技术文件、重获 wheel、运行任何旧/新测试套件或
-`asset_evidence()`、调用 CLI `--stage assets`、访问网络、导入 wheel、
+本轮只创建 v5 三文件候选并运行一次性隔离根中的离线测试；
+真实根只做只读检查，不运行旧测试、`asset_evidence()` 或 canary。
+不重获 wheel、调用真实 CLI `--stage assets`、访问网络、导入 wheel、
 安装/运行下载物或启动 Temporal/业务 worker/DB/listener。后续也不
 改变上游版本、来源、预算或 sandbox，不修改 Blueprint、Contract、
 Application、Module、TF00 v2、BP05；不 push、建 PR、部署或生产写入。
 
+## Current technical candidate
+
+v5 只有 `LOCKS.json`、`inspect_supplement.py`、`tests/test_inspection.py`
+三个技术文件。锁 SHA-256=
+`6cbaacb0d5c1b8c625dd9707f84188abc201dbbfcd1414d8bbcf1b057a74fcb9`，
+代码 SHA-256=
+`eaa824c823fc2a3088007b78e2e7a589b3c14d4bb25df0d07e9129038384f347`，
+测试 SHA-256=
+`6011c381e35b91cc116335e48bb4f256986ed1382662b755d48741f89ffc168b`。
+复用 v4 静态 archive/native/RSS 检查逻辑；新编排显式区分历史 decoder、
+wheel 恢复和 assets 请求。所有请求先持久化尝试，失败/短读取仍累计
+实际 bytes；结果文件与 quarantine 绑定本次创建的文件身份。
+新 wheel 只在其独立结果审查和新 assets receipt 均有效时可被消费。
+
+测试的唯一入口是从仓库根运行
+`python3 -B feasibility/tf00/t2_t3_prebuilt_supplement_v5/tests/test_inspection.py`。
+父进程只复制三个候选文件到任务临时根；子进程在 deny-default OS
+sandbox 内使用每测试独立的合成输入，禁止读取/写入真实仓库和联网。
+直接 unittest discovery 被拒绝，不会在真实根导入并运行测试。
+42 项测试通过，包含有效模拟 receipt + CLI/函数入口、历史/新增计数、
+partial 清理、结果持久化失败和替换、一次性执行及 sandbox 拒绝检查。
+这些是合成离线测试，不是实际 wheel/assets 获取或 native/RSS canary
+通过记录；本轮没有运行实际 worker/helper 或导入 decoder。
+
+真实根 `--stage offline` 只做锁、输入、主机/ABI 静态检查，结果为
+`offline-static-validated`、`canary=not-run`；两个执行 gate 均因缺少
+v5 technical receipt 关闭。v3/v4 精确输入和事故原件未漂移，v5
+结果、quarantine、scratch/test 临时根均缺失。尚无执行收据，
+不允许 wheel 获取、assets 或 runtime。独立 technical review 尚待完成。
+
 ## Validation and review
 
-本轮检查精确白名单、上述 Digest、链接、UTF-8/LF/final LF、
+本轮检查六路径白名单、上述 Digest、链接、UTF-8/LF/final LF、
+隔离测试（包括模拟有效 receipt 的入口）、真实路径副作用，
 `git diff --check`、v4 事故原件和 receipt/quarantine/v5 目录状态，
 并请未参与编写者审查精确 candidate Commit。后续每一阶段使用
 该阶段独立审查过的精确 candidate，测试必须先证明隔离及零真实
@@ -194,6 +226,8 @@ v4 事故文件和 v3 decoder 结果永不回滚或覆盖。新 GET 不可撤销
 原 v4 单次路线因测试验证副作用而终止；本独立路线增加隔离测试
 和锁定 wheel 的一次重新获取，并以新结果路径保全事故原件。
 这是第 1 关口内部恢复，不改变原两个关口或两项未完成交付。
+明确区分只读静态检查与会使用临时 scratch 的 sandbox/RSS canary；
+后者不能描述为完全没有文件写入，本轮仅测试其继承逻辑，未实际调用。
 
 ## Remaining risk
 

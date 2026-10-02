@@ -50,6 +50,12 @@ INVENTORY_SHA = "cde7af66d444ba6cd049945f58435c439f22be353012f1363d01aa14a498469
 OSV_BATCH = "https://api.osv.dev/v1/querybatch"
 OSV_DETAIL = "https://api.osv.dev/v1/vulns/"
 OSV_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}\Z")
+ADVISORIES_SHA = "ba3672a678fd51bc15f8fc06007a761e78fd0a3bc4704f88b52d216b4b7e5100"
+FOLLOWUP_SOURCES = (
+    "https://raw.githubusercontent.com/temporalio/sdk-python/ab52fdde33ee8ed193402625bfdba25d240a762d/temporalio/bridge/Cargo.toml",
+    "https://raw.githubusercontent.com/temporalio/sdk-python/ab52fdde33ee8ed193402625bfdba25d240a762d/pyproject.toml",
+)
+LICENSE_BATCH = "https://api.deps.dev/v3alpha/versionbatch"
 
 
 class Stop(RuntimeError):
@@ -359,6 +365,9 @@ class AdvisoryLedger(Ledger):
         self.persist()
         return entry
 
+    def check_bytes(self):
+        require(4 + sum(x["bytes"] for x in self.data["requests"]) <= 16 << 20, "advisory-byte-budget")
+
 
 def open_advisory(url, payload, seconds):
     require((url == OSV_BATCH and payload is not None) or
@@ -371,13 +380,13 @@ def open_advisory(url, payload, seconds):
     return opener.open(urllib.request.Request(url, data=payload, headers=headers), timeout=15)
 
 
-def receive_advisory(ledger, kind, url, payload=None):
+def receive_advisory(ledger, kind, url, payload=None, limits=None, opener=None, parse_json=True):
     entry = ledger.begin(kind, url)
-    maximum, seconds = ((8 << 20), 30) if kind == "batch" else ((1 << 20), 15)
+    maximum, seconds = limits or (((8 << 20), 30) if kind == "batch" else ((1 << 20), 15))
     raw = bytearray()
     try:
         with deadline(seconds) as end:
-            with open_advisory(url, payload, seconds) as response:
+            with (opener or open_advisory)(url, payload, seconds) as response:
                 require(response.status == 200 and response.geturl() == url, "response-status-or-url")
                 while True:
                     require(time.monotonic() < end, "request-deadline")
@@ -387,11 +396,12 @@ def receive_advisory(ledger, kind, url, payload=None):
                     raw.extend(block)
                     entry.update(bytes=len(raw), sha256=sha(raw), body_base64=base64.b64encode(raw).decode("ascii"))
                     ledger.persist()
-                    require(len(raw) <= maximum and 4 + sum(x["bytes"] for x in ledger.data["requests"]) <= 16 << 20,
-                            "advisory-response-size")
+                    require(len(raw) <= maximum, "advisory-response-size")
+                    ledger.check_bytes()
         entry.update(state="received", finished_at=now(), sha256=sha(raw))
         ledger.persist()
-        return json.loads(raw.decode("utf-8", "strict"))
+        text = raw.decode("utf-8", "strict")
+        return json.loads(text) if parse_json else text
     except BaseException as exc:
         entry.update(state="failed", finished_at=now(), error=type(exc).__name__ + ":" + str(exc)[:300])
         ledger.persist()
@@ -439,12 +449,154 @@ def query_advisories(directory=HERE):
     return ledger.data
 
 
+def license_request(inventory):
+    systems = {"Go": "GO", "crates.io": "CARGO", "PyPI": "PYPI"}
+    requests = []
+    for entry in inventory["queries"]:
+        query = entry["query"]
+        if "package" not in query or query["package"] == {"ecosystem": "Go", "name": "stdlib"}:
+            continue
+        p = query["package"]
+        requests.append({"versionKey": {"system": systems[p["ecosystem"]], "name": p["name"], "version": query["version"]}})
+    payload = json.dumps({"requests": requests}, sort_keys=True, separators=(",", ":")).encode()
+    require(len(requests) == 604 and len(payload) <= 256 << 10, "license-query-count-or-bytes")
+    return requests, payload
+
+
+class FollowupLedger(AdvisoryLedger):
+    def __init__(self, directory, batch, payload):
+        self.directory = directory
+        self.path = directory / "FOLLOWUP.json"
+        require(directory.is_dir() and not directory.is_symlink(), "output-directory")
+        require(not self.path.exists() and not self.path.is_symlink(), "followup-already-attempted")
+        self.data = {"schema": "tf00-qualification-followup-v1", "state": "started", "started_at": now(),
+                     "qualification": "not-qualified", "inventory_sha256": INVENTORY_SHA,
+                     "batch_sha256": ADVISORIES_SHA, "allowed_ids": batch["allowed_ids"],
+                     "historical_advisory_requests": 3, "historical_advisory_bytes": 3334,
+                     "historical_source_requests": 5, "historical_source_bytes": 152992,
+                     "license_request_sha256": sha(payload), "license_request_bytes": len(payload),
+                     "license_query_count": 604, "requests": [], "unresolved": [],
+                     "data_attribution": "Open Source Insights / deps.dev; generated data CC-BY-4.0; https://deps.dev/",
+                     "script_sha256": sha(Path(__file__).read_bytes())}
+        with self.path.open("x", encoding="utf-8") as stream:
+            json.dump(self.data, stream)
+            stream.write("\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        self.identity = self.path.stat().st_ino
+
+    def begin(self, kind, url):
+        details = [x for x in self.data["requests"] if x["kind"] == "detail"]
+        sources = [x for x in self.data["requests"] if x["kind"] != "detail"]
+        require(not any(x["url"] == url for x in self.data["requests"]), "request-already-attempted")
+        if kind == "detail":
+            require(url.startswith(OSV_DETAIL) and url[len(OSV_DETAIL):] in self.data["allowed_ids"], "unlisted-detail")
+            require(len(details) < 17 and not sources, "detail-request-cap-or-order")
+            require(3334 + sum(x["bytes"] for x in details) + (1 << 20) <= 16 << 20, "advisory-byte-budget")
+        else:
+            require(len(details) == 17 and all(x.get("identity_verified") for x in details), "details-not-complete")
+            require((kind == "source" and url in FOLLOWUP_SOURCES) or
+                    (kind == "license" and url == LICENSE_BATCH and len(sources) == 2 and
+                     all(x.get("text_verified") for x in sources)), "unlisted-source-or-order")
+            maximum = (7 << 20) if kind == "license" else (1 << 20)
+            require(5 + len(sources) < 12 and 152992 + sum(x["bytes"] for x in sources) + maximum <= 8 << 20,
+                    "source-budget")
+        entry = {"kind": kind, "url": url, "method": "POST" if kind == "license" else "GET",
+                 "state": "attempted", "started_at": now(), "bytes": 0, "body_base64": ""}
+        self.data["requests"].append(entry)
+        self.persist()
+        return entry
+
+    def check_bytes(self):
+        require(3334 + sum(x["bytes"] for x in self.data["requests"] if x["kind"] == "detail") <= 16 << 20,
+                "advisory-byte-budget")
+        require(152992 + sum(x["bytes"] for x in self.data["requests"] if x["kind"] != "detail") <= 8 << 20,
+                "source-budget")
+
+
+def open_followup(url, payload, seconds):
+    if url.startswith(OSV_DETAIL):
+        return open_advisory(url, payload, seconds)
+    require((url in FOLLOWUP_SOURCES and payload is None) or (url == LICENSE_BATCH and payload is not None),
+            "followup-url-or-method")
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
+    headers = {"User-Agent": "Veronica-static-metadata-assessment"}
+    if payload is not None:
+        headers["Content-Type"] = "application/json"
+    return opener.open(urllib.request.Request(url, data=payload, headers=headers), timeout=15)
+
+
+def validate_licenses(response, requests):
+    require(isinstance(response, dict) and isinstance(response.get("responses"), list), "license-response-shape")
+    expected = {json.dumps(x, sort_keys=True) for x in requests}
+    seen, issues = set(), []
+    if response.get("nextPageToken"):
+        issues.append("license-pagination")
+    for item in response["responses"]:
+        require(isinstance(item, dict) and isinstance(item.get("request"), dict), "license-item-shape")
+        key = json.dumps(item["request"], sort_keys=True)
+        require(key in expected and key not in seen, "license-request-association")
+        seen.add(key)
+        version = item.get("version")
+        if not version:
+            issues.append("license-version-missing:" + key)
+            continue
+        require(isinstance(version, dict), "license-version-shape")
+        if version.get("versionKey") != item["request"]["versionKey"]:
+            issues.append("license-canonical-identity-drift:" + key)
+        licenses = version.get("licenseDetails", [])
+        if not isinstance(licenses, list) or not licenses or any(
+                not isinstance(x, dict) or not x.get("spdx") or x["spdx"] == "non-standard" for x in licenses):
+            issues.append("license-unknown-or-nonstandard:" + key)
+    issues.extend("license-response-missing:" + key for key in sorted(expected - seen))
+    return issues
+
+
+def followup(directory=HERE):
+    inventory, _ = inventory_request(directory)
+    raw = (directory / "ADVISORIES.json").read_bytes()
+    require(sha(raw) == ADVISORIES_SHA, "batch-receipt-drift")
+    batch = json.loads(raw)
+    require(batch["state"] == "terminal-incomplete" and len(batch["allowed_ids"]) == 17 and
+            len(set(batch["allowed_ids"])) == 17 and all(OSV_ID.fullmatch(x) for x in batch["allowed_ids"]),
+            "batch-not-exact-followup-subject")
+    requests, payload = license_request(inventory)
+    ledger = FollowupLedger(directory, batch, payload)
+    try:
+        for identity in batch["allowed_ids"]:
+            record = receive_advisory(ledger, "detail", OSV_DETAIL + identity, opener=open_followup)
+            require(isinstance(record, dict) and record.get("id") == identity and
+                    isinstance(record.get("affected"), list), "detail-identity-or-shape")
+            ledger.data["requests"][-1]["identity_verified"] = True
+            ledger.persist()
+        for url in FOLLOWUP_SOURCES:
+            text = receive_advisory(ledger, "source", url, opener=open_followup, parse_json=False)
+            if url == FOLLOWUP_SOURCES[0]:
+                original = json.loads((ROOT / "feasibility/tf00/t2_t3_prebuilt_recovery_v1/RESULT.md").read_text().split("```json\n")[1].split("\n```")[0])
+                member = next(x for x in original["scan"][2]["manifest"] if x["path"] == "temporalio/bridge/Cargo.toml")
+                require(len(text.encode()) == member["bytes"] and sha(text.encode()) == member["sha256"], "sdk-cargo-source-drift")
+            ledger.data["requests"][-1]["text_verified"] = True
+            ledger.persist()
+        response = receive_advisory(ledger, "license", LICENSE_BATCH, payload,
+                                    limits=(7 << 20, 30), opener=open_followup)
+        ledger.data["unresolved"] = validate_licenses(response, requests)
+        ledger.data["state"] = "received-with-gaps" if ledger.data["unresolved"] else "received-review-pending"
+    except BaseException as exc:
+        ledger.data.update(state="terminal-failed", reason=type(exc).__name__ + ":" + str(exc)[:300])
+        raise
+    finally:
+        ledger.data["finished_at"] = now()
+        ledger.persist()
+    return ledger.data
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--recover-sdk", action="store_true")
     modes.add_argument("--sources", action="store_true")
     modes.add_argument("--advisories", action="store_true")
+    modes.add_argument("--followup", action="store_true")
     args = parser.parse_args()
     for path, digest in INPUTS.items():
         require(sha((ROOT / path).read_bytes()) == digest, "input-drift:" + path)
@@ -460,6 +612,10 @@ def main():
         with cancellation():
             result = query_advisories()
         print(json.dumps({"advisory_state": result["state"], "ids": result["allowed_ids"]}))
+    elif args.followup:
+        with cancellation():
+            result = followup()
+        print(json.dumps({"followup_state": result["state"], "unresolved_count": len(result["unresolved"])}))
     else:
         print("offline-inputs-validated; no requests")
 

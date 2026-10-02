@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-`in_progress / advisory-query-dispatched`. The owner authorized completion of remaining work.
+`in_progress / advisory-findings-followup-review-pending`. The owner authorized completion of remaining work.
 This is the remaining assessment within the existing toolchain qualification gate, not a new
 architecture stage. It consumes completed static evidence and resolves the recorded license,
 source, component-version and advisory questions. Only one exact SDK wheel reacquisition is proposed below to recover missing SBOM/lock text; no executable is loaded.
@@ -21,7 +21,7 @@ remain immutable; Blueprint r24, TF00 v2 and runtime_v2 LOCKS are unchanged.
 
 One writer owns this plan, STATUS, plans/README and the new directory
 `feasibility/tf00/t2_t3_qualification_assessment_v1/`: INVENTORY.json, SOURCES.json,
-ADVISORIES.json, ASSESSMENT.md, SDK_SBOM.json, SDK_CARGO.lock and optional query_advisories.py/tests/test_queries.py.
+ADVISORIES.json, FOLLOWUP.json, ASSESSMENT.md, SDK_SBOM.json, SDK_CARGO.lock and optional query_advisories.py/tests/test_queries.py.
 Temporary files are limited to `.t2t3-qualification-v1-*` beneath feasibility/tf00 and removed after inspection.
 The inventory covers all originally locked distributions, using exact Go build information,
 PYTHON.json, direct Python metadata, bundled pip dependencies, Rust SDK Cargo.lock and CycloneDX SBOM.
@@ -228,3 +228,55 @@ remain a stop condition, never permission to resume/retry automatically.
 Inventory/source facts and exact advisory helper reviewed independently: 0 blocker / 0 major /
 0 minor. The one 608-query OSV batch and its conditional at-most-13 details are dispatched.
 All 34 unmapped records and Q1-Q4 remain unresolved; actual results require independent review.
+
+
+## Actual batch stop and explicit follow-up scope revision
+
+The unique batch completed: 608 ordered results, 3,330 response bytes, 17 unique advisory IDs
+across 9 component records, with no pagination. Because 17 exceeded the planned 13-detail bound,
+the helper stopped terminal-incomplete before any detail GET. Preserve ADVISORIES.json unchanged
+(SHA-256 ba3672a678fd51bc15f8fc06007a761e78fd0a3bc4704f88b52d216b4b7e5100).
+The old batch authorization is consumed; no batch retry, inventory rewrite or favorable ID subset.
+
+Owner-authorized completion now needs all 17 actual records. This explicit revision proposes
+17 exact detail GETs from the preserved batch, rather than the previous 13; lifetime advisory
+request cap changes from 16 to 20 (2 historical + 1 completed batch + 17 details). The 16 MiB
+lifetime response cap is unchanged, with 3,334 bytes consumed. Details remain <=1 MiB/15s each,
+no redirects/proxy/credentials/retry/pagination. A distinct --followup phase and FOLLOWUP.json
+record the one-shot attempts and raw bytes; the original terminal batch remains immutable.
+All 17 IDs must be resolved or explicitly unresolved; aliases are grouped only after full records
+prove the association. No qualification or runtime follows just because an ID is an alias.
+
+To close source/license gaps efficiently, the same reviewed follow-up may make two official
+source GETs (1 MiB/15s each) and one public deps.dev versionbatch metadata POST (<=256 KiB request,
+<=7 MiB response/30s), after the detail requests succeed. These are counted as 3 of the remaining
+7 source request slots; total source response cap remains 8 MiB, with 152,992 bytes consumed.
+This deliberately extends the original source GET-only method set, not artifact acquisition.
+The POST contains only the 604 named registry package versions in the locked inventory, excluding
+Go stdlib and commit queries. Exact package identity must match each returned request; missing,
+non-standard or ambiguous license information remains unresolved, never implicitly accepted.
+Response pagination is not followed. The provider's Go licensecheck output is scanner evidence,
+while Cargo/PyPI fields are publisher metadata as reported by the provider. Neither substitutes
+for a license guarantee or Veronica domain authority. Attribute generated data to Open Source
+Insights / deps.dev (CC-BY 4.0); preserve raw responses and assessment limitations.
+
+Fixed source URLs:
+
+- https://raw.githubusercontent.com/temporalio/sdk-python/ab52fdde33ee8ed193402625bfdba25d240a762d/temporalio/bridge/Cargo.toml
+- https://raw.githubusercontent.com/temporalio/sdk-python/ab52fdde33ee8ed193402625bfdba25d240a762d/pyproject.toml
+- POST https://api.deps.dev/v3alpha/versionbatch
+
+The official API specification is https://docs.deps.dev/api/v3alpha/ (GetVersionBatch).
+Source texts are data only; retain SDK Cargo.toml member comparison where the old manifest has
+an exact identity. License query results are associated by returned request identity, not response
+order. Returned canonical version drift is unresolved. Any transport/protocol failure stops this
+follow-up without retries. Helper/input binding, budgets, tests and exact review must close before
+these new requests; current tree remains not-qualified with no target runtime.
+
+
+Follow-up technical validation: 35 synthetic tests passed. New cases cover raw batch drift,
+17-detail/source/license phase ordering, no resume, partial failure, source Cargo member drift,
+unordered exact license response association, missing/duplicate/canonicalized/non-standard
+license data, pagination and source byte cap. The previous 29 cases remain passing. Default
+offline inputs, inventory payload reconstruction, format/scope/diff checks passed. No FOLLOWUP.json
+or actual new detail/source/license request exists; the exact combined candidate awaits review.

@@ -1,6 +1,6 @@
 # T2/T3 toolchain qualification assessment
 
-Current decision: **not-qualified / inventory and advisory dispatch review pending**.
+Current decision: **not-qualified / batch findings require follow-up review**.
 This is a local feasibility-toolchain assessment, not Blueprint acceptance, Contract conformance,
 Application readiness or a T2/T3 experiment result. T2/T3 remain unknown.
 
@@ -65,15 +65,32 @@ queries retain real versions, including Go pseudo-versions. Local packages use t
 commits; a crates.io version with a similar name is not substituted. All component-to-query
 associations are saved. The 34 native/system records without a verified OSV mapping remain open.
 
-No batch has run yet. The proposed single batch and at most 13 detail requests stay within the
-remaining lifetime 14-request / (16 MiB minus 4 bytes) allowance. Empty results only describe the
-queried database at that time. Pagination, too many IDs, partial responses or unknown mappings
-cannot produce a full-coverage conclusion. Received raw response bytes will be retained.
+The reviewed single batch completed with 608 ordered results and 3,330 response bytes. Nine
+component queries returned 17 distinct IDs; there was no pagination. [ADVISORIES.json](ADVISORIES.json)
+preserves all raw bytes, query/component associations and the terminal-incomplete outcome. The
+original 13-detail bound prevented any detail GET, so no severity, exploitability, fixed-version
+or alias conclusion has been made from IDs alone.
+
+| Affected query group | Component records | Returned IDs |
+| --- | ---: | --- |
+| Go OpenTelemetry packages | 3 | GHSA-8wmf-6v46-5gfg, GO-2026-6505 |
+| golang.org/x/crypto | 1 | GO-2026-5932 |
+| pip vendored msgpack | 1 | GHSA-6v7p-g79w-8964, PYSEC-2026-3625 |
+| pip vendored setuptools/pkg_resources | 1 | GHSA-5rjg-fvgr-3xxf, GHSA-h35f-9h28-mq5c, PYSEC-2025-49, PYSEC-2026-3447 |
+| pip vendored urllib3 | 1 | GHSA-8988-9cw3-xx77, GHSA-gh4c-6fx4-qh6g, GHSA-vxq7-64xx-v4gw, PYSEC-2026-4175, PYSEC-2026-4176, PYSEC-2026-4177 |
+| SDK ringbuf | 1 | RUSTSEC-2026-0293 |
+| SDK rustls | 1 | RUSTSEC-2026-0285 |
+
+The plan explicitly proposes 17 detail GETs for all returned IDs, changing the lifetime request
+cap from 16 to 20 while preserving the 16 MiB response cap (3,334 bytes already consumed).
+No batch retry or automatic detail execution is allowed. The new helper, plan revision and batch
+facts require exact independent review. Empty results for the other queries do not prove safety
+or cover native/system components. Full records, if retrieved, will be preserved in FOLLOWUP.json.
 
 ## Open items and next action
 
-1. Run the reviewed mapped-identity batch and assess each actual finding, without claiming native
-   or system coverage that the batch does not provide.
+1. Retrieve all 17 advisory records under the revised reviewed bound, group proven aliases and
+   assess actual experiment exposure; do not claim native/system coverage from the batch.
 2. Resolve Cargo-only membership/licenses and embedded C/UI coverage, and obtain an appropriate
    source for Go dependency license information. Existing main-package licenses are insufficient.
 3. Close Python native source/security associations and the host baseline needed for a bounded
@@ -91,3 +108,18 @@ version/source lock and relevant checks before execution. Remove only the task-o
 and generated data on exit; no global interpreter/package manager settings are changed. Framework
 private objects and publisher SBOM claims never become Veronica contract facts. No software has
 been installed, no target code imported, and no service/listener/workflow has been started here.
+
+
+## Additional official-source research
+
+Read-only browser research on 2026-10-03, separate from metered helper requests:
+
+- [SDK bridge Cargo.toml](https://raw.githubusercontent.com/temporalio/sdk-python/ab52fdde33ee8ed193402625bfdba25d240a762d/temporalio/bridge/Cargo.toml)
+  selects tls-ring by default and makes aws-lc-rs optional for FIPS. This explains a candidate
+  reason for some Cargo/SBOM differences; it does not delete the 26 conservative inventory entries.
+- [Python 3.12.15 release](https://www.python.org/downloads/release/python-31215/), published
+  2026-09-30, reports additional SSL, archive, credential-manager and parser fixes after the locked
+  3.12.14. Assess their relevance before any bounded experiment; no version was changed here.
+- [Open Source Insights API](https://docs.deps.dev/api/v3alpha/) offers batched exact-version
+  license metadata. Use it as attributed scanner/publisher-metadata evidence, retain ambiguous
+  results, and independently assess applicable obligations. It is not a legal guarantee.

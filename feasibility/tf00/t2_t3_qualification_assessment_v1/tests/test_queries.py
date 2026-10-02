@@ -362,5 +362,78 @@ class AdvisoryTests(unittest.TestCase):
         self.assertEqual(base64.b64decode(self.record()['requests'][0]['body_base64']),b'{not-json}')
 
 
+class FollowupTests(unittest.TestCase):
+    def setUp(self):
+        self.temp=tempfile.TemporaryDirectory(prefix='.t2t3-qualification-v1-test-',dir=BASE.parent)
+        self.addCleanup(self.temp.cleanup);self.directory=Path(self.temp.name)
+        self.inventory=json.loads((BASE/'INVENTORY.json').read_text())
+        self.requests,self.payload=q.license_request(self.inventory)
+        self.batch={'state':'terminal-incomplete','allowed_ids':['GHSA-%02d'%n for n in range(17)]}
+        raw=json.dumps(self.batch).encode();(self.directory/'ADVISORIES.json').write_bytes(raw)
+        self.original=raw;self.calls=[]
+        self.cargo=b'[package]\nname="synthetic"\n'
+        result=self.directory/'feasibility/tf00/t2_t3_prebuilt_recovery_v1/RESULT.md';result.parent.mkdir(parents=True)
+        result.write_text('```json\n'+json.dumps({'scan':[{}, {}, {'manifest':[{'path':'temporalio/bridge/Cargo.toml','bytes':len(self.cargo),'sha256':q.sha(self.cargo)}]}]})+'\n```\n')
+        for name,value in [('ROOT',self.directory),('ADVISORIES_SHA',q.sha(raw))]:
+            patcher=mock.patch.object(q,name,value);patcher.start();self.addCleanup(patcher.stop)
+        patcher=mock.patch.object(q,'inventory_request',return_value=(self.inventory,b'locked'))
+        patcher.start();self.addCleanup(patcher.stop)
+        patcher=mock.patch.object(q,'open_followup',side_effect=self.transport)
+        patcher.start();self.addCleanup(patcher.stop)
+
+    def record(self):return json.loads((self.directory/'FOLLOWUP.json').read_text())
+    def transport(self,url,payload,seconds):
+        self.assertEqual(self.record()['requests'][-1]['state'],'attempted');self.calls.append(url)
+        if url.startswith(q.OSV_DETAIL):raw=json.dumps({'id':url[len(q.OSV_DETAIL):],'affected':[]}).encode()
+        elif url==q.FOLLOWUP_SOURCES[0]:raw=self.cargo
+        elif url==q.FOLLOWUP_SOURCES[1]:raw=b'[project]\nname="synthetic"\n'
+        else:
+            self.assertEqual(url,q.LICENSE_BATCH);self.assertEqual(payload,self.payload)
+            # Reversed response order must still associate by exact request.
+            raw=json.dumps({'responses':[{'request':x,'version':{'versionKey':x['versionKey'],'licenseDetails':[{'license':'MIT','spdx':'MIT'}]}} for x in reversed(self.requests)]}).encode()
+        return Response(url,raw)
+
+    def test_complete_followup_preserves_batch_and_counts(self):
+        result=q.followup(self.directory)
+        self.assertEqual(result['state'],'received-review-pending');self.assertEqual(len(self.calls),20)
+        self.assertEqual(result['qualification'],'not-qualified');self.assertEqual(len(self.requests),604)
+        self.assertEqual((self.directory/'ADVISORIES.json').read_bytes(),self.original)
+        with self.assertRaisesRegex(q.Stop,'followup-already-attempted'):q.followup(self.directory)
+        self.assertEqual(len(self.calls),20)
+
+    def test_batch_drift_prevents_any_request_or_claim(self):
+        (self.directory/'ADVISORIES.json').write_bytes(b'drift')
+        with self.assertRaisesRegex(q.Stop,'batch-receipt-drift'):q.followup(self.directory)
+        self.assertFalse(self.calls);self.assertFalse((self.directory/'FOLLOWUP.json').exists())
+
+    def test_detail_failure_stops_before_source_or_license_calls(self):
+        q.open_followup.side_effect=lambda url,payload,seconds:Response(url,b'partial',partial=True)
+        with self.assertRaises(OSError):q.followup(self.directory)
+        self.assertEqual(self.record()['state'],'terminal-failed');self.assertEqual(len(self.record()['requests']),1)
+
+    def test_source_cargo_drift_stops_before_license_post(self):
+        self.cargo+=b'drift'
+        with self.assertRaisesRegex(q.Stop,'sdk-cargo-source-drift'):q.followup(self.directory)
+        self.assertEqual(len(self.calls),18);self.assertNotIn(q.LICENSE_BATCH,self.calls)
+
+    def test_wrong_license_identity_duplicate_and_missing_preserve_uncertainty(self):
+        request=self.requests[0];item={'request':request,'version':{'versionKey':request['versionKey'],'licenseDetails':[{'spdx':'MIT'}]}}
+        with self.assertRaisesRegex(q.Stop,'license-request-association'):q.validate_licenses({'responses':[item,item]},[request])
+        self.assertTrue(q.validate_licenses({'responses':[]},[request]))
+        item['version']['versionKey']={'system':'GO','name':'wrong','version':'wrong'}
+        self.assertTrue(any('identity-drift' in x for x in q.validate_licenses({'responses':[item]},[request])))
+        item['version']['licenseDetails']=[{'spdx':'non-standard'}]
+        self.assertTrue(any('nonstandard' in x for x in q.validate_licenses({'responses':[item]},[request])))
+        self.assertIn('license-pagination',q.validate_licenses({'responses':[],'nextPageToken':'page2'},[request]))
+
+    def test_phase_order_and_source_total_cap_before_socket(self):
+        ledger=q.FollowupLedger(self.directory,self.batch,self.payload)
+        with self.assertRaisesRegex(q.Stop,'details-not-complete'):q.receive_advisory(ledger,'source',q.FOLLOWUP_SOURCES[0],opener=q.open_followup)
+        ledger.data['requests']=[{'kind':'detail','url':q.OSV_DETAIL+x,'bytes':2,'identity_verified':True} for x in self.batch['allowed_ids']]
+        ledger.data['requests'] += [{'kind':'source','url':url,'bytes':1<<20,'text_verified':True} for url in q.FOLLOWUP_SOURCES]
+        with self.assertRaisesRegex(q.Stop,'source-budget'):q.receive_advisory(ledger,'license',q.LICENSE_BATCH,self.payload,opener=q.open_followup)
+        self.assertFalse(self.calls)
+
+
 if __name__ == '__main__':
     unittest.main()

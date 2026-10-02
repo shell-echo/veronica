@@ -2,7 +2,7 @@
 
 ## Status and decision
 
-`in_progress / wheel-result-and-assets-dispatch-review-pending`。Owner 在 v5 失败收口后明确要求
+`in_progress / assets-dispatch-reviewed`。Owner 在 v5 失败收口后明确要求
 继续处理并完成剩余工作；本独立切片承接该授权，不恢复 v5 已消费的许可。
 先解决错误信息丢失并用零网络合成 worker 定位边界，再审查精确技术候选，
 按实际诊断决定修复；不能把推测写成 v5 根因。当前未发行执行 receipt，技术候选完成并经独立派发审查后才允许以下有界获取与导入。
@@ -146,3 +146,12 @@ GET、三项 exact artifacts 各一次 GET，最多 15 个 OSV POST；时间、�
 assets worker 只进行受限归档解码和静态检查；不执行所下载的 Python/CLI/protobuf，
 不启动 Temporal/T2/T3。只有 wheel evidence 与该派发均独立通过，才发行 assets receipt。
 当前 `RESULT.md` 缺失，工具链 qualification 仍未通过。
+
+## Reviewed assets dispatch
+
+Wheel evidence 与本计划限定的一次 assets 派发独立审查均=`0 blocker / 0 major / 0 minor`。
+下列 receipt 只授权一次既定静态 assets 调用，实际结果仍须审查。
+
+V6WheelEvidenceReview=passed; WheelSHA256=7e6b5a0bdce1a626a9afb42c56cf7fdc07ad0fa27c93b808ca2fdc44f050d8f9
+
+V6AssetsExecutionReview=passed; CodeSHA256=47232d6a2bf788e570c07d65e866c4cdddaa0e51026593e4188ab427f99bb584; LocksSHA256=8925006e89e86f58fa103006ea4ad3a363e7170948fa95894f1722f72ac8c4b0; TestsSHA256=1e0a9d2018971af6bfc28a7125b630325f45ce4c931205190418b025b922abf0; DecoderSHA256=845261c8fe909a4c0cf15ba567ef4c5416113fb0775ae8eda5ccb571578c445d; IncidentSHA256=fd9bb4d115a05f8f8618c2b3f92b8e56496833256d93017f4d79c965a8b49480; WheelSHA256=7e6b5a0bdce1a626a9afb42c56cf7fdc07ad0fa27c93b808ca2fdc44f050d8f9

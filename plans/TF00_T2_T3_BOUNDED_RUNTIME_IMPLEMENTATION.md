@@ -407,3 +407,8 @@ observations and complete cleanup are retained in immutable records. F1 reductio
 pass/pass. The [result report](../feasibility/tf00/t2_t3_bounded_runtime/REPORT.md) summarizes exact
 coverage, evidence and limits; it remains pending independent result review. No additional target
 invocation is authorized. Raw pending-review labels remain unchanged after any report acceptance.
+
+Initial final-result review identified one current-state documentation Major: the STATUS table row
+still carried the consumed ancestor-recovery dispatch. The row is now synchronized to the completed
+matrix, pending result review and no further invocation. No raw evidence or implementation changed;
+exact corrective review remains required. T5/T6/T7 and BP05 boundaries are unchanged.

@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-`in_progress / advisory-findings-followup-review-pending`. The owner authorized completion of remaining work.
+`in_progress / advisory-license-followup-dispatched`. The owner authorized completion of remaining work.
 This is the remaining assessment within the existing toolchain qualification gate, not a new
 architecture stage. It consumes completed static evidence and resolves the recorded license,
 source, component-version and advisory questions. Only one exact SDK wheel reacquisition is proposed below to recover missing SBOM/lock text; no executable is loaded.
@@ -280,3 +280,7 @@ unordered exact license response association, missing/duplicate/canonicalized/no
 license data, pagination and source byte cap. The previous 29 cases remain passing. Default
 offline inputs, inventory payload reconstruction, format/scope/diff checks passed. No FOLLOWUP.json
 or actual new detail/source/license request exists; the exact combined candidate awaits review.
+
+Batch facts, explicit follow-up scope/budget revision and exact helper independently reviewed
+0 blocker / 0 major / 0 minor. One --followup invocation is dispatched under the limits above.
+This consumes no artifact allowance and grants no runtime or qualification conclusion.

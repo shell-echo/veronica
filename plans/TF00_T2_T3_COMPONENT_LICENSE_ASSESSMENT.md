@@ -2,13 +2,13 @@
 
 ## Status and scope
 
-`in_progress / license-pagination-dispatch-ready`. The owner authorized autonomous completion of
+`in_progress / final-assessment-in-progress`. The owner authorized autonomous completion of
 remaining work. This assessment is inside the existing toolchain qualification gate; the other
 gate is actual T2/T3 experiments. Neither gate is complete. Toolchain state remains **not-qualified**.
 
 Inventory, fixed source research and all returned advisory detail records now exist. The current
-reviewed action is to finish up to six bounded license response pages, then independently review the
-complete license/security/source assessment. No runtime is authorized by this plan.
+action is to finish the license/security/source assessment using the completed pagination,
+then independently review the decision. No runtime is authorized by this plan.
 
 ## Applicable inputs
 
@@ -128,7 +128,7 @@ association, cross-page duplicates, repeated/malformed cursor, page exhaustion a
 Default offline verification, input/payload SHA, actual paths, UTF-8/LF (raw SBOM exempt), cleanup
 and git diff --check pass. Independent exact review of follow-up facts, scope and helper is
 0 blocker / 0 major / 0 minor. The unique bounded --license-pages invocation is now dispatchable;
-LICENSE_PAGES.json does not exist yet. Qualification and runtime remain unauthorized by this review.
+Qualification and runtime remain unauthorized by this review.
 
 After pagination: review license coverage/obligations, all 10 advisory groups and native/source/host
 limitations. Only an independent review of the exact final assessment can close qualification.
@@ -162,3 +162,14 @@ Known advisories, Cargo-only/embedded native/UI coverage, component license attr
 host baseline must be assessed before bounded runtime. Python 3.12.15 security fixes postdate the
 locked 3.12.14 and require exposure/upgrade consideration. Full project architecture, T2/T3
 experiments and BP05 eligibility remain unfinished; inventory completion does not change that.
+
+## Completed license pagination
+
+The unique six-page invocation completed: 502,310 response bytes, 604/604 unique requested versions,
+no remaining token, state received-with-gaps. LICENSE_PAGES.json SHA-256 is
+fe6e53247751b7437a44893cd6a7bb7b5ea7366293dcfd60fad3ce006f4ad12b. All raw body SHA/lengths match.
+Source lifetime totals are 14 requests / 767,046 bytes; the request allowance is consumed.
+There is no automatic resume or further acquisition. Five scanner issues remain: two missing Go
+licenses (cactus statsd and nexus-proto-annotations), resolvelib's non-standard label, and idna/packaging
+canonical version differences. Complete-source reading and preserved bundled texts will assess
+those issues without mutating the raw response. Toolchain remains not-qualified.

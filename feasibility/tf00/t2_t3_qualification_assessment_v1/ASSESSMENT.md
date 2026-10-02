@@ -1,6 +1,6 @@
 # T2/T3 toolchain qualification assessment
 
-Current decision: **not-qualified / full advisory triage and license pagination review pending**.
+Current decision: **not-qualified / final license/security/source assessment in progress**.
 This is a local feasibility-toolchain assessment, not Blueprint acceptance, Contract conformance,
 Application readiness or a T2/T3 experiment result. T2/T3 remain unknown.
 
@@ -85,12 +85,14 @@ The reviewed 17-detail follow-up completed with 83,953 bytes and no missing reco
 alias lists collapse the 17 IDs to 10 groups; [FOLLOWUP.json](FOLLOWUP.json) preserves every full
 record and original ID. Advisory lifetime usage is now 20 requests / 87,287 bytes; no more OSV
 requests are authorized. Empty results elsewhere do not prove safety or cover native/system code.
-The license batch returned only its first 100 of 604 records. The plan now proposes six bounded
-continuation pages using the returned cursor and unchanged request set; no page has run yet.
+The seed batch returned 100 records. Six reviewed continuation pages have now completed the
+604-version set without a remaining token. LICENSE_PAGES.json preserves all raw pages; five
+scanner association/license issues remain for assessment. Source totals are 14 requests /
+767,046 bytes; all metered requests have been consumed.
 
 ## Open items and next action
 
-1. Finish the six bounded license response pages, then review all 10 advisory groups and actual
+1. Assess the five remaining license scanner issues, then review all 10 advisory groups and actual
    experiment exposure; do not claim native/system coverage from the package batch.
 2. Resolve Cargo-only membership/licenses and embedded C/UI coverage, and obtain an appropriate
    source for Go dependency license information. Existing main-package licenses are insufficient.
@@ -156,3 +158,17 @@ remain in inventory and license checks. The first deps.dev page has 100 unique r
 one empty license field (old cactus/go-statsd-client/statsd), and 504 versions still absent because
 of pagination. There is no inference of 504 license violations from missing pages. Total source
 usage after this follow-up is eight requests / 264,736 bytes; raw original records are immutable.
+
+## Completed pagination facts
+
+[LICENSE_PAGES.json](LICENSE_PAGES.json) adds 502,310 bytes across six POSTs. There are 604 unique
+requested response identities across seed and pages, with no pagination token left. Exact raw
+SHA-256: fe6e53247751b7437a44893cd6a7bb7b5ea7366293dcfd60fad3ce006f4ad12b.
+
+- cactus/go-statsd-client/statsd and nexus-proto-annotations have empty scanner license fields.
+- resolvelib 1.2.1 has licenseDetails text ISC License but a non-standard SPDX classification.
+- idna 3.18 and packaging 26.2 return 3.18.0 and 26.2.0 respectively; both responses retain the
+  exact requested release in upstreamIdentifiers and publisher artifact links.
+
+These five records are explicit assessment questions, not five proven license violations.
+The multiple-license arrays on Go records do not express OR; retain each applicable notice.

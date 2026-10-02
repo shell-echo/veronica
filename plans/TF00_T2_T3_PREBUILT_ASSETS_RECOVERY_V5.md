@@ -2,11 +2,12 @@
 
 ## Status and decision
 
-`blocked / assets-worker-failed-result-review-pending`。计划和技术修正复审、
+`blocked / reviewed-terminal-no-retry`。计划和技术修正复审、
 wheel 派发及 wheel 结果、assets 派发独立审查均=`0/0/0`。
 仓库所有者已授权连续完成本路线剩余三项；wheel 恢复成功，但唯一 assets
 调用在三个 metadata 和三个工件 GET 成功后因 decode worker 非零退出终止。
-当前只完成失败结果的独立审查与收口，不得再次调用、恢复 receipt 或重取资产。
+失败结果独立审查=`0/0/0`，已接受为受限失败记录并完成终态收口；
+不得再次调用、恢复 receipt 或重取资产。
 新 v5 `RESULT.md` 保留原字节；新 wheel quarantine、scratch 已清理。
 旧 v3 decoder 结果和 v4 事故原件保持不变。底层异常文本被截断，
 根因未证实；不能声称 decoder 未导入或静态检查已经完成。
@@ -240,7 +241,8 @@ V5WheelEvidenceReview=passed; WheelSHA256=9f988563de3cfccfc8a6bdb75cfb17cbbd1b2a
 
 `AssetsPreflight=passed; AssetsDispatchReview=passed; AssetsDispatchReviewCounts=0/0/0;
 AssetsExecutionState=terminal-failed; AssetsExecutionReceipt=consumed-and-revoked;
-AssetsResultReview=pending`。
+AssetsResultReview=passed; AssetsResultReviewCounts=0/0/0;
+AssetsResultAcceptance=limited-failure-record`。
 派发前 43 项隔离测试与一次真实 sandbox/RSS canary 通过；调用内部的 canary
 也通过并记录于结果。只授权一次 `--stage assets`，现已消费；下行 receipt 已撤销。
 
@@ -273,7 +275,12 @@ Python/CLI/protobuf，也未启动 Temporal/T2/T3 runtime。不得填入推测�
 worker 异常证明最末异常信息不会丢失；再根据可获得的完整诊断决定修复方案。
 本结果不足以定位解码根因，不授权通过放宽 sandbox/RSS/预算或再次获取来猜测。
 任何新 wheel/asset 获取须另行明确锁定并审查，不能恢复本路线的已消费许可。
-当前仅完成此次失败结果的独立审查，不自动创建 successor。
+此次失败结果已完成独立 exact review=`0/0/0`，只接受其失败事实、计数、
+清理与未决风险记录；不接受为 assets 静态证据或工具链资格。原始结果和输入
+无漂移，已通过四路径、格式/链接、预算复算、absence 和标准 Git 检查。
+本路线的单次 wheel/assets 调用与结果审查均已处理，路线终态关闭，
+没有剩余可派发动作；这不表示资格目标达成，也不减少原 2 个未完成关口。
+不自动创建 successor。
 
 ## Validation and review
 

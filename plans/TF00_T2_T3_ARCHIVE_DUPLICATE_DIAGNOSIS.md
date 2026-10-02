@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-`planned / v8-result-and-diagnostic-plan-review-pending`。Owner 已授权继续完成剩余工作。
+`in_progress / technical-and-wheel-dispatch-review-pending`。Owner 已授权继续完成剩余工作。
 本切片不放行重复路径，不形成资格结论，只查清已锁full archive的实际重复条目。
 先审查v8失败结果和本诊断范围，再创建并审查离线技术候选，不增加原两个宏观关口。
 
@@ -73,3 +73,16 @@ Python/CLI/protobuf/Temporal，不启动listener、不push/PR/部署、不重试
 
 实际重复可能包含冲突或不支持格式，archive仍可能不合格；即便重复解释清楚，
 完整native/许可证/组件安全评估和T2/T3实验仍未完成。RSS仍是采样而非硬限制。
+
+## Independent plan review
+
+v8失败原件与本计划独立审查=`0 blocker / 0 major / 0 minor`；允许创建离线技术候选。
+尚无新wheel/assets执行receipt；只读诊断不形成工具链资格。
+
+## Offline technical candidate
+
+新目录三文件已创建；58项合成测试通过（55项外层deny-default sandbox，3项直接启动
+production sandbox worker/sampler），默认offline验证、路径/格式与旧摘要检查通过。
+Audit全流扫描仅输出重复identity与计数，无投影/metadata捕获/native提取；ordinary
+scan仍拒绝重复。网络仅wheel四请求与Python两请求，禁止CLI/protobuf/advisory。
+当前尚无实际请求、下载包import或execution receipt；请求独立审查technical及计划内唯一wheel派发。

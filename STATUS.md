@@ -9,7 +9,7 @@ prebuilt v5 路线在第 1 个工具链资格关口受阻：wheel 恢复及其�
 唯一 assets 调用在三个工件 GET/校验成功后因 decode worker 非零退出失败。
 底层异常被日志截断，根因/import 到达情况未知；原始失败结果独立审查=`0/0/0`，已完成终态收口，
 v5 不重试。scratch/quarantine 已清理，执行 receipt 已撤销；历史事故原件不变。
-Owner 已再次授权继续，v6 已补诊断与真实 sandbox 合成 worker 覆盖，50 项测试通过；技术及限定 wheel 派发复审通过 0/0/0，已发行唯一 wheel 执行 receipt；assets 仍关闭。
+Owner 已再次授权继续，v6 已补诊断与真实 sandbox 合成 worker 覆盖，50 项测试通过；真实 wheel 获取、native 导入及小型解码探针成功；原始证据与 assets 限定派发待独立审查。
 工具链仍 `not-qualified`，TF00 v2 结论未改变，原 2 个关口/2 个交付项均未完成。
 BP05 仍为 `planned`且未授权；Blueprint、Contract、Application 与项目整体尚未完成。
 BP04 r24 已完成 B1、corrected D0 与 D3 independent `0/0/0` reviews、D1 package-external trusted tuple、D2
@@ -358,7 +358,7 @@ correction successor `2a513be` 已通过独立 `0/0/0` review 并接受；R4 can
 | TF00-T2-T3-PREBUILT-RSS-MONITOR-CORRECTION | `accepted` | [T2/T3 prebuilt RSS monitor correction](plans/TF00_T2_T3_PREBUILT_RSS_MONITOR_CORRECTION.md) 计划初审=`0/2/0`、修正复审=`0/0/0`；v4 三文件技术候选初审=`0/1/0`、唯一同范围修正复审=`0/0/0`，接受为 preexecution-only。代码 SHA-256=`bbc53970b9c28e0e506d47f1187e2c15c76d616480d87ff554185f974d3316e9`、锁 SHA-256=`3021e387ef7020f72dafd5ce735b47db9632107497ef38b0fbda01685838a866`；当前/无 Git 投影各 42 项测试与 offline canary 通过。新 assets 执行 receipt 缺失，0 新 GET/import/runtime；工具链=`not-qualified`、T2/T3=`unknown`、BP05 blocked。后继 v4 assets 路线已 terminal blocked、receipt 已撤销；恢复仅可通过另行获仓库所有者授权的 successor，不自动恢复或重试当前路线；原 2 关口/2 交付项不增加。 |
 | TF00-T2-T3-PREBUILT-ASSETS-EVIDENCE-EXECUTION-V4 | `blocked` | [T2/T3 v4 assets evidence execution](plans/TF00_T2_T3_PREBUILT_ASSETS_EVIDENCE_EXECUTION_V4.md) 独立 exact plan review=`0/0/0`；receipt candidate 验证时既有测试误调用内部 `asset_evidence()`，mock 在 metadata 前抛错，产生 `terminal-failed` 事故 [RESULT.md](feasibility/tf00/t2_t3_prebuilt_supplement_v4/RESULT.md)（SHA-256=`fd9bb4d115a05f8f8618c2b3f92b8e56496833256d93017f4d79c965a8b49480`），并按 finally 清理了 v3 wheel quarantine。新 assets GET/attempts=`0`、decoder import=`0`、runtime=`0`；v4 scratch/相关进程/listener 缺失。receipt 已撤销且未复审，当前 gate 拒绝 assets；本路线 terminal blocked、不自动恢复或重试。原 2 关口/2 交付项不增加，工具链=`not-qualified`、T2/T3=`unknown`、BP05 blocked。 |
 | TF00-T2-T3-PREBUILT-ASSETS-RECOVERY-V5 | `blocked` | [T2/T3 v5 assets recovery](plans/TF00_T2_T3_PREBUILT_ASSETS_RECOVERY_V5.md) 计划/技术、wheel 派发/结果、assets 派发独立审查均=`0/0/0`。wheel 恢复成功；唯一 assets 调用在 metadata 3/3、工件 3/3（98,334,430 bytes）后因 decode worker 非零退出失败。原始 RESULT SHA=`cb1d6b988f367ea515e80a23aa26d8f235f5fba52f3fc992093665ea5ba9ef79`，底层异常被截断，根因/import 到达情况未知；当前 `reviewed-terminal-no-retry`。scratch/quarantine 已清理，两个执行 receipt 撤销，无重试；失败结果独立审查=`0/0/0`，仅接受为失败记录；路线已终态收口，无剩余可派发动作。工具链=`not-qualified`、T2/T3=`unknown`、BP05 blocked，原 2 关口/2 未完成交付项不变。 |
-| TF00-T2-T3-PREBUILT-DECODE-RECOVERY-V6 | `in_progress` | v5 失败后的有界诊断与解码恢复 | [T2/T3 v6 decode recovery](plans/TF00_T2_T3_PREBUILT_DECODE_DIAGNOSTIC_RECOVERY_V6.md) | owner 已再次授权继续；技术与 wheel 派发审查通过 0/0/0；50 项测试通过，唯一 wheel 获取+导入探针已获准，assets 仍关闭。v5 原件不动，工具链仍 not-qualified、T2/T3 unknown。 |
+| TF00-T2-T3-PREBUILT-DECODE-RECOVERY-V6 | `in_progress` | v5 失败后的有界诊断与解码恢复 | [T2/T3 v6 decode recovery](plans/TF00_T2_T3_PREBUILT_DECODE_DIAGNOSTIC_RECOVERY_V6.md) | owner 已再次授权继续；技术与 wheel 派发审查 0/0/0；50 项测试通过；唯一 wheel 获取/native import/probe 成功，证据及 assets 派发待审；wheel receipt 已撤销。v5 原件不动，工具链仍 not-qualified、T2/T3 unknown。 |
 | BP05 | `planned` | TF00 v2=`2 pass / 5 unknown / blocked-terminal`；受影响结论规则的计划修正已审查通过。五项结论、BP05 最终接受、CT00 与 canonical writer 仍阻塞。 |
 
 ## 换机续作入口

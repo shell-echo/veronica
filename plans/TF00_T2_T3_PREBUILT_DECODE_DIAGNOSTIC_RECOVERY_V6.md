@@ -2,7 +2,7 @@
 
 ## Status and decision
 
-`in_progress / wheel-dispatch-reviewed`。Owner 在 v5 失败收口后明确要求
+`in_progress / wheel-result-and-assets-dispatch-review-pending`。Owner 在 v5 失败收口后明确要求
 继续处理并完成剩余工作；本独立切片承接该授权，不恢复 v5 已消费的许可。
 先解决错误信息丢失并用零网络合成 worker 定位边界，再审查精确技术候选，
 按实际诊断决定修复；不能把推测写成 v5 根因。当前未发行执行 receipt，技术候选完成并经独立派发审查后才允许以下有界获取与导入。
@@ -127,4 +127,22 @@ RSS 为采样监控并非硬内存隔离；许可证、embedded component 和 ad
 
 V6TechnicalReview=passed; CodeSHA256=47232d6a2bf788e570c07d65e866c4cdddaa0e51026593e4188ab427f99bb584; LocksSHA256=8925006e89e86f58fa103006ea4ad3a363e7170948fa95894f1722f72ac8c4b0; TestsSHA256=1e0a9d2018971af6bfc28a7125b630325f45ce4c931205190418b025b922abf0; DecoderSHA256=845261c8fe909a4c0cf15ba567ef4c5416113fb0775ae8eda5ccb571578c445d; IncidentSHA256=fd9bb4d115a05f8f8618c2b3f92b8e56496833256d93017f4d79c965a8b49480
 
-V6WheelExecutionReview=passed; CodeSHA256=47232d6a2bf788e570c07d65e866c4cdddaa0e51026593e4188ab427f99bb584; LocksSHA256=8925006e89e86f58fa103006ea4ad3a363e7170948fa95894f1722f72ac8c4b0; TestsSHA256=1e0a9d2018971af6bfc28a7125b630325f45ce4c931205190418b025b922abf0; DecoderSHA256=845261c8fe909a4c0cf15ba567ef4c5416113fb0775ae8eda5ccb571578c445d; IncidentSHA256=fd9bb4d115a05f8f8618c2b3f92b8e56496833256d93017f4d79c965a8b49480
+V6WheelExecutionReview=consumed-and-revoked; CodeSHA256=47232d6a2bf788e570c07d65e866c4cdddaa0e51026593e4188ab427f99bb584; LocksSHA256=8925006e89e86f58fa103006ea4ad3a363e7170948fa95894f1722f72ac8c4b0; TestsSHA256=1e0a9d2018971af6bfc28a7125b630325f45ce4c931205190418b025b922abf0; DecoderSHA256=845261c8fe909a4c0cf15ba567ef4c5416113fb0775ae8eda5ccb571578c445d; IncidentSHA256=fd9bb4d115a05f8f8618c2b3f92b8e56496833256d93017f4d79c965a8b49480
+
+## Actual wheel result and proposed assets dispatch
+
+唯一 wheel 调用成功退出。原始 `WHEEL_RECOVERY_RESULT.md` SHA-256=
+`7e6b5a0bdce1a626a9afb42c56cf7fdc07ad0fa27c93b808ca2fdc44f050d8f9`；
+3/3 metadata GET 共 251,322 bytes、1/1 wheel GET 共 640,560 bytes；无新 advisory。
+真实 sandbox canaries 通过，exact native Digest/module origin/version/backend 检查通过，
+17-byte plaintext → 26-byte Zstandard frame → 原文一致。累计 transfer=100,967,623，
+metadata=2,356,396，advisory 仍 1 次/2 bytes。wheel receipt 已消费撤销。
+新 wheel 按结果内 uid/inode/mode/size/hash 留在 v6 quarantine，scratch 已缺失，
+无关联 worker/sampler。旧 v5 根因仍未知，不把本次成功回填为旧运行成功。
+
+提请独立审查原始 wheel 证据及下阶段限定派发：一次 assets 调用，三个既定 metadata
+GET、三项 exact artifacts 各一次 GET，最多 15 个 OSV POST；时间、资源、来源、
+固定写路径、累计预算及失败停止/清理要求全部取本计划与未变的 v6 LOCKS。
+assets worker 只进行受限归档解码和静态检查；不执行所下载的 Python/CLI/protobuf，
+不启动 Temporal/T2/T3。只有 wheel evidence 与该派发均独立通过，才发行 assets receipt。
+当前 `RESULT.md` 缺失，工具链 qualification 仍未通过。

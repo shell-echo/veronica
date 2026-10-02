@@ -179,3 +179,10 @@ explicit limitations; any material concern not containable by the implementation
 Final independent review must assess this scope distinction, not approve an unimplemented mitigation.
 Raw license pagination review was 0/0/1; its sole minor (obsolete dispatchable wording) is corrected
 in this candidate, with consumed/no-longer-dispatchable status. No new helper request occurred.
+
+Final assessment review returned 0 blocker / 2 major / 1 minor. The correction uses the locked
+SDK's nested TelemetryConfig API and prevents default Runtime creation/bypass; it narrows the
+native-loading restriction to reject arbitrary paths while permitting the exact checked closure.
+The license summary now distinguishes 599 scanner-metadata interpretations from five source/text
+exceptions. The Nexus tag is confirmed as the sole parent of the license-only addition. Corrected
+assessment review is pending; raw results and not-qualified execution status remain unchanged.

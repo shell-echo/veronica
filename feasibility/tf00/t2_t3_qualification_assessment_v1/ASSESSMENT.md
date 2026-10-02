@@ -186,13 +186,14 @@ future local copy and retain this source attribution. Do not rewrite the raw sca
 | Scanner issue | Verified evidence and disposition |
 | --- | --- |
 | cactus statsd empty license | Exact pseudo-version source resolves to cb0885a1018c53bc05535cfbbd1fb858430b9f8c; its [LICENSE.md](https://raw.githubusercontent.com/cactus/go-statsd-client/cb0885a1018c53bc05535cfbbd1fb858430b9f8c/LICENSE.md) grants MIT terms. Preserve Eli Janssen's notice. Closed for this assessment. |
-| nexus annotations v0.1.0 empty license | The tag lacks a license. Upstream subsequently [added MIT](https://github.com/nexus-rpc/nexus-proto-annotations/commit/835bd8d49cb45c8efa22614164b90335f7e56918); the [comparison from v0.1.0](https://github.com/nexus-rpc/nexus-proto-annotations/compare/v0.1.0...835bd8d49cb45c8efa22614164b90335f7e56918) has exactly one changed file, LICENSE, 21 additions and zero deletions. The source code is unchanged. Apply and retain this [published grant](https://raw.githubusercontent.com/nexus-rpc/nexus-proto-annotations/835bd8d49cb45c8efa22614164b90335f7e56918/LICENSE) for the identical code; do not claim the old tag contained it. |
+| nexus annotations v0.1.0 empty license | The tag lacks a license. Upstream subsequently [added MIT](https://github.com/nexus-rpc/nexus-proto-annotations/commit/835bd8d49cb45c8efa22614164b90335f7e56918); the [comparison from v0.1.0](https://github.com/nexus-rpc/nexus-proto-annotations/compare/v0.1.0...835bd8d49cb45c8efa22614164b90335f7e56918) has exactly one changed file, LICENSE, 21 additions and zero deletions. The [v0.1.0 tip](https://github.com/nexus-rpc/nexus-proto-annotations/commits/v0.1.0/) is e558d6edaf84e280dddfc87b5b8ce1662f66ac8b, the license addition's sole parent; this establishes that the comparison covers the released tree, with unchanged source code. Apply and retain this [published grant](https://raw.githubusercontent.com/nexus-rpc/nexus-proto-annotations/835bd8d49cb45c8efa22614164b90335f7e56918/LICENSE) for the identical code; do not claim the old tag contained it. |
 | resolvelib non-standard SPDX | Exact bundled 751-byte text in recovery scan/0/licenses is ISC, SHA f388fd38cad13112c1dc0f669bbe80e7f84541edbafb72f3030d2ca7642c3c9d. It matches the [ISC permission/notice structure](https://spdx.org/licenses/ISC.html). The scanner's original text also says ISC License. Closed with bundled-text evidence. |
 | idna 3.18 to 3.18.0 | The response itself retains exact upstream release 3.18 in both identifiers and publisher links. [Python version comparison](https://packaging.python.org/en/latest/specifications/version-specifiers/#version-matching) pads release segments with zeroes. Bundled BSD-3-Clause text SHA 1a9a4f0e3d479a27240ddd59a9137a66ab4a0f9dfdc8ca6188cc0bfd85187f04 independently confirms the notice. This is normalization, not an artifact substitution. |
 | packaging 26.2 to 26.2.0 | Same documented zero-padding plus exact upstream identifiers. Bundled LICENSE SHA cad1ef5bd340d73e074ba614d26f7deaca5c7940c3d8c34852e65c4909686c48 expressly permits either Apache or BSD; both full notices are captured. Closed without changing the locked version. |
 
-All 604 registry responses now have a source-based licensing interpretation. This does not transform
-scanner data into legal authority. In particular, multiple Go license arrays are not OR expressions.
+All 604 registry responses now have a recorded licensing interpretation: 599 use attributed
+exact-version scanner metadata; the five exceptions additionally use source or bundled-text evidence.
+This does not transform scanner data into legal authority. In particular, multiple Go license arrays are not OR expressions.
 Keep all notices rather than selecting just the least restrictive-looking string.
 
 The three MPL-2.0 entries are go-sql-driver/mysql, certifi and option-ext. The [MPL FAQ](https://www.mozilla.org/en-US/MPL/2.0/FAQ/)
@@ -252,10 +253,15 @@ selects CoreLogBufferedConsumer in that configuration path. MetricsCallBuffer in
 uses crossbeam_channel, not ringbuf.
 
 This is source-level reachability evidence for the observed SDK configuration paths, not a global
-binary call-graph proof or a claim that ringbuf 0.5.1 is fixed. Require an explicit Runtime with
-logging=None, metrics=None, disable_environment_info=True and no default runtime creation. No
-custom CoreLog consumer, MetricBuffer or later telemetry mutation is eligible. The implementation
-review must verify these arguments and every Client/Worker binding before any target import/run.
+binary call-graph proof or a claim that ringbuf 0.5.1 is fixed. The locked SDK's
+[Runtime API](https://raw.githubusercontent.com/temporalio/sdk-python/ab52fdde33ee8ed193402625bfdba25d240a762d/temporalio/runtime.py)
+requires `Runtime(telemetry=TelemetryConfig(logging=None, metrics=None),
+disable_environment_info=True)`. Call `Runtime.prevent_default()` before any default-runtime access;
+never call `Runtime.set_default()`, which would bypass that prevention. Every Client must receive
+the explicit Runtime and every Worker must use such a Client. No custom CoreLog consumer,
+MetricBuffer or later telemetry mutation is eligible. Before target import/run, implementation
+review must verify the argument nesting, ordering and every binding. Execution acceptance must
+also include a negative check that default-runtime creation is rejected.
 If it cannot establish the boundary, replace the SDK with a separately qualified fixed build.
 
 ## Mandatory execution acceptance requirements
@@ -273,8 +279,13 @@ The final positive proposal is only readiness to author/review their implementat
    user-directory access must be denied at the process boundary and tested. Local port binding
    alone is not isolation from other local processes. No external callbacks or Nexus services.
 3. Disable SDK telemetry as above. Keep pip and its vendored msgpack/urllib3 outside execution.
-   Do not invoke source builds, OpenPGP, arbitrary archive/XML parsing, Tcl/Tk or dynamic library
-   loading. Use fixed JSON/protobuf fixture shapes; enforce payload/count/time/resource limits.
+   Do not invoke source builds, OpenPGP, arbitrary archive/XML parsing or Tcl/Tk. Prohibit arbitrary
+   or user-controlled dlopen/ctypes/plugin loading and import/dynamic-loader search-path drift.
+   Permit only the precisely locked and statically inspected native closure, including the SDK
+   temporal_sdk_bridge.abi3.so, required Python/protobuf modules and their checked OS dependencies.
+   Verify paths, digests and dependencies before use; negative checks must reject altered modules,
+   unlisted native paths and injected loader/search settings. Use fixed JSON/protobuf fixture
+   shapes; enforce payload/count/time/resource limits.
    Every fixture's actual required imports and APIs must be checked; merely listing prohibitions
    is not proof. These are local experimental restrictions, not Veronica domain semantics.
 4. Python [3.12.15 security fixes](https://www.python.org/downloads/release/python-31215/) postdate

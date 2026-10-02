@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-`in_progress / final-assessment-in-progress`. The owner authorized autonomous completion of
+`in_progress / final-assessment-review-pending`. The owner authorized autonomous completion of
 remaining work. This assessment is inside the existing toolchain qualification gate; the other
 gate is actual T2/T3 experiments. Neither gate is complete. Toolchain state remains **not-qualified**.
 
@@ -93,41 +93,35 @@ The license payload is 48,644 bytes, SHA-256
 78f585e955b167685caf055076e62bda9225f5febe08aef499f7013e3b2e15a7: 218 GO + 362 CARGO + 24 PYPI.
 It excludes Go stdlib and the three commit queries. No new artifact acquisition was needed.
 
-## Remaining finite license pagination dispatch
+## Consumed finite license pagination dispatch
 
-The reviewed revision replaces no-pagination only for the existing deps.dev response. Allow at
-most six additional POSTs to https://api.deps.dev/v3alpha/versionbatch. Send the same 604 requests
-and only the previous response's pageToken. Source lifetime request cap explicitly changes from
-12 to 14; the 8 MiB response cap is unchanged. Current source usage is 8 requests / 264,736 bytes.
-Each page: <=256 KiB request, <=1 MiB response, 15s deadline. No redirects, proxy, credentials,
-retry, arbitrary URL, new package query or artifact. A token still present after six pages remains
-unresolved. OSV allowance is exhausted at 20 requests / 87,287 bytes; no more OSV request is allowed.
-Lifetime artifact transfer remains 477,819,343 under the unchanged 491,100,884 cap.
+The reviewed invocation used exactly six additional POSTs to
+https://api.deps.dev/v3alpha/versionbatch with the same 604 requests and each preceding response's
+pageToken. Source request cap was explicitly raised from 12 to 14; the 8 MiB response cap stayed
+unchanged. Each request was limited to 256 KiB, each response to 1 MiB and 15s. No redirect, proxy,
+credential, retry, new package query or artifact was permitted. The exclusive LICENSE_PAGES.json
+ledger records tokens/request digests before I/O and all raw responses; identity association is
+by exact returned request, not order. All 604 identities arrived with no remaining token.
+The execution is consumed and no longer dispatchable; the existing ledger prevents reentry.
 
-One exclusive LICENSE_PAGES.json ledger and --license-pages claim bind exact inventory and
-FOLLOWUP SHA plus the seed payload identity. Persist bounded cursor and request-body SHA before
-I/O; reject repeated/malformed tokens. Preserve raw response bytes, size/SHA and source totals.
-Associate records by exact returned request, not response order. Reject duplicate/unrequested
-keys across seed/pages. Completion requires all 604 unique requested versions and no next token.
-Missing/canonicalized/non-standard/empty license information remains unresolved even after all
-pages arrive. The helper cannot resume automatically after any outcome.
+OSV allowance is exhausted at 20 requests / 87,287 bytes. Source allowance is exhausted at
+14 requests / 767,046 bytes. Artifact lifetime remains 477,819,343 under 491,100,884; no new
+artifact is authorized. No further metered request or automatic resume is available.
 
-Official API: https://docs.deps.dev/api/v3alpha/ (GetVersionBatch). The provider reports Cargo/PyPI
-publisher metadata and Go licensecheck classifications. Attribute generated data to Open Source
-Insights / deps.dev (CC-BY 4.0); these are scanner observations, not a legal guarantee or a platform
-fact. Browser research is separate unmetered public-source reading; do not invent byte accounting.
-Source text is never imported/executed; offline TOML uses the already installed host Python 3.13.15
-standard library, separately from the target Python 3.12 qualification.
+Official API: https://docs.deps.dev/api/v3alpha/ (GetVersionBatch). Cargo/PyPI metadata and Go
+licensecheck classifications are attributed to Open Source Insights / deps.dev (CC-BY 4.0).
+They are scanner observations, not a legal guarantee or platform fact. Browser research is
+separate public-source reading with no invented byte accounting. No source was executed.
 
 ## Validation and acceptance
 
-Before pagination: exact independent review of full follow-up facts, this scope revision and
+Before pagination, exact independent review covered the full follow-up facts, scope revision and
 helper. Forty synthetic tests pass, covering receipt drift, request claims/order, bounds, no resume,
 malformed/partial/oversize responses, wrong IDs/counts, deadline/signals, exact unordered license
 association, cross-page duplicates, repeated/malformed cursor, page exhaustion and full 604 coverage.
 Default offline verification, input/payload SHA, actual paths, UTF-8/LF (raw SBOM exempt), cleanup
 and git diff --check pass. Independent exact review of follow-up facts, scope and helper is
-0 blocker / 0 major / 0 minor. The unique bounded --license-pages invocation is now dispatchable;
+0 blocker / 0 major / 0 minor. The unique bounded --license-pages invocation has been consumed and is no longer dispatchable;
 Qualification and runtime remain unauthorized by this review.
 
 After pagination: review license coverage/obligations, all 10 advisory groups and native/source/host
@@ -169,7 +163,19 @@ The unique six-page invocation completed: 502,310 response bytes, 604/604 unique
 no remaining token, state received-with-gaps. LICENSE_PAGES.json SHA-256 is
 fe6e53247751b7437a44893cd6a7bb7b5ea7366293dcfd60fad3ce006f4ad12b. All raw body SHA/lengths match.
 Source lifetime totals are 14 requests / 767,046 bytes; the request allowance is consumed.
-There is no automatic resume or further acquisition. Five scanner issues remain: two missing Go
-licenses (cactus statsd and nexus-proto-annotations), resolvelib's non-standard label, and idna/packaging
-canonical version differences. Complete-source reading and preserved bundled texts will assess
-those issues without mutating the raw response. Toolchain remains not-qualified.
+There is no automatic resume or further acquisition. Five raw scanner issues are retained. ASSESSMENT now resolves each with exact source/notice or
+version-normalization evidence, including the license-only upstream successor for identical nexus
+code. Complete raw records remain unchanged. Toolchain remains not-qualified pending final review.
+
+## Final assessment candidate
+
+Public source research and bundled texts resolve all five license scanner issues, cover the 26
+Cargo-only registry licenses, distinguish embedded native terms and establish source-level
+ringbuf configuration paths. ASSESSMENT records publisher/provenance limitations, exact local
+macOS 26.6.2/25G83 baseline and six mandatory execution acceptance requirements. Proposed positive
+disposition is only qualified-for-bounded-runtime-planning: no target install/import or invocation
+is authorized. UI bundle inventory, native advisory completeness and host patch exposure are
+explicit limitations; any material concern not containable by the implementation remains blocking.
+Final independent review must assess this scope distinction, not approve an unimplemented mitigation.
+Raw license pagination review was 0/0/1; its sole minor (obsolete dispatchable wording) is corrected
+in this candidate, with consumed/no-longer-dispatchable status. No new helper request occurred.

@@ -1,6 +1,8 @@
 # T2/T3 toolchain qualification assessment
 
-Current decision: **not-qualified / final license/security/source assessment in progress**.
+Current decision: **not-qualified / final assessment review pending**.
+Proposed disposition: **qualified-for-bounded-runtime-planning only**, subject to independent review.
+No execution clearance is proposed: the next implementation must prove every control below.
 This is a local feasibility-toolchain assessment, not Blueprint acceptance, Contract conformance,
 Application readiness or a T2/T3 experiment result. T2/T3 remain unknown.
 
@@ -34,7 +36,8 @@ are retained; no Cargo entry is discarded because the SBOM omits it.
 
 The SBOM's 342 top-level components and root all occur in Cargo. The 26 Cargo-only identities
 include aws-lc-rs, aws-lc-sys and aws-lc-fips-sys; this difference is not proof of compromise or
-proof that those packages are build-only. Source membership and license association remain open.
+proof that those packages are build-only. Target membership is not proven, so all 26 are retained. Their exact registry-version license
+metadata is now present in LICENSE_PAGES; target exclusion is not used as a licensing shortcut.
 The SDK core gitlink maps to source revision 85b71d7ecd4f2bf677fa1cee17f3fbc1ab10f1b9; the SDK
 release provenance maps to ab52fdde33ee8ed193402625bfdba25d240a762d. These are external source
 identities, not repository task commit history or byte-level reproducibility proof.
@@ -48,14 +51,17 @@ The CLI main MIT license does not establish every embedded Go dependency's licen
 
 The SDK SBOM declares licenses for its listed components, including alternative-license choices,
 conjunctive expressions and embedded local-component license text. Those declarations are retained
-verbatim. They do not cover all 26 Cargo-only entries, all transitive vendored native code or the
-compiler standard library. No blanket permissive-license or redistribution conclusion is made.
+verbatim. They are supplemented by exact-version deps.dev results for all 362 registry entries, including
+the 26 Cargo-only entries, and the source research below. No blanket permissive-license, complete
+embedded-source SBOM or redistribution conclusion is made.
 
 Python static dependency license paths and captured text are available. SQLite's captured text
 states public-domain dedication; the aggregate PYTHON.json Zlib label also includes linked zlib
 and must not be assigned to SQLite itself. The source lists OpenSSL 3.5.8, while PYTHON.json retains
 both OpenSSL license variants; build-source selection still needs association to the actual bytes.
-Tcl/Itcl/Thread source/license attribution and native advisory coverage remain explicit questions.
+Itcl/Thread license sources are now identified below; exact build association remains limited
+to publisher declarations and observed installed versions. Native advisories need the explicit
+exposure restrictions below; they were not covered by the registry batch.
 System libz/libedit/ncurses versions must come from the host baseline, not Linux publisher inputs.
 
 ## Advisory scope
@@ -90,19 +96,19 @@ The seed batch returned 100 records. Six reviewed continuation pages have now co
 scanner association/license issues remain for assessment. Source totals are 14 requests /
 767,046 bytes; all metered requests have been consumed.
 
-## Open items and next action
+## Next action and decision boundary
 
-1. Assess the five remaining license scanner issues, then review all 10 advisory groups and actual
-   experiment exposure; do not claim native/system coverage from the package batch.
-2. Resolve Cargo-only membership/licenses and embedded C/UI coverage, and obtain an appropriate
-   source for Go dependency license information. Existing main-package licenses are insufficient.
-3. Close Python native source/security associations and the host baseline needed for a bounded
-   runtime experiment, then independently review the qualification decision.
+The inventory, all returned advisory records, and complete license response set are ready for
+independent final assessment review. The five scanner issues have source-based resolutions below.
+If accepted, the only successor is an indexed implementation plan that proves the specified local
+exposure, host/resource, acquisition, notice-preservation and cleanup controls before execution.
+All target packages are still absent; the existing runtime_v2 runner is a blocking placeholder.
 
-These are tasks inside the existing toolchain gate. The two delivery gates remain toolchain
-qualification and actual T2/T3 experiments; neither is complete. Do not start runtime while this
-assessment is not-qualified. No Blueprint, Contract, Application, T2/T3 disposition or BP05 state
-is changed by writing an inventory.
+These are tasks inside the original two delivery gates: toolchain qualification and actual T2/T3
+experiments. Neither actual execution qualification nor T2/T3 results are complete. No Blueprint,
+Contract, Application, hypothesis disposition or BP05 state changes here. If the independent reviewer
+finds a remaining concern material even to bounded planning, retain not-qualified and fix the
+specific gap rather than treating this proposed decision as accepted.
 
 ## Upgrade and exit
 
@@ -128,7 +134,7 @@ Read-only browser research on 2026-10-03, separate from metered helper requests:
   results, and independently assess applicable obligations. It is not a legal guarantee.
 
 
-## Full-record triage draft
+## Full-record triage and required controls
 
 All findings below are still subject to independent final assessment. Fix versions come from
 preserved advisory affected ranges; proposed constraints have not been implemented or tested in
@@ -154,10 +160,8 @@ This distinguishes actual bundled contents from an ecosystem-wide package/versio
 
 The follow-up's exact SDK Cargo.toml agrees with the wheel and declares tls-ring default plus
 optional aws-lc-rs/FIPS. This supports feature-based investigation of Cargo-only packages; all 26
-remain in inventory and license checks. The first deps.dev page has 100 unique requested versions,
-one empty license field (old cactus/go-statsd-client/statsd), and 504 versions still absent because
-of pagination. There is no inference of 504 license violations from missing pages. Total source
-usage after this follow-up is eight requests / 264,736 bytes; raw original records are immutable.
+remain in inventory and license checks. The seed page had 100 versions; completed pagination now covers every requested version. Raw
+original records are immutable, including their historical unresolved classifications.
 
 ## Completed pagination facts
 
@@ -172,3 +176,121 @@ SHA-256: fe6e53247751b7437a44893cd6a7bb7b5ea7366293dcfd60fad3ce006f4ad12b.
 
 These five records are explicit assessment questions, not five proven license violations.
 The multiple-license arrays on Go records do not express OR; retain each applicable notice.
+
+## Resolution of all five license scanner issues
+
+This is a technical source/notice review for unmodified local experiments. It is not a legal opinion
+or a grant of redistribution rights beyond the respective texts. Keep original notices with every
+future local copy and retain this source attribution. Do not rewrite the raw scanner result.
+
+| Scanner issue | Verified evidence and disposition |
+| --- | --- |
+| cactus statsd empty license | Exact pseudo-version source resolves to cb0885a1018c53bc05535cfbbd1fb858430b9f8c; its [LICENSE.md](https://raw.githubusercontent.com/cactus/go-statsd-client/cb0885a1018c53bc05535cfbbd1fb858430b9f8c/LICENSE.md) grants MIT terms. Preserve Eli Janssen's notice. Closed for this assessment. |
+| nexus annotations v0.1.0 empty license | The tag lacks a license. Upstream subsequently [added MIT](https://github.com/nexus-rpc/nexus-proto-annotations/commit/835bd8d49cb45c8efa22614164b90335f7e56918); the [comparison from v0.1.0](https://github.com/nexus-rpc/nexus-proto-annotations/compare/v0.1.0...835bd8d49cb45c8efa22614164b90335f7e56918) has exactly one changed file, LICENSE, 21 additions and zero deletions. The source code is unchanged. Apply and retain this [published grant](https://raw.githubusercontent.com/nexus-rpc/nexus-proto-annotations/835bd8d49cb45c8efa22614164b90335f7e56918/LICENSE) for the identical code; do not claim the old tag contained it. |
+| resolvelib non-standard SPDX | Exact bundled 751-byte text in recovery scan/0/licenses is ISC, SHA f388fd38cad13112c1dc0f669bbe80e7f84541edbafb72f3030d2ca7642c3c9d. It matches the [ISC permission/notice structure](https://spdx.org/licenses/ISC.html). The scanner's original text also says ISC License. Closed with bundled-text evidence. |
+| idna 3.18 to 3.18.0 | The response itself retains exact upstream release 3.18 in both identifiers and publisher links. [Python version comparison](https://packaging.python.org/en/latest/specifications/version-specifiers/#version-matching) pads release segments with zeroes. Bundled BSD-3-Clause text SHA 1a9a4f0e3d479a27240ddd59a9137a66ab4a0f9dfdc8ca6188cc0bfd85187f04 independently confirms the notice. This is normalization, not an artifact substitution. |
+| packaging 26.2 to 26.2.0 | Same documented zero-padding plus exact upstream identifiers. Bundled LICENSE SHA cad1ef5bd340d73e074ba614d26f7deaca5c7940c3d8c34852e65c4909686c48 expressly permits either Apache or BSD; both full notices are captured. Closed without changing the locked version. |
+
+All 604 registry responses now have a source-based licensing interpretation. This does not transform
+scanner data into legal authority. In particular, multiple Go license arrays are not OR expressions.
+Keep all notices rather than selecting just the least restrictive-looking string.
+
+The three MPL-2.0 entries are go-sql-driver/mysql, certifi and option-ext. The [MPL FAQ](https://www.mozilla.org/en-US/MPL/2.0/FAQ/)
+distinguishes private use from distribution obligations; this assessment permits only internal
+experiments with unmodified publisher artifacts and preserves license/source references. Any external
+distribution needs its own review. Explicit OR expressions permit a stated choice (MIT for r-efi's
+Apache/LGPL/MIT alternatives); AND expressions retain all terms, including ring and AWS-LC native
+notices. No FIPS capability is claimed and no AWS-LC entry is discarded.
+
+## Native and embedded-source assessment
+
+Source research below was public, read-only browser research on 2026-10-03. It is separate from
+metered helper requests. No source was installed or executed; external revisions are dependency
+source identities, not Veronica repository provenance.
+
+- Go stdlib uses the [Go BSD license](https://go.dev/LICENSE); actual compiler identity is 1.26.8,
+  already included in the advisory queries. Actual CLI build info says CGO_ENABLED=0.
+  [modernc sqlite v1.51.0](https://gitlab.com/cznic/sqlite/-/raw/v1.51.0/doc.go) declares a CGo-free
+  SQLite 3.53.1 port for darwin/arm64; its [go.mod](https://gitlab.com/cznic/sqlite/-/raw/v1.51.0/go.mod)
+  requires libc v1.72.3, exactly matching the binary. This resolves the source-version question;
+  it does not prove every SQLite issue is indexed by OSV. Only fresh task-owned databases and
+  fixed parameterized fixture operations are eligible; no external DB, SQL, extension or backup load.
+- SDK zstd-sys 2.0.16+zstd.1.5.7 identifies upstream 1.5.7. Its [BSD notice](https://raw.githubusercontent.com/facebook/zstd/v1.5.7/LICENSE)
+  supplements the Rust wrapper's MIT/Apache terms. libbz2-rs-sys 0.2.5 is separately inventoried
+  with bzip2-1.0.6 license metadata, rather than assuming the bzip2 wrapper's license covers it.
+  ring's AND expression and AWS-LC's full conjunctive expressions remain intact. Source declarations
+  and published artifacts are trusted within this limited assessment; no reproducible-build claim.
+- The Python inventory retains the publisher-declared CPython/bzip2/libffi/mpdecimal/OpenSSL/xz/SQLite/
+  uuid/expat/Tcl/Tk versions and exact bundled notices. SQLite public-domain text is distinguished
+  from linked system zlib; OpenSSL 3.5.8 uses the Apache-2.0 source/notice association.
+  [Itcl 4.3.8](https://raw.githubusercontent.com/tcltk/itcl/itcl-4-3-8/license.terms) and
+  [Thread 3.0.6](https://raw.githubusercontent.com/tcltk/thread/thread-3-0-6/license.terms) provide
+  component-specific grants and notice obligations. Itcl's rewritten and original portions have
+  distinct language; do not flatten the whole component to public domain. Their source tags match
+  observed filenames, not a reproduced binary build. Tcl/Tk/Itcl/Thread are excluded from execution.
+- UI server v2.54.1 is a [mirror of the upstream UI server directory](https://raw.githubusercontent.com/temporalio/ui-server/v2.54.1/README.md)
+  with an [MIT main license](https://raw.githubusercontent.com/temporalio/ui-server/v2.54.1/LICENSE).
+  The embedded browser bundle's full npm identity/license/security inventory is not established.
+  This remains an explicit limitation: no UI enablement, serving, browser load, extraction for
+  reuse, or redistribution is eligible. A future UI use must first inventory its exact bundle.
+- The 21 host framework/dylib records are OS-provided, not downloaded libraries. Local observation
+  is macOS 26.6.2 build 25G83 on arm64. No individual dylib version was inferred and no Linux
+  version was substituted. Host OS license and patch maintenance remain separate from package
+  metadata. This observation applies only to this machine, not a future handoff computer.
+
+## Ringbuf reachability evidence
+
+Cargo has only one direct dependent of ringbuf: temporalio-common. Its fixed
+[Cargo.toml](https://raw.githubusercontent.com/temporalio/sdk-rust/85b71d7ecd4f2bf677fa1cee17f3fbc1ab10f1b9/crates/common/Cargo.toml)
+ties the optional dependency to core-telemetry-bridge.
+[log_export.rs](https://raw.githubusercontent.com/temporalio/sdk-rust/85b71d7ecd4f2bf677fa1cee17f3fbc1ab10f1b9/crates/common/src/telemetry/log_export.rs)
+uses HeapRb for CoreLogBufferedConsumer and drains with pop_iter. In contrast, the Python SDK's
+[fixed bridge runtime](https://raw.githubusercontent.com/temporalio/sdk-python/ab52fdde33ee8ed193402625bfdba25d240a762d/temporalio/bridge/src/runtime.rs)
+selects CoreLogStreamConsumer/mpsc for forwarded logs, Console for direct logs, or None. It never
+selects CoreLogBufferedConsumer in that configuration path. MetricsCallBuffer in the
+[fixed core metrics source](https://raw.githubusercontent.com/temporalio/sdk-rust/85b71d7ecd4f2bf677fa1cee17f3fbc1ab10f1b9/crates/sdk-core/src/telemetry/metrics.rs)
+uses crossbeam_channel, not ringbuf.
+
+This is source-level reachability evidence for the observed SDK configuration paths, not a global
+binary call-graph proof or a claim that ringbuf 0.5.1 is fixed. Require an explicit Runtime with
+logging=None, metrics=None, disable_environment_info=True and no default runtime creation. No
+custom CoreLog consumer, MetricBuffer or later telemetry mutation is eligible. The implementation
+review must verify these arguments and every Client/Worker binding before any target import/run.
+If it cannot establish the boundary, replace the SDK with a separately qualified fixed build.
+
+## Mandatory execution acceptance requirements
+
+These requirements are not implemented by this assessment and cannot be satisfied by its review.
+The final positive proposal is only readiness to author/review their implementation.
+
+1. Separate acquisition from execution: whole-artifact hashes, safe extraction, exact selected
+   file manifests, retained notices, no pip resolution/build/import during acquisition, no global
+   cache or interpreter mutation. The existing helper allowances are consumed and cannot fund a
+   new download; any acquisition needs explicit fresh bounded planning and review.
+2. Only synthetic, bounded fixtures and a fresh task-owned DB; no personal/project documents,
+   secrets, ambient config, proxies, plugin search path, dynamic provider, TLS, remote exporter,
+   external address, UI or HTTP gateway. Use explicit loopback gRPC; non-loopback networking and
+   user-directory access must be denied at the process boundary and tested. Local port binding
+   alone is not isolation from other local processes. No external callbacks or Nexus services.
+3. Disable SDK telemetry as above. Keep pip and its vendored msgpack/urllib3 outside execution.
+   Do not invoke source builds, OpenPGP, arbitrary archive/XML parsing, Tcl/Tk or dynamic library
+   loading. Use fixed JSON/protobuf fixture shapes; enforce payload/count/time/resource limits.
+   Every fixture's actual required imports and APIs must be checked; merely listing prohibitions
+   is not proof. These are local experimental restrictions, not Veronica domain semantics.
+4. Python [3.12.15 security fixes](https://www.python.org/downloads/release/python-31215/) postdate
+   locked 3.12.14. They include SSL, archives, credential handling and expat. Either verify the
+   no-TLS/no-remote-auth/no-external-archive-or-XML boundary against actual runner code or select
+   and qualify a newer publisher artifact; do not silently relabel the locked interpreter.
+5. [Apple's 26.7 security notice](https://support.apple.com/en-us/149042) includes sandbox escape
+   and privilege issues beyond the observed host 26.6.2. Do not describe its sandbox as a proven
+   security boundary against malicious native code. Before execution, review actual exposed
+   mechanisms against the host baseline or use a patched eligible host. No OS upgrade or host
+   setting change is part of this repository plan. A different computer needs a new host check.
+6. Preserve the existing aggregate runtime/resource/listener budget, process ownership, bounded
+   logs, timeout/termination and cleanup proof in the next plan. Failed preflight, unexpected
+   imports/listeners, missing controls, input drift or unclosed review prevents target execution.
+   A negative test must demonstrate rejection, not just inspect configuration strings.
+
+All published records were consulted on 2026-10-03. Known findings remain in evidence even when
+a source-level exclusion is proposed. Empty advisory matches and constrained experiments never
+prove general security, deployment readiness or compatibility.

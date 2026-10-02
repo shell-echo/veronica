@@ -2,12 +2,13 @@
 
 ## Status and decision
 
-`in_progress / wheel-result-review-pending`。技术候选初审=
+`in_progress / assets-dispatch-review-pending`。技术候选初审=
 `0 blocker / 1 major / 0 minor`；测试文件摘要绑定修正复审=
 `0 blocker / 0 major / 0 minor`，唯一 Major 已关闭。技术候选接受为
 **preexecution-only**。仓库所有者现已授权连续完成 wheel 恢复、assets
-单次执行与结果审查；wheel 单次派发审查=`0/0/0`，唯一恢复调用已成功；当前等待 wheel
-结果独立审查。后两阶段仍取决于相应输入和审查通过。
+单次执行与结果审查；wheel 单次派发审查=`0/0/0`，唯一恢复调用已成功；wheel 结果独立审查=`0/0/0`，仅接受为 assets 受限输入。
+隔离测试、只读检查和 task-local canary 均通过；当前提交 assets 单次
+receipt candidate，等待独立派发审查。
 独立计划初审=
 `0 blocker / 1 major / 0 minor`；网络来源与计数边界修正复审=
 `0 blocker / 0 major / 0 minor`，唯一 Major 已关闭。仓库所有者已授权在已关闭的
@@ -222,7 +223,7 @@ V5WheelExecutionReview=passed; CodeSHA256=b5a31ae1504de15befcc1a1e405435ffbf7b14
 
 ## Current wheel result
 
-`WheelRecoveryState=completed; WheelResultReview=pending`。
+`WheelRecoveryState=completed; WheelResultReview=passed; WheelResultReviewCounts=0/0/0`。
 [WHEEL_RECOVERY_RESULT.md](../feasibility/tf00/t2_t3_prebuilt_supplement_v5/WHEEL_RECOVERY_RESULT.md)
 原始 SHA-256=`9f988563de3cfccfc8a6bdb75cfb17cbbd1b2a8ed6d54b0d8db42e0101282c34`，
 `state=wheel-recovery-review-pending`、`qualification=not-qualified`。
@@ -235,10 +236,39 @@ bytes 单独保留，累计 transfer=`1,992,633`、metadata=`502,641` bytes，
 新 quarantine 为 task-local `.t2t3-prebuilt-v5-quarantine-o9yzc74z/`，
 仅含该 wheel；当前 uid=`501`，目录 `0700`，文件 `0600`、单链接、
 常规文件，size/SHA 和结果内 device/inode identity 均经调用后只读重验。
-旧 v3 quarantine 未重建，v4 事故保持原字节。新 wheel 仅为等待审查的
-受限输入；不构成工具链资格。独立结果审查通过后，按 owner 授权直接
+旧 v3 quarantine 未重建，v4 事故保持原字节。新 wheel 已经独立审查通过，
+仅作为 assets 受限输入，不构成工具链资格。按 owner 授权直接
 进行 assets 准备/必要 canary/派发审查和唯一执行，不再询问 owner；
-尚未发行 assets receipt，当前不得进入该调用。
+assets receipt candidate 现已准备，独立派发审查通过前仍不得调用。
+
+V5WheelEvidenceReview=passed; WheelSHA256=9f988563de3cfccfc8a6bdb75cfb17cbbd1b2a8ed6d54b0d8db42e0101282c34
+
+## Current assets dispatch
+
+`AssetsPreflight=passed; AssetsDispatchReview=pending`。
+wheel 结果审查后，已再次运行唯一允许的隔离 harness，`43/43` 通过；
+真实根的锁/主机/输入静态检查通过。已审代码的 `preflight()` 在任务临时
+scratch 中完成真实 sandbox canary 和 RSS 超限负例：stdlib 可用、env 精确、
+stdin 为 devnull、外传 FD 关闭，越界读/写、网络、派生进程、securityd 查询
+均拒绝；固定输出文件范围有效，RSS 超限按既定代码 kill/reap。
+没有 `rss-monitor-gap`，没有新 metadata/artifact/advisory 请求或 decoder import。
+调用后 scratch/test 根缺失，wheel 结果原字节与 quarantine 身份未变化，
+未观察到任务 worker/helper 或 TCP 7233/8233 listener，assets RESULT 缺失。
+
+下行是待审的**唯一** assets dispatch receipt，绑定已审 code/lock/tests、
+历史 decoder、事故原件与新 wheel 结果。此精确候选经独立 `0/0/0` 审查
+通过后才可原样调用 `--stage assets` 一次。调用内仍会在网络前再次执行
+既定 canary；失败必须停止，保留终态并按已审代码清理新 wheel，不能重试。
+
+V5AssetsExecutionReview=passed; CodeSHA256=b5a31ae1504de15befcc1a1e405435ffbf7b14b410212a3b7b154daf288cff15; LocksSHA256=6cbaacb0d5c1b8c625dd9707f84188abc201dbbfcd1414d8bbcf1b057a74fcb9; TestsSHA256=b15ebf64a9d1b00034dfc4a3b07689d83ce60f0a778d94052b691748753facc4; DecoderSHA256=845261c8fe909a4c0cf15ba567ef4c5416113fb0775ae8eda5ccb571578c445d; IncidentSHA256=fd9bb4d115a05f8f8618c2b3f92b8e56496833256d93017f4d79c965a8b49480; WheelSHA256=9f988563de3cfccfc8a6bdb75cfb17cbbd1b2a8ed6d54b0d8db42e0101282c34
+
+只允许原锁三个 assets metadata GET、三项资产各最多一次 GET 和最多 15 次
+有界 OSV POST；预算继承 wheel 结果，累计 transfer 上限 120 MiB，metadata
+32 MiB，advisory 累计 16 次/16 MiB。只允许在 deny-default worker 中导入锁定
+wheel 作为 decoder，不安装/运行下载的 Python、CLI、protobuf 或 Temporal。
+唯一新增 tracked 输出为 v5 `RESULT.md`；可写/清理本任务 scratch，并清理
+已验证的新 v5 quarantine；wheel 结果、技术三文件及历史事故原件不可改写。
+结果出来后按 owner 授权直接进行独立结果审查及本路线收口，不再询问 owner。
 
 ## Validation and review
 

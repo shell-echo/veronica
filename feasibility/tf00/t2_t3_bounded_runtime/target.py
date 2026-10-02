@@ -22,7 +22,7 @@ from temporalio.api.workflowservice.v1 import GetClusterInfoRequest
 from temporalio.client import Client
 from temporalio.runtime import Runtime, TelemetryConfig
 from temporalio.worker import Worker
-from temporalio.service import RPCError, RPCStatusCode
+from temporalio.service import RPCError
 
 STATE = Path(sys.argv[2])
 REQUEST = json.loads(Path(sys.argv[3]).read_text())
@@ -106,9 +106,11 @@ async def main():
             return
         async def query(timeout):
             return await handle.query('receipts', rpc_timeout=timedelta(seconds=timeout))
+        query_observations = []
         result = await polling.receipt(query,REQUEST['command']['identity'],
-            lambda exc: isinstance(exc,RPCError) and exc.status in
-            (RPCStatusCode.UNAVAILABLE,RPCStatusCode.DEADLINE_EXCEEDED))
+            lambda exc: isinstance(exc,RPCError) and polling.query_transient(
+                exc.status,exc.message,exc.raw_grpc_status), observations=query_observations)
+        result['query_transport'] = query_observations
     elif action == 'stop':
         handle = client.get_workflow_handle(workflow_id)
         await handle.signal('stop')

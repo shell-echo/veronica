@@ -19,8 +19,8 @@ class OwnerWorkflow:
                 command = self.pending.pop(0)
                 if command.get('timer'):
                     await workflow.sleep(timedelta(milliseconds=200))
-                # The v2 patch permits replay of v1 history with the old activity input.
-                v2 = 2 == 2 and workflow.patched('tf00-owner-checkpoint-v2')
+                # Patch decisions are memoized; an old command must not pin later commands to v1.
+                v2 = workflow.patched('tf00-owner-checkpoint-v2-' + command['identity'])
                 result = await workflow.execute_activity(
                     'apply_owner', args=[subject, command, 'veronica-tf00-t2-checkpoint-v2' if v2 else 'veronica-tf00-t2-checkpoint-v1'],
                     start_to_close_timeout=timedelta(seconds=5),

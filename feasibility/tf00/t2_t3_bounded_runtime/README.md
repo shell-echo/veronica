@@ -1,6 +1,6 @@
 # Bounded T2/T3 experiment package
 
-Status: two invocations consumed; SQLite startup recovered, current-account resource detection failed before readiness. Second result accepted as reviewed unknown; local-account recovery passed independent 0/0/0 and is cleared for one invocation.
+Status: three invocations consumed; latest reached runtime preflight but had migration failures and a final-run query timeout. Receipt/patch correction and received result await independent review.
 See the [current plan](../../../plans/TF00_T2_T3_BOUNDED_RUNTIME_IMPLEMENTATION.md).
 
 The default `run.py` invocation only verifies exact local inputs and accepted r24 consumption.
@@ -60,3 +60,16 @@ After exact independent review, one explicit --attempt local-account may consume
 seven-artifact allowance and publish its separate attempts/local-account records. The previous
 record sets remain immutable and uncallable; there is no generic retry. Fifty-nine offline/host-only
 tests cover current-UID lookup, unchanged denials and predecessor/consumed-attempt guards.
+
+The third invocation's raw records under attempts/local-account preserve eleven completed runs,
+three repeated T2 migration format failures, and an interrupted final T3 run. Cleanup succeeded.
+The workflow adapter reused a memoized patch ID across old/new commands. Its correction scopes
+patch IDs to deterministic command identities; it retains old replay inputs and exercises v2 for
+new commands. Host API-double tests reproduce the defect and check old/new/replayed-v2 behavior.
+They do not substitute for actual Temporal replay evidence.
+
+The receipt poller additionally recognizes only the observed CANCELLED / Timeout expired / empty
+status tuple as a transient read-only query timeout. Task cancellation, other cancellation messages
+and error details propagate. The total deadline/cap and command signal count remain unchanged;
+recoverable classifications are included in receipt observations. One explicitly reviewed
+receipt-patch invocation is proposed, with a complete fresh matrix and separate immutable records.

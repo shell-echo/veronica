@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-`in_progress / local-account-dispatch-cleared`. The owner requested autonomous completion of the remaining work.
+`in_progress / receipt-and-patch-correction-review-pending`. The owner requested autonomous completion of the remaining work.
 This plan contains the remaining two delivery gates: execution qualification, then actual T2/T3
 experiments. It does not add architecture stages. The component/license assessment is accepted
 for planning only, with final independent review 0/0/0; execution has not been cleared.
@@ -350,3 +350,45 @@ second result is accepted as reviewed unknown. All 59 tests and default verifica
 independently. Package digest f84e8e09f1b960c6775586182173417b1b20410085e96ff0a368b19948f48872 is
 cleared for the single local-account invocation with its fixed fresh allowance. Its result must
 be independently reviewed; any further failure stops target execution.
+
+## Received real experiment and adapter correction
+
+The local-account invocation reached the exact server/SDK preflight and executed eleven complete
+runs before a query transport timeout interrupted the last T3 Temporal run. All three T2 Temporal
+migration fixtures failed the v2-format assertion; these failures remain in immutable raw records,
+not relabeled as passes. The other completed checks passed. Cleanup succeeded, all 1,474 owned
+process invocations (including observer helpers) were reaped, and scratch was removed. The overall
+result remains unknown; independent result review is required.
+
+The locked SDK memoizes workflow.patched results per patch ID, including false during replay.
+Our loop reused one ID across old and new commands, so a replayed old command kept the new command
+on v1 format. Correct this adapter to use a deterministic, bounded command-identity-scoped patch
+ID, retaining v1 activity arguments for replay and v2 format for new commands. Test replay then
+new-command behavior using a host-only workflow API double with the documented memoization rules.
+Do not change the seven portable authority fields, owner restoration, fixture assertion or veto.
+The three old failures remain visible; a corrected complete run is separate evidence, not a retry
+that erases a failed result. This is an adapter defect hypothesis until real validation.
+
+The received query RPC is CANCELLED(1), message exactly Timeout expired, empty raw gRPC status.
+Prepare a narrow retry classification for that exact transport tuple only on the read-only receipt
+query, retaining the 35-second total deadline and 35-transient cap. Other cancellation messages,
+nonempty details, semantic failures and asyncio task cancellation propagate. Record transient
+query classifications/counts in observations so recoverable transport failures remain visible.
+Do not resend the command signal or change fault timing to avoid failures.
+
+After exact independent result/correction review, one explicitly selected receipt-patch invocation
+may consume a fresh seven-artifact allowance of 82,521,441 bytes, under unchanged URLs, transfer,
+isolation, fixture counts and runtime limits. Bind it to the immutable local-account RESULT; keep
+all three prior record sets consumed. Its records live under attempts/receipt-patch. It runs the
+whole locked matrix, not only failed tests; no result cherry-picking or automatic retry. Any further
+failure stops for diagnosis and review. The same two delivery gates remain.
+
+Source for patch memoization and RPC error properties:
+- https://raw.githubusercontent.com/temporalio/sdk-python/ab52fdde33ee8ed193402625bfdba25d240a762d/temporalio/worker/_workflow_instance.py
+- https://raw.githubusercontent.com/temporalio/sdk-python/ab52fdde33ee8ed193402625bfdba25d240a762d/temporalio/service.py
+
+Correction validation: 65 offline/host-only tests pass, including replay-old/new-command and
+already-marked-v2 replay, exact timeout classification/recovery, cancellation propagation and fixed
+deadline exhaustion. Default input/r24 verification, parsing, format and diff checks pass. All
+three prior raw record sets are digest-locked. No receipt-patch invocation has occurred; independent
+review of the received result and exact corrected candidate is pending.

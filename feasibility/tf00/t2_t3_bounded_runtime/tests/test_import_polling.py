@@ -47,6 +47,31 @@ class Polling(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result,{'receipt':'recovered'})
         self.assertEqual(len(calls),3)
 
+    async def test_exact_cancelled_timeout_is_observed_then_recovers(self):
+        observations=[];calls=[]
+        async def query(timeout):
+            calls.append(timeout)
+            if len(calls)==1:raise RuntimeError('Timeout expired')
+            return {'id':{'receipt':'recovered'}}
+        value=await polling.receipt(query,'id',lambda exc:polling.query_transient(1,str(exc),b''),
+                                    seconds=1,observations=observations)
+        self.assertEqual(value,{'receipt':'recovered'})
+        self.assertEqual(observations,[{'classification':'cancelled-transport-timeout','attempt':1}])
+        self.assertEqual(len(calls),2)
+
+    async def test_other_cancelled_errors_and_task_cancellation_propagate(self):
+        for status,message,details in ((1,'caller cancelled',b''),(1,'Timeout expired',b'detail'),
+                                       (2,'Timeout expired',b''),(7,'Timeout expired',b'')):
+            self.assertIsNone(polling.query_transient(status,message,details))
+        async def query(timeout):raise asyncio.CancelledError()
+        with self.assertRaises(asyncio.CancelledError):
+            await polling.receipt(query,'id',lambda exc:True,seconds=1)
+
+    async def test_exact_timeout_never_recovers_is_still_bounded(self):
+        async def query(timeout):raise RuntimeError('Timeout expired')
+        with self.assertRaisesRegex(TimeoutError,'receipt deadline'):
+            await polling.receipt(query,'id',lambda exc:polling.query_transient(1,str(exc),b''),seconds=.12)
+
     async def test_nontransient_rejection_is_preserved(self):
         async def query(timeout):raise PermissionError('identity rejected')
         with self.assertRaisesRegex(PermissionError,'identity'):

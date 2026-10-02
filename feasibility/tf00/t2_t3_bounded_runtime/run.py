@@ -443,6 +443,7 @@ def execute(reviewed):
 RECOVERIES = {
     'metadata-ancestor': ('RESULT.json', '04b52c112559c0b1a5c6f5e66d8d52a090f0d0f6a4ad10548dec391d3ab93f02'),
     'local-account': ('attempts/metadata-ancestor/RESULT.json', '1c964642b0c7c269a6f223dfa8db4109b6f2990408ac49451445fbf480869314'),
+    'receipt-patch': ('attempts/local-account/RESULT.json', 'cb0868a365dd59b063dfba1198db67f5395f9eea1a17b5eba1e8ffcdd811d37c'),
 }
 
 
@@ -452,7 +453,10 @@ def recovery_directory(attempt):
     if artifacts.sha(predecessor) != expected:
         raise RuntimeError('recovery predecessor digest mismatch')
     original = json.loads(predecessor.read_text())
-    if not original.get('cleanup') or original.get('runs') or original.get('qualification') != 'not-qualified':
+    expected_qualification = ('bounded-execution-preflight-passed-pending-review'
+                              if attempt == 'receipt-patch' else 'not-qualified')
+    if (not original.get('cleanup') or original.get('qualification') != expected_qualification
+            or (attempt != 'receipt-patch' and original.get('runs'))):
         raise RuntimeError('recovery predecessor state mismatch')
     directory = HERE/'attempts'/attempt
     if any((directory/name).exists() for name in ('START.json','OBSERVATION.json','RESULT.json')):

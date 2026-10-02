@@ -50,6 +50,8 @@ class ProcessControls(unittest.TestCase):
     def test_recovery_is_locked_and_consumed_attempt_refuses(self):
         with self.assertRaisesRegex(RuntimeError,'already consumed'):
             run.recovery_directory('metadata-ancestor')
+        with self.assertRaisesRegex(RuntimeError,'already consumed'):
+            run.recovery_directory('local-account')
         with patch.object(run,'HERE',self.root):
             prior=self.root/'attempts/metadata-ancestor';prior.mkdir(parents=True)
             (prior/'RESULT.json').write_bytes((HERE/'attempts/metadata-ancestor/RESULT.json').read_bytes())

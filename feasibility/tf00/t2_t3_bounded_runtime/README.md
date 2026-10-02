@@ -1,6 +1,6 @@
 # Bounded T2/T3 experiment package
 
-Status: corrected independent technical review 0/0/0; one bounded invocation cleared.
+Status: first bounded invocation consumed with SQLite startup failure; narrow recovery review pending.
 See the [current plan](../../../plans/TF00_T2_T3_BOUNDED_RUNTIME_IMPLEMENTATION.md).
 
 The default `run.py` invocation only verifies exact local inputs and accepted r24 consumption.
@@ -26,10 +26,10 @@ Its output remains a proposal until independent review checks actual observation
 records are synthetic and never published as real T2/T3 evidence. Failed setup/control/cleanup
 keeps the experiment unknown. The previous TF00 v2 result and runtime_v2 placeholder remain intact.
 
-No downloaded target has been executed in this package yet. Current validation is 55 tests,
-including all 23 reference oracles, real host-only sandbox denials and timeout/output-flood cleanup.
-There is no START.json, OBSERVATION.json or RESULT.json. The initial HOST_PROBE.json is host-only diagnostic evidence,
-not a Temporal or SDK result.
+The original START.json, OBSERVATION.json and RESULT.json preserve the first invocation. Seven
+artifacts verified; CLI version probe succeeded, server SQLite initialization failed before readiness.
+SDK and T2/T3 fixtures did not start, cleanup passed, and dispositions remain unknown. The original
+HOST_PROBE.json is earlier host-only diagnostic evidence.
 
 The corrected candidate separates server/owner/controller directories, uses a deterministic runtime
 projection without pip/vendor/Tcl content, and permits executable mapping only of projected native
@@ -44,3 +44,11 @@ setup failures remain unknown and architectural failure requires independent con
 Raw observations are atomically saved before reduction. Terminal cleanup/publication keeps handled
 signals controlled, and publication failure retains raw/pending evidence for inspection. No retry
 is implicit. The corrected candidate passed independent exact review 0/0/0; actual result review remains required.
+
+The recovery changes only literal ancestor-metadata access for already-authorized paths. The
+SQLITE_DIAGNOSTIC.json log projection records the observed /Users metadata denial; it does not
+claim target recovery has succeeded. Fifty-six tests now cover positive SQLite initialization,
+ancestor stat, sibling metadata/read/write denial and parent enumeration denial as well as the
+existing boundaries. Pending exact independent review, the single explicitly selected
+`--attempt metadata-ancestor` record set lives under attempts/metadata-ancestor. It has a fresh
+fixed seven-artifact allowance; the original root invocation remains consumed and immutable.

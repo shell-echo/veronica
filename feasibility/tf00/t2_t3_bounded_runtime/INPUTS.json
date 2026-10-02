@@ -12,5 +12,9 @@
   "feasibility/tf00/CANDIDATES.md": "fb6a0dc3730a94be899fdcc69533a46ee166a66b45be9c652d58c9cf334358f4",
   "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0024/verify_revision.py": "04873bd06ad680f146b2cae6d678a7fc51f6f281487960926f272954bbfcc64d",
   "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0024/08_CONTROL_PLANE_RELIABILITY_AND_OPERABILITY.md": "385261cd70ade908578b2ba0d4a58cb8a3b4ca2b9f0d663d8a20a1b948879c25",
-  "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0024/ACCEPTANCE_RECORD": "ab132fb5b578214885ebcfa7f58caa8e2730bdaa47620f9bfeb4bb88d92276fd"
+  "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0024/ACCEPTANCE_RECORD": "ab132fb5b578214885ebcfa7f58caa8e2730bdaa47620f9bfeb4bb88d92276fd",
+  "feasibility/tf00/t2_t3_bounded_runtime/START.json": "8fe03327295608f24d468df55e5d52ae3e3074b5fe5c1e6ae749987796811f6e",
+  "feasibility/tf00/t2_t3_bounded_runtime/OBSERVATION.json": "66acce39a13b1e8b348b753970939a3d2d745a9a42fed59562b72f6051354b16",
+  "feasibility/tf00/t2_t3_bounded_runtime/RESULT.json": "04b52c112559c0b1a5c6f5e66d8d52a090f0d0f6a4ad10548dec391d3ab93f02",
+  "feasibility/tf00/t2_t3_bounded_runtime/SQLITE_DIAGNOSTIC.json": "c42094382a34edb9b58e54a11292a08874505e49f63ca3103836f33f90ad8ebc"
 }

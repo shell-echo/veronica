@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-`in_progress / technical-reviewed-bounded-invocation-ready`. The owner requested autonomous completion of the remaining work.
+`in_progress / sqlite-startup-recovery-review-pending`. The owner requested autonomous completion of the remaining work.
 This plan contains the remaining two delivery gates: execution qualification, then actual T2/T3
 experiments. It does not add architecture stages. The component/license assessment is accepted
 for planning only, with final independent review 0/0/0; execution has not been cleared.
@@ -207,8 +207,7 @@ corrected exact independent review passed 0/0/0. No original raw observations we
 Fifty-five offline/host-only tests pass, including all 23 reference oracles, actual sandbox denials,
 cross-store read/write refusal, unlisted executable mapping, timeout/flood, real SIGTERM during
 execution/cleanup/reduction/publication, atomic record failures and bounded recovery polling.
-Default verification passes r24 AcceptedConsumption. No target was acquired/imported/executed;
-START/OBSERVATION/RESULT remain absent. Tests do not close the two real delivery gates.
+Default verification passes r24 AcceptedConsumption. Those checks preceded the consumed target invocation recorded below. Tests do not close the two real delivery gates.
 
 ## Current implementation corrections
 
@@ -260,10 +259,44 @@ saved before reduction. Reduction failure becomes an unknown RESULT. Publication
 the raw record and any pending file for inspection; START prohibits another invocation. Disk/media
 failure or SIGKILL/host death can still prevent durable publication and requires manual inspection.
 
-## Current dispatch readiness
+## First dispatch review
 
 Corrected independent technical review is 0/0/0 and permits one bounded synthetic invocation under
 this plan and package digest 9c3b063681284c35298b866cfc3e96347d04928b3cf5d1d2546651a1b6f757cc.
 The reviewer independently ran all 55 tests and default verification; input/format checks passed.
 This closes implementation review, not actual execution qualification or T2/T3 disposition.
 Actual observations, cleanup, reduction and any disposition require separate result review.
+
+## Received execution and bounded recovery
+
+The reviewed one-shot invocation has been consumed and failed before server readiness. All seven
+artifacts were acquired and verified (82,521,441 bytes), the CLI version probe succeeded, but
+server SQLite initialization returned `unable to open database file (14)`. SDK import and T2/T3
+fixtures did not start. Original START.json, OBSERVATION.json and RESULT.json are immutable.
+Cleanup removed scratch and reaped the four owned children; reduction correctly remains unknown.
+Independent result review is required. This failure is infrastructure, not a semantic veto.
+
+Host diagnostic facts: the unchanged policy permits host Python SQLite creation/WAL; adding
+file-lock makes no difference. The actual CLI sandbox log reports denied file-read-metadata on
+/Users. SQLite path canonicalization needing ancestor metadata is the recovery hypothesis; it is
+not yet a proven target recovery. Keep denied Mach services and /etc access unchanged.
+
+Within the same slice/package, correct only exact ancestor metadata access for already-allowlisted
+read/executable/state paths. Permit stat/lstat of those named ancestors, not directory enumeration,
+file content access, sibling paths or writes. Add positive SQLite and real ancestor/cross-boundary
+negative tests. The two original delivery gates and all fixture/resource/authority constraints stay.
+
+Owner authorization to finish the remaining work covers preparing this bounded recovery. It does
+not bypass necessary independent review: target execution remains stopped until the failed result
+and exact corrected recovery candidate are reviewed. A separately selected `metadata-ancestor`
+invocation may then consume one fresh seven-artifact allowance of 82,521,441 bytes, same URLs,
+time/redirect/hash limits and 90-minute runtime. Preserve the first invocation at package root;
+new START/OBSERVATION/RESULT use `attempts/metadata-ancestor/`. The default consumed invocation
+still refuses retry. No generic retry loop or automatic fallback is introduced; another failure
+requires an explicit plan revision and review before any further target action.
+
+Recovery validation: 56 offline/host-only tests pass, including the new exact-ancestor test that
+fails under the old policy and succeeds under the correction while sibling stat/read/write and
+parent enumeration remain denied. Default verification, compile/JSON, format/path checks pass.
+The original result and diagnostic input digests are checked before any recovery dispatch. No
+recovery START/OBSERVATION/RESULT exists yet; exact independent review is pending.

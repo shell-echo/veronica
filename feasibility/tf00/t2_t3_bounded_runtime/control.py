@@ -23,6 +23,12 @@ def literal(value):
     return '"' + s + '"'
 
 
+def ancestor_metadata(paths):
+    """Only known path prefixes may be stat'ed; no directory-content permission."""
+    ancestors=sorted({parent for path in paths for parent in Path(path).resolve().parents},key=str)
+    return '(allow file-read-metadata ' + ' '.join('(literal '+literal(p)+')' for p in ancestors)+')'
+
+
 def policy(executable, read_roots, state, *, network, inbound=False, native_files=None):
     if hashlib.sha256(DYLD.read_bytes()).hexdigest() != DYLD_SHA:
         raise ValueError('system policy drift')
@@ -37,7 +43,8 @@ def policy(executable, read_roots, state, *, network, inbound=False, native_file
              ' (literal "/dev/null") (literal "/dev/random") (literal "/dev/urandom"))',
              '(allow file-map-executable ' + native + ')',
              '(allow file-read-metadata (subpath "/Applications") (subpath "/System") (subpath "/usr"))',
-             '(allow file-write* (subpath ' + literal(state) + '))']
+             '(allow file-write* (subpath ' + literal(state) + '))',
+             ancestor_metadata([executable,state,*read_roots])]
     if executable == HOST_PYTHON.resolve():
         # Xcode's launcher execs the framework's Python.app executable.
         lines.append('(allow process-exec (literal ' + literal(HOST_PYTHON.parent.parent/'Resources/Python.app/Contents/MacOS/Python') + '))')

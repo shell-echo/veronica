@@ -1,0 +1,64 @@
+{
+  "kind": "host-log-first-line-projection",
+  "filter": "exact failed invocation CLI processes 7628 and 7630; 2026-10-03 03:39:12 through 03:39:15 local time",
+  "log_projection": [
+    {
+      "timestamp": "2026-10-03 03:39:13.544396+0800",
+      "message_first_line": "1 duplicate report for Sandbox: temporal(7628) deny(1) file-read-metadata /etc"
+    },
+    {
+      "timestamp": "2026-10-03 03:39:13.592178+0800",
+      "message_first_line": "Sandbox: temporal(7628) deny(1) mach-lookup com.apple.system.notification_center"
+    },
+    {
+      "timestamp": "2026-10-03 03:39:13.592994+0800",
+      "message_first_line": "Sandbox: temporal(7628) deny(1) mach-lookup com.apple.system.opendirectoryd.libinfo"
+    },
+    {
+      "timestamp": "2026-10-03 03:39:13.593374+0800",
+      "message_first_line": "Sandbox: temporal(7628) deny(1) mach-lookup com.apple.system.opendirectoryd.libinfo"
+    },
+    {
+      "timestamp": "2026-10-03 03:39:13.600450+0800",
+      "message_first_line": "4 duplicate reports for Sandbox: temporal(7628) deny(1) file-read-metadata /etc"
+    },
+    {
+      "timestamp": "2026-10-03 03:39:13.602038+0800",
+      "message_first_line": "Sandbox: temporal(7630) deny(1) mach-lookup com.apple.system.opendirectoryd.libinfo"
+    },
+    {
+      "timestamp": "2026-10-03 03:39:13.602064+0800",
+      "message_first_line": "Sandbox: temporal(7630) deny(1) file-read-metadata /etc"
+    },
+    {
+      "timestamp": "2026-10-03 03:39:13.602124+0800",
+      "message_first_line": "1 duplicate report for Sandbox: temporal(7630) deny(1) file-read-metadata /etc"
+    },
+    {
+      "timestamp": "2026-10-03 03:39:13.602126+0800",
+      "message_first_line": "Sandbox: temporal(7630) deny(1) mach-lookup com.apple.system.opendirectoryd.libinfo"
+    },
+    {
+      "timestamp": "2026-10-03 03:39:13.602146+0800",
+      "message_first_line": "Sandbox: temporal(7630) deny(1) file-read-metadata /etc"
+    },
+    {
+      "timestamp": "2026-10-03 03:39:13.629545+0800",
+      "message_first_line": "4 duplicate reports for Sandbox: temporal(7630) deny(1) file-read-metadata /etc"
+    },
+    {
+      "timestamp": "2026-10-03 03:39:13.629549+0800",
+      "message_first_line": "Sandbox: temporal(7630) deny(1) file-read-metadata /Users"
+    },
+    {
+      "timestamp": "2026-10-03 03:39:13.767342+0800",
+      "message_first_line": "Sandbox: temporal(7630) deny(1) mach-lookup com.apple.system.notification_center"
+    }
+  ],
+  "interpretation": "Ancestor metadata denial is observed; causation/recovery still needs the corrected target invocation.",
+  "original_record_sha256": {
+    "START.json": "8fe03327295608f24d468df55e5d52ae3e3074b5fe5c1e6ae749987796811f6e",
+    "OBSERVATION.json": "66acce39a13b1e8b348b753970939a3d2d745a9a42fed59562b72f6051354b16",
+    "RESULT.json": "04b52c112559c0b1a5c6f5e66d8d52a090f0d0f6a4ad10548dec391d3ab93f02"
+  }
+}

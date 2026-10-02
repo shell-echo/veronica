@@ -444,8 +444,19 @@ def main():
     parser=argparse.ArgumentParser()
     parser.add_argument('--execute',action='store_true')
     parser.add_argument('--reviewed-digest')
+    parser.add_argument('--attempt',choices=('metadata-ancestor',))
     args=parser.parse_args()
     if args.execute:
+        if args.attempt:
+            global START, OBSERVATION, RESULT
+            if artifacts.sha(RESULT)!='04b52c112559c0b1a5c6f5e66d8d52a090f0d0f6a4ad10548dec391d3ab93f02':
+                raise RuntimeError('recovery predecessor digest mismatch')
+            original=json.loads(RESULT.read_text())
+            if not original.get('cleanup') or original.get('runs') or original.get('qualification')!='not-qualified':
+                raise RuntimeError('recovery predecessor state mismatch')
+            directory=HERE/'attempts'/args.attempt
+            directory.mkdir(parents=True,exist_ok=True)
+            START=directory/'START.json';OBSERVATION=directory/'OBSERVATION.json';RESULT=directory/'RESULT.json'
         return execute(args.reviewed_digest)
     validate_inputs()
     print(json.dumps({'offline_inputs':'verified','candidate_digest':package_digest(),'target_executed':False}))

@@ -53,10 +53,10 @@ class ProcessControls(unittest.TestCase):
             with self.assertRaises(ValueError):control.literal(p)
 
     def test_review_mismatch_cannot_claim_execution(self):
-        self.assertFalse(run.START.exists())
-        with self.assertRaisesRegex(ValueError,'reviewed candidate'):
+        fresh=self.root/'unit-START.json'
+        with patch.object(run,'START',fresh), self.assertRaisesRegex(ValueError,'reviewed candidate'):
             run.execute('0'*64)
-        self.assertFalse(run.START.exists())
+        self.assertFalse(fresh.exists())
 
     def test_resource_total_includes_controller_and_helper(self):
         child=self.ps.start([sys.executable,'-I','-S','-B','-c','import time;time.sleep(.4)'],role='observer')
@@ -89,6 +89,22 @@ class ProcessControls(unittest.TestCase):
             child=self.ps.start([control.HOST_PYTHON,'-I','-S','-B',script,canary],policy_text=pol,state=owned)
             self.assertEqual(self.ps.collect(child).strip(),'denied')
             self.assertEqual(canary.read_text(),'synthetic')
+
+
+    def test_exact_ancestor_metadata_and_sqlite_without_content_widening(self):
+        runtime=control.HOST_PYTHON.parent.parent.parent
+        state=self.root/'sqlite-owned';state.mkdir()
+        foreign=self.root/'foreign';foreign.write_text('synthetic')
+        script=state/'check.py'
+        script.write_text("import os,sqlite3,sys\nfrom pathlib import Path\nstate=Path.cwd()\nfor parent in state.parents:os.lstat(parent)\nfor target,operation in ((sys.argv[1],lambda p:open(p).read()),(sys.argv[1],os.stat),(sys.argv[1],lambda p:open(p,'w')),(str(state.parent),os.listdir)):\n try:operation(target)\n except PermissionError:pass\n else:raise RuntimeError('unrelated data exposed')\nc=sqlite3.connect('test.sqlite');c.execute('pragma journal_mode=wal');c.execute('create table x(n)');c.commit();c.close()\nprint('metadata-and-sqlite-ok')\n")
+        with patch.object(control,'ancestor_metadata',return_value=''):
+            old=control.policy(control.HOST_PYTHON,[runtime],state,network=False)
+        child=self.ps.start([control.HOST_PYTHON,'-I','-S','-B',script,foreign],policy_text=old,state=state)
+        with self.assertRaisesRegex(RuntimeError,'PermissionError'):
+            self.ps.collect(child)
+        corrected=control.policy(control.HOST_PYTHON,[runtime],state,network=False)
+        child=self.ps.start([control.HOST_PYTHON,'-I','-S','-B',script,foreign],policy_text=corrected,state=state)
+        self.assertEqual(self.ps.collect(child).strip(),'metadata-and-sqlite-ok')
 
 
 

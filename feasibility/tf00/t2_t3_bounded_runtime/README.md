@@ -1,6 +1,6 @@
 # Bounded T2/T3 experiment package
 
-Status: complete receipt-patch matrix, 174/174 checks passed; result review pending. See [result report](REPORT.md). No remaining target invocation is cleared.
+Status: accepted after final independent review 0/0/0. Bounded execution qualification accepted; standalone T2/T3 pass/pass. Both gates complete. See [accepted report](REPORT.md). No further invocation is cleared.
 See the [current plan](../../../plans/TF00_T2_T3_BOUNDED_RUNTIME_IMPLEMENTATION.md).
 
 The default `run.py` invocation only verifies exact local inputs and accepted r24 consumption.
@@ -73,4 +73,4 @@ status tuple as a transient read-only query timeout. Task cancellation, other ca
 and error details propagate. The total deadline/cap and command signal count remain unchanged;
 recoverable classifications are included in receipt observations. The explicitly reviewed
 receipt-patch invocation has completed the full matrix in its separate immutable records.
-Final result review is pending; no further execution is cleared.
+Final independent result review passed 0/0/0; no further execution is cleared.

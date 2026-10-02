@@ -9,12 +9,14 @@ prebuilt static inspection has completed: corrected PAX applied 46 full paths; t
 transformation produced exactly the 1,662-entry Python install-only manifest. CLI/protobuf
 projections and 11/1/1 native inspections also passed. Raw static evidence passed independent review.
 Source/license assessment is independently accepted for bounded-runtime planning only (0/0/0).
-Current work is [bounded runtime implementation](plans/TF00_T2_T3_BOUNDED_RUNTIME_IMPLEMENTATION.md).
-The corrected complete matrix has finished: twelve runs, 174/174 checks passed, 24 actual worker
-kills and three successful v2 migrations. Cleanup passed; F1 reduction proposes standalone T2/T3
-pass/pass. The [result report](feasibility/tf00/t2_t3_bounded_runtime/REPORT.md) awaits exact independent
-review before the two delivery gates or dispositions can be accepted. No further invocation is cleared.
-T5/T6/T7 remain unknown; BP05 remains planned/blocked. Architecture, Contract and Application are incomplete.
+The [bounded T2/T3 runtime slice](plans/TF00_T2_T3_BOUNDED_RUNTIME_IMPLEMENTATION.md) is now accepted:
+bounded execution qualification and standalone **T2=pass / T3=pass**, final independent review **0/0/0**.
+Twelve runs and 174/174 checks completed, including 24 actual worker kills and three successful
+v2 migrations; resource/listener checks and cleanup passed. See the [accepted report](feasibility/tf00/t2_t3_bounded_runtime/REPORT.md).
+Both delivery gates are complete; this slice has zero remaining actions and no further invocation.
+The older TF00 v2 remains immutable. Next project work must address unresolved T5/T6/T7 in indexed
+slices and reconcile accepted evidence for BP05 eligibility. BP05 remains planned/blocked;
+architecture, Contract and Application are not complete.
 BP04 r24 已完成 B1、corrected D0 与 D3 independent `0/0/0` reviews、D1 package-external trusted tuple、D2
 revision-scoped AcceptanceRecord、current/no-Git strict accepted-consumption、完整负向矩阵与 D4 Repository
 closeout，是 current selected accepted Blueprint input。BP03R3 r22、BP03R2 r21、BP03R1 r19 与 BP03 r18
@@ -367,14 +369,17 @@ correction successor `2a513be` 已通过独立 `0/0/0` review 并接受；R4 can
 | TF00-T2-T3-ARCHIVE-DUPLICATE-DIAGNOSIS | `blocked` | 第1关口内只读重复条目诊断 | [T2/T3 archive duplicate diagnosis](plans/TF00_T2_T3_ARCHIVE_DUPLICATE_DIAGNOSIS.md) | 实际scan完成，但发现PAX key bytes/str错误，长路径观察无效；保留原件、清理闭合，禁止当作真实冲突或资格。 |
 | TF00-T2-T3-PAX-PARSER-CORRECTION | `accepted` | 第1关口内PAX语义修复与静态补证 | [T2/T3 PAX parser correction](plans/TF00_T2_T3_PAX_PARSER_CORRECTION.md) | v9 actual PAX/projection/native inspection passed; raw result reviewed 0/0/0; license/component/advisory assessment remains open. |
 | TF00-T2-T3-COMPONENT-LICENSE-ASSESSMENT | `accepted` | Static toolchain qualification assessment | [T2/T3 component and license assessment](plans/TF00_T2_T3_COMPONENT_LICENSE_ASSESSMENT.md) | 647 records reviewed; all 17 advisory details fetched (10 alias groups). All 604 license responses received in the reviewed six-page invocation; five scanner issues resolved by source evidence; corrected final independent review 0/0/0. Accepted for bounded-runtime planning only; execution qualification and T2/T3 results remain incomplete. |
-| TF00-T2-T3-BOUNDED-RUNTIME-IMPLEMENTATION | `in_progress` | Execution qualification and actual T2/T3 experiments | [Bounded runtime implementation](plans/TF00_T2_T3_BOUNDED_RUNTIME_IMPLEMENTATION.md) | Complete matrix: 12 runs, 174 pass, 24 actual worker kills, three v2 migrations; cleanup passed. F1 proposes standalone T2/T3 pass/pass. Exact result review pending; no further invocation. T5/T6/T7 unresolved and BP05 blocked. |
+| TF00-T2-T3-BOUNDED-RUNTIME-IMPLEMENTATION | `accepted` | Execution qualification and actual T2/T3 experiments | [Bounded runtime implementation](plans/TF00_T2_T3_BOUNDED_RUNTIME_IMPLEMENTATION.md) | Final independent review 0/0/0; bounded execution qualification accepted, standalone T2/T3 pass/pass. 12 runs, 174 pass, 24 actual kills and three v2 migrations; cleanup passed. Both gates complete, no further invocation. T5/T6/T7 unresolved; BP05 blocked. |
 | BP05 | `planned` | TF00 v2=`2 pass / 5 unknown / blocked-terminal`；受影响结论规则的计划修正已审查通过。五项结论、BP05 最终接受、CT00 与 canonical writer 仍阻塞。 |
 
 ## 换机续作入口
 
-- 默认读取根 `AGENTS.md`、本文件、`plans/README.md`、
-  `plans/RC00_ACTIVE_TREE_HISTORY_SEPARATION.md`，以及 RC00 声明的 current r24/TF00 输入；不要默认读取全部
-  historical plans 或 revisions。
+- 当前续作先读根 `AGENTS.md`、本文件顶部摘要、`plans/README.md`、
+  `plans/TF00_T2_T3_BOUNDED_RUNTIME_IMPLEMENTATION.md` 与
+  `feasibility/tf00/t2_t3_bounded_runtime/REPORT.md`。本轮 T2/T3 已完成并接受，不重跑任何已消费 invocation。
+- 后续项目范围是尚未关闭的 T5/T6/T7 和之后的 BP05 资格评估；需通过独立索引计划锁定适用输入。
+  旧 TF00 v2 的 unknown 向量未被改写，不能直接把它当作 BP05 已通过。
+- 下列既有路线记录保留供按需追溯，不是当前续作入口或新的执行授权；不要默认重读全部历史计划。
 - RC00 R0 已完成，R1 successor `6de85d1` 与 R3 correction candidate `11df0c1` 均已完成独立 `0/0/0` review
   并接受；R3 已删除 15 个 closed-plan 文件，R2 candidate `5042795` 的 BP05 historical-root reference 澄清和
   156 个 historical Blueprint package paths 删除已完成。初始 candidate `53764ba` 与 R3 `f99ed1c` 的 `0/0/2`

@@ -188,6 +188,59 @@ class RecoveryTests(unittest.TestCase):
         self.assertEqual(signal.getsignal(signal.SIGTERM),before)
         self.assert_cleanup()
 
+    def source_setup(self):
+        self.run_sdk()
+        for attribute, value in (("MEMBERS", self.members),
+                                 ("SDK_RECEIPT_SHA", q.sha((self.output/'SOURCES.json').read_bytes()))):
+            patcher=mock.patch.object(q,attribute,value);patcher.start();self.addCleanup(patcher.stop)
+        self.original=json.loads((self.output/'SOURCES.json').read_text())
+        self.source_calls=[]
+        def transport(url, seconds):
+            record=json.loads((self.output/'SOURCES.json').read_text())
+            self.assertEqual(record['requests'][-1]['state'],'attempted')
+            self.assertEqual(record['requests'][-1]['url'],url)
+            self.source_calls.append(url)
+            return Response(url,b'publisher text\n')
+        q.open_public.side_effect=transport
+
+    def test_source_one_shot_preserves_sdk_and_raw_text(self):
+        self.source_setup()
+        result=q.recover_sources(self.output)
+        self.assertEqual(result['state'],'received-review-pending')
+        record=json.loads((self.output/'SOURCES.json').read_text())
+        self.assertEqual(record['requests'][:2],self.original['requests'])
+        self.assertEqual(record['members'],self.original['members'])
+        self.assertEqual(self.source_calls,list(q.SOURCE_URLS))
+        self.assertTrue(all(x['text']=='publisher text\n' and x['sha256']==q.sha(b'publisher text\n')
+                            for x in record['requests'][2:]))
+        with self.assertRaises(q.Stop):q.recover_sources(self.output)
+        self.assertEqual(len(self.source_calls),4)
+
+    def test_source_partial_failure_consumes_phase_without_followups(self):
+        self.source_setup()
+        q.open_public.side_effect=lambda url,seconds:Response(url,b'partial',partial=True)
+        with self.assertRaises(OSError):q.recover_sources(self.output)
+        record=json.loads((self.output/'SOURCES.json').read_text())
+        self.assertEqual(record['source_phase']['state'],'terminal-failed')
+        self.assertEqual(record['requests'][-1]['bytes'],7)
+        self.assertEqual(len(record['requests']),3)
+        with self.assertRaises(q.Stop):q.recover_sources(self.output)
+
+    def test_source_input_drift_and_unlisted_url_never_requests(self):
+        self.source_setup()
+        (self.output/'SDK_CARGO.lock').write_bytes(b'drift')
+        with self.assertRaisesRegex(q.Stop,'sdk-metadata-drift'):q.recover_sources(self.output)
+        self.assertEqual(self.source_calls,[])
+
+    def test_source_invalid_utf8_remains_received_not_valid_text(self):
+        self.source_setup()
+        q.open_public.side_effect=lambda url,seconds:Response(url,b'\xff')
+        with self.assertRaises(UnicodeDecodeError):q.recover_sources(self.output)
+        record=json.loads((self.output/'SOURCES.json').read_text())
+        self.assertEqual(record['source_phase']['state'],'terminal-failed')
+        self.assertEqual(record['requests'][-1]['sha256'],q.sha(b'\xff'))
+        self.assertNotIn('text',record['requests'][-1])
+
 
 if __name__ == '__main__':
     unittest.main()

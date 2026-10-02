@@ -1,7 +1,7 @@
 """Bounded public metadata recovery; no downloaded code is imported or executed.
 
-This first candidate exposes only SDK metadata recovery. Advisory dispatch will
-be added after the complete inventory is independently reviewed.
+SDK recovery and fixed publisher text research only. Advisory dispatch requires
+a complete independently reviewed inventory.
 """
 import argparse
 import contextlib
@@ -37,6 +37,13 @@ INPUTS = {
     "feasibility/tf00/t2_t3_prebuilt_recovery_v1/RESULT.md": "707db05871f3d96bb60f3efb2a367ada484ffe1199a876ce6d990db31a4f50c7",
     "feasibility/tf00/t2_t3_prebuilt_supplement_v3/DECODER_RESULT.md": "845261c8fe909a4c0cf15ba567ef4c5416113fb0775ae8eda5ccb571578c445d",
 }
+SOURCE_URLS = (
+    "https://raw.githubusercontent.com/astral-sh/python-build-standalone/20260901/pythonbuild/downloads.py",
+    "https://raw.githubusercontent.com/pypa/pip/26.2.1/src/pip/_vendor/vendor.txt",
+    "https://raw.githubusercontent.com/temporalio/cli/v1.9.1/go.mod",
+    "https://api.github.com/repos/temporalio/sdk-python/contents/temporalio/bridge/sdk-core?ref=ab52fdde33ee8ed193402625bfdba25d240a762d",
+)
+SDK_RECEIPT_SHA = "6793e301e741d37c95d0b85cc9f432ffa93dc51ef63655d5adfb14e9cd0a82e4"
 
 
 class Stop(RuntimeError):
@@ -62,7 +69,7 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 def open_public(url, seconds):
-    require(url in (SDK["api"], SDK["url"]), "unlisted-url")
+    require(url in (SDK["api"], SDK["url"]) + SOURCE_URLS, "unlisted-url")
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
     request = urllib.request.Request(url, headers={"User-Agent": "Veronica-static-metadata-assessment"})
     return opener.open(request, timeout=min(15, seconds))
@@ -140,6 +147,39 @@ class Ledger:
         require(url == SDK["api"] if kind == "metadata" else url == SDK["url"], "unlisted-url")
         require(not any(x["url"] == url for x in self.data["requests"]), "request-already-attempted")
         require(len(self.data["requests"]) < 2, "request-count")
+        entry = {"kind": kind, "url": url, "method": "GET", "state": "attempted",
+                 "started_at": now(), "bytes": 0}
+        self.data["requests"].append(entry)
+        self.persist()
+        return entry
+
+
+class SourceLedger(Ledger):
+    def __init__(self, directory):
+        self.directory = directory
+        self.path = directory / "SOURCES.json"
+        require(directory.is_dir() and not directory.is_symlink(), "output-directory")
+        require(self.path.is_file() and not self.path.is_symlink(), "source-ledger-missing")
+        self.identity = self.path.stat().st_ino
+        raw = self.path.read_bytes()
+        require(sha(raw) == SDK_RECEIPT_SHA, "sdk-receipt-drift-or-source-consumed")
+        self.data = json.loads(raw)
+        require(self.data.get("state") == "metadata-recovered-review-pending" and
+                self.data.get("scratch_removed") is True and "source_phase" not in self.data,
+                "source-phase-already-attempted-or-sdk-failed")
+        for output, size, digest in MEMBERS.values():
+            raw = (directory / output).read_bytes()
+            require(len(raw) == size and sha(raw) == digest, "sdk-metadata-drift")
+        self.data["source_phase"] = {"state": "started", "started_at": now(),
+                                     "script_sha256": sha(Path(__file__).read_bytes())}
+        self.persist()
+
+    def begin(self, kind, url):
+        require(kind == "source" and url in SOURCE_URLS, "unlisted-source")
+        require(not any(x["url"] == url for x in self.data["requests"]), "request-already-attempted")
+        sources = [x for x in self.data["requests"] if x["kind"] in ("source", "metadata")]
+        require(len(sources) < 12 and sum(x["bytes"] for x in sources) + (1 << 20) <= 8 << 20,
+                "source-budget")
         entry = {"kind": kind, "url": url, "method": "GET", "state": "attempted",
                  "started_at": now(), "bytes": 0}
         self.data["requests"].append(entry)
@@ -243,9 +283,28 @@ def recover_sdk(directory=HERE, scratch_parent=None, sdk=SDK, members=MEMBERS):
     return ledger.data
 
 
+def recover_sources(directory=HERE):
+    ledger = SourceLedger(directory)
+    try:
+        for url in SOURCE_URLS:
+            raw, entry = receive(ledger, "source", url, 1 << 20, 15)
+            entry["text"] = raw.decode("utf-8", "strict")
+            ledger.persist()
+        ledger.data["source_phase"]["state"] = "received-review-pending"
+    except BaseException as exc:
+        ledger.data["source_phase"].update(state="terminal-failed", error=type(exc).__name__ + ":" + str(exc)[:300])
+        raise
+    finally:
+        ledger.data["source_phase"]["finished_at"] = now()
+        ledger.persist()
+    return ledger.data["source_phase"]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--recover-sdk", action="store_true")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--recover-sdk", action="store_true")
+    modes.add_argument("--sources", action="store_true")
     args = parser.parse_args()
     for path, digest in INPUTS.items():
         require(sha((ROOT / path).read_bytes()) == digest, "input-drift:" + path)
@@ -253,6 +312,10 @@ def main():
         with cancellation():
             result = recover_sdk()
         print(json.dumps({"state": result["state"], "scratch_removed": result["scratch_removed"]}))
+    elif args.sources:
+        with cancellation():
+            result = recover_sources()
+        print(json.dumps({"source_state": result["state"]}))
     else:
         print("offline-inputs-validated; no requests")
 

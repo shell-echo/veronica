@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-`in_progress / sdk-metadata-recovery-dispatched`. The owner authorized completion of remaining work.
+`in_progress / inventory-source-helper-review-pending`. The owner authorized completion of remaining work.
 This is the remaining assessment within the existing toolchain qualification gate, not a new
 architecture stage. It consumes completed static evidence and resolves the recorded license,
 source, component-version and advisory questions. Only one exact SDK wheel reacquisition is proposed below to recover missing SBOM/lock text; no executable is loaded.
@@ -149,3 +149,33 @@ The exact helper candidate and one SDK recovery dispatch passed independent revi
 0 major / 0 minor. The 11 synthetic tests and offline checks were independently reproduced.
 After confirming no candidate drift, the one fixed metadata GET and conditional wheel GET may run.
 Inventory review is still required before OSV; qualification remains not-qualified.
+
+## SDK recovery result and source completion
+
+The reviewed one-shot recovery completed: metadata 119,261 bytes; wheel 13,572,589 bytes;
+whole wheel and both selected member digests match. SOURCES.json records requests, bytes,
+outcomes and cleanup; scratch is absent. Lifetime artifact bytes are now 477,819,343.
+No executable was extracted or run. Cargo contains 369 packages (362 registry, 7 local).
+SBOM has 342 top-level components plus the root bridge: all identities occur in Cargo, with
+26 Cargo-only identities retained for assessment rather than silently omitted.
+
+Before inventory review, extend the same helper with one-shot --sources, restricted to these
+four official text/JSON URLs, within the existing source budget (SDK metadata already used 1):
+
+- https://raw.githubusercontent.com/astral-sh/python-build-standalone/20260901/pythonbuild/downloads.py
+- https://raw.githubusercontent.com/pypa/pip/26.2.1/src/pip/_vendor/vendor.txt
+- https://raw.githubusercontent.com/temporalio/cli/v1.9.1/go.mod
+- https://api.github.com/repos/temporalio/sdk-python/contents/temporalio/bridge/sdk-core?ref=ab52fdde33ee8ed193402625bfdba25d240a762d
+
+Retain exact raw text, URL, timestamp, byte count and SHA in the existing SOURCES.json ledger;
+preserve SDK recovery records. Each request is claimed before I/O, at most 1 MiB / 15 seconds,
+no redirect/proxy/credentials/retry. The source phase is exclusive and cannot resume automatically.
+Read downloaded source only as data; Python assignment literals may be parsed with ast.literal_eval,
+never imported or executed. Any source failure stops dependent inventory conclusions. Helper
+extension and actual SDK facts require independent review before the four source requests.
+Browser previews of the three raw source URLs and OSV API docs are separate unmetered research,
+not a substitute for the metered source records. The GitHub API browser preview was unavailable.
+
+Source helper candidate: 15 synthetic tests and offline input verification passed. Scope and
+UTF-8/LF checks passed; no source-phase requests have run. Exact SDK receipt digest is checked
+before starting the exclusive source phase; retained SDK member digests are revalidated.

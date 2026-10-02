@@ -1,0 +1,47 @@
+{
+  "finished_at": "2026-10-02T16:52:15.208334+00:00",
+  "historical_transfer_bytes": 464246754,
+  "members": [
+    {
+      "bytes": 91996,
+      "path": "SDK_CARGO.lock",
+      "sha256": "77bb651c9f5c6f45479072051d43409487963382801e784e7771f3f1c3a4a78e"
+    },
+    {
+      "bytes": 437818,
+      "path": "SDK_SBOM.json",
+      "sha256": "3c232cac101a4dcfbd5246aa41c99f7d779b4e404701fb4bda6ca0a98704330b"
+    }
+  ],
+  "prior_advisory_bytes": 4,
+  "prior_advisory_requests": 2,
+  "qualification": "not-qualified",
+  "requests": [
+    {
+      "bytes": 119261,
+      "finished_at": "2026-10-02T16:52:11.794550+00:00",
+      "kind": "metadata",
+      "method": "GET",
+      "sha256": "e56516f57816be0e44b2779f12a9abf828e9372f8bc9aa4305a32bb47353f107",
+      "started_at": "2026-10-02T16:52:10.763350+00:00",
+      "state": "verified",
+      "url": "https://pypi.org/pypi/temporalio/1.33.0/json"
+    },
+    {
+      "bytes": 13572589,
+      "finished_at": "2026-10-02T16:52:15.182839+00:00",
+      "kind": "artifact",
+      "method": "GET",
+      "sha256": "a46970c35acf77dfe142ee2aa3504462a3ff7aa12abdada57e7e8e2488930cbc",
+      "started_at": "2026-10-02T16:52:11.797405+00:00",
+      "state": "verified",
+      "url": "https://files.pythonhosted.org/packages/dd/89/91e8ed945b6e35f948e4cb01335bd8db0aa973f94d5ed86ead3c0f1fa6c2/temporalio-1.33.0-cp310-abi3-macosx_11_0_arm64.whl"
+    }
+  ],
+  "schema": "tf00-qualification-sdk-recovery-v1",
+  "scratch_removed": true,
+  "script_sha256": "ddd81239e59349da7626fedf463510fcebdcfd7779d977f1234eeba73a4513b3",
+  "started_at": "2026-10-02T16:52:10.762553+00:00",
+  "state": "metadata-recovered-review-pending",
+  "transfer_cap": 491100884
+}

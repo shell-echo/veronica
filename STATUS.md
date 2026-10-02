@@ -8,10 +8,11 @@ T1/T4=`pass`、T2/T3/T5/T6/T7=`unknown` 完成 reviewed `blocked-terminal` 收�
 prebuilt static inspection has completed: corrected PAX applied 46 full paths; the publisher
 transformation produced exactly the 1,662-entry Python install-only manifest. CLI/protobuf
 projections and 11/1/1 native inspections also passed. Raw static evidence passed independent review.
-Current next work is [component and license assessment](plans/TF00_T2_T3_COMPONENT_LICENSE_ASSESSMENT.md):
-resolve the Go/Rust/Python inventory, exact SDK SBOM/Cargo and embedded component license/source/security
-questions using existing evidence. All temporary artifacts are cleaned and execution receipts revoked.
-工具链仍 `not-qualified`，TF00 v2 结论未改变，原 2 个关口/2 个交付项均未完成。
+Source/license assessment is independently accepted for bounded-runtime planning only (0/0/0).
+Current next work is [bounded runtime implementation](plans/TF00_T2_T3_BOUNDED_RUNTIME_IMPLEMENTATION.md):
+implement and verify isolation, acquisition, native/import, resource and cleanup controls, then the
+actual T2/T3 fixtures. All previous temporary artifacts are cleaned and execution receipts revoked.
+工具链尚未取得执行资格，T2/T3 仍 unknown；原 2 个关口（执行资格、真实实验）均未完成。
 BP05 仍为 `planned`且未授权；Blueprint、Contract、Application 与项目整体尚未完成。
 BP04 r24 已完成 B1、corrected D0 与 D3 independent `0/0/0` reviews、D1 package-external trusted tuple、D2
 revision-scoped AcceptanceRecord、current/no-Git strict accepted-consumption、完整负向矩阵与 D4 Repository
@@ -364,7 +365,8 @@ correction successor `2a513be` 已通过独立 `0/0/0` review 并接受；R4 can
 | TF00-T2-T3-ARCHIVE-WINDOW-ENVELOPE | `blocked` | 第1关口内实测128MiB窗口资源边界 | [T2/T3 archive window envelope](plans/TF00_T2_T3_PREBUILT_ARCHIVE_WINDOW_ENVELOPE.md) | v7精确窗口拒绝及v8显式资源边界审查0/0/0；v8技术候选53项测试及offline通过，technical+wheel派发0/0/0，实际wheel/流式probe成功，证据及assets派发0/0/0；实际128MiB窗口通过，扫描因tar-duplicate停止，未取CLI/protobuf；清理闭合、receipt撤销，失败结果独立审查0/0/0。 |
 | TF00-T2-T3-ARCHIVE-DUPLICATE-DIAGNOSIS | `blocked` | 第1关口内只读重复条目诊断 | [T2/T3 archive duplicate diagnosis](plans/TF00_T2_T3_ARCHIVE_DUPLICATE_DIAGNOSIS.md) | 实际scan完成，但发现PAX key bytes/str错误，长路径观察无效；保留原件、清理闭合，禁止当作真实冲突或资格。 |
 | TF00-T2-T3-PAX-PARSER-CORRECTION | `accepted` | 第1关口内PAX语义修复与静态补证 | [T2/T3 PAX parser correction](plans/TF00_T2_T3_PAX_PARSER_CORRECTION.md) | v9 actual PAX/projection/native inspection passed; raw result reviewed 0/0/0; license/component/advisory assessment remains open. |
-| TF00-T2-T3-COMPONENT-LICENSE-ASSESSMENT | `in_progress` | Static toolchain qualification assessment | [T2/T3 component and license assessment](plans/TF00_T2_T3_COMPONENT_LICENSE_ASSESSMENT.md) | 647 records reviewed; all 17 advisory details fetched (10 alias groups). All 604 license responses received in the reviewed six-page invocation; five scanner issues resolved by source evidence; final review found 0/2/1; SDK API/native-loading controls and evidence-level wording are corrected for re-review. 40 tests passed; still not-qualified, no runtime. |
+| TF00-T2-T3-COMPONENT-LICENSE-ASSESSMENT | `accepted` | Static toolchain qualification assessment | [T2/T3 component and license assessment](plans/TF00_T2_T3_COMPONENT_LICENSE_ASSESSMENT.md) | 647 records reviewed; all 17 advisory details fetched (10 alias groups). All 604 license responses received in the reviewed six-page invocation; five scanner issues resolved by source evidence; corrected final independent review 0/0/0. Accepted for bounded-runtime planning only; execution qualification and T2/T3 results remain incomplete. |
+| TF00-T2-T3-BOUNDED-RUNTIME-IMPLEMENTATION | `in_progress` | Execution qualification and actual T2/T3 experiments | [Bounded runtime implementation](plans/TF00_T2_T3_BOUNDED_RUNTIME_IMPLEMENTATION.md) | Implement controls and all locked fixtures; exact independent candidate review before target acquisition/execution. Two delivery gates remain incomplete. |
 | BP05 | `planned` | TF00 v2=`2 pass / 5 unknown / blocked-terminal`；受影响结论规则的计划修正已审查通过。五项结论、BP05 最终接受、CT00 与 canonical writer 仍阻塞。 |
 
 ## 换机续作入口

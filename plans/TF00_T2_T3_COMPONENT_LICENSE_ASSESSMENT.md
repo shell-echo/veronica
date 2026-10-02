@@ -2,13 +2,12 @@
 
 ## Status and scope
 
-`in_progress / final-assessment-review-pending`. The owner authorized autonomous completion of
+`accepted / qualified-for-bounded-runtime-planning-only`. The owner authorized autonomous completion of
 remaining work. This assessment is inside the existing toolchain qualification gate; the other
-gate is actual T2/T3 experiments. Neither gate is complete. Toolchain state remains **not-qualified**.
+gate is actual T2/T3 experiments. Neither execution gate is complete. Source/license assessment is accepted for planning only; execution qualification remains incomplete.
 
-Inventory, fixed source research and all returned advisory detail records now exist. The current
-action is to finish the license/security/source assessment using the completed pagination,
-then independently review the decision. No runtime is authorized by this plan.
+Inventory, fixed source research and all returned advisory detail records now exist. The corrected final assessment passed independent review 0/0/0. The next action is the
+[indexed bounded runtime implementation](TF00_T2_T3_BOUNDED_RUNTIME_IMPLEMENTATION.md). No runtime is authorized by this plan.
 
 ## Applicable inputs
 
@@ -185,4 +184,5 @@ SDK's nested TelemetryConfig API and prevents default Runtime creation/bypass; i
 native-loading restriction to reject arbitrary paths while permitting the exact checked closure.
 The license summary now distinguishes 599 scanner-metadata interpretations from five source/text
 exceptions. The Nexus tag is confirmed as the sole parent of the license-only addition. Corrected
-assessment review is pending; raw results and not-qualified execution status remain unchanged.
+assessment review returned 0/0/0. The assessment is accepted for bounded runtime planning only;
+raw results remain unchanged and no execution clearance is conferred.

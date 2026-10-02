@@ -1,7 +1,7 @@
 # T2/T3 toolchain qualification assessment
 
-Current decision: **not-qualified / final assessment review pending**.
-Proposed disposition: **qualified-for-bounded-runtime-planning only**, subject to independent review.
+Current decision: **qualified-for-bounded-runtime-planning only**, independently reviewed 0/0/0.
+Execution qualification remains incomplete; no installation/import/runtime clearance is implied.
 No execution clearance is proposed: the next implementation must prove every control below.
 This is a local feasibility-toolchain assessment, not Blueprint acceptance, Contract conformance,
 Application readiness or a T2/T3 experiment result. T2/T3 remain unknown.
@@ -98,9 +98,9 @@ scanner association/license issues remain for assessment. Source totals are 14 r
 
 ## Next action and decision boundary
 
-The inventory, all returned advisory records, and complete license response set are ready for
-independent final assessment review. The five scanner issues have source-based resolutions below.
-If accepted, the only successor is an indexed implementation plan that proves the specified local
+The inventory, all returned advisory records, and complete license response set passed independent
+final assessment review 0/0/0. The five scanner issues have source-based resolutions below.
+The only successor is an indexed implementation plan that proves the specified local
 exposure, host/resource, acquisition, notice-preservation and cleanup controls before execution.
 All target packages are still absent; the existing runtime_v2 runner is a blocking placeholder.
 
@@ -136,7 +136,7 @@ Read-only browser research on 2026-10-03, separate from metered helper requests:
 
 ## Full-record triage and required controls
 
-All findings below are still subject to independent final assessment. Fix versions come from
+The following assessment passed independent review 0/0/0 for bounded planning only. Fix versions come from
 preserved advisory affected ranges; proposed constraints have not been implemented or tested in
 any runtime. A constraint below is therefore not yet a mitigation proof.
 

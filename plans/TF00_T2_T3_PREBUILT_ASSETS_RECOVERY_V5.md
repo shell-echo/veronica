@@ -2,12 +2,12 @@
 
 ## Status and decision
 
-`in_progress / wheel-dispatch-review-pending`。技术候选初审=
+`in_progress / wheel-result-review-pending`。技术候选初审=
 `0 blocker / 1 major / 0 minor`；测试文件摘要绑定修正复审=
 `0 blocker / 0 major / 0 minor`，唯一 Major 已关闭。技术候选接受为
 **preexecution-only**。仓库所有者现已授权连续完成 wheel 恢复、assets
-单次执行与结果审查；本轮先提交 wheel 派发候选供独立审查，通过后
-执行一次 wheel 恢复。后两阶段仍取决于相应输入和审查通过。
+单次执行与结果审查；wheel 单次派发审查=`0/0/0`，唯一恢复调用已成功；当前等待 wheel
+结果独立审查。后两阶段仍取决于相应输入和审查通过。
 独立计划初审=
 `0 blocker / 1 major / 0 minor`；网络来源与计数边界修正复审=
 `0 blocker / 0 major / 0 minor`，唯一 Major 已关闭。仓库所有者已授权在已关闭的
@@ -198,7 +198,8 @@ partial 清理、结果持久化失败和替换、一次性执行及 sandbox 拒
 通过记录；技术候选阶段没有运行实际 worker/helper 或导入 decoder。
 
 当前只读 `--stage offline` 再次通过；主机/ABI、所有锁定输入、v5 技术三文件、
-v3 decoder 结果和 v4 事故原件未漂移，两个 v5 结果与 quarantine/scratch 缺失。
+v3 decoder 结果和 v4 事故原件未漂移。wheel 恢复后新结果及单一隔离区
+存在；assets RESULT 与 scratch/test 临时目录仍缺失。
 技术初审唯一 Major 已用 TestsSHA256 共同绑定和两阶段 gate 漂移负例关闭；
 writer 与独立 reviewer 各 43 项隔离测试通过，技术修正复审=`0/0/0`。
 技术交付已完成，当前派发准备不增加原 2 关口/2 交付项。
@@ -207,9 +208,9 @@ V5TechnicalReview=passed; CodeSHA256=b5a31ae1504de15befcc1a1e405435ffbf7b14b4102
 
 ## Current wheel dispatch
 
-`WheelDispatchReview=pending`。下行是待审单次 receipt candidate，只有此精确
-候选的独立审查达到 `0/0/0` 后才可调用已审代码的 `--stage wheel-recovery` 一次。
-复审前即使纯只读 gate 能解析 receipt，也不得发请求。调用不得改源码、锁、测试、
+`WheelDispatchReview=passed; WheelDispatchReviewCounts=0/0/0`。精确单次
+receipt candidate 已经未参与编写者独立审查通过；唯一授权已消费，已按已审代码
+调用 `--stage wheel-recovery` 一次；不得再次调用。调用不得改源码、锁、测试、
 历史 decoder 结果或事故原件；只允许新 `WHEEL_RECOVERY_RESULT.md` 与新 v5 quarantine。
 最多三个锁定 metadata GET、一个锁定 wheel GET；不取 sdist、不发 advisory、不导入。
 全程禁用 proxy/凭据；名称/URL/size/SHA/yanked/tag 和已有预算全部保持不变。
@@ -219,12 +220,29 @@ SHA-256 为已锁值。失败保留终态并停止，无自动重试；无论成
 
 V5WheelExecutionReview=passed; CodeSHA256=b5a31ae1504de15befcc1a1e405435ffbf7b14b410212a3b7b154daf288cff15; LocksSHA256=6cbaacb0d5c1b8c625dd9707f84188abc201dbbfcd1414d8bbcf1b057a74fcb9; TestsSHA256=b15ebf64a9d1b00034dfc4a3b07689d83ce60f0a778d94052b691748753facc4; DecoderSHA256=845261c8fe909a4c0cf15ba567ef4c5416113fb0775ae8eda5ccb571578c445d; IncidentSHA256=fd9bb4d115a05f8f8618c2b3f92b8e56496833256d93017f4d79c965a8b49480
 
-通过派发审查后由当前 writer 直接继续该单次调用和独立结果审查，
-无需再次请求 owner 确认；执行前最后核对 gate、三文件摘要、主机和结果缺失。
+## Current wheel result
+
+`WheelRecoveryState=completed; WheelResultReview=pending`。
+[WHEEL_RECOVERY_RESULT.md](../feasibility/tf00/t2_t3_prebuilt_supplement_v5/WHEEL_RECOVERY_RESULT.md)
+原始 SHA-256=`9f988563de3cfccfc8a6bdb75cfb17cbbd1b2a8ed6d54b0d8db42e0101282c34`，
+`state=wheel-recovery-review-pending`、`qualification=not-qualified`。
+本次 metadata 尝试/成功=`3/3`、实际 `251,322` bytes；工件尝试/成功=`1/1`、
+实际 `640,560` bytes；advisory=`0/0`、`0` bytes。wheel SHA 与锁值一致，
+未再取 sdist、未导入或运行下载物。历史 decoder 工件 `2` 次、`1,352,073`
+bytes 单独保留，累计 transfer=`1,992,633`、metadata=`502,641` bytes，
+累计 advisory 仍为历史 `1` 次/`2` bytes，均未超原预算。
+
+新 quarantine 为 task-local `.t2t3-prebuilt-v5-quarantine-o9yzc74z/`，
+仅含该 wheel；当前 uid=`501`，目录 `0700`，文件 `0600`、单链接、
+常规文件，size/SHA 和结果内 device/inode identity 均经调用后只读重验。
+旧 v3 quarantine 未重建，v4 事故保持原字节。新 wheel 仅为等待审查的
+受限输入；不构成工具链资格。独立结果审查通过后，按 owner 授权直接
+进行 assets 准备/必要 canary/派发审查和唯一执行，不再询问 owner；
+尚未发行 assets receipt，当前不得进入该调用。
 
 ## Validation and review
 
-本轮派发检查三个 ProjectControl 路径白名单，结果阶段另含本计划允许的两个结果路径；检查、上述 Digest、链接、UTF-8/LF/final LF、
+本轮派发检查三个 ProjectControl 路径白名单，结果阶段另含本计划允许的两个结果路径；检查上述 Digest、链接、UTF-8/LF/final LF、
 隔离测试（包括模拟有效 receipt 的入口）、真实路径副作用，
 `git diff --check`、v4 事故原件和 receipt/quarantine/v5 目录状态，
 并请未参与编写者审查精确 candidate Commit。后续每一阶段使用

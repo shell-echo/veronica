@@ -362,7 +362,7 @@ correction successor `2a513be` 已通过独立 `0/0/0` review 并接受；R4 can
 | TF00-T2-T3-ZSTD-WINDOW-CORRECTION | `blocked` | 第1关口内64MiB窗口单位与流式回归修正 | [T2/T3 Zstandard window correction](plans/TF00_T2_T3_ZSTANDARD_WINDOW_CORRECTION.md) | v6窗口拒绝与源码诊断已保留；v7 bytes/stream修正53项测试通过，technical+wheel派发0/0/0；实际256KiB流式正负探针成功，wheel证据及assets派发0/0/0；实际Python frame为128MiB，超64MiB停止，未取CLI/protobuf；清理闭合、receipt撤销，失败结果0/0/0已收口。 |
 | TF00-T2-T3-ARCHIVE-WINDOW-ENVELOPE | `blocked` | 第1关口内实测128MiB窗口资源边界 | [T2/T3 archive window envelope](plans/TF00_T2_T3_PREBUILT_ARCHIVE_WINDOW_ENVELOPE.md) | v7精确窗口拒绝及v8显式资源边界审查0/0/0；v8技术候选53项测试及offline通过，technical+wheel派发0/0/0，实际wheel/流式probe成功，证据及assets派发0/0/0；实际128MiB窗口通过，扫描因tar-duplicate停止，未取CLI/protobuf；清理闭合、receipt撤销，失败结果独立审查0/0/0。 |
 | TF00-T2-T3-ARCHIVE-DUPLICATE-DIAGNOSIS | `blocked` | 第1关口内只读重复条目诊断 | [T2/T3 archive duplicate diagnosis](plans/TF00_T2_T3_ARCHIVE_DUPLICATE_DIAGNOSIS.md) | 实际scan完成，但发现PAX key bytes/str错误，长路径观察无效；保留原件、清理闭合，禁止当作真实冲突或资格。 |
-| TF00-T2-T3-PAX-PARSER-CORRECTION | `in_progress` | 第1关口内PAX语义修复与静态补证 | [T2/T3 PAX parser correction](plans/TF00_T2_T3_PAX_PARSER_CORRECTION.md) | 修复字段类型并以stdlib交叉验证；离线technical编写中，尚无实际执行许可。 |
+| TF00-T2-T3-PAX-PARSER-CORRECTION | `in_progress` | 第1关口内PAX语义修复与静态补证 | [T2/T3 PAX parser correction](plans/TF00_T2_T3_PAX_PARSER_CORRECTION.md) | 修复字段类型并以stdlib交叉验证；v9 technical与59项测试、offline已完成，待独立审查；尚无实际执行许可。 |
 | BP05 | `planned` | TF00 v2=`2 pass / 5 unknown / blocked-terminal`；受影响结论规则的计划修正已审查通过。五项结论、BP05 最终接受、CT00 与 canonical writer 仍阻塞。 |
 
 ## 换机续作入口

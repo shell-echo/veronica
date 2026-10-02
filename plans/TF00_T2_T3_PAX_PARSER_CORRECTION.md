@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-`in_progress / offline-technical-writing`。Owner已授权自主完成剩余工作；本切片修复已证实的
+`in_progress / technical-and-wheel-dispatch-review-pending`。Owner已授权自主完成剩余工作；本切片修复已证实的
 PAX字段类型错误，并恢复第1工具链资格关口的静态补证，不增加宏观步骤。
 先索引本计划再写新technical；原始audit结果、本计划、修复技术与一次wheel派发合并独立审查，
 审查通过前不进行实际GET/import；actual wheel review通过后才执行一次assets。
@@ -22,6 +22,9 @@ Blueprint r24、TF00 v2、runtime v2 locks保持不变，T2/T3仍unknown，工�
 新candidate把已验证key统一decode为ASCII，并以合成长路径、linkpath和size/PAX攻击fixture验证。
 Python标准tarfile作为同fixture的只读语义对照，不在真实worker中替换bounded reader：完整替换
 会改变扩展头分配、路径、类型、资源和沙箱边界；本次只修复精确类型错误且保留既有硬性拒绝。
+PAX size仅接受与base header相等的冗余值，不新增真正size override支持；不一致fail closed。
+真实扫描输出PAX extension/record/path/linkpath/size计数，并在projection检查前持久化扫描计数
+和不超过20条差异样本，避免失败丢失诊断事实。
 真实扫描继续拒绝canonical重复、危险type、路径逃逸、截断及资源超限；不允许重复、不截断路径。
 修正后结果才可用于install projection；原始audit仅证明扫描过bytes，不能用于path/qualification。
 保留现有归档/成员/内存/沙箱约束，恢复v8完整Python静态扫描、exact install projection、native
@@ -71,3 +74,11 @@ security未闭合、资源/沙箱/cleanup异常、请求失败或必要review未
 
 修复PAX不保证actual完整归档和旧install_only一致，也不保证许可证/native/security合格。
 RSS仍为采样约束；工具链资格、真实T2/T3实验与BP05均未完成。
+
+## Offline validation
+
+新v9三文件已创建；59项测试通过（56项外层沙箱，3项production sandbox supervisor），
+包含真正触发PAX的完整长路径、长linkpath、global/local优先级、equal size及size冲突；
+与stdlib的path/type/size/SHA交叉比对通过。新增失败持久化计数与20条差异样本回归通过。
+默认offline、旧输入摘要、路径与格式检查通过；暂无结果/quarantine/receipt/实际请求。
+计划、旧audit原件与technical/唯一wheel派发待独立审查。

@@ -176,6 +176,7 @@ extension and actual SDK facts require independent review before the four source
 Browser previews of the three raw source URLs and OSV API docs are separate unmetered research,
 not a substitute for the metered source records. The GitHub API browser preview was unavailable.
 
-Source helper candidate: 15 synthetic tests and offline input verification passed. Scope and
-UTF-8/LF checks passed; no source-phase requests have run. Exact SDK receipt digest is checked
+Source helper candidate: 15 synthetic tests and offline input verification passed. Authored-file
+UTF-8/LF, scope and diff checks passed; no source-phase requests have run. The publisher SBOM
+has no final LF; it remains byte-identical to the locked raw input and is exempt from normalization. Exact SDK receipt digest is checked
 before starting the exclusive source phase; retained SDK member digests are revalidated.

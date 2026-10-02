@@ -5,7 +5,8 @@
 `in_progress / completed-experiment-result-review-pending`. The owner requested autonomous completion of the remaining work.
 This plan contains the remaining two delivery gates: execution qualification, then actual T2/T3
 experiments. It does not add architecture stages. The component/license assessment is accepted
-for planning only, with final independent review 0/0/0; execution has not been cleared.
+for planning only, with final independent review 0/0/0. The later execution clearances have all
+been consumed; the complete twelve-run matrix awaits result review. No further invocation is cleared.
 
 Implement one bounded local experiment package, validate its controls and fixtures, submit the
 exact candidate to independent review, then run only if all preexecution checks pass. Retain
@@ -166,7 +167,7 @@ fixture obligations, vetoes, three-run comparison or Blueprint semantics.
 
 ## Remaining risk
 
-The experimental adapters have passed corrected independent technical review; actual execution/result review remains. Older host/Python security fixes,
+The experimental adapters have passed corrected independent technical review and completed execution; final result review remains. Older host/Python security fixes,
 source-to-binary trust, incomplete UI/native advisory coverage, local-process interference and
 observational memory/process sampling remain explicit preexecution considerations. A successful
 bounded experiment would not prove production security, scalability or architecture completion.
@@ -211,8 +212,8 @@ Default verification passes r24 AcceptedConsumption. Those checks preceded the c
 
 ## Current implementation corrections
 
-Independent technical review identified enforceable boundary and evidence gaps. Target acquisition
-and execution remain stopped while the same unaccepted implementation is corrected. Separate the
+The initial independent technical review identified enforceable boundary and evidence gaps.
+Acquisition and execution were stopped until the following implementation corrections were reviewed. Separate the
 server persistence directory from the synthetic owner directory with reciprocal process-boundary
 read/write denials. Before SDK import, require six stable server listeners, then observe all owned
 children and forbid worker/client listening. The worker service's actual gRPC listener is confirmed
@@ -409,6 +410,7 @@ coverage, evidence and limits; it remains pending independent result review. No 
 invocation is authorized. Raw pending-review labels remain unchanged after any report acceptance.
 
 Initial final-result review identified one current-state documentation Major: the STATUS table row
-still carried the consumed ancestor-recovery dispatch. The row is now synchronized to the completed
+still carried the consumed ancestor-recovery dispatch, and the plan introduction retained a preexecution
+clearance statement. The current summaries are now synchronized to the completed
 matrix, pending result review and no further invocation. No raw evidence or implementation changed;
 exact corrective review remains required. T5/T6/T7 and BP05 boundaries are unchanged.

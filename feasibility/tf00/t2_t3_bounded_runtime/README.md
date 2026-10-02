@@ -56,9 +56,9 @@ account profile values. The UID was separately confirmed in the local directory.
 fixed-code use, not confinement against malicious native account enumeration. Python SDK telemetry
 stays disabled; file/native/process/external-network boundaries remain enforced.
 
-After exact independent review, one explicit --attempt local-account may consume a fresh fixed
-seven-artifact allowance and publish its separate attempts/local-account records. The previous
-record sets remain immutable and uncallable; there is no generic retry. Fifty-nine offline/host-only
+The separately reviewed --attempt local-account invocation consumed its fixed seven-artifact
+allowance and published attempts/local-account records. Those records remain immutable and
+uncallable; there is no generic retry. Fifty-nine offline/host-only
 tests cover current-UID lookup, unchanged denials and predecessor/consumed-attempt guards.
 
 The third invocation's raw records under attempts/local-account preserve eleven completed runs,
@@ -71,5 +71,6 @@ They do not substitute for actual Temporal replay evidence.
 The receipt poller additionally recognizes only the observed CANCELLED / Timeout expired / empty
 status tuple as a transient read-only query timeout. Task cancellation, other cancellation messages
 and error details propagate. The total deadline/cap and command signal count remain unchanged;
-recoverable classifications are included in receipt observations. One explicitly reviewed
-receipt-patch invocation is proposed, with a complete fresh matrix and separate immutable records.
+recoverable classifications are included in receipt observations. The explicitly reviewed
+receipt-patch invocation has completed the full matrix in its separate immutable records.
+Final result review is pending; no further execution is cleared.

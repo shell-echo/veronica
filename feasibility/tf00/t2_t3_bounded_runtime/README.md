@@ -1,6 +1,6 @@
 # Bounded T2/T3 experiment package
 
-Status: two invocations consumed; SQLite startup recovered, current-account resource detection failed before readiness. Local-account recovery and second result await independent review.
+Status: two invocations consumed; SQLite startup recovered, current-account resource detection failed before readiness. Second result accepted as reviewed unknown; local-account recovery passed independent 0/0/0 and is cleared for one invocation.
 See the [current plan](../../../plans/TF00_T2_T3_BOUNDED_RUNTIME_IMPLEMENTATION.md).
 
 The default `run.py` invocation only verifies exact local inputs and accepted r24 consumption.

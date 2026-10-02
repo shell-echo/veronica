@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-`in_progress / local-account-startup-recovery-review-pending`. The owner requested autonomous completion of the remaining work.
+`in_progress / local-account-dispatch-cleared`. The owner requested autonomous completion of the remaining work.
 This plan contains the remaining two delivery gates: execution qualification, then actual T2/T3
 experiments. It does not add architecture stages. The component/license assessment is accepted
 for planning only, with final independent review 0/0/0; execution has not been cleared.
@@ -344,3 +344,9 @@ reaped and scratch removed. Fifty-nine tests pass, including unchanged external-
 file/native/process denials and consumed-attempt/predecessor guards. Default input/r24 verification,
 compile/JSON and format/path checks pass. Exact independent candidate/result review is pending;
 no local-account invocation has occurred.
+
+Exact independent review of the second result and local-account correction passed 0/0/0. The
+second result is accepted as reviewed unknown. All 59 tests and default verification were repeated
+independently. Package digest f84e8e09f1b960c6775586182173417b1b20410085e96ff0a368b19948f48872 is
+cleared for the single local-account invocation with its fixed fresh allowance. Its result must
+be independently reviewed; any further failure stops target execution.

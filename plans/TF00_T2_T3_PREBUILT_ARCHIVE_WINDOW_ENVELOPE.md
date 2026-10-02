@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-`in_progress / technical-and-wheel-dispatch-review-pending`。Owner 已授权持续解决剩余工作。
+`in_progress / wheel-dispatch-reviewed`。Owner 已授权持续解决剩余工作。
 本切片仍属第1工具链资格关口；不新增架构阶段。v7原始失败与本资源边界独立审查均=`0/0/0`，已允许创建v8离线技术候选。
 实际请求仍未授权。计划和技术通过不等于runtime或工具链资格通过。
 
@@ -84,3 +84,12 @@ RSS只有采样保障，完整归档扫描、原生静态检查、许可证和�
 v8三文件已创建，53项隔离/真实沙箱合成测试通过，默认offline验证通过；
 128MiB等值、64MiB漂移及大于128MiB拒绝均有回归。历史输入原字节未改。
 当前没有v8结果、quarantine/scratch或execution receipt；技术与一次wheel派发待独立审查。
+
+## Reviewed wheel dispatch
+
+精确v8技术及本计划限定的一次wheel派发独立审查=`0 blocker / 0 major / 0 minor`；
+53项测试/默认offline复验通过。当前仅发行wheel许可，assets等待actual probe审查。
+
+V8TechnicalReview=passed; CodeSHA256=b6586c0f2e55c153abe19b17256866fc2a47347a334a3d2776116bf3535ebc6a; LocksSHA256=f05575ee2f72dec76e13e4389e692a246e867c85ef0d59bb7888354adf7444ae; TestsSHA256=fe2d0fade16c49a9e3f43e4816a6250b4ab092c67e7fbecc94a0dee4c8955585; DecoderSHA256=845261c8fe909a4c0cf15ba567ef4c5416113fb0775ae8eda5ccb571578c445d; IncidentSHA256=fd9bb4d115a05f8f8618c2b3f92b8e56496833256d93017f4d79c965a8b49480
+
+V8WheelExecutionReview=passed; CodeSHA256=b6586c0f2e55c153abe19b17256866fc2a47347a334a3d2776116bf3535ebc6a; LocksSHA256=f05575ee2f72dec76e13e4389e692a246e867c85ef0d59bb7888354adf7444ae; TestsSHA256=fe2d0fade16c49a9e3f43e4816a6250b4ab092c67e7fbecc94a0dee4c8955585; DecoderSHA256=845261c8fe909a4c0cf15ba567ef4c5416113fb0775ae8eda5ccb571578c445d; IncidentSHA256=fd9bb4d115a05f8f8618c2b3f92b8e56496833256d93017f4d79c965a8b49480

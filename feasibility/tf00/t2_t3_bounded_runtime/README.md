@@ -1,6 +1,6 @@
 # Bounded T2/T3 experiment package
 
-Status: three invocations consumed; latest reached runtime preflight but had migration failures and a final-run query timeout. Receipt/patch correction and received result await independent review.
+Status: three invocations consumed; latest reached runtime preflight but had migration failures and a final-run query timeout. Third result accepted as reviewed unknown; receipt/patch correction passed independent 0/0/0 and one full-matrix invocation is cleared.
 See the [current plan](../../../plans/TF00_T2_T3_BOUNDED_RUNTIME_IMPLEMENTATION.md).
 
 The default `run.py` invocation only verifies exact local inputs and accepted r24 consumption.

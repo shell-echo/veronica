@@ -13,8 +13,9 @@ Current work is [bounded runtime implementation](plans/TF00_T2_T3_BOUNDED_RUNTIM
 The latest invocation reached exact server/SDK preflight and completed eleven of twelve runs,
 but all three Temporal T2 migration checks failed and the last T3 run stopped on a receipt-query
 transport timeout. Raw records remain immutable, cleanup passed and T2/T3 remain unknown.
-A command-scoped workflow patch correction and narrowly classified bounded query retry are ready
-for independent review. Both delivery gates remain pending final reviewed evidence.
+The command-scoped workflow patch correction and narrowly classified bounded query retry passed
+independent review 0/0/0. Run the cleared full-matrix receipt-patch invocation and review its result.
+Both delivery gates remain pending final reviewed evidence.
 BP05 仍为 `planned` 且未授权；Blueprint、Contract、Application 与项目整体尚未完成。
 BP04 r24 已完成 B1、corrected D0 与 D3 independent `0/0/0` reviews、D1 package-external trusted tuple、D2
 revision-scoped AcceptanceRecord、current/no-Git strict accepted-consumption、完整负向矩阵与 D4 Repository

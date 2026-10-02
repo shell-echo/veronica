@@ -2,7 +2,7 @@
 
 ## Status, scope and ownership
 
-`in_progress / wheel-result-and-assets-dispatch-review-pending`。Owner 已授权连续处理剩余工作。
+`in_progress / assets-dispatch-reviewed`。Owner 已授权连续处理剩余工作。
 本切片只修复 v6 已实测的 archive window 拒绝，不增加原两个宏观关口。
 唯一 writer 白名单：本计划、STATUS、plans/README，以及
 `feasibility/tf00/t2_t3_prebuilt_supplement_v7/` 的 LOCKS.json、inspect_supplement.py、
@@ -105,3 +105,12 @@ wheel receipt已撤销，quarantine按原始结果身份保留，scratch缺失�
 提请独立审查实际wheel/probe证据与唯一assets派发：保持已审三metadata/三工件
 每URL最多一次、15个OSV POST上限；先Python full解码/投影/native检查通过才
 取CLI/protobuf。只做静态检查，不运行下载的程序/Temporal。实际RESULT仍须独立审查。
+
+## Reviewed assets dispatch
+
+实际wheel/probe证据与一次assets派发独立审查均=`0 blocker / 0 major / 0 minor`。
+唯一调用保持上述Python优先顺序与所有限制，最终结果仍须审查。
+
+V7WheelEvidenceReview=passed; WheelSHA256=e11d0dff4436a99a355640858af84c2c36728bb11dca3bb0afc9716be7a81688
+
+V7AssetsExecutionReview=passed; CodeSHA256=87189ccaae0898e167838242a8c660a6ddc6e31d91fcbf36c9841e6cf0e29748; LocksSHA256=8f2eb93429601e549864386f488932d5a3a010af0d77b505155c4a46c25238de; TestsSHA256=43db94dac87fd4f1aeaf389bf9b9fe0ebf007156aa03a78e3c0ad44ed6271da1; DecoderSHA256=845261c8fe909a4c0cf15ba567ef4c5416113fb0775ae8eda5ccb571578c445d; IncidentSHA256=fd9bb4d115a05f8f8618c2b3f92b8e56496833256d93017f4d79c965a8b49480; WheelSHA256=e11d0dff4436a99a355640858af84c2c36728bb11dca3bb0afc9716be7a81688

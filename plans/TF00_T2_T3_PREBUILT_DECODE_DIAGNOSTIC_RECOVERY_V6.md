@@ -2,7 +2,7 @@
 
 ## Status and decision
 
-`in_progress / technical-and-wheel-dispatch-review-pending`。Owner 在 v5 失败收口后明确要求
+`in_progress / wheel-dispatch-reviewed`。Owner 在 v5 失败收口后明确要求
 继续处理并完成剩余工作；本独立切片承接该授权，不恢复 v5 已消费的许可。
 先解决错误信息丢失并用零网络合成 worker 定位边界，再审查精确技术候选，
 按实际诊断决定修复；不能把推测写成 v5 根因。当前未发行执行 receipt，技术候选完成并经独立派发审查后才允许以下有界获取与导入。
@@ -118,3 +118,13 @@ RSS 为采样监控并非硬内存隔离；许可证、embedded component 和 ad
 退出可能被 worker 同时退出掩盖。已收窄到发送请求前的专用退出错误；新增第二次
 采样错误 sequence、响应 EOF、sampler 退出与 worker 同时退出的 supervisor 负例，
 均要求原错误传播并验证两进程组已消失。等待修正精确候选复审，仍无执行 receipt。
+
+## Reviewed wheel dispatch
+
+技术修正复审及一次 wheel 派发独立审查=`0 blocker / 0 major / 0 minor`。
+下列精确 receipt 仅授权上述一次 wheel-recovery，assets receipt 尚未发行。
+探针失败保留结果并停止，不重复获取或导入。旧文件、预算与执行边界不变。
+
+V6TechnicalReview=passed; CodeSHA256=47232d6a2bf788e570c07d65e866c4cdddaa0e51026593e4188ab427f99bb584; LocksSHA256=8925006e89e86f58fa103006ea4ad3a363e7170948fa95894f1722f72ac8c4b0; TestsSHA256=1e0a9d2018971af6bfc28a7125b630325f45ce4c931205190418b025b922abf0; DecoderSHA256=845261c8fe909a4c0cf15ba567ef4c5416113fb0775ae8eda5ccb571578c445d; IncidentSHA256=fd9bb4d115a05f8f8618c2b3f92b8e56496833256d93017f4d79c965a8b49480
+
+V6WheelExecutionReview=passed; CodeSHA256=47232d6a2bf788e570c07d65e866c4cdddaa0e51026593e4188ab427f99bb584; LocksSHA256=8925006e89e86f58fa103006ea4ad3a363e7170948fa95894f1722f72ac8c4b0; TestsSHA256=1e0a9d2018971af6bfc28a7125b630325f45ce4c931205190418b025b922abf0; DecoderSHA256=845261c8fe909a4c0cf15ba567ef4c5416113fb0775ae8eda5ccb571578c445d; IncidentSHA256=fd9bb4d115a05f8f8618c2b3f92b8e56496833256d93017f4d79c965a8b49480

@@ -435,5 +435,59 @@ class FollowupTests(unittest.TestCase):
         self.assertFalse(self.calls)
 
 
+class LicensePageTests(unittest.TestCase):
+    def setUp(self):
+        FollowupTests.setUp(self)
+        self.entries=[{'request':x,'version':{'versionKey':x['versionKey'],'licenseDetails':[{'spdx':'MIT'}]}} for x in self.requests]
+        response=json.dumps({'responses':self.entries[:100],'nextPageToken':'offset-100'}).encode()
+        seed={'state':'received-with-gaps','license_request_sha256':q.sha(self.payload),
+              'requests':[{'body_base64':base64.b64encode(response).decode(),'sha256':q.sha(response)}]}
+        raw=json.dumps(seed).encode();(self.directory/'FOLLOWUP.json').write_bytes(raw)
+        self.seed_raw=raw
+        patcher=mock.patch.object(q,'FOLLOWUP_SHA',q.sha(raw));patcher.start();self.addCleanup(patcher.stop)
+        self.mode='normal'
+
+    def record(self):return json.loads((self.directory/'LICENSE_PAGES.json').read_text())
+    def transport(self,url,payload,seconds):
+        self.assertEqual(url,q.LICENSE_BATCH);p=json.loads(payload);self.assertEqual(p['requests'],self.requests)
+        entry=self.record()['requests'][-1];self.assertEqual(entry['state'],'attempted')
+        self.assertEqual(entry['page_token'],p['pageToken']);self.assertEqual(entry['request_sha256'],q.sha(payload))
+        self.calls.append(url);start=int(p['pageToken'].split('-')[1]);stop=min(start+(1 if self.mode=='cap' else 100),604)
+        response={'responses':self.entries[start:stop]}
+        if stop<604:response['nextPageToken']='offset-'+str(stop)
+        if self.mode=='repeat':response['nextPageToken']=p['pageToken']
+        if self.mode=='duplicate':response['responses']=[self.entries[0]]
+        return Response(url,json.dumps(response).encode())
+
+    def test_six_pages_complete_all_604_without_mutating_seed(self):
+        result=q.license_pages(self.directory);self.assertTrue(result['pagination_complete'])
+        self.assertEqual(result['received_version_count'],604);self.assertEqual(len(self.calls),6)
+        self.assertEqual(result['unresolved'],[]);self.assertEqual((self.directory/'FOLLOWUP.json').read_bytes(),self.seed_raw)
+        with self.assertRaisesRegex(q.Stop,'license-pages-already-attempted'):q.license_pages(self.directory)
+        self.assertEqual(len(self.calls),6)
+
+    def test_repeated_token_stops_before_second_socket(self):
+        self.mode='repeat'
+        with self.assertRaisesRegex(q.Stop,'repeated-page-token'):q.license_pages(self.directory)
+        self.assertEqual(len(self.calls),1);self.assertEqual(self.record()['state'],'terminal-failed')
+
+    def test_duplicate_across_pages_is_not_counted_as_coverage(self):
+        self.mode='duplicate'
+        with self.assertRaisesRegex(q.Stop,'duplicate-license-across-pages'):q.license_pages(self.directory)
+        self.assertEqual(len(self.calls),1)
+
+    def test_page_cap_retains_missing_records_and_next_token(self):
+        self.mode='cap';result=q.license_pages(self.directory)
+        self.assertFalse(result['pagination_complete']);self.assertEqual(len(self.calls),6)
+        self.assertEqual(result['received_version_count'],106);self.assertIn('license-pagination',result['unresolved'])
+
+    def test_seed_drift_and_malformed_cursor_stop_without_requests(self):
+        (self.directory/'FOLLOWUP.json').write_bytes(b'drift')
+        with self.assertRaisesRegex(q.Stop,'followup-receipt-drift'):q.license_pages(self.directory)
+        self.assertFalse(self.calls)
+        for token in (False,123,{},'x'*4097,'bad\n'):
+            with self.assertRaisesRegex(q.Stop,'license-token-shape'):q.validate_licenses({'responses':[],'nextPageToken':token},self.requests)
+
+
 if __name__ == '__main__':
     unittest.main()

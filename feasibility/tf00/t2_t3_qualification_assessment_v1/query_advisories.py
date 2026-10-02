@@ -56,6 +56,7 @@ FOLLOWUP_SOURCES = (
     "https://raw.githubusercontent.com/temporalio/sdk-python/ab52fdde33ee8ed193402625bfdba25d240a762d/pyproject.toml",
 )
 LICENSE_BATCH = "https://api.deps.dev/v3alpha/versionbatch"
+FOLLOWUP_SHA = "bdd737ebd34cf033be7b03ce7498bc52d0b8815310cee371c1cd3fe180a642e2"
 
 
 class Stop(RuntimeError):
@@ -528,6 +529,9 @@ def open_followup(url, payload, seconds):
 
 def validate_licenses(response, requests):
     require(isinstance(response, dict) and isinstance(response.get("responses"), list), "license-response-shape")
+    if "nextPageToken" in response:
+        require(isinstance(response["nextPageToken"], str) and len(response["nextPageToken"].encode()) <= 4096 and
+                all(ord(c) >= 32 for c in response["nextPageToken"]), "license-token-shape")
     expected = {json.dumps(x, sort_keys=True) for x in requests}
     seen, issues = set(), []
     if response.get("nextPageToken"):
@@ -546,7 +550,8 @@ def validate_licenses(response, requests):
             issues.append("license-canonical-identity-drift:" + key)
         licenses = version.get("licenseDetails", [])
         if not isinstance(licenses, list) or not licenses or any(
-                not isinstance(x, dict) or not x.get("spdx") or x["spdx"] == "non-standard" for x in licenses):
+                not isinstance(x, dict) or not isinstance(x.get("spdx"), str) or
+                not x["spdx"] or x["spdx"] == "non-standard" for x in licenses):
             issues.append("license-unknown-or-nonstandard:" + key)
     issues.extend("license-response-missing:" + key for key in sorted(expected - seen))
     return issues
@@ -590,6 +595,97 @@ def followup(directory=HERE):
     return ledger.data
 
 
+class LicensePageLedger(AdvisoryLedger):
+    def __init__(self, directory, seed_payload):
+        self.directory = directory
+        self.path = directory / "LICENSE_PAGES.json"
+        require(directory.is_dir() and not directory.is_symlink(), "output-directory")
+        require(not self.path.exists() and not self.path.is_symlink(), "license-pages-already-attempted")
+        self.data = {"schema": "tf00-qualification-license-pages-v1", "state": "started", "started_at": now(),
+                     "qualification": "not-qualified", "inventory_sha256": INVENTORY_SHA,
+                     "followup_sha256": FOLLOWUP_SHA, "seed_payload_sha256": sha(seed_payload),
+                     "historical_source_requests": 8, "historical_source_bytes": 264736,
+                     "script_sha256": sha(Path(__file__).read_bytes()), "requests": [], "unresolved": [],
+                     "data_attribution": "Open Source Insights / deps.dev; generated data CC-BY-4.0; https://deps.dev/"}
+        with self.path.open("x", encoding="utf-8") as stream:
+            json.dump(self.data, stream)
+            stream.write("\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        self.identity = self.path.stat().st_ino
+        self.next_token = None
+        self.payload_sha = None
+
+    def begin(self, kind, url):
+        require(kind == "license-page" and url == LICENSE_BATCH, "license-page-url-or-kind")
+        token = self.next_token
+        require(isinstance(token, str) and 0 < len(token.encode()) <= 4096 and
+                all(ord(c) >= 32 for c in token) and self.payload_sha, "license-page-token")
+        require(not any(x["page_token"] == token for x in self.data["requests"]), "repeated-page-token")
+        require(len(self.data["requests"]) < 6 and
+                264736 + sum(x["bytes"] for x in self.data["requests"]) + (1 << 20) <= 8 << 20,
+                "license-page-budget")
+        entry = {"kind": kind, "url": url, "method": "POST", "state": "attempted", "started_at": now(),
+                 "page_token": token, "request_sha256": self.payload_sha, "bytes": 0, "body_base64": ""}
+        self.data["requests"].append(entry)
+        self.persist()
+        return entry
+
+    def check_bytes(self):
+        require(264736 + sum(x["bytes"] for x in self.data["requests"]) <= 8 << 20, "source-budget")
+
+
+def license_pages(directory=HERE):
+    inventory, _ = inventory_request(directory)
+    requests, seed_payload = license_request(inventory)
+    raw = (directory / "FOLLOWUP.json").read_bytes()
+    require(sha(raw) == FOLLOWUP_SHA, "followup-receipt-drift")
+    seed = json.loads(raw)
+    require(seed["state"] == "received-with-gaps" and seed["license_request_sha256"] == sha(seed_payload),
+            "license-seed-state-or-payload")
+    response_raw = base64.b64decode(seed["requests"][-1]["body_base64"], validate=True)
+    require(sha(response_raw) == seed["requests"][-1]["sha256"], "license-seed-response-drift")
+    response = json.loads(response_raw)
+    validate_licenses(response, requests)
+    responses = list(response["responses"])
+    seen = {json.dumps(x["request"], sort_keys=True) for x in responses}
+    token = response.get("nextPageToken")
+    require(token, "no-license-page-to-fetch")
+    ledger = LicensePageLedger(directory, seed_payload)
+    try:
+        for _ in range(6):
+            ledger.next_token = token
+            payload = json.dumps({"requests": requests, "pageToken": token}, sort_keys=True, separators=(",", ":")).encode()
+            require(len(payload) <= 256 << 10, "license-page-request-size")
+            ledger.payload_sha = sha(payload)
+            page = receive_advisory(ledger, "license-page", LICENSE_BATCH, payload,
+                                    limits=(1 << 20, 15), opener=open_followup)
+            validate_licenses(page, requests)
+            for item in page["responses"]:
+                key = json.dumps(item["request"], sort_keys=True)
+                require(key not in seen, "duplicate-license-across-pages")
+                seen.add(key)
+                responses.append(item)
+            require(len(responses) <= len(requests), "license-response-count")
+            token = page.get("nextPageToken")
+            if not token:
+                break
+        combined = {"responses": responses}
+        if token:
+            combined["nextPageToken"] = token
+        ledger.data["unresolved"] = validate_licenses(combined, requests)
+        ledger.data["received_version_count"] = len(responses)
+        ledger.data["pagination_complete"] = not token and len(responses) == len(requests)
+        ledger.data["state"] = "received-with-gaps" if ledger.data["unresolved"] else "received-review-pending"
+    except BaseException as exc:
+        ledger.data.update(state="terminal-failed", reason=type(exc).__name__ + ":" + str(exc)[:300])
+        raise
+    finally:
+        ledger.data["finished_at"] = now()
+        ledger.persist()
+    return ledger.data
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_mutually_exclusive_group()
@@ -597,6 +693,7 @@ def main():
     modes.add_argument("--sources", action="store_true")
     modes.add_argument("--advisories", action="store_true")
     modes.add_argument("--followup", action="store_true")
+    modes.add_argument("--license-pages", action="store_true")
     args = parser.parse_args()
     for path, digest in INPUTS.items():
         require(sha((ROOT / path).read_bytes()) == digest, "input-drift:" + path)
@@ -616,6 +713,11 @@ def main():
         with cancellation():
             result = followup()
         print(json.dumps({"followup_state": result["state"], "unresolved_count": len(result["unresolved"])}))
+    elif args.license_pages:
+        with cancellation():
+            result = license_pages()
+        print(json.dumps({"license_pages_state": result["state"], "unresolved_count": len(result["unresolved"]),
+                          "received_version_count": result.get("received_version_count")}))
     else:
         print("offline-inputs-validated; no requests")
 

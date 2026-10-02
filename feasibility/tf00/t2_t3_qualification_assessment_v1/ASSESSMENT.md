@@ -1,6 +1,6 @@
 # T2/T3 toolchain qualification assessment
 
-Current decision: **not-qualified / batch findings require follow-up review**.
+Current decision: **not-qualified / full advisory triage and license pagination review pending**.
 This is a local feasibility-toolchain assessment, not Blueprint acceptance, Contract conformance,
 Application readiness or a T2/T3 experiment result. T2/T3 remain unknown.
 
@@ -81,16 +81,17 @@ or alias conclusion has been made from IDs alone.
 | SDK ringbuf | 1 | RUSTSEC-2026-0293 |
 | SDK rustls | 1 | RUSTSEC-2026-0285 |
 
-The plan explicitly proposes 17 detail GETs for all returned IDs, changing the lifetime request
-cap from 16 to 20 while preserving the 16 MiB response cap (3,334 bytes already consumed).
-No batch retry or automatic detail execution is allowed. The new helper, plan revision and batch
-facts require exact independent review. Empty results for the other queries do not prove safety
-or cover native/system components. Full records, if retrieved, will be preserved in FOLLOWUP.json.
+The reviewed 17-detail follow-up completed with 83,953 bytes and no missing record. Explicit
+alias lists collapse the 17 IDs to 10 groups; [FOLLOWUP.json](FOLLOWUP.json) preserves every full
+record and original ID. Advisory lifetime usage is now 20 requests / 87,287 bytes; no more OSV
+requests are authorized. Empty results elsewhere do not prove safety or cover native/system code.
+The license batch returned only its first 100 of 604 records. The plan now proposes six bounded
+continuation pages using the returned cursor and unchanged request set; no page has run yet.
 
 ## Open items and next action
 
-1. Retrieve all 17 advisory records under the revised reviewed bound, group proven aliases and
-   assess actual experiment exposure; do not claim native/system coverage from the batch.
+1. Finish the six bounded license response pages, then review all 10 advisory groups and actual
+   experiment exposure; do not claim native/system coverage from the package batch.
 2. Resolve Cargo-only membership/licenses and embedded C/UI coverage, and obtain an appropriate
    source for Go dependency license information. Existing main-package licenses are insufficient.
 3. Close Python native source/security associations and the host baseline needed for a bounded
@@ -123,3 +124,35 @@ Read-only browser research on 2026-10-03, separate from metered helper requests:
 - [Open Source Insights API](https://docs.deps.dev/api/v3alpha/) offers batched exact-version
   license metadata. Use it as attributed scanner/publisher-metadata evidence, retain ambiguous
   results, and independently assess applicable obligations. It is not a legal guarantee.
+
+
+## Full-record triage draft
+
+All findings below are still subject to independent final assessment. Fix versions come from
+preserved advisory affected ranges; proposed constraints have not been implemented or tested in
+any runtime. A constraint below is therefore not yet a mitigation proof.
+
+| Advisory group | Recorded fix / limitation | Bounded experiment relevance |
+| --- | --- | --- |
+| GO-2026-5932 | OpenPGP subpackages unmaintained; no fixed x/crypto version listed | A module hit does not prove those subpackages are linked/reached; exclude OpenPGP operations and verify the runtime boundary |
+| GHSA-8wmf-6v46-5gfg / GO-2026-6505 | OpenTelemetry 1.45.0 | Requires internal info diagnostics plus configured exporters; prohibit remote exporters, credential-bearing URLs and diagnostic configuration leakage |
+| GHSA-5rjg-fvgr-3xxf / PYSEC-2025-49 | setuptools 78.1.1 | Vulnerable PackageIndex is absent from the exact pip vendored subset, which contains pkg_resources rather than setuptools/package_index.py |
+| GHSA-h35f-9h28-mq5c / PYSEC-2026-3447 | setuptools 83.0.0 | Vulnerable sdist/FileList implementation is absent from that subset; no source-distribution build is proposed |
+| GHSA-6v7p-g79w-8964 / PYSEC-2026-3625 | msgpack 1.2.1 | Reusing an Unpacker after error is the trigger; recorded pip copy has only Python fallback files, but no blanket non-applicability claim is made |
+| GHSA-8988-9cw3-xx77 / PYSEC-2026-4175 | urllib3 2.8.0 | HTTPS proxy TLS configuration; keep pip/network proxy operations outside experiment execution |
+| GHSA-gh4c-6fx4-qh6g / PYSEC-2026-4176 | urllib3 2.8.0 | Deflate/chunked-response CPU loop; do not fetch remote content with bundled pip/urllib3 |
+| GHSA-vxq7-64xx-v4gw / PYSEC-2026-4177 | urllib3 2.8.0 | Unbounded chunk-size line; same no-remote-fetch boundary is necessary |
+| RUSTSEC-2026-0285 | rustls 0.23.45 | TLS 1.3 record-level protocol violation; a plaintext loopback experiment would avoid TLS use, but that runtime configuration must be enforced |
+| RUSTSEC-2026-0293 | ringbuf 0.5.2 | skip/clear can double-drop if element Drop panics; establish actual SDK use/reachability or use a fixed publisher build before runtime |
+
+The setuptools subset statements were checked against the full reviewed install manifest:
+there are no /setuptools/ paths; pkg_resources has three member records. The msgpack copy lists
+__init__.py, exceptions.py, ext.py and fallback.py plus license text, with no native extension.
+This distinguishes actual bundled contents from an ecosystem-wide package/version match.
+
+The follow-up's exact SDK Cargo.toml agrees with the wheel and declares tls-ring default plus
+optional aws-lc-rs/FIPS. This supports feature-based investigation of Cargo-only packages; all 26
+remain in inventory and license checks. The first deps.dev page has 100 unique requested versions,
+one empty license field (old cactus/go-statsd-client/statsd), and 504 versions still absent because
+of pagination. There is no inference of 504 license violations from missing pages. Total source
+usage after this follow-up is eight requests / 264,736 bytes; raw original records are immutable.

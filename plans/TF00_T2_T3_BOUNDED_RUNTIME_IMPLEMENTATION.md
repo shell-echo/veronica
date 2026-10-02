@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-`in_progress / sqlite-startup-recovery-review-pending`. The owner requested autonomous completion of the remaining work.
+`in_progress / metadata-ancestor-recovery-cleared`. The owner requested autonomous completion of the remaining work.
 This plan contains the remaining two delivery gates: execution qualification, then actual T2/T3
 experiments. It does not add architecture stages. The component/license assessment is accepted
 for planning only, with final independent review 0/0/0; execution has not been cleared.
@@ -300,3 +300,9 @@ fails under the old policy and succeeds under the correction while sibling stat/
 parent enumeration remain denied. Default verification, compile/JSON, format/path checks pass.
 The original result and diagnostic input digests are checked before any recovery dispatch. No
 recovery START/OBSERVATION/RESULT exists yet; exact independent review is pending.
+
+The failed first result and exact recovery candidate passed independent review 0/0/0. The original
+result is accepted as reviewed unknown, with no fixture execution or semantic veto. Recovery
+package digest c90bf7a69340d77acff26d2fac4bcddef753b43f606af460dccf99128d0baf19 is cleared for the
+single metadata-ancestor invocation and its separately fixed allowance. Its received result still
+needs independent review; no further invocation is implied.

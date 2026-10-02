@@ -1,6 +1,6 @@
 # Bounded T2/T3 experiment package
 
-Status: first bounded invocation consumed with SQLite startup failure; narrow recovery review pending.
+Status: first bounded invocation consumed with SQLite startup failure; narrow recovery independent review 0/0/0; one recovery invocation cleared.
 See the [current plan](../../../plans/TF00_T2_T3_BOUNDED_RUNTIME_IMPLEMENTATION.md).
 
 The default `run.py` invocation only verifies exact local inputs and accepted r24 consumption.

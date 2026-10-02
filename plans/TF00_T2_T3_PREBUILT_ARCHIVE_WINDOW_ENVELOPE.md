@@ -1,0 +1,80 @@
+# TF00 T2/T3 prebuilt archive window envelope
+
+## Status and scope
+
+`planned / v7-result-and-envelope-review-pending`。Owner 已授权持续解决剩余工作。
+本切片仍属第1工具链资格关口；不新增架构阶段。先独立审查v7原始失败及本资源
+边界，再写v8技术候选。计划和技术通过不等于runtime或工具链资格通过。
+
+## Applicable inputs
+
+根AGENTS、STATUS、plans索引、[v7 window correction](TF00_T2_T3_ZSTANDARD_WINDOW_CORRECTION.md)。
+v7技术与wheel/probe结果已审；原始RESULT待本轮审查：SHA-256
+`fa2b54f9912c35398896a892d854a0c08d2166d980138d7ddc7f3bc0068ad756`，5,011 bytes。
+其exact Python artifact size/SHA验证后，native get_frame_parameters报告window
+134,217,728 bytes；64MiB门槛因此拒绝，未流读归档，CLI/protobuf均未获取。
+v7技术、结果及更早资产保持原字节；r24、TF00 v2、runtime v2领域事实不变。
+
+## Decision and resource comparison
+
+维持64MiB无法检查当前已锁full archive；改来源/自制重压缩会引入新的供应链和工具。
+选择继续已审Zstandard wheel，仅把v8窗口限制明确设为实际需要的128MiB。
+这是显式资源边界变化，必须经本计划及精确技术独立审查；不是默认无限窗口。
+128MiB仍低于原1GiB采样RSS阈值，其他896MiB不是保证可用空间，也不是硬内存证明。
+保留每50ms采样/30ms响应、1GiB超限停止、600s CPU/phase、32FD、512MiB scratch、
+16MiB worker输出、22个16MiB固定slot，以及全部deny-default/cleanup边界。
+解析对象/manifest/native映射仍可能使RSS超限；届时停止，不提高总RSS阈值。
+frame window必须等于已观察到的128MiB且不超过锁定上限；不接受更大或漂移窗口。
+
+## Ownership and bounded sequence
+
+唯一writer白名单：本计划、STATUS、plans/README；审查通过后
+`feasibility/tf00/t2_t3_prebuilt_supplement_v8/` 的LOCKS.json、inspect_supplement.py、
+tests/test_inspection.py；已审执行后该目录WHEEL_RECOVERY_RESULT.md与RESULT.md；
+临时目录仅 `.t2t3-prebuilt-v8-*`。用户无关修改不动。
+
+v8复用已审v7，锁128MiB bytes/expected frame；更新历史账目与负向边界测试。
+保留256KiB流式probe：65,536旧值必须拒绝，128MiB上限必须返回exact数据。
+技术与一次wheel派发审查通过后最多3 metadata GET+1 exact wheel GET+1 probe。
+实际probe证据独立通过后，唯一assets先只取Python并完成窗口/解码/投影/native检查，
+通过才获取CLI/protobuf。原始结果独立审查后才形成资格判断，不提升T2/T3 unknown。
+
+## Network and budgets
+
+沿用v7所有精确URL/版本/size/SHA/redirect规则：六metadata URL各最多一次，
+四artifact URL各最多一次，不取sdist、不重试、不换镜像、禁proxy/credential。
+历史工件12次GET/254,625,290 bytes、metadata5,812,584 bytes；源码研究2次GET/
+56,808 bytes单列。本轮仍120MiB transfer/32MiB metadata，累计cap为380,454,410/
+39,367,016 bytes；OSV累计16次/16MiB，剩余最多15次，每响应2MiB/15s。
+artifact各180s、metadata各15s、各阶段600s。当前尚无v8文件或执行receipt。
+
+## Validation and review
+
+git diff --check、白名单/格式/旧摘要、离线验证、继承53tests及128MiB等值/超限/
+期望窗口漂移回归，保留Python失败阻断CLI/protobuf GET与双进程组清理测试。
+安全/资源变更由未参与编写者审查exact candidate；必要修正在同范围复审。
+单元测试隔离与真实worker synthetic harness同v7，无实际下载包导入或联网。
+
+## Non-goals
+
+不修改Blueprint/Contract/Application/Module/TF00结论；不执行下载的Python/CLI/
+protobuf/Temporal、不启动服务/listener、不push/PR/部署，不重试v7。
+
+## Stop conditions
+
+新输入漂移、window不等于128MiB、超预算、sandbox/RSS/cleanup异常、必要审查
+未关闭、任何请求失败即停止受影响实际阶段。不能自动再扩大window/RSS或重复GET。
+
+## Rollback
+
+显式新修订，不重写历史；失败证据保留，只清理本任务证明拥有的临时目录。
+
+## Deviation
+
+v7已修复单位/API覆盖问题，但full archive实际窗口大于原意图上限；本计划显式
+处理这一新增的实测资源需求，旧失败不改写。
+
+## Remaining risk
+
+RSS只有采样保障，完整归档扫描、原生静态检查、许可证和内嵌组件/advisory仍未完成。
+128MiB窗口可接受不代表整体工具链资格、T2/T3或Blueprint已经通过。

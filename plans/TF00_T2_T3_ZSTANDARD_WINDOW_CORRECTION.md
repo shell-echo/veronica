@@ -2,7 +2,7 @@
 
 ## Status, scope and ownership
 
-`in_progress / assets-dispatch-reviewed`。Owner 已授权连续处理剩余工作。
+`blocked / actual-128mib-window-review-pending`。Owner 已授权连续处理剩余工作。
 本切片只修复 v6 已实测的 archive window 拒绝，不增加原两个宏观关口。
 唯一 writer 白名单：本计划、STATUS、plans/README，以及
 `feasibility/tf00/t2_t3_prebuilt_supplement_v7/` 的 LOCKS.json、inspect_supplement.py、
@@ -113,4 +113,14 @@ wheel receipt已撤销，quarantine按原始结果身份保留，scratch缺失�
 
 V7WheelEvidenceReview=passed; WheelSHA256=e11d0dff4436a99a355640858af84c2c36728bb11dca3bb0afc9716be7a81688
 
-V7AssetsExecutionReview=passed; CodeSHA256=87189ccaae0898e167838242a8c660a6ddc6e31d91fcbf36c9841e6cf0e29748; LocksSHA256=8f2eb93429601e549864386f488932d5a3a010af0d77b505155c4a46c25238de; TestsSHA256=43db94dac87fd4f1aeaf389bf9b9fe0ebf007156aa03a78e3c0ad44ed6271da1; DecoderSHA256=845261c8fe909a4c0cf15ba567ef4c5416113fb0775ae8eda5ccb571578c445d; IncidentSHA256=fd9bb4d115a05f8f8618c2b3f92b8e56496833256d93017f4d79c965a8b49480; WheelSHA256=e11d0dff4436a99a355640858af84c2c36728bb11dca3bb0afc9716be7a81688
+V7AssetsExecutionReview=consumed-and-revoked; CodeSHA256=87189ccaae0898e167838242a8c660a6ddc6e31d91fcbf36c9841e6cf0e29748; LocksSHA256=8f2eb93429601e549864386f488932d5a3a010af0d77b505155c4a46c25238de; TestsSHA256=43db94dac87fd4f1aeaf389bf9b9fe0ebf007156aa03a78e3c0ad44ed6271da1; DecoderSHA256=845261c8fe909a4c0cf15ba567ef4c5416113fb0775ae8eda5ccb571578c445d; IncidentSHA256=fd9bb4d115a05f8f8618c2b3f92b8e56496833256d93017f4d79c965a8b49480; WheelSHA256=e11d0dff4436a99a355640858af84c2c36728bb11dca3bb0afc9716be7a81688
+
+## Actual full archive window failure
+
+唯一assets调用在exact Python GET/size/SHA成功后，以明确`archive-window-exceeds-64mib`
+停止；真实frame window=134,217,728 bytes。未流读full archive，未获取CLI/protobuf，
+没有新advisory/安装/runtime。3metadata/1artifact请求成功，共1,602,433/54,682,677 bytes。
+累计transfer=254,625,290、metadata=5,812,584；scratch/quarantine已缺失，receipt撤销。
+原始RESULT SHA-256=`fa2b54f9912c35398896a892d854a0c08d2166d980138d7ddc7f3bc0068ad756`。
+v7技术与两结果保持原字节，不重试。后继只提议显式
+[128MiB resource envelope](TF00_T2_T3_PREBUILT_ARCHIVE_WINDOW_ENVELOPE.md)，须审查后才写技术候选。

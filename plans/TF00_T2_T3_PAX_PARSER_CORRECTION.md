@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-`in_progress / reviewed-assets-dispatch`。Owner已授权自主完成剩余工作；本切片修复已证实的
+`in_progress / actual-static-result-review-pending`。Owner已授权自主完成剩余工作；本切片修复已证实的
 PAX字段类型错误，并恢复第1工具链资格关口的静态补证，不增加宏观步骤。
 先索引本计划再写新technical；原始audit结果、本计划、修复技术与一次wheel派发合并独立审查，
 审查通过前不进行实际GET/import；actual wheel review通过后才执行一次assets。
@@ -143,4 +143,23 @@ CLI/protobuf acquisition. The final raw result requires review; no runtime autho
 
 V9WheelEvidenceReview=passed; WheelSHA256=ac240e25362472163164c8b4e6e11abbfdc4c749f8d5076db3e4b19a38afa15e
 
-V9AssetsExecutionReview=passed; CodeSHA256=44861bf5d018346c75df6a8bce519df0ec0d5c56184b2ae876393661c456ed29; LocksSHA256=79d24b844b1e3f389df1404cd8871d22d81f80871be0c78a1c559c501eb6e9bb; TestsSHA256=1b48ba5cc52dbd36c651666704b4bf9b2b97dfdab705f55c0907aaef0627636b; DecoderSHA256=845261c8fe909a4c0cf15ba567ef4c5416113fb0775ae8eda5ccb571578c445d; IncidentSHA256=fd9bb4d115a05f8f8618c2b3f92b8e56496833256d93017f4d79c965a8b49480; WheelSHA256=ac240e25362472163164c8b4e6e11abbfdc4c749f8d5076db3e4b19a38afa15e
+V9AssetsExecutionReview=consumed-and-revoked; CodeSHA256=44861bf5d018346c75df6a8bce519df0ec0d5c56184b2ae876393661c456ed29; LocksSHA256=79d24b844b1e3f389df1404cd8871d22d81f80871be0c78a1c559c501eb6e9bb; TestsSHA256=1b48ba5cc52dbd36c651666704b4bf9b2b97dfdab705f55c0907aaef0627636b; DecoderSHA256=845261c8fe909a4c0cf15ba567ef4c5416113fb0775ae8eda5ccb571578c445d; IncidentSHA256=fd9bb4d115a05f8f8618c2b3f92b8e56496833256d93017f4d79c965a8b49480; WheelSHA256=ac240e25362472163164c8b4e6e11abbfdc4c749f8d5076db3e4b19a38afa15e
+
+## Actual static assets result
+
+The one-shot assets invocation completed. Raw RESULT SHA-256
+`f88157b856e2bfab013f16fff9e945790480f3d2b7be88331a3b5c7650578945`, 769,537 bytes.
+Python: 3,659 members / 245,913,600 expanded bytes; 46 PAX path overrides applied.
+Publisher exclusions: 1,659 test-package members, 6 test extensions, 2 static libraries.
+The remaining 1,662 entries exactly match the old install-only manifest, with zero differences.
+CLI 2-entry and protobuf 63-entry projections also match; 11/1/1 native inspections passed.
+All 3 artifacts and 3 metadata succeeded. Protobuf OSV returned no IDs; this is not proof of safety.
+Go inventory contains 219 modules and remains not-closed because the old per-package request
+budget cannot cover it; Python embedded component versions and human license/source review
+also remain open. No target runtime was executed, and qualification remains not-qualified.
+Lifetime transfer=464,246,754; metadata=11,337,637; advisory=2 requests/4 bytes.
+Source research remains 56,808 plus 30,407 bytes, separately accounted.
+Scratch/quarantine are absent; assets receipt is consumed and revoked. No retry.
+Raw result awaits independent review. The next indexed slice is
+[component and license assessment](TF00_T2_T3_COMPONENT_LICENSE_ASSESSMENT.md), consuming
+these records without fetching the same executable artifacts again.

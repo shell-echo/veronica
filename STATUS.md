@@ -5,11 +5,12 @@
 Veronica 仍处于 Blueprint architecture design。BP00、BP00R1、BP00R2、BP00R3、BP00R4、BP01、
 BP02、BP02R1、BP02R2、BP03、BP03R1、BP03R2、BP03R3、BP04 与 RC00 均为 `accepted`；TF00 v2 已以
 T1/T4=`pass`、T2/T3/T5/T6/T7=`unknown` 完成 reviewed `blocked-terminal` 收口。后续独立 T2/T3
-prebuilt 路线仍在第1工具链资格关口。128MiB实际解码通过；只读重复audit完成后发现
-PAX字段名bytes/str错误使长路径被忽略，因此不能把4个重复观察当作真实归档冲突。
-旧结果和技术保持原字节，scratch/quarantine已清理，执行receipt撤销。
-当前 [PAX parser correction](plans/TF00_T2_T3_PAX_PARSER_CORRECTION.md) 修复该精确错误，
-增加与stdlib的长路径/linkpath/size交叉测试，再经独立审查恢复静态资格补证。
+prebuilt static inspection has completed: corrected PAX applied 46 full paths; the publisher
+transformation produced exactly the 1,662-entry Python install-only manifest. CLI/protobuf
+projections and 11/1/1 native inspections also passed. Raw evidence awaits independent review.
+Current next work is [component and license assessment](plans/TF00_T2_T3_COMPONENT_LICENSE_ASSESSMENT.md):
+resolve the 219-module Go inventory, Python embedded component versions and license/source/security
+questions using existing evidence. All temporary artifacts are cleaned and execution receipts revoked.
 工具链仍 `not-qualified`，TF00 v2 结论未改变，原 2 个关口/2 个交付项均未完成。
 BP05 仍为 `planned`且未授权；Blueprint、Contract、Application 与项目整体尚未完成。
 BP04 r24 已完成 B1、corrected D0 与 D3 independent `0/0/0` reviews、D1 package-external trusted tuple、D2
@@ -362,7 +363,8 @@ correction successor `2a513be` 已通过独立 `0/0/0` review 并接受；R4 can
 | TF00-T2-T3-ZSTD-WINDOW-CORRECTION | `blocked` | 第1关口内64MiB窗口单位与流式回归修正 | [T2/T3 Zstandard window correction](plans/TF00_T2_T3_ZSTANDARD_WINDOW_CORRECTION.md) | v6窗口拒绝与源码诊断已保留；v7 bytes/stream修正53项测试通过，technical+wheel派发0/0/0；实际256KiB流式正负探针成功，wheel证据及assets派发0/0/0；实际Python frame为128MiB，超64MiB停止，未取CLI/protobuf；清理闭合、receipt撤销，失败结果0/0/0已收口。 |
 | TF00-T2-T3-ARCHIVE-WINDOW-ENVELOPE | `blocked` | 第1关口内实测128MiB窗口资源边界 | [T2/T3 archive window envelope](plans/TF00_T2_T3_PREBUILT_ARCHIVE_WINDOW_ENVELOPE.md) | v7精确窗口拒绝及v8显式资源边界审查0/0/0；v8技术候选53项测试及offline通过，technical+wheel派发0/0/0，实际wheel/流式probe成功，证据及assets派发0/0/0；实际128MiB窗口通过，扫描因tar-duplicate停止，未取CLI/protobuf；清理闭合、receipt撤销，失败结果独立审查0/0/0。 |
 | TF00-T2-T3-ARCHIVE-DUPLICATE-DIAGNOSIS | `blocked` | 第1关口内只读重复条目诊断 | [T2/T3 archive duplicate diagnosis](plans/TF00_T2_T3_ARCHIVE_DUPLICATE_DIAGNOSIS.md) | 实际scan完成，但发现PAX key bytes/str错误，长路径观察无效；保留原件、清理闭合，禁止当作真实冲突或资格。 |
-| TF00-T2-T3-PAX-PARSER-CORRECTION | `in_progress` | 第1关口内PAX语义修复与静态补证 | [T2/T3 PAX parser correction](plans/TF00_T2_T3_PAX_PARSER_CORRECTION.md) | v9 corrected review 0/0/0; actual wheel/probe passed; wheel evidence and one-shot assets dispatch reviewed 0/0/0. |
+| TF00-T2-T3-PAX-PARSER-CORRECTION | `in_progress` | 第1关口内PAX语义修复与静态补证 | [T2/T3 PAX parser correction](plans/TF00_T2_T3_PAX_PARSER_CORRECTION.md) | v9 actual PAX/projection/native inspection passed; raw result review pending; license/component/advisory assessment remains open. |
+| TF00-T2-T3-COMPONENT-LICENSE-ASSESSMENT | `planned` | Static toolchain qualification assessment | [T2/T3 component and license assessment](plans/TF00_T2_T3_COMPONENT_LICENSE_ASSESSMENT.md) | Await v9 raw result and scope review; no runtime or executable reacquisition. |
 | BP05 | `planned` | TF00 v2=`2 pass / 5 unknown / blocked-terminal`；受影响结论规则的计划修正已审查通过。五项结论、BP05 最终接受、CT00 与 canonical writer 仍阻塞。 |
 
 ## 换机续作入口

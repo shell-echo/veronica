@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-`in_progress / topology-controls-investigation`. The owner requested autonomous completion of the remaining work.
+`in_progress / topology-revision-review-pending`. The owner requested autonomous completion of the remaining work.
 This plan contains the remaining two delivery gates: execution qualification, then actual T2/T3
 experiments. It does not add architecture stages. The component/license assessment is accepted
 for planning only, with final independent review 0/0/0; execution has not been cleared.
@@ -83,9 +83,10 @@ writing; they cannot import a downloaded target, fetch an artifact or claim targ
 - Explicit SDK Runtime uses nested TelemetryConfig(logging=None, metrics=None),
   disable_environment_info=True, prevent_default before use and no set_default. All clients/workers
   use that Runtime. No TLS, remote auth, OpenPGP, archives/XML or external SQL enters fixtures.
-- CLI enables loopback gRPC only, no UI/HTTP gateway/metrics/exporter/Nexus. This deliberately narrows
-  the older three-listener topology; accepted static locks remain unchanged. Verify actual source
-  flags and observed listeners rather than assuming --headless disables every surface.
+- CLI uses loopback gRPC plus its inseparable local HTTP API and metrics listeners. No UI,
+  exporter, Nexus endpoint, HTTP client operation or metrics scraping is used. The reviewed topology
+  revision below must pass before this replaces the older no-HTTP constraint. Explicitly assign
+  frontend/HTTP/metrics ports; identify internal gRPC endpoints from actual config/listeners.
 - Host baseline is checked again. The known older-host sandbox issues remain a limitation against
   malicious native software. Reviewed publisher code with fixed synthetic inputs does not exercise
   arbitrary-code/plugin, entitlement/quarantine or app-installation mechanisms. This is not a global
@@ -95,7 +96,8 @@ writing; they cannot import a downloaded target, fetch an artifact or claim targ
 
 Keep the original 90-minute total runtime ceiling, 4 GiB scratch envelope, 4 GiB aggregate observed
 RSS threshold, six-child structural envelope, two-CPU work setting, no container/VM and at most
-three declared loopback listeners (implementation aims to use only the required gRPC surfaces).
+six loopback listeners, including the previously omitted internal gRPC services. This replaces
+only the old three-listener budget, remains below the F1 12-port ceiling and needs review below.
 Use 2-way runtime concurrency settings, not a false macOS CPU affinity guarantee. RSS sampling is
 an abort threshold, not a kernel hard cap; record sample coverage and gaps. Per-process CPU time,
 core=0, descriptor and file-size limits are hard where the host supports them. This explicitly
@@ -158,7 +160,7 @@ result/failure records; do not rewrite shared history or immutable predecessor e
 ## Deviation
 
 This implementation replaces a placeholder in a new package while preserving the accepted static
-inputs. It narrows the old listener topology, records resource limits honestly and uses a fresh
+inputs. It corrects the old listener topology, records resource limits honestly and uses a fresh
 exact acquisition allowance. Those operational refinements do not alter T2/T3 authority fields,
 fixture obligations, vetoes, three-run comparison or Blueprint semantics.
 
@@ -191,3 +193,33 @@ existing host interpreter, task-created canaries and loopback listeners, no targ
 external packets. Record its real outcome. Any replacement topology/control must be reviewed before
 lifting this stop. If unavailable, compare a separately qualified configurable server or a reviewed
 scope change; do not silently start the current devserver under incorrect assumptions.
+
+## Proposed topology resolution and host probe outcome
+
+The corrected host-only probe completed both cases on macOS 26.6.2: network-bind without inbound
+allowed bind but denied listen with EPERM; adding loopback inbound allowed listen. Both children
+exited 0 and scratch was removed. The first syntax attempt used an unsupported literal IP filter
+and both sandbox launches returned 65; it created no listener. The corrected filter is localhost.
+Therefore socket filtering cannot preserve HTTP/metrics startup while disabling their listeners.
+Do not claim the bind-only alternative works.
+
+Selected proposal: retain the exact inspected CLI and allow its mandatory loopback HTTP/metrics
+surfaces with synthetic content only, no clients/scraping/UI, no credentials or external traffic.
+This explicitly supersedes the assessment's prohibition on any HTTP gateway for this implementation,
+not its other exposure requirements. It does not make HTTP or telemetry a Veronica authority.
+All native and advisory restrictions still apply. No remote OTel exporter or endpoint credential is
+configured, so the recorded exporter/info-log advisory is not activated by the local metrics server.
+SDK telemetry remains fully disabled. The six-listener cap includes four configured gRPC services
+plus HTTP and metrics; actual sockets must all be owned and loopback, and any extra endpoint aborts.
+
+Alternative configurable standalone server adds a different binary, configuration and dependency
+qualification; source rebuilding changes inspected bytes and requires a build chain. Neither is
+justified solely to avoid unused local synthetic-data endpoints. The fixed candidate with explicit
+local exposure is the smaller change, contingent on independent security review and real controls.
+A hostile same-user process could interfere with unauthenticated loopback ports; any interference
+invalidates the run. This is an isolated experiment on the owner's trusted workstation, not a
+multi-tenant or malicious-native-code security test. No production/sandbox-escape assurance follows.
+
+Independent review of this exact scope/risk change is pending. Offline fixtures can be developed,
+but acquisition and target code remain stopped until the new boundary is accepted and the complete
+implementation separately passes its required exact candidate review.

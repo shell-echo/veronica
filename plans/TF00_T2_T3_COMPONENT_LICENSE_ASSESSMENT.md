@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-`in_progress / inventory-and-advisory-helper-review-pending`. The owner authorized completion of remaining work.
+`in_progress / advisory-query-dispatched`. The owner authorized completion of remaining work.
 This is the remaining assessment within the existing toolchain qualification gate, not a new
 architecture stage. It consumes completed static evidence and resolves the recorded license,
 source, component-version and advisory questions. Only one exact SDK wheel reacquisition is proposed below to recover missing SBOM/lock text; no executable is loaded.
@@ -224,3 +224,7 @@ budget, deadline and signal handling. Offline inputs, JSON/format/path and diff 
 No ADVISORIES.json, actual OSV batch or runtime state exists. Atomic ledger .tmp files are
 adjacent to their owned ledgers and removed on handled completion; abrupt-host-failure residuals
 remain a stop condition, never permission to resume/retry automatically.
+
+Inventory/source facts and exact advisory helper reviewed independently: 0 blocker / 0 major /
+0 minor. The one 608-query OSV batch and its conditional at-most-13 details are dispatched.
+All 34 unmapped records and Q1-Q4 remain unresolved; actual results require independent review.

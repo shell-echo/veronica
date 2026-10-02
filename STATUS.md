@@ -10,8 +10,7 @@ transformation produced exactly the 1,662-entry Python install-only manifest. CL
 projections and 11/1/1 native inspections also passed. Raw static evidence passed independent review.
 Source/license assessment is independently accepted for bounded-runtime planning only (0/0/0).
 Current next work is [bounded runtime implementation](plans/TF00_T2_T3_BOUNDED_RUNTIME_IMPLEMENTATION.md):
-resolve the observed SQLite startup failure with a narrowly scoped ancestor-metadata correction,
-review the preserved failure and corrected implementation, then complete actual T2/T3 fixtures. All previous temporary artifacts are cleaned and execution receipts revoked.
+the ancestor-metadata correction removed the SQLite startup error; the server then failed its current-account resource lookup before readiness. Prepare the server-only local-account permission correction, independently review it and the preserved result, then complete actual T2/T3 fixtures. Both consumed attempts are preserved and their temporary artifacts cleaned.
 工具链尚未取得执行资格，T2/T3 仍 unknown；原 2 个关口（执行资格、真实实验）均未完成。
 BP05 仍为 `planned`且未授权；Blueprint、Contract、Application 与项目整体尚未完成。
 BP04 r24 已完成 B1、corrected D0 与 D3 independent `0/0/0` reviews、D1 package-external trusted tuple、D2

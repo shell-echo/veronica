@@ -1,6 +1,6 @@
 # Bounded T2/T3 experiment package
 
-Status: first bounded invocation consumed with SQLite startup failure; narrow recovery independent review 0/0/0; one recovery invocation cleared.
+Status: two invocations consumed; SQLite startup recovered, current-account resource detection failed before readiness. Local-account recovery and second result await independent review.
 See the [current plan](../../../plans/TF00_T2_T3_BOUNDED_RUNTIME_IMPLEMENTATION.md).
 
 The default `run.py` invocation only verifies exact local inputs and accepted r24 consumption.
@@ -45,10 +45,18 @@ Raw observations are atomically saved before reduction. Terminal cleanup/publica
 signals controlled, and publication failure retains raw/pending evidence for inspection. No retry
 is implicit. The corrected candidate passed independent exact review 0/0/0; actual result review remains required.
 
-The recovery changes only literal ancestor-metadata access for already-authorized paths. The
-SQLITE_DIAGNOSTIC.json log projection records the observed /Users metadata denial; it does not
-claim target recovery has succeeded. Fifty-six tests now cover positive SQLite initialization,
-ancestor stat, sibling metadata/read/write denial and parent enumeration denial as well as the
-existing boundaries. Pending exact independent review, the single explicitly selected
-`--attempt metadata-ancestor` record set lives under attempts/metadata-ancestor. It has a fresh
-fixed seven-artifact allowance; the original root invocation remains consumed and immutable.
+The ancestor-metadata correction permits only named ancestors of allowlisted paths. The second
+invocation passed the former SQLite error and then failed the server's mandatory current-account
+resource detector. Its immutable records live under attempts/metadata-ancestor; cleanup passed,
+SDK/fixtures did not start, and T2/T3 remain unknown.
+
+The current correction permits only the server to look up the literal local OpenDirectory libinfo
+service. ACCOUNT_DIAGNOSTIC.json preserves the host-only negative/positive current-UID test without
+account profile values. The UID was separately confirmed in the local directory. This is trusted
+fixed-code use, not confinement against malicious native account enumeration. Python SDK telemetry
+stays disabled; file/native/process/external-network boundaries remain enforced.
+
+After exact independent review, one explicit --attempt local-account may consume a fresh fixed
+seven-artifact allowance and publish its separate attempts/local-account records. The previous
+record sets remain immutable and uncallable; there is no generic retry. Fifty-nine offline/host-only
+tests cover current-UID lookup, unchanged denials and predecessor/consumed-attempt guards.

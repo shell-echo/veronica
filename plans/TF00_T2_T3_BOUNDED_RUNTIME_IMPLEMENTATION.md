@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-`in_progress / metadata-ancestor-recovery-cleared`. The owner requested autonomous completion of the remaining work.
+`in_progress / local-account-startup-recovery-review-pending`. The owner requested autonomous completion of the remaining work.
 This plan contains the remaining two delivery gates: execution qualification, then actual T2/T3
 experiments. It does not add architecture stages. The component/license assessment is accepted
 for planning only, with final independent review 0/0/0; execution has not been cleared.
@@ -279,7 +279,7 @@ Independent result review is required. This failure is infrastructure, not a sem
 Host diagnostic facts: the unchanged policy permits host Python SQLite creation/WAL; adding
 file-lock makes no difference. The actual CLI sandbox log reports denied file-read-metadata on
 /Users. SQLite path canonicalization needing ancestor metadata is the recovery hypothesis; it is
-not yet a proven target recovery. Keep denied Mach services and /etc access unchanged.
+not yet a proven target recovery. That correction kept denied Mach services and /etc access unchanged; the subsequently diagnosed server-only local-account exception is separately defined below.
 
 Within the same slice/package, correct only exact ancestor metadata access for already-allowlisted
 read/executable/state paths. Permit stat/lstat of those named ancestors, not directory enumeration,
@@ -298,11 +298,49 @@ requires an explicit plan revision and review before any further target action.
 Recovery validation: 56 offline/host-only tests pass, including the new exact-ancestor test that
 fails under the old policy and succeeds under the correction while sibling stat/read/write and
 parent enumeration remain denied. Default verification, compile/JSON, format/path checks pass.
-The original result and diagnostic input digests are checked before any recovery dispatch. No
-recovery START/OBSERVATION/RESULT exists yet; exact independent review is pending.
+The original result and diagnostic input digests are checked before any recovery dispatch. Those checks preceded the independently reviewed, now consumed ancestor recovery below.
 
 The failed first result and exact recovery candidate passed independent review 0/0/0. The original
 result is accepted as reviewed unknown, with no fixture execution or semantic veto. Recovery
 package digest c90bf7a69340d77acff26d2fac4bcddef753b43f606af460dccf99128d0baf19 is cleared for the
 single metadata-ancestor invocation and its separately fixed allowance. Its received result still
 needs independent review; no further invocation is implied.
+
+## Received ancestor recovery and current server bootstrap gap
+
+The metadata-ancestor invocation was consumed, acquired the same seven verified artifacts, and
+advanced past the SQLite setup error. It then failed in the server's unconditional OpenTelemetry
+resource detector with `user: unknown userid 501`, before readiness/SDK import/fixtures. Its raw
+records under attempts/metadata-ancestor remain immutable; cleanup passed and T2/T3 remain unknown.
+Necessary result review and further target execution are stopped pending the following correction.
+
+The locked server's ServiceTracingModule calls WithProcess/WithOS/WithHost/WithContainer before
+choosing a no-op tracer. OTel SDK 1.44.0 WithProcess calls Go user.Current; this is independent of
+our disabled Python SDK environment telemetry. An environment resource override does not remove
+that detector, and changing the binary/build is a larger new dependency qualification. Sources:
+- https://raw.githubusercontent.com/temporalio/temporal/v1.32.0/temporal/fx.go
+- https://raw.githubusercontent.com/open-telemetry/opentelemetry-go/v1.44.0/sdk/resource/process.go
+- https://raw.githubusercontent.com/open-telemetry/opentelemetry-go/v1.44.0/sdk/resource/os_unix.go
+- https://raw.githubusercontent.com/open-telemetry/opentelemetry-go/v1.44.0/sdk/resource/container.go
+
+Prepare a server-only literal Mach lookup exception for com.apple.system.opendirectoryd.libinfo,
+subject to a host synthetic test confirming current UID lookup and to exact independent review.
+This is read-only local account identity metadata, not credentials or a Veronica identity input.
+Do not record account profile values, enumerate accounts, read user files or grant general Mach
+lookup. Confirm this UID is a local account, retain no exporters, deny target external networking,
+keep Python SDK environment telemetry disabled and keep all negative file/native/process tests.
+System-service access is trusted fixed-code behavior, not confinement against malicious native code.
+
+If the host test and review accept this precise mechanism, allow one separately selected
+`local-account` invocation with its own immutable records under attempts/local-account and one
+fresh seven-artifact allowance of 82,521,441 bytes under unchanged transfer/runtime caps. Lock both
+prior results as inputs; consumed record sets remain uncallable. Another failure stops for diagnosis
+and review, with no automatic fallback. The same two delivery gates remain; no domain changes.
+
+Host validation confirmed the current UID in /Local/Default. Under the unchanged sandbox,
+getpwuid(current UID) fails; with only the literal libinfo lookup it succeeds. The diagnostic
+records only matching-UID/nonempty-name booleans, not account profile values; both children were
+reaped and scratch removed. Fifty-nine tests pass, including unchanged external-network,
+file/native/process denials and consumed-attempt/predecessor guards. Default input/r24 verification,
+compile/JSON and format/path checks pass. Exact independent candidate/result review is pending;
+no local-account invocation has occurred.

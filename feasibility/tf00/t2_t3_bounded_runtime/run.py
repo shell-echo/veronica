@@ -215,7 +215,7 @@ class Temporal(cases.Reference):
             if self.own_store:self.store.close()
 
 
-def sandbox_check(processes,root):
+def sandbox_check(processes,root, *, account_lookup=False):
     # Canaries are task-owned siblings, not user data. Denial must be EPERM, not missing file.
     scratch=root/'host-check';scratch.mkdir()
     forbidden=root/'unavailable-canary';forbidden.write_text('synthetic')
@@ -260,7 +260,7 @@ with open('unlisted-native','w+b') as f:
 print(json.dumps(result))
 """)
     runtime=control.HOST_PYTHON.parent.parent.parent
-    text=control.policy(control.HOST_PYTHON,[runtime],scratch,network=True)
+    text=control.policy(control.HOST_PYTHON,[runtime],scratch,network=True,account_lookup=account_lookup)
     p=processes.start([control.HOST_PYTHON,'-I','-S','-B',script,forbidden],policy_text=text,state=scratch)
     return json.loads(processes.collect(p,10))
 
@@ -317,7 +317,7 @@ def execute(reviewed):
         signal.setitimer(signal.ITIMER_REAL,5400)
         processes.deadline=time.monotonic()+5400
         processes.last_sample=time.monotonic()
-        server_policy=control.policy(cli,[roots[1]],server_state,network=True,inbound=True,native_files=native_roots[1])
+        server_policy=control.policy(cli,[roots[1]],server_state,network=True,inbound=True,native_files=native_roots[1],account_lookup=True)
         python_policy=control.policy(python,[roots[0],*roots[2:],code],state,network=True,
                                      native_files=[p for i,group in enumerate(native_roots) if i!=1 for p in group])
         probe=processes.start([cli,'--version'],policy_text=server_policy,state=server_state)
@@ -440,21 +440,36 @@ def execute(reviewed):
         signals.__exit__(None,None,None)
 
 
+RECOVERIES = {
+    'metadata-ancestor': ('RESULT.json', '04b52c112559c0b1a5c6f5e66d8d52a090f0d0f6a4ad10548dec391d3ab93f02'),
+    'local-account': ('attempts/metadata-ancestor/RESULT.json', '1c964642b0c7c269a6f223dfa8db4109b6f2990408ac49451445fbf480869314'),
+}
+
+
+def recovery_directory(attempt):
+    relative, expected = RECOVERIES[attempt]
+    predecessor = HERE/relative
+    if artifacts.sha(predecessor) != expected:
+        raise RuntimeError('recovery predecessor digest mismatch')
+    original = json.loads(predecessor.read_text())
+    if not original.get('cleanup') or original.get('runs') or original.get('qualification') != 'not-qualified':
+        raise RuntimeError('recovery predecessor state mismatch')
+    directory = HERE/'attempts'/attempt
+    if any((directory/name).exists() for name in ('START.json','OBSERVATION.json','RESULT.json')):
+        raise RuntimeError('invocation already consumed; no automatic retry')
+    return directory
+
+
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument('--execute',action='store_true')
     parser.add_argument('--reviewed-digest')
-    parser.add_argument('--attempt',choices=('metadata-ancestor',))
+    parser.add_argument('--attempt',choices=tuple(RECOVERIES))
     args=parser.parse_args()
     if args.execute:
         if args.attempt:
             global START, OBSERVATION, RESULT
-            if artifacts.sha(RESULT)!='04b52c112559c0b1a5c6f5e66d8d52a090f0d0f6a4ad10548dec391d3ab93f02':
-                raise RuntimeError('recovery predecessor digest mismatch')
-            original=json.loads(RESULT.read_text())
-            if not original.get('cleanup') or original.get('runs') or original.get('qualification')!='not-qualified':
-                raise RuntimeError('recovery predecessor state mismatch')
-            directory=HERE/'attempts'/args.attempt
+            directory=recovery_directory(args.attempt)
             directory.mkdir(parents=True,exist_ok=True)
             START=directory/'START.json';OBSERVATION=directory/'OBSERVATION.json';RESULT=directory/'RESULT.json'
         return execute(args.reviewed_digest)

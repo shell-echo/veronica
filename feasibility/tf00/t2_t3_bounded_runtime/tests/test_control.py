@@ -29,6 +29,40 @@ class ProcessControls(unittest.TestCase):
         result=run.sandbox_check(self.ps,self.root)
         self.assertEqual(result,{key:True for key in ('file_read_denied','file_write_denied','public_connect_denied','child_exec_denied','listener_denied','unlisted_native_mapping_denied')})
 
+    def test_local_account_exception_preserves_other_denials(self):
+        result=run.sandbox_check(self.ps,self.root,account_lookup=True)
+        self.assertTrue(all(result.values()))
+        self.assertEqual(len(result),6)
+
+    def test_current_uid_requires_exact_local_account_exception(self):
+        runtime=control.HOST_PYTHON.parent.parent.parent
+        state=self.root/'account';state.mkdir()
+        code='import os,pwd; p=pwd.getpwuid(os.getuid()); assert p.pw_uid==os.getuid() and p.pw_name; print("current-uid-ok")'
+        for enabled in (False,True):
+            pol=control.policy(control.HOST_PYTHON,[runtime],state,network=False,account_lookup=enabled)
+            child=self.ps.start([control.HOST_PYTHON,'-I','-S','-B','-c',code],policy_text=pol,state=state)
+            if enabled:
+                self.assertEqual(self.ps.collect(child).strip(),'current-uid-ok')
+            else:
+                with self.assertRaisesRegex(RuntimeError,'getpwuid.*uid not found'):
+                    self.ps.collect(child)
+
+    def test_recovery_is_locked_and_consumed_attempt_refuses(self):
+        with self.assertRaisesRegex(RuntimeError,'already consumed'):
+            run.recovery_directory('metadata-ancestor')
+        with patch.object(run,'HERE',self.root):
+            prior=self.root/'attempts/metadata-ancestor';prior.mkdir(parents=True)
+            (prior/'RESULT.json').write_bytes((HERE/'attempts/metadata-ancestor/RESULT.json').read_bytes())
+            self.assertEqual(run.recovery_directory('local-account'),self.root/'attempts/local-account')
+            next_dir=self.root/'attempts/local-account';next_dir.mkdir()
+            (next_dir/'START.json').write_text('{}')
+            with self.assertRaisesRegex(RuntimeError,'already consumed'):
+                run.recovery_directory('local-account')
+        with patch.dict(run.RECOVERIES,{'local-account':('attempts/metadata-ancestor/RESULT.json','0'*64)}):
+            with self.assertRaisesRegex(RuntimeError,'predecessor digest mismatch'):
+                run.recovery_directory('local-account')
+        with self.assertRaises(KeyError):run.recovery_directory('automatic-retry')
+
     def test_timeout_retains_and_reaps_owned_child(self):
         p=self.ps.start([sys.executable,'-I','-S','-B','-c','import time;time.sleep(10)'])
         with self.assertRaises(TimeoutError):

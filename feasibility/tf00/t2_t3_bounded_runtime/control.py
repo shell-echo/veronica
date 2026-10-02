@@ -29,7 +29,7 @@ def ancestor_metadata(paths):
     return '(allow file-read-metadata ' + ' '.join('(literal '+literal(p)+')' for p in ancestors)+')'
 
 
-def policy(executable, read_roots, state, *, network, inbound=False, native_files=None):
+def policy(executable, read_roots, state, *, network, inbound=False, native_files=None, account_lookup=False):
     if hashlib.sha256(DYLD.read_bytes()).hexdigest() != DYLD_SHA:
         raise ValueError('system policy drift')
     executable = Path(executable).resolve(strict=True)
@@ -48,6 +48,8 @@ def policy(executable, read_roots, state, *, network, inbound=False, native_file
     if executable == HOST_PYTHON.resolve():
         # Xcode's launcher execs the framework's Python.app executable.
         lines.append('(allow process-exec (literal ' + literal(HOST_PYTHON.parent.parent/'Resources/Python.app/Contents/MacOS/Python') + '))')
+    if account_lookup:
+        lines.append('(allow mach-lookup (global-name "com.apple.system.opendirectoryd.libinfo"))')
     if network:
         lines.append('(allow network-outbound (remote tcp "localhost:*"))')
     if inbound:

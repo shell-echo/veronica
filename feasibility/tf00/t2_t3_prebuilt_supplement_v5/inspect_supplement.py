@@ -808,6 +808,7 @@ def sandbox_profile(scratch, lock, *, sampler=False):
     repo = Path(lock["inputs"]["repository_root"])
     authority = [repo / lock["inputs"]["plan"], repo / "feasibility/tf00/t2_t3_prebuilt_supplement_v5/LOCKS.json",
                  repo / "feasibility/tf00/t2_t3_prebuilt_supplement_v5/inspect_supplement.py",
+                 repo / "feasibility/tf00/t2_t3_prebuilt_supplement_v5/tests/test_inspection.py",
                  repo / lock["inputs"]["decoder_result"], repo / lock["inputs"]["incident_result"],
                  repo / lock["inputs"]["wheel_result"]]
     if sampler:
@@ -1389,9 +1390,11 @@ def input_bindings(root, source_path, locks_path):
     lock = json.loads(locks_path.read_text(encoding="utf-8"))
     decoder = root / lock["inputs"]["decoder_result"]
     incident = root / lock["inputs"]["incident_result"]
+    tests = root / "feasibility/tf00/t2_t3_prebuilt_supplement_v5/tests/test_inspection.py"
     require(digest_file(decoder) == lock["inputs"]["decoder_result_sha256"], "decoder-result-drift")
     require(digest_file(incident) == lock["inputs"]["incident_result_sha256"], "incident-drift")
     return {"CodeSHA256": digest_file(source_path), "LocksSHA256": digest_file(locks_path),
+            "TestsSHA256": digest_file(tests),
             "DecoderSHA256": digest_file(decoder), "IncidentSHA256": digest_file(incident)}
 
 

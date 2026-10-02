@@ -75,6 +75,7 @@ assert TEST_ROOT != LIVE_ROOT and TEST_ROOT.name.startswith(".t2t3-prebuilt-v5-t
 tempfile.tempdir = str(TEST_ROOT)
 CODE_TEMPLATE = (BASE / "inspect_supplement.py").read_text()
 LOCK_TEMPLATE = json.loads((BASE / "LOCKS.json").read_text())
+TEST_TEMPLATE = Path(__file__).read_bytes()
 
 
 def sha(raw):
@@ -123,6 +124,8 @@ class InspectionTests(unittest.TestCase):
         self.root = Path(self.temp.name)
         self.here = self.root / "feasibility/tf00/t2_t3_prebuilt_supplement_v5"
         self.here.mkdir(parents=True)
+        (self.here / "tests").mkdir()
+        (self.here / "tests/test_inspection.py").write_bytes(TEST_TEMPLATE)
         lock = copy.deepcopy(LOCK_TEMPLATE)
         lock["inputs"]["repository_root"] = str(self.root)
         (self.root / "plans").mkdir()
@@ -720,6 +723,18 @@ class InspectionTests(unittest.TestCase):
         self.receipts()
         with self.assertRaisesRegex(module.Halt, 'stage-lock-drift'):
             module.wheel_recovery(changed)
+        module.open_public.assert_not_called()
+
+    def test_test_file_drift_invalidates_technical_and_execution_receipts(self):
+        self.recover()
+        module.reviewed_gate('assets')
+        module.reviewed_gate('wheel-recovery')
+        tests = self.here / 'tests/test_inspection.py'
+        tests.write_bytes(tests.read_bytes() + b'\n# synthetic drift\n')
+        for stage in ('wheel-recovery', 'assets'):
+            with self.assertRaisesRegex(module.Halt, 'technical-review-required'):
+                module.reviewed_gate(stage)
+        self.assertFalse(module.FINAL_RESULT.exists())
         module.open_public.assert_not_called()
 
     def test_exclusive_result_collision_never_overwrites_foreign_file(self):

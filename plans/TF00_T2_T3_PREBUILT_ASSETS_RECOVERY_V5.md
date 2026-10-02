@@ -2,7 +2,10 @@
 
 ## Status and decision
 
-`in_progress / offline-technical-candidate-review-pending`。独立计划初审=
+`in_progress / technical-correction-review-pending`。技术候选初审=
+`0 blocker / 1 major / 0 minor`：审查/执行收据未绑定测试文件，
+后续派发停止。本轮在原六路径内补入 TestsSHA256 和漂移负例，
+以新显式修订复审，不新增路线或获取机会。独立计划初审=
 `0 blocker / 1 major / 0 minor`；网络来源与计数边界修正复审=
 `0 blocker / 0 major / 0 minor`，唯一 Major 已关闭。仓库所有者已授权在已关闭的
 [v4 assets 路线](TF00_T2_T3_PREBUILT_ASSETS_EVIDENCE_EXECUTION_V4.md)
@@ -172,9 +175,9 @@ v5 只有 `LOCKS.json`、`inspect_supplement.py`、`tests/test_inspection.py`
 三个技术文件。锁 SHA-256=
 `6cbaacb0d5c1b8c625dd9707f84188abc201dbbfcd1414d8bbcf1b057a74fcb9`，
 代码 SHA-256=
-`eaa824c823fc2a3088007b78e2e7a589b3c14d4bb25df0d07e9129038384f347`，
+`b5a31ae1504de15befcc1a1e405435ffbf7b14b410212a3b7b154daf288cff15`，
 测试 SHA-256=
-`6011c381e35b91cc116335e48bb4f256986ed1382662b755d48741f89ffc168b`。
+`b15ebf64a9d1b00034dfc4a3b07689d83ce60f0a778d94052b691748753facc4`。
 复用 v4 静态 archive/native/RSS 检查逻辑；新编排显式区分历史 decoder、
 wheel 恢复和 assets 请求。所有请求先持久化尝试，失败/短读取仍累计
 实际 bytes；结果文件与 quarantine 绑定本次创建的文件身份。
@@ -185,7 +188,7 @@ wheel 恢复和 assets 请求。所有请求先持久化尝试，失败/短读�
 父进程只复制三个候选文件到任务临时根；子进程在 deny-default OS
 sandbox 内使用每测试独立的合成输入，禁止读取/写入真实仓库和联网。
 直接 unittest discovery 被拒绝，不会在真实根导入并运行测试。
-42 项测试通过，包含有效模拟 receipt + CLI/函数入口、历史/新增计数、
+43 项测试通过，包含有效模拟 receipt + CLI/函数入口、历史/新增计数、
 partial 清理、结果持久化失败和替换、一次性执行及 sandbox 拒绝检查。
 这些是合成离线测试，不是实际 wheel/assets 获取或 native/RSS canary
 通过记录；本轮没有运行实际 worker/helper 或导入 decoder。
@@ -194,7 +197,10 @@ partial 清理、结果持久化失败和替换、一次性执行及 sandbox 拒
 `offline-static-validated`、`canary=not-run`；两个执行 gate 均因缺少
 v5 technical receipt 关闭。v3/v4 精确输入和事故原件未漂移，v5
 结果、quarantine、scratch/test 临时根均缺失。尚无执行收据，
-不允许 wheel 获取、assets 或 runtime。独立 technical review 尚待完成。
+不允许 wheel 获取、assets 或 runtime。初审唯一 Major 是测试文件未进入
+收据绑定；已将 TestsSHA256 加入 technical/wheel/assets receipt 与
+wheel result bindings，worker 仅增加该文件的精确只读权限。新增
+漂移负例覆盖两阶段 gate，43 项隔离测试通过；等待 exact 修正复审。
 
 ## Validation and review
 

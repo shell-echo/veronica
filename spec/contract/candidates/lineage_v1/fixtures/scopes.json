@@ -1,0 +1,987 @@
+{
+  "fixture_format": "ct02-fixtures-v1",
+  "context": {
+    "namespace_owners": {
+      "business_application": [
+        "fixture.owner"
+      ],
+      "client_application": [
+        "fixture.owner"
+      ],
+      "tenant": [
+        "fixture.owner"
+      ],
+      "principal": [
+        "fixture.owner"
+      ],
+      "client_application_service_principal": [
+        "fixture.owner"
+      ],
+      "veronica_service_actor": [
+        "fixture.owner"
+      ]
+    },
+    "nodes": [
+      {
+        "kind": "business_application",
+        "identity": [
+          "ct02.fixture.business_application",
+          "fixture.owner",
+          "b1"
+        ]
+      },
+      {
+        "kind": "business_application",
+        "identity": [
+          "ct02.fixture.business_application",
+          "fixture.owner",
+          "b2"
+        ]
+      },
+      {
+        "kind": "client_application",
+        "identity": [
+          "ct02.fixture.client_application",
+          "fixture.owner",
+          "c1"
+        ],
+        "parent": [
+          "ct02.fixture.business_application",
+          "fixture.owner",
+          "b1"
+        ]
+      },
+      {
+        "kind": "client_application",
+        "identity": [
+          "ct02.fixture.client_application",
+          "fixture.owner",
+          "c2"
+        ],
+        "parent": [
+          "ct02.fixture.business_application",
+          "fixture.owner",
+          "b1"
+        ]
+      },
+      {
+        "kind": "client_application",
+        "identity": [
+          "ct02.fixture.client_application",
+          "fixture.owner",
+          "c3"
+        ],
+        "parent": [
+          "ct02.fixture.business_application",
+          "fixture.owner",
+          "b2"
+        ]
+      },
+      {
+        "kind": "tenant",
+        "identity": [
+          "ct02.fixture.tenant",
+          "fixture.owner",
+          "t1"
+        ],
+        "parent": [
+          "ct02.fixture.client_application",
+          "fixture.owner",
+          "c1"
+        ]
+      },
+      {
+        "kind": "tenant",
+        "identity": [
+          "ct02.fixture.tenant",
+          "fixture.owner",
+          "t2"
+        ],
+        "parent": [
+          "ct02.fixture.client_application",
+          "fixture.owner",
+          "c2"
+        ]
+      },
+      {
+        "kind": "tenant",
+        "identity": [
+          "ct02.fixture.tenant",
+          "fixture.owner",
+          "t3"
+        ],
+        "parent": [
+          "ct02.fixture.client_application",
+          "fixture.owner",
+          "c3"
+        ]
+      },
+      {
+        "kind": "principal",
+        "identity": [
+          "ct02.fixture.principal",
+          "fixture.owner",
+          "p1"
+        ],
+        "parent": [
+          "ct02.fixture.tenant",
+          "fixture.owner",
+          "t1"
+        ]
+      },
+      {
+        "kind": "principal",
+        "identity": [
+          "ct02.fixture.principal",
+          "fixture.owner",
+          "p2"
+        ],
+        "parent": [
+          "ct02.fixture.tenant",
+          "fixture.owner",
+          "t2"
+        ]
+      },
+      {
+        "kind": "principal",
+        "identity": [
+          "ct02.fixture.principal",
+          "fixture.owner",
+          "p3"
+        ],
+        "parent": [
+          "ct02.fixture.tenant",
+          "fixture.owner",
+          "t3"
+        ]
+      },
+      {
+        "kind": "principal",
+        "identity": [
+          "ct02.fixture.principal",
+          "fixture.owner",
+          "p1-sibling"
+        ],
+        "parent": [
+          "ct02.fixture.tenant",
+          "fixture.owner",
+          "t1"
+        ]
+      },
+      {
+        "kind": "client_application_service_principal",
+        "identity": [
+          "ct02.fixture.client_application_service_principal",
+          "fixture.owner",
+          "sp1"
+        ],
+        "parent": [
+          "ct02.fixture.client_application",
+          "fixture.owner",
+          "c1"
+        ]
+      },
+      {
+        "kind": "client_application_service_principal",
+        "identity": [
+          "ct02.fixture.client_application_service_principal",
+          "fixture.owner",
+          "sp2"
+        ],
+        "parent": [
+          "ct02.fixture.client_application",
+          "fixture.owner",
+          "c2"
+        ]
+      }
+    ],
+    "governed_services": [
+      {
+        "identity": [
+          "ct02.fixture.veronica_service_actor",
+          "fixture.owner",
+          "v1"
+        ],
+        "boundary": {
+          "kind": "tenant",
+          "business_application": [
+            "ct02.fixture.business_application",
+            "fixture.owner",
+            "b1"
+          ],
+          "client_application": [
+            "ct02.fixture.client_application",
+            "fixture.owner",
+            "c1"
+          ],
+          "tenant": [
+            "ct02.fixture.tenant",
+            "fixture.owner",
+            "t1"
+          ]
+        }
+      },
+      {
+        "identity": [
+          "ct02.fixture.veronica_service_actor",
+          "fixture.owner",
+          "v-global"
+        ],
+        "boundary": {
+          "kind": "platform"
+        }
+      }
+    ],
+    "authenticated_actors": [
+      {
+        "kind": "tenant_principal",
+        "identity": [
+          "ct02.fixture.principal",
+          "fixture.owner",
+          "p1"
+        ]
+      },
+      {
+        "kind": "tenant_principal",
+        "identity": [
+          "ct02.fixture.principal",
+          "fixture.owner",
+          "p2"
+        ]
+      },
+      {
+        "kind": "tenant_principal",
+        "identity": [
+          "ct02.fixture.principal",
+          "fixture.owner",
+          "p3"
+        ]
+      },
+      {
+        "kind": "client_application_service_principal",
+        "identity": [
+          "ct02.fixture.client_application_service_principal",
+          "fixture.owner",
+          "sp1"
+        ]
+      },
+      {
+        "kind": "veronica_service_actor",
+        "identity": [
+          "ct02.fixture.veronica_service_actor",
+          "fixture.owner",
+          "v1"
+        ]
+      },
+      {
+        "kind": "veronica_service_actor",
+        "identity": [
+          "ct02.fixture.veronica_service_actor",
+          "fixture.owner",
+          "v-global"
+        ]
+      }
+    ],
+    "retired": [
+      {
+        "kind": "principal",
+        "identity": [
+          "ct02.fixture.principal",
+          "fixture.owner",
+          "retired"
+        ]
+      }
+    ]
+  },
+  "cases": [
+    {
+      "id": "scope-platform",
+      "check": "scope",
+      "source": "bp00.scope",
+      "input": {
+        "kind": "platform"
+      },
+      "expected": {
+        "outcome": "pass",
+        "value": "snapshot-scope-valid"
+      }
+    },
+    {
+      "id": "encode-scope-platform",
+      "check": "scope.encode",
+      "source": "ct02.encoding",
+      "input": {
+        "kind": "platform"
+      },
+      "expected": {
+        "outcome": "pass",
+        "value": "7b226b696e64223a22706c6174666f726d227d"
+      }
+    },
+    {
+      "id": "scope-client_application",
+      "check": "scope",
+      "source": "bp00.scope",
+      "input": {
+        "kind": "client_application",
+        "business_application": [
+          "ct02.fixture.business_application",
+          "fixture.owner",
+          "b1"
+        ],
+        "client_application": [
+          "ct02.fixture.client_application",
+          "fixture.owner",
+          "c1"
+        ]
+      },
+      "expected": {
+        "outcome": "pass",
+        "value": "snapshot-scope-valid"
+      }
+    },
+    {
+      "id": "encode-scope-client_application",
+      "check": "scope.encode",
+      "source": "ct02.encoding",
+      "input": {
+        "kind": "client_application",
+        "business_application": [
+          "ct02.fixture.business_application",
+          "fixture.owner",
+          "b1"
+        ],
+        "client_application": [
+          "ct02.fixture.client_application",
+          "fixture.owner",
+          "c1"
+        ]
+      },
+      "expected": {
+        "outcome": "pass",
+        "value": "7b22627573696e6573735f6170706c69636174696f6e223a5b22637430322e666978747572652e627573696e6573735f6170706c69636174696f6e222c22666978747572652e6f776e6572222c226231225d2c22636c69656e745f6170706c69636174696f6e223a5b22637430322e666978747572652e636c69656e745f6170706c69636174696f6e222c22666978747572652e6f776e6572222c226331225d2c226b696e64223a22636c69656e745f6170706c69636174696f6e227d"
+      }
+    },
+    {
+      "id": "scope-tenant",
+      "check": "scope",
+      "source": "bp00.scope",
+      "input": {
+        "kind": "tenant",
+        "business_application": [
+          "ct02.fixture.business_application",
+          "fixture.owner",
+          "b1"
+        ],
+        "client_application": [
+          "ct02.fixture.client_application",
+          "fixture.owner",
+          "c1"
+        ],
+        "tenant": [
+          "ct02.fixture.tenant",
+          "fixture.owner",
+          "t1"
+        ]
+      },
+      "expected": {
+        "outcome": "pass",
+        "value": "snapshot-scope-valid"
+      }
+    },
+    {
+      "id": "encode-scope-tenant",
+      "check": "scope.encode",
+      "source": "ct02.encoding",
+      "input": {
+        "kind": "tenant",
+        "business_application": [
+          "ct02.fixture.business_application",
+          "fixture.owner",
+          "b1"
+        ],
+        "client_application": [
+          "ct02.fixture.client_application",
+          "fixture.owner",
+          "c1"
+        ],
+        "tenant": [
+          "ct02.fixture.tenant",
+          "fixture.owner",
+          "t1"
+        ]
+      },
+      "expected": {
+        "outcome": "pass",
+        "value": "7b22627573696e6573735f6170706c69636174696f6e223a5b22637430322e666978747572652e627573696e6573735f6170706c69636174696f6e222c22666978747572652e6f776e6572222c226231225d2c22636c69656e745f6170706c69636174696f6e223a5b22637430322e666978747572652e636c69656e745f6170706c69636174696f6e222c22666978747572652e6f776e6572222c226331225d2c226b696e64223a2274656e616e74222c2274656e616e74223a5b22637430322e666978747572652e74656e616e74222c22666978747572652e6f776e6572222c227431225d7d"
+      }
+    },
+    {
+      "id": "scope-principal",
+      "check": "scope",
+      "source": "bp00.scope",
+      "input": {
+        "kind": "principal",
+        "business_application": [
+          "ct02.fixture.business_application",
+          "fixture.owner",
+          "b1"
+        ],
+        "client_application": [
+          "ct02.fixture.client_application",
+          "fixture.owner",
+          "c1"
+        ],
+        "tenant": [
+          "ct02.fixture.tenant",
+          "fixture.owner",
+          "t1"
+        ],
+        "principal": [
+          "ct02.fixture.principal",
+          "fixture.owner",
+          "p1"
+        ]
+      },
+      "expected": {
+        "outcome": "pass",
+        "value": "snapshot-scope-valid"
+      }
+    },
+    {
+      "id": "encode-scope-principal",
+      "check": "scope.encode",
+      "source": "ct02.encoding",
+      "input": {
+        "kind": "principal",
+        "business_application": [
+          "ct02.fixture.business_application",
+          "fixture.owner",
+          "b1"
+        ],
+        "client_application": [
+          "ct02.fixture.client_application",
+          "fixture.owner",
+          "c1"
+        ],
+        "tenant": [
+          "ct02.fixture.tenant",
+          "fixture.owner",
+          "t1"
+        ],
+        "principal": [
+          "ct02.fixture.principal",
+          "fixture.owner",
+          "p1"
+        ]
+      },
+      "expected": {
+        "outcome": "pass",
+        "value": "7b22627573696e6573735f6170706c69636174696f6e223a5b22637430322e666978747572652e627573696e6573735f6170706c69636174696f6e222c22666978747572652e6f776e6572222c226231225d2c22636c69656e745f6170706c69636174696f6e223a5b22637430322e666978747572652e636c69656e745f6170706c69636174696f6e222c22666978747572652e6f776e6572222c226331225d2c226b696e64223a227072696e636970616c222c227072696e636970616c223a5b22637430322e666978747572652e7072696e636970616c222c22666978747572652e6f776e6572222c227031225d2c2274656e616e74223a5b22637430322e666978747572652e74656e616e74222c22666978747572652e6f776e6572222c227431225d7d"
+      }
+    },
+    {
+      "id": "platform-client",
+      "check": "contraction",
+      "source": "bp00.scope",
+      "input": {
+        "parent": {
+          "kind": "platform"
+        },
+        "child": {
+          "kind": "client_application",
+          "business_application": [
+            "ct02.fixture.business_application",
+            "fixture.owner",
+            "b1"
+          ],
+          "client_application": [
+            "ct02.fixture.client_application",
+            "fixture.owner",
+            "c1"
+          ]
+        }
+      },
+      "expected": {
+        "outcome": "pass",
+        "value": "snapshot-scope-compatible"
+      }
+    },
+    {
+      "id": "client-tenant",
+      "check": "contraction",
+      "source": "bp00.scope",
+      "input": {
+        "parent": {
+          "kind": "client_application",
+          "business_application": [
+            "ct02.fixture.business_application",
+            "fixture.owner",
+            "b1"
+          ],
+          "client_application": [
+            "ct02.fixture.client_application",
+            "fixture.owner",
+            "c1"
+          ]
+        },
+        "child": {
+          "kind": "tenant",
+          "business_application": [
+            "ct02.fixture.business_application",
+            "fixture.owner",
+            "b1"
+          ],
+          "client_application": [
+            "ct02.fixture.client_application",
+            "fixture.owner",
+            "c1"
+          ],
+          "tenant": [
+            "ct02.fixture.tenant",
+            "fixture.owner",
+            "t1"
+          ]
+        }
+      },
+      "expected": {
+        "outcome": "pass",
+        "value": "snapshot-scope-compatible"
+      }
+    },
+    {
+      "id": "tenant-principal",
+      "check": "contraction",
+      "source": "bp00.scope",
+      "input": {
+        "parent": {
+          "kind": "tenant",
+          "business_application": [
+            "ct02.fixture.business_application",
+            "fixture.owner",
+            "b1"
+          ],
+          "client_application": [
+            "ct02.fixture.client_application",
+            "fixture.owner",
+            "c1"
+          ],
+          "tenant": [
+            "ct02.fixture.tenant",
+            "fixture.owner",
+            "t1"
+          ]
+        },
+        "child": {
+          "kind": "principal",
+          "business_application": [
+            "ct02.fixture.business_application",
+            "fixture.owner",
+            "b1"
+          ],
+          "client_application": [
+            "ct02.fixture.client_application",
+            "fixture.owner",
+            "c1"
+          ],
+          "tenant": [
+            "ct02.fixture.tenant",
+            "fixture.owner",
+            "t1"
+          ],
+          "principal": [
+            "ct02.fixture.principal",
+            "fixture.owner",
+            "p1"
+          ]
+        }
+      },
+      "expected": {
+        "outcome": "pass",
+        "value": "snapshot-scope-compatible"
+      }
+    },
+    {
+      "id": "scope-equality",
+      "check": "contraction",
+      "source": "bp00.scope",
+      "input": {
+        "parent": {
+          "kind": "principal",
+          "business_application": [
+            "ct02.fixture.business_application",
+            "fixture.owner",
+            "b1"
+          ],
+          "client_application": [
+            "ct02.fixture.client_application",
+            "fixture.owner",
+            "c1"
+          ],
+          "tenant": [
+            "ct02.fixture.tenant",
+            "fixture.owner",
+            "t1"
+          ],
+          "principal": [
+            "ct02.fixture.principal",
+            "fixture.owner",
+            "p1"
+          ]
+        },
+        "child": {
+          "kind": "principal",
+          "business_application": [
+            "ct02.fixture.business_application",
+            "fixture.owner",
+            "b1"
+          ],
+          "client_application": [
+            "ct02.fixture.client_application",
+            "fixture.owner",
+            "c1"
+          ],
+          "tenant": [
+            "ct02.fixture.tenant",
+            "fixture.owner",
+            "t1"
+          ],
+          "principal": [
+            "ct02.fixture.principal",
+            "fixture.owner",
+            "p1"
+          ]
+        }
+      },
+      "expected": {
+        "outcome": "pass",
+        "value": "snapshot-scope-compatible"
+      }
+    },
+    {
+      "id": "principal-widen",
+      "check": "contraction",
+      "source": "bp00.scope",
+      "input": {
+        "parent": {
+          "kind": "principal",
+          "business_application": [
+            "ct02.fixture.business_application",
+            "fixture.owner",
+            "b1"
+          ],
+          "client_application": [
+            "ct02.fixture.client_application",
+            "fixture.owner",
+            "c1"
+          ],
+          "tenant": [
+            "ct02.fixture.tenant",
+            "fixture.owner",
+            "t1"
+          ],
+          "principal": [
+            "ct02.fixture.principal",
+            "fixture.owner",
+            "p1"
+          ]
+        },
+        "child": {
+          "kind": "tenant",
+          "business_application": [
+            "ct02.fixture.business_application",
+            "fixture.owner",
+            "b1"
+          ],
+          "client_application": [
+            "ct02.fixture.client_application",
+            "fixture.owner",
+            "c1"
+          ],
+          "tenant": [
+            "ct02.fixture.tenant",
+            "fixture.owner",
+            "t1"
+          ]
+        }
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "scope-widening"
+      }
+    },
+    {
+      "id": "tenant-widen",
+      "check": "contraction",
+      "source": "bp00.scope",
+      "input": {
+        "parent": {
+          "kind": "tenant",
+          "business_application": [
+            "ct02.fixture.business_application",
+            "fixture.owner",
+            "b1"
+          ],
+          "client_application": [
+            "ct02.fixture.client_application",
+            "fixture.owner",
+            "c1"
+          ],
+          "tenant": [
+            "ct02.fixture.tenant",
+            "fixture.owner",
+            "t1"
+          ]
+        },
+        "child": {
+          "kind": "client_application",
+          "business_application": [
+            "ct02.fixture.business_application",
+            "fixture.owner",
+            "b1"
+          ],
+          "client_application": [
+            "ct02.fixture.client_application",
+            "fixture.owner",
+            "c1"
+          ]
+        }
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "scope-widening"
+      }
+    },
+    {
+      "id": "client-platform-widen",
+      "check": "contraction",
+      "source": "bp00.scope",
+      "input": {
+        "parent": {
+          "kind": "client_application",
+          "business_application": [
+            "ct02.fixture.business_application",
+            "fixture.owner",
+            "b1"
+          ],
+          "client_application": [
+            "ct02.fixture.client_application",
+            "fixture.owner",
+            "c1"
+          ]
+        },
+        "child": {
+          "kind": "platform"
+        }
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "scope-widening"
+      }
+    },
+    {
+      "id": "cross-same-business",
+      "check": "contraction",
+      "source": "bp00.scope",
+      "input": {
+        "parent": {
+          "kind": "client_application",
+          "business_application": [
+            "ct02.fixture.business_application",
+            "fixture.owner",
+            "b1"
+          ],
+          "client_application": [
+            "ct02.fixture.client_application",
+            "fixture.owner",
+            "c1"
+          ]
+        },
+        "child": {
+          "kind": "tenant",
+          "business_application": [
+            "ct02.fixture.business_application",
+            "fixture.owner",
+            "b1"
+          ],
+          "client_application": [
+            "ct02.fixture.client_application",
+            "fixture.owner",
+            "c2"
+          ],
+          "tenant": [
+            "ct02.fixture.tenant",
+            "fixture.owner",
+            "t2"
+          ]
+        }
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "cross-lineage"
+      }
+    },
+    {
+      "id": "cross-business",
+      "check": "contraction",
+      "source": "bp00.scope",
+      "input": {
+        "parent": {
+          "kind": "client_application",
+          "business_application": [
+            "ct02.fixture.business_application",
+            "fixture.owner",
+            "b1"
+          ],
+          "client_application": [
+            "ct02.fixture.client_application",
+            "fixture.owner",
+            "c1"
+          ]
+        },
+        "child": {
+          "kind": "tenant",
+          "business_application": [
+            "ct02.fixture.business_application",
+            "fixture.owner",
+            "b2"
+          ],
+          "client_application": [
+            "ct02.fixture.client_application",
+            "fixture.owner",
+            "c3"
+          ],
+          "tenant": [
+            "ct02.fixture.tenant",
+            "fixture.owner",
+            "t3"
+          ]
+        }
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "cross-lineage"
+      }
+    },
+    {
+      "id": "missing-depth",
+      "check": "scope",
+      "source": "bp00.scope",
+      "input": {
+        "kind": "tenant",
+        "business_application": [
+          "ct02.fixture.business_application",
+          "fixture.owner",
+          "b1"
+        ],
+        "client_application": [
+          "ct02.fixture.client_application",
+          "fixture.owner",
+          "c1"
+        ]
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "shape",
+        "code": "schema"
+      }
+    },
+    {
+      "id": "platform-extra",
+      "check": "scope",
+      "source": "bp00.scope",
+      "input": {
+        "kind": "platform",
+        "tenant": [
+          "ct02.fixture.tenant",
+          "fixture.owner",
+          "t1"
+        ]
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "shape",
+        "code": "schema"
+      }
+    },
+    {
+      "id": "cross-tenant-principal",
+      "check": "scope",
+      "source": "bp00.scope",
+      "input": {
+        "kind": "principal",
+        "business_application": [
+          "ct02.fixture.business_application",
+          "fixture.owner",
+          "b1"
+        ],
+        "client_application": [
+          "ct02.fixture.client_application",
+          "fixture.owner",
+          "c1"
+        ],
+        "tenant": [
+          "ct02.fixture.tenant",
+          "fixture.owner",
+          "t1"
+        ],
+        "principal": [
+          "ct02.fixture.principal",
+          "fixture.owner",
+          "p2"
+        ]
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "cross-lineage"
+      }
+    },
+    {
+      "id": "unknown-scope",
+      "check": "scope",
+      "source": "bp00.scope",
+      "input": {
+        "kind": "organization"
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "shape",
+        "code": "schema"
+      }
+    },
+    {
+      "id": "unknown-tenant",
+      "check": "scope",
+      "source": "bp00.scope",
+      "input": {
+        "kind": "tenant",
+        "business_application": [
+          "ct02.fixture.business_application",
+          "fixture.owner",
+          "b1"
+        ],
+        "client_application": [
+          "ct02.fixture.client_application",
+          "fixture.owner",
+          "c1"
+        ],
+        "tenant": [
+          "ct02.fixture.tenant",
+          "fixture.owner",
+          "unknown"
+        ]
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "unresolved-identity"
+      }
+    }
+  ]
+}

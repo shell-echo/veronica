@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:veronica:ct02:unissued:scope",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "platform"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "client_application"
+        },
+        "business_application": {
+          "$ref": "urn:veronica:ct02:unissued:context#/$defs/id_business_application"
+        },
+        "client_application": {
+          "$ref": "urn:veronica:ct02:unissued:context#/$defs/id_client_application"
+        }
+      },
+      "required": [
+        "kind",
+        "business_application",
+        "client_application"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "tenant"
+        },
+        "business_application": {
+          "$ref": "urn:veronica:ct02:unissued:context#/$defs/id_business_application"
+        },
+        "client_application": {
+          "$ref": "urn:veronica:ct02:unissued:context#/$defs/id_client_application"
+        },
+        "tenant": {
+          "$ref": "urn:veronica:ct02:unissued:context#/$defs/id_tenant"
+        }
+      },
+      "required": [
+        "kind",
+        "business_application",
+        "client_application",
+        "tenant"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "principal"
+        },
+        "business_application": {
+          "$ref": "urn:veronica:ct02:unissued:context#/$defs/id_business_application"
+        },
+        "client_application": {
+          "$ref": "urn:veronica:ct02:unissued:context#/$defs/id_client_application"
+        },
+        "tenant": {
+          "$ref": "urn:veronica:ct02:unissued:context#/$defs/id_tenant"
+        },
+        "principal": {
+          "$ref": "urn:veronica:ct02:unissued:context#/$defs/id_principal"
+        }
+      },
+      "required": [
+        "kind",
+        "business_application",
+        "client_application",
+        "tenant",
+        "principal"
+      ],
+      "additionalProperties": false
+    }
+  ]
+}

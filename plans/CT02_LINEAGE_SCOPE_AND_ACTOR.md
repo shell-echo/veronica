@@ -2,7 +2,7 @@
 
 ## Status and authorization
 
-`ready / implementation-ready`. The owner authorized continuing the remaining work
+`in_progress / independent-review-pending`. The owner authorized continuing the remaining work
 and local commits. Complete this slice's implementation, validation, independent
 review and correction without another routine confirmation. No push, PR, deployment
 or external publication. The writer locks the unchanged execution baseline in task
@@ -149,7 +149,10 @@ One writer owns only:
 - spec/contract/candidates/lineage_v1/tests/test_lineage_contract.py.
 
 Temporary checks only in exclusively created plans/contract_foundation/.checks/ct02-*
-children, removed when done. Existing reviewed tool environment is read-only.
+children, removed when done. The explicitly requested CT01 regression suite may
+create its existing exclusively owned ct01-* scratch children under the same parent
+and cleans them on completion; no unrelated child is removed. Existing reviewed
+tool environment is read-only.
 No generic control schema/manifest or new framework. The unissued candidate can be
 corrected under this plan before acceptance; a consumed input is never silently edited.
 
@@ -197,8 +200,13 @@ indexed slice/revision and consumer compatibility treatment.
 ## Validation record
 
 Ready-input checks passed: branch/HEAD/three trees, accepted r26, exact helper/schema/
-lock hashes and existing Python 3.13.16/eight-package closure. Implementation and
-candidate review have not started. This section will record actual results.
+lock hashes and existing Python 3.13.16/eight-package closure. Implementation is
+complete. Current and relocated no-Git validation both passed all 57 CT02 cases and
+29 unit tests; unchanged CT01 regression passed all 78 cases and 32 tests. Strict
+accepted r26 consumption passed in both locations. Export scratch was removed.
+Independent non-author exact-candidate review is pending; the candidate is not yet
+accepted. Detailed results and remaining limitations are in
+[CT02_REVIEW.md](contract_foundation/CT02_REVIEW.md).
 
 ## Deviation
 

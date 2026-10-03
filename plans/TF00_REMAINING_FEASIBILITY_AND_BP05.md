@@ -427,3 +427,11 @@ helpers (Go's GOMAXPROCS=2 is not a host CPU quota), and the declared seven-minu
 main plus terminal. Reaped child pipes must drain to EOF under caps before secret-absence claims.
 The exact admitted acquisition root is consumed and removed alongside runtime scratch in every
 post-START terminal; failure to remove either is unknown with residue recorded.
+
+T7 runtime technical review closed at 0/0/0 after the five corrections. Its only invocation is
+consumed with proposed standalone pass: six runs, 72 fixture groups, three physical Collector kills,
+five sandbox denials and complete runtime/acquisition cleanup. Raw records and t7/REPORT.md await
+independent result review. Do not execute the package again or reacquire its consumed artifact.
+
+T6 dependency/admission review closed at 0/0/0. The proposed runtime scope above is admitted for
+implementation; exact technical review is still required before build or container/VM mutation.

@@ -4,7 +4,7 @@
 
 **架构设计已完成并正式接受；当前选定完整 Blueprint 为 r26。** BP00-BP05、BP02
 生命周期补全及 T1-T7 有界可行性工作均已闭合。本轮架构内容剩余 **0 项**。
-Contract 的身份／引用、归属关系／作用域／操作主体以及表面分级／准入边界候选已完成验证及独立审查；完整 Contract、Application、
+Contract 的身份／引用、归属关系／作用域／操作主体以及表面分级／准入和事实所有权／观测边界候选已完成验证及独立审查；完整 Contract、Application、
 平台 Kernel freeze、Gate、部署和生产批准尚未交付。
 
 ## 当前已接受架构与信任输入
@@ -68,21 +68,27 @@ r26 strict consumption 均通过。无新增依赖／安装／服务，身份与
 初审 3 项 Major 全部关闭，安全与语义两份最终独立复审均为 **0/0/0**。
 当前／无 Git **55 个样例、28 项测试**及 CT01/CT02 回归通过；三个阶段完成，**本切片剩余 0 项**。
 
-当前执行 [CT04：F00.4 事实所有权、单向组合与观测边界](plans/CT04_FACT_OWNERSHIP_AND_OBSERVATION.md)，
-`in_progress / correction-review-pending`。初审两项 Major 已修复；当前／无 Git **56 个样例、34 项测试**通过，CT01—CT03 回归输入保持不变并已通过；待独立复审与本地收口。
+[CT04：F00.4 事实所有权、单向组合与观测边界](plans/CT04_FACT_OWNERSHIP_AND_OBSERVATION.md) 已
+`accepted / fact-composition-observation-slice-closed`。完整保留 41 条表格规则与 6 条写入者排除规则；
+初审两项 Major 全部关闭，安全与语义两份最终独立复审均为 **0/0/0**。
+当前／无 Git **56 个样例、34 项测试**通过，CT01—CT03 回归通过且输入不变；三个阶段完成，**本切片剩余 0 项**。
+
+下一项是 F00.5 适用性与可移植性边界：先按 [CT00 义务清单](plans/contract_foundation/AUTHORITY_INVENTORY.md)
+索引独立实施计划，锁定 r26 member 00 的资格／适用性、member 01 的 Witness 输入输出、
+member 03 的独立检查点及 member 10 的适用性／独立性义务。缺失规则不能判为不适用，空公开目标不能豁免 Kernel 义务。
 F00.3 的 Blueprint 完整性与接受机制继续原样复用；新 Contract 包与接受规则待领域定义闭合后完成。
-后续还有 F00.5、F01-F11 领域／治理／Gate／证据规则、完整 Contract 收口和 Application。
-这些是覆盖范围，不是已经拆定的实施步骤数。架构及 CT00-CT03 各自剩余 0 项，完整项目尚未完成。
+除该下一项外，还有 F01-F11 领域／治理／Gate／证据规则、完整 Contract 收口和 Application。
+这些是覆盖范围，不是已经拆定的实施步骤数。架构及 CT00-CT04 各自剩余 0 项，完整项目尚未完成。
 本轮内容已本地提交，**未推送**。
 
-继续工作时只需读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)、CT04 计划及其明确输入。
+继续工作时只需读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)、CT00 义务清单的下一项及其明确输入。
 在当前 checkout 内先核对 branch/HEAD、working/staged/untracked；不要默认切到另一工作树，
 也不要把下方归档路线中的旧 next-action、unknown 或授权状态当作当前执行指令。
 换机需要同步实际最新提交后，在新 checkout 执行同样读取顺序；本轮没有声称远端已更新。
 
 ## 当前剩余风险和成熟度边界
 
-- CT01-CT03 仅有有限身份／引用、归属／作用域／主体和表面分级／准入边界 Schema、Fixture 与测试候选；完整状态机编码、ConformanceSuite 和 ContractArtifactGate 尚未交付；
+- CT01-CT04 仅有有限身份／引用、归属／作用域／主体、表面分级／准入、事实所有权／观测边界 Schema、Fixture 与测试候选；完整状态机编码、ConformanceSuite 和 ContractArtifactGate 尚未交付；
   后续 Application、集成、可靠性/安全/兼容、Kernel freeze 与部署/生产工作仍需各自验收。
 - 初始公开扩展目标集合明确为零；目前没有 PublicExtensionPort 兼容承诺。Kernel 的双真实实现、
   隔离、恢复、用量和观测义务仍然全部适用，新目标必须回到 BP02 的独立 accepted revision。

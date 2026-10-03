@@ -2,8 +2,9 @@
 
 ## Status and authorization
 
-`in_progress / correction-review-pending`. The owner authorizes implementation, validation,
-independent review, corrections and local commits for this next slice. No push, PR,
+`accepted / fact-composition-observation-slice-closed`. All three phases are complete;
+zero CT04 actions or findings remain. The owner authorized implementation, validation,
+independent review, corrections and local commits for this slice. No push, PR,
 deployment, new dependency, install, network or feasibility invocation. The execution
 baseline is locked in task context only. One writer owns the allowlist below.
 
@@ -163,8 +164,10 @@ Implementation and writer verification are complete. Current and no-Git CT04 pas
 locations. Strict accepted r26/tool checks pass. Exact 13-path closure, text/links,
 Python syntax and git diff --check pass; owned scratch is removed. Independent
 security and semantic reviews found one Major each (Digest token end boundary and
-cross-context Audit transaction membership); both are corrected and awaiting exact
-re-review. Details are in
+cross-context Audit transaction membership); both are closed. Final independent
+security and semantic exact-candidate re-reviews each report 0 blocker / 0 major /
+0 minor. The reviewed code is committed and unchanged by ProjectControl closeout.
+Details are in
 [CT04_REVIEW.md](contract_foundation/CT04_REVIEW.md).
 
 ## Deviation
@@ -183,3 +186,11 @@ atomicity, completeness, access, retention, cleanup or side-effect convergence.
 Pre/post byte checks require a trusted host/source and exclusive filesystem ownership.
 CT01's flat CBOR and publisher provenance limits remain. Other F00/F01-F11, complete
 Contract issuance/Gates, Application and production remain separate work.
+
+Next is F00.5 applicability and portability: first index a bounded implementation
+plan against CT00 inventory, r26 member 00 Eligibility/applicability, member 01's
+high-level Witness inputs/outputs, member 03's independent checkpoint/non-grant
+rules, and member 10's applicability/independence/Kernel obligations. Missing rules
+or Profiles remain unresolved; empty public targets do not waive Kernel portability.
+This next group is not another CT04 phase. F00.3 full Contract packaging/acceptance
+still waits for domain closure; existing Blueprint consumption stays unchanged.

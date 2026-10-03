@@ -2,9 +2,13 @@
 
 ## Current state
 
-Security and semantic exact-candidate reviews found one Major each, two distinct
-findings in total. Both corrections are implemented; exact-candidate re-review is
-pending, so the slice is not accepted. Commit identity stays in task context.
+CT04 is accepted and closed as an unissued static partial Contract candidate.
+The two initial Major findings are closed. Final independent security and semantic
+exact-candidate re-reviews each report **0 blocker / 0 major / 0 minor**; zero
+CT04 actions or findings remain. Both reviewers independently passed 56 fixtures
+and 34 tests and confirmed scope, source bindings and non-grant limits. Reviewed
+implementation is committed; closeout changes ProjectControl state only. Commit
+identity stays in task context, not a semantic input here.
 
 ## Review corrections
 
@@ -32,7 +36,7 @@ pending, so the slice is not accepted. Commit identity stays in task context.
   historical source package is consumed. Owned export/test scratch is removed.
 - Exact 13-path scope, UTF-8/LF/final LF, whitespace, local links, Python syntax and
   git diff --check pass. Consumed architecture, prior candidates and tool files
-  are unchanged. Independent exact-candidate re-reviews remain before closeout.
+  are unchanged. Both final independent exact-candidate re-reviews passed with no findings.
 
 ## Deviation
 

@@ -8,25 +8,29 @@ from pathlib import Path
 import secrets
 import shutil
 import signal
+import stat
 import subprocess
 import sys
 import tempfile
 import time
+HERE=Path(__file__).resolve().parent; BASE=HERE.parents[1]; ROOT=BASE.parents[1]
+for name in ('host','adapter','fixtures','reference'):
+    if name in sys.modules and Path(sys.modules[name].__file__).resolve()!=HERE/(name+'.py'):
+        raise ValueError('ambient task module rejected: '+name)
+sys.path.insert(0,str(HERE))
 import host
 import adapter
 import fixtures
 import reference
-
-HERE=Path(__file__).resolve().parent; BASE=HERE.parents[1]; ROOT=BASE.parents[1]
-sys.path.append(str(BASE/'t2_t3_bounded_runtime'))
-import terminal
+terminal=host.load_exact('t6_locked_terminal',BASE/'t2_t3_bounded_runtime/terminal.py',
+                         'f48ba3ac1ac18281d6bd102d9914ac646d30ef7a23e362b01be28b9404daec78')
 CANDIDATES={'apple-container':('apple-container-1.4.1-vminit',),'boxlite':('boxlite-unavailable',),
             'docker-desktop':('docker-desktop-unavailable',),'t6-reference-harness':('independent-memory-reference',)}
 
 
 def candidate_digest():
     h=hashlib.sha256()
-    for p in sorted([*HERE.rglob('*.py'),HERE/'probe.go',HERE/'INPUTS.json',HERE/'SPEC.md']):
+    for p in sorted([*HERE.rglob('*.py'),HERE/'probe.go',HERE/'INPUTS.json',HERE/'SPEC.md',HERE/'DISPATCH_PLAN.md']):
         h.update(p.relative_to(HERE).as_posix().encode()+b'\0'+p.read_bytes()+b'\0')
     return h.hexdigest()
 
@@ -42,14 +46,22 @@ def preflight():
     for name,expected in inputs['repository'].items():
         if host.sha(ROOT/name)!=expected: raise ValueError('repository input drift: '+name)
     for name,expected in inputs['host'].items():
+        if not stat.S_ISREG(Path(name).lstat().st_mode): raise ValueError('host input type drift: '+name)
         if host.sha(name)!=expected: raise ValueError('host input drift: '+name)
     for name,expected in inputs['go_trees'].items():
         if host.tree_digest(host.GOROOT/name)!=expected: raise ValueError('Go tree drift: '+name)
-    host.cached_inputs()
+    if (ROOT/'plans/TF00_REMAINING_FEASIBILITY_AND_BP05.md').read_bytes()!=(HERE/'DISPATCH_PLAN.md').read_bytes():
+        raise ValueError('current dispatch plan drift')
+    env={'PATH':'/usr/bin:/bin','PYTHONNOUSERSITE':'1','PYTHONDONTWRITEBYTECODE':'1'}
+    verified=subprocess.run([sys.executable,'-B',str(BASE/'f5_baseline_v1/verify_t6_baseline.py'),
+        '--root',str(ROOT),'--expected-locks-digest','sha256:abf32460e185ed0a736a5754092825a232c82b6ecf9b377001b7c909da5c2abe'],
+        env=env,capture_output=True,timeout=30)
+    if verified.returncode: raise ValueError('accepted F5 baseline closure failed')
+    host.shared_snapshot()
     state=json.loads((host.APP/'state.json').read_text())
     if state.get(host.IMAGE,{}).get('digest')!='sha256:aa6ab59d0938f7fadb54ac27e80959bdd2f1dafa8050011086d5f8ab1350fd6c':
         raise ValueError('cached image reference drift')
-    p=subprocess.run([sys.executable,'-B',str(BASE/'t2_t3_bounded_runtime/run.py')],capture_output=True,timeout=30)
+    p=subprocess.run([sys.executable,'-B',str(BASE/'t2_t3_bounded_runtime/run.py')],env=env,capture_output=True,timeout=30)
     if p.returncode: raise ValueError('accepted r24 consumption failed')
     return inputs
 
@@ -93,34 +105,40 @@ def terminal_expired(signum,frame): raise TerminalTimeout('T6 terminal deadline;
 
 def finish(record, supervisor, root, owned, authorities, shared_before, foreign):
     signal.signal(signal.SIGALRM,terminal_expired);signal.setitimer(signal.ITIMER_REAL,60)
-    failures=[]
+    failures=[];record['output_eof']=False;record['resource_cleanup']=[]
+    def attempt(label, action):
+        try: return action()
+        except Exception as error:
+            failures.append(label+': '+type(error).__name__+': '+str(error));return None
     if supervisor:
         supervisor.deadline=time.monotonic()+60
         for runtime in reversed(owned):
-            try: runtime.destroy(cleanup=True)
-            except Exception as e: failures.append('resource: '+str(e))
-        for a in authorities:
-            try: a.close()
-            except Exception as e: failures.append('lease: '+str(e))
-        try:
-            supervisor.stop_groups()
-            for child in supervisor.children: supervisor.stop(child)
+            result=attempt('resource '+runtime.resource,lambda:runtime.destroy(cleanup=True))
+            record['resource_cleanup'].append(dict(id=runtime.resource,proven=result is True,
+                create_uncertain=runtime.create_uncertain,bundle=str(runtime.bundle)))
+        for a in authorities: attempt('lease',a.close)
+        attempt('build group',supervisor.stop_groups)
+        rows=attempt('final foreign listing',supervisor.listing)
+        record['foreign_unchanged']=rows is not None and host.digest([x for x in rows if x['id'] not in supervisor.ids])==foreign
+        shared_after=attempt('shared exact set',host.shared_snapshot)
+        record['shared_after']=shared_after
+        record['shared_unchanged']=shared_after is not None and shared_after==shared_before
+        if not record['foreign_unchanged'] or not record['shared_unchanged']: failures.append('shared/foreign drift or unavailable')
+        for child in list(supervisor.children): attempt('reap',lambda:supervisor.stop(child))
+        def drain():
+            if any(c.poll() is None for c in supervisor.children): raise RuntimeError('live child at EOF check')
             while supervisor.selector.get_map(): supervisor.tick()
             record['output_eof']=True
-            record['foreign_unchanged']=host.digest([x for x in supervisor.listing() if x['id'] not in supervisor.ids])==foreign
-            record['shared_unchanged']=host.sha(host.APP/'state.json')==shared_before
-            host.cached_inputs()
-            if not record['foreign_unchanged'] or not record['shared_unchanged']: failures.append('shared/foreign drift')
-        except Exception as e: failures.append('host cleanup: '+str(e))
-        # Dedicated terminal BaseException bypasses remaining work; never restart its budget.
-        supervisor.close()
-        record['children_reaped']=len(supervisor.children)
-        record['resources']=supervisor.stats
-        record['commands']=supervisor.commands
-    if root and not failures:
-        shutil.rmtree(root)
+        attempt('final output drain',drain)
+        attempt('supervisor close',supervisor.close)
+        record['children_reaped']=sum(p.poll() is not None for p in supervisor.children)
+        record['resources']=supervisor.stats;record['commands']=supervisor.commands
+        record['observed_runtime_identities']=[dict(pid=pid,start=start,resource=supervisor.owned_resources[pid])
+                                              for pid,start in supervisor.owned_starts.items()]
+    if root and not failures: attempt('scratch removal',lambda:shutil.rmtree(root))
     record['cleanup']=not failures and (root is None or not root.exists())
     record['errors']+=failures
+    # Storage/terminal deadline failure propagates, preserves any issued/pending raw, never publishes a fake result.
     terminal.exclusive_json(HERE/'OBSERVATION.json',record)
     result=dict(record,proposed_T6='unknown')
     try: result['proposed_T6']=reduce_result(record)
@@ -144,9 +162,9 @@ def execute(reviewed):
             signal.setitimer(signal.ITIMER_REAL,600)
             root=Path(tempfile.mkdtemp(prefix='.tf00-remaining-t6-',dir=BASE)).resolve();record['scratch']=str(root)
             supervisor=host.Host(root,ids)
-            rows=supervisor.listing();foreign=host.digest(rows);shared_before=host.sha(host.APP/'state.json')
+            rows=supervisor.listing();foreign=host.digest(rows);shared_before=host.shared_snapshot()
             if any(x['id'] in ids for x in rows) or any((host.APP/'containers'/i).exists() for i in ids): raise RuntimeError('owned ID collision')
-            record['foreign_fingerprint']=foreign;record['shared_fingerprint']=shared_before
+            record['foreign_fingerprint']=foreign;record['shared_before']=shared_before
             canary=root/'host-only-canary';canary.write_text('synthetic-host-only\n')
             # Reference proceeds independently and never claims a real VM/physical controller kill.
             for i in range(3):

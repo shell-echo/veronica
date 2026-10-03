@@ -17,18 +17,18 @@ func main() {
  case "hold":
   for { time.Sleep(time.Second) }
  case "effect":
-  data, err := os.ReadFile("/scratch/count")
+  data, err := os.ReadFile("/tmp/count")
   n := 0
   if err == nil { n, err = strconv.Atoi(string(data)); if err != nil { panic(err) } }
   n++
-  if err := os.WriteFile("/scratch/count", []byte(strconv.Itoa(n)), 0600); err != nil { panic(err) }
+  if err := os.WriteFile("/tmp/count", []byte(strconv.Itoa(n)), 0600); err != nil { panic(err) }
   emit(map[string]any{"count": n})
  case "check":
   if len(os.Args) != 3 { os.Exit(2) }
   _, outside := os.ReadFile(os.Args[2])
-  ro := os.WriteFile("/fixture/forbidden", []byte("x"), 0600)
+  ro := os.WriteFile("/mnt/forbidden", []byte("x"), 0600)
   root := os.WriteFile("/forbidden", []byte("x"), 0600)
-  rw := os.WriteFile("/scratch/allowed", []byte("x"), 0600)
+  rw := os.WriteFile("/tmp/allowed", []byte("x"), 0600)
   ifaces, err := net.Interfaces(); if err != nil { panic(err) }
   names := []string{}
   for _, i := range ifaces { if i.Flags & net.FlagLoopback == 0 { names = append(names, i.Name) } }

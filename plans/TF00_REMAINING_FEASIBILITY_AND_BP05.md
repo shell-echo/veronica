@@ -447,3 +447,22 @@ explicit; guest and build isolation are distinct. Competing expected-absence req
 head against serialized SQLite CAS, not concurrent VM creation. Source Parser.swift confirms exact
 tmpfs/entrypoint/capability arguments. Three unavailable records per unadmitted mature family remain
 visible. Only this reviewed technical invocation can proceed after independent review.
+
+T6 technical review found six aggregated majors; they are corrected within the same work item.
+Every protected operation now has a resource-bound current-grant gate, and every native mutation
+rechecks it immediately before CLI dispatch. Exact-path loaded reuse modules, full accepted baseline
+verification, the whole permitted GOROOT tree and a retained exact dispatch-plan snapshot close the
+input boundary. Runtime argv allows the official optional --debug suffix, follows descendants and
+retains PID/start identity through orphaning without claiming a reused PID. The <=8 process and
+<=4 GiB observed memory bounds apply to attributed task host processes (including controller and
+observers) plus a conservative 512 MiB guest reservation. Existing unassignable shared daemon/OS/VZ
+broker overhead is an explicit trusted-host limitation, not a whole-system RSS/process guarantee;
+it is never stopped by this task. This operational clarification changes no T6 fixture/veto semantic.
+All four exact OCI blobs plus snapshot/info/kernel/state receive terminal integrity/type/identity
+checks. Ordinary close/remove/listing failures preserve raw unknown; EOF follows the last child.
+Unresolved create dispatch remains unknown despite a point-in-time negative listing, until labelled
+API publication plus exact owned deletion/absence closes it. No blanket absence inference is allowed.
+The probe uses existing /mnt and /tmp in the minimal image; only the /tmp mount is writable.
+Twenty-six offline tests cover these corrections. Exact corrected review remains required before
+the still-unconsumed one-shot build/container invocation. DISPATCH_PLAN.md preserves this exact
+indexed plan as technical input and the live plan must match it at preflight.

@@ -3,12 +3,14 @@
 This technical specification is included in candidate_digest. The indexed remaining-feasibility
 plan and accepted r24/F5 baseline provide scope and fixture authority. T6 dependency admission is
 independently accepted at 0/0/0; this candidate still needs exact technical review before build/VM.
-One explicit reviewed-digest invocation, no automatic retry. All prior packages/records stay immutable.
+One explicit reviewed-digest invocation, no automatic retry. DISPATCH_PLAN.md retains the exact
+indexed-plan bytes; preflight requires the live indexed plan to match it before dispatch. All prior packages/records stay immutable.
 
 ## Subjects and ownership
 
 Use installed Apple Container 1.4.1, cached vminit 0.45.0 and exact existing kernel/snapshot bytes.
-The r24 accepted-consumption verifier, baseline reducer, host tool files, existing Go source/tool trees
+The r24 accepted-consumption verifier, complete accepted F5 baseline verifier/closure, host tool files,
+complete existing GOROOT tree
 and external source/license/security assessment are locked by INPUTS.json. The existing host trust
 and lack of independently rebuilt snapshot/kernel or binary SBOM remain explicit limitations.
 
@@ -40,11 +42,15 @@ clock drives expiry, and large wall-clock values have no effect. A real controll
 fresh-process SQLite reload must retain the grant and advance actual guest effects from one to two.
 No grant, wrong subject, wrong scope and stale token are rejected before any additional CLI dispatch.
 
-The guest root and probe mount are read-only, only /scratch is a 16 MiB writable tmpfs (with 1 MiB
+The guest root and probe mount are read-only, only /tmp is a 16 MiB writable tmpfs (with 1 MiB
 /dev/shm), no network/DNS/published ports/SSH/Rosetta/nested virtualization and all capabilities dropped.
-One VM/container at a time, CPU 1 and at most 512 MiB memory. Guest checks deny a host-only canary,
+One VM/container at a time, CPU 1 and at most 512 MiB memory. Existing /mnt and /tmp mountpoints
+avoid assuming the minimal read-only root can create new /fixture or /scratch directories. Guest checks deny a host-only canary,
 root/probe writes and outbound TCP; allow scratch writes; enumerate only loopback; and demonstrate
-synthetic credential scope without ambient credentials. Every operation passes the lease adapter.
+synthetic credential scope without ambient credentials. Every operation passes one resource-bound lease adapter. Native dispatch rechecks the exact grant
+immediately before each create/start/exec/stop/delete CLI call. Emergency cleanup instead uses the
+harness owner authority for its own resources, with a fresh exact ID/label assertion; an expired
+workload lease cannot prevent that cleanup duty.
 The destroyed response is deliberately discarded after real stop/delete; caller knowledge stays
 unknown/non-absent until fresh API/bundle/process inspection. This is lost-response injection, not a
 claim that the daemon itself timed out. No raw uncertainty is treated as resource absence.
@@ -54,19 +60,31 @@ claim that the daemon itself timed out. No raw uncertainty is treated as resourc
 Main deadline 600 seconds including build <=90 seconds; terminal <=60 seconds; CLI <=20 seconds.
 Outer SIGINT/TERM/HUP/ALRM produces unknown; terminal uses a dedicated BaseException deadline and
 restores original handlers. Host death/SIGKILL/storage failure may require manual exact-residue cleanup.
-Host budget <=6 logical CPUs, <=8 owned processes including observers/build helpers, <=4 GiB observed
-aggregate memory and <=4 GiB both logical/allocated owned disk including external cloned bundles.
+Host budget <=6 logical CPUs, <=8 attributed host processes including controller/observers/build
+helpers/runtime descendants, <=4 GiB observed attributed host RSS plus a separate conservative
+512 MiB guest-RAM reservation, and <=4 GiB both logical/allocated owned disk including cloned bundles.
 At least 8 GiB free before START; one VM/container, zero owned TCP listeners. Process/RSS/disk are
 observational thresholds, not hard kernel quotas. Go GOMAXPROCS=2 and build -p=1 are narrower controls.
 Child CPU/file/fd/core limits and output limits reuse accepted control.py (1 MiB/stream, 16 MiB total).
-Direct children and an owned build group are sampled; daemon-spawned exact owned runtime processes
-are separately found by their fixed executable/root/UUID arguments. Parents are reaped and any
-remaining owned group members must be absent; this does not claim the controller can reap nonchildren.
+Direct children and the build process group are sampled. Exact runtime executable/root/UUID argv
+forms with or without trailing --debug identify daemon-spawned runtime roots. PID/start-time identity
+and recursive PPID descendants are retained even after orphaning; PID reuse does not transfer ownership.
+Those attributed processes are checked for listeners and final absence. Existing shared daemon/OS/VZ
+broker overhead that cannot be attributed by lineage is a trusted host infrastructure limitation,
+not included in an asserted all-system process/RSS bound or killed by this harness. Configured guest
+RAM is reserved separately; no whole-host memory/isolation guarantee is made. Parents are reaped and
+remaining owned group/runtime descendants must be absent; the controller cannot reap nonchildren.
 
 Cleanup reconciles uncertain creates by exact ID+label, stops/deletes only owned resources, proves
 API/bundle/runtime absence, reaps children, drains output and compares shared-state and foreign-state
-fingerprints. Exact shared snapshot/kernel inputs are rehashed. Preserve residue and unknown if any
-proof fails. Raw OBSERVATION is exclusively published before reduction/RESULT. No pass without exact
+fingerprints. The exact index/manifest/config/layer blobs, snapshot, snapshot-info, kernel and image
+state file are rehashed with regular-file type, size, device/inode checks. An uncertain create remains
+unresolved until labelled API publication proves the daemon completed creation, followed by owned
+delete and absence. A negative listing alone cannot settle a delayed create; retain unknown and the
+exact ID/bundle for manual reconciliation instead of claiming cleanup. Preserve residue and unknown if any
+proof fails. Ordinary close/reap/remove/listing failures accumulate into unknown and do not skip raw publication.
+Output EOF is asserted after the final host command drains. Raw OBSERVATION is exclusively published
+before reduction/RESULT; storage failure retains any issued/pending record and cannot invent success. No pass without exact
 matrix and clean terminal. Accepted baseline requires at least Apple plus reference pass; all other
 candidates and limitations remain visible. Results require independent review and cannot establish
 Blueprint freeze, platform Gate, Contract, production security or technology selection.

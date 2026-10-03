@@ -121,4 +121,106 @@ class BoundaryTests(unittest.TestCase):
             self.assertEqual(2,run.finish(r,None,None,[],[],None,None))
         self.assertEqual(['OBSERVATION.json','RESULT.json'],[x[0] for x in order]);self.assertEqual('unknown',order[-1][1]['proposed_T6'])
 
+class CorrectionTests(unittest.TestCase):
+    def test_each_operation_requires_valid_current_resource_grant(self):
+        a=Direct();g=a.call(dict(op='acquire',now=0,expected=0,resource='res',subject='s',scope='scope'))['state']
+        class NoDispatch:
+            resource='res'
+            def __getattr__(self,name): raise AssertionError('invalid grant reached '+name)
+        gate=adapter.Gate(a,NoDispatch(),'res')
+        bads=[None,dict(g,subject='wrong'),dict(g,scope='wrong'),dict(g,token='old'),dict(g,resource='other')]
+        for action in ('create','effect','checks','credential','destroy'):
+            for bad in bads: self.assertFalse(gate.perform(bad,1,action)['accepted'])
+            self.assertFalse(gate.perform(g,10,action)['accepted'])
+
+    def test_fencing_rechecked_at_native_dispatch(self):
+        a=Direct();g=a.call(dict(op='acquire',now=0,expected=0,resource='res',subject='s',scope='scope'))['state']
+        r=adapter.Apple(None,'res','label',Path('/unused'),'x')
+        gate=adapter.Gate(a,r,'res')
+        original=a.call
+        def revoke(q):
+            out=original(q)
+            if out['accepted']: a.state=dict(a.state,active=False)
+            return out
+        with patch.object(a,'call',side_effect=revoke),patch.object(r,'owned',return_value={}):
+            with self.assertRaises(PermissionError):gate.perform(g,1,'effect')
+
+    def test_debug_runtime_descendants_orphans_and_pid_reuse(self):
+        h=object.__new__(host.Host);h.ids={'mine'};h.owned_starts={};h.owned_resources={};h.runtime_pids=set()
+        current={100:(10,1000),101:(11,1000)};h.incarnation=lambda pid:current.get(pid)
+        command=host.RUNTIME+' start --root '+str(host.APP/'containers/mine')+' --uuid mine --debug'
+        rows=[(100,1,100,1000,command),(101,100,101,1000,'helper')]
+        self.assertEqual({100:'mine',101:'mine'},h.attribute(rows))
+        del current[100]
+        self.assertEqual({101:'mine'},h.attribute([(101,1,101,1000,'helper')]))
+        current[101]=(99,1000)
+        self.assertEqual({},h.attribute([(101,1,101,1000,'foreign')]))
+
+    def test_late_create_negative_listing_stays_unknown_then_labelled_cleanup(self):
+        class Fake:
+            ids={'mine'};sampling=False
+            rows=[];count=0
+            def listing(self):return self.rows
+            def runtime_live(self,identity):return []
+            def tick(self):pass
+            def cli(self,args,**kw):self.count+=1;self.rows=[];return (0,'')
+        h=Fake();a=adapter.Apple(h,'mine','token',Path('/unused'),'x');a.create_uncertain=True
+        with tempfile.TemporaryDirectory(prefix='.tf00-remaining-test-',dir=run.BASE) as d:
+            a.bundle=Path(d)/'absent'
+            with self.assertRaisesRegex(RuntimeError,'cleanup unproven'):a.destroy(cleanup=True)
+            self.assertEqual(0,h.count);self.assertTrue(a.create_uncertain)
+            h.rows=[dict(id='mine',configuration=dict(id='mine',labels={host.LABEL:'token'}),status=dict(state='stopped'))]
+            self.assertTrue(a.destroy(cleanup=True));self.assertFalse(a.create_uncertain);self.assertEqual(1,h.count)
+
+    def test_exact_module_loader_ignores_ambient_name_and_checks_digest(self):
+        with tempfile.TemporaryDirectory(prefix='.tf00-remaining-test-',dir=run.BASE) as d:
+            p=Path(d)/'m.py';p.write_text('value=17\n');sha=host.sha(p)
+            with patch.dict(sys.modules,{'fixture_exact':object()}):
+                m=host.load_exact('fixture_exact',p,sha);self.assertEqual(17,m.value)
+            p.write_text('value=19\n')
+            with self.assertRaises(ValueError):host.load_exact('fixture_exact',p,sha)
+
+    def test_shared_blob_drift_is_not_hidden_by_unchanged_state(self):
+        with tempfile.TemporaryDirectory(prefix='.tf00-remaining-test-',dir=run.BASE) as d:
+            root=Path(d);blob=root/'content/blobs/a';blob.parent.mkdir(parents=True);blob.write_bytes(b'initial')
+            (root/'state.json').write_text('{}');(root/'INPUTS.json').write_text(json.dumps({'host':{str(blob):host.sha(blob)}}))
+            with patch.object(host,'APP',root),patch.object(host,'HERE',root),patch.object(host,'cached_inputs',return_value={}):
+                initial=host.shared_snapshot();self.assertEqual(2,len(initial))
+                blob.write_bytes(b'changed')
+                with self.assertRaises(ValueError):host.shared_snapshot()
+
+    def terminal_fault(self, failure):
+        class Fake:
+            children=[];ids=set();stats={};commands=[];owned_resources={};owned_starts={}
+            class Selector:
+                def get_map(self):return {}
+            selector=Selector()
+            def stop_groups(self):pass
+            def listing(self):
+                if failure=='listing':raise OSError('listing unavailable')
+                return []
+            def close(self):
+                if failure=='close':raise OSError('close failure')
+        outputs=[]
+        with tempfile.TemporaryDirectory(prefix='.tf00-remaining-test-',dir=run.BASE) as d:
+            r=dict(errors=[],cleanup=False,runs=[]);root=Path(d)/'scratch';root.mkdir()
+            with patch.object(run.signal,'signal'),patch.object(run.signal,'setitimer'),patch.object(host,'shared_snapshot',return_value={}),patch.object(run.terminal,'exclusive_json',side_effect=lambda p,v:outputs.append((p.name,copy.deepcopy(v)))):
+                if failure=='remove':
+                    with patch.object(run.shutil,'rmtree',side_effect=OSError('remove failure')):run.finish(r,Fake(),root,[],[],{},host.digest([]))
+                else:run.finish(r,Fake(),root,[],[],{},host.digest([]))
+            self.assertTrue(root.exists());self.assertFalse(outputs[0][1]['cleanup'])
+            self.assertEqual('unknown',outputs[1][1]['proposed_T6']);self.assertTrue(outputs[1][1]['errors'])
+    def test_close_failure_publishes_unknown(self):self.terminal_fault('close')
+    def test_remove_failure_publishes_unknown(self):self.terminal_fault('remove')
+    def test_final_listing_failure_publishes_unknown(self):self.terminal_fault('listing')
+    def test_storage_failure_never_publishes_success(self):
+        for failed in ('OBSERVATION.json','RESULT.json'):
+            names=[]
+            def publish(p,value):
+                names.append(p.name)
+                if p.name==failed:raise OSError('disk failure')
+            with patch.object(run.signal,'signal'),patch.object(run.signal,'setitimer'),patch.object(run.terminal,'exclusive_json',side_effect=publish):
+                with self.assertRaises(OSError):run.finish(dict(errors=[],cleanup=False,runs=[]),None,None,[],[],None,None)
+            self.assertEqual(failed,names[-1])
+
 if __name__=='__main__':unittest.main()

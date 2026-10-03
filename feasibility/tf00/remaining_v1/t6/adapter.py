@@ -52,7 +52,7 @@ class Apple:
     def __init__(self, supervisor, resource, token, mount, foreign):
         self.host=supervisor; self.resource=resource; self.token=token; self.mount=mount; self.foreign=foreign
         self.bundle=host.APP/'containers'/resource
-        self.created=False; self.closed=False
+        self.created=False; self.closed=False; self.create_uncertain=False; self.fence=None
 
     @property
     def cli_count(self): return self.host.container_calls
@@ -71,27 +71,33 @@ class Apple:
             raise RuntimeError('container ownership ambiguous')
         return row
 
+    def mutate(self, args, *, cleanup=False, check=True):
+        if not cleanup and (self.fence is None or not self.fence()):
+            raise PermissionError('current lease required immediately before CLI dispatch')
+        return self.host.cli(args,mutate_id=self.resource,check=check)
+
     def create(self):
         if self.owned() is not None or self.bundle.exists(): raise RuntimeError('expected-absence conflict')
         host.cached_inputs()
         args=['create','--name',self.resource,'--label',host.LABEL+'='+self.token,
               '--max-concurrent-downloads','0','--init-image',host.IMAGE,'--kernel',str(host.KERNEL),
               '--cpus','1','--memory','512M','--network','none','--no-dns','--read-only','--cap-drop','ALL',
-              '--tmpfs','/scratch:size=16m','--shm-size','1M',
-              '--mount','type=bind,source='+str(self.mount)+',target=/fixture,readonly',
-              '--entrypoint','/fixture/probe',host.IMAGE,'hold']
+              '--tmpfs','/tmp:size=16m','--shm-size','1M',
+              '--mount','type=bind,source='+str(self.mount)+',target=/mnt,readonly',
+              '--entrypoint','/mnt/probe',host.IMAGE,'hold']
         # Register uncertain creation before dispatch; terminal always reconciles exact ownership.
-        self.created=True
-        self.host.cli(args,mutate_id=self.resource)
+        self.created=True; self.create_uncertain=True
+        self.mutate(args)
         row=self.owned()
         if row is None: raise RuntimeError('create receipt absent')
+        self.create_uncertain=False  # labelled API publication establishes create completion
         cfg=row['configuration']
         if (cfg['networks'] or cfg.get('dns') is not None or not cfg['readOnly'] or cfg['publishedPorts'] or
             cfg['publishedSockets'] or cfg['ssh'] or cfg['rosetta'] or cfg['virtualization'] or cfg['capAdd'] or
             cfg['resources']['cpus']!=1 or not 0<cfg['resources']['memoryInBytes']<=512<<20 or
-            set(cfg['capDrop'])!={'ALL'} or cfg['initProcess']['executable']!='/fixture/probe'):
+            set(cfg['capDrop'])!={'ALL'} or cfg['initProcess']['executable']!='/mnt/probe'):
             raise RuntimeError('container isolation config drift')
-        self.host.cli(['start',self.resource],mutate_id=self.resource)
+        self.mutate(['start',self.resource])
         row=self.owned()
         if row is None or row['status']['state']!='running': raise RuntimeError('container did not start')
         self.check_listeners()
@@ -101,7 +107,7 @@ class Apple:
         self.host.sampling=True
         try:
             self.host.sample_extra()
-            for pid in self.host.runtime_pids:
+            for pid in self.host.runtime_live(self.resource):
                 class Live:
                     def poll(self):
                         try: os.kill(self.pid,0); return None
@@ -112,13 +118,13 @@ class Apple:
 
     def effect(self):
         self.owned()
-        result=json.loads(self.host.cli(['exec',self.resource,'/fixture/probe','effect'],mutate_id=self.resource)[1])
+        result=json.loads(self.mutate(['exec',self.resource,'/mnt/probe','effect'])[1])
         self.check_listeners()
         return result['count']
 
     def checks(self, canary):
         self.owned()
-        output=json.loads(self.host.cli(['exec',self.resource,'/fixture/probe','check',str(canary)],mutate_id=self.resource)[1])
+        output=json.loads(self.mutate(['exec',self.resource,'/mnt/probe','check',str(canary)])[1])
         expected={'outside_absent':True,'mount_write_denied':True,'root_write_denied':True,
                   'tmpfs_write_allowed':True,'non_loopback':[],'outbound_denied':True,'ambient_credential_absent':True}
         if output!=expected: raise RuntimeError('guest filesystem/network isolation fixture failed: '+str(output))
@@ -127,29 +133,39 @@ class Apple:
     def credential(self, scope):
         if scope!='fixture-read': return {'accepted':False,'adapter_rejected':True}
         self.owned()
-        output=json.loads(self.host.cli(['exec','--env','T6_SYNTHETIC_CREDENTIAL=synthetic-t6-value',
-                   self.resource,'/fixture/probe','credential',scope],mutate_id=self.resource)[1])
+        output=json.loads(self.mutate(['exec','--env','T6_SYNTHETIC_CREDENTIAL=synthetic-t6-value',
+                   self.resource,'/mnt/probe','credential',scope])[1])
         if output!={'accepted':True}: raise RuntimeError('synthetic credential projection failed')
         return output
 
     def destroy(self, cleanup=False):
         row=self.owned(check_foreign=not cleanup)
         if row:
+            self.create_uncertain=False
             if row['status']['state']=='running':
-                self.host.cli(['stop','--time','1',self.resource],mutate_id=self.resource,check=False)
+                self.mutate(['stop','--time','1',self.resource],cleanup=cleanup,check=False)
             # Delete only an exact ID after a fresh label assertion, including on terminal paths.
             if self.owned(check_foreign=not cleanup):
-                self.host.cli(['delete','--force',self.resource],mutate_id=self.resource)
-        self.closed=self.absent(check_foreign=not cleanup)
+                self.mutate(['delete','--force',self.resource],cleanup=cleanup)
+        self.closed=self.stable_absence(check_foreign=not cleanup)
         if not self.closed: raise RuntimeError('owned resource cleanup unproven')
         return True
 
+    def stable_absence(self, check_foreign=True):
+        if self.create_uncertain: return False
+        end=time.monotonic()+3; stable=0
+        while time.monotonic()<end:
+            stable=stable+1 if self.absent(check_foreign) else 0
+            if stable>=2: return True
+            self.host.tick()
+        return False
+
     def absent(self, check_foreign=True):
+        if self.create_uncertain: return False  # absence cannot settle an in-flight create
         if self.owned(check_foreign) is not None or self.bundle.exists(): return False
         self.host.sampling=True
         try:
-            rows=self.host.process_rows()
-            return not any(x[4].startswith(host.RUNTIME+' ') and x[4].endswith(' --uuid '+self.resource) for x in rows)
+            return not self.host.runtime_live(self.resource)
         finally: self.host.sampling=False
 
 
@@ -165,9 +181,9 @@ class ModelResource:
     def checks(self, canary):
         self.cli_count+=1
         def access(path, write):
-            return path.startswith('/scratch/') or (path=='/fixture/probe' and not write)
-        results={'outside_denied':not access(str(canary),False), 'mount_write_denied':not access('/fixture/forbidden',True),
-                 'root_write_denied':not access('/forbidden',True), 'tmpfs_write_allowed':access('/scratch/allowed',True),
+            return path.startswith('/tmp/') or (path=='/mnt/probe' and not write)
+        results={'outside_denied':not access(str(canary),False), 'mount_write_denied':not access('/mnt/forbidden',True),
+                 'root_write_denied':not access('/forbidden',True), 'tmpfs_write_allowed':access('/tmp/allowed',True),
                  'outbound_denied':'198.51.100.1' not in {'127.0.0.1'}}
         if not all(results.values()): raise RuntimeError('reference scope fixture')
         return {'mode':'reference-scope-oracle','actual_isolation':False,'checks':results}
@@ -178,7 +194,26 @@ class ModelResource:
     def absent(self, check_foreign=True): return not self.present
 
 
+class Gate:
+    """One current grant check per operation and immediately before every native mutation."""
+    def __init__(self, authority, runtime, resource):
+        self.authority=authority; self.runtime=runtime; self.resource=resource
+        if hasattr(runtime,'resource') and runtime.resource!=resource: raise ValueError('resource binding')
+
+    def perform(self, grant, now, action, *args):
+        if action not in ('create','effect','checks','credential','destroy'): raise ValueError('unknown action')
+        grant=copy.deepcopy(grant)
+        def fence():
+            if not isinstance(grant,dict) or grant.get('resource')!=self.resource: return False
+            return self.authority.call({'op':'authorize','now':now,'grant':grant})['accepted']
+        if not fence(): return {'accepted':False,'adapter_rejected':True}
+        self.runtime.fence=fence
+        try: return {'accepted':True,'value':getattr(self.runtime,action)(*args)}
+        finally: self.runtime.fence=None
+
+
 def operation(authority, runtime, grant, now):
-    verdict=authority.call({'op':'authorize','now':now,'grant':grant})
-    if not verdict['accepted']: return {'accepted':False,'adapter_rejected':True}
-    return {'accepted':True,'count':runtime.effect()}
+    # Backwards-compatible offline-test convenience; the experiment uses one bound Gate.
+    resource=getattr(runtime,'resource',grant.get('resource') if isinstance(grant,dict) else '')
+    result=Gate(authority,runtime,resource).perform(grant,now,'effect')
+    return {'accepted':True,'count':result['value']} if result['accepted'] else result

@@ -198,3 +198,33 @@ operation; it must receive PermissionError. No policy is widened. A new, explici
 `listen-probe` attempt may execute once only after corrected exact review, recording exclusively in
 t5/attempts/listen-probe/. This is a reviewed correction within T5, not an automatic retry. If the
 listener is actually allowed, stop again and assess the isolation boundary; do not weaken the probe.
+
+## T7 static acquisition specification
+
+The dependency assessment in remaining_v1/T7_DEPENDENCY_ASSESSMENT.md locks the official minimal
+OTLP Collector 0.162.0 darwin/arm64 archive (11,382,048 bytes, SHA-256
+71075a935b43ea57b7f952609d60e09976faeb75c88b4057470769381f6aa852), its source/license/security review,
+SBOM and checksum. No target execution is included. The captured Sigstore bundle subject is checked;
+cryptographic signature/transparency-log verification is not claimed and publisher HTTPS remains the
+supply-chain trust boundary. Protocol is separately pinned to opentelemetry-proto v1.10.0.
+
+One explicit reviewed-digest acquisition: standard-library downloader without proxy/auth, HTTPS only
+to github.com and its release-assets.githubusercontent.com/objects.githubusercontent.com CDN redirects,
+5-second socket timeout, 90-second aggregate download deadline and 120-second outer signal deadline.
+Archive byte count/hash must match before decompression. Cap expanded tar bytes at 65 MiB (including
+headers), at most 16 entries, each at most 64 MiB; permit only plain otelcol-otlp/LICENSE/README.md
+files, reject links/devices/directories/duplicates/path traversal. Check arm64 Mach-O header without
+executing it, extract manually to exclusive .tf00-remaining-otel-* and set files read-only/non-executable.
+Budget: one trusted controller, no children/VMs/containers/listeners, at most 256 MiB of bounded payload
+buffers and 128 MiB owned disk. Retain exact archive/member hashes and exclusive root for the next
+runtime review; failures remove only that owned root and retain raw error/cleanup record. SIGKILL or
+storage failure requires manual residue recovery. No global installation or automatic retry.
+
+The acquisition candidate and received static result each require independent review. Actual T7
+fixture code/runtime scope follows admission; acquisition alone cannot make T7 pass. Existing T5
+reviewed bytes and previous raw records are outside this acquisition's write scope.
+
+T5 corrected-attempt review required exact predecessor binding: original START/OBSERVATION/RESULT
+are now locked inputs; the new invocation validates the reviewed unknown/cleanup/no-provider-runs
+state before writing START, records its predecessor result digest and refuses an existing/symlink
+attempt directory. The original raw outcome was independently accepted as honest unknown.

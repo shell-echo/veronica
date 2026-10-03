@@ -205,14 +205,26 @@ def sandbox_checks(ps,root):
     return outcomes
 
 
+def predecessor():
+    r=json.loads((HERE/'RESULT.json').read_text())
+    if r.get('proposed_T5')!='unknown' or r.get('cleanup') is not True or r.get('runs')!=[] or r.get('replacement')!=[] or len(r.get('errors',[]))!=1 or 'sandbox unexpectedly allowed operation' not in r['errors'][0]:
+        raise ValueError('not the reviewed probe-failure predecessor')
+    return hashlib.sha256((HERE/'RESULT.json').read_bytes()).hexdigest()
+
+
 def execute(reviewed,attempt=None):
     f1=preflight()
     if reviewed!=candidate_digest():raise ValueError('reviewed digest mismatch')
     if attempt not in (None,'listen-probe'):raise ValueError('unknown attempt')
     output_dir=HERE if attempt is None else HERE/'attempts'/attempt
     if (output_dir/'START.json').exists():raise RuntimeError('consumed invocation')
-    output_dir.mkdir(parents=True,exist_ok=True)
-    terminal.exclusive_json(output_dir/'START.json',{'candidate_digest':reviewed})
+    parent_digest=predecessor() if attempt else None
+    if attempt:
+        parent=HERE/'attempts'
+        if parent.is_symlink():raise ValueError('attempt parent symlink')
+        parent.mkdir(exist_ok=True)
+        output_dir.mkdir() # reject every pre-existing attempt, including symlinks
+    terminal.exclusive_json(output_dir/'START.json',{'candidate_digest':reviewed,'attempt':attempt,'predecessor_result_sha256':parent_digest})
     r={'candidate_digest':reviewed,'runs':[],'replacement':[],'errors':[],'cleanup':False};root=None;ps=None
     sig=terminal.Signals();sig.__enter__()
     try:

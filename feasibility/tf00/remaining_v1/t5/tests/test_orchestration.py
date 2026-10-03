@@ -124,6 +124,19 @@ class OrchestrationTests(unittest.TestCase):
             self.assertFalse(Path(r['scratch']).exists())
             for signum,value in previous.items():self.assertEqual(signal.getsignal(signum),value)
 
+    def test_correction_requires_exact_failed_predecessor_and_new_directory(self):
+        with tempfile.TemporaryDirectory(prefix='.tf00-remaining-test-',dir=run.BASE) as tmp:
+            root=Path(tmp)
+            with patch.object(run,'HERE',root),patch.object(run,'preflight',return_value=f1),patch.object(run,'candidate_digest',return_value='locked'):
+                with self.assertRaises(FileNotFoundError):run.execute('locked','listen-probe')
+                r={'proposed_T5':'pass','cleanup':True,'runs':[],'replacement':[],'errors':['sandbox unexpectedly allowed operation']}
+                (root/'RESULT.json').write_text(json.dumps(r))
+                with self.assertRaises(ValueError):run.execute('locked','listen-probe')
+                r['proposed_T5']='unknown';(root/'RESULT.json').write_text(json.dumps(r))
+                (root/'attempts').mkdir();(root/'attempts/listen-probe').mkdir()
+                with self.assertRaises(FileExistsError):run.execute('locked','listen-probe')
+                self.assertFalse((root/'attempts/listen-probe/START.json').exists())
+
     def adapter(self):
         a=object.__new__(run.Adapter);a.family=run.FAMILIES[1];a.child=Mock();a.child.poll.return_value=None;a.child.pid=12
         a.child.stdin.fileno.return_value=99;a.ps=Mock();a.ps.children=[a.child];a.ps.fixture_listeners={12:[]}

@@ -12,7 +12,8 @@ c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4.
 attempts/binary-only/ACQUIRE_START.json and ACQUIRE_RESULT.json retain candidate/predecessor identities,
 archive/member hashes, zero errors and the exact owned root containing read-only, non-executable
 artifact bytes. That root is intentionally retained only for the forthcoming reviewed runtime.
-No package manager, global installation, service, socket, VM, container or target process was used.
+No package manager, global installation, service, listening/runtime socket, VM, container or target
+process was used. Socket activity was limited to the bounded HTTPS acquisition client.
 Both acquisition invocations are consumed; no further acquisition is authorized by this package.
 
 The earlier failed record is preserved at the package root, with its scratch removed. Its generic

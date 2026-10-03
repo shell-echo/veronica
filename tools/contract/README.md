@@ -14,19 +14,26 @@ A different CPU/OS requires a reviewed artifact selection, not automatic fallbac
 Use the existing host Python 3.9+ solely as the standard-library bootstrap:
 
 ```sh
-python3 -B tools/contract/setup.py
+env -i PATH=/usr/bin:/bin LC_ALL=C /usr/bin/python3 -I -B tools/contract/setup.py
 ```
+
+The host bootstrap also uses a cleared environment and isolated Python: this avoids
+loader/Python environment injection and script-directory module shadowing. The host
+/usr/bin/python3 must already provide Python 3.9+; no host install is performed.
 
 Run from the repository root with no existing tools/contract/.venv or
 artifacts/runtime. The script does not overwrite a previous installation. It may
 reuse already downloaded artifacts only after exact size/SHA verification. It
 accepts the fixed local credential-free proxy on 127.0.0.1:7890 when present, otherwise
 direct HTTPS; arbitrary environment proxies and credentials are not inherited for
-acquisition. Source/version/hash changes require updating the admission first.
+acquisition. Source/version/hash changes require updating the admission first. Exact-runtime child
+processes receive only PATH, LC_ALL, LANG and a private owned TMPDIR, never inherited
+DYLD/LD/PYTHON/launcher/proxy/credential variables.
 
 The script enforces transport limits, statically checks archives and all wheel
 RECORD hash/size entries before importing any artifact code, extracts a new runtime,
-creates a --without-pip venv and installs eight wheels with PyPA installer using
+creates a --without-pip venv and installs eight wheels with isolated runpy loading
+only the verified installer wheel, using
 --validate-record all --no-compile-bytecode. It performs no resolver, source builds
 or system installation. Wheel metadata differences from PyPI JSON are retained as
 exact observed strings, not resolved through arbitrary range/marker parsing.
@@ -50,7 +57,9 @@ created. Read the candidate README for the accepted upstream trust tuple and lim
 ## Recovery and risk
 
 A failed setup preserves verified artifacts and does not import a failed wheel.
-Only partial downloads created by that attempt are deleted automatically. A failed
+Partial downloads created by that attempt are deleted on errors, KeyboardInterrupt
+and handled SIGTERM; signal handlers are restored. SIGKILL or power loss cannot run
+cleanup: a remaining .part stops setup for manual inspection, never automatic reuse. A failed
 extraction/install may retain the exclusively owned artifacts/runtime or .venv for
 inspection; remove those exact owned paths before rebuilding, preserving the lock
 and unrelated work. Never merge into or overwrite an existing venv. Do not use a

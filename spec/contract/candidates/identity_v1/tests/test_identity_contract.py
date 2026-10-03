@@ -113,6 +113,29 @@ class ContractTests(unittest.TestCase):
         for raw in ['9007199254740993.0', '333333333.33333329', '1e-400']:
             self.rejected('parse', 'number-precision', v.parse_json, raw)
 
+    def test_extreme_exponent_has_stable_rejection(self):
+        for raw in ['1e' + '9' * 1000, '1e-' + '9' * 1000]:
+            self.rejected('parse', 'number-domain', v.parse_json, raw)
+
+    def test_digest_shape_exact_length_and_no_terminal_newline(self):
+        ref = {'kind': 'FactVersionRef', 'target_type': v.TARGET,
+               'identity': ['fixture.note', 'fixture.owner', 'n', '1']}
+        self.schemas.check('reference', {**ref, 'content_digest': 'sha256:' + '0' * 64})
+        for digest in ['sha256:' + '0' * 64 + '\n', 'sha256:' + '0' * 63, 'sha256:' + '0' * 65]:
+            self.rejected('shape', 'schema', self.schemas.check, 'reference', {**ref, 'content_digest': digest})
+
+    def test_context_detaches_namespace_inputs(self):
+        data = copy.deepcopy(self.data)
+        context = v.FixtureContext(data, self.schemas)
+        data['spaces'][0]['owners'].append('intruder')
+        data['spaces'][0]['versioned'] = False
+        self.rejected('semantic', 'unknown-owner', context.admit, ['fixture.note', 'intruder', 'n', '1'])
+        self.assertEqual(context.admit(['fixture.note', 'fixture.owner', 'n', '1']), 'fixture-valid')
+
+    def test_hex_fixture_wrong_type_is_not_resource_exhaustion(self):
+        self.rejected('parse', 'input-type', v.evaluate,
+                      {'check': 'identity.decode', 'input': {}}, self.context, self.schemas)
+
     def test_zero_coercion_or_default_insertion(self):
         value = {'kind': 'PlannedTargetRef', 'identity': ['fixture.note', 'fixture.owner', 'x', '1']}
         before = copy.deepcopy(value)
@@ -202,6 +225,53 @@ class SetupBoundaryTests(unittest.TestCase):
         for url in ['http://github.com/a', 'https://evil.example/a', 'https://user:password@github.com/a', 'file:///tmp/a', 'https://github.com:444/a']:
             with self.assertRaises(ValueError):
                 self.setup.check_url(url)
+
+    def test_child_environment_drops_injection_and_credentials(self):
+        import os
+        hostile = {'DYLD_INSERT_LIBRARIES': '/hostile.dylib', 'DYLD_LIBRARY_PATH': '/hostile',
+                   'LD_PRELOAD': '/hostile.so', '__PYVENV_LAUNCHER__': '/other/python',
+                   'PYTHONPATH': '/hostile', 'AWS_SECRET_ACCESS_KEY': 'fixture-only', 'HTTPS_PROXY': 'http://evil'}
+        with patch.dict(os.environ, hostile):
+            env = self.setup.child_environment('/owned/tmp')
+        self.assertEqual(set(env), {'PATH', 'LC_ALL', 'LANG', 'TMPDIR'})
+        self.assertTrue(set(env).isdisjoint(hostile))
+
+    def test_installer_bootstrap_ignores_cwd_shadow(self):
+        import subprocess
+        import zipfile
+        with tempfile.TemporaryDirectory(prefix='ct01-shadow-', dir=CHECKS) as temp:
+            root = Path(temp)
+            (root / 'installer.py').write_text("raise AssertionError('cwd shadow executed')\n")
+            wheel = root / 'synthetic.whl'
+            with zipfile.ZipFile(wheel, 'w') as archive:
+                archive.writestr('installer/__init__.py', '')
+                archive.writestr('installer/__main__.py', "print('verified synthetic wheel')\n")
+            command = self.setup.installer_command(sys.executable, wheel, [])
+            result = subprocess.run(command, cwd=root, env=self.setup.child_environment(root),
+                                    check=True, capture_output=True, text=True, timeout=10)
+            self.assertEqual(result.stdout.strip(), 'verified synthetic wheel')
+
+    def test_interrupted_download_cleans_owned_partial_and_restores_signals(self):
+        import signal
+        from unittest.mock import Mock
+        previous = (signal.getsignal(signal.SIGALRM), signal.getsignal(signal.SIGTERM))
+        for interruption in ['keyboard', 'sigterm']:
+            with self.subTest(interruption=interruption), tempfile.TemporaryDirectory(prefix='ct01-partial-', dir=CHECKS) as temp:
+                opener = Mock()
+                if interruption == 'keyboard':
+                    opener.open.side_effect = KeyboardInterrupt
+                else:
+                    opener.open.side_effect = lambda *a, **k: signal.raise_signal(signal.SIGTERM)
+                item = {'filename': 'fixture.bin', 'url': 'https://files.pythonhosted.org/fixture',
+                        'size': 1, 'sha256': '0' * 64}
+                with patch.object(self.setup, 'ARTIFACTS', Path(temp)), \
+                        patch.object(self.setup.socket, 'create_connection', side_effect=OSError), \
+                        patch.object(self.setup.urllib.request, 'build_opener', return_value=opener):
+                    with self.assertRaises(KeyboardInterrupt):
+                        self.setup.acquire(item)
+                self.assertFalse((Path(temp) / 'fixture.bin.part').exists())
+                self.assertEqual(opener.open.call_count, 1)
+                self.assertEqual(previous, (signal.getsignal(signal.SIGALRM), signal.getsignal(signal.SIGTERM)))
 
     def test_tar_escape_links_types_duplicates(self):
         for names in [[('../escape', 'file')], [('python/a', 'link-out')], [('python/a', 'fifo')],

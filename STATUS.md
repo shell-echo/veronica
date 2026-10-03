@@ -48,11 +48,12 @@ r24、r25 及更早包均保留原始字节；它们不是 r26 的运行时 base
 三项准备工作全部完成：完整 [义务清单](plans/contract_foundation/AUTHORITY_INVENTORY.md)、
 [编码与校验方案](plans/contract_foundation/ENCODING_AND_VALIDATION.md)、首个实现计划。
 两份独立修正复审均为 **0 blocker / 0 major / 0 minor**，没有开放 finding。
-已通过当前／无 Git r26 消费、源章节／ADR 闭包、文档与 Git 检查；尚未执行机器契约测试。
+CT00 完成了当前／无 Git r26 消费、源章节／ADR 闭包、文档与 Git 检查；
+机器契约测试由下述 CT01 实现并执行。
 
 当前下一步：[CT01 身份与引用编码](plans/contract_foundation/CONTRACT_DELIVERY.md)，整体 `in_progress / phase-C-independent-review`。
 **A 依赖准入已接受，B 实现已完成；正在执行 C 独立审查。**
-当前及无 Git 导出均通过 78 个样例、25 项测试和 r26 strict consumption。三个阶段中 A/B 已完成，C 尚待审查收口。
+当前及无 Git 导出均通过 78 个样例、32 项测试和 r26 strict consumption。三个阶段中 A/B 已完成，C 尚待审查收口。
 架构剩余 0 项，CT00 剩余 0 项；完整 Contract、Application 和生产交付不等于这个首切片。
 
 继续工作时只需读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)、CT01 计划及其明确输入。

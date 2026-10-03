@@ -9,11 +9,24 @@ host-side RECORD hash/size checks before bootstrap, installer --validate-record 
 fresh venv and installed path containment. Independent correction review:
 **0 blocker / 0 major / 0 minor**. No finding remains open in admission.
 
-## Phase B/C candidate — independent review pending
+## Phase B/C candidate — correction review pending
 
-Implementation is complete under the indexed CT01 plan. The exact committed candidate
-will be reviewed by non-authors for identity/reference/encoding authority and bounded
-setup/parser safety. Reviewers receive commit identity in task context, not here.
+Initial security review: **0 blocker / 1 major / 3 minor**. Initial semantic review:
+**0 blocker / 0 major / 2 minor**. The shared current-state finding appears in both;
+there are five distinct issues, all corrected below and awaiting exact re-review.
+Reviewers receive candidate commit identity in task context, not here.
+
+| Finding | Correction and regression |
+|---|---|
+| CT01-BC-R1-M1: bootstrap cwd/environment injection | Isolated Python/runpy inserts only the verified wheel. All exact-runtime subprocesses receive a minimal explicit environment, excluding loader/launcher/Python/proxy/credentials. Host entry uses cleared env and -I. Actual cwd shadow and hostile-env tests pass; fresh offline rebuild from exact cached artifacts passes. |
+| CT01-BC-R1-m1: unhandled Decimal exponent failure | DecimalException maps to parse:number-domain. Large positive/negative exponent regression passes. |
+| CT01-BC-R1-m2 / CT01-DOC-M02: stale phase state | Removed stale executing-A wording and qualified CT00's planning-only checks; current C state is consistent. |
+| CT01-BC-R1-m3: interrupted download partial cleanup | Owned partials removed on error/KeyboardInterrupt/handled SIGTERM, signal handlers restored. Both interruption regressions pass. SIGKILL/power-loss limits explicit. |
+| CT01-SEM-M01: terminal-LF Digest shape | Added minLength=maxLength=71 and shape-only regressions for LF/short/long digests. |
+
+Additional local defensive tests show caller mutation cannot change a constructed
+fixture context, and a wrong hex-input type returns parse:input-type rather than
+resource exhaustion. No domain meaning, dependency or artifact hash was changed.
 No Contract/Gate or production acceptance is implied by repository review.
 
 ## Validation
@@ -23,10 +36,11 @@ No Contract/Gate or production acceptance is implied by repository review.
   wheel RECORD member hash/size passed before loading. Installer all-member validation
   and installed path containment passed. Python 3.13.16 and exactly eight package
   versions matched; no pip/setuptools or undeclared dependency entered the venv.
-- Both current and no-Git runs passed **78 fixture cases and 25 unit tests**. Tests
+- Both current and no-Git runs passed **78 fixture cases and 32 unit tests**. Tests
   include known CBOR/JCS bytes, native-call guard tripwires, strict JSON precision,
   typed exact resolver/non-reuse semantics, network tripwires, hostile tar paths/links
-  and corrupted wheel RECORD. No network occurs in candidate validation.
+  corrupted wheel RECORD, cwd shadow, child-env injection, interrupted cleanup and
+  exact Digest/exponent regressions. No network occurs in candidate validation.
 - Source/archive tests use only synthetic fixtures, including in the no-Git export.
   The export consumes the separately admitted interpreter; it requires no Git/history
   or downloaded binary copied into source. Owned temporary children were cleaned.
@@ -47,4 +61,4 @@ cbor2's recursion advisory has no confirmed fixed version here; only guarded fla
 identity inputs are admitted. Publisher-provided binary provenance is not independent
 attestation. Tests establish this bounded candidate only; production registries,
 currentness, atomic claims, all remaining F00/F01-F11 obligations, full Contract
-conformance/Gate and Application remain unimplemented. Independent B/C review pending.
+conformance/Gate and Application remain unimplemented. Independent B/C correction review pending.

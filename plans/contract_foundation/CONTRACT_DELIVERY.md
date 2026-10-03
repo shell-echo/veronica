@@ -4,7 +4,7 @@
 
 `in_progress / phase-C-independent-review`. This is the concrete first implementation slice,
 indexed from [plans/README.md](../README.md). CT00 is accepted after both independent
-reviews reached `0 blocker / 0 major / 0 minor`; phase A is now executing under owner authorization.
+reviews reached `0 blocker / 0 major / 0 minor`. CT01 execution is owner-authorized.
 Phase A is accepted with independent 0/0/0 review of its exact dependency closure;
 phase B implementation and initial checks are complete; phase C independent review is pending. This is a phase boundary inside this plan, not permission to invent more
 architecture, skip dependency admission or call a partially specified build ready.
@@ -230,10 +230,12 @@ admitted packages, no pip/setuptools; runtime notices retained. OpenSSL 3.5.9,
 SQLite 3.53.1, Expat 2.8.5 and Unicode data 15.1.0 were observed.
 
 Phase B produced the 3 schemas, 3 fixture files, strict adapters and setup/tests/docs.
-Current and relocated no-Git runs pass all 78 declared cases and 25 unit tests;
+Current and relocated no-Git runs pass all 78 declared cases and 32 unit tests;
 strict accepted r26 consumption also passes in both. No accepted upstream bytes or
 unrelated user work changed. Current document/path/lock checks pass. Phase C exact
-candidate independent reviews remain pending in [CT01 review](CT01_REVIEW.md).
+candidate initial reviews found five distinct local implementation/document issues;
+all are corrected and re-reviewed candidate checks pass, with independent correction
+reviews still pending in [CT01 review](CT01_REVIEW.md).
 
 ## Deviation
 

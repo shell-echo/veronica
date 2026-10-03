@@ -24,7 +24,7 @@ with independent RFC vectors, never by trusting self-generated expected bytes.
 
 Use PyPA installer 1.0.1 for wheel-only offline installation, not an online dependency
 resolver. It declares no runtime dependencies and its source tree has no vendored
-package directory. A hash-verified wheel can bootstrap its CLI through PYTHONPATH;
+package directory. An isolated runpy bootstrap inserts only the hash-verified wheel into sys.path;
 create the venv with --without-pip. No build hooks, sdists, pip, setuptools, extras,
 Rust compiler or system/global installation are authorized. Whole wheels, including
 native code, are the admitted unit; this does not claim a reproducible source build.
@@ -365,7 +365,9 @@ is imported until its whole-file hash and archive-member integrity checks pass.
   extra byte to detect overflow). Check final byte count and SHA-256 before atomic
   rename from an exclusively created .part file. Reject conflicting existing files;
   reuse only an exact verified artifact. Remove only this attempt's partial file on
-  failure; no unbounded retries or alternate mirrors/artifacts.
+  failure, KeyboardInterrupt and handled SIGTERM; restore signal handlers afterward.
+  SIGKILL/power-loss partials require manual inspection and fail closed on the next
+  invocation. No unbounded retries or alternate mirrors/artifacts.
 - Inspect the entire tar before extracting: at most 10,000 members, at most 256 MiB
   regular-file expansion, at most 64 MiB per member. Only directories, regular files
   and relative in-root symlinks are allowed; reject hardlinks, devices, FIFOs, sparse
@@ -398,7 +400,8 @@ is imported until its whole-file hash and archive-member integrity checks pass.
 After independent acceptance, acquire only this table into tools/contract/artifacts/,
 extract the runtime there and create tools/contract/.venv/ with --without-pip. Inspect
 wheel METADATA, RECORD and licenses before installing with the verified installer
-wheel. Installation is offline, no compile/build scripts. Verify exact installed
+wheel. Installation uses isolated Python and a minimal explicit child environment, offline,
+without compile/build scripts or cwd module precedence. Verify exact installed
 versions and absence of undeclared dependencies before candidate tests. Tests and
 validation perform no network I/O. Keep the environment private to this repository.
 
@@ -416,5 +419,5 @@ Using an offline wheel installer avoids an online resolver and its larger vendor
 closure. Restricting CBOR ahead of the mature library addresses the concrete native
 recursion risk without implementing another generic serializer. Local artifact
 validation does not establish runtime trust, production safety, cross-language
-compatibility, full Contract completion or platform Gate passage. Artifact notices, setup, 78 fixtures and 25 guard/semantic/setup tests passed;
+compatibility, full Contract completion or platform Gate passage. Artifact notices, setup, 78 fixtures and 32 guard/semantic/setup tests passed;
 independent candidate review remains pending.

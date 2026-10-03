@@ -17,6 +17,7 @@ import stat
 import subprocess
 import sys
 import tarfile
+import tempfile
 import urllib.parse
 import urllib.request
 import zipfile
@@ -61,6 +62,21 @@ def expired(signum, frame):
     raise TimeoutError('artifact wall timeout')
 
 
+def terminated(signum, frame):
+    raise KeyboardInterrupt('setup terminated')
+
+
+def child_environment(temp):
+    # Do not copy loader, launcher, Python, proxy or credential variables.
+    return {'PATH': '/usr/bin:/bin', 'LC_ALL': 'C', 'LANG': 'C', 'TMPDIR': str(temp)}
+
+
+def installer_command(python, installer, wheels):
+    bootstrap = "import sys,runpy;sys.path.insert(0,sys.argv.pop(1));runpy.run_module('installer',run_name='__main__')"
+    return [str(python), '-I', '-B', '-c', bootstrap, str(installer),
+            '--validate-record', 'all', '--no-compile-bytecode', *map(str, wheels)]
+
+
 def acquire(item):
     path = ARTIFACTS / item['filename']
     require(path.parent == ARTIFACTS and not path.is_symlink(), 'unsafe artifact filename')
@@ -78,8 +94,12 @@ def acquire(item):
     require(not part.exists() and not part.is_symlink(), 'partial path already exists')
     for attempt in range(2):
         owned = False
+        previous_alarm = signal.getsignal(signal.SIGALRM)
+        previous_term = signal.getsignal(signal.SIGTERM)
+        previous_timer = signal.getitimer(signal.ITIMER_REAL)
         try:
             signal.signal(signal.SIGALRM, expired)
+            signal.signal(signal.SIGTERM, terminated)
             signal.setitimer(signal.ITIMER_REAL, 180)
             opener = urllib.request.build_opener(urllib.request.ProxyHandler(proxy), Redirects())
             size, digest = 0, hashlib.sha256()
@@ -99,13 +119,16 @@ def acquire(item):
             part.rename(path)
             print('verified', item['filename'], flush=True)
             return path
-        except Exception:
+        except BaseException as error:
             if owned:
                 part.unlink(missing_ok=True)
-            if attempt == 1:
+            if not isinstance(error, Exception) or attempt == 1:
                 raise
         finally:
             signal.setitimer(signal.ITIMER_REAL, 0)
+            signal.signal(signal.SIGALRM, previous_alarm)
+            signal.signal(signal.SIGTERM, previous_term)
+            signal.setitimer(signal.ITIMER_REAL, *previous_timer)
 
 
 def inspect_runtime(path):
@@ -212,17 +235,14 @@ def main():
     runtime = acquire(data['runtime'])
     wheels = [inspect_wheel(acquire(w), w) for w in data['wheels']]
     interpreter = inspect_runtime(runtime)
-    env = {k: v for k, v in os.environ.items() if k not in ('PYTHONPATH', 'PYTHONHOME') and 'proxy' not in k.lower()}
-    env['PYTHONNOUSERSITE'] = '1'
-    env['PYTHONDONTWRITEBYTECODE'] = '1'
-    subprocess.run([str(interpreter), '-I', '-B', '-m', 'venv', '--without-pip', str(VENV)], check=True, env=env)
-    python = VENV / 'bin/python'
-    installer = next(p for p in wheels if p.name.startswith('installer-'))
-    env['PYTHONPATH'] = str(installer)
-    subprocess.run([str(python), '-B', '-m', 'installer', '--validate-record', 'all', '--no-compile-bytecode', *map(str, wheels)], check=True, env=env)
-    env.pop('PYTHONPATH')
-    code = "import importlib.metadata as m,json,sys,ssl,sqlite3,pyexpat;print(json.dumps({'python':sys.version.split()[0],'packages':{d.metadata['Name']:d.version for d in m.distributions()},'openssl':ssl.OPENSSL_VERSION,'sqlite':sqlite3.sqlite_version,'expat':pyexpat.EXPAT_VERSION}))"
-    result = subprocess.run([str(python), '-I', '-B', '-c', code], check=True, capture_output=True, text=True, env=env)
+    with tempfile.TemporaryDirectory(prefix='setup-', dir=ARTIFACTS) as temp:
+        env = child_environment(temp)
+        subprocess.run([str(interpreter), '-I', '-B', '-m', 'venv', '--without-pip', str(VENV)], check=True, env=env)
+        python = VENV / 'bin/python'
+        installer = next(p for p in wheels if p.name.startswith('installer-'))
+        subprocess.run(installer_command(python, installer, wheels), check=True, env=env)
+        code = "import importlib.metadata as m,json,sys,ssl,sqlite3,pyexpat;print(json.dumps({'python':sys.version.split()[0],'packages':{d.metadata['Name']:d.version for d in m.distributions()},'openssl':ssl.OPENSSL_VERSION,'sqlite':sqlite3.sqlite_version,'expat':pyexpat.EXPAT_VERSION}))"
+        result = subprocess.run([str(python), '-I', '-B', '-c', code], check=True, capture_output=True, text=True, env=env)
     observed = json.loads(result.stdout)
     require(observed['python'] == data['runtime']['version'], 'runtime version drift')
     require({normal(k): v for k, v in observed['packages'].items()} == {normal(w['name']): w['version'] for w in data['wheels']}, 'installed closure drift')

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Unissued CT01 candidate. Pure fixture validation, never platform admission."""
 import argparse
-from decimal import Decimal
+from decimal import Decimal, DecimalException
 import hashlib
 import json
 import math
@@ -125,8 +125,11 @@ def parse_json(raw):
         return value
 
     def decimal(token):
-        exact = Decimal(token)
-        value = float(exact)
+        try:
+            exact = Decimal(token)
+            value = float(exact)
+        except (DecimalException, OverflowError, ValueError):
+            reject('parse', 'number-domain')
         if not math.isfinite(value):
             reject('parse', 'number-domain')
         # Reject decimal precision loss, even where generic JCS permits rounding.
@@ -350,7 +353,9 @@ def evaluate(case, context, schemas):
     if check == 'identity.encode':
         return encode_identity(value).hex()
     if check == 'identity.decode':
-        if type(value) is not str or len(value) > LIMIT * 2:
+        if type(value) is not str:
+            reject('parse', 'input-type')
+        if len(value) > LIMIT * 2:
             reject('resource', 'size')
         try:
             raw = bytes.fromhex(value)

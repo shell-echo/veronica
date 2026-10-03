@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-`in_progress / evidence-and-implementation`. The owner requested autonomous completion of the
+`in_progress / final-reconciliation-review`. The owner requested autonomous completion of the
 remaining project work. This successor has four work items: T5 provider replacement, T6 sandbox
 lifecycle, T7 observability, and BP05 eligibility reconciliation. Review/fix cycles stay inside
 these items; they are not new user-visible stages. An unknown is not completion of its hypothesis.
@@ -41,6 +41,11 @@ Application, modules, host configuration or global package changes in this initi
 A positive BP05 eligibility assessment would require an indexed exact canonical-writer scope before
 Blueprint edits; a negative/unknown assessment must preserve explicit blockers and recovery conditions.
 Local commits remain owner-authorized. No push, remote publication or deployment is authorized here.
+For final reconciliation this ownership also includes only current feasibility/status, source links,
+next-action and historical/current distinction in plans/BP05_KERNEL_WITNESS_EVALUATION_AND_FREEZE.md.
+Its prospective architecture semantics and all canonical paths remain read-only. This narrow reader
+update prevents the next reader from consuming the retired five-unknown vector as current.
+
 
 ## Work items and method
 
@@ -498,3 +503,17 @@ resource/scratch cleanup. Shared inputs and foreign state are unchanged. Thirty 
 re-reduction passed. t6_ps_observer/REPORT.md and immutable raw await independent result review.
 The first t6 unknown and owned-residue reconciliation were independently accepted as honest unknown.
 No further invocation is authorized by either consumed technical package.
+
+## Final reconciliation candidate
+
+T5, T6 and T7 are now independently accepted standalone pass (each result review 0/0/0), and all
+owned resources have been cleaned. T6 initial unknown remains separate. Every technical/acquisition
+invocation is consumed. The combined REPORT selects ten report/result hashes and one current report
+per hypothesis: T1-T7 are pass within their declared scopes. BP05 eligibility is proposed as eligible
+to plan an exact canonical candidate; architecture completeness, target applicability, Witness,
+freeze-input and Evaluation design remain future BP05 obligations. Contract/Application are unstarted.
+
+The fourth fixed item is final reconciliation review/closeout; no further experiment is planned.
+Current BP05 plan reader synchronization only replaces stale input/status text and preserves all
+prospective semantic requirements. Review fixes are internal to this same item. Local commits are
+authorized; no push, remote publication, canonical writer or production operation follows automatically.

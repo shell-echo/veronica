@@ -1,6 +1,7 @@
 # Initial T6 bounded invocation
 
-Status: received result and cleanup reconciliation review pending. T6 remains unknown.
+Status: independently accepted as a received unknown with owned-residue reconciliation.
+This initial invocation remains unknown; the distinct successor result is reported separately.
 The reviewed technical candidate had no blocker/major and one stale test-count documentation Minor;
 the latter is corrected in the current indexed plan without altering the consumed candidate snapshot.
 The invocation is consumed and must never execute again.

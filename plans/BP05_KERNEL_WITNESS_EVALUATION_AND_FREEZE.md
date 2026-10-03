@@ -3,16 +3,17 @@
 ## 状态
 
 `planned`。BP01-BP04 已依次 `accepted`；current selected accepted Blueprint input 为 r24。
-已审查 TF00 v2 report 以 T1/T4=`pass`、T2/T3/T5/T6/T7=`unknown`、`blocked-terminal`
-收口，`bp05_authorized=false`。依 accepted `ADR-BP00-005-R2`，缺失、过期、范围不符或不确定的
-可行性输入阻塞对应 BP05 结论；五项 `unknown` 的 Witness/freeze 结论尚不能关闭，BP05 不能
-`accepted`，CT00 不能规划。后继可另行索引 ProjectControl 切片，准备与这些结论无关的
-Witness 结构、TF00 consumption matrix 和 runtime composition classification；当前仍没有 BP05
-canonical Blueprint writer 授权。
-该结论无关准备已由独立的 [BP05 readiness 切片](BP05_CONCLUSION_INDEPENDENT_READINESS.md)
-具体化并通过独立审查；其表格不解除任何 blocked 结论。
-本计划的 TF00 受影响结论修正已通过独立 `0 blocker / 0 major / 0 minor` 审查；
-BP05 本身仍为 `planned`。
+当前可行性来源按 [剩余可行性与 BP05 汇总](../feasibility/tf00/remaining_v1/REPORT.md) 逐项选择，
+不再将旧 TF00 v2 的 `2 pass / 5 unknown` 当作当前总状态。旧报告及失败记录保持不变。
+T1-T7 的独立正向支持均已接受；最终资格汇总正在独立审查。每项 pass 只在其有界范围成立。
+每项当前结果及其精确来源以该汇总为入口，报告仍是 non-authoritative feasibility support。
+
+BP05 尚未接受，架构设计尚未完成。可行性正向支持只解除对应的可行性输入缺口，不能代替
+分层 Witness、exact target applicability、freeze-input matrix、post-freeze Evaluation 消费点
+及独立架构完整性验收。下一步先完成当前汇总的独立审查，再索引精确 BP05 canonical candidate
+写入范围；当前不自动派发 canonical writer，CT00/Contract 与 Application 仍未开始。
+既有 [结论无关 readiness](BP05_CONCLUSION_INDEPENDENT_READINESS.md) 的结构性准备可以复用；
+其中旧 unknown 表属于当时输入快照，当前可行性向量由上述汇总替代。
 
 ## 目标
 
@@ -22,10 +23,10 @@ BP05 本身仍为 `planned`。
 
 - 根 `AGENTS.md`、`STATUS.md`、[计划索引](README.md) 与本计划。
 - accepted BP00-BP04 累计 BlueprintRevision及适用 ADR；每项共享事实只消费其唯一上游 owner，不在本切片重新定义。
-- 当前已审查 TF00 v2 report 及任何未来另行授权的 successor report，只作为 BP04 T1-T7 的
-  non-authoritative feasibility input，不是平台 Evidence；身份、完整性、输入绑定和失败项必须
-  自包含验证，不能用 Git provenance 代替内容身份。当前结果为 T1/T4=`pass`、
-  T2/T3/T5/T6/T7=`unknown`，不形成技术选型或 BP05 writer 授权。
+- [当前可行性汇总](../feasibility/tf00/remaining_v1/REPORT.md) 逐项选择已审查的 TF00 v2、
+  T2/T3 bounded runtime 和 remaining_v1 T5/T6/T7 报告；身份、完整性、输入绑定和失败项
+  自包含验证，不能用 Git provenance 代替内容身份。报告不是平台 Evidence，不形成
+  技术选型、具体 target qualification 或 BP05 writer 授权；待审结果不能提前接受。
 - [受影响结论评估](BP05_AFFECTED_CONCLUSION_SUCCESSOR_ASSESSMENT.md) 是已审查的
   ProjectControl 范围输入；具体语义 owner 和 applicability 仍以 accepted r24 为权威。
 
@@ -33,26 +34,25 @@ BP05 本身仍为 `planned`。
 
 ### 当前可规划范围与受影响结论
 
-下表只解释当前 TF00 v2 report 对本计划的影响，不定义新的 Blueprint/Contract enum 或事实 owner。
+下表按当前汇总解释可行性输入对本计划的影响，不定义新的 Blueprint/Contract enum 或事实 owner。
 每项适用 T1-T7 都绑定唯一当前 report。`pass` 是非权威支持，`unknown` 不是失败、通过或豁免。
 
 | 假设 | 当前结果 | 受影响的 BP05 结论与 accepted owner 边界 |
 |---|---|---|
 | T1 | `pass` | source fact 的实际 owner 写权威 successor；BP04 写 publication/inbox 可靠性事实。durable publication 与 receipt Witness 可消费非权威支持。 |
-| T2 | `unknown` | BP01 recovery/checkpoint 与 BP04 lifecycle/fencing/migration 结论分别阻塞。 |
-| T3 | `unknown` | BP01 client-visible state/outcome/snapshot/event 关系、BP03R1 late usage/settlement、BP04 delivery/gap/cursor/disconnect/reconnect convergence 三类结论分别阻塞。 |
+| T2 | `pass` | BP01 recovery/checkpoint 与 BP04 lifecycle/fencing/migration 分别获得有界非权威支持；正式 Witness 待设计。 |
+| T3 | `pass` | BP01 client-visible state/outcome/snapshot/event、BP03R1 late usage/settlement、BP04 delivery/gap/cursor/reconnect 分别获得有界支持；不合并 owner。 |
 | T4 | `pass` | BP04 dispatch uncertainty、no-blind-retry 与 reconciliation Witness 可消费非权威支持。 |
-| T5 | `unknown` | Kernel portability/structural independence 结论阻塞，不受 target set 是否为空影响；每个精确 accepted target PublicExtensionPort Profile 的 Extension replacement/qualification 另行阻塞。 |
-| T6 | `unknown` | BP01 Workspace、BP03 Credential/isolation、BP04 Resource Lifecycle Authority 对 Sandbox Lease、activation、cleanup、destroy、recovery 的结论分别阻塞。 |
-| T7 | `unknown` | BP04 Observability Policy 与 BP03 data-governance/accounting 边界下的 vendor-neutral observability 结论阻塞；target set 为空时仍相关。 |
+| T5 | `pass` | 支持 Kernel portability/structural independence 的见证设计；不等于任何精确 target Profile 已完成双真实实现资格。两类义务仍分开。 |
+| T6 | `pass` | BP01 Workspace、BP03 Credential/isolation、BP04 Resource Lifecycle Authority 分别获得有界支持；正式隔离/Lease/cleanup Witness 仍待设计。 |
+| T7 | `pass` | 支持 BP04 Observability Policy、BP03R2 data governance 与 BP03R1 accounting 边界下的见证设计；target set 为空时仍相关。 |
 
-后继 ProjectControl 可另行规划分层 Witness 结构、保留上述阻塞单元的 consumption matrix，以及
-仅从 accepted BP00-BP04 obligations 推导的 runtime composition classification。这些准备工作
-不关闭 T2/T3/T5/T6/T7，不接受 BP05，不规划 CT00，也不自动派发本计划列出的 prospective
-Blueprint 路径。只有当前 report 对精确适用假设提供正向支持时，才能考虑解除对应结论阻塞；
-不确定输入继续阻塞。失败/否决不能由另一份正向报告覆盖，须交由精确上游 owner 形成 accepted
-Blueprint/ADR revision 或经授权明确移除假设。缺失的 applicability mapping 不能推断
-`not_applicable`。
+后继 BP05 candidate 应复用已审查的分层 Witness 结构、更新当前 consumption matrix，并只从
+accepted BP00-BP04 obligations 推导 runtime composition classification。可行性输入的 pass
+不接受 Witness/BP05，不规划 CT00，也不自动派发本计划列出的 prospective Blueprint 路径。
+新候选写入前必须独立索引精确 ownership、输入和验收。失败/否决不能由另一份正向报告覆盖，
+须交由精确上游 owner 形成 accepted Blueprint/ADR revision 或经授权明确移除假设。
+缺失的 applicability mapping 不能推断 `not_applicable`。
 
 ### 分层 Witness
 
@@ -133,8 +133,8 @@ Blueprint/ADR revision 或经授权明确移除假设。缺失的 applicability 
 - Isolation 层覆盖跨 BusinessApplication/ClientApplication/Tenant/Principal、四种 MCP/Skill、Credential 与资源/数据路径；Core/Multi-agent 只覆盖各自最小义务。
 - Evaluation evidence 为每个结论记录 owner、Profile、环境、阈值冻结时点、重复/方差、漂移、时延归因和禁止替代；ADR 给出唯一 Freeze 后消费点。
 - TF00 consumption matrix 将每项适用 T1-T7 假设追溯到唯一当前报告、BP04 输入、
-  报告观测、比较标准和 pass/fail/unknown 结论；T1/T4 只提供非权威支持，
-  T2/T3/T5/T6/T7 的受影响单元保持 blocked。T3 和 T6 的各 owner 边界分开记录，
+  报告观测、比较标准和 pass/fail/unknown 结论；所有正向结果只提供非权威支持，
+  待审或 unknown 单元保持 blocked。T3 和 T6 的各 owner 边界分开记录，
   T5 Kernel 与 exact-target Extension 分开，T7 在空 target set 下仍相关。报告不是
   平台 Evidence；缺失、unknown、输入漂移或未修订否决项不得以 `not_applicable` 掩盖。
 - Runtime composition completeness disposition 对每项关注给出唯一分类、accepted owner 与 Contract/Application 边界；正负检查证明实现私有 service key、ScopeKey、plugin row、event listener、session log、configuration patch 或 execution-world object 不会成为 identity、authority、authorization、current state、Lease/fencing、compatibility 或 maturity shortcut。
@@ -165,19 +165,16 @@ Blueprint/ADR revision 或经授权明确移除假设。缺失的 applicability 
 
 ## 偏差
 
-原计划把任何 TF00 `fail/unknown` 写成全部 BP05 工作的开工禁令，且停留在 F3B1/F3B2
-前的旧进度。当前 accepted r24 只让缺失或不确定输入阻塞受影响结论，TF00 v2 已以
-`2 pass / 5 unknown` 收口。本修正允许另行授权的结论无关 ProjectControl 准备，
-同时保持五项结论、BP05 最终接受、CT00 和 canonical writer 的阻塞。
+旧 TF00 v2 的 `2 pass / 5 unknown` 和结论无关 readiness 仍是保留的历史输入快照。
+本次只同步后继可行性报告的当前选择、受影响单元与下一步；不改变 r24 意义、比较/否决标准、
+本计划的 prospective Witness/freeze/Evaluation 设计或 canonical writer 边界。
 
 ## 剩余风险
 
 - Blueprint 一致不等于 Contract 可执行；后继 Contract 可能暴露 Schema/状态机表达缺口。
 - 双真实实现需要凭据、配额与环境成本；minimum test admission 不证明正式兼容、运维或生产成熟度。
-- TF00 已以 `blocked-terminal` 收口；T2/T3/T5/T6/T7 仍为 `unknown`。要解除对应
-  结论，未来须有当前且精确的正向支持，可能涉及新的 ProjectControl、环境、凭据、
-  依赖和清理成本；失败/否决可能要求精确 BP00-BP04 owner 修订，正向结果也只降低
-  已列明的可行性不确定性。
+- 当前可行性仅在锁定环境、候选、合成数据与有界操作中成立，不等于真实 target qualification、
+  正式可靠性/安全/兼容证据或生产成熟度。输入漂移、待审结果或架构否决仍停止受影响结论。
 - Evaluation 只覆盖锁定数据集/Profile，不能外推全部业务；解释性覆盖视角的组合、运行次数和共享 Fixture 仍待 accepted Blueprint 决定。
 - BP02 target PublicExtensionPort Profiles 仍未决定；因此具体多模态与 async Witness 范围、telemetry 关联深度和 post-freeze 验收成本都不能提前视为 Kernel v1 承诺。
 - 除 target PublicExtensionPort 固有的 mandatory replacement/qualification 外，其他 Profile-specific applicability semantics 仍待 accepted Blueprint 授权和 Contract 编码；未知/缺失映射将 fail closed，可能增加 Witness 拆分、Fixture 与审查成本。

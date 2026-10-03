@@ -1,6 +1,6 @@
 # Standalone T6 sandbox lifecycle result
 
-Status: received result awaiting independent acceptance. Proposed standalone T6=pass; this is
+Status: independently accepted, 0 blocker / 0 major / 0 minor. Standalone T6=pass; this is
 non-authoritative feasibility support for accepted r24, not a platform Gate, production isolation,
 formal technology selection, BP05 acceptance or Blueprint completion. The one bounded invocation
 is consumed. Never execute it again or modify its technical/raw inputs.
@@ -73,4 +73,5 @@ persist process tables. There is no whole-host atomic snapshot or secrecy guaran
 host/Python trust, publisher HTTPS provenance, non-reproducible native/cache admission, bounded
 synthetic coverage and manual recovery after host death/storage failure remain explicit limits.
 No real credential or business data was used. No architecture veto is established or overridden.
-Independent result review is required before downstream reconciliation selects this report.
+Independent received-result review passed at 0/0/0; downstream reconciliation may select this
+report for bounded T6 support. Both T6 invocations remain consumed.

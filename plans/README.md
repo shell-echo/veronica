@@ -1,7 +1,10 @@
 # 实施切片计划索引
 
-Current remaining-feasibility update: standalone T5 and T7 pass each have independently reviewed
-six-run evidence and completed cleanup; their invocations are consumed. T6 and BP05 eligibility remain.
+Current remaining-feasibility update: selected **T1-T7=pass**. T5/T6/T7 received-result reviews
+are each 0/0/0 and cleanup is complete; every invocation is consumed. The four-item slice is at
+final BP05 eligibility reconciliation review. Next: an indexed exact BP05 canonical-candidate
+slice after closeout; architecture completeness, Contract and Application are not complete.
+See the [current reconciliation](../feasibility/tf00/remaining_v1/REPORT.md).
 
 只有本索引中的切片可以修改 Blueprint、Contract、Application 或 `modules/`。同一
 ownership boundary 同时只允许一个 writer；read-only research 可以并行，但不得修改
@@ -11,7 +14,7 @@ BP00、BP00R1、BP00R2、BP00R3、BP00R4、BP01、BP02、BP02R1、BP02R2、BP03�
 `accepted`；TF00 v2 已以 T1/T4=`pass`、T2/T3/T5/T6/T7=`unknown` 完成 reviewed `blocked-terminal` 收口。
 后续 bounded-runtime 切片已完成并接受 standalone T2/T3=`pass/pass` 与有界执行资格，独立审查 `0/0/0`。
 当前执行 [剩余可行性与 BP05 评估](TF00_REMAINING_FEASIBILITY_AND_BP05.md)：T5、T6、T7 和 BP05 reconciliation
-四项固定工作。旧 TF00 v2 不改写；BP05 仍 blocked，Blueprint、Contract、Application 尚未完成。
+四项固定工作；前三项完成，最终资格汇总待审。旧 TF00 v2 不改写；BP05 仍 planned，Blueprint、Contract、Application 尚未完成。
 r24 B1、corrected D0 与 D3 exact candidates 均通过 independent `0/0/0`；
 D1 trusted tuple、D2 record、current/no-Git strict accepted-consumption、完整负向矩阵与 D4 closeout 已闭合，
 r24 为 current selected accepted input。r5、r6、r8、r9、r10、r13、r17、r20 与 r23
@@ -191,8 +194,8 @@ authority 或长期 ProjectControl fact。
 | TF00-T2-T3-PAX-PARSER-CORRECTION | `accepted` | 第1关口内PAX语义修复与静态补证 | [T2/T3 PAX parser correction](TF00_T2_T3_PAX_PARSER_CORRECTION.md) | v9 actual PAX/projection/native inspection passed; raw result reviewed 0/0/0; license/component/advisory assessment remains open. |
 | TF00-T2-T3-COMPONENT-LICENSE-ASSESSMENT | `accepted` | Static toolchain qualification assessment | [T2/T3 component and license assessment](TF00_T2_T3_COMPONENT_LICENSE_ASSESSMENT.md) | 647 records reviewed; all 17 advisory details fetched (10 alias groups). All 604 license responses received in the reviewed six-page invocation; five scanner issues resolved by source evidence; corrected final independent review 0/0/0. Accepted for bounded-runtime planning only; execution qualification and T2/T3 results remain incomplete. |
 | TF00-T2-T3-BOUNDED-RUNTIME-IMPLEMENTATION | `accepted` | Execution qualification and actual T2/T3 experiments | [Bounded runtime implementation](TF00_T2_T3_BOUNDED_RUNTIME_IMPLEMENTATION.md) | Final independent review 0/0/0; bounded execution qualification accepted and standalone T2/T3 pass/pass. Complete 12-run /174-pass matrix, cleanup passed. Both delivery gates complete; zero remaining slice actions, no further invocation. T5/T6/T7 and BP05 remain unresolved. |
-| TF00-REMAINING-FEASIBILITY-BP05 | `in_progress` | T5/T6/T7 and BP05 reconciliation | [Remaining feasibility and BP05](TF00_REMAINING_FEASIBILITY_AND_BP05.md) | Four work items; safe research and implementation underway, each target dispatch/result requires exact review. |
-| BP05 | `planned` | Witness、freeze input 与 later evaluation | [Witness and freeze acceptance](BP05_KERNEL_WITNESS_EVALUATION_AND_FREEZE.md) | TF00 v2=`2 pass / 5 unknown / blocked-terminal`；受影响结论规则的计划修正已审查通过。五项结论、BP05 最终接受、CT00 与 canonical writer 仍阻塞。 |
+| TF00-REMAINING-FEASIBILITY-BP05 | `in_progress` | T5/T6/T7 and BP05 reconciliation | [Remaining feasibility and BP05](TF00_REMAINING_FEASIBILITY_AND_BP05.md) | T5/T6/T7 accepted pass with complete cleanup; final reconciliation review pending. Proposed eligibility: plan exact BP05 canonical candidate; no automatic runtime/canonical dispatch. |
+| BP05 | `planned` | Witness、freeze input 与 later evaluation | [Witness and freeze acceptance](BP05_KERNEL_WITNESS_EVALUATION_AND_FREEZE.md) | 当前选择 T1-T7=`pass`；资格汇总待最终审查。下一步索引精确 canonical candidate 范围；BP05 架构/Witness/target applicability/验收未完成，CT00 未开始。旧 TF00 v2 不改写。 |
 
 RC00 R0 的 2026-08-26 readiness record 已确认：r24 package 与 TF00 F1-F3B1 不读取历史 revision；完整 236-file
 no-Git export 的 r24 accepted-consumption、F1、F2A-F2B3 与 F3B1 runtime verifier 均通过。F3A verifier 直接对含

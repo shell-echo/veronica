@@ -14,13 +14,22 @@ bounded execution qualification and standalone **T2=pass / T3=pass**, final inde
 Twelve runs and 174/174 checks completed, including 24 actual worker kills and three successful
 v2 migrations; resource/listener checks and cleanup passed. See the [accepted report](feasibility/tf00/t2_t3_bounded_runtime/REPORT.md).
 Both delivery gates are complete; this slice has zero remaining actions and no further invocation.
-The older TF00 v2 remains immutable. Current work is the indexed
-[remaining feasibility and BP05 slice](plans/TF00_REMAINING_FEASIBILITY_AND_BP05.md): T5/T6/T7 followed by
-BP05 eligibility reconciliation, with independent actions continuing when another is blocked.
-Standalone **T5=pass** now has independently reviewed six-run provider-replacement evidence
-([report](feasibility/tf00/remaining_v1/t5/REPORT.md)); T5 invocations are consumed and cleanup closed.
-Standalone **T7=pass** is now independently accepted (six runs, 72 fixture groups, three real Collector kills, complete cleanup; [report](feasibility/tf00/remaining_v1/t7/REPORT.md)). T6 remains unknown. BP05 remains planned/blocked;
-architecture, Contract and Application are not complete.
+The older TF00 v2 remains immutable. Current [feasibility reconciliation](feasibility/tf00/remaining_v1/REPORT.md)
+selects one independently accepted report per hypothesis: **T1-T7=pass**, each within its bounded scope.
+Standalone T5, T6 and T7 result reviews are each **0/0/0**; all experiment invocations are consumed,
+cleanup is closed, and historical failed/unknown attempts remain preserved.
+The [four-item remaining slice](plans/TF00_REMAINING_FEASIBILITY_AND_BP05.md) is at final reconciliation
+review: three experiment items complete, one closeout item remaining. Proposed BP05 eligibility is
+**eligible to plan an exact canonical candidate**, not BP05 acceptance or a canonical writer dispatch.
+
+**Next action after closeout:** index an exact BP05 canonical-candidate slice using r24 and the selected
+reports, then complete layered Witness, exact target applicability, freeze-input/Evaluation design
+and independent architecture completeness review. See the [current BP05 plan](plans/BP05_KERNEL_WITNESS_EVALUATION_AND_FREEZE.md).
+Blueprint architecture design remains incomplete; Contract/Application remain unstarted. No more
+T5/T6/T7 runtime invocation is needed or authorized by the consumed packages. Local work is committed
+for review; this slice does not authorize push. Current progress above supersedes stale status wording
+in the retained earlier route records below.
+
 BP04 r24 已完成 B1、corrected D0 与 D3 independent `0/0/0` reviews、D1 package-external trusted tuple、D2
 revision-scoped AcceptanceRecord、current/no-Git strict accepted-consumption、完整负向矩阵与 D4 Repository
 closeout，是 current selected accepted Blueprint input。BP03R3 r22、BP03R2 r21、BP03R1 r19 与 BP03 r18

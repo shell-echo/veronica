@@ -11,7 +11,8 @@ r24 explicitly defers Provider instances, Module and Skill activation, offering/
 operation completion, minimum test admission, qualification and formal governance in member 03.
 BP05 cannot fill those BP02 meanings or infer an empty target set from their absence. The separate
 indexed BP02 owner slice below addresses the minimum architecture needed by BP05, then BP05 supplies
-Witness/applicability, Gate/Evidence subject boundaries, freeze and post-freeze Evaluation design.
+Witness/applicability, Gate/Evidence subject and assessment-environment ownership boundaries,
+freeze and post-freeze Evaluation design.
 No unqualified capability is made public and no runtime is rerun.
 
 ## Applicable authority inputs

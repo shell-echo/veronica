@@ -47,9 +47,9 @@
 | `ADR-BP04-007-R1` | `veronica-adr-c14n-v2` | `sha256:84cf1fbc14bcaafb36375f7a89e86b26e88af98d42756751ac30466d1434f8d4` |
 | `ADR-BP04-008-R1` | `veronica-adr-c14n-v2` | `sha256:0836367c07e4010dc31f169f6344db9cd23c657aadf80967607e84c693465994` |
 | `ADR-BP04-009-R1` | `veronica-adr-c14n-v2` | `sha256:4af4ed49161c0e57919ff078abed437ec73ef979f84c1de8c54c84554bf31540` |
-| `ADR-BP02R3-001-R1` | `veronica-adr-c14n-v2` | `sha256:81571d0f10abb0b1e0db954a0ac4debeb604b343e5019066a78827de797381fe` |
+| `ADR-BP02R3-001-R1` | `veronica-adr-c14n-v2` | `sha256:46f591a21c214e19ac5521dd41b221b26442f866620e3a844199dc28b19e0907` |
 | `ADR-BP02R3-002-R1` | `veronica-adr-c14n-v2` | `sha256:b5cafe6ecb0a875727b1ae99f20d69a690940d374c113994d4f0d3f4c6fbc2c3` |
-| `ADR-BP02R3-003-R1` | `veronica-adr-c14n-v2` | `sha256:1e0e9610c3db39b11d0b5d59c4aaae8647961be608a0065cc60b2007278e3582` |
+| `ADR-BP02R3-003-R1` | `veronica-adr-c14n-v2` | `sha256:e95d581ccd5262364eb1aea1bafdca04b360f26b2c647fb94570d277550e2658` |
 | `ADR-BP02R3-004-R1` | `veronica-adr-c14n-v2` | `sha256:9a4730c671c04910387b7b801d49c88f532f2c1aa5b816d6b4570ebdf9beb01d` |
 <!-- ADR-INHERITED-EFFECTIVE-END -->
 <!-- ADR-EFFECTIVE-START -->
@@ -101,12 +101,12 @@
 | `ADR-BP04-007-R1` | `veronica-adr-c14n-v2` | `sha256:84cf1fbc14bcaafb36375f7a89e86b26e88af98d42756751ac30466d1434f8d4` |
 | `ADR-BP04-008-R1` | `veronica-adr-c14n-v2` | `sha256:0836367c07e4010dc31f169f6344db9cd23c657aadf80967607e84c693465994` |
 | `ADR-BP04-009-R1` | `veronica-adr-c14n-v2` | `sha256:4af4ed49161c0e57919ff078abed437ec73ef979f84c1de8c54c84554bf31540` |
-| `ADR-BP02R3-001-R1` | `veronica-adr-c14n-v2` | `sha256:81571d0f10abb0b1e0db954a0ac4debeb604b343e5019066a78827de797381fe` |
+| `ADR-BP02R3-001-R1` | `veronica-adr-c14n-v2` | `sha256:46f591a21c214e19ac5521dd41b221b26442f866620e3a844199dc28b19e0907` |
 | `ADR-BP02R3-002-R1` | `veronica-adr-c14n-v2` | `sha256:b5cafe6ecb0a875727b1ae99f20d69a690940d374c113994d4f0d3f4c6fbc2c3` |
-| `ADR-BP02R3-003-R1` | `veronica-adr-c14n-v2` | `sha256:1e0e9610c3db39b11d0b5d59c4aaae8647961be608a0065cc60b2007278e3582` |
+| `ADR-BP02R3-003-R1` | `veronica-adr-c14n-v2` | `sha256:e95d581ccd5262364eb1aea1bafdca04b360f26b2c647fb94570d277550e2658` |
 | `ADR-BP02R3-004-R1` | `veronica-adr-c14n-v2` | `sha256:9a4730c671c04910387b7b801d49c88f532f2c1aa5b816d6b4570ebdf9beb01d` |
 | `ADR-BP05-001-R1` | `veronica-adr-c14n-v2` | `sha256:b71baec5c32611f0cbbbc0f73415ef9e20593a2052ca707c64c76339c5cc9636` |
-| `ADR-BP05-002-R1` | `veronica-adr-c14n-v2` | `sha256:93f7e36f0053f351fb1f2682dad2ee3be14b42dafd39d70ad44367ef09aa956d` |
+| `ADR-BP05-002-R1` | `veronica-adr-c14n-v2` | `sha256:e75036fed2bec0484598737ffa3458b25ea2b07456a148c1819c26b04d78277e` |
 | `ADR-BP05-003-R1` | `veronica-adr-c14n-v2` | `sha256:056490e7cc50178a6b20e239642d0810a123783fe509938500b2abb3d8ff4cc3` |
 | `ADR-BP05-004-R1` | `veronica-adr-c14n-v2` | `sha256:5edd61a3420dda7ac39f9db2a734f0e347fa09a8b3009c642bd8ebeb3e8dd700` |
 <!-- ADR-EFFECTIVE-END -->
@@ -2996,7 +2996,7 @@ maturity result and cannot supply another owner's facts.
 
 ### Decision
 
-Adopt member 09 Module content/installation, Provider configuration/activation and Skill lifecycle. Each owner uses immutable decisions with one current head, exact scope/purpose, idempotency and durable publication. BP03 predicates and final authorization remain separate; BP04 alone owns physical resource, Lease/fencing and cleanup knowledge. Installation, enabling, configuration-active and activation are distinct non-substitutable checkpoints. Unknown side effects prevent reuse; rollback never restores revoked authority.
+Adopt member 09 Module content/installation, Provider configuration/activation and Skill lifecycle. Each owner uses immutable decisions with one current head, exact scope/purpose, idempotency and durable publication. BP03 predicates and final authorization remain separate; BP04 alone owns physical resource, Lease/fencing and cleanup knowledge. Installation, enabling, configuration-active and activation are distinct non-substitutable checkpoints. Unknown side effects prevent reuse; rollback never restores revoked authority. Package presence, Digest integrity and current BP03-authenticated provenance are distinct and none grants admission. The member's disposition section distinguishes completed lifecycle semantics, Model/Tool offering roles, private caches/registry, Contract serialization and retained BP03/BP04/BP05 ownership.
 
 ### Alternatives and tradeoffs
 
@@ -3056,7 +3056,7 @@ maturity result and cannot supply another owner's facts.
 
 ### Decision
 
-MinimumTestAdmissionDecision permits only exact bounded qualification tests and does not depend on formal Module admission or frozen public ports. ExtensionPortQualificationDecision creates a QualifiedExtensionPortCandidate after the applicable BP05 Witness, not a public port. After Kernel freeze, FormalModuleAdmissionDecision binds exact package, frozen inputs and current evidence; installation, enabling, active configuration and Provider activation bind that same formal authority. Production readiness consumes the complete FormalProviderActivationSetRevision; test decisions cannot be reused as formal authority.
+MinimumTestAdmissionDecision permits only exact bounded qualification tests and does not depend on formal Module admission or frozen public ports. ExtensionPortQualificationDecision creates a QualifiedExtensionPortCandidate after the applicable BP05 Witness, not a public port. After Kernel freeze, FormalModuleAdmissionDecision binds exact package, frozen inputs and current evidence; installation, enabling, active configuration and Provider activation bind that same formal authority. Production readiness consumes the complete FormalProviderActivationSetRevision; test decisions cannot be reused as formal authority. Every positive admission or qualification requires all its current, complete, authentic and subject-matched prerequisites to be positive, including all required qualification Witness results and exact passed ModuleAdmissionGate for formal admission. Missing, stale, conflicting, unverifiable or unresolved required input is unresolved; complete conclusive negative input is denied or rejected at its owner, never positive.
 
 ### Alternatives and tradeoffs
 
@@ -3146,7 +3146,7 @@ maturity result and cannot supply another owner's facts.
 
 ### Decision
 
-Adopt member 11 closed typed Gate subject union and closed Gate/dependency catalog. Each artifact verifies its own typed content, issuer, exact subject and current applicability. Contract encodes the defined semantics and cannot add a branch/Gate or weaken a mandatory predecessor. Evidence integrity, authenticity, completeness, current trust, scope and data permissions are independent. Passed/failed/unresolved results are immutable and do not perform separate freeze, admission or approval decisions. Repository review and Git provide none of those facts.
+Adopt member 11 closed typed Gate subject union and closed Gate/dependency catalog. Each artifact verifies its own typed content, issuer, exact subject and current applicability. Contract encodes the defined semantics and cannot add a branch/Gate or weaken a mandatory predecessor. Evidence integrity, authenticity, completeness, current trust, scope and data permissions are independent. Passed/failed/unresolved results are immutable and do not perform separate freeze, admission or approval decisions. Repository review and Git provide none of those facts. BP05 Assessment Environment Authority alone owns the declarative EnvironmentRevision and current/replacement/revocation disposition; BP02/BP03/BP04 retain source facts. Exact admission/execution and deployment/evaluation bindings are required; qualification preserves each implementation's own environment and evaluates explicit common conditions. Drift, wrong issuer, missing currentness or mismatched environment fails closed; test evidence never silently becomes deployment proof.
 
 ### Alternatives and tradeoffs
 

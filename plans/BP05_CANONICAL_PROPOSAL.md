@@ -78,14 +78,14 @@ non-goals, risk and rollback limits remain those of the delivery plan.
 
 ## Proposed content binding
 
-Blueprint Digest: `sha256:b77010c1872b20c4d20a0d02b29f28047d9a21c7922ecae975815dfe14252767`.
+Blueprint Digest: `sha256:2ed3d8fde39c0dee39d18f923698bc5c309d4c44f118a0af4d46f9fbcb89706c`.
 The full effective ADR binding sequence is local to the preview README/DECISIONS.
 No identity or acceptance is issued by this matching Digest.
 
 ## Proposed acceptance and external trust binding
 
 Record identity: `a8edc184-1235-4ca3-b0c8-d7db8e53f2ad`; authority: `veronica-repository-owner`;
-record Digest: `sha256:aad9510369e01396c233c2b528cfa5f111e9a70c721f5dc69ceb4c1930e470db`.
+record Digest: `sha256:7195d8f79106ede261e5315360fa99ec29172dba5df3f1bf96de3ae3acc506a3`.
 Strict proposed record bytes are outside the preview package. They are not issued
 and cannot make the preview accepted. After independent review, a separate owner
 response must explicitly authorize this exact tuple/record and identity/path

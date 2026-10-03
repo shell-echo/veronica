@@ -52,7 +52,7 @@ not a canonical member-key rewrite or actual spec writer activation. The matchin
 `plans/architecture_completion_draft/PROPOSED_ACCEPTANCE_RECORD_R25` is proposed
 record bytes only, outside that preview package and not an issued acceptance.
 
-Copy r24 canonical members, preserving every inherited ADR payload. Only local selected-revision references, member count, README metadata/navigation/effective-set description, member-03 pointers to the completed member-09 semantics and the new member/ADR additions change.
+Copy r24 canonical members, preserving every inherited ADR payload. Only local selected-revision references, member count, README metadata/navigation/effective-set description, member-03 precise completed/private/deferred owner disposition and pointers to member 09 and the new member/ADR additions change.
 The verifier is the r24 protocol implementation with only exact revision/member/
 inherited/effective identity constants and descriptive self-test labels updated.
 The content/helper is inspectable in the preview; no production dependency is added.
@@ -75,14 +75,14 @@ non-goals, risk and rollback limits remain those of the delivery plan.
 
 ## Proposed content binding
 
-Blueprint Digest: `sha256:9e62e894d7999596f277a47cf25c5b3d342916c9e4175cedd096e42b0484bb03`.
+Blueprint Digest: `sha256:f919a3bba55c0137f4aae362d366504967590935e9c4284c500062a69a830ddf`.
 The full effective ADR binding sequence is local to the preview README/DECISIONS.
 No identity or acceptance is issued by this matching Digest.
 
 ## Proposed acceptance and external trust binding
 
 Record identity: `5c0ea2f1-7dab-4de2-90d2-b5d7c702b5d3`; authority: `veronica-repository-owner`;
-record Digest: `sha256:374abacaa5e7b8c8f6a0b71c349a4e6dba00da77f6255b0cc1664e683a0d370c`.
+record Digest: `sha256:b001e7701c62dee517f15a5db025494e514896884e1b65346b6f2be8e7c46fad`.
 Strict proposed record bytes are outside the preview package. They are not issued
 and cannot make the preview accepted. After independent review, a separate owner
 response must explicitly authorize this exact tuple/record and identity/path

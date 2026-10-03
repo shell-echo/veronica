@@ -16,7 +16,7 @@ maturity result and cannot supply another owner's facts.
 
 ### Decision
 
-Adopt member 09 Module content/installation, Provider configuration/activation and Skill lifecycle. Each owner uses immutable decisions with one current head, exact scope/purpose, idempotency and durable publication. BP03 predicates and final authorization remain separate; BP04 alone owns physical resource, Lease/fencing and cleanup knowledge. Installation, enabling, configuration-active and activation are distinct non-substitutable checkpoints. Unknown side effects prevent reuse; rollback never restores revoked authority.
+Adopt member 09 Module content/installation, Provider configuration/activation and Skill lifecycle. Each owner uses immutable decisions with one current head, exact scope/purpose, idempotency and durable publication. BP03 predicates and final authorization remain separate; BP04 alone owns physical resource, Lease/fencing and cleanup knowledge. Installation, enabling, configuration-active and activation are distinct non-substitutable checkpoints. Unknown side effects prevent reuse; rollback never restores revoked authority. Package presence, Digest integrity and current BP03-authenticated provenance are distinct and none grants admission. The member's disposition section distinguishes completed lifecycle semantics, Model/Tool offering roles, private caches/registry, Contract serialization and retained BP03/BP04/BP05 ownership.
 
 ### Alternatives and tradeoffs
 
@@ -78,7 +78,7 @@ maturity result and cannot supply another owner's facts.
 
 ### Decision
 
-MinimumTestAdmissionDecision permits only exact bounded qualification tests and does not depend on formal Module admission or frozen public ports. ExtensionPortQualificationDecision creates a QualifiedExtensionPortCandidate after the applicable BP05 Witness, not a public port. After Kernel freeze, FormalModuleAdmissionDecision binds exact package, frozen inputs and current evidence; installation, enabling, active configuration and Provider activation bind that same formal authority. Production readiness consumes the complete FormalProviderActivationSetRevision; test decisions cannot be reused as formal authority.
+MinimumTestAdmissionDecision permits only exact bounded qualification tests and does not depend on formal Module admission or frozen public ports. ExtensionPortQualificationDecision creates a QualifiedExtensionPortCandidate after the applicable BP05 Witness, not a public port. After Kernel freeze, FormalModuleAdmissionDecision binds exact package, frozen inputs and current evidence; installation, enabling, active configuration and Provider activation bind that same formal authority. Production readiness consumes the complete FormalProviderActivationSetRevision; test decisions cannot be reused as formal authority. Every positive admission or qualification requires all its current, complete, authentic and subject-matched prerequisites to be positive, including all required qualification Witness results and exact passed ModuleAdmissionGate for formal admission. Missing, stale, conflicting, unverifiable or unresolved required input is unresolved; complete conclusive negative input is denied or rejected at its owner, never positive.
 
 ### Alternatives and tradeoffs
 
@@ -171,7 +171,7 @@ maturity result and cannot supply another owner's facts.
 
 ### Decision
 
-Adopt member 11 closed typed Gate subject union and closed Gate/dependency catalog. Each artifact verifies its own typed content, issuer, exact subject and current applicability. Contract encodes the defined semantics and cannot add a branch/Gate or weaken a mandatory predecessor. Evidence integrity, authenticity, completeness, current trust, scope and data permissions are independent. Passed/failed/unresolved results are immutable and do not perform separate freeze, admission or approval decisions. Repository review and Git provide none of those facts.
+Adopt member 11 closed typed Gate subject union and closed Gate/dependency catalog. Each artifact verifies its own typed content, issuer, exact subject and current applicability. Contract encodes the defined semantics and cannot add a branch/Gate or weaken a mandatory predecessor. Evidence integrity, authenticity, completeness, current trust, scope and data permissions are independent. Passed/failed/unresolved results are immutable and do not perform separate freeze, admission or approval decisions. Repository review and Git provide none of those facts. BP05 Assessment Environment Authority alone owns the declarative EnvironmentRevision and current/replacement/revocation disposition; BP02/BP03/BP04 retain source facts. Exact admission/execution and deployment/evaluation bindings are required; qualification preserves each implementation's own environment and evaluates explicit common conditions. Drift, wrong issuer, missing currentness or mismatched environment fails closed; test evidence never silently becomes deployment proof.
 
 ### Alternatives and tradeoffs
 

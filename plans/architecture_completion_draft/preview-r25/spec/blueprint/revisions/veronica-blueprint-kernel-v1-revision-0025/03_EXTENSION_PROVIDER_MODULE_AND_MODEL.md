@@ -13,12 +13,15 @@ content revision and executable-bearing classification boundary. It makes no
 acceptance, Contract, Application, Gate, Evidence, implementation, or maturity
 claim.
 
-It does not define Provider implementation instances, leases, Module identity,
-complete Skill installation or activation lifecycle, Model, Tool, cache,
-complete offering/routing/fallback, generic capability-operation completion,
-interoperability mapping, restricted-test admission, qualification, formal
-Module governance, or PublicExtensionPort semantics. Those concerns are supplied by the separate local member 09; they cannot be
-inferred from the limited boundaries defined in this member.
+Member 09 separately completes BP02 Module identity/lifecycle, normalized Provider
+instance/configuration/activation, Skill installation/activation, offering and
+selection/fallback, generic capability completion, interoperability mapping and
+test/qualification/formal admission. It also records the explicit disposition of
+Model/Tool roles, private caches, namespace implementation and set serialization.
+BP04 retains Lease/fencing/resource ownership; BP03 retains trust and executable-
+content safety. PublicExtensionPort activation requires separate BP05 freeze
+semantics, not a BP02 eligibility flag. None of these meanings may be inferred
+from the limited identity/content boundaries in this member.
 
 ## Capability Port/Profile identity
 
@@ -301,9 +304,8 @@ supply-chain, trust, isolation, Credential, network, file, process, data,
 cleanup, revocation, and tenant-safety predicates. It grants no installation,
 activation, resolution, dispatch, parsing, rendering, execution, minimum-test
 admission, qualification, business use, production use, public compatibility,
-freeze input, or maturity. A later BP02 admission or lifecycle decision must
-consume exact accepted BP03 predicate outcomes and remains a separately
-selected revision.
+freeze input, or maturity. The separately governed BP02 admission and lifecycle decisions in member 09 must
+consume exact accepted BP03 predicate outcomes; classification cannot replace them.
 
 ## Ownership and deferred surface
 
@@ -317,12 +319,14 @@ authorization, content-handling, and trust predicates. BP04 owns attempt, lease,
 migration, transport delivery, retry, ordering, reconciliation, and operational
 convergence. BP05 owns Witness, freeze, and evaluation.
 
-This document does not introduce `ProviderBindingProfilePairSet`,
-`ConformanceProfile`, ProviderInstance, Module identity, complete Skill
-installation/activation lifecycle, a namespace registry, a ProfileSet
-serialization algorithm, cross-scope reuse, complete offering selection/routing,
-Provider activation, executable-content safety outcome, or minimum-test
-admission. A later slice must select and govern each such concern independently.
+This member's limited identity/content semantics remain distinct from the completed
+BP02 lifecycle/selection/admission semantics in member 09. Its disposition section
+specifies what is complete, implementation-private, a Contract encoding choice,
+explicitly unselected or reserved to another owner. It introduces no extra
+ProviderBindingProfilePairSet/ConformanceProfile entity, registry authority,
+implicit cross-scope reuse or BP02-owned executable-content safety outcome.
+The empty public-target decision does not waive any required Kernel obligation;
+future concrete targets require their own accepted BP02 revision.
 
 ## Required fixtures
 

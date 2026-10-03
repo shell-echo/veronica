@@ -41,11 +41,58 @@ arbitrary dictionary with a fallback algorithm or borrow another branch's Digest
 | `EvaluationSubjectRevision` | BP05 Evaluation authority; exact deployment, frozen EvaluationProfile, immutable dataset/Fixture/evaluator/model/prompt inputs and execution coverage. |
 
 An EnvironmentRevision is a typed bound input to deployment/tests, not an escape
-hatch for an arbitrary GateSubject. Every branch rejects wrong-branch fields,
+hatch for an arbitrary GateSubject. Its authority and matching rules are below.
+Every branch rejects wrong-branch fields,
 unknown kind, missing/extra alternate identity, stale/mismatched references,
 symlink/layout tricks in the selected content resolver and incomplete canonical
 closure. A successor to this closed union requires a new accepted Blueprint and
 Contract revision; subject self-description cannot extend it.
+
+## Assessment environment ownership and exact matching
+
+BP05 Assessment Environment Authority owns immutable `EnvironmentRevision` and
+its current/replacement/revocation disposition for one explicitly scoped assessment
+environment. This is a declarative description of the conditions assessed by a
+Gate, not ownership of physical resources, allocation, configuration activation,
+Tenant policy or a deployment. Those source facts remain BP02/BP03/BP04-owned.
+
+A revision binds its authority-issued identity and content Digest, purpose and
+scope/lineage, exact platform/toolchain/build/dependency and component identities,
+configuration/activation references where applicable, isolation/network/file/data
+policy references, resource limits/classes, topology and failure-domain description,
+clock/observation interfaces, accountable operational owner, validity and exact
+source fact/observation cuts supporting these claims. Unknown or unavailable
+required environment facts are explicit gaps, never defaults. Contract encodes
+this closed content and distinguishes protected references from secret material;
+no raw credential or framework-private object is an environment identity.
+
+Creation binds expected absence; replacement/revocation binds the exact current
+predecessor, authorized actor/purpose, idempotency and payload Digest. The owner
+atomically commits one current disposition/head and durable publication intent;
+same-payload replay is idempotent, competing or changed-payload successors fail.
+Revision bytes never mutate. Drift or revoked/missing source authority invalidates
+affected future consumption even if the declared environment Digest still matches.
+Unknown currentness is unresolved and cannot be supplied by a host label or a
+historical manifest. This authority reports assessment applicability only and
+cannot activate configuration, grant resources or repair source facts.
+
+Restricted test admission and its execution bind the same exact EnvironmentRevision
+and revalidate currentness at execution. Each implementation in qualification binds
+its own exact admitted test environment; the two environments need not be identical,
+but every observation retains its own binding. Qualification must evaluate the
+accepted Profile/Witness-required common conditions and independence/failure
+coverage, with all differences explicitly represented. A missing comparison or
+an incompatible required condition is not interchangeable evidence.
+
+DeploymentRevision binds one exact environment, and its qualification result binds
+that same revision. EvaluationProfile, EvaluationSubject and evaluation execution
+must bind that exact deployment environment and formal activation set. Test evidence
+cannot be relabeled as deployment evidence: a Gate definition may consume a test
+observation only for its explicitly defined test obligation and exact environment
+binding, while deployment-specific obligations require the actual deployment's
+own evidence. An environment change requires a new revision and re-evaluation of
+affected admissions, applicability, results and readiness; a display-name match or
+claimed equivalent host never silently preserves them.
 
 ## Gate definitions, applicability and results
 
@@ -187,7 +234,10 @@ or production approval.
 Reject unknown/cross-branch subject kinds, Git-only subject identity, arbitrary
 Digest fallback, current-head conflicts, missing result authority, rehashed
 forged evidence, mismatched predecessor composition, expired/revoked trust,
-missing required branch, empty-target Kernel waiver, implementation-selected
+wrong environment issuer, stale/revoked/unknown-current environment, mismatched
+test execution/admission or deployment/evaluation environment, relabeled test
+evidence offered as deployment proof, missing required branch, empty-target Kernel
+waiver, implementation-selected
 not-applicable, redaction hiding a required failure, deleted proof still treated
 as current, stale formal activation and a new Gate defined only by Contract.
 An exact intact, authenticated, current complete chain may pass its one bounded

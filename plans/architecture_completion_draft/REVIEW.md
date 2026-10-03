@@ -1,6 +1,6 @@
 # Architecture completion proposal validation
 
-Status: writer self-check complete; independent exact-proposal review pending.
+Status: first independent review received; corrected proposals pass revalidation; exact re-review pending.
 Everything below is Repository content validation of unissued proposals. It is
 not architecture acceptance, platform Evidence, a Gate result or runtime proof.
 
@@ -43,6 +43,7 @@ BP02 completion. Inherited BP00/BP01/BP03/BP04 meanings are not reopened.
 | Witness coverage | Every source owner retained; positive, denied/unresolved, conflict/drift and repeated-failure obligations remain | BP05 10 and inherited 01-08 |
 | Independence | Two materially different actual implementations; reference/mock/replay/endpoint-only changes do not count | BP05 10 |
 | Gate subject and Evidence | Typed branch content; integrity/authenticity/current trust/applicability/completeness separate; no Git fallback | BP05 11 |
+| Environment | Single BP05 description owner; exact test/admission and deployment/evaluation binding, currentness and drift; source resource/configuration/security facts remain with BP02/BP03/BP04 | BP05 11 |
 | Freeze | Eight exact passed inputs; no self-Digest cycle; qualification/ExtensionFreezeGate do not activate ports | BP05 12 |
 | Evaluation | ProductionReadinessGate is the sole required post-freeze consumption point; quality cannot replace Kernel proof | BP05 10/11/12 |
 | Production | Formal activation/environment/readiness and exact approval remain separate from operation/commercial authority | BP02 09 / BP05 12 / BP03 04 |
@@ -55,3 +56,30 @@ are corrected while these identities remain unissued, then the full changed exac
 proposal is reviewed again. Only the owner can perform the separate exact reviewed
 identity/path issuance and acceptance/trust action. Canonical delivery must preserve
 those bytes and verify BP02 accepted consumption before BP05 is published/accepted.
+
+## Received independent findings and corrections
+
+The initial BP02 review found 0 blocker / 3 major / 1 minor; the initial BP05
+review found 0 blocker / 1 major / 0 minor. These findings are retained separately
+from the pending corrected-proposal review, not hidden by writer self-checks.
+
+- BP02 member-03 scope and deferred descriptions conflicted with completed member
+  09. Both locations now give precise completed/private/encoding/unselected and
+  retained-owner dispositions; BP04 Lease, BP03 safety and BP05 activation stay separate.
+- Positive test admission, qualification and formal admission did not explicitly
+  require complete current positive outcomes. Each now has exact positive predicates
+  and a conclusive-negative versus unresolved-input rule, including ModuleAdmissionGate.
+- Package presence/signature wording conflated observation, integrity and authenticity.
+  They are now distinct and current provenance/trust remains BP03-owned.
+- The BP05 umbrella index still pointed to future indexing. It now identifies the
+  existing proposals and their current review/owner-issuance boundary.
+- EnvironmentRevision lacked a unique owner and matching/currentness rules. BP05
+  now owns only the assessment description/disposition; domain source facts stay with
+  their existing owners. Exact test/admission and deployment/evaluation bindings,
+  qualification differences, drift and adversarial cases are explicit.
+
+None of these corrections issues a canonical identity, accepts a draft or runs a Gate.
+
+Corrected previews again pass candidate integrity, all inherited-payload equality,
+proposed record grammar, no-Git/adversarial self-tests, draft/ADR source equality,
+owned-path and text/link checks. The r24 accepted input still verifies unchanged.

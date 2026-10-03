@@ -39,8 +39,13 @@ required host/Contract interfaces, dependency ranges expressed as explicit
 supported revision sets or an accepted compatibility relation, scope boundary,
 upgrade/migration/exit policy and security classification. A package binds its
 exact definition, content Digest, dependency closure, source/license/integrity
-and supply-chain review references. Package presence or a signature authenticates
-content only; neither is admission, installation, execution or compatibility.
+and supply-chain review references. Package presence is an observation only.
+Verification against an exact trusted content Digest checks integrity, not issuer
+authenticity. A signature or attestation supports bounded authenticity only after
+verification under current BP03-owned signer, provenance and trust predicates;
+self-asserted or historically trusted signatures do not supply those predicates.
+None of presence, integrity or authenticity is admission, installation, execution
+or compatibility.
 
 `ModuleInstallationDecision` is `installed`, `denied` or `unresolved` for one
 exact package, environment, purpose and scope. `installed` requires the current
@@ -186,6 +191,17 @@ It cannot authorize ordinary ClientApplication/Tenant/Principal business traffic
 No test execution precedes its current positive decision and independent BP03
 operation authorization. Unknown cleanup blocks reuse and further testing.
 
+`admitted` requires the exact closed subject/source/configuration set, complete
+current positive license, supply-chain and BP03 security/data/isolation/Credential
+predicates for the bounded purpose, enforceable declared limits, a current exact
+test environment, an authorized cleanup/reconciliation owner, and no unresolved
+prior effects or conflicting admission head. This is permission to attempt only
+that restricted test, not a positive outcome of the test. Missing, unverifiable,
+stale, conflicting or incomplete required inputs, unknown applicability or cleanup
+produce `unresolved`; with all required inputs conclusively resolved, any failed
+predicate, prohibited purpose or unsupported limit produces `denied`. Only when
+all required predicates are positive and current can the result be `admitted`.
+
 Compatibility Qualification Authority issues `ExtensionPortQualificationDecision`
 (`qualified`, `rejected`, `unresolved`) for exact Port/Profile/Contract semantics,
 implementation source/configuration and environment scope, applicable BP05
@@ -195,18 +211,71 @@ ExtensionFreezeGate consumes those candidates and KernelFreezeDecision alone
 activates the exact frozen public set. One implementation's admission or a
 passing framework call cannot qualify a profile. Test purpose remains test only.
 
+`qualified` requires the exact accepted target/Profile/Contract and total applicable
+obligation map, the required independent real implementation pair under current
+restricted-test admission, every applicable conformance and replacement Witness
+obligation passed, complete authentic/current/subject-matched evidence, and known
+successful required cleanup with no unresolved relevant effect. Evidence integrity
+alone cannot turn a failed execution into qualification. Missing, stale, conflicting,
+unverifiable or incomplete required inputs or any unresolved obligation produce
+`unresolved`; when the full required input set is conclusive, a failed obligation
+or proven identity/independence/scope violation produces `rejected`. Qualification
+cannot be positive while a required result is failed or unresolved. With the explicit
+empty target baseline below there is no target for a positive per-Profile decision.
+
 After Kernel freeze, Formal Module Admission Authority issues
 `FormalModuleAdmissionDecision` (`admitted`, `denied`, `unresolved`) binding
 Module package/content, exact frozen Kernel/Contract/public profile inputs,
 compatibility/security/supply-chain evidence, support/upgrade/exit policy,
-environment and scope. Its installation, enabling, configuration-active and
-Provider activation decisions all bind that same formal admission identity.
+environment and scope. `admitted` additionally requires a current positive exact
+KernelFreezeDecision, every named public Profile activated by that decision,
+complete positive compatibility/security/supply-chain predicates and a current
+passed `ModuleAdmissionGate` for the same exact ModulePackageRevision and frozen
+Kernel/Contract/Profile/environment scope, with all required evidence authentic,
+valid and complete and no unresolved effect or conflicting current head. BP05
+owns that Gate definition/result; until its accepted semantics and applicable
+Contract are available, this admission cannot become positive. Missing, stale,
+conflicting, unverifiable or incomplete required inputs or an unresolved required
+result produce `unresolved`; if all required inputs are conclusive, a negative
+predicate or failed Gate produces `denied`. A Gate pass is eligibility only, not
+this authority's admission decision. Its installation, enabling, configuration-active
+and Provider activation decisions all bind that same formal admission identity.
 A `FormalProviderActivationSetRevision` is the explicit complete set of these
 exact activation chains for one deployment scope; its owner is Formal Module
 Admission Authority and each member's lifecycle decision still has its own owner.
 The set is current only when every member and dependency input is current. It
 neither reissues member decisions nor combines a test admission with a formal one.
 Production readiness consumes the set; production authorization is separate.
+
+## Disposition of previously deferred BP02 concerns
+
+Member 09 completes Module definition/package identity and lifecycle, normalized
+Provider instance/configuration/activation, Skill installation/activation,
+capability/model offerings, deterministic selection/fallback, generic capability
+completion, interoperability mapping and test/qualification/formal admission.
+`ProviderInstanceRef` denotes the exact authority-issued semantic use boundary
+bound by its activation; it never identifies a process, account or physical Lease.
+Model and Tool are offering/operation roles over exact Port/Profile semantics,
+not universal standalone domain entities or a fixed modality enumeration.
+Concrete model/tool/protocol targets remain unselected, as explicitly stated below.
+
+Lease/fencing/resource facts remain BP04-owned. BP03 retains executable-content
+safety and provenance/trust predicates. BP05 must supply PublicExtensionPort
+activation through its separate freeze semantics; member 09 supplies eligibility
+only. None of these owner boundaries is silently filled by a BP02 lifecycle flag.
+Caches are implementation-private derived copies subject to existing Context,
+Artifact and BP03 retention/access rules; they create no canonical cache authority
+or compatibility promise. A cache requiring new authoritative state is outside
+this disposition and returns to the owning Blueprint slice.
+
+No `ProviderBindingProfilePairSet` or `ConformanceProfile` platform entity is
+introduced: member-03 exact binding/Profile references and explicit finite closure
+are sufficient for this scope. Namespace validity/issuance remains governed by
+member 03, while registry storage and lookup are implementation-private; a
+registry cannot invent an identifier or class. ProfileSet serialization is future
+Contract encoding of the existing exact finite-set meaning. Cross-scope reuse
+remains prohibited except through the explicit existing BP03 grant/share rules;
+copying a package or configuration grants no new scope.
 
 ## Explicit initial public-target baseline
 
@@ -247,3 +316,8 @@ qualification and freeze evaluation. No wildcard or implicit target is allowed.
 | Empty/unknown target mapping or unknown protocol role is self-asserted | Reject; it is not the explicit accepted empty-set decision. |
 | Disable/uninstall reports timeout or uncertain cleanup | Preserve unresolved effects and prevent reuse; no fabricated absence. |
 | A new target is added only in Contract or by a Provider | Reject; return to the BP02 architecture owner. |
+| Package exists or carries an unverified signature | Presence alone is an observation; no issuer authenticity or admission. |
+| Admission binds a failed but authentic review | Denied when all inputs are conclusive; never admitted. |
+| Qualification binds authentic evidence of a failed required Witness | Rejected when the complete inputs are conclusive; never qualified. |
+| Any required admission/qualification input is missing, stale, conflicting or unresolved | Unresolved; no positive decision. |
+| Formal admission has positive package reviews but no exact current passed ModuleAdmissionGate | Unresolved; no formal admission or activation chain. |

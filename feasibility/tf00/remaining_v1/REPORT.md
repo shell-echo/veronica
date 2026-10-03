@@ -1,8 +1,9 @@
 # Current feasibility and BP05 eligibility reconciliation
 
-Status: final eligibility reconciliation candidate; independent closeout review pending.
+Status: accepted; final independent reconciliation review passed at 0 blocker / 0 major / 0 minor.
 All seven hypotheses now have selected independently accepted pass support. T5, T6 and T7 execution
-work is complete with cleanup; the fourth fixed work item is this final reconciliation. This does
+work is complete with cleanup; final reconciliation is also complete. All four fixed work items
+are closed, with zero remaining actions in this slice. This does
 not amend the immutable TF00 v2 report or claim a platform Gate, Witness result, architecture
 completion or target qualification. No canonical Blueprint, Contract or Application was written.
 
@@ -78,13 +79,13 @@ No new target Profile, public port or owner is selected by this report.
 
 ## Current eligibility decision and next action
 
-Proposed decision: **eligible to plan an exact BP05 canonical candidate**. The T1-T7 feasibility
+Decision: **eligible to plan an exact BP05 canonical candidate**. The T1-T7 feasibility
 input gaps are closed for their bounded scopes; no unknown hypothesis remains in the current
 selected vector. This decision does not select target Profiles, resolve missing applicability,
 accept a Witness or authorize Contract implementation. The remaining BoxLite/Docker candidate
 unknowns are explicit and do not violate the accepted mature-plus-reference T6 pass rule.
 
-After this reconciliation passes independent review, the next action is a single indexed BP05
+With this reconciliation independently accepted, the next action is a single indexed BP05
 canonical-candidate slice: lock r24 and these selected reports, define exact output ownership,
 prepare layered Witness/applicability/freeze/Evaluation design, then validate and independently
 review architectural completeness before acceptance. Its detailed plan determines its own internal
@@ -121,7 +122,8 @@ T2/T3, T5, T6 and T7 each have independent 0/0/0 result review; the accepted old
 report is preserved. Ten selected report/result hashes and current r24 consumption have been
 checked. T6 was independently reconstructed through the frozen F5 reducer; strict run identities,
 negative pre-CLI counts, physical kills, terminal cleanup and raw equivalence all pass. Scoped
-text/path checks and independent final reconciliation review finish this delivery. No runtime is
+text/path checks passed. Final independent reconciliation review is 0/0/0 after correcting stale
+current-reader progress wording; no semantic or evidence change was needed. No runtime is
 repeated for reconciliation. Root status, plan index and BP05 current plan point to these sources.
 
 The procedural route was consolidated into four fixed work items. Review corrections stayed inside

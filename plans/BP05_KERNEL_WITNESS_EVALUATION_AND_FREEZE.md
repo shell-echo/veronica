@@ -5,13 +5,13 @@
 `planned`。BP01-BP04 已依次 `accepted`；current selected accepted Blueprint input 为 r24。
 当前可行性来源按 [剩余可行性与 BP05 汇总](../feasibility/tf00/remaining_v1/REPORT.md) 逐项选择，
 不再将旧 TF00 v2 的 `2 pass / 5 unknown` 当作当前总状态。旧报告及失败记录保持不变。
-T1-T7 的独立正向支持均已接受；最终资格汇总正在独立审查。每项 pass 只在其有界范围成立。
+T1-T7 的独立正向支持均已接受；最终资格汇总独立审查为 `0/0/0`，本轮四项已收口。
+每项 pass 只在其有界范围成立。
 每项当前结果及其精确来源以该汇总为入口，报告仍是 non-authoritative feasibility support。
 
 BP05 尚未接受，架构设计尚未完成。可行性正向支持只解除对应的可行性输入缺口，不能代替
 分层 Witness、exact target applicability、freeze-input matrix、post-freeze Evaluation 消费点
-及独立架构完整性验收。下一步先完成当前汇总的独立审查，再索引精确 BP05 canonical candidate
-写入范围；当前不自动派发 canonical writer，CT00/Contract 与 Application 仍未开始。
+及独立架构完整性验收。下一步索引精确 BP05 canonical candidate 写入范围；当前不自动派发 canonical writer，CT00/Contract 与 Application 仍未开始。
 既有 [结论无关 readiness](BP05_CONCLUSION_INDEPENDENT_READINESS.md) 的结构性准备可以复用；
 其中旧 unknown 表属于当时输入快照，当前可行性向量由上述汇总替代。
 

@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-`in_progress / final-reconciliation-review`. The owner requested autonomous completion of the
+`accepted / reviewed-closeout`. All four work items are complete; remaining actions: **0**. The owner requested autonomous completion of the
 remaining project work. This successor has four work items: T5 provider replacement, T6 sandbox
 lifecycle, T7 observability, and BP05 eligibility reconciliation. Review/fix cycles stay inside
 these items; they are not new user-visible stages. An unknown is not completion of its hypothesis.
@@ -286,8 +286,8 @@ Standalone **T5=pass** is supported by independently reviewed six-run evidence, 
 six real SIGKILLs, three unchanged-Consumer replacement results and ten sandbox denials. Cleanup
 closed; original failures remain unknown history. The result review's only remaining finding was
 stale plan dispatch wording, corrected here without changing technical or raw bytes. T5 has zero
-remaining invocations. T6 and T7 have also completed; only final BP05 eligibility reconciliation
-review/closeout remains in this slice.
+remaining invocations. T6 and T7 have also completed; final BP05 eligibility reconciliation
+and closeout are also independently accepted.
 
 T7 terminal-timeout correction: its dedicated BaseException propagates through cleanup, skipping
 publication once the shared 20-second terminal budget is exhausted. Signals still restore through
@@ -448,8 +448,8 @@ observer package; its bounded build/container invocation completed and is consum
 
 T7 received-result independent review passed at 0/0/0. Standalone T7=pass is accepted; six runs,
 72 fixture groups and 1,020 invalid-identity variants support the bounded conclusion. Both scratch
-roots are gone and the invocation remains consumed. T6 also completed; only the final BP05
-reconciliation closeout remains in this fixed slice.
+roots are gone and the invocation remains consumed. T6 also completed; final BP05
+reconciliation closeout is also complete in this fixed slice.
 
 The original T6 technical specification is t6/SPEC.md and is included in its candidate digest. Its
 26 tests and preflight preceded independent technical review and its failed read-only invocation.
@@ -511,16 +511,22 @@ at 0/0/0, accepting standalone T6 pass within its declared bounds.
 The first t6 unknown and owned-residue reconciliation were independently accepted as honest unknown.
 No further invocation is authorized by either consumed technical package.
 
-## Final reconciliation candidate
+## Final reconciliation and closeout
 
 T5, T6 and T7 are now independently accepted standalone pass (each result review 0/0/0), and all
 owned resources have been cleaned. T6 initial unknown remains separate. Every technical/acquisition
 invocation is consumed. The combined REPORT selects ten report/result hashes and one current report
-per hypothesis: T1-T7 are pass within their declared scopes. BP05 eligibility is proposed as eligible
+per hypothesis: T1-T7 are pass within their declared scopes. Accepted BP05 eligibility is eligible
 to plan an exact canonical candidate; architecture completeness, target applicability, Witness,
 freeze-input and Evaluation design remain future BP05 obligations. Contract/Application are unstarted.
 
-The fourth fixed item is final reconciliation review/closeout; no further experiment is planned.
+The fourth fixed item, final reconciliation review/closeout, passed independent review at 0/0/0.
+The sole earlier reader-consistency Major was corrected without changing evidence or semantics.
+All four items are complete and no further experiment is planned.
 Current BP05 plan reader synchronization only replaces stale input/status text and preserves all
-prospective semantic requirements. Review fixes are internal to this same item. Local commits are
+prospective semantic requirements. Review fixes stayed internal to this same item. Local commits are
 authorized; no push, remote publication, canonical writer or production operation follows automatically.
+
+Next project action: index the exact BP05 canonical-candidate slice using the current r24 tuple and
+selected accepted reports. BP05 design/acceptance remains incomplete; this closeout does not write
+Blueprint, decide missing target applicability, plan Contract or authorize another runtime invocation.

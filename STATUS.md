@@ -18,16 +18,17 @@ The older TF00 v2 remains immutable. Current [feasibility reconciliation](feasib
 selects one independently accepted report per hypothesis: **T1-T7=pass**, each within its bounded scope.
 Standalone T5, T6 and T7 result reviews are each **0/0/0**; all experiment invocations are consumed,
 cleanup is closed, and historical failed/unknown attempts remain preserved.
-The [four-item remaining slice](plans/TF00_REMAINING_FEASIBILITY_AND_BP05.md) is at final reconciliation
-review: three experiment items complete, one closeout item remaining. Proposed BP05 eligibility is
+The [four-item remaining slice](plans/TF00_REMAINING_FEASIBILITY_AND_BP05.md) is accepted and closed:
+all four items complete, **zero remaining actions**; final independent reconciliation review **0/0/0**.
+Accepted BP05 eligibility is
 **eligible to plan an exact canonical candidate**, not BP05 acceptance or a canonical writer dispatch.
 
-**Next action after closeout:** index an exact BP05 canonical-candidate slice using r24 and the selected
+**Next project action:** index an exact BP05 canonical-candidate slice using r24 and the selected
 reports, then complete layered Witness, exact target applicability, freeze-input/Evaluation design
 and independent architecture completeness review. See the [current BP05 plan](plans/BP05_KERNEL_WITNESS_EVALUATION_AND_FREEZE.md).
 Blueprint architecture design remains incomplete; Contract/Application remain unstarted. No more
-T5/T6/T7 runtime invocation is needed or authorized by the consumed packages. Local work is committed
-for review; this slice does not authorize push. Current progress above supersedes stale status wording
+T5/T6/T7 runtime invocation is needed or authorized by the consumed packages. This delivery is locally committed
+and reviewed; this slice does not authorize push. Current progress above supersedes stale status wording
 in the retained earlier route records below.
 
 BP04 r24 已完成 B1、corrected D0 与 D3 independent `0/0/0` reviews、D1 package-external trusted tuple、D2

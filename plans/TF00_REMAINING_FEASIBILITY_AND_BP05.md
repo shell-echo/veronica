@@ -288,13 +288,61 @@ the outer context. Regressions inject interruption after qualified=True and actu
 failure during cleanup, verifying non-success, no subsequent publication and handler restoration.
 
 T7 first static acquisition is consumed and failed closed after the official archive's byte count
-and SHA matched: the inspector required both the executable and a bundled LICENSE, but the archive
-omits the latter. No target executed; acquired scratch was deleted and raw START/RESULT preserved.
+and SHA matched: the inspector required both the executable and a bundled LICENSE, and the raw
+error proves at least one required member was missing. The original failure did not retain member
+names, so it cannot identify the missing member; the corrected inspection will record them. No target executed; acquired scratch was deleted and raw START/RESULT preserved.
 The source/license assessment already locks the official Apache-2.0 text separately. The corrected
 inspector requires the exact arm64 executable and permits only the same three plain filenames;
 if LICENSE is not bundled, it copies the separately locked publisher license beside the inert binary
 and records that hash. No new source or unreviewed license is introduced.
 
-One explicit `binary-only` corrected acquisition may run after exact review, binding the prior
-START/RESULT hashes and exact cleaned failure, with fresh exclusive attempts/binary-only/ records.
-All deadlines, network/integrity/extraction/space controls remain; no previous invocation is reused.
+The single `binary-only` corrected acquisition passed exact review and completed, binding the prior
+START/RESULT hashes and exact cleaned failure in exclusive attempts/binary-only/ records. Both
+acquisitions are consumed. The new result records README.md and the arm64 binary, confirming the
+same exact archive omitted LICENSE; the locked publisher license is retained separately. No target
+executed and no further acquisition is needed. Static-result review precedes runtime implementation.
+
+## T7 runtime specification
+
+After static admission review, implement a harness-only projection and compare three real Collector
+runs with three in-memory reference runs, covering the twelve fixture groups in the prior T7
+readiness input. Do not reuse its consumed invocation or procedural controller. Adopt the current
+Collector's official confighttp ServerConfig `transport: unix` capability (versioned source retained
+in metadata/otel-http-server.go): receive OTLP/HTTP JSON on an exclusive relative receiver.sock in
+its private working directory. There is no TCP receiver, bind-release race or native port-discovery
+assumption. A trusted controller-owned HTTP capture sink binds 127.0.0.1:0 and retains its socket;
+the Collector may connect only to that exact loopback port and use its one exact AF_UNIX socket.
+Deny TCP inbound, other outbound, unlisted execution/native mapping and unrelated files. Require
+actual same-policy denial probes and zero Collector TCP listeners. Keep the acquired archive inert;
+copy the hash-verified binary into runtime scratch before setting its executable bit.
+
+Only OTLP/HTTP receiver/exporter is enabled. Disable gRPC receiver, retry, persistent/sending queues,
+internal metrics/traces, cloud/resource discovery and proxy/authentication. Fixed config and synthetic
+nonce identify the capture sink. Cap payload/request/response and captured bytes; inspect raw capture
+rather than equating HTTP acceptance with delivery. Authoritative synthetic state/usage is established
+before projection and cannot be mutated through exporter/Collector interfaces. Sampling, redaction
+and no-export happen before invoking transport. Validate trace/span, lineage, digest and current head
+against expected input; rejected observations never participate in authority. Model fields remain
+optional. The reference executes the same required observations in memory and is not a Collector.
+
+The runtime matrix includes parent/link correlation for model and non-model operations; transformation,
+sandbox and artifact boundaries; wait/resume/callback/poll; locally ordered interval projections;
+full/partial/zero sampling; secret/classified-field redaction; no-export invocation count zero;
+real downstream HTTP rejection, timeout, backpressure and connection loss; one-way usage projection
+under missing/duplicate/delayed telemetry; forged/stale/wrong-lineage/digest/head rejection; and
+unavailable Collector, malformed/extra export, duplicate callback and reordered observation. Every
+positive projection gets invalid-identity/lineage/digest/head counterparts. Duplicate/out-of-order
+telemetry must not create authoritative events or usage. Infrastructure or cleanup uncertainty remains
+unknown; neither reference nor unit tests alone make T7 pass.
+
+Budget: 2 CPU, 4 GiB aggregate observed RSS abort threshold, 512 MiB owned scratch, four simultaneous
+owned children including observers, one controller capture thread, zero containers/VMs and one retained
+loopback sink port per run (three total allocations). At least 1 GiB free before START. Main phase
+360 seconds, dedicated terminal phase 30 seconds with uncatchable timeout propagation. Collector
+stdout/stderr each <=1 MiB, total <=16 MiB; child CPU/file/fd/core limits reuse reviewed control.py.
+Reap owned children; shut down and close capture sockets/thread, prove endpoint reusable, scan capture
+and logs for synthetic sentinels, remove only exact owned scratch, then publish raw observation and
+reduction. SIGKILL/storage failure leaves unknown with explicit manual recovery. Record memory/time
+thresholds as observed controls, not kernel hard RSS/real-time guarantees. Final exact technical
+candidate review must precede any Collector execution. Both historical acquisition records and all
+T5 raw/technical evidence remain unchanged.

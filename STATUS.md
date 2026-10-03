@@ -19,7 +19,7 @@ The older TF00 v2 remains immutable. Current work is the indexed
 BP05 eligibility reconciliation, with independent actions continuing when another is blocked.
 Standalone **T5=pass** now has independently reviewed six-run provider-replacement evidence
 ([report](feasibility/tf00/remaining_v1/t5/REPORT.md)); T5 invocations are consumed and cleanup closed.
-T6 and T7 remain unknown. BP05 remains planned/blocked;
+Standalone **T7=pass** is now independently accepted (six runs, 72 fixture groups, three real Collector kills, complete cleanup; [report](feasibility/tf00/remaining_v1/t7/REPORT.md)). T6 remains unknown. BP05 remains planned/blocked;
 architecture, Contract and Application are not complete.
 BP04 r24 已完成 B1、corrected D0 与 D3 independent `0/0/0` reviews、D1 package-external trusted tuple、D2
 revision-scoped AcceptanceRecord、current/no-Git strict accepted-consumption、完整负向矩阵与 D4 Repository

@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
-Current remaining-feasibility update: standalone T5 pass has reviewed six-run evidence and completed
-cleanup; its invocations are consumed. T6/T7 and BP05 eligibility remain current work.
+Current remaining-feasibility update: standalone T5 and T7 pass each have independently reviewed
+six-run evidence and completed cleanup; their invocations are consumed. T6 and BP05 eligibility remain.
 
 只有本索引中的切片可以修改 Blueprint、Contract、Application 或 `modules/`。同一
 ownership boundary 同时只允许一个 writer；read-only research 可以并行，但不得修改

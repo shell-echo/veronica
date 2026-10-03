@@ -435,3 +435,15 @@ independent result review. Do not execute the package again or reacquire its con
 
 T6 dependency/admission review closed at 0/0/0. The proposed runtime scope above is admitted for
 implementation; exact technical review is still required before build or container/VM mutation.
+
+T7 received-result independent review passed at 0/0/0. Standalone T7=pass is accepted; six runs,
+72 fixture groups and 1,020 invalid-identity variants support the bounded conclusion. Both scratch
+roots are gone and the invocation remains consumed. T6 and BP05 are the two remaining work items.
+
+T6 technical specification is t6/SPEC.md and is included in its candidate digest. Implementation,
+16 offline tests, source/tool-tree locks and read-only preflight are ready for exact review; no
+compiler, container or VM has been executed. The trusted host management CLI/daemon boundary is
+explicit; guest and build isolation are distinct. Competing expected-absence requests use the same
+head against serialized SQLite CAS, not concurrent VM creation. Source Parser.swift confirms exact
+tmpfs/entrypoint/capability arguments. Three unavailable records per unadmitted mature family remain
+visible. Only this reviewed technical invocation can proceed after independent review.

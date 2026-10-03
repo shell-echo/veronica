@@ -1,0 +1,196 @@
+"""Bounded trusted-host management; only exact owned container IDs can mutate."""
+import ctypes
+import hashlib
+import json
+import os
+from pathlib import Path
+import selectors
+import signal
+import stat
+import subprocess
+import sys
+import time
+
+HERE = Path(__file__).resolve().parent
+BASE = HERE.parents[1]
+sys.path.append(str(BASE/'t2_t3_bounded_runtime'))
+import control
+
+APP = Path('/Users/echo/Library/Application Support/com.apple.container')
+CLI = Path('/usr/local/bin/container')
+GOROOT = Path('/Users/echo/.local/share/mise/installs/go/1.26.8')
+RUNTIME = '/usr/local/libexec/container/plugins/container-runtime-linux/bin/container-runtime-linux'
+IMAGE = 'ghcr.io/apple/containerization/vminit:0.45.0'
+MANIFEST = '1fd7044462959fdb8851ceff94c172bb46f0e1635319f805e1ef9d8b1fe8bd73'
+KERNEL = APP/'kernels/vmlinux-6.18.35-197-debug'
+LABEL = 'org.veronica.tf00.remaining-t6'
+
+
+def sha(path):
+    h = hashlib.sha256()
+    with Path(path).open('rb') as stream:
+        for data in iter(lambda: stream.read(1<<20), b''): h.update(data)
+    return h.hexdigest()
+
+
+def canonical(value):
+    return json.dumps(value, sort_keys=True, separators=(',', ':')).encode()
+
+
+def digest(value):
+    return 'sha256:'+hashlib.sha256(canonical(value)).hexdigest()
+
+
+def tree_digest(root):
+    h=hashlib.sha256(); count=0
+    for path in sorted(root.rglob('*')):
+        if path.is_symlink(): raise ValueError('tool tree symlink')
+        if path.is_file():
+            h.update(path.relative_to(root).as_posix().encode()+b'\0'+sha(path).encode()+b'\0'); count+=1
+    return {'sha256':h.hexdigest(), 'files':count}
+
+
+def cached_inputs():
+    snap=APP/'snapshots'/MANIFEST
+    expected={snap/'snapshot':'56439c6537dc4b5ac230093e649b2f10acf91017a7a4ad900dfc23372d903cce',
+              snap/'snapshot-info':'d584130dae0bfa543b73a232194f0aef36103cbbee98f2ad835eb47a3ab7ab1b',
+              KERNEL:'fb2cfb79eb1ae19447a85d75682d7fa5cfec97e24beb2609a492b806e8072c8d'}
+    # Exact local filename is pinned during technical preflight, before any create.
+    for path, value in expected.items():
+        if path.is_symlink() or not path.is_file() or sha(path)!=value: raise ValueError('cached input drift: '+str(path))
+    return {str(p):v for p,v in expected.items()}
+
+
+class Host(control.Processes):
+    def __init__(self, root, ids):
+        super().__init__(root, seconds=600)
+        self.ids=set(ids); self.groups=set(); self.extra_last=0; self.sampling=False
+        self.commands=[]; self.container_calls=0; self.runtime_pids=set()
+
+    def grouped(self, argv, *, env=None, policy=None):
+        if policy:
+            p=self.root/('group-policy-'+str(len(self.children))+'.sb'); p.write_text(policy)
+            argv=['/usr/bin/sandbox-exec','-f',str(p),*map(str,argv)]
+        child=subprocess.Popen(list(map(str,argv)),stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,
+                               stderr=subprocess.PIPE,cwd=str(self.root),env=env or self.environment(self.root),
+                               start_new_session=True,preexec_fn=control.child_limits)
+        self.children.append(child); self.groups.add(child.pid); self.roles[child.pid]='group'
+        self.logs[child.pid]=[bytearray(),bytearray()]
+        for i,stream in enumerate((child.stdout,child.stderr)):
+            os.set_blocking(stream.fileno(),False); self.selector.register(stream,selectors.EVENT_READ,(child,i))
+        return child
+
+    def process_rows(self):
+        p=super().start(['/bin/ps','-axo','pid=,ppid=,pgid=,rss=,comm='],role='observer')
+        data=super().collect(p,seconds=3)
+        rows=[]
+        for line in data.splitlines():
+            fields=line.strip().split(None,4)
+            if len(fields)==5: rows.append((int(fields[0]),int(fields[1]),int(fields[2]),int(fields[3])*1024,fields[4]))
+        candidates=[row[0] for row in rows if row[4]==RUNTIME]
+        if candidates:
+            p=super().start(['/bin/ps','-p',','.join(map(str,candidates)),'-o','pid=,command='],role='observer')
+            detail=super().collect(p,seconds=3)
+            commands={int(line.strip().split(None,1)[0]):line.strip().split(None,1)[1] for line in detail.splitlines()}
+            rows=[(*row[:4],commands.get(row[0],row[4])) for row in rows]
+        return rows
+
+    def sample_extra(self):
+        rows=self.process_rows()
+        owned={p.pid for p in self.children if p.poll() is None}
+        for pid,ppid,pgid,rss,command in rows:
+            runtime = command.startswith(RUNTIME+' start --root ') and any(
+                command.endswith(' --uuid '+i) and ' --root '+str(APP/'containers'/i)+' --uuid ' in command for i in self.ids)
+            if runtime:
+                owned.add(pid); self.runtime_pids.add(pid)
+            if pgid in self.groups: owned.add(pid)
+        rss=self.resident(os.getpid())+sum(row[3] for row in rows if row[0] in owned)
+        count=len(owned)+2  # controller plus the just-reaped observer
+        if count>8 or rss>4<<30: raise RuntimeError('T6 process/RSS observed cap')
+        logical=allocated=0
+        for root in [self.root,*[APP/'containers'/i for i in self.ids]]:
+            if root.is_symlink(): raise RuntimeError('owned root symlink')
+            for p in root.rglob('*'):
+                s=p.lstat()
+                if stat.S_ISREG(s.st_mode): logical+=s.st_size; allocated+=s.st_blocks*512
+        if max(logical,allocated)>4<<30: raise RuntimeError('T6 owned disk cap')
+        self.stats['peak_all_owned_processes']=max(self.stats.get('peak_all_owned_processes',0),count)
+        self.stats['peak_all_owned_rss']=max(self.stats.get('peak_all_owned_rss',0),rss)
+        self.stats['peak_owned_logical']=max(self.stats.get('peak_owned_logical',0),logical)
+        self.stats['peak_owned_allocated']=max(self.stats.get('peak_owned_allocated',0),allocated)
+        return rows
+
+    def tick(self):
+        super().tick()
+        if not self.sampling and time.monotonic()-self.extra_last>=1:
+            self.sampling=True
+            try: self.sample_extra(); self.extra_last=time.monotonic()
+            finally: self.sampling=False
+
+    def cli(self, args, *, mutate_id=None, check=True):
+        if mutate_id is not None:
+            if mutate_id not in self.ids or mutate_id not in args or args[0] not in ('create','start','exec','stop','delete'):
+                raise ValueError('unowned CLI mutation')
+            self.container_calls+=1
+        elif args != ['list','--all','--format','json']:
+            raise ValueError('unlisted read-only command')
+        env={'PATH':'/usr/bin:/bin:/usr/local/bin','HOME':'/Users/echo','LANG':'C','TMPDIR':str(self.root)}
+        child=self.start([CLI,*args],env=env,role='management')
+        deadline=time.monotonic()+20
+        try:
+            while child.poll() is None or any(k.data[0] is child for k in self.selector.get_map().values()):
+                if time.monotonic()>deadline: raise TimeoutError('CLI deadline')
+                self.tick()
+            out,err=self.logs[child.pid]
+            # Foreign configuration stdout stays only in controller memory; never write it into raw.
+            self.commands.append({'command':args[0],'owned_id':mutate_id,'returncode':child.returncode,
+                                  'stdout_sha256':hashlib.sha256(out).hexdigest(), 'stderr_sha256':hashlib.sha256(err).hexdigest()})
+            if check and child.returncode: raise RuntimeError('CLI '+args[0]+' failed: '+bytes(err[-2000:]).decode('utf8','replace'))
+            return child.returncode,bytes(out).decode()
+        finally:
+            if child.poll() is None: self.stop(child,kill=True)
+
+    def listing(self):
+        result=json.loads(self.cli(['list','--all','--format','json'])[1])
+        if not isinstance(result,list) or len({x['id'] for x in result})!=len(result): raise ValueError('invalid listing')
+        return result
+
+    def stop_groups(self):
+        for child in self.children:
+            if child.pid in self.groups:
+                try: os.killpg(child.pid,signal.SIGKILL)
+                except ProcessLookupError: pass
+                child.wait(timeout=3)
+        self.sampling=True
+        try:
+            rows=self.process_rows()
+            if any(row[2] in self.groups for row in rows): raise RuntimeError('owned process group residue')
+            self.groups.clear()
+        finally: self.sampling=False
+
+
+def build(host):
+    output=host.root/'mount'; output.mkdir(); (host.root/'gocache').mkdir()
+    env=host.environment(host.root)
+    env.update(GOROOT=str(GOROOT),GOOS='linux',GOARCH='arm64',CGO_ENABLED='0',GOTOOLCHAIN='local',
+               GOPROXY='off',GOSUMDB='off',GO111MODULE='off',GOENV='off',GOCACHE=str(host.root/'gocache'),
+               GOPATH=str(host.root/'gopath'),GOTMPDIR=str(host.root),GOTELEMETRY='off')
+    policy=control.policy(GOROOT/'bin/go',[GOROOT,HERE/'probe.go'],host.root,network=False)
+    executables=[GOROOT/'pkg/tool/darwin_arm64'/x for x in ('compile','link','asm')]
+    policy+='(allow process-fork)\n(allow process-exec '+' '.join('(literal '+control.literal(p)+')' for p in executables)+')\n'
+    child=host.grouped([GOROOT/'bin/go','build','-p=1','-trimpath','-buildvcs=false','-o',output/'probe',HERE/'probe.go'],env=env,policy=policy)
+    try: host.collect(child,seconds=90)
+    finally: host.stop_groups()
+    check_elf((output/'probe').read_bytes())
+    (output/'probe').chmod(0o555)
+    return output
+
+
+def check_elf(data):
+    import struct
+    if len(data)<64 or data[:6]!=b'\x7fELF\x02\x01' or struct.unpack_from('<H',data,18)[0]!=183:
+        raise ValueError('expected ELF64 little-endian arm64')
+    offset=struct.unpack_from('<Q',data,32)[0]; width,count=struct.unpack_from('<HH',data,54)
+    if width!=56 or count>64 or offset+width*count>len(data): raise ValueError('ELF program header boundary')
+    if any(struct.unpack_from('<I',data,offset+i*width)[0] in (2,3) for i in range(count)):
+        raise ValueError('dynamic/interpreter ELF rejected')

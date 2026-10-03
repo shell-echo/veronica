@@ -1,6 +1,6 @@
 # T7 observability feasibility result
 
-Status: result review pending; standalone proposed T7=pass. Runtime technical review closed at
+Status: accepted standalone T7=pass; independent result review 0 blocker / 0 major / 0 minor. Runtime technical review closed at
 0 blocker / 0 major / 0 minor after correction of five majors. One reviewed invocation is consumed;
 no further runtime or acquisition is permitted by this package.
 
@@ -39,7 +39,7 @@ threads/sockets closed and endpoint reuse proved. Historical acquisition records
 
 Twenty-four offline tests and dry preflight passed before the only invocation. After execution,
 raw digests, exact run matrix, frozen F1 reduction, cleanup paths and authored text/diff checks are
-verified without re-executing the consumed experiment. Result acceptance requires independent review.
+verified without re-executing the consumed experiment. Independent result review passed; this result is accepted.
 
 No architecture semantic deviation. Unix OTLP replaces the unsafe host TCP receiver filter and the
 new digest-bound runtime specification replaces the old procedural controller, as already reviewed.

@@ -490,3 +490,11 @@ execs /bin/ps in the same direct-child PID and includes that PID in the targeted
 must independently report its own RSS under the same reservation/deadline/output caps. This is
 trusted observer code, not another runtime or dependency. Thirty tests include exact query scoping
 and the actual read-only two-stage observer. No fixture or runtime envelope is relaxed.
+
+T6 corrected observer technical review closed at 0/0/0. The distinct invocation is now consumed:
+three Apple and three reference runs, 84 executed fixture groups, three physical controller kills,
+24 mutation calls, six explicitly unavailable/unexecuted family records, no errors and complete
+resource/scratch cleanup. Shared inputs and foreign state are unchanged. Thirty tests and raw
+re-reduction passed. t6_ps_observer/REPORT.md and immutable raw await independent result review.
+The first t6 unknown and owned-residue reconciliation were independently accepted as honest unknown.
+No further invocation is authorized by either consumed technical package.

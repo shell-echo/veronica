@@ -2,10 +2,10 @@
 
 ## Status and dispatch boundary
 
-`planned / phase-A-ready`. This is the concrete first implementation slice,
+`in_progress / phase-A-admission-review`. This is the concrete first implementation slice,
 indexed from [plans/README.md](../README.md). CT00 is accepted after both independent
-reviews reached `0 blocker / 0 major / 0 minor`; phase A is ready to execute now.
-The overall implementation remains planned: phase B is not ready until phase A
+reviews reached `0 blocker / 0 major / 0 minor`; phase A is now executing under owner authorization.
+Phase B remains planned and is not ready until phase A
 has supplied and independently reviewed its exact dependency closure. This is a phase boundary inside this plan, not permission to invent more
 architecture, skip dependency admission or call a partially specified build ready.
 
@@ -222,9 +222,11 @@ own new revision rather than in-place repair.
 
 ## Validation record
 
-CT01 execution has not started. CT00's independent reviews confirmed this plan's
-dispatchability and boundaries with no open finding; phase A is ready, while B has
-no admitted tools. This section will record actual checks/review when CT01 executes.
+Phase A metadata/source/license/advisory research is complete; the exact proposed
+runtime and full wheel/native closure are recorded in [toolchain admission](TOOLCHAIN_ADMISSION.md).
+No package/runtime has been acquired or executed. Standard path and document checks
+pass; independent review is pending in [CT01 review](CT01_REVIEW.md). Phase B remains
+planned until that review closes.
 
 ## Deviation
 

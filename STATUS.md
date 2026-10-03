@@ -49,9 +49,9 @@ r24、r25 及更早包均保留原始字节；它们不是 r26 的运行时 base
 两份独立修正复审均为 **0 blocker / 0 major / 0 minor**，没有开放 finding。
 已通过当前／无 Git r26 消费、源章节／ADR 闭包、文档与 Git 检查；尚未执行机器契约测试。
 
-当前下一步：[CT01 身份与引用编码](plans/contract_foundation/CONTRACT_DELIVERY.md)，整体 `planned / phase-A-ready`。
+当前下一步：[CT01 身份与引用编码](plans/contract_foundation/CONTRACT_DELIVERY.md)，整体 `in_progress / phase-A-admission-review`。
 **立即执行 A：验证工具链与完整依赖准入。** 完成独立审查后，B 实现有限的身份／引用候选，
-C 完成测试、独立审查和提交；B 目前仍未准入。该切片有三个既定阶段，尚未开始执行。
+C 完成测试、独立审查和提交；B 目前仍未准入。该切片有三个既定阶段，A 正在执行，B/C 尚未执行。
 架构剩余 0 项，CT00 剩余 0 项；完整 Contract、Application 和生产交付不等于这个首切片。
 
 继续工作时只需读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)、CT01 计划及其明确输入。

@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import secrets
 import socket
 import stat
 import threading
@@ -15,6 +16,10 @@ import control
 
 MAX_BODY = 128 << 10
 MAX_CAPTURE = 2 << 20
+
+
+def capture_nonce():
+    return secrets.token_hex(16)
 
 
 class Capture:
@@ -128,7 +133,7 @@ def config(port, token):
 
 
 class Collector:
-    def __init__(self, ps, root, binary, token, registry):
+    def __init__(self, ps, root, binary, registry):
         self.ps = ps
         self.root = root
         self.child = None
@@ -139,6 +144,8 @@ class Collector:
         registry.append(self)  # ownership survives a partially failed constructor
         root.mkdir()
         try:
+            token = capture_nonce()
+            self.nonce_digest = boundary.digest(token)
             self.capture = Capture(token)
             self.port = self.capture.port
             path = root / 'collector.json'

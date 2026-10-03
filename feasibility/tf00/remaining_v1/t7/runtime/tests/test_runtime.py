@@ -1,8 +1,10 @@
 import copy
 import importlib.util
 import json
+import os
 from pathlib import Path
 import signal
+import selectors
 import sys
 import tempfile
 import unittest
@@ -165,17 +167,99 @@ class RuntimeTests(unittest.TestCase):
     def test_reducer_exact_six_run_identity_and_fixtures(self):
         spec = importlib.util.spec_from_file_location('f1_unit', run.BASE / 'runner.py')
         f1 = importlib.util.module_from_spec(spec); sys.modules[spec.name] = f1; spec.loader.exec_module(f1)
-        r = {'errors': [], 'cleanup': True, 'ports': [12345], 'runs': []}
+        r = {'errors': [], 'cleanup': True, 'ports': [12345, 12345, 12346], 'runs': []}
         for family in run.FAMILIES:
             prefix = 't7-' + ('collector' if family == run.FAMILIES[0] else 'reference')
             for i in range(3):
                 r['runs'].append(dict(family=family, index=i, run_id=prefix+'-'+str(i), outcome='pass',
+                    port=r['ports'][i] if family == run.FAMILIES[0] else None,
                     schedule=['duplicate-delivery'], observations=[{'fixture': g} for g in fixtures.GROUPS]))
-        self.assertEqual(run.reduce_result(r, f1), 'pass')
+        original = f1.derive_hypothesis
+        with patch.object(f1, 'derive_hypothesis', wraps=original) as derive:
+            self.assertEqual(run.reduce_result(r, f1), 'pass')
+            candidates = derive.call_args.args[1]
+            self.assertEqual([len(r.resources.listener_endpoints) for c in candidates for r in c.runs], [1,1,1,0,0,0])
+            self.assertEqual([r.resources.logical_cpu for c in candidates for r in c.runs], [6,6,6,1,1,1])
+            self.assertTrue(all(r.resources.run_minutes == 7 for c in candidates for r in c.runs))
+        r['runs'][3]['port'] = 12345
+        self.assertEqual(run.reduce_result(r, f1), 'unknown')
+        r['runs'][3]['port'] = None
         r['runs'][0]['run_id'] = r['runs'][1]['run_id']
         self.assertEqual(run.reduce_result(r, f1), 'unknown')
         r['runs'].pop()
         self.assertEqual(run.reduce_result(r, f1), 'unknown')
+
+    def test_nonce_is_independent_random_per_run(self):
+        values = [transport.capture_nonce() for _ in range(20)]
+        self.assertEqual(len(set(values)), 20)
+        self.assertTrue(all(len(v) == 32 and len(bytes.fromhex(v)) == 16 for v in values))
+        with patch.object(transport.secrets, 'token_hex', return_value='fixture') as random:
+            self.assertEqual(transport.capture_nonce(), 'fixture')
+            random.assert_called_once_with(16)
+
+    def test_spec_is_digest_bound(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root/'INPUTS.json').write_text('{}'); (root/'SPEC.md').write_text('one')
+            with patch.object(run, 'HERE', root):
+                first = run.candidate_digest()
+                (root/'SPEC.md').write_text('two')
+                self.assertNotEqual(first, run.candidate_digest())
+
+    def test_drain_reads_tail_sentinel_and_eof(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ps = run.control.Processes(Path(tmp), seconds=5)
+            reader, writer = os.pipe()
+            try:
+                # Two actual reads required when chunked. No target child is spawned.
+                data = b'x' * 4096 + fixtures.SENTINELS[0].encode()
+                os.write(writer, data); os.close(writer); writer = None
+                stream = os.fdopen(reader, 'rb', buffering=0); os.set_blocking(reader, False)
+                child = Mock(pid=123); child.poll.return_value = 0
+                ps.children = [child]; ps.logs[123] = [bytearray(), bytearray()]
+                ps.selector.register(stream, selectors.EVENT_READ, (child, 0))
+                original = os.read
+                with patch.object(run.control.os, 'read', side_effect=lambda fd, n: original(fd, min(n, 4096))):
+                    ps.tick()
+                    self.assertNotIn(fixtures.SENTINELS[0].encode(), ps.logs[123][0])
+                    self.assertTrue(ps.selector.get_map())
+                    run.drain_outputs(ps)
+                self.assertFalse(ps.selector.get_map())
+                with self.assertRaises(RuntimeError):
+                    run.scan_bytes(ps.logs[123][0])
+            finally:
+                if writer is not None: os.close(writer)
+                ps.close()
+
+    def test_drain_enforces_tail_output_cap(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ps = run.control.Processes(Path(tmp), seconds=5)
+            reader, writer = os.pipe()
+            try:
+                os.write(writer, b'tail'); os.close(writer); writer = None
+                stream = os.fdopen(reader, 'rb', buffering=0); os.set_blocking(reader, False)
+                child = Mock(pid=123); child.poll.return_value = 0
+                ps.children = [child]; ps.logs[123] = [bytearray(1 << 20), bytearray()]
+                ps.selector.register(stream, selectors.EVENT_READ, (child, 0))
+                with self.assertRaisesRegex(RuntimeError, 'child output cap'):
+                    run.drain_outputs(ps)
+            finally:
+                if writer is not None: os.close(writer)
+                ps.close()
+
+    def test_acquisition_cleanup_and_unknown_on_drift(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)/'owned'; path.mkdir(); (path/'artifact').write_text('fixture')
+            r = {'cleanup': False}
+            with patch.object(run, 'verify_acquisition') as verify:
+                run.cleanup(r, None, None, [], path)
+                verify.assert_called_once_with(path)
+            self.assertTrue(r['cleanup']); self.assertTrue(r['acquisition_cleanup'])
+            path.mkdir()
+            with patch.object(run, 'verify_acquisition', side_effect=ValueError('drift')):
+                with self.assertRaises(ValueError):
+                    run.cleanup({'cleanup': False}, None, None, [], path)
+            self.assertTrue(path.exists())
 
 
 if __name__ == '__main__':

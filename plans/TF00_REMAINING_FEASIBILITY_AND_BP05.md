@@ -335,7 +335,7 @@ positive projection gets invalid-identity/lineage/digest/head counterparts. Dupl
 telemetry must not create authoritative events or usage. Infrastructure or cleanup uncertainty remains
 unknown; neither reference nor unit tests alone make T7 pass.
 
-Budget: 2 CPU, 4 GiB aggregate observed RSS abort threshold, 512 MiB owned scratch, four simultaneous
+Budget: 6 logical CPU budget, 4 GiB aggregate observed RSS abort threshold, 512 MiB runtime scratch plus the fixed <128 MiB acquisition input, four simultaneous
 owned children including observers, one controller capture thread, zero containers/VMs and one retained
 loopback sink port per run (three total allocations). At least 1 GiB free before START. Main phase
 360 seconds, dedicated terminal phase 30 seconds with uncatchable timeout propagation. Collector
@@ -417,3 +417,13 @@ recovery conditions; it does not authorize a retry or an architecture veto witho
 Raw upstream metadata/license/source bytes are preserved with URL and digest, including any upstream
 whitespace/line endings; these are data-only exceptions to authored-text formatting checks. Standard
 `git diff --check` is run and any such raw-only diagnostics are attributed rather than normalized.
+
+T7 correction consolidates the five runtime review findings inside the existing work item. The
+exact experiment specification is t7/runtime/SPEC.md and is included in its technical digest.
+Only the old readiness's twelve fixture groups/outcome rules are consumed; its old runtime/terminal
+controller is replaced explicitly by this successor. Each Collector owns a random 128-bit capture
+nonce and one run-local port; reference runs have none. The CPU budget covers the controller and
+helpers (Go's GOMAXPROCS=2 is not a host CPU quota), and the declared seven-minute envelope includes
+main plus terminal. Reaped child pipes must drain to EOF under caps before secret-absence claims.
+The exact admitted acquisition root is consumed and removed alongside runtime scratch in every
+post-START terminal; failure to remove either is unknown with residue recorded.

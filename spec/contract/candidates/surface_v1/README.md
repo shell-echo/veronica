@@ -52,7 +52,10 @@ labels. The context asserts them separately; it does not authenticate an owner o
 prove the referenced policy. A complete binding means owner, ownership boundary,
 tier, concept, version, validation, compatibility and migration are kept distinct.
 Even identical policy labels cannot collapse distinct surface identities. All six
-tiers are exercised as fixtures; none is activated by a passing test.
+tiers are exercised as fixtures; none is activated by a passing test. Surfaces of
+one concept may use independent implementations or partial primitive sharing.
+Only declared reuse is checked; an input cannot invent or change that declaration.
+Every fixture source key is bound to its specific checker/probe kind.
 
 ## Source, checker and fixture trace
 
@@ -61,7 +64,7 @@ tiers are exercised as fixtures; none is activated by a passing test.
 | Member 00 Project concept audit, all 55 rows and five outcome definitions | retain/merge/demote/rename/remove and every disposition; grouped labels stay grouped | catalog audit projection; all rows/all wrong outcomes in unit tests; audit-* cases |
 | Member 01 Kernel Admission Matrix, all 34 rows and four category definitions | mutually exclusive category; all consumer/authority/rationale/demotion/open-evidence columns preserved | catalog admission projection; every row against all categories; category-* cases |
 | ADR-BP00-002-R2 Decision tier table, all six rows | exact consumer/authority/compatibility/versioning/evolution commitments; no tier order | catalog tiers projection; six declarations, all binding substitutions and all tier transitions |
-| ADR-BP00-002-R2 explicit mapping paragraph; member 00 Contract stability boundary | each reused surface retains identity, authority, validation, version, compatibility and migration | primitive_mappings context closure; separate-application-extension-mappings, collapse/drop negatives; local private reuse retains private consumption |
+| ADR-BP00-002-R2 explicit mapping paragraph; member 00 Contract stability boundary | each reused surface retains identity, authority, validation, version, compatibility and migration | exact declared primitive and ordered mappings; independent/partial reuse positives; unknown/subset/superset/reordered/substituted mapping negatives; private reuse stays local |
 | ADR-BP00-002-R2 adapter_private row and final fixture | private surface is consumed only within its declared ownership boundary, never as a platform fact | private use, cross-component, private-as-platform-fact cases; constructor rejects external private consumer |
 | ADR-BP00-002-R2 persistent_internal row and first fixture | durable use requires explicit persistence governance and no public promotion | internal-persisted-without-public-promotion, missing/wrong representation and concept mismatch tests |
 | ADR-BP00-002-R2 experimental/public rows and second/third fixtures; member 01 last admission fixture | external users, component tests, storage and implementation success do not promote a tier/category or create a Gate | promotion probes across all tiers/observations; source category comparisons remain unchanged |
@@ -95,7 +98,7 @@ env -i PATH=/usr/bin:/bin LC_ALL=C /usr/bin/python3 -I -S -B spec/contract/candi
 env -i PATH=/usr/bin:/bin LC_ALL=C /usr/bin/python3 -I -S -B spec/contract/candidates/surface_v1/run.py tests
 ```
 
-All 55 fixtures and 26 unit tests must run. Results explicitly keep platform_gate,
+All 55 fixtures and 28 unit tests must run. Results explicitly keep platform_gate,
 surface_issued and operation_authorized false. Missing/unknown cases/files/checks,
 source/tool byte drift or failed accepted r26 consumption stop the run.
 

@@ -142,21 +142,12 @@ class Snapshot:
                 if surface['binding']['tier'] == 'adapter_private' and consumer['boundary'] != surface['binding']['boundary']:
                     reject('semantic', 'private-boundary')
             self._surfaces[surface['id']] = surface
-        cohorts = {}
-        for surface in self._surfaces.values():
-            cohorts.setdefault(surface['binding']['concept'], []).append(surface)
-        primitives, mapped_sets = set(), []
+        self._primitives = {}
         for mapping in data['primitive_mappings']:
-            self.evaluate('reuse', mapping)
-            if mapping['primitive'] in primitives:
+            self._mapping_bindings(mapping)
+            if mapping['primitive'] in self._primitives:
                 reject('semantic', 'duplicate-primitive')
-            primitives.add(mapping['primitive'])
-            mapped_sets.append({m['surface_id'] for m in mapping['mappings']})
-        for cohort in cohorts.values():
-            if len({s['binding']['tier'] for s in cohort}) > 1:
-                identities = {s['id'] for s in cohort}
-                if not any(identities <= mapped for mapped in mapped_sets):
-                    reject('semantic', 'cross-tier-mapping-unresolved')
+            self._primitives[mapping['primitive']] = copy.deepcopy(mapping)
 
     def surface(self, identity):
         if identity not in self._surfaces:
@@ -168,6 +159,15 @@ class Snapshot:
         if surface['binding'] != value:
             reject('semantic', 'binding-substitution')
         return surface
+
+    def _mapping_bindings(self, value):
+        label(value['primitive'])
+        seen = set()
+        for mapping in value['mappings']:
+            surface = self.binding(mapping['surface_id'], mapping['binding'])
+            if surface['id'] in seen:
+                reject('semantic', 'duplicate-mapping')
+            seen.add(surface['id'])
 
     def evaluate(self, check, value):
         self._schemas.check('surface', value, check)
@@ -189,13 +189,12 @@ class Snapshot:
                 reject('semantic', 'private-fact-promotion')
             return 'fixture-use-binding-consistent'
         if check == 'reuse':
-            label(value['primitive'])
-            seen = set()
-            for mapping in value['mappings']:
-                surface = self.binding(mapping['surface_id'], mapping['binding'])
-                if surface['id'] in seen:
-                    reject('semantic', 'duplicate-mapping')
-                seen.add(surface['id'])
+            declared = self._primitives.get(value['primitive'])
+            if declared is None:
+                reject('semantic', 'unknown-primitive')
+            self._mapping_bindings(value)
+            if value != declared:
+                reject('semantic', 'primitive-mapping-substitution')
             return 'fixture-explicit-mappings-preserved'
         if check == 'durable':
             surface = self.surface(value['surface_id'])
@@ -226,6 +225,18 @@ class Snapshot:
         reject('shape', 'unknown-check')
 
 
+def validate_source(case):
+    source = {'audit': 'bp00.audit', 'admission': 'bp00.admission',
+              'use': 'bp00.tiers', 'reuse': 'bp00.tiers', 'durable': 'bp00.tiers',
+              'promotion': 'bp00.tiers', 'boundary': 'bp00.admission'}.get(case['check'])
+    if source is None:
+        reject('shape', 'unknown-check')
+    if case['check'] == 'boundary' and type(case['input']) is dict and case['input'].get('kind') == 'private_identity_substitution':
+        source = 'bp01.workflow'
+    if case['source'] != source:
+        reject('semantic', 'fixture-source')
+
+
 def run_fixtures(root=ROOT):
     schemas = Schemas(root / 'schemas')
     catalog = Catalog(common.read_json(root / 'catalog.json'))
@@ -239,6 +250,7 @@ def run_fixtures(root=ROOT):
         if case['id'] in seen:
             reject('semantic', 'duplicate-fixture')
         seen.add(case['id'])
+        validate_source(case)
         try:
             result = {'outcome': 'pass', 'value': snapshot.evaluate(case['check'], case['input'])}
         except Rejection as exc:

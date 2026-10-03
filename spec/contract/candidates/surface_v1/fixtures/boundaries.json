@@ -200,6 +200,37 @@
             }
           }
         ]
+      },
+      {
+        "primitive": "fixture.shared-code",
+        "mappings": [
+          {
+            "surface_id": "application",
+            "binding": {
+              "concept": "fixture.TaskView",
+              "tier": "application_facing_stable",
+              "owner": "fixture.owner.application",
+              "boundary": "fixture.kernel",
+              "version": "fixture.v1",
+              "validation": "fixture.validation.application",
+              "compatibility": "fixture.compatibility.application",
+              "migration": "fixture.migration.application"
+            }
+          },
+          {
+            "surface_id": "extension",
+            "binding": {
+              "concept": "fixture.TaskView",
+              "tier": "public_extension_stable",
+              "owner": "fixture.owner.extension",
+              "boundary": "fixture.kernel",
+              "version": "fixture.v1",
+              "validation": "fixture.validation.extension",
+              "compatibility": "fixture.compatibility.extension",
+              "migration": "fixture.migration.extension"
+            }
+          }
+        ]
       }
     ]
   },

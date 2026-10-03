@@ -32,10 +32,11 @@ The entire context is detached from caller input; returned rows/surfaces are cop
 
 Each primitive mapping is {primitive, mappings}; mappings has at least two distinct
 surface IDs and each one's full binding. Primitive IDs are unique in the context.
-When one concept appears in multiple tiers, at least one mapping must account for
-the entire declared concept cohort. A missing member leaves this finite fixture
-proof unresolved. This closure rule is not a new production policy requiring all
-implementations to share a primitive. Local private mappings remain private: mapping
+Each surface already declares its concept and tier. Different surfaces of the same
+concept may have independent implementations or share only some primitives; the
+context may have no primitive mappings. Only actual declared reuse is checked.
+A reuse input must name a known primitive and match its entire ordered mapping
+list, including each exact surface binding. Local private mappings remain private:
 code reuse never permits an external consumer or platform-fact use.
 
 ## Checks
@@ -45,7 +46,7 @@ code reuse never permits an external consumer or platform-fact use.
 | audit | candidate, outcome, disposition | Compare exact known source row/outcome/full disposition. No fuzzy alias interpretation. |
 | admission | audit_set, category, basis | Category must equal source; accepted_blueprint/database_presence/component_test/implementation_success/public_tier cannot alter it. Consistency is not an admission decision. |
 | use | surface_id, consumer {id,boundary}, binding, use_kind | Resolve declaration, compare full binding and exact consumer; governed_surface use of adapter_private rejects. No actual access or permission granted. |
-| reuse | primitive, mappings [{surface_id,binding}, ...] | Resolve all mappings, reject duplicate identities or missing/substituted metadata. Equal policy labels are allowed but do not merge surfaces. |
+| reuse | primitive, mappings [{surface_id,binding}, ...] | Resolve an already declared primitive and require its complete ordered mapping list; reject unknown names, subset/superset/reordering or substituted metadata. Equal policy labels do not merge surfaces. |
 | durable | surface_id, storage_surface_id | Known governed source plus persistent_internal representation of the same fixture concept; preserve original tier. An already persistent surface may name itself. Local private storage lifecycle is outside this probe. |
 | promotion | surface_id, requested_tier, observation | Same tier returns unchanged/non-grant flags; every changed tier requires separate authority, regardless of any listed observation. No positive promotion/demotion API. |
 | boundary | closed kind-specific union below | Source-required negative probes or retained obligation only. |
@@ -71,14 +72,19 @@ authorization decisions or production acceptance outputs.
 boundaries.json has fixture_format=ct03-fixtures-v1, context and nonempty cases.
 Each case has a unique id, a closed check/source key, raw input and exact expected
 pass value or rejection layer/code. The runner checks the exact fixture filename
-set and never skips an unknown/malformed case. The source trace is in README.md.
+set and never skips an unknown/malformed case. Source keys bind to check/probe kind:
+audit -> bp00.audit; admission -> bp00.admission; use/reuse/durable/promotion ->
+bp00.tiers; private_identity_substitution -> bp01.workflow; all other boundary
+probes -> bp00.admission. A wrong known source rejects the entire envelope before
+evaluating the case, even if its expected result is rejection. The source trace
+is in README.md.
 
 | Layer | Representative codes |
 |---|---|
 | parse/canonical/resource | Existing CT01 duplicate-key, unicode, nfc, size and depth codes |
 | shape | schema, schema-identity, schema-closure, schema-reference, unknown-check, fixture-closure |
-| semantic/source | source-projection-drift, source-table, source-vocabulary, unknown-source-row, audit-disposition, category-change |
-| semantic/binding | unknown-surface, duplicate-surface, duplicate-consumer, consumer-substitution, binding-substitution, duplicate-mapping, duplicate-primitive, cross-tier-mapping-unresolved |
+| semantic/source | source-projection-drift, source-table, source-vocabulary, unknown-source-row, fixture-source, audit-disposition, category-change |
+| semantic/binding | unknown-surface, duplicate-surface, duplicate-consumer, consumer-substitution, binding-substitution, duplicate-mapping, duplicate-primitive, unknown-primitive, primitive-mapping-substitution |
 | semantic/non-promotion | private-boundary, private-fact-promotion, persistent-governance-unresolved, storage-concept-mismatch, private-storage-outside-probe, promotion-requires-authority |
 | semantic/negative probe | private-identity-not-platform-fact, authoritative-fact-unresolved, not-core-row, optional-plan-not-mandatory, duplicate-fixture |
 

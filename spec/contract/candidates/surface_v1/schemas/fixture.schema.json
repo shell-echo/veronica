@@ -32,8 +32,7 @@
               "bp00.audit",
               "bp00.admission",
               "bp00.tiers",
-              "bp01.workflow",
-              "ct03.encoding"
+              "bp01.workflow"
             ]
           },
           "input": {},

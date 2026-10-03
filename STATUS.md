@@ -64,8 +64,9 @@ A 工具链准入、B 有限候选实现、C 验证和审查均已闭合。当�
 r26 strict consumption 均通过。无新增依赖／安装／服务，身份与作用域不产生授权。
 
 当前执行 [CT03：F00.2 表面分级与 Kernel 准入边界](plans/CT03_SURFACE_AND_ADMISSION_BOUNDARIES.md)，
-`in_progress / independent-review-pending`。55 条概念处置、34 条准入规则及六种稳定性等级已完整编码；
-当前／无 Git 55 个样例、26 项测试和 CT01/CT02 回归通过。下一步独立审查、必要修正及本地收口。
+`in_progress / correction-review-pending`。55 条概念处置、34 条准入规则及六种稳定性等级已完整编码；
+初审发现的 3 项 Major 已修复，当前／无 Git 55 个样例、28 项测试和 CT01/CT02 回归通过。
+下一步对修正候选独立复审及本地收口。
 之后仍有其余 F00 基础义务、F01-F11 领域／治理／Gate／证据规则、完整 Contract 收口和 Application。
 架构、CT00、CT01、CT02 各自剩余 0 项，完整项目尚未完成。本轮内容已本地提交，**未推送**。
 

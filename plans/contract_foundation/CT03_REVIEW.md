@@ -2,16 +2,30 @@
 
 ## Current state
 
-Implementation and writer checks are complete. Independent non-author review of
-the exact candidate is pending; the slice is not yet accepted. Reviewers receive
-candidate commit identity in task context, not as a semantic input here.
+The initial independent security review found 0 blocker / 2 major / 0 minor;
+the independent semantic review found 0 blocker / 1 major / 0 minor. These are
+three distinct findings. Corrections are implemented and await exact-candidate
+re-review; the slice is not yet accepted. Reviewers receive candidate commit
+identity in task context, not as a semantic input here.
+
+## Review corrections
+
+- Reuse now resolves a detached registry of declared primitive mappings and requires
+  complete ordered equality. Unknown primitive names, subsets, supersets, reordered
+  lists and substituted bindings reject; the positive example is explicitly declared.
+- Fixture source keys bind to checker/probe kind. Every known-but-wrong source is
+  tested, and source mismatch rejects the envelope outside expected case outcomes.
+- Same-concept surfaces no longer require a shared primitive spanning all tiers.
+  Separate implementations and partial sharing have positive tests. Only declared
+  actual reuse carries mapping obligations; no upstream implementation coupling
+  is invented by this finite candidate.
 
 ## Validation
 
 - Complete source projection preserves **55 audit rows, 34 admission rows and six
   tier rows**, every column and row order. Selected r26 strict accepted consumption
   and exact verifier/member hashes pass before the supported candidate run.
-- Current and relocated no-Git runs both pass **55 fixtures and 26 unit tests**.
+- Current and relocated no-Git runs both pass **55 fixtures and 28 unit tests**.
   Every audit row is tested against all wrong outcomes; every admission row against
   all four categories. All six tiers, all binding fields and every requested tier
   transition are covered without a maturity-order assumption.
@@ -35,9 +49,10 @@ candidate commit identity in task context, not as a semantic input here.
 
 ## Deviation
 
-None. The explicit cross-tier context mapping closure was clarified in the plan
-before implementation. It closes finite fixture proof, not a production policy
-requiring all implementations to share one primitive. Consumed inputs are unchanged.
+The initial cohort-wide primitive requirement exceeded the accepted source and
+was removed. The plan was updated before correction; exact declared reuse/source
+binding checks now match the intended boundary. Scope, write paths, dependencies
+and consumed inputs are unchanged.
 
 ## Remaining risk
 

@@ -27,6 +27,7 @@ class SurfaceTests(unittest.TestCase):
         cls.catalog = v.Catalog(cls.catalog_data)
         data = v.common.read_json(ROOT / 'fixtures/boundaries.json')
         cls.context = data['context']
+        cls.fixture_cases = data['cases']
         cls.snapshot = v.Snapshot(cls.context, cls.schemas, cls.catalog)
         cls.cases = {c['id']: c['input'] for c in data['cases']}
 
@@ -95,8 +96,10 @@ class SurfaceTests(unittest.TestCase):
         self.assertEqual(catalog.row('tiers', 'adapter_private')['Consumer'], 'one Adapter/implementation ownership boundary')
         data = copy.deepcopy(self.context); snapshot = v.Snapshot(data, self.schemas, catalog)
         data['surfaces'].clear()
+        data['primitive_mappings'].clear()
         surface = snapshot.surface('private'); surface['binding']['tier'] = 'public_extension_stable'
         self.assertEqual(snapshot.evaluate('use', self.cases['use-private']), 'fixture-use-binding-consistent')
+        self.assertEqual(snapshot.evaluate('reuse', self.cases['separate-application-extension-mappings']), 'fixture-explicit-mappings-preserved')
 
     def test_surface_and_consumer_duplicates_reject(self):
         data = copy.deepcopy(self.context); data['surfaces'].append(copy.deepcopy(data['surfaces'][0]))
@@ -152,18 +155,20 @@ class SurfaceTests(unittest.TestCase):
         a, b = data['surfaces'][:2]
         for field in ['owner', 'validation', 'compatibility', 'migration']:
             b['binding'][field] = a['binding'][field]
-        data['primitive_mappings'][0]['mappings'] = [{'surface_id': s['id'], 'binding': copy.deepcopy(s['binding'])} for s in data['surfaces']]
+        by_id = {s['id']: s['binding'] for s in data['surfaces']}
+        for mapping in data['primitive_mappings']:
+            for member in mapping['mappings']: member['binding'] = copy.deepcopy(by_id[member['surface_id']])
         snapshot = v.Snapshot(data, self.schemas, self.catalog)
         mappings = [{'surface_id': s['id'], 'binding': s['binding']} for s in [a, b]]
-        self.assertEqual(snapshot.evaluate('reuse', {'primitive': 'same.code', 'mappings': mappings}), 'fixture-explicit-mappings-preserved')
+        self.assertEqual(snapshot.evaluate('reuse', {'primitive': 'fixture.shared-code', 'mappings': mappings}), 'fixture-explicit-mappings-preserved')
 
     def test_local_private_reuse_does_not_become_cross_boundary_consumption(self):
         data = copy.deepcopy(self.context)
         private = copy.deepcopy(data['surfaces'][-1]); private['id'] = 'private.other'
         data['surfaces'].append(private)
-        data['primitive_mappings'][0]['mappings'].append({'surface_id': private['id'], 'binding': copy.deepcopy(private['binding'])})
-        snapshot = v.Snapshot(data, self.schemas, self.catalog)
         mappings = [{'surface_id': s['id'], 'binding': s['binding']} for s in data['surfaces'][-2:]]
+        data['primitive_mappings'].append({'primitive': 'local.code', 'mappings': copy.deepcopy(mappings)})
+        snapshot = v.Snapshot(data, self.schemas, self.catalog)
         self.assertEqual(snapshot.evaluate('reuse', {'primitive': 'local.code', 'mappings': mappings}), 'fixture-explicit-mappings-preserved')
         self.rejected('semantic', 'private-fact-promotion', snapshot.evaluate, 'use', {**self.cases['use-private'], 'use_kind': 'governed_surface'})
 
@@ -183,13 +188,39 @@ class SurfaceTests(unittest.TestCase):
             if row['Admission'] == 'Kernel Core':
                 self.rejected('semantic', 'authoritative-fact-unresolved', self.snapshot.evaluate, 'boundary', {'kind': 'core_from_telemetry', 'audit_set': row['Audit set']})
 
-    def test_cross_tier_concept_needs_complete_explicit_mapping(self):
+    def test_cross_tier_concept_may_have_independent_or_partially_shared_implementations(self):
         data = copy.deepcopy(self.context); data['primitive_mappings'].clear()
-        self.rejected('semantic', 'cross-tier-mapping-unresolved', v.Snapshot, data, self.schemas, self.catalog)
-        data = copy.deepcopy(self.context); data['primitive_mappings'][0]['mappings'].pop()
-        self.rejected('semantic', 'cross-tier-mapping-unresolved', v.Snapshot, data, self.schemas, self.catalog)
+        snapshot = v.Snapshot(data, self.schemas, self.catalog)
+        for name in ['application', 'extension', 'internal', 'persistent', 'experiment', 'private']:
+            self.assertEqual(snapshot.evaluate('use', self.cases['use-' + name]), 'fixture-use-binding-consistent')
+        data = copy.deepcopy(self.context); data['primitive_mappings'] = [data['primitive_mappings'][1]]
+        snapshot = v.Snapshot(data, self.schemas, self.catalog)
+        self.assertEqual(snapshot.evaluate('reuse', self.cases['separate-application-extension-mappings']), 'fixture-explicit-mappings-preserved')
+        self.assertEqual(snapshot.evaluate('use', self.cases['use-internal']), 'fixture-use-binding-consistent')
         data = copy.deepcopy(self.context); data['primitive_mappings'].append(copy.deepcopy(data['primitive_mappings'][0]))
         self.rejected('semantic', 'duplicate-primitive', v.Snapshot, data, self.schemas, self.catalog)
+
+    def test_reuse_resolves_known_primitive_and_complete_ordered_declaration(self):
+        value = copy.deepcopy(self.cases['separate-application-extension-mappings'])
+        value['primitive'] = 'completely.undeclared'
+        self.rejected('semantic', 'unknown-primitive', self.snapshot.evaluate, 'reuse', value)
+        original = copy.deepcopy(self.context['primitive_mappings'][0])
+        subset = copy.deepcopy(original); subset['mappings'].pop()
+        self.rejected('semantic', 'primitive-mapping-substitution', self.snapshot.evaluate, 'reuse', subset)
+        reordered = copy.deepcopy(original); reordered['mappings'].reverse()
+        self.rejected('semantic', 'primitive-mapping-substitution', self.snapshot.evaluate, 'reuse', reordered)
+        superset = copy.deepcopy(self.cases['separate-application-extension-mappings']); superset['mappings'].append(copy.deepcopy(original['mappings'][2]))
+        self.rejected('semantic', 'primitive-mapping-substitution', self.snapshot.evaluate, 'reuse', superset)
+        substituted = copy.deepcopy(self.cases['separate-application-extension-mappings']); substituted['mappings'][1] = copy.deepcopy(original['mappings'][2])
+        self.rejected('semantic', 'primitive-mapping-substitution', self.snapshot.evaluate, 'reuse', substituted)
+
+    def test_all_known_but_wrong_fixture_sources_reject(self):
+        sources = ['bp00.audit', 'bp00.admission', 'bp00.tiers', 'bp01.workflow']
+        for case in self.fixture_cases:
+            v.validate_source(case)
+            for source in sources:
+                if source != case['source']:
+                    self.rejected('semantic', 'fixture-source', v.validate_source, {**case, 'source': source})
 
     def test_empty_targets_do_not_waive_kernel_or_require_plans(self):
         self.assertEqual(self.snapshot.evaluate('boundary', {'kind': 'empty_extension_targets', 'targets': []}), 'kernel-portability-still-required')
@@ -224,6 +255,9 @@ class SurfaceTests(unittest.TestCase):
             for directory in ['schemas', 'fixtures']: shutil.copytree(ROOT / directory, root / directory)
             shutil.copy2(ROOT / 'catalog.json', root / 'catalog.json')
             path = root / 'fixtures/boundaries.json'; data = json.loads(path.read_text())
+            data['cases'][0]['source'] = 'bp01.workflow'; path.write_text(json.dumps(data))
+            self.rejected('semantic', 'fixture-source', v.run_fixtures, root)
+            data['cases'][0]['source'] = 'bp00.audit'
             data['cases'][1]['id'] = data['cases'][0]['id']; path.write_text(json.dumps(data))
             self.rejected('semantic', 'duplicate-fixture', v.run_fixtures, root)
             (root / 'fixtures/extra.json').write_text('{}')

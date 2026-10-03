@@ -106,7 +106,7 @@
 | `ADR-BP02R3-003-R1` | `veronica-adr-c14n-v2` | `sha256:e95d581ccd5262364eb1aea1bafdca04b360f26b2c647fb94570d277550e2658` |
 | `ADR-BP02R3-004-R1` | `veronica-adr-c14n-v2` | `sha256:9a4730c671c04910387b7b801d49c88f532f2c1aa5b816d6b4570ebdf9beb01d` |
 | `ADR-BP05-001-R1` | `veronica-adr-c14n-v2` | `sha256:b71baec5c32611f0cbbbc0f73415ef9e20593a2052ca707c64c76339c5cc9636` |
-| `ADR-BP05-002-R1` | `veronica-adr-c14n-v2` | `sha256:e75036fed2bec0484598737ffa3458b25ea2b07456a148c1819c26b04d78277e` |
+| `ADR-BP05-002-R1` | `veronica-adr-c14n-v2` | `sha256:c480bd0b4ab60ecfd808802b37cb358e930666c14b66e89c62860bd39f6447d4` |
 | `ADR-BP05-003-R1` | `veronica-adr-c14n-v2` | `sha256:056490e7cc50178a6b20e239642d0810a123783fe509938500b2abb3d8ff4cc3` |
 | `ADR-BP05-004-R1` | `veronica-adr-c14n-v2` | `sha256:5edd61a3420dda7ac39f9db2a734f0e347fa09a8b3009c642bd8ebeb3e8dd700` |
 <!-- ADR-EFFECTIVE-END -->
@@ -3136,7 +3136,7 @@ closed. Content-consistency review is not executable platform evidence.
 ## Typed Gate subjects, evidence and directed maturity catalog
 
 - Decision Revision identity: `ADR-BP05-002-R1`
-- Owner: BP05 Gate Definition, Applicability, Result and Evidence Trust authorities
+- Owner: BP05 Gate Definition, Applicability, Result, Evidence Trust and Assessment Environment authorities
 
 ### Context
 
@@ -3146,7 +3146,7 @@ maturity result and cannot supply another owner's facts.
 
 ### Decision
 
-Adopt member 11 closed typed Gate subject union and closed Gate/dependency catalog. Each artifact verifies its own typed content, issuer, exact subject and current applicability. Contract encodes the defined semantics and cannot add a branch/Gate or weaken a mandatory predecessor. Evidence integrity, authenticity, completeness, current trust, scope and data permissions are independent. Passed/failed/unresolved results are immutable and do not perform separate freeze, admission or approval decisions. Repository review and Git provide none of those facts. BP05 Assessment Environment Authority alone owns the declarative EnvironmentRevision and current/replacement/revocation disposition; BP02/BP03/BP04 retain source facts. Exact admission/execution and deployment/evaluation bindings are required; qualification preserves each implementation's own environment and evaluates explicit common conditions. Drift, wrong issuer, missing currentness or mismatched environment fails closed; test evidence never silently becomes deployment proof.
+Adopt member 11 closed typed Gate subject union and closed Gate/dependency catalog. Each artifact verifies its own typed content, issuer, exact subject and current applicability. Contract encodes the defined semantics and cannot add a branch/Gate or weaken a mandatory predecessor. Evidence integrity, authenticity, completeness, current trust, scope and data permissions are independent. Passed/failed/unresolved results are immutable and do not perform separate freeze, admission or approval decisions. Repository review and Git provide none of those facts. BP05 Assessment Environment Authority alone owns the declarative EnvironmentRevision and current/replacement/revocation disposition; Each source retains its respective existing Contract revision, Application dependency-lock/baseline/integration, Deployment configuration, or applicable BP02/BP03/BP04 authority. Exact admission/execution and deployment/evaluation bindings are required; qualification preserves each implementation's own environment and evaluates explicit common conditions. Drift, wrong issuer, missing currentness or mismatched environment fails closed; test evidence never silently becomes deployment proof.
 
 ### Alternatives and tradeoffs
 

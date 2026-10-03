@@ -1,6 +1,6 @@
 # Architecture completion proposal validation
 
-Status: first independent review received; corrected proposals pass revalidation; exact re-review pending.
+Status: BP02 exact re-review passed 0/0/0; BP05 authority-list consistency correction awaits exact re-review.
 Everything below is Repository content validation of unissued proposals. It is
 not architecture acceptance, platform Evidence, a Gate result or runtime proof.
 
@@ -43,7 +43,7 @@ BP02 completion. Inherited BP00/BP01/BP03/BP04 meanings are not reopened.
 | Witness coverage | Every source owner retained; positive, denied/unresolved, conflict/drift and repeated-failure obligations remain | BP05 10 and inherited 01-08 |
 | Independence | Two materially different actual implementations; reference/mock/replay/endpoint-only changes do not count | BP05 10 |
 | Gate subject and Evidence | Typed branch content; integrity/authenticity/current trust/applicability/completeness separate; no Git fallback | BP05 11 |
-| Environment | Single BP05 description owner; exact test/admission and deployment/evaluation binding, currentness and drift; source resource/configuration/security facts remain with BP02/BP03/BP04 | BP05 11 |
+| Environment | Single BP05 description owner; exact test/admission and deployment/evaluation binding, currentness and drift; source facts remain with their respective Contract/Application/Deployment and BP02/BP03/BP04 authorities | BP05 11 |
 | Freeze | Eight exact passed inputs; no self-Digest cycle; qualification/ExtensionFreezeGate do not activate ports | BP05 12 |
 | Evaluation | ProductionReadinessGate is the sole required post-freeze consumption point; quality cannot replace Kernel proof | BP05 10/11/12 |
 | Production | Formal activation/environment/readiness and exact approval remain separate from operation/commercial authority | BP02 09 / BP05 12 / BP03 04 |
@@ -83,3 +83,11 @@ None of these corrections issues a canonical identity, accepts a draft or runs a
 Corrected previews again pass candidate integrity, all inherited-payload equality,
 proposed record grammar, no-Git/adversarial self-tests, draft/ADR source equality,
 owned-path and text/link checks. The r24 accepted input still verifies unchanged.
+
+BP02 exact re-review closed all 3 major / 1 minor findings with **0/0/0**; its
+content and record bindings are now independently reviewed and unchanged.
+BP05 re-review found **0 blocker / 1 major / 0 minor**: the new Environment
+Authority was omitted from the ADR Owner line, and the source-owner summary did
+not name Contract/Application/Deployment authorities. The owner list and both
+normative summaries now retain every source's own authority. No environment
+behavior or subject/Gate ordering changed; BP05 exact re-review remains pending.

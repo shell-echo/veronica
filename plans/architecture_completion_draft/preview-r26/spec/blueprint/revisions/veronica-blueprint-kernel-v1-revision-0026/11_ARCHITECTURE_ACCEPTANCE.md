@@ -54,7 +54,9 @@ BP05 Assessment Environment Authority owns immutable `EnvironmentRevision` and
 its current/replacement/revocation disposition for one explicitly scoped assessment
 environment. This is a declarative description of the conditions assessed by a
 Gate, not ownership of physical resources, allocation, configuration activation,
-Tenant policy or a deployment. Those source facts remain BP02/BP03/BP04-owned.
+Tenant policy or a deployment. Their source facts remain with their respective existing authorities: Contract
+revision, Application dependency-lock/baseline/integration, Deployment configuration,
+and the applicable BP02 lifecycle, BP03 policy and BP04 resource/observation owners.
 
 A revision binds its authority-issued identity and content Digest, purpose and
 scope/lineage, exact platform/toolchain/build/dependency and component identities,

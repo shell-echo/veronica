@@ -161,7 +161,7 @@ closed. Content-consistency review is not executable platform evidence.
 ## Typed Gate subjects, evidence and directed maturity catalog
 
 - Decision Revision identity: `ADR-BP05-002-R1`
-- Owner: BP05 Gate Definition, Applicability, Result and Evidence Trust authorities
+- Owner: BP05 Gate Definition, Applicability, Result, Evidence Trust and Assessment Environment authorities
 
 ### Context
 
@@ -171,7 +171,7 @@ maturity result and cannot supply another owner's facts.
 
 ### Decision
 
-Adopt member 11 closed typed Gate subject union and closed Gate/dependency catalog. Each artifact verifies its own typed content, issuer, exact subject and current applicability. Contract encodes the defined semantics and cannot add a branch/Gate or weaken a mandatory predecessor. Evidence integrity, authenticity, completeness, current trust, scope and data permissions are independent. Passed/failed/unresolved results are immutable and do not perform separate freeze, admission or approval decisions. Repository review and Git provide none of those facts. BP05 Assessment Environment Authority alone owns the declarative EnvironmentRevision and current/replacement/revocation disposition; BP02/BP03/BP04 retain source facts. Exact admission/execution and deployment/evaluation bindings are required; qualification preserves each implementation's own environment and evaluates explicit common conditions. Drift, wrong issuer, missing currentness or mismatched environment fails closed; test evidence never silently becomes deployment proof.
+Adopt member 11 closed typed Gate subject union and closed Gate/dependency catalog. Each artifact verifies its own typed content, issuer, exact subject and current applicability. Contract encodes the defined semantics and cannot add a branch/Gate or weaken a mandatory predecessor. Evidence integrity, authenticity, completeness, current trust, scope and data permissions are independent. Passed/failed/unresolved results are immutable and do not perform separate freeze, admission or approval decisions. Repository review and Git provide none of those facts. BP05 Assessment Environment Authority alone owns the declarative EnvironmentRevision and current/replacement/revocation disposition; Each source retains its respective existing Contract revision, Application dependency-lock/baseline/integration, Deployment configuration, or applicable BP02/BP03/BP04 authority. Exact admission/execution and deployment/evaluation bindings are required; qualification preserves each implementation's own environment and evaluates explicit common conditions. Drift, wrong issuer, missing currentness or mismatched environment fails closed; test evidence never silently becomes deployment proof.
 
 ### Alternatives and tradeoffs
 

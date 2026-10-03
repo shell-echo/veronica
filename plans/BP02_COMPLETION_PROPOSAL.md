@@ -2,7 +2,7 @@
 
 ## Status, scope and authority
 
-`in_progress / independent-review-pending; unissued-proposal`. This is one non-authoritative complete proposal,
+`in_progress / independently-reviewed-awaiting-owner-issuance; unissued-proposal`. This is one non-authoritative complete proposal,
 not identity issuance, canonical path activation, Blueprint acceptance or trust input.
 The [delivery plan](BP02_COMPLETION_AND_BP05_DELIVERY.md) governs scope, risks and reviews.
 BP02 completes member-03 deferred owner semantics. The source is exact accepted r24.
@@ -91,3 +91,6 @@ The BP05 successor remains conditional on this package passing real strict accep
 No automatic substitution is permitted if review changes either content binding.
 
 Validation and semantic cases: [review record](architecture_completion_draft/REVIEW.md).
+
+Independent exact-proposal re-review: **0 blocker / 0 major / 0 minor**.
+The reviewed content/record bindings above are unchanged; this review is not issuance or acceptance.

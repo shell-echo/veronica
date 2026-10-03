@@ -281,3 +281,8 @@ six real SIGKILLs, three unchanged-Consumer replacement results and ten sandbox 
 closed; original failures remain unknown history. The result review's only remaining finding was
 stale plan dispatch wording, corrected here without changing technical or raw bytes. T5 has zero
 remaining invocations. Current substantive work is T6, T7 and the BP05 eligibility conclusion.
+
+T7 terminal-timeout correction: its dedicated BaseException propagates through cleanup, skipping
+publication once the shared 20-second terminal budget is exhausted. Signals still restore through
+the outer context. Regressions inject interruption after qualified=True and actual terminal-handler
+failure during cleanup, verifying non-success, no subsequent publication and handler restoration.

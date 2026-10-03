@@ -60,6 +60,12 @@ class AcquireTests(unittest.TestCase):
             opener.open.return_value=response
             if mode=='download':opener.open.side_effect=TimeoutError('injected download')
             before={s:signal.getsignal(s) for s in (signal.SIGINT,signal.SIGTERM,signal.SIGALRM)}
+            real_stage=acquire.static_stage
+            def stage(data,root,record):
+                real_stage(data,root,record)
+                if mode=='late-signal':
+                    self.assertTrue(record['qualified'])
+                    raise RuntimeError('interrupted-after-qualified')
             real_inspect=acquire.inspect_archive
             def inspection(data,root):
                 result=real_inspect(data,root)
@@ -69,7 +75,7 @@ class AcquireTests(unittest.TestCase):
             def publication(path,value):
                 if mode=='publish' and path.name=='ACQUIRE_RESULT.json':raise OSError('storage injected')
                 return real_publish(path,value)
-            with patch.object(acquire,'HERE',here),patch.object(acquire,'preflight'),patch.object(acquire,'candidate_digest',return_value='locked'),patch.object(acquire,'SIZE',len(data)),patch.object(acquire,'SHA',hashlib.sha256(data).hexdigest()),patch.object(acquire.shutil,'disk_usage',return_value=Mock(free=2<<30)),patch.object(acquire.urllib.request,'build_opener',return_value=opener) as factory,patch.object(acquire,'inspect_archive',side_effect=inspection),patch.object(acquire.terminal,'exclusive_json',side_effect=publication):
+            with patch.object(acquire,'HERE',here),patch.object(acquire,'preflight'),patch.object(acquire,'candidate_digest',return_value='locked'),patch.object(acquire,'SIZE',len(data)),patch.object(acquire,'SHA',hashlib.sha256(data).hexdigest()),patch.object(acquire.shutil,'disk_usage',return_value=Mock(free=2<<30)),patch.object(acquire.urllib.request,'build_opener',return_value=opener) as factory,patch.object(acquire,'inspect_archive',side_effect=inspection),patch.object(acquire,'static_stage',side_effect=stage),patch.object(acquire.terminal,'exclusive_json',side_effect=publication):
                 if mode=='publish':
                     roots_before=set(acquire.BASE.glob('.tf00-remaining-otel-*'))
                     with self.assertRaises(OSError):acquire.execute('locked')
@@ -94,6 +100,21 @@ class AcquireTests(unittest.TestCase):
     def test_download_failure_cleans_and_never_qualifies(self):self.execution('download')
     def test_signal_after_inspection_cleans_and_never_qualifies(self):self.execution('signal')
     def test_publication_failure_restores_handlers(self):self.execution('publish')
+    def test_signal_after_qualified_flag_never_returns_success(self):self.execution('late-signal')
+
+    def test_terminal_alarm_in_cleanup_propagates_without_publication(self):
+        with tempfile.TemporaryDirectory(prefix='.tf00-remaining-test-',dir=acquire.BASE) as tmp:
+            here=Path(tmp);old=set(acquire.BASE.glob('.tf00-remaining-otel-*'))
+            before={s:signal.getsignal(s) for s in (signal.SIGINT,signal.SIGTERM,signal.SIGALRM)}
+            real_remove=shutil.rmtree
+            try:
+                with patch.object(acquire,'HERE',here),patch.object(acquire,'preflight'),patch.object(acquire,'candidate_digest',return_value='locked'),patch.object(acquire.shutil,'disk_usage',return_value=Mock(free=2<<30)),patch.object(acquire,'download',side_effect=OSError('download fail')),patch.object(acquire.shutil,'rmtree',side_effect=lambda root:acquire.terminal_timeout(signal.SIGALRM,None)):
+                    with self.assertRaises(acquire.TerminalTimeout):acquire.execute('locked')
+                self.assertTrue((here/'ACQUIRE_START.json').exists())
+                self.assertFalse((here/'ACQUIRE_RESULT.json').exists())
+                for signum,handler in before.items():self.assertEqual(signal.getsignal(signum),handler)
+            finally:
+                for root in set(acquire.BASE.glob('.tf00-remaining-otel-*'))-old:real_remove(root)
 
     def test_eof_after_aggregate_deadline_rejected(self):
         response=Mock();response.url=acquire.URL;response.read.return_value=b''

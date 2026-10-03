@@ -101,6 +101,21 @@ def download():
     return data
 
 
+class TerminalTimeout(BaseException):
+    pass
+
+
+def terminal_timeout(signum,frame):
+    raise TerminalTimeout('terminal budget exhausted; recover owned residue/pending records manually')
+
+
+def static_stage(data,root,record):
+    record['members']=inspect_archive(data,root)
+    record['archive_sha256']=hashlib.sha256(data).hexdigest();record['archive_bytes']=len(data)
+    (root/NAME).write_bytes(data);(root/NAME).chmod(0o400)
+    record['qualified']=True
+
+
 def execute(reviewed):
     preflight()
     if reviewed!=candidate_digest():raise ValueError('reviewed digest mismatch')
@@ -112,20 +127,18 @@ def execute(reviewed):
             signal.setitimer(signal.ITIMER_REAL,120)
             root=Path(tempfile.mkdtemp(prefix='.tf00-remaining-otel-',dir=BASE)).resolve();record['owned_root']=str(root)
             data=download()
-            record['members']=inspect_archive(data,root)
-            record['archive_sha256']=hashlib.sha256(data).hexdigest();record['archive_bytes']=len(data)
-            (root/NAME).write_bytes(data);(root/NAME).chmod(0o400)
-            record['qualified']=True
+            static_stage(data,root,record)
         except BaseException as exc:
             record['qualified']=False
             record['errors'].append(type(exc).__name__+': '+str(exc))
         finally:sig.finalizing()
         # Dedicated terminal budget; timeout leaves exclusive pending/raw bytes for recovery.
-        signal.signal(signal.SIGALRM,sig.interrupted);signal.setitimer(signal.ITIMER_REAL,20)
+        signal.signal(signal.SIGALRM,terminal_timeout);signal.setitimer(signal.ITIMER_REAL,20)
         if record['errors']:
             try:
                 if root:shutil.rmtree(root)
                 record['cleanup']=True
+            except TerminalTimeout:raise
             except BaseException as exc:record['errors'].append('cleanup: '+str(exc));record['cleanup']=False
         record['retained_inert_for_review']=bool(not record['errors'] and root and root.exists() and record['qualified'])
         record['qualified']=record['retained_inert_for_review']

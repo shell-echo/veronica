@@ -1,0 +1,81 @@
+{
+  "candidate_digest": "c095d931d2c2bc950acf8815ca8b7d4d11e14da57dc3a03705421cf2c58aafa7",
+  "children_reaped": 5,
+  "cleanup": false,
+  "commands": [],
+  "errors": [
+    "RuntimeError: resource sample unavailable",
+    "build group: RuntimeError: resource sample unavailable",
+    "final foreign listing: RuntimeError: resource sample unavailable",
+    "shared/foreign drift or unavailable",
+    "final output drain: RuntimeError: resource sample unavailable"
+  ],
+  "foreign_unchanged": false,
+  "observed_runtime_identities": [],
+  "output_eof": false,
+  "owned_ids": [
+    "tf00-t6-9f9ba21557f1045a-0",
+    "tf00-t6-9f9ba21557f1045a-1",
+    "tf00-t6-9f9ba21557f1045a-2"
+  ],
+  "resource_cleanup": [],
+  "resources": {
+    "max_sample_gap_seconds": 0.0023217920000000447,
+    "peak_children": 1,
+    "peak_rss": 50905088,
+    "samples": 2
+  },
+  "runs": [],
+  "scratch": "/Users/echo/.codex/worktrees/e8ee/veronica/feasibility/tf00/.tf00-remaining-t6-h0f1b43o",
+  "shared_after": {
+    "/Users/echo/Library/Application Support/com.apple.container/content/blobs/sha256/1fd7044462959fdb8851ceff94c172bb46f0e1635319f805e1ef9d8b1fe8bd73": {
+      "bytes": 409,
+      "device": 16777234,
+      "inode": 64545488,
+      "sha256": "1fd7044462959fdb8851ceff94c172bb46f0e1635319f805e1ef9d8b1fe8bd73"
+    },
+    "/Users/echo/Library/Application Support/com.apple.container/content/blobs/sha256/50e1dd7309c73c789047202bac5bcdfe045d5599e28b5b02129907d3f5f931b8": {
+      "bytes": 69077685,
+      "device": 16777234,
+      "inode": 64545489,
+      "sha256": "50e1dd7309c73c789047202bac5bcdfe045d5599e28b5b02129907d3f5f931b8"
+    },
+    "/Users/echo/Library/Application Support/com.apple.container/content/blobs/sha256/aa6ab59d0938f7fadb54ac27e80959bdd2f1dafa8050011086d5f8ab1350fd6c": {
+      "bytes": 306,
+      "device": 16777234,
+      "inode": 64545487,
+      "sha256": "aa6ab59d0938f7fadb54ac27e80959bdd2f1dafa8050011086d5f8ab1350fd6c"
+    },
+    "/Users/echo/Library/Application Support/com.apple.container/content/blobs/sha256/c7146472cafa9cb0334fb309054c38b2c7836149da9cf06b0906dfa494862c87": {
+      "bytes": 255,
+      "device": 16777234,
+      "inode": 64545492,
+      "sha256": "c7146472cafa9cb0334fb309054c38b2c7836149da9cf06b0906dfa494862c87"
+    },
+    "/Users/echo/Library/Application Support/com.apple.container/kernels/vmlinux-6.18.35-197-debug": {
+      "bytes": 30423552,
+      "device": 16777234,
+      "inode": 64575317,
+      "sha256": "fb2cfb79eb1ae19447a85d75682d7fa5cfec97e24beb2609a492b806e8072c8d"
+    },
+    "/Users/echo/Library/Application Support/com.apple.container/snapshots/1fd7044462959fdb8851ceff94c172bb46f0e1635319f805e1ef9d8b1fe8bd73/snapshot": {
+      "bytes": 671088640,
+      "device": 16777234,
+      "inode": 64545559,
+      "sha256": "56439c6537dc4b5ac230093e649b2f10acf91017a7a4ad900dfc23372d903cce"
+    },
+    "/Users/echo/Library/Application Support/com.apple.container/snapshots/1fd7044462959fdb8851ceff94c172bb46f0e1635319f805e1ef9d8b1fe8bd73/snapshot-info": {
+      "bytes": 269,
+      "device": 16777234,
+      "inode": 64545560,
+      "sha256": "d584130dae0bfa543b73a232194f0aef36103cbbee98f2ad835eb47a3ab7ab1b"
+    },
+    "/Users/echo/Library/Application Support/com.apple.container/state.json": {
+      "bytes": 2002,
+      "device": 16777234,
+      "inode": 71697816,
+      "sha256": "2816a083fddb65aee33fced1c5352ca47ff4be32d6d1974a8064e32c5a9a8818"
+    }
+  },
+  "shared_unchanged": false
+}

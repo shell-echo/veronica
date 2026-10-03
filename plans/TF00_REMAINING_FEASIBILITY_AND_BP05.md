@@ -441,7 +441,7 @@ T7 received-result independent review passed at 0/0/0. Standalone T7=pass is acc
 roots are gone and the invocation remains consumed. T6 and BP05 are the two remaining work items.
 
 T6 technical specification is t6/SPEC.md and is included in its candidate digest. Implementation,
-16 offline tests, source/tool-tree locks and read-only preflight are ready for exact review; no
+26 offline tests, source/tool-tree locks and read-only preflight are ready for exact review; no
 compiler, container or VM has been executed. The trusted host management CLI/daemon boundary is
 explicit; guest and build isolation are distinct. Competing expected-absence requests use the same
 head against serialized SQLite CAS, not concurrent VM creation. Source Parser.swift confirms exact
@@ -466,3 +466,19 @@ The probe uses existing /mnt and /tmp in the minimal image; only the /tmp mount 
 Twenty-six offline tests cover these corrections. Exact corrected review remains required before
 the still-unconsumed one-shot build/container invocation. DISPATCH_PLAN.md preserves this exact
 indexed plan as technical input and the live plan must match it at preflight.
+
+The first T6 invocation is consumed as unknown: macOS proc_pid_rusage returned EPERM for the
+protected /bin/ps observer during the first read-only listing. No reference run, build, container
+mutation or VM occurred. Original raw files remain immutable in remaining_v1/t6; the separately
+recorded cleanup reconciliation proves task resource absence and removes its empty exclusive scratch.
+The technical review's lone stale test-count Minor is corrected in this current plan.
+
+The distinct remaining_v1/t6_ps_observer successor preserves the original technical and raw bytes.
+It changes only observer accounting: exact installed /bin/ps bytes are locked; each <=3-second,
+output-capped trusted observer gets a conservative 64 MiB live reservation, then must report its
+own positive RSS <=64 MiB in the captured table before that table is usable. The <=4 GiB budget
+includes this reservation and the existing guest reservation, not a claim of hard or wholly sampled
+RSS. One PS helper at a time and <=8 attributed processes remain. Actual CLI/Go/runtime resources
+still use direct observations. Current source, same whole Go tree, predecessor START/OBSERVATION/
+RESULT/cleanup and exact new technical specification are locked. One new corrected invocation
+requires independent exact review; no old invocation may execute again. Failures remain unknown.

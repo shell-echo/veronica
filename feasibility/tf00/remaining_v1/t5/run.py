@@ -10,6 +10,7 @@ import selectors
 import shutil
 import signal
 import socket
+import stat
 import subprocess
 import sys
 import tempfile
@@ -47,6 +48,13 @@ def preflight():
     return module
 
 
+def provider_policy(root,family):
+    policy=control.policy(control.HOST_PYTHON,[control.HOST_PYTHON.parent.parent.parent],root,network=False,inbound=False)
+    if family==FAMILIES[0]:
+        policy+='(allow network-inbound network-outbound (literal '+control.literal(root/'provider.sock')+'))\n'
+    return policy
+
+
 class Adapter:
     def __init__(self,ps,root,family,token):
         self.ps=ps;self.family=family;self.token=token;self.root=root;self.child=None;self.port=None;self.cursor=0
@@ -55,7 +63,11 @@ class Adapter:
         name='http_provider.py' if self.family==FAMILIES[0] else 'stdio_provider.py'
         script=self.root/name;shutil.copyfile(HERE/name,script)
         runtime=control.HOST_PYTHON.parent.parent.parent
-        policy=control.policy(control.HOST_PYTHON,[runtime],self.root,network=self.family==FAMILIES[0],inbound=self.family==FAMILIES[0])
+        policy=provider_policy(self.root,self.family)
+        self.socket_path=self.root/'provider.sock'
+        if self.family==FAMILIES[0] and self.socket_path.exists():
+            if not stat.S_ISSOCK(self.socket_path.lstat().st_mode):raise ValueError('unexpected socket-path occupant')
+            self.socket_path.unlink()
         if self.family==FAMILIES[0]:
             self.child=self.ps.start([control.HOST_PYTHON,'-I','-S','-B',script,self.token],policy_text=policy,state=self.root)
         else:
@@ -68,10 +80,9 @@ class Adapter:
                 os.set_blocking(stream.fileno(),False);self.ps.selector.register(stream,selectors.EVENT_READ,(self.child,index))
         self.cursor=0;ready=json.loads(self.line())
         if self.family==FAMILIES[0]:
-            if set(ready)!={'ready','port','token'} or ready['token']!=self.token:raise ValueError('HTTP readiness identity')
-            self.port=ready['port']
-            self.ps.fixture_ports.add(self.port)
-            if self.ps.listeners(self.child)!=['127.0.0.1:'+str(self.port)]:raise ValueError('listener ownership')
+            if ready!={'ready':True,'socket':'provider.sock','token':self.token}:raise ValueError('HTTP readiness identity')
+            if not stat.S_ISSOCK(self.socket_path.lstat().st_mode):raise ValueError('owned Unix socket absent')
+            if self.ps.listeners(self.child)!=[]:raise ValueError('unexpected TCP listener')
         elif ready!={'ready':True}:raise ValueError('stdio readiness')
         self.ps.fixture_listeners[self.child.pid]=(['127.0.0.1:'+str(self.port)] if self.port else [])
     def line(self):
@@ -87,7 +98,12 @@ class Adapter:
         body=json.dumps(request).encode()
         if len(body)>2048:raise ValueError('request cap')
         if self.family==FAMILIES[0]:
-            c=http.client.HTTPConnection('127.0.0.1',self.port,timeout=2)
+            c=http.client.HTTPConnection('localhost',timeout=2)
+            c.sock=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM);c.sock.settimeout(2)
+            previous=os.open('.',os.O_RDONLY)
+            try:
+                os.chdir(self.root);c.sock.connect('provider.sock')
+            finally:os.fchdir(previous);os.close(previous)
             try:
                 c.request('POST','/invoke',body,headers={'X-Fixture-Token':self.token})
                 response=c.getresponse();data=response.read(8193)
@@ -197,28 +213,29 @@ def sandbox_checks(ps,root):
     for network in (False,True):
         state=root/('probe-http' if network else 'probe-stdio');state.mkdir()
         script=state/'probe.py';shutil.copyfile(HERE/'probe.py',script)
-        pol=control.policy(control.HOST_PYTHON,[control.HOST_PYTHON.parent.parent.parent],state,network=network,inbound=network)
-        child=ps.start([control.HOST_PYTHON,'-I','-S','-B',script,canary,str(network)],policy_text=pol,state=state)
+        pol=provider_policy(state,FAMILIES[0] if network else FAMILIES[1])
+        child=ps.start([control.HOST_PYTHON,'-I','-S','-B',script,canary,'False'],policy_text=pol,state=state)
         value=json.loads(ps.collect(child,5));check(value=={'denied':5},'sandbox denials incomplete')
         outcomes.append(dict(network=network,**value))
     check(canary.read_text()=='synthetic','foreign canary modified')
     return outcomes
 
 
-def predecessor():
-    r=json.loads((HERE/'RESULT.json').read_text())
+def predecessor(attempt):
+    path=HERE/'RESULT.json' if attempt=='listen-probe' else HERE/'attempts/listen-probe/RESULT.json'
+    r=json.loads(path.read_text())
     if r.get('proposed_T5')!='unknown' or r.get('cleanup') is not True or r.get('runs')!=[] or r.get('replacement')!=[] or len(r.get('errors',[]))!=1 or 'sandbox unexpectedly allowed operation' not in r['errors'][0]:
         raise ValueError('not the reviewed probe-failure predecessor')
-    return hashlib.sha256((HERE/'RESULT.json').read_bytes()).hexdigest()
+    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def execute(reviewed,attempt=None):
     f1=preflight()
     if reviewed!=candidate_digest():raise ValueError('reviewed digest mismatch')
-    if attempt not in (None,'listen-probe'):raise ValueError('unknown attempt')
+    if attempt not in (None,'listen-probe','unix-http'):raise ValueError('unknown attempt')
     output_dir=HERE if attempt is None else HERE/'attempts'/attempt
     if (output_dir/'START.json').exists():raise RuntimeError('consumed invocation')
-    parent_digest=predecessor() if attempt else None
+    parent_digest=predecessor(attempt) if attempt else None
     if attempt:
         parent=HERE/'attempts'
         if parent.is_symlink():raise ValueError('attempt parent symlink')
@@ -261,7 +278,7 @@ def execute(reviewed,attempt=None):
 
 
 def main():
-    p=argparse.ArgumentParser();p.add_argument('--execute',action='store_true');p.add_argument('--reviewed-digest');p.add_argument('--attempt',choices=['listen-probe']);a=p.parse_args()
+    p=argparse.ArgumentParser();p.add_argument('--execute',action='store_true');p.add_argument('--reviewed-digest');p.add_argument('--attempt',choices=['listen-probe','unix-http']);a=p.parse_args()
     if a.execute:return execute(a.reviewed_digest,a.attempt)
     f1=preflight();print(json.dumps({'candidate_digest':candidate_digest(),'schedules':[f1.make_fault_schedule(SEED,i,1) for i in range(3)],'executed':False}))
 

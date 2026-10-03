@@ -1,5 +1,6 @@
 """Authored synthetic HTTP/SSE provider: SQLite persistence, one retained server socket."""
-from http.server import HTTPServer, BaseHTTPRequestHandler
+from http.server import BaseHTTPRequestHandler
+from socketserver import UnixStreamServer
 import json
 from pathlib import Path
 import sqlite3
@@ -40,10 +41,10 @@ def main():
             else:reply=apply(db,req)
             payload=('event: result\ndata: '+json.dumps({'data':reply,'sqlite_driver':'stdlib'})+'\n\n').encode()
             self.send_response(200);self.send_header('Content-Type','text/event-stream');self.send_header('Content-Length',str(len(payload)));self.end_headers();self.wfile.write(payload)
-    server=HTTPServer(('127.0.0.1',0),Handler)
-    print(json.dumps({'ready':True,'port':server.server_port,'token':token}),flush=True)
+    server=UnixStreamServer('provider.sock',Handler)
+    print(json.dumps({'ready':True,'socket':'provider.sock','token':token}),flush=True)
     try:server.serve_forever(poll_interval=.05)
-    finally:server.server_close();db.close()
+    finally:server.server_close();Path('provider.sock').unlink();db.close()
 
 
 if __name__=='__main__':main()

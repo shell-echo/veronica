@@ -86,8 +86,8 @@ and query resource status without starting services. Keep account/resource ident
 unless needed for exact task ownership; preserve only bounded non-secret summaries of foreign state.
 
 For authored standard-library code, use the already present Python 3.9.6 under the reviewed macOS
-sandbox boundary from t2_t3_bounded_runtime/control.py. Lock the reused input digest. Bind port zero
-and retain the socket in its owning server process; private directories separate owner/provider data.
+sandbox boundary from t2_t3_bounded_runtime/control.py. Lock the reused input digest. For TCP subjects bind port zero
+and retain the socket in its owning server process; T5 now uses an exclusively owned Unix socket; private directories separate owner/provider data.
 No external network, unlisted subprocess, native injection, real credential or arbitrary user-file
 access. Host Python is a trusted existing controller, not a newly acquired dependency; its age and
 limited synthetic exposure remain explicit. No package installation. All new subjects receive exact
@@ -149,7 +149,8 @@ The fixed user-visible scope remains these three investigations plus BP05 reconc
 ## T5 dispatch specification
 
 The authored t5/ package uses the existing locked host Python 3.9.6, no acquired packages. Its HTTP
-provider owns a port-zero socket for its lifetime and persists requests in SQLite. Its stdio provider
+provider owns an exclusive Unix socket for its lifetime, carries genuine HTTP/SSE over that socket,
+and persists requests in SQLite. It is not a TCP endpoint or external-service compatibility claim. Its stdio provider
 owns independent in-memory command state and NDJSON pipes. Their wire envelopes, state lifetimes and
 transport implementations differ; one unchanged Consumer consumes only id/status/output through
 separate adapters. Transport rows/sequence numbers are removed; private fields or wrong identities
@@ -167,8 +168,8 @@ claimed as F1 fault identifiers. Both families must pass. Infrastructure errors 
 One explicit reviewed-digest invocation, 180-second outer deadline, at most two provider children
 and one observer concurrently, one thread of work per provider, 4 GiB aggregate observed RSS/scratch
 abort thresholds, existing hard per-child CPU/file/descriptor/core limits, captured output caps from
-control.Processes, and at most two simultaneous loopback listeners. Record every allocated endpoint,
-observe live provider listeners after each operation, reap all children and prove ports reusable
+control.Processes, and zero TCP listeners. Record the task-owned socket scope,
+observe live provider listeners after each operation, reap all children and verify no TCP listeners
 before scratch deletion/raw publication. Controller SIGINT/TERM/ALRM use the reviewed terminal signal
 boundary; SIGKILL/host death remain a manual residue-recovery limitation. Failed raw records remain
 immutable and no automatic retry occurs. T5 candidate review must precede actual provider execution.
@@ -228,3 +229,27 @@ T5 corrected-attempt review required exact predecessor binding: original START/O
 are now locked inputs; the new invocation validates the reviewed unknown/cleanup/no-provider-runs
 state before writing START, records its predecessor result digest and refuses an existing/symlink
 attempt directory. The original raw outcome was independently accepted as honest unknown.
+
+## T5 Unix HTTP correction
+
+The listen-probe result confirmed a real Seatbelt limitation: the HTTP policy allowed a wildcard
+listener despite its localhost filter. It remains immutable unknown with no provider runs and
+complete cleanup. Do not treat this as a successful isolation check. Source corroboration:
+Bazel DarwinSandboxedSpawnRunner at 696734cfd3d338d04a885fa65b996ece43fe365c explains that the inbound
+localhost filter includes local interfaces, not exclusively loopback. This is operational reference,
+not architecture authority.
+
+For T5 remove both TCP inbound and outbound permission. The HTTP provider now uses the standard
+library UnixStreamServer plus BaseHTTPRequestHandler and real SSE responses on its sole task-owned
+provider.sock; stdio remains an independent NDJSON pipe/state implementation. AF_UNIX traffic is
+allowed only at that exact private socket path. Unix HTTP retains protocol semantics, independent
+storage/lifetime, and unchanged normalized Consumer; T5 does not require Internet routing. Reject
+non-socket/symlink occupants on restart and reject every TCP listener. The controller connects using
+a short relative socket path to respect macOS's sockaddr length, restoring cwd in finally. Before
+provider runs, the same actual policies must deny file read/write, unlisted exec, wildcard TCP
+listen and loopback TCP connect. The failure is not hidden by weakening the canary.
+
+One explicit `unix-http` attempt, after corrected exact review, retains the same deadlines/resources
+and writes only t5/attempts/unix-http/ raw files. Its inputs bind both previous attempt records, and
+START identifies the most recent unknown predecessor. No previous invocation is repeated. Unix socket
+removal follows exact owned-process reaping; no shared socket or host configuration is changed.

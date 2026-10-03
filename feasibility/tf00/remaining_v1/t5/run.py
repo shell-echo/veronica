@@ -131,7 +131,7 @@ def matrix(adapter,run_id,schedule):
         except ValueError:pass
         else:raise AssertionError('private/wrong identity accepted')
         check(core.facts==before,'rejected response changed facts');note(payload,{'rejected':True})
-    # Fixed F1 schedule selects actual duplicate, response-loss and process-restart operations.
+    # F1 selects duplicate delivery; response discard and process death are additional fixtures.
     for fault in [*schedule,'response-loss','consumer-restart']:
         if fault=='duplicate-delivery':
             a=core.invoke('scheduled-duplicate','delta');check(core.invoke('scheduled-duplicate','delta')==a,'duplicate')
@@ -151,6 +151,59 @@ def matrix(adapter,run_id,schedule):
     return observations
 
 
+def replacement(a,b):
+    consumer=boundary.Consumer(a);results=[]
+    for adapter in (a,b,a):
+        consumer.replace(adapter);results.append(consumer.invoke('replacement','portable'))
+    check(len({digest(x) for x in results})==1,'replacement changes normalized result')
+    return results
+
+
+def reduce_result(r,f1):
+    if r['errors'] or not r['cleanup'] or len(r['runs'])!=6 or len(r['replacement'])!=3:
+        return 'unknown'
+    if any(x['outcome']!='pass' for x in r['runs']):return 'unknown'
+    if len({digest(x) for x in r['replacement']})!=1:return 'unknown'
+    candidates=[]
+    for family in FAMILIES:
+        values=[x for x in r['runs'] if x['family']==family]
+        expected='t5-'+('http' if family==FAMILIES[0] else 'stdio')+'-'
+        if [v['index'] for v in values]!=[0,1,2] or [v['run_id'] for v in values]!=[expected+str(i) for i in range(3)]:return 'unknown'
+        runs=[]
+        for value in values:
+            runs.append(f1.RunRecord('T5',family,'t5-'+('http-v1' if family==FAMILIES[0] else 'stdio-v1'),value['run_id'],value['index'],SEED,
+                f1.RunOutcome.PASS,None,digest(value['observations']),tuple(value['schedule']),f1.ResourceEnvelope(2,4,4,6,0,0,tuple(f1.ListenerEndpoint('127.0.0.1',int(p.rsplit(':',1)[1])) for p in r['listener_endpoints']),3)))
+        candidates.append(f1.CandidateRecord('T5',family,runs[0].candidate_id,tuple(runs)))
+    return f1.derive_hypothesis('T5',candidates,True,True,False,None,False).value
+
+
+def publish(r,f1,sig):
+    # Raw record first. If storage itself fails, keep any immutable received record /
+    # exclusive pending file, restore handlers and return nonzero; never invent a RESULT.
+    try:
+        terminal.exclusive_json(HERE/'OBSERVATION.json',r)
+        r['proposed_T5']='unknown'
+        try:r['proposed_T5']=reduce_result(r,f1)
+        except BaseException as exc:r['errors'].append('reduction: '+type(exc).__name__+': '+str(exc))
+        terminal.exclusive_json(HERE/'RESULT.json',r)
+        return 0 if r['proposed_T5']=='pass' else 2
+    finally:sig.__exit__(None,None,None)
+
+
+def sandbox_checks(ps,root):
+    canary=root/'forbidden';canary.write_text('synthetic')
+    outcomes=[]
+    for network in (False,True):
+        state=root/('probe-http' if network else 'probe-stdio');state.mkdir()
+        script=state/'probe.py';shutil.copyfile(HERE/'probe.py',script)
+        pol=control.policy(control.HOST_PYTHON,[control.HOST_PYTHON.parent.parent.parent],state,network=network,inbound=network)
+        child=ps.start([control.HOST_PYTHON,'-I','-S','-B',script,canary,str(network)],policy_text=pol,state=state)
+        value=json.loads(ps.collect(child,5));check(value=={'denied':5},'sandbox denials incomplete')
+        outcomes.append(dict(network=network,**value))
+    check(canary.read_text()=='synthetic','foreign canary modified')
+    return outcomes
+
+
 def execute(reviewed):
     f1=preflight()
     if reviewed!=candidate_digest():raise ValueError('reviewed digest mismatch')
@@ -162,6 +215,7 @@ def execute(reviewed):
         signal.setitimer(signal.ITIMER_REAL,180)
         root=Path(tempfile.mkdtemp(prefix='.tf00-remaining-t5-',dir=BASE)).resolve();r['scratch']=str(root);ps=control.Processes(root,seconds=180)
         ps.fixture_ports=set();ps.fixture_listeners={}
+        r['sandbox_checks']=sandbox_checks(ps,root)
         for family in FAMILIES:
             for index in range(3):
                 run_id='t5-'+('http' if family==FAMILIES[0] else 'stdio')+'-'+str(index)
@@ -174,10 +228,7 @@ def execute(reviewed):
         # Same core instance survives A -> B -> A; only the injected adapter changes.
         a=Adapter(ps,root/'replace-http',FAMILIES[0],'replacement');b=Adapter(ps,root/'replace-stdio',FAMILIES[1],'replacement')
         try:
-            consumer=boundary.Consumer(a)
-            for adapter in (a,b,a):
-                consumer.replace(adapter);r['replacement'].append(consumer.invoke('replacement','portable'))
-            check(len({digest(x) for x in r['replacement']})==1,'replacement changes normalized result')
+            r['replacement']=replacement(a,b)
         finally:a.close();b.close()
     except BaseException as exc:r['errors'].append(type(exc).__name__+': '+str(exc))
     finally:sig.finalizing()
@@ -190,19 +241,7 @@ def execute(reviewed):
         if root:shutil.rmtree(root)
         r['cleanup']=root is None or not root.exists()
     except BaseException as exc:r['errors'].append('cleanup: '+str(exc))
-    terminal.exclusive_json(HERE/'OBSERVATION.json',r)
-    r['proposed_T5']='unknown'
-    if not r['errors'] and r['cleanup'] and len(r['runs'])==6:
-        candidates=[]
-        for family in FAMILIES:
-            runs=[]
-            for value in [x for x in r['runs'] if x['family']==family]:
-                runs.append(f1.RunRecord('T5',family,'t5-'+('http-v1' if family==FAMILIES[0] else 'stdio-v1'),value['run_id'],value['index'],SEED,
-                    f1.RunOutcome.PASS,None,digest(value['observations']),tuple(value['schedule']),f1.ResourceEnvelope(2,4,4,6,0,0,tuple(f1.ListenerEndpoint('127.0.0.1',int(p.rsplit(':',1)[1])) for p in r['listener_endpoints']),3)))
-            candidates.append(f1.CandidateRecord('T5',family,runs[0].candidate_id,tuple(runs)))
-        r['proposed_T5']=f1.derive_hypothesis('T5',candidates,True,True,False,None,False).value
-    terminal.exclusive_json(HERE/'RESULT.json',r);sig.__exit__(None,None,None)
-    return 0 if r['proposed_T5']=='pass' else 2
+    return publish(r,f1,sig)
 
 
 def main():

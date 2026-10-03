@@ -180,3 +180,12 @@ executed yet. Existing Apple Container 1.4.1 digest matches the prior reviewed b
 shows one foreign running container; no mutation occurred. The previously locked Alpine digest is
 not available by exact inspection. Cached-image provenance, dependency admission and coexistence
 controls therefore remain unresolved before any T6 runtime.
+
+T5 pre-execution review found two majors (offline orchestration coverage and terminal reduction
+failure handling). The correction adds pure HTTP/stdio parity and fake-transport failure tests,
+strict run identity/count/outcome reduction, guaranteed signal restoration, and raw-first publication
+with reduction failures recorded as unknown. Actual same-policy file read/write, unlisted process,
+non-loopback listener and prohibited outbound denial probes now precede provider runs. If storage
+itself fails, retain any immutable raw/pending records, restore handlers and fail nonzero; an absent
+RESULT is unaccepted unknown requiring manual recovery, never fabricated success. The invocation is
+still unconsumed, pending corrected exact-candidate review.

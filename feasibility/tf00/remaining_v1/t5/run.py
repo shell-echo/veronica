@@ -55,6 +55,13 @@ def provider_policy(root,family):
     return policy
 
 
+def prepare_socket(path):
+    if path.is_symlink():raise ValueError('socket symlink')
+    if path.exists():
+        if not stat.S_ISSOCK(path.lstat().st_mode):raise ValueError('unexpected socket-path occupant')
+        path.unlink()
+
+
 class Adapter:
     def __init__(self,ps,root,family,token):
         self.ps=ps;self.family=family;self.token=token;self.root=root;self.child=None;self.port=None;self.cursor=0
@@ -65,9 +72,7 @@ class Adapter:
         runtime=control.HOST_PYTHON.parent.parent.parent
         policy=provider_policy(self.root,self.family)
         self.socket_path=self.root/'provider.sock'
-        if self.family==FAMILIES[0] and self.socket_path.exists():
-            if not stat.S_ISSOCK(self.socket_path.lstat().st_mode):raise ValueError('unexpected socket-path occupant')
-            self.socket_path.unlink()
+        if self.family==FAMILIES[0]:prepare_socket(self.socket_path)
         if self.family==FAMILIES[0]:
             self.child=self.ps.start([control.HOST_PYTHON,'-I','-S','-B',script,self.token],policy_text=policy,state=self.root)
         else:
@@ -99,12 +104,12 @@ class Adapter:
         if len(body)>2048:raise ValueError('request cap')
         if self.family==FAMILIES[0]:
             c=http.client.HTTPConnection('localhost',timeout=2)
-            c.sock=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM);c.sock.settimeout(2)
-            previous=os.open('.',os.O_RDONLY)
             try:
-                os.chdir(self.root);c.sock.connect('provider.sock')
-            finally:os.fchdir(previous);os.close(previous)
-            try:
+                c.sock=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM);c.sock.settimeout(2)
+                previous=os.open('.',os.O_RDONLY)
+                try:
+                    os.chdir(self.root);c.sock.connect('provider.sock')
+                finally:os.fchdir(previous);os.close(previous)
                 c.request('POST','/invoke',body,headers={'X-Fixture-Token':self.token})
                 response=c.getresponse();data=response.read(8193)
                 if response.status!=200 or len(data)>8192:raise RuntimeError('HTTP transport')
@@ -235,6 +240,7 @@ def execute(reviewed,attempt=None):
     if attempt not in (None,'listen-probe','unix-http'):raise ValueError('unknown attempt')
     output_dir=HERE if attempt is None else HERE/'attempts'/attempt
     if (output_dir/'START.json').exists():raise RuntimeError('consumed invocation')
+    if shutil.disk_usage(BASE).free<128<<20:raise RuntimeError('insufficient free disk before START')
     parent_digest=predecessor(attempt) if attempt else None
     if attempt:
         parent=HERE/'attempts'

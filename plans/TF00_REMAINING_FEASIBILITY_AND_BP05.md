@@ -188,8 +188,8 @@ strict run identity/count/outcome reduction, guaranteed signal restoration, and 
 with reduction failures recorded as unknown. Actual same-policy file read/write, unlisted process,
 non-loopback listener and prohibited outbound denial probes now precede provider runs. If storage
 itself fails, retain any immutable raw/pending records, restore handlers and fail nonzero; an absent
-RESULT is unaccepted unknown requiring manual recovery, never fabricated success. The invocation is
-still unconsumed, pending corrected exact-candidate review.
+RESULT is unaccepted unknown requiring manual recovery, never fabricated success. At that review the initial invocation was
+unconsumed; it has since run and failed. Only the current unix-http correction is unconsumed.
 
 T5 first invocation stopped during its HTTP-policy negative canary, before any provider run:
 macOS allowed bind(0.0.0.0,0) but the probe had not called listen, so it did not test the specified
@@ -253,3 +253,10 @@ One explicit `unix-http` attempt, after corrected exact review, retains the same
 and writes only t5/attempts/unix-http/ raw files. Its inputs bind both previous attempt records, and
 START identifies the most recent unknown predecessor. No previous invocation is repeated. Unix socket
 removal follows exact owned-process reaping; no shared socket or host configuration is changed.
+
+Unix HTTP offline regression now covers exact-path/no-TCP policy, relative AF_UNIX connection,
+cwd/fd/socket cleanup on success and connection failure, regular-file/symlink/socket restart occupants,
+missing/wrong socket and unexpected TCP listener. A disk-space error was observed during independent
+review; T5 checks at least 128 MiB available before START (the fixed tiny synthetic workload), and T7
+requires at least 1 GiB before acquisition. Host storage is a live external prerequisite; unrelated
+files are not deleted to manufacture space.

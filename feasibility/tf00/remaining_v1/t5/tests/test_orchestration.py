@@ -137,6 +137,47 @@ class OrchestrationTests(unittest.TestCase):
                 with self.assertRaises(FileExistsError):run.execute('locked','listen-probe')
                 self.assertFalse((root/'attempts/listen-probe/START.json').exists())
 
+    def test_unix_policy_has_only_exact_socket_and_no_tcp_grant(self):
+        with tempfile.TemporaryDirectory(prefix='.tf00-remaining-test-',dir=run.BASE) as tmp:
+            root=Path(tmp).resolve();p=run.provider_policy(root,run.FAMILIES[0])
+            self.assertIn('(allow network-inbound network-outbound (literal "'+str(root/'provider.sock')+'"))',p)
+            self.assertNotIn('local tcp',p);self.assertNotIn('remote tcp',p)
+            self.assertNotIn('allow network-',run.provider_policy(root,run.FAMILIES[1]))
+
+    def test_unix_connect_success_and_failure_close_restore_cwd(self):
+        a=self.adapter();a.family=run.FAMILIES[0];a.root=Path('/synthetic');a.token='x'
+        req=dict(id='x',payload='x',op='invoke')
+        for fail in (False,True):
+            conn=Mock();sock=Mock();response=Mock();response.status=200
+            response.read.return_value=b'event: result\ndata: {"data":{"id":"x","status":"completed","output":"OK"},"sqlite_driver":"stdlib"}\n\n'
+            conn.getresponse.return_value=response
+            if fail:sock.connect.side_effect=OSError('connection failure')
+            with patch.object(run.http.client,'HTTPConnection',return_value=conn),patch.object(run.socket,'socket',return_value=sock) as factory,patch.object(run.os,'open',return_value=999),patch.object(run.os,'chdir') as chdir,patch.object(run.os,'fchdir') as restore,patch.object(run.os,'close') as close:
+                if fail:
+                    with self.assertRaises(OSError):a.request(req)
+                else:self.assertEqual(a.request(req)['output'],'OK')
+                factory.assert_called_once_with(run.socket.AF_UNIX,run.socket.SOCK_STREAM)
+                sock.connect.assert_called_once_with('provider.sock');chdir.assert_called_once_with(a.root)
+                restore.assert_called_once_with(999);close.assert_called_once_with(999);conn.close.assert_called_once()
+
+    def test_restart_only_unlinks_known_socket_not_file_or_symlink(self):
+        with tempfile.TemporaryDirectory(prefix='.tf00-remaining-test-',dir=run.BASE) as tmp:
+            root=Path(tmp);p=root/'provider.sock';other=root/'keep';other.write_text('keep')
+            p.write_text('not socket')
+            with self.assertRaises(ValueError):run.prepare_socket(p)
+            self.assertEqual(p.read_text(),'not socket');p.unlink();p.symlink_to(other)
+            with self.assertRaises(ValueError):run.prepare_socket(p)
+            p.unlink();self.assertEqual(other.read_text(),'keep')
+        p=Mock();p.is_symlink.return_value=False;p.exists.return_value=True;p.lstat.return_value.st_mode=run.stat.S_IFSOCK
+        run.prepare_socket(p);p.unlink.assert_called_once()
+
+    def test_http_ready_requires_socket_and_no_tcp_listener(self):
+        for mode,listeners in ((run.stat.S_IFREG,[]),(run.stat.S_IFSOCK,['*:12345'])):
+            with tempfile.TemporaryDirectory(prefix='.tf00-remaining-test-',dir=run.BASE) as tmp:
+                ps=Mock();ps.fixture_listeners={};ps.listeners.return_value=listeners
+                with patch.object(run.Adapter,'line',return_value=b'{"ready":true,"socket":"provider.sock","token":"x"}'),patch.object(run,'prepare_socket'),patch.object(run.Path,'lstat',return_value=Mock(st_mode=mode)):
+                    with self.assertRaises(ValueError):run.Adapter(ps,Path(tmp)/'provider',run.FAMILIES[0],'x')
+
     def adapter(self):
         a=object.__new__(run.Adapter);a.family=run.FAMILIES[1];a.child=Mock();a.child.poll.return_value=None;a.child.pid=12
         a.child.stdin.fileno.return_value=99;a.ps=Mock();a.ps.children=[a.child];a.ps.fixture_listeners={12:[]}

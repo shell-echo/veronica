@@ -9,11 +9,12 @@ host-side RECORD hash/size checks before bootstrap, installer --validate-record 
 fresh venv and installed path containment. Independent correction review:
 **0 blocker / 0 major / 0 minor**. No finding remains open in admission.
 
-## Phase B/C candidate — correction review pending
+## Phase B/C candidate — accepted
 
 Initial security review: **0 blocker / 1 major / 3 minor**. Initial semantic review:
 **0 blocker / 0 major / 2 minor**. The shared current-state finding appears in both;
-there are five distinct issues, all corrected below and awaiting exact re-review.
+there are five distinct issues, all corrected below. Both exact-candidate correction
+reviews reached **0 blocker / 0 major / 0 minor**. There is no open finding.
 Reviewers receive candidate commit identity in task context, not here.
 
 | Finding | Correction and regression |
@@ -47,6 +48,15 @@ No Contract/Gate or production acceptance is implied by repository review.
 - Actual paths, UTF-8/LF/final LF, trailing whitespace, local links, admission/lock
   equality and git diff --check pass. Existing .f4-research-capture-parent is untouched.
 
+## Closeout
+
+CT01's three phases are complete; implementation and review corrections are locally
+committed. Only current ProjectControl state is synchronized at closeout; reviewed
+code/schema/fixture/lock bytes are unchanged. No push or external publication was
+performed. The remaining product work is outside this partial slice, not an open
+CT01 finding. The next planning entry is the remaining F00.1 lineage/scope/actor
+foundation, before domain rules and full Contract closure.
+
 ## Deviation
 
 Added tools/contract/setup.py to the plan before implementation, for reproducible
@@ -61,4 +71,4 @@ cbor2's recursion advisory has no confirmed fixed version here; only guarded fla
 identity inputs are admitted. Publisher-provided binary provenance is not independent
 attestation. Tests establish this bounded candidate only; production registries,
 currentness, atomic claims, all remaining F00/F01-F11 obligations, full Contract
-conformance/Gate and Application remain unimplemented. Independent B/C correction review pending.
+conformance/Gate and Application remain unimplemented. Both independent B/C correction reviews are complete at 0/0/0. CT01 is closed.

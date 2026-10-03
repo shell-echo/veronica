@@ -4,7 +4,7 @@
 
 **架构设计已完成并正式接受；当前选定完整 Blueprint 为 r26。** BP00-BP05、BP02
 生命周期补全及 T1-T7 有界可行性工作均已闭合。本轮架构内容剩余 **0 项**。
-Contract 首个身份／引用候选已实现，正在独立审查；完整 Contract、Application、
+Contract 首个身份／引用候选已完成验证及独立审查；完整 Contract、Application、
 平台 Kernel freeze、Gate、部署和生产批准尚未交付。
 
 ## 当前已接受架构与信任输入
@@ -51,10 +51,20 @@ r24、r25 及更早包均保留原始字节；它们不是 r26 的运行时 base
 CT00 完成了当前／无 Git r26 消费、源章节／ADR 闭包、文档与 Git 检查；
 机器契约测试由下述 CT01 实现并执行。
 
-当前下一步：[CT01 身份与引用编码](plans/contract_foundation/CONTRACT_DELIVERY.md)，整体 `in_progress / phase-C-independent-review`。
-**A 依赖准入已接受，B 实现已完成；正在执行 C 独立审查。**
-当前及无 Git 导出均通过 78 个样例、32 项测试和 r26 strict consumption。三个阶段中 A/B 已完成，C 尚待审查收口。
-架构剩余 0 项，CT00 剩余 0 项；完整 Contract、Application 和生产交付不等于这个首切片。
+[CT01 身份与引用编码](plans/contract_foundation/CONTRACT_DELIVERY.md) 已
+`accepted / identity-reference-slice-closed`。三个阶段全部完成，**本切片剩余 0 项**：
+A 工具链准入、B 有限候选实现、C 验证和审查均已闭合。当前及无 Git 导出均通过
+**78 个样例、32 项测试**及 r26 strict consumption；安全与语义两份最终独立复审均为 **0/0/0**。
+交付保持 **unissued partial Contract candidate**，不是完整 Contract 或平台 Gate 通过。
+
+下一步是建立并索引 **CT02：归属关系、作用域与操作主体引用**的独立切片计划，消费
+r26 与 [F00.1 义务清单](plans/contract_foundation/AUTHORITY_INVENTORY.md)，先锁定
+BusinessApplication → ClientApplication → Tenant → Principal 关系、CapabilityScopeRef
+与 OperationActorRef 的范围、编码和验证。当前这只是下一项规划入口，尚非 ready 实施计划；
+需先完成该计划才能修改对应 Contract 文件。后续顺序继续为领域规则、治理／Gate／证据规则、
+完整 Contract 收口，再进入 Application；不能把这些概括为已经估算好的固定步骤数。
+
+架构、CT00、CT01 各自剩余 0 项。本轮内容已本地提交，**未推送**；远端不包含本轮新提交。
 
 继续工作时只需读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)、CT01 计划及其明确输入。
 在当前 checkout 内先核对 branch/HEAD、working/staged/untracked；不要默认切到另一工作树，

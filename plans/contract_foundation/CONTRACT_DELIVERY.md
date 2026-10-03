@@ -2,17 +2,16 @@
 
 ## Status and dispatch boundary
 
-`in_progress / phase-C-independent-review`. This is the concrete first implementation slice,
-indexed from [plans/README.md](../README.md). CT00 is accepted after both independent
-reviews reached `0 blocker / 0 major / 0 minor`. CT01 execution is owner-authorized.
-Phase A is accepted with independent 0/0/0 review of its exact dependency closure;
-phase B implementation and initial checks are complete; phase C independent review is pending. This is a phase boundary inside this plan, not permission to invent more
-architecture, skip dependency admission or call a partially specified build ready.
+`accepted / identity-reference-slice-closed`. This indexed repository slice has
+completed all three phases: A dependency admission, B bounded implementation and
+C verification/independent review. Both final correction reviews are
+**0 blocker / 0 major / 0 minor**; no open finding or remaining CT01 action.
 
-The owner has authorized continuing the remaining work and local commits. Within
-this scope, completing phase A and its required independent review permits phase B
-without another owner confirmation. Push, PR, deployment and external publication
-remain unauthorized. No unbounded platform implementation is hidden in this slice.
+The deliverable remains an **unissued partial Contract candidate**. Repository
+acceptance does not issue a ContractRevision, complete F00.1/F01-F11, authorize a
+platform Gate or establish Application readiness. The owner authorized this work
+and local commits. No push, PR, deployment or external publication was performed.
+Subsequent Contract writes require a separately indexed slice with its own scope.
 
 ## Scope and non-goals
 
@@ -234,8 +233,8 @@ Current and relocated no-Git runs pass all 78 declared cases and 32 unit tests;
 strict accepted r26 consumption also passes in both. No accepted upstream bytes or
 unrelated user work changed. Current document/path/lock checks pass. Phase C exact
 candidate initial reviews found five distinct local implementation/document issues;
-all are corrected and re-reviewed candidate checks pass, with independent correction
-reviews still pending in [CT01 review](CT01_REVIEW.md).
+all are corrected, candidate checks pass, and both independent correction reviews
+are 0/0/0 in [CT01 review](CT01_REVIEW.md).
 
 ## Deviation
 
@@ -252,5 +251,5 @@ silently tested on an assumed newer Python. This adds no Blueprint work or new G
 The flat parser guards and independent standard vectors are tested; native binary
 provenance risk and independent cross-language platform conformance remain open. This first slice implements a small foundational subset; domain/state
 machines, total obligation fixtures, full Contract packaging and Gate evidence remain
-future work. No delivery estimate or remaining-step count for the entire product is
+future work. CT01 itself has no remaining action. No delivery estimate or remaining-step count for the entire product is
 implied by this three-phase plan.

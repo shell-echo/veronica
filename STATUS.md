@@ -4,7 +4,7 @@
 
 **架构设计已完成并正式接受；当前选定完整 Blueprint 为 r26。** BP00-BP05、BP02
 生命周期补全及 T1-T7 有界可行性工作均已闭合。本轮架构内容剩余 **0 项**。
-Contract 首个身份／引用候选已完成验证及独立审查；完整 Contract、Application、
+Contract 的身份／引用、归属关系／作用域／操作主体候选已完成验证及独立审查；完整 Contract、Application、
 平台 Kernel freeze、Gate、部署和生产批准尚未交付。
 
 ## 当前已接受架构与信任输入
@@ -57,13 +57,15 @@ A 工具链准入、B 有限候选实现、C 验证和审查均已闭合。当�
 **78 个样例、32 项测试**及 r26 strict consumption；安全与语义两份最终独立复审均为 **0/0/0**。
 交付保持 **unissued partial Contract candidate**，不是完整 Contract 或平台 Gate 通过。
 
-当前执行 [CT02：归属关系、作用域与操作主体引用](plans/CT02_LINEAGE_SCOPE_AND_ACTOR.md)，
-`in_progress / correction-review-pending`。安全初审的 1 项 Major（执行文件完整性与隔离启动）
-已修正，语义初审为 **0/0/0**；当前／无 Git 隔离执行均通过 **57 个样例、33 项测试**，
-CT01 回归及 r26 strict consumption 均通过。下一步复审修正并本地收口。
-无新增依赖／安装／服务，身份与作用域不产生授权。
-后续仍为领域规则、治理／Gate／证据规则、完整 Contract 收口和 Application。
-架构、CT00、CT01 各自剩余 0 项。本轮内容已本地提交，**未推送**；远端不包含本轮新提交。
+[CT02：归属关系、作用域与操作主体引用](plans/CT02_LINEAGE_SCOPE_AND_ACTOR.md) 已
+`accepted / lineage-scope-actor-slice-closed`，三个阶段全部完成，**本切片剩余 0 项**。
+安全初审的 1 项 Major（执行文件完整性与隔离启动）已关闭；安全与语义两份最终独立复审
+均为 **0/0/0**。当前／无 Git 隔离执行均通过 **57 个样例、33 项测试**，CT01 回归及
+r26 strict consumption 均通过。无新增依赖／安装／服务，身份与作用域不产生授权。
+
+下一项是为清单 **F00.2：表面分级与 Kernel 准入边界**索引独立实施切片，复用 CT01/CT02。
+之后仍有其余 F00 基础义务、F01-F11 领域／治理／Gate／证据规则、完整 Contract 收口和 Application。
+架构、CT00、CT01、CT02 各自剩余 0 项，完整项目尚未完成。本轮内容已本地提交，**未推送**。
 
 继续工作时只需读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)、CT02 计划及其明确输入。
 在当前 checkout 内先核对 branch/HEAD、working/staged/untracked；不要默认切到另一工作树，
@@ -72,7 +74,7 @@ CT01 回归及 r26 strict consumption 均通过。下一步复审修正并本地
 
 ## 当前剩余风险和成熟度边界
 
-- CT01 仅有有限身份／引用 Schema、Fixture 和测试候选；完整状态机编码、ConformanceSuite 和 ContractArtifactGate 尚未交付；
+- CT01/CT02 仅有有限身份／引用与归属／作用域／主体 Schema、Fixture 和测试候选；完整状态机编码、ConformanceSuite 和 ContractArtifactGate 尚未交付；
   后续 Application、集成、可靠性/安全/兼容、Kernel freeze 与部署/生产工作仍需各自验收。
 - 初始公开扩展目标集合明确为零；目前没有 PublicExtensionPort 兼容承诺。Kernel 的双真实实现、
   隔离、恢复、用量和观测义务仍然全部适用，新目标必须回到 BP02 的独立 accepted revision。

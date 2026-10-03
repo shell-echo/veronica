@@ -2,7 +2,8 @@
 
 ## Status and authorization
 
-`in_progress / correction-review-pending`. The owner authorized continuing the remaining work
+`accepted / lineage-scope-actor-slice-closed`. All three phases are complete; zero
+remaining CT02 actions or review findings. The owner authorized continuing the remaining work
 and local commits. Complete this slice's implementation, validation, independent
 review and correction without another routine confirmation. No push, PR, deployment
 or external publication. The writer locks the unchanged execution baseline in task
@@ -217,11 +218,13 @@ indexed slice/revision and consumer compatibility treatment.
 Ready-input checks passed: branch/HEAD/three trees, accepted r26, exact helper/schema/
 lock hashes and existing Python 3.13.16/eight-package closure. Implementation is
 complete. Initial security review was 0 blocker / 1 major / 0 minor; semantic review
-was 0/0/0. The startup/integrity finding is corrected and awaits exact-candidate
-re-review. Current and relocated no-Git isolated validation both passed all 57 CT02
+was 0/0/0. The startup/integrity finding is closed. Both independent exact-candidate
+correction reviews are 0 blocker / 0 major / 0 minor. Current and relocated no-Git isolated validation both passed all 57 CT02
 cases and 33 unit tests; unchanged CT01 regression passed all 78 cases and 32 tests.
 Strict accepted r26 consumption passed in both locations. Export/copy scratch was
-removed. The candidate is not yet accepted. Detailed results and remaining limitations are in
+removed. The reviewed implementation and correction are locally committed; the
+slice is accepted as an unissued partial candidate only. Closeout synchronizes four
+ProjectControl files without changing reviewed candidate bytes. Detailed results and remaining limitations are in
 [CT02_REVIEW.md](contract_foundation/CT02_REVIEW.md).
 
 ## Deviation

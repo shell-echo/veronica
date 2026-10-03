@@ -6,9 +6,10 @@ Initial security review: **0 blocker / 1 major / 0 minor**. Initial independent
 architecture-to-Contract semantic review: **0 blocker / 0 major / 0 minor**.
 CT02-SEC-R1-M1 found version-only dependency checks and ordinary Python startup
 insufficient to establish which installed bytes execute. The isolated run.py
-correction and its tests are implemented; exact-candidate re-review is pending.
+correction and its tests passed both independent exact-candidate re-reviews:
+**0 blocker / 0 major / 0 minor** for security and **0/0/0** for semantics.
 Reviewers receive the exact candidate commit in task context, not as a semantic
-input in this record. The slice is not yet accepted.
+input in this record. M1 is closed; no finding remains open. The slice is accepted.
 
 The correction uses a trusted host stdlib-only -I -S -B bootstrap, exact lock/nine
 archive hashes and full runtime/site-packages byte comparison before launching the
@@ -49,6 +50,16 @@ or change to accepted CT01/tooling/architecture is involved.
   Blueprint or unrelated .f4-research-capture-parent content was changed.
 - Exact 16-path allowlist, UTF-8/LF/final LF, trailing whitespace, new document
   links, Python syntax and git diff --check passed.
+
+## Closeout
+
+All three CT02 phases are complete. Implementation and the security correction are
+locally committed; closeout updates only this record, the CT02 plan, STATUS.md and
+plans/README.md. Reviewed candidate bytes remain unchanged. No push or external
+publication occurred. The pre-existing .f4-research-capture-parent is untouched.
+CT02 has zero remaining actions; this does not close full F00 or the complete
+Contract. The next planning entry is F00.2 surface tiers and Kernel admission
+boundaries, followed by the remaining foundation/domain obligations.
 
 ## Deviation
 

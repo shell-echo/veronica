@@ -63,11 +63,12 @@ A 工具链准入、B 有限候选实现、C 验证和审查均已闭合。当�
 均为 **0/0/0**。当前／无 Git 隔离执行均通过 **57 个样例、33 项测试**，CT01 回归及
 r26 strict consumption 均通过。无新增依赖／安装／服务，身份与作用域不产生授权。
 
-下一项是为清单 **F00.2：表面分级与 Kernel 准入边界**索引独立实施切片，复用 CT01/CT02。
+当前执行 [CT03：F00.2 表面分级与 Kernel 准入边界](plans/CT03_SURFACE_AND_ADMISSION_BOUNDARIES.md)，
+`ready / inputs-locked`，复用 CT01/CT02；本轮包含实现、测试、独立审查、必要修正和本地收口。
 之后仍有其余 F00 基础义务、F01-F11 领域／治理／Gate／证据规则、完整 Contract 收口和 Application。
 架构、CT00、CT01、CT02 各自剩余 0 项，完整项目尚未完成。本轮内容已本地提交，**未推送**。
 
-继续工作时只需读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)、CT02 计划及其明确输入。
+继续工作时只需读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)、CT03 计划及其明确输入。
 在当前 checkout 内先核对 branch/HEAD、working/staged/untracked；不要默认切到另一工作树，
 也不要把下方归档路线中的旧 next-action、unknown 或授权状态当作当前执行指令。
 换机需要同步实际最新提交后，在新 checkout 执行同样读取顺序；本轮没有声称远端已更新。

@@ -65,7 +65,7 @@ Illustrative codec-only vectors (letters are not registered Veronica identities)
 | `["s", "o", "x", "1"]` | `846173616f61786131` |
 | `["s", "o", "é"]` | `836173616f62c3a9` (the last string is two UTF-8 bytes) |
 | `["s", "o", "e\u0301"]` | Reject non-NFC; never silently become the preceding tuple. |
-| `831801616f6178` | Reject: numeric component, not a text string. |
+| `8301616f6178` | Reject: numeric component, not a text string. |
 | `836173616f780178` | Reject: non-shortest text length for `x`. |
 | `836173616f617800` | Reject: trailing data after the one identity. |
 | `["s", "o:a", "b"]` versus `["s", "o", "a:b"]` | Different identities; separator concatenation must never collide. |

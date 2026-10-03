@@ -143,3 +143,25 @@ require their owning Blueprint slice before affected Contract writing.
 - Working diff check passed; independent exact-candidate review is pending. No
   architecture bytes or unrelated paths were changed. Review corrections, if needed,
   stay inside this same CT00 scope; they do not create new architecture steps.
+
+## Independent review and corrections
+
+The authority/inventory review reported `0 blocker / 3 major / 0 minor`. All three
+findings are corrected in the current documents and await exact-candidate confirmation:
+
+- WorkOrderAdmissionDecision uses the precise BP03 Authorization Authority from
+  member 04 / ADR-BP03-001-R1, not the broad member-01 admission responsibility label.
+- PlatformTechnicalOperation accounting projection and TechnicalUsageSourceObservation
+  registration use BP03R1 Usage Accounting Authority. Original execution/source facts
+  retain their owners; separate BudgetLedgerAdjustmentDecision and append-only
+  correction/reversal constraints are explicit under ADR-BP03R1-002-R1.
+- CredentialGrantDecision is exactly granted/denied/unresolved, with only granted
+  creating CredentialGrant. It is distinct from authorized OperationAuthorizationDecision.
+
+Related abbreviated source names were expanded to their exact accepted names.
+No Blueprint, identity, contract artifact, dependency or execution permission changed.
+The encoding/dispatch review identified one minor fixture-isolation issue: the
+numeric-component negative vector also used a non-shortest integer. Its integer
+now uses the shortest encoding, isolating the intended wrong-component-type
+rejection; the separate non-shortest vector remains unchanged. Final review and
+exact-candidate correction confirmation are pending.

@@ -57,16 +57,14 @@ A 工具链准入、B 有限候选实现、C 验证和审查均已闭合。当�
 **78 个样例、32 项测试**及 r26 strict consumption；安全与语义两份最终独立复审均为 **0/0/0**。
 交付保持 **unissued partial Contract candidate**，不是完整 Contract 或平台 Gate 通过。
 
-下一步是建立并索引 **CT02：归属关系、作用域与操作主体引用**的独立切片计划，消费
-r26 与 [F00.1 义务清单](plans/contract_foundation/AUTHORITY_INVENTORY.md)，先锁定
-BusinessApplication → ClientApplication → Tenant → Principal 关系、CapabilityScopeRef
-与 OperationActorRef 的范围、编码和验证。当前这只是下一项规划入口，尚非 ready 实施计划；
-需先完成该计划才能修改对应 Contract 文件。后续顺序继续为领域规则、治理／Gate／证据规则、
-完整 Contract 收口，再进入 Application；不能把这些概括为已经估算好的固定步骤数。
-
+当前执行 [CT02：归属关系、作用域与操作主体引用](plans/CT02_LINEAGE_SCOPE_AND_ACTOR.md)，
+`ready / implementation-ready`。精确 r26、CT01 helper/schema 和现有锁定工具链均已核对。
+三个固定阶段：计划与输入已就绪；接下来实现闭合 Schema 和纯校验器；然后完成测试、
+无 Git 验证、独立审查与本地提交。无新增依赖／安装／服务，身份与作用域不产生授权。
+后续仍为领域规则、治理／Gate／证据规则、完整 Contract 收口和 Application。
 架构、CT00、CT01 各自剩余 0 项。本轮内容已本地提交，**未推送**；远端不包含本轮新提交。
 
-继续工作时只需读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)、CT01 计划及其明确输入。
+继续工作时只需读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)、CT02 计划及其明确输入。
 在当前 checkout 内先核对 branch/HEAD、working/staged/untracked；不要默认切到另一工作树，
 也不要把下方归档路线中的旧 next-action、unknown 或授权状态当作当前执行指令。
 换机需要同步实际最新提交后，在新 checkout 执行同样读取顺序；本轮没有声称远端已更新。

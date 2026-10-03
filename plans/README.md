@@ -7,8 +7,8 @@
 [CT01 身份与引用编码](contract_foundation/CONTRACT_DELIVERY.md) 已 `accepted / identity-reference-slice-closed`：
 A/B/C 全部完成，当前／无 Git 78 个样例、32 项测试通过，安全与语义最终独立审查各 **0/0/0**，剩余 0 项。
 交付仍是 unissued partial Contract candidate；完整 Contract、Application 和平台成熟度验收尚未交付。
-下一步先建立并索引 **CT02 归属关系、作用域与操作主体引用**独立计划，消费 r26 和 F00.1 剩余义务；
-该后继尚无 ready 实施计划，不可越过范围／输入锁定直接写入领域 Contract。精确信任输入见 [STATUS.md](../STATUS.md)。
+当前执行 [CT02 归属关系、作用域与操作主体引用](CT02_LINEAGE_SCOPE_AND_ACTOR.md)，`ready / implementation-ready`。
+精确 r26、CT01 复用输入及现有工具链已核对；下一步实现并完成同一切片内的验证、独立审查与提交。精确信任输入见 [STATUS.md](../STATUS.md)。
 T1-T7 均有已接受的受限 pass；实验调用全部消费，不再重跑。
 
 只有本索引中的切片可以修改 Blueprint、Contract、Application 或 `modules/`。同一
@@ -67,6 +67,7 @@ authority 或长期 ProjectControl fact。
 | TF00-REMAINING-FEASIBILITY-BP05 | `accepted` | 固定四项全部完成，T1-T7 pass，final review 0/0/0；所有 invocation 已消费 | [Feasibility closeout](TF00_REMAINING_FEASIBILITY_AND_BP05.md) |
 | CT00 | `accepted` | 义务清单、编码方案和首切片计划全部完成；两份独立复审 0/0/0 | [Contract foundation](CT00_CONTRACT_FOUNDATION.md) |
 | CT01 | `accepted` | A/B/C 已闭合；78 样例、32 测试和两份最终独立 0/0/0，仍为有限未发行候选 | [Identity and reference candidate](contract_foundation/CONTRACT_DELIVERY.md) |
+| CT02 | `ready` | 输入和边界已锁定；待实现、测试及独立审查 | [Lineage/scope/actor candidate](CT02_LINEAGE_SCOPE_AND_ACTOR.md) |
 
 ## 历史计划索引
 

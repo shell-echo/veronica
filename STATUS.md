@@ -74,7 +74,7 @@ r26 strict consumption 均通过。无新增依赖／安装／服务，身份与
 当前／无 Git **56 个样例、34 项测试**通过，CT01—CT03 回归通过且输入不变；三个阶段完成，**本切片剩余 0 项**。
 
 当前执行 [CT05：F00.5 适用性与可移植性边界](plans/CT05_APPLICABILITY_AND_PORTABILITY.md)，
-`in_progress / implementation`。已锁定独立资格检查点、精确空目标规则和替换必要条件；随后完成静态候选、验证、独立审查与本地收口。
+`in_progress / independent-review-pending`。当前／无 Git 58 个样例、32 项测试和 CT01—CT04 回归均通过；静态候选已完成，等待安全与语义独立审查后本地收口。
 F00.3 的 Blueprint 完整性与接受机制继续原样复用；新 Contract 包与接受规则待领域定义闭合后完成。
 除该下一项外，还有 F01-F11 领域／治理／Gate／证据规则、完整 Contract 收口和 Application。
 这些是覆盖范围，不是已经拆定的实施步骤数。架构及 CT00-CT04 各自剩余 0 项，完整项目尚未完成。

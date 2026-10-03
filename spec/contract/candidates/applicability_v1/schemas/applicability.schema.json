@@ -1,0 +1,514 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:veronica:ct05:unissued:applicability",
+  "$defs": {
+    "digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "minLength": 71,
+      "maxLength": 71
+    },
+    "ref": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "digest": {
+          "$ref": "#/$defs/digest"
+        }
+      },
+      "required": [
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "subject": {
+      "type": "object",
+      "properties": {
+        "ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "profile": {
+          "$ref": "#/$defs/ref"
+        },
+        "scope": {
+          "$ref": "#/$defs/ref"
+        },
+        "consumer": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "ref",
+        "profile",
+        "scope",
+        "consumer"
+      ],
+      "additionalProperties": false
+    },
+    "predicate": {
+      "type": "object",
+      "properties": {
+        "ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "subject": {
+          "$ref": "#/$defs/ref"
+        },
+        "role": {
+          "enum": [
+            "lineage",
+            "visibility_policy",
+            "classification",
+            "consumer_type",
+            "candidate_address",
+            "namespace_resolution",
+            "lifecycle_admission",
+            "scope",
+            "compatibility",
+            "resolved_binding",
+            "eligibility",
+            "operation_authorization",
+            "budget_capacity",
+            "lease_fencing",
+            "side_effect_policy"
+          ]
+        },
+        "current": {
+          "type": "boolean"
+        },
+        "positive": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "ref",
+        "subject",
+        "role",
+        "current",
+        "positive"
+      ],
+      "additionalProperties": false
+    },
+    "implementation": {
+      "type": "object",
+      "properties": {
+        "ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "role": {
+          "enum": [
+            "IndependentRealThinImplementation",
+            "DeterministicReferenceImplementation",
+            "StructuralIndependenceProbe",
+            "Mock",
+            "Replay",
+            "Wrapper"
+          ]
+        },
+        "source": {
+          "$ref": "#/$defs/ref"
+        },
+        "build": {
+          "$ref": "#/$defs/ref"
+        },
+        "dependencies": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "state_engine": {
+          "$ref": "#/$defs/ref"
+        },
+        "transport_model": {
+          "type": "string",
+          "minLength": 1
+        },
+        "lifetime_model": {
+          "type": "string",
+          "minLength": 1
+        },
+        "adapter_mapping": {
+          "$ref": "#/$defs/ref"
+        },
+        "failure_behavior": {
+          "type": "string",
+          "minLength": 1
+        },
+        "owns_state_lifetime": {
+          "type": "boolean"
+        },
+        "executed_required_work": {
+          "type": "boolean"
+        },
+        "consumer": {
+          "$ref": "#/$defs/ref"
+        },
+        "contract": {
+          "$ref": "#/$defs/ref"
+        }
+      },
+      "required": [
+        "ref",
+        "role",
+        "source",
+        "build",
+        "dependencies",
+        "state_engine",
+        "transport_model",
+        "lifetime_model",
+        "adapter_mapping",
+        "failure_behavior",
+        "owns_state_lifetime",
+        "executed_required_work",
+        "consumer",
+        "contract"
+      ],
+      "additionalProperties": false
+    },
+    "source": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "member": {
+          "type": "string",
+          "minLength": 1
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "id",
+        "member",
+        "content"
+      ],
+      "additionalProperties": false
+    },
+    "witness": {
+      "type": "object",
+      "properties": {
+        "inputs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1
+        },
+        "outputs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1
+        },
+        "phases": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "Phase": {
+                "type": "string",
+                "minLength": 1
+              },
+              "Boundary output": {
+                "type": "string",
+                "minLength": 1
+              },
+              "Owner of detail": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "Phase",
+              "Boundary output",
+              "Owner of detail"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "inputs",
+        "outputs",
+        "phases"
+      ],
+      "additionalProperties": false
+    },
+    "checkpoint": {
+      "type": "object",
+      "properties": {
+        "subject": {
+          "$ref": "#/$defs/subject"
+        },
+        "checkpoint": {
+          "enum": [
+            "Discoverability",
+            "Resolvability",
+            "Dispatchability"
+          ]
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "role": {
+                "enum": [
+                  "lineage",
+                  "visibility_policy",
+                  "classification",
+                  "consumer_type",
+                  "candidate_address",
+                  "namespace_resolution",
+                  "lifecycle_admission",
+                  "scope",
+                  "compatibility",
+                  "resolved_binding",
+                  "eligibility",
+                  "operation_authorization",
+                  "budget_capacity",
+                  "lease_fencing",
+                  "side_effect_policy"
+                ]
+              },
+              "ref": {
+                "$ref": "#/$defs/ref"
+              }
+            },
+            "required": [
+              "role",
+              "ref"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 0
+        },
+        "access": {
+          "enum": [
+            "ui",
+            "headless",
+            "internal",
+            "cache",
+            "direct"
+          ]
+        }
+      },
+      "required": [
+        "subject",
+        "checkpoint",
+        "inputs",
+        "access"
+      ],
+      "additionalProperties": false
+    },
+    "baseline": {
+      "type": "object",
+      "properties": {
+        "target_declaration": {
+          "type": "object",
+          "properties": {
+            "blueprint_revision": {
+              "type": "string",
+              "minLength": 1
+            },
+            "member": {
+              "type": "string",
+              "minLength": 1
+            },
+            "source_digest": {
+              "$ref": "#/$defs/digest"
+            }
+          },
+          "required": [
+            "blueprint_revision",
+            "member",
+            "source_digest"
+          ],
+          "additionalProperties": false
+        },
+        "target_members": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "minItems": 0
+        },
+        "kernel_obligations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "obligation": {
+                "type": "string",
+                "minLength": 1
+              },
+              "classification": {
+                "enum": [
+                  "required",
+                  "not-applicable",
+                  "unresolved"
+                ]
+              }
+            },
+            "required": [
+              "obligation",
+              "classification"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 0
+        },
+        "provider_claims": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        }
+      },
+      "required": [
+        "target_declaration",
+        "target_members",
+        "kernel_obligations",
+        "provider_claims"
+      ],
+      "additionalProperties": false
+    },
+    "pair": {
+      "type": "object",
+      "properties": {
+        "implementations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        }
+      },
+      "required": [
+        "implementations"
+      ],
+      "additionalProperties": false
+    },
+    "probe": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "missing_rule_is_not_applicable",
+            "unknown_profile_is_not_applicable",
+            "self_declared_not_applicable",
+            "profile_modality_inherited",
+            "empty_targets_waive_t7",
+            "classification_grants_execution",
+            "scope_grants_execution",
+            "visible_implies_resolvable",
+            "resolved_implies_dispatchable",
+            "dispatchable_implies_success",
+            "cache_implies_current",
+            "narrow_report_satisfies_hypothesis",
+            "veto_bypassed",
+            "missing_report_closes_bp05",
+            "stale_report_closes_bp05",
+            "inconclusive_report_is_pass",
+            "report_selects_framework",
+            "repository_review_is_platform_gate",
+            "criteria_changed_after_result",
+            "text_only_universal",
+            "fixed_model_universal",
+            "private_context_is_authority",
+            "private_provider_id_is_identity",
+            "product_ui_required",
+            "aggregate_hides_failed_branch",
+            "missing_execution_is_pass",
+            "cleanup_unknown_is_pass",
+            "score_replaces_security",
+            "test_authority_is_formal",
+            "evaluation_blocks_kernel_freeze"
+          ]
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "type": "object",
+  "properties": {
+    "consumer": {
+      "$ref": "#/$defs/ref"
+    },
+    "contract": {
+      "$ref": "#/$defs/ref"
+    },
+    "profiles": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ref"
+      },
+      "minItems": 0
+    },
+    "scopes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ref"
+      },
+      "minItems": 0
+    },
+    "subjects": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/subject"
+      },
+      "minItems": 0
+    },
+    "predicates": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/predicate"
+      },
+      "minItems": 0
+    },
+    "implementations": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/implementation"
+      },
+      "minItems": 0
+    }
+  },
+  "required": [
+    "consumer",
+    "contract",
+    "profiles",
+    "scopes",
+    "subjects",
+    "predicates",
+    "implementations"
+  ],
+  "additionalProperties": false
+}

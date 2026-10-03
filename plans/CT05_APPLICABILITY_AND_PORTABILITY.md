@@ -2,7 +2,7 @@
 
 ## Status and authorization
 
-`in_progress / implementation`. The owner authorizes completing this next slice's
+`in_progress / independent-review-pending`. The owner authorizes completing this next slice's
 implementation, tests, independent reviews, corrections and local commits without
 routine reconfirmation. No push, PR, external publication, acquisition/install,
 network/feasibility invocation or runtime qualification. Baseline stays in task context.
@@ -154,14 +154,19 @@ rewrite shared history or modify accepted sources. Clean only owned scratch.
 
 ## Validation record
 
-Initial branch/HEAD/three-tree state is clean except the pre-existing unrelated
-untracked directory. Required source sections read and byte pins checked. Candidate
-implementation, execution checks and independent reviews remain pending.
+Current and no-Git isolated runs pass 58 fixtures and 32 tests, strict accepted r26
+and pre/post tool/source verification. CT01 78/32, CT02 57/33, CT03 55/28 and CT04
+56/34 regressions pass in both locations. Thirteen full source sections plus eight
+Witness inputs, nine outputs and seven phases retain their bindings. Owned export
+and test scratch is removed. Exact path/text/link/syntax checks and git diff --check
+pass. Independent exact-candidate security/semantic reviews remain pending.
 
 ## Deviation
 
-None. Actual domain/Profile decisions and runtime Witness evidence remain outside
-this static foundation; preserved source obligations are not waived.
+Initial pretty-printed fixtures correctly failed the existing 65,536-byte resource
+limit. Compact case formatting preserves all cases below the unchanged limit.
+Actual domain/Profile decisions and runtime Witness evidence remain outside this
+static foundation; preserved source obligations are not waived.
 
 ## Remaining risk
 

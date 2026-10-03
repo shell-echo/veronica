@@ -286,7 +286,8 @@ Standalone **T5=pass** is supported by independently reviewed six-run evidence, 
 six real SIGKILLs, three unchanged-Consumer replacement results and ten sandbox denials. Cleanup
 closed; original failures remain unknown history. The result review's only remaining finding was
 stale plan dispatch wording, corrected here without changing technical or raw bytes. T5 has zero
-remaining invocations. Current substantive work is T6, T7 and the BP05 eligibility conclusion.
+remaining invocations. T6 and T7 have also completed; only final BP05 eligibility reconciliation
+review/closeout remains in this slice.
 
 T7 terminal-timeout correction: its dedicated BaseException propagates through cleanup, skipping
 publication once the shared 20-second terminal budget is exhausted. Signals still restore through

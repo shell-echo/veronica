@@ -15,10 +15,11 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import acquire
 
 
-def archive(extra=None,invalid_binary=False):
+def archive(extra=None,invalid_binary=False,binary_only=False):
     out=io.BytesIO()
     with tarfile.open(fileobj=out,mode='w:gz') as tar:
         for name,data in [('otelcol-otlp',b'bad' if invalid_binary else struct.pack('<II',0xfeedfacf,0x100000c)),('LICENSE',b'Apache-2.0')]:
+            if binary_only and name=='LICENSE':continue
             member=tarfile.TarInfo(name);member.size=len(data);tar.addfile(member,io.BytesIO(data))
         if extra is not None:tar.addfile(extra,io.BytesIO(b''))
     return out.getvalue()
@@ -32,6 +33,29 @@ class AcquireTests(unittest.TestCase):
 
     def test_manual_plain_file_arm64_extraction(self):
         self.assertEqual([x['name'] for x in self.inspect(archive())],['otelcol-otlp','LICENSE'])
+
+    def test_binary_only_archive_retains_separate_locked_publisher_license(self):
+        data=archive(binary_only=True)
+        with tempfile.TemporaryDirectory(prefix='.tf00-remaining-test-',dir=acquire.BASE) as tmp:
+            root=Path(tmp);record={}
+            with patch.object(acquire,'SIZE',len(data)),patch.object(acquire,'SHA',hashlib.sha256(data).hexdigest()):
+                acquire.static_stage(data,root,record)
+            self.assertEqual([x['name'] for x in record['members']],['otelcol-otlp'])
+            self.assertEqual((root/'LICENSE').read_bytes(),(acquire.PARENT/'metadata/otel-license.txt').read_bytes())
+            self.assertEqual((root/'LICENSE').stat().st_mode&0o777,0o400)
+            self.assertTrue(record['qualified'])
+
+    def test_corrected_attempt_requires_cleaned_predecessor_and_fresh_path(self):
+        with tempfile.TemporaryDirectory(prefix='.tf00-remaining-test-',dir=acquire.BASE) as tmp:
+            root=Path(tmp)
+            with patch.object(acquire,'HERE',root),patch.object(acquire,'preflight'),patch.object(acquire,'candidate_digest',return_value='locked'),patch.object(acquire.shutil,'disk_usage',return_value=Mock(free=2<<30)):
+                with self.assertRaises(FileNotFoundError):acquire.execute('locked','binary-only')
+                (root/'ACQUIRE_RESULT.json').write_text(json.dumps({'qualified':False,'cleanup':False,'errors':[]}))
+                with self.assertRaises(ValueError):acquire.execute('locked','binary-only')
+                (root/'ACQUIRE_RESULT.json').write_text(json.dumps({'qualified':False,'cleanup':True,'errors':['ValueError: required distribution members missing']}))
+                (root/'attempts').mkdir();(root/'attempts/binary-only').mkdir()
+                with self.assertRaises(FileExistsError):acquire.execute('locked','binary-only')
+                self.assertFalse((root/'attempts/binary-only/ACQUIRE_START.json').exists())
 
     def test_wrong_hash_and_count_rejected(self):
         with self.assertRaisesRegex(ValueError,'integrity'):acquire.inspect_archive(b'wrong',Path('.'))

@@ -18,5 +18,7 @@
   "feasibility/tf00/remaining_v1/metadata/randfill-notice.txt": "69b2d8ca988fc62b41cd6217562c7804aed88826c393f40512e22e4aaa5ea38f",
   "feasibility/tf00/remaining_v1/metadata/gonum-test-license.txt": "76062181303d0412c45193de416dbc8fc0af27d14faf7c4465c95a4a3e3b6d2a",
   "feasibility/tf00/remaining_v1/metadata/kube-license-test.txt": "99b8cc6bf35926b4cdf033e003e52957baac91c9fd45358d816f6b8b977e1ccb",
-  "feasibility/tf00/t2_t3_bounded_runtime/terminal.py": "f48ba3ac1ac18281d6bd102d9914ac646d30ef7a23e362b01be28b9404daec78"
+  "feasibility/tf00/t2_t3_bounded_runtime/terminal.py": "f48ba3ac1ac18281d6bd102d9914ac646d30ef7a23e362b01be28b9404daec78",
+  "feasibility/tf00/remaining_v1/t7/ACQUIRE_START.json": "31c72b1b8429e15ebf54758f1151085d86ebde2f5a8767ba62db8d004ed02c6b",
+  "feasibility/tf00/remaining_v1/t7/ACQUIRE_RESULT.json": "c84276096ea674cab9ce11701f14065b920b77900d2c61dfde69ad1fc7dce961"
 }

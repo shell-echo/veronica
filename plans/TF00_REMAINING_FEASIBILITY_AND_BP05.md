@@ -286,3 +286,15 @@ T7 terminal-timeout correction: its dedicated BaseException propagates through c
 publication once the shared 20-second terminal budget is exhausted. Signals still restore through
 the outer context. Regressions inject interruption after qualified=True and actual terminal-handler
 failure during cleanup, verifying non-success, no subsequent publication and handler restoration.
+
+T7 first static acquisition is consumed and failed closed after the official archive's byte count
+and SHA matched: the inspector required both the executable and a bundled LICENSE, but the archive
+omits the latter. No target executed; acquired scratch was deleted and raw START/RESULT preserved.
+The source/license assessment already locks the official Apache-2.0 text separately. The corrected
+inspector requires the exact arm64 executable and permits only the same three plain filenames;
+if LICENSE is not bundled, it copies the separately locked publisher license beside the inert binary
+and records that hash. No new source or unreviewed license is introduced.
+
+One explicit `binary-only` corrected acquisition may run after exact review, binding the prior
+START/RESULT hashes and exact cleaned failure, with fresh exclusive attempts/binary-only/ records.
+All deadlines, network/integrity/extraction/space controls remain; no previous invocation is reused.

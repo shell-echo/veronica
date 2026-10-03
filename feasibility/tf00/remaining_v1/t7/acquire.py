@@ -82,7 +82,7 @@ def inspect_archive(data,destination):
             with target.open('xb') as f:f.write(content)
             target.chmod(0o400) # inert until separately reviewed runtime changes this exact task-owned file
             entries.append(dict(name=name,bytes=len(content),sha256=hashlib.sha256(content).hexdigest()))
-    if not {'otelcol-otlp','LICENSE'}<=names:raise ValueError('required distribution members missing')
+    if 'otelcol-otlp' not in names:raise ValueError('required distribution binary missing')
     return entries
 
 
@@ -113,14 +113,29 @@ def static_stage(data,root,record):
     record['members']=inspect_archive(data,root)
     record['archive_sha256']=hashlib.sha256(data).hexdigest();record['archive_bytes']=len(data)
     (root/NAME).write_bytes(data);(root/NAME).chmod(0o400)
+    license_path=root/'LICENSE'
+    if not license_path.exists():
+        license_path.write_bytes((PARENT/'metadata/otel-license.txt').read_bytes());license_path.chmod(0o400)
+    record['retained_license_sha256']=hashlib.sha256(license_path.read_bytes()).hexdigest()
     record['qualified']=True
 
 
-def execute(reviewed):
+def execute(reviewed,attempt=None):
     preflight()
     if reviewed!=candidate_digest():raise ValueError('reviewed digest mismatch')
     if shutil.disk_usage(BASE).free<1<<30:raise RuntimeError('at least 1 GiB free required before acquisition START')
-    terminal.exclusive_json(HERE/'ACQUIRE_START.json',{'candidate_digest':reviewed})
+    if attempt not in (None,'binary-only'):raise ValueError('unknown acquisition attempt')
+    output=HERE
+    predecessor_digest=None
+    if attempt:
+        prior=json.loads((HERE/'ACQUIRE_RESULT.json').read_text())
+        if prior['qualified'] or prior.get('cleanup') is not True or prior['errors']!=['ValueError: required distribution members missing']:
+            raise ValueError('unexpected acquisition predecessor')
+        predecessor_digest=hashlib.sha256((HERE/'ACQUIRE_RESULT.json').read_bytes()).hexdigest()
+        parent=HERE/'attempts'
+        if parent.is_symlink():raise ValueError('attempt parent symlink')
+        parent.mkdir(exist_ok=True);output=parent/attempt;output.mkdir()
+    terminal.exclusive_json(output/'ACQUIRE_START.json',{'candidate_digest':reviewed,'attempt':attempt,'predecessor_result_sha256':predecessor_digest})
     record={'candidate_digest':reviewed,'executed_target':False,'errors':[],'qualified':False};root=None
     with terminal.Signals() as sig:
         try:
@@ -142,11 +157,11 @@ def execute(reviewed):
             except BaseException as exc:record['errors'].append('cleanup: '+str(exc));record['cleanup']=False
         record['retained_inert_for_review']=bool(not record['errors'] and root and root.exists() and record['qualified'])
         record['qualified']=record['retained_inert_for_review']
-        terminal.exclusive_json(HERE/'ACQUIRE_RESULT.json',record)
+        terminal.exclusive_json(output/'ACQUIRE_RESULT.json',record)
     return 0 if record['qualified'] and not record['errors'] else 2
 
 
 if __name__=='__main__':
-    p=argparse.ArgumentParser();p.add_argument('--execute',action='store_true');p.add_argument('--reviewed-digest');a=p.parse_args()
-    if a.execute:raise SystemExit(execute(a.reviewed_digest))
+    p=argparse.ArgumentParser();p.add_argument('--execute',action='store_true');p.add_argument('--reviewed-digest');p.add_argument('--attempt',choices=['binary-only']);a=p.parse_args()
+    if a.execute:raise SystemExit(execute(a.reviewed_digest,a.attempt))
     preflight();print(json.dumps({'candidate_digest':candidate_digest(),'executed_target':False,'acquired':False}))

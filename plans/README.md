@@ -10,7 +10,7 @@ A/B/C 全部完成，当前／无 Git 78 个样例、32 项测试通过，安全
 [CT02 归属关系、作用域与操作主体引用](CT02_LINEAGE_SCOPE_AND_ACTOR.md) 已 `accepted / lineage-scope-actor-slice-closed`。
 安全初审 Major 已关闭，最终安全与语义独立复审各 **0/0/0**；当前／无 Git 隔离运行 57 个样例、33 项测试及 CT01 回归、r26 strict consumption 通过，剩余 0 项。
 [CT03：表面分级与 Kernel 准入边界](CT03_SURFACE_AND_ADMISSION_BOUNDARIES.md) 已 `accepted / surface-admission-slice-closed`。初审 3 项 Major 全部关闭，最终安全与语义独立复审各 **0/0/0**；当前／无 Git 55 个样例、28 项测试和 CT01/CT02 回归通过，剩余 0 项。
-下一项按 [CT00 义务清单](contract_foundation/AUTHORITY_INVENTORY.md) 的 F00.4 索引事实所有权、单向组合和观测边界独立实施计划；r26 member 01 及其引用权威为输入，尚无该候选 writer。F00.3 既有 Blueprint 完整性机制原样复用，新 Contract 包／接受收口留待领域定义完整。精确信任输入见 [STATUS.md](../STATUS.md)。
+当前执行 [CT04：事实所有权、单向组合与观测边界](CT04_FACT_OWNERSHIP_AND_OBSERVATION.md)，`in_progress / implementation`。范围为 F00.4 静态基础；完整协议和在线保证仍按各领域后继计划交付。精确信任输入见 [STATUS.md](../STATUS.md)。
 T1-T7 均有已接受的受限 pass；实验调用全部消费，不再重跑。
 
 只有本索引中的切片可以修改 Blueprint、Contract、Application 或 `modules/`。同一
@@ -71,6 +71,8 @@ authority 或长期 ProjectControl fact。
 | CT01 | `accepted` | A/B/C 已闭合；78 样例、32 测试和两份最终独立 0/0/0，仍为有限未发行候选 | [Identity and reference candidate](contract_foundation/CONTRACT_DELIVERY.md) |
 | CT02 | `accepted` | 三阶段完成；57/33 与回归／无 Git 验证通过，两份最终独立审查 0/0/0，剩余 0 项 | [Lineage/scope/actor candidate](CT02_LINEAGE_SCOPE_AND_ACTOR.md) |
 | CT03 | `accepted` | 三阶段完成；55/28 与回归／无 Git 检查通过，两份最终独立审查 0/0/0，剩余 0 项 | [Surface/admission boundaries](CT03_SURFACE_AND_ADMISSION_BOUNDARIES.md) |
+
+| CT04 | `in_progress` | F00.4 静态事实所有权与观测边界，实施与验证中 | [Fact ownership/observation](CT04_FACT_OWNERSHIP_AND_OBSERVATION.md) |
 
 ## 历史计划索引
 

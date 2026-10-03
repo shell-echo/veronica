@@ -68,14 +68,14 @@ r26 strict consumption 均通过。无新增依赖／安装／服务，身份与
 初审 3 项 Major 全部关闭，安全与语义两份最终独立复审均为 **0/0/0**。
 当前／无 Git **55 个样例、28 项测试**及 CT01/CT02 回归通过；三个阶段完成，**本切片剩余 0 项**。
 
-下一项是 F00.4 事实所有权、单向组合与观测边界：先按 [CT00 义务清单](plans/contract_foundation/AUTHORITY_INVENTORY.md)
-及 r26 member 01 的事实 owner、Audit/Recording 和被引用权威章节索引独立实施计划，再开始候选写入。
+当前执行 [CT04：F00.4 事实所有权、单向组合与观测边界](plans/CT04_FACT_OWNERSHIP_AND_OBSERVATION.md)，
+`in_progress / implementation`。计划已锁定静态候选、复用工具链和源语义；随后完成验证、独立审查与本地收口。
 F00.3 的 Blueprint 完整性与接受机制继续原样复用；新 Contract 包与接受规则待领域定义闭合后完成。
 后续还有 F00.5、F01-F11 领域／治理／Gate／证据规则、完整 Contract 收口和 Application。
 这些是覆盖范围，不是已经拆定的实施步骤数。架构及 CT00-CT03 各自剩余 0 项，完整项目尚未完成。
 本轮内容已本地提交，**未推送**。
 
-继续工作时只需读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)、CT00 义务清单的下一项及其明确输入。
+继续工作时只需读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)、CT04 计划及其明确输入。
 在当前 checkout 内先核对 branch/HEAD、working/staged/untracked；不要默认切到另一工作树，
 也不要把下方归档路线中的旧 next-action、unknown 或授权状态当作当前执行指令。
 换机需要同步实际最新提交后，在新 checkout 执行同样读取顺序；本轮没有声称远端已更新。

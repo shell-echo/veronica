@@ -141,14 +141,15 @@ rewrite accepted evidence/shared history. Preserve a residue inventory if cleanu
 
 This consolidated successor replaces the retired procedural routes; it does not reissue their
 invocations. Coexistence with an existing daemon is being assessed rather than automatically treated
-as impossible. No such mutation is cleared yet. Current source inspection may establish changed
-availability since older snapshots; new facts are not inferred from version numbers alone.
+as impossible. T6 admission, technical and received-result reviews are now complete; its bounded
+mutation completed and was cleaned. Source inspection established availability from exact inputs,
+not from version numbers alone.
 
 ## Remaining risk
 
-T5/T6/T7 are unknown at entry. Native Collector availability, sandbox daemon ownership/security,
-image/dependency provenance and the exact BP05 acceptance mapping may block completion. The three
-hypotheses have different prerequisites; no reliable fixed count of internal edits/reviews is promised.
+T5/T6/T7 entered unknown and now have independently accepted bounded pass support. Existing host
+and dependency trust, synthetic coverage and observational resource budgets remain explicit limits.
+BP05 still needs its own canonical design, target applicability and architecture acceptance.
 The fixed user-visible scope remains these three investigations plus BP05 reconciliation.
 
 ## T5 dispatch specification
@@ -182,10 +183,10 @@ immutable and no automatic retry occurs. T5 candidate review must precede actual
 Research update: official Collector v0.162.0 now includes native darwin_arm64 artifacts, including the
 minimal otelcol-otlp distribution (11,382,048 bytes); previous asset absence is no longer current.
 Its component/security/license/transport assessment and corrected static acquisition are complete.
-The acquired binary remains inert and has never executed; static-result review passed (0/0/0), admitting the locked inert bytes for runtime implementation. Existing Apple Container 1.4.1 digest matches the prior reviewed binary and its status
-shows one foreign running container; no mutation occurred. The previously locked Alpine digest is
-not available by exact inspection. Cached-image provenance, dependency admission and coexistence
-controls therefore remain unresolved before any T6 runtime.
+Static-result review passed (0/0/0), admitting the exact acquired bytes; their later bounded T7
+runtime completed and the binary was removed with its scratch. Apple Container 1.4.1 digest matched
+the reviewed binary; T6 admission and coexistence controls were subsequently accepted for cached
+vminit inputs. The previous Alpine route remains unavailable and was not executed.
 
 T5 pre-execution review found two majors (offline orchestration coverage and terminal reduction
 failure handling). The correction adds pure HTTP/stdio parity and fake-transport failure tests,
@@ -295,7 +296,9 @@ failure during cleanup, verifying non-success, no subsequent publication and han
 T7 first static acquisition is consumed and failed closed after the official archive's byte count
 and SHA matched: the inspector required both the executable and a bundled LICENSE, and the raw
 error proves at least one required member was missing. The original failure did not retain member
-names, so it cannot identify the missing member; the corrected inspection will record them. No target executed; acquired scratch was deleted and raw START/RESULT preserved.
+names, so that attempt cannot identify the missing member. The corrected inspection recorded them
+and was accepted before T7 runtime. The failed acquisition executed no target; its acquired scratch
+was deleted and raw START/RESULT preserved.
 The source/license assessment already locks the official Apache-2.0 text separately. The corrected
 inspector requires the exact arm64 executable and permits only the same three plain filenames;
 if LICENSE is not bundled, it copies the separately locked publisher license beside the inert binary
@@ -435,23 +438,25 @@ post-START terminal; failure to remove either is unknown with residue recorded.
 
 T7 runtime technical review closed at 0/0/0 after the five corrections. Its only invocation is
 consumed with proposed standalone pass: six runs, 72 fixture groups, three physical Collector kills,
-five sandbox denials and complete runtime/acquisition cleanup. Raw records and t7/REPORT.md await
+five sandbox denials and complete runtime/acquisition cleanup. Raw records and t7/REPORT.md passed
 independent result review. Do not execute the package again or reacquire its consumed artifact.
 
 T6 dependency/admission review closed at 0/0/0. The proposed runtime scope above is admitted for
-implementation; exact technical review is still required before build or container/VM mutation.
+implementation. Exact technical and received-result reviews subsequently passed for the corrected
+observer package; its bounded build/container invocation completed and is consumed.
 
 T7 received-result independent review passed at 0/0/0. Standalone T7=pass is accepted; six runs,
 72 fixture groups and 1,020 invalid-identity variants support the bounded conclusion. Both scratch
-roots are gone and the invocation remains consumed. T6 and BP05 are the two remaining work items.
+roots are gone and the invocation remains consumed. T6 also completed; only the final BP05
+reconciliation closeout remains in this fixed slice.
 
-T6 technical specification is t6/SPEC.md and is included in its candidate digest. Implementation,
-26 offline tests, source/tool-tree locks and read-only preflight are ready for exact review; no
-compiler, container or VM has been executed. The trusted host management CLI/daemon boundary is
+The original T6 technical specification is t6/SPEC.md and is included in its candidate digest. Its
+26 tests and preflight preceded independent technical review and its failed read-only invocation.
+The corrected observer package subsequently completed build/container execution. The host CLI/daemon boundary is
 explicit; guest and build isolation are distinct. Competing expected-absence requests use the same
 head against serialized SQLite CAS, not concurrent VM creation. Source Parser.swift confirms exact
 tmpfs/entrypoint/capability arguments. Three unavailable records per unadmitted mature family remain
-visible. Only this reviewed technical invocation can proceed after independent review.
+visible. Both the original and corrected invocations are consumed and cannot proceed again.
 
 T6 technical review found six aggregated majors; they are corrected within the same work item.
 Every protected operation now has a resource-bound current-grant gate, and every native mutation
@@ -468,9 +473,9 @@ checks. Ordinary close/remove/listing failures preserve raw unknown; EOF follows
 Unresolved create dispatch remains unknown despite a point-in-time negative listing, until labelled
 API publication plus exact owned deletion/absence closes it. No blanket absence inference is allowed.
 The probe uses existing /mnt and /tmp in the minimal image; only the /tmp mount is writable.
-Twenty-six offline tests cover these corrections. Exact corrected review remains required before
-the still-unconsumed one-shot build/container invocation. DISPATCH_PLAN.md preserves this exact
-indexed plan as technical input and the live plan must match it at preflight.
+Twenty-six offline tests cover these corrections. Exact technical review preceded the original
+invocation, now consumed. Each DISPATCH_PLAN.md preserves its own pre-execution indexed-plan input;
+the live plan matched it at dispatch and has since advanced. Do not rerun a consumed preflight.
 
 The first T6 invocation is consumed as unknown: macOS proc_pid_rusage returned EPERM for the
 protected /bin/ps observer during the first read-only listing. No reference run, build, container
@@ -485,8 +490,8 @@ own positive RSS <=64 MiB in the captured table before that table is usable. The
 includes this reservation and the existing guest reservation, not a claim of hard or wholly sampled
 RSS. One PS helper at a time and <=8 attributed processes remain. Actual CLI/Go/runtime resources
 still use direct observations. Current source, same whole Go tree, predecessor START/OBSERVATION/
-RESULT/cleanup and exact new technical specification are locked. One new corrected invocation
-requires independent exact review; no old invocation may execute again. Failures remain unknown.
+RESULT/cleanup and exact technical specification are locked. The corrected invocation passed
+independent exact review, executed once and is consumed. Failures remain unknown in their own records.
 
 The observer review correction limits system-wide sampling to process names (comm), IDs and RSS.
 Only PIDs whose exact executable name is the known container runtime receive a sequential targeted
@@ -500,7 +505,8 @@ T6 corrected observer technical review closed at 0/0/0. The distinct invocation 
 three Apple and three reference runs, 84 executed fixture groups, three physical controller kills,
 24 mutation calls, six explicitly unavailable/unexecuted family records, no errors and complete
 resource/scratch cleanup. Shared inputs and foreign state are unchanged. Thirty tests and raw
-re-reduction passed. t6_ps_observer/REPORT.md and immutable raw await independent result review.
+re-reduction passed. t6_ps_observer/REPORT.md and immutable raw passed independent result review
+at 0/0/0, accepting standalone T6 pass within its declared bounds.
 The first t6 unknown and owned-residue reconciliation were independently accepted as honest unknown.
 No further invocation is authorized by either consumed technical package.
 

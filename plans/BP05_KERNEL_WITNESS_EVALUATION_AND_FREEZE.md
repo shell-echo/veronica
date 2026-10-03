@@ -85,8 +85,8 @@ accepted BP00-BP04 obligations 推导 runtime composition classification。可�
 - TF00 失败可以证明候选 Blueprint 在列明条件下不可实现，并触发精确 owner 的新 Blueprint/ADR Revision；修订必须回到 BP00-BP04 中拥有该架构事实的切片，BP05 不直接补写。TF00 无权拥有架构事实，也不替代 Contract、Gate/Evidence、Application、Reliability、Security 或任何成熟度。
 - 缺失、过期、范围不符或不确定的适用 TF00 输入只阻塞受影响结论，除非 accepted
   applicability mapping 要求更广阻塞。否决阻塞 BP05 与 CT00，直到精确上游 owner
-  形成 accepted 修订或经授权明确移除假设。当前五项 `unknown` 使对应结论、BP05 最终
-  接受与 CT00 保持阻塞，但不禁止上述另行授权的结论无关 ProjectControl 准备工作。
+  形成 accepted 修订或经授权明确移除假设。当前 T1-T7 均有已接受的有界 pass 支持，
+  只关闭对应可行性输入缺口；BP05 最终接受与 CT00 仍需 BP05 自身的完整设计及验收。
   TF00 不是 KernelFreezeGate、Witness layer 或场景 Evaluation。
 - 非 BP02 accepted target 的 future capability 不阻塞 Kernel Freeze；它只能由 future TF00 提供 non-authoritative feasibility input，或在 post-freeze Module/Evaluation 中另行验收。任何路径都不得把 TF00 提升为 Gate、Witness、平台 Evidence、兼容承诺、正式支持或成熟度结论。
 

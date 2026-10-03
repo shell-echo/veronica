@@ -61,7 +61,7 @@ policy, classification and transform labels do not authenticate facts or decisio
 | Member 01 Failure convergence matrix | All 11 rows/columns unchanged; replay preserves prior outcome; no timeout-as-not-dispatched, false zero, storage-as-delivery or exporter-as-state | Fault injection and runtime convergence for each failure point listed below |
 | Member 01 Information layers and negative fixtures | All four layers/six columns and all four negative rows; every substitution tested; recording/audit/telemetry/projection negative probes | Authentic append sources, protected evidence, real replay, access, retention/deletion and missing-append reconciliation |
 | Member 08 scope/invariant writers and Publication/incoming application | Source owner owns source+Outbox; Inbox Reliability Authority owns attempt; consumer owner owns final receipt/successor/watermark; one transaction label; exact declared message/payload/result | Full immutable Outbox/attempt/receipt schemas, causal/idempotency/authorization/handling bindings, durable commit/CAS and delivery protocol remain F07.1 |
-| Member 01 Audit row | Exact action binding, local action/record grouping or cross-context durable expected obligation; missing append is visible | Real action/record transaction, durable obligation persistence, alerting and reconciliation; Audit never applies the domain change |
+| Member 01 Audit row | Exact action binding, local action/record grouping or cross-context durable expected obligation in the action transaction with separate later append; missing append is visible | Real action/record transaction, durable obligation persistence, alerting and reconciliation; Audit never applies the domain change |
 | Member 01 Recording row/layer | Exact cut/watermark, integrity/classification/transform/gaps/duplicates; unavailable/partial cannot claim completeness; regeneration requires declared sources and transform available | Digest verification of actual segment bytes, immutable append/index, actual transform equivalence, missing data and policy-governed redaction |
 | Member 08 Platform events | Exact declared stream/cursor/source cut/payload Digest/retention/projection version/gaps/duplicates/reorder/replay bindings; no global ordering or source-state creation | Full event append identity/sequence uniqueness and monotonicity, real replay eligibility, retention and operational procedures remain F07.7 |
 | Member 08 Observability/telemetry | Export failure never changes state; observations do not finalize unresolved usage; complete source rule text preserves diagnostic limits | Actual propagation, optional model fields, latency, no-export-before-queue, redaction, export isolation and technical-usage projection remain F07.8/F05 |
@@ -103,7 +103,7 @@ env -i PATH=/usr/bin:/bin LC_ALL=C /usr/bin/python3 -I -S -B spec/contract/candi
 env -i PATH=/usr/bin:/bin LC_ALL=C /usr/bin/python3 -I -S -B spec/contract/candidates/composition_v1/run.py tests
 ```
 
-The current suite has 53 fixtures and 32 unit tests. Reports always set
+The current suite has 56 fixtures and 34 unit tests. Reports always set
 platform_gate=false, operation_authorized=false and state_changed=false.
 A no-Git export includes identity_v1, lineage_v1, surface_v1 and composition_v1,
 the full selected r26 package and tools/contract source/lock. Use

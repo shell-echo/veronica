@@ -227,12 +227,17 @@ class Snapshot:
             if (value['record_source'] is None) != (value['audit_transaction'] is None): reject('semantic', 'audit-presence')
             if value['obligation_source'] is not None and value['obligation_source'] != value['action']: reject('semantic', 'audit-source')
             if value['placement'] == 'local':
-                if value['obligation_source'] is not None or value['obligation_durable']: reject('shape', 'audit-local-branch')
+                if value['obligation_source'] is not None or value['obligation_durable'] or value['obligation_transaction'] is not None:
+                    reject('shape', 'audit-local-branch')
                 if value['record_source'] is None or value['action_transaction'] != value['audit_transaction']:
                     reject('semantic', 'audit-local-atomicity')
             else:
                 if value['obligation_source'] != value['action'] or not value['obligation_durable']:
                     reject('semantic', 'expected-audit-unresolved')
+                if value['obligation_transaction'] != value['action_transaction']:
+                    reject('semantic', 'audit-obligation-split')
+                if value['audit_transaction'] == value['action_transaction']:
+                    reject('semantic', 'audit-cross-transaction')
             return 'audit-missing-append-visible' if value['record_source'] is None else 'audit-binding-consistent'
         if check == 'recording':
             declaration = self.entry('recordings', value['recording']['id'])

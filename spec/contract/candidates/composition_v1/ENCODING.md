@@ -4,7 +4,8 @@ The only public entry is the isolated run.py wrapper. This candidate emits stati
 consistency results and never applies a fact or grants an operation. Exactly two
 local Draft 2020-12 schemas form an offline registry; strict JSON/NFC and resource
 limits reuse CT01 (65,536-byte file/value budget, bounded depth, no duplicate keys,
-coercion, normalization, BOM, invalid Unicode or non-JSON numeric values).
+coercion, normalization, BOM, invalid Unicode or non-JSON numeric values). All five Digest fields also require exactly 71 characters;
+regex end anchoring cannot admit an extra trailing newline or suffix.
 
 ## Source catalog
 
@@ -42,7 +43,7 @@ retain its reference: this does not authorize regeneration or permanent retentio
 | rule | table, key, full row | Exact known selected-source row; preserves every field, not just an owner label |
 | publication | source, outbox_source, source_writer, outbox_writer, source_transaction, outbox_transaction | Same exact known source, its owning writer for both facts, same transaction label; neither transport publisher nor gateway acquires the source writer |
 | inbox | complete message, result ref, attempt_writer, receipt_writer, successor_writer, watermark_writer, receipt_transaction, successor_transaction, watermark_transaction, nullable outbox_transaction | Exact declared message/payload/destination/consumer; result owned by consumer; attempt writer distinct from consumer-owned final members; all present transaction labels equal; prior receipt cannot acquire a new result |
-| audit | action ref, writer, placement local/cross, action_transaction, nullable audit_transaction, nullable record_source, nullable obligation_source, obligation_durable | Exact action and Audit Append Authority; record and append transaction are present together; local requires matching action/append transaction and no cross obligation fields; cross requires durable exact expected obligation even if append remains missing |
+| audit | action ref, writer, placement local/cross, action_transaction, nullable audit_transaction, nullable record_source, nullable obligation_source, obligation_durable, nullable obligation_transaction | Exact action and Audit Append Authority; record and append transaction are present together; local requires matching action/append transaction and no cross obligation fields; cross requires durable exact expected obligation in the action transaction; a later Audit append has a distinct transaction, and may remain missing |
 | recording | complete recording declaration, writer, complete source_cut, claim_complete, regenerate | Exact immutable metadata and cut/watermark, Recording Append Authority; partial/unavailable cannot claim complete; regeneration requires all declared source payloads and same transform available |
 | event | complete event declaration, writer, complete source_cut, ordering_scope, claim_source_state, claim_gap_free | Exact stream/cursor/policy/source/observation binding and Platform Event and Operability Authority; order scope is that stream only; gap cannot be hidden; event never creates source state |
 | probe | closed symbolic kind | Source-mandated forbidden inference rejects, without applying a decision or simulating a real domain engine |
@@ -83,6 +84,6 @@ Unknown external schema references cannot trigger a network lookup. Shape failur
 use schema/schema-identity/schema-closure/schema-reference/unknown-check. Semantic
 errors distinguish source-projection-drift/source-rule, duplicate/unknown source or
 declaration, source-binding/source-cut-binding, wrong writer, split-transaction,
-message-binding/message-conflict/duplicate-outcome-conflict, audit obligation/presence,
+message-binding/message-conflict/duplicate-outcome-conflict, audit obligation/presence, audit-obligation-split/audit-cross-transaction,
 recording/event metadata or completeness, and each forbidden inference. Dependency
 path/hash drift raises a RuntimeError before importing the changed helper.

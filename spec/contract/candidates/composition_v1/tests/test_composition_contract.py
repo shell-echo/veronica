@@ -44,7 +44,7 @@ class CompositionTests(unittest.TestCase):
         before = copy.deepcopy(self.context)
         with patch.object(socket, 'socket', side_effect=AssertionError('network forbidden')):
             result = v.run_fixtures()
-        self.assertEqual(result['fixtures'], 53)
+        self.assertEqual(result['fixtures'], 56)
         self.assertEqual(sum(result['catalog_rows'].values()), 41)
         self.assertEqual(result['writer_exclusions'], 6)
         for field in ('operation_authorized', 'platform_gate', 'state_changed'): self.assertIs(result[field], False)
@@ -182,6 +182,19 @@ class CompositionTests(unittest.TestCase):
             self.rejected('semantic', 'expected-audit-unresolved', self.snapshot.evaluate, 'audit', {**cross, **change})
         self.assertEqual(self.snapshot.evaluate('audit', cross), 'audit-missing-append-visible')
 
+    def test_audit_cross_obligation_is_local_and_append_is_separate(self):
+        missing = self.value('audit-cross-missing-visible')
+        for transaction in (None, 'other.transaction'):
+            self.rejected('semantic', 'audit-obligation-split', self.snapshot.evaluate, 'audit',
+                          {**missing, 'obligation_transaction': transaction})
+        appended = self.value('audit-cross-appended')
+        self.rejected('semantic', 'audit-cross-transaction', self.snapshot.evaluate, 'audit',
+                      {**appended, 'audit_transaction': appended['action_transaction']})
+        local = self.value('audit-local-grouped')
+        self.rejected('shape', 'audit-local-branch', self.snapshot.evaluate, 'audit',
+                      {**local, 'obligation_transaction': local['action_transaction']})
+        self.assertEqual(self.snapshot.evaluate('audit', appended), 'audit-binding-consistent')
+
     def test_audit_record_and_obligation_bind_exact_action(self):
         for name, field in [('audit-local-grouped', 'record_source'), ('audit-cross-missing-visible', 'obligation_source')]:
             value = self.value(name); value[field] = self.context['sources'][3]['ref']
@@ -257,6 +270,29 @@ class CompositionTests(unittest.TestCase):
                 self.rejected('shape', 'schema', self.snapshot.evaluate, case['check'], value)
             self.rejected('shape', 'schema', self.snapshot.evaluate, case['check'], {**case['input'], 'grant': True})
         self.rejected('shape', 'unknown-check', self.snapshot.evaluate, 'unknown', {})
+
+    def test_all_digest_fields_reject_suffixes_and_noncanonical_tokens(self):
+        entries = [('ref', self.context['sources'][0]['ref'], 'digest'),
+                   ('message', self.context['messages'][0], 'payload_digest'),
+                   ('receipt', self.context['receipts'][0], 'payload_digest'),
+                   ('recording_decl', self.context['recordings'][0], 'integrity_digest'),
+                   ('event_decl', self.context['events'][0], 'payload_digest')]
+        for definition, original, field in entries:
+            good = original[field]
+            for bad_token in [good + suffix for suffix in ('\n', '\r', '\r\n', ' ', '\u2028', '0')] + [good[:-1], 'sha256:' + 'A' * 64, 'sha256:' + 'g' * 64]:
+                value = copy.deepcopy(original); value[field] = bad_token
+                self.rejected('shape', 'schema', self.schemas.check, 'composition', value, definition)
+        # Consistently rewriting every reference must not let malformed Digests enter an oracle snapshot.
+        data = copy.deepcopy(self.context)
+        def poison(value):
+            if isinstance(value, dict):
+                for key, item in value.items():
+                    if isinstance(item, str) and item.startswith('sha256:'): value[key] = item + '\n'
+                    else: poison(item)
+            elif isinstance(value, list):
+                for item in value: poison(item)
+        poison(data)
+        self.rejected('shape', 'schema', v.Snapshot, data, self.schemas, self.catalog)
 
     def test_json_nfc_and_resource_boundaries(self):
         for raw, layer, code in [(b'{"a":1,"a":2}', 'parse', 'duplicate-key'), (b'\xef\xbb\xbf{}', 'parse', 'bom'), (b'{"x":NaN}', 'parse', 'number-domain')]:

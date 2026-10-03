@@ -69,7 +69,7 @@ r26 strict consumption 均通过。无新增依赖／安装／服务，身份与
 当前／无 Git **55 个样例、28 项测试**及 CT01/CT02 回归通过；三个阶段完成，**本切片剩余 0 项**。
 
 当前执行 [CT04：F00.4 事实所有权、单向组合与观测边界](plans/CT04_FACT_OWNERSHIP_AND_OBSERVATION.md)，
-`in_progress / independent-review-pending`。静态候选实现完成，当前／无 Git **53 个样例、32 项测试**及 CT01—CT03 回归通过；待独立审查与本地收口。
+`in_progress / correction-review-pending`。初审两项 Major 已修复；当前／无 Git **56 个样例、34 项测试**通过，CT01—CT03 回归输入保持不变并已通过；待独立复审与本地收口。
 F00.3 的 Blueprint 完整性与接受机制继续原样复用；新 Contract 包与接受规则待领域定义闭合后完成。
 后续还有 F00.5、F01-F11 领域／治理／Gate／证据规则、完整 Contract 收口和 Application。
 这些是覆盖范围，不是已经拆定的实施步骤数。架构及 CT00-CT03 各自剩余 0 项，完整项目尚未完成。

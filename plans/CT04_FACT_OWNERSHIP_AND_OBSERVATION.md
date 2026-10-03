@@ -2,7 +2,7 @@
 
 ## Status and authorization
 
-`in_progress / independent-review-pending`. The owner authorizes implementation, validation,
+`in_progress / correction-review-pending`. The owner authorizes implementation, validation,
 independent review, corrections and local commits for this next slice. No push, PR,
 deployment, new dependency, install, network or feasibility invocation. The execution
 baseline is locked in task context only. One writer owns the allowlist below.
@@ -83,7 +83,8 @@ live guarantees from a static fixture. Their runtime selection is outside scope.
 Custom code is limited to exact source projection and domain consistency predicates.
 
 Contexts, source reference triples, transaction labels, messages, cuts, recordings
-and events are detached finite fixture declarations. Exact reference lookup rejects
+and events are detached finite fixture declarations. Digest tokens require exactly
+71 characters as well as the lowercase hexadecimal pattern. Exact reference lookup rejects
 unknown identity/revision/Digest and duplicate identities; source cuts preserve their
 ordered complete references. Consumers cannot change a declaration by supplying
 new labels. Known wrong source keys reject the entire fixture envelope. A positive
@@ -97,7 +98,9 @@ Incoming final receipts require the consuming owner for receipt, successor and
 source watermark, separate Inbox attempt writer, and one declared transaction;
 existing same-message receipts bind their original payload/result. Audit requires
 exact action binding and either same-context action/append grouping or a durable
-expected obligation; a missing append remains visible. Recording and event checks
+expected obligation in the action transaction; a later cross-context Audit append
+uses a distinct transaction label. Local Audit has no cross-context obligation
+transaction. A missing append remains visible. Recording and event checks
 preserve explicit source cuts, metadata and gaps rather than infer completeness.
 Retention and failure probes do not manufacture a positive decision or safe retry.
 
@@ -156,17 +159,21 @@ never rewrite shared history or accepted upstream files. Clean only owned scratc
 ## Validation record
 
 Implementation and writer verification are complete. Current and no-Git CT04 pass
-53 fixtures / 32 tests; CT01 78/32, CT02 57/33 and CT03 55/28 regressions pass in both
+56 fixtures / 34 tests; CT01 78/32, CT02 57/33 and CT03 55/28 regressions pass in both
 locations. Strict accepted r26/tool checks pass. Exact 13-path closure, text/links,
 Python syntax and git diff --check pass; owned scratch is removed. Independent
-exact-candidate review is pending; details are in
+security and semantic reviews found one Major each (Digest token end boundary and
+cross-context Audit transaction membership); both are corrected and awaiting exact
+re-review. Details are in
 [CT04_REVIEW.md](contract_foundation/CT04_REVIEW.md).
 
 ## Deviation
 
 The no-Git test run exposed missing scratch-parent initialization; tests now create
 the required directory and the full relocation check passes. Scope/inputs did not
-change. Broad context rows are retained as source rules while concrete
+change. Review corrections tightened Digest syntax and completed cross-context
+Audit grouping without new scope, dependencies or source meaning. Broad context
+rows are retained as source rules while concrete
 refined domain schemas/lifecycles stay with their owning future slices.
 
 ## Remaining risk

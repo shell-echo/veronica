@@ -15,7 +15,9 @@
         },
         "digest": {
           "type": "string",
-          "pattern": "^sha256:[0-9a-f]{64}$"
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "minLength": 71,
+          "maxLength": 71
         }
       },
       "required": [
@@ -61,7 +63,9 @@
         },
         "payload_digest": {
           "type": "string",
-          "pattern": "^sha256:[0-9a-f]{64}$"
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "minLength": 71,
+          "maxLength": 71
         },
         "destination": {
           "type": "string",
@@ -93,7 +97,9 @@
         },
         "payload_digest": {
           "type": "string",
-          "pattern": "^sha256:[0-9a-f]{64}$"
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "minLength": 71,
+          "maxLength": 71
         },
         "result": {
           "$ref": "#/$defs/ref"
@@ -150,7 +156,9 @@
           "anyOf": [
             {
               "type": "string",
-              "pattern": "^sha256:[0-9a-f]{64}$"
+              "pattern": "^sha256:[0-9a-f]{64}$",
+              "minLength": 71,
+              "maxLength": 71
             },
             {
               "type": "null"
@@ -221,7 +229,9 @@
         },
         "payload_digest": {
           "type": "string",
-          "pattern": "^sha256:[0-9a-f]{64}$"
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "minLength": 71,
+          "maxLength": 71
         },
         "retention_policy": {
           "type": "string",
@@ -453,6 +463,17 @@
         },
         "obligation_durable": {
           "type": "boolean"
+        },
+        "obligation_transaction": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -463,7 +484,8 @@
         "audit_transaction",
         "record_source",
         "obligation_source",
-        "obligation_durable"
+        "obligation_durable",
+        "obligation_transaction"
       ],
       "additionalProperties": false
     },

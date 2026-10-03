@@ -728,7 +728,8 @@
           "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
         },
         "obligation_source": null,
-        "obligation_durable": false
+        "obligation_durable": false,
+        "obligation_transaction": null
       },
       "expected": {
         "outcome": "pass",
@@ -755,7 +756,8 @@
           "revision": "r1",
           "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
         },
-        "obligation_durable": true
+        "obligation_durable": true,
+        "obligation_transaction": "fixture.tx.1"
       },
       "expected": {
         "outcome": "pass",
@@ -786,7 +788,8 @@
           "revision": "r1",
           "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
         },
-        "obligation_durable": true
+        "obligation_durable": true,
+        "obligation_transaction": "fixture.tx.1"
       },
       "expected": {
         "outcome": "pass",
@@ -813,7 +816,8 @@
           "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
         },
         "obligation_source": null,
-        "obligation_durable": false
+        "obligation_durable": false,
+        "obligation_transaction": null
       },
       "expected": {
         "outcome": "reject",
@@ -837,7 +841,8 @@
         "audit_transaction": null,
         "record_source": null,
         "obligation_source": null,
-        "obligation_durable": true
+        "obligation_durable": true,
+        "obligation_transaction": "fixture.tx.1"
       },
       "expected": {
         "outcome": "reject",
@@ -865,7 +870,8 @@
           "revision": "r1",
           "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
         },
-        "obligation_durable": false
+        "obligation_durable": false,
+        "obligation_transaction": "fixture.tx.1"
       },
       "expected": {
         "outcome": "reject",
@@ -893,7 +899,8 @@
           "digest": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
         },
         "obligation_source": null,
-        "obligation_durable": false
+        "obligation_durable": false,
+        "obligation_transaction": null
       },
       "expected": {
         "outcome": "reject",
@@ -1732,6 +1739,94 @@
         "outcome": "reject",
         "layer": "semantic",
         "code": "retention-not-authorization"
+      }
+    },
+    {
+      "id": "audit-cross-obligation-split",
+      "check": "audit",
+      "source": "bp00.audit",
+      "input": {
+        "action": {
+          "id": "fixture.action",
+          "revision": "r1",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "writer": "Audit Append Authority",
+        "placement": "cross",
+        "action_transaction": "fixture.tx.1",
+        "audit_transaction": null,
+        "record_source": null,
+        "obligation_source": {
+          "id": "fixture.action",
+          "revision": "r1",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "obligation_durable": true,
+        "obligation_transaction": "fixture.other.tx"
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "audit-obligation-split"
+      }
+    },
+    {
+      "id": "audit-cross-append-in-action",
+      "check": "audit",
+      "source": "bp00.audit",
+      "input": {
+        "action": {
+          "id": "fixture.action",
+          "revision": "r1",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "writer": "Audit Append Authority",
+        "placement": "cross",
+        "action_transaction": "fixture.tx.1",
+        "audit_transaction": "fixture.tx.1",
+        "record_source": {
+          "id": "fixture.action",
+          "revision": "r1",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "obligation_source": {
+          "id": "fixture.action",
+          "revision": "r1",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "obligation_durable": true,
+        "obligation_transaction": "fixture.tx.1"
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "audit-cross-transaction"
+      }
+    },
+    {
+      "id": "publication-digest-trailing-newline",
+      "check": "publication",
+      "source": "bp04.publication",
+      "input": {
+        "source": {
+          "id": "fixture.action",
+          "revision": "r1",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n"
+        },
+        "outbox_source": {
+          "id": "fixture.action",
+          "revision": "r1",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "source_writer": "Execution Authority",
+        "outbox_writer": "Execution Authority",
+        "source_transaction": "fixture.tx.1",
+        "outbox_transaction": "fixture.tx.1"
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "shape",
+        "code": "schema"
       }
     }
   ]

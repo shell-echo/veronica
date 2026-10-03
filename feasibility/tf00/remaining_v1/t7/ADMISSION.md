@@ -1,6 +1,6 @@
 # Collector static admission
 
-The corrected static acquisition completed successfully and awaits independent result review.
+The corrected static acquisition completed successfully and passed independent static-result review (0/0/0).
 It did not execute Collector. The official archive is 11,382,048 bytes, SHA-256
 71075a935b43ea57b7f952609d60e09976faeb75c88b4057470769381f6aa852.
 Its arm64 Mach-O executable is 32,942,834 bytes, SHA-256

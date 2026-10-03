@@ -177,7 +177,7 @@ immutable and no automatic retry occurs. T5 candidate review must precede actual
 Research update: official Collector v0.162.0 now includes native darwin_arm64 artifacts, including the
 minimal otelcol-otlp distribution (11,382,048 bytes); previous asset absence is no longer current.
 Its component/security/license/transport assessment and corrected static acquisition are complete.
-The acquired binary remains inert and has never executed; static-result review is pending. Existing Apple Container 1.4.1 digest matches the prior reviewed binary and its status
+The acquired binary remains inert and has never executed; static-result review passed (0/0/0), admitting the locked inert bytes for runtime implementation. Existing Apple Container 1.4.1 digest matches the prior reviewed binary and its status
 shows one foreign running container; no mutation occurred. The previously locked Alpine digest is
 not available by exact inspection. Cached-image provenance, dependency admission and coexistence
 controls therefore remain unresolved before any T6 runtime.
@@ -352,3 +352,18 @@ only to read official image manifests/config metadata. It must never query Keych
 ambient credentials, log/store the transient token, download image layers or mutate a registry.
 Bounded metadata limits and exact official HTTPS hosts continue to apply. The installed image store's
 small public OCI descriptors/configs may be read and hashed without reading foreign container files.
+
+T7 runtime implementation baseline: the matrix fixes seed 96 and width one (duplicate-delivery
+for all three run indexes), with explicit additional export-failure fixtures. The harness uses an
+immutable synthetic authority snapshot, no write-back interface, and exact expected observation
+identities. This snapshot is a fixture oracle, not a Veronica implementation. Capacity is one
+synchronous in-flight export, zero persistent queue; HTTP 429 is explicit backpressure, with
+503, 400, delayed response and connection close tested separately. A single explicit runtime
+invocation is permitted only after exact independent review; no retry is implied by a failure.
+
+The T7 negative canary uses the identical file-state and network rules with a trusted Python probe;
+only the probe executable/framework read/map allowances differ from the native Collector policy.
+It therefore tests those boundaries, not byte-for-byte policy equivalence or native-binary behavior.
+Collector TCP listener inspection is separately performed while it is alive. Synthetic authority
+is already established before export, and exporter interfaces hold no mutable authority reference;
+the experiment tests one-way projection and failure isolation, not production execution throughput.

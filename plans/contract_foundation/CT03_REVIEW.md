@@ -2,11 +2,13 @@
 
 ## Current state
 
-The initial independent security review found 0 blocker / 2 major / 0 minor;
-the independent semantic review found 0 blocker / 1 major / 0 minor. These are
-three distinct findings. Corrections are implemented and await exact-candidate
-re-review; the slice is not yet accepted. Reviewers receive candidate commit
-identity in task context, not as a semantic input here.
+CT03 is accepted and closed as an unissued static partial Contract candidate.
+Final independent security and semantic exact-candidate re-reviews each report
+**0 blocker / 0 major / 0 minor**. The initial three distinct Major findings are
+closed; zero findings or CT03 actions remain. Both reviewers independently ran
+55 fixtures and 28 tests and confirmed exact scope and unchanged protected inputs.
+The reviewed implementation is committed; closeout changes ProjectControl state
+only. Candidate commit identity stays in task context, not a semantic input here.
 
 ## Review corrections
 

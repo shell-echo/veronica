@@ -4,7 +4,7 @@
 
 **架构设计已完成并正式接受；当前选定完整 Blueprint 为 r26。** BP00-BP05、BP02
 生命周期补全及 T1-T7 有界可行性工作均已闭合。本轮架构内容剩余 **0 项**。
-Contract 的身份／引用、归属关系／作用域／操作主体候选已完成验证及独立审查；完整 Contract、Application、
+Contract 的身份／引用、归属关系／作用域／操作主体以及表面分级／准入边界候选已完成验证及独立审查；完整 Contract、Application、
 平台 Kernel freeze、Gate、部署和生产批准尚未交付。
 
 ## 当前已接受架构与信任输入
@@ -63,21 +63,26 @@ A 工具链准入、B 有限候选实现、C 验证和审查均已闭合。当�
 均为 **0/0/0**。当前／无 Git 隔离执行均通过 **57 个样例、33 项测试**，CT01 回归及
 r26 strict consumption 均通过。无新增依赖／安装／服务，身份与作用域不产生授权。
 
-当前执行 [CT03：F00.2 表面分级与 Kernel 准入边界](plans/CT03_SURFACE_AND_ADMISSION_BOUNDARIES.md)，
-`in_progress / correction-review-pending`。55 条概念处置、34 条准入规则及六种稳定性等级已完整编码；
-初审发现的 3 项 Major 已修复，当前／无 Git 55 个样例、28 项测试和 CT01/CT02 回归通过。
-下一步对修正候选独立复审及本地收口。
-之后仍有其余 F00 基础义务、F01-F11 领域／治理／Gate／证据规则、完整 Contract 收口和 Application。
-架构、CT00、CT01、CT02 各自剩余 0 项，完整项目尚未完成。本轮内容已本地提交，**未推送**。
+[CT03：F00.2 表面分级与 Kernel 准入边界](plans/CT03_SURFACE_AND_ADMISSION_BOUNDARIES.md) 已
+`accepted / surface-admission-slice-closed`。55 条概念处置、34 条准入规则及六种稳定性等级完整编码；
+初审 3 项 Major 全部关闭，安全与语义两份最终独立复审均为 **0/0/0**。
+当前／无 Git **55 个样例、28 项测试**及 CT01/CT02 回归通过；三个阶段完成，**本切片剩余 0 项**。
 
-继续工作时只需读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)、CT03 计划及其明确输入。
+下一项是 F00.4 事实所有权、单向组合与观测边界：先按 [CT00 义务清单](plans/contract_foundation/AUTHORITY_INVENTORY.md)
+及 r26 member 01 的事实 owner、Audit/Recording 和被引用权威章节索引独立实施计划，再开始候选写入。
+F00.3 的 Blueprint 完整性与接受机制继续原样复用；新 Contract 包与接受规则待领域定义闭合后完成。
+后续还有 F00.5、F01-F11 领域／治理／Gate／证据规则、完整 Contract 收口和 Application。
+这些是覆盖范围，不是已经拆定的实施步骤数。架构及 CT00-CT03 各自剩余 0 项，完整项目尚未完成。
+本轮内容已本地提交，**未推送**。
+
+继续工作时只需读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)、CT00 义务清单的下一项及其明确输入。
 在当前 checkout 内先核对 branch/HEAD、working/staged/untracked；不要默认切到另一工作树，
 也不要把下方归档路线中的旧 next-action、unknown 或授权状态当作当前执行指令。
 换机需要同步实际最新提交后，在新 checkout 执行同样读取顺序；本轮没有声称远端已更新。
 
 ## 当前剩余风险和成熟度边界
 
-- CT01/CT02 仅有有限身份／引用与归属／作用域／主体 Schema、Fixture 和测试候选；完整状态机编码、ConformanceSuite 和 ContractArtifactGate 尚未交付；
+- CT01-CT03 仅有有限身份／引用、归属／作用域／主体和表面分级／准入边界 Schema、Fixture 与测试候选；完整状态机编码、ConformanceSuite 和 ContractArtifactGate 尚未交付；
   后续 Application、集成、可靠性/安全/兼容、Kernel freeze 与部署/生产工作仍需各自验收。
 - 初始公开扩展目标集合明确为零；目前没有 PublicExtensionPort 兼容承诺。Kernel 的双真实实现、
   隔离、恢复、用量和观测义务仍然全部适用，新目标必须回到 BP02 的独立 accepted revision。

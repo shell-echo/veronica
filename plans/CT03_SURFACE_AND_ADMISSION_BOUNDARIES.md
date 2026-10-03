@@ -2,7 +2,8 @@
 
 ## Status and authorization
 
-`in_progress / correction-review-pending`. The owner authorizes continuing implementation, checks,
+`accepted / surface-admission-slice-closed`. All three phases are complete; zero
+remaining CT03 actions or review findings. The owner authorized implementation, checks,
 independent review, corrections and local commits without routine confirmations.
 No push, PR, installation, network experiment or external publication. Execution
 baseline is locked in task context, not used as a semantic input in this plan.
@@ -170,8 +171,10 @@ Initial branch/HEAD/three-tree check and strict accepted r26 consumption passed.
 Exact implementation/source pins match. Implementation is complete: current and
 no-Git CT03 55 fixtures / 28 tests, CT01 78 / 32 and CT02 57 / 33 pass. The supported
 launcher verifies strict accepted r26 in both locations. Owned scratch is removed.
-Three initial independent review findings have been corrected; exact-candidate
-re-review is pending. Detailed results and limitations
+Three initial independent review findings are closed; final independent security
+and semantic exact-candidate re-reviews each report 0 blocker / 0 major / 0 minor.
+The reviewed implementation is committed and unchanged by ProjectControl closeout.
+Detailed results and limitations
 are in [CT03_REVIEW.md](contract_foundation/CT03_REVIEW.md).
 
 ## Deviation
@@ -191,3 +194,10 @@ Trusted host/OS/source and exclusive filesystem ownership remain preconditions;
 pre/post integrity checks are not an adversarial filesystem sandbox. Existing flat
 CBOR and publisher provenance limitations remain. Other F00 foundations, F01-F11,
 full Contract conformance/Gate and Application remain beyond this static slice.
+
+The next bounded entry is F00.4 fact ownership, one-way composition and observation
+boundaries. First index its separate implementation plan against the CT00 inventory
+and accepted r26 member 01, including the Audit/Recording owners and explicitly
+referenced authority sections. F00.3's existing Blueprint integrity/acceptance
+mechanism is reused unchanged; new full Contract package/acceptance work still
+requires later domain closure. This next entry is not a new CT03 action.

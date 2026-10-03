@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-`ready / planning-not-started`. Architecture design and acceptance are complete at
+`in_progress / independent-review-pending`. Architecture design and acceptance are complete at
 r26. This is the next separately indexed ProjectControl slice; it prepares the
 first machine Contract delivery without inventing architecture. No Contract artifact,
 ConformanceSuite execution, Application implementation or platform Gate is claimed.
@@ -67,9 +67,13 @@ One writer owns this plan and the following ProjectControl outputs:
 - plans/contract_foundation/ENCODING_AND_VALIDATION.md
 - plans/contract_foundation/CONTRACT_DELIVERY.md
 - Current CT00 state/next-action text in STATUS.md and plans/README.md.
+- Only the two stale r24 navigation cells in docs/TERMINOLOGY.md; current authority
+  continues to come from STATUS and accepted r26, not that project glossary.
+- Exclusively created transient verification exports under
+  plans/contract_foundation/.checks/, removed after checks.
 
-Only this handoff plan is created by architecture closeout. The other three files
-are the next slice's outputs and do not exist yet. No spec/contract, Blueprint,
+Architecture closeout created this handoff plan. The owner has now authorized
+CT00 execution; the three planning outputs are being authored. No spec/contract, Blueprint,
 Application, Module or dependency file is writable under this planning slice.
 Independent reviewers have read-only ownership; no parallel writer owns this set.
 
@@ -109,13 +113,33 @@ identity in place. No external side effects exist in this slice.
 
 ## Deviation
 
-None at handoff. CT00 begins after the complete architecture was separately accepted;
+The glossary still named r24 in two navigation cells; this scope corrects only
+those navigation references. CT00 begins after the architecture was separately accepted;
 it is not unfinished BP05 work or another feasibility retry.
 
 ## Remaining risk
 
-Exhaustive Contract encoding and conformance are not yet implemented. Tooling format
-and dependency choices remain open for the bounded comparison above. The explicit
+Exhaustive Contract encoding and conformance are not yet implemented. Standard formats
+are selected in the design; implementation dependencies remain unadmitted and are the
+first explicit phase of CT01. The explicit
 zero-member public-target baseline must not be mistaken for waived Kernel tests or
 an existing extension compatibility promise. New authority gaps, if discovered,
 require their owning Blueprint slice before affected Contract writing.
+
+## Deliveries and current validation
+
+- [Authority inventory](contract_foundation/AUTHORITY_INVENTORY.md): all 15 canonical
+  members, 151 member/subsection entries outside DECISIONS, 54 exact effective ADRs,
+  owner/transition/reference/invalidation cases and the complete 13-Gate catalog.
+  These counts establish source trace closure, not executed conformance coverage.
+- [Encoding design](contract_foundation/ENCODING_AND_VALIDATION.md): mature-standard
+  comparison, restricted identity CBOR, JSON Schema/JCS and strict validation layers.
+- [CT01 delivery plan](contract_foundation/CONTRACT_DELIVERY.md): exact first-slice
+  scope/paths, dependency-admission prerequisite, machine work and bounded tests.
+- Current and relocated no-Git r26 strict accepted consumption passed. All seven
+  owned documents passed UTF-8/LF/trailing-space/final-LF and local-link checks;
+  section/ADR order/catalog counts matched their sources. NFC/UTF-8/manual framing
+  spot checks passed. No serializer, schema suite, new package or runtime was used.
+- Working diff check passed; independent exact-candidate review is pending. No
+  architecture bytes or unrelated paths were changed. Review corrections, if needed,
+  stay inside this same CT00 scope; they do not create new architecture steps.

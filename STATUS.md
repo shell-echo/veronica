@@ -43,7 +43,7 @@ r24、r25 及更早包均保留原始字节；它们不是 r26 的运行时 base
 
 ## 下一步与续作入口
 
-下一阶段：[CT00 Contract foundation](plans/CT00_CONTRACT_FOUNDATION.md)，状态 `ready / planning-not-started`。
+下一阶段：[CT00 Contract foundation](plans/CT00_CONTRACT_FOUNDATION.md)，状态 `in_progress / independent-review-pending`。
 先对 accepted r26 建立完整 authority/obligation inventory，再决定机器编码与校验方案，最后形成
 可直接实施的 Contract 交付计划。这是 Contract 新阶段，不是未完成的架构设计或实验重试。
 

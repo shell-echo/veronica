@@ -3,7 +3,8 @@
 当前完整架构 **r26 已正式接受**，BP02 补全和 BP05 设计内容剩余 **0 项**。两份方案独立
 审查各为 **0/0/0**，owner 确认后已顺序落库；当前及无 Git strict accepted-consumption 均通过。
 实际包/record/当前入口的两份独立 Repository 收口复核均为 **0/0/0**，架构交付已接受并关闭。
-当前唯一后继是 [CT00 Contract foundation](CT00_CONTRACT_FOUNDATION.md)：`ready / planning-not-started`。
+当前唯一后继是 [CT00 Contract foundation](CT00_CONTRACT_FOUNDATION.md)：`in_progress / independent-review-pending`。
+CT00 的输出包含 [CT01 身份与引用编码计划](contract_foundation/CONTRACT_DELIVERY.md)，当前 `planned / awaiting-CT00-review`；完成 CT00 审查后先执行工具链准入。
 Contract、Application 和平台成熟度验收尚未实施。精确信任输入见 [STATUS.md](../STATUS.md)。
 T1-T7 均有已接受的受限 pass；实验调用全部消费，不再重跑。
 
@@ -61,7 +62,7 @@ authority 或长期 ProjectControl fact。
 | BP05-CANONICAL-PROPOSAL | `accepted` | r26 已发行接受并通过当前/无 Git 验证，完整方案 review 0/0/0 | [BP05 canonical](BP05_CANONICAL_PROPOSAL.md) |
 | BP05 | `accepted` | 架构内容与交付全部完成，两份 canonical-copy/record 独立收口复核均为 0/0/0，剩余 0 项 | [Architecture delivery](BP02_COMPLETION_AND_BP05_DELIVERY.md) |
 | TF00-REMAINING-FEASIBILITY-BP05 | `accepted` | 固定四项全部完成，T1-T7 pass，final review 0/0/0；所有 invocation 已消费 | [Feasibility closeout](TF00_REMAINING_FEASIBILITY_AND_BP05.md) |
-| CT00 | `ready` | 下一阶段：authority inventory、encoding/validation 和 Contract implementation plan；尚未执行 | [Contract foundation](CT00_CONTRACT_FOUNDATION.md) |
+| CT00 | `in_progress` | 正在完成 authority inventory、encoding/validation 和 Contract implementation plan | [Contract foundation](CT00_CONTRACT_FOUNDATION.md) |
 
 ## 历史计划索引
 

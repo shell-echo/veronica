@@ -2,10 +2,16 @@
 
 ## Current review
 
-Phase A exact toolchain-admission candidate awaits independent review. No acquisition,
+Phase A initial independent review: 0 blocker / 1 major / 0 minor. No acquisition,
 installation or candidate execution has occurred. The reviewer must check exact
 closure, source/license/security/provenance, mitigated native parser risk and setup
 boundary. Candidate commit identity is supplied in task context, not stored here.
+
+CT01-A-R1-M1: download/archive/install safeguards were underspecified, including
+installer's default RECORD validation=none. Corrected by exact bounded transport,
+static tar/ZIP member restrictions, host-side complete RECORD hash/size checks before
+bootstrap, installer --validate-record all, fresh venv and containment verification.
+Correction is awaiting independent exact-candidate re-review.
 
 ## Validation
 

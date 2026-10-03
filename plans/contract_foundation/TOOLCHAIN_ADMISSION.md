@@ -300,6 +300,52 @@ publishers, verifies size/SHA before extraction/import, validates archive member
 and links before extraction, and refuses any digest mismatch or redirected unknown
 artifact identity. Retain review limits rather than claiming independent attestation.
 
+## Bounded acquisition and static inspection
+
+These are local setup safeguards, not a reusable platform acquisition mechanism.
+Use the host standard library only for download/static inspection; no artifact code
+is imported until its whole-file hash and archive-member integrity checks pass.
+
+- Download the nine table entries over HTTPS with normal certificate verification.
+  Initial hosts are only github.com and files.pythonhosted.org; at most two redirects
+  per attempt, only HTTPS to github.com, release-assets.githubusercontent.com or
+  files.pythonhosted.org. No credentials, cookies, authentication headers or URL
+  userinfo. Do not inherit arbitrary proxy/auth configuration: use only the already
+  configured local HTTP proxy http://127.0.0.1:7890, without credentials, or direct
+  access if that local proxy is absent. Do not change system proxy/TLS settings.
+- At most two attempts per artifact, 30-second socket timeout, 180-second wall limit
+  per attempt, 64 KiB chunks, exact table size as streaming ceiling (read at most one
+  extra byte to detect overflow). Check final byte count and SHA-256 before atomic
+  rename from an exclusively created .part file. Reject conflicting existing files;
+  reuse only an exact verified artifact. Remove only this attempt's partial file on
+  failure; no unbounded retries or alternate mirrors/artifacts.
+- Inspect the entire tar before extracting: at most 10,000 members, at most 256 MiB
+  regular-file expansion, at most 64 MiB per member. Only directories, regular files
+  and relative in-root symlinks are allowed; reject hardlinks, devices, FIFOs, sparse
+  entries, absolute/backslash/NUL/dot-dot paths, duplicate paths and members nested
+  under symlink paths. All entries are below python/. Every link target must resolve
+  inside that root without a link cycle. Reject setuid/setgid/sticky bits; extraction
+  preserves only owner-write/read and original execute bits, removing group/other
+  write. Do not trust archive ownership. Extract into a fresh exclusively owned root.
+- Inspect each wheel ZIP before any import/install: at most 10,000 entries, at most
+  64 MiB total expansion and 16 MiB per member; stored/deflate only, no encryption,
+  symlinks, special files, duplicate paths, absolute/backslash/NUL/dot-dot paths or
+  executable .pth/startup hooks. Require the expected single dist-info directory,
+  METADATA Name/Version/Requires-Python/Requires-Dist match the exact admission, and
+  license/notice files. No undeclared .data relocation payload is allowed.
+- Parse the wheel RECORD as CSV using the host standard library. Require exactly one
+  entry per regular archive file; RECORD itself has empty hash/size, every other file
+  has a correct SHA-256 (URL-safe base64) and decimal size. Reject missing, duplicate,
+  extra, unsigned or mismatched members before loading even installer from its wheel.
+  Then also invoke installer with **--validate-record all --no-compile-bytecode**
+  for every wheel, including installer; never accept its default validation=none.
+- Create a fresh exclusive tools/contract/.venv using the verified runtime and
+  --without-pip. Reject pre-existing environments instead of merging. All generated
+  scripts/site-packages remain below it; symlinks may target only the selected runtime
+  inside tools/contract/artifacts. Verify installed RECORD paths stay under the venv,
+  versions/dependency closure and ownership before importing validation libraries.
+  No source build hooks, package startup hooks or setup-time network access.
+
 ## Setup, upgrades and exit
 
 After independent acceptance, acquire only this table into tools/contract/artifacts/,

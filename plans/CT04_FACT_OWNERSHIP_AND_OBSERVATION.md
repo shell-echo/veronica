@@ -2,7 +2,7 @@
 
 ## Status and authorization
 
-`in_progress / implementation`. The owner authorizes implementation, validation,
+`in_progress / independent-review-pending`. The owner authorizes implementation, validation,
 independent review, corrections and local commits for this next slice. No push, PR,
 deployment, new dependency, install, network or feasibility invocation. The execution
 baseline is locked in task context only. One writer owns the allowlist below.
@@ -155,13 +155,18 @@ never rewrite shared history or accepted upstream files. Clean only owned scratc
 
 ## Validation record
 
-Initial branch/HEAD/three-tree check passes; only pre-existing untracked scratch is
-present. Selected sources have been read and pins checked. Implementation/tests and
-independent exact-candidate review are pending.
+Implementation and writer verification are complete. Current and no-Git CT04 pass
+53 fixtures / 32 tests; CT01 78/32, CT02 57/33 and CT03 55/28 regressions pass in both
+locations. Strict accepted r26/tool checks pass. Exact 13-path closure, text/links,
+Python syntax and git diff --check pass; owned scratch is removed. Independent
+exact-candidate review is pending; details are in
+[CT04_REVIEW.md](contract_foundation/CT04_REVIEW.md).
 
 ## Deviation
 
-None. Broad context rows are intentionally retained as source rules while concrete
+The no-Git test run exposed missing scratch-parent initialization; tests now create
+the required directory and the full relocation check passes. Scope/inputs did not
+change. Broad context rows are retained as source rules while concrete
 refined domain schemas/lifecycles stay with their owning future slices.
 
 ## Remaining risk

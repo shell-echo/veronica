@@ -73,15 +73,14 @@ r26 strict consumption 均通过。无新增依赖／安装／服务，身份与
 初审两项 Major 全部关闭，安全与语义两份最终独立复审均为 **0/0/0**。
 当前／无 Git **56 个样例、34 项测试**通过，CT01—CT03 回归通过且输入不变；三个阶段完成，**本切片剩余 0 项**。
 
-下一项是 F00.5 适用性与可移植性边界：先按 [CT00 义务清单](plans/contract_foundation/AUTHORITY_INVENTORY.md)
-索引独立实施计划，锁定 r26 member 00 的资格／适用性、member 01 的 Witness 输入输出、
-member 03 的独立检查点及 member 10 的适用性／独立性义务。缺失规则不能判为不适用，空公开目标不能豁免 Kernel 义务。
+当前执行 [CT05：F00.5 适用性与可移植性边界](plans/CT05_APPLICABILITY_AND_PORTABILITY.md)，
+`in_progress / implementation`。已锁定独立资格检查点、精确空目标规则和替换必要条件；随后完成静态候选、验证、独立审查与本地收口。
 F00.3 的 Blueprint 完整性与接受机制继续原样复用；新 Contract 包与接受规则待领域定义闭合后完成。
 除该下一项外，还有 F01-F11 领域／治理／Gate／证据规则、完整 Contract 收口和 Application。
 这些是覆盖范围，不是已经拆定的实施步骤数。架构及 CT00-CT04 各自剩余 0 项，完整项目尚未完成。
 本轮内容已本地提交，**未推送**。
 
-继续工作时只需读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)、CT00 义务清单的下一项及其明确输入。
+继续工作时只需读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)、CT05 计划及其明确输入。
 在当前 checkout 内先核对 branch/HEAD、working/staged/untracked；不要默认切到另一工作树，
 也不要把下方归档路线中的旧 next-action、unknown 或授权状态当作当前执行指令。
 换机需要同步实际最新提交后，在新 checkout 执行同样读取顺序；本轮没有声称远端已更新。

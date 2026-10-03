@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-`in_progress / independent-review-pending`. The owner requested autonomous completion of remaining
+`in_progress / reviewed-awaiting-owner-issuance`. The owner requested autonomous completion of remaining
 architecture work after the accepted T1-T7 feasibility reconciliation. This delivery has two
 semantic owners: a BP02 completion proposal, then a BP05 proposal conditional on that upstream
 completion. Reviews and corrections are internal work, not additional user-visible stages.
@@ -107,3 +107,33 @@ The two proposals may expose cross-owner inconsistencies during independent revi
 target selection must be explicit and must not waive Kernel portability. Proposal review/issuance,
 Blueprint acceptance, future Gate execution and production approval are different milestones.
 Architecture delivery alone does not complete the entire software implementation project.
+
+## Current completion and exact next action
+
+Both complete proposals and their byte previews have final independent exact
+reviews of **0 blocker / 0 major / 0 minor**. The received findings, corrections
+and validation are recorded in [the review record](architecture_completion_draft/REVIEW.md).
+No known proposal finding remains open. The content preparation/review work is
+complete; actual canonical issuance and acceptance have not occurred.
+
+The single remaining owner action is confirmation of the exact reviewed
+[BP02 r25 proposal](BP02_COMPLETION_PROPOSAL.md) followed conditionally by the exact
+[BP05 r26 proposal](BP05_CANONICAL_PROPOSAL.md), including their complete identities,
+protocols, ordered members/helper paths, Blueprint Digests, proposed AcceptanceRecord
+bytes and package-external trusted tuples. This is the separate owner action
+required by accepted ADR-BP00-008-R4 clauses 8-9; general writer work or a review
+cannot create that authority. No external publication or push is included.
+
+After that exact confirmation, materialize only the reviewed r25 bytes at their
+issued paths, verify candidate integrity/no-Git and the owner-issued record/trust
+binding, then require successful strict accepted consumption. Only after r25 is
+accepted may the exact conditional r26 bytes and its separately bound record be
+materialized and strictly verified. Any byte, identity, input or path mismatch
+stops the affected action and returns to proposal review; no automatic substitution.
+Record the final current accepted input and next stage in STATUS and the plan index.
+All validation and acceptance must remain independently usable without Git.
+
+After this architecture acceptance sequence, the next project stage is a separately
+indexed CT00 Contract plan over that exact accepted Blueprint. Contract artifacts,
+Application implementation and the platform maturity results remain future work;
+finishing architecture does not mean the software project or production system is complete.

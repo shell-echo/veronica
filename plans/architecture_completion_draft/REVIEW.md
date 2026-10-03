@@ -1,6 +1,6 @@
 # Architecture completion proposal validation
 
-Status: BP02 exact re-review passed 0/0/0; BP05 authority-list consistency correction awaits exact re-review.
+Status: BP02 and BP05 complete proposals each passed final independent exact review at 0 blocker / 0 major / 0 minor. Owner issuance/acceptance remains pending.
 Everything below is Repository content validation of unissued proposals. It is
 not architecture acceptance, platform Evidence, a Gate result or runtime proof.
 
@@ -91,3 +91,21 @@ Authority was omitted from the ADR Owner line, and the source-owner summary did
 not name Contract/Application/Deployment authorities. The owner list and both
 normative summaries now retain every source's own authority. No environment
 behavior or subject/Gate ordering changed; BP05 exact re-review remains pending.
+
+## Final independent disposition
+
+BP02 final exact re-review is **0 blocker / 0 major / 0 minor**. BP05 final exact
+re-review is **0 blocker / 0 major / 0 minor**, including closure of the Environment
+ADR owner/source-owner consistency finding. No known proposal finding remains open.
+Both reviewers verified exact content, ADR inheritance, proposal/preview equality
+and proposed acceptance binding. Writer checks also cover strict accepted r24,
+no-Git/adversarial verification, owned paths, text/links and standard Git checks.
+
+The reviewed BP02 content is sha256:f919a3bba55c0137f4aae362d366504967590935e9c4284c500062a69a830ddf;
+its proposed record is sha256:b001e7701c62dee517f15a5db025494e514896884e1b65346b6f2be8e7c46fad.
+The reviewed BP05 content is sha256:2130410c3377807a2641190bd106d968df31c6a1ad19efa87cc682cdfff91bc2;
+its proposed record is sha256:e5c21c88b90275693570a47477cb40fa0614eeeabddd09223748da5a851ccde3.
+These are content bindings for unissued proposals, not an acceptance or external
+trust action. The final ProjectControl state update changes no reviewed preview,
+ADR payload, proposed record or identity/path set; its writer self-check covers
+only accurate recording of the received reviews and current next action.

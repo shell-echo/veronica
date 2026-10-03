@@ -4,7 +4,10 @@ Current remaining-feasibility update: selected **T1-T7=pass**. T5/T6/T7 received
 are each 0/0/0 and cleanup is complete; every invocation is consumed. The four-item slice has
 accepted closeout: all four items complete, zero remaining actions, final review 0/0/0.
 Current architecture work: the indexed [BP02 completion and BP05 delivery](BP02_COMPLETION_AND_BP05_DELIVERY.md)
-prepares the remaining owner-specific decisions. Architecture, Contract and Application are not complete.
+has completed the two owner-specific proposals and final independent reviews, each **0/0/0**.
+The next action is one owner confirmation of the exact r25/r26 issuance and acceptance/trust
+bindings, followed by sequential strict verification. r24 is still the only accepted Blueprint;
+formal architecture acceptance remains incomplete, and Contract/Application remain unstarted.
 See the [current reconciliation](../feasibility/tf00/remaining_v1/REPORT.md).
 
 只有本索引中的切片可以修改 Blueprint、Contract、Application 或 `modules/`。同一
@@ -195,10 +198,10 @@ authority 或长期 ProjectControl fact。
 | TF00-T2-T3-PAX-PARSER-CORRECTION | `accepted` | 第1关口内PAX语义修复与静态补证 | [T2/T3 PAX parser correction](TF00_T2_T3_PAX_PARSER_CORRECTION.md) | v9 actual PAX/projection/native inspection passed; raw result reviewed 0/0/0; license/component/advisory assessment remains open. |
 | TF00-T2-T3-COMPONENT-LICENSE-ASSESSMENT | `accepted` | Static toolchain qualification assessment | [T2/T3 component and license assessment](TF00_T2_T3_COMPONENT_LICENSE_ASSESSMENT.md) | 647 records reviewed; all 17 advisory details fetched (10 alias groups). All 604 license responses received in the reviewed six-page invocation; five scanner issues resolved by source evidence; corrected final independent review 0/0/0. Accepted for bounded-runtime planning only; execution qualification and T2/T3 results remain incomplete. |
 | TF00-T2-T3-BOUNDED-RUNTIME-IMPLEMENTATION | `accepted` | Execution qualification and actual T2/T3 experiments | [Bounded runtime implementation](TF00_T2_T3_BOUNDED_RUNTIME_IMPLEMENTATION.md) | Final independent review 0/0/0; bounded execution qualification accepted and standalone T2/T3 pass/pass. Complete 12-run /174-pass matrix, cleanup passed. Both delivery gates complete; zero remaining slice actions, no further invocation. T5/T6/T7 and BP05 remain unresolved. |
-| BP02-COMPLETION | `in_progress` | BP02 remaining lifecycle, selection, test admission and qualification semantics | [BP02 completion proposal](BP02_COMPLETION_PROPOSAL.md) | Separate upstream owner slice; r24 gaps explicit; unissued proposal only under [delivery plan](BP02_COMPLETION_AND_BP05_DELIVERY.md). |
-| BP05-CANONICAL-PROPOSAL | `in_progress` | Witness, Gate subjects/evidence, freeze and Evaluation design | [BP05 canonical proposal](BP05_CANONICAL_PROPOSAL.md) | Conditional on reviewed/issued/accepted BP02 completion; no canonical writer activation from a draft. |
+| BP02-COMPLETION | `in_progress` | BP02 remaining lifecycle, selection, test admission and qualification semantics | [BP02 completion proposal](BP02_COMPLETION_PROPOSAL.md) | Final exact proposal review 0/0/0; awaiting separate owner issuance/acceptance of reviewed r25 under [delivery plan](BP02_COMPLETION_AND_BP05_DELIVERY.md). |
+| BP05-CANONICAL-PROPOSAL | `in_progress` | Witness, Gate subjects/evidence, freeze and Evaluation design | [BP05 canonical proposal](BP05_CANONICAL_PROPOSAL.md) | Final exact proposal review 0/0/0; reviewed r26 stays conditional on issued/accepted r25 and its own owner issuance/acceptance; no canonical writer activation yet. |
 | TF00-REMAINING-FEASIBILITY-BP05 | `accepted` | T5/T6/T7 and BP05 reconciliation | [Remaining feasibility and BP05](TF00_REMAINING_FEASIBILITY_AND_BP05.md) | All four items complete; T5/T6/T7 pass and cleanup accepted, final reconciliation review 0/0/0. Eligible to plan exact BP05 canonical candidate; zero remaining actions in this slice, no automatic runtime/canonical dispatch. |
-| BP05 | `planned` | Witness、freeze input 与 later evaluation | [Witness and freeze acceptance](BP05_KERNEL_WITNESS_EVALUATION_AND_FREEZE.md) | 当前选择 T1-T7=`pass`；资格汇总独立审查 `0/0/0` 已接受。当前由 BP02 completion 与 BP05 canonical proposal 两个已索引切片接续，正在独立审查及修正；后继是精确 owner issuance/acceptance 边界。BP05 未接受，CT00 未开始。旧 TF00 v2 不改写。 |
+| BP05 | `planned` | Witness、freeze input 与 later evaluation | [Witness and freeze acceptance](BP05_KERNEL_WITNESS_EVALUATION_AND_FREEZE.md) | 当前选择 T1-T7=`pass`；资格汇总独立审查 `0/0/0` 已接受。当前由 BP02 completion 与 BP05 canonical proposal 两个已索引切片接续，最终独立审查各为 0/0/0；后继是一次精确 owner 确认及顺序 issuance/acceptance。BP05 未接受，CT00 未开始。旧 TF00 v2 不改写。 |
 
 RC00 R0 的 2026-08-26 readiness record 已确认：r24 package 与 TF00 F1-F3B1 不读取历史 revision；完整 236-file
 no-Git export 的 r24 accepted-consumption、F1、F2A-F2B3 与 F3B1 runtime verifier 均通过。F3A verifier 直接对含

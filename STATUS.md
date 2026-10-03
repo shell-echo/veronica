@@ -24,12 +24,20 @@ Accepted BP05 eligibility is
 **eligible to plan an exact canonical candidate**, not BP05 acceptance or a canonical writer dispatch.
 
 **Current architecture work:** [BP02 completion and BP05 delivery](plans/BP02_COMPLETION_AND_BP05_DELIVERY.md)
-prepares the missing BP02 lifecycle/qualification decisions and BP05 Witness/freeze/Evaluation design.
-r24 remains the sole accepted architecture input. The new proposals are unissued and unaccepted;
-no canonical writer path is activated. Independent review and the existing owner issuance/acceptance
-boundaries remain required. Contract/Application remain unstarted and architecture design is incomplete.
-The completed feasibility packages remain consumed and will not be rerun. Local commits remain
-authorized; push is not authorized. Current progress here supersedes earlier route records below.
+has completed BP02 lifecycle/qualification and BP05 Witness/freeze/Evaluation design proposals.
+Both complete proposals passed final independent review at **0 blocker / 0 major / 0 minor**;
+content, proposed records, inherited ADRs and no-Git/adversarial checks pass. No known proposal
+finding remains open. See the [review record](plans/architecture_completion_draft/REVIEW.md).
+r24 remains the sole accepted architecture input: r25/r26 are still unissued and unaccepted,
+and no canonical writer path is activated. The next action is one owner confirmation of the
+exact [BP02 r25](plans/BP02_COMPLETION_PROPOSAL.md) and conditional
+[BP05 r26](plans/BP05_CANONICAL_PROPOSAL.md) identities, paths and acceptance/trust bindings,
+then sequential materialization and strict accepted consumption. This is required by accepted
+ADR-BP00-008-R4; review alone cannot perform it. After architecture acceptance, separately plan CT00.
+Architecture content/review is prepared, but formal architecture acceptance remains incomplete;
+Contract and Application remain unstarted. The completed feasibility packages remain consumed
+and will not be rerun. Local commits are authorized; push is not authorized. This current summary
+supersedes older route-state descriptions below.
 
 BP04 r24 已完成 B1、corrected D0 与 D3 independent `0/0/0` reviews、D1 package-external trusted tuple、D2
 revision-scoped AcceptanceRecord、current/no-Git strict accepted-consumption、完整负向矩阵与 D4 Repository

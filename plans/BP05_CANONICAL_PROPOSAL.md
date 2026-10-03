@@ -2,7 +2,7 @@
 
 ## Status, scope and authority
 
-`in_progress / independent-review-pending; unissued-proposal`. This is one non-authoritative complete proposal,
+`in_progress / independently-reviewed-awaiting-owner-issuance; unissued-proposal`. This is one non-authoritative complete proposal,
 not identity issuance, canonical path activation, Blueprint acceptance or trust input.
 The [delivery plan](BP02_COMPLETION_AND_BP05_DELIVERY.md) governs scope, risks and reviews.
 BP05 completes Witness/freeze/Evaluation. Its proposed upstream is the exact BP02 r25 preview; canonical writing and accepted consumption require r25 to be issued and accepted first. This conditional draft does not treat that proposal as accepted authority.
@@ -94,3 +94,6 @@ This package can be materialized only after the exact proposed BP02 r25 is accep
 No automatic substitution is permitted if review changes either content binding.
 
 Validation and semantic cases: [review record](architecture_completion_draft/REVIEW.md).
+
+Independent exact-proposal final re-review: **0 blocker / 0 major / 0 minor**.
+The reviewed content/record bindings above are unchanged; this review is not issuance or acceptance.

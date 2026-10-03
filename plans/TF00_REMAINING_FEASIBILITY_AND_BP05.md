@@ -195,10 +195,10 @@ T5 first invocation stopped during its HTTP-policy negative canary, before any p
 macOS allowed bind(0.0.0.0,0) but the probe had not called listen, so it did not test the specified
 non-loopback listener boundary. Raw START/OBSERVATION/RESULT remain immutable at t5/; result unknown,
 two probe children reaped and scratch removed. Corrected probe tests bind plus listen as one
-operation; it must receive PermissionError. No policy is widened. A new, explicitly selected
-`listen-probe` attempt may execute once only after corrected exact review, recording exclusively in
-t5/attempts/listen-probe/. This is a reviewed correction within T5, not an automatic retry. If the
-listener is actually allowed, stop again and assess the isolation boundary; do not weaken the probe.
+operation; it must receive PermissionError. No policy is widened. The explicitly selected
+`listen-probe` attempt subsequently passed corrected exact review and executed once, recording in
+t5/attempts/listen-probe/. It stopped because wildcard listen was allowed; the records are preserved
+and the invocation is consumed. The current unconsumed correction is unix-http below.
 
 ## T7 static acquisition specification
 
@@ -211,7 +211,10 @@ supply-chain trust boundary. Protocol is separately pinned to opentelemetry-prot
 
 One explicit reviewed-digest acquisition: standard-library downloader without proxy/auth, HTTPS only
 to github.com and its release-assets.githubusercontent.com/objects.githubusercontent.com CDN redirects,
-5-second socket timeout, 90-second aggregate download deadline and 120-second outer signal deadline.
+5-second socket timeout, 90-second aggregate download acceptance deadline checked before and after
+every read (including EOF), and 120-second main-phase signal deadline. A read may block up to its
+5-second socket timeout but cannot be accepted after the aggregate deadline. Cleanup/publication has
+a separate 20-second SIGALRM budget; expiration preserves any raw/pending record for manual recovery.
 Archive byte count/hash must match before decompression. Cap expanded tar bytes at 65 MiB (including
 headers), at most 16 entries, each at most 64 MiB; permit only plain otelcol-otlp/LICENSE/README.md
 files, reject links/devices/directories/duplicates/path traversal. Check arm64 Mach-O header without
@@ -260,3 +263,12 @@ missing/wrong socket and unexpected TCP listener. A disk-space error was observe
 review; T5 checks at least 128 MiB available before START (the fixed tiny synthetic workload), and T7
 requires at least 1 GiB before acquisition. Host storage is a live external prerequisite; unrelated
 files are not deleted to manufacture space.
+
+T7 acquisition review correction closes error-path success (any exception clears qualification,
+retained bytes/root existence and no errors are all required), checks >=1 GiB on the acquisition
+filesystem before consuming START, adds post-read deadline enforcement, and separates the 120-second
+main phase from a 20-second terminal phase. Offline lifecycle tests must cover these boundaries.
+The byte-count typo for the already-hashed release metadata is corrected. Official raw source bytes
+remain unmodified: gonum-test-license.txt has an upstream extra final blank line, a documented
+raw-source-only exception to diff whitespace checking; authored files still require a clean check.
+A failed acquisition disk prerequisite is pre-dispatch blocked, not a consumed runtime or T7 result.

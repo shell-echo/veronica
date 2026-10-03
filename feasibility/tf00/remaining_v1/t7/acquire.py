@@ -86,37 +86,51 @@ def inspect_archive(data,destination):
     return entries
 
 
+def download():
+    opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),Redirect())
+    end=time.monotonic()+90;data=bytearray();allowed(URL)
+    with opener.open(urllib.request.Request(URL,headers={'User-Agent':'Veronica-T7-static-acquisition'}),timeout=5) as response:
+        allowed(response.url)
+        while True:
+            if time.monotonic()>end:raise TimeoutError('aggregate download deadline')
+            block=response.read(min(65536,SIZE+1-len(data)))
+            if time.monotonic()>end:raise TimeoutError('aggregate download deadline after read')
+            if not block:break
+            data.extend(block)
+            if len(data)>SIZE:raise ValueError('archive byte cap')
+    return data
+
+
 def execute(reviewed):
     preflight()
     if reviewed!=candidate_digest():raise ValueError('reviewed digest mismatch')
+    if shutil.disk_usage(BASE).free<1<<30:raise RuntimeError('at least 1 GiB free required before acquisition START')
     terminal.exclusive_json(HERE/'ACQUIRE_START.json',{'candidate_digest':reviewed})
     record={'candidate_digest':reviewed,'executed_target':False,'errors':[],'qualified':False};root=None
     with terminal.Signals() as sig:
         try:
             signal.setitimer(signal.ITIMER_REAL,120)
             root=Path(tempfile.mkdtemp(prefix='.tf00-remaining-otel-',dir=BASE)).resolve();record['owned_root']=str(root)
-            opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),Redirect())
-            end=time.monotonic()+90;data=bytearray();allowed(URL)
-            with opener.open(urllib.request.Request(URL,headers={'User-Agent':'Veronica-T7-static-acquisition'}),timeout=5) as response:
-                allowed(response.url)
-                while True:
-                    if time.monotonic()>end:raise TimeoutError('aggregate download deadline')
-                    block=response.read(min(65536,SIZE+1-len(data)))
-                    if not block:break
-                    data.extend(block)
-                    if len(data)>SIZE:raise ValueError('archive byte cap')
+            data=download()
             record['members']=inspect_archive(data,root)
             record['archive_sha256']=hashlib.sha256(data).hexdigest();record['archive_bytes']=len(data)
             (root/NAME).write_bytes(data);(root/NAME).chmod(0o400)
             record['qualified']=True
-        except BaseException as exc:record['errors'].append(type(exc).__name__+': '+str(exc))
+        except BaseException as exc:
+            record['qualified']=False
+            record['errors'].append(type(exc).__name__+': '+str(exc))
         finally:sig.finalizing()
-        if record['errors'] and root:
-            try:shutil.rmtree(root);record['cleanup']=True
+        # Dedicated terminal budget; timeout leaves exclusive pending/raw bytes for recovery.
+        signal.signal(signal.SIGALRM,sig.interrupted);signal.setitimer(signal.ITIMER_REAL,20)
+        if record['errors']:
+            try:
+                if root:shutil.rmtree(root)
+                record['cleanup']=True
             except BaseException as exc:record['errors'].append('cleanup: '+str(exc));record['cleanup']=False
-        else:record['retained_inert_for_review']=True
+        record['retained_inert_for_review']=bool(not record['errors'] and root and root.exists() and record['qualified'])
+        record['qualified']=record['retained_inert_for_review']
         terminal.exclusive_json(HERE/'ACQUIRE_RESULT.json',record)
-    return 0 if record['qualified'] else 2
+    return 0 if record['qualified'] and not record['errors'] else 2
 
 
 if __name__=='__main__':

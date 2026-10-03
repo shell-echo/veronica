@@ -6,7 +6,10 @@ import sys
 import tarfile
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import patch, Mock
+import json
+import shutil
+import signal
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import acquire
@@ -48,6 +51,64 @@ class AcquireTests(unittest.TestCase):
         acquire.allowed('https://release-assets.githubusercontent.com/example')
         for url in ('http://github.com/a','https://evil.test/a','https://user@github.com/a','https://github.com:444/a'):
             with self.assertRaises(ValueError):acquire.allowed(url)
+
+    def execution(self,mode='success'):
+        with tempfile.TemporaryDirectory(prefix='.tf00-remaining-test-',dir=acquire.BASE) as tmp:
+            here=Path(tmp);data=archive();stream=io.BytesIO(data);opener=Mock()
+            response=Mock();response.url=acquire.URL;response.read.side_effect=stream.read
+            response.__enter__=Mock(return_value=response);response.__exit__=Mock(return_value=False)
+            opener.open.return_value=response
+            if mode=='download':opener.open.side_effect=TimeoutError('injected download')
+            before={s:signal.getsignal(s) for s in (signal.SIGINT,signal.SIGTERM,signal.SIGALRM)}
+            real_inspect=acquire.inspect_archive
+            def inspection(data,root):
+                result=real_inspect(data,root)
+                if mode=='signal':raise RuntimeError('interrupted-15')
+                return result
+            real_publish=acquire.terminal.exclusive_json
+            def publication(path,value):
+                if mode=='publish' and path.name=='ACQUIRE_RESULT.json':raise OSError('storage injected')
+                return real_publish(path,value)
+            with patch.object(acquire,'HERE',here),patch.object(acquire,'preflight'),patch.object(acquire,'candidate_digest',return_value='locked'),patch.object(acquire,'SIZE',len(data)),patch.object(acquire,'SHA',hashlib.sha256(data).hexdigest()),patch.object(acquire.shutil,'disk_usage',return_value=Mock(free=2<<30)),patch.object(acquire.urllib.request,'build_opener',return_value=opener) as factory,patch.object(acquire,'inspect_archive',side_effect=inspection),patch.object(acquire.terminal,'exclusive_json',side_effect=publication):
+                if mode=='publish':
+                    roots_before=set(acquire.BASE.glob('.tf00-remaining-otel-*'))
+                    with self.assertRaises(OSError):acquire.execute('locked')
+                    # No child exists. Simulate documented manual residue recovery of own fake bytes.
+                    for path in set(acquire.BASE.glob('.tf00-remaining-otel-*'))-roots_before:shutil.rmtree(path)
+                    result=None
+                else:
+                    rc=acquire.execute('locked');result=json.loads((here/'ACQUIRE_RESULT.json').read_text())
+                    self.assertEqual(rc,0 if mode=='success' else 2)
+                    self.assertEqual(result['qualified'],mode=='success')
+                    root=Path(result['owned_root'])
+                    if mode=='success':
+                        self.assertEqual((root/'otelcol-otlp').stat().st_mode&0o777,0o400)
+                        self.assertTrue(result['retained_inert_for_review']);shutil.rmtree(root)
+                    else:self.assertFalse(root.exists());self.assertFalse(result['retained_inert_for_review'])
+                    with self.assertRaises(FileExistsError):acquire.execute('locked')
+                proxy=factory.call_args[0][0];self.assertEqual(proxy.proxies,{})
+            for signum,handler in before.items():self.assertEqual(signal.getsignal(signum),handler)
+            return result
+
+    def test_success_retains_inert_bytes_and_one_shot(self):self.execution()
+    def test_download_failure_cleans_and_never_qualifies(self):self.execution('download')
+    def test_signal_after_inspection_cleans_and_never_qualifies(self):self.execution('signal')
+    def test_publication_failure_restores_handlers(self):self.execution('publish')
+
+    def test_eof_after_aggregate_deadline_rejected(self):
+        response=Mock();response.url=acquire.URL;response.read.return_value=b''
+        response.__enter__=Mock(return_value=response);response.__exit__=Mock(return_value=False)
+        opener=Mock();opener.open.return_value=response
+        with patch.object(acquire.urllib.request,'build_opener',return_value=opener),patch.object(acquire.time,'monotonic',side_effect=[0,1,91]):
+            with self.assertRaisesRegex(TimeoutError,'after read'):acquire.download()
+
+    def test_capacity_and_digest_gates_precede_start(self):
+        with tempfile.TemporaryDirectory(prefix='.tf00-remaining-test-',dir=acquire.BASE) as tmp:
+            root=Path(tmp)
+            with patch.object(acquire,'HERE',root),patch.object(acquire,'preflight'),patch.object(acquire,'candidate_digest',return_value='locked'),patch.object(acquire.shutil,'disk_usage',return_value=Mock(free=1)):
+                with self.assertRaises(ValueError):acquire.execute('wrong')
+                with self.assertRaisesRegex(RuntimeError,'GiB'):acquire.execute('locked')
+                self.assertEqual(list(root.iterdir()),[])
 
 
 if __name__=='__main__':unittest.main()

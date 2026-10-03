@@ -15,6 +15,10 @@ BP05 尚未接受，架构设计尚未完成。可行性正向支持只解除对
 既有 [结论无关 readiness](BP05_CONCLUSION_INDEPENDENT_READINESS.md) 的结构性准备可以复用；
 其中旧 unknown 表属于当时输入快照，当前可行性向量由上述汇总替代。
 
+当前后继：[BP02 补全与 BP05 交付](BP02_COMPLETION_AND_BP05_DELIVERY.md) 已索引两个独立 owner proposal；
+具体规范路径以该方案中 reviewed/owner-issued 的精确集合为准。当前仅完成非权威预览，
+r24 仍是唯一 accepted 架构，原 prospective 路径未激活，BP05 未接受。
+
 ## 目标
 
 聚合 BP00-BP04，形成可指导 Contract 的 Kernel v1 Blueprint Candidate、分层 Witness Matrix、Kernel Freeze 输入与架构完整性审查记录。Kernel/Core Witness 必须覆盖 accepted Kernel obligations，且不依赖 BP02 target PublicExtensionPort Profile 集合是否为空；Extension replacement/qualification Witness 只覆盖 BP02 accepted target PublicExtensionPort Profiles，不把长期能力目标自动变成 Kernel v1 义务。

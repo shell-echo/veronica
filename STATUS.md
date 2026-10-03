@@ -23,13 +23,13 @@ all four items complete, **zero remaining actions**; final independent reconcili
 Accepted BP05 eligibility is
 **eligible to plan an exact canonical candidate**, not BP05 acceptance or a canonical writer dispatch.
 
-**Next project action:** index an exact BP05 canonical-candidate slice using r24 and the selected
-reports, then complete layered Witness, exact target applicability, freeze-input/Evaluation design
-and independent architecture completeness review. See the [current BP05 plan](plans/BP05_KERNEL_WITNESS_EVALUATION_AND_FREEZE.md).
-Blueprint architecture design remains incomplete; Contract/Application remain unstarted. No more
-T5/T6/T7 runtime invocation is needed or authorized by the consumed packages. This delivery is locally committed
-and reviewed; this slice does not authorize push. Current progress above supersedes stale status wording
-in the retained earlier route records below.
+**Current architecture work:** [BP02 completion and BP05 delivery](plans/BP02_COMPLETION_AND_BP05_DELIVERY.md)
+prepares the missing BP02 lifecycle/qualification decisions and BP05 Witness/freeze/Evaluation design.
+r24 remains the sole accepted architecture input. The new proposals are unissued and unaccepted;
+no canonical writer path is activated. Independent review and the existing owner issuance/acceptance
+boundaries remain required. Contract/Application remain unstarted and architecture design is incomplete.
+The completed feasibility packages remain consumed and will not be rerun. Local commits remain
+authorized; push is not authorized. Current progress here supersedes earlier route records below.
 
 BP04 r24 已完成 B1、corrected D0 与 D3 independent `0/0/0` reviews、D1 package-external trusted tuple、D2
 revision-scoped AcceptanceRecord、current/no-Git strict accepted-consumption、完整负向矩阵与 D4 Repository

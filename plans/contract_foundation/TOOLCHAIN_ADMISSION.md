@@ -2,11 +2,13 @@
 
 ## Decision and scope
 
-Proposed admission, independent review pending. Research date: 2026-10-03.
+Accepted for the bounded use below after independent 0/0/0 correction review. Research date: 2026-10-03.
 This record admits only a repository-local, offline CT01 artifact validator on
 macOS arm64. It is not an Application dependency lock or platform security approval.
-No artifact has yet been downloaded, installed or executed; hashes below are
-publisher metadata, to be checked against acquired bytes before use.
+All nine artifacts have now been downloaded and matched the exact byte counts and
+SHA-256 values below. Tar/ZIP static checks, full wheel RECORD checks, offline
+installation and exact eight-package environment verification passed. No platform
+runtime was started.
 
 Use CPython 3.13.16 with jsonschema 4.26.0, cbor2 6.1.5 and rfc8785 0.1.4.
 CPython's supported 3.13 line has compatible prebuilt wheels and the current security
@@ -82,7 +84,30 @@ latest indexes. File size must also match. No implicit platform fallback is allo
       ],
       "license": "MIT",
       "source": "https://github.com/python-jsonschema/jsonschema/tree/a7277432b0f7bcd0551f6e589d30457017125df4",
-      "metadata": "https://pypi.org/pypi/jsonschema/4.26.0/json"
+      "metadata": "https://pypi.org/pypi/jsonschema/4.26.0/json",
+      "wheel_requires_dist": [
+        "attrs>=22.2.0",
+        "jsonschema-specifications>=2023.03.6",
+        "referencing>=0.28.4",
+        "rpds-py>=0.25.0",
+        "fqdn; extra == 'format'",
+        "idna; extra == 'format'",
+        "isoduration; extra == 'format'",
+        "jsonpointer>1.13; extra == 'format'",
+        "rfc3339-validator; extra == 'format'",
+        "rfc3987; extra == 'format'",
+        "uri-template; extra == 'format'",
+        "webcolors>=1.11; extra == 'format'",
+        "fqdn; extra == 'format-nongpl'",
+        "idna; extra == 'format-nongpl'",
+        "isoduration; extra == 'format-nongpl'",
+        "jsonpointer>1.13; extra == 'format-nongpl'",
+        "rfc3339-validator; extra == 'format-nongpl'",
+        "rfc3986-validator>0.1.0; extra == 'format-nongpl'",
+        "rfc3987-syntax>=1.1.0; extra == 'format-nongpl'",
+        "uri-template; extra == 'format-nongpl'",
+        "webcolors>=24.6.0; extra == 'format-nongpl'"
+      ]
     },
     {
       "name": "cbor2",
@@ -118,7 +143,18 @@ latest indexes. File size must also match. No implicit platform fallback is allo
       ],
       "license": "Apache-2.0",
       "source": "https://github.com/trailofbits/rfc8785.py/tree/4d9b161f6054301d98d0566e813d020fb019ee10",
-      "metadata": "https://pypi.org/pypi/rfc8785/0.1.4/json"
+      "metadata": "https://pypi.org/pypi/rfc8785/0.1.4/json",
+      "wheel_requires_dist": [
+        "rfc8785[doc,test,lint] ; extra == \"dev\"",
+        "build ; extra == \"dev\"",
+        "pdoc ; extra == \"doc\"",
+        "ruff ~= 0.3 ; extra == \"lint\"",
+        "mypy >= 1.0 ; extra == \"lint\"",
+        "interrogate ; extra == \"lint\"",
+        "pytest ; extra == \"test\"",
+        "pytest-cov ; extra == \"test\"",
+        "coverage ; extra == \"test\""
+      ]
     },
     {
       "name": "attrs",
@@ -163,7 +199,12 @@ latest indexes. File size must also match. No implicit platform fallback is allo
       ],
       "license": "MIT",
       "source": "https://github.com/python-jsonschema/referencing/tree/944ed5a20bc5125f2349156cbdc365daac0e67e6",
-      "metadata": "https://pypi.org/pypi/referencing/0.37.0/json"
+      "metadata": "https://pypi.org/pypi/referencing/0.37.0/json",
+      "wheel_requires_dist": [
+        "attrs>=22.2.0",
+        "rpds-py>=0.7.0",
+        "typing-extensions>=4.4.0; python_version < '3.13'"
+      ]
     },
     {
       "name": "rpds-py",
@@ -194,6 +235,12 @@ latest indexes. File size must also match. No implicit platform fallback is allo
   ]
 }
 ```
+
+Wheel static inspection confirmed lexical metadata differences: jsonschema and referencing use
+single quotes for markers; rfc8785 uses spaces and a different order inside the
+excluded dev extras list. The exact observed strings are retained separately as
+wheel_requires_dist. Version, ranges, selected closure and artifact bytes are
+unchanged; setup compares literal wheel values, without a general marker resolver.
 
 ## Dependency closure and license review
 
@@ -369,5 +416,5 @@ Using an offline wheel installer avoids an online resolver and its larger vendor
 closure. Restricting CBOR ahead of the mature library addresses the concrete native
 recursion risk without implementing another generic serializer. Local artifact
 validation does not establish runtime trust, production safety, cross-language
-compatibility, full Contract completion or platform Gate passage. Artifact notice
-inspection, setup, guard tests and independent candidate review still await execution.
+compatibility, full Contract completion or platform Gate passage. Artifact notices, setup, 78 fixtures and 25 guard/semantic/setup tests passed;
+independent candidate review remains pending.

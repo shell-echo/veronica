@@ -4,9 +4,9 @@
 审查各为 **0/0/0**，owner 确认后已顺序落库；当前及无 Git strict accepted-consumption 均通过。
 实际包/record/当前入口的两份独立 Repository 收口复核均为 **0/0/0**，架构交付已接受并关闭。
 [CT00 Contract foundation](CT00_CONTRACT_FOUNDATION.md) 已 `accepted / foundation-closed`：三项交付完成，两份独立复审均 `0/0/0`，剩余 0 项。
-当前唯一后继是 [CT01 身份与引用编码](contract_foundation/CONTRACT_DELIVERY.md)：整体 `in_progress / phase-A-admission-review`。
-立即执行 Phase A 工具链／依赖准入；通过精确独立审查后才能进入 Phase B 候选实现与 Phase C 测试审查。
-Contract、Application 和平台成熟度验收尚未实施。精确信任输入见 [STATUS.md](../STATUS.md)。
+当前唯一后继是 [CT01 身份与引用编码](contract_foundation/CONTRACT_DELIVERY.md)：整体 `in_progress / phase-C-independent-review`。
+Phase A 准入已接受（独立 0/0/0），B 候选已实现；78 个样例、25 项测试及无 Git 验证通过，正在执行 C 独立审查。
+完整 Contract、Application 和平台成熟度验收尚未实施。精确信任输入见 [STATUS.md](../STATUS.md)。
 T1-T7 均有已接受的受限 pass；实验调用全部消费，不再重跑。
 
 只有本索引中的切片可以修改 Blueprint、Contract、Application 或 `modules/`。同一
@@ -64,7 +64,7 @@ authority 或长期 ProjectControl fact。
 | BP05 | `accepted` | 架构内容与交付全部完成，两份 canonical-copy/record 独立收口复核均为 0/0/0，剩余 0 项 | [Architecture delivery](BP02_COMPLETION_AND_BP05_DELIVERY.md) |
 | TF00-REMAINING-FEASIBILITY-BP05 | `accepted` | 固定四项全部完成，T1-T7 pass，final review 0/0/0；所有 invocation 已消费 | [Feasibility closeout](TF00_REMAINING_FEASIBILITY_AND_BP05.md) |
 | CT00 | `accepted` | 义务清单、编码方案和首切片计划全部完成；两份独立复审 0/0/0 | [Contract foundation](CT00_CONTRACT_FOUNDATION.md) |
-| CT01 | `in_progress`（Phase A） | 正在完成验证工具链与完整依赖准入；B 尚未准入，B/C 尚未执行 | [Identity and reference candidate](contract_foundation/CONTRACT_DELIVERY.md) |
+| CT01 | `in_progress`（Phase C） | A/B 已完成；78 样例、25 测试通过，C 独立审查待闭合 | [Identity and reference candidate](contract_foundation/CONTRACT_DELIVERY.md) |
 
 ## 历史计划索引
 

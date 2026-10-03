@@ -2,11 +2,11 @@
 
 ## Status and dispatch boundary
 
-`in_progress / phase-A-admission-review`. This is the concrete first implementation slice,
+`in_progress / phase-C-independent-review`. This is the concrete first implementation slice,
 indexed from [plans/README.md](../README.md). CT00 is accepted after both independent
 reviews reached `0 blocker / 0 major / 0 minor`; phase A is now executing under owner authorization.
-Phase B remains planned and is not ready until phase A
-has supplied and independently reviewed its exact dependency closure. This is a phase boundary inside this plan, not permission to invent more
+Phase A is accepted with independent 0/0/0 review of its exact dependency closure;
+phase B implementation and initial checks are complete; phase C independent review is pending. This is a phase boundary inside this plan, not permission to invent more
 architecture, skip dependency admission or call a partially specified build ready.
 
 The owner has authorized continuing the remaining work and local commits. Within
@@ -47,7 +47,7 @@ because its name appears in this plan.
   r26 package remains the meaning authority even for this limited subset.
 - Exact standards: JSON Schema Draft 2020-12, RFC 8785, RFC 8949 restricted profile
   in the encoding design. Their implementation artifacts are phase-A outputs,
-  **not current admitted dependencies**.
+  now admitted by the phase-A record for bounded local use only.
 
 Read any applicable child AGENTS before writing. Check branch/HEAD and the three
 Git trees; lock an unchanged execution baseline in visible task context. Stop on
@@ -66,6 +66,7 @@ ProjectControl, writable from phase A:
 
 After successful phase-A review, phase B may create only:
 
+- `tools/contract/setup.py` — stdlib-only reproducible implementation of the reviewed local setup safeguards.
 - `tools/contract/requirements.lock` — exact full package/artifact hash closure.
 - `tools/contract/README.md` — exact reviewed local setup and offline test commands.
 - `tools/contract/.gitignore` — only task-local `.venv/`, `artifacts/` and `__pycache__/`.
@@ -222,13 +223,23 @@ own new revision rather than in-place repair.
 
 ## Validation record
 
-Phase A metadata/source/license/advisory research is complete; the exact proposed
-runtime and full wheel/native closure are recorded in [toolchain admission](TOOLCHAIN_ADMISSION.md).
-No package/runtime has been acquired or executed. Standard path and document checks
-pass; independent review is pending in [CT01 review](CT01_REVIEW.md). Phase B remains
-planned until that review closes.
+Phase A is accepted after independent correction review reached 0/0/0. Nine exact
+artifacts passed size/SHA verification; all wheels passed host-side RECORD checks and
+installer --validate-record all. Actual venv is Python 3.13.16 with exactly the eight
+admitted packages, no pip/setuptools; runtime notices retained. OpenSSL 3.5.9,
+SQLite 3.53.1, Expat 2.8.5 and Unicode data 15.1.0 were observed.
+
+Phase B produced the 3 schemas, 3 fixture files, strict adapters and setup/tests/docs.
+Current and relocated no-Git runs pass all 78 declared cases and 25 unit tests;
+strict accepted r26 consumption also passes in both. No accepted upstream bytes or
+unrelated user work changed. Current document/path/lock checks pass. Phase C exact
+candidate independent reviews remain pending in [CT01 review](CT01_REVIEW.md).
 
 ## Deviation
+
+Before B writes, the allowlist adds tools/contract/setup.py to make the already
+reviewed setup safeguards reproducible. It introduces no dependency, authority or
+external behavior beyond phase A; its code is included in phase-C security review.
 
 Toolchain admission is an explicit phase because the current host interpreter and
 candidate package names are not a reviewed dependency lock. No implementation was
@@ -236,8 +247,8 @@ silently tested on an assumed newer Python. This adds no Blueprint work or new G
 
 ## Remaining risk
 
-Library parser behavior/supply-chain and cross-language canonical vectors are still
-unverified. This first slice implements a small foundational subset; domain/state
+The flat parser guards and independent standard vectors are tested; native binary
+provenance risk and independent cross-language platform conformance remain open. This first slice implements a small foundational subset; domain/state
 machines, total obligation fixtures, full Contract packaging and Gate evidence remain
 future work. No delivery estimate or remaining-step count for the entire product is
 implied by this three-phase plan.

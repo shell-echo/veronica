@@ -1,0 +1,400 @@
+{
+  "fixture_format": "ct01-fixtures-v1",
+  "context": {
+    "spaces": [
+      {
+        "space": "fixture.note",
+        "owners": [
+          "fixture.owner"
+        ],
+        "versioned": true
+      },
+      {
+        "space": "fixture.instance",
+        "owners": [
+          "fixture.owner"
+        ],
+        "versioned": false
+      }
+    ],
+    "facts": [
+      {
+        "encoding": "veronica-contract-payload-jcs-v1",
+        "target_type": "fixture.note.v1",
+        "identity": [
+          "fixture.note",
+          "fixture.owner",
+          "n",
+          "1"
+        ],
+        "payload": {
+          "text": "hello",
+          "tags": [
+            "a",
+            "b"
+          ]
+        }
+      }
+    ],
+    "retired": [
+      [
+        "fixture.note",
+        "fixture.owner",
+        "retired",
+        "1"
+      ]
+    ]
+  },
+  "cases": [
+    {
+      "id": "existing-exact",
+      "check": "reference",
+      "source": "bp00.references",
+      "input": {
+        "kind": "FactVersionRef",
+        "target_type": "fixture.note.v1",
+        "identity": [
+          "fixture.note",
+          "fixture.owner",
+          "n",
+          "1"
+        ],
+        "content_digest": "sha256:bfa8ba8f464fb419ede213c9fabe4f01018827c2903f0c2225a6c7e7966c7c36"
+      },
+      "expected": {
+        "outcome": "pass",
+        "value": "fixture-existing"
+      }
+    },
+    {
+      "id": "planned-absent",
+      "check": "reference",
+      "source": "bp00.references",
+      "input": {
+        "kind": "PlannedTargetRef",
+        "target_type": "fixture.note.v1",
+        "identity": [
+          "fixture.note",
+          "fixture.owner",
+          "new",
+          "1"
+        ]
+      },
+      "expected": {
+        "outcome": "pass",
+        "value": "fixture-planned"
+      }
+    },
+    {
+      "id": "wrong-digest",
+      "check": "reference",
+      "source": "bp00.references",
+      "input": {
+        "kind": "FactVersionRef",
+        "target_type": "fixture.note.v1",
+        "identity": [
+          "fixture.note",
+          "fixture.owner",
+          "n",
+          "1"
+        ],
+        "content_digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "digest-mismatch"
+      }
+    },
+    {
+      "id": "wrong-version",
+      "check": "reference",
+      "source": "bp00.references",
+      "input": {
+        "kind": "FactVersionRef",
+        "target_type": "fixture.note.v1",
+        "identity": [
+          "fixture.note",
+          "fixture.owner",
+          "n",
+          "2"
+        ],
+        "content_digest": "sha256:bfa8ba8f464fb419ede213c9fabe4f01018827c2903f0c2225a6c7e7966c7c36"
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "unresolved-fact"
+      }
+    },
+    {
+      "id": "wrong-identity",
+      "check": "reference",
+      "source": "bp00.references",
+      "input": {
+        "kind": "FactVersionRef",
+        "target_type": "fixture.note.v1",
+        "identity": [
+          "fixture.note",
+          "fixture.owner",
+          "other",
+          "1"
+        ],
+        "content_digest": "sha256:bfa8ba8f464fb419ede213c9fabe4f01018827c2903f0c2225a6c7e7966c7c36"
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "unresolved-fact"
+      }
+    },
+    {
+      "id": "planned-existing",
+      "check": "reference",
+      "source": "bp00.references",
+      "input": {
+        "kind": "PlannedTargetRef",
+        "target_type": "fixture.note.v1",
+        "identity": [
+          "fixture.note",
+          "fixture.owner",
+          "n",
+          "1"
+        ]
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "identity-reuse"
+      }
+    },
+    {
+      "id": "planned-retired",
+      "check": "reference",
+      "source": "bp00.references",
+      "input": {
+        "kind": "PlannedTargetRef",
+        "target_type": "fixture.note.v1",
+        "identity": [
+          "fixture.note",
+          "fixture.owner",
+          "retired",
+          "1"
+        ]
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "identity-reuse"
+      }
+    },
+    {
+      "id": "existing-absence",
+      "check": "reference",
+      "source": "bp00.references",
+      "input": {
+        "kind": "FactVersionRef",
+        "target_type": "fixture.note.v1",
+        "identity": [
+          "fixture.note",
+          "fixture.owner",
+          "new",
+          "1"
+        ],
+        "content_digest": "sha256:bfa8ba8f464fb419ede213c9fabe4f01018827c2903f0c2225a6c7e7966c7c36"
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "unresolved-fact"
+      }
+    },
+    {
+      "id": "unknown-kind",
+      "check": "reference",
+      "source": "bp00.references",
+      "input": {
+        "kind": "OtherRef",
+        "target_type": "fixture.note.v1",
+        "identity": [
+          "fixture.note",
+          "fixture.owner",
+          "n",
+          "1"
+        ],
+        "content_digest": "sha256:bfa8ba8f464fb419ede213c9fabe4f01018827c2903f0c2225a6c7e7966c7c36"
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "shape",
+        "code": "schema"
+      }
+    },
+    {
+      "id": "unknown-type",
+      "check": "reference",
+      "source": "bp00.references",
+      "input": {
+        "kind": "FactVersionRef",
+        "target_type": "WorkOrder",
+        "identity": [
+          "fixture.note",
+          "fixture.owner",
+          "n",
+          "1"
+        ],
+        "content_digest": "sha256:bfa8ba8f464fb419ede213c9fabe4f01018827c2903f0c2225a6c7e7966c7c36"
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "shape",
+        "code": "schema"
+      }
+    },
+    {
+      "id": "unknown-extra",
+      "check": "reference",
+      "source": "bp00.references",
+      "input": {
+        "kind": "FactVersionRef",
+        "target_type": "fixture.note.v1",
+        "identity": [
+          "fixture.note",
+          "fixture.owner",
+          "n",
+          "1"
+        ],
+        "content_digest": "sha256:bfa8ba8f464fb419ede213c9fabe4f01018827c2903f0c2225a6c7e7966c7c36",
+        "grant": true
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "shape",
+        "code": "schema"
+      }
+    },
+    {
+      "id": "planned-digest",
+      "check": "reference",
+      "source": "bp00.references",
+      "input": {
+        "kind": "PlannedTargetRef",
+        "target_type": "fixture.note.v1",
+        "identity": [
+          "fixture.note",
+          "fixture.owner",
+          "new",
+          "1"
+        ],
+        "content_digest": "sha256:bfa8ba8f464fb419ede213c9fabe4f01018827c2903f0c2225a6c7e7966c7c36"
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "shape",
+        "code": "schema"
+      }
+    },
+    {
+      "id": "missing-digest",
+      "check": "reference",
+      "source": "bp00.references",
+      "input": {
+        "kind": "FactVersionRef",
+        "target_type": "fixture.note.v1",
+        "identity": [
+          "fixture.note",
+          "fixture.owner",
+          "n",
+          "1"
+        ]
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "shape",
+        "code": "schema"
+      }
+    },
+    {
+      "id": "uppercase-digest",
+      "check": "reference",
+      "source": "bp00.references",
+      "input": {
+        "kind": "FactVersionRef",
+        "target_type": "fixture.note.v1",
+        "identity": [
+          "fixture.note",
+          "fixture.owner",
+          "n",
+          "1"
+        ],
+        "content_digest": "SHA256:BFA8BA8F464FB419EDE213C9FABE4F01018827C2903F0C2225A6C7E7966C7C36"
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "shape",
+        "code": "schema"
+      }
+    },
+    {
+      "id": "wrong-type-space",
+      "check": "reference",
+      "source": "bp00.references",
+      "input": {
+        "kind": "FactVersionRef",
+        "target_type": "fixture.note.v1",
+        "identity": [
+          "fixture.instance",
+          "fixture.owner",
+          "n"
+        ],
+        "content_digest": "sha256:bfa8ba8f464fb419ede213c9fabe4f01018827c2903f0c2225a6c7e7966c7c36"
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "type-binding"
+      }
+    },
+    {
+      "id": "shape-is-not-admission",
+      "check": "shape.reference",
+      "source": "bp00.references",
+      "input": {
+        "kind": "FactVersionRef",
+        "target_type": "fixture.note.v1",
+        "identity": [
+          "unknown",
+          "owner",
+          "n",
+          "1"
+        ],
+        "content_digest": "sha256:bfa8ba8f464fb419ede213c9fabe4f01018827c2903f0c2225a6c7e7966c7c36"
+      },
+      "expected": {
+        "outcome": "pass",
+        "value": "shape-valid"
+      }
+    },
+    {
+      "id": "shape-semantic-reject",
+      "check": "reference",
+      "source": "bp00.references",
+      "input": {
+        "kind": "FactVersionRef",
+        "target_type": "fixture.note.v1",
+        "identity": [
+          "unknown",
+          "owner",
+          "n",
+          "1"
+        ],
+        "content_digest": "sha256:bfa8ba8f464fb419ede213c9fabe4f01018827c2903f0c2225a6c7e7966c7c36"
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "unknown-space"
+      }
+    }
+  ]
+}

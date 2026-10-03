@@ -1,0 +1,338 @@
+{
+  "fixture_format": "ct01-fixtures-v1",
+  "context": {
+    "spaces": [
+      {
+        "space": "fixture.note",
+        "owners": [
+          "fixture.owner"
+        ],
+        "versioned": true
+      },
+      {
+        "space": "fixture.instance",
+        "owners": [
+          "fixture.owner"
+        ],
+        "versioned": false
+      }
+    ],
+    "facts": [
+      {
+        "encoding": "veronica-contract-payload-jcs-v1",
+        "target_type": "fixture.note.v1",
+        "identity": [
+          "fixture.note",
+          "fixture.owner",
+          "n",
+          "1"
+        ],
+        "payload": {
+          "text": "hello",
+          "tags": [
+            "a",
+            "b"
+          ]
+        }
+      }
+    ],
+    "retired": [
+      [
+        "fixture.note",
+        "fixture.owner",
+        "retired",
+        "1"
+      ]
+    ]
+  },
+  "cases": [
+    {
+      "id": "typed-payload-digest",
+      "check": "payload.digest",
+      "source": "ct01.jcs",
+      "input": {
+        "encoding": "veronica-contract-payload-jcs-v1",
+        "target_type": "fixture.note.v1",
+        "identity": [
+          "fixture.note",
+          "fixture.owner",
+          "n",
+          "1"
+        ],
+        "payload": {
+          "text": "hello",
+          "tags": [
+            "a",
+            "b"
+          ]
+        }
+      },
+      "expected": {
+        "outcome": "pass",
+        "value": "sha256:bfa8ba8f464fb419ede213c9fabe4f01018827c2903f0c2225a6c7e7966c7c36"
+      }
+    },
+    {
+      "id": "jcs-sort",
+      "check": "json.canonical",
+      "source": "ct01.jcs",
+      "input": "{\"z\":1,\"a\":2}",
+      "expected": {
+        "outcome": "pass",
+        "value": "7b2261223a322c227a223a317d"
+      }
+    },
+    {
+      "id": "jcs-utf16",
+      "check": "json.canonical",
+      "source": "ct01.jcs",
+      "input": "{\"\\ue000\":1,\"\\ud83d\\ude00\":2}",
+      "expected": {
+        "outcome": "pass",
+        "value": "7b22f09f9880223a322c22ee8080223a317d"
+      }
+    },
+    {
+      "id": "jcs-array",
+      "check": "json.canonical",
+      "source": "ct01.jcs",
+      "input": "[3,1,2]",
+      "expected": {
+        "outcome": "pass",
+        "value": "5b332c312c325d"
+      }
+    },
+    {
+      "id": "jcs-content-non-nfc",
+      "check": "json.canonical",
+      "source": "ct01.jcs",
+      "input": "\"e\\u0301\"",
+      "expected": {
+        "outcome": "pass",
+        "value": "2265cc8122"
+      }
+    },
+    {
+      "id": "jcs-number",
+      "check": "json.canonical",
+      "source": "ct01.jcs",
+      "input": "[1E30,4.50,2e-3,1e-27,-0.0]",
+      "expected": {
+        "outcome": "pass",
+        "value": "5b31652b33302c342e352c302e3030322c31652d32372c305d"
+      }
+    },
+    {
+      "id": "jcs-safe-int",
+      "check": "json.canonical",
+      "source": "ct01.jcs",
+      "input": "9007199254740991",
+      "expected": {
+        "outcome": "pass",
+        "value": "39303037313939323534373430393931"
+      }
+    },
+    {
+      "id": "jcs-escape",
+      "check": "json.canonical",
+      "source": "ct01.jcs",
+      "input": "\"\\u000f\\n\\t\\b\\r\\f\\\\\\\"/\"",
+      "expected": {
+        "outcome": "pass",
+        "value": "225c75303030665c6e5c745c625c725c665c5c5c222f22"
+      }
+    },
+    {
+      "id": "jcs-duplicate",
+      "check": "json.canonical",
+      "source": "ct01.jcs",
+      "input": "{\"a\":1,\"a\":2}",
+      "expected": {
+        "outcome": "reject",
+        "layer": "parse",
+        "code": "duplicate-key"
+      }
+    },
+    {
+      "id": "jcs-escaped-duplicate",
+      "check": "json.canonical",
+      "source": "ct01.jcs",
+      "input": "{\"a\":1,\"\\u0061\":2}",
+      "expected": {
+        "outcome": "reject",
+        "layer": "parse",
+        "code": "duplicate-key"
+      }
+    },
+    {
+      "id": "jcs-nan",
+      "check": "json.canonical",
+      "source": "ct01.jcs",
+      "input": "NaN",
+      "expected": {
+        "outcome": "reject",
+        "layer": "parse",
+        "code": "number-domain"
+      }
+    },
+    {
+      "id": "jcs-infinity",
+      "check": "json.canonical",
+      "source": "ct01.jcs",
+      "input": "1e9999",
+      "expected": {
+        "outcome": "reject",
+        "layer": "parse",
+        "code": "number-domain"
+      }
+    },
+    {
+      "id": "jcs-large-integer",
+      "check": "json.canonical",
+      "source": "ct01.jcs",
+      "input": "9007199254740992",
+      "expected": {
+        "outcome": "reject",
+        "layer": "parse",
+        "code": "number-domain"
+      }
+    },
+    {
+      "id": "jcs-precision",
+      "check": "json.canonical",
+      "source": "ct01.jcs",
+      "input": "0.10000000000000001",
+      "expected": {
+        "outcome": "reject",
+        "layer": "parse",
+        "code": "number-precision"
+      }
+    },
+    {
+      "id": "jcs-underflow",
+      "check": "json.canonical",
+      "source": "ct01.jcs",
+      "input": "1e-400",
+      "expected": {
+        "outcome": "reject",
+        "layer": "parse",
+        "code": "number-precision"
+      }
+    },
+    {
+      "id": "jcs-surrogate",
+      "check": "json.canonical",
+      "source": "ct01.jcs",
+      "input": "\"\\ud800\"",
+      "expected": {
+        "outcome": "reject",
+        "layer": "parse",
+        "code": "unicode"
+      }
+    },
+    {
+      "id": "jcs-bom",
+      "check": "json.canonical",
+      "source": "ct01.jcs",
+      "input": "﻿{}",
+      "expected": {
+        "outcome": "reject",
+        "layer": "parse",
+        "code": "bom"
+      }
+    },
+    {
+      "id": "jcs-trailing",
+      "check": "json.canonical",
+      "source": "ct01.jcs",
+      "input": "{}{}",
+      "expected": {
+        "outcome": "reject",
+        "layer": "parse",
+        "code": "json"
+      }
+    },
+    {
+      "id": "tag-duplicate",
+      "check": "payload.digest",
+      "source": "ct01.jcs",
+      "input": {
+        "encoding": "veronica-contract-payload-jcs-v1",
+        "target_type": "fixture.note.v1",
+        "identity": [
+          "fixture.note",
+          "fixture.owner",
+          "n",
+          "1"
+        ],
+        "payload": {
+          "text": "hello",
+          "tags": [
+            "a",
+            "a"
+          ]
+        }
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "set-order"
+      }
+    },
+    {
+      "id": "tag-order",
+      "check": "payload.digest",
+      "source": "ct01.jcs",
+      "input": {
+        "encoding": "veronica-contract-payload-jcs-v1",
+        "target_type": "fixture.note.v1",
+        "identity": [
+          "fixture.note",
+          "fixture.owner",
+          "n",
+          "1"
+        ],
+        "payload": {
+          "text": "hello",
+          "tags": [
+            "b",
+            "a"
+          ]
+        }
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "set-order"
+      }
+    },
+    {
+      "id": "payload-self-digest",
+      "check": "payload.digest",
+      "source": "ct01.jcs",
+      "input": {
+        "encoding": "veronica-contract-payload-jcs-v1",
+        "target_type": "fixture.note.v1",
+        "identity": [
+          "fixture.note",
+          "fixture.owner",
+          "n",
+          "1"
+        ],
+        "payload": {
+          "text": "hello",
+          "tags": [
+            "a",
+            "b"
+          ]
+        },
+        "digest": "sha256:bfa8ba8f464fb419ede213c9fabe4f01018827c2903f0c2225a6c7e7966c7c36"
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "shape",
+        "code": "schema"
+      }
+    }
+  ]
+}

@@ -4,7 +4,8 @@
 
 **架构设计已完成并正式接受；当前选定完整 Blueprint 为 r26。** BP00-BP05、BP02
 生命周期补全及 T1-T7 有界可行性工作均已闭合。本轮架构内容剩余 **0 项**。
-Contract 与 Application 尚未实现，平台 Kernel freeze、Gate、部署和生产批准尚未执行。
+Contract 首个身份／引用候选已实现，正在独立审查；完整 Contract、Application、
+平台 Kernel freeze、Gate、部署和生产批准尚未交付。
 
 ## 当前已接受架构与信任输入
 
@@ -49,9 +50,9 @@ r24、r25 及更早包均保留原始字节；它们不是 r26 的运行时 base
 两份独立修正复审均为 **0 blocker / 0 major / 0 minor**，没有开放 finding。
 已通过当前／无 Git r26 消费、源章节／ADR 闭包、文档与 Git 检查；尚未执行机器契约测试。
 
-当前下一步：[CT01 身份与引用编码](plans/contract_foundation/CONTRACT_DELIVERY.md)，整体 `in_progress / phase-A-admission-review`。
-**立即执行 A：验证工具链与完整依赖准入。** 完成独立审查后，B 实现有限的身份／引用候选，
-C 完成测试、独立审查和提交；B 目前仍未准入。该切片有三个既定阶段，A 正在执行，B/C 尚未执行。
+当前下一步：[CT01 身份与引用编码](plans/contract_foundation/CONTRACT_DELIVERY.md)，整体 `in_progress / phase-C-independent-review`。
+**A 依赖准入已接受，B 实现已完成；正在执行 C 独立审查。**
+当前及无 Git 导出均通过 78 个样例、25 项测试和 r26 strict consumption。三个阶段中 A/B 已完成，C 尚待审查收口。
 架构剩余 0 项，CT00 剩余 0 项；完整 Contract、Application 和生产交付不等于这个首切片。
 
 继续工作时只需读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)、CT01 计划及其明确输入。
@@ -61,14 +62,14 @@ C 完成测试、独立审查和提交；B 目前仍未准入。该切片有三�
 
 ## 当前剩余风险和成熟度边界
 
-- Contract Schema、状态机编码、Fixture、ConformanceSuite 和 ContractArtifactGate 尚未交付；
+- CT01 仅有有限身份／引用 Schema、Fixture 和测试候选；完整状态机编码、ConformanceSuite 和 ContractArtifactGate 尚未交付；
   后续 Application、集成、可靠性/安全/兼容、Kernel freeze 与部署/生产工作仍需各自验收。
 - 初始公开扩展目标集合明确为零；目前没有 PublicExtensionPort 兼容承诺。Kernel 的双真实实现、
   隔离、恢复、用量和观测义务仍然全部适用，新目标必须回到 BP02 的独立 accepted revision。
 - 可行性采用受限环境和合成负载，不构成生产性能、安全、支持矩阵或正式技术选型。
   T6 的 BoxLite/Docker 未验证项保留 unknown，不冒充已通过能力。
-- Contract 编码标准已选定；验证工具的实现版本及依赖、Application 实现语言和运行部署选择尚未锁定。
-  CT01 A 必须先完成精确来源／许可证／安全／供应链审查，才能获取或使用工具。
+- CT01 验证工具链及完整依赖已锁定并完成准入；Application 实现语言和运行部署选择仍未锁定。
+  当前工具准入只覆盖本地验证，保留上游二进制来源及受限 CBOR 防护风险。
 - 后续 Contract 若发现新的权威缺口，须交由对应 Blueprint owner 修订，不能在编码层隐式补写。
 
 ## 已归档路线记录（不是当前状态或执行授权）

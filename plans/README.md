@@ -9,7 +9,7 @@ A/B/C 全部完成，当前／无 Git 78 个样例、32 项测试通过，安全
 交付仍是 unissued partial Contract candidate；完整 Contract、Application 和平台成熟度验收尚未交付。
 [CT02 归属关系、作用域与操作主体引用](CT02_LINEAGE_SCOPE_AND_ACTOR.md) 已 `accepted / lineage-scope-actor-slice-closed`。
 安全初审 Major 已关闭，最终安全与语义独立复审各 **0/0/0**；当前／无 Git 隔离运行 57 个样例、33 项测试及 CT01 回归、r26 strict consumption 通过，剩余 0 项。
-当前执行 [CT03：表面分级与 Kernel 准入边界](CT03_SURFACE_AND_ADMISSION_BOUNDARIES.md)，`ready / inputs-locked`。完成实现、验证、独立审查和本地收口；精确信任输入见 [STATUS.md](../STATUS.md)。
+当前执行 [CT03：表面分级与 Kernel 准入边界](CT03_SURFACE_AND_ADMISSION_BOUNDARIES.md)，`in_progress / independent-review-pending`。实现及当前／无 Git 55 个样例、26 项测试和 CT01/CT02 回归已通过，待独立审查与本地收口；精确信任输入见 [STATUS.md](../STATUS.md)。
 T1-T7 均有已接受的受限 pass；实验调用全部消费，不再重跑。
 
 只有本索引中的切片可以修改 Blueprint、Contract、Application 或 `modules/`。同一
@@ -69,8 +69,7 @@ authority 或长期 ProjectControl fact。
 | CT00 | `accepted` | 义务清单、编码方案和首切片计划全部完成；两份独立复审 0/0/0 | [Contract foundation](CT00_CONTRACT_FOUNDATION.md) |
 | CT01 | `accepted` | A/B/C 已闭合；78 样例、32 测试和两份最终独立 0/0/0，仍为有限未发行候选 | [Identity and reference candidate](contract_foundation/CONTRACT_DELIVERY.md) |
 | CT02 | `accepted` | 三阶段完成；57/33 与回归／无 Git 验证通过，两份最终独立审查 0/0/0，剩余 0 项 | [Lineage/scope/actor candidate](CT02_LINEAGE_SCOPE_AND_ACTOR.md) |
-
-| CT03 | `ready` | F00.2 输入和写入边界已锁定；待实现、验证、审查与收口 | [Surface/admission boundaries](CT03_SURFACE_AND_ADMISSION_BOUNDARIES.md) |
+| CT03 | `in_progress` | 静态基础实现完成，55/26 与既有回归／无 Git 检查通过；待审查和收口 | [Surface/admission boundaries](CT03_SURFACE_AND_ADMISSION_BOUNDARIES.md) |
 
 ## 历史计划索引
 

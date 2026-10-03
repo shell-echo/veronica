@@ -2,7 +2,7 @@
 
 ## Status and authorization
 
-`ready / inputs-locked`. The owner authorizes continuing implementation, checks,
+`in_progress / independent-review-pending`. The owner authorizes continuing implementation, checks,
 independent review, corrections and local commits without routine confirmations.
 No push, PR, installation, network experiment or external publication. Execution
 baseline is locked in task context, not used as a semantic input in this plan.
@@ -92,6 +92,10 @@ verified production policies. Every use or mapping resolves an exact known surfa
 and repeats its full binding; it cannot override those declarations. Adapter-private
 use is restricted to its declared boundary and private observations. Shared code
 requires explicit distinct surface mappings even when owners or policies are equal.
+The fixture context records these primitive mappings explicitly. When one declared
+concept appears in multiple tiers, a mapping must cover the full declared cohort;
+otherwise the finite fixture proof is unresolved. This is fixture-input closure,
+not a production rule requiring all implementations to use one shared primitive.
 
 A durable-use check names a separate known persistent_internal representation with
 migration/compatibility bindings; it does not change the original surface tier or
@@ -159,7 +163,11 @@ not rewrite shared history or consumed r26/CT01/CT02. Remove only owned scratch.
 ## Validation record
 
 Initial branch/HEAD/three-tree check and strict accepted r26 consumption passed.
-Exact implementation/source pins were read. Candidate implementation not yet begun.
+Exact implementation/source pins match. Implementation is complete: current and
+no-Git CT03 55 fixtures / 26 tests, CT01 78 / 32 and CT02 57 / 33 pass. The supported
+launcher verifies strict accepted r26 in both locations. Owned scratch is removed.
+Independent exact-candidate review is pending; detailed results and limitations
+are in [CT03_REVIEW.md](contract_foundation/CT03_REVIEW.md).
 
 ## Deviation
 

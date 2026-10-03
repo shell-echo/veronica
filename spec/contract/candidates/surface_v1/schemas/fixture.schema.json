@@ -1,0 +1,106 @@
+{
+  "type": "object",
+  "properties": {
+    "fixture_format": {
+      "const": "ct03-fixtures-v1"
+    },
+    "context": {
+      "$ref": "urn:veronica:ct03:unissued:surface#/$defs/context"
+    },
+    "cases": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "check": {
+            "enum": [
+              "audit",
+              "admission",
+              "use",
+              "reuse",
+              "durable",
+              "promotion",
+              "boundary"
+            ]
+          },
+          "source": {
+            "enum": [
+              "bp00.audit",
+              "bp00.admission",
+              "bp00.tiers",
+              "bp01.workflow",
+              "ct03.encoding"
+            ]
+          },
+          "input": {},
+          "expected": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "outcome": {
+                    "const": "pass"
+                  },
+                  "value": {}
+                },
+                "required": [
+                  "outcome",
+                  "value"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "outcome": {
+                    "const": "reject"
+                  },
+                  "layer": {
+                    "enum": [
+                      "parse",
+                      "shape",
+                      "canonical",
+                      "semantic",
+                      "resource"
+                    ]
+                  },
+                  "code": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "outcome",
+                  "layer",
+                  "code"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "check",
+          "source",
+          "input",
+          "expected"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1
+    }
+  },
+  "required": [
+    "fixture_format",
+    "context",
+    "cases"
+  ],
+  "additionalProperties": false,
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:veronica:ct03:unissued:fixture"
+}

@@ -1,0 +1,182 @@
+# Remaining feasibility and BP05 reconciliation
+
+## Status and scope
+
+`in_progress / evidence-and-implementation`. The owner requested autonomous completion of the
+remaining project work. This successor has four work items: T5 provider replacement, T6 sandbox
+lifecycle, T7 observability, and BP05 eligibility reconciliation. Review/fix cycles stay inside
+these items; they are not new user-visible stages. An unknown is not completion of its hypothesis.
+The writer continues independent items when another cannot safely execute.
+
+T2/T3 bounded execution and standalone pass/pass are accepted. Preserve all previous records,
+including failures and the immutable TF00 v2 report. This successor does not repeat consumed
+invocations or inherit their dispatch permissions. Each new technical runtime candidate needs exact
+independent review before execution; each received result needs independent review before acceptance.
+
+## Applicable inputs
+
+- Root AGENTS.md, STATUS.md and plans/README.md.
+- Accepted Blueprint r24, particularly 08_CONTROL_PLANE_RELIABILITY_AND_OPERABILITY.md T5/T6/T7;
+  the full accepted tuple and verifier already consumed by t2_t3_bounded_runtime/run.py.
+- Immutable F1 CANDIDATES.md and runner.py for T5/T7 families, three-run comparison and reducer.
+- Accepted f5_baseline_v1 LOCKS.json, t6_reducer.py and fourteen T6 fixtures; current T6 families
+  are apple-container, boxlite, docker-desktop and t6-reference-harness.
+- TF00 v2 REPORT.md/TF00_RESULT.json and t2_t3_bounded_runtime/REPORT.md with its locked raw records.
+- BP05_KERNEL_WITNESS_EVALUATION_AND_FREEZE.md and BP05_CONCLUSION_INDEPENDENT_READINESS.md.
+- The final T6 Apple result correction and T7 artifact-admission outcome explain present gaps,
+  not permission to execute their old candidates. The old F4 controller route is retired; its
+  implementation restrictions are not inherited as a new feasibility requirement.
+
+Unprefixed feasibility package names are under feasibility/tf00. External official sources provide
+version/license/security/API facts only; accepted r24 remains the architecture authority.
+
+## Ownership
+
+One writer owns this plan, STATUS.md, plans/README.md and a new
+feasibility/tf00/remaining_v1/ tree containing research, scoped experiment packages, tests, raw
+observations and the combined report/BP05 assessment. Task-owned temporary directories are exclusively
+created as .tf00-remaining-* directly under feasibility/tf00. Previous packages remain read-only.
+Main checkout and unrelated .f4-research-capture-parent are untouched. No Blueprint, Contract,
+Application, modules, host configuration or global package changes in this initial scope.
+A positive BP05 eligibility assessment would require an indexed exact canonical-writer scope before
+Blueprint edits; a negative/unknown assessment must preserve explicit blockers and recovery conditions.
+Local commits remain owner-authorized. No push, remote publication or deployment is authorized here.
+
+## Work items and method
+
+1. **T5:** implement two independent repository-owned synthetic providers: HTTP/SSE with persistent
+   request/state handling and subprocess/stdio with command/lifetime handling. Reuse mature standard
+   library HTTP, process, JSON and SQLite primitives; custom code is limited to synthetic providers,
+   normalized adapters, fixture oracles and supervision. Compare against in-process mocks as a
+   rejected sole proof: mocks cannot demonstrate replacement across the two required process models.
+   Lock a minimal harness-only request/result/projection seam. Exercise actual transport, replacement,
+   independent state/lifetime, cancellation, failure, duplicate/idempotency and private-object rejection.
+   Three exact runs per family; both must pass without a core consumer change. Tests and observations
+   may not become a Contract or PublicExtensionPort qualification.
+2. **T6:** refresh official version/security/source and read-only local status. Compare the current
+   three mature families and the mandatory reference. Prefer a reviewed existing Apple Container
+   installation if it can safely coexist with foreign resources using exact task-owned names/labels,
+   cached digest-locked inputs and complete per-resource cleanup. Never stop, upgrade or reconfigure
+   a foreign daemon or container. If isolation/ownership or dependency/security inputs cannot be
+   proved, record the precise blocker, assess task-local BoxLite/other admitted paths, and continue
+   independent work. Do not substitute host sandbox tests for the mature T6 family. A detailed
+   runtime scope must be added and independently reviewed before any container/VM mutation.
+3. **T7:** refresh official release assets, protocol revision and dependencies. Prefer a supported
+   minimal native Collector artifact; compare a source build and a containerized official artifact
+   if absent. A build requires separately locked toolchain/dependencies and a reviewed bounded build;
+   a container requires qualified T6 isolation. Do not invent an artifact or call the reference a
+   Collector. Implement the accepted twelve fixture groups only after a usable subject is admitted.
+   This successor can replace a prior overly restrictive operational mechanism if the plan states
+   the actual risk, enforceable boundary and tests before review; it cannot weaken r24 observations.
+4. **BP05:** reconcile one current source per T1-T7, preserve failures/unknowns and source digests,
+   assess affected conclusions separately by accepted owner. New positive T2/T3 evidence can support
+   its corresponding cells; it does not erase historical unknowns or qualify T5/T6/T7. If an applicable
+   hypothesis remains unknown, BP05 final acceptance and Contract remain blocked. Do not remove an
+   obligation or declare not-applicable to force completion.
+
+## Research and execution boundaries
+
+Read-only research may use official vendor/project release, source, documentation, license, security,
+registry and integrity endpoints. Capture selected metadata with explicit URLs and hashes; cap each
+response at 4 MiB/30 seconds, no ambient proxy/authentication or target code execution. Source archives,
+packages, images, builds and runtime acquisition are separate from metadata and require a locked,
+reviewed technical candidate. No credentials, Keychain values, real providers or business data.
+Read-only host inspection may hash/code-sign existing executables, read installed version metadata,
+and query resource status without starting services. Keep account/resource identifiers out of reports
+unless needed for exact task ownership; preserve only bounded non-secret summaries of foreign state.
+
+For authored standard-library code, use the already present Python 3.9.6 under the reviewed macOS
+sandbox boundary from t2_t3_bounded_runtime/control.py. Lock the reused input digest. Bind port zero
+and retain the socket in its owning server process; private directories separate owner/provider data.
+No external network, unlisted subprocess, native injection, real credential or arbitrary user-file
+access. Host Python is a trusted existing controller, not a newly acquired dependency; its age and
+limited synthetic exposure remain explicit. No package installation. All new subjects receive exact
+candidate review before an explicit bounded invocation.
+
+Runtime envelopes must be specified per subject before review and stay within F1: at most six CPU,
+12 GiB memory, 30 GiB scratch, 24 owned children, eight containers/two VMs, twelve loopback ports and
+90 minutes. Prefer materially lower per-experiment caps. Distinguish hard limits from observed abort
+thresholds; include controller/helpers, timeout/output/signal/reap/cleanup and raw failure publication.
+Results distinguish infrastructure unknown, candidate exclusion and an independently confirmed
+architecture veto. Positive unit tests alone never establish a hypothesis pass.
+
+## Non-goals
+
+No production readiness, platform Gate/Evidence, formal technology selection or compatibility
+promise. No secrets or credential use, public listener, foreign resource mutation, daemon upgrade,
+global installation, automatic generic retry or baseline semantic changes. No automatic canonical
+Blueprint/BP05/Contract writer dispatch from a non-authoritative experiment report.
+
+## Validation and review
+
+Validate input digests/r24 consumption, changed paths, UTF-8/LF/final LF, git diff --check and
+change-relevant tests. Include adversarial boundaries and actual failure/lifetime/transport tests.
+Independent reviewers receive exact committed candidates for security/reliability changes and exact
+raw result candidates. Corrections can occur in the current new package; received raw records stay
+immutable. Record final review conclusions, deviations, cleanup and remaining risks in the report.
+No project-wide custom validation framework, control revision chain or exhaustive content manifest.
+
+## Stop conditions
+
+Input drift, unclosed necessary review, unqualified dependencies, ambiguous ownership, inadequate
+isolation/caps, missing evidence, unresolved side effects or required upstream semantics stop only
+the affected action. Preserve reviewable work and complete independent actions. Update this plan
+before materially changing inputs, method, scope, budgets or stop rules. Stop conditions never imply
+permission to hide a failure or bypass a required review. A real external prerequisite must be stated
+as a blocker with the minimal recovery action, not converted into an invented extra review stage.
+
+## Rollback
+
+Revert unconsumed implementation through an explicit repository change. After execution, terminate
+and remove only exact task-owned processes/resources and temporary paths, with bounded cleanup and
+retained raw records. Never delete foreign containers/images/networks, stop a pre-existing daemon or
+rewrite accepted evidence/shared history. Preserve a residue inventory if cleanup cannot be proved.
+
+## Deviation
+
+This consolidated successor replaces the retired procedural routes; it does not reissue their
+invocations. Coexistence with an existing daemon is being assessed rather than automatically treated
+as impossible. No such mutation is cleared yet. Current source inspection may establish changed
+availability since older snapshots; new facts are not inferred from version numbers alone.
+
+## Remaining risk
+
+T5/T6/T7 are unknown at entry. Native Collector availability, sandbox daemon ownership/security,
+image/dependency provenance and the exact BP05 acceptance mapping may block completion. The three
+hypotheses have different prerequisites; no reliable fixed count of internal edits/reviews is promised.
+The fixed user-visible scope remains these three investigations plus BP05 reconciliation.
+
+## T5 dispatch specification
+
+The authored t5/ package uses the existing locked host Python 3.9.6, no acquired packages. Its HTTP
+provider owns a port-zero socket for its lifetime and persists requests in SQLite. Its stdio provider
+owns independent in-memory command state and NDJSON pipes. Their wire envelopes, state lifetimes and
+transport implementations differ; one unchanged Consumer consumes only id/status/output through
+separate adapters. Transport rows/sequence numbers are removed; private fields or wrong identities
+inside normalized data are rejected before consumer facts change. This synthetic seam is not a
+Veronica schema or compatibility contract.
+
+Six exact runs (three per F1 family) cover ordinary results, idempotency, conflicting payload identity,
+cancel-before-invoke, private-field injection, wrong identity, duplicate delivery, discarded response
+and actual provider SIGKILL/restart with unavailable-provider fact preservation. A same-instance
+Consumer is then switched HTTP -> stdio -> HTTP with equal normalized results. The F1 schedule is
+width one, seed 96: duplicate-delivery in each of three runs. It was chosen before results because
+that fault is applicable; response loss and process restart are additional explicit fixtures, not
+claimed as F1 fault identifiers. Both families must pass. Infrastructure errors remain unknown.
+
+One explicit reviewed-digest invocation, 180-second outer deadline, at most two provider children
+and one observer concurrently, one thread of work per provider, 4 GiB aggregate observed RSS/scratch
+abort thresholds, existing hard per-child CPU/file/descriptor/core limits, captured output caps from
+control.Processes, and at most two simultaneous loopback listeners. Record every allocated endpoint,
+observe live provider listeners after each operation, reap all children and prove ports reusable
+before scratch deletion/raw publication. Controller SIGINT/TERM/ALRM use the reviewed terminal signal
+boundary; SIGKILL/host death remain a manual residue-recovery limitation. Failed raw records remain
+immutable and no automatic retry occurs. T5 candidate review must precede actual provider execution.
+
+Research update: official Collector v0.162.0 now includes native darwin_arm64 artifacts, including the
+minimal otelcol-otlp distribution (11,382,048 bytes); previous asset absence is no longer current.
+Its component/security/license/transport assessment is underway; no Collector binary is acquired or
+executed yet. Existing Apple Container 1.4.1 digest matches the prior reviewed binary and its status
+shows one foreign running container; no mutation occurred. The previously locked Alpine digest is
+not available by exact inspection. Cached-image provenance, dependency admission and coexistence
+controls therefore remain unresolved before any T6 runtime.

@@ -14,8 +14,9 @@ bounded execution qualification and standalone **T2=pass / T3=pass**, final inde
 Twelve runs and 174/174 checks completed, including 24 actual worker kills and three successful
 v2 migrations; resource/listener checks and cleanup passed. See the [accepted report](feasibility/tf00/t2_t3_bounded_runtime/REPORT.md).
 Both delivery gates are complete; this slice has zero remaining actions and no further invocation.
-The older TF00 v2 remains immutable. Next project work must address unresolved T5/T6/T7 in indexed
-slices and reconcile accepted evidence for BP05 eligibility. BP05 remains planned/blocked;
+The older TF00 v2 remains immutable. Current work is the indexed
+[remaining feasibility and BP05 slice](plans/TF00_REMAINING_FEASIBILITY_AND_BP05.md): T5/T6/T7 followed by
+BP05 eligibility reconciliation, with independent actions continuing when another is blocked. BP05 remains planned/blocked;
 architecture, Contract and Application are not complete.
 BP04 r24 已完成 B1、corrected D0 与 D3 independent `0/0/0` reviews、D1 package-external trusted tuple、D2
 revision-scoped AcceptanceRecord、current/no-Git strict accepted-consumption、完整负向矩阵与 D4 Repository

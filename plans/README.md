@@ -6,9 +6,10 @@ deliverable 或 authority input。
 
 BP00、BP00R1、BP00R2、BP00R3、BP00R4、BP01、BP02、BP02R1、BP02R2、BP03、BP03R1、BP03R2、BP03R3、BP04 与 RC00 均为
 `accepted`；TF00 v2 已以 T1/T4=`pass`、T2/T3/T5/T6/T7=`unknown` 完成 reviewed `blocked-terminal` 收口。
-后续独立 T2/T3 prebuilt 路线在第 1 个工具链资格关口受阻：decoder 静态证据已审查通过，
-assets 调用前 canary 失败，仍有 2 个未完成关口/2 个原定交付步骤；独立 RSS 监测 v4 技术候选已通过复审并仅接受为 preexecution-only，旧路线不重试；新 assets 计划虽通过审查，但 receipt 验证误触发内部执行并清理了隔离 wheel，路线已受阻、receipt 已撤销；
-TF00 v2 结论未变。BP05 仍为 `planned`且未授权；Blueprint、Contract、Application 和项目整体尚未完成。r24 B1、corrected D0 与 D3 exact candidates 均通过 independent `0/0/0`；
+后续 bounded-runtime 切片已完成并接受 standalone T2/T3=`pass/pass` 与有界执行资格，独立审查 `0/0/0`。
+当前执行 [剩余可行性与 BP05 评估](TF00_REMAINING_FEASIBILITY_AND_BP05.md)：T5、T6、T7 和 BP05 reconciliation
+四项固定工作。旧 TF00 v2 不改写；BP05 仍 blocked，Blueprint、Contract、Application 尚未完成。
+r24 B1、corrected D0 与 D3 exact candidates 均通过 independent `0/0/0`；
 D1 trusted tuple、D2 record、current/no-Git strict accepted-consumption、完整负向矩阵与 D4 closeout 已闭合，
 r24 为 current selected accepted input。r5、r6、r8、r9、r10、r13、r17、r20 与 r23
 standalone snapshot Candidates 均为 unaccepted immutable history。BP02R1 的 r15 standalone snapshot 已完成
@@ -187,6 +188,7 @@ authority 或长期 ProjectControl fact。
 | TF00-T2-T3-PAX-PARSER-CORRECTION | `accepted` | 第1关口内PAX语义修复与静态补证 | [T2/T3 PAX parser correction](TF00_T2_T3_PAX_PARSER_CORRECTION.md) | v9 actual PAX/projection/native inspection passed; raw result reviewed 0/0/0; license/component/advisory assessment remains open. |
 | TF00-T2-T3-COMPONENT-LICENSE-ASSESSMENT | `accepted` | Static toolchain qualification assessment | [T2/T3 component and license assessment](TF00_T2_T3_COMPONENT_LICENSE_ASSESSMENT.md) | 647 records reviewed; all 17 advisory details fetched (10 alias groups). All 604 license responses received in the reviewed six-page invocation; five scanner issues resolved by source evidence; corrected final independent review 0/0/0. Accepted for bounded-runtime planning only; execution qualification and T2/T3 results remain incomplete. |
 | TF00-T2-T3-BOUNDED-RUNTIME-IMPLEMENTATION | `accepted` | Execution qualification and actual T2/T3 experiments | [Bounded runtime implementation](TF00_T2_T3_BOUNDED_RUNTIME_IMPLEMENTATION.md) | Final independent review 0/0/0; bounded execution qualification accepted and standalone T2/T3 pass/pass. Complete 12-run /174-pass matrix, cleanup passed. Both delivery gates complete; zero remaining slice actions, no further invocation. T5/T6/T7 and BP05 remain unresolved. |
+| TF00-REMAINING-FEASIBILITY-BP05 | `in_progress` | T5/T6/T7 and BP05 reconciliation | [Remaining feasibility and BP05](TF00_REMAINING_FEASIBILITY_AND_BP05.md) | Four work items; safe research and implementation underway, each target dispatch/result requires exact review. |
 | BP05 | `planned` | Witness、freeze input 与 later evaluation | [Witness and freeze acceptance](BP05_KERNEL_WITNESS_EVALUATION_AND_FREEZE.md) | TF00 v2=`2 pass / 5 unknown / blocked-terminal`；受影响结论规则的计划修正已审查通过。五项结论、BP05 最终接受、CT00 与 canonical writer 仍阻塞。 |
 
 RC00 R0 的 2026-08-26 readiness record 已确认：r24 package 与 TF00 F1-F3B1 不读取历史 revision；完整 236-file

@@ -108,3 +108,10 @@ PID/start identity, runtime descendant observation, exact ownership and all prev
 obligations remain. No /bin/ps arguments/environment or foreign process data are published; only
 bounded task attribution and aggregate statistics are retained. A missing/oversized self observation
 is unknown. This is one distinct corrected invocation after exact review, not a generic retry.
+
+System-wide sampling uses comm only, never full foreign argv. Full commands are requested only for
+exact container-runtime-linux executable-name matches. The sequential targeted observer uses the
+existing trusted Python with -I -S to exec /bin/ps in place, adding its own PID to the selected list;
+its own positive RSS must independently fit the reservation. The launcher receives only decimal
+PIDs, has the same limits and creates no grandchild. Process-table races remain an observation
+limitation; this is not a host-wide process secrecy or atomic-snapshot guarantee.

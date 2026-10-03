@@ -28,6 +28,7 @@ control=load_exact('t6_locked_control',BASE/'t2_t3_bounded_runtime/control.py',
 APP = Path('/Users/echo/Library/Application Support/com.apple.container')
 CLI = Path('/usr/local/bin/container')
 GOROOT = Path('/Users/echo/.local/share/mise/installs/go/1.26.8')
+OBSERVER_PYTHON = Path('/Applications/Xcode.app/Contents/Developer/Library/Frameworks/Python3.framework/Versions/3.9/bin/python3.9')
 RUNTIME = '/usr/local/libexec/container/plugins/container-runtime-linux/bin/container-runtime-linux'
 IMAGE = 'ghcr.io/apple/containerization/vminit:0.45.0'
 MANIFEST = '1fd7044462959fdb8851ceff94c172bb46f0e1635319f805e1ef9d8b1fe8bd73'
@@ -122,8 +123,8 @@ class Host(control.Processes):
         try: return self._process_rows()
         finally: self.sampling=previous
 
-    def _process_rows(self):
-        p=super().start(['/bin/ps','-axo','pid=,ppid=,pgid=,rss=,command='],role='ps-observer')
+    def ps_rows(self, argv):
+        p=super().start(argv,role='ps-observer')
         data=super().collect(p,seconds=3)
         rows=[]
         for line in data.splitlines():
@@ -134,6 +135,17 @@ class Host(control.Processes):
         self.stats['peak_ps_self_reported_rss']=max(self.stats.get('peak_ps_self_reported_rss',0),measured[0])
         self.stats['ps_memory_reservation_bytes']=64<<20
         return rows
+
+    def _process_rows(self):
+        rows=self.ps_rows(['/bin/ps','-axo','pid=,ppid=,pgid=,rss=,comm='])
+        candidates=[str(row[0]) for row in rows if row[4]==RUNTIME]
+        if not candidates: return rows
+        # Keep one direct-child PID through exec and include that observer's own RSS.
+        # No other process's argv is requested; the first table contains comm only.
+        launcher='import os,sys;os.execve("/bin/ps",["/bin/ps","-p",str(os.getpid())+","+sys.argv[1],"-o","pid=,ppid=,pgid=,rss=,command="],dict(os.environ))'
+        details=self.ps_rows([OBSERVER_PYTHON,'-I','-S','-B','-c',launcher,','.join(candidates)])
+        commands={row[0]:row[4] for row in details if str(row[0]) in candidates}
+        return [(*row[:4],commands.get(row[0],row[4])) for row in rows]
 
     def incarnation(self, pid):
         usage=control.Usage()

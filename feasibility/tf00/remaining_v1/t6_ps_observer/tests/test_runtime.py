@@ -229,11 +229,25 @@ class PsObserverTests(unittest.TestCase):
             h=host.Host(Path(d),[])
             try:
                 rows=h.process_rows()
-                self.assertTrue(rows);self.assertEqual(1,len(h.children))
+                self.assertTrue(rows);self.assertIn(len(h.children),(1,2))
                 self.assertGreater(h.stats['peak_ps_self_reported_rss'],0)
                 self.assertLessEqual(h.stats['peak_ps_self_reported_rss'],64<<20)
                 self.assertEqual(h.stats['ps_memory_reservation_bytes'],64<<20)
             finally:h.close()
+    def test_argv_query_is_limited_to_exact_runtime_names(self):
+        h=object.__new__(host.Host)
+        rows=[(51,1,51,1024,host.RUNTIME),(52,1,52,1024,'/foreign/program')]
+        with patch.object(h,'ps_rows',side_effect=[rows,[(51,1,51,1024,host.RUNTIME+' start --root owned --uuid owned')]]) as query:
+            result=h._process_rows()
+        self.assertEqual(query.call_args_list[0].args[0],['/bin/ps','-axo','pid=,ppid=,pgid=,rss=,comm='])
+        self.assertEqual(query.call_args_list[1].args[0][-1],'51')
+        self.assertEqual(result[1],rows[1])
+    def test_no_runtime_does_not_request_any_argv(self):
+        h=object.__new__(host.Host);rows=[(52,1,52,1024,'/foreign/program')]
+        with patch.object(h,'ps_rows',return_value=rows) as query:
+            self.assertEqual(h._process_rows(),rows)
+        self.assertEqual(query.call_count,1)
+
     def test_reservation_never_applies_to_reused_pid(self):
         import ctypes
         h=object.__new__(host.Host);h.roles={77:'ps-observer'}

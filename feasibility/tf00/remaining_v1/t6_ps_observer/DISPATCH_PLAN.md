@@ -482,3 +482,11 @@ RSS. One PS helper at a time and <=8 attributed processes remain. Actual CLI/Go/
 still use direct observations. Current source, same whole Go tree, predecessor START/OBSERVATION/
 RESULT/cleanup and exact new technical specification are locked. One new corrected invocation
 requires independent exact review; no old invocation may execute again. Failures remain unknown.
+
+The observer review correction limits system-wide sampling to process names (comm), IDs and RSS.
+Only PIDs whose exact executable name is the known container runtime receive a sequential targeted
+argv query; arbitrary foreign argv is never requested. A minimal isolated existing-Python launcher
+execs /bin/ps in the same direct-child PID and includes that PID in the targeted query, so each PS
+must independently report its own RSS under the same reservation/deadline/output caps. This is
+trusted observer code, not another runtime or dependency. Thirty tests include exact query scoping
+and the actual read-only two-stage observer. No fixture or runtime envelope is relaxed.

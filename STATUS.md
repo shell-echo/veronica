@@ -34,12 +34,12 @@ r24、r25 及更早包均保留原始字节；它们不是 r26 的运行时 base
   所有者随后确认精确身份、路径和接受绑定。实际包与已审查预览、record 原稿逐字节一致。
 - r25 和 r26 的当前工作区 / 无 Git 导出 strict accepted-consumption 均通过；
   候选模式的正负向测试通过。临时校验目录已清理，旧接受包未修改。
-- 最终 canonical-copy / record / 当前入口的 Repository 收口复核进行中；它不代替上述所有者接受。
-  完整发现及修正见 [审查记录](plans/architecture_completion_draft/REVIEW.md)。
+- 两份独立 canonical-copy / record / 当前入口收口复核均为 **0 blocker / 0 major / 0 minor**；
+  本轮交付已接受并关闭，没有剩余动作。完整发现及修正见 [审查记录](plans/architecture_completion_draft/REVIEW.md)。
 - [当前可行性汇总](feasibility/tf00/remaining_v1/REPORT.md) 选择 **T1-T7=pass**，
   每项只在其受限范围成立。该报告是原 r24 输入下的不可变研究记录，其旧 BP05 下一步描述已完成，
   不作为当前架构状态；新状态以本文件和 r26 为准。所有实验调用已消费，禁止自动重跑。
-- 本地提交已获授权；push 未授权。既有无关 `.f4-research-capture-parent/` 未改动。
+- 本轮交付已本地提交；未推送，push 未授权。既有无关 `.f4-research-capture-parent/` 未改动。
 
 ## 下一步与续作入口
 

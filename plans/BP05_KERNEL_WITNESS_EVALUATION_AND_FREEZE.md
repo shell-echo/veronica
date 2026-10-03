@@ -5,7 +5,7 @@
 `accepted`。BP02 补全 r25 和 BP05 r26 方案独立审查均为 `0/0/0`；owner 已确认其精确
 身份、路径和接受绑定，r25 先接受并验证，再写入并接受 r26。当前 selected accepted Blueprint
 是完整 r26，actual/current/no-Git strict accepted-consumption 均通过，架构内容剩余 0 项。
-完整交付和最终 Repository copy/record 复核见 [交付计划](BP02_COMPLETION_AND_BP05_DELIVERY.md)。
+两份最终 Repository copy/record 独立复核均为 `0/0/0`，完整交付已关闭，见 [交付计划](BP02_COMPLETION_AND_BP05_DELIVERY.md)。
 
 T1-T7 的有界正向支持已在 [不可变可行性汇总](../feasibility/tf00/remaining_v1/REPORT.md) 中接受；
 报告不替代架构或平台 Gate。所有实验调用已消费，不再重跑。本文下述 Scope 是本次已完成的

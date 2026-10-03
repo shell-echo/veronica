@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-`in_progress / accepted-packages-closeout-review`. The owner requested autonomous completion of remaining
+`accepted / architecture-delivery-closed`. The owner requested autonomous completion of remaining
 architecture work after the accepted T1-T7 feasibility reconciliation. This delivery has two
 semantic owners: a BP02 completion proposal, then a BP05 proposal conditional on that upstream
 completion. Reviews and corrections are internal work, not additional user-visible stages.
@@ -135,10 +135,11 @@ AcceptanceRecord as designed. This was a wrong verifier-mode invocation, correct
 by using the record-free candidate source; no issued byte or protocol was changed.
 Temporary verification exports were removed; all TF00 invocations remain consumed.
 
-Final canonical-copy/record/current-reader review is pending. The accepted content
-and owner action are complete; this remaining Repository closeout review cannot
-replace or mint architecture acceptance. No platform Gate or production result is
-claimed. Any actual byte mismatch would stop dependent work without repairing an
+Final canonical-copy/record/current-reader reviews both passed independently with
+**0 blocker / 0 major / 0 minor**. The accepted content, owner action, sequential
+materialization, verification and Repository closeout are complete. This delivery
+has **zero remaining actions**. Review did not replace or mint architecture
+acceptance, and no platform Gate or production result is claimed. Any actual byte mismatch would stop dependent work without repairing an
 issued package in place.
 
 The next separately indexed stage is [CT00 Contract foundation](CT00_CONTRACT_FOUNDATION.md)

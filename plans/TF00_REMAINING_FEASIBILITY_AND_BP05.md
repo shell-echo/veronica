@@ -189,7 +189,7 @@ with reduction failures recorded as unknown. Actual same-policy file read/write,
 non-loopback listener and prohibited outbound denial probes now precede provider runs. If storage
 itself fails, retain any immutable raw/pending records, restore handlers and fail nonzero; an absent
 RESULT is unaccepted unknown requiring manual recovery, never fabricated success. At that review the initial invocation was
-unconsumed; it has since run and failed. Only the current unix-http correction is unconsumed.
+unconsumed; it has since run and failed. All three T5 invocations are now consumed; unix-http completed with pass evidence.
 
 T5 first invocation stopped during its HTTP-policy negative canary, before any provider run:
 macOS allowed bind(0.0.0.0,0) but the probe had not called listen, so it did not test the specified
@@ -198,7 +198,7 @@ two probe children reaped and scratch removed. Corrected probe tests bind plus l
 operation; it must receive PermissionError. No policy is widened. The explicitly selected
 `listen-probe` attempt subsequently passed corrected exact review and executed once, recording in
 t5/attempts/listen-probe/. It stopped because wildcard listen was allowed; the records are preserved
-and the invocation is consumed. The current unconsumed correction is unix-http below.
+and the invocation is consumed. The later unix-http correction also completed and is consumed.
 
 ## T7 static acquisition specification
 
@@ -252,10 +252,11 @@ a short relative socket path to respect macOS's sockaddr length, restoring cwd i
 provider runs, the same actual policies must deny file read/write, unlisted exec, wildcard TCP
 listen and loopback TCP connect. The failure is not hidden by weakening the canary.
 
-One explicit `unix-http` attempt, after corrected exact review, retains the same deadlines/resources
-and writes only t5/attempts/unix-http/ raw files. Its inputs bind both previous attempt records, and
-START identifies the most recent unknown predecessor. No previous invocation is repeated. Unix socket
-removal follows exact owned-process reaping; no shared socket or host configuration is changed.
+The single `unix-http` attempt completed after corrected exact review with the same deadlines/resources,
+writing t5/attempts/unix-http/ raw files. Its inputs bind both previous attempt records and START
+identifies the most recent unknown predecessor. All three T5 invocations are consumed. No further T5
+invocation is authorized or needed. Unix sockets were removed after exact owned-process reaping; no
+shared socket or host configuration changed.
 
 Unix HTTP offline regression now covers exact-path/no-TCP policy, relative AF_UNIX connection,
 cwd/fd/socket cleanup on success and connection failure, regular-file/symlink/socket restart occupants,
@@ -272,3 +273,11 @@ The byte-count typo for the already-hashed release metadata is corrected. Offici
 remain unmodified: gonum-test-license.txt has an upstream extra final blank line, a documented
 raw-source-only exception to diff whitespace checking; authored files still require a clean check.
 A failed acquisition disk prerequisite is pre-dispatch blocked, not a consumed runtime or T7 result.
+
+## T5 completion
+
+Standalone **T5=pass** is supported by independently reviewed six-run evidence, 54 fixture groups,
+six real SIGKILLs, three unchanged-Consumer replacement results and ten sandbox denials. Cleanup
+closed; original failures remain unknown history. The result review's only remaining finding was
+stale plan dispatch wording, corrected here without changing technical or raw bytes. T5 has zero
+remaining invocations. Current substantive work is T6, T7 and the BP05 eligibility conclusion.

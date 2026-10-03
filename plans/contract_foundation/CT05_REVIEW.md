@@ -2,10 +2,12 @@
 
 ## Current state
 
-CT05 implementation is complete as an unissued static partial Contract candidate.
-Current and no-Git execution pass 58 fixtures and 32 tests. Independent
-exact-candidate security/semantic reviews remain pending; this is
-not a closed or issued Contract. Commit identity belongs only in task context.
+CT05 is accepted and closed as an unissued static partial Contract candidate.
+Independent exact-candidate security and semantic reviews each report
+**0 blocker / 0 major / 0 minor**. No findings or CT05 actions remain. Both reviewers
+independently passed 58 fixtures and 32 tests and confirmed scope/source/non-grant
+limits. Reviewed implementation is committed; closeout changes only ProjectControl
+state. Commit identity belongs only in task context, never a semantic input here.
 
 ## Coverage
 
@@ -28,6 +30,12 @@ CT01 78/32, CT02 57/33, CT03 55/28 and CT04 56/34 regressions pass in both
 locations. No Git object or historical package is consumed. Exact 13-path scope,
 UTF-8/LF/final LF, local links, Python syntax and git diff --check pass; protected
 inputs/tools are unchanged. Owned export and test scratch is removed.
+
+- Security review confirmed pre-execution helper integrity, tool pre/post checks,
+  strict JSON/schema/ref/Digest/source closure and isolated child execution.
+- Semantic review confirmed independent checkpoint inputs, exact zero-target
+  baseline with all Kernel obligations, necessary pair declarations, full source
+  projection/deferred obligations and absence of authority or maturity promotion.
 
 ## Deviation
 

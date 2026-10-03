@@ -4,7 +4,7 @@
 
 **架构设计已完成并正式接受；当前选定完整 Blueprint 为 r26。** BP00-BP05、BP02
 生命周期补全及 T1-T7 有界可行性工作均已闭合。本轮架构内容剩余 **0 项**。
-Contract 的身份／引用、归属关系／作用域／操作主体以及表面分级／准入和事实所有权／观测边界候选已完成验证及独立审查；完整 Contract、Application、
+Contract 的身份／引用、归属关系／作用域／操作主体、表面分级／准入、事实所有权／观测以及适用性／可移植性静态候选已完成验证及独立审查；完整 Contract、Application、
 平台 Kernel freeze、Gate、部署和生产批准尚未交付。
 
 ## 当前已接受架构与信任输入
@@ -73,21 +73,28 @@ r26 strict consumption 均通过。无新增依赖／安装／服务，身份与
 初审两项 Major 全部关闭，安全与语义两份最终独立复审均为 **0/0/0**。
 当前／无 Git **56 个样例、34 项测试**通过，CT01—CT03 回归通过且输入不变；三个阶段完成，**本切片剩余 0 项**。
 
-当前执行 [CT05：F00.5 适用性与可移植性边界](plans/CT05_APPLICABILITY_AND_PORTABILITY.md)，
-`in_progress / independent-review-pending`。当前／无 Git 58 个样例、32 项测试和 CT01—CT04 回归均通过；静态候选已完成，等待安全与语义独立审查后本地收口。
+[CT05：F00.5 适用性与可移植性边界](plans/CT05_APPLICABILITY_AND_PORTABILITY.md) 已
+`accepted / applicability-portability-slice-closed`。当前／无 Git **58 个样例、32 项测试**和 CT01—CT04 回归均通过；
+安全与语义独立审查各为 **0/0/0**，无开放 finding，三个阶段完成，**本切片剩余 0 项**。
+静态检查保留独立资格检查点、零公开目标下的 Kernel 义务和双真实实现必要声明条件；不签发资格或 Gate。
+
+下一项覆盖为 **F01：Execution、Context 与 Workspace**。先依据 CT00 义务清单和 accepted r26 member 02
+及对应跨 owner 输入，索引范围明确的实现计划，再实施领域状态／引用规则与正负向测试。
 F00.3 的 Blueprint 完整性与接受机制继续原样复用；新 Contract 包与接受规则待领域定义闭合后完成。
-除该下一项外，还有 F01-F11 领域／治理／Gate／证据规则、完整 Contract 收口和 Application。
-这些是覆盖范围，不是已经拆定的实施步骤数。架构及 CT00-CT04 各自剩余 0 项，完整项目尚未完成。
+剩余范围包括 F01-F11 领域／治理／Gate／证据规则、完整 Contract 收口和 Application。
+这些是覆盖范围，不是已经拆定的实施步骤数。架构及 CT00-CT05 各自剩余 0 项，完整项目尚未完成。
 本轮内容已本地提交，**未推送**。
 
-继续工作时只需读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)、CT05 计划及其明确输入。
+继续工作时先读取根 `AGENTS.md`、本文件和[计划索引](plans/README.md)，再读取
+[CT00 义务清单](plans/contract_foundation/AUTHORITY_INVENTORY.md) 的 F01、对应编码方案与 accepted r26 输入来建立下一切片。
+CT05 已关闭；其计划和审查记录供按需核对，不需要重复实施或重新审查。
 在当前 checkout 内先核对 branch/HEAD、working/staged/untracked；不要默认切到另一工作树，
 也不要把下方归档路线中的旧 next-action、unknown 或授权状态当作当前执行指令。
 换机需要同步实际最新提交后，在新 checkout 执行同样读取顺序；本轮没有声称远端已更新。
 
 ## 当前剩余风险和成熟度边界
 
-- CT01-CT04 仅有有限身份／引用、归属／作用域／主体、表面分级／准入、事实所有权／观测边界 Schema、Fixture 与测试候选；完整状态机编码、ConformanceSuite 和 ContractArtifactGate 尚未交付；
+- CT01-CT05 仅有有限身份／引用、归属／作用域／主体、表面分级／准入、事实所有权／观测和适用性／可移植性静态 Schema、Fixture 与测试候选；完整状态机编码、ConformanceSuite 和 ContractArtifactGate 尚未交付；
   后续 Application、集成、可靠性/安全/兼容、Kernel freeze 与部署/生产工作仍需各自验收。
 - 初始公开扩展目标集合明确为零；目前没有 PublicExtensionPort 兼容承诺。Kernel 的双真实实现、
   隔离、恢复、用量和观测义务仍然全部适用，新目标必须回到 BP02 的独立 accepted revision。

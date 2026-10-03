@@ -11,7 +11,8 @@ A/B/C 全部完成，当前／无 Git 78 个样例、32 项测试通过，安全
 安全初审 Major 已关闭，最终安全与语义独立复审各 **0/0/0**；当前／无 Git 隔离运行 57 个样例、33 项测试及 CT01 回归、r26 strict consumption 通过，剩余 0 项。
 [CT03：表面分级与 Kernel 准入边界](CT03_SURFACE_AND_ADMISSION_BOUNDARIES.md) 已 `accepted / surface-admission-slice-closed`。初审 3 项 Major 全部关闭，最终安全与语义独立复审各 **0/0/0**；当前／无 Git 55 个样例、28 项测试和 CT01/CT02 回归通过，剩余 0 项。
 [CT04：事实所有权、单向组合与观测边界](CT04_FACT_OWNERSHIP_AND_OBSERVATION.md) 已 `accepted / fact-composition-observation-slice-closed`。两项 Major 全部关闭，最终安全与语义独立复审各 **0/0/0**；当前／无 Git 56 个样例、34 项测试及既有回归通过，剩余 0 项。范围为 F00.4 静态基础；完整协议和在线保证仍按各领域后继计划交付。
-当前执行 [CT05：适用性与可移植性边界](CT05_APPLICABILITY_AND_PORTABILITY.md)，`in_progress / independent-review-pending`；当前／无 Git 58 个样例、32 项测试和既有回归均通过，等待安全与语义独立审查后收口。精确信任输入见 [STATUS.md](../STATUS.md)。
+[CT05：适用性与可移植性边界](CT05_APPLICABILITY_AND_PORTABILITY.md) 已 `accepted / applicability-portability-slice-closed`；当前／无 Git 58 个样例、32 项测试和既有回归均通过，安全与语义独立审查各 **0/0/0**，剩余 0 项。精确信任输入见 [STATUS.md](../STATUS.md)。
+下一项覆盖为 F01 Execution、Context 与 Workspace：依据 CT00 义务清单与 accepted r26 输入，先索引独立实施计划。完整 Contract 和 Application 尚未完成。
 T1-T7 均有已接受的受限 pass；实验调用全部消费，不再重跑。
 
 只有本索引中的切片可以修改 Blueprint、Contract、Application 或 `modules/`。同一
@@ -75,7 +76,7 @@ authority 或长期 ProjectControl fact。
 
 | CT04 | `accepted` | 三阶段完成；56/34 及回归／无 Git 通过，两份最终独立审查 0/0/0，剩余 0 项 | [Fact ownership/observation](CT04_FACT_OWNERSHIP_AND_OBSERVATION.md) |
 
-| CT05 | `in_progress` | F00.5 静态候选；58/32 与回归／无 Git 通过，独立审查待完成 | [Applicability/portability](CT05_APPLICABILITY_AND_PORTABILITY.md) |
+| CT05 | `accepted` | 三阶段完成；58/32 与回归／无 Git 通过，安全与语义独立审查各 0/0/0，剩余 0 项 | [Applicability/portability](CT05_APPLICABILITY_AND_PORTABILITY.md) |
 
 ## 历史计划索引
 

@@ -43,11 +43,18 @@ r24、r25 及更早包均保留原始字节；它们不是 r26 的运行时 base
 
 ## 下一步与续作入口
 
-下一阶段：[CT00 Contract foundation](plans/CT00_CONTRACT_FOUNDATION.md)，状态 `in_progress / independent-review-pending`。
-先对 accepted r26 建立完整 authority/obligation inventory，再决定机器编码与校验方案，最后形成
-可直接实施的 Contract 交付计划。这是 Contract 新阶段，不是未完成的架构设计或实验重试。
+[CT00 Contract foundation](plans/CT00_CONTRACT_FOUNDATION.md) 已 `accepted / foundation-closed`。
+三项准备工作全部完成：完整 [义务清单](plans/contract_foundation/AUTHORITY_INVENTORY.md)、
+[编码与校验方案](plans/contract_foundation/ENCODING_AND_VALIDATION.md)、首个实现计划。
+两份独立修正复审均为 **0 blocker / 0 major / 0 minor**，没有开放 finding。
+已通过当前／无 Git r26 消费、源章节／ADR 闭包、文档与 Git 检查；尚未执行机器契约测试。
 
-继续工作时只需读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)、CT00 计划及其明确输入。
+当前下一步：[CT01 身份与引用编码](plans/contract_foundation/CONTRACT_DELIVERY.md)，整体 `planned / phase-A-ready`。
+**立即执行 A：验证工具链与完整依赖准入。** 完成独立审查后，B 实现有限的身份／引用候选，
+C 完成测试、独立审查和提交；B 目前仍未准入。该切片有三个既定阶段，尚未开始执行。
+架构剩余 0 项，CT00 剩余 0 项；完整 Contract、Application 和生产交付不等于这个首切片。
+
+继续工作时只需读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)、CT01 计划及其明确输入。
 在当前 checkout 内先核对 branch/HEAD、working/staged/untracked；不要默认切到另一工作树，
 也不要把下方归档路线中的旧 next-action、unknown 或授权状态当作当前执行指令。
 换机需要同步实际最新提交后，在新 checkout 执行同样读取顺序；本轮没有声称远端已更新。
@@ -60,8 +67,9 @@ r24、r25 及更早包均保留原始字节；它们不是 r26 的运行时 base
   隔离、恢复、用量和观测义务仍然全部适用，新目标必须回到 BP02 的独立 accepted revision。
 - 可行性采用受限环境和合成负载，不构成生产性能、安全、支持矩阵或正式技术选型。
   T6 的 BoxLite/Docker 未验证项保留 unknown，不冒充已通过能力。
-- 依赖、编码工具、实现语言和运行部署选择尚未锁定；引入前须按仓库规则完成比较与来源审查。
-- 若 CT00 发现新的权威缺口，须交由对应 Blueprint owner 修订，不能在编码层隐式补写。
+- Contract 编码标准已选定；验证工具的实现版本及依赖、Application 实现语言和运行部署选择尚未锁定。
+  CT01 A 必须先完成精确来源／许可证／安全／供应链审查，才能获取或使用工具。
+- 后续 Contract 若发现新的权威缺口，须交由对应 Blueprint owner 修订，不能在编码层隐式补写。
 
 ## 已归档路线记录（不是当前状态或执行授权）
 

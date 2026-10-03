@@ -3,8 +3,9 @@
 当前完整架构 **r26 已正式接受**，BP02 补全和 BP05 设计内容剩余 **0 项**。两份方案独立
 审查各为 **0/0/0**，owner 确认后已顺序落库；当前及无 Git strict accepted-consumption 均通过。
 实际包/record/当前入口的两份独立 Repository 收口复核均为 **0/0/0**，架构交付已接受并关闭。
-当前唯一后继是 [CT00 Contract foundation](CT00_CONTRACT_FOUNDATION.md)：`in_progress / independent-review-pending`。
-CT00 的输出包含 [CT01 身份与引用编码计划](contract_foundation/CONTRACT_DELIVERY.md)，当前 `planned / awaiting-CT00-review`；完成 CT00 审查后先执行工具链准入。
+[CT00 Contract foundation](CT00_CONTRACT_FOUNDATION.md) 已 `accepted / foundation-closed`：三项交付完成，两份独立复审均 `0/0/0`，剩余 0 项。
+当前唯一后继是 [CT01 身份与引用编码](contract_foundation/CONTRACT_DELIVERY.md)：整体 `planned / phase-A-ready`。
+立即执行 Phase A 工具链／依赖准入；通过精确独立审查后才能进入 Phase B 候选实现与 Phase C 测试审查。
 Contract、Application 和平台成熟度验收尚未实施。精确信任输入见 [STATUS.md](../STATUS.md)。
 T1-T7 均有已接受的受限 pass；实验调用全部消费，不再重跑。
 
@@ -12,7 +13,7 @@ T1-T7 均有已接受的受限 pass；实验调用全部消费，不再重跑。
 ownership boundary 同时只允许一个 writer；read-only research 可以并行，但不得修改
 deliverable 或 authority input。
 
-下段为已有切片背景记录，按其产生时解释；当前状态以上述 r26/CT00 入口为准。
+下段为已有切片背景记录，按其产生时解释；当前状态以上述 r26/CT01 入口为准。
 
 BP00、BP00R1、BP00R2、BP00R3、BP00R4、BP01、BP02、BP02R1、BP02R2、BP03、BP03R1、BP03R2、BP03R3、BP04 与 RC00 均为
 `accepted`；TF00 v2 已以 T1/T4=`pass`、T2/T3/T5/T6/T7=`unknown` 完成 reviewed `blocked-terminal` 收口。
@@ -62,7 +63,8 @@ authority 或长期 ProjectControl fact。
 | BP05-CANONICAL-PROPOSAL | `accepted` | r26 已发行接受并通过当前/无 Git 验证，完整方案 review 0/0/0 | [BP05 canonical](BP05_CANONICAL_PROPOSAL.md) |
 | BP05 | `accepted` | 架构内容与交付全部完成，两份 canonical-copy/record 独立收口复核均为 0/0/0，剩余 0 项 | [Architecture delivery](BP02_COMPLETION_AND_BP05_DELIVERY.md) |
 | TF00-REMAINING-FEASIBILITY-BP05 | `accepted` | 固定四项全部完成，T1-T7 pass，final review 0/0/0；所有 invocation 已消费 | [Feasibility closeout](TF00_REMAINING_FEASIBILITY_AND_BP05.md) |
-| CT00 | `in_progress` | 正在完成 authority inventory、encoding/validation 和 Contract implementation plan | [Contract foundation](CT00_CONTRACT_FOUNDATION.md) |
+| CT00 | `accepted` | 义务清单、编码方案和首切片计划全部完成；两份独立复审 0/0/0 | [Contract foundation](CT00_CONTRACT_FOUNDATION.md) |
+| CT01 | `planned`（Phase A `ready`） | 先完成验证工具链与完整依赖准入；B 尚未准入，三个阶段均未执行 | [Identity and reference candidate](contract_foundation/CONTRACT_DELIVERY.md) |
 
 ## 历史计划索引
 

@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-`in_progress / independent-review-pending`. Architecture design and acceptance are complete at
+`accepted / foundation-closed`. Architecture design and acceptance are complete at
 r26. This is the next separately indexed ProjectControl slice; it prepares the
 first machine Contract delivery without inventing architecture. No Contract artifact,
 ConformanceSuite execution, Application implementation or platform Gate is claimed.
@@ -73,7 +73,8 @@ One writer owns this plan and the following ProjectControl outputs:
   plans/contract_foundation/.checks/, removed after checks.
 
 Architecture closeout created this handoff plan. The owner has now authorized
-CT00 execution; the three planning outputs are being authored. No spec/contract, Blueprint,
+CT00 execution; all three planning outputs are complete, committed and independently
+reviewed. No spec/contract, Blueprint,
 Application, Module or dependency file is writable under this planning slice.
 Independent reviewers have read-only ownership; no parallel writer owns this set.
 
@@ -140,14 +141,15 @@ require their owning Blueprint slice before affected Contract writing.
   owned documents passed UTF-8/LF/trailing-space/final-LF and local-link checks;
   section/ADR order/catalog counts matched their sources. NFC/UTF-8/manual framing
   spot checks passed. No serializer, schema suite, new package or runtime was used.
-- Working diff check passed; independent exact-candidate review is pending. No
+- Working diff and exact-candidate Git checks passed; both independent reviews now
+  report `0 blocker / 0 major / 0 minor`. No
   architecture bytes or unrelated paths were changed. Review corrections, if needed,
   stay inside this same CT00 scope; they do not create new architecture steps.
 
 ## Independent review and corrections
 
 The authority/inventory review reported `0 blocker / 3 major / 0 minor`. All three
-findings are corrected in the current documents and await exact-candidate confirmation:
+findings are corrected in the current documents and independently confirmed closed:
 
 - WorkOrderAdmissionDecision uses the precise BP03 Authorization Authority from
   member 04 / ADR-BP03-001-R1, not the broad member-01 admission responsibility label.
@@ -160,8 +162,21 @@ findings are corrected in the current documents and await exact-candidate confir
 
 Related abbreviated source names were expanded to their exact accepted names.
 No Blueprint, identity, contract artifact, dependency or execution permission changed.
-The encoding/dispatch review identified one minor fixture-isolation issue: the
+The encoding/dispatch review reported `0 blocker / 0 major / 1 minor`, identifying
+one fixture-isolation issue: the
 numeric-component negative vector also used a non-shortest integer. Its integer
 now uses the shortest encoding, isolating the intended wrong-component-type
-rejection; the separate non-shortest vector remains unchanged. Final review and
-exact-candidate correction confirmation are pending.
+rejection; the separate non-shortest vector remains unchanged. Both independent exact-candidate correction reviews confirmed
+`0 blocker / 0 major / 0 minor`. All findings are closed.
+
+
+## Completion and handoff
+
+All three bounded deliverables are complete and locally committed; CT00 has no
+remaining action. Final status-only synchronization uses submitter self-check and
+changes no reviewed semantics. No dependencies or Contract artifacts were introduced,
+no platform Gate ran, and no push occurred. The current successor is CT01 Phase A
+(toolchain/dependency admission), ready under its indexed plan. Phase B remains
+planned and cannot acquire/use dependencies or write the candidate until A's exact
+closure has been independently accepted. Later domain Contract work remains outside
+this completed planning slice and is not unfinished architecture.

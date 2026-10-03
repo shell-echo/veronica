@@ -2,11 +2,11 @@
 
 ## Status and dispatch boundary
 
-`planned / awaiting-CT00-review`. This is the concrete first implementation slice,
-indexed from [plans/README.md](../README.md). After CT00's independent review and
-acceptance, phase A is ready to execute immediately. Phase B is intentionally not
-ready until phase A has supplied and independently reviewed its exact dependency
-closure. This is a phase boundary inside this plan, not permission to invent more
+`planned / phase-A-ready`. This is the concrete first implementation slice,
+indexed from [plans/README.md](../README.md). CT00 is accepted after both independent
+reviews reached `0 blocker / 0 major / 0 minor`; phase A is ready to execute now.
+The overall implementation remains planned: phase B is not ready until phase A
+has supplied and independently reviewed its exact dependency closure. This is a phase boundary inside this plan, not permission to invent more
 architecture, skip dependency admission or call a partially specified build ready.
 
 The owner has authorized continuing the remaining work and local commits. Within
@@ -222,9 +222,9 @@ own new revision rather than in-place repair.
 
 ## Validation record
 
-Not executed. CT00 review evaluates this plan's dispatchability and boundaries;
-phase A is the first executable action after that review, and B has no admitted tools
-yet. This section will record actual checks/review once CT01 is executed.
+CT01 execution has not started. CT00's independent reviews confirmed this plan's
+dispatchability and boundaries with no open finding; phase A is ready, while B has
+no admitted tools. This section will record actual checks/review when CT01 executes.
 
 ## Deviation
 

@@ -79,5 +79,7 @@ apply to every positive row, not only the examples below.
 
 ## Verification disposition
 
-Pending independent content review. Packaging validation checks explicit identities,
+Both independent final content reviews pass with zero findings. The 21 positive
+and 28 adversarial/race cases have consistent source dispositions in the proposal.
+Packaging validation checks explicit identities,
 all 56 ADR declarations and 15 canonical members; it does not execute P01-P21/N01-N28.

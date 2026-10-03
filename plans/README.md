@@ -12,7 +12,7 @@ A/B/C 全部完成，当前／无 Git 78 个样例、32 项测试通过，安全
 [CT03：表面分级与 Kernel 准入边界](CT03_SURFACE_AND_ADMISSION_BOUNDARIES.md) 已 `accepted / surface-admission-slice-closed`。初审 3 项 Major 全部关闭，最终安全与语义独立复审各 **0/0/0**；当前／无 Git 55 个样例、28 项测试和 CT01/CT02 回归通过，剩余 0 项。
 [CT04：事实所有权、单向组合与观测边界](CT04_FACT_OWNERSHIP_AND_OBSERVATION.md) 已 `accepted / fact-composition-observation-slice-closed`。两项 Major 全部关闭，最终安全与语义独立复审各 **0/0/0**；当前／无 Git 56 个样例、34 项测试及既有回归通过，剩余 0 项。范围为 F00.4 静态基础；完整协议和在线保证仍按各领域后继计划交付。
 [CT05：适用性与可移植性边界](CT05_APPLICABILITY_AND_PORTABILITY.md) 已 `accepted / applicability-portability-slice-closed`；当前／无 Git 58 个样例、32 项测试和既有回归均通过，安全与语义独立审查各 **0/0/0**，剩余 0 项。精确信任输入见 [STATUS.md](../STATUS.md)。
-当前执行 [BP01 执行状态机补全](BP01_EXECUTION_STATE_COMPLETION.md)，`in_progress / independent-rereview-pending`。语义方案、完整预览与当前／无 Git 验证已完成，初审三项 Major 已修正，精确复审后提交发行／接受请求；F01 Contract 状态机写入等待上游闭合。完整 Contract 和 Application 尚未完成。
+当前执行 [BP01 执行状态机补全](BP01_EXECUTION_STATE_COMPLETION.md)，`ready / owner-issuance-and-acceptance-pending`。语义方案、完整预览与当前／无 Git 验证已完成；初审三项 Major 全部关闭，安全／权威与语义精确复审各 0/0/0，待所有者精确发行／接受；F01 Contract 状态机写入等待上游闭合。完整 Contract 和 Application 尚未完成。
 T1-T7 均有已接受的受限 pass；实验调用全部消费，不再重跑。
 
 只有本索引中的切片可以修改 Blueprint、Contract、Application 或 `modules/`。同一
@@ -78,7 +78,7 @@ authority 或长期 ProjectControl fact。
 
 | CT05 | `accepted` | 三阶段完成；58/32 与回归／无 Git 通过，安全与语义独立审查各 0/0/0，剩余 0 项 | [Applicability/portability](CT05_APPLICABILITY_AND_PORTABILITY.md) |
 
-| BP01-STATE-COMPLETION | `in_progress` | 补齐闭合执行状态机及 Admission/Execution 接口；未发行提案 | [Execution state completion](BP01_EXECUTION_STATE_COMPLETION.md) |
+| BP01-STATE-COMPLETION | `ready` | 完整提案与验证完成；三项 Major 已关闭，两份最终复审 0/0/0；待精确发行／接受 | [Execution state completion](BP01_EXECUTION_STATE_COMPLETION.md) |
 
 ## 历史计划索引
 

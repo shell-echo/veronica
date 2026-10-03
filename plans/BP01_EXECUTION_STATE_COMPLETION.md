@@ -2,7 +2,7 @@
 
 ## Status and authorization
 
-`in_progress / independent-rereview-pending`. F01 Contract state-machine work is blocked by a verified
+`ready / owner-issuance-and-acceptance-pending`. F01 Contract state-machine work is blocked by a verified
 BP01 authority gap. The owner requests autonomous completion; proposal authoring,
 validation, independent review/correction and local commits are authorized. Existing
 r26 remains the selected accepted input. No push, installation, network, runtime,
@@ -183,6 +183,11 @@ Accepted r26 verification passes. Current and no-Git proposal candidate self-tes
 pass; all 54 inherited payloads are byte-identical, all 56 effective ADRs and 15
 canonical members bind, and proposed-record consistency passes. Exact 23-path,
 text/link/syntax and standard Git checks pass; protected inputs are unchanged and
-owned scratch is empty. The three initial Major findings are corrected and current/no-Git validation was
-repeated on the changed proposal; independent exact-candidate rereviews are pending.
+owned scratch is empty. The three initial Major findings are closed. Current/no-Git validation was repeated
+on the changed proposal, and independent security/authority and semantic exact
+rereviews each returned 0 blocker / 0 major / 0 minor. Both reviewers independently
+verified candidate integrity, adversarial self-tests and proposed-record consistency.
+All preparation/review work is complete; only the separate exact owner action remains
+for this proposal. Reviewed canonical preview/helper/record bytes remain unchanged
+during this ProjectControl closeout. Full Contract/Application are not completed.
 Execution baseline is locked in task context; no Git identity is a semantic input.

@@ -2,8 +2,10 @@
 
 ## State
 
-Unissued r27 proposal corrected; exact independent rereviews pending. Initial semantic review: 0/0/0. Initial
-security/authority review: **0 blocker / 3 major / 0 minor**; exact rereview pending. No actual r27
+Unissued r27 proposal ready for exact owner issuance and acceptance. Final independent
+security/authority and semantic rereviews each report **0 blocker / 0 major / 0 minor**.
+All three initial Major findings are closed; no open review findings remain. Initial
+semantic review was 0/0/0 and initial security/authority review was 0/3/0. No actual r27
 canonical directory, AcceptanceRecord or package-external selection is written.
 The owner has authorized preparation and local commits, not self-issued trust.
 
@@ -30,7 +32,8 @@ Corrections explicitly separate row-specific authority, legal evidence consumpti
 and new effects; assign ownership to BP01 with BP04 Lease/Fencing inputs; and bind
 Handoff to the child terminal/result cut, retaining waiting through checkpoint
 recovery. Current/no-Git validation has been repeated on the corrected full preview.
-These findings await exact independent rereviews before owner issuance.
+Both exact independent rereviews verified these corrections and returned 0/0/0.
+Their verdicts do not themselves issue or accept the proposal.
 
 ## Proposed resolution
 

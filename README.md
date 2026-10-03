@@ -24,18 +24,14 @@ Business Application 保留用户、组织、产品、订单、支付、Entitlem
 
 Veronica 遵守 Blueprint -> Contract -> Application 的单向权威顺序：Blueprint 决定架构和领域边界，Contract 只编码 accepted Blueprint 授权的语义，Application 只消费锁定且通过适用验收的上游输入。
 
-BP00-BP04 均已完成各自适用的 Blueprint acceptance lifecycle。当前 selected accepted BlueprintRevision 是
-`veronica-blueprint-kernel-v1-revision-0024`，Blueprint Digest 为
-`sha256:b42b15fbba5f3e8a8e61406b98ebe845b055bd46ad692d480d6093c9ac4e7607`，package-external authority 为
-`veronica-repository-owner`，AcceptanceRecord/trusted record identity 为
-`acc91327-c65a-45dd-a99b-c8e9f7ce74d0`，record Digest 为
-`sha256:c54b6270919c9a066090a1d55e402890234fb3a6a6c08fe2b34a6b40f9f95332`。r22 及更早 accepted revisions
-保持 immutable historical accepted history；r23及其他未接受 Candidates保持immutable unaccepted history，
-均不是r24的authority input。TF00现只进行受限feasibility readiness，不形成技术选型、Contract、Application、
-Gate/Evidence或成熟度。当前进度和开放风险以 [STATUS.md](STATUS.md) 为准，可派发切片只以
-[plans/README.md](plans/README.md) 为准。
+当前完整架构入口是 [r26 standalone package](spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0026/README.md)，
+覆盖 BP00-BP05。其 canonical members、verifier 与 revision-scoped `ACCEPTANCE_RECORD` 只从该
+package 路径解析；当前选择和 package-external trusted tuple 由 [STATUS.md](STATUS.md) 明确提供。
+历史 package、预览或目录位置都不能替代这一选择。
 
-根 README 只保留长期项目介绍和总体边界，不定义事实字段、状态机、CAS、Gate 输入或兼容承诺。当前 selected accepted Blueprint 的显式入口是 [r24 standalone package](spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0024/README.md)；其 canonical members、verifier 与 revision-scoped `ACCEPTANCE_RECORD` 只从该 package 路径解析，package-external trusted tuple 由 [STATUS.md](STATUS.md) 选择。不要从 `spec/blueprint/` 根或历史 package 猜测当前 authority。
+根 README 只保留项目介绍、导航和总体边界，不定义事实字段、状态机、CAS、Gate 输入或兼容承诺。
+架构接受不代表 Contract、Application、Kernel freeze 或生产验收通过。当前进度和开放风险以
+[STATUS.md](STATUS.md) 为准，可派发切片只以 [plans/README.md](plans/README.md) 为准。
 
 ## 长期职责
 
@@ -57,7 +53,7 @@ Veronica 优先复用适用且成熟的框架能力，但第三方 RuntimeSessio
 
 - [项目状态](STATUS.md)
 - [实施切片计划](plans/README.md)
-- [当前 selected accepted Blueprint package](spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0024/README.md)
+- [当前 selected accepted Blueprint package](spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0026/README.md)
 - [项目级术语](docs/TERMINOLOGY.md)
 - [路线图](docs/ROADMAP.md)
 - [文档索引](docs/README.md)

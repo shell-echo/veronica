@@ -2,10 +2,14 @@
 
 ## Status, scope and authority
 
-`in_progress / independently-reviewed-awaiting-owner-issuance; unissued-proposal`. This is one non-authoritative complete proposal,
-not identity issuance, canonical path activation, Blueprint acceptance or trust input.
-The [delivery plan](BP02_COMPLETION_AND_BP05_DELIVERY.md) governs scope, risks and reviews.
-BP05 completes Witness/freeze/Evaluation. Its proposed upstream is the exact BP02 r25 preview; canonical writing and accepted consumption require r25 to be issued and accepted first. This conditional draft does not treat that proposal as accepted authority.
+`accepted / owner-issued-and-verified`. The owner confirmed this exact reviewed
+identity/path/content/acceptance proposal after independent 0/0/0 review. The actual
+package and AcceptanceRecord are now materialized with byte equality to the reviewed
+preview and proposed record. Current and no-Git strict accepted consumption pass.
+BP05 was materialized and accepted only after strict accepted consumption of r25. It is now the selected complete architecture.
+The [delivery plan](BP02_COMPLETION_AND_BP05_DELIVERY.md) records scope and validation.
+This ProjectControl file records the received owner action; it does not itself
+issue architecture semantics or supply an independent trust authority.
 
 ## Exact proposed identity and protocols
 
@@ -41,7 +45,7 @@ above. Each member is a full local standalone copy, never a runtime base referen
 14. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0026/DECISIONS.md`
 15. `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0026/README.md`
 
-A later separately owner-authorized acceptance write is exactly
+The separately owner-authorized acceptance record is exactly
 `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0026/ACCEPTANCE_RECORD`, outside the canonical member set.
 The package-external trusted tuple is supplied through the owner's exact issuance/
 acceptance response and recorded in STATUS.md as the selected current input; neither
@@ -52,8 +56,8 @@ Git nor this proposal self-authenticates it. No other spec path is writable.
 The exact per-file proposal-preview paths are the members/helper above each prefixed
 with `plans/architecture_completion_draft/preview-r26/`. This transport prefix is a draft export root only,
 not a canonical member-key rewrite or actual spec writer activation. The matching
-`plans/architecture_completion_draft/PROPOSED_ACCEPTANCE_RECORD_R26` is proposed
-record bytes only, outside that preview package and not an issued acceptance.
+`plans/architecture_completion_draft/PROPOSED_ACCEPTANCE_RECORD_R26` preserves the reviewed proposed
+record bytes outside the preview; the issued byte-identical record resides in the actual package.
 
 Copy the r25 preview locally, preserving all inherited ADR payloads. Only local selected-revision references, member count, README metadata/navigation/effective-set description and the three BP05 member/ADR additions change. r25 remains an authoring comparison, not a runtime base or resolver dependency.
 The verifier is the r24 protocol implementation with only exact revision/member/
@@ -86,14 +90,14 @@ No identity or acceptance is issued by this matching Digest.
 
 Record identity: `a8edc184-1235-4ca3-b0c8-d7db8e53f2ad`; authority: `veronica-repository-owner`;
 record Digest: `sha256:e5c21c88b90275693570a47477cb40fa0614eeeabddd09223748da5a851ccde3`.
-Strict proposed record bytes are outside the preview package. They are not issued
-and cannot make the preview accepted. After independent review, a separate owner
-response must explicitly authorize this exact tuple/record and identity/path
-issuance; only then may the actual package and record be materialized in sequence.
-This package can be materialized only after the exact proposed BP02 r25 is accepted; its own acceptance/trust action is separate in identity and follows that successful check.
+The owner separately confirmed this exact tuple, record and identity/path set.
+The issued AcceptanceRecord in the actual package is byte-identical to the reviewed
+proposal. Preview copies remain non-authoritative reference material; accepted
+consumption selects only the actual package and the owner-confirmed external tuple.
+The exact r25 predecessor passed strict accepted consumption before this package was materialized; this separate acceptance/trust binding was then verified.
 No automatic substitution is permitted if review changes either content binding.
 
 Validation and semantic cases: [review record](architecture_completion_draft/REVIEW.md).
 
 Independent exact-proposal final re-review: **0 blocker / 0 major / 0 minor**.
-The reviewed content/record bindings above are unchanged; this review is not issuance or acceptance.
+The reviewed content/record bindings above are unchanged. Review and the later owner issuance/acceptance remain distinct actions.

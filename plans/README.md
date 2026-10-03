@@ -1,18 +1,17 @@
 # 实施切片计划索引
 
-Current remaining-feasibility update: selected **T1-T7=pass**. T5/T6/T7 received-result reviews
-are each 0/0/0 and cleanup is complete; every invocation is consumed. The four-item slice has
-accepted closeout: all four items complete, zero remaining actions, final review 0/0/0.
-Current architecture work: the indexed [BP02 completion and BP05 delivery](BP02_COMPLETION_AND_BP05_DELIVERY.md)
-has completed the two owner-specific proposals and final independent reviews, each **0/0/0**.
-The next action is one owner confirmation of the exact r25/r26 issuance and acceptance/trust
-bindings, followed by sequential strict verification. r24 is still the only accepted Blueprint;
-formal architecture acceptance remains incomplete, and Contract/Application remain unstarted.
-See the [current reconciliation](../feasibility/tf00/remaining_v1/REPORT.md).
+当前完整架构 **r26 已正式接受**，BP02 补全和 BP05 设计内容剩余 **0 项**。两份方案独立
+审查各为 **0/0/0**，owner 确认后已顺序落库；当前及无 Git strict accepted-consumption 均通过。
+实际包/record/当前入口的 Repository 收口复核正在完成，不构成另一次 owner 接受动作。
+当前唯一后继是 [CT00 Contract foundation](CT00_CONTRACT_FOUNDATION.md)：`ready / planning-not-started`。
+Contract、Application 和平台成熟度验收尚未实施。精确信任输入见 [STATUS.md](../STATUS.md)。
+T1-T7 均有已接受的受限 pass；实验调用全部消费，不再重跑。
 
 只有本索引中的切片可以修改 Blueprint、Contract、Application 或 `modules/`。同一
 ownership boundary 同时只允许一个 writer；read-only research 可以并行，但不得修改
 deliverable 或 authority input。
+
+下段为已有切片背景记录，按其产生时解释；当前状态以上述 r26/CT00 入口为准。
 
 BP00、BP00R1、BP00R2、BP00R3、BP00R4、BP01、BP02、BP02R1、BP02R2、BP03、BP03R1、BP03R2、BP03R3、BP04 与 RC00 均为
 `accepted`；TF00 v2 已以 T1/T4=`pass`、T2/T3/T5/T6/T7=`unknown` 完成 reviewed `blocked-terminal` 收口。
@@ -54,7 +53,21 @@ Git 只承担 Repository provenance。Commit、parent、review target 或 execut
 只属于 transient task context，不是 Blueprint identity、canonical Digest input、lifecycle
 authority 或长期 ProjectControl fact。
 
-## 当前切片
+## 当前交付与后继
+
+| ID | 状态 | 当前交付或下一步 | 计划 |
+|---|---|---|---|
+| BP02-COMPLETION | `accepted` | r25 已发行接受并通过当前/无 Git 验证，完整方案 review 0/0/0 | [BP02 completion](BP02_COMPLETION_PROPOSAL.md) |
+| BP05-CANONICAL-PROPOSAL | `accepted` | r26 已发行接受并通过当前/无 Git 验证，完整方案 review 0/0/0 | [BP05 canonical](BP05_CANONICAL_PROPOSAL.md) |
+| BP05 | `accepted` | 架构内容完成；当前由交付计划完成 canonical-copy/record 收口复核，无额外 owner 确认 | [Architecture delivery](BP02_COMPLETION_AND_BP05_DELIVERY.md) |
+| TF00-REMAINING-FEASIBILITY-BP05 | `accepted` | 固定四项全部完成，T1-T7 pass，final review 0/0/0；所有 invocation 已消费 | [Feasibility closeout](TF00_REMAINING_FEASIBILITY_AND_BP05.md) |
+| CT00 | `ready` | 下一阶段：authority inventory、encoding/validation 和 Contract implementation plan；尚未执行 | [Contract foundation](CT00_CONTRACT_FOUNDATION.md) |
+
+## 历史计划索引
+
+以下是各切片在其完成/停止时的结果，不是当前项目阻塞或派发指令；不得从旧 token/next-action
+重启已消费 runtime，也不得把旧 r24/unknown 记录代替当前 r26。需要历史追溯时才读取。
+
 
 | ID | 状态 | 唯一交付责任 | 计划 | 当前依赖 |
 |---|---|---|---|---|
@@ -198,10 +211,6 @@ authority 或长期 ProjectControl fact。
 | TF00-T2-T3-PAX-PARSER-CORRECTION | `accepted` | 第1关口内PAX语义修复与静态补证 | [T2/T3 PAX parser correction](TF00_T2_T3_PAX_PARSER_CORRECTION.md) | v9 actual PAX/projection/native inspection passed; raw result reviewed 0/0/0; license/component/advisory assessment remains open. |
 | TF00-T2-T3-COMPONENT-LICENSE-ASSESSMENT | `accepted` | Static toolchain qualification assessment | [T2/T3 component and license assessment](TF00_T2_T3_COMPONENT_LICENSE_ASSESSMENT.md) | 647 records reviewed; all 17 advisory details fetched (10 alias groups). All 604 license responses received in the reviewed six-page invocation; five scanner issues resolved by source evidence; corrected final independent review 0/0/0. Accepted for bounded-runtime planning only; execution qualification and T2/T3 results remain incomplete. |
 | TF00-T2-T3-BOUNDED-RUNTIME-IMPLEMENTATION | `accepted` | Execution qualification and actual T2/T3 experiments | [Bounded runtime implementation](TF00_T2_T3_BOUNDED_RUNTIME_IMPLEMENTATION.md) | Final independent review 0/0/0; bounded execution qualification accepted and standalone T2/T3 pass/pass. Complete 12-run /174-pass matrix, cleanup passed. Both delivery gates complete; zero remaining slice actions, no further invocation. T5/T6/T7 and BP05 remain unresolved. |
-| BP02-COMPLETION | `in_progress` | BP02 remaining lifecycle, selection, test admission and qualification semantics | [BP02 completion proposal](BP02_COMPLETION_PROPOSAL.md) | Final exact proposal review 0/0/0; awaiting separate owner issuance/acceptance of reviewed r25 under [delivery plan](BP02_COMPLETION_AND_BP05_DELIVERY.md). |
-| BP05-CANONICAL-PROPOSAL | `in_progress` | Witness, Gate subjects/evidence, freeze and Evaluation design | [BP05 canonical proposal](BP05_CANONICAL_PROPOSAL.md) | Final exact proposal review 0/0/0; reviewed r26 stays conditional on issued/accepted r25 and its own owner issuance/acceptance; no canonical writer activation yet. |
-| TF00-REMAINING-FEASIBILITY-BP05 | `accepted` | T5/T6/T7 and BP05 reconciliation | [Remaining feasibility and BP05](TF00_REMAINING_FEASIBILITY_AND_BP05.md) | All four items complete; T5/T6/T7 pass and cleanup accepted, final reconciliation review 0/0/0. Eligible to plan exact BP05 canonical candidate; zero remaining actions in this slice, no automatic runtime/canonical dispatch. |
-| BP05 | `planned` | Witness、freeze input 与 later evaluation | [Witness and freeze acceptance](BP05_KERNEL_WITNESS_EVALUATION_AND_FREEZE.md) | 当前选择 T1-T7=`pass`；资格汇总独立审查 `0/0/0` 已接受。当前由 BP02 completion 与 BP05 canonical proposal 两个已索引切片接续，最终独立审查各为 0/0/0；后继是一次精确 owner 确认及顺序 issuance/acceptance。BP05 未接受，CT00 未开始。旧 TF00 v2 不改写。 |
 
 RC00 R0 的 2026-08-26 readiness record 已确认：r24 package 与 TF00 F1-F3B1 不读取历史 revision；完整 236-file
 no-Git export 的 r24 accepted-consumption、F1、F2A-F2B3 与 F3B1 runtime verifier 均通过。F3A verifier 直接对含
@@ -342,8 +351,8 @@ state machine：
 ```text
 BP00 -> BP01 -> BP02 -> BP02R1 -> BP02R2 -> BP03 -> BP03R1 -> BP03R2 -> BP03R3 -> BP04
   -> TF00 technology feasibility
-  -> BP05
-  -> Contract -> Application dependency lock -> Application implementation
+  -> BP02 completion -> BP05
+  -> CT00 Contract foundation -> Contract -> Application dependency lock -> Application implementation
 ```
 
 BP00R4 was a required BP00-owned predecessor to BP01 reconciliation. Its plan-only work did
@@ -425,7 +434,7 @@ inherited complete-tree preservation。r26 是 accepted ProjectControl predecess
 exact-Commit review=`0/0/0` 为必要条件；该 acceptance 不授权 r26 source/harness、compile/import/invoke、tests、
 runtime、network、acquisition、retry 或 F3B3。
 
-## Current U4 handoff
+## 历史记录：U4 handoff
 
 U4 Apple Container 1.4.1 was executed once under invocation
 `d42d8f3ae87de6b92dd9786dbf5ba770` and aborted before mutation because the
@@ -440,7 +449,7 @@ TF00/BP05 remain `blocked`, and the next unit must be a separately indexed
 result-correction plan. The original invocation cannot be retried or corrected
 in place.
 
-## Current U4 correction
+## 历史记录：U4 correction
 
 `CurrentTF00T6AppleContainerU4ResultCorrection={tf00-t6-apple-container-u4-result-correction, accepted, correction-result-reviewed-unknown, four-path-ProjectControl-plus-two-runtime}; token=tf00-t6-apple-container-u4-result-correction-reviewed-unknown-v1`
 

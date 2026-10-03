@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-`in_progress / reviewed-awaiting-owner-issuance`. The owner requested autonomous completion of remaining
+`in_progress / accepted-packages-closeout-review`. The owner requested autonomous completion of remaining
 architecture work after the accepted T1-T7 feasibility reconciliation. This delivery has two
 semantic owners: a BP02 completion proposal, then a BP05 proposal conditional on that upstream
 completion. Reviews and corrections are internal work, not additional user-visible stages.
@@ -42,9 +42,15 @@ proposal under plans/architecture_completion_draft/preview-r25/ and preview-r26/
 PROPOSED_ACCEPTANCE_RECORD files outside those preview packages, and exclusively created transient
 .checks directories below the draft root for no-Git verification; STATUS.md, plans/README.md and only the current
 state/ownership/next-action text of plans/BP05_KERNEL_WITNESS_EVALUATION_AND_FREEZE.md.
+Completion also owns only current navigation/phase text in README.md and the BP02
+responsibility summary in docs/ROADMAP.md, plus a ProjectControl-only handoff plan
+at plans/CT00_CONTRACT_FOUNDATION.md after r26 accepted consumption. No Contract
+artifact path is activated by that handoff plan.
 
 The BP02 and BP05 proposals each declare their complete prospective per-file canonical/helper
-writer paths. Those paths are not activated by this draft plan. All accepted packages, TF00
+writer paths. The owner has now confirmed the exact reviewed r25/r26 identities, paths and
+acceptance/trust bindings. Their listed canonical/helper and AcceptanceRecord paths
+are activated for byte-identical sequential materialization only. All other accepted packages, TF00
 artifacts, main checkout and unrelated .f4-research-capture-parent remain read-only. Draft English
 semantic text and byte-complete preview exports are explicitly non-authoritative; they are not issued
 BlueprintRevisions or ADRs. Preview-root relocation tests content consistency only; its canonical
@@ -103,37 +109,40 @@ are reused; no framework mechanism or custom runtime is designed.
 
 ## Remaining risk
 
-The two proposals may expose cross-owner inconsistencies during independent review. Initial public
-target selection must be explicit and must not waive Kernel portability. Proposal review/issuance,
+No known architecture proposal finding remains open. The accepted initial public
+target set is explicitly empty and does not waive Kernel portability. Proposal review/issuance,
 Blueprint acceptance, future Gate execution and production approval are different milestones.
 Architecture delivery alone does not complete the entire software implementation project.
 
 ## Current completion and exact next action
 
-Both complete proposals and their byte previews have final independent exact
-reviews of **0 blocker / 0 major / 0 minor**. The received findings, corrections
-and validation are recorded in [the review record](architecture_completion_draft/REVIEW.md).
-No known proposal finding remains open. The content preparation/review work is
-complete; actual canonical issuance and acceptance have not occurred.
+The owner confirmed the exact reviewed BP02 r25 and BP05 r26 identities, protocols,
+ordered member/helper paths, Blueprint Digests, record bytes and package-external
+trusted tuples after both proposal reviews reached **0 blocker / 0 major / 0 minor**.
+No additional owner confirmation is required for those exact bindings.
 
-The single remaining owner action is confirmation of the exact reviewed
-[BP02 r25 proposal](BP02_COMPLETION_PROPOSAL.md) followed conditionally by the exact
-[BP05 r26 proposal](BP05_CANONICAL_PROPOSAL.md), including their complete identities,
-protocols, ordered members/helper paths, Blueprint Digests, proposed AcceptanceRecord
-bytes and package-external trusted tuples. This is the separate owner action
-required by accepted ADR-BP00-008-R4 clauses 8-9; general writer work or a review
-cannot create that authority. No external publication or push is included.
+r25 was materialized from reviewed bytes, its separately confirmed AcceptanceRecord
+was installed, and current plus no-Git strict accepted consumption passed. Only then
+was r26 materialized and its own separate record/tuple strictly verified. r26 is now
+the selected complete accepted Blueprint. r24 and r25 remain immutable accepted
+predecessors and are not runtime bases or inputs to r26 consumption.
 
-After that exact confirmation, materialize only the reviewed r25 bytes at their
-issued paths, verify candidate integrity/no-Git and the owner-issued record/trust
-binding, then require successful strict accepted consumption. Only after r25 is
-accepted may the exact conditional r26 bytes and its separately bound record be
-materialized and strictly verified. Any byte, identity, input or path mismatch
-stops the affected action and returns to proposal review; no automatic substitution.
-Record the final current accepted input and next stage in STATUS and the plan index.
-All validation and acceptance must remain independently usable without Git.
+Both exact packages and records equal their reviewed previews/proposals byte for
+byte. The candidate-only adversarial suite passed on their identical record-free
+previews; actual packages passed current/no-Git accepted-consumption checks. The
+first r25 post-acceptance candidate-only self-test rejected the presence of the
+AcceptanceRecord as designed. This was a wrong verifier-mode invocation, corrected
+by using the record-free candidate source; no issued byte or protocol was changed.
+Temporary verification exports were removed; all TF00 invocations remain consumed.
 
-After this architecture acceptance sequence, the next project stage is a separately
-indexed CT00 Contract plan over that exact accepted Blueprint. Contract artifacts,
-Application implementation and the platform maturity results remain future work;
-finishing architecture does not mean the software project or production system is complete.
+Final canonical-copy/record/current-reader review is pending. The accepted content
+and owner action are complete; this remaining Repository closeout review cannot
+replace or mint architecture acceptance. No platform Gate or production result is
+claimed. Any actual byte mismatch would stop dependent work without repairing an
+issued package in place.
+
+The next separately indexed stage is [CT00 Contract foundation](CT00_CONTRACT_FOUNDATION.md)
+over exact accepted r26. It begins authority/obligation inventory and encoding/
+validation planning; it does not start Application or introduce a production
+package. Architecture design has no remaining content item. Contract construction,
+Application and later platform maturity remain distinct future project stages.

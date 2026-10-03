@@ -2,22 +2,15 @@
 
 ## 状态
 
-`planned`。BP01-BP04 已依次 `accepted`；current selected accepted Blueprint input 为 r24。
-当前可行性来源按 [剩余可行性与 BP05 汇总](../feasibility/tf00/remaining_v1/REPORT.md) 逐项选择，
-不再将旧 TF00 v2 的 `2 pass / 5 unknown` 当作当前总状态。旧报告及失败记录保持不变。
-T1-T7 的独立正向支持均已接受；最终资格汇总独立审查为 `0/0/0`，本轮四项已收口。
-每项 pass 只在其有界范围成立。
-每项当前结果及其精确来源以该汇总为入口，报告仍是 non-authoritative feasibility support。
+`accepted`。BP02 补全 r25 和 BP05 r26 方案独立审查均为 `0/0/0`；owner 已确认其精确
+身份、路径和接受绑定，r25 先接受并验证，再写入并接受 r26。当前 selected accepted Blueprint
+是完整 r26，actual/current/no-Git strict accepted-consumption 均通过，架构内容剩余 0 项。
+完整交付和最终 Repository copy/record 复核见 [交付计划](BP02_COMPLETION_AND_BP05_DELIVERY.md)。
 
-BP05 尚未接受，架构设计尚未完成。可行性正向支持只解除对应的可行性输入缺口，不能代替
-分层 Witness、exact target applicability、freeze-input matrix、post-freeze Evaluation 消费点
-及独立架构完整性验收。精确范围现已在下述两个 proposal 索引，两个 proposal 最终独立审查各为 0/0/0，当前进入精确 owner issuance/acceptance 边界；canonical writer 尚未激活，CT00/Contract 与 Application 仍未开始。
-既有 [结论无关 readiness](BP05_CONCLUSION_INDEPENDENT_READINESS.md) 的结构性准备可以复用；
-其中旧 unknown 表属于当时输入快照，当前可行性向量由上述汇总替代。
-
-当前后继：[BP02 补全与 BP05 交付](BP02_COMPLETION_AND_BP05_DELIVERY.md) 已索引两个独立 owner proposal；
-具体规范路径以该方案中 reviewed/owner-issued 的精确集合为准。非权威预览及独立审查已完成，
-r24 仍是唯一 accepted 架构，原 prospective 路径未激活，BP05 未接受。
+T1-T7 的有界正向支持已在 [不可变可行性汇总](../feasibility/tf00/remaining_v1/REPORT.md) 中接受；
+报告不替代架构或平台 Gate。所有实验调用已消费，不再重跑。本文下述 Scope 是本次已完成的
+规划要求，正式语义只消费 r26；旧 prospective writer 路径不构成新的写入授权。
+下一阶段是 [CT00 Contract foundation](CT00_CONTRACT_FOUNDATION.md)，Contract/Application 尚未实施。
 
 ## 目标
 

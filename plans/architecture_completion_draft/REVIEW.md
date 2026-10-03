@@ -1,16 +1,17 @@
 # Architecture completion proposal validation
 
-Status: BP02 and BP05 complete proposals each passed final independent exact review at 0 blocker / 0 major / 0 minor. Owner issuance/acceptance remains pending.
-Everything below is Repository content validation of unissued proposals. It is
-not architecture acceptance, platform Evidence, a Gate result or runtime proof.
+Status: BP02 and BP05 complete proposals each passed final independent exact review at 0 blocker / 0 major / 0 minor. The later owner-confirmed issuance/acceptance has been performed; canonical-copy closeout review is pending.
+The proposal-stage sections below record checks performed before owner issuance.
+The final section records the later authorized materialization. Repository review
+is not platform Evidence, a Gate result or runtime proof.
 
-## Selected source and proposal boundary
+## Selected source and boundary at proposal review
 
 Accepted r24 strict consumption passed with the tuple in the delivery plan.
 The current T1-T7 report and its selected result identities remain read-only.
-Actual spec/blueprint revision-0025 and revision-0026 paths do not exist. Preview
-exports and proposed records live only under this draft directory; no owner
-issuance or accepted consumption is inferred from their existence or hashes.
+At proposal review the actual spec/blueprint revision-0025 and revision-0026 paths
+did not exist. Preview exports and proposed records were confined to this draft
+directory; neither their existence nor hashes supplied issuance or acceptance.
 
 The BP02 proposal adds one normative member and four Decision payloads, completing
 its explicitly deferred lifecycle/selection/qualification meanings and choosing
@@ -49,7 +50,7 @@ BP02 completion. Inherited BP00/BP01/BP03/BP04 meanings are not reopened.
 | Production | Formal activation/environment/readiness and exact approval remain separate from operation/commercial authority | BP02 09 / BP05 12 / BP03 04 |
 | Maturity | Content review/issuance/acceptance precede Contract planning and never imply any platform Gate passed | BP00 protocol / BP05 11 |
 
-## Remaining boundary
+## Proposal-stage boundary (subsequently satisfied)
 
 Independent review must confirm the semantic and packaging proposal. Any findings
 are corrected while these identities remain unissued, then the full changed exact
@@ -61,7 +62,7 @@ those bytes and verify BP02 accepted consumption before BP05 is published/accept
 
 The initial BP02 review found 0 blocker / 3 major / 1 minor; the initial BP05
 review found 0 blocker / 1 major / 0 minor. These findings are retained separately
-from the pending corrected-proposal review, not hidden by writer self-checks.
+from the later corrected-proposal reviews, not hidden by writer self-checks.
 
 - BP02 member-03 scope and deferred descriptions conflicted with completed member
   09. Both locations now give precise completed/private/encoding/unselected and
@@ -90,7 +91,8 @@ BP05 re-review found **0 blocker / 1 major / 0 minor**: the new Environment
 Authority was omitted from the ADR Owner line, and the source-owner summary did
 not name Contract/Application/Deployment authorities. The owner list and both
 normative summaries now retain every source's own authority. No environment
-behavior or subject/Gate ordering changed; BP05 exact re-review remains pending.
+behavior or subject/Gate ordering changed; the subsequent final BP05 re-review
+below closed this finding.
 
 ## Final independent disposition
 
@@ -105,7 +107,23 @@ The reviewed BP02 content is sha256:f919a3bba55c0137f4aae362d366504967590935e9c4
 its proposed record is sha256:b001e7701c62dee517f15a5db025494e514896884e1b65346b6f2be8e7c46fad.
 The reviewed BP05 content is sha256:2130410c3377807a2641190bd106d968df31c6a1ad19efa87cc682cdfff91bc2;
 its proposed record is sha256:e5c21c88b90275693570a47477cb40fa0614eeeabddd09223748da5a851ccde3.
-These are content bindings for unissued proposals, not an acceptance or external
-trust action. The final ProjectControl state update changes no reviewed preview,
+These content bindings alone were not an acceptance or external trust action.
+The later owner action is recorded below. The ProjectControl state update changes no reviewed preview,
 ADR payload, proposed record or identity/path set; its writer self-check covers
 only accurate recording of the received reviews and current next action.
+
+## Owner-confirmed materialization and accepted consumption
+
+After the exact reviewed proposals were presented, the owner confirmed their
+issuance, paths and separate acceptance/trust bindings. r25 current/no-Git strict
+accepted consumption completed before r26 materialization. r26 then passed its own
+current/no-Git strict accepted consumption. Both packages and AcceptanceRecords
+match the reviewed preview/proposed bytes exactly; no canonical payload was edited.
+The preview copies remain reference material, not selected architecture authority.
+
+The candidate-only self-test initially rejected the already accepted r25 package
+because it contained AcceptanceRecord. The corrected validation uses the identical
+record-free preview for candidate adversarial checks and the actual recorded package
+for accepted-consumption checks. Both modes pass; this invocation correction did
+not repair or rebind an issued identity. Temporary owned exports were cleaned up.
+Final Repository copy/trust/current-reader review is pending.

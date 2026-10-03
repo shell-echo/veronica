@@ -2,7 +2,7 @@
 
 ## Status and authorization
 
-`in_progress / drafting`. F01 Contract state-machine work is blocked by a verified
+`in_progress / independent-review-pending`. F01 Contract state-machine work is blocked by a verified
 BP01 authority gap. The owner requests autonomous completion; proposal authoring,
 validation, independent review/correction and local commits are authorized. Existing
 r26 remains the selected accepted input. No push, installation, network, runtime,
@@ -87,6 +87,30 @@ Scratch is only exclusively created children under plans/bp01_execution_state_dr
 Set TMPDIR there for the existing verifier self-tests; remove owned scratch. All
 accepted packages, CT00-CT05, tools and .f4-research-capture-parent remain unchanged.
 
+## Exact proposed issuance and acceptance packet
+
+The existing protocol identities are veronica-blueprint-standalone-successor-metadata-v1,
+veronica-blueprint-standalone-successor-c14n-v2, veronica-adr-c14n-v2,
+veronica-blueprint-acceptance-v1 and veronica-blueprint-acceptance-c14n-v1.
+No new protocol is proposed. The ordered members are exactly the 15 preview member
+paths listed above, in that order; verify_revision.py is noncanonical. Their actual
+writer paths remain inactive pending the owner's exact reviewed issuance.
+
+Proposed Blueprint Digest: sha256:b4050ca0e2cbfc6d21228fc86e1c017538fc696b21ff2ed057260af3b50dade1.
+Proposed record identity: aa65ed48-1462-4711-990a-7f85ee1ee00a.
+Proposed authority: veronica-repository-owner.
+Proposed record Digest: sha256:8444b621e4915d77fdb696f903ed3122639923a2678bced80c2306fa688f8e04.
+All 56 ordered ADR identity/Digest bindings are explicit in the preview DECISIONS
+and the separate PROPOSED_ACCEPTANCE_RECORD; no lookup or inferred union is used.
+The record's accepted token describes proposed bytes only and has no authority here.
+
+After a zero-finding independent review, one concrete owner action may explicitly
+issue the exact r27 and two new ADR identities/paths, authorize byte-identical copy
+of the 15 members/helper, and separately accept those exact bytes with the proposed
+record plus this package-external authority/record/Digest tuple. These are distinct
+semantic actions even if the owner confirms them together. Until then do not create
+the actual spec package/record, select r27, or dispatch affected Contract work.
+
 ## Non-goals and alternatives
 
 No new public surface, Kernel admission promotion, target registration, framework
@@ -143,4 +167,9 @@ reconciliation before claiming r27 compatibility. Full Contract/Application rema
 
 ## Validation and review record
 
-Pending. Execution baseline is locked in task context; no Git identity is a semantic input.
+Accepted r26 verification passes. Current and no-Git proposal candidate self-tests
+pass; all 54 inherited payloads are byte-identical, all 56 effective ADRs and 15
+canonical members bind, and proposed-record consistency passes. Exact 23-path,
+text/link/syntax and standard Git checks pass; protected inputs are unchanged and
+owned scratch is empty. Independent security and semantic reviews are pending.
+Execution baseline is locked in task context; no Git identity is a semantic input.

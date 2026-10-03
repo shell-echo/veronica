@@ -58,9 +58,10 @@ A 工具链准入、B 有限候选实现、C 验证和审查均已闭合。当�
 交付保持 **unissued partial Contract candidate**，不是完整 Contract 或平台 Gate 通过。
 
 当前执行 [CT02：归属关系、作用域与操作主体引用](plans/CT02_LINEAGE_SCOPE_AND_ACTOR.md)，
-`in_progress / independent-review-pending`。计划与实现已完成；当前／无 Git 导出均通过
-**57 个样例、29 项测试**，CT01 回归及 r26 strict consumption 均通过。
-下一步完成独立审查、必要修正和本地收口。无新增依赖／安装／服务，身份与作用域不产生授权。
+`in_progress / correction-review-pending`。安全初审的 1 项 Major（执行文件完整性与隔离启动）
+已修正，语义初审为 **0/0/0**；当前／无 Git 隔离执行均通过 **57 个样例、33 项测试**，
+CT01 回归及 r26 strict consumption 均通过。下一步复审修正并本地收口。
+无新增依赖／安装／服务，身份与作用域不产生授权。
 后续仍为领域规则、治理／Gate／证据规则、完整 Contract 收口和 Application。
 架构、CT00、CT01 各自剩余 0 项。本轮内容已本地提交，**未推送**；远端不包含本轮新提交。
 

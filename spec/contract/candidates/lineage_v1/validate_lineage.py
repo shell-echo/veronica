@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
 """CT02 unissued static lineage candidate; no authentication or operation authority."""
+import sys
+if not (sys.flags.isolated and sys.flags.no_site and sys.dont_write_bytecode):
+    raise RuntimeError('Use the CT02 verified run.py bootstrap; direct startup is unadmitted')
 import argparse
 import copy
 import hashlib
@@ -7,7 +10,6 @@ import importlib.metadata
 import json
 from pathlib import Path
 import platform
-import sys
 import types
 
 ROOT = Path(__file__).resolve().parent

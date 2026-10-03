@@ -117,6 +117,13 @@ or file, unexpected exception or disagreement. Source keys map to README's trace
 | semantic | ungoverned-actor, authentication-unresolved, duplicate-authentication, authorization-required | Required fixture assertion missing/conflicting, or operation authorization absent. |
 | semantic | duplicate-fixture | Test identity collision, not a domain fact. |
 
+The supported run.py entry checks exact cached archive hashes and the entire
+runtime/site-packages tree before starting isolated Python without site processing.
+Only archive-declared runtime symlinks and enumerated installer RECORD differences
+are allowed; no added pyc/.pth/startup module is accepted. Installed RECORD does not
+supply trusted package hashes or import paths. The launcher never executes generated
+venv console scripts. Host/OS trust and exclusive filesystem ownership are external
+preconditions, and pre/post checks do not prevent adversarial concurrent replacement.
 Dependency/runtime drift raises an environment error before consuming fixtures.
 Success labels are snapshot-context-valid, snapshot-scope-valid/compatible,
 snapshot-actor-valid and snapshot-existing-bindings-preserved, or canonical hex.

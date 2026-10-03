@@ -2,7 +2,7 @@
 
 ## Status and authorization
 
-`in_progress / independent-review-pending`. The owner authorized continuing the remaining work
+`in_progress / correction-review-pending`. The owner authorized continuing the remaining work
 and local commits. Complete this slice's implementation, validation, independent
 review and correction without another routine confirmation. No push, PR, deployment
 or external publication. The writer locks the unchanged execution baseline in task
@@ -146,6 +146,7 @@ One writer owns only:
 - spec/contract/candidates/lineage_v1/fixtures/scopes.json.
 - spec/contract/candidates/lineage_v1/fixtures/actors.json.
 - spec/contract/candidates/lineage_v1/validate_lineage.py.
+- spec/contract/candidates/lineage_v1/run.py (stdlib-only offline integrity bootstrap).
 - spec/contract/candidates/lineage_v1/tests/test_lineage_contract.py.
 
 Temporary checks only in exclusively created plans/contract_foundation/.checks/ct02-*
@@ -164,11 +165,25 @@ corrected under this plan before acceptance; a consumed input is never silently 
    security/shared-contract boundaries, fix findings within scope, and close with
    local commits. These are fixed phases, not additional approval requests.
 
-Use the existing tools/contract/.venv/bin/python -B for:
+The initial direct-interpreter checks below passed but do not establish installed
+byte integrity. Review finding CT02-SEC-R1-M1 requires the isolated bootstrap before
+any further candidate import. Invoke run.py with cleared environment and trusted
+host /usr/bin/python3 -I -S -B. It reads the existing exact runtime/wheel archives,
+verifies lock/size/SHA, and compares runtime and installed site-packages members
+before invoking the checked runtime with -I -S -B and an explicit site path. No
+extraction, installation, .pth processing, dependency acquisition or tools mutation.
+Trusted host/OS and absence of a concurrent malicious filesystem writer are explicit
+preconditions, not properties this bootstrap can prove. The same entry supplies:
 
 - spec/contract/candidates/lineage_v1/validate_lineage.py --self-test.
 - -m unittest discover -s spec/contract/candidates/lineage_v1/tests -p 'test_*.py'.
 - Both existing CT01 self-test and test suite as compatibility regression.
+
+Add negative checks for modified installed Python/native bytes, added startup hooks,
+extra/missing members, symlink/path and lock/archive drift, with no import on failure;
+cwd/environment shadowing must not execute. Synthetic/copy-only checks use owned
+ct02-* scratch, never mutate the admitted environment. A relocated source export
+may name the existing verified tool root explicitly; it does not copy/install tools.
 
 Verify all scope/actor branches, same- vs cross-lineage, wrong typed/missing parents,
 duplicate/retired identities, NFC/case/partition behavior, shared external label
@@ -201,21 +216,27 @@ indexed slice/revision and consumer compatibility treatment.
 
 Ready-input checks passed: branch/HEAD/three trees, accepted r26, exact helper/schema/
 lock hashes and existing Python 3.13.16/eight-package closure. Implementation is
-complete. Current and relocated no-Git validation both passed all 57 CT02 cases and
-29 unit tests; unchanged CT01 regression passed all 78 cases and 32 tests. Strict
-accepted r26 consumption passed in both locations. Export scratch was removed.
-Independent non-author exact-candidate review is pending; the candidate is not yet
-accepted. Detailed results and remaining limitations are in
+complete. Initial security review was 0 blocker / 1 major / 0 minor; semantic review
+was 0/0/0. The startup/integrity finding is corrected and awaits exact-candidate
+re-review. Current and relocated no-Git isolated validation both passed all 57 CT02
+cases and 33 unit tests; unchanged CT01 regression passed all 78 cases and 32 tests.
+Strict accepted r26 consumption passed in both locations. Export/copy scratch was
+removed. The candidate is not yet accepted. Detailed results and remaining limitations are in
 [CT02_REVIEW.md](contract_foundation/CT02_REVIEW.md).
 
 ## Deviation
 
-None. No repeated dependency admission or separate plan-review loop is added because
-all tools are already admitted and source rules are present. Required independent
-review applies to the exact implemented candidate, including this plan's boundaries.
+Independent security review found that version-only environment checks do not prove
+installed bytes and direct interpreter startup can process hooks before validation.
+The plan adds one bootstrap file before writing it, and strengthens launch/byte-drift
+tests using already admitted artifacts. This changes the execution safeguard, not
+dependencies or domain semantics. No repeated dependency admission, install or
+separate plan-review loop is added. Review still applies to the exact candidate.
 
 ## Remaining risk and subsequent work
 
+Trusted host/OS and absence of concurrent malicious filesystem replacement remain
+execution preconditions; pre/post integrity checks do not provide an OS sandbox.
 Static fixture assertions cannot establish production authentication, governance,
 currentness, atomic lineage claims, migrations or authorization. Fixture spaces are
 synthetic, and no production identity has been issued. CT01 native-parser/provenance

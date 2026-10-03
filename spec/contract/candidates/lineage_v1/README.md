@@ -27,8 +27,17 @@ Read-only implementation reuse from [CT01](../identity_v1/README.md):
 | identity_v1/schemas/identity.schema.json | `de9ffb4d231774c3edd6581386e3d20d60a41c82bbbe81d9acc11ed52a70bdc4` |
 | tools/contract/requirements.lock | `2e1b18cbfcfaa0aadfb2850db4d1879db7af9ab500a8d7af7e4c5c6dab41e166` |
 
-The loader verifies bounded bytes before import and executes exactly those checked
-helper bytes. No fixture controls a Python path/module/checker. It checks the already
+The supported run.py entry verifies the exact lock and nine cached archives, then
+compares the extracted runtime and installed site-packages against archive members
+before importing dependencies. It rejects extra/missing/changed files, executable
+startup hooks and path/link drift. Only the archive-declared runtime symlinks and
+the installer's precisely checked RECORD rewrite are allowed. Declared console-script
+metadata rows are enumerated; those scripts are neither imported nor executed.
+The trusted host starts with -I -S -B; the verified runtime receives the same flags,
+a minimal environment and the explicit verified site path. No .pth/site startup
+or cwd/PYTHONPATH module discovery. Verification repeats after the child exits.
+The candidate loader also verifies bounded helper bytes before executing those exact
+bytes. No fixture controls a Python path/module/checker. It checks the already
 admitted CPython 3.13.16/Darwin arm64/eight-package closure. A new platform, dependency
 or changed input requires review; there is no online discovery or automatic install.
 Reuse is for encoding mechanics only, not for CT01's synthetic note resolver.
@@ -78,20 +87,26 @@ The existing environment and admission are documented in
 From the repository root:
 
 ```sh
-tools/contract/.venv/bin/python -B spec/contract/candidates/lineage_v1/validate_lineage.py --self-test
-tools/contract/.venv/bin/python -B -m unittest discover -s spec/contract/candidates/lineage_v1/tests -p 'test_*.py'
+env -i PATH=/usr/bin:/bin LC_ALL=C /usr/bin/python3 -I -S -B spec/contract/candidates/lineage_v1/run.py ct02-fixtures
+env -i PATH=/usr/bin:/bin LC_ALL=C /usr/bin/python3 -I -S -B spec/contract/candidates/lineage_v1/run.py ct02-tests
 ```
 
 The self-test runs all three declared fixture files and all 57 cases. Its result is
 bounded artifact validation with platform_gate=false and operation_authorized=false.
-Unit tests exercise structural/semantic/security properties and exact errors; no live
-service, credentials, installation or network. Malformed files/checks are never skipped.
+The 33 unit tests exercise structural/semantic/security properties and exact errors,
+including copied-tool byte corruption, startup hooks and cwd/environment shadowing;
+no live service, credentials, installation or network. Malformed files/checks are never skipped.
 [ENCODING.md](ENCODING.md) defines fields, limits, errors and output meanings.
 
 No-Git relocation requires both candidate directories, the selected r26 package and
-tools/contract source/lock, with the separately admitted interpreter. Run both CT01
-and CT02 suites plus r26 strict accepted consumption. No historical package, Git
-object database, cwd module discovery or remote resolver supplies current meaning.
+tools/contract source/lock, with the separately admitted tool tree and cached archives.
+Pass --tool-root /absolute/path/to/tools/contract before the mode for a relocated
+export; both source and tool locks must match the pinned hash. Modes ct01-fixtures
+and ct01-tests run unchanged CT01 through the same checked runtime. Run both pairs
+plus r26 strict accepted consumption. No historical package, Git object database,
+cwd module discovery or remote resolver supplies current meaning. Direct candidate
+startup is unsupported and rejects before importing the helper unless isolation and
+no-site flags are present; use the complete bootstrap, not just those flags.
 
 ## Remaining work and risk
 
@@ -102,3 +117,7 @@ identity spaces, typed domain fact resolvers, F00 composition/manifest/surface c
 F01-F11 and full Contract conformance/compatibility/Gate remain further work. Application
 is not started by these results. CT01's admitted library/provenance and flat-CBOR risk
 limits remain; this candidate does not broaden the native decoder profile.
+The host /usr/bin/python3, host OS and reviewed source must already be trusted.
+Pre/post byte checks detect ordinary drift, not an adversary concurrently replacing
+filesystem bytes between checks and execution. Exclusive tool/source ownership is
+a precondition; this is not an operating-system execution sandbox.

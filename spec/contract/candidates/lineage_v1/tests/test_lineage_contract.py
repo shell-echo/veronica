@@ -5,6 +5,8 @@ import json
 from pathlib import Path
 import shutil
 import socket
+import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -13,6 +15,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import validate_lineage as v
+import run as bootstrap
 
 CHECKS = ROOT.parents[3] / 'plans/contract_foundation/.checks'
 
@@ -267,6 +270,121 @@ class LineageTests(unittest.TestCase):
         lock['runtime']['version'] = '0.0.0'
         with self.assertRaises(RuntimeError):
             v.check_environment(lock)
+
+
+class BootstrapTests(unittest.TestCase):
+    def test_installed_byte_drift_and_startup_hooks_reject_before_import(self):
+        CHECKS.mkdir(exist_ok=True)
+        tools = Path(sys.base_prefix).parents[2]
+        lock = json.loads((tools / 'requirements.lock').read_text())
+        with tempfile.TemporaryDirectory(prefix='ct02-copied-tools-', dir=CHECKS) as name:
+            root = Path(name)
+            copied = root / 'tools'
+            (copied / 'artifacts').mkdir(parents=True)
+            shutil.copy2(tools / 'requirements.lock', copied / 'requirements.lock')
+            for item in [lock['runtime'], *lock['wheels']]:
+                shutil.copy2(tools / 'artifacts' / item['filename'], copied / 'artifacts' / item['filename'])
+            shutil.copytree(tools / 'artifacts/runtime', copied / 'artifacts/runtime', symlinks=True)
+            site = copied / '.venv/lib/python3.13/site-packages'
+            shutil.copytree(tools / '.venv/lib/python3.13/site-packages', site)
+            python, _ = bootstrap.verify_tools(copied)
+            marker = root / 'executed'
+            poison = ('from pathlib import Path;Path(%r).touch()\n' % str(marker)).encode()
+            mutations = [site / 'cbor2/__init__.py', next((site / 'cbor2').glob('*.so')),
+                         copied / 'artifacts/runtime/python/lib/python3.13/json/__init__.py', python,
+                         site / 'injected.pth', site / 'sitecustomize.py', site / 'unused.pyc']
+            for path in mutations:
+                with self.subTest(path=str(path.relative_to(copied))):
+                    before = path.read_bytes() if path.exists() else None
+                    path.write_bytes(poison)
+                    result = subprocess.run(['/usr/bin/python3', '-I', '-S', '-B', str(ROOT / 'run.py'),
+                                             '--tool-root', str(copied), 'ct02-fixtures'],
+                                            capture_output=True, text=True, env={'PATH': '/usr/bin:/bin', 'LC_ALL': 'C'})
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn('CT02 bootstrap:', result.stderr)
+                    self.assertEqual(result.stdout, '')
+                    self.assertFalse(marker.exists())
+                    if before is None:
+                        path.unlink()
+                    else:
+                        path.write_bytes(before)
+            bootstrap.verify_tools(copied)
+
+    def test_cwd_pythonpath_and_loader_environment_do_not_reach_child(self):
+        CHECKS.mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix='ct02-shadow-', dir=CHECKS) as name:
+            root = Path(name)
+            marker = root / 'shadow-executed'
+            poison = 'from pathlib import Path;Path(%r).touch();raise RuntimeError("shadow")\n' % str(marker)
+            for module in ['json', 'pathlib', 'sitecustomize', 'jsonschema', 'cbor2']:
+                (root / (module + '.py')).write_text(poison)
+            tools = Path(sys.base_prefix).parents[2]
+            result = subprocess.run(['/usr/bin/python3', '-I', '-S', '-B', str(ROOT / 'run.py'),
+                                     '--tool-root', str(tools), 'ct02-fixtures'], cwd=root,
+                                    env={'PATH': '/usr/bin:/bin', 'LC_ALL': 'C', 'PYTHONPATH': str(root)},
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(json.loads(result.stdout)['total'], 57)
+            self.assertFalse(marker.exists())
+            with patch.object(bootstrap, 'verify_tools', return_value=(Path('/checked/python'), Path('/checked/site'))), \
+                    patch.object(bootstrap.subprocess, 'run') as child, \
+                    patch.object(sys, 'argv', ['run.py', 'ct02-fixtures']), \
+                    patch.dict(os.environ, {'DYLD_INSERT_LIBRARIES': '/untrusted/library', 'PYTHONPATH': str(root)}):
+                child.return_value.returncode = 0
+                self.assertEqual(bootstrap.main(), 0)
+                self.assertEqual(child.call_args.kwargs['env'], {'PATH': '/usr/bin:/bin', 'LC_ALL': 'C', 'LANG': 'C'})
+                self.assertEqual(child.call_args.args[0][1:4], ['-I', '-S', '-B'])
+
+    def test_tree_missing_extra_links_and_record_closure(self):
+        CHECKS.mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix='ct02-tree-', dir=CHECKS) as name:
+            root = Path(name)
+            file = root / 'package.py'
+            content = b'checked bytes'
+            expected = {'package.py': ('file', len(content), bootstrap.digest(content))}
+            with self.assertRaises(ValueError): bootstrap.verify_tree(root, expected)
+            file.write_bytes(content)
+            bootstrap.verify_tree(root, expected)
+            (root / 'extra').touch()
+            with self.assertRaises(ValueError): bootstrap.verify_tree(root, expected)
+            (root / 'extra').unlink()
+            file.unlink(); file.symlink_to(ROOT / 'run.py')
+            with self.assertRaises(ValueError): bootstrap.verify_tree(root, expected)
+            with self.assertRaises(ValueError): bootstrap.unlinked(file)
+        expected_record = {'package.py': ('sha256=' + 'A' * 43, '13'), 'd.dist-info/RECORD': ('', '')}
+        good = ('package.py,sha256=' + 'A' * 43 + ',13\nd.dist-info/RECORD,,\n').encode()
+        bootstrap.installed_record(good, expected_record, set())
+        for bad in [good + b'extra,,\n', good + good, good.replace(b',13', b',14')]:
+            with self.assertRaises(ValueError): bootstrap.installed_record(bad, expected_record, set())
+
+    def test_archive_path_type_duplicate_and_integrity_rejection(self):
+        import io
+        import tarfile
+        import zipfile
+        for name in ['../escape', '/absolute', 'a//b', 'a/./b', 'a\\b']:
+            with self.assertRaises(ValueError): bootstrap.safe_name(name)
+        for kind in ['duplicate', 'escape', 'hardlink']:
+            raw = io.BytesIO()
+            with tarfile.open(fileobj=raw, mode='w:gz') as tar:
+                info = tarfile.TarInfo('python/bin/python3.13')
+                if kind == 'escape':
+                    info.type = tarfile.SYMTYPE; info.linkname = '../../../outside'
+                elif kind == 'hardlink':
+                    info.type = tarfile.LNKTYPE; info.linkname = 'python/bin/x'
+                tar.addfile(info)
+                if kind == 'duplicate': tar.addfile(info)
+            with self.assertRaises(ValueError): bootstrap.runtime_entries(raw.getvalue())
+        raw = io.BytesIO()
+        with zipfile.ZipFile(raw, 'w') as wheel:
+            wheel.writestr('evil.pth', 'import evil')
+        with self.assertRaises(ValueError): bootstrap.wheel_entries(raw.getvalue(), {'name': 'x', 'version': '1'})
+        CHECKS.mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix='ct02-artifact-', dir=CHECKS) as name:
+            path = Path(name) / 'wheel'
+            path.write_bytes(b'wrong')
+            with self.assertRaises(ValueError): bootstrap.artifact(path, {'size': 5, 'sha256': '0' * 64})
+            (Path(name) / 'requirements.lock').write_bytes(b'wrong lock')
+            with self.assertRaises(ValueError): bootstrap.verify_tools(Path(name))
 
 
 if __name__ == '__main__':

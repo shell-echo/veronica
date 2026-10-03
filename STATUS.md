@@ -1,9 +1,10 @@
 # Veronica 项目状态
 
-> 最后更新：2026-10-03
+> 最后更新：2026-10-04
 
-**架构设计已完成并正式接受；当前选定完整 Blueprint 为 r26。** BP00-BP05、BP02
-生命周期补全及 T1-T7 有界可行性工作均已闭合。本轮架构内容剩余 **0 项**。
+**当前选定已接受 Blueprint 为 r26；F01 实现核对发现 BP01 执行状态机仍有权威缺口。**
+此前“架构全部完成、剩余 0 项”的表述不再适用于当前发现。r26 的接受记录与 T1-T7 受限结论保留；
+受影响的 WorkOrder／AgentRun Contract 写入暂停，正在准备独立架构补全方案。
 Contract 的身份／引用、归属关系／作用域／操作主体、表面分级／准入、事实所有权／观测以及适用性／可移植性静态候选已完成验证及独立审查；完整 Contract、Application、
 平台 Kernel freeze、Gate、部署和生产批准尚未交付。
 
@@ -78,15 +79,16 @@ r26 strict consumption 均通过。无新增依赖／安装／服务，身份与
 安全与语义独立审查各为 **0/0/0**，无开放 finding，三个阶段完成，**本切片剩余 0 项**。
 静态检查保留独立资格检查点、零公开目标下的 Kernel 义务和双真实实现必要声明条件；不签发资格或 Gate。
 
-下一项覆盖为 **F01：Execution、Context 与 Workspace**。先依据 CT00 义务清单和 accepted r26 member 02
-及对应跨 owner 输入，索引范围明确的实现计划，再实施领域状态／引用规则与正负向测试。
+当前执行 [BP01 执行状态机补全方案](plans/BP01_EXECUTION_STATE_COMPLETION.md)，`in_progress / drafting`。
+r26 member 01/02 与 BP01 ADR 未给出 WorkOrder／AgentRun 的闭合状态转换表，而 member 11 禁止 Contract 自行补写。
+先完成独立 BP01 语义与 BP00 Admission/Execution 接口修正提案、完整预览、验证和审查，再请求一次精确发行／接受。
+F01 实现须等待该上游闭合。当前 r26 不原位修改，CT01—CT05 已完成的有限范围不被重新标为失败。
 F00.3 的 Blueprint 完整性与接受机制继续原样复用；新 Contract 包与接受规则待领域定义闭合后完成。
 剩余范围包括 F01-F11 领域／治理／Gate／证据规则、完整 Contract 收口和 Application。
-这些是覆盖范围，不是已经拆定的实施步骤数。架构及 CT00-CT05 各自剩余 0 项，完整项目尚未完成。
+这些是覆盖范围，不是已经拆定的实施步骤数。CT00-CT05 各自剩余 0 项；当前 BP01 补全及完整项目尚未完成。
 本轮内容已本地提交，**未推送**。
 
-继续工作时先读取根 `AGENTS.md`、本文件和[计划索引](plans/README.md)，再读取
-[CT00 义务清单](plans/contract_foundation/AUTHORITY_INVENTORY.md) 的 F01、对应编码方案与 accepted r26 输入来建立下一切片。
+继续工作时先读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)、当前 BP01 补全计划及其精确输入。
 CT05 已关闭；其计划和审查记录供按需核对，不需要重复实施或重新审查。
 在当前 checkout 内先核对 branch/HEAD、working/staged/untracked；不要默认切到另一工作树，
 也不要把下方归档路线中的旧 next-action、unknown 或授权状态当作当前执行指令。

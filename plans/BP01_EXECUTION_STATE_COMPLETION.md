@@ -1,0 +1,146 @@
+# BP01 execution-state completion proposal
+
+## Status and authorization
+
+`in_progress / drafting`. F01 Contract state-machine work is blocked by a verified
+BP01 authority gap. The owner requests autonomous completion; proposal authoring,
+validation, independent review/correction and local commits are authorized. Existing
+r26 remains the selected accepted input. No push, installation, network, runtime,
+Contract write or actual new canonical package/acceptance is authorized by this plan.
+
+## Scope and evidence
+
+r26 member 01 assigns exact execution state machines to BP01; member 02 and all eight
+BP01 ADRs define CAS, A/B/C, topology and recovery boundaries but contain no closed
+WorkOrder/AgentRun state vocabulary or transition matrix. Member 11 prohibits
+Contract from deciding missing state transitions or terminal meaning. The CT00 F01
+inventory's reference to a source transition matrix is therefore not implementable.
+
+Prepare one complete non-authoritative r27 preview: BP01 owns lifecycle states,
+transition predicates, admission consumption, root/child propagation, cancellation,
+pause/recovery, terminal closure and adversarial cases. A BP00 interface amendment
+aligns member-01 Admission/Execution rows with the already explicit member-04 rule:
+BP03 issues admission and BP01 alone consumes it to create WorkOrder state. No change
+to BP03 grant/approval/accounting, BP04 physical outcome or BP02 completion owners.
+Retain all existing Context/Workspace/source-cut rules; this is an execution-state
+completion, not a claim that every future Contract type is finished.
+
+## Applicable inputs
+
+Root AGENTS, spec/blueprint/AGENTS, current STATUS/index, CT00 F01 inventory and encoding
+design; selected r26 all local members/effective ADRs, especially 01/02/04/05/08/11
+and ADR-BP00-008-R4 plus BP01-001 through BP01-008. Existing acceptance/issuance
+protocol implementation is reused unchanged except revision and ordered ADR constants.
+
+Selected Blueprint Digest: sha256:2130410c3377807a2641190bd106d968df31c6a1ad19efa87cc682cdfff91bc2.
+Authority: veronica-repository-owner; record identity: a8edc184-1235-4ca3-b0c8-d7db8e53f2ad;
+record Digest: sha256:e5c21c88b90275693570a47477cb40fa0614eeeabddd09223748da5a851ccde3.
+No history, sibling package or Git object supplies semantics. Input byte hashes:
+
+- 01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md: sha256:18caf78addca38f0acfe4d18a8024a64fa2a782c65e11007882202506277fe4e
+- 02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md: sha256:db822ea697ce33bfc96f5cf1dacb3095c8a848d3b1b203a7a38e059c2263b072
+- 04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md: sha256:d261a4aaab39a6639ed2479e75a82d30570404c24e566e104ed92037c99514cb
+- 05_TECHNICAL_USAGE_BUDGET_AND_SETTLEMENT.md: sha256:c285589228271888a096d52019eff857c2c461f49b1f431620f709342b296961
+- 08_CONTROL_PLANE_RELIABILITY_AND_OPERABILITY.md: sha256:5ebc3c5833e8b34259ba464c4bbbd6adaea3f8cf46d1e28641a2df26cb6cd21b
+- 11_ARCHITECTURE_ACCEPTANCE.md: sha256:270da38d347071662f9e21be49341cd9860b6ff0ee8c9763136811e050af36d2
+- DECISIONS.md: sha256:359441450dead9320e7aec1f857227b758208831b740ff09c763c9e76d5c8b91
+- verify_revision.py: sha256:9c7f4585ffe334e99bdf8aea0c2198588e41aeecf770b311951a7bbb80ea6745
+
+## Proposed identity and exact ownership
+
+Propose (do not issue) veronica-blueprint-kernel-v1-revision-0027,
+ADR-BP00-009-R1 and ADR-BP01-009-R1. Preserve all 54 inherited ADR payloads and append
+these two in that order, giving 56 effective entries without replacement. Existing
+metadata/canonicalization/record protocols remain unchanged. Proposed eventual
+canonical paths are the preview paths below with only the draft transport prefix
+plans/bp01_execution_state_draft/preview-r27/ removed. Their actual spec paths are
+NOT in this writer set. The future ACCEPTANCE_RECORD is a separate noncanonical
+file under that eventual package; its proposed bytes remain outside the preview.
+
+One writer owns exactly these 23 files:
+
+- README.md
+- STATUS.md
+- plans/README.md
+- plans/BP01_EXECUTION_STATE_COMPLETION.md
+- plans/bp01_execution_state_draft/REVIEW.md
+- plans/bp01_execution_state_draft/CASES.md
+- plans/bp01_execution_state_draft/PROPOSED_ACCEPTANCE_RECORD
+- plans/bp01_execution_state_draft/preview-r27/spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/00_ARCHITECTURE_BASELINE.md
+- plans/bp01_execution_state_draft/preview-r27/spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md
+- plans/bp01_execution_state_draft/preview-r27/spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md
+- plans/bp01_execution_state_draft/preview-r27/spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md
+- plans/bp01_execution_state_draft/preview-r27/spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md
+- plans/bp01_execution_state_draft/preview-r27/spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/05_TECHNICAL_USAGE_BUDGET_AND_SETTLEMENT.md
+- plans/bp01_execution_state_draft/preview-r27/spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md
+- plans/bp01_execution_state_draft/preview-r27/spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/07_UNTRUSTED_CONTENT_SKILL_AND_ARTIFACT_SECURITY.md
+- plans/bp01_execution_state_draft/preview-r27/spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/08_CONTROL_PLANE_RELIABILITY_AND_OPERABILITY.md
+- plans/bp01_execution_state_draft/preview-r27/spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md
+- plans/bp01_execution_state_draft/preview-r27/spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/10_KERNEL_WITNESS_AND_EVALUATION.md
+- plans/bp01_execution_state_draft/preview-r27/spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/11_ARCHITECTURE_ACCEPTANCE.md
+- plans/bp01_execution_state_draft/preview-r27/spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/12_EXTENSION_AND_KERNEL_FREEZE.md
+- plans/bp01_execution_state_draft/preview-r27/spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/DECISIONS.md
+- plans/bp01_execution_state_draft/preview-r27/spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/README.md
+- plans/bp01_execution_state_draft/preview-r27/spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/verify_revision.py
+
+Scratch is only exclusively created children under plans/bp01_execution_state_draft/.checks/.
+Set TMPDIR there for the existing verifier self-tests; remove owned scratch. All
+accepted packages, CT00-CT05, tools and .f4-research-capture-parent remain unchanged.
+
+## Non-goals and alternatives
+
+No new public surface, Kernel admission promotion, target registration, framework
+state alias, runtime mechanism, resource allocation or gate result. Reuse existing
+immutable decisions, CAS/current slots, idempotency and Outbox/inbox semantics.
+Framework-owned lifecycle aliases cannot define Veronica facts. A generic workflow
+or policy engine cannot decide this missing domain meaning; no technical selection
+or custom scheduler/runtime is introduced. An explicit platform-owned transition
+matrix is the architecture alternative selected for review.
+
+## Phases and validation
+
+1. Record the gap and draft complete semantics, alternatives and positive/negative cases.
+2. Build byte-complete standalone preview, proposed record and exact identity/path/tuple
+   proposal. Recompute ADR/Blueprint/record hashes; verify current/no-Git candidate,
+   adversarial self-tests and proposed-record consistency only, never actual acceptance.
+3. Commit exact candidate; obtain independent non-author semantic and security reviews;
+   correct within this unissued proposal; leave one concrete owner issuance/acceptance
+   action only after zero findings. Reviews are internal, not extra owner steps.
+
+Validate path scope, UTF-8/LF/final LF/links, git diff/show --check, inherited payload
+byte equality, unchanged upstream/tools/CT01-CT05 and no actual r27/record issuance.
+Every new transition must have an explicit positive condition and negative boundary;
+review crash/replay/race, root/child, unknown effects, grant non-expansion and A/B/C.
+
+## Stop conditions
+
+Stop affected writes for input drift, unresolved cross-owner authority, missing
+required review or change outside scope. ADR-BP00-008-R4 paragraph 8 requires a
+0/0/0 independent exact-proposal review followed by separate owner issuance of the
+reviewed identities and paths. General permission to continue does not supply this
+not-yet-defined exact issuance or its package-external trust. Do all reviewable work
+before requesting that action; never self-issue acceptance or edit r26 in place.
+
+## Rollback
+
+Only unissued preview bytes may be corrected in this scope. Preserve r26 and prior
+candidates. After a local commit use a new explicit corrective commit, not rewritten
+history. A changed issued identity would require a distinct reviewed successor.
+
+## Deviation
+
+F01 implementation revealed a missing upstream state machine. The prior blanket
+architecture-complete claim is corrected in current navigation; r26's historical
+acceptance and completed CT01-CT05 scope remain intact. No new Contract stub is used
+to hide the gap.
+
+## Remaining risk
+
+A source-complete reviewed proposal still requires owner issuance and acceptance.
+Static review cannot prove runtime CAS, cancellation propagation, cleanup or atomicity.
+Existing unissued Contract candidates pin r26 and require their own later input
+reconciliation before claiming r27 compatibility. Full Contract/Application remain.
+
+## Validation and review record
+
+Pending. Execution baseline is locked in task context; no Git identity is a semantic input.

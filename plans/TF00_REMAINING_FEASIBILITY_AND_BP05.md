@@ -189,3 +189,12 @@ non-loopback listener and prohibited outbound denial probes now precede provider
 itself fails, retain any immutable raw/pending records, restore handlers and fail nonzero; an absent
 RESULT is unaccepted unknown requiring manual recovery, never fabricated success. The invocation is
 still unconsumed, pending corrected exact-candidate review.
+
+T5 first invocation stopped during its HTTP-policy negative canary, before any provider run:
+macOS allowed bind(0.0.0.0,0) but the probe had not called listen, so it did not test the specified
+non-loopback listener boundary. Raw START/OBSERVATION/RESULT remain immutable at t5/; result unknown,
+two probe children reaped and scratch removed. Corrected probe tests bind plus listen as one
+operation; it must receive PermissionError. No policy is widened. A new, explicitly selected
+`listen-probe` attempt may execute once only after corrected exact review, recording exclusively in
+t5/attempts/listen-probe/. This is a reviewed correction within T5, not an automatic retry. If the
+listener is actually allowed, stop again and assess the isolation boundary; do not weaken the probe.

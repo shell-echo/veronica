@@ -177,15 +177,16 @@ def reduce_result(r,f1):
     return f1.derive_hypothesis('T5',candidates,True,True,False,None,False).value
 
 
-def publish(r,f1,sig):
+def publish(r,f1,sig,output_dir=None):
+    output_dir=output_dir or HERE
     # Raw record first. If storage itself fails, keep any immutable received record /
     # exclusive pending file, restore handlers and return nonzero; never invent a RESULT.
     try:
-        terminal.exclusive_json(HERE/'OBSERVATION.json',r)
+        terminal.exclusive_json(output_dir/'OBSERVATION.json',r)
         r['proposed_T5']='unknown'
         try:r['proposed_T5']=reduce_result(r,f1)
         except BaseException as exc:r['errors'].append('reduction: '+type(exc).__name__+': '+str(exc))
-        terminal.exclusive_json(HERE/'RESULT.json',r)
+        terminal.exclusive_json(output_dir/'RESULT.json',r)
         return 0 if r['proposed_T5']=='pass' else 2
     finally:sig.__exit__(None,None,None)
 
@@ -204,11 +205,14 @@ def sandbox_checks(ps,root):
     return outcomes
 
 
-def execute(reviewed):
+def execute(reviewed,attempt=None):
     f1=preflight()
     if reviewed!=candidate_digest():raise ValueError('reviewed digest mismatch')
-    if (HERE/'START.json').exists():raise RuntimeError('consumed invocation')
-    terminal.exclusive_json(HERE/'START.json',{'candidate_digest':reviewed})
+    if attempt not in (None,'listen-probe'):raise ValueError('unknown attempt')
+    output_dir=HERE if attempt is None else HERE/'attempts'/attempt
+    if (output_dir/'START.json').exists():raise RuntimeError('consumed invocation')
+    output_dir.mkdir(parents=True,exist_ok=True)
+    terminal.exclusive_json(output_dir/'START.json',{'candidate_digest':reviewed})
     r={'candidate_digest':reviewed,'runs':[],'replacement':[],'errors':[],'cleanup':False};root=None;ps=None
     sig=terminal.Signals();sig.__enter__()
     try:
@@ -241,12 +245,12 @@ def execute(reviewed):
         if root:shutil.rmtree(root)
         r['cleanup']=root is None or not root.exists()
     except BaseException as exc:r['errors'].append('cleanup: '+str(exc))
-    return publish(r,f1,sig)
+    return publish(r,f1,sig,output_dir)
 
 
 def main():
-    p=argparse.ArgumentParser();p.add_argument('--execute',action='store_true');p.add_argument('--reviewed-digest');a=p.parse_args()
-    if a.execute:return execute(a.reviewed_digest)
+    p=argparse.ArgumentParser();p.add_argument('--execute',action='store_true');p.add_argument('--reviewed-digest');p.add_argument('--attempt',choices=['listen-probe']);a=p.parse_args()
+    if a.execute:return execute(a.reviewed_digest,a.attempt)
     f1=preflight();print(json.dumps({'candidate_digest':candidate_digest(),'schedules':[f1.make_fault_schedule(SEED,i,1) for i in range(3)],'executed':False}))
 
 

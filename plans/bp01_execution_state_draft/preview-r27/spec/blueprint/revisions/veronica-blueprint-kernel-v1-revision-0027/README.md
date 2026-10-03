@@ -38,7 +38,7 @@ canonicalization: veronica-blueprint-standalone-successor-c14n-v2
 physical_representation: standalone_snapshot
 digest_algorithm: sha-256
 canonical_package_path: spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027
-declared_digest: sha256:b4050ca0e2cbfc6d21228fc86e1c017538fc696b21ff2ed057260af3b50dade1
+declared_digest: sha256:512cccee277e01769339737c2bec5d4a507d50c578376d4be53e006ab43261fd
 canonical_members:
   - spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/00_ARCHITECTURE_BASELINE.md
   - spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md

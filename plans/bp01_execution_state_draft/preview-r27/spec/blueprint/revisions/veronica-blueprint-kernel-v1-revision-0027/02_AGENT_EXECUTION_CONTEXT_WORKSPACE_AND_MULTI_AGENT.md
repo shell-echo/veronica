@@ -207,9 +207,29 @@ this transaction. No cross-owner distributed transaction is required or implied.
 An immutable transition decision binds the operation, actor/ControlAuthority where
 applicable, exact WorkOrder/run targets, lineage, expected absence/current revisions
 and Digests, requested resulting phases and payload Digest, idempotency identity,
-current final authorization and applicable domain predicates. Missing or conflicting
+the row-specific admission/authorization inputs below and applicable domain predicates. Missing or conflicting
 bindings produce a denied or unresolved decision with no execution successor.
 Only BP01 applies execution state; decision issuance alone applies nothing.
+
+The authorizing input depends on the operation, not merely on the presence of a
+state write:
+
+| Operation class | Exact required authority input |
+|---|---|
+| WorkOrder create / create-root | One current BP03 admitted decision bound to the exact planned WorkOrder/request and its still-valid inputs. No additional OperationAuthorizationDecision is invented for consuming admission. The planned root is the BP01 creation request's unique root for that admitted WorkOrder, not an extra BP03 admission output. |
+| Spawn, activate, continue-wait, record-progress, Handoff, resume | A current BP03 authorized decision for that exact continuation/control operation and its applicable grant, scope, accounting and Capability inputs. Control commands also bind current ControlAuthority and sequence. State consistency alone grants no continuation. |
+| Requested cancellation or pause | Current exact BP03-authorized control command, or an applicable BP03 SystemSafetyInterventionDecision with its actual reduction scope; neither expands rights. A new cancellation through record-drain uses this same rule. |
+| BP01 protective suspension/stop | An exact BP01 decision applying an already governed ownership-loss, revocation, conclusive failure or completion observation within its existing execution boundary. It can only restrict or converge state; it cannot issue BP03 intervention authority, renew a grant or authorize a new effect. |
+| await, confirm-suspend, record-drain without new control request, WorkOrder begin-termination/record-convergence/close and run close | An exact BP01 convergence decision over the owned current state, criteria and referenced source evidence. The already committed reduction/failure/completion decision is retained. Fresh permission to continue business work is not a prerequisite for recording its cessation. |
+
+Pure convergence is limited to execution metadata and already governed evidence
+that BP03 still permits this authority to consume. It cannot read revoked source
+content, ignore classification/retention/handling policy, or treat unavailable proof
+as success. Revocation alone does not prevent writing a safely established terminal
+state; if a required proof cannot lawfully be obtained, the state remains unresolved.
+Every actual cleanup, resource fencing request, dispatch or other external effect
+still requires its own current BP03 authorization and BP04 predicates, even when
+triggered by a permitted state-only transition. A durable intent is not that permission.
 
 Before application, revalidate every required current input and every ancestor
 restriction. An exact same-idempotency, same-payload replay returns the already
@@ -264,12 +284,12 @@ target and ancestor states under the WorkOrder key.
 | spawn | absent | ready | Parent running, WorkOrder open, all ancestors permit new work; exact authorized SpawnDecision and expected-current parent plus expected-absent child; contract child grant/accounting refs and required-result role within parent criteria; atomically parent successor with child binding, child initial revision/current slot, identity claim and both publication intents. |
 | activate | ready | running | First ownership assignment, or the current ownership already assigned by resume, with applicable current BP04 Lease/fencing, authorization, exact source cuts, grants/accounting and required Capability predicates; no ancestor suspending/suspended/stopping/closed or WorkOrder closing/closed. No actual dispatch is implied. |
 | await | running | waiting | Exact governed wait condition and source/side-effect cut, with pending effects explicitly identified; it grants no automatic timeout completion or replay. |
-| continue-wait | waiting | running | Required event/decision has resolved the exact wait condition; current owner/fencing, cuts and authorization still valid; pending dispatch is not silently resent. Otherwise use suspension/recovery, not the old owner. |
+| continue-wait | waiting | running | Required event/decision has resolved the exact wait condition; for Handoff, only the bound direct-child closed terminal/result cut may resolve it as specified below. Current owner/fencing, cuts and authorization remain valid; pending dispatch is not silently resent. Otherwise use suspension/recovery, not the old owner. |
 | record-progress | ready/running/waiting | same phase | Exact authorized source/input update within immutable criteria; preserve phase and ownership generation, except the new state revision generation; cannot expand rights or bypass a lifecycle edge. |
-| handoff | parent running and direct child ready | parent waiting and child running | One exact HandoffDecision, child activation predicates, including first ownership assignment if absent and current applicable fencing; atomically both successors and responsibility transfer/publication; no second active consumer of the transferred responsibility. Other descendants/siblings/ancestors/self/cross-tree targets reject. |
+| handoff | parent running and direct child ready | parent waiting and child running | One exact HandoffDecision, child activation predicates including first ownership assignment if absent and current applicable fencing; atomically both successors, transferred responsibility, the exact child-bound Handoff wait obligation below and both publication intents. No second active consumer; other descendants/siblings/ancestors/self/cross-tree targets reject. |
 | request-suspend | ready/running/waiting | suspending | Exact authorized pause or recovery decision, or applicable BP03 reduction-only intervention; immediately disallow new work for this subtree and publish governed fence/drain requests. Worker loss is evidence for a decision, not a state write. |
 | confirm-suspend | suspending | suspended | Known old execution ownership fenced or never active, descendants quiescent under their own suspension/closure decisions, and one exact checkpoint/source cut; atomically create checkpoint bound to the preceding AgentRun revision and store that checkpoint ref in the suspended successor. Unknown prior effects stay explicitly unknown in it. |
-| resume | suspended | ready | One current recovery decision, exact unused checkpoint bound to this suspended revision's predecessor, current Context/History/Workspace/cuts and authorization, new BP04 Lease/fencing/ownership, and exact latest reconciled succeeded migration if needed; atomically consume checkpoint's unique continuation claim and create one successor/publication. Never reuse the old ownership generation. |
+| resume | suspended | ready/waiting | One current BP01 recovery decision, exact unused checkpoint bound to this suspended revision's predecessor, current Context/History/Workspace/cuts and applicable authorization, new/current BP04 Lease and Fencing inputs, and exact latest reconciled succeeded migration if needed; the BP01 transaction assigns a fresh BP01 execution-ownership generation, consumes the checkpoint's unique continuation claim and creates one successor/publication. Resume to waiting if the checkpoint retains an unconsumed wait obligation, otherwise ready. Never reuse old ownership or old fencing. |
 | request-stop | ready/running/waiting/suspending/suspended | stopping | Current authorized cancellation, conclusive execution-failure decision or satisfied-completion decision; immediately prohibit new work for the subtree, bind termination reasons/source cut, publish drain/child-control intents. Completed output alone cannot apply this operation. |
 | record-drain | stopping | stopping | Exact governed result/reconciliation/cleanup update, preserving no-new-work and cancellation restrictions; changes only bound closure knowledge/reasons, never creates new business work or erases a failed branch. |
 | close | stopping | closed | All execution terminal predicates resolve; choose the exact outcome by the rule below, consume expected-current and publish one immutable terminal result. |
@@ -281,6 +301,25 @@ suspending; this does not authorize business work. request-stop, record-drain an
 close remain possible under ancestor/WorkOrder reduction restrictions, but each
 cleanup or external operation still needs its own current BP03 authorization and
 BP04 predicates. Revocation cannot be bypassed by naming work cleanup.
+
+The Handoff wait obligation binds the exact HandoffDecision, parent waiting
+revision, direct-child identity, transferred responsibility and required child-owned
+terminal/result source cut. Its only resolving proof is that exact child's committed
+closed revision and bound result (including an explicit failed/cancelled/no-result
+branch). The parent continue-wait transaction compares its current wait obligation,
+the matching authoritative child terminal cut and current authorization, atomically
+records the obligation's unique consumption and the parent successor/publication.
+Progress, partial output, child-started events, transport receipts, Adapter callbacks,
+another child's result or a stale/mismatched cut cannot resolve it. A replay returns
+the same parent successor; a duplicate cannot consume it again. A result can resolve
+the wait without satisfying the parent's completion criteria. If cancellation or
+suspension changes the parent first, a late result cannot apply continue-wait against
+the old waiting revision. A checkpoint preserves the unconsumed obligation and
+its original Handoff provenance. Resume restores waiting in this case; continue-wait
+then compares the new current waiting revision carrying that same obligation, not
+the historical waiting revision. No progress/replan/activation/recovery row may
+clear or replace it to bypass the child's terminal/result proof. Stop/close may end
+the parent's continuation without claiming the wait resolved or the result delivered.
 
 For root request-stop, the same transaction moves an open WorkOrder to closing and
 publishes its no-new-work restriction. WorkOrder request-cancel is the root

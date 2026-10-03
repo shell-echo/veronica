@@ -26,10 +26,13 @@ apply to every positive row, not only the examples below.
 | P12 | Handoff running parent to its ready direct child with activation predicates | Atomic parent waiting/child running plus responsibility transfer; no sibling or double consumer |
 | P13 | Request-suspend active run from exact control/recovery/intervention decision | Suspending phase and immediate subtree no-new-work restriction, governed fence/drain intents |
 | P14 | Confirm-suspend after old owner fenced/never active, descendants quiescent, valid cut | One checkpoint referencing predecessor, suspended successor referencing checkpoint; unknown effects remain explicit |
-| P15 | Resume suspended from unused exact checkpoint, fresh owner/fencing, exact succeeded migration when applicable | One ready successor and checkpoint-use claim; no descendant automatically resumes |
+| P15 | Resume suspended from unused exact checkpoint, fresh owner/fencing, exact succeeded migration when applicable | One ready successor, or waiting successor when an unconsumed wait is retained, plus checkpoint-use claim; no descendant automatically resumes |
 | P16 | Request-stop nonclosed/nonstopping run under cancellation/failure/completion decision | Stopping with immutable evidence/reasons and no-new-work; if root, WorkOrder restriction changes atomically |
 | P17 | Record-drain stopping run with exact governed result or a newly authorized cancellation | Stopping successor, preserve all failures/restrictions and update exact closure knowledge |
 | P18 | Run close after all terminal predicates and descendants close | Failure if a required criterion is conclusively defeated; else previously committed cancellation; else proven success; one closed revision |
+| P19 | WorkOrder creation has current admitted decision and required bounded inputs but no extra OperationAuthorizationDecision | Create remains valid under admission authority alone; no undefined second permission is required |
+| P20 | Rights revoked after stop, but BP03 permits the minimum evidence and BP04 cleanup is already known complete | BP01 may converge and close the owned state without renewing business rights or performing any new effect |
+| P21 | Resume checkpoint carries an unconsumed Handoff wait | Fresh BP01 ownership with current BP04 Lease/Fencing, parent restored waiting; same original child-bound obligation, current waiting revision used for later comparison |
 
 ## Adversarial and race trace
 
@@ -57,6 +60,12 @@ apply to every positive row, not only the examples below.
 | N20 | Required criterion unavailable or completion rule relaxed after result | No terminal success; new objective/relaxed criteria require new admission and WorkOrder |
 | N21 | Late child callback, client disconnect/receipt, missing usage or accounting finalization | No execution rewrite, zero-usage inference, implicit cancellation or reopening; preserve separate owner obligations |
 | N22 | Conflicting late source evidence after closed state | Preserve history and block affected future result consumption pending investigation; do not resurrect old identity |
+| N23 | State-only convergence emits a cleanup/fencing/other external operation without current BP03 authorization or BP04 predicates | The effect rejects; recording state/intents never authorizes it |
+| N24 | Revoked source content or forbidden handling used to establish closure proof | Access rejects; if no lawful required proof exists, remain unresolved rather than waive BP03 policy |
+| N25 | BP04 Lease/Fencing result is treated as issuer of a BP01 ownership generation | Reject; only BP01 resume/activation assigns its execution ownership; BP04 resources alone create no execution successor |
+| N26 | Handoff child still running, wrong child, partial output, started event, receipt, callback or stale/mismatched result wakes parent | Do not resolve the obligation or restore transferred responsibility; only bound direct-child closed terminal/result cut qualifies |
+| N27 | Same child terminal result tries to consume the Handoff wait a second time or after cancellation changes parent | Return existing disposition for exact replay; otherwise current comparison rejects without another successor |
+| N28 | Resume to ready/activate or progress/replan clears an unconsumed Handoff wait | Reject bypass; recovery restores waiting with the original obligation; stopping may end continuation but cannot fabricate resolution |
 
 ## Scope and maturity checks
 
@@ -71,4 +80,4 @@ apply to every positive row, not only the examples below.
 ## Verification disposition
 
 Pending independent content review. Packaging validation checks explicit identities,
-all 56 ADR declarations and 15 canonical members; it does not execute P01-P18/N01-N22.
+all 56 ADR declarations and 15 canonical members; it does not execute P01-P21/N01-N28.

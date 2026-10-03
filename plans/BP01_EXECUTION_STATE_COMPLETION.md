@@ -2,7 +2,7 @@
 
 ## Status and authorization
 
-`in_progress / independent-review-pending`. F01 Contract state-machine work is blocked by a verified
+`in_progress / independent-rereview-pending`. F01 Contract state-machine work is blocked by a verified
 BP01 authority gap. The owner requests autonomous completion; proposal authoring,
 validation, independent review/correction and local commits are authorized. Existing
 r26 remains the selected accepted input. No push, installation, network, runtime,
@@ -96,10 +96,10 @@ No new protocol is proposed. The ordered members are exactly the 15 preview memb
 paths listed above, in that order; verify_revision.py is noncanonical. Their actual
 writer paths remain inactive pending the owner's exact reviewed issuance.
 
-Proposed Blueprint Digest: sha256:b4050ca0e2cbfc6d21228fc86e1c017538fc696b21ff2ed057260af3b50dade1.
+Proposed Blueprint Digest: sha256:512cccee277e01769339737c2bec5d4a507d50c578376d4be53e006ab43261fd.
 Proposed record identity: aa65ed48-1462-4711-990a-7f85ee1ee00a.
 Proposed authority: veronica-repository-owner.
-Proposed record Digest: sha256:8444b621e4915d77fdb696f903ed3122639923a2678bced80c2306fa688f8e04.
+Proposed record Digest: sha256:a1249776b956fb20aa271fd44a624a5593f7825d0077b4088467a88ed7ddb895.
 All 56 ordered ADR identity/Digest bindings are explicit in the preview DECISIONS
 and the separate PROPOSED_ACCEPTANCE_RECORD; no lookup or inferred union is used.
 The record's accepted token describes proposed bytes only and has no authority here.
@@ -110,6 +110,18 @@ of the 15 members/helper, and separately accept those exact bytes with the propo
 record plus this package-external authority/record/Digest tuple. These are distinct
 semantic actions even if the owner confirms them together. Until then do not create
 the actual spec package/record, select r27, or dispatch affected Contract work.
+
+## Review correction scope
+
+Initial semantic review passed; security/authority review found 0 blocker / 3 major /
+0 minor. Correct this unissued proposal before rereview: M1 replaces universal final
+authorization with explicit row-specific admission, control/continuation and pure
+state-convergence inputs; it does not waive BP03 content handling or new-effect
+checks. M2 separates BP01 ownership generation from BP04 Lease/Fencing inputs. M3
+binds Handoff wait to the exact direct-child closed result/responsibility, preserves
+its waiting phase through recovery, and tests premature/mismatched wakeups or bypass. Scope/owners/paths/protocols remain unchanged;
+refresh proposed content/record hashes and repeat current/no-Git validation before
+exact review. No previous review or hash is carried forward as a passing result.
 
 ## Non-goals and alternatives
 
@@ -171,5 +183,6 @@ Accepted r26 verification passes. Current and no-Git proposal candidate self-tes
 pass; all 54 inherited payloads are byte-identical, all 56 effective ADRs and 15
 canonical members bind, and proposed-record consistency passes. Exact 23-path,
 text/link/syntax and standard Git checks pass; protected inputs are unchanged and
-owned scratch is empty. Independent security and semantic reviews are pending.
+owned scratch is empty. The three initial Major findings are corrected and current/no-Git validation was
+repeated on the changed proposal; independent exact-candidate rereviews are pending.
 Execution baseline is locked in task context; no Git identity is a semantic input.

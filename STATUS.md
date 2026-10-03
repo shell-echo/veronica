@@ -79,9 +79,9 @@ r26 strict consumption 均通过。无新增依赖／安装／服务，身份与
 安全与语义独立审查各为 **0/0/0**，无开放 finding，三个阶段完成，**本切片剩余 0 项**。
 静态检查保留独立资格检查点、零公开目标下的 Kernel 义务和双真实实现必要声明条件；不签发资格或 Gate。
 
-当前执行 [BP01 执行状态机补全方案](plans/BP01_EXECUTION_STATE_COMPLETION.md)，`in_progress / independent-review-pending`。
+当前执行 [BP01 执行状态机补全方案](plans/BP01_EXECUTION_STATE_COMPLETION.md)，`in_progress / independent-rereview-pending`。
 r26 member 01/02 与 BP01 ADR 未给出 WorkOrder／AgentRun 的闭合状态转换表，而 member 11 禁止 Contract 自行补写。
-BP01 语义与 BP00 Admission/Execution 接口修正提案、完整预览及当前／无 Git 验证已完成，等待两份独立审查；随后请求一次精确发行／接受。
+BP01 语义与 BP00 Admission/Execution 接口修正提案、完整预览及当前／无 Git 验证已完成，初审发现的三项 Major 已修正并重新验证，等待两份精确复审；随后请求一次精确发行／接受。
 F01 实现须等待该上游闭合。当前 r26 不原位修改，CT01—CT05 已完成的有限范围不被重新标为失败。
 F00.3 的 Blueprint 完整性与接受机制继续原样复用；新 Contract 包与接受规则待领域定义闭合后完成。
 剩余范围包括 F01-F11 领域／治理／Gate／证据规则、完整 Contract 收口和 Application。

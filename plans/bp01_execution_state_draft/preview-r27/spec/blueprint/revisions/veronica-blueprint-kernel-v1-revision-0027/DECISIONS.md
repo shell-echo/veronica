@@ -114,7 +114,7 @@
 | `ADR-BP05-003-R1` | `veronica-adr-c14n-v2` | `sha256:056490e7cc50178a6b20e239642d0810a123783fe509938500b2abb3d8ff4cc3` |
 | `ADR-BP05-004-R1` | `veronica-adr-c14n-v2` | `sha256:5edd61a3420dda7ac39f9db2a734f0e347fa09a8b3009c642bd8ebeb3e8dd700` |
 | `ADR-BP00-009-R1` | `veronica-adr-c14n-v2` | `sha256:36e671a10482e2cfbe7b8a167b15b0d91be8a4593d869a535240f2579bc2ed65` |
-| `ADR-BP01-009-R1` | `veronica-adr-c14n-v2` | `sha256:3c288c7f11135838d16d5bcb413aebf945618fe29a9fa55f7629841237d8e94a` |
+| `ADR-BP01-009-R1` | `veronica-adr-c14n-v2` | `sha256:58620c0dd2c874382c934a5687e70047ad0af8884b0e7fb90908e085535bf80e` |
 <!-- ADR-EFFECTIVE-END -->
 <!-- ADR-REPLACEMENTS-START -->
 | Replacement identity | Replacement Digest | Target identity | Target Digest |
@@ -3287,6 +3287,15 @@ continuation have their explicit atomic members. Other owners' grants, accountin
 Context, physical resource and transport decisions remain referenced inputs.
 Only successful comparison creates a state generation; denied compare and denied
 audit outcomes remain distinct. Replay preserves the existing disposition.
+Admission consumption requires the current admitted decision, not a second invented
+operation authorization. Requested continuation/control uses its exact BP03 authority;
+pure BP01 convergence records cessation without renewing business rights. Current
+BP03 handling still governs consumed evidence, and every new cleanup or external
+effect separately needs current authorization and BP04 predicates. BP01 alone assigns
+execution ownership generation; BP04 supplies Lease/Fencing facts.
+Handoff's unconsumed wait binds the exact direct child's closed terminal/result cut.
+Progress or a callback cannot wake the parent, and checkpoint recovery preserves
+that obligation by restoring waiting rather than bypassing it through activation.
 
 Pause/recovery first restricts work and quiesces/fences old ownership. Resume claims
 one checkpoint once with fresh ownership and exact succeeded migration when needed.

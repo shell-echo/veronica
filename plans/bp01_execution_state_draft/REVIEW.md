@@ -2,7 +2,8 @@
 
 ## State
 
-Unissued r27 proposal; independent exact-candidate review pending. No actual r27
+Unissued r27 proposal corrected; exact independent rereviews pending. Initial semantic review: 0/0/0. Initial
+security/authority review: **0 blocker / 3 major / 0 minor**; exact rereview pending. No actual r27
 canonical directory, AcceptanceRecord or package-external selection is written.
 The owner has authorized preparation and local commits, not self-issued trust.
 
@@ -13,6 +14,23 @@ assigns that detail to BP01; member 02 and eight BP01 ADRs stop at boundary rule
 member 11 prohibits Contract from filling the gap. The initial architecture-complete
 claim is corrected. BP00's broad Admission matrix wording is also aligned with
 member 04's explicit BP03-decision/BP01-creation ownership.
+
+## Initial review findings
+
+- BP01-R1-M1: universal current final authorization makes admission-only creation
+  require an undefined second decision and can block pure terminal convergence after
+  revocation. Specify per-row authorization; retain current handling/effect checks.
+- BP01-R1-M2: resume wording conflates BP04 Lease/Fencing inputs with BP01 execution
+  ownership. The BP01 transaction must assign its fresh ownership generation.
+- BP01-R1-M3: Handoff wait could be satisfied by progress before the child releases
+  responsibility. Bind the exact direct child, transferred responsibility and closed
+  terminal/result cut; continuation consumes it once under current comparisons.
+
+Corrections explicitly separate row-specific authority, legal evidence consumption
+and new effects; assign ownership to BP01 with BP04 Lease/Fencing inputs; and bind
+Handoff to the child terminal/result cut, retaining waiting through checkpoint
+recovery. Current/no-Git validation has been repeated on the corrected full preview.
+These findings await exact independent rereviews before owner issuance.
 
 ## Proposed resolution
 
@@ -34,8 +52,8 @@ All 54 inherited ADR payloads remain byte-identical; all 56 effective declaratio
 and 15 canonical members bind. Proposed-record consistency passes without placing
 a record in the preview or selecting r27. Exact 23 paths, local links, UTF-8/LF,
 Python syntax and git diff --check pass. Protected inputs/tools/CT01-CT05 are
-unchanged and owned scratch is empty. CASES.md supplies 18 positive transition
-traces and 22 adversarial/race review cases; these are not executed runtime fixtures.
+unchanged and owned scratch is empty. CASES.md supplies 21 positive transition
+traces and 28 adversarial/race review cases; these are not executed runtime fixtures.
 
 ## Deviation and remaining risk
 

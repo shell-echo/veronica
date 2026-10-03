@@ -1,0 +1,14 @@
+[
+  {
+    "path": "vminit-official-index.json",
+    "url": "https://ghcr.io/v2/apple/containerization/vminit/manifests/0.45.0",
+    "bytes": 306,
+    "sha256": "aa6ab59d0938f7fadb54ac27e80959bdd2f1dafa8050011086d5f8ab1350fd6c"
+  },
+  {
+    "path": "vminit-official-manifest.json",
+    "url": "https://ghcr.io/v2/apple/containerization/vminit/manifests/sha256:1fd7044462959fdb8851ceff94c172bb46f0e1635319f805e1ef9d8b1fe8bd73",
+    "bytes": 409,
+    "sha256": "1fd7044462959fdb8851ceff94c172bb46f0e1635319f805e1ef9d8b1fe8bd73"
+  }
+]

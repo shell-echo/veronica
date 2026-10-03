@@ -367,3 +367,53 @@ It therefore tests those boundaries, not byte-for-byte policy equivalence or nat
 Collector TCP listener inspection is separately performed while it is alive. Synthetic authority
 is already established before export, and exporter interfaces hold no mutable authority reference;
 the experiment tests one-way projection and failure isolation, not production execution throughput.
+
+## T6 proposed runtime specification
+
+The current dependency assessment is remaining_v1/T6_DEPENDENCY_ASSESSMENT.md. Independent admission
+review precedes runtime implementation, followed by exact technical review before any build/container
+mutation. Prefer Apple 1.4.1 with the existing official vminit 0.45.0 image as both init and workload
+rootfs, plus one read-only mounted static guest probe compiled with existing Go 1.26.8. This avoids
+Alpine's absent shared snapshot. The image is not assumed to support this use until observed startup.
+BoxLite remains a researched fallback; no acquisition or old invocation is implicitly granted.
+
+The sole additional transient ownership is exact newly created task-labelled container bundles under
+the existing daemon's containers directory. Runtime APIs may create/remove those resources; source
+changes and all authored/build scratch remain in this checkout. This is not authorization to mutate
+foreign bundles, shared images/snapshots/kernel, defaults, daemon configuration or external projects.
+Every mutating CLI argument is derived from a registered exact owned ID, never an arbitrary name.
+An expected-absence conflict must reject before consuming an existing resource. An uncertain create
+must be reconciled by exact ID + label before further operation or deletion; no generic retry.
+
+Three Apple and three independent reference runs cover exactly the fourteen accepted baseline
+fixtures. A subprocess SQLite lease controller serializes expected-head acquisition, renew/expiry
+CAS and generation/token/scope/subject binding. Actual controller SIGKILL and fresh-process reload
+must preserve authorization across reconnect; stale/wrong-subject/wrong-scope/no-grant requests are
+rejected before CLI invocation count changes. Fencing is checked before every guest operation.
+A deterministic test clock supplies lease elapsed time; wall-clock changes are observation-only,
+not a claim about kernel wall-clock changes. The reference uses an independent in-memory lease model.
+BoxLite and Docker remain explicit unavailable candidates with the baseline-required three unknown
+records each (not claimed as actual executions). At least Apple plus reference must pass for T6 pass.
+
+One resource at a time: explicit cached workload/init, explicit current kernel, CPU 1, memory 512 MiB,
+read-only root and probe bind mount, cap-drop ALL, 16 MiB tmpfs, no network interfaces/DNS/published
+ports/SSH/Rosetta. Guest probe checks read-only/wrong-path filesystem denial, no non-loopback interface
+and failed outbound attempt, synthetic credential scope, and a counted effect protected by the lease.
+Destroy-timeout is an injected lost-response observation, retaining unknown/non-absence until a new
+exact inspection; it is not claimed to stall the daemon. Final stop/delete must prove API absence,
+owned bundle absence, no matching owned runtime process, and unchanged shared/foreign inputs.
+
+Envelope: <=6 logical CPU budget (not affinity), <=4 GiB observed task memory, <=4 GiB allocated and
+<=4 GiB logical owned disk, <=8 owned host processes including build helpers, one container/one VM,
+zero TCP listeners, >=8 GiB free before START. Build may use one owned process group for <=90 seconds,
+2 Go scheduler threads and -p=1; runtime main <=600 seconds, terminal cleanup/publication <=60 seconds.
+Per-command output <=1 MiB/stream, aggregate <=16 MiB; CLI timeout <=20 seconds, bounded group reap,
+resource sampling and exact leftover inventory. Source/kernel/cache hashing is preflight read-only.
+Owned rootfs/init clones are included in disk accounting; no whole-home or foreign-state scan.
+No raw result can pass with unproven cleanup, missing host isolation evidence or changed foreign state.
+The received result is independently reviewed before acceptance. Failure remains unknown with explicit
+recovery conditions; it does not authorize a retry or an architecture veto without reproduction.
+
+Raw upstream metadata/license/source bytes are preserved with URL and digest, including any upstream
+whitespace/line endings; these are data-only exceptions to authored-text formatting checks. Standard
+`git diff --check` is run and any such raw-only diagnostics are attributed rather than normalized.

@@ -1,0 +1,52 @@
+{
+  "/usr/local/bin/container": {
+    "sha256": "50edb17e6f1016c135cb9eed6f60cf9302d0091b39d67e155e952201848ac9c4",
+    "bytes": 68274624,
+    "resolved": "/usr/local/bin/container"
+  },
+  "/usr/local/bin/container-apiserver": {
+    "sha256": "1e5d1922bcd859dc43bb8fce5e322d129e283fc48c894634b49e9018195bcf07",
+    "bytes": 62947936,
+    "resolved": "/usr/local/bin/container-apiserver"
+  },
+  "/usr/local/libexec/container/plugins/container-core-images/bin/container-core-images": {
+    "sha256": "056592946fbafa99ef8fc0cf60b24e845d5a4358c178ddb653404366a1727eba",
+    "bytes": 62197296,
+    "resolved": "/usr/local/libexec/container/plugins/container-core-images/bin/container-core-images"
+  },
+  "/usr/local/libexec/container/plugins/container-runtime-linux/bin/container-runtime-linux": {
+    "sha256": "00aaf2bb4670e52fd0138dcca15c448137cb0214c11a789cfcc0461c225fb9c3",
+    "bytes": 62630384,
+    "resolved": "/usr/local/libexec/container/plugins/container-runtime-linux/bin/container-runtime-linux"
+  },
+  "/Users/echo/.local/share/mise/installs/go/1.26.8/bin/go": {
+    "sha256": "2ebc27dd4e38e9b86a9f41df0307785f4f7e2997e4be761a7b4af04b41a0de57",
+    "bytes": 14516816,
+    "resolved": "/Users/echo/.local/share/mise/installs/go/1.26.8/bin/go"
+  },
+  "/Users/echo/.local/share/mise/installs/go/1.26.8/pkg/tool/darwin_arm64/compile": {
+    "sha256": "3013d3cbd249ede5612a4591a1d82ffab791249aeff55d80b43a56df90a40bf8",
+    "bytes": 24625360,
+    "resolved": "/Users/echo/.local/share/mise/installs/go/1.26.8/pkg/tool/darwin_arm64/compile"
+  },
+  "/Users/echo/.local/share/mise/installs/go/1.26.8/pkg/tool/darwin_arm64/link": {
+    "sha256": "deb7bc21e9eb8343fa2ab50d518be2561d6b5a14d3425c4412ec6a03fd555df5",
+    "bytes": 6335152,
+    "resolved": "/Users/echo/.local/share/mise/installs/go/1.26.8/pkg/tool/darwin_arm64/link"
+  },
+  "/Users/echo/.local/share/mise/installs/go/1.26.8/pkg/tool/darwin_arm64/asm": {
+    "sha256": "d9a49598f845e30cce806a9a58075f95488edf3a4d4513906920a1bf702ed9a1",
+    "bytes": 4919904,
+    "resolved": "/Users/echo/.local/share/mise/installs/go/1.26.8/pkg/tool/darwin_arm64/asm"
+  },
+  "/Users/echo/.local/share/mise/installs/go/1.26.8/VERSION": {
+    "sha256": "25b231b380ff42bb887b29e7c2eb176167820f3416665cd4fbc2d3b116bc417d",
+    "bytes": 35,
+    "resolved": "/Users/echo/.local/share/mise/installs/go/1.26.8/VERSION"
+  },
+  "/Users/echo/.local/share/mise/installs/go/1.26.8/LICENSE": {
+    "sha256": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad",
+    "bytes": 1453,
+    "resolved": "/Users/echo/.local/share/mise/installs/go/1.26.8/LICENSE"
+  }
+}

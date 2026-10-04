@@ -22,7 +22,8 @@ def project_sources(database, subject):
     else:
         need(subject['kind']=='memory','projection-subject')
         body=v.memory(db,subject)
-        inputs=[(subject,s) for s in c.cut(db,body['cut'])['sources']]
+        inputs=([(entry['message'],entry['source']) for entry in body['history_entries']] if body['history'] is not None
+                else [(subject,s) for s in c.cut(db,body['cut'])['sources']])
         session=body['origin_session'];origin='memory'
     records=[];sources=[]
     for i,(identity,source) in enumerate(inputs):

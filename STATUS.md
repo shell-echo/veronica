@@ -92,7 +92,7 @@ r26 strict consumption 均通过。无新增依赖／安装／服务，身份与
 初审和修正复审发现均已关闭，最终安全与语义独立复审各 **0/0/0**。
 
 [CT08 Conversation／Memory 与 F01 组合](plans/CT08_CONVERSATION_MEMORY_AND_F01_COMPOSITION.md)
-现为 `in_progress / verification-and-review`。记录和组合实现已完成，当前 10 个场景／61 项测试通过；独立审查待完成。范围包括拥有者／参与者／消息／分支、
+现为 `in_progress / verification-and-review`。记录和组合实现已完成，当前 10 个场景／72 项测试通过；独立审查待完成。范围包括拥有者／参与者／消息／分支、
 不可变 History source cut、Memory 来源／作用域／会话复用，以及 CT06／CT07 实际模型的引用对应检查。
 完整拥有者决策、跨域组合和真实恢复／并发保证不能由有限 oracle 替代。
 CT01—CT05 保持各自已验证的 r26 输入；完整 Contract 组合时需要单独核对兼容性。

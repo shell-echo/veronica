@@ -46,9 +46,15 @@ Memory binds a fact authority, owner, scope, source cut, role, provenance, origi
 session and optional exact history. Store and merge create expected-absent/current
 successors. Existing authority, ownership, scope, session, role and lineage cannot be
 silently rewritten by store. Merge has at least two distinct parents of compatible
-Tenant/owner/scope and retains their ordered source union. An optional history must
-match its message content references exactly. This conservative profile rejects
-ambiguous duplicate source entries; it is not a general Memory conflict policy.
+Tenant/owner/scope and retains their ordered source union. The same invariant is
+checked for supplied native records during retrieval and projection, not only for
+newly generated merge results. Optional history binds an explicit ordered
+`history_entries` message-to-source mapping: every message appears exactly once in
+history order, with its exact content reference. The source cut contains each
+referenced source once in first-occurrence order. This deduplicates source storage
+without deduplicating messages. A missing history requires empty entries; projection
+uses those entries to preserve repeated content occurrences. It is not a general
+Memory conflict policy.
 Retrieve is same-session; cross-session use has a separate reuse action. Export is
 separate. Destination scope and session are bound alongside source scope in current
 privacy/handling/authorization predicates. An opaque scope label grants nothing.
@@ -67,7 +73,9 @@ checks finish before state assignment. This proves finite model atomicity only.
 Exact replay returns its old result without renewing permission. Changed payload
 under an idempotency identity rejects. Detached snapshots and results cannot mutate
 the model. `check_read` performs a fresh, non-mutating predicate/current-head check
-and deliberately does not use historical replay results.
+and deliberately does not use historical replay results. It still preserves the
+original idempotency-to-request-Digest binding; a fresh predicate identity cannot
+make a changed request lawful under an already used identity.
 
 ## Conversation/Memory to CT07
 

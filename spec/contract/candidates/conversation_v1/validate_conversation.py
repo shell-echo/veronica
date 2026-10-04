@@ -133,14 +133,23 @@ def branch_history(db,ref):
 def memory(db,ref):
     m=db.resolve(ref,'memory');cut=c.cut(db,m['cut'])
     need(c.same_tenant(m['lineage'],cut['lineage']),'memory-cut-lineage')
-    unique(m['parents'])
+    unique(m['parents']);union=[]
+    if m['parents']:need(len(m['parents'])>=2,'memory-merge-parents')
     for parent in m['parents']:
         p=memory(db,parent)
         need(c.same_tenant(p['lineage'],m['lineage']) and p['scope']==m['scope'] and p['owner']==m['owner'],'memory-expansion')
+        for source in c.cut(db,p['cut'])['sources']:
+            if source not in union:union.append(source)
+    if m['parents']:need(cut['sources']==union,'memory-merge-coverage')
     if m['history'] is not None:
         h=history(db,m['history']);need(c.same_tenant(m['lineage'],h['lineage']),'memory-history-lineage')
-        expected=[db.resolve(r,'message')['content'] for r in h['messages']]
+        entries=[{'message':r,'source':db.resolve(r,'message')['content']} for r in h['messages']]
+        need(m['history_entries']==entries,'memory-history-entries')
+        expected=[]
+        for entry in entries:
+            if entry['source'] not in expected:expected.append(entry['source'])
         need(cut['sources']==expected,'memory-history-cut')
+    else:need(not m['history_entries'],'memory-history-absence')
     return m
 
 
@@ -160,6 +169,8 @@ class Model:
     def check_read(self,envelope):
         # Replay is a historical result, never a fresh consumption authorization.
         need(envelope['request']['operation'] in ('conversation.read','memory.retrieve','memory.reuse','memory.export'),'source-operation')
+        q=envelope['request'];old=self._replays.get(q['idempotency'])
+        if old is not None:need(old[0]==c.digest(q),'idempotency-conflict')
         checker=copy.deepcopy(self);checker._replays={}
         return checker.apply(envelope)
 

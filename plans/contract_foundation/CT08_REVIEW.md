@@ -23,9 +23,31 @@ Text, syntax and local-link checks pass. The first export attempt omitted cached
 files included in the admitted runtime; the strict tree verifier rejected it. The
 correct export preserves the complete admitted tree and does not relax verification.
 
-## Open review work
+## Initial independent findings and corrections
 
-Independent exact candidate reviews and any in-scope corrections remain required.
+Security: **0 blocker / 1 major / 0 minor**. Semantics:
+**0 blocker / 2 major / 0 minor**. Three distinct findings:
+
+- CT08-SEC-R1-M1: fresh read validation discarded the original idempotency-to-request
+  Digest binding along with the cached result. Fresh predicate identities could
+  authorize a changed payload under the old request identity. Preserve that Digest
+  check before re-evaluating current heads/predicates. Direct and full composition
+  tests use new proof identities and cover changed-payload refusal and same-payload
+  fresh-current success. Historical read replay remains incapable of renewing access.
+- CT08-SEM-R1-M1: externally supplied Memory ancestry was checked more weakly than
+  newly generated merge results. Put minimum-two-parent and exact ordered source
+  union invariants in the record validator too. Retrieval/reuse/export and projection
+  negatives cover missing parent sources and one-parent records; valid merges pass.
+- CT08-SEM-R1-M2: Memory history could not preserve distinct messages sharing one
+  source. Add an explicit ordered history_entries message-to-source mapping; the
+  cut stores unique sources in first-occurrence order while the mapping preserves
+  every message occurrence. No-history records require empty entries. A full
+  append/store/retrieve/project/consume test covers repeated content, plus reversed,
+  missing and mismatched mapping failures.
+
+These corrections remain inside CT08's indexed records and composition scope;
+previous candidates and architectural inputs are unchanged. Corrected current/no-Git execution passes 10 scenarios and 72 tests. All owned
+export scratch is removed. Independent exact correction rereview remains pending.
 
 ## Remaining risk
 

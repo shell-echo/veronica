@@ -13,6 +13,8 @@ Complete the selected remaining F01 record/encoding seam: explicit Conversation
 creator/owner/participants/visibility; immutable branch/turn/message/history cuts;
 separate read/append/branch/share/revoke consumption; Memory authority/owner/scope,
 provenance, source-cut and session/reuse bindings for store/retrieve/merge/reuse/export.
+Memory history has an explicit ordered message-to-source mapping so repeated content
+references retain their distinct message occurrences.
 Implement a detached expected-current model with exact owner predicates, immutable
 claims, replay and atomic result construction. Conversation/Memory creation inputs
 are synthetic governed fixture seeds; no new domain lifecycle is invented.
@@ -106,6 +108,14 @@ Composition negatives cover content/provenance drift, wrong execution/cut/checkp
 stale recovery, second continuation, fencing, unknown migration/effects and event
 non-authority. No-Git export contains only r27 plus pinned helpers and admitted tools.
 Run unchanged CT06/CT07 regression once; repeat only for correction-related concerns.
+
+## Verification and review
+
+Current and no-Git execution pass 10 action scenarios and 72 tests. CT06 regression
+passes 54 transitions / 41 tests; CT07 passes 12 scenarios / 78 tests. All admitted
+inputs are unchanged and owned export scratch is removed. Three initial Major
+findings have implementations and regression coverage; independent exact correction
+rereview is pending. See [review record](contract_foundation/CT08_REVIEW.md).
 
 ## Stop conditions
 

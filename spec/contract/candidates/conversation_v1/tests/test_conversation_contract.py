@@ -47,7 +47,7 @@ def fixture(op='conversation.read'):
     cut=b.add('cut','memory-cut',{'lineage':L.copy(),'sources':[s]})
     data={'lineage':L.copy(),'authority':ext('memory-authority'),'owner':ext('actor','owner'),'scope':ext('scope'),
         'origin_session':ext('session','original'),'role':'data','provenance':[ext('provenance','memory')],
-        'cut':cut,'history':history,'parents':[]}
+        'cut':cut,'history':history,'history_entries':[{'message':msg,'source':s}],'parents':[]}
     memory=b.add('memory','memory',data|{'predecessor':None,'decision':None,'application':'fixture-seed'})
     q={'operation':op,'idempotency':'action-1','actor':ext('actor','caller'),'purpose':'fixture consumption','lineage':L.copy(),'identity_cut':[]}
     if op.startswith('conversation.'):
@@ -65,6 +65,31 @@ def fixture(op='conversation.read'):
             q['data']['parents']=[memory,second]
     else:q.update(memory=memory,session=ext('session','different' if op=='memory.reuse' else 'original'),scope=ext('scope'))
     b.request=q;return b
+
+
+def supplied_memory(mode='valid'):
+    b=fixture('memory.retrieve');original=b.ref('memory','memory')
+    body=copy.deepcopy(next(r['payload'] for r in b.records if r['ref']==original))
+    other=OLD.source(b,'second-source');other_cut=b.add('cut','second-cut',{'lineage':L.copy(),'sources':[other]})
+    second=b.add('memory','second',body|{'cut':other_cut,'history':None,'history_entries':[]})
+    union=b.add('cut','union-cut',{'lineage':L.copy(),'sources':[b.ref('source','text'),other]})
+    derived=b.add('memory','derived',body|{'cut':union if mode=='valid' else body['cut'],'history':None,'history_entries':[],
+        'parents':[original] if mode=='single-parent' else [original,second]})
+    b.request['memory']=derived;return b
+
+
+def fresh_proofs(envelope,suffix='fresh'):
+    e=copy.deepcopy(envelope);substitutions=[]
+    for ref in e['proofs']:
+        index=next(i for i,r in enumerate(e['database']['records']) if r['ref']==ref)
+        payload=copy.deepcopy(e['database']['records'][index]['payload'])
+        for old,new in substitutions:payload=OLD.replace(payload,old,new)
+        r=c.record('predicate',ref['id']+':'+suffix,payload,ref['revision'])
+        e['database']['records'][index]=r;substitutions.append((ref,r['ref']))
+    for old,new in substitutions:
+        e['database']['current']=OLD.replace(e['database']['current'],old,new)
+        e['proofs']=OLD.replace(e['proofs'],old,new)
+    return e
 
 
 def apply(b):return v.Model(b.database(),SCHEMAS).apply(b.envelope())
@@ -144,6 +169,17 @@ class ConversationTests(unittest.TestCase):
         b=fixture();m=v.Model(b.database(),SCHEMAS);m.apply(b.envelope());b.request['purpose']='different'
         with self.assertRaises(v.Rejection) as error:m.apply(b.envelope())
         self.assertEqual(error.exception.code,'idempotency-conflict')
+    def test_fresh_read_preserves_idempotency_payload_binding(self):
+        b=fixture();m=v.Model(b.database(),SCHEMAS);m.apply(b.envelope());before=m.snapshot()
+        changed=fixture();changed.request['actor']=ext('actor','other');e=fresh_proofs(changed.envelope())
+        for operation in [m.apply,m.check_read]:
+            with self.assertRaises(v.Rejection) as error:operation(e)
+            self.assertEqual(error.exception.code,'idempotency-conflict')
+        self.assertEqual(m.snapshot(),before)
+    def test_same_payload_read_accepts_fresh_current_predicates(self):
+        b=fixture();m=v.Model(b.database(),SCHEMAS);e=b.envelope();first=m.apply(e);before=m.snapshot()
+        self.assertEqual(m.check_read(fresh_proofs(e))['disposition'],'read');self.assertEqual(m.snapshot(),before)
+        self.assertEqual(m.apply(e),first)
     def test_identity_reuse(self):
         for op,field,value in [('conversation.branch','target_id','branch'),('conversation.append','turn_id','turn'),('memory.store','target_id','memory')]:
             b=fixture(op);b.request[field]=value;self.reject(b,'identity-reuse')
@@ -159,6 +195,10 @@ class ConversationTests(unittest.TestCase):
         b=fixture('memory.reuse');b.request['session']=ext('session','original');self.reject(b,'same-session-reuse')
     def test_memory_history_mismatch(self):
         b=fixture('memory.retrieve');other=OLD.source(b,'other');b.edit('cut','memory-cut',lambda p:p.update(sources=[other]));self.reject(b,'memory-history-cut')
+    def test_memory_history_mapping_exact_and_explicit(self):
+        for change in [lambda p:p.update(history_entries=[]),lambda p:p['history_entries'][0].update(message=ext('message','wrong')),
+                       lambda p:p.update(history=None),lambda p:p['history_entries'][0].update(source=ext('source','wrong'))]:
+            with self.assertRaises(v.Rejection):apply(fixture('memory.retrieve').edit('memory','memory',change))
     def test_memory_owner_update_not_expandable(self):
         for field,value in [('owner',ext('actor','other')),('scope',ext('scope','other')),('authority',ext('memory-authority','other')),('origin_session',ext('session','other')),('role','instruction')]:
             b=fixture('memory.store');b.request.update(target_id='memory',expected=b.ref('memory','memory'));b.request['data'][field]=value;self.reject(b,'memory-owner-drift')
@@ -169,7 +209,14 @@ class ConversationTests(unittest.TestCase):
         b=fixture('memory.merge');b.edit('memory','second',lambda p:p.update(scope=ext('scope','other')));self.reject(b,'memory-expansion')
     def test_memory_merge_exact_union(self):
         b=fixture('memory.merge');other=OLD.source(b,'other');cut=b.add('cut','other',{'lineage':L.copy(),'sources':[other]})
-        b.edit('memory','second',lambda p:p.update(cut=cut,history=None));self.reject(b,'memory-merge-coverage')
+        b.edit('memory','second',lambda p:p.update(cut=cut,history=None,history_entries=[]));self.reject(b,'memory-merge-coverage')
+    def test_supplied_memory_parent_count(self):self.reject(supplied_memory('single-parent'),'memory-merge-parents')
+    def test_supplied_memory_complete_parent_union(self):
+        for op in ['memory.retrieve','memory.reuse','memory.export']:
+            b=supplied_memory('missing-source');b.request['operation']=op
+            if op=='memory.reuse':b.request['session']=ext('session','different')
+            self.reject(b,'memory-merge-coverage')
+    def test_valid_supplied_memory_union(self):self.assertEqual(apply(supplied_memory())['disposition'],'read')
     def test_memory_parent_count_and_store_separation(self):
         b=fixture('memory.merge');b.request['data']['parents'].pop();self.reject(b,'memory-merge-parents')
         b=fixture('memory.store');b.request['data']['parents']=[b.ref('memory','memory')];self.reject(b,'store-parents')

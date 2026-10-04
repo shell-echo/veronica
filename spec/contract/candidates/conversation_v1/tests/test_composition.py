@@ -3,7 +3,7 @@ import copy
 import unittest
 import compose_f01 as f
 import validate_conversation as v
-from test_conversation_contract import fixture, OLD, L, ext, SCHEMAS
+from test_conversation_contract import fixture, supplied_memory, fresh_proofs, OLD, L, ext, SCHEMAS
 c=v.c
 E=v.launcher.load_checked('_ct08_execution_fixtures',v.ROOT.parent/'execution_v1/tests/test_execution_contract.py',
     'f190730cf70d0d18d0742d3d2800c4223b808dd5a18f4342f5520cc9fd204e4d')
@@ -70,6 +70,16 @@ class CompositionTests(unittest.TestCase):
         p=f.project_sources(b.database(),b.ref('history','history'));native=consume_projection(b,p)
         with self.assertRaises(v.Rejection) as error:f.check_source_composition(model,old,native.envelope())
         self.assertEqual(error.exception.code,'source-current')
+    def test_composition_cannot_change_payload_under_replayed_identity(self):
+        b=fixture();model=v.Model(b.database(),SCHEMAS);model.apply(b.envelope())
+        changed=fixture();changed.request['actor']=ext('actor','other');e=fresh_proofs(changed.envelope())
+        p=f.project_sources(changed.database(),changed.ref('history','history'));native=consume_projection(changed,p)
+        with self.assertRaises(v.Rejection) as error:f.check_source_composition(model,e,native.envelope())
+        self.assertEqual(error.exception.code,'idempotency-conflict')
+    def test_composition_same_payload_fresh_predicates(self):
+        b=fixture();model=v.Model(b.database(),SCHEMAS);e=b.envelope();model.apply(e)
+        p=f.project_sources(b.database(),b.ref('history','history'));native=consume_projection(b,p)
+        self.assertTrue(f.check_source_composition(model,fresh_proofs(e),native.envelope())['native_source_correspondence'])
     def test_wrong_native_cut_not_composable(self):
         b=fixture();p=f.project_sources(b.database(),b.ref('memory','memory'));native=consume_projection(b,p)
         with self.assertRaises(v.Rejection) as error:f.check_source_composition(v.Model(b.database(),SCHEMAS),b.envelope(),native.envelope())
@@ -79,12 +89,45 @@ class CompositionTests(unittest.TestCase):
         self.assertEqual(s['origin'],'memory');self.assertEqual(s['session'],ext('session','original'))
         native=consume_projection(b,p);self.assertTrue(c.validate(native.envelope())['fixture_conformant'])
         self.assertIn(b.ref('source','text'),c.Database(native.database(),c.Schemas()).closure(native.request))
+    def test_malformed_native_memory_cannot_project(self):
+        for mode,code in [('single-parent','memory-merge-parents'),('missing-source','memory-merge-coverage')]:
+            b=supplied_memory(mode)
+            with self.assertRaises(v.Rejection) as error:f.project_sources(b.database(),b.request['memory'])
+            self.assertEqual(error.exception.code,code)
+    def test_valid_merged_memory_full_source_composition(self):
+        b=supplied_memory();p=f.project_sources(b.database(),b.request['memory']);native=consume_projection(b,p)
+        self.assertEqual(len(p['records'][-1]['payload']['sources']),2)
+        self.assertTrue(f.check_source_composition(v.Model(b.database(),SCHEMAS),b.envelope(),native.envelope())['native_source_correspondence'])
     def test_same_content_messages_remain_distinct(self):
         b=fixture('conversation.append');e=b.envelope();m=v.Model(b.database(),SCHEMAS);r=m.apply(e);b.accept(e,r)
         turns,messages=v.branch_history(v.Database(b.database(),SCHEMAS),r['source'])
         history=b.add('history','complete',{'lineage':L.copy(),'conversation':'conversation','branch':r['source'],'turns':turns,'messages':messages})
         p=f.project_sources(b.database(),history);refs=p['records'][-1]['payload']['sources'];self.assertEqual(len(refs),2);self.assertNotEqual(refs[0],refs[1])
         self.assertTrue(c.validate(consume_projection(b,p).envelope())['fixture_conformant'])
+    def test_repeated_content_history_memory_roundtrip(self):
+        b=fixture('conversation.append');model=v.Model(b.database(),SCHEMAS);e=b.envelope();r=model.apply(e);b.accept(e,r)
+        turns,messages=v.branch_history(v.Database(b.database(),SCHEMAS),r['source'])
+        history=b.add('history','repeated-history',{'lineage':L.copy(),'conversation':'conversation','branch':r['source'],'turns':turns,'messages':messages})
+        original=copy.deepcopy(next(x['payload'] for x in b.records if x['ref']==b.ref('memory','memory')))
+        data={k:value for k,value in original.items() if k not in ('predecessor','decision','application')}
+        data.update(history=history,history_entries=[{'message':mr,'source':b.ref('source','text')} for mr in messages])
+        b.request={'operation':'memory.store','idempotency':'store-repeated','actor':ext('actor','caller'),'purpose':'remember history',
+            'lineage':L.copy(),'target_id':'repeated-memory','expected':None,'data':data}
+        e=b.envelope();stored=model.apply(e);b.accept(e,stored)
+        b.request={'operation':'memory.retrieve','idempotency':'read-repeated','actor':ext('actor','caller'),'purpose':'retrieve history',
+            'lineage':L.copy(),'memory':stored['source'],'session':ext('session','original'),'scope':ext('scope')}
+        self.assertEqual(model.apply(b.envelope())['disposition'],'read')
+        projected=f.project_sources(b.database(),stored['source']);sources=projected['records'][-1]['payload']['sources']
+        self.assertEqual(len(sources),2);self.assertNotEqual(sources[0],sources[1])
+        self.assertTrue(f.check_source_composition(model,b.envelope(),consume_projection(b,projected).envelope())['native_source_correspondence'])
+        for mode in ['reverse','omit','wrong-source']:
+            bad=copy.deepcopy(b)
+            def change(p):
+                if mode=='reverse':p['history_entries'].reverse()
+                elif mode=='omit':p['history_entries'].pop()
+                else:p['history_entries'][0]['source']=ext('source','wrong')
+            bad.edit('memory','repeated-memory',change)
+            with self.assertRaises(v.Rejection):f.project_sources(bad.database(),bad.ref('memory','repeated-memory'))
     def test_projection_requires_exact_history_bytes(self):
         b=fixture();bad=b.ref('history','history').copy();bad['digest']=c.digest('wrong')
         with self.assertRaises(v.Rejection):f.project_sources(b.database(),bad)

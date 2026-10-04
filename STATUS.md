@@ -2,33 +2,29 @@
 
 > 最后更新：2026-10-04
 
-**当前选定已接受 Blueprint 为 r26；F01 实现核对发现 BP01 执行状态机仍有权威缺口。**
-此前“架构全部完成、剩余 0 项”的表述不再适用于当前发现。r26 的接受记录与 T1-T7 受限结论保留；
-受影响的 WorkOrder／AgentRun Contract 写入暂停，正在准备独立架构补全方案。
-Contract 的身份／引用、归属关系／作用域／操作主体、表面分级／准入、事实所有权／观测以及适用性／可移植性静态候选已完成验证及独立审查；完整 Contract、Application、
-平台 Kernel freeze、Gate、部署和生产批准尚未交付。
+**当前选定已接受 Blueprint 为 r27；BP01 执行状态机补全已按所有者确认的精确方案落库。**
+r27 包含闭合 WorkOrder／AgentRun 状态、转换和收敛规则；当前／无 Git strict accepted-consumption 均通过。
+当前正在完成实际交付的独立复核，随后推进 F01 Contract。CT01—CT05 是各自锁定 r26 的有限静态候选；
+完整 Contract、Application、平台 Kernel freeze、Gate、部署和生产批准尚未交付。
 
 ## 当前已接受架构与信任输入
 
-唯一后继消费入口是 [r26 standalone package](spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0026/README.md)。
-其 15 个 canonical members 和 54 个 effective ADR 自包含，不依赖历史包或 Git 数据库。
+唯一后继消费入口是 [r27 standalone package](spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/README.md)。
+其 15 个 canonical members 和 56 个 effective ADR 自包含，不依赖历史包或 Git 数据库。
 
 | 绑定 | 当前选择 |
 |---|---|
-| BlueprintRevision | `veronica-blueprint-kernel-v1-revision-0026` |
-| Blueprint Digest | `sha256:2130410c3377807a2641190bd106d968df31c6a1ad19efa87cc682cdfff91bc2` |
+| BlueprintRevision | `veronica-blueprint-kernel-v1-revision-0027` |
+| Blueprint Digest | `sha256:512cccee277e01769339737c2bec5d4a507d50c578376d4be53e006ab43261fd` |
 | Package-external authority | `veronica-repository-owner` |
-| AcceptanceRecord identity | `a8edc184-1235-4ca3-b0c8-d7db8e53f2ad` |
-| Record Digest | `sha256:e5c21c88b90275693570a47477cb40fa0614eeeabddd09223748da5a851ccde3` |
+| AcceptanceRecord identity | `aa65ed48-1462-4711-990a-7f85ee1ee00a` |
+| Record Digest | `sha256:a1249776b956fb20aa271fd44a624a5593f7825d0077b4088467a88ed7ddb895` |
 
 这些外部信任输入来自仓库所有者对精确已审查方案的确认；本文件只记录该选择，不能自行制造
 接受或信任。实际记录在该 package 的 `ACCEPTANCE_RECORD`，不属于 canonical member。
 
-r25（BP02 补全）先独立发行、接受并通过 strict accepted consumption，之后才写入和接受 r26。
-r25 Blueprint Digest 为 `sha256:f919a3bba55c0137f4aae362d366504967590935e9c4284c500062a69a830ddf`，
-外部 authority 为 `veronica-repository-owner`，record identity 为 `5c0ea2f1-7dab-4de2-90d2-b5d7c702b5d3`，
-record Digest 为 `sha256:b001e7701c62dee517f15a5db025494e514896884e1b65346b6f2be8e7c46fad`。
-r24、r25 及更早包均保留原始字节；它们不是 r26 的运行时 base、resolver 或权威输入。
+r26 及更早包均保留原始字节；它们不是 r27 的运行时 base、resolver 或权威输入。
+r27 的 54 个继承 ADR payload 原样保留，新增 ADR-BP00-009-R1 和 ADR-BP01-009-R1。
 
 ## 交付和验证
 
@@ -40,7 +36,7 @@ r24、r25 及更早包均保留原始字节；它们不是 r26 的运行时 base
   本轮交付已接受并关闭，没有剩余动作。完整发现及修正见 [审查记录](plans/architecture_completion_draft/REVIEW.md)。
 - [当前可行性汇总](feasibility/tf00/remaining_v1/REPORT.md) 选择 **T1-T7=pass**，
   每项只在其受限范围成立。该报告是原 r24 输入下的不可变研究记录，其旧 BP05 下一步描述已完成，
-  不作为当前架构状态；新状态以本文件和 r26 为准。所有实验调用已消费，禁止自动重跑。
+  不作为当前架构状态；新状态以本文件和 r27 为准。所有实验调用已消费，禁止自动重跑。
 - 本轮交付已本地提交；未推送，push 未授权。既有无关 `.f4-research-capture-parent/` 未改动。
 
 ## 下一步与续作入口
@@ -79,12 +75,11 @@ r26 strict consumption 均通过。无新增依赖／安装／服务，身份与
 安全与语义独立审查各为 **0/0/0**，无开放 finding，三个阶段完成，**本切片剩余 0 项**。
 静态检查保留独立资格检查点、零公开目标下的 Kernel 义务和双真实实现必要声明条件；不签发资格或 Gate。
 
-当前执行 [BP01 执行状态机补全方案](plans/BP01_EXECUTION_STATE_COMPLETION.md)，`ready / owner-issuance-and-acceptance-pending`。
-r26 member 01/02 与 BP01 ADR 未给出 WorkOrder／AgentRun 的闭合状态转换表，而 member 11 禁止 Contract 自行补写。
-BP01 语义与 BP00 Admission/Execution 接口修正提案、完整预览及当前／无 Git 验证已完成；初审三项 Major 全部关闭，
-安全／权威与语义两份最终精确复审各 **0/0/0**。本方案的准备、验证和审查已完成，剩余一次所有者精确发行／接受。
-拟议 r27 的 15 个 canonical members、56 个 ADR、helper、记录及外部信任绑定见计划的精确方案；实际 r27 尚未写入或接受。
-F01 实现须等待该上游闭合。当前 r26 不原位修改，CT01—CT05 已完成的有限范围不被重新标为失败。
+当前执行 [BP01 执行状态机补全](plans/BP01_EXECUTION_STATE_COMPLETION.md)，`in_progress / accepted-package-delivery-review`。
+安全／权威与语义提案最终精确复审各 **0/0/0**；所有者随后确认精确发行、接受记录与外部信任绑定。
+实际 r27 的 15 个 canonical members、56 个 ADR、helper 和记录与已审查方案逐字节一致，
+当前／无 Git strict accepted-consumption 均通过；实际交付独立复核进行中。通过后继续 F01。
+r26 不原位修改，CT01—CT05 已完成的有限范围保留；它们尚未声称 r27 conformance。
 F00.3 的 Blueprint 完整性与接受机制继续原样复用；新 Contract 包与接受规则待领域定义闭合后完成。
 剩余范围包括 F01-F11 领域／治理／Gate／证据规则、完整 Contract 收口和 Application。
 这些是覆盖范围，不是已经拆定的实施步骤数。CT00-CT05 各自剩余 0 项；当前 BP01 补全及完整项目尚未完成。

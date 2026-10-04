@@ -2,11 +2,13 @@
 
 ## Status and authorization
 
-`ready / owner-issuance-and-acceptance-pending`. F01 Contract state-machine work is blocked by a verified
-BP01 authority gap. The owner requests autonomous completion; proposal authoring,
-validation, independent review/correction and local commits are authorized. Existing
-r26 remains the selected accepted input. No push, installation, network, runtime,
-Contract write or actual new canonical package/acceptance is authorized by this plan.
+`in_progress / accepted-package-delivery-review`. The owner has confirmed the exact
+reviewed r27 issuance, both new ADR identities, byte-identical members/helper and
+separate acceptance record plus package-external trust tuple listed below, and
+requested continuation into F01. Local implementation, checks, independent reviews
+and commits are authorized. No push, installation, network or runtime is authorized.
+The semantic proposal is closed to edits; this phase only materializes its reviewed
+bytes and updates the current selection after strict accepted verification.
 
 ## Scope and evidence
 
@@ -48,16 +50,18 @@ No history, sibling package or Git object supplies semantics. Input byte hashes:
 
 ## Proposed identity and exact ownership
 
-Propose (do not issue) veronica-blueprint-kernel-v1-revision-0027,
+Issue the owner-confirmed veronica-blueprint-kernel-v1-revision-0027,
 ADR-BP00-009-R1 and ADR-BP01-009-R1. Preserve all 54 inherited ADR payloads and append
 these two in that order, giving 56 effective entries without replacement. Existing
 metadata/canonicalization/record protocols remain unchanged. Proposed eventual
 canonical paths are the preview paths below with only the draft transport prefix
-plans/bp01_execution_state_draft/preview-r27/ removed. Their actual spec paths are
-NOT in this writer set. The future ACCEPTANCE_RECORD is a separate noncanonical
-file under that eventual package; its proposed bytes remain outside the preview.
+plans/bp01_execution_state_draft/preview-r27/ removed. The owner-confirmed materialization adds these 16 exact spec paths and the separate
+noncanonical ACCEPTANCE_RECORD to the writer set. Copy the record from
+PROPOSED_ACCEPTANCE_RECORD without changes. Preview and proposed-record bytes are frozen.
 
-One writer owns exactly these 23 files:
+One writer owns these 23 proposal/control paths plus the 17 actual package paths
+explicitly derived above (40 paths total; only control documents and new actual
+package files may change in this delivery phase):
 
 - README.md
 - STATUS.md
@@ -85,7 +89,7 @@ One writer owns exactly these 23 files:
 
 Scratch is only exclusively created children under plans/bp01_execution_state_draft/.checks/.
 Set TMPDIR there for the existing verifier self-tests; remove owned scratch. All
-accepted packages, CT00-CT05, tools and .f4-research-capture-parent remain unchanged.
+preexisting accepted packages, CT00-CT05, tools and .f4-research-capture-parent remain unchanged.
 
 ## Exact proposed issuance and acceptance packet
 
@@ -94,7 +98,7 @@ veronica-blueprint-standalone-successor-c14n-v2, veronica-adr-c14n-v2,
 veronica-blueprint-acceptance-v1 and veronica-blueprint-acceptance-c14n-v1.
 No new protocol is proposed. The ordered members are exactly the 15 preview member
 paths listed above, in that order; verify_revision.py is noncanonical. Their actual
-writer paths remain inactive pending the owner's exact reviewed issuance.
+writer paths are now active under the owner's exact reviewed issuance confirmation.
 
 Proposed Blueprint Digest: sha256:512cccee277e01769339737c2bec5d4a507d50c578376d4be53e006ab43261fd.
 Proposed record identity: aa65ed48-1462-4711-990a-7f85ee1ee00a.
@@ -104,12 +108,12 @@ All 56 ordered ADR identity/Digest bindings are explicit in the preview DECISION
 and the separate PROPOSED_ACCEPTANCE_RECORD; no lookup or inferred union is used.
 The record's accepted token describes proposed bytes only and has no authority here.
 
-After a zero-finding independent review, one concrete owner action may explicitly
-issue the exact r27 and two new ADR identities/paths, authorize byte-identical copy
-of the 15 members/helper, and separately accept those exact bytes with the proposed
-record plus this package-external authority/record/Digest tuple. These are distinct
-semantic actions even if the owner confirms them together. Until then do not create
-the actual spec package/record, select r27, or dispatch affected Contract work.
+Both independent final proposal reviews returned 0/0/0. The owner subsequently
+confirmed issuance of these exact identities and paths, and separately confirmed
+acceptance of these exact bytes using this record and external trust tuple in the
+same response. These are distinct semantic actions. Materialize only byte-identical
+copies; verify current/no-Git strict accepted consumption, then select r27. Obtain
+independent exact-commit delivery review before dispatching affected Contract work.
 
 ## Review correction scope
 
@@ -142,24 +146,25 @@ matrix is the architecture alternative selected for review.
 3. Commit exact candidate; obtain independent non-author semantic and security reviews;
    correct within this unissued proposal; leave one concrete owner issuance/acceptance
    action only after zero findings. Reviews are internal, not extra owner steps.
+4. After that exact confirmation, copy the reviewed package/record unchanged, verify
+   accepted consumption in current/no-Git roots, review exact delivery and close.
 
 Validate path scope, UTF-8/LF/final LF/links, git diff/show --check, inherited payload
-byte equality, unchanged upstream/tools/CT01-CT05 and no actual r27/record issuance.
+byte equality, unchanged upstream/tools/CT01-CT05 and byte-identical owner-confirmed r27/record issuance.
 Every new transition must have an explicit positive condition and negative boundary;
 review crash/replay/race, root/child, unknown effects, grant non-expansion and A/B/C.
 
 ## Stop conditions
 
 Stop affected writes for input drift, unresolved cross-owner authority, missing
-required review or change outside scope. ADR-BP00-008-R4 paragraph 8 requires a
-0/0/0 independent exact-proposal review followed by separate owner issuance of the
-reviewed identities and paths. General permission to continue does not supply this
-not-yet-defined exact issuance or its package-external trust. Do all reviewable work
-before requesting that action; never self-issue acceptance or edit r26 in place.
+required review or change outside scope. The ADR-BP00-008-R4 exact proposal review,
+subsequent owner issuance and separate acceptance/trust requirements are satisfied
+for this reviewed packet. That authorization does not permit changed packet bytes
+or editing r26 in place. Stop and preserve the diff if materialized bytes differ.
 
 ## Rollback
 
-Only unissued preview bytes may be corrected in this scope. Preserve r26 and prior
+Issued package and reviewed preview bytes are immutable during delivery. Preserve r26 and prior
 candidates. After a local commit use a new explicit corrective commit, not rewritten
 history. A changed issued identity would require a distinct reviewed successor.
 
@@ -172,7 +177,7 @@ to hide the gap.
 
 ## Remaining risk
 
-A source-complete reviewed proposal still requires owner issuance and acceptance.
+Owner issuance and acceptance are recorded; delivery review remains pending.
 Static review cannot prove runtime CAS, cancellation propagation, cleanup or atomicity.
 Existing unissued Contract candidates pin r26 and require their own later input
 reconciliation before claiming r27 compatibility. Full Contract/Application remain.
@@ -187,7 +192,7 @@ owned scratch is empty. The three initial Major findings are closed. Current/no-
 on the changed proposal, and independent security/authority and semantic exact
 rereviews each returned 0 blocker / 0 major / 0 minor. Both reviewers independently
 verified candidate integrity, adversarial self-tests and proposed-record consistency.
-All preparation/review work is complete; only the separate exact owner action remains
-for this proposal. Reviewed canonical preview/helper/record bytes remain unchanged
+All preparation/review work and the separate exact owner action are complete;
+materialized package verification and delivery review are now being recorded. Reviewed canonical preview/helper/record bytes remain unchanged
 during this ProjectControl closeout. Full Contract/Application are not completed.
 Execution baseline is locked in task context; no Git identity is a semantic input.

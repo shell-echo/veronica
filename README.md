@@ -24,10 +24,10 @@ Business Application 保留用户、组织、产品、订单、支付、Entitlem
 
 Veronica 遵守 Blueprint -> Contract -> Application 的单向权威顺序：Blueprint 决定架构和领域边界，Contract 只编码 accepted Blueprint 授权的语义，Application 只消费锁定且通过适用验收的上游输入。
 
-当前已接受架构入口是 [r26 standalone package](spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0026/README.md)，
+当前已接受架构入口是 [r27 standalone package](spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/README.md)，
 覆盖 BP00-BP05。其 canonical members、verifier 与 revision-scoped `ACCEPTANCE_RECORD` 只从该
 package 路径解析；当前选择和 package-external trusted tuple 由 [STATUS.md](STATUS.md) 明确提供。
-历史 package、预览或目录位置都不能替代这一选择。F01 核对发现的执行状态机缺口和补全状态见 STATUS；
+历史 package、预览或目录位置都不能替代这一选择。r27 已补全 F01 执行状态机；当前交付状态见 STATUS；
 接受记录不证明后续编码永远不会发现语义缺口。
 
 根 README 只保留项目介绍、导航和总体边界，不定义事实字段、状态机、CAS、Gate 输入或兼容承诺。
@@ -54,7 +54,7 @@ Veronica 优先复用适用且成熟的框架能力，但第三方 RuntimeSessio
 
 - [项目状态](STATUS.md)
 - [实施切片计划](plans/README.md)
-- [当前 selected accepted Blueprint package](spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0026/README.md)
+- [当前 selected accepted Blueprint package](spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/README.md)
 - [项目级术语](docs/TERMINOLOGY.md)
 - [路线图](docs/ROADMAP.md)
 - [文档索引](docs/README.md)

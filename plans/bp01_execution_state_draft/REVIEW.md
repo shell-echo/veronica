@@ -2,12 +2,12 @@
 
 ## State
 
-Unissued r27 proposal ready for exact owner issuance and acceptance. Final independent
-security/authority and semantic rereviews each report **0 blocker / 0 major / 0 minor**.
-All three initial Major findings are closed; no open review findings remain. Initial
-semantic review was 0/0/0 and initial security/authority review was 0/3/0. No actual r27
-canonical directory, AcceptanceRecord or package-external selection is written.
-The owner has authorized preparation and local commits, not self-issued trust.
+The reviewed r27 has now been issued and accepted following the owner's exact
+confirmation of its identities, paths, record and external trust tuple. Final
+proposal security/authority and semantic rereviews each report **0/0/0**; all three
+initial Major findings are closed. The actual package and record are byte-identical
+to the reviewed proposal; current/no-Git accepted consumption passes. Independent
+exact-commit materialization and current-selection review is pending.
 
 ## Finding addressed by this proposal
 
@@ -64,4 +64,11 @@ F01 coding stopped at its upstream gap. This is an architecture proposal rather
 than another incomplete state-machine encoding. Logical serialization can be a
 throughput constraint; unresolved external effects can keep execution nonclosed.
 Actual currentness, races, atomicity and cleanup need later Contract/Application
-proof. Owner issuance/acceptance and CT01-CT05 input reconciliation remain required.
+proof. Owner issuance/acceptance is complete; delivery review and CT01-CT05 input
+reconciliation remain.
+
+## Materialized delivery verification
+
+All 17 actual package/helper/record files equal the reviewed preview and proposed
+record bytes. Current and no-Git strict accepted-consumption pass with the exact
+owner-confirmed tuple. Older packages, previews, CT01-CT05 and tools are unchanged.

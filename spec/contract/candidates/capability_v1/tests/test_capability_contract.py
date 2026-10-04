@@ -109,14 +109,21 @@ def fixture(operation='identify'):
 
 
 def ctx(b,stage):
-    surface=next(r['payload']['surface'] for r in b.records if r['ref']==b.ref('scope-binding'))
-    q={'stage':stage,'surface':copy.deepcopy(surface),'binding':b.ref('scope-binding'),'classification':b.ref('classification'),
+    surface=next(r['payload']['surface'] for r in b.records if r['ref']==b.ref('scope-binding','binding'))
+    q={'stage':stage,'surface':copy.deepcopy(surface),'binding':b.ref('scope-binding','binding'),'classification':b.ref('classification','classification'),
        'scope':b.ref('scope','surface-scope'),'consumer':ext('actor','consumer'),'consumer_scope':b.ref('scope','consumer-scope'),
        'policy':ext('policy',stage),'purpose':'use exact capability','channel':'direct','inputs':[ext('policy','owner-input')]}
     if stage=='discoverability':q['visibility_policy']=ext('policy','visibility')
     elif stage=='resolvability':q.update(discovery=None,provider=ext('provider-binding'),lifecycle=ext('lifecycle'),target=surface,compatibility=None)
     else:q.update(resolution=b.ref('checkpoint'),provider=ext('provider-binding'),target=surface,operation_ref=ext('operation'),authorization=ext('authorization'),budget=ext('budget'),capacity=ext('capacity'),lease=ext('lease'),fencing=ext('fencing'),side_effect_policy=ext('policy','side-effects'))
+    if stage in ('resolvability','dispatchability'):q.update(target_classification=q['classification'],target_binding=q['binding'])
     return q
+
+
+def govern_target(b,target):
+    cl=b.add('classification','target-classification',{'issuer':'BP02','surface':target,'category':'experimental','reason':'explicit target declaration','consumers':[ext('actor','consumer')],'risk':'unqualified fixture','review_trigger':'input drift'})
+    binding=b.add('scope-binding','target-binding',{'issuer':'BP02','surface':target,'scope':b.ref('scope','surface-scope')})
+    return cl,binding
 
 
 def issue(b,stage,identity='issue',expected=None,outcome='allowed'):
@@ -320,9 +327,9 @@ class CapabilityTests(unittest.TestCase):
     def test_distinct_semantic_revisions_coexist_through_resolution_and_dispatch(self):
         b=fixture('compatible');old=copy.deepcopy(b.request['predecessor']);target=copy.deepcopy(b.request['successor']);relation=b.request['subject']
         self.assertIn(old['port_revision'],b.current);self.assertIn(target['port_revision'],b.current)
-        m=v.Model(b.database(),SCHEMAS);issue(b,'resolvability','upgrade')
-        b.request['context'].update(target=target,compatibility=relation);e=b.envelope();r=m.apply(e);b.accept(e,r)
-        issue(b,'dispatchability','dispatch-upgrade');b.request['context']['target']=target
+        cl,bound=govern_target(b,target);m=v.Model(b.database(),SCHEMAS);issue(b,'resolvability','upgrade')
+        b.request['context'].update(target=target,compatibility=relation,target_classification=cl,target_binding=bound);e=b.envelope();r=m.apply(e);b.accept(e,r)
+        issue(b,'dispatchability','dispatch-upgrade');b.request['context'].update(target=target,target_classification=cl,target_binding=bound)
         e=b.envelope();r=m.apply(e);b.accept(e,r);self.assertEqual(consume(b,m,r)['stage'],'dispatchability')
     def test_exact_revision_set_and_revoked_source(self):
         b=fixture('compatible');old=b.request['predecessor'];new=b.request['successor'];relation=b.request['subject']
@@ -418,6 +425,38 @@ class CapabilityTests(unittest.TestCase):
             e['proofs']=prior;record=c.record('checkpoint',v.checkpoint_identity(q['context']),{'issuer':'BP02','request':q,'proofs':prior,'outcome':'allowed'})
             b.accept(e,{'records':[record]})
             with self.assertRaises(v.Rejection):v.Model(b.database(),SCHEMAS)
+    def test_immutable_semantic_and_profile_identities_have_one_record_revision(self):
+        for kind in ['port-revision','profile']:
+            b=fixture();old=b.ref(kind);payload=copy.deepcopy(next(r['payload'] for r in b.records if r['ref']==old))
+            payload['semantics']=ext('port-semantics' if kind=='port-revision' else 'profile-semantics','changed')
+            new=b.add(kind,old['id'],payload,revision='2');b.request=replace(b.request,old,new)
+            with self.assertRaises(v.Rejection):v.validate(b.envelope(),SCHEMAS)
+    def test_target_requires_its_own_current_classification_and_binding(self):
+        for defect in ['classification-missing','binding-missing','classification-stale','binding-stale','classification-conflicting','binding-cross-scope','source-substitution']:
+            b=fixture('compatible');target=b.request['successor'];relation=b.request['subject'];cl,bound=govern_target(b,target)
+            if defect=='classification-stale':b.current.remove(cl)
+            elif defect=='binding-stale':b.current.remove(bound)
+            elif defect=='classification-conflicting':
+                payload=copy.deepcopy(next(r['payload'] for r in b.records if r['ref']==cl));payload['category']='remove';b.add('classification','second-target',payload)
+            elif defect=='binding-cross-scope':
+                b.edit('scope-binding','target-binding',lambda p:p.update(scope=b.ref('scope','consumer-scope')));bound=b.ref('scope-binding','target-binding')
+            m=v.Model(b.database(),SCHEMAS);issue(b,'resolvability')
+            b.request['context'].update(target=target,compatibility=relation,target_classification=cl,target_binding=bound)
+            if defect=='classification-missing':b.request['context'].pop('target_classification')
+            elif defect=='binding-missing':b.request['context'].pop('target_binding')
+            elif defect=='source-substitution':b.request['context'].update(target_classification=b.request['context']['classification'],target_binding=b.request['context']['binding'])
+            before=m.snapshot()
+            with self.subTest(defect=defect):
+                with self.assertRaises(v.Rejection):m.apply(b.envelope())
+                self.assertEqual(m.snapshot(),before)
+    def test_dispatch_cannot_change_resolved_target_governance(self):
+        b=fixture('compatible');target=b.request['successor'];relation=b.request['subject'];cl,bound=govern_target(b,target)
+        m=v.Model(b.database(),SCHEMAS);issue(b,'resolvability','resolve-target');b.request['context'].update(target=target,compatibility=relation,target_classification=cl,target_binding=bound)
+        e=b.envelope();r=m.apply(e);b.accept(e,r)
+        payload=copy.deepcopy(next(r['payload'] for r in b.records if r['ref']==bound));replacement=b.add('scope-binding','new-target-binding',payload)
+        issue(b,'dispatchability','dispatch-target');b.request['context'].update(target=target,target_classification=cl,target_binding=replacement)
+        with self.assertRaises(v.Rejection) as error:m.apply(b.envelope())
+        self.assertEqual(error.exception.code,'resolution-binding')
     def test_manifest(self):self.assertEqual(run_cases()['cases'],14)
 
 

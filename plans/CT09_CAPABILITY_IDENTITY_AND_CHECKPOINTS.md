@@ -113,13 +113,17 @@ repeat only where a correction makes it relevant.
 
 ## Verification and review
 
-Current/no-Git execution passes 14 scenarios and 60 tests. CT02 regression passes 57
+Current/no-Git execution passes 14 scenarios and 63 tests. CT02 regression passes 57
 fixtures / 33 tests; CT08 passes 72 tests. Prior candidates and admitted inputs
 remain unchanged. Initial independent review has identified in-scope corrections:
 exact semantic revisions must coexist without treating a newer version as automatic
 revocation; supplied checkpoint records must revalidate their original current cut,
 context and linear history; original namespace validity and unambiguous classification
-must be checked. Candidate correction and exact re-review remain pending.
+must be checked. The initial corrections passed 14/60 current/no-Git checks. Re-review requires an
+additional in-scope target governance closure: resolution/dispatch must explicitly
+consume the target's own classification and target-to-scope binding. The Profile
+encoding will also fix its record revision to 1, requiring a distinct identity for
+changed Profile semantics. Final verification and exact re-review remain pending.
 See [review record](contract_foundation/CT09_REVIEW.md).
 
 ## Stop conditions

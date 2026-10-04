@@ -255,6 +255,11 @@ def context(db,ctx,heads=None):
     bound=scope(db,ctx['scope']);consumer=scope(db,ctx['consumer_scope'])
     db.lineage.contraction(bound['value'],consumer['value']);unique(ctx['inputs'])
     stage=ctx['stage']
+    if stage in ('resolvability','dispatchability'):
+        binding(db,ctx['target_binding'],ctx['target'],ctx['scope'])
+        classification(db,ctx['target_classification'],ctx['target'])
+        if ctx['target']==surface:
+            need(ctx['target_binding']==ctx['binding'] and ctx['target_classification']==ctx['classification'],'target-governance-binding')
     if stage=='discoverability':need(ctx['visibility_policy']==bound['visibility'],'visibility-policy')
     elif stage=='resolvability':
         compound(db,ctx['target'])
@@ -271,7 +276,7 @@ def context(db,ctx,heads=None):
         prior=checkpoint(db,ctx['resolution'],current=True,heads=heads)
         need(prior['outcome']=='allowed' and prior['request']['context']['stage']=='resolvability','resolution-result')
         resolved=prior['request']['context'];context(db,resolved,heads)
-        for field in ('surface','scope','consumer','consumer_scope','binding','classification','provider','target'):
+        for field in ('surface','scope','consumer','consumer_scope','binding','classification','provider','target','target_classification','target_binding'):
             need(resolved[field]==ctx[field],'resolution-binding')
 
 

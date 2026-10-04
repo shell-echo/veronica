@@ -10,13 +10,13 @@ Gate, real registration, operation authorization or dispatch permission.
 
 ## Writer verification
 
-Current isolated execution passes 14 scenarios and 60 tests. Scenarios cover five
+Current isolated execution passes 14 scenarios and 63 tests. Scenarios cover five
 identity/classification/binding checks and three outcomes at each of three distinct
 checkpoints. Adversarial tests cover namespaces, exact Profile and compatibility,
 current native cuts, scope lineage, every channel/owner predicate, immutable request
 identity, one-head races, source drift, history claims and bounded envelopes.
 CT02 regression passes 57 fixtures and 33 tests; CT08 passes 72 tests. Inputs remain
-unchanged. No-Git export with only r27 architecture also passes 14 scenarios and 60 tests.
+unchanged. No-Git export with only r27 architecture also passes 14 scenarios and 63 tests.
 Exact twelve-path scope, text, syntax, links and Git checks pass; owned scratch
 has been removed.
 
@@ -44,19 +44,36 @@ modified. Resource rejection remains atomic and has direct tests.
   also rejects a missing expected-current pointer before producing a record.
 
 These changes address SEC-R1-M1 through M4 and SEM-R1-M1 through M4 within the
-existing slice. Exact corrected-candidate independent reviews remain pending.
+existing slice. The first security re-review closed those four initial findings
+and returned 0 blocker / 2 major / 0 minor; semantic re-review returned
+0 blocker / 1 major / 0 minor. The overlapping target finding and conservative
+Profile encoding clarification are addressed as follows:
+
+- Target governance closure: explicit target classification and target-to-scope
+  binding are required for resolution and dispatch, independently of compatibility.
+  Unchanged targets retain the source references; changed targets require their own
+  current facts. Dispatch must preserve the references selected by resolution.
+- Immutable Profile encoding: Profile record revision is now fixed to 1 and a
+  semantic change needs a distinct canonical identity. PortRevision record revision
+  was already fixed to 1 in the first correction; the initial re-review's statement
+  that it still allowed a counter was incorrect. Tests reject revision 2 for both.
+
+Target missing/stale/conflicting classification, missing/stale/cross-scope binding,
+source substitution and dispatch target-fact drift are directly exercised. Final
+exact-candidate independent reviews remain pending.
 
 ## Validation environment deviation
 
 A full admitted runtime comparison found three generated encodings cache files
 with changed bytes; the local locked runtime archive and all other entries matched.
-Only those three cache files were restored to their archive bytes, using the narrow
+A reviewer confirmed an interpreter diagnostic without bytecode suppression caused
+the cache writes. Only those three cache files were restored to their archive bytes, using the narrow
 repair exception in the plan. No dependency version, source, lock or package changed.
 Full admission verification passed before and after the corrected current/no-Git tests.
 
 ## Open review work
 
-Corrected current/no-Git execution passes 14 scenarios and 60 tests, including all
+Corrected current/no-Git execution passes 14 scenarios and 63 tests, including all
 initial finding regressions. Exact independent re-review and repository closeout
 remain required.
 

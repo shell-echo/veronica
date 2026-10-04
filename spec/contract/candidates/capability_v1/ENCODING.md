@@ -38,7 +38,9 @@ key to the exact allocator. An immutable PortRevision has the JCS identity
 and an exact semantic source reference. Supported semantic revisions may coexist
 in the current cut; removing one invalidates its use independently. A Profile
 identity is the JCS string of `[ct09.profile, PortRevisionId, local-name]` and
-binds exactly one exact PortRevision.
+binds exactly one exact PortRevision. Its record revision is also fixed to 1;
+changed Profile semantics require a distinct local identity (or PortRevision),
+with a separately declared compatibility relation where applicable.
 These synthetic spaces are not platform registrations. Canonical structure, exact
 allocation and BP02 identity predicates are all required; arbitrary names/bytes,
 Provider labels, modalities, aliases, wildcard/latest/current selectors grant nothing.
@@ -108,7 +110,11 @@ or malformed proof is rejected rather than defaulted to one of these outcomes.
 Discoverability binds one exact consumer and the scope's visibility policy. It has
 no Provider or operation fields. Resolution binds a separately governed Provider,
 lifecycle input, selected target Profile and explicit compatibility if the target
-changes. UI resolution consumes a distinct current positive discovery result;
+changes. Resolution and dispatch both bind the target's own exact current
+classification and explicit target-to-scope binding; compatibility cannot supply
+these facts. For an unchanged target these references equal the source references;
+otherwise they are independently validated. Dispatch inherits the same exact target
+facts selected by resolution. UI resolution consumes a distinct current positive discovery result;
 direct/headless/cached/internal resolution has no UI prerequisite but undergoes the
 same complete namespace/lifecycle/compatibility/security checks. There is no implicit
 linear status ladder and no channel-based waiver.

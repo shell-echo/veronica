@@ -28,8 +28,8 @@ Security: **0 blocker / 2 major / 0 minor**. Semantics:
 Both initial reviewers independently passed 12 scenarios and 67 tests plus the
 41-test CT06 regression. Those results did not close the three defects.
 Corrections are implemented; current/no-Git checks pass 12 scenarios and 72 tests.
-Both exports contain only r27 architecture; owned scratch is removed. Exact independent
-rereviews are pending. No acceptance is claimed while they are pending.
+Both exports contained only r27 architecture; owned scratch was removed. Those
+checks covered the first correction and were followed by the rereview below.
 
 ## First correction rereview
 
@@ -46,8 +46,8 @@ bind every observation before persistence. An injected row outside the cut rejec
 adding it to the cut under old proofs also rejects. Neither attempt poisons future
 fork. A fresh valid owner assertion covers the late history and correctly prevents
 reuse. Tests exercise all three cases. Corrected current/no-Git validation passes 12
-scenarios and 74 tests; exact final reviews are pending. Prior passing tests did
-not prove this boundary.
+scenarios and 74 tests. The next exact rereview below identified a further generic
+reference-map interaction; prior passing tests did not prove that boundary.
 
 ## Second correction rereview
 
@@ -59,8 +59,22 @@ Restrict initial bindings to the Workspace history closure and later comparisons
 persistence to owner-bound request/proof references and generated output. Direct
 regressions cover unsigned unrelated rows, preexisting bindings, initial unrelated
 rows, old-proof changes and fresh owner-bound immutable inputs. Current/no-Git
-verification passes 12 scenarios and 78 tests; exact independent reviews of this
-correction are pending.
+verification passes 12 scenarios and 78 tests. Both exact final independent reviews
+of this correction are **0 blocker / 0 major / 0 minor**.
+
+## Final disposition
+
+Security and semantics each returned **0/0/0** for the same final implementation.
+All initial and correction findings are closed. The security reviewer reran the
+original Workspace and non-Workspace injection repros plus four focused binding
+regressions; the semantic reviewer independently passed 12 scenarios, 78 tests and
+CT06's unchanged 41-test regression. Current/no-Git full validation, source/tool
+checks, scope, text, links, syntax and Git checks pass. Owned scratch is removed.
+
+The reviewed implementation has been committed; repository closeout changes only
+this record, the CT07 plan, STATUS and the plan index. CT07 is accepted with zero
+remaining actions; its artifacts remain unissued partial candidates. No Blueprint,
+prior candidate or tool input changed. No push or external action was performed.
 
 ## Remaining risk
 

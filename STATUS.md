@@ -4,7 +4,7 @@
 
 **当前选定已接受 Blueprint 为 r27；BP01 执行状态机补全已按所有者确认的精确方案落库。**
 r27 包含闭合 WorkOrder／AgentRun 状态、转换和收敛规则；当前／无 Git strict accepted-consumption 均通过。
-实际交付的两份独立复核均为 0/0/0；CT06 执行状态机 Contract 切片也已完成并通过复审。CT01—CT05 是各自锁定 r26 的有限静态候选；
+实际交付的两份独立复核均为 0/0/0；CT06 执行状态机和 CT07 Context／Workspace／恢复观察切片均已完成并通过复审。CT01—CT05 是各自锁定 r26 的有限静态候选；
 完整 Contract、Application、平台 Kernel freeze、Gate、部署和生产批准尚未交付。
 
 ## 当前已接受架构与信任输入
@@ -85,24 +85,31 @@ r26 strict consumption 均通过。无新增依赖／安装／服务，身份与
 交付仍是 unissued partial Contract candidate；外部 owner 的决策及真实 CAS／故障恢复尚不能由模型证明。
 
 [CT07 Context／Workspace／恢复观察](plans/CT07_CONTEXT_WORKSPACE_AND_OBSERVATION.md)
-现为 `in_progress / review-pending`。范围为不可变授权 source cut、provenance／指令优先级、
-表示／容量／显式损失、Workspace fork／merge／conflict、完整 checkpoint payload 和 client snapshot／event 绑定。
-计划已索引，正在实现、测试和独立审查；当前没有 CT07 通过或完整 F01 完成声明。
+已 `accepted / context-workspace-observation-slice-closed`，本切片剩余 **0 项**。
+不可变 source cut、来源／指令优先级、表示／容量／显式损失、Workspace fork／merge／conflict、
+完整 checkpoint payload 和 client snapshot／event 绑定已交付为有限未发行候选。
+当前／无 Git通过 **12 个场景、78 项测试**；CT06 的 41 项回归测试通过。
+初审和修正复审发现均已关闭，最终安全与语义独立复审各 **0/0/0**。
+
+**下一项：F01 Conversation／Memory 事实与组合设计**。先索引独立计划，再编码 creator／owner／
+participant／visibility、branch／turn／message／History source cut、Memory 来源／作用域／复用绑定，
+以及 CT06／CT07 的执行、checkpoint 和观察引用对应关系。BP03 隐私／数据条件等仍保持其独立 owner。
+完整拥有者决策、跨域组合和真实恢复／并发保证不能由本切片的有限 oracle 替代。
 CT01—CT05 保持各自已验证的 r26 输入；完整 Contract 组合时需要单独核对兼容性。
 F00.3 的 Blueprint 完整性与接受机制继续原样复用；新 Contract 包与接受规则待领域定义闭合后完成。
 剩余范围包括 F01-F11 领域／治理／Gate／证据规则、完整 Contract 收口和 Application。
-这些是覆盖范围，不是已经拆定的实施步骤数。CT00-CT06 各自剩余 0 项；完整 F01、Contract 和项目整体尚未完成。
+这些是覆盖范围，不是已经拆定的实施步骤数。CT00-CT07 各自剩余 0 项；完整 F01、Contract 和项目整体尚未完成。
 本轮内容已本地提交，**未推送**。
 
-继续工作时先读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)、CT06 收口和上述 F01 后继范围及其精确输入。
-CT06 已关闭；其计划和审查记录供按需核对，不需要重复实施或重新审查。
+继续工作时先读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)、CT07 收口和上述 F01 后继范围及其精确输入。
+CT06／CT07 已关闭；其计划和审查记录供按需核对，不需要重复实施或重新审查。
 在当前 checkout 内先核对 branch/HEAD、working/staged/untracked；不要默认切到另一工作树，
 也不要把下方归档路线中的旧 next-action、unknown 或授权状态当作当前执行指令。
 换机需要同步实际最新提交后，在新 checkout 执行同样读取顺序；本轮没有声称远端已更新。
 
 ## 当前剩余风险和成熟度边界
 
-- CT01-CT06 交付了有限基础 Schema／Fixture 及执行状态参考模型；Context／Workspace、其余领域契约、跨域组合、完整 ConformanceSuite 和 ContractArtifactGate 尚未交付；
+- CT01-CT07 交付了有限基础 Schema／Fixture、执行与 Context／Workspace／恢复观察参考模型；完整 F01 owner 记录、其余领域契约、跨域组合、完整 ConformanceSuite 和 ContractArtifactGate 尚未交付；
   后续 Application、集成、可靠性/安全/兼容、Kernel freeze 与部署/生产工作仍需各自验收。
 - 初始公开扩展目标集合明确为零；目前没有 PublicExtensionPort 兼容承诺。Kernel 的双真实实现、
   隔离、恢复、用量和观测义务仍然全部适用，新目标必须回到 BP02 的独立 accepted revision。

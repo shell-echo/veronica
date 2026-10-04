@@ -1,0 +1,1767 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:veronica:ct06:unissued:execution",
+  "$defs": {
+    "ref": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "workorder",
+            "run",
+            "checkpoint",
+            "criteria",
+            "grant",
+            "accounting",
+            "cut",
+            "wait",
+            "fencing",
+            "result",
+            "decision",
+            "predicate"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]{0,19})$"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "request": {
+      "type": "object",
+      "properties": {
+        "idempotency": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "operation": {
+          "enum": [
+            "wo.create",
+            "run.create-root",
+            "run.spawn",
+            "run.activate",
+            "run.await",
+            "run.continue-wait",
+            "run.record-progress",
+            "run.handoff",
+            "run.request-suspend",
+            "run.confirm-suspend",
+            "run.resume",
+            "run.request-stop",
+            "run.record-drain",
+            "run.close",
+            "wo.request-cancel",
+            "wo.begin-termination",
+            "wo.record-convergence",
+            "wo.close"
+          ]
+        },
+        "workorder": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "run": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "peer": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "lineage": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "minItems": 4,
+          "maxItems": 4
+        },
+        "actor": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "control": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "authority": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "sequence": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]{0,19})$"
+                }
+              },
+              "required": [
+                "authority",
+                "sequence"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "expected": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "maxItems": 128
+        },
+        "data": {},
+        "result_phases": {
+          "type": "array",
+          "maxItems": 2,
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "kind",
+              "id",
+              "phase"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "enum": [
+                  "workorder",
+                  "run"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              "phase": {
+                "enum": [
+                  "open",
+                  "closing",
+                  "closed",
+                  "ready",
+                  "running",
+                  "waiting",
+                  "suspending",
+                  "suspended",
+                  "stopping"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "required": [
+        "idempotency",
+        "operation",
+        "workorder",
+        "run",
+        "peer",
+        "lineage",
+        "actor",
+        "control",
+        "expected",
+        "data",
+        "result_phases"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "wo.create"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "criteria": {
+                    "type": "object",
+                    "properties": {
+                      "ref": {
+                        "$ref": "#/$defs/ref"
+                      },
+                      "purpose": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 256
+                      },
+                      "allow_no_result": {
+                        "type": "boolean"
+                      },
+                      "child_roles": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "role": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 256
+                            },
+                            "required": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "role",
+                            "required"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "maxItems": 128
+                      }
+                    },
+                    "required": [
+                      "ref",
+                      "purpose",
+                      "allow_no_result",
+                      "child_roles"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "grant": {
+                    "$ref": "#/$defs/ref"
+                  },
+                  "accounting": {
+                    "$ref": "#/$defs/ref"
+                  },
+                  "cuts": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/ref"
+                    },
+                    "maxItems": 128
+                  }
+                },
+                "required": [
+                  "criteria",
+                  "grant",
+                  "accounting",
+                  "cuts"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "run.create-root"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {},
+                "required": [],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "run.spawn"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "criteria": {
+                    "type": "object",
+                    "properties": {
+                      "ref": {
+                        "$ref": "#/$defs/ref"
+                      },
+                      "purpose": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 256
+                      },
+                      "allow_no_result": {
+                        "type": "boolean"
+                      },
+                      "child_roles": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "role": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 256
+                            },
+                            "required": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "role",
+                            "required"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "maxItems": 128
+                      }
+                    },
+                    "required": [
+                      "ref",
+                      "purpose",
+                      "allow_no_result",
+                      "child_roles"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "grant": {
+                    "$ref": "#/$defs/ref"
+                  },
+                  "accounting": {
+                    "$ref": "#/$defs/ref"
+                  },
+                  "cuts": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/ref"
+                    },
+                    "maxItems": 128
+                  },
+                  "role": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  }
+                },
+                "required": [
+                  "criteria",
+                  "grant",
+                  "accounting",
+                  "cuts",
+                  "role"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "run.activate"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "fencing": {
+                    "$ref": "#/$defs/ref"
+                  }
+                },
+                "required": [
+                  "fencing"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "run.await"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "wait": {
+                    "$ref": "#/$defs/ref"
+                  },
+                  "cuts": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/ref"
+                    },
+                    "maxItems": 128
+                  }
+                },
+                "required": [
+                  "wait",
+                  "cuts"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "run.continue-wait"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "child_result": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/$defs/ref"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "cuts": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/ref"
+                    },
+                    "maxItems": 128
+                  }
+                },
+                "required": [
+                  "child_result",
+                  "cuts"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "run.record-progress"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "cuts": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/ref"
+                    },
+                    "maxItems": 128
+                  }
+                },
+                "required": [
+                  "cuts"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "run.handoff"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "fencing": {
+                    "$ref": "#/$defs/ref"
+                  },
+                  "responsibility": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  }
+                },
+                "required": [
+                  "fencing",
+                  "responsibility"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "run.request-suspend"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "mode": {
+                    "enum": [
+                      "control",
+                      "intervention",
+                      "protective"
+                    ]
+                  }
+                },
+                "required": [
+                  "mode"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "run.confirm-suspend"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "cuts": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/ref"
+                    },
+                    "maxItems": 128
+                  }
+                },
+                "required": [
+                  "cuts"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "run.resume"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "checkpoint": {
+                    "$ref": "#/$defs/ref"
+                  },
+                  "fencing": {
+                    "$ref": "#/$defs/ref"
+                  },
+                  "cuts": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/ref"
+                    },
+                    "maxItems": 128
+                  },
+                  "migration": {
+                    "enum": [
+                      "not-required",
+                      "succeeded",
+                      "failed",
+                      "unresolved"
+                    ]
+                  }
+                },
+                "required": [
+                  "checkpoint",
+                  "fencing",
+                  "cuts",
+                  "migration"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "run.request-stop"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "enum": [
+                      "cancel",
+                      "failure",
+                      "complete"
+                    ]
+                  },
+                  "mode": {
+                    "enum": [
+                      "control",
+                      "intervention",
+                      "protective"
+                    ]
+                  }
+                },
+                "required": [
+                  "reason",
+                  "mode"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "run.record-drain"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "enum": [
+                      "none",
+                      "cancel",
+                      "failure"
+                    ]
+                  },
+                  "mode": {
+                    "enum": [
+                      "none",
+                      "control",
+                      "intervention",
+                      "protective"
+                    ]
+                  },
+                  "cuts": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/ref"
+                    },
+                    "maxItems": 128
+                  }
+                },
+                "required": [
+                  "reason",
+                  "mode",
+                  "cuts"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "run.close"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "result": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/$defs/ref"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "result"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "wo.request-cancel"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "mode": {
+                    "enum": [
+                      "control",
+                      "intervention"
+                    ]
+                  }
+                },
+                "required": [
+                  "mode"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "wo.begin-termination"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "enum": [
+                      "failure",
+                      "complete"
+                    ]
+                  }
+                },
+                "required": [
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "wo.record-convergence"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "cuts": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/ref"
+                    },
+                    "maxItems": 128
+                  }
+                },
+                "required": [
+                  "cuts"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "wo.close"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {},
+                "required": [],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      ]
+    },
+    "decision": {
+      "type": "object",
+      "properties": {
+        "ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "issuer": {
+          "const": "BP01"
+        },
+        "request_digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "current": {
+          "type": "boolean"
+        },
+        "disposition": {
+          "enum": [
+            "permit",
+            "refuse",
+            "unknown"
+          ]
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "maxItems": 128
+        }
+      },
+      "required": [
+        "ref",
+        "issuer",
+        "request_digest",
+        "current",
+        "disposition",
+        "inputs"
+      ],
+      "additionalProperties": false
+    },
+    "proof": {
+      "type": "object",
+      "properties": {
+        "ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "role": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "issuer": {
+          "enum": [
+            "BP01",
+            "BP02",
+            "BP03",
+            "BP04"
+          ]
+        },
+        "request_digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "current": {
+          "type": "boolean"
+        },
+        "status": {
+          "enum": [
+            "satisfied",
+            "not-satisfied",
+            "unresolved"
+          ]
+        }
+      },
+      "required": [
+        "ref",
+        "role",
+        "issuer",
+        "request_digest",
+        "current",
+        "status"
+      ],
+      "additionalProperties": false
+    },
+    "trace_fixture": {
+      "type": "object",
+      "required": [
+        "encoding",
+        "traces"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "encoding": {
+          "const": "ct06-detached-traces-v1"
+        },
+        "traces": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 128,
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "steps"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              "steps": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 128,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "op": {
+                      "enum": [
+                        "wo.create",
+                        "run.create-root",
+                        "run.spawn",
+                        "run.activate",
+                        "run.await",
+                        "run.continue-wait",
+                        "run.record-progress",
+                        "run.handoff",
+                        "run.request-suspend",
+                        "run.confirm-suspend",
+                        "run.resume",
+                        "run.request-stop",
+                        "run.record-drain",
+                        "run.close",
+                        "wo.request-cancel",
+                        "wo.begin-termination",
+                        "wo.record-convergence",
+                        "wo.close"
+                      ]
+                    },
+                    "run": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256
+                    },
+                    "peer": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 256
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "data": {
+                      "type": "object"
+                    },
+                    "proof_status": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "anyOf": [
+                          {
+                            "enum": [
+                              "satisfied",
+                              "not-satisfied",
+                              "unresolved"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "status": {
+                                "enum": [
+                                  "satisfied",
+                                  "not-satisfied",
+                                  "unresolved"
+                                ]
+                              },
+                              "current": {
+                                "type": "boolean"
+                              },
+                              "issuer": {
+                                "enum": [
+                                  "BP01",
+                                  "BP02",
+                                  "BP03",
+                                  "BP04"
+                                ]
+                              }
+                            },
+                            "minProperties": 1,
+                            "additionalProperties": false
+                          }
+                        ]
+                      },
+                      "maxProperties": 24
+                    },
+                    "child_terminal": {
+                      "type": "boolean"
+                    },
+                    "expect": {
+                      "type": "object",
+                      "properties": {
+                        "disposition": {
+                          "enum": [
+                            "applied",
+                            "denied",
+                            "unresolved"
+                          ]
+                        },
+                        "phase": {
+                          "enum": [
+                            "open",
+                            "closing",
+                            "closed",
+                            "ready",
+                            "running",
+                            "waiting",
+                            "suspending",
+                            "suspended",
+                            "stopping"
+                          ]
+                        },
+                        "outcome": {
+                          "enum": [
+                            "succeeded",
+                            "failed",
+                            "cancelled"
+                          ]
+                        },
+                        "code": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 256
+                        }
+                      },
+                      "required": [
+                        "disposition"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "op",
+                    "expect"
+                  ],
+                  "additionalProperties": false,
+                  "allOf": [
+                    {
+                      "if": {
+                        "properties": {
+                          "op": {
+                            "const": "wo.create"
+                          }
+                        }
+                      },
+                      "then": {
+                        "properties": {
+                          "data": {
+                            "type": "object",
+                            "properties": {
+                              "criteria": {
+                                "type": "object",
+                                "properties": {
+                                  "ref": {
+                                    "$ref": "#/$defs/ref"
+                                  },
+                                  "purpose": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 256
+                                  },
+                                  "allow_no_result": {
+                                    "type": "boolean"
+                                  },
+                                  "child_roles": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "role": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 256
+                                        },
+                                        "required": {
+                                          "type": "boolean"
+                                        }
+                                      },
+                                      "required": [
+                                        "role",
+                                        "required"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "maxItems": 128
+                                  }
+                                },
+                                "required": [
+                                  "ref",
+                                  "purpose",
+                                  "allow_no_result",
+                                  "child_roles"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "grant": {
+                                "$ref": "#/$defs/ref"
+                              },
+                              "accounting": {
+                                "$ref": "#/$defs/ref"
+                              },
+                              "cuts": {
+                                "type": "array",
+                                "items": {
+                                  "$ref": "#/$defs/ref"
+                                },
+                                "maxItems": 128
+                              }
+                            },
+                            "additionalProperties": false
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "if": {
+                        "properties": {
+                          "op": {
+                            "const": "run.create-root"
+                          }
+                        }
+                      },
+                      "then": {
+                        "properties": {
+                          "data": {
+                            "type": "object",
+                            "properties": {},
+                            "additionalProperties": false
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "if": {
+                        "properties": {
+                          "op": {
+                            "const": "run.spawn"
+                          }
+                        }
+                      },
+                      "then": {
+                        "properties": {
+                          "data": {
+                            "type": "object",
+                            "properties": {
+                              "criteria": {
+                                "type": "object",
+                                "properties": {
+                                  "ref": {
+                                    "$ref": "#/$defs/ref"
+                                  },
+                                  "purpose": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 256
+                                  },
+                                  "allow_no_result": {
+                                    "type": "boolean"
+                                  },
+                                  "child_roles": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "role": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 256
+                                        },
+                                        "required": {
+                                          "type": "boolean"
+                                        }
+                                      },
+                                      "required": [
+                                        "role",
+                                        "required"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "maxItems": 128
+                                  }
+                                },
+                                "required": [
+                                  "ref",
+                                  "purpose",
+                                  "allow_no_result",
+                                  "child_roles"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "grant": {
+                                "$ref": "#/$defs/ref"
+                              },
+                              "accounting": {
+                                "$ref": "#/$defs/ref"
+                              },
+                              "cuts": {
+                                "type": "array",
+                                "items": {
+                                  "$ref": "#/$defs/ref"
+                                },
+                                "maxItems": 128
+                              },
+                              "role": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 256
+                              }
+                            },
+                            "additionalProperties": false
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "if": {
+                        "properties": {
+                          "op": {
+                            "const": "run.activate"
+                          }
+                        }
+                      },
+                      "then": {
+                        "properties": {
+                          "data": {
+                            "type": "object",
+                            "properties": {
+                              "fencing": {
+                                "$ref": "#/$defs/ref"
+                              }
+                            },
+                            "additionalProperties": false
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "if": {
+                        "properties": {
+                          "op": {
+                            "const": "run.await"
+                          }
+                        }
+                      },
+                      "then": {
+                        "properties": {
+                          "data": {
+                            "type": "object",
+                            "properties": {
+                              "wait": {
+                                "$ref": "#/$defs/ref"
+                              },
+                              "cuts": {
+                                "type": "array",
+                                "items": {
+                                  "$ref": "#/$defs/ref"
+                                },
+                                "maxItems": 128
+                              }
+                            },
+                            "additionalProperties": false
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "if": {
+                        "properties": {
+                          "op": {
+                            "const": "run.continue-wait"
+                          }
+                        }
+                      },
+                      "then": {
+                        "properties": {
+                          "data": {
+                            "type": "object",
+                            "properties": {
+                              "child_result": {
+                                "anyOf": [
+                                  {
+                                    "$ref": "#/$defs/ref"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "cuts": {
+                                "type": "array",
+                                "items": {
+                                  "$ref": "#/$defs/ref"
+                                },
+                                "maxItems": 128
+                              }
+                            },
+                            "additionalProperties": false
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "if": {
+                        "properties": {
+                          "op": {
+                            "const": "run.record-progress"
+                          }
+                        }
+                      },
+                      "then": {
+                        "properties": {
+                          "data": {
+                            "type": "object",
+                            "properties": {
+                              "cuts": {
+                                "type": "array",
+                                "items": {
+                                  "$ref": "#/$defs/ref"
+                                },
+                                "maxItems": 128
+                              }
+                            },
+                            "additionalProperties": false
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "if": {
+                        "properties": {
+                          "op": {
+                            "const": "run.handoff"
+                          }
+                        }
+                      },
+                      "then": {
+                        "properties": {
+                          "data": {
+                            "type": "object",
+                            "properties": {
+                              "fencing": {
+                                "$ref": "#/$defs/ref"
+                              },
+                              "responsibility": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 256
+                              }
+                            },
+                            "additionalProperties": false
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "if": {
+                        "properties": {
+                          "op": {
+                            "const": "run.request-suspend"
+                          }
+                        }
+                      },
+                      "then": {
+                        "properties": {
+                          "data": {
+                            "type": "object",
+                            "properties": {
+                              "mode": {
+                                "enum": [
+                                  "control",
+                                  "intervention",
+                                  "protective"
+                                ]
+                              }
+                            },
+                            "additionalProperties": false
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "if": {
+                        "properties": {
+                          "op": {
+                            "const": "run.confirm-suspend"
+                          }
+                        }
+                      },
+                      "then": {
+                        "properties": {
+                          "data": {
+                            "type": "object",
+                            "properties": {
+                              "cuts": {
+                                "type": "array",
+                                "items": {
+                                  "$ref": "#/$defs/ref"
+                                },
+                                "maxItems": 128
+                              }
+                            },
+                            "additionalProperties": false
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "if": {
+                        "properties": {
+                          "op": {
+                            "const": "run.resume"
+                          }
+                        }
+                      },
+                      "then": {
+                        "properties": {
+                          "data": {
+                            "type": "object",
+                            "properties": {
+                              "checkpoint": {
+                                "$ref": "#/$defs/ref"
+                              },
+                              "fencing": {
+                                "$ref": "#/$defs/ref"
+                              },
+                              "cuts": {
+                                "type": "array",
+                                "items": {
+                                  "$ref": "#/$defs/ref"
+                                },
+                                "maxItems": 128
+                              },
+                              "migration": {
+                                "enum": [
+                                  "not-required",
+                                  "succeeded",
+                                  "failed",
+                                  "unresolved"
+                                ]
+                              }
+                            },
+                            "additionalProperties": false
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "if": {
+                        "properties": {
+                          "op": {
+                            "const": "run.request-stop"
+                          }
+                        }
+                      },
+                      "then": {
+                        "properties": {
+                          "data": {
+                            "type": "object",
+                            "properties": {
+                              "reason": {
+                                "enum": [
+                                  "cancel",
+                                  "failure",
+                                  "complete"
+                                ]
+                              },
+                              "mode": {
+                                "enum": [
+                                  "control",
+                                  "intervention",
+                                  "protective"
+                                ]
+                              }
+                            },
+                            "additionalProperties": false
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "if": {
+                        "properties": {
+                          "op": {
+                            "const": "run.record-drain"
+                          }
+                        }
+                      },
+                      "then": {
+                        "properties": {
+                          "data": {
+                            "type": "object",
+                            "properties": {
+                              "reason": {
+                                "enum": [
+                                  "none",
+                                  "cancel",
+                                  "failure"
+                                ]
+                              },
+                              "mode": {
+                                "enum": [
+                                  "none",
+                                  "control",
+                                  "intervention",
+                                  "protective"
+                                ]
+                              },
+                              "cuts": {
+                                "type": "array",
+                                "items": {
+                                  "$ref": "#/$defs/ref"
+                                },
+                                "maxItems": 128
+                              }
+                            },
+                            "additionalProperties": false
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "if": {
+                        "properties": {
+                          "op": {
+                            "const": "run.close"
+                          }
+                        }
+                      },
+                      "then": {
+                        "properties": {
+                          "data": {
+                            "type": "object",
+                            "properties": {
+                              "result": {
+                                "anyOf": [
+                                  {
+                                    "$ref": "#/$defs/ref"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "additionalProperties": false
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "if": {
+                        "properties": {
+                          "op": {
+                            "const": "wo.request-cancel"
+                          }
+                        }
+                      },
+                      "then": {
+                        "properties": {
+                          "data": {
+                            "type": "object",
+                            "properties": {
+                              "mode": {
+                                "enum": [
+                                  "control",
+                                  "intervention"
+                                ]
+                              }
+                            },
+                            "additionalProperties": false
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "if": {
+                        "properties": {
+                          "op": {
+                            "const": "wo.begin-termination"
+                          }
+                        }
+                      },
+                      "then": {
+                        "properties": {
+                          "data": {
+                            "type": "object",
+                            "properties": {
+                              "reason": {
+                                "enum": [
+                                  "failure",
+                                  "complete"
+                                ]
+                              }
+                            },
+                            "additionalProperties": false
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "if": {
+                        "properties": {
+                          "op": {
+                            "const": "wo.record-convergence"
+                          }
+                        }
+                      },
+                      "then": {
+                        "properties": {
+                          "data": {
+                            "type": "object",
+                            "properties": {
+                              "cuts": {
+                                "type": "array",
+                                "items": {
+                                  "$ref": "#/$defs/ref"
+                                },
+                                "maxItems": 128
+                              }
+                            },
+                            "additionalProperties": false
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "if": {
+                        "properties": {
+                          "op": {
+                            "const": "wo.close"
+                          }
+                        }
+                      },
+                      "then": {
+                        "properties": {
+                          "data": {
+                            "type": "object",
+                            "properties": {},
+                            "additionalProperties": false
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "type": "object",
+  "properties": {
+    "request": {
+      "$ref": "#/$defs/request"
+    },
+    "decision": {
+      "$ref": "#/$defs/decision"
+    },
+    "proofs": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/proof"
+      },
+      "maxItems": 128
+    }
+  },
+  "required": [
+    "request",
+    "decision",
+    "proofs"
+  ],
+  "additionalProperties": false
+}

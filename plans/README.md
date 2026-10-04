@@ -13,7 +13,7 @@ A/B/C 全部完成，当前／无 Git 78 个样例、32 项测试通过，安全
 [CT04：事实所有权、单向组合与观测边界](CT04_FACT_OWNERSHIP_AND_OBSERVATION.md) 已 `accepted / fact-composition-observation-slice-closed`。两项 Major 全部关闭，最终安全与语义独立复审各 **0/0/0**；当前／无 Git 56 个样例、34 项测试及既有回归通过，剩余 0 项。范围为 F00.4 静态基础；完整协议和在线保证仍按各领域后继计划交付。
 [CT05：适用性与可移植性边界](CT05_APPLICABILITY_AND_PORTABILITY.md) 已 `accepted / applicability-portability-slice-closed`；当前／无 Git 58 个样例、32 项测试和既有回归均通过，安全与语义独立审查各 **0/0/0**，剩余 0 项。精确信任输入见 [STATUS.md](../STATUS.md)。
 [BP01 执行状态机补全](BP01_EXECUTION_STATE_COMPLETION.md) 已 `accepted / execution-state-delivery-closed`，本切片剩余 0 项。
-当前执行 [CT06 执行状态机](CT06_EXECUTION_STATE_MACHINE.md)，`in_progress / implementation`。
+当前执行 [CT06 执行状态机](CT06_EXECUTION_STATE_MACHINE.md)，`in_progress / validation-and-review`。当前／无 Git 46 次转换、33 项测试及既有回归通过，待独立审查。
 CT01—CT05 保持各自 r26 输入；CT06 只消费已接受 r27，完整 Contract 和 Application 仍未完成。
 
 T1-T7 均有已接受的受限 pass；实验调用全部消费，不再重跑。
@@ -83,7 +83,7 @@ authority 或长期 ProjectControl fact。
 
 | BP01-STATE-COMPLETION | `accepted` | 两份交付复核 0/0/0，已接受 r27，剩余 0 项 | [Execution state completion](BP01_EXECUTION_STATE_COMPLETION.md) |
 
-| CT06 | `in_progress` | F01 执行状态机实现、验证与独立审查 | [Execution state machine](CT06_EXECUTION_STATE_MACHINE.md) |
+| CT06 | `in_progress` | 实现完成；当前／无 Git 46/33 和既有回归通过，独立审查待完成 | [Execution state machine](CT06_EXECUTION_STATE_MACHINE.md) |
 
 ## 历史计划索引
 

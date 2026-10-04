@@ -78,8 +78,9 @@ r26 strict consumption 均通过。无新增依赖／安装／服务，身份与
 [BP01 执行状态机补全](plans/BP01_EXECUTION_STATE_COMPLETION.md) 已 `accepted / execution-state-delivery-closed`。
 提案与实际交付两份最终独立复核各 **0/0/0**；所有者已确认精确发行、接受记录与外部信任绑定。
 实际 r27 包／记录与已审查方案逐字节一致，当前／无 Git strict accepted-consumption 通过，本切片剩余 0 项。
-当前执行 [CT06 执行状态机](plans/CT06_EXECUTION_STATE_MACHINE.md)，`in_progress / implementation`，
-编码 F01 的 WorkOrder／AgentRun、父子控制、暂停恢复、终态与重放边界。Context／Workspace 等未计为完成。
+当前执行 [CT06 执行状态机](plans/CT06_EXECUTION_STATE_MACHINE.md)，`in_progress / validation-and-review`。
+当前／无 Git 通过 6 条轨迹、46 次转换和 33 项测试；既有 CT01—CT05 回归通过，独立审查待完成。
+编码范围为 F01 的 WorkOrder／AgentRun、父子控制、暂停恢复、终态与重放边界。Context／Workspace 等未计为完成。
 CT01—CT05 保持各自已验证的 r26 输入；完整 Contract 组合时需要单独核对兼容性。
 F00.3 的 Blueprint 完整性与接受机制继续原样复用；新 Contract 包与接受规则待领域定义闭合后完成。
 剩余范围包括 F01-F11 领域／治理／Gate／证据规则、完整 Contract 收口和 Application。

@@ -1,0 +1,416 @@
+{
+  "encoding": "ct06-detached-traces-v1",
+  "traces": [
+    {
+      "id": "success-and-workorder-convergence",
+      "steps": [
+        {
+          "op": "wo.create",
+          "expect": {
+            "disposition": "applied",
+            "phase": "open"
+          }
+        },
+        {
+          "op": "run.create-root",
+          "expect": {
+            "disposition": "denied",
+            "phase": "ready",
+            "code": "root-only-inside-create"
+          }
+        },
+        {
+          "op": "run.activate",
+          "expect": {
+            "disposition": "applied",
+            "phase": "running"
+          }
+        },
+        {
+          "op": "run.record-progress",
+          "expect": {
+            "disposition": "applied",
+            "phase": "running"
+          }
+        },
+        {
+          "op": "run.await",
+          "expect": {
+            "disposition": "applied",
+            "phase": "waiting"
+          }
+        },
+        {
+          "op": "run.continue-wait",
+          "expect": {
+            "disposition": "applied",
+            "phase": "running"
+          }
+        },
+        {
+          "op": "wo.begin-termination",
+          "expect": {
+            "disposition": "applied",
+            "phase": "closing"
+          }
+        },
+        {
+          "op": "run.record-drain",
+          "expect": {
+            "disposition": "applied",
+            "phase": "stopping"
+          }
+        },
+        {
+          "op": "wo.record-convergence",
+          "expect": {
+            "disposition": "applied",
+            "phase": "closing"
+          }
+        },
+        {
+          "op": "run.close",
+          "expect": {
+            "disposition": "applied",
+            "phase": "closed",
+            "outcome": "succeeded"
+          }
+        },
+        {
+          "op": "wo.close",
+          "expect": {
+            "disposition": "applied",
+            "phase": "closed",
+            "outcome": "succeeded"
+          }
+        }
+      ]
+    },
+    {
+      "id": "cancel-after-stop",
+      "steps": [
+        {
+          "op": "wo.create",
+          "expect": {
+            "disposition": "applied",
+            "phase": "open"
+          }
+        },
+        {
+          "op": "run.request-stop",
+          "expect": {
+            "disposition": "applied",
+            "phase": "stopping"
+          }
+        },
+        {
+          "op": "wo.request-cancel",
+          "expect": {
+            "disposition": "applied",
+            "phase": "closing"
+          }
+        },
+        {
+          "op": "run.close",
+          "expect": {
+            "disposition": "applied",
+            "phase": "closed",
+            "outcome": "cancelled"
+          }
+        },
+        {
+          "op": "wo.close",
+          "expect": {
+            "disposition": "applied",
+            "phase": "closed",
+            "outcome": "cancelled"
+          }
+        }
+      ]
+    },
+    {
+      "id": "failure-survives-cancellation",
+      "steps": [
+        {
+          "op": "wo.create",
+          "expect": {
+            "disposition": "applied",
+            "phase": "open"
+          }
+        },
+        {
+          "op": "wo.begin-termination",
+          "data": {
+            "reason": "failure"
+          },
+          "expect": {
+            "disposition": "applied",
+            "phase": "closing"
+          }
+        },
+        {
+          "op": "run.record-drain",
+          "data": {
+            "reason": "cancel",
+            "mode": "intervention"
+          },
+          "expect": {
+            "disposition": "applied",
+            "phase": "stopping"
+          }
+        },
+        {
+          "op": "run.close",
+          "expect": {
+            "disposition": "applied",
+            "phase": "closed",
+            "outcome": "failed"
+          }
+        },
+        {
+          "op": "wo.close",
+          "proof_status": {
+            "failure": "satisfied"
+          },
+          "expect": {
+            "disposition": "applied",
+            "phase": "closed",
+            "outcome": "failed"
+          }
+        }
+      ]
+    },
+    {
+      "id": "pause-recovery-new-ownership",
+      "steps": [
+        {
+          "op": "wo.create",
+          "expect": {
+            "disposition": "applied",
+            "phase": "open"
+          }
+        },
+        {
+          "op": "run.activate",
+          "expect": {
+            "disposition": "applied",
+            "phase": "running"
+          }
+        },
+        {
+          "op": "run.request-suspend",
+          "expect": {
+            "disposition": "applied",
+            "phase": "suspending"
+          }
+        },
+        {
+          "op": "run.confirm-suspend",
+          "expect": {
+            "disposition": "applied",
+            "phase": "suspended"
+          }
+        },
+        {
+          "op": "run.resume",
+          "expect": {
+            "disposition": "applied",
+            "phase": "ready"
+          }
+        },
+        {
+          "op": "run.activate",
+          "expect": {
+            "disposition": "applied",
+            "phase": "running"
+          }
+        },
+        {
+          "op": "run.request-stop",
+          "expect": {
+            "disposition": "applied",
+            "phase": "stopping"
+          }
+        },
+        {
+          "op": "run.close",
+          "expect": {
+            "disposition": "applied",
+            "phase": "closed",
+            "outcome": "succeeded"
+          }
+        }
+      ]
+    },
+    {
+      "id": "handoff-child-terminal-before-parent-wakeup",
+      "steps": [
+        {
+          "op": "wo.create",
+          "data": {
+            "criteria": {
+              "ref": {
+                "kind": "criteria",
+                "id": "criteria",
+                "revision": "1",
+                "digest": "sha256:a4586765dbee539225a5c8ee38930a41a038bb5f9823734075c72275a6842605"
+              },
+              "purpose": "admitted-purpose",
+              "allow_no_result": true,
+              "child_roles": [
+                {
+                  "role": "required",
+                  "required": true
+                },
+                {
+                  "role": "optional",
+                  "required": false
+                }
+              ]
+            }
+          },
+          "expect": {
+            "disposition": "applied",
+            "phase": "open"
+          }
+        },
+        {
+          "op": "run.activate",
+          "expect": {
+            "disposition": "applied",
+            "phase": "running"
+          }
+        },
+        {
+          "op": "run.spawn",
+          "run": "child",
+          "peer": "root",
+          "expect": {
+            "disposition": "applied",
+            "phase": "ready"
+          }
+        },
+        {
+          "op": "run.handoff",
+          "peer": "child",
+          "expect": {
+            "disposition": "applied",
+            "phase": "waiting"
+          }
+        },
+        {
+          "op": "run.continue-wait",
+          "expect": {
+            "disposition": "unresolved",
+            "phase": "waiting",
+            "code": "handoff-not-terminal"
+          }
+        },
+        {
+          "op": "run.request-stop",
+          "run": "child",
+          "expect": {
+            "disposition": "applied",
+            "phase": "stopping"
+          }
+        },
+        {
+          "op": "run.close",
+          "run": "child",
+          "expect": {
+            "disposition": "applied",
+            "phase": "closed",
+            "outcome": "succeeded"
+          }
+        },
+        {
+          "op": "run.continue-wait",
+          "child_terminal": true,
+          "expect": {
+            "disposition": "applied",
+            "phase": "running"
+          }
+        },
+        {
+          "op": "run.request-stop",
+          "expect": {
+            "disposition": "applied",
+            "phase": "stopping"
+          }
+        },
+        {
+          "op": "run.close",
+          "expect": {
+            "disposition": "applied",
+            "phase": "closed",
+            "outcome": "succeeded"
+          }
+        },
+        {
+          "op": "wo.close",
+          "expect": {
+            "disposition": "applied",
+            "phase": "closed",
+            "outcome": "succeeded"
+          }
+        }
+      ]
+    },
+    {
+      "id": "unknown-physical-knowledge-keeps-stopping",
+      "steps": [
+        {
+          "op": "wo.create",
+          "expect": {
+            "disposition": "applied",
+            "phase": "open"
+          }
+        },
+        {
+          "op": "run.request-stop",
+          "expect": {
+            "disposition": "applied",
+            "phase": "stopping"
+          }
+        },
+        {
+          "op": "run.close",
+          "proof_status": {
+            "effects": "unresolved"
+          },
+          "expect": {
+            "disposition": "unresolved",
+            "phase": "stopping",
+            "code": "predicate-effects"
+          }
+        },
+        {
+          "op": "run.close",
+          "proof_status": {
+            "cleanup": "not-satisfied"
+          },
+          "expect": {
+            "disposition": "denied",
+            "phase": "stopping",
+            "code": "predicate-cleanup"
+          }
+        },
+        {
+          "op": "run.record-drain",
+          "expect": {
+            "disposition": "applied",
+            "phase": "stopping"
+          }
+        },
+        {
+          "op": "run.close",
+          "expect": {
+            "disposition": "applied",
+            "phase": "closed",
+            "outcome": "succeeded"
+          }
+        }
+      ]
+    }
+  ]
+}

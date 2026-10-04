@@ -2,7 +2,7 @@
 
 ## Status and authorization
 
-`in_progress / implementation`. The owner requests autonomous completion,
+`in_progress / validation-and-review`. The owner requests autonomous completion,
 including implementation, related checks, independent review/correction and local
 commits. The r27 materialization reviews have both closed at 0/0/0; Contract writes may begin.
 No push, PR, new dependency, install, network, service or feasibility rerun.
@@ -59,7 +59,7 @@ is reused as r27 authority. Pins (SHA-256):
 
 - r27 verifier: `1d9c73add8b8bdd207fada0c8f858d0e31414ba258c6f2db9d0329dfc3a43f30`.
 - r27 member 02: `1893343d58601fdc66a100dc3d8beb964d259060938837bf49e5b9bbd9f20d26`.
-- CT03 launcher (pure checked loader only): `c345ea04a1f02d1fd64823087c7336f1a5637c6c63866d044ee4bda726b81af9`.
+- CT03 launcher (read-only source of the copied checked-loader algorithm): `c345ea04a1f02d1fd64823087c7336f1a5637c6c63866d044ee4bda726b81af9`.
 - CT02 launcher (pre/post installed tree and nine archives): `075cb07ba7a0c36bc5437d3f1ea78e65485f3cc7717919242b18bf5b361673c4`.
 - CT02 helper (strict JSON/environment utilities): `f88989b2d9451f07f8df53ecd31c89afec1b417c6e743635afd82a8c947ee228`.
 - Tool lock: `2e1b18cbfcfaa0aadfb2850db4d1879db7af9ab500a8d7af7e4c5c6dab41e166`.
@@ -138,3 +138,13 @@ Fixture oracles assert lawful current evidence; they cannot prove authenticity,
 live revocation, fencing, resource safety or transaction durability. Later complete
 Contract composition must reconcile CT01-CT05's r26 pins. F01's other subdomains,
 F02-F11, Contract packaging/conformance and Application remain open.
+
+## Current validation
+
+Current isolated fixtures pass six traces / 46 steps; all 33 tests pass. The schema
+and reference model construct exact requested phase sets and complete detached
+application claims, and tests mutate valid positive envelopes for each operation.
+No-Git isolated fixtures/tests also pass 46/33 with only r27 present. CT01-CT05
+regressions pass unchanged at 78/32, 57/33, 55/28, 56/34 and 58/32 against r26.
+Owned scratch is removed; scope/text/links/syntax/Git checks pass.
+Independent review is pending; this is not an accepted CT06 delivery yet.

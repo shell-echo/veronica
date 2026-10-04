@@ -89,8 +89,8 @@ def fixture(operation='identify'):
     ns=b.add('namespace','namespace',{'issuer':'BP02','owner':ext('actor','registrant'),'scope':owned,'name':'fixture.namespace','reserved_prefixes':['reserved.'],
         'allocations':[{'local_name':'text','port_id':portid}]})
     port=b.add('port',portid,{'namespace':ns,'local_name':'text'})
-    revision=b.add('port-revision',portid,{'port':port,'semantics':ext('port-semantics')})
-    profile=b.add('profile',v.profile_id(portid,'base'),{'port_revision':revision,'local_name':'base','semantics':ext('profile-semantics')})
+    revision=b.add('port-revision',v.port_revision_id(portid,'1'),{'port':port,'semantic_revision':'1','semantics':ext('port-semantics')})
+    profile=b.add('profile',v.profile_id(revision['id'],'base'),{'port_revision':revision,'local_name':'base','semantics':ext('profile-semantics')})
     surface={'port':port,'port_revision':revision,'profile':profile}
     cl=b.add('classification','classification',{'issuer':'BP02','surface':surface,'category':'experimental','reason':'fixture declaration','consumers':[ext('actor','consumer')],'risk':'unqualified fixture','review_trigger':'input drift'})
     bound=b.add('scope-binding','binding',{'issuer':'BP02','surface':surface,'scope':sc})
@@ -100,8 +100,8 @@ def fixture(operation='identify'):
     elif operation=='classify':b.request['subject']=cl
     elif operation=='bind':b.request.update(subject=bound,scope=sc)
     elif operation=='compatible':
-        r2=b.add('port-revision',portid,{'port':port,'semantics':ext('port-semantics','new')},revision='2')
-        p2=b.add('profile',v.profile_id(portid,'next'),{'port_revision':r2,'local_name':'next','semantics':ext('profile-semantics','new')})
+        r2=b.add('port-revision',v.port_revision_id(portid,'2'),{'port':port,'semantic_revision':'2','semantics':ext('port-semantics','new')})
+        p2=b.add('profile',v.profile_id(r2['id'],'next'),{'port_revision':r2,'local_name':'next','semantics':ext('profile-semantics','new')})
         target={'port':port,'port_revision':r2,'profile':p2}
         rel=b.add('compatibility','relation',{'issuer':'BP02','predecessor':surface,'successor':target,'decision_revision':ext('architecture-decision'),'policy':ext('policy','compatibility'),'conditions':[],'outcome':'compatible'})
         b.request={'operation':operation,'subject':rel,'predecessor':surface,'successor':target}
@@ -165,7 +165,7 @@ class CapabilityTests(unittest.TestCase):
     def test_namespace_current_name_collision(self):
         b=fixture();b.add('namespace','other',copy.deepcopy(next(r['payload'] for r in b.records if r['ref']['kind']=='namespace')));self.reject(b,'namespace-collision')
     def test_profile_does_not_float(self):
-        b=fixture();r2=b.add('port-revision',b.ref('port')['id'],{'port':b.ref('port'),'semantics':ext('port-semantics','other')},revision='2');b.request['surface']['port_revision']=r2;self.reject(b,'profile-floating')
+        b=fixture();r2=b.add('port-revision',v.port_revision_id(b.ref('port')['id'],'2'),{'port':b.ref('port'),'semantic_revision':'2','semantics':ext('port-semantics','other')});b.request['surface']['port_revision']=r2;self.reject(b,'profile-floating')
     def test_stale_surface(self):
         b=fixture();b.current.remove(b.ref('profile'));self.reject(b,'stale-reference')
     def test_canonical_port_id_not_arbitrary(self):
@@ -176,7 +176,7 @@ class CapabilityTests(unittest.TestCase):
     def test_profile_set_duplicate(self):self.reject(fixture('profile-set').edit('profile-set','set',lambda p:p['members'].append(p['members'][0])),'duplicate-profile')
     def test_profile_set_order(self):
         b=fixture('profile-set');surface=copy.deepcopy(next(r['payload']['members'][0] for r in b.records if r['ref']['kind']=='profile-set'))
-        p=b.add('profile',v.profile_id(surface['port']['id'],'another'),{'port_revision':surface['port_revision'],'local_name':'another','semantics':ext('profile-semantics','other')})
+        p=b.add('profile',v.profile_id(surface['port_revision']['id'],'another'),{'port_revision':surface['port_revision'],'local_name':'another','semantics':ext('profile-semantics','other')})
         surface['profile']=p;members=[b.records[-2]['payload']['members'][0],surface];members.sort(key=v.common.canonical_json,reverse=True)
         b.edit('profile-set','set',lambda p:p.update(members=members));self.reject(b,'profile-set-order')
         b.edit('profile-set','set',lambda p:p['members'].reverse());self.assertTrue(v.validate(b.envelope(),SCHEMAS)['fixture_conformant'])
@@ -317,6 +317,107 @@ class CapabilityTests(unittest.TestCase):
         b.request={'operation':'checkpoint.consume','subject':r['head'],'context':context}
         with self.assertRaises(v.Rejection) as error:m.consume(b.envelope())
         self.assertEqual(error.exception.code,'checkpoint-context')
+    def test_distinct_semantic_revisions_coexist_through_resolution_and_dispatch(self):
+        b=fixture('compatible');old=copy.deepcopy(b.request['predecessor']);target=copy.deepcopy(b.request['successor']);relation=b.request['subject']
+        self.assertIn(old['port_revision'],b.current);self.assertIn(target['port_revision'],b.current)
+        m=v.Model(b.database(),SCHEMAS);issue(b,'resolvability','upgrade')
+        b.request['context'].update(target=target,compatibility=relation);e=b.envelope();r=m.apply(e);b.accept(e,r)
+        issue(b,'dispatchability','dispatch-upgrade');b.request['context']['target']=target
+        e=b.envelope();r=m.apply(e);b.accept(e,r);self.assertEqual(consume(b,m,r)['stage'],'dispatchability')
+    def test_exact_revision_set_and_revoked_source(self):
+        b=fixture('compatible');old=b.request['predecessor'];new=b.request['successor'];relation=b.request['subject']
+        members=sorted([old,new],key=v.common.canonical_json);ps=b.add('profile-set','both',{'members':members});b.request={'operation':'profile-set','subject':ps}
+        self.assertEqual(v.validate(b.envelope(),SCHEMAS)['members'],members)
+        b.current.remove(old['port_revision']);m=v.Model(b.database(),SCHEMAS);issue(b,'resolvability')
+        b.request['context'].update(target=new,compatibility=relation)
+        with self.assertRaises(v.Rejection) as error:m.apply(b.envelope())
+        self.assertEqual(error.exception.code,'stale-reference')
+    def test_semantic_revision_identity_cannot_be_rebound(self):
+        b=fixture().edit('port-revision',fixture().ref('port-revision')['id'],lambda p:p.update(semantic_revision='2'))
+        self.reject(b,'port-revision-binding')
+    def test_namespace_validity_cannot_be_repaired_retroactively(self):
+        for defect in ['reserved','duplicate','canonical','scope']:
+            b=fixture();good=copy.deepcopy(next(r['payload'] for r in b.records if r['ref']['kind']=='namespace'))
+            def damage(p):
+                if defect=='reserved':p['reserved_prefixes']=['text']
+                elif defect=='duplicate':p['allocations'].append(copy.deepcopy(p['allocations'][0]))
+                elif defect=='canonical':p['allocations'].append({'local_name':'other','port_id':'arbitrary'})
+                else:p['scope']=ext('scope','unknown')
+            b.edit('namespace','namespace',damage);b.add('namespace','namespace',good,revision='2')
+            self.reject(b)
+    def test_unselected_namespace_allocation_is_still_validated(self):
+        for allocation in [{'local_name':'other','port_id':'arbitrary'},
+                           {'local_name':'reserved.other','port_id':v.port_id('namespace','reserved.other')}]:
+            b=fixture().edit('namespace','namespace',lambda p:p['allocations'].append(allocation));self.reject(b)
+    def test_conflicting_classification_fails_static_and_checkpoint(self):
+        for operation in ['classify','checkpoint']:
+            b=fixture('classify');payload=copy.deepcopy(next(r['payload'] for r in b.records if r['ref']['kind']=='classification'));payload['category']='remove'
+            original=b.request['subject'];b.add('classification','conflict',payload)
+            if operation=='classify':self.reject(b,'ambiguous-classification')
+            else:
+                m=v.Model(b.database(),SCHEMAS);issue(b,'discoverability');b.request['context']['classification']=original
+                with self.assertRaises(v.Rejection) as error:m.apply(b.envelope())
+                self.assertEqual(error.exception.code,'ambiguous-classification')
+    def test_compatibility_conflicts_are_scoped_to_exact_relation(self):
+        for same_key in [True,False]:
+            b=fixture('compatible');payload=copy.deepcopy(next(r['payload'] for r in b.records if r['ref']['kind']=='compatibility'));payload['outcome']='incompatible'
+            if not same_key:payload['policy']=ext('policy','separate-compatibility-policy')
+            b.add('compatibility','conflict',payload)
+            if same_key:self.reject(b,'ambiguous-compatibility')
+            else:self.assertTrue(v.validate(b.envelope(),SCHEMAS)['fixture_conformant'])
+    def test_checkpoint_rollback_current_rejected_at_all_entrypoints(self):
+        b,m=stage_fixture('discoverability');e=b.envelope();first=m.apply(e);b.accept(e,first)
+        issue(b,'discoverability','second',first['head'],'denied');e=b.envelope({'checkpoint-policy':'refuse'});second=m.apply(e);b.accept(e,second)
+        b.current=[first['head'] if r==second['head'] else r for r in b.current]
+        with self.assertRaises(v.Rejection) as error:v.Model(b.database(),SCHEMAS)
+        self.assertEqual(error.exception.code,'checkpoint-history-head')
+        for operation in ['issue','consume']:
+            if operation=='issue':issue(b,'discoverability','third',second['head'])
+            else:b.request={'operation':'checkpoint.consume','subject':first['head'],'context':ctx(b,'discoverability')}
+            with self.assertRaises(v.Rejection) as error:
+                (m.apply if operation=='issue' else m.consume)(b.envelope())
+            self.assertEqual(error.exception.code,'checkpoint-history-head')
+    def test_issuer_cannot_emit_checkpoint_with_missing_expected_current(self):
+        b,m=stage_fixture('discoverability');e=b.envelope();r=m.apply(e);b.accept(e,r)
+        b.current.remove(r['head']);issue(b,'discoverability','next',r['head']);before=m.snapshot()
+        with self.assertRaises(v.Rejection) as error:m.apply(b.envelope())
+        self.assertEqual(error.exception.code,'checkpoint-predecessor-current');self.assertEqual(m.snapshot(),before)
+    def test_imported_checkpoint_must_validate_original_context(self):
+        for stage in ['discoverability','resolvability']:
+            b,m=stage_fixture(stage)
+            if stage=='discoverability':b.request['context']['visibility_policy']=ext('policy','wrong-visibility')
+            else:b.request['context']['channel']='ui'  # No separate discovery result.
+            e=b.envelope();record=c.record('checkpoint',v.checkpoint_identity(e['request']['context']),{'issuer':'BP02','request':e['request'],'proofs':e['proofs'],'outcome':'allowed'})
+            b.accept(e,{'records':[record]})
+            with self.assertRaises(v.Rejection) as error:v.Model(b.database(),SCHEMAS)
+            self.assertEqual(error.exception.code,'visibility-policy' if stage=='discoverability' else 'missing-discovery')
+            issue(b,'resolvability' if stage=='discoverability' else 'dispatchability','downstream')
+            if stage=='discoverability':b.request['context'].update(channel='ui',discovery=record['ref'])
+            with self.assertRaises(v.Rejection):m.apply(b.envelope())
+    def test_history_revalidates_its_own_current_cut_not_todays_namespace(self):
+        b,m=stage_fixture('discoverability');e=b.envelope();r=m.apply(e);b.accept(e,r)
+        ns=copy.deepcopy(next(row['payload'] for row in b.records if row['ref']['kind']=='namespace'));ns['reserved_prefixes']=['text']
+        b.add('namespace','namespace',ns,revision='2')
+        restored=v.Model(b.database(),SCHEMAS);self.assertEqual(restored.snapshot()['current'],[r['head']])
+        with self.assertRaises(v.Rejection) as error:consume(b,restored,r)
+        self.assertEqual(error.exception.code,'reserved-identity')
+    def test_imported_checkpoint_must_validate_original_current_and_lineage_cuts(self):
+        for defect in ['current','lineage','expected']:
+            b,m=stage_fixture('discoverability');e=b.envelope()
+            if defect=='current':e['request']['current_cut'].remove(b.ref('scope','surface-scope'))
+            elif defect=='lineage':e['request']['lineage_digest']=c.digest('wrong-lineage')
+            else:e['request']['expected']=ext('checkpoint','missing')
+            # Re-sign all fixture assertions; an invalid semantic request still cannot be imported.
+            q=e['request'];deps=v.Database(e['database'],SCHEMAS).closure(q) if defect!='expected' else []
+            prior=[]
+            for ref in e['proofs']:
+                row=next(row for row in e['database']['records'] if row['ref']==ref)
+                payload=row['payload']|{'request_digest':c.digest(q),'inputs_digest':c.digest(deps),'upstream':prior.copy()}
+                new=c.record('predicate',ref['id'],payload);e['database']['records'].remove(row);e['database']['records'].append(new)
+                e['database']['current']=[new['ref'] if x==ref else x for x in e['database']['current']];prior.append(new['ref'])
+            e['proofs']=prior;record=c.record('checkpoint',v.checkpoint_identity(q['context']),{'issuer':'BP02','request':q,'proofs':prior,'outcome':'allowed'})
+            b.accept(e,{'records':[record]})
+            with self.assertRaises(v.Rejection):v.Model(b.database(),SCHEMAS)
     def test_manifest(self):self.assertEqual(run_cases()['cases'],14)
 
 

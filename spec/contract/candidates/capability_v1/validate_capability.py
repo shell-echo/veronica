@@ -77,6 +77,7 @@ class Database(c.Database):
     def __init__(self,data,schemas):
         super().__init__(data,schemas)
         self.lineage=c.reuse.Snapshot(data['lineage'],schemas.lineage)
+        self._checkpoint_checked=set();self._checkpoint_active=set()
         namespaces=[self.resolve(r,'namespace')['name'] for r in self.current.values() if r['kind']=='namespace']
         need(len(set(namespaces))==len(namespaces),'namespace-collision')
     def closure(self,value):
@@ -101,34 +102,48 @@ def scope(db,ref,current=True):
 
 
 def port_id(namespace,local):return common.canonical_json(['ct09.port',namespace,local]).decode()
-def profile_id(port,local):return common.canonical_json(['ct09.profile',port,local]).decode()
+def port_revision_id(port,revision):return common.canonical_json(['ct09.port-revision',port,revision]).decode()
+def profile_id(revision,local):return common.canonical_json(['ct09.profile',revision,local]).decode()
 
 
-def compound(db,surface,current=True):
-    port=db.resolve(surface['port'],'port',current=current)
-    original=db.resolve(port['namespace'],'namespace')
-    ns_ref=db.current.get(c.slot(port['namespace'])) if current else port['namespace']
-    need(ns_ref is not None,'stale-reference');ns=db.resolve(ns_ref,'namespace',current=current)
-    need((ns['name'],ns['owner'])==(original['name'],original['owner']),'namespace-owner-drift')
-    scope(db,ns['scope'],current)
-    need(surface['port']['id']==port_id(port['namespace']['id'],port['local_name']),'port-canonical-identity')
+def namespace(db,ref,current=False):
+    ns=db.resolve(ref,'namespace',current=current);scope(db,ns['scope'],current)
     names=[x['local_name'] for x in ns['allocations']];ids=[x['port_id'] for x in ns['allocations']]
     need(len(set(names))==len(names) and len(set(ids))==len(ids),'namespace-collision')
     need(len(set(ns['reserved_prefixes']))==len(ns['reserved_prefixes']),'reserved-prefix-duplicate')
     for prefix in ns['reserved_prefixes']:common.identity_parts(['ct09.reserved',ns['name'],prefix])
-    allocation={'local_name':port['local_name'],'port_id':surface['port']['id']}
-    need(allocation in ns['allocations'] and allocation in original['allocations'],'namespace-allocation')
-    need(not any(port['local_name'].startswith(prefix) for prefix in ns['reserved_prefixes']),'reserved-identity')
-    revision=db.resolve(surface['port_revision'],'port-revision',current=current)
-    profile=db.resolve(surface['profile'],'profile',current=current)
-    need(revision['port']==surface['port'] and surface['port_revision']['id']==surface['port']['id'],'port-revision-binding')
-    need(profile['port_revision']==surface['port_revision'],'profile-floating')
-    need(surface['profile']['id']==profile_id(surface['port']['id'],profile['local_name']),'profile-canonical-identity')
+    for allocation in ns['allocations']:
+        need(allocation['port_id']==port_id(ref['id'],allocation['local_name']),'namespace-canonical-allocation')
+        need(not any(allocation['local_name'].startswith(p) for p in ns['reserved_prefixes']),'reserved-identity')
     return ns
 
 
+def compound(db,surface,current=True):
+    port=db.resolve(surface['port'],'port',current=current)
+    original=namespace(db,port['namespace'])
+    ns_ref=db.current.get(c.slot(port['namespace'])) if current else port['namespace']
+    need(ns_ref is not None,'stale-reference');ns=namespace(db,ns_ref,current)
+    need((ns['name'],ns['owner'])==(original['name'],original['owner']),'namespace-owner-drift')
+    need(surface['port']['id']==port_id(port['namespace']['id'],port['local_name']),'port-canonical-identity')
+    allocation={'local_name':port['local_name'],'port_id':surface['port']['id']}
+    need(allocation in ns['allocations'] and allocation in original['allocations'],'namespace-allocation')
+    revision=db.resolve(surface['port_revision'],'port-revision',current=current)
+    profile=db.resolve(surface['profile'],'profile',current=current)
+    need(revision['port']==surface['port'] and surface['port_revision']['id']==port_revision_id(surface['port']['id'],revision['semantic_revision']),'port-revision-binding')
+    need(profile['port_revision']==surface['port_revision'],'profile-floating')
+    need(surface['profile']['id']==profile_id(surface['port_revision']['id'],profile['local_name']),'profile-canonical-identity')
+    return ns
+
+
+def unique_current_fact(db,kind,ref,fields):
+    matches=[candidate for candidate in db.current.values() if candidate['kind']==kind
+             and all(db.resolve(candidate,kind)[k]==value for k,value in fields.items())]
+    need(matches==[ref],'ambiguous-'+kind)
+
+
 def classification(db,ref,surface):
-    p=db.resolve(ref,'classification',current=True);need(p['surface']==surface,'classification-surface');unique(p['consumers']);return p
+    p=db.resolve(ref,'classification',current=True);need(p['surface']==surface,'classification-surface');unique(p['consumers'])
+    unique_current_fact(db,'classification',ref,{'surface':surface});return p
 
 
 def binding(db,ref,surface,scope_ref):
@@ -143,7 +158,8 @@ def compatibility(db,ref,old,new):
     p=db.resolve(ref,'compatibility',current=True)
     need(p['predecessor']==old and p['successor']==new,'compatibility-direction')
     need(old!=new and old['port']==new['port'],'compatible-port')
-    need(p['outcome']=='compatible','not-compatible');unique(p['conditions']);return p
+    need(p['outcome']=='compatible','not-compatible');unique(p['conditions'])
+    unique_current_fact(db,'compatibility',ref,{k:p[k] for k in ('predecessor','successor','decision_revision','policy','conditions')});return p
 
 
 def roles(q):
@@ -181,15 +197,55 @@ def checkpoint_identity(ctx):
     return 'checkpoint:'+c.digest(key)
 
 
+def historical_view(db,q,proof_refs):
+    """Use the original owner-bound current cut, never today's heads for old context."""
+    need(q['lineage_digest']==c.digest(db.data['lineage']),'request-lineage-snapshot')
+    refs=q['current_cut']+proof_refs;unique(refs)
+    need(len({c.slot(r) for r in refs})==len(refs),'multiple-current')
+    for ref in refs:db.resolve(ref)
+    view=copy.copy(db);view.current={c.slot(r):r for r in refs}
+    view.data=db.data|{'current':refs}
+    names=[view.resolve(r,'namespace')['name'] for r in refs if r['kind']=='namespace']
+    need(len(names)==len(set(names)),'namespace-collision')
+    need(q['current_cut']==current_cut(view),'current-cut')
+    return view
+
+
+def checkpoint_history(db,refs=None):
+    """A supplied history must be linear and may never point back before its tip."""
+    refs=identity_cut(db) if refs is None else refs;unique(refs);groups={}
+    for ref in refs:groups.setdefault(c.slot(ref),[]).append(ref)
+    for slot,chain in groups.items():
+        chain.sort(key=lambda r:int(r['revision']));previous=None
+        for index,ref in enumerate(chain,1):
+            p=db.resolve(ref,'checkpoint')
+            need(ref['revision']==str(index) and p['request']['expected']==previous,'checkpoint-history-chain')
+            checkpoint(db,ref);previous=ref
+        need(slot not in db.current or db.current[slot]==previous,'checkpoint-history-head')
+    need(all(ref in refs for ref in db.current.values() if ref['kind']=='checkpoint'),'checkpoint-history-cut')
+
+
 def checkpoint(db,ref,current=False,heads=None):
-    p=db.resolve(ref,'checkpoint',current=current);q=p['request']
-    need(ref['id']==checkpoint_identity(q['context']),'checkpoint-authority-key')
-    need(proofs(db,q,p['proofs'],current=False)==q['expected_outcome']==p['outcome'],'checkpoint-outcome')
-    previous=q['expected']
-    if previous is None:need(ref['revision']=='1','initial-revision')
-    else:
-        need(c.slot(previous)==c.slot(ref) and int(ref['revision'])==int(previous['revision'])+1,'checkpoint-predecessor')
-        db.resolve(previous,'checkpoint')
+    p=db.resolve(ref,'checkpoint',current=current);q=p['request'];key=c.key(ref)
+    if key not in db._checkpoint_checked:
+        need(key not in db._checkpoint_active,'reference-cycle');db._checkpoint_active.add(key)
+        try:
+            db.closure(ref)
+            need(ref['id']==checkpoint_identity(q['context']),'checkpoint-authority-key')
+            view=historical_view(db,q,p['proofs'])
+            need(proofs(view,q,p['proofs'])==q['expected_outcome']==p['outcome'],'checkpoint-outcome')
+            need(q['identity_cut']==sorted(q['identity_cut'],key=lambda r:common.canonical_json(list(c.key(r)))),'identity-cut')
+            checkpoint_history(view,q['identity_cut'])
+            previous=q['expected'];slot=c.slot(ref)
+            need(view.current.get(slot)==previous,'checkpoint-predecessor-current')
+            if previous is None:
+                need(ref['revision']=='1' and not any(c.slot(r)==slot for r in q['identity_cut']),'initial-revision')
+            else:
+                need(c.slot(previous)==slot and int(ref['revision'])==int(previous['revision'])+1,'checkpoint-predecessor')
+                need(previous in q['identity_cut'],'checkpoint-history-cut')
+            context(view,q['context'])
+            db._checkpoint_checked.add(key)
+        finally:db._checkpoint_active.remove(key)
     if current and heads is not None:need(heads.get(c.slot(ref))==ref,'checkpoint-current')
     return p
 
@@ -222,7 +278,7 @@ def context(db,ctx,heads=None):
 def prepared(envelope,schemas):
     schemas.check(envelope);e=copy.deepcopy(envelope);db=Database(e['database'],schemas);q=e['request'];db.bind(e)
     need(q['lineage_digest']==c.digest(db.data['lineage']),'request-lineage-snapshot')
-    need(q['current_cut']==current_cut(db),'current-cut');db.closure(q)
+    need(q['current_cut']==current_cut(db),'current-cut');db.closure(q);checkpoint_history(db)
     return e,db,q
 
 
@@ -256,7 +312,7 @@ class Model:
     def __init__(self,data,schemas=None):
         self.schemas=schemas or Schemas();db=Database(data,self.schemas)
         self._records=[copy.deepcopy(r) for r in db.data['records'] if r['ref']['kind']=='checkpoint']
-        for r in self._records:checkpoint(db,r['ref'])
+        checkpoint_history(db)
         self._heads={c.slot(r):copy.deepcopy(r) for r in db.current.values() if r['kind']=='checkpoint'}
         self._claims={c.slot(r['ref']) for r in self._records};self._replays={}
         self._bindings={c.key(r):r['digest'] for r in db.closure([r['ref'] for r in self._records])}
@@ -278,6 +334,7 @@ class Model:
         matches=current==expected and (expected is not None or slot not in claims)
         fresh=[]
         if matches:
+            need(db.current.get(slot)==expected,'checkpoint-predecessor-current')
             r=c.record('checkpoint',identity,{'issuer':'BP02','request':q,'proofs':e['proofs'],'outcome':outcome},str(int(expected['revision'])+1) if expected else '1')
             self.schemas.check(r,'record')
             for ref in c.walk_refs(r):

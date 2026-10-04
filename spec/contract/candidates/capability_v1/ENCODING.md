@@ -33,18 +33,25 @@ issuance API. Their owner, allocation scope, reserved prefixes and allocated loc
 names/PortIds are explicit. Active namespace names and allocations cannot collide.
 A PortId is the JCS string of `[ct09.port, namespace-record-id, local-name]`; its
 reference revision is fixed to 1. The governed namespace reference maps that owner
-key to the exact allocator. A PortRevision uses the same local PortId, its own exact
-revision and semantic source reference. A Profile identity is the JCS string of
-`[ct09.profile, PortId, local-name]` and binds exactly one exact PortRevision.
+key to the exact allocator. An immutable PortRevision has the JCS identity
+`[ct09.port-revision, PortId, semantic-revision]`, a fixed record revision of 1,
+and an exact semantic source reference. Supported semantic revisions may coexist
+in the current cut; removing one invalidates its use independently. A Profile
+identity is the JCS string of `[ct09.profile, PortRevisionId, local-name]` and
+binds exactly one exact PortRevision.
 These synthetic spaces are not platform registrations. Canonical structure, exact
 allocation and BP02 identity predicates are all required; arbitrary names/bytes,
 Provider labels, modalities, aliases, wildcard/latest/current selectors grant nothing.
 
-Historical namespace allocation is preserved on Port creation. Current use also
-checks the exact current namespace revision, unchanged owner/name and its retained
-allocation/reservation rules. Port identity is not rewritten on registry changes.
+Historical namespace allocation is preserved on Port creation. Every allocation
+in both the exact creation namespace and current namespace is checked for canonical
+identity, uniqueness and reserved prefixes; each scope must validate. Current use
+also checks the unchanged owner/name and retained allocation. A later namespace
+cannot repair a Port that was invalid at creation. Port identity is not rewritten on registry changes.
 Current Port/Profile references are required for use; an explicit compatibility
-predecessor may be historical, without renewing its unrelated eligibility.
+predecessor may be historical, without renewing its unrelated eligibility. Actual
+resolution still needs both supported exact surfaces current; creating a new
+semantic revision does not automatically revoke another.
 
 A compound surface is exactly PortId + PortRevision + Profile references, checked
 for their exact binding. ProfileSet stores explicit compounds sorted by JCS bytes;
@@ -52,11 +59,15 @@ duplicate members or other order reject. It has no implicit membership or discov
 meaning. Compatibility consumes one current BP02 record with exact directional
 predecessor/successor compounds, same PortId, explicit architecture Decision Revision,
 policy and conditions. Similar names, higher revision, changed Provider, equal bytes,
-reverse direction or a transitive path cannot synthesize this relation. Different
+reverse direction or a transitive path cannot synthesize this relation. Multiple
+current records for the same exact predecessor/successor/Decision/policy/conditions
+key reject; separately scoped policy relations may coexist. Different
 capability semantics need their own PortId and owning architecture decision.
 
 Classification binds one exact surface and records the five accepted classes,
-reason, consumers, risk and review trigger. It grants nothing. The checker does not
+reason, consumers, risk and review trigger. Exactly one current classification must
+match the selected surface; selecting one of several conflicting records rejects.
+It grants nothing. The checker does not
 invent a policy table mapping classes to eligibility; independent current checkpoint
 inputs are still mandatory. Scope bindings retain exact surface and exact native
 scope references. Namespace scope may constrain a binding, and a checkpoint consumer
@@ -111,7 +122,12 @@ dispatch checkpoint creates no operation grant, Credential, attempt, retry safet
 completion or maturity. Any new consumer, source, policy or mode needs new decisions.
 
 Each checkpoint retains its complete original issuance request and proof closure,
-reason, expected predecessor and reduced outcome. Its logical authority key is
+reason, expected predecessor and reduced outcome. Imported records reconstruct the
+original owner-bound current cut and validate its namespace, lineage, history,
+expected boundary, proofs and full context. Historical validation never substitutes
+today's current heads for the original cut. Each supplied checkpoint history is a
+complete linear chain from revision 1, and any current pointer must select its tip;
+missing predecessors, forks and pointer rollback reject. Its logical authority key is
 stage + logical Port/Profile + scope + consumer/consumer-scope + operation identity
 for dispatch. Policy, revision, outcome and request identity are excluded from the
 key, so a changed policy cannot bypass one-head comparison. The checkpoint id is a

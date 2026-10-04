@@ -4,18 +4,19 @@
 
 Unissued F02.1/F02.2 Capability identity, scope binding and checkpoint candidate.
 Exact candidate commits are supplied only in reviewer task context. Independent
-security and semantic reviews are pending; repository review creates no platform
+security and semantic initial reviews each reported 0 blocker / 4 major / 0 minor.
+The findings overlap across the two views; repository review creates no platform
 Gate, real registration, operation authorization or dispatch permission.
 
 ## Writer verification
 
-Current isolated execution passes 14 scenarios and 48 tests. Scenarios cover five
+Current isolated execution passes 14 scenarios and 60 tests. Scenarios cover five
 identity/classification/binding checks and three outcomes at each of three distinct
 checkpoints. Adversarial tests cover namespaces, exact Profile and compatibility,
 current native cuts, scope lineage, every channel/owner predicate, immutable request
 identity, one-head races, source drift, history claims and bounded envelopes.
 CT02 regression passes 57 fixtures and 33 tests; CT08 passes 72 tests. Inputs remain
-unchanged. No-Git export with only r27 architecture also passes 14 scenarios and 48 tests.
+unchanged. No-Git export with only r27 architecture also passes 14 scenarios and 60 tests.
 Exact twelve-path scope, text, syntax, links and Git checks pass; owned scratch
 has been removed.
 
@@ -23,10 +24,41 @@ The candidate retains the admitted primitive size limits per segment and explici
 bounds the aggregate multi-stage envelope. No dependency or generic parser was
 modified. Resource rejection remains atomic and has direct tests.
 
+## Initial findings and correction
+
+- Namespace validity: validate every allocation's canonical identity, uniqueness,
+  reserved-prefix rule and scope in both creation and current namespace snapshots.
+  A later namespace cannot repair an invalid original allocation.
+- Semantic revisions: encode each immutable PortRevision under its own exact
+  PortId/semantic-revision key and bind Profile identity to that revision. Multiple
+  supported revisions coexist; removing one still blocks its use. Explicit
+  cross-revision resolution and dispatch now have positive coverage.
+- Current facts: one classification per exact surface; one compatibility record
+  per exact directional relation/Decision/policy/conditions key. Different policies
+  and multiple legitimate scope bindings are not globally prohibited.
+- Supplied history: validate complete per-subject linear checkpoint chains and
+  reject a current pointer before the terminal head at initialization and use.
+- Imported checkpoints: reconstruct each original owner-bound current cut and
+  validate lineage, namespace, proofs, history, expected boundary and full context.
+  Invalid discovery/resolution cannot become a downstream prerequisite. The issuer
+  also rejects a missing expected-current pointer before producing a record.
+
+These changes address SEC-R1-M1 through M4 and SEM-R1-M1 through M4 within the
+existing slice. Exact corrected-candidate independent reviews remain pending.
+
+## Validation environment deviation
+
+A full admitted runtime comparison found three generated encodings cache files
+with changed bytes; the local locked runtime archive and all other entries matched.
+Only those three cache files were restored to their archive bytes, using the narrow
+repair exception in the plan. No dependency version, source, lock or package changed.
+Full admission verification passed before and after the corrected current/no-Git tests.
+
 ## Open review work
 
-Independent exact candidate reviews, any in-scope correction and final repository
-closeout remain required.
+Corrected current/no-Git execution passes 14 scenarios and 60 tests, including all
+initial finding regressions. Exact independent re-review and repository closeout
+remain required.
 
 ## Remaining risk
 

@@ -85,6 +85,15 @@ One writer owns twelve files:
 Owned transient exports: exclusively created `plans/contract_foundation/.checks/ct09-*`,
 removed after checks. Preserve unrelated `.f4-research-capture-parent/`.
 
+Validation repair exception: restore only the generated runtime caches
+`tools/contract/artifacts/runtime/python/lib/python3.13/encodings/__pycache__/`
+`__init__.cpython-313.pyc`, `aliases.cpython-313.pyc` and `utf_8.cpython-313.pyc`
+to their exact bytes from the already locked local runtime archive. Read-only byte
+comparison found only these three entries drifted. The archive SHA matches the
+admitted lock; no tool source, lock, package, tracked input or version changes.
+This restores the existing admission boundary rather than introducing a dependency.
+The complete runtime/wheel verification must pass before further candidate tests.
+
 ## Phases and validation
 
 1. Index scope, lock input/ownership and encoding boundary.
@@ -104,9 +113,13 @@ repeat only where a correction makes it relevant.
 
 ## Verification and review
 
-Current/no-Git execution passes 14 scenarios and 48 tests. CT02 regression passes 57
+Current/no-Git execution passes 14 scenarios and 60 tests. CT02 regression passes 57
 fixtures / 33 tests; CT08 passes 72 tests. Prior candidates and admitted inputs
-remain unchanged. Independent security/semantic review remains pending.
+remain unchanged. Initial independent review has identified in-scope corrections:
+exact semantic revisions must coexist without treating a newer version as automatic
+revocation; supplied checkpoint records must revalidate their original current cut,
+context and linear history; original namespace validity and unambiguous classification
+must be checked. Candidate correction and exact re-review remain pending.
 See [review record](contract_foundation/CT09_REVIEW.md).
 
 ## Stop conditions
@@ -123,7 +136,8 @@ with a new explicit commit; remove only owned scratch.
 
 ## Deviation
 
-None. The closed local oracle outcomes are fixture encodings, not new platform
+Generated interpreter caches required exact local archive-byte restoration during review.
+The closed local oracle outcomes are fixture encodings, not new platform
 lifecycle authority. Repository acceptance never constitutes Contract/platform Gate.
 
 ## Remaining risk

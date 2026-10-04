@@ -1,0 +1,64 @@
+{
+  "cases": [
+    {
+      "operation": "identify"
+    },
+    {
+      "operation": "profile-set"
+    },
+    {
+      "operation": "classify"
+    },
+    {
+      "operation": "compatible"
+    },
+    {
+      "operation": "bind"
+    },
+    {
+      "operation": "checkpoint.issue",
+      "stage": "discoverability",
+      "outcome": "allowed"
+    },
+    {
+      "operation": "checkpoint.issue",
+      "stage": "discoverability",
+      "outcome": "denied"
+    },
+    {
+      "operation": "checkpoint.issue",
+      "stage": "discoverability",
+      "outcome": "unresolved"
+    },
+    {
+      "operation": "checkpoint.issue",
+      "stage": "resolvability",
+      "outcome": "allowed"
+    },
+    {
+      "operation": "checkpoint.issue",
+      "stage": "resolvability",
+      "outcome": "denied"
+    },
+    {
+      "operation": "checkpoint.issue",
+      "stage": "resolvability",
+      "outcome": "unresolved"
+    },
+    {
+      "operation": "checkpoint.issue",
+      "stage": "dispatchability",
+      "outcome": "allowed"
+    },
+    {
+      "operation": "checkpoint.issue",
+      "stage": "dispatchability",
+      "outcome": "denied"
+    },
+    {
+      "operation": "checkpoint.issue",
+      "stage": "dispatchability",
+      "outcome": "unresolved"
+    }
+  ]
+}

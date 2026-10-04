@@ -98,7 +98,7 @@ Conversation 拥有者／参与者／消息／分支、不可变 History cut、M
 当前／无 Git 均通过 **10 个场景、72 项测试**；CT06 41 项、CT07 78 项回归通过。
 三项 Major 全部关闭，最终安全与语义独立复审各 **0/0/0**；见 [审查记录](plans/contract_foundation/CT08_REVIEW.md)。
 
-**下一项：F02.1／F02.2 Capability Port／Profile 身份、兼容关系、分类与作用域检查。**
+[CT09 Capability 身份与检查点](plans/CT09_CAPABILITY_IDENTITY_AND_CHECKPOINTS.md) 已 `in_progress / verification-and-review`，实现及当前 14 个场景／48 项测试通过，待独立审查。范围为 F02.1／F02.2 的 Port／Profile 身份、兼容关系、分类与作用域检查。
 先按当前 r27 member03 和对应 BP02 ADR 索引独立实施切片，锁定 Port/Profile 精确引用、
 非授权分类，以及 Discoverability／Resolvability／Dispatchability 的独立检查边界，再写候选与测试。
 [义务清单](plans/contract_foundation/AUTHORITY_INVENTORY.md) 的 F02 仅作范围导览；权威来源仍是上述 accepted r27。

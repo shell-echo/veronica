@@ -127,7 +127,7 @@ Application remain. No finite project-wide step count is asserted.
 
 ## Current validation and review
 
-Corrected current and no-Git isolated execution pass 12 declared fixture scenarios and 74 tests,
+Corrected current and no-Git isolated execution pass 12 declared fixture scenarios and 78 tests,
 including the per-owner predicate mutation matrix. CT06's 41-test regression passes
 without changing its inputs. Independent candidate reviews
 are pending; no acceptance is claimed by these preliminary results.
@@ -151,3 +151,10 @@ Only its exact verified closure may update retained observations. Unsigned appen
 rows, or a changed cut under old predicates, reject without poisoning later absence.
 This is encoding/validation of the existing owner boundary, not a new registry or
 permission authority. Repeat corrected validation and exact review.
+
+A subsequent security rereview closed the explicit Workspace cut but found the same
+unbound-input risk in the generic retained reference map. Restrict its initial
+contents to the Workspace history closure and its per-application comparison/update
+to the verified request/proof closure plus generated successor. Add non-Workspace
+injection, old-proof change, initial-unused-row and genuinely owner-bound immutability
+tests. Unrelated rows cannot acquire state merely through structural validation.

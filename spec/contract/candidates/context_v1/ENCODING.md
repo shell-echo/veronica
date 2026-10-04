@@ -14,7 +14,12 @@ revision and payload. A typed reference carries kind/id/revision/Digest. Resolut
 requires exact existing bytes of the expected kind. Supplied current heads are
 unique by kind/id. Same identity/revision cannot bind two Digests, including nested
 or externally asserted references; Workspace applications preserve that binding
-across requests. Historical immutable content is not required to be the latest
+across requests. Initial retained reference bindings come only from the supplied
+Workspace history closure. Each later application compares/persists only references
+in the owner-bound request dependency closure, verified proof references and locally
+generated successor. Unrelated database rows receive structural/internal-consistency
+checks but cannot poison retained reference bindings or their later comparisons.
+Historical immutable content is not required to be the latest
 revision; its future consumption needs new current predicates for the exact cut.
 
 Strict JSON, offline closed JSON Schema, exact 71-character Digest tokens and

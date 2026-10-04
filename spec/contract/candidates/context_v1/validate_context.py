@@ -373,7 +373,9 @@ class WorkspaceModel:
                 workspace(db, r, current=True); self._heads[r['id']] = copy.deepcopy(r)
         self._records = [r for r in db.data['records'] if r['ref']['kind'] == 'workspace']
         self._workspace_ids = {r['ref']['id'] for r in self._records}
-        self._bindings, self._replays = db.bindings.copy(), {}
+        initial_refs = db.closure([r['ref'] for r in self._records])
+        self._bindings = {key(r): r['digest'] for r in initial_refs}
+        self._replays = {}
 
     def snapshot(self):
         return copy.deepcopy({'heads': self._heads, 'records': self._records})
@@ -385,11 +387,13 @@ class WorkspaceModel:
         if old is not None:
             need(old[0] == digest(q), 'idempotency-conflict'); return copy.deepcopy(old[1])
         db = Database(envelope['database'], self.schemas); db.bind(envelope)
-        for k, d in db.bindings.items(): need(k not in self._bindings or self._bindings[k] == d, 'reference-rebind')
         identity_cut = sorted((r['ref'] for r in db.data['records'] if r['ref']['kind'] == 'workspace'),
                               key=lambda r: common.canonical_json(list(key(r))))
         need(q['identity_cut'] == identity_cut, 'workspace-identity-cut')
         deps = db.closure(q); proofs(db, q, envelope['proofs'], deps)
+        accepted_bindings = {key(r): r['digest'] for r in deps + envelope['proofs']}
+        for k, d in accepted_bindings.items():
+            need(k not in self._bindings or self._bindings[k] == d, 'reference-rebind')
         src = workspace(db, q['source']); contributed = cut(db, q['contribution'])
         result_cut = cut(db, q['result_cut'])
         need(src['cut'] == q['contribution'], 'contribution-binding')
@@ -424,14 +428,17 @@ class WorkspaceModel:
             fresh = record('workspace', q['target_id'], {'lineage': q['target_lineage'], 'cut': q['result_cut'],
                            'predecessor': current, 'fork': target['fork'], 'decision': envelope['proofs'][[r[0] for r in roles(q)].index('merge-policy' if q['operation'] == 'merge' else 'source-cuts')], 'publication': q['idempotency']}, str(int(current['revision']) + 1))
         if fresh is not None:
-            self.schemas.check(fresh, 'record'); db.bind(fresh)
-            k = key(fresh['ref'])
-            need(k not in self._bindings or self._bindings[k] == fresh['ref']['digest'], 'successor-rebind')
+            self.schemas.check(fresh, 'record')
+            for r in walk_refs(fresh):
+                k, d = key(r), r['digest']
+                need(k not in accepted_bindings or accepted_bindings[k] == d, 'successor-rebind')
+                need(k not in self._bindings or self._bindings[k] == d, 'successor-rebind')
+                accepted_bindings[k] = d
             self._heads[q['target_id']] = fresh['ref']; self._records.append(fresh)
             result.update(applied=True, head=fresh['ref'], disposition='forked' if q['operation'] == 'fork' else 'merged')
             observed_ids.add(q['target_id'])
         self._workspace_ids = observed_ids
-        self._bindings.update(db.bindings)
+        self._bindings.update(accepted_bindings)
         self._replays[q['idempotency']] = digest(q), copy.deepcopy(result)
         return copy.deepcopy(result)
 

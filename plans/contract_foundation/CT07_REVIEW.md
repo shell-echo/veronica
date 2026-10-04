@@ -49,6 +49,19 @@ reuse. Tests exercise all three cases. Corrected current/no-Git validation passe
 scenarios and 74 tests; exact final reviews are pending. Prior passing tests did
 not prove this boundary.
 
+## Second correction rereview
+
+Semantics returned **0/0/0**, closing the shared Workspace identity-cut finding.
+Security returned **0 blocker / 1 major / 0 minor** (SEC-R3-M1): the generic
+retained reference map still consumed all database references, permitting an
+unrelated non-Workspace row to poison a future actor/reference comparison.
+Restrict initial bindings to the Workspace history closure and later comparisons/
+persistence to owner-bound request/proof references and generated output. Direct
+regressions cover unsigned unrelated rows, preexisting bindings, initial unrelated
+rows, old-proof changes and fresh owner-bound immutable inputs. Current/no-Git
+verification passes 12 scenarios and 78 tests; exact independent reviews of this
+correction are pending.
+
 ## Remaining risk
 
 Fixture owner/currentness assertions do not establish authentic live decisions,

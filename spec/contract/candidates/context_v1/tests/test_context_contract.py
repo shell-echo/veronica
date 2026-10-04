@@ -431,6 +431,41 @@ class ContractTests(unittest.TestCase):
         b.records.append(rogue);fresh=v.WorkspaceModel(workspace_fixture('read').database())
         self.assertEqual(fresh.apply(b.envelope())['disposition'],'read')
         later.request['idempotency']='after-valid-cut';self.assertFalse(fresh.apply(later.envelope())['applied'])
+    def test_unbound_nonworkspace_row_cannot_poison_later_reference(self):
+        b=workspace_fixture('read');m=v.WorkspaceModel(b.database());e=b.envelope()
+        raw=Builder();ref=source(raw,'unbound-extra');rogue=raw.records[0]
+        rogue['payload']['creator']=ext('actor','future-actor') | {'digest':v.digest('not-the-authorized-bytes')}
+        rogue=v.record('source','unbound-extra',rogue['payload']);e['database']['records'].append(rogue)
+        self.assertNotIn(rogue['ref'],v.Database(e['database'],SCHEMAS).closure(e['request']))
+        self.assertEqual(m.apply(e)['disposition'],'read')
+        later=workspace_fixture('read');later.request.update(idempotency='later',actor=ext('actor','future-actor'))
+        self.assertEqual(m.apply(later.envelope())['disposition'],'read')
+        # An unused conflicting row also cannot change checks against already bound refs.
+        again=workspace_fixture('read');again.request['idempotency']='again';new=again.envelope();new['database']['records'].append(rogue)
+        self.assertEqual(m.apply(new)['disposition'],'read')
+    def test_initial_unrelated_rows_do_not_create_retained_bindings(self):
+        b=workspace_fixture('read');raw=Builder();source(raw,'unbound-extra')
+        payload=raw.records[0]['payload'];payload['creator']=ext('actor','future-actor') | {'digest':v.digest('unbound')}
+        b.add('source','unbound-extra',payload,current=False);m=v.WorkspaceModel(b.database())
+        later=workspace_fixture('read');later.request.update(idempotency='later',actor=ext('actor','future-actor'))
+        self.assertEqual(m.apply(later.envelope())['disposition'],'read')
+    def test_changed_request_under_old_proof_cannot_poison_binding(self):
+        b=workspace_fixture('read');m=v.WorkspaceModel(b.database());e=b.envelope()
+        e['request']['actor']=ext('actor','future-actor') | {'digest':v.digest('not-authorized')}
+        with self.assertRaises(v.Rejection):m.apply(e)
+        b.request.update(idempotency='later',actor=ext('actor','future-actor'))
+        self.assertEqual(m.apply(b.envelope())['disposition'],'read')
+    def test_newly_owner_bound_nonworkspace_reference_is_immutable(self):
+        b=workspace_fixture('read');m=v.WorkspaceModel(b.database());s=source(b,'bound-extra')
+        asserted=ext('actor','future-actor') | {'digest':v.digest('oracle-asserted-bytes')}
+        b.edit('source','bound-extra',lambda p:p.update(creator=asserted));s=b.ref('source','bound-extra')
+        c=b.add('cut','extra-cut',{'lineage':LINEAGE.copy(),'sources':[s]})
+        b.add('workspace','observed-history',{'lineage':LINEAGE.copy(),'cut':c,'predecessor':None,'fork':None,'decision':None,'publication':'fixture-history'},current=False)
+        e=b.envelope();self.assertIn(asserted,v.Database(e['database'],SCHEMAS).closure(e['request']))
+        self.assertEqual(m.apply(e)['disposition'],'read')
+        later=workspace_fixture('read');later.request.update(idempotency='later',actor=ext('actor','future-actor'))
+        with self.assertRaises(v.Rejection) as cm:m.apply(later.envelope())
+        self.assertEqual(cm.exception.code,'reference-rebind')
     def test_fixture_manifest(self): self.assertGreater(check_fixtures()['cases'],0)
 
 

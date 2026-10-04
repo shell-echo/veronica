@@ -80,7 +80,7 @@ authority 或长期 ProjectControl fact。
 
 | CT05 | `accepted` | 三阶段完成；58/32 与回归／无 Git 通过，安全与语义独立审查各 0/0/0，剩余 0 项 | [Applicability/portability](CT05_APPLICABILITY_AND_PORTABILITY.md) |
 
-| BP01-STATE-COMPLETION | `ready` | 完整提案与验证完成；三项 Major 已关闭，两份最终复审 0/0/0；待精确发行／接受 | [Execution state completion](BP01_EXECUTION_STATE_COMPLETION.md) |
+| BP01-STATE-COMPLETION | `in_progress` | 精确发行／接受和当前／无 Git 验证完成，实际交付复核中 | [Execution state completion](BP01_EXECUTION_STATE_COMPLETION.md) |
 
 ## 历史计划索引
 

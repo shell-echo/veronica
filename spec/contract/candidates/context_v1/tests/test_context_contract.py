@@ -51,7 +51,10 @@ class Builder:
         return copy.deepcopy({'records': self.records, 'current': self.current})
 
     def envelope(self):
-        data = self.database(); db = v.Database(data, SCHEMAS); deps = db.closure(self.request)
+        data = self.database(); db = v.Database(data, SCHEMAS)
+        if self.request['operation'] in ('read','fork','merge'):
+            self.request['identity_cut']=sorted((r['ref'] for r in data['records'] if r['ref']['kind']=='workspace'),key=lambda r:v.common.canonical_json(list(v.key(r))))
+        deps = db.closure(self.request)
         refs = []
         for role, issuer in v.roles(self.request):
             p = v.record('predicate', 'proof:' + role + ':' + self.request.get('idempotency', 'request'),
@@ -408,6 +411,26 @@ class ContractTests(unittest.TestCase):
             self.assertEqual(r['disposition'],outcome);self.assertEqual(r['applied'],outcome=='merged')
         b=workspace_fixture();b.request.pop('outcome')
         with self.assertRaises(v.Rejection):v.WorkspaceModel(b.database()).apply(b.envelope())
+    def test_unbound_appended_history_cannot_poison_identity_claims(self):
+        b=workspace_fixture('read');m=v.WorkspaceModel(b.database());e=b.envelope();before=m.snapshot()
+        src=next(r for r in b.records if r['ref']==b.request['source'])
+        rogue=v.record('workspace','fork',src['payload'],revision='2');e['database']['records'].append(rogue)
+        with self.assertRaises(v.Rejection) as cm:m.apply(e)
+        self.assertEqual(cm.exception.code,'workspace-identity-cut');self.assertEqual(m.snapshot(),before)
+        later=workspace_fixture('fork');later.request['idempotency']='later'
+        self.assertTrue(m.apply(later.envelope())['applied'])
+    def test_identity_cut_requires_new_exact_owner_proof(self):
+        b=workspace_fixture('read');m=v.WorkspaceModel(b.database());e=b.envelope()
+        src=next(r for r in b.records if r['ref']==b.request['source'])
+        rogue=v.record('workspace','fork',src['payload'],revision='2');e['database']['records'].append(rogue)
+        e['request']['identity_cut'].append(rogue['ref']);e['request']['identity_cut'].sort(key=lambda r:v.common.canonical_json(list(v.key(r))))
+        with self.assertRaises(v.Rejection) as cm:m.apply(e)
+        self.assertEqual(cm.exception.code,'predicate-request')
+        later=workspace_fixture('fork');later.request['idempotency']='later';self.assertTrue(m.apply(later.envelope())['applied'])
+        # A new valid owner assertion covers the same record and now blocks reuse.
+        b.records.append(rogue);fresh=v.WorkspaceModel(workspace_fixture('read').database())
+        self.assertEqual(fresh.apply(b.envelope())['disposition'],'read')
+        later.request['idempotency']='after-valid-cut';self.assertFalse(fresh.apply(later.envelope())['applied'])
     def test_fixture_manifest(self): self.assertGreater(check_fixtures()['cases'],0)
 
 

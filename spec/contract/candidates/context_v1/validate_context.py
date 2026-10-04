@@ -162,9 +162,9 @@ def roles(request):
     op = request['operation']
     extra = {'consume': [('target-selection', 'BP02'), ('capacity-measurement', 'BP01'),
                          ('quality', 'BP01'), ('non-expansion', 'BP01')],
-             'read': [('sharing', 'BP03')],
-             'fork': [('sharing', 'BP03'), ('non-expansion', 'BP01')],
-             'merge': [('sharing', 'BP03'), ('merge-policy', 'BP01')],
+             'read': [('workspace-identities', 'BP01'), ('sharing', 'BP03')],
+             'fork': [('workspace-identities', 'BP01'), ('sharing', 'BP03'), ('non-expansion', 'BP01')],
+             'merge': [('workspace-identities', 'BP01'), ('sharing', 'BP03'), ('merge-policy', 'BP01')],
              'recover': [('execution-binding', 'BP01'), ('recovery', 'BP01'), ('fencing', 'BP04')],
              'reconnect': [('projection', 'BP01'), ('stream-reconciliation', 'BP04')]}[op]
     if op == 'recover' and request['migration_required']: extra += [('migration', 'BP04')]
@@ -386,12 +386,15 @@ class WorkspaceModel:
             need(old[0] == digest(q), 'idempotency-conflict'); return copy.deepcopy(old[1])
         db = Database(envelope['database'], self.schemas); db.bind(envelope)
         for k, d in db.bindings.items(): need(k not in self._bindings or self._bindings[k] == d, 'reference-rebind')
+        identity_cut = sorted((r['ref'] for r in db.data['records'] if r['ref']['kind'] == 'workspace'),
+                              key=lambda r: common.canonical_json(list(key(r))))
+        need(q['identity_cut'] == identity_cut, 'workspace-identity-cut')
         deps = db.closure(q); proofs(db, q, envelope['proofs'], deps)
         src = workspace(db, q['source']); contributed = cut(db, q['contribution'])
         result_cut = cut(db, q['result_cut'])
         need(src['cut'] == q['contribution'], 'contribution-binding')
         need(same_tenant(src['lineage'], q['target_lineage']) and same_tenant(result_cut['lineage'], q['target_lineage']), 'cross-tenant-merge')
-        observed_ids = self._workspace_ids | {r['ref']['id'] for r in db.data['records'] if r['ref']['kind'] == 'workspace'}
+        observed_ids = self._workspace_ids | {r['id'] for r in q['identity_cut']}
         current = self._heads.get(q['target_id'])
         result = {'applied': False, 'head': current, 'disposition': q.get('outcome', 'read' if q['operation'] == 'read' else 'fork'),
                   'operation_authorized': False, 'platform_gate': False, 'execution_state_changed': False}

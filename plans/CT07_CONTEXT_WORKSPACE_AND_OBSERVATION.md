@@ -127,7 +127,7 @@ Application remain. No finite project-wide step count is asserted.
 
 ## Current validation and review
 
-Corrected current and no-Git isolated execution pass 12 declared fixture scenarios and 72 tests,
+Corrected current and no-Git isolated execution pass 12 declared fixture scenarios and 74 tests,
 including the per-owner predicate mutation matrix. CT06's 41-test regression passes
 without changing its inputs. Independent candidate reviews
 are pending; no acceptance is claimed by these preliminary results.
@@ -142,3 +142,12 @@ observed Workspace identity, check incoming and retained history before fork; ad
 export before handling; split read/fork/merge request branches and reject inapplicable
 merge fields. Add direct regressions, repeat current/no-Git checks and independently
 review the exact corrected candidate. Earlier tests do not accept corrected bytes.
+
+The first correction rereview identified a trust-closure interaction: incoming
+Workspace rows were retained without appearing in the request's owner-bound cut.
+Correct by explicitly binding the complete canonical Workspace identity cut in
+each workspace request and adding the BP01 workspace-identities fixture assertion.
+Only its exact verified closure may update retained observations. Unsigned appended
+rows, or a changed cut under old predicates, reject without poisoning later absence.
+This is encoding/validation of the existing owner boundary, not a new registry or
+permission authority. Repeat corrected validation and exact review.

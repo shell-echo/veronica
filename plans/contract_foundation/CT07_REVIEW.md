@@ -31,6 +31,24 @@ Corrections are implemented; current/no-Git checks pass 12 scenarios and 72 test
 Both exports contain only r27 architecture; owned scratch is removed. Exact independent
 rereviews are pending. No acceptance is claimed while they are pending.
 
+## First correction rereview
+
+Security and semantics each reported **0 blocker / 1 major / 0 minor**. These
+reports identify the same interaction, not two extra defects: SEC-R2-M1 /
+SEM-R2-M1 found that unrelated database rows could create persistent Workspace
+identity vetoes without appearing in the owner-bound request closure. Export and
+the operation-specific schema finding were closed; identity handling still required
+an explicit authority-bound cut.
+
+The corrected requests now carry the exact canonical `identity_cut`; its complete
+Workspace reference coverage and new BP01 workspace-identities fixture predicate
+bind every observation before persistence. An injected row outside the cut rejects;
+adding it to the cut under old proofs also rejects. Neither attempt poisons future
+fork. A fresh valid owner assertion covers the late history and correctly prevents
+reuse. Tests exercise all three cases. Corrected current/no-Git validation passes 12
+scenarios and 74 tests; exact final reviews are pending. Prior passing tests did
+not prove this boundary.
+
 ## Remaining risk
 
 Fixture owner/currentness assertions do not establish authentic live decisions,

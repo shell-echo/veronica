@@ -90,10 +90,17 @@ only detached Workspace revisions/current heads and its local replay/reference
 claims; it is not a durable store or complete source database. Later requests must
 supply all exact referenced source/decision records. Reads authorize the exact head.
 Forks bind an immutable source cut, expected absence, sharing and non-expansion.
-Expected absence checks all Workspace identities in both retained observations and
-the incoming exact database, not only current heads. Predicate-valid applications
-retain those identity observations even when a later request omits the history;
-invalid oracle applications persist no new observations. Reads, forks and merges
+Each request explicitly binds `identity_cut`, the complete sequence of supplied
+Workspace record references sorted by JCS bytes of their kind/id/revision tuples.
+The BP01 workspace-identities fixture predicate attests that exact identity/absence
+cut; all owner predicates bind its recursive closure and the entire request. A
+record appended after those assertions does not match the cut and rejects. Adding
+it to the request requires new exact predicates. Database inclusion alone creates
+no authority or persistent identity claim. Expected absence checks this verified
+cut plus retained observations, not only current heads. Predicate-valid applications
+retain these bound identity observations even when a later request omits history;
+invalid oracle applications persist no new observations. This finite oracle asserts
+completeness/absence; enumeration alone cannot prove real-world nonexistence. Reads, forks and merges
 have separate closed request branches. Only merge has outcome/policy fields; those
 fields on read/fork reject structurally. Fork success is locally `forked`, not a
 merge disposition. This does not introduce a platform outcome vocabulary.

@@ -141,7 +141,7 @@ class Machine:
         self._state = {'workorder': None, 'runs': {}, 'current': {}, 'history': [],
                        'publications': [], 'checkpoints': {}, 'checkpoint_uses': {},
                        'wait_uses': {}, 'controls': {}, 'identity_claims': {}, 'admission_claim': None,
-                       'applied_dispositions': {}, 'decisions': {}}
+                       'applied_dispositions': {}, 'decisions': {}, 'reference_bindings': {}}
         self._dispositions, self._decision_bindings, self._audits = {}, {}, {}
 
     def snapshot(self):
@@ -155,14 +155,33 @@ class Machine:
         return {'state_changed': False, 'operation_authorized': False, 'platform_gate': False,
                 'requires_governed_result_recheck': observation == 'conflicting-evidence'}
 
-    def audit(self, identity, decision):
-        """C is a separate append over an already recorded non-success disposition."""
-        value = self._dispositions.get(decision)
+    def audit(self, identity, application):
+        """C binds one denied application/decision with its own immutable order."""
+        value = self._dispositions.get(application)
         if value is None or value['result']['path'] == 'A': reject('semantic', 'audit-without-denial')
-        record = {'identity': identity, 'disposition': copy.deepcopy(value['result'])}
-        if identity in self._audits and self._audits[identity] != record: reject('semantic', 'audit-conflict')
+        payload = {'identity': identity, 'application': application, 'decision': value['decision'],
+                   'request_digest': value['payload'], 'disposition': copy.deepcopy(value['result'])}
+        previous = self._audits.get(identity)
+        if previous is not None:
+            if {k: v for k, v in previous.items() if k != 'order'} != payload:
+                reject('semantic', 'audit-conflict')
+            return copy.deepcopy(previous)
+        record = {**payload, 'order': str(len(self._audits) + 1)}
         self._audits[identity] = record
         return copy.deepcopy(record)
+
+    @staticmethod
+    def _bind_references(value, bindings):
+        if type(value) is dict:
+            if set(value) == {'kind', 'id', 'revision', 'digest'}:
+                key = common.canonical_json([value['kind'], value['id'], value['revision']]).decode('utf-8')
+                if key in bindings and bindings[key] != value['digest']:
+                    reject('semantic', 'reference-rebind')
+                bindings[key] = value['digest']
+            else:
+                for child in value.values(): Machine._bind_references(child, bindings)
+        elif type(value) is list:
+            for child in value: Machine._bind_references(child, bindings)
 
     def apply(self, envelope):
         self.schemas.check(envelope)
@@ -173,6 +192,8 @@ class Machine:
         if prior is not None:
             if prior['payload'] != request_hash: reject('semantic', 'idempotency-payload-conflict')
             return copy.deepcopy(prior['result'])
+        bindings = copy.deepcopy(self._state['reference_bindings'])
+        self._bind_references(envelope, bindings)
         # Validate exact decision bytes before binding this application identity.
         body = {k: v for k, v in decision.items() if k != 'ref'}
         if decision['ref']['kind'] != 'decision' or decision['ref']['digest'] != digest(body):
@@ -197,13 +218,15 @@ class Machine:
             refs = self._publish(candidate, changed, request, decision)
             result = {'path': 'A', 'disposition': 'applied', 'code': 'transition-applied', 'successors': refs,
                       'operation_authorized': False, 'platform_gate': False}
+            self._bind_references(candidate['history'][len(self._state['history']):], bindings)
+            candidate['reference_bindings'] = bindings
             candidate['applied_dispositions'][identity] = copy.deepcopy(result)
             self._state = candidate
         except NotApplied as e:
             result = {'path': 'B', 'disposition': 'unresolved' if e.unresolved else 'denied',
                       'code': e.code, 'successors': [], 'operation_authorized': False, 'platform_gate': False}
         self._decision_bindings[dk] = decision['ref']['digest']
-        self._dispositions[identity] = {'payload': request_hash, 'result': copy.deepcopy(result)}
+        self._dispositions[identity] = {'payload': request_hash, 'decision': copy.deepcopy(decision['ref']), 'result': copy.deepcopy(result)}
         return copy.deepcopy(result)
 
     def _proofs(self, request, decision, proofs):
@@ -261,6 +284,20 @@ class Machine:
                 'grant': data['grant'], 'accounting': data['accounting'], 'cuts': data['cuts'], 'children': {},
                 'wait': None, 'checkpoint': None, 'cancel': False, 'cancel_sources': [], 'failure': False, 'result': None,
                 'termination_inputs': [], 'role': data.get('role')}
+
+    def _cancellation_origin(self, state, run, request):
+        source = request['data']['cancellation_source']
+        mode = request['data']['mode']
+        if source is None:
+            need(mode in ('control', 'intervention'), 'cancellation-authority')
+            return request['idempotency']
+        self._typed(source, 'decision')
+        ancestors = list(self._ancestors(state, run))
+        origins = {origin for ancestor in ancestors for origin in ancestor['cancel_sources']}
+        matching = [origin for origin in origins if state['decisions'][origin]['ref'] == source]
+        need(len(matching) == 1, 'cancellation-source')
+        need(mode in ('protective', 'control', 'intervention'), 'cancellation-authority')
+        return matching[0]
 
     def _transition(self, state, request, statuses):
         op, data = request['operation'], request['data']
@@ -374,22 +411,26 @@ class Machine:
             reason = 'cancel' if op == 'wo.request-cancel' else data['reason']
             need(run['phase'] != 'closed', 'closed-root')
             need(run['phase'] != 'stopping' or op == 'wo.request-cancel', 'phase-edge')
-            if reason == 'cancel': need(mode in ('control', 'intervention'), 'cancellation-authority')
+            if reason == 'cancel': origin = self._cancellation_origin(state, run, request)
+            else: need(data.get('cancellation_source') is None, 'unexpected-cancellation-source')
             if reason in ('failure', 'complete') and kind == 'run': need(mode == 'protective', 'termination-authority')
             run['phase'] = 'stopping'
             run['cancel'] |= reason == 'cancel'; run['failure'] |= reason == 'failure'
-            if reason == 'cancel': run['cancel_sources'].append(request['idempotency'])
+            if reason == 'cancel' and origin not in run['cancel_sources']: run['cancel_sources'].append(origin)
             run['termination_inputs'].append(request['idempotency'])
             if run['parent'] is None:
                 wo['phase'] = 'closing'; wo['cancel'] |= run['cancel']
                 changed = [('workorder', wo['id']), ('run', run['id'])]
         elif op == 'run.record-drain':
             if data['reason'] == 'cancel':
-                need(mode in ('control', 'intervention'), 'cancellation-authority'); run['cancel'] = True
-                run['cancel_sources'].append(request['idempotency'])
+                origin = self._cancellation_origin(state, run, request); run['cancel'] = True
+                if origin not in run['cancel_sources']: run['cancel_sources'].append(origin)
             elif data['reason'] == 'failure':
+                need(data['cancellation_source'] is None, 'unexpected-cancellation-source')
                 need(mode == 'protective', 'termination-authority'); run['failure'] = True
-            else: need(mode == 'none', 'unexpected-control')
+            else:
+                need(mode == 'none', 'unexpected-control')
+                need(data['cancellation_source'] is None, 'unexpected-cancellation-source')
             run['cuts'] = data['cuts']; run['termination_inputs'].append(request['idempotency'])
             if run['parent'] is None and run['cancel'] and not wo['cancel']:
                 wo['cancel'] = True; changed.insert(0, ('workorder', wo['id']))

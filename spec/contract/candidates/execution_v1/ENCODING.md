@@ -10,10 +10,13 @@ and thirteen AgentRun row names are checked against the source. Prior candidates
 remain immutable; their parser/loader utilities are reused only as implementation.
 
 Schema IDs, predicate role names, `permit/refuse/unknown` and `ct06-detached-traces-v1`
-are local fixture encodings, not issued domain types or a public protocol. All JSON
-objects are closed, parsing is strict and schema references resolve offline. Numbers
+are local fixture encodings, not issued domain types or a public protocol. Digest tokens have exactly 71 ASCII characters; decimal tokens reject whitespace
+and non-digits. All JSON objects are closed, parsing is strict and schema references resolve offline. Numbers
 that represent generations/control sequences are decimal strings, bounded here to
-20 digits for fixture resources. State is constructed only from an empty machine
+20 digits for fixture resources. Consumed and generated reference identity/revision bindings are immutable across
+applications and are committed with the applied candidate; any Digest rebind is
+rejected before recording a disposition. Malformed inputs are not denied transition
+facts and do not consume an application identity. State is constructed only from an empty machine
 through valid requests; caller-supplied arbitrary historical snapshots are not loaded.
 
 ## Exact reference and oracle bindings
@@ -55,7 +58,9 @@ No subset can be accepted. In-memory assembly is not a durability/crash guarante
 
 A failed request records only its non-success disposition outside execution state;
 there is no generation, consumed checkpoint, claimed identity or success publication.
-The separate audit method records C over that disposition without changing B to A.
+The separate audit method records C over that exact application, immutable decision
+and disposition, with its own stable order. Reusing an audit identity for a different
+source conflicts even when the two denied result shapes are equal. C never changes B to A.
 The fixture's complete tree cut is deliberately conservative scheduling; it is not
 a new requirement that a runtime CAS include unrelated facts. Unknown real prior
 commit knowledge must be resolved from its authoritative store; this model's internal
@@ -67,7 +72,11 @@ successful child result; optional child failures are visible but do not themselv
 defeat that criterion. All children must nevertheless close. A failed required
 child or an independently cancelled required child defeats this success criterion;
 a child cancelled only by the same ancestor restriction does not create a separate
-failure. BP01's supplied failure/criteria predicates cover other declared local
+failure. A new cancellation has an explicitly absent cancellation source; propagation
+binds the exact committed ancestor decision reference and retains that causal origin,
+not the new child application identity. Wrong/uncommitted/non-ancestor sources reject.
+Protective propagation applies the existing restriction under BP01; a new cancellation
+still needs BP03 control or intervention authority. BP01's supplied failure/criteria predicates cover other declared local
 criteria; they cannot turn missing effects/cleanup/results into success. This is not
 a permanent closed vocabulary for all future completion rules.
 

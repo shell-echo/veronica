@@ -2,7 +2,7 @@
 
 ## Status and authorization
 
-`in_progress / validation-and-review`. The owner requests autonomous completion,
+`in_progress / corrected-review-pending`. The owner requests autonomous completion,
 including implementation, related checks, independent review/correction and local
 commits. The r27 materialization reviews have both closed at 0/0/0; Contract writes may begin.
 No push, PR, new dependency, install, network, service or feasibility rerun.
@@ -141,10 +141,25 @@ F02-F11, Contract packaging/conformance and Application remain open.
 
 ## Current validation
 
-Current isolated fixtures pass six traces / 46 steps; all 33 tests pass. The schema
-and reference model construct exact requested phase sets and complete detached
-application claims, and tests mutate valid positive envelopes for each operation.
-No-Git isolated fixtures/tests also pass 46/33 with only r27 present. CT01-CT05
-regressions pass unchanged at 78/32, 57/33, 55/28, 56/34 and 58/32 against r26.
-Owned scratch is removed; scope/text/links/syntax/Git checks pass.
-Independent review is pending; this is not an accepted CT06 delivery yet.
+Corrected current and no-Git isolated runs pass seven traces / 54 transitions and
+41 tests with only r27 architecture present. Initial 46/33 results exposed five
+review findings and did not establish acceptance. CT01-CT05 regressions remain
+unchanged at 78/32, 57/33, 55/28, 56/34 and 58/32 against r26. Owned scratch is
+removed; scope/text/links/syntax/Git checks pass. Corrected independent review is
+pending; this is not an accepted CT06 delivery yet.
+
+## Review corrections
+
+Initial exact review confirmed Digest-token trailing-newline acceptance, missing
+cross-application immutable reference binding, and ambiguity between an inherited
+cancellation restriction and a newly requested independent cancellation. Correct
+these within the same unissued candidate and ownership scope: exact Digest/counter
+shape; atomic consumed-reference identity/revision/Digest bindings; and explicit
+causal cancellation-source references resolved against committed ancestor restrictions.
+Repeat affected current/no-Git tests and independent exact review. Prior test/review
+results do not cover these corrected bytes; no extra owner action is required.
+
+The completed initial review counts were security 0/3/0 and semantics 0/2/0. The
+five findings also require C audit source/decision/order binding and full per-row
+negative coverage plus WorkOrder forbidden phases. These are corrections to the
+already required scope, not additional implementation phases.

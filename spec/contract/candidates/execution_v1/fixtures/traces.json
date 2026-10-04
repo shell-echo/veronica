@@ -411,6 +411,101 @@
           }
         }
       ]
+    },
+    {
+      "id": "explicit-ancestor-cancellation-propagation",
+      "steps": [
+        {
+          "op": "wo.create",
+          "data": {
+            "criteria": {
+              "ref": {
+                "kind": "criteria",
+                "id": "criteria",
+                "revision": "1",
+                "digest": "sha256:a4586765dbee539225a5c8ee38930a41a038bb5f9823734075c72275a6842605"
+              },
+              "purpose": "admitted-purpose",
+              "allow_no_result": true,
+              "child_roles": [
+                {
+                  "role": "required",
+                  "required": true
+                },
+                {
+                  "role": "optional",
+                  "required": false
+                }
+              ]
+            }
+          },
+          "expect": {
+            "disposition": "applied",
+            "phase": "open"
+          }
+        },
+        {
+          "op": "run.activate",
+          "expect": {
+            "disposition": "applied",
+            "phase": "running"
+          }
+        },
+        {
+          "op": "run.spawn",
+          "run": "child",
+          "peer": "root",
+          "expect": {
+            "disposition": "applied",
+            "phase": "ready"
+          }
+        },
+        {
+          "op": "wo.request-cancel",
+          "expect": {
+            "disposition": "applied",
+            "phase": "closing"
+          }
+        },
+        {
+          "op": "run.request-stop",
+          "run": "child",
+          "data": {
+            "reason": "cancel",
+            "mode": "protective"
+          },
+          "ancestor_cancellation": true,
+          "expect": {
+            "disposition": "applied",
+            "phase": "stopping"
+          }
+        },
+        {
+          "op": "run.close",
+          "run": "child",
+          "expect": {
+            "disposition": "applied",
+            "phase": "closed",
+            "outcome": "cancelled"
+          }
+        },
+        {
+          "op": "run.close",
+          "expect": {
+            "disposition": "applied",
+            "phase": "closed",
+            "outcome": "cancelled"
+          }
+        },
+        {
+          "op": "wo.close",
+          "expect": {
+            "disposition": "applied",
+            "phase": "closed",
+            "outcome": "cancelled"
+          }
+        }
+      ]
     }
   ]
 }

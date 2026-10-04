@@ -33,7 +33,7 @@ def request(machine, op, run='root', peer=None, data=None, identity=None):
     base = {
         'wo.create': {'criteria': criteria(roles=[]), 'grant': entity('grant', 'root-grant'), 'accounting': entity('accounting', 'root-accounting'), 'cuts': [entity('cut', 'initial')]},
         'run.create-root': {},
-        'run.spawn': {'criteria': criteria('child-criteria', roles=[]), 'grant': entity('grant', 'child-grant'), 'accounting': entity('accounting', 'child-accounting'), 'cuts': [entity('cut', 'child')], 'role': 'required'},
+        'run.spawn': {'criteria': criteria('criteria-' + run, roles=[]), 'grant': entity('grant', 'child-grant'), 'accounting': entity('accounting', 'child-accounting'), 'cuts': [entity('cut', 'child')], 'role': 'required'},
         'run.activate': {'fencing': current_run.get('fencing') or entity('fencing', 'lease-' + run)},
         'run.await': {'wait': entity('wait', 'event'), 'cuts': [entity('cut', 'pending-effect')]},
         'run.continue-wait': {'child_result': None, 'cuts': [entity('cut', 'resolved')]},
@@ -42,9 +42,9 @@ def request(machine, op, run='root', peer=None, data=None, identity=None):
         'run.request-suspend': {'mode': 'control'},
         'run.confirm-suspend': {'cuts': [entity('cut', 'checkpoint-cut')]},
         'run.resume': {'checkpoint': current_run.get('checkpoint') or entity('checkpoint', 'absent'), 'fencing': entity('fencing', 'new-lease-' + str(COUNTER)), 'cuts': [entity('cut', 'resumed')], 'migration': 'not-required'},
-        'run.request-stop': {'reason': 'complete', 'mode': 'protective'},
-        'run.record-drain': {'reason': 'none', 'mode': 'none', 'cuts': [entity('cut', 'drained')]},
-        'run.close': {'result': None}, 'wo.request-cancel': {'mode': 'control'},
+        'run.request-stop': {'reason': 'complete', 'mode': 'protective', 'cancellation_source': None},
+        'run.record-drain': {'reason': 'none', 'mode': 'none', 'cancellation_source': None, 'cuts': [entity('cut', 'drained')]},
+        'run.close': {'result': None}, 'wo.request-cancel': {'mode': 'control', 'cancellation_source': None},
         'wo.begin-termination': {'reason': 'complete'},
         'wo.record-convergence': {'cuts': [entity('cut', 'converged')]}, 'wo.close': {},
     }[op]
@@ -163,6 +163,9 @@ def execute_traces():
         machine = v.Machine()
         for entry in trace['steps']:
             kwargs = {k: copy.deepcopy(val) for k, val in entry.items() if k not in ('op', 'expect')}
+            if kwargs.pop('ancestor_cancellation', False):
+                state = machine.snapshot(); origin = state['runs']['root']['cancel_sources'][0]
+                kwargs.setdefault('data', {})['cancellation_source'] = state['decisions'][origin]['ref']
             if kwargs.pop('child_terminal', False):
                 kwargs.setdefault('data', {})['child_result'] = machine.snapshot()['current']['run:child']
             result = step(machine, entry['op'], **kwargs)
@@ -175,6 +178,25 @@ def execute_traces():
                 if key in expected: assert target[key] == expected[key], (trace['id'], expected, target)
             assert result['operation_authorized'] is False and result['platform_gate'] is False
     return {'traces': len(content['traces']), 'transitions': count, 'operation_authorized': False, 'platform_gate': False}
+
+
+def positive_cases():
+    positives = {}
+    for trace in v.common.read_json(ROOT / 'fixtures/traces.json')['traces']:
+        machine = v.Machine()
+        for entry in trace['steps']:
+            kwargs = {k: copy.deepcopy(val) for k, val in entry.items() if k not in ('op', 'expect')}
+            if kwargs.pop('ancestor_cancellation', False):
+                state = machine.snapshot(); origin = state['runs']['root']['cancel_sources'][0]
+                kwargs.setdefault('data', {})['cancellation_source'] = state['decisions'][origin]['ref']
+            if kwargs.pop('child_terminal', False):
+                kwargs.setdefault('data', {})['child_result'] = machine.snapshot()['current']['run:child']
+            statuses = kwargs.pop('proof_status', None)
+            envelope = oracle(request(machine, entry['op'], **kwargs), statuses)
+            if entry['expect']['disposition'] == 'applied':
+                positives.setdefault(entry['op'], (copy.deepcopy(machine), copy.deepcopy(envelope)))
+            machine.apply(envelope)
+    return positives
 
 
 class ExecutionTests(unittest.TestCase):
@@ -219,18 +241,7 @@ class ExecutionTests(unittest.TestCase):
                 self.no_apply(m, oracle(request(m, 'run.' + op, peer='child' if op == 'handoff' else None)), 'phase-edge')
 
     def test_missing_or_stale_authority_and_each_predicate_fail_for_every_operation(self):
-        positives = {}
-        for trace in v.common.read_json(ROOT / 'fixtures/traces.json')['traces']:
-            machine = v.Machine()
-            for entry in trace['steps']:
-                kwargs = {k: copy.deepcopy(val) for k, val in entry.items() if k not in ('op', 'expect')}
-                if kwargs.pop('child_terminal', False):
-                    kwargs.setdefault('data', {})['child_result'] = machine.snapshot()['current']['run:child']
-                statuses = kwargs.pop('proof_status', None)
-                envelope = oracle(request(machine, entry['op'], **kwargs), statuses)
-                if entry['expect']['disposition'] == 'applied':
-                    positives.setdefault(entry['op'], (copy.deepcopy(machine), copy.deepcopy(envelope)))
-                machine.apply(envelope)
+        positives = positive_cases()
         self.assertEqual(set(positives), set(ORACLE_BASE) - {'run.create-root'})
         for op, (m, envelope) in positives.items():
             for index in range(len(envelope['proofs'])):
@@ -374,7 +385,10 @@ class ExecutionTests(unittest.TestCase):
         m = machine_at('running', children=True); step(m, 'run.request-stop')
         self.no_apply(m, oracle(request(m, 'run.close')), 'required-child-result')
         m = machine_at('running', children=True); step(m, 'run.spawn', run='child', peer='root'); step(m, 'wo.request-cancel')
-        step(m, 'run.request-stop', run='child'); step(m, 'run.close', run='child'); step(m, 'run.close')
+        origin = m.snapshot()['runs']['root']['cancel_sources'][0]
+        source = m.snapshot()['decisions'][origin]['ref']
+        step(m, 'run.request-stop', run='child', data={'reason': 'cancel', 'mode': 'protective', 'cancellation_source': source})
+        step(m, 'run.close', run='child'); step(m, 'run.close')
         self.assertEqual(m.snapshot()['runs']['child']['outcome'], 'cancelled'); self.assertEqual(m.snapshot()['runs']['root']['outcome'], 'cancelled')
 
     def test_cancel_close_race_and_closed_state_absorbing(self):
@@ -466,6 +480,131 @@ class ExecutionTests(unittest.TestCase):
         child_criteria = criteria('changed', roles=[]); child_criteria['purpose'] = 'different-purpose'
         child_criteria['ref']['digest'] = v.digest({k: value for k, value in child_criteria.items() if k != 'ref'})
         self.no_apply(m, oracle(request(m, 'run.spawn', run='child', peer='root', data={'criteria': child_criteria})), 'child-purpose')
+
+    def test_exact_digest_tokens_for_all_opaque_refs_and_request_bindings(self):
+        mutations = (lambda x: x + '\n', lambda x: x + '0', lambda x: x[:-1],
+                     lambda x: 'sha256:' + 'A' * 64, lambda x: 'sha256:' + 'g' * 64)
+        for op, phase, field in [('wo.create', None, 'grant'), ('wo.create', None, 'accounting'),
+                                 ('run.activate', 'ready', 'fencing'), ('run.close', 'stopping', 'result')]:
+            for mutate in mutations:
+                m = machine_at(phase) if phase else v.Machine()
+                req = request(m, op)
+                if field == 'result': req['data'][field] = entity('result', 'result')
+                req['data'][field]['digest'] = mutate(req['data'][field]['digest'])
+                before = m.snapshot(); self.rejects('schema', m.apply, oracle(req)); self.assertEqual(m.snapshot(), before)
+        for mutate in mutations:
+            m = v.Machine(); req = request(m, 'wo.create')
+            req['data']['cuts'][0]['digest'] = mutate(req['data']['cuts'][0]['digest'])
+            self.rejects('schema', m.apply, oracle(req))
+            for binding in ('decision', 'proof'):
+                env = oracle(request(m, 'wo.create')); item = env['decision'] if binding == 'decision' else env['proofs'][0]
+                item['request_digest'] = mutate(item['request_digest'])
+                self.rejects('schema', m.apply, env)
+
+    def test_decimal_revisions_and_control_sequences_reject_non_digits(self):
+        for suffix in ('\n', '\r', ' ', '\t'):
+            m = machine_at('running'); req = request(m, 'run.request-suspend'); req['control']['sequence'] += suffix
+            self.rejects('schema', m.apply, oracle(req))
+            req = request(m, 'run.activate'); req['data']['fencing']['revision'] += suffix
+            self.rejects('schema', m.apply, oracle(req))
+
+    def test_immutable_reference_binding_for_predicate_roles_and_opaque_inputs(self):
+        m = v.Machine(); initial = oracle(request(m, 'wo.create')); m.apply(initial)
+        for old_role in ('admission', 'source_cuts'):
+            old = next(p['ref'] for p in initial['proofs'] if p['role'] == old_role)
+            env = oracle(request(m, 'run.activate')); proof = next(p for p in env['proofs'] if p['role'] == 'authorization')
+            proof['ref'].update(id=old['id'], revision=old['revision'])
+            env['decision']['inputs'] = [p['ref'] for p in env['proofs']]; seal_decision(env)
+            before = m.snapshot(); self.rejects('reference-rebind', m.apply, env); self.assertEqual(m.snapshot(), before)
+        for field in ('grant', 'accounting'):
+            m = machine_at('running', children=True)
+            value = copy.deepcopy(m.snapshot()['runs']['root'][field]); value['digest'] = 'sha256:' + 'f' * 64
+            env = oracle(request(m, 'run.spawn', run='child', peer='root', data={field: value}))
+            before = m.snapshot(); self.rejects('reference-rebind', m.apply, env); self.assertEqual(m.snapshot(), before)
+        m = machine_at('running'); cut = copy.deepcopy(m.snapshot()['runs']['root']['cuts'][0]); cut['digest'] = 'sha256:' + 'f' * 64
+        self.rejects('reference-rebind', m.apply, oracle(request(m, 'run.record-progress', data={'cuts': [cut]})))
+        same = copy.deepcopy(m.snapshot()['runs']['root']['cuts'])
+        self.assertEqual(step(m, 'run.record-progress', data={'cuts': same})['path'], 'A')
+        m = machine_at('running', children=True); step(m, 'run.spawn', run='child', peer='root')
+        fence = copy.deepcopy(m.snapshot()['runs']['root']['fencing']); fence['digest'] = 'sha256:' + 'f' * 64
+        self.rejects('reference-rebind', m.apply, oracle(request(m, 'run.handoff', peer='child', data={'fencing': fence})))
+        step(m, 'run.request-stop', run='child'); result_ref = entity('result', 'shared-result')
+        step(m, 'run.close', run='child', data={'result': result_ref}); step(m, 'run.request-stop')
+        changed = copy.deepcopy(result_ref); changed['digest'] = 'sha256:' + 'f' * 64
+        self.rejects('reference-rebind', m.apply, oracle(request(m, 'run.close', data={'result': changed})))
+        self.assertEqual(step(m, 'run.close', data={'result': result_ref})['path'], 'A')
+
+    def test_criteria_wait_and_checkpoint_reference_rebindings_fail(self):
+        m = machine_at('running', children=True)
+        step(m, 'run.spawn', run='child', peer='root')
+        altered = copy.deepcopy(m.snapshot()['runs']['child']['criteria']); altered['allow_no_result'] = False
+        altered['ref']['digest'] = v.digest({k: value for k, value in altered.items() if k != 'ref'})
+        self.rejects('reference-rebind', m.apply, oracle(request(m, 'run.spawn', run='other', peer='root', data={'role': 'optional', 'criteria': altered})))
+        m = machine_at('waiting'); old = copy.deepcopy(m.snapshot()['runs']['root']['wait']['ref']); step(m, 'run.continue-wait')
+        old['digest'] = 'sha256:' + 'f' * 64
+        self.rejects('reference-rebind', m.apply, oracle(request(m, 'run.await', data={'wait': old})))
+        m = machine_at('suspended'); cp = copy.deepcopy(m.snapshot()['runs']['root']['checkpoint']); cp['digest'] = 'sha256:' + 'f' * 64
+        self.rejects('reference-rebind', m.apply, oracle(request(m, 'run.resume', data={'checkpoint': cp})))
+
+    def test_cancellation_propagation_uses_exact_committed_ancestor_source(self):
+        for mode in ('protective', 'control', 'intervention'):
+            m = machine_at('running', children=True); step(m, 'run.spawn', run='child', peer='root'); step(m, 'wo.request-cancel')
+            origin = m.snapshot()['runs']['root']['cancel_sources'][0]; source = m.snapshot()['decisions'][origin]['ref']
+            env = oracle(request(m, 'run.request-stop', run='child', data={'reason': 'cancel', 'mode': mode, 'cancellation_source': source}))
+            self.assertEqual(m.apply(env)['path'], 'A'); step(m, 'run.close', run='child'); step(m, 'run.close')
+            self.assertEqual(m.snapshot()['runs']['root']['outcome'], 'cancelled')
+        m = machine_at('running', children=True); step(m, 'run.spawn', run='child', peer='root'); step(m, 'wo.request-cancel')
+        self.no_apply(m, oracle(request(m, 'run.request-stop', run='child', data={'reason': 'cancel', 'mode': 'protective', 'cancellation_source': entity('decision', 'foreign')})), 'cancellation-source')
+        self.no_apply(m, oracle(request(m, 'run.request-stop', run='child', data={'reason': 'cancel', 'mode': 'protective'})), 'cancellation-authority')
+        source = next(iter(m.snapshot()['decisions'].values()))['ref']  # creation, not cancellation
+        self.no_apply(m, oracle(request(m, 'run.request-stop', run='child', data={'reason': 'cancel', 'mode': 'protective', 'cancellation_source': source})), 'cancellation-source')
+        step(m, 'run.request-stop', run='child')
+        origin = m.snapshot()['runs']['root']['cancel_sources'][0]; source = m.snapshot()['decisions'][origin]['ref']
+        self.assertEqual(step(m, 'run.record-drain', run='child', data={'reason': 'cancel', 'mode': 'protective', 'cancellation_source': source})['path'], 'A')
+        step(m, 'run.close', run='child'); step(m, 'run.close'); self.assertEqual(m.snapshot()['runs']['root']['outcome'], 'cancelled')
+
+    def test_audit_identity_binds_source_and_order_not_equal_disposition_shape(self):
+        m = v.Machine(); envelopes = [oracle(request(m, 'wo.create')) for _ in range(2)]
+        for env in envelopes:
+            env['decision']['disposition'] = 'refuse'; seal_decision(env); m.apply(env)
+        before = m.snapshot(); one, two = [env['request']['idempotency'] for env in envelopes]
+        first = m.audit('audit', one); self.assertEqual(m.audit('audit', one), first)
+        self.rejects('audit-conflict', m.audit, 'audit', two)
+        second = m.audit('audit-two', two)
+        self.assertEqual((first['order'], second['order']), ('1', '2'))
+        self.assertNotEqual(first['decision'], second['decision']); self.assertEqual(m.snapshot(), before)
+
+    def test_every_positive_row_common_binding_decision_race_and_replay_negatives(self):
+        positives = positive_cases(); self.assertEqual(len(positives), 17)
+        for op, (original, positive) in positives.items():
+            for field, value in [('run', 'wrong-run'), ('workorder', 'wrong-workorder'), ('lineage', ['b', 'c', 't', 'p'])]:
+                m = copy.deepcopy(original); env = copy.deepcopy(positive); env['request'][field] = value
+                self.no_apply(m, env, 'decision-request-binding')
+            for disposition in ('refuse', 'unknown'):
+                m = copy.deepcopy(original); env = copy.deepcopy(positive); env['decision']['disposition'] = disposition; seal_decision(env)
+                self.no_apply(m, env, 'decision-' + disposition)
+            m = copy.deepcopy(original); env = copy.deepcopy(positive); env['decision']['current'] = False; seal_decision(env)
+            self.no_apply(m, env, 'stale-decision')
+            m = copy.deepcopy(original); env = copy.deepcopy(positive); env['decision']['ref']['digest'] = 'sha256:' + '0' * 64
+            self.rejects('decision-digest', m.apply, env); self.assertEqual(m.snapshot(), original.snapshot())
+            m = copy.deepcopy(original); req = copy.deepcopy(positive['request'])
+            if req['expected']: req['expected'].pop()
+            else: req['expected'].append(entity('workorder', 'missing'))
+            self.no_apply(m, oracle(req), 'expected-current')
+            m = copy.deepcopy(original); first = m.apply(positive); self.assertEqual(first['path'], 'A')
+            after = m.snapshot(); self.assertEqual(m.apply(positive), first); self.assertEqual(m.snapshot(), after)
+            env = copy.deepcopy(positive); env['request']['actor'] = 'changed-actor'
+            self.rejects('idempotency-payload-conflict', m.apply, env); self.assertEqual(m.snapshot(), after)
+
+    def test_all_unlisted_workorder_phase_edges_fail(self):
+        allowed = {'create': {'absent'}, 'request-cancel': {'open', 'closing'}, 'begin-termination': {'open'},
+                   'record-convergence': {'closing'}, 'close': {'closing'}}
+        for phase in ('absent', 'open', 'closing', 'closed'):
+            for action, valid in allowed.items():
+                if phase in valid: continue
+                m = v.Machine() if phase == 'absent' else machine_at('ready' if phase == 'open' else 'stopping' if phase == 'closing' else 'closed')
+                if phase == 'closed': step(m, 'wo.close')
+                self.no_apply(m, oracle(request(m, 'wo.' + action)), 'expected-absence' if action == 'create' else 'workorder-binding' if phase == 'absent' else 'phase-edge')
 
     def test_launcher_exact_r27_and_no_historical_blueprint_fallback(self):
         self.assertEqual(launcher.REVISION, 'veronica-blueprint-kernel-v1-revision-0027')

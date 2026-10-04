@@ -2,9 +2,10 @@
 
 ## State
 
-Implementation and current checks are complete; independent exact-candidate security
-and semantic reviews are pending. The candidate is unissued and partial; no Gate,
-permission, runtime or complete Contract acceptance is claimed.
+Corrected implementation is ready for independent exact-candidate rereview. Initial
+security review returned 0/3/0 and semantic review 0/2/0. All five findings have
+concrete corrections and current/no-Git regression coverage; independent confirmation
+is pending. The candidate remains unissued and partial, not a Gate or runtime result.
 
 ## Delivered scope
 
@@ -16,18 +17,39 @@ separate ownership/fencing, terminal predicates and cancellation/failure precede
 Criteria are a documented finite fixture profile with explicit external owner oracles;
 Context/Workspace and full BP03/BP04 decision/record schemas remain separate.
 
+## Findings and corrections
+
+- SEC-R1-M1: Digest/decimal regexes admitted trailing LF. All Digests now have exact
+  71-character length; revisions/control sequences are bounded and digits-only.
+  Opaque refs, decision/proof request Digests and decimal suffix tests reject invalid tokens.
+- SEC-R1-M2: reference identity/revision could change Digest across applications.
+  Consumed/generated refs now share an atomic immutable binding registry. Predicate
+  role/issuer changes and grant/accounting/cut/fencing/result/criteria/wait/checkpoint
+  rebinds reject before application; exact same-Digest reuse remains valid.
+- SEC-R1-M3: equal denied results could collapse different audit sources. C now binds
+  the source application, exact decision, request Digest, disposition and independent
+  order. Same audit identity/different source conflicts; exact replay preserves order.
+- SEM-R1-M1: propagated cancellation used a new child request identity as its cause.
+  Child stop/drain now explicitly binds the committed ancestor cancellation decision;
+  propagation retains that origin, while a new cancellation has absent source and
+  requires independent control/intervention authority. Actual inherited-cancel traces
+  now close parent and child cancelled; independent required-child cancellation remains failed.
+- SEM-R1-M2: common negative guards were tested only on representative operations.
+  Every applicable positive row now receives wrong identity/Digest/lineage, stale
+  decision/current comparison, refused/unknown decision, replay and changed-payload
+  tests. Both WorkOrder and AgentRun forbidden phase matrices are exhaustive;
+  standalone create-root remains denial-only and its valid atomic create is tested.
+
 ## Validation
 
-Current isolated execution passes six declared traces / 46 steps and 33 tests.
-Tests include every applicable positive row, forbidden phase pairs, mutations of
-valid envelopes for every row, required current/authority/source bindings, duplicate
-or changed replay, expected-current races, missing atomic members, checkpoint and
-Handoff recovery, unknown effects/cleanup, root/WorkOrder closure and non-authoritative
-observations. These are pure model checks, not live crash or concurrency evidence.
-No-Git isolated execution also passes 46 steps / 33 tests with only r27 architecture
-present. CT01-CT05 regressions pass against their original r26 inputs: 78/32, 57/33,
-55/28, 56/34 and 58/32 fixtures/tests. Owned export is removed. Scope, UTF-8/LF,
-links, Python syntax and standard Git checks pass; protected inputs remain unchanged.
+Corrected current and no-Git isolated executions pass **7 traces / 54 transitions
+and 41 tests**. No-Git contains only r27 architecture, not a historical fallback.
+CT01-CT05 regressions already passed unchanged against r26 at 78/32, 57/33, 55/28,
+56/34 and 58/32; the correction does not change any of those inputs. Scope, UTF-8/LF,
+links, Python syntax and standard Git checks pass; owned scratch is removed and
+protected sources/tools are unchanged. These remain finite model checks, not real
+crash/concurrency/currentness evidence. Initial 46/33 results did not close findings;
+only corrected results describe the current candidate.
 
 ## Deviation and remaining risk
 

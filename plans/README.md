@@ -2,7 +2,7 @@
 
 当前架构输入 **r27 已正式接受**。BP01 执行状态机补全方案的两份最终独立审查各 **0/0/0**，
 所有者已确认精确发行／接受；实际包／记录逐字节一致，当前及无 Git strict accepted-consumption 通过。
-实际交付两份独立复核均为 0/0/0，补全切片已关闭；CT06／CT07 均已完成，下一项为 F01 Conversation／Memory 事实与组合设计。完整 Contract 和 Application 尚未交付。
+实际交付两份独立复核均为 0/0/0，补全切片已关闭；CT06—CT08 均已完成，下一项为 F02.1／F02.2 Capability Port／Profile 身份、兼容关系、分类与作用域检查。完整 Contract 和 Application 尚未交付。
 [CT00 Contract foundation](CT00_CONTRACT_FOUNDATION.md) 已 `accepted / foundation-closed`：三项交付完成，两份独立复审均 `0/0/0`，剩余 0 项。
 [CT01 身份与引用编码](contract_foundation/CONTRACT_DELIVERY.md) 已 `accepted / identity-reference-slice-closed`：
 A/B/C 全部完成，当前／无 Git 78 个样例、32 项测试通过，安全与语义最终独立审查各 **0/0/0**，剩余 0 项。
@@ -16,8 +16,9 @@ A/B/C 全部完成，当前／无 Git 78 个样例、32 项测试通过，安全
 [CT06 执行状态机](CT06_EXECUTION_STATE_MACHINE.md) 已 `accepted / execution-state-slice-closed`。
 5 项 Major 全部关闭，安全／语义最终复审各 0/0/0；当前／无 Git 54 次转换、41 项测试通过，剩余 0 项。
 [CT07 Context／Workspace／恢复观察](CT07_CONTEXT_WORKSPACE_AND_OBSERVATION.md) 已 `accepted / context-workspace-observation-slice-closed`；当前／无 Git 12 个场景、78 项测试通过，最终安全／语义独立复审各 **0/0/0**，本切片剩余 0 项。
-[CT08 Conversation／Memory 与 F01 组合](CT08_CONVERSATION_MEMORY_AND_F01_COMPOSITION.md) 已索引，`in_progress / verification-and-review`；记录、组合实现和当前 10 个场景／72 项测试通过，正在完成独立审查。
-CT01—CT05 保持各自 r26 输入；CT06／CT07 只消费已接受 r27，完整 Contract 和 Application 仍未完成。
+[CT08 Conversation／Memory 与 F01 组合](CT08_CONVERSATION_MEMORY_AND_F01_COMPOSITION.md) 已 `accepted / conversation-memory-composition-slice-closed`；当前／无 Git 10 个场景、72 项测试通过，三项 Major 全部关闭，最终安全／语义独立复审各 **0/0/0**，本切片剩余 0 项。
+下一项先为 F02.1／F02.2 索引独立实施计划，锁定 accepted r27 member03／BP02 ADR、精确 Port/Profile 引用和独立作用域检查；F02 其余内容及 F03—F11、完整 Contract 和 Application 尚待后续交付。
+CT01—CT05 保持各自 r26 输入；CT06—CT08 只消费已接受 r27，完整 Contract 和 Application 仍未完成。
 
 T1-T7 均有已接受的受限 pass；实验调用全部消费，不再重跑。
 

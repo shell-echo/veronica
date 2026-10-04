@@ -4,18 +4,18 @@
 
 The unissued Conversation/Memory records, detached model and finite CT06/CT07
 composition candidate. Exact candidate commits are supplied only in reviewer task
-context. Required independent security and semantic reviews are pending. No review
+context. Final independent security and semantic rereviews each report **0/0/0**. No review
 result is a platform Gate or authentic owner decision.
 
 ## Writer verification
 
-Current isolated execution passes 10 action scenarios and 61 tests. Checks cover
+Current isolated execution passes 10 action scenarios and 72 tests. Checks cover
 all ten operations, every required predicate, source/identity binding, history and
 Memory ancestry, replay/currentness, and actual CT06 execution/checkpoint projection.
 The source consumer explicitly rechecks current state rather than relying on a
 historical read replay. Prior candidates and accepted r27 remain unchanged.
 
-No-Git export also passes 10 scenarios and 61 tests with only r27 architecture.
+No-Git export also passes 10 scenarios and 72 tests with only r27 architecture.
 CT06 regression passes 54 transitions and 41 tests; CT07 passes 12 scenarios and
 78 tests. All owned export scratch is removed. Exact fourteen-path scope and
 protected-input checks pass.
@@ -47,7 +47,22 @@ Security: **0 blocker / 1 major / 0 minor**. Semantics:
 
 These corrections remain inside CT08's indexed records and composition scope;
 previous candidates and architectural inputs are unchanged. Corrected current/no-Git execution passes 10 scenarios and 72 tests. All owned
-export scratch is removed. Independent exact correction rereview remains pending.
+export scratch is removed. Both independent exact correction rereviews are **0 blocker / 0 major / 0 minor**.
+
+## Final disposition
+
+All three findings are closed. The security reviewer reproduced changed-payload
+refusal through normal apply, fresh check_read and full source composition with
+fresh proof identities, and passed eight focused security/Memory regressions. The
+semantic reviewer independently passed 10 CT08 scenarios, all 72 CT08 tests, CT06's
+41 tests and CT07's 78 tests, and verified the exact ordered occurrence mapping.
+Neither reviewer participated in implementation. No additional finding remains.
+
+CT08 is accepted with zero remaining actions. Its artifacts remain unissued partial
+candidates. The reviewed implementation is locally committed; the final repository
+closeout changes only this record, the plan and two current entrypoints. Scope,
+UTF-8/LF, syntax, links and Git checks pass. No old candidate, Blueprint or admitted
+tool changed; no push or external action occurred. Unrelated work is preserved.
 
 ## Remaining risk
 

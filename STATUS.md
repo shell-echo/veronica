@@ -4,7 +4,7 @@
 
 **当前选定已接受 Blueprint 为 r27；BP01 执行状态机补全已按所有者确认的精确方案落库。**
 r27 包含闭合 WorkOrder／AgentRun 状态、转换和收敛规则；当前／无 Git strict accepted-consumption 均通过。
-实际交付的两份独立复核均为 0/0/0；CT06 执行状态机和 CT07 Context／Workspace／恢复观察切片均已完成并通过复审。CT01—CT05 是各自锁定 r26 的有限静态候选；
+实际交付的两份独立复核均为 0/0/0；CT06 执行状态机、CT07 Context／Workspace／恢复观察和 CT08 Conversation／Memory 组合切片均已完成并通过复审。CT01—CT05 是各自锁定 r26 的有限静态候选；
 完整 Contract、Application、平台 Kernel freeze、Gate、部署和生产批准尚未交付。
 
 ## 当前已接受架构与信任输入
@@ -92,24 +92,32 @@ r26 strict consumption 均通过。无新增依赖／安装／服务，身份与
 初审和修正复审发现均已关闭，最终安全与语义独立复审各 **0/0/0**。
 
 [CT08 Conversation／Memory 与 F01 组合](plans/CT08_CONVERSATION_MEMORY_AND_F01_COMPOSITION.md)
-现为 `in_progress / verification-and-review`。记录和组合实现已完成，当前 10 个场景／72 项测试通过；独立审查待完成。范围包括拥有者／参与者／消息／分支、
-不可变 History source cut、Memory 来源／作用域／会话复用，以及 CT06／CT07 实际模型的引用对应检查。
-完整拥有者决策、跨域组合和真实恢复／并发保证不能由有限 oracle 替代。
-CT01—CT05 保持各自已验证的 r26 输入；完整 Contract 组合时需要单独核对兼容性。
-F00.3 的 Blueprint 完整性与接受机制继续原样复用；新 Contract 包与接受规则待领域定义闭合后完成。
-剩余范围包括 F01-F11 领域／治理／Gate／证据规则、完整 Contract 收口和 Application。
-这些是覆盖范围，不是已经拆定的实施步骤数。CT00-CT07 各自剩余 0 项；完整 F01、Contract 和项目整体尚未完成。
-本轮内容已本地提交，**未推送**。
+已 `accepted / conversation-memory-composition-slice-closed`，本切片剩余 **0 项**。
+Conversation 拥有者／参与者／消息／分支、不可变 History cut、Memory 来源／作用域／会话复用，
+以及 CT06／CT07 实际模型的引用对应检查已交付。重复内容消息通过显式映射保留顺序和次数。
+当前／无 Git 均通过 **10 个场景、72 项测试**；CT06 41 项、CT07 78 项回归通过。
+三项 Major 全部关闭，最终安全与语义独立复审各 **0/0/0**；见 [审查记录](plans/contract_foundation/CT08_REVIEW.md)。
 
-继续工作时先读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)、CT07 收口和上述 F01 后继范围及其精确输入。
-CT06／CT07 已关闭；其计划和审查记录供按需核对，不需要重复实施或重新审查。
+**下一项：F02.1／F02.2 Capability Port／Profile 身份、兼容关系、分类与作用域检查。**
+先按当前 r27 member03 和对应 BP02 ADR 索引独立实施切片，锁定 Port/Profile 精确引用、
+非授权分类，以及 Discoverability／Resolvability／Dispatchability 的独立检查边界，再写候选与测试。
+[义务清单](plans/contract_foundation/AUTHORITY_INVENTORY.md) 的 F02 仅作范围导览；权威来源仍是上述 accepted r27。
+随后还有 F02 其余 Provider／Artifact／Transformation／Skill 内容，以及 F03—F11 领域规则、
+F01 与各拥有者的完整组合、完整 Contract 收口和 Application；这些尚未拆成固定数量的实施步骤。
+完整拥有者决策、跨域组合和真实恢复／并发保证不能由有限 oracle 替代。
+CT01—CT05 保持各自已验证的 r26 输入；CT06—CT08 消费 r27；完整 Contract 组合时需要单独核对兼容性。
+F00.3 的 Blueprint 完整性与接受机制继续原样复用；新 Contract 包与接受规则待领域定义闭合后完成。
+CT00—CT08 各自剩余 0 项；完整 Contract 和项目整体尚未完成。本轮内容已本地提交，**未推送**。
+
+继续工作时先读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)、CT08 收口和上述 F02 范围及精确输入。
+CT06—CT08 已关闭；其计划和审查记录供按需核对，不需要重复实施或重新审查。
 在当前 checkout 内先核对 branch/HEAD、working/staged/untracked；不要默认切到另一工作树，
 也不要把下方归档路线中的旧 next-action、unknown 或授权状态当作当前执行指令。
 换机需要同步实际最新提交后，在新 checkout 执行同样读取顺序；本轮没有声称远端已更新。
 
 ## 当前剩余风险和成熟度边界
 
-- CT01-CT07 交付了有限基础 Schema／Fixture、执行与 Context／Workspace／恢复观察参考模型；完整 F01 owner 记录、其余领域契约、跨域组合、完整 ConformanceSuite 和 ContractArtifactGate 尚未交付；
+- CT01-CT08 交付了有限基础 Schema／Fixture、执行、Context／Workspace／Conversation／Memory 及组合参考模型；其余领域契约、F01 与拥有者的完整组合、完整 ConformanceSuite 和 ContractArtifactGate 尚未交付；
   后续 Application、集成、可靠性/安全/兼容、Kernel freeze 与部署/生产工作仍需各自验收。
 - 初始公开扩展目标集合明确为零；目前没有 PublicExtensionPort 兼容承诺。Kernel 的双真实实现、
   隔离、恢复、用量和观测义务仍然全部适用，新目标必须回到 BP02 的独立 accepted revision。

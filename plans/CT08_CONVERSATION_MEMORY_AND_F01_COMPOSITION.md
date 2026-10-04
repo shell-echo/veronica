@@ -2,7 +2,8 @@
 
 ## Status and authorization
 
-`in_progress / verification-and-review`. Owner authorization covers implementation,
+`accepted / conversation-memory-composition-slice-closed`. All three phases are
+complete; this slice has zero remaining actions. Owner authorization covers implementation,
 verification, independent review/correction and local commits. No push, PR,
 installation, acquisition, network, runtime service or experiment. The execution
 baseline is locked in task context. CT06/CT07 and accepted architecture stay immutable.
@@ -114,8 +115,9 @@ Run unchanged CT06/CT07 regression once; repeat only for correction-related conc
 Current and no-Git execution pass 10 action scenarios and 72 tests. CT06 regression
 passes 54 transitions / 41 tests; CT07 passes 12 scenarios / 78 tests. All admitted
 inputs are unchanged and owned export scratch is removed. Three initial Major
-findings have implementations and regression coverage; independent exact correction
-rereview is pending. See [review record](contract_foundation/CT08_REVIEW.md).
+findings are closed. Final independent security and semantic rereviews each report
+0 blocker / 0 major / 0 minor. The implementation and corrections are committed;
+this closeout changes only the plan, review record, STATUS and plan index. See [review record](contract_foundation/CT08_REVIEW.md).
 
 ## Stop conditions
 

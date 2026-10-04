@@ -2,7 +2,9 @@
 
 ## Status and authorization
 
-`in_progress / verification-and-review`. The owner authorized continuation, implementation,
+`accepted / provider-references-lifecycle-consumption-slice-closed`.
+All three phases are complete; this slice has zero remaining actions.
+The owner authorized continuation, implementation,
 verification, independent review/correction and local commits. The clean tracked
 execution baseline is locked in task context. No push, PR, install, network,
 service, feasibility rerun or external write is part of this slice.
@@ -115,8 +117,17 @@ The in-scope correction binds each exact source decision to one projection recor
 and enforces issuer/role/request-Digest uniqueness for selected current assertions
 in both the Provider and nested CT09 consumption views. New judgments require a new
 exact source. CT09 bytes stay unchanged; this is the CT10 composition precondition.
-Correction verification passes; exact independent re-review remains pending. Results are recorded in
+Correction verification passes. Final independent security and semantic reviews
+each report 0 blocker / 0 major / 0 minor; both initial findings are closed.
+Exact paths, syntax, text, local links, Git checks and owned scratch cleanup pass.
+Earlier candidates, accepted Blueprint and admitted tool bytes remain unchanged.
+Results are recorded in
 [CT10 review](contract_foundation/CT10_REVIEW.md).
+
+Next: index an independent F02.4 Artifact identity/revision, source lineage and
+delivery-eligibility slice under r27 member03 and ADR-BP02-005-R1. Keep BP03 safety,
+handling and authorization predicates and BP04 transport/receipt facts separately
+owned; complete current assertion checks are prerequisites of later composition.
 
 ## Stop conditions
 

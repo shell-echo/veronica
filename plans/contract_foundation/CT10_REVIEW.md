@@ -15,9 +15,12 @@ lifecycle refusal/unknown/revocation/history rollback, exact actual CT09 composi
 newer model-head rejection, detached results and bounded resource failures.
 
 No-Git execution also passes 6 scenarios and 43 tests. Exact paths, syntax, text,
-local links, Git checks and scratch cleanup pass. Independent exact candidate
-reviews returned security 0/0/0 and semantic 0/2/0, with in-scope correction pending
-exact re-review.
+local links, Git checks and scratch cleanup pass. Final independent exact candidate
+security and semantic reviews each report 0 blocker / 0 major / 0 minor. Both
+initial semantic findings are closed; no finding remains open. Reviewers confirmed
+the actual 6 scenarios and 43 tests, and the 63-test CT09 regression. The slice is
+accepted and closed with zero remaining actions; this is Repository acceptance of
+the finite candidate, not Contract issuance or a platform Gate result.
 
 ## Source-decision correction
 
@@ -35,7 +38,7 @@ contradict the selected permit. The correction requires a unique applicable curr
 assertion for each selected proof, both in the Provider view and in the nested CT09
 consumption view before calling the unchanged actual consumer. Tests cover contrary,
 unknown, duplicate-permit and changed-input assertions, resolution/dispatch nested
-conflicts, and unrelated/noncurrent assertions. Final exact review remains pending.
+conflicts, and unrelated/noncurrent assertions. Final exact review confirms closure.
 The immutable CT09 primitive itself is not changed: this additional composition
 precondition must also be observed by future adapters and full owner composition. No
 platform Gate, activation or operation authorization is established by these checks.

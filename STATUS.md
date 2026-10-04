@@ -105,7 +105,7 @@ Port／Profile 精确身份、兼容关系、非授权分类、作用域绑定�
 当前／无 Git 均通过 **14 个场景、63 项测试**；CT02 57 个样例／33 项测试、CT08 72 项回归通过。
 审查发现全部关闭，最终安全与语义独立复审各 **0/0/0**；见 [审查记录](plans/contract_foundation/CT09_REVIEW.md)。
 
-**下一项：F02.3 Provider 定义、外部服务与不可变绑定引用。** 先索引独立实施计划，
+**当前执行：[CT10 Provider 引用与生命周期消费](plans/CT10_PROVIDER_REFERENCES_AND_LIFECYCLE_CONSUMPTION.md)**，`in_progress / verification-and-review`。当前通过 6 个场景／38 项测试，CT09 的 63 项回归通过；独立审查待完成。范围为 F02.3，
 锁定 r27 member03 的 Provider reference boundary 和 ADR-BP02-004-R1，
 复用 CT09 的精确 Port／Profile／scope 检查，再实现 Provider 引用与显式生命周期消费。
 BP03 继续拥有 Credential／信任／数据／授权，BP04 继续拥有运行租约与调度；本切片不替代这些拥有者。
@@ -117,7 +117,7 @@ CT01—CT05 保持各自已验证的 r26 输入；CT06—CT09 消费 r27；完�
 F00.3 的 Blueprint 完整性与接受机制继续原样复用；新 Contract 包与接受规则待领域定义闭合后完成。
 CT00—CT09 各自剩余 0 项；完整 Contract 和项目整体尚未完成。本轮内容已本地提交，**未推送**。
 
-继续工作时先读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)、CT09 收口和上述 F02.3 范围及精确输入。
+继续工作时先读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)、CT10 当前计划和上述 F02.3 范围及精确输入。
 CT06—CT09 已关闭；其计划和审查记录供按需核对，不需要重复实施或重新审查。
 在当前 checkout 内先核对 branch/HEAD、working/staged/untracked；不要默认切到另一工作树，
 也不要把下方归档路线中的旧 next-action、unknown 或授权状态当作当前执行指令。

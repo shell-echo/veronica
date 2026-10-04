@@ -2,7 +2,8 @@
 
 ## Status and authorization
 
-`in_progress / verification-and-review`. The owner authorized continuing implementation,
+`accepted / capability-identity-checkpoints-slice-closed`. All three phases are
+complete; this slice has zero remaining actions. The owner authorized implementation,
 verification, independent review/correction and local commits. The unchanged
 execution baseline is recorded in task context. No push, PR, installation,
 network, service, experiment or external write is authorized by this slice.
@@ -115,16 +116,18 @@ repeat only where a correction makes it relevant.
 
 Current/no-Git execution passes 14 scenarios and 63 tests. CT02 regression passes 57
 fixtures / 33 tests; CT08 passes 72 tests. Prior candidates and admitted inputs
-remain unchanged. Initial independent review has identified in-scope corrections:
-exact semantic revisions must coexist without treating a newer version as automatic
-revocation; supplied checkpoint records must revalidate their original current cut,
-context and linear history; original namespace validity and unambiguous classification
-must be checked. The initial corrections passed 14/60 current/no-Git checks. Re-review requires an
-additional in-scope target governance closure: resolution/dispatch must explicitly
-consume the target's own classification and target-to-scope binding. The Profile
-encoding will also fix its record revision to 1, requiring a distinct identity for
-changed Profile semantics. Final verification and exact re-review remain pending.
+remain unchanged. All initial and re-review findings are closed. Final independent
+security and semantic reviews each returned 0 blocker / 0 major / 0 minor and
+independently reran the isolated 14/63 checks. Exact path, syntax, text, local-link,
+Git and scratch cleanup checks pass. Delivery is locally committed; no push.
 See [review record](contract_foundation/CT09_REVIEW.md).
+
+The next slice to index is F02.3: normalized Provider definition, external-service
+and immutable binding references, with explicit lifecycle consumption. Consume
+accepted r27 member03 and ADR-BP02-004-R1, and reuse CT09 exact Port/Profile/scope
+checks without changing this closed candidate. Provider operational ownership stays
+with BP04 and Credential/trust/data/authorization with BP03. Later F02 content and
+other domain work remain separate from this closed slice.
 
 ## Stop conditions
 

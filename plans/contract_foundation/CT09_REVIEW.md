@@ -4,8 +4,8 @@
 
 Unissued F02.1/F02.2 Capability identity, scope binding and checkpoint candidate.
 Exact candidate commits are supplied only in reviewer task context. Independent
-security and semantic initial reviews each reported 0 blocker / 4 major / 0 minor.
-The findings overlap across the two views; repository review creates no platform
+security and semantic final reviews each returned **0 blocker / 0 major / 0 minor**.
+All findings are closed; repository review creates no platform
 Gate, real registration, operation authorization or dispatch permission.
 
 ## Writer verification
@@ -60,7 +60,7 @@ Profile encoding clarification are addressed as follows:
 
 Target missing/stale/conflicting classification, missing/stale/cross-scope binding,
 source substitution and dispatch target-fact drift are directly exercised. Final
-exact-candidate independent reviews remain pending.
+exact-candidate independent reviews both passed at 0/0/0.
 
 ## Validation environment deviation
 
@@ -71,11 +71,17 @@ the cache writes. Only those three cache files were restored to their archive by
 repair exception in the plan. No dependency version, source, lock or package changed.
 Full admission verification passed before and after the corrected current/no-Git tests.
 
-## Open review work
+## Final review and closeout
 
 Corrected current/no-Git execution passes 14 scenarios and 63 tests, including all
-initial finding regressions. Exact independent re-review and repository closeout
-remain required.
+finding regressions. Final security and semantic reviews each returned 0/0/0;
+both independently reran the 14/63 isolated checks. There are no open findings or
+remaining actions in CT09. The final repository status/index/plan update only records
+these established results and the F02.3 successor entry; its text/path/link/Git
+checks are self-reviewed. Local commits are authorized and complete; no push.
+
+The candidate remains unissued and finite. It provides no live authorization,
+physical dispatch, durable concurrency guarantee or Contract acceptance.
 
 ## Remaining risk
 

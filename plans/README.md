@@ -15,7 +15,7 @@ A/B/C 全部完成，当前／无 Git 78 个样例、32 项测试通过，安全
 [BP01 执行状态机补全](BP01_EXECUTION_STATE_COMPLETION.md) 已 `accepted / execution-state-delivery-closed`，本切片剩余 0 项。
 [CT06 执行状态机](CT06_EXECUTION_STATE_MACHINE.md) 已 `accepted / execution-state-slice-closed`。
 5 项 Major 全部关闭，安全／语义最终复审各 0/0/0；当前／无 Git 54 次转换、41 项测试通过，剩余 0 项。
-下一项为独立索引 F01 Context／Workspace 与剩余恢复观察契约，具体范围见 CT06 收口与 STATUS。
+[CT07 Context／Workspace／恢复观察](CT07_CONTEXT_WORKSPACE_AND_OBSERVATION.md) 为 `in_progress / review-pending`；范围、精确输入和白名单已锁定，正在实现和验证。
 CT01—CT05 保持各自 r26 输入；CT06 只消费已接受 r27，完整 Contract 和 Application 仍未完成。
 
 T1-T7 均有已接受的受限 pass；实验调用全部消费，不再重跑。

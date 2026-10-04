@@ -1,0 +1,102 @@
+{
+  "encoding": "ct07-detached-boundaries-v1",
+  "cases": [
+    {
+      "name": "context",
+      "fixture": "context",
+      "expected": {
+        "fixture_conformant": true
+      }
+    },
+    {
+      "name": "derived",
+      "fixture": "derived",
+      "expected": {
+        "fixture_conformant": true
+      }
+    },
+    {
+      "name": "workspace",
+      "fixture": "workspace",
+      "expected": {
+        "applied": true,
+        "disposition": "merged"
+      }
+    },
+    {
+      "name": "fork",
+      "fixture": "fork",
+      "expected": {
+        "applied": true,
+        "disposition": "merged"
+      }
+    },
+    {
+      "name": "read",
+      "fixture": "read",
+      "expected": {
+        "applied": false,
+        "disposition": "read"
+      }
+    },
+    {
+      "name": "recovery",
+      "fixture": "recovery",
+      "expected": {
+        "continuation_applied": false,
+        "resend_authorized": false
+      }
+    },
+    {
+      "name": "migration",
+      "fixture": "migration",
+      "expected": {
+        "continuation_applied": false
+      }
+    },
+    {
+      "name": "observation",
+      "fixture": "observation",
+      "expected": {
+        "observation": "converged-from-snapshot",
+        "gap_detected": false
+      }
+    },
+    {
+      "name": "merge-conflict",
+      "fixture": "workspace",
+      "outcome": "conflict",
+      "expected": {
+        "applied": false,
+        "disposition": "conflict"
+      }
+    },
+    {
+      "name": "merge-denied",
+      "fixture": "workspace",
+      "outcome": "denied",
+      "expected": {
+        "applied": false,
+        "disposition": "denied"
+      }
+    },
+    {
+      "name": "merge-unresolved",
+      "fixture": "workspace",
+      "outcome": "unresolved",
+      "expected": {
+        "applied": false,
+        "disposition": "unresolved"
+      }
+    },
+    {
+      "name": "event-gap",
+      "fixture": "observation",
+      "skip_event": true,
+      "expected": {
+        "observation": "gap",
+        "gap_detected": true
+      }
+    }
+  ]
+}

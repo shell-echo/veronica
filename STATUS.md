@@ -84,10 +84,10 @@ r26 strict consumption 均通过。无新增依赖／安装／服务，身份与
 **7 条轨迹、54 次转换、41 项测试**，既有 CT01—CT05 回归通过，受保护输入未改变。
 交付仍是 unissued partial Contract candidate；外部 owner 的决策及真实 CAS／故障恢复尚不能由模型证明。
 
-**下一项是 F01 的 Context／Workspace 与剩余恢复观察契约**：先索引独立切片，锁定 r27 member 02、
-BP01-004 至 BP01-008 及其 BP02/BP03/BP04 输入，再实现不可变授权 source cut、provenance／指令优先级、
+[CT07 Context／Workspace／恢复观察](plans/CT07_CONTEXT_WORKSPACE_AND_OBSERVATION.md)
+现为 `in_progress / review-pending`。范围为不可变授权 source cut、provenance／指令优先级、
 表示／容量／显式损失、Workspace fork／merge／conflict、完整 checkpoint payload 和 client snapshot／event 绑定。
-不要重跑已关闭 CT06；新切片也不能把这些未交付规则隐含在执行模型里。
+计划已索引，正在实现、测试和独立审查；当前没有 CT07 通过或完整 F01 完成声明。
 CT01—CT05 保持各自已验证的 r26 输入；完整 Contract 组合时需要单独核对兼容性。
 F00.3 的 Blueprint 完整性与接受机制继续原样复用；新 Contract 包与接受规则待领域定义闭合后完成。
 剩余范围包括 F01-F11 领域／治理／Gate／证据规则、完整 Contract 收口和 Application。

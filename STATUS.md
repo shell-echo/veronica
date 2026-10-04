@@ -91,10 +91,10 @@ r26 strict consumption 均通过。无新增依赖／安装／服务，身份与
 当前／无 Git通过 **12 个场景、78 项测试**；CT06 的 41 项回归测试通过。
 初审和修正复审发现均已关闭，最终安全与语义独立复审各 **0/0/0**。
 
-**下一项：F01 Conversation／Memory 事实与组合设计**。先索引独立计划，再编码 creator／owner／
-participant／visibility、branch／turn／message／History source cut、Memory 来源／作用域／复用绑定，
-以及 CT06／CT07 的执行、checkpoint 和观察引用对应关系。BP03 隐私／数据条件等仍保持其独立 owner。
-完整拥有者决策、跨域组合和真实恢复／并发保证不能由本切片的有限 oracle 替代。
+[CT08 Conversation／Memory 与 F01 组合](plans/CT08_CONVERSATION_MEMORY_AND_F01_COMPOSITION.md)
+现为 `in_progress / verification-and-review`。记录和组合实现已完成，当前 10 个场景／61 项测试通过；独立审查待完成。范围包括拥有者／参与者／消息／分支、
+不可变 History source cut、Memory 来源／作用域／会话复用，以及 CT06／CT07 实际模型的引用对应检查。
+完整拥有者决策、跨域组合和真实恢复／并发保证不能由有限 oracle 替代。
 CT01—CT05 保持各自已验证的 r26 输入；完整 Contract 组合时需要单独核对兼容性。
 F00.3 的 Blueprint 完整性与接受机制继续原样复用；新 Contract 包与接受规则待领域定义闭合后完成。
 剩余范围包括 F01-F11 领域／治理／Gate／证据规则、完整 Contract 收口和 Application。

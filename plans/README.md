@@ -16,7 +16,7 @@ A/B/C 全部完成，当前／无 Git 78 个样例、32 项测试通过，安全
 [CT06 执行状态机](CT06_EXECUTION_STATE_MACHINE.md) 已 `accepted / execution-state-slice-closed`。
 5 项 Major 全部关闭，安全／语义最终复审各 0/0/0；当前／无 Git 54 次转换、41 项测试通过，剩余 0 项。
 [CT07 Context／Workspace／恢复观察](CT07_CONTEXT_WORKSPACE_AND_OBSERVATION.md) 已 `accepted / context-workspace-observation-slice-closed`；当前／无 Git 12 个场景、78 项测试通过，最终安全／语义独立复审各 **0/0/0**，本切片剩余 0 项。
-下一项先索引 F01 Conversation／Memory 事实与组合设计计划，精确范围见 CT07 收口与 STATUS。
+[CT08 Conversation／Memory 与 F01 组合](CT08_CONVERSATION_MEMORY_AND_F01_COMPOSITION.md) 已索引，`in_progress / verification-and-review`；记录、组合实现和当前 10 个场景／61 项测试通过，正在完成独立审查。
 CT01—CT05 保持各自 r26 输入；CT06／CT07 只消费已接受 r27，完整 Contract 和 Application 仍未完成。
 
 T1-T7 均有已接受的受限 pass；实验调用全部消费，不再重跑。

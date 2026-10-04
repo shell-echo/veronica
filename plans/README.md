@@ -2,7 +2,7 @@
 
 当前架构输入 **r27 已正式接受**。BP01 执行状态机补全方案的两份最终独立审查各 **0/0/0**，
 所有者已确认精确发行／接受；实际包／记录逐字节一致，当前及无 Git strict accepted-consumption 通过。
-实际交付独立复核进行中，通过后继续 F01。完整 Contract 和 Application 尚未交付。
+实际交付两份独立复核均为 0/0/0，补全切片已关闭；当前推进 CT06。完整 Contract 和 Application 尚未交付。
 [CT00 Contract foundation](CT00_CONTRACT_FOUNDATION.md) 已 `accepted / foundation-closed`：三项交付完成，两份独立复审均 `0/0/0`，剩余 0 项。
 [CT01 身份与引用编码](contract_foundation/CONTRACT_DELIVERY.md) 已 `accepted / identity-reference-slice-closed`：
 A/B/C 全部完成，当前／无 Git 78 个样例、32 项测试通过，安全与语义最终独立审查各 **0/0/0**，剩余 0 项。
@@ -12,8 +12,9 @@ A/B/C 全部完成，当前／无 Git 78 个样例、32 项测试通过，安全
 [CT03：表面分级与 Kernel 准入边界](CT03_SURFACE_AND_ADMISSION_BOUNDARIES.md) 已 `accepted / surface-admission-slice-closed`。初审 3 项 Major 全部关闭，最终安全与语义独立复审各 **0/0/0**；当前／无 Git 55 个样例、28 项测试和 CT01/CT02 回归通过，剩余 0 项。
 [CT04：事实所有权、单向组合与观测边界](CT04_FACT_OWNERSHIP_AND_OBSERVATION.md) 已 `accepted / fact-composition-observation-slice-closed`。两项 Major 全部关闭，最终安全与语义独立复审各 **0/0/0**；当前／无 Git 56 个样例、34 项测试及既有回归通过，剩余 0 项。范围为 F00.4 静态基础；完整协议和在线保证仍按各领域后继计划交付。
 [CT05：适用性与可移植性边界](CT05_APPLICABILITY_AND_PORTABILITY.md) 已 `accepted / applicability-portability-slice-closed`；当前／无 Git 58 个样例、32 项测试和既有回归均通过，安全与语义独立审查各 **0/0/0**，剩余 0 项。精确信任输入见 [STATUS.md](../STATUS.md)。
-当前执行 [BP01 执行状态机补全](BP01_EXECUTION_STATE_COMPLETION.md)，`in_progress / accepted-package-delivery-review`。
-提案复审、所有者精确发行／接受与包验证完成；交付复核后继续 F01。CT01—CT05 保持各自 r26 输入，尚未声称 r27 conformance。
+[BP01 执行状态机补全](BP01_EXECUTION_STATE_COMPLETION.md) 已 `accepted / execution-state-delivery-closed`，本切片剩余 0 项。
+当前执行 [CT06 执行状态机](CT06_EXECUTION_STATE_MACHINE.md)，`in_progress / implementation`。
+CT01—CT05 保持各自 r26 输入；CT06 只消费已接受 r27，完整 Contract 和 Application 仍未完成。
 
 T1-T7 均有已接受的受限 pass；实验调用全部消费，不再重跑。
 
@@ -80,12 +81,14 @@ authority 或长期 ProjectControl fact。
 
 | CT05 | `accepted` | 三阶段完成；58/32 与回归／无 Git 通过，安全与语义独立审查各 0/0/0，剩余 0 项 | [Applicability/portability](CT05_APPLICABILITY_AND_PORTABILITY.md) |
 
-| BP01-STATE-COMPLETION | `in_progress` | 精确发行／接受和当前／无 Git 验证完成，实际交付复核中 | [Execution state completion](BP01_EXECUTION_STATE_COMPLETION.md) |
+| BP01-STATE-COMPLETION | `accepted` | 两份交付复核 0/0/0，已接受 r27，剩余 0 项 | [Execution state completion](BP01_EXECUTION_STATE_COMPLETION.md) |
+
+| CT06 | `in_progress` | F01 执行状态机实现、验证与独立审查 | [Execution state machine](CT06_EXECUTION_STATE_MACHINE.md) |
 
 ## 历史计划索引
 
 以下是各切片在其完成/停止时的结果，不是当前项目阻塞或派发指令；不得从旧 token/next-action
-重启已消费 runtime，也不得把旧 r24/unknown 记录代替当前 r26。需要历史追溯时才读取。
+重启已消费 runtime，也不得把旧 r24/unknown 记录代替当前 r27。需要历史追溯时才读取。
 
 
 | ID | 状态 | 唯一交付责任 | 计划 | 当前依赖 |

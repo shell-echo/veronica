@@ -2,7 +2,7 @@
 
 ## Status and authorization
 
-`in_progress / accepted-package-delivery-review`. The owner has confirmed the exact
+`accepted / execution-state-delivery-closed`. The owner has confirmed the exact
 reviewed r27 issuance, both new ADR identities, byte-identical members/helper and
 separate acceptance record plus package-external trust tuple listed below, and
 requested continuation into F01. Local implementation, checks, independent reviews
@@ -177,7 +177,7 @@ to hide the gap.
 
 ## Remaining risk
 
-Owner issuance and acceptance are recorded; delivery review remains pending.
+Owner issuance, acceptance and independent delivery review are complete.
 Static review cannot prove runtime CAS, cancellation propagation, cleanup or atomicity.
 Existing unissued Contract candidates pin r26 and require their own later input
 reconciliation before claiming r27 compatibility. Full Contract/Application remain.
@@ -196,3 +196,11 @@ All preparation/review work and the separate exact owner action are complete;
 materialized package verification and delivery review are now being recorded. Reviewed canonical preview/helper/record bytes remain unchanged
 during this ProjectControl closeout. Full Contract/Application are not completed.
 Execution baseline is locked in task context; no Git identity is a semantic input.
+
+## Delivery closeout
+
+Both independent exact-commit materialization reviews returned 0 blocker / 0 major /
+0 minor. All 17 actual files match the reviewed package/record, all 54 inherited ADR
+payloads are unchanged, and current/no-Git strict accepted consumption passes. Text,
+links, scope and standard Git checks pass; protected inputs remain unchanged. This
+slice has zero remaining actions. Continue under CT06's separately indexed scope.

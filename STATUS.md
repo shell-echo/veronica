@@ -4,7 +4,7 @@
 
 **当前选定已接受 Blueprint 为 r27；BP01 执行状态机补全已按所有者确认的精确方案落库。**
 r27 包含闭合 WorkOrder／AgentRun 状态、转换和收敛规则；当前／无 Git strict accepted-consumption 均通过。
-当前正在完成实际交付的独立复核，随后推进 F01 Contract。CT01—CT05 是各自锁定 r26 的有限静态候选；
+实际交付的两份独立复核均为 0/0/0；当前推进 CT06 执行状态机 Contract。CT01—CT05 是各自锁定 r26 的有限静态候选；
 完整 Contract、Application、平台 Kernel freeze、Gate、部署和生产批准尚未交付。
 
 ## 当前已接受架构与信任输入
@@ -75,17 +75,18 @@ r26 strict consumption 均通过。无新增依赖／安装／服务，身份与
 安全与语义独立审查各为 **0/0/0**，无开放 finding，三个阶段完成，**本切片剩余 0 项**。
 静态检查保留独立资格检查点、零公开目标下的 Kernel 义务和双真实实现必要声明条件；不签发资格或 Gate。
 
-当前执行 [BP01 执行状态机补全](plans/BP01_EXECUTION_STATE_COMPLETION.md)，`in_progress / accepted-package-delivery-review`。
-安全／权威与语义提案最终精确复审各 **0/0/0**；所有者随后确认精确发行、接受记录与外部信任绑定。
-实际 r27 的 15 个 canonical members、56 个 ADR、helper 和记录与已审查方案逐字节一致，
-当前／无 Git strict accepted-consumption 均通过；实际交付独立复核进行中。通过后继续 F01。
-r26 不原位修改，CT01—CT05 已完成的有限范围保留；它们尚未声称 r27 conformance。
+[BP01 执行状态机补全](plans/BP01_EXECUTION_STATE_COMPLETION.md) 已 `accepted / execution-state-delivery-closed`。
+提案与实际交付两份最终独立复核各 **0/0/0**；所有者已确认精确发行、接受记录与外部信任绑定。
+实际 r27 包／记录与已审查方案逐字节一致，当前／无 Git strict accepted-consumption 通过，本切片剩余 0 项。
+当前执行 [CT06 执行状态机](plans/CT06_EXECUTION_STATE_MACHINE.md)，`in_progress / implementation`，
+编码 F01 的 WorkOrder／AgentRun、父子控制、暂停恢复、终态与重放边界。Context／Workspace 等未计为完成。
+CT01—CT05 保持各自已验证的 r26 输入；完整 Contract 组合时需要单独核对兼容性。
 F00.3 的 Blueprint 完整性与接受机制继续原样复用；新 Contract 包与接受规则待领域定义闭合后完成。
 剩余范围包括 F01-F11 领域／治理／Gate／证据规则、完整 Contract 收口和 Application。
-这些是覆盖范围，不是已经拆定的实施步骤数。CT00-CT05 各自剩余 0 项；当前 BP01 补全及完整项目尚未完成。
+这些是覆盖范围，不是已经拆定的实施步骤数。CT00-CT05 各自剩余 0 项；当前 CT06 及完整项目尚未完成。
 本轮内容已本地提交，**未推送**。
 
-继续工作时先读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)、当前 BP01 补全计划及其精确输入。
+继续工作时先读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)、当前 CT06 计划及其精确输入。
 CT05 已关闭；其计划和审查记录供按需核对，不需要重复实施或重新审查。
 在当前 checkout 内先核对 branch/HEAD、working/staged/untracked；不要默认切到另一工作树，
 也不要把下方归档路线中的旧 next-action、unknown 或授权状态当作当前执行指令。

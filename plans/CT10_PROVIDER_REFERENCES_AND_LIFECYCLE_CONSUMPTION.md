@@ -105,10 +105,17 @@ new changes or evidence that warrants it.
 
 ## Verification and review
 
-Current isolated execution passes 6 scenarios and 38 tests, including actual CT09
+Current isolated execution passes 6 scenarios and 43 tests, including actual CT09
 resolution/dispatch consumption and rejection against a newer CT09 model head.
-CT09 regression passes all 63 tests. No-Git execution also passes 6 scenarios and 38 tests with only r27 and the
-pinned helper/tool trees. Exact independent reviews remain pending. Results are recorded in
+CT09 regression passes all 63 tests. No-Git execution also passes 6 scenarios and
+43 tests with only r27 and the pinned helper/tool trees. Initial semantic review
+found source-decision reuse across lifecycle projections.
+A second semantic finding identified ignored conflicting current predicates.
+The in-scope correction binds each exact source decision to one projection record
+and enforces issuer/role/request-Digest uniqueness for selected current assertions
+in both the Provider and nested CT09 consumption views. New judgments require a new
+exact source. CT09 bytes stay unchanged; this is the CT10 composition precondition.
+Correction verification passes; exact independent re-review remains pending. Results are recorded in
 [CT10 review](contract_foundation/CT10_REVIEW.md).
 
 ## Stop conditions

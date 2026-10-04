@@ -18,7 +18,7 @@ A/B/C 全部完成，当前／无 Git 78 个样例、32 项测试通过，安全
 [CT07 Context／Workspace／恢复观察](CT07_CONTEXT_WORKSPACE_AND_OBSERVATION.md) 已 `accepted / context-workspace-observation-slice-closed`；当前／无 Git 12 个场景、78 项测试通过，最终安全／语义独立复审各 **0/0/0**，本切片剩余 0 项。
 [CT08 Conversation／Memory 与 F01 组合](CT08_CONVERSATION_MEMORY_AND_F01_COMPOSITION.md) 已 `accepted / conversation-memory-composition-slice-closed`；当前／无 Git 10 个场景、72 项测试通过，三项 Major 全部关闭，最终安全／语义独立复审各 **0/0/0**，本切片剩余 0 项。
 [CT09 Capability 身份与检查点](CT09_CAPABILITY_IDENTITY_AND_CHECKPOINTS.md) 已 `accepted / capability-identity-checkpoints-slice-closed`；当前／无 Git 14 个场景、63 项测试通过，所有发现关闭，最终安全／语义独立复审各 **0/0/0**，本切片剩余 0 项。
-[CT10 Provider 引用与生命周期消费](CT10_PROVIDER_REFERENCES_AND_LIFECYCLE_CONSUMPTION.md) 已索引，`in_progress / verification-and-review`；当前 6 个场景／38 项测试及 CT09 63 项回归通过，独立审查待完成。
+[CT10 Provider 引用与生命周期消费](CT10_PROVIDER_REFERENCES_AND_LIFECYCLE_CONSUMPTION.md) 已索引，`in_progress / verification-and-review`；当前 6 个场景／43 项测试及 CT09 63 项回归通过，独立审查待完成。
 CT10 的 F02.3 Provider 独立计划已索引，输入锁定 accepted r27 member03／ADR-BP02-004-R1，并复用 CT09 精确 Port/Profile 与 scope 检查；F02 其余内容及 F03—F11、完整 Contract 和 Application 尚待后续交付。
 CT01—CT05 保持各自 r26 输入；CT06—CT09 只消费已接受 r27，完整 Contract 和 Application 仍未完成。
 

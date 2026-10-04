@@ -105,7 +105,7 @@ Port／Profile 精确身份、兼容关系、非授权分类、作用域绑定�
 当前／无 Git 均通过 **14 个场景、63 项测试**；CT02 57 个样例／33 项测试、CT08 72 项回归通过。
 审查发现全部关闭，最终安全与语义独立复审各 **0/0/0**；见 [审查记录](plans/contract_foundation/CT09_REVIEW.md)。
 
-**当前执行：[CT10 Provider 引用与生命周期消费](plans/CT10_PROVIDER_REFERENCES_AND_LIFECYCLE_CONSUMPTION.md)**，`in_progress / verification-and-review`。当前通过 6 个场景／38 项测试，CT09 的 63 项回归通过；独立审查待完成。范围为 F02.3，
+**当前执行：[CT10 Provider 引用与生命周期消费](plans/CT10_PROVIDER_REFERENCES_AND_LIFECYCLE_CONSUMPTION.md)**，`in_progress / verification-and-review`。当前通过 6 个场景／43 项测试，CT09 的 63 项回归通过；独立审查待完成。范围为 F02.3，
 锁定 r27 member03 的 Provider reference boundary 和 ADR-BP02-004-R1，
 复用 CT09 的精确 Port／Profile／scope 检查，再实现 Provider 引用与显式生命周期消费。
 BP03 继续拥有 Credential／信任／数据／授权，BP04 继续拥有运行租约与调度；本切片不替代这些拥有者。
@@ -127,6 +127,7 @@ CT06—CT09 已关闭；其计划和审查记录供按需核对，不需要重�
 
 - CT01-CT09 交付了有限基础 Schema／Fixture、执行、Context／Workspace／Conversation／Memory、Capability 身份／检查点及组合参考模型；其余领域契约、F01 与拥有者的完整组合、完整 ConformanceSuite 和 ContractArtifactGate 尚未交付；
   后续 Application、集成、可靠性/安全/兼容、Kernel freeze 与部署/生产工作仍需各自验收。
+- CT09 底层 fixture checker 验证选中的 predicate 链；完整消费还需要排除同一 issuer／role／request 的冲突 current assertion。CT10 已在 Provider 与嵌套 CT09 消费入口补充检查，其它后继组合也必须落实该前置条件，不能把底层 primitive 单独作为完整拥有者裁决。
 - 初始公开扩展目标集合明确为零；目前没有 PublicExtensionPort 兼容承诺。Kernel 的双真实实现、
   隔离、恢复、用量和观测义务仍然全部适用，新目标必须回到 BP02 的独立 accepted revision。
 - 可行性采用受限环境和合成负载，不构成生产性能、安全、支持矩阵或正式技术选型。

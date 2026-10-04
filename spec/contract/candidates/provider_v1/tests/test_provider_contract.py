@@ -379,6 +379,71 @@ class ProviderTests(unittest.TestCase):
         revoked = model.apply(b.cap.envelope({'checkpoint-policy': 'refuse'}))
         self.assertEqual(revoked['head']['revision'], '2')
         self.reject(b, 'checkpoint-current', model=model)
+    def test_changed_binding_requires_a_new_exact_source_decision(self):
+        for reuse in [True, False]:
+            b = fixture('binding.use')
+            old_binding, old_lifecycle = b.ref('provider-binding'), b.ref('lifecycle')
+            payload = copy.deepcopy(next(r['payload'] for r in b.records if r['ref'] == old_binding))
+            payload['configurations'] = [ext('configuration', 'new')]
+            new_binding = b.add('provider-binding', old_binding['id'], payload, '2')
+            projection = copy.deepcopy(next(r['payload'] for r in b.records if r['ref'] == old_lifecycle))
+            projection.update(previous=old_lifecycle, binding=new_binding,
+                current_inputs=v.Database(b.database(), b.capability(), SCHEMAS).closure(new_binding))
+            if not reuse:
+                projection['source_decision'] = ext('provider-lifecycle-decision', 'new-binding-decision')
+            b.request.update(subject=new_binding, lifecycle=b.add('lifecycle', old_lifecycle['id'], projection, '2'))
+            if reuse:
+                self.reject(b, 'lifecycle-source-reuse')
+            else:
+                self.assertTrue(v.validate(b.envelope(), SCHEMAS)['binding_use_conformant'])
+    def test_source_decision_cannot_change_disposition_or_purpose(self):
+        for change in ['disposition', 'purpose']:
+            b = fixture('binding.use')
+            original = copy.deepcopy(b.records[-1]['payload'])
+            if change == 'disposition':
+                advance_lifecycle(b, 'refuse')
+                b.edit('lifecycle', lambda p: p.update(source_decision=original['source_decision']))
+            else:
+                original['purpose'] = 'different-purpose'
+                b.request.update(purpose=original['purpose'], lifecycle=b.add('lifecycle', v.lifecycle_id(original), original))
+            self.reject(b, 'lifecycle-source-reuse')
+    def test_unselected_current_provider_assertion_cannot_hide_conflict(self):
+        for change in ['refuse', 'unknown', 'permit', 'different-inputs']:
+            b = fixture('binding.use')
+            e = b.envelope()
+            original = next(r for r in e['database']['records'] if r['ref'] in e['proofs'] and r['payload']['role'] == 'lifecycle')
+            p = copy.deepcopy(original['payload'])
+            if change == 'different-inputs': p['inputs_digest'] = c.digest('other-inputs')
+            else: p['outcome'] = change
+            extra = c.record('predicate', 'conflicting-current-provider', p)
+            e['database']['records'].append(extra)
+            e['database']['current'].append(extra['ref'])
+            with self.assertRaises(v.Rejection) as error: v.validate(e, SCHEMAS)
+            self.assertEqual(error.exception.code, 'ambiguous-predicate')
+    def test_nested_capability_current_assertion_cannot_hide_conflict(self):
+        for stage in ['resolvability', 'dispatchability']:
+            b, model = composed(stage)
+            original = next(r for r in b.cap_data['records'] if r['ref'] == b.cap_proofs[0])
+            p = copy.deepcopy(original['payload'])
+            p['outcome'] = 'refuse'
+            extra = c.record('predicate', 'conflicting-current-capability', p)
+            b.cap_data['records'].append(extra)
+            b.cap_data['current'].append(extra['ref'])
+            before = model.snapshot()
+            self.reject(b, 'ambiguous-predicate', model=model)
+            self.assertEqual(model.snapshot(), before)
+    def test_noncurrent_or_unrelated_assertions_do_not_replace_selected_current(self):
+        for unrelated in [True, False]:
+            b = fixture('binding.use')
+            e = b.envelope()
+            original = next(r for r in e['database']['records'] if r['ref'] == e['proofs'][0])
+            p = copy.deepcopy(original['payload'])
+            p['outcome'] = 'refuse'
+            if unrelated: p['request_digest'] = c.digest('separate-request')
+            extra = c.record('predicate', 'unselected-provider', p)
+            e['database']['records'].append(extra)
+            if unrelated: e['database']['current'].append(extra['ref'])
+            self.assertTrue(v.validate(e, SCHEMAS)['binding_use_conformant'])
     def test_manifest(self):
         self.assertEqual(run_cases()['cases'], 6)
 

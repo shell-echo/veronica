@@ -181,9 +181,12 @@ def lifecycle_id(p):
 
 def history(db):
     refs = [r['ref'] for r in db.data['records'] if r['ref']['kind'] == 'lifecycle']
-    groups = {}
+    groups, sources = {}, set()
     for ref in refs:
         p = db.resolve(ref, 'lifecycle')
+        source = c.key(p['source_decision'])
+        need(source not in sources, 'lifecycle-source-reuse')
+        sources.add(source)
         need(ref['id'] == lifecycle_id(p), 'lifecycle-identity')
         original = native(db, p['binding'], 'provider-binding', current=False)
         need(p['scope'] == original['scope'], 'lifecycle-scope')
@@ -210,10 +213,24 @@ def roles(q):
     return result
 
 
+def unique_current_predicates(db, refs):
+    """A selected permit cannot hide a conflicting current assertion for its role."""
+    current = []
+    for candidate in db.current.values():
+        if candidate['kind'] == 'predicate':
+            p = db.resolve(candidate, 'predicate')
+            current.append(((p['issuer'], p['role'], p['request_digest']), candidate))
+    for ref in refs:
+        p = db.resolve(ref, 'predicate', current=True)
+        key = (p['issuer'], p['role'], p['request_digest'])
+        need([candidate for identity, candidate in current if identity == key] == [ref], 'ambiguous-predicate')
+
+
 def proofs(db, q, refs):
     required = roles(q)
     need(len(refs) == len(required), 'predicate-closure')
     cap.unique(refs)
+    unique_current_predicates(db, refs)
     deps = db.closure(q)
     need(not any(ref in deps for ref in refs), 'predicate-self-dependency')
     prior = []
@@ -265,6 +282,7 @@ def validate(envelope, schemas=None, checkpoint_model=None):
         need((ctx['target_classification'], ctx['target_binding']) == (item['classification'], item['binding']), 'checkpoint-target-governance')
         resolved = ctx if ctx['stage'] == 'resolvability' else db.cap.resolve(ctx['resolution'], 'checkpoint')['request']['context']
         need(resolved['lifecycle'] == q['lifecycle'], 'checkpoint-lifecycle')
+        unique_current_predicates(db.cap, e['capability_proofs'])
         checkpoint_model.consume({'database': e['capability'], 'request': request, 'proofs': e['capability_proofs']})
     else:
         need(not e['capability_proofs'], 'unexpected-checkpoint-proofs')

@@ -61,7 +61,10 @@ reason and prior projection. Its logical key is binding kind/id + scope kind/id 
 purpose, without revision, disposition or source-decision identity. Supplied history
 must form a complete linear chain from revision 1. A current pointer, when present,
 must select its terminal version. Old bytes remain intact; pointer rollback, missing
-predecessors, forks and same-version Digest disagreement reject.
+predecessors, forks and same-version Digest disagreement reject. Across the complete
+supplied history, each exact source decision may appear in only one projection
+record. It cannot be reused for a new binding revision, scope, purpose, disposition
+or projection successor; a new judgment requires a new exact owner decision.
 
 A current positive projection is mandatory for new-use validation. The requested
 binding, scope and purpose must match it exactly, and all native dependencies must
@@ -77,7 +80,11 @@ entire finite CT09 database cut. The latter hashes bounded record/current/lineag
 segments, without dropping unsigned rows. Provider current rows must belong to the
 Provider database; CT09 currentness remains owned by its own checked database.
 Predicates require exact owner/role, request Digest, deterministic transitive closure,
-preceding predicates and current references. All required inputs must permit.
+preceding predicates and current references. For each selected assertion, its
+issuer/role/request-Digest key must identify exactly one current predicate in that
+database. A duplicate or conflicting current assertion cannot be ignored by selecting
+the permit. The same check runs on the nested CT09 consumption proof set before its
+actual consumer is invoked. All required inputs must permit.
 Unknown/refuse, missing/duplicate or stale proofs reject, even for direct/headless/
 cached/internal requests. Predicate records are fixture assertions, not signatures.
 
@@ -102,8 +109,11 @@ purpose and channel must agree with the outer request and binding. The resolutio
 lifecycle reference must be the selected exact current projection; dispatch obtains
 that reference from its separately validated current resolution. CT09 also rechecks
 its own immutable history, live model head, fresh predicates and stage-specific
-invariants. A successful lifecycle check cannot manufacture a checkpoint; a positive
-checkpoint cannot override a failed Provider check.
+invariants. CT10 additionally checks applicable current predicate uniqueness in the
+nested view; this is an adapter precondition, not a change to the pinned CT09 bytes.
+Other future compositions must likewise establish unambiguous owner assertions.
+A successful lifecycle check cannot manufacture a checkpoint; a positive checkpoint
+cannot override a failed Provider check.
 
 This operation only consumes a result. It does not apply/issue a checkpoint or mutate
 the CT09 model. Inputs and outputs are detached. Each output retains false values for

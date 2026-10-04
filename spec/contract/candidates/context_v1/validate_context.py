@@ -155,7 +155,7 @@ class Database:
 
 
 BASE_ROLES = [('source-cuts', 'BP01'), ('classification', 'BP03'), ('privacy', 'BP03'),
-              ('lifecycle', 'BP03'), ('content-safety', 'BP03'), ('interpretation', 'BP03')]
+              ('lifecycle', 'BP03'), ('export', 'BP03'), ('content-safety', 'BP03'), ('interpretation', 'BP03')]
 
 
 def roles(request):
@@ -372,6 +372,7 @@ class WorkspaceModel:
             if r['kind'] == 'workspace':
                 workspace(db, r, current=True); self._heads[r['id']] = copy.deepcopy(r)
         self._records = [r for r in db.data['records'] if r['ref']['kind'] == 'workspace']
+        self._workspace_ids = {r['ref']['id'] for r in self._records}
         self._bindings, self._replays = db.bindings.copy(), {}
 
     def snapshot(self):
@@ -390,18 +391,19 @@ class WorkspaceModel:
         result_cut = cut(db, q['result_cut'])
         need(src['cut'] == q['contribution'], 'contribution-binding')
         need(same_tenant(src['lineage'], q['target_lineage']) and same_tenant(result_cut['lineage'], q['target_lineage']), 'cross-tenant-merge')
+        observed_ids = self._workspace_ids | {r['ref']['id'] for r in db.data['records'] if r['ref']['kind'] == 'workspace'}
         current = self._heads.get(q['target_id'])
-        result = {'applied': False, 'head': current, 'disposition': q['outcome'],
+        result = {'applied': False, 'head': current, 'disposition': q.get('outcome', 'read' if q['operation'] == 'read' else 'fork'),
                   'operation_authorized': False, 'platform_gate': False, 'execution_state_changed': False}
         fresh = None
-        if q['operation'] == 'fork' and any(r['ref']['id'] == q['target_id'] for r in self._records):
+        if q['operation'] == 'fork' and q['target_id'] in observed_ids:
             result['disposition'] = 'conflict'
         elif q['operation'] == 'read':
             need(q['source'] == current and q['expected'] == current and q['result_cut'] == src['cut'], 'read-head')
             result['disposition'] = 'read'
         elif q['operation'] == 'fork':
             if current is None and q['expected'] is None:
-                need(q['result_cut'] == src['cut'] and q['outcome'] == 'merged', 'fork-expansion')
+                need(q['result_cut'] == src['cut'], 'fork-expansion')
                 fresh = record('workspace', q['target_id'], {'lineage': q['target_lineage'], 'cut': q['result_cut'],
                                'predecessor': None, 'fork': q['source'], 'decision': envelope['proofs'][[r[0] for r in roles(q)].index('merge-policy' if q['operation'] == 'merge' else 'source-cuts')], 'publication': q['idempotency']})
             else: result['disposition'] = 'conflict'
@@ -423,7 +425,9 @@ class WorkspaceModel:
             k = key(fresh['ref'])
             need(k not in self._bindings or self._bindings[k] == fresh['ref']['digest'], 'successor-rebind')
             self._heads[q['target_id']] = fresh['ref']; self._records.append(fresh)
-            result.update(applied=True, head=fresh['ref'], disposition='merged')
+            result.update(applied=True, head=fresh['ref'], disposition='forked' if q['operation'] == 'fork' else 'merged')
+            observed_ids.add(q['target_id'])
+        self._workspace_ids = observed_ids
         self._bindings.update(db.bindings)
         self._replays[q['idempotency']] = digest(q), copy.deepcopy(result)
         return copy.deepcopy(result)

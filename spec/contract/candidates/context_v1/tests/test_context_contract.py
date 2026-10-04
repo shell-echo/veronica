@@ -97,6 +97,8 @@ def workspace_fixture(operation='merge', outcome='merged'):
     b.request = {'operation': operation, 'idempotency': 'apply-1', 'actor': ext('actor'), 'purpose': 'workspace contribution',
         'source': z, 'target_id': 'a', 'target_lineage': LINEAGE.copy(), 'expected': a,
         'contribution': c2, 'result_cut': union, 'policy': ext('merge-policy'), 'outcome': outcome}
+    if operation != 'merge':
+        b.request.pop('outcome'); b.request.pop('policy')
     if operation == 'fork': b.request.update(target_id='fork', expected=None, result_cut=c2)
     if operation == 'read': b.request.update(source=a, contribution=c1, result_cut=c1)
     return b
@@ -360,6 +362,52 @@ class ContractTests(unittest.TestCase):
     def test_reference_identity_is_not_digest_only(self):
         e=context_fixture().envelope();e['request']['subject']['id']='other'
         with self.assertRaises(v.Rejection):v.validate(e)
+    def test_late_supplied_workspace_history_blocks_fork(self):
+        b=workspace_fixture('fork');m=v.WorkspaceModel(b.database());before=m.snapshot()
+        source_record=next(r for r in b.records if r['ref']==b.request['source'])
+        b.add('workspace','fork',source_record['payload'],revision='2',current=False)
+        r=m.apply(b.envelope());self.assertFalse(r['applied']);self.assertEqual(r['disposition'],'conflict');self.assertEqual(m.snapshot(),before)
+    def test_observed_identity_is_retained_when_later_omitted(self):
+        b=workspace_fixture('read');m=v.WorkspaceModel(b.database())
+        src=next(r for r in b.records if r['ref']==b.request['source'])
+        b.add('workspace','fork',src['payload'],revision='2',current=False)
+        self.assertEqual(m.apply(b.envelope())['disposition'],'read')
+        later=workspace_fixture('fork');later.request['idempotency']='later'
+        r=m.apply(later.envelope());self.assertFalse(r['applied']);self.assertEqual(r['disposition'],'conflict')
+    def test_invalid_oracle_does_not_persist_history_claim(self):
+        b=workspace_fixture('read');m=v.WorkspaceModel(b.database())
+        src=next(r for r in b.records if r['ref']==b.request['source'])
+        b.add('workspace','fork',src['payload'],revision='2',current=False)
+        with self.assertRaises(v.Rejection):m.apply(poison_proof(b.envelope(),'authorization',lambda p:p.update(outcome='refuse')))
+        later=workspace_fixture('fork');later.request['idempotency']='later'
+        self.assertTrue(m.apply(later.envelope())['applied'])
+    def test_export_is_explicit_before_handling_and_final_auth(self):
+        for factory in [context_fixture,workspace_fixture,lambda:workspace_fixture('read'),lambda:workspace_fixture('fork'),recovery_fixture,observation_fixture]:
+            b=factory();e=b.envelope();sequence=[r[0] for r in v.roles(b.request)]
+            self.assertIn('export',sequence);self.assertLess(sequence.index('export'),sequence.index('handling'))
+            self.assertLess(sequence.index('handling'),sequence.index('authorization'))
+            for change in [lambda p:p.update(outcome='refuse'),lambda p:p.update(outcome='unknown'),lambda p:p.update(issuer='BP01'),lambda p:p.update(inputs_digest=v.digest([]))]:
+                bad=poison_proof(e,'export',change)
+                with self.assertRaises(v.Rejection):
+                    if b.request['operation'] in ('read','fork','merge'):v.WorkspaceModel(b.database()).apply(bad)
+                    else:v.validate(bad)
+            bad=copy.deepcopy(e);idx=sequence.index('export');bad['proofs'].pop(idx)
+            with self.assertRaises(v.Rejection):
+                if b.request['operation'] in ('read','fork','merge'):v.WorkspaceModel(b.database()).apply(bad)
+                else:v.validate(bad)
+    def test_operation_specific_outcome_matrix(self):
+        for op in ['read','fork']:
+            b=workspace_fixture(op);self.assertEqual(v.WorkspaceModel(b.database()).apply(b.envelope())['disposition'],'read' if op=='read' else 'forked')
+            for outcome in ['merged','conflict','denied','unresolved']:
+                b=workspace_fixture(op);b.request['outcome']=outcome
+                with self.assertRaises(v.Rejection):v.WorkspaceModel(b.database()).apply(b.envelope())
+            b=workspace_fixture(op);b.request['policy']=ext('merge-policy')
+            with self.assertRaises(v.Rejection):v.WorkspaceModel(b.database()).apply(b.envelope())
+        for outcome in ['merged','conflict','denied','unresolved']:
+            b=workspace_fixture(outcome=outcome);r=v.WorkspaceModel(b.database()).apply(b.envelope())
+            self.assertEqual(r['disposition'],outcome);self.assertEqual(r['applied'],outcome=='merged')
+        b=workspace_fixture();b.request.pop('outcome')
+        with self.assertRaises(v.Rejection):v.WorkspaceModel(b.database()).apply(b.envelope())
     def test_fixture_manifest(self): self.assertGreater(check_fixtures()['cases'],0)
 
 

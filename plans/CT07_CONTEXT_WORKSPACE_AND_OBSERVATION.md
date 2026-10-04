@@ -127,7 +127,18 @@ Application remain. No finite project-wide step count is asserted.
 
 ## Current validation and review
 
-Current and no-Git isolated execution pass 12 declared fixture scenarios and 67 tests,
+Corrected current and no-Git isolated execution pass 12 declared fixture scenarios and 72 tests,
 including the per-owner predicate mutation matrix. CT06's 41-test regression passes
 without changing its inputs. Independent candidate reviews
 are pending; no acceptance is claimed by these preliminary results.
+
+## Review correction
+
+Initial security review found two Majors: late supplied historical Workspace
+identities bypassed fork absence, and the fixed oracle chain omitted explicit BP03
+export. Semantic review also found a common Workspace request shape with ignored
+or non-total outcome fields. Correct within this slice: persist every validated
+observed Workspace identity, check incoming and retained history before fork; add
+export before handling; split read/fork/merge request branches and reject inapplicable
+merge fields. Add direct regressions, repeat current/no-Git checks and independently
+review the exact corrected candidate. Earlier tests do not accept corrected bytes.

@@ -43,7 +43,8 @@ copy cannot omit its ancestor from privacy/classification/lifecycle/handling
 revalidation, and mode, actor, purpose, target, lineage or source drift requires
 new exact predicates. Current permit, refusal and unknown are local oracle outcomes,
 not alternative domain decision vocabularies. Missing, duplicate, stale, wrong-owner
-or incomplete predicates reject. Handling follows source/security/owner predicates;
+or incomplete predicates reject. The conservative base sequence explicitly includes BP03 export before handling.
+Handling follows source/security/owner predicates;
 final authorization follows handling and binds its exact reference. No decision
 can list itself as a request dependency.
 
@@ -89,6 +90,13 @@ only detached Workspace revisions/current heads and its local replay/reference
 claims; it is not a durable store or complete source database. Later requests must
 supply all exact referenced source/decision records. Reads authorize the exact head.
 Forks bind an immutable source cut, expected absence, sharing and non-expansion.
+Expected absence checks all Workspace identities in both retained observations and
+the incoming exact database, not only current heads. Predicate-valid applications
+retain those identity observations even when a later request omits the history;
+invalid oracle applications persist no new observations. Reads, forks and merges
+have separate closed request branches. Only merge has outcome/policy fields; those
+fields on read/fork reject structurally. Fork success is locally `forked`, not a
+merge disposition. This does not introduce a platform outcome vocabulary.
 Merge requests bind actor, purpose, source contribution, target head/lineage, explicit
 policy/outcome and result cut. Cross-client or cross-Tenant merging rejects; same
 Tenant across Principals still requires the exact sharing and authorization oracle.

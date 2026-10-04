@@ -28,7 +28,7 @@
       "fixture": "fork",
       "expected": {
         "applied": true,
-        "disposition": "merged"
+        "disposition": "forked"
       }
     },
     {

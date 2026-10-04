@@ -1283,82 +1283,17 @@
       "additionalProperties": false
     },
     "workspace_request": {
-      "type": "object",
-      "properties": {
-        "operation": {
-          "enum": [
-            "read",
-            "fork",
-            "merge"
-          ]
+      "oneOf": [
+        {
+          "$ref": "#/$defs/workspace_read"
         },
-        "idempotency": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 2048
+        {
+          "$ref": "#/$defs/workspace_fork"
         },
-        "actor": {
-          "$ref": "#/$defs/ref_actor"
-        },
-        "purpose": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 2048
-        },
-        "source": {
-          "$ref": "#/$defs/ref_workspace"
-        },
-        "target_id": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 2048
-        },
-        "target_lineage": {
-          "$ref": "#/$defs/lineage"
-        },
-        "expected": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/ref_workspace"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "contribution": {
-          "$ref": "#/$defs/ref_cut"
-        },
-        "result_cut": {
-          "$ref": "#/$defs/ref_cut"
-        },
-        "policy": {
-          "$ref": "#/$defs/ref_merge-policy"
-        },
-        "outcome": {
-          "enum": [
-            "merged",
-            "conflict",
-            "denied",
-            "unresolved"
-          ]
+        {
+          "$ref": "#/$defs/workspace_merge"
         }
-      },
-      "required": [
-        "operation",
-        "idempotency",
-        "actor",
-        "purpose",
-        "source",
-        "target_id",
-        "target_lineage",
-        "expected",
-        "contribution",
-        "result_cut",
-        "policy",
-        "outcome"
-      ],
-      "additionalProperties": false
+      ]
     },
     "recover": {
       "type": "object",
@@ -2420,6 +2355,202 @@
         "id",
         "revision",
         "digest"
+      ],
+      "additionalProperties": false
+    },
+    "workspace_read": {
+      "type": "object",
+      "properties": {
+        "operation": {
+          "const": "read"
+        },
+        "idempotency": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        },
+        "actor": {
+          "$ref": "#/$defs/ref_actor"
+        },
+        "purpose": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        },
+        "source": {
+          "$ref": "#/$defs/ref_workspace"
+        },
+        "target_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        },
+        "target_lineage": {
+          "$ref": "#/$defs/lineage"
+        },
+        "expected": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref_workspace"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "contribution": {
+          "$ref": "#/$defs/ref_cut"
+        },
+        "result_cut": {
+          "$ref": "#/$defs/ref_cut"
+        }
+      },
+      "required": [
+        "operation",
+        "idempotency",
+        "actor",
+        "purpose",
+        "source",
+        "target_id",
+        "target_lineage",
+        "expected",
+        "contribution",
+        "result_cut"
+      ],
+      "additionalProperties": false
+    },
+    "workspace_fork": {
+      "type": "object",
+      "properties": {
+        "operation": {
+          "const": "fork"
+        },
+        "idempotency": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        },
+        "actor": {
+          "$ref": "#/$defs/ref_actor"
+        },
+        "purpose": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        },
+        "source": {
+          "$ref": "#/$defs/ref_workspace"
+        },
+        "target_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        },
+        "target_lineage": {
+          "$ref": "#/$defs/lineage"
+        },
+        "expected": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref_workspace"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "contribution": {
+          "$ref": "#/$defs/ref_cut"
+        },
+        "result_cut": {
+          "$ref": "#/$defs/ref_cut"
+        }
+      },
+      "required": [
+        "operation",
+        "idempotency",
+        "actor",
+        "purpose",
+        "source",
+        "target_id",
+        "target_lineage",
+        "expected",
+        "contribution",
+        "result_cut"
+      ],
+      "additionalProperties": false
+    },
+    "workspace_merge": {
+      "type": "object",
+      "properties": {
+        "operation": {
+          "const": "merge"
+        },
+        "idempotency": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        },
+        "actor": {
+          "$ref": "#/$defs/ref_actor"
+        },
+        "purpose": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        },
+        "source": {
+          "$ref": "#/$defs/ref_workspace"
+        },
+        "target_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        },
+        "target_lineage": {
+          "$ref": "#/$defs/lineage"
+        },
+        "expected": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref_workspace"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "contribution": {
+          "$ref": "#/$defs/ref_cut"
+        },
+        "result_cut": {
+          "$ref": "#/$defs/ref_cut"
+        },
+        "policy": {
+          "$ref": "#/$defs/ref_merge-policy"
+        },
+        "outcome": {
+          "enum": [
+            "merged",
+            "conflict",
+            "denied",
+            "unresolved"
+          ]
+        }
+      },
+      "required": [
+        "operation",
+        "idempotency",
+        "actor",
+        "purpose",
+        "source",
+        "target_id",
+        "target_lineage",
+        "expected",
+        "contribution",
+        "result_cut",
+        "policy",
+        "outcome"
       ],
       "additionalProperties": false
     }

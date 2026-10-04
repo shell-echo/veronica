@@ -2,10 +2,11 @@
 
 ## State
 
-Corrected implementation is ready for independent exact-candidate rereview. Initial
-security review returned 0/3/0 and semantic review 0/2/0. All five findings have
-concrete corrections and current/no-Git regression coverage; independent confirmation
-is pending. The candidate remains unissued and partial, not a Gate or runtime result.
+Corrected exact-candidate security and semantic rereviews each returned **0 blocker /
+0 major / 0 minor**. Initial security counts were 0/3/0 and semantic counts 0/2/0;
+all five findings are closed with no new or open finding. CT06 is accepted and closed
+as a Repository slice. Its artifacts remain an unissued partial Contract candidate,
+not a Gate, operation permission, live execution engine or complete Contract.
 
 ## Delivered scope
 
@@ -59,3 +60,10 @@ currentness, lawful handling and physical knowledge without proving them. The lo
 required-child criterion means child success, not a new universal criteria language.
 Tool provenance/exclusive filesystem assumptions and CT01 parser limitations remain.
 Complete F01, F02-F11, Contract composition/conformance and Application remain open.
+
+## Final independent verification
+
+Both reviewers independently passed 7 traces / 54 transitions and 41 tests on the
+corrected exact committed candidate, verified the original findings and protected
+input stability, and returned 0/0/0. Standard Git checks pass. The final closeout
+only records these results and the remaining scope; implementation bytes are unchanged.

@@ -1,6 +1,6 @@
 # Veronica 项目状态
 
-> 最后更新：2026-10-04
+> 最后更新：2026-10-07
 
 **当前选定已接受 Blueprint 为 r27；BP01 执行状态机补全已按所有者确认的精确方案落库。**
 r27 包含闭合 WorkOrder／AgentRun 状态、转换和收敛规则；当前／无 Git strict accepted-consumption 均通过。
@@ -37,7 +37,9 @@ r27 的 54 个继承 ADR payload 原样保留，新增 ADR-BP00-009-R1 和 ADR-B
 - [当前可行性汇总](feasibility/tf00/remaining_v1/REPORT.md) 选择 **T1-T7=pass**，
   每项只在其受限范围成立。该报告是原 r24 输入下的不可变研究记录，其旧 BP05 下一步描述已完成，
   不作为当前架构状态；新状态以本文件和 r27 为准。所有实验调用已消费，禁止自动重跑。
-- 本轮交付已本地提交；未推送，push 未授权。既有无关 `.f4-research-capture-parent/` 未改动。
+- 本轮交付已本地提交；所有者已授权换机提交与推送。当前分支、备份和环境恢复方式见
+  [换机交接](plans/REPOSITORY_HANDOFF.md)，最新远端同步情况由 Git refs 核对。
+  既有无关 `.f4-research-capture-parent/` 未改动，并作为迁移备份保存。
 
 ## 下一步与续作入口
 
@@ -122,13 +124,14 @@ F01 与各拥有者的完整组合、完整 Contract 收口和 Application；这
 完整拥有者决策、跨域组合和真实恢复／并发保证不能由有限 oracle 替代。
 CT01—CT05 保持各自已验证的 r26 输入；CT06—CT10 消费 r27；完整 Contract 组合时需要单独核对兼容性。
 F00.3 的 Blueprint 完整性与接受机制继续原样复用；新 Contract 包与接受规则待领域定义闭合后完成。
-CT00—CT10 各自剩余 0 项；完整 Contract 和项目整体尚未完成。本轮内容已本地提交，**未推送**。
+CT00—CT10 各自剩余 0 项；完整 Contract 和项目整体尚未完成。
 
 继续工作时先读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)、CT10 收口与上述 F02.4 范围及精确输入，再索引后继计划。
 CT06—CT10 已关闭；其计划和审查记录供按需核对，不需要重复实施或重新审查。
 在当前 checkout 内先核对 branch/HEAD、working/staged/untracked；不要默认切到另一工作树，
 也不要把下方归档路线中的旧 next-action、unknown 或授权状态当作当前执行指令。
-换机需要同步实际最新提交后，在新 checkout 执行同样读取顺序；本轮没有声称远端已更新。
+换机按 [交接说明](plans/REPOSITORY_HANDOFF.md) 获取当前分支后执行同样读取顺序；
+验证工具需要按已锁定的准入流程在新电脑恢复，旧 main 不代表当前项目进度。
 
 ## 当前剩余风险和成熟度边界
 

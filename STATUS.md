@@ -1,6 +1,6 @@
 # Veronica 项目状态
 
-> 最后更新：2026-10-07
+> 最后更新：2026-10-08
 
 **当前选定已接受 Blueprint 为 r27；BP01 执行状态机补全已按所有者确认的精确方案落库。**
 r27 包含闭合 WorkOrder／AgentRun 状态、转换和收敛规则；当前／无 Git strict accepted-consumption 均通过。
@@ -115,9 +115,9 @@ Port／Profile 精确身份、兼容关系、非授权分类、作用域绑定�
 见 [审查记录](plans/contract_foundation/CT10_REVIEW.md)。BP03 继续拥有 Credential／信任／数据／授权，
 BP04 继续拥有运行租约与调度；本切片不替代这些拥有者，也不签发真实激活或调用权限。
 
-**下一项：F02.4 Artifact 身份、不可变版本、来源关系和交付资格。**
-先索引独立实施计划，锁定 r27 member03 的 Artifact 章节及 ADR-BP02-005-R1；
-分别保留 BP03 安全／数据／授权谓词与 BP04 物理交付／回执边界。
+**当前切片：[CT11 Artifact 身份、提升与交付资格](plans/CT11_ARTIFACT_IDENTITY_AND_ELIGIBILITY.md)，`in_progress / verification-and-review`。**
+已实现 r27 member03／ADR-BP02-005-R1 的有限身份、内容版本、提升和独立资格模型；
+当前／无 Git 验证及独立审查完成前不声明切片接受。BP03 谓词和 BP04 物理交付边界保持独立。
 [义务清单](plans/contract_foundation/AUTHORITY_INVENTORY.md) 的 F02 仅作范围导览；权威来源仍是 accepted r27。
 随后还有 F02.5 Transformation／F02.6 Skill，以及 F03—F11 领域规则、
 F01 与各拥有者的完整组合、完整 Contract 收口和 Application；这些尚未拆成固定数量的实施步骤。
@@ -126,7 +126,7 @@ CT01—CT05 保持各自已验证的 r26 输入；CT06—CT10 消费 r27；完�
 F00.3 的 Blueprint 完整性与接受机制继续原样复用；新 Contract 包与接受规则待领域定义闭合后完成。
 CT00—CT10 各自剩余 0 项；完整 Contract 和项目整体尚未完成。
 
-继续工作时先读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)、CT10 收口与上述 F02.4 范围及精确输入，再索引后继计划。
+继续工作时先读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md) 和 CT11 当前计划与精确输入。
 CT06—CT10 已关闭；其计划和审查记录供按需核对，不需要重复实施或重新审查。
 在当前 checkout 内先核对 branch/HEAD、working/staged/untracked；不要默认切到另一工作树，
 也不要把下方归档路线中的旧 next-action、unknown 或授权状态当作当前执行指令。
@@ -134,6 +134,8 @@ CT06—CT10 已关闭；其计划和审查记录供按需核对，不需要重�
 验证工具需要按已锁定的准入流程在新电脑恢复，旧 main 不代表当前项目进度。
 
 ## 当前剩余风险和成熟度边界
+
+- 本机已从迁移 bundle 恢复并通过九资产锁校验、新工具环境准入及 CT10 6 场景／43 测试。GitHub HTTPS 认证当前不可用，更晚远端更新尚未核对；按所有者授权从已验证的离线交接版继续，推送仍需当次授权。
 
 - CT01-CT10 交付了有限基础 Schema／Fixture、执行、Context／Workspace／Conversation／Memory、Capability 身份／检查点、Provider 引用／生命周期消费及组合参考模型；其余领域契约、F01 与拥有者的完整组合、完整 ConformanceSuite 和 ContractArtifactGate 尚未交付；
   后续 Application、集成、可靠性/安全/兼容、Kernel freeze 与部署/生产工作仍需各自验收。

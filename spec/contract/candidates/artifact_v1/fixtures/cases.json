@@ -1,0 +1,12 @@
+{
+  "cases": [
+    "promotion-is-not-eligibility",
+    "equal-bytes-separate-lineages",
+    "scan-and-storage-non-authority",
+    "withdrawal-blocks-old-positive",
+    "idempotent-promotion-conflict",
+    "transformed-output-fresh-eligibility",
+    "replay-recovery",
+    "delivery-is-separate"
+  ]
+}

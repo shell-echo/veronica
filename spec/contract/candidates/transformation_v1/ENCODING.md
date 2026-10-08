@@ -80,7 +80,11 @@ ordered omissions, lossless/lossy intent and explicit loss reason. Sources,
 target names and omissions cannot duplicate. Omissions must be a source-order
 subsequence; omission requires declared lossiness. A lossy intent requires a
 reason. Existing targets must match exact scope/name/current Artifact version
-when revising. At least one required output is part of this finite profile.
+when revising. At every decision and current consumption, all unproduced targets
+(including optional targets) must still have their planned expected head or
+absence. Produced targets must have the exact validated output head and planned
+predecessor. A missing optional output does not waive target drift checks.
+At least one required output is part of this finite profile.
 
 `decide` binds an exact current operation revision and expected current completion
 decision (or absence), reason, validated outputs, BP04 outcome, BP03 predicates

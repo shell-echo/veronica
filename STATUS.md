@@ -123,9 +123,10 @@ BP04 继续拥有运行租约与调度；本切片不替代这些拥有者，也
 见 [CT11 审查记录](plans/contract_foundation/CT11_REVIEW.md)。BP03 谓词及 BP04 物理交付边界保持独立。
 
 **当前切片：[CT12 F02.5 Transformation 生命周期与语义完成](plans/CT12_TRANSFORMATION_LIFECYCLE_AND_COMPLETION.md)。**
-已索引为 `in_progress / independent-review`，锁定 accepted r27 member03 Transformation 和 ADR-BP02-006-R1。
-有限实现已完成；当前／无 Git 均通过 8 场景、39 项测试，CT11 37 项和 CT10 43 项回归通过。
-独立审查与收口尚待完成，详见 [CT12 审查记录](plans/contract_foundation/CT12_REVIEW.md)。
+已索引为 `in_progress / independent-re-review`，锁定 accepted r27 member03 Transformation 和 ADR-BP02-006-R1。
+修正版当前／无 Git 均通过 8 场景、42 项测试，CT11 37 项和 CT10 43 项回归通过。
+独立审查的目标漂移 Major 与索引状态 Minor 已修正并复验；独立复审与收口尚待完成，
+详见 [CT12 审查记录](plans/contract_foundation/CT12_REVIEW.md)。
 保留 BP03 安全／数据／授权谓词、BP04 attempt／transport／cleanup 与 BP01 Context 消费边界。
 [义务清单](plans/contract_foundation/AUTHORITY_INVENTORY.md) 的 F02 仅作范围导览；权威来源仍是 accepted r27。
 随后还有 F02.6 Skill，以及 F03—F11 领域规则、

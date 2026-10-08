@@ -294,6 +294,12 @@ class Model:
         need(len(set(names)) == len(names) and names == [t['name'] for t in targets if t['name'] in names], 'output-order')
         if completed:
             need(all(t['name'] in names for t in targets if t['required']), 'required-output-missing')
+        # Even an optional/unproduced target is an exact intent input. Its
+        # expected head must not drift behind an otherwise valid required output.
+        for target in targets:
+            if target['name'] not in names:
+                identity = artifact.artifact_id(q['scope'], target['name'])
+                need(inputs.artifacts._versions.get(identity) == target['previous'], 'target-expected-current')
         for output in outputs:
             target = next(t for t in targets if t['name'] == output['target'])
             version, obj, source = inputs.artifacts.source_for(inputs.content, output['subject'], q['scope'], True)

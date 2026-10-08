@@ -2,7 +2,7 @@
 
 ## Status and authorization
 
-`in_progress / independent-review`. The owner authorized this next slice, repository
+`in_progress / independent-re-review`. The owner authorized this next slice, repository
 implementation, verification, independent review and local commits. Push remains
 deferred. The clean execution baseline is locked only in task context.
 
@@ -107,7 +107,14 @@ Remove only owned scratch after checks.
 Plan/input and implementation phases complete. Current/no-Git isolated execution
 passed 8 scenarios and 39 tests. CT11 37-test and CT10 43-test regression passed.
 Source pins, 12-path allowlist, actual paths, text/local links, syntax, protected
-inputs and Git diff checks passed. Independent review and closeout remain. No scope
+inputs and Git diff checks passed. Initial independent review found one Major:
+unproduced optional target heads were not rechecked at decision/consumption;
+and one Minor: stale next-action wording in the plan index. Corrections add
+all-target current validation and decision/consumption regressions, and align the
+current index. Corrected current/no-Git execution passed 8 scenarios and 42 tests;
+changed paths, text/local links, syntax and Git checks passed. Upstream bytes are
+unchanged, so the passing CT11/CT10 regression evidence still applies. Independent
+re-review and closeout remain. No scope
 deviation. Finite synthetic owners do not authenticate production decisions,
 establish remote freshness, prove semantic quality of arbitrary transformations,
 perform delivery or qualify the full Contract. F02.6, F03-F11, full owner

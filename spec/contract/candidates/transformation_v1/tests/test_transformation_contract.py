@@ -414,10 +414,42 @@ class TransformationTests(unittest.TestCase):
 
     def test_failed_cancelled_are_explicit_bp02(self):
         for outcome in ('failed', 'cancelled'):
-            b, m = ready(False)
+            b, m = Builder(), v.Model(schemas=SCHEMAS)
+            b.create(m)
             b.observe(outcome)
             b.complete(m, outcome=outcome, outputs=[])
             self.assertEqual(m.resolve(b.decision, 'completion')['outcome'], outcome)
+
+    def test_optional_absent_target_drift_blocks_decision(self):
+        b, m = Builder(), v.Model(schemas=SCHEMAS)
+        b.intent['targets'].append(dict(name='optional', previous=None, required=False, media='text/plain'))
+        b.create(m)
+        b.am.apply(b.a.envelope(target='optional'))
+        b.output()
+        b.observe()
+        for outcome in ('completed', 'failed', 'cancelled', 'unresolved'):
+            self.reject(m, b.envelope('decide', outcome=outcome), 'target-expected-current')
+
+    def test_optional_target_drift_blocks_current_consumption(self):
+        b, m = Builder(), v.Model(schemas=SCHEMAS)
+        b.intent['targets'].append(dict(name='optional', previous=None, required=False, media='text/plain'))
+        b.create(m)
+        b.output()
+        b.observe()
+        b.complete(m)
+        self.assertTrue(m.consume(b.envelope('consume'))['fixture_conformant'])
+        b.am.apply(b.a.envelope(target='optional'))
+        self.reject(m, b.envelope('consume'), 'target-expected-current', True)
+
+    def test_optional_existing_target_drift_blocks_decision(self):
+        b, m = Builder(), v.Model(schemas=SCHEMAS)
+        prior = b.am.apply(b.a.envelope(target='optional'))['subject']
+        b.intent['targets'].append(dict(name='optional', previous=prior, required=False, media='text/plain'))
+        b.create(m)
+        b.am.apply(b.a.envelope(target='optional', expected=prior))
+        b.output()
+        b.observe()
+        self.reject(m, b.envelope('decide'), 'target-expected-current')
 
     def test_transport_binding_and_invalid_combinations(self):
         for field, value, code in [('operation', ext('transformation-revision'), 'transport-identity'),

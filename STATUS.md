@@ -132,8 +132,9 @@ BP04 继续拥有运行租约与调度；本切片不替代这些拥有者，也
 BP04 attempt／transport／cleanup 和 BP01 Context 消费边界保持独立。
 
 **当前切片：[CT13 F02.6 Skill 内容身份与分类](plans/CT13_SKILL_CONTENT_IDENTITY_AND_CLASSIFICATION.md)。**
-已索引为 `in_progress / independent-review`，锁定 accepted r27 member03 Skill／F7 与 ADR-BP02-007-R1。
-有限实现已完成，当前／无 Git 均通过 8 场景、45 项测试，CT02 33 项回归通过；独立审查与收口待完成。
+已索引为 `in_progress / independent-re-review`，锁定 accepted r27 member03 Skill／F7 与 ADR-BP02-007-R1。
+修正版当前／无 Git 均通过 8 场景、48 项测试，CT02 33 项回归通过。
+已见高版本省略后恢复旧分类的 Major 已实施修正并复验；独立复审和收口待完成。
 详见 [CT13 审查记录](plans/contract_foundation/CT13_REVIEW.md)。
 内容闭包与分类不替代 BP03 Skill safety，也不签发 F08 安装／激活或互操作决定。
 [义务清单](plans/contract_foundation/AUTHORITY_INVENTORY.md) 的 F02 仅作范围导览；权威来源仍是 accepted r27。

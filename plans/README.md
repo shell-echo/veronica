@@ -24,7 +24,7 @@ A/B/C 全部完成，当前／无 Git 78 个样例、32 项测试通过，安全
 [CT10 Provider 引用与生命周期消费](CT10_PROVIDER_REFERENCES_AND_LIFECYCLE_CONSUMPTION.md) 已 `accepted / provider-references-lifecycle-consumption-slice-closed`；当前／无 Git 6 个场景、43 项测试及 CT09 63 项回归通过，两项 Major 全部关闭，最终安全／语义独立复审各 **0/0/0**，本切片剩余 0 项。
 [CT11 Artifact 身份、提升与交付资格](CT11_ARTIFACT_IDENTITY_AND_ELIGIBILITY.md) 已 `accepted / artifact-identity-eligibility-slice-closed`；当前／无 Git 8 场景、37 测试通过，安全／可靠性与语义独立审查各 0/0/0，本切片剩余 0 项。其后继 CT12 已索引并实施。
 [CT12 Transformation 生命周期与语义完成](CT12_TRANSFORMATION_LIFECYCLE_AND_COMPLETION.md) 已 `accepted / transformation-lifecycle-completion-slice-closed`；目标漂移 Major 与索引状态 Minor 均关闭。当前／无 Git 8 场景、42 测试及 CT11 37 项／CT10 43 项回归通过，最终安全／可靠性与语义独立复审各 0/0/0，本切片剩余 0 项。其后继 CT13 已索引并开始实施；F03—F11、完整 Contract 和 Application 尚待交付。
-[CT13 Skill 内容身份与分类](CT13_SKILL_CONTENT_IDENTITY_AND_CLASSIFICATION.md) 为 `in_progress / independent-review`；锁定 accepted r27 member03 Skill／F7 与 ADR-BP02-007-R1，保留 BP03 safety 和 F08 lifecycle 所有权。当前／无 Git 8 场景、45 测试及 CT02 33 项回归通过，独立审查与收口待完成。
+[CT13 Skill 内容身份与分类](CT13_SKILL_CONTENT_IDENTITY_AND_CLASSIFICATION.md) 为 `in_progress / independent-re-review`；已见高版本省略后恢复旧分类的 Major 已修正并复验，当前／无 Git 8 场景、48 测试及 CT02 33 项回归通过。独立复审与收口待完成；BP03 safety 和 F08 lifecycle 所有权保持独立。
 CT01—CT05 保持各自 r26 输入；CT06—CT13 只消费已接受 r27，完整 Contract 和 Application 仍未完成。
 
 T1-T7 均有已接受的受限 pass；实验调用全部消费，不再重跑。

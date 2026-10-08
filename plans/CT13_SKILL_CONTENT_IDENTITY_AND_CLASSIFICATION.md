@@ -2,7 +2,7 @@
 
 ## Status and authorization
 
-`in_progress / independent-review`. The owner authorized the next slice, verification,
+`in_progress / independent-re-review`. The owner authorized the next slice, verification,
 independent review and local commits. Push remains deferred. The clean execution
 baseline is locked only in task context. No prior feasibility call is rerun.
 
@@ -115,7 +115,15 @@ committed work with new commits, never rewritten history; clean only owned scrat
 Plan/authority and implementation phases complete. Current/no-Git isolated execution
 each passed 8 scenarios and 45 tests; CT02 33-test regression passed. Source/package
 and tool checks, 12-path allowlist, actual paths, text/local links, syntax, protected
-inputs and Git checks passed. Independent review and closeout remain.
+inputs and Git checks passed. Initial semantic review found one Major: an observed
+higher input record could be omitted after an unresolved decision, because only
+current refs advanced persistent version knowledge. The main writer independently
+reproduced it. Correction records every supplied row's highest revision and adds
+classifier/content/observation omission, restart and real-successor recovery tests.
+Corrected current/no-Git execution each passed 8 scenarios and 48 tests; paths,
+text/local links, syntax and Git checks passed. Upstream bytes are unchanged;
+the CT02 regression evidence still applies. Initial security review found no
+additional issues. Independent re-review of the correction and closeout remain.
 No deviation. Finite coverage assertions cannot authenticate classifier identity,
 prove arbitrary semantic behavior, production freshness, durable concurrency or
 real installation/execution. F03-F11, full owner composition, complete Contract

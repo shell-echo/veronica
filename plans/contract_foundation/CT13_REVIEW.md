@@ -1,6 +1,6 @@
 # CT13 verification and independent review
 
-Status: verification complete; independent review is pending.
+Status: corrected verification complete; independent re-review pending.
 reviewers receive the exact candidate commit only in task context.
 
 Scope is accepted r27 F02.6 Skill content identity/classification, with BP03 safety
@@ -11,7 +11,17 @@ Current/no-Git isolated execution each passed 8 scenarios and 45 tests. CT02
 33-test regression passed. Source/package and tool checks passed through the
 launcher; 12-path allowlist, actual paths, text/local links, syntax, protected
 inputs and Git checks passed. Owned no-Git scratch is removed.
-Security/reliability and semantic reviews will assess the final combined candidate.
+Initial security/reliability review returned 0/0/0 independent findings; semantic
+review returned 0 blocker / 1 major / 0 minor. The shared Major prevents closeout:
+an already seen higher classifier/content/observation record could be omitted
+after an unresolved decision, restoring old positive classification because only
+current refs advanced persistent knowledge. The main writer independently
+reproduced the classifier path. The correction remembers every supplied row's
+highest revision and adds omission/restart/real-successor regressions for all
+three input kinds. Corrected current/no-Git isolated execution each passed
+8 scenarios and 48 tests; paths, text/local links, syntax and Git checks passed.
+CT02 remains unchanged and its 33-test regression evidence applies. Independent
+re-review remains; no finding is called closed before that review.
 Reviewer role configuration is gpt-6-sol/xhigh; actual runtime model metadata is
 not exposed by the tools.
 The finite evidence does not authenticate remote owners, prove arbitrary program

@@ -43,8 +43,11 @@ Classifier rows are governed BP02 input projections binding exact scope/purpose,
 policy, protected engine identity, rule revision, representation and a complete-
 closure coverage policy. They are not observations and do not classify a package.
 For this finite profile, a current input must be the highest supplied revision
-for its kind/id and cannot precede a head already observed by the model. Supplied
-rows are admitted input revisions, not unpublished candidate revisions. The model
+for its kind/id and cannot precede any revision already observed by the model.
+The model persists the highest revision of **every supplied row**, even when a
+stale current pointer obscures that row; journal recovery restores this knowledge.
+Omitting a known higher classifier, content or observation revision cannot restore
+old positive classification. Supplied rows are admitted input revisions, not unpublished candidate revisions. The model
 cannot discover omitted, previously unseen remote revisions or authenticate a
 remote current head. Full input freshness remains external.
 

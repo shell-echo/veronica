@@ -351,6 +351,56 @@ class SkillTests(unittest.TestCase):
         b.current = [r for r in b.current if c.slot(r) != c.slot(old)] + [old]
         self.outcome(b, m, 'unresolved')
 
+    def omitted_newer_revision(self, kind):
+        b, m = ready(classify=False)
+        old = {'classifier': b.classifier, 'content': b.root, 'observation': b.evidence[0]}[kind]
+        body = b.body(old)
+        if kind == 'classifier':
+            body['rules'] = ext('classification-rules', 'new')
+        elif kind == 'content':
+            raw = b'updated content'
+            body.update(content_hex=raw.hex(), content_length=len(raw), content_digest='sha256:' + hashlib.sha256(raw).hexdigest())
+        else:
+            body.update(behavior='script', attestation=ext('classifier-attestation', 'new'))
+        higher = b.add(kind, old['id'], body, '2')
+        row = next(r for r in b.records if r['ref'] == higher)
+        b.current = [r for r in b.current if c.slot(r) != c.slot(old)] + [old]
+        self.outcome(b, m, 'unresolved')
+        restored = v.Model(m.history(), SCHEMAS)
+        b.records.remove(row)
+        event = b.envelope('classify')
+        result = m.apply(event)
+        self.assertEqual(result['outcome'], 'unresolved')
+        self.assertEqual(restored.apply(event), result)
+        self.assertEqual(restored.snapshot(), m.snapshot())
+        b.classification = result['classification']
+        self.assertEqual(m.consume(b.envelope('consume'))['outcome'], 'unresolved')
+        # Recovery requires the actual higher current input, not its omission.
+        b.records.append(row)
+        b.current = [r for r in b.current if c.slot(r) != c.slot(old)] + [higher]
+        if kind == 'classifier':
+            b.classifier = higher
+            b.observe()
+        elif kind == 'content':
+            b.root, b.closure = higher, [higher]
+            b.entries = [dict(name='SKILL.md', content=higher)]
+            b.publish(m)
+            b.observe()
+        else:
+            b.evidence = [higher]
+        expected_outcome = 'executable_bearing' if kind == 'observation' else 'declarative_only'
+        self.outcome(b, m, expected_outcome)
+        self.assertEqual(m.consume(b.envelope('consume'))['outcome'], expected_outcome)
+
+    def test_omitted_newer_classifier_stays_unresolved_after_restart(self):
+        self.omitted_newer_revision('classifier')
+
+    def test_omitted_newer_content_stays_unresolved_after_restart(self):
+        self.omitted_newer_revision('content')
+
+    def test_omitted_newer_observation_stays_unresolved_after_restart(self):
+        self.omitted_newer_revision('observation')
+
     def test_content_update_needs_new_package_and_coverage(self):
         b, m = ready()
         old_subject, old_decision = b.subject, b.classification

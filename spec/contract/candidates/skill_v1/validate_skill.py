@@ -331,14 +331,18 @@ class Model:
         result = dict(fixture_conformant=True, revision=revision_ref, classification=decision, records=fresh, **NO_GRANTS)
         if outcome is not None:
             result['outcome'] = outcome
-        # All checks precede mutation; known external heads only advance.
+        # All checks precede mutation. Every supplied row is an admitted input
+        # revision, including newer rows obscured by an inconsistent current ref.
+        # Remember those too, so omitting a known newer revision cannot restore
+        # an old classifier/content/observation after an unresolved decision.
         for row in fresh:
             self._records[c.key(row['ref'])] = copy.deepcopy(row)
             bindings[c.key(row['ref'])] = row['ref']['digest']
         self._heads[identity] = revision_ref
         if decision is not None:
             self._decisions[c.key(revision_ref)] = decision
-        for ref in db.current.values():
+        for row in db.data['records']:
+            ref = row['ref']
             prior = self._observed_heads.get(c.slot(ref))
             if prior is None or int(ref['revision']) > int(prior['revision']):
                 self._observed_heads[c.slot(ref)] = copy.deepcopy(ref)

@@ -1,0 +1,1298 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:veronica:ct13:unissued:skill",
+  "$defs": {
+    "database": {
+      "type": "object",
+      "properties": {
+        "records": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "ref": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "enum": [
+                          "content"
+                        ]
+                      },
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 2048
+                      },
+                      "revision": {
+                        "type": "string",
+                        "pattern": "^[1-9][0-9]{0,5}$"
+                      },
+                      "digest": {
+                        "type": "string",
+                        "pattern": "^sha256:[0-9a-f]{64}$"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "id",
+                      "revision",
+                      "digest"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "payload": {
+                    "type": "object",
+                    "properties": {
+                      "scope": {
+                        "type": "object"
+                      },
+                      "content_hex": {
+                        "type": "string",
+                        "pattern": "^(?:[0-9a-f]{2})*$",
+                        "maxLength": 16384
+                      },
+                      "content_digest": {
+                        "type": "string",
+                        "pattern": "^sha256:[0-9a-f]{64}$"
+                      },
+                      "content_length": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 8192
+                      },
+                      "media_claim": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 512
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "provenance": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "enum": [
+                                "source-provenance"
+                              ]
+                            },
+                            "id": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 2048
+                            },
+                            "revision": {
+                              "type": "string",
+                              "pattern": "^[1-9][0-9]{0,5}$"
+                            },
+                            "digest": {
+                              "type": "string",
+                              "pattern": "^sha256:[0-9a-f]{64}$"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "id",
+                            "revision",
+                            "digest"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "maxItems": 8,
+                        "minItems": 1
+                      },
+                      "lineage": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "enum": [
+                                "source-lineage"
+                              ]
+                            },
+                            "id": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 2048
+                            },
+                            "revision": {
+                              "type": "string",
+                              "pattern": "^[1-9][0-9]{0,5}$"
+                            },
+                            "digest": {
+                              "type": "string",
+                              "pattern": "^sha256:[0-9a-f]{64}$"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "id",
+                            "revision",
+                            "digest"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "maxItems": 8,
+                        "minItems": 1
+                      },
+                      "references": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "enum": [
+                                "content"
+                              ]
+                            },
+                            "id": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 2048
+                            },
+                            "revision": {
+                              "type": "string",
+                              "pattern": "^[1-9][0-9]{0,5}$"
+                            },
+                            "digest": {
+                              "type": "string",
+                              "pattern": "^sha256:[0-9a-f]{64}$"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "id",
+                            "revision",
+                            "digest"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "maxItems": 8,
+                        "minItems": 0
+                      }
+                    },
+                    "required": [
+                      "scope",
+                      "content_hex",
+                      "content_digest",
+                      "content_length",
+                      "media_claim",
+                      "provenance",
+                      "lineage",
+                      "references"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "ref",
+                  "payload"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "ref": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "enum": [
+                          "classifier"
+                        ]
+                      },
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 2048
+                      },
+                      "revision": {
+                        "type": "string",
+                        "pattern": "^[1-9][0-9]{0,5}$"
+                      },
+                      "digest": {
+                        "type": "string",
+                        "pattern": "^sha256:[0-9a-f]{64}$"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "id",
+                      "revision",
+                      "digest"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "payload": {
+                    "type": "object",
+                    "properties": {
+                      "issuer": {
+                        "const": "BP02"
+                      },
+                      "scope": {
+                        "type": "object"
+                      },
+                      "purpose": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 512
+                      },
+                      "policy": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "enum": [
+                              "classification-policy"
+                            ]
+                          },
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 2048
+                          },
+                          "revision": {
+                            "type": "string",
+                            "pattern": "^[1-9][0-9]{0,5}$"
+                          },
+                          "digest": {
+                            "type": "string",
+                            "pattern": "^sha256:[0-9a-f]{64}$"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "id",
+                          "revision",
+                          "digest"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "engine": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "enum": [
+                              "protected-classifier"
+                            ]
+                          },
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 2048
+                          },
+                          "revision": {
+                            "type": "string",
+                            "pattern": "^[1-9][0-9]{0,5}$"
+                          },
+                          "digest": {
+                            "type": "string",
+                            "pattern": "^sha256:[0-9a-f]{64}$"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "id",
+                          "revision",
+                          "digest"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "rules": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "enum": [
+                              "classification-rules"
+                            ]
+                          },
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 2048
+                          },
+                          "revision": {
+                            "type": "string",
+                            "pattern": "^[1-9][0-9]{0,5}$"
+                          },
+                          "digest": {
+                            "type": "string",
+                            "pattern": "^sha256:[0-9a-f]{64}$"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "id",
+                          "revision",
+                          "digest"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "representation": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 512
+                      },
+                      "coverage_policy": {
+                        "const": "complete-closure"
+                      }
+                    },
+                    "required": [
+                      "issuer",
+                      "scope",
+                      "purpose",
+                      "policy",
+                      "engine",
+                      "rules",
+                      "representation",
+                      "coverage_policy"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "ref",
+                  "payload"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "ref": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "enum": [
+                          "observation"
+                        ]
+                      },
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 2048
+                      },
+                      "revision": {
+                        "type": "string",
+                        "pattern": "^[1-9][0-9]{0,5}$"
+                      },
+                      "digest": {
+                        "type": "string",
+                        "pattern": "^sha256:[0-9a-f]{64}$"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "id",
+                      "revision",
+                      "digest"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "payload": {
+                    "type": "object",
+                    "properties": {
+                      "issuer": {
+                        "const": "protected-classifier"
+                      },
+                      "package": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "enum": [
+                              "skill-revision"
+                            ]
+                          },
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 2048
+                          },
+                          "revision": {
+                            "type": "string",
+                            "pattern": "^[1-9][0-9]{0,5}$"
+                          },
+                          "digest": {
+                            "type": "string",
+                            "pattern": "^sha256:[0-9a-f]{64}$"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "id",
+                          "revision",
+                          "digest"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "subject": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "enum": [
+                              "content"
+                            ]
+                          },
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 2048
+                          },
+                          "revision": {
+                            "type": "string",
+                            "pattern": "^[1-9][0-9]{0,5}$"
+                          },
+                          "digest": {
+                            "type": "string",
+                            "pattern": "^sha256:[0-9a-f]{64}$"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "id",
+                          "revision",
+                          "digest"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "classifier": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "enum": [
+                              "classifier"
+                            ]
+                          },
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 2048
+                          },
+                          "revision": {
+                            "type": "string",
+                            "pattern": "^[1-9][0-9]{0,5}$"
+                          },
+                          "digest": {
+                            "type": "string",
+                            "pattern": "^sha256:[0-9a-f]{64}$"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "id",
+                          "revision",
+                          "digest"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "engine": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "enum": [
+                              "protected-classifier"
+                            ]
+                          },
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 2048
+                          },
+                          "revision": {
+                            "type": "string",
+                            "pattern": "^[1-9][0-9]{0,5}$"
+                          },
+                          "digest": {
+                            "type": "string",
+                            "pattern": "^sha256:[0-9a-f]{64}$"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "id",
+                          "revision",
+                          "digest"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "scope": {
+                        "type": "object"
+                      },
+                      "purpose": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 512
+                      },
+                      "content_digest": {
+                        "type": "string",
+                        "pattern": "^sha256:[0-9a-f]{64}$"
+                      },
+                      "content_length": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 8192
+                      },
+                      "representation": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 512
+                      },
+                      "observed_references": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "enum": [
+                                "content"
+                              ]
+                            },
+                            "id": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 2048
+                            },
+                            "revision": {
+                              "type": "string",
+                              "pattern": "^[1-9][0-9]{0,5}$"
+                            },
+                            "digest": {
+                              "type": "string",
+                              "pattern": "^sha256:[0-9a-f]{64}$"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "id",
+                            "revision",
+                            "digest"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "maxItems": 8,
+                        "minItems": 0
+                      },
+                      "behavior": {
+                        "enum": [
+                          "non_executable",
+                          "script",
+                          "code",
+                          "binary",
+                          "command",
+                          "installer",
+                          "macro",
+                          "active_template",
+                          "resource_triggered",
+                          "dynamic_download",
+                          "dynamic_load",
+                          "unknown"
+                        ]
+                      },
+                      "coverage": {
+                        "enum": [
+                          "complete",
+                          "partial",
+                          "unknown"
+                        ]
+                      },
+                      "status": {
+                        "enum": [
+                          "observed",
+                          "unknown",
+                          "masquerading",
+                          "conflicting"
+                        ]
+                      },
+                      "attestation": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "enum": [
+                              "classifier-attestation"
+                            ]
+                          },
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 2048
+                          },
+                          "revision": {
+                            "type": "string",
+                            "pattern": "^[1-9][0-9]{0,5}$"
+                          },
+                          "digest": {
+                            "type": "string",
+                            "pattern": "^sha256:[0-9a-f]{64}$"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "id",
+                          "revision",
+                          "digest"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "issuer",
+                      "package",
+                      "subject",
+                      "classifier",
+                      "engine",
+                      "scope",
+                      "purpose",
+                      "content_digest",
+                      "content_length",
+                      "representation",
+                      "observed_references",
+                      "behavior",
+                      "coverage",
+                      "status",
+                      "attestation"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "ref",
+                  "payload"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "maxItems": 128,
+          "minItems": 0
+        },
+        "current": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2048
+              },
+              "revision": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,5}$"
+              },
+              "digest": {
+                "type": "string",
+                "pattern": "^sha256:[0-9a-f]{64}$"
+              }
+            },
+            "required": [
+              "kind",
+              "id",
+              "revision",
+              "digest"
+            ],
+            "additionalProperties": false
+          },
+          "maxItems": 128,
+          "minItems": 0
+        },
+        "lineage": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "records",
+        "current",
+        "lineage"
+      ],
+      "additionalProperties": false
+    },
+    "request": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "issuer": {
+              "const": "BP02"
+            },
+            "actor": {
+              "type": "object"
+            },
+            "scope": {
+              "type": "object"
+            },
+            "purpose": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "idempotency": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "input_cut": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$"
+            },
+            "operation": {
+              "const": "revise"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "expected": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "enum": [
+                        "skill-revision"
+                      ]
+                    },
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 2048
+                    },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]{0,5}$"
+                    },
+                    "digest": {
+                      "type": "string",
+                      "pattern": "^sha256:[0-9a-f]{64}$"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "id",
+                    "revision",
+                    "digest"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "entries": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512
+                  },
+                  "content": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "enum": [
+                          "content"
+                        ]
+                      },
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 2048
+                      },
+                      "revision": {
+                        "type": "string",
+                        "pattern": "^[1-9][0-9]{0,5}$"
+                      },
+                      "digest": {
+                        "type": "string",
+                        "pattern": "^sha256:[0-9a-f]{64}$"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "id",
+                      "revision",
+                      "digest"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "name",
+                  "content"
+                ],
+                "additionalProperties": false
+              },
+              "maxItems": 16,
+              "minItems": 1
+            },
+            "closure": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "content"
+                    ]
+                  },
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2048
+                  },
+                  "revision": {
+                    "type": "string",
+                    "pattern": "^[1-9][0-9]{0,5}$"
+                  },
+                  "digest": {
+                    "type": "string",
+                    "pattern": "^sha256:[0-9a-f]{64}$"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id",
+                  "revision",
+                  "digest"
+                ],
+                "additionalProperties": false
+              },
+              "maxItems": 32,
+              "minItems": 1
+            },
+            "classifier": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "classifier"
+                  ]
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2048
+                },
+                "revision": {
+                  "type": "string",
+                  "pattern": "^[1-9][0-9]{0,5}$"
+                },
+                "digest": {
+                  "type": "string",
+                  "pattern": "^sha256:[0-9a-f]{64}$"
+                }
+              },
+              "required": [
+                "kind",
+                "id",
+                "revision",
+                "digest"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "issuer",
+            "actor",
+            "scope",
+            "purpose",
+            "idempotency",
+            "input_cut",
+            "operation",
+            "name",
+            "expected",
+            "entries",
+            "closure",
+            "classifier"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "issuer": {
+              "const": "BP02"
+            },
+            "actor": {
+              "type": "object"
+            },
+            "scope": {
+              "type": "object"
+            },
+            "purpose": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "idempotency": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "input_cut": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$"
+            },
+            "operation": {
+              "const": "classify"
+            },
+            "subject": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "skill-revision"
+                  ]
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2048
+                },
+                "revision": {
+                  "type": "string",
+                  "pattern": "^[1-9][0-9]{0,5}$"
+                },
+                "digest": {
+                  "type": "string",
+                  "pattern": "^sha256:[0-9a-f]{64}$"
+                }
+              },
+              "required": [
+                "kind",
+                "id",
+                "revision",
+                "digest"
+              ],
+              "additionalProperties": false
+            },
+            "expected": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "enum": [
+                        "skill-classification"
+                      ]
+                    },
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 2048
+                    },
+                    "revision": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]{0,5}$"
+                    },
+                    "digest": {
+                      "type": "string",
+                      "pattern": "^sha256:[0-9a-f]{64}$"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "id",
+                    "revision",
+                    "digest"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "classifier": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "classifier"
+                  ]
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2048
+                },
+                "revision": {
+                  "type": "string",
+                  "pattern": "^[1-9][0-9]{0,5}$"
+                },
+                "digest": {
+                  "type": "string",
+                  "pattern": "^sha256:[0-9a-f]{64}$"
+                }
+              },
+              "required": [
+                "kind",
+                "id",
+                "revision",
+                "digest"
+              ],
+              "additionalProperties": false
+            },
+            "evidence": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "observation"
+                    ]
+                  },
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2048
+                  },
+                  "revision": {
+                    "type": "string",
+                    "pattern": "^[1-9][0-9]{0,5}$"
+                  },
+                  "digest": {
+                    "type": "string",
+                    "pattern": "^sha256:[0-9a-f]{64}$"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id",
+                  "revision",
+                  "digest"
+                ],
+                "additionalProperties": false
+              },
+              "maxItems": 32,
+              "minItems": 0
+            }
+          },
+          "required": [
+            "issuer",
+            "actor",
+            "scope",
+            "purpose",
+            "idempotency",
+            "input_cut",
+            "operation",
+            "subject",
+            "expected",
+            "classifier",
+            "evidence"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "issuer": {
+              "const": "BP02"
+            },
+            "actor": {
+              "type": "object"
+            },
+            "scope": {
+              "type": "object"
+            },
+            "purpose": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "idempotency": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "input_cut": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$"
+            },
+            "operation": {
+              "const": "consume"
+            },
+            "subject": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "skill-revision"
+                  ]
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2048
+                },
+                "revision": {
+                  "type": "string",
+                  "pattern": "^[1-9][0-9]{0,5}$"
+                },
+                "digest": {
+                  "type": "string",
+                  "pattern": "^sha256:[0-9a-f]{64}$"
+                }
+              },
+              "required": [
+                "kind",
+                "id",
+                "revision",
+                "digest"
+              ],
+              "additionalProperties": false
+            },
+            "classification": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "skill-classification"
+                  ]
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2048
+                },
+                "revision": {
+                  "type": "string",
+                  "pattern": "^[1-9][0-9]{0,5}$"
+                },
+                "digest": {
+                  "type": "string",
+                  "pattern": "^sha256:[0-9a-f]{64}$"
+                }
+              },
+              "required": [
+                "kind",
+                "id",
+                "revision",
+                "digest"
+              ],
+              "additionalProperties": false
+            },
+            "classifier": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "classifier"
+                  ]
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2048
+                },
+                "revision": {
+                  "type": "string",
+                  "pattern": "^[1-9][0-9]{0,5}$"
+                },
+                "digest": {
+                  "type": "string",
+                  "pattern": "^sha256:[0-9a-f]{64}$"
+                }
+              },
+              "required": [
+                "kind",
+                "id",
+                "revision",
+                "digest"
+              ],
+              "additionalProperties": false
+            },
+            "evidence": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "observation"
+                    ]
+                  },
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2048
+                  },
+                  "revision": {
+                    "type": "string",
+                    "pattern": "^[1-9][0-9]{0,5}$"
+                  },
+                  "digest": {
+                    "type": "string",
+                    "pattern": "^sha256:[0-9a-f]{64}$"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id",
+                  "revision",
+                  "digest"
+                ],
+                "additionalProperties": false
+              },
+              "maxItems": 32,
+              "minItems": 0
+            }
+          },
+          "required": [
+            "issuer",
+            "actor",
+            "scope",
+            "purpose",
+            "idempotency",
+            "input_cut",
+            "operation",
+            "subject",
+            "classification",
+            "classifier",
+            "evidence"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "envelope": {
+      "type": "object",
+      "properties": {
+        "database": {
+          "$ref": "#/$defs/database"
+        },
+        "request": {
+          "$ref": "#/$defs/request"
+        },
+        "payload_digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "database",
+        "request",
+        "payload_digest"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

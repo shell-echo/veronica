@@ -1,0 +1,12 @@
+{
+  "cases": [
+    "closed-declarative-content-no-grants",
+    "nested-executable-not-hidden-by-wrapper",
+    "metadata-and-observations-not-authority",
+    "missing-or-outside-closure-unresolved",
+    "content-and-classifier-drift",
+    "classification-not-use-or-maturity",
+    "immutable-identity-and-reclassification",
+    "replay-and-recovery"
+  ]
+}

@@ -131,8 +131,10 @@ BP04 继续拥有运行租约与调度；本切片不替代这些拥有者，也
 见 [CT12 审查记录](plans/contract_foundation/CT12_REVIEW.md)。BP03 安全／数据／授权、
 BP04 attempt／transport／cleanup 和 BP01 Context 消费边界保持独立。
 
-**下一项：F02.6 Skill 内容身份与分类。**
-先索引独立实施计划，锁定 accepted r27 member03 Skill／F7 与 ADR-BP02-007-R1。
+**当前切片：[CT13 F02.6 Skill 内容身份与分类](plans/CT13_SKILL_CONTENT_IDENTITY_AND_CLASSIFICATION.md)。**
+已索引为 `in_progress / independent-review`，锁定 accepted r27 member03 Skill／F7 与 ADR-BP02-007-R1。
+有限实现已完成，当前／无 Git 均通过 8 场景、45 项测试，CT02 33 项回归通过；独立审查与收口待完成。
+详见 [CT13 审查记录](plans/contract_foundation/CT13_REVIEW.md)。
 内容闭包与分类不替代 BP03 Skill safety，也不签发 F08 安装／激活或互操作决定。
 [义务清单](plans/contract_foundation/AUTHORITY_INVENTORY.md) 的 F02 仅作范围导览；权威来源仍是 accepted r27。
 随后还有 F03—F11 领域规则、
@@ -142,7 +144,7 @@ CT01—CT05 保持各自已验证的 r26 输入；CT06—CT12 消费 r27；完�
 F00.3 的 Blueprint 完整性与接受机制继续原样复用；新 Contract 包与接受规则待领域定义闭合后完成。
 CT00—CT12 各自剩余 0 项；完整 Contract 和项目整体尚未完成。
 
-继续工作时先读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)、CT12 收口与 F02.6 权威输入，再索引后继计划。
+继续工作时先读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)、CT13 当前计划与其明确声明的权威输入。
 CT06—CT12 已关闭；其计划和审查记录供按需核对，不需要重复实施或重新审查。
 在当前 checkout 内先核对 branch/HEAD、working/staged/untracked；不要默认切到另一工作树，
 也不要把下方归档路线中的旧 next-action、unknown 或授权状态当作当前执行指令。

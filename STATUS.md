@@ -142,7 +142,7 @@ CT06—CT11 已关闭；其计划和审查记录供按需核对，不需要重�
 
 ## 当前剩余风险和成熟度边界
 
-- 本机已从迁移 bundle 恢复并通过九资产锁校验、新工具环境准入及 CT10 6 场景／43 测试。GitHub HTTPS 认证当前不可用，更晚远端更新尚未核对；按所有者授权从已验证的离线交接版继续，推送仍需当次授权。
+- 本机已从迁移 bundle 恢复并通过九资产锁校验、新工具环境准入及 CT10 6 场景／43 测试。2026-10-08 已通过 GitHub SSH 443 完成远端核对与 fetch；开发／备份分支仍与迁移交接一致，无新增上游提交。HTTPS 认证及 SSH 22 端口当前不可用，可经 `ssh.github.com:443` 并使用既有 `github.com` 主机密钥校验访问；本地成果尚未推送，推送仍需当次授权。
 
 - CT01-CT11 交付了有限基础 Schema／Fixture、执行、Context／Workspace／Conversation／Memory、Capability 身份／检查点、Provider 引用／生命周期消费、Artifact 身份／资格及组合参考模型；其余领域契约、F01 与拥有者的完整组合、完整 ConformanceSuite 和 ContractArtifactGate 尚未交付；
   后续 Application、集成、可靠性/安全/兼容、Kernel freeze 与部署/生产工作仍需各自验收。

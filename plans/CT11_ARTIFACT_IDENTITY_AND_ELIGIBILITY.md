@@ -108,8 +108,12 @@ commit; do not rewrite history. Remove only owned scratch after verification.
 
 Restoration passed all 28 package checksums, nine lock/admission asset checks and
 fresh local environment setup. CT10 isolated baseline passed 6 scenarios/43 tests.
-GitHub HTTPS authentication is unavailable, so later remote changes are unverified;
-work proceeds from the verified offline handoff under explicit owner authorization.
+Restoration initially used the verified offline handoff because HTTPS authentication
+was unavailable. On 2026-10-08, owner-requested SSH verification and fetch succeeded
+through ssh.github.com:443 with strict checking against the existing github.com
+host-key entry. Both remote branches still match the handoff; no newer upstream
+content requires integration. Local work remains unpushed. This status-only update
+passed path/text and Git checks by submitter self-review; candidate bytes are unchanged.
 Current and no-Git CT11 execution passed 8 scenarios and 37 tests. Restored CT10
 current/no-Git passed 6 scenarios and 43 tests; CT09 regression passed 63 tests.
 Both independent read-only security/reliability and semantic reviews of the exact

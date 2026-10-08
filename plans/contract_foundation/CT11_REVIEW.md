@@ -54,9 +54,13 @@ owners, global currentness, complete external journals, durable CAS/crash recove
 or BP04 physical delivery. They issue no real operation authorization or platform
 Gate. Full Contract and Application remain incomplete.
 
-GitHub HTTPS authentication was unavailable on the restored computer; newer remote
-commits remain unverified. Offline continuation was explicitly authorized, and no
-push was performed. Follow the [CT11 plan](../CT11_ARTIFACT_IDENTITY_AND_ELIGIBILITY.md)
+Initial restoration proceeded offline under explicit authorization because HTTPS
+authentication was unavailable. Owner-requested SSH verification and fetch on
+2026-10-08 succeeded via ssh.github.com:443 with the existing trusted github.com
+host-key entry; the development and backup branches still match the handoff.
+The remote-update uncertainty is closed. No push was performed. This later
+status-only correction is submitter-self-reviewed; it does not change the
+independently reviewed candidate or its validation evidence. Follow the [CT11 plan](../CT11_ARTIFACT_IDENTITY_AND_ELIGIBILITY.md)
 for scope and authority. Next is a separately indexed F02.5 Transformation slice;
 F02.6, F03-F11, full owner composition, Contract acceptance and Application remain
 later work without an invented fixed step count.

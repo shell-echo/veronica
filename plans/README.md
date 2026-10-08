@@ -23,7 +23,8 @@ A/B/C 全部完成，当前／无 Git 78 个样例、32 项测试通过，安全
 [CT09 Capability 身份与检查点](CT09_CAPABILITY_IDENTITY_AND_CHECKPOINTS.md) 已 `accepted / capability-identity-checkpoints-slice-closed`；当前／无 Git 14 个场景、63 项测试通过，所有发现关闭，最终安全／语义独立复审各 **0/0/0**，本切片剩余 0 项。
 [CT10 Provider 引用与生命周期消费](CT10_PROVIDER_REFERENCES_AND_LIFECYCLE_CONSUMPTION.md) 已 `accepted / provider-references-lifecycle-consumption-slice-closed`；当前／无 Git 6 个场景、43 项测试及 CT09 63 项回归通过，两项 Major 全部关闭，最终安全／语义独立复审各 **0/0/0**，本切片剩余 0 项。
 [CT11 Artifact 身份、提升与交付资格](CT11_ARTIFACT_IDENTITY_AND_ELIGIBILITY.md) 已 `accepted / artifact-identity-eligibility-slice-closed`；当前／无 Git 8 场景、37 测试通过，安全／可靠性与语义独立审查各 0/0/0，本切片剩余 0 项。下一项先索引 F02.5 Transformation 独立计划，锁定 accepted r27 member03 Transformation／ADR-BP02-006-R1 并保留 BP03、BP04 与 BP01 消费边界；F02.6、F03—F11、完整 Contract 和 Application 尚待后续交付。
-CT01—CT05 保持各自 r26 输入；CT06—CT11 只消费已接受 r27，完整 Contract 和 Application 仍未完成。
+[CT12 Transformation 生命周期与语义完成](CT12_TRANSFORMATION_LIFECYCLE_AND_COMPLETION.md) 为 `in_progress / independent-review`；当前／无 Git 8 场景、39 测试及 CT11／CT10 回归通过，独立审查与收口待完成。
+CT01—CT05 保持各自 r26 输入；CT06—CT12 只消费已接受 r27，完整 Contract 和 Application 仍未完成。
 
 T1-T7 均有已接受的受限 pass；实验调用全部消费，不再重跑。
 

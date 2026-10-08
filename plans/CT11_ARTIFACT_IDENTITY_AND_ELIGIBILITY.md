@@ -2,7 +2,8 @@
 
 ## Status and authorization
 
-`in_progress / verification-and-review`. The owner authorized restoration, this next slice,
+`accepted / artifact-identity-eligibility-slice-closed`. All three phases are complete; this slice has zero remaining actions.
+The owner authorized restoration, this next slice,
 verification, independent review, corrections and local commits. No push is
 authorized. The clean execution baseline is locked only in task context.
 
@@ -109,7 +110,17 @@ Restoration passed all 28 package checksums, nine lock/admission asset checks an
 fresh local environment setup. CT10 isolated baseline passed 6 scenarios/43 tests.
 GitHub HTTPS authentication is unavailable, so later remote changes are unverified;
 work proceeds from the verified offline handoff under explicit owner authorization.
-No scope deviation. Implementation is complete; final current/no-Git validation,
-independent review and local closeout remain. F02.5/F02.6, F03-F11, full Contract composition and
-Application are separate future work. Finite assertions cannot prove production
+Current and no-Git CT11 execution passed 8 scenarios and 37 tests. Restored CT10
+current/no-Git passed 6 scenarios and 43 tests; CT09 regression passed 63 tests.
+Both independent read-only security/reliability and semantic reviews of the exact
+committed candidate returned 0 blocker / 0 major / 0 minor, with no open findings.
+Source pins, 12-path allowlist, text/local links, syntax and Git checks passed.
+Protected inputs are unchanged; owned validation scratch is removed.
+The two reviewer roles were configured as gpt-6-sol/xhigh; actual runtime model
+metadata was not exposed. No scope deviation. This finite slice is complete.
+Next is a separately indexed F02.5 Transformation slice; its lifecycle and semantic
+completion authority must be read from accepted r27 before implementation.
+F02.6, F03-F11, full Contract composition and Application are separate future work. Finite assertions cannot prove production
 freshness, authenticated owners, durable concurrency or physical delivery.
+
+Full verification and review limits are recorded in [CT11 review](contract_foundation/CT11_REVIEW.md).

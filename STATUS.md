@@ -4,7 +4,7 @@
 
 **当前选定已接受 Blueprint 为 r27；BP01 执行状态机补全已按所有者确认的精确方案落库。**
 r27 包含闭合 WorkOrder／AgentRun 状态、转换和收敛规则；当前／无 Git strict accepted-consumption 均通过。
-实际交付的两份独立复核均为 0/0/0；CT06 执行状态机、CT07 Context／Workspace／恢复观察、CT08 Conversation／Memory 组合、CT09 Capability 身份／检查点及 CT10 Provider 引用／生命周期消费切片均已完成并通过复审。CT01—CT05 是各自锁定 r26 的有限静态候选；
+实际交付的两份独立复核均为 0/0/0；CT06 执行状态机、CT07 Context／Workspace／恢复观察、CT08 Conversation／Memory 组合、CT09 Capability 身份／检查点、CT10 Provider 引用／生命周期消费及 CT11 Artifact 身份／交付资格切片均已完成并通过复审。CT01—CT05 是各自锁定 r26 的有限静态候选；
 完整 Contract、Application、平台 Kernel freeze、Gate、部署和生产批准尚未交付。
 
 ## 当前已接受架构与信任输入
@@ -115,19 +115,26 @@ Port／Profile 精确身份、兼容关系、非授权分类、作用域绑定�
 见 [审查记录](plans/contract_foundation/CT10_REVIEW.md)。BP03 继续拥有 Credential／信任／数据／授权，
 BP04 继续拥有运行租约与调度；本切片不替代这些拥有者，也不签发真实激活或调用权限。
 
-**当前切片：[CT11 Artifact 身份、提升与交付资格](plans/CT11_ARTIFACT_IDENTITY_AND_ELIGIBILITY.md)，`in_progress / verification-and-review`。**
-已实现 r27 member03／ADR-BP02-005-R1 的有限身份、内容版本、提升和独立资格模型；
-当前／无 Git 验证及独立审查完成前不声明切片接受。BP03 谓词和 BP04 物理交付边界保持独立。
+[CT11 Artifact 身份、提升与交付资格](plans/CT11_ARTIFACT_IDENTITY_AND_ELIGIBILITY.md)
+已 `accepted / artifact-identity-eligibility-slice-closed`，本切片剩余 **0 项**。
+逻辑身份、不可变内容版本、Digest／长度／来源／创建决定、完整载荷幂等提升请求、
+独立正负资格决策及交付前置消费已实现为有限未发行候选。当前／无 Git 均通过
+**8 个场景、37 项测试**；CT10 43 项、CT09 63 项回归通过。安全／可靠性与语义独立审查各 **0/0/0**；
+见 [CT11 审查记录](plans/contract_foundation/CT11_REVIEW.md)。BP03 谓词及 BP04 物理交付边界保持独立。
+
+**下一项：F02.5 Transformation 生命周期与语义完成。**
+先索引独立实施计划，锁定 accepted r27 member03 Transformation 章节和 ADR-BP02-006-R1，
+保留 BP03 安全／数据／授权谓词、BP04 attempt／transport／cleanup 与 BP01 Context 消费边界。
 [义务清单](plans/contract_foundation/AUTHORITY_INVENTORY.md) 的 F02 仅作范围导览；权威来源仍是 accepted r27。
-随后还有 F02.5 Transformation／F02.6 Skill，以及 F03—F11 领域规则、
+随后还有 F02.6 Skill，以及 F03—F11 领域规则、
 F01 与各拥有者的完整组合、完整 Contract 收口和 Application；这些尚未拆成固定数量的实施步骤。
 完整拥有者决策、跨域组合和真实恢复／并发保证不能由有限 oracle 替代。
-CT01—CT05 保持各自已验证的 r26 输入；CT06—CT10 消费 r27；完整 Contract 组合时需要单独核对兼容性。
+CT01—CT05 保持各自已验证的 r26 输入；CT06—CT11 消费 r27；完整 Contract 组合时需要单独核对兼容性。
 F00.3 的 Blueprint 完整性与接受机制继续原样复用；新 Contract 包与接受规则待领域定义闭合后完成。
-CT00—CT10 各自剩余 0 项；完整 Contract 和项目整体尚未完成。
+CT00—CT11 各自剩余 0 项；完整 Contract 和项目整体尚未完成。
 
-继续工作时先读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md) 和 CT11 当前计划与精确输入。
-CT06—CT10 已关闭；其计划和审查记录供按需核对，不需要重复实施或重新审查。
+继续工作时先读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)、CT11 收口与 F02.5 权威输入，再索引后继计划。
+CT06—CT11 已关闭；其计划和审查记录供按需核对，不需要重复实施或重新审查。
 在当前 checkout 内先核对 branch/HEAD、working/staged/untracked；不要默认切到另一工作树，
 也不要把下方归档路线中的旧 next-action、unknown 或授权状态当作当前执行指令。
 换机按 [交接说明](plans/REPOSITORY_HANDOFF.md) 获取当前分支后执行同样读取顺序；
@@ -137,7 +144,7 @@ CT06—CT10 已关闭；其计划和审查记录供按需核对，不需要重�
 
 - 本机已从迁移 bundle 恢复并通过九资产锁校验、新工具环境准入及 CT10 6 场景／43 测试。GitHub HTTPS 认证当前不可用，更晚远端更新尚未核对；按所有者授权从已验证的离线交接版继续，推送仍需当次授权。
 
-- CT01-CT10 交付了有限基础 Schema／Fixture、执行、Context／Workspace／Conversation／Memory、Capability 身份／检查点、Provider 引用／生命周期消费及组合参考模型；其余领域契约、F01 与拥有者的完整组合、完整 ConformanceSuite 和 ContractArtifactGate 尚未交付；
+- CT01-CT11 交付了有限基础 Schema／Fixture、执行、Context／Workspace／Conversation／Memory、Capability 身份／检查点、Provider 引用／生命周期消费、Artifact 身份／资格及组合参考模型；其余领域契约、F01 与拥有者的完整组合、完整 ConformanceSuite 和 ContractArtifactGate 尚未交付；
   后续 Application、集成、可靠性/安全/兼容、Kernel freeze 与部署/生产工作仍需各自验收。
 - CT09 底层 fixture checker 验证选中的 predicate 链；完整消费还需要排除同一 issuer／role／request 的冲突 current assertion。CT10 已在 Provider 与嵌套 CT09 消费入口补充检查，其它后继组合也必须落实该前置条件，不能把底层 primitive 单独作为完整拥有者裁决。
 - 初始公开扩展目标集合明确为零；目前没有 PublicExtensionPort 兼容承诺。Kernel 的双真实实现、

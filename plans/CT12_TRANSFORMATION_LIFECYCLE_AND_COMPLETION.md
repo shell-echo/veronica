@@ -2,7 +2,8 @@
 
 ## Status and authorization
 
-`in_progress / independent-re-review`. The owner authorized this next slice, repository
+`accepted / transformation-lifecycle-completion-slice-closed`. All three phases
+are complete; this slice has zero remaining actions. The owner authorized repository
 implementation, verification, independent review and local commits. Push remains
 deferred. The clean execution baseline is locked only in task context.
 
@@ -113,9 +114,17 @@ and one Minor: stale next-action wording in the plan index. Corrections add
 all-target current validation and decision/consumption regressions, and align the
 current index. Corrected current/no-Git execution passed 8 scenarios and 42 tests;
 changed paths, text/local links, syntax and Git checks passed. Upstream bytes are
-unchanged, so the passing CT11/CT10 regression evidence still applies. Independent
-re-review and closeout remain. No scope
+unchanged, so the passing CT11/CT10 regression evidence still applies. Both final
+independent security/reliability and semantic re-reviews returned
+0 blocker / 0 major / 0 minor. All findings are closed. Reviewers were read-only
+and confirmed no running commands or scratch; owned no-Git scratch is removed.
+Reviewer configuration was gpt-6-sol/xhigh; actual runtime model metadata was not
+exposed. Final status/index/review updates passed submitter path/text/link and Git
+checks; reviewed candidate code is unchanged. No scope
 deviation. Finite synthetic owners do not authenticate production decisions,
 establish remote freshness, prove semantic quality of arbitrary transformations,
-perform delivery or qualify the full Contract. F02.6, F03-F11, full owner
-composition and Application remain separately planned future work.
+perform delivery or qualify the full Contract. Next is separately indexed F02.6
+Skill content identity/classification, locked to r27 member03 Skill/F7 and
+ADR-BP02-007-R1; BP03 safety and F08 installation/activation/interoperability remain
+separate owner work. F03-F11, full owner composition and Application remain future
+work. Local commits remain unpushed. See [CT12 review](contract_foundation/CT12_REVIEW.md).

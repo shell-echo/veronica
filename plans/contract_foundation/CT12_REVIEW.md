@@ -1,6 +1,7 @@
 # CT12 verification and independent review
 
-Status: corrected verification complete, independent re-review pending. Reviewers receive the exact candidate commit in task context;
+Status: accepted; verification, correction and independent re-review complete.
+Reviewers received the exact candidate commit in task context;
 commit provenance is not an architecture input and is not copied here.
 
 The candidate consumes accepted r27 member03 Transformation/F6 and
@@ -20,8 +21,14 @@ unproduced target at decision/consumption (produced targets retain exact output
 head/predecessor checks), adds absent/existing target and consume regressions,
 and synchronizes the current index. Corrected current/no-Git execution each passed
 8 scenarios and 42 tests; paths, text/links, syntax and Git checks passed. CT11/CT10
-are unchanged and their regression evidence remains applicable. Independent
-re-review is pending.
+are unchanged and their regression evidence remains applicable. Both final
+independent security/reliability and semantic re-reviews returned
+**0 blocker / 0 major / 0 minor**. The Major and Minor are closed. Each reviewer
+independently ran the corrected 42 tests and 8 scenarios and checked Git diffs.
+The main writer verified the combined source/target current paths, actual CT11/CT10
+calls, negative assertions, allowlist and final evidence. Final status/index/review
+metadata passed submitter path/text/link and Git checks without changing reviewed
+candidate code. Owned scratch is removed; all review/test commands have ended.
 The configured reviewer
 role is gpt-6-sol/xhigh; actual runtime model metadata is not exposed by the tools.
 No production freshness, authenticated authority, durable concurrency, actual

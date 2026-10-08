@@ -1,7 +1,7 @@
 # CT13 verification and independent review
 
-Status: corrected verification complete; independent re-review pending.
-reviewers receive the exact candidate commit only in task context.
+Status: accepted; verification, correction and independent re-review complete.
+Reviewers received the exact candidate commit only in task context.
 
 Scope is accepted r27 F02.6 Skill content identity/classification, with BP03 safety
 and F08 lifecycle/interoperability separate. The candidate reuses pinned JSON/JCS,
@@ -20,8 +20,14 @@ reproduced the classifier path. The correction remembers every supplied row's
 highest revision and adds omission/restart/real-successor regressions for all
 three input kinds. Corrected current/no-Git isolated execution each passed
 8 scenarios and 48 tests; paths, text/local links, syntax and Git checks passed.
-CT02 remains unchanged and its 33-test regression evidence applies. Independent
-re-review remains; no finding is called closed before that review.
+CT02 remains unchanged and its 33-test regression evidence applies. Final
+independent security/reliability and semantic re-reviews both returned
+**0 blocker / 0 major / 0 minor**. The Major is closed. Each reviewer independently
+ran the corrected 48 tests/8 scenarios and checked Git diffs. The main writer
+verified the combined closure/current/coverage paths, failure assertions, recovery,
+allowlist and evidence. All test/review commands ended and owned scratch is removed.
+Final status/index/review updates passed submitter path/text/link and Git checks;
+reviewed candidate code and protected inputs are unchanged.
 Reviewer role configuration is gpt-6-sol/xhigh; actual runtime model metadata is
 not exposed by the tools.
 The finite evidence does not authenticate remote owners, prove arbitrary program

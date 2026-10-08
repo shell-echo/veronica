@@ -5,7 +5,7 @@
 
 当前架构输入 **r27 已正式接受**。BP01 执行状态机补全方案的两份最终独立审查各 **0/0/0**，
 所有者已确认精确发行／接受；实际包／记录逐字节一致，当前及无 Git strict accepted-consumption 通过。
-实际交付两份独立复核均为 0/0/0，补全切片已关闭；CT06—CT12 均已完成。当前实施 CT13 F02.6 Skill 内容身份与分类。完整 Contract 和 Application 尚未交付。
+实际交付两份独立复核均为 0/0/0，补全切片已关闭；CT06—CT13 均已完成。下一项为 F03.1 业务投影与 WorkOrder 准入。完整 Contract 和 Application 尚未交付。
 [CT00 Contract foundation](CT00_CONTRACT_FOUNDATION.md) 已 `accepted / foundation-closed`：三项交付完成，两份独立复审均 `0/0/0`，剩余 0 项。
 [CT01 身份与引用编码](contract_foundation/CONTRACT_DELIVERY.md) 已 `accepted / identity-reference-slice-closed`：
 A/B/C 全部完成，当前／无 Git 78 个样例、32 项测试通过，安全与语义最终独立审查各 **0/0/0**，剩余 0 项。
@@ -24,7 +24,7 @@ A/B/C 全部完成，当前／无 Git 78 个样例、32 项测试通过，安全
 [CT10 Provider 引用与生命周期消费](CT10_PROVIDER_REFERENCES_AND_LIFECYCLE_CONSUMPTION.md) 已 `accepted / provider-references-lifecycle-consumption-slice-closed`；当前／无 Git 6 个场景、43 项测试及 CT09 63 项回归通过，两项 Major 全部关闭，最终安全／语义独立复审各 **0/0/0**，本切片剩余 0 项。
 [CT11 Artifact 身份、提升与交付资格](CT11_ARTIFACT_IDENTITY_AND_ELIGIBILITY.md) 已 `accepted / artifact-identity-eligibility-slice-closed`；当前／无 Git 8 场景、37 测试通过，安全／可靠性与语义独立审查各 0/0/0，本切片剩余 0 项。其后继 CT12 已索引并实施。
 [CT12 Transformation 生命周期与语义完成](CT12_TRANSFORMATION_LIFECYCLE_AND_COMPLETION.md) 已 `accepted / transformation-lifecycle-completion-slice-closed`；目标漂移 Major 与索引状态 Minor 均关闭。当前／无 Git 8 场景、42 测试及 CT11 37 项／CT10 43 项回归通过，最终安全／可靠性与语义独立复审各 0/0/0，本切片剩余 0 项。其后继 CT13 已索引并开始实施；F03—F11、完整 Contract 和 Application 尚待交付。
-[CT13 Skill 内容身份与分类](CT13_SKILL_CONTENT_IDENTITY_AND_CLASSIFICATION.md) 为 `in_progress / independent-re-review`；已见高版本省略后恢复旧分类的 Major 已修正并复验，当前／无 Git 8 场景、48 测试及 CT02 33 项回归通过。独立复审与收口待完成；BP03 safety 和 F08 lifecycle 所有权保持独立。
+[CT13 Skill 内容身份与分类](CT13_SKILL_CONTENT_IDENTITY_AND_CLASSIFICATION.md) 已 `accepted / skill-content-classification-slice-closed`；已见高版本省略后恢复旧分类的 Major 已关闭。当前／无 Git 8 场景、48 测试及 CT02 33 项回归通过，最终安全／可靠性与语义独立复审各 0/0/0，本切片剩余 0 项。BP03 safety 和 F08 lifecycle 所有权保持独立。下一项先索引 F03.1 业务投影与 WorkOrder 准入独立计划，锁定 r27 member04 相关章节及 ADR-BP03-001-R1；保留 BusinessApplication 原始事实、BP03 投影／准入和 BP01 消费边界。
 CT01—CT05 保持各自 r26 输入；CT06—CT13 只消费已接受 r27，完整 Contract 和 Application 仍未完成。
 
 T1-T7 均有已接受的受限 pass；实验调用全部消费，不再重跑。

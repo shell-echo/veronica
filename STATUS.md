@@ -131,22 +131,28 @@ BP04 继续拥有运行租约与调度；本切片不替代这些拥有者，也
 见 [CT12 审查记录](plans/contract_foundation/CT12_REVIEW.md)。BP03 安全／数据／授权、
 BP04 attempt／transport／cleanup 和 BP01 Context 消费边界保持独立。
 
-**当前切片：[CT13 F02.6 Skill 内容身份与分类](plans/CT13_SKILL_CONTENT_IDENTITY_AND_CLASSIFICATION.md)。**
-已索引为 `in_progress / independent-re-review`，锁定 accepted r27 member03 Skill／F7 与 ADR-BP02-007-R1。
-修正版当前／无 Git 均通过 8 场景、48 项测试，CT02 33 项回归通过。
-已见高版本省略后恢复旧分类的 Major 已实施修正并复验；独立复审和收口待完成。
-详见 [CT13 审查记录](plans/contract_foundation/CT13_REVIEW.md)。
+[CT13 F02.6 Skill 内容身份与分类](plans/CT13_SKILL_CONTENT_IDENTITY_AND_CLASSIFICATION.md)
+已 `accepted / skill-content-classification-slice-closed`，本切片剩余 **0 项**。
+逻辑身份、不可变包修订、entry／dependency／内容闭包、Digest／长度／来源关系和三种分类结果
+已交付为有限未发行候选。当前／无 Git 均通过 **8 场景、48 项测试**，CT02 33 项回归通过。
+已见高版本省略后恢复旧分类的 Major 已关闭，最终安全／可靠性与语义独立复审各 **0/0/0**；
+见 [CT13 审查记录](plans/contract_foundation/CT13_REVIEW.md)。
 内容闭包与分类不替代 BP03 Skill safety，也不签发 F08 安装／激活或互操作决定。
+
+**下一项：F03.1 业务投影与 WorkOrder 准入。**
+先索引独立实施计划，锁定 accepted r27 member04 商业源事实／验证投影、WorkOrder admission
+章节与 ADR-BP03-001-R1。BusinessApplication 保留原始 Intent／Grant 所有权；BP03 拥有
+验证投影和准入决定，BP01 独立消费准入结果。
 [义务清单](plans/contract_foundation/AUTHORITY_INVENTORY.md) 的 F02 仅作范围导览；权威来源仍是 accepted r27。
-随后还有 F03—F11 领域规则、
+随后还有 F03 的其他规则、F04—F11、
 F01 与各拥有者的完整组合、完整 Contract 收口和 Application；这些尚未拆成固定数量的实施步骤。
 完整拥有者决策、跨域组合和真实恢复／并发保证不能由有限 oracle 替代。
-CT01—CT05 保持各自已验证的 r26 输入；CT06—CT12 消费 r27；完整 Contract 组合时需要单独核对兼容性。
+CT01—CT05 保持各自已验证的 r26 输入；CT06—CT13 消费 r27；完整 Contract 组合时需要单独核对兼容性。
 F00.3 的 Blueprint 完整性与接受机制继续原样复用；新 Contract 包与接受规则待领域定义闭合后完成。
-CT00—CT12 各自剩余 0 项；完整 Contract 和项目整体尚未完成。
+CT00—CT13 各自剩余 0 项；完整 Contract 和项目整体尚未完成。
 
-继续工作时先读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)、CT13 当前计划与其明确声明的权威输入。
-CT06—CT12 已关闭；其计划和审查记录供按需核对，不需要重复实施或重新审查。
+继续工作时先读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)、CT13 收口与 F03.1 权威输入，再索引后继计划。
+CT06—CT13 已关闭；其计划和审查记录供按需核对，不需要重复实施或重新审查。
 在当前 checkout 内先核对 branch/HEAD、working/staged/untracked；不要默认切到另一工作树，
 也不要把下方归档路线中的旧 next-action、unknown 或授权状态当作当前执行指令。
 换机按 [交接说明](plans/REPOSITORY_HANDOFF.md) 获取当前分支后执行同样读取顺序；
@@ -156,7 +162,7 @@ CT06—CT12 已关闭；其计划和审查记录供按需核对，不需要重�
 
 - 本机已从迁移 bundle 恢复并通过九资产锁校验、新工具环境准入及 CT10 6 场景／43 测试。2026-10-08 已通过 GitHub SSH 443 完成远端核对与 fetch；开发／备份分支仍与迁移交接一致，无新增上游提交。HTTPS 认证及 SSH 22 端口当前不可用，可经 `ssh.github.com:443` 并使用既有 `github.com` 主机密钥校验访问；本地成果尚未推送，推送仍需当次授权。
 
-- CT01-CT12 交付了有限基础 Schema／Fixture、执行、Context／Workspace／Conversation／Memory、Capability 身份／检查点、Provider 引用／生命周期消费、Artifact 身份／资格、Transformation 生命周期／完成及组合参考模型；其余领域契约、F01 与拥有者的完整组合、完整 ConformanceSuite 和 ContractArtifactGate 尚未交付；
+- CT01-CT13 交付了有限基础 Schema／Fixture、执行、Context／Workspace／Conversation／Memory、Capability 身份／检查点、Provider 引用／生命周期消费、Artifact 身份／资格、Transformation 生命周期／完成、Skill 内容身份／分类及组合参考模型；其余领域契约、F01 与拥有者的完整组合、完整 ConformanceSuite 和 ContractArtifactGate 尚未交付；
   后续 Application、集成、可靠性/安全/兼容、Kernel freeze 与部署/生产工作仍需各自验收。
 - CT09 底层 fixture checker 验证选中的 predicate 链；完整消费还需要排除同一 issuer／role／request 的冲突 current assertion。CT10 已在 Provider 与嵌套 CT09 消费入口补充检查，其它后继组合也必须落实该前置条件，不能把底层 primitive 单独作为完整拥有者裁决。
 - 初始公开扩展目标集合明确为零；目前没有 PublicExtensionPort 兼容承诺。Kernel 的双真实实现、

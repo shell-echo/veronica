@@ -2,7 +2,8 @@
 
 ## Status and authorization
 
-`in_progress / independent-re-review`. The owner authorized the next slice, verification,
+`accepted / skill-content-classification-slice-closed`. All three phases are
+complete; this slice has zero remaining actions. The owner authorized verification,
 independent review and local commits. Push remains deferred. The clean execution
 baseline is locked only in task context. No prior feasibility call is rerun.
 
@@ -123,8 +124,18 @@ classifier/content/observation omission, restart and real-successor recovery tes
 Corrected current/no-Git execution each passed 8 scenarios and 48 tests; paths,
 text/local links, syntax and Git checks passed. Upstream bytes are unchanged;
 the CT02 regression evidence still applies. Initial security review found no
-additional issues. Independent re-review of the correction and closeout remain.
-No deviation. Finite coverage assertions cannot authenticate classifier identity,
+additional issues. Both final independent security/reliability and semantic
+re-reviews returned 0 blocker / 0 major / 0 minor. The Major is closed. Each reviewer
+ran the corrected 48 tests and 8 scenarios and confirmed no writes, scratch or
+running commands. Reviewer configuration was gpt-6-sol/xhigh; actual runtime
+model metadata was not exposed. Owned no-Git scratch is removed. Final status,
+index and review metadata passed submitter path/text/link and Git checks without
+changing reviewed code. No deviation. Finite coverage assertions cannot authenticate classifier identity,
 prove arbitrary semantic behavior, production freshness, durable concurrency or
-real installation/execution. F03-F11, full owner composition, complete Contract
-and Application remain separately planned future work.
+real installation/execution. Next is F03.1 Business projection and WorkOrder
+admission; first index a separate plan and lock r27 member04 commercial projection,
+WorkOrder admission and ADR-BP03-001-R1 inputs. Original commercial facts remain
+BusinessApplication-owned; verified projections/admission are BP03-owned and BP01
+consumes admission separately. Other F03-F11 work, full owner composition, complete
+Contract and Application remain future work. Local commits are unpushed.
+See [CT13 review](contract_foundation/CT13_REVIEW.md).

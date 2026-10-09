@@ -2,7 +2,8 @@
 
 ## Status and phases
 
-`in_progress / candidate-rereview`. Owner authorization covers implementation,
+`accepted / technical-usage-recognition-application-slice-closed`. All three phases
+are complete; this slice has zero remaining items. Owner authorization covers implementation,
 verification, necessary independent review and local commits; push is deferred.
 Execution baseline is locked in task context from the clean current HEAD.
 
@@ -124,15 +125,20 @@ history rewrites. No deviations currently. Corrected current/no-Git each passed 
 23 scenarios. CT15 61 tests/14 scenarios passed; earlier candidate/tool/Blueprint
 bytes are unchanged. No-Git verification used 217 byte-identical spec files and the
 same separately checked admitted tool root, without copying an environment. Owned
-scratch is removed. Semantic review concluded 0/0/0. Security review found one
+scratch is removed. Initial semantic review concluded 0/0/0. Initial security review found one
 Major: replay of an unchanged historical request could fail after unrelated
 lineage additions because live continuity ran before replay lookup. Repair separates
 static envelope/schema/source/payload validation from new-request current-state
 validation; history lookup does not bypass byte binding, and new requests still
 require all continuity checks. Regression and current/no-Git revalidation passed.
-The repaired finding awaits exact candidate re-review before local closeout.
+Security/reliability and semantic independent re-reviews each concluded
+0 blocker / 0 major / 0 minor and closed the finding. Each reviewer independently
+ran all 23 scenarios; no open findings remain.
 Synthetic protected inputs cannot prove
 real authentication or complete external knowledge. Serial transactions do not prove
 durability, distributed concurrency or reliable physical recovery. F04.2 and later
 accounting rules, complete owner composition, full Contract and Application remain
 separate work, without a fixed number of remaining implementation steps.
+Next is an independently indexed F04.2 correction, reversal and late-original
+slice under accepted r27 member05 and ADR-BP03R1-001-R1. Reopen remains a Settlement
+authority input; a late original must not fabricate a correction predecessor.

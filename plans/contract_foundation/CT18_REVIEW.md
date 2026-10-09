@@ -1,7 +1,8 @@
 # CT18 verification and independent review
 
-Current state: the security-review Major is repaired and revalidated; independent
-re-review must close the finding. Acceptance remains open.
+Current state: accepted. The security-review Major is repaired, revalidated and
+closed by both independent re-reviews. This slice has zero remaining items and no
+open findings.
 
 The finite F04.1 oracle separates actual CT15 authorization evaluation for an
 accounting projection, registered protected sources, BP03R1 recognition and BP04
@@ -20,8 +21,8 @@ bindings. Tests cover historical execution authorization versus current accounti
 authority, source duplicates/conflicts, all decision outcomes, exact-unit quantities,
 zero non-authority, immutable application/reconciliation, CAS, detached recovery of
 observed high-water marks, and atomic failure including a clean retry. No core defect
-was found by the expanded test pass. Semantic independent review concluded 0/0/0;
-security/reliability review found 0 blocker / 1 major / 0 minor. Both independently
+was found by the expanded test pass. Initial semantic independent review concluded 0/0/0;
+initial security/reliability review found 0 blocker / 1 major / 0 minor. Both independently
 ran all 20 scenarios. The security reviewer additionally reproduced original-byte
 historical replay failing after unrelated lineage additions: current continuity was
 checked before replay lookup. Static byte/schema/source binding must remain mandatory,
@@ -30,12 +31,15 @@ The final 73/23 evidence supersedes the earlier test result. The regression repl
 an actual applied request after unrelated lineage growth, returns the same Entry
 without changing facts/history/knowledge, preserves detached results and recovery,
 rejects tampered request/input bytes and conflicting resigned payloads, and retains
-live lineage continuity checks for new requests. The repaired candidate awaits
-both exact independent re-reviews.
+live lineage continuity checks for new requests. Both exact independent re-reviews
+closed the Major and concluded **0 blocker / 0 major / 0 minor**. Each independently
+ran all 23 scenarios and checked the repair diff; neither claimed to repeat the full
+suite or no-Git validation. Both confirmed unchanged candidate/clean trees and the
+normal completion of their own test processes.
 
-Main owns core implementation/integration; a test-only implementation agent owns
-the test file and fixture index while assigned. Independent reviewers receive an
-exact committed candidate after writers stop and write no files. Role configuration
+Main owns core implementation/integration; a test-only implementation agent owned
+the test file and fixture index while assigned and stopped writing before review.
+Independent reviewers inspected exact committed candidates and wrote no files. Role configuration
 is gpt-6-sol/xhigh; actual runtime model metadata is unexposed, as already disclosed.
 
 Synthetic protected inputs and serial transitions do not prove authentication,

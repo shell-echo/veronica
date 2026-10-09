@@ -4,7 +4,7 @@
 
 **当前选定已接受 Blueprint 为 r27；BP01 执行状态机补全已按所有者确认的精确方案落库。**
 r27 包含闭合 WorkOrder／AgentRun 状态、转换和收敛规则；当前／无 Git strict accepted-consumption 均通过。
-实际交付的两份独立复核均为 0/0/0；CT06 执行状态机、CT07 Context／Workspace／恢复观察、CT08 Conversation／Memory 组合、CT09 Capability 身份／检查点、CT10 Provider 引用／生命周期消费、CT11 Artifact 身份／交付资格、CT12 Transformation、CT13 Skill、CT14 业务投影／准入、CT15 授权收缩／操作授权、CT16 Approval 使用／只缩小权限的控制、CT17 Credential 授权／材料释放、CT18 技术用量确认／Entry 应用及 CT19 冲正／撤销／迟到原始项切片均已完成并通过复审。CT01—CT05 是各自锁定 r26 的有限静态候选；
+实际交付的两份独立复核均为 0/0/0；CT06 执行状态机、CT07 Context／Workspace／恢复观察、CT08 Conversation／Memory 组合、CT09 Capability 身份／检查点、CT10 Provider 引用／生命周期消费、CT11 Artifact 身份／交付资格、CT12 Transformation、CT13 Skill、CT14 业务投影／准入、CT15 授权收缩／操作授权、CT16 Approval 使用／只缩小权限的控制、CT17 Credential 授权／材料释放、CT18 技术用量确认／Entry 应用、CT19 冲正／撤销／迟到原始项及 CT20 Budget 授权／账本切片均已完成并通过复审。CT01—CT05 是各自锁定 r26 的有限静态候选；
 完整 Contract、Application、平台 Kernel freeze、Gate、部署和生产批准尚未交付。
 
 ## 当前已接受架构与信任输入
@@ -185,17 +185,24 @@ BP04 原子应用精确获准的 Entry、幂等声明及当前水位。Provider 
 见 [CT19 审查记录](plans/contract_foundation/CT19_REVIEW.md)。锁定 accepted r27 member05
 及 ADR-BP03R1-001-R1；保持不可变因果前驱、同作用域／维度／单位与不超额撤销。
 迟到原始项须消费适用的 Settlement 重新打开决定，不能伪造冲正前驱；BP04 仍只应用精确获准事实。
-**当前为 CT20 / F04.3 Budget。** 已索引[独立实施计划](plans/CT20_BUDGET_AUTHORIZATION_AND_LEDGER.md)，状态为 `in_progress / budget-corrected-candidate-review`；修正版当前／无 Git 各 36 测试／32 场景、CT15 61 测试／14 场景通过；新应用尝试消费边界 Major 已修复重验，独立复审和收口待完成。锁定 accepted r27 member05 与 ADR-BP03R1-002-R1，
-保留 Budget Accounting Authority、BP04 Capacity 与商业事实的所有权边界。
+[CT20 F04.3 Budget 授权与账本](plans/CT20_BUDGET_AUTHORIZATION_AND_LEDGER.md) 已
+`accepted / budget-authorization-ledger-slice-closed`，本切片剩余 **0 项**。
+修正版当前／无 Git 各 **36 测试／32 场景**、CT15 **61 测试／14 场景**回归通过。
+新应用尝试消费边界 Major 已关闭，安全／可靠性与语义独立复审各 **0/0/0**；
+见 [CT20 审查记录](plans/contract_foundation/CT20_REVIEW.md)。锁定 accepted r27 member05
+与 ADR-BP03R1-002-R1；Budget 决定、额度竞争、不可变账本与 BP04 原子应用保持独立，
+未知结果保留占用；新尝试验证当前输入，既有尝试保持精确收敛。
+**下一项为 F04.4 Settlement。** 先索引独立实施计划，锁定 accepted r27 member05 与
+ADR-BP03R1-003-R1，保留 Settlement closure／reopen／no-usage、Usage／Budget 与 BP04 应用边界。
 随后还有 F03 的其他规则、F04—F11、
 F01 与各拥有者的完整组合、完整 Contract 收口和 Application；这些尚未拆成固定数量的实施步骤。
 完整拥有者决策、跨域组合和真实恢复／并发保证不能由有限 oracle 替代。
-CT01—CT05 保持各自已验证的 r26 输入；CT06—CT19 消费 r27；完整 Contract 组合时需要单独核对兼容性。
+CT01—CT05 保持各自已验证的 r26 输入；CT06—CT20 消费 r27；完整 Contract 组合时需要单独核对兼容性。
 F00.3 的 Blueprint 完整性与接受机制继续原样复用；新 Contract 包与接受规则待领域定义闭合后完成。
-CT00—CT19 各自剩余 0 项；完整 Contract 和项目整体尚未完成。
+CT00—CT20 各自剩余 0 项；完整 Contract 和项目整体尚未完成。
 
-继续工作时先读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)，再按下一独立计划读取 F04.3 权威输入。
-CT06—CT19 已关闭；其计划和审查记录供按需核对，不需要重复实施或重新审查。
+继续工作时先读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)，再按下一独立计划读取 F04.4 权威输入。
+CT06—CT20 已关闭；其计划和审查记录供按需核对，不需要重复实施或重新审查。
 在当前 checkout 内先核对 branch/HEAD、working/staged/untracked；不要默认切到另一工作树，
 也不要把下方归档路线中的旧 next-action、unknown 或授权状态当作当前执行指令。
 换机按 [交接说明](plans/REPOSITORY_HANDOFF.md) 获取当前分支后执行同样读取顺序；
@@ -205,7 +212,7 @@ CT06—CT19 已关闭；其计划和审查记录供按需核对，不需要重�
 
 - 本机已从迁移 bundle 恢复并通过九资产锁校验、新工具环境准入及 CT10 6 场景／43 测试。2026-10-08 已通过 GitHub SSH 443 完成远端核对与 fetch；开发／备份分支仍与迁移交接一致，无新增上游提交。HTTPS 认证及 SSH 22 端口当前不可用，可经 `ssh.github.com:443` 并使用既有 `github.com` 主机密钥校验访问；本地成果尚未推送，推送仍需当次授权。
 
-- CT01-CT19 交付了有限基础 Schema／Fixture、执行、Context／Workspace／Conversation／Memory、Capability 身份／检查点、Provider 引用／生命周期消费、Artifact 身份／资格、Transformation 生命周期／完成、Skill 内容身份／分类、业务验证投影／准入、授权收缩／操作授权、Approval 原子使用／只缩小权限的控制、Credential 授权／材料释放、技术用量确认／Entry 应用、冲正／撤销／迟到原始项及组合参考模型；合成输入与串行 CAS 不证明真实认证、分布式并发或持久事务；其余领域契约、F01 与拥有者的完整组合、完整 ConformanceSuite 和 ContractArtifactGate 尚未交付；
+- CT01-CT20 交付了有限基础 Schema／Fixture、执行、Context／Workspace／Conversation／Memory、Capability 身份／检查点、Provider 引用／生命周期消费、Artifact 身份／资格、Transformation 生命周期／完成、Skill 内容身份／分类、业务验证投影／准入、授权收缩／操作授权、Approval 原子使用／只缩小权限的控制、Credential 授权／材料释放、技术用量确认／Entry 应用、冲正／撤销／迟到原始项、Budget 授权／账本及组合参考模型；合成输入与串行 CAS 不证明真实认证、分布式并发或持久事务；其余领域契约、F01 与拥有者的完整组合、完整 ConformanceSuite 和 ContractArtifactGate 尚未交付；
   后续 Application、集成、可靠性/安全/兼容、Kernel freeze 与部署/生产工作仍需各自验收。
 - CT09 底层 fixture checker 验证选中的 predicate 链；完整消费还需要排除同一 issuer／role／request 的冲突 current assertion。CT10 已在 Provider 与嵌套 CT09 消费入口补充检查，其它后继组合也必须落实该前置条件，不能把底层 primitive 单独作为完整拥有者裁决。
 - 初始公开扩展目标集合明确为零；目前没有 PublicExtensionPort 兼容承诺。Kernel 的双真实实现、

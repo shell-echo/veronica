@@ -2,9 +2,10 @@
 
 ## Status and phases
 
-`in_progress / budget-corrected-candidate-review`. Initial reviews each found
-one Major in the new BP04 attempt consumption boundary. Repair and revalidation
-are complete; independent re-review and closeout remain. The owner authorized repository
+`accepted / budget-authorization-ledger-slice-closed`. All three phases are
+complete; this slice has zero remaining items. The new-attempt consumption Major
+is repaired, revalidated and closed by both independent re-reviews (each 0/0/0).
+The owner authorized repository
 implementation, validation, independent review and local commits. Push is deferred.
 The clean execution baseline is held only in the active task context.
 
@@ -121,8 +122,7 @@ update this plan before material scope/input changes.
 
 ## Rollback, deviations and remaining risks
 
-Preserve reviewable diffs. Committed repairs use new explicit commits. No deviations
-yet. Initial current/no-Git each passed 32 tests and 28 scenarios; CT15 regression passed
+Preserve reviewable diffs. Committed repairs use new explicit commits. No deviations. Initial current/no-Git each passed 32 tests and 28 scenarios; CT15 regression passed
 61 tests and 14 scenarios. All 233 exported spec files and four tracked tool inputs
 were byte-identical before/after validation, and owned export scratch is removed.
 Main self-check repaired the reservation-decrease release-proof gap; regression
@@ -132,7 +132,10 @@ repaired: every new attempt checks current inputs and the original deadline; fai
 consumption persists unresolved knowledge without a new attempt; already-started
 pending/unknown converges unchanged. Corrected current/no-Git each passed 36 tests
 and 32 scenarios; all 237 source/export files stayed byte-identical, and scratch
-was removed. Independent re-reviews and closeout remain.
+was removed. Independent security/reliability and semantic re-reviews each
+concluded 0 blocker / 0 major / 0 minor and closed the initial finding. Security
+independently ran 32 fixtures; semantic independently ran 32 fixtures and 36 tests.
+All reviewer processes exited. No open findings remain. This slice is closed.
 Protected synthetic inputs do
 not establish authentication or complete external knowledge. Serial replay does
 not prove distributed transaction safety. After this slice, F04.4 Settlement and

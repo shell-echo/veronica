@@ -1,11 +1,16 @@
 # 实施切片计划索引
 
+[CT23 同意与隐私](CT23_CONSENT_AND_PRIVACY.md) 当前
+`in_progress / independent-candidate-review`，锁定 accepted r27 member06 与
+ADR-BP03R2-002-R2。当前／无 Git 各 26 测试／17 场景和 CT22 32 项回归通过；
+261 个源码／导出文件前后字节一致，临时目录已移除。独立审查待完成。
+
 [CT22 数据分类与处理](CT22_DATA_CLASSIFICATION_AND_HANDLING.md) 已
 `accepted / data-classification-handling-slice-closed`，本切片剩余 **0 项**。
 当前／无 Git 各 **32 测试／20 场景**、CT15 **61 测试**通过；安全／可靠性和语义
 独立审查均 **0/0/0**，无开放 finding。锁定 accepted r27 member06 与 ADR-BP03R2-001-R1，
 保留分类、处理、四类独立谓词与真实 CT15 操作授权／消费边界。
-下一项为 F05.2 同意与隐私：先索引独立计划，锁定 accepted r27 member06 与
+后继 CT23 正在实施 F05.2 同意与隐私，锁定 accepted r27 member06 与
 ADR-BP03R2-002-R2，保留 BusinessApplication 原始来源、Consent Projection 与 Privacy Access 所有权。
 
 [CT21 Settlement 封账、重开与证明](CT21_SETTLEMENT_CLOSURE_REOPEN_AND_ATTESTATION.md)

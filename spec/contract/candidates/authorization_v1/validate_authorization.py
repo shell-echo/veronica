@@ -109,6 +109,13 @@ def contracts(child, parent):
             child['max_uses'] <= parent['max_uses'])
 
 
+def operation_fits(op, b):
+    return (op['action'] in b['actions'] and op['target'] in b['targets'] and
+        op['source_cut'] in b['source_cuts'] and op['payload_digest'] in b['payload_digests'] and
+        op['capability'] in b['capabilities'] and op['purpose'] == b['purpose'] and op['units'] <= b['max_uses'] and
+        b['valid_from'] <= op['valid_from'] and op['expires_at'] <= b['expires_at'])
+
+
 class Database(c.Database):
     def __init__(self, data, schemas, commercial_schemas):
         super().__init__(data, schemas)
@@ -276,20 +283,22 @@ class Model:
         pol = self.policy(db, q, now)
         return op, parent, refs, pol
 
+    def approval_input(self, db, q, now, op, policy):
+        # Standalone CT15 has no approval owner. An exact ref is not a grant.
+        need('approval' not in q and not op['approval_required'] and
+             policy['approval_mode'] == 'not-required', 'approval-owner-required')
+
     def evaluate(self, db, q, now):
         try:
             op, parent, refs, pol = self.operation_inputs(db, q, now)
             b = parent['boundary']
             # Every dimension is explicit; no absent dimension is a wildcard.
-            subset = (op['action'] in b['actions'] and op['target'] in b['targets'] and
-                op['source_cut'] in b['source_cuts'] and op['payload_digest'] in b['payload_digests'] and
-                op['capability'] in b['capabilities'] and op['purpose'] == b['purpose'] and op['units'] <= b['max_uses'] and
-                b['valid_from'] <= op['valid_from'] and op['expires_at'] <= b['expires_at'])
+            subset = operation_fits(op, b)
             if not subset or pol['effect'] == 'deny': return 'denied', 'explicit-boundary-denial', refs
             if pol['effect'] != 'allow': return 'unresolved', 'policy-unknown', refs
-            if (op['approval_required'] or op['credential_required'] or
-                pol['approval_mode'] != 'not-required' or pol['credential_mode'] != 'not-required'):
+            if op['credential_required'] or pol['credential_mode'] != 'not-required':
                 return 'unresolved', 'approval-or-credential-owner-required', refs
+            self.approval_input(db, q, now, op, pol)
             expected = c.digest(dict(chain=refs, operation=q['subject'], policy=q['policy'], source_base=self._base))
             need(len(q['predicates']) == len(ROLES), 'predicate-closure')
             prior = []

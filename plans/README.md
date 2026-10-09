@@ -1,11 +1,16 @@
 # 实施切片计划索引
 
+[CT16 Approval 使用与只缩小权限的控制](CT16_APPROVAL_USE_AND_REDUCTION_CONTROL.md) 已索引，
+`in_progress / candidate-review`。锁定 r27 F03.3／ADR-BP03-002-R1，组合 CT15 操作授权与
+不可变批准预留／消费；保留 BP01 执行与 BP04 传播边界。当前／无 Git 各 10 场景、52 测试，
+CT15 14 场景／60 测试、CT14 51 测试通过；当前剩余独立审查和本地收口。
+
 [CT15 授权收缩与操作授权](CT15_GRANT_CONTRACTION_AND_OPERATION_AUTHORIZATION.md) 已
 `accepted / grant-contraction-authorization-slice-closed`，本切片剩余 **0 项**。
 锁定 r27 F03.2；CT14 仅增加纳入源 Digest 的可选授权限制字段。主会话自检的策略要求遗漏 Major 已关闭。
 当前／无 Git 各 **14 场景、59 测试**、CT14 **51** 项／CT02 **33** 项回归通过；
-安全／可靠性与语义最终独立复审各 **0/0/0**。下一项为 F03.3 Approval／只缩小权限的控制：
-先索引独立计划，锁定 r27 member04 Approval and control boundary／F3／F5 与 ADR-BP03-002-R1，
+安全／可靠性与语义最终独立复审各 **0/0/0**。后继 CT16 已实施 F03.3 Approval／只缩小权限的控制，
+锁定 r27 member04 Approval and control boundary／F3／F5 与 ADR-BP03-002-R1，
 保留批准使用与操作授权的原子边界、BP01 执行及 BP04 传播所有权。完整 Contract 和 Application 仍未完成。
 
 [CT14 业务投影与 WorkOrder 准入](CT14_BUSINESS_PROJECTION_AND_WORKORDER_ADMISSION.md) 已
@@ -19,7 +24,7 @@ ADR-BP03-001-R1 和 CT14 GrantSnapshot 输入；保留 BP03 授权、BP01／BP02
 
 当前架构输入 **r27 已正式接受**。BP01 执行状态机补全方案的两份最终独立审查各 **0/0/0**，
 所有者已确认精确发行／接受；实际包／记录逐字节一致，当前及无 Git strict accepted-consumption 通过。
-实际交付两份独立复核均为 0/0/0，补全切片已关闭；CT06—CT15 均已完成。下一切片为 F03.3。完整 Contract 和 Application 尚未交付。
+实际交付两份独立复核均为 0/0/0，补全切片已关闭；CT06—CT15 均已完成，CT16 待独立审查。完整 Contract 和 Application 尚未交付。
 [CT00 Contract foundation](CT00_CONTRACT_FOUNDATION.md) 已 `accepted / foundation-closed`：三项交付完成，两份独立复审均 `0/0/0`，剩余 0 项。
 [CT01 身份与引用编码](contract_foundation/CONTRACT_DELIVERY.md) 已 `accepted / identity-reference-slice-closed`：
 A/B/C 全部完成，当前／无 Git 78 个样例、32 项测试通过，安全与语义最终独立审查各 **0/0/0**，剩余 0 项。

@@ -154,8 +154,10 @@ WorkOrder／根与子 AgentRun Grant、不可变三态操作授权、撤销及�
 主会话自检发现的上游策略 Approval／Credential 要求被忽略的 Major 已修正并经独立复审关闭；
 安全／可靠性与语义最终复审各 **0/0/0**，没有开放 finding。见 [CT15 审查记录](plans/contract_foundation/CT15_REVIEW.md)。
 
-**下一切片：F03.3 Approval 与只缩小权限的控制。** 先在计划索引建立独立实施计划，
-锁定 r27 member04 Approval and control boundary／F3／F5 与 ADR-BP03-002-R1。
+**当前切片：[CT16 Approval 使用与只缩小权限的控制](plans/CT16_APPROVAL_USE_AND_REDUCTION_CONTROL.md)。**
+已索引并开始实施，锁定 r27 member04 Approval and control boundary／F3／F5 与 ADR-BP03-002-R1。
+当前／无 Git 各 **10 场景、52 测试**，CT15 **14 场景／60 测试**及 CT14 **51 测试**通过；
+当前剩余独立审查、必要修正与本地收口。
 有限次数批准须在精确 `authorized` 操作授权提交时原子消费，后续派发失败不能返还次数；
 BP03 拥有批准与干预决定，BP01 应用执行控制，BP04 传播／协调已决定事实。Credential 仍由后继切片处理。
 [义务清单](plans/contract_foundation/AUTHORITY_INVENTORY.md) 的 F03 仅作范围导览；权威来源仍是 accepted r27。
@@ -166,7 +168,7 @@ CT01—CT05 保持各自已验证的 r26 输入；CT06—CT15 消费 r27；完�
 F00.3 的 Blueprint 完整性与接受机制继续原样复用；新 Contract 包与接受规则待领域定义闭合后完成。
 CT00—CT15 各自剩余 0 项；完整 Contract 和项目整体尚未完成。
 
-继续工作时先读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)、CT15 收口与 F03.3 权威输入。
+继续工作时先读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)、CT16 计划、CT15 组合入口与 F03.3 权威输入。
 CT06—CT15 已关闭；其计划和审查记录供按需核对，不需要重复实施或重新审查。
 在当前 checkout 内先核对 branch/HEAD、working/staged/untracked；不要默认切到另一工作树，
 也不要把下方归档路线中的旧 next-action、unknown 或授权状态当作当前执行指令。
@@ -177,7 +179,7 @@ CT06—CT15 已关闭；其计划和审查记录供按需核对，不需要重�
 
 - 本机已从迁移 bundle 恢复并通过九资产锁校验、新工具环境准入及 CT10 6 场景／43 测试。2026-10-08 已通过 GitHub SSH 443 完成远端核对与 fetch；开发／备份分支仍与迁移交接一致，无新增上游提交。HTTPS 认证及 SSH 22 端口当前不可用，可经 `ssh.github.com:443` 并使用既有 `github.com` 主机密钥校验访问；本地成果尚未推送，推送仍需当次授权。
 
-- CT01-CT14 交付了有限基础 Schema／Fixture、执行、Context／Workspace／Conversation／Memory、Capability 身份／检查点、Provider 引用／生命周期消费、Artifact 身份／资格、Transformation 生命周期／完成、Skill 内容身份／分类、业务验证投影／准入及组合参考模型；其余领域契约、F01 与拥有者的完整组合、完整 ConformanceSuite 和 ContractArtifactGate 尚未交付；
+- CT01-CT15 交付了有限基础 Schema／Fixture、执行、Context／Workspace／Conversation／Memory、Capability 身份／检查点、Provider 引用／生命周期消费、Artifact 身份／资格、Transformation 生命周期／完成、Skill 内容身份／分类、业务验证投影／准入、授权收缩／操作授权及组合参考模型；其余领域契约、F01 与拥有者的完整组合、完整 ConformanceSuite 和 ContractArtifactGate 尚未交付；
   后续 Application、集成、可靠性/安全/兼容、Kernel freeze 与部署/生产工作仍需各自验收。
 - CT09 底层 fixture checker 验证选中的 predicate 链；完整消费还需要排除同一 issuer／role／request 的冲突 current assertion。CT10 已在 Provider 与嵌套 CT09 消费入口补充检查，其它后继组合也必须落实该前置条件，不能把底层 primitive 单独作为完整拥有者裁决。
 - 初始公开扩展目标集合明确为零；目前没有 PublicExtensionPort 兼容承诺。Kernel 的双真实实现、

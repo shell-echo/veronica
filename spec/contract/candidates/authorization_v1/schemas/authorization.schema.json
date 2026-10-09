@@ -1671,6 +1671,36 @@
                   "type": "null"
                 }
               ]
+            },
+            "approval": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "approval-reservation"
+                  ]
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512
+                },
+                "revision": {
+                  "type": "string",
+                  "pattern": "^[1-9][0-9]{0,5}$"
+                },
+                "digest": {
+                  "type": "string",
+                  "pattern": "^sha256:[0-9a-f]{64}$"
+                }
+              },
+              "required": [
+                "kind",
+                "id",
+                "revision",
+                "digest"
+              ],
+              "additionalProperties": false
             }
           },
           "required": [

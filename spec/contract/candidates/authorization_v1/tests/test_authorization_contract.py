@@ -372,6 +372,11 @@ class AuthorizationTests(unittest.TestCase):
             for mode in ('required','unknown'):
                 b,m=ready();self.assertEqual(b.authorize(m,policy_changes={field:mode})['outcome'],'unresolved')
 
+    def test_standalone_approval_reference_cannot_grant(self):
+        for required in (False,True):
+            b,m=ready();b.op=b.advance(b.op,approval_required=required)
+            self.assertEqual(b.authorize(m,approval=ext('approval-reservation'))['outcome'],'unresolved')
+
     def test_grant_policy_requires_later_owners(self):
         for level in ('workorder','root','child'):
             for field in ('approval_mode','credential_mode'):

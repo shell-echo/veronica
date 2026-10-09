@@ -31,3 +31,8 @@ issuer authentication, durable reservation or production permission.
 
 See [encoding and limits](ENCODING.md), [plan](../../../../plans/CT15_GRANT_CONTRACTION_AND_OPERATION_AUTHORIZATION.md),
 [review](../../../../plans/contract_foundation/CT15_REVIEW.md) and [tool admission](../../../../tools/contract/README.md).
+
+CT16 adds an optional exact approval-reservation reference and a default-denying
+internal owner check for its atomic composition. Standalone CT15 still rejects
+required Approval or any supplied approval ref; a ref is never a Boolean override.
+See the [CT16 composition](../approval_v1/README.md) for its separate finite profile.

@@ -105,3 +105,11 @@ observation across events, not proof of remote currentness.
 Real source/policy authentication, live freshness, durable CAS/publication,
 actual use allocation, full owner composition, dispatch/fencing, complete Contract,
 Application and production safety require separate implementations and evidence.
+
+CT16's compatible optional `approval` field binds one exact reservation in an
+authorization request and therefore its semantic policy/predicate Digest. The
+default internal approval check remains fail-closed in standalone CT15. Only the
+integrated CT16 owned-state evaluator supports this input; it commits approval use
+and the actual authorization decision atomically. Credential and grant-level owner
+requirements keep their existing unresolved/rejection behavior. No serialized
+callback, Boolean or claimed approval outcome selects a more permissive checker.

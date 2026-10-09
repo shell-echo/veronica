@@ -1,0 +1,14 @@
+{
+  "cases": [
+    "authorization-atomically-consumes-approval",
+    "competing-final-use-reservations",
+    "denied-authorization-explicit-release",
+    "no-release-after-authorized-commit",
+    "publication-failure-is-atomic",
+    "replay-and-recovery-not-new-permission",
+    "revoke-stops-new-consumption",
+    "supporting-approval-never-authorizes-alone",
+    "reduction-does-not-write-execution",
+    "control-exact-authority-and-sequence"
+  ]
+}

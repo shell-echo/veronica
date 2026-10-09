@@ -1,0 +1,24 @@
+{
+  "cases": [
+    "signed-correction-chain",
+    "bounded-reversal",
+    "reopened-late-original",
+    "unknown-quarantine",
+    "atomic-publication-failure",
+    "late-original-recognition-and-correction",
+    "negative-correction-and-full-reversal",
+    "immutable-root-and-current-head",
+    "decision-successor-cas",
+    "governed-source-binding",
+    "reopen-required-after-closure",
+    "late-original-exclusion",
+    "not-applied-same-decision-retry",
+    "historical-idempotency-replay",
+    "late-publication-failure-atomic",
+    "closed-schema-precision",
+    "late-original-source-completeness",
+    "applied-old-decision-historical",
+    "lineage-growth-historical-replay",
+    "closed-input-high-water"
+  ]
+}

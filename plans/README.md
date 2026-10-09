@@ -1,11 +1,16 @@
 # 实施切片计划索引
 
+[CT19 冲正、撤销与迟到原始项](CT19_USAGE_CORRECTION_REVERSAL_AND_LATE_ORIGINALS.md)
+已索引，`in_progress / candidate-review`。锁定 accepted r27 F04.2 与 ADR-BP03R1-001-R1，
+复用 CT18 实际历史，保留 Usage 决定、Settlement 重新打开与 BP04 原子应用边界。
+当前／无 Git 各 29 测试／20 场景、CT18 73 测试／23 场景回归通过；剩余独立审查与本地收口。
+
 [CT18 技术用量确认与 Entry 应用](CT18_TECHNICAL_USAGE_RECOGNITION_AND_APPLICATION.md)
 已 `accepted / technical-usage-recognition-application-slice-closed`，本切片剩余 **0 项**。
 锁定 accepted r27 F04.1／ADR-BP03R1-001-R1，
 区分 BP03R1 投影／观察／确认与 BP04 原子应用。修正版当前／无 Git 各 23 场景／73 测试、
 CT15 14 场景／61 测试通过；历史重放 Major 已关闭，安全／可靠性与语义最终独立复审各 **0/0/0**。
-下一项为 F04.2 冲正、撤销与迟到原始项：先索引独立计划，锁定 accepted r27 member05
+后继 CT19 已索引 F04.2 冲正、撤销与迟到原始项，锁定 accepted r27 member05
 及 ADR-BP03R1-001-R1，保留 Settlement 的重新打开决定与 BP04 原子应用边界。
 
 [CT17 Credential 授权与材料释放](CT17_CREDENTIAL_GRANTS_AND_MATERIAL_RELEASE.md) 已

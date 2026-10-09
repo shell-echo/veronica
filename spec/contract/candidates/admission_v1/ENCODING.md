@@ -89,3 +89,9 @@ freshness, live time, durable CAS/publication, full BP03 authorization contracti
 capacity/dispatch, production recovery, complete Contract and Application require
 separate implementations and evidence. Equal labels, Digests, recent timestamps,
 transport success, historical permission or BP04 capacity are never substitutes.
+
+CT15 adds an optional `authorization_boundary` to commercial intent/grant source
+payloads: exact action/target/source-cut/payload-Digest sets and max uses. The
+field is included in source Digest and copied unchanged into verified snapshots.
+Existing sources without this field retain admission behavior; they do not
+supply the explicit dimensions required for later operation authorization.

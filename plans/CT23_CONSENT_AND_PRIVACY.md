@@ -39,7 +39,11 @@ issuer/subject/lineage/purpose/action/data scope/status/predecessor and exact by
 A separate protected verifier binds the complete source cut. Missing, stale,
 unverifiable or multiply-current claims produce unresolved snapshots. Verified
 withdrawal records a lifecycle-evaluation obligation, not a lifecycle decision.
-Persistent revision and identity knowledge prevents omission from restoring consent.
+Successfully committed revision and identity knowledge prevents omission from
+restoring that known earlier consent state. Failed attempts do not adopt new cuts.
+Protected source/Projection owners must provide complete current inputs across
+requests; durable freshness across failed attempts remains an owner-integration
+obligation, not a consumer-side hidden write.
 
 Protected accepted governing profiles constrain policy scope, subjects/classes,
 actors, purpose/actions and basis-kind/source-authority mappings. Privacy owns
@@ -115,11 +119,16 @@ commits, never reset or rewrite shared history.
 
 ## Deviations and remaining risks
 
-Current and no-Git each pass 26 tests and 17 mapped scenarios; unchanged CT22
+Current and no-Git each pass 27 tests and 18 mapped scenarios; unchanged CT22
 regression passes 32 tests. All 261 source/export files match before/after; the
 owned export is removed and all validation processes exited. Main checked the
 twelve allowed paths, syntax/JSON, document links and git diff --check.
-Independent security/reliability and semantic reviews remain. Protected source/profile/
+Security/reliability review found 0/0/0. Semantic review identified one Minor:
+negative access short-circuiting could assert exact-current inputs without resolving
+the basis. The repair now checks current policy, basis and classification before
+explicit negative outcomes. Its targeted regression and renewed current/no-Git
+validation pass; independent repair reviews remain. Scope and authority are unchanged.
+Protected source/profile/
 BP01 cut authenticity and completeness are fixture trust assumptions. Classification
 and same-Principal downstream owner composition are executable; full BP01 and
 cross-Principal downstream composition remain future work. No production or complete

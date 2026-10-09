@@ -237,14 +237,14 @@ class Model(u.Model):
 
     def _access_inputs(self, view, q):
         ctx = self._context(view, q)
+        policy, profile = self._policy(view, q)
+        basis = self._basis(view, q)
+        self._classes(view, q, ctx, profile)
         # This finite profile permits explicit same-Tenant cross-Principal predicates.
         if not tenant(ctx['scope']) == tenant(q['scope']) == tenant(ctx['destination_scope']): return 'denied'
-        policy, profile = self._policy(view, q)
         if policy['request']['effect'] != 'allow':
             return 'denied' if policy['request']['effect'] == 'deny' else 'unresolved'
-        basis = self._basis(view, q)
         if basis['outcome'] != 'applicable': return basis['outcome']
-        self._classes(view, q, ctx, profile)
         return {'allow': 'allowed', 'deny': 'denied', 'unknown': 'unresolved'}[policy['request']['effect']]
 
     def _access_allowed(self, view, q, ref):

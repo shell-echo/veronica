@@ -213,8 +213,9 @@ CT20 **36 项**回归通过；安全／可靠性和语义独立审查均 **0/0/0
 `in_progress / independent-candidate-review`，锁定 accepted r27 member06 与
 ADR-BP03R2-002-R2，保留 BusinessApplication 原始来源、Consent Projection 与 Privacy Access 所有权。
 有限拥有者与同 Principal CT22／CT15 组合已实现；跨 Principal 完整执行组合不在本切片范围。
-当前／无 Git 各 26 测试／17 场景、CT22 32 项回归通过；261 个源码／导出文件前后
-字节一致，临时目录已移除，测试进程退出。独立安全／可靠性和语义审查待完成。
+修正版当前／无 Git 各 27 测试／18 场景、未变 CT22 32 项回归通过；261 个源码／导出文件前后
+字节一致，临时目录已移除，测试进程退出。安全／可靠性审查 0/0/0；语义审查
+发现负向决定 current 绑定的 1 项 Minor，已修正并通过重验，独立复审待完成。
 随后还有 F03/F04 的剩余规则、F05—F11、
 F01 与各拥有者的完整组合、完整 Contract 收口和 Application；这些尚未拆成固定数量的实施步骤。
 完整拥有者决策、跨域组合和真实恢复／并发保证不能由有限 oracle 替代。
@@ -236,6 +237,7 @@ CT06—CT22 已关闭；其计划和审查记录供按需核对，不需要重�
 - CT01-CT22 交付了有限基础 Schema／Fixture、执行、Context／Workspace／Conversation／Memory、Capability 身份／检查点、Provider 引用／生命周期消费、Artifact 身份／资格、Transformation 生命周期／完成、Skill 内容身份／分类、业务验证投影／准入、授权收缩／操作授权、Approval 原子使用／只缩小权限的控制、Credential 授权／材料释放、技术用量确认／Entry 应用、冲正／撤销／迟到原始项、Budget 授权／账本、Settlement 封账／重开／证明、数据分类／处理及组合参考模型；合成输入与串行 CAS 不证明真实认证、分布式并发或持久事务；其余领域契约、F01 与拥有者的完整组合、完整 ConformanceSuite 和 ContractArtifactGate 尚未交付；
   后续 Application、集成、可靠性/安全/兼容、Kernel freeze 与部署/生产工作仍需各自验收。
 - CT09 底层 fixture checker 验证选中的 predicate 链；完整消费还需要排除同一 issuer／role／request 的冲突 current assertion。CT10 已在 Provider 与嵌套 CT09 消费入口补充检查，其它后继组合也必须落实该前置条件，不能把底层 primitive 单独作为完整拥有者裁决。
+- CT23 的防回退知识只覆盖成功纳入的来源观察。失败消费首次携带的撤回不会持久化；若随后把旧数据库重新声称为完整当前输入，有限模型可能重现旧 fixture 谓词。真实接入必须由 BusinessApplication／Consent Projection 保证跨请求完整、当前的受保护来源；失败尝试后的持久当前性仍待完整拥有者组合验证。
 - 初始公开扩展目标集合明确为零；目前没有 PublicExtensionPort 兼容承诺。Kernel 的双真实实现、
   隔离、恢复、用量和观测义务仍然全部适用，新目标必须回到 BP02 的独立 accepted revision。
 - 可行性采用受限环境和合成负载，不构成生产性能、安全、支持矩阵或正式技术选型。

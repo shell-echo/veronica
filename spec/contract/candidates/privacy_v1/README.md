@@ -30,6 +30,12 @@ The profile assumes authentic complete protected source cuts, verification input
 accepted governing profiles and BP01 contexts. Serial in-memory staging, synthetic
 actors and source observations do not establish live trust or durable transactions.
 Every external grant flag is false, even when a fixture predicate is consumable.
+Anti-rollback knowledge covers successfully committed observations. Failed consumers
+do not remember newly supplied source cuts; callers must still obtain the complete
+current cut from its protected owner. Replaying older database bytes after such a
+failure is outside that premise and can reproduce an earlier fixture predicate.
+Durable source freshness across failed attempts remains a full owner-integration
+obligation, not a guarantee of this finite model.
 
 Using the admitted native Apple Silicon environment:
 

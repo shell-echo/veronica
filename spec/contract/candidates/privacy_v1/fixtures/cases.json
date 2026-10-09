@@ -7,6 +7,7 @@
     "nonconsent-independence": "test_nonconsent_basis_survives_consent_withdrawal",
     "cross-principal": "test_same_tenant_cross_principal_requires_explicit_profile_and_access",
     "cross-tenant": "test_cross_tenant_is_denied_even_with_actor_mapped",
+    "negative-access-inputs": "test_negative_access_still_validates_basis_and_classes",
     "source-identity": "test_second_original_identity_and_omission_never_restore_consent",
     "classification-coverage": "test_access_requires_complete_classification_sequence",
     "cas-replay": "test_cas_and_replay",

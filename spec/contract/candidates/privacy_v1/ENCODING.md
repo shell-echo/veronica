@@ -29,18 +29,32 @@ Every source predecessor is byte-resolved with an immediate revision link and
 permanent issuer/owner/subject/purpose/action. Source issuer+idempotency cannot bind
 different payloads. Known source conflicts, immutable identities, revision high-water,
 class retirements and lineage knowledge survive successful requests and detached
-replay. Omitting a known newer/withdrawn source or cut cannot restore old consent.
+replay. After a source or cut has been successfully incorporated, omitting that
+known newer/withdrawn input cannot restore old consent.
 Within this finite profile, one issuer/subject/purpose/action slot has one original
 source identity and revision chain. A competing identity makes the slot unresolved;
 selecting only one in the cut or later omitting the conflict cannot repair it.
 The snapshot binds the source, status, authority and exact cut watermark; consumption
 rechecks both its unique current head and those original inputs.
 
+Failed consumer attempts do not commit newly supplied source knowledge. A boundary
+probe confirms that a withdrawal supplied only in a failed attempt, followed by a
+complete rollback to older database bytes, can reproduce the earlier fixture
+predicate. That rollback violates this profile's protected complete/current-input
+premise; authenticity and validity intervals alone do not establish currentness.
+The source/Consent Projection owners must supply monotonic, complete current cuts
+across requests, or separately commit verified source observations before use.
+Full durable BP01/Consent Projection/BP04 integration must prove this boundary;
+the consumer must not secretly adopt source state in its failure transaction.
+
 An accepted protected governing profile fixes exact Tenant scope, subject/context,
 allowed actors and data classes, and unique basis-kind/source-authority mappings.
 Privacy owns each emitted policy revision and its effect (allow/deny/unknown).
 Policy/basis inputs use exact current refs, validity and expected-current; profile
 unknown/revocation, unmapped actors/classes/kinds or stale inputs never imply allow.
+Explicit negative access outcomes also require current policy, basis and complete
+classification bindings. A missing or stale binding yields an unresolved decision
+with its actual failure reason, not an assertion that every input was current.
 A consent basis uses only an exact current snapshot. A governed non-consent basis
 requires the exact mapped authority and protected verified projection for the same
 context. No particular lawful basis is selected by this implementation.

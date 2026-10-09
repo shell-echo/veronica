@@ -347,6 +347,35 @@ class PrivacyTests(unittest.TestCase):
         self.assertEqual(b.apply('basis')['outcome'], 'applicable')
         self.assertEqual(b.apply('access')['outcome'], 'denied')
 
+    def test_negative_access_still_validates_basis_and_classes(self):
+        missing = t.t.ext('privacy-basis-decision', 'missing')
+        b = ready('policy')
+        b.apply('policy', effect='deny')
+        result = b.apply('access', basis=missing)
+        self.assertEqual((result['outcome'], b.m.resolve(result['decision'],
+            'conversation-privacy-access')['reason']), ('unresolved', 'owned-reference'))
+        self.assertFalse(result['data_access'])
+
+        b = Builder()
+        other = t.t.actor('two')
+        b.profile = b.advance(b.profile, actors=v.ordered([b.owner_actor, other]))
+        b.apply('project-consent'); b.apply('policy')
+        b.actor_scope, b.actor = t.t.scope('two'), other
+        result = b.apply('access', basis=missing)
+        self.assertEqual((result['outcome'], b.m.resolve(result['decision'],
+            'conversation-privacy-access')['reason']), ('unresolved', 'owned-reference'))
+        b.apply('basis')
+        entries = b.envelope('access')['request']['classifications']
+        entries[0]['outputs'] = [t.CLASS_PRIVATE]
+        result = b.apply('access', classifications=entries)
+        self.assertEqual((result['outcome'], b.m.resolve(result['decision'],
+            'conversation-privacy-access')['reason']), ('unresolved', 'privacy-classification-output'))
+        self.assertFalse(result['data_access'])
+        result = b.apply('access')
+        self.assertEqual((result['outcome'], b.m.resolve(result['decision'],
+            'conversation-privacy-access')['reason']), ('denied', 'exact-current-inputs-denied'))
+        self.assertFalse(result['data_access'])
+
     def test_second_original_identity_and_omission_never_restore_consent(self):
         b = Builder()
         duplicate = b.source_payload(); duplicate['idempotency'] = 'independent-original'
@@ -434,6 +463,7 @@ CASES = {
     'nonconsent-independence': 'test_nonconsent_basis_survives_consent_withdrawal',
     'cross-principal': 'test_same_tenant_cross_principal_requires_explicit_profile_and_access',
     'cross-tenant': 'test_cross_tenant_is_denied_even_with_actor_mapped',
+    'negative-access-inputs': 'test_negative_access_still_validates_basis_and_classes',
     'source-identity': 'test_second_original_identity_and_omission_never_restore_consent',
     'classification-coverage': 'test_access_requires_complete_classification_sequence',
     'cas-replay': 'test_cas_and_replay',

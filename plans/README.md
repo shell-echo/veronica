@@ -2,8 +2,9 @@
 
 [CT23 同意与隐私](CT23_CONSENT_AND_PRIVACY.md) 当前
 `in_progress / independent-candidate-review`，锁定 accepted r27 member06 与
-ADR-BP03R2-002-R2。当前／无 Git 各 26 测试／17 场景和 CT22 32 项回归通过；
-261 个源码／导出文件前后字节一致，临时目录已移除。独立审查待完成。
+ADR-BP03R2-002-R2。修正版当前／无 Git 各 27 测试／18 场景和未变 CT22 32 项回归通过；
+261 个源码／导出文件前后字节一致，临时目录已移除。安全审查 0/0/0；
+语义审查发现负向决定 current 绑定的 1 项 Minor，已修正并通过重验，独立复审待完成。
 
 [CT22 数据分类与处理](CT22_DATA_CLASSIFICATION_AND_HANDLING.md) 已
 `accepted / data-classification-handling-slice-closed`，本切片剩余 **0 项**。

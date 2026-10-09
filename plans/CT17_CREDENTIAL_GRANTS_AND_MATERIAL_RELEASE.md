@@ -2,7 +2,8 @@
 
 ## Status, scope and phases
 
-`in_progress / candidate-review`. Owner authorization covers this F03.4 slice,
+`accepted / credential-grants-material-release-slice-closed`. All three phases
+are complete; this slice has zero remaining items. Owner authorization covers this F03.4 slice,
 validation, necessary independent review and local commits. Push remains deferred.
 The main writer locks the clean current execution baseline only in task context.
 
@@ -143,12 +144,17 @@ rewrite shared history. Remove only owned scratch. No deviations currently.
 Implementation and current/no-Git verification are complete: each passed 59 tests
 and 20 scenarios. CT15 61 tests/14 scenarios and CT16 53 tests/10 scenarios passed.
 The no-Git export uses byte-identical source and the same independently checked
-admitted tool root; no environment is copied or mixed. Independent review and
-local closeout remain. Main-agent review required
+admitted tool root; no environment is copied or mixed. Independent security/reliability
+and semantic reviews each concluded 0 blocker / 0 major / 0 minor; each reviewer
+independently ran all 20 scenarios. No findings remain open. Main-agent review required
 stronger tests to distinguish current dimension mismatch from stale-reference
 failure and to exercise the actual consumption guard and post-release publication
 rollback. Existing CT15 unresolved-reason semantics are preserved. Synthetic protected
 inputs cannot prove real identity, complete currentness or secret-store safety;
 serial CAS cannot prove real concurrency, durable recovery or material cleanup.
+The next slice is F04.1 Technical usage recognition and Entry application. Index
+its independent plan before implementation and lock accepted r27 member05 and
+ADR-BP03R1-001-R1. BP03R1 owns usage recognition; BP04 applies the exact authorized
+Entry atomically. Observations are not usage authority or proof of zero usage.
 Remaining F03/F04-F11 rules, full owner composition, complete Contract and
 Application require later independently planned work, not a fixed step count.

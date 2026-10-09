@@ -1,7 +1,7 @@
 # CT17 verification and independent review
 
-Current state: implementation and current/no-Git validation complete. Independent
-candidate review and acceptance remain open.
+Current state: accepted; implementation, current/no-Git validation and independent
+review are complete. This slice has zero remaining items and no open findings.
 
 The finite F03.4 oracle composes actual CT15/CT16 checks with Credential revisions,
 protected refs, current grant decisions and immutable material-use chains. Issuance
@@ -28,11 +28,23 @@ cover required Approval and Credential-only operations, including policy-only
 Credential requirements. Recovery, revocation and unknown-convergence limits stay
 distinct from actual secret-store behavior.
 
-Main owns implementation and integration. A test-only implementation agent owns
-the Credential test file and fixture scenario index while assigned. Security and
-semantic reviewers do not write implementation/test files and receive the exact
-candidate only after all writers stop. Role configuration remains gpt-6-sol/xhigh;
+Main owns implementation and integration. A test-only implementation agent owned
+the Credential test file and fixture scenario index and stopped writing before
+candidate review. Two independent reviewers inspected the same exact committed
+candidate without writing files. Security/reliability and semantic reviews each
+concluded **0 blocker / 0 major / 0 minor**. Each independently ran all 20 scenarios
+and Git diff checks; neither claimed to have repeated the full suite or no-Git
+validation. Both confirmed unchanged candidate/clean worktree and no remaining
+test processes. Role configuration remains gpt-6-sol/xhigh;
 actual runtime model metadata is unexposed, as previously disclosed.
+
+Review specifically distinguished the synchronous synthetic `resolve(released)`
+event from an asynchronous physical result. Current authorization must still hold
+at the synthetic release point, so revocation/expiry rejects new release. BP04
+reconciliation can record historical consumption for an existing unknown attempt
+without granting another release. An initial concern about late physical reports
+was withdrawn after checking the explicit finite-profile boundary; no code change
+was required. Real asynchronous release and delayed observations remain unproven.
 
 Evidence is limited to synthetic protected inputs and serial transitions. Full
 Credential custody, authentication, distributed transactions, reliable physical

@@ -1,0 +1,2395 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:veronica:ct18:unissued:usage",
+  "$defs": {
+    "ref_port": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "port"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_profile": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "profile"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_capability-lifecycle": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "capability-lifecycle"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_provider-definition": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "provider-definition"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_external-provider-service": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "external-provider-service"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_provider-binding": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "provider-binding"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "accounting-authority": {
+      "type": "object",
+      "properties": {
+        "issuer": {
+          "enum": [
+            "BP03R1-Usage"
+          ]
+        },
+        "scope": {
+          "type": "object"
+        },
+        "actor": {
+          "type": "object"
+        },
+        "state": {
+          "enum": [
+            "active",
+            "revoked",
+            "unknown"
+          ]
+        },
+        "valid_from": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "expires_at": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        }
+      },
+      "required": [
+        "issuer",
+        "scope",
+        "actor",
+        "state",
+        "valid_from",
+        "expires_at"
+      ],
+      "additionalProperties": false
+    },
+    "usage-dimension": {
+      "type": "object",
+      "properties": {
+        "issuer": {
+          "enum": [
+            "BP03R1-Usage"
+          ]
+        },
+        "scope": {
+          "type": "object"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "state": {
+          "enum": [
+            "active",
+            "revoked",
+            "unknown"
+          ]
+        },
+        "valid_from": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "expires_at": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        }
+      },
+      "required": [
+        "issuer",
+        "scope",
+        "name",
+        "state",
+        "valid_from",
+        "expires_at"
+      ],
+      "additionalProperties": false
+    },
+    "ref_usage-dimension": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "usage-dimension"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "usage-unit": {
+      "type": "object",
+      "properties": {
+        "issuer": {
+          "enum": [
+            "BP03R1-Usage"
+          ]
+        },
+        "scope": {
+          "type": "object"
+        },
+        "dimension": {
+          "$ref": "#/$defs/ref_usage-dimension"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "scale": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9
+        },
+        "state": {
+          "enum": [
+            "active",
+            "revoked",
+            "unknown"
+          ]
+        },
+        "valid_from": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "expires_at": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        }
+      },
+      "required": [
+        "issuer",
+        "scope",
+        "dimension",
+        "name",
+        "scale",
+        "state",
+        "valid_from",
+        "expires_at"
+      ],
+      "additionalProperties": false
+    },
+    "ref_requested-operation": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "requested-operation"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_dispatch-attempt": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "dispatch-attempt"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_source-cut": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "source-cut"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "accounting-context": {
+      "type": "object",
+      "properties": {
+        "issuer": {
+          "enum": [
+            "BP02"
+          ]
+        },
+        "subject": {
+          "$ref": "#/$defs/ref_requested-operation"
+        },
+        "scope": {
+          "type": "object"
+        },
+        "actor": {
+          "type": "object"
+        },
+        "capability": {
+          "type": "object",
+          "properties": {
+            "port": {
+              "$ref": "#/$defs/ref_port"
+            },
+            "profile": {
+              "$ref": "#/$defs/ref_profile"
+            },
+            "lifecycle": {
+              "$ref": "#/$defs/ref_capability-lifecycle"
+            }
+          },
+          "required": [
+            "port",
+            "profile",
+            "lifecycle"
+          ],
+          "additionalProperties": false
+        },
+        "provider": {
+          "type": "object",
+          "properties": {
+            "definition": {
+              "$ref": "#/$defs/ref_provider-definition"
+            },
+            "service": {
+              "$ref": "#/$defs/ref_external-provider-service"
+            },
+            "binding": {
+              "$ref": "#/$defs/ref_provider-binding"
+            }
+          },
+          "required": [
+            "definition",
+            "service",
+            "binding"
+          ],
+          "additionalProperties": false
+        },
+        "purpose": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "attempt": {
+          "$ref": "#/$defs/ref_dispatch-attempt"
+        },
+        "source_cut": {
+          "$ref": "#/$defs/ref_source-cut"
+        },
+        "state": {
+          "enum": [
+            "active",
+            "unknown"
+          ]
+        },
+        "valid_from": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "expires_at": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        }
+      },
+      "required": [
+        "issuer",
+        "subject",
+        "scope",
+        "actor",
+        "capability",
+        "provider",
+        "purpose",
+        "attempt",
+        "source_cut",
+        "state",
+        "valid_from",
+        "expires_at"
+      ],
+      "additionalProperties": false
+    },
+    "ref_accounting-authority": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "accounting-authority"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "accounting-policy": {
+      "type": "object",
+      "properties": {
+        "issuer": {
+          "enum": [
+            "BP03R1-Usage"
+          ]
+        },
+        "authority": {
+          "$ref": "#/$defs/ref_accounting-authority"
+        },
+        "scope": {
+          "type": "object"
+        },
+        "actor": {
+          "type": "object"
+        },
+        "request_digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+        },
+        "effect": {
+          "enum": [
+            "allow",
+            "deny",
+            "unknown"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "valid_from": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "expires_at": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        }
+      },
+      "required": [
+        "issuer",
+        "authority",
+        "scope",
+        "actor",
+        "request_digest",
+        "effect",
+        "reason",
+        "valid_from",
+        "expires_at"
+      ],
+      "additionalProperties": false
+    },
+    "ref_technical-operation": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "technical-operation"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "operation-commitment": {
+      "type": "object",
+      "properties": {
+        "issuer": {
+          "enum": [
+            "BP04"
+          ]
+        },
+        "projection": {
+          "$ref": "#/$defs/ref_technical-operation"
+        },
+        "scope": {
+          "type": "object"
+        },
+        "state": {
+          "enum": [
+            "committed",
+            "not-committed",
+            "unknown"
+          ]
+        },
+        "source_cut": {
+          "$ref": "#/$defs/ref_source-cut"
+        },
+        "valid_from": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "expires_at": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        }
+      },
+      "required": [
+        "issuer",
+        "projection",
+        "scope",
+        "state",
+        "source_cut",
+        "valid_from",
+        "expires_at"
+      ],
+      "additionalProperties": false
+    },
+    "ref_settlement-scope": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "settlement-scope"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "settlement-status": {
+      "type": "object",
+      "properties": {
+        "issuer": {
+          "enum": [
+            "BP03R1-Settlement"
+          ]
+        },
+        "projection": {
+          "$ref": "#/$defs/ref_technical-operation"
+        },
+        "scope": {
+          "type": "object"
+        },
+        "state": {
+          "enum": [
+            "open",
+            "closed",
+            "unknown"
+          ]
+        },
+        "scope_revision": {
+          "$ref": "#/$defs/ref_settlement-scope"
+        },
+        "valid_from": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "expires_at": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        }
+      },
+      "required": [
+        "issuer",
+        "projection",
+        "scope",
+        "state",
+        "scope_revision",
+        "valid_from",
+        "expires_at"
+      ],
+      "additionalProperties": false
+    },
+    "ref_usage-source": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "usage-source"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_protected-collector": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "protected-collector"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_observation-cut": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "observation-cut"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_received-cut": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "received-cut"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_usage-unit": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "usage-unit"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_protected-provenance": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "protected-provenance"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "source-evidence": {
+      "type": "object",
+      "properties": {
+        "issuer": {
+          "enum": [
+            "protected-source"
+          ]
+        },
+        "projection": {
+          "$ref": "#/$defs/ref_technical-operation"
+        },
+        "scope": {
+          "type": "object"
+        },
+        "source": {
+          "$ref": "#/$defs/ref_usage-source"
+        },
+        "source_class": {
+          "enum": [
+            "provider",
+            "sdk",
+            "runtime",
+            "telemetry",
+            "recording",
+            "audit",
+            "operator",
+            "invoice"
+          ]
+        },
+        "collector": {
+          "$ref": "#/$defs/ref_protected-collector"
+        },
+        "observed_cut": {
+          "$ref": "#/$defs/ref_observation-cut"
+        },
+        "received_cut": {
+          "$ref": "#/$defs/ref_received-cut"
+        },
+        "source_cut": {
+          "$ref": "#/$defs/ref_source-cut"
+        },
+        "raw_digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+        },
+        "dimension": {
+          "$ref": "#/$defs/ref_usage-dimension"
+        },
+        "unit": {
+          "$ref": "#/$defs/ref_usage-unit"
+        },
+        "quantity": {
+          "type": "object",
+          "properties": {
+            "coefficient": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]{0,11})$(?![\\s\\S])"
+            },
+            "scale": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9
+            }
+          },
+          "required": [
+            "coefficient",
+            "scale"
+          ],
+          "additionalProperties": false
+        },
+        "occurrence": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "provenance": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref_protected-provenance"
+          },
+          "maxItems": 8
+        },
+        "duplicate_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "conflict_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "issuer",
+        "projection",
+        "scope",
+        "source",
+        "source_class",
+        "collector",
+        "observed_cut",
+        "received_cut",
+        "source_cut",
+        "raw_digest",
+        "dimension",
+        "unit",
+        "quantity",
+        "occurrence",
+        "provenance",
+        "duplicate_key",
+        "conflict_key"
+      ],
+      "additionalProperties": false
+    },
+    "ref_usage-recognition": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "usage-recognition"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_usage-application-attempt": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "usage-application-attempt"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_usage-application": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "usage-application"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "application-observation": {
+      "type": "object",
+      "properties": {
+        "issuer": {
+          "enum": [
+            "BP04"
+          ]
+        },
+        "decision": {
+          "$ref": "#/$defs/ref_usage-recognition"
+        },
+        "attempt": {
+          "$ref": "#/$defs/ref_usage-application-attempt"
+        },
+        "application": {
+          "$ref": "#/$defs/ref_usage-application"
+        },
+        "outcome": {
+          "enum": [
+            "applied",
+            "not-applied",
+            "unknown"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "valid_from": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "expires_at": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        }
+      },
+      "required": [
+        "issuer",
+        "decision",
+        "attempt",
+        "application",
+        "outcome",
+        "reason",
+        "valid_from",
+        "expires_at"
+      ],
+      "additionalProperties": false
+    },
+    "ref_application-observation": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "application-observation"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "application-reconciliation": {
+      "type": "object",
+      "properties": {
+        "issuer": {
+          "enum": [
+            "BP04"
+          ]
+        },
+        "decision": {
+          "$ref": "#/$defs/ref_usage-recognition"
+        },
+        "attempt": {
+          "$ref": "#/$defs/ref_usage-application-attempt"
+        },
+        "application": {
+          "$ref": "#/$defs/ref_usage-application"
+        },
+        "observation": {
+          "$ref": "#/$defs/ref_application-observation"
+        },
+        "outcome": {
+          "enum": [
+            "applied",
+            "not-applied",
+            "unknown"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "valid_from": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "expires_at": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        }
+      },
+      "required": [
+        "issuer",
+        "decision",
+        "attempt",
+        "application",
+        "observation",
+        "outcome",
+        "reason",
+        "valid_from",
+        "expires_at"
+      ],
+      "additionalProperties": false
+    },
+    "ref_accounting-authority_usage-dimension_usage-unit_accounting-context_accounting-policy_operation-commitment_settlement-status_source-evidence_application-observation_application-reconciliation": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "accounting-authority",
+            "usage-dimension",
+            "usage-unit",
+            "accounting-context",
+            "accounting-policy",
+            "operation-commitment",
+            "settlement-status",
+            "source-evidence",
+            "application-observation",
+            "application-reconciliation"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "database": {
+      "type": "object",
+      "properties": {
+        "records": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "ref": {
+                "$ref": "#/$defs/ref_accounting-authority_usage-dimension_usage-unit_accounting-context_accounting-policy_operation-commitment_settlement-status_source-evidence_application-observation_application-reconciliation"
+              },
+              "payload": {
+                "type": "object"
+              }
+            },
+            "required": [
+              "ref",
+              "payload"
+            ],
+            "additionalProperties": false,
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "ref": {
+                      "properties": {
+                        "kind": {
+                          "enum": [
+                            "accounting-authority"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "payload": {
+                      "$ref": "#/$defs/accounting-authority"
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "ref": {
+                      "properties": {
+                        "kind": {
+                          "enum": [
+                            "usage-dimension"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "payload": {
+                      "$ref": "#/$defs/usage-dimension"
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "ref": {
+                      "properties": {
+                        "kind": {
+                          "enum": [
+                            "usage-unit"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "payload": {
+                      "$ref": "#/$defs/usage-unit"
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "ref": {
+                      "properties": {
+                        "kind": {
+                          "enum": [
+                            "accounting-context"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "payload": {
+                      "$ref": "#/$defs/accounting-context"
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "ref": {
+                      "properties": {
+                        "kind": {
+                          "enum": [
+                            "accounting-policy"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "payload": {
+                      "$ref": "#/$defs/accounting-policy"
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "ref": {
+                      "properties": {
+                        "kind": {
+                          "enum": [
+                            "operation-commitment"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "payload": {
+                      "$ref": "#/$defs/operation-commitment"
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "ref": {
+                      "properties": {
+                        "kind": {
+                          "enum": [
+                            "settlement-status"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "payload": {
+                      "$ref": "#/$defs/settlement-status"
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "ref": {
+                      "properties": {
+                        "kind": {
+                          "enum": [
+                            "source-evidence"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "payload": {
+                      "$ref": "#/$defs/source-evidence"
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "ref": {
+                      "properties": {
+                        "kind": {
+                          "enum": [
+                            "application-observation"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "payload": {
+                      "$ref": "#/$defs/application-observation"
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "ref": {
+                      "properties": {
+                        "kind": {
+                          "enum": [
+                            "application-reconciliation"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "payload": {
+                      "$ref": "#/$defs/application-reconciliation"
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "maxItems": 64
+        },
+        "current": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref_accounting-authority_usage-dimension_usage-unit_accounting-context_accounting-policy_operation-commitment_settlement-status_source-evidence_application-observation_application-reconciliation"
+          },
+          "maxItems": 64
+        },
+        "authorization": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "records",
+        "current",
+        "authorization"
+      ],
+      "additionalProperties": false
+    },
+    "ref_accounting-policy": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "accounting-policy"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_authorization-decision": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "authorization-decision"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_accounting-context": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "accounting-context"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_source-evidence": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "source-evidence"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_usage-observation": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "usage-observation"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_operation-commitment": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "operation-commitment"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_settlement-status": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "settlement-status"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_usage-watermark": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "usage-watermark"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_application-reconciliation": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "application-reconciliation"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "request": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "enum": [
+                "project"
+              ]
+            },
+            "issuer": {
+              "enum": [
+                "BP03R1-Usage"
+              ]
+            },
+            "idempotency": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "scope": {
+              "type": "object"
+            },
+            "actor": {
+              "type": "object"
+            },
+            "now": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            "source_base": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+            },
+            "input_cut": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+            },
+            "authority": {
+              "$ref": "#/$defs/ref_accounting-authority"
+            },
+            "policy": {
+              "$ref": "#/$defs/ref_accounting-policy"
+            },
+            "subject": {
+              "$ref": "#/$defs/ref_requested-operation"
+            },
+            "authorization": {
+              "$ref": "#/$defs/ref_authorization-decision"
+            },
+            "context": {
+              "$ref": "#/$defs/ref_accounting-context"
+            },
+            "expected": {
+              "type": "null"
+            }
+          },
+          "required": [
+            "operation",
+            "issuer",
+            "idempotency",
+            "scope",
+            "actor",
+            "now",
+            "source_base",
+            "input_cut",
+            "authority",
+            "policy",
+            "subject",
+            "authorization",
+            "context",
+            "expected"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "enum": [
+                "register"
+              ]
+            },
+            "issuer": {
+              "enum": [
+                "BP03R1-Usage"
+              ]
+            },
+            "idempotency": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "scope": {
+              "type": "object"
+            },
+            "actor": {
+              "type": "object"
+            },
+            "now": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            "source_base": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+            },
+            "input_cut": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+            },
+            "authority": {
+              "$ref": "#/$defs/ref_accounting-authority"
+            },
+            "policy": {
+              "$ref": "#/$defs/ref_accounting-policy"
+            },
+            "projection": {
+              "$ref": "#/$defs/ref_technical-operation"
+            },
+            "evidence": {
+              "$ref": "#/$defs/ref_source-evidence"
+            }
+          },
+          "required": [
+            "operation",
+            "issuer",
+            "idempotency",
+            "scope",
+            "actor",
+            "now",
+            "source_base",
+            "input_cut",
+            "authority",
+            "policy",
+            "projection",
+            "evidence"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "enum": [
+                "recognize"
+              ]
+            },
+            "issuer": {
+              "enum": [
+                "BP03R1-Usage"
+              ]
+            },
+            "idempotency": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "scope": {
+              "type": "object"
+            },
+            "actor": {
+              "type": "object"
+            },
+            "now": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            "source_base": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+            },
+            "input_cut": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+            },
+            "authority": {
+              "$ref": "#/$defs/ref_accounting-authority"
+            },
+            "policy": {
+              "$ref": "#/$defs/ref_accounting-policy"
+            },
+            "projection": {
+              "$ref": "#/$defs/ref_technical-operation"
+            },
+            "sources": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ref_usage-observation"
+              },
+              "maxItems": 8
+            },
+            "dimension": {
+              "$ref": "#/$defs/ref_usage-dimension"
+            },
+            "unit": {
+              "$ref": "#/$defs/ref_usage-unit"
+            },
+            "quantity": {
+              "type": "object",
+              "properties": {
+                "coefficient": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]{0,11})$(?![\\s\\S])"
+                },
+                "scale": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9
+                }
+              },
+              "required": [
+                "coefficient",
+                "scale"
+              ],
+              "additionalProperties": false
+            },
+            "occurrence": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "source_cut": {
+              "$ref": "#/$defs/ref_source-cut"
+            },
+            "normalization": {
+              "type": "null"
+            },
+            "commitment": {
+              "$ref": "#/$defs/ref_operation-commitment"
+            },
+            "settlement": {
+              "$ref": "#/$defs/ref_settlement-status"
+            },
+            "expected": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ref_usage-recognition"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "expected_entry": {
+              "type": "null"
+            }
+          },
+          "required": [
+            "operation",
+            "issuer",
+            "idempotency",
+            "scope",
+            "actor",
+            "now",
+            "source_base",
+            "input_cut",
+            "authority",
+            "policy",
+            "projection",
+            "sources",
+            "dimension",
+            "unit",
+            "quantity",
+            "occurrence",
+            "source_cut",
+            "normalization",
+            "commitment",
+            "settlement",
+            "expected",
+            "expected_entry"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "enum": [
+                "begin-application"
+              ]
+            },
+            "issuer": {
+              "enum": [
+                "BP04"
+              ]
+            },
+            "idempotency": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "scope": {
+              "type": "object"
+            },
+            "actor": {
+              "type": "object"
+            },
+            "now": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            "source_base": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+            },
+            "input_cut": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+            },
+            "decision": {
+              "$ref": "#/$defs/ref_usage-recognition"
+            },
+            "expected": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ref_usage-application"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "expected_watermark": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ref_usage-watermark"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "operation",
+            "issuer",
+            "idempotency",
+            "scope",
+            "actor",
+            "now",
+            "source_base",
+            "input_cut",
+            "decision",
+            "expected",
+            "expected_watermark"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "enum": [
+                "report-application"
+              ]
+            },
+            "issuer": {
+              "enum": [
+                "BP04"
+              ]
+            },
+            "idempotency": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "scope": {
+              "type": "object"
+            },
+            "actor": {
+              "type": "object"
+            },
+            "now": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            "source_base": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+            },
+            "input_cut": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+            },
+            "application": {
+              "$ref": "#/$defs/ref_usage-application"
+            },
+            "expected_watermark": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ref_usage-watermark"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "observation": {
+              "$ref": "#/$defs/ref_application-observation"
+            }
+          },
+          "required": [
+            "operation",
+            "issuer",
+            "idempotency",
+            "scope",
+            "actor",
+            "now",
+            "source_base",
+            "input_cut",
+            "application",
+            "expected_watermark",
+            "observation"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "enum": [
+                "reconcile-application"
+              ]
+            },
+            "issuer": {
+              "enum": [
+                "BP04"
+              ]
+            },
+            "idempotency": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "scope": {
+              "type": "object"
+            },
+            "actor": {
+              "type": "object"
+            },
+            "now": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            "source_base": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+            },
+            "input_cut": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+            },
+            "application": {
+              "$ref": "#/$defs/ref_usage-application"
+            },
+            "expected_watermark": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ref_usage-watermark"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "reconciliation": {
+              "$ref": "#/$defs/ref_application-reconciliation"
+            }
+          },
+          "required": [
+            "operation",
+            "issuer",
+            "idempotency",
+            "scope",
+            "actor",
+            "now",
+            "source_base",
+            "input_cut",
+            "application",
+            "expected_watermark",
+            "reconciliation"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "envelope": {
+      "type": "object",
+      "properties": {
+        "database": {
+          "$ref": "#/$defs/database"
+        },
+        "request": {
+          "$ref": "#/$defs/request"
+        },
+        "payload_digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "database",
+        "request",
+        "payload_digest"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "$ref": "#/$defs/envelope"
+}

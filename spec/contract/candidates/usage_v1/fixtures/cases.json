@@ -1,0 +1,24 @@
+{
+  "cases": [
+    "exact-recognition-and-application",
+    "unknown-converges-same-decision",
+    "not-applied-retries-same-decision",
+    "atomic-publication-failure",
+    "current-authorization-required",
+    "historical-authorization-not-new-execution",
+    "projection-not-usage",
+    "exact-source-duplicate",
+    "source-version-rebind",
+    "conflicting-sources-preserved",
+    "unknown-commitment",
+    "closed-settlement",
+    "zero-not-no-usage",
+    "negative-successor-cas",
+    "allowed-repeat-historical",
+    "repeated-unknown-same-reconciliation-identity",
+    "entry-claim-watermark-binding",
+    "late-failure-atomic",
+    "detached-high-water",
+    "numeric-and-reference-tail-newlines"
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "cases": [
+    "authorization-and-reserve",
+    "consume-release-proof",
+    "adjustment-bounds",
+    "unknown-hold",
+    "atomic-publication",
+    "separate-operation-authorization",
+    "last-amount-two-operations",
+    "consumption-release-race",
+    "prebuilt-consume-release-head-race",
+    "prebuilt-two-reservations-head-race",
+    "closed-adjustment-chain",
+    "protected-proof-not-dispatch",
+    "negative-successor",
+    "closure-reopen",
+    "unknown-not-applied-retry",
+    "late-failure-atomic",
+    "historical-replay-recovery",
+    "reservation-decrease-needs-nonconsumption",
+    "authorization-slot-once",
+    "account-identity-and-policy-predecessor",
+    "sticky-revocation",
+    "closed-knowledge-survives-open-status",
+    "exact-application-observation",
+    "historical-applied-entry",
+    "schema-closed-quantity",
+    "budget-authorization-required-for-reserve",
+    "policy-high-water-detached-recovery",
+    "lineage-growth-historical-replay"
+  ]
+}

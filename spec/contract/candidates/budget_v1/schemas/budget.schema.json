@@ -1,0 +1,2612 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "urn:veronica:ct20:unissued:budget",
+ "$defs": {
+  "budget-authority": {
+   "type": "object",
+   "properties": {
+    "issuer": {
+     "enum": [
+      "BP03R1-Budget"
+     ]
+    },
+    "scope": {
+     "type": "object"
+    },
+    "actor": {
+     "type": "object"
+    },
+    "state": {
+     "enum": [
+      "active",
+      "revoked",
+      "unknown"
+     ]
+    },
+    "valid_from": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 1000000
+    },
+    "expires_at": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 1000000
+    }
+   },
+   "required": [
+    "issuer",
+    "scope",
+    "actor",
+    "state",
+    "valid_from",
+    "expires_at"
+   ],
+   "additionalProperties": false
+  },
+  "budget-dimension": {
+   "type": "object",
+   "properties": {
+    "issuer": {
+     "enum": [
+      "BP03R1-Budget"
+     ]
+    },
+    "scope": {
+     "type": "object"
+    },
+    "actor": {
+     "type": "object"
+    },
+    "state": {
+     "enum": [
+      "active",
+      "revoked",
+      "unknown"
+     ]
+    },
+    "valid_from": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 1000000
+    },
+    "expires_at": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 1000000
+    },
+    "name": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 128
+    }
+   },
+   "required": [
+    "issuer",
+    "scope",
+    "actor",
+    "state",
+    "valid_from",
+    "expires_at",
+    "name"
+   ],
+   "additionalProperties": false
+  },
+  "ref_budget-dimension": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "enum": [
+      "budget-dimension"
+     ]
+    },
+    "id": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 128
+    },
+    "revision": {
+     "type": "string",
+     "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+    },
+    "digest": {
+     "type": "string",
+     "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+    }
+   },
+   "required": [
+    "kind",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "budget-unit": {
+   "type": "object",
+   "properties": {
+    "issuer": {
+     "enum": [
+      "BP03R1-Budget"
+     ]
+    },
+    "scope": {
+     "type": "object"
+    },
+    "actor": {
+     "type": "object"
+    },
+    "state": {
+     "enum": [
+      "active",
+      "revoked",
+      "unknown"
+     ]
+    },
+    "valid_from": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 1000000
+    },
+    "expires_at": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 1000000
+    },
+    "name": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 128
+    },
+    "dimension": {
+     "$ref": "#/$defs/ref_budget-dimension"
+    },
+    "scale": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 9
+    }
+   },
+   "required": [
+    "issuer",
+    "scope",
+    "actor",
+    "state",
+    "valid_from",
+    "expires_at",
+    "name",
+    "dimension",
+    "scale"
+   ],
+   "additionalProperties": false
+  },
+  "ref_budget-unit": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "enum": [
+      "budget-unit"
+     ]
+    },
+    "id": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 128
+    },
+    "revision": {
+     "type": "string",
+     "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+    },
+    "digest": {
+     "type": "string",
+     "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+    }
+   },
+   "required": [
+    "kind",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "ref_budget-account": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "enum": [
+      "budget-account"
+     ]
+    },
+    "id": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 128
+    },
+    "revision": {
+     "type": "string",
+     "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+    },
+    "digest": {
+     "type": "string",
+     "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+    }
+   },
+   "required": [
+    "kind",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "budget-account": {
+   "type": "object",
+   "properties": {
+    "issuer": {
+     "enum": [
+      "BP03R1-Budget"
+     ]
+    },
+    "scope": {
+     "type": "object"
+    },
+    "actor": {
+     "type": "object"
+    },
+    "state": {
+     "enum": [
+      "active",
+      "revoked",
+      "unknown"
+     ]
+    },
+    "valid_from": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 1000000
+    },
+    "expires_at": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 1000000
+    },
+    "dimension": {
+     "$ref": "#/$defs/ref_budget-dimension"
+    },
+    "unit": {
+     "$ref": "#/$defs/ref_budget-unit"
+    },
+    "previous": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/ref_budget-account"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    }
+   },
+   "required": [
+    "issuer",
+    "scope",
+    "actor",
+    "state",
+    "valid_from",
+    "expires_at",
+    "dimension",
+    "unit",
+    "previous"
+   ],
+   "additionalProperties": false
+  },
+  "ref_budget-authority": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "enum": [
+      "budget-authority"
+     ]
+    },
+    "id": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 128
+    },
+    "revision": {
+     "type": "string",
+     "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+    },
+    "digest": {
+     "type": "string",
+     "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+    }
+   },
+   "required": [
+    "kind",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "ref_budget-policy": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "enum": [
+      "budget-policy"
+     ]
+    },
+    "id": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 128
+    },
+    "revision": {
+     "type": "string",
+     "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+    },
+    "digest": {
+     "type": "string",
+     "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+    }
+   },
+   "required": [
+    "kind",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "budget-policy": {
+   "type": "object",
+   "properties": {
+    "issuer": {
+     "enum": [
+      "BP03R1-Budget"
+     ]
+    },
+    "scope": {
+     "type": "object"
+    },
+    "actor": {
+     "type": "object"
+    },
+    "state": {
+     "enum": [
+      "active",
+      "revoked",
+      "unknown"
+     ]
+    },
+    "valid_from": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 1000000
+    },
+    "expires_at": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 1000000
+    },
+    "account": {
+     "$ref": "#/$defs/ref_budget-account"
+    },
+    "authority": {
+     "$ref": "#/$defs/ref_budget-authority"
+    },
+    "limit": {
+     "type": "object",
+     "properties": {
+      "coefficient": {
+       "type": "string",
+       "pattern": "^(0|[1-9][0-9]{0,11})$(?![\\s\\S])"
+      },
+      "scale": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 9
+      }
+     },
+     "required": [
+      "coefficient",
+      "scale"
+     ],
+     "additionalProperties": false
+    },
+    "previous": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/ref_budget-policy"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    }
+   },
+   "required": [
+    "issuer",
+    "scope",
+    "actor",
+    "state",
+    "valid_from",
+    "expires_at",
+    "account",
+    "authority",
+    "limit",
+    "previous"
+   ],
+   "additionalProperties": false
+  },
+  "budget-rule": {
+   "type": "object",
+   "properties": {
+    "issuer": {
+     "enum": [
+      "BP03R1-Budget"
+     ]
+    },
+    "scope": {
+     "type": "object"
+    },
+    "actor": {
+     "type": "object"
+    },
+    "authority": {
+     "$ref": "#/$defs/ref_budget-authority"
+    },
+    "request_digest": {
+     "type": "string",
+     "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+    },
+    "valid_from": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 1000000
+    },
+    "expires_at": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 1000000
+    },
+    "effect": {
+     "enum": [
+      "allow",
+      "deny",
+      "unknown"
+     ]
+    },
+    "reason": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 128
+    }
+   },
+   "required": [
+    "issuer",
+    "scope",
+    "actor",
+    "authority",
+    "request_digest",
+    "valid_from",
+    "expires_at",
+    "effect",
+    "reason"
+   ],
+   "additionalProperties": false
+  },
+  "ref_protected-provenance": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "enum": [
+      "protected-provenance"
+     ]
+    },
+    "id": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 128
+    },
+    "revision": {
+     "type": "string",
+     "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+    },
+    "digest": {
+     "type": "string",
+     "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+    }
+   },
+   "required": [
+    "kind",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "budget-proof": {
+   "type": "object",
+   "properties": {
+    "issuer": {
+     "enum": [
+      "BP03R1-Budget"
+     ]
+    },
+    "scope": {
+     "type": "object"
+    },
+    "actor": {
+     "type": "object"
+    },
+    "authority": {
+     "$ref": "#/$defs/ref_budget-authority"
+    },
+    "request_digest": {
+     "type": "string",
+     "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+    },
+    "valid_from": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 1000000
+    },
+    "expires_at": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 1000000
+    },
+    "state": {
+     "enum": [
+      "active",
+      "revoked",
+      "unknown"
+     ]
+    },
+    "basis": {
+     "enum": [
+      "governed-reservation",
+      "governed-consumption",
+      "governed-non-consumption",
+      "governed-adjustment",
+      "unknown",
+      "dispatch",
+      "telemetry"
+     ]
+    },
+    "source": {
+     "$ref": "#/$defs/ref_protected-provenance"
+    }
+   },
+   "required": [
+    "issuer",
+    "scope",
+    "actor",
+    "authority",
+    "request_digest",
+    "valid_from",
+    "expires_at",
+    "state",
+    "basis",
+    "source"
+   ],
+   "additionalProperties": false
+  },
+  "ref_requested-operation": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "enum": [
+      "requested-operation"
+     ]
+    },
+    "id": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 128
+    },
+    "revision": {
+     "type": "string",
+     "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+    },
+    "digest": {
+     "type": "string",
+     "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+    }
+   },
+   "required": [
+    "kind",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "ref_settlement-scope": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "enum": [
+      "settlement-scope"
+     ]
+    },
+    "id": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 128
+    },
+    "revision": {
+     "type": "string",
+     "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+    },
+    "digest": {
+     "type": "string",
+     "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+    }
+   },
+   "required": [
+    "kind",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "budget-settlement": {
+   "type": "object",
+   "properties": {
+    "issuer": {
+     "enum": [
+      "BP03R1-Settlement"
+     ]
+    },
+    "scope": {
+     "type": "object"
+    },
+    "account": {
+     "$ref": "#/$defs/ref_budget-account"
+    },
+    "subject": {
+     "$ref": "#/$defs/ref_requested-operation"
+    },
+    "scope_revision": {
+     "$ref": "#/$defs/ref_settlement-scope"
+    },
+    "valid_from": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 1000000
+    },
+    "expires_at": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 1000000
+    },
+    "state": {
+     "enum": [
+      "open",
+      "closed",
+      "unknown"
+     ]
+    }
+   },
+   "required": [
+    "issuer",
+    "scope",
+    "account",
+    "subject",
+    "scope_revision",
+    "valid_from",
+    "expires_at",
+    "state"
+   ],
+   "additionalProperties": false
+  },
+  "ref_budget-settlement": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "enum": [
+      "budget-settlement"
+     ]
+    },
+    "id": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 128
+    },
+    "revision": {
+     "type": "string",
+     "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+    },
+    "digest": {
+     "type": "string",
+     "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+    }
+   },
+   "required": [
+    "kind",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "ref_source-cut": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "enum": [
+      "source-cut"
+     ]
+    },
+    "id": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 128
+    },
+    "revision": {
+     "type": "string",
+     "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+    },
+    "digest": {
+     "type": "string",
+     "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+    }
+   },
+   "required": [
+    "kind",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "ref_budget-entry": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "enum": [
+      "budget-entry"
+     ]
+    },
+    "id": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 128
+    },
+    "revision": {
+     "type": "string",
+     "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+    },
+    "digest": {
+     "type": "string",
+     "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+    }
+   },
+   "required": [
+    "kind",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "ref_budget-watermark": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "enum": [
+      "budget-watermark"
+     ]
+    },
+    "id": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 128
+    },
+    "revision": {
+     "type": "string",
+     "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+    },
+    "digest": {
+     "type": "string",
+     "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+    }
+   },
+   "required": [
+    "kind",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "budget-reopen": {
+   "type": "object",
+   "properties": {
+    "issuer": {
+     "enum": [
+      "BP03R1-Settlement"
+     ]
+    },
+    "scope": {
+     "type": "object"
+    },
+    "account": {
+     "$ref": "#/$defs/ref_budget-account"
+    },
+    "subject": {
+     "$ref": "#/$defs/ref_requested-operation"
+    },
+    "scope_revision": {
+     "$ref": "#/$defs/ref_settlement-scope"
+    },
+    "valid_from": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 1000000
+    },
+    "expires_at": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 1000000
+    },
+    "outcome": {
+     "enum": [
+      "opened",
+      "denied",
+      "unresolved"
+     ]
+    },
+    "settlement": {
+     "$ref": "#/$defs/ref_budget-settlement"
+    },
+    "source_cut": {
+     "$ref": "#/$defs/ref_source-cut"
+    },
+    "expected_head": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/ref_budget-entry"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "expected_watermark": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/ref_budget-watermark"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    }
+   },
+   "required": [
+    "issuer",
+    "scope",
+    "account",
+    "subject",
+    "scope_revision",
+    "valid_from",
+    "expires_at",
+    "outcome",
+    "settlement",
+    "source_cut",
+    "expected_head",
+    "expected_watermark"
+   ],
+   "additionalProperties": false
+  },
+  "ref_budget-transition_budget-adjustment": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "enum": [
+      "budget-transition",
+      "budget-adjustment"
+     ]
+    },
+    "id": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 128
+    },
+    "revision": {
+     "type": "string",
+     "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+    },
+    "digest": {
+     "type": "string",
+     "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+    }
+   },
+   "required": [
+    "kind",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "ref_budget-attempt": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "enum": [
+      "budget-attempt"
+     ]
+    },
+    "id": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 128
+    },
+    "revision": {
+     "type": "string",
+     "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+    },
+    "digest": {
+     "type": "string",
+     "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+    }
+   },
+   "required": [
+    "kind",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "ref_budget-application": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "enum": [
+      "budget-application"
+     ]
+    },
+    "id": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 128
+    },
+    "revision": {
+     "type": "string",
+     "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+    },
+    "digest": {
+     "type": "string",
+     "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+    }
+   },
+   "required": [
+    "kind",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "application-observation": {
+   "type": "object",
+   "properties": {
+    "issuer": {
+     "enum": [
+      "BP04"
+     ]
+    },
+    "decision": {
+     "$ref": "#/$defs/ref_budget-transition_budget-adjustment"
+    },
+    "attempt": {
+     "$ref": "#/$defs/ref_budget-attempt"
+    },
+    "application": {
+     "$ref": "#/$defs/ref_budget-application"
+    },
+    "outcome": {
+     "enum": [
+      "applied",
+      "not-applied",
+      "unknown"
+     ]
+    },
+    "reason": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 128
+    },
+    "valid_from": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 1000000
+    },
+    "expires_at": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 1000000
+    }
+   },
+   "required": [
+    "issuer",
+    "decision",
+    "attempt",
+    "application",
+    "outcome",
+    "reason",
+    "valid_from",
+    "expires_at"
+   ],
+   "additionalProperties": false
+  },
+  "ref_application-observation": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "enum": [
+      "application-observation"
+     ]
+    },
+    "id": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 128
+    },
+    "revision": {
+     "type": "string",
+     "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+    },
+    "digest": {
+     "type": "string",
+     "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+    }
+   },
+   "required": [
+    "kind",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "application-reconciliation": {
+   "type": "object",
+   "properties": {
+    "issuer": {
+     "enum": [
+      "BP04"
+     ]
+    },
+    "decision": {
+     "$ref": "#/$defs/ref_budget-transition_budget-adjustment"
+    },
+    "attempt": {
+     "$ref": "#/$defs/ref_budget-attempt"
+    },
+    "application": {
+     "$ref": "#/$defs/ref_budget-application"
+    },
+    "outcome": {
+     "enum": [
+      "applied",
+      "not-applied",
+      "unknown"
+     ]
+    },
+    "reason": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 128
+    },
+    "valid_from": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 1000000
+    },
+    "expires_at": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 1000000
+    },
+    "observation": {
+     "$ref": "#/$defs/ref_application-observation"
+    }
+   },
+   "required": [
+    "issuer",
+    "decision",
+    "attempt",
+    "application",
+    "outcome",
+    "reason",
+    "valid_from",
+    "expires_at",
+    "observation"
+   ],
+   "additionalProperties": false
+  },
+  "ref_budget-authority_budget-dimension_budget-unit_budget-account_budget-policy_budget-rule_budget-proof_budget-settlement_budget-reopen_application-observation_application-reconciliation": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "enum": [
+      "budget-authority",
+      "budget-dimension",
+      "budget-unit",
+      "budget-account",
+      "budget-policy",
+      "budget-rule",
+      "budget-proof",
+      "budget-settlement",
+      "budget-reopen",
+      "application-observation",
+      "application-reconciliation"
+     ]
+    },
+    "id": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 128
+    },
+    "revision": {
+     "type": "string",
+     "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+    },
+    "digest": {
+     "type": "string",
+     "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+    }
+   },
+   "required": [
+    "kind",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "database": {
+   "type": "object",
+   "properties": {
+    "records": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "ref": {
+        "$ref": "#/$defs/ref_budget-authority_budget-dimension_budget-unit_budget-account_budget-policy_budget-rule_budget-proof_budget-settlement_budget-reopen_application-observation_application-reconciliation"
+       },
+       "payload": {
+        "type": "object"
+       }
+      },
+      "required": [
+       "ref",
+       "payload"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+       {
+        "if": {
+         "properties": {
+          "ref": {
+           "properties": {
+            "kind": {
+             "enum": [
+              "budget-authority"
+             ]
+            }
+           }
+          }
+         }
+        },
+        "then": {
+         "properties": {
+          "payload": {
+           "$ref": "#/$defs/budget-authority"
+          }
+         }
+        }
+       },
+       {
+        "if": {
+         "properties": {
+          "ref": {
+           "properties": {
+            "kind": {
+             "enum": [
+              "budget-dimension"
+             ]
+            }
+           }
+          }
+         }
+        },
+        "then": {
+         "properties": {
+          "payload": {
+           "$ref": "#/$defs/budget-dimension"
+          }
+         }
+        }
+       },
+       {
+        "if": {
+         "properties": {
+          "ref": {
+           "properties": {
+            "kind": {
+             "enum": [
+              "budget-unit"
+             ]
+            }
+           }
+          }
+         }
+        },
+        "then": {
+         "properties": {
+          "payload": {
+           "$ref": "#/$defs/budget-unit"
+          }
+         }
+        }
+       },
+       {
+        "if": {
+         "properties": {
+          "ref": {
+           "properties": {
+            "kind": {
+             "enum": [
+              "budget-account"
+             ]
+            }
+           }
+          }
+         }
+        },
+        "then": {
+         "properties": {
+          "payload": {
+           "$ref": "#/$defs/budget-account"
+          }
+         }
+        }
+       },
+       {
+        "if": {
+         "properties": {
+          "ref": {
+           "properties": {
+            "kind": {
+             "enum": [
+              "budget-policy"
+             ]
+            }
+           }
+          }
+         }
+        },
+        "then": {
+         "properties": {
+          "payload": {
+           "$ref": "#/$defs/budget-policy"
+          }
+         }
+        }
+       },
+       {
+        "if": {
+         "properties": {
+          "ref": {
+           "properties": {
+            "kind": {
+             "enum": [
+              "budget-rule"
+             ]
+            }
+           }
+          }
+         }
+        },
+        "then": {
+         "properties": {
+          "payload": {
+           "$ref": "#/$defs/budget-rule"
+          }
+         }
+        }
+       },
+       {
+        "if": {
+         "properties": {
+          "ref": {
+           "properties": {
+            "kind": {
+             "enum": [
+              "budget-proof"
+             ]
+            }
+           }
+          }
+         }
+        },
+        "then": {
+         "properties": {
+          "payload": {
+           "$ref": "#/$defs/budget-proof"
+          }
+         }
+        }
+       },
+       {
+        "if": {
+         "properties": {
+          "ref": {
+           "properties": {
+            "kind": {
+             "enum": [
+              "budget-settlement"
+             ]
+            }
+           }
+          }
+         }
+        },
+        "then": {
+         "properties": {
+          "payload": {
+           "$ref": "#/$defs/budget-settlement"
+          }
+         }
+        }
+       },
+       {
+        "if": {
+         "properties": {
+          "ref": {
+           "properties": {
+            "kind": {
+             "enum": [
+              "budget-reopen"
+             ]
+            }
+           }
+          }
+         }
+        },
+        "then": {
+         "properties": {
+          "payload": {
+           "$ref": "#/$defs/budget-reopen"
+          }
+         }
+        }
+       },
+       {
+        "if": {
+         "properties": {
+          "ref": {
+           "properties": {
+            "kind": {
+             "enum": [
+              "application-observation"
+             ]
+            }
+           }
+          }
+         }
+        },
+        "then": {
+         "properties": {
+          "payload": {
+           "$ref": "#/$defs/application-observation"
+          }
+         }
+        }
+       },
+       {
+        "if": {
+         "properties": {
+          "ref": {
+           "properties": {
+            "kind": {
+             "enum": [
+              "application-reconciliation"
+             ]
+            }
+           }
+          }
+         }
+        },
+        "then": {
+         "properties": {
+          "payload": {
+           "$ref": "#/$defs/application-reconciliation"
+          }
+         }
+        }
+       }
+      ]
+     },
+     "maxItems": 64
+    },
+    "current": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/ref_budget-authority_budget-dimension_budget-unit_budget-account_budget-policy_budget-rule_budget-proof_budget-settlement_budget-reopen_application-observation_application-reconciliation"
+     },
+     "maxItems": 64
+    },
+    "authorization": {
+     "type": "object"
+    }
+   },
+   "required": [
+    "records",
+    "current",
+    "authorization"
+   ],
+   "additionalProperties": false
+  },
+  "ref_budget-rule": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "enum": [
+      "budget-rule"
+     ]
+    },
+    "id": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 128
+    },
+    "revision": {
+     "type": "string",
+     "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+    },
+    "digest": {
+     "type": "string",
+     "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+    }
+   },
+   "required": [
+    "kind",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "ref_authorization-decision": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "enum": [
+      "authorization-decision"
+     ]
+    },
+    "id": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 128
+    },
+    "revision": {
+     "type": "string",
+     "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+    },
+    "digest": {
+     "type": "string",
+     "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+    }
+   },
+   "required": [
+    "kind",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "ref_budget-reopen": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "enum": [
+      "budget-reopen"
+     ]
+    },
+    "id": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 128
+    },
+    "revision": {
+     "type": "string",
+     "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+    },
+    "digest": {
+     "type": "string",
+     "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+    }
+   },
+   "required": [
+    "kind",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "ref_budget-authorization": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "enum": [
+      "budget-authorization"
+     ]
+    },
+    "id": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 128
+    },
+    "revision": {
+     "type": "string",
+     "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+    },
+    "digest": {
+     "type": "string",
+     "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+    }
+   },
+   "required": [
+    "kind",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "ref_budget-proof": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "enum": [
+      "budget-proof"
+     ]
+    },
+    "id": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 128
+    },
+    "revision": {
+     "type": "string",
+     "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+    },
+    "digest": {
+     "type": "string",
+     "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+    }
+   },
+   "required": [
+    "kind",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "ref_application-reconciliation": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "enum": [
+      "application-reconciliation"
+     ]
+    },
+    "id": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 128
+    },
+    "revision": {
+     "type": "string",
+     "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+    },
+    "digest": {
+     "type": "string",
+     "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+    }
+   },
+   "required": [
+    "kind",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "request": {
+   "oneOf": [
+    {
+     "type": "object",
+     "properties": {
+      "idempotency": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 128
+      },
+      "scope": {
+       "type": "object"
+      },
+      "actor": {
+       "type": "object"
+      },
+      "now": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 1000000
+      },
+      "source_base": {
+       "type": "string",
+       "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+      },
+      "input_cut": {
+       "type": "string",
+       "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+      },
+      "issuer": {
+       "enum": [
+        "BP03R1-Budget"
+       ]
+      },
+      "authority": {
+       "$ref": "#/$defs/ref_budget-authority"
+      },
+      "account": {
+       "$ref": "#/$defs/ref_budget-account"
+      },
+      "policy": {
+       "$ref": "#/$defs/ref_budget-policy"
+      },
+      "rule": {
+       "$ref": "#/$defs/ref_budget-rule"
+      },
+      "subject": {
+       "$ref": "#/$defs/ref_requested-operation"
+      },
+      "authorization": {
+       "$ref": "#/$defs/ref_authorization-decision"
+      },
+      "dimension": {
+       "$ref": "#/$defs/ref_budget-dimension"
+      },
+      "unit": {
+       "$ref": "#/$defs/ref_budget-unit"
+      },
+      "quantity": {
+       "type": "object",
+       "properties": {
+        "coefficient": {
+         "type": "string",
+         "pattern": "^(0|[1-9][0-9]{0,11})$(?![\\s\\S])"
+        },
+        "scale": {
+         "type": "integer",
+         "minimum": 0,
+         "maximum": 9
+        }
+       },
+       "required": [
+        "coefficient",
+        "scale"
+       ],
+       "additionalProperties": false
+      },
+      "deadline": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 1000000
+      },
+      "source_cut": {
+       "$ref": "#/$defs/ref_source-cut"
+      },
+      "settlement": {
+       "$ref": "#/$defs/ref_budget-settlement"
+      },
+      "reopen": {
+       "anyOf": [
+        {
+         "$ref": "#/$defs/ref_budget-reopen"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "expected_head": {
+       "anyOf": [
+        {
+         "$ref": "#/$defs/ref_budget-entry"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "expected_watermark": {
+       "anyOf": [
+        {
+         "$ref": "#/$defs/ref_budget-watermark"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "operation": {
+       "enum": [
+        "authorize"
+       ]
+      },
+      "expected": {
+       "anyOf": [
+        {
+         "$ref": "#/$defs/ref_budget-authorization"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     "required": [
+      "idempotency",
+      "scope",
+      "actor",
+      "now",
+      "source_base",
+      "input_cut",
+      "issuer",
+      "authority",
+      "account",
+      "policy",
+      "rule",
+      "subject",
+      "authorization",
+      "dimension",
+      "unit",
+      "quantity",
+      "deadline",
+      "source_cut",
+      "settlement",
+      "reopen",
+      "expected_head",
+      "expected_watermark",
+      "operation",
+      "expected"
+     ],
+     "additionalProperties": false
+    },
+    {
+     "type": "object",
+     "properties": {
+      "idempotency": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 128
+      },
+      "scope": {
+       "type": "object"
+      },
+      "actor": {
+       "type": "object"
+      },
+      "now": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 1000000
+      },
+      "source_base": {
+       "type": "string",
+       "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+      },
+      "input_cut": {
+       "type": "string",
+       "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+      },
+      "issuer": {
+       "enum": [
+        "BP03R1-Budget"
+       ]
+      },
+      "authority": {
+       "$ref": "#/$defs/ref_budget-authority"
+      },
+      "account": {
+       "$ref": "#/$defs/ref_budget-account"
+      },
+      "policy": {
+       "$ref": "#/$defs/ref_budget-policy"
+      },
+      "rule": {
+       "$ref": "#/$defs/ref_budget-rule"
+      },
+      "subject": {
+       "$ref": "#/$defs/ref_requested-operation"
+      },
+      "authorization": {
+       "$ref": "#/$defs/ref_authorization-decision"
+      },
+      "dimension": {
+       "$ref": "#/$defs/ref_budget-dimension"
+      },
+      "unit": {
+       "$ref": "#/$defs/ref_budget-unit"
+      },
+      "quantity": {
+       "type": "object",
+       "properties": {
+        "coefficient": {
+         "type": "string",
+         "pattern": "^(0|[1-9][0-9]{0,11})$(?![\\s\\S])"
+        },
+        "scale": {
+         "type": "integer",
+         "minimum": 0,
+         "maximum": 9
+        }
+       },
+       "required": [
+        "coefficient",
+        "scale"
+       ],
+       "additionalProperties": false
+      },
+      "deadline": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 1000000
+      },
+      "source_cut": {
+       "$ref": "#/$defs/ref_source-cut"
+      },
+      "settlement": {
+       "$ref": "#/$defs/ref_budget-settlement"
+      },
+      "reopen": {
+       "anyOf": [
+        {
+         "$ref": "#/$defs/ref_budget-reopen"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "expected_head": {
+       "anyOf": [
+        {
+         "$ref": "#/$defs/ref_budget-entry"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "expected_watermark": {
+       "anyOf": [
+        {
+         "$ref": "#/$defs/ref_budget-watermark"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "budget_authorization": {
+       "anyOf": [
+        {
+         "$ref": "#/$defs/ref_budget-authorization"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "proof": {
+       "$ref": "#/$defs/ref_budget-proof"
+      },
+      "expected": {
+       "anyOf": [
+        {
+         "$ref": "#/$defs/ref_budget-transition_budget-adjustment"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "operation": {
+       "enum": [
+        "transition"
+       ]
+      },
+      "kind": {
+       "enum": [
+        "reserve"
+       ]
+      },
+      "reservation": {
+       "type": "null"
+      },
+      "target": {
+       "type": "null"
+      }
+     },
+     "required": [
+      "idempotency",
+      "scope",
+      "actor",
+      "now",
+      "source_base",
+      "input_cut",
+      "issuer",
+      "authority",
+      "account",
+      "policy",
+      "rule",
+      "subject",
+      "authorization",
+      "dimension",
+      "unit",
+      "quantity",
+      "deadline",
+      "source_cut",
+      "settlement",
+      "reopen",
+      "expected_head",
+      "expected_watermark",
+      "budget_authorization",
+      "proof",
+      "expected",
+      "operation",
+      "kind",
+      "reservation",
+      "target"
+     ],
+     "additionalProperties": false
+    },
+    {
+     "type": "object",
+     "properties": {
+      "idempotency": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 128
+      },
+      "scope": {
+       "type": "object"
+      },
+      "actor": {
+       "type": "object"
+      },
+      "now": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 1000000
+      },
+      "source_base": {
+       "type": "string",
+       "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+      },
+      "input_cut": {
+       "type": "string",
+       "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+      },
+      "issuer": {
+       "enum": [
+        "BP03R1-Budget"
+       ]
+      },
+      "authority": {
+       "$ref": "#/$defs/ref_budget-authority"
+      },
+      "account": {
+       "$ref": "#/$defs/ref_budget-account"
+      },
+      "policy": {
+       "$ref": "#/$defs/ref_budget-policy"
+      },
+      "rule": {
+       "$ref": "#/$defs/ref_budget-rule"
+      },
+      "subject": {
+       "$ref": "#/$defs/ref_requested-operation"
+      },
+      "authorization": {
+       "$ref": "#/$defs/ref_authorization-decision"
+      },
+      "dimension": {
+       "$ref": "#/$defs/ref_budget-dimension"
+      },
+      "unit": {
+       "$ref": "#/$defs/ref_budget-unit"
+      },
+      "quantity": {
+       "type": "object",
+       "properties": {
+        "coefficient": {
+         "type": "string",
+         "pattern": "^(0|[1-9][0-9]{0,11})$(?![\\s\\S])"
+        },
+        "scale": {
+         "type": "integer",
+         "minimum": 0,
+         "maximum": 9
+        }
+       },
+       "required": [
+        "coefficient",
+        "scale"
+       ],
+       "additionalProperties": false
+      },
+      "deadline": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 1000000
+      },
+      "source_cut": {
+       "$ref": "#/$defs/ref_source-cut"
+      },
+      "settlement": {
+       "$ref": "#/$defs/ref_budget-settlement"
+      },
+      "reopen": {
+       "anyOf": [
+        {
+         "$ref": "#/$defs/ref_budget-reopen"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "expected_head": {
+       "anyOf": [
+        {
+         "$ref": "#/$defs/ref_budget-entry"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "expected_watermark": {
+       "anyOf": [
+        {
+         "$ref": "#/$defs/ref_budget-watermark"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "budget_authorization": {
+       "anyOf": [
+        {
+         "$ref": "#/$defs/ref_budget-authorization"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "proof": {
+       "$ref": "#/$defs/ref_budget-proof"
+      },
+      "expected": {
+       "anyOf": [
+        {
+         "$ref": "#/$defs/ref_budget-transition_budget-adjustment"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "operation": {
+       "enum": [
+        "transition"
+       ]
+      },
+      "kind": {
+       "enum": [
+        "consume",
+        "release"
+       ]
+      },
+      "reservation": {
+       "$ref": "#/$defs/ref_budget-entry"
+      },
+      "target": {
+       "type": "null"
+      }
+     },
+     "required": [
+      "idempotency",
+      "scope",
+      "actor",
+      "now",
+      "source_base",
+      "input_cut",
+      "issuer",
+      "authority",
+      "account",
+      "policy",
+      "rule",
+      "subject",
+      "authorization",
+      "dimension",
+      "unit",
+      "quantity",
+      "deadline",
+      "source_cut",
+      "settlement",
+      "reopen",
+      "expected_head",
+      "expected_watermark",
+      "budget_authorization",
+      "proof",
+      "expected",
+      "operation",
+      "kind",
+      "reservation",
+      "target"
+     ],
+     "additionalProperties": false
+    },
+    {
+     "type": "object",
+     "properties": {
+      "idempotency": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 128
+      },
+      "scope": {
+       "type": "object"
+      },
+      "actor": {
+       "type": "object"
+      },
+      "now": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 1000000
+      },
+      "source_base": {
+       "type": "string",
+       "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+      },
+      "input_cut": {
+       "type": "string",
+       "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+      },
+      "issuer": {
+       "enum": [
+        "BP03R1-Budget"
+       ]
+      },
+      "authority": {
+       "$ref": "#/$defs/ref_budget-authority"
+      },
+      "account": {
+       "$ref": "#/$defs/ref_budget-account"
+      },
+      "policy": {
+       "$ref": "#/$defs/ref_budget-policy"
+      },
+      "rule": {
+       "$ref": "#/$defs/ref_budget-rule"
+      },
+      "subject": {
+       "$ref": "#/$defs/ref_requested-operation"
+      },
+      "authorization": {
+       "$ref": "#/$defs/ref_authorization-decision"
+      },
+      "dimension": {
+       "$ref": "#/$defs/ref_budget-dimension"
+      },
+      "unit": {
+       "$ref": "#/$defs/ref_budget-unit"
+      },
+      "quantity": {
+       "type": "object",
+       "properties": {
+        "coefficient": {
+         "type": "string",
+         "pattern": "^-?[1-9][0-9]{0,11}$(?![\\s\\S])"
+        },
+        "scale": {
+         "type": "integer",
+         "minimum": 0,
+         "maximum": 9
+        }
+       },
+       "required": [
+        "coefficient",
+        "scale"
+       ],
+       "additionalProperties": false
+      },
+      "deadline": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 1000000
+      },
+      "source_cut": {
+       "$ref": "#/$defs/ref_source-cut"
+      },
+      "settlement": {
+       "$ref": "#/$defs/ref_budget-settlement"
+      },
+      "reopen": {
+       "anyOf": [
+        {
+         "$ref": "#/$defs/ref_budget-reopen"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "expected_head": {
+       "anyOf": [
+        {
+         "$ref": "#/$defs/ref_budget-entry"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "expected_watermark": {
+       "anyOf": [
+        {
+         "$ref": "#/$defs/ref_budget-watermark"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "budget_authorization": {
+       "anyOf": [
+        {
+         "$ref": "#/$defs/ref_budget-authorization"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "proof": {
+       "$ref": "#/$defs/ref_budget-proof"
+      },
+      "expected": {
+       "anyOf": [
+        {
+         "$ref": "#/$defs/ref_budget-transition_budget-adjustment"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "operation": {
+       "enum": [
+        "adjust"
+       ]
+      },
+      "kind": {
+       "enum": [
+        "correction",
+        "reversal"
+       ]
+      },
+      "reservation": {
+       "$ref": "#/$defs/ref_budget-entry"
+      },
+      "target": {
+       "$ref": "#/$defs/ref_budget-entry"
+      }
+     },
+     "required": [
+      "idempotency",
+      "scope",
+      "actor",
+      "now",
+      "source_base",
+      "input_cut",
+      "issuer",
+      "authority",
+      "account",
+      "policy",
+      "rule",
+      "subject",
+      "authorization",
+      "dimension",
+      "unit",
+      "quantity",
+      "deadline",
+      "source_cut",
+      "settlement",
+      "reopen",
+      "expected_head",
+      "expected_watermark",
+      "budget_authorization",
+      "proof",
+      "expected",
+      "operation",
+      "kind",
+      "reservation",
+      "target"
+     ],
+     "additionalProperties": false
+    },
+    {
+     "type": "object",
+     "properties": {
+      "idempotency": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 128
+      },
+      "scope": {
+       "type": "object"
+      },
+      "actor": {
+       "type": "object"
+      },
+      "now": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 1000000
+      },
+      "source_base": {
+       "type": "string",
+       "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+      },
+      "input_cut": {
+       "type": "string",
+       "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+      },
+      "issuer": {
+       "enum": [
+        "BP04"
+       ]
+      },
+      "expected_watermark": {
+       "anyOf": [
+        {
+         "$ref": "#/$defs/ref_budget-watermark"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "operation": {
+       "enum": [
+        "begin-application"
+       ]
+      },
+      "decision": {
+       "$ref": "#/$defs/ref_budget-transition_budget-adjustment"
+      },
+      "expected": {
+       "anyOf": [
+        {
+         "$ref": "#/$defs/ref_budget-application"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     "required": [
+      "idempotency",
+      "scope",
+      "actor",
+      "now",
+      "source_base",
+      "input_cut",
+      "issuer",
+      "expected_watermark",
+      "operation",
+      "decision",
+      "expected"
+     ],
+     "additionalProperties": false
+    },
+    {
+     "type": "object",
+     "properties": {
+      "idempotency": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 128
+      },
+      "scope": {
+       "type": "object"
+      },
+      "actor": {
+       "type": "object"
+      },
+      "now": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 1000000
+      },
+      "source_base": {
+       "type": "string",
+       "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+      },
+      "input_cut": {
+       "type": "string",
+       "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+      },
+      "issuer": {
+       "enum": [
+        "BP04"
+       ]
+      },
+      "expected_watermark": {
+       "anyOf": [
+        {
+         "$ref": "#/$defs/ref_budget-watermark"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "operation": {
+       "enum": [
+        "report-application"
+       ]
+      },
+      "application": {
+       "$ref": "#/$defs/ref_budget-application"
+      },
+      "observation": {
+       "$ref": "#/$defs/ref_application-observation"
+      }
+     },
+     "required": [
+      "idempotency",
+      "scope",
+      "actor",
+      "now",
+      "source_base",
+      "input_cut",
+      "issuer",
+      "expected_watermark",
+      "operation",
+      "application",
+      "observation"
+     ],
+     "additionalProperties": false
+    },
+    {
+     "type": "object",
+     "properties": {
+      "idempotency": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 128
+      },
+      "scope": {
+       "type": "object"
+      },
+      "actor": {
+       "type": "object"
+      },
+      "now": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 1000000
+      },
+      "source_base": {
+       "type": "string",
+       "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+      },
+      "input_cut": {
+       "type": "string",
+       "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+      },
+      "issuer": {
+       "enum": [
+        "BP04"
+       ]
+      },
+      "expected_watermark": {
+       "anyOf": [
+        {
+         "$ref": "#/$defs/ref_budget-watermark"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "operation": {
+       "enum": [
+        "reconcile-application"
+       ]
+      },
+      "application": {
+       "$ref": "#/$defs/ref_budget-application"
+      },
+      "reconciliation": {
+       "$ref": "#/$defs/ref_application-reconciliation"
+      }
+     },
+     "required": [
+      "idempotency",
+      "scope",
+      "actor",
+      "now",
+      "source_base",
+      "input_cut",
+      "issuer",
+      "expected_watermark",
+      "operation",
+      "application",
+      "reconciliation"
+     ],
+     "additionalProperties": false
+    }
+   ]
+  },
+  "envelope": {
+   "type": "object",
+   "properties": {
+    "database": {
+     "$ref": "#/$defs/database"
+    },
+    "request": {
+     "$ref": "#/$defs/request"
+    },
+    "payload_digest": {
+     "type": "string",
+     "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+    }
+   },
+   "required": [
+    "database",
+    "request",
+    "payload_digest"
+   ],
+   "additionalProperties": false
+  }
+ }
+}

@@ -185,7 +185,7 @@ BP04 原子应用精确获准的 Entry、幂等声明及当前水位。Provider 
 见 [CT19 审查记录](plans/contract_foundation/CT19_REVIEW.md)。锁定 accepted r27 member05
 及 ADR-BP03R1-001-R1；保持不可变因果前驱、同作用域／维度／单位与不超额撤销。
 迟到原始项须消费适用的 Settlement 重新打开决定，不能伪造冲正前驱；BP04 仍只应用精确获准事实。
-**下一项为 F04.3 Budget。** 先索引独立实施计划，锁定 accepted r27 member05 与 ADR-BP03R1-002-R1，
+**当前为 CT20 / F04.3 Budget。** 已索引[独立实施计划](plans/CT20_BUDGET_AUTHORIZATION_AND_LEDGER.md)，状态为 `in_progress / budget-candidate-review`；当前／无 Git 各 32 测试／28 场景、CT15 61 测试／14 场景通过；独立审查与收口待完成。锁定 accepted r27 member05 与 ADR-BP03R1-002-R1，
 保留 Budget Accounting Authority、BP04 Capacity 与商业事实的所有权边界。
 随后还有 F03 的其他规则、F04—F11、
 F01 与各拥有者的完整组合、完整 Contract 收口和 Application；这些尚未拆成固定数量的实施步骤。

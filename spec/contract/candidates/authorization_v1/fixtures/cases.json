@@ -9,6 +9,8 @@
     "revocation-stops-new-consumption",
     "content-and-eligibility-not-final-permission",
     "approval-and-credential-owner-boundaries",
+    "grant-policy-owner-boundaries",
+    "revocation-policy-owner-boundaries",
     "current-policy-and-input-drift",
     "historical-replay-is-not-dispatch",
     "hidden-newer-and-conflict-omission",

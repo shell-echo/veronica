@@ -198,6 +198,8 @@ CASES={
  'revocation-stops-new-consumption':'test_revoked_ancestor',
  'content-and-eligibility-not-final-permission':'test_predicate_not_authorization',
  'approval-and-credential-owner-boundaries':'test_required_later_owners',
+ 'grant-policy-owner-boundaries':'test_grant_policy_requires_later_owners',
+ 'revocation-policy-owner-boundaries':'test_revocation_policy_requires_later_owners',
  'current-policy-and-input-drift':'test_policy_drift',
  'historical-replay-is-not-dispatch':'test_replay_and_recovery',
  'hidden-newer-and-conflict-omission':'test_omission_high_water',
@@ -367,7 +369,58 @@ class AuthorizationTests(unittest.TestCase):
         for field in ('approval_required','credential_required'):
             b,m=ready();b.op=b.advance(b.op,**{field:True});self.assertEqual(b.authorize(m)['outcome'],'unresolved')
         for field in ('approval_mode','credential_mode'):
-            b,m=ready();self.assertEqual(b.authorize(m,policy_changes={field:'required'})['outcome'],'unresolved')
+            for mode in ('required','unknown'):
+                b,m=ready();self.assertEqual(b.authorize(m,policy_changes={field:mode})['outcome'],'unresolved')
+
+    def test_grant_policy_requires_later_owners(self):
+        for level in ('workorder','root','child'):
+            for field in ('approval_mode','credential_mode'):
+                for mode in ('required','unknown'):
+                    with self.subTest(level=level,field=field,mode=mode):
+                        b=Builder();m=v.Model(b.source.history(),schemas=SCHEMAS)
+                        fields={};op='workorder-grant'
+                        if level!='workorder':
+                            b.wo_grant=b.issue(m,'workorder-grant');op='run-grant'
+                        if level=='child':
+                            b.root_grant=b.issue(m,'run-grant');fields=dict(run=b.child,parent=b.root_grant)
+                        self.reject(m,b.envelope(op,policy_changes={field:mode},**fields))
+
+    def test_successor_policy_requires_later_owners(self):
+        for level in ('workorder','root','child'):
+            for field in ('approval_mode','credential_mode'):
+                for mode in ('required','unknown'):
+                    with self.subTest(level=level,field=field,mode=mode):
+                        b,m=ready(child=True)
+                        op='workorder-grant' if level=='workorder' else 'run-grant'
+                        target={'workorder':b.wo_grant,'root':b.root_grant,'child':b.child_grant}[level]
+                        fields=dict(run=b.child,parent=b.root_grant) if level=='child' else {}
+                        self.reject(m,b.envelope(op,expected=target,policy_changes={field:mode},**fields))
+
+    def test_revocation_policy_requires_later_owners(self):
+        for field in ('approval_mode','credential_mode'):
+            for mode in ('required','unknown'):
+                b,m=ready(True)
+                self.reject(m,b.envelope('revoke',policy_changes={field:mode}))
+                # The rejected attempt must not revoke the existing grant.
+                self.assertTrue(m.apply(b.envelope('consume'))['fixture_authorization_consumable'])
+
+    def test_ancestor_policy_requirement_drift_blocks_consumption(self):
+        for name in ('wo_grant','root_grant','child_grant'):
+            for field in ('approval_mode','credential_mode'):
+                for mode in ('required','unknown'):
+                    with self.subTest(ancestor=name,field=field,mode=mode):
+                        b,m=ready(True,child=True)
+                        p=m.resolve(getattr(b,name),('workorder-grant','run-grant'))
+                        b.advance(p['policy'],**{field:mode})
+                        self.reject(m,b.envelope('consume'))
+                        self.assertEqual(b.authorize(m,parent=b.child_grant)['outcome'],'unresolved')
+
+    def test_recovery_rejects_unsupported_grant_policy(self):
+        for field in ('approval_mode','credential_mode'):
+            for mode in ('required','unknown'):
+                b=Builder();e=b.envelope('workorder-grant',policy_changes={field:mode})
+                with self.assertRaises(v.Rejection):
+                    v.Model(b.source.history(),[e],schemas=SCHEMAS)
 
     def test_expired_inputs(self):
         b,m=ready(True);b.now=90;self.reject(m,b.envelope('consume'))

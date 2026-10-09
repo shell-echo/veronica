@@ -23,8 +23,10 @@ CT07, CT02 and CT01 primitives, with no new package, network or service.
 CT14's additive optional source `authorization_boundary` is included in the
 original source Digest and verified projection. Earlier CT14 source shapes retain
 admission behavior; missing operation limits cannot produce a CT15 grant.
-Approval-required and Credential-required operations remain unresolved pending
-their full owner semantics. Synthetic current/use/evidence inputs are not real
+Every grant/successor/revocation policy must explicitly require neither Approval
+nor Credential; required or unknown modes reject those mutations. Required or
+unknown operation requirements remain unresolved pending their full owner
+semantics. Ancestor checks preserve this boundary. Synthetic current/use/evidence inputs are not real
 issuer authentication, durable reservation or production permission.
 
 See [encoding and limits](ENCODING.md), [plan](../../../../plans/CT15_GRANT_CONTRACTION_AND_OPERATION_AUTHORIZATION.md),

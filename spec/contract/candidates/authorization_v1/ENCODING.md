@@ -44,6 +44,12 @@ A BP03 policy-bound revocation may reduce an existing grant despite stale source
 inputs; it cannot restore or widen it. Revoked grant slots cannot be reactivated
 inside this profile. Every current child or operation rechecks every ancestor.
 
+The no-Approval/no-Credential profile applies to every governing policy, including
+initial WorkOrder/root/child grants, immutable successors and revocation. Both
+modes must be explicitly `not-required`; `required` or `unknown` rejects these
+mutations atomically. Chain revalidation enforces the same requirement on every
+ancestor. A downstream permissive policy cannot erase an upstream requirement.
+
 ## Authorization and consumer boundary
 
 A protected BP01/BP02 requested-operation record binds its exact WorkOrder/run,
@@ -67,7 +73,7 @@ must fit the contracted max and current available uses; zero availability is an
 explicit denial. This oracle is not a use producer, aggregate accounting engine or
 reservation allocator. The supplied protected predicate stands for those external
 obligations. It does not implement or claim last-use concurrency. Approval-required,
-Credential-required, or unknown requirement policy stays unresolved: a Boolean
+Credential-required, or unknown operation requirement policy stays unresolved: a Boolean
 predicate cannot substitute for later Approval-use/secret-release transactions.
 
 Only the explicit no-Approval/no-Credential profile may be positive. `consume`

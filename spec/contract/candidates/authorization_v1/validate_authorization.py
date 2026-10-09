@@ -193,6 +193,12 @@ class Model:
         need(p['request_digest'] == c.digest(subject(q)), 'policy-request-binding')
         return p
 
+    def positive_policy(self, db, q, now):
+        p = self.policy(db, q, now)
+        need(p['effect'] == 'allow', 'policy-not-positive')
+        need(p['approval_mode'] == p['credential_mode'] == 'not-required',
+             'approval-or-credential-owner-required')
+
     def topology(self, db, q, now):
         wo = self.current(db, q['workorder'], now)
         db.lineage.scope(wo['scope'])
@@ -225,8 +231,7 @@ class Model:
         q = self.resolve(p['request'], ('authorization-request',))['request']
         a.valid_time(p['boundary'], now)
         db.lineage.scope(p['scope']); db.lineage.actor(p['actor'])
-        pol = self.policy(db, q, now)
-        need(pol['effect'] == 'allow', 'grant-policy-not-positive')
+        self.positive_policy(db, q, now)
         run = self.topology(db, p, now)
         if ref['kind'] == 'workorder-grant':
             refs = self.commercial(db, p, now)
@@ -243,8 +248,7 @@ class Model:
         need(run is not None and run['parent'] == parent['run'], 'parent-run-topology')
 
     def grant(self, db, q, request):
-        pol = self.policy(db, q, q['now'])
-        need(pol['effect'] == 'allow', 'grant-policy-not-positive')
+        self.positive_policy(db, q, q['now'])
         boundary(q['boundary']); a.valid_time(q['boundary'], q['now'])
         run = self.topology(db, q, q['now'])
         if q['operation'] == 'workorder-grant':
@@ -326,7 +330,7 @@ class Model:
             old_grant = self.resolve(q['subject'], ('workorder-grant', 'run-grant'))
             need(self._heads.get(c.slot(q['subject'])) == q['subject'] == q['expected'], 'revocation-expected-current')
             need((old_grant['scope'], old_grant['actor']) == (q['scope'], q['actor']), 'revocation-boundary')
-            need(self.policy(db, q, q['now'])['effect'] == 'allow', 'revocation-policy')
+            self.positive_policy(db, q, q['now'])
             value = dict(old_grant, status='revoked', previous=q['subject'], request=request['ref'], policy=q['policy'])
             grant = c.record(q['subject']['kind'], q['subject']['id'], value, str(int(q['subject']['revision']) + 1))
             fresh.append(grant); result['grant'] = grant['ref']

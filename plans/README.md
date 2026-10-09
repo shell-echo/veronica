@@ -1,8 +1,9 @@
 # 实施切片计划索引
 
 [CT15 授权收缩与操作授权](CT15_GRANT_CONTRACTION_AND_OPERATION_AUTHORIZATION.md) 已索引，
-`in_progress / candidate-review`。锁定 r27 F03.2；CT14 仅增加纳入源 Digest 的可选授权限制字段。
-当前／无 Git 各 12 场景、54 测试，CT14 51 项、CT02 33 项回归通过；当前剩余独立审查与收口。完整 Contract 和 Application 仍未完成。
+`in_progress / correction-review`。锁定 r27 F03.2；CT14 仅增加纳入源 Digest 的可选授权限制字段。
+主会话自检发现的上游策略 Approval／Credential 要求被忽略的 Major 已修正，待独立复审确认；
+修正后当前／无 Git 各 14 场景、59 测试通过，CT14 51 项、CT02 33 项回归证据继续适用。剩余独立复审与收口。完整 Contract 和 Application 仍未完成。
 
 [CT14 业务投影与 WorkOrder 准入](CT14_BUSINESS_PROJECTION_AND_WORKORDER_ADMISSION.md) 已
 `accepted / business-projection-admission-slice-closed`。当前／无 Git 各 **10 场景、51 测试**、

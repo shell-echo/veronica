@@ -2,7 +2,7 @@
 
 ## Status, scope and phases
 
-`in_progress / candidate-review`. Owner authorization covers implementation,
+`in_progress / correction-review`. Owner authorization covers implementation,
 verification, independent review and local commits; push remains deferred. Main
 writer locks the clean execution baseline only in transient task context.
 
@@ -22,9 +22,11 @@ release, capacity, new dependency, Application or Gate. BusinessApplication owns
 source limits; BP03 alone owns grants and final authorization. BP01 execution
 topology, BP02 capability/lifecycle, other BP03 predicates and BP04 side effects
 remain independent inputs/consumers. Positive fixture results issue no real grant.
-Approval-required or Credential-required operations remain unresolved until their
-later owner slices provide their full semantics; a supplied Boolean cannot waive
-them. Required later data/content/budget/use predicates are protected synthetic
+Every governing policy must explicitly select the no-Approval/no-Credential
+profile. Required or unknown modes reject grant issuance/succession and revocation
+atomically; ancestor revalidation must enforce the same profile. Required
+operations remain unresolved until their later owner slices provide their full
+semantics; a supplied Boolean cannot waive them. Required later data/content/budget/use predicates are protected synthetic
 inputs, not fabricated by this slice and not substitutes for final authorization.
 
 ## Applicable authority and implementation inputs
@@ -119,9 +121,17 @@ state or unapproved effects. Update this plan before material scope/input change
 Preserve reviewable changes and unrelated work. Correct committed work with new
 commits, never rewrite history. Remove only owned scratch. No deviation yet.
 Finite protected inputs cannot prove real authentication/freshness, durable
-concurrency/use reservation, dispatch or production safety. Plan and implementation are complete. Current/no-Git each passed 12 scenarios
-and 54 tests; CT14 51-test compatibility and CT02 33-test regressions passed.
-Source/package/tool, 15-path/text/link/AST and Git checks passed. Owned scratch
-is removed. Remaining: independent candidate review, any corrections and closeout. F03.3 Approval/control, F03.4 Credential,
+concurrency/use reservation, dispatch or production safety. Initial current/no-Git
+each passed 12 scenarios and 54 tests; CT14 51-test compatibility and CT02 33-test
+regressions passed. Both initial independent reviews reported 0/0/0. Subsequent
+submitter self-review reproduced a Major: required upstream policy modes could be
+ignored by grant issuance and chain validation. This is an implementation gap in
+the finite profile, not a change to architecture or scope. All governing policy
+paths now check the profile. New tests reproduced 26 failing assertions before
+the fix. Corrected current/no-Git validation each passes 14 scenarios and 59 tests;
+the unchanged CT14/CT02 regression inputs retain their prior passing evidence.
+Source/package/tool, 15-path/text/link/AST and Git checks pass. Owned scratch is
+removed. Remaining: independent correction reviews and local closeout.
+F03.3 Approval/control, F03.4 Credential,
 other F04-F11 slices, full owner composition, complete Contract and Application
 remain future work, not a fixed number of implementation steps.

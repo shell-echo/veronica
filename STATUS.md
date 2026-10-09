@@ -148,7 +148,9 @@ BusinessApplication 原始 Intent／Grant／状态、BP03 不可变验证投影�
 见 [CT14 审查记录](plans/contract_foundation/CT14_REVIEW.md)。
 
 **当前切片：[CT15 授权收缩与操作授权](plans/CT15_GRANT_CONTRACTION_AND_OPERATION_AUTHORIZATION.md)。**
-当前／无 Git 各 12 场景、54 测试，CT14 51 项／CT02 33 项回归已通过；独立审查与收口尚待完成。锁定 r27 member04 Authorization lineage and contraction／F2 与
+独立初审各 0/0/0 后，主会话自检复现上游策略 Approval／Credential 要求被忽略的 Major，已修正并补测。
+修正后当前／无 Git 各 14 场景、59 测试通过；CT14 51 项／CT02 33 项回归证据继续适用。独立复审和收口尚待完成。
+锁定 r27 member04 Authorization lineage and contraction／F2 与
 ADR-BP03-001-R1，并明确 CT14 GrantSnapshot、BP01／BP02／BP04 消费边界。
 BP03 独立拥有授权决定；Approval 和 Credential 物料释放仍由后继对应切片处理。
 [义务清单](plans/contract_foundation/AUTHORITY_INVENTORY.md) 的 F03 仅作范围导览；权威来源仍是 accepted r27。

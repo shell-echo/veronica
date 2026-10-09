@@ -58,7 +58,11 @@ and exact request policy must also permit it, and operation commitment must be k
 `adjust` issues `usage-adjustment-decision`; `late-original` issues
 `usage-recognition`. Both have allowed/denied/unresolved outcomes. Negative outcomes
 produce no Entry or usage watermark and may gain an exact expected-decision
-successor. An allowed decision reserves its occurrence until applied. A competing
+successor. Late recognition cannot bypass a CT18 denied/unresolved current decision: that
+head is inherited, expected/previous bind it exactly, and the same recognition
+identity advances by one revision. Its successor updates the original-recognition
+head; an allowed successor also establishes the single original authorization.
+An allowed decision reserves its occurrence until applied. A competing
 decision fails even when the first is pending, unknown or proven not-applied; retry
 continues the same allowed decision. The decision retains its full semantic binding,
 policy, derived signed delta, predecessor decision and exact request event.

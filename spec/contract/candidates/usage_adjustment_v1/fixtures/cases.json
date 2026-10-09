@@ -19,6 +19,8 @@
     "late-original-source-completeness",
     "applied-old-decision-historical",
     "lineage-growth-historical-replay",
-    "closed-input-high-water"
+    "closed-input-high-water",
+    "negative-upstream-exact-late-successor",
+    "negative-successor-stale-old-and-application"
   ]
 }

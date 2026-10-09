@@ -49,7 +49,10 @@ class Model(u.Model):
         self._history, self._replays, self._bytes = [], {}, 0
         self._heads, self._roots = dict(self._entries), dict(self._entries)
         self._totals = {key: int(self.resolve(ref, 'usage-entry')['quantity']['coefficient']) for key, ref in self._roots.items()}
-        self._new_decisions, self._pending, self._chain_apps = {}, {}, {}
+        # A fixed upstream cut does not erase its unique negative current heads.
+        self._new_decisions = {key: ref for key, ref in self._decisions.items()
+                               if self.resolve(ref, 'usage-recognition')['outcome'] in ('denied', 'unresolved')}
+        self._pending, self._chain_apps = {}, {}
         self._closed = set()
         for e in usage_history:
             self._closed.update(self._closed_inputs(e['database']['records']))
@@ -153,11 +156,14 @@ class Model(u.Model):
             reason = policy['reason']
         except Rejection: pass
         kind = 'usage-recognition' if q['operation'] == 'late-original' else 'usage-adjustment-decision'
-        row = c.record(kind, c.digest(['ct19.decision', kind, key]),
+        row = c.record(kind, old['id'] if old and old['kind'] == kind else c.digest(['ct19.decision', kind, key]),
                        dict(issuer='BP03R1-Usage', binding=binding, outcome=outcome, reason=reason,
                             delta=dict(coefficient=str(delta), scale=q['quantity']['scale']), previous=old, event=event),
                        str(int(old['revision']) + 1) if old and old['kind'] == kind else '1')
         fresh.append(row); self._new_decisions[key] = row['ref']
+        if kind == 'usage-recognition':
+            self._decisions[key] = row['ref']
+            if outcome == 'allowed': self._allowed[key] = row['ref']
         if outcome == 'allowed': self._pending[key] = row['ref']
         return dict(decision=row['ref'], outcome=outcome)
 

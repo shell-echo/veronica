@@ -14,14 +14,21 @@ ext = t.t.ext
 
 class Builder(t.Builder):
     def __init__(self, stage='applied'):
-        prior, upstream = t.ready(stage)
+        if stage in ('denied-original', 'unresolved-original'):
+            prior, upstream = t.ready('registered')
+            prior.apply('recognize', effect='deny' if stage == 'denied-original' else 'unknown')
+        else:
+            prior, upstream = t.ready(stage)
+        upstream_decision = prior.decision
         self.__dict__ = prior.__dict__
         self.usage = upstream.history()
         self.m = v.Model(self.source, self.bootstrap, self.usage, schemas=SCHEMAS)
         key = v.occurrence(self.projection, 'occurrence-one')
+        self.upstream_decision = upstream_decision
         self.target = self.head = self.m._heads.get(key)
         self.watermark = self.m._watermarks.get(key)
-        self.decision = self.application = self.attempt = self.observation = None
+        self.decision = self.m._new_decisions.get(key)
+        self.application = self.attempt = self.observation = None
         self.sequence = 100; self.sources = list(self.sources)
         if not hasattr(self, 'commitment'):
             self.commitment = self.add('operation-commitment', 'commitment', dict(issuer='BP04', projection=self.projection,
@@ -112,6 +119,8 @@ CASES = {
     'applied-old-decision-historical': 'test_old_applied_decision_returns_old_entry',
     'lineage-growth-historical-replay': 'test_lineage_growth_detached_replay',
     'closed-input-high-water': 'test_closed_input_high_water_after_recovery',
+    'negative-upstream-exact-late-successor': 'test_negative_upstream_original_requires_exact_successor',
+    'negative-successor-stale-old-and-application': 'test_negative_late_successor_then_apply_once',
 }
 
 
@@ -132,7 +141,8 @@ class AdjustmentTests(unittest.TestCase):
     def knowledge(self, m):
         return copy.deepcopy((m.snapshot(), m.history(), m._heads, m._roots, m._totals,
                               m._pending, m._new_decisions, m._chain_apps, m._closed,
-                              m._observed, m._bindings, m._replays))
+                              m._observed, m._bindings, m._replays, m._decisions, m._allowed,
+                              m._applications, m._entries, m._claims, m._watermarks))
 
     def unresolved(self, b, op='adjust', **fields):
         before = len(b.m.snapshot()['entries'])
@@ -413,6 +423,66 @@ class AdjustmentTests(unittest.TestCase):
         self.assertEqual(b.m._totals[v.occurrence(b.projection,'occurrence-one')], 999999999999)
         self.reject_code(b.m, b.envelope(quantity=dict(coefficient='1', scale=3)), 'over-reversal-or-profile-range')
         self.assertEqual(b.m.resolve(result['entry'], 'usage-entry')['quantity']['coefficient'], str(max_delta))
+
+    def test_negative_upstream_original_requires_exact_successor(self):
+        for stage, outcome in (('denied-original', 'denied'), ('unresolved-original', 'unresolved')):
+            with self.subTest(stage=stage):
+                b = Builder(stage); old = b.upstream_decision; key = v.occurrence(b.projection, 'occurrence-one')
+                self.assertEqual(b.m.resolve(old, 'usage-recognition')['outcome'], outcome)
+                self.assertEqual(b.m._new_decisions[key], old)
+                self.assertNotIn(key, b.m._roots)
+                b.opened(); old_body = b.m.resolve(old, 'usage-recognition')
+                before = self.knowledge(b.m)
+                self.reject_code(b.m, b.envelope('late-original', expected=None), 'decision-cas')
+                self.reject_code(b.m, b.envelope('late-original', expected=ext('usage-recognition','wrong-old')), 'decision-cas')
+                self.assertEqual(self.knowledge(b.m), before)
+                envelope = b.envelope('late-original'); self.assertEqual(envelope['request']['expected'], old)
+                issued = b.m.apply(envelope); new = issued['decision']
+                self.assertEqual((issued['outcome'], new['kind'], new['id']), ('allowed', 'usage-recognition', old['id']))
+                self.assertEqual(int(new['revision']), int(old['revision']) + 1)
+                self.assertEqual(b.m.resolve(new, 'usage-recognition')['previous'], old)
+                self.assertEqual(b.m.resolve(old, 'usage-recognition'), old_body)
+                self.assertEqual(b.m._decisions[key], new)
+                self.assertEqual(b.m._new_decisions[key], new)
+                self.assertEqual(b.m._allowed[key], new)
+                self.assertEqual(b.m.snapshot()['entries'], [])
+                after = self.knowledge(b.m)
+                self.assertEqual(b.m.apply(copy.deepcopy(envelope)), issued)
+                self.assertEqual(self.knowledge(b.m), after)
+                recovered = b.recover()
+                self.assertEqual(recovered.apply(envelope), issued)
+                self.assertEqual(self.knowledge(recovered), after)
+
+    def test_negative_late_successor_then_apply_once(self):
+        b = Builder('denied-original'); original = b.upstream_decision; b.opened()
+        negative = b.apply('late-original', effect='deny')
+        self.assertEqual(negative['outcome'], 'denied')
+        self.assertEqual(negative['decision']['id'], original['id'])
+        self.assertEqual(b.m.resolve(negative['decision'], 'usage-recognition')['previous'], original)
+        before = self.knowledge(b.m)
+        self.reject_code(b.m, b.envelope('late-original', expected=original, effect='deny'), 'decision-cas')
+        self.assertEqual(self.knowledge(b.m), before)
+        old_policy = b.envelope('late-original', effect='deny')['request']['policy']
+        current_policy = b.advance(old_policy, effect='allow')
+        allowed = b.apply('late-original', policy=current_policy)
+        self.assertEqual(allowed['outcome'], 'allowed')
+        self.assertEqual(allowed['decision']['id'], original['id'])
+        self.assertEqual(int(allowed['decision']['revision']), int(negative['decision']['revision']) + 1)
+        self.assertEqual(b.m.resolve(allowed['decision'], 'usage-recognition')['previous'], negative['decision'])
+        b.apply('begin-application'); applied = b.apply('report-application')
+        entry = b.m.resolve(applied['entry'], 'usage-entry')
+        self.assertEqual(entry['kind'], 'late-original')
+        self.assertEqual(entry['decision'], allowed['decision'])
+        self.assertIsNone(entry['previous']); self.assertIsNone(entry['target'])
+        self.assertEqual(len(b.m.snapshot()['entries']), 1)
+        again = b.apply('begin-application')
+        self.assertTrue(again['historical']); self.assertEqual(again['entry'], applied['entry'])
+        self.assertEqual(len(b.m.snapshot()['entries']), 1)
+        b.opened(); correction = b.commit(quantity=dict(coefficient='-100', scale=3))
+        successor = b.m.resolve(correction['entry'], 'usage-entry')
+        self.assertEqual((successor['kind'], successor['previous'], successor['target']),
+                         ('correction', applied['entry'], applied['entry']))
+        self.assertEqual(b.m._totals[v.occurrence(b.projection, 'occurrence-one')], 900)
 
 
 def run_cases():

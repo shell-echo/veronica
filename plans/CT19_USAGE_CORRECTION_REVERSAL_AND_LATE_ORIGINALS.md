@@ -2,8 +2,9 @@
 
 ## Status and phases
 
-`in_progress / candidate-review`. Implementation and validation are complete;
-independent review and acceptance remain. The owner authorized implementation, validation,
+`in_progress / candidate-rereview`. The inherited negative-recognition currentness
+Major is repaired and revalidated; exact independent re-review and closeout remain.
+The owner authorized implementation, validation,
 independent review and local commits; push remains deferred. The clean execution
 baseline is recorded only in task context.
 
@@ -49,8 +50,11 @@ A protected governed correction source binds exact root, head, sources, dimensio
 unit, quantity and kind. Raw telemetry never authorizes an adjustment. An allowed
 decision reserves the occurrence until the same decision is applied; pending,
 unknown and proven not-applied cannot be escaped with replacement decisions.
-Negative decisions have explicit expected-current successors. BP04 cannot edit
-the decision or choose a different predecessor. Application, Entry, claim, chain
+Negative decisions have explicit expected-current successors across the CT18/CT19
+input cut: inherited denied/unresolved recognition
+heads remain current, and late recognition must bind their exact predecessor,
+preserve identity/revision continuity and update the single original decision head.
+BP04 cannot edit the decision or choose a different predecessor. Application, Entry, claim, chain
 watermark and publication stage together. Recovery replays fixed CT18 input plus
 the ordered CT19 journal without mutable caller heads.
 
@@ -109,11 +113,19 @@ or unprovable state; update this plan before changing material inputs or scope.
 ## Rollback, deviations and remaining risks
 
 Preserve reviewable diffs; committed repairs use new explicit commits. No deviations
-currently. Current/no-Git each passed 29 tests and 20 scenarios; CT18 73 tests/23
+currently. Corrected current/no-Git each passed 31 tests and 22 scenarios; CT18 73 tests/23
 scenarios passed. All 225 exported spec files and four tracked tool inputs were
 byte-identical before/after verification; the admitted external tool root was used
-without copying an environment. Owned scratch is removed. Exact independent reviews
-are pending. Synthetic protected inputs cannot prove
+without copying an environment. Owned scratch is removed. Initial security/reliability
+and semantic reviews each found 0 blocker / 1 major / 0 minor: CT19 discarded the
+CT18 negative-recognition current head and could issue late recognition with no
+predecessor. Semantic review independently reproduced it; both ran 20 scenarios.
+The repair inherits denied/unresolved current heads, requires their exact predecessor,
+preserves identity/revision continuity and updates the original decision/allowed
+head. New regressions cover both negative outcomes, missing/wrong/stale predecessors,
+unchanged facts, policy successors, replay/recovery, one late Entry and later
+correction. Revalidation passed; the finding awaits exact independent re-review.
+Synthetic protected inputs cannot prove
 authentication, complete external knowledge or actual Settlement issuance. Serial
 atomicity is not durable/distributed convergence. F04.3 Budget is the next separately
 planned slice; F04.4, full Contract and Application remain incomplete without a

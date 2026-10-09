@@ -179,8 +179,8 @@ Credential 使用在受保护解析器成功释放材料时消费；释放状态
 锁定 accepted r27 member05 与 ADR-BP03R1-001-R1；BP03R1 拥有用量确认，
 BP04 原子应用精确获准的 Entry、幂等声明及当前水位。Provider 计数和遥测只是观察，不能直接成为用量事实或零用量证明。
 **当前切片为 [CT19 F04.2 冲正、撤销与迟到原始项](plans/CT19_USAGE_CORRECTION_REVERSAL_AND_LATE_ORIGINALS.md)。**
-已索引，`in_progress / candidate-review`；当前／无 Git 各 29 测试／20 场景、CT18 73 测试／23 场景回归通过，
-剩余独立审查与本地收口。锁定 accepted r27 member05
+已索引，`in_progress / candidate-rereview`；修正版当前／无 Git 各 31 测试／22 场景、CT18 73 测试／23 场景回归通过。
+负向 recognition 前驱丢失 Major 已修正并重验，剩余独立复审关闭 finding 与本地收口。锁定 accepted r27 member05
 及 ADR-BP03R1-001-R1；保持不可变因果前驱、同作用域／维度／单位与不超额撤销。
 迟到原始项须消费适用的 Settlement 重新打开决定，不能伪造冲正前驱；BP04 仍只应用精确获准事实。
 随后还有 F03 的其他规则、F04—F11、

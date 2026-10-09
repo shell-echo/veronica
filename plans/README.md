@@ -1,9 +1,10 @@
 # 实施切片计划索引
 
 [CT19 冲正、撤销与迟到原始项](CT19_USAGE_CORRECTION_REVERSAL_AND_LATE_ORIGINALS.md)
-已索引，`in_progress / candidate-review`。锁定 accepted r27 F04.2 与 ADR-BP03R1-001-R1，
+已索引，`in_progress / candidate-rereview`。锁定 accepted r27 F04.2 与 ADR-BP03R1-001-R1，
 复用 CT18 实际历史，保留 Usage 决定、Settlement 重新打开与 BP04 原子应用边界。
-当前／无 Git 各 29 测试／20 场景、CT18 73 测试／23 场景回归通过；剩余独立审查与本地收口。
+修正版当前／无 Git 各 31 测试／22 场景、CT18 73 测试／23 场景回归通过；
+负向 recognition 前驱丢失 Major 已修正并重验，剩余独立复审关闭 finding 与本地收口。
 
 [CT18 技术用量确认与 Entry 应用](CT18_TECHNICAL_USAGE_RECOGNITION_AND_APPLICATION.md)
 已 `accepted / technical-usage-recognition-application-slice-closed`，本切片剩余 **0 项**。

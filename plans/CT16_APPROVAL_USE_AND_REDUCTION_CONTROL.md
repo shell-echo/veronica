@@ -2,7 +2,8 @@
 
 ## Status, scope and phases
 
-`in_progress / candidate-review`. Owner authorization covers this F03.3 slice,
+`accepted / approval-use-reduction-control-slice-closed`. All three phases are
+complete; this slice has zero remaining items. Owner authorization covers this F03.3 slice,
 validation, necessary independent review and local commits. Push remains deferred.
 The main writer locks the clean current execution baseline only in task context.
 
@@ -129,7 +130,7 @@ material scope or validation changes.
 
 Preserve reviewable changes; correct committed work with explicit new commits,
 never rewrite history. Remove only owned scratch. No deviations currently.
-Implementation and submitter validation are complete. Current/no-Git each passed
+Implementation, validation and independent reviews are complete. Current/no-Git each passed
 10 scenarios and 52 tests; CT15 14 scenarios/60 tests and CT14 51 tests passed.
 The new default-denial test confirms standalone CT15 cannot use an approval ref.
 An implementation-time regression exposed the missing explicit parent use bound;
@@ -137,8 +138,16 @@ the bound is now enforced and the test passes. An approver fixture was corrected
 to include its principal in the originally verified lineage, preserving CT14's
 source-Digest check. Source/package/tool checks, the 17-path allowlist, actual
 paths, UTF-8/LF, links, Python syntax and Git checks passed. Owned scratch is removed.
-Remaining: exact independent candidate reviews, any corrections and local closeout. Synthetic trusted
-inputs and serial CAS traces cannot establish live authentication, distributed
-concurrency, durable recovery or production safety. F03.4 Credential, other BP03
+Independent security/reliability and semantic reviews of the exact candidate each
+returned 0 blocker / 0 major / 0 minor, with no open finding. Each reviewer separately
+passed CT16 10 scenarios/52 tests and CT15 60 tests, preserved the clean candidate
+and left no owned process. See [review record](contract_foundation/CT16_REVIEW.md).
+The four-document closeout preserves reviewed implementation bytes and records the
+completed slice without changing its authority or maturity. No slice work remains.
+Synthetic trusted inputs and serial CAS traces cannot establish live authentication,
+distributed concurrency, durable recovery or production safety. F03.4 Credential
+must first receive an independently indexed plan locking r27 member04 Credential
+identity/reference/grant, F4/F5 and ADR-BP03-003-R1. Its material-release use event
+is distinct from approval authorization commitment. Other BP03
 and F04-F11 rules, full Contract composition and Application remain later work,
 not a fixed count of implementation steps.

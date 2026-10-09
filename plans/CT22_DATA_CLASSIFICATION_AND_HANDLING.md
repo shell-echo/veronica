@@ -2,14 +2,16 @@
 
 ## Status and phases
 
-`in_progress / candidate-review`. Execution baseline is held only in
+`accepted / data-classification-handling-slice-closed`. All three phases are
+complete, this slice has zero remaining items, and both independent reviews
+concluded 0 blocker / 0 major / 0 minor. Execution baseline is held only in
 task context. Owner authorized implementation, verification, independent reviews
 and local commits; push remains deferred.
 
 1. Lock F05.1 authority and index this finite profile (complete).
 2. Implement classification/handling and actual CT15 adapter consumption; validate
    current/no-Git fixtures and tests plus CT15 regression (complete).
-3. Review the exact committed candidate independently, repair and close this slice.
+3. Review the exact committed candidate independently and close this slice (complete; no repair required).
 
 ## Authority and ownership
 
@@ -105,7 +107,13 @@ changes. Preserve reviewable diff; committed repairs use new commits, never rese
 No scope deviations. Implementation and current/no-Git validation are complete:
 each passed 32 tests and 20 scenarios. Unchanged CT15 regression passed 61 tests.
 All 253 source/export files matched before/after; the owned export is removed and
-all test processes exited. Independent reviews of the committed candidate remain.
+all test processes exited. Independent security/reliability and semantic reviews
+of the same exact committed candidate each concluded 0/0/0, with no open findings.
+Security independently ran 20 scenarios; semantic independently ran 32 tests and
+20 scenarios. Both verified clean trees and all their processes exited. The final
+closeout changes only ProjectControl documents, not the reviewed candidate bytes.
 Protected registry/evidence/predicate completeness is a synthetic trust assumption;
-no live issuance or production qualification is implied. F05.2 and later Contract
-slices and full Application remain separate future work.
+no live issuance or production qualification is implied. Next: independently plan
+F05.2 Consent and privacy against accepted r27 member06 and ADR-BP03R2-002-R2,
+preserving BusinessApplication source, Consent Projection and Privacy Access
+ownership. Later Contract slices and full Application remain separate future work.

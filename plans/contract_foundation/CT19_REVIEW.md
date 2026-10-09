@@ -1,7 +1,7 @@
 # CT19 verification and independent review
 
-Current state: the Major is repaired and revalidated; exact independent re-review
-must close it. Acceptance remains open.
+Current state: accepted. The Major is repaired, revalidated and closed by both
+independent re-reviews. This slice has zero remaining items and no open findings.
 
 The finite F04.2 candidate composes actual CT18 history with Usage-owned adjustment
 and late-original recognition, separate protected Settlement reopen consumption and
@@ -21,19 +21,22 @@ decision map empty even when CT18 had a denied/unresolved recognition for the sa
 occurrence. A valid reopened late-original could therefore use expected absence
 and produce another recognition with no predecessor. The semantic reviewer
 independently reproduced denied -> allowed with previous=null; security review
-confirmed the same current/CAS violation. The repair must inherit the negative
-head, bind exact expected/previous, preserve identity/revision continuity and
-update the single current original decision. No other findings were reported.
+confirmed the same current/CAS violation. The finding required inheriting the negative
+head, binding exact expected/previous, preserving identity/revision continuity and
+updating the single current original decision. No other findings were reported.
 The repair now implements that continuity. The added regressions exercise denied
 and unresolved upstream recognition, reject absent/wrong/stale expected heads with
 unchanged full state, preserve old facts while advancing the same identity, replay
 and recover that chain, advance a legitimate current policy, apply one late-original
 Entry and append a later correction. The final 31/22 result supersedes the earlier
-29/20 evidence. The finding awaits both exact independent re-reviews.
+29/20 evidence. Both exact independent re-reviews closed the Major and concluded
+**0 blocker / 0 major / 0 minor**. Each independently ran 22 scenarios and checked
+the repair diff. Neither claimed to repeat the full suite or no-Git validation.
+Both confirmed the exact candidate, clean trees and completion of their own processes.
 
-Main owns core/schema/docs/integration. A test-only implementation agent owns the
-test file and fixture index while assigned. Independent reviewers receive an exact
-committed candidate after writers stop and write no files. The configured role is
+Main owns core/schema/docs/integration. A test-only implementation agent owned the
+test file and fixture index while assigned and stopped writing before review.
+Independent reviewers inspected exact committed candidates and wrote no files. The configured role is
 gpt-6-sol/xhigh; actual runtime model metadata is unexposed, as previously disclosed.
 
 Synthetic inputs do not prove authentication, complete external knowledge, real

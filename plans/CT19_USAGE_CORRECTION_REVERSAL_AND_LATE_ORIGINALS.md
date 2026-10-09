@@ -2,8 +2,9 @@
 
 ## Status and phases
 
-`in_progress / candidate-rereview`. The inherited negative-recognition currentness
-Major is repaired and revalidated; exact independent re-review and closeout remain.
+`accepted / usage-correction-reversal-late-original-slice-closed`. All three phases
+are complete; this slice has zero remaining items. The inherited negative-recognition
+currentness Major is repaired, revalidated and closed by both independent re-reviews.
 The owner authorized implementation, validation,
 independent review and local commits; push remains deferred. The clean execution
 baseline is recorded only in task context.
@@ -124,7 +125,9 @@ The repair inherits denied/unresolved current heads, requires their exact predec
 preserves identity/revision continuity and updates the original decision/allowed
 head. New regressions cover both negative outcomes, missing/wrong/stale predecessors,
 unchanged facts, policy successors, replay/recovery, one late Entry and later
-correction. Revalidation passed; the finding awaits exact independent re-review.
+correction. Revalidation passed; security/reliability and semantic independent
+re-reviews each concluded 0 blocker / 0 major / 0 minor and closed the finding.
+Each reviewer independently ran all 22 scenarios. No open findings remain.
 Synthetic protected inputs cannot prove
 authentication, complete external knowledge or actual Settlement issuance. Serial
 atomicity is not durable/distributed convergence. F04.3 Budget is the next separately

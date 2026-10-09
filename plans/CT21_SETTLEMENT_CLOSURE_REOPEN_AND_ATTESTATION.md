@@ -2,7 +2,10 @@
 
 ## Status and phases
 
-`in_progress / candidate-review-pending`. Owner authorized implementation, verification,
+`accepted / settlement-closure-reopen-attestation-slice-closed`. All three phases
+are complete and this slice has zero remaining items. Independent security/reliability
+and semantic reviews each concluded 0 blocker / 0 major / 0 minor.
+Owner authorized implementation, verification,
 independent reviews and local commits; push remains deferred. The clean execution
 baseline is retained only in task context.
 
@@ -110,9 +113,19 @@ commits, never rewrite shared history.
 ## Deviations and remaining risks
 
 Input refinement: successor import includes CT18 before CT19 consumes its base;
-this corrects the initial fixed-CT18 profile limitation. Implementation and current/no-Git verification are complete: each passed 35 tests
+this corrects the initial fixed-CT18 profile limitation. Implementation and
+current/no-Git verification are complete: each passed 35 tests
 and 17 scenarios. CT19 31 tests and CT20 36 tests also passed unchanged. All 245
 source/export files stayed byte-identical; owned export scratch is removed.
-Independent reviews remain; this slice is not yet accepted. Protected cut completeness/absence is a fixture trust assumption, not live
-collection or authentication. Complete upstream/downstream owner composition and
-remaining separately planned Contract/Application work remain outside this slice.
+Independent security/reliability and semantic reviews each concluded 0/0/0, with
+no open findings. Security independently ran 17 scenarios and finalization/reopen
+policy/hold probes; semantic independently ran 35 tests, 17 scenarios, both CAS
+race directions and all after-finalization policy outcomes. All processes exited.
+The reviewed implementation is locally committed; final closeout changes only
+ProjectControl documentation. Protected cut completeness/absence is a fixture
+trust assumption, not live collection or authentication. Complete upstream/downstream
+owner composition and remaining separately planned Contract/Application work remain
+outside this slice.
+
+Next: independently plan F05.1 classification/handling against accepted r27
+member06 and ADR-BP03R2-001-R1. Complete Contract and Application remain outstanding.

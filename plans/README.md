@@ -1,16 +1,19 @@
 # 实施切片计划索引
 
 [CT21 Settlement 封账、重开与证明](CT21_SETTLEMENT_CLOSURE_REOPEN_AND_ATTESTATION.md)
-已索引并开始实施，锁定 accepted r27 F04.4／ADR-BP03R1-003-R1。
-实现与当前／无 Git 验证均已完成，各 35 测试／17 场景通过；独立复核待完成。
-保留 BP03R1 语义与 BP04 精确应用边界。
+已 `accepted / settlement-closure-reopen-attestation-slice-closed`，本切片剩余 **0 项**。
+当前／无 Git 各 **35 测试／17 场景**、CT19 **31 测试**、CT20 **36 测试**通过；
+安全／可靠性和语义独立审查均 **0/0/0**，无开放 finding。锁定 accepted r27
+F04.4／ADR-BP03R1-003-R1，保留 Settlement、Usage／Budget 与 BP04 精确应用边界。
+下一项为 F05.1 数据分类与处理：先索引独立计划，锁定 accepted r27 member06
+与 ADR-BP03R2-001-R1，保留分类、处理、隐私、生命周期和导出各自的所有权。
 
 [CT20 Budget 授权与账本](CT20_BUDGET_AUTHORIZATION_AND_LEDGER.md) 已
 `accepted / budget-authorization-ledger-slice-closed`，本切片剩余 **0 项**。
 修正版当前／无 Git 各 **36 测试／32 场景**、CT15 **61 测试／14 场景**通过；
 新应用尝试消费边界 Major 已关闭，安全／可靠性与语义独立复审各 **0/0/0**。
 锁定 accepted r27 F04.3／ADR-BP03R1-002-R1，保留 Budget 授权／账本、BP04 原子应用、
-操作授权与商业事实边界。下一项为 F04.4 Settlement：先索引独立计划，锁定
+操作授权与商业事实边界。后继 CT21 已完成 F04.4 Settlement，锁定
 accepted r27 member05 与 ADR-BP03R1-003-R1，保留 closure／reopen／no-usage 和 BP04 应用边界。
 
 [CT19 冲正、撤销与迟到原始项](CT19_USAGE_CORRECTION_REVERSAL_AND_LATE_ORIGINALS.md)

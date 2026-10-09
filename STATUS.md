@@ -201,8 +201,11 @@ CT20 **36 项**回归通过；安全／可靠性和语义独立审查均 **0/0/0
 见 [CT21 审查记录](plans/contract_foundation/CT21_REVIEW.md)。本切片保留 Settlement
 语义、Usage／Budget 历史与 BP04 精确应用边界；受保护联合 cut 不证明真实分布式完整性。
 
-**下一项为 F05.1 数据分类与处理。** 先索引独立计划，锁定 accepted r27 member06
-与 ADR-BP03R2-001-R1，保留分类、处理、隐私、生命周期与导出的所有权边界。
+[CT22 F05.1 数据分类与处理](plans/CT22_DATA_CLASSIFICATION_AND_HANDLING.md) 当前
+`in_progress / candidate-review`，已锁定 accepted r27 member06 与
+ADR-BP03R2-001-R1。有限分类／处理及真实 CT15 授权组合已实现；
+当前／无 Git 各 32 测试／20 场景和 CT15 61 项回归通过，两份独立审查待完成。
+253 个源码／导出文件字节一致，临时目录已移除。保留分类、处理、隐私、生命周期与导出的所有权边界。
 随后还有 F03/F04 的剩余规则、F05—F11、
 F01 与各拥有者的完整组合、完整 Contract 收口和 Application；这些尚未拆成固定数量的实施步骤。
 完整拥有者决策、跨域组合和真实恢复／并发保证不能由有限 oracle 替代。
@@ -210,7 +213,7 @@ CT01—CT05 保持各自已验证的 r26 输入；CT06—CT21 消费 r27；完�
 F00.3 的 Blueprint 完整性与接受机制继续原样复用；新 Contract 包与接受规则待领域定义闭合后完成。
 CT00—CT21 各自剩余 0 项；完整 Contract 和项目整体尚未完成。
 
-继续工作时先读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)，再按下一独立计划读取 F05.1 权威输入。
+继续工作时先读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)，再按 CT22 独立计划读取 F05.1 权威输入。
 CT06—CT21 已关闭；其计划和审查记录供按需核对，不需要重复实施或重新审查。
 在当前 checkout 内先核对 branch/HEAD、working/staged/untracked；不要默认切到另一工作树，
 也不要把下方归档路线中的旧 next-action、unknown 或授权状态当作当前执行指令。

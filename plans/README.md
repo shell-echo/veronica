@@ -1,11 +1,16 @@
 # 实施切片计划索引
 
+[CT22 数据分类与处理](CT22_DATA_CLASSIFICATION_AND_HANDLING.md) 当前
+`in_progress / candidate-review`。锁定 accepted r27 member06 与
+ADR-BP03R2-001-R1；有限分类／处理和真实 CT15 授权消费组合已实现。
+当前／无 Git 各 32 测试／20 场景、CT15 61 项回归通过，独立审查待完成。
+
 [CT21 Settlement 封账、重开与证明](CT21_SETTLEMENT_CLOSURE_REOPEN_AND_ATTESTATION.md)
 已 `accepted / settlement-closure-reopen-attestation-slice-closed`，本切片剩余 **0 项**。
 当前／无 Git 各 **35 测试／17 场景**、CT19 **31 测试**、CT20 **36 测试**通过；
 安全／可靠性和语义独立审查均 **0/0/0**，无开放 finding。锁定 accepted r27
 F04.4／ADR-BP03R1-003-R1，保留 Settlement、Usage／Budget 与 BP04 精确应用边界。
-下一项为 F05.1 数据分类与处理：先索引独立计划，锁定 accepted r27 member06
+后继 CT22 正在实施 F05.1 数据分类与处理，锁定 accepted r27 member06
 与 ADR-BP03R2-001-R1，保留分类、处理、隐私、生命周期和导出各自的所有权。
 
 [CT20 Budget 授权与账本](CT20_BUDGET_AUTHORIZATION_AND_LEDGER.md) 已

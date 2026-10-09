@@ -2,7 +2,8 @@
 
 ## Status, scope and phases
 
-`in_progress / correction-review`. Owner authorization covers implementation,
+`accepted / grant-contraction-authorization-slice-closed`. All three phases below
+are complete; this slice has zero remaining items. Owner authorization covers implementation,
 verification, independent review and local commits; push remains deferred. Main
 writer locks the clean execution baseline only in transient task context.
 
@@ -131,7 +132,15 @@ paths now check the profile. New tests reproduced 26 failing assertions before
 the fix. Corrected current/no-Git validation each passes 14 scenarios and 59 tests;
 the unchanged CT14/CT02 regression inputs retain their prior passing evidence.
 Source/package/tool, 15-path/text/link/AST and Git checks pass. Owned scratch is
-removed. Remaining: independent correction reviews and local closeout.
-F03.3 Approval/control, F03.4 Credential,
+removed. Both final independent security/reliability and semantic correction
+reviews report 0 blocker / 0 major / 0 minor; the submitter Major is closed.
+The exact-current-policy concern raised during review was withdrawn after
+independent reference inspection; details remain in the review record. No findings
+or slice actions remain. Local closeout updates only current status and review
+metadata; implementation and its validated inputs are unchanged.
+Next is F03.3 Approval/control under a separately indexed plan locking member04
+Approval and control boundary, F3/F5 and ADR-BP03-002-R1. Authorization commitment
+must atomically consume approval use; later dispatch failure cannot restore it.
+F03.4 Credential,
 other F04-F11 slices, full owner composition, complete Contract and Application
 remain future work, not a fixed number of implementation steps.

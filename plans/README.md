@@ -1,14 +1,17 @@
 # 实施切片计划索引
 
-[CT15 授权收缩与操作授权](CT15_GRANT_CONTRACTION_AND_OPERATION_AUTHORIZATION.md) 已索引，
-`in_progress / correction-review`。锁定 r27 F03.2；CT14 仅增加纳入源 Digest 的可选授权限制字段。
-主会话自检发现的上游策略 Approval／Credential 要求被忽略的 Major 已修正，待独立复审确认；
-修正后当前／无 Git 各 14 场景、59 测试通过，CT14 51 项、CT02 33 项回归证据继续适用。剩余独立复审与收口。完整 Contract 和 Application 仍未完成。
+[CT15 授权收缩与操作授权](CT15_GRANT_CONTRACTION_AND_OPERATION_AUTHORIZATION.md) 已
+`accepted / grant-contraction-authorization-slice-closed`，本切片剩余 **0 项**。
+锁定 r27 F03.2；CT14 仅增加纳入源 Digest 的可选授权限制字段。主会话自检的策略要求遗漏 Major 已关闭。
+当前／无 Git 各 **14 场景、59 测试**、CT14 **51** 项／CT02 **33** 项回归通过；
+安全／可靠性与语义最终独立复审各 **0/0/0**。下一项为 F03.3 Approval／只缩小权限的控制：
+先索引独立计划，锁定 r27 member04 Approval and control boundary／F3／F5 与 ADR-BP03-002-R1，
+保留批准使用与操作授权的原子边界、BP01 执行及 BP04 传播所有权。完整 Contract 和 Application 仍未完成。
 
 [CT14 业务投影与 WorkOrder 准入](CT14_BUSINESS_PROJECTION_AND_WORKORDER_ADMISSION.md) 已
 `accepted / business-projection-admission-slice-closed`。当前／无 Git 各 **10 场景、51 测试**、
 CT02 **33**／CT06 **41** 项回归通过，安全／可靠性与语义独立审查各 **0/0/0**，本切片剩余 **0 项**。
-CT15 已索引并实施 F03.2 授权收缩与操作授权，锁定 r27 member04 授权收缩／F2、
+后继 CT15 已完成 F03.2 授权收缩与操作授权，锁定 r27 member04 授权收缩／F2、
 ADR-BP03-001-R1 和 CT14 GrantSnapshot 输入；保留 BP03 授权、BP01／BP02／BP04 消费及后继 Approval／Credential 边界。
 
 [换机交接与继续工作](REPOSITORY_HANDOFF.md) 记录当前分支、旧草稿备份、环境恢复与下一步；
@@ -16,7 +19,7 @@ ADR-BP03-001-R1 和 CT14 GrantSnapshot 输入；保留 BP03 授权、BP01／BP02
 
 当前架构输入 **r27 已正式接受**。BP01 执行状态机补全方案的两份最终独立审查各 **0/0/0**，
 所有者已确认精确发行／接受；实际包／记录逐字节一致，当前及无 Git strict accepted-consumption 通过。
-实际交付两份独立复核均为 0/0/0，补全切片已关闭；CT06—CT14 均已完成。CT15 正在实施 F03.2。完整 Contract 和 Application 尚未交付。
+实际交付两份独立复核均为 0/0/0，补全切片已关闭；CT06—CT15 均已完成。下一切片为 F03.3。完整 Contract 和 Application 尚未交付。
 [CT00 Contract foundation](CT00_CONTRACT_FOUNDATION.md) 已 `accepted / foundation-closed`：三项交付完成，两份独立复审均 `0/0/0`，剩余 0 项。
 [CT01 身份与引用编码](contract_foundation/CONTRACT_DELIVERY.md) 已 `accepted / identity-reference-slice-closed`：
 A/B/C 全部完成，当前／无 Git 78 个样例、32 项测试通过，安全与语义最终独立审查各 **0/0/0**，剩余 0 项。
@@ -36,7 +39,7 @@ A/B/C 全部完成，当前／无 Git 78 个样例、32 项测试通过，安全
 [CT11 Artifact 身份、提升与交付资格](CT11_ARTIFACT_IDENTITY_AND_ELIGIBILITY.md) 已 `accepted / artifact-identity-eligibility-slice-closed`；当前／无 Git 8 场景、37 测试通过，安全／可靠性与语义独立审查各 0/0/0，本切片剩余 0 项。其后继 CT12 已完成。
 [CT12 Transformation 生命周期与语义完成](CT12_TRANSFORMATION_LIFECYCLE_AND_COMPLETION.md) 已 `accepted / transformation-lifecycle-completion-slice-closed`；目标漂移 Major 与索引状态 Minor 均关闭。当前／无 Git 8 场景、42 测试及 CT11 37 项／CT10 43 项回归通过，最终安全／可靠性与语义独立复审各 0/0/0，本切片剩余 0 项。其后继 CT13 已完成；F03 的剩余项、F04—F11、完整 Contract 和 Application 尚待交付。
 [CT13 Skill 内容身份与分类](CT13_SKILL_CONTENT_IDENTITY_AND_CLASSIFICATION.md) 已 `accepted / skill-content-classification-slice-closed`；已见高版本省略后恢复旧分类的 Major 已关闭。当前／无 Git 8 场景、48 测试及 CT02 33 项回归通过，最终安全／可靠性与语义独立复审各 0/0/0，本切片剩余 0 项。BP03 safety 和 F08 lifecycle 所有权保持独立。后继 CT14 已完成，锁定 r27 member04 相关章节及 ADR-BP03-001-R1；保留 BusinessApplication 原始事实、BP03 投影／准入和 BP01 消费边界。
-CT01—CT05 保持各自 r26 输入；CT06—CT14 只消费已接受 r27，完整 Contract 和 Application 仍未完成。
+CT01—CT05 保持各自 r26 输入；CT06—CT15 只消费已接受 r27，完整 Contract 和 Application 仍未完成。
 
 T1-T7 均有已接受的受限 pass；实验调用全部消费，不再重跑。
 

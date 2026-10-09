@@ -4,7 +4,7 @@
 
 **当前选定已接受 Blueprint 为 r27；BP01 执行状态机补全已按所有者确认的精确方案落库。**
 r27 包含闭合 WorkOrder／AgentRun 状态、转换和收敛规则；当前／无 Git strict accepted-consumption 均通过。
-实际交付的两份独立复核均为 0/0/0；CT06 执行状态机、CT07 Context／Workspace／恢复观察、CT08 Conversation／Memory 组合、CT09 Capability 身份／检查点、CT10 Provider 引用／生命周期消费、CT11 Artifact 身份／交付资格、CT12 Transformation、CT13 Skill 及 CT14 业务投影／准入切片均已完成并通过复审。CT01—CT05 是各自锁定 r26 的有限静态候选；
+实际交付的两份独立复核均为 0/0/0；CT06 执行状态机、CT07 Context／Workspace／恢复观察、CT08 Conversation／Memory 组合、CT09 Capability 身份／检查点、CT10 Provider 引用／生命周期消费、CT11 Artifact 身份／交付资格、CT12 Transformation、CT13 Skill、CT14 业务投影／准入及 CT15 授权收缩／操作授权切片均已完成并通过复审。CT01—CT05 是各自锁定 r26 的有限静态候选；
 完整 Contract、Application、平台 Kernel freeze、Gate、部署和生产批准尚未交付。
 
 ## 当前已接受架构与信任输入
@@ -147,22 +147,27 @@ BusinessApplication 原始 Intent／Grant／状态、BP03 不可变验证投影�
 安全／可靠性与语义两份独立审查均 **0/0/0**，没有开放 finding。
 见 [CT14 审查记录](plans/contract_foundation/CT14_REVIEW.md)。
 
-**当前切片：[CT15 授权收缩与操作授权](plans/CT15_GRANT_CONTRACTION_AND_OPERATION_AUTHORIZATION.md)。**
-独立初审各 0/0/0 后，主会话自检复现上游策略 Approval／Credential 要求被忽略的 Major，已修正并补测。
-修正后当前／无 Git 各 14 场景、59 测试通过；CT14 51 项／CT02 33 项回归证据继续适用。独立复审和收口尚待完成。
-锁定 r27 member04 Authorization lineage and contraction／F2 与
-ADR-BP03-001-R1，并明确 CT14 GrantSnapshot、BP01／BP02／BP04 消费边界。
-BP03 独立拥有授权决定；Approval 和 Credential 物料释放仍由后继对应切片处理。
+[CT15 授权收缩与操作授权](plans/CT15_GRANT_CONTRACTION_AND_OPERATION_AUTHORIZATION.md)
+已 `accepted / grant-contraction-authorization-slice-closed`，本切片剩余 **0 项**。
+WorkOrder／根与子 AgentRun Grant、不可变三态操作授权、撤销及当前消费复验已交付为有限未发行候选。
+当前／无 Git 各 **14 场景、59 测试**通过；CT14 **51** 项／CT02 **33** 项回归通过，相关输入未变。
+主会话自检发现的上游策略 Approval／Credential 要求被忽略的 Major 已修正并经独立复审关闭；
+安全／可靠性与语义最终复审各 **0/0/0**，没有开放 finding。见 [CT15 审查记录](plans/contract_foundation/CT15_REVIEW.md)。
+
+**下一切片：F03.3 Approval 与只缩小权限的控制。** 先在计划索引建立独立实施计划，
+锁定 r27 member04 Approval and control boundary／F3／F5 与 ADR-BP03-002-R1。
+有限次数批准须在精确 `authorized` 操作授权提交时原子消费，后续派发失败不能返还次数；
+BP03 拥有批准与干预决定，BP01 应用执行控制，BP04 传播／协调已决定事实。Credential 仍由后继切片处理。
 [义务清单](plans/contract_foundation/AUTHORITY_INVENTORY.md) 的 F03 仅作范围导览；权威来源仍是 accepted r27。
 随后还有 F03 的其他规则、F04—F11、
 F01 与各拥有者的完整组合、完整 Contract 收口和 Application；这些尚未拆成固定数量的实施步骤。
 完整拥有者决策、跨域组合和真实恢复／并发保证不能由有限 oracle 替代。
-CT01—CT05 保持各自已验证的 r26 输入；CT06—CT14 消费 r27；完整 Contract 组合时需要单独核对兼容性。
+CT01—CT05 保持各自已验证的 r26 输入；CT06—CT15 消费 r27；完整 Contract 组合时需要单独核对兼容性。
 F00.3 的 Blueprint 完整性与接受机制继续原样复用；新 Contract 包与接受规则待领域定义闭合后完成。
-CT00—CT14 各自剩余 0 项；完整 Contract 和项目整体尚未完成。
+CT00—CT15 各自剩余 0 项；完整 Contract 和项目整体尚未完成。
 
-继续工作时先读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)、CT14 收口、CT15 计划与 F03.2 权威输入。
-CT06—CT14 已关闭；其计划和审查记录供按需核对，不需要重复实施或重新审查。
+继续工作时先读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)、CT15 收口与 F03.3 权威输入。
+CT06—CT15 已关闭；其计划和审查记录供按需核对，不需要重复实施或重新审查。
 在当前 checkout 内先核对 branch/HEAD、working/staged/untracked；不要默认切到另一工作树，
 也不要把下方归档路线中的旧 next-action、unknown 或授权状态当作当前执行指令。
 换机按 [交接说明](plans/REPOSITORY_HANDOFF.md) 获取当前分支后执行同样读取顺序；

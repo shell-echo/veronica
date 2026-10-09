@@ -1,0 +1,21 @@
+{
+  "cases": {
+    "closed-chain": "test_closed_chain_smoke",
+    "original-unapplied": "test_original_allowed_unapplied_blocks_closure",
+    "adjustment-unapplied": "test_actual_adjustment_allowed_unapplied_blocks_closure",
+    "budget-open-reservation": "test_actual_budget_reservation_blocks_closure",
+    "protected-cut-blockers": "test_protected_closure_cut_blockers",
+    "no-usage-positive": "test_no_usage_requires_closed_protected_absence",
+    "no-usage-false-bases": "test_no_usage_false_bases_and_actual_entry",
+    "negative-decision-chain": "test_policy_three_states_and_negative_successor",
+    "unknown-application": "test_unknown_reconciles_same_attempt_and_holds_head",
+    "atomic-publication": "test_atomic_late_publication_failure_is_retryable",
+    "detached-replay": "test_replay_is_detached_and_tamper_closed",
+    "ct18-convergence-import": "test_ct18_unknown_original_converges_then_import_allows_closure",
+    "negative-original-successor": "test_ct19_late_original_supersedes_negative_ct18_head",
+    "reopen-reclose": "test_reopen_import_reclose_requires_late_resolution_and_new_accounting",
+    "late-original-after-reopen": "test_no_original_late_path_uses_actual_ct19_entry",
+    "late-evidence-knowledge": "test_observed_late_cannot_be_omitted_from_finalization",
+    "closed-schema": "test_schema_rejects_secret_fields_and_unbounded_revision"
+  }
+}

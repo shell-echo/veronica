@@ -1,0 +1,2153 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:veronica:ct21:unissued:settlement",
+  "$defs": {
+    "settlement-authority": {
+      "type": "object",
+      "properties": {
+        "scope": {
+          "$ref": "#/$defs/actor"
+        },
+        "actor": {
+          "$ref": "#/$defs/actor"
+        },
+        "valid_from": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "expires_at": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "issuer": {
+          "enum": [
+            "BP03R1-Settlement"
+          ]
+        },
+        "state": {
+          "enum": [
+            "active",
+            "revoked"
+          ]
+        }
+      },
+      "required": [
+        "scope",
+        "actor",
+        "valid_from",
+        "expires_at",
+        "issuer",
+        "state"
+      ],
+      "additionalProperties": false
+    },
+    "settlement-policy": {
+      "type": "object",
+      "properties": {
+        "scope": {
+          "$ref": "#/$defs/actor"
+        },
+        "actor": {
+          "$ref": "#/$defs/actor"
+        },
+        "valid_from": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "expires_at": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "issuer": {
+          "enum": [
+            "BP03R1-Settlement"
+          ]
+        },
+        "authority": {
+          "$ref": "#/$defs/ref_settlement-authority"
+        },
+        "state": {
+          "enum": [
+            "active",
+            "revoked"
+          ]
+        },
+        "closure": {
+          "enum": [
+            "allow",
+            "deny",
+            "unknown"
+          ]
+        },
+        "reopen": {
+          "enum": [
+            "allow",
+            "deny",
+            "unknown"
+          ]
+        },
+        "after_finalization": {
+          "enum": [
+            "allow",
+            "deny",
+            "unknown"
+          ]
+        },
+        "no_usage": {
+          "enum": [
+            "allow",
+            "deny",
+            "unknown"
+          ]
+        },
+        "waiting_revision": {
+          "$ref": "#/$defs/ref_waiting-policy"
+        },
+        "late_revision": {
+          "$ref": "#/$defs/ref_late-policy"
+        },
+        "previous": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref_settlement-policy"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "scope",
+        "actor",
+        "valid_from",
+        "expires_at",
+        "issuer",
+        "authority",
+        "state",
+        "closure",
+        "reopen",
+        "after_finalization",
+        "no_usage",
+        "waiting_revision",
+        "late_revision",
+        "previous"
+      ],
+      "additionalProperties": false
+    },
+    "settlement-scope": {
+      "type": "object",
+      "properties": {
+        "scope": {
+          "$ref": "#/$defs/actor"
+        },
+        "actor": {
+          "$ref": "#/$defs/actor"
+        },
+        "valid_from": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "expires_at": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "issuer": {
+          "enum": [
+            "BP03R1-Settlement"
+          ]
+        },
+        "authority": {
+          "$ref": "#/$defs/ref_settlement-authority"
+        },
+        "policy": {
+          "$ref": "#/$defs/ref_settlement-policy"
+        },
+        "subject": {
+          "$ref": "#/$defs/ref_requested-operation"
+        },
+        "workorder": {
+          "$ref": "#/$defs/ref_execution-workorder"
+        },
+        "run": {
+          "$ref": "#/$defs/ref_execution-run"
+        },
+        "source_cut": {
+          "$ref": "#/$defs/ref_source-cut"
+        },
+        "usage_dimensions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "dimension": {
+                "$ref": "#/$defs/ref_usage-dimension"
+              },
+              "unit": {
+                "$ref": "#/$defs/ref_usage-unit"
+              }
+            },
+            "required": [
+              "dimension",
+              "unit"
+            ],
+            "additionalProperties": false
+          },
+          "maxItems": 64,
+          "uniqueItems": true
+        },
+        "budget_dimensions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "account": {
+                "$ref": "#/$defs/ref_budget-account"
+              },
+              "dimension": {
+                "$ref": "#/$defs/ref_budget-dimension"
+              },
+              "unit": {
+                "$ref": "#/$defs/ref_budget-unit"
+              }
+            },
+            "required": [
+              "account",
+              "dimension",
+              "unit"
+            ],
+            "additionalProperties": false
+          },
+          "maxItems": 64,
+          "uniqueItems": true
+        },
+        "source_classes": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "provider",
+              "dispatch",
+              "runtime",
+              "adapter",
+              "governed"
+            ]
+          },
+          "maxItems": 8,
+          "uniqueItems": true
+        },
+        "waiting_revision": {
+          "$ref": "#/$defs/ref_waiting-policy"
+        },
+        "late_revision": {
+          "$ref": "#/$defs/ref_late-policy"
+        },
+        "previous": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref_settlement-scope"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "scope",
+        "actor",
+        "valid_from",
+        "expires_at",
+        "issuer",
+        "authority",
+        "policy",
+        "subject",
+        "workorder",
+        "run",
+        "source_cut",
+        "usage_dimensions",
+        "budget_dimensions",
+        "source_classes",
+        "waiting_revision",
+        "late_revision",
+        "previous"
+      ],
+      "additionalProperties": false
+    },
+    "settlement-cut": {
+      "type": "object",
+      "properties": {
+        "scope": {
+          "$ref": "#/$defs/actor"
+        },
+        "actor": {
+          "$ref": "#/$defs/actor"
+        },
+        "valid_from": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "expires_at": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "issuer": {
+          "enum": [
+            "protected-accounting-reconciliation"
+          ]
+        },
+        "scope_revision": {
+          "$ref": "#/$defs/ref_settlement-scope"
+        },
+        "accounting_digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+        },
+        "subject": {
+          "$ref": "#/$defs/ref_requested-operation"
+        },
+        "workorder": {
+          "$ref": "#/$defs/ref_execution-workorder"
+        },
+        "run": {
+          "$ref": "#/$defs/ref_execution-run"
+        },
+        "source_cut": {
+          "$ref": "#/$defs/ref_source-cut"
+        },
+        "operation_state": {
+          "enum": [
+            "closed",
+            "pending",
+            "unknown",
+            "possibly-dispatched"
+          ]
+        },
+        "dispatch_state": {
+          "enum": [
+            "closed",
+            "pending",
+            "unknown",
+            "possibly-dispatched"
+          ]
+        },
+        "usage_watermarks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref_usage-watermark"
+          },
+          "maxItems": 64,
+          "uniqueItems": true
+        },
+        "budget_watermarks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref_budget-watermark"
+          },
+          "maxItems": 64,
+          "uniqueItems": true
+        },
+        "observations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref_usage-observation"
+          },
+          "maxItems": 64,
+          "uniqueItems": true
+        },
+        "source_states": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "source_class": {
+                "enum": [
+                  "provider",
+                  "dispatch",
+                  "runtime",
+                  "adapter",
+                  "governed"
+                ]
+              },
+              "state": {
+                "enum": [
+                  "closed",
+                  "missing",
+                  "unknown"
+                ]
+              }
+            },
+            "required": [
+              "source_class",
+              "state"
+            ],
+            "additionalProperties": false
+          },
+          "maxItems": 8,
+          "uniqueItems": true
+        },
+        "source_watermark": {
+          "$ref": "#/$defs/ref_source-watermark"
+        },
+        "reconciliation_watermark": {
+          "$ref": "#/$defs/ref_reconciliation-watermark"
+        },
+        "reconciliation": {
+          "enum": [
+            "closed",
+            "gap",
+            "conflict",
+            "duplicate",
+            "unknown"
+          ]
+        },
+        "waiting": {
+          "enum": [
+            "satisfied",
+            "waiting",
+            "expired"
+          ]
+        },
+        "absence_basis": {
+          "enum": [
+            "governed-absence",
+            "usage-present",
+            "telemetry-absence",
+            "provider-zero",
+            "empty-query",
+            "timeout",
+            "operator",
+            "unknown"
+          ]
+        },
+        "outstanding": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "maxItems": 64,
+          "uniqueItems": true
+        },
+        "previous": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref_settlement-cut"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "resolved_late": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref_late-evidence"
+          },
+          "uniqueItems": true,
+          "maxItems": 64
+        }
+      },
+      "required": [
+        "scope",
+        "actor",
+        "valid_from",
+        "expires_at",
+        "issuer",
+        "scope_revision",
+        "accounting_digest",
+        "subject",
+        "workorder",
+        "run",
+        "source_cut",
+        "operation_state",
+        "dispatch_state",
+        "usage_watermarks",
+        "budget_watermarks",
+        "observations",
+        "source_states",
+        "source_watermark",
+        "reconciliation_watermark",
+        "reconciliation",
+        "waiting",
+        "absence_basis",
+        "outstanding",
+        "previous",
+        "resolved_late"
+      ],
+      "additionalProperties": false
+    },
+    "late-evidence": {
+      "type": "object",
+      "properties": {
+        "scope": {
+          "$ref": "#/$defs/actor"
+        },
+        "actor": {
+          "$ref": "#/$defs/actor"
+        },
+        "valid_from": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "expires_at": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "issuer": {
+          "enum": [
+            "protected-accounting-source"
+          ]
+        },
+        "scope_revision": {
+          "$ref": "#/$defs/ref_settlement-scope"
+        },
+        "closure": {
+          "$ref": "#/$defs/ref_settlement-successor"
+        },
+        "accounting_digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+        },
+        "source": {
+          "$ref": "#/$defs/ref_late-source"
+        },
+        "kind": {
+          "enum": [
+            "late-original",
+            "correction",
+            "reversal",
+            "budget"
+          ]
+        },
+        "state": {
+          "enum": [
+            "new",
+            "unknown"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        }
+      },
+      "required": [
+        "scope",
+        "actor",
+        "valid_from",
+        "expires_at",
+        "issuer",
+        "scope_revision",
+        "closure",
+        "accounting_digest",
+        "source",
+        "kind",
+        "state",
+        "reason"
+      ],
+      "additionalProperties": false
+    },
+    "application-observation": {
+      "type": "object",
+      "properties": {
+        "scope": {
+          "$ref": "#/$defs/actor"
+        },
+        "actor": {
+          "$ref": "#/$defs/actor"
+        },
+        "valid_from": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "expires_at": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "issuer": {
+          "enum": [
+            "BP04"
+          ]
+        },
+        "decision": {
+          "$ref": "#/$defs/ref_settlement-closure-decision_settlement-reopen-decision_usage-finalization-decision_no-usage-attestation-decision"
+        },
+        "attempt": {
+          "$ref": "#/$defs/ref_settlement-attempt"
+        },
+        "application": {
+          "$ref": "#/$defs/ref_settlement-application"
+        },
+        "outcome": {
+          "enum": [
+            "applied",
+            "not-applied",
+            "unknown"
+          ]
+        }
+      },
+      "required": [
+        "scope",
+        "actor",
+        "valid_from",
+        "expires_at",
+        "issuer",
+        "decision",
+        "attempt",
+        "application",
+        "outcome"
+      ],
+      "additionalProperties": false
+    },
+    "application-reconciliation": {
+      "type": "object",
+      "properties": {
+        "scope": {
+          "$ref": "#/$defs/actor"
+        },
+        "actor": {
+          "$ref": "#/$defs/actor"
+        },
+        "valid_from": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "expires_at": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "issuer": {
+          "enum": [
+            "BP04"
+          ]
+        },
+        "decision": {
+          "$ref": "#/$defs/ref_settlement-closure-decision_settlement-reopen-decision_usage-finalization-decision_no-usage-attestation-decision"
+        },
+        "attempt": {
+          "$ref": "#/$defs/ref_settlement-attempt"
+        },
+        "application": {
+          "$ref": "#/$defs/ref_settlement-application"
+        },
+        "outcome": {
+          "enum": [
+            "applied",
+            "not-applied",
+            "unknown"
+          ]
+        },
+        "observation": {
+          "$ref": "#/$defs/ref_application-observation"
+        }
+      },
+      "required": [
+        "scope",
+        "actor",
+        "valid_from",
+        "expires_at",
+        "issuer",
+        "decision",
+        "attempt",
+        "application",
+        "outcome",
+        "observation"
+      ],
+      "additionalProperties": false
+    },
+    "database": {
+      "type": "object",
+      "properties": {
+        "records": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "ref": {
+                "$ref": "#/$defs/ref_settlement-authority_settlement-policy_settlement-scope_settlement-cut_late-evidence_application-observation_application-reconciliation"
+              },
+              "payload": {
+                "$ref": "#/$defs/actor"
+              }
+            },
+            "required": [
+              "ref",
+              "payload"
+            ],
+            "additionalProperties": false,
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "ref": {
+                      "properties": {
+                        "kind": {
+                          "const": "settlement-authority"
+                        }
+                      }
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "payload": {
+                      "$ref": "#/$defs/settlement-authority"
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "ref": {
+                      "properties": {
+                        "kind": {
+                          "const": "settlement-policy"
+                        }
+                      }
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "payload": {
+                      "$ref": "#/$defs/settlement-policy"
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "ref": {
+                      "properties": {
+                        "kind": {
+                          "const": "settlement-scope"
+                        }
+                      }
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "payload": {
+                      "$ref": "#/$defs/settlement-scope"
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "ref": {
+                      "properties": {
+                        "kind": {
+                          "const": "settlement-cut"
+                        }
+                      }
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "payload": {
+                      "$ref": "#/$defs/settlement-cut"
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "ref": {
+                      "properties": {
+                        "kind": {
+                          "const": "late-evidence"
+                        }
+                      }
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "payload": {
+                      "$ref": "#/$defs/late-evidence"
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "ref": {
+                      "properties": {
+                        "kind": {
+                          "const": "application-observation"
+                        }
+                      }
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "payload": {
+                      "$ref": "#/$defs/application-observation"
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "ref": {
+                      "properties": {
+                        "kind": {
+                          "const": "application-reconciliation"
+                        }
+                      }
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "payload": {
+                      "$ref": "#/$defs/application-reconciliation"
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "maxItems": 64,
+          "uniqueItems": true
+        },
+        "current": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref_settlement-authority_settlement-policy_settlement-scope_settlement-cut_late-evidence_application-observation_application-reconciliation"
+          },
+          "maxItems": 64,
+          "uniqueItems": true
+        },
+        "authorization": {
+          "$ref": "#/$defs/actor"
+        }
+      },
+      "required": [
+        "records",
+        "current",
+        "authorization"
+      ],
+      "additionalProperties": false
+    },
+    "request": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "issuer": {
+              "enum": [
+                "BP03R1-Settlement"
+              ]
+            },
+            "idempotency": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            },
+            "scope": {
+              "$ref": "#/$defs/actor"
+            },
+            "actor": {
+              "$ref": "#/$defs/actor"
+            },
+            "now": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "source_base": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+            },
+            "input_cut": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+            },
+            "operation": {
+              "enum": [
+                "close",
+                "reopen",
+                "finalize",
+                "attest"
+              ]
+            },
+            "authority": {
+              "$ref": "#/$defs/ref_settlement-authority"
+            },
+            "scope_revision": {
+              "$ref": "#/$defs/ref_settlement-scope"
+            },
+            "policy": {
+              "$ref": "#/$defs/ref_settlement-policy"
+            },
+            "cut": {
+              "$ref": "#/$defs/ref_settlement-cut"
+            },
+            "evidence": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ref_late-evidence"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "expected": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ref_settlement-closure-decision_settlement-reopen-decision_usage-finalization-decision_no-usage-attestation-decision"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "expected_head": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ref_settlement-successor"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "expected_watermark": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ref_settlement-watermark"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "deadline": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          },
+          "required": [
+            "issuer",
+            "idempotency",
+            "scope",
+            "actor",
+            "now",
+            "source_base",
+            "input_cut",
+            "operation",
+            "authority",
+            "scope_revision",
+            "policy",
+            "cut",
+            "evidence",
+            "expected",
+            "expected_head",
+            "expected_watermark",
+            "deadline",
+            "reason"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "issuer": {
+              "enum": [
+                "BP04"
+              ]
+            },
+            "idempotency": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            },
+            "scope": {
+              "$ref": "#/$defs/actor"
+            },
+            "actor": {
+              "$ref": "#/$defs/actor"
+            },
+            "now": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "source_base": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+            },
+            "input_cut": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+            },
+            "operation": {
+              "enum": [
+                "begin-application",
+                "report-application",
+                "reconcile-application"
+              ]
+            },
+            "decision": {
+              "$ref": "#/$defs/ref_settlement-closure-decision_settlement-reopen-decision_usage-finalization-decision_no-usage-attestation-decision"
+            },
+            "application": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ref_settlement-application"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "observation": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ref_application-observation"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "reconciliation": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ref_application-reconciliation"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "expected_watermark": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ref_settlement-watermark"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "issuer",
+            "idempotency",
+            "scope",
+            "actor",
+            "now",
+            "source_base",
+            "input_cut",
+            "operation",
+            "decision",
+            "application",
+            "observation",
+            "reconciliation",
+            "expected_watermark"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "issuer": {
+              "enum": [
+                "BP03R1-Settlement"
+              ]
+            },
+            "idempotency": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            },
+            "scope": {
+              "$ref": "#/$defs/actor"
+            },
+            "actor": {
+              "$ref": "#/$defs/actor"
+            },
+            "now": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "source_base": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+            },
+            "input_cut": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+            },
+            "operation": {
+              "enum": [
+                "advance-accounting"
+              ]
+            },
+            "scope_revision": {
+              "$ref": "#/$defs/ref_settlement-scope"
+            },
+            "expected_head": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ref_settlement-successor"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "expected_watermark": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ref_settlement-watermark"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "accounting_digest": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+            },
+            "successor_digest": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+            }
+          },
+          "required": [
+            "issuer",
+            "idempotency",
+            "scope",
+            "actor",
+            "now",
+            "source_base",
+            "input_cut",
+            "operation",
+            "scope_revision",
+            "expected_head",
+            "expected_watermark",
+            "accounting_digest",
+            "successor_digest"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "successor": {
+      "type": "object",
+      "properties": {
+        "adjustment": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/actor"
+          },
+          "maxItems": 64
+        },
+        "budget": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/actor"
+          },
+          "maxItems": 64
+        },
+        "usage": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "maxItems": 64
+        }
+      },
+      "required": [
+        "adjustment",
+        "budget",
+        "usage"
+      ],
+      "additionalProperties": false
+    },
+    "envelope": {
+      "type": "object",
+      "properties": {
+        "database": {
+          "$ref": "#/$defs/database"
+        },
+        "request": {
+          "$ref": "#/$defs/request"
+        },
+        "payload_digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+        },
+        "successor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/successor"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "database",
+        "request",
+        "payload_digest",
+        "successor"
+      ],
+      "additionalProperties": false
+    },
+    "scope": {
+      "type": "object"
+    },
+    "actor": {
+      "type": "object"
+    },
+    "ref_settlement-authority": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "settlement-authority"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_waiting-policy": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "waiting-policy"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_late-policy": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "late-policy"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_settlement-policy": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "settlement-policy"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_requested-operation": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "requested-operation"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_execution-workorder": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "execution-workorder"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_execution-run": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "execution-run"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_source-cut": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "source-cut"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_usage-dimension": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "usage-dimension"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_usage-unit": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "usage-unit"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_budget-account": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "budget-account"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_budget-dimension": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "budget-dimension"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_budget-unit": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "budget-unit"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_settlement-scope": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "settlement-scope"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_usage-watermark": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "usage-watermark"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_budget-watermark": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "budget-watermark"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_usage-observation": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "usage-observation"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_source-watermark": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "source-watermark"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_reconciliation-watermark": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "reconciliation-watermark"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_settlement-cut": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "settlement-cut"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_late-evidence": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "late-evidence"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_settlement-successor": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "settlement-successor"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_late-source": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "late-source"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_settlement-closure-decision_settlement-reopen-decision_usage-finalization-decision_no-usage-attestation-decision": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "settlement-closure-decision",
+            "settlement-reopen-decision",
+            "usage-finalization-decision",
+            "no-usage-attestation-decision"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_settlement-attempt": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "settlement-attempt"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_settlement-application": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "settlement-application"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_application-observation": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "application-observation"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_settlement-authority_settlement-policy_settlement-scope_settlement-cut_late-evidence_application-observation_application-reconciliation": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "settlement-authority",
+            "settlement-policy",
+            "settlement-scope",
+            "settlement-cut",
+            "late-evidence",
+            "application-observation",
+            "application-reconciliation"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_settlement-watermark": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "settlement-watermark"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_application-reconciliation": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "application-reconciliation"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$(?![\\s\\S])"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

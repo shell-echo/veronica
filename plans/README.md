@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT21 Settlement 封账、重开与证明](CT21_SETTLEMENT_CLOSURE_REOPEN_AND_ATTESTATION.md)
+已索引并开始实施，锁定 accepted r27 F04.4／ADR-BP03R1-003-R1。
+实现与当前／无 Git 验证均已完成，各 35 测试／17 场景通过；独立复核待完成。
+保留 BP03R1 语义与 BP04 精确应用边界。
+
 [CT20 Budget 授权与账本](CT20_BUDGET_AUTHORIZATION_AND_LEDGER.md) 已
 `accepted / budget-authorization-ledger-slice-closed`，本切片剩余 **0 项**。
 修正版当前／无 Git 各 **36 测试／32 场景**、CT15 **61 测试／14 场景**通过；

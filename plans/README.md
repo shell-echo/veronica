@@ -1,9 +1,9 @@
 # 实施切片计划索引
 
 [CT20 Budget 授权与账本](CT20_BUDGET_AUTHORIZATION_AND_LEDGER.md) 已索引，
-`in_progress / budget-candidate-review`。锁定 accepted r27 member05 与
-ADR-BP03R1-002-R1；当前／无 Git 各 32 测试／28 场景、CT15 61 测试／14 场景通过，
-精确候选独立审查与收口待完成。
+`in_progress / budget-corrected-candidate-review`。锁定 accepted r27 member05 与
+ADR-BP03R1-002-R1；修正版当前／无 Git 各 36 测试／32 场景、CT15 61 测试／14 场景通过，
+初审消费边界 Major 已修复重验；独立复审与收口待完成。
 保留 BP03R1 Budget、BP03 操作授权、BP04 原子应用／Capacity 和商业事实边界。
 
 [CT19 冲正、撤销与迟到原始项](CT19_USAGE_CORRECTION_REVERSAL_AND_LATE_ORIGINALS.md)

@@ -15,7 +15,10 @@ An authorization reference alone cannot reserve Budget. Final-amount competitors
 use account-wide expected-current checks; one allowed transition holds the account
 until that same decision applies. Pending or unknown application never releases
 the hold. Consumption needs governed quantity evidence; release needs governed
-proof consumption cannot occur. Dispatch, telemetry, capacity and commercial
+non-consumption proof. Every new BP04 attempt rechecks the original decision's
+current inputs and deadline, including a retry after proven not-applied. Failed
+checks retain observed knowledge without starting an attempt; already pending or
+unknown attempts still converge their exact original effect. Dispatch, telemetry, capacity and commercial
 entitlement do not supply either fact. Historical retries return the original
 Entry and watermark even after later ledger growth.
 

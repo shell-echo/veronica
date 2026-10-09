@@ -211,6 +211,10 @@ CASES = {
     'budget-authorization-required-for-reserve': 'test_budget_authorization_required_for_reserve',
     'policy-high-water-detached-recovery': 'test_policy_high_water_after_recovery',
     'lineage-growth-historical-replay': 'test_lineage_growth_replay_and_fresh_check',
+    'new-attempt-revocation-first-and-retry': 'test_new_attempt_revocation_first_and_retry',
+    'new-attempt-proof-rule-and-deadline': 'test_new_attempt_proof_rule_and_deadline',
+    'new-attempt-observed-highwater-recovery': 'test_new_attempt_highwater_replay_and_recovery',
+    'old-attempt-converges-after-revocation': 'test_pending_and_unknown_converge_after_new_input_failure',
 }
 
 
@@ -238,6 +242,23 @@ class BudgetTests(unittest.TestCase):
     def knowledge(self, m):
         return copy.deepcopy((m.snapshot(), m.history(), m._replays, m._bindings, m._observed,
                               m._auth_heads, m._used_auth, m._account_ids, m._closed, m._revoked))
+
+    def unresolved_attempt(self, b, e, check_code=None):
+        SCHEMAS.check(e)
+        before = b.m.snapshot(); prior_history = b.m.history()
+        result = b.m.apply(e)
+        self.assertEqual(result['application_outcome'], 'unresolved')
+        self.assertEqual(result['reason'], 'new-attempt-input-unresolved')
+        if check_code: self.assertEqual(result['check_code'], check_code)
+        self.assertEqual([r['ref']['kind'] for r in result['records']],
+                         ['budget-event', 'budget-publication-intent'])
+        self.assertEqual(result['records'][-1]['payload']['facts'], [])
+        after = b.m.snapshot()
+        for key in ('heads', 'watermarks', 'reservations', 'effective', 'decisions',
+                    'authorizations', 'applications', 'pending', 'claims', 'entries'):
+            self.assertEqual(after[key], before[key], key)
+        self.assertEqual(b.m.history(), prior_history + [e])
+        return result
 
     def test_authorization_and_reserve(self):
         b = Builder(); authorized = b.apply()
@@ -571,6 +592,80 @@ class BudgetTests(unittest.TestCase):
         fresh_with_old_lineage['request']['idempotency'] = 'new-with-omitted-lineage'
         fresh_with_old_lineage['payload_digest'] = c.digest(fresh_with_old_lineage['request'])
         self.reject_code(b.m, fresh_with_old_lineage, 'continuity-unresolved')
+
+    def test_new_attempt_revocation_first_and_retry(self):
+        for stage in ('first', 'not-applied'):
+            for protected in ('policy', 'account'):
+                with self.subTest(stage=stage, protected=protected):
+                    b = Builder(); b.apply(); b.apply('transition')
+                    if stage == 'not-applied':
+                        b.apply('begin-application'); b.apply('report-application', outcome='not-applied')
+                    old = getattr(b, protected)
+                    setattr(b, protected, b.advance(old, state='revoked'))
+                    prior_app = b.application; prior_decision = b.decision
+                    attempt = b.envelope('begin-application')
+                    result = self.unresolved_attempt(b, attempt, 'stale-reference')
+                    self.assertEqual(b.application, prior_app)
+                    self.assertEqual(b.m._budget_decisions[v.account_key(b.account)], prior_decision)
+                    self.assertEqual(b.m._apps.get(c.key(prior_decision)), prior_app)
+                    self.assertGreaterEqual(b.m._observed[c.slot(old)], 2)
+                    self.assertEqual(b.m._pending[v.account_key(b.account)], prior_decision)
+                    self.assertEqual(result['records'][-1]['payload']['issuer'], 'BP04')
+
+    def test_new_attempt_proof_rule_and_deadline(self):
+        for input_name, changes in (('proof', dict(state='unknown')),
+                                    ('proof', dict(basis='dispatch')),
+                                    ('rule', dict(effect='unknown'))):
+            with self.subTest(input_name=input_name, changes=changes):
+                b = Builder(); b.apply(); b.apply('transition')
+                frozen = b.m.resolve(b.decision, 'budget-transition')['binding'][input_name]
+                b.advance(frozen, **changes)
+                self.unresolved_attempt(b, b.envelope('begin-application'), 'stale-reference')
+        b = Builder(); b.apply(); b.apply('transition'); b.now = b.deadline
+        self.unresolved_attempt(b, b.envelope('begin-application'), 'budget-deadline')
+        b = Builder(); b.apply(); b.apply('transition'); b.apply('begin-application')
+        not_applied = b.apply('report-application', outcome='not-applied')
+        b.now = b.deadline
+        self.unresolved_attempt(b, b.envelope('begin-application'), 'budget-deadline')
+        self.assertEqual(b.m._apps[c.key(b.decision)], not_applied['application'])
+        b = Builder(); b.deadline = 85; b.apply(); b.apply('transition'); b.now = 81
+        self.unresolved_attempt(b, b.envelope('begin-application'), 'operation-input-drift')
+        b = Builder(); b.apply(); b.apply('transition')
+        b.b.root = b.b.advance(b.b.root, state='suspended')
+        self.unresolved_attempt(b, b.envelope('begin-application'))
+
+    def test_new_attempt_highwater_replay_and_recovery(self):
+        b = Builder(); b.apply(); b.apply('transition')
+        b.apply('begin-application'); not_applied = b.apply('report-application', outcome='not-applied')
+        old_policy = b.policy; b.policy = b.advance(old_policy, state='revoked')
+        rejected = b.envelope('begin-application')
+        result = self.unresolved_attempt(b, rejected, 'stale-reference')
+        recorded = self.knowledge(b.m)
+        self.assertEqual(b.m.apply(copy.deepcopy(rejected)), result)
+        self.assertEqual(self.knowledge(b.m), recorded)
+        b.m = b.recover()
+        self.assertEqual(b.m.apply(rejected), result)
+        self.assertEqual(b.m._apps[c.key(b.decision)], not_applied['application'])
+        b.records = [row for row in b.records if row['ref'] != b.policy]
+        b.current = [old_policy if ref == b.policy else ref for ref in b.current]
+        b.policy = old_policy
+        again = b.envelope('begin-application')
+        self.unresolved_attempt(b, again, 'observed-rollback')
+        self.assertEqual(b.m._pending[v.account_key(b.account)], b.decision)
+        self.assertEqual(b.m._apps[c.key(b.decision)], not_applied['application'])
+
+    def test_pending_and_unknown_converge_after_new_input_failure(self):
+        for stage in ('pending', 'unknown'):
+            with self.subTest(stage=stage):
+                b = Builder(); b.apply(); b.apply('transition'); b.apply('begin-application')
+                if stage == 'unknown': b.apply('report-application', outcome='unknown')
+                b.policy = b.advance(b.policy, state='revoked')
+                b.now = b.deadline + 1
+                applied = b.apply('report-application' if stage == 'pending' else 'reconcile-application')
+                self.assertEqual(applied['application_outcome'], 'applied')
+                self.assertEqual(len(b.m.snapshot()['entries']), 1)
+                self.assertEqual(len(b.m.snapshot()['claims']), 1)
+                self.assertEqual(len(b.m.snapshot()['watermarks']), 1)
 
 
 def run_cases():

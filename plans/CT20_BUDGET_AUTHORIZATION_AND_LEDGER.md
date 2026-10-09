@@ -2,8 +2,9 @@
 
 ## Status and phases
 
-`in_progress / budget-candidate-review`. Implementation and current/no-Git
-validation are complete; independent review and closeout remain. The owner authorized repository
+`in_progress / budget-corrected-candidate-review`. Initial reviews each found
+one Major in the new BP04 attempt consumption boundary. Repair and revalidation
+are complete; independent re-review and closeout remain. The owner authorized repository
 implementation, validation, independent review and local commits. Push is deferred.
 The clean execution baseline is held only in the active task context.
 
@@ -65,6 +66,16 @@ Closed Settlement scope requires an exact opened reopen input; open status canno
 erase previously observed closure. Application outcomes stage Entry/claim/watermark,
 publication and knowledge together; serial fixture atomicity is not a storage claim.
 
+Every newly created BP04 attempt, including a proven-not-applied retry, must
+consume the original decision's current referenced inputs and deadline. A failed
+check records an unresolved consumer request and its observed knowledge, retaining
+the hold and prior application without a new attempt/Entry or Budget decision.
+Pending/unknown report/reconciliation continues the same existing attempt and its
+exact accepted effect. Tests must cover revocation/expiry/proof drift before first
+begin and retry, omission after unresolved, historical replay/recovery and exact
+already-started convergence. This implements member08's existing action boundary;
+it adds no new authority input or write path.
+
 ## Non-goals
 
 No Blueprint/upstream/tool changes, commercial balance/billing, capacity allocation,
@@ -111,12 +122,17 @@ update this plan before material scope/input changes.
 ## Rollback, deviations and remaining risks
 
 Preserve reviewable diffs. Committed repairs use new explicit commits. No deviations
-yet. Current/no-Git each passed 32 tests and 28 scenarios; CT15 regression passed
+yet. Initial current/no-Git each passed 32 tests and 28 scenarios; CT15 regression passed
 61 tests and 14 scenarios. All 233 exported spec files and four tracked tool inputs
 were byte-identical before/after validation, and owned export scratch is removed.
 Main self-check repaired the reservation-decrease release-proof gap; regression
 tests cover both negative correction and positive reversal, inappropriate proof,
-exact application, replay and recovery. Independent reviews and closeout remain.
+exact application, replay and recovery. The new-attempt consumption Major is also
+repaired: every new attempt checks current inputs and the original deadline; failed
+consumption persists unresolved knowledge without a new attempt; already-started
+pending/unknown converges unchanged. Corrected current/no-Git each passed 36 tests
+and 32 scenarios; all 237 source/export files stayed byte-identical, and scratch
+was removed. Independent re-reviews and closeout remain.
 Protected synthetic inputs do
 not establish authentication or complete external knowledge. Serial replay does
 not prove distributed transaction safety. After this slice, F04.4 Settlement and

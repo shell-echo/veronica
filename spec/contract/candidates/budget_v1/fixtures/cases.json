@@ -27,6 +27,10 @@
     "schema-closed-quantity",
     "budget-authorization-required-for-reserve",
     "policy-high-water-detached-recovery",
-    "lineage-growth-historical-replay"
+    "lineage-growth-historical-replay",
+    "new-attempt-revocation-first-and-retry",
+    "new-attempt-proof-rule-and-deadline",
+    "new-attempt-observed-highwater-recovery",
+    "old-attempt-converges-after-revocation"
   ]
 }

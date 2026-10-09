@@ -76,9 +76,18 @@ allowed decision is a hold even before BP04 begins. Competing mutations cannot
 replace it when pending, unknown, or proven not-applied. A not-applied result
 permits only the same accepted decision's next attempt. This restrictive finite
 profile has no cancellation/abandonment escape; unresolved holds remain visible.
-Initial application must begin before its decision deadline. Once begun, exact
-reconciliation or same-decision retry preserves the accepted effect without
-issuing a fresh authority grant. It never widens quantity or changes predecessor.
+Each new attempt, including a proven-not-applied retry, must begin before its
+original decision deadline and revalidate all referenced current inputs, proof,
+operation authorization and exact unchanged effects. A failed check returns
+`application_outcome=unresolved` for the consumer request, commits its event,
+journal and observed knowledge, and retains the hold and prior application. It
+creates no attempt, Entry or replacement Budget decision. This is a failed
+consumption check, not an application observation or a new ledger outcome.
+Omitting a newly observed revoked/high version cannot restore the old input.
+Same-idempotency retry returns that historical unresolved result. A new request
+still requires all current inputs. Already pending/unknown report/reconciliation
+converges the same started attempt's exact accepted effect without issuing a
+fresh authority grant. It never widens quantity or changes predecessor.
 
 ## Settlement and BP04 consumption
 

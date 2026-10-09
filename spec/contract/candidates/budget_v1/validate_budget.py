@@ -251,7 +251,16 @@ class Model(u.Model):
         del self._pending[key]
         return dict(entry=entry['ref'], claim=claim['ref'], watermark=mark['ref'], reservation=root)
 
-    def _application(self, view, q, event, fresh):
+    def _new_attempt_inputs(self, view, adb, q, decision):
+        # Validate consumption of the frozen meaning, never issue a replacement.
+        binding = dict(decision['binding'], now=q['now'])
+        policy, rule, operation = self._inputs(view, adb, binding)
+        need(rule['effect'] == 'allow', 'application-rule-not-allow')
+        need((operation['workorder'], operation['run']) == (decision['workorder'], decision['run']), 'application-operation-drift')
+        effects = self._effects(view, binding, int(policy['limit']['coefficient']))
+        need(effects == decision['effects'], 'application-effect-drift')
+
+    def _application(self, view, adb, q, event, fresh):
         if q['operation'] == 'begin-application':
             ref = q['decision']; key, decision = self._allowed_budget(ref, q)
             old = self._apps.get(c.key(ref)); need(q['expected'] == old, 'application-cas')
@@ -262,8 +271,12 @@ class Model(u.Model):
             self._active(key, ref, decision)
             need(q['expected_watermark'] == self._watermarks.get(key), 'application-watermark-cas')
             need(prior is None or prior['status'] == 'not-applied', 'application-uncertain')
-            # A retry keeps the exact accepted decision; expired initial attempts stop.
-            if prior is None: need(q['now'] < decision['binding']['deadline'], 'application-deadline')
+            try:
+                self._new_attempt_inputs(view, adb, q, decision)
+            except Rejection as error:
+                # Commit the observed revocation/high water, but no new attempt or
+                # semantic decision. A later omission must not restore old inputs.
+                return dict(application_outcome='unresolved', reason='new-attempt-input-unresolved', check_code=error.code)
             attempt = c.record('budget-attempt', c.digest(['ct20.attempt', q['idempotency']]), dict(issuer='BP04', decision=ref, previous=old, event=event))
             fresh.append(attempt)
             payload = dict(issuer='BP04', decision=ref, binding_digest=c.digest(decision['binding']), status='pending', attempt=attempt['ref'],
@@ -289,7 +302,7 @@ class Model(u.Model):
     def _apply(self, e, q, view, adb, bindings):
         event = c.record('budget-event', c.digest(['ct20.event', q['issuer'], q['idempotency']]), dict(request=q, payload_digest=e['payload_digest'], source_base=self._base))
         fresh = [event]
-        result = self._decision(view, adb, q, event['ref'], fresh) if q['operation'] in ('authorize', 'transition', 'adjust') else self._application(view, q, event['ref'], fresh)
+        result = self._decision(view, adb, q, event['ref'], fresh) if q['operation'] in ('authorize', 'transition', 'adjust') else self._application(view, adb, q, event['ref'], fresh)
         fresh.append(c.record('budget-publication-intent', c.digest(['ct20.publication', q['issuer'], q['idempotency']]),
             dict(issuer=q['issuer'], event=event['ref'], facts=[r['ref'] for r in fresh[1:]])))
         for row in fresh:

@@ -1,11 +1,25 @@
 # CT20 review and validation
 
-`in_progress / budget-candidate-review`. Current and no-Git each passed 32 tests
+`in_progress / budget-corrected-candidate-review`. Initial current and no-Git each passed 32 tests
 and 28 scenarios. The test writer ran current validation; the main agent ran the
 no-Git export with the admitted external tool root. All 233 spec files and four
 tracked tool inputs matched byte-for-byte before and after; no environment was
 copied, and the owned export has been removed. Independent security/reliability
-and semantic review conclusions are not yet formed.
+and semantic initial reviews each concluded 0 blocker / 1 major / 0 minor.
+Both independently reproduced the new-attempt consumption gap: after issuance of
+an allowed decision, policy revocation still permitted first begin or a retry
+after proven not-applied to create and apply an Entry. Semantic review additionally
+reproduced unknown proof at first begin. Both ran 28 fixtures; semantic review also
+ran 32 tests. All reviewer processes exited and writers remained stopped.
+The repair checks every new attempt's original deadline, current protected inputs,
+actual CT15 authorization and unchanged frozen effects. Failure records unresolved
+consumer knowledge without a new attempt, application or semantic decision, retaining
+the hold and old application. Pending/unknown converges the same started attempt.
+Corrected current/no-Git each passed 36 tests and 32 scenarios. New assertions cover
+first/retry revocation, proof/rule drift, deadline and upstream authorization, no new
+effect, historical unresolved replay, detached high water and already-started
+convergence. All 237 source/export files matched before/after; scratch was removed.
+Independent re-review is pending; no acceptance is claimed yet.
 
 Main self-check identified and repaired a release-proof gap before independent
 review: decreasing an original reservation through correction/reversal restores

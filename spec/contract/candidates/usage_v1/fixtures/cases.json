@@ -19,6 +19,9 @@
     "entry-claim-watermark-binding",
     "late-failure-atomic",
     "detached-high-water",
-    "numeric-and-reference-tail-newlines"
+    "numeric-and-reference-tail-newlines",
+    "historical-applied-replay-after-lineage-growth",
+    "historical-replay-tamper-closed",
+    "new-request-requires-observed-lineage"
   ]
 }

@@ -2,7 +2,7 @@
 
 ## Status and phases
 
-`in_progress / candidate-review`. Owner authorization covers implementation,
+`in_progress / candidate-rereview`. Owner authorization covers implementation,
 verification, necessary independent review and local commits; push is deferred.
 Execution baseline is locked in task context from the clean current HEAD.
 
@@ -120,11 +120,17 @@ findings or unprovable state; update this plan before material scope changes.
 ## Rollback, deviations and remaining risks
 
 Preserve reviewable diffs; repair committed work with explicit new commits, not
-history rewrites. No deviations currently. Current/no-Git each passed 70 tests and
-20 scenarios. CT15 61 tests/14 scenarios passed; earlier candidate/tool/Blueprint
+history rewrites. No deviations currently. Corrected current/no-Git each passed 73 tests and
+23 scenarios. CT15 61 tests/14 scenarios passed; earlier candidate/tool/Blueprint
 bytes are unchanged. No-Git verification used 217 byte-identical spec files and the
 same separately checked admitted tool root, without copying an environment. Owned
-scratch is removed. Independent review and local closeout remain.
+scratch is removed. Semantic review concluded 0/0/0. Security review found one
+Major: replay of an unchanged historical request could fail after unrelated
+lineage additions because live continuity ran before replay lookup. Repair separates
+static envelope/schema/source/payload validation from new-request current-state
+validation; history lookup does not bypass byte binding, and new requests still
+require all continuity checks. Regression and current/no-Git revalidation passed.
+The repaired finding awaits exact candidate re-review before local closeout.
 Synthetic protected inputs cannot prove
 real authentication or complete external knowledge. Serial transactions do not prove
 durability, distributed concurrency or reliable physical recovery. F04.2 and later

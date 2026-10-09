@@ -1,9 +1,10 @@
 # 实施切片计划索引
 
 [CT18 技术用量确认与 Entry 应用](CT18_TECHNICAL_USAGE_RECOGNITION_AND_APPLICATION.md)
-已索引，`in_progress / candidate-review`。锁定 accepted r27 F04.1／ADR-BP03R1-001-R1，
-区分 BP03R1 投影／观察／确认与 BP04 原子应用。当前／无 Git 各 20 场景／70 测试、
-CT15 14 场景／61 测试通过；当前剩余独立审查和本地收口。
+已索引，`in_progress / candidate-rereview`。锁定 accepted r27 F04.1／ADR-BP03R1-001-R1，
+区分 BP03R1 投影／观察／确认与 BP04 原子应用。修正版当前／无 Git 各 23 场景／73 测试、
+CT15 14 场景／61 测试通过；历史重放受后续 lineage 变化阻断的 1 项 Major 已修正并重验，
+当前剩余独立复审关闭 finding 和本地收口。
 
 [CT17 Credential 授权与材料释放](CT17_CREDENTIAL_GRANTS_AND_MATERIAL_RELEASE.md) 已
 `accepted / credential-grants-material-release-slice-closed`，本切片剩余 **0 项**。

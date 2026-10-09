@@ -140,12 +140,13 @@ class Model:
         need(ref['kind'] == kind and row is not None and row['ref'] == ref, 'owned-reference')
         return copy.deepcopy(row['payload'])
 
-    def _prepare(self, envelope):
+    def _decode(self, envelope):
+        """Validate self-contained bytes without consulting newer model knowledge."""
         self.schemas.check(envelope); e = copy.deepcopy(envelope); q = e['request']
-        need(q['source_base'] == self._base and q['input_cut'] == input_cut(e['database'], self._base), 'input-binding')
-        need(e['payload_digest'] == c.digest(q), 'payload-digest')
         db = c.Database(e['database'], self.schemas)
         adb = a.Database(e['database']['authorization'], self._auth.schemas, self._auth._commercial.schemas)
+        need(q['source_base'] == self._base and q['input_cut'] == input_cut(e['database'], self._base), 'input-binding')
+        need(e['payload_digest'] == c.digest(q), 'payload-digest')
         adb.lineage.scope(q['scope']); adb.lineage.actor(q['actor'])
         for row in db.data['records']:
             if 'scope' in row['payload']: adb.lineage.scope(row['payload']['scope'])
@@ -153,6 +154,10 @@ class Model:
         need(q['scope']['kind'] == 'principal' and q['actor']['kind'] == 'tenant_principal', 'actor-profile')
         acting = adb.lineage.actor_scope(q['actor'])
         need(all(q['scope'][k] == acting[k] for k in ('business_application', 'client_application', 'tenant', 'principal')), 'actor-lineage')
+        return e, q, db, adb
+
+    def _prepare(self, envelope, decoded=None):
+        e, q, db, adb = decoded if decoded is not None else self._decode(envelope)
         if self._auth._commercial._lineage is not None: self._auth._commercial._lineage.preserved_by(adb.lineage)
         self._auth.knowledge(adb); self._auth._commercial.evidence_bindings(adb.commercial)
         bindings = dict(self._bindings)
@@ -355,11 +360,13 @@ class Model:
         return copy.deepcopy(result)
 
     def apply(self, envelope):
-        e, q, view, adb, bindings = self._prepare(envelope)
+        decoded = self._decode(envelope)
+        e, q, _, _ = decoded
         prior = self._replays.get((q['issuer'], q['idempotency']))
         if prior is not None:
             need(prior[0] == e['payload_digest'], 'idempotency-conflict')
             return copy.deepcopy(prior[1])
+        e, q, view, adb, bindings = self._prepare(envelope, decoded)
         need(q['now'] >= self._now, 'time-rollback')
         need(len(self._history) < 64 and self._bytes + bounded(e, 'envelope') <= 8 * 1024 * 1024, 'history-limit')
         schemas = (self.schemas, self._auth.schemas, self._auth._commercial.schemas)

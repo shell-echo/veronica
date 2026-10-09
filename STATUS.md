@@ -172,8 +172,8 @@ Credential 使用在受保护解析器成功释放材料时消费；释放状态
 该边界独立于 CT16 的授权提交消费；引用本身不产生权限，合成验证不得包含真实秘密材料。
 [义务清单](plans/contract_foundation/AUTHORITY_INVENTORY.md) 的 F03 仅作范围导览；权威来源仍是 accepted r27。
 **当前切片：[CT18 F04.1 技术用量确认与 Entry 应用](plans/CT18_TECHNICAL_USAGE_RECOGNITION_AND_APPLICATION.md)。**
-有限候选实现及当前／无 Git 各 **20 场景、70 测试**通过，CT15 **14 场景／61 测试**回归通过；
-当前剩余独立审查和本地收口。
+修正版有限候选及当前／无 Git 各 **23 场景、73 测试**通过，CT15 **14 场景／61 测试**回归通过；
+历史重放受后续 lineage 变化阻断的 1 项 Major 已修正并重验，当前剩余独立复审关闭 finding 和本地收口。
 锁定 accepted r27 member05 与 ADR-BP03R1-001-R1；BP03R1 拥有用量确认，
 BP04 原子应用精确获准的 Entry、幂等声明及当前水位。Provider 计数和遥测只是观察，不能直接成为用量事实或零用量证明。
 随后还有 F03 的其他规则、F04—F11、

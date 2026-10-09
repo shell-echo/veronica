@@ -119,7 +119,12 @@ or edit the already accepted quantity; historical operation authorization expiry
 cannot turn recognized usage into a different semantic decision.
 
 Same-owner/idempotency/same-payload replay returns a detached historical result with
-no writes. Different payload conflicts. BP03R1 and BP04 idempotency namespaces remain
+no writes. Closed schemas, nested databases, input/source cuts and the request Digest
+are rechecked against the replay's own bytes before lookup. Later live lineage or
+currentness changes cannot invalidate that historical result; new requests still
+pass full live continuity/currentness checks. A supplied matching Digest alone is
+insufficient when request or input bytes differ. Different payload conflicts.
+BP03R1 and BP04 idempotency namespaces remain
 separate. A retry after applied resolves to the existing Entry; no new application
 claim or watermark is produced. All operational/maturity output flags remain false.
 

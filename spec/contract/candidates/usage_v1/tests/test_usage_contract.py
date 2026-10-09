@@ -146,6 +146,9 @@ CASES = {
     'late-failure-atomic': 'test_entry_claim_watermark_late_failures_are_atomic',
     'detached-high-water': 'test_detached_recovery_preserves_observed_high_water',
     'numeric-and-reference-tail-newlines': 'test_schema_rejects_terminal_newlines_in_quantity_and_refs',
+    'historical-applied-replay-after-lineage-growth': 'test_historical_applied_replay_survives_unrelated_lineage',
+    'historical-replay-tamper-closed': 'test_historical_replay_tampering_rejected_after_lineage_growth',
+    'new-request-requires-observed-lineage': 'test_new_request_still_rejects_omitted_observed_lineage',
 }
 
 
@@ -176,6 +179,21 @@ class UsageTests(unittest.TestCase):
             scope=b.b.scope, state=commitment, source_cut=t.ext('source-cut'), valid_from=0, expires_at=200))
         b.settlement = b.add('settlement-status', 'settlement', dict(issuer='BP03R1-Settlement', projection=b.projection,
             scope=b.b.scope, state=settlement, scope_revision=t.ext('settlement-scope'), valid_from=0, expires_at=200))
+
+    def add_unrelated_lineage(self, b):
+        lineage = b.b.commercial.lineage
+        original = copy.deepcopy(lineage)
+        for index, kind in enumerate(t.FIELDS):
+            node = dict(kind=kind, identity=t.identity(kind, 'three'))
+            if index: node['parent'] = t.identity(t.FIELDS[index - 1], 'three')
+            lineage['nodes'].append(node)
+        lineage['authenticated_actors'].append(dict(kind='tenant_principal', identity=t.identity('principal', 'three')))
+        return original
+
+    def knowledge(self, m):
+        lineage = m._auth._commercial._lineage
+        return copy.deepcopy((m.snapshot(), m.history(), m._observed, m._bindings, m._replays,
+            m._auth._observed, m._auth._commercial._observed, lineage._records, lineage._authenticated))
 
     def test_positive(self):
         b, m = ready(); self.assertEqual(m.snapshot()['entries'], [])
@@ -396,6 +414,47 @@ class UsageTests(unittest.TestCase):
         b, m = ready('registered'); e = b.envelope('recognize'); m.apply(e)
         conflict = copy.deepcopy(e); conflict['request']['now'] += 1; conflict = b.sign(conflict)
         self.reject_code(m, conflict, 'idempotency-conflict')
+
+    def test_historical_applied_replay_survives_unrelated_lineage(self):
+        b, m = ready('pending'); old = b.envelope('report-application')
+        applied = m.apply(old)
+        self.assertEqual(applied['application_outcome'], 'applied')
+        self.add_unrelated_lineage(b)
+        registered = m.apply(b.envelope('register', evidence=b.evidence('late')))
+        self.assertEqual(registered['observation']['kind'], 'usage-observation')
+        before = self.knowledge(m)
+        replay = m.apply(old)
+        self.assertEqual(replay, applied); self.assertEqual(replay['entry'], applied['entry'])
+        self.assertEqual(self.knowledge(m), before)
+        replay['records'].clear(); replay['entry']['id'] = 'caller-mutated-copy'
+        self.assertEqual(m.apply(old), applied)
+        self.assertEqual(self.knowledge(m), before)
+        detached = v.Model(b.source, b.bootstrap, m.history(), schemas=SCHEMAS)
+        detached_before = self.knowledge(detached)
+        self.assertEqual(detached.apply(old), applied)
+        self.assertEqual(self.knowledge(detached), detached_before)
+
+    def test_historical_replay_tampering_rejected_after_lineage_growth(self):
+        b, m = ready('pending'); old = b.envelope('report-application'); m.apply(old)
+        self.add_unrelated_lineage(b)
+        m.apply(b.envelope('register', evidence=b.evidence('late')))
+        before = self.knowledge(m)
+        changed_request = copy.deepcopy(old); changed_request['request']['now'] += 1
+        self.reject_code(m, changed_request, 'payload-digest')
+        changed_database = copy.deepcopy(old)
+        changed_database['database']['authorization']['commercial']['lineage'] = copy.deepcopy(b.b.commercial.lineage)
+        self.reject_code(m, changed_database, 'input-binding')
+        resigned = copy.deepcopy(old); resigned['request']['now'] += 1; resigned = b.sign(resigned)
+        self.reject_code(m, resigned, 'idempotency-conflict')
+        self.assertEqual(self.knowledge(m), before)
+
+    def test_new_request_still_rejects_omitted_observed_lineage(self):
+        b, m = ready('projected'); original = self.add_unrelated_lineage(b)
+        m.apply(b.envelope('register', evidence=b.evidence('after-growth')))
+        e = b.envelope('register', evidence=b.evidence('new-request'))
+        e['database']['authorization']['commercial']['lineage'] = original
+        e = b.sign(e)
+        self.reject_code(m, e, 'continuity-unresolved')
 
     def test_pending_application_cannot_start_with_new_key(self):
         b, m = ready('pending')

@@ -113,3 +113,10 @@ integrated CT16 owned-state evaluator supports this input; it commits approval u
 and the actual authorization decision atomically. Credential and grant-level owner
 requirements keep their existing unresolved/rejection behavior. No serialized
 callback, Boolean or claimed approval outcome selects a more permissive checker.
+
+CT17 adds an optional exact `credential` intent to the authorization request and
+its semantic Digest. Standalone issuance and consumption remain default-denying.
+The integrated Credential owner checks current intent before the upstream decision,
+then requires the exact current CredentialGrant/reservation at consumption. These
+are separate internal hooks: a positive issuance evaluation alone cannot pass the
+material-use consumer. Grant-level deferred requirements remain unsupported.

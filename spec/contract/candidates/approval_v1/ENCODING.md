@@ -128,3 +128,11 @@ not a durable backend, real concurrent transaction, live-time proof or distribut
 recovery implementation. Exact protected input provenance, real approver identity,
 durable publication and full owner composition need later implementations and
 evidence. Fixture permission/use/control flags remain false.
+
+CT17's optional exact Credential intent participates in the nested authorization
+request and semantic policy Digest. CT16 delegates issuance and consumption checks
+through distinct internal owner methods, both default-denying here. Only CT17's
+fixed composition checks the actual current intent, then independently requires
+the owned current CredentialGrant/reservation at material consumption. No supplied
+ref, Boolean or serialized callback changes the standalone default. The consumed
+Approval successor remains consumed if subsequent Credential issuance/release fails.

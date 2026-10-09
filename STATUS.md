@@ -162,7 +162,9 @@ WorkOrder／根与子 AgentRun Grant、不可变三态操作授权、撤销及�
 有限次数批准须在精确 `authorized` 操作授权提交时原子消费，后续派发失败不能返还次数；
 BP03 拥有批准与干预决定，BP01 应用执行控制，BP04 传播／协调已决定事实。
 
-**下一切片：F03.4 Credential。** 先索引独立计划，锁定 accepted r27 member04
+**当前切片：[CT17 F03.4 Credential](plans/CT17_CREDENTIAL_GRANTS_AND_MATERIAL_RELEASE.md)。**
+已完成实现及当前／无 Git 各 **20 场景、59 测试**；CT15 **14 场景／61 测试**、
+CT16 **10 场景／53 测试**回归通过。当前剩余独立审查和本地收口；锁定 accepted r27 member04
 Credential identity/reference/grant、F4／F5 与 ADR-BP03-003-R1。
 Credential 使用在受保护解析器成功释放材料时消费；释放状态未知时，须在 BP04 收敛前阻止再次释放。
 该边界独立于 CT16 的授权提交消费；引用本身不产生权限，合成验证不得包含真实秘密材料。
@@ -174,8 +176,8 @@ CT01—CT05 保持各自已验证的 r26 输入；CT06—CT16 消费 r27；完�
 F00.3 的 Blueprint 完整性与接受机制继续原样复用；新 Contract 包与接受规则待领域定义闭合后完成。
 CT00—CT16 各自剩余 0 项；完整 Contract 和项目整体尚未完成。
 
-继续工作时先读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)、CT16 组合入口与 F03.4 权威输入，
-再索引 Credential 独立实施计划。CT06—CT16 已关闭；其计划和审查记录供按需核对，不需要重复实施或重新审查。
+继续工作时先读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)、CT17 计划、CT16 组合入口与 F03.4 权威输入。
+CT06—CT16 已关闭；其计划和审查记录供按需核对，不需要重复实施或重新审查。
 在当前 checkout 内先核对 branch/HEAD、working/staged/untracked；不要默认切到另一工作树，
 也不要把下方归档路线中的旧 next-action、unknown 或授权状态当作当前执行指令。
 换机按 [交接说明](plans/REPOSITORY_HANDOFF.md) 获取当前分支后执行同样读取顺序；

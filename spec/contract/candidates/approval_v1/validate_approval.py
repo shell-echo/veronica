@@ -8,9 +8,9 @@ import run as launcher
 
 ROOT = Path(__file__).resolve().parent
 launcher.checked(ROOT.parent / 'authorization_v1/schemas/authorization.schema.json',
-                 '1c492985e0f43a7bc8fee93d7e54e787969c525817e91fb8840cd3f0132265cb')
+                 '54f25a9d090f74be8b2c59a4adb2287d8bfba0533e5ffee3192b4ea840c3c3af')
 a = launcher.load_checked('_ct16_authorization', ROOT.parent / 'authorization_v1/validate_authorization.py',
-                         '2bcdf534cd9cf45ff49ec67b7c892affd1fb96a837b83fda72e884a88f04120f')
+                         'a5f0849da492229b92d919cd30ef2381fa2d9db2972aff281bb3b392807370d9')
 c, common, need, Rejection = a.c, a.common, a.need, a.Rejection
 NO_GRANTS = dict(a.NO_GRANTS, control_applied=False, safety_applied=False)
 
@@ -76,6 +76,12 @@ def command_payload(command):
 
 
 class _Authorization(a.Model):
+    def credential_input(self, db, q, now, op, policy):
+        self.owner.credential_input(db, q, now, op, policy)
+
+    def credential_consumption(self, db, q, now, decision):
+        self.owner.credential_consumption(db, q, now, decision)
+
     def approval_input(self, db, q, now, op, policy):
         if not op['approval_required'] and policy['approval_mode'] == 'not-required':
             return super().approval_input(db, q, now, op, policy)
@@ -84,6 +90,13 @@ class _Authorization(a.Model):
 
 
 class Model:
+    def credential_input(self, db, q, now, op, policy):
+        # Standalone CT16 retains CT15's default-denying Credential boundary.
+        return a.Model.credential_input(self._auth, db, q, now, op, policy)
+
+    def credential_consumption(self, db, q, now, decision):
+        return a.Model.credential_consumption(self._auth, db, q, now, decision)
+
     def __init__(self, source_history, authorization_history, history=(), schemas=None):
         self.schemas = schemas or Schemas()
         need(type(source_history) in (list, tuple) and len(source_history) <= 64 and

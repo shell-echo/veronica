@@ -29,3 +29,8 @@ All operational and maturity flags remain false, even when fixture checks succee
 
 See [encoding and limits](ENCODING.md), [plan](../../../../plans/CT16_APPROVAL_USE_AND_REDUCTION_CONTROL.md),
 [review](../../../../plans/contract_foundation/CT16_REVIEW.md) and [tool admission](../../../../tools/contract/README.md).
+
+CT17 composes this model through separate default-denying Credential issuance and
+consumption hooks. Standalone CT16 still rejects a Credential intent or requirement
+and does not consume Approval for that failed authorization. See the
+[Credential composition](../credential_v1/README.md) for current intent/grant/use checks.

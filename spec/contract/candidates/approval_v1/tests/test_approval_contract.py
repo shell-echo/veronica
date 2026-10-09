@@ -9,7 +9,7 @@ import validate_approval as v
 c = v.c
 sys.modules['validate_authorization'] = v.a
 t = v.launcher.load_checked('_ct16_fixture_inputs', v.ROOT.parent / 'authorization_v1/tests/test_authorization_contract.py',
-    '5a9cfd3673ad9012945cc2a93d46b14264678bf01685a9f528f8d6e5d29ab061')
+    '253f69e0e58708ec0932a6e0cf3ef19ae011fc88cc8aba1babdbb1cd897b53f0')
 SCHEMAS = v.Schemas()
 
 
@@ -284,6 +284,13 @@ class ApprovalTests(unittest.TestCase):
     def test_credential_still_unresolved(self):
         b,m=ready();r=b.apply('authorize',auth_changes={'policy_changes':{'approval_mode':'required','credential_mode':'required'}})
         self.assertEqual(r['authorization']['outcome'],'unresolved')
+
+    def test_standalone_credential_intent_does_not_consume_approval(self):
+        for mode in ('not-required','required','unknown'):
+            b,m=ready();r=b.apply('authorize',auth_changes={'credential':t.ext('credential-intent'),
+                'policy_changes':{'approval_mode':'required','credential_mode':mode}})
+            self.assertEqual(r['authorization']['outcome'],'unresolved')
+            self.assertEqual(m._reservation(b.reservation)[1]['status'],'reserved')
 
     def test_policy_requirement_alone_uses_approval(self):
         b=Builder();b.b.op=b.b.advance(b.b.op,approval_required=False);b.operations=[b.b.op]

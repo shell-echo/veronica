@@ -1,10 +1,16 @@
 # 实施切片计划索引
 
+[CT17 Credential 授权与材料释放](CT17_CREDENTIAL_GRANTS_AND_MATERIAL_RELEASE.md) 已索引，
+`in_progress / candidate-review`。锁定 r27 F03.4／ADR-BP03-003-R1，组合实际 CT15／CT16，
+保持操作授权、凭据授权、材料释放消费及 BP04 未知结果收敛的独立边界。
+当前／无 Git 各 20 场景／59 测试、CT15 14 场景／61 测试、CT16 10 场景／53 测试通过；
+剩余独立审查和本地收口。
+
 [CT16 Approval 使用与只缩小权限的控制](CT16_APPROVAL_USE_AND_REDUCTION_CONTROL.md) 已
 `accepted / approval-use-reduction-control-slice-closed`，本切片剩余 **0 项**。锁定 r27 F03.3／ADR-BP03-002-R1，组合 CT15 操作授权与
 不可变批准预留／消费；保留 BP01 执行与 BP04 传播边界。当前／无 Git 各 10 场景、52 测试，
 CT15 14 场景／60 测试、CT14 51 测试通过；安全／可靠性与语义独立审查各 **0/0/0**。
-下一项 F03.4 Credential 先索引独立计划，锁定 r27 member04 Credential identity/reference/grant、
+后继 CT17 已索引 F03.4 Credential 独立计划，锁定 r27 member04 Credential identity/reference/grant、
 F4／F5 与 ADR-BP03-003-R1；保持材料释放时消费、未知释放须收敛和引用不授予权限的边界。
 
 [CT15 授权收缩与操作授权](CT15_GRANT_CONTRACTION_AND_OPERATION_AUTHORIZATION.md) 已

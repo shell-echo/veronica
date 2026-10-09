@@ -288,6 +288,16 @@ class Model:
         need('approval' not in q and not op['approval_required'] and
              policy['approval_mode'] == 'not-required', 'approval-owner-required')
 
+    def credential_input(self, db, q, now, op, policy):
+        # A protected intent/ref is not a CredentialGrant or material-release right.
+        need('credential' not in q and not op['credential_required'] and
+             policy['credential_mode'] == 'not-required', 'credential-owner-required')
+
+    def credential_consumption(self, db, q, now, decision):
+        # Separate from issuing an upstream authorization decision.
+        op, _, _, policy = self.operation_inputs(db, q, now)
+        self.credential_input(db, q, now, op, policy)
+
     def evaluate(self, db, q, now):
         try:
             op, parent, refs, pol = self.operation_inputs(db, q, now)
@@ -296,7 +306,9 @@ class Model:
             subset = operation_fits(op, b)
             if not subset or pol['effect'] == 'deny': return 'denied', 'explicit-boundary-denial', refs
             if pol['effect'] != 'allow': return 'unresolved', 'policy-unknown', refs
-            if op['credential_required'] or pol['credential_mode'] != 'not-required':
+            try:
+                self.credential_input(db, q, now, op, pol)
+            except Rejection:
                 return 'unresolved', 'approval-or-credential-owner-required', refs
             self.approval_input(db, q, now, op, pol)
             expected = c.digest(dict(chain=refs, operation=q['subject'], policy=q['policy'], source_base=self._base))
@@ -359,6 +371,7 @@ class Model:
             need((p['subject'], p['scope'], p['actor']) == (q['subject'], q['scope'], q['actor']), 'consumption-binding')
             original = self.resolve(p['request'], ('authorization-request',))['request']
             need(self.evaluate(db, original, q['now'])[0] == 'authorized', 'authorization-input-drift')
+            self.credential_consumption(db, original, q['now'], q['decision'])
             result.update(fixture_authorization_consumable=True, decision=q['decision'])
         fresh.append(c.record('authorization-publication-intent', c.digest(['ct15.publication', q['idempotency']]),
                              dict(issuer=q['issuer'], request=request['ref'], facts=[r['ref'] for r in fresh[1:]])))

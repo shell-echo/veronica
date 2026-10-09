@@ -2,13 +2,15 @@
 
 ## Status and phases
 
-`in_progress / independent-candidate-review`. Execution baseline remains only in
+`accepted / consent-privacy-slice-closed`. Execution baseline remains only in
 task context. Owner authorizes implementation, validation, independent reviews and
 local commits; push remains deferred.
 
 1. Lock authority and index this finite profile (complete).
 2. Implement and validate consent projection, policy/basis/access and CT22 adapter (complete).
-3. Independently review the exact committed candidate, repair and close this slice.
+3. Independently review the exact committed candidate, repair and close this slice (complete).
+
+All three phases are complete; this scoped slice has zero remaining items.
 
 ## Authority and ownership
 
@@ -127,9 +129,14 @@ Security/reliability review found 0/0/0. Semantic review identified one Minor:
 negative access short-circuiting could assert exact-current inputs without resolving
 the basis. The repair now checks current policy, basis and classification before
 explicit negative outcomes. Its targeted regression and renewed current/no-Git
-validation pass; independent repair reviews remain. Scope and authority are unchanged.
-Protected source/profile/
-BP01 cut authenticity and completeness are fixture trust assumptions. Classification
+validation pass. Final independent security/reliability and semantic reviews each
+conclude 0 blocker / 0 major / 0 minor; the finding is closed. All reviewer processes
+exited. Scope and authority are unchanged. See [review](contract_foundation/CT23_REVIEW.md).
+Protected source/profile/BP01 cut authenticity and complete currentness are fixture
+trust assumptions. Classification
 and same-Principal downstream owner composition are executable; full BP01 and
 cross-Principal downstream composition remain future work. No production or complete
 Contract/Application conclusion follows from this finite slice.
+
+Next independently planned slice: F05.3 Retention, hold and deletion, using accepted
+r27 member06 and ADR-BP03R2-003-R2. Full Contract and Application remain incomplete.

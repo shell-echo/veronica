@@ -1,0 +1,15 @@
+{
+  "profile": "ct14-protected-synthetic-inputs",
+  "cases": [
+    "verified-projection-before-bp01-creation",
+    "cross-issuer-and-product-lineage",
+    "service-identity-no-invented-tenant",
+    "stale-revoked-conflicting-source",
+    "same-idempotency-replay-and-conflict",
+    "capacity-never-admission",
+    "competing-identity-and-once-only-create",
+    "policy-drift-and-unknown",
+    "recovery-and-omission-rollback",
+    "failed-bp01-creation-no-consumption"
+  ]
+}

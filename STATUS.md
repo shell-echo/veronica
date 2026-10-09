@@ -1,6 +1,6 @@
 # Veronica 项目状态
 
-> 最后更新：2026-10-08
+> 最后更新：2026-10-09
 
 **当前选定已接受 Blueprint 为 r27；BP01 执行状态机补全已按所有者确认的精确方案落库。**
 r27 包含闭合 WorkOrder／AgentRun 状态、转换和收敛规则；当前／无 Git strict accepted-consumption 均通过。
@@ -139,9 +139,9 @@ BP04 attempt／transport／cleanup 和 BP01 Context 消费边界保持独立。
 见 [CT13 审查记录](plans/contract_foundation/CT13_REVIEW.md)。
 内容闭包与分类不替代 BP03 Skill safety，也不签发 F08 安装／激活或互操作决定。
 
-**下一项：F03.1 业务投影与 WorkOrder 准入。**
-先索引独立实施计划，锁定 accepted r27 member04 商业源事实／验证投影、WorkOrder admission
-章节与 ADR-BP03-001-R1。BusinessApplication 保留原始 Intent／Grant 所有权；BP03 拥有
+**当前切片：[CT14 业务投影与 WorkOrder 准入](plans/CT14_BUSINESS_PROJECTION_AND_WORKORDER_ADMISSION.md)。**
+计划已索引，锁定 accepted r27 member04 商业源事实／验证投影、WorkOrder admission
+章节与 ADR-BP03-001-R1，当前／无 Git 各 10 场景、51 测试及 CT02 33／CT06 41 项回归已通过；独立审查和收口尚待完成。BusinessApplication 保留原始 Intent／Grant 所有权；BP03 拥有
 验证投影和准入决定，BP01 独立消费准入结果。
 [义务清单](plans/contract_foundation/AUTHORITY_INVENTORY.md) 的 F02 仅作范围导览；权威来源仍是 accepted r27。
 随后还有 F03 的其他规则、F04—F11、
@@ -151,7 +151,7 @@ CT01—CT05 保持各自已验证的 r26 输入；CT06—CT13 消费 r27；完�
 F00.3 的 Blueprint 完整性与接受机制继续原样复用；新 Contract 包与接受规则待领域定义闭合后完成。
 CT00—CT13 各自剩余 0 项；完整 Contract 和项目整体尚未完成。
 
-继续工作时先读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)、CT13 收口与 F03.1 权威输入，再索引后继计划。
+继续工作时先读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)、CT13 收口与 F03.1 权威输入，以及已索引 CT14 计划。
 CT06—CT13 已关闭；其计划和审查记录供按需核对，不需要重复实施或重新审查。
 在当前 checkout 内先核对 branch/HEAD、working/staged/untracked；不要默认切到另一工作树，
 也不要把下方归档路线中的旧 next-action、unknown 或授权状态当作当前执行指令。

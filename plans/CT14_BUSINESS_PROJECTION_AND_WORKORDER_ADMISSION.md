@@ -2,7 +2,8 @@
 
 ## Status, scope and phases
 
-`in_progress / candidate-review`. The owner authorized implementation,
+`accepted / business-projection-admission-slice-closed`. All three phases are
+complete; this slice has zero remaining actions. The owner authorized implementation,
 verification, necessary independent review and local commits; push is deferred.
 The main writer locks the clean execution baseline only in task context.
 
@@ -112,11 +113,25 @@ unprovable state or unapproved effects; update this plan before material changes
 ## Rollback, deviations and remaining risks
 
 Preserve reviewable diff and unrelated files; correct committed work with a new
-commit, never rewrite history. Remove only owned scratch. No deviations yet.
+commit, never rewrite history. Remove only owned scratch. No deviations.
 Finite evidence cannot prove real authentication/freshness, durable atomicity or
 production safety. F03.2 authorization contraction and other F03-F11 obligations,
 full owner composition, complete Contract and Application remain future slices.
-Plan and implementation complete. Submitter tests currently pass 51 cases.
+Plan, implementation, validation and independent review are complete.
 Current/no-Git each passed 10 scenarios and 51 tests; CT02 33 and CT06 41
 regressions passed. Source/package/tool checks passed; no upstream inputs changed.
-Current remaining: independent candidate review, any corrections and closeout.
+Both independent security/reliability and semantic reviews returned
+0 blocker / 0 major / 0 minor. Each reviewer independently ran all 51 tests and
+10 scenarios, checked the exact candidate and clean working/index/untracked state,
+and confirmed no writes, scratch or unfinished commands. No findings remain.
+Reviewer configuration was gpt-6-sol/xhigh; runtime model metadata was not exposed.
+Owned no-Git/log scratch is removed. Final status/index/review metadata passed
+submitter path/text/link and Git checks without changing reviewed code. Local
+commits remain unpushed. See [CT14 review](contract_foundation/CT14_REVIEW.md).
+
+Next is F03.2 grant contraction and operation authorization. First index a separate
+plan and lock r27 member04 Authorization lineage and contraction/F2 and
+ADR-BP03-001-R1, with exact CT14 GrantSnapshot and BP01/BP02 consumer boundaries.
+BP03 remains the only authorization writer; BP01/BP02/BP04 consume exact decisions.
+Approval-use and Credential material-release semantics remain their later owners;
+this slice does not implement or replace them. Future work is not a fixed step count.

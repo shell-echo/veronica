@@ -75,6 +75,15 @@ input; the authorization direction remains acyclic.
 
 ## Directed consumption and retries
 
+`consume-export` only checks the current export eligibility predicate. Its
+`fixture_export_consumable=True` result means that this predicate is satisfied;
+it does not check Data Handling or final operation authorization and is never an
+execution or delivery permission. The positive issue/consume test covers this
+predicate boundary. Actual fixture execution is tested separately and is available
+only through the guarded `privacy` adapter with a nested `data`/`consume` request,
+which runs CT23 -> CT22 -> CT15 and emits an execution reference. All external
+grant flags, including `export` and `operation_authorized`, remain false on both paths.
+
 Independent CT23 privacy and CT22 classification issuance are available through a
 strict filtered database and their actual schemas/models. Each root handling,
 authorize and consume call first revalidates owned eligibility and its exact privacy

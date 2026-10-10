@@ -9,7 +9,13 @@ Unchanged CT23 passed 27 regression tests. A development test exposed incomplete
 profile field coverage at policy issuance; the fix and fresh-retry check passed
 two targeted tests on the frozen core. Main checked the 12-path whitelist, paths,
 syntax, local schema references, source pins, local links and git diff --check.
-Reviewers will inspect the same exact committed source after writers stop.
+Both reviewers inspected the same exact committed source after writers stopped.
+Security/reliability concluded 0/0/0. Semantic review found one Minor: the
+`consume-export` predicate-only result needed explicit distinction from execution
+permission. ENCODING now states that boundary and identifies the separately tested
+CT23 -> CT22 -> CT15 execution path. The correction changes documentation only;
+executable source/schema/tests/fixtures are unchanged. Independent correction
+review remains pending.
 Execution/candidate commit identities remain transient task context.
 
 Protected current inventory, governing profile and BP02/retention/content assertions

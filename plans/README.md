@@ -1,17 +1,20 @@
 # 实施切片计划索引
 
-[CT27 内容解释安全](CT27_INTERPRETATION_SAFETY.md) 当前 `in_progress / review-correction`。
+[CT27 内容解释安全](CT27_INTERPRETATION_SAFETY.md) 已 `accepted / interpretation-safety-slice-closed`，
+本切片剩余 **0 项**。当前／无 Git 各 **29 测试／29 场景**、未变 CT26 **27 项**回归通过；
+293 个源码／导出文件前后匹配，临时目录已清理，相关进程全部退出。
+缓存当前性及前置图结构两项 Major 已关闭，安全／可靠性和语义最终独立复审均 **0/0/0**。
 锁定 accepted r27 member07 与 ADR-BP03R3-002-R1，保留逐模式资格、精确闭包／资源／作用域，
-以及实际 CT26／CT22／CT15 消费和各拥有者的独立边界。实现已完成，开发期 27 项测试、
-未变 CT26 27 项回归通过；初审发现缓存当前性及前置图结构两项 Major，已复现并修正，
-修正版最终当前／无 Git 验证与独立复审尚待闭合。
+以及实际 CT26／CT22／CT15 消费和各拥有者的独立边界。
+下一项是 F06.3 Skill safety；实施前须索引独立计划，锁定 member07 与 ADR-BP03R3-003-R1，
+保留 Skill 生命周期、解释安全、数据处理和操作授权的独立所有权。
 
 [CT26 内容安全](CT26_CONTENT_SAFETY.md) 已 `accepted / content-safety-slice-closed`，
 本切片剩余 **0 项**。当前／无 Git 各 **27 测试／27 场景**、未变 CT22 **32 项**回归通过；
 285 个源码／导出文件前后匹配，临时目录已清理，相关进程全部退出。
 非规范序列及未证明归属抢占 head 两项 Major 已关闭，安全／可靠性和语义最终独立复审均 **0/0/0**。
 锁定 accepted r27 member07 与 ADR-BP03R3-001-R1，保留 BP01 角色／优先级及下游处理／授权边界。
-后继 CT27 已索引并开始 F06.2 Interpretation safety，锁定 member07 与 ADR-BP03R3-002-R1，
+后继 CT27 已完成 F06.2 Interpretation safety，锁定 member07 与 ADR-BP03R3-002-R1，
 保留模式独立资格、不透明处理与解释／执行分离，以及各拥有者的独立边界。
 
 [CT25 脱敏与导出](CT25_REDACTION_AND_EXPORT.md) 已

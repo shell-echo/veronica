@@ -2,13 +2,17 @@
 
 ## Status and phases
 
-`in_progress / review-correction`. This independent slice implements F06.2 only.
+`accepted / interpretation-safety-slice-closed`. This independent slice implements F06.2 only.
 The clean execution baseline is locked in task context. Local implementation,
 validation, independent review and commits are authorized; push is not authorized.
 
 1. Lock authority, compare reuse alternatives and index this plan (complete).
 2. Implement the bounded interpretation owner and directed adapter (complete).
-3. Validate current/no-Git snapshots, independently review, resolve findings and close (in progress).
+3. Validate current/no-Git snapshots, independently review, resolve findings and close (complete).
+
+All three phases are complete; this slice has zero remaining items. Next is F06.3
+Skill safety, requiring a separately indexed plan locked to accepted r27 member07
+and ADR-BP03R3-003-R1 before implementation.
 
 ## Authority and ownership
 
@@ -115,20 +119,23 @@ repairs use explicit new commits, never reset or rewritten shared history.
 
 ## Deviations and remaining risks
 
-Implementation is complete. Final current/no-Git validation, independent review and
-closeout remain. Development tests passed 27 cases and unchanged CT26 passed 27 tests.
+No architecture, dependency or scope deviation. Current and no-Git execution each
+passed 29 tests and 29 scenarios; unchanged CT26 passed 27 regression tests.
+All 293 source/export files matched before and after execution. Path, local link,
+schema/source and diff checks passed; temporary exports were removed and all related
+processes exited. Security/reliability and semantic final independent reviews each
+reported 0 Blocker / 0 Major / 0 Minor; no finding remains open.
 Protected intent projection,
 mode governance, observations and complete current inputs are finite trust premises;
 failed observations do not supply durable freshness. No broader maturity is inferred.
 
 
-## Open review correction
+## Review corrections
 
-Initial reviews identified two distinct Major findings: fresh outer requests can
-reuse cached inner handling/authorization results, and an upstream domain gap can
-skip structural prerequisite graph checks before unresolved issuance. The initial
-final four validation runs were cancelled as superseded; they are not passing
-evidence. Repair remains inside the declared owner/adapter/test whitelist. Add
-same-database successor/cache tests at CT26/CT22/CT15 boundaries and negative-upstream
-plus forbidden-graph initial/successor tests. Revalidate the corrected current/no-Git
-combination and obtain exact-candidate independent re-reviews before acceptance.
+Both distinct Major findings are closed. Every fresh data delegation rejects
+historical CT26/CT22 results and applicable CT15 authorization results. Structural
+prerequisite set and graph checks run before domain-gap issuance; missing leaves
+cannot hide known forbidden branches. Regressions first reproduced both failures,
+then passed with the fixes, covering same-database successors at all three cache
+boundaries and negative upstream combined with invalid initial/successor graphs.
+The final current/no-Git results and independent re-reviews cover these corrections.

@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT31 会计决定应用](CT31_ACCOUNTING_DECISION_APPLICATION.md) 当前
+`in_progress / accounting-application-implementation`。锁定 accepted r27 member08、
+member05 与 ADR-BP04-002-R1；复用 CT18—CT21 实际应用路径，补齐统一原子发布和
+响应丢失恢复边界。剩余实现、当前／无 Git 验证、独立审查与收尾。
+
 [CT30 事务发布与 Inbox 应用](CT30_PUBLICATION_AND_INBOX.md) 已
 `accepted / publication-inbox-slice-closed`，本切片剩余 **0 项**。
 当前／无 Git 各 **54 测试／54 场景**、未变 CT02 **33 项**回归通过；

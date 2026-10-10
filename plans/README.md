@@ -1,12 +1,16 @@
 # 实施切片计划索引
 
+[CT26 内容安全](CT26_CONTENT_SAFETY.md) 当前 `in_progress / validation-and-review`。
+锁定 accepted r27 member07 与 ADR-BP03R3-001-R1，保持 BP01 角色／优先级及下游处理／授权边界。
+实现已冻结，最终验证与独立审查尚未完成。
+
 [CT25 脱敏与导出](CT25_REDACTION_AND_EXPORT.md) 已
 `accepted / redaction-export-slice-closed`，本切片剩余 **0 项**。
 当前／无 Git 各 **31 测试／25 场景**、未变 CT23 **27 项**回归通过；
 277 个最终源码／导出文件匹配，临时目录已清理，相关进程全部退出。
 初审 1 项文档 Minor 已关闭，安全／可靠性与语义最终独立复审均 **0/0/0**。
 锁定 r27 member06 与 ADR-BP03R2-004-R2，保留独立导出资格与实际隐私／处理／授权消费边界。
-后继 F06.1 内容安全须先索引独立计划，锁定 accepted r27 member07 与 ADR-BP03R3-001-R1，
+后继 CT26 已索引并开始 F06.1 内容安全，锁定 accepted r27 member07 与 ADR-BP03R3-001-R1，
 保留 BP01 角色／指令优先级，以及内容安全、数据处理与最终操作授权的独立所有权。
 
 [CT24 保留、保全与删除](CT24_RETENTION_HOLD_AND_DELETION.md) 已

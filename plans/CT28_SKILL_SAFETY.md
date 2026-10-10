@@ -2,13 +2,15 @@
 
 ## Status and phases
 
-`in_progress / corrected-candidate-review`. This independent slice implements F06.3 only.
+`accepted / skill-safety-slice-closed`. This independent slice implements F06.3 only.
 The clean execution baseline is locked in task context. Implementation, validation,
 independent review and local commits are authorized; push is not authorized.
 
 1. Lock authority, compare reuse and index this plan (complete).
 2. Implement the independent safety owner and actual CT13 classification consumer (complete).
-3. Validate current/no-Git combinations, independently review and close (in progress).
+3. Validate current/no-Git combinations, independently review and close (complete).
+
+All three phases are complete. This slice has zero remaining items.
 
 ## Authority and ownership
 
@@ -107,20 +109,26 @@ Rollback uses explicit new commits, never reset or rewritten shared history.
 
 ## Deviations and remaining risks
 
-No deviation. Corrected implementation and 33 CT28 development tests passed, together with
-schema/source preflight and 48 unchanged CT13 regression tests. Final current/no-Git
-validation and necessary independent reviews remain.
+No deviation. Corrected current and no-Git combinations each passed 33 tests and
+33 scenarios; the unchanged actual CT13 input passed 48 regression tests. All 301
+tracked runtime input files matched before and after execution in source/export;
+path, pin, schema, local-link and diff checks passed. Temporary exports were removed
+and related processes exited. Both non-implementing security/reliability and semantic
+final reviews report 0 blocker / 0 major / 0 minor. See [review](contract_foundation/CT28_REVIEW.md).
 Protected normalized prerequisites, supply-chain evidence and fresh complete input
 cuts remain finite trust premises, not authenticated remote heads or engine efficacy.
 Full Contract and Application remain incomplete.
 
-## Open review correction
+## Review corrections and successor
 
-Semantic review identified one Major and one Minor finding: dependency payload changes can reuse
-an old supply-chain evidence commitment, and some exact-ref sets permit multiple
-revisions of one logical identity. Both failures were reproduced before correction. Evidence now binds exact current
-dependency rows, external dependency payload commitments remain immutable across
-observations, and every reference set requires logical uniqueness. The 33 corrected
-development tests pass, including both regressions and the independent cycle check. Scope and authority remain
-unchanged. Earlier current/no-Git results cover the superseded candidate only; final
-corrected combinations and both exact-candidate re-reviews are required before acceptance.
+One Major and one Minor finding were reproduced before correction and closed:
+external dependency revision payloads remain immutable across observations, evidence
+binds exact current dependency rows, and every reference set requires logical
+uniqueness. The final 33-test suite covers both regressions, preserved cycle rejection,
+actual CT13 consumption and complete failure atomicity. Final exact-candidate reviews
+and current/no-Git verification cover the corrected bytes.
+
+The next slice must independently index F06.4 Artifact scan and its directed chain,
+locking accepted r27 member07 and ADR-BP03R3-004-R1. BP02 Artifact identity/lifecycle,
+BP03 safety/data/authorization and BP04 physical delivery/receipt remain separately
+owned. This closeout does not implement or accept that successor.

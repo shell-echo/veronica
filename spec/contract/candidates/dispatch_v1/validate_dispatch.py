@@ -108,7 +108,12 @@ class Model:
                 and p['provider']==config['provider'] and p['configuration']==config['configuration']
                 and p['payload_digest']==self.inputs_digest and p['valid_from']<p['expires_at'],'idempotency-binding')
         need(type(history) in (tuple,list) and len(history)<=32,'history-limit')
-        for e in history: self._execute(e)
+        for e in history:
+            before=len(self._history)
+            self._execute(e)
+            # A persisted journal has one event per committed command. Live
+            # request retries are idempotent but are not duplicate journal rows.
+            need(len(self._history)==before+1,'duplicate-history-command')
 
     def _view(self): return {k:v for k,v in self.__dict__.items() if k!='schemas'}
     def _integrity(self):

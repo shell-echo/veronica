@@ -265,6 +265,19 @@ class DispatchTests(unittest.TestCase):
         with self.assertRaises(v.Rejection) as caught: b.m.knowledge()
         self.assertEqual(caught.exception.code, 'owned-state-integrity')
 
+    def test_recovery_rejects_duplicate_journal_but_live_retry_is_idempotent(self):
+        b = Builder()
+        event = b.envelope()
+        original = copy.deepcopy(event)
+        first = b.m.apply(event)
+        self.assertEqual(b.m.apply(copy.deepcopy(event)), first)
+        self.assertEqual(len(b.m.history()), 1)
+        with self.assertRaises(v.Rejection) as caught:
+            v.Model(b.config, [event, copy.deepcopy(event)])
+        self.assertEqual(caught.exception.code, 'duplicate-history-command')
+        self.assertEqual(event, original)
+        self.assertEqual(v.Model(b.config, b.m.history()).snapshot(), b.m.snapshot())
+
     def test_source_identity_reuse_rejected(self):
         b = Builder(); b.apply()
         b.observe('callback', 'succeeded', source_identity='same', sequence='1')

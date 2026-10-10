@@ -32,6 +32,7 @@
     "test_reconciliation_does_not_override_known_result",
     "test_reconciliation_needs_observed_authority_and_valid_pair",
     "test_reconciliation_policy_kind_and_ref_rebinding",
+    "test_recovery_rejects_duplicate_journal_but_live_retry_is_idempotent",
     "test_restart_and_typed_state_corruption",
     "test_same_identity_different_payload_conflicts",
     "test_schema_and_payload_commitment_reject_atomically",

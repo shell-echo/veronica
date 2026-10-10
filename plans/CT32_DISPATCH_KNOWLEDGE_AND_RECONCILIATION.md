@@ -111,6 +111,12 @@ uses explicit follow-up commits, never history rewrite. Integration inspection
 expanded the initial Principal-only finite profile to exact Tenant-or-Principal
 scope with an authenticated contracting Principal, before the dependent write;
 this preserves CT12's existing scope rather than relabeling its operation.
+Initial current/no-Git combinations each passed 39 tests and 39 scenarios;
+unchanged CT12 passed 42 regression tests and all 333 runtime files matched.
+Independent security/reliability review reported 0/0/0, while semantic review
+identified one Major: replay silently compressed duplicate journal commands.
+The first concentrated correction rejects duplicate persisted events while
+preserving live retry idempotency. Corrected final validation/review remain pending.
 Protected input completeness and source authentication remain assumptions;
 production delivery and maturity remain separate work.
 

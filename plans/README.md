@@ -1,8 +1,12 @@
 # 实施切片计划索引
 
-[CT33 资源生命周期、Lease、fencing 与时间](CT33_RESOURCE_LIFECYCLE_LEASE_AND_TIME.md)
-为当前 `in_progress / resource-lifecycle-verification` 切片。锁定 accepted r27
-member08 与 ADR-BP04-004-R1；实现已落地，最终验证、独立审查和收尾尚待完成。
+[CT33 资源生命周期、Lease、fencing 与时间](CT33_RESOURCE_LIFECYCLE_LEASE_AND_TIME.md) 已
+`accepted / resource-lifecycle-slice-closed`，本切片剩余 **0 项**。
+当前／无 Git 各 **33 测试／33 场景**、未变 CT32 **40 项**回归通过；
+安全／可靠性与语义独立审查均 **0/0/0**。341 个运行输入前后匹配，临时导出已清理。
+锁定 accepted r27 member08 与 ADR-BP04-004-R1；资源决定、清理收敛、时间观察及
+实际 CT32 Lease 消费已交付为有限候选。下一切片须独立索引 F07.5 Provider 观察、
+物理交付与迁移，锁定 member08 与 ADR-BP04-005-R1；完整 Contract／Application 尚未完成。
 
 [CT32 调度知识与外部副作用收敛](CT32_DISPATCH_KNOWLEDGE_AND_RECONCILIATION.md) 已
 `accepted / dispatch-knowledge-slice-closed`，本切片剩余 **0 项**。
@@ -11,7 +15,7 @@ member08 与 ADR-BP04-004-R1；实现已落地，最终验证、独立审查和�
 333 个运行输入前后匹配，临时导出已清理，相关命令全部退出。
 锁定 accepted r27 member08 与 ADR-BP04-003-R1，保留 Provider 观察、BP04 规范化结果
 与 BP02 语义完成边界，并真实组合 CT12 的当前结果消费。
-后继 CT33 已独立索引 F07.4 资源生命周期、Lease、fencing 与时间，锁定 member08
+后继 CT33 已完成 F07.4 资源生命周期、Lease、fencing 与时间，锁定 member08
 及 ADR-BP04-004-R1；完整 Contract／Application 仍未完成。
 
 [CT31 会计决定应用](CT31_ACCOUNTING_DECISION_APPLICATION.md) 已

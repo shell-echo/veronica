@@ -2,11 +2,10 @@
 
 ## Status and phases
 
-`in_progress / resource-lifecycle-verification`. F07.4 is indexed before
-Contract writes. The clean execution baseline is held in task context only.
-Implementation, verification, independent reviews and local commits are
-authorized; push is not. Authority/reuse investigation and implementation are complete; final current/no-Git
-validation, independent review and closeout remain.
+`accepted / resource-lifecycle-slice-closed`. F07.4 has zero remaining slice
+items. Authority/reuse investigation, implementation, current/no-Git verification,
+independent reviews and local closeout are complete. The execution baseline was
+held only in task context. Changes are committed locally; no push was performed.
 
 ## Authority and ownership
 
@@ -109,17 +108,22 @@ wall jumps, paused process/late Heartbeat, failed/unknown cleanup, one reconcili
 successor, identity non-recreation, restart/corruption, atomic fault windows and
 actual CT32 positive/negative/late evidence consumption. Do not equate synthetic
 serial contention with real distributed concurrency.
-Run current/no-Git tests and fixtures on identical final runtime bytes without
-copying the admitted environment, plus unchanged CT32 regression. Manual Python
-uses -I -S -B. Final independent security/reliability and semantic reviews must
-close findings. These results are not platform Gates.
+Current and no-Git execution each passed **33 tests and 33 scenarios** on
+identical final runtime bytes using the separately admitted original tool root.
+No environment was copied. Unchanged CT32 regression passed **40 tests**.
+All **341** tracked runtime inputs matched source/export bytes before and after
+execution. JSON/AST, local links, exact paths/whitelist and diff checks passed.
+Final independent security/reliability and semantic reviews each reported
+**0 blocker / 0 major / 0 minor**, with no open finding. All commands ended and
+owned temporary exports were removed. See [review](contract_foundation/CT33_REVIEW.md).
+Manual Python used -I -S -B. These results are not platform Gates.
 
 ## Stop, rollback, deviations and remaining risks
 
 Stop affected writes on authority/input/scope drift, failed tool admission,
 unexplained state changes, invalid evidence or unclosed required findings.
 Preserve the diff; update this plan before a substantive scope change. Rollback
-uses explicit new commits, never history rewrite. No deviation yet. The finite
+uses explicit new commits, never history rewrite. No material deviation. The finite
 input trust, one-slot ownership and absence of physical/durable effects remain
 limitations after acceptance.
 

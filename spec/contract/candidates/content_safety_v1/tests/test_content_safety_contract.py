@@ -213,13 +213,28 @@ class ContractTests(unittest.TestCase):
     def setUpClass(cls):
         v.check_source()
 
+    def state(self, b):
+        m, data, auth = b.m, b.m._data, b.m._auth
+        commercial = auth._commercial
+        lineage = commercial._lineage
+        lineage_state = None if lineage is None else {
+            name: value for name, value in vars(lineage).items() if name != '_schemas'}
+        return copy.deepcopy((m.snapshot(), m.history(), m._bindings, m._replays,
+            m._observed, m._slots, m._heads, m._identities, m._bp_observed, m._bytes,
+            data.snapshot(), data.history(), data._bindings, data._replays,
+            data._observed, data._slots, data._identities, data._retired, data._bytes,
+            auth.snapshot(), auth.history(), auth._bindings, auth._replays,
+            auth._observed, auth._slots, auth._topologies, auth._bytes,
+            commercial.snapshot(), commercial.history(), commercial._bindings,
+            commercial._replays, commercial._observed, commercial._attestations,
+            commercial._authority_slots, lineage_state, commercial._bytes))
+
     def reject(self, b, envelope, code=None):
-        before = (b.m.snapshot(), b.m.history(), copy.deepcopy(b.m._bindings),
-                  copy.deepcopy(b.m._replays))
+        before = self.state(b)
         with self.assertRaises(v.Rejection) as caught:
             b.m.apply(envelope)
         if code is not None: self.assertEqual(caught.exception.code, code)
-        self.assertEqual((b.m.snapshot(), b.m.history(), b.m._bindings, b.m._replays), before)
+        self.assertEqual(self.state(b), before)
 
     def test_positive_decision_and_predicate_only(self):
         b = Builder()
@@ -414,7 +429,69 @@ class ContractTests(unittest.TestCase):
         b.apply()
         b.m._heads[c.slot(b.context)] = dict(b.decision, digest=c.digest('corrupted'))
         self.reject(b, b.envelope('consume-safety'))
-        self.reject(b, b.envelope('decide'), 'damaged-safety-head')
+        # The malformed expected ref is bound during input preparation first.
+        self.reject(b, b.envelope('decide'), 'reference-rebind')
+
+    def test_request_sequences_reject_atomically_before_issuance(self):
+        for existing_head in (False, True):
+            b = Builder()
+            if existing_head: b.apply()
+            base = b.envelope()['request']
+            alternate_evidence = ext('safety-evidence', 'second')
+            alternate_source = ext('source', 'second')
+            alternate_classification = copy.deepcopy(base['classifications'][0])
+            alternate_classification['decision'] = ext('data-classification-decision', 'second')
+            alternate_coverage = dict(source=alternate_source, unit='unit-2')
+            items = dict(evidence=(b.evidence, alternate_evidence),
+                coverage=(b.coverage[0], alternate_coverage),
+                classifications=(base['classifications'][0], alternate_classification),
+                uncertainties=('a', 'z'), omissions=('a', 'z'))
+            for field, pair in items.items():
+                for variant in ('duplicate', 'reordered'):
+                    with self.subTest(existing_head=existing_head, field=field, variant=variant):
+                        q = b.envelope()
+                        if variant == 'duplicate': q['request'][field] = [copy.deepcopy(pair[0])] * 2
+                        else: q['request'][field] = list(reversed(v.ordered(list(pair))))
+                        q['payload_digest'] = c.digest(q['request'])
+                        self.reject(b, q, 'noncanonical-sequence')
+
+    def test_duplicate_logical_decision_identities_reject_atomically(self):
+        for existing_head in (False, True):
+            b = Builder()
+            if existing_head: b.apply()
+            for field, code in (('evidence', 'safety-duplicate-evidence'),
+                                ('classifications', 'safety-duplicate-classification')):
+                with self.subTest(existing_head=existing_head, field=field):
+                    e = b.envelope()
+                    first = copy.deepcopy(e['request'][field][0])
+                    second = copy.deepcopy(first)
+                    ref = first if field == 'evidence' else first['decision']
+                    changed = dict(ref, revision='2', digest=c.digest(['second-revision', field]))
+                    if field == 'evidence': second = changed
+                    else: second['decision'] = changed
+                    e['request'][field] = v.ordered([first, second])
+                    e['payload_digest'] = c.digest(e['request'])
+                    self.reject(b, e, code)
+
+    def test_malformed_upstream_rows_reject_atomically(self):
+        for existing_head in (False, True):
+            for variant in ('policy-order', 'evidence-coverage', 'bp01-record-digest'):
+                with self.subTest(existing_head=existing_head, variant=variant):
+                    b = Builder()
+                    if existing_head: b.apply()
+                    if variant == 'policy-order':
+                        b.policy = b.advance(b.policy, origins=['z', 'a'])
+                        code = 'noncanonical-sequence'
+                    elif variant == 'evidence-coverage':
+                        b.evidence = b.advance(b.evidence, coverage=b.coverage * 2)
+                        b.policy = b.advance(b.policy, evidence=[b.evidence])
+                        code = 'noncanonical-sequence'
+                    else:
+                        bp = copy.deepcopy(b.body(b.context)['bp01_database'])
+                        bp['records'][0]['payload']['units'][0]['text'] = 'tampered nested bytes'
+                        b.context = b.advance(b.context, bp01_database=bp)
+                        code = 'record-digest'
+                    self.reject(b, b.envelope(), code)
 
     def test_missing_and_rolled_back_head_stop_issue(self):
         b = Builder()
@@ -538,6 +615,9 @@ CASES = {
     'negative-successor':'test_negative_successor_and_old_replay',
     'cas-races':'test_competing_initial_and_successor_cas',
     'damaged-head':'test_damaged_head_stops_consumption',
+    'noncanonical-request-sequences':'test_request_sequences_reject_atomically_before_issuance',
+    'duplicate-logical-decision-identities':'test_duplicate_logical_decision_identities_reject_atomically',
+    'malformed-upstream-rows':'test_malformed_upstream_rows_reject_atomically',
     'missing-rolledback-head':'test_missing_and_rolled_back_head_stop_issue',
     'expiry-idempotency':'test_expiry_and_idempotency_conflict',
     'detached-recovery':'test_detached_history_reconstruction_keeps_negative_head',

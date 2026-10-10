@@ -17,6 +17,17 @@ NO_GRANTS = dict(d.NO_GRANTS, content_truth=False, instruction_authority=False, 
 DATA_KINDS = {'data-subject', 'data-registry', 'classification-evidence', 'classifier-policy',
               'handling-context', 'handling-policy', 'data-predicate'}
 BP01_KINDS = {'source', 'cut', 'precedence', 'target', 'context'}
+# Only these modeled domain gaps may yield an unresolved decision. Request
+# encoding errors and other structural or binding errors reject atomically.
+DOMAIN_GAPS = frozenset((
+    'unresolved-reference', 'stale-reference', 'observed-rollback', 'current-identity-conflict',
+    'expired-or-not-yet-valid', 'classification-not-current-positive',
+    'classifier-policy-revoked', 'registry-not-accepted', 'evidence-incomplete',
+    'unknown-or-inapplicable-class', 'unmapped-class-combination', 'evidence-coverage-incomplete',
+    'safety-context-binding', 'safety-policy-current', 'safety-evidence-incomplete',
+    'safety-unit-coverage', 'safety-inspection-coverage', 'safety-evidence-coverage',
+    'bp01-source-owner', 'unknown-role', 'bp01-source-stale', 'bp01-observed-rollback'))
+
 
 
 def data_db(db):
@@ -235,6 +246,11 @@ class Model(u.Model):
         return decision
 
     def _issue(self, view, adb, q, event, fresh):
+        for name in ('evidence', 'coverage', 'classifications', 'uncertainties', 'omissions'):
+            sequence(q[name])
+        need(len({c.slot(ref) for ref in q['evidence']}) == len(q['evidence']), 'safety-duplicate-evidence')
+        need(len({c.slot(item['decision']) for item in q['classifications']}) == len(q['classifications']),
+             'safety-duplicate-classification')
         key = c.slot(q['context']); old = self._head(key)
         need(q['expected'] == old, 'safety-expected-current')
         if old is not None:
@@ -243,7 +259,9 @@ class Model(u.Model):
         need(q['expires_at'] > q['now'], 'safety-expiry')
         outcome, reason = 'unresolved', 'required-current-input-unresolved'
         try: outcome = self._inputs(view, adb, q); reason = 'exact-current-inputs-' + outcome
-        except Rejection as error: reason = error.code
+        except Rejection as error:
+            if error.code not in DOMAIN_GAPS: raise
+            reason = error.code
         row = c.record('content-safety-decision', c.digest(['ct26.decision', list(key)]),
             dict(issuer=q['issuer'], request=q, outcome=outcome, reason=reason, previous=old, event=event),
             str(int(old['revision']) + 1) if old else '1')

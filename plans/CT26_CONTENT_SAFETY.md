@@ -7,7 +7,7 @@ validation, independent review and commits are authorized; pushing remains defer
 Execution baseline is locked in task context, not used as architecture authority.
 
 1. Lock authority and finite profile, index this plan (complete).
-2. Implement immutable content-safety decisions and directed consumption (source frozen).
+2. Implement immutable content-safety decisions and directed consumption (corrected source frozen).
 3. Validate current/no-Git snapshots, independent reviews, resolve findings and close locally.
 
 ## Authority and ownership
@@ -115,9 +115,15 @@ Committed repairs use a new explicit commit, never reset or shared-history rewri
 
 ## Deviations and remaining risks
 
-Implementation is frozen with 22 tests and 22 mapped scenarios. Targeted positive,
-negative, replay, ownership and late-failure atomicity checks passed. Final current/
-no-Git suites and independent reviews remain. Unchanged CT22 passed 32 tests.
+Both independent reviews found the same Major: noncanonical decision-request
+sequences were persisted as unresolved successors. The correction atomically
+rejects malformed sequences and limits unresolved issuance to explicit domain gaps;
+four targeted correction tests passed and exact-candidate re-review is pending.
+The corrected suite has 25 tests and 25 mapped scenarios. Initial current/no-Git tests
+each ran 22 tests with one over-specific damaged-head error-code assertion failure;
+fixtures stopped on that same assertion. Those runs are not passing evidence.
+The corrected assertion preserves the actual earlier rejection and complete state equality.
+Final current/no-Git suites and independent reviews remain. Unchanged CT22 passed 32 tests.
 Protected role/source mappings, policy and
 inspection evidence authenticity, complete current source assertions and normalized
 privacy/lifecycle/export decisions are finite trust premises. They do not establish

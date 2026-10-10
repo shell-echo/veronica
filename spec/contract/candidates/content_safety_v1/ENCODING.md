@@ -70,7 +70,12 @@ Unknown or denied successors invalidate old satisfied decisions. Every fresh use
 recomputes current source, policy, evidence, classification and upstream predicates.
 Known input drift blocks the old decision even before a new decision is issued.
 
-Malformed encodings reject atomically. Missing or non-current domain input may
+Malformed encodings, noncanonical/duplicate request sequences and inconsistent
+record bytes reject atomically. Only the explicit `DOMAIN_GAPS` allowlist may
+become unresolved; it covers missing/currentness gaps, inactive or nonmatching
+context/policy premises, incomplete evidence/coverage, unknown mappings and
+unresolved BP01 role/ownership. Other binding errors reject atomically.
+Missing or non-current domain input may
 produce an explicit unresolved successor; this is never a grant. Exact historical
 outer replay returns its old historical result, after byte/shape validation, and
 is not new consumption. Caller-provided complete/current source assertions remain

@@ -1,11 +1,23 @@
 # CT26 review and validation
 
 `in_progress / validation-and-review`. Scope: [CT26 plan](../CT26_CONTENT_SAFETY.md).
-Implementation and tests are frozen: 22 tests and 22 mapped scenarios. Those counts
-describe the suite, not completed full-suite evidence. Targeted positive, negative,
-role/owner, current-head, replay, bounds and late-failure atomicity checks passed.
-Full current/no-Git validation and
-independent security/reliability and semantic reviews remain incomplete.
+Both independent non-implementing reviews reported **0 blocker / 1 major / 0 minor**:
+the same malformed-sequence defect allowed duplicate/noncanonical evidence or
+coverage to replace the current decision with an unresolved successor. The correction
+prevalidates request sequences and only converts explicitly modeled domain gaps to
+unresolved. Invalid encodings and other structural/binding errors reject atomically.
+The corrected source is frozen with 25 tests and 25 mapped scenarios. Four targeted
+correction tests passed (exit 0), covering first issuance and existing positive heads,
+request sequences, duplicate logical identities, malformed upstream rows, and complete
+outer/nested owner, history, replay and knowledge state equality after rejection.
+Full validation and exact-candidate re-review remain pending.
+
+Initial current/no-Git tests each ran **22 tests, 1 failure**. The damaged-head test
+expected a later head-check error but the malformed predecessor was correctly rejected
+earlier as `reference-rebind`. Fixtures stopped at that same assertion, without final
+scenario/grant results. These failed runs are not passing evidence; the correction
+keeps complete state-equality checks. The failed export's 285 source/copy files matched
+their recorded hashes, all four processes exited, and the owned export was removed.
 Unchanged CT22 regression passed all **32 tests** (exit 0).
 
 Main verified native Darwin arm64, isolated host Python 3.9.6, symlink-free repository,

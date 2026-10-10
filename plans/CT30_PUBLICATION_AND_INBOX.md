@@ -60,7 +60,9 @@ loss stays unknown. Non-idempotent routes cannot blindly retry possibly dispatch
 attempts. Contradictory receipt evidence stays unknown. Inbox attempts precede
 consumer commit. Final receipt resolves exact retries without reapplying state;
 changed semantic proposals conflict. Gaps/stale input are rejected; independent
-routes impose no global ordering. History replay reconstructs state/dedup/watermarks.
+routes impose no global ordering. History replay reconstructs state/dedup/watermarks. Every public action/replay
+and knowledge read verifies all derived facts and indexes against that bounded
+history with typed equality, rejecting corruption/partial loss without repair.
 Named fault hooks model pre-commit rollback and post-commit response loss, not
 real process-crash durability. Consumer may create at most one new Outbox.
 
@@ -113,7 +115,11 @@ rewrite. At most two concentrated post-delivery repair rounds.
 
 ## Deviations and remaining risks
 
-No known deviation. Validation/reviews pending. Protected current projections,
+One security/reliability Major found unverified owned records in historical receipt,
+retry and knowledge reads. The first correction adds whole-model reconstruction
+and exact typed comparison, with damaged/missing facts, indexes, caches and valid
+later-successor regressions. Corrected final validation/reviews are pending.
+No authority/scope deviation. Protected current projections,
 owner proposals and observations are synthetic trust premises. Serial atomicity
 and replay do not prove real persistence, concurrency or owner composition.
 

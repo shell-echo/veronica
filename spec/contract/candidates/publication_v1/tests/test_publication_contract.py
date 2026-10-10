@@ -623,7 +623,7 @@ class PublicationTests(unittest.TestCase):
         b.source()
         head = b.m.head('source')
         b.m._records[c.key(head)]['payload']['value'] = 'damaged'
-        self.reject(b, b.envelope(), 'owned-digest')
+        self.reject(b, b.envelope(), 'owned-state-integrity')
 
     def test_history_recovery_reconstructs_dedup_heads_and_watermarks(self):
         b = Builder()
@@ -701,6 +701,72 @@ class PublicationTests(unittest.TestCase):
         b = Builder()
         for _ in range(64): b.apply()
         self.reject(b, b.envelope(), 'history-limit')
+
+    def test_historical_receipt_requires_complete_atomic_transaction_and_indexes(self):
+        for damage in ('state', 'missing-state', 'missing-watermark', 'missing-outbox',
+                       'head', 'watermark', 'final-index', 'sequence', 'history', 'typed-counter', 'typed-fact'):
+            with self.subTest(damage=damage):
+                b = Builder()
+                entry = b.source()
+                attempt = b.receive(entry)
+                proposal = b.envelope('consume', attempt=attempt, value='accepted',
+                    forward=dict(route='route-two', content_hex=canonical_hex(dict(next=1))))
+                result = b.m.apply(proposal)
+                retry = b.envelope('consume', attempt=b.receive(entry), expected=None,
+                    value='accepted', forward=proposal['request']['forward'])
+                if damage == 'state': b.m._records[c.key(result['state'])]['payload']['value'] = 'damaged'
+                elif damage.startswith('missing-'):
+                    del b.m._records[c.key(result[damage[8:]])]
+                elif damage == 'head': b.m._heads['consumer'] = None
+                elif damage == 'watermark': b.m._watermarks['route-one'] = None
+                elif damage == 'final-index': b.m._finals.clear()
+                elif damage == 'sequence': b.m._sequences['route-two'] = 0
+                elif damage == 'typed-counter': b.m._sequences['route-two'] = True
+                elif damage == 'typed-fact': b.m._records[c.key(result['outbox'])]['payload']['sequence'] = True
+                else: b.m._history.pop()
+                self.reject(b, retry, 'owned-state-integrity')
+
+    def test_corrupt_publication_attempt_cannot_turn_into_safe_retry(self):
+        b = Builder()
+        entry = b.source()
+        attempt = b.apply('publish', entry=entry)['attempt']
+        retry = b.envelope('publish', entry=entry)
+        b.m._records[c.key(attempt)]['payload']['observation']['payload']['disposition'] = 'not_dispatched'
+        self.reject(b, retry, 'owned-state-integrity')
+
+    def test_corrupt_receipt_cannot_change_publication_knowledge(self):
+        b = Builder()
+        entry = b.source()
+        attempt = b.apply('publish', entry=entry)['attempt']
+        receipt = b.apply('ack', attempt=attempt)['receipt']
+        b.m._records[c.key(receipt)]['payload']['result'] = 'failed'
+        before = self.state(b)
+        with self.assertRaises(v.Rejection) as caught: b.m.knowledge(entry)
+        self.assertEqual(caught.exception.code, 'owned-state-integrity')
+        self.assertEqual(self.state(b), before)
+
+    def test_cached_replay_cannot_mask_missing_outbox_or_forged_cache(self):
+        for damage in ('outbox', 'cache'):
+            with self.subTest(damage=damage):
+                b = Builder()
+                e = b.envelope()
+                result = b.m.apply(e)
+                if damage == 'outbox': del b.m._records[c.key(result['outbox'])]
+                else: b.m._replays[('SourceOwner', e['request']['idempotency'])][1]['fixture_conformant'] = False
+                self.reject(b, e, 'owned-state-integrity')
+
+    def test_old_final_receipt_remains_valid_after_legitimate_heads_advance(self):
+        b = Builder()
+        first, second = b.source(), b.source()
+        initial = b.envelope('consume', attempt=b.receive(first), value='first')
+        original = b.m.apply(initial)
+        later = b.apply('consume', attempt=b.receive(second), value='later')
+        retry = b.envelope('consume', attempt=b.receive(first), expected=None, value='first')
+        historical = b.m.apply(retry)
+        self.assertEqual(historical['receipt'], original['receipt'])
+        self.assertTrue(historical['historical'])
+        self.assertEqual(b.m.head('consumer'), later['state'])
+        self.assertEqual(b.m.watermark('route-one'), later['watermark'])
 
 
 def run_cases():

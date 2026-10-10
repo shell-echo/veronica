@@ -32,7 +32,15 @@ Envelope is `{request,database,payload_digest}`; `payload_digest` is JCS SHA-256
 of the complete request. Request binds config Digest, scope, actor, issuer,
 idempotency identity, time observation and exact operation fields. Config and
 complete accepted command history are the only supported reconstruction input;
-there is no mutable-state snapshot import. Returned records/history are detached.
+there is no mutable-state snapshot import. Before every public action, cached
+replay and publication-knowledge read, the oracle reconstructs the bounded history
+in a disposable model and compares every derived fact and index with exact typed
+equality. Missing/damaged transaction members, changed attempts/receipts, stale or
+forked heads, lost watermark/dedup/fencing knowledge, altered caches and numeric
+type confusion stop consumption without repair. Legitimate later successors do
+not invalidate a historical receipt. Reconstruction is an in-memory consistency
+check, not a replacement for authenticated durable storage. Returned records/history
+are detached.
 
 Each fresh action requires protected current authorization (`authorized`), data
 handling (`allowed`) and resource (`active`) projections. Guard identity is fixed

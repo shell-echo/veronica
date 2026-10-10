@@ -35,6 +35,18 @@ def guard_id(config_digest, stream, role):
     return 'guard-'+c.digest([config_digest,stream,role])[7:]
 
 
+def same_state(left,right):
+    """Typed equality, including internal tuple keys; True must not equal 1."""
+    if type(left) is not type(right): return False
+    if type(left) is dict:
+        if len(left)!=len(right): return False
+        pairs=zip(sorted(left,key=repr),sorted(right,key=repr))
+        return all(same_state(a,b) and same_state(left[a],right[b]) for a,b in pairs)
+    if type(left) in (list,tuple):
+        return len(left)==len(right) and all(same_state(a,b) for a,b in zip(left,right))
+    return left==right
+
+
 def bounded(value, definition):
     # Segmented schema validation retains the admitted primitive size/depth limits.
     if definition != 'envelope':
@@ -218,6 +230,10 @@ class Model:
             dict(payload,writer=q['issuer'],idempotency=q['idempotency'],recorded_at=q['now'],scope=self.config['scope'],actor=self.config['actor']))
 
     def knowledge(self,entry):
+        self._integrity()
+        return self._knowledge(entry)
+
+    def _knowledge(self,entry):
         self.resolve(entry,'outbox')
         attempts=[r['ref'] for r in self._records.values()
                   if r['ref']['kind']=='publication-attempt' and r['payload']['entry']==entry]
@@ -268,7 +284,7 @@ class Model:
             need(not (attempt['observation']['payload']['disposition']=='not_dispatched' and result=='succeeded'),'contradictory-ack')
             receipt=self._fact(q,'publication-receipt',dict(entry=entry,attempt=q['attempt'],observation=observation,
                 result=result,payload_digest=out['payload_digest'],destination=out['destination']))
-            return dict(receipt=receipt,knowledge=self.knowledge(entry))
+            return dict(receipt=receipt,knowledge=self._knowledge(entry))
         if op=='receive':
             entry=q['entry']; out=self.resolve(entry,'outbox')
             observation=self._observation(q,'protected-delivery',entry,dict(consumer=self._streams[stream]['owner']))
@@ -288,8 +304,20 @@ class Model:
         self._watermarks[r['id']]=watermark; self._finals[c.key(entry)]=receipt
         return dict(receipt=receipt,state=state,outbox=nextbox,watermark=watermark)
 
-    def apply(self,envelope,fail_at=None):
-        need(fail_at in (None,'before_commit','after_commit'),'fault-hook')
+    def _integrity(self):
+        # History is the sole supported restoration input. Verify every derived
+        # fact AND index together, including absence of an atomic transaction member.
+        # Reconstruct into a disposable instance; do not repair/select a winner.
+        need(type(self._history) is list and len(self._history)<=64,'history-limit')
+        reference=Model(self.config,schemas=self.schemas)
+        for event in self._history: reference._accept(event)
+        actual={k:v for k,v in self.__dict__.items() if k!='schemas'}
+        expected={k:v for k,v in reference.__dict__.items() if k!='schemas'}
+        need(same_state(actual,expected),'owned-state-integrity')
+
+    def _accept(self,envelope):
+        # Private reconstruction/staging primitive. Its disposable receiver is
+        # never exposed as the live model until apply verifies and commits it.
         self.schemas.check(envelope); e=copy.deepcopy(envelope); q=e['request']
         need(q['config']==self.config_digest and q['scope']==self.config['scope'] and q['actor']==self.config['actor'],'request-binding')
         need(c.digest(q)==e['payload_digest'],'request-digest')
@@ -298,10 +326,17 @@ class Model:
             need(replay[0]==e['payload_digest'],'idempotency-conflict')
             return copy.deepcopy(replay[1])
         need(len(self._history)<64 and self._bytes+bounded(e,'envelope')<=8*1024*1024,'history-limit')
+        result=self._execute(e); result.update(fixture_conformant=True,**NO_GRANTS)
+        self._history.append(e); self._bytes+=bounded(e,'envelope')
+        self._replays[(q['issuer'],q['idempotency'])]=(e['payload_digest'],copy.deepcopy(result))
+        return copy.deepcopy(result)
+
+    def apply(self,envelope,fail_at=None):
+        need(fail_at in (None,'before_commit','after_commit'),'fault-hook')
+        self._integrity()
         staged=copy.deepcopy(self,{id(self.schemas):self.schemas})
-        result=staged._execute(e); result.update(fixture_conformant=True,**NO_GRANTS)
-        staged._history.append(e); staged._bytes+=bounded(e,'envelope')
-        staged._replays[(q['issuer'],q['idempotency'])]=(e['payload_digest'],copy.deepcopy(result))
+        result=staged._accept(envelope)
+        if len(staged._history)==len(self._history): return result
         if fail_at=='before_commit': raise SimulatedCrash(False)
         self.__dict__=staged.__dict__
         if fail_at=='after_commit': raise SimulatedCrash(True)

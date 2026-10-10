@@ -56,15 +56,22 @@ be reachable from declared roots, no node may be missing/mutable/unknown/revoked
 and dynamic loads must be inside that exact set. Dependency cycles reject before
 any domain gap; unknown leaves cannot hide a known cycle elsewhere. Source/signers
 must be covered by policy. Full dependency-owner composition remains future work.
+An exact external dependency revision permanently binds its content Digest, length,
+source, signer and children across supplied rows and accepted history. A later
+observation may change lifetime or state, but cannot rebind that immutable payload;
+omitting an earlier row does not erase the commitment.
 
 Exactly one protected supply-chain evidence record binds the context, authority,
-attestation, exact origin, complete unique content-and-dependency coverage,
+attestation, exact origin, complete unique content-and-dependency coverage and the
+exact current protected dependency row references,
 capabilities, isolation, scopes, dynamic loads, provenance finding, revocation,
 uncertainties and current lifetime. Observation mismatches cannot expand requested
 scope or policy. The evidence has no actual signature verification or detection
 claim. Reusing an attestation reference for a different payload rejects, including
 when that payload is in a non-current supplied row. New evidence needs a new exact
-attestation. Revoked/denied evidence cannot satisfy; incomplete or unknown evidence
+attestation. Advancing a dependency observation requires fresh evidence committing
+that exact row even when its immutable content is unchanged. Revoked/denied evidence
+cannot satisfy; incomplete or unknown evidence
 and declared uncertainty supply no positive predicate.
 
 All semantic sets use canonical JCS order and uniqueness; reference sets also forbid

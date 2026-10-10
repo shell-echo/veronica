@@ -255,10 +255,10 @@ Minor 已关闭，安全／可靠性和语义最终独立复审均 **0/0/0**，�
 临时目录已清理，相关进程全部退出；见 [CT27 审查记录](plans/contract_foundation/CT27_REVIEW.md)。
 受保护的解释意图、检测及前置谓词仍是有限信任前提，不证明真实解析、资源强制或执行。
 
-当前 [CT28 F06.3 Skill safety](plans/CT28_SKILL_SAFETY.md) 为 `in_progress / validation-and-review`。
+当前 [CT28 F06.3 Skill safety](plans/CT28_SKILL_SAFETY.md) 为 `in_progress / corrected-candidate-review`。
 已索引独立计划并锁定 accepted r27 member07 与 ADR-BP03R3-003-R1；实际消费 CT13 内容与分类，
 保留其他安全前置项的受保护投影边界，以及 Skill 生命周期、数据处理及操作授权的独立所有权。
-实现与 31 项开发测试完成，未变 CT13 48 项回归通过；最终当前／无 Git 验证和独立审查尚待闭合。
+实现与修正版 33 项开发测试通过，未变 CT13 48 项回归通过；两项初审发现已补复现与修正，最终当前／无 Git 验证和修正版独立复审尚待闭合。
 随后还有 F03/F04 与 F06 的剩余规则、F07—F11、
 F01 与各拥有者的完整组合、完整 Contract 收口和 Application；这些尚未拆成固定数量的实施步骤。
 完整拥有者决策、跨域组合和真实恢复／并发保证不能由有限 oracle 替代。

@@ -2,7 +2,7 @@
 
 ## Status and phases
 
-`in_progress / validation-and-review`. This independent slice implements F06.3 only.
+`in_progress / corrected-candidate-review`. This independent slice implements F06.3 only.
 The clean execution baseline is locked in task context. Implementation, validation,
 independent review and local commits are authorized; push is not authorized.
 
@@ -107,9 +107,20 @@ Rollback uses explicit new commits, never reset or rewritten shared history.
 
 ## Deviations and remaining risks
 
-No deviation. Implementation and 31 CT28 development tests passed, together with
+No deviation. Corrected implementation and 33 CT28 development tests passed, together with
 schema/source preflight and 48 unchanged CT13 regression tests. Final current/no-Git
 validation and necessary independent reviews remain.
 Protected normalized prerequisites, supply-chain evidence and fresh complete input
 cuts remain finite trust premises, not authenticated remote heads or engine efficacy.
 Full Contract and Application remain incomplete.
+
+## Open review correction
+
+Semantic review identified one Major and one Minor finding: dependency payload changes can reuse
+an old supply-chain evidence commitment, and some exact-ref sets permit multiple
+revisions of one logical identity. Both failures were reproduced before correction. Evidence now binds exact current
+dependency rows, external dependency payload commitments remain immutable across
+observations, and every reference set requires logical uniqueness. The 33 corrected
+development tests pass, including both regressions and the independent cycle check. Scope and authority remain
+unchanged. Earlier current/no-Git results cover the superseded candidate only; final
+corrected combinations and both exact-candidate re-reviews are required before acceptance.

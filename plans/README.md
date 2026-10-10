@@ -1,9 +1,9 @@
 # 实施切片计划索引
 
-[CT28 Skill 安全](CT28_SKILL_SAFETY.md) 当前 `in_progress / validation-and-review`。
+[CT28 Skill 安全](CT28_SKILL_SAFETY.md) 当前 `in_progress / corrected-candidate-review`。
 锁定 accepted r27 member07 与 ADR-BP03R3-003-R1；实际消费 CT13 内容／分类，
 保留各安全拥有者的归一化输入边界以及后续 BP02 生命周期和操作授权所有权。
-实现及 31 项开发测试完成，未变 CT13 48 项回归通过；最终当前／无 Git 验证与独立审查待闭合。
+实现及修正版 33 项开发测试通过，未变 CT13 48 项回归通过；两项初审发现已修正，最终当前／无 Git 验证与独立复审待闭合。
 
 [CT27 内容解释安全](CT27_INTERPRETATION_SAFETY.md) 已 `accepted / interpretation-safety-slice-closed`，
 本切片剩余 **0 项**。当前／无 Git 各 **29 测试／29 场景**、未变 CT26 **27 项**回归通过；

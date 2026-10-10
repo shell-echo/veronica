@@ -55,6 +55,7 @@ class Builder:
         self.evidence = self.add('skill-safety-evidence', 'evidence', dict(base,
             issuer='protected-supply-chain', context=self.context, authority=self.authority,
             attestation=t.ext('supply-chain-attestation'), origin=copy.deepcopy(self.origin),
+            dependencies=copy.deepcopy(self.dependencies),
             coverage=copy.deepcopy(self.coverage), capabilities=copy.deepcopy(self.intent['capabilities']),
             isolation=self.intent['isolation'], scopes=copy.deepcopy(self.intent['scopes']),
             dynamic_loads=copy.deepcopy(self.intent['dynamic_loads']), state='complete',
@@ -303,7 +304,10 @@ class SkillSafetyTests(unittest.TestCase):
     def test_dependency_and_upstream_cycles_reject_before_issuing_head(self):
         dependency = t.ext('dependency-revision', 'cyclic')
         b = Builder(intent_mutator=lambda intent: intent.update(dependency_roots=[dependency]))
-        changed = b.advance(b.dependencies[0], children=[dependency])
+        prior = b.dependencies[0]
+        changed = b.advance(prior, children=[dependency])
+        # Present a first observation of a cycle, without a conflicting older payload.
+        b.records = [row for row in b.records if row['ref'] != prior]
         b.dependencies = [changed]
         b.policy = b.advance(b.policy, dependencies=[changed])
         self.reject(b, b.envelope(), 'dependency-cycle')
@@ -536,6 +540,28 @@ class SkillSafetyTests(unittest.TestCase):
         self.assertEqual(self.state(b),before)
         self.assertEqual(b.m.apply(request)['outcome'],'satisfied')
 
+    def test_dependency_payload_is_immutable_and_new_observation_needs_new_evidence(self):
+        dependency = t.ext('dependency-revision','library')
+        b = Builder(intent_mutator=lambda intent:intent.update(dependency_roots=[dependency]))
+        b.apply()
+        old = b.dependencies[0]
+        changed = b.advance(old,content_digest=c.digest('changed bytes'),byte_length=42)
+        b.dependencies = [changed]; b.policy = b.advance(b.policy,dependencies=[changed])
+        b.records = [row for row in b.records if row['ref'] != old]
+        self.reject(b,b.envelope(),'dependency-content-rebind')
+        other = Builder(intent_mutator=lambda intent:intent.update(dependency_roots=[dependency]))
+        other.apply()
+        changed = other.advance(other.dependencies[0],expires_at=110)
+        other.dependencies = [changed]; other.policy = other.advance(other.policy,dependencies=[changed])
+        self.assertEqual(other.apply()['outcome'],'unresolved')
+        other.advance_evidence(dependencies=[changed])
+        self.assertEqual(other.apply()['outcome'],'satisfied')
+
+    def test_all_reference_sets_forbid_two_revisions_of_one_logical_identity(self):
+        b = Builder(); old = b.origin['signer']; other = dict(old,revision='2',digest=c.digest('signer revision 2'))
+        b.policy = b.advance(b.policy,signers=v.ordered([old,other]))
+        self.reject(b,b.envelope(),'duplicate-logical-reference')
+
 
 CASES = {
     'declarative-current-package': 'test_declarative_full_package_is_satisfied_predicate_only',
@@ -569,6 +595,8 @@ CASES = {
     'protected-policy-high-water': 'test_visible_newer_policy_cannot_be_hidden_by_current_pointer_or_omission',
     'negative-classification-structural-graph': 'test_negative_classification_cannot_hide_known_forbidden_graph_branch',
     'source-cache-and-safety-publication': 'test_cached_source_wrapper_and_late_safety_publication_do_not_advance_state',
+    'dependency-content-and-evidence-binding': 'test_dependency_payload_is_immutable_and_new_observation_needs_new_evidence',
+    'logical-reference-set-uniqueness': 'test_all_reference_sets_forbid_two_revisions_of_one_logical_identity',
 }
 
 

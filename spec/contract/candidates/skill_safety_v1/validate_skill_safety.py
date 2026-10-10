@@ -21,7 +21,7 @@ ROLES = {
     'data-export-decision': ('BP03R2-Export', 'permitted')}
 DOMAIN_GAPS = frozenset(('input-missing', 'input-stale', 'input-expired', 'input-inactive',
     'classification-not-current', 'classification-input-drift', 'classification-reassessment', 'input-cut',
-    'classification-unresolved', 'policy-coverage', 'evidence-coverage', 'evidence-incomplete',
+    'classification-unresolved', 'policy-coverage', 'evidence-coverage', 'evidence-incomplete', 'evidence-dependency-coverage',
     'dependency-coverage', 'dependency-not-immutable', 'dynamic-load-outside-closure',
     'source-conflict', 'signer-conflict', 'scope-coverage', 'upstream-coverage', 'upstream-not-positive',
     'mapping-missing', 'mapping-inactive', 'interpretation-mode-coverage'))
@@ -160,15 +160,22 @@ class Model:
             else:
                 if kind == 'skill-safety-policy':
                     slot = kind,c.slot(p['context'])
-                    for name in ('actions','modes','classifications','capabilities','isolation','sources','signers','evidence','dependencies','upstream','mappings'): sequence(p[name])
+                    for name in ('actions','modes','classifications'): sequence(p[name])
+                    for name in ('capabilities','isolation','sources','signers','evidence','dependencies','upstream','mappings'): refs(p[name])
                     for values in p['scopes'].values(): refs(values)
                 if kind == 'skill-safety-evidence':
-                    for name in ('coverage','capabilities','dynamic_loads','uncertainties'): sequence(p[name])
+                    for name in ('coverage','capabilities','dynamic_loads','dependencies'): refs(p[name])
+                    sequence(p['uncertainties'])
                     for name in ('sources','lineage'): refs(p['origin'][name])
                     for values in p['scopes'].values(): refs(values)
                     key = c.key(p['attestation'])
                     need(key not in attestations or attestations[key] == p,'attestation-rebind'); attestations[key] = p
-                if kind == 'skill-dependency': refs(p['children']); slot = kind,c.slot(p['context']),c.slot(p['dependency'])
+                if kind == 'skill-dependency':
+                    refs(p['children']); slot = kind,c.slot(p['context']),c.slot(p['dependency'])
+                    key = ('dependency-content',)+c.key(p['dependency'])
+                    immutable = {name:p[name] for name in ('content_digest','byte_length','source','signer','children')}
+                    need(key not in identities or identities[key] == immutable,'dependency-content-rebind')
+                    identities[key] = immutable
                 if kind == 'skill-prerequisite': refs(p['coverage']); refs(p['dependencies']); slot = kind,c.slot(p['context']),c.slot(p['decision'])
                 if kind == 'skill-scan-mapping': slot = kind,c.slot(p['context']),c.slot(p['content']),c.slot(p['artifact'])
             need(slot not in slots or slots[slot] == c.slot(ref),'semantic-slot-conflict'); slots[slot] = c.slot(ref)
@@ -280,6 +287,7 @@ class Model:
         ev = self._current(db,q['evidence'][0],'skill-safety-evidence',q)
         need((ev['context'],ev['authority']) == (q['context'],policy['evidence_authority']),'evidence-binding')
         need(ev['origin'] == intent['origin'],'source-conflict')
+        need(ev['dependencies'] == q['dependencies'],'evidence-dependency-coverage')
         need(ev['coverage'] == coverage,'evidence-coverage')
         need((ev['capabilities'],ev['isolation'],ev['scopes'],ev['dynamic_loads']) ==
              (intent['capabilities'],intent['isolation'],intent['scopes'],intent['dynamic_loads']),'evidence-binding')

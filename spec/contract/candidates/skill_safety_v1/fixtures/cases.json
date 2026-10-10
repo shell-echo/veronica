@@ -124,6 +124,14 @@
     {
       "name": "source-cache-and-safety-publication",
       "test": "source-cache-and-safety-publication"
+    },
+    {
+      "name": "dependency-content-and-evidence-binding",
+      "test": "dependency-content-and-evidence-binding"
+    },
+    {
+      "name": "logical-reference-set-uniqueness",
+      "test": "logical-reference-set-uniqueness"
     }
   ]
 }

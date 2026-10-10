@@ -1,12 +1,17 @@
 # 实施切片计划索引
 
+[CT28 Skill 安全](CT28_SKILL_SAFETY.md) 当前 `in_progress / validation-and-review`。
+锁定 accepted r27 member07 与 ADR-BP03R3-003-R1；实际消费 CT13 内容／分类，
+保留各安全拥有者的归一化输入边界以及后续 BP02 生命周期和操作授权所有权。
+实现及 31 项开发测试完成，未变 CT13 48 项回归通过；最终当前／无 Git 验证与独立审查待闭合。
+
 [CT27 内容解释安全](CT27_INTERPRETATION_SAFETY.md) 已 `accepted / interpretation-safety-slice-closed`，
 本切片剩余 **0 项**。当前／无 Git 各 **29 测试／29 场景**、未变 CT26 **27 项**回归通过；
 293 个源码／导出文件前后匹配，临时目录已清理，相关进程全部退出。
 缓存当前性及前置图结构两项 Major 已关闭，安全／可靠性和语义最终独立复审均 **0/0/0**。
 锁定 accepted r27 member07 与 ADR-BP03R3-002-R1，保留逐模式资格、精确闭包／资源／作用域，
 以及实际 CT26／CT22／CT15 消费和各拥有者的独立边界。
-下一项是 F06.3 Skill safety；实施前须索引独立计划，锁定 member07 与 ADR-BP03R3-003-R1，
+后继 CT28 已索引并开始 F06.3 Skill safety，锁定 member07 与 ADR-BP03R3-003-R1，
 保留 Skill 生命周期、解释安全、数据处理和操作授权的独立所有权。
 
 [CT26 内容安全](CT26_CONTENT_SAFETY.md) 已 `accepted / content-safety-slice-closed`，

@@ -255,8 +255,10 @@ Minor 已关闭，安全／可靠性和语义最终独立复审均 **0/0/0**，�
 临时目录已清理，相关进程全部退出；见 [CT27 审查记录](plans/contract_foundation/CT27_REVIEW.md)。
 受保护的解释意图、检测及前置谓词仍是有限信任前提，不证明真实解析、资源强制或执行。
 
-下一项是 **F06.3 Skill safety**：先索引独立实施计划，锁定 accepted r27 member07
-与 ADR-BP03R3-003-R1，保留 Skill 生命周期、解释安全、数据处理及操作授权的独立所有权。
+当前 [CT28 F06.3 Skill safety](plans/CT28_SKILL_SAFETY.md) 为 `in_progress / validation-and-review`。
+已索引独立计划并锁定 accepted r27 member07 与 ADR-BP03R3-003-R1；实际消费 CT13 内容与分类，
+保留其他安全前置项的受保护投影边界，以及 Skill 生命周期、数据处理及操作授权的独立所有权。
+实现与 31 项开发测试完成，未变 CT13 48 项回归通过；最终当前／无 Git 验证和独立审查尚待闭合。
 随后还有 F03/F04 与 F06 的剩余规则、F07—F11、
 F01 与各拥有者的完整组合、完整 Contract 收口和 Application；这些尚未拆成固定数量的实施步骤。
 完整拥有者决策、跨域组合和真实恢复／并发保证不能由有限 oracle 替代。
@@ -264,7 +266,7 @@ CT01—CT05 保持各自已验证的 r26 输入；CT06—CT27 消费 r27；完�
 F00.3 的 Blueprint 完整性与接受机制继续原样复用；新 Contract 包与接受规则待领域定义闭合后完成。
 CT00—CT27 各自剩余 0 项；完整 Contract 和项目整体尚未完成。
 
-继续工作时先读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)，再为 F06.3 索引独立计划并读取其权威输入。
+继续工作时先读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)，再读取 CT28 当前计划及其权威输入。
 CT06—CT27 已关闭；其计划和审查记录供按需核对，不需要重复实施或重新审查。
 在当前 checkout 内先核对 branch/HEAD、working/staged/untracked；不要默认切到另一工作树，
 也不要把下方归档路线中的旧 next-action、unknown 或授权状态当作当前执行指令。

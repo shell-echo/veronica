@@ -1,9 +1,14 @@
 # 实施切片计划索引
 
-[CT31 会计决定应用](CT31_ACCOUNTING_DECISION_APPLICATION.md) 当前
-`in_progress / accounting-application-implementation`。锁定 accepted r27 member08、
-member05 与 ADR-BP04-002-R1；复用 CT18—CT21 实际应用路径，补齐统一原子发布和
-响应丢失恢复边界。剩余实现、当前／无 Git 验证、独立审查与收尾。
+[CT31 会计决定应用](CT31_ACCOUNTING_DECISION_APPLICATION.md) 已
+`accepted / accounting-application-slice-closed`，本切片剩余 **0 项**。
+修正版当前／无 Git 各 **33 测试／33 场景**；未变 CT18 **73**、CT19 **31**、
+CT20 **36**、CT21 **35** 项回归通过。嵌套状态类型碰撞 Major 已关闭，
+安全／可靠性和语义最终独立复审均 **0/0/0**。325 个运行输入前后匹配，
+临时导出已清理，相关命令全部退出。锁定 accepted r27 member08、member05 与
+ADR-BP04-002-R1，复用真实会计应用路径并保留语义决定／可靠应用／只读知识恢复边界。
+下一切片须独立索引 F07.3 调度知识与外部副作用收敛，锁定 member08 与
+ADR-BP04-003-R1，保留 unknown／重试条件及 BP02 语义完成所有权。
 
 [CT30 事务发布与 Inbox 应用](CT30_PUBLICATION_AND_INBOX.md) 已
 `accepted / publication-inbox-slice-closed`，本切片剩余 **0 项**。
@@ -11,7 +16,7 @@ member05 与 ADR-BP04-002-R1；复用 CT18—CT21 实际应用路径，补齐统
 317 个源码／导出文件前后匹配，临时导出已清理，相关命令全部退出。
 历史事务完整性 Major 已关闭，安全／可靠性和语义最终独立复审均 **0/0/0**。
 交付保持有限 synthetic owner／受保护输入模型，不证明真实持久事务或完整 Contract。
-下一切片须独立索引 F07.2 会计决定应用，锁定 member08 与 ADR-BP04-002-R1，
+后继 CT31 已完成 F07.2 会计决定应用，锁定 member08 与 ADR-BP04-002-R1，
 保留 BP03R1 语义决定、账本应用／幂等／发布原子性与 unknown 对账边界。
 
 [CT29 Artifact 扫描与有向消费边界](CT29_ARTIFACT_SCAN_AND_DIRECTED_CHAIN.md) 已

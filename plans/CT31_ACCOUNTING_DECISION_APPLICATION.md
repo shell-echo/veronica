@@ -2,11 +2,11 @@
 
 ## Status and phases
 
-`in_progress / accounting-application-implementation`. F07.2 is indexed before
+`accepted / accounting-application-slice-closed`. F07.2 was indexed before
 Contract writes. The clean execution baseline is held only in task context.
 Implementation, validation, independent review and local commits are authorized;
-push is not authorized. Authority/reuse/path locking is complete; implementation,
-current/no-Git verification, independent review and closeout remain.
+push is not authorized. Authority/reuse/path locking, implementation and final
+current/no-Git verification/review/closeout are complete. Zero slice items remain.
 
 ## Authority inputs and ownership
 
@@ -106,6 +106,15 @@ reviewable diff; update this plan before changing scope. Roll back committed wor
 with explicit follow-up commits, never reset shared history. Initial independent
 reviews found one type-normalization Major; one concentrated correction preserves
 every runtime container/object/scalar type and adds nested corruption regressions.
-Final validation and re-review must close it; no authority/scope deviation.
-Following this slice, independently plan F07.3 dispatch knowledge/external effects;
+Final current/no-Git combinations each passed 33 tests and 33 scenarios; unchanged
+CT18 73, CT19 31, CT20 36 and CT21 35 regression tests passed. All 325 exported
+runtime files matched source bytes before and after execution. The initial
+candidate's interrupted runs are not acceptance evidence. Final security/reliability
+and semantic independent reviews both report 0 blocker / 0 major / 0 minor;
+the Major is closed, with no authority/scope deviation or open finding. Paths,
+JSON/AST, local links, whitelist and diff checks passed; owned exports were cleaned
+and related commands ended. See [review](contract_foundation/CT31_REVIEW.md).
+
+Following this slice, independently plan F07.3 dispatch knowledge/external effects
+with accepted r27 member08 and ADR-BP04-003-R1;
 later work and full Contract/Application remain unsized, separate work.

@@ -286,19 +286,30 @@ Inbox 尝试以及消费后继／最终回执／水位／可选 Outbox 的原子
 当前仍是有限 synthetic owner、受保护授权／处理／租约投影和内存事务模型；
 不证明真实传输、认证、持久性、并发或完整拥有者组合。
 
-[CT31 F07.2 会计决定应用](plans/CT31_ACCOUNTING_DECISION_APPLICATION.md) 已索引并进入
-`in_progress / accounting-application-implementation`，锁定 accepted r27 member08、
-member05 与 ADR-BP04-002-R1。当前复用 CT18—CT21 真实 BP04 应用路径，补齐统一原子
-发布和响应丢失恢复边界；剩余实现、当前／无 Git 验证、独立审查与收尾。
+[CT31 F07.2 会计决定应用](plans/CT31_ACCOUNTING_DECISION_APPLICATION.md) 已
+`accepted / accounting-application-slice-closed`，本切片剩余 **0 项**。
+锁定 accepted r27 member08、member05 与 ADR-BP04-002-R1；复用 CT18—CT21 实际应用
+作为唯一账本写入路径，将真实 Entry／后继、claim、水位与统一应用记录、Outbox 原子组合。
+响应丢失保持 unknown，只有匹配决定及 attempt 的权威应用后继才能收敛；不重新决定会计含义。
+修正版当前／无 Git 各 **33 测试／33 场景**通过；未变 CT18 **73**、CT19 **31**、
+CT20 **36**、CT21 **35** 项回归通过。嵌套状态类型碰撞 Major 已关闭，安全／可靠性与
+语义最终独立复审均 **0/0/0**。325 个源码／导出文件前后匹配，临时导出已清理，
+相关命令全部退出；见 [CT31 审查记录](plans/contract_foundation/CT31_REVIEW.md)。
+当前仍是固定单拥有者切片、受保护完整输入和有限内存事务；不自动合并四类账本，
+也不证明真实持久化、并发或完整 Contract。
+
+下一切片须独立索引 **F07.3 调度知识与外部副作用收敛**，锁定 accepted r27
+member08 与 ADR-BP04-003-R1；保留 dispatch disposition、unknown／安全重试、
+受保护 Provider 观察与 BP02 语义完成拥有者的独立边界。
 随后还有 F03/F04 与 F06 的剩余规则、F07—F11、
 F01 与各拥有者的完整组合、完整 Contract 收口和 Application；这些尚未拆成固定数量的实施步骤。
 完整拥有者决策、跨域组合和真实恢复／并发保证不能由有限 oracle 替代。
-CT01—CT05 保持各自已验证的 r26 输入；CT06—CT30 消费 r27；完整 Contract 组合时需要单独核对兼容性。
+CT01—CT05 保持各自已验证的 r26 输入；CT06—CT31 消费 r27；完整 Contract 组合时需要单独核对兼容性。
 F00.3 的 Blueprint 完整性与接受机制继续原样复用；新 Contract 包与接受规则待领域定义闭合后完成。
-CT00—CT30 各自剩余 0 项；完整 Contract 和项目整体尚未完成。
+CT00—CT31 各自剩余 0 项；完整 Contract 和项目整体尚未完成。
 
-继续工作时先读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)，再读取当前 CT31 独立计划及其权威输入。
-CT06—CT30 已关闭；其计划和审查记录供按需核对，不需要重复实施或重新审查。
+继续工作时先读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)，再按后继入口索引并读取 F07.3 独立计划及其权威输入。
+CT06—CT31 已关闭；其计划和审查记录供按需核对，不需要重复实施或重新审查。
 在当前 checkout 内先核对 branch/HEAD、working/staged/untracked；不要默认切到另一工作树，
 也不要把下方归档路线中的旧 next-action、unknown 或授权状态当作当前执行指令。
 换机按 [交接说明](plans/REPOSITORY_HANDOFF.md) 获取当前分支后执行同样读取顺序；

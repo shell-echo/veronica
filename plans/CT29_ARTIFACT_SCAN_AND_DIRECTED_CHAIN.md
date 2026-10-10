@@ -2,14 +2,16 @@
 
 ## Status and phases
 
-`in_progress / candidate-review`. This independent slice implements the finite F06.4
+`accepted / artifact-scan-slice-closed`. This independent slice implements the finite F06.4
 scan predicate and directed non-cyclic consumption boundary. The clean execution
 baseline is retained only in task context. Implementation, tests, necessary reviews
 and local commits are authorized; push is not authorized.
 
 1. Lock authority, compare reuse and index this plan (complete).
 2. Implement scan owner and actual CT11 identity/source adapter (complete).
-3. Validate final current/no-Git combinations, independently review and close (in progress).
+3. Validate final current/no-Git combinations, independently review and close (complete).
+
+All three phases are complete. This slice has zero remaining items.
 
 ## Authority and ownership
 
@@ -116,8 +118,22 @@ commits, not reset or rewritten shared history.
 
 ## Deviations and remaining risks
 
-No deviation. Implementation and 38 development tests passed; unchanged CT11 passed
-37 regression tests. Final current/no-Git combination and independent reviews remain.
-Protected closure/evidence/projections and complete fresh input cuts are finite trust
-premises. No real scanner efficacy, authenticated remote heads, durable transactions,
-full Contract or Application follows from fixture conformance.
+No deviation or open finding. Final current/no-Git combinations each passed 38 tests
+and 38 scenarios; unchanged CT11 passed 37 regression tests. All 309 tracked runtime
+input files matched source/export before and after execution. Path, pin, schema,
+local-link and diff checks passed; owned exports were removed and all related
+commands exited. Non-implementing security/reliability and semantic reviews of the
+exact candidate both report 0 blocker / 0 major / 0 minor. See the
+[review record](contract_foundation/CT29_REVIEW.md).
+
+Protected closure/evidence/projections and complete fresh input cuts remain finite
+trust premises. No real scanner efficacy, authenticated remote heads, durable
+transactions, full Contract or Application follows from fixture conformance.
+
+## Successor
+
+Next requires an independent F07.1 Publication and Inbox application plan, locking
+accepted r27 member08 and ADR-BP04-001-R1. Preserve source/consumer semantic owners,
+immutable Outbox and separate attempts/receipts, final consumer transaction and
+watermark boundaries, scoped ordering, data handling and final authorization.
+No reliability implementation or higher maturity is accepted by this closeout.

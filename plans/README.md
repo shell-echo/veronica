@@ -1,8 +1,14 @@
 # 实施切片计划索引
 
-[CT29 Artifact 扫描与有向消费边界](CT29_ARTIFACT_SCAN_AND_DIRECTED_CHAIN.md) 当前 `in_progress / candidate-review`。
-锁定 accepted r27 member07／ADR-BP03R3-004-R1，实际接入 CT11 Artifact 身份与来源，
-保留受保护扫描输入、独立资格、数据处理、授权和物理交付边界。38 项开发测试及 CT11 37 项回归通过，最终组合验证与审查待完成。
+[CT29 Artifact 扫描与有向消费边界](CT29_ARTIFACT_SCAN_AND_DIRECTED_CHAIN.md) 已
+`accepted / artifact-scan-slice-closed`，本切片剩余 **0 项**。
+当前／无 Git 各 **38 测试／38 场景**、未变 CT11 **37 项**回归通过；
+309 个源码／导出文件前后匹配，临时目录已清理，相关进程全部退出。
+安全／可靠性和语义独立审查均 **0/0/0**，无开放 finding。
+锁定 accepted r27 member07 与 ADR-BP03R3-004-R1；真实消费 CT11 身份／来源，
+保留受保护扫描前置输入、独立资格、数据处理、授权和物理交付边界。
+下一切片须先独立索引 F07.1 事务发布与 Inbox 应用，锁定 member08 与 ADR-BP04-001-R1，
+保留来源／消费事实拥有者、不可变 Outbox、独立尝试／回执和原子消费事务边界。
 
 [CT28 Skill 安全](CT28_SKILL_SAFETY.md) 已 `accepted / skill-safety-slice-closed`，
 本切片剩余 **0 项**。当前／无 Git 各 **33 测试／33 场景**、未变 CT13 **48 项**回归通过；
@@ -11,7 +17,7 @@
 安全／可靠性和语义最终独立复审均 **0/0/0**。
 锁定 accepted r27 member07 与 ADR-BP03R3-003-R1；实际消费 CT13 内容／分类，
 保留其他安全拥有者的受保护投影边界及 BP02 生命周期、数据处理和操作授权所有权。
-下一切片须先独立索引 F06.4 Artifact scan 与有向消费链，锁定 member07 与 ADR-BP03R3-004-R1，
+后继 CT29 已完成 F06.4 Artifact scan 与有向消费边界，锁定 member07 与 ADR-BP03R3-004-R1，
 保留 BP02 Artifact 身份／生命周期、BP03 安全／数据／授权和 BP04 物理交付／回执边界。
 
 [CT27 内容解释安全](CT27_INTERPRETATION_SAFETY.md) 已 `accepted / interpretation-safety-slice-closed`，

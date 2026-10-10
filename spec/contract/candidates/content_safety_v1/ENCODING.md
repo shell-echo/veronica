@@ -61,7 +61,15 @@ binds three protected normalized privacy/lifecycle/export predicates in that rol
 order, each with the same action context and classification sequence. These are
 finite owner-input premises, not full CT23/CT24/CT25 lifecycle integration.
 
-Initial issuance uses expected absence; successors use exact expected-current CAS.
+Before any initial or successor issuance, the protected safety context and its
+requested operation must resolve as exact, unique current, unexpired records with
+the same scope and actor as the issuer request. Missing, stale, expired or mismatched
+ownership rejects atomically before domain gaps can produce a decision; it cannot
+reserve another owner's head. A current revoked context or revoked/unknown operation
+yields unresolved for its proven owner; satisfied requires an active context and
+proposed operation. Missing or expired ownership premises block issuance and old
+positive consumption without manufacturing a successor. Initial issuance uses
+expected absence; successors use exact expected-current CAS.
 The complete immutable owned chain must match its current head. Missing, damaged,
 multiple, rolled-back or forked owned heads stop issuance and consumption without
 choosing an implicit winner. Semantic-slot and permanent-identity knowledge prevent
@@ -72,8 +80,9 @@ Known input drift blocks the old decision even before a new decision is issued.
 
 Malformed encodings, noncanonical/duplicate request sequences and inconsistent
 record bytes reject atomically. Only the explicit `DOMAIN_GAPS` allowlist may
-become unresolved; it covers missing/currentness gaps, inactive or nonmatching
-context/policy premises, incomplete evidence/coverage, unknown mappings and
+become unresolved after ownership is established; it covers remaining input
+missing/currentness gaps, inactive context/operation or nonmatching policy premises,
+incomplete evidence/coverage, unknown mappings and
 unresolved BP01 role/ownership. Other binding errors reject atomically.
 Missing or non-current domain input may
 produce an explicit unresolved successor; this is never a grant. Exact historical

@@ -2,8 +2,8 @@
 
 [CT26 内容安全](CT26_CONTENT_SAFETY.md) 当前 `in_progress / validation-and-review`。
 锁定 accepted r27 member07 与 ADR-BP03R3-001-R1，保持 BP01 角色／优先级及下游处理／授权边界。
-两份独立审查发现的同一项非规范序列 Major 及首次全量验证的过窄错误码断言已修正、定向验证通过；
-最终当前／无 Git 验证与独立复审尚未完成。
+非规范序列 Major 已关闭，当前／无 Git 各 25 测试／25 场景通过；归属错配抢占 head
+Major 已修正、定向测试通过，27 测试／27 场景的最终当前／无 Git 验证与独立复审尚未完成。
 
 [CT25 脱敏与导出](CT25_REDACTION_AND_EXPORT.md) 已
 `accepted / redaction-export-slice-closed`，本切片剩余 **0 项**。

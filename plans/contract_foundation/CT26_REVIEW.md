@@ -10,7 +10,20 @@ The corrected source is frozen with 25 tests and 25 mapped scenarios. Four targe
 correction tests passed (exit 0), covering first issuance and existing positive heads,
 request sequences, duplicate logical identities, malformed upstream rows, and complete
 outer/nested owner, history, replay and knowledge state equality after rejection.
-Full validation and exact-candidate re-review remain pending.
+That snapshot passed current/no-Git **25 tests and 25 scenarios**, all grant flags
+false and contract_issued false. Both reviews closed the original Major. Security
+re-review was 0/0/0; semantic re-review found a distinct Major: unresolved issuance
+could reserve a context's head without proving context/request ownership, blocking
+the real owner. Both mismatched and missing contexts were reproduced. The correction
+requires exact current context and operation ownership before any domain-gap conversion.
+The corrected source is frozen with **27 tests and 27 mapped scenarios**. Six targeted
+correction tests passed; the final independently bounded operation-expiry variant
+also passed. Tests preserve complete state and prove a real owner can issue after a
+rejected foreign/missing-input attempt. Current revoked context or revoked/unknown
+operation yields unresolved only for its proven owner, never a positive predicate.
+Full current/no-Git validation and final exact-candidate re-reviews remain pending; earlier
+passing evidence cannot close this finding. All four earlier processes exited 0,
+285 source/export hashes matched and the owned export was removed.
 
 Initial current/no-Git tests each ran **22 tests, 1 failure**. The damaged-head test
 expected a later head-check error but the malformed predecessor was correctly rejected

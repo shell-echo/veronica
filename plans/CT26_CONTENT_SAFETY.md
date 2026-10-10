@@ -54,7 +54,12 @@ coverage, uncertainty/omissions, reason, expiry, issuance and expected-current h
 Upstream inputs never include downstream handling, final authorization, attempt or
 execution. Unknown/incomplete/mismatched input supplies no positive predicate.
 
-One logical operation/context has one decision key across revisions. Expected absence
+One logical operation/context has one decision key across revisions. Before issuance,
+the current protected context and requested operation must prove the request's exact
+scope/actor ownership outside domain-gap conversion; unknown or mismatched ownership
+cannot reserve a head. A revoked current context or revoked/unknown current operation
+can yield unresolved for its proven owner; positive safety requires active context
+and proposed operation. Expected absence
 or exact predecessor CAS, same-payload historical replay, negative successors,
 current-source/policy drift and known rollback prevention are explicit. Damaged heads
 stop consumption and issuance without automatic repair. All transitions stage owner,
@@ -115,15 +120,16 @@ Committed repairs use a new explicit commit, never reset or shared-history rewri
 
 ## Deviations and remaining risks
 
-Both independent reviews found the same Major: noncanonical decision-request
-sequences were persisted as unresolved successors. The correction atomically
-rejects malformed sequences and limits unresolved issuance to explicit domain gaps;
-four targeted correction tests passed and exact-candidate re-review is pending.
-The corrected suite has 25 tests and 25 mapped scenarios. Initial current/no-Git tests
-each ran 22 tests with one over-specific damaged-head error-code assertion failure;
-fixtures stopped on that same assertion. Those runs are not passing evidence.
-The corrected assertion preserves the actual earlier rejection and complete state equality.
-Final current/no-Git suites and independent reviews remain. Unchanged CT22 passed 32 tests.
+The original noncanonical-sequence Major is closed by both independent reviewers.
+Its corrected snapshot passed current/no-Git 25 tests and 25 mapped scenarios, but
+semantic re-review found an additional Major: missing or mismatched context ownership
+could reserve an unresolved head and block its real owner. Ownership is now checked
+before domain-gap conversion. The corrected source is frozen with 27 tests and
+27 mapped scenarios. Six targeted correction tests passed; the final isolated
+operation-expiry fixture was independently rerun and passed. Full current/no-Git
+validation and exact-candidate re-review are pending. Earlier damaged-head assertion failure was corrected while preserving
+the actual earlier rejection and complete state equality. No affected earlier run
+is final evidence for this new correction. Unchanged CT22 passed 32 tests.
 Protected role/source mappings, policy and
 inspection evidence authenticity, complete current source assertions and normalized
 privacy/lifecycle/export decisions are finite trust premises. They do not establish

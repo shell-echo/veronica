@@ -24,7 +24,7 @@ DOMAIN_GAPS = frozenset((
     'expired-or-not-yet-valid', 'classification-not-current-positive',
     'classifier-policy-revoked', 'registry-not-accepted', 'evidence-incomplete',
     'unknown-or-inapplicable-class', 'unmapped-class-combination', 'evidence-coverage-incomplete',
-    'safety-context-binding', 'safety-policy-current', 'safety-evidence-incomplete',
+    'safety-context-inactive', 'safety-operation-inactive', 'safety-policy-current', 'safety-evidence-incomplete',
     'safety-unit-coverage', 'safety-inspection-coverage', 'safety-evidence-coverage',
     'bp01-source-owner', 'unknown-role', 'bp01-source-stale', 'bp01-observed-rollback'))
 
@@ -137,9 +137,16 @@ class Model(u.Model):
                     view.bp_observed[slot] = max(view.bp_observed.get(slot, 0), int(ref['revision']))
         return e, q, view, adb, bindings
 
+    def _owner_context(self, view, adb, q):
+        ctx = self._data._current(view, q['context'], 'safety-context', q)
+        operation = self._auth.current(adb, ctx['operation'], q['now'])
+        need((operation['scope'], operation['actor']) == (q['scope'], q['actor']), 'safety-operation-lineage')
+        return ctx, operation
+
     def _context(self, view, adb, q):
-        ctx = view.current(q['context'], q['now'])
-        need(ctx['state'] == 'active' and (ctx['scope'], ctx['actor']) == (q['scope'], q['actor']), 'safety-context-binding')
+        ctx, operation = self._owner_context(view, adb, q)
+        need(ctx['state'] == 'active', 'safety-context-inactive')
+        need(operation['state'] == 'proposed', 'safety-operation-inactive')
         dq = dict(q, subject=ctx['operation'])
         handling = self._data._context(view, adb, ctx['handling_context'], dq)
         need(handling['action'] == 'read', 'safety-action-profile')
@@ -251,6 +258,8 @@ class Model(u.Model):
         need(len({c.slot(ref) for ref in q['evidence']}) == len(q['evidence']), 'safety-duplicate-evidence')
         need(len({c.slot(item['decision']) for item in q['classifications']}) == len(q['classifications']),
              'safety-duplicate-classification')
+        # Domain uncertainty cannot reserve a decision key without proven ownership.
+        self._owner_context(view, adb, q)
         key = c.slot(q['context']); old = self._head(key)
         need(q['expected'] == old, 'safety-expected-current')
         if old is not None:

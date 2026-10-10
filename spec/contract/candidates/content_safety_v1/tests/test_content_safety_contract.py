@@ -236,6 +236,114 @@ class ContractTests(unittest.TestCase):
         if code is not None: self.assertEqual(caught.exception.code, code)
         self.assertEqual(self.state(b), before)
 
+    @staticmethod
+    def resign(b, envelope):
+        envelope['request']['input_cut'] = v.input_cut(envelope['database'], b.m._base)
+        envelope['payload_digest'] = c.digest(envelope['request'])
+        return envelope
+
+    def owner_gap(self, b, variant):
+        e = b.envelope()
+        q, db = e['request'], e['database']
+        if variant in ('other-lineage', 'same-tenant-other-principal'):
+            if variant == 'other-lineage':
+                q['scope'], q['actor'] = t.t.scope('two'), t.t.actor('two')
+            else:
+                principal = t.t.identity('principal', 'one-other')
+                lineage = db['authorization']['commercial']['lineage']
+                lineage['nodes'].append(dict(kind='principal', identity=principal,
+                    parent=t.t.identity('tenant', 'one')))
+                lineage['authenticated_actors'].append(dict(kind='tenant_principal', identity=principal))
+                q['scope'], q['actor'] = copy.deepcopy(q['scope']), copy.deepcopy(q['actor'])
+                q['scope']['principal'] = principal
+                q['actor']['principal'] = principal
+        elif variant == 'missing-context':
+            db['records'] = [row for row in db['records'] if row['ref'] != b.context]
+            db['current'].remove(b.context)
+        elif variant == 'noncurrent-context':
+            db['current'].remove(b.context)
+        elif variant == 'expired-context':
+            q['now'] = b.body(b.context)['expires_at']
+        elif variant == 'missing-operation':
+            auth = db['authorization']
+            auth['records'] = [row for row in auth['records'] if row['ref'] != b.d.b.op]
+            auth['current'].remove(b.d.b.op)
+        elif variant == 'noncurrent-operation':
+            db['authorization']['current'].remove(b.d.b.op)
+        elif variant in ('expired-operation', 'wrong-lineage-operation'):
+            auth = db['authorization']
+            changes = dict(scope=t.t.scope('two'), actor=t.t.actor('two'))
+            if variant == 'expired-operation':
+                q['now'] = b.now + 2
+                changes = dict(expires_at=q['now'])
+            op = c.record('requested-operation', b.d.b.op['id'],
+                dict(b.d.b.body(b.d.b.op), **changes), str(int(b.d.b.op['revision']) + 1))
+            auth['records'].append(op)
+            auth['current'].remove(b.d.b.op)
+            auth['current'].append(op['ref'])
+            context = c.record('safety-context', b.context['id'], dict(b.body(b.context),
+                operation=op['ref']), str(int(b.context['revision']) + 1))
+            db['records'].append(context)
+            db['current'].remove(b.context)
+            db['current'].append(context['ref'])
+            q['context'] = context['ref']
+            if variant == 'expired-operation':
+                self.assertLess(q['now'], context['payload']['expires_at'])
+        else:
+            raise AssertionError(variant)
+        return self.resign(b, e)
+
+    def test_owner_prerequisites_reject_before_initial_and_successor_issue(self):
+        codes = dict(**{'other-lineage': 'input-lineage',
+            'same-tenant-other-principal': 'input-lineage',
+            'missing-context': 'unresolved-reference',
+            'noncurrent-context': 'stale-reference',
+            'expired-context': 'expired-or-not-yet-valid',
+            'missing-operation': 'unresolved-reference',
+            'noncurrent-operation': 'stale-reference',
+            'expired-operation': 'expired-or-not-yet-valid',
+            'wrong-lineage-operation': 'safety-operation-lineage'})
+        for existing_head in (False, True):
+            b = Builder()
+            if existing_head: self.assertEqual(b.apply()['outcome'], 'satisfied')
+            original = b.m._heads.get(c.slot(b.context))
+            for variant, code in codes.items():
+                with self.subTest(existing_head=existing_head, variant=variant):
+                    self.reject(b, self.owner_gap(b, variant), code)
+                    self.assertEqual(b.m._heads.get(c.slot(b.context)), original)
+            result = b.apply()
+            self.assertEqual(result['outcome'], 'satisfied')
+            self.assertEqual(result['decision']['revision'], '2' if existing_head else '1')
+
+    def test_owned_uncertainty_and_inactive_context_or_operation_issue_unresolved(self):
+        for existing_head in (False, True):
+            for variant in ('missing-policy', 'missing-evidence', 'revoked-context',
+                            'revoked-operation', 'unknown-operation'):
+                with self.subTest(existing_head=existing_head, variant=variant):
+                    b = Builder()
+                    if existing_head: self.assertEqual(b.apply()['outcome'], 'satisfied')
+                    if variant == 'revoked-context':
+                        b.context = b.advance(b.context, state='revoked')
+                    elif variant in ('revoked-operation', 'unknown-operation'):
+                        state = 'revoked' if variant == 'revoked-operation' else 'unknown'
+                        b.d.b.op = b.d.b.advance(b.d.b.op, state=state)
+                        b.context = b.advance(b.context, operation=b.d.b.op)
+                    e = b.envelope()
+                    if variant == 'missing-policy': e['database']['current'].remove(b.policy)
+                    elif variant == 'missing-evidence': e['database']['current'].remove(b.evidence)
+                    self.resign(b, e)
+                    result = b.m.apply(e)
+                    b.decision = result['decision']
+                    self.assertEqual(result['outcome'], 'unresolved')
+                    reason = b.m.resolve(result['decision'], 'content-safety-decision')['reason']
+                    self.assertEqual(reason, dict(**{'missing-policy': 'stale-reference',
+                        'missing-evidence': 'stale-reference',
+                        'revoked-context': 'safety-context-inactive',
+                        'revoked-operation': 'safety-operation-inactive',
+                        'unknown-operation': 'safety-operation-inactive'})[variant])
+                    self.assertEqual(result['decision']['revision'], '2' if existing_head else '1')
+                    self.reject(b, b.envelope('consume-safety'), 'safety-not-current-positive')
+
     def test_positive_decision_and_predicate_only(self):
         b = Builder()
         result = b.apply()
@@ -615,6 +723,8 @@ CASES = {
     'negative-successor':'test_negative_successor_and_old_replay',
     'cas-races':'test_competing_initial_and_successor_cas',
     'damaged-head':'test_damaged_head_stops_consumption',
+    'owner-prerequisites-before-issuance':'test_owner_prerequisites_reject_before_initial_and_successor_issue',
+    'owned-domain-uncertainty':'test_owned_uncertainty_and_inactive_context_or_operation_issue_unresolved',
     'noncanonical-request-sequences':'test_request_sequences_reject_atomically_before_issuance',
     'duplicate-logical-decision-identities':'test_duplicate_logical_decision_identities_reject_atomically',
     'malformed-upstream-rows':'test_malformed_upstream_rows_reject_atomically',

@@ -1,12 +1,16 @@
 # 实施切片计划索引
 
+[CT25 脱敏与导出](CT25_REDACTION_AND_EXPORT.md) 当前 `in_progress / validation-and-review`。
+锁定 r27 member06 与 ADR-BP03R2-004-R2，实施独立导出资格与实际隐私／处理／授权消费边界。
+验证和独立审查尚未完成。
+
 [CT24 保留、保全与删除](CT24_RETENTION_HOLD_AND_DELETION.md) 已
 `accepted / retention-hold-deletion-slice-closed`，本切片剩余 **0 项**。
 当前／无 Git 各 **29 测试／20 场景**、未变 CT23 **27 项**回归通过；
 269 个源码／导出文件前后字节一致，临时目录已清理。安全／可靠性和语义
 独立审查均 **0/0/0**，无开放 finding。锁定 r27 member06 与 ADR-BP03R2-003-R2，
 保留独立生命周期决定、真实隐私／处理／操作授权消费及物理观察／完成边界。
-下一项为 F05.4 脱敏与导出，先索引独立计划并锁定 member06 与 ADR-BP03R2-004-R2。
+后继 CT25 已索引并开始 F05.4 脱敏与导出，锁定 member06 与 ADR-BP03R2-004-R2。
 
 [CT23 同意与隐私](CT23_CONSENT_AND_PRIVACY.md) 已
 `accepted / consent-privacy-slice-closed`，本切片剩余 **0 项**。

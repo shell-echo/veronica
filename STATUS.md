@@ -265,9 +265,10 @@ Minor 已关闭，安全／可靠性和语义最终独立复审均 **0/0/0**，�
 见 [CT28 审查记录](plans/contract_foundation/CT28_REVIEW.md)。
 受保护依赖、供应链证明及上游投影仍是有限信任前提，不证明真实签名验证、完整拥有者组合或执行。
 
-下一切片须先独立索引 **F06.4 Artifact scan 与有向消费链**，锁定 accepted r27 member07
-及 ADR-BP03R3-004-R1；保留 BP02 Artifact 身份／生命周期、BP03 安全／数据／授权
-和 BP04 物理交付／回执的所有权边界。
+当前 [CT29 F06.4 Artifact scan 与有向消费边界](plans/CT29_ARTIFACT_SCAN_AND_DIRECTED_CHAIN.md) 为
+`in_progress / candidate-review`，已锁定 accepted r27 member07 与 ADR-BP03R3-004-R1。
+实际接入 CT11 身份／来源；保留 BP02 生命周期、BP03 安全／数据／授权和 BP04 物理交付／回执边界。
+实现与 38 项开发测试通过，未变 CT11 的 37 项回归通过；最终当前／无 Git 验证与独立审查待完成。
 随后还有 F03/F04 与 F06 的剩余规则、F07—F11、
 F01 与各拥有者的完整组合、完整 Contract 收口和 Application；这些尚未拆成固定数量的实施步骤。
 完整拥有者决策、跨域组合和真实恢复／并发保证不能由有限 oracle 替代。
@@ -275,7 +276,7 @@ CT01—CT05 保持各自已验证的 r26 输入；CT06—CT28 消费 r27；完�
 F00.3 的 Blueprint 完整性与接受机制继续原样复用；新 Contract 包与接受规则待领域定义闭合后完成。
 CT00—CT28 各自剩余 0 项；完整 Contract 和项目整体尚未完成。
 
-继续工作时先读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)，再按后继入口索引并读取 F06.4 独立计划及其权威输入。
+继续工作时先读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)，再读取 CT29 当前计划及其权威输入。
 CT06—CT28 已关闭；其计划和审查记录供按需核对，不需要重复实施或重新审查。
 在当前 checkout 内先核对 branch/HEAD、working/staged/untracked；不要默认切到另一工作树，
 也不要把下方归档路线中的旧 next-action、unknown 或授权状态当作当前执行指令。

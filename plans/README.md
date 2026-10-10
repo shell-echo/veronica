@@ -1,5 +1,9 @@
 # 实施切片计划索引
 
+[CT29 Artifact 扫描与有向消费边界](CT29_ARTIFACT_SCAN_AND_DIRECTED_CHAIN.md) 当前 `in_progress / candidate-review`。
+锁定 accepted r27 member07／ADR-BP03R3-004-R1，实际接入 CT11 Artifact 身份与来源，
+保留受保护扫描输入、独立资格、数据处理、授权和物理交付边界。38 项开发测试及 CT11 37 项回归通过，最终组合验证与审查待完成。
+
 [CT28 Skill 安全](CT28_SKILL_SAFETY.md) 已 `accepted / skill-safety-slice-closed`，
 本切片剩余 **0 项**。当前／无 Git 各 **33 测试／33 场景**、未变 CT13 **48 项**回归通过；
 301 个源码／导出文件前后匹配，临时目录已清理，相关进程全部退出。

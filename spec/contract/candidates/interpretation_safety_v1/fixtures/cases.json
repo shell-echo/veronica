@@ -1,0 +1,113 @@
+{
+  "encoding": "ct27-detached-interpretation-safety-v1",
+  "cases": [
+    {
+      "name": "exact-current-mode-predicate",
+      "test": "exact-current-mode-predicate"
+    },
+    {
+      "name": "directed-model-read",
+      "test": "directed-model-read"
+    },
+    {
+      "name": "mode-and-extension-isolation",
+      "test": "mode-and-extension-isolation"
+    },
+    {
+      "name": "negative-successor",
+      "test": "negative-successor"
+    },
+    {
+      "name": "policy-unknown-and-inspection-uncertainty",
+      "test": "policy-unknown-and-inspection-uncertainty"
+    },
+    {
+      "name": "nonmodel-read-rejected",
+      "test": "nonmodel-read-rejected"
+    },
+    {
+      "name": "canonical-request-sets",
+      "test": "canonical-request-sets"
+    },
+    {
+      "name": "unowned-context-cannot-occupy-head",
+      "test": "unowned-context-cannot-occupy-head"
+    },
+    {
+      "name": "resource-ceiling",
+      "test": "resource-ceiling"
+    },
+    {
+      "name": "complete-embedded-closure",
+      "test": "complete-embedded-closure"
+    },
+    {
+      "name": "incomplete-closure-and-trait",
+      "test": "incomplete-closure-and-trait"
+    },
+    {
+      "name": "protected-prerequisite-cycle",
+      "test": "protected-prerequisite-cycle"
+    },
+    {
+      "name": "nested-consume-cache-bypass",
+      "test": "nested-consume-cache-bypass"
+    },
+    {
+      "name": "nested-consume-late-atomicity",
+      "test": "nested-consume-late-atomicity"
+    },
+    {
+      "name": "context-and-mode-swap",
+      "test": "context-and-mode-swap"
+    },
+    {
+      "name": "unknown-mode-and-wrapper-bypass",
+      "test": "unknown-mode-and-wrapper-bypass"
+    },
+    {
+      "name": "handling-decision-rebind",
+      "test": "handling-decision-rebind"
+    },
+    {
+      "name": "produced-governance-cycle",
+      "test": "produced-governance-cycle"
+    },
+    {
+      "name": "detached-history-and-damaged-head",
+      "test": "detached-history-and-damaged-head"
+    },
+    {
+      "name": "cas-idempotency-expiry",
+      "test": "cas-idempotency-expiry"
+    },
+    {
+      "name": "upstream-current-drift",
+      "test": "upstream-current-drift"
+    },
+    {
+      "name": "resource-scope-behavior",
+      "test": "resource-scope-behavior"
+    },
+    {
+      "name": "complete-coverage-and-uncertainty",
+      "test": "complete-coverage-and-uncertainty"
+    },
+    {
+      "name": "prerequisite-graph-ownership",
+      "test": "prerequisite-graph-ownership"
+    },
+    {
+      "name": "intent-source-nonreuse",
+      "test": "intent-source-nonreuse"
+    },
+    {
+      "name": "schema-source-and-bounds",
+      "test": "schema-source-and-bounds"
+    },
+    {
+      "name": "unreachable-closure-and-format",
+      "test": "unreachable-closure-and-format"
+    }
+  ]
+}

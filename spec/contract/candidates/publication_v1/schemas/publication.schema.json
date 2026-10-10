@@ -1,0 +1,894 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:veronica:ct30:unissued:publication",
+  "$ref": "#/$defs/envelope",
+  "$defs": {
+    "ref": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,8}$"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "scope": {
+      "type": "object"
+    },
+    "actor": {
+      "type": "object"
+    },
+    "lineage": {
+      "type": "object"
+    },
+    "stream": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "owner": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        }
+      },
+      "required": [
+        "id",
+        "owner"
+      ],
+      "additionalProperties": false
+    },
+    "route": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "destination": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "purpose": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "external_idempotency": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "source",
+        "destination",
+        "purpose",
+        "external_idempotency"
+      ],
+      "additionalProperties": false
+    },
+    "config": {
+      "type": "object",
+      "properties": {
+        "lineage": {
+          "$ref": "#/$defs/lineage"
+        },
+        "scope": {
+          "$ref": "#/$defs/scope"
+        },
+        "actor": {
+          "$ref": "#/$defs/actor"
+        },
+        "streams": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/stream"
+          },
+          "maxItems": 8
+        },
+        "routes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/route"
+          },
+          "maxItems": 8
+        }
+      },
+      "required": [
+        "lineage",
+        "scope",
+        "actor",
+        "streams",
+        "routes"
+      ],
+      "additionalProperties": false
+    },
+    "guard_payload": {
+      "type": "object",
+      "properties": {
+        "role": {
+          "enum": [
+            "authorization",
+            "handling",
+            "lease"
+          ]
+        },
+        "issuer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "intent": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "scope": {
+          "$ref": "#/$defs/scope"
+        },
+        "actor": {
+          "$ref": "#/$defs/actor"
+        },
+        "state": {
+          "enum": [
+            "active",
+            "revoked"
+          ]
+        },
+        "outcome": {
+          "enum": [
+            "authorized",
+            "allowed",
+            "denied",
+            "unresolved",
+            "active",
+            "unknown"
+          ]
+        },
+        "valid_from": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "expires_at": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "generation": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "token": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "role",
+        "issuer",
+        "intent",
+        "scope",
+        "actor",
+        "state",
+        "outcome",
+        "valid_from",
+        "expires_at",
+        "generation",
+        "token"
+      ],
+      "additionalProperties": false
+    },
+    "guard": {
+      "type": "object",
+      "properties": {
+        "ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "payload": {
+          "$ref": "#/$defs/guard_payload"
+        }
+      },
+      "required": [
+        "ref",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    "database": {
+      "type": "object",
+      "properties": {
+        "records": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/guard"
+          },
+          "maxItems": 48
+        },
+        "current": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "maxItems": 24
+        }
+      },
+      "required": [
+        "records",
+        "current"
+      ],
+      "additionalProperties": false
+    },
+    "transport": {
+      "type": "object",
+      "properties": {
+        "ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "issuer": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "entry": {
+              "$ref": "#/$defs/ref"
+            },
+            "source": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "destination": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "purpose": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "payload_digest": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$"
+            },
+            "byte_length": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "start": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "end": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "disposition": {
+              "enum": [
+                "not_dispatched",
+                "possibly_dispatched",
+                "dispatched"
+              ]
+            },
+            "generation": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "token": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          },
+          "required": [
+            "issuer",
+            "entry",
+            "source",
+            "destination",
+            "purpose",
+            "payload_digest",
+            "byte_length",
+            "start",
+            "end",
+            "disposition",
+            "generation",
+            "token"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "ref",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    "ack_observation": {
+      "type": "object",
+      "properties": {
+        "ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "issuer": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "entry": {
+              "$ref": "#/$defs/ref"
+            },
+            "source": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "destination": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "purpose": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "payload_digest": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$"
+            },
+            "byte_length": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "start": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "end": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "attempt": {
+              "$ref": "#/$defs/ref"
+            },
+            "result": {
+              "enum": [
+                "succeeded",
+                "failed",
+                "unknown"
+              ]
+            }
+          },
+          "required": [
+            "issuer",
+            "entry",
+            "source",
+            "destination",
+            "purpose",
+            "payload_digest",
+            "byte_length",
+            "start",
+            "end",
+            "attempt",
+            "result"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "ref",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    "delivery": {
+      "type": "object",
+      "properties": {
+        "ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "issuer": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "entry": {
+              "$ref": "#/$defs/ref"
+            },
+            "source": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "destination": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "purpose": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "payload_digest": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$"
+            },
+            "byte_length": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "start": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "end": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "consumer": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          },
+          "required": [
+            "issuer",
+            "entry",
+            "source",
+            "destination",
+            "purpose",
+            "payload_digest",
+            "byte_length",
+            "start",
+            "end",
+            "consumer"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "ref",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    "forward": {
+      "type": "object",
+      "properties": {
+        "route": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "content_hex": {
+          "type": "string",
+          "pattern": "^(?:[0-9a-f]{2})+$",
+          "maxLength": 8192
+        }
+      },
+      "required": [
+        "route",
+        "content_hex"
+      ],
+      "additionalProperties": false
+    },
+    "commit": {
+      "type": "object",
+      "properties": {
+        "operation": {
+          "const": "commit"
+        },
+        "issuer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "idempotency": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "now": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "config": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "scope": {
+          "$ref": "#/$defs/scope"
+        },
+        "actor": {
+          "$ref": "#/$defs/actor"
+        },
+        "stream": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "expected": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "value": {
+          "type": "string",
+          "maxLength": 1024
+        },
+        "route": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "content_hex": {
+          "type": "string",
+          "pattern": "^(?:[0-9a-f]{2})+$",
+          "maxLength": 8192
+        }
+      },
+      "required": [
+        "operation",
+        "issuer",
+        "idempotency",
+        "now",
+        "config",
+        "scope",
+        "actor",
+        "stream",
+        "expected",
+        "value",
+        "route",
+        "content_hex"
+      ],
+      "additionalProperties": false
+    },
+    "publish": {
+      "type": "object",
+      "properties": {
+        "operation": {
+          "const": "publish"
+        },
+        "issuer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "idempotency": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "now": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "config": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "scope": {
+          "$ref": "#/$defs/scope"
+        },
+        "actor": {
+          "$ref": "#/$defs/actor"
+        },
+        "entry": {
+          "$ref": "#/$defs/ref"
+        },
+        "observation": {
+          "$ref": "#/$defs/transport"
+        }
+      },
+      "required": [
+        "operation",
+        "issuer",
+        "idempotency",
+        "now",
+        "config",
+        "scope",
+        "actor",
+        "entry",
+        "observation"
+      ],
+      "additionalProperties": false
+    },
+    "ack": {
+      "type": "object",
+      "properties": {
+        "operation": {
+          "const": "ack"
+        },
+        "issuer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "idempotency": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "now": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "config": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "scope": {
+          "$ref": "#/$defs/scope"
+        },
+        "actor": {
+          "$ref": "#/$defs/actor"
+        },
+        "attempt": {
+          "$ref": "#/$defs/ref"
+        },
+        "observation": {
+          "$ref": "#/$defs/ack_observation"
+        }
+      },
+      "required": [
+        "operation",
+        "issuer",
+        "idempotency",
+        "now",
+        "config",
+        "scope",
+        "actor",
+        "attempt",
+        "observation"
+      ],
+      "additionalProperties": false
+    },
+    "receive": {
+      "type": "object",
+      "properties": {
+        "operation": {
+          "const": "receive"
+        },
+        "issuer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "idempotency": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "now": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "config": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "scope": {
+          "$ref": "#/$defs/scope"
+        },
+        "actor": {
+          "$ref": "#/$defs/actor"
+        },
+        "entry": {
+          "$ref": "#/$defs/ref"
+        },
+        "observation": {
+          "$ref": "#/$defs/delivery"
+        }
+      },
+      "required": [
+        "operation",
+        "issuer",
+        "idempotency",
+        "now",
+        "config",
+        "scope",
+        "actor",
+        "entry",
+        "observation"
+      ],
+      "additionalProperties": false
+    },
+    "consume": {
+      "type": "object",
+      "properties": {
+        "operation": {
+          "const": "consume"
+        },
+        "issuer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "idempotency": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "now": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "config": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "scope": {
+          "$ref": "#/$defs/scope"
+        },
+        "actor": {
+          "$ref": "#/$defs/actor"
+        },
+        "attempt": {
+          "$ref": "#/$defs/ref"
+        },
+        "expected": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "value": {
+          "type": "string",
+          "maxLength": 1024
+        },
+        "forward": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/forward"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "operation",
+        "issuer",
+        "idempotency",
+        "now",
+        "config",
+        "scope",
+        "actor",
+        "attempt",
+        "expected",
+        "value",
+        "forward"
+      ],
+      "additionalProperties": false
+    },
+    "request": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/commit"
+        },
+        {
+          "$ref": "#/$defs/publish"
+        },
+        {
+          "$ref": "#/$defs/ack"
+        },
+        {
+          "$ref": "#/$defs/receive"
+        },
+        {
+          "$ref": "#/$defs/consume"
+        }
+      ]
+    },
+    "envelope": {
+      "type": "object",
+      "properties": {
+        "request": {
+          "$ref": "#/$defs/request"
+        },
+        "database": {
+          "$ref": "#/$defs/database"
+        },
+        "payload_digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "request",
+        "database",
+        "payload_digest"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

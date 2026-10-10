@@ -1,5 +1,9 @@
 # 实施切片计划索引
 
+[CT30 事务发布与 Inbox 应用](CT30_PUBLICATION_AND_INBOX.md) 已独立索引为
+`in_progress / publication-inbox-validation`。锁定 accepted r27 member08 与
+ADR-BP04-001-R1；实现完成，当前／无 Git 最终验证和独立审查尚未完成。
+
 [CT29 Artifact 扫描与有向消费边界](CT29_ARTIFACT_SCAN_AND_DIRECTED_CHAIN.md) 已
 `accepted / artifact-scan-slice-closed`，本切片剩余 **0 项**。
 当前／无 Git 各 **38 测试／38 场景**、未变 CT11 **37 项**回归通过；

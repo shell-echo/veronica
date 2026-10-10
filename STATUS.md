@@ -275,9 +275,10 @@ Minor 已关闭，安全／可靠性和语义最终独立复审均 **0/0/0**，�
 见 [CT29 审查记录](plans/contract_foundation/CT29_REVIEW.md)。
 扫描结论不产生资格、授权或交付；上游仍是受保护投影，不证明真实扫描或完整拥有者组合。
 
-下一切片须先独立索引 **F07.1 事务发布与 Inbox 应用**，锁定 accepted r27 member08
-与 ADR-BP04-001-R1，保留来源／消费语义拥有者、不可变 Outbox、独立尝试／回执、
-原子消费事务／水位及数据处理和操作授权边界。
+[CT30 F07.1 事务发布与 Inbox 应用](plans/CT30_PUBLICATION_AND_INBOX.md) 已独立索引并开始实现，
+锁定 accepted r27 member08 与 ADR-BP04-001-R1。源／消费语义拥有者、不可变 Outbox、
+独立尝试／回执、原子消费事务／水位及数据处理和操作授权边界保持独立。
+当前仍待最终组合验证和独立审查，不能将实现中的参考模型报为已验收。
 随后还有 F03/F04 与 F06 的剩余规则、F07—F11、
 F01 与各拥有者的完整组合、完整 Contract 收口和 Application；这些尚未拆成固定数量的实施步骤。
 完整拥有者决策、跨域组合和真实恢复／并发保证不能由有限 oracle 替代。
@@ -285,7 +286,7 @@ CT01—CT05 保持各自已验证的 r26 输入；CT06—CT29 消费 r27；完�
 F00.3 的 Blueprint 完整性与接受机制继续原样复用；新 Contract 包与接受规则待领域定义闭合后完成。
 CT00—CT29 各自剩余 0 项；完整 Contract 和项目整体尚未完成。
 
-继续工作时先读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)，再按后继入口索引并读取 F07.1 独立计划及其权威输入。
+继续工作时先读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)，再读取 CT30 独立计划及其权威输入。
 CT06—CT29 已关闭；其计划和审查记录供按需核对，不需要重复实施或重新审查。
 在当前 checkout 内先核对 branch/HEAD、working/staged/untracked；不要默认切到另一工作树，
 也不要把下方归档路线中的旧 next-action、unknown 或授权状态当作当前执行指令。

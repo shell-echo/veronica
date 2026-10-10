@@ -2,13 +2,13 @@
 
 ## Status and phases
 
-`in_progress / validation-and-review`. Execution baseline is locked only
+`accepted / retention-hold-deletion-slice-closed`. Execution baseline is locked only
 in task context. Local implementation, tests, independent reviews and commits are
 authorized; push remains deferred.
 
 1. Lock inputs and index the finite owner profile (complete).
-2. Implement policy, hold, retention, deletion, completion and adapters (implemented; final validation running).
-3. Review the exact committed candidate independently and close this slice.
+2. Implement and validate policy, hold, retention, deletion, completion and adapters (complete).
+3. Independent security/reliability and semantic reviews each concluded 0/0/0; local closeout complete.
 
 ## Authority and ownership
 
@@ -128,9 +128,22 @@ committed repairs use new commits, never reset or rewrite history.
 
 ## Deviations and remaining risks
 
-Implementation is frozen with 29 tests and 20 mapped scenarios. Final current/no-Git
-validation and independent reviews remain. Unchanged CT23 passed 27 regression tests. Protected current inventory,
-policy, integrity and BP04 evidence completeness/authenticity are synthetic trust
+Current and no-Git each passed 29 tests and 20 scenarios on the reviewed source.
+Unchanged CT23 passed 27 regression tests. Both independent reviews concluded 0/0/0,
+with no open findings. All 269 source/export files matched before/after; the owned
+export is removed and all test/reviewer processes exited. Main checked paths, links,
+syntax, the exact allowed diff and git diff --check. Only the four ProjectControl
+documents change at acceptance; reviewed source/tools remain unchanged. This slice
+has zero remaining items. No scope/authority/dependency deviation remains.
+
+Protected current inventory, policy, integrity and BP04 evidence completeness/authenticity are synthetic trust
 premises. One-cut/representation and same-principal deletion composition do not
 prove live storage coverage, durable failed-attempt freshness, real recovery or a
 complete Contract/Application. Later owner integration must enforce these premises.
+
+## Successor
+
+The next separately planned slice is F05.4 Redaction and export under accepted r27
+member06 and ADR-BP03R2-004-R2. Export Governance eligibility remains separate from
+BP02 transformation/output and BP04 physical delivery. Full Contract composition,
+Application and later maturity work are not closed by CT24.

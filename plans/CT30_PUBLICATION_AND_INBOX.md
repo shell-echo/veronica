@@ -2,14 +2,16 @@
 
 ## Status and phases
 
-`in_progress / publication-inbox-validation`. F07.1 is independently indexed
+`accepted / publication-inbox-slice-closed`. F07.1 is independently indexed
 before Contract writes. Clean execution baseline is retained in task context only.
 Implementation, validation, necessary reviews and local commits are authorized;
 push is not authorized.
 
 1. Lock authority, finite profile, reuse and paths (complete).
 2. Implement schema, serial reference model and adversarial fixtures (complete).
-3. Verify current/no-Git combinations, independently review and close (in progress).
+3. Verify current/no-Git combinations, independently review and close (complete).
+
+All three phases are complete. This slice has zero remaining items.
 
 ## Authority inputs and ownership
 
@@ -115,13 +117,23 @@ rewrite. At most two concentrated post-delivery repair rounds.
 
 ## Deviations and remaining risks
 
-One security/reliability Major found unverified owned records in historical receipt,
-retry and knowledge reads. The first correction adds whole-model reconstruction
-and exact typed comparison, with damaged/missing facts, indexes, caches and valid
-later-successor regressions. Corrected final validation/reviews are pending.
-No authority/scope deviation. Protected current projections,
-owner proposals and observations are synthetic trust premises. Serial atomicity
-and replay do not prove real persistence, concurrency or owner composition.
+One security/reliability Major concerning unchecked owned records in historical
+receipt, retry and knowledge reads was closed in one concentrated correction.
+Whole-model bounded reconstruction and exact typed comparison now reject damaged
+or missing facts/indexes/caches while preserving legitimate later successors.
+Final security/reliability and semantic independent reviews both report
+0 blocker / 0 major / 0 minor; no open finding or authority/scope deviation.
+
+Current and no-Git final combinations each passed 54 tests and 54 scenarios;
+unchanged CT02 passed 33 regression tests. All 317 source/export runtime input
+files matched before and after execution. Paths, pins, schema, local links and
+git diff --check passed; owned exports were removed and all commands ended.
+See [review record](contract_foundation/CT30_REVIEW.md).
+
+Protected owner proposals, current projections and observations remain synthetic
+trust premises. Serial atomicity/replay do not prove durable storage, concurrency,
+real authentication/transport or complete owner composition. Complete Contract
+and Application remain unfinished.
 
 ## Successor
 

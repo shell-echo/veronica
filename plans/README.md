@@ -1,8 +1,13 @@
 # 实施切片计划索引
 
-[CT30 事务发布与 Inbox 应用](CT30_PUBLICATION_AND_INBOX.md) 已独立索引为
-`in_progress / publication-inbox-validation`。锁定 accepted r27 member08 与
-ADR-BP04-001-R1；实现完成，当前／无 Git 最终验证和独立审查尚未完成。
+[CT30 事务发布与 Inbox 应用](CT30_PUBLICATION_AND_INBOX.md) 已
+`accepted / publication-inbox-slice-closed`，本切片剩余 **0 项**。
+当前／无 Git 各 **54 测试／54 场景**、未变 CT02 **33 项**回归通过；
+317 个源码／导出文件前后匹配，临时导出已清理，相关命令全部退出。
+历史事务完整性 Major 已关闭，安全／可靠性和语义最终独立复审均 **0/0/0**。
+交付保持有限 synthetic owner／受保护输入模型，不证明真实持久事务或完整 Contract。
+下一切片须独立索引 F07.2 会计决定应用，锁定 member08 与 ADR-BP04-002-R1，
+保留 BP03R1 语义决定、账本应用／幂等／发布原子性与 unknown 对账边界。
 
 [CT29 Artifact 扫描与有向消费边界](CT29_ARTIFACT_SCAN_AND_DIRECTED_CHAIN.md) 已
 `accepted / artifact-scan-slice-closed`，本切片剩余 **0 项**。
@@ -11,7 +16,7 @@ ADR-BP04-001-R1；实现完成，当前／无 Git 最终验证和独立审查尚
 安全／可靠性和语义独立审查均 **0/0/0**，无开放 finding。
 锁定 accepted r27 member07 与 ADR-BP03R3-004-R1；真实消费 CT11 身份／来源，
 保留受保护扫描前置输入、独立资格、数据处理、授权和物理交付边界。
-下一切片须先独立索引 F07.1 事务发布与 Inbox 应用，锁定 member08 与 ADR-BP04-001-R1，
+后继 CT30 已完成 F07.1 事务发布与 Inbox 应用，锁定 member08 与 ADR-BP04-001-R1，
 保留来源／消费事实拥有者、不可变 Outbox、独立尝试／回执和原子消费事务边界。
 
 [CT28 Skill 安全](CT28_SKILL_SAFETY.md) 已 `accepted / skill-safety-slice-closed`，

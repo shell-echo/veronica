@@ -2,13 +2,13 @@
 
 ## Status and phases
 
-`in_progress / validation-and-review`. Local implementation, validation, independent
-review and commits are authorized; pushing is deferred. Execution baseline is
-locked only in task context.
+`accepted / redaction-export-slice-closed`. All three phases are complete; this
+slice has **0 remaining items**. Local delivery is committed; pushing is deferred.
+Execution and review commit identities remain only in transient task context.
 
 1. Lock r27 authority and finite profile; index this plan (complete).
-2. Implement export policy, projection plan, eligibility and consumer (source frozen; final validation running).
-3. Independently review the exact committed candidate and close this slice.
+2. Implement export policy, projection plan, eligibility and consumer (complete).
+3. Validate current/no-Git snapshots, close independent reviews and local delivery (complete).
 
 ## Authority and ownership
 
@@ -124,11 +124,25 @@ rewrites.
 
 ## Deviations and remaining risks
 
-Implementation is frozen with 31 tests and 25 mapped scenarios. Final current/no-Git
-validation and independent review remain. Unchanged CT23 passed 27 regression tests.
+Current and no-Git validation each passed **31 tests and 25 scenarios**. Unchanged
+CT23 passed **27 regression tests**. Final security/reliability and semantic reviews
+each conclude **0 blocker / 0 major / 0 minor**. The initial semantic documentation
+Minor is closed: `consume-export` is explicitly an eligibility predicate, separate
+from actual guarded privacy/handling/authorization consumption. All executable,
+schema, test and fixture bytes stayed unchanged through that clarification.
+The final 277-file source/export audit passed; the owned temporary export is removed
+and all related test/review processes have exited. See [review record](contract_foundation/CT25_REVIEW.md).
+
 The profile-coverage issuance defect found in development is corrected; targeted
-profile/retry tests passed on the frozen core. Protected complete current field inventory,
+profile/retry and final full tests passed on the frozen core. Protected complete current field inventory,
 BP02 results, retention/content inputs and profile authenticity are synthetic trust
 premises. Failure atomicity does not establish durable freshness; finite field
 projection does not prove arbitrary content redaction or anonymity. Complete owner
 integration, full Contract and Application remain separate work.
+
+## Successor
+
+F06.1 Content safety requires a separately indexed implementation plan locking
+accepted r27 member07 and ADR-BP03R3-001-R1. Preserve BP01 role/instruction precedence
+and the independent safety, handling and final authorization boundaries. This
+closeout does not implement that successor or complete Contract/Application.

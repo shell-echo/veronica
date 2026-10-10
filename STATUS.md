@@ -310,8 +310,11 @@ CT20 **36**、CT21 **35** 项回归通过。嵌套状态类型碰撞 Major 已�
 本候选仍依赖受保护完整输入，验证有限内存模型和 Transformation 定向组合；
 不证明真实发送、Provider 源认证、持久并发或完整拥有者组合。
 
-下一切片须独立索引 **F07.4 资源生命周期、Lease、fencing 与时间**，锁定 accepted r27
-member08 与 ADR-BP04-004-R1，保留资源拥有者、当前代次和时间观察边界。
+[CT33 F07.4 资源生命周期、Lease、fencing 与时间](plans/CT33_RESOURCE_LIFECYCLE_LEASE_AND_TIME.md)
+当前为 `in_progress / resource-lifecycle-verification`。已完成有限资源拥有者、精确当前代次、
+清理／销毁结果收敛、时间观察及真实 CT32 消费接口；最终当前／无 Git 验证、
+独立审查和收尾尚未完成。锁定 accepted r27 member08 与 ADR-BP04-004-R1。
+后继须独立索引 F07.5 Provider 观察、物理交付与迁移，锁定 member08 与 ADR-BP04-005-R1。
 随后还有 F03/F04 与 F06 的剩余规则、F07—F11、
 F01 与各拥有者的完整组合、完整 Contract 收口和 Application；这些尚未拆成固定数量的实施步骤。
 完整拥有者决策、跨域组合和真实恢复／并发保证不能由有限 oracle 替代。
@@ -319,7 +322,7 @@ CT01—CT05 保持各自已验证的 r26 输入；CT06—CT32 消费 r27；完�
 F00.3 的 Blueprint 完整性与接受机制继续原样复用；新 Contract 包与接受规则待领域定义闭合后完成。
 CT00—CT32 各自剩余 0 项；完整 Contract 和项目整体尚未完成。
 
-继续工作时先读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)，再按后继入口索引并读取 F07.4 独立计划及其权威输入。
+继续工作时先读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)，再读取当前 CT33 独立计划及其权威输入。
 CT06—CT32 已关闭；其计划和审查记录供按需核对，不需要重复实施或重新审查。
 在当前 checkout 内先核对 branch/HEAD、working/staged/untracked；不要默认切到另一工作树，
 也不要把下方归档路线中的旧 next-action、unknown 或授权状态当作当前执行指令。

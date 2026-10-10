@@ -111,7 +111,8 @@ CT18 73, CT19 31, CT20 36 and CT21 35 regression tests passed. All 325 exported
 runtime files matched source bytes before and after execution. The initial
 candidate's interrupted runs are not acceptance evidence. Final security/reliability
 and semantic independent reviews both report 0 blocker / 0 major / 0 minor;
-the Major is closed, with no authority/scope deviation or open finding. Paths,
+the Major and a closeout-only STATUS summary Minor are closed, with no
+authority/scope deviation or open finding. Paths,
 JSON/AST, local links, whitelist and diff checks passed; owned exports were cleaned
 and related commands ended. See [review](contract_foundation/CT31_REVIEW.md).
 

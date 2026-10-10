@@ -24,6 +24,8 @@ Both final independent reviews of the same exact corrected candidate report
 scope/authority deviation remains. Reviewers did not implement this slice and
 reported all their commands ended. Main inspected the owner calls, full patch and
 assertions, implemented/integrated the correction and ran final combined validation.
+A closeout-only Minor about the STATUS overview/risk summary lagging behind CT31
+was also corrected; no runtime bytes or validation inputs changed.
 
 ## Actual validation
 

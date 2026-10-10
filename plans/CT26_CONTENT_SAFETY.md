@@ -2,13 +2,16 @@
 
 ## Status and phases
 
-`in_progress / validation-and-review`. This slice implements F06.1 only. Local implementation,
+`accepted / content-safety-slice-closed`. This slice implements F06.1 only. Local implementation,
 validation, independent review and commits are authorized; pushing remains deferred.
 Execution baseline is locked in task context, not used as architecture authority.
 
 1. Lock authority and finite profile, index this plan (complete).
-2. Implement immutable content-safety decisions and directed consumption (corrected source frozen).
-3. Validate current/no-Git snapshots, independent reviews, resolve findings and close locally.
+2. Implement immutable content-safety decisions and directed consumption (complete).
+3. Validate current/no-Git snapshots, independent reviews, resolve findings and close locally (complete).
+
+All phases are complete; **this slice has 0 remaining items**. Results and closed
+findings are recorded in [the review](contract_foundation/CT26_REVIEW.md).
 
 ## Authority and ownership
 
@@ -120,17 +123,18 @@ Committed repairs use a new explicit commit, never reset or shared-history rewri
 
 ## Deviations and remaining risks
 
-The original noncanonical-sequence Major is closed by both independent reviewers.
-Its corrected snapshot passed current/no-Git 25 tests and 25 mapped scenarios, but
-semantic re-review found an additional Major: missing or mismatched context ownership
-could reserve an unresolved head and block its real owner. Ownership is now checked
-before domain-gap conversion. The corrected source is frozen with 27 tests and
-27 mapped scenarios. Six targeted correction tests passed; the final isolated
-operation-expiry fixture was independently rerun and passed. Full current/no-Git
-validation and exact-candidate re-review are pending. Earlier damaged-head assertion failure was corrected while preserving
-the actual earlier rejection and complete state equality. No affected earlier run
-is final evidence for this new correction. Unchanged CT22 passed 32 tests.
-Protected role/source mappings, policy and
-inspection evidence authenticity, complete current source assertions and normalized
-privacy/lifecycle/export decisions are finite trust premises. They do not establish
-real threat detection, durable freshness, full owner composition or production safety.
+Current/no-Git validation each passed 27 tests and 27 mapped scenarios; unchanged
+CT22 passed 32 tests. Both final independent reviews are 0 blocker / 0 major / 0 minor.
+The noncanonical-sequence and unproven head-ownership Majors are closed, with complete
+state-atomicity and legal-owner recovery regressions. The initial damaged-head
+assertion failure was corrected without weakening its rejection or state guarantees.
+All 285 source/export files matched their recorded hashes; temporary exports were
+removed and all related test/review processes exited. No scope deviation, added
+dependency or open finding remains.
+
+Protected role/source mappings, policy and inspection evidence authenticity, complete
+current source assertions and normalized privacy/lifecycle/export decisions remain
+finite trust premises. They do not establish real threat detection, durable freshness,
+full owner composition or production safety. Full Contract and Application remain open.
+The next independent slice is F06.2 Interpretation safety, locked to accepted r27
+member07 and ADR-BP03R3-002-R1 after its plan is indexed.

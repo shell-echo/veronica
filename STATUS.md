@@ -7,6 +7,9 @@ r27 包含闭合 WorkOrder／AgentRun 状态、转换和收敛规则；当前／
 实际交付的两份独立复核均为 0/0/0；CT06 执行状态机、CT07 Context／Workspace／恢复观察、CT08 Conversation／Memory 组合、CT09 Capability 身份／检查点、CT10 Provider 引用／生命周期消费、CT11 Artifact 身份／交付资格、CT12 Transformation、CT13 Skill、CT14 业务投影／准入、CT15 授权收缩／操作授权、CT16 Approval 使用／只缩小权限的控制、CT17 Credential 授权／材料释放、CT18 技术用量确认／Entry 应用、CT19 冲正／撤销／迟到原始项、CT20 Budget 授权／账本、CT21 Settlement 封账／重开／证明、CT22 数据分类／处理、CT23 同意／隐私、CT24 保留／保全／删除、CT25 脱敏／导出、CT26 内容安全、CT27 内容解释安全、CT28 Skill 安全、CT29 Artifact 扫描、CT30 事务发布／Inbox 及 CT31 会计决定应用切片均已完成并通过复审。CT01—CT05 是各自锁定 r26 的有限静态候选；
 完整 Contract、Application、平台 Kernel freeze、Gate、部署和生产批准尚未交付。
 
+当前实施 CT32／F07.3 调度知识与外部副作用收敛；实现、验证与独立审查尚未关闭，
+以 [独立计划](plans/CT32_DISPATCH_KNOWLEDGE_AND_RECONCILIATION.md) 为执行入口。
+
 ## 当前已接受架构与信任输入
 
 唯一后继消费入口是 [r27 standalone package](spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/README.md)。
@@ -298,7 +301,7 @@ CT20 **36**、CT21 **35** 项回归通过。嵌套状态类型碰撞 Major 已�
 当前仍是固定单拥有者切片、受保护完整输入和有限内存事务；不自动合并四类账本，
 也不证明真实持久化、并发或完整 Contract。
 
-下一切片须独立索引 **F07.3 调度知识与外部副作用收敛**，锁定 accepted r27
+当前已独立索引 **CT32／F07.3 调度知识与外部副作用收敛**，锁定 accepted r27
 member08 与 ADR-BP04-003-R1；保留 dispatch disposition、unknown／安全重试、
 受保护 Provider 观察与 BP02 语义完成拥有者的独立边界。
 随后还有 F03/F04 与 F06 的剩余规则、F07—F11、

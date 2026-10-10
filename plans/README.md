@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT32 调度知识与外部副作用收敛](CT32_DISPATCH_KNOWLEDGE_AND_RECONCILIATION.md)
+为当前 `in_progress / dispatch-validation-review` 切片。锁定 accepted r27 member08
+与 ADR-BP04-003-R1，保留 Provider 观察、BP04 规范化结果与 BP02 语义完成边界。
+实施已完成；最终当前／无 Git 验证、必要独立审查和收尾尚待完成。
+
 [CT31 会计决定应用](CT31_ACCOUNTING_DECISION_APPLICATION.md) 已
 `accepted / accounting-application-slice-closed`，本切片剩余 **0 项**。
 修正版当前／无 Git 各 **33 测试／33 场景**；未变 CT18 **73**、CT19 **31**、

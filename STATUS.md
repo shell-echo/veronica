@@ -1,6 +1,6 @@
 # Veronica 项目状态
 
-> 最后更新：2026-10-09
+> 最后更新：2026-10-10
 
 **当前选定已接受 Blueprint 为 r27；BP01 执行状态机补全已按所有者确认的精确方案落库。**
 r27 包含闭合 WorkOrder／AgentRun 状态、转换和收敛规则；当前／无 Git strict accepted-consumption 均通过。
@@ -219,7 +219,9 @@ Consent Projection 与 Privacy Access 所有权；同 Principal 的 CT22／CT15 
 [CT23 审查记录](plans/contract_foundation/CT23_REVIEW.md)。跨 Principal 完整执行及失败尝试
 后的持久来源当前性仍待完整拥有者组合，有限候选不替代真实保护与可靠性保证。
 
-下一项是 F05.3 保留、保全与删除：先索引独立计划，锁定 r27 member06 与 ADR-BP03R2-003-R2。
+[CT24 F05.3 保留、保全与删除](plans/CT24_RETENTION_HOLD_AND_DELETION.md) 当前
+`in_progress / validation-and-review`，锁定 r27 member06 与 ADR-BP03R2-003-R2。
+有限实现已落盘；冻结候选包含 29 项测试、20 个场景，当前／无 Git 全量验证与独立审查尚待收齐。
 随后还有 F03/F04 的剩余规则、F05—F11、
 F01 与各拥有者的完整组合、完整 Contract 收口和 Application；这些尚未拆成固定数量的实施步骤。
 完整拥有者决策、跨域组合和真实恢复／并发保证不能由有限 oracle 替代。
@@ -227,7 +229,7 @@ CT01—CT05 保持各自已验证的 r26 输入；CT06—CT23 消费 r27；完�
 F00.3 的 Blueprint 完整性与接受机制继续原样复用；新 Contract 包与接受规则待领域定义闭合后完成。
 CT00—CT23 各自剩余 0 项；完整 Contract 和项目整体尚未完成。
 
-继续工作时先读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)，再为 F05.3 建立已索引的独立计划并读取其权威输入。
+继续工作时先读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)，再按 CT24 独立计划读取 F05.3 权威输入。
 CT06—CT23 已关闭；其计划和审查记录供按需核对，不需要重复实施或重新审查。
 在当前 checkout 内先核对 branch/HEAD、working/staged/untracked；不要默认切到另一工作树，
 也不要把下方归档路线中的旧 next-action、unknown 或授权状态当作当前执行指令。

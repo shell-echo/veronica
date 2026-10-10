@@ -1,12 +1,16 @@
 # 实施切片计划索引
 
+[CT24 保留、保全与删除](CT24_RETENTION_HOLD_AND_DELETION.md) 当前
+`in_progress / validation-and-review`，锁定 accepted r27 member06 与
+ADR-BP03R2-003-R2。有限实现已完成，29 测试／20 场景候选正做当前／无 Git 验证，独立审查待收齐。
+
 [CT23 同意与隐私](CT23_CONSENT_AND_PRIVACY.md) 已
 `accepted / consent-privacy-slice-closed`，本切片剩余 **0 项**。
 修正版当前／无 Git 各 **27 测试／18 场景**、未变 CT22 **32 项**回归通过；
 261 个源码／导出文件前后字节一致，临时目录已移除。初审 1 项 Minor 已关闭，
 安全／可靠性和语义最终独立复审均 **0/0/0**。锁定 r27 member06 与 ADR-BP03R2-002-R2；
 来源当前性与跨 Principal 完整执行组合仍保留明确边界。
-下一项 F05.3 保留、保全与删除，须先索引独立计划，锁定 member06 与 ADR-BP03R2-003-R2。
+后继 CT24 已索引并开始 F05.3 保留、保全与删除，锁定 member06 与 ADR-BP03R2-003-R2。
 
 [CT22 数据分类与处理](CT22_DATA_CLASSIFICATION_AND_HANDLING.md) 已
 `accepted / data-classification-handling-slice-closed`，本切片剩余 **0 项**。

@@ -1,0 +1,24 @@
+{
+  "cases": {
+    "distinct-owner-decisions": "test_policy_hold_retention_and_deletion_are_distinct",
+    "actual-privacy-handling-authorization": "test_real_write_handling_authorization_execution",
+    "exact-coverage-restore-fence": "test_complete_coverage_and_restore_fence",
+    "all-twelve-copy-layers": "test_all_twelve_copy_layers_complete_once_each",
+    "unknown-hold-retention": "test_unknown_hold_and_retention_cannot_authorize",
+    "held-required-denied": "test_held_required_and_policy_denial",
+    "partial-inventory-classification": "test_partial_inventory_and_missing_classification_unresolved",
+    "metadata-digest-key-classification": "test_metadata_digest_and_key_need_own_current_classification",
+    "sensitive-copy-retention": "test_sensitive_copy_retention_is_individually_covered",
+    "physical-copy-coverage": "test_complete_requires_exact_physical_coverage",
+    "physical-causal-fields": "test_physical_remaining_fields_match_policy_and_integrity",
+    "backup-key-and-convergence": "test_backup_and_key_uncertainty_prevents_completion",
+    "hold-deletion-race": "test_hold_delete_shared_cut_race",
+    "policy-currentness": "test_policy_drift_invalidates_old_deletion",
+    "classification-successor": "test_classification_successor_invalidates_deletion",
+    "new-hold-invalidates-completion": "test_new_hold_invalidates_old_completion_and_restore",
+    "replay-recovery": "test_replay_recovery_and_conflicting_payload",
+    "bootstrap-bypass": "test_privacy_history_cannot_bootstrap_handling_bypass",
+    "nested-atomic-publication": "test_late_publication_failure_is_atomic_across_actual_models",
+    "nested-historical-action": "test_nested_historical_consumption_is_not_fresh_action"
+  }
+}

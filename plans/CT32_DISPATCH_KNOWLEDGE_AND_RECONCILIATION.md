@@ -2,11 +2,11 @@
 
 ## Status and phases
 
-`in_progress / dispatch-validation-review`. F07.3 is indexed before Contract writes.
+`accepted / dispatch-knowledge-slice-closed`. F07.3 is indexed before Contract writes.
 The clean execution baseline is held in task context only. Implementation,
 validation, independent review and local commits are authorized; push is not.
-Authority/reuse investigation and implementation are complete; final verification,
-independent exact-candidate review and closeout remain.
+Authority/reuse locking, implementation, final current/no-Git verification,
+independent review and local closeout are complete. Zero slice items remain.
 
 ## Authority inputs and ownership
 
@@ -111,15 +111,17 @@ uses explicit follow-up commits, never history rewrite. Integration inspection
 expanded the initial Principal-only finite profile to exact Tenant-or-Principal
 scope with an authenticated contracting Principal, before the dependent write;
 this preserves CT12's existing scope rather than relabeling its operation.
-Initial current/no-Git combinations each passed 39 tests and 39 scenarios;
-unchanged CT12 passed 42 regression tests and all 333 runtime files matched.
-Independent security/reliability review reported 0/0/0, while semantic review
-identified one Major: replay silently compressed duplicate journal commands.
-The first concentrated correction rejects duplicate persisted events while
-preserving live retry idempotency. Corrected final validation/review remain pending.
+Final current/no-Git combinations each passed 40 tests and 40 scenarios;
+unchanged CT12 passed 42 regression tests. All 333 runtime files matched source
+and export bytes before and after execution. An independent review Major about
+silently compressed duplicate journal commands is closed: restoration rejects
+duplicate persisted events, while live retries remain idempotent. Final independent
+security/reliability and semantic reviews each report 0 blocker / 0 major / 0 minor.
+Path/whitelist/JSON/AST/local-link and diff checks passed. Owned exports were
+removed and all related commands ended. See [review](contract_foundation/CT32_REVIEW.md).
 Protected input completeness and source authentication remain assumptions;
 production delivery and maturity remain separate work.
 
-After closure, independently plan F07.4 resource lifecycle/Lease/fencing/time
+Next, independently plan F07.4 resource lifecycle/Lease/fencing/time
 against accepted member08 and ADR-BP04-004-R1. Later slices and complete
 Contract/Application remain separate, unsized work.

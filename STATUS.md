@@ -4,11 +4,8 @@
 
 **当前选定已接受 Blueprint 为 r27；BP01 执行状态机补全已按所有者确认的精确方案落库。**
 r27 包含闭合 WorkOrder／AgentRun 状态、转换和收敛规则；当前／无 Git strict accepted-consumption 均通过。
-实际交付的两份独立复核均为 0/0/0；CT06 执行状态机、CT07 Context／Workspace／恢复观察、CT08 Conversation／Memory 组合、CT09 Capability 身份／检查点、CT10 Provider 引用／生命周期消费、CT11 Artifact 身份／交付资格、CT12 Transformation、CT13 Skill、CT14 业务投影／准入、CT15 授权收缩／操作授权、CT16 Approval 使用／只缩小权限的控制、CT17 Credential 授权／材料释放、CT18 技术用量确认／Entry 应用、CT19 冲正／撤销／迟到原始项、CT20 Budget 授权／账本、CT21 Settlement 封账／重开／证明、CT22 数据分类／处理、CT23 同意／隐私、CT24 保留／保全／删除、CT25 脱敏／导出、CT26 内容安全、CT27 内容解释安全、CT28 Skill 安全、CT29 Artifact 扫描、CT30 事务发布／Inbox 及 CT31 会计决定应用切片均已完成并通过复审。CT01—CT05 是各自锁定 r26 的有限静态候选；
+实际交付的两份独立复核均为 0/0/0；CT06 执行状态机、CT07 Context／Workspace／恢复观察、CT08 Conversation／Memory 组合、CT09 Capability 身份／检查点、CT10 Provider 引用／生命周期消费、CT11 Artifact 身份／交付资格、CT12 Transformation、CT13 Skill、CT14 业务投影／准入、CT15 授权收缩／操作授权、CT16 Approval 使用／只缩小权限的控制、CT17 Credential 授权／材料释放、CT18 技术用量确认／Entry 应用、CT19 冲正／撤销／迟到原始项、CT20 Budget 授权／账本、CT21 Settlement 封账／重开／证明、CT22 数据分类／处理、CT23 同意／隐私、CT24 保留／保全／删除、CT25 脱敏／导出、CT26 内容安全、CT27 内容解释安全、CT28 Skill 安全、CT29 Artifact 扫描、CT30 事务发布／Inbox、CT31 会计决定应用及 CT32 调度知识／外部副作用收敛切片均已完成并通过复审。CT01—CT05 是各自锁定 r26 的有限静态候选；
 完整 Contract、Application、平台 Kernel freeze、Gate、部署和生产批准尚未交付。
-
-当前实施 CT32／F07.3 调度知识与外部副作用收敛；实现、验证与独立审查尚未关闭，
-以 [独立计划](plans/CT32_DISPATCH_KNOWLEDGE_AND_RECONCILIATION.md) 为执行入口。
 
 ## 当前已接受架构与信任输入
 
@@ -301,18 +298,29 @@ CT20 **36**、CT21 **35** 项回归通过。嵌套状态类型碰撞 Major 已�
 当前仍是固定单拥有者切片、受保护完整输入和有限内存事务；不自动合并四类账本，
 也不证明真实持久化、并发或完整 Contract。
 
-当前已独立索引 **CT32／F07.3 调度知识与外部副作用收敛**，锁定 accepted r27
-member08 与 ADR-BP04-003-R1；保留 dispatch disposition、unknown／安全重试、
-受保护 Provider 观察与 BP02 语义完成拥有者的独立边界。
+[CT32 F07.3 调度知识与外部副作用收敛](plans/CT32_DISPATCH_KNOWLEDGE_AND_RECONCILIATION.md) 已
+`accepted / dispatch-knowledge-slice-closed`，本切片剩余 **0 项**。
+锁定 accepted r27 member08 与 ADR-BP04-003-R1；实现独立尝试、调度知识、规范化结果、
+安全重试和显式收敛，并经精确来源绑定实际调用 CT12 的 BP02 决策／消费路径。
+响应丢失与冲突保留 unknown；迟到结果保留证据，不能恢复已撤销资格或语义完成权限。
+修正版当前／无 Git 各 **40 测试／40 场景**通过；未变 CT12 **42 项**回归通过。
+恢复重复日志被静默压缩的 Major 已关闭；安全／可靠性与语义最终独立复审均 **0/0/0**。
+333 个运行输入前后匹配，临时导出已清理，相关命令全部退出；
+见 [CT32 审查记录](plans/contract_foundation/CT32_REVIEW.md)。
+本候选仍依赖受保护完整输入，验证有限内存模型和 Transformation 定向组合；
+不证明真实发送、Provider 源认证、持久并发或完整拥有者组合。
+
+下一切片须独立索引 **F07.4 资源生命周期、Lease、fencing 与时间**，锁定 accepted r27
+member08 与 ADR-BP04-004-R1，保留资源拥有者、当前代次和时间观察边界。
 随后还有 F03/F04 与 F06 的剩余规则、F07—F11、
 F01 与各拥有者的完整组合、完整 Contract 收口和 Application；这些尚未拆成固定数量的实施步骤。
 完整拥有者决策、跨域组合和真实恢复／并发保证不能由有限 oracle 替代。
-CT01—CT05 保持各自已验证的 r26 输入；CT06—CT31 消费 r27；完整 Contract 组合时需要单独核对兼容性。
+CT01—CT05 保持各自已验证的 r26 输入；CT06—CT32 消费 r27；完整 Contract 组合时需要单独核对兼容性。
 F00.3 的 Blueprint 完整性与接受机制继续原样复用；新 Contract 包与接受规则待领域定义闭合后完成。
-CT00—CT31 各自剩余 0 项；完整 Contract 和项目整体尚未完成。
+CT00—CT32 各自剩余 0 项；完整 Contract 和项目整体尚未完成。
 
-继续工作时先读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)，再按后继入口索引并读取 F07.3 独立计划及其权威输入。
-CT06—CT31 已关闭；其计划和审查记录供按需核对，不需要重复实施或重新审查。
+继续工作时先读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)，再按后继入口索引并读取 F07.4 独立计划及其权威输入。
+CT06—CT32 已关闭；其计划和审查记录供按需核对，不需要重复实施或重新审查。
 在当前 checkout 内先核对 branch/HEAD、working/staged/untracked；不要默认切到另一工作树，
 也不要把下方归档路线中的旧 next-action、unknown 或授权状态当作当前执行指令。
 换机按 [交接说明](plans/REPOSITORY_HANDOFF.md) 获取当前分支后执行同样读取顺序；
@@ -322,7 +330,7 @@ CT06—CT31 已关闭；其计划和审查记录供按需核对，不需要重�
 
 - 本机已从迁移 bundle 恢复并通过九资产锁校验、新工具环境准入及 CT10 6 场景／43 测试。2026-10-08 已通过 GitHub SSH 443 完成远端核对与 fetch；开发／备份分支仍与迁移交接一致，无新增上游提交。HTTPS 认证及 SSH 22 端口当前不可用，可经 `ssh.github.com:443` 并使用既有 `github.com` 主机密钥校验访问；本地成果尚未推送，推送仍需当次授权。
 
-- CT01-CT31 交付了有限基础 Schema／Fixture、执行、Context／Workspace／Conversation／Memory、Capability 身份／检查点、Provider 引用／生命周期消费、Artifact 身份／资格、Transformation 生命周期／完成、Skill 内容身份／分类、业务验证投影／准入、授权收缩／操作授权、Approval 原子使用／只缩小权限的控制、Credential 授权／材料释放、技术用量确认／Entry 应用、冲正／撤销／迟到原始项、Budget 授权／账本、Settlement 封账／重开／证明、数据分类／处理、同意／隐私、保留／保全／删除、脱敏／导出、内容安全、内容解释安全、Skill 安全、Artifact 扫描、事务发布／Inbox、会计决定应用及组合参考模型；合成输入与串行 CAS 不证明真实认证、分布式并发或持久事务；其余领域契约、F01 与拥有者的完整组合、完整 ConformanceSuite 和 ContractArtifactGate 尚未交付；
+- CT01-CT32 交付了有限基础 Schema／Fixture、执行、Context／Workspace／Conversation／Memory、Capability 身份／检查点、Provider 引用／生命周期消费、Artifact 身份／资格、Transformation 生命周期／完成、Skill 内容身份／分类、业务验证投影／准入、授权收缩／操作授权、Approval 原子使用／只缩小权限的控制、Credential 授权／材料释放、技术用量确认／Entry 应用、冲正／撤销／迟到原始项、Budget 授权／账本、Settlement 封账／重开／证明、数据分类／处理、同意／隐私、保留／保全／删除、脱敏／导出、内容安全、内容解释安全、Skill 安全、Artifact 扫描、事务发布／Inbox、会计决定应用、调度知识／外部副作用收敛及组合参考模型；合成输入与串行 CAS 不证明真实认证、分布式并发或持久事务；其余领域契约、F01 与拥有者的完整组合、完整 ConformanceSuite 和 ContractArtifactGate 尚未交付；
   后续 Application、集成、可靠性/安全/兼容、Kernel freeze 与部署/生产工作仍需各自验收。
 - CT09 底层 fixture checker 验证选中的 predicate 链；完整消费还需要排除同一 issuer／role／request 的冲突 current assertion。CT10 已在 Provider 与嵌套 CT09 消费入口补充检查，其它后继组合也必须落实该前置条件，不能把底层 primitive 单独作为完整拥有者裁决。
 - CT23 的防回退知识只覆盖成功纳入的来源观察。失败消费首次携带的撤回不会持久化；若随后把旧数据库重新声称为完整当前输入，有限模型可能重现旧 fixture 谓词。真实接入必须由 BusinessApplication／Consent Projection 保证跨请求完整、当前的受保护来源；失败尝试后的持久当前性仍待完整拥有者组合验证。

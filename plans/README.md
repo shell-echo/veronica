@@ -1,9 +1,14 @@
 # 实施切片计划索引
 
-[CT32 调度知识与外部副作用收敛](CT32_DISPATCH_KNOWLEDGE_AND_RECONCILIATION.md)
-为当前 `in_progress / dispatch-validation-review` 切片。锁定 accepted r27 member08
-与 ADR-BP04-003-R1，保留 Provider 观察、BP04 规范化结果与 BP02 语义完成边界。
-实施已完成；最终当前／无 Git 验证、必要独立审查和收尾尚待完成。
+[CT32 调度知识与外部副作用收敛](CT32_DISPATCH_KNOWLEDGE_AND_RECONCILIATION.md) 已
+`accepted / dispatch-knowledge-slice-closed`，本切片剩余 **0 项**。
+修正版当前／无 Git 各 **40 测试／40 场景**，未变 CT12 **42 项**回归通过。
+恢复重复日志 Major 已关闭，安全／可靠性和语义最终独立复审均 **0/0/0**。
+333 个运行输入前后匹配，临时导出已清理，相关命令全部退出。
+锁定 accepted r27 member08 与 ADR-BP04-003-R1，保留 Provider 观察、BP04 规范化结果
+与 BP02 语义完成边界，并真实组合 CT12 的当前结果消费。
+下一切片须独立索引 F07.4 资源生命周期、Lease、fencing 与时间，锁定 member08
+及 ADR-BP04-004-R1；完整 Contract／Application 仍未完成。
 
 [CT31 会计决定应用](CT31_ACCOUNTING_DECISION_APPLICATION.md) 已
 `accepted / accounting-application-slice-closed`，本切片剩余 **0 项**。
@@ -12,7 +17,7 @@ CT20 **36**、CT21 **35** 项回归通过。嵌套状态类型碰撞 Major 已�
 安全／可靠性和语义最终独立复审均 **0/0/0**。325 个运行输入前后匹配，
 临时导出已清理，相关命令全部退出。锁定 accepted r27 member08、member05 与
 ADR-BP04-002-R1，复用真实会计应用路径并保留语义决定／可靠应用／只读知识恢复边界。
-下一切片须独立索引 F07.3 调度知识与外部副作用收敛，锁定 member08 与
+后继 CT32 已完成 F07.3 调度知识与外部副作用收敛，锁定 member08 与
 ADR-BP04-003-R1，保留 unknown／重试条件及 BP02 语义完成所有权。
 
 [CT30 事务发布与 Inbox 应用](CT30_PUBLICATION_AND_INBOX.md) 已

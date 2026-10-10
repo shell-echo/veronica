@@ -60,13 +60,19 @@ def composite_digest(value):
 
 def state(value):
     """Include private caches and nested owner state, excluding schema machinery."""
-    if type(value) is dict: return {k:state(v) for k,v in value.items()}
-    if type(value) in (list,tuple): return type(value)(state(v) for v in value)
-    if type(value) is set: return ('set',sorted((state(v) for v in value),key=repr))
+    # Tag *every* input type: tagging only sets collides with an ordinary tuple
+    # whose contents happen to look like that tag. Tuple/dict keys and scalar
+    # types must retain their identities too, including bool versus int.
+    if type(value) is dict:
+        return ('dict',tuple((state(k),state(value[k])) for k in sorted(value,key=repr)))
+    if type(value) in (list,tuple,set):
+        values=[state(v) for v in value]
+        if type(value) is set: values.sort(key=repr)
+        return (type(value).__name__,tuple(values))
     if hasattr(value,'__dict__'):
-        return (type(value).__module__,type(value).__name__,
-                {k:state(v) for k,v in value.__dict__.items() if k not in ('schemas','_schemas')})
-    return value
+        return ('object',type(value).__module__,type(value).__name__,
+                state({k:v for k,v in value.__dict__.items() if k not in ('schemas','_schemas')}))
+    return ('scalar',type(value).__module__,type(value).__name__,value)
 
 
 def same(left,right):

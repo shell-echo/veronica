@@ -410,6 +410,39 @@ class AccountingApplicationTests(unittest.TestCase):
         altered['payload_digest'] += '\n'
         self.reject(b, altered)
 
+    def test_real_owner_set_type_corruption_blocks_all_actions(self):
+        b = Builder()
+        command = b.command(b.envelope())
+        b.m.apply(command)
+        key = next(k for k, value in b.m._owner._slots.items() if type(value) is set)
+        original = b.m._owner._slots[key]
+        b.m._owner._slots[key] = ('set', sorted(original, key=repr))
+        before = self.state(b.m)
+        for action in (lambda: b.m.knowledge(command['idempotency']),
+                       lambda: b.m.reconcile(command['idempotency']),
+                       lambda: b.m.apply(command)):
+            with self.assertRaises(v.Rejection) as caught: action()
+            self.assertEqual(caught.exception.code, 'owned-state-integrity')
+            self.assertEqual(self.state(b.m), before)
+
+    def test_other_container_and_scalar_corruption_cannot_alias(self):
+        base = Builder()
+        command = base.command(base.envelope())
+        base.m.apply(command)
+        for damage in ('list-tuple', 'object-tuple', 'boolean-integer'):
+            with self.subTest(damage=damage):
+                m = copy.deepcopy(base.m)
+                if damage == 'list-tuple':
+                    m._owner._history = tuple(m._owner._history)
+                elif damage == 'object-tuple':
+                    owner = m._owner
+                    m._owner = (type(owner).__module__, type(owner).__name__,
+                                {k: val for k, val in owner.__dict__.items() if k != 'schemas'})
+                else:
+                    m._replays[command['idempotency']]['result']['fixture_conformant'] = 1
+                with self.assertRaises(v.Rejection) as caught: m.knowledge(command['idempotency'])
+                self.assertEqual(caught.exception.code, 'owned-state-integrity')
+
 
 def run_cases():
     names = v.common.read_json(v.ROOT / 'fixtures/cases.json')['cases']

@@ -30,6 +30,8 @@
     "test_bootstrap_rejects_application_and_unused_history",
     "test_duplicate_outer_journal_rejected_on_recovery",
     "test_wrong_expected_watermark_rejected_atomically",
-    "test_outer_identity_and_digest_reject_trailing_newline"
+    "test_outer_identity_and_digest_reject_trailing_newline",
+    "test_real_owner_set_type_corruption_blocks_all_actions",
+    "test_other_container_and_scalar_corruption_cannot_alias"
   ]
 }

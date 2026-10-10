@@ -75,6 +75,8 @@ Only config plus the complete bounded CT31 journal restores a model. Journal has
 at most 64 events and 32 MiB; duplicate commands or unproved recoveries are rejected.
 Every public apply, knowledge and reconcile reconstructs that journal and compares
 all facts/indexes/cached receipts and nested owner state with type-strict equality.
+Every container, object and scalar retains an explicit type tag; an ordinary tuple
+cannot impersonate a set or an owner object, and bool cannot impersonate int.
 Corruption and partial loss reject without automatic repair or winner selection.
 Historical valid applications need not equal a later current watermark. Raw
 history/snapshot/resolve are inspection helpers, not whole-model integrity proofs.

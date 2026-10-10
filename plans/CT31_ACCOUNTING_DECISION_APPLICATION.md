@@ -103,6 +103,9 @@ candidate; findings must close before acceptance. Results are not platform Gates
 Stop affected writes on authority gaps, scope/input drift, failed tool admission,
 invalid evidence, unclosed findings or unexplained state changes. Preserve the
 reviewable diff; update this plan before changing scope. Roll back committed work
-with explicit follow-up commits, never reset shared history. No deviations yet.
+with explicit follow-up commits, never reset shared history. Initial independent
+reviews found one type-normalization Major; one concentrated correction preserves
+every runtime container/object/scalar type and adds nested corruption regressions.
+Final validation and re-review must close it; no authority/scope deviation.
 Following this slice, independently plan F07.3 dispatch knowledge/external effects;
 later work and full Contract/Application remain unsized, separate work.

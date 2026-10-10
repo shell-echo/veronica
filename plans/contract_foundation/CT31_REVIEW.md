@@ -12,3 +12,11 @@ merge accounting histories, provide a real durable store or complete Contract.
 Implementation preflight passed 26 CT31 tests before the final boundary additions.
 These are not the final combined acceptance results. Unchanged owner regressions
 passed CT18 73, CT19 31, CT20 36 and CT21 35 tests; all four commands ended.
+
+Both initial independent reviews found the same 1 Major: an internal set could
+collide with a same-shaped tuple in whole-state normalization. A real CT18 slot
+corruption still allowed public knowledge to return pending. The first candidate's
+four validation runs were stopped after this finding, with all four launchers
+exited; partial results are not acceptance evidence. One concentrated correction
+tags every container/object/scalar and adds real owner corruption regressions.
+Corrected combined validation and independent re-review are pending.

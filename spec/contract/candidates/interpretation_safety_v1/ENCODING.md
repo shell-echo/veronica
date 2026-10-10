@@ -103,7 +103,11 @@ actor/scope, intent projection and source identity/bytes must be proved. Unknown
 cross-owner requests cannot reserve another context's head. Initial absence and
 successors use exact CAS, immutable predecessor and complete payload references.
 Malformed requests, binding errors, noncanonical sets and structural defects reject
-atomically. Only explicitly enumerated domain gaps may issue unresolved. Damaged
+atomically. Before evaluating domain gaps, issuance checks the exact available
+policy/request prerequisite set and every available prerequisite graph branch,
+including forbidden governance outputs and cycles. Missing leaves cannot mask a
+known forbidden branch; stale or negative upstream inputs cannot skip this check.
+Only explicitly enumerated domain gaps may issue unresolved. Damaged
 or multiply-current heads stop consumption and issuance; no semantic winner is
 chosen. Missing source history or current knowledge is not repaired from a Boolean.
 
@@ -117,8 +121,9 @@ Only `["interpretation.mode","veronica","model_consume","1"]` can enter the data
 adapter, and the actual BP01 target must also be model_consume and the operation
 must be read. Each handle/authorize/fresh-consume step revalidates interpretation
 and delegates through actual CT26 -> CT22 -> CT15. Immutable adapter bindings tie
-handling to the same interpretation and content decision. No fresh consume may
-reuse a CT26, CT22 or CT15 cached consumption. The content operation only delegates
+handling to the same interpretation and content decision. Every fresh handle,
+authorize or consume request rejects CT26/CT22 cache reuse and, where applicable,
+CT15 cache reuse. The content operation only delegates
 upstream safety issuance or classification; it cannot bypass the interpretation
 check to handle, authorize or consume. Other modes need later action-specific
 integration before dispatch and are not executed using a read grant.

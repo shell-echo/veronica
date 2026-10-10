@@ -2,7 +2,7 @@
 
 ## Status and phases
 
-`in_progress / validation-and-review`. This independent slice implements F06.2 only.
+`in_progress / review-correction`. This independent slice implements F06.2 only.
 The clean execution baseline is locked in task context. Local implementation,
 validation, independent review and commits are authorized; push is not authorized.
 
@@ -120,3 +120,15 @@ closeout remain. Development tests passed 27 cases and unchanged CT26 passed 27 
 Protected intent projection,
 mode governance, observations and complete current inputs are finite trust premises;
 failed observations do not supply durable freshness. No broader maturity is inferred.
+
+
+## Open review correction
+
+Initial reviews identified two distinct Major findings: fresh outer requests can
+reuse cached inner handling/authorization results, and an upstream domain gap can
+skip structural prerequisite graph checks before unresolved issuance. The initial
+final four validation runs were cancelled as superseded; they are not passing
+evidence. Repair remains inside the declared owner/adapter/test whitelist. Add
+same-database successor/cache tests at CT26/CT22/CT15 boundaries and negative-upstream
+plus forbidden-graph initial/successor tests. Revalidate the corrected current/no-Git
+combination and obtain exact-candidate independent re-reviews before acceptance.

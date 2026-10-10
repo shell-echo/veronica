@@ -246,10 +246,11 @@ Minor 已关闭，安全／可靠性和语义最终独立复审均 **0/0/0**，�
 临时目录已移除，相关进程全部退出；见 [CT26 审查记录](plans/contract_foundation/CT26_REVIEW.md)。
 受保护的角色／来源映射、检测证据及规范化上游谓词仍是有限信任前提，不证明真实检测器效能。
 
-当前 [CT27 F06.2 内容解释安全](plans/CT27_INTERPRETATION_SAFETY.md) 为 `in_progress / validation-and-review`，
+当前 [CT27 F06.2 内容解释安全](plans/CT27_INTERPRETATION_SAFETY.md) 为 `in_progress / review-correction`，
 已锁定 accepted r27 member07 与 ADR-BP03R3-002-R1；实现逐模式独立资格、内容闭包、
 资源／作用域限制及实际 CT26／CT22／CT15 消费。实现已完成，开发期 27 项测试与未变 CT26
-27 项回归通过；最终当前／无 Git 验证和独立审查尚未完成。
+27 项回归通过；初审的缓存当前性及前置图结构两项 Major 已复现并修正，
+修正版最终当前／无 Git 验证和独立复审尚未完成。
 随后还有 F03/F04 与 F06 的剩余规则、F07—F11、
 F01 与各拥有者的完整组合、完整 Contract 收口和 Application；这些尚未拆成固定数量的实施步骤。
 完整拥有者决策、跨域组合和真实恢复／并发保证不能由有限 oracle 替代。

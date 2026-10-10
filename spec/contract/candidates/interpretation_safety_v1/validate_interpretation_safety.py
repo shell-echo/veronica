@@ -188,17 +188,25 @@ class Model(u.Model):
         return ordered([node['subject'] for node in nodes]), dict(input_bytes=next(node['byte_length'] for node in nodes if node['parent'] is None),
             expanded_bytes=sum(node['byte_length'] for node in nodes), nodes=len(nodes), depth=depth)
 
-    def _prerequisites(self, view, q, policy, intent, coverage):
-        need(q['prerequisites'] == policy['prerequisites'], 'interpretation-prerequisite-coverage')
+    def _prerequisites(self, view, q, policy, intent, coverage, structural_only=False):
+        if policy is not None:
+            need(q['prerequisites'] == policy['prerequisites'], 'interpretation-prerequisite-set-binding')
         rows, outcomes = {}, []
         for ref in q['prerequisites']:
-            p = self._safety._data._current(view, ref, 'interpretation-prerequisite', q)
+            if structural_only:
+                # Inspect every available branch before any missing/currentness
+                # gap can issue unresolved and conceal a known forbidden edge.
+                if c.key(ref) not in view.db.records: continue
+                p = view.db.resolve(ref, 'interpretation-prerequisite')
+                need((p['scope'],p['actor']) == (q['scope'],q['actor']), 'input-lineage')
+            else:
+                p = self._safety._data._current(view, ref, 'interpretation-prerequisite', q)
             sequence(p['dependencies'])
             need(p['context'] == q['context'] and p['subject'] in coverage, 'interpretation-prerequisite-binding')
             kind = p['decision']['kind']; issuer, positive = {'skill-safety-decision': ('BP03R3-SkillSafety','satisfied'),
                 'artifact-scan-decision': ('BP03R3-ArtifactScan','passed')}[kind]
             need(p['issuer'] == issuer and p['outcome'] in (positive,'denied','failed','unresolved'), 'interpretation-prerequisite-owner')
-            need(p['state'] == 'active', 'interpretation-prerequisite-inactive')
+            if not structural_only: need(p['state'] == 'active', 'interpretation-prerequisite-inactive')
             identity = c.slot(p['decision']); need(identity not in rows, 'interpretation-duplicate-prerequisite')
             rows[identity] = p
             outcomes.append('positive' if p['outcome'] == positive else p['outcome'])
@@ -209,6 +217,7 @@ class Model(u.Model):
             if ref == q['content_safety']: return
             need(identity not in trail, 'interpretation-prerequisite-cycle')
             p = rows.get(identity)
+            if structural_only and (p is None or p['decision'] != ref): return
             need(p is not None and p['decision'] == ref, 'interpretation-prerequisite-coverage')
             for dep in p['dependencies']: visit(dep, trail | {identity})
         for p in rows.values(): visit(p['decision'], set())
@@ -275,6 +284,13 @@ class Model(u.Model):
         # The exact upstream owned record must exist even when its current result is negative.
         upstream = self._safety.resolve(q['content_safety'], 'content-safety-decision')['request']
         need((upstream['context'],upstream['scope'],upstream['actor']) == (ctx['safety_context'],q['scope'],q['actor']), 'interpretation-content-binding')
+        policy = None
+        if c.key(q['policy']) in view.db.records:
+            policy = view.db.resolve(q['policy'], 'interpretation-policy')
+            need((policy['scope'],policy['actor']) == (q['scope'],q['actor']), 'input-lineage')
+            need(policy['context'] == q['context'], 'interpretation-policy-binding')
+        coverage, _ = self._closure(ctx['intent'], require_complete=False)
+        self._prerequisites(view, q, policy, ctx['intent'], coverage, structural_only=True)
         key = c.slot(q['context']); old = self._head(key)
         need(q['expected'] == old, 'interpretation-expected-current')
         if old is not None:
@@ -319,8 +335,10 @@ class Model(u.Model):
                 ref = self._adapters.get(c.key(dq['handling'])); need(ref is not None, 'interpretation-handling-binding-missing')
                 body = self.resolve(ref, 'interpretation-handling-binding')
                 need((body['context'],body['decision']) == (q['context'],q['decision']), 'interpretation-handling-drift')
-            if dq['operation'] == 'consume':
-                need((inner['issuer'],inner['idempotency']) not in self._safety._replays, 'historical-consumption-not-fresh')
+            need((inner['issuer'],inner['idempotency']) not in self._safety._replays and
+                 (dq['issuer'],dq['idempotency']) not in self._safety._data._replays, 'historical-consumption-not-fresh')
+            if dq['operation'] in ('authorize','consume'):
+                need(dq['authorization_request']['idempotency'] not in self._auth._replays, 'historical-consumption-not-fresh')
         result = self._safety.apply(dict(database=safety_db(view.db.data),request=inner,payload_digest=c.digest(inner)))
         self._auth = self._safety._auth
         if q['operation'] == 'data' and dq['operation'] == 'handle':

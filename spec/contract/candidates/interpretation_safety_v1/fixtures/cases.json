@@ -108,6 +108,14 @@
     {
       "name": "unreachable-closure-and-format",
       "test": "unreachable-closure-and-format"
+    },
+    {
+      "name": "all-data-layers-cache-currentness",
+      "test": "all-data-layers-cache-currentness"
+    },
+    {
+      "name": "structural-graph-before-domain-gaps",
+      "test": "structural-graph-before-domain-gaps"
     }
   ]
 }

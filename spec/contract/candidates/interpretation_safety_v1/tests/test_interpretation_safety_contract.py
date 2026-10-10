@@ -575,6 +575,59 @@ class ContractTests(unittest.TestCase):
 
 
 
+    def test_each_data_boundary_rejects_cached_inner_success_after_successor(self):
+        b=Builder();b.apply()
+        first=b.envelope('data');r1=b.m.apply(first);b.sync()
+        h1=r1['content_result']['data_result']['decision']
+        second=b.envelope('data');dq=second['request']['content_request']['data_request']
+        dq.update(idempotency='handling-successor',expected=h1)
+        r2=b.m.apply(self.resign(b,second));b.sync()
+        h2=r2['content_result']['data_result']['decision'];b.seed.d.handling=h2
+        self.assertNotEqual(h1,h2)
+        self.assertEqual(b.m._safety._data._handling[c.slot(b.seed.d.b.op)],h2)
+        self.assertEqual(b.m.apply(first),r1)  # Explicit historical outer replay only.
+        for content_cached in (True,False):
+            inner=copy.deepcopy(first['request']['content_request'])
+            if not content_cached: inner['idempotency']='new-content-wrapper-for-old-handling'
+            self.reject(b,b.envelope('data',content_request=inner),'historical-consumption-not-fresh')
+        auth_first=b.envelope('data',data_op='authorize')
+        a1=b.m.apply(auth_first)['content_result']['data_result']['authorization'];b.sync()
+        auth_second=copy.deepcopy(auth_first)
+        q=auth_second['request'];q['idempotency']='outer-auth-successor'
+        cq=q['content_request'];cq['idempotency']='content-auth-successor'
+        dq=cq['data_request'];dq['idempotency']='data-auth-successor'
+        dq['authorization_request'].update(idempotency='auth-successor',expected=a1)
+        a2=b.m.apply(self.resign(b,auth_second))['content_result']['data_result']['authorization'];b.sync()
+        self.assertNotEqual(a1,a2)
+        self.assertEqual(b.m._auth._decisions[c.slot(b.seed.d.b.op)],a2)
+        for layer in ('content','data','authorization'):
+            inner=copy.deepcopy(auth_first['request']['content_request'])
+            if layer!='content': inner['idempotency']='new-content-'+layer
+            if layer=='authorization': inner['data_request']['idempotency']='new-data-for-old-auth'
+            self.reject(b,b.envelope('data',content_request=inner),'historical-consumption-not-fresh')
+
+    def test_domain_gap_cannot_hide_structural_prerequisite_graph(self):
+        produced=ext('skill-safety-decision','produced-during-governance')
+        for with_head in (False,True):
+            b=Builder(intent_mutator=lambda intent:intent.update(produces=dict(kind=produced['kind'],id=produced['id'])))
+            if with_head: b.apply()
+            b.seed.policy=b.seed.advance(b.seed.policy,effect='deny')
+            self.assertEqual(b.apply('content')['content_result']['outcome'],'denied')
+            base=dict(scope=b.scope,actor=b.actor,valid_from=0,expires_at=100,
+                issuer='BP03R3-SkillSafety',context=b.context,decision=produced,
+                subject=b.intent['subject'],dependencies=[produced],outcome='satisfied',state='active')
+            prereq=b.add('interpretation-prerequisite','self',base)
+            b.policy=b.advance(b.policy,prerequisites=[prereq])
+            self.reject(b,b.envelope(prerequisites=[prereq]),'interpretation-governance-cycle')
+            self.reject(b,b.envelope(prerequisites=[]),'interpretation-prerequisite-set-binding')
+            # A missing unrelated leaf must not mask a known forbidden branch.
+            missing=ext('artifact-scan-decision','missing-leaf')
+            prereq=b.advance(prereq,dependencies=v.ordered([missing,produced]))
+            b.policy=b.advance(b.policy,prerequisites=[prereq])
+            self.reject(b,b.envelope(prerequisites=[prereq]),'interpretation-governance-cycle')
+
+
+
 CASES = {
     'exact-current-mode-predicate': 'test_current_allowed_is_exact_mode_predicate_only',
     'directed-model-read': 'test_directed_model_read_uses_actual_content_data_and_authorization',
@@ -603,6 +656,8 @@ CASES = {
     'intent-source-nonreuse': 'test_intent_recycle_and_uncommitted_source_projection_reject',
     'schema-source-and-bounds': 'test_schema_source_equivalence_and_limits',
     'unreachable-closure-and-format': 'test_truncated_referenced_closure_and_representation_pair_fail_closed',
+    'all-data-layers-cache-currentness': 'test_each_data_boundary_rejects_cached_inner_success_after_successor',
+    'structural-graph-before-domain-gaps': 'test_domain_gap_cannot_hide_structural_prerequisite_graph',
 }
 
 

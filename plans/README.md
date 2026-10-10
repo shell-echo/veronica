@@ -1,9 +1,10 @@
 # 实施切片计划索引
 
-[CT27 内容解释安全](CT27_INTERPRETATION_SAFETY.md) 当前 `in_progress / validation-and-review`。
+[CT27 内容解释安全](CT27_INTERPRETATION_SAFETY.md) 当前 `in_progress / review-correction`。
 锁定 accepted r27 member07 与 ADR-BP03R3-002-R1，保留逐模式资格、精确闭包／资源／作用域，
 以及实际 CT26／CT22／CT15 消费和各拥有者的独立边界。实现已完成，开发期 27 项测试、
-未变 CT26 27 项回归通过；最终当前／无 Git 验证与独立审查尚待闭合。
+未变 CT26 27 项回归通过；初审发现缓存当前性及前置图结构两项 Major，已复现并修正，
+修正版最终当前／无 Git 验证与独立复审尚待闭合。
 
 [CT26 内容安全](CT26_CONTENT_SAFETY.md) 已 `accepted / content-safety-slice-closed`，
 本切片剩余 **0 项**。当前／无 Git 各 **27 测试／27 场景**、未变 CT22 **32 项**回归通过；

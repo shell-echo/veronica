@@ -2,8 +2,9 @@
 
 [CT37 厂商中立可观测性](CT37_VENDOR_NEUTRAL_OBSERVABILITY.md)
 已 `in_progress / observability-validation`，锁定 accepted r27 member08 与
-ADR-BP04-008-R1；正在实现策略／关联、当前导出约束与遥测非权威边界。
-待完成实现、当前／无 Git 验证、独立审查和本地收口；未授权推送。
+ADR-BP04-008-R1；策略／关联、当前导出约束与遥测非权威边界已实现。
+当前 **33 测试／33 场景**、未变 CT18 **73 项**回归通过；
+待完成无 Git 验证、独立审查和本地收口；未授权推送。
 
 [CT36 平台事件与运维收敛](CT36_PLATFORM_EVENTS_AND_OPERABILITY.md)
 已 `accepted / event-operability-slice-closed`，本切片剩余 **0 项**。

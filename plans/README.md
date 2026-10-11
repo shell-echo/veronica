@@ -1,11 +1,14 @@
 # 实施切片计划索引
 
 [CT37 厂商中立可观测性](CT37_VENDOR_NEUTRAL_OBSERVABILITY.md)
-已 `in_progress / observability-validation`，锁定 accepted r27 member08 与
-ADR-BP04-008-R1；策略／关联、当前导出约束与遥测非权威边界已实现。
-初版当前／无 Git **33 测试／33 场景**、未变 CT18 **73 项**回归通过；
-规范字符串末尾校验已收紧，修正版当前 **34 测试／34 场景**通过；
-待完成修正版无 Git 验证、复审和本地收口；未授权推送。
+已 `accepted / observability-slice-closed`，本切片剩余 **0 项**。
+锁定 accepted r27 member08 与 ADR-BP04-008-R1；策略／关联、当前导出约束、
+遥测非权威边界及实际 CT18 多维原始 Entry 只读投影已交付。
+修正版当前／无 Git 各 **34 测试／34 场景**、未变 CT18 **73 项**回归通过；
+严格编码缺陷已关闭，最终安全／可靠性与语义独立复审均 **0/0/0**。
+373 个运行文件前后匹配，临时导出已清理，相关命令结束；未推送。
+下一项须独立索引 F07.9 ReliabilityProfile，锁定 member08 与 ADR-BP04-009-R1；
+完整 Contract／Application 尚未完成。
 
 [CT36 平台事件与运维收敛](CT36_PLATFORM_EVENTS_AND_OPERABILITY.md)
 已 `accepted / event-operability-slice-closed`，本切片剩余 **0 项**。
@@ -14,7 +17,7 @@ ADR-BP04-008-R1；策略／关联、当前导出约束与遥测非权威边界�
 安全／可靠性与语义独立审查均 **0/0/0**，无开放 finding。
 锁定 accepted r27 member08 与 ADR-BP04-007-R1；事件流／游标／显式缺口和丢失、
 运维结果闭包及真实 CT35 源事实／CT33 当前 fencing 定向消费已交付为有限候选。
-后继 F07.8 已独立索引为 CT37，锁定 member08 与 ADR-BP04-008-R1；
+后继 CT37 已完成 F07.8，锁定 member08 与 ADR-BP04-008-R1；
 完整 Contract／Application 尚未完成。
 
 [CT35 容量预留与有限公平性](CT35_CAPACITY_RESERVATION_AND_FAIRNESS.md)

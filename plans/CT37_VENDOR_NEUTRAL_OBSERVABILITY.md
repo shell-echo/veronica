@@ -2,10 +2,12 @@
 
 ## Status and phases
 
-`in_progress / observability-validation`. F07.8 is authorized for repository
-implementation, related validation, independent review and local commits. Phase A
-locks scope/authority, phase B implements the finite candidate, phase C validates
-and reviews an exact committed candidate before acceptance. Push is not authorized.
+`accepted / observability-slice-closed`. F07.8 has zero remaining slice items.
+Scope/authority, finite implementation, corrected current/no-Git validation and
+necessary independent review of the exact committed candidate are complete. Main
+owned core/integration, inspected all tests and implemented the final encoding
+correction after test ownership returned. All commands ended. Local commits are
+authorized; push is not. See the [review record](contract_foundation/CT37_REVIEW.md).
 
 ## Authority and ownership
 
@@ -123,12 +125,13 @@ correlation bindings and finite in-memory serialization are explicit limits; rej
 input is not a durable knowledge update. Actual export gateways must ensure complete
 current inputs and cannot present an older cut after a rejected revocation.
 
-Initial candidate verification: current/no-Git **33 tests / 33 scenarios** and
-unchanged CT18 **73 tests** passed. Main's subsequent strict terminal-encoding
-correction adds one scenario covering seven schema locations. The test writer has
-stopped and returned ownership; its commands ended. Main reviewed core paths and
-test assertions. Corrected current **34 tests / 34 scenarios** passed.
-Remaining slice work: corrected no-Git validation,
-independent exact candidate reviews, then acceptance documentation.
+Corrected current/no-Git validation each passed **34 tests / 34 scenarios**;
+unchanged CT18 **73 tests** passed. Seven strict terminal-encoding locations have
+positive and negative coverage. All **373** runtime files matched candidate, source
+and export before/after execution. Physical paths, AST/JSON, local links and diff
+checks passed. Final independent security/reliability and semantic reviews each
+reported **0 Blocker / 0 Major / 0 Minor**. No finding or slice item remains open.
+Owned exports were cleaned and test/reviewer processes ended. Blueprint, upstream
+candidates, tools and admitted environment stayed unchanged.
 Next independently plan F07.9 ReliabilityProfile
 under member08 and ADR-BP04-009-R1. Full Contract and Application remain unfinished.

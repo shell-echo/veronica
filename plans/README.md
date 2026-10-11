@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT35 容量预留与有限公平性](CT35_CAPACITY_RESERVATION_AND_FAIRNESS.md)
+为当前 `in_progress / capacity-verification` 切片；锁定 accepted r27 member08 与
+ADR-BP04-006-R1，原子多桶预留、生命周期与 CT34 定向消费已落地。
+当前 38 项测试及 CT34 的 38 项回归通过；无 Git 验证和独立审查待完成。
+
 [CT34 Provider 观察、物理交付与迁移](CT34_PROVIDER_OBSERVATIONS_DELIVERY_AND_MIGRATION.md)
 已 `accepted / provider-convergence-slice-closed`，本切片剩余 **0 项**。
 当前／无 Git 各 **38 测试／38 场景**、未变 CT32 **40 项**与 CT11 **37 项**回归通过；

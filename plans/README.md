@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT38 ReliabilityProfile](CT38_RELIABILITY_PROFILE.md) 已 `in_progress / verification-and-review`。
+锁定 accepted r27 member08、member00/01 与 ADR-BP04-009-R1；
+实现精确作用域的版本化策略、测量闭包和三态候选评价。
+有限实现已完成；剩余当前／无 Git 验证和独立审查收口；不产生正式 SLO、Gate 或生产承诺。
+
 [CT37 厂商中立可观测性](CT37_VENDOR_NEUTRAL_OBSERVABILITY.md)
 已 `accepted / observability-slice-closed`，本切片剩余 **0 项**。
 锁定 accepted r27 member08 与 ADR-BP04-008-R1；策略／关联、当前导出约束、

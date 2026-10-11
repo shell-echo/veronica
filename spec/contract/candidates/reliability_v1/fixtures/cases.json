@@ -1,0 +1,112 @@
+{
+  "cases": [
+    {
+      "test": "test_all_nine_obligation_categories_and_exact_fields"
+    },
+    {
+      "test": "test_bad_numeric_type_and_window_domain_reject"
+    },
+    {
+      "test": "test_before_window_end_is_unknown_then_current_evaluation_can_succeed"
+    },
+    {
+      "test": "test_crash_before_and_after_commit"
+    },
+    {
+      "test": "test_each_failed_target_is_not_satisfied"
+    },
+    {
+      "test": "test_exact_sixty_four_command_limit"
+    },
+    {
+      "test": "test_expiry_or_late_clock_change_invalidates_positive"
+    },
+    {
+      "test": "test_future_measurement_window_rejected_before_commit"
+    },
+    {
+      "test": "test_governed_recording_source_can_support_candidate_measurement"
+    },
+    {
+      "test": "test_history_replay_and_mutable_return_are_detached"
+    },
+    {
+      "test": "test_idempotent_replay_is_historical_only_and_payload_conflict_rejects"
+    },
+    {
+      "test": "test_known_policy_input_cannot_roll_back"
+    },
+    {
+      "test": "test_missing_category_wrong_direction_and_binary_requirement_reject"
+    },
+    {
+      "test": "test_missing_measurement_unknown_precedes_failed_target"
+    },
+    {
+      "test": "test_missing_source_wrong_source_kind_and_writer_reject"
+    },
+    {
+      "test": "test_multiple_current_head_or_bool_int_type_collision_fails_closed"
+    },
+    {
+      "test": "test_new_source_cut_invalidates_old_positive_and_re_evaluation"
+    },
+    {
+      "test": "test_no_profile_or_no_cut_never_positive"
+    },
+    {
+      "test": "test_owned_state_tampering_fails_closed"
+    },
+    {
+      "test": "test_policy_failure_model_window_and_contract_binding_exact"
+    },
+    {
+      "test": "test_profile_and_source_successors_need_new_current_evaluation"
+    },
+    {
+      "test": "test_profile_issue_wrong_scope_binding_contract_and_kinds_reject"
+    },
+    {
+      "test": "test_profile_predecessor_global_head_and_writer_CAS"
+    },
+    {
+      "test": "test_profile_successor_invalidates_old_evaluation_and_revocation"
+    },
+    {
+      "test": "test_same_input_slot_two_current_revisions_reject"
+    },
+    {
+      "test": "test_same_value_independent_observations_do_not_conflict"
+    },
+    {
+      "test": "test_satisfied_exact_consumption_and_no_grants"
+    },
+    {
+      "test": "test_scope_and_each_subject_binding_must_match_exactly"
+    },
+    {
+      "test": "test_source_and_measurement_order_duplicate_and_orphan_reject"
+    },
+    {
+      "test": "test_source_cut_and_evaluation_predecessor_CAS"
+    },
+    {
+      "test": "test_strict_whole_string_schema_rejects_lf_suffix"
+    },
+    {
+      "test": "test_telemetry_tf00_and_quality_are_not_source_authority"
+    },
+    {
+      "test": "test_unavailable_conflict_and_incomplete_cut_are_unknown"
+    },
+    {
+      "test": "test_wrong_measurement_issuer_requirement_and_binding_reject"
+    },
+    {
+      "test": "test_wrong_measurement_window_is_unknown"
+    },
+    {
+      "test": "test_wrong_source_digest_and_measurement_payload_reject"
+    }
+  ]
+}

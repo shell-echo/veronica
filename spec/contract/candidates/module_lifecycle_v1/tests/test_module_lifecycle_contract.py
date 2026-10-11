@@ -83,7 +83,7 @@ class Builder:
         body.update(changes)
         return c.record('module-package',self.cfg['module_id'],body,revision),v.ordered(deps)
 
-    def _source(self, role, outcome, action, revision=None):
+    def _source(self, role, outcome, action, revision=None, subject=None):
         kind=('minimum-test-admission' if self.cfg['purpose']=='restricted-test' else 'formal-admission') if role=='admission' else 'module-'+role+'-input'
         ident=c.digest(['ct39.source',self.m.config_digest,role])
         previous=self.m._sources.get(role)
@@ -92,12 +92,17 @@ class Builder:
             if role=='fencing' and action in ('finish','reconcile'): revision=int(self.m._fence['revision'])
             elif role=='fencing' and action=='begin':revision=int(self.m._fence['revision'])+1 if self.m._fence else 1
             elif previous is None:revision=1
-            else:revision=int(previous['revision'])+(known!=outcome)
+            else:
+                changed_subject = subject is not None and self.m._source_subjects.get((role,c.key(previous))) != subject
+                revision=int(previous['revision'])+(known!=outcome or changed_subject)
         return ext(kind,ident,str(revision))
 
     def envelope(self, action, data, *, now=None, outcomes=None, omit=(), source_revisions=None,
                  expires=None, expected='current', idempotency=None):
         self.seq+=1
+        data=copy.deepcopy(data)
+        if action=='define':data.setdefault('previous_definition',self.m._definition)
+        if action=='begin':data.setdefault('old_installation',self.m._installed)
         if now is None:now=max(self.m._now,1)
         q=dict(issuer=v.OWNER,actor=copy.deepcopy(self.cfg['actor']),scope=copy.deepcopy(self.cfg['scope']),
             environment=copy.deepcopy(self.cfg['environment']),location=self.cfg['location'],
@@ -114,7 +119,13 @@ class Builder:
             authority=v.authority(role,q['purpose'])
             old=self.m._guard_heads.get(role)
             revision=str(int(old['revision'])+1 if old else 1)
-            source=self._source(role,outcome,action,(source_revisions or {}).get(role))
+            subject=None
+            if role in ('admission','trust'):
+                if action=='begin':target=data['target']
+                elif action=='finish':target=self.m.resolve(data['intent'])['binding']['target']
+                else:target=self.m.resolve(data['installation'])['binding']
+                subject=copy.deepcopy(target if role=='admission' else dict(package=target['package']))
+            source=self._source(role,outcome,action,(source_revisions or {}).get(role),subject)
             body=dict(role=role,issuer=authority['id'],authority=authority,
                 command_digest=v.command_digest(self.m.config_digest,q),
                 config_digest=self.m.config_digest,purpose=q['purpose'],previous=old,
@@ -373,6 +384,61 @@ class ModuleTests(unittest.TestCase):
         result=b.begin('rollback',target=old,rollback_target=old['package'],source_revisions={'fencing':1})
         self.assertEqual(b.decision(result),'unresolved')
         self.assertEqual(b.m.resolve(b.m._installed)['binding'],new)
+
+    def test_admission_cannot_rebind_package_contract_or_configuration(self):
+        for drift in ('package','contract','configuration'):
+            with self.subTest(drift=drift):
+                b=Builder(initialize=False)
+                row=b.definition_row(contract_interfaces=v.ordered([ext('contract-interface','one'),ext('contract-interface','two')]))
+                b.define(row);b.package();b.begin();b.finish()
+                old=b.binding();b.package('2',b'new inert bytes')
+                target=b.binding('2') if drift=='package' else b.binding()
+                if drift=='contract':target['contract']=ext('contract-interface','two')
+                if drift=='configuration':target['configuration']=ext('module-configuration','two')
+                # Remove old installation with independent cleanup, preserving known admission binding.
+                b.begin('uninstall',target=old);b.finish()
+                e=b.envelope('begin',dict(operation='install',target=target,old=None,rollback_target=None),
+                    source_revisions={'admission':1})
+                self.reject(b,e,'admission-subject-rebind')
+                result=b.begin(target=target)
+                self.assertEqual(b.decision(result),'pending')
+                self.assertNotEqual(b.m.resolve(b.m._pending)['admission']['revision'],'1')
+
+    def test_provenance_source_cannot_rebind_another_package(self):
+        b=Builder().installed();old=b.binding();b.package('2',b'changed package')
+        e=b.envelope('begin',dict(operation='upgrade',target=b.binding('2'),old=old,rollback_target=old['package']),
+            source_revisions={'trust':1})
+        self.reject(b,e,'provenance-subject-rebind')
+        result=b.begin('upgrade',target=b.binding('2'),rollback_target=old['package'])
+        self.assertEqual(b.decision(result),'pending')
+        self.assertEqual(b.m._sources['trust']['revision'],'2')
+
+    def test_rollback_needs_fresh_subject_admission_not_historic_grant(self):
+        b=Builder().installed();old=b.binding();original=b.m.resolve(b.m._installed)['admission']
+        b.package('2',b'new package');b.begin('upgrade',target=b.binding('2'),rollback_target=old['package']);b.finish()
+        upgraded=b.m.resolve(b.m._installed)['admission'];self.assertNotEqual(upgraded,original)
+        result=b.begin('rollback',target=old,rollback_target=old['package'],source_revisions={'admission':1})
+        self.assertEqual(b.decision(result),'unresolved');self.assertIsNone(b.m._pending)
+        result=b.begin('rollback',target=old,rollback_target=old['package'])
+        self.assertEqual(b.decision(result),'pending');b.finish()
+        restored=b.m.resolve(b.m._installed)['admission']
+        self.assertNotIn(restored,(original,upgraded))
+
+    def test_definition_successor_binds_exact_predecessor_not_only_sequence(self):
+        b=Builder();old=b.m._definition;b.define()
+        row=b.definition_row('3')
+        self.reject(b,b.envelope('define',dict(definition=row,previous_definition=old)),
+                    'exact-definition-predecessor')
+        self.assertEqual(b.decision(b.define(row)),'registered')
+
+    def test_same_binding_reinstallation_rejects_old_installation_aba(self):
+        b=Builder().installed();old=b.binding();first=b.m._installed
+        b.begin('uninstall',target=old);b.finish();b.begin();b.finish()
+        second=b.m._installed;self.assertNotEqual(first,second)
+        self.assertEqual(b.m.resolve(second)['binding'],old)
+        data=dict(operation='uninstall',target=old,old=old,old_installation=first,rollback_target=None)
+        self.reject(b,b.envelope('begin',data),'exact-installation-predecessor')
+        self.assertEqual(b.decision(b.begin('uninstall',target=old)),'pending')
 
     def test_guard_missing_unknown_precedes_known_negative(self):
         b=Builder();e=b.envelope('begin',dict(operation='install',target=b.binding(),old=None,rollback_target=None),

@@ -121,7 +121,7 @@ class Model:
         self.config = copy.deepcopy(config); self.config_digest = c.digest(config)
         self._records = {}; self._bindings = {}; self._history = []; self._replays = {}
         self._head = None; self._now = 0; self._definition = None
-        self._guard_heads = {}; self._sources = {}; self._source_outcomes = {}; self._fence = None
+        self._guard_heads = {}; self._sources = {}; self._source_outcomes = {}; self._source_subjects = {}; self._fence = None
         self._installed = None; self._enabled = None; self._pending = None
         for ref in c.walk_refs(config): self._bind(ref)
         need(type(history) in (list, tuple) and len(history) <= 64, 'history-limit')
@@ -156,6 +156,12 @@ class Model:
             environment=q['environment'], location=q['location'], purpose=q['purpose'],
             request_digest=command_digest(self.config_digest, q), outcome=outcome, **extra), q)
 
+    def _admission_binding(self, q):
+        if q['action'] == 'begin': return q['data']['target']
+        if q['action'] == 'finish': return self._resolve(q['data']['intent'], 'module-intent')['binding']['target']
+        if q['action'] in ('enable', 'consume'): return self._installed_body()['binding']
+        common.reject('semantic', 'subject-action')
+
     def _guards(self, e, required):
         q = e['request']; by_role = {}; verdicts = {}
         for row in e['guards']:
@@ -172,6 +178,13 @@ class Model:
             source = g['source']; kind = ('minimum-test-admission' if q['purpose'] == 'restricted-test' else 'formal-admission') if role == 'admission' else 'module-' + role + '-input'
             need(source['kind'] == kind and source['id'] == c.digest(['ct39.source', self.config_digest, role]), 'source-identity')
             need(g['observed_at'] < g['expires_at'], 'guard-validity')
+            if role in ('admission', 'trust'):
+                target = self._admission_binding(q)
+                subject = target if role == 'admission' else dict(package=target['package'])
+                key = (role, c.key(source)); known_subject = self._source_subjects.get(key)
+                need(known_subject is None or same(known_subject, subject),
+                     'admission-subject-rebind' if role == 'admission' else 'provenance-subject-rebind')
+                self._source_subjects[key] = copy.deepcopy(subject)
             previous = self._sources.get(role); known = self._source_outcomes.get(c.key(source))
             need(known is None or known == g['outcome'], 'source-equivocation')
             stale = previous is not None and int(source['revision']) < int(previous['revision'])
@@ -251,6 +264,7 @@ class Model:
     def _publish(self, e):
         q = e['request']; field = 'definition' if q['action'] == 'define' else 'package'; row = q['data'][field]
         if field == 'definition':
+            need(q['data']['previous_definition'] == self._definition, 'exact-definition-predecessor')
             self._definition_body(row)
             need(int(row['ref']['revision']) == (int(self._definition['revision']) + 1 if self._definition else 1), 'definition-revision')
         else: self._package_body(row, q['data']['dependencies'])
@@ -274,6 +288,7 @@ class Model:
     def _begin(self, e):
         q = e['request']; d = q['data']; op = d['operation']; self._binding(d['target'])
         current = self._installed_body()
+        need(d['old_installation'] == self._installed, 'exact-installation-predecessor')
         need(d['old'] == (current['binding'] if current else None), 'operation-old-binding')
         if op == 'install': need(current is None and d['rollback_target'] is None, 'install-state')
         else:

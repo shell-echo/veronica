@@ -9,7 +9,9 @@ security/reliability and semantic reviews remain. No acceptance is claimed yet.
 
 The [plan](../CT39_MODULE_LIFECYCLE.md) owns the twelve-path change. Main owns core,
 schema, launcher, source catalog, integration and documentation. A scoped implementation
-agent owns tests/fixtures; independent reviewers are read-only and do not implement.
+agent wrote the initial tests/fixtures, stopped its commands and returned ownership.
+Main owns the integrated tests and added correction regressions; independent reviewers
+are read-only and do not implement.
 CT09 compound identity and CT07/CT02 primitives are actually byte-pinned and reused.
 CT33 and CT36 do not supply Module installation/retained-data semantics and are not
 relabeled as Module physical outcomes. No dependency, tool, upstream candidate or
@@ -19,7 +21,15 @@ Blueprint has changed. No original feasibility call or external operation ran.
 
 Unchanged CT09 regression passed **63 tests** through its isolated admitted launcher.
 Initial physical/no-symlink paths, candidate AST/JSON, local links and diff checks pass.
-Current/no-Git CT39 results and required independent review conclusions are still pending.
+Initial current tests passed 39 cases, but these bytes do not qualify for acceptance.
+Main identified a missing immutable admission-subject binding; independent semantic
+review confirmed a Major and withdrew its earlier zero-finding conclusion. Security
+review also identified the corresponding exact-package provenance binding, missing
+exact definition predecessor and same-binding reinstallation ABA. Initial security review
+reported **0 Blocker / 3 Major / 0 Minor**; initial semantic review **0 / 1 / 0**.
+The corrected implementation locks immutable admission/provenance subjects and exact
+definition/installation predecessors; five new regression cases bring the suite to 44.
+Corrected current/no-Git verification and final independent review remain pending.
 Development runs during oracle byte edits cannot certify a fixed delivered candidate.
 
 ## Limits and next work

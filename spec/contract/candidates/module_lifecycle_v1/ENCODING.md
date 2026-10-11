@@ -22,7 +22,11 @@ physical, fencing and cutover inputs. No owner gateway or completeness acquisiti
 implemented here; callers cannot make arbitrary untrusted claims authoritative.
 
 Rows are immutable; source identity is fixed per config/role, versions cannot roll back
-or equivocate. A fresh row referring to an older known source is unresolved, even if it
+or equivocate. Each admission source also binds its immutable exact package/Contract/
+configuration. Each provenance source binds its exact package, including the package
+Digest's source/signature/review closure. Fresh bridge rows cannot rebind those subjects;
+another subject needs a new current source. Other role sources are protected policy/
+owner input bases; their per-command predicate rows still bind the entire request. A fresh row referring to an older known source is unresolved, even if it
 says permit. Missing/expired/unknown required inputs dominate refusal; a complete
 conclusive negative cut is denied. Malformed bindings, duplicate current roles or
 same-reference equivocation are rejected transactionally. Rejection retains no newly
@@ -59,7 +63,10 @@ The dependency graph may share a node. No solver, implicit range or latest fallb
 
 Every request carries issuer, authenticated actor, scope, environment/location, purpose,
 policy, clock/epoch, action and full action payload, idempotency, exact command predecessor
-and monotonic integer time. Config and full request bind all input rows. Schema is closed;
+and monotonic integer time. In addition to the command CAS, definition updates bind the
+exact previous definition reference (or absence), and lifecycle intents bind the exact
+old installation reference (or absence), preventing same-binding reinstall ABA.
+Config and full request bind all input rows. Schema is closed;
 integers exclude integral floats and booleans; reference revision/Digest lexical ends
 are strict. At most 64 committed requests and 1024 owned records are modeled.
 

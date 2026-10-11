@@ -4,6 +4,9 @@
       "test": "test_actual_ct09_surface_and_lineage_are_consumed"
     },
     {
+      "test": "test_admission_cannot_rebind_package_contract_or_configuration"
+    },
+    {
       "test": "test_bad_receipt_binding_digest_and_fence_leave_intent_atomic"
     },
     {
@@ -14,6 +17,9 @@
     },
     {
       "test": "test_definition_requires_actual_ct09_surface_and_scope"
+    },
+    {
+      "test": "test_definition_successor_binds_exact_predecessor_not_only_sequence"
     },
     {
       "test": "test_disable_withdraws_use_before_uninstall_cleanup"
@@ -73,6 +79,9 @@
       "test": "test_presence_signature_and_integrity_do_not_install"
     },
     {
+      "test": "test_provenance_source_cannot_rebind_another_package"
+    },
+    {
       "test": "test_reconcile_old_unchanged_preserves_disabled_installed_binding"
     },
     {
@@ -85,7 +94,13 @@
       "test": "test_retained_data_and_cleanup_unknowns_keep_uninstall_reserved"
     },
     {
+      "test": "test_rollback_needs_fresh_subject_admission_not_historic_grant"
+    },
+    {
       "test": "test_rollback_revoked_trust_and_stale_fence_cannot_reinstall"
+    },
+    {
+      "test": "test_same_binding_reinstallation_rejects_old_installation_aba"
     },
     {
       "test": "test_same_idempotency_replay_and_changed_payload_conflict"

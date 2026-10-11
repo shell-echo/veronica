@@ -40,11 +40,15 @@ optional signature references never confer authenticity or admission. No file is
 or extracted. Dependency metadata is protected owner input, not dependency installation.
 
 Requests bind exact actor/scope/environment/purpose/policy, operation, full payload,
-idempotency and expected-current CAS. Current protected input cuts bind each exact
+idempotency and expected-current CAS. Definition successors and lifecycle intents also
+bind the exact definition/installation predecessor, independently of the command head. Current protected input cuts bind each exact
 request and all subject bytes, with per-role immutable revisions and no rollback or
 same-slot ambiguity. Missing/unknown/stale required inputs are unresolved, conclusive
 negative inputs denied. Restricted-test admission and final operation authorization
-remain separate. A protected exact fixture/purpose, inert-only byte/resource limits,
+remain separate. Every immutable admission source binds its exact package/Contract/
+configuration; every provenance source binds its exact package (including transitive
+source/signature/review refs). Their subjects cannot be rebound by a fresh input row.
+Subject changes require a new current owner source; rollback cannot revive a stale one. A protected exact fixture/purpose, inert-only byte/resource limits,
 cleanup and reconciliation owners bind the positive synthetic test context. Every
 decision/local successor/idempotency/publication intent commits
 atomically in the finite in-memory oracle; publication is not transported.

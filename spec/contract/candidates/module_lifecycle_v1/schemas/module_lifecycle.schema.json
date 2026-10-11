@@ -407,13 +407,24 @@
               "type": "null"
             }
           ]
+        },
+        "old_installation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
         "operation",
         "target",
         "old",
-        "rollback_target"
+        "rollback_target",
+        "old_installation"
       ],
       "additionalProperties": false
     },
@@ -521,10 +532,21 @@
       "properties": {
         "definition": {
           "$ref": "#/$defs/record"
+        },
+        "previous_definition": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
-        "definition"
+        "definition",
+        "previous_definition"
       ],
       "additionalProperties": false
     },

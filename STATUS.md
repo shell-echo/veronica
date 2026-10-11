@@ -1,6 +1,6 @@
 # Veronica 项目状态
 
-> 最后更新：2026-10-10
+> 最后更新：2026-10-11
 
 **当前选定已接受 Blueprint 为 r27；BP01 执行状态机补全已按所有者确认的精确方案落库。**
 r27 包含闭合 WorkOrder／AgentRun 状态、转换和收敛规则；当前／无 Git strict accepted-consumption 均通过。
@@ -322,8 +322,12 @@ CT20 **36**、CT21 **35** 项回归通过。嵌套状态类型碰撞 Major 已�
 边界仍是受保护完整输入、单槽单次清理或销毁尝试、有限内存事务及定向 CT32 组合，
 不证明物理 absence、跨槽全局复用、真实并发或持久化。
 
-下一切片须独立索引 **F07.5 Provider 观察、物理交付与迁移**，锁定 accepted r27
-member08 与 ADR-BP04-005-R1，保留 Provider 观察、交付回执、迁移与语义完成的独立所有权。
+[CT34 F07.5 Provider 观察、物理交付与迁移](plans/CT34_PROVIDER_OBSERVATIONS_DELIVERY_AND_MIGRATION.md)
+当前为 `in_progress / provider-convergence-verification`。锁定 accepted r27 member08 与
+ADR-BP04-005-R1；有限实现已落地，最终验证、独立审查和收尾尚未完成。
+Provider 观察与冲突、交付范围／回执闭包及迁移 fencing 保留各自所有权，
+实际消费 CT32／CT11；BP01 typed recovery mapping 和 CT33 migration handoff 组合尚未交付。
+后继须独立索引 F07.6 容量预留与有限公平性，锁定 member08 与 ADR-BP04-006-R1。
 随后还有 F03/F04 与 F06 的剩余规则、F07—F11、
 F01 与各拥有者的完整组合、完整 Contract 收口和 Application；这些尚未拆成固定数量的实施步骤。
 完整拥有者决策、跨域组合和真实恢复／并发保证不能由有限 oracle 替代。
@@ -331,7 +335,7 @@ CT01—CT05 保持各自已验证的 r26 输入；CT06—CT33 消费 r27；完�
 F00.3 的 Blueprint 完整性与接受机制继续原样复用；新 Contract 包与接受规则待领域定义闭合后完成。
 CT00—CT33 各自剩余 0 项；完整 Contract 和项目整体尚未完成。
 
-继续工作时先读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)，再按后继入口索引并读取 F07.5 独立计划及其权威输入。
+继续工作时先读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)，再读取当前 CT34 独立计划及其权威输入。
 CT06—CT33 已关闭；其计划和审查记录供按需核对，不需要重复实施或重新审查。
 在当前 checkout 内先核对 branch/HEAD、working/staged/untracked；不要默认切到另一工作树，
 也不要把下方归档路线中的旧 next-action、unknown 或授权状态当作当前执行指令。

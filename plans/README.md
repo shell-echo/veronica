@@ -1,5 +1,9 @@
 # 实施切片计划索引
 
+[CT34 Provider 观察、物理交付与迁移](CT34_PROVIDER_OBSERVATIONS_DELIVERY_AND_MIGRATION.md)
+为当前 `in_progress / provider-convergence-verification` 切片；锁定 r27 member08 与
+ADR-BP04-005-R1。实现已落地，最终验证、独立审查和收尾尚待完成。
+
 [CT33 资源生命周期、Lease、fencing 与时间](CT33_RESOURCE_LIFECYCLE_LEASE_AND_TIME.md) 已
 `accepted / resource-lifecycle-slice-closed`，本切片剩余 **0 项**。
 当前／无 Git 各 **33 测试／33 场景**、未变 CT32 **40 项**回归通过；

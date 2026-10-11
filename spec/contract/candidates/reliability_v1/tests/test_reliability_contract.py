@@ -451,7 +451,8 @@ class ReliabilityTests(unittest.TestCase):
         self.assertFalse(b.m.status()['candidate_applicable'])
         s,m=b.readings(suffix='-v2');b.observe(sources=s,measurements=m,now=11)
         b.evaluate(now=11);self.assertTrue(b.m.status()['candidate_applicable'])
-        s,m=b.readings(suffix='-v3');b.observe(sources=s,measurements=m,now=12)
+        more_s,more_m=b.readings(suffix='-v3')
+        b.observe(sources=v.ordered(s+more_s),measurements=v.ordered(m+more_m),now=12)
         self.assertFalse(b.m.status()['candidate_applicable'])
         b.evaluate(now=12);self.assertTrue(b.m.status()['candidate_applicable'])
         with self.assertRaises(v.Rejection):b.m.consume(original)
@@ -480,6 +481,38 @@ class ReliabilityTests(unittest.TestCase):
         for i in range(63):b.apply('advance',{},now=1)
         self.assertEqual(len(b.m.history()),64)
         self.rejected(b,b.envelope('advance',{},now=1),'history-limit')
+
+    def test_known_conflict_cannot_be_omitted_by_complete_successor(self):
+        for complete in (True, False):
+            with self.subTest(complete=complete):
+                b=self.ready();old_s,old_m=b.readings()
+                s,m=b.readings(failed={'rto'},suffix='-conflict')
+                bad=next(row for row in m if row['payload']['measurement']['requirement']['id']=='rto')
+                source=next(row for row in s if row['ref']==bad['payload']['sources'][0])
+                b.observe(sources=v.ordered(old_s+[source]) if complete else [source],
+                    measurements=v.ordered(old_m+[bad]) if complete else [bad],complete=complete)
+                b.evaluate()
+                self.assertEqual(b.m.resolve(b.m._evaluation)['outcome'],'unknown')
+                old_cut=dict(previous=b.m._cut,profile=b.m._profile,binding_digest=c.digest(b.profile),
+                    window=b.profile['window'],complete=True,sources=old_s,measurements=old_m)
+                self.rejected(b,b.envelope('observe',old_cut),'source-cut-omission')
+                self.assertFalse(b.m.status()['candidate_applicable'])
+                b.observe(sources=v.ordered(old_s+[source]),measurements=v.ordered(old_m+[bad]))
+                b.evaluate()
+                self.assertEqual(b.m.resolve(b.m._evaluation)['outcome'],'unknown')
+
+    def test_integral_floats_are_rejected_before_canonicalization(self):
+        for field in ('now','expires_at','window','threshold'):
+            with self.subTest(field=field):
+                b=Builder(issue=False);p=copy.deepcopy(b.profile)
+                if field=='expires_at':p['expires_at']=50.0
+                if field=='window':p['window']['start']=0.0
+                if field=='threshold':
+                    row=p['requirements'][0];body=copy.deepcopy(row['payload'])
+                    body['threshold']=float(body['threshold'])
+                    p['requirements'][0]=c.record(row['ref']['kind'],row['ref']['id'],body)
+                e=b.envelope('issue_profile',dict(previous=None,profile=p),now=1.0 if field=='now' else 1)
+                self.rejected(b,e,'integer-only')
 
     def test_no_profile_or_no_cut_never_positive(self):
         b=Builder(issue=False)

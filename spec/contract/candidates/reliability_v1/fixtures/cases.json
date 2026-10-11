@@ -34,6 +34,12 @@
       "test": "test_idempotent_replay_is_historical_only_and_payload_conflict_rejects"
     },
     {
+      "test": "test_integral_floats_are_rejected_before_canonicalization"
+    },
+    {
+      "test": "test_known_conflict_cannot_be_omitted_by_complete_successor"
+    },
+    {
       "test": "test_known_policy_input_cannot_roll_back"
     },
     {

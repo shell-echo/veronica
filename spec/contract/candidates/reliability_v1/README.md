@@ -23,7 +23,9 @@ All mutating commands belong to Reliability Profile Authority. `observe` only re
 its consumption of protected source facts/recordings and measurement data; it neither
 issues those source facts nor changes any source owner. Support records must be complete,
 byte/Digest consistent and exactly match each measurement's target, window and value.
-Source trust, complete current cuts and truthful measurement values are explicit fixture
+A complete successor retains every already-known measurement for the same exact profile;
+conflicts cannot disappear by dropping records. No measurement-withdrawal/correction
+protocol is modeled. Source trust, complete current cuts and truthful measurement values are explicit fixture
 premises. Naming an issuer and hashing its payload are not authentication. Configuration
 references are protected current projections; this slice does not implement upstream
 BP02 identity/lifecycle resolvers or full BP04 instrumentation/gateway composition.

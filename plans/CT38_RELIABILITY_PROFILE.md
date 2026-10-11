@@ -40,7 +40,10 @@ explicit binary completion, not telemetry-based inference.
 
 Protected complete source-cut successors bind the exact profile/subject/window/input
 and all included immutable source-fact or governed Recording measurements. Source
-payload Digests, order and source predecessor are checked. Missing, unavailable,
+payload Digests, order and source predecessor are checked. A complete successor for
+the same exact profile must retain every measurement already accepted for that profile,
+including observations in incomplete cuts; known conflicts cannot silently disappear.
+This finite slice has no measurement-withdrawal/correction protocol. Missing, unavailable,
 conflicting or incomplete-window required measurements produce `unknown`; with complete
 unambiguous measurements any missed target produces `not_satisfied`, otherwise
 `satisfied`. Unknown takes precedence over a known failed target as required by the ADR.
@@ -49,7 +52,8 @@ positive consumption immediately; observation ingestion never rewrites an evalua
 Consumers must match every exact binding and unique current profile/evaluation/cut.
 
 At most 64 commands and 512 local facts; complete-history reconstruction, typed state
-integrity, payload-bound idempotency and staged crash-window simulation. Protected clock
+integrity, payload-bound idempotency and staged crash-window simulation. Numeric fields admit exact integers only, including rejection
+of integral Python floats before JSON Schema/JCS canonicalization. Protected clock
 has one epoch, no global clock ordering. Input ingestion and the local journal are a
 finite oracle, not a distributed transaction, measurement instrumentation or real durable
 store. Rejected input does not persist knowledge; a real adapter must never present an
@@ -99,7 +103,7 @@ Physical/no-symlink path, whitelist, JSON/AST/local-link and diff checks. Existi
 admitted Darwin arm64 environment only; manual Python always -I -S -B. Current and
 no-Git identical-byte isolated tests/fixtures and unchanged CT02 helper regression.
 Required cases: every target field, three evaluation outcomes, missing/conflicting/
-wrong-window measurements, exact source integrity, wrong writer/scope/region/Binding,
+wrong-window measurements, known-measurement omission and conflict retention, exact source integrity, wrong writer/scope/region/Binding,
 profile/evaluation/source CAS, supersession/revocation/expiry, duplicate replay and
 conflict, corruption/multiple heads, both commit windows, strict whole-string encoding,
 no telemetry/TF00/quality or maturity grant. Independent safety/reliability and semantic

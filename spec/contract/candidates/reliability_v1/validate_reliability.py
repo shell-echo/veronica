@@ -84,6 +84,13 @@ class Schemas:
 
     def check(self, value, definition):
         common.json_value(value); c.labels(value)
+        def integers_only(x):
+            need(type(x) is not float, 'integer-only')
+            if type(x) is dict:
+                for child in x.values(): integers_only(child)
+            elif type(x) is list:
+                for child in x: integers_only(child)
+        integers_only(value)
         need(definition in self.validator.schema['$defs'], 'schema-definition')
         validator = self.validator.evolve(schema={'$ref': self.validator.schema['$id'] + '#/$defs/' + definition})
         need(next(validator.iter_errors(value), None) is None, 'schema')
@@ -111,7 +118,7 @@ class Model:
         self.inputs = contract_inputs()
         self._records = {}; self._bindings = {}; self._history = []; self._replays = {}
         self._head = None; self._profile = None; self._cut = None; self._evaluation = None; self._now = 0
-        self._input_versions = {}
+        self._input_versions = {}; self._known_measurements = {}
         for ref in c.walk_refs(config): self._bind(ref)
         need(type(history) in (list, tuple) and len(history) <= 64, 'history-limit')
         for envelope in history:
@@ -220,6 +227,9 @@ class Model:
                 used.add(c.key(ref))
             self._store(row)
         need(used == set(sources), 'unused-support')
+        known = self._known_measurements.setdefault(c.key(self._profile), set())
+        need(not data['complete'] or known <= seen, 'source-cut-omission')
+        known.update(seen)
         self._cut = self._successor('reliability-measurement-cut', self._cut, data, q)
         return self._cut
 

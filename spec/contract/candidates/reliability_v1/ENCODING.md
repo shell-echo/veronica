@@ -32,6 +32,9 @@ Measurements bind the same profile/target/body Digest and include a same-clock w
 bind exactly the same measurement; only immutable `source-fact` or governed
 `runtime-recording` kinds from configured owners are accepted. Extra unused support,
 duplicate identity, borrowed Digest or wrong target/profile is rejected atomically.
+A complete successor must include every measurement previously accepted for the exact
+profile, including measurements from incomplete cuts. A later subset cannot erase known
+conflict. This finite slice has no evidence-withdrawal/correction protocol.
 Repeated equal values from distinct observations are consistent; differing values or
 partial windows remain unknown. Measured windows cannot end in the future of import.
 

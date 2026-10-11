@@ -1,0 +1,121 @@
+{
+  "cases": [
+    {
+      "test": "test_actual_ct09_surface_and_lineage_are_consumed"
+    },
+    {
+      "test": "test_bad_receipt_binding_digest_and_fence_leave_intent_atomic"
+    },
+    {
+      "test": "test_complete_inert_package_and_dependency_closure"
+    },
+    {
+      "test": "test_conclusive_negative_admission_or_security_denies"
+    },
+    {
+      "test": "test_definition_requires_actual_ct09_surface_and_scope"
+    },
+    {
+      "test": "test_disable_withdraws_use_before_uninstall_cleanup"
+    },
+    {
+      "test": "test_expired_guard_yields_unresolved"
+    },
+    {
+      "test": "test_formal_admission_remains_unresolved_without_gate"
+    },
+    {
+      "test": "test_guard_missing_unknown_precedes_known_negative"
+    },
+    {
+      "test": "test_guard_source_stale_and_equivocation_fail_closed"
+    },
+    {
+      "test": "test_guard_wrong_owner_command_and_source_reject"
+    },
+    {
+      "test": "test_history_and_detached_views"
+    },
+    {
+      "test": "test_immutable_package_revision_cannot_rebind"
+    },
+    {
+      "test": "test_install_enable_consume_are_separate_and_nongrants"
+    },
+    {
+      "test": "test_known_source_highwater_cannot_restore_old_permit"
+    },
+    {
+      "test": "test_missing_credential_is_unknown_and_refusal_is_denied"
+    },
+    {
+      "test": "test_new_admission_cut_cannot_enable_old_installation"
+    },
+    {
+      "test": "test_owned_state_corruption_fails_closed"
+    },
+    {
+      "test": "test_package_bytes_lengths_digests_and_paths_are_atomic"
+    },
+    {
+      "test": "test_package_dependency_closure_and_supported_set_reject"
+    },
+    {
+      "test": "test_pending_intent_new_fence_blocks_reconcile_and_keeps_reservation"
+    },
+    {
+      "test": "test_pending_intent_same_fence_rejects_new_operation_then_reconciles"
+    },
+    {
+      "test": "test_precommit_and_after_commit_response_loss"
+    },
+    {
+      "test": "test_presence_signature_and_integrity_do_not_install"
+    },
+    {
+      "test": "test_reconcile_old_unchanged_preserves_disabled_installed_binding"
+    },
+    {
+      "test": "test_rejected_current_head_and_clock_rollback_do_not_mutate"
+    },
+    {
+      "test": "test_required_role_table_and_duplicate_guard_reject"
+    },
+    {
+      "test": "test_retained_data_and_cleanup_unknowns_keep_uninstall_reserved"
+    },
+    {
+      "test": "test_rollback_revoked_trust_and_stale_fence_cannot_reinstall"
+    },
+    {
+      "test": "test_same_idempotency_replay_and_changed_payload_conflict"
+    },
+    {
+      "test": "test_stale_admission_cannot_finish_but_reconcile_can_clear"
+    },
+    {
+      "test": "test_strict_lexical_and_numeric_encoding_rejects"
+    },
+    {
+      "test": "test_uninstall_cleanup_survives_revoked_admission_and_trust"
+    },
+    {
+      "test": "test_uninstall_requires_retained_data_and_bp04_cleanup"
+    },
+    {
+      "test": "test_unknown_physical_effects_precede_guard_refusal"
+    },
+    {
+      "test": "test_unknown_physical_effects_reserve_location_and_reconcile_same_intent"
+    },
+    {
+      "test": "test_upgrade_and_rollback_bind_exact_old_new_and_fresh_fence"
+    },
+    {
+      "test": "test_upgrade_old_new_contract_configuration_and_target_drift_reject"
+    },
+    {
+      "test": "test_wrong_actor_scope_and_environment_reject"
+    }
+  ]
+}

@@ -370,7 +370,9 @@ FIFO／队列边界、当前唯一 attachment、版本化生命周期及真实 C
 已知冲突证据遗漏 Major 与整数编码问题已关闭，最终安全／可靠性和语义独立复审均 **0/0/0**。
 381 个运行文件前后匹配，临时导出已清理，相关命令结束；
 见 [CT38 审查记录](plans/contract_foundation/CT38_REVIEW.md)。
-下一项是 F08.1 Module 生命周期，须独立索引计划并锁定 member09 与 ADR-BP02R3-001-R1。
+[CT39 F08.1 Module 生命周期](plans/CT39_MODULE_LIFECYCLE.md) 已 `in_progress / verification-and-review`；
+锁定 member09 与 ADR-BP02R3-001-R1，当前实施有限定义／包闭包和独立生命周期。
+剩余当前／无 Git 验证、必要独立审查与收口；下一项为独立计划的 F08.2 Provider 配置与激活。
 随后还有 F03/F04 与 F06 的剩余规则、F08—F11、
 F01 与各拥有者的完整组合、完整 Contract 收口和 Application；这些尚未拆成固定数量的实施步骤。
 完整拥有者决策、跨域组合和真实恢复／并发保证不能由有限 oracle 替代。

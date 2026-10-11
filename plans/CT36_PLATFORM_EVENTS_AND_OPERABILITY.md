@@ -2,12 +2,11 @@
 
 ## Status and phases
 
-`in_progress / event-operability-verification`. F07.7 is indexed before Contract
-writes. Main owns core design, implementation and integration; the bounded test
-writer has returned tests/fixtures ownership after its processes ended. Implementation
-and current validation are complete; no-Git validation and independent review remain. Exact execution baseline
-is held in task context. Local implementation, verification, necessary independent
-review and commits are authorized; push is not authorized.
+`accepted / event-operability-slice-closed`. F07.7 has zero remaining slice items.
+Implementation, current/no-Git validation, necessary independent review and local
+commits are complete. Main owned core/integration; the scoped test writer returned
+ownership after its processes ended. No push is authorized.
+See the [review record](contract_foundation/CT36_REVIEW.md) for evidence and limits.
 
 ## Authority and ownership
 
@@ -119,12 +118,23 @@ CAS/rebinding/idempotency, typed reconstruction and both commit failure windows.
 Independent non-writing security/reliability and semantic reviewers inspect an
 exact committed candidate; all necessary findings close before acceptance.
 
+## Accepted verification result
+
+Current checkout and no-Git export each passed **33 tests / 33 scenarios**.
+Unchanged CT35 **38** and CT33 **33** regression tests passed. All **365** committed
+runtime files matched source/export bytes before and after execution. JSON/AST,
+local links, exact physical paths/whitelist and diff checks passed. Independent
+non-writing security/reliability and semantic reviewers examined the exact committed
+candidate and each reported **0 Blocker / 0 Major / 0 Minor**. No finding remains
+open. Test/reviewer commands ended and owned temporary exports were removed.
+No Blueprint, upstream candidate, tool dependency or admitted environment changed.
+
 ## Stop, rollback, deviations and remaining risks
 
 Stop affected writes on authority/input drift, unexplained worktree changes,
 invalid tools/evidence or unresolved necessary findings. Update this plan before
 material input/scope/validation changes. Preserve a reviewable diff; rollback uses
-a new explicit commit, never reset or shared-history rewriting. No deviation yet.
+a new explicit commit, never reset or shared-history rewriting. No material deviation occurred.
 Protected source authenticity, complete current journals (including after rejected
 attempts), simulated authority convergence and finite in-memory serialization remain
 limits. A rejected transaction cannot persist newly supplied negative owner inputs;

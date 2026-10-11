@@ -1,15 +1,21 @@
 # 实施切片计划索引
 
 [CT34 Provider 观察、物理交付与迁移](CT34_PROVIDER_OBSERVATIONS_DELIVERY_AND_MIGRATION.md)
-为当前 `in_progress / provider-convergence-verification` 切片；锁定 r27 member08 与
-ADR-BP04-005-R1。实现已落地，最终验证、独立审查和收尾尚待完成。
+已 `accepted / provider-convergence-slice-closed`，本切片剩余 **0 项**。
+当前／无 Git 各 **38 测试／38 场景**、未变 CT32 **40 项**与 CT11 **37 项**回归通过；
+349 个运行输入前后匹配，临时导出已清理，相关命令结束。
+3 项 Major 与 1 项 Minor 已关闭，安全／可靠性与语义最终独立复审均 **0/0/0**。
+锁定 accepted r27 member08 与 ADR-BP04-005-R1；Provider 观察、交付回执与迁移结果
+及实际 CT32／CT11 消费已交付为有限候选；完整 BP01 recovery／CT33 handoff 组合仍待后继。
+下一项须独立索引 F07.6 容量预留与有限公平性，锁定 member08 与 ADR-BP04-006-R1；
+完整 Contract／Application 尚未完成。
 
 [CT33 资源生命周期、Lease、fencing 与时间](CT33_RESOURCE_LIFECYCLE_LEASE_AND_TIME.md) 已
 `accepted / resource-lifecycle-slice-closed`，本切片剩余 **0 项**。
 当前／无 Git 各 **33 测试／33 场景**、未变 CT32 **40 项**回归通过；
 安全／可靠性与语义独立审查均 **0/0/0**。341 个运行输入前后匹配，临时导出已清理。
 锁定 accepted r27 member08 与 ADR-BP04-004-R1；资源决定、清理收敛、时间观察及
-实际 CT32 Lease 消费已交付为有限候选。下一切片须独立索引 F07.5 Provider 观察、
+实际 CT32 Lease 消费已交付为有限候选。后继 CT34 已完成 F07.5 Provider 观察、
 物理交付与迁移，锁定 member08 与 ADR-BP04-005-R1；完整 Contract／Application 尚未完成。
 
 [CT32 调度知识与外部副作用收敛](CT32_DISPATCH_KNOWLEDGE_AND_RECONCILIATION.md) 已

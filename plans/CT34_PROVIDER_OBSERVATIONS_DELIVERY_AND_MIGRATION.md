@@ -2,10 +2,10 @@
 
 ## Status and phases
 
-`in_progress / provider-convergence-verification`. F07.5 is indexed before
-Contract writes. Authority/reuse investigation and implementation are complete; current/no-Git
-validation, independent review and local closeout remain. Execution
-baseline is held in task context only. Local commits are authorized; push is not.
+`accepted / provider-convergence-slice-closed`. F07.5 was indexed before Contract
+writes. Authority/reuse investigation, implementation, verification and independent
+review are complete; zero slice items remain. The finite candidate is committed
+locally. Execution baselines remain task context only; no push was performed.
 
 ## Authority and ownership
 
@@ -131,6 +131,13 @@ separately admitted tool root; no environment copy. Run relevant unchanged CT32
 and CT11 regression. Manual Python uses -I -S -B. Independent security/reliability
 and semantic reviews must close findings on exact candidate commits.
 
+Final current checkout and no-Git snapshot each passed **38 tests / 38 scenarios**.
+Unchanged CT32 **40 tests** and CT11 **37 tests** passed. All **349** committed
+runtime files matched before/after execution; paths, JSON/AST, local links and diff
+checks passed. Owned exports were removed and test/reviewer commands ended.
+Independent security/reliability and semantic final reviews each returned **0/0/0**.
+See [review](contract_foundation/CT34_REVIEW.md).
+
 ## Stop, rollback, deviations and remaining risks
 
 Stop affected writes on authority/scope/input drift, invalid tools/evidence,
@@ -138,9 +145,11 @@ unexplained worktree changes or unclosed required findings. Update this plan
 before substantive scope/input changes. Preserve reviewable diff; rollback uses
 new explicit commits, never shared-history rewrite. Independent review identified
 three Major and one Minor findings: source-key conflict completeness, stale cleanup
-success, current route predicates and early final evidence. A concentrated correction
-adds causal predecessor binding to control input before revalidation and re-review;
-the initial candidate is not accepted. No authority or ownership scope is expanded.
+success, current route predicates and early final evidence. All are closed after
+one concentrated correction, final verification and exact-candidate re-review.
+The control input gained causal predecessor binding through a prior plan update;
+the final reference id bound also accommodates actual CT11 canonical identities.
+No authority or ownership scope was expanded.
 Finite source trust, normalized seams and missing durable/global owner composition
 remain limits even after slice acceptance. Repository checks are not platform Gates.
 

@@ -2,9 +2,12 @@
 
 ## Status and phases
 
-`in_progress / verification-and-review`. F07.9 authority/scope and finite
-implementation are complete. Remaining: final current/no-Git validation and
-exact-candidate independent review/closeout. Local commits are authorized; push is not.
+`accepted / reliability-profile-slice-closed`. F07.9 has zero remaining slice items.
+Authority/scope, finite implementation, corrected current/no-Git verification and
+independent reviews of the exact committed candidate are complete. Main owns final
+integration and inspected the full combined implementation/tests. Test writer returned
+ownership before main's two regression additions. All commands ended; local commits
+are authorized, push is not. See [review record](contract_foundation/CT38_REVIEW.md).
 
 ## Authority and ownership
 
@@ -117,6 +120,15 @@ before material scope changes. Preserve reviewable diff; rollback by a new expli
 commit, never reset or history rewriting. No deviation. Source trust/completeness,
 upstream currentness and measurement correctness are explicit protected fixture
 premises; no live measurement authenticity or production recovery is proven.
+Corrected current/no-Git each passed **38 tests / 38 scenarios**; unchanged CT02
+regression passed **33 tests**. All **381** committed runtime files matched source and
+export before/after execution. Physical paths, exact whitelist, JSON/AST, local links
+and diff checks passed; owned exports were cleaned. The known-evidence omission Major
+and main's integer-encoding correction are closed. Final independent security/reliability
+and semantic reviews each returned **0 Blocker / 0 Major / 0 Minor**; no open finding.
+A profile with retained unavailable/conflicting evidence remains conservatively unknown;
+measurement withdrawal/correction is deliberately not modeled in this finite slice.
+
 After CT38, independently index F08.1 Module lifecycle against member09 and
 ADR-BP02R3-001-R1. Other remaining ownership rules/compositions, full Contract and
 Application need their own plans; no fixed total step count is claimed.

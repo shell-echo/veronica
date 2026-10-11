@@ -1,52 +1,68 @@
-# CT38 review and validation
+# CT38 verification and review
 
 ## Current state
 
-`in_progress / verification-and-review`. F07.9 finite candidate implementation is
-complete with corrections under verification. The initial candidate passed **36 tests**;
-those results do not certify the corrected bytes. The scoped test writer stopped and
-returned ownership; its commands ended. Main owns the corrections and inspected
-the combined core, schema and assertions. No independent acceptance claim yet.
+`accepted / reliability-profile-slice-closed`. F07.9 has zero remaining slice items.
+The finite unissued candidate consumes accepted r27 member08 and ADR-BP04-009-R1,
+with member00/01 boundaries. Repository acceptance neither issues a Contract nor
+establishes a formal SLO, ReliabilityGate or deployment/production approval.
 
-## Authority and scope
+## Scope and combined verification
 
-Accepted r27 member08 and ADR-BP04-009-R1, with member00/01 boundaries. One exact
-protected profile subject, complete measurement source cuts, immutable evaluation and
-current positive consumption. All higher-level grants remain false. Naming an issuer
-and hashing input do not authenticate it; input trust/currentness is a fixture premise.
+The [plan](../CT38_RELIABILITY_PROFILE.md) owns the twelve-path scope. Main implemented
+core/schema/catalog/launcher and docs, inspected the full combined core and assertions,
+and integrated final corrections. A scoped implementation agent wrote initial tests and
+fixtures, stopped its commands and returned ownership before main's two new regression
+tests. Independent reviewers did not implement or write files.
 
-## Development corrections and verification
+Corrected current checkout and no-Git export each passed **38 tests / 38 scenarios**.
+Unchanged CT02 lineage regression passed **33 tests**. The launchers verified the accepted
+r27 tuple and admitted Darwin arm64 tool closure before/after execution. All **381**
+committed runtime files matched candidate, source and export bytes before/after; the
+export had no Git database or copied environment. Physical/no-symlink paths, exact
+whitelist, JSON/AST, local links and diff checks passed. Owned temporary exports were
+cleaned only after commands exited. No Blueprint, upstream candidate, tool or admitted
+environment changed. No push occurred.
 
-The first positive fixture exposed a duplicate `previous` keyword in successor
-construction; fixed before final validation. Main self-review added future-window
-rejection, known-input revision high-water marks and same-slot uniqueness. Test runs
-while the core changed are discarded. Final negative assertions check the intended
-rejection cause, including valid-Digest support mismatch, plus six strict lexical
-patterns with positive controls. Final current tests passed **36 tests**. Unchanged
-CT02 lineage regression passed **33 tests**. No upstream/tool/environment bytes changed.
+## Corrections and independent review
 
-Initial current/no-Git each passed 36 tests/scenarios; all 381 runtime files matched
-before/after, and the owned export was cleaned. These results are superseded for
-acceptance by the corrected validation still pending below.
+Development testing exposed a duplicate `previous` keyword in successor construction;
+main fixed it before final validation. Self-review added future-window rejection, known
+input revision high-water marks and same-slot uniqueness. Runs during runtime edits were
+discarded. Negative tests check intended rejection causes and all six strict lexical
+patterns have valid controls plus trailing-LF negatives.
 
-Independent initial semantic review reported 0/0/0. Independent security review found
-one Major: a later complete measurement cut could omit already accepted conflicting
-observations, changing unknown back to satisfied. The correction requires every complete
-cut to retain all known measurements for the exact profile, including observations first
-seen in incomplete cuts. No withdrawal/correction authority is invented. Main also
-reproduced acceptance of integral float expiry; explicit integer-only validation now
-precedes Schema/JCS. Two new regressions and an updated cumulative-successor positive
-case cover these corrections. Final current/no-Git validation and exact corrected
-candidate independent reviews remain required.
+The initial candidate passed current/no-Git 36 tests/scenarios, but independent security
+review reproduced a Major: a later complete measurement cut could omit already accepted
+conflicting observations and restore satisfied applicability. It is fixed by recording
+all accepted measurement references per exact profile, including observations first seen
+in incomplete cuts, and requiring every complete successor to retain them. No withdrawal
+or correction authority is invented. Rejection is atomic; normal equal-value cumulative
+successors remain valid. An independent isolated probe confirmed both original attack
+variants fail with `source-cut-omission` while retained conflict stays unknown.
 
-Pending: corrected current/no-Git tests/fixtures and runtime-byte comparison,
-physical-path/whitelist/link/diff checks and independent security/reliability and semantic
-review of an exact committed candidate. Findings must close before acceptance.
+Main also reproduced acceptance of an integral float expiry. Explicit recursive
+integer-only validation now precedes Schema/JCS, preventing float/int canonical collisions.
+The new regression covers request time, expiry, measurement-window and threshold fields.
+These two changes are covered by the corrected 38-test combined verification above.
+Initial 36-test results do not certify the corrected bytes.
 
-## Limits
+Final independent security/reliability and semantic reviewers inspected the exact
+corrected committed candidate. Both returned **0 Blocker / 0 Major / 0 Minor**.
+The original Major is closed; no finding remains open. All writer/reviewer commands
+ended and ownership is with main. Final closeout changes only repository documentation;
+verified runtime bytes remain unchanged.
 
-This is a finite unissued partial Contract candidate, not a ReliabilityGate, formal SLO,
-benchmark, dependency choice, deployment/production approval or full Contract. Scalar
-measurement definitions and truthful complete evidence are protected fixture premises;
-actual instrumentation, upstream current resolvers and full owner composition are later
-work. All manual Python runs use -I -S -B, with the existing admitted tools.
+## Limits and next work
+
+Configuration/measurement-source trust, truthful values and complete upstream currentness
+are protected fixture premises. Issuer labels and payload Digests are not authentication.
+The finite scalar definitions, single local clock and staged memory commits do not prove
+actual recovery, physical availability, database durability or full owner composition.
+A profile with retained unavailable/conflicting measurements stays conservatively unknown;
+measurement withdrawal/correction is not modeled. No TF00 calls were rerun and no backend
+or Application dependency was selected. Higher-level grant flags are always false.
+
+Next independently index F08.1 Module lifecycle under r27 member09 and ADR-BP02R3-001-R1.
+Other ownership/composition rules, full Contract and Application remain unfinished; they
+are not a fixed number of undispatched steps.

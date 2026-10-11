@@ -1,0 +1,103 @@
+{
+  "cases": [
+    {
+      "test": "test_actual_capacity_source_and_consumer"
+    },
+    {
+      "test": "test_actual_ct33_renew_and_revoke_invalidate_old_proof"
+    },
+    {
+      "test": "test_actual_ct33_stale_proof_cannot_enter_operation_adapter"
+    },
+    {
+      "test": "test_actual_resource_complete_operation"
+    },
+    {
+      "test": "test_all_declared_operation_kinds_are_bounded_predicates"
+    },
+    {
+      "test": "test_compaction_and_retention_loss_are_explicit"
+    },
+    {
+      "test": "test_cross_stream_source_slot_is_rejected"
+    },
+    {
+      "test": "test_duplicate_and_explicit_replay_outcomes"
+    },
+    {
+      "test": "test_expected_head_cas_and_exact_idempotent_replay"
+    },
+    {
+      "test": "test_fresh_head_with_stale_authority_cut_or_wrong_issuer_rejected"
+    },
+    {
+      "test": "test_gap_and_missing_do_not_advance_cursor"
+    },
+    {
+      "test": "test_late_negative_authorization_observation_does_not_grant_reuse"
+    },
+    {
+      "test": "test_late_observation_invalidates_success_until_full_reconciliation"
+    },
+    {
+      "test": "test_missing_authority_result_or_stale_cut_cannot_close"
+    },
+    {
+      "test": "test_multiple_authorities_require_every_current_result"
+    },
+    {
+      "test": "test_negative_authorization_cannot_start_or_checkpoint"
+    },
+    {
+      "test": "test_negative_fence_cannot_start"
+    },
+    {
+      "test": "test_new_cut_cannot_reproject_same_fact"
+    },
+    {
+      "test": "test_operation_requires_satisfied_preconditions"
+    },
+    {
+      "test": "test_partial_restore_and_failed_migration_remain_blocked"
+    },
+    {
+      "test": "test_payload_digest_and_reference_rebinding_rejected_atomically"
+    },
+    {
+      "test": "test_precommit_and_response_loss_preserve_one_event"
+    },
+    {
+      "test": "test_recovery_and_duplicate_journal_rejection"
+    },
+    {
+      "test": "test_replay_policy_denial_keeps_cursor"
+    },
+    {
+      "test": "test_retiring_consumed_event_records_loss_without_deleting_fact"
+    },
+    {
+      "test": "test_same_fact_deduplicates_without_second_stream_event"
+    },
+    {
+      "test": "test_same_idempotency_different_payload_rejected"
+    },
+    {
+      "test": "test_schema_rejects_unknown_action_and_trailing_newline"
+    },
+    {
+      "test": "test_source_drift_blocks_directed_append_without_mutation"
+    },
+    {
+      "test": "test_stale_cursor_projection_or_policy_cannot_advance"
+    },
+    {
+      "test": "test_stream_local_sequences_across_two_tenants"
+    },
+    {
+      "test": "test_tool_exit_success_is_not_authority_convergence"
+    },
+    {
+      "test": "test_typed_cache_corruption_detected_before_use"
+    }
+  ]
+}

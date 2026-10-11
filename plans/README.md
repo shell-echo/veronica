@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT36 平台事件与运维收敛](CT36_PLATFORM_EVENTS_AND_OPERABILITY.md) 为当前
+`in_progress / event-operability-verification` 切片；锁定 accepted r27 member08
+与 ADR-BP04-007-R1。事件流、显式游标／缺口与运维收敛已实现；当前
+33 测试／33 场景通过，无 Git 验证和独立审查待完成。
+
 [CT35 容量预留与有限公平性](CT35_CAPACITY_RESERVATION_AND_FAIRNESS.md)
 已 `accepted / capacity-reservation-slice-closed`，本切片剩余 **0 项**。
 当前／无 Git 各 **38 测试／38 场景**、未变 CT34 **38 项**回归通过；

@@ -53,6 +53,10 @@ closure and full content validation are necessary. Resume binds prior chain and
 expected next range. Disconnect, exhaustion, cancel, conflicting receipts and
 cleanup failure remain explicit. Late bytes remain observations after cancellation
 without reviving authorization or eligibility; cleanup never deletes delivery facts.
+Control observations bind the exact preceding accepted control reference (null
+only for the first); stale success cannot clear a newer cleanup failure. This
+protected causal cut is an input premise, not receipt-time ordering. An early
+final observation before the last range is retained as conflicting evidence.
 
 Migration starts unknown. Source cut, recovery input, operation/resource/Artifact,
 source/target Bindings and exact source generation/token are immutable. Explicit
@@ -119,6 +123,9 @@ consumption, current CT11 prerequisite refusal, exact content/range/cursor closu
 disconnect/resume, capacity exhaustion, cancel then final bytes, cleanup failure,
 stale/mismatched migration fences, unknown/failed/success, dual-token refusal,
 CAS/idempotency/restart/corruption and before/after-commit failures.
+Review regressions cover complete source-key payload conflicts including cross-
+attempt reuse, current negative/backpressure predicates on both routes and recovery,
+stale cleanup-success replay with either wrapper, and early-final closure refusal.
 Current/no-Git tests/fixtures must use identical final runtime bytes and the
 separately admitted tool root; no environment copy. Run relevant unchanged CT32
 and CT11 regression. Manual Python uses -I -S -B. Independent security/reliability
@@ -129,7 +136,11 @@ and semantic reviews must close findings on exact candidate commits.
 Stop affected writes on authority/scope/input drift, invalid tools/evidence,
 unexplained worktree changes or unclosed required findings. Update this plan
 before substantive scope/input changes. Preserve reviewable diff; rollback uses
-new explicit commits, never shared-history rewrite. No material deviation yet.
+new explicit commits, never shared-history rewrite. Independent review identified
+three Major and one Minor findings: source-key conflict completeness, stale cleanup
+success, current route predicates and early final evidence. A concentrated correction
+adds causal predecessor binding to control input before revalidation and re-review;
+the initial candidate is not accepted. No authority or ownership scope is expanded.
 Finite source trust, normalized seams and missing durable/global owner composition
 remain limits even after slice acceptance. Repository checks are not platform Gates.
 

@@ -89,7 +89,7 @@ class Model:
         self._records={}; self._bindings={}; self._head=None; self._publication=None; self._guards={}; self._fence=None
         self._registered=[]; self._provider=[]; self._delivery_observations=[]; self._migration_observations=[]
         self._sources={}; self._delivery=None; self._receipts=[]; self._final=None; self._delivery_dirty=False
-        self._paused=False; self._cancelled=False; self._cleanup_failed=False
+        self._paused=False; self._cancelled=False; self._cleanup_failed=False; self._control_head=None
         self._migration_attempt=None; self._migration=None; self._migration_revision=0
         self._history=[]; self._replays={}
         for ref in c.walk_refs(config): self._bind(ref)
@@ -150,6 +150,9 @@ class Model:
     def _positive(self,guards):
         need(all(p['allowed'] for p in guards.values()),'predicate-denied')
         need(not guards['capacity']['backpressure'],'backpressure')
+    def _current_positive(self):
+        return (set(self._guards)==set(ROLES) and all(row['payload']['allowed'] for row in self._guards.values())
+                and not self._guards['capacity']['payload']['backpressure'])
     def _matches_fence(self,fence): return self._fence==(fence['generation'],fence['token'])
     def _observation(self,row,kind,definition,refs,source):
         p=self._input(row,kind,definition); need(p['config']==self.config_digest,'observation-config')
@@ -160,7 +163,9 @@ class Model:
         self._sources.setdefault(source,[]).append(ref); return ref,True
     def _provider_conflict(self,attempt):
         rows=[self._resolve(r) for r in self._provider if self._resolve(r)['attempt']==attempt]
-        return len({(p['raw_digest'],p['signal']) for p in rows})>1
+        return (len({(p['raw_digest'],p['signal']) for p in rows})>1
+                or any(len(self._sources[('provider',p['channel'],c.key(p['provider_identity']),p['sequence'])])>1
+                       for p in rows))
     def _provider_observe(self,row):
         p=self._input(row,'provider-observation','provider_observation'); dc=self.config['dispatch']
         need(p['issuer']==OWNER and p['operation']==dc['operation'] and p['provider']==dc['provider']
@@ -184,7 +189,8 @@ class Model:
         index=len(self._receipts); chunks=self.config['chunks']; previous=self._receipts[-1] if self._receipts else None
         raw=bytes.fromhex(p['content_hex']); full=bytes.fromhex(self.config['content_hex'])
         valid=(index<len(chunks) and p['range']==chunks[index] and p['cursor']==index and p['previous']==previous
-               and raw==full[p['range']['start']:p['range']['end']] and byte_digest(raw)==p['range']['digest'])
+               and raw==full[p['range']['start']:p['range']['end']] and byte_digest(raw)==p['range']['digest']
+               and (p['state']!='final' or index==len(chunks)-1))
         if not valid or self._final is not None:
             self._delivery_dirty=True; return ref
         receipt=self._append('delivery-receipt',c.digest(['ct34.receipt',self._delivery,index]),
@@ -198,7 +204,7 @@ class Model:
         p=self._resolve(self._migration)
         return (p['outcome']=='succeeded' and p['observations']==self._migration_observations
                 and self._matches_fence(self.config['target_fence'])
-                and all(row['payload']['allowed'] for row in self._guards.values()))
+                and self._current_positive())
     def _execute(self,e):
         self.schemas.check(e,'envelope'); q=e['request']; action=q['action']; data=q['data']
         self.schemas.check(data,action)
@@ -229,7 +235,8 @@ class Model:
             need(self._delivery is not None,'delivery-missing'); row=data['row'];p=self._input(row,'delivery-control','delivery_control_observation')
             need(p['config']==self.config_digest and p['attempt']==self._delivery,'control-binding')
             need(p['issuer']==('BP03-Control' if p['event'] in ('cancel','revoked') else 'protected-delivery-runtime'),'control-owner')
-            output=self._store(row)
+            need(p['previous']==self._control_head,'control-stale')
+            output=self._store(row); self._control_head=output
             if p['event'] in ('cancel','revoked'): self._cancelled=True
             elif p['event']=='cleanup_failed': self._cleanup_failed=True; self._paused=True
             elif p['event']=='cleanup_succeeded': self._cleanup_failed=False
@@ -320,7 +327,7 @@ class Model:
     def route(self,fence):
         self._integrity();self.schemas.check(fence,'fence')
         if self._migration_attempt is None:
-            permitted=fence==self.config['source_fence'] and self._matches_fence(fence) and self._guards['lease']['payload']['allowed']
+            permitted=fence==self.config['source_fence'] and self._matches_fence(fence) and self._current_positive()
         else: permitted=self._migration_ok() and fence==self.config['target_fence']
         need(permitted,'migration-route-blocked');return dict(route_predicate_conformant=True,**NO_GRANTS)
     def recovery_input(self,decision):

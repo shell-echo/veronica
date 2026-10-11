@@ -543,6 +543,16 @@
         "raw_digest": {
           "type": "string",
           "pattern": "^sha256:[a-f0-9]{64}(?![\\s\\S])"
+        },
+        "previous": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -550,7 +560,8 @@
         "config",
         "attempt",
         "event",
-        "raw_digest"
+        "raw_digest",
+        "previous"
       ],
       "additionalProperties": false
     },

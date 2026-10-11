@@ -54,6 +54,10 @@ The same complete protected payload is one observation, including a repeated
 wrapper under a new identity. Distinct payloads remain immutable observations;
 exact reference byte rebinding rejects. Different raw payloads or signals for one
 attempt produce a conflict. Callback/poll overlap cannot silently select a winner.
+For one channel/Provider identity/sequence, any distinct complete payload is a
+source conflict, including changed time/authentication or reuse across attempts;
+every affected attempt is blocked from projection. New wrappers of an identical
+complete payload remain idempotent.
 Cancel/revoke can make guards negative while protected late evidence is retained.
 
 `register(consumer,envelope)` compares the exact real CT32 attempt record.
@@ -91,7 +95,9 @@ Duplicate complete observations are idempotent. Duplicate-conflicting source
 sequences, repeated ranges under different observations, overlap, missing-range
 jumps, reordering, wrong cursor or conflicting bytes are retained but dirty the
 closure, preventing final receipt. Wrong outer Artifact/destination/attempt/fence
-bindings reject atomically. This finite profile does not automatically repair a
+bindings reject atomically. A final observation before the last range is retained
+as conflicting evidence and does not advance the receipt chain. This finite profile
+does not automatically repair a
 dirty chain or allocate another attempt; explicit larger reconciliation profiles
 remain future work. No false clean result is emitted.
 
@@ -111,6 +117,10 @@ or revocation is irreversible in this profile. Final bytes arriving afterwards
 remain observations/partial receipts and cannot create a final receipt or revive
 eligibility. Cleanup failure preserves all facts and blocks resume/close; a
 protected cleanup success alone does not resume delivery or prove absence.
+Each control observation binds `previous`, the exact accepted control head (null
+only initially). This is a protected causal-currentness premise, not wall time.
+Old control evidence under a fresh command or wrapper rejects atomically; an
+exact original command retry is historical and cannot undo later control state.
 
 ## Migration, fencing and recovery-input boundary
 
@@ -133,6 +143,10 @@ claimed CT33 composition.
 
 Only a current success on the unchanged observation cut with current positive
 guards allows the exact target route predicate. The source route stays blocked.
+Before migration the source route likewise requires all five current positive
+guards. Both routing and recovery predicates include absence of backpressure;
+they do not reserve or allocate capacity. Delivery separately checks the byte
+quantity needed for the next range.
 A later effect observation invalidates that success until explicit reconciliation.
 `recovery_input(decision)` requires the exact unique current successful decision
 and returns all binding fields as a candidate; every BP01/recovery grant remains

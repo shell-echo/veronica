@@ -115,6 +115,7 @@ class Builder:
     def control(self, event):
         body = dict(issuer='BP03-Control' if event in ('cancel', 'revoked') else 'protected-delivery-runtime',
                     config=self.m.config_digest, attempt=self.m._delivery, event=event,
+                    previous=self.m._control_head,
                     raw_digest=c.digest(['control', event, self.seq]))
         return c.record('delivery-control', 'control-' + str(self.seq + 1), body)
 
@@ -204,6 +205,94 @@ class ConvergenceTests(unittest.TestCase):
         before = copy.deepcopy(b.db.m._view())
         with self.assertRaises(v.Rejection): b.m.dispatch_observation(b.db.m, first)
         self.assertEqual(before, b.db.m._view())
+
+    def test_provider_source_key_conflicts_cover_metadata_changes(self):
+        for changes in ({'observed_time': 11},
+                        {'authentication': ext('provider-authentication', 'auth-two')}):
+            with self.subTest(changes=changes):
+                b = Builder(); attempt = b.begin_dispatch()
+                first = b.apply('observe_provider', dict(row=b.provider(attempt)))['output']
+                second = b.apply('observe_provider', dict(row=b.provider(attempt, **changes)))['output']
+                self.assertEqual(b.m.provider_status(attempt)['observations'], [first, second])
+                self.assertTrue(b.m.provider_status(attempt)['conflict'])
+                before = b.db.m.snapshot()
+                for ref in (first, second):
+                    with self.assertRaisesRegex(v.Rejection, 'semantic:provider-conflict'):
+                        b.m.dispatch_observation(b.db.m, ref)
+                self.assertEqual(b.db.m.snapshot(), before)
+
+    def test_provider_source_key_reuse_conflicts_both_attempts(self):
+        b = Builder(); attempt = b.begin_dispatch()
+        first = b.apply('observe_provider', dict(row=b.provider(attempt)))['output']
+        other = ext('attempt', 'pending-other-attempt')
+        second = b.apply('observe_provider', dict(row=b.provider(other)))['output']
+        for affected, ref in ((attempt, first), (other, second)):
+            self.assertEqual(b.m.provider_status(affected)['observations'], [ref])
+            self.assertTrue(b.m.provider_status(affected)['conflict'])
+        with self.assertRaisesRegex(v.Rejection, 'semantic:provider-conflict'):
+            b.m.dispatch_observation(b.db.m, first)
+
+    def test_current_predicates_guard_both_routes_and_recovery(self):
+        empty = Builder()
+        with self.assertRaisesRegex(v.Rejection, 'semantic:migration-route-blocked'):
+            empty.m.route(empty.cfg['source_fence'])
+        for migrated in (False, True):
+            with self.subTest(migrated=migrated):
+                b = Builder(); attempt = b.begin_dispatch(); decision = None
+                if migrated:
+                    b.begin_migration(); b.migration_evidence(); decision = b.reconcile()
+                fence = b.cfg['target_fence' if migrated else 'source_fence']
+                for denial in [dict(allowed={role: False}) for role in v.ROLES] + [dict(backpressure=True, capacity=0)]:
+                    b.apply('observe_provider', dict(row=b.provider(attempt)), fence=fence, **denial)
+                    for route in (b.cfg['source_fence'], b.cfg['target_fence']):
+                        with self.assertRaisesRegex(v.Rejection, 'semantic:migration-route-blocked'):
+                            b.m.route(route)
+                    if migrated:
+                        with self.assertRaisesRegex(v.Rejection, 'semantic:recovery-unavailable'):
+                            b.m.recovery_input(decision)
+                    b.apply('observe_provider', dict(row=b.provider(attempt)), fence=fence)
+                    result = b.m.route(fence)
+                    self.assertTrue(result['route_predicate_conformant'])
+                    self.assertTrue(all(result[k] is False for k in v.NO_GRANTS))
+                    if migrated:
+                        self.assertTrue(b.m.recovery_input(decision)['recovery_input_candidate'])
+
+    def test_stale_cleanup_success_cannot_override_current_failure(self):
+        b = Builder(); b.start_delivery()
+        b.apply('delivery_control', dict(row=b.control('cleanup_failed')))
+        success = b.control('cleanup_succeeded')
+        original = b.envelope('delivery_control', dict(row=success))
+        b.m.apply(original)
+        current = b.apply('delivery_control', dict(row=b.control('cleanup_failed')))['output']
+        before = b.m.snapshot()
+        b.m.apply(original)  # Historical response only, despite the later failure.
+        self.assertEqual(b.m.snapshot(), before)
+        for stale in (success, c.record('delivery-control', 'old-success-new-wrapper', success['payload'])):
+            self.reject(b, b.envelope('delivery_control', dict(row=stale)), 'semantic:control-stale')
+        self.assertEqual(b.m._control_head, current)
+        self.assertTrue(b.m.delivery_status()['cleanup_failed'])
+        self.reject(b, b.envelope('resume_delivery', dict(attempt=b.m._delivery, previous=None, cursor=0)),
+                    'semantic:delivery-blocked')
+        b.apply('delivery_control', dict(row=b.control('cleanup_succeeded')))
+        self.assertFalse(b.m.delivery_status()['cleanup_failed'])
+        self.assertTrue(b.m.delivery_status()['paused'])
+        b.apply('resume_delivery', dict(attempt=b.m._delivery, previous=None, cursor=0))
+        self.assertFalse(b.m.delivery_status()['paused'])
+        self.assertEqual(v.Model(b.cfg, b.m.history()).snapshot(), b.m.snapshot())
+
+    def test_early_final_range_is_retained_and_blocks_closure(self):
+        b = Builder(); b.start_delivery()
+        early = b.apply('observe_delivery', dict(row=b.delivery(state='final')))['output']
+        self.assertIn(early, b.m._delivery_observations)
+        self.assertEqual(b.m.delivery_status()['receipts'], [])
+        self.assertTrue(b.m.delivery_status()['conflict'])
+        for state in ('partial', 'final'):
+            b.apply('observe_delivery', dict(row=b.delivery(state=state)))
+        self.assertEqual(len(b.m._receipts), 2)
+        self.reject(b, b.envelope('close_delivery', dict(attempt=b.m._delivery,
+            previous=b.m._receipts[-1], cursor=2)), 'semantic:delivery-blocked')
+        self.assertIsNone(b.m.delivery_status()['final'])
+        self.assertFalse(b.m.delivery_status()['closure_current'])
 
     def test_negative_guards_retain_late_provider_evidence(self):
         b = Builder(); attempt = b.begin_dispatch()

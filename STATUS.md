@@ -4,7 +4,7 @@
 
 **当前选定已接受 Blueprint 为 r27；BP01 执行状态机补全已按所有者确认的精确方案落库。**
 r27 包含闭合 WorkOrder／AgentRun 状态、转换和收敛规则；当前／无 Git strict accepted-consumption 均通过。
-实际交付的两份独立复核均为 0/0/0；CT06 执行状态机、CT07 Context／Workspace／恢复观察、CT08 Conversation／Memory 组合、CT09 Capability 身份／检查点、CT10 Provider 引用／生命周期消费、CT11 Artifact 身份／交付资格、CT12 Transformation、CT13 Skill、CT14 业务投影／准入、CT15 授权收缩／操作授权、CT16 Approval 使用／只缩小权限的控制、CT17 Credential 授权／材料释放、CT18 技术用量确认／Entry 应用、CT19 冲正／撤销／迟到原始项、CT20 Budget 授权／账本、CT21 Settlement 封账／重开／证明、CT22 数据分类／处理、CT23 同意／隐私、CT24 保留／保全／删除、CT25 脱敏／导出、CT26 内容安全、CT27 内容解释安全、CT28 Skill 安全、CT29 Artifact 扫描、CT30 事务发布／Inbox、CT31 会计决定应用、CT32 调度知识／外部副作用收敛、CT33 资源生命周期／Lease／fencing／时间、CT34 Provider 观察／物理交付／迁移、CT35 容量预留／有限公平性、CT36 平台事件／运维收敛、CT37 厂商中立可观测性及 CT38 ReliabilityProfile 切片均已完成并通过复审。CT01—CT05 是各自锁定 r26 的有限静态候选；
+实际交付的两份独立复核均为 0/0/0；CT06 执行状态机、CT07 Context／Workspace／恢复观察、CT08 Conversation／Memory 组合、CT09 Capability 身份／检查点、CT10 Provider 引用／生命周期消费、CT11 Artifact 身份／交付资格、CT12 Transformation、CT13 Skill、CT14 业务投影／准入、CT15 授权收缩／操作授权、CT16 Approval 使用／只缩小权限的控制、CT17 Credential 授权／材料释放、CT18 技术用量确认／Entry 应用、CT19 冲正／撤销／迟到原始项、CT20 Budget 授权／账本、CT21 Settlement 封账／重开／证明、CT22 数据分类／处理、CT23 同意／隐私、CT24 保留／保全／删除、CT25 脱敏／导出、CT26 内容安全、CT27 内容解释安全、CT28 Skill 安全、CT29 Artifact 扫描、CT30 事务发布／Inbox、CT31 会计决定应用、CT32 调度知识／外部副作用收敛、CT33 资源生命周期／Lease／fencing／时间、CT34 Provider 观察／物理交付／迁移、CT35 容量预留／有限公平性、CT36 平台事件／运维收敛、CT37 厂商中立可观测性、CT38 ReliabilityProfile 及 CT39 Module 生命周期切片均已完成并通过复审。CT01—CT05 是各自锁定 r26 的有限静态候选；
 完整 Contract、Application、平台 Kernel freeze、Gate、部署和生产批准尚未交付。
 
 ## 当前已接受架构与信任输入
@@ -370,9 +370,18 @@ FIFO／队列边界、当前唯一 attachment、版本化生命周期及真实 C
 已知冲突证据遗漏 Major 与整数编码问题已关闭，最终安全／可靠性和语义独立复审均 **0/0/0**。
 381 个运行文件前后匹配，临时导出已清理，相关命令结束；
 见 [CT38 审查记录](plans/contract_foundation/CT38_REVIEW.md)。
-[CT39 F08.1 Module 生命周期](plans/CT39_MODULE_LIFECYCLE.md) 已 `in_progress / verification-and-review`；
-锁定 member09 与 ADR-BP02R3-001-R1，当前实施有限定义／包闭包和独立生命周期。
-剩余当前／无 Git 验证、必要独立审查与收口；下一项为独立计划的 F08.2 Provider 配置与激活。
+
+[CT39 F08.1 Module 生命周期](plans/CT39_MODULE_LIFECYCLE.md) 已
+`accepted / module-lifecycle-slice-closed`，**本切片剩余 0 项**。
+锁定 accepted r27 member09 与 ADR-BP02R3-001-R1；定义／不可变包闭包、安装／启停、
+卸载／升级／回滚及独立清理核对已交付为有限候选，保持 BP03／BP04／准入权威边界。
+修正版当前／无 Git 各 **44 测试／44 场景**、未变 CT09 **63 项**回归通过；
+准入／来源主体复用及精确前继问题已关闭，最终两份独立复审均 **0/0/0**。
+389 个运行文件前后匹配，临时导出已清理，相关命令结束；未推送。
+真实 owner 网关、物理安装和失去 pending fencing 后的恢复组合仍未实现；
+正式准入缺少适用 Gate Contract，不能成为正向许可。
+见 [CT39 审查记录](plans/contract_foundation/CT39_REVIEW.md)。
+下一项是 F08.2 Provider 配置与激活，须独立索引计划并锁定 member09 与 ADR-BP02R3-001-R1。
 随后还有 F03/F04 与 F06 的剩余规则、F08—F11、
 F01 与各拥有者的完整组合、完整 Contract 收口和 Application；这些尚未拆成固定数量的实施步骤。
 完整拥有者决策、跨域组合和真实恢复／并发保证不能由有限 oracle 替代。

@@ -2,9 +2,10 @@
 
 ## Status and phases
 
-`in_progress / verification-and-review`. F08.1 finite implementation and fixtures are present; fixed-byte
-current/no-Git verification and independent exact-candidate review remain. Local commits
-are authorized, push is not. No previous feasibility calls are rerun.
+`accepted / module-lifecycle-slice-closed`. F08.1 authority/scope, finite implementation,
+current/no-Git verification and independent review are complete. This slice has **zero
+remaining items**. Local delivery is committed; push is not authorized. No previous
+feasibility calls were rerun. Full Contract and Application remain unfinished.
 
 ## Authority
 
@@ -25,8 +26,8 @@ owns trust/provenance/signers, security/data/isolation and final authorization; 
 has its own BP02 owner. BP04 owns physical installation, cleanup, effects and fencing;
 BP03R2 owns retained-data disposition. CT39 cannot issue those inputs. Formal admission
 cannot become positive before its accepted Gate semantics/Contract are available
-(member09 Formal Module Admission); formal installation and positive-use requests therefore remain unresolved in
-this candidate even when a caller supplies a purported positive formal assertion.
+(member09 Formal Module Admission); formal installation and positive-use requests
+therefore remain unresolved in this candidate even when a caller supplies a purported positive formal assertion.
 
 ## Scope and finite design
 
@@ -41,14 +42,16 @@ or extracted. Dependency metadata is protected owner input, not dependency insta
 
 Requests bind exact actor/scope/environment/purpose/policy, operation, full payload,
 idempotency and expected-current CAS. Definition successors and lifecycle intents also
-bind the exact definition/installation predecessor, independently of the command head. Current protected input cuts bind each exact
+bind the exact definition/installation predecessor, independently of the command head.
+Current protected input cuts bind each exact
 request and all subject bytes, with per-role immutable revisions and no rollback or
 same-slot ambiguity. Missing/unknown/stale required inputs are unresolved, conclusive
 negative inputs denied. Restricted-test admission and final operation authorization
 remain separate. Every immutable admission source binds its exact package/Contract/
 configuration; every provenance source binds its exact package (including transitive
 source/signature/review refs). Their subjects cannot be rebound by a fresh input row.
-Subject changes require a new current owner source; rollback cannot revive a stale one. A protected exact fixture/purpose, inert-only byte/resource limits,
+Subject changes require a new current owner source; rollback cannot revive a stale one.
+A protected exact fixture/purpose, inert-only byte/resource limits,
 cleanup and reconciliation owners bind the positive synthetic test context. Every
 decision/local successor/idempotency/publication intent commits
 atomically in the finite in-memory oracle; publication is not transported.
@@ -65,14 +68,13 @@ reconciliation consumes BP04 clear effects/cleanup and BP03R2 retained-data disp
 without requiring a revoked admission to become positive; it releases proven absence or
 retains a proven unchanged old installation disabled, never installs or enables. The
 pending fence must remain current; recovery after its loss needs a separate composition.
-Upgrade/rollback bind
-old/new package, Contract and configuration revisions, migration, compatibility,
+Upgrade/rollback bind old/new package, Contract and configuration revisions, migration, compatibility,
 no-dual-writer cutover, an explicit rollback target and fresh fencing. Rollback consumes
 fresh authority and never reactivates old trust or tokens. Negative decisions do not
 silently mutate a previously installed package into successful lifecycle state.
 
-All positive use is confined to the exact synthetic restricted-test purpose. Formal installation and positive-use
-requests fail closed as unresolved. Installation and enablement are lifecycle predicates,
+All positive use is confined to the exact synthetic restricted-test purpose. Formal
+installation and positive-use requests fail closed as unresolved. Installation and enablement are lifecycle predicates,
 never Provider activation, code execution, final operation authorization, qualification,
 Gate or production grants. Actual BP03/BP04 owner gateways and live completeness remain
 protected input premises; rejection does not persist newly learned external knowledge.
@@ -129,6 +131,17 @@ retained-data disposition; rollback with revoked trust/stale fence; exact retry 
 commit windows; corruption/multiple-head/strict numeric and lexical encoding. Independent
 security/reliability and semantic reviews inspect exact committed candidates; findings
 must close, and final combined evidence must match the delivered bytes.
+
+## Acceptance results
+
+Corrected current and identical-byte no-Git execution each passed **44 tests / 44
+scenarios**; unchanged CT09 regression passed **63 tests**. All 389 committed runtime
+files matched source/export before and after execution. Physical paths, exact whitelist,
+JSON/AST, local links and diff checks passed. All commands ended and owned exports were
+removed. The corrected immutable admission/provenance subject binding and explicit
+definition/installation predecessors close the initial findings. Final independent
+security/reliability and semantic reviews both report **0 Blocker / 0 Major / 0 Minor**;
+no finding remains open. See [review](contract_foundation/CT39_REVIEW.md).
 
 ## Stop, rollback, deviations and risks
 

@@ -1,8 +1,13 @@
 # 实施切片计划索引
 
-[CT39 Module 生命周期](CT39_MODULE_LIFECYCLE.md) 已 `in_progress / verification-and-review`。
-锁定 accepted r27 member09 与 ADR-BP02R3-001-R1；实现定义／包闭包及独立生命周期，
-保持 BP03、BP04 和正式准入的边界。剩余当前／无 Git 验证与独立审查收口。
+[CT39 Module 生命周期](CT39_MODULE_LIFECYCLE.md) 已 `accepted / module-lifecycle-slice-closed`，
+本切片剩余 **0 项**。锁定 accepted r27 member09 与 ADR-BP02R3-001-R1；
+定义／不可变包闭包、独立安装／启停／卸载／升级／回滚及清理核对已交付为有限候选。
+修正版当前／无 Git 各 **44 测试／44 场景**、未变 CT09 **63 项**回归通过；
+来源主体复用与精确前继问题已关闭，最终安全／可靠性和语义复审均 **0/0/0**。
+389 个运行文件前后匹配，临时导出已清理，所有命令结束；本地提交，未推送。
+下一项须独立索引 F08.2 Provider 配置与激活，锁定 member09 与 ADR-BP02R3-001-R1；
+完整 Contract／Application 尚未完成。
 
 [CT38 ReliabilityProfile](CT38_RELIABILITY_PROFILE.md) 已 `accepted / reliability-profile-slice-closed`，
 本切片剩余 **0 项**。锁定 accepted r27 member08 与 ADR-BP04-009-R1；
@@ -10,7 +15,7 @@
 修正版当前／无 Git 各 **38 测试／38 场景**、未变 CT02 **33 项**回归通过；
 已知证据遗漏 Major 与整数编码问题已关闭，两份最终独立复审均 **0/0/0**。
 381 个运行文件前后匹配，临时导出已清理，相关命令结束；未推送。
-后继 CT39 正在实施 F08.1 Module 生命周期，锁定 member09 与 ADR-BP02R3-001-R1；
+后继 CT39 已完成 F08.1 Module 生命周期，锁定 member09 与 ADR-BP02R3-001-R1；
 完整 Contract／Application 尚未完成。
 
 [CT37 厂商中立可观测性](CT37_VENDOR_NEUTRAL_OBSERVABILITY.md)

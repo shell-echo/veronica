@@ -1,9 +1,14 @@
 # 实施切片计划索引
 
 [CT35 容量预留与有限公平性](CT35_CAPACITY_RESERVATION_AND_FAIRNESS.md)
-为当前 `in_progress / capacity-verification` 切片；锁定 accepted r27 member08 与
-ADR-BP04-006-R1，原子多桶预留、生命周期与 CT34 定向消费已落地。
-当前 38 项测试及 CT34 的 38 项回归通过；无 Git 验证和独立审查待完成。
+已 `accepted / capacity-reservation-slice-closed`，本切片剩余 **0 项**。
+当前／无 Git 各 **38 测试／38 场景**、未变 CT34 **38 项**回归通过；
+357 个运行输入前后匹配，临时导出已清理，相关命令结束。
+安全／可靠性与语义独立审查均 **0/0/0**，无开放 finding。
+锁定 accepted r27 member08 与 ADR-BP04-006-R1；原子多桶预留、生命周期、
+Tenant 内 FIFO／队列边界及真实 CT34／CT11 定向消费已交付为有限候选。
+下一项须独立索引 F07.7 平台事件与可操作性，锁定 member08 与 ADR-BP04-007-R1；
+完整 Contract／Application 尚未完成。
 
 [CT34 Provider 观察、物理交付与迁移](CT34_PROVIDER_OBSERVATIONS_DELIVERY_AND_MIGRATION.md)
 已 `accepted / provider-convergence-slice-closed`，本切片剩余 **0 项**。
@@ -12,7 +17,7 @@ ADR-BP04-006-R1，原子多桶预留、生命周期与 CT34 定向消费已落�
 3 项 Major 与 1 项 Minor 已关闭，安全／可靠性与语义最终独立复审均 **0/0/0**。
 锁定 accepted r27 member08 与 ADR-BP04-005-R1；Provider 观察、交付回执与迁移结果
 及实际 CT32／CT11 消费已交付为有限候选；完整 BP01 recovery／CT33 handoff 组合仍待后继。
-下一项须独立索引 F07.6 容量预留与有限公平性，锁定 member08 与 ADR-BP04-006-R1；
+后继 CT35 已完成 F07.6 容量预留与有限公平性，锁定 member08 与 ADR-BP04-006-R1；
 完整 Contract／Application 尚未完成。
 
 [CT33 资源生命周期、Lease、fencing 与时间](CT33_RESOURCE_LIFECYCLE_LEASE_AND_TIME.md) 已

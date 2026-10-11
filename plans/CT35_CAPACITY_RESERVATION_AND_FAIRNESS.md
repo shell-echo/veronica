@@ -2,11 +2,11 @@
 
 ## Status and phases
 
-`in_progress / capacity-verification`. F07.6 is indexed before Contract writes.
-Main owns design, core and integration. Execution baseline is kept in task context;
-local implementation, verification, independent review and commits are authorized.
-Push is not authorized. Authority/reuse investigation and implementation are complete; final current/no-Git
-verification and independent review remain.
+`accepted / capacity-reservation-slice-closed`. F07.6 has zero remaining slice
+items. Implementation, final current/no-Git validation, independent review and local
+commits are complete. Main owned design, core and integration; the scoped test
+writer handed ownership back before final integration. Push is not authorized.
+See the [review record](contract_foundation/CT35_REVIEW.md) for evidence and limits.
 
 ## Authority and ownership
 
@@ -116,12 +116,23 @@ bytes using the separately admitted tool root; no environment copy. Run unchange
 CT34 regressions. All manual Python uses -I -S -B. Independent security/reliability
 and semantic reviewers must review the exact committed candidate and close findings.
 
+## Accepted verification result
+
+Current checkout and no-Git export each passed **38 tests / 38 scenarios**.
+Unchanged CT34 regression passed **38 tests**. All **357** committed runtime files
+matched source/export bytes before and after execution. JSON/AST, local links,
+physical paths/whitelist and diff checks passed. Both independent, non-writing
+reviewers examined the exact committed implementation and reported **0 Blocker /
+0 Major / 0 Minor**. No finding remains open. Test/reviewer commands ended and
+owned temporary exports were removed. No Blueprint, upstream candidate, dependency
+or admitted environment changed; no material scope deviation occurred.
+
 ## Stop, rollback, deviations and risks
 
 Stop affected writes on authority/input drift, unexplained worktree changes,
 invalid tools/evidence or unclosed necessary findings. Update this plan before
 material scope/input changes. Preserve reviewable diff; rollback uses a new explicit
-commit, never a reset or rewritten shared history. No material deviation yet.
+commit, never a reset or rewritten shared history. No material deviation remains.
 Protected currentness/authenticity (including after rejected input attempts), finite policy, absent global/physical/durable
 composition and independent owner predicates remain limits after acceptance.
 Repository verification is not a platform Gate or production approval.

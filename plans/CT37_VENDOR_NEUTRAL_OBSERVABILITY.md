@@ -123,9 +123,12 @@ correlation bindings and finite in-memory serialization are explicit limits; rej
 input is not a durable knowledge update. Actual export gateways must ensure complete
 current inputs and cannot present an older cut after a rejected revocation.
 
-Current verification: **33 tests / 33 scenarios** passed in the checkout; unchanged
-CT18 **73 tests** passed. The test writer has stopped and returned ownership; its
-commands ended. Main reviewed core paths and test assertions. Remaining slice work:
-no-Git identical-byte validation, independent exact candidate reviews, then acceptance
-documentation. Next independently plan F07.9 ReliabilityProfile
+Initial candidate verification: current/no-Git **33 tests / 33 scenarios** and
+unchanged CT18 **73 tests** passed. Main's subsequent strict terminal-encoding
+correction adds one scenario covering seven schema locations. The test writer has
+stopped and returned ownership; its commands ended. Main reviewed core paths and
+test assertions. Corrected current **34 tests / 34 scenarios** passed.
+Remaining slice work: corrected no-Git validation,
+independent exact candidate reviews, then acceptance documentation.
+Next independently plan F07.9 ReliabilityProfile
 under member08 and ADR-BP04-009-R1. Full Contract and Application remain unfinished.

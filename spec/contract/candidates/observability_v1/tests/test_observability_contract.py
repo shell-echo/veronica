@@ -449,6 +449,24 @@ class ObservabilityTests(unittest.TestCase):
         self.assertEqual(b.m.status()['queued'],[])
         self.assertFalse(first['physical_delivery'])
 
+    def test_strict_terminal_patterns_reject_newlines(self):
+        b = Builder()
+        binding = b.guards(b.projection())[0]['payload']['binding']
+        for definition, field, value in (
+            ('ref', 'digest', ext('telemetry-item', 'strict')),
+            ('ref', 'revision', ext('telemetry-item', 'strict')),
+            ('quantity', 'coefficient', dict(coefficient='10', scale=0)),
+            ('config', 'usage_base', b.cfg),
+            ('binding', 'config', binding),
+            ('binding', 'projection_digest', binding),
+            ('envelope', 'payload_digest', b.envelope('advance', {})),
+        ):
+            SCHEMAS.check(value, definition)
+            changed = copy.deepcopy(value); changed[field] += '\n'
+            with self.subTest(definition=definition, field=field):
+                with self.assertRaises(v.Rejection) as caught: SCHEMAS.check(changed, definition)
+                self.assertEqual(caught.exception.code, 'schema')
+
     def test_five_role_closure_digest_scope_and_shared_binding(self):
         b=Builder(); p=b.projection()
         rows=b.guards(p)

@@ -13,11 +13,13 @@ boundary. Main implements core/schema/catalog, documents and integration; a scop
 implementation agent owns tests and fixtures. Independent reviewers do not write.
 The existing Darwin arm64 tool environment and accepted Blueprint input were checked;
 the source catalog and closed JSON Schema passed isolated validation. Unchanged
-CT18 regression passed **73 tests**. The final current checkout passed **33 tests /
-33 scenarios**, all grant flags false. Main inspected the combined implementation and
-assertions; test writer ownership returned and its processes ended. Physical paths,
-AST/JSON, local links and diff checks passed. No-Git identical-byte validation and
-independent final candidate reviews remain pending.
+CT18 regression passed **73 tests**. The initial candidate passed **33 tests /
+33 scenarios** in both current and no-Git trees, all grant flags false. Its 373 runtime
+files matched the committed export before/after execution and the export was cleaned.
+Main inspected the combined implementation and assertions; test writer ownership
+returned and its processes ended. Physical paths, AST/JSON, local links and diff
+checks passed. The stricter encoding correction below requires new current/no-Git
+validation and independent review before acceptance; initial results do not replace it.
 
 ## Development corrections
 
@@ -27,6 +29,15 @@ matrix. Main self-review added classification revision high-watermarks so newer
 classification knowledge invalidates all affected queued predicates. CT18 read-only
 reconstruction uses newly constructed pinned validators. These are development
 corrections, not independent formal review findings.
+
+After the initial independent reviews, main self-review found that Python's `$`
+regex end anchor accepts a trailing LF. An isolated negative test reproduced all
+three affected value classes (Digest, revision, quantity coefficient). The safety
+reviewer confirmed all seven schema locations. Each now uses an absolute terminal
+negative lookahead, and the added test covers every location plus valid controls.
+The corrected checkout passed **34 tests / 34 scenarios**, including all seven
+strict encoding locations. The correction stays within planned canonical encoding;
+corrected no-Git validation and exact candidate reviews remain pending.
 
 ## Boundaries and remaining work
 

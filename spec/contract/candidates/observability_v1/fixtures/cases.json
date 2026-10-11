@@ -91,6 +91,9 @@
       "test": "test_stream_local_sequences_and_second_producer"
     },
     {
+      "test": "test_strict_terminal_patterns_reject_newlines"
+    },
+    {
       "test": "test_two_actual_applied_usage_entries_keep_dimensions_separate"
     },
     {

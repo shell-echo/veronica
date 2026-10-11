@@ -64,7 +64,10 @@ new-subject positive controls and rollback with fresh current admission. Correct
 Final independent security/reliability and semantic reviewers inspected the exact
 corrected committed candidate. Both returned **0 Blocker / 0 Major / 0 Minor**.
 All initial findings and the associated provenance gap are closed; no finding remains
-open. Agreement is supplementary review evidence, not an owner fact or platform Gate.
+open. Final documentation review found one stale continuation Minor in STATUS (range
+ending at CT38 and an F08.1 entry); it is corrected to CT39/F08.2, with the Module
+limits retained. Runtime bytes are unchanged. Agreement is supplementary review
+evidence, not an owner fact or platform Gate.
 
 ## Limits and next work
 

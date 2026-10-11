@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT37 厂商中立可观测性](CT37_VENDOR_NEUTRAL_OBSERVABILITY.md)
+已 `in_progress / observability-validation`，锁定 accepted r27 member08 与
+ADR-BP04-008-R1；正在实现策略／关联、当前导出约束与遥测非权威边界。
+待完成实现、当前／无 Git 验证、独立审查和本地收口；未授权推送。
+
 [CT36 平台事件与运维收敛](CT36_PLATFORM_EVENTS_AND_OPERABILITY.md)
 已 `accepted / event-operability-slice-closed`，本切片剩余 **0 项**。
 当前／无 Git 各 **33 测试／33 场景**、未变 CT35 **38 项**与 CT33 **33 项**回归通过；
@@ -7,7 +12,7 @@
 安全／可靠性与语义独立审查均 **0/0/0**，无开放 finding。
 锁定 accepted r27 member08 与 ADR-BP04-007-R1；事件流／游标／显式缺口和丢失、
 运维结果闭包及真实 CT35 源事实／CT33 当前 fencing 定向消费已交付为有限候选。
-下一项须独立索引 F07.8 厂商中立可观测性，锁定 member08 与 ADR-BP04-008-R1；
+后继 F07.8 已独立索引为 CT37，锁定 member08 与 ADR-BP04-008-R1；
 完整 Contract／Application 尚未完成。
 
 [CT35 容量预留与有限公平性](CT35_CAPACITY_RESERVATION_AND_FAIRNESS.md)

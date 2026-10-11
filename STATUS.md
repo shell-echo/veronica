@@ -352,7 +352,9 @@ FIFO／队列边界、当前唯一 attachment、版本化生命周期及真实 C
 安全／可靠性与语义独立审查均 **0/0/0**。365 个运行输入前后匹配，
 临时导出已清理，相关命令结束；见 [CT36 审查记录](plans/contract_foundation/CT36_REVIEW.md)。
 有限边界仍是受保护完整当前输入、模拟权威结果与内存事务；不证明物理运维或持久并发。
-下一项是 F07.8 厂商中立可观测性，须独立索引计划并锁定 member08 与 ADR-BP04-008-R1。
+当前 [CT37 F07.8 厂商中立可观测性](plans/CT37_VENDOR_NEUTRAL_OBSERVABILITY.md)
+已 `in_progress / observability-validation`，锁定 member08 与 ADR-BP04-008-R1。
+实现、当前／无 Git 验证、必要独立审查及本地收口尚在进行。
 随后还有 F03/F04 与 F06 的剩余规则、F07—F11、
 F01 与各拥有者的完整组合、完整 Contract 收口和 Application；这些尚未拆成固定数量的实施步骤。
 完整拥有者决策、跨域组合和真实恢复／并发保证不能由有限 oracle 替代。
@@ -360,7 +362,7 @@ CT01—CT05 保持各自已验证的 r26 输入；CT06—CT36 消费 r27；完�
 F00.3 的 Blueprint 完整性与接受机制继续原样复用；新 Contract 包与接受规则待领域定义闭合后完成。
 CT00—CT36 各自剩余 0 项；完整 Contract 和项目整体尚未完成。
 
-继续工作时先读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)，再按上述 F07.8 入口索引独立计划并读取其必要权威输入。
+继续工作时先读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)，再读取 CT37 计划及其必要权威输入。
 CT06—CT36 已关闭；其计划和审查记录供按需核对，不需要重复实施或重新审查。
 在当前 checkout 内先核对 branch/HEAD、working/staged/untracked；不要默认切到另一工作树，
 也不要把下方归档路线中的旧 next-action、unknown 或授权状态当作当前执行指令。

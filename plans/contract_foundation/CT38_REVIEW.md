@@ -49,7 +49,9 @@ Initial 36-test results do not certify the corrected bytes.
 
 Final independent security/reliability and semantic reviewers inspected the exact
 corrected committed candidate. Both returned **0 Blocker / 0 Major / 0 Minor**.
-The original Major is closed; no finding remains open. All writer/reviewer commands
+The original Major is closed. A final documentation Minor (overbroad wording about
+clock changes invalidating applicability) was corrected to crossing profile expiry,
+matching the implementation and ENCODING. No finding remains open. All writer/reviewer commands
 ended and ownership is with main. Final closeout changes only repository documentation;
 verified runtime bytes remain unchanged.
 

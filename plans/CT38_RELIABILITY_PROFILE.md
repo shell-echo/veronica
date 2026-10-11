@@ -50,7 +50,7 @@ This finite slice has no measurement-withdrawal/correction protocol. Missing, un
 conflicting or incomplete-window required measurements produce `unknown`; with complete
 unambiguous measurements any missed target produces `not_satisfied`, otherwise
 `satisfied`. Unknown takes precedence over a known failed target as required by the ADR.
-Evaluations have their own CAS lineage. Profile/source-cut/time changes invalidate
+Evaluations have their own CAS lineage. Profile/source-cut changes, or clock advancement past profile expiry, invalidate
 positive consumption immediately; observation ingestion never rewrites an evaluation.
 Consumers must match every exact binding and unique current profile/evaluation/cut.
 

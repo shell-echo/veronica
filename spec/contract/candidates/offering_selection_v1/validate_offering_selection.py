@@ -162,10 +162,10 @@ class Model:
         self.config=copy.deepcopy(config);self.config_digest=c.digest(config)
         self._records={};self._bindings={};self._history=[];self._replays={};self._input_cut=[]
         self._head=None;self._now=0;self._bytes=0
-        self._guard_heads={};self._sources={};self._source_outcomes={};self._source_subjects={}
+        self._guard_heads={};self._sources={};self._source_outcomes={};self._source_subjects={};self._guard_verdicts={}
         self._offering_revisions={};self._policy_revision=None;self._offerings={};self._offering_enabled={};self._policy=None;self._selection=None;self._last_selected=None;self._usable=False
         self._operation=None;self._provider_ids={};self._provider_histories={};self._offering_identity=None;self._offering_history=[]
-        self._observations={}
+        self._observations={};self._dispatch_heads={};self._dispatch_pending=set()
         for ref in c.walk_refs(config):self._bind(ref)
         need(type(history) in (list,tuple) and len(history)<=32,'history-limit')
         for e in history:
@@ -230,6 +230,7 @@ class Model:
             if role not in verdicts: verdicts[role] = 'unknown'
         if q['purpose'] == 'formal' and q['action'] not in ('revoke','policy'):
             verdicts['formal'] = 'unknown'
+        self._guard_verdicts=copy.deepcopy(verdicts)
         return 'unresolved' if 'unknown' in verdicts.values() else 'denied' if 'refuse' in verdicts.values() else 'allowed'
 
     def _context(self, config):
@@ -380,8 +381,21 @@ class Model:
         need(observation['selection']==self._last_selected and all(observation[k]==d['requirement'][k] for k in ('operation','payload_digest')),'dispatch-operation-boundary')
         self._observed(observation['observation'],observation)
         need(observation['observed_at']<observation['expires_at'],'dispatch-validity')
-        return (observation['observed_at']<=q['now']<observation['expires_at']
-                and observation['state']!='possibly-dispatched' and observation['state'] in policy['fallback'])
+        key=c.key(self._last_selected);head=self._dispatch_heads.get(key)
+        if observation['observation']!=head:
+            need(observation['previous']==head,'dispatch-observation-predecessor')
+            self._dispatch_heads[key]=copy.deepcopy(observation['observation'])
+        fresh=observation['observed_at']<=q['now']<observation['expires_at']
+        state=observation['state'];reconciliation=observation['reconciliation']
+        if state.startswith('reconciled-'):
+            need(reconciliation is not None and reconciliation['kind']=='dispatch-reconciliation-record','reconciliation-reference')
+            self._observed(reconciliation,dict(selection=self._last_selected,operation=observation['operation'],
+                payload_digest=observation['payload_digest'],state=state,previous=observation['previous']))
+            if fresh and self._guard_verdicts.get('reconciliation')=='permit':self._dispatch_pending.discard(key)
+        else:need(reconciliation is None,'unexpected-reconciliation-reference')
+        if state=='possibly-dispatched':self._dispatch_pending.add(key)
+        return (fresh and key not in self._dispatch_pending
+                and state!='possibly-dispatched' and state in policy['fallback'])
 
     def _select(self,e):
         q=e['request'];d=q['data'];r=d['requirement'];self._requirement(r)

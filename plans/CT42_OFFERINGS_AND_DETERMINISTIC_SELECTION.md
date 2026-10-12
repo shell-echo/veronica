@@ -40,6 +40,9 @@ protected bridge inputs still required. Reselection preserves semantic operation
 requires fresh BP03 authorization and BP01 Context evaluation, and retains the last selected
 effect boundary across negative intermediate decisions. Possible prior dispatch requires
 BP04 reconciliation before another target; known-not-dispatched does not waive reauthorization.
+The protected BP04 observation carries its exact prior observation and, for a reconciled
+state, an explicit reconciliation reference. Per-selection current observation and pending
+effect knowledge cannot roll back; an older observation cannot erase later uncertainty.
 Selection never constructs Context, truncates sources, issues usage or dispatches work.
 Atomic bounded local decisions/CAS/replay/publication intent retain independent owners.
 
@@ -91,7 +94,8 @@ schema/ref/numeric encoding and accepted source tuple. Cover exact offering iden
 model/tool fields, scope contraction, immutable observations, complete versus unknown
 candidate sets, deterministic filters/order/ties, no undeclared winner, current lifecycle,
 new authorization/Context on reselection, possible effects/reconciliation, negative
-intermediate decisions, atomic failure/CAS/replay, source revision/subject rollback and
+intermediate decisions, old-observation replay after possible dispatch, explicit new
+reconciliation successors, atomic failure/CAS/replay, source revision/subject rollback and
 non-grants. Independent security/reliability and semantic reviews must close on the final
 combined candidate; evidence after relevant changes is revalidated.
 

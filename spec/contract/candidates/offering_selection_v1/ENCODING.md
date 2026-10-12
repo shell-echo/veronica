@@ -114,6 +114,15 @@ next-action obligation, not a callback or timeout. Unknown effects block even wh
 candidate looks cheaper. The compact states encode proof of an owner-issued safe action,
 not new BP04 dispatch disposition enums or a real reconciliation implementation.
 
+Each prior selected decision has a current BP04 observation head. A new observation binds
+that exact `previous` head; replay of the latest immutable observation is allowed, while
+an older observation cannot replace it. Once possible dispatch has been observed, pending
+effect knowledge survives all negative selection decisions and later known-not-dispatched
+claims. Clearing it requires a current explicit reconciled observation, a separately bound
+`dispatch-reconciliation-record`, and a fresh positive reconciliation-owner input. Missing,
+expired or refused BP04 authority cannot clear pending knowledge. Reusing a reconciliation
+reference for another operation, selection, state or previous observation is rejected.
+
 There is no API to turn an old selection receipt into execution. Every new selection
 requires a new complete cut. All returned reference/state views are historical snapshots;
 NO_GRANTS remains false for work, Context construction/truncation, usage and credentials.

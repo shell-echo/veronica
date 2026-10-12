@@ -1057,6 +1057,26 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 1000000
+        },
+        "previous": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reconciliation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -1066,7 +1086,9 @@
         "payload_digest",
         "state",
         "observed_at",
-        "expires_at"
+        "expires_at",
+        "previous",
+        "reconciliation"
       ],
       "additionalProperties": false
     },

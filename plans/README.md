@@ -1,5 +1,9 @@
 # 实施切片计划索引
 
+[CT42 Offering 与确定性选择](CT42_OFFERINGS_AND_DETERMINISTIC_SELECTION.md)
+已独立索引为 `in_progress / implementation`，锁定 accepted r27 member09 与 ADR-BP02R3-002-R1。
+当前推进有限实现、验证和独立审查；未推送。
+
 [CT41 Skill 生命周期与互操作映射](CT41_SKILL_LIFECYCLE_AND_INTEROPERABILITY.md)
 已 `accepted / skill-lifecycle-interoperability-slice-closed`，本切片剩余 **0 项**。
 锁定 accepted r27 member09、member03、member07 与 ADR-BP02R3-001-R1；
@@ -7,7 +11,7 @@ Skill 安装／更新／启停／分享／撤销／卸载与独立方向映射�
 当前／无 Git 各 **35 测试／35 场景**，未变 CT13 **48**、CT28 **33**、CT09 **63** 项回归通过；
 405 个运行文件前后匹配，清理观察内容重绑定 Major 与索引 Minor 已关闭，
 最终安全／可靠性与语义独立复审均 **0/0/0**。临时文件已清理，所有命令结束；本地提交，未推送。
-下一项 F08.4 Offering 与确定性选择须独立索引计划，锁定 member09 与 ADR-BP02R3-002-R1；
+F08.4 Offering 与确定性选择已独立索引为 CT42，锁定 member09 与 ADR-BP02R3-002-R1；
 完整 Contract／Application 尚未完成。
 
 [CT40 Provider 配置与激活](CT40_PROVIDER_CONFIGURATION_AND_ACTIVATION.md) 已

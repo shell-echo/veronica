@@ -392,7 +392,9 @@ FIFO／队列边界、当前唯一 attachment、版本化生命周期及真实 C
 临时导出已清理，所有命令结束；本地提交，未推送。
 正式准入仍缺适用 Gate Contract，真实 owner 网关与物理执行仍未实现。
 见 [CT40 审查记录](plans/contract_foundation/CT40_REVIEW.md)。
-下一项是 F08.3 Skill 生命周期与互操作映射，须独立索引计划并锁定 member09 与 ADR-BP02R3-001-R1。
+[CT41 F08.3 Skill 生命周期与互操作映射](plans/CT41_SKILL_LIFECYCLE_AND_INTEROPERABILITY.md)
+已独立索引为 `in_progress / implementation`，锁定 member09、member03、member07 与
+ADR-BP02R3-001-R1；有限实现、组合验证与必要独立审查正在推进，尚未验收。
 随后还有 F03/F04 与 F06 的剩余规则、F08—F11、
 F01 与各拥有者的完整组合、完整 Contract 收口和 Application；这些尚未拆成固定数量的实施步骤。
 完整拥有者决策、跨域组合和真实恢复／并发保证不能由有限 oracle 替代。

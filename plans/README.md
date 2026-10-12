@@ -1,5 +1,9 @@
 # 实施切片计划索引
 
+[CT41 Skill 生命周期与互操作映射](CT41_SKILL_LIFECYCLE_AND_INTEROPERABILITY.md)
+已独立索引为 `in_progress / implementation`，锁定 accepted r27 member09、member03、
+member07 与 ADR-BP02R3-001-R1。当前推进有限实现、验证及独立审查；未推送。
+
 [CT40 Provider 配置与激活](CT40_PROVIDER_CONFIGURATION_AND_ACTIVATION.md) 已
 `accepted / provider-configuration-activation-slice-closed`，本切片剩余 **0 项**。
 锁定 accepted r27 member09 与 ADR-BP02R3-001-R1；配置／激活／新鲜使用检查、

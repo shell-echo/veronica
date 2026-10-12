@@ -1,0 +1,13 @@
+{
+  "cases": [
+    {
+      "test": "test_actual_ct28_ct13_proof_is_fresh_and_owner_is_untouched"
+    },
+    {
+      "test": "test_declarative_install_is_separate_from_activation_and_use"
+    },
+    {
+      "test": "test_mapping_is_a_separate_owner_and_one_direction"
+    }
+  ]
+}

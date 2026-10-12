@@ -22,6 +22,8 @@ class Builder:
         self.provider = ct40.Builder(deployment='service', initialize=False)
         self.deployment = deployment
         identity = owner_id or authority+'-one'
+        # Distinct deployments own distinct immutable configuration identities.
+        self.provider.cfg['provider_id'] = 'provider-'+identity
         if deployment == 'package':
             self.provider.mod.define()
             self.provider.mod.package()

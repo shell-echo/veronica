@@ -38,8 +38,9 @@ reference vector. Actual source content/lineage is separately replayed through C
 Omissions must be a source-order subsequence; any omission requires declared lossy intent
 and a loss reason. Targets have unique names, expected prior ArtifactRevision or absence,
 required/optional status, media and an independent eligibility requirement. This finite
-content profile requires nonempty validated sources and at least one required target when
-outputs are requested. Explicit no-output permits an empty input list.
+content profile requires nonempty validated sources when outputs are requested. Targets
+may all be optional; an absent optional output does not create a missing required output.
+Explicit no-output permits an empty input list.
 
 Invocation, historical operation-authorization and accounting-operation references are
 separate immutable bindings. Protected BP01 invocation/context inputs and BP03 inputs

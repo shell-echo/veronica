@@ -30,6 +30,10 @@ An operation binds exact Profile/scope, semantic action, immutable input/source 
 ordered required/optional outputs or explicit no-output, completion/loss/order obligations,
 and separate invocation, authorization and accounting references. These references do not
 merge the owners or assert terminal execution or accounting closure.
+This finite content profile requires validated nonempty source inputs when output targets
+are requested, so actual CT11 source lineage can be checked without inventing a new
+lineage authority. Zero-source generated content is outside this slice; explicit no-output
+operations permit an empty source cut, and output targets may all be optional.
 
 Completion is completed/failed/cancelled/unresolved. Completed requires the exact requested
 semantics, validated required output revisions, independent Artifact eligibility where
@@ -108,7 +112,9 @@ or indexed slice, never reset/history rewrite; preserve unrelated user work.
 
 ## Deviations and remaining risks
 
-None recorded. Protected owner authenticity/currentness/completeness remain synthetic
+No authority deviation. Zero-source generated output is outside the finite coverage;
+its independent source-lineage input requires later owner composition. Protected owner
+authenticity/currentness/completeness remain synthetic
 premises. Semantic content quality is an owner predicate, not a language/model evaluator.
 Actual CT11/CT12 replay does not authenticate a live owner or prove current external state.
 Full owner composition, physical effects/delivery, durable concurrent storage, formal

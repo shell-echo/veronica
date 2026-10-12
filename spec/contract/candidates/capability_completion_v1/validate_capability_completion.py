@@ -214,7 +214,6 @@ class Model:
         need(body['omissions']==[x for x in body['sources'] if x in body['omissions']] and len({c.key(x) for x in body['omissions']})==len(body['omissions']),'omission-order')
         need((body['lossiness']=='lossy')==(body['loss_reason'] is not None) and (not body['omissions'] or body['lossiness']=='lossy'),'loss-declaration')
         targets=body['targets'];need(len({x['name'] for x in targets})==len(targets) and body['no_output']==(not targets),'output-requirement')
-        need(not targets or any(x['required'] for x in targets),'required-target')
         need(not targets or body['sources'],'output-source-required')
         for field,kind in dict(invocation='capability-invocation',authorization='operation-authorization',accounting='accounting-operation',completion='completion-semantics').items():need(body[field]['kind']==kind,'operation-reference-kind')
         need((body['mode']=='transformation')==(body['transformation'] is not None),'transformation-mode')

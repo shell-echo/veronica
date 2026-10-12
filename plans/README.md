@@ -1,5 +1,9 @@
 # 实施切片计划索引
 
+[CT40 Provider 配置与激活](CT40_PROVIDER_CONFIGURATION_AND_ACTIVATION.md) 已索引，
+`in_progress / implementation`。锁定 r27 member09 / ADR-BP02R3-001-R1；
+剩余有限实现、当前／无 Git 验证、独立审查和本地收口。未授权推送。
+
 [CT39 Module 生命周期](CT39_MODULE_LIFECYCLE.md) 已 `accepted / module-lifecycle-slice-closed`，
 本切片剩余 **0 项**。锁定 accepted r27 member09 与 ADR-BP02R3-001-R1；
 定义／不可变包闭包、独立安装／启停／卸载／升级／回滚及清理核对已交付为有限候选。

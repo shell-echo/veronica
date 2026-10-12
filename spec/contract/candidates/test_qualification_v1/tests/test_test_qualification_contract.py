@@ -437,7 +437,7 @@ class TestQualificationTests(unittest.TestCase):
         b,_,reports,proofs=self.exploratory_pair()
         e=b.envelope('qualify',data=dict(previous=None,surface=b.provider.surface,reports=reports),
                      admissions=list(reversed(proofs)),now=4)
-        self.reject(b,e,'report-admission-current')
+        self.reject(b,e,'owned-reference')
 
     def test_same_digest_cannot_replace_exact_admitted_source(self):
         b,_,reports,proofs=self.exploratory_pair()

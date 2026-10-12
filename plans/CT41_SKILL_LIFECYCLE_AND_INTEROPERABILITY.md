@@ -2,9 +2,10 @@
 
 ## Status and phases
 
-`in_progress / implementation`. Authority and scope are locked; finite implementation,
-combined verification, exact-candidate independent reviews and local closeout remain.
-This is F08.3 only. Full Contract and Application remain unfinished; push is not authorized.
+`accepted / skill-lifecycle-interoperability-slice-closed`. Authority/scope, finite
+implementation, combined verification, exact-candidate independent reviews and local
+delivery are complete. This slice has **0 remaining items**. This is F08.3 only;
+full Contract and Application remain unfinished. Locally committed, not pushed.
 
 ## Authority
 
@@ -96,6 +97,14 @@ cleanup unknown and immutable observation-content binding, stale predecessors, a
 rollback, strict numeric/lexical encoding and one-direction mapping with every semantic field.
 Security/reliability and semantic independent reviews must close on the combined candidate.
 
+The final current and identical-byte no-Git candidate each passed **35 tests and 35
+fixture scenarios**. Unchanged CT13 **48**, CT28 **33** and CT09 **63** regression tests
+passed. All 405 exported runtime/input files matched the source before and after execution.
+Path, whitelist, JSON/AST, local-link and diff checks passed. Final independent security/
+reliability and semantic reviews each reported **0 Blocker / 0 Major / 0 Minor**;
+the cleanup-observation rebinding Major and stale-index Minor are closed. All validation
+commands ended and owned temporary files were removed. See [review](contract_foundation/CT41_REVIEW.md).
+
 ## Stop conditions and rollback
 
 Stop affected work on upstream/lock/accepted-input drift, authority gaps, shared-writer conflict,
@@ -105,7 +114,10 @@ commit or indexed slice; no reset, history rewrite or removal of unrelated work.
 
 ## Deviations and remaining risks
 
-No deviation recorded. Current source acquisition/authenticity and physical enforcement remain
+No authority or scope deviation. Current source acquisition/authenticity and physical enforcement remain
 protected synthetic premises. Safety and classification proof is actual finite oracle replay,
 not an independent real runtime or production test. Formal positives and protocol compatibility
 remain unavailable; complete Contract composition and Application require later slices.
+
+Next is F08.4 Offering and deterministic selection, requiring a separately indexed plan
+against accepted r27 member09 and ADR-BP02R3-002-R1. This plan does not authorize that slice.

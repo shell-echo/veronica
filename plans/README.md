@@ -1,5 +1,12 @@
 # 实施切片计划索引
 
+[CT45 正式准入与目标集](CT45_FORMAL_ADMISSION_AND_TARGET_SET.md)
+已 `in_progress / finite-boundary-implementation`，范围为 F08.7。
+锁定 accepted r27 member09、member12 及 ADR-BP02R3-003-R1／004-R1；
+实现正式准入未决边界、完整激活链请求及显式零目标投影。
+BP05 Gate／冻结 Contract 尚未就绪，禁止正向正式准入或空集合自动可用。
+实现、当前／无 Git 验证、独立审查与本地收尾待完成；不推送。
+
 [CT44 受限测试与资格鉴定](CT44_RESTRICTED_TESTS_AND_QUALIFICATION.md)
 已 `accepted / restricted-test-qualification-slice-closed`，本切片剩余 **0 项**。
 锁定 accepted r27 member09 与 ADR-BP02R3-003-R1；独立受限测试准入／资格决定、
@@ -7,8 +14,7 @@
 当前／无 Git 各 **34 测试／34 场景**，未变 CT39 **44**、CT10 **43** 项回归通过；
 429 个运行文件前后匹配，三项语义 Major 及测试 Minor 已关闭，两份最终独立复审均 **0/0/0**。
 临时文件已清理，所有命令结束；本地提交，未推送。公开目标仍为零，不产生正向公开资格。
-下一项 F08.7 正式准入与目标集须先独立索引计划，锁定 member09 及
-ADR-BP02R3-003-R1／ADR-BP02R3-004-R1；完整 Contract／Application 尚未完成。
+F08.7 已由上方 CT45 独立索引推进；完整 Contract／Application 尚未完成。
 
 [CT43 Capability 语义完成](CT43_CAPABILITY_SEMANTIC_COMPLETION.md)
 已 `accepted / capability-completion-slice-closed`，本切片剩余 **0 项**。

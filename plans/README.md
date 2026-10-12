@@ -1,8 +1,15 @@
 # 实施切片计划索引
 
 [CT43 Capability 语义完成](CT43_CAPABILITY_SEMANTIC_COMPLETION.md)
-已独立索引为 `in_progress / authority-and-implementation`，锁定 accepted r27 member09
-与 ADR-BP02R3-002-R1；当前推进 F08.5 有限实现、验证与独立审查，未推送。
+已 `accepted / capability-completion-slice-closed`，本切片剩余 **0 项**。
+锁定 accepted r27 member09 与 ADR-BP02R3-002-R1；不可变操作修订、四态语义完成、
+当前消费、实际 CT11 输出／资格检查与 CT12 完成决定引用已交付为有限候选。
+当前／无 Git 各 **31 测试／31 场景**，未变 CT12 **42**、CT11 **37** 项回归通过；
+421 个运行文件前后匹配，可选输出限制 Major 与覆盖说明 Minor 已关闭，
+最终安全／可靠性及语义独立复审均 **0/0/0**。临时文件已清理，所有命令结束；本地提交，未推送。
+下一项 F08.6 受限测试与资格鉴定须先独立索引计划，锁定 member09
+`Restricted test admission, qualification and formal governance` 与 ADR-BP02R3-003-R1。
+零源生成输出尚未覆盖；完整 Contract／Application 尚未完成。
 
 [CT42 Offering 与确定性选择](CT42_OFFERINGS_AND_DETERMINISTIC_SELECTION.md)
 已 `accepted / offering-selection-slice-closed`，本切片剩余 **0 项**。

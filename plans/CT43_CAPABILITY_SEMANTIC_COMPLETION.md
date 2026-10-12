@@ -2,10 +2,10 @@
 
 ## Status and phases
 
-`in_progress / authority-and-implementation`. F08.5 only. Authority and ownership
-are locked; finite implementation, current/no-Git validation, necessary independent
-review and local closeout remain. Local commits are authorized; no push. Full Contract
-and Application remain unfinished.
+`accepted / capability-completion-slice-closed`. F08.5 only, with **0 remaining slice
+items**. Finite implementation, current/no-Git validation and necessary independent
+review are complete; delivery is locally committed and not pushed. Full Contract and
+Application remain unfinished.
 
 ## Authority
 
@@ -103,6 +103,15 @@ Independent security/reliability and semantic review must close on the final com
 Revalidate evidence after related code/input changes; do not add subtask passes as proof
 of the complete combination.
 
+Current and identical-byte no-Git isolated validation each passed **31 tests and 31
+fixture scenarios**. Unchanged CT12 **42** and CT11 **37** regression tests passed.
+All **421** exported runtime/input files matched before and after execution. The twelve
+paths, JSON/AST, local links and git diff --check passed. Independent security/reliability
+and semantic reviews both closed at **0 Blocker / 0 Major / 0 Minor**. The optional-only
+target rejection Major and finite-coverage disclosure Minor are fixed and closed.
+All commands ended and owned temporary exports/helpers were removed. See the
+[review record](contract_foundation/CT43_REVIEW.md) for evidence and limits.
+
 ## Stop conditions and rollback
 
 Stop affected work on missing authority, scope/input/lock drift, shared-writer conflict,
@@ -117,5 +126,15 @@ its independent source-lineage input requires later owner composition. Protected
 authenticity/currentness/completeness remain synthetic
 premises. Semantic content quality is an owner predicate, not a language/model evaluator.
 Actual CT11/CT12 replay does not authenticate a live owner or prove current external state.
+Rejected transactions do not persist newly supplied upstream knowledge; the protected
+source owner must keep later cuts complete and current across failed attempts.
 Full owner composition, physical effects/delivery, durable concurrent storage, formal
 admission, full Contract and Application remain later work.
+
+## Next slice
+
+F08.6 Restricted tests and qualification requires a separately indexed plan locking
+accepted r27 member09 `Restricted test admission, qualification and formal governance`
+and ADR-BP02R3-003-R1, with the exact applicable BP03/BP05 prerequisites. Test admission
+and qualification remain distinct owners and do not grant formal admission or activate
+public ports. F08.6 is not implemented by this slice.

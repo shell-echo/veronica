@@ -1,8 +1,14 @@
 # 实施切片计划索引
 
 [CT42 Offering 与确定性选择](CT42_OFFERINGS_AND_DETERMINISTIC_SELECTION.md)
-已独立索引为 `in_progress / implementation`，锁定 accepted r27 member09 与 ADR-BP02R3-002-R1。
-当前推进有限实现、验证和独立审查；未推送。
+已 `accepted / offering-selection-slice-closed`，本切片剩余 **0 项**。
+锁定 accepted r27 member09 与 ADR-BP02R3-002-R1；不可变 Offering、版本化选择策略、
+完整候选集的确定性选择和受保护的重新选择已交付为有限候选。
+当前／无 Git 各 **24 测试／24 场景**，未变 CT40 **35**、CT09 **63** 项回归通过；
+413 个运行文件前后匹配，旧调度观察回退 Major 已关闭，最终安全／可靠性与语义复审均 **0/0/0**。
+临时文件已清理，所有命令结束；本地提交，未推送。
+下一项 F08.5 Capability 语义完成需先独立索引计划，锁定 member09
+`Generic capability semantic completion` 与 ADR-BP02R3-002-R1；完整 Contract／Application 尚未完成。
 
 [CT41 Skill 生命周期与互操作映射](CT41_SKILL_LIFECYCLE_AND_INTEROPERABILITY.md)
 已 `accepted / skill-lifecycle-interoperability-slice-closed`，本切片剩余 **0 项**。

@@ -2,9 +2,10 @@
 
 ## Status and phases
 
-`in_progress / implementation`. F08.4 only: authority/scope locked; implementation,
-current/no-Git validation, necessary independent review and local closeout remain.
-Full Contract and Application remain unfinished. Local commits authorized; no push.
+`accepted / offering-selection-slice-closed`, with **0 remaining slice items**.
+F08.4 finite implementation, current/no-Git validation and necessary independent reviews
+are complete. Delivery is locally committed and not pushed. Full Contract and Application
+remain unfinished.
 
 ## Authority
 
@@ -87,17 +88,26 @@ Owned temporary files: `plans/contract_foundation/.checks/ct42-*` only.
 
 ## Verification
 
-Check actual nonsymlink paths, exact whitelist, JSON/AST/local links and git diff --check.
-Manual Python uses -I -S -B; existing admitted Darwin arm64 closure only. Verify current
-and byte-identical no-Git tests/fixtures, relevant unchanged CT40/CT09 regressions, strict
-schema/ref/numeric encoding and accepted source tuple. Cover exact offering identities,
+Current and byte-identical no-Git isolated validation each passed **24 tests / 24 fixture
+scenarios**. Unchanged CT40 **35** and CT09 **63** regression tests passed on this machine.
+All **413** exported runtime/input files matched before and after execution; owned temporary
+files were removed and all commands ended. Actual nonsymlink paths, the twelve-file whitelist,
+JSON/AST/local links and git diff --check passed. Manual Python used -I -S -B and the existing
+admitted Darwin arm64 closure; dependency locks and upstream candidates are unchanged.
+
+Coverage includes strict schema/ref/numeric encoding, the accepted source tuple and exact offering identities,
 model/tool fields, scope contraction, immutable observations, complete versus unknown
 candidate sets, deterministic filters/order/ties, no undeclared winner, current lifecycle,
 new authorization/Context on reselection, possible effects/reconciliation, negative
 intermediate decisions, old-observation replay after possible dispatch, explicit new
 reconciliation successors, atomic failure/CAS/replay, source revision/subject rollback and
-non-grants. Independent security/reliability and semantic reviews must close on the final
-combined candidate; evidence after relevant changes is revalidated.
+non-grants. Equal cost/latency, canonical ties, explicit preference and descending policy
+order are asserted against two distinct Provider bindings. A truly stale command head is
+rejected with an unchanged snapshot. Final combined-candidate independent security/reliability
+and semantic reviews each returned **0 Blocker / 0 Major / 0 Minor**. The dispatch observation
+rollback Major was reproduced, corrected and independently closed; no finding remains open.
+See [review record](contract_foundation/CT42_REVIEW.md). Closeout documentation preserves
+the tested runtime bytes.
 
 ## Stop conditions and rollback
 
@@ -113,3 +123,10 @@ synthetic premises; transcript replay alone is not live freshness. BP01 Context 
 reconciliation remain owner-issued inputs, not facts this selection owner may fabricate.
 Physical execution, cross-instance uniqueness and persistence, complete owner composition,
 formal admission, full Contract and Application require later slices.
+
+## Next slice
+
+F08.5 Capability semantic completion needs a separate indexed plan locking accepted r27
+member09 `Generic capability semantic completion` and ADR-BP02R3-002-R1. Exact operation,
+input/output and effect convergence remain distinct from BP01 terminal status, BP04 physical
+outcomes and accounting closure. No F08.5 implementation is included in this delivery.

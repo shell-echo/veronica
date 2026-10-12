@@ -2,9 +2,10 @@
 
 ## Status and phases
 
-`in_progress / finite-boundary-implementation`. F08.7 only. Implementation, isolated
-current/no-Git validation, independent exact-candidate review and local closeout remain.
-Full Contract and Application are unfinished; no push is authorized.
+`accepted / formal-admission-boundary-slice-closed`. F08.7 finite boundary only,
+with **0 remaining slice items**. Implementation, isolated current/no-Git validation,
+independent exact-candidate reviews and local delivery are complete. Not pushed.
+Full Contract and Application are unfinished; positive formal composition remains unavailable.
 
 ## Authority
 
@@ -95,6 +96,14 @@ current-input invalidation/expiry, source equivocation/rollback, CAS/replay/atom
 detached state and bounded closed schemas. Security/reliability and semantic independent
 reviews must close on the exact combined candidate. No repository test is a platform Gate.
 
+Final results: current and identical-byte no-Git validation each passed **38 tests and
+38 fixture scenarios**. Unchanged CT39 **44** and CT40 **35** regressions passed.
+All **433** exported source/input files matched before and after execution. The exact
+twelve-file whitelist, actual paths, JSON/AST, local links and git diff --check passed.
+Independent security/reliability and semantic reviews each report **0 Blocker / 0 Major /
+0 Minor**. All commands ended and owned temporary files were removed. See
+[CT45 review](contract_foundation/CT45_REVIEW.md) for evidence and the limited claims.
+
 ## Stop conditions and rollback
 
 Stop affected work for input/lock drift, platform admission failure, conflicting writer,
@@ -108,5 +117,7 @@ No authority deviation. Positive formal admission and current usable formal acti
 sets remain unavailable until the required BP05 and lifecycle composition is implemented
 and verified. Protected current-source assertions are synthetic premises, not authentic
 live owner gateways. Finite atomicity/replay does not prove durable concurrent storage.
+Lifecycle-chain consistency is checked within each proposal. Later proposals may correct
+earlier unverified claims without rewriting their history or claiming issuer facts.
 Zero public targets do not waive Kernel, security, isolation, recovery or observability.
 Next after this finite boundary is separately planned F09.1 Scenario and applicability.

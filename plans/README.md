@@ -1,8 +1,13 @@
 # 实施切片计划索引
 
-[CT40 Provider 配置与激活](CT40_PROVIDER_CONFIGURATION_AND_ACTIVATION.md) 已索引，
-`in_progress / implementation`。锁定 r27 member09 / ADR-BP02R3-001-R1；
-剩余有限实现、当前／无 Git 验证、独立审查和本地收口。未授权推送。
+[CT40 Provider 配置与激活](CT40_PROVIDER_CONFIGURATION_AND_ACTIVATION.md) 已
+`accepted / provider-configuration-activation-slice-closed`，本切片剩余 **0 项**。
+锁定 accepted r27 member09 与 ADR-BP02R3-001-R1；配置／激活／新鲜使用检查、
+服务式与包式路径、排空和未知清理阻止复用已交付为有限候选。
+修正版当前／无 Git 各 **35 测试／35 场景**，CT10 **43 项**、CT39 **44 项**回归通过；
+397 个运行文件前后匹配，两份最终独立复审均 **0/0/0**。全部 finding 已关闭，
+临时导出已清理，所有命令结束；本地提交，未推送。
+下一项须独立索引 F08.3 Skill 生命周期与互操作映射；完整 Contract／Application 尚未完成。
 
 [CT39 Module 生命周期](CT39_MODULE_LIFECYCLE.md) 已 `accepted / module-lifecycle-slice-closed`，
 本切片剩余 **0 项**。锁定 accepted r27 member09 与 ADR-BP02R3-001-R1；

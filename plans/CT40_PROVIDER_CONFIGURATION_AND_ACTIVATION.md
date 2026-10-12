@@ -2,9 +2,11 @@
 
 ## Status and phases
 
-`in_progress / implementation`. Authority and bounded scope are ready. Remaining:
-finite implementation, combined current/no-Git verification, independent exact-candidate
-security/reliability and semantic review, and local delivery/closeout. No push authorization.
+`accepted / provider-configuration-activation-slice-closed`. Authority/scope, finite
+implementation, combined current/no-Git verification and independent exact-candidate
+security/reliability and semantic review are complete. This slice has **zero remaining
+items**. Local delivery is committed; push is not authorized. Full Contract and Application
+remain unfinished.
 
 ## Authority
 
@@ -118,15 +120,20 @@ owner inputs, exact replay/commit windows/CAS, corruption/strict numeric and lex
 Independent security/reliability and semantic findings must close on final combined bytes.
 Finite synthetic checks are not live owner authentication, physical proof or production tests.
 
-## Review corrections in progress
+## Acceptance results
 
-Initial semantic review identified missing explicit current-input revisions in the request
-and old-instance drain/stop decisions incorrectly naming the latest configuration after
-a configuration change. Both have implementation corrections and targeted regressions. A stale F08.2
-index sentence is corrected. Initial security review found no independent finding. A malformed CT39 transcript is
-normalized to this oracle's rejection; full owner history is reconstructed once per
-consumption, with only read access to that fresh local model. Final combined review and
-current/no-Git verification remain pending.
+Corrected current and identical-byte no-Git execution each passed **35 tests / 35
+scenarios**. Unchanged CT10 regression passed **43 tests** and CT39 passed **44 tests**.
+All 397 committed runtime files matched source/export before and after execution.
+Physical paths, the 12-path whitelist, JSON/AST, changed local links and diff checks
+passed. All commands ended and owned temporary exports/helper were removed.
+
+Final independent security/reliability and semantic reviews each report **0 Blocker /
+0 Major / 0 Minor**. The two initial semantic Major findings (request source-revision
+binding and original activation configuration on drain/stop) and stale-index Minor are
+closed with targeted assertions. Malformed CT39 transcript rejection is normalized;
+complete owner history is reconstructed once into a fresh unexposed local model before
+reads. No open finding remains. See [review](contract_foundation/CT40_REVIEW.md).
 
 ## Stop, rollback, deviations and risks
 

@@ -2,11 +2,14 @@
 
 ## Current state
 
-Implementation and verification are in progress. Initial independent security/reliability
-review found 0/0/0; semantic review found 0 Blocker / 2 Major / 1 Minor. The findings
-have implementation corrections pending final verification/review; no final acceptance
-verdict is claimed.
-No higher maturity or live Provider result is claimed.
+CT40 is accepted as a finite unissued F08.2 candidate, with **zero remaining slice
+items**. Final independent security/reliability and semantic reviews each report
+**0 Blocker / 0 Major / 0 Minor**. All initial findings below are closed. Current and
+identical-byte no-Git tests/fixtures each passed **35 tests / 35 scenarios**. CT10 **43**
+and CT39 **44** regression tests passed with their bytes unchanged. All 397 committed
+runtime files matched before and after execution. Actual paths, whitelist, JSON/AST,
+changed links and diff checks passed; commands ended and owned exports/helper were
+removed. Local delivery is committed; no push or higher maturity is authorized.
 
 ## Review scope
 
@@ -17,14 +20,15 @@ integration, immutable subject/current-input bindings, BP03/BP04 ownership, revo
 drain/unknown cleanup/no reuse, CAS/replay/transaction windows and no formal positivity.
 Exact candidate identities are supplied in transient review tasks, not as content authority.
 
-## Initial findings and correction requirements
+## Closed findings and corrections
 
-- Major: current owner source revisions were committed by the result but absent from
-  the request Digest. Add the exact sorted role/source cut to the request and validate
-  equality with all bridge rows; retain complete input refs on the resulting decision.
-- Major: after configuring B, draining/stopping the retained instance A named B as
-  its configuration. Reduction decisions must retain the reserved activation's A binding.
-- Minor: the CT39 index still called F08.2 unindexed. Point it to the active CT40 plan.
+- Closed Major: current owner source revisions were committed by the result but absent
+  from the request Digest. The request now includes the exact sorted role/source cut,
+  validated against all bridge rows; the decision retains complete input refs. Tests
+  reject an unbound cut and distinguish otherwise equal requests using different sources.
+- Closed Major: after configuring B, draining/stopping the retained instance A named B
+  as its configuration. Both reduction decisions now retain A, with exact assertions.
+- Closed Minor: the CT39 index still called F08.2 unindexed. It now points to CT40.
 
 Earlier development test failures were fixture construction mistakes: cross-configuration
 instance reuse correctly rejects its binding, and same-revision equivocation must actually

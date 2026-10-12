@@ -96,6 +96,7 @@ class Builder:
         previous = self.m._sources.get(role)
         if revision is None:
             if previous is None: revision=1
+            elif role == 'authorization': revision=int(previous['revision'])+1
             else:
                 known = self.m._source_outcomes.get(c.key(previous))
                 subject = self.m.source_subject(role,q)
@@ -111,17 +112,21 @@ class Builder:
         q = dict(issuer=v.OWNER,actor=copy.deepcopy(self.cfg['actor']),scope=copy.deepcopy(self.cfg['scope']),
             environment=copy.deepcopy(self.cfg['environment']),purpose=self.cfg['purpose'],
             policy=copy.deepcopy(self.cfg['policy']),clock=copy.deepcopy(self.cfg['clock']),epoch=self.cfg['epoch'],
-            action=action,data=copy.deepcopy(data),module_cut=v.module_cut(module),
+            action=action,data=copy.deepcopy(data),module_cut=v.module_cut(module),inputs=[],
             idempotency=idempotency or 'ct40-command-'+str(self.seq),
             expected=self.m._head if expected=='current' else expected,now=now)
         deployment = self.deployment if action in ('configure','activate','consume') else None
-        guards=[]
+        selected=[]
         for role in required_roles(action,deployment):
-            if role in omit: continue
-            outcome=(outcomes or {}).get(role,'permit'); authority=v.authority(role,q['purpose'])
+            if role not in omit:
+                outcome=(outcomes or {}).get(role,'permit')
+                selected.append((role,outcome,self.source(role,q,outcome,(source_revisions or {}).get(role))))
+        q['inputs']=v.ordered([dict(role=role,source=source) for role,_,source in selected])
+        guards=[]
+        for role,outcome,source in selected:
+            authority=v.authority(role,q['purpose'])
             old=self.m._guard_heads.get(role)
             revision=str(int(old['revision'])+1 if old else 1)
-            source=self.source(role,q,outcome,(source_revisions or {}).get(role))
             body=dict(role=role,issuer=authority['id'],authority=authority,
                 command_digest=v.command_digest(self.m.config_digest,q),config_digest=self.m.config_digest,
                 purpose=q['purpose'],previous=old,observed_at=0,expires_at=(expires or {}).get(role,100),
@@ -263,6 +268,15 @@ class ProviderLifecycleTests(unittest.TestCase):
         bad['config']['module_id']='other'
         self.reject(b,b.envelope('consume',data,module=bad))
 
+    def test_corrupt_fresh_module_transcript_normalizes_rejection_atomically(self):
+        b=Builder(deployment='package');data=b.activate_data()
+        fresh=b.module_proof()
+        # The pinned prefix consumed at configuration remains exact. Corrupt
+        # only the newly appended CT39 consume command's owned guard record.
+        fresh['history'][-1]['guards'][0]['ref']['digest']=c.digest('corrupt-ct39-guard')
+        e=b.envelope('activate',data,module=fresh)
+        self.reject(b,e,'module-record-digest')
+
     def test_disabled_module_cannot_support_new_provider_activation(self):
         b=Builder(deployment='package');b.mod.lifecycle('disable')
         result=b.activate()
@@ -286,6 +300,11 @@ class ProviderLifecycleTests(unittest.TestCase):
         b=Builder(initialize=False);e=b.envelope('configure',dict(configuration=b.configuration_row(),
             previous_configuration=None,previous_decision=None))
         e['guards'].append(copy.deepcopy(e['guards'][0]))
+        e['request']['inputs']=v.ordered([dict(role=x['payload']['role'],source=x['payload']['source'])
+                                          for x in e['guards']])
+        for index,old in enumerate(e['guards']):
+            body=copy.deepcopy(old['payload']);body['command_digest']=v.command_digest(b.m.config_digest,e['request'])
+            e['guards'][index]=c.record('provider-input',old['ref']['id'],body,old['ref']['revision'])
         self.reject(b,e,'guard-role-closure')
 
     def test_required_role_table_has_independent_activation_and_use_owners(self):
@@ -351,7 +370,11 @@ class ProviderLifecycleTests(unittest.TestCase):
         self.assertEqual(b.outcome(b.configure()),'active')
         self.assertEqual(b.outcome(b.consume()),'unresolved')
         self.assertEqual(b.m._reservation,old_activation)
-        self.assertEqual(b.outcome(b.stop()),'inactive')
+        old_configuration=b.m.resolve(old_activation)['configuration']
+        drained=b.drain();self.assertEqual(b.outcome(drained),'draining')
+        self.assertEqual(b.m.resolve(drained['decision'])['configuration'],old_configuration)
+        stopped=b.stop();self.assertEqual(b.outcome(stopped),'inactive')
+        self.assertEqual(b.m.resolve(stopped['decision'])['configuration'],old_configuration)
         fresh=b.activate()
         self.assertEqual(b.outcome(fresh),'active')
         current=b.m.resolve(fresh['decision'])
@@ -406,11 +429,21 @@ class ProviderLifecycleTests(unittest.TestCase):
         altered=copy.deepcopy(guard['payload'])
         altered['source']['revision']='2'
         second['guards'][second['guards'].index(guard)]=c.record('provider-input',guard['ref']['id'],altered)
+        self.reject(b,second,'request-input-cut')
+        second['request']['inputs']=v.ordered([dict(role=x['payload']['role'],source=x['payload']['source'])
+                                              for x in second['guards']])
+        self.assertNotEqual(v.command_digest(b.m.config_digest,first['request']),
+                            v.command_digest(b.m.config_digest,second['request']))
+        for index,old in enumerate(second['guards']):
+            body=copy.deepcopy(old['payload'])
+            body['command_digest']=v.command_digest(b.m.config_digest,second['request'])
+            second['guards'][index]=c.record('provider-input',old['ref']['id'],body,old['ref']['revision'])
         left=v.Model(b.cfg,schemas=SCHEMAS);right=v.Model(b.cfg,schemas=SCHEMAS)
         a=left.apply(first);z=right.apply(second)
         self.assertEqual(left.resolve(a['decision'])['outcome'],'active')
         self.assertEqual(right.resolve(z['decision'])['outcome'],'active')
-        self.assertEqual(first['request'],second['request'])
+        same_business=copy.deepcopy(second['request']);same_business['inputs']=first['request']['inputs']
+        self.assertEqual(first['request'],same_business)
         self.assertNotEqual(a['decision'],z['decision'])
         self.assertNotEqual(a['current'],z['current'])
         for model,result,envelope in ((left,a,first),(right,z,second)):

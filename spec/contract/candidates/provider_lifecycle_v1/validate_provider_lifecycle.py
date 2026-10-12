@@ -245,6 +245,10 @@ class Model:
     def _source(self, guards, role): return guards[role]['payload']['source'] if role in guards else None
 
     def _module(self, e, body):
+        try: return self._module_checked(e, body)
+        except m.Rejection as error: common.reject(error.layer, 'module-' + error.code)
+
+    def _module_checked(self, e, body):
         proof = e['module']; q = e['request']
         if body['deployment']['kind'] != 'package':
             need(proof is None, 'unexpected-module-cut'); return True
@@ -253,20 +257,22 @@ class Model:
         identity = c.digest(cfg)
         need(self._module_identity in (None, identity), 'module-identity-drift')
         need(len(history) >= len(self._module_history) and same(history[:len(self._module_history)], self._module_history), 'module-history-rollback')
-        model = m.Model(cfg, history); view = model.snapshot(); receipt = proof['receipt']
+        # Reconstruct the complete pinned owner history once. This new local model
+        # is never exposed or mutated; private reads avoid repeated reconstruction.
+        model = m.Model(cfg, history); view = model._view(); receipt = proof['receipt']
         need(history and history[-1]['request']['action'] == 'consume', 'module-fresh-consume')
         expected = view['_replays'][history[-1]['request']['idempotency']]['result']
         need(same(receipt, expected) and receipt['current'] == view['_head'], 'module-current-receipt')
-        decision = model.resolve(receipt['decision'])
+        decision = model._resolve(receipt['decision'])
         for field in ('actor', 'scope', 'environment', 'purpose', 'clock', 'epoch', 'test_context'):
             need(same(cfg[field], self.config[field]), 'module-context')
         need(view['_now'] == q['now'], 'module-current-time')
         self._module_identity = identity; self._module_history = copy.deepcopy(history)
         if decision['outcome'] != 'usable' or view['_enabled'] is None or view['_pending'] is not None: return False
-        installation = model.resolve(view['_installed'], 'module-installation')
+        installation = model._resolve(view['_installed'], 'module-installation')
         d = body['deployment']
         need(installation['binding'] == dict(package=d['package'], contract=d['contract'], configuration=d['module_configuration']), 'module-deployment')
-        package = model.resolve(d['package']); definition = model.resolve(package['definition'])
+        package = model._resolve(d['package']); definition = model._resolve(package['definition'])
         need(all(s in definition['surfaces'] for s in body['profiles']), 'module-supplied-profiles')
         return True
 
@@ -330,7 +336,8 @@ class Model:
             if r['effects'] != 'clear' or r['cleanup'] != 'complete' or r['stopped'] != 'proven': result = 'unresolved'
         outcome = ('draining' if action == 'drain' else 'inactive') if result == 'allowed' else result
         decision = self._decision(q, outcome, previous=self._configuration_head if action == 'deactivate' else self._activation,
-                                  configuration=self._configuration, activation=self._reservation, cleanup_proven=action == 'stop' and result == 'allowed')
+                                  configuration=self._configuration if action == 'deactivate' else self._activation_body()['configuration'],
+                                  activation=self._reservation, cleanup_proven=action == 'stop' and result == 'allowed')
         if result == 'allowed':
             self._use_enabled = False
             if action == 'deactivate': self._configuration_head = decision; self._configured = False
@@ -356,6 +363,9 @@ class Model:
     def _execute(self, envelope):
         self.schemas.check(envelope, 'envelope'); q = envelope['request']; action = q['action']
         self.schemas.check(q['data'], action)
+        for row in envelope['guards']: self.schemas.check(row['payload'], 'guard')
+        need(same(q['inputs'], ordered([dict(role=row['payload']['role'], source=row['payload']['source'])
+             for row in envelope['guards']])), 'request-input-cut')
         need(q['module_cut'] == module_cut(envelope['module']), 'module-cut-binding')
         if action in ('deactivate', 'drain', 'stop'): need(envelope['module'] is None, 'unexpected-module-cut')
         replay = self._replays.get(q['idempotency'])

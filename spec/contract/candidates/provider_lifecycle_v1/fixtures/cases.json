@@ -7,6 +7,9 @@
       "test": "test_configuration_preserves_actual_ct10_binding_and_profile_identity"
     },
     {
+      "test": "test_corrupt_fresh_module_transcript_normalizes_rejection_atomically"
+    },
+    {
       "test": "test_current_bp03_or_bp04_negative_blocks_activation"
     },
     {

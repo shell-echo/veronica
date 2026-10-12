@@ -690,6 +690,44 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 1000000
+        },
+        "inputs": {
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "type": "object",
+            "properties": {
+              "role": {
+                "enum": [
+                  "authorization",
+                  "admission",
+                  "trust",
+                  "credential",
+                  "security",
+                  "isolation",
+                  "data",
+                  "binding",
+                  "integration",
+                  "module",
+                  "capacity",
+                  "lease",
+                  "fencing",
+                  "dispatchability",
+                  "final_authorization",
+                  "physical",
+                  "retained_data"
+                ]
+              },
+              "source": {
+                "$ref": "#/$defs/ref"
+              }
+            },
+            "required": [
+              "role",
+              "source"
+            ],
+            "additionalProperties": false
+          }
         }
       },
       "required": [
@@ -706,7 +744,8 @@
         "module_cut",
         "idempotency",
         "expected",
-        "now"
+        "now",
+        "inputs"
       ],
       "additionalProperties": false
     },

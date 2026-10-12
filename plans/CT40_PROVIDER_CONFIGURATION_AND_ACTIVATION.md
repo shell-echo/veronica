@@ -50,7 +50,9 @@ revision. Admission binds the full configuration/deployment/profile/test-context
 new configuration requires new admission. Unknown/missing/stale inputs dominate negatives.
 
 Each request binds actor/lineage, scope, purpose, policy, full payload Digest, idempotency,
-current inputs and exact command plus configuration/activation predecessors. Decision,
+an explicit sorted role/source current-input revision set, and exact command plus
+configuration/activation predecessors. The set must exactly match the protected bridge
+rows; decisions additionally bind the complete input-record references. Decision,
 local successor, replay claim and untransported publication intent commit atomically in
 memory. Negative decisions do not fabricate successful lifecycle changes. Revocation or
 unknown current use withdraws new use while retaining resource/effect obligations. Drain
@@ -115,6 +117,16 @@ no reuse after unknown stop, fresh activation after config change, missing/stale
 owner inputs, exact replay/commit windows/CAS, corruption/strict numeric and lexical encoding.
 Independent security/reliability and semantic findings must close on final combined bytes.
 Finite synthetic checks are not live owner authentication, physical proof or production tests.
+
+## Review corrections in progress
+
+Initial semantic review identified missing explicit current-input revisions in the request
+and old-instance drain/stop decisions incorrectly naming the latest configuration after
+a configuration change. Both have implementation corrections and targeted regressions. A stale F08.2
+index sentence is corrected. Initial security review found no independent finding. A malformed CT39 transcript is
+normalized to this oracle's rejection; full owner history is reconstructed once per
+consumption, with only read access to that fresh local model. Final combined review and
+current/no-Git verification remain pending.
 
 ## Stop, rollback, deviations and risks
 

@@ -60,6 +60,9 @@ binding and supported profiles. Actor/scope/environment/purpose/clock/epoch/test
 must match, and the consumption time equals the Provider action time. A known Module
 config cannot be replaced and a known history cannot be shortened or rewritten. This
 finite read-only adapter uses pinned internal fields, not a public compatibility API.
+It reconstructs the complete owner history once into a fresh local model, then only reads
+that unexposed validated model. Malformed owner transcripts normalize to CT40 rejection
+without committing Provider state; no cached owner validation is trusted.
 It never invokes Module.apply in a Provider transaction. Module transcript integrity is
 historical evidence; the separate fresh Module bridge is still required to assert currentness.
 An omitted proof is unresolved, malformed or mismatched proof is rejected.
@@ -80,6 +83,8 @@ Configuration change withdraws new use without retargeting the existing instance
 new use, and retain resource/effect obligations. Drain records `draining`; it does not
 claim physical completion. `stop` compares the exact current activation and consumes a
 BP04 receipt bound to the original reserved activation, instance, resource and fence.
+Drain/stop decisions retain that activation's original configuration even if a newer
+configuration is now active; they cannot attribute cleanup of A to configuration B.
 Current cleanup authorization, physical and retained-data inputs remain required, without
 requiring revoked admission to become positive. Only clear effects, proven stop and
 complete cleanup allow `inactive` with proven cleanup and release the reservation.
@@ -107,7 +112,11 @@ pointer update or copied history. Complete cross-key physical uniqueness is not 
 ## Local transaction and limits
 
 Requests carry exact actor/scope/environment/purpose/policy/clock epoch, operation, full
-payload, Module-cut Digest, idempotency, command predecessor and monotonic integer time.
+payload, Module-cut Digest, exact sorted `inputs` role/source revision set, idempotency,
+command predecessor and monotonic integer time. The input set must equal the complete
+bridge role/source set, and is part of the request Digest and authorization subject.
+It names source revisions rather than bridge-row refs, avoiding a circular Digest between
+the request and the bridge rows that bind it.
 Every decision and command also commits the exact sorted input-record refs, so changing
 current input revisions changes the resulting decision Digest even for an otherwise equal
 command and outcome. Configuration and activation have separate exact predecessor comparisons, preventing

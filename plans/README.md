@@ -10,7 +10,7 @@
 修正版当前／无 Git 各 **44 测试／44 场景**、未变 CT09 **63 项**回归通过；
 来源主体复用与精确前继问题已关闭，最终安全／可靠性和语义复审均 **0/0/0**。
 389 个运行文件前后匹配，临时导出已清理，所有命令结束；本地提交，未推送。
-下一项须独立索引 F08.2 Provider 配置与激活，锁定 member09 与 ADR-BP02R3-001-R1；
+F08.2 Provider 配置与激活已独立索引为 CT40，锁定 member09 与 ADR-BP02R3-001-R1；
 完整 Contract／Application 尚未完成。
 
 [CT38 ReliabilityProfile](CT38_RELIABILITY_PROFILE.md) 已 `accepted / reliability-profile-slice-closed`，

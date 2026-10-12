@@ -2,8 +2,8 @@
 
 ## Status and phases
 
-`in_progress / authority-and-implementation`. F08.6 only. Finite implementation,
-current/no-Git validation, independent review and local closeout remain. Local commits
+`in_progress / validation-and-review`. F08.6 only. Finite implementation is present;
+current/no-Git validation, final independent review and local closeout remain. Local commits
 are authorized; no push. Full Contract and Application remain unfinished.
 
 ## Authority
@@ -43,6 +43,12 @@ environment and independent BP03 operation authorization. A use intent reserves 
 unknown cleanup blocks another test and readmission under a changed subject. Independent
 authorized BP04 reconciliation can release the reservation after trust/admission revocation.
 It does not report a successful Witness or execute a test.
+
+Exploratory reports bind the exact admitted source identity separately from implementation
+provenance. Their admission proofs include same-execution authorized reservation and its
+reconciled cleanup before fresh consumption. Registered package proofs also check the
+declared Contract interface. CT39 private owner tokens remain adapter-local; verified domain
+references and full proof prefixes retain exact continuity.
 
 Qualification consumes the accepted explicit zero-target baseline: no positive per-Profile
 decision or QualifiedExtensionPortCandidate is possible. With complete current applicable

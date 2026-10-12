@@ -425,7 +425,7 @@ FIFO／队列边界、当前唯一 attachment、版本化生命周期及真实 C
 见 [CT43 审查记录](plans/contract_foundation/CT43_REVIEW.md)。
 
 [CT44 F08.6 受限测试与资格鉴定](plans/CT44_RESTRICTED_TESTS_AND_QUALIFICATION.md)
-已独立索引为 `in_progress / authority-and-implementation`，锁定 accepted r27 member09
+已独立索引为 `in_progress / validation-and-review`，锁定 accepted r27 member09
 `Restricted test admission, qualification and formal governance` 与 ADR-BP02R3-003-R1。
 当前推进有限实现、验证和独立审查；显式零公开目标下不产生正向 per-Profile 资格。
 随后还有 F03/F04 与 F06 的剩余规则、F08—F11、

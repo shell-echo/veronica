@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT44 受限测试与资格鉴定](CT44_RESTRICTED_TESTS_AND_QUALIFICATION.md)
-已独立索引为 `in_progress / authority-and-implementation`，锁定 accepted r27 member09
+已独立索引为 `in_progress / validation-and-review`，锁定 accepted r27 member09
 与 ADR-BP02R3-003-R1；当前推进 F08.6 有限实现、验证与独立审查。公开目标仍为零，未推送。
 
 [CT43 Capability 语义完成](CT43_CAPABILITY_SEMANTIC_COMPLETION.md)

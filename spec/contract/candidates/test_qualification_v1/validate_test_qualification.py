@@ -167,6 +167,12 @@ class Model:
     def _bind(self,ref):
         self.schemas.check(ref,'ref'); old=self._bindings.get(c.key(ref))
         need(old is None or old==ref['digest'],'reference-rebind'); self._bindings[c.key(ref)]=ref['digest']
+    def _bind_proof(self,proof):
+        # CT39's verified private owner tokens have a different adapter namespace.
+        # Domain references still share the exact identity/Digest continuity map.
+        for ref in c.walk_refs(proof):
+            if ref['kind']=='input-authority' and ref['revision']=='1' and ref['digest']==c.digest(['ct39.protected-owner',ref['id']]): continue
+            self._bind(ref)
     def _store(self,row):
         self.schemas.check(row,'record'); ref=row['ref']
         need(same(row,c.record(ref['kind'],ref['id'],row['payload'],ref['revision'])),'record-digest')
@@ -239,6 +245,7 @@ class Model:
             need(all(same(proof['config'][k],self.config[k]) for k in ('actor','scope','lineage')),'module-context')
             package=model._resolve(body['deployment']['package'],'module-package'); definition=model._resolve(package['definition'],'module-definition')
             need(all(x in definition['surfaces'] for x in body['profiles']),'module-profiles')
+            need(body['deployment']['contract'] in definition['contract_interfaces'],'module-contract')
             need(subject['source']==package['source'] and subject['source_digest']==package['content_digest'],'package-source')
             need(subject['reviews']['license']==package['license'] and subject['reviews']['supply_chain']==package['supply_chain'],'package-review')
             # A stored rejected registration proposal is not a registered package.
@@ -246,7 +253,7 @@ class Model:
                 if x['envelope']['request']['action']=='package' and x['envelope']['request']['data']['package']['ref']==body['deployment']['package']]
             registered=any(x['outcome']=='registered' for x in receipt)
         except m.Rejection as error: common.reject(error.layer,'module-'+error.code)
-        for ref in c.walk_refs(proof): self._bind(ref)
+        self._bind_proof(proof)
         self._module_identity=identity; self._module_history=copy.deepcopy(history)
         return registered
     def _subject(self,e):
@@ -316,9 +323,19 @@ class Model:
         need(report['admission']==model._admission and decision['admission']==report['admission'],'report-admission-current')
         subject=model._resolve(issued['subject'],'restricted-test-subject')
         need(report['surface']==subject['surface'] and report['environment']==subject['environment'] and report['fixture']==subject['fixture'],'report-admission-binding')
-        need(report['configuration']==subject['configuration']['ref'] and report['source_digest']==subject['source_digest'],'report-source-configuration')
+        need(report['configuration']==subject['configuration']['ref'] and report['subject_source']==subject['source'] and report['source_digest']==subject['source_digest'],'report-source-configuration')
+        intents=[row for row in model._records.values() if row['ref']['kind']=='restricted-test-use-intent'
+            and row['payload']['execution']==report['execution']]
+        need(len(intents)==1,'report-execution-intent'); intent=intents[0]
+        need(intent['payload']['admission']==report['admission'] and intent['payload']['subject']==issued['subject']
+            and intent['payload']['environment']==report['environment'] and intent['payload']['scope']==q['scope'],'report-execution-binding')
+        reconciled=[row['payload'] for row in model._records.values() if row['ref']['kind']=='restricted-test-reconciliation'
+            and row['payload']['intent']==intent['ref'] and row['payload']['outcome']=='reconciled']
+        need(len(reconciled)==1,'report-execution-cleanup')
+        cleanup=model._resolve(reconciled[0]['observation'],'test-cleanup-observation')
+        need(cleanup['execution']==report['execution'] and cleanup['cleanup']=='complete' and cleanup['effects']=='converged','report-cleanup-binding')
         self._admission_histories[identity]=copy.deepcopy(history)
-        for ref in c.walk_refs(proof): self._bind(ref)
+        self._bind_proof(proof)
         return decision['outcome']=='usable' and model._pending is None and model._now==q['now']
     def _qualify(self,e):
         q=e['request']; d=q['data']; verdicts=self._guards(e)
@@ -352,7 +369,7 @@ class Model:
             if len(implementations)!=2: verdicts.append('unknown' if len(implementations)<2 else 'refuse')
             by_impl={}
             for report in reports:
-                ident=c.key(report['implementation']); binding={k:report[k] for k in ('source','source_digest','configuration','build','dependencies','engine','state_model','lifetime_model','adapter','consumer','contract','environment','comparison')}
+                ident=c.key(report['implementation']); binding={k:report[k] for k in ('source','subject_source','source_digest','configuration','build','dependencies','engine','state_model','lifetime_model','adapter','consumer','contract','environment','comparison')}
                 need(ident not in by_impl or same(by_impl[ident],binding),'implementation-rebind'); by_impl[ident]=binding
             if len(by_impl)==2:
                 left,right=by_impl.values()

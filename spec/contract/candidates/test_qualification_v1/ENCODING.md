@@ -43,10 +43,13 @@ revisions. A fresh protected source must establish their currentness/revocation 
 For a package, `module={config,history}` replays actual CT39 registration. Only `define`
 and `package` operations belong to this finite proof: requiring installed/enabled/active
 state here would create a test-admission bootstrap cycle. The exact registered package
-and dependency closure, supplied profiles, content Digest, source and reviews are matched.
+and dependency closure, supplied profiles, declared Contract interface, content Digest,
+source and reviews are matched.
 Module config/history identity and the full known prefix are retained. The module proof's
 actor, scope and lineage match the request. Its registration environment is not relabeled
-as the new test environment. No code executes or files extract. External-service source
+as the new test environment. Verified CT39 private `input-authority` tokens stay in their
+adapter namespace; all domain references retain shared exact identity/Digest continuity.
+No code executes or files extract. External-service source
 bytes/provenance instead remain exact protected owner inputs.
 
 `minimum-test-admission` is `admitted`, `denied` or `unresolved`, consumes its exact
@@ -100,15 +103,21 @@ This conclusion creates no Kernel waiver, public-port activation or formal admis
 Optional `exploratory-witness-report` records are explicitly exploratory restricted-test
 submissions, never applicable public-target Witness rows. They retain implementation type,
 source/build/dependencies/runtime engine/state/lifetime/adapter, unchanged normalized
-consumer/Contract, exact admitted configuration/content Digest, Profile/environment/fixture,
+consumer/Contract, exact admitted `subject_source` and configuration/content Digest,
+Profile/environment/fixture,
 execution, comparison, evidence, per-obligation reported applicability/verdict and cleanup.
 The current candidate can check their finite internal consistency but cannot authenticate
 real implementations, validate BP05 evidence or select obligations for a nonexistent target.
 
 Each report supplies one `admissions` proof `{config,history,receipt}` from an actual CT44
 admission journal. Its last command is fresh `consume`, with the exact current admission,
-same actor/scope/Profile/environment/fixture/configuration/source Digest, current time and
-no pending reservation. Full known proof histories cannot regress. The report list itself
+same actor/scope/Profile/environment/fixture/configuration/source identity and Digest,
+current time and no pending reservation. The same execution must have a reserved
+`begin_test` intent under that exact admission/subject, including independent operation
+authorization, and its own reconciled complete/converged cleanup. The report's implementation
+`source` remains a separate provenance reference. This chain proves only local reservation
+and reconciliation; actual BP05 execution/report truth remains protected. Full known proof
+histories cannot regress. The report list itself
 preserves its complete known prefix, including failed/unresolved observations.
 
 An incomplete submitted pair/result/comparison or unknown cleanup/evidence stays unresolved.

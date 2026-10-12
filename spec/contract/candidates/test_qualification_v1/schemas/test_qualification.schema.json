@@ -547,6 +547,9 @@
         "source": {
           "$ref": "#/$defs/ref"
         },
+        "subject_source": {
+          "$ref": "#/$defs/ref"
+        },
         "build": {
           "$ref": "#/$defs/ref"
         },
@@ -637,6 +640,7 @@
         "implementation",
         "implementation_type",
         "source",
+        "subject_source",
         "build",
         "dependencies",
         "engine",

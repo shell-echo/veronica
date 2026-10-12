@@ -2,9 +2,10 @@
 
 ## Status and phases
 
-`in_progress / validation-and-review`. F08.6 only. Finite implementation is present;
-current/no-Git validation, final independent review and local closeout remain. Local commits
-are authorized; no push. Full Contract and Application remain unfinished.
+`accepted / restricted-test-qualification-slice-closed`. F08.6 only, with **0 remaining
+slice items**. Finite implementation, current/no-Git validation, independent review and
+local closeout are complete. Delivery is locally committed and not pushed. Full Contract
+and Application remain unfinished.
 
 ## Authority
 
@@ -109,6 +110,14 @@ rollback; replay/atomic failure/detached state; separate owner writes; explicit 
 incomplete or failed exploratory evidence, mock/one-engine substitutions and non-grants.
 Final independent security/reliability and semantic review must close on the combined candidate.
 
+Final results: current and identical-byte no-Git isolated validation each passed **34 tests
+and 34 fixture scenarios**. Unchanged CT39 **44** and CT10 **43** regressions passed.
+All **429** exported runtime/input files matched the committed source before and after
+execution; actual paths, the twelve-file whitelist, JSON/AST, local links and diff checks
+passed. Final independent security/reliability and semantic reviews each report **0 Blocker /
+0 Major / 0 Minor**. All findings are closed, all commands ended and owned temporary assets
+were removed. Details are in [CT44 review](contract_foundation/CT44_REVIEW.md).
+
 ## Stop conditions and rollback
 
 Stop affected work on authority/input/lock drift, unsatisfied platform prerequisites, conflicting
@@ -118,9 +127,13 @@ explicit commit or indexed slice, never reset or history rewrite.
 
 ## Deviations and remaining risks
 
-None recorded. Owner authenticity, completeness, freshness, environment facts, enforceability,
+No authority deviation. Owner authenticity, completeness, freshness, environment facts, enforceability,
 review truth and physical cleanup are protected synthetic premises. Rejected transactions do
 not persist newly supplied external knowledge; source owners must preserve complete current
 cuts across failed attempts. Finite replay does not prove live enforcement, real independent
 implementations, external currentness, physical cleanup or durable concurrent ownership.
 Positive public qualification is unavailable under the accepted zero-target baseline.
+
+F08.7 Formal admission and target set is next. It requires a separately indexed plan locking
+accepted r27 member09 and ADR-BP02R3-003-R1 / ADR-BP02R3-004-R1, with the applicable BP05
+freeze/Gate/evidence and BP03/BP04 boundaries. This slice contains no F08.7 implementation.

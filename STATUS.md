@@ -414,8 +414,9 @@ FIFO／队列边界、当前唯一 attachment、版本化生命周期及真实 C
 真实 owner 当前性／认证、完整 BP01／BP03／BP04 组合、物理执行和正式准入仍待后继。
 见 [CT42 审查记录](plans/contract_foundation/CT42_REVIEW.md)。
 
-下一项 F08.5 Capability 语义完成需先独立索引计划，锁定 accepted r27 member09
-`Generic capability semantic completion` 与 ADR-BP02R3-002-R1。
+[CT43 F08.5 Capability 语义完成](plans/CT43_CAPABILITY_SEMANTIC_COMPLETION.md)
+已独立索引为 `in_progress / authority-and-implementation`，锁定 accepted r27 member09
+`Generic capability semantic completion` 与 ADR-BP02R3-002-R1；当前推进有限实现、验证与独立审查。
 随后还有 F03/F04 与 F06 的剩余规则、F08—F11、
 F01 与各拥有者的完整组合、完整 Contract 收口和 Application；这些尚未拆成固定数量的实施步骤。
 完整拥有者决策、跨域组合和真实恢复／并发保证不能由有限 oracle 替代。
@@ -423,7 +424,7 @@ CT01—CT05 保持各自已验证的 r26 输入；CT06—CT42 消费 r27；完�
 F00.3 的 Blueprint 完整性与接受机制继续原样复用；新 Contract 包与接受规则待领域定义闭合后完成。
 CT00—CT42 各自剩余 0 项；完整 Contract 和项目整体尚未完成。
 
-继续工作时先读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)，再按 F08.5 入口读取必要权威输入并索引独立计划。
+继续工作时先读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)，再读取 CT43 F08.5 计划及其必要权威输入。
 CT06—CT42 已关闭；其计划和审查记录供按需核对，不需要重复实施或重新审查。
 在当前 checkout 内先核对 branch/HEAD、working/staged/untracked；不要默认切到另一工作树，
 也不要把下方归档路线中的旧 next-action、unknown 或授权状态当作当前执行指令。

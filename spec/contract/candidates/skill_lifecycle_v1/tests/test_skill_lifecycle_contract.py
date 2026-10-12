@@ -2,6 +2,7 @@
 import copy
 import sys
 import unittest
+from unittest.mock import patch
 
 import validate_skill_lifecycle as v
 
@@ -15,6 +16,12 @@ ct09 = v.launcher.load_checked('_ct41_capability_fixtures',
     v.ROOT.parent/'capability_v1/tests/test_capability_contract.py',
     '086274fa85a6985706d9112d91365ef769b487d03cdc2792cfead894a641cfc8')
 SCHEMAS = v.Schemas()
+TENANT_SCOPE = ct28.t.scope
+
+
+def private_scope(suffix='one'):
+    return dict(TENANT_SCOPE(suffix),kind='principal',
+        principal=['ct02.fixture.principal','fixture.owner','principal-'+suffix])
 
 
 def ext(kind, name='one', revision='1'):
@@ -38,10 +45,24 @@ def required_roles(action):
 
 class Builder:
     def __init__(self, *, domain='skill', executable=False, purpose='restricted-test', initialize=True,
-                 owner_id=None):
+                 owner_id=None, private=False, sibling=False, actor=None):
         self.domain=domain;self.seq=0;self.proof_seq=0;self.safety_history=[]
-        self.skill_builder,self.skill_model=ct28.t.ready(nested=False,
-            behaviors={'root':'script'} if executable else None)
+        self.private=private
+        with patch.object(ct28.t,'scope',private_scope if private else TENANT_SCOPE):
+            if sibling:
+                self.skill_builder=ct28.t.Builder(nested=False)
+                sibling_id=['ct02.fixture.principal','fixture.owner','principal-sibling']
+                self.skill_builder.lineage['nodes'].append(dict(kind='principal',identity=sibling_id,
+                    parent=TENANT_SCOPE()['tenant']))
+                self.skill_builder.lineage['authenticated_actors'].append(dict(
+                    kind='tenant_principal',identity=sibling_id))
+                self.skill_model=ct28.t.v.Model(schemas=ct28.t.SCHEMAS)
+                self.skill_builder.publish(self.skill_model)
+                self.skill_builder.observe({'root':'script'} if executable else None)
+                self.skill_builder.classify(self.skill_model)
+            else:
+                self.skill_builder,self.skill_model=ct28.t.ready(nested=False,
+                    behaviors={'root':'script'} if executable else None)
         self.skill_history=self.skill_model.history()
         self.package=self.skill_model.resolve(self.skill_builder.subject,'skill-revision')
         self.content=dict(package=self.skill_builder.subject,manifest_digest=self.package['manifest_digest'],
@@ -63,8 +84,9 @@ class Builder:
                 dict(port_revision=rev,local_name='next',semantics=ext('profile-semantics','next')))
             self.target=dict(port=port,port_revision=rev,profile=profile)
             capability=self.cap_builder.database()
-        self.cfg=dict(lineage=copy.deepcopy(self.skill_builder.lineage),scope=ct28.t.scope(),
-            actor=ct28.t.actor(),capability=capability,environment=ext('test-environment') if purpose=='restricted-test' else ext('formal-environment'),
+        self.cfg=dict(lineage=copy.deepcopy(self.skill_builder.lineage),
+            scope=private_scope() if private else TENANT_SCOPE(),
+            actor=copy.deepcopy(actor or ct28.t.actor()),capability=capability,environment=ext('test-environment') if purpose=='restricted-test' else ext('formal-environment'),
             purpose=purpose,policy=ext('skill-lifecycle-policy'),clock=ext('clock'),epoch='ct41-epoch',
             inputs=v.contract_inputs(),test_context=dict(fixture=ext('test-fixture'),purpose=ext('test-purpose'),
                 cleanup_owner=ext('cleanup-owner'),reconciliation_owner=ext('reconciliation-owner'),
@@ -78,8 +100,9 @@ class Builder:
     def _new_safety_context(self, action, mode_name='parse'):
         self.proof_seq+=1
         tag='ct41-'+c.digest([action,mode_name,self.skill_builder.subject])
-        b=ct28.Builder(action=action,requested_mode=mode_name,
-            source_factory=lambda:(self.skill_builder,self.skill_model))
+        with patch.object(ct28.t,'scope',private_scope if self.private else TENANT_SCOPE):
+            b=ct28.Builder(action=action,requested_mode=mode_name,
+                source_factory=lambda:(self.skill_builder,self.skill_model))
         changed=[];rows=[]
         for row in b.records:
             body=copy.deepcopy(row['payload'])
@@ -104,12 +127,31 @@ class Builder:
     def fresh_safety(self,action,*,decision_only=False,mutate=None,mode_name='parse'):
         b=self._new_safety_context(action,mode_name)
         if mutate is not None:mutate(b)
-        b.apply('decide')
-        if not decision_only and b.m.resolve(b.decision,'skill-safety-decision')['outcome']=='satisfied':
-            b.apply('consume')
+        with patch.object(ct28.t,'scope',private_scope if self.private else TENANT_SCOPE):
+            b.apply('decide')
+            if not decision_only and b.m.resolve(b.decision,'skill-safety-decision')['outcome']=='satisfied':
+                b.apply('consume')
         self.safety_history=b.m.history()
+        self.last_safety_context=b
         return dict(skill_history=copy.deepcopy(self.skill_history),
                     history=copy.deepcopy(self.safety_history),decision=copy.deepcopy(b.decision))
+
+    def revise_source(self, raw=b'Updated immutable SKILL.md content'):
+        b=self.last_safety_context
+        self.skill_builder.root=self.skill_builder.content('root',raw,revision='2')
+        self.skill_builder.entries=[dict(name='SKILL.md',content=self.skill_builder.root)]
+        self.skill_builder.closure=[self.skill_builder.root]
+        with patch.object(ct28.t,'scope',private_scope if self.private else TENANT_SCOPE):
+            revised=b.apply('skill',skill_envelope=self.skill_builder.envelope('revise'))['skill_result']
+            self.skill_builder.subject=revised['revision'];self.skill_builder.classification=None
+            self.skill_builder.observe()
+            classified=b.apply('skill',skill_envelope=self.skill_builder.envelope('classify'))['skill_result']
+            self.skill_builder.classification=classified['classification']
+        self.skill_model=b.m._skill
+        self.safety_history=b.m.history()
+        self.package=self.skill_model.resolve(self.skill_builder.subject,'skill-revision')
+        self.content.update(package=self.skill_builder.subject,manifest_digest=self.package['manifest_digest'],
+            output_closure=copy.deepcopy(self.package['closure']))
 
     def mapping_row(self, *, direction='inbound', role='adapter', revision=None, **changes):
         if revision is None:revision=str(int(self.m._mapping_revision['revision'])+1 if self.m._mapping_revision else 1)
@@ -256,9 +298,21 @@ class SkillLifecycleTests(unittest.TestCase):
         content['importer_module']=ext('module-package','importer')
         content['execution_boundary']=dict(module=ext('module-package','runtime'),
             provider=ext('provider-activation-decision'),admission=ext('minimum-test-admission'))
+        self.assertEqual(b.outcome(b.install(content=content,omit={'execution'})),'unresolved')
+        self.assertIsNone(b.m._installation)
+        self.assertEqual(b.outcome(b.install(content=content,outcomes={'execution':'refuse'})),'denied')
+        self.assertIsNone(b.m._installation)
         result=b.install(content=content)
         self.assertEqual(b.outcome(result),'installed')
         self.assertEqual({k:result[k] for k in v.NO_GRANTS},v.NO_GRANTS)
+
+    def test_deactivate_disables_use_until_a_new_activation(self):
+        b=Builder();self.assertEqual(b.outcome(b.activate()),'active')
+        self.assertEqual(b.outcome(b.deactivate()),'inactive')
+        self.assertFalse(b.m._use_enabled)
+        self.reject(b,b.envelope('consume',b.active_data()),'activation-exact-consumption')
+        self.assertEqual(b.outcome(b.activate()),'active')
+        self.assertEqual(b.outcome(b.consume()),'usable')
 
     def test_fresh_use_rechecks_exact_active_mode_source_cut_and_representation(self):
         for field,value,code in (('mode',ct28.mode('alternate'),'activation-exact-consumption'),
@@ -295,6 +349,57 @@ class SkillLifecycleTests(unittest.TestCase):
         self.assertEqual(b.outcome(b.uninstall()),'uninstalled')
         self.assertFalse(b.m._cleanup_pending)
 
+    def test_cleanup_observation_reference_cannot_rebind_unknown_to_clear(self):
+        b=Builder();observation=ext('skill-cleanup-observation','same-observation')
+        self.assertEqual(b.outcome(b.uninstall(effects='unknown',observation=observation)),'unresolved')
+        self.assertTrue(b.m._cleanup_pending)
+        self.reject(b,b.envelope('uninstall',dict(installation=b.m._installation,
+            previous_activation=b.m._activation,cleanup=dict(installation=b.m._installation,
+            observation=observation,effects='clear',disposition='complete',observed_at=0,
+            expires_at=100))),'cleanup-observation-rebind')
+        self.assertEqual(b.outcome(b.uninstall(observation=ext('skill-cleanup-observation','new-observation'))),
+                         'uninstalled')
+
+    def test_actual_ct13_revise_and_ct28_skill_events_allow_update_then_reimport(self):
+        b=Builder();self.assertEqual(b.outcome(b.activate()),'active')
+        old_installation=b.m._installation;old_package=b.content['package']
+        b.revise_source()
+        self.assertNotEqual(b.content['package'],old_package)
+        self.assertTrue(any(event['request']['operation']=='skill' for event in b.safety_history))
+        self.assertEqual(b.outcome(b.install(action='update')),'installed')
+        self.assertNotEqual(b.m._installation,old_installation)
+        self.assertFalse(b.m._use_enabled)
+        self.assertEqual(b.outcome(b.activate()),'active')
+        self.assertEqual(b.outcome(b.consume()),'usable')
+        self.assertEqual(b.outcome(b.install(action='reimport')),'installed')
+        self.assertFalse(b.m._use_enabled)
+        self.assertEqual(b.outcome(b.activate()),'active')
+
+    def test_updated_content_cannot_be_satisfied_by_old_package_binding(self):
+        b=Builder();old=copy.deepcopy(b.content);b.revise_source()
+        proof=b.fresh_safety('update')
+        self.reject(b,b.envelope('update',dict(content=old,previous_installation=b.m._installation,
+            previous_activation=b.m._activation),safety=proof),'safety-safety-package')
+
+    def test_private_scope_is_exact_and_cannot_be_promoted_to_tenant_install(self):
+        private=Builder(private=True)
+        self.assertEqual(private.cfg['scope']['kind'],'principal')
+        self.assertEqual(private.outcome(private.activate()),'active')
+        proof=private.fresh_safety('install')
+        tenant=Builder(initialize=False)
+        self.reject(tenant,tenant.envelope('install',dict(content=private.content,
+            previous_installation=None,previous_activation=None),safety=proof),'safety-safety-scope')
+
+    def test_same_tenant_sibling_share_is_handoff_without_a_recipient_grant(self):
+        b=Builder(sibling=True)
+        recipient=dict(b.cfg['actor'],principal=['ct02.fixture.principal','fixture.owner','principal-sibling'])
+        shared=b.share(scope=b.cfg['scope'],actor=recipient)
+        self.assertEqual(b.outcome(shared),'shared')
+        self.assertEqual({k:shared[k] for k in v.NO_GRANTS},v.NO_GRANTS)
+        self.assertEqual(b.m.resolve(shared['decision'])['data']['recipient_actor'],recipient)
+        recipient_copy=Builder(sibling=True,initialize=False,actor=recipient)
+        self.assertEqual(recipient_copy.outcome(recipient_copy.install(safety=None)),'unresolved')
+
     def test_safety_history_rollback_and_corruption_reject_atomically(self):
         b=Builder();old=copy.deepcopy(b.m.history()[0]['safety'])
         b.activate()
@@ -330,6 +435,37 @@ class SkillLifecycleTests(unittest.TestCase):
         e=b.envelope('activate',data,safety=proof)
         e['request']['inputs']=[]
         self.reject(b,e,'request-input-cut')
+
+    def test_source_version_cannot_be_rebound_to_another_exact_subject(self):
+        b=Builder();proof=b.fresh_safety('activate');data=b.active_data()
+        refused=b.envelope('activate',data,safety=proof,outcomes={'access':'refuse'})
+        self.assertEqual(b.outcome(b.m.apply(refused)),'denied')
+        different=copy.deepcopy(data);different['source_cut']=ext('context-source-cut','different')
+        self.reject(b,b.envelope('activate',different,safety=proof,
+            source_revisions={'access':2}),'source-subject-rebind')
+
+    def test_stale_source_and_expired_guard_remain_unresolved(self):
+        b=Builder();proof=b.fresh_safety('activate');data=b.active_data()
+        self.assertEqual(b.outcome(b.m.apply(b.envelope('activate',data,safety=proof,
+            outcomes={'access':'refuse'}))),'denied')
+        self.assertEqual(b.outcome(b.m.apply(b.envelope('activate',data,safety=proof,
+            outcomes={'access':'refuse'}))),'denied')
+        stale=b.envelope('activate',data,safety=proof,outcomes={'access':'refuse'},
+            source_revisions={'access':2})
+        self.assertEqual(b.outcome(b.m.apply(stale)),'unresolved')
+        self.assertEqual(b.m._sources['access']['revision'],'3')
+        expired=b.envelope('activate',data,safety=proof,expires={'authorization':10})
+        self.assertEqual(b.outcome(b.m.apply(expired)),'unresolved')
+
+    def test_stale_expected_head_and_owned_state_tamper_fail_closed(self):
+        b=Builder();proof=b.fresh_safety('activate')
+        self.reject(b,b.envelope('activate',b.active_data(),safety=proof,
+            expected=ext('skill-lifecycle-decision','stale')),'expected-current')
+        before=b.m.snapshot();b.m._use_enabled=True
+        with self.assertRaises(v.Rejection) as caught:b.m.snapshot()
+        self.assertEqual(caught.exception.code,'owned-state-integrity')
+        b.m._use_enabled=before['_use_enabled']
+        self.assertEqual(b.m.snapshot(),before)
 
     def test_strict_encoding_and_owner_boundary(self):
         for defect in ('revision_lf','digest_lf','bool_now','wrong_owner'):

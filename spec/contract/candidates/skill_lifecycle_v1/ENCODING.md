@@ -100,7 +100,9 @@ Restoration would require separately governed semantics and is not inferred here
 
 `uninstall` binds the current installation/activation and exact protected BP04 cleanup
 observation, clear effects, complete disposition, valid time window and current retained-
-data input. Unknown cleanup retains the installation and sets pending cleanup; install,
+data input. Each observation ref is immutably bound to the complete installation/effects/
+disposition/time payload; renewed bridge assertions cannot rewrite it. A later cleanup
+result needs a new observation ref. Unknown cleanup retains the installation and sets pending cleanup; install,
 update, activation, share and use remain unresolved until proven uninstall completes.
 Cleanup does not require revoked access to become positive. It does not erase usage or
 history, and the lifecycle owner does not issue physical destruction evidence. Local

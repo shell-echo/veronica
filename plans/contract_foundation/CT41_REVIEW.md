@@ -28,3 +28,14 @@ and ordered event Digests, and charges history through the existing CT13/CT28
 bounded containers. The inherited input limit and upstream candidates were preserved.
 CT13 48, CT28 33 and CT09 63 unchanged regression tests have passed on this machine.
 Final CT41 verification and reviews remain pending.
+
+## Initial independent review and correction
+
+Security/reliability reported 0 Blocker / 1 Major / 1 Minor. Semantic review reported
+0/0/0, with final fixtures/verification explicitly pending. Main reproduced the Major:
+the same BP04 cleanup observation could change unknown effects/disposition to clear/
+complete, resulting in uninstalled. The implementation now binds each observation ref
+to its entire immutable payload; a later result needs a new ref. A focused regression
+and independent re-review are required before closure. The Minor was stale F08.3
+indexing guidance, now corrected to the already indexed CT41 plan. Neither initial
+review nor the correction alone is final acceptance.

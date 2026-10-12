@@ -166,7 +166,7 @@ class Model:
         self._use_enabled = False; self._revoked = False; self._content_identity = None; self._cleanup_pending = False
         self._mapping = None; self._mapping_revision = None; self._mapping_key = None; self._map_enabled = False
         self._guard_heads = {}; self._sources = {}; self._source_outcomes = {}; self._source_subjects = {}
-        self._safety_base = None; self._safety_history = []
+        self._safety_base = None; self._safety_history = []; self._cleanup_observations = {}
         for ref in c.walk_refs(config): self._bind(ref)
         need(type(history) in (list, tuple) and len(history) <= 48, 'history-limit')
         for e in history:
@@ -337,6 +337,9 @@ class Model:
         if action == 'uninstall':
             r = d['cleanup']; need(r['installation'] == self._installation, 'cleanup-installation')
             need(r['observation']['kind'] == 'skill-cleanup-observation' and r['observed_at'] < r['expires_at'], 'cleanup-observation')
+            known = self._cleanup_observations.get(c.key(r['observation']))
+            need(known is None or same(known, r), 'cleanup-observation-rebind')
+            self._cleanup_observations[c.key(r['observation'])] = copy.deepcopy(r)
             self._cleanup_pending = True
             if not r['observed_at'] <= q['now'] < r['expires_at'] or r['effects'] != 'clear' or r['disposition'] != 'complete': result = 'unresolved'
         outcome = dict(deactivate='inactive', revoke='revoked', uninstall='uninstalled')[action] if result == 'allowed' else result

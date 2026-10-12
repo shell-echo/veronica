@@ -92,7 +92,7 @@ manual Python uses -I -S -B and the existing admitted Darwin arm64 closure. Curr
 identical-byte no-Git isolated tests/fixtures plus unchanged CT13/CT28/CT09 relevant regressions.
 Tests cover exact package/closure and safety history, declarative non-grant, executable boundary,
 current access/mode/source cuts, private/shared scope, revocation/copy/update/re-import/uninstall,
-cleanup unknown, stale predecessors, atomic failure/replay/CAS, source ABA/rebind, current proof
+cleanup unknown and immutable observation-content binding, stale predecessors, atomic failure/replay/CAS, source ABA/rebind, current proof
 rollback, strict numeric/lexical encoding and one-direction mapping with every semantic field.
 Security/reliability and semantic independent reviews must close on the combined candidate.
 

@@ -85,6 +85,9 @@
       "test": "test_stop_receipt_must_bind_reserved_instance_resource_and_fence"
     },
     {
+      "test": "test_stopped_instance_slot_cannot_reactivate_even_with_fresh_fence"
+    },
+    {
       "test": "test_strict_line_endings_and_boolean_numbers_reject"
     },
     {

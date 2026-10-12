@@ -358,9 +358,20 @@ class ProviderLifecycleTests(unittest.TestCase):
         self.assertNotEqual(current['instance'],old_ref)
         self.assertGreater(int(current['fencing']['revision']),int(b.m.resolve(old_activation)['fencing']['revision']))
         self.assertEqual(b.outcome(b.stop()),'inactive')
-        reused=b.activate(b.activate_data(instance=old_instance,resource=old_resource))
-        self.assertEqual(b.outcome(reused),'unresolved')
+        reused=b.envelope('activate',b.activate_data(instance=old_instance,resource=old_resource))
+        self.reject(b,reused,'instance-binding')
         self.assertFalse(b.m.status()['resource_reserved'])
+
+    def test_stopped_instance_slot_cannot_reactivate_even_with_fresh_fence(self):
+        b=Builder();first=b.activate();used=b.m.resolve(first['decision'])
+        ref=used['instance'];row=c.record(ref['kind'],ref['id'],b.m.resolve(ref),ref['revision'])
+        self.assertEqual(b.outcome(b.stop()),'inactive')
+        data=b.activate_data(instance=row,resource=used['resource'])
+        data['fencing']=ext('fencing-token',c.digest(['ct40.source',b.m.config_digest,'fencing']),'2')
+        result=b.activate(data,source_revisions={'fencing':2})
+        self.assertEqual(b.outcome(result),'unresolved')
+        self.assertFalse(b.m.status()['resource_reserved'])
+        self.assertIn(c.slot(ref),b.m._instances)
 
     def test_missing_owner_input_unknown_precedes_refusal(self):
         b=Builder(initialize=False);row=b.configuration_row()
@@ -416,7 +427,7 @@ class ProviderLifecycleTests(unittest.TestCase):
 
     def test_source_equivocation_rejects_without_partial_owner_state(self):
         b=Builder();self.assertEqual(b.outcome(b.activate(outcomes={'security':'refuse'})),'denied')
-        data=b.activate_data();e=b.envelope('activate',data,source_revisions={'security':1})
+        data=b.activate_data();e=b.envelope('activate',data,source_revisions={'security':2})
         self.reject(b,e,'source-equivocation')
 
     def test_stop_receipt_must_bind_reserved_instance_resource_and_fence(self):

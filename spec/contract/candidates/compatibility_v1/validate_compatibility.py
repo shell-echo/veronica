@@ -207,6 +207,13 @@ def evaluate(policy, request, assessment, schemas=None):
     return 'supported'
 
 
+def policy_action(policy, status):
+    """Declarative owner routing only; never performs an external action."""
+    if any(r['status'] == 'breaking' for s in policy['payload']['surfaces'] for r in s['relations']):
+        return 'return-upstream'
+    return {'supported': 'within-support-window', 'unsupported': 'reject', 'unresolved': 'block'}[status]
+
+
 class Consumer:
     """One protected serial consumer bound to one exact Kernel/freeze chain.
 
@@ -258,8 +265,9 @@ class Consumer:
         need(all(a[k] == freeze_model.config[k] for k in ('scope', 'purpose')), 'assessment-context')
         required = current_inputs(self.policy, request, assessment, self.freeze)
         current = self._current(cut, required, request['now']); self._now = request['now']
-        if not current or not self.policy['payload']['valid_from'] <= self._now < self.policy['payload']['expires_at']:
-            self._invalidated = True; return dict(status='unresolved', **self.disposition())
+        if not current or status == 'unresolved':
+            self._invalidated = True
+            return dict(status='unresolved', policy_action=policy_action(self.policy, 'unresolved'), **self.disposition())
         try:
             fresh = freeze_model.consume(freeze_receipt, self._now, adapter=adapter, gate_receipt=gate_receipt, sources=sources, live=live)
             need(fresh['status'] == 'frozen' and fresh['decision'] == self.freeze, 'current-frozen-chain')
@@ -274,10 +282,12 @@ class Consumer:
         except Exception:
             self._invalidated = True
             raise
-        if status != 'supported' and (any(x['status'] != 'satisfied' for x in a['conditions']) or
-                (request['operation'] is not None)):
+        action = policy_action(self.policy, status)
+        if action == 'return-upstream' or (status != 'supported' and (
+                any(x['status'] != 'satisfied' for x in a['conditions']) or request['operation'] is not None)):
             self._invalidated = True
-        return dict(status=status, deprecated=self._now >= self.policy['payload']['deprecates_at'], **self.disposition())
+        return dict(status=status, policy_action=action,
+                    deprecated=self._now >= self.policy['payload']['deprecates_at'], **self.disposition())
 
 
 def current_inputs(policy, request, assessment, freeze):

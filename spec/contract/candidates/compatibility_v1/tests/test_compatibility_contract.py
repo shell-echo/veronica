@@ -208,6 +208,26 @@ class CompatibilityUnitTests(unittest.TestCase):
             b = self.successor(relation_status)
             q = b.make_request()  # Caller cannot evade policy by omitting predecessor.
             self.assertEqual(v.evaluate(b.policy, q, b.assessment(q)), expected)
+            self.assertEqual(v.policy_action(b.policy, expected),
+                             'return-upstream' if relation_status == 'breaking' else 'block')
+
+    def test_stale_assessment_latches_before_any_freeze_read(self):
+        b = self.b; freeze = reference('kernel-freeze-decision', owner=v.f.OWNER)
+        consumer = v.Consumer(b.policy, b.kernel, freeze)
+        assessment = b.assessment(observed_at=1)
+        required = v.current_inputs(b.policy, b.request, assessment, freeze)
+        cut = dict(rows=v.ordered([dict(required=r, issuer=r['owner'], serial='1',
+            state='current', current=r) for r in required]), observed_at=2, valid_from=0, expires_at=10)
+        # Genuine but unissued CT53 owner: no positive freeze or fake Gate needed
+        # to stop on an independently invalid compatibility input.
+        owner = freeze_fixture.Builder(b.kernel).model
+        live = dict(freeze_model=owner, freeze_receipt=None, adapter=None,
+                    gate_receipt=None, sources=None, live=None)
+        result = consumer.consume(b.request, assessment, cut, **live)
+        self.assertEqual(result['status'], 'unresolved'); self.assertTrue(result['stopped'])
+        self.assertEqual(result['policy_action'], 'block')
+        self.assertEqual(result['continuation'], 'narrow-and-reconcile')
+        self.reject(lambda: consumer.consume(b.request, b.assessment(), cut, **live), 'chain-invalidated')
 
     def test_successor_operation_requires_current_authority_and_complete_boundaries(self):
         b = self.successor(); q = b.make_request(predecessor=self.old_ref, action='upgrade',
@@ -374,8 +394,16 @@ class CompatibilityIntegrationTests(unittest.TestCase):
                     sources=self.chain.sources, live=self.chain.live)
         out = consumer.consume(request, assessment, self.cut(request, assessment), **live)
         self.assertEqual(out['status'], 'supported'); self.assertFalse(out['stopped'])
+        self.assertEqual(out['policy_action'], 'within-support-window')
         self.assertEqual(out['delivery'], 'untransported')
         for name, value in v.NO_GRANTS.items(): self.assertEqual(out[name], value)
+        stale = copy.deepcopy(assessment['payload']); stale['observed_at'] = 1
+        stale = v.assessment_projection('ct54-stale-assessment', stale)
+        stale_consumer = v.Consumer(self.policy, self.kernel, self.freeze_decision)
+        result = stale_consumer.consume(request, stale, self.cut(request, stale), **live)
+        self.assertEqual(result['status'], 'unresolved'); self.assertTrue(result['stopped'])
+        with self.assertRaises(v.Rejection):
+            stale_consumer.consume(request, assessment, self.cut(request, assessment), **live)
         # A failed current projection latches a local stop and cannot be retried into success.
         drifted = v.Consumer(self.policy, self.kernel, self.freeze_decision)
         unknown = self.cut(request, assessment, state='unknown')

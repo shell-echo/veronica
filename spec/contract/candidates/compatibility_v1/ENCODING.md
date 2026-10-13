@@ -69,7 +69,8 @@ and request; this permits multiple immutable revisions of one logical identity.
 Current authorization/fencing/trust are independently required, so old bytes
 never supply current permission.
 
-Expiry, changed/revoked/missing current input or failure of actual freeze
+Every unresolved assessment (including stale observation), expiry,
+changed/revoked/missing current input or failure of actual freeze
 consumption latches a conservative local stop. Negative required conditions or
 failed/unknown operational convergence also require a new consumption context.
 The local disposition retains Kernel/freeze identity and returns an
@@ -79,6 +80,10 @@ decision. Recreating it cannot bypass CT53's current-head checks; unique owner
 instances, persistent stop knowledge, authoritative current services and trusted
 clock remain service premises. Re-freeze/upgrade/rollback need new exact baseline
 and decision chains, while CT53 enforces no resurrection of invalidated freeze.
+
+`policy_action` explicitly distinguishes `return-upstream` for breaking meaning
+from ordinary `reject`/`block`. Breaking meaning also stops this consumer; owner
+routing is declarative and does not perform publication or external work.
 
 An invalid request raises a bounded Contract rejection; noncurrent inputs produce
 `unresolved`; complete negative compatibility produces `unsupported`. Within the

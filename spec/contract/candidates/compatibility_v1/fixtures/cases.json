@@ -34,6 +34,9 @@
       "id": "CompatibilityUnitTests.test_runtime_environment_and_support_window"
     },
     {
+      "id": "CompatibilityUnitTests.test_stale_assessment_latches_before_any_freeze_read"
+    },
+    {
       "id": "CompatibilityUnitTests.test_strict_json_time_digest_and_unknown_field"
     },
     {

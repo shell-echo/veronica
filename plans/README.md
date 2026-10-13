@@ -1,5 +1,11 @@
 # 实施切片计划索引
 
+[CT46 Witness 场景与适用性](CT46_WITNESS_SCENARIO_AND_APPLICABILITY.md)
+已 `in_progress / scenario-applicability-implementation`，范围为 F09.1。
+锁定 accepted r27 member10、相关 member01 与 ADR-BP05-001-R1；保留 11 类来源覆盖
+及四种 MCP／Skill 作用域用例，分离场景定义与适用性拥有者。
+实现、当前／无 Git 验证、独立审查与本地收尾待完成；不执行真实 Witness，不推送。
+
 [CT45 正式准入与目标集](CT45_FORMAL_ADMISSION_AND_TARGET_SET.md)
 已 `accepted / formal-admission-boundary-slice-closed`，本切片剩余 **0 项**。
 锁定 accepted r27 member09、member12 及 ADR-BP02R3-003-R1／004-R1；
@@ -7,8 +13,7 @@
 当前／无 Git 各 **38 测试／38 场景**，未变 CT39 **44**、CT40 **35** 项回归通过；
 433 个导出文件前后匹配，两份独立复审均 **0/0/0**。本地提交，未推送。
 BP05 Gate／冻结 Contract 尚未就绪，不产生正向正式准入或可消费正式集合。
-下一项 F09.1 场景与适用性须独立索引计划，锁定 member10、相关 member01
-及 ADR-BP05-001-R1；完整 Contract／Application 尚未完成。
+F09.1 已由上方 CT46 独立索引推进；完整 Contract／Application 尚未完成。
 
 [CT44 受限测试与资格鉴定](CT44_RESTRICTED_TESTS_AND_QUALIFICATION.md)
 已 `accepted / restricted-test-qualification-slice-closed`，本切片剩余 **0 项**。

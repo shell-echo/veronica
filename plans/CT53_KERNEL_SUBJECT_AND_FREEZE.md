@@ -2,9 +2,10 @@
 
 ## Status and phases
 
-`in_progress / implementation`. F11.1 is the current finite Contract slice.
-Implementation, current/no-Git validation, independent review and local delivery
-remain open. No actual Kernel freeze or full Contract result is claimed.
+`accepted / kernel-subject-freeze-slice-closed`. F11.1 implementation,
+current/no-Git validation, independent review and local delivery are complete.
+This finite slice has zero remaining items. No actual Kernel freeze or full
+Contract result is claimed.
 
 ## Applicable authority
 
@@ -60,8 +61,8 @@ evolution, F11.3 production permission, Application, distributed persistence,
 BP02/BP03/BP04 service implementation, real Gate execution or external side effects.
 No feasibility rerun, installation, download, push or publication.
 Main owns core/schema/catalog/launcher/docs/tests and integration; a delegated
-implementation agent exclusively owns `freeze_v1/tests/kernel_chain.py` until
-explicit handback. Independent reviewers do not write product files.
+implementation agent constructed `freeze_v1/tests/kernel_chain.py` and handed
+its exclusive write ownership back to main after its commands exited. Independent reviewers do not write product files.
 Whitelist: `STATUS.md`, `plans/README.md`, this plan,
 `plans/contract_foundation/CT53_REVIEW.md`,
 `spec/contract/candidates/freeze_v1/`, and exclusively owned
@@ -91,3 +92,28 @@ new explicit commit. No architecture deviation proposed. Protected issuer/source
 policy and authorization services, unique cross-process owner state and durable
 delivery remain premises. F11.2, F11.3, complete Contract composition and Application
 remain independent work without a fixed step count.
+
+## Accepted validation and continuation
+
+Current and no-Git each passed **20 tests and 20 fixture scenarios**, with all
+four launcher exit codes zero. Fixture mode dispatches the same named assertions;
+it is not a separate set of domain obligations. The real composition includes
+nine Gate/evidence frames and all eight direct Kernel predecessors. Coverage
+includes positive current freeze with zero bindings, rejected/unknown policy,
+missing/deleted/revoked proof, sticky invalidation and denied same-baseline
+re-freeze, plus CAS, authorization, replay, staged failure and reconstruction.
+
+All **460** runtime source/export files and their complete file sets matched
+before and after execution. Actual paths, AST/JSON, local links, the 13-file
+whitelist and `git diff --check` passed. Upstream CT49–CT52, accepted r27 and tool
+inputs are unchanged; CT52's accepted 43-test/scenario evidence and CT51's
+35-test regression were reused, not rerun or counted as new CT53 results.
+Independent security/reliability and semantic reviews each report
+**0 Critical / 0 Major / 0 Minor**, with no open findings. Reviewed implementation
+bytes remained unchanged through final validation. All owned commands exited and
+temporary paths were removed. See the [review record](contract_foundation/CT53_REVIEW.md).
+Local delivery only; no push.
+
+Next is **F11.2 Compatibility and invalidation**, requiring its own indexed plan
+and exact accepted inputs. F11.3, full Contract composition and Application remain
+separate unfinished work, without a fixed step count.

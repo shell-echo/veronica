@@ -1,10 +1,13 @@
 # 实施切片计划索引
 
 [CT53 Kernel 主体与冻结](CT53_KERNEL_SUBJECT_AND_FREEZE.md)
-当前 `in_progress / implementation`，实施 F11.1。
-锁定 accepted r27 member12、member09 显式零目标及 ADR-BP05-003-R1；
-独立冻结决定消费 CT49／CT51／CT52 的精确当前组合。
-实现、当前／无 Git 验证、独立复审与本地交付待完成；不代表实际 Kernel 冻结。
+已 `accepted / kernel-subject-freeze-slice-closed`，本切片剩余 **0 项**。
+实施 F11.1；锁定 accepted r27 member12、显式零公开目标与 ADR-BP05-003-R1。
+独立冻结决定消费 CT49／CT51／CT52 的当前八前置组合，包含撤销与失效后停止消费。
+当前／无 Git 各 **20 测试／20 场景**，460 个运行文件及完整导出集合前后一致。
+两份独立复审各 **0/0/0**，未发现待关闭问题。本地提交，未推送。
+下一项 **F11.2 Compatibility and invalidation** 需独立索引计划；
+有限参考模型不证明实际 Kernel 冻结，完整 Contract 和 Application 尚未完成。
 
 [CT52 证据与信任](CT52_EVIDENCE_AND_TRUST.md)
 已 `accepted / evidence-trust-slice-closed`，本切片剩余 **0 项**。

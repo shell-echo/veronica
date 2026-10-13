@@ -123,7 +123,12 @@ detached. No durable store or distributed transaction is claimed.
 
 Inspection binds the exact policy and complete additional evidence reference closure.
 Only the latest same-tick inspection for the unchanged nonrevoked current policy,
-with identical additional inputs, is usable. Independent checks for integrity,
+with identical additional inputs, is usable. Multiple frames governed by one policy
+use one aggregate inspection of their complete union. Each frame must be wholly
+covered; GateAdapter requires one live model and one identical receipt/aggregate for
+the policy slot and verifies that the aggregate is exactly the union of consumed
+frames. It neither loses earlier receipts by inspecting frames separately nor
+weakens exact source checks to arbitrary subset authorization. Independent checks for integrity,
 authenticity, current trust, completeness, applicability, validity and handling
 must all be valid; a self-computed Digest supplies none of the external premises.
 Malformed structure, forbidden access or unreadable proof rejects consumption;
@@ -133,7 +138,9 @@ key revocation or unknown current sources do not mutate historical proof.
 ## CT51 integration and limits
 
 The deterministic `gate-evidence-check` retains exact original obligation semantics
-and verdicts. It is the CT51 wire projection, not a reusable grant. `GateAdapter`
+and verdicts. Its identity covers the entire check payload, including current
+check results and validity, so changed verification cannot rebind an immutable
+check identity. It is the CT51 wire projection, not a reusable grant. `GateAdapter`
 resolves and verifies all root and predecessor evidence anew for issue, replacement,
 inspection and consumption, compares the exact projection, then invokes the actual
 CT51 owner model with CT49 package/CT50 environment checks. A changed current state

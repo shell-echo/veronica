@@ -47,7 +47,11 @@ current BP03/key services remain explicit protected premises, not facts created 
 hashes. HMAC provides no third-party nonrepudiation. Separate seven-state check
 results and exact original verdicts project into the CT51 evidence interface.
 An adapter requires fresh actual evidence verification at CT51 issue/inspect/consume,
-including all predecessor frames; historical passed bytes cannot bypass deletion,
+including all predecessor frames. A shared policy inspects the complete aggregate
+source closure once; each frame retains exact own-source coverage and all uses
+consume that same latest same-tick receipt. Aggregate extra coverage is exactly the
+union of consumed frames, with one live policy model per slot. Historical passed
+bytes cannot bypass deletion,
 revocation, inaccessible proof or no-export. No data policy or source transition
 is issued by the evidence owner.
 
@@ -74,6 +78,8 @@ and tests may be delegated with exclusive paths; independent reviewers are reado
 Whitelist: `STATUS.md`, `plans/README.md`, this plan,
 `plans/contract_foundation/CT52_REVIEW.md`, `spec/contract/candidates/evidence_v1/`,
 and exclusively owned `plans/contract_foundation/.checks/ct52-*` scratch.
+Unchanged CT51 regression alone allocates/removes its existing test-owned
+`ct51-gate-*` temporary children.
 
 ## Validation
 
@@ -85,7 +91,10 @@ redaction/export and deleted/inaccessible proof. Exercise policy successor/CAS,
 idempotency conflicts, before/after commit failure, denied proposal isolation,
 source high-water/equivocation, detached views, reconstruction and revocation.
 Run identical current/no-Git tests and fixtures with source/export hash checks;
-run unchanged CT51 regression. Check actual paths, syntax, local links and
+run unchanged CT51 regression. Include a real Deployment composition with two
+different ModuleAdmission predecessors sharing one policy and one aggregate
+inspection; missing subset, changed/revoked source or replaced policy invalidates
+the affected combination. Check actual paths, syntax, local links and
 `git diff --check`. Independent security and semantic reviewers inspect an exact
 candidate commit. All manual Python uses `-I -S -B`; existing admitted tools only.
 
@@ -99,3 +108,13 @@ No architecture deviation is proposed. Synthetic keys and protected owner premis
 prove only this finite oracle; serial atomicity is not distributed durability.
 F11, remaining owner composition, full Contract and Application remain later work
 without a fixed count. This slice does not issue any maturity or operational grant.
+
+## Review-driven correction in progress
+
+Semantic review found that per-frame exact inspection invalidated the preceding
+receipt when multiple ModuleAdmission frames used one policy. The finite CT51
+composition permits this case. Preserve the single current policy/inspection rule,
+add one aggregate source inspection with exact per-frame coverage, and verify the
+complete multi-Module consumer chain before acceptance. Initial full runs are
+development evidence only; rerun the final changed CT52 combination. Unchanged CT51
+regression may be reused if its byte-locked input set remains identical.

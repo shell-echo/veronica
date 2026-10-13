@@ -212,8 +212,8 @@ def _parse(raw):
     return value
 
 
-def verify_evidence(path, data, policy_model, policy_receipt, now, verifier, access,
-                    protected_resolver=None, schemas=None):
+def resolve_evidence(path, data, policy_model, policy_receipt, now, verifier, access,
+                     protected_resolver=None, schemas=None, inspection_extra=None):
     """Resolve one full evidence closure; malformed/unreadable proof rejects use.
 
     The returned CT51 check is conditional on authenticated runtime adapters.
@@ -336,7 +336,9 @@ def verify_evidence(path, data, policy_model, policy_receipt, now, verifier, acc
         tree.finish(files)
         need(set(evidence) == set(required), 'required-evidence-closure')
         extras = evidence_sources(manifest, bundle, artifacts)
-        if not policy_model.assessment(policy_receipt, policy['ref'], now, extras):
+        inspected = extras if inspection_extra is None else inspection_extra
+        need(type(inspected) is list and all(r in inspected for r in extras), 'inspection-frame-coverage')
+        if not policy_model.assessment(policy_receipt, policy['ref'], now, inspected):
             checks['current_trust'] = 'unknown'
         if not valid_from <= now < expiry: checks['validity'] = 'unknown'
         payload = dict(definition=mp['definition'], subject=mp['subject'], execution=mp['execution'],
@@ -344,10 +346,14 @@ def verify_evidence(path, data, policy_model, policy_receipt, now, verifier, acc
             checks=checks, obligations=[evidence[x] for x in required], valid_from=valid_from,
             expires_at=expiry)
         schemas.gate.check(payload, 'evidence')
-        return g.record('gate-evidence-check', OWNER,
-            digest([ENCODING, manifest['ref'], bundle['ref'], policy['ref']]), payload)
+        return (g.record('gate-evidence-check', OWNER,
+            digest([ENCODING, payload]), payload), extras)
     finally:
         tree.close()
+
+
+def verify_evidence(*args, **kwargs):
+    return resolve_evidence(*args, **kwargs)[0]
 
 
 class GateAdapter:
@@ -357,22 +363,36 @@ class GateAdapter:
 
     def _verify(self, data, now, sources):
         need(type(sources) is dict and len(sources) <= 32, 'evidence-runtime-sources')
-        visited = set()
+        visited = set(); groups = {}
         def visit(frame):
             identity = frame['manifest']['digest']
             need(identity in sources, 'missing-live-evidence')
             source_config = sources[identity]['policy_model'].config
             need(all(source_config[k] == self.model.config[k] for k in ('actor', 'scope', 'purpose')),
                  'evidence-consumer-context')
-            expected = verify_evidence(data=frame, now=now, **sources[identity])
+            source = sources[identity]
+            expected, own = resolve_evidence(data=frame, now=now, **source)
+            declared = source.get('inspection_extra')
+            if declared is None: declared = own
+            group_id = digest(source_config)
+            if group_id not in groups:
+                groups[group_id] = dict(model=source['policy_model'], receipt=source['policy_receipt'],
+                                        declared=declared, frames=[])
+            group = groups[group_id]
+            need(group['model'] is source['policy_model'] and group['receipt'] == source['policy_receipt'] and
+                 group['declared'] == declared, 'aggregate-policy-inspection')
+            group['frames'].append(own)
             need(expected == frame['evidence'], 'fresh-evidence-check')
             visited.add(identity)
             for predecessor in frame['predecessors']: visit(predecessor['assessment'])
         visit(data); need(visited == set(sources), 'extra-live-evidence')
+        for group in groups.values():
+            need(group['declared'] == source_refs(dict(frames=group['frames'])), 'aggregate-evidence-closure')
 
     def apply(self, envelope, sources, **kwargs):
-        q = envelope['request']
         self.model._integrity()
+        self.model.schemas.check(envelope, 'envelope')
+        q = envelope['request']
         if q['idempotency'] not in self.model._replays and q['action'] in ('issue', 'replace', 'inspect'):
             data = self.model._data if q['action'] == 'inspect' else envelope['data']
             self._verify(data, q['now'], sources)

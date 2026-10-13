@@ -23,3 +23,12 @@ path have passed targeted diagnostics. Development failures included test constr
 that correctly hit source identity rebinding, missing current policy after revocation,
 or earlier validation constraints; those are not accepted full-run evidence.
 The final frozen combination and any findings are recorded here at closeout.
+
+## Open finding
+
+Independent semantic review: 0 Critical / 1 Major / 0 Minor. Multiple ModuleAdmission
+predecessor frames can share one trust policy, but separate exact per-frame
+inspections overwrite its one current receipt. Correction adds one complete
+aggregate inspection and exact frame coverage while retaining current-head/source
+invalidation. Independent security review found 0/0/0 on the initial candidate;
+the changed candidate still requires independent review and final tests.

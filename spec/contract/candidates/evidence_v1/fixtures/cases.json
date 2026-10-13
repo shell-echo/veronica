@@ -125,6 +125,9 @@
     },
     {
       "id": "PolicyContractTests.test_unknown_dominates_denial_and_does_not_poison_sources"
+    },
+    {
+      "id": "MultiEvidenceContractTests.test_two_real_module_predecessors_share_one_inspection"
     }
   ]
 }

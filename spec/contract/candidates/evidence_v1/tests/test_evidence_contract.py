@@ -28,6 +28,8 @@ class Builder:
     def __init__(self, package, root, gate='ContractArtifactGate'):
         self.gate = up.Builder(package, gate, create_model=False)
         self.data = self.gate.data()
+        self.suffix = self.data['subject']['digest'][7:23]
+        self.data['execution'] = ref('gate-execution', 'execution-' + self.suffix)
         self.policy = PolicyBuilder(name='trust-' + gate.lower(), gate=gate)
         self.policy.config['purpose'] = copy.deepcopy(self.gate.config['purpose'])
         self.policy.model = p.PolicyModel(self.policy.config)
@@ -51,10 +53,10 @@ class Builder:
                 purpose=self.policy.config['purpose'], producer='evaluator-one', role='evaluator',
                 obligation=copy.deepcopy(obligation), sources=[ref('source-fact', identity, 'source-owner')],
                 source_cut=ref('source-cut', identity, 'source-owner'),
-                collection=ref('collection-definition', identity), producer_execution=ref('evidence-producer-execution', identity), dependencies=[ref('dependency', identity)],
+                collection=ref('collection-definition', identity), producer_execution=ref('evidence-producer-execution', identity + '-' + self.suffix), dependencies=[ref('dependency', identity)],
                 governance=self.governance(identity), representation='full', projection_rule=None,
                 gaps=[], valid_from=0, expires_at=1000)
-            self.artifacts.append(v.record('evidence-artifact', 'evaluator-one', identity, payload))
+            self.artifacts.append(v.record('evidence-artifact', 'evaluator-one', identity + '-' + self.suffix, payload))
         self.rule_bindings = {v.digest(a['payload']['obligation']['rule']):
             {k: copy.deepcopy(a['payload'][k]) for k in ('sources','source_cut','collection','dependencies','producer_execution')}
             for a in self.artifacts}
@@ -105,14 +107,14 @@ class Builder:
             usage='deployment' if self.data['environment'] else 'none', policy=self.policy.row['ref'],
             governance=self.governance('manifest'), items=v.ordered(items), gaps=self.manifest_gaps,
             valid_from=0, expires_at=1000)
-        self.manifest = v.record('evidence-manifest', 'collector-one', 'manifest-' + self.gate.gate, payload)
+        self.manifest = v.record('evidence-manifest', 'collector-one', 'manifest-' + self.gate.gate + '-' + self.suffix, payload)
         entries = []
         by_ref = {v.digest(x['ref']): x for x in self.artifacts}
         for i, item in enumerate(payload['items']):
             row = by_ref[v.digest(item['evidence'])]
             entries.append(dict(evidence=row['ref'], mode='local', path='artifacts/%03d.json' % i,
                 protected=None, authentication=self.sign(row, 'evaluator' if row['payload']['role'] == 'evaluator' else 'collector')))
-        self.bundle = v.record('evidence-bundle', 'collector-one', 'bundle-' + self.gate.gate,
+        self.bundle = v.record('evidence-bundle', 'collector-one', 'bundle-' + self.gate.gate + '-' + self.suffix,
                                dict(manifest=self.manifest['ref'], entries=entries))
         self.write()
 
@@ -213,9 +215,11 @@ class EvidenceContractTests(unittest.TestCase):
 
     def test_current_key_revocation_and_unknown(self):
         b = self.b; b.ready()
+        positive = b.verify()
         for status in ('revoked', 'unknown'):
             b.key_state = status
             proof = b.verify()
+            self.assertNotEqual(positive['ref']['id'], proof['ref']['id'])
             self.assertEqual(proof['payload']['checks']['current_trust'], 'unknown')
             self.assertFalse(v.g.evidence_valid(proof, b.data['definition']['ref'], b.data['subject'],
                 b.data['execution'], b.data['manifest'], b.data['bundle'], 1, v.g.Schemas()))
@@ -319,6 +323,17 @@ class EvidenceContractTests(unittest.TestCase):
         b.key_state = 'revoked'
         self.rejects(lambda: adapter.apply(envelope, {b.manifest['ref']['digest']:b.source()}, package=str(self.package.path)))
         self.assertEqual(b.gate.model.history(), [])
+        b.key_state = 'current'
+        own = v.evidence_sources(b.manifest, b.bundle, b.artifacts)
+        broad = v.source_refs(dict(own=own, unrelated=ref('unrelated-evidence', 'extra')))
+        b.receipt = b.policy.inspect(extra=broad, now=1)['assessment']
+        source = dict(b.source(), inspection_extra=broad)
+        self.rejects(lambda: adapter.apply(envelope, {b.manifest['ref']['digest']:source},
+                     package=str(self.package.path)), 'aggregate-evidence-closure')
+        source['inspection_extra'] = [row for row in broad if row != own[0]]
+        self.rejects(lambda: adapter.apply(envelope, {b.manifest['ref']['digest']:source},
+                     package=str(self.package.path)), 'inspection-frame-coverage')
+        self.assertEqual(b.gate.model.history(), [])
 
     def test_rule_requires_complete_original_source_closure(self):
         b = self.b; a = b.artifacts[0]
@@ -384,7 +399,8 @@ class EvidenceContractTests(unittest.TestCase):
 
 def run_cases():
     from test_policy_contract import PolicyContractTests
-    classes = (EvidenceContractTests, PolicyContractTests)
+    from test_multi_evidence_contract import MultiEvidenceContractTests
+    classes = (EvidenceContractTests, PolicyContractTests, MultiEvidenceContractTests)
     cases = [(cls, name) for cls in classes for name in sorted(x for x in vars(cls) if x.startswith('test_'))]
     names = [cls.__name__ + '.' + name for cls, name in cases]
     manifest = v.common.read_json(v.ROOT / 'fixtures/cases.json')

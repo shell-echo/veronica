@@ -1,12 +1,17 @@
 # 实施切片计划索引
 
+[CT55 部署与生产](CT55_DEPLOYMENT_AND_PRODUCTION.md)
+`in_progress / deployment-production-implementation`，实施 F11.3。
+独立生产批准、精确部署／当前就绪／Evaluation 消费及停止新使用；
+实际非空正式激活闭包、完整 Contract 和 Application 仍保留各自边界。
+
 [CT54 兼容性与失效](CT54_COMPATIBILITY_AND_INVALIDATION.md)
 已 `accepted / compatibility-invalidation-slice-closed`，本切片剩余 **0 项**。
 实施 F11.2；锁定 r27 支持承诺、稳定性层级、失效与 owner 边界。
 精确支持窗口、方向／迁移／回滚条件、当前 CT53 消费及失效后停止已交付。
 当前／无 Git 各 **18 测试／17 轻量场景**，468 个运行文件及完整导出集合前后一致。
 一项 Major 与两项 Minor 已关闭，两份最终独立复审各 **0/0/0**。本地提交，未推送。
-下一项 **F11.3 Deployment and production** 需独立计划；完整 Contract、Application 和实际冻结尚未完成。
+F11.3 已由上方 CT55 独立索引；完整 Contract、Application 和实际冻结尚未完成。
 
 [CT53 Kernel 主体与冻结](CT53_KERNEL_SUBJECT_AND_FREEZE.md)
 已 `accepted / kernel-subject-freeze-slice-closed`，本切片剩余 **0 项**。

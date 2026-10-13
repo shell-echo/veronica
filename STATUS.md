@@ -536,8 +536,17 @@ KernelFreezeGate、策略／支持输入与显式零公开目标；Gate 通过�
 460 个上游文件未变，旧 CT53 结果只作复用证据。完整测试各执行了一次真实九 Gate／CT53 组合。
 一项 Major 与两项 Minor 已关闭，安全／可靠性及语义最终独立复审各 **0/0/0**；
 详见 [复审记录](plans/contract_foundation/CT54_REVIEW.md)。临时目录已清理，所有命令已退出。
-本地提交，未推送。下一项为 **F11.3 Deployment and production**，须独立计划。
+本地提交，未推送。F11.3 已由下方 CT55 独立索引。
 完整 Contract、Application、实际 Kernel 冻结、部署和生产批准仍未交付。
+
+## CT55 部署与生产
+
+[CT55 计划](plans/CT55_DEPLOYMENT_AND_PRODUCTION.md) 当前
+`in_progress / deployment-production-implementation`。F11.3 独立批准模型正在实施；
+当前／无 Git 验证、独立精确候选复审和本地交付尚待完成。
+正向组合仅限原 Deployment owner 明确确认无需 Module 的精确空正式激活集合；
+未知或非空正式链保持未决。生产批准不替代业务授权、BP03 逐操作权限或 BP04 物理执行。
+完整 Contract 组合、Application 和真实平台成熟度仍未完成。
 
 ## 当前剩余风险和成熟度边界
 

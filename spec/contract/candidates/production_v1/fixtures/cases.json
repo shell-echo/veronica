@@ -1,0 +1,40 @@
+{
+  "cases": [
+    {
+      "id": "test_atomic_crash_and_historical_replay_no_live_token"
+    },
+    {
+      "id": "test_authorization_denial_does_not_poison_source_currentness"
+    },
+    {
+      "id": "test_closed_shapes_and_owner_roles"
+    },
+    {
+      "id": "test_command_authorization_and_context_binding"
+    },
+    {
+      "id": "test_exact_deployment_evaluation_and_policy_binding"
+    },
+    {
+      "id": "test_expected_absence_current_and_payload_conflict"
+    },
+    {
+      "id": "test_formal_declaration_not_inferred_from_zero_public_targets"
+    },
+    {
+      "id": "test_limits_full_resource_set_units_and_no_wildcards"
+    },
+    {
+      "id": "test_missing_proofs_never_approve"
+    },
+    {
+      "id": "test_outcome_unknown_precedes_negative_and_limits"
+    },
+    {
+      "id": "test_reconstruction_detached_records_and_tamper"
+    },
+    {
+      "id": "test_source_closure_issuer_equivocation_and_clock"
+    }
+  ]
+}

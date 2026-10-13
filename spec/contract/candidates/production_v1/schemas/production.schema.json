@@ -1,0 +1,860 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:veronica:ct55:unissued:production",
+  "$defs": {
+    "label": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "revision": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]{0,8}$",
+      "maxLength": 9
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "minLength": 71,
+      "maxLength": 71
+    },
+    "time": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "ref": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/label"
+        },
+        "owner": {
+          "$ref": "#/$defs/label"
+        },
+        "id": {
+          "$ref": "#/$defs/label"
+        },
+        "revision": {
+          "$ref": "#/$defs/revision"
+        },
+        "digest": {
+          "$ref": "#/$defs/digest"
+        }
+      },
+      "required": [
+        "kind",
+        "owner",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "subject_ref": {
+      "type": "object",
+      "properties": {
+        "branch": {
+          "$ref": "#/$defs/label"
+        },
+        "owner": {
+          "$ref": "#/$defs/label"
+        },
+        "id": {
+          "$ref": "#/$defs/label"
+        },
+        "revision": {
+          "$ref": "#/$defs/revision"
+        },
+        "digest": {
+          "$ref": "#/$defs/digest"
+        }
+      },
+      "required": [
+        "branch",
+        "owner",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "any_ref": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/ref"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "branch": {
+              "$ref": "#/$defs/label"
+            },
+            "owner": {
+              "$ref": "#/$defs/label"
+            },
+            "id": {
+              "$ref": "#/$defs/label"
+            },
+            "revision": {
+              "$ref": "#/$defs/revision"
+            },
+            "digest": {
+              "$ref": "#/$defs/digest"
+            }
+          },
+          "required": [
+            "branch",
+            "owner",
+            "id",
+            "revision",
+            "digest"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "record": {
+      "type": "object",
+      "properties": {
+        "ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "payload": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "ref",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    "inputs": {
+      "type": "object",
+      "properties": {
+        "blueprint_revision": {
+          "const": "veronica-blueprint-kernel-v1-revision-0027"
+        },
+        "blueprint_digest": {
+          "const": "sha256:512cccee277e01769339737c2bec5d4a507d50c578376d4be53e006ab43261fd"
+        },
+        "encoding": {
+          "const": "veronica-ct55-production-jcs-v1"
+        },
+        "contract_digest": {
+          "$ref": "#/$defs/digest"
+        }
+      },
+      "required": [
+        "blueprint_revision",
+        "blueprint_digest",
+        "encoding",
+        "contract_digest"
+      ],
+      "additionalProperties": false
+    },
+    "config": {
+      "type": "object",
+      "properties": {
+        "owner": {
+          "const": "BP05 Production Approval Authority"
+        },
+        "owner_id": {
+          "$ref": "#/$defs/label"
+        },
+        "actor": {
+          "type": "object"
+        },
+        "scope": {
+          "type": "object"
+        },
+        "lineage": {
+          "type": "object"
+        },
+        "purpose": {
+          "$ref": "#/$defs/ref"
+        },
+        "inputs": {
+          "$ref": "#/$defs/inputs"
+        }
+      },
+      "required": [
+        "owner",
+        "owner_id",
+        "actor",
+        "scope",
+        "lineage",
+        "purpose",
+        "inputs"
+      ],
+      "additionalProperties": false
+    },
+    "condition": {
+      "type": "object",
+      "properties": {
+        "input": {
+          "$ref": "#/$defs/ref"
+        },
+        "status": {
+          "enum": [
+            "satisfied",
+            "violated",
+            "unresolved"
+          ]
+        }
+      },
+      "required": [
+        "input",
+        "status"
+      ],
+      "additionalProperties": false
+    },
+    "policy_payload": {
+      "type": "object",
+      "properties": {
+        "deployment": {
+          "$ref": "#/$defs/subject_ref"
+        },
+        "scope": {
+          "type": "object"
+        },
+        "purpose": {
+          "$ref": "#/$defs/ref"
+        },
+        "policy": {
+          "$ref": "#/$defs/ref"
+        },
+        "authority": {
+          "$ref": "#/$defs/ref"
+        },
+        "limits": {
+          "$ref": "#/$defs/limits"
+        },
+        "rollback_owner": {
+          "$ref": "#/$defs/ref"
+        },
+        "incident_owner": {
+          "$ref": "#/$defs/ref"
+        },
+        "conditions": {
+          "type": "object",
+          "properties": {
+            "commercial_authorization": {
+              "$ref": "#/$defs/condition"
+            },
+            "reliability_security": {
+              "$ref": "#/$defs/condition"
+            },
+            "operations": {
+              "$ref": "#/$defs/condition"
+            },
+            "rollback": {
+              "$ref": "#/$defs/condition"
+            }
+          },
+          "required": [
+            "commercial_authorization",
+            "reliability_security",
+            "operations",
+            "rollback"
+          ],
+          "additionalProperties": false
+        },
+        "valid_from": {
+          "$ref": "#/$defs/time"
+        },
+        "expires_at": {
+          "$ref": "#/$defs/time"
+        }
+      },
+      "required": [
+        "deployment",
+        "scope",
+        "purpose",
+        "policy",
+        "authority",
+        "limits",
+        "rollback_owner",
+        "incident_owner",
+        "conditions",
+        "valid_from",
+        "expires_at"
+      ],
+      "additionalProperties": false
+    },
+    "policy": {
+      "type": "object",
+      "properties": {
+        "ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "payload": {
+          "$ref": "#/$defs/policy_payload"
+        }
+      },
+      "required": [
+        "ref",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    "gate": {
+      "type": "object",
+      "properties": {
+        "result": {
+          "$ref": "#/$defs/record"
+        },
+        "receipt": {
+          "$ref": "#/$defs/ref"
+        },
+        "observed_at": {
+          "$ref": "#/$defs/time"
+        },
+        "status": {
+          "enum": [
+            "passed",
+            "failed",
+            "unresolved"
+          ]
+        }
+      },
+      "required": [
+        "result",
+        "receipt",
+        "observed_at",
+        "status"
+      ],
+      "additionalProperties": false
+    },
+    "data": {
+      "type": "object",
+      "properties": {
+        "deployment": {
+          "type": "object"
+        },
+        "evaluation_subject": {
+          "type": "object"
+        },
+        "gate": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/gate"
+            }
+          ]
+        },
+        "freeze": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/freeze"
+            }
+          ]
+        },
+        "evaluation": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/evaluation"
+            }
+          ]
+        },
+        "formal": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/formal"
+            }
+          ]
+        },
+        "policy": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/policy"
+            }
+          ]
+        },
+        "limits": {
+          "$ref": "#/$defs/limits"
+        },
+        "reason": {
+          "$ref": "#/$defs/ref"
+        },
+        "expires_at": {
+          "$ref": "#/$defs/time"
+        }
+      },
+      "required": [
+        "deployment",
+        "evaluation_subject",
+        "gate",
+        "freeze",
+        "evaluation",
+        "formal",
+        "policy",
+        "limits",
+        "reason",
+        "expires_at"
+      ],
+      "additionalProperties": false
+    },
+    "cut_row": {
+      "type": "object",
+      "properties": {
+        "required": {
+          "$ref": "#/$defs/any_ref"
+        },
+        "issuer": {
+          "$ref": "#/$defs/label"
+        },
+        "serial": {
+          "$ref": "#/$defs/revision"
+        },
+        "state": {
+          "enum": [
+            "current",
+            "revoked",
+            "missing",
+            "unknown"
+          ]
+        },
+        "current": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/any_ref"
+            }
+          ]
+        }
+      },
+      "required": [
+        "required",
+        "issuer",
+        "serial",
+        "state",
+        "current"
+      ],
+      "additionalProperties": false
+    },
+    "cut": {
+      "type": "object",
+      "properties": {
+        "rows": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/cut_row"
+          },
+          "minItems": 1,
+          "maxItems": 256
+        },
+        "observed_at": {
+          "$ref": "#/$defs/time"
+        },
+        "valid_from": {
+          "$ref": "#/$defs/time"
+        },
+        "expires_at": {
+          "$ref": "#/$defs/time"
+        }
+      },
+      "required": [
+        "rows",
+        "observed_at",
+        "valid_from",
+        "expires_at"
+      ],
+      "additionalProperties": false
+    },
+    "request": {
+      "type": "object",
+      "properties": {
+        "issuer": {
+          "const": "BP05 Production Approval Authority"
+        },
+        "actor": {
+          "type": "object"
+        },
+        "scope": {
+          "type": "object"
+        },
+        "purpose": {
+          "$ref": "#/$defs/ref"
+        },
+        "idempotency": {
+          "$ref": "#/$defs/label"
+        },
+        "expected": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ]
+        },
+        "now": {
+          "$ref": "#/$defs/time"
+        },
+        "action": {
+          "enum": [
+            "issue",
+            "replace",
+            "revoke",
+            "inspect",
+            "invalidate"
+          ]
+        },
+        "inputs_digest": {
+          "$ref": "#/$defs/digest"
+        }
+      },
+      "required": [
+        "issuer",
+        "actor",
+        "scope",
+        "purpose",
+        "idempotency",
+        "expected",
+        "now",
+        "action",
+        "inputs_digest"
+      ],
+      "additionalProperties": false
+    },
+    "authorization": {
+      "type": "object",
+      "properties": {
+        "issuer": {
+          "const": "BP03 Authorization Authority"
+        },
+        "source": {
+          "$ref": "#/$defs/ref"
+        },
+        "command": {
+          "$ref": "#/$defs/digest"
+        },
+        "outcome": {
+          "enum": [
+            "permit",
+            "deny",
+            "unresolved"
+          ]
+        },
+        "valid_from": {
+          "$ref": "#/$defs/time"
+        },
+        "expires_at": {
+          "$ref": "#/$defs/time"
+        }
+      },
+      "required": [
+        "issuer",
+        "source",
+        "command",
+        "outcome",
+        "valid_from",
+        "expires_at"
+      ],
+      "additionalProperties": false
+    },
+    "inspect_data": {
+      "type": "object",
+      "properties": {
+        "decision": {
+          "$ref": "#/$defs/ref"
+        },
+        "gate": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/gate"
+            }
+          ]
+        },
+        "freeze": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/freeze"
+            }
+          ]
+        },
+        "evaluation": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/evaluation"
+            }
+          ]
+        }
+      },
+      "required": [
+        "decision",
+        "gate",
+        "freeze",
+        "evaluation"
+      ],
+      "additionalProperties": false
+    },
+    "revoke_data": {
+      "type": "object",
+      "properties": {
+        "decision": {
+          "$ref": "#/$defs/ref"
+        }
+      },
+      "required": [
+        "decision"
+      ],
+      "additionalProperties": false
+    },
+    "envelope": {
+      "type": "object",
+      "properties": {
+        "request": {
+          "$ref": "#/$defs/request"
+        },
+        "data": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/data"
+            },
+            {
+              "$ref": "#/$defs/inspect_data"
+            },
+            {
+              "$ref": "#/$defs/revoke_data"
+            }
+          ]
+        },
+        "cut": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/cut"
+            }
+          ]
+        },
+        "authorization": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/authorization"
+            }
+          ]
+        }
+      },
+      "required": [
+        "request",
+        "data",
+        "cut",
+        "authorization"
+      ],
+      "additionalProperties": false
+    },
+    "limit": {
+      "type": "object",
+      "properties": {
+        "target": {
+          "$ref": "#/$defs/ref"
+        },
+        "unit": {
+          "$ref": "#/$defs/ref"
+        },
+        "maximum": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "target",
+        "unit",
+        "maximum"
+      ],
+      "additionalProperties": false
+    },
+    "limits": {
+      "type": "object",
+      "properties": {
+        "traffic": {
+          "$ref": "#/$defs/limit"
+        },
+        "resources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/limit"
+          },
+          "minItems": 1,
+          "maxItems": 64
+        }
+      },
+      "required": [
+        "traffic",
+        "resources"
+      ],
+      "additionalProperties": false
+    },
+    "formal_payload": {
+      "type": "object",
+      "properties": {
+        "deployment": {
+          "$ref": "#/$defs/subject_ref"
+        },
+        "kernel": {
+          "$ref": "#/$defs/subject_ref"
+        },
+        "application": {
+          "$ref": "#/$defs/subject_ref"
+        },
+        "environment": {
+          "$ref": "#/$defs/ref"
+        },
+        "scope": {
+          "$ref": "#/$defs/ref"
+        },
+        "activation_set": {
+          "$ref": "#/$defs/ref"
+        },
+        "members": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "minItems": 0,
+          "maxItems": 64
+        },
+        "state": {
+          "enum": [
+            "no_modules",
+            "unknown"
+          ]
+        },
+        "valid_from": {
+          "$ref": "#/$defs/time"
+        },
+        "expires_at": {
+          "$ref": "#/$defs/time"
+        }
+      },
+      "required": [
+        "deployment",
+        "kernel",
+        "application",
+        "environment",
+        "scope",
+        "activation_set",
+        "members",
+        "state",
+        "valid_from",
+        "expires_at"
+      ],
+      "additionalProperties": false
+    },
+    "formal": {
+      "type": "object",
+      "properties": {
+        "ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "payload": {
+          "$ref": "#/$defs/formal_payload"
+        }
+      },
+      "required": [
+        "ref",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    "freeze": {
+      "type": "object",
+      "properties": {
+        "decision": {
+          "$ref": "#/$defs/record"
+        },
+        "receipt": {
+          "$ref": "#/$defs/ref"
+        },
+        "observed_at": {
+          "$ref": "#/$defs/time"
+        },
+        "status": {
+          "enum": [
+            "frozen",
+            "rejected",
+            "unresolved"
+          ]
+        }
+      },
+      "required": [
+        "decision",
+        "receipt",
+        "observed_at",
+        "status"
+      ],
+      "additionalProperties": false
+    },
+    "evaluation": {
+      "type": "object",
+      "properties": {
+        "subject": {
+          "$ref": "#/$defs/subject_ref"
+        },
+        "decision": {
+          "$ref": "#/$defs/ref"
+        },
+        "profile": {
+          "$ref": "#/$defs/ref"
+        },
+        "consumption": {
+          "$ref": "#/$defs/ref"
+        },
+        "observed_at": {
+          "$ref": "#/$defs/time"
+        },
+        "status": {
+          "enum": [
+            "satisfied",
+            "not-satisfied",
+            "unresolved"
+          ]
+        }
+      },
+      "required": [
+        "subject",
+        "decision",
+        "profile",
+        "consumption",
+        "observed_at",
+        "status"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

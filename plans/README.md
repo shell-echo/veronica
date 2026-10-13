@@ -1,10 +1,13 @@
 # 实施切片计划索引
 
 [CT46 Witness 场景与适用性](CT46_WITNESS_SCENARIO_AND_APPLICABILITY.md)
-已 `in_progress / scenario-applicability-implementation`，范围为 F09.1。
-锁定 accepted r27 member10、相关 member01 与 ADR-BP05-001-R1；保留 11 类来源覆盖
-及四种 MCP／Skill 作用域用例，分离场景定义与适用性拥有者。
-实现、当前／无 Git 验证、独立审查与本地收尾待完成；不执行真实 Witness，不推送。
+已 `accepted / scenario-applicability-slice-closed`，本切片剩余 **0 项**。
+锁定 accepted r27 member10、member01 及 ADR-BP05-001-R1；不可变场景、独立适用性
+映射保留 11 类来源义务和四种 MCP／Skill 作用域用例，显式零目标只产生零扩展子行。
+当前／无 Git 各 **32 测试／32 场景**，未变 CT02 **33**、CT07 **78** 项回归通过；
+441 个导出文件前后匹配，拒绝请求污染问题已关闭，两份最终独立复审均 **0/0/0**。
+本地提交，未推送。下一项为 **F09.2 Independence and execution**，须另立实施计划。
+本候选不执行 Witness、不证明双真实实现，不形成通过、Gate 或完整 Contract／Application。
 
 [CT45 正式准入与目标集](CT45_FORMAL_ADMISSION_AND_TARGET_SET.md)
 已 `accepted / formal-admission-boundary-slice-closed`，本切片剩余 **0 项**。

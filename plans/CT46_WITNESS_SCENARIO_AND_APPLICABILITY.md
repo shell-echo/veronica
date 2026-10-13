@@ -2,9 +2,12 @@
 
 ## Status and phases
 
-`in_progress / scenario-applicability-implementation`. F09.1 only. Finite implementation,
-isolated current/no-Git validation, independent reviews and local closeout remain.
-No push is authorized. Full Contract and Application remain unfinished.
+`accepted / scenario-applicability-slice-closed`. F09.1 only; this slice has no
+remaining implementation, validation, review or local closeout items. Current and
+no-Git each passed 32 tests and 32 fixture cases; unchanged CT02 33 and CT07 78
+regressions passed. The 441-file export remained identical. Independent semantic
+and security/reliability final reviews both closed at 0 Blocker / 0 Major / 0 Minor.
+Local commits only; no push. Full Contract and Application remain unfinished.
 
 ## Authority
 
@@ -110,6 +113,16 @@ Stop affected work on authority/input/lock drift, platform admission failure, co
 writers, invalid evidence, unresolved required findings or unverifiable current state.
 Update the plan before material scope/input/verification changes. Preserve reviewable diff.
 Rollback uses a new explicit commit or separately indexed slice, never reset/history rewrite.
+
+## Delivery and review
+
+The shared Major finding from independent review is closed: rejected or unknown
+requests cannot reserve an unpublished Scenario revision or advance input currentness.
+Audit records retain rejected bytes without asserting foreign facts; replay imports
+only verified bindings. New recovery assertions preserve old rejection history and
+immutable published facts. Strict Digest/Revision encoding rejects trailing newlines.
+No implementation owner was treated as an independent reviewer. See the
+[review record](contract_foundation/CT46_REVIEW.md) for final verification boundaries.
 
 ## Deviations and remaining risks
 

@@ -2,10 +2,10 @@
 
 ## Status and phases
 
-`in_progress / compatibility-invalidation-implementation`. F11.2 has three
-remaining phases: bounded implementation, current/no-Git validation, independent
-review and local delivery. No actual freeze, compatibility Gate or production
-permission is claimed.
+`accepted / compatibility-invalidation-slice-closed`. F11.2 implementation,
+current/no-Git validation, independent review and local delivery are complete.
+This finite slice has zero remaining items. No actual freeze, compatibility Gate
+or production permission is claimed.
 
 ## Applicable authority
 
@@ -59,8 +59,10 @@ No new dependencies, versions, downloads or upstream modifications.
 No Blueprint change, new public target, source authentication service, BP03/BP04
 implementation, operational side effect, persistence/distributed uniqueness,
 real Gate, F11.3, Application or complete Contract. No feasibility rerun or push.
-Main owns implementation/integration and documentation. Read-only context agent
-and independent reviewers have no product write ownership and may not delegate.
+Main owns implementation/integration and documentation. A scoped implementation
+agent owned the unit/fixture and real-chain tests, then handed write ownership
+back after its commands exited. Main inspected its assertions and added the
+review regressions. Independent reviewers do not write product files or delegate.
 Whitelist: this plan, `plans/README.md`, `STATUS.md`,
 `plans/contract_foundation/CT54_REVIEW.md`,
 `spec/contract/candidates/compatibility_v1/`, and exclusively owned
@@ -89,3 +91,33 @@ scope changes. Preserve diff; rollback accepted work via a new explicit commit.
 Protected policy/assessment/current-source issuers, unique live owner instance,
 clock and actual durable delivery remain service premises. There is no architecture
 deviation. F11.3, full Contract composition and Application remain separate work.
+
+## Accepted validation and continuation
+
+Current and no-Git each passed **18 tests and 17 lightweight fixture scenarios**;
+all four launcher exits were zero. The 17 fixtures are the unit subset of the
+18-test suite, not separate domain obligations. Each full suite constructed one
+real nine-Gate CT49/CT51/CT52 combination, issued/inspected CT53 freeze and consumed
+it through CT54. It covered current support, stale assessment and source-cut
+stops, rejection of retries after local stop, owner revocation rejecting both an
+existing and a new consumer, and immutable historical decision preservation.
+Successor upgrade/rollback predicates use explicit protected projections and do
+not claim physical operations or a live successor freeze.
+
+All **468** runtime source/export files and complete file sets matched before
+and after execution. Actual paths, AST/JSON, local links, the 12-file whitelist
+and `git diff --check` passed. The **460** upstream files, accepted r27 and tool
+inputs remain unchanged. CT53 accepted 20-test/scenario evidence and its upstream
+evidence were reused without rerunning unchanged full suites; they are not new
+CT54 test results. Final reviewed runtime bytes remained unchanged in validation.
+
+One Major and two Minor findings were corrected and covered by regression
+assertions. Final independent security/reliability and semantic reviews each
+report **0 Critical / 0 Major / 0 Minor**, with no open findings. Earlier long
+runs were stopped after candidate changes and were not counted as passes. All
+owned commands exited and temporary paths were removed. See the
+[review record](contract_foundation/CT54_REVIEW.md). Local delivery only; no push.
+
+Next is **F11.3 Deployment and production**, requiring its own indexed plan and
+exact accepted inputs. Full Contract composition, Application and actual platform
+maturity remain unfinished; no fixed remaining step count is assigned.

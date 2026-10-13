@@ -1,9 +1,12 @@
 # 实施切片计划索引
 
 [CT54 兼容性与失效](CT54_COMPATIBILITY_AND_INVALIDATION.md)
-当前 `in_progress / compatibility-invalidation-implementation`，实施 F11.2。
-锁定 r27 支持承诺、失效与 owner 边界；剩余实现、验证、独立复审及本地交付。
-完整 Contract、Application 和实际 Kernel 冻结尚未完成。
+已 `accepted / compatibility-invalidation-slice-closed`，本切片剩余 **0 项**。
+实施 F11.2；锁定 r27 支持承诺、稳定性层级、失效与 owner 边界。
+精确支持窗口、方向／迁移／回滚条件、当前 CT53 消费及失效后停止已交付。
+当前／无 Git 各 **18 测试／17 轻量场景**，468 个运行文件及完整导出集合前后一致。
+一项 Major 与两项 Minor 已关闭，两份最终独立复审各 **0/0/0**。本地提交，未推送。
+下一项 **F11.3 Deployment and production** 需独立计划；完整 Contract、Application 和实际冻结尚未完成。
 
 [CT53 Kernel 主体与冻结](CT53_KERNEL_SUBJECT_AND_FREEZE.md)
 已 `accepted / kernel-subject-freeze-slice-closed`，本切片剩余 **0 项**。
@@ -11,7 +14,7 @@
 独立冻结决定消费 CT49／CT51／CT52 的当前八前置组合，包含撤销与失效后停止消费。
 当前／无 Git 各 **20 测试／20 场景**，460 个运行文件及完整导出集合前后一致。
 两份独立复审各 **0/0/0**，未发现待关闭问题。本地提交，未推送。
-下一项 **F11.2 Compatibility and invalidation** 需独立索引计划；
+F11.2 已由上方 CT54 独立索引并完成；
 有限参考模型不证明实际 Kernel 冻结，完整 Contract 和 Application 尚未完成。
 
 [CT52 证据与信任](CT52_EVIDENCE_AND_TRUST.md)

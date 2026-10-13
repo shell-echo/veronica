@@ -2,10 +2,10 @@
 
 ## Status and phases
 
-`in_progress / validation`. F09.2 only. Three material review findings have candidate
-fixes: phase-specific execution prerequisites, actual execution closure before
-pair counting, and denied first proof adoption. Repaired current/no-Git validation,
-independent re-review and local closeout remain. No push is authorized.
+`accepted / independence-execution-slice-closed`. F09.2 finite Contract slice only;
+remaining items: **0**. Implementation, current/no-Git validation, independent review
+and local closeout are complete. Three material findings are closed. Locally committed;
+not pushed. Next: F09.3 Evaluation under a separately indexed plan.
 
 ## Authority
 
@@ -93,6 +93,14 @@ source/export hashes match before and after; unchanged CT46 regressions pass.
 Final independent semantic and security/reliability reviews inspect exact candidate
 Commit; all material findings close before acceptance. Manual Python uses `-I -S -B`.
 
+Completed: current and no-Git isolated runs each passed **38 tests / 38 fixture cases**;
+the unchanged CT46 regression passed **32 tests / 32 fixture cases**. All 449 exported
+files matched the source before and after execution. Actual paths, Python/JSON syntax
+and `git diff --check` passed. Both final independent reviews report **0 / 0 / 0**.
+Phase-specific guards, zero/partial/pending-retry counting, an unresolved report among
+otherwise complete runs, failed-run retention and distinct CT46 owner recovery have
+explicit regression assertions. All task commands ended; owned scratch was removed.
+
 ## Stops and rollback
 
 Stop affected work on authority/input/lock drift, ambiguous ownership, environment
@@ -107,3 +115,6 @@ Protected premises are synthetic, not authenticated evidence. Real execution,
 BP02/BP03/BP04 gateways, F10 typed evidence/current environment and complete Contract
 composition remain later work. Passing candidate decisions are finite assessments,
 not Witness success or permission. Full Contract and Application remain unfinished.
+This slice has no open review findings. F09.3 Evaluation must lock its own accepted
+member10/ADR inputs and preserve the distinction between post-freeze deployment
+evaluation and Kernel freeze; it is not implemented by this slice.

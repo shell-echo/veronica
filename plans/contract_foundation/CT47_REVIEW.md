@@ -2,14 +2,35 @@
 
 ## Current disposition
 
-`in_progress / repair`. F09.2 finite Contract candidate. Initial semantic review found
-0 Blocker / 2 Major / 0 Minor; initial security/reliability review found 0 / 3 / 0,
-including the same two semantic findings. Three distinct Major findings require
-repair and independent closure: start/finish required future pair evidence; pair
-counting did not require execution closure; denied initial publication adopted the
-upstream proof owner/history. Current/no-Git full runs were interrupted after the
-findings and provide no completed suite result. Repaired validation and review remain.
-The unchanged CT46 regression passed 32 tests and 32 fixture cases.
+`accepted / independence-execution-slice-closed`. F09.2 finite Contract candidate;
+remaining items **0**. Final independent semantic and security/reliability reviews each
+report **0 Blocker / 0 Major / 0 Minor** on the exact repaired candidate. Local delivery
+is complete and unpushed; no actual runtime or platform maturity is claimed.
+
+## Findings closed
+
+Initial semantic review found 0 / 2 / 0; security/reliability found 0 / 3 / 0, including
+the same two findings. All three distinct Major findings are closed:
+
+- Start no longer requires future observations or pair independence; finish consumes
+  only its own observations and can retain an unresolved report after authorization
+  loss. Aggregate independence remains required at evaluation/consumption.
+- Pair counting requires complete scheduled and retry report closure, conclusive
+  evidence, verified cleanup and current predicates. Zero/partial/pending-retry or
+  unresolved-report cases count zero. Conclusive failures remain in the total result.
+- A denied initial publication cannot adopt CT46 owner/history/source bindings.
+  Regression uses two actual CT46 replay proofs with distinct owners, proves recovery,
+  then rejects owner switching and history rollback after adoption.
+
+## Completed validation
+
+Current and no-Git isolated runs each passed **38 tests and 38 fixture cases**. The
+unchanged CT46 regression passed **32 tests and 32 fixture cases**. The no-Git export
+contained 449 regular files, with exact source/export hashes matched before and after.
+Actual paths, Python/JSON syntax and `git diff --check` passed. Earlier interrupted
+runs were not counted as evidence. All task commands ended and owned scratch was
+removed. No runtime/source changes followed the reviewed and tested combination;
+closeout only updates Repository status, index, plan and this record.
 
 ## Scope and ownership
 

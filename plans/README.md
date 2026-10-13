@@ -1,12 +1,17 @@
 # 实施切片计划索引
 
+[CT52 证据与信任](CT52_EVIDENCE_AND_TRUST.md)
+`in_progress / evidence-trust-implementation`；实施 F10.4。
+锁定 accepted r27 member11、BP03 边界与 ADR-BP05-002-R1。
+当前待完成实现、当前／无 Git 验证、独立复核与本地收口。
+
 [CT51 Gate 定义、适用性与结果](CT51_GATE_DEFINITION_APPLICABILITY_AND_RESULT.md)
 已 `accepted / gate-definition-applicability-result-slice-closed`，本切片剩余 **0 项**。
 实施 F10.3；锁定 accepted r27 member11、member12 精确前置矩阵与适用 ADR。
 13 Gate 目录、独立 Definition／Applicability、完整逐义务结果与 Result 生命周期已交付。
 当前／无 Git 各 **35 测试／35 场景**，未变 CT50 **35** 项回归通过；481 个导出文件前后匹配。
 四项 Major 与一项测试覆盖 Minor 已关闭，两份最终独立复审各 **0/0/0**。
-本地提交，未推送。下一项 **F10.4 Evidence and trust** 须另立计划。
+本地提交，未推送。F10.4 已由上方 CT52 独立索引。
 保护证据前提与串行模型不证明真实 Gate 通过、完整 Contract、冻结或 Application。
 
 [CT50 评估环境](CT50_ASSESSMENT_ENVIRONMENT.md)

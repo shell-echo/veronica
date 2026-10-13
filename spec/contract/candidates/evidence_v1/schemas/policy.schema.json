@@ -1,0 +1,129 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:veronica:ct52:unissued:policy",
+  "$defs": {
+    "policy_label": {"type": "string", "minLength": 1, "maxLength": 256},
+    "policy_revision": {"type": "string", "pattern": "^[1-9][0-9]{0,8}$", "not": {"pattern": "[^0-9]"}},
+    "policy_digest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$", "minLength": 71, "maxLength": 71},
+    "policy_time": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+    "policy_source_ref": {
+      "type": "object", "properties": {
+        "kind": {"$ref": "#/$defs/policy_label"}, "owner": {"$ref": "#/$defs/policy_label"},
+        "id": {"$ref": "#/$defs/policy_label"}, "revision": {"$ref": "#/$defs/policy_revision"},
+        "digest": {"$ref": "#/$defs/policy_digest"}
+      }, "required": ["kind", "owner", "id", "revision", "digest"], "additionalProperties": false
+    },
+    "policy_subject_ref": {
+      "type": "object", "properties": {
+        "branch": {"$ref": "#/$defs/policy_label"}, "owner": {"$ref": "#/$defs/policy_label"},
+        "id": {"$ref": "#/$defs/policy_label"}, "revision": {"$ref": "#/$defs/policy_revision"},
+        "digest": {"$ref": "#/$defs/policy_digest"}
+      }, "required": ["branch", "owner", "id", "revision", "digest"], "additionalProperties": false
+    },
+    "policy_any_ref": {"oneOf": [{"$ref": "#/$defs/policy_source_ref"}, {"$ref": "#/$defs/policy_subject_ref"}]},
+    "policy_policy_ref": {"allOf": [{"$ref": "#/$defs/policy_source_ref"}, {"properties": {
+      "kind": {"const": "evidence-trust-policy"}, "owner": {"const": "BP05 Evidence Trust Authority"}}}]},
+    "policy_disposition_ref": {"allOf": [{"$ref": "#/$defs/policy_source_ref"}, {"properties": {
+      "kind": {"const": "evidence-policy-disposition"}, "owner": {"const": "BP05 Evidence Trust Authority"}}}]},
+    "policy_assessment_ref": {"allOf": [{"$ref": "#/$defs/policy_source_ref"}, {"properties": {
+      "kind": {"const": "evidence-policy-assessment"}, "owner": {"const": "BP05 Evidence Trust Authority"}}}]},
+    "policy_purpose_ref": {"allOf": [{"$ref": "#/$defs/policy_source_ref"}, {"properties": {"kind": {"const": "assessment-purpose"}}}]},
+    "policy_key_ref": {"allOf": [{"$ref": "#/$defs/policy_source_ref"}, {"properties": {"kind": {"const": "evidence-key"}}}]},
+    "policy_verifier_ref": {"allOf": [{"$ref": "#/$defs/policy_source_ref"}, {"properties": {"kind": {"const": "protected-verifier"}}}]},
+    "policy_revocation_ref": {"allOf": [{"$ref": "#/$defs/policy_source_ref"}, {"properties": {"kind": {"const": "evidence-revocation-rule"}}}]},
+    "policy_issuer": {
+      "type": "object", "properties": {
+        "issuer": {"$ref": "#/$defs/policy_label"}, "role": {"enum": ["collector", "evaluator"]},
+        "method": {"const": "hmac-sha256-v1"}, "key": {"$ref": "#/$defs/policy_key_ref"},
+        "verification": {"$ref": "#/$defs/policy_verifier_ref"}
+      }, "required": ["issuer", "role", "method", "key", "verification"], "additionalProperties": false
+    },
+    "policy_payload": {
+      "type": "object", "properties": {
+        "artifact_class": {"const": "gate-evidence"},
+        "gate": {"enum": ["ContractArtifactGate", "ApplicationDependencyLockGate", "ApplicationBaselineGate", "PlatformIntegrationGate", "ExtensionFreezeGate", "ReliabilityGate", "SecurityGate", "CompatibilityEvolutionGate", "KernelFreezeGate", "ModuleAdmissionGate", "DeploymentQualificationGate", "EvaluationGate", "ProductionReadinessGate"]},
+        "scope": {"type": "object"}, "purpose": {"$ref": "#/$defs/policy_purpose_ref"},
+        "issuers": {"type": "array", "minItems": 2, "maxItems": 32, "items": {"$ref": "#/$defs/policy_issuer"}},
+        "bp03_inputs": {"type": "array", "minItems": 1, "maxItems": 128, "items": {"$ref": "#/$defs/policy_source_ref"}},
+        "revocation_rule": {"$ref": "#/$defs/policy_revocation_ref"},
+        "valid_from": {"$ref": "#/$defs/policy_time"}, "expires_at": {"$ref": "#/$defs/policy_time"}
+      }, "required": ["artifact_class", "gate", "scope", "purpose", "issuers", "bp03_inputs", "revocation_rule", "valid_from", "expires_at"],
+      "additionalProperties": false
+    },
+    "policy_record": {
+      "type": "object", "properties": {
+        "ref": {"$ref": "#/$defs/policy_policy_ref"}, "payload": {"$ref": "#/$defs/policy_payload"}
+      }, "required": ["ref", "payload"], "additionalProperties": false
+    },
+    "policy_inputs": {
+      "type": "object", "properties": {
+        "blueprint_revision": {"const": "veronica-blueprint-kernel-v1-revision-0027"},
+        "blueprint_digest": {"const": "sha256:512cccee277e01769339737c2bec5d4a507d50c578376d4be53e006ab43261fd"},
+        "encoding": {"$ref": "#/$defs/policy_label"}, "contract_digest": {"$ref": "#/$defs/policy_digest"}
+      }, "required": ["blueprint_revision", "blueprint_digest", "encoding", "contract_digest"], "additionalProperties": false
+    },
+    "policy_config": {
+      "type": "object", "properties": {
+        "owner": {"const": "BP05 Evidence Trust Authority"}, "owner_id": {"$ref": "#/$defs/policy_label"},
+        "gate": {"$ref": "#/$defs/policy_label"}, "actor": {"type": "object"},
+        "scope": {"type": "object"}, "lineage": {"type": "object"},
+        "purpose": {"$ref": "#/$defs/policy_purpose_ref"}, "inputs": {"$ref": "#/$defs/policy_inputs"}
+      }, "required": ["owner", "owner_id", "gate", "actor", "scope", "lineage", "purpose", "inputs"],
+      "additionalProperties": false
+    },
+    "policy_source_row": {
+      "type": "object", "properties": {
+        "required": {"$ref": "#/$defs/policy_any_ref"}, "issuer": {"$ref": "#/$defs/policy_label"},
+        "serial": {"$ref": "#/$defs/policy_revision"},
+        "current": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/policy_any_ref"}]},
+        "state": {"enum": ["current", "revoked", "missing", "unknown"]}
+      }, "required": ["required", "issuer", "serial", "current", "state"], "additionalProperties": false
+    },
+    "policy_source_cut": {
+      "type": "object", "properties": {
+        "policy": {"$ref": "#/$defs/policy_policy_ref"},
+        "rows": {"type": "array", "minItems": 1, "maxItems": 256, "items": {"$ref": "#/$defs/policy_source_row"}},
+        "observed_at": {"$ref": "#/$defs/policy_time"},
+        "valid_from": {"$ref": "#/$defs/policy_time"}, "expires_at": {"$ref": "#/$defs/policy_time"}
+      }, "required": ["policy", "rows", "observed_at", "valid_from", "expires_at"], "additionalProperties": false
+    },
+    "policy_authorization": {
+      "type": "object", "properties": {
+        "issuer": {"const": "BP03 Authorization Authority"},
+        "source": {"allOf": [{"$ref": "#/$defs/policy_source_ref"}, {"properties": {
+          "kind": {"const": "authorization-decision"}, "owner": {"const": "BP03 Authorization Authority"}}}]},
+        "command": {"$ref": "#/$defs/policy_digest"}, "outcome": {"enum": ["permit", "deny", "unknown"]},
+        "valid_from": {"$ref": "#/$defs/policy_time"}, "expires_at": {"$ref": "#/$defs/policy_time"}
+      }, "required": ["issuer", "source", "command", "outcome", "valid_from", "expires_at"], "additionalProperties": false
+    },
+    "policy_create": {"type": "object", "properties": {"policy": {"$ref": "#/$defs/policy_record"}}, "required": ["policy"], "additionalProperties": false},
+    "policy_replace": {"$ref": "#/$defs/policy_create"},
+    "policy_revoke": {"type": "object", "properties": {
+      "policy": {"$ref": "#/$defs/policy_policy_ref"}, "reason": {"$ref": "#/$defs/policy_source_ref"}
+    }, "required": ["policy", "reason"], "additionalProperties": false},
+    "policy_extra": {"type": "array", "maxItems": 128, "items": {"$ref": "#/$defs/policy_any_ref"}},
+    "policy_inspect": {"type": "object", "properties": {
+      "policy": {"$ref": "#/$defs/policy_policy_ref"},
+      "extra": {"$ref": "#/$defs/policy_extra"}
+    }, "required": ["policy", "extra"], "additionalProperties": false},
+    "policy_request": {
+      "type": "object", "properties": {
+        "issuer": {"const": "BP05 Evidence Trust Authority"}, "actor": {"type": "object"},
+        "scope": {"type": "object"}, "purpose": {"$ref": "#/$defs/policy_purpose_ref"},
+        "idempotency": {"$ref": "#/$defs/policy_label"},
+        "expected": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/policy_disposition_ref"}]},
+        "now": {"$ref": "#/$defs/policy_time"}, "action": {"enum": ["create", "replace", "revoke", "inspect"]},
+        "data": {"type": "object"},
+        "source_cut_digest": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/policy_digest"}]}
+      }, "required": ["issuer", "actor", "scope", "purpose", "idempotency", "expected", "now", "action", "data", "source_cut_digest"],
+      "additionalProperties": false
+    },
+    "policy_envelope": {
+      "type": "object", "properties": {
+        "request": {"$ref": "#/$defs/policy_request"},
+        "authorization": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/policy_authorization"}]},
+        "source_cut": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/policy_source_cut"}]}
+      }, "required": ["request", "authorization", "source_cut"], "additionalProperties": false
+    }
+  }
+}

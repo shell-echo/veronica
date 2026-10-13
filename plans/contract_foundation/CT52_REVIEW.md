@@ -1,0 +1,25 @@
+# CT52 evidence and trust review
+
+## Current state
+
+`in_progress / candidate-validation-and-review-pending`. The candidate implements
+F10.4 under the [independent plan](../CT52_EVIDENCE_AND_TRUST.md). Current/no-Git
+full validation and independent exact-candidate reviews are pending. No acceptance,
+real Gate passage or higher maturity is claimed.
+
+## Current implementation and review boundary
+
+Ordered immutable Manifest/Bundle and artifact bytes, exact evaluator/source bindings,
+protected HMAC verification, current BP03 handling, EvidenceTrustPolicy lifecycle,
+and live CT51 issue/consume integration. Synthetic keys and authenticated external
+owner services are explicit premises; no secret is a domain fact. Source truth,
+key custody/enrollment, full source-owner composition and production remain outside
+this finite candidate. Repository validation is not platform Evidence.
+
+## Development checks
+
+The complete actual local CT51 issue/inspect/consume path and recursive predecessor
+path have passed targeted diagnostics. Development failures included test constructions
+that correctly hit source identity rebinding, missing current policy after revocation,
+or earlier validation constraints; those are not accepted full-run evidence.
+The final frozen combination and any findings are recorded here at closeout.

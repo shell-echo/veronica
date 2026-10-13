@@ -89,6 +89,11 @@ policy drift, invalid/expired/revoked evidence, unknown applicability, changed
 environment and test/deployment relabel negatives. Verify result identity, authority,
 CAS/idempotency, before/after-commit faults, replay, detached views and revocation.
 Actual CT49 resolution and CT50 assessment participate in integration tests.
+The recursive frame budget must admit the complete conditional Extension/Kernel
+positive chain as well as reject out-of-budget inputs. Size is a finite oracle
+resource bound, not a Blueprint restriction. The measured conditional assessment
+is 2,431,415 JCS bytes; select a 4 MiB frame cap while keeping depth 96 and 16 MiB
+total history. Validate the complete request and explicit over-cap rejection.
 Run identical current/no-Git fixtures/tests with source/export hash checks and
 unchanged CT50 regression. Check paths, local links, syntax and `git diff --check`.
 Independent safety and semantic review inspect an exact candidate commit before

@@ -35,8 +35,12 @@ normalization or default insertion. A record Digest covers encoding
 kinds at a typed consumption point, altered payloads, implicit identities, wrong
 owners, extra fields or malformed revisions/Digests reject. Standard JSON Schema
 2020-12 uses closed offline references; no network retrieval or format fallback.
-Nested proof envelopes use a bounded 2 MiB JCS frame and depth 96, with 24 history
+Nested proof envelopes use a bounded 4 MiB JCS frame and depth 96, with 24 history
 events and 16 MiB total charged history; collections have separate finite limits.
+A complete conditional Extension/Kernel assessment measured 2,431,415 JCS bytes;
+its complete request measured 2,535,770 bytes and passes actual Model application
+under the 4 MiB cap. Larger aggregate frames still reject; inherited scalar bounds
+remain intact.
 These limits describe this oracle, not universal domain policy or deployment size.
 
 ## Independent applicability and exact composition

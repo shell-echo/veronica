@@ -10,6 +10,7 @@ e=launcher.load_checked('_ct51_environment',ROOT.parent/'environment_v1/validate
 launcher.checked(ROOT.parent/'environment_v1/schemas/environment.schema.json','58da6a223338a99fa78a34efcaf86ee312e46482e40a9feeece69af0a976e047')
 s,c,common,need,Rejection=e.s,e.c,e.common,e.need,e.Rejection
 ENCODING='veronica-ct51-gate-jcs-v1'
+MAX_FRAME_BYTES=4194304
 DEFINITION_OWNER='BP05 Gate Definition Authority'
 APPLICABILITY_OWNER='BP05 Gate Applicability Authority'
 TRUST_OWNER='BP05 Evidence Trust Authority'
@@ -52,7 +53,7 @@ def canonical(value):
     size=0;active=set()
     def walk(x,depth):
         nonlocal size
-        need(depth<=96,'depth-limit');size+=1;need(size<=2097152,'frame-limit')
+        need(depth<=96,'depth-limit');size+=1;need(size<=MAX_FRAME_BYTES,'frame-limit')
         if type(x) in (dict,list):
             need(id(x) not in active,'cyclic-input');active.add(id(x))
             if type(x) is dict:
@@ -63,8 +64,8 @@ def canonical(value):
         else:
             common.json_value(x);need(type(x) is not float,'integer-only')
             if type(x) is str:size+=len(common.text_bytes(x))
-        need(size<=2097152,'frame-limit')
-    walk(value,0);raw=common.rfc8785.dumps(value);need(len(raw)<=2097152,'frame-limit');return raw
+        need(size<=MAX_FRAME_BYTES,'frame-limit')
+    walk(value,0);raw=common.rfc8785.dumps(value);need(len(raw)<=MAX_FRAME_BYTES,'frame-limit');return raw
 
 
 def digest(value):return s.digest_bytes(canonical(value))

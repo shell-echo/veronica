@@ -38,3 +38,20 @@ while CT49 owns its typed document fields. Four targeted integration/context tes
 passed after the correction. The frozen suite has 35 named tests/scenarios; full
 current and no-Git executions are running. All 481 exported files matched before
 execution, without a Git database. No final complete-suite result is claimed here.
+
+The first complete current/no-Git test runs each ended with 32/35 passing: two
+fixture expectations used the wrong CT49 zero-target field / CT50 stale-receipt
+error; the third demonstrated that the initial 2 MiB recursive frame budget was
+too small for a valid conditional Extension/Kernel chain. Both fixture modes
+stopped on the stale-receipt expectation. These are failed development results,
+not accepted validation. The plan now explicitly requires that complete positive
+chain and an enforced finite budget; measurement and correction precede reruns.
+
+The complete conditional assessment measured 2,431,415 JCS bytes and its actual
+request 2,535,770 bytes. The finite frame cap is now 4 MiB; depth 96, original
+scalar bounds and total 16 MiB history remain. Actual conditional Kernel application
+and both corrected CT49/CT50 paths passed narrowly. Aggregate over-cap rejection also passed after using individually admissible
+scalars; the initial oversized-scalar fixture correctly hit the inherited scalar
+limit instead. All 35 tests/fixture IDs are frozen again, the 481-file no-Git export
+was rebuilt with matching hashes, and all four complete modes are running. Final
+complete validation and review remain before acceptance.

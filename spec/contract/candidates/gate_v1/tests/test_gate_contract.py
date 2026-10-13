@@ -436,10 +436,14 @@ class GateContractTests(unittest.TestCase):
         self.rejected(lambda:b.apply(envelope=q),model=b.model)
         q=b.envelope();q['request']['unexpected']='secret'
         self.rejected(lambda:b.apply(envelope=q),model=b.model)
+        oversized=b.envelope();oversized['data']['untrusted-large-rows']=['x'*1024 for _ in range(8192)]
+        self.rejected(lambda:b.apply(envelope=oversized),'frame-limit',b.model)
 
     def test_extension_zero_targets_is_explicit_without_activation_grant(self):
         b=Builder(self.package,'ExtensionFreezeGate')
-        self.assertEqual(self.package.documents['ExtensionQualificationSubjectRevision']['content']['target_declaration']['state'],'explicit-zero')
+        self.assertEqual(self.package.documents['ExtensionQualificationSubjectRevision']['content']['target_declaration'],
+                         g.s.target_declaration())
+        self.assertEqual(g.s.target_declaration()['members'],[])
         data=b.data(mapping=protected_mapping('ExtensionFreezeGate'))
         out=b.apply(envelope=b.envelope(data=data))
         self.assertEqual(out['status'],'passed')
@@ -530,6 +534,13 @@ class GateContractTests(unittest.TestCase):
                          {'ExtensionFreezeGate':dict(extension=dependent,modules=None,
                                                        evaluation=None,compatibility=None)})
         self.assertEqual(rows['result']['payload']['outcome'],'passed')
+        b=Builder(self.package,'KernelFreezeGate',subject=root,context=context)
+        command=b.envelope(data=rows['assessment'])
+        frame_size=len(g.common.rfc8785.dumps(command))
+        self.assertTrue(2097152<frame_size<=4194304)
+        applied=b.apply(envelope=command)
+        self.assertEqual(applied['status'],'passed')
+        no_grants(self,applied)
         alt_base=self.package.add_extra('ApplicationBaselineRevision','other-baseline',
             copy.deepcopy(self.package.documents['ApplicationBaselineRevision']['content']))
         alt_body=copy.deepcopy(self.package.documents['PlatformIntegrationRevision']['content'])
@@ -640,12 +651,12 @@ class GateContractTests(unittest.TestCase):
         b.environment_model=env.model;b.environment_assessment=receipt
         b.apply(envelope=b.envelope(now=2))
         env.inspect()
-        self.rejected(lambda:b.apply('inspect',now=3),'environment-current',b.model)
+        self.rejected(lambda:b.apply('inspect',now=3),'assessment-current',b.model)
         b.environment_assessment=env.inspect(now=3)['assessment']
         inspected=b.apply('inspect',now=3)
         self.assertEqual(inspected['status'],'unresolved')
         env.inspect(now=4)
-        self.rejected(lambda:b.consume(inspected['receipt']),'environment-current',b.model)
+        self.rejected(lambda:b.consume(inspected['receipt']),'clock-rollback',b.model)
 
     def test_wrong_environment_owner_or_purpose_cannot_satisfy_deployment(self):
         env,receipt=deployment_environment(self.package)

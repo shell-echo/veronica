@@ -1,9 +1,12 @@
 # 实施切片计划索引
 
 [CT52 证据与信任](CT52_EVIDENCE_AND_TRUST.md)
-`in_progress / evidence-trust-implementation`；实施 F10.4。
-锁定 accepted r27 member11、BP03 边界与 ADR-BP05-002-R1。
-当前待完成实现、当前／无 Git 验证、独立复核与本地收口。
+已 `accepted / evidence-trust-slice-closed`，本切片剩余 **0 项**。
+实施 F10.4；锁定 accepted r27 member11、BP03 边界与 ADR-BP05-002-R1。
+不可变证据闭包、受保护来源认证、当前策略及 CT51 消费接入已交付。
+当前／无 Git 各 **43 测试／43 场景**，未变 CT51 **35** 项回归通过；449 个导出文件前后一致。
+两项 Major 已关闭，安全／语义最终独立复审各 **0/0/0**。本地提交，未推送。
+下一项 **F11.1 Kernel subject and freeze** 需独立索引计划；完整 Contract 和 Application 尚未完成。
 
 [CT51 Gate 定义、适用性与结果](CT51_GATE_DEFINITION_APPLICABILITY_AND_RESULT.md)
 已 `accepted / gate-definition-applicability-result-slice-closed`，本切片剩余 **0 项**。

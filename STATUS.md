@@ -4,7 +4,7 @@
 
 **当前选定已接受 Blueprint 为 r27；BP01 执行状态机补全已按所有者确认的精确方案落库。**
 r27 包含闭合 WorkOrder／AgentRun 状态、转换和收敛规则；当前／无 Git strict accepted-consumption 均通过。
-实际交付的两份独立复核均为 0/0/0；CT06 执行状态机、CT07 Context／Workspace／恢复观察、CT08 Conversation／Memory 组合、CT09 Capability 身份／检查点、CT10 Provider 引用／生命周期消费、CT11 Artifact 身份／交付资格、CT12 Transformation、CT13 Skill、CT14 业务投影／准入、CT15 授权收缩／操作授权、CT16 Approval 使用／只缩小权限的控制、CT17 Credential 授权／材料释放、CT18 技术用量确认／Entry 应用、CT19 冲正／撤销／迟到原始项、CT20 Budget 授权／账本、CT21 Settlement 封账／重开／证明、CT22 数据分类／处理、CT23 同意／隐私、CT24 保留／保全／删除、CT25 脱敏／导出、CT26 内容安全、CT27 内容解释安全、CT28 Skill 安全、CT29 Artifact 扫描、CT30 事务发布／Inbox、CT31 会计决定应用、CT32 调度知识／外部副作用收敛、CT33 资源生命周期／Lease／fencing／时间、CT34 Provider 观察／物理交付／迁移、CT35 容量预留／有限公平性、CT36 平台事件／运维收敛、CT37 厂商中立可观测性、CT38 ReliabilityProfile、CT39 Module 生命周期、CT40 Provider 配置／激活、CT41 Skill 生命周期／互操作映射、CT42 Offering／确定性选择、CT43 Capability 语义完成、CT44 受限测试／资格鉴定、CT45 正式准入／目标集、CT46 Witness 场景／适用性、CT47 独立性／执行、CT48 冻结后 Evaluation、CT49 类型化主体内容、CT50 评估环境及 CT51 Gate 定义／适用性／结果切片均已完成并通过复审。CT01—CT05 是各自锁定 r26 的有限静态候选；
+实际交付的两份独立复核均为 0/0/0；CT06 执行状态机、CT07 Context／Workspace／恢复观察、CT08 Conversation／Memory 组合、CT09 Capability 身份／检查点、CT10 Provider 引用／生命周期消费、CT11 Artifact 身份／交付资格、CT12 Transformation、CT13 Skill、CT14 业务投影／准入、CT15 授权收缩／操作授权、CT16 Approval 使用／只缩小权限的控制、CT17 Credential 授权／材料释放、CT18 技术用量确认／Entry 应用、CT19 冲正／撤销／迟到原始项、CT20 Budget 授权／账本、CT21 Settlement 封账／重开／证明、CT22 数据分类／处理、CT23 同意／隐私、CT24 保留／保全／删除、CT25 脱敏／导出、CT26 内容安全、CT27 内容解释安全、CT28 Skill 安全、CT29 Artifact 扫描、CT30 事务发布／Inbox、CT31 会计决定应用、CT32 调度知识／外部副作用收敛、CT33 资源生命周期／Lease／fencing／时间、CT34 Provider 观察／物理交付／迁移、CT35 容量预留／有限公平性、CT36 平台事件／运维收敛、CT37 厂商中立可观测性、CT38 ReliabilityProfile、CT39 Module 生命周期、CT40 Provider 配置／激活、CT41 Skill 生命周期／互操作映射、CT42 Offering／确定性选择、CT43 Capability 语义完成、CT44 受限测试／资格鉴定、CT45 正式准入／目标集、CT46 Witness 场景／适用性、CT47 独立性／执行、CT48 冻结后 Evaluation、CT49 类型化主体内容、CT50 评估环境、CT51 Gate 定义／适用性／结果及 CT52 证据／信任切片均已完成并通过复审。CT01—CT05 是各自锁定 r26 的有限静态候选；
 完整 Contract、Application、平台 Kernel freeze、Gate、部署和生产批准尚未交付。
 
 ## 当前已接受架构与信任输入
@@ -488,17 +488,24 @@ member10 与 ADR-BP05-001-R1；实际重放 CT46 场景／适用性，冻结双�
 当前／无 Git 各 **35 测试／35 场景**，未变 CT50 **35** 项回归通过；481 个源／导出文件前后一致。
 四项 Major 与一项覆盖 Minor 已关闭，安全／可靠性与语义最终独立复审各 **0/0/0**。
 测试／审查命令均已退出，临时路径已清理，本地提交未推送；见 [CT51 审查记录](plans/contract_foundation/CT51_REVIEW.md)。
-[CT52 F10.4 证据与信任](plans/CT52_EVIDENCE_AND_TRUST.md) 已独立索引并进入实施。
-证据闭包、来源认证、当前策略与 CT51 接入待最终整体验证和独立审查。
-随后还有 F03/F04 与 F06 的剩余规则、F10.4 与 F11、
+[CT52 F10.4 证据与信任](plans/CT52_EVIDENCE_AND_TRUST.md) 已
+`accepted / evidence-trust-slice-closed`，本切片剩余 **0 项**。
+不可变有序证据闭包、精确内容字节、受保护 HMAC 认证、当前信任策略与 BP03 处理输入，
+以及 CT51 根／前驱的实时消费校验已交付；双 Module 共享策略与拒绝双头组合已验证。
+当前／无 Git 各 **43 测试／43 场景**，未变 CT51 **35** 项回归通过；449 个源／导出文件前后一致。
+两项 Major 已关闭，安全／语义最终独立复审各 **0/0/0**。测试／审查进程均已退出，
+临时目录已清理，本地提交未推送；见 [CT52 审查记录](plans/contract_foundation/CT52_REVIEW.md)。
+真实来源、BP03 服务及密钥保管仍是受保护前提，不能由合成密钥和有限模型证明。
+下一项为 **F11.1 Kernel subject and freeze**，须先独立索引实施计划并锁定权威输入。
+随后还有 F03/F04 与 F06 的剩余规则、F11、
 F01 与各拥有者的完整组合、完整 Contract 收口和 Application；这些尚未拆成固定数量的实施步骤。
 完整拥有者决策、跨域组合和真实恢复／并发保证不能由有限 oracle 替代。
-CT01—CT05 保持各自已验证的 r26 输入；CT06—CT51 消费 r27；完整 Contract 组合时需要单独核对兼容性。
+CT01—CT05 保持各自已验证的 r26 输入；CT06—CT52 消费 r27；完整 Contract 组合时需要单独核对兼容性。
 F00.3 的 Blueprint 完整性与接受机制继续原样复用；新 Contract 包与接受规则待领域定义闭合后完成。
-CT00—CT51 各自剩余 0 项；完整 Contract 和项目整体尚未完成。
+CT00—CT52 各自剩余 0 项；完整 Contract 和项目整体尚未完成。
 
-继续工作时先读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)与 CT52 计划和其必要权威输入。
-CT06—CT51 已关闭；其计划和审查记录供按需核对，不需要重复实施或重新审查。
+继续工作时先读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)与 F11.1 的新切片计划和其必要权威输入；该计划尚待索引。
+CT06—CT52 已关闭；其计划和审查记录供按需核对，不需要重复实施或重新审查。
 在当前 checkout 内先核对 branch/HEAD、working/staged/untracked；不要默认切到另一工作树，
 也不要把下方归档路线中的旧 next-action、unknown 或授权状态当作当前执行指令。
 换机按 [交接说明](plans/REPOSITORY_HANDOFF.md) 获取当前分支后执行同样读取顺序；

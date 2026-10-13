@@ -2,9 +2,9 @@
 
 ## Status and phases
 
-`in_progress / evidence-trust-implementation`. F10.4 finite unissued Contract
-candidate. Implementation, current/no-Git tests, independent exact-candidate
-review and local closeout remain. No real Gate or full Contract result is claimed.
+`accepted / evidence-trust-slice-closed`. F10.4 implementation, validation,
+independent review and local delivery are complete. This finite slice has zero
+remaining items; no real Gate or full Contract result is claimed.
 
 ## Applicable authority
 
@@ -109,16 +109,35 @@ prove only this finite oracle; serial atomicity is not distributed durability.
 F11, remaining owner composition, full Contract and Application remain later work
 without a fixed count. This slice does not issue any maturity or operational grant.
 
-## Review-driven correction in progress
+## Review-driven corrections
 
 Semantic review found that per-frame exact inspection invalidated the preceding
 receipt when multiple ModuleAdmission frames used one policy. The finite CT51
-composition permits this case. Preserve the single current policy/inspection rule,
-add one aggregate source inspection with exact per-frame coverage, and verify the
-complete multi-Module consumer chain before acceptance. Initial full runs are
-development evidence only; rerun the final changed CT52 combination. Unchanged CT51
-regression may be reused if its byte-locked input set remains identical.
+composition permits this case. The correction preserves the single current
+policy/inspection rule, adds one aggregate source inspection with exact per-frame
+coverage, and verifies the complete multi-Module consumer chain. Initial full runs
+are development evidence only; the final changed CT52 combination was rerun.
+Unchanged CT51 regression was reused with its byte-locked input set still identical.
 Further review found that grouping by the full policy config allowed different
-owner labels to split one logical slot. Group by Gate/scope/purpose instead and
-reject distinct live models in that slot, with a separately authenticated dual-head
-negative case. No new architecture or weaker inspection rule is introduced.
+owner labels to split one logical slot. Grouping now uses Gate/scope/purpose and
+rejects distinct live models in that slot, verified with a separately authenticated
+dual-head negative case. No new architecture or weaker inspection rule is introduced.
+Both findings are closed in the final independent code reviews and covered by the
+complete passing frozen executions.
+
+## Accepted validation and continuation
+
+Current and no-Git exports each passed **43 tests and 43 fixture scenarios**; the
+scenarios dispatch the same named tests through a second execution mode. All 449
+source/export files and the complete file set matched before and after execution.
+Unchanged CT51 passed 35 regression tests; its 437 upstream input files remained
+identical. Actual paths, the 16-file whitelist, AST/JSON, local links and Git
+whitespace checks passed. Final independent security/reliability and semantic
+reviews each report **0 Critical / 0 Major / 0 Minor**; no findings remain open.
+See the [review record](contract_foundation/CT52_REVIEW.md) for the corrections,
+evidence distinctions and remaining trust premises. All owned test/review commands
+exited and temporary paths were removed. Local delivery only; no push occurred.
+
+Next is **F11.1 Kernel subject and freeze**, requiring a separately indexed plan with
+its exact accepted inputs. The remaining full Contract and Application work is
+not assigned a fixed step count.

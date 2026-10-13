@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT48 冻结后 Evaluation](CT48_EVALUATION.md)
+当前 `in_progress / validation-and-review`，实施 F09.3；锁定 accepted r27 member10
+与 ADR-BP05-004-R1，保留部署精确输入、分组指标及唯一生产就绪消费边界。
+有限候选已实现，当前／无 Git 验证、独立复审与本地收口待完成。
+
 [CT47 独立性与执行](CT47_INDEPENDENCE_AND_EXECUTION.md)
 已 `accepted / independence-execution-slice-closed`，本切片剩余 **0 项**。
 锁定 accepted r27 member10 与 ADR-BP05-001-R1；实际重放 CT46 场景／适用性，

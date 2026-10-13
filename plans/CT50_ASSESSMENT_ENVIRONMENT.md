@@ -2,11 +2,14 @@
 
 ## Status and phases
 
-`in_progress / validation-and-review`. F10.2 finite unissued Contract candidate.
-The immutable environment owner model and exact consumer bindings are implemented;
-current validation passed 35 tests and 35 fixture scenarios on the same frozen bytes.
-No-Git validation, independent review and local closeout remain.
-Unchanged CT49 regression passed 39 tests. No push.
+`accepted / assessment-environment-slice-closed`. F10.2 finite unissued Contract candidate.
+Implementation, validation and independent review are complete; this slice has
+zero remaining items. Current and no-Git runs each passed 35 tests and 35 fixture
+scenarios on identical bytes; all 473 source/export files matched before and after.
+Unchanged CT49 regression passed 39 tests. Final independent security/reliability
+and semantic reviews each report 0 Critical / 0 Major / 0 Minor. Two Major and one
+Minor pre-review findings are closed. Owned scratch is removed and all commands
+have exited. Local delivery only; no push. See [review](contract_foundation/CT50_REVIEW.md).
 
 ## Applicable authority
 

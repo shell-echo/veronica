@@ -475,7 +475,8 @@ member10 与 ADR-BP05-001-R1；实际重放 CT46 场景／适用性，冻结双�
 目录扫描资源边界 Major 已关闭，安全／可靠性与语义独立复审各 **0/0/0**。
 验证命令已结束，临时文件已清理，本地提交未推送；见 [CT49 审查记录](plans/contract_foundation/CT49_REVIEW.md)。
 内容完整性不证明成员格式有效、真实来源认证或 Gate 通过。
-下一项为 **F10.2 Environment**，须另立实施计划并锁定对应权威输入。
+[CT50 F10.2 评估环境](plans/CT50_ASSESSMENT_ENVIRONMENT.md) 当前 `in_progress / validation-and-review`；
+不可变环境内容、生命周期与精确消费绑定已实现，当前／无 Git 验证及独立审查进行中。
 随后还有 F03/F04 与 F06 的剩余规则、F10—F11、
 F01 与各拥有者的完整组合、完整 Contract 收口和 Application；这些尚未拆成固定数量的实施步骤。
 完整拥有者决策、跨域组合和真实恢复／并发保证不能由有限 oracle 替代。
@@ -483,7 +484,7 @@ CT01—CT05 保持各自已验证的 r26 输入；CT06—CT49 消费 r27；完�
 F00.3 的 Blueprint 完整性与接受机制继续原样复用；新 Contract 包与接受规则待领域定义闭合后完成。
 CT00—CT49 各自剩余 0 项；完整 Contract 和项目整体尚未完成。
 
-继续工作时先读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)与 CT49 计划和后继切片必要权威输入。
+继续工作时先读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)与 CT50 计划和后继切片必要权威输入。
 CT06—CT49 已关闭；其计划和审查记录供按需核对，不需要重复实施或重新审查。
 在当前 checkout 内先核对 branch/HEAD、working/staged/untracked；不要默认切到另一工作树，
 也不要把下方归档路线中的旧 next-action、unknown 或授权状态当作当前执行指令。

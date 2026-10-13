@@ -1,5 +1,9 @@
 # 实施切片计划索引
 
+[CT50 评估环境](CT50_ASSESSMENT_ENVIRONMENT.md)
+当前 `in_progress / validation-and-review`，实施 F10.2；锁定 accepted r27 member11 与
+ADR-BP05-002-R1，环境版本、当前处置及精确消费绑定已实现，验证和独立审查进行中。
+
 [CT49 类型化主体内容](CT49_TYPED_SUBJECT_CONTENT.md)
 已 `accepted / typed-subject-content-slice-closed`，本切片剩余 **0 项**。
 实施 F10.1；锁定 accepted r27 member11、

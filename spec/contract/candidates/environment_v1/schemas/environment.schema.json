@@ -1,0 +1,2528 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "urn:veronica:ct50:unissued:environment",
+ "$defs": {
+  "label": {
+   "type": "string",
+   "minLength": 1,
+   "maxLength": 256
+  },
+  "revision": {
+   "type": "string",
+   "pattern": "^[1-9][0-9]{0,8}$",
+   "not": {
+    "pattern": "[^0-9]"
+   }
+  },
+  "digest": {
+   "type": "string",
+   "pattern": "^sha256:[0-9a-f]{64}$",
+   "minLength": 71,
+   "maxLength": 71
+  },
+  "time": {
+   "type": "integer",
+   "minimum": 0,
+   "maximum": 9007199254740991
+  },
+  "ref": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "enum": [
+      "application-baseline",
+      "assessment-purpose",
+      "authorization-decision",
+      "build-output",
+      "clock-interface",
+      "component-revision",
+      "configuration-revision",
+      "contract-revision",
+      "data-policy",
+      "dependency-lock-revision",
+      "environment-absence-rule",
+      "environment-assessment",
+      "environment-comparison-projection",
+      "environment-deployment-qualification-projection",
+      "environment-disposition",
+      "environment-evaluation-execution-projection",
+      "environment-evaluation-profile-projection",
+      "environment-gap-reason",
+      "environment-observation",
+      "environment-policy",
+      "environment-publication-intent",
+      "environment-requirements-projection",
+      "environment-revision",
+      "environment-revocation-reason",
+      "environment-test-admission-projection",
+      "environment-test-execution-projection",
+      "evaluation-execution",
+      "evaluation-profile",
+      "failure-domain",
+      "file-policy",
+      "formal-activation",
+      "formal-activation-set",
+      "implementation-revision",
+      "isolation-policy",
+      "lineage-cut",
+      "locked-dependency",
+      "network-policy",
+      "observation-interface",
+      "operational-owner",
+      "platform-integration",
+      "platform-revision",
+      "profile-revision",
+      "resource-class",
+      "resource-limit",
+      "toolchain-revision",
+      "topology-revision",
+      "witness-revision"
+     ]
+    },
+    "owner": {"$ref": "#/$defs/label"},
+    "id": {"$ref": "#/$defs/label"},
+    "revision": {"$ref": "#/$defs/revision"},
+    "digest": {"$ref": "#/$defs/digest"}
+   },
+   "required": [
+    "kind",
+    "owner",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "ref_application-baseline": {
+   "allOf": [
+    {"$ref": "#/$defs/ref"},
+    {
+     "properties": {
+      "kind": {
+       "const": "application-baseline"
+      }
+     }
+    }
+   ]
+  },
+  "ref_assessment-purpose": {
+   "allOf": [
+    {"$ref": "#/$defs/ref"},
+    {
+     "properties": {
+      "kind": {
+       "const": "assessment-purpose"
+      }
+     }
+    }
+   ]
+  },
+  "ref_authorization-decision": {
+   "allOf": [
+    {"$ref": "#/$defs/ref"},
+    {
+     "properties": {
+      "kind": {
+       "const": "authorization-decision"
+      }
+     }
+    }
+   ]
+  },
+  "ref_build-output": {
+   "allOf": [
+    {"$ref": "#/$defs/ref"},
+    {
+     "properties": {
+      "kind": {
+       "const": "build-output"
+      }
+     }
+    }
+   ]
+  },
+  "ref_clock-interface": {
+   "allOf": [
+    {"$ref": "#/$defs/ref"},
+    {
+     "properties": {
+      "kind": {
+       "const": "clock-interface"
+      }
+     }
+    }
+   ]
+  },
+  "ref_component-revision": {
+   "allOf": [
+    {"$ref": "#/$defs/ref"},
+    {
+     "properties": {
+      "kind": {
+       "const": "component-revision"
+      }
+     }
+    }
+   ]
+  },
+  "ref_configuration-revision": {
+   "allOf": [
+    {"$ref": "#/$defs/ref"},
+    {
+     "properties": {
+      "kind": {
+       "const": "configuration-revision"
+      }
+     }
+    }
+   ]
+  },
+  "ref_contract-revision": {
+   "allOf": [
+    {"$ref": "#/$defs/ref"},
+    {
+     "properties": {
+      "kind": {
+       "const": "contract-revision"
+      }
+     }
+    }
+   ]
+  },
+  "ref_data-policy": {
+   "allOf": [
+    {"$ref": "#/$defs/ref"},
+    {
+     "properties": {
+      "kind": {
+       "const": "data-policy"
+      }
+     }
+    }
+   ]
+  },
+  "ref_dependency-lock-revision": {
+   "allOf": [
+    {"$ref": "#/$defs/ref"},
+    {
+     "properties": {
+      "kind": {
+       "const": "dependency-lock-revision"
+      }
+     }
+    }
+   ]
+  },
+  "ref_environment-absence-rule": {
+   "allOf": [
+    {"$ref": "#/$defs/ref"},
+    {
+     "properties": {
+      "kind": {
+       "const": "environment-absence-rule"
+      }
+     }
+    }
+   ]
+  },
+  "ref_environment-assessment": {
+   "allOf": [
+    {"$ref": "#/$defs/ref"},
+    {
+     "properties": {
+      "kind": {
+       "const": "environment-assessment"
+      }
+     }
+    }
+   ]
+  },
+  "ref_environment-comparison-projection": {
+   "allOf": [
+    {"$ref": "#/$defs/ref"},
+    {
+     "properties": {
+      "kind": {
+       "const": "environment-comparison-projection"
+      }
+     }
+    }
+   ]
+  },
+  "ref_environment-deployment-qualification-projection": {
+   "allOf": [
+    {"$ref": "#/$defs/ref"},
+    {
+     "properties": {
+      "kind": {
+       "const": "environment-deployment-qualification-projection"
+      }
+     }
+    }
+   ]
+  },
+  "ref_environment-disposition": {
+   "allOf": [
+    {"$ref": "#/$defs/ref"},
+    {
+     "properties": {
+      "kind": {
+       "const": "environment-disposition"
+      }
+     }
+    }
+   ]
+  },
+  "ref_environment-evaluation-execution-projection": {
+   "allOf": [
+    {"$ref": "#/$defs/ref"},
+    {
+     "properties": {
+      "kind": {
+       "const": "environment-evaluation-execution-projection"
+      }
+     }
+    }
+   ]
+  },
+  "ref_environment-evaluation-profile-projection": {
+   "allOf": [
+    {"$ref": "#/$defs/ref"},
+    {
+     "properties": {
+      "kind": {
+       "const": "environment-evaluation-profile-projection"
+      }
+     }
+    }
+   ]
+  },
+  "ref_environment-gap-reason": {
+   "allOf": [
+    {"$ref": "#/$defs/ref"},
+    {
+     "properties": {
+      "kind": {
+       "const": "environment-gap-reason"
+      }
+     }
+    }
+   ]
+  },
+  "ref_environment-observation": {
+   "allOf": [
+    {"$ref": "#/$defs/ref"},
+    {
+     "properties": {
+      "kind": {
+       "const": "environment-observation"
+      }
+     }
+    }
+   ]
+  },
+  "ref_environment-policy": {
+   "allOf": [
+    {"$ref": "#/$defs/ref"},
+    {
+     "properties": {
+      "kind": {
+       "const": "environment-policy"
+      }
+     }
+    }
+   ]
+  },
+  "ref_environment-publication-intent": {
+   "allOf": [
+    {"$ref": "#/$defs/ref"},
+    {
+     "properties": {
+      "kind": {
+       "const": "environment-publication-intent"
+      }
+     }
+    }
+   ]
+  },
+  "ref_environment-requirements-projection": {
+   "allOf": [
+    {"$ref": "#/$defs/ref"},
+    {
+     "properties": {
+      "kind": {
+       "const": "environment-requirements-projection"
+      }
+     }
+    }
+   ]
+  },
+  "ref_environment-revision": {
+   "allOf": [
+    {"$ref": "#/$defs/ref"},
+    {
+     "properties": {
+      "kind": {
+       "const": "environment-revision"
+      }
+     }
+    }
+   ]
+  },
+  "ref_environment-revocation-reason": {
+   "allOf": [
+    {"$ref": "#/$defs/ref"},
+    {
+     "properties": {
+      "kind": {
+       "const": "environment-revocation-reason"
+      }
+     }
+    }
+   ]
+  },
+  "ref_environment-test-admission-projection": {
+   "allOf": [
+    {"$ref": "#/$defs/ref"},
+    {
+     "properties": {
+      "kind": {
+       "const": "environment-test-admission-projection"
+      }
+     }
+    }
+   ]
+  },
+  "ref_environment-test-execution-projection": {
+   "allOf": [
+    {"$ref": "#/$defs/ref"},
+    {
+     "properties": {
+      "kind": {
+       "const": "environment-test-execution-projection"
+      }
+     }
+    }
+   ]
+  },
+  "ref_evaluation-execution": {
+   "allOf": [
+    {"$ref": "#/$defs/ref"},
+    {
+     "properties": {
+      "kind": {
+       "const": "evaluation-execution"
+      }
+     }
+    }
+   ]
+  },
+  "ref_evaluation-profile": {
+   "allOf": [
+    {"$ref": "#/$defs/ref"},
+    {
+     "properties": {
+      "kind": {
+       "const": "evaluation-profile"
+      }
+     }
+    }
+   ]
+  },
+  "ref_failure-domain": {
+   "allOf": [
+    {"$ref": "#/$defs/ref"},
+    {
+     "properties": {
+      "kind": {
+       "const": "failure-domain"
+      }
+     }
+    }
+   ]
+  },
+  "ref_file-policy": {
+   "allOf": [
+    {"$ref": "#/$defs/ref"},
+    {
+     "properties": {
+      "kind": {
+       "const": "file-policy"
+      }
+     }
+    }
+   ]
+  },
+  "ref_formal-activation": {
+   "allOf": [
+    {"$ref": "#/$defs/ref"},
+    {
+     "properties": {
+      "kind": {
+       "const": "formal-activation"
+      }
+     }
+    }
+   ]
+  },
+  "ref_formal-activation-set": {
+   "allOf": [
+    {"$ref": "#/$defs/ref"},
+    {
+     "properties": {
+      "kind": {
+       "const": "formal-activation-set"
+      }
+     }
+    }
+   ]
+  },
+  "ref_implementation-revision": {
+   "allOf": [
+    {"$ref": "#/$defs/ref"},
+    {
+     "properties": {
+      "kind": {
+       "const": "implementation-revision"
+      }
+     }
+    }
+   ]
+  },
+  "ref_isolation-policy": {
+   "allOf": [
+    {"$ref": "#/$defs/ref"},
+    {
+     "properties": {
+      "kind": {
+       "const": "isolation-policy"
+      }
+     }
+    }
+   ]
+  },
+  "ref_lineage-cut": {
+   "allOf": [
+    {"$ref": "#/$defs/ref"},
+    {
+     "properties": {
+      "kind": {
+       "const": "lineage-cut"
+      }
+     }
+    }
+   ]
+  },
+  "ref_locked-dependency": {
+   "allOf": [
+    {"$ref": "#/$defs/ref"},
+    {
+     "properties": {
+      "kind": {
+       "const": "locked-dependency"
+      }
+     }
+    }
+   ]
+  },
+  "ref_network-policy": {
+   "allOf": [
+    {"$ref": "#/$defs/ref"},
+    {
+     "properties": {
+      "kind": {
+       "const": "network-policy"
+      }
+     }
+    }
+   ]
+  },
+  "ref_observation-interface": {
+   "allOf": [
+    {"$ref": "#/$defs/ref"},
+    {
+     "properties": {
+      "kind": {
+       "const": "observation-interface"
+      }
+     }
+    }
+   ]
+  },
+  "ref_operational-owner": {
+   "allOf": [
+    {"$ref": "#/$defs/ref"},
+    {
+     "properties": {
+      "kind": {
+       "const": "operational-owner"
+      }
+     }
+    }
+   ]
+  },
+  "ref_platform-integration": {
+   "allOf": [
+    {"$ref": "#/$defs/ref"},
+    {
+     "properties": {
+      "kind": {
+       "const": "platform-integration"
+      }
+     }
+    }
+   ]
+  },
+  "ref_platform-revision": {
+   "allOf": [
+    {"$ref": "#/$defs/ref"},
+    {
+     "properties": {
+      "kind": {
+       "const": "platform-revision"
+      }
+     }
+    }
+   ]
+  },
+  "ref_profile-revision": {
+   "allOf": [
+    {"$ref": "#/$defs/ref"},
+    {
+     "properties": {
+      "kind": {
+       "const": "profile-revision"
+      }
+     }
+    }
+   ]
+  },
+  "ref_resource-class": {
+   "allOf": [
+    {"$ref": "#/$defs/ref"},
+    {
+     "properties": {
+      "kind": {
+       "const": "resource-class"
+      }
+     }
+    }
+   ]
+  },
+  "ref_resource-limit": {
+   "allOf": [
+    {"$ref": "#/$defs/ref"},
+    {
+     "properties": {
+      "kind": {
+       "const": "resource-limit"
+      }
+     }
+    }
+   ]
+  },
+  "ref_toolchain-revision": {
+   "allOf": [
+    {"$ref": "#/$defs/ref"},
+    {
+     "properties": {
+      "kind": {
+       "const": "toolchain-revision"
+      }
+     }
+    }
+   ]
+  },
+  "ref_topology-revision": {
+   "allOf": [
+    {"$ref": "#/$defs/ref"},
+    {
+     "properties": {
+      "kind": {
+       "const": "topology-revision"
+      }
+     }
+    }
+   ]
+  },
+  "ref_witness-revision": {
+   "allOf": [
+    {"$ref": "#/$defs/ref"},
+    {
+     "properties": {
+      "kind": {
+       "const": "witness-revision"
+      }
+     }
+    }
+   ]
+  },
+  "environment_ref": {
+   "allOf": [
+    {"$ref": "#/$defs/ref"},
+    {
+     "properties": {
+      "kind": {
+       "const": "environment-revision"
+      },
+      "owner": {
+       "const": "BP05 Assessment Environment Authority"
+      }
+     }
+    }
+   ]
+  },
+  "disposition_ref": {
+   "allOf": [
+    {"$ref": "#/$defs/ref"},
+    {
+     "properties": {
+      "kind": {
+       "const": "environment-disposition"
+      },
+      "owner": {
+       "const": "BP05 Assessment Environment Authority"
+      }
+     }
+    }
+   ]
+  },
+  "scope": {
+   "type": "object"
+  },
+  "actor": {
+   "type": "object"
+  },
+  "inputs": {
+   "type": "object",
+   "properties": {
+    "blueprint_revision": {
+     "const": "veronica-blueprint-kernel-v1-revision-0027"
+    },
+    "blueprint_digest": {
+     "const": "sha256:512cccee277e01769339737c2bec5d4a507d50c578376d4be53e006ab43261fd"
+    },
+    "encoding": {
+     "const": "veronica-ct50-environment-jcs-v1"
+    },
+    "contract_digest": {"$ref": "#/$defs/digest"}
+   },
+   "required": [
+    "blueprint_revision",
+    "blueprint_digest",
+    "encoding",
+    "contract_digest"
+   ],
+   "additionalProperties": false
+  },
+  "config": {
+   "type": "object",
+   "properties": {
+    "owner_id": {"$ref": "#/$defs/label"},
+    "actor": {"$ref": "#/$defs/actor"},
+    "scope": {"$ref": "#/$defs/scope"},
+    "lineage": {
+     "type": "object"
+    },
+    "purpose": {"$ref": "#/$defs/ref_assessment-purpose"},
+    "inputs": {"$ref": "#/$defs/inputs"}
+   },
+   "required": [
+    "owner_id",
+    "actor",
+    "scope",
+    "lineage",
+    "purpose",
+    "inputs"
+   ],
+   "additionalProperties": false
+  },
+  "facts": {
+   "type": "object",
+   "properties": {
+    "lineage": {
+     "oneOf": [
+      {
+       "type": "object",
+       "properties": {
+        "state": {
+         "const": "known"
+        },
+        "references": {
+         "type": "array",
+         "items": {"$ref": "#/$defs/ref_lineage-cut"},
+         "minItems": 1,
+         "maxItems": 16
+        },
+        "observations": {
+         "type": "array",
+         "items": {"$ref": "#/$defs/ref_environment-observation"},
+         "minItems": 1,
+         "maxItems": 16
+        }
+       },
+       "required": [
+        "state",
+        "references",
+        "observations"
+       ],
+       "additionalProperties": false
+      },
+      {
+       "type": "object",
+       "properties": {
+        "state": {
+         "enum": [
+          "unknown",
+          "unavailable"
+         ]
+        },
+        "reason": {"$ref": "#/$defs/ref_environment-gap-reason"}
+       },
+       "required": [
+        "state",
+        "reason"
+       ],
+       "additionalProperties": false
+      }
+     ]
+    },
+    "contract": {
+     "oneOf": [
+      {
+       "type": "object",
+       "properties": {
+        "state": {
+         "const": "known"
+        },
+        "references": {
+         "type": "array",
+         "items": {"$ref": "#/$defs/ref_contract-revision"},
+         "minItems": 1,
+         "maxItems": 16
+        },
+        "observations": {
+         "type": "array",
+         "items": {"$ref": "#/$defs/ref_environment-observation"},
+         "minItems": 1,
+         "maxItems": 16
+        }
+       },
+       "required": [
+        "state",
+        "references",
+        "observations"
+       ],
+       "additionalProperties": false
+      },
+      {
+       "type": "object",
+       "properties": {
+        "state": {
+         "enum": [
+          "unknown",
+          "unavailable"
+         ]
+        },
+        "reason": {"$ref": "#/$defs/ref_environment-gap-reason"}
+       },
+       "required": [
+        "state",
+        "reason"
+       ],
+       "additionalProperties": false
+      }
+     ]
+    },
+    "dependency_lock": {
+     "oneOf": [
+      {
+       "type": "object",
+       "properties": {
+        "state": {
+         "const": "known"
+        },
+        "references": {
+         "type": "array",
+         "items": {"$ref": "#/$defs/ref_dependency-lock-revision"},
+         "minItems": 1,
+         "maxItems": 16
+        },
+        "observations": {
+         "type": "array",
+         "items": {"$ref": "#/$defs/ref_environment-observation"},
+         "minItems": 1,
+         "maxItems": 16
+        }
+       },
+       "required": [
+        "state",
+        "references",
+        "observations"
+       ],
+       "additionalProperties": false
+      },
+      {
+       "type": "object",
+       "properties": {
+        "state": {
+         "enum": [
+          "unknown",
+          "unavailable"
+         ]
+        },
+        "reason": {"$ref": "#/$defs/ref_environment-gap-reason"}
+       },
+       "required": [
+        "state",
+        "reason"
+       ],
+       "additionalProperties": false
+      }
+     ]
+    },
+    "baseline": {
+     "oneOf": [
+      {
+       "type": "object",
+       "properties": {
+        "state": {
+         "const": "known"
+        },
+        "references": {
+         "type": "array",
+         "items": {"$ref": "#/$defs/ref_application-baseline"},
+         "minItems": 1,
+         "maxItems": 16
+        },
+        "observations": {
+         "type": "array",
+         "items": {"$ref": "#/$defs/ref_environment-observation"},
+         "minItems": 1,
+         "maxItems": 16
+        }
+       },
+       "required": [
+        "state",
+        "references",
+        "observations"
+       ],
+       "additionalProperties": false
+      },
+      {
+       "type": "object",
+       "properties": {
+        "state": {
+         "enum": [
+          "unknown",
+          "unavailable"
+         ]
+        },
+        "reason": {"$ref": "#/$defs/ref_environment-gap-reason"}
+       },
+       "required": [
+        "state",
+        "reason"
+       ],
+       "additionalProperties": false
+      }
+     ]
+    },
+    "integration": {
+     "oneOf": [
+      {
+       "type": "object",
+       "properties": {
+        "state": {
+         "const": "known"
+        },
+        "references": {
+         "type": "array",
+         "items": {"$ref": "#/$defs/ref_platform-integration"},
+         "minItems": 1,
+         "maxItems": 16
+        },
+        "observations": {
+         "type": "array",
+         "items": {"$ref": "#/$defs/ref_environment-observation"},
+         "minItems": 1,
+         "maxItems": 16
+        }
+       },
+       "required": [
+        "state",
+        "references",
+        "observations"
+       ],
+       "additionalProperties": false
+      },
+      {
+       "type": "object",
+       "properties": {
+        "state": {
+         "enum": [
+          "unknown",
+          "unavailable"
+         ]
+        },
+        "reason": {"$ref": "#/$defs/ref_environment-gap-reason"}
+       },
+       "required": [
+        "state",
+        "reason"
+       ],
+       "additionalProperties": false
+      }
+     ]
+    },
+    "platform": {
+     "oneOf": [
+      {
+       "type": "object",
+       "properties": {
+        "state": {
+         "const": "known"
+        },
+        "references": {
+         "type": "array",
+         "items": {"$ref": "#/$defs/ref_platform-revision"},
+         "minItems": 1,
+         "maxItems": 16
+        },
+        "observations": {
+         "type": "array",
+         "items": {"$ref": "#/$defs/ref_environment-observation"},
+         "minItems": 1,
+         "maxItems": 16
+        }
+       },
+       "required": [
+        "state",
+        "references",
+        "observations"
+       ],
+       "additionalProperties": false
+      },
+      {
+       "type": "object",
+       "properties": {
+        "state": {
+         "enum": [
+          "unknown",
+          "unavailable"
+         ]
+        },
+        "reason": {"$ref": "#/$defs/ref_environment-gap-reason"}
+       },
+       "required": [
+        "state",
+        "reason"
+       ],
+       "additionalProperties": false
+      }
+     ]
+    },
+    "toolchain": {
+     "oneOf": [
+      {
+       "type": "object",
+       "properties": {
+        "state": {
+         "const": "known"
+        },
+        "references": {
+         "type": "array",
+         "items": {"$ref": "#/$defs/ref_toolchain-revision"},
+         "minItems": 1,
+         "maxItems": 16
+        },
+        "observations": {
+         "type": "array",
+         "items": {"$ref": "#/$defs/ref_environment-observation"},
+         "minItems": 1,
+         "maxItems": 16
+        }
+       },
+       "required": [
+        "state",
+        "references",
+        "observations"
+       ],
+       "additionalProperties": false
+      },
+      {
+       "type": "object",
+       "properties": {
+        "state": {
+         "enum": [
+          "unknown",
+          "unavailable"
+         ]
+        },
+        "reason": {"$ref": "#/$defs/ref_environment-gap-reason"}
+       },
+       "required": [
+        "state",
+        "reason"
+       ],
+       "additionalProperties": false
+      }
+     ]
+    },
+    "build": {
+     "oneOf": [
+      {
+       "type": "object",
+       "properties": {
+        "state": {
+         "const": "known"
+        },
+        "references": {
+         "type": "array",
+         "items": {"$ref": "#/$defs/ref_build-output"},
+         "minItems": 1,
+         "maxItems": 16
+        },
+        "observations": {
+         "type": "array",
+         "items": {"$ref": "#/$defs/ref_environment-observation"},
+         "minItems": 1,
+         "maxItems": 16
+        }
+       },
+       "required": [
+        "state",
+        "references",
+        "observations"
+       ],
+       "additionalProperties": false
+      },
+      {
+       "type": "object",
+       "properties": {
+        "state": {
+         "enum": [
+          "unknown",
+          "unavailable"
+         ]
+        },
+        "reason": {"$ref": "#/$defs/ref_environment-gap-reason"}
+       },
+       "required": [
+        "state",
+        "reason"
+       ],
+       "additionalProperties": false
+      }
+     ]
+    },
+    "dependencies": {
+     "oneOf": [
+      {
+       "type": "object",
+       "properties": {
+        "state": {
+         "const": "known"
+        },
+        "references": {
+         "type": "array",
+         "items": {"$ref": "#/$defs/ref_locked-dependency"},
+         "minItems": 1,
+         "maxItems": 16
+        },
+        "observations": {
+         "type": "array",
+         "items": {"$ref": "#/$defs/ref_environment-observation"},
+         "minItems": 1,
+         "maxItems": 16
+        }
+       },
+       "required": [
+        "state",
+        "references",
+        "observations"
+       ],
+       "additionalProperties": false
+      },
+      {
+       "type": "object",
+       "properties": {
+        "state": {
+         "enum": [
+          "unknown",
+          "unavailable"
+         ]
+        },
+        "reason": {"$ref": "#/$defs/ref_environment-gap-reason"}
+       },
+       "required": [
+        "state",
+        "reason"
+       ],
+       "additionalProperties": false
+      }
+     ]
+    },
+    "components": {
+     "oneOf": [
+      {
+       "type": "object",
+       "properties": {
+        "state": {
+         "const": "known"
+        },
+        "references": {
+         "type": "array",
+         "items": {"$ref": "#/$defs/ref_component-revision"},
+         "minItems": 1,
+         "maxItems": 16
+        },
+        "observations": {
+         "type": "array",
+         "items": {"$ref": "#/$defs/ref_environment-observation"},
+         "minItems": 1,
+         "maxItems": 16
+        }
+       },
+       "required": [
+        "state",
+        "references",
+        "observations"
+       ],
+       "additionalProperties": false
+      },
+      {
+       "type": "object",
+       "properties": {
+        "state": {
+         "enum": [
+          "unknown",
+          "unavailable"
+         ]
+        },
+        "reason": {"$ref": "#/$defs/ref_environment-gap-reason"}
+       },
+       "required": [
+        "state",
+        "reason"
+       ],
+       "additionalProperties": false
+      }
+     ]
+    },
+    "configuration": {
+     "oneOf": [
+      {
+       "type": "object",
+       "properties": {
+        "state": {
+         "const": "known"
+        },
+        "references": {
+         "type": "array",
+         "items": {"$ref": "#/$defs/ref_configuration-revision"},
+         "minItems": 1,
+         "maxItems": 16
+        },
+        "observations": {
+         "type": "array",
+         "items": {"$ref": "#/$defs/ref_environment-observation"},
+         "minItems": 1,
+         "maxItems": 16
+        }
+       },
+       "required": [
+        "state",
+        "references",
+        "observations"
+       ],
+       "additionalProperties": false
+      },
+      {
+       "type": "object",
+       "properties": {
+        "state": {
+         "enum": [
+          "unknown",
+          "unavailable"
+         ]
+        },
+        "reason": {"$ref": "#/$defs/ref_environment-gap-reason"}
+       },
+       "required": [
+        "state",
+        "reason"
+       ],
+       "additionalProperties": false
+      },
+      {
+       "type": "object",
+       "properties": {
+        "state": {
+         "const": "not-applicable"
+        },
+        "reason": {"$ref": "#/$defs/ref_environment-absence-rule"}
+       },
+       "required": [
+        "state",
+        "reason"
+       ],
+       "additionalProperties": false
+      }
+     ]
+    },
+    "activation": {
+     "oneOf": [
+      {
+       "type": "object",
+       "properties": {
+        "state": {
+         "const": "known"
+        },
+        "references": {
+         "type": "array",
+         "items": {"$ref": "#/$defs/ref_formal-activation-set"},
+         "minItems": 1,
+         "maxItems": 16
+        },
+        "observations": {
+         "type": "array",
+         "items": {"$ref": "#/$defs/ref_environment-observation"},
+         "minItems": 1,
+         "maxItems": 16
+        }
+       },
+       "required": [
+        "state",
+        "references",
+        "observations"
+       ],
+       "additionalProperties": false
+      },
+      {
+       "type": "object",
+       "properties": {
+        "state": {
+         "enum": [
+          "unknown",
+          "unavailable"
+         ]
+        },
+        "reason": {"$ref": "#/$defs/ref_environment-gap-reason"}
+       },
+       "required": [
+        "state",
+        "reason"
+       ],
+       "additionalProperties": false
+      },
+      {
+       "type": "object",
+       "properties": {
+        "state": {
+         "const": "not-applicable"
+        },
+        "reason": {"$ref": "#/$defs/ref_environment-absence-rule"}
+       },
+       "required": [
+        "state",
+        "reason"
+       ],
+       "additionalProperties": false
+      }
+     ]
+    },
+    "isolation": {
+     "oneOf": [
+      {
+       "type": "object",
+       "properties": {
+        "state": {
+         "const": "known"
+        },
+        "references": {
+         "type": "array",
+         "items": {"$ref": "#/$defs/ref_isolation-policy"},
+         "minItems": 1,
+         "maxItems": 16
+        },
+        "observations": {
+         "type": "array",
+         "items": {"$ref": "#/$defs/ref_environment-observation"},
+         "minItems": 1,
+         "maxItems": 16
+        }
+       },
+       "required": [
+        "state",
+        "references",
+        "observations"
+       ],
+       "additionalProperties": false
+      },
+      {
+       "type": "object",
+       "properties": {
+        "state": {
+         "enum": [
+          "unknown",
+          "unavailable"
+         ]
+        },
+        "reason": {"$ref": "#/$defs/ref_environment-gap-reason"}
+       },
+       "required": [
+        "state",
+        "reason"
+       ],
+       "additionalProperties": false
+      }
+     ]
+    },
+    "network": {
+     "oneOf": [
+      {
+       "type": "object",
+       "properties": {
+        "state": {
+         "const": "known"
+        },
+        "references": {
+         "type": "array",
+         "items": {"$ref": "#/$defs/ref_network-policy"},
+         "minItems": 1,
+         "maxItems": 16
+        },
+        "observations": {
+         "type": "array",
+         "items": {"$ref": "#/$defs/ref_environment-observation"},
+         "minItems": 1,
+         "maxItems": 16
+        }
+       },
+       "required": [
+        "state",
+        "references",
+        "observations"
+       ],
+       "additionalProperties": false
+      },
+      {
+       "type": "object",
+       "properties": {
+        "state": {
+         "enum": [
+          "unknown",
+          "unavailable"
+         ]
+        },
+        "reason": {"$ref": "#/$defs/ref_environment-gap-reason"}
+       },
+       "required": [
+        "state",
+        "reason"
+       ],
+       "additionalProperties": false
+      }
+     ]
+    },
+    "file": {
+     "oneOf": [
+      {
+       "type": "object",
+       "properties": {
+        "state": {
+         "const": "known"
+        },
+        "references": {
+         "type": "array",
+         "items": {"$ref": "#/$defs/ref_file-policy"},
+         "minItems": 1,
+         "maxItems": 16
+        },
+        "observations": {
+         "type": "array",
+         "items": {"$ref": "#/$defs/ref_environment-observation"},
+         "minItems": 1,
+         "maxItems": 16
+        }
+       },
+       "required": [
+        "state",
+        "references",
+        "observations"
+       ],
+       "additionalProperties": false
+      },
+      {
+       "type": "object",
+       "properties": {
+        "state": {
+         "enum": [
+          "unknown",
+          "unavailable"
+         ]
+        },
+        "reason": {"$ref": "#/$defs/ref_environment-gap-reason"}
+       },
+       "required": [
+        "state",
+        "reason"
+       ],
+       "additionalProperties": false
+      }
+     ]
+    },
+    "data": {
+     "oneOf": [
+      {
+       "type": "object",
+       "properties": {
+        "state": {
+         "const": "known"
+        },
+        "references": {
+         "type": "array",
+         "items": {"$ref": "#/$defs/ref_data-policy"},
+         "minItems": 1,
+         "maxItems": 16
+        },
+        "observations": {
+         "type": "array",
+         "items": {"$ref": "#/$defs/ref_environment-observation"},
+         "minItems": 1,
+         "maxItems": 16
+        }
+       },
+       "required": [
+        "state",
+        "references",
+        "observations"
+       ],
+       "additionalProperties": false
+      },
+      {
+       "type": "object",
+       "properties": {
+        "state": {
+         "enum": [
+          "unknown",
+          "unavailable"
+         ]
+        },
+        "reason": {"$ref": "#/$defs/ref_environment-gap-reason"}
+       },
+       "required": [
+        "state",
+        "reason"
+       ],
+       "additionalProperties": false
+      }
+     ]
+    },
+    "resource_limits": {
+     "oneOf": [
+      {
+       "type": "object",
+       "properties": {
+        "state": {
+         "const": "known"
+        },
+        "references": {
+         "type": "array",
+         "items": {"$ref": "#/$defs/ref_resource-limit"},
+         "minItems": 1,
+         "maxItems": 16
+        },
+        "observations": {
+         "type": "array",
+         "items": {"$ref": "#/$defs/ref_environment-observation"},
+         "minItems": 1,
+         "maxItems": 16
+        }
+       },
+       "required": [
+        "state",
+        "references",
+        "observations"
+       ],
+       "additionalProperties": false
+      },
+      {
+       "type": "object",
+       "properties": {
+        "state": {
+         "enum": [
+          "unknown",
+          "unavailable"
+         ]
+        },
+        "reason": {"$ref": "#/$defs/ref_environment-gap-reason"}
+       },
+       "required": [
+        "state",
+        "reason"
+       ],
+       "additionalProperties": false
+      }
+     ]
+    },
+    "resource_classes": {
+     "oneOf": [
+      {
+       "type": "object",
+       "properties": {
+        "state": {
+         "const": "known"
+        },
+        "references": {
+         "type": "array",
+         "items": {"$ref": "#/$defs/ref_resource-class"},
+         "minItems": 1,
+         "maxItems": 16
+        },
+        "observations": {
+         "type": "array",
+         "items": {"$ref": "#/$defs/ref_environment-observation"},
+         "minItems": 1,
+         "maxItems": 16
+        }
+       },
+       "required": [
+        "state",
+        "references",
+        "observations"
+       ],
+       "additionalProperties": false
+      },
+      {
+       "type": "object",
+       "properties": {
+        "state": {
+         "enum": [
+          "unknown",
+          "unavailable"
+         ]
+        },
+        "reason": {"$ref": "#/$defs/ref_environment-gap-reason"}
+       },
+       "required": [
+        "state",
+        "reason"
+       ],
+       "additionalProperties": false
+      }
+     ]
+    },
+    "topology": {
+     "oneOf": [
+      {
+       "type": "object",
+       "properties": {
+        "state": {
+         "const": "known"
+        },
+        "references": {
+         "type": "array",
+         "items": {"$ref": "#/$defs/ref_topology-revision"},
+         "minItems": 1,
+         "maxItems": 16
+        },
+        "observations": {
+         "type": "array",
+         "items": {"$ref": "#/$defs/ref_environment-observation"},
+         "minItems": 1,
+         "maxItems": 16
+        }
+       },
+       "required": [
+        "state",
+        "references",
+        "observations"
+       ],
+       "additionalProperties": false
+      },
+      {
+       "type": "object",
+       "properties": {
+        "state": {
+         "enum": [
+          "unknown",
+          "unavailable"
+         ]
+        },
+        "reason": {"$ref": "#/$defs/ref_environment-gap-reason"}
+       },
+       "required": [
+        "state",
+        "reason"
+       ],
+       "additionalProperties": false
+      }
+     ]
+    },
+    "failure_domains": {
+     "oneOf": [
+      {
+       "type": "object",
+       "properties": {
+        "state": {
+         "const": "known"
+        },
+        "references": {
+         "type": "array",
+         "items": {"$ref": "#/$defs/ref_failure-domain"},
+         "minItems": 1,
+         "maxItems": 16
+        },
+        "observations": {
+         "type": "array",
+         "items": {"$ref": "#/$defs/ref_environment-observation"},
+         "minItems": 1,
+         "maxItems": 16
+        }
+       },
+       "required": [
+        "state",
+        "references",
+        "observations"
+       ],
+       "additionalProperties": false
+      },
+      {
+       "type": "object",
+       "properties": {
+        "state": {
+         "enum": [
+          "unknown",
+          "unavailable"
+         ]
+        },
+        "reason": {"$ref": "#/$defs/ref_environment-gap-reason"}
+       },
+       "required": [
+        "state",
+        "reason"
+       ],
+       "additionalProperties": false
+      }
+     ]
+    },
+    "clock": {
+     "oneOf": [
+      {
+       "type": "object",
+       "properties": {
+        "state": {
+         "const": "known"
+        },
+        "references": {
+         "type": "array",
+         "items": {"$ref": "#/$defs/ref_clock-interface"},
+         "minItems": 1,
+         "maxItems": 16
+        },
+        "observations": {
+         "type": "array",
+         "items": {"$ref": "#/$defs/ref_environment-observation"},
+         "minItems": 1,
+         "maxItems": 16
+        }
+       },
+       "required": [
+        "state",
+        "references",
+        "observations"
+       ],
+       "additionalProperties": false
+      },
+      {
+       "type": "object",
+       "properties": {
+        "state": {
+         "enum": [
+          "unknown",
+          "unavailable"
+         ]
+        },
+        "reason": {"$ref": "#/$defs/ref_environment-gap-reason"}
+       },
+       "required": [
+        "state",
+        "reason"
+       ],
+       "additionalProperties": false
+      }
+     ]
+    },
+    "observation_interfaces": {
+     "oneOf": [
+      {
+       "type": "object",
+       "properties": {
+        "state": {
+         "const": "known"
+        },
+        "references": {
+         "type": "array",
+         "items": {"$ref": "#/$defs/ref_observation-interface"},
+         "minItems": 1,
+         "maxItems": 16
+        },
+        "observations": {
+         "type": "array",
+         "items": {"$ref": "#/$defs/ref_environment-observation"},
+         "minItems": 1,
+         "maxItems": 16
+        }
+       },
+       "required": [
+        "state",
+        "references",
+        "observations"
+       ],
+       "additionalProperties": false
+      },
+      {
+       "type": "object",
+       "properties": {
+        "state": {
+         "enum": [
+          "unknown",
+          "unavailable"
+         ]
+        },
+        "reason": {"$ref": "#/$defs/ref_environment-gap-reason"}
+       },
+       "required": [
+        "state",
+        "reason"
+       ],
+       "additionalProperties": false
+      }
+     ]
+    },
+    "operational_owner": {
+     "oneOf": [
+      {
+       "type": "object",
+       "properties": {
+        "state": {
+         "const": "known"
+        },
+        "references": {
+         "type": "array",
+         "items": {"$ref": "#/$defs/ref_operational-owner"},
+         "minItems": 1,
+         "maxItems": 16
+        },
+        "observations": {
+         "type": "array",
+         "items": {"$ref": "#/$defs/ref_environment-observation"},
+         "minItems": 1,
+         "maxItems": 16
+        }
+       },
+       "required": [
+        "state",
+        "references",
+        "observations"
+       ],
+       "additionalProperties": false
+      },
+      {
+       "type": "object",
+       "properties": {
+        "state": {
+         "enum": [
+          "unknown",
+          "unavailable"
+         ]
+        },
+        "reason": {"$ref": "#/$defs/ref_environment-gap-reason"}
+       },
+       "required": [
+        "state",
+        "reason"
+       ],
+       "additionalProperties": false
+      }
+     ]
+    }
+   },
+   "required": [
+    "lineage",
+    "contract",
+    "dependency_lock",
+    "baseline",
+    "integration",
+    "platform",
+    "toolchain",
+    "build",
+    "dependencies",
+    "components",
+    "configuration",
+    "activation",
+    "isolation",
+    "network",
+    "file",
+    "data",
+    "resource_limits",
+    "resource_classes",
+    "topology",
+    "failure_domains",
+    "clock",
+    "observation_interfaces",
+    "operational_owner"
+   ],
+   "additionalProperties": false
+  },
+  "environment": {
+   "type": "object",
+   "properties": {
+    "encoding": {
+     "const": "veronica-ct50-environment-jcs-v1"
+    },
+    "kind": {
+     "const": "EnvironmentRevision"
+    },
+    "identity": {
+     "type": "object",
+     "properties": {
+      "owner": {
+       "const": "BP05 Assessment Environment Authority"
+      },
+      "id": {"$ref": "#/$defs/label"},
+      "revision": {"$ref": "#/$defs/revision"}
+     },
+     "required": [
+      "owner",
+      "id",
+      "revision"
+     ],
+     "additionalProperties": false
+    },
+    "content": {
+     "type": "object",
+     "properties": {
+      "purpose": {"$ref": "#/$defs/ref_assessment-purpose"},
+      "usage": {
+       "enum": [
+        "restricted-test",
+        "deployment"
+       ]
+      },
+      "scope": {"$ref": "#/$defs/scope"},
+      "facts": {"$ref": "#/$defs/facts"},
+      "valid_from": {"$ref": "#/$defs/time"},
+      "expires_at": {"$ref": "#/$defs/time"}
+     },
+     "required": [
+      "purpose",
+      "usage",
+      "scope",
+      "facts",
+      "valid_from",
+      "expires_at"
+     ],
+     "additionalProperties": false
+    }
+   },
+   "required": [
+    "encoding",
+    "kind",
+    "identity",
+    "content"
+   ],
+   "additionalProperties": false
+  },
+  "record": {
+   "type": "object",
+   "properties": {
+    "ref": {"$ref": "#/$defs/ref"},
+    "payload": {
+     "type": "object"
+    }
+   },
+   "required": [
+    "ref",
+    "payload"
+   ],
+   "additionalProperties": false
+  },
+  "source_row": {
+   "type": "object",
+   "properties": {
+    "required": {"$ref": "#/$defs/ref"},
+    "issuer": {"$ref": "#/$defs/label"},
+    "serial": {"$ref": "#/$defs/revision"},
+    "current": {
+     "oneOf": [
+      {
+       "type": "null"
+      },
+      {"$ref": "#/$defs/ref"}
+     ]
+    },
+    "state": {
+     "enum": [
+      "current",
+      "revoked",
+      "missing",
+      "unknown"
+     ]
+    }
+   },
+   "required": [
+    "required",
+    "issuer",
+    "serial",
+    "current",
+    "state"
+   ],
+   "additionalProperties": false
+  },
+  "source_cut": {
+   "type": "object",
+   "properties": {
+    "environment": {"$ref": "#/$defs/environment_ref"},
+    "rows": {
+     "type": "array",
+     "items": {"$ref": "#/$defs/source_row"},
+     "minItems": 1,
+     "maxItems": 256
+    },
+    "observed_at": {"$ref": "#/$defs/time"},
+    "valid_from": {"$ref": "#/$defs/time"},
+    "expires_at": {"$ref": "#/$defs/time"}
+   },
+   "required": [
+    "environment",
+    "rows",
+    "observed_at",
+    "valid_from",
+    "expires_at"
+   ],
+   "additionalProperties": false
+  },
+  "authorization": {
+   "type": "object",
+   "properties": {
+    "issuer": {
+     "const": "BP03 Authorization Authority"
+    },
+    "source": {
+     "allOf": [
+      {"$ref": "#/$defs/ref"},
+      {
+       "properties": {
+        "kind": {
+         "const": "authorization-decision"
+        },
+        "owner": {
+         "const": "BP03 Authorization Authority"
+        }
+       }
+      }
+     ]
+    },
+    "command": {"$ref": "#/$defs/digest"},
+    "outcome": {
+     "enum": [
+      "permit",
+      "deny",
+      "unknown"
+     ]
+    },
+    "valid_from": {"$ref": "#/$defs/time"},
+    "expires_at": {"$ref": "#/$defs/time"}
+   },
+   "required": [
+    "issuer",
+    "source",
+    "command",
+    "outcome",
+    "valid_from",
+    "expires_at"
+   ],
+   "additionalProperties": false
+  },
+  "create": {
+   "type": "object",
+   "properties": {
+    "document": {"$ref": "#/$defs/environment"}
+   },
+   "required": [
+    "document"
+   ],
+   "additionalProperties": false
+  },
+  "replace": {
+   "type": "object",
+   "properties": {
+    "document": {"$ref": "#/$defs/environment"}
+   },
+   "required": [
+    "document"
+   ],
+   "additionalProperties": false
+  },
+  "revoke": {
+   "type": "object",
+   "properties": {
+    "environment": {"$ref": "#/$defs/environment_ref"},
+    "reason": {"$ref": "#/$defs/ref_environment-revocation-reason"}
+   },
+   "required": [
+    "environment",
+    "reason"
+   ],
+   "additionalProperties": false
+  },
+  "inspect": {
+   "type": "object",
+   "properties": {
+    "environment": {"$ref": "#/$defs/environment_ref"},
+    "inputs": {
+     "type": "array",
+     "items": {"$ref": "#/$defs/ref"},
+     "minItems": 0,
+     "maxItems": 128
+    }
+   },
+   "required": [
+    "environment",
+    "inputs"
+   ],
+   "additionalProperties": false
+  },
+  "request": {
+   "type": "object",
+   "properties": {
+    "issuer": {
+     "const": "BP05 Assessment Environment Authority"
+    },
+    "actor": {"$ref": "#/$defs/actor"},
+    "scope": {"$ref": "#/$defs/scope"},
+    "purpose": {"$ref": "#/$defs/ref_assessment-purpose"},
+    "idempotency": {"$ref": "#/$defs/label"},
+    "expected": {
+     "oneOf": [
+      {
+       "type": "null"
+      },
+      {"$ref": "#/$defs/disposition_ref"}
+     ]
+    },
+    "now": {"$ref": "#/$defs/time"},
+    "action": {
+     "enum": [
+      "create",
+      "replace",
+      "revoke",
+      "inspect"
+     ]
+    },
+    "data": {
+     "type": "object"
+    },
+    "source_cut_digest": {
+     "oneOf": [
+      {
+       "type": "null"
+      },
+      {"$ref": "#/$defs/digest"}
+     ]
+    }
+   },
+   "required": [
+    "issuer",
+    "actor",
+    "scope",
+    "purpose",
+    "idempotency",
+    "expected",
+    "now",
+    "action",
+    "data",
+    "source_cut_digest"
+   ],
+   "additionalProperties": false
+  },
+  "envelope": {
+   "type": "object",
+   "properties": {
+    "request": {"$ref": "#/$defs/request"},
+    "authorization": {
+     "oneOf": [
+      {
+       "type": "null"
+      },
+      {"$ref": "#/$defs/authorization"}
+     ]
+    },
+    "source_cut": {
+     "oneOf": [
+      {
+       "type": "null"
+      },
+      {"$ref": "#/$defs/source_cut"}
+     ]
+    }
+   },
+   "required": [
+    "request",
+    "authorization",
+    "source_cut"
+   ],
+   "additionalProperties": false
+  },
+  "test_admission": {
+   "type": "object",
+   "properties": {
+    "implementation": {"$ref": "#/$defs/ref_implementation-revision"},
+    "environment": {"$ref": "#/$defs/environment_ref"},
+    "purpose": {"$ref": "#/$defs/ref_assessment-purpose"},
+    "scope": {"$ref": "#/$defs/scope"},
+    "outcome": {
+     "enum": [
+      "admitted",
+      "denied",
+      "unresolved"
+     ]
+    }
+   },
+   "required": [
+    "implementation",
+    "environment",
+    "purpose",
+    "scope",
+    "outcome"
+   ],
+   "additionalProperties": false
+  },
+  "test_execution": {
+   "type": "object",
+   "properties": {
+    "implementation": {"$ref": "#/$defs/ref_implementation-revision"},
+    "environment": {"$ref": "#/$defs/environment_ref"},
+    "purpose": {"$ref": "#/$defs/ref_assessment-purpose"},
+    "scope": {"$ref": "#/$defs/scope"},
+    "admission": {"$ref": "#/$defs/ref_environment-test-admission-projection"}
+   },
+   "required": [
+    "implementation",
+    "environment",
+    "purpose",
+    "scope",
+    "admission"
+   ],
+   "additionalProperties": false
+  },
+  "requirements": {
+   "type": "object",
+   "properties": {
+    "profile": {"$ref": "#/$defs/ref_profile-revision"},
+    "witness": {"$ref": "#/$defs/ref_witness-revision"},
+    "required_conditions": {
+     "type": "array",
+     "items": {
+      "enum": [
+       "lineage",
+       "contract",
+       "dependency_lock",
+       "baseline",
+       "integration",
+       "platform",
+       "toolchain",
+       "build",
+       "dependencies",
+       "components",
+       "configuration",
+       "activation",
+       "isolation",
+       "network",
+       "file",
+       "data",
+       "resource_limits",
+       "resource_classes",
+       "topology",
+       "failure_domains",
+       "clock",
+       "observation_interfaces",
+       "operational_owner"
+      ]
+     },
+     "minItems": 1,
+     "maxItems": 23
+    }
+   },
+   "required": [
+    "profile",
+    "witness",
+    "required_conditions"
+   ],
+   "additionalProperties": false
+  },
+  "comparison": {
+   "type": "object",
+   "properties": {
+    "requirements": {"$ref": "#/$defs/ref_environment-requirements-projection"},
+    "left_implementation": {"$ref": "#/$defs/ref_implementation-revision"},
+    "right_implementation": {"$ref": "#/$defs/ref_implementation-revision"},
+    "left_environment": {"$ref": "#/$defs/environment_ref"},
+    "right_environment": {"$ref": "#/$defs/environment_ref"},
+    "left_admission": {"$ref": "#/$defs/ref_environment-test-admission-projection"},
+    "right_admission": {"$ref": "#/$defs/ref_environment-test-admission-projection"},
+    "left_execution": {"$ref": "#/$defs/ref_environment-test-execution-projection"},
+    "right_execution": {"$ref": "#/$defs/ref_environment-test-execution-projection"},
+    "differences": {
+     "type": "array",
+     "items": {
+      "enum": [
+       "facts.lineage",
+       "facts.contract",
+       "facts.dependency_lock",
+       "facts.baseline",
+       "facts.integration",
+       "facts.platform",
+       "facts.toolchain",
+       "facts.build",
+       "facts.dependencies",
+       "facts.components",
+       "facts.configuration",
+       "facts.activation",
+       "facts.isolation",
+       "facts.network",
+       "facts.file",
+       "facts.data",
+       "facts.resource_limits",
+       "facts.resource_classes",
+       "facts.topology",
+       "facts.failure_domains",
+       "facts.clock",
+       "facts.observation_interfaces",
+       "facts.operational_owner",
+       "purpose",
+       "usage",
+       "scope",
+       "valid_from",
+       "expires_at"
+      ]
+     },
+     "minItems": 0,
+     "maxItems": 32
+    },
+    "conditions": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "condition": {
+        "enum": [
+         "lineage",
+         "contract",
+         "dependency_lock",
+         "baseline",
+         "integration",
+         "platform",
+         "toolchain",
+         "build",
+         "dependencies",
+         "components",
+         "configuration",
+         "activation",
+         "isolation",
+         "network",
+         "file",
+         "data",
+         "resource_limits",
+         "resource_classes",
+         "topology",
+         "failure_domains",
+         "clock",
+         "observation_interfaces",
+         "operational_owner"
+        ]
+       },
+       "left_digest": {"$ref": "#/$defs/digest"},
+       "right_digest": {"$ref": "#/$defs/digest"},
+       "outcome": {
+        "enum": [
+         "compatible",
+         "incompatible",
+         "unknown"
+        ]
+       }
+      },
+      "required": [
+       "condition",
+       "left_digest",
+       "right_digest",
+       "outcome"
+      ],
+      "additionalProperties": false
+     },
+     "minItems": 0,
+     "maxItems": 23
+    },
+    "independence": {
+     "enum": [
+      "compatible",
+      "incompatible",
+      "unknown"
+     ]
+    },
+    "failure_coverage": {
+     "enum": [
+      "compatible",
+      "incompatible",
+      "unknown"
+     ]
+    }
+   },
+   "required": [
+    "requirements",
+    "left_implementation",
+    "right_implementation",
+    "left_environment",
+    "right_environment",
+    "left_admission",
+    "right_admission",
+    "left_execution",
+    "right_execution",
+    "differences",
+    "conditions",
+    "independence",
+    "failure_coverage"
+   ],
+   "additionalProperties": false
+  },
+  "DeploymentRevision_ref": {
+   "type": "object",
+   "properties": {
+    "branch": {
+     "const": "DeploymentRevision"
+    },
+    "owner": {
+     "const": "Deployment configuration authority"
+    },
+    "id": {"$ref": "#/$defs/label"},
+    "revision": {"$ref": "#/$defs/revision"},
+    "digest": {"$ref": "#/$defs/digest"}
+   },
+   "required": [
+    "branch",
+    "owner",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "EvaluationSubjectRevision_ref": {
+   "type": "object",
+   "properties": {
+    "branch": {
+     "const": "EvaluationSubjectRevision"
+    },
+    "owner": {
+     "const": "BP05 Evaluation authority"
+    },
+    "id": {"$ref": "#/$defs/label"},
+    "revision": {"$ref": "#/$defs/revision"},
+    "digest": {"$ref": "#/$defs/digest"}
+   },
+   "required": [
+    "branch",
+    "owner",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "formal_activation": {
+   "type": "object",
+   "properties": {
+    "ref": {"$ref": "#/$defs/ref_formal-activation-set"},
+    "members": {
+     "type": "array",
+     "items": {"$ref": "#/$defs/ref_formal-activation"},
+     "minItems": 0,
+     "maxItems": 32
+    }
+   },
+   "required": [
+    "ref",
+    "members"
+   ],
+   "additionalProperties": false
+  },
+  "deployment_qualification": {
+   "type": "object",
+   "properties": {
+    "deployment": {"$ref": "#/$defs/DeploymentRevision_ref"},
+    "environment": {"$ref": "#/$defs/environment_ref"},
+    "formal_activation": {"$ref": "#/$defs/formal_activation"},
+    "outcome": {
+     "enum": [
+      "passed",
+      "failed",
+      "unresolved"
+     ]
+    }
+   },
+   "required": [
+    "deployment",
+    "environment",
+    "formal_activation",
+    "outcome"
+   ],
+   "additionalProperties": false
+  },
+  "evaluation_profile": {
+   "type": "object",
+   "properties": {
+    "deployment": {"$ref": "#/$defs/DeploymentRevision_ref"},
+    "environment": {"$ref": "#/$defs/environment_ref"},
+    "formal_activation": {"$ref": "#/$defs/formal_activation"},
+    "profile": {"$ref": "#/$defs/ref_evaluation-profile"}
+   },
+   "required": [
+    "deployment",
+    "environment",
+    "formal_activation",
+    "profile"
+   ],
+   "additionalProperties": false
+  },
+  "evaluation_execution": {
+   "type": "object",
+   "properties": {
+    "deployment": {"$ref": "#/$defs/DeploymentRevision_ref"},
+    "environment": {"$ref": "#/$defs/environment_ref"},
+    "formal_activation": {"$ref": "#/$defs/formal_activation"},
+    "evaluation": {"$ref": "#/$defs/EvaluationSubjectRevision_ref"},
+    "profile": {"$ref": "#/$defs/ref_environment-evaluation-profile-projection"},
+    "execution": {"$ref": "#/$defs/ref_evaluation-execution"},
+    "evidence_usage": {
+     "enum": [
+      "deployment",
+      "restricted-test"
+     ]
+    }
+   },
+   "required": [
+    "deployment",
+    "environment",
+    "formal_activation",
+    "evaluation",
+    "profile",
+    "execution",
+    "evidence_usage"
+   ],
+   "additionalProperties": false
+  }
+ }
+}

@@ -2,9 +2,10 @@
 
 ## Status and phases
 
-`in_progress / deployment-production-implementation`. Implements F11.3 as a
-finite conditional Contract candidate. Implementation, current/no-Git validation,
-independent exact-candidate reviews and local delivery are required before closure.
+`accepted / deployment-production-slice-closed`. F11.3 finite implementation,
+current/no-Git validation, independent exact-candidate reviews and local delivery
+are complete. This slice has zero remaining items. No real deployment or production
+permission is claimed.
 
 ## Applicable authority
 
@@ -93,3 +94,37 @@ deviation intended. Protected original-source/authentication/clock/current-owner
 services, actual nonempty formal lifecycle and durable transport remain premises
 or separate work. Full Contract composition/gap closure and Application follow
 separate indexed plans; no fixed remaining step count is asserted.
+
+## Accepted validation and continuation
+
+Current and no-Git each passed **16 tests and 15 lightweight fixture scenarios**;
+all four launcher exits were zero. The fixtures are the 15-unit subset of the
+full suite, not additional domain obligations. Each full suite constructed one
+actual twelve-Gate finite chain: nine Kernel freeze Gates plus deployment
+qualification, Evaluation and production readiness, with CT53 freeze, CT50 current
+environment and two complete CT48 scheduled runs. The independent approval model
+then exercised fresh consumption, member deletion/restoration, same-tick original
+policy revocation, evidence-root disappearance/restoration, sticky invalidation,
+explicit approved successors, owner revocation and immutable historical records.
+Protected source/authentication/authorization services remain synthetic premises.
+
+The **495** runtime files matched source, no-Git export and the reviewed candidate
+before/after execution. All **1,460** exported tracked files and the complete file
+set matched; **486** upstream runtime files were unchanged. This inventory includes
+all candidate files, both r26/r27 packages and tracked tool files. It is broader
+than the earlier CT54 export selection, not a new upstream test count. Actual
+paths, AST/JSON, local links, the 13-file whitelist and `git diff --check` passed.
+Unchanged upstream accepted test evidence was reused, not rerun or counted anew.
+
+Four Major findings were corrected. Final independent security/reliability and
+semantic reviews each report **0 Critical / 0 Major / 0 Minor**. An earlier full
+run observed the intended Contract-input drift rejection while code was changing;
+it is not passing evidence. Final runtime bytes stayed fixed. All owned commands
+exited and scratch was removed. See the [review record](contract_foundation/CT55_REVIEW.md).
+Local delivery only; no push.
+
+Next work is an independently indexed full Contract composition and gap-closure
+plan: reconcile the current accepted r27 obligations with the finite candidates,
+remaining owner adapters, ContractManifest/ConformanceSuite and actual Contract
+acceptance requirements. CT55 does not close nonempty formal Module activation,
+source services, durable operations or Application. No fixed remaining step count.

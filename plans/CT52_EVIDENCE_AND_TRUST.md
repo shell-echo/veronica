@@ -118,3 +118,7 @@ add one aggregate source inspection with exact per-frame coverage, and verify th
 complete multi-Module consumer chain before acceptance. Initial full runs are
 development evidence only; rerun the final changed CT52 combination. Unchanged CT51
 regression may be reused if its byte-locked input set remains identical.
+Further review found that grouping by the full policy config allowed different
+owner labels to split one logical slot. Group by Gate/scope/purpose instead and
+reject distinct live models in that slot, with a separately authenticated dual-head
+negative case. No new architecture or weaker inspection rule is introduced.

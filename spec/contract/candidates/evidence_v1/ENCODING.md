@@ -126,7 +126,8 @@ Only the latest same-tick inspection for the unchanged nonrevoked current policy
 with identical additional inputs, is usable. Multiple frames governed by one policy
 use one aggregate inspection of their complete union. Each frame must be wholly
 covered; GateAdapter requires one live model and one identical receipt/aggregate for
-the policy slot and verifies that the aggregate is exactly the union of consumed
+the logical Gate/scope/purpose slot, regardless of a freely chosen policy owner
+label, and verifies that the aggregate is exactly the union of consumed
 frames. It neither loses earlier receipts by inspecting frames separately nor
 weakens exact source checks to arbitrary subset authorization. Independent checks for integrity,
 authenticity, current trust, completeness, applicability, validity and handling

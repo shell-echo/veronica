@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import validate_evidence as v
-from test_evidence_contract import Builder as EvidenceBuilder, up, ref
+from test_evidence_contract import Builder as EvidenceBuilder, PolicyBuilder, p, up, ref
 
 
 class MultiEvidenceContractTests(unittest.TestCase):
@@ -199,6 +199,33 @@ class MultiEvidenceContractTests(unittest.TestCase):
         with self.assertRaises(v.Rejection) as missing:
             adapter.consume(inspected['receipt'], 2, absent, **live)
         self.assertEqual(missing.exception.code, 'missing-live-evidence')
+        self.assertEqual(deployment.gate.model.snapshot(), before)
+
+        # A freely chosen policy owner_id cannot split one logical Gate/scope/
+        # purpose slot into two current heads. Both evidence closures below are
+        # authentic and separately inspected; the live evidence boundary itself
+        # must reject them before CT51 evaluates the surrounding result joins.
+        first.fresh(now=2)
+        second.policy = PolicyBuilder(name='alternate-module-trust',
+                                      gate='ModuleAdmissionGate')
+        second.policy.config['purpose'] = copy.deepcopy(second.gate.config['purpose'])
+        second.policy.model = p.PolicyModel(second.policy.config)
+        second.policy.row = second.policy.policy()
+        second.policy.create()
+        second.assemble()
+        second.ready(now=2)
+        self.assertNotEqual(first.policy.config['owner_id'], second.policy.config['owner_id'])
+        for field in ('gate', 'scope', 'purpose'):
+            self.assertEqual(first.policy.config[field], second.policy.config[field])
+        split_data = copy.deepcopy(deployment.data)
+        for frame in split_data['predecessors']:
+            if frame['assessment']['subject'] == second.data['subject']:
+                frame['assessment'] = copy.deepcopy(second.data)
+        split_sources = {row.manifest['ref']['digest']: row.source()
+                         for row in (deployment, first, second)}
+        with self.assertRaises(v.Rejection) as split:
+            adapter._verify(split_data, 2, split_sources)
+        self.assertEqual(split.exception.code, 'aggregate-policy-inspection')
         self.assertEqual(deployment.gate.model.snapshot(), before)
 
         # Revoking the single policy invalidates both predecessor frames and

@@ -32,3 +32,7 @@ inspections overwrite its one current receipt. Correction adds one complete
 aggregate inspection and exact frame coverage while retaining current-head/source
 invalidation. Independent security review found 0/0/0 on the initial candidate;
 the changed candidate still requires independent review and final tests.
+The first aggregate correction closed the original shared-model finding but exposed
+one further Major: full-config grouping let distinct owner labels split the same
+logical policy slot. The next correction uses Gate/scope/purpose grouping and a
+dual-head rejection case. Final validation and exact review remain required.

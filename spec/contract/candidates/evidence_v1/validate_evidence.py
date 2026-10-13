@@ -374,7 +374,7 @@ class GateAdapter:
             expected, own = resolve_evidence(data=frame, now=now, **source)
             declared = source.get('inspection_extra')
             if declared is None: declared = own
-            group_id = digest(source_config)
+            group_id = digest({k: source_config[k] for k in ('gate', 'scope', 'purpose')})
             if group_id not in groups:
                 groups[group_id] = dict(model=source['policy_model'], receipt=source['policy_receipt'],
                                         declared=declared, frames=[])

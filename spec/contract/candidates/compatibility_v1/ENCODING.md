@@ -84,6 +84,8 @@ and decision chains, while CT53 enforces no resurrection of invalidated freeze.
 `policy_action` explicitly distinguishes `return-upstream` for breaking meaning
 from ordinary `reject`/`block`. Breaking meaning also stops this consumer; owner
 routing is declarative and does not perform publication or external work.
+Unknown currentness always takes priority and reports `block`, even when the
+immutable policy also contains a breaking relation.
 
 An invalid request raises a bounded Contract rejection; noncurrent inputs produce
 `unresolved`; complete negative compatibility produces `unsupported`. Within the

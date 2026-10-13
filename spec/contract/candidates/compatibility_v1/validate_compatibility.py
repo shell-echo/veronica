@@ -209,7 +209,8 @@ def evaluate(policy, request, assessment, schemas=None):
 
 def policy_action(policy, status):
     """Declarative owner routing only; never performs an external action."""
-    if any(r['status'] == 'breaking' for s in policy['payload']['surfaces'] for r in s['relations']):
+    if status == 'unresolved': return 'block'
+    if status == 'unsupported' and any(r['status'] == 'breaking' for s in policy['payload']['surfaces'] for r in s['relations']):
         return 'return-upstream'
     return {'supported': 'within-support-window', 'unsupported': 'reject', 'unresolved': 'block'}[status]
 

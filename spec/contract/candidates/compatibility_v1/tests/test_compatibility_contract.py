@@ -210,6 +210,10 @@ class CompatibilityUnitTests(unittest.TestCase):
             self.assertEqual(v.evaluate(b.policy, q, b.assessment(q)), expected)
             self.assertEqual(v.policy_action(b.policy, expected),
                              'return-upstream' if relation_status == 'breaking' else 'block')
+            for a in (b.assessment(q, observed_at=1), b.assessment(q, status='unresolved')):
+                result = v.evaluate(b.policy, q, a)
+                self.assertEqual(result, 'unresolved')
+                self.assertEqual(v.policy_action(b.policy, result), 'block')
 
     def test_stale_assessment_latches_before_any_freeze_read(self):
         b = self.b; freeze = reference('kernel-freeze-decision', owner=v.f.OWNER)

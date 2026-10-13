@@ -22,7 +22,13 @@
       "id": "test_formal_declaration_not_inferred_from_zero_public_targets"
     },
     {
+      "id": "test_history_reserves_bytes_and_row_for_stop"
+    },
+    {
       "id": "test_limits_full_resource_set_units_and_no_wildcards"
+    },
+    {
+      "id": "test_missing_current_cut_stops_even_unresolved_receipt"
     },
     {
       "id": "test_missing_proofs_never_approve"
@@ -35,6 +41,9 @@
     },
     {
       "id": "test_source_closure_issuer_equivocation_and_clock"
+    },
+    {
+      "id": "test_wrong_formal_set_owner_cannot_be_original_declaration"
     }
   ]
 }

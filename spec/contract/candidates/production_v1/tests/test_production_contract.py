@@ -78,6 +78,13 @@ class ProductionTests(unittest.TestCase):
         old=subject_fixture.TEMP_ROOT;subject_fixture.TEMP_ROOT=Path(cls.temp.name)
         try: package=subject_fixture.Builder()
         finally: subject_fixture.TEMP_ROOT=old
+        dep=copy.deepcopy(package.documents['DeploymentRevision']['content'])
+        dep['formal_activation']['ref']['owner']='BP02 Formal Admission Authority'
+        for member in dep['formal_activation']['members']:member['owner']='BP02 Formal Admission Authority'
+        depref=package.add('DeploymentRevision',dep)
+        evaluation=copy.deepcopy(package.documents['EvaluationSubjectRevision']['content'])
+        evaluation.update(deployment=depref,formal_activation=copy.deepcopy(dep['formal_activation']))
+        package.add('EvaluationSubjectRevision',evaluation)
         cls.deployment=copy.deepcopy(package.documents['DeploymentRevision']);cls.evaluation=copy.deepcopy(package.documents['EvaluationSubjectRevision'])
         package.__exit__(None,None,None)
     def setUp(self): self.b=Builder(self.deployment,self.evaluation)
@@ -91,7 +98,7 @@ class ProductionTests(unittest.TestCase):
 
     def test_missing_proofs_never_approve(self):
         b=self.b;issued=b.model.apply(b.envelope());self.assertEqual(issued['status'],'unresolved');self.flags(issued)
-        checked=b.model.apply(b.envelope('inspect'));self.assertEqual(b.model.consume(checked['receipt'],2)['status'],'unresolved')
+        checked=b.model.apply(b.envelope('inspect'));self.assertEqual(b.model.consume(checked['receipt'],2,cut=b.envelope('inspect')['cut'])['status'],'unresolved')
         self.assertEqual(b.model.resolve(issued['decision'])['payload']['formal_activation'],self.deployment['content']['formal_activation'])
 
     def test_outcome_unknown_precedes_negative_and_limits(self):
@@ -182,6 +189,28 @@ class ProductionTests(unittest.TestCase):
         rebuilt._invalidated=True;self.reject(rebuilt.snapshot,'owned-state-integrity')
         self.reject(lambda:p.Model(b.config,b.model.history()*2),'duplicate-history')
 
+    def test_history_reserves_bytes_and_row_for_stop(self):
+        # Budget predicate only; padding is not represented as valid owner history.
+        envelope=self.b.envelope()
+        history=[{'padding':['x'*60000]*16}]*3
+        self.assertTrue(p.history_room(history,{'padding':['x'*50000]*4},'inspect'))
+        self.assertFalse(p.history_room(history,{'padding':['x'*60000]*5},'inspect'))
+        largest={'padding':['x'*60000]*17}
+        self.assertLess(len(p.canonical(largest)),1048576)
+        self.assertTrue(p.history_room(history,largest,'invalidate'))
+        self.assertFalse(p.history_room([{}]*31,envelope,'inspect'))
+        self.assertTrue(p.history_room([{}]*31,envelope,'invalidate'))
+
+    def test_missing_current_cut_stops_even_unresolved_receipt(self):
+        b=self.b;b.model.apply(b.envelope());checked=b.model.apply(b.envelope('inspect'))
+        with self.assertRaises(p.Rejection):b.model.consume(checked['receipt'],2)
+        self.assertTrue(b.model.snapshot()['_invalidated'])
+        self.assertEqual(p.Model(b.config,b.model.history()).snapshot(),b.model.snapshot())
+
+    def test_wrong_formal_set_owner_cannot_be_original_declaration(self):
+        body=copy.deepcopy(self.b.data['formal']['payload']);body['activation_set']['owner']='invented-owner'
+        self.reject(lambda:p.formal_projection('bad-owner',body),'reference-role')
+
 
 class ProductionIntegrationTests(unittest.TestCase):
     @classmethod
@@ -198,21 +227,39 @@ class ProductionIntegrationTests(unittest.TestCase):
         issued=b.model.apply(b.envelope(),**b.live);self.assertEqual(issued['status'],'approved')
         for k,v in p.NO_GRANTS.items():self.assertEqual(issued[k],v)
         checked=b.model.apply(b.envelope('inspect'),**b.live)
-        self.assertEqual(b.model.consume(checked['receipt'],2,**b.live)['status'],'approved')
+        checked=b.model.consume(checked['receipt'],2,cut=b.envelope('inspect')['cut'],**b.live)
+        self.assertEqual(checked['status'],'approved')
         # An actual evidence failure latches this decision, even after byte restoration.
         evidence=chain.evidence['DeploymentQualificationGate'];path=evidence.path/evidence.bundle['payload']['entries'][0]['path'];raw=path.read_bytes()
         try:
             path.unlink()
-            with self.assertRaises(p.Rejection):b.model.consume(checked['receipt'],2,**b.live)
+            with self.assertRaises(p.Rejection):b.model.consume(checked['receipt'],2,cut=b.envelope('inspect')['cut'],**b.live)
         finally:path.write_bytes(raw)
         self.assertTrue(b.model.snapshot()['_invalidated'])
-        with self.assertRaises(p.Rejection):b.model.consume(checked['receipt'],2,**b.live)
+        with self.assertRaises(p.Rejection):b.model.consume(checked['receipt'],2,cut=b.envelope('inspect')['cut'],**b.live)
         self.assertEqual(b.model.resolve(issued['decision'])['payload']['outcome'],'approved')
         # Only an authorized explicit successor can restore conditional eligibility.
         successor=b.model.apply(b.envelope('replace'),**b.live);self.assertEqual(successor['status'],'approved');self.assertNotEqual(successor['decision'],issued['decision'])
         checked=b.model.apply(b.envelope('inspect'),**b.live)
+        # A same-tick original policy/formal cut revocation is not cached away.
+        current_cut=b.envelope('inspect')['cut']
+        row=next(x for x in current_cut['rows'] if x['required']==b.data['policy']['ref'])
+        row['state']='revoked'
+        stopped=b.model.consume(checked['receipt'],2,cut=current_cut,**b.live)
+        self.assertEqual(stopped['status'],'unresolved');self.assertTrue(b.model.snapshot()['_invalidated'])
+        self.assertEqual(b.model.apply(b.envelope('replace'),**b.live)['status'],'approved')
+        checked=b.model.apply(b.envelope('inspect'),**b.live)
+        # Root disappearance surfaces an OSError rather than member-path rejection.
+        root=evidence.path;away=root.with_name(root.name+'-unavailable');root.rename(away)
+        try:
+            with self.assertRaises(OSError):b.model.consume(checked['receipt'],2,cut=b.envelope('inspect')['cut'],**b.live)
+        finally:away.rename(root)
+        self.assertTrue(b.model.snapshot()['_invalidated'])
+        with self.assertRaises(p.Rejection):b.model.consume(checked['receipt'],2,cut=b.envelope('inspect')['cut'],**b.live)
+        self.assertEqual(b.model.apply(b.envelope('replace'),**b.live)['status'],'approved')
+        checked=b.model.apply(b.envelope('inspect'),**b.live)
         b.model.apply(b.envelope('revoke'))
-        with self.assertRaises(p.Rejection):b.model.consume(checked['receipt'],2,**b.live)
+        with self.assertRaises(p.Rejection):b.model.consume(checked['receipt'],2,cut=b.envelope('inspect')['cut'],**b.live)
         self.assertEqual(p.Model(b.config,b.model.history()).snapshot(),b.model.snapshot())
 
 

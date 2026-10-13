@@ -33,8 +33,7 @@ substitute for Evaluation or readiness evidence.
 Issue immutable ProductionApprovalDecision under the independent BP05 Production
 Approval Authority, with approved/denied/unresolved outcomes, bounded validity,
 exact scope/purpose/actor/policy, traffic/resource caps, rollback and incident
-owners, idempotency and expected-absence/current CAS. Fresh consumption rechecks
-live dependencies and protected source cuts. Revocation or observed invalidity
+owners, idempotency and expected-absence/current CAS. Fresh consumption requires an explicit protected source cut on every call and atomically records its high water and a new receipt, while rechecking live dependencies. Revocation or observed invalidity
 stops new use permanently for that decision; an explicit approved successor is
 needed to resume. Preserve historical facts and return untransported drain/
 reconciliation intent, never physical cleanup or per-operation permission.

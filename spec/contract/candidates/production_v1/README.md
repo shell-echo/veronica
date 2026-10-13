@@ -16,7 +16,8 @@ flags. `approved` is conditional reference-model eligibility, never real traffic
 commercial authorization or BP03 per-operation permission.
 
 Positive composition requires a protected original Deployment-owner assertion
-that the exact deployment needs no Module, with an explicitly empty formal set.
+that the exact deployment needs no Module, with an explicitly empty formal set owned, in this candidate encoding, by
+`BP02 Formal Admission Authority`.
 CT45/39/40 do not yet issue positive formal chains. Nonempty/unknown formal
 closure remains unresolved; public target emptiness is not such an assertion.
 Policy/current-source/identity/authentication/clock services remain protected

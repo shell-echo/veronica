@@ -31,10 +31,14 @@ new inspections; presenting a current receipt at a later tick stops that decisio
 A live-proof failure during a proposed command rejects the command; callers should
 use the current consumption boundary before any use. Explicit authorized successor
 approval may resume conditional eligibility. The bounded history reserves one
-entry for consumption failure invalidation. Atomic before/after-commit fault hooks
+entry and a full 1 MiB input allowance for consumption failure invalidation.
+Ordinary history is limited to 3 MiB; total history including the final stop is
+limited to 4 MiB. File I/O failures also latch a stop. The returned receipt
+replaces the consumed receipt; old receipts cannot be reused. Atomic before/after-commit fault hooks
 model semantic transaction windows, not physical database durability.
 
-Every new consumption rechecks the actual CT52 readiness adapter and evidence
+Every new consumption requires a fresh protected `cut` argument, commits a new
+inspection receipt and source high water, and rechecks the actual CT52 readiness adapter and evidence
 closure, current CT53 owner plus its nine-Gate chain, and CT48 latest same-tick
 consume command. CT48 ownerless references retain their exact kind/id/revision/
 Digest and gain only the fixed BP05 Evaluation Authority projection owner. Typed

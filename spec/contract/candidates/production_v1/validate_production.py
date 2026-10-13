@@ -148,6 +148,8 @@ def formal_projection(identity, payload, revision='1', schemas=None):
     schemas = schemas or Schemas(); schemas.check(payload, 'formal_payload')
     need(payload['valid_from'] < payload['expires_at'], 'formal-validity'); unique(payload['members'])
     need(payload['state'] != 'no_modules' or payload['members'] == [], 'empty-module-declaration')
+    role(payload['activation_set'], 'formal-activation-set', 'BP02 Formal Admission Authority')
+    for member in payload['members']: role(member, 'formal-activation', 'BP02 Formal Admission Authority')
     ident = dict(kind='deployment-module-requirements', owner='Deployment configuration authority', id=identity, revision=revision)
     return dict(ref=dict(ident, digest=digest(dict(encoding=ENCODING, identity=ident, payload=payload))), payload=copy.deepcopy(payload))
 
@@ -252,6 +254,13 @@ def outcome(data, now, current):
     return 'approved'
 
 
+def history_room(history, envelope, action):
+    # Every input is <= 1 MiB. Reserve that full bound, not just one row.
+    ceiling = 4194304 if action == 'invalidate' else 3145728
+    count = 32 if action == 'invalidate' else 31
+    return len(history) < count and sum(len(canonical(x)) for x in history) + len(canonical(envelope)) <= ceiling
+
+
 class SimulatedCrash(e.SimulatedCrash): pass
 
 class Model:
@@ -287,7 +296,7 @@ class Model:
         prior = self._replays.get(q['idempotency'])
         if prior is not None:
             need(e.same(envelope, prior['envelope']), 'idempotency-payload-conflict'); return copy.deepcopy(prior['result'])
-        need(len(self._history) < (32 if action == 'invalidate' else 31) and sum(len(canonical(x)) for x in self._history) + len(canonical(envelope)) <= 4194304, 'history-limit')
+        need(history_room(self._history, envelope, action), 'history-limit')
         need(q['issuer'] == self.config['owner'] and all(q[k] == self.config[k] for k in ('actor', 'scope', 'purpose')), 'request-owner-context')
         need(q['expected'] == self._head, 'expected-current'); need(q['now'] >= self._now, 'clock-rollback')
         need(q['inputs_digest'] == digest(dict(data=envelope['data'], cut=envelope['cut'])), 'request-inputs')
@@ -399,18 +408,26 @@ class Model:
         if fail_at == 'after_commit': raise SimulatedCrash(True)
         return copy.deepcopy(result)
 
-    def consume(self, receipt, now, *, readiness=None, freeze=None, evaluation=None):
+    def consume(self, receipt, now, *, cut=None, readiness=None, freeze=None, evaluation=None):
         self._integrity(); self.schemas.check(now, 'time')
         need(receipt is not None and receipt == self._receipt and now >= self._now and not self._invalidated, 'fresh-consumption')
-        # Later time cannot replay a same-tick source/authorization cut.
         if now != self._now:
-            self._stop(now); raise Rejection('fresh-consumption')
-        try: self._live(self._inspection, now, readiness, freeze, evaluation)
-        except (Rejection, ev.Rejection):
+            self._stop(now); need(False, 'fresh-consumption')
+        try:
+            self.schemas.check(cut, 'cut')
+            self._live(self._inspection, now, readiness, freeze, evaluation)
+            # Every action boundary consumes an explicit fresh protected cut and
+            # commits its high water with the new receipt, even in the same tick.
+            data = dict(decision=self._decision, **{k:self._inspection[k] for k in ('gate', 'freeze', 'evaluation')})
+            q = dict(issuer=OWNER, **{k:self.config[k] for k in ('actor', 'scope', 'purpose')},
+                action='inspect', expected=self._head, now=now, idempotency=digest(['consume', receipt, cut]),
+                inputs_digest=digest(dict(data=data, cut=cut)))
+            staged = copy.deepcopy(self)
+            result = staged._execute(dict(request=q, data=data, cut=cut, authorization=None))
+        except (Rejection, ev.Rejection, OSError):
             self._stop(now); raise
-        row = self._records[key(receipt)]['payload']
-        need(row['head'] == self._head and row['decision'] == self._decision, 'consumption-binding')
-        return dict(decision=self._decision, status=row['status'], **NO_GRANTS)
+        self.__dict__ = staged.__dict__
+        return dict(decision=self._decision, receipt=self._receipt, status=result['status'], **NO_GRANTS)
 
 
 if __name__ == '__main__':

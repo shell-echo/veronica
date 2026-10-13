@@ -469,7 +469,7 @@ CT01—CT05 保持各自已验证的 r26 输入；CT06—CT47 消费 r27；完�
 F00.3 的 Blueprint 完整性与接受机制继续原样复用；新 Contract 包与接受规则待领域定义闭合后完成。
 CT00—CT47 各自剩余 0 项；完整 Contract 和项目整体尚未完成。
 
-继续工作时先读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)与 CT47 计划和后继切片必要权威输入。
+继续工作时先读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)与 CT48 计划和后继切片必要权威输入。
 CT06—CT47 已关闭；其计划和审查记录供按需核对，不需要重复实施或重新审查。
 在当前 checkout 内先核对 branch/HEAD、working/staged/untracked；不要默认切到另一工作树，
 也不要把下方归档路线中的旧 next-action、unknown 或授权状态当作当前执行指令。

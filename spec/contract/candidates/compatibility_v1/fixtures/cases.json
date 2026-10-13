@@ -1,0 +1,52 @@
+{
+  "cases": [
+    {
+      "id": "CompatibilityUnitTests.test_assessment_binding_observation_and_content_integrity"
+    },
+    {
+      "id": "CompatibilityUnitTests.test_current_cut_closure_issuer_equivocation_and_rollback_component"
+    },
+    {
+      "id": "CompatibilityUnitTests.test_first_baseline_four_independent_obligations"
+    },
+    {
+      "id": "CompatibilityUnitTests.test_historical_predecessor_is_not_a_current_authority_cut"
+    },
+    {
+      "id": "CompatibilityUnitTests.test_historical_surface_revision_does_not_conflict_with_current_revision"
+    },
+    {
+      "id": "CompatibilityUnitTests.test_immutable_policy_and_consumer_detached_fields"
+    },
+    {
+      "id": "CompatibilityUnitTests.test_kernel_binding_and_zero_public_targets"
+    },
+    {
+      "id": "CompatibilityUnitTests.test_obligation_unknown_dominates_negative_and_omission_rejects"
+    },
+    {
+      "id": "CompatibilityUnitTests.test_operation_source_target_action_and_owner"
+    },
+    {
+      "id": "CompatibilityUnitTests.test_policy_window_rule_and_predecessor_are_closed"
+    },
+    {
+      "id": "CompatibilityUnitTests.test_runtime_environment_and_support_window"
+    },
+    {
+      "id": "CompatibilityUnitTests.test_strict_json_time_digest_and_unknown_field"
+    },
+    {
+      "id": "CompatibilityUnitTests.test_successor_direction_and_exact_predecessor_coverage"
+    },
+    {
+      "id": "CompatibilityUnitTests.test_successor_operation_requires_current_authority_and_complete_boundaries"
+    },
+    {
+      "id": "CompatibilityUnitTests.test_tier_and_error_behavior_cannot_claim_new_public_contract"
+    },
+    {
+      "id": "CompatibilityUnitTests.test_unknown_or_breaking_relation_blocks_whole_policy"
+    }
+  ]
+}

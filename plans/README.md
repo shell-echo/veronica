@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT54 兼容性与失效](CT54_COMPATIBILITY_AND_INVALIDATION.md)
+当前 `in_progress / compatibility-invalidation-implementation`，实施 F11.2。
+锁定 r27 支持承诺、失效与 owner 边界；剩余实现、验证、独立复审及本地交付。
+完整 Contract、Application 和实际 Kernel 冻结尚未完成。
+
 [CT53 Kernel 主体与冻结](CT53_KERNEL_SUBJECT_AND_FREEZE.md)
 已 `accepted / kernel-subject-freeze-slice-closed`，本切片剩余 **0 项**。
 实施 F11.1；锁定 accepted r27 member12、显式零公开目标与 ADR-BP05-003-R1。

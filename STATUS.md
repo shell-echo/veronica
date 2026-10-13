@@ -522,8 +522,16 @@ KernelFreezeGate、策略／支持输入与显式零公开目标；Gate 通过�
 当前／无 Git 各 **20 项测试、20 个 fixture 场景**通过，四个退出码为 0；
 460 个运行文件及完整导出集合前后一致。未变 CT52／CT51 上游证据按计划复用，未重跑。
 安全／可靠性和语义独立复审各 **0/0/0**；详见 [复审记录](plans/contract_foundation/CT53_REVIEW.md)。
-本地提交，未推送。下一项是 **F11.2 Compatibility and invalidation**，须独立计划。
+本地提交，未推送。F11.2 已由下方 CT54 独立索引。
 有限条件模型不代表实际 Kernel 冻结、完整 Contract、Application 或生产批准。
+
+## CT54 兼容性与失效
+
+[CT54 计划](plans/CT54_COMPATIBILITY_AND_INVALIDATION.md) 当前
+`in_progress / compatibility-invalidation-implementation`。
+F11.2 的支持窗口、精确前置关系、迁移／回滚条件及当前冻结消费正在实现。
+剩余本机／无 Git 验证、独立复审和本地交付；未把旧测试视为本切片已通过。
+完整 Contract、Application、实际 Kernel 冻结、部署和生产批准仍未交付。
 
 ## 当前剩余风险和成熟度边界
 

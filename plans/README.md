@@ -1,5 +1,9 @@
 # 实施切片计划索引
 
+[CT51 Gate 定义、适用性与结果](CT51_GATE_DEFINITION_APPLICABILITY_AND_RESULT.md)
+当前 `in_progress / validation-and-review`，实施 F10.3；锁定 accepted r27 member11、
+member12 精确前置矩阵与适用 ADR。实现已冻结，当前／无 Git 验证与独立审查进行中。
+
 [CT50 评估环境](CT50_ASSESSMENT_ENVIRONMENT.md)
 已 `accepted / assessment-environment-slice-closed`，本切片剩余 **0 项**。
 实施 F10.2；锁定 accepted r27 member11、ADR-BP05-002-R1 与 ADR-BP00-004-R2。

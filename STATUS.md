@@ -481,7 +481,8 @@ member10 与 ADR-BP05-001-R1；实际重放 CT46 场景／适用性，冻结双�
 当前／无 Git 各 **35 测试／35 场景**、未变 CT49 **39** 项回归通过；473 个源／导出文件前后哈希一致。
 来源高水位与执行覆盖两项 Major、来源容量一项 Minor 均已关闭；两份最终独立复审各 **0/0/0**。
 测试／审查命令已退出，临时目录已清理，本地提交未推送；见 [CT50 审查记录](plans/contract_foundation/CT50_REVIEW.md)。
-下一项 **F10.3 Gate definition／applicability／result** 须先独立索引实施计划。
+[CT51 F10.3 Gate 定义／适用性／结果](plans/CT51_GATE_DEFINITION_APPLICABILITY_AND_RESULT.md) 当前
+`in_progress / implementation-and-validation`；封闭目录、独立适用性及逐义务结果生命周期已实现，验证和独立审查进行中。
 随后还有 F03/F04 与 F06 的剩余规则、F10—F11、
 F01 与各拥有者的完整组合、完整 Contract 收口和 Application；这些尚未拆成固定数量的实施步骤。
 完整拥有者决策、跨域组合和真实恢复／并发保证不能由有限 oracle 替代。
@@ -489,7 +490,7 @@ CT01—CT05 保持各自已验证的 r26 输入；CT06—CT50 消费 r27；完�
 F00.3 的 Blueprint 完整性与接受机制继续原样复用；新 Contract 包与接受规则待领域定义闭合后完成。
 CT00—CT50 各自剩余 0 项；完整 Contract 和项目整体尚未完成。
 
-继续工作时先读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)与 CT50 计划和后继切片必要权威输入。
+继续工作时先读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)与 CT51 计划和后继切片必要权威输入。
 CT06—CT50 已关闭；其计划和审查记录供按需核对，不需要重复实施或重新审查。
 在当前 checkout 内先核对 branch/HEAD、working/staged/untracked；不要默认切到另一工作树，
 也不要把下方归档路线中的旧 next-action、unknown 或授权状态当作当前执行指令。

@@ -655,6 +655,8 @@ class GateContractTests(unittest.TestCase):
         b.environment_assessment=env.inspect(now=3)['assessment']
         inspected=b.apply('inspect',now=3)
         self.assertEqual(inspected['status'],'unresolved')
+        env.inspect(now=3)
+        self.rejected(lambda:b.consume(inspected['receipt']),'assessment-current',b.model)
         env.inspect(now=4)
         self.rejected(lambda:b.consume(inspected['receipt']),'clock-rollback',b.model)
 

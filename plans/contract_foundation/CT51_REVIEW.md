@@ -55,3 +55,10 @@ scalars; the initial oversized-scalar fixture correctly hit the inherited scalar
 limit instead. All 35 tests/fixture IDs are frozen again, the 481-file no-Git export
 was rebuilt with matching hashes, and all four complete modes are running. Final
 complete validation and review remain before acceptance.
+
+Final semantic review found one test-coverage Minor: the consume negative moved
+the environment clock forward and only proved clock-rollback rejection. The same
+case now also replaces the CT50 assessment at the unchanged tick and verifies that
+the old receipt rejects as assessment-current, retaining the clock negative. The
+in-flight complete executions were stopped, not counted as passes; verification
+will restart from the strengthened frozen candidate.

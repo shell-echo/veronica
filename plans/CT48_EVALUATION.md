@@ -2,9 +2,10 @@
 
 ## Status and phases
 
-`in_progress / validation-and-review`. F09.3 finite Contract slice. Implementation
-is present; current/no-Git validation, independent review and local closeout remain.
-No push.
+`accepted / evaluation-slice-closed`. F09.3 finite Contract slice; implementation,
+current/no-Git validation, independent reviews and local delivery are complete.
+Remaining items **0**. Unpushed. Next: F10.1 Typed subject content under a separate
+indexed plan and its exact authority inputs; full Contract/Application remain open.
 
 ## Authority
 
@@ -103,3 +104,19 @@ Protected source/currentness/measurement premises are synthetic. Full typed F10/
 BP02/BP03/BP04 gateways, real assessment, source trust, physical handling/cleanup,
 concurrent durability and complete Contract/Application remain later work. A finite
 `satisfied` result is no platform Gate, readiness or production permission.
+
+## Completed validation and deviations
+
+Current and no-Git isolated runs each passed **28 tests / 28 fixture cases**. The
+unchanged reused CT07 regression passed **78 tests**. All 457 regular export files
+matched source hashes before and after; actual paths, Python/JSON syntax and
+`git diff --check` passed. All validation commands ended; owned scratch was removed.
+No runtime bytes changed after that verified combination.
+
+Final independent semantic and security/reliability reviews each report **0 Blocker /
+0 Major / 0 Minor**. The prior-applicability reason immutability Major is closed:
+only successful publication binds accepted reason references, while denied proposals
+do not reserve unissued references. A stale continuation-plan link Minor is also
+closed. No architectural deviation or new dependency was introduced. The finite
+fixed-point policy and protected-premise limits above remain explicit constraints,
+not proof of actual assessment, Gate, production readiness or approval.

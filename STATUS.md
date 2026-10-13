@@ -4,7 +4,7 @@
 
 **当前选定已接受 Blueprint 为 r27；BP01 执行状态机补全已按所有者确认的精确方案落库。**
 r27 包含闭合 WorkOrder／AgentRun 状态、转换和收敛规则；当前／无 Git strict accepted-consumption 均通过。
-实际交付的两份独立复核均为 0/0/0；CT06 执行状态机、CT07 Context／Workspace／恢复观察、CT08 Conversation／Memory 组合、CT09 Capability 身份／检查点、CT10 Provider 引用／生命周期消费、CT11 Artifact 身份／交付资格、CT12 Transformation、CT13 Skill、CT14 业务投影／准入、CT15 授权收缩／操作授权、CT16 Approval 使用／只缩小权限的控制、CT17 Credential 授权／材料释放、CT18 技术用量确认／Entry 应用、CT19 冲正／撤销／迟到原始项、CT20 Budget 授权／账本、CT21 Settlement 封账／重开／证明、CT22 数据分类／处理、CT23 同意／隐私、CT24 保留／保全／删除、CT25 脱敏／导出、CT26 内容安全、CT27 内容解释安全、CT28 Skill 安全、CT29 Artifact 扫描、CT30 事务发布／Inbox、CT31 会计决定应用、CT32 调度知识／外部副作用收敛、CT33 资源生命周期／Lease／fencing／时间、CT34 Provider 观察／物理交付／迁移、CT35 容量预留／有限公平性、CT36 平台事件／运维收敛、CT37 厂商中立可观测性、CT38 ReliabilityProfile、CT39 Module 生命周期、CT40 Provider 配置／激活、CT41 Skill 生命周期／互操作映射、CT42 Offering／确定性选择、CT43 Capability 语义完成、CT44 受限测试／资格鉴定、CT45 正式准入／目标集、CT46 Witness 场景／适用性及 CT47 独立性／执行切片均已完成并通过复审。CT01—CT05 是各自锁定 r26 的有限静态候选；
+实际交付的两份独立复核均为 0/0/0；CT06 执行状态机、CT07 Context／Workspace／恢复观察、CT08 Conversation／Memory 组合、CT09 Capability 身份／检查点、CT10 Provider 引用／生命周期消费、CT11 Artifact 身份／交付资格、CT12 Transformation、CT13 Skill、CT14 业务投影／准入、CT15 授权收缩／操作授权、CT16 Approval 使用／只缩小权限的控制、CT17 Credential 授权／材料释放、CT18 技术用量确认／Entry 应用、CT19 冲正／撤销／迟到原始项、CT20 Budget 授权／账本、CT21 Settlement 封账／重开／证明、CT22 数据分类／处理、CT23 同意／隐私、CT24 保留／保全／删除、CT25 脱敏／导出、CT26 内容安全、CT27 内容解释安全、CT28 Skill 安全、CT29 Artifact 扫描、CT30 事务发布／Inbox、CT31 会计决定应用、CT32 调度知识／外部副作用收敛、CT33 资源生命周期／Lease／fencing／时间、CT34 Provider 观察／物理交付／迁移、CT35 容量预留／有限公平性、CT36 平台事件／运维收敛、CT37 厂商中立可观测性、CT38 ReliabilityProfile、CT39 Module 生命周期、CT40 Provider 配置／激活、CT41 Skill 生命周期／互操作映射、CT42 Offering／确定性选择、CT43 Capability 语义完成、CT44 受限测试／资格鉴定、CT45 正式准入／目标集、CT46 Witness 场景／适用性、CT47 独立性／执行及 CT48 冻结后 Evaluation 切片均已完成并通过复审。CT01—CT05 是各自锁定 r26 的有限静态候选；
 完整 Contract、Application、平台 Kernel freeze、Gate、部署和生产批准尚未交付。
 
 ## 当前已接受架构与信任输入
@@ -459,18 +459,23 @@ member10 与 ADR-BP05-001-R1；实际重放 CT46 场景／适用性，冻结双�
 449 个导出文件前后匹配。执行前置循环、无执行计数和拒绝发布污染来源三项 Major 均关闭，
 最终语义与安全／可靠性独立复审各 **0/0/0**；命令已结束，临时文件已清理，本地提交未推送。
 见 [CT47 审查记录](plans/contract_foundation/CT47_REVIEW.md)。参考 oracle 与合成观察不构成真实实现证明。
-[CT48 F09.3 Evaluation](plans/CT48_EVALUATION.md) 当前 `in_progress / validation-and-review`，
-已锁定 r27 member10 与 ADR-BP05-004-R1，冻结后精确部署评估的有限候选已实现。
-当前／无 Git 验证、独立复审与本地收口待完成；不形成真实 EvaluationGate 或生产就绪结论。
-随后还有 F03/F04 与 F06 的剩余规则、F09.3—F11、
+[CT48 F09.3 Evaluation](plans/CT48_EVALUATION.md) 已 `accepted / evaluation-slice-closed`，
+本切片剩余 **0 项**。锁定 r27 member10 与 ADR-BP05-004-R1；不可变 Profile 冻结精确部署、
+14 类指标与重复执行策略，报告保留全部失败／未决／重试，独立条件决定只供 ProductionReadinessGate 消费。
+当前／无 Git 各 **28 测试／28 场景**，未变 CT07 **78** 项回归通过；457 个导出文件前后匹配。
+适用性理由引用绑定 Major 和续作入口 Minor 已关闭，最终安全／可靠性与语义独立复审各 **0/0/0**。
+验证命令已结束，临时文件已清理，本地提交未推送；见 [CT48 审查记录](plans/contract_foundation/CT48_REVIEW.md)。
+有限合成前提不形成真实 EvaluationGate 或生产就绪结论。
+下一项为 **F10.1 Typed subject content**，须另立实施计划并锁定对应权威输入。
+随后还有 F03/F04 与 F06 的剩余规则、F10—F11、
 F01 与各拥有者的完整组合、完整 Contract 收口和 Application；这些尚未拆成固定数量的实施步骤。
 完整拥有者决策、跨域组合和真实恢复／并发保证不能由有限 oracle 替代。
-CT01—CT05 保持各自已验证的 r26 输入；CT06—CT47 消费 r27；完整 Contract 组合时需要单独核对兼容性。
+CT01—CT05 保持各自已验证的 r26 输入；CT06—CT48 消费 r27；完整 Contract 组合时需要单独核对兼容性。
 F00.3 的 Blueprint 完整性与接受机制继续原样复用；新 Contract 包与接受规则待领域定义闭合后完成。
-CT00—CT47 各自剩余 0 项；完整 Contract 和项目整体尚未完成。
+CT00—CT48 各自剩余 0 项；完整 Contract 和项目整体尚未完成。
 
 继续工作时先读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)与 CT48 计划和后继切片必要权威输入。
-CT06—CT47 已关闭；其计划和审查记录供按需核对，不需要重复实施或重新审查。
+CT06—CT48 已关闭；其计划和审查记录供按需核对，不需要重复实施或重新审查。
 在当前 checkout 内先核对 branch/HEAD、working/staged/untracked；不要默认切到另一工作树，
 也不要把下方归档路线中的旧 next-action、unknown 或授权状态当作当前执行指令。
 换机按 [交接说明](plans/REPOSITORY_HANDOFF.md) 获取当前分支后执行同样读取顺序；
@@ -480,9 +485,10 @@ CT06—CT47 已关闭；其计划和审查记录供按需核对，不需要重�
 
 - 本机已从迁移 bundle 恢复并通过九资产锁校验、新工具环境准入及 CT10 6 场景／43 测试。2026-10-08 已通过 GitHub SSH 443 完成远端核对与 fetch；开发／备份分支仍与迁移交接一致，无新增上游提交。HTTPS 认证及 SSH 22 端口当前不可用，可经 `ssh.github.com:443` 并使用既有 `github.com` 主机密钥校验访问；本地成果尚未推送，推送仍需当次授权。
 
-- CT01-CT47 交付了有限基础 Schema／Fixture、执行、Context／Workspace／Conversation／Memory、Capability 身份／检查点、Provider 引用／生命周期消费、Artifact 身份／资格、Transformation 生命周期／完成、Skill 内容身份／分类、业务验证投影／准入、授权收缩／操作授权、Approval 原子使用／只缩小权限的控制、Credential 授权／材料释放、技术用量确认／Entry 应用、冲正／撤销／迟到原始项、Budget 授权／账本、Settlement 封账／重开／证明、数据分类／处理、同意／隐私、保留／保全／删除、脱敏／导出、内容安全、内容解释安全、Skill 安全、Artifact 扫描、事务发布／Inbox、会计决定应用、调度知识／外部副作用收敛、资源生命周期／Lease／fencing／时间、Provider 观察／物理交付／迁移、容量预留／有限公平性、平台事件／运维收敛、厂商中立可观测性、ReliabilityProfile、Module 生命周期、Provider 配置／激活、Skill 生命周期／互操作映射、Offering／确定性选择、Capability 语义完成、受限测试／资格鉴定、正式准入／目标集边界、Witness 场景／适用性、独立性／执行及组合参考模型；合成输入与串行 CAS 不证明真实认证、分布式并发或持久事务；其余领域契约、F01 与拥有者的完整组合、完整 ConformanceSuite 和 ContractArtifactGate 尚未交付；
+- CT01-CT48 交付了有限基础 Schema／Fixture、执行、Context／Workspace／Conversation／Memory、Capability 身份／检查点、Provider 引用／生命周期消费、Artifact 身份／资格、Transformation 生命周期／完成、Skill 内容身份／分类、业务验证投影／准入、授权收缩／操作授权、Approval 原子使用／只缩小权限的控制、Credential 授权／材料释放、技术用量确认／Entry 应用、冲正／撤销／迟到原始项、Budget 授权／账本、Settlement 封账／重开／证明、数据分类／处理、同意／隐私、保留／保全／删除、脱敏／导出、内容安全、内容解释安全、Skill 安全、Artifact 扫描、事务发布／Inbox、会计决定应用、调度知识／外部副作用收敛、资源生命周期／Lease／fencing／时间、Provider 观察／物理交付／迁移、容量预留／有限公平性、平台事件／运维收敛、厂商中立可观测性、ReliabilityProfile、Module 生命周期、Provider 配置／激活、Skill 生命周期／互操作映射、Offering／确定性选择、Capability 语义完成、受限测试／资格鉴定、正式准入／目标集边界、Witness 场景／适用性、独立性／执行、冻结后 Evaluation 及组合参考模型；合成输入与串行 CAS 不证明真实认证、分布式并发或持久事务；其余领域契约、F01 与拥有者的完整组合、完整 ConformanceSuite 和 ContractArtifactGate 尚未交付；
   后续 Application、集成、可靠性/安全/兼容、Kernel freeze 与部署/生产工作仍需各自验收。
 - CT09 底层 fixture checker 验证选中的 predicate 链；完整消费还需要排除同一 issuer／role／request 的冲突 current assertion。CT10 已在 Provider 与嵌套 CT09 消费入口补充检查，其它后继组合也必须落实该前置条件，不能把底层 primitive 单独作为完整拥有者裁决。
+- CT48 仅证明冻结 Profile、分组指标、完整运行历史与条件消费的有限规则；真实冻结／准入／部署前置、来源认证、会计当前 Entry／冲正、数据处理／导出和物理清理仍是受保护前提。不得将合成 permit 当作真实 owner 证明，或将满意结果提升为 EvaluationGate、生产就绪或生产批准；实际评估与完整 F10/F11 组合尚未交付。
 - CT47 仅证明合成受保护输入下的有限执行记录与条件结果；实际 BP02／BP03／BP04 网关、真实双实现运行、不同环境共同条件比较及 F10 证据信任尚未交付。缺失运行、未决报告、未知清理或待完成重试不能计为双实现；有限 `passed` 不授予 Witness、Gate 或生产成熟度。
 - CT46 仅证明受保护当前输入下的有限场景设计和适用性，opaque 分支／evaluator 的语义充分性、真实授权／来源认证与完整 F10 subject／environment 组合仍是边界。拒绝记录不取得来源事实权威；CT47 已提供有限执行记录与逐分支条件校验，真实执行、双实现独立性及来源证据闭包仍须后继实际组合证明。`mapping_complete` 只表示适用性映射完整，不是 Witness 通过或运行许可。
 - CT45 的激活链是逐请求的未认证投影，只验证该请求内部一致性；后继提案可修正旧主张，不能据此称为完整生命周期事实验证。BP05 freeze／ModuleAdmissionGate、正式拥有者真实组合、部署闭包当前性和可消费正式集合仍未实现。显式零公开目标与空激活提案均不减免 Kernel 或生产授权义务。

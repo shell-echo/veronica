@@ -1,5 +1,9 @@
 # 实施切片计划索引
 
+[CT47 独立性与执行](CT47_INDEPENDENCE_AND_EXECUTION.md)
+当前 `in_progress / validation`，实施 F09.2；锁定 accepted r27 member10
+与 ADR-BP05-001-R1，复用 CT46 场景／适用性。完整验证、独立审查和本地收口待完成。
+
 [CT46 Witness 场景与适用性](CT46_WITNESS_SCENARIO_AND_APPLICABILITY.md)
 已 `accepted / scenario-applicability-slice-closed`，本切片剩余 **0 项**。
 锁定 accepted r27 member10、member01 及 ADR-BP05-001-R1；不可变场景、独立适用性

@@ -1,0 +1,1375 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:veronica:ct47:unissued:witness-execution",
+  "$defs": {
+    "ref": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,8}$",
+          "not": {
+            "pattern": "[^0-9]"
+          }
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "minLength": 71,
+          "maxLength": 71
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "record": {
+      "type": "object",
+      "properties": {
+        "ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "payload": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "ref",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    "inputs": {
+      "type": "object",
+      "properties": {
+        "blueprint_revision": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "blueprint_digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "minLength": 71,
+          "maxLength": 71
+        },
+        "adr": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "adr_digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "minLength": 71,
+          "maxLength": 71
+        },
+        "contract_revision": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "contract_digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "minLength": 71,
+          "maxLength": 71
+        }
+      },
+      "required": [
+        "blueprint_revision",
+        "blueprint_digest",
+        "adr",
+        "adr_digest",
+        "contract_revision",
+        "contract_digest"
+      ],
+      "additionalProperties": false
+    },
+    "scope": {
+      "type": "object"
+    },
+    "identity": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 256
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "actor": {
+      "type": "object"
+    },
+    "config": {
+      "type": "object",
+      "properties": {
+        "owner_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "actor": {
+          "$ref": "#/$defs/actor"
+        },
+        "scope": {
+          "$ref": "#/$defs/scope"
+        },
+        "lineage": {
+          "type": "object"
+        },
+        "policy": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "witness-execution-policy"
+                }
+              }
+            }
+          ]
+        },
+        "clock": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "clock"
+                }
+              }
+            }
+          ]
+        },
+        "epoch": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "inputs": {
+          "$ref": "#/$defs/inputs"
+        }
+      },
+      "required": [
+        "owner_id",
+        "actor",
+        "scope",
+        "lineage",
+        "policy",
+        "clock",
+        "epoch",
+        "inputs"
+      ],
+      "additionalProperties": false
+    },
+    "implementation": {
+      "type": "object",
+      "properties": {
+        "ref": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "witness-implementation"
+                }
+              }
+            }
+          ]
+        },
+        "role": {
+          "enum": [
+            "real-thin",
+            "reference",
+            "probe",
+            "mock",
+            "replay",
+            "wrapper"
+          ]
+        },
+        "source": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "implementation-source"
+                }
+              }
+            }
+          ]
+        },
+        "build": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "implementation-build"
+                }
+              }
+            }
+          ]
+        },
+        "dependencies": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "implementation-dependencies"
+                }
+              }
+            }
+          ]
+        },
+        "engine": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "authoritative-engine"
+                }
+              }
+            }
+          ]
+        },
+        "state_model": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "state-model"
+                }
+              }
+            }
+          ]
+        },
+        "transport": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "transport-model"
+                }
+              }
+            }
+          ]
+        },
+        "lifetime": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "lifetime-model"
+                }
+              }
+            }
+          ]
+        },
+        "adapter": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "adapter-mapping"
+                }
+              }
+            }
+          ]
+        },
+        "failure": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "independent-failure-evidence"
+                }
+              }
+            }
+          ]
+        },
+        "work": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "actual-work-evidence"
+                }
+              }
+            }
+          ]
+        },
+        "consumer": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "normalized-consumer"
+                }
+              }
+            }
+          ]
+        },
+        "contract": {
+          "$ref": "#/$defs/inputs"
+        },
+        "environment": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "environment-revision"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "required": [
+        "ref",
+        "role",
+        "source",
+        "build",
+        "dependencies",
+        "engine",
+        "state_model",
+        "transport",
+        "lifetime",
+        "adapter",
+        "failure",
+        "work",
+        "consumer",
+        "contract",
+        "environment"
+      ],
+      "additionalProperties": false
+    },
+    "schedule": {
+      "type": "object",
+      "properties": {
+        "execution": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "witness-execution"
+                }
+              }
+            }
+          ]
+        },
+        "implementation": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "witness-implementation"
+                }
+              }
+            }
+          ]
+        },
+        "repetition": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 15
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        }
+      },
+      "required": [
+        "execution",
+        "implementation",
+        "repetition",
+        "seed"
+      ],
+      "additionalProperties": false
+    },
+    "plan": {
+      "type": "object",
+      "properties": {
+        "scenario": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "witness-scenario"
+                }
+              }
+            }
+          ]
+        },
+        "mapping": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "witness-applicability"
+                }
+              }
+            }
+          ]
+        },
+        "subject": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "kernel-baseline"
+                }
+              }
+            }
+          ]
+        },
+        "environment": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "environment-revision"
+                }
+              }
+            }
+          ]
+        },
+        "fixture": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "witness-fixture"
+                }
+              }
+            }
+          ]
+        },
+        "consumer": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "normalized-consumer"
+                }
+              }
+            }
+          ]
+        },
+        "contract": {
+          "$ref": "#/$defs/inputs"
+        },
+        "evaluator": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "evaluator-definition"
+                }
+              }
+            }
+          ]
+        },
+        "ordering": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "ordering-definition"
+                }
+              }
+            }
+          ]
+        },
+        "fault_schedule": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "fault-schedule"
+                }
+              }
+            }
+          ]
+        },
+        "implementations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/implementation"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "schedule": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/schedule"
+          },
+          "minItems": 2,
+          "maxItems": 32
+        },
+        "measurement": {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "enum": [
+                "deterministic",
+                "nondeterministic"
+              ]
+            },
+            "profile": {
+              "allOf": [
+                {
+                  "$ref": "#/$defs/ref"
+                },
+                {
+                  "properties": {
+                    "kind": {
+                      "const": "witness-measurement-policy"
+                    }
+                  }
+                }
+              ]
+            },
+            "minimum": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647
+            },
+            "maximum": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647
+            },
+            "uncertainty_max": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647
+            }
+          },
+          "required": [
+            "mode",
+            "profile",
+            "minimum",
+            "maximum",
+            "uncertainty_max"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "scenario",
+        "mapping",
+        "subject",
+        "environment",
+        "fixture",
+        "consumer",
+        "contract",
+        "evaluator",
+        "ordering",
+        "fault_schedule",
+        "implementations",
+        "schedule",
+        "measurement"
+      ],
+      "additionalProperties": false
+    },
+    "observation": {
+      "type": "object",
+      "properties": {
+        "interface": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "observation-interface"
+                }
+              }
+            }
+          ]
+        },
+        "source": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "owner-observation-source"
+                }
+              }
+            }
+          ]
+        },
+        "source_kind": {
+          "enum": [
+            "authoritative",
+            "recording",
+            "telemetry"
+          ]
+        },
+        "fact": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "observed-owner-fact"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "required": [
+        "interface",
+        "source",
+        "source_kind",
+        "fact"
+      ],
+      "additionalProperties": false
+    },
+    "branch_result": {
+      "type": "object",
+      "properties": {
+        "branch": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "witness-branch"
+                }
+              }
+            }
+          ]
+        },
+        "owner": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "source-owner-declaration"
+                }
+              }
+            }
+          ]
+        },
+        "outcome": {
+          "$ref": "#/$defs/ref"
+        },
+        "absence": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "validity": {
+          "enum": [
+            "verified",
+            "invalid",
+            "unknown"
+          ]
+        },
+        "observations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/observation"
+          },
+          "minItems": 0,
+          "maxItems": 8
+        },
+        "measurement": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 2147483647
+        }
+      },
+      "required": [
+        "branch",
+        "owner",
+        "outcome",
+        "absence",
+        "validity",
+        "observations",
+        "measurement"
+      ],
+      "additionalProperties": false
+    },
+    "replacement": {
+      "type": "object",
+      "properties": {
+        "case": {
+          "enum": [
+            "positive-parity",
+            "duplicate-idempotency",
+            "cancellation",
+            "failure",
+            "partial-unknown",
+            "recovery"
+          ]
+        },
+        "verdict": {
+          "enum": [
+            "passed",
+            "failed",
+            "unresolved"
+          ]
+        },
+        "evidence": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "replacement-observation"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "required": [
+        "case",
+        "verdict",
+        "evidence"
+      ],
+      "additionalProperties": false
+    },
+    "report": {
+      "type": "object",
+      "properties": {
+        "execution": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "witness-execution"
+                }
+              }
+            }
+          ]
+        },
+        "plan": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "witness-execution-plan"
+                }
+              }
+            }
+          ]
+        },
+        "scenario": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "witness-scenario"
+                }
+              }
+            }
+          ]
+        },
+        "subject": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "kernel-baseline"
+                }
+              }
+            }
+          ]
+        },
+        "implementation": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "witness-implementation"
+                }
+              }
+            }
+          ]
+        },
+        "environment": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "environment-revision"
+                }
+              }
+            }
+          ]
+        },
+        "fixture": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "witness-fixture"
+                }
+              }
+            }
+          ]
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "evaluator": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "evaluator-definition"
+                }
+              }
+            }
+          ]
+        },
+        "fault_schedule": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "fault-schedule"
+                }
+              }
+            }
+          ]
+        },
+        "branches": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/branch_result"
+          },
+          "minItems": 0,
+          "maxItems": 128
+        },
+        "replacement": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/replacement"
+          },
+          "minItems": 0,
+          "maxItems": 6
+        },
+        "cleanup": {
+          "enum": [
+            "complete",
+            "incomplete",
+            "unknown"
+          ]
+        },
+        "uncertainty": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 2147483647
+        }
+      },
+      "required": [
+        "execution",
+        "plan",
+        "scenario",
+        "subject",
+        "implementation",
+        "environment",
+        "fixture",
+        "seed",
+        "evaluator",
+        "fault_schedule",
+        "branches",
+        "replacement",
+        "cleanup",
+        "uncertainty"
+      ],
+      "additionalProperties": false
+    },
+    "publish": {
+      "type": "object",
+      "properties": {
+        "plan": {
+          "$ref": "#/$defs/record"
+        }
+      },
+      "required": [
+        "plan"
+      ],
+      "additionalProperties": false
+    },
+    "start": {
+      "type": "object",
+      "properties": {
+        "execution": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "witness-execution"
+                }
+              }
+            }
+          ]
+        },
+        "scheduled": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "witness-execution"
+                }
+              }
+            }
+          ]
+        },
+        "retry_of": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "execution",
+        "scheduled",
+        "retry_of",
+        "reason"
+      ],
+      "additionalProperties": false
+    },
+    "finish": {
+      "type": "object",
+      "properties": {
+        "report": {
+          "$ref": "#/$defs/record"
+        }
+      },
+      "required": [
+        "report"
+      ],
+      "additionalProperties": false
+    },
+    "evaluate": {
+      "type": "object",
+      "properties": {
+        "plan": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "witness-execution-plan"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "required": [
+        "plan"
+      ],
+      "additionalProperties": false
+    },
+    "consume": {
+      "type": "object",
+      "properties": {
+        "plan": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "witness-execution-plan"
+                }
+              }
+            }
+          ]
+        },
+        "result": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "witness-result"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "required": [
+        "plan",
+        "result"
+      ],
+      "additionalProperties": false
+    },
+    "guard": {
+      "type": "object",
+      "properties": {
+        "role": {
+          "enum": [
+            "authorization",
+            "admission",
+            "limits",
+            "current",
+            "evidence",
+            "independence",
+            "cleanup"
+          ]
+        },
+        "issuer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "source": {
+          "$ref": "#/$defs/ref"
+        },
+        "previous": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "command": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "outcome": {
+          "enum": [
+            "permit",
+            "deny",
+            "unknown"
+          ]
+        },
+        "observed_at": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "expires_at": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        }
+      },
+      "required": [
+        "role",
+        "issuer",
+        "source",
+        "previous",
+        "command",
+        "outcome",
+        "observed_at",
+        "expires_at"
+      ],
+      "additionalProperties": false
+    },
+    "request": {
+      "type": "object",
+      "properties": {
+        "issuer": {
+          "const": "BP05-WitnessExecution"
+        },
+        "actor": {
+          "$ref": "#/$defs/actor"
+        },
+        "scope": {
+          "$ref": "#/$defs/scope"
+        },
+        "policy": {
+          "$ref": "#/$defs/ref"
+        },
+        "clock": {
+          "$ref": "#/$defs/ref"
+        },
+        "epoch": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "idempotency": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "expected": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "now": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "action": {
+          "enum": [
+            "publish",
+            "start",
+            "finish",
+            "evaluate",
+            "consume"
+          ]
+        },
+        "data": {
+          "type": "object"
+        },
+        "proof_cut": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        }
+      },
+      "required": [
+        "issuer",
+        "actor",
+        "scope",
+        "policy",
+        "clock",
+        "epoch",
+        "idempotency",
+        "expected",
+        "now",
+        "action",
+        "data",
+        "proof_cut"
+      ],
+      "additionalProperties": false
+    },
+    "envelope": {
+      "type": "object",
+      "properties": {
+        "request": {
+          "$ref": "#/$defs/request"
+        },
+        "guards": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/record"
+          },
+          "minItems": 0,
+          "maxItems": 7
+        },
+        "applicability": {
+          "type": [
+            "object",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "request",
+        "guards",
+        "applicability"
+      ],
+      "additionalProperties": false
+    },
+    "envelope_small": {
+      "type": "object",
+      "properties": {
+        "request": {
+          "$ref": "#/$defs/request"
+        },
+        "guards": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/record"
+          },
+          "minItems": 0,
+          "maxItems": 7
+        },
+        "applicability": {
+          "type": [
+            "object",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "request",
+        "guards",
+        "applicability"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

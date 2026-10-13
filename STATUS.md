@@ -451,7 +451,9 @@ member10、member01 与 ADR-BP05-001-R1；独立场景／适用性拥有者、11
 441 个导出文件前后匹配。拒绝请求占用未发布版本／污染当前性问题已关闭，
 最终语义与安全／可靠性独立复审均 **0/0/0**；临时文件已清理，所有命令结束。
 本地提交，未推送；见 [CT46 审查记录](plans/contract_foundation/CT46_REVIEW.md)。
-下一项为 **F09.2 Independence and execution**，必须另立计划，不能把参考 oracle 算作真实实现。
+[CT47 F09.2 独立性与执行](plans/CT47_INDEPENDENCE_AND_EXECUTION.md) 当前
+`in_progress / validation`。已索引独立计划并实现有限执行记录／条件结果模型，
+正在完成测试、无 Git 验证和独立审查；不能把参考 oracle 或合成观察算作真实实现证明。
 随后还有 F03/F04 与 F06 的剩余规则、F09.2—F11、
 F01 与各拥有者的完整组合、完整 Contract 收口和 Application；这些尚未拆成固定数量的实施步骤。
 完整拥有者决策、跨域组合和真实恢复／并发保证不能由有限 oracle 替代。

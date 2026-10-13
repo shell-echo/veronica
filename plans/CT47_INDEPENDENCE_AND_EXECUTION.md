@@ -2,8 +2,10 @@
 
 ## Status and phases
 
-`in_progress / validation`. F09.2 only. Implementation and encoding are in place;
-current/no-Git validation, independent review and local closeout remain. No push is authorized.
+`in_progress / validation`. F09.2 only. Three material review findings have candidate
+fixes: phase-specific execution prerequisites, actual execution closure before
+pair counting, and denied first proof adoption. Repaired current/no-Git validation,
+independent re-review and local closeout remain. No push is authorized.
 
 ## Authority
 
@@ -34,6 +36,10 @@ yield zero extension rows only; this profile always retains the Kernel pair.
 Record each planned repetition with a unique execution identity, independently
 authorized start and immutable finish. Admission, resource/data restrictions,
 observation authenticity/currentness and cleanup remain protected owner premises.
+Start requires only pre-execution predicates and prior cleanup; per-run finish does
+not wait for aggregate pair independence. Missing runs, unresolved evidence, cleanup
+or pending retries cannot produce a pair count. A denied initial publication cannot
+adopt an upstream proof owner or reserve its source identities.
 No real implementation, external test work or side effect is launched here.
 
 Each required branch preserves exact owner/interface/source observations and a
@@ -80,7 +86,9 @@ Check exact paths, `git diff --check`, strict schemas/identity/Digests, real CT4
 receipt replay, all required branches/repetitions, wrong owner/subject/admission,
 reference/probe/shared-engine counting, negative absence, invalid/ambiguous evidence,
 cleanup, drift, retry preservation, no cherry-picking, idempotency/CAS/crash/recovery
-and detached views. Current and no-Git isolated tests/fixtures must both pass;
+and detached views. Explicitly cover phase-specific guards, zero/partial/pending-retry
+counting, denied first proof recovery and post-adoption owner/history continuity.
+Current and no-Git isolated tests/fixtures must both pass;
 source/export hashes match before and after; unchanged CT46 regressions pass.
 Final independent semantic and security/reliability reviews inspect exact candidate
 Commit; all material findings close before acceptance. Manual Python uses `-I -S -B`.

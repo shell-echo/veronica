@@ -2,8 +2,13 @@
 
 ## Current disposition
 
-`in_progress`. F09.2 finite Contract candidate; current/no-Git full validation,
-independent semantic and security/reliability review and local closeout remain.
+`in_progress / repair`. F09.2 finite Contract candidate. Initial semantic review found
+0 Blocker / 2 Major / 0 Minor; initial security/reliability review found 0 / 3 / 0,
+including the same two semantic findings. Three distinct Major findings require
+repair and independent closure: start/finish required future pair evidence; pair
+counting did not require execution closure; denied initial publication adopted the
+upstream proof owner/history. Current/no-Git full runs were interrupted after the
+findings and provide no completed suite result. Repaired validation and review remain.
 The unchanged CT46 regression passed 32 tests and 32 fixture cases.
 
 ## Scope and ownership

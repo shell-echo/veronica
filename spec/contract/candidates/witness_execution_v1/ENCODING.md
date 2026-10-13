@@ -12,9 +12,12 @@ against accepted member bytes, not supplied by a caller.
 A proof contains a CT46 applicability config, complete append-only history and last
 `consume` receipt. Replay checks the real nested Scenario consumption, all fifteen
 mandatory obligations, exact subject/scenario/environment, zero extension rows and
-same clock observation. Subsequent proofs cannot change owner/context, rewind or
-fork known history. Only replay-verified bindings acquire source identity authority;
-raw rejected request references cannot reserve unknown source identities.
+same clock observation. Only a current, authorized plan publication adopts the initial
+upstream owner, history and verified bindings. A denied first publication remains in
+the audit journal without reserving that owner or its source identities. After adoption,
+proofs cannot change owner/context, rewind or fork known history; replay-verified facts
+advance the source high water even when another predicate denies the current action.
+Raw rejected request references cannot reserve unknown source identities.
 
 ## Protected premises
 
@@ -26,9 +29,9 @@ Command-bound, sole-owner, monotonic protected source records use roles:
 | admission | Current admitted BP02 MinimumTestAdmissionDecision for the exact implementation source/build/configuration, scenario/fixture, test-only purpose and environment. No unresolved prior effects; never business admission. |
 | limits | Enforceable exact resource/isolation, data, Credential/network/file/process limits from the selected scenario, admitted subject and execution policy. |
 | current | Current exact environment, implementation inputs, scenario and source cut; no incompatible drift. |
-| evidence | Authentic, complete, unambiguous source-owner observations, authorized interfaces and replacement cases; no recording or telemetry promoted to authoritative state. |
+| evidence | Authentic, complete, unambiguous source-owner observations, authorized interfaces and the current run's required replacement-case observations; no recording or telemetry promoted to authoritative state. |
 | independence | Actual work and state/lifetime ownership by both real thin implementations, materially different engines and independent failure behavior, unchanged normalized consumer/Contract, required common conditions. Different names/source Digests alone do not satisfy this role. |
-| cleanup | Current actual cleanup/reconciliation at the admitted owner boundary, including prior runs and this report; no unresolved effects. |
+| cleanup | Current actual cleanup/reconciliation at the admitted owner boundary: prior runs before start, the current run at finish, and all runs at evaluation/consumption; no unresolved effects. |
 
 These are explicitly synthetic protected premises of the finite model, not signatures
 or implementations of those authorities. Missing/expired/stale predicates are unknown.
@@ -40,6 +43,10 @@ Each protected row binds the canonical config/request (including proof cut), pri
 role head, source identity/revision, outcome and bounded clock validity. A repeated
 source revision cannot change its command or outcome. All actions require their
 own new command-bound predicates; start cannot consume admission as authorization.
+Publication requires authorization/current/limits. Start additionally requires admission
+and prior cleanup, without predicting execution evidence or pair independence. Finish
+requires authorization/admission/limits/current/evidence/cleanup; it does not require the
+other implementation to have run. Evaluation and consumption require all seven roles.
 
 ## Frozen plans and implementation counting
 
@@ -51,6 +58,11 @@ transport/lifetime, adapter mapping, actual-work and independent-failure evidenc
 Reference/probe/mock/replay/wrapper roles do not count. The same authoritative engine
 identity never counts twice, even at different revisions. Shared ordinary dependencies
 are allowed. Different engines still need the protected substantive independence proof.
+Conditional counting also requires all scheduled executions and any retries to have
+immutable reports, conclusive complete evidence and verified complete cleanup. Missing
+runs, unresolved reports or pending retries yield independence unresolved and count zero.
+A conclusive failed run can demonstrate actual work and contribute to the pair proof,
+but its failure remains in the aggregate; it never becomes Witness success.
 
 This profile chooses one common exact environment for both implementations; member11
 allows distinct admitted environments only with explicit common-condition comparison,
@@ -67,7 +79,7 @@ CT47 does not invent quality metrics or perform F09.3 product Evaluation.
 
 `publish` freezes the plan only under current CT46 and required positive predicates.
 `start` reserves the next exact planned execution under independent current admission,
-authorization and all other predicates. It launches no work. A later start is blocked
+authorization, limits, current inputs and prior cleanup. It launches no work. A later start is blocked
 until every earlier start has a completed report and verified complete cleanup.
 A retry has a distinct identity plus exact previous execution and reason, retains the
 same scheduled implementation/seed, and cannot replace the original planned result.
@@ -79,7 +91,10 @@ kinds and protected observed facts. Missing branches or observations yield unres
 A negative/fault case requires the expected outcome or an allowed unresolved outcome
 and observed absence of unauthorized effect. Wrong outcomes or effects fail. Invalid,
 ambiguous or no longer current evidence cannot pass. All six replacement cases retain
-individual verdicts. Cleanup incomplete/unknown prevents passing and further starts.
+the current run's observations and individual verdicts; completed cross-implementation
+comparison belongs to the aggregate independence premise. A finish remains recordable
+after authorization/admission/currentness is lost, with an unresolved result; it cannot
+authorize further work. Cleanup incomplete/unknown prevents passing and further starts.
 
 `evaluate` preserves every planned and retry verdict, complete report closure and
 nondeterministic distributions with every seed/value/uncertainty. Any unresolved member

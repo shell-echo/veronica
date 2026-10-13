@@ -67,7 +67,9 @@ def bounded(e):
 
 def command(config_digest,q):return c.digest([config_digest,q])
 def roles(action):
-    return tuple(OWNERS) if action in ('start','finish','evaluate','consume') else ('authorization','current','limits')
+    if action=='start':return ('authorization','admission','limits','current','cleanup')
+    if action=='finish':return ('authorization','admission','limits','current','evidence','cleanup')
+    return tuple(OWNERS) if action in ('evaluate','consume') else ('authorization','current','limits')
 def fold(verdicts):
     # Missing/invalid evidence cannot support a conclusive all-inputs result.
     return 'unresolved' if 'unresolved' in verdicts else ('failed' if 'failed' in verdicts else 'passed')
@@ -163,7 +165,7 @@ class Model:
             self._store(row,True);self._source_claims[c.key(source)]=claim;self._guard_heads[role]=row['ref']
             if not stale:self._sources[role]=source
         return {role:verdicts.get(role,'unknown') for role in roles(q['action'])}
-    def _proof(self,proof,plan):
+    def _proof(self,proof,plan,may_adopt=False):
         if proof is None:return False,None
         cfg=proof['config'];history=proof['history'];identity=c.digest(cfg)
         UPSTREAM_SCHEMAS.check(cfg,'config');self.schemas.check(proof['receipt'],'ref')
@@ -179,13 +181,17 @@ class Model:
                          '62d09c7d2d069e0465e505e9462b8e0c1786ed335c6b7daa306e0024cd4bdaf0')
         replay=json.loads(_replay_proof(json.dumps(proof,sort_keys=True,separators=(',',':'),allow_nan=False).encode()))
         receipt=replay['receipt']
-        self._proof_identity=identity;self._proof_history=copy.deepcopy(history)
-        for r in replay['bindings']:self._bind(r)
         scenario=replay['scenario'] if replay['scenario_ref']==plan['scenario'] else None
         a=receipt['assessment']
         valid=(replay['now']==self._now and receipt['mapping_complete'] and receipt['scenario_current']
                and receipt['mapping']==plan['mapping'] and receipt['extension_members']==[]
                and all(a[k]==plan[k] for k in ('scenario','subject','environment')) and scenario is not None)
+        # A denied first publication cannot select an upstream owner or reserve
+        # its identities. Once adopted, verified facts still advance monotonically
+        # even when another current predicate denies this particular command.
+        if self._proof_identity is not None or (may_adopt and valid):
+            self._proof_identity=identity;self._proof_history=copy.deepcopy(history)
+            for r in replay['bindings']:self._bind(r)
         return valid,scenario
     def _validate_plan(self,row,scenario):
         p=row['payload'];self.schemas.check(p,'plan')
@@ -270,7 +276,14 @@ class Model:
     def _assess(self,ready,guards):
         p=self._plan_payload();a,b=p['implementations'];real=[x for x in (a,b) if x['role']=='real-thin']
         structural=len(real)==2 and a['engine']['id']!=b['engine']['id']
-        independence='unresolved' if guards['independence']!='permit' else ('passed' if structural else 'failed')
+        # Descriptors alone never prove two executions. A conclusive failed run
+        # may demonstrate actual work, but missing/ambiguous evidence or pending
+        # retries cannot contribute to independence counting.
+        complete=(all(s['execution']['id'] in self._reports for s in p['schedule'])
+                  and all(identity in self._reports for identity in self._starts)
+                  and all(e['verdict']!='unresolved' and e['cleanup']=='complete' for e in self._reports.values()))
+        independence=('failed' if not structural else
+                      ('passed' if ready and complete and guards['independence']=='permit' else 'unresolved'))
         rows=[];verdicts=[independence];distributions=[];deterministic={};conflicts=[]
         for selected in p['schedule']:
             entry=self._reports.get(selected['execution']['id'])
@@ -315,7 +328,8 @@ class Model:
         if action=='publish':
             need(self._plan is None,'immutable-plan');p=d['plan']['payload'];self.schemas.check(p,'plan')
         else:need(self._plan is not None,'missing-plan');p=self._plan_payload()
-        current,scenario=self._proof(e['applicability'],p)
+        current,scenario=self._proof(e['applicability'],p,
+                                     may_adopt=action=='publish' and all(x=='permit' for x in guards.values()))
         ready=current and all(x=='permit' for x in guards.values())
         if action=='publish':
             self._validate_plan(d['plan'],scenario)

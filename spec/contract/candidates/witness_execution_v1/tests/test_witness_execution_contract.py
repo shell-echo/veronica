@@ -17,12 +17,15 @@ def ref(kind,name='one',revision='1'):
     return dict(kind=kind,id=name,revision=revision,digest=c.digest([kind,name,revision]))
 
 
-def actual_applicability():
+def actual_applicability(owner_id='applicability-one'):
     """Return an actual CT46 scenario, assessment, and fresh consume receipt."""
     scenario=up.Builder()
     assert scenario.decision(scenario.apply())['usable']
     scenario_proof=scenario.proof()
     applicability=up.Builder('applicability')
+    if owner_id!=applicability.config['owner_id']:
+        applicability.config['owner_id']=owner_id
+        applicability.model=v.Model(applicability.config)
     assessed=applicability.apply('evaluate',proof=scenario_proof,now=2)
     assert applicability.decision(assessed)['mapping_complete']
     scenario_proof=scenario.proof()
@@ -365,6 +368,7 @@ class WitnessExecutionTests(unittest.TestCase):
         b=self.builder();b.publish();b.start()
         result=b.decision(b.apply('evaluate'))
         self.assertEqual(result['verdict'],'unresolved')
+        self.assertEqual(result['counted'],0)
         self.assertEqual([x['verdict'] for x in result['executions']],['unresolved']*4)
         result=b.decision(b.finish(cleanup='incomplete'))
         self.assertEqual(result['verdict'],'unresolved')
@@ -401,6 +405,7 @@ class WitnessExecutionTests(unittest.TestCase):
                          ['failed','passed','passed','passed'])
         self.assertEqual(evaluated['executions'][-1]['verdict'],'passed')
         self.assertEqual(evaluated['verdict'],'failed')
+        self.assertEqual(evaluated['counted'],2)
 
     def test_pending_retry_cannot_be_erased_by_a_successful_first_report(self):
         b=self.builder();b.publish();b.start();b.finish()
@@ -412,6 +417,66 @@ class WitnessExecutionTests(unittest.TestCase):
         evaluated=b.decision(b.apply('evaluate'))
         self.assertEqual(evaluated['executions'][-1]['verdict'],'unresolved')
         self.assertEqual(evaluated['verdict'],'unresolved')
+        self.assertEqual(evaluated['counted'],0)
+
+    def test_start_and_finish_do_not_require_post_work_evidence(self):
+        self.assertNotIn('evidence',w.roles('start'))
+        self.assertNotIn('independence',w.roles('start'))
+        self.assertNotIn('independence',w.roles('finish'))
+        b=self.builder();b.publish()
+        empty=b.decision(b.apply('evaluate'))
+        self.assertEqual(empty['counted'],0)
+        self.assertEqual(empty['independence'],'unresolved')
+        selected=b.plan['payload']['schedule'][0]['execution']
+        data=dict(execution=selected,scheduled=selected,retry_of=None,reason=None)
+        started=b.decision(b.apply('start',data=data,omit=('evidence','independence')))
+        self.assertTrue(started['started'])
+        finished=b.decision(b.apply('finish',data=dict(report=b.report_row()),
+                                      omit=('independence',)))
+        self.assertEqual(finished['verdict'],'passed')
+        partial=b.decision(b.apply('evaluate'))
+        self.assertEqual(partial['counted'],0)
+        self.assertEqual(partial['independence'],'unresolved')
+        unresolved=b.decision(b.apply('evaluate',omit=('evidence','independence')))
+        self.assertEqual(unresolved['counted'],0)
+        self.assertEqual(unresolved['verdict'],'unresolved')
+
+    def test_lost_authorization_still_records_conclusive_unknown_finish(self):
+        b=self.builder();b.publish();b.start()
+        finished=b.decision(b.apply('finish',data=dict(report=b.report_row()),
+                                      outcomes={'authorization':'deny'}))
+        self.assertEqual(finished['verdict'],'unresolved')
+        self.assertEqual(len(b.model._reports),1)
+        self.assertEqual(len(finished['branches']),31)
+        self.assertEqual({x['verdict'] for x in finished['branches']},{'unresolved'})
+        for index in range(1,4):
+            b.start(index);b.finish(index)
+        result=b.decision(b.apply('evaluate'))
+        self.assertEqual(len(result['retained_reports']),4)
+        self.assertEqual(result['counted'],0)
+        self.assertEqual(result['independence'],'unresolved')
+        self.assertEqual(result['verdict'],'unresolved')
+
+    def test_denied_first_publish_can_adopt_distinct_valid_ct46_owner(self):
+        b=self.builder();first=copy.deepcopy(b.proof)
+        denied=b.decision(b.apply(outcomes={'authorization':'deny'}))
+        self.assertFalse(denied['published'])
+        self.assertIsNone(b.model._proof_identity)
+        self.assertEqual(b.model._proof_history,[])
+        self.assertNotIn(c.key(first['receipt']),b.model._bindings)
+        alternative,scenario=actual_applicability('applicability-two')
+        self.assertNotEqual(first['config']['owner_id'],alternative['config']['owner_id'])
+        b.proof=alternative;b.scenario=scenario
+        b.plan=b.plan_row('deterministic',('real-thin','real-thin'),('engine-a','engine-b'))
+        accepted=b.decision(b.apply())
+        self.assertTrue(accepted['published'])
+        self.assertEqual(b.model._proof_identity,c.digest(alternative['config']))
+        self.assertNotIn(c.key(first['receipt']),b.model._bindings)
+        self.reject(b,b.envelope('evaluate',proof=first,
+            data=dict(plan=b.model._plan)),'applicability-owner')
+        rolled=copy.deepcopy(alternative);rolled['history'].pop()
+        self.reject(b,b.envelope('evaluate',proof=rolled,
+            data=dict(plan=b.model._plan)),'proof-rollback')
 
     def test_deterministic_repeat_conflict_is_explicit_and_fails(self):
         b=self.builder();b.publish()

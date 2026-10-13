@@ -466,7 +466,9 @@ member10 与 ADR-BP05-001-R1；实际重放 CT46 场景／适用性，冻结双�
 适用性理由引用绑定 Major 和续作入口 Minor 已关闭，最终安全／可靠性与语义独立复审各 **0/0/0**。
 验证命令已结束，临时文件已清理，本地提交未推送；见 [CT48 审查记录](plans/contract_foundation/CT48_REVIEW.md)。
 有限合成前提不形成真实 EvaluationGate 或生产就绪结论。
-下一项为 **F10.1 Typed subject content**，须另立实施计划并锁定对应权威输入。
+[CT49 F10.1 类型化主体内容](plans/CT49_TYPED_SUBJECT_CONTENT.md) 当前 `in_progress / validation-and-review`，
+已锁定 member11 与两项适用 ADR；九分支内容解析和当前 39 测试／39 场景已完成，
+无 Git 验证、独立审查及本地收口进行中。
 随后还有 F03/F04 与 F06 的剩余规则、F10—F11、
 F01 与各拥有者的完整组合、完整 Contract 收口和 Application；这些尚未拆成固定数量的实施步骤。
 完整拥有者决策、跨域组合和真实恢复／并发保证不能由有限 oracle 替代。
@@ -474,7 +476,7 @@ CT01—CT05 保持各自已验证的 r26 输入；CT06—CT48 消费 r27；完�
 F00.3 的 Blueprint 完整性与接受机制继续原样复用；新 Contract 包与接受规则待领域定义闭合后完成。
 CT00—CT48 各自剩余 0 项；完整 Contract 和项目整体尚未完成。
 
-继续工作时先读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)与 CT48 计划和后继切片必要权威输入。
+继续工作时先读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)与 CT49 计划和后继切片必要权威输入。
 CT06—CT48 已关闭；其计划和审查记录供按需核对，不需要重复实施或重新审查。
 在当前 checkout 内先核对 branch/HEAD、working/staged/untracked；不要默认切到另一工作树，
 也不要把下方归档路线中的旧 next-action、unknown 或授权状态当作当前执行指令。

@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT49 类型化主体内容](CT49_TYPED_SUBJECT_CONTENT.md)
+当前 `in_progress / validation-and-review`，实施 F10.1；锁定 accepted r27 member11、
+ADR-BP00-004-R2 与 ADR-BP05-002-R1，九分支内容解析与完整文件闭包先于适用性。
+实现与当前 39 测试／39 场景已完成；无 Git 验证、独立审查和本地收口待完成。
+
 [CT48 冻结后 Evaluation](CT48_EVALUATION.md)
 已 `accepted / evaluation-slice-closed`，本切片剩余 **0 项**。
 锁定 accepted r27 member10 与 ADR-BP05-004-R1；不可变 Profile、14 类指标、完整运行／重试历史、

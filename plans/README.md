@@ -1,9 +1,13 @@
 # 实施切片计划索引
 
 [CT49 类型化主体内容](CT49_TYPED_SUBJECT_CONTENT.md)
-当前 `in_progress / validation-and-review`，实施 F10.1；锁定 accepted r27 member11、
+已 `accepted / typed-subject-content-slice-closed`，本切片剩余 **0 项**。
+实施 F10.1；锁定 accepted r27 member11、
 ADR-BP00-004-R2 与 ADR-BP05-002-R1，九分支内容解析与完整文件闭包先于适用性。
-实现与当前 39 测试／39 场景已完成；无 Git 验证、独立审查和本地收口待完成。
+当前／无 Git 各 **39 测试／39 场景**，未变 CT01 **32** 项回归通过；465 个导出文件前后匹配。
+目录扫描资源边界 Major 已关闭，两份最终独立复审均 **0/0/0**。
+本地提交，未推送。下一项为 **F10.2 Environment**，须另立实施计划。
+原始成员完整性与受保护当前快照不形成有效 Contract、真实来源认证或 Gate 通过。
 
 [CT48 冻结后 Evaluation](CT48_EVALUATION.md)
 已 `accepted / evaluation-slice-closed`，本切片剩余 **0 项**。
@@ -11,7 +15,7 @@ ADR-BP00-004-R2 与 ADR-BP05-002-R1，九分支内容解析与完整文件闭包
 条件决定与唯一 ProductionReadinessGate 消费边界已交付为有限候选。
 当前／无 Git 各 **28 测试／28 场景**，未变 CT07 **78** 项回归通过；457 个导出文件前后匹配。
 适用性理由绑定 Major 和续作入口 Minor 已关闭，两份最终独立复审均 **0/0/0**。
-本地提交，未推送。下一项为 **F10.1 Typed subject content**，须另立实施计划。
+本地提交，未推送。F10.1 已由上方 CT49 独立索引并完成有限切片。
 合成前提不证明真实 EvaluationGate 或生产就绪；完整 Contract／Application 尚未完成。
 
 [CT47 独立性与执行](CT47_INDEPENDENCE_AND_EXECUTION.md)

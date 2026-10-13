@@ -2,12 +2,14 @@
 
 ## Status and phases
 
-`in_progress / validation-and-review`. F10.1 finite unissued Contract candidate.
-Implementation and current validation are complete: 39 tests and 39 fixture cases
-passed; unchanged CT01 regression passed 32 tests. No-Git validation, independent
-exact-candidate semantic/security review and local closeout remain. No push.
-Execution began from the checked clean working state; Git provenance is not an
-input to subject identity or validation.
+`accepted / typed-subject-content-slice-closed`. F10.1 finite unissued Contract
+candidate; remaining slice items **0**. Implementation, validation and independent
+review are complete. Current and no-Git runs each passed 39 tests and 39 fixture
+cases; unchanged CT01 regression passed 32 tests. All 465 export files matched
+source hashes before and after validation. Security/reliability and semantic final
+reviews each report **0 Blocker / 0 Major / 0 Minor**. Local delivery is complete
+and unpushed. Execution began from the checked clean working state; Git provenance
+is not an input to subject identity or validation.
 
 ## Authority
 
@@ -101,6 +103,13 @@ export/source hashes match before/after. Reused unchanged CT01 regression must p
 Check actual paths, syntax, links and `git diff --check`. Independent semantic and
 security reviewers inspect an exact candidate commit. All manual Python uses
 `-I -S -B`; no unadmitted interpreter/dependency or copied environment.
+
+These checks passed on the final runtime combination. The security pre-review
+resource-bound Major was fixed by streaming directory iteration; regression asserts
+the entry cap and rejects root replacement. Raw member bytes prove closure and
+integrity only; parsing/semantic validity belongs to the later ContractArtifactGate.
+All commands ended and owned scratch was removed. Findings, evidence limits and
+ownership are recorded in [CT49 review](contract_foundation/CT49_REVIEW.md).
 
 ## Stop, rollback, deviations and remaining risks
 

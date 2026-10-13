@@ -2,9 +2,11 @@
 
 ## Status and phases
 
-`in_progress / validation-and-review`. F10.3 finite unissued Contract candidate. Definition,
-applicability and result ownership are separate. Implementation is frozen for review; current/no-Git
-validation, independent review and local closeout remain. No push.
+`accepted / gate-definition-applicability-result-slice-closed`. F10.3 finite unissued
+Contract candidate. Implementation, current/no-Git validation, independent review
+and local closeout are complete; this slice has zero remaining items. Definition,
+Applicability and Result ownership remain separate. Local delivery only, no push.
+See [review](contract_foundation/CT51_REVIEW.md) for verified results and closed findings.
 
 ## Applicable authority
 
@@ -72,9 +74,9 @@ transactions, freeze/admission/approval decision, full Contract or Application.
 No live Provider/feasibility call, install, download, push or external publication.
 
 Main owns core/schema/catalog/launcher/docs and integration. A scoped implementation
-agent may own only tests/fixtures after interface handoff. Independent semantic and
-security reviewers are read-only. Same gpt-6-sol/xhigh configuration and previously
-acknowledged model metadata observation limit apply; no child delegation.
+agent produced only tests/fixtures and returned write ownership before final
+integration. Independent semantic and security reviewers were read-only; no child
+delegation occurred.
 Whitelist: `STATUS.md`, `plans/README.md`, this plan,
 `plans/contract_foundation/CT51_REVIEW.md`, `spec/contract/candidates/gate_v1/`,
 and exclusively owned `plans/contract_foundation/.checks/ct51-*`. No AGENTS,
@@ -98,6 +100,16 @@ Run identical current/no-Git fixtures/tests with source/export hash checks and
 unchanged CT50 regression. Check paths, local links, syntax and `git diff --check`.
 Independent safety and semantic review inspect an exact candidate commit before
 acceptance. All manual Python uses `-I -S -B`; verify existing admitted tools.
+
+## Verified closure
+
+Current and no-Git executions each passed 35 tests and 35 matching fixture scenarios;
+481 source/export files matched before and after execution. Unchanged CT50 regression
+passed 35 tests. Both final independent reviews reported 0 Critical / 0 Major /
+0 Minor; four Major findings and one test-coverage Minor are closed. Actual paths,
+syntax, local links and the 12-file scope passed checks. All commands exited and
+owned temporary paths were removed. No implementation, validation or review item
+remains in CT51; no real Gate passage or full Contract completion is claimed.
 
 ## Stops, rollback, deviations and remaining risks
 

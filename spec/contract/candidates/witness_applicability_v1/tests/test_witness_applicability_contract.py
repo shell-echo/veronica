@@ -280,6 +280,50 @@ class WitnessApplicabilityTests(unittest.TestCase):
         self.reject(b,b.envelope('publish',data=dict(previous=None,scenario=older)),
                     'scenario-predecessor')
 
+    def test_rejected_scenario_candidate_does_not_reserve_revision_or_source(self):
+        for options in ({'outcomes':{'authorization':'deny','source_current':'unknown'}},
+                        {'omit':('design',)}):
+            with self.subTest(options=options):
+                scenario=Builder();scenario.apply();previous=scenario.model._scenario
+                bad=scenario.scenario_row('2',sources=[ext('fixture-source','one','9')])
+                result=scenario.apply('publish',data=dict(previous=previous,scenario=bad),**options)
+                denied_result=copy.deepcopy(result);rejected=scenario.decision(result)
+                self.assertFalse(rejected['usable'])
+                self.assertEqual(scenario.model._scenario,previous)
+                self.assertNotIn(c.key(bad['ref']),scenario.model._bindings)
+                self.assertEqual(scenario.model._current_inputs[c.slot(ext('fixture-source'))]['revision'],'1')
+                # Audit history binds rejected bytes, but does not issue that source fact.
+                fixed=scenario.scenario_row('2')
+                result=scenario.apply('publish',data=dict(previous=previous,scenario=fixed))
+                self.assertTrue(scenario.decision(result)['usable'])
+                self.assertEqual(scenario.model._scenario,fixed['ref'])
+                proof=scenario.proof();app=Builder('applicability')
+                self.assertTrue(app.decision(app.apply(proof=proof,now=scenario.model._now))['mapping_complete'])
+                self.assertEqual(scenario.model.resolve(denied_result['decision']),rejected)
+                # Once the corrected revision is published it cannot be rebound.
+                self.reject(scenario,scenario.envelope('publish',data=dict(previous=fixed['ref'],scenario=bad)),
+                            'reference-rebind')
+
+    def test_denied_subject_cannot_poison_later_verified_applicability(self):
+        for field,role in (('subject','subject'),('environment','environment')):
+            with self.subTest(field=field):
+                scenario=Builder();scenario.apply();proof=scenario.proof()
+                app=Builder('applicability');tail=proof['history'][-1]['request']['data']
+                value=app.assessment(scenario=tail['scenario'],environment=tail['environment'])
+                good=copy.deepcopy(value)
+                value[field]=ext(value[field]['kind'],value[field]['id'],'999')
+                result=app.apply(proof=proof,now=2,outcomes={role:'deny'},
+                    data=dict(previous=None,assessment=value))
+                historical=app.decision(result);self.assertFalse(historical['mapping_complete'])
+                self.assertNotIn(c.slot(value[field]),app.model._current_inputs)
+                self.assertNotIn(c.key(value[field]),app.model._bindings)
+                proof=scenario.proof()
+                current=app.apply(proof=proof,now=3,
+                    data=dict(previous=app.model._mapping,assessment=good))
+                self.assertTrue(app.decision(current)['mapping_complete'])
+                self.assertEqual([x['classification'] for x in app.decision(current)['entries']],['required']*15)
+                self.assertEqual(app.model.resolve(result['decision']),historical)
+
     def test_missing_scenario_proof_or_subject_is_total_unresolved_map(self):
         b=Builder('applicability');result=b.apply()
         decision=b.decision(result)
@@ -518,6 +562,8 @@ CASES={
     'protected-design-refusal':'test_protected_design_refusal_and_absence_cannot_publish',
     'scenario-expiry-revocation':'test_expired_scenario_and_revocation_block_consumption',
     'scenario-current-predecessor':'test_scenario_input_highwater_and_version_predecessor',
+    'rejected-scenario-candidate-recovery':'test_rejected_scenario_candidate_does_not_reserve_revision_or_source',
+    'denied-subject-recovery':'test_denied_subject_cannot_poison_later_verified_applicability',
     'missing-proof-or-subject':'test_missing_scenario_proof_or_subject_is_total_unresolved_map',
     'one-missing-rule':'test_one_missing_rule_is_unresolved_without_erasing_other_rows',
     'forged-rule-recovery':'test_forged_rule_is_unresolved_then_exact_rule_recovers',

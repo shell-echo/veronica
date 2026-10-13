@@ -13,7 +13,7 @@ following the table. These are not a permanent scenario/type taxonomy.
 
 Each reference has explicit kind, logical id, positive decimal revision and Digest.
 The record Digest covers kind/id/revision/payload. No alias such as latest/current,
-float, extra input field, implicit actor or reference Digest rebinding is accepted.
+float, extra input field, implicit actor or rebinding of a verified reference is accepted.
 A Scenario's id belongs to one Scenario writer; its fixture and branch ids are
 distinct. Revision succession requires the exact previous Scenario and command
 head. Execution ids and result fields are absent from this design-only schema.
@@ -77,4 +77,12 @@ Standalone JSON frames are bounded by the reused common reader. A proof has at
 most sixteen nonnested Scenario envelopes; each enclosing envelope is at most
 2 MiB. A journal holds at most sixteen commands, 16 MiB of charged input and 512
 records. Model-owned state is replay-checked; public outputs are detached copies.
+
+Rejected/unresolved requests retain immutable audit records, without asserting
+unknown foreign-reference Digests or advancing input currentness. Only published
+Scenario payloads and verified applicability subject bindings acquire those facts.
+Known verified references still reject conflicting Digests, and catalog references
+are bound before any request. A failed Scenario publication does not reserve the
+next Scenario revision; a corrected authorized attempt can publish it. Cross-owner
+replay merges only the source model's verified bindings, not rejected raw claims.
 These are finite validation limits, not production sizing or policy thresholds.

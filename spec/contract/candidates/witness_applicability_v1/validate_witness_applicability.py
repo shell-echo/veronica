@@ -178,14 +178,22 @@ class Model:
     def _bind(self,r):
         self.schemas.check(r,'ref'); old=self._bindings.get(c.key(r))
         need(old is None or old==r['digest'],'reference-rebind'); self._bindings[c.key(r)]=r['digest']
-    def _store(self,row):
+    def _check_known(self,value):
+        # Merely mentioning an unknown reference in a request/audit is not an
+        # authoritative assertion of its Digest. Existing facts remain immutable.
+        for r in c.walk_refs(value):
+            self.schemas.check(r,'ref'); known=self._bindings.get(c.key(r))
+            need(known is None or known==r['digest'],'reference-rebind')
+    def _store(self,row,bind_payload=True):
         self.schemas.check(row,'record'); r=row['ref']
         need(same(row,c.record(r['kind'],r['id'],row['payload'],r['revision'])),'record-digest')
-        for x in c.walk_refs(row): self._bind(x)
+        self._bind(r)
+        if bind_payload:
+            for x in c.walk_refs(row['payload']): self._bind(x)
         old=self._records.get(c.key(r)); need(old is None or same(old,row),'record-conflict')
         self._records[c.key(r)]=copy.deepcopy(row); need(len(self._records)<=512,'fact-limit'); return copy.deepcopy(r)
     def _append(self,kind,body,q):
-        return self._store(c.record(kind,c.digest(['ct46',self.config_digest,kind,q['idempotency']]),body))
+        return self._store(c.record(kind,c.digest(['ct46',self.config_digest,kind,q['idempotency']]),body),bind_payload=False)
     def source_subject(self,role,q):
         if role=='authorization': return dict(command=command_digest(self.config_digest,q))
         return dict(action=q['action'],data=q['data'],proof_cut=q['proof_cut'],actor=q['actor'],scope=q['scope'],purpose=q['purpose'])
@@ -214,14 +222,14 @@ class Model:
         for role in required: verdicts.setdefault(role,'unknown')
         return verdicts
     def _current(self,value):
-        current=True; cut={}
+        cut={}
         for r in c.walk_refs(value):
             key=c.slot(r); need(key not in cut or same(cut[key],r),'multiply-current-input'); cut[key]=r
         for key,r in cut.items():
             old=self._current_inputs.get(key)
-            if old is not None and int(r['revision'])<int(old['revision']): current=False
-            else: self._current_inputs[key]=copy.deepcopy(r)
-        return current
+            if old is not None and int(r['revision'])<int(old['revision']): return False
+        self._current_inputs.update(copy.deepcopy(cut))
+        return True
     def _kind(self,r,kind): need(r['kind']==kind,'reference-kind-'+kind)
     def _validate_scenario(self,row):
         p=row['payload']; self.schemas.check(p,'scenario'); r=row['ref']; self._kind(r,'witness-scenario')
@@ -290,8 +298,8 @@ class Model:
         if action=='publish':
             need(d['previous']==self._scenario,'scenario-predecessor'); row=d['scenario']; p=self._validate_scenario(row)
             need(int(scenario['revision'])==(int(self._scenario['revision'])+1 if self._scenario else 1),'scenario-revision')
-            current=self._current(p)
-            if permitted and current and p['valid_from']<=self._now<p['expires_at']:
+            ready=permitted and p['valid_from']<=self._now<p['expires_at']
+            if ready and self._current(p):
                 self._scenario=self._store(row); usable=True
         elif action=='revoke':
             self._kind(d['reason'],'revocation-reason'); need(scenario==self._scenario,'revoke-current')
@@ -312,7 +320,9 @@ class Model:
         last=history[-1]['request']; need(last['action']=='consume_scenario','fresh-scenario-consumption')
         result=model._replays[last['idempotency']]['result']; need(proof['receipt']==result['decision'],'scenario-receipt')
         receipt=model._resolve(proof['receipt'],'witness-design-decision')
-        for r in c.walk_refs(proof): self._bind(r)
+        # Merge only replay-verified facts, never raw rejected request references.
+        for (kind,reference_id,revision),digest in model._bindings.items():
+            self._bind(dict(kind=kind,id=reference_id,revision=revision,digest=digest))
         self._scenario_identity=identity; self._scenario_history=copy.deepcopy(history)
         return (model._now==self._now and receipt['usable'] and receipt['scenario']==assessment['scenario']
                 and receipt['environment']==assessment['environment'])
@@ -327,17 +337,22 @@ class Model:
             old=self._resolve(d['mapping'],'witness-applicability')
             need(same(old['assessment'],a),'mapping-assessment-binding')
         else: need(d['previous']==self._mapping,'mapping-predecessor')
-        # Only recognized subject bindings supply currentness knowledge. A forged
-        # rule is unresolved and cannot advance an accepted rule's revision.
-        current=self._current({k:a[k] for k in ('scenario','subject','environment')}); rules={}; positions=[]
+        rules={}; positions=[]
         refs={c.key(x['obligation']):i for i,x in enumerate(self._obligations)}
         for binding in a['rules']:
             key=c.key(binding['obligation']); need(key in refs and binding['obligation']==self._obligations[refs[key]]['obligation'],'unknown-obligation')
             need(key not in rules,'duplicate-rule-binding'); rules[key]=binding['rule']; positions.append(refs[key])
         need(positions==sorted(positions),'rule-order')
         targets=same(a['targets'],target_baseline()) and verdicts['targets']=='permit'
-        ready=(scenario_current and current and a['subject'] is not None and a['environment'] is not None
+        ready=(scenario_current and a['subject'] is not None and a['environment'] is not None
                and targets and all(v=='permit' for v in verdicts.values()))
+        # Unverified observations remain in the journal without acquiring current
+        # authority or reserving the referenced subject's identity.
+        verified={k:a[k] for k in ('scenario','subject','environment')}
+        if ready:
+            ready=self._current(verified)
+            if ready:
+                for r in c.walk_refs(verified): self._bind(r)
         entries=[]
         for obligation in self._obligations:
             exact=rules.get(c.key(obligation['obligation']))==obligation['rule']
@@ -363,7 +378,7 @@ class Model:
         size=bounded(e); need(len(self._history)<16 and self._bytes+size<=16*1024*1024,'history-limit')
         for k in ('actor','scope','policy','clock','epoch'): need(same(q[k],self.config[k]),'request-binding')
         need(q['expected']==self._head,'expected-current'); need(q['now']>=self._now,'clock-rollback'); self._now=q['now']
-        for r in c.walk_refs(q): self._bind(r)
+        self._check_known(q)
         self._input_cut=ordered([x['ref'] for x in e['guards']]); verdicts=self._guards(e)
         body=self._scenario_action(e,verdicts) if expected_owner=='scenario' else self._applicability_action(e,verdicts)
         decision=self._append('witness-design-decision',dict(issuer=OWNERS[expected_owner],action=action,

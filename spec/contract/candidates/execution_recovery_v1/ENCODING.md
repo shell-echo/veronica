@@ -88,6 +88,15 @@ Missing/corrupt claim knowledge rejects rather than assuming expected absence.
 A new identity cannot consume that checkpoint again; a later crash requires a
 distinct checkpoint and a newly selected current recovery profile.
 
+Guarded resume and ordinary execution transitions use the same WorkOrder-scoped
+idempotency/payload lookup, including recovery B recorded before CT58 application.
+This lookup runs after shape/bounds checks but before fresh reference binding or
+current authority consumption. A historical receipt through either entry cannot
+apply execution or claim continuation. Both audit entries use the same audit
+identity/application/decision/request binding; native prior dispositions/audits
+remain historical. Distinct decision/proof reference names cannot create another
+disposition under an already bound identity or rebind a C audit to another B.
+
 ## Limits
 
 The native bootstrap's already committed authority, original suspension/fencing,

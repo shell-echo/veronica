@@ -147,15 +147,29 @@ class Model:
                      (db.resolve(r)['role'],db.resolve(r)['issuer'],db.resolve(r)['request_digest'])==(role,issuer,c.digest(q))]
             if body['outcome']!='permit' or matches!=[ref]:self._recovery_failed=True
             need(not self._recovery_failed,'current-recovery-negative-or-conflict');prior.append(ref)
+    def _disposition(self,identity):
+        return self._resumes.get(identity) or self._execution._dispositions.get(identity)
+    def _historical_transition(self,transition):
+        q=transition['execution']['request'];prior=self._disposition(q['idempotency'])
+        if prior is None:return None
+        need(prior['payload']==e.digest(q),'idempotency-conflict')
+        return dict(copy.deepcopy(prior['result']),fixture_execution_applied=False,continuation_claimed=False,historical_replay=True)
+    def _audit(self,event):
+        need(set(event)=={'kind','id','application'} and event['kind']=='audit','audit-event-shape')
+        need(all(type(event[k]) is str and 0<len(event[k])<=256 for k in ('id','application')),'audit-identity')
+        e.common.identity_parts(['ct64.audit',event['id'],event['application']])
+        source=self._disposition(event['application'])
+        need(source is not None and source['result']['path']=='B','audit-without-denial')
+        row=dict(application=event['application'],decision=source['decision'],payload=source['payload'])
+        prior=self._audits.get(event['id']) or self._execution._audits.get(event['id']) or self._execution._machine._audits.get(event['id'])
+        need(prior is None or {k:v for k,v in prior.items() if k!='order'}==row,'audit-conflict')
+        if prior is None:self._audits[event['id']]=dict(row,order=str(len(self._events)+1))
+        return dict(NO_GRANTS,audit=copy.deepcopy(prior if prior is not None else self._audits[event['id']]),historical_replay=prior is not None)
     def _resume(self,event):
         need(set(event)=={'kind','transition','recovery','cut'},'resume-event-shape');t=event['transition']
         need(type(t) is dict and set(t)=={'kind','execution','database','decision','command','now'} and t['kind']=='transition','resume-transition')
         envelope=t['execution'];self._execution._machine.schemas.check(envelope);q=envelope['request']
         need(q['operation']=='run.resume','resume-only');identity=q['idempotency'];payload=e.digest(q)
-        prior=self._resumes.get(identity) or self._execution._dispositions.get(identity)
-        if prior is not None:
-            need(prior['payload']==payload,'idempotency-conflict')
-            return dict(copy.deepcopy(prior['result']),fixture_execution_applied=False,continuation_claimed=False,historical_replay=True)
         decision=envelope['decision'];body={k:v for k,v in decision.items() if k!='ref'}
         need(decision['ref']['kind']=='decision' and decision['ref']['digest']==e.digest(body),'decision-digest')
         need(decision['request_digest']==payload,'decision-request')
@@ -188,7 +202,7 @@ class Model:
             need(set(event)=={'kind','transition','recovery','cut'},'resume-event-shape')
             g.b.bounded(event['cut']);c.Schemas().check(event['recovery'])
             size+=len(c.common.canonical_json(event['cut']))+len(c.common.canonical_json(event['recovery']))
-            t=event['transition'];need(type(t) is dict and set(t)=={'kind','execution','database','decision','command','now'},'resume-transition')
+            t=event['transition'];need(type(t) is dict and set(t)=={'kind','execution','database','decision','command','now'} and t['kind']=='transition','resume-transition')
             self._execution._machine.schemas.check(t['execution']);size+=len(e.common.canonical_json(t['execution']))
             if t['database'] is not None:size+=n.p.bounded(t['database'],'database')
             for k in ('decision','command','now'):size+=len(e.common.canonical_json(t[k]))
@@ -206,6 +220,12 @@ class Model:
                 for k in ('decision','command','now'):size+=len(e.common.canonical_json(inner[k]))
             else:need(inner.get('kind')=='audit','execution-event-kind');size+=len(e.common.canonical_json(inner))
         else:size+=len(e.common.canonical_json(event))
+        # Both routes share the native WorkOrder idempotency namespace. An
+        # immutable receipt precedes fresh proof/ref binding and grants no new A.
+        transition=event['transition'] if event['kind']=='resume' else (event['event'] if event['kind']=='execution' and event['event'].get('kind')=='transition' else None)
+        if transition is not None:
+            historical=self._historical_transition(transition)
+            if historical is not None:return historical
         bindings=copy.deepcopy(self._bindings);e.Machine._bind_references(event,bindings)
         historical=False
         if event['kind'] in ('execution','handoff'):
@@ -213,7 +233,8 @@ class Model:
             if event['kind']=='handoff':result=self._handoff.apply(event['event']);historical=not(result['fixture_resource_applied'] or result['fixture_provider_applied'])
             else:
                 inner=event['event'];need(inner.get('kind')!='transition' or inner['execution']['request']['operation']!='run.resume','resume-requires-current-seam')
-                result=self._execution.apply(inner);historical=result.get('historical_replay',False)
+                result=self._audit(inner) if inner.get('kind')=='audit' else self._execution.apply(inner)
+                historical=result.get('historical_replay',False)
         elif event['kind']=='source':
             need(set(event)=={'kind','database'},'source-event-shape');c.Database(event['database'],c.Schemas())
             old={c.key(r['ref']):r for r in self._source['database']['records']};new={c.key(r['ref']):r for r in event['database']['records']}
@@ -222,14 +243,7 @@ class Model:
             self._source['database']=copy.deepcopy(event['database']);result=dict(NO_GRANTS,source_observed=True)
         elif event['kind']=='resume':result=self._resume(event);historical=result.get('historical_replay',False)
         else:
-            need(set(event)=={'kind','id','application'},'audit-event-shape');e.common.identity_parts(['ct64.audit',event['id'],event['application']])
-            need(all(type(event[k]) is str and 0<len(event[k])<=256 for k in ('id','application')),'audit-identity')
-            value=self._resumes.get(event['application']);need(value is not None and value['result']['path']=='B','audit-without-denial')
-            row=dict(application=event['application'],decision=value['decision'],payload=value['payload'])
-            historical=event['id'] in self._audits
-            need(not historical or {k:v for k,v in self._audits[event['id']].items() if k!='order'}==row,'audit-conflict')
-            if not historical:self._audits[event['id']]=dict(row,order=str(len(self._events)+1))
-            result=dict(NO_GRANTS,audit=self._audits[event['id']],historical_replay=historical)
+            result=self._audit(event);historical=result['historical_replay']
         if not historical:
             need(len(self._events)<24 and self._bytes+size<=4*1024*1024,'composite-history-limit')
             self._events.append(copy.deepcopy(event));self._bindings=bindings;self._bytes+=size

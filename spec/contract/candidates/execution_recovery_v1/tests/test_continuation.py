@@ -38,7 +38,9 @@ class Continuation(unittest.TestCase):
         f.m.apply(dict(kind='source',database=f.source['database']));self.assertTrue(f.m.snapshot()['source_failed'])
         retry=f.m.apply(event);self.assertTrue(retry['historical_replay']);self.assertEqual(retry['path'],'B')
     def test_current_authorization_revocation_preserves_checkpoint(self):
-        f=Builder().ready();event=f.event();f.a.issue('revoke',subject=f.a.b.root_grant)
+        f=Builder().ready();event=f.event()
+        revoke=f.a.b.envelope('revoke',subject=f.a.b.root_grant,expected=f.a.b.root_grant)
+        f.a.m.apply(dict(kind='authority',owner='authorization',event=revoke))
         result=f.m.apply(event);self.assertEqual(result['path'],'B',result);self.assertEqual(f.m.snapshot()['execution']['execution']['checkpoint_uses'],{})
     def test_approval_use_survives_bp01_denial(self):
         f=Builder(approval=True).ready();event=f.event();event['transition']['execution']['decision']['disposition']='refuse';ef.x.seal_decision(event['transition']['execution'])

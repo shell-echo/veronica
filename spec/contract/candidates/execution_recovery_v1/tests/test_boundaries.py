@@ -12,6 +12,38 @@ class Boundaries(unittest.TestCase):
         except v.ERRORS:result=None
         if result is not None:self.assertEqual(result['path'],'B',result)
         self.assertEqual(before,f.m._execution._machine.snapshot());return result
+    def test_denied_resume_identity_cannot_be_reused_by_another_execution_operation(self):
+        f=Builder().ready();event=f.event();event['cut']['resource_digest']=v.c.digest('stale')
+        self.assertEqual(f.m.apply(event)['path'],'B')
+        identity=event['transition']['execution']['request']['idempotency']
+        q=ef.normalize(ef.x.request(f.m._execution._machine,'run.request-stop',identity=identity,data=dict(reason='failure',mode='protective')))
+        envelope=ef.x.oracle(q)
+        for i,row in enumerate(envelope['proofs']):row['ref']['id']='independent-stop-proof-'+str(i)
+        envelope['decision']['inputs']=[row['ref'] for row in envelope['proofs']]
+        envelope['decision']['ref']['id']='independent-stop-decision';ef.x.seal_decision(envelope)
+        inner=dict(kind='transition',execution=envelope,database=None,decision=None,command=None,now=f.a.b.now)
+        before=f.m._execution._machine.snapshot()
+        with self.assertRaises(v.ERRORS):f.m.apply(dict(kind='execution',event=inner))
+        self.assertEqual(before,f.m._execution._machine.snapshot())
+        receipt=f.m.apply(dict(kind='execution',event=event['transition']))
+        self.assertEqual(receipt['path'],'B');self.assertTrue(receipt['historical_replay'])
+        self.assertFalse(receipt['fixture_execution_applied']);self.assertFalse(receipt['continuation_claimed'])
+        self.assertEqual(before,f.m._execution._machine.snapshot())
+    def test_audit_identity_is_shared_by_wrapper_and_ordinary_execution_routes(self):
+        f=Builder().ready();event=f.event();event['cut']['resource_digest']=v.c.digest('stale')
+        self.assertEqual(f.m.apply(event)['path'],'B')
+        first=event['transition']['execution']['request']['idempotency']
+        other=copy.deepcopy(event);q=other['transition']['execution']['request'];q['idempotency']='another-denial'
+        other['transition']['execution']=ef.x.oracle(q);self.assertEqual(f.m.apply(other)['path'],'B')
+        audit=dict(kind='audit',id='shared-audit',application=first)
+        wrapped=dict(kind='execution',event=audit)
+        for initial,retry in ((audit,wrapped),(wrapped,audit)):
+            trial=copy.deepcopy(f);before=trial.m._execution._machine.snapshot();trial.m.apply(initial)
+            snapshot=trial.m.snapshot();self.assertTrue(trial.m.apply(retry)['historical_replay']);self.assertEqual(snapshot,trial.m.snapshot())
+            conflict=copy.deepcopy(retry)
+            (conflict['event'] if conflict['kind']=='execution' else conflict)['application']='another-denial'
+            with self.assertRaises(v.ERRORS):trial.m.apply(conflict)
+            self.assertEqual(snapshot,trial.m.snapshot());self.assertEqual(before,trial.m._execution._machine.snapshot())
     def test_native_cut_cannot_be_replaced_by_same_source_labels(self):
         f=Builder();inputs=copy.deepcopy(f.inputs)
         inputs['source']['provider_checkpoint']=gt.ct.ext('provider-observation','other')

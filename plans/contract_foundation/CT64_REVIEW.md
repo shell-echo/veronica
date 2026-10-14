@@ -10,6 +10,14 @@ owned native journal. Same-slot CT07 execution revisions, prior WorkOrder compar
 complete effects source and separately protected old_owner_fenced are required.
 The assessor did not modify files and is not an independent implementation reviewer.
 
+Initial independent security review found one P1: an early guarded recovery B was
+not checked by the ordinary CT58 execution entry, allowing another operation with
+the same WorkOrder idempotency identity to reach A. Audit entries had the same split
+namespace risk. Acceptance was held. The correction shares disposition/payload
+and audit identity checks across both entries, before fresh proof binding, with
+cross-entry operation, historical receipt and audit-conflict regressions. Final
+validation and independent reviews of the corrected candidate remain pending.
+
 Protected source authenticity/completeness, original bootstrap authority, real
 durability/concurrency/global fencing, other profiles, full Contract and Application
 remain outside the candidate's proof.

@@ -64,6 +64,9 @@ old cut. Non-resume transitions continue through CT58; resume only through the n
 guarded seam. Denied/unresolved resume dispositions and their audits remain BP01
 bookkeeping under the same WorkOrder key, never a second claim writer. Historical
 disposition lookup precedes current qualification checks and cannot change state.
+The ordinary CT58 and guarded resume entries must share one WorkOrder-scoped
+idempotency/payload check and audit identity check, including early recovery B
+that never entered CT58. Distinct decision/proof refs cannot evade that check.
 Valid observed negative/conflicting current CT07 predicates also disqualify this
 fixed profile; omission or an old positive cannot erase that knowledge. Requalification
 under changed protected inputs requires a separately selected current profile.

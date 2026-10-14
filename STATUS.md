@@ -15,6 +15,8 @@ CT61 执行发布与客户端重连已完成有限组合并通过两份独立修
 [交付计划](plans/CT61_EXECUTION_PUBLICATION_AND_CLIENT_RECONNECT.md)。
 CT62 当前迁移与恢复类型／cut 桥接已完成有限组合并通过两份最终独立复审，见
 [交付计划](plans/CT62_CURRENT_MIGRATION_RECOVERY_BRIDGE.md)。
+CT63 实际 Resource handoff／Lease／fencing 与 Provider 迁移消费已完成有限组合并通过
+两份最终独立复审，见 [交付计划](plans/CT63_RESOURCE_HANDOFF_AND_PROVIDER_MIGRATION_CONSUMPTION.md)。
 完整 Contract、Application、平台 Kernel freeze、Gate、部署和生产批准尚未交付。
 
 ## 当前已接受架构与信任输入
@@ -1469,13 +1471,28 @@ lineage 均与原生映射相等；新 cut 必须重算投影并重新核对独�
 见 [复审记录](plans/contract_foundation/CT62_REVIEW.md)。本地提交，未推送。
 
 仍限定一个同 Principal、非空 Context、checkpoint cuts 不变的只读恢复 profile。
-实际 CT33 handoff／Lease／fencing 生产者接入是下一独立计划；BP01 continuation claim、
-其它恢复 profile、真实认证／耐久当前性、完整 Contract 与 Application 保持开放。
+实际 CT33 handoff／Lease／fencing 生产者有限接入已由下方 CT63 独立交付；
+BP01 continuation claim、其它恢复 profile、真实认证／耐久当前性、完整 Contract 与
+Application 保持开放。
 
 
 ## CT63 实际资源 handoff 与 Provider 迁移消费
 
 [独立计划](plans/CT63_RESOURCE_HANDOFF_AND_PROVIDER_MIGRATION_CONSUMPTION.md) 为
-`in_progress / verification-review`。原 CT33 固定 Provider profile 无法直接移交到异
-Binding；本切片显式版本化同一资源 journal，保留真实源前缀／Lease 与唯一 head／CAS／
-generation，接入实际 CT34 迁移和 CT62／CT07 恢复读取。正在验证，尚未接受。
+`accepted / resource-handoff-migration-consumption-closed`，三个阶段完成，本切片剩余 **0 项**。
+原 CT33 固定 Provider profile 的接缝通过显式版本化同一资源 journal 闭合：保留真实
+源前缀／Lease 与唯一 head／CAS／generation，用实际原生授权／转换／清理知识产生目标
+Binding／Lease，再接实际 CT34 迁移及 CT62／CT07 当前恢复读取。生产者事实与 Provider
+事件独立提交；撤销、负面／未知效果、腐损或相关 cut 变化使旧成功失效。
+
+当前／无 Git 各 **29 项测试、17 项核心 fixture 方法**（重叠）通过，四个入口命令正常
+退出；未变 CT33／CT34／CT62 **33／38／31** 项回归通过。初审两项 P2（历史源命令
+重试被当前绑定拦截、迁移前切换目标）已复现并集中修正，最终安全／可靠性及语义独立
+复审均 **0/0/0**。1,535 个原始受保护 tracked 文件未变；9 个新运行文件与 1,549 个无 Git
+导出文件运行前后一致。见 [复审记录](plans/contract_foundation/CT63_REVIEW.md)。本地提交，未推送。
+
+仍限定一次前向 Binding 切换和一个迁移 attempt。历史回执只证明原命令结果；新的使用
+资格始终重核当前 Lease／handoff。源退休不证明物理 absence。既有 BP02 Binding／
+lifecycle、独立 BP03／CT07 输入及保护来源真实性仍是前提。下一项独立规划 BP01 唯一
+continuation claim 与实际执行消费当前恢复 cut；其它恢复／选择／调度、真实认证／耐久
+当前性／全局 fencing、完整 Contract 和 Application 保持开放。

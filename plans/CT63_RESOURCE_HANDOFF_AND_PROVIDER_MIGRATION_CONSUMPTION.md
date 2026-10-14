@@ -2,7 +2,7 @@
 
 ## Status and phases
 
-`in_progress / verification-review`. Independently indexed before Contract
+`accepted / resource-handoff-migration-consumption-closed`. Independently indexed before Contract
 writes. Implementation, validation, necessary independent reviews and local commits
 are authorized; push requires fresh owner authorization. Main owns requirements,
 architecture, core integration and acceptance.
@@ -10,7 +10,7 @@ architecture, core integration and acceptance.
 1. Resolve exact actual CT33/CT34 owner interfaces and bounded handoff mapping (complete).
 2. Implement the explicit producer/consumer seam and adversarial verification (complete).
 3. Verify current/no-Git bytes, unchanged native regressions, independent exact
-   candidate reviews and local closeout.
+   candidate reviews and local closeout (complete).
 
 ## Scope
 
@@ -136,6 +136,40 @@ Clean only task-owned scratch after all commands/writers end. Interface evidence
 writes; scope and validation were updated here first.
 The original fixed-profile mismatch is resolved by the versioned single-owner
 profile above, not by mutating old candidates or dropping bounded use. No Blueprint
-meaning changes. The actual implementation remains pending until verified. Live protected-source authenticity, durable currentness, global fencing,
+meaning changes. The implementation and all applicable verification are complete. Live protected-source authenticity, durable currentness, global fencing,
 BP01 continuation, complete Contract and Application remain open. No fixed overall
 project step count is asserted.
+
+
+## Accepted result and next boundary
+
+All three phases are complete; this slice has zero remaining items. Actual native
+CT33 source activation, same-resource retirement/successor Lease and selected
+Binding feed actual CT34 begin/observe/reconcile, then guarded actual CT62/CT07
+recovery. Positive use requires the committed exact target; native history, effect
+knowledge and consumer current cuts remain checked. Separate owner commits survive
+later consumer failure. Historical Resource receipts cannot restore authority.
+
+Current and no-Git each pass 29 full tests and 17 core fixture methods (overlap),
+with all four launcher commands exiting normally. Unchanged native CT33/CT34/CT62
+regressions pass 33/38/31 tests. Two initial security/reliability P2 findings were
+reproduced and corrected in one concentrated round; exact corrected-candidate
+independent security/reliability and semantic reviews each conclude P1/P2/P3=0/0/0.
+Reviewers did not write or rerun the complete suites; their commands have ended.
+The main writer checked integration and final evidence personally.
+
+Accepted r27, admitted tools and 519 runtime input pins pass the launchers' checks.
+1,535 original protected tracked files, nine new runtime files and the 1,549-file
+no-Git export retain their checked bytes before/after final runs. No .git or local
+environment is copied; the export uses the separately admitted original tool root.
+Actual paths, six Python source files, local links and Git whitespace checks pass.
+Closeout changes only the five allowlisted ProjectControl documents; runtime bytes
+remain identical to the reviewed and tested candidate. Local commits are authorized;
+push is not authorized by this acceptance.
+
+Next independent priority is BP01 unique continuation claim and actual execution
+consumption of these governed CT63/CT62 recovery cuts, preserving CT58 current
+authorization/control and independent owner boundaries. The one-forward-switch,
+one-migration finite profile does not complete that work. Other recovery/selection/
+dispatch, real source authentication/durability/global fencing, complete Contract
+and Application remain open. No fixed count of overall project steps is asserted.

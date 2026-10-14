@@ -1,9 +1,13 @@
 # 实施切片计划索引
 
 [CT63 实际资源 handoff 与 Provider 迁移消费](CT63_RESOURCE_HANDOFF_AND_PROVIDER_MIGRATION_CONSUMPTION.md)
-为 `in_progress / verification-review`。已锁定 CT33 显式版本化单资源 journal：
-保留真实源日志／Lease，在同 head／CAS／generation 上绑定目标 Provider，再接实际 CT34。
-不另开目标资源槽或改旧候选；实现与验证待进行。
+已 `accepted / resource-handoff-migration-consumption-closed`，本切片剩余 **0 项**。
+显式版本化单资源 CT33 journal 保留真实源日志／Lease，在同 head／CAS／generation
+上产生目标 Binding／Lease，实际接入 CT34 迁移及 CT62／CT07 恢复读取。
+当前／无 Git 各 **29 项测试、17 项核心 fixture 方法**（重叠）通过；未变 CT33／34／62
+回归 **33／38／31** 项通过。初审两项 P2 已关闭，最终两份独立复审各 **0/0/0**。
+本地提交，未推送。下一项独立规划 BP01 唯一 continuation claim 与实际执行消费；
+其它 profile、真实认证／耐久当前性、完整 Contract 和 Application 继续开放。
 
 [CT62 当前迁移与恢复桥接](CT62_CURRENT_MIGRATION_RECOVERY_BRIDGE.md) 已
 `accepted / current-migration-recovery-bridge-closed`，本切片剩余 **0 项**。
@@ -11,8 +15,8 @@
 恢复校验；三个当前容器均核对完整同 Principal lineage，不应用 BP01 continuation。
 当前／无 Git 各 **31 项测试、18 项核心 fixture 方法**（重叠），未变 CT34／07
 回归 **38／78** 项通过；初审一项 P2 已关闭，最终两份独立复审各 **0/0/0**。
-本地提交，未推送。下一项需独立规划实际 CT33→CT34 handoff／Lease／fencing 生产者接入；
-其它恢复 profile、完整 Contract 和 Application 继续开放。
+本地提交，未推送。实际 CT33→CT34 handoff／Lease／fencing 生产者有限接入已由上方
+CT63 独立交付；BP01 continuation、其它恢复 profile、完整 Contract 和 Application 继续开放。
 
 [CT61 执行发布与客户端重连](CT61_EXECUTION_PUBLICATION_AND_CLIENT_RECONNECT.md)
 已 `accepted / execution-publication-reconnect-closed`，本切片剩余 **0 项**。
@@ -268,7 +272,8 @@ Tenant 内 FIFO／队列边界及真实 CT34／CT11 定向消费已交付为有�
 349 个运行输入前后匹配，临时导出已清理，相关命令结束。
 3 项 Major 与 1 项 Minor 已关闭，安全／可靠性与语义最终独立复审均 **0/0/0**。
 锁定 accepted r27 member08 与 ADR-BP04-005-R1；Provider 观察、交付回执与迁移结果
-及实际 CT32／CT11 消费已交付为有限候选；完整 BP01 recovery／CT33 handoff 组合仍待后继。
+及实际 CT32／CT11 消费已交付为有限候选；CT62／CT63 已显式接入有限 recovery／实际
+Resource handoff，原入口未自动升级；完整 BP01 continuation 组合仍待后继。
 后继 CT35 已完成 F07.6 容量预留与有限公平性，锁定 member08 与 ADR-BP04-006-R1；
 完整 Contract／Application 尚未完成。
 

@@ -2,12 +2,13 @@
 
 ## Status and phases
 
-`in_progress / foundation-bridge-and-trace`. Indexed before Contract writes.
-Phase A locks the r26 comparison and current accepted r27 inputs and inventories
-the exact foundation scope. Phase B implements explicit r27 adapters and a
-bidirectional obligation/field/check/fixture/consumer trace. Phase C validates the
-same final inputs in the current tree and a no-Git export and obtains independent
-nonwriter reviews. This is a finite foundation slice, not full Contract acceptance.
+`accepted / foundation-compatibility-and-trace-closed`. Indexed before Contract
+writes; all three phases are complete. Phase A locked the r26 comparison and
+current accepted r27 inputs and inventoried the exact foundation scope. Phase B
+implemented explicit r27 adapters and a bidirectional
+obligation/field/check/fixture/consumer trace. Phase C validated the same final
+inputs in the current tree and a no-Git export and closed independent nonwriter
+reviews. This is a finite foundation slice, not full Contract acceptance.
 
 ## Applicable authority
 
@@ -114,7 +115,7 @@ Application/Gate obligations. No deviations recorded at plan establishment.
 CT56's exact original assembly is preserved and does not silently include CT57;
 the later full Contract composition must explicitly select the bridge's surface.
 
-## Integrated verification and open slice items
+## Integrated verification, acceptance and successor
 
 Implementation and integrated current/no-Git validation are complete. Both trees
 passed 32 tests plus all 304 original vectors under the explicit adapter and 14
@@ -129,4 +130,15 @@ selected domain evidence (23 shape-only and four out-of-selection retention case
 26 further cases link only an encoding/resource rule. Independent nonwriter
 reviews found three Major and three Minor issues documented in the review record.
 All six have implemented corrections and corrected integrated evidence. Final
-nonwriter review and acceptance documentation are the remaining slice items.
+security/reliability and semantic nonwriter reviews each report
+**0 Critical / 0 Major / 0 Minor** on the same corrected candidate. Local delivery
+is committed, without push; this slice has **zero remaining items**. No material
+scope deviation or new dependency was required.
+
+The next priority is a separately indexed CT06 non-creation transition / current
+CT15 authorization and CT16 control-consumption slice. Preserve member02's pure
+state-convergence exception; CT17 applies only where credential material is
+released. Other all-domain trace, owner joins, formal-admission reachability and
+complete Contract conformance remain in the CT56 gap register. The 381 selected
+source records without a CT01–05 predicate and explicit per-case gaps are retained
+dispositions, not executable obligations proven by CT57 or permission to waive them.

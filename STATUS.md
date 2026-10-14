@@ -6,7 +6,7 @@
 r27 包含闭合 WorkOrder／AgentRun 状态、转换和收敛规则；当前／无 Git strict accepted-consumption 均通过。
 实际交付的两份独立复核均为 0/0/0；CT06 执行状态机、CT07 Context／Workspace／恢复观察、CT08 Conversation／Memory 组合、CT09 Capability 身份／检查点、CT10 Provider 引用／生命周期消费、CT11 Artifact 身份／交付资格、CT12 Transformation、CT13 Skill、CT14 业务投影／准入、CT15 授权收缩／操作授权、CT16 Approval 使用／只缩小权限的控制、CT17 Credential 授权／材料释放、CT18 技术用量确认／Entry 应用、CT19 冲正／撤销／迟到原始项、CT20 Budget 授权／账本、CT21 Settlement 封账／重开／证明、CT22 数据分类／处理、CT23 同意／隐私、CT24 保留／保全／删除、CT25 脱敏／导出、CT26 内容安全、CT27 内容解释安全、CT28 Skill 安全、CT29 Artifact 扫描、CT30 事务发布／Inbox、CT31 会计决定应用、CT32 调度知识／外部副作用收敛、CT33 资源生命周期／Lease／fencing／时间、CT34 Provider 观察／物理交付／迁移、CT35 容量预留／有限公平性、CT36 平台事件／运维收敛、CT37 厂商中立可观测性、CT38 ReliabilityProfile、CT39 Module 生命周期、CT40 Provider 配置／激活、CT41 Skill 生命周期／互操作映射、CT42 Offering／确定性选择、CT43 Capability 语义完成、CT44 受限测试／资格鉴定、CT45 正式准入／目标集、CT46 Witness 场景／适用性、CT47 独立性／执行、CT48 冻结后 Evaluation、CT49 类型化主体内容、CT50 评估环境、CT51 Gate 定义／适用性／结果、CT52 证据／信任、CT53 Kernel 主体／冻结、CT54 兼容性／失效及 CT55 部署／生产有限切片均已完成并通过复审。CT01—CT05 是各自锁定 r26 的有限静态候选；
 CT56 完整候选语料的有限组合装配与全域缺口审计也已收口。
-CT57 r26→r27 基础兼容与逐义务双向追溯正在独立计划中推进。
+CT57 r26→r27 有限基础兼容与逐义务双向追溯已完成并通过两份独立复审。
 完整 Contract、Application、平台 Kernel freeze、Gate、部署和生产批准尚未交付。
 
 ## 当前已接受架构与信任输入
@@ -575,22 +575,26 @@ KernelFreezeGate、策略／支持输入与显式零公开目标；Gate 通过�
 [复审记录](plans/contract_foundation/CT56_REVIEW.md)。本地提交，未推送。
 
 封装完整性不证明逐字段／predicate 的穷尽追溯或完整 ConformanceSuite。
-CT01—CT05 的 r26→r27 兼容、原 owner 的完整消费、正式准入可达范围及声明表面的
-兼容性仍待闭合；基础兼容桥接和逐义务双向追溯已由下方 CT57 独立规划。
+CT01—CT05 的有限 r26→r27 桥接和基础追溯已由下方 CT57 交付；原 owner 的完整消费、
+全域逐义务追溯、正式准入可达范围及完整声明表面的兼容性仍待闭合。
 完整 ContractArtifactGate、Application 和真实成熟度未完成。
 
 ## CT57 基础兼容与双向追溯
 
 [CT57 计划](plans/CT57_FOUNDATION_COMPATIBILITY_AND_TRACE.md) 当前
-`in_progress / foundation-bridge-and-trace`。原 CT01—CT56、Blueprint 和工具字节保持不变。
+`accepted / foundation-compatibility-and-trace-closed`，本切片剩余 **0 项**。
+原 CT01—CT56、Blueprint 和工具字节保持不变。
 新增 r27 owner／来源目录和精确目标声明适配；旧 writer 与 r26 声明在新消费边界拒绝。
 修正候选当前／无 Git 各通过 32 项测试、304 个基础向量及 14 项选定 CT14 测试
 （13 项创建边界，1 项仅 BP03 准入）
 （向量和消费断言也在测试中执行，不相加）；原 CT01—CT05 的 159 项回归通过。
 追溯登记 653 个源单元选择／585 个唯一源范围、426 个 Schema 指针与 36 个检查，
 明确区分有限执行、来源保留及下游缺口；27 个案例不声称选定领域证据，另 26 个仅关联编码／资源规则。
-独立初审的三项 Major／三项 Minor 已修正并通过组合验证，最终独立复审尚待完成。
+独立初审的三项 Major／三项 Minor 全部关闭；安全／可靠性与语义最终独立复审各 **0/0/0**。
+529 个原始输入未变，540 个运行文件及 1,482 个完整导出文件前后一致。本地提交，未推送。
 本候选不签发完整 Contract、平台 Gate 或公开兼容承诺。
+下一优先项为 CT06 非创建转换对 CT15 授权／CT16 控制的当前消费，须另建索引计划；
+纯状态收敛保留无需新业务许可的例外，材料释放才另涉及 CT17。
 
 ## 当前剩余风险和成熟度边界
 

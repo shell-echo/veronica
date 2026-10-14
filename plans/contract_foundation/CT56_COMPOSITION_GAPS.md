@@ -8,15 +8,18 @@
 
 CT00 的 r26 清单是历史规划线索；CT01—CT05 是各自锁定 r26 的有限候选，CT06—CT55 采用 r27。不得将旧清单或旧通过结果自动重标为 r27。CT56 已验证的有界 JCS／gzip 分组与实际 CT49 文件解析只核对全部声明成员的结构、字节、路径和类型化闭包，遵守 CT49 每包至多 64 members 的上限；即使全体文件均解析通过，也不证明以下语义边、穷尽追溯或 `ContractArtifactGate` 通过。见 [CT56 计划](../CT56_CONTRACT_COMPOSITION_AND_GAP_CONVERGENCE.md) 及 [CT49 resolver](../../spec/contract/candidates/subject_v1/validate_subject.py) 的 `resolve`。
 
-基础兼容与逐义务追溯正在 [CT57](../CT57_FOUNDATION_COMPATIBILITY_AND_TRACE.md)
-独立推进；其范围为 CT01—CT05 的有限基础与 r27 适配。原 r26 候选继续保留原始字节，
+[CT57](../CT57_FOUNDATION_COMPATIBILITY_AND_TRACE.md) 已交付 CT01—CT05 的有限
+r26→r27 基础桥接与双向追溯，原 r26 候选继续保留原始字节。653 个源单元选择并非
+653 项独立已执行义务；381 个没有 CT01—CT05 predicate 的记录继续保留具体缺口，
+27 个案例明确没有选定领域证据，另 26 个仅关联编码／资源规则。
 F01—F11 的全域逐字段追溯和后述 owner 消费边不因本基础切片而关闭。
+CT56 的不可变装配仍只选择原始候选；后继完整 Contract 必须显式选择 CT57 桥接表面。
 
 ## 按语义族登记
 
 | 族／当前切片 | 已验证的有限组合 | 待闭合的 Contract 边或明确受保护前提 |
 |---|---|---|
-| F00，CT01—CT05 | 身份／引用、lineage／scope／actor、表面、所有权、适用性均有 r26 有限编码；CT49 等后继可分别复用其部分编码。 | 必须逐项给出 r26→r27 的身份、表面、owner、适用性和编码兼容证据；不因文件入包而视为 r27 符合。CT00 不能替代桥接。入口：[CT01—05 状态](../../STATUS.md)。 |
+| F00，CT01—CT05；CT57 桥接 | CT57 保留原始 r26 编码，给出选定来源兼容、r27 Admission／Execution owner 和精确目标声明适配；304 个向量、双向 source／field／check／case／consumer 追溯及实际创建消费通过有限验证。 | 后继消费者必须显式选用桥接，不能将旧候选或 CT56 装配自动视为 r27 符合。来源投影、381 个无基础 predicate 的源记录、27 个无选定领域证据及 26 个仅编码／资源案例的边界继续保留；全域语义覆盖、发行与完整声明表面兼容未由有限桥接证明。入口：[CT57 计划](../CT57_FOUNDATION_COMPATIBILITY_AND_TRACE.md)、[追溯说明](../../spec/contract/candidates/foundation_bridge_v1/TRACE.md)。 |
 | F01，CT06—CT08 | CT08 `compose_f01.py` 实际把 Conversation／Memory 消费映射到 CT07，并把 CT06 Machine 投影到 CT07 recovery／reconnect；CT14 的业务准入实际进入 CT06 **创建**。 | CT06 需要继续工作或新控制的非创建转换尚未实际消费 CT15 授权／CT16 控制及干预；纯状态收敛按 member02 保留无需新业务许可的例外，材料释放才另需 CT17；CT07／08 对 BP03 仍有合成谓词，尤其 CT23 当前隐私／同意尚未进入 CT08 future read/reuse；CT34 的 provider／lease／fencing 型别与 CT07 recovery 旧型别不匹配，不能直接注入。CT06 发布和 CT07 重连仍未消费 CT30 权威 outbox／inbox 后继。入口：[CT08 compose](../../spec/contract/candidates/conversation_v1/compose_f01.py)、[CT06 Machine](../../spec/contract/candidates/execution_v1/validate_execution.py)、[CT07 Context](../../spec/contract/candidates/context_v1/validate_context.py)、[CT14 admission](../../spec/contract/candidates/admission_v1/validate_admission.py)、[CT34 convergence](../../spec/contract/candidates/provider_convergence_v1/validate_provider_convergence.py)。 |
 | F02，CT09—CT13 | CT10 实际复用 CT09；CT12 重放 CT10 Provider 与 CT11 Artifact；CT13 独立内容身份；CT32／34、CT41／43 还分别有定向后继消费。 | Capability／Provider／Artifact／Transformation／Skill 的身份或语义完成不能替代 BP03 安全、数据、授权或 BP04 交付／回执；面向真实调度、执行与内容安全的最终消费 cut 仍需和相应 owner 组合。入口：[CT12](../../spec/contract/candidates/transformation_v1/validate_transformation.py)、[CT43](../../spec/contract/candidates/capability_completion_v1/validate_capability_completion.py)。 |
 | F03，CT14—CT17 | CT14→CT06 创建接入已交付；CT15 授权收缩／操作许可、CT16 Approval、CT17 Credential 形成各自定向实际组合。 | 不能把 CT14 创建许可推广成 CT06 continuation、控制干预或 CT32 外部副作用许可；真实操作入口须消费当前、同 actor/scope/目的的独立 CT15—17 决定，保留撤销和拒绝。Credential 材料与外部认证服务仍是受保护前提。入口：[CT14](../../spec/contract/candidates/admission_v1/validate_admission.py)、[CT15](../../spec/contract/candidates/authorization_v1/validate_authorization.py)、[member02](../../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md) 第 219—231 行。 |
@@ -33,7 +36,7 @@ F01—F11 的全域逐字段追溯和后述 owner 消费边不因本基础切片
 
 优先级按依赖和失效后果，不承诺切片数；具体写入须另建索引计划、锁定原 owner 和适用 accepted 输入。每项都需当前与无 Git 的相同字节验证、旧成功失效／未知优先／原子重放反例，并在最终同一组合复核。
 
-1. **权威与覆盖底座。** 为 CT01—05 的 r26 编码／表面逐项给出 r27 兼容、需迁移或明确不适用的可核验结论；建立 accepted member／ADR → 原 owner → Contract 定义／字段／predicate → 正负 fixture → 实际消费者的双向追溯。CT56 的文件包完整性作为输入，不作为穷尽性证明。正例是每项 accepted 义务都有匹配的 typed surface、正负 fixture 和消费边；负例为故意漏 ADR、漏字段／反例、旧版本别名、同名不同 Digest、额外未声明 surface 或局部通过冒充全局通过。只有完成这层，才可能评估真实 `ContractRevision`／`ContractArtifactGate`。
+1. **权威与覆盖底座。** CT57 已完成选定基础的 r26→r27 有限兼容、显式适配和双向追溯；其缺口处置不等于全部源义务已执行。后续按 owner 扩展全域 accepted member／ADR → Contract 定义／字段／predicate → 正负 fixture → 实际消费者追溯，并显式选择桥接。CT56 的文件包完整性作为输入，不作为穷尽性证明。正例须有匹配的 typed surface、正负 fixture 和消费边；负例包括漏 ADR、漏字段／反例、错误逐案例源关联、旧版本别名、同名不同 Digest、额外未声明 surface 或局部通过冒充全局通过。只有全域义务收敛后，才可能评估真实 `ContractRevision`／`ContractArtifactGate`。
 2. **运行入口的独立权威。** 先按 member02 的操作分类闭合 CT06 所需 CT15 授权／CT16 控制及干预，涉及材料释放时才消费 CT17；同时闭合 CT23／24／26／27 及 CT30 的所需当前 cut；把 CT34→CT07 recovery 类型差异和 CT33 migration handoff 解决为有 owner 的规范化适配；再覆盖 CT42 选择到 BP01 重选／CT32 调度、CT12／43 语义完成到 CT18／31 用量入口。正例须沿同 operation／actor／scope／source revision 走完整 owner→消费链；负例须分别撤销授权、过期隐私、未知交付、冲突恢复、旧 outbox ack、迟到用量，并验证不恢复旧资格。不能通过一个通用 `permit` 混合 BP01／02／03／04 决定。
 3. **正式准入与后继成熟度。** 先根据 r27 零公开目标裁决可达的正式范围；不能仅因 BP05 模型已就绪就假定任意非空正式 Module 正链获准。用 CT51／52／53 的实际最新 Gate／Evidence／freeze 消费去接 CT45 的唯一正式 owner，并验证其 admitted／denied／unresolved 边界。只有上游已授权的正式范围才能证明非空安装／配置／激活与 CT55 部署引用是同一精确当前链；若需新公开目标，必须先返回 BP02 Blueprint owner，不能由 Contract 追加。零目标和空成员另测且不免 Kernel。正例限于 accepted 输入实际许可的分支；负例是漏 Gate、旧 freeze、撤销策略、混入旧激活、未知清理或部分 Module 成功时持续未决。后继 Gate 仍不得授予生产流量。
 4. **全域 conformance 与声明表面。** 对剩余 F02／F04—F09 的 owner 连接做按用途的完整性裁决，尤其安全／数据／会计／测量／Witness 不得被合成许可替代；对每个保留 protected premise 记录可信来源、失败形态、消费者验证与明确的 Application 接口。执行全部声明的正负 Conformance、跨 owner 故障及兼容性用例，要求证据绑定最终相同的 Contract 输入。无法证明的覆盖维持 `unknown` 或失败，不能由 CT56 打包成功或某切片 `0/0/0` 抹平。

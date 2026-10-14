@@ -31,9 +31,9 @@ These results bind the corrected implementation. The trace now distinguishes
 27 cases without selected domain evidence (23 shape-only and four out-of-selection
 retention cases), 26 encoding/resource-only cases, and bounded domain evidence.
 All 426 fields remain inventoried: 257 predicate-linked, 58 constructor-only,
-82 fixture-loader-only and 29 declared-unused. Final nonwriter review is pending.
+82 fixture-loader-only and 29 declared-unused. Both final nonwriter reviews passed.
 
-## Independent findings corrected, pending final review
+## Independent findings closed
 
 Security/reliability initial review: **0 Critical / 1 Major / 1 Minor**.
 Semantic initial review: **0 Critical / 2 Major / 2 Minor**.
@@ -47,8 +47,14 @@ Semantic initial review: **0 Critical / 2 Major / 2 Minor**.
 | Minor: nonexistent/descriptive consumer symbols | Use actual functions/methods with validated symbol locations |
 | Minor: fourteen selected tests all described as cross-owner execution | Distinguish thirteen creation-boundary tests and one BP03-only test |
 
-Reviewers were nonwriters, inspected the exact initial candidate and reported
-static findings without rerunning the suite. All their commands completed.
+Final security/reliability review: **0 Critical / 0 Major / 0 Minor**.
+Final semantic review: **0 Critical / 0 Major / 0 Minor**.
+Both reviewed the same exact corrected candidate and closed their original
+findings. Reviewers were nonwriters and performed static/source inspection; they
+used main's integrated test evidence without rerunning the whole suite. All their
+commands completed. Acceptance changes only the project status, plan and gap
+documentation; the verified/reviewed runtime bytes remain unchanged. This slice
+has no remaining review finding or delivery action; no push was performed.
 
 ## Residual boundary
 

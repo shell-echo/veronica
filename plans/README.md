@@ -1,5 +1,9 @@
 # 实施切片计划索引
 
+[CT64 BP01 continuation claim 与当前恢复消费](CT64_BP01_CONTINUATION_AND_CURRENT_RECOVERY_CONSUMPTION.md)
+为 `in_progress / verification-review`。已锁定非自关联的原生 cut 承诺和真实
+CT06／CT58 checkpoint→CT07 投影，再接 CT63 当前恢复、当前授权与唯一 claim／resume 事务。
+
 [CT63 实际资源 handoff 与 Provider 迁移消费](CT63_RESOURCE_HANDOFF_AND_PROVIDER_MIGRATION_CONSUMPTION.md)
 已 `accepted / resource-handoff-migration-consumption-closed`，本切片剩余 **0 项**。
 显式版本化单资源 CT33 journal 保留真实源日志／Lease，在同 head／CAS／generation

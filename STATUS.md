@@ -1496,3 +1496,10 @@ Binding／Lease，再接实际 CT34 迁移及 CT62／CT07 当前恢复读取。�
 lifecycle、独立 BP03／CT07 输入及保护来源真实性仍是前提。下一项独立规划 BP01 唯一
 continuation claim 与实际执行消费当前恢复 cut；其它恢复／选择／调度、真实认证／耐久
 当前性／全局 fencing、完整 Contract 和 Application 保持开放。
+
+## CT64 BP01 continuation 与当前恢复消费
+
+[独立计划](plans/CT64_BP01_CONTINUATION_AND_CURRENT_RECOVERY_CONSUMPTION.md) 为
+`in_progress / verification-review`。已实现非自关联 source cut、真实 CT06 暂停事实的
+CT07 投影、CT63 当前恢复与 CT58 授权后原生唯一 checkpoint claim／resume 接入。
+正在验证和独立复审，尚未接受；完整 Contract 与 Application 仍未完成。

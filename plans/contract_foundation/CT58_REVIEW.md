@@ -5,7 +5,7 @@
 The [independent plan](../CT58_NONCREATION_AUTHORITY_CONSUMPTION.md) locks r27 and
 the unchanged CT06/15/16 owners. Main owns the finite adapter, core tests and
 integration. One implementation agent owns only the adversarial test file.
-Two nonwriter reviewers will inspect the exact committed candidate for security /
+Two nonwriter reviewers inspected the exact committed candidate for security /
 reliability and authority / semantic correctness. Repository review is not a Gate.
 
 ## Evidence status
@@ -17,7 +17,13 @@ The initial current/no-Git runs each passed 25 tests and 12 core scenario method
 (overlapping, not additive). Unchanged upstream regression commands passed CT06
 41, CT15 61, CT16 53 and CT14 51 tests. The 540 original source/tool files were
 unchanged; all 549 runtime/source files and the 1,493-file no-Git export matched
-before/after. The corrected combination is now undergoing fresh integrated runs.
+before/after. Corrected current/no-Git commands each passed **30 tests and 17 core
+scenario methods**, again overlapping rather than additive. All four commands
+exited zero with strict accepted r27 verification and admitted tool checks before
+and after. Original regressions are reused only because their source/tool inputs
+remain unchanged. The corrected 549-file runtime set and 1,493-file export again
+matched before/after; all 540 original files were preserved. Actual paths, syntax,
+local links and `git diff --check` passed.
 No complete Contract or production authorization is claimed.
 
 ## Review status
@@ -37,7 +43,14 @@ fresh application and authority retries could append duplicate journal events.
 Seed immutable source dispositions and explicitly recognize owner retries. Five
 new regression methods reproduced the failures before correction and passed
 afterward, including denied-decision rebinding and time rollback on retries.
-Corrected nonwriter review is pending; no acceptance is recorded yet.
+Final security/reliability review: **0 Critical / 0 Major / 0 Minor**.
+Final semantic review: **0 Critical / 0 Major / 0 Minor**.
+Both nonwriters reviewed the same exact corrected commit, closed their findings
+and inspected the related replay corrections. They used main's integrated test
+evidence without rerunning the full suites. All their commands completed; the test
+agent has also stopped writing and returned file ownership. No review finding or
+delivery action remains. Acceptance changes only project-control documentation;
+the tested/reviewed runtime bytes stay unchanged. Local commits only; no push.
 
 ## Residual boundaries
 

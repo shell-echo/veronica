@@ -7,7 +7,7 @@ r27 包含闭合 WorkOrder／AgentRun 状态、转换和收敛规则；当前／
 实际交付的两份独立复核均为 0/0/0；CT06 执行状态机、CT07 Context／Workspace／恢复观察、CT08 Conversation／Memory 组合、CT09 Capability 身份／检查点、CT10 Provider 引用／生命周期消费、CT11 Artifact 身份／交付资格、CT12 Transformation、CT13 Skill、CT14 业务投影／准入、CT15 授权收缩／操作授权、CT16 Approval 使用／只缩小权限的控制、CT17 Credential 授权／材料释放、CT18 技术用量确认／Entry 应用、CT19 冲正／撤销／迟到原始项、CT20 Budget 授权／账本、CT21 Settlement 封账／重开／证明、CT22 数据分类／处理、CT23 同意／隐私、CT24 保留／保全／删除、CT25 脱敏／导出、CT26 内容安全、CT27 内容解释安全、CT28 Skill 安全、CT29 Artifact 扫描、CT30 事务发布／Inbox、CT31 会计决定应用、CT32 调度知识／外部副作用收敛、CT33 资源生命周期／Lease／fencing／时间、CT34 Provider 观察／物理交付／迁移、CT35 容量预留／有限公平性、CT36 平台事件／运维收敛、CT37 厂商中立可观测性、CT38 ReliabilityProfile、CT39 Module 生命周期、CT40 Provider 配置／激活、CT41 Skill 生命周期／互操作映射、CT42 Offering／确定性选择、CT43 Capability 语义完成、CT44 受限测试／资格鉴定、CT45 正式准入／目标集、CT46 Witness 场景／适用性、CT47 独立性／执行、CT48 冻结后 Evaluation、CT49 类型化主体内容、CT50 评估环境、CT51 Gate 定义／适用性／结果、CT52 证据／信任、CT53 Kernel 主体／冻结、CT54 兼容性／失效及 CT55 部署／生产有限切片均已完成并通过复审。CT01—CT05 是各自锁定 r26 的有限静态候选；
 CT56 完整候选语料的有限组合装配与全域缺口审计也已收口。
 CT57 r26→r27 有限基础兼容与逐义务双向追溯已完成并通过两份独立复审。
-CT58 非创建转换的当前授权／控制消费已独立建项并实现，完整验证与独立复审进行中。
+CT58 非创建转换的当前授权／控制消费已完成并通过两份独立复审。
 完整 Contract、Application、平台 Kernel freeze、Gate、部署和生产批准尚未交付。
 
 ## 当前已接受架构与信任输入
@@ -599,14 +599,22 @@ CT01—CT05 的有限 r26→r27 桥接和基础追溯已由下方 CT57 交付；
 ## CT58 非创建转换的当前授权与控制消费
 
 [CT58 计划](plans/CT58_NONCREATION_AUTHORITY_CONSUMPTION.md) 当前
-`in_progress / integrated-validation`。新候选实际组合 CT06 状态机、CT15 授权和
+`accepted / noncreation-authority-consumption-closed`，本切片剩余 **0 项**。
+新候选实际组合 CT06 状态机、CT15 授权和
 CT16 Approval／控制／干预；原有候选与工具保持原始字节。
 不可变授权目标与实际最新执行投影分开校验，waiting／suspended 等状态保留原义；
 请求、主体、scope、控制序号及目标精确绑定。已提交 Approval 使用不会因 BP01 失败恢复。
 纯收敛和保护性减权无需新业务续行许可，仍须满足 lawful handling 等原谓词。
-当前／无 Git 全套、上游回归及两份独立审查尚待收口；本切片未验收。
+当前／无 Git 各 **30 项测试、17 项核心场景方法**（断言重叠，不相加）通过；
+原 CT06／15／16／14 回归 **41／61／53／51** 项通过。
+初审两项 Major／两项 Minor 及相关自检重放缺陷全部关闭；最终独立安全／可靠性与语义复审
+各 **0/0/0**。540 个原始输入未变，549 个运行文件及 1,493 个导出文件前后一致。
+旧执行、授权、审计精确重放不会新应用或占用日志容量；无效决策不能成为可审计的 B。
+本地提交，未推送。见 [审查记录](plans/contract_foundation/CT58_REVIEW.md)。
 已提交的旧 BP01 日志、规划子授权和数据／安全／会计／物理 owner 输入仍为明确保护边界；
 不证明真实认证、耐久事务、完整 Contract 或 Application。
+下一优先项为 CT08 Conversation／Memory 对 CT23 当前隐私／同意及 CT24 保留／生命周期
+决定的消费，须先建立独立计划，并验证失败后的不利输入不可被旧成功覆盖。
 
 ## 当前剩余风险和成熟度边界
 

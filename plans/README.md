@@ -1,8 +1,13 @@
 # 实施切片计划索引
 
 [CT58 非创建转换的当前授权与控制消费](CT58_NONCREATION_AUTHORITY_CONSUMPTION.md)
-已独立建项，`in_progress / integrated-validation`。锁定 CT06／CT15／CT16 和 r27
-操作分类；有限执行投影／当前性适配与实际消费已实现，正在验证并等待独立复审。
+已 `accepted / noncreation-authority-consumption-closed`，本切片剩余 **0 项**。
+实际组合 CT06／CT15／CT16，保留 r27 的续行、控制、减权干预与纯收敛分类；
+不可变授权引用与最新执行投影分别校验，失败不恢复 Approval 使用、不占新控制序号。
+当前／无 Git 各 **30 项测试、17 项核心场景方法**（重叠），原 CT06／15／16／14
+回归 **41／61／53／51** 项通过；最终两份独立复审各 **0/0/0**。本地提交，未推送。
+下一优先项为 CT08 Conversation／Memory 对 CT23 隐私及 CT24 保留决定的当前消费，
+须先建立独立计划；其余 owner 连接、完整 Contract 和 Application 继续保持开放。
 
 [CT57 r26→r27 基础兼容与双向追溯](CT57_FOUNDATION_COMPATIBILITY_AND_TRACE.md)
 已 `accepted / foundation-compatibility-and-trace-closed`，本切片剩余 **0 项**。

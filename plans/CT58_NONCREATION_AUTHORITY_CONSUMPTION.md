@@ -2,7 +2,7 @@
 
 ## Status and phases
 
-`in_progress / integrated-validation`. This independent plan is indexed before
+`accepted / noncreation-authority-consumption-closed`. This independent plan was indexed before
 Contract writes. Phase A locks the actual CT06/CT15/CT16 interfaces and the r27
 operation-class matrix. Phase B implements and tests a finite owner composition.
 Phase C validates the final combination in current/no-Git trees, obtains exact
@@ -124,3 +124,24 @@ is never rolled back. This serial oracle is not a distributed owner transaction.
 Protected source provenance/currentness and serial in-memory models do not prove
 real authentication, distributed atomicity or durable recovery. All other CT56
 gaps and the independent Application maturity remain outside this slice.
+
+## Delivered result and successor
+
+All three phases are complete; this slice has **0 remaining delivery actions**.
+Current/no-Git runs each pass 30 tests and 17 core scenario methods (the core
+assertions are included in the test suite, not additive). Original CT06/15/16/14
+regressions pass 41/61/53/51 tests. All 540 prior source/tool files are unchanged;
+the 549-file runtime/source set and complete 1,493-file no-Git export match
+before/after verification. Actual paths, local links and `git diff --check` pass.
+Two initial Major and two Minor findings, plus main's related replay findings,
+are closed with reproduced negative tests and corrected positive validation.
+Final independent security/reliability and semantic reviews each report 0/0/0;
+see [review evidence](contract_foundation/CT58_REVIEW.md). All delegated work and
+commands have stopped. The delivery is locally committed; no push is authorized.
+
+No scope or authority expansion was needed. The explicit derived projection
+schema and historical replay corrections are the documented adapter decisions.
+Next priority is CT08 Conversation/Memory consumption of current CT23 privacy and
+CT24 retention/lifecycle decisions, including adverse-input failure/recovery.
+It requires its own indexed plan; the remaining CT56 owner joins, all-domain
+conformance, complete Contract and Application remain open.

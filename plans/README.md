@@ -1,11 +1,16 @@
 # 实施切片计划索引
 
+[CT57 r26→r27 基础兼容与双向追溯](CT57_FOUNDATION_COMPATIBILITY_AND_TRACE.md)
+已独立建项，`in_progress / foundation-bridge-and-trace`。
+保留 CT01—CT56 原始字节，显式适配 r27 owner／目标声明，逐项记录基础义务、
+字段／检查、正反例和消费者；下游义务及全域完整性继续保持明确缺口。
+
 [CT56 完整 Contract 组合验证与缺口收敛](CT56_CONTRACT_COMPOSITION_AND_GAP_CONVERGENCE.md)
 已 `accepted / composition-assembly-and-gap-analysis-closed`，本切片剩余 **0 项**。
 CT01—CT55 的 457 文件及 3 项元数据经实际 CT49 组合解析；64 个 Schema 的
 离线引用闭包通过，原有输入未变。当前／无 Git 各 **34 测试／5 选定场景**，
 两份独立复审各 **0/0/0**。本地提交，未推送。
-已交付全 F00—F11 缺口登记；下一项是独立规划 r26→r27 基础兼容与逐义务双向追溯。
+已交付全 F00—F11 缺口登记；r26→r27 基础兼容与逐义务双向追溯已由上方 CT57 独立索引。
 本轮仅收口组合封装、离线结构闭包与缺口审计；完整语义 ConformanceSuite、
 正式 ContractArtifactGate、Application 和真实成熟度仍未完成。
 

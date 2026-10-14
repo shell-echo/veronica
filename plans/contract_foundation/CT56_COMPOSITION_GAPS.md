@@ -8,6 +8,10 @@
 
 CT00 的 r26 清单是历史规划线索；CT01—CT05 是各自锁定 r26 的有限候选，CT06—CT55 采用 r27。不得将旧清单或旧通过结果自动重标为 r27。CT56 已验证的有界 JCS／gzip 分组与实际 CT49 文件解析只核对全部声明成员的结构、字节、路径和类型化闭包，遵守 CT49 每包至多 64 members 的上限；即使全体文件均解析通过，也不证明以下语义边、穷尽追溯或 `ContractArtifactGate` 通过。见 [CT56 计划](../CT56_CONTRACT_COMPOSITION_AND_GAP_CONVERGENCE.md) 及 [CT49 resolver](../../spec/contract/candidates/subject_v1/validate_subject.py) 的 `resolve`。
 
+基础兼容与逐义务追溯正在 [CT57](../CT57_FOUNDATION_COMPATIBILITY_AND_TRACE.md)
+独立推进；其范围为 CT01—CT05 的有限基础与 r27 适配。原 r26 候选继续保留原始字节，
+F01—F11 的全域逐字段追溯和后述 owner 消费边不因本基础切片而关闭。
+
 ## 按语义族登记
 
 | 族／当前切片 | 已验证的有限组合 | 待闭合的 Contract 边或明确受保护前提 |

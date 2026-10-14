@@ -1,6 +1,7 @@
 """Recomputed proofs cannot hide a changed native association or projection."""
 import copy
 import unittest
+from unittest.mock import patch
 import validate_recovery_bridge as v
 from fixtures import ready, setup, envelope, reproof, ct, migrated, pt
 
@@ -115,3 +116,13 @@ class BindingBoundaries(unittest.TestCase):
                 # native association is exact; only this profile's scope rejects.
                 source.recovery_input(source._migration)
                 self.rejected(lambda:v.prepare(source,b.database(),b.request))
+                # Construct the old profile's otherwise exact input, then restore
+                # the guard before making assertions against the real bridge.
+                strict=v.need
+                def old_profile(condition,code):
+                    if code!='bridge-source-lineage':strict(condition,code)
+                with patch.object(v,'need',side_effect=old_profile):
+                    old=v.prepare(source,b.database(),b.request)
+                fresh=envelope(old['database'],old['request'])
+                self.assertTrue(v.c.validate(fresh)['fixture_conformant'])
+                self.rejected(lambda:v.recover(source,fresh,old['cut']))

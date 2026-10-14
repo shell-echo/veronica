@@ -2,7 +2,7 @@
 
 ## Status and phases
 
-`in_progress / verification-review`. Indexed before Contract writes. Main
+`accepted / bp01-continuation-recovery-consumption-closed`. Indexed before Contract writes. Main
 owns requirements, architecture, core implementation, integration and acceptance.
 Implementation, validation, necessary independent reviews and local commits are
 authorized; push requires fresh owner authorization.
@@ -10,9 +10,25 @@ authorized; push requires fresh owner authorization.
 1. Verify actual CT06/CT58 checkpoint/resume and CT63/CT62/CT07 recovery interfaces;
    lock the exact finite source mapping and authority before dependent writes (complete).
 2. Implement actual current recovery consumption and the unique BP01 continuation
-   claim in the original execution owner transaction; verify failure invariants (implemented).
+   claim in the original execution owner transaction; verify failure invariants (complete).
 3. Validate the final current/no-Git combination, applicable native regressions,
-   independent exact candidate reviews and local closeout.
+   independent exact candidate reviews and local closeout (complete).
+
+All three phases complete; this slice has **0 remaining items**. Current/no-Git
+each pass **26 tests and 12 overlapping core fixture methods**; all four isolated
+entry commands exit successfully. Unchanged CT06/CT58/CT62/CT63 regressions pass
+**41/30/31/29** tests. Initial independent security review's one P1 cross-entry
+idempotency defect was reproduced and fixed; the associated audit namespace risk
+was also corrected with cross-entry regressions;
+final security/reliability and semantic reviews each report **0/0/0**. Main checked
+the critical call chain and assertions, protected bytes, paths, syntax, links,
+allowlist and whitespace. The 1,546 original protected tracked files are unchanged;
+9 runtime files and 1,560 no-Git export files remain unchanged across execution.
+See [review](contract_foundation/CT64_REVIEW.md). Locally committed; not pushed.
+
+Next independently plan CT42 selection consumption at the BP01 Context re-selection
+and CT32 dispatch boundaries. Other recovery profiles, complete Contract and
+Application remain open; this slice does not close those obligations.
 
 ## Scope
 

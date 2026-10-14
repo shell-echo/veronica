@@ -17,6 +17,8 @@ CT62 当前迁移与恢复类型／cut 桥接已完成有限组合并通过两�
 [交付计划](plans/CT62_CURRENT_MIGRATION_RECOVERY_BRIDGE.md)。
 CT63 实际 Resource handoff／Lease／fencing 与 Provider 迁移消费已完成有限组合并通过
 两份最终独立复审，见 [交付计划](plans/CT63_RESOURCE_HANDOFF_AND_PROVIDER_MIGRATION_CONSUMPTION.md)。
+CT64 BP01 continuation claim 与当前恢复消费已完成有限组合并通过两份最终独立复审，
+见 [交付计划](plans/CT64_BP01_CONTINUATION_AND_CURRENT_RECOVERY_CONSUMPTION.md)。
 完整 Contract、Application、平台 Kernel freeze、Gate、部署和生产批准尚未交付。
 
 ## 当前已接受架构与信任输入
@@ -1472,8 +1474,8 @@ lineage 均与原生映射相等；新 cut 必须重算投影并重新核对独�
 
 仍限定一个同 Principal、非空 Context、checkpoint cuts 不变的只读恢复 profile。
 实际 CT33 handoff／Lease／fencing 生产者有限接入已由下方 CT63 独立交付；
-BP01 continuation claim、其它恢复 profile、真实认证／耐久当前性、完整 Contract 与
-Application 保持开放。
+有限 BP01 continuation claim 与当前恢复消费已由下方 CT64 独立交付；其它恢复 profile、
+真实认证／耐久当前性、完整 Contract 与 Application 保持开放。
 
 
 ## CT63 实际资源 handoff 与 Provider 迁移消费
@@ -1493,13 +1495,29 @@ Binding／Lease，再接实际 CT34 迁移及 CT62／CT07 当前恢复读取。�
 
 仍限定一次前向 Binding 切换和一个迁移 attempt。历史回执只证明原命令结果；新的使用
 资格始终重核当前 Lease／handoff。源退休不证明物理 absence。既有 BP02 Binding／
-lifecycle、独立 BP03／CT07 输入及保护来源真实性仍是前提。下一项独立规划 BP01 唯一
-continuation claim 与实际执行消费当前恢复 cut；其它恢复／选择／调度、真实认证／耐久
-当前性／全局 fencing、完整 Contract 和 Application 保持开放。
+lifecycle、独立 BP03／CT07 输入及保护来源真实性仍是前提。有限 BP01 唯一 continuation
+claim 与实际当前恢复消费已由下方 CT64 独立交付；其它恢复／选择／调度、真实认证／
+耐久当前性／全局 fencing、完整 Contract 和 Application 保持开放。
 
 ## CT64 BP01 continuation 与当前恢复消费
 
 [独立计划](plans/CT64_BP01_CONTINUATION_AND_CURRENT_RECOVERY_CONSUMPTION.md) 为
-`in_progress / verification-review`。已实现非自关联 source cut、真实 CT06 暂停事实的
-CT07 投影、CT63 当前恢复与 CT58 授权后原生唯一 checkpoint claim／resume 接入。
-正在验证和独立复审，尚未接受；完整 Contract 与 Application 仍未完成。
+`accepted / bp01-continuation-recovery-consumption-closed`，三个阶段完成，本切片剩余 **0 项**。
+非自关联 source cut 提前承诺独立完整来源，真实 CT58 所有的 CT06 暂停 journal 投影到
+同槽 CT07 execution 版本和独立 checkpoint；实际 CT63／CT62／CT07 当前恢复和 CT58 当前授权
+消费后，原生 BP01 A 原子提交唯一 checkpoint-use、新 ownership／fencing、Run 后继与
+publication。wait 和 pending effects 保留；B 无 claim，C 独立审计，历史回执不授新权限。
+
+当前／无 Git 各 **26 项测试、12 项核心 fixture 方法**（重叠）通过，四个入口命令正常
+退出；未变 CT06／CT58／CT62／CT63 **41／30／31／29** 项回归通过。初审一项 P1：
+早期 recovery B 与普通执行入口分账，允许同身份另一操作到 A；已统一跨入口处置／
+payload 和审计身份检查，并补双向反例。最终安全／可靠性和语义独立复审均 **0/0/0**。
+1,546 个原始受保护 tracked 文件未变；9 个新运行文件与 1,560 个无 Git 导出文件运行
+前后一致，路径／语法／链接／白名单与空白检查通过。见
+[复审记录](plans/contract_foundation/CT64_REVIEW.md)。本地提交，未推送。
+
+仍限定一个选定 checkpoint 和固定 cuts 的有限恢复 profile。保护来源真实性／完整性、
+原始 suspension／old-owner-fenced、完整 effects watermark 与独立 BP03／BP04 输入
+保持边界；元数据 resume 不证明真实 worker 调度或耐久／全局 fencing。下一项独立规划
+CT42 选择到 BP01 Context 重选／CT32 调度的消费边界。其它恢复 profile、完整 Contract
+和 Application 仍未完成。

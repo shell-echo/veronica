@@ -11,8 +11,8 @@ CT58 非创建转换的当前授权／控制消费已完成并通过两份独立
 CT59 Conversation／Memory 当前隐私／保留消费已完成并通过两份独立复审。
 CT60 Context 当前安全与受控来源读取已完成有限组合并通过两份独立复审，
 见 [交付计划](plans/CT60_CONTEXT_CURRENT_SAFETY_AND_GUARDED_READ.md)。
-CT61 执行发布与客户端重连正在独立实施，见
-[当前计划](plans/CT61_EXECUTION_PUBLICATION_AND_CLIENT_RECONNECT.md)。
+CT61 执行发布与客户端重连已完成有限组合并通过两份独立修正复审，见
+[交付计划](plans/CT61_EXECUTION_PUBLICATION_AND_CLIENT_RECONNECT.md)。
 完整 Contract、Application、平台 Kernel freeze、Gate、部署和生产批准尚未交付。
 
 ## 当前已接受架构与信任输入
@@ -656,8 +656,29 @@ Memory store／merge 精确绑定 `origin_session`。549 个原始输入未变�
 
 原 CT08／CT56 入口保持原字节，后继必须显式选择新边界；CT26 归一化隐私／保留／导出、
 原 handling／最终授权和其它独立谓词仍是保护输入。本切片不证明真实模型调用、
-跨 owner 耐久事务、完整 Contract 或 Application。下一优先项是独立规划 CT30
-当前发布／接收 cut 的消费；多来源／其它模式和其余组合缺口继续保留。
+跨 owner 耐久事务、完整 Contract 或 Application。CT30 当前发布／接收 cut 的有限消费
+已由下方 CT61 独立交付；多来源／其它模式和其余组合缺口继续保留。
+
+## CT61 执行发布与客户端重连
+
+[CT61 计划](plans/CT61_EXECUTION_PUBLICATION_AND_CLIENT_RECONNECT.md) 当前
+`accepted / execution-publication-reconnect-closed`，本切片剩余 **0 项**。
+实际 CT58／CT06 的已有槽位 A 后继与 CT30 Outbox 全体原子提交；实际 CT30
+发布／接收尝试与最终回执分离，最终消费推进投影及独立路由水位，再以 CT08
+精确投影和 CT07 完成当前重连检查。待送达、拒绝权限、错误源／载荷和损坏事务成员均关闭读取。
+4096 字节消息限额保持不变；承诺引用／完整行 Digest／长度，实际 owner 日志中完整行重新核对。
+
+当前／无 Git 各 **26 项测试、15 项核心 fixture 方法**（重叠）通过，四个命令正常退出；
+未变 CT58／30／07／08 回归 **30／54／78／72** 项通过。
+初审一项 P1（新 WorkOrder 依赖未送达却称当前）与一项 P2（gap 先于权限检查）
+已复现、集中修正并闭合；最终安全／可靠性和语义复审各 **0/0/0**。
+568 个原始运行输入未变；577 个运行文件、1,527 个无 Git 导出文件前后一致。
+见 [复审记录](plans/contract_foundation/CT61_REVIEW.md)。本地提交，未推送。
+
+来源发布覆盖固定树中至多八个已有事实槽位；重连观察限定所选 Run 及其引用的 WorkOrder
+版本，不声称呈现后来的 WorkOrder 单独后继或全树客户端进度。保护性的 client 授权／数据／Lease
+与完整当前输入、真实认证和耐久事务继续保持边界；原入口和 CT56 装配没有自动升级。
+下一优先项是独立规划 CT34→CT07 恢复类型／当前 cut 桥接；完整 Contract 和 Application 仍未完成。
 
 ## 当前剩余风险和成熟度边界
 

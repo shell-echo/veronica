@@ -2,15 +2,18 @@
 
 ## Status and phases
 
-`in_progress / publication-consumption-integration`. This plan is independently
+`accepted / execution-publication-reconnect-closed`. This plan was independently
 indexed before Contract writes. Implementation, verification, independent reviews
 and local commits are authorized; push requires separate authorization.
 
 1. Lock actual owner interfaces, authority and bounded mappings (complete).
 2. Implement the explicit source/consumer composition and adversarial fixtures
-   (in progress).
+   (complete).
 3. Verify current/no-Git identical runtime, unchanged upstream regressions and
-   exact-candidate independent reviews, then close locally (pending).
+   exact-candidate independent reviews, then close locally (complete).
+
+All three phases are complete; this slice has **0 remaining items**. The result
+remains an unissued finite Contract candidate.
 
 ## Authority and applicable inputs
 
@@ -60,6 +63,12 @@ with explicitly declared causal checks rather than one global watermark.
 Pending/gapped delivery cannot appear as a fully current source. Every fresh read
 checks complete request/source/current native predicates before reporting even a
 gap; historical replay cannot issue fresh observation.
+
+The observation API covers one selected Run and the exact WorkOrder version that
+its CT08 projection references. It does not claim observation of every slot in the
+tree: a later WorkOrder-only successor not referenced by that Run is outside this
+read result, even though its source publication/incoming receipt is governed by
+the same adapter. A complete WorkOrder client-event/window profile remains open.
 
 Whole-model reconstruction checks bootstrap/restoration, atomic members and
 cross-model mappings. Each later mutation starts from a verified exact typed state,
@@ -133,5 +142,27 @@ remain separately reconstructed and compared in full. No source field is omitted
 from validation, no limit or old input is changed, and complete bytes are not claimed
 to have been transported in the CT30 message. Other owner joins, new-slot publication, real authentication,
 durable transaction/transport, broader reconnect and all remaining full Contract and
-Application work remain open. Final verification, review and next priority are
-recorded at closeout; this slice does not imply a fixed remaining project step count.
+Application work remain open; this slice does not imply a fixed remaining project step count.
+
+## Final verification and next priority
+
+Current and no-Git copies each passed **26 tests and 15 core fixture methods**
+(overlapping assertions, not additive); all four commands exited successfully.
+Unchanged CT58/CT30/CT07/CT08 regressions passed **30/54/78/72** tests. The 568
+original runtime inputs remain unchanged; 577 runtime files and 1,527 exported
+files matched before/after execution. Admitted tools, accepted r27, exact pins,
+paths, six Python files' syntax, local links and Git whitespace checks passed.
+Final status/scope clarification changes no reviewed executable input.
+
+Initial independent reviews found one P1 semantic finding and one P2 security
+finding. Both were reproduced and corrected in one concentrated round, with
+dedicated negative cases. Corrected exact-candidate security/reliability and
+semantic reviews each returned **P1/P2/P3 = 0/0/0**; no open finding remains.
+See the [review record](contract_foundation/CT61_REVIEW.md). All commands and
+delegated work ended; task-owned scratch is removed at closeout. Local commits,
+no push.
+
+The next priority is an independently planned CT34→CT07 recovery type/current-cut
+adapter, retaining CT33 migration/handoff ownership. Broader WorkOrder client
+observation, new-slot publication and the remaining
+[composition gaps](contract_foundation/CT56_COMPOSITION_GAPS.md) remain open.

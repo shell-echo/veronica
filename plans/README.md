@@ -1,9 +1,14 @@
 # 实施切片计划索引
 
 [CT61 执行发布与客户端重连](CT61_EXECUTION_PUBLICATION_AND_CLIENT_RECONNECT.md)
-已独立索引，`in_progress / publication-consumption-integration`。在固定同 Principal
-执行树中，把实际 CT58／CT06 后继、CT30 发布／消费及 CT08→CT07 客户端投影接入；
-验证和独立复审尚未闭合。持久事务、真实传输及完整 Contract／Application 继续开放。
+已 `accepted / execution-publication-reconnect-closed`，本切片剩余 **0 项**。
+固定同 Principal 的已有事实槽位中，实际 CT58／CT06 后继与 CT30 Outbox 全体提交；
+实际 Inbox 回执／水位接入 CT08→CT07。重连覆盖所选 Run 及其引用的 WorkOrder 版本，
+保留完整 WorkOrder 客户端进度、新槽位、真实传输和耐久事务等后继范围。
+当前／无 Git 各 **26 项测试、15 项核心 fixture 方法**（重叠），未变 CT58／30／07／08
+回归 **30／54／78／72** 项通过；初审两项发现已关闭，最终两份独立复审各 **0/0/0**。
+本地提交，未推送。下一优先项需独立规划 CT34→CT07 恢复类型与当前 cut 接入；
+其余 owner 连接、完整 Contract 和 Application 继续开放。
 
 [CT60 Context 当前安全与受控来源读取](CT60_CONTEXT_CURRENT_SAFETY_AND_GUARDED_READ.md)
 已 `accepted / context-current-safety-consumption-closed`，本切片剩余 **0 项**。
@@ -11,7 +16,7 @@
 完整单来源 `model_consume` 有限边界，多消息／多来源不截断而拒绝。
 当前／无 Git 各 **29 项测试、15 项核心 fixture 方法**（重叠），未变 CT59／26／27／07
 及 CT08 组合回归 **38／27／29／78／29** 项通过；两份独立复审各 **0/0/0**。
-本地提交，未推送。下一优先项需独立规划 CT30 当前发布／接收 cut 的消费；多来源与其它模式、
+本地提交，未推送。CT30 当前发布／接收 cut 的有限消费已由上方 CT61 独立交付；多来源与其它模式、
 其余 owner 连接、完整 Contract 及 Application 继续开放。
 
 [CT59 Conversation／Memory 当前隐私与保留消费](CT59_CONVERSATION_MEMORY_PRIVACY_RETENTION_CONSUMPTION.md)

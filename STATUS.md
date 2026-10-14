@@ -11,6 +11,8 @@ CT58 非创建转换的当前授权／控制消费已完成并通过两份独立
 CT59 Conversation／Memory 当前隐私／保留消费已完成并通过两份独立复审。
 CT60 Context 当前安全与受控来源读取已完成有限组合并通过两份独立复审，
 见 [交付计划](plans/CT60_CONTEXT_CURRENT_SAFETY_AND_GUARDED_READ.md)。
+CT61 执行发布与客户端重连正在独立实施，见
+[当前计划](plans/CT61_EXECUTION_PUBLICATION_AND_CLIENT_RECONNECT.md)。
 完整 Contract、Application、平台 Kernel freeze、Gate、部署和生产批准尚未交付。
 
 ## 当前已接受架构与信任输入

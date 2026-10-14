@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT61 执行发布与客户端重连](CT61_EXECUTION_PUBLICATION_AND_CLIENT_RECONNECT.md)
+已独立索引，`in_progress / publication-consumption-integration`。在固定同 Principal
+执行树中，把实际 CT58／CT06 后继、CT30 发布／消费及 CT08→CT07 客户端投影接入；
+验证和独立复审尚未闭合。持久事务、真实传输及完整 Contract／Application 继续开放。
+
 [CT60 Context 当前安全与受控来源读取](CT60_CONTEXT_CURRENT_SAFETY_AND_GUARDED_READ.md)
 已 `accepted / context-current-safety-consumption-closed`，本切片剩余 **0 项**。
 显式选择 CT59 当前读取，消费实际 CT26／27 决定后进入 CT07；保留同 Principal、

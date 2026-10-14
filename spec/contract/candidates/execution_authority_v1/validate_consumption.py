@@ -141,7 +141,10 @@ class Model:
         need(actor['kind'] == 'tenant_principal' and all(scope.get(k) == value for k, value in acting.items() if k != 'kind'),
              'configured-actor-scope')
         self._base = c.digest([execution_history, scope, actor, source_history])
-        self._history, self._dispositions, self._audits = [], {}, {}
+        self._history, self._audits = [], {}
+        # Existing CT06 applications remain historical, including their B records.
+        # They must never enter this consumer as a fresh execution application.
+        self._dispositions = copy.deepcopy(self._machine._dispositions)
         self._now, self._bytes = self._authority._now, 0
         need(type(history) in (tuple, list) and len(history) <= 64, 'history-limit')
         for event in history:
@@ -157,7 +160,10 @@ class Model:
         need(set(event) == {'kind', 'owner', 'event'}, 'authority-event-shape')
         envelope = event['event']; q = envelope['request']
         need(not q['idempotency'].startswith(PREFIX), 'reserved-consumer-identity')
-        need(q['now'] >= self._now, 'time-rollback')
+        need(event['owner'] in ('authorization', 'approval'), 'authority-owner')
+        owner = self._authority._auth if event['owner'] == 'authorization' else self._authority
+        historical = q['idempotency'] in owner._replays
+        need(historical or q['now'] >= self._now, 'time-rollback')
         self._authority.execution = self._machine.snapshot()
         if event['owner'] == 'authorization':
             need(q['operation'] in ('workorder-grant', 'run-grant', 'revoke'), 'authorization-issuance-only')
@@ -169,6 +175,7 @@ class Model:
             need(event['owner'] == 'approval' and q['operation'] in
                  ('request-approval', 'decide', 'reserve', 'release', 'revoke', 'authorize', 'intervene'), 'approval-issuance-only')
             result = self._authority.apply(envelope)
+        if historical: return dict(result, historical_replay=True)
         self._now = q['now']; self._authority._now = max(self._authority._now, q['now'])
         return result
 
@@ -248,11 +255,22 @@ class Model:
         prior = self._dispositions.get(identity)
         if prior is not None:
             need(prior['payload'] == payload, 'idempotency-payload-conflict')
-            return dict(copy.deepcopy(prior['result']), historical_replay=True, fixture_execution_applied=False)
+            result = dict(NO_GRANTS)
+            result.update(copy.deepcopy(prior['result']))
+            return dict(result, historical_replay=True, fixture_execution_applied=False)
         need(type(event['now']) is int and self._now <= event['now'] <= 2147483647, 'time-rollback-or-range')
         need(request['operation'] not in ('wo.create', 'run.create-root'), 'noncreation-only')
         need(request['lineage'] == self._machine.snapshot()['workorder']['lineage'] and
              request['actor'] == c.digest(self._actor), 'execution-actor-lineage')
+        # CT06 validates immutable decision bytes before it can persist B. Do
+        # the same before a BP03 failure can short-circuit the reducer here.
+        decision = envelope['decision']; ref = decision['ref']
+        body = {k: value for k, value in decision.items() if k != 'ref'}
+        need(ref['kind'] == 'decision' and ref['digest'] == e.digest(body), 'decision-digest')
+        for disposition in self._dispositions.values():
+            old = disposition['decision']
+            need((old['id'], old['revision']) != (ref['id'], ref['revision']) or old == ref, 'decision-rebind')
+        e.Machine._bind_references(envelope, copy.deepcopy(self._machine.snapshot()['reference_bindings']))
         try:
             sources, authority = self._consume(event, request)
             for proof in envelope['proofs']:
@@ -281,20 +299,25 @@ class Model:
             for key in ('decision', 'command', 'now'): e.common.json_value(event[key])
         else:
             e.common.json_value(event); size = len(e.common.canonical_json(event))
-        need(len(self._history) < 64 and self._bytes + size <= 16 * 1024 * 1024, 'history-limit')
         staged = clone(self)
         if event['kind'] == 'authority': result = staged._authority_event(event)
         elif event['kind'] == 'transition': result = staged._transition(event)
         else:
             need(set(event) == {'kind', 'id', 'application'}, 'audit-event-shape')
+            need(type(event['id']) is str and 0 < len(event['id']) <= 256 and
+                 type(event['application']) is str and 0 < len(event['application']) <= 256, 'audit-identity')
+            e.common.identity_parts(['ct58.audit', event['id'], event['application']])
             source = staged._dispositions.get(event['application'])
             need(source is not None and source['result']['path'] == 'B', 'audit-without-denial')
             row = dict(application=event['application'], decision=source['decision'], payload=source['payload'])
             need(event['id'] not in staged._audits or staged._audits[event['id']] == row, 'audit-conflict')
+            historical = event['id'] in staged._audits
             staged._audits[event['id']] = row
             result = dict(NO_GRANTS, audit=copy.deepcopy(row))
-        if not result.get('historical_replay'):
-            staged._history.append(copy.deepcopy(event)); staged._bytes += size
+            result['historical_replay'] = historical
+        if result.get('historical_replay'): return copy.deepcopy(result)
+        need(len(self._history) < 64 and self._bytes + size <= 16 * 1024 * 1024, 'history-limit')
+        staged._history.append(copy.deepcopy(event)); staged._bytes += size
         self.__dict__ = staged.__dict__; self._authority._auth.owner = self._authority
         return copy.deepcopy(result)
 

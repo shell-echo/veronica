@@ -28,7 +28,9 @@ New events have exactly one of these closed shapes:
   CT16/CT15 input projections and owned decisions; pure convergence requires explicit
   null database/decision/command. Creation is outside this API.
 - `audit`: `kind`, `id`, `application`, referencing one recorded B disposition.
-  It changes no execution state and cannot turn denial into success.
+  Both identities are nonempty NFC strings of at most 256 characters. It changes
+  no execution state and cannot turn denial into success. Same audit identity /
+  application replays without a new journal entry; changed content conflicts.
 
 The internal consumer id is `ct58:consumer:` plus the execution idempotency identity;
 upstream event identities cannot use that prefix. The original owner role encoding
@@ -102,6 +104,9 @@ a durable crash/concurrency proof.
 An invalid external authority record (including a bad Digest) produces unresolved
 B without executing or accepting that record. Malformed execution envelopes and
 resource-limit violations reject the whole event before any commit.
+Decision kind/Digest, immutable decision identity and existing CT06 reference
+bindings are checked before any BP03 failure can record B. B cannot retain a
+malformed decision or rebind a prior denied decision for a subsequent audit.
 
 Same execution identity and same request return the recorded historical disposition,
 with `historical_replay=true` and `fixture_execution_applied=false`, without new
@@ -110,6 +115,11 @@ authority improves. A new decision/application is required. Pure convergence and
 protective reduction need no fresh business continuation permission, but retain
 their exact current BP01 decision and lawful evidence/handling predicates. Any real
 cleanup/fencing/dispatch still needs its independently governed authorization.
+The same rule covers already-committed protected CT06 source dispositions; these
+are returned only as historical outcomes, never fresh CT58 authorization/application.
+Authority and audit retries also retain their original outcomes without advancing
+time or consuming journal capacity. A full journal rejects new events but can
+still return exact historical outcomes.
 
 ## Limits
 

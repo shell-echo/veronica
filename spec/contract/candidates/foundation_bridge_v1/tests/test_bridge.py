@@ -147,7 +147,38 @@ class BridgeTests(unittest.TestCase):
 
     def test_actual_admission_creation_failure_and_replay(self):
         result=b.admission_consumer()
-        self.assertEqual(result['tests'],14);self.assertFalse(result['durable_atomicity'])
+        self.assertEqual(result['tests'],14)
+        self.assertEqual(result['creation_boundary_tests'],13)
+        self.assertEqual(result['admission_only_tests'],1)
+        self.assertFalse(result['durable_atomicity'])
+
+    def test_directory_closure_stops_before_unexpected_tree(self):
+        scratch=b.launcher.REPO/'plans/contract_foundation/.checks'
+        scratch.mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix='ct57-tree-',dir=scratch) as directory:
+            root=Path(directory); (root/'known').write_text('fixture')
+            b.closed_tree(root, {'known'})
+            (root/'unexpected').mkdir()
+            (root/'unexpected'/'deeper').mkdir()
+            real_scandir=b.os.scandir
+            def bounded_scan(path):
+                self.assertEqual(Path(path),root)
+                return real_scandir(path)
+            with patch.object(b.os,'scandir',side_effect=bounded_scan):
+                with self.assertRaisesRegex(ValueError,'upstream-closure'):
+                    b.closed_tree(root, {'known'})
+
+    def test_directory_closure_missing_and_linked_entries(self):
+        scratch=b.launcher.REPO/'plans/contract_foundation/.checks'
+        scratch.mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix='ct57-tree-',dir=scratch) as directory:
+            root=Path(directory);(root/'schemas').mkdir();(root/'schemas'/'known').write_text('fixture')
+            b.closed_tree(root, {'schemas/known'})
+            with self.assertRaisesRegex(ValueError,'upstream-closure'):
+                b.closed_tree(root, {'schemas/known','missing'})
+            (root/'schemas'/'known').unlink();(root/'schemas'/'known').symlink_to(root/'schemas')
+            with self.assertRaisesRegex(ValueError,'upstream-link'):
+                b.closed_tree(root, {'schemas/known'})
 
     def test_bridge_offline(self):
         with patch.object(socket,'socket',side_effect=AssertionError('network forbidden')):

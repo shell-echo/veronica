@@ -104,9 +104,9 @@ NEGATIVE_ONLY = {'ct02.without-authorization', 'ct04.probe', 'ct05.probe'}
 CHECK_SPANS = {
     'ct01.identity.encode': ('m00:127-127', 'm00:129-129'),
     'ct01.identity.decode': ('m00:127-127', 'm00:129-129'),
-    'ct01.identity.admit': ('m00:123-123', 'm00:133-133', 'm00:135-135'),
-    'ct01.identity.claim': ('m00:135-135', 'm00:141-141'),
-    'ct01.reference': ('m00:74-74', 'm00:75-75', 'm00:83-83'),
+    'ct01.identity.admit': ('m00:123-123', 'm00:127-127', 'm00:129-129', 'm00:133-133', 'm00:135-135'),
+    'ct01.identity.claim': ('m00:129-129', 'm00:135-135', 'm00:141-141'),
+    'ct01.reference': ('m00:74-74', 'm00:75-75', 'm00:83-83', 'm00:129-129'),
     'ct01.shape.reference': ('m00:74-74', 'm00:75-75'),
     'ct01.json.canonical': ('m00:127-127',),
     'ct01.payload.digest': ('m00:127-127', 'm00:74-74'),
@@ -163,7 +163,8 @@ def _read_bytes(relative: str) -> bytes:
             child = os.open(component, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=directory)
             os.close(directory)
             directory = child
-        leaf = os.open(parts[-1], os.O_RDONLY | os.O_NOFOLLOW, dir_fd=directory)
+        # FIFO/device candidates must not block before fstat can reject them.
+        leaf = os.open(parts[-1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
         try:
             st = os.fstat(leaf)
             _need(stat.S_ISREG(st.st_mode) and st.st_nlink == 1 and st.st_size <= limit, 'trace-file')
@@ -280,7 +281,8 @@ def _units(file: str, raw: bytes) -> list[dict]:
         result.append({'id': f'{file}:{first + 1}-{i}', 'source': SOURCE_FILES[file], 'start': first + 1,
                        'end': i, 'kind': kind, 'section': heading, 'digest': _hash(content.encode('utf-8')),
                        'topic': topic, 'owner': owner, 'disposition': 'downstream-owned' if topic in ('admission', 'execution') else 'source-projection',
-                       'source_disposition': row_disposition, 'consumer': 'source-and-catalog-verification',
+                       'source_disposition': row_disposition,
+                       'consumer': 'foundation_bridge_v1/validate_trace.py:_build_expected',
                        'gap': rule['gap'], '_text': content, 'parent': None})
     return result
 
@@ -318,7 +320,8 @@ def _adr_units(text: str) -> tuple[list[dict], list[dict]]:
         selections.append({'id': parent, 'source': SOURCE_FILES['adr'], 'start': begin, 'end': last,
                            'digest': _hash(content.encode()), 'owner': owner, 'disposition': 'downstream-owned' if topic == 'execution' else 'source-projection'})
         children += _children(parent, 'adr', text, begin, last, topic, owner,
-                              selections[-1]['disposition'], 'accepted-adr-selection', gap)
+                              selections[-1]['disposition'],
+                              'foundation_bridge_v1/validate_trace.py:_build_expected', gap)
     return children, selections
 
 
@@ -331,7 +334,7 @@ def _selected_units(texts: dict[str, str]) -> tuple[list[dict], list[dict]]:
         selections.append({'id': parent, 'source': SOURCE_FILES[file], 'start': begin, 'end': last,
                            'digest': _hash(content.encode()), 'owner': owner, 'disposition': 'source-projection'})
         children += _children(parent, file, texts[file], begin, last, 'applicability', owner,
-                              'source-projection', 'ct05.Catalog.expected_catalog',
+                              'source-projection', 'applicability_v1/validate_applicability.py:expected_catalog',
                               'Exact selected text alone is not r27 semantic conformance.')
     for name, file, start, end, owner in OTHER_REGIONS:
         begin, last, content = _region(texts[file], start, end)
@@ -340,7 +343,8 @@ def _selected_units(texts: dict[str, str]) -> tuple[list[dict], list[dict]]:
         selections.append({'id': parent, 'source': SOURCE_FILES[file], 'start': begin, 'end': last,
                            'digest': _hash(content.encode()), 'owner': owner, 'disposition': 'downstream-owned'})
         children += _children(parent, file, texts[file], begin, last, topic, owner,
-                              'downstream-owned', 'declared-downstream-authority', TOPIC[topic]['gap'])
+                              'downstream-owned',
+                              'foundation_bridge_v1/validate_trace.py:_build_expected', TOPIC[topic]['gap'])
     return children, selections
 
 
@@ -463,7 +467,14 @@ def _reachable(document, start: str) -> set[str]:
 def _schema_uses(family: str, filename: str, document) -> dict[str, list[str]]:
     """Check dispatch roots are the literal Schemas.check calls in CT01–05."""
     related = {}
-    if filename == 'fixture.schema.json': return related
+    if filename == 'fixture.schema.json':
+        # CT02 evaluate explicitly validates contraction against this named
+        # fixture definition. Other fixture fields are harness shape only.
+        if family == 'ct02':
+            _need('contraction' in document['$defs'], 'trace-schema-contraction-root')
+            for pointer in _reachable(document, '/$defs/contraction'):
+                related.setdefault(pointer, []).append('ct02.contraction')
+        return related
     if family in ('ct03', 'ct04', 'ct05'):
         for check in CHECK_TOPIC[family]:
             root = '/$defs/' + _pointer_escape(check)
@@ -494,6 +505,177 @@ def _test_methods(raw: bytes, family: str, path: str) -> list[dict]:
                            'digest': _hash(content.encode('utf-8')),
                            'claim': 'original-unit-test-only'})
     return sorted(result, key=lambda row: row['id'])
+
+
+CT04_PROBE_SOURCE = {
+    'recording_overrides_execution': ('m01:87-87',),
+    'telemetry_finalizes_possibly_dispatched': ('m01:88-88',),
+    'audit_after_image_creates_state': ('m01:89-89',),
+    'revoked_projection_restores_authority': ('m01:90-90',),
+    'provider_observation_writes_state': ('m01:40-40',),
+    'gateway_owns_decision': ('m01:43-43',),
+    'reconciler_owns_decision': ('m01:42-42',),
+    'timeout_means_not_dispatched': ('m01:65-65',),
+    'artifact_exists_means_deliverable': ('m01:69-69',),
+    'telemetry_export_failure_changes_state': ('m01:72-72',),
+    'partial_recording_changes_state': ('m01:80-80',),
+    # Retention/deletion rows live outside this selected foundation source
+    # corpus. Their old negative cases are inventoried but claim no selected
+    # source-unit proof here.
+}
+
+CT05_PROBE_SOURCE = {
+    'missing_rule_is_not_applicable': ('m00:182-182',),
+    'unknown_profile_is_not_applicable': ('m00:182-182',),
+    'self_declared_not_applicable': ('m00:182-182', 'ct05-region:eligibility:191-191'),
+    'profile_modality_inherited': ('ct05-region:coverage:25-34',),
+    'empty_targets_waive_t7': ('ct05-region:targets:293-299', 'm01:146-146'),
+    'classification_grants_execution': ('ct05-region:checkpoints:143-147',),
+    'scope_grants_execution': ('ct05-region:checkpoints:143-147',),
+    'visible_implies_resolvable': ('ct05-region:eligibility:188-188',),
+    'resolved_implies_dispatchable': ('ct05-region:eligibility:189-189',),
+    'dispatchable_implies_success': ('ct05-region:eligibility:178-178',),
+    'cache_implies_current': ('ct05-region:eligibility:180-180',),
+    'narrow_report_satisfies_hypothesis': ('ct05-region:feasibility_adr:380-380',),
+    'veto_bypassed': ('ct05-region:feasibility_adr:381-381',),
+    'missing_report_closes_bp05': ('ct05-region:feasibility_adr:382-382',),
+    'stale_report_closes_bp05': ('ct05-region:feasibility_adr:374-374',),
+    'inconclusive_report_is_pass': ('ct05-region:feasibility_adr:374-374',),
+    'report_selects_framework': ('ct05-region:feasibility_adr:383-383',),
+    'repository_review_is_platform_gate': ('ct05-region:feasibility_adr:384-384',),
+    'criteria_changed_after_result': ('ct05-region:feasibility_adr:372-372',),
+    'text_only_universal': ('ct05-region:witness:189-189',),
+    'fixed_model_universal': ('ct05-region:witness:189-189',),
+    'private_context_is_authority': ('ct05-region:witness:189-189',),
+    'private_provider_id_is_identity': ('ct05-region:witness:189-189',),
+    'product_ui_required': ('ct05-region:witness:189-189',),
+    'aggregate_hides_failed_branch': ('ct05-region:execution:90-96',),
+    'missing_execution_is_pass': ('ct05-region:execution:90-96',),
+    'cleanup_unknown_is_pass': ('ct05-region:execution:90-96',),
+    'score_replaces_security': ('ct05-region:execution:107-109',),
+    'test_authority_is_formal': ('ct05-region:execution:107-109',),
+    'evaluation_blocks_kernel_freeze': ('ct05-region:execution:98-105',),
+}
+
+
+def _table_case(units: list[dict], section: str, key: str, file: str) -> list[str]:
+    found = []
+    for row in units:
+        if (row['id'].startswith(file + ':') and row['kind'] == 'table-row' and
+                row['section'] == section):
+            first = row['_text'].strip().strip('|').split('|', 1)[0].strip()
+            if first == key: found.append(row['id'])
+    return sorted(found)
+
+
+def _case_sources(family: str, case: dict, units: list[dict], links: dict) -> tuple[list[str], str]:
+    """Exercised obligation, never the whole check's applicability inventory."""
+    check = case['check']
+    data = case.get('input')
+    selected = []
+    claim = 'bounded-general-rule'
+    layer = case['expected'].get('layer')
+    if layer in ('shape', 'parse', 'canonical', 'resource'):
+        selected = ['m00:127-127'] if family in ('ct01', 'ct02') and layer in ('parse', 'canonical', 'resource') else []
+        return selected, 'encoding-or-resource-only' if selected else 'shape-only-no-domain-evidence'
+    if family == 'ct01' and check == 'shape.reference':
+        return [], 'shape-only-no-domain-evidence'
+    if family == 'ct03' and check in ('audit', 'admission') and type(data) is dict:
+        selected = _table_case(units, 'Project concept audit' if check == 'audit' else 'Kernel Admission Matrix',
+                               data.get('candidate' if check == 'audit' else 'audit_set'),
+                               'm00' if check == 'audit' else 'm01')
+        claim = 'exact-source-table-row' if selected else 'unknown-row-or-shape-rejection'
+    elif family == 'ct04' and check == 'rule' and type(data) is dict:
+        section = {'owners': 'Logical context and fact authority matrix',
+                   'patterns': 'Cross-context consistency patterns',
+                   'failures': 'Failure convergence matrix', 'layers': 'Information layers',
+                   'negative_layers': 'Information layers'}.get(data.get('table'))
+        selected = _table_case(units, section, data.get('key'), 'm01') if section else []
+        claim = 'exact-source-table-row' if selected else 'unknown-row-or-shape-rejection'
+    elif family == 'ct04' and check == 'probe' and type(data) is dict:
+        selected = list(CT04_PROBE_SOURCE.get(data.get('kind'), ()))
+        claim = 'exact-negative-source' if selected else 'source-outside-selected-scope'
+    elif family == 'ct05' and check == 'source' and type(data) is dict:
+        parent = 'ct05-region:' + str(data.get('id'))
+        selected = sorted(row['id'] for row in units if row['parent'] == parent)
+        claim = 'exact-selected-region' if selected else 'unknown-region-or-shape-rejection'
+    elif family == 'ct05' and check == 'probe' and type(data) is dict:
+        selected = list(CT05_PROBE_SOURCE.get(data.get('kind'), ()))
+        claim = 'exact-negative-source' if selected else 'unknown-probe-or-shape-rejection'
+    elif family == 'ct05' and check == 'checkpoint' and type(data) is dict:
+        row = {'Discoverability': ('ct05-region:eligibility:176-176', 'ct05-region:checkpoints:133-134'),
+               'Resolvability': ('ct05-region:eligibility:177-177', 'ct05-region:checkpoints:135-137'),
+               'Dispatchability': ('ct05-region:eligibility:178-178', 'ct05-region:checkpoints:138-141')}.get(data.get('checkpoint'))
+        selected = list(row or ())
+        claim = 'exact-checkpoint-source' if selected else 'unknown-checkpoint-or-shape-rejection'
+    elif family == 'ct05' and check == 'witness':
+        selected = (['ct05-region:witness:175-175'] if case['id'] == 'witness-omits-output' else
+                    [row['id'] for row in units if row['parent'] == 'ct05-region:witness' and
+                     row['kind'] in ('bullet', 'table-row')])
+        claim = 'exact-witness-input-output' if selected else 'unknown-witness-shape'
+    elif family == 'ct05' and check == 'baseline':
+        code = case['expected'].get('code') if case['expected']['outcome'] == 'reject' else None
+        if code in ('target-declaration-binding', 'unselected-public-target'):
+            selected = ['ct05-region:targets:282-291']
+        elif code in ('kernel-obligation-closure', 'kernel-obligation-waiver'):
+            selected = ['ct05-region:targets:293-299', 'm01:146-146']
+        elif code == 'applicability-unresolved':
+            selected = ['m00:182-182']
+        else:
+            _need(case['expected']['outcome'] == 'pass', 'trace-baseline-case-code')
+            selected = ['ct05-region:targets:282-291', 'ct05-region:targets:293-299']
+        claim = 'exact-applicability-rule' if code == 'applicability-unresolved' else 'exact-target-boundary'
+    elif family == 'ct05' and check == 'pair':
+        selected = ['ct05-region:independence:70-79']
+        claim = 'exact-independent-pair-rule'
+    elif family == 'ct01':
+        if check == 'reference':
+            selected = ['m00:75-75' if type(data) is dict and data.get('kind') == 'PlannedTargetRef' else 'm00:74-74']
+            if case['id'] == 'wrong-type-space': selected.append('m00:129-129')
+        else:
+            selected = [sid for sid in links[family + '.' + check] if sid in
+                        ('m00:123-123', 'm00:127-127', 'm00:129-129', 'm00:141-141')]
+            if check == 'identity.admit' and case['id'] == 'admit-ordinary': selected.append('m00:135-135')
+    elif family == 'ct02':
+        selected = [sid for sid in links[family + '.' + check] if sid in
+                    ('m00:123-123', 'm00:127-127', 'm00:145-145', 'm00:154-154',
+                     'm00:156-156', 'm00:158-158', 'm00:168-168')]
+    elif family == 'ct03' and check == 'boundary' and type(data) is dict:
+        selected = list({'private_identity_substitution': ('m01:144-144',),
+                         'core_from_telemetry': ('m01:147-147',),
+                         'empty_extension_targets': ('m01:146-146',),
+                         'mandatory_plan': ('m01:118-118',)}.get(data.get('kind'), ()))
+        claim = 'exact-negative-source' if selected else 'unknown-boundary-or-shape-rejection'
+    else:
+        # One genuinely shared rule (not an entire closed table) per case.
+        narrow = {'ct03': {'use': 'm00:196-196', 'promotion': 'm00:198-198',
+                           'reuse': 'm00:198-198', 'durable': 'm00:196-196',
+                           },
+                  'ct04': {'publication': 'm01:50-50', 'inbox': 'm01:51-51',
+                           'audit': 'm01:32-32', 'recording': 'm01:33-33',
+                           'event': 'm00:97-97'}}
+        sid = narrow.get(family, {}).get(check)
+        selected = [sid] if sid else []
+    ids = {row['id'] for row in units}
+    _need(set(selected) <= ids, 'trace-case-source-span')
+    return sorted(set(selected)), claim if selected or claim == 'source-outside-selected-scope' else 'source-unmapped-or-shape-only'
+
+
+def _check_consumer_symbols(family: str, raw: bytes) -> None:
+    """Resolve named fixture and predicate consumers in the pinned source AST."""
+    tree = ast.parse(raw.decode('utf-8'))
+    functions = {node.name for node in tree.body if isinstance(node, ast.FunctionDef)}
+    classes = {node.name: {child.name for child in node.body if isinstance(child, ast.FunctionDef)}
+               for node in tree.body if isinstance(node, ast.ClassDef)}
+    _need('run_fixtures' in functions, 'trace-consumer-runner')
+    if family in ('ct01', 'ct02'):
+        _need('evaluate' in functions, 'trace-consumer-evaluate')
+    else:
+        _need('evaluate' in classes.get('Snapshot', set()), 'trace-consumer-evaluate')
+    if family != 'ct01':
+        _need('__init__' in classes.get('Snapshot', set()), 'trace-consumer-constructor')
+    if family == 'ct05':
+        _need('expected_catalog' in functions, 'trace-consumer-source-catalog')
 
 
 def _build_expected() -> dict:
@@ -541,17 +723,41 @@ def _build_expected() -> dict:
                       type(case.get('source')) is str and type(case.get('expected')) is dict, 'trace-case-shape')
                 cases.append((name, case))
         _need(len({case['id'] for _, case in cases}) == len(cases), 'trace-fixture-duplicate')
-        code_checks = _dispatch(_read_bytes(base + validator))
+        validator_raw = _read_bytes(base + validator)
+        _check_consumer_symbols(family, validator_raw)
+        code_checks = _dispatch(validator_raw)
         _need(code_checks == sorted(CHECK_TOPIC[family]), 'trace-check-dispatch')
         _need({case['check'] for _, case in cases} == set(code_checks), 'trace-fixture-dispatch')
+        # Pass one derives each case's exercised evidence from the reviewed
+        # original applicability map. Pass two extends check applicability to
+        # cover those exact units; it never copies the union back into cases.
+        original_links = {key: list(value) for key, value in links.items()}
+        case_evidence = {}
+        for _, case in cases:
+            evidence, claim = _case_sources(family, case, units, original_links)
+            case_evidence[case['id']] = (evidence, claim)
+            check_id = family + '.' + case['check']
+            links[check_id] = sorted(set(links[check_id]) | set(evidence))
         for name, case in cases:
             topic = CHECK_TOPIC[family][case['check']]
+            evidence, evidence_claim = case_evidence[case['id']]
+            _need(set(evidence) <= set(links[family + '.' + case['check']]), 'trace-case-check-source-closure')
+            consumer = directory + '/' + validator + (':evaluate' if family in ('ct01', 'ct02') else ':Snapshot.evaluate')
+            evidence_gap = (None if evidence else
+                            'BP03 retention/deletion source is outside the selected CT57 foundation spans.'
+                            if evidence_claim == 'source-outside-selected-scope' else
+                            'Only Schema/parse shape is exercised; no selected domain-source proof.'
+                            if evidence_claim == 'shape-only-no-domain-evidence' else
+                            'No exact selected source unit can be bound to this fixture input.')
             fixtures.append({'id': family + ':' + case['id'], 'path': base + 'fixtures/' + name,
                              'check': family + '.' + case['check'], 'source': case['source'],
                              'outcome': case['expected'].get('outcome'),
                              'digest': _hash(json.dumps(case, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode()),
-                             'topic': topic, 'source_units': links[family + '.' + case['check']],
-                             'consumer': directory + '/' + validator + ':evaluate'})
+                             'topic': topic, 'source_units': evidence,
+                             'applicability_source_units': links[family + '.' + case['check']],
+                             'evidence_claim': evidence_claim,
+                             'evidence_gap': evidence_gap,
+                             'consumer': consumer})
         for name in schemas:
             path = base + 'schemas/' + name
             data = _json(path)
@@ -573,7 +779,7 @@ def _build_expected() -> dict:
                 fields.append({'id': path + '#' + pointer, 'topic': topic,
                                'disposition': disposition,
                                'checks': related, 'source_units': source_ids,
-                               'consumer': directory + '/' + validator + (':read-fixture' if name == 'fixture.schema.json' else
+                               'consumer': directory + '/' + validator + (':run_fixtures' if name == 'fixture.schema.json' and not related else
                                                                           ':Snapshot.__init__' if not related and pointer in constructor else
                                                                           ':Schemas.check'),
                                'gap': 'Reachable Schema shape plus named finite predicate only; no live owner or r27 Gate claim.' if related
@@ -589,7 +795,9 @@ def _build_expected() -> dict:
             checks.append({'id': name, 'topic': topic,
                            'positive_cases': positives, 'negative_cases': negatives, 'claim': kind,
                            'source_units': links[name], 'schema_fields': sorted(row['id'] for row in fields if name in row['checks']),
-                           'consumer': directory + '/' + validator + ':evaluate', 'gap': TOPIC[topic]['gap']})
+                           'consumer': directory + '/' + validator +
+                           (':evaluate' if family in ('ct01', 'ct02') else ':Snapshot.evaluate'),
+                           'gap': TOPIC[topic]['gap']})
     _need(len(fixtures) == 304, 'trace-fixture-total')
     _need(len({row['id'] for row in methods}) == len(methods), 'trace-test-method-identity')
     reverse = {row['id']: {'checks': [], 'fields': [], 'cases': []} for row in units}

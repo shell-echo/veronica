@@ -117,12 +117,16 @@ the later full Contract composition must explicitly select the bridge's surface.
 ## Integrated verification and open slice items
 
 Implementation and integrated current/no-Git validation are complete. Both trees
-passed 28 tests plus all 304 original vectors under the explicit adapter and 14
-selected CT14→CT06 assertions; vectors/assertions also occur inside the tests and
+passed 32 tests plus all 304 original vectors under the explicit adapter and 14
+selected CT14 tests (13 creation-boundary / 1 BP03-only); vectors/assertions also occur inside the tests and
 are not additive counts. Original CT01–CT05 regressions passed 159 tests.
 The 1,482-file export and 540 runtime files matched before/after; all 529 original
 tracked Blueprint/Contract/tool inputs remained unchanged. Document/path/whitespace
 checks passed. The trace contains 653 source-unit selections (585 unique physical
 spans), all 426 Schema pointers, 36 checks, 304 fixtures and 159 original test methods;
-finite consumer links and explicit gaps remain distinct. Independent nonwriter
-reviews and accepted closeout are the remaining slice items.
+finite consumer links and explicit gaps remain distinct. There are 27 cases without
+selected domain evidence (23 shape-only and four out-of-selection retention cases);
+26 further cases link only an encoding/resource rule. Independent nonwriter
+reviews found three Major and three Minor issues documented in the review record.
+All six have implemented corrections and corrected integrated evidence. Final
+nonwriter review and acceptance documentation are the remaining slice items.

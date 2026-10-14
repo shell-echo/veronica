@@ -19,6 +19,11 @@ must execute in the supported launcher, not merely exist as documentation.
 | [member11 Contract encoding and one-way authority](../../../blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/11_ARCHITECTURE_ACCEPTANCE.md); Contract owner | New explicit encoding/schema identifiers; unchanged original modules; `fixture_input` is exact offline-vector migration only | `test_fixture_translation_does_not_mutate_old_declarations`, `test_runtime_catalog_does_not_consult_r26`, `test_explicit_comparison_not_global_conformance` |
 | ADR-BP00-003/006/007/008 VCS-neutral exact package consumption; Blueprint/Contract owners | supported `run.py` strict accepted verification, reviewed file pins and bounded path checks; no Git content input | current/no-Git full commands; `test_upstream_byte_and_path_drift_rejected`, `test_bridge_offline`, `test_unisolated_start_rejected_before_import`; original package verifier is reused |
 
+The selected fourteen CT14 tests include thirteen creation-boundary tests and one
+BP03-only unresolved-policy test (`test_unknown_policy_unresolved`). The latter is
+not cross-owner execution evidence. Negative creation requests may reject before
+CT06; successful creation exercises the actual CT14→CT06 consumer.
+
 The r27 ADR-BP01-009-R1 non-creation transition matrix and continued business/control
 authorization remain CT06/BP01 and BP03 obligations. The creation assertion subset
 does not prove all transitions, current real policy, durable concurrency or BP04

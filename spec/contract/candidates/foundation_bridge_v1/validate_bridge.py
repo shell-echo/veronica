@@ -6,6 +6,7 @@ if not (sys.flags.isolated and sys.flags.no_site and sys.dont_write_bytecode):
 import argparse
 import copy
 import json
+import os
 from pathlib import Path
 import unittest
 import run as launcher
@@ -22,18 +23,42 @@ OWNERS = {'Lineage and Identity': 'Lineage Authority',
           'Context and Workspace': 'Context Authority selected by BP01'}
 
 
+def closed_tree(root, files):
+    """Enumerate only declared directories; count every entry before descending."""
+    root = Path(os.path.abspath(root))
+    if any(p.is_symlink() for p in (root, *root.parents)) or not root.is_dir():
+        raise ValueError('upstream-link')
+    directories = {str(parent) for name in files for parent in Path(name).parents if str(parent) != '.'}
+    maximum = len(files) + len(directories)
+    depth_limit = max(len(Path(name).parts) for name in files)
+    actual_files, actual_dirs, pending, count = set(), set(), [(root, '', 0)], 0
+    while pending:
+        path, prefix, depth = pending.pop()
+        if depth > depth_limit: raise ValueError('upstream-depth')
+        with os.scandir(path) as entries:
+            for entry in entries:
+                count += 1
+                if count > maximum: raise ValueError('upstream-closure')
+                relative = prefix + entry.name
+                if entry.is_symlink(): raise ValueError('upstream-link')
+                if entry.is_dir(follow_symlinks=False):
+                    if relative not in directories: raise ValueError('upstream-closure')
+                    actual_dirs.add(relative)
+                    pending.append((Path(entry.path), relative + '/', depth + 1))
+                elif entry.is_file(follow_symlinks=False):
+                    if relative not in files: raise ValueError('upstream-closure')
+                    actual_files.add(relative)
+                else: raise ValueError('upstream-file-type')
+    if actual_files != files or actual_dirs != directories: raise ValueError('upstream-closure')
+
+
 def check_inputs():
     # These reviewed paths are closed code constants, not a caller-supplied manifest.
     for name, sha in UPSTREAM.items():
         launcher.checked(CANDIDATES / name, sha)
     for directory in {p.split('/')[0] for p in UPSTREAM}:
-        actual = set()
-        for p in (CANDIDATES / directory).rglob('*'):
-            if p.is_symlink(): raise ValueError('upstream-link')
-            if not p.is_dir(): actual.add(str(p.relative_to(CANDIDATES)))
-            if len(actual) > len(UPSTREAM): raise ValueError('upstream-closure')
-        if actual != {p for p in UPSTREAM if p.startswith(directory + '/')}:
-            raise ValueError('upstream-closure')
+        names = {p.split('/', 1)[1] for p in UPSTREAM if p.startswith(directory + '/')}
+        closed_tree(CANDIDATES / directory, names)
     for name, sha in SOURCES.items():
         launcher.checked(REVISIONS / name, sha)
 
@@ -258,6 +283,8 @@ ADMISSION_TESTS = (
     'test_execution_exact_admission_mapping', 'test_execution_wrong_workorder_or_actor',
     'test_root_reuse_across_workorders', 'test_recovery_creation_and_replay',
     'test_malformed_execution_atomic_rejection', 'test_projection_successor_invalidates_admission')
+# This original test ends at BP03's unresolved decision; it never attempts create.
+ADMISSION_ONLY_TESTS = frozenset({'test_unknown_policy_unresolved'})
 
 
 def admission_consumer():
@@ -273,7 +300,9 @@ def admission_consumer():
         suite = unittest.TestSuite(tests.AdmissionTests(name) for name in ADMISSION_TESTS)
         result = unittest.TestResult(); suite.run(result)
         if not result.wasSuccessful(): raise AssertionError(result.errors + result.failures)
-        return {'owner_consumption': 'CT14-to-CT06', 'tests': result.testsRun,
+        return {'owner_consumption': 'CT14-to-CT06 creation boundary', 'tests': result.testsRun,
+                'creation_boundary_tests': len(ADMISSION_TESTS) - len(ADMISSION_ONLY_TESTS),
+                'admission_only_tests': len(ADMISSION_ONLY_TESTS),
                 'live_authentication': False, 'durable_atomicity': False}
     finally:
         if prior is None: sys.modules.pop('validate_admission', None)

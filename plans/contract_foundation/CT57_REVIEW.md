@@ -16,8 +16,10 @@ in their transient task context; permanent project meaning does not depend on it
 
 The original CT01–CT05 regression commands passed 159 tests (32/33/28/34/32).
 Their old authority bindings remain unchanged. Integrated current/no-Git commands
-each passed 28 tests and the complete 304 migrated/unchanged fixture vectors, with
-fourteen selected assertions through the actual CT14→CT06 creation consumer. These
+each passed 32 tests and the complete 304 migrated/unchanged fixture vectors, with
+fourteen selected CT14 tests (thirteen creation-boundary tests and one BP03-only
+unresolved-policy test). Positive creation uses actual CT14→CT06; negative requests
+can reject before CT06. These
 assertions/vectors also run inside the test suite; the counts are not additive.
 All four final commands exited zero. Both selected accepted packages were strictly
 verified and admitted tool bytes checked before and after every supported run.
@@ -25,8 +27,28 @@ verified and admitted tool bytes checked before and after every supported run.
 The complete 1,482-file export matched before/after; all 540 runtime/source/tool
 files matched, and all 529 original tracked Contract/Blueprint/tool inputs were
 unchanged. Actual path, local document links and `git diff --check` passed.
-Independent nonwriter reviews are pending; successful tests alone do not accept
-the slice or close whole-Contract conformance.
+These results bind the corrected implementation. The trace now distinguishes
+27 cases without selected domain evidence (23 shape-only and four out-of-selection
+retention cases), 26 encoding/resource-only cases, and bounded domain evidence.
+All 426 fields remain inventoried: 257 predicate-linked, 58 constructor-only,
+82 fixture-loader-only and 29 declared-unused. Final nonwriter review is pending.
+
+## Independent findings corrected, pending final review
+
+Security/reliability initial review: **0 Critical / 1 Major / 1 Minor**.
+Semantic initial review: **0 Critical / 2 Major / 2 Minor**.
+
+| Finding | Implemented correction and verification |
+|---|---|
+| Major: blocking FIFO open before regular-file validation | Nonblocking leaf open, then descriptor type/size checks; five-second bounded subprocess regression |
+| Major: check-wide source spans copied into every fixture, creating false reverse evidence | Case-specific source evidence; keep check applicability separate; reject unrelated concept/table-row links |
+| Major: CT02 contraction's actual Fixture Schema dispatch omitted | Trace its explicit `$defs/contraction` root and parent/child reachability; retain harness-only distinctions |
+| Minor: directory enumeration counts only files | Count all entries; reject undeclared directories before descent with fixed depth/entry closure |
+| Minor: nonexistent/descriptive consumer symbols | Use actual functions/methods with validated symbol locations |
+| Minor: fourteen selected tests all described as cross-owner execution | Distinguish thirteen creation-boundary tests and one BP03-only test |
+
+Reviewers were nonwriters, inspected the exact initial candidate and reported
+static findings without rerunning the suite. All their commands completed.
 
 ## Residual boundary
 

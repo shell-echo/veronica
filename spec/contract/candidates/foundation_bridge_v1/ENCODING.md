@@ -5,7 +5,9 @@
 `pins.py` contains the exact read-only candidate/source paths and SHA-256 bytes.
 `check_inputs` checks every pinned file and the complete eight-candidate directory
 sets. Paths must be regular files with no symlink component, bounded to 1 MiB per
-file; unexpected upstream files fail. Exact current r27 and comparison r26 acceptance
+file; unexpected upstream files or directories fail before traversal into them.
+Directory enumeration counts every entry and only descends into the fixed declared
+directories within their declared depth/entry budget. Exact current r27 and comparison r26 acceptance
 are checked by their pinned package verifiers in `run.py`. No pins come from a
 caller or are refreshed at runtime. The trust boundary is reviewed code plus the
 owner-selected accepted packages and admitted tools. Ordinary file drift is detected;
@@ -76,8 +78,10 @@ Original cases retain IDs, source keys, expected outcomes and order. CT01/02 exe
 unmodified runners because their vectors need no translation.
 
 `foundation_vectors` reports per-candidate case counts, not independent test counts.
-`admission_consumer` reports fourteen selected original test assertions, not new
-platform transactions. `compatibility` always reports full Contract conformance as
+`admission_consumer` reports fourteen selected CT14 tests: thirteen creation-boundary
+tests and one BP03-only unresolved-policy test. Negative creation requests can fail
+before CT06; the positive branches use the actual CT14→CT06 consumer. Counts do not
+represent new platform transactions. `compatibility` always reports full Contract conformance as
 `unresolved`, with public compatibility and platform Gate false. Trace results only
 claim inventory/link validation within the selected foundation scope. All outputs
 are new values; callers cannot modify original catalogs or grant authority.

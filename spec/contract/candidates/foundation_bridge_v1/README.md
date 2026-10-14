@@ -21,9 +21,10 @@ The 304 original fixture vectors execute under these explicitly declared adapter
 Only pinned offline CT04 writer labels/changed source rows and CT05 exact target
 declarations are migrated. The runtime predicates do not translate old callers.
 The original 159 unit tests remain the old candidates' regression suite, not r27
-conformance by relabeling. CT57 also executes fourteen original assertions through
-the actual CT14 Model → CT06 Machine, covering separate owners, current admission,
-failed creation, one-time consumption, competing identities and recovery/replay.
+conformance by relabeling. CT57 also executes fourteen selected CT14 tests: thirteen
+exercise the creation boundary that consumes through CT14 Model → CT06 Machine,
+and one ends at BP03's unresolved admission decision. They cover separate owners,
+current admission, failed creation, one-time consumption, competing identities and recovery/replay.
 Those models still use protected fixture observations and serial in-memory state.
 
 [TRACE.md](TRACE.md) describes the source-unit and reverse artifact inventory and

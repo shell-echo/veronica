@@ -1,6 +1,6 @@
 # Veronica 项目状态
 
-> 最后更新：2026-10-13
+> 最后更新：2026-10-14
 
 **当前选定已接受 Blueprint 为 r27；BP01 执行状态机补全已按所有者确认的精确方案落库。**
 r27 包含闭合 WorkOrder／AgentRun 状态、转换和收敛规则；当前／无 Git strict accepted-consumption 均通过。
@@ -553,11 +553,25 @@ KernelFreezeGate、策略／支持输入与显式零公开目标；Gate 通过�
 495 个运行文件、1,460 个完整导出文件前后匹配，486 个上游运行文件未变。
 四项 Major 已关闭，安全／可靠性及语义最终独立复审各 **0/0/0**；
 详见 [复审记录](plans/contract_foundation/CT55_REVIEW.md)。临时文件已清理，所有命令已退出。
-本地提交，未推送。下一项是独立规划完整 Contract 组合验证与缺口收敛。
+本地提交，未推送。完整 Contract 组合验证与缺口收敛已由下方 CT56 独立索引。
 
 正向组合仅限原 Deployment owner 明确确认无需 Module 的精确空正式激活集合；
 未知或非空正式链保持未决。生产批准不替代业务授权、BP03 逐操作权限或 BP04 物理执行。
 完整 Contract、Application 和真实平台成熟度仍未完成。
+
+## CT56 Contract 组合与缺口收敛
+
+[CT56 计划](plans/CT56_CONTRACT_COMPOSITION_AND_GAP_CONVERGENCE.md) 当前
+`in_progress / composition-assembly-and-gap-analysis`。
+已实现 CT01—CT55 全部 457 文件的确定性分组封装、实际 CT49 类型化解析及
+64 个 Schema 的离线引用闭包检查；原有候选和工具锁保持不变。
+[全域差距登记](plans/contract_foundation/CT56_COMPOSITION_GAPS.md) 区分已有连接、
+尚缺的 Contract 消费边与 Application 的真实服务／物理效果责任。
+当前工作区新套件已通过；无 Git 验证、最终独立审查及交付收口仍在进行。
+
+封装完整性不证明逐字段／predicate 的穷尽追溯或完整 ConformanceSuite。
+CT01—CT05 的 r26→r27 兼容、原 owner 的完整消费、正式准入可达范围及声明表面的
+兼容性仍待闭合；完整 ContractArtifactGate、Application 和真实成熟度未完成。
 
 ## 当前剩余风险和成熟度边界
 

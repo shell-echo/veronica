@@ -1,5 +1,11 @@
 # 实施切片计划索引
 
+[CT56 完整 Contract 组合验证与缺口收敛](CT56_CONTRACT_COMPOSITION_AND_GAP_CONVERGENCE.md)
+已 `in_progress / composition-assembly-and-gap-analysis`。先核对 r27 与全部
+CT01—CT55 实际输入，再验证自包含成员组合并整理逐 owner 缺口及后继验收。
+本轮交付边界为组合封装、离线结构闭包与缺口审计；完整语义 ConformanceSuite、
+正式 ContractArtifactGate 和 Application 不因这些检查通过而完成。
+
 [CT55 部署与生产](CT55_DEPLOYMENT_AND_PRODUCTION.md)
 已 `accepted / deployment-production-slice-closed`，本切片剩余 **0 项**。
 实施 F11.3；独立生产批准消费精确部署、当前冻结／就绪／Evaluation，

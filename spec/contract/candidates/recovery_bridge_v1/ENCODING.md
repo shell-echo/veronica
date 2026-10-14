@@ -31,7 +31,10 @@ Native CT02 identity tuples map to CT07 lineage labels by deterministic identity
 commitments; the operation actor separately commits the complete native actor.
 These labels are an encoding correspondence, not a new Lineage Authority decision.
 The actual CT34 constructor verifies native lineage/actor/scope; supplied BP01
-checkpoint/original/suspended lineages must equal the exact projection.
+checkpoint/original/suspended lineages and each non-null current Context/History/
+Workspace container lineage must equal the exact four-field projection. Same Tenant
+alone is insufficient for these selected container heads. Individual content sources
+retain their original provenance and independent protected reading predicates.
 
 The config source-cut is the domain-separated reference committing the complete
 Context dependency closure (exact rows plus external refs). Recovery-input commits

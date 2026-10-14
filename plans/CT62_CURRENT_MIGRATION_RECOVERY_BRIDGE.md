@@ -101,3 +101,14 @@ This bridge proves serial fixture consumption only. BP01 continuation/unique cla
 CT33 migration handoff, live BP03 producers/current revocation, complete native
 source authenticity, physical durability/global fencing, broader owner composition,
 full Contract and Application remain open; no fixed project step count is asserted.
+
+
+## Independent review correction
+
+Initial security/reliability review was 0/0/0; semantic review found one P2:
+Context/History/Workspace used the original CT07 same-Tenant check without the
+same-Principal restriction declared by this profile. Three actual native migration
+and fresh proof repros confirmed it. Require complete mapped lineage equality for
+each non-null selected current container, preserving original source provenance
+and protected read predicates. No upstream input or scope is changed. Add dedicated
+regressions, repeat current/no-Git validation and review the exact correction.

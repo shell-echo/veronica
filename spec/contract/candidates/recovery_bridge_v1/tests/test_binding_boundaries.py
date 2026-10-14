@@ -101,3 +101,17 @@ class BindingBoundaries(unittest.TestCase):
             extra=v.c.record('predicate','other-current-authority',payload)
             bad['database']['records'].append(extra);bad['database']['current'].append(extra['ref'])
             self.rejected(lambda:v.recover(pb.m,bad,x['cut']))
+
+    def test_cross_principal_containers_fail_even_with_fresh_native_migration_and_proofs(self):
+        for kind,identity in (('context','context'),('cut','cut'),('workspace','workspace')):
+            with self.subTest(kind=kind):
+                pb,b=setup()
+                b.edit(kind,identity,lambda body:body['lineage'].update(principal='ct62:other-principal'))
+                cfg=copy.deepcopy(pb.cfg);db=v.c.Database(b.database(),v.c.Schemas())
+                cfg['source_cut']=v.source_cut(db,b.request['context'])
+                cfg['recovery_input']=v.recovery_input(cfg,db,b.request)
+                source=migrated(cfg).m
+                # The supplied rows/proofs are structurally valid and the richer
+                # native association is exact; only this profile's scope rejects.
+                source.recovery_input(source._migration)
+                self.rejected(lambda:v.prepare(source,b.database(),b.request))

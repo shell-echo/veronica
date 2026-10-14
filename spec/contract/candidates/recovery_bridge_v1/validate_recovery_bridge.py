@@ -99,7 +99,8 @@ def prepare(owner, database, request):
     need(request['actor'] == actor and request['purpose'] == cfg['purpose'] == cfg['dispatch']['purpose'], 'bridge-actor-purpose')
     for name in ('context', 'history', 'workspace'):
         need(request[name] == cp[name], 'bridge-unchanged-cut')
-        if request[name] is not None: db.resolve(request[name], current=True)
+        if request[name] is not None:
+            need(db.resolve(request[name], current=True)['lineage'] == lineage, 'bridge-source-lineage')
     need(cfg['source_cut'] == source_cut(db, request['context']), 'bridge-source-cut')
     need(cfg['recovery_input'] == recovery_input(cfg, db, request), 'bridge-recovery-association')
     mapped = bindings(cfg)

@@ -1,9 +1,13 @@
 # 实施切片计划索引
 
 [CT62 当前迁移与恢复桥接](CT62_CURRENT_MIGRATION_RECOVERY_BRIDGE.md) 已
-`in_progress / verification-review`。独立计划锁定 actual CT34 最新迁移 cut 到 actual CT07
-恢复校验的显式类型映射；保留 CT33 handoff／Lease 与 BP01 continuation 所有权。
-实施、验证、必要独立复审及本地提交已获授权，未授权推送。
+`accepted / current-migration-recovery-bridge-closed`，本切片剩余 **0 项**。
+实际 CT34 最新成功迁移／guards／观察 cut，经完整类型和关联映射进入实际 CT07
+恢复校验；三个当前容器均核对完整同 Principal lineage，不应用 BP01 continuation。
+当前／无 Git 各 **31 项测试、18 项核心 fixture 方法**（重叠），未变 CT34／07
+回归 **38／78** 项通过；初审一项 P2 已关闭，最终两份独立复审各 **0/0/0**。
+本地提交，未推送。下一项需独立规划实际 CT33→CT34 handoff／Lease／fencing 生产者接入；
+其它恢复 profile、完整 Contract 和 Application 继续开放。
 
 [CT61 执行发布与客户端重连](CT61_EXECUTION_PUBLICATION_AND_CLIENT_RECONNECT.md)
 已 `accepted / execution-publication-reconnect-closed`，本切片剩余 **0 项**。
@@ -12,7 +16,7 @@
 保留完整 WorkOrder 客户端进度、新槽位、真实传输和耐久事务等后继范围。
 当前／无 Git 各 **26 项测试、15 项核心 fixture 方法**（重叠），未变 CT58／30／07／08
 回归 **30／54／78／72** 项通过；初审两项发现已关闭，最终两份独立复审各 **0/0/0**。
-本地提交，未推送。下一优先项需独立规划 CT34→CT07 恢复类型与当前 cut 接入；
+本地提交，未推送。CT34→CT07 恢复类型与当前 cut 的有限入口已由上方 CT62 独立交付；
 其余 owner 连接、完整 Contract 和 Application 继续开放。
 
 [CT60 Context 当前安全与受控来源读取](CT60_CONTEXT_CURRENT_SAFETY_AND_GUARDED_READ.md)

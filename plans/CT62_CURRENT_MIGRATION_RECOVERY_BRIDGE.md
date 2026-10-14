@@ -2,14 +2,14 @@
 
 ## Status and phases
 
-`in_progress / verification-review`. Independently indexed before Contract writes. Owner
+`accepted / current-migration-recovery-bridge-closed`. Independently indexed before Contract writes. Owner
 has authorized implementation, validation, necessary independent review and local
 commits; push requires fresh authorization. Main owns core design and integration.
 
 1. Lock actual interfaces, accepted authority and finite mappings (complete).
 2. Implement explicit CT34 to CT07 current recovery bridge and adverse fixtures (complete).
 3. Verify current/no-Git bytes, unchanged upstream regressions, independent exact
-   candidate reviews, then close locally.
+   candidate reviews, then close locally (complete).
 
 ## Scope and non-goals
 
@@ -110,5 +110,31 @@ Context/History/Workspace used the original CT07 same-Tenant check without the
 same-Principal restriction declared by this profile. Three actual native migration
 and fresh proof repros confirmed it. Require complete mapped lineage equality for
 each non-null selected current container, preserving original source provenance
-and protected read predicates. No upstream input or scope is changed. Add dedicated
-regressions, repeat current/no-Git validation and review the exact correction.
+and protected read predicates. No upstream input or scope is changed. Dedicated
+regressions, corrected current/no-Git validation and exact correction reviews have
+closed the finding.
+
+
+## Final verification and successor
+
+All three phases are complete; this slice has **0 remaining items**. Current and
+no-Git isolated copies each passed **31 tests and 18 core fixture methods**
+(overlapping assertions, not additive). All four commands exited successfully.
+Unchanged CT34/CT07 regressions passed **38/78 tests**. The 1,524 original protected
+tracked files remain unchanged; nine new runtime files and all 1,538 no-Git export
+files matched before/after execution. Accepted r27, separately admitted tools,
+510 reuse pins, symlink-free paths, six Python files' syntax, local links and Git
+whitespace checks passed. Final closeout changes only five ProjectControl documents,
+without changing reviewed executable or authority inputs.
+
+Initial semantic P2 is reproduced and closed in one concentrated correction.
+Final exact-candidate security/reliability and semantic nonwriter reviews each
+returned **P1/P2/P3 = 0/0/0**. The semantic reviewer additionally passed the focused
+cross-Principal test (one method, three subscenarios); neither reviewer claimed to
+run the whole suite. See [review](contract_foundation/CT62_REVIEW.md). All commands
+and reviewers ended; owned scratch is removed at closeout. Local commits, no push.
+
+Next independently plan the actual CT33→CT34 migration handoff/Lease/fencing
+producer seam before claiming physical owner composition or BP01 continuation.
+CT06 continuation/unique claim, changed-cut and other recovery profiles, remaining
+owner composition, complete Contract and Application remain independent work.

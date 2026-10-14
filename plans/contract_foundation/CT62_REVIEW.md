@@ -1,35 +1,60 @@
 # CT62 current migration recovery bridge review
 
-## Subject and scope
+## Current subject and verdict
 
 Unissued finite `recovery_bridge_v1` explicitly consumes actual CT34 current
 migration and actual CT07 recovery. Main is the sole implementation writer.
-Initial independent nonwriter security/reliability review was **0/0/0**; semantic
-review was **0/1/0**. One concentrated correction is undergoing validation and
-exact-candidate rereview. Execution baselines and candidate commits are temporary
-task context; tracked records contain current meaning without Git history.
+Final exact-candidate independent security/reliability and semantic nonwriter
+reviews each returned **P1/P2/P3 = 0/0/0**. No open finding remains. Execution
+baselines/candidate commits remain temporary task context; current meaning is
+self-contained without Git history.
 
-## Validation state
+## Initial finding and concentrated correction
 
-Development checks are in progress; no acceptance or final test result is claimed.
-Final verification requires identical current/no-Git runtime, unchanged CT34/CT07
-regressions, admitted tools, accepted r27, exact input bytes, paths, syntax, links,
-whitespace and required independent findings closed.
+Initial security/reliability review was **0/0/0**; semantic review was **0/1/0**.
+P2: the original CT07 recovery primitive compares only Tenant for Context/History/
+Workspace. The bridge had not narrowed these current container heads to the locked
+same Principal. The semantic reviewer reproduced three successful out-of-profile
+reads using actual CT34 migration and reissued CT07 proofs.
 
-## Limitations
+Correction requires all four mapped lineage fields for each non-null current
+container. Original source provenance, BP03 read predicates, owner models and
+upstream authority are unchanged. The dedicated test creates a valid native
+migration/association and fresh CT07 proofs for each of the three container changes;
+the old primitive accepts but the actual corrected bridge rejects. Its temporary
+fixture hook is restored before all real bridge assertions. Final semantic focused
+validation passed **one test / three subscenarios** in 39.496 seconds, exit 0.
+The security reviewer inspected the exact correction and input/predicate flow;
+neither reviewer claimed to repeat all suites. All reviewer commands exited and
+no reviewer wrote files or delegated work.
 
-Protected BP01 proofs/source completeness and CT34 protected handoff remain premises.
-No CT33 producer join, CT06 continuation claim, actual migration/authentication,
-durability, full Contract, Gate or Application is delivered. Changed checkpoint
-cuts, provider-less/non-migration recovery remain outside the declared profile.
+## Main final verification
 
+Current and no-Git isolated execution each passed **31 tests and 18 core fixture
+methods** (overlap, not additive). All four commands exited successfully.
+Unchanged native CT34/CT07 regressions passed **38/78 tests**. Successful development
+checks before the correction are superseded and do not accept final bytes.
 
-## Initial finding and correction
+1,524 original protected tracked files remain unchanged; nine runtime files and
+all 1,538 corrected no-Git export files matched before/after execution. Complete
+accepted r27 and separately admitted original tools, 510 reuse pins, symlink-free
+paths, six Python files' syntax, local links and Git whitespace checks passed.
+The unrelated large CT57 trace is not executed or runtime-pinned by this bridge,
+but is covered by the original tracked-byte preservation check.
 
-P2: CT07's older recovery primitive compares only Tenant for Context/History/Workspace.
-The bridge had not narrowed all three current container heads to the locked same
-Principal. The semantic reviewer reproduced three successful out-of-profile reads
-using actual CT34 migrations and reissued CT07 proofs. Correction checks all four
-lineage fields for each non-null container, without changing source provenance,
-original owner models or upstream authority. Dedicated regressions cover all three.
-No acceptance is claimed until corrected verification and reviews close this finding.
+Only five ProjectControl closeout documents change after final executable review;
+no Blueprint/tool/native/adapter input changes. All owned commands and writers
+ended; scratch is removed at closeout. Local commits only, no push.
+
+## Scope limits and successor
+
+Same-Principal suspended/checkpoint profile, non-null Context, unchanged checkpoint
+cuts, current unique succeeded migration, complete guards/observations and all CT07
+proofs. Read-only consumption does not apply CT06 continuation/claim. Unknown/failed/
+late/current-negative/conflicting inputs fail closed and pending effects persist.
+
+Protected BP01 source/proof authenticity/completeness and CT34 Resource Lifecycle
+handoff remain premises. Next independently plan actual CT33→CT34 handoff/Lease/
+fencing producer consumption. Broader recovery profiles, BP01 unique continuation,
+real migration/authentication/durability, complete Contract, Gate and Application
+remain open. This Repository slice is accepted with zero slice items remaining.

@@ -13,6 +13,8 @@ CT60 Context 当前安全与受控来源读取已完成有限组合并通过两�
 见 [交付计划](plans/CT60_CONTEXT_CURRENT_SAFETY_AND_GUARDED_READ.md)。
 CT61 执行发布与客户端重连已完成有限组合并通过两份独立修正复审，见
 [交付计划](plans/CT61_EXECUTION_PUBLICATION_AND_CLIENT_RECONNECT.md)。
+CT62 当前迁移与恢复类型／cut 桥接已完成有限组合并通过两份最终独立复审，见
+[交付计划](plans/CT62_CURRENT_MIGRATION_RECOVERY_BRIDGE.md)。
 完整 Contract、Application、平台 Kernel freeze、Gate、部署和生产批准尚未交付。
 
 ## 当前已接受架构与信任输入
@@ -678,7 +680,7 @@ Memory store／merge 精确绑定 `origin_session`。549 个原始输入未变�
 来源发布覆盖固定树中至多八个已有事实槽位；重连观察限定所选 Run 及其引用的 WorkOrder
 版本，不声称呈现后来的 WorkOrder 单独后继或全树客户端进度。保护性的 client 授权／数据／Lease
 与完整当前输入、真实认证和耐久事务继续保持边界；原入口和 CT56 装配没有自动升级。
-下一优先项是独立规划 CT34→CT07 恢复类型／当前 cut 桥接；完整 Contract 和 Application 仍未完成。
+CT34→CT07 恢复类型／当前 cut 的有限桥接已由下方 CT62 独立交付；完整 Contract 和 Application 仍未完成。
 
 ## 当前剩余风险和成熟度边界
 
@@ -1452,7 +1454,20 @@ Stage 2 已以 reviewed `terminal-blocked` 结束。Stage 3 plan reviews=`0/0/1`
 
 ## CT62 当前迁移与恢复桥接
 
-[独立计划](plans/CT62_CURRENT_MIGRATION_RECOVERY_BRIDGE.md) 为
-`in_progress / verification-review`。实际 CT34 最新成功迁移与完整 guards／观察 cut
-经显式类型和关联映射进入实际 CT07 恢复校验；正在验证，尚未接受。
-保留 BP01 continuation claim 与 CT33 handoff／Lease 的独立所有权。
+[独立计划](plans/CT62_CURRENT_MIGRATION_RECOVERY_BRIDGE.md) 已
+`accepted / current-migration-recovery-bridge-closed`，三个阶段完成，本切片剩余 **0 项**。
+实际 CT34 当前成功迁移、完整 guards／观察 cut 与 handoff 承诺，经显式 Provider／Lease／
+fencing／关联映射进入实际 CT07 恢复校验。Context／History／Workspace 当前容器的完整
+lineage 均与原生映射相等；新 cut 必须重算投影并重新核对独立证明，旧成功不缓存为权限。
+未知／失败／迟到／负面 guards／冲突断言／cut 漂移关闭读取；pending effects 不丢失，
+不产生续行、重发、用量、终态或 Lease 授权。原 CT07／CT34 入口未自动升级。
+
+当前／无 Git 各 **31 项测试、18 项核心 fixture 方法**（重叠）通过，四个命令正常退出；
+未变 CT34／CT07 **38／78** 项回归通过。初审一项 P2（容器未限制同 Principal）已复现并
+集中修正，最终安全／可靠性和语义复审均 **0/0/0**。
+1,524 个原始受保护 tracked 文件未变；9 个新运行文件及 1,538 个无 Git 导出文件前后一致。
+见 [复审记录](plans/contract_foundation/CT62_REVIEW.md)。本地提交，未推送。
+
+仍限定一个同 Principal、非空 Context、checkpoint cuts 不变的只读恢复 profile。
+实际 CT33 handoff／Lease／fencing 生产者接入是下一独立计划；BP01 continuation claim、
+其它恢复 profile、真实认证／耐久当前性、完整 Contract 与 Application 保持开放。

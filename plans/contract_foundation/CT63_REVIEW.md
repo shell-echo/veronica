@@ -6,6 +6,13 @@ Main owns implementation of an unissued versioned single-resource CT33 producer
 profile and actual CT34/CT62/CT07 consumer seam. Exact candidate security/reliability
 and semantic reviews are pending. No acceptance or final test result is claimed.
 
+Initial independent semantic review found no issue. Initial security/reliability
+review reproduced two P2 findings: current Binding validation intercepted exact
+native historical retries, and a target switch before migration begin stranded the
+finite composite. Main corrects native receipt replay and composite ordering with
+dedicated regressions. Both exact corrected-candidate reviews remain required;
+pre-correction validation does not cover the corrected bytes.
+
 ## Interface assessment
 
 A read-only implementation agent confirmed the original fixed CT33 Provider config

@@ -82,7 +82,12 @@ class ResourceOwner:
     def _execute(self,e):
         bounded(e);need(type(e) is dict and type(e.get('request')) is dict,'resource-envelope')
         self._native.schemas.check(e,'envelope')
-        q=e['request'];cut=q.get('binding')
+        q=e['request']
+        if q['idempotency'] in self._native._replays:
+            # Native validation requires the exact saved envelope and Digest.
+            # A historical receipt neither changes selection nor grants fresh use.
+            return self._native._execute(copy.deepcopy(e))
+        cut=q.get('binding')
         need(type(cut) is dict and set(cut)=={'profile','provider','configuration'} and cut['profile']==self.profile_digest,'binding-cut')
         pair={k:cut[k] for k in ('provider','configuration')};old=self._native._selection
         need(pair==old or (old['provider']==self._bootstrap['config']['provider']
@@ -173,7 +178,12 @@ class Model:
         need(type(event) is dict and set(event)=={'kind','envelope'} and event['kind'] in ('resource','provider'),'event-shape')
         bounded(event)
         if event['kind']=='resource':
-            before=len(self._resource._events);result=self._resource.apply(event['envelope']);advanced=len(self._resource._events)>before
+            e=event['envelope'];self._resource._native.schemas.check(e,'envelope');q=e['request']
+            target=dict(self._bootstrap['resource']['target'],profile=self._resource.profile_digest)
+            if (q['idempotency'] not in self._resource._native._replays and q.get('binding')==target
+                    and self._resource._native._selection!=self._bootstrap['resource']['target']):
+                need(self._provider._migration_attempt is not None,'migration-before-binding-switch')
+            before=len(self._resource._events);result=self._resource.apply(e);advanced=len(self._resource._events)>before
         else:
             e=copy.deepcopy(event['envelope']);self._provider.schemas.check(e,'envelope');q=e['request']
             need(q['action'] in ('begin_migration','observe_migration','reconcile_migration'),'migration-only')

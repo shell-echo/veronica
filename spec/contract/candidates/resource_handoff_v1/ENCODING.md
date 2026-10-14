@@ -28,7 +28,11 @@ CT33 command/payload digests and BP03 authorization consume the entire request,
 including binding. Unknown fields, changed profile or unbound target are rejected.
 
 A native `renew` or `recover` may switch once from the source to the configured
-target. Other commands bind the exact current pair; no reverse switch is supported.
+target. Other new commands bind the exact current pair; no reverse switch is supported.
+An exact saved envelope reaches native idempotency first and may return its old
+receipt after a switch, including imported-prefix retries. It adds no command or
+fact, restores no old Binding and never qualifies a fresh Lease/read. A changed
+envelope under the same key is rejected by native Digest/exact-envelope checking.
 The actual CT33 transition engine checks predecessor/current head, authorization,
 policy, state/effect knowledge, holder, generation/token and idempotency, then
 creates the new sole lifecycle/Lease slot, publication, command and cached result.
@@ -61,8 +65,15 @@ binding materials use the original 64 KiB canonical bounds.
 
 `Model(resource,config,history)` owns one versioned Resource producer and one actual
 CT34 migration consumer. Each event writes either resource or Provider, never both.
+Before a new resource event switches Binding, the composite requires an already
+committed actual CT34 migration attempt. Premature switching is rejected without
+changing either owner; begin may then commit while the actual source is current.
 Before-commit faults publish neither that owner's successor nor bookkeeping;
-response loss after commit replays the same result. A later Provider refusal/fault
+response loss after commit replays the same result while applicable consumer cuts
+remain current. Resource receipts additionally permit exact historical replay as
+described above; the composite Provider seam rechecks current Lease/handoff even
+for old envelopes, and rejects retry under a changed or negative current cut.
+A later Provider refusal/fault
 cannot undo a previously committed Resource successor. These are serial in-memory
 owner boundaries, not a real database or distributed atomicity claim.
 

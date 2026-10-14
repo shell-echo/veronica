@@ -28,12 +28,12 @@ class HandoffTests(unittest.TestCase):
             self.rejected(lambda:f.m.route(f.cfg['source_fence']));self.rejected(lambda:f.m.route(f.cfg['target_fence']))
             self.rejected(lambda:f.m.recovery_input())
     def test_move_authorization_binds_entire_binding_cut(self):
-        f=Builder();bad=copy.deepcopy(f.move);bad['request']['binding']['configuration']=v.c.record('configuration','other',{})['ref']
+        f=Builder();f.begin();bad=copy.deepcopy(f.move);bad['request']['binding']['configuration']=v.c.record('configuration','other',{})['ref']
         self.rejected(lambda:f.m.apply(f.resource_event(bad)))
         denied=command(f.m._resource,target=True,allowed=False)
         self.rejected(lambda:f.m.apply(f.resource_event(denied)))
     def test_unique_cas_and_no_return_to_source(self):
-        f=Builder();before=f.m.snapshot();f.move_target()
+        f=Builder();f.begin();before=f.m.snapshot();f.move_target()
         competing=copy.deepcopy(f.move);competing['request']['idempotency']='competitor'
         self.rejected(lambda:f.m.apply(f.resource_event(competing)))
         back=command(f.m._resource);back['request']['binding'].update({k:f.resource['config'][k] for k in ('provider','configuration')})
@@ -65,7 +65,7 @@ class HandoffTests(unittest.TestCase):
         state=f.m._resource.snapshot()['native']
         for key,row in before['_records'].items():self.assertEqual(state['_records'][key],row)
         self.assertEqual(base.proof(),f.m._resource._source)
-        f.move_target();self.assertEqual(len([e for e in f.m._resource._native._history if e['request']['operation']=='plan']),1)
+        f.begin();f.move_target();self.assertEqual(len([e for e in f.m._resource._native._history if e['request']['operation']=='plan']),1)
     def test_exact_replay_restore_and_no_duplicate_history(self):
         f=Builder().ready();event=f.m.history()[-1];before=f.m.snapshot();result=f.m.apply(event)
         self.assertFalse(result['fixture_provider_applied']);self.assertEqual(before,f.m.snapshot())
@@ -73,7 +73,9 @@ class HandoffTests(unittest.TestCase):
         self.rejected(lambda:v.Model(f.resource,f.cfg,f.m.history()+[event]))
     def test_before_and_after_commit_resource_and_provider_windows(self):
         for kind in ('resource','provider'):
-            f=Builder();event=f.resource_event(f.move) if kind=='resource' else f.event('begin_migration',{})
+            f=Builder()
+            if kind=='resource':f.begin()
+            event=f.resource_event(f.move) if kind=='resource' else f.event('begin_migration',{})
             before=f.m.snapshot()
             with self.assertRaises(v.r.SimulatedCrash) as error:f.m.apply(event,fail_at='before_commit')
             self.assertFalse(error.exception.committed);self.assertEqual(before,f.m.snapshot())
@@ -90,14 +92,15 @@ class HandoffTests(unittest.TestCase):
     def test_native_cleanup_resolution_then_recovery_handoff(self):
         f=Builder();events=[]
         # Derive an exact future fence with the actual native transition engine.
-        shadow=copy.deepcopy(f)
+        shadow=copy.deepcopy(f);shadow.begin()
         shadow.resource_apply('drain');shadow.resource_apply('cleanup');shadow.effect('succeeded')
         n=shadow.m._resource._native
         evidence=v.c.record('protected-resource-resolution','ct63-resolution',dict(issuer=v.r.OWNER,config=n.config_digest,
             decision=n._head,attempt=n._attempt,observations=n._effect_cut(),outcome='succeeded'))
         shadow.resource_apply('reconcile',evidence=evidence,outcome='succeeded')
         shadow.resource_apply('recover',target=True,holder=f.resource['config']['holders'][1])
-        events=shadow.m.history();f.cfg['target_fence']=v.fence(shadow.m._resource.proof());f.m=v.Model(f.resource,f.cfg)
+        events=[e for e in shadow.m.history() if e['kind']=='resource']
+        f.cfg['target_fence']=v.fence(shadow.m._resource.proof());f.m=v.Model(f.resource,f.cfg)
         f.begin()
         for event in events:
             f.m.apply(event)
@@ -106,3 +109,27 @@ class HandoffTests(unittest.TestCase):
                 self.rejected(lambda:f.m._resource.check_use(f.m._resource.proof()))
         f.observe();f.reconcile();self.assertTrue(f.m.route(f.cfg['target_fence'])['route_predicate_conformant'])
         self.assertFalse(f.m.recovery_input()['physical_absence'])
+
+    def test_historical_source_receipts_replay_after_target_switch_without_authority(self):
+        f=Builder();f.time();old=f.m.history()[-1]
+        saved=copy.deepcopy(f.m._resource._native._replays[old['envelope']['request']['idempotency']]['result'])
+        f.move=command(f.m._resource,target=True,holder=f.resource['config']['holders'][1])
+        f.cfg['target_fence']=v.fence(f.m._resource.preview(f.move))
+        f.m=v.Model(f.resource,f.cfg,f.m.history());f.begin();f.move_target()
+        before=f.m.snapshot();result=f.m.apply(old)
+        self.assertEqual(result['current'],saved['current']);self.assertEqual(result['lease'],saved['lease'])
+        self.assertFalse(result['fixture_resource_applied']);self.assertFalse(result['fixture_provider_applied'])
+        # The immutable imported prefix is also already a saved native command.
+        f.m.apply(f.resource_event(f.resource['bootstrap'][-1]))
+        self.assertEqual(before,f.m.snapshot());self.rejected(lambda:f.m._resource.check_use(f.m._resource._source))
+        changed=copy.deepcopy(old);e=changed['envelope'];e['request']['reason']='different retry'
+        e['payload_digest']=v.r.payload_digest(f.m._resource._native.config_digest,e['request'],e['authorization'])
+        self.rejected(lambda:f.m.apply(changed));self.assertEqual(before,f.m.snapshot())
+
+    def test_target_switch_requires_committed_migration_and_preserves_source_on_rejection(self):
+        f=Builder();before=f.m.snapshot()
+        self.rejected(lambda:f.move_target());self.assertEqual(before,f.m.snapshot())
+        f.m._resource.check_use(f.m._resource._source)
+        f.begin();f.move_target();f.observe();f.reconcile()
+        self.assertTrue(f.m.route(f.cfg['target_fence'])['route_predicate_conformant'])
+        self.rejected(lambda:f.m._resource.check_use(f.m._resource._source))

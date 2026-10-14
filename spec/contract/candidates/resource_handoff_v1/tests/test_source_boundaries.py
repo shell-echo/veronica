@@ -41,7 +41,7 @@ class SourceBoundaries(unittest.TestCase):
         f=Builder()
         cfg=copy.deepcopy(f.cfg);cfg['source_fence']['token']='other';self.rejected(lambda:v.Model(f.resource,cfg))
         cfg=copy.deepcopy(f.cfg);cfg['target_fence']['lease']=dict(cfg['target_fence']['lease'],id='other');m=v.Model(f.resource,cfg)
-        m.apply(f.resource_event(f.move));self.rejected(lambda:m.handoff())
+        f.m=m;f.begin();m.apply(f.resource_event(f.move));self.rejected(lambda:m.handoff())
     def test_invalid_binding_fields_and_missing_cut(self):
         f=Builder()
         for change in ('extra','missing','profile'):
@@ -51,7 +51,7 @@ class SourceBoundaries(unittest.TestCase):
             else:e['request']['binding']['profile']=v.c.digest('other')
             self.rejected(lambda:f.m.apply(f.resource_event(e)))
     def test_inherited_dispatch_cannot_bypass_selected_binding(self):
-        f=Builder();f.move_target()
+        f=Builder();f.begin();f.move_target()
         self.rejected(lambda:f.m._resource._native.dispatch(None,None,None))
         self.rejected(lambda:f.m._resource._native.dispatch_guard(None,None,None,None))
     def test_corrupt_or_lost_atomic_native_and_composition_members(self):

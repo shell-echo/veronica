@@ -118,6 +118,14 @@ r27/tools/pins, protected bytes, actual paths/symlinks, syntax, local links and 
 whitespace. Manual Python uses -I -S -B. Required independent security/reliability
 and semantic findings must close on exact candidate before acceptance.
 
+Review correction within this scope: exact saved Resource command retries must
+reach native idempotency before current Binding transition checks; they return
+historical receipts without restoring old authority. A new composite forward
+Binding switch requires an already committed actual CT34 migration attempt.
+Verify rejection preserves the source slot and permits later begin/switch;
+verify replay after the switch leaves both owners unchanged and stale use denied.
+The interrupted pre-correction runs do not establish final acceptance evidence.
+
 ## Stops, rollback, deviations and remaining risks
 
 Stop affected writes for missing owner meaning, infeasible native mapping, scope/

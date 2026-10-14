@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT62 当前迁移与恢复桥接](CT62_CURRENT_MIGRATION_RECOVERY_BRIDGE.md) 已
+`in_progress / verification-review`。独立计划锁定 actual CT34 最新迁移 cut 到 actual CT07
+恢复校验的显式类型映射；保留 CT33 handoff／Lease 与 BP01 continuation 所有权。
+实施、验证、必要独立复审及本地提交已获授权，未授权推送。
+
 [CT61 执行发布与客户端重连](CT61_EXECUTION_PUBLICATION_AND_CLIENT_RECONNECT.md)
 已 `accepted / execution-publication-reconnect-closed`，本切片剩余 **0 项**。
 固定同 Principal 的已有事实槽位中，实际 CT58／CT06 后继与 CT30 Outbox 全体提交；

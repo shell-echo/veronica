@@ -117,6 +117,13 @@ incomplete deletion to be completed.
 The source adapter binds native source refs and their complete canonical payloads,
 provenance, scope and representation to CT22 subjects and exact classification.
 The requested operation binds the full CT08 request, including destination/session.
+Memory store/merge destination is the exact `data.origin_session`; other Memory
+uses select the top-level session. Share/revoke select the subject. Conversation
+read/append/branch expose no separate native destination field, so their finite
+local destination is an explicit projection of the complete request, not an
+unbound external route. Seed-visible application identities are reserved against
+reuse; previous read identities absent from a state-only seed require protected
+history or a fresh identity namespace. Complete CT59 recovery retains its journal.
 Retaining and reading do not acquire permission merely from a known retention/hold
 outcome; all remaining handling/authorization predicates still apply. Protected original
 source authentication, completeness, same-Principal scope, serial ownership and

@@ -74,8 +74,9 @@ def _native(op, scope, actor):
 
 
 class Builder:
-    def __init__(self, op='conversation.read', retention='not-required', hold='released'):
+    def __init__(self, op='conversation.read', retention='not-required', hold='released', destination=None):
         self.op = op
+        self.destination_override = destination
         self.owner = ct24.Builder()
         self.scope, self.actor = copy.deepcopy(self.owner.scope), copy.deepcopy(self.owner.actor)
         self.now = self.owner.now
@@ -146,7 +147,7 @@ class Builder:
             valid_from=0, expires_at=100, subject=auth.op, context=d.context,
             effect='allow', order='jcs-v1'))
         family, privacy_action = self.op.split('.')
-        destination = q.get('session', q.get('subject', d.body(d.context)['destination']))
+        destination = self.destination_override or g.destination(q)
         common = dict(scope=self.scope, actor=self.actor, valid_from=0, expires_at=100)
         b.privacy_context = b.add('privacy-context', 'ct59-privacy-context', dict(
             common, issuer='BP01', asset=self.asset, family=family, purpose=q['purpose'],

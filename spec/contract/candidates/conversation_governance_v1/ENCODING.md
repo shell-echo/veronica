@@ -12,6 +12,10 @@ The API is an in-process fixture model. Objects must be exact bounded JSON types
 no callbacks, external resolution or live source authentication are performed.
 Trusted seed BP01 state and exact CT14/15 histories initialize the model. Scope
 and actor are resolved through actual CT02 lineage and must be the same Principal.
+Application identities visible in existing owned seed records cannot be reused as
+new work. A state-only CT08 seed does not contain all previous read identities;
+those require protected prior history or a fresh identity namespace. Full CT59
+recovery uses the original seed plus its complete journal, including prior reads.
 The event journal has at most 64 entries and 16 MiB. Each event is at most 512 KiB;
 owner schemas retain their narrower per-field and database bounds.
 
@@ -66,6 +70,11 @@ cut and destination. Memory store/merge use the actual speculatively computed
 CT08 successor ref. The source-cuts proof precedes the managed governance proofs,
 so this target is stable across their ref binding. This is discarded unless all
 checks succeed. Memory owner/scope and destination session are separately bound.
+For store/merge that session is `data.origin_session`, for other Memory actions it
+is the top-level `session`, and share/revoke use `subject`. Conversation read,
+append and branch have no independent native destination field: their destination
+is a local projection of the complete request, not an arbitrary route or external
+session. Every action checks this exact destination against its owner context.
 The finite share/revoke recipient is the same resolved Principal; arbitrary
 same-Tenant or cross-Principal recipients require later explicit admission.
 

@@ -24,6 +24,13 @@ observation references, undeclared databases and direct reserved owner consumpti
 are exercised separately. Test methods overlap; fixtures mode runs the same core
 methods as tests mode, so their counts must not be added.
 
+`tests/test_composition_edges.py` additionally exercises omitted owned branches,
+stale branch CAS, changed payload under an old identity, duplicate journal events,
+seed-visible application identity reuse, Memory store/merge destination mismatch,
+and repeated message contents mapping to one exact native classified source.
+These cover the adapter-specific edges around the selected obligations above;
+they do not expand the protected owner or maturity claims.
+
 Protected seams are explicit: source authentication/completeness, serial ownership,
 CT08 handling/final authorization/export/content-safety/interpretation assertions,
 native seed state, and actual BP04 copy observation. No CT15 read/store grant is

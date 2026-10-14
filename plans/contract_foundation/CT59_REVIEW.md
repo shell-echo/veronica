@@ -16,9 +16,27 @@ tests passed current withdrawal, failure then old-input replay, recovery, retire
 classes, known retention/hold, deletion intent and unresolved completion boundaries.
 The initial combined-base canonicalization limit was found during implementation
 and corrected using separately validated input Digests without weakening limits.
-Full current/no-Git tests, original CT08/23/24/22 regressions, unchanged input hash
-checks and local path/link checks are being collected on the final candidate.
-No final integrated count or independent review result is claimed yet.
+The initial candidate passed 31 core methods and four additional composition
+methods in separate current runs. Original CT08/23/22 regressions passed 72/27/32
+tests; CT24 and corrected final current/no-Git runs remain in progress. All 549
+original Blueprint/Contract/tool files matched, and syntax, paths, local links
+and `git diff --check` passed. Initial no-Git/fixtures runs were deliberately
+interrupted after review identified changes, and are not completion evidence.
+
+## Independent review and concentrated correction
+
+Initial security/reliability review: **0 Critical / 0 Major / 0 Minor**.
+Initial semantic review: **0 Critical / 2 Major / 0 Minor**.
+
+| Finding | Correction and regression |
+| --- | --- |
+| State-only CT08 seed loses historical application identity reservations | Reserve every application identity visible in owned seed records; reject a new consume/query reusing one. Recovery retains the full CT59 journal; unknown pre-seed read identities remain an explicit protected-history / fresh-namespace premise. |
+| Memory store/merge owner destination was not bound to actual `origin_session` | Bind all actions through an explicit destination encoding: store/merge origin session, other Memory session, share/revoke subject, and a complete-request projection for Conversation actions without a destination field. Test owner-issued decisions for a different write destination. |
+
+The two new regression methods reproduced three failing assertions before the
+correction (seed reuse and both Memory write actions). Corrected focused tests
+and final integrated evidence are being collected. Final nonwriter re-review of
+the corrected exact candidate is pending; no acceptance result is claimed yet.
 
 ## Residual boundaries
 

@@ -26,6 +26,11 @@ def lineage(scope):return dict(zip(('business','client','tenant','principal'),
 def target(request):return project_ref('resource',request)
 def source_cut(request,sources):return project_ref('source-cut',dict(request=request,sources=sources))
 def consumer_id(identity,probe=False):return PREFIX+('probe:' if probe else 'apply:')+c.digest(identity)
+def destination(request):
+    if request['operation'] in ('memory.store','memory.merge'):return request['data']['origin_session']
+    if 'session' in request:return request['session']
+    if 'subject' in request:return request['subject']
+    return project_ref('destination',request)
 
 
 def bounded_event(event):
@@ -108,6 +113,7 @@ def remember(owner,envelope):
 class Model:
     def __init__(self,seed,scope,actor,source_history,authorization_history,data_history=(),history=()):
         self._bp=v.Model(seed);self._owner=l.Model(source_history,authorization_history,data_history)
+        self._seed_applications={r['payload']['application'] for r in self._bp._records if 'application' in r['payload']}
         view=self._owner._auth._commercial._lineage
         need(view is not None,'lineage-required');view.scope(scope);view.actor(actor)
         need(actor['kind']=='tenant_principal' and view.actor_scope(actor)==scope,'same-principal-profile')
@@ -168,6 +174,7 @@ class Model:
             need(prior['payload']==payload,'idempotency-conflict')
             if not probe:return dict(copy.deepcopy(prior['result']),historical_replay=True,
                 source=None,records=[],fixture_bp01_applied=False,fixture_source_consumable=False)
+        else:need(identity not in self._seed_applications,'seed-application-reuse')
         need(q['lineage']==lineage(self._scope) and q['actor']==project_ref('actor',self._actor),'bp01-actor-lineage')
         need(self._observation is not None and event['observation']==self._observation['ref'],'observation-current')
         observation=self._observation['envelope'];database=observation['database'];now=self._now
@@ -209,8 +216,7 @@ class Model:
             op=owner._auth.current(adb,ctx['operation'],now)
             need((op['scope'],op['actor'],op['purpose'],op['target'],op['payload_digest'],op['action'],op['source_cut'])==
                  (self._scope,self._actor,q['purpose'],target(q),c.digest(q),ctx['operation_action'],cut),'operation-native-binding')
-            if 'session' in q:need(ctx['destination']==q['session'],'destination-session')
-            elif 'subject' in q:need(ctx['destination']==q['subject'],'destination-subject')
+            need(ctx['destination']==destination(q),'destination-session')
             need(type(event['sources']) is list and len(event['sources'])==len(sources),'source-map-coverage')
             need(all(type(row) is dict and set(row)=={'native','subject'} for row in event['sources']),'source-map-shape')
             need([row['native'] for row in event['sources']]==sources,'native-source-coverage')

@@ -8,8 +8,9 @@ Original entry points and CT56 packaging retain their original bytes.
 New execution successors and their exact Outbox entries stage together. CT30
 attempts remain distinct from final incoming application. Actual final receipt,
 watermark and governed client event stage together; no delivery record writes
-execution state. Reconnect reads complete actual source/projection bindings and
-rejects undelivered progress as a current observation.
+execution state. Reconnect first checks all native predicates, then reads complete
+actual source/projection bindings and their WorkOrder delivery dependency;
+undelivered progress remains an unresolved gap.
 
 The profile covers at most eight existing native fact slots. New slots, creation,
 actual durability/transport, independent client authorization/handling/Lease

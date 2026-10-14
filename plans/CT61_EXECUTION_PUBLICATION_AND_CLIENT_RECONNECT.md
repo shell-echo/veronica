@@ -53,13 +53,22 @@ CT07 event/projection successor in the detached finite model. Actual CT08 replay
 provides CT06-to-CT07 projection; no receipt writes WorkOrder or AgentRun state.
 Reconnect calls actual CT07 validation with the exact governed snapshot and complete
 delivered event chain, bound to current CT30 receipt/watermark and native current
-source. Pending/gapped delivery cannot appear as a fully current source. Every fresh
-read rechecks native predicates; historical replay cannot issue fresh observation.
+source and the exact native WorkOrder dependency of that Run projection. A source
+dependency from the protected prior baseline needs no retroactive receipt; a new
+dependency requires its actual CT30 final receipt/watermark. Routes remain independent,
+with explicitly declared causal checks rather than one global watermark.
+Pending/gapped delivery cannot appear as a fully current source. Every fresh read
+checks complete request/source/current native predicates before reporting even a
+gap; historical replay cannot issue fresh observation.
 
-Whole-model reconstruction checks atomic members and cross-model mappings before
-use. Repeated reads of an exactly unchanged typed logical state and protected
-bootstrap may reuse the verified reconstruction; a changed revision or any mismatch
-requires complete reconstruction again. Logical before/after-commit fault windows and complete journal recovery prove
+Whole-model reconstruction checks bootstrap/restoration, atomic members and
+cross-model mappings. Each later mutation starts from a verified exact typed state,
+runs the actual owner checks and complete declared mapping, then commits one detached
+verified state copy. Unchanged state/bootstrap may reuse that verification; any
+mismatch requires complete reconstruction and comparison, without repair. This
+avoids re-executing all earlier authorization transactions after every native action
+while still rejecting missing/corrupt facts, knowledge or mappings. Logical
+before/after-commit fault windows and complete journal recovery prove
 only this serial finite model. Source and consumer commits are distinct boundaries;
 this work does not claim a real shared database or cross-process durability.
 

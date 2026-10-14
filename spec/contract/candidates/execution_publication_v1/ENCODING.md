@@ -73,10 +73,15 @@ database, and `bind_reconnect` binds the native `projection` and
 `stream-reconciliation` predicates to current native source plus actual CT30
 receipt/watermark/cut. Binding preserves other native predicate outcomes and links;
 it does not produce permissions. Conflicting current assertions reject.
+The cut also binds the exact native WorkOrder reference used by the Run projection.
+Protected prior-baseline dependencies remain explicit; newly published dependencies
+need their own actual final receipt and scoped watermark before a current read.
 
 `reconnect` is read-only. It checks complete current delivery for the chosen native
-slot, the exact request and source bytes/current refs, predicate binding, actual
-CT07 reconnect and the latest native source mapping. Pending publication yields
+slot and its causal WorkOrder dependency, the exact request and source bytes/current
+refs, predicate binding, actual CT07 reconnect and the latest native source mapping.
+All native predicates, including authorization, are checked before any gap response.
+Pending publication yields
 explicit unresolved gap with no current sources. Cursor mismatch may converge
 through the complete governed chain; omitted/substituted progress cannot be skipped.
 Every fresh read requires the remaining original current predicates again.
@@ -85,9 +90,11 @@ Every fresh read requires the remaining original current predicates again.
 
 Before public writes and reads, the wrapper reconstructs actual owners and all
 protocol/projection maps from complete protected bootstrap plus outer history.
-An exactly unchanged typed logical state and bootstrap may reuse that verified
-reconstruction. Each new revision or any mismatch requires full reconstruction;
-the verification cache is excluded from domain state and cannot supply a grant.
+An exactly unchanged typed logical state and bootstrap may reuse verification.
+A fully validated staged owner step from that verified state records the next exact
+detached state copy at commit. Restoration and any divergence require full history
+reconstruction; the verification cache is excluded from domain state, not exposed
+by the public API and cannot supply a grant.
 Typed equality covers receipts, Outboxes, current slots, revision/identity knowledge,
 replay outcomes, source maps, client events and history charges. Corrupt/missing
 atomic members reject without repair. A state-only snapshot is not a restore input.

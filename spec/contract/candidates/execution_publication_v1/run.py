@@ -76,7 +76,7 @@ def main():
         code = "import sys,runpy;sys.path.extend(sys.argv[1:3]);script=sys.argv[3];sys.argv=[script,'--self-test'];runpy.run_path(script,run_name='__main__')"
         tail = [str(ROOT / 'validate_execution_publication.py')]
     else:
-        code = "import sys,unittest;sys.path.extend(sys.argv[1:3]);suite=unittest.defaultTestLoader.discover(sys.argv[3],pattern='test_*.py');assert suite.countTestCases()>0,'tests missing';r=unittest.TextTestRunner().run(suite);sys.exit(not r.wasSuccessful())"
+        code = "import sys,unittest;sys.path.extend(sys.argv[1:3]);suite=unittest.defaultTestLoader.discover(sys.argv[3],pattern='test_*.py');assert suite.countTestCases()>0,'tests missing';r=unittest.TextTestRunner(verbosity=2).run(suite);sys.exit(not r.wasSuccessful())"
         tail = [str(ROOT / 'tests')]
     result = subprocess.run([str(python), '-I', '-S', '-B', '-c', code, str(site), str(ROOT), *tail],
                             cwd=REPO, env={'PATH': '/usr/bin:/bin', 'LC_ALL': 'C', 'LANG': 'C'})

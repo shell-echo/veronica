@@ -122,6 +122,7 @@ class Model:
         self._bootstrap = copy.deepcopy(dict(execution=execution, database=database, config=config))
         self._execution = h.Model(**{k: value for k, value in execution.items() if k != 'history'})
         self._trace = copy.deepcopy(list(execution['execution_history']))
+        need(type(execution.get('history', ())) in (tuple, list) and len(execution.get('history', ())) <= 64, 'execution-owner-history-limit')
         for event in execution.get('history', ()):
             result = self._execution.apply(event)
             if event['kind'] == 'transition' and result.get('fixture_execution_applied'):
@@ -130,6 +131,7 @@ class Model:
         v.Database(database, v.Schemas())
         self._projection = f.replay(self._trace, self._database)
         need(self._projection['state'] == self._execution._machine.snapshot(), 'projection-execution-state')
+        self._baseline_sources = {c.key(r['ref']): copy.deepcopy(r['ref']) for r in self._execution._machine.snapshot()['history']}
         self._publication = p.Model(config)
         need((config['scope'], config['actor']) == (execution['scope'], execution['actor']), 'publication-scope-actor')
         need(config['streams'] == p.ordered([dict(id='execution', owner=SOURCE), dict(id='projection', owner=CONSUMER)]), 'publication-streams')
@@ -287,6 +289,10 @@ class Model:
         if fail_at == 'before_commit': raise p.SimulatedCrash(False)
         self.__dict__ = staged.__dict__
         self._execution._authority._auth.owner = self._execution._authority
+        # A verified prior state plus this fully validated atomic owner step
+        # establishes the next exact typed state. Restoration and any divergence
+        # still require complete independent history reconstruction.
+        self._verification = copy.deepcopy(dict(state=self._state(), bootstrap=self._bootstrap))
         if fail_at == 'after_commit': raise p.SimulatedCrash(True)
         return copy.deepcopy(result)
 
@@ -308,20 +314,28 @@ class Model:
 
     def _cut(self, runid):
         routeid = route(dict(kind='run', id=runid)); watermark = self._publication.watermark(routeid)
+        source = self._execution._machine.snapshot()['current']['run:' + runid]
+        ref = self._projection['execution_map'][c.key(source)]
+        projection = next(row for row in self._projection['records'] if row['ref'] == ref)
+        dependency = projection['payload']['workorder']
+        baseline = self._baseline_sources.get(c.key(dependency))
+        if baseline is not None:
+            need(baseline == dependency, 'causal-source-baseline')
+            causal = dict(source=dependency, baseline=True)
+        else:
+            matches = [row for row in self._published.values() if row['material']['native']['ref'] == dependency]
+            need(len(matches) == 1, 'causal-source-publication')
+            row = matches[0]
+            causal = dict(source=dependency, baseline=False, entry=row['entry'], sequence=row['sequence'],
+                receipt=self._publication._finals.get(c.key(row['entry'])), watermark=self._publication.watermark(row['route']))
         return dict(config=self._publication.config_digest, route=routeid, watermark=watermark,
-            receipt=self._receipts.get(routeid), source=self._execution._machine.snapshot()['current']['run:' + runid],
+            receipt=self._receipts.get(routeid), source=source, dependency=causal,
             sequence=self._publication._sequences[routeid], events=[r['ref'] for r in self._events[runid]])
 
     def reconnect(self, envelope, runid='root'):
         self._integrity(); expected = self._view(runid); cut = self._cut(runid)
-        if cut['sequence'] != len(self._events[runid]):
-            return dict(NO_GRANTS, disposition='unresolved', reason='publication-gap', sources=None)
-        if cut['sequence']:
-            need(cut['receipt'] is not None and cut['watermark'] is not None, 'observation-receipt-required')
-            receipt = self._publication.resolve(cut['receipt'], 'inbox-receipt')
-            mark = self._publication.resolve(cut['watermark'], 'source-watermark')
-            need(receipt['watermark'] == cut['watermark'] and mark['sequence'] == cut['sequence'], 'observation-current-cut')
-        native = c.Database(envelope['database'], c.Schemas()); c.Schemas().check(envelope)
+        schemas = c.Schemas(); schemas.check(envelope)
+        native = c.Database(envelope['database'], schemas)
         q = envelope['request']; wanted = expected['request']
         need({k: q[k] for k in q if k != 'cursor'} == {k: wanted[k] for k in wanted if k != 'cursor'}, 'observation-request-binding')
         for row in expected['database']['records']:
@@ -335,6 +349,21 @@ class Model:
                         (role, issuer, c.digest(q)))(native.resolve(r))]
             need(matches == [ref], 'observation-predicate-conflict')
         result = c.validate(envelope)
+        # Authorization and all native predicates precede even a gap response.
+        if cut['sequence'] != len(self._events[runid]):
+            return dict(NO_GRANTS, disposition='unresolved', reason='publication-gap', sources=None)
+        if cut['sequence']:
+            need(cut['receipt'] is not None and cut['watermark'] is not None, 'observation-receipt-required')
+            receipt = self._publication.resolve(cut['receipt'], 'inbox-receipt')
+            mark = self._publication.resolve(cut['watermark'], 'source-watermark')
+            need(receipt['watermark'] == cut['watermark'] and mark['sequence'] == cut['sequence'], 'observation-current-cut')
+        dependency = cut['dependency']
+        if not dependency['baseline']:
+            if dependency['receipt'] is None or dependency['watermark'] is None:
+                return dict(NO_GRANTS, disposition='unresolved', reason='causal-source-delivery-gap', sources=None)
+            receipt = self._publication.resolve(dependency['receipt'], 'inbox-receipt')
+            mark = self._publication.resolve(dependency['watermark'], 'source-watermark')
+            need(receipt['entry'] == dependency['entry'] and mark['sequence'] >= dependency['sequence'], 'causal-source-delivery-cut')
         current = self._projection['execution_map'][c.key(cut['source'])]
         need(result['observation'] == 'converged-from-snapshot' and result['sources'] == [current], 'observation-current-source')
         result = dict(result, **NO_GRANTS)

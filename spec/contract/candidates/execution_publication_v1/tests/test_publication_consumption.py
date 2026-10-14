@@ -132,7 +132,8 @@ class PublicationConsumption(unittest.TestCase):
     def test_pending_delivery_blocks_current_observation(self):
         b = self.ready(); old = b.reconnect_event(); self.observed(b)
         _, _, entry = self.started(b)
-        result = b.m.reconnect(old); self.assertEqual(result['reason'], 'publication-gap'); self.assertIsNone(result['sources'])
+        with self.assertRaises(v.ERRORS): b.m.reconnect(old)
+        result = b.m.reconnect(b.reconnect_event()); self.assertEqual(result['reason'], 'publication-gap'); self.assertIsNone(result['sources'])
         b.apply_publication('publish', entry=entry)
         self.assertEqual(b.m.reconnect(b.reconnect_event())['reason'], 'publication-gap')
         b.consume(entry); self.observed(b)

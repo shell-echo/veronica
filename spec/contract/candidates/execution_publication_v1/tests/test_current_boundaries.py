@@ -104,3 +104,19 @@ class CurrentBoundaries(unittest.TestCase):
         row = next(r for r in envelope['database']['records'] if r['ref']['kind'] == 'execution')
         row['payload']['phase'] = 'closed'
         with self.assertRaises(v.ERRORS): b.m.reconnect(envelope)
+
+    def test_pending_gap_requires_authorization_and_valid_request(self):
+        b = self.ready(); _, _, entry = self.started(b)
+        with self.assertRaises(v.ERRORS): b.m.reconnect({})
+        refused = core.poison(b.reconnect_event(), 'authorization')
+        with self.assertRaises(v.ERRORS): b.m.reconnect(refused)
+        result = b.m.reconnect(b.reconnect_event()); self.assertEqual(result['reason'], 'publication-gap')
+        self.assertIsNone(result['sources'])
+
+    def test_new_workorder_dependency_must_be_delivered_before_current_run_read(self):
+        b = self.ready('wo.begin-termination', 'running'); _, result, _ = self.started(b)
+        outputs = {ref['kind']: out['outbox'] for ref, out in zip(result['successors'], result['publications'])}
+        b.consume(outputs['run'])
+        result = b.m.reconnect(b.reconnect_event())
+        self.assertEqual(result['reason'], 'causal-source-delivery-gap'); self.assertIsNone(result['sources'])
+        b.consume(outputs['workorder']); self.observed(b)

@@ -9,6 +9,8 @@ CT56 完整候选语料的有限组合装配与全域缺口审计也已收口。
 CT57 r26→r27 有限基础兼容与逐义务双向追溯已完成并通过两份独立复审。
 CT58 非创建转换的当前授权／控制消费已完成并通过两份独立复审。
 CT59 Conversation／Memory 当前隐私／保留消费已完成并通过两份独立复审。
+CT60 Context 当前安全与受控来源读取正在独立实施；实现、验证与复审尚未全部闭合，
+见 [当前计划](plans/CT60_CONTEXT_CURRENT_SAFETY_AND_GUARDED_READ.md)。
 完整 Contract、Application、平台 Kernel freeze、Gate、部署和生产批准尚未交付。
 
 ## 当前已接受架构与信任输入

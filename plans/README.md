@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT60 Context 当前安全与受控来源读取](CT60_CONTEXT_CURRENT_SAFETY_AND_GUARDED_READ.md)
+已独立索引，状态 `in_progress / context-safety-integration`。显式选择 CT59 当前读取，
+消费实际 CT26／27 决定后进入 CT07；沿用单来源 `model_consume` 有限边界。
+实现、当前／无 Git 验证及必要独立审查尚待闭合，不代表完整 Contract 或 Application。
+
 [CT59 Conversation／Memory 当前隐私与保留消费](CT59_CONVERSATION_MEMORY_PRIVACY_RETENTION_CONSUMPTION.md)
 已 `accepted / conversation-governance-consumption-closed`，本切片剩余 **0 项**。
 实际 CT23 当前隐私及 CT24 保留／保全消费接入 CT08 十动作；独立观察保留失败后的不利知识，

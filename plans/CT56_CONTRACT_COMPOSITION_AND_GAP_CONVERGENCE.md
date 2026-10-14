@@ -2,7 +2,7 @@
 
 ## Status and delivery boundary
 
-`in_progress / composition-assembly-and-gap-analysis`. This independent plan is
+`accepted / composition-assembly-and-gap-analysis-closed`. This independent plan is
 indexed before any Contract writes. It advances full Contract verification through
 a finite assembly/coverage audit; it does not presuppose that the 55 accepted
 repository slices constitute an issued complete Contract.
@@ -109,3 +109,23 @@ fixture trace, surface compatibility and complete conformance are not establishe
 by assembly. Existing test results are reused only for unchanged inputs and are
 not reported as newly run. No fixed count of later Contract/Application steps is
 promised; prioritize successors from the verified gap register.
+
+## Accepted result and continuation
+
+Phases A–C are complete; this finite assembly/audit slice has **zero remaining
+items**. All 457 original files and three metadata documents compose through the
+unchanged CT49 resolver; all 64 schemas have an offline resolvable reference closure.
+Current/no-Git each passed **34 tests and 5 selected fixture scenarios**; fixtures
+repeat the test subset. All four exits were zero. The **501** runtime files and
+complete **1,469**-file export matched before/after; all **495** upstream runtime
+files are unchanged. Two independent nonwriter reviews each returned
+**0 Critical / 0 Major / 0 Minor**. See [review](contract_foundation/CT56_REVIEW.md).
+
+The [gap register](contract_foundation/CT56_COMPOSITION_GAPS.md) is the current
+F00–F11 continuation map, not a completed per-predicate trace. The next independently
+indexed work should establish the r26→r27 foundation compatibility bridge and
+bidirectional accepted-obligation/surface/check trace, then close required owner
+consumption edges in dependency order. Formal positive reachability must respect
+r27's zero-public-target baseline; missing architecture permission returns to its
+Blueprint owner. Full Contract semantic conformance, ContractArtifactGate,
+Application and platform maturity remain incomplete. Local delivery only; no push.

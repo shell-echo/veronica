@@ -5,6 +5,7 @@
 **当前选定已接受 Blueprint 为 r27；BP01 执行状态机补全已按所有者确认的精确方案落库。**
 r27 包含闭合 WorkOrder／AgentRun 状态、转换和收敛规则；当前／无 Git strict accepted-consumption 均通过。
 实际交付的两份独立复核均为 0/0/0；CT06 执行状态机、CT07 Context／Workspace／恢复观察、CT08 Conversation／Memory 组合、CT09 Capability 身份／检查点、CT10 Provider 引用／生命周期消费、CT11 Artifact 身份／交付资格、CT12 Transformation、CT13 Skill、CT14 业务投影／准入、CT15 授权收缩／操作授权、CT16 Approval 使用／只缩小权限的控制、CT17 Credential 授权／材料释放、CT18 技术用量确认／Entry 应用、CT19 冲正／撤销／迟到原始项、CT20 Budget 授权／账本、CT21 Settlement 封账／重开／证明、CT22 数据分类／处理、CT23 同意／隐私、CT24 保留／保全／删除、CT25 脱敏／导出、CT26 内容安全、CT27 内容解释安全、CT28 Skill 安全、CT29 Artifact 扫描、CT30 事务发布／Inbox、CT31 会计决定应用、CT32 调度知识／外部副作用收敛、CT33 资源生命周期／Lease／fencing／时间、CT34 Provider 观察／物理交付／迁移、CT35 容量预留／有限公平性、CT36 平台事件／运维收敛、CT37 厂商中立可观测性、CT38 ReliabilityProfile、CT39 Module 生命周期、CT40 Provider 配置／激活、CT41 Skill 生命周期／互操作映射、CT42 Offering／确定性选择、CT43 Capability 语义完成、CT44 受限测试／资格鉴定、CT45 正式准入／目标集、CT46 Witness 场景／适用性、CT47 独立性／执行、CT48 冻结后 Evaluation、CT49 类型化主体内容、CT50 评估环境、CT51 Gate 定义／适用性／结果、CT52 证据／信任、CT53 Kernel 主体／冻结、CT54 兼容性／失效及 CT55 部署／生产有限切片均已完成并通过复审。CT01—CT05 是各自锁定 r26 的有限静态候选；
+CT56 完整候选语料的有限组合装配与全域缺口审计也已收口。
 完整 Contract、Application、平台 Kernel freeze、Gate、部署和生产批准尚未交付。
 
 ## 当前已接受架构与信任输入
@@ -562,16 +563,20 @@ KernelFreezeGate、策略／支持输入与显式零公开目标；Gate 通过�
 ## CT56 Contract 组合与缺口收敛
 
 [CT56 计划](plans/CT56_CONTRACT_COMPOSITION_AND_GAP_CONVERGENCE.md) 当前
-`in_progress / composition-assembly-and-gap-analysis`。
+`accepted / composition-assembly-and-gap-analysis-closed`，本切片剩余 **0 项**。
 已实现 CT01—CT55 全部 457 文件的确定性分组封装、实际 CT49 类型化解析及
 64 个 Schema 的离线引用闭包检查；原有候选和工具锁保持不变。
 [全域差距登记](plans/contract_foundation/CT56_COMPOSITION_GAPS.md) 区分已有连接、
 尚缺的 Contract 消费边与 Application 的真实服务／物理效果责任。
-当前工作区新套件已通过；无 Git 验证、最终独立审查及交付收口仍在进行。
+当前／无 Git 均通过 **34 项测试及 5 个选定场景**（场景为测试子集），四个退出码为 0。
+501 个运行文件及 1,469 个完整导出文件前后一致，495 个上游运行文件未变。
+安全／可靠性及语义两份独立复审各 **0/0/0**；详见
+[复审记录](plans/contract_foundation/CT56_REVIEW.md)。本地提交，未推送。
 
 封装完整性不证明逐字段／predicate 的穷尽追溯或完整 ConformanceSuite。
 CT01—CT05 的 r26→r27 兼容、原 owner 的完整消费、正式准入可达范围及声明表面的
-兼容性仍待闭合；完整 ContractArtifactGate、Application 和真实成熟度未完成。
+兼容性仍待闭合；下一项应独立规划基础兼容桥接和逐义务双向追溯。
+完整 ContractArtifactGate、Application 和真实成熟度未完成。
 
 ## 当前剩余风险和成熟度边界
 

@@ -1,10 +1,13 @@
 # 实施切片计划索引
 
 [CT56 完整 Contract 组合验证与缺口收敛](CT56_CONTRACT_COMPOSITION_AND_GAP_CONVERGENCE.md)
-已 `in_progress / composition-assembly-and-gap-analysis`。先核对 r27 与全部
-CT01—CT55 实际输入，再验证自包含成员组合并整理逐 owner 缺口及后继验收。
-本轮交付边界为组合封装、离线结构闭包与缺口审计；完整语义 ConformanceSuite、
-正式 ContractArtifactGate 和 Application 不因这些检查通过而完成。
+已 `accepted / composition-assembly-and-gap-analysis-closed`，本切片剩余 **0 项**。
+CT01—CT55 的 457 文件及 3 项元数据经实际 CT49 组合解析；64 个 Schema 的
+离线引用闭包通过，原有输入未变。当前／无 Git 各 **34 测试／5 选定场景**，
+两份独立复审各 **0/0/0**。本地提交，未推送。
+已交付全 F00—F11 缺口登记；下一项是独立规划 r26→r27 基础兼容与逐义务双向追溯。
+本轮仅收口组合封装、离线结构闭包与缺口审计；完整语义 ConformanceSuite、
+正式 ContractArtifactGate、Application 和真实成熟度仍未完成。
 
 [CT55 部署与生产](CT55_DEPLOYMENT_AND_PRODUCTION.md)
 已 `accepted / deployment-production-slice-closed`，本切片剩余 **0 项**。
@@ -12,7 +15,7 @@ CT01—CT55 实际输入，再验证自包含成员组合并整理逐 owner 缺�
 绑定用途、流量／资源上限与回滚／事故 owner，并在失效后停止新使用。
 当前／无 Git 各 **16 测试／15 轻量场景**，495 个运行文件及 1,460 个导出文件前后一致。
 四项 Major 已关闭，两份最终独立复审各 **0/0/0**。本地提交，未推送。
-下一项需独立索引完整 Contract 组合与缺口收敛计划；
+完整 Contract 组合与缺口收敛已由上方 CT56 独立索引并推进有限装配审计；
 非空正式激活闭包、完整 Contract、Application 与真实生产成熟度仍未完成。
 
 [CT54 兼容性与失效](CT54_COMPATIBILITY_AND_INVALIDATION.md)

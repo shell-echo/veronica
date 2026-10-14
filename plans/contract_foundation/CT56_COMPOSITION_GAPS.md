@@ -6,7 +6,7 @@
 
 以下“已接入”仅表示候选代码中的实际只读重放或有向消费，经对应切片验证；不意味着原 owner 的实时认证服务、耐久事务或 Application 已交付。“受保护前提”表示有限 Contract 测试把外部 owner 投影、完整性或当前性作为显式输入，不能把合成 `permit` 当成已认证事实。“待闭合 Contract 边”只指仍需机器定义／适配／正负向符合性的领域连接；物理操作、真正服务、分布式持久性和生产流量控制属于 Application／部署责任，除非 Contract 尚未定义其所需规范化边界。[STATUS](../../STATUS.md) 的切片验收证明各自有限结果，不证明本登记所述全域组合。
 
-CT00 的 r26 清单是历史规划线索；CT01—CT05 是各自锁定 r26 的有限候选，CT06—CT55 采用 r27。不得将旧清单或旧通过结果自动重标为 r27。CT56 正在实施的有界 JCS／gzip 分组与实际 CT49 文件解析只核对全部声明成员的结构、字节、路径和类型化闭包，遵守 CT49 每包至多 64 members 的上限；即使全体文件均解析通过，也不证明以下语义边、穷尽追溯或 `ContractArtifactGate` 通过。见 [CT56 计划](../CT56_CONTRACT_COMPOSITION_AND_GAP_CONVERGENCE.md) 及 [CT49 resolver](../../spec/contract/candidates/subject_v1/validate_subject.py) 的 `resolve`。
+CT00 的 r26 清单是历史规划线索；CT01—CT05 是各自锁定 r26 的有限候选，CT06—CT55 采用 r27。不得将旧清单或旧通过结果自动重标为 r27。CT56 已验证的有界 JCS／gzip 分组与实际 CT49 文件解析只核对全部声明成员的结构、字节、路径和类型化闭包，遵守 CT49 每包至多 64 members 的上限；即使全体文件均解析通过，也不证明以下语义边、穷尽追溯或 `ContractArtifactGate` 通过。见 [CT56 计划](../CT56_CONTRACT_COMPOSITION_AND_GAP_CONVERGENCE.md) 及 [CT49 resolver](../../spec/contract/candidates/subject_v1/validate_subject.py) 的 `resolve`。
 
 ## 按语义族登记
 
@@ -31,7 +31,7 @@ CT00 的 r26 清单是历史规划线索；CT01—CT05 是各自锁定 r26 的�
 
 1. **权威与覆盖底座。** 为 CT01—05 的 r26 编码／表面逐项给出 r27 兼容、需迁移或明确不适用的可核验结论；建立 accepted member／ADR → 原 owner → Contract 定义／字段／predicate → 正负 fixture → 实际消费者的双向追溯。CT56 的文件包完整性作为输入，不作为穷尽性证明。正例是每项 accepted 义务都有匹配的 typed surface、正负 fixture 和消费边；负例为故意漏 ADR、漏字段／反例、旧版本别名、同名不同 Digest、额外未声明 surface 或局部通过冒充全局通过。只有完成这层，才可能评估真实 `ContractRevision`／`ContractArtifactGate`。
 2. **运行入口的独立权威。** 先按 member02 的操作分类闭合 CT06 所需 CT15 授权／CT16 控制及干预，涉及材料释放时才消费 CT17；同时闭合 CT23／24／26／27 及 CT30 的所需当前 cut；把 CT34→CT07 recovery 类型差异和 CT33 migration handoff 解决为有 owner 的规范化适配；再覆盖 CT42 选择到 BP01 重选／CT32 调度、CT12／43 语义完成到 CT18／31 用量入口。正例须沿同 operation／actor／scope／source revision 走完整 owner→消费链；负例须分别撤销授权、过期隐私、未知交付、冲突恢复、旧 outbox ack、迟到用量，并验证不恢复旧资格。不能通过一个通用 `permit` 混合 BP01／02／03／04 决定。
-3. **正式准入与后继成熟度。** 先根据 r27 零公开目标裁决可达的正式范围；不能仅因 BP05 模型已就绪就假定任意非空正式 Module 正链获准。用 CT51／52／53 的实际最新 Gate／Evidence／freeze 消费去接 CT45 的唯一正式 owner，并验证其 admissible／denied／unresolved 边界。只有上游已授权的正式范围才能证明非空安装／配置／激活与 CT55 部署引用是同一精确当前链；若需新公开目标，必须先返回 BP02 Blueprint owner，不能由 Contract 追加。零目标和空成员另测且不免 Kernel。正例限于 accepted 输入实际许可的分支；负例是漏 Gate、旧 freeze、撤销策略、混入旧激活、未知清理或部分 Module 成功时持续未决。后继 Gate 仍不得授予生产流量。
+3. **正式准入与后继成熟度。** 先根据 r27 零公开目标裁决可达的正式范围；不能仅因 BP05 模型已就绪就假定任意非空正式 Module 正链获准。用 CT51／52／53 的实际最新 Gate／Evidence／freeze 消费去接 CT45 的唯一正式 owner，并验证其 admitted／denied／unresolved 边界。只有上游已授权的正式范围才能证明非空安装／配置／激活与 CT55 部署引用是同一精确当前链；若需新公开目标，必须先返回 BP02 Blueprint owner，不能由 Contract 追加。零目标和空成员另测且不免 Kernel。正例限于 accepted 输入实际许可的分支；负例是漏 Gate、旧 freeze、撤销策略、混入旧激活、未知清理或部分 Module 成功时持续未决。后继 Gate 仍不得授予生产流量。
 4. **全域 conformance 与声明表面。** 对剩余 F02／F04—F09 的 owner 连接做按用途的完整性裁决，尤其安全／数据／会计／测量／Witness 不得被合成许可替代；对每个保留 protected premise 记录可信来源、失败形态、消费者验证与明确的 Application 接口。执行全部声明的正负 Conformance、跨 owner 故障及兼容性用例，要求证据绑定最终相同的 Contract 输入。无法证明的覆盖维持 `unknown` 或失败，不能由 CT56 打包成功或某切片 `0/0/0` 抹平。
 
 这些批次可交错细分：当证据显示某连接属于 Application 实现而 Contract 已有完整 typed 输入与失败语义时，应记录边界并移出 Contract 阻塞清单；反之，缺少规范化 owner 身份、当前消费、负面知识或 declared-surface conformance 时，应保持 Contract 未完成。真实服务、凭据托管、持久日志、物理执行、资源释放和生产控制需在 Application 与相应 Gate 上另验，不能要求 CT56 文件装配替它们运行，也不能用它们尚未部署作为本候选文件验证失败的理由。

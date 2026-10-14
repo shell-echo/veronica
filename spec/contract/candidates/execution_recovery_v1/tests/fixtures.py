@@ -93,4 +93,3 @@ class Builder:
     def source_change(self):
         db=copy.deepcopy(self.source['database']);db['current']=[]
         return self.m.apply(dict(kind='source',database=db))
-

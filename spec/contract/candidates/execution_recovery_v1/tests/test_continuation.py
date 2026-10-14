@@ -61,4 +61,3 @@ class Continuation(unittest.TestCase):
     def test_resume_cannot_bypass_current_seam_via_ct58_event(self):
         f=Builder().ready()
         with self.assertRaises(v.ERRORS):f.m.apply(dict(kind='execution',event=f.a.transition()))
-

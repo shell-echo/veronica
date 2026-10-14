@@ -79,4 +79,3 @@ class Boundaries(unittest.TestCase):
         with self.assertRaises(v.ERRORS):f.m.apply(event)
         with self.assertRaises(v.ERRORS):f.m.apply(dict(kind='source',database=dict(records=[],current=[])))
         with self.assertRaises(v.ERRORS):f.m.apply(dict(kind='audit',id='none',application='none',extra=True))
-

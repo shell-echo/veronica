@@ -8,6 +8,7 @@ r27 包含闭合 WorkOrder／AgentRun 状态、转换和收敛规则；当前／
 CT56 完整候选语料的有限组合装配与全域缺口审计也已收口。
 CT57 r26→r27 有限基础兼容与逐义务双向追溯已完成并通过两份独立复审。
 CT58 非创建转换的当前授权／控制消费已完成并通过两份独立复审。
+CT59 Conversation／Memory 当前隐私／保留消费已完成并通过两份独立复审。
 完整 Contract、Application、平台 Kernel freeze、Gate、部署和生产批准尚未交付。
 
 ## 当前已接受架构与信任输入
@@ -618,11 +619,17 @@ CT08 当前隐私／保留消费已在下方 CT59 独立建项。
 ## CT59 Conversation／Memory 当前隐私与保留消费
 
 [CT59 计划](plans/CT59_CONVERSATION_MEMORY_PRIVACY_RETENTION_CONSUMPTION.md) 当前
-`in_progress / integrated-validation`。新 `conversation_governance_v1` 候选实际调用
-CT23 当前隐私、CT24 保留／保全决定后应用 CT08；十种动作定向检查已通过。
+`accepted / conversation-governance-consumption-closed`，本切片剩余 **0 项**。
+新 `conversation_governance_v1` 候选实际调用 CT23 当前隐私、CT24 保留／保全决定后
+应用 CT08，覆盖十种动作。
 独立来源观察保留撤回、分类退休及来源冲突知识；失败消费不能回滚这些观察。
 历史结果不返回可新消费的来源；当前查询重新校验全部实际 owner。
-完整当前／无 Git 验证及精确候选独立复审尚在执行，尚未宣布本切片接受。
+当前／无 Git 各 **38 项测试、31 项核心 fixture 方法**（重叠，不相加）通过；
+原 CT08／23／24／22 回归 **72／27／29／32** 项通过。两项 Major 经复现修正后关闭，
+最终安全／可靠性和语义独立复审各 **0/0/0**。seed 已有应用身份不能当新工作重用，
+Memory store／merge 精确绑定 `origin_session`。549 个原始输入未变，558 个运行输入及
+1,504 个无 Git 导出文件前后一致。见 [审查记录](plans/contract_foundation/CT59_REVIEW.md)。
+本地提交，未推送。下一优先项为独立规划所需 CT26／27 当前安全消费及 Context 入口选择。
 保留／保全不是读写许可，删除意图不是物理完成；原 handling、最终授权、导出和安全
 谓词继续为显式保护输入。本候选不使原 CT08 compose 自动获得新边界，也不构成
 完整 Contract 或 Application。见 [编码边界](spec/contract/candidates/conversation_governance_v1/ENCODING.md)。
@@ -652,7 +659,7 @@ CT23 当前隐私、CT24 保留／保全决定后应用 CT08；十种动作定�
 - CT37 的五类治理输入仍是完整当前受保护投影，未组成实际 CT22—CT25 出口网关；模拟导出不发送字节，逻辑队列过期不证明历史或物理副本删除。真实多维 Entry 投影不代表 CT19 当前调整总额，遥测结果不授予权限。
 - CT36 只证明受保护源事实与完整当前结果输入下的有限事件／运维规则。逻辑保留不删除物理字节，checkpoint 和受影响权威结果仍是受保护输入；真实备份／恢复／升级／密钥轮换、强制完整网关和跨进程 fencing 尚未证明，成功谓词不授予复用或提升权限。
 - CT35 的 BP03 与 Resource Lifecycle 真实完整组合、持久当前性和跨进程预留尚未证明。拒绝的事务不会保留新携带的负面上游输入，来源必须保证后续不把旧 cut 声称为当前；有限 FIFO 只约束同 Tenant 的准入顺序，不承诺墙钟服务时限。CT34 的窄 guard 不编码完整 CT35 来源，强制完整消费网关仍待后续组合。
-- 原 CT23 的防回退知识只覆盖成功纳入的来源观察。CT59 正在以独立观察事务闭合其所选 CT08 消费入口的失败后防回退；其它直接调用者仍不能把失败后旧数据库重新声称为当前。真实接入继续由 BusinessApplication／Consent Projection 保证跨请求完整、认证且当前的来源，有限重放不证明耐久存储。
+- 原 CT23 的防回退知识只覆盖成功纳入的来源观察。CT59 已以独立观察事务闭合其所选 CT08 消费入口的失败后防回退；其它直接调用者仍不能把失败后旧数据库重新声称为当前。真实接入继续由 BusinessApplication／Consent Projection 保证跨请求完整、认证且当前的来源，有限重放不证明耐久存储。
 - 初始公开扩展目标集合明确为零；目前没有 PublicExtensionPort 兼容承诺。Kernel 的双真实实现、
   隔离、恢复、用量和观测义务仍然全部适用，新目标必须回到 BP02 的独立 accepted revision。
 - 可行性采用受限环境和合成负载，不构成生产性能、安全、支持矩阵或正式技术选型。

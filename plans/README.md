@@ -1,8 +1,13 @@
 # 实施切片计划索引
 
 [CT59 Conversation／Memory 当前隐私与保留消费](CT59_CONVERSATION_MEMORY_PRIVACY_RETENTION_CONSUMPTION.md)
-已独立建项，`in_progress / owner-consumer-implementation`。锁定 CT08／CT23／CT24 与 r27，
-以独立来源观察保留不利输入，实施完整来源／动作绑定及实际消费。
+已 `accepted / conversation-governance-consumption-closed`，本切片剩余 **0 项**。
+实际 CT23 当前隐私及 CT24 保留／保全消费接入 CT08 十动作；独立观察保留失败后的不利知识，
+旧结果不产生新来源资格，seed 应用身份与实际目的会话精确校验。
+当前／无 Git 各 **38 项测试、31 项核心 fixture 方法**（重叠）；原 CT08／23／24／22
+回归 **72／27／29／32** 项通过。两项 Major 已关闭，最终两份独立复审各 **0/0/0**。
+本地提交，未推送。下一优先项需独立规划 CT26／27 当前安全消费及 Context 对 guarded read
+边界的显式选择；CT30、其余 owner 连接、完整 Contract 与 Application 继续开放。
 
 [CT58 非创建转换的当前授权与控制消费](CT58_NONCREATION_AUTHORITY_CONSUMPTION.md)
 已 `accepted / noncreation-authority-consumption-closed`，本切片剩余 **0 项**。
@@ -10,8 +15,8 @@
 不可变授权引用与最新执行投影分别校验，失败不恢复 Approval 使用、不占新控制序号。
 当前／无 Git 各 **30 项测试、17 项核心场景方法**（重叠），原 CT06／15／16／14
 回归 **41／61／53／51** 项通过；最终两份独立复审各 **0/0/0**。本地提交，未推送。
-下一优先项为 CT08 Conversation／Memory 对 CT23 隐私及 CT24 保留决定的当前消费，
-须先建立独立计划；其余 owner 连接、完整 Contract 和 Application 继续保持开放。
+后继 CT08 当前隐私／保留消费已由上方 CT59 独立交付；其余 owner 连接、完整 Contract
+和 Application 继续保持开放。
 
 [CT57 r26→r27 基础兼容与双向追溯](CT57_FOUNDATION_COMPATIBILITY_AND_TRACE.md)
 已 `accepted / foundation-compatibility-and-trace-closed`，本切片剩余 **0 项**。

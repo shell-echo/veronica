@@ -2,10 +2,11 @@
 
 ## Status and phases
 
-`in_progress / integrated-validation`. The plan was indexed before Contract writes.
-Phase A fixes CT08/23/24 current interfaces and source coverage. Phase B implements
-the finite directed consumer and adversarial tests. Phase C validates current and
-no-Git copies, obtains exact candidate nonwriter reviews, and closes locally.
+`accepted / conversation-governance-consumption-closed`. This slice has **0 remaining items**.
+The plan was indexed before Contract writes. Phase A fixed CT08/23/24 current
+interfaces and source coverage. Phase B implemented the finite directed consumer
+and adversarial tests. Phase C validated current/no-Git copies, obtained exact
+candidate nonwriter reviews and closed locally.
 Implementation, verification, necessary independent review and local commits are
 authorized. Push and external effects remain unrequested.
 
@@ -130,3 +131,26 @@ source authentication, completeness, same-Principal scope, serial ownership and
 separate handling/export/safety predicates remain limitations. An observation journal
 is a finite currentness oracle, not a new source authority, consent registry,
 production retention store or durable multi-owner transaction.
+
+
+## Delivery and verification
+
+All phases are closed. Current and no-Git tests each passed **38 methods**;
+fixtures each passed the **31 core methods** (overlapping, not additive).
+Original CT08/23/24/22 regressions passed **72/27/29/32** tests. The two semantic
+Major findings were reproduced, corrected and closed; both final nonwriter
+reviews are **0 Critical / 0 Major / 0 Minor**. All reviewer/fixture-agent commands
+ended. All 549 original inputs remained unchanged; 558 runtime/source files and
+the 1,504-file no-Git export matched before/after. Syntax, actual paths, local
+links and `git diff --check` passed. No original candidate/tool/Blueprint changes, dependency
+installation, external effects or push occurred. Local candidate and correction
+commits preserve history; closeout changes ProjectControl documents only.
+
+There is no scope or authority deviation. Review tightened the planned historical
+identity and destination bindings. Protected history for seed-invisible prior
+reads, current source authentication/completeness, handling/final authorization,
+export/safety, physical copy eligibility and durable multi-owner operation remain
+explicit limits. Next priority is a separate plan for the required current
+CT26/27 safety consumption at BP01 entry points, including explicit selection of
+the CT59 guarded read boundary for future Context use; CT30 and remaining owner
+joins, full Contract conformance and Application stay open.

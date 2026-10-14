@@ -1471,3 +1471,11 @@ lineage 均与原生映射相等；新 cut 必须重算投影并重新核对独�
 仍限定一个同 Principal、非空 Context、checkpoint cuts 不变的只读恢复 profile。
 实际 CT33 handoff／Lease／fencing 生产者接入是下一独立计划；BP01 continuation claim、
 其它恢复 profile、真实认证／耐久当前性、完整 Contract 与 Application 保持开放。
+
+
+## CT63 实际资源 handoff 与 Provider 迁移消费
+
+[独立计划](plans/CT63_RESOURCE_HANDOFF_AND_PROVIDER_MIGRATION_CONSUMPTION.md) 为
+`in_progress / verification-review`。原 CT33 固定 Provider profile 无法直接移交到异
+Binding；本切片显式版本化同一资源 journal，保留真实源前缀／Lease 与唯一 head／CAS／
+generation，接入实际 CT34 迁移和 CT62／CT07 恢复读取。正在验证，尚未接受。

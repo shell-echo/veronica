@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT63 实际资源 handoff 与 Provider 迁移消费](CT63_RESOURCE_HANDOFF_AND_PROVIDER_MIGRATION_CONSUMPTION.md)
+为 `in_progress / verification-review`。已锁定 CT33 显式版本化单资源 journal：
+保留真实源日志／Lease，在同 head／CAS／generation 上绑定目标 Provider，再接实际 CT34。
+不另开目标资源槽或改旧候选；实现与验证待进行。
+
 [CT62 当前迁移与恢复桥接](CT62_CURRENT_MIGRATION_RECOVERY_BRIDGE.md) 已
 `accepted / current-migration-recovery-bridge-closed`，本切片剩余 **0 项**。
 实际 CT34 最新成功迁移／guards／观察 cut，经完整类型和关联映射进入实际 CT07

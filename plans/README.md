@@ -1,12 +1,16 @@
 # 实施切片计划索引
 
+[CT58 非创建转换的当前授权与控制消费](CT58_NONCREATION_AUTHORITY_CONSUMPTION.md)
+已独立建项，`in_progress / integrated-validation`。锁定 CT06／CT15／CT16 和 r27
+操作分类；有限执行投影／当前性适配与实际消费已实现，正在验证并等待独立复审。
+
 [CT57 r26→r27 基础兼容与双向追溯](CT57_FOUNDATION_COMPATIBILITY_AND_TRACE.md)
 已 `accepted / foundation-compatibility-and-trace-closed`，本切片剩余 **0 项**。
 保留 CT01—CT56 原始字节，显式适配 r27 owner／目标声明，逐项记录基础义务、
 字段／检查、正反例和消费者；下游义务及全域完整性继续保持明确缺口。
 当前／无 Git 各 **32 项测试、304 基础向量及 14 选定 CT14 测试**（断言重叠，不相加），
 原 CT01—CT05 的 159 项回归通过；两份最终独立复审各 **0/0/0**。本地提交，未推送。
-下一优先项为 CT06 非创建转换对 CT15／CT16 的当前授权／控制消费，须先建立独立计划。
+后继 CT06 非创建转换的当前授权／控制消费已在上方 CT58 独立索引。
 
 [CT56 完整 Contract 组合验证与缺口收敛](CT56_CONTRACT_COMPOSITION_AND_GAP_CONVERGENCE.md)
 已 `accepted / composition-assembly-and-gap-analysis-closed`，本切片剩余 **0 项**。

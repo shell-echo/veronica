@@ -1,5 +1,9 @@
 # 实施切片计划索引
 
+[CT59 Conversation／Memory 当前隐私与保留消费](CT59_CONVERSATION_MEMORY_PRIVACY_RETENTION_CONSUMPTION.md)
+已独立建项，`in_progress / owner-consumer-implementation`。锁定 CT08／CT23／CT24 与 r27，
+以独立来源观察保留不利输入，实施完整来源／动作绑定及实际消费。
+
 [CT58 非创建转换的当前授权与控制消费](CT58_NONCREATION_AUTHORITY_CONSUMPTION.md)
 已 `accepted / noncreation-authority-consumption-closed`，本切片剩余 **0 项**。
 实际组合 CT06／CT15／CT16，保留 r27 的续行、控制、减权干预与纯收敛分类；

@@ -2,14 +2,17 @@
 
 ## Status and phases
 
-`in_progress / context-safety-integration`. The independently indexed plan precedes
+`accepted / context-current-safety-consumption-closed`. The independently indexed plan preceded
 Contract writes. Local implementation, verification, necessary independent review
 and commits are authorized; push and external effects are not requested.
 
 1. Lock actual interfaces, accepted authority and bounded mappings (complete).
-2. Implement explicit guarded Context entry and adversarial fixtures (in progress).
+2. Implement explicit guarded Context entry and adversarial fixtures (complete).
 3. Verify current/no-Git copies, obtain exact-candidate nonwriter reviews and close
-   findings with local commits (pending).
+   findings with local commits (complete).
+
+All three phases are complete; this slice has **0 remaining items**. The accepted
+result remains an unissued finite candidate, not a complete Contract.
 
 ## Authority and applicable inputs
 
@@ -105,4 +108,25 @@ reset or history rewriting. Remove only task-owned scratch.
 No deviation declared. Single-source/model-consume restriction, protected complete
 original assertions, separate remaining owner predicates and serial finite recovery
 are limitations, not broader maturity. Full Contract conformance, other owner joins
-and Application remain open. Final results and next priority are recorded at closeout.
+and Application remain open.
+
+## Verification result and next priority
+
+Current and no-Git copies each passed **29 tests and 15 core fixture methods**;
+the fixture assertions overlap the tests and are not additive. All four commands
+exited successfully. Unchanged CT59/26/27/07 and CT08 composition regressions passed
+**38/27/29/78/29** tests. Admitted tools, accepted r27, input bytes, paths, syntax,
+local links and Git whitespace checks passed. The 558 original runtime inputs
+remain unchanged; 568 runtime files and 1,516 no-Git exported files matched before
+and after execution. Final status-only updates do not change the reviewed runtime.
+
+Independent security/reliability and semantic reviews of the exact implementation
+each returned **P1/P2/P3 = 0/0/0**, with no open finding. See the
+[review record](contract_foundation/CT60_REVIEW.md). Commands and delegated work
+have ended; task-owned scratch is removed at closeout. Local commits only, no push.
+
+The next priority is an independently planned CT30 current publication/incoming-cut
+connection for execution and reconnect consumers. Multi-source/other-mode Contexts,
+remaining handling/export/authorization joins, CT34 recovery mappings and the other
+[composition gaps](contract_foundation/CT56_COMPOSITION_GAPS.md) remain open;
+they are not a fixed number of remaining project steps.

@@ -1,9 +1,13 @@
 # 实施切片计划索引
 
 [CT60 Context 当前安全与受控来源读取](CT60_CONTEXT_CURRENT_SAFETY_AND_GUARDED_READ.md)
-已独立索引，状态 `in_progress / context-safety-integration`。显式选择 CT59 当前读取，
-消费实际 CT26／27 决定后进入 CT07；沿用单来源 `model_consume` 有限边界。
-实现、当前／无 Git 验证及必要独立审查尚待闭合，不代表完整 Contract 或 Application。
+已 `accepted / context-current-safety-consumption-closed`，本切片剩余 **0 项**。
+显式选择 CT59 当前读取，消费实际 CT26／27 决定后进入 CT07；保留同 Principal、
+完整单来源 `model_consume` 有限边界，多消息／多来源不截断而拒绝。
+当前／无 Git 各 **29 项测试、15 项核心 fixture 方法**（重叠），未变 CT59／26／27／07
+及 CT08 组合回归 **38／27／29／78／29** 项通过；两份独立复审各 **0/0/0**。
+本地提交，未推送。下一优先项需独立规划 CT30 当前发布／接收 cut 的消费；多来源与其它模式、
+其余 owner 连接、完整 Contract 及 Application 继续开放。
 
 [CT59 Conversation／Memory 当前隐私与保留消费](CT59_CONVERSATION_MEMORY_PRIVACY_RETENTION_CONSUMPTION.md)
 已 `accepted / conversation-governance-consumption-closed`，本切片剩余 **0 项**。
@@ -11,8 +15,8 @@
 旧结果不产生新来源资格，seed 应用身份与实际目的会话精确校验。
 当前／无 Git 各 **38 项测试、31 项核心 fixture 方法**（重叠）；原 CT08／23／24／22
 回归 **72／27／29／32** 项通过。两项 Major 已关闭，最终两份独立复审各 **0/0/0**。
-本地提交，未推送。下一优先项需独立规划 CT26／27 当前安全消费及 Context 对 guarded read
-边界的显式选择；CT30、其余 owner 连接、完整 Contract 与 Application 继续开放。
+本地提交，未推送。CT26／27 当前安全消费及 Context 对 guarded read 的显式选择已由
+上方 CT60 在其有限范围交付；CT30、其余 owner 连接、完整 Contract 与 Application 继续开放。
 
 [CT58 非创建转换的当前授权与控制消费](CT58_NONCREATION_AUTHORITY_CONSUMPTION.md)
 已 `accepted / noncreation-authority-consumption-closed`，本切片剩余 **0 项**。

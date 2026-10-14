@@ -9,8 +9,8 @@ CT56 完整候选语料的有限组合装配与全域缺口审计也已收口。
 CT57 r26→r27 有限基础兼容与逐义务双向追溯已完成并通过两份独立复审。
 CT58 非创建转换的当前授权／控制消费已完成并通过两份独立复审。
 CT59 Conversation／Memory 当前隐私／保留消费已完成并通过两份独立复审。
-CT60 Context 当前安全与受控来源读取正在独立实施；实现、验证与复审尚未全部闭合，
-见 [当前计划](plans/CT60_CONTEXT_CURRENT_SAFETY_AND_GUARDED_READ.md)。
+CT60 Context 当前安全与受控来源读取已完成有限组合并通过两份独立复审，
+见 [交付计划](plans/CT60_CONTEXT_CURRENT_SAFETY_AND_GUARDED_READ.md)。
 完整 Contract、Application、平台 Kernel freeze、Gate、部署和生产批准尚未交付。
 
 ## 当前已接受架构与信任输入
@@ -502,15 +502,15 @@ member10 与 ADR-BP05-001-R1；实际重放 CT46 场景／适用性，冻结双�
 两项 Major 已关闭，安全／语义最终独立复审各 **0/0/0**。测试／审查进程均已退出，
 临时目录已清理，本地提交未推送；见 [CT52 审查记录](plans/contract_foundation/CT52_REVIEW.md)。
 真实来源、BP03 服务及密钥保管仍是受保护前提，不能由合成密钥和有限模型证明。
-下一项为 **F11.1 Kernel subject and freeze**，须先独立索引实施计划并锁定权威输入。
-随后还有 F03/F04 与 F06 的剩余规则、F11、
-F01 与各拥有者的完整组合、完整 Contract 收口和 Application；这些尚未拆成固定数量的实施步骤。
+F11.1—F11.3 已由下方 CT53—CT55 独立交付；当前后继入口见 CT60 及
+[全域差距登记](plans/contract_foundation/CT56_COMPOSITION_GAPS.md)。
+各拥有者的剩余组合、完整 Contract 收口和 Application 尚未拆成固定数量的实施步骤。
 完整拥有者决策、跨域组合和真实恢复／并发保证不能由有限 oracle 替代。
 CT01—CT05 保持各自已验证的 r26 输入；CT06—CT52 消费 r27；完整 Contract 组合时需要单独核对兼容性。
 F00.3 的 Blueprint 完整性与接受机制继续原样复用；新 Contract 包与接受规则待领域定义闭合后完成。
 CT00—CT52 各自剩余 0 项；完整 Contract 和项目整体尚未完成。
 
-继续工作时先读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)与 F11.1 的新切片计划和其必要权威输入；该计划尚待索引。
+继续工作时先读取根 `AGENTS.md`、本文件、[计划索引](plans/README.md)与当前切片计划和其必要权威输入。
 CT06—CT52 已关闭；其计划和审查记录供按需核对，不需要重复实施或重新审查。
 在当前 checkout 内先核对 branch/HEAD、working/staged/untracked；不要默认切到另一工作树，
 也不要把下方归档路线中的旧 next-action、unknown 或授权状态当作当前执行指令。
@@ -631,10 +631,31 @@ CT08 当前隐私／保留消费已在下方 CT59 独立建项。
 最终安全／可靠性和语义独立复审各 **0/0/0**。seed 已有应用身份不能当新工作重用，
 Memory store／merge 精确绑定 `origin_session`。549 个原始输入未变，558 个运行输入及
 1,504 个无 Git 导出文件前后一致。见 [审查记录](plans/contract_foundation/CT59_REVIEW.md)。
-本地提交，未推送。下一优先项为独立规划所需 CT26／27 当前安全消费及 Context 入口选择。
+本地提交，未推送。所需 CT26／27 当前安全消费及 Context 入口选择已由下方 CT60 在有限范围交付。
 保留／保全不是读写许可，删除意图不是物理完成；原 handling、最终授权、导出和安全
 谓词继续为显式保护输入。本候选不使原 CT08 compose 自动获得新边界，也不构成
 完整 Contract 或 Application。见 [编码边界](spec/contract/candidates/conversation_governance_v1/ENCODING.md)。
+
+## CT60 Context 当前安全与受控来源读取
+
+[CT60 计划](plans/CT60_CONTEXT_CURRENT_SAFETY_AND_GUARDED_READ.md) 当前
+`accepted / context-current-safety-consumption-closed`，本切片剩余 **0 项**。
+新 `context_guard_v1` 入口先调用 CT59 当前隐私／保留读取，再实际消费 CT26／27
+安全决定，最后通过 CT07 Context 校验。覆盖 Conversation read 与 Memory retrieve／reuse／export
+四类来源读取，限定同 Principal、完整单投影来源、`model_consume`；多消息／多来源明确拒绝。
+精确来源祖先／cut／Context／意图绑定、撤回和未知优先、失败回滚及恢复均已验证；
+历史重放不返回可新消费的来源，独立不利观察不会因消费失败丢失。
+
+当前／无 Git 各 **29 项测试、15 项核心 fixture 方法**（重叠，不相加）通过，四个命令正常退出。
+未变 CT59／26／27／07 与 CT08 组合回归 **38／27／29／78／29** 项通过。
+两份独立安全／可靠性和语义复审各 **0/0/0**，没有开放 finding。
+558 个原始运行输入未变；568 个运行文件、1,516 个无 Git 导出文件前后一致。
+见 [复审记录](plans/contract_foundation/CT60_REVIEW.md)。本地提交，未推送。
+
+原 CT08／CT56 入口保持原字节，后继必须显式选择新边界；CT26 归一化隐私／保留／导出、
+原 handling／最终授权和其它独立谓词仍是保护输入。本切片不证明真实模型调用、
+跨 owner 耐久事务、完整 Contract 或 Application。下一优先项是独立规划 CT30
+当前发布／接收 cut 的消费；多来源／其它模式和其余组合缺口继续保留。
 
 ## 当前剩余风险和成熟度边界
 

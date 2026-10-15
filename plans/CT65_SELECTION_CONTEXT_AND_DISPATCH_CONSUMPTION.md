@@ -160,7 +160,13 @@ Prove a complete actual selection -> target-specific Context -> CT32 attempt
 chain, and a safe explicit reselection with fresh Context/permissions. Exercise
 no-match/unresolved/current negative inputs, revoked offerings/providers/policy,
 wrong binding/configuration/Port/Profile/actor/scope/operation/payload/cut,
-representation/unit/capacity mismatches and no silent omission. Verify that current
+representation/unit/capacity mismatches and no silent omission. Verify that
+heterogeneous target capacity/output requirements are carried into a fresh Context
+and exact dispatch association. The positive fixture retains the one actual native
+Port/Profile surface; changing a dispatch Port/Profile is separately rejected, not
+presented as positive qualification of a new public surface. An incompatible new
+input representation must not silently transform the fixed original source.
+Verify that current
 negative and late effect knowledge cannot be erased by old positive input, a new
 target, an intermediate negative selection, owned journal/state truncation or
 receipt replay. Constructors reject injected initial selections/attempt histories
@@ -188,7 +194,11 @@ use new explicit local commits or an indexed successor, never reset/history
 rewrite. Clean only owned scratch after all relevant commands/reviewers end.
 Read-only assessment identified the type and causal correspondences above; main
 locked them before Contract writes. No Blueprint meaning changed. Verification
-is pending. Physical authentication,
+is pending. Initial independent review identified a P2 composition-coverage gap
+(heterogeneous target representation/capacity and exact association substitution)
+and a P3 missing managed-selection-guard rejection gap. Acceptance is held while
+these are corrected and the final identical combination is rerun/reviewed.
+Physical authentication,
 source/effect completeness, durability/concurrency, other routing/Context/dispatch
 profiles, complete Contract and Application remain open, without a fixed overall
 step count.

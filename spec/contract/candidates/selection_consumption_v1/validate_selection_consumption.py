@@ -287,7 +287,10 @@ class Model:
         need(type(event) is dict and event.get('kind') in ('selection','offering','provider','source','context','dispatch'),'event-kind')
         kind=event['kind']
         if kind in ('selection','offering'):
-            need(set(event)=={'kind','envelope'},'selection-event-shape');return s.envelope_size(event['envelope'])
+            need(set(event)=={'kind','envelope'},'selection-event-shape');env=event['envelope']
+            SS.check(env,'envelope');SS.check(env['request']['data'],env['request']['action'])
+            for row in env['guards']:SS.check(row['payload'],'guard')
+            return s.envelope_size(env)
         if kind=='provider':
             need(set(event)=={'kind','slot','envelope'} and type(event['slot']) is int and 0<=event['slot']<2,'provider-event-shape')
             return s.provider_size(dict(config=self._providers[event['slot']].config,history=[event['envelope']],receipt={}))
@@ -314,7 +317,9 @@ class Model:
             if kind=='selection' and env['request']['action']=='select' and env['request']['idempotency'] not in m._replays:
                 need(s.same(env['offerings'],dict(config=self._offering.config,history=self._offering._history)) and s.same(env['providers'],self._provider_proofs()),'owner-proof-not-current')
                 expected=self._selection_guards(env)
-                for role,row in expected.items():need(next(x for x in env['guards'] if x['payload']['role']==role)==row,'managed-selection-source')
+                for role,row in expected.items():
+                    matches=[x for x in env['guards'] if x['payload']['role']==role]
+                    need(matches==[row],'managed-selection-source')
             before=len(m._history);result=m.apply(env);historical=len(m._history)==before
             self._now=max(self._now,m._now)
             if kind=='selection' and not historical and env['request']['action']=='select':self._qualifications[c.key(result['decision'])]=copy.deepcopy(self._source_basis())

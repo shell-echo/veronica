@@ -46,11 +46,20 @@ class Harness:
         self.first = self.builder.offering_row()
         self.builder.offer(self.first)
         self.second_provider, second_proof = self.builder.add_provider()
+        self.alternative_input = native.ext('representation', 'ct65-alternative-input')
+        self.alternative_output = native.ext('representation', 'ct65-alternative-output')
         second_model = copy.deepcopy(self.first['payload']['model'])
         second_model['revision_observation'] = native.ext('protected-model-revision', 'second')
+        second_model['input_representations'] = v.s.ordered(
+            second_model['input_representations']+[self.alternative_input])
+        second_model['output_representations'] = v.s.ordered(
+            second_model['output_representations']+[self.alternative_output])
+        second_model['capacity']['maximum'] = 7
         self.second = self.builder.offering_row(identity='offer-two',
             binding=self.second_provider.binding,
-            configuration=self.second_provider.m._configuration, model=second_model)
+            configuration=self.second_provider.m._configuration, model=second_model,
+            input_representations=second_model['input_representations'],
+            output_representations=second_model['output_representations'])
         self.builder.offer(self.second, providers=[second_proof])
         self.builder.policy()
         self.payload = dict(source='ct65 semantic payload')

@@ -1,8 +1,13 @@
 # 实施切片计划索引
 
 [CT66 语义完成到技术用量入口的消费边界](CT66_SEMANTIC_COMPLETION_AND_USAGE_CONSUMPTION.md)
-为 `in_progress / finite-consumer-implementation`。已锁定实际 CT12／CT43 与 CT18／CT31
-身份、来源和独立权威对应，将实现固定应用前 cut 的有限消费；语义结果不替代用量确认或账本应用。
+已 `accepted / semantic-usage-consumption-closed`，三个阶段完成，本切片剩余 **0 项**。
+实际 CT43／CT12 当前语义来源关联进入 CT18 独立用量确认，精确应用前 cut 一次移交 CT31；
+语义结果不选择金额／许可／零用量，不改写历史来源，不替代唯一账本应用。
+当前／无 Git 各 **13 项测试、3 项核心 fixture 方法**（重叠）通过；未变 CT12／43／18／31
+回归 **42／31／73／33** 项通过；最终安全／可靠性与语义独立复审均 **0/0/0**。
+本地提交，未推送。下一优先独立规划正式准入 owner 对当前 Gate／Evidence／freeze 的消费，
+先按 r27 裁决可达范围；完整 Contract 和 Application 仍未完成。
 
 [CT65 选择到 Context 与调度的消费边界](CT65_SELECTION_CONTEXT_AND_DISPATCH_CONSUMPTION.md)
 已 `accepted / selection-context-dispatch-consumption-closed`，三个阶段完成，本切片剩余 **0 项**。
@@ -10,7 +15,7 @@
 保留全部旧目标效应、负面知识及历史回执边界。拒绝路径版本重用与引用污染已修正。
 当前／无 Git 各 **22 项测试、6 项核心 fixture 方法**（重叠）通过；未变 CT42／07／32／40
 回归 **24／78／40／35** 项通过。最终安全／可靠性与语义独立复审均 **0/0/0**。
-本地提交，未推送。下一项独立规划 CT12／CT43 语义完成到 CT18／CT31 用量入口的消费边界；
+本地提交，未推送。所选语义到用量入口的消费已由上方 CT66 独立交付；
 完整 Contract 和 Application 仍未完成。
 
 [CT64 BP01 continuation claim 与当前恢复消费](CT64_BP01_CONTINUATION_AND_CURRENT_RECOVERY_CONSUMPTION.md)

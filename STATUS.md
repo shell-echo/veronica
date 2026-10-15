@@ -21,9 +21,8 @@ CT64 BP01 continuation claim 与当前恢复消费已完成有限组合并通过
 见 [交付计划](plans/CT64_BP01_CONTINUATION_AND_CURRENT_RECOVERY_CONSUMPTION.md)。
 CT65 当前选择到 Context 重选／调度消费已完成有限组合并通过两份最终独立复审，
 见 [交付计划](plans/CT65_SELECTION_CONTEXT_AND_DISPATCH_CONSUMPTION.md)。
-CT66 语义完成到技术用量入口正在实施，见
-[独立计划](plans/CT66_SEMANTIC_COMPLETION_AND_USAGE_CONSUMPTION.md)。
-实际 CT12／CT43 与 CT18／CT31 的有限消费已接入；最终组合验证和独立审查尚未完成。
+CT66 语义完成到技术用量入口已完成有限组合并通过两份最终独立复审，见
+[交付计划](plans/CT66_SEMANTIC_COMPLETION_AND_USAGE_CONSUMPTION.md)。
 完整 Contract、Application、平台 Kernel freeze、Gate、部署和生产批准尚未交付。
 
 ## 当前已接受架构与信任输入
@@ -1548,5 +1547,28 @@ P1 引用污染及初审 P2／P3 已修正，最终安全／可靠性与语义�
 
 独立 BP01 测量／质量、BP03／BP04 谓词和完整当前 owner 来源仍是保护输入；不证明真实发送、
 模型执行、物理 reconciliation、耐久／全局 fencing 或其它 profile，原入口及 CT56 装配不自动升级。
-下一项独立规划 CT12／CT43 语义完成到 CT18／CT31 用量入口的消费边界。完整 Contract 和
-Application 仍未完成，后续按实际权威缺口拆分，不预报固定总步骤数。
+语义完成到 CT18／CT31 用量入口已由下方 CT66 独立交付；其它 profile 和 producer 接入仍需规划。
+完整 Contract 和 Application 仍未完成，后续按实际权威缺口拆分，不预报固定总步骤数。
+
+
+## CT66 语义完成与独立技术用量消费
+
+[独立计划](plans/CT66_SEMANTIC_COMPLETION_AND_USAGE_CONSUMPTION.md) 已
+`accepted / semantic-usage-consumption-closed`，三个阶段完成，本切片剩余 **0 项**。
+显式固定同 Principal、操作修订和 occurrence，将实际 CT43／CT12 当前语义消费关联到
+实际 CT18 技术操作／原始来源及独立确认，再一次性移交精确应用前 cut 给 CT31。
+不同引用类型保留原值并显式投影；Transformation 绑定原生 ProviderBinding。
+语义成功不能授权、计量或证明零用量；失败／未决语义仍可伴随独立允许的非零用量。
+历史来源与决定不可改写，交接后不接收新来源；CT31 独占 Entry／claim／watermark／outbox。
+
+当前／无 Git 各 **13 项测试、3 项核心 fixture 方法**（重叠）通过，四个命令均退出 0；
+未变 CT12／CT43／CT18／CT31 回归 **42／31／73／33** 项通过。响应丢失日志及两个
+验证覆盖缺口已关闭，夹具时钟问题已修正；最终安全／可靠性与语义独立复审均 **0/0/0**。
+1,569 个原始受保护文件未变；9 个候选文件及 1,583 个无 Git 导出文件最终字节一致，
+完整 r27／工具准入、路径／语法／链接／白名单／空白检查通过。见
+[复审记录](plans/contract_foundation/CT66_REVIEW.md)。本地提交，未推送。
+
+实际计量、来源认证、完整当前 owner 输入、耐久并发、物理效应、交接后新来源入口及
+更宽 profile 仍是独立前提或后继工作；原入口和 CT56 装配不自动升级。下一优先独立规划
+正式准入 owner 对当前 Gate／Evidence／freeze 的消费边界，并先按 r27 裁决可达范围。
+完整 Contract、Application 和生产批准仍未完成。

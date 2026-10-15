@@ -1,39 +1,58 @@
 # CT66 semantic usage consumption review
 
-`in_progress / finite-consumer-implementation`. Main owns architecture, core,
-integration and acceptance. A scoped implementation agent owns only new tests;
-it is not an independent implementation reviewer. Independent nonwriter exact
-candidate security/reliability and semantic reviews remain pending.
+`accepted / semantic-usage-consumption-closed`. All phases are complete; slice
+remaining **0**. Main owns architecture/core/integration/acceptance. The scoped
+implementation agent authored tests and was not an independent reviewer; main
+received test ownership before corrections. Two nonwriter reviewers inspected the
+exact committed final runtime and corrections independently. Their final
+security/reliability and semantic verdicts are each **0 P1 / 0 P2 / 0 P3**.
 
-Read-only assessment found distinct accounting-operation/technical-operation
-types and a fixed CT31 preapplication cut. The plan locks explicit lossless typed
-projections and a one-way native ownership handoff. No private owner mutation,
-postapplication bootstrap injection or semantic-to-quantity mapping is allowed.
-Fixture preparation found native CT18 provenance accepts only protected-provenance;
-the adapter now commits the full association through an explicit typed alias,
-without changing the native schema or inferring authority from that alias.
-Early read-only security review found P3: non-application after-commit faults were
-journaled as received. Composite response disposition now remains lost for every
-supported kind; application additionally preserves native CT31 unknown knowledge.
-An actual replay regression and final exact candidate reviews remain required.
+## Closed findings and explicit correspondence
 
-Unchanged native regressions passed and all four commands exited 0: CT12 **42**,
-CT43 **31**, CT18 **73**, CT31 **33** tests. This is component evidence only.
-Actual composite positive/adverse cases, final current/no-Git exact-byte validation
-and exact candidate reviews are pending. Failed or stopped development runs must
-not be counted as acceptance. Physical measurement, issuer authenticity, durable
-accounting, full Contract and Application are outside this finite proof.
+Distinct native accounting and semantic reference types are preserved through
+explicit typed projections, with projection preceding completion. Native CT18
+protected-provenance commits the full verified semantic association. CT31 takes
+one exact preapplication history; its private owner is never patched. Semantic
+outcome never determines amount, permission, zero or application.
 
-Frozen-candidate review found two verification gaps: P2 lacked a fresh composite
-request retry while the authoritative application was unknown; P3 lacked actual
-semantic/handoff/recovery lost-response replay cases. The test writer is now
-main after the scoped agent returned ownership. Assertions have been added;
-interrupted pre-correction full-suite runs are not acceptance. Revised final
-current/no-Git tests and exact-candidate correction reviews are required.
+A P3 implementation issue recorded non-application after-commit loss as received;
+all kinds now retain lost disposition. A later P3 verification gap lacked actual
+semantic/handoff/recovery cases; they now assert lost journals, reconstruction
+and no-new-fact replay. A P2 verification gap lacked fresh-request rejection while
+the authoritative application was unknown; the full snapshot now stays unchanged
+on that exact native rejection, followed by exact reconciliation. An execution
+failure exposed fixture clock lag before the intended semantic-head check; only
+the successful-command synthetic fixture clock was advanced. Native/composite
+time guards and all rejection assertions remain intact. All findings are closed.
 
-Full-suite execution exposed a fixture clock issue: direct usage envelopes after
-a semantic update hit time-rollback before the intended current-consumption
-check. The fixture now advances its synthetic usage clock after native semantic
-commands; assertions and production reducers are unchanged. All six previously
-unreached boundary methods passed in admitted isolated focused execution.
-Final identical current/no-Git full runs and exact correction reviews remain due.
+## Actual final validation
+
+Current and no-Git runs each passed **13 tests and 3 overlapping core fixture
+methods**; all four launchers exited 0 on the final frozen inputs. Cases include
+actual generic and CT12 Transformation chains, denied/unresolved versus nonzero
+and explicit-zero usage, duplicate/conflicting/late source, association/Provider
+mismatch, current head and fixed-cut refusal, corruption, faults and exact
+reconciliation. Unknown application cannot obtain another attempt; response loss
+and historical replay cannot duplicate Entry, claim, watermark or outbox.
+
+Unchanged native CT12/CT43/CT18/CT31 suites passed **42/31/73/33** tests. These are
+component regressions, separate from the combination. Interrupted and failed
+development runs are not acceptance; focused diagnostics are not extra suite
+counts. Reviewers did not claim main's executions as their own.
+
+**1,569** protected files remain unchanged. The **9** candidate files and **1,583**
+export files match final sources; no Git database or environment was copied.
+Full accepted r27, native pins/tool admission, actual nonsymlink paths, syntax,
+links, allowlist and whitespace checks passed. All owned validation commands and
+review tasks ended before closeout. Only owned CT66 scratch is removed.
+
+## Limits and successors
+
+This is an explicitly selected finite single-principal/operation/occurrence
+profile, with independent protected original inputs. Invocation/attempt and
+source/issuer authenticity, complete fresh owner histories, actual metering,
+durable concurrent accounting and physical effects are not proven here. New
+source ingress after CT31 handoff, other profiles and upstream producer adapters
+need independent plans. Formal owner/current Gate/Evidence/freeze consumption is
+the next priority in the gap register. Complete Contract, Gate, Application and
+production approval remain open. Local commits only; no push.

@@ -2,7 +2,8 @@
 
 ## Status and phases
 
-`in_progress / finite-consumer-implementation`. Indexed before Contract writes.
+`accepted / semantic-usage-consumption-closed`. All three phases are complete;
+this slice has **0 remaining items**. Indexed before Contract writes.
 Main owns requirements, architecture, core implementation, integration and final
 acceptance. Implementation, validation, necessary independent reviews and local
 commits are authorized; push requires fresh authorization.
@@ -156,6 +157,30 @@ protected bytes, actual nonsymlink paths, syntax, local links, allowlist and
 git diff --check. All manual Python uses -I -S -B. Necessary independent
 security/reliability and semantic findings must close before acceptance.
 
+## Completed verification
+
+Current and no-Git isolated runs each passed **13 tests and 3 overlapping core
+fixture methods**, with all four launchers exiting 0. Actual generic and CT12
+reference-only completion feed native CT18 independent recognition and CT31
+Entry/outbox. Adverse cases cover negative/unknown accounting, independent
+nonzero/zero usage, duplicate/conflicting/late sources, wrong typed association,
+Provider binding, current semantic heads, fixed cuts, state corruption, all event
+kinds after-commit loss, before-commit atomicity, exact recovery and historical
+replay. Authoritative unknown application rejects a fresh request atomically.
+
+Unchanged native CT12/CT43/CT18/CT31 regressions passed **42/31/73/33** tests.
+Final independent security/reliability and semantic reviews are both **0/0/0**.
+The lost-response journal issue and two verification gaps are closed; a fixture
+clock mismatch was corrected without weakening assertions or changing native
+reducers. Interrupted and failed development runs are excluded from acceptance.
+
+The **1,569** protected original files are unchanged. All **9** new candidate files
+and **1,583** no-Git export files were checked against the same final bytes, with
+no copied environment. Accepted r27/tool admission, paths, syntax, local links,
+allowlist and whitespace passed. Local delivery does not authorize push.
+See [review](contract_foundation/CT66_REVIEW.md). Output remains an unissued finite
+partial candidate, not complete Contract, Gate or Application.
+
 ## Stops, rollback, deviations and remaining risks
 
 Stop affected writes on an authority, mapping or causal-order gap, scope/input/
@@ -164,8 +189,8 @@ unexpected worktree changes or unapproved effects. Update this plan before a
 material change. Keep a reviewable diff; corrections use new explicit commits,
 never reset or history rewrite. Clean only owned scratch after commands end.
 Native interface assessment and causal correspondence above are locked. The
-finite native runtime is implemented; final adverse-case verification, current/no-Git
-validation and independent exact-candidate reviews remain pending. The immutable CT31 cut is
+finite native runtime, final adverse-case verification, current/no-Git validation
+and independent exact-candidate reviews are complete. The immutable CT31 cut is
 an explicit finite boundary, not a reason to inject post-application bootstrap or
 mutate its native owner. Post-handoff source ingress needs an independent plan.
 Source/issuer authentication, complete current external journals, actual metering,

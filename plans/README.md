@@ -1,5 +1,9 @@
 # 实施切片计划索引
 
+[CT65 选择到 Context 与调度的消费边界](CT65_SELECTION_CONTEXT_AND_DISPATCH_CONSUMPTION.md)
+为 `in_progress / final-combination-validation`。已实现真实 CT42／CT07／CT32
+有限消费、显式型别对应、非循环 source cut 和全部旧目标副作用边界，正在完成最终验证与独立复审。
+
 [CT64 BP01 continuation claim 与当前恢复消费](CT64_BP01_CONTINUATION_AND_CURRENT_RECOVERY_CONSUMPTION.md)
 已 `accepted / bp01-continuation-recovery-consumption-closed`，三个阶段完成，本切片剩余 **0 项**。
 非自关联 source cut 与真实 CT06／CT58 checkpoint 投影，经 CT63／CT62／CT07 当前

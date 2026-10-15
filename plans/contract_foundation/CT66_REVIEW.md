@@ -1,0 +1,25 @@
+# CT66 semantic usage consumption review
+
+`in_progress / finite-consumer-implementation`. Main owns architecture, core,
+integration and acceptance. A scoped implementation agent owns only new tests;
+it is not an independent implementation reviewer. Independent nonwriter exact
+candidate security/reliability and semantic reviews remain pending.
+
+Read-only assessment found distinct accounting-operation/technical-operation
+types and a fixed CT31 preapplication cut. The plan locks explicit lossless typed
+projections and a one-way native ownership handoff. No private owner mutation,
+postapplication bootstrap injection or semantic-to-quantity mapping is allowed.
+Fixture preparation found native CT18 provenance accepts only protected-provenance;
+the adapter now commits the full association through an explicit typed alias,
+without changing the native schema or inferring authority from that alias.
+Early read-only security review found P3: non-application after-commit faults were
+journaled as received. Composite response disposition now remains lost for every
+supported kind; application additionally preserves native CT31 unknown knowledge.
+An actual replay regression and final exact candidate reviews remain required.
+
+Unchanged native regressions passed and all four commands exited 0: CT12 **42**,
+CT43 **31**, CT18 **73**, CT31 **33** tests. This is component evidence only.
+Actual composite positive/adverse cases, final current/no-Git exact-byte validation
+and exact candidate reviews are pending. Failed or stopped development runs must
+not be counted as acceptance. Physical measurement, issuer authenticity, durable
+accounting, full Contract and Application are outside this finite proof.

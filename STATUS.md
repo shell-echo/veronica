@@ -21,6 +21,9 @@ CT64 BP01 continuation claim 与当前恢复消费已完成有限组合并通过
 见 [交付计划](plans/CT64_BP01_CONTINUATION_AND_CURRENT_RECOVERY_CONSUMPTION.md)。
 CT65 当前选择到 Context 重选／调度消费已完成有限组合并通过两份最终独立复审，
 见 [交付计划](plans/CT65_SELECTION_CONTEXT_AND_DISPATCH_CONSUMPTION.md)。
+CT66 语义完成到技术用量入口正在实施，见
+[独立计划](plans/CT66_SEMANTIC_COMPLETION_AND_USAGE_CONSUMPTION.md)。
+实际 CT12／CT43 与 CT18／CT31 的有限消费已接入；最终组合验证和独立审查尚未完成。
 完整 Contract、Application、平台 Kernel freeze、Gate、部署和生产批准尚未交付。
 
 ## 当前已接受架构与信任输入

@@ -1,5 +1,9 @@
 # 实施切片计划索引
 
+[CT66 语义完成到技术用量入口的消费边界](CT66_SEMANTIC_COMPLETION_AND_USAGE_CONSUMPTION.md)
+为 `in_progress / finite-consumer-implementation`。已锁定实际 CT12／CT43 与 CT18／CT31
+身份、来源和独立权威对应，将实现固定应用前 cut 的有限消费；语义结果不替代用量确认或账本应用。
+
 [CT65 选择到 Context 与调度的消费边界](CT65_SELECTION_CONTEXT_AND_DISPATCH_CONSUMPTION.md)
 已 `accepted / selection-context-dispatch-consumption-closed`，三个阶段完成，本切片剩余 **0 项**。
 真实 CT42／CT40 当前选择进入精确 CT07 Context，再经独立当前权限进入 CT32 attempt 元数据；

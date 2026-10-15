@@ -83,6 +83,10 @@ Rejected unqualified claims remain in the command journal but do not become
 authoritative reference bindings. On dispatch refusal, only fully verified guard
 references may advance the observed proof ledger; arbitrary request/cut/evidence
 claims cannot prevent later valid observation of an existing attempt.
+Context reference binding, on both A and qualified B, includes only the exact
+canonical source/target/request and verified proof references. Unreferenced
+predicate rows are not issuer facts merely because the surrounding proposal was
+qualified; unrelated current or historical rows cannot reserve a future fact slot.
 Only its target-selection predicate is bound to actual CT42; other native BP01 and
 BP03 predicates remain protected, fresh inputs. Current CT32 final authorization
 guards retain all applicable grant/policy/credential/accounting obligations as
@@ -186,6 +190,8 @@ application-window races, changed idempotency payload and detached state/results
 Also verify negative Context -> same-selection refusal -> fresh independent
 selection/Context application with a new immutable version, and malformed or
 substituted refused input followed by a legitimate Context/late observation.
+Exercise unrelated current/historical predicate rows on A and qualified B: they
+must not bind unused identities or prevent the next independent valid Context.
 Run final identical tests/core fixtures current and no-Git with the separately
 admitted original tool root, no environment copy; run applicable unchanged CT42,
 CT07 and CT32 regressions plus selected CT40 checks as justified by the mapping.

@@ -135,6 +135,11 @@ substituted managed eligibility binds nothing new. Request/cut/evidence from an
 unqualified refusal remain in the command journal and cannot poison a later
 legitimate Context or late observation. Already bound immutable facts are always
 checked before new use, including on refused commands.
+Context A and qualified B bind only their exact canonical non-predicate rows,
+request and verified proof refs. Extra unrelated predicate records/current refs
+remain supplied claims, never authoritative fact bindings. Genuine current
+same-request conflicts still disqualify the selection, with the negative fact
+retained independently of unreferenced claim identities.
 
 Each fresh event stages a detached state and compares the outer current view across
 application. A race discards the stage while retaining independently committed

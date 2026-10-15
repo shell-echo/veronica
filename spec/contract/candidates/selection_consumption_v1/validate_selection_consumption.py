@@ -341,10 +341,17 @@ class Model:
             generation=self._generation;heads=copy.deepcopy(self._eligibility_heads)
             try:result=self._context_apply(event) if kind=='context' else self._dispatch_apply(event)
             except ERRORS as error:result=dict(NO_GRANTS,path='B',code=str(error))
-            if result['path']=='B' and (kind!='context' or self._generation==generation):
+            if kind=='context':
+                bindings=copy.deepcopy(self._bindings)
+                if self._generation!=generation:
+                    # Qualification covers the prepared rows and proof chain only.
+                    env=event['envelope']
+                    rows=[r for r in env['database']['records'] if r['ref']['kind']!='predicate']
+                    bind([rows,env['request'],env['proofs']],bindings)
+            elif result['path']=='B':
                 # Refused claims remain journaled, but only verified facts bind.
                 bindings=copy.deepcopy(self._bindings)
-                if kind=='dispatch' and heads!=self._eligibility_heads:bind(event['envelope']['guards'],bindings)
+                if heads!=self._eligibility_heads:bind(event['envelope']['guards'],bindings)
             self._now=now;self._replays[key]=dict(payload=payload,result=copy.deepcopy(result))
         if not historical:
             need(len(self._events)<24 and self._bytes+size<=4*1024*1024,'history-limit')

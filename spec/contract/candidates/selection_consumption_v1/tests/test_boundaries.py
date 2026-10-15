@@ -278,6 +278,58 @@ class SelectionConsumptionBoundaryTests(unittest.TestCase):
         self.assertEqual(h.model._generation, 1)
         self.assertEqual(len(h.model._contexts), 1)
 
+    def test_unrelated_predicate_cannot_preclaim_next_independent_proof(self):
+        for outcome in ('A', 'B'):
+            for placement in ('current', 'historical'):
+                with self.subTest(outcome=outcome, placement=placement):
+                    h = copy.deepcopy(self.h)
+                    h.select(first=h.first['ref'])
+                    event = h.context_event(
+                        denied_role='capacity-measurement' if outcome=='B' else None)
+                    database = event['envelope']['database']
+                    proof = next(row for row in database['records']
+                                 if row['ref'] in event['envelope']['proofs']
+                                 and row['payload']['role']=='quality')
+                    unrelated = copy.deepcopy(proof['payload'])
+                    unrelated['request_digest'] = v.c.digest(
+                        ['unrelated-context-request', outcome, placement])
+                    unrelated['inputs_digest'] = v.c.digest(
+                        ['unrelated-context-inputs', outcome, placement])
+                    unrelated['upstream'] = []
+                    extra = v.c.record('predicate',
+                        'ct65:quality:'+str(h.sequence+1), unrelated)
+                    database['records'].append(extra)
+                    if placement=='current':
+                        database['current'].append(extra['ref'])
+                    first = h.model.apply(event)
+                    self.assertEqual(first['path'], outcome)
+                    if outcome=='B':
+                        self.assertIn('context-current-denial', first['code'])
+                        self.assertFalse(h.model._contexts)
+                        self.assertNotIn('publication', first)
+                        selected = h.select(first=h.second['ref'],
+                                            reason='reselection')
+                        self.assertEqual(h.model._selection.resolve(
+                            selected['decision'])['selected'], h.second['ref'])
+                    else:
+                        self.assertTrue(first['fixture_context_applied'])
+                        self.assertEqual(len(h.model._contexts), 1)
+                    key = v.c.key(extra['ref'])
+                    self.assertNotIn(key, h.model._bindings)
+                    following = h.context_event()
+                    legitimate = next(row['ref'] for row in
+                        following['envelope']['database']['records']
+                        if row['ref'] in following['envelope']['proofs']
+                        and row['payload']['role']=='quality')
+                    self.assertEqual(v.c.key(legitimate), key)
+                    self.assertNotEqual(legitimate['digest'], extra['ref']['digest'])
+                    applied = h.model.apply(following)
+                    self.assertEqual(applied['path'], 'A')
+                    self.assertTrue(applied['fixture_context_applied'])
+                    self.assertEqual(h.model._bindings[key], legitimate['digest'])
+                    self.assertEqual(applied['publication'],
+                                     h.model._contexts[-1]['publication']['ref'])
+
     def test_invalid_managed_observation_does_not_poison_later_real_observation(self):
         h = self.h
         h.select(first=h.first['ref'])

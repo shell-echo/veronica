@@ -69,3 +69,14 @@ refused, but occupied that revision in the binding ledger and blocked a legitima
 late observation. Native attempt knowledge did not advance. The correction must
 close this reliability failure without admitting the substituted proof or hiding
 unknown effects. Earlier zero-finding reviews do not cover this newly found issue.
+
+Both subsequent exact independent reviews found the same P1 family in Context:
+unreferenced unrelated predicate rows, current or historical, were bound along
+with an otherwise qualified A/B proposal and could occupy a future proof slot.
+The four affected in-progress combination commands were stopped and ended;
+their partial results are not acceptance evidence. The binding projection now
+selects only exact canonical non-predicate rows, request and verified proof refs
+for all Context outcomes. The supplied full envelope remains in the journal;
+genuine same-request current conflicts still produce retained adverse knowledge.
+Actual A/B and current/historical injection regressions, fresh exact independent
+reviews and a new final identical current/no-Git run are required for closeout.

@@ -1,6 +1,6 @@
 # Veronica 项目状态
 
-> 最后更新：2026-10-14
+> 最后更新：2026-10-15
 
 **当前选定已接受 Blueprint 为 r27；BP01 执行状态机补全已按所有者确认的精确方案落库。**
 r27 包含闭合 WorkOrder／AgentRun 状态、转换和收敛规则；当前／无 Git strict accepted-consumption 均通过。
@@ -19,6 +19,8 @@ CT63 实际 Resource handoff／Lease／fencing 与 Provider 迁移消费已完�
 两份最终独立复审，见 [交付计划](plans/CT63_RESOURCE_HANDOFF_AND_PROVIDER_MIGRATION_CONSUMPTION.md)。
 CT64 BP01 continuation claim 与当前恢复消费已完成有限组合并通过两份最终独立复审，
 见 [交付计划](plans/CT64_BP01_CONTINUATION_AND_CURRENT_RECOVERY_CONSUMPTION.md)。
+CT65 当前选择到 Context 重选／调度消费已完成有限组合并通过两份最终独立复审，
+见 [交付计划](plans/CT65_SELECTION_CONTEXT_AND_DISPATCH_CONSUMPTION.md)。
 完整 Contract、Application、平台 Kernel freeze、Gate、部署和生产批准尚未交付。
 
 ## 当前已接受架构与信任输入
@@ -1518,6 +1520,30 @@ payload 和审计身份检查，并补双向反例。最终安全／可靠性和
 
 仍限定一个选定 checkpoint 和固定 cuts 的有限恢复 profile。保护来源真实性／完整性、
 原始 suspension／old-owner-fenced、完整 effects watermark 与独立 BP03／BP04 输入
-保持边界；元数据 resume 不证明真实 worker 调度或耐久／全局 fencing。下一项独立规划
-CT42 选择到 BP01 Context 重选／CT32 调度的消费边界。其它恢复 profile、完整 Contract
+保持边界；元数据 resume 不证明真实 worker 调度或耐久／全局 fencing。有限 CT42 选择到
+BP01 Context 重选／CT32 调度消费已由下方 CT65 独立交付。其它恢复 profile、完整 Contract
 和 Application 仍未完成。
+
+
+## CT65 当前选择、Context 重选与调度消费
+
+[独立计划](plans/CT65_SELECTION_CONTEXT_AND_DISPATCH_CONSUMPTION.md) 已
+`accepted / selection-context-dispatch-consumption-closed`，三个阶段完成，本切片剩余 **0 项**。
+实际 CT42／CT40 当前选择经显式无损类型对应进入 CT07 target-specific Context 校验，
+BP01 原子应用 Context 与未传输 publication intent，再由独立当前权限进入实际 CT32 attempt。
+限定同 Principal、固定完整 source cut、同语义 operation／payload 和两个目标；容量／表示／
+Binding／配置／Port／Profile 精确关联。保留全部旧 attempt、迟到观察、未知／冲突效应；
+同目标 retry 不证明跨目标无副作用，精确治理后的无副作用 reconciliation 才能重新打开路径。
+
+有效负面／冲突仍阻止同一选择复活；合格 Context 提案独立预留不可变版本，只有 A 应用／发布。
+无效拒绝及无关 predicate 不会污染权威引用或阻断后继合法 Context／迟到观察。相关版本冲突、
+P1 引用污染及初审 P2／P3 已修正，最终安全／可靠性与语义独立复审均 **0/0/0**。
+当前／无 Git 各 **22 项测试、6 项核心 fixture 方法**（重叠）通过，四个命令均退出 0；
+未变 CT42／07／32／40 回归 **24／78／40／35** 项通过。1,557 个受保护 tracked 文件未变，
+10 个运行文件与 1,572 个无 Git 导出文件字节核对通过；路径／语法／链接／白名单／空白检查通过。
+见 [复审记录](plans/contract_foundation/CT65_REVIEW.md)。本地提交，未推送。
+
+独立 BP01 测量／质量、BP03／BP04 谓词和完整当前 owner 来源仍是保护输入；不证明真实发送、
+模型执行、物理 reconciliation、耐久／全局 fencing 或其它 profile，原入口及 CT56 装配不自动升级。
+下一项独立规划 CT12／CT43 语义完成到 CT18／CT31 用量入口的消费边界。完整 Contract 和
+Application 仍未完成，后续按实际权威缺口拆分，不预报固定总步骤数。

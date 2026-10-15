@@ -1,82 +1,66 @@
 # CT65 selection, Context and dispatch review
 
-Main owns core implementation, architecture, integration and final acceptance.
-Implementation is complete; final current/no-Git validation is in progress.
+## Current disposition
 
-The read-only interface assessment locked actual CT42/CT40/CT07/CT32 APIs,
-candidate-local authority encoding, non-circular source correspondence and full
-retained-target effect boundary. That assessor then owns only new fixtures/tests
-and is not an independent implementation reviewer. Main retains core/docs ownership.
+`accepted / selection-context-dispatch-consumption-closed`. All three phases
+are complete; **0 items remain in this slice**. Main owns architecture, core
+implementation, integration and acceptance. Final independent nonwriter
+security/reliability and semantic reviews both report **P1/P2/P3 = 0/0/0** on the
+same exact runtime candidate. Both reviewers ended all commands without writes.
+Full current/no-Git execution and final checks also passed. Reviews alone are
+not runtime verification or platform acceptance.
 
-Development checks caught a wrong CT07 module alias, Provider Binding lookup and
-cross-candidate input-authority alias collision. They were corrected without
-changing any original candidate. Native owner authority checks remain intact.
-Context application and untransported publication intent share the same stage.
-The no-send reselection failure was traced to CT32 retaining guard rows in its
-complete journal, not its facts table. The projection now resolves exact head
-predicate references from those real journal rows and checks their validity.
+The interface assessor subsequently owned only new fixtures/tests and is not an
+independent implementation reviewer. Main inspected the complete changed runtime,
+actual owner-to-consumer chain, test assertions and evidence. No original
+candidate, Blueprint, dependency, tool/environment or agent configuration changed.
 
-Initial independent semantic review found one P2: the two target fixtures had
-the same representations/capacity and lacked exact composition-substitution
-coverage. Initial independent security/reliability review found one P3: missing
-managed selection guards raised StopIteration before native validation. Acceptance
-is held. The correction adds heterogeneous target/association counterexamples,
-explicit unique managed guards and native envelope/data/guard shape validation
-before reading managed fields. Current/no-Git final validation and exact corrected
-candidate independent reviews remain required; initial findings are not closed
-by editing alone. Both initial reviewers ended all commands without writing files.
-The corrected fixtures retain the actual native Port/Profile while varying the
-second Offering's capacity and supported input/output representations. Targeted
-heterogeneous reselection, requirement substitution and fully resealed Context
-substitution checks passed. Wrong Offering/binding/limit Contexts first pass native
-CT07 independently, then the composite refuses their mismatch with real selection.
-Those checks do not substitute for the final complete current/no-Git combination.
+## Findings and corrections
 
-Final independent security/reliability and semantic reviews each report
-P1/P2/P3 = 0/0/0 on the same corrected exact candidate. Both initial findings
-are closed. Neither reviewer wrote files or participated in implementation; both
-ended all commands. Final runtime validation remains pending and is not inferred
-from these reviews.
+| Finding | Correction and verification |
+|---|---|
+| Initial semantic P2: identical targets did not establish heterogeneous composition | Second target has a different maximum and supported representations. Actual reselection checks the exact new Context and dispatch association. Fully resealed wrong Offering/binding/limit cases first pass native CT07 then fail the composite correspondence. Incompatible source representation cannot silently transform. Targeted checks passed and final reviews closed the finding. |
+| Initial security P3: missing managed CT42 guard raised StopIteration | Native envelope/data/guard shape checks precede managed reads; explicit unique matches reject missing/duplicate context or reconciliation guards. Final reviews closed the finding. |
+| Full-run eligibility revision collision after dispatch B | The projection retains a validated issued eligibility head even when BP04 refuses; independent oracle revisions advance separately. Actual two-B/no-attempt and historical replay assertions passed in focused execution. |
+| Valid negative Context proposal reused an immutable version | Exact canonical source/target and independent predicate-chain verification reserves a proposal version on A or qualified B. Only A changes applied head/publication. Actual negative/conflict -> same-selection B -> separately selected target with fresh positive Context passed. |
+| Security P1: unqualified managed eligibility B poisoned a future ref and blocked late observation | Preflight still checks existing immutable bindings. Unqualified B adds no new fact bindings; dispatch B retains only fully verified guard facts. Actual substituted proof B -> legitimate late observe A preserves the existing attempt and native knowledge. Fully resealed unqualified Context B -> canonical same-version A also passed. |
+| Both reviews found P1: unrelated current/historical predicate rows in qualified Context A/B poisoned future proof identities | Every Context outcome starts from old bindings. Only exact canonical non-predicate rows, request and verified proof refs are added after qualification. Full supplied input stays in event/witness history; genuine same-request conflicts still produce sticky denial. Four actual A/B x current/historical injection subtests passed, including the next legitimate same-key/different-Digest proof and Context A. Final independent reviews closed this family. |
 
-The subsequent full current/no-Git run passed its first four methods but failed
-the dispatch-denial successor case with reference-rebind. The native BP04 owner
-correctly had no new guard head after B; the projection had already observed an
-immutable eligibility proof and must not issue changed bytes at that same revision.
-The correction retains an independently replayed validated projection head even
-on B and advances separate oracle revisions. Assertions now require two B results,
-zero attempts, a strictly newer managed proof and a historical B replay that
-advances neither head nor history. Those failed/superseded runs are not acceptance
-evidence; new exact candidate reviews and the final identical runtime suite remain
-required before closeout.
+Development also caught native module/Binding lookup and candidate-local
+input-authority namespace mismatches. Original bytes remain unchanged; each
+native authority validator retains its exact authority encoding. The effect
+projection resolves CT32 current head predicates from full native journal rows,
+where CT32 retains them, and checks exact refs and validity.
 
-Final current/no-Git counts, protected bytes, exact candidate independent findings
-and final command termination are recorded here after actual verification. No
-component evidence grants platform maturity, physical execution or full Contract.
+Failed early full runs and explicitly stopped superseded runs are diagnostic
+only. They are not reported as passing verification. Corrections used new local
+commits and never rewrote shared history or weakened refusal assertions.
 
-The actual dispatch-denial and governed-reconciliation focused methods passed.
-A further actual-flow diagnosis found that a valid negative Context B bound its
-immutable proposal while leaving the version counter unchanged. Fresh selection
-then failed with reference-rebind despite independent positive predicates. The
-correction reserves qualified proposal versions even on refusal, while application
-head/publication still advance only on A. Unqualified refused claims remain in
-the command journal without becoming authoritative bindings; dispatch B retains
-only fully verified guard facts. Regression tests cover genuine negative retention,
-new-selection requalification and invalid-input refusal followed by legitimate
-Context/late observation. Final validation and fresh exact reviews remain pending.
-The independent security reviewer reproduced the unqualified managed-proof
-poisoning as P1: an invalid allowed=True eligibility at the next revision was
-refused, but occupied that revision in the binding ledger and blocked a legitimate
-late observation. Native attempt knowledge did not advance. The correction must
-close this reliability failure without admitting the substituted proof or hiding
-unknown effects. Earlier zero-finding reviews do not cover this newly found issue.
+## Verification
 
-Both subsequent exact independent reviews found the same P1 family in Context:
-unreferenced unrelated predicate rows, current or historical, were bound along
-with an otherwise qualified A/B proposal and could occupy a future proof slot.
-The four affected in-progress combination commands were stopped and ended;
-their partial results are not acceptance evidence. The binding projection now
-selects only exact canonical non-predicate rows, request and verified proof refs
-for all Context outcomes. The supplied full envelope remains in the journal;
-genuine same-request current conflicts still produce retained adverse knowledge.
-Actual A/B and current/historical injection regressions, fresh exact independent
-reviews and a new final identical current/no-Git run are required for closeout.
+The final identical runtime contains **22 test methods** and **6 core fixture
+methods** (overlap). Current and no-Git each passed all 22 tests and all 6 core
+fixtures; all four entry commands exited 0. The no-Git
+export has 1,572 files and no Git metadata or copied environment; it uses the
+separately admitted original tool root. All manual Python starts use -I -S -B.
+Launchers verify the whole accepted r27 package, exact native pins and admitted
+tools before/after execution.
+
+Unchanged actual native regressions passed: CT42 **24**, CT07 **78**, CT32 **40**,
+CT40 **35** tests. The 1,557 protected tracked files remain byte-identical. Actual
+nonsymlink paths, Python syntax, local links, allowlist and git diff --check pass.
+The export/runtime byte comparison after all four exits passed. Final edits were
+ProjectControl only, with main self-review and no change to the reviewed/executed
+runtime. Final documentation was refreshed into the no-Git export and checked
+against current source; no unique current meaning depends on Git metadata. All
+commands/reviewers ended, owned scratch was cleaned, and delivery was committed
+locally without push. No real Provider/model/send or feasibility call was performed.
+
+## Remaining boundaries
+
+This is an unissued finite profile for one authenticated Principal, fixed full
+source cut, semantic operation/payload and two targets. Independent issuer/source
+authenticity, complete current serial-owner journals, BP01 measurement/quality and
+BP03/BP04 protections remain explicit premises. Physical serialization/effects,
+reconciliation, durable concurrency/global fencing, other profiles, formal
+admission, complete Contract, Gate and Application are not proven by these reviews.

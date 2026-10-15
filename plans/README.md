@@ -1,8 +1,13 @@
 # 实施切片计划索引
 
 [CT65 选择到 Context 与调度的消费边界](CT65_SELECTION_CONTEXT_AND_DISPATCH_CONSUMPTION.md)
-为 `in_progress / final-combination-validation`。已实现真实 CT42／CT07／CT32
-有限消费、显式型别对应、非循环 source cut 和全部旧目标副作用边界，正在完成最终验证与独立复审。
+已 `accepted / selection-context-dispatch-consumption-closed`，三个阶段完成，本切片剩余 **0 项**。
+真实 CT42／CT40 当前选择进入精确 CT07 Context，再经独立当前权限进入 CT32 attempt 元数据；
+保留全部旧目标效应、负面知识及历史回执边界。拒绝路径版本重用与引用污染已修正。
+当前／无 Git 各 **22 项测试、6 项核心 fixture 方法**（重叠）通过；未变 CT42／07／32／40
+回归 **24／78／40／35** 项通过。最终安全／可靠性与语义独立复审均 **0/0/0**。
+本地提交，未推送。下一项独立规划 CT12／CT43 语义完成到 CT18／CT31 用量入口的消费边界；
+完整 Contract 和 Application 仍未完成。
 
 [CT64 BP01 continuation claim 与当前恢复消费](CT64_BP01_CONTINUATION_AND_CURRENT_RECOVERY_CONSUMPTION.md)
 已 `accepted / bp01-continuation-recovery-consumption-closed`，三个阶段完成，本切片剩余 **0 项**。
@@ -10,8 +15,8 @@
 恢复和 CT58 当前授权进入原生唯一 claim／resume，保留 wait 和 pending effects。
 当前／无 Git 各 **26 项测试、12 项核心 fixture 方法**（重叠）通过；未变 CT06／58／62／63
 回归 **41／30／31／29** 项通过。初审一项 P1 跨入口身份缺口已关闭，最终安全／可靠性
-和语义独立复审均 **0/0/0**。本地提交，未推送。下一项独立规划 CT42 选择到
-BP01 Context 重选／CT32 调度的消费边界；完整 Contract 和 Application 仍未完成。
+和语义独立复审均 **0/0/0**。本地提交，未推送。有限 CT42 选择到 BP01 Context／CT32
+调度消费已由上方 CT65 独立交付；其它 profile、完整 Contract 和 Application 仍未完成。
 
 [CT63 实际资源 handoff 与 Provider 迁移消费](CT63_RESOURCE_HANDOFF_AND_PROVIDER_MIGRATION_CONSUMPTION.md)
 已 `accepted / resource-handoff-migration-consumption-closed`，本切片剩余 **0 项**。

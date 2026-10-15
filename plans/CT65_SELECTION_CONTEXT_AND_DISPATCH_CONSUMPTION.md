@@ -2,18 +2,18 @@
 
 ## Status and phases
 
-`in_progress / final-combination-validation`. Indexed before Contract writes.
+`accepted / selection-context-dispatch-consumption-closed`. Indexed before Contract writes.
+All three phases are complete; this slice has **0 remaining items**.
 Main owns requirements, architecture, core implementation, integration and acceptance.
 Implementation, verification, necessary independent reviews and local commits are
 authorized; push requires fresh authorization.
 
 1. Lock actual CT42 selection/Offering/Provider, CT07 Context and CT32 dispatch
    interfaces, source correspondence and causal ordering before dependent writes (complete).
-2. Implement and verify the finite owner-to-consumer profile (implementation complete;
-   final verification pending), especially current
+2. Implement and verify the finite owner-to-consumer profile (complete), especially current
    qualification, independent permissions and preserved prior effect knowledge.
 3. Validate the final current/no-Git combination, applicable native regressions,
-   independent exact candidate reviews and local closeout.
+   independent exact candidate reviews and local closeout (complete).
 
 ## Scope
 
@@ -209,27 +209,25 @@ material scope/input/validation change. Preserve a reviewable diff. Corrections
 use new explicit local commits or an indexed successor, never reset/history
 rewrite. Clean only owned scratch after all relevant commands/reviewers end.
 Read-only assessment identified the type and causal correspondences above; main
-locked them before Contract writes. No Blueprint meaning changed. Verification
-is pending. Initial independent review identified a P2 composition-coverage gap
-(heterogeneous target representation/capacity and exact association substitution)
-and a P3 missing managed-selection-guard rejection gap. Acceptance is held while
-these are corrected and the final identical combination is rerun/reviewed.
-The corrections now have final independent security/reliability and semantic
-reviews of 0/0/0 each; the complete current/no-Git validation is still running.
-The complete run then exposed managed eligibility revision reuse after a valid
-dispatch B: BP04 had not advanced its native guard head, but the composite already
-retained the immutable proof. The projection must retain its own validated issued
-head even on B, and independent test oracle revisions must advance separately.
-Acceptance remains held for that correction, affected full validation and new
-exact candidate reviews; refusals must not be weakened to make tests pass.
-The focused dispatch-denial and governed-reconciliation tests now pass. Further
-actual-flow diagnosis exposed Context version reuse after a valid negative B:
-the immutable proposal was retained while the counter advanced only on A. Exact
-qualified proposals must reserve versions independently of application success.
-The same correction must keep rejected unqualified references out of the fact
-binding ledger, while retaining valid negative facts and late effect knowledge.
-Acceptance remains held for these reliability corrections and final verification.
-Physical authentication,
-source/effect completeness, durability/concurrency, other routing/Context/dispatch
-profiles, complete Contract and Application remain open, without a fixed overall
-step count.
+locked them before Contract writes. No Blueprint meaning changed. Final independent
+security/reliability and semantic exact-candidate reviews both report 0/0/0; all
+reviewer commands ended without writes. Initial P2 heterogeneous composition
+coverage and P3 missing-guard rejection findings are closed. Actual-flow checks
+also corrected immutable eligibility/Context proposal version reuse, and P1
+binding pollution from unqualified managed proofs or unrelated Context predicates.
+Qualified versions and verified facts are retained independently of successful
+application; unrelated claims cannot block future proofs. Genuine negatives,
+conflicts and prior effect knowledge remain adverse. Focused correction tests
+passed; failed and stopped superseded runs are not acceptance evidence. See
+[review](contract_foundation/CT65_REVIEW.md) for findings and verification.
+The final identical current/no-Git combination passed **22 test methods and 6 core
+fixture methods** each (overlap); all four commands exited 0. Unchanged native
+CT42/CT07/CT32/CT40 regressions passed **24/78/40/35** tests. The 1,557 protected
+tracked files remain unchanged; 10 runtime files and 1,572 no-Git export files
+match their verified bytes. Paths, syntax, links, allowlist, whitespace and final
+ProjectControl self-review passed. All commands/reviewers ended before cleanup.
+Local delivery is committed; no push. The next independently planned boundary is
+CT12/CT43 semantic completion -> CT18/CT31 usage consumption.
+Physical authentication, source/effect completeness, durability/concurrency,
+other routing/Context/dispatch profiles, complete Contract and Application remain
+open, without a fixed overall step count.

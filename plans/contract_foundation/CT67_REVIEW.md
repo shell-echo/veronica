@@ -41,3 +41,13 @@ which history could not be read. Construction and both transactions now validate
 the entire staged state before publication. Atomic capacity refusal and the
 final complete combination must be reverified; the earlier positive result is
 not evidence for the changed runtime.
+
+Exact-candidate security review found another P3: the unissued Gate branch could
+retain a duck-typed policy history before the native evidence consumer checked
+its type. A real Module fixture reproduced the resulting rejection of the
+subsequent genuine owner prefix. The wrapper now checks the same already-loaded
+native PolicyModel class and Gate actor/scope/purpose before recording any cut.
+The new regression requires rejection with an empty journal and then accepts the
+genuine source before testing actual revocation/rollback. The previous full
+verification commands were stopped and are not counted as passes; the revised
+candidate requires new complete current/no-Git execution and independent review.

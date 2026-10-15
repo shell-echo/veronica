@@ -3,7 +3,7 @@ import copy
 import unittest
 
 import validate_formal_consumption as v
-from fixtures import ModuleOnlyHarness
+from fixtures import ModuleOnlyHarness, kernel_fixture
 
 
 class ModuleOnlyTests(unittest.TestCase):
@@ -90,6 +90,44 @@ class ModuleOnlyTests(unittest.TestCase):
     def test_actual_policy_revocation_cut_rejects_old_positive_owner_prefix(self):
         h = self.h
         envelope = h.envelope()
+
+        class UnverifiedPolicy:
+            def __init__(self):
+                self.config = copy.deepcopy(h.module_evidence.policy.model.config)
+
+            @staticmethod
+            def history():
+                return [{'counterfeit': True}]
+
+        source_key = next(iter(h.module_sources))
+        tainted_source = dict(h.module_sources[source_key],
+                              policy_model=UnverifiedPolicy())
+        unissued = v.trust.GateAdapter(v.g.Model(h.module_adapter.model.config))
+        tainted = dict(h.module, adapter=unissued,
+                       sources={source_key: tainted_source})
+        with self.assertRaises(v.ERRORS) as caught:
+            h.model.observe(envelope, freeze=None, module=tainted)
+        self.assertEqual(caught.exception.code, 'policy-model-type')
+        self.assertEqual(h.model.history(), [])
+
+        foreign = kernel_fixture.policy_fixture.Builder(
+            gate='ModuleAdmissionGate', principal='p3')
+        foreign.config['purpose'] = copy.deepcopy(
+            h.module_evidence.policy.model.config['purpose'])
+        wrong_purpose = copy.deepcopy(h.module_evidence.policy.model.config)
+        wrong_purpose['purpose'] = kernel_fixture.policy_fixture.ref(
+            'assessment-purpose', 'ct67-foreign-purpose')
+        for label, cfg in (('principal', foreign.config),
+                           ('purpose', wrong_purpose)):
+            with self.subTest(label=label):
+                source = dict(h.module_sources[source_key], policy_model=
+                    kernel_fixture.policy.PolicyModel(cfg))
+                unrelated = dict(tainted, sources={source_key: source})
+                with self.assertRaises(v.ERRORS) as caught:
+                    h.model.observe(envelope, freeze=None, module=unrelated)
+                self.assertEqual(caught.exception.code, 'evidence-consumer-context')
+                self.assertEqual(h.model.history(), [])
+
         positive = h.model.observe(envelope, freeze=None, module=h.module)
         self.assertEqual(positive['payload']['proof']['module_status'], 'permit')
         policy = copy.deepcopy(h.module_evidence.policy)

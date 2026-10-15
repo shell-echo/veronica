@@ -2,6 +2,7 @@
 """CT67 explicit CT45 owner profile consuming current native BP05 proof."""
 import copy
 import hashlib
+import sys
 from pathlib import Path
 import run as launcher
 import pins
@@ -122,7 +123,12 @@ class Model:
             need(type(bundle['sources']) is dict and len(bundle['sources'])<=32 and type(bundle['live']) is dict,'live-source-shape')
             for value in bundle['sources'].values():
                 need(type(value) is dict and 'policy_model' in value,'live-policy-shape')
-                policy=value['policy_model'];cfg=policy.config
+                policy=value['policy_model']
+                # Match CT52's already-loaded native class, including when an
+                # unissued Gate cannot enter its evidence consumer yet.
+                need(type(policy) is getattr(sys.modules.get('policy'),'PolicyModel',None),'policy-model-type')
+                cfg=policy.config
+                need(all(cfg[a]==adapter.model.config[a] for a in ('actor','scope','purpose')),'evidence-consumer-context')
                 add('policy:'+digest({a:cfg[a] for a in ('gate','scope','purpose')}),policy)
             live=bundle['live']
             for model,_ in live.get('test_environments',()):

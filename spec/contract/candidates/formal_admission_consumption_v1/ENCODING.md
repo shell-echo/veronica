@@ -47,6 +47,8 @@ closure, full CT52 Manifest/Bundle/artifacts/policy and the actual CT50 environm
 Malformed type/context/identity joins reject. Missing or unverifiable proof is
 recorded unknown. A configured native Gate owner without an issued assessment is
 recorded unknown before invoking the native adapter's assessment-only API.
+Before retaining any policy prefix, require the exact already-loaded native CT52
+PolicyModel class and its Gate actor/scope/purpose, even on that unissued branch.
 Complete owner journal-prefix fingerprints retain known source
 advances; supplying an older observed owner/config cannot roll back the consumer.
 Once a fixed result pair is observed unavailable, identical historical positive

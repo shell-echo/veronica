@@ -180,8 +180,9 @@ class Harness:
                 valid_from=0, expires_at=100,
                 generation=1 if role == 'lease' else None,
                 token='ct65-fence' if role == 'lease' else None)
+            revision = max(self.sequence, int(old['revision'])+1 if old else 1)
             guards.append(v.d.c.record('dispatch-guard', v.d.guard_id(m.config_digest, role),
-                body, str(int(old['revision'])+1 if old else 1)))
+                body, str(revision)))
         envelope = dict(request=q, guards=guards, payload_digest='')
         managed = self.model._eligibility_guard(slot, envelope)
         envelope['guards'] = [managed if x['payload']['role']=='eligibility' else x for x in guards]

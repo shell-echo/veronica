@@ -1,7 +1,7 @@
 # CT65 selection, Context and dispatch review
 
 Main owns core implementation, architecture, integration and final acceptance.
-Implementation and verification are in progress; final independent reviews are pending.
+Implementation is complete; final current/no-Git validation is in progress.
 
 The read-only interface assessment locked actual CT42/CT40/CT07/CT32 APIs,
 candidate-local authority encoding, non-circular source correspondence and full
@@ -31,6 +31,23 @@ heterogeneous reselection, requirement substitution and fully resealed Context
 substitution checks passed. Wrong Offering/binding/limit Contexts first pass native
 CT07 independently, then the composite refuses their mismatch with real selection.
 Those checks do not substitute for the final complete current/no-Git combination.
+
+Final independent security/reliability and semantic reviews each report
+P1/P2/P3 = 0/0/0 on the same corrected exact candidate. Both initial findings
+are closed. Neither reviewer wrote files or participated in implementation; both
+ended all commands. Final runtime validation remains pending and is not inferred
+from these reviews.
+
+The subsequent full current/no-Git run passed its first four methods but failed
+the dispatch-denial successor case with reference-rebind. The native BP04 owner
+correctly had no new guard head after B; the projection had already observed an
+immutable eligibility proof and must not issue changed bytes at that same revision.
+The correction retains an independently replayed validated projection head even
+on B and advances separate oracle revisions. Assertions now require two B results,
+zero attempts, a strictly newer managed proof and a historical B replay that
+advances neither head nor history. Those failed/superseded runs are not acceptance
+evidence; new exact candidate reviews and the final identical runtime suite remain
+required before closeout.
 
 Final current/no-Git counts, protected bytes, exact candidate independent findings
 and final command termination are recorded here after actual verification. No

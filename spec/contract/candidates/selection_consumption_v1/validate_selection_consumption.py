@@ -81,7 +81,7 @@ class Model:
             self._slots.append(association);self._dispatch.append(d.Model(cfg,schemas=DS))
         need(len({c.key(x.config['provider']) for x in self._dispatch})==2,'distinct-target-bindings')
         self._qualifications={};self._contexts=[];self._context_head=None;self._context_current=None;self._generation=0
-        self._context_denied=set();self._dispatch_denied=set();self._witnesses={}
+        self._context_denied=set();self._dispatch_denied=set();self._eligibility_heads={};self._witnesses={}
         self._replays={};self._bindings={};self._events=[];self._bytes=0
         bind(self._inputs,self._bindings)
         need(type(history) in (list,tuple) and len(history)<=24,'history-limit')
@@ -114,7 +114,7 @@ class Model:
         return dict(inputs=self._inputs,selection=self._selection._view(),offering=self._offering._view(),providers=[m._view() for m in self._providers],
                     dispatch=[m._view() for m in self._dispatch],slots=self._slots,source=self._source,source_failed=self._source_failed,now=self._now,
                     qualifications=self._qualifications,contexts=self._contexts,context_head=self._context_head,context_current=self._context_current,
-                    generation=self._generation,context_denied=sorted(self._context_denied),dispatch_denied=sorted(self._dispatch_denied),witnesses=self._witnesses,
+                    generation=self._generation,context_denied=sorted(self._context_denied),dispatch_denied=sorted(self._dispatch_denied),eligibility_heads=self._eligibility_heads,witnesses=self._witnesses,
                     replays=self._replays,bindings=self._bindings,events=self._events,bytes=self._bytes)
 
     def _integrity(self):
@@ -233,7 +233,7 @@ class Model:
     def dispatch_cut(self,slot,now=0):self._integrity();return copy.deepcopy(self._dispatch_cut(slot,now))
 
     def _eligibility_guard(self,slot,envelope):
-        m=self._dispatch[slot];q=envelope['request'];old=m._guards.get('eligibility')
+        m=self._dispatch[slot];q=envelope['request'];old=self._eligibility_heads.get(slot)
         try:self._dispatch_cut(slot,q['now']);allowed=True
         except ERRORS:allowed=False
         body=dict(role='eligibility',issuer=d.ROLES['eligibility'],config=m.config_digest,command=d.command_digest(m.config_digest,q),allowed=allowed,
@@ -273,7 +273,9 @@ class Model:
         m=self._dispatch[slot];env=event['envelope'];DS.check(env,'envelope');q=env['request']
         need(env['payload_digest']==d.payload_digest(m.config_digest,q,env['guards']),'dispatch-payload-digest')
         candidate=copy.deepcopy(m);guards=candidate._current_guards(env)
-        need(next(x for x in env['guards'] if x['payload']['role']=='eligibility')==self._eligibility_guard(slot,env),'selection-eligibility-substitution')
+        eligibility=next(x for x in env['guards'] if x['payload']['role']=='eligibility')
+        need(eligibility==self._eligibility_guard(slot,env),'selection-eligibility-substitution')
+        self._eligibility_heads[slot]=copy.deepcopy(eligibility['ref'])
         if q['operation']=='begin':
             if any(not value['allowed'] for role,value in guards.items() if role!='eligibility'):self._dispatch_denied.add(slot)
             need(slot not in self._dispatch_denied,'current-dispatch-denial')

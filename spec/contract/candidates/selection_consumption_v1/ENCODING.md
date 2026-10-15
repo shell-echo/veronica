@@ -91,6 +91,11 @@ metadata with its own current head, exact operation/Provider/configuration,
 Port/Profile, actor/scope, semantic payload Digest/length and Lease. A valid observed
 independent begin denial remains adverse knowledge for that target in this fixed
 profile. Observe/reconcile never need a fresh use cut and grant no attempt.
+The managed eligibility projection retains its own validated issued reference
+head even when native BP04 refuses. A later proof advances that projection's
+revision instead of reusing the immutable reference from B; independent issuers
+advance their own proof revisions separately. Historical B replay advances neither
+head nor attempt. This observation does not commit BP04 guards or restore permission.
 
 Any dispatch journal change needs a fresh explicit CT42 selection and fresh Context
 before another begin, even on the same target. Retain all old targets across later

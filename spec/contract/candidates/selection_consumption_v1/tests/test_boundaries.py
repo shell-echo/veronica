@@ -223,13 +223,26 @@ class SelectionConsumptionBoundaryTests(unittest.TestCase):
                                    envelope=denied, cut=cut))
         self.assertEqual(first['path'], 'B')
         self.assertFalse(h.model._dispatch[slot]._attempts)
+        issued = next(row['ref'] for row in denied['guards']
+                      if row['payload']['role']=='eligibility')
+        self.assertEqual(h.model._eligibility_heads[slot], issued)
         fresh = h.dispatch_envelope(slot)
+        successor = next(row['ref'] for row in fresh['guards']
+                         if row['payload']['role']=='eligibility')
+        self.assertGreater(int(successor['revision']), int(issued['revision']))
         second = h.model.apply(dict(kind='dispatch', slot=slot,
                                     envelope=fresh, cut=cut))
         self.assertEqual(second['path'], 'B')
         self.assertFalse(h.model._dispatch[slot]._attempts)
+        history = h.model.history()
+        replay = h.model.apply(dict(kind='dispatch', slot=slot,
+                                   envelope=denied, cut=cut))
+        self.assertTrue(replay['historical_replay'])
+        self.assertFalse(replay['fixture_attempt_applied'])
+        self.assertEqual(h.model._eligibility_heads[slot], successor)
+        self.assertEqual(h.model.history(), history)
 
-        other = copy.deepcopy(self.h)
+        other = copy.deepcopy(self.baseline)
         other.select(first=other.first['ref'])
         other.context()
         old_slot = other.slot(other.first['ref'])

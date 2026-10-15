@@ -198,6 +198,14 @@ is pending. Initial independent review identified a P2 composition-coverage gap
 (heterogeneous target representation/capacity and exact association substitution)
 and a P3 missing managed-selection-guard rejection gap. Acceptance is held while
 these are corrected and the final identical combination is rerun/reviewed.
+The corrections now have final independent security/reliability and semantic
+reviews of 0/0/0 each; the complete current/no-Git validation is still running.
+The complete run then exposed managed eligibility revision reuse after a valid
+dispatch B: BP04 had not advanced its native guard head, but the composite already
+retained the immutable proof. The projection must retain its own validated issued
+head even on B, and independent test oracle revisions must advance separately.
+Acceptance remains held for that correction, affected full validation and new
+exact candidate reviews; refusals must not be weakened to make tests pass.
 Physical authentication,
 source/effect completeness, durability/concurrency, other routing/Context/dispatch
 profiles, complete Contract and Application remain open, without a fixed overall

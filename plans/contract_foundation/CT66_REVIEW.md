@@ -30,3 +30,10 @@ semantic/handoff/recovery lost-response replay cases. The test writer is now
 main after the scoped agent returned ownership. Assertions have been added;
 interrupted pre-correction full-suite runs are not acceptance. Revised final
 current/no-Git tests and exact-candidate correction reviews are required.
+
+Full-suite execution exposed a fixture clock issue: direct usage envelopes after
+a semantic update hit time-rollback before the intended current-consumption
+check. The fixture now advances its synthetic usage clock after native semantic
+commands; assertions and production reducers are unchanged. All six previously
+unreached boundary methods passed in admitted isolated focused execution.
+Final identical current/no-Git full runs and exact correction reviews remain due.

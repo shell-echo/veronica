@@ -127,6 +127,7 @@ class Harness:
         self.semantic.model.apply(envelope)
         status = self.semantic.model.status()
         self.semantic.operation, self.semantic.completion = status['operation'], status['completion']
+        self.usage.now = max(self.usage.now, self.semantic.model._now)
         return result
 
     def generic_completed(self, conclusion='satisfied', effects='converged'):

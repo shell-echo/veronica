@@ -1,13 +1,13 @@
 # 实施切片计划索引
 
 [CT68 当前正式准入结果到 Module／Provider 生命周期的消费](CT68_FORMAL_ADMISSION_LIFECYCLE_CONSUMPTION.md)
-已独立索引，当前 `in_progress / final-fixture-combined-verification`。有限内部包路径、
-同一正式准入身份、当前读取和 CT39／CT40 消费已形成候选；追加检查及独立语义复核发现
-一项 P1 来源版本替换缺陷。定向反例已复现错误 permit；修复保留新事实并使旧决定 unknown。
-旧组合验证中断、不计通过；长时间运行又暴露组合重放内的原生事务重复重建，现仅在隔离副本内复用原生 reducer，
-保留外层完整重建／原子发布。当前／无 Git 各 3 项核心 fixture 已通过；完整套件第 6 项发现夹具克隆计数器未恢复，
-模型正确拒绝重复幂等键。进程均已结束，夹具已修复，待最终 24 项组合与独立审查。
-未授权推送，完整 Contract 和 Application 仍未完成。
+已 `accepted / formal-admission-lifecycle-consumption-closed`，三个阶段完成，本切片剩余 **0 项**。
+实际 CT67 当前正式准入进入 CT39 安装／启用／当前使用和 CT40 包配置／激活的有限内部链，
+全程保留同一准入引用、独立 BP03／BP04 条件及失败后的不利知识。新来源版本不能替换旧决定输入。
+当前／无 Git 各 **24 项测试、3 项核心 fixture 方法**（重叠）通过；未变 CT39／40／67
+回归 **44／35／18** 项通过。最终安全／可靠性与语义独立复审均 **0/0/0**。
+本地提交，未推送。下一步独立规划正式激活集合 owner 的当前生命周期成员／依赖消费，
+再评估 CT55 非空正式部署；完整 Contract 和 Application 仍未完成。
 
 [CT67 正式准入当前证明消费](CT67_FORMAL_ADMISSION_CURRENT_PROOF_CONSUMPTION.md)
 已 `accepted / formal-admission-current-proof-consumption-closed`，三个阶段完成，本切片剩余 **0 项**。
@@ -15,8 +15,8 @@
 复用 CT45 原生 owner 的独立 guard 和事务；零公开目标不豁免 Kernel，准入不授运行许可。
 当前／无 Git 各 **18 项测试、2 项核心 fixture 方法**（重叠）通过；未变 CT45／51／52／53
 回归 **38／35／43／20** 项通过。最终安全／可靠性与语义独立复审均 **0/0/0**。
-本地提交，未推送。下一优先独立规划正式准入决定的当前读取及 CT39／CT40 生命周期消费，
-先锁定实际可达范围；正式激活集合、非空部署、完整 Contract 和 Application 仍未完成。
+本地提交，未推送。所选正式准入到生命周期的当前消费已由上方 CT68 独立交付；
+正式激活集合、非空部署、完整 Contract 和 Application 仍未完成。
 
 [CT66 语义完成到技术用量入口的消费边界](CT66_SEMANTIC_COMPLETION_AND_USAGE_CONSUMPTION.md)
 已 `accepted / semantic-usage-consumption-closed`，三个阶段完成，本切片剩余 **0 项**。

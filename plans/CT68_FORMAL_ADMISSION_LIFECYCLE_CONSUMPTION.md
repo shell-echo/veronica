@@ -2,35 +2,22 @@
 
 ## Status and phases
 
-`in_progress / final-fixture-combined-verification`. Indexed before Contract writes.
-Authority and reachable interfaces remain locked. A subsequent main inspection
-and independent semantic recheck identified one P1: a new positive source revision
-can be consumed through an older decision that did not bind it. The isolated
-regression reproduced the incorrect permit; the older current/no-Git validation
-jobs were interrupted, not passed. The corrected consumer is ready for renewed
-exact-candidate review and final current/no-Git execution.
-Any changed source reference must make that old decision unknown while preserving
-the observed higher source head/outcome; only a new formal owner decision can
-bind the new exact input versions. Final combined execution/reviews remain pending. A long-running combination
-exposes redundant native prefix reconstruction inside each outer journal replay.
-Reuse native `_execute` only inside the private `_push` of a newly constructed or
-staged wrapper. The wrapper retains complete pre/post reconstruction, race check,
-before/after fault handling and publication; schema/guard/CAS/replay/native journal
-checks remain in the original reducer. Do not use this shortcut on a live owner.
-An explicit native corruption/detached-view counterexample is added. All previous
-combination processes ended before these edits; their partial results do not
-validate new bytes. Renew both exact-candidate reviews and all four current/no-Git
-24-method test / 3 overlapping core runs.
-Main owns requirements, architecture, critical implementation, integration and
-acceptance. Local implementation, verification, necessary independent review and
-commits are authorized; push is not authorized.
+`accepted / formal-admission-lifecycle-consumption-closed`. Indexed before
+Contract writes. All three phases are complete; this slice has **0 remaining
+items**. This is Repository ProjectControl acceptance of a finite unissued
+Contract candidate, not a platform Gate or production decision.
 
-1. Lock accepted authority, reachable Module/Provider scope, exact formal identity,
-   current reader and native owner seams before runtime writing.
-2. Implement current formal admission consumption and actual CT39/CT40 chains,
-   preserving independent authorization, physical outcomes and cleanup obligations.
-3. Verify the final current/no-Git combination, applicable original regressions,
-   exact-candidate nonwriter reviews and local delivery.
+1. Accepted authority, reachable Module/Provider scope, exact formal identity,
+   current reader and native owner seams locked.
+2. Actual CT67 current admission connected to CT39/CT40 reducers, preserving
+   independent authorization, physical outcomes and cleanup obligations.
+3. Final current/no-Git combination, unchanged regressions, exact-candidate
+   nonwriter reviews and authorized local delivery completed. No push performed.
+
+Main owns requirements, architecture, critical implementation, integration and
+acceptance. Scoped fixture/test implementation is separate from both independent
+nonwriter reviews. Results and closed findings are recorded in
+[the review](contract_foundation/CT68_REVIEW.md).
 
 ## Scope
 
@@ -85,9 +72,16 @@ The reader verifies the actual CT67 current decision/subject/Module proof cut,
 expiry, unchanged registered bytes and current BP05 consumption. Source identity,
 immutable outcome, revision high-water and complete native owner journal-prefix
 knowledge survive failed actions. Missing/unknown outranks conclusive refusal.
+A changed exact source reference, even a newer positive one, makes the old formal
+decision unknown while retaining the new source head/Digest/outcome. Only a new
+actual formal owner decision can bind those new exact input versions.
 
 Private subclasses reuse CT39/CT40 schemas, reducers, independent guards,
-predecessors, CAS, transactions and publication. The sole admission guard seam
+predecessors, CAS and publication. Native `_execute` is reused only inside a
+newly reconstructed or isolated staged wrapper. Public entry points retain full
+pre/post reconstruction, race checks, before/after fault handling and atomic
+publication; the private reducer is never an API for direct live-owner execution.
+The sole admission guard seam
 stores the actual CT67 decision reference instead of each old fixture namespace,
 and combines its verified current status with all unchanged independent guards.
 Original seed records retain their identities; subsequent selected owner facts
@@ -149,7 +143,8 @@ no new package or service is selected. Original entry points remain unchanged.
 Main owns plan, core, launcher, pins, documentation and integration. A scoped
 implementation_agent may assess read-only or own isolated tests after a fixed
 API handoff. Two independent nonwriter reviewers inspect exact candidate commits.
-Unique file writer; no recursive delegation or private native-state injection.
+Unique file writer; no recursive delegation or fabricated positive native state.
+Negative corruption probes may tamper owned test state only to verify rejection.
 
 Whitelist: this plan, `plans/README.md`, `STATUS.md`,
 `plans/contract_foundation/CT68_REVIEW.md`,
@@ -179,17 +174,17 @@ actual nonsymlink paths, syntax/local links, whitelist and `git diff --check`.
 Manual Python uses `-I -S -B`. Necessary independent findings must close on the
 final combination; overlapping fixtures are not added to unique test counts.
 
-Current/no-Git core fixture entry points each passed all three methods on the
-unchanged selected runtime. Both full suites then failed at the sixth boundary
-method: clone_ready copied the completed Module journal but retained the initial
-registration builder counter, so a new disable reused the install idempotency key.
-The native rejection is correct. The cloned builder now restores the completed
-command-counter high-water. Change only the cloned fixture producer state,
-preserve all runtime checks/behavior and existing assertions, renew exact-candidate
-review and repeat both full suites. All prior native/host commands have ended.
-The three runtime files, standalone core methods and every function they call
-are unchanged by the clone-only test fix. Their standalone evidence is reusable;
-the final full suites also execute all three overlapping methods again.
+Final current/no-Git suites each passed **24 methods**, including all three
+core methods. Standalone core fixture entry points each passed **3 overlapping
+methods**. Their runtime and called setup paths were unchanged by the clone-only
+test fix; both independent reviewers confirmed this evidence reuse. Unchanged
+CT39/CT40/CT67 suites passed **44/35/18** methods. All final launchers exited 0
+and all related processes ended. Interrupted/failed development runs are not
+passing evidence. Both final independent reviews report **0/0/0**.
+
+Protected original bytes, nine final candidate files, complete no-Git export,
+full r27/tool admission, nonsymlink paths, syntax, links, whitelist and whitespace
+checks passed. Documentation-only closeout preserves the reviewed/tested runtime.
 
 ## Stops, rollback, deviations and remaining risks
 
@@ -200,13 +195,18 @@ scope/API/input/verification changes update this plan first. Preserve reviewable
 diff; rollback uses a new explicit commit, never reset or history rewriting.
 Clean only owned scratch after all relevant commands end.
 
-No architecture deviation is established. Native record/payload correspondence
-and the separate aggregate observation codec were corrected after development
-diagnostics. Earlier independent reviews close the missing new-combination negative
-coverage; a subsequent exact-version inspection found a P1 and requires renewed
-exact-candidate review after repair. Actual current/no-Git results still require
-successful final execution.
-Issuer/source authentication, complete fresh protected
-histories, BP03 enforcement and BP04 physical proof remain external premises;
-serial fixtures do not demonstrate durable concurrency, installation, real
-activation or production maturity. Full Contract/Application remain open.
+No architecture deviation is established. The input-version P1, missing negative
+coverage, record/payload and aggregate encoding defects, and fixture clone
+counter defect are closed. Native small-record bounds remain unchanged, no proof
+is truncated, and staged reducer reuse retains complete wrapper integrity and
+fault publication. The clone restores the request high-water without relaxing
+idempotency. There are no open necessary review findings.
+
+Issuer/source authentication, complete fresh protected histories, BP03 enforcement
+and BP04 physical proof remain external premises; serial fixtures do not prove
+durable concurrency, physical installation/activation or production maturity.
+The original entry points and CT56 assembly are not automatically upgraded.
+Next, independently plan the formal activation-set owner's consumption of current
+CT68 lifecycle members/dependencies, then evaluate nonempty CT55 deployment
+consumption. Full Contract and Application remain open; no fixed total slice count
+is claimed. New public targets require the Blueprint owner's prior authority.

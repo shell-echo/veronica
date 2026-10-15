@@ -1,93 +1,73 @@
 # CT68 verification and review
 
-`in_progress / final-fixture-combined-verification`. Authority/reachable
-scope are locked; source revision repair, final combined verification and local
-acceptance remain open. This record is Repository ProjectControl, not platform
-Gate/Evidence or an issued Contract.
+`accepted / formal-admission-lifecycle-consumption-closed`. Three phases complete;
+this slice has **0 remaining items** and no open necessary findings. This record
+is Repository ProjectControl, not a platform Gate/Evidence or an issued Contract.
 
-Main owns architecture, core and integration. Scoped tests ownership has returned
-to main with all three test files frozen. That implementation work is not an
-independent review. Required security/reliability and semantic reviewers will
-inspect exact candidate commits and report their own scope and evidence.
+Main implemented and integrated the critical reader/owner boundary and performed
+final acceptance. Scoped test implementation is not independent review. Two
+nonwriter reviewers inspected the exact final candidate: security/reliability
+and semantics/transactions each report **P1/P2/P3 = 0/0/0**. Their commands ended.
+The reviewed/tested runtime is unchanged by documentation closeout.
 
-## Evidence available
+## Actual evidence
 
-| Check | Actual result |
+| Check | Result |
 |---|---|
-| Unchanged CT39 native suite | 44 tests passed; launcher exited 0 |
-| Unchanged CT40 native suite | 35 tests passed; launcher exited 0 |
-| Unchanged CT67 native suite | 18 tests passed; launcher exited 0 |
-| Current/no-Git core fixture entry points | 3 overlapping methods each passed, 2309.378 / 2313.147 s; both launchers exit 0 and ended |
-| Full current/no-Git suites | Both failed at boundary method 6 with fixture request-counter/idempotency collision; correction/retest pending |
-| Independent security/reliability review | Prior source review 0/0/0; corrected exact-candidate review pending |
-| Independent semantic review | Earlier P2 closed; subsequent main inspection and independent recheck confirmed one open P1 source revision substitution |
-| Protected source/path/pins/link/whitelist checks | 1,592 protected files, 9 runtime files and 1,606 export files checked; repeat after final documentation |
+| Current full suite | 24 methods passed, 5140.531 s; launcher exit 0 |
+| No-Git full suite | 24 methods passed, 5125.660 s; launcher exit 0 |
+| Standalone current/no-Git core fixtures | 3 methods each passed, 2309.378 / 2313.147 s; launchers exit 0 |
+| Unchanged CT39/CT40/CT67 suites | 44/35/18 methods passed; launchers exit 0 |
+| Final security/reliability review | 0/0/0, independent nonwriter source review |
+| Final semantic/transaction review | 0/0/0, independent nonwriter source review |
+| Input/path/export checks | 1,592 protected original files unchanged; 9 candidate files and 1,606 complete export files matched |
+| Full accepted r27 and original tool admission | Verified by isolated launchers before/after execution |
+| Syntax/local links/whitelist/whitespace | Passed, including git diff --check |
 
-An early development diagnostic was interrupted during upstream Kernel fixture
-construction before a new result. A subsequent diagnostic failed on the first
-new observation because the implementation confused native `_resolve`'s payload
-with a record. The reader now reconstructs the exact record from its owned
-reference/payload and compares the reference. Neither run is passing evidence.
-The corrected combination must still be executed and independently reviewed.
+All test and review commands ended; no related native/host process remains. Manual
+Python used -I -S -B with the original separately admitted tool root. No environment
+was copied. The three core methods overlap the 24, not 27 unique tests. The only
+post-standalone fixture change restores clone_ready's Module command counter;
+standalone core methods and all their called setup/runtime paths were unchanged.
+Both reviewers confirmed reuse; the final 24-method suites also execute those
+same three methods on the final combination. Original regressions are reused only
+with their original bytes unchanged. Failed/interrupted development runs are not
+included in passing counts.
 
-A further development diagnostic reached the first combined observation and
-failed the unchanged native small-record resource bound. The selected observation
-now has an explicit separate aggregate codec over the complete bounded payload;
-native record encodings/limits remain unchanged. This run is not passing evidence.
-The first independent security/reliability review found 0/0/0; the first semantic
-review found one P2 missing new-combination negative coverage. Lease/fencing,
-expiry and configuration/environment/Principal/purpose counterexamples are being
-added. Final independent semantic source/fixture review closes that P2 and reports
-0/0/0. Both reviews distinguish static correctness from final running evidence:
-the older current/no-Git 22-method suites and 3 overlapping core methods were
-interrupted after the subsequent P1 was confirmed; none is passing evidence.
-The new positive-source-revision regression ran against the old core and failed
-with incorrect permit instead of unknown (1 method, 501.176 s; launcher exit 1).
-That is a reproduced defect, not passing evidence. The corrected consumer retains
-new source heads/outcomes and marks changed exact references unknown; final
-24-method current/no-Git suites and 3 overlapping core methods remain pending.
-An old formal decision must become unknown for changed exact source refs while
-retaining the newer source head/outcome; a new formal owner decision is required. Both exact-candidate reviews must be renewed.
+## Findings closed
 
-Prepublication inspection also identified source-record/reference correspondence,
-inherited CT67 prefix/invalid-result knowledge, and Module's uncommitted adverse
-observation versus its old native usable response as necessary boundaries. The
-candidate contains explicit checks and dedicated counterexamples; only final
-executed results may establish those checks as verified.
+A new positive source revision could previously be read through an old formal
+admission that never bound it. A real isolated counterexample reproduced permit
+instead of unknown. The consumer now retains the newer source revision/Digest/
+outcome but makes the old decision unknown; a new actual formal owner decision
+is required. Final current/no-Git tests verify unknown/unresolved, no install
+intent, retained new knowledge and rejection of an old source rollback.
 
-The corrected-version combination reached five passing boundary methods in each
-current/no-Git suite but remained in its full positive lifecycle construction
-after over thirty minutes. All four runs were interrupted and all eight parent/
-child processes ended before the next edit; they are not final passing evidence.
-Static call-graph inspection and an independent nonwriter assessment confirmed
-that the wrapper was re-running native `apply` integrity/deepcopy inside each
-complete wrapper replay. The sole private staged/new-object call now reuses
-native `_execute`, retaining its business checks and outer complete pre/post
-reconstruction/fault/publication. A corruption/detached-view counterexample
-ensures public operations still reject tampered native state before execution.
-Both exact-candidate reviews and all four combined runs must be renewed.
+Missing new-combination Lease/fencing, expiry, configuration/environment and
+actor/scope/purpose coverage is closed by executed counterexamples. Record/ref
+correspondence, inherited CT67 prefix/invalid-result knowledge, and a Module's
+new unapplied adverse observation versus its old usable result are checked.
+The full observation uses a separate bounded aggregate codec; native record
+limits remain unchanged and complete proof is retained.
 
-The selected runtime passes both full positive core chains and the other two
-core methods. The full suites reached five passing methods each, then the
-disabled-Module case failed with idempotency-conflict (2619.710 / 2620.311 s,
-launchers exit 1). clone_ready reconstructed the completed Module history but
-retained the registration builder counter, reusing the first install request key
-for disable. Repair the fixture clone, not the valid idempotency rejection.
-Only clone_ready restores its builder counter; the run/pins/core bytes and the
-standalone core methods/called setup functions are unchanged. Reuse those
-standalone core results; full suites must execute the final
-fixture combination, including the three overlapping core methods. All eight
-current/no-Git parent/native processes ended.
+Native reducers execute only in new/staged wrappers with complete outer pre/post
+integrity, race, fault and publication checks. Corruption/detached-view and
+before/after-commit/historical-replay tests passed. A clone that restored a full
+Module journal but reset its request counter correctly triggered idempotency
+conflict; its producer now preserves the completed counter. Native rejection and
+all existing assertions remain intact, and the final disabled-Module case passed.
 
-## Limits and remaining work
+## Limits and next work
 
-The finite profile is one inert internal package, zero public Profiles/targets,
-and one exact package-based Provider binding. The actual CT67 decision identity
-must survive installation, enabling, configuration and activation. Independent
-BP03/BP04 protected inputs do not become issued or physically enforced through
-this composition. Their authentication, freshness/completeness and physical
-producers remain explicit premises.
+The verified profile is one inert internal package, zero public Profiles/targets,
+and one exact package-based Provider binding. Actual CT67 admission identity
+survives installation, enabling, current use, configuration and activation.
+Independent BP03/BP04 inputs remain protected authentication/completeness and
+physical premises; this is a serial finite oracle, not a real installer, Provider
+process, operation permission, durable concurrency or production qualification.
 
-Formal activation-set/current deployment consumption, nonempty deployment, full
-Contract, Application and real production maturity remain independent work. No
-push or external side effect is authorized or performed by this slice.
+Next independently plan the formal activation-set owner's current lifecycle
+member/dependency consumption, then assess nonempty CT55 deployment consumption.
+The original entry points/CT56 assembly are unchanged; full Contract, Application,
+formal activation-set/deployment integration and production approval remain open.
+Local commits are authorized and delivered; push is not authorized or performed.

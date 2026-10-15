@@ -2,7 +2,7 @@
 
 ## Status and phases
 
-`in_progress / staged-reducer-combined-verification`. Indexed before Contract writes.
+`in_progress / final-fixture-combined-verification`. Indexed before Contract writes.
 Authority and reachable interfaces remain locked. A subsequent main inspection
 and independent semantic recheck identified one P1: a new positive source revision
 can be consumed through an older decision that did not bind it. The isolated
@@ -178,6 +178,18 @@ unchanged CT39/CT40/CT67 regressions. Verify full r27, source pins, original byt
 actual nonsymlink paths, syntax/local links, whitelist and `git diff --check`.
 Manual Python uses `-I -S -B`. Necessary independent findings must close on the
 final combination; overlapping fixtures are not added to unique test counts.
+
+Current/no-Git core fixture entry points each passed all three methods on the
+unchanged selected runtime. Both full suites then failed at the sixth boundary
+method: clone_ready copied the completed Module journal but retained the initial
+registration builder counter, so a new disable reused the install idempotency key.
+The native rejection is correct. The cloned builder now restores the completed
+command-counter high-water. Change only the cloned fixture producer state,
+preserve all runtime checks/behavior and existing assertions, renew exact-candidate
+review and repeat both full suites. All prior native/host commands have ended.
+The three runtime files, standalone core methods and every function they call
+are unchanged by the clone-only test fix. Their standalone evidence is reusable;
+the final full suites also execute all three overlapping methods again.
 
 ## Stops, rollback, deviations and remaining risks
 

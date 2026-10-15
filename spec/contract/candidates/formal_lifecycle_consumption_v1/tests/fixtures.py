@@ -56,6 +56,9 @@ def clone_ready():
     h.mod = v.Model('module', baseline.mod.config['native'],
                     seed=baseline.mod.config['seed'], history=baseline.mod.history())
     h.mod_builder.m = h.mod.native()
+    # The native Builder numbers commands independently of its owned journal.
+    # Reuse the completed builder's counter with that exact reconstructed journal.
+    h.mod_builder.seq = baseline.mod_builder.seq
     h.provider = v.Model('provider', baseline.provider.config['native'],
                          history=baseline.provider.history())
     h.provider_builder = copy.copy(baseline.provider_builder)

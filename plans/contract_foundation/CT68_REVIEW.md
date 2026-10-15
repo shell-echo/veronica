@@ -1,6 +1,6 @@
 # CT68 verification and review
 
-`in_progress / staged-reducer-combined-verification`. Authority/reachable
+`in_progress / final-fixture-combined-verification`. Authority/reachable
 scope are locked; source revision repair, final combined verification and local
 acceptance remain open. This record is Repository ProjectControl, not platform
 Gate/Evidence or an issued Contract.
@@ -17,7 +17,8 @@ inspect exact candidate commits and report their own scope and evidence.
 | Unchanged CT39 native suite | 44 tests passed; launcher exited 0 |
 | Unchanged CT40 native suite | 35 tests passed; launcher exited 0 |
 | Unchanged CT67 native suite | 18 tests passed; launcher exited 0 |
-| New combined current/no-Git tests and core fixtures | Pending final runtime combination |
+| Current/no-Git core fixture entry points | 3 overlapping methods each passed, 2309.378 / 2313.147 s; both launchers exit 0 and ended |
+| Full current/no-Git suites | Both failed at boundary method 6 with fixture request-counter/idempotency collision; correction/retest pending |
 | Independent security/reliability review | Prior source review 0/0/0; corrected exact-candidate review pending |
 | Independent semantic review | Earlier P2 closed; subsequent main inspection and independent recheck confirmed one open P1 source revision substitution |
 | Protected source/path/pins/link/whitelist checks | 1,592 protected files, 9 runtime files and 1,606 export files checked; repeat after final documentation |
@@ -65,6 +66,18 @@ native `_execute`, retaining its business checks and outer complete pre/post
 reconstruction/fault/publication. A corruption/detached-view counterexample
 ensures public operations still reject tampered native state before execution.
 Both exact-candidate reviews and all four combined runs must be renewed.
+
+The selected runtime passes both full positive core chains and the other two
+core methods. The full suites reached five passing methods each, then the
+disabled-Module case failed with idempotency-conflict (2619.710 / 2620.311 s,
+launchers exit 1). clone_ready reconstructed the completed Module history but
+retained the registration builder counter, reusing the first install request key
+for disable. Repair the fixture clone, not the valid idempotency rejection.
+Only clone_ready restores its builder counter; the run/pins/core bytes and the
+standalone core methods/called setup functions are unchanged. Reuse those
+standalone core results; full suites must execute the final
+fixture combination, including the three overlapping core methods. All eight
+current/no-Git parent/native processes ended.
 
 ## Limits and remaining work
 

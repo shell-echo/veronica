@@ -1,5 +1,9 @@
 # 实施切片计划索引
 
+[CT67 正式准入当前证明消费](CT67_FORMAL_ADMISSION_CURRENT_PROOF_CONSUMPTION.md)
+为 `in_progress / finite-owner-reader-implementation`。已锁定有限零 Profile／惯性包及实际 CT45／CT51／CT52／CT53
+当前 Gate／Evidence／freeze 对应；零公开目标不豁免 Kernel，也不自动证明非空正式链。
+
 [CT66 语义完成到技术用量入口的消费边界](CT66_SEMANTIC_COMPLETION_AND_USAGE_CONSUMPTION.md)
 已 `accepted / semantic-usage-consumption-closed`，三个阶段完成，本切片剩余 **0 项**。
 实际 CT43／CT12 当前语义来源关联进入 CT18 独立用量确认，精确应用前 cut 一次移交 CT31；

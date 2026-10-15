@@ -23,6 +23,9 @@ CT65 当前选择到 Context 重选／调度消费已完成有限组合并通过
 见 [交付计划](plans/CT65_SELECTION_CONTEXT_AND_DISPATCH_CONSUMPTION.md)。
 CT66 语义完成到技术用量入口已完成有限组合并通过两份最终独立复审，见
 [交付计划](plans/CT66_SEMANTIC_COMPLETION_AND_USAGE_CONSUMPTION.md)。
+CT67 正式准入当前证明消费正在实施，见
+[独立计划](plans/CT67_FORMAL_ADMISSION_CURRENT_PROOF_CONSUMPTION.md)。
+实际 Module 正链、最终组合验证及独立审查尚未完成。
 完整 Contract、Application、平台 Kernel freeze、Gate、部署和生产批准尚未交付。
 
 ## 当前已接受架构与信任输入

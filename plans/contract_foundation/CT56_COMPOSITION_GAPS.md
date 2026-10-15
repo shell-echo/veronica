@@ -34,6 +34,9 @@ Principal、固定完整来源／语义操作和两个目标。全部旧目标�
 
 ## 按语义族登记
 
+[CT68](../CT68_FORMAL_ADMISSION_LIFECYCLE_CONSUMPTION.md) 已独立规划，正在实现当前正式准入到
+CT39／CT40 生命周期的有限内部包消费；组合验证与必要复审尚未完成，暂不关闭下表缺口。
+
 | 族／当前切片 | 已验证的有限组合 | 待闭合的 Contract 边或明确受保护前提 |
 |---|---|---|
 | F00，CT01—CT05；CT57 桥接 | CT57 保留原始 r26 编码，给出选定来源兼容、r27 Admission／Execution owner 和精确目标声明适配；304 个向量、双向 source／field／check／case／consumer 追溯及实际创建消费通过有限验证。 | 后继消费者必须显式选用桥接，不能将旧候选或 CT56 装配自动视为 r27 符合。来源投影、381 个无基础 predicate 的源记录、27 个无选定领域证据及 26 个仅编码／资源案例的边界继续保留；全域语义覆盖、发行与完整声明表面兼容未由有限桥接证明。入口：[CT57 计划](../CT57_FOUNDATION_COMPATIBILITY_AND_TRACE.md)、[追溯说明](../../spec/contract/candidates/foundation_bridge_v1/TRACE.md)。 |

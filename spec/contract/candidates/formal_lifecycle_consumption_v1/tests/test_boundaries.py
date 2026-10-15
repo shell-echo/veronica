@@ -1,0 +1,321 @@
+"""CT68 cross-owner refusal, rollback, cleanup, and replay boundaries."""
+import copy
+import unittest
+
+import validate_formal_lifecycle as v
+from fixtures import Harness, clone_configured, clone_ready, shared_base
+
+
+ERRORS = v.ERRORS
+
+
+class FormalLifecycleBoundaryTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.base = shared_base()
+
+    @staticmethod
+    def begin(h, **options):
+        return h._envelope('module', 'begin', dict(
+            operation='install', target=h.mod_builder.binding(), old=None,
+            rollback_target=None, old_installation=None), **options)
+
+    def test_complete_current_source_vector_is_required(self):
+        h = Harness(self.base)
+        envelope = self.begin(h)
+        bundle = h._formal_bundle('module', h.mod.config['native'], envelope)
+        bundle['inputs'] = [row for row in bundle['inputs']
+                            if row['payload']['role'] != 'security']
+        observation = h.mod.observe(envelope, formal=bundle)
+        result = h.mod.apply(envelope, observation['ref'], formal=bundle)
+        self.assertEqual(h.module_outcome(result), 'unresolved')
+        self.assertIsNone(h.mod.native()._installed)
+        self.assertIsNone(h.mod.native()._pending)
+
+    def test_current_source_must_bind_the_exact_consumer_command(self):
+        h = Harness(self.base)
+        envelope = self.begin(h)
+        bundle = h._formal_bundle('module', h.mod.config['native'], envelope)
+        body = bundle['inputs'][0]['payload']
+        bundle['inputs'][0] = v.current_input(
+            body['role'], body['source'], body['outcome'], h.formal.model,
+            h.admission, v.c.digest(['ct68-foreign-consumer-command', envelope]),
+            envelope['request']['now'])
+        before = h.mod.history()
+        with self.assertRaises(ERRORS) as caught:
+            h.mod.observe(envelope, formal=bundle)
+        self.assertEqual(caught.exception.code, 'current-input-binding')
+        self.assertEqual(h.mod.history(), before)
+
+    def test_once_unavailable_fixed_formal_decision_does_not_revive(self):
+        h = Harness(self.base)
+        envelope = self.begin(h)
+        incomplete = h._formal_bundle('module', h.mod.config['native'], envelope)
+        incomplete['inputs'] = incomplete['inputs'][:-1]
+        first = h.mod.observe(envelope, formal=incomplete)
+        self.assertEqual(first['payload']['status'], 'unknown')
+        complete = h._formal_bundle('module', h.mod.config['native'], envelope)
+        later = h.mod.observe(envelope, formal=complete)
+        self.assertEqual(later['payload']['status'], 'permit')
+        result = h.mod.apply(envelope, later['ref'], formal=complete)
+        self.assertEqual(h.module_outcome(result), 'unresolved')
+        self.assertIsNone(h.mod.native()._pending)
+
+    def test_same_revision_source_cannot_change_original_formal_outcome(self):
+        h = Harness(self.base)
+        envelope = self.begin(h)
+        forged = h._formal_bundle('module', h.mod.config['native'], envelope)
+        for index, row in enumerate(forged['inputs']):
+            if row['payload']['role'] == 'security':
+                source = copy.deepcopy(row['payload']['source'])
+                forged['inputs'][index] = v.current_input(
+                    'security', source, 'refuse', h.formal.model, h.admission,
+                    v.context('module', h.mod.config['native'], envelope, h.admission),
+                    envelope['request']['now'])
+                break
+        before = h.mod.history()
+        with self.assertRaises(ERRORS) as caught:
+            h.mod.observe(envelope, formal=forged)
+        self.assertEqual(caught.exception.code, 'original-source-equivocation')
+        self.assertEqual(h.mod.history(), before)
+
+    def test_later_negative_source_cannot_be_replaced_by_old_positive(self):
+        h = Harness(self.base)
+        envelope = self.begin(h)
+        negative = h._formal_bundle('module', h.mod.config['native'], envelope)
+        for index, row in enumerate(negative['inputs']):
+            body = row['payload']
+            if body['role'] == 'security':
+                body = copy.deepcopy(body)
+                body['source']['revision'] = str(int(body['source']['revision']) + 1)
+                body['source']['digest'] = v.c.digest(['ct68-security-negative', body['source']])
+                body['outcome'] = 'refuse'
+                negative['inputs'][index] = v.current_input(
+                    'security', body['source'], 'refuse', h.formal.model, h.admission,
+                    v.context('module', h.mod.config['native'], envelope, h.admission),
+                    envelope['request']['now'])
+                break
+        else:
+            self.fail('protected security source missing')
+        observed = h.mod.observe(envelope, formal=negative)
+        self.assertEqual(observed['payload']['status'], 'refuse')
+        adverse = h.mod.history()
+        old_positive = h._formal_bundle('module', h.mod.config['native'], envelope)
+        with self.assertRaises(ERRORS) as caught:
+            h.mod.observe(envelope, formal=old_positive)
+        self.assertEqual(caught.exception.code, 'formal-source-rollback')
+        self.assertEqual(h.mod.history(), adverse)
+
+    def test_actual_formal_owner_new_unknown_and_later_decision_revoke_old_use(self):
+        base = self.base.formal
+        owner = v.a.Model(base.model.config['native'], base.model.config['purpose'],
+                          history=base.model.history())
+        builder = copy.copy(base.formal)
+        builder.model = owner._owner
+        newer = builder.envelope(now=owner._now + 1)
+        unknown = owner.observe(newer, freeze=None, module=None)
+        self.assertEqual(unknown['payload']['proof']['freeze_status'], 'unknown')
+        self.assertEqual(unknown['payload']['proof']['module_status'], 'unknown')
+
+        def old_admission_attempt():
+            h = Harness(self.base)
+            h.formal = copy.copy(base)
+            h.formal.model = owner
+            h.formal.now = newer['request']['now']
+            envelope = self.begin(h)
+            bundle = h._formal_bundle('module', h.mod.config['native'], envelope)
+            observation = h.mod.observe(envelope, formal=bundle)
+            self.assertEqual(observation['payload']['status'], 'unknown')
+            result = h.mod.apply(envelope, observation['ref'], formal=bundle)
+            self.assertEqual(h.module_outcome(result), 'unresolved')
+            self.assertIsNone(h.mod.native()._pending)
+
+        old_admission_attempt()  # Actual CT67 latest unknown observation invalidates its pair.
+        later = owner.apply(newer, unknown['ref'], freeze=None, module=None)
+        self.assertEqual(owner.resolve(later['decision'])['outcome'], 'unresolved')
+        self.assertNotEqual(later['decision'], self.base.admission)
+        old_admission_attempt()  # The newer CT67 decision also makes the old ref historical.
+
+    def test_native_fixture_admission_alias_cannot_impersonate_ct67_decision(self):
+        h = Harness(self.base)
+        envelope = self.begin(h)
+        for index, row in enumerate(envelope['guards']):
+            if row['payload']['role'] == 'admission':
+                body = copy.deepcopy(row['payload'])
+                body['source'] = dict(
+                    kind='formal-admission', id='legacy-native-fixture', revision='1',
+                    digest=v.c.digest('legacy-native-fixture'))
+                self.assertNotEqual(body['source'], h.admission)
+                envelope['guards'][index] = v.c.record(row['ref']['kind'], row['ref']['id'],
+                                                        body, row['ref']['revision'])
+                break
+        bundle = h._formal_bundle('module', h.mod.config['native'], envelope)
+        observation = h.mod.observe(envelope, formal=bundle)
+        before = h.mod.history()
+        with self.assertRaises(ERRORS) as caught:
+            h.mod.apply(envelope, observation['ref'], formal=bundle)
+        self.assertEqual(caught.exception.code, 'actual-admission-identity')
+        self.assertEqual(h.mod.history(), before)
+        self.assertIsNone(h.mod.native()._pending)
+
+    def test_provider_capacity_refusal_cannot_activate(self):
+        h = clone_configured()
+        data = h.provider_builder.activate_data()
+        envelope = h._envelope('provider', 'activate', data,
+                               outcomes={'capacity': 'refuse'})
+        bundle = h._formal_bundle('provider', h.provider.config['native'], envelope)
+        observed = h.provider.observe(envelope, formal=bundle, module=h.mod)
+        result = h.provider.apply(envelope, observed['ref'], formal=bundle, module=h.mod)
+        self.assertEqual(h.provider_outcome(result), 'denied')
+        status = h.provider.status()
+        self.assertIsNone(status['activation'])
+        self.assertFalse(status['resource_reserved'])
+
+    def test_provider_package_contract_and_internal_profile_are_exact(self):
+        for field in ('package', 'profiles', 'service'):
+            with self.subTest(field=field):
+                h = clone_ready()
+                row = h.provider_builder.configuration_row()
+                body = copy.deepcopy(row['payload'])
+                if field == 'package':
+                    bad = copy.deepcopy(body['deployment']['package'])
+                    bad['revision'] = str(int(bad['revision']) + 1)
+                    bad['digest'] = v.c.digest(['ct68-wrong-package', bad])
+                    body['deployment']['package'] = bad
+                    code = 'formal-package-contract'
+                elif field == 'profiles':
+                    body['profiles'] = []  # CT67 public Profiles are empty; CT40 internal is not.
+                    code = 'exact-supported-profiles'
+                else:
+                    db = v.p.p.Database(h.provider_builder.cfg['provider'],
+                                        h.provider_builder.cfg['capability'], v.p.p.Schemas())
+                    service = v.p.p.native(db, h.provider_builder.service,
+                                           'external-provider-service')
+                    body['deployment'] = dict(kind='service',
+                                              integration=service['integration'])
+                    code = 'package-only-profile'
+                changed = v.c.record('provider-configuration', row['ref']['id'], body,
+                                     row['ref']['revision'])
+                native = h.provider.native()
+                envelope = h._envelope('provider', 'configure', dict(
+                    configuration=changed, previous_configuration=native._revision,
+                    previous_decision=native._configuration_head))
+                bundle = h._formal_bundle('provider', h.provider.config['native'], envelope)
+                before = h.provider.history()
+                if field == 'profiles':
+                    observed = h.provider.observe(envelope, formal=bundle, module=h.mod)
+                    before = h.provider.history()
+                    with self.assertRaises(ERRORS) as caught:
+                        h.provider.apply(envelope, observed['ref'], formal=bundle,
+                                         module=h.mod)
+                else:
+                    with self.assertRaises(ERRORS) as caught:
+                        h.provider.observe(envelope, formal=bundle, module=h.mod)
+                self.assertEqual(caught.exception.code, code)
+                self.assertEqual(h.provider.history(), before)
+
+
+    def test_disabled_module_cannot_be_reused_for_provider_consumption(self):
+        h = clone_ready()
+        native = h.mod.native()
+        installed = native._installed
+        admission = native.resolve(installed)['admission']
+        _, _, disabled = h.event('module', 'disable', dict(
+            installation=installed, admission=admission), formal=None)
+        self.assertEqual(h.module_outcome(disabled), 'disabled')
+        operation = dict(kind='provider-operation', id='ct68-late-use',
+                         revision='1', digest=v.c.digest('ct68-late-use'))
+        data = dict(activation=h.provider.native()._activation, operation=operation,
+                    payload_digest=v.c.digest('ct68-payload'))
+        envelope = h._envelope('provider', 'consume', data)
+        bundle = h._formal_bundle('provider', h.provider.config['native'], envelope)
+        before = h.provider.history()
+        with self.assertRaises(ERRORS) as caught:
+            h.provider.observe(envelope, formal=bundle, module=h.mod)
+        self.assertEqual(caught.exception.code, 'fresh-module-consume')
+        self.assertEqual(h.provider.history(), before)
+
+    def test_new_unapplied_module_observation_blocks_old_usable_proof(self):
+        h = clone_ready()
+        native = h.mod.native()
+        installed = native._installed
+        admission = native.resolve(installed)['admission']
+        module_envelope = h._envelope('module', 'consume', dict(
+            installation=installed, admission=admission))
+        adverse = h.mod.observe(module_envelope, formal=None)
+        self.assertEqual(adverse['payload']['status'], 'unknown')
+        self.assertEqual(h.mod.native()._history[-1]['request']['action'], 'consume')
+
+        provider_envelope = h._envelope('provider', 'consume', dict(
+            activation=h.provider.native()._activation,
+            operation=v.p.ext('provider-operation', 'after-new-observation'),
+            payload_digest=v.c.digest('after-new-observation')))
+        bundle = h._formal_bundle('provider', h.provider.config['native'],
+                                  provider_envelope)
+        before = h.provider.history()
+        with self.assertRaises(ERRORS) as caught:
+            h.provider.observe(provider_envelope, formal=bundle, module=h.mod)
+        self.assertEqual(caught.exception.code, 'fresh-module-consume')
+        self.assertEqual(h.provider.history(), before)
+
+    def test_unknown_provider_stop_retains_resource_reservation(self):
+        h = clone_ready()
+        native = h.provider.native()
+        activation = native.resolve(native._reservation)
+        receipt = v.c.record('provider-physical-result', 'ct68-stop-unknown', dict(
+            issuer='BP04-ResourceLifecycle', activation=native._reservation,
+            instance=activation['instance'], resource=activation['resource'],
+            fencing=activation['fencing'], observed_at=0, expires_at=100,
+            stopped='unknown', cleanup='complete', effects='clear'))
+        envelope = h._envelope('provider', 'stop', dict(
+            activation=native._activation, receipt=receipt))
+        observed = h.provider.observe(envelope)
+        result = h.provider.apply(envelope, observed['ref'])
+        self.assertEqual(h.provider_outcome(result), 'unresolved')
+        self.assertTrue(h.provider.status()['resource_reserved'])
+        self.assertEqual(h.provider.native()._reservation, native._reservation)
+
+    def test_staged_fault_and_exact_historical_replay_do_not_duplicate_activation(self):
+        h = clone_configured()
+        data = h.provider_builder.activate_data()
+        envelope = h._envelope('provider', 'activate', data)
+        bundle = h._formal_bundle('provider', h.provider.config['native'], envelope)
+        observed = h.provider.observe(envelope, formal=bundle, module=h.mod)
+        before = h.provider.history()
+        with self.assertRaises(v.m.SimulatedCrash) as before_fault:
+            h.provider.apply(envelope, observed['ref'], formal=bundle,
+                             module=h.mod, fail_at='before_commit')
+        self.assertFalse(before_fault.exception.committed)
+        self.assertEqual(h.provider.history(), before)
+        with self.assertRaises(v.m.SimulatedCrash) as after_fault:
+            h.provider.apply(envelope, observed['ref'], formal=bundle,
+                             module=h.mod, fail_at='after_commit')
+        self.assertTrue(after_fault.exception.committed)
+        committed = h.provider.history()
+        self.assertEqual(h.provider_outcome(
+            h.provider.native()._replays[envelope['request']['idempotency']]['result']), 'active')
+        historical = h.provider.apply(envelope, observed['ref'], formal=bundle,
+                                      module=h.mod)
+        self.assertTrue(historical['historical_replay'])
+        self.assertEqual(h.provider.history(), committed)
+
+    def test_bounded_observations_leave_a_readable_owner_after_rejection(self):
+        h = Harness(self.base)
+        target = h.mod_builder.binding()
+        before = h.mod.history()
+        rejection = None
+        for _ in range(34):
+            envelope = h._envelope('module', 'begin', dict(
+                operation='install', target=target, old=None,
+                rollback_target=None, old_installation=None))
+            try:
+                h.mod.observe(envelope, formal=None)
+            except ERRORS as error:
+                rejection = error.code
+                self.assertEqual(h.mod.history(), before)
+                break
+            readable = h.mod.history()
+            self.assertEqual(len(readable), len(before) + 1)
+            before = readable
+        self.assertIn(rejection, ('event-limit', 'aggregate-nodes', 'aggregate-size'))
+        self.assertEqual(h.mod.snapshot()['events'], before)

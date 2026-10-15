@@ -26,7 +26,9 @@ CT66 语义完成到技术用量入口已完成有限组合并通过两份最终
 CT67 正式准入当前证明消费已完成有限组合并通过两份最终独立复审，见
 [交付计划](plans/CT67_FORMAL_ADMISSION_CURRENT_PROOF_CONSUMPTION.md)。
 当前／无 Git 各通过 18 项测试和 2 项重叠核心 fixture 方法；三个阶段完成，本切片剩余 0 项。
-所选单内部 surface／零公开 Profile 包的准入不授予安装、启用、配置、激活或生产许可；后继当前生命周期消费仍需独立规划。
+所选单内部 surface／零公开 Profile 包的准入不授予安装、启用、配置、激活或生产许可。
+CT68 [当前正式准入到生命周期消费](plans/CT68_FORMAL_ADMISSION_LIFECYCLE_CONSUMPTION.md)
+已独立规划，正在实现有限内部包的 CT39／CT40 消费；组合验证与必要独立复审尚未完成。
 完整 Contract、Application、平台 Kernel freeze、Gate、部署和生产批准尚未交付。
 
 ## 当前已接受架构与信任输入

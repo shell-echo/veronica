@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT68 当前正式准入结果到 Module／Provider 生命周期的消费](CT68_FORMAL_ADMISSION_LIFECYCLE_CONSUMPTION.md)
+已独立索引，当前 `in_progress / finite-owner-consumer-implementation`。有限内部包路径、
+同一正式准入身份与当前读取边界已锁定，正在实现 CT39／CT40 消费；
+组合验证、必要独立复审和本地交付尚待完成。未授权推送，完整 Contract 和 Application 仍未完成。
+
 [CT67 正式准入当前证明消费](CT67_FORMAL_ADMISSION_CURRENT_PROOF_CONSUMPTION.md)
 已 `accepted / formal-admission-current-proof-consumption-closed`，三个阶段完成，本切片剩余 **0 项**。
 单内部 surface／零公开 Profile 的有限入口实际消费 CT51／52／53 当前 Gate／Evidence／freeze，

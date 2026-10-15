@@ -158,24 +158,35 @@ class BoundaryTests(unittest.TestCase):
                     'fixed-measurement-profile')
 
     def test_nonapplication_lost_response_replays_without_new_fact(self):
-        h = self.fresh()
-        evidence = h.usage.evidence(
-            provenance=[v.provenance(h.model.association())],
-            source_cut=h.usage.body(h.usage.context)['source_cut'])
-        envelope = h.usage.envelope('register', evidence=evidence)
-        event = h._event('usage', envelope=envelope)
-        with self.assertRaises(v.a.SimulatedCrash) as caught:
-            h.model.apply(event, fail_at='after_commit')
-        self.assertTrue(caught.exception.committed)
-        history = h.model.history()
-        self.assertEqual(history[-1]['response'], 'lost')
-        recovered = v.Model(**h.model._inputs, history=history)
-        self.assertEqual(recovered.snapshot(), h.model.snapshot())
-        count = len(history)
-        replay = h.model.apply(event)
-        self.assertTrue(replay['historical_replay'])
-        self.assertFalse(replay['fixture_usage_recorded'])
-        self.assertEqual(len(h.model.history()), count)
+        for kind in ('semantic', 'usage', 'handoff'):
+            with self.subTest(kind=kind):
+                if kind == 'semantic':
+                    h = Harness()
+                    event = h._event(kind, envelope=h.semantic.envelope('revise', now=10))
+                else:
+                    h = self.fresh()
+                    if kind == 'usage':
+                        evidence = h.usage.evidence(
+                            provenance=[v.provenance(h.model.association())],
+                            source_cut=h.usage.body(h.usage.context)['source_cut'])
+                        event = h._event(kind, envelope=h.usage.envelope('register', evidence=evidence))
+                    else:
+                        h.register()
+                        h.recognize()
+                        event = h._event(kind, expected=h.model.usage_cut())
+                with self.assertRaises(v.a.SimulatedCrash) as caught:
+                    h.model.apply(event, fail_at='after_commit')
+                self.assertTrue(caught.exception.committed)
+                history = h.model.history()
+                self.assertEqual(history[-1]['response'], 'lost')
+                recovered = v.Model(**h.model._inputs, history=history)
+                self.assertEqual(recovered.snapshot(), h.model.snapshot())
+                before = h.model.snapshot()
+                replay = h.model.apply(event)
+                self.assertTrue(replay['historical_replay'])
+                self.assertFalse(any(replay[name] for name in (
+                    'fixture_semantic_recorded', 'fixture_usage_recorded', 'fixture_entry_applied')))
+                self.assertEqual(h.model.snapshot(), before)
 
     def test_new_semantic_head_requires_consumption_but_old_usage_can_apply(self):
         h = self.fresh()
@@ -209,6 +220,7 @@ class BoundaryTests(unittest.TestCase):
         self.assertEqual(unknown['owner_result']['application_outcome'], 'unknown')
         self.assertIsNone(unknown['application_entry'])
         self.assertEqual(h.model._application._owner.snapshot()['entries'], [])
+        self.reject(h, h.application_event(), 'application-uncertain-or-already-applied')
         applied = h.application('reconcile-application', outcome='applied')
         self.assertEqual(applied['owner_result']['application_outcome'], 'applied')
         self.assertTrue(applied['fixture_entry_applied'])
@@ -240,9 +252,19 @@ class BoundaryTests(unittest.TestCase):
         self.assertTrue(replay['historical_replay'])
         self.assertFalse(replay['fixture_entry_applied'])
         self.assertEqual(len(h.model.history()), count)
-        recovered = h.model.apply(h._event('recover', command=event['idempotency']))
-        self.assertEqual(recovered['outcome'], 'applied')
+        recovery = h._event('recover', command=event['idempotency'])
+        with self.assertRaises(v.a.SimulatedCrash) as recovery_error:
+            h.model.apply(recovery, fail_at='after_commit')
+        self.assertTrue(recovery_error.exception.committed)
+        self.assertEqual(h.model.history()[-1]['response'], 'lost')
         self.assertEqual(h.model.knowledge(event['idempotency'])['outcome'], 'applied')
+        restored = v.Model(**h.model._inputs, history=h.model.history())
+        self.assertEqual(restored.snapshot(), h.model.snapshot())
+        before_replay = h.model.snapshot()
+        recovered = h.model.apply(recovery)
+        self.assertEqual(recovered['outcome'], 'applied')
+        self.assertTrue(recovered['historical_replay'])
+        self.assertEqual(h.model.snapshot(), before_replay)
         after_recovery = h.model._application.snapshot()
         self.assertEqual(before_recovery['owner'], after_recovery['owner'])
         self.assertEqual(before_recovery['applied'], after_recovery['applied'])

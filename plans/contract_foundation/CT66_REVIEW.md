@@ -23,3 +23,10 @@ Actual composite positive/adverse cases, final current/no-Git exact-byte validat
 and exact candidate reviews are pending. Failed or stopped development runs must
 not be counted as acceptance. Physical measurement, issuer authenticity, durable
 accounting, full Contract and Application are outside this finite proof.
+
+Frozen-candidate review found two verification gaps: P2 lacked a fresh composite
+request retry while the authoritative application was unknown; P3 lacked actual
+semantic/handoff/recovery lost-response replay cases. The test writer is now
+main after the scoped agent returned ownership. Assertions have been added;
+interrupted pre-correction full-suite runs are not acceptance. Revised final
+current/no-Git tests and exact-candidate correction reviews are required.

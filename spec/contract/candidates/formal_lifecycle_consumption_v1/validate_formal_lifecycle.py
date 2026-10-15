@@ -49,6 +49,14 @@ def verdict(values):
     return 'unknown' if 'unknown' in values else 'refuse' if 'refuse' in values else 'permit'
 
 
+def _observation(config, envelope, reading):
+    """Distinct bounded aggregate; never a replacement native domain record."""
+    identity = digest([config, envelope, reading])
+    body = dict(kind='ct68-lifecycle-observation', id=identity, revision='1', payload=reading)
+    return dict(ref=dict(kind=body['kind'], id=identity, revision='1', digest=digest(body)),
+                payload=copy.deepcopy(reading))
+
+
 class _AdmissionGuard:
     """Replace only unavailable admission consumption, before native append."""
     def _append(self, kind, body, q):
@@ -180,6 +188,7 @@ class Model:
         owner = bundle['model']; need(type(owner) is a.Model, 'formal-owner-type'); owner._integrity()
         before = copy.deepcopy(owner._view())
         ref = bundle['decision']
+        owner._owner.schemas.check(ref, 'ref')
         fact = c.record('formal-admission', ref['id'], copy.deepcopy(owner._owner._resolve(ref, 'formal-admission')), ref['revision'])
         need(fact['ref'] == ref, 'actual-admission-record')
         need(fact['payload']['issuer'] == a.f.OWNER and fact['payload']['purpose'] == 'formal', 'formal-decision-owner')
@@ -328,7 +337,7 @@ class Model:
         if event['kind'] == 'observation':
             need(set(event) == {'kind', 'envelope', 'reading'}, 'observation-event')
             row = event['reading']; reading = row['payload']
-            need(row == c.record('ct68-lifecycle-observation', digest([self.config, envelope, reading]), reading), 'observation-record')
+            need(row == _observation(self.config, envelope, reading), 'observation-record')
             old = self._observations.get(c.key(row['ref']))
             # Validate prefix knowledge even for a duplicate old observation.
             status = self._knowledge(reading, envelope)
@@ -344,7 +353,7 @@ class Model:
                 return dict(copy.deepcopy(old['result']), historical_replay=True)
             need(event['receipt'] == self._latest, 'latest-observation')
             row = self._observations.get(c.key(event['receipt'])); need(row is not None, 'owned-observation')
-            need(row == c.record('ct68-lifecycle-observation', digest([self.config, envelope, row['payload']]), row['payload']), 'observation-command')
+            need(row == _observation(self.config, envelope, row['payload']), 'observation-command')
             reading = copy.deepcopy(row['payload']); reading['status'] = self._knowledge(reading, envelope)
             api = m if self.config['role'] == 'module' else p
             self._owner._readings[api.command_digest(self._owner.config_digest, q)] = reading
@@ -357,7 +366,7 @@ class Model:
 
     def observe(self, envelope, *, formal=None, module=None):
         self._integrity(); reading = self._read(envelope, formal, module)
-        row = c.record('ct68-lifecycle-observation', digest([self.config, envelope, reading]), reading)
+        row = _observation(self.config, envelope, reading)
         staged = copy.deepcopy(self); output = staged._push(dict(kind='observation', envelope=copy.deepcopy(envelope), reading=row))
         staged._integrity(); self.__dict__ = staged.__dict__; return output
 
@@ -367,7 +376,7 @@ class Model:
         replay = self._applications.get(envelope['request']['idempotency'])
         if replay is None:
             reading = self._read(envelope, formal, module)
-            row = c.record('ct68-lifecycle-observation', digest([self.config, envelope, reading]), reading)
+            row = _observation(self.config, envelope, reading)
             if row['ref'] != receipt or receipt != self._latest:
                 self.observe(envelope, formal=formal, module=module); need(False, 'new-observation-required')
         before = copy.deepcopy(self._view()); staged = copy.deepcopy(self); output = staged._push(event)

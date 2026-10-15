@@ -83,6 +83,13 @@ are compared strictly to reconstruction. The full staged state is checked before
 publication. Exact historical retry remains available at capacity. Before-commit failure changes
 no lifecycle state; after-commit response loss resolves by exact historical retry.
 
+The observation is a distinct `ct68-lifecycle-observation` aggregate record.
+Its reference Digest is SHA-256 of canonical `{kind,id,revision,payload}` bytes,
+under the aggregate limits above; its identity also commits the configuration,
+whole command and full reading. All original proof/registration/input data remain
+in the reading. This codec is not the native CT02 small-record codec and does
+not relax any native record bound or encode a new authoritative domain fact.
+
 This is an in-memory finite oracle. Protected journals and source projections do
 not establish real issuer authentication, external-history completeness, durable
 atomicity/concurrency, physical installation, formal activation-set membership,

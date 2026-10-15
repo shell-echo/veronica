@@ -3,7 +3,7 @@ import copy
 import unittest
 
 import validate_formal_lifecycle as v
-from fixtures import Harness, clone_configured, clone_ready, shared_base
+from fixtures import Harness, clone_configured, clone_ready, shared_base, ct40
 
 
 ERRORS = v.ERRORS
@@ -47,6 +47,26 @@ class FormalLifecycleBoundaryTests(unittest.TestCase):
         self.assertEqual(caught.exception.code, 'current-input-binding')
         self.assertEqual(h.mod.history(), before)
 
+    def test_expired_current_input_cannot_reuse_live_formal_admission(self):
+        h = Harness(self.base)
+        envelope = self.begin(h)
+        now = envelope['request']['now']
+        self.assertGreater(now, 0)
+        bundle = h._formal_bundle('module', h.mod.config['native'], envelope)
+        source = bundle['inputs'][0]['payload']
+        bundle['inputs'][0] = v.current_input(
+            source['role'], source['source'], source['outcome'], h.formal.model,
+            h.admission, v.context('module', h.mod.config['native'], envelope, h.admission),
+            now - 1, expires_at=now)
+        observation = h.mod.observe(envelope, formal=bundle)
+        self.assertEqual(observation['payload']['status'], 'unknown')
+        self.assertEqual(observation['payload']['bp05']['freeze_status'], 'permit')
+        self.assertEqual(observation['payload']['bp05']['module_status'], 'permit')
+        result = h.mod.apply(envelope, observation['ref'], formal=bundle)
+        self.assertEqual(h.module_outcome(result), 'unresolved')
+        self.assertIsNone(h.mod.native()._pending)
+        self.assertIsNone(h.mod.native()._installed)
+
     def test_once_unavailable_fixed_formal_decision_does_not_revive(self):
         h = Harness(self.base)
         envelope = self.begin(h)
@@ -56,7 +76,7 @@ class FormalLifecycleBoundaryTests(unittest.TestCase):
         self.assertEqual(first['payload']['status'], 'unknown')
         complete = h._formal_bundle('module', h.mod.config['native'], envelope)
         later = h.mod.observe(envelope, formal=complete)
-        self.assertEqual(later['payload']['status'], 'permit')
+        self.assertEqual(later['payload']['status'], 'unknown')
         result = h.mod.apply(envelope, later['ref'], formal=complete)
         self.assertEqual(h.module_outcome(result), 'unresolved')
         self.assertIsNone(h.mod.native()._pending)
@@ -171,8 +191,35 @@ class FormalLifecycleBoundaryTests(unittest.TestCase):
         self.assertIsNone(status['activation'])
         self.assertFalse(status['resource_reserved'])
 
+    def test_independent_fencing_and_lease_results_never_create_pending_or_activation(self):
+        for outcome, expected in (('refuse', 'denied'), ('unknown', 'unresolved')):
+            with self.subTest(owner='module', role='fencing', outcome=outcome):
+                h = Harness(self.base)
+                envelope = self.begin(h, outcomes={'fencing': outcome})
+                bundle = h._formal_bundle('module', h.mod.config['native'], envelope)
+                observed = h.mod.observe(envelope, formal=bundle)
+                result = h.mod.apply(envelope, observed['ref'], formal=bundle)
+                self.assertEqual(h.module_outcome(result), expected)
+                self.assertIsNone(h.mod.native()._pending)
+                self.assertIsNone(h.mod.native()._installed)
+            for role in ('lease', 'fencing'):
+                with self.subTest(owner='provider', role=role, outcome=outcome):
+                    h = clone_configured()
+                    envelope = h._envelope('provider', 'activate',
+                                           h.provider_builder.activate_data(),
+                                           outcomes={role: outcome})
+                    bundle = h._formal_bundle('provider', h.provider.config['native'],
+                                              envelope)
+                    observed = h.provider.observe(envelope, formal=bundle, module=h.mod)
+                    result = h.provider.apply(envelope, observed['ref'], formal=bundle,
+                                              module=h.mod)
+                    self.assertEqual(h.provider_outcome(result), expected)
+                    status = h.provider.status()
+                    self.assertIsNone(status['activation'])
+                    self.assertFalse(status['resource_reserved'])
+
     def test_provider_package_contract_and_internal_profile_are_exact(self):
-        for field in ('package', 'profiles', 'service'):
+        for field in ('package', 'configuration', 'profiles', 'service'):
             with self.subTest(field=field):
                 h = clone_ready()
                 row = h.provider_builder.configuration_row()
@@ -183,6 +230,10 @@ class FormalLifecycleBoundaryTests(unittest.TestCase):
                     bad['digest'] = v.c.digest(['ct68-wrong-package', bad])
                     body['deployment']['package'] = bad
                     code = 'formal-package-contract'
+                elif field == 'configuration':
+                    body['deployment']['module_configuration'] = ct40.ext(
+                        'module-configuration', 'wrong')
+                    code = 'same-module-admission'
                 elif field == 'profiles':
                     body['profiles'] = []  # CT67 public Profiles are empty; CT40 internal is not.
                     code = 'exact-supported-profiles'
@@ -202,17 +253,65 @@ class FormalLifecycleBoundaryTests(unittest.TestCase):
                     previous_decision=native._configuration_head))
                 bundle = h._formal_bundle('provider', h.provider.config['native'], envelope)
                 before = h.provider.history()
-                if field == 'profiles':
-                    observed = h.provider.observe(envelope, formal=bundle, module=h.mod)
-                    before = h.provider.history()
-                    with self.assertRaises(ERRORS) as caught:
-                        h.provider.apply(envelope, observed['ref'], formal=bundle,
-                                         module=h.mod)
-                else:
-                    with self.assertRaises(ERRORS) as caught:
-                        h.provider.observe(envelope, formal=bundle, module=h.mod)
+                with self.assertRaises(ERRORS) as caught:
+                    h.provider.observe(envelope, formal=bundle, module=h.mod)
                 self.assertEqual(caught.exception.code, code)
                 self.assertEqual(h.provider.history(), before)
+
+    def test_assessment_environment_cannot_replace_formal_lifecycle_environment(self):
+        h = Harness(self.base)
+        h.prepare_provider()
+        wrong = copy.deepcopy(h.provider.config['native'])
+        wrong['environment'] = v.a.alias('formal-environment',
+                                         h.formal.environment_ref)
+        self.assertNotEqual(wrong['environment'], h.mod.config['native']['environment'])
+        h.provider = v.Model('provider', wrong)
+        h.provider_builder.cfg = wrong
+        h.provider_builder.m = h.provider.native()
+        row = h.provider_builder.configuration_row()
+        envelope = h._envelope('provider', 'configure', dict(
+            configuration=row, previous_configuration=None, previous_decision=None))
+        bundle = h._formal_bundle('provider', wrong, envelope)
+        before = h.provider.history()
+        with self.assertRaises(ERRORS) as caught:
+            h.provider.observe(envelope, formal=bundle, module=h.mod)
+        self.assertEqual(caught.exception.code, 'formal-registration-context')
+        self.assertEqual(h.provider.history(), before)
+
+    def test_foreign_consumer_actor_scope_and_purpose_are_rejected_without_history(self):
+        foreign = ct40.ct39.ct09.boundary('two', level='principal')
+        for field, value, code in (
+                ('actor', dict(foreign, kind='tenant_principal'), 'consumer-context'),
+                ('scope', foreign, 'consumer-context'),
+                ('purpose', 'restricted-test', 'formal-time')):
+            with self.subTest(field=field):
+                h = Harness(self.base)
+                envelope = self.begin(h)
+                envelope['request'][field] = copy.deepcopy(value)
+                native = h.mod.native()
+                for index, row in enumerate(envelope['guards']):
+                    body = copy.deepcopy(row['payload'])
+                    body['command_digest'] = v.m.command_digest(
+                        native.config_digest, envelope['request'])
+                    envelope['guards'][index] = v.c.record(
+                        row['ref']['kind'], row['ref']['id'], body,
+                        row['ref']['revision'])
+                before = h.mod.history()
+                with self.assertRaises(ERRORS) as caught:
+                    h.mod.observe(envelope, formal=None)
+                self.assertEqual(caught.exception.code, code)
+                self.assertEqual(h.mod.history(), before)
+
+    def test_malformed_actual_admission_ref_is_controlled_before_read(self):
+        h = Harness(self.base)
+        envelope = self.begin(h)
+        bundle = h._formal_bundle('module', h.mod.config['native'], envelope)
+        bundle['decision'] = {key: value for key, value in h.admission.items()
+                              if key != 'digest'}
+        before = h.mod.history()
+        with self.assertRaises(ERRORS):
+            h.mod.observe(envelope, formal=bundle)
+        self.assertEqual(h.mod.history(), before)
 
 
     def test_disabled_module_cannot_be_reused_for_provider_consumption(self):
@@ -248,7 +347,7 @@ class FormalLifecycleBoundaryTests(unittest.TestCase):
 
         provider_envelope = h._envelope('provider', 'consume', dict(
             activation=h.provider.native()._activation,
-            operation=v.p.ext('provider-operation', 'after-new-observation'),
+            operation=ct40.ext('provider-operation', 'after-new-observation'),
             payload_digest=v.c.digest('after-new-observation')))
         bundle = h._formal_bundle('provider', h.provider.config['native'],
                                   provider_envelope)

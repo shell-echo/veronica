@@ -29,6 +29,15 @@ with a record. The reader now reconstructs the exact record from its owned
 reference/payload and compares the reference. Neither run is passing evidence.
 The corrected combination must still be executed and independently reviewed.
 
+A further development diagnostic reached the first combined observation and
+failed the unchanged native small-record resource bound. The selected observation
+now has an explicit separate aggregate codec over the complete bounded payload;
+native record encodings/limits remain unchanged. This run is not passing evidence.
+The first independent security/reliability review found 0/0/0; the first semantic
+review found one P2 missing new-combination negative coverage. Lease/fencing,
+expiry and configuration/environment/Principal/purpose counterexamples are being
+added; the finding remains open until revised code and actual results are reviewed.
+
 Prepublication inspection also identified source-record/reference correspondence,
 inherited CT67 prefix/invalid-result knowledge, and Module's uncommitted adverse
 observation versus its old native usable response as necessary boundaries. The

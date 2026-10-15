@@ -84,6 +84,14 @@ The canonical configuration/journal encoding is bounded to 32 events/32 MiB,
 duplicate derived caches are compared strictly for integrity rather than charged
 again as independent persisted inputs. Staged validation precedes publication;
 exact historical replay remains available at capacity and grants no new use.
+The full cross-owner observation uses a distinct fixed `ct68-lifecycle-observation`
+aggregate record codec over those bounded canonical bytes. Its reference commits
+kind/identity/revision and the complete payload, not an opaque positive digest.
+Native CT02/CT39/CT40 records and their original small-record limits are unchanged;
+the aggregate is never accepted as a native domain fact. The development probe
+proved that applying the native small-record codec to the full combination fails
+its existing resource bound, so this explicit encoding is required before further
+runtime writing. No proof, source cut or dependency is truncated to fit that bound.
 
 ## Non-goals
 

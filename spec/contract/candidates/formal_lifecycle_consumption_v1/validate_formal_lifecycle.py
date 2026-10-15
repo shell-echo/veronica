@@ -312,7 +312,10 @@ class Model:
             need(g['outcome'] in ('permit', 'refuse', 'unknown') and type(g['observed_at']) is int and type(g['expires_at']) is int
                  and 0 <= g['observed_at'] < g['expires_at'], 'formal-input-validity')
             self._source_heads[role] = copy.deepcopy(source); self._source_outcomes[key] = [source['digest'], g['outcome']]
-            by_role[role] = g['outcome'] if g['observed_at'] <= envelope['request']['now'] < g['expires_at'] else 'unknown'
+            # Fresh inspection cannot rebind an immutable formal decision to a
+            # different source revision. Retain the new fact/high-water above,
+            # but require its formal owner to issue a decision binding that ref.
+            by_role[role] = g['outcome'] if source == first and g['observed_at'] <= envelope['request']['now'] < g['expires_at'] else 'unknown'
         current = verdict([reading['status'], *(by_role.get(role, 'unknown') for role in a.f.ADMISSION_ROLES)])
         ref = digest(fact['ref'])
         if current != 'permit' and ref not in self._invalid: self._invalid.append(ref)

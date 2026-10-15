@@ -39,7 +39,10 @@ issuer signature or manufacture authority. These inputs have the existing CT45
 protected-adapter authentication/completeness premise. All thirteen roles are
 required for positive use. Missing or unknown dominates conclusive refusal.
 Same-source revision cannot change Digest/outcome; later knowledge cannot be
-rolled back. An observed invalid decision needs a new current formal decision,
+rolled back. Any changed exact source reference makes the older formal decision
+unknown, even if the new source outcome is positive. The new revision/Digest/
+outcome is retained independently; only a new actual formal owner decision may
+bind those new input versions. An observed invalid decision needs a new current formal decision,
 not restoration of historical positive bytes.
 
 `apply(envelope, receipt, formal=..., module=..., fail_at=...)` requires the latest

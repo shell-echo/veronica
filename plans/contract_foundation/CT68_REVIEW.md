@@ -1,7 +1,7 @@
 # CT68 verification and review
 
-`in_progress / finite-owner-consumer-implementation`. Authority/reachable scope
-is locked; final combined verification, necessary nonwriter reviews and local
+`in_progress / corrected-combination-verification`. Authority/reachable
+scope are locked; source revision repair, final combined verification and local
 acceptance remain open. This record is Repository ProjectControl, not platform
 Gate/Evidence or an issued Contract.
 
@@ -18,9 +18,9 @@ inspect exact candidate commits and report their own scope and evidence.
 | Unchanged CT40 native suite | 35 tests passed; launcher exited 0 |
 | Unchanged CT67 native suite | 18 tests passed; launcher exited 0 |
 | New combined current/no-Git tests and core fixtures | Pending final runtime combination |
-| Independent security/reliability review | Pending |
-| Independent semantic review | Pending |
-| Protected source/path/pins/link/whitelist checks | Final check pending |
+| Independent security/reliability review | Prior source review 0/0/0; corrected exact-candidate review pending |
+| Independent semantic review | Earlier P2 closed; subsequent main inspection and independent recheck confirmed one open P1 source revision substitution |
+| Protected source/path/pins/link/whitelist checks | 1,592 protected files, 9 runtime files and 1,606 export files checked; repeat after final documentation |
 
 An early development diagnostic was interrupted during upstream Kernel fixture
 construction before a new result. A subsequent diagnostic failed on the first
@@ -36,7 +36,17 @@ native record encodings/limits remain unchanged. This run is not passing evidenc
 The first independent security/reliability review found 0/0/0; the first semantic
 review found one P2 missing new-combination negative coverage. Lease/fencing,
 expiry and configuration/environment/Principal/purpose counterexamples are being
-added; the finding remains open until revised code and actual results are reviewed.
+added. Final independent semantic source/fixture review closes that P2 and reports
+0/0/0. Both reviews distinguish static correctness from final running evidence:
+the older current/no-Git 22-method suites and 3 overlapping core methods were
+interrupted after the subsequent P1 was confirmed; none is passing evidence.
+The new positive-source-revision regression ran against the old core and failed
+with incorrect permit instead of unknown (1 method, 501.176 s; launcher exit 1).
+That is a reproduced defect, not passing evidence. The corrected consumer retains
+new source heads/outcomes and marks changed exact references unknown; final
+23-method current/no-Git suites and 3 overlapping core methods remain pending.
+An old formal decision must become unknown for changed exact source refs while
+retaining the newer source head/outcome; a new formal owner decision is required. Both exact-candidate reviews must be renewed.
 
 Prepublication inspection also identified source-record/reference correspondence,
 inherited CT67 prefix/invalid-result knowledge, and Module's uncommitted adverse

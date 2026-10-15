@@ -2,7 +2,16 @@
 
 ## Status and phases
 
-`in_progress / finite-owner-consumer-implementation`. Indexed before Contract writes.
+`in_progress / corrected-combination-verification`. Indexed before Contract writes.
+Authority and reachable interfaces remain locked. A subsequent main inspection
+and independent semantic recheck identified one P1: a new positive source revision
+can be consumed through an older decision that did not bind it. The isolated
+regression reproduced the incorrect permit; the older current/no-Git validation
+jobs were interrupted, not passed. The corrected consumer is ready for renewed
+exact-candidate review and final current/no-Git execution.
+Any changed source reference must make that old decision unknown while preserving
+the observed higher source head/outcome; only a new formal owner decision can
+bind the new exact input versions. Final combined execution/reviews remain pending.
 Main owns requirements, architecture, critical implementation, integration and
 acceptance. Local implementation, verification, necessary independent review and
 commits are authorized; push is not authorized.
@@ -170,8 +179,13 @@ scope/API/input/verification changes update this plan first. Preserve reviewable
 diff; rollback uses a new explicit commit, never reset or history rewriting.
 Clean only owned scratch after all relevant commands end.
 
-No deviation is yet established. Exact interfaces and reachable positive scope
-remain phase-one work. Issuer/source authentication, complete fresh protected
+No architecture deviation is established. Native record/payload correspondence
+and the separate aggregate observation codec were corrected after development
+diagnostics. Earlier independent reviews close the missing new-combination negative
+coverage; a subsequent exact-version inspection found a P1 and requires renewed
+exact-candidate review after repair. Actual current/no-Git results still require
+successful final execution.
+Issuer/source authentication, complete fresh protected
 histories, BP03 enforcement and BP04 physical proof remain external premises;
 serial fixtures do not demonstrate durable concurrency, installation, real
 activation or production maturity. Full Contract/Application remain open.

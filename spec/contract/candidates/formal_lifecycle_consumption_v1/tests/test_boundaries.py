@@ -99,6 +99,43 @@ class FormalLifecycleBoundaryTests(unittest.TestCase):
         self.assertEqual(caught.exception.code, 'original-source-equivocation')
         self.assertEqual(h.mod.history(), before)
 
+    def test_new_positive_source_revision_cannot_rebind_old_formal_decision(self):
+        h = Harness(self.base)
+        envelope = self.begin(h)
+        changed = h._formal_bundle('module', h.mod.config['native'], envelope)
+        new_source = None
+        for index, row in enumerate(changed['inputs']):
+            body = row['payload']
+            if body['role'] == 'security':
+                old_source = body['source']
+                new_source = copy.deepcopy(old_source)
+                new_source['revision'] = str(int(old_source['revision']) + 1)
+                new_source['digest'] = v.c.digest(
+                    ['ct68-security-fresh-positive', old_source, new_source['revision']])
+                changed['inputs'][index] = v.current_input(
+                    'security', new_source, 'permit', h.formal.model, h.admission,
+                    v.context('module', h.mod.config['native'], envelope, h.admission),
+                    envelope['request']['now'])
+                break
+        self.assertIsNotNone(new_source)
+        observed = h.mod.observe(envelope, formal=changed)
+        self.assertEqual(observed['payload']['status'], 'unknown')
+        result = h.mod.apply(envelope, observed['ref'], formal=changed)
+        self.assertEqual(h.module_outcome(result), 'unresolved')
+        self.assertIsNone(h.mod.native()._pending)
+        self.assertIsNone(h.mod.native()._installed)
+        snapshot = h.mod.snapshot()
+        self.assertEqual(snapshot['source_heads']['security'], new_source)
+        self.assertEqual(snapshot['source_outcomes'][v.digest([
+            'security', new_source['kind'], new_source['id'],
+            new_source['revision']])], [new_source['digest'], 'permit'])
+        newer_history = h.mod.history()
+        original = h._formal_bundle('module', h.mod.config['native'], envelope)
+        with self.assertRaises(ERRORS) as caught:
+            h.mod.observe(envelope, formal=original)
+        self.assertEqual(caught.exception.code, 'formal-source-rollback')
+        self.assertEqual(h.mod.history(), newer_history)
+
     def test_later_negative_source_cannot_be_replaced_by_old_positive(self):
         h = Harness(self.base)
         envelope = self.begin(h)
@@ -118,7 +155,13 @@ class FormalLifecycleBoundaryTests(unittest.TestCase):
         else:
             self.fail('protected security source missing')
         observed = h.mod.observe(envelope, formal=negative)
-        self.assertEqual(observed['payload']['status'], 'refuse')
+        self.assertEqual(observed['payload']['status'], 'unknown')
+        snapshot = h.mod.snapshot()
+        source = body['source']
+        self.assertEqual(snapshot['source_heads']['security'], source)
+        self.assertEqual(snapshot['source_outcomes'][v.digest([
+            'security', source['kind'], source['id'], source['revision']])],
+            [source['digest'], 'refuse'])
         adverse = h.mod.history()
         old_positive = h._formal_bundle('module', h.mod.config['native'], envelope)
         with self.assertRaises(ERRORS) as caught:

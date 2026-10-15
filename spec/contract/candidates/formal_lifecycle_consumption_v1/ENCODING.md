@@ -83,7 +83,13 @@ the full owned state. There are at most 32 events; aggregate encoding retains
 CT67's 32 MiB, 200,000-node, depth-96 and exact-JSON bounds, plus all native limits.
 The canonical configuration/journal is charged once; duplicated derived caches
 are compared strictly to reconstruction. The full staged state is checked before
-publication. Exact historical retry remains available at capacity. Before-commit failure changes
+publication. The private journal reducer executes only on newly reconstructed or
+isolated staged wrappers. It reuses the original native `_execute` reducer
+(schema, guards, source, CAS, idempotency and journal checks); it avoids a second
+native `apply` transaction/reconstruction inside that outer transaction. Public
+entry points retain pre/post full reconstruction, detached views, race checks,
+fault handling and atomic publication. Direct live-owner execution is unsupported.
+Exact historical retry remains available at capacity. Before-commit failure changes
 no lifecycle state; after-commit response loss resolves by exact historical retry.
 
 The observation is a distinct `ct68-lifecycle-observation` aggregate record.

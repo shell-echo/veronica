@@ -360,7 +360,12 @@ class Model:
             reading = copy.deepcopy(row['payload']); reading['status'] = self._knowledge(reading, envelope)
             api = m if self.config['role'] == 'module' else p
             self._owner._readings[api.command_digest(self._owner.config_digest, q)] = reading
-            output = self._owner.apply(envelope)
+            # _push runs only on a new reconstruction or an isolated staged
+            # wrapper. The outer transaction validates the complete wrapper
+            # before/after execution and owns fault handling/publication.
+            # Reuse every native reducer check without rebuilding its prefix
+            # again for each command inside that same reconstruction.
+            output = self._owner._execute(envelope)
             output.update(NO_GRANTS); output['historical_replay'] = False
             self._applications[q['idempotency']] = dict(event=copy.deepcopy(event), result=copy.deepcopy(output))
         need(len(self._events) < 32, 'event-limit')

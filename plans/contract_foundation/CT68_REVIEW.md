@@ -1,6 +1,6 @@
 # CT68 verification and review
 
-`in_progress / corrected-combination-verification`. Authority/reachable
+`in_progress / staged-reducer-combined-verification`. Authority/reachable
 scope are locked; source revision repair, final combined verification and local
 acceptance remain open. This record is Repository ProjectControl, not platform
 Gate/Evidence or an issued Contract.
@@ -44,7 +44,7 @@ The new positive-source-revision regression ran against the old core and failed
 with incorrect permit instead of unknown (1 method, 501.176 s; launcher exit 1).
 That is a reproduced defect, not passing evidence. The corrected consumer retains
 new source heads/outcomes and marks changed exact references unknown; final
-23-method current/no-Git suites and 3 overlapping core methods remain pending.
+24-method current/no-Git suites and 3 overlapping core methods remain pending.
 An old formal decision must become unknown for changed exact source refs while
 retaining the newer source head/outcome; a new formal owner decision is required. Both exact-candidate reviews must be renewed.
 
@@ -53,6 +53,18 @@ inherited CT67 prefix/invalid-result knowledge, and Module's uncommitted adverse
 observation versus its old native usable response as necessary boundaries. The
 candidate contains explicit checks and dedicated counterexamples; only final
 executed results may establish those checks as verified.
+
+The corrected-version combination reached five passing boundary methods in each
+current/no-Git suite but remained in its full positive lifecycle construction
+after over thirty minutes. All four runs were interrupted and all eight parent/
+child processes ended before the next edit; they are not final passing evidence.
+Static call-graph inspection and an independent nonwriter assessment confirmed
+that the wrapper was re-running native `apply` integrity/deepcopy inside each
+complete wrapper replay. The sole private staged/new-object call now reuses
+native `_execute`, retaining its business checks and outer complete pre/post
+reconstruction/fault/publication. A corruption/detached-view counterexample
+ensures public operations still reject tampered native state before execution.
+Both exact-candidate reviews and all four combined runs must be renewed.
 
 ## Limits and remaining work
 

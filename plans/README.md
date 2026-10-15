@@ -1,10 +1,11 @@
 # 实施切片计划索引
 
 [CT68 当前正式准入结果到 Module／Provider 生命周期的消费](CT68_FORMAL_ADMISSION_LIFECYCLE_CONSUMPTION.md)
-已独立索引，当前 `in_progress / corrected-combination-verification`。有限内部包路径、
+已独立索引，当前 `in_progress / staged-reducer-combined-verification`。有限内部包路径、
 同一正式准入身份、当前读取和 CT39／CT40 消费已形成候选；追加检查及独立语义复核发现
 一项 P1 来源版本替换缺陷。定向反例已复现错误 permit；修复保留新事实并使旧决定 unknown。
-旧组合验证中断、不计通过；新候选待重新完成 23 项测试、3 项重叠核心 fixture 和独立审查。
+旧组合验证中断、不计通过；长时间运行又暴露组合重放内的原生事务重复重建，现仅在隔离副本内复用原生 reducer，
+保留外层完整重建／原子发布。旧进程均已结束；新候选待 24 项测试、3 项重叠核心 fixture 和独立审查。
 未授权推送，完整 Contract 和 Application 仍未完成。
 
 [CT67 正式准入当前证明消费](CT67_FORMAL_ADMISSION_CURRENT_PROOF_CONSUMPTION.md)

@@ -2,7 +2,7 @@
 
 ## Status and phases
 
-`in_progress / corrected-combination-verification`. Indexed before Contract writes.
+`in_progress / staged-reducer-combined-verification`. Indexed before Contract writes.
 Authority and reachable interfaces remain locked. A subsequent main inspection
 and independent semantic recheck identified one P1: a new positive source revision
 can be consumed through an older decision that did not bind it. The isolated
@@ -11,7 +11,16 @@ jobs were interrupted, not passed. The corrected consumer is ready for renewed
 exact-candidate review and final current/no-Git execution.
 Any changed source reference must make that old decision unknown while preserving
 the observed higher source head/outcome; only a new formal owner decision can
-bind the new exact input versions. Final combined execution/reviews remain pending.
+bind the new exact input versions. Final combined execution/reviews remain pending. A long-running combination
+exposes redundant native prefix reconstruction inside each outer journal replay.
+Reuse native `_execute` only inside the private `_push` of a newly constructed or
+staged wrapper. The wrapper retains complete pre/post reconstruction, race check,
+before/after fault handling and publication; schema/guard/CAS/replay/native journal
+checks remain in the original reducer. Do not use this shortcut on a live owner.
+An explicit native corruption/detached-view counterexample is added. All previous
+combination processes ended before these edits; their partial results do not
+validate new bytes. Renew both exact-candidate reviews and all four current/no-Git
+24-method test / 3 overlapping core runs.
 Main owns requirements, architecture, critical implementation, integration and
 acceptance. Local implementation, verification, necessary independent review and
 commits are authorized; push is not authorized.

@@ -20,6 +20,24 @@ class FormalLifecycleBoundaryTests(unittest.TestCase):
             operation='install', target=h.mod_builder.binding(), old=None,
             rollback_target=None, old_installation=None), **options)
 
+    def test_native_owner_corruption_is_checked_before_staged_execution(self):
+        h = Harness(self.base)
+        envelope = self.begin(h)
+        original_head = copy.deepcopy(h.mod.native()._head)
+        detached = h.mod.native()
+        detached._head = ct40.ext('module-command', 'corrupt-detached')
+        self.assertEqual(h.mod.native()._head, original_head)
+        before = copy.deepcopy(h.mod._events)
+        h.mod._owner._head = ct40.ext('module-command', 'corrupt-owned')
+        with self.assertRaises(ERRORS) as observed:
+            h.mod.observe(envelope)
+        self.assertEqual(observed.exception.code, 'owned-state-integrity')
+        self.assertEqual(h.mod._events, before)
+        with self.assertRaises(ERRORS) as applied:
+            h.mod.apply(envelope, ct40.ext('ct68-lifecycle-observation', 'missing'))
+        self.assertEqual(applied.exception.code, 'owned-state-integrity')
+        self.assertEqual(h.mod._events, before)
+
     def test_complete_current_source_vector_is_required(self):
         h = Harness(self.base)
         envelope = self.begin(h)

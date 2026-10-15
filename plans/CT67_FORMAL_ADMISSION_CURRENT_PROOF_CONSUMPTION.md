@@ -2,7 +2,8 @@
 
 ## Status and phases
 
-`in_progress / finite-owner-reader-implementation`. Indexed before Contract writes.
+`accepted / formal-admission-current-proof-consumption-closed`. All three phases
+are complete; this slice has **0 remaining items**. Indexed before Contract writes.
 Main owns requirements, architecture, critical implementation, integration and
 acceptance. Local implementation, verification, independent review and commits
 are authorized; no push is authorized.
@@ -153,6 +154,15 @@ explicit test-owned exceptions, not permission to alter their source files. Veri
 syntax/local links, allowlist and git diff --check. All manual Python uses -I -S -B.
 Independent security/reliability and semantic findings must close before acceptance.
 
+Actual final current/no-Git runs each passed **18 tests and 2 overlapping core
+fixture methods**, with all four launchers exiting 0. The unchanged native
+CT45/CT51/CT52/CT53 regressions passed **38/35/43/20 tests**, 136 total. Both final
+independent reviews returned **0 P1 / 0 P2 / 0 P3**; no finding remains open.
+Complete accepted r27 consumption, source pins, 1,580 protected files, 10 runtime
+files, the 1,595-file no-Git export, actual nonsymlink paths, syntax/local links,
+allowlist and whitespace were checked. No environment was copied. Core methods
+are included in the full suite and are not added to its unique method count.
+
 ## Stops, rollback, deviations and remaining risks
 
 Stop affected writing for an authority/reachability/typed correspondence gap,
@@ -181,9 +191,15 @@ rejected, not folded into it. No issued record is rewritten, context comparison
 weakened or native source changed. This is fixture input alignment, not a new
 scope bridge or cross-Principal admission.
 
-Finite interface/authority correspondence is locked above. The first actual
-Module positive chain, runtime completion, final verification and independent
-reviews remain pending. Issuer/source authentication, protected
+Finite interface/authority correspondence and implementation are complete.
+Actual current/no-Git verification proves the complete positive chain admits
+without grants, while current positive BP05 proofs cannot override an independent
+security refusal. The final combination and reviews are closed; no item remains
+within this finite slice. Source-prefix validation now precedes deduplication and
+retention, including exact native policy type/context on unissued Gates. Missing
+native assessment data remains unknown. Full staged-state validation prevents an
+observation or admission from publishing an unreadable over-budget owner.
+Issuer/source authentication, protected
 BP03 decisions and complete fresh external histories remain premises. Serial
 simulation does not prove durable concurrency, real freeze/admission, physical
 lifecycle or production maturity. Formal activation-set/lifecycle and downstream

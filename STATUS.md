@@ -23,9 +23,10 @@ CT65 当前选择到 Context 重选／调度消费已完成有限组合并通过
 见 [交付计划](plans/CT65_SELECTION_CONTEXT_AND_DISPATCH_CONSUMPTION.md)。
 CT66 语义完成到技术用量入口已完成有限组合并通过两份最终独立复审，见
 [交付计划](plans/CT66_SEMANTIC_COMPLETION_AND_USAGE_CONSUMPTION.md)。
-CT67 正式准入当前证明消费正在实施，见
-[独立计划](plans/CT67_FORMAL_ADMISSION_CURRENT_PROOF_CONSUMPTION.md)。
-实际 Module 正链、最终组合验证及独立审查尚未完成。
+CT67 正式准入当前证明消费已完成有限组合并通过两份最终独立复审，见
+[交付计划](plans/CT67_FORMAL_ADMISSION_CURRENT_PROOF_CONSUMPTION.md)。
+当前／无 Git 各通过 18 项测试和 2 项重叠核心 fixture 方法；三个阶段完成，本切片剩余 0 项。
+所选单内部 surface／零公开 Profile 包的准入不授予安装、启用、配置、激活或生产许可；后继当前生命周期消费仍需独立规划。
 完整 Contract、Application、平台 Kernel freeze、Gate、部署和生产批准尚未交付。
 
 ## 当前已接受架构与信任输入

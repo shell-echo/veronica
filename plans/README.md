@@ -1,8 +1,13 @@
 # 实施切片计划索引
 
 [CT67 正式准入当前证明消费](CT67_FORMAL_ADMISSION_CURRENT_PROOF_CONSUMPTION.md)
-为 `in_progress / finite-owner-reader-implementation`。已锁定有限零 Profile／惯性包及实际 CT45／CT51／CT52／CT53
-当前 Gate／Evidence／freeze 对应；零公开目标不豁免 Kernel，也不自动证明非空正式链。
+已 `accepted / formal-admission-current-proof-consumption-closed`，三个阶段完成，本切片剩余 **0 项**。
+单内部 surface／零公开 Profile 的有限入口实际消费 CT51／52／53 当前 Gate／Evidence／freeze，
+复用 CT45 原生 owner 的独立 guard 和事务；零公开目标不豁免 Kernel，准入不授运行许可。
+当前／无 Git 各 **18 项测试、2 项核心 fixture 方法**（重叠）通过；未变 CT45／51／52／53
+回归 **38／35／43／20** 项通过。最终安全／可靠性与语义独立复审均 **0/0/0**。
+本地提交，未推送。下一优先独立规划正式准入决定的当前读取及 CT39／CT40 生命周期消费，
+先锁定实际可达范围；正式激活集合、非空部署、完整 Contract 和 Application 仍未完成。
 
 [CT66 语义完成到技术用量入口的消费边界](CT66_SEMANTIC_COMPLETION_AND_USAGE_CONSUMPTION.md)
 已 `accepted / semantic-usage-consumption-closed`，三个阶段完成，本切片剩余 **0 项**。
@@ -10,8 +15,8 @@
 语义结果不选择金额／许可／零用量，不改写历史来源，不替代唯一账本应用。
 当前／无 Git 各 **13 项测试、3 项核心 fixture 方法**（重叠）通过；未变 CT12／43／18／31
 回归 **42／31／73／33** 项通过；最终安全／可靠性与语义独立复审均 **0/0/0**。
-本地提交，未推送。下一优先独立规划正式准入 owner 对当前 Gate／Evidence／freeze 的消费，
-先按 r27 裁决可达范围；完整 Contract 和 Application 仍未完成。
+本地提交，未推送。所选正式准入 owner 的当前 Gate／Evidence／freeze 消费已由上方 CT67
+独立交付；完整 Contract 和 Application 仍未完成。
 
 [CT65 选择到 Context 与调度的消费边界](CT65_SELECTION_CONTEXT_AND_DISPATCH_CONSUMPTION.md)
 已 `accepted / selection-context-dispatch-consumption-closed`，三个阶段完成，本切片剩余 **0 项**。

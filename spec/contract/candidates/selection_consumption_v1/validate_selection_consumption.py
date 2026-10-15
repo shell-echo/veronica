@@ -258,13 +258,15 @@ class Model:
             matches=[r for r in db.data['current'] if r['kind']=='predicate' and (db.resolve(r)['role'],db.resolve(r)['issuer'],db.resolve(r)['request_digest'])==(role,issuer,c.digest(env['request']))]
             negative=negative or body['outcome']!='permit' or matches!=[proof];prior.append(proof)
         self._witnesses[c.digest(env['request'])]=copy.deepcopy(env)
+        # A qualified immutable proposal exists even when its predicates deny use.
+        self._generation+=1
         if negative:self._context_denied.add(c.key(prepared['qualification']['selection']))
         need(c.key(prepared['qualification']['selection']) not in self._context_denied,'context-current-denial')
         checked=c.validate(env,CS)
         application=c.record('context-application','ct65.context-application:'+c.digest([self._inputs['operation'],self._selection.config['scope'],event['idempotency']]),dict(issuer='BP01',previous=self._context_head,
             context=checked['context'],selection=prepared['qualification']['selection'],association=prepared['association'],qualification=prepared['qualification'],idempotency=event['idempotency']))
         publication=c.record('context-publication-intent',application['ref']['id'],dict(issuer='BP01',application=application['ref'],context=checked['context'],delivery='untransported'))
-        self._contexts.append(dict(rows=prepared['rows'],application=application,publication=publication));self._context_head=application['ref'];self._generation+=1
+        self._contexts.append(dict(rows=prepared['rows'],application=application,publication=publication));self._context_head=application['ref']
         self._context_current=dict(selection=prepared['qualification']['selection'],context=checked['context'],application=application['ref'])
         return dict(NO_GRANTS,path='A',fixture_context_applied=True,application=application['ref'],context=checked['context'],publication=publication['ref'])
 
@@ -336,8 +338,13 @@ class Model:
         else:
             need(type(event['now'] if kind=='context' else event['envelope']['request']['now']) is int,'time-type')
             now=event['now'] if kind=='context' else event['envelope']['request']['now'];need(self._now<=now<1000000,'time-range-or-rollback')
+            generation=self._generation;heads=copy.deepcopy(self._eligibility_heads)
             try:result=self._context_apply(event) if kind=='context' else self._dispatch_apply(event)
             except ERRORS as error:result=dict(NO_GRANTS,path='B',code=str(error))
+            if result['path']=='B' and (kind!='context' or self._generation==generation):
+                # Refused claims remain journaled, but only verified facts bind.
+                bindings=copy.deepcopy(self._bindings)
+                if kind=='dispatch' and heads!=self._eligibility_heads:bind(event['envelope']['guards'],bindings)
             self._now=now;self._replays[key]=dict(payload=payload,result=copy.deepcopy(result))
         if not historical:
             need(len(self._events)<24 and self._bytes+size<=4*1024*1024,'history-limit')

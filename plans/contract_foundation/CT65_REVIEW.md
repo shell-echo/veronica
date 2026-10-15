@@ -52,3 +52,20 @@ required before closeout.
 Final current/no-Git counts, protected bytes, exact candidate independent findings
 and final command termination are recorded here after actual verification. No
 component evidence grants platform maturity, physical execution or full Contract.
+
+The actual dispatch-denial and governed-reconciliation focused methods passed.
+A further actual-flow diagnosis found that a valid negative Context B bound its
+immutable proposal while leaving the version counter unchanged. Fresh selection
+then failed with reference-rebind despite independent positive predicates. The
+correction reserves qualified proposal versions even on refusal, while application
+head/publication still advance only on A. Unqualified refused claims remain in
+the command journal without becoming authoritative bindings; dispatch B retains
+only fully verified guard facts. Regression tests cover genuine negative retention,
+new-selection requalification and invalid-input refusal followed by legitimate
+Context/late observation. Final validation and fresh exact reviews remain pending.
+The independent security reviewer reproduced the unqualified managed-proof
+poisoning as P1: an invalid allowed=True eligibility at the next revision was
+refused, but occupied that revision in the binding ledger and blocked a legitimate
+late observation. Native attempt knowledge did not advance. The correction must
+close this reliability failure without admitting the substituted proof or hiding
+unknown effects. Earlier zero-finding reviews do not cover this newly found issue.

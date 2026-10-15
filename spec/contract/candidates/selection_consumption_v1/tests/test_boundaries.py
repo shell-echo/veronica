@@ -211,6 +211,115 @@ class SelectionConsumptionBoundaryTests(unittest.TestCase):
                 fresh = h.model.apply(h.context_event())
                 self.assertEqual(fresh['path'], 'B')
                 self.assertIsNone(h.model._context_head)
+                self.assertFalse(h.model._contexts)
+                self.assertNotIn('publication', refused)
+                self.assertNotIn('publication', fresh)
+                old_generation = h.model._generation
+                self.assertGreaterEqual(old_generation, 2)
+                reselection = h.select(first=h.second['ref'], reason='reselection')
+                self.assertEqual(h.model._selection.resolve(reselection['decision'])['selected'],
+                                 h.second['ref'])
+                new_event = h.context_event()
+                target = next(row for row in new_event['envelope']['database']['records']
+                              if row['ref']['kind']=='target')
+                self.assertGreater(int(target['ref']['revision']), old_generation)
+                applied = h.model.apply(new_event)
+                self.assertEqual(applied['path'], 'A')
+                self.assertTrue(applied['fixture_context_applied'])
+                self.assertEqual(h.model._generation, old_generation+1)
+                self.assertEqual(len(h.model._contexts), 1)
+                self.assertEqual(applied['publication'],
+                                 h.model._contexts[0]['publication']['ref'])
+                self.assertEqual(h.model._contexts[0]['publication']['payload']['delivery'],
+                                 'untransported')
+
+    def test_unqualified_context_refusal_does_not_bind_canonical_proposal(self):
+        h = self.h
+        h.select(first=h.first['ref'])
+        prepared = h.model._prepare_context(h.model._now)
+        target = next(row for row in prepared['rows'] if row['ref']['kind']=='target')
+        context = next(row for row in prepared['rows'] if row['ref']['kind']=='context')
+        wrong_target_body = copy.deepcopy(target['payload'])
+        wrong_target_body['limit'] = '6'
+        wrong_target = v.c.record('target', target['ref']['id'],
+                                  wrong_target_body, target['ref']['revision'])
+        wrong_context_body = copy.deepcopy(context['payload'])
+        wrong_context_body['target'] = wrong_target['ref']
+        wrong_context = v.c.record('context', context['ref']['id'],
+                                   wrong_context_body, context['ref']['revision'])
+        prepared['rows'] = [wrong_target, wrong_context]
+        prepared['database']['records'] = [wrong_target if row==target else
+            wrong_context if row==context else row
+            for row in prepared['database']['records']]
+        prepared['database']['current'] = [wrong_target['ref'] if ref==target['ref'] else
+            wrong_context['ref'] if ref==context['ref'] else ref
+            for ref in prepared['database']['current']]
+        prepared['request']['subject'] = wrong_context['ref']
+        wrong_envelope = h.context_envelope(prepared, oracle_nonce='wrong-limit')
+        self.assertEqual(v.c.validate(wrong_envelope, v.CS)['context'],
+                         wrong_context['ref'])
+        invalid = dict(kind='context', idempotency='ct65-wrong-limit-proposal',
+                       expected=h.model._context_head, now=h.model._now,
+                       envelope=wrong_envelope,
+                       qualification=prepared['qualification'])
+        rejected = h.model.apply(invalid)
+        self.assertEqual(rejected['path'], 'B')
+        self.assertIn('context-request-substitution', rejected['code'])
+        self.assertEqual(h.model._generation, 0)
+        self.assertIsNone(h.model._context_head)
+        self.assertFalse(h.model._contexts)
+        valid = h.context_event()
+        target = next(row for row in valid['envelope']['database']['records']
+                      if row['ref']['kind']=='target')
+        self.assertEqual(target['ref']['revision'], '1')
+        applied = h.model.apply(valid)
+        self.assertEqual(applied['path'], 'A')
+        self.assertTrue(applied['fixture_context_applied'])
+        self.assertEqual(h.model._generation, 1)
+        self.assertEqual(len(h.model._contexts), 1)
+
+    def test_invalid_managed_observation_does_not_poison_later_real_observation(self):
+        h = self.h
+        h.select(first=h.first['ref'])
+        self.assertEqual(h.context()['path'], 'A')
+        slot = h.slot(h.first['ref'])
+        self.assertEqual(h.dispatch(slot)['path'], 'A')
+        attempt = h.model._dispatch[slot]._attempts[0]
+        original_head = copy.deepcopy(h.model._eligibility_heads[slot])
+        evidence = h.observation(slot, 'not_sent')
+        envelope = h.dispatch_envelope(slot, 'observe', evidence=evidence)
+        managed = next(row for row in envelope['guards']
+                       if row['payload']['role']=='eligibility')
+        self.assertFalse(managed['payload']['allowed'])
+        tampered = copy.deepcopy(envelope)
+        body = copy.deepcopy(managed['payload'])
+        body['allowed'] = True
+        replacement = v.d.c.record('dispatch-guard', managed['ref']['id'],
+                                   body, managed['ref']['revision'])
+        tampered['guards'] = [replacement if row==managed else row
+                              for row in tampered['guards']]
+        native = h.model._dispatch[slot]
+        tampered['payload_digest'] = v.d.payload_digest(
+            native.config_digest, tampered['request'], tampered['guards'])
+        rejected_event = dict(kind='dispatch', slot=slot, envelope=tampered,
+                              cut=None)
+        rejected = h.model.apply(rejected_event)
+        self.assertEqual(rejected['path'], 'B')
+        self.assertIn('selection-eligibility-substitution', rejected['code'])
+        self.assertEqual(h.model._eligibility_heads[slot], original_head)
+        self.assertEqual(h.model._dispatch[slot]._attempts, [attempt])
+
+        observed = h.dispatch(slot, 'observe', evidence=evidence)
+        self.assertEqual(observed['path'], 'A')
+        self.assertEqual(h.model._dispatch[slot]._attempts, [attempt])
+        self.assertEqual(h.model._dispatch[slot].knowledge()['outcome']['disposition'],
+                         'not_dispatched')
+        history = h.model.history()
+        replay = h.model.apply(rejected_event)
+        self.assertEqual(replay['path'], 'B')
+        self.assertTrue(replay['historical_replay'])
+        self.assertEqual(h.model.history(), history)
+        self.assertEqual(h.model._dispatch[slot]._attempts, [attempt])
 
     def test_dispatch_denial_and_same_target_retry_do_not_authorize_fallback(self):
         h = self.h

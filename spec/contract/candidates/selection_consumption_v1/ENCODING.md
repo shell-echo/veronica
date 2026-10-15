@@ -69,6 +69,10 @@ and untransported publication-intent commit in one detached stage. A selection
 commit survives later Context refusal. Valid observed negative/conflicting Context
 predicates disqualify that selection's Context; omission or stale permit cannot
 revive it. A separately issued new selection requires fresh predicates.
+Exact source/target and independent predicate-chain verification reserves the
+proposal's immutable version, including negative/conflicting proposals. It does
+not advance the applied Context head or publish. A later separately selected
+target can therefore use a fresh version without rebinding the refused proposal.
 
 ## Complete dispatch knowledge and guarded attempt
 
@@ -124,6 +128,13 @@ one BP01 namespace; dispatch has one operation-scoped idempotency namespace shar
 across both target slots. Exact same-payload historical A/B returns only saved
 refs/disposition with fixture-applied flags false before fresh proof/currentness
 checks; changed payload conflicts. It cannot publish/consume/create an attempt.
+The binding ledger admits verified facts, not arbitrary refused claims. A
+Context B binds its references only after exact correspondence and full predicate
+closure verification. A dispatch B binds only its fully verified guard rows;
+substituted managed eligibility binds nothing new. Request/cut/evidence from an
+unqualified refusal remain in the command journal and cannot poison a later
+legitimate Context or late observation. Already bound immutable facts are always
+checked before new use, including on refused commands.
 
 Each fresh event stages a detached state and compares the outer current view across
 application. A race discards the stage while retaining independently committed

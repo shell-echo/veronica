@@ -76,6 +76,13 @@ normalize the two local authority references into one platform fact.
 
 The BP01 wrapper owns a Context application/current-head/publication journal and
 commits only after actual CT07 validation with unique current predicate closure.
+Its immutable proposal version advances after exact source/target correspondence
+and independent predicate-chain verification, including valid negative/conflicting
+decisions; only successful application changes the applied head/publication.
+Rejected unqualified claims remain in the command journal but do not become
+authoritative reference bindings. On dispatch refusal, only fully verified guard
+references may advance the observed proof ledger; arbitrary request/cut/evidence
+claims cannot prevent later valid observation of an existing attempt.
 Only its target-selection predicate is bound to actual CT42; other native BP01 and
 BP03 predicates remain protected, fresh inputs. Current CT32 final authorization
 guards retain all applicable grant/policy/credential/accounting obligations as
@@ -176,6 +183,9 @@ remain a protected source premise, not an anti-rollback service. Cover
 possibly-dispatched/response loss/conflicting outcomes,
 safe-action scope versus no-effect scope, fresh permissions, CAS/atomic failure,
 application-window races, changed idempotency payload and detached state/results.
+Also verify negative Context -> same-selection refusal -> fresh independent
+selection/Context application with a new immutable version, and malformed or
+substituted refused input followed by a legitimate Context/late observation.
 Run final identical tests/core fixtures current and no-Git with the separately
 admitted original tool root, no environment copy; run applicable unchanged CT42,
 CT07 and CT32 regressions plus selected CT40 checks as justified by the mapping.
@@ -206,6 +216,13 @@ retained the immutable proof. The projection must retain its own validated issue
 head even on B, and independent test oracle revisions must advance separately.
 Acceptance remains held for that correction, affected full validation and new
 exact candidate reviews; refusals must not be weakened to make tests pass.
+The focused dispatch-denial and governed-reconciliation tests now pass. Further
+actual-flow diagnosis exposed Context version reuse after a valid negative B:
+the immutable proposal was retained while the counter advanced only on A. Exact
+qualified proposals must reserve versions independently of application success.
+The same correction must keep rejected unqualified references out of the fact
+binding ledger, while retaining valid negative facts and late effect knowledge.
+Acceptance remains held for these reliability corrections and final verification.
 Physical authentication,
 source/effect completeness, durability/concurrency, other routing/Context/dispatch
 profiles, complete Contract and Application remain open, without a fixed overall

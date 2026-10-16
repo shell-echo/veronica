@@ -82,8 +82,14 @@ this refusal. The wrapper called the original budget predicate unchanged and onl
 measured a rejected append; it did not substitute a verdict.
 
 All 1,617 protected original files are unchanged and 1,632 tracked files match the
-complete no-Git export. Nonsymlink paths, AST/JSON/local links, write whitelist and
-`git diff --check` pass. No whole upstream regression suite was rerun: its source
+complete no-Git export. Nonsymlink paths, AST/JSON/local links and write whitelist
+checks pass. Working-tree and closeout-document `git diff --check` pass. The full
+slice diff check returns nonzero for one extra EOF blank line in the reducer.
+This reviewed nonsemantic formatting deviation is retained because removing it
+would change the runtime source Digest and invalidate the exact tested-byte
+reuse. The documentation review's inaccurate full-pass wording was corrected;
+the full-slice warning is not hidden or called a pass.
+No whole upstream regression suite was rerun: its source
 bytes remain pinned, and the selected actual called chain is exercised here;
 this does not broaden upstream historical coverage or Contract conformance.
 

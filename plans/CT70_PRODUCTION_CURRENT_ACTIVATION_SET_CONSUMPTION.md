@@ -174,7 +174,11 @@ This is 25+1 combined evidence, not a final single 26-method all-green process.
 The prior failed/superseded executions are not relabeled passing. Any broader
 source/shared-state change invalidates this selective reuse and requires affected
 new execution. All 1,617 protected original files and the 1,632-file no-Git export
-match; real paths, syntax, JSON, local links, whitelist and whitespace checks pass.
+match; real paths, syntax, JSON, local links and whitelist checks pass. Working-tree
+and closeout-document whitespace checks pass. The complete slice diff check is
+nonzero for one extra EOF blank line in the reducer. This reviewed nonsemantic
+formatting deviation is retained to preserve the exact tested runtime bytes and
+their locked Digest; no complete-slice whitespace pass is claimed.
 
 Two independent nonwriter exact-source reviews report 0/0/0. Their
 source review is distinct from the principal's actual execution. The reviewed

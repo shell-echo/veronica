@@ -318,6 +318,24 @@ def admission_projection(reference, member, module):
                     u.digest(payload), payload)['ref']
 
 
+def qualification_member_mapping(mapping, reference, body, module):
+    """Verify the entire Gate mapping, including its separately bound ref."""
+    member = body['members'][0]
+    payload = dict(state='known', activation_set=_activation_from_row(reference,body)['ref'],
+        members=[dict(activation=member_projection(reference,member)['ref'],
+                      admission=admission_projection(reference,member,module),
+                      module=module)])
+    need(type(mapping) is dict and type(mapping.get('ref')) is dict,
+         'actual-qualification-member-mapping')
+    identity = mapping['ref']
+    need(set(identity) == {'kind','owner','id','revision','digest'},
+         'actual-qualification-member-mapping')
+    role(identity, 'gate-module-map', 'BP02 Formal Admission Authority')
+    expected = g.mapping_projection('gate-module-map', 'BP02 Formal Admission Authority',
+                                   identity['id'], payload, identity['revision'])
+    need(mapping == expected, 'actual-qualification-member-mapping')
+
+
 def deployment_binding(config, data, model, member):
     reference, body = _set_row(model)
     need(member == body['members'][0], 'binding-original-member')
@@ -594,12 +612,9 @@ class Model:
                 formal = proof['reading']['formal']; module = formal['bp05']['module']
                 qualification = snapshot['_data']['predecessors'][0]['assessment']
                 set_owner = u.Model(proof['config'], proof['history'])
-                set_ref, set_body = _set_row(set_owner, reconstructed=True); member = set_body['members'][0]
-                expected_mapping = dict(state='known', activation_set=_activation_from_row(set_ref,set_body)['ref'],
-                    members=[dict(activation=member_projection(set_ref,member)['ref'],
-                                  admission=admission_projection(set_ref,member,s.subject_ref(module['subject'])),
-                                  module=s.subject_ref(module['subject']))])
-                need(qualification['mapping']['modules'] == expected_mapping, 'actual-qualification-member-mapping')
+                set_ref, set_body = _set_row(set_owner, reconstructed=True)
+                qualification_member_mapping(qualification['mapping']['modules'],
+                    set_ref, set_body, s.subject_ref(module['subject']))
                 predecessors = qualification['predecessors']
                 need(len(predecessors) == 1 and predecessors[0]['result'] == module['result'], 'actual-module-gate-predecessor')
             if data['evaluation'] is not None:

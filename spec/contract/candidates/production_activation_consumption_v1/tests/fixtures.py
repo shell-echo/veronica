@@ -122,6 +122,7 @@ def fast_schema_preflight():
                  members=[dict(activation=projected['members'][0], module=module,
                      admission=v.admission_projection(native, member, module))]))
         v.g.Schemas().check(mapping, 'modules')
+        v.qualification_member_mapping(mapping, native, body, module)
         bad_mapping = copy.deepcopy(mapping)
         bad_mapping['activation_set'] = native
         rejects_native(lambda: v.g.Schemas().check(bad_mapping, 'modules'), 'schema')

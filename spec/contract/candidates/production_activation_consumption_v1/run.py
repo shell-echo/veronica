@@ -114,7 +114,7 @@ with v.u.validation_construction_cache():
             else: yield child
     found=list(cases(suite));ids=[test.id() for test in found]
     assert found and len(ids)==len(set(ids)), 'missing/duplicate tests'
-    result=unittest.TextTestRunner(verbosity=2,failfast=True).run(unittest.TestSuite(found))
+    result=unittest.TextTestRunner(verbosity=2).run(unittest.TestSuite(found))
     good=result.wasSuccessful()
 assert v.u._DRAFT.__dict__['check_schema'] is v.u._META_DESCRIPTOR
 assert all(module.canonical is v.u._GATE_CANONICAL for module in v.u._CANONICAL_MODULES)

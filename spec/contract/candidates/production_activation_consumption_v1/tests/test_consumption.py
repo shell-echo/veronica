@@ -55,6 +55,29 @@ class PredicateTests(unittest.TestCase):
         self.assertTrue(v.history_room([{}]*23,{},'invalidate'))
         self.assertFalse(v.history_room([{}]*24,{},'invalidate'))
 
+    def test_complete_qualification_mapping_retains_ref_and_payload(self):
+        member=dict(activation=dict(ref=v.u.c.record('provider-activation-decision','native',{})['ref']),
+                    admission=v.u.c.record('formal-admission','admit',{})['ref'])
+        body=dict(issuer=v.u.f.OWNER,purpose='formal',members=[member])
+        native=v.u.c.record('formal-activation-set','set',body)['ref']
+        module=ref('module-subject','actual-module')
+        payload=dict(state='known',activation_set=v.set_projection(native,body)['ref'],
+            members=[dict(activation=v.member_projection(native,member)['ref'],
+                          admission=v.admission_projection(native,member,module),module=module)])
+        mapping=v.g.mapping_projection('gate-module-map','BP02 Formal Admission Authority','mapping',payload)
+        v.qualification_member_mapping(mapping,native,body,module)
+        for case in ('digest','member','owner','extra','payload-only'):
+            changed=copy.deepcopy(mapping)
+            if case=='digest':changed['ref']['digest']=v.digest('tampered')
+            elif case=='member':
+                substituted=copy.deepcopy(payload);substituted['members'][0]['module']=ref('module-subject','another-module')
+                changed=v.g.mapping_projection('gate-module-map','BP02 Formal Admission Authority','mapping',substituted)
+            elif case=='owner':changed['ref']['owner']='wrong-owner'
+            elif case=='extra':changed['extra']=True
+            else:changed.pop('ref')
+            with self.subTest(case=case),self.assertRaises(v.Rejection):
+                v.qualification_member_mapping(changed,native,body,module)
+
     def test_current_typed_environment_requires_exact_activation_fact(self):
         expected=ref('formal-activation-set','required-set',v.PROJECTION_OWNER)
         for case in ('exact','different','extra','unknown'):

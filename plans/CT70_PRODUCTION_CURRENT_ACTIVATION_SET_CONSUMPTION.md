@@ -165,3 +165,17 @@ environment with substituted activation facts, plus approved-owner failure and
 restoration behavior. This is a necessary same-environment/set join, not a new
 Environment authority or expansion of the finite profile. The running pair was
 interrupted before completion; it is not passing evidence.
+
+The subsequent actual pair built Deployment/qualification/Evaluation/readiness,
+passed the absent-proof method and failed the next method: the consumer compared
+the complete Gate module mapping (including its `ref`) with a payload-only
+dictionary. Correct the comparison by rebuilding the complete typed mapping from
+its explicit identity plus the exact expected original member/module payload.
+Add cheap complete-mapping positive and tamper/substitution negatives before
+another cold chain. Retain full equality, not a weaker partial-field assertion.
+The failed pair is not final validation; repeat final combined execution after
+the corrected candidate has independent review.
+After shared setup, collect all independent methods in one run rather than
+abandoning the suite at its first method error. Every method has a separate
+approval owner and restores temporary shared-file/patch mutations. Any failure
+still makes the whole process fail; no method, assertion or error is suppressed.

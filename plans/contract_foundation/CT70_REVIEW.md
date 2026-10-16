@@ -47,7 +47,7 @@ creates no fresh receipt or operational grant.
 
 ## Verification design and measured observations
 
-The finite suite contains **24 unique methods**: 6 predicate/projection/bounds
+The finite suite contains **25 unique methods**: 7 predicate/projection/bounds
 and typed-environment methods and 18 integration/boundary methods. Function-only
 vectors are not actual upstream proof. Each admitted child constructs one expensive shared
 CT67/68/69 plus deployment/Evaluation/readiness chain. Each method uses a separate
@@ -103,3 +103,16 @@ all invoke the binding. A cloned real environment owner is revoked at the same
 tick to verify sticky stop after restoration without changing the shared owner.
 This correction requires independent exact-source review and actual final
 execution. The pair interrupted for this correction is not passing evidence.
+
+## Complete qualification mapping comparison
+
+The next actual pair constructed the full nonempty chain and passed the
+absent-proof method, then failed the next method's first live action. The reader
+compared a complete Gate mapping containing `ref` to a payload-only dictionary.
+It now rebuilds the complete mapping from its explicit identity and the exact
+expected set/member/admission/Module payload and compares every field. Cheap
+native-Schema preflight and positive/tampered/substituted mapping vectors cover
+the seam. The launcher collects all independent methods after shared setup,
+retaining nonzero exit for any failure. Each failed pair executed two methods
+with one error (about 1,405/1,401 seconds); it is not final passing evidence.
+New exact review and current/no-Git final execution remain required.

@@ -47,9 +47,9 @@ creates no fresh receipt or operational grant.
 
 ## Verification design and measured observations
 
-The finite suite contains **22 unique methods**: 5 predicate/projection/bounds
-vectors and 17 integration/boundary methods. The function-only vectors are not
-actual upstream proof. Each admitted child constructs one expensive shared
+The finite suite contains **24 unique methods**: 6 predicate/projection/bounds
+and typed-environment methods and 18 integration/boundary methods. Function-only
+vectors are not actual upstream proof. Each admitted child constructs one expensive shared
 CT67/68/69 plus deployment/Evaluation/readiness chain. Each method uses a separate
 approval owner. Fixed immutable Gate/freeze/Evaluation projection construction is
 performed once and copied detached; every fresh approval/use still executes its
@@ -89,3 +89,17 @@ executed (about 2,129/2,128 seconds including setup). This is failed integration
 evidence. The corrected adapter must project the full original ref/issuer/set,
 retain all original bytes and validate field shapes before rebuilding the chain.
 The prior source-review result is not acceptance of this corrected mapping.
+
+## Current Environment activation join
+
+Independent security review of the first projection correction identified one
+P2: the generic current Gate environment reader does not assert the original
+CT50 activation fact. The production reader now checks the actual typed current
+environment, its deployment usage/context and known activation references
+against exactly the deployment's single projected set. Valid current CT50
+environments with different/extra/unknown activation facts are negative vectors.
+The actual positive integration method checks that approval, inspection and use
+all invoke the binding. A cloned real environment owner is revoked at the same
+tick to verify sticky stop after restoration without changing the shared owner.
+This correction requires independent exact-source review and actual final
+execution. The pair interrupted for this correction is not passing evidence.

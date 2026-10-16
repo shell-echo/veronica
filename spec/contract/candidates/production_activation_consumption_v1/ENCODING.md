@@ -32,7 +32,11 @@ They remain explicit authenticated-original-owner premises. The CT69 lifecycle
 environment alias never becomes a BP05 EnvironmentRevision. The actual CT67
 Module test environment remains with its Gate; the CT50 deployment environment
 is separately issued/checked, and propagated through qualification, Evaluation
-and readiness. CT67 Kernel/Contract/freeze aliases are recomputed from original
+and readiness. Every live production boundary reads the original typed CT50
+environment document and current assessment, requiring its known activation
+references to equal exactly the deployment's single projected set ref. Merely
+sharing an environment ref with a passed Gate does not prove that fact.
+CT67 Kernel/Contract/freeze aliases are recomputed from original
 actual refs; their Digest is never equated to a differently typed original ref.
 
 Each new issue/replace/inspect command first records a current-set observation.

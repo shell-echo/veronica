@@ -4,7 +4,8 @@ import unittest
 from unittest.mock import patch
 
 import validate_production_activation as v
-from fixtures import Harness, shared_chain, assert_independent_harness_templates
+from fixtures import (Harness, shared_chain, assert_independent_harness_templates,
+                      environment_fixture, ref)
 
 
 class PredicateTests(unittest.TestCase):
@@ -54,6 +55,27 @@ class PredicateTests(unittest.TestCase):
         self.assertTrue(v.history_room([{}]*23,{},'invalidate'))
         self.assertFalse(v.history_room([{}]*24,{},'invalidate'))
 
+    def test_current_typed_environment_requires_exact_activation_fact(self):
+        expected=ref('formal-activation-set','required-set',v.PROJECTION_OWNER)
+        for case in ('exact','different','extra','unknown'):
+            with self.subTest(case=case):
+                env=environment_fixture.Builder(name='ct70-fact-'+case,usage='deployment')
+                facts=copy.deepcopy(env.document['content']['facts'])
+                facts['activation']['references']=[copy.deepcopy(expected)]
+                if case=='different':facts['activation']['references'][0]['digest']=v.digest('different-set')
+                if case=='extra':facts['activation']['references']=v.ordered([*facts['activation']['references'],ref('formal-activation-set','extra-set',v.PROJECTION_OWNER)])
+                if case=='unknown':facts['activation']=dict(state='unknown',reason=ref('environment-gap-reason'))
+                env.document=env.environment(facts=facts)
+                env.create();checked=env.inspect(now=2)
+                reference=v.e.environment_ref(env.document)
+                deployment=dict(content=dict(environment=reference,formal_activation=dict(ref=expected)))
+                if case=='exact':
+                    v.deployment_environment_binding(env.model,checked['assessment'],deployment,2,env.config)
+                else:
+                    with self.assertRaises(v.Rejection) as error:
+                        v.deployment_environment_binding(env.model,checked['assessment'],deployment,2,env.config)
+                    self.assertEqual(error.exception.code,'deployment-environment-activation')
+
 
 class ConsumptionTests(unittest.TestCase):
     @classmethod
@@ -75,9 +97,11 @@ class ConsumptionTests(unittest.TestCase):
         self.assertEqual(c._rows['DeploymentQualificationGate']['assessment']['predecessors'][0]['result'],c.module_gate_result)
         self.assertEqual(c.evaluation_subject['content']['formal_activation'],c.formal_activation)
         self.assertNotEqual(c.environment_ref,c.set_model.resolve(c.set_ref)['environment'])
-        issued=h.apply(); self.assertEqual(issued['status'],'approved');self.grants_false(issued)
-        inspected=h.apply('inspect');self.assertEqual(inspected['status'],'approved')
-        used=h.consume(inspected['receipt']);self.assertEqual(used['status'],'approved');self.grants_false(used)
+        with patch.object(v,'deployment_environment_binding',wraps=v.deployment_environment_binding) as binding:
+            issued=h.apply(); self.assertEqual(issued['status'],'approved');self.grants_false(issued)
+            inspected=h.apply('inspect');self.assertEqual(inspected['status'],'approved')
+            used=h.consume(inspected['receipt']);self.assertEqual(used['status'],'approved');self.grants_false(used)
+            self.assertGreaterEqual(binding.call_count,3)
         self.assertNotEqual(used['receipt'],inspected['receipt'])
         with self.assertRaises(v.Rejection):h.consume(inspected['receipt'])
         row=h.model.resolve(issued['decision'])
@@ -177,6 +201,22 @@ class ConsumptionTests(unittest.TestCase):
                 h.apply('inspect')
             self.assertTrue(h.model._invalidated)
         finally: hidden.rename(path)
+        with self.assertRaises(v.Rejection):h.consume(checked['receipt'])
+        self.assertTrue(h.model._invalidated)
+
+    def test_actual_current_environment_revocation_stops_after_restoration(self):
+        h=self.h;h.apply();checked=h.apply('inspect')
+        env=copy.copy(self.chain.environment)
+        env.model=v.e.Model(env.config,env.model.history())
+        revoked=env.model.apply(env.envelope('revoke',now=self.chain.now))
+        self.assertTrue(revoked['applied'])
+        original=h.live['readiness']['live']
+        h.live['readiness']['live']=dict(original,environment=env.model)
+        try:
+            with self.assertRaises((*v.u.ERRORS,v.Rejection)):
+                h.apply('inspect')
+            self.assertTrue(h.model._invalidated)
+        finally:h.live['readiness']['live']=original
         with self.assertRaises(v.Rejection):h.consume(checked['receipt'])
         self.assertTrue(h.model._invalidated)
 

@@ -155,3 +155,13 @@ native set/ref/issuer into a private five-field encoding, retains the original
 bytes, and rechecks every mapping. No upstream Schema or authority is changed.
 The earlier source reviews do not cover this correction; exact corrected source
 review and fresh final-combination execution are required.
+
+Independent security review additionally found that a current deployment
+EnvironmentRevision was not checked for its exact activation fact. Add an
+explicit typed CT50 document/current-assessment check and require known
+activation references equal to the deployment's single projected set ref.
+The upstream generic Gate reader remains unchanged. Cover a valid same-scope
+environment with substituted activation facts, plus approved-owner failure and
+restoration behavior. This is a necessary same-environment/set join, not a new
+Environment authority or expansion of the finite profile. The running pair was
+interrupted before completion; it is not passing evidence.

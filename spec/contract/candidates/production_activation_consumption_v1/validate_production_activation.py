@@ -190,6 +190,21 @@ def evaluation_binding(model, subject, deployment, qualification, config):
     need(ordered([owned(row['execution']) for row in assessment['runs']]) == content['execution_coverage'], 'evaluation-execution-coverage')
 
 
+def deployment_environment_binding(model, assessment, deployment, now, config):
+    """Consume the CT50 activation fact, beyond a shared environment ref."""
+    need(type(model) is e.Model, 'live-deployment-environment-required')
+    body = deployment['content']; reference = body['environment']
+    content = model.document(reference)['content']
+    need(content['usage'] == 'deployment' and all(content[k] == config[k]
+         for k in ('scope', 'purpose')), 'deployment-environment-context')
+    activation = content['facts']['activation']
+    need(activation['state'] == 'known' and
+         activation['references'] == [body['formal_activation']['ref']],
+         'deployment-environment-activation')
+    need(model.assessment(assessment, reference, now, []),
+         'deployment-environment-current')
+
+
 def validate_data(data, config, schemas):
     schemas.check(data, 'data')
     dep = data['deployment']; dep_ref = s.subject_ref(dep, schemas.subject)
@@ -563,6 +578,11 @@ class Model:
     def _live(self, data, now, readiness=None, freeze=None, evaluation=None):
         if data['gate'] is not None:
             need(type(readiness) is dict, 'live-readiness-required')
+            live = readiness['live']
+            need(type(live) is dict, 'live-readiness-inputs')
+            deployment_environment_binding(live.get('environment'),
+                live.get('environment_assessment'), data['deployment'], now,
+                self.config)
             adapter = readiness['adapter']
             need(type(adapter) is v.GateAdapter and all(adapter.model.config[k] == self.config[k] for k in ('actor', 'scope', 'purpose')), 'gate-consumer-context')
             expected = gate_projection(adapter, readiness['receipt'], now, readiness['sources'], **readiness['live'])

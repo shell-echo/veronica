@@ -47,7 +47,11 @@ implicitly and requires a new proposal if those versions change.
 Set-level authorization/completeness/environment/effects remain separate guards.
 
 Independent observations retain adverse facts and owner/source high-water marks
-before a stale/failing action is refused. Unknown outranks conclusive refusal.
+before a stale/failing action is refused. They also retain each proposal's exact
+identity/revision/Digest, including when its action was never committed; a new
+payload cannot bypass adverse knowledge by rebinding that revision.
+Unknown outranks conclusive refusal, while a repeated conclusive refusal remains
+refusal rather than becoming unknown solely because it was already observed.
 An invalidated fixed proposal cannot revive from old positive proof; a new owner
 proposal is required. Issued immutable set revisions retain their exact member
 and dependency inputs; a current observation creates no operation, traffic,

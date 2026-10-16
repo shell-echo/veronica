@@ -224,15 +224,48 @@ class FormalSetBoundaryTests(unittest.TestCase):
         seen = h.observe(first, member=None)
         self.assertEqual(seen['payload']['status'], 'unknown')
         before = h.model.snapshot()
-        changed = h.proposal(member=self.member,
-                             application_closure=ct45.ext('application-kernel-closure',
-                                                           'other'))
-        reused = h.envelope(proposal=changed,
+        # Keep the proposal bytes identical: a fresh command with the old
+        # authorization source must be rejected for its command subject.
+        reused = h.envelope(proposal=first['request']['data']['proposal'],
                             source_revisions={role: 1 for role in v.f.SET_ROLES})
         with self.assertRaises(v.ERRORS) as caught:
             h.observe(reused, member=None)
         self.assertEqual(caught.exception.code, 'source-subject-rebind')
         self.assertEqual(h.model.snapshot()['heads'], before['heads'])
+        self.assertEqual(h.model.history(), before['events'])
+
+    def test_unapplied_proposal_ref_cannot_bind_new_payload_or_bad_digest(self):
+        h = Harness(self.lifecycle)
+        first = h.envelope(proposal=h.proposal(member=self.member))
+        seen = h.observe(first, member=None)
+        self.assertEqual(seen['payload']['status'], 'unknown')
+        before = h.model.snapshot()
+        original = first['request']['data']['proposal']
+        changed_payload = copy.deepcopy(original['payload'])
+        changed_payload['application_closure'] = ct45.ext(
+            'application-kernel-closure', 'different')
+        rebound = v.c.record('formal-activation-set-proposal',
+                             original['ref']['id'], changed_payload,
+                             original['ref']['revision'])
+        self.assertNotEqual(rebound['ref']['digest'], original['ref']['digest'])
+        changed = h.envelope(proposal=rebound)
+        self.assertTrue(all(int(row['payload']['source']['revision']) == 2
+                            for row in changed['guards']))
+        with self.assertRaises(v.ERRORS) as caught:
+            h.observe(changed, member=None)
+        self.assertEqual(caught.exception.code, 'proposal-reference-rebind')
+        self.assertEqual(h.model.snapshot()['heads'], before['heads'])
+        self.assertEqual(h.model.snapshot()['proposal_bindings'],
+                         before['proposal_bindings'])
+        self.assertEqual(h.model.history(), before['events'])
+        corrupt = copy.deepcopy(original)
+        corrupt['payload'] = changed_payload
+        with self.assertRaises(v.ERRORS) as caught:
+            h.observe(h.envelope(proposal=corrupt), member=None)
+        self.assertEqual(caught.exception.code, 'proposal-record-digest')
+        self.assertEqual(h.model.snapshot()['heads'], before['heads'])
+        self.assertEqual(h.model.snapshot()['proposal_bindings'],
+                         before['proposal_bindings'])
         self.assertEqual(h.model.history(), before['events'])
 
     def test_expired_actual_formal_input_does_not_make_set_current(self):

@@ -49,6 +49,11 @@ a native domain fact. The canonical config/journal has at most 16 events, 32 MiB
 all original native bounds remain in force. No dependency or proof is truncated.
 Rebuildable duplicate indexes/caches are compared strictly during reconstruction.
 
+Independent observation verifies each complete proposal record and retains its
+identity/revision/Digest before any action is committed. Rebinding an observed
+proposal revision is rejected even with new valid source inspections. This
+prevents an unapplied adverse proposal from being replaced under the same identity.
+
 Observe and apply stage complete journals and validate before publication. Apply
 reacquires the same live inputs; changed proof is independently retained before
 refusing an old receipt. Before-commit loss changes no action state; after-commit

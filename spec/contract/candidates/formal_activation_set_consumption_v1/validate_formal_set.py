@@ -180,6 +180,7 @@ class Model:
         self._owner = _Owner(native_config); self._events = []; self._latest = None
         self._observations = {}; self._applications = {}; self._seen = {}; self._heads = {}; self._outcomes = {}
         self._subjects = {}
+        self._proposal_bindings = {}
         self._formal_heads = {}; self._formal_outcomes = {}; self._formal_invalid = []; self._invalid = []; self._now = 0
         need(type(history) in (tuple, list) and len(history) <= 16, 'event-limit')
         for event in history:
@@ -187,7 +188,8 @@ class Model:
         digest([self.config, self._events])
     def _view(self): return dict(config=self.config, owner=self._owner._view(), events=self._events, latest=self._latest,
         observations=self._observations, applications=self._applications, seen=self._seen, heads=self._heads,
-        outcomes=self._outcomes, subjects=self._subjects, formal_heads=self._formal_heads, formal_outcomes=self._formal_outcomes,
+        outcomes=self._outcomes, subjects=self._subjects, proposal_bindings=self._proposal_bindings,
+        formal_heads=self._formal_heads, formal_outcomes=self._formal_outcomes,
         formal_invalid=self._formal_invalid, invalid=self._invalid, now=self._now)
     def _integrity(self):
         need(type(self._owner) is _Owner, 'native-owner-type')
@@ -214,6 +216,11 @@ class Model:
     def _knowledge(self, reading, envelope):
         need(set(reading) == {'status', 'formal_status', 'formal', 'module_config', 'probe', 'cuts', 'chain', 'sources', 'inspections', 'source_cut'}, 'reading-shape')
         need(reading['status'] in ('permit', 'refuse', 'unknown') and reading['formal_status'] in ('permit', 'refuse', 'unknown'), 'reading-status')
+        proposal = self._proposal(envelope); ref = proposal['ref']
+        need(proposal == c.record('formal-activation-set-proposal', ref['id'], proposal['payload'], ref['revision']), 'proposal-record-digest')
+        prior_digest = self._proposal_bindings.get(c.key(ref))
+        need(prior_digest is None or prior_digest == ref['digest'], 'proposal-reference-rebind')
+        self._proposal_bindings[c.key(ref)] = ref['digest']
         for name, cut in reading['cuts'].items():
             prior = self._seen.get(name)
             need(prior is None or prior['config'] == cut['config'] and len(cut['journal']) >= len(prior['journal'])
@@ -251,12 +258,16 @@ class Model:
             need(type(g['observed_at']) is int and type(g['expires_at']) is int and 0 <= g['observed_at'] < g['expires_at'], 'inspection-validity')
             by_role[key] = g['outcome'] if source == original and g['observed_at'] <= envelope['request']['now'] < g['expires_at'] else 'unknown'
         statuses.extend(by_role.get(key, 'unknown') for key in expected)
-        status = l.verdict(statuses); proposal = self._proposal(envelope)['ref']; key = digest(proposal)
+        status = l.verdict(statuses); key = digest(ref)
         if status != 'permit' and key not in self._invalid: self._invalid.append(key)
         elif status == 'permit' and key in self._invalid: status = 'unknown'
         return status
     def _read(self, envelope, member):
         q = self._envelope(envelope); proposal = self._proposal(envelope); body = self._owner._proposal_body(proposal)
+        ref = proposal['ref']
+        need(proposal == c.record('formal-activation-set-proposal', ref['id'], body, ref['revision']), 'proposal-record-digest')
+        known = self._proposal_bindings.get(c.key(ref))
+        need(known is None or known == ref['digest'], 'proposal-reference-rebind')
         need(len(body['members']) == 1 and body['required_instances'] == [body['members'][0]['instance']], 'single-complete-member-profile')
         need(body['members'][0]['dependencies'] == [], 'empty-dependency-profile')
         probe_owner = copy.deepcopy(self._owner); probe_owner._now = q['now']; guards = probe_owner._guards(envelope)

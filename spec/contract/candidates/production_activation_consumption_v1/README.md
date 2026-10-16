@@ -5,7 +5,8 @@ explicitly; original CT55/CT69 entries and CT56 assembly are unchanged.
 
 One actual CT69 current set contains one CT68 internal package Provider/member,
 with an explicit empty dependency closure and the same CT67 formal admission.
-The exact original set ref enters a physical CT49 DeploymentRevision. Its member
+A private five-field projection commits the complete original four-field set
+ref, issuer and payload for a physical CT49 DeploymentRevision. Its member
 uses a private, reproducible `formal-activation` projection; original lifecycle
 records, issuer/ref and complete member remain intact. The actual CT67 Module
 Gate is a DeploymentQualificationGate predecessor. Qualification, CT48

@@ -68,6 +68,75 @@ def _exact_identity(formal, *, evaluation=False):
         yield
 
 
+def fast_schema_preflight():
+    """Check the native-to-private ref shape before the costly real chain.
+
+    These synthetic records establish only schema compatibility. The current
+    CT69 issuer, set and Module proofs are checked later against live owners.
+    """
+    member = dict(activation=dict(ref=v.u.c.record(
+                      'formal-activation', 'ct70-preflight-member', {})['ref']),
+                  admission=ref('formal-module-admission', 'ct70-preflight'))
+    body = dict(issuer=v.u.f.OWNER, purpose='formal', members=[member])
+    native = v.u.c.record('formal-activation-set', 'ct70-preflight-set', body)['ref']
+    assert set(native) == {'kind', 'id', 'revision', 'digest'}
+    projected_record = v.set_projection(native, body)
+    projected = v._activation_from_row(native, body)
+    assert projected['ref'] == projected_record['ref']
+    assert projected_record['payload']['original_ref'] == native
+    assert projected_record['payload']['original_issuer'] == v.u.f.OWNER
+    assert projected_record['payload']['original_set'] == body
+    assert projected['ref']['owner'] == v.PROJECTION_OWNER
+
+    def rejects_native(operation, code):
+        try:
+            operation()
+        except (v.Rejection, v.e.Rejection, v.g.Rejection, v.s.Rejection) as error:
+            assert error.code == code, str(error)
+            return
+        raise AssertionError('native four-field CT69 ref crossed a typed schema')
+
+    environment = environment_fixture.Builder(
+        name='ct70-preflight-environment', usage='deployment')
+    facts = copy.deepcopy(environment.document['content']['facts'])
+    facts['activation']['references'] = [copy.deepcopy(native)]
+    rejects_native(lambda: environment.environment(facts=facts), 'schema')
+    facts['activation']['references'] = [copy.deepcopy(projected['ref'])]
+    environment.environment(facts=facts)
+
+    with gate_fixture.up49.Builder() as package:
+        content = copy.deepcopy(package.documents['DeploymentRevision']['content'])
+        content['formal_activation'] = copy.deepcopy(projected)
+        deployment = v.s.make_subject('DeploymentRevision',
+                                      'ct70-preflight-deployment', content,
+                                      schemas=package.schemas)
+        bad_content = copy.deepcopy(content)
+        bad_content['formal_activation']['ref'] = native
+        rejects_native(lambda: v.s.make_subject('DeploymentRevision',
+                       'ct70-preflight-deployment', bad_content,
+                       schemas=package.schemas), 'schema')
+        module = package.references['ModulePackageRevision']
+        mapping = v.g.mapping_projection('gate-module-map',
+            'BP02 Formal Admission Authority', 'ct70-preflight-map',
+            dict(state='known', activation_set=projected['ref'],
+                 members=[dict(activation=projected['members'][0], module=module,
+                     admission=v.admission_projection(native, member, module))]))
+        v.g.Schemas().check(mapping, 'modules')
+        bad_mapping = copy.deepcopy(mapping)
+        bad_mapping['activation_set'] = native
+        rejects_native(lambda: v.g.Schemas().check(bad_mapping, 'modules'), 'schema')
+        declaration = dict(deployment=v.s.subject_ref(deployment),
+                           **{name: content[name] for name in
+                              ('kernel', 'application', 'environment', 'scope')},
+                           activation_set=projected['ref'],
+                           members=projected['members'], state='required',
+                           valid_from=0, expires_at=1000)
+        v.formal_projection('ct70-preflight-declaration', declaration)
+        declaration['activation_set'] = native
+        rejects_native(lambda: v.formal_projection(
+            'ct70-preflight-declaration', declaration), 'schema-formal_payload')
+
+
 class Chain:
     """Current nonempty set and physical post-freeze Gate/Evaluation chain."""
 
@@ -82,6 +151,8 @@ class Chain:
         self.root = Path(self.temp.name)
         self._closed = False
         try:
+            fast_schema_preflight()
+            stage('typed schema preflight passed')
             self.lifecycle = set_fixture.shared_ready()
             stage('CT67/68 ready')
             self.formal = self.lifecycle.formal
@@ -165,7 +236,10 @@ class Chain:
 
     def _environment_and_deployment(self):
         activation = v.activation_projection(self.set_model)
-        assert activation['ref'] == self.set_ref and len(activation['members']) == 1
+        original = v.set_projection(self.set_ref, self.set_model.resolve(self.set_ref))
+        assert activation['ref'] == original['ref'] and len(activation['members']) == 1
+        assert original['payload']['original_ref'] == self.set_ref
+        assert original['payload']['original_issuer'] == v.u.f.OWNER
         self.formal_activation = copy.deepcopy(activation)
         with _exact_identity(self.formal):
             env = environment_fixture.Builder(name='ct70-deployment-environment',
@@ -173,7 +247,7 @@ class Chain:
         env.config['purpose'] = copy.deepcopy(self.formal.chain.gate_builder.config['purpose'])
         env.model = v.e.Model(env.config)
         facts = copy.deepcopy(env.document['content']['facts'])
-        facts['activation']['references'] = [copy.deepcopy(self.set_ref)]
+        facts['activation']['references'] = [copy.deepcopy(activation['ref'])]
         env.document = env.environment(facts=facts)
         created = env.create()
         assert created['applied'] and created['status'] == 'current'
@@ -220,7 +294,7 @@ class Chain:
             mapping['modules'] = v.g.mapping_projection(
                 'gate-module-map', 'BP02 Formal Admission Authority',
                 'ct70-exact-current-member',
-                dict(state='known', activation_set=self.set_ref,
+                dict(state='known', activation_set=self.formal_activation['ref'],
                      members=[dict(activation=projected,
                                    module=self.module_ref,
                                    admission=admission)]))

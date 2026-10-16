@@ -143,7 +143,7 @@ def formal_projection(identity, payload, revision='1', schemas=None):
     schemas = schemas or Schemas(); schemas.check(payload, 'formal_payload')
     need(payload['valid_from'] < payload['expires_at'], 'formal-validity'); unique(payload['members'])
     need(payload['state'] != 'required' or len(payload['members']) == 1, 'required-member-declaration')
-    role(payload['activation_set'], 'formal-activation-set', u.f.OWNER)
+    role(payload['activation_set'], 'formal-activation-set', PROJECTION_OWNER)
     for member in payload['members']: role(member, 'formal-activation', PROJECTION_OWNER)
     ident = dict(kind='deployment-module-requirements', owner='Deployment configuration authority', id=identity, revision=revision)
     return dict(ref=dict(ident, digest=digest(dict(encoding=ENCODING, identity=ident, payload=payload))), payload=copy.deepcopy(payload))
@@ -264,6 +264,18 @@ def _set_row(model, *, reconstructed=False):
     return reference, body
 
 
+def set_projection(reference, body):
+    # Native CT69 refs are four fields. This private five-field view commits
+    # their complete original identity, issuer and payload without renaming it.
+    need(set(reference) == {'kind','id','revision','digest'} and
+         body['issuer'] == u.f.OWNER and body['purpose'] == 'formal', 'native-set-reference')
+    need(reference == u.c.record('formal-activation-set', reference['id'], body,
+                                reference['revision'])['ref'], 'native-set-projection-integrity')
+    payload = dict(profile=PROFILE, original_ref=copy.deepcopy(reference),
+                   original_issuer=body['issuer'], original_set=copy.deepcopy(body))
+    return g.record('formal-activation-set', PROJECTION_OWNER, u.digest(payload), payload)
+
+
 def member_projection(reference, member):
     # A private deployment encoding, never a newly issued BP02 activation.
     payload = dict(profile=PROFILE, activation_set=reference, member=member,
@@ -278,7 +290,7 @@ def activation_projection(model):
 
 
 def _activation_from_row(reference, body):
-    return dict(ref=copy.deepcopy(reference),
+    return dict(ref=set_projection(reference,body)['ref'],
                 members=[member_projection(reference, body['members'][0])['ref']])
 
 
@@ -563,7 +575,7 @@ class Model:
                 qualification = snapshot['_data']['predecessors'][0]['assessment']
                 set_owner = u.Model(proof['config'], proof['history'])
                 set_ref, set_body = _set_row(set_owner, reconstructed=True); member = set_body['members'][0]
-                expected_mapping = dict(state='known', activation_set=set_ref,
+                expected_mapping = dict(state='known', activation_set=_activation_from_row(set_ref,set_body)['ref'],
                     members=[dict(activation=member_projection(set_ref,member)['ref'],
                                   admission=admission_projection(set_ref,member,s.subject_ref(module['subject'])),
                                   module=s.subject_ref(module['subject']))])

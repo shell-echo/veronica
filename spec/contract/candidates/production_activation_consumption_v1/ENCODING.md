@@ -8,8 +8,12 @@ nonempty activation and current-observation seams. Original CT55 source is not
 modified or silently upgraded. CT69 and all its original owner bytes remain
 unchanged; no new dependency or environment is introduced.
 
-Deployment retains CT69's exact original `formal-activation-set` ref, including
-its native `BP02-FormalAdmission` issuer encoding. CT49 requires a different
+The native CT69 set ref has exactly four fields and no owner. Its payload retains
+`issuer=BP02-FormalAdmission`. A private CT70 five-field `formal-activation-set`
+projection commits the complete original ref, issuer and set payload for the
+CT49/CT50/Gate boundary; its owner is explicitly the private projection namespace.
+The original native ref is never extended, renamed or represented as five fields.
+CT49 requires a different
 member discriminator from the native Provider activation. A private CT70
 `formal-activation` projection commits the full original member, exact set,
 original activation and original formal admission. Its owner is explicitly

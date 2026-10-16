@@ -36,7 +36,7 @@ class PredicateTests(unittest.TestCase):
             self.assertEqual(v.outcome(data,2,True,'permit'),'unresolved')
 
     def test_private_projection_commits_original_member_and_issuer(self):
-        ref=dict(kind='formal-activation-set',owner=v.u.f.OWNER,id='set',revision='1',digest=v.digest('set'))
+        ref=dict(kind='formal-activation-set',id='set',revision='1',digest=v.digest('set'))
         member=dict(activation=dict(ref=dict(kind='provider-activation-decision',id='native',revision='1',digest=v.digest('native'))),admission=dict(kind='formal-admission',id='admit',revision='1',digest=v.digest('admit')))
         row=v.member_projection(ref,member)
         self.assertEqual(row['ref']['owner'],v.PROJECTION_OWNER)
@@ -66,7 +66,12 @@ class ConsumptionTests(unittest.TestCase):
 
     def test_actual_nonempty_qualification_evaluation_readiness_and_approval(self):
         h=self.h; c=self.chain
-        self.assertEqual(c.deployment_doc['content']['formal_activation']['ref'],c.set_ref)
+        body=c.set_model.resolve(c.set_ref);projection=v.set_projection(c.set_ref,body)
+        self.assertEqual(c.deployment_doc['content']['formal_activation']['ref'],projection['ref'])
+        self.assertNotIn('owner',c.set_ref)
+        self.assertEqual(projection['payload']['original_ref'],c.set_ref)
+        self.assertEqual(projection['payload']['original_issuer'],v.u.f.OWNER)
+        self.assertEqual(projection['payload']['original_set'],body)
         self.assertEqual(c._rows['DeploymentQualificationGate']['assessment']['predecessors'][0]['result'],c.module_gate_result)
         self.assertEqual(c.evaluation_subject['content']['formal_activation'],c.formal_activation)
         self.assertNotEqual(c.environment_ref,c.set_model.resolve(c.set_ref)['environment'])

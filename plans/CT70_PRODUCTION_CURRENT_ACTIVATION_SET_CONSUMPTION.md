@@ -79,10 +79,14 @@ use only their existing test-owned scratch paths. All upstream bytes read-only.
 
 ## Locked implementation seam
 
-Preserve the original CT69 set ref in DeploymentRevision. A CT70-private
+Preserve the original four-field CT69 set ref and complete set payload in a
+CT70-private five-field projection for DeploymentRevision/Environment/Gate.
+The native issuer remains the original set payload issuer, not the projection
+owner. A CT70-private
 `formal-activation` projection commits that set, the complete member and original
 native Provider activation/admission refs. It is not a new BP02 decision.
-The native Gate mapping's historical admission-owner label is an explicit
+The native CT69 ref has no owner field; do not add one or equate it to a BP05
+five-field ref. The native Gate mapping's historical admission-owner label is an explicit
 encoding projection over the original formal admission; no original issuer is
 renamed. Retain the original record and verify its entire deterministic mapping.
 Use the actual CT67 ModulePackageRevision/ModuleAdmissionGate as a qualification
@@ -101,7 +105,10 @@ issue an approval successor. Bound aggregate histories without truncating proof.
 
 ## Verification
 
-Test a real same-Kernel/freeze Module admission/lifecycle/set followed by the
+Run a cheap native Schema preflight before expensive fixture construction,
+checking the actual native four-field refs, complete set/member projections and
+CT50/49/Gate/approval field shapes; synthetic preflight values are not domain
+proof. Test a real same-Kernel/freeze Module admission/lifecycle/set followed by the
 physical deployment, ModuleAdmission predecessor, qualification, Evaluation,
 readiness and independent approval chain. Build expensive shared upstream
 fixtures once per isolated child. Discover unique methods, run each once, and
@@ -137,3 +144,14 @@ deployment requirement/completeness and independent BP03/BP04 services remain
 premises. Durable concurrent owners, actual effects and all wider Contract and
 Application obligations require later independently indexed work. No fixed
 remaining project step count or new platform maturity is asserted.
+
+## Integration correction
+
+Both initial final-combination attempts reached the real current CT69 set, then
+failed before any test method when CT50 rejected a four-field native reference.
+The original set ref has no `owner`; prior descriptions of direct five-field
+consumption were incorrect. The corrected version explicitly projects the whole
+native set/ref/issuer into a private five-field encoding, retains the original
+bytes, and rechecks every mapping. No upstream Schema or authority is changed.
+The earlier source reviews do not cover this correction; exact corrected source
+review and fresh final-combination execution are required.

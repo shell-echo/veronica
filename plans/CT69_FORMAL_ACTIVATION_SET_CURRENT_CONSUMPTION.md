@@ -2,20 +2,22 @@
 
 ## Status and phases
 
-`in_progress / current-no-git-verification-pending`. Indexed before Contract writes.
+`in_progress / reconstruction-cost-and-verification`. Indexed before Contract writes.
 Main owns architecture, critical implementation, integration and acceptance.
 
 1. Accepted inputs, reachable member/dependency closure and current reader locked.
-2. Versioned Formal Admission owner seam and positive/negative fixtures written;
-   current/no-Git isolated core fixtures each passed 3 overlapping methods, including the
-   actual nonempty set assembly and current consumption.
+2. Versioned Formal Admission owner seam and positive/negative fixtures written.
+   Earlier current/no-Git core results each passed 3 overlapping methods; runtime
+   optimization changes their inputs, so rerun them on the final combination.
 3. Validate the same final current/no-Git combination, unchanged relevant regressions,
    two exact-candidate nonwriter reviews and authorized local delivery. No push.
-   Both static reviews are 0/0/0 and unchanged CT45 regression passed 38 methods;
-   both full suites failed the same fixture-premise assertion after 11 passed
-   methods. Correct the source-change fixture and run it first in each complete
-   24-method suite. Runtime implementation and the passed core call paths remain
-   unchanged; the test-only correction requires exact-candidate review.
+   Unchanged CT45 regression passed 38 methods. Earlier full suites failed on
+   two fixture preconditions; neither is passing evidence. The source-change
+   differential and fresh rollback guard chain retain their exact assertions.
+   Sixteen focused cache/bounds/drift tests passed. The final 40-method suite and
+   separate 3-method overlapping core suite require current/no-Git verification.
+   Earlier static reviews do not cover this performance correction; two exact
+   final-candidate independent reviews remain required before acceptance.
 
 ## Scope and locked finite profile
 
@@ -111,6 +113,55 @@ owned `plans/contract_foundation/.checks/ct69-*`. Original inputs remain read-on
 their tests may use only their existing test-owned scratch paths.
 
 ## Verification
+
+The owner authorized a bounded performance correction within this same slice.
+Profile representative construction/read/apply paths using the admitted runtime
+and standard-library profiling. Distinguish schema construction, journal replay,
+canonicalization and repeated validation with measured call counts and CPU time.
+Reuse only exact immutable validation work; each fresh boundary must still verify
+the complete current owner state, protected inputs and retained adverse knowledge.
+Do not cache a permit/current decision, omit replay/integrity assertions, trust a
+mutable view, or change upstream pinned code/locks. Compare the optimized and
+uncached paths on identical inputs, retain corruption and drift rejection, and
+add focused assertions that catch repeated reconstruction without wall-clock
+thresholds. Update this plan before extending any ownership boundary.
+
+The isolated CT69 CLI may additionally use a scoped adapter for the admitted
+Draft202012Validator's pure `check_schema` meta-validation. It may reuse only an
+exact schema/default-meta-validation context that already succeeded. All schema
+file reads, native feature/ref inspections, fresh Validator/Registry construction,
+data checks, journal replay and current proofs remain unchanged. Explicit custom
+checker arguments and unsupported/oversized keys go through the original method.
+Bound the private cache, do not retain failures, support nesting and exceptions,
+and restore the exact original classmethod before leaving the isolated process's
+validation scope. Do not edit installed tools or their locks. Verify changed and
+invalid schemas, default checker drift, restoration, cache-off equivalence and
+actual cold-check/hit counts. This adapter is part of the CT69 CLI identity; it
+does not redefine upstream or platform facts.
+
+The bounded cold-chain profile additionally identified repeated accepted-package
+verification and Gate canonical serialization inside Policy/Gate reconstruction.
+Cache the successful Blueprint check only against an exact fresh snapshot of the
+complete package tree and trust binding; drift must execute the original verifier.
+In the isolated CLI scope, exact plain JSON inputs may reuse a previously
+successful Gate canonical encoding. Preserve native bounds and type distinctions,
+do not retain failures, bound memory, and restore every original function alias.
+Changed data, package bytes, schema/checker context and native bounds must not hit
+old work. These are pure validation/encoding caches, never current owner verdicts.
+The proposed Policy/Gate integrity memo was rejected after review identified
+additional mutable Schema/Resource/Registry dependencies; it was not implemented.
+Their original full replay/data checks remain unchanged. To avoid duplicate cold
+upstream fixture construction, `verify` runs the full suite and then the separate
+overlapping core suite in the same isolated child. Each method still constructs
+its own set owner and reacquires current proof. Current and no-Git runs remain
+separate admitted child processes. Existing single-suite modes stay available.
+
+Preserve all existing domain assertions. Correct failing fixture prerequisites so
+the intended rollback branch is actually reached, including fresh command-bound
+guards/inspections; do not replace exact error assertions with broad rejection.
+Runtime changes invalidate prior CT69 execution evidence for the changed paths:
+rerun complete current/no-Git suites and core fixtures on the final same bytes,
+and obtain independent exact-candidate nonwriter review before local closeout.
 
 Prove an actual CT67→CT68→nonempty set chain first, with exact native records and
 unchanged decisions. Cover complete empty dependency closure, omitted/extra or

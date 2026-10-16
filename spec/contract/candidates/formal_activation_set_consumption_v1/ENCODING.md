@@ -49,6 +49,35 @@ a native domain fact. The canonical config/journal has at most 16 events, 32 MiB
 all original native bounds remain in force. No dependency or proof is truncated.
 Rebuildable duplicate indexes/caches are compared strictly during reconstruction.
 
+CT69 also retains a bounded process-private constructor cache, outside every
+owner view/history and domain record. It holds only successfully constructed
+empty CT45 owners or exact CT68 Module prefix reconstructions. The exact classes,
+current checked upstream/profile inputs, complete config, registration seed and
+prefix events must all match. Every use returns a detached deep copy, including
+the schema and registry contents; mutations to a returned owner cannot mutate a
+template. At most eight entries and 16 MiB of estimated serialized template
+payload are retained; an oversized result simply runs uncached. Cache clearing
+changes cost only. Original complete integrity/replay checks, current formal
+reads, current source inspections, adverse knowledge and race comparisons remain
+in place. No current verdict, permission or external issuer result is cached.
+
+The isolated CLI additionally scopes bounded successful Draft202012 meta-schema
+checks (64 entries/4 MiB of key payload) and Gate canonical bytes (1024 entries/
+8 MiB of key/output payload). Exact plain JSON keys preserve numeric/boolean
+types and reject surrogate-code-point aliases. Meta-schema, registry/default
+checker changes and native encoding-bound changes cannot reuse old success.
+Nondefault or unsupported inputs go through the original methods; failures are
+not cached. Native schema reads, Validator/Registry objects, data validation and
+all Policy/Gate integrity replay remain original. Nested/exception exit restores
+every original method alias. The launcher reuses accepted Blueprint verification
+only while a fresh complete package-tree byte snapshot is identical; its tree,
+path/revision/verifier binding and original trust constants remain required.
+
+`verify` executes the full suite and the separate overlapping core suite within
+one isolated child so the actual upstream cold fixture is prepared once. Current
+and no-Git combinations still run in separate admitted processes. This changes
+test preparation cost, not their domain assertions or protected-input premise.
+
 Independent observation verifies each complete proposal record and retains its
 identity/revision/Digest before any action is committed. Rebinding an observed
 proposal revision is rejected even with new valid source inspections. This

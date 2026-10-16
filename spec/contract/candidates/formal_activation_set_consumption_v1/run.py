@@ -19,6 +19,30 @@ BLUEPRINT = REPO / 'spec/blueprint/revisions' / REVISION
 BOOTSTRAP_SHA = '075cb07ba7a0c36bc5437d3f1ea78e65485f3cc7717919242b18bf5b361673c4'
 HELPER_SHA = 'f88989b2d9451f07f8df53ecd31c89afec1b417c6e743635afd82a8c947ee228'
 VERIFIER_SHA = '1d9c73add8b8bdd207fada0c8f858d0e31414ba258c6f2db9d0329dfc3a43f30'
+_BLUEPRINT_CACHE = None
+
+
+def _blueprint_snapshot():
+    if any(path.is_symlink() for path in (BLUEPRINT, *BLUEPRINT.parents)):
+        return None
+    snapshot = {}
+    total = 0
+    for path in sorted(BLUEPRINT.rglob('*')):
+        if path.is_symlink() or len(snapshot) >= 128:
+            return None
+        relative = str(path.relative_to(BLUEPRINT))
+        if path.is_dir():
+            snapshot[relative + '/'] = None
+            continue
+        if not path.is_file() or len(snapshot) >= 128:
+            return None
+        with path.open('rb') as source:
+            data = source.read(1024 * 1024 + 1)
+        total += len(data)
+        if len(data) > 1024 * 1024 or total > 8 * 1024 * 1024:
+            return None
+        snapshot[relative] = data
+    return (str(BLUEPRINT), str(REPO), REVISION, VERIFIER_SHA, snapshot)
 
 
 def checked(path, sha):
@@ -46,6 +70,10 @@ def load_checked(name, path, sha):
 
 
 def blueprint_check():
+    global _BLUEPRINT_CACHE
+    before = _blueprint_snapshot()
+    if before is not None and before == _BLUEPRINT_CACHE:
+        return
     verifier = load_checked('_ct69_blueprint_verifier', BLUEPRINT / 'verify_revision.py', VERIFIER_SHA)
     argv = sys.argv
     try:
@@ -60,6 +88,9 @@ def blueprint_check():
                 raise RuntimeError('CT69 accepted Blueprint input rejected')
     finally:
         sys.argv = argv
+    after = _blueprint_snapshot()
+    if before is not None and before == after:
+        _BLUEPRINT_CACHE = after
 
 
 def main():
@@ -67,17 +98,30 @@ def main():
         raise RuntimeError('Use trusted host Python -I -S -B')
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--tool-root', type=Path, default=REPO / 'tools/contract')
-    parser.add_argument('mode', choices=('fixtures', 'tests'))
+    parser.add_argument('mode', choices=('fixtures', 'tests', 'verify'))
     args = parser.parse_args()
     boundary = load_checked('_ct69_pinned_bootstrap', ROOT.parent / 'lineage_v1/run.py', BOOTSTRAP_SHA)
     python, site = boundary.verify_tools(args.tool_root)
     blueprint_check()
-    if args.mode == 'fixtures':
-        code = "import sys,runpy;sys.path.extend(sys.argv[1:3]);script=sys.argv[3];sys.argv=[script,'--self-test'];runpy.run_path(script,run_name='__main__')"
-        tail = [str(ROOT / 'validate_formal_set.py')]
-    else:
-        code = "import sys,unittest;sys.path.extend(sys.argv[1:3]);suite=unittest.defaultTestLoader.discover(sys.argv[3],pattern='test_*.py');assert suite.countTestCases()>0,'tests missing';r=unittest.TextTestRunner(verbosity=2,failfast=True).run(suite);sys.exit(not r.wasSuccessful())"
-        tail = [str(ROOT / 'tests')]
+    code = """import sys,unittest
+sys.path.extend(sys.argv[1:3])
+import validate_formal_set as v
+with v.validation_construction_cache():
+    patterns=[('tests','test_*.py'),('fixtures','test_consumption.py')] if sys.argv[4]=='verify' else [(sys.argv[4],'test_consumption.py' if sys.argv[4]=='fixtures' else 'test_*.py')]
+    for label,pattern in patterns:
+        print('CT69 suite:',label,flush=True)
+        suite=unittest.defaultTestLoader.discover(sys.argv[3],pattern=pattern)
+        assert suite.countTestCases()>0,'tests missing'
+        result=unittest.TextTestRunner(verbosity=2,failfast=True).run(suite)
+        if not result.wasSuccessful():
+            break
+    print('CT69 schema-definition checks:',v._SCHEMA_STATS,flush=True)
+    print('CT69 canonical encodings:',v._CANONICAL_STATS,flush=True)
+assert v._DRAFT.__dict__['check_schema'] is v._META_DESCRIPTOR,'schema adapter not restored'
+assert all(module.canonical is v._GATE_CANONICAL for module in v._CANONICAL_MODULES),'canonical adapter not restored'
+sys.exit(not result.wasSuccessful())
+"""
+    tail = [str(ROOT / 'tests'), args.mode]
     result = subprocess.run([str(python), '-I', '-S', '-B', '-c', code, str(site), str(ROOT), *tail],
                             cwd=REPO, env={'PATH': '/usr/bin:/bin', 'LC_ALL': 'C', 'LANG': 'C'})
     boundary.verify_tools(args.tool_root)

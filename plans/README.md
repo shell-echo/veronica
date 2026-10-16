@@ -1,10 +1,11 @@
 # 实施切片计划索引
 
 [CT69 正式激活集合对当前生命周期成员／依赖的消费](CT69_FORMAL_ACTIVATION_SET_CURRENT_CONSUMPTION.md)
-已 `in_progress / current-no-git-verification-pending`，已锁定单个真实 CT68 内部成员与显式空依赖闭包。
-CT45 正式 owner 消费入口和 24 个测试方法已写入；当前／无 Git 核心 fixture 各 3 项
-（与完整测试重叠）通过。两组完整测试同在来源版本夹具前提上失败；运行时未改，
-已修正夹具并保留原拒绝断言，完整重跑及测试增量复审待完成。
+已 `in_progress / reconstruction-cost-and-verification`，已锁定单个真实 CT68 内部成员与显式空依赖闭包。
+CT45 正式 owner 消费入口已写入。旧完整测试又在旧 guard 链先于来源回滚检查的夹具前提上失败；
+已保留精确回滚断言并修正前置链，已消除可安全复用的重复构造、Schema 元校验、包校验和编码。
+新增 16 项隔离／漂移／损坏／边界测试通过；最终 40 项及重叠核心 3 项的当前／无 Git 验证和
+精确候选独立复审待完成，旧核心及静态结果不作为新版本完整验收。
 非空依赖及 CT55 非空部署、完整 Contract 和 Application 仍开放。
 
 [CT68 当前正式准入结果到 Module／Provider 生命周期的消费](CT68_FORMAL_ADMISSION_LIFECYCLE_CONSUMPTION.md)

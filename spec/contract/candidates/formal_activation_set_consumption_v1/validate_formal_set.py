@@ -1,8 +1,13 @@
 #!/usr/bin/env python3
 """CT69 finite Formal Admission owner; no operation or production permission."""
 import copy
+from contextlib import contextmanager
 import hashlib
+import json
 from pathlib import Path
+import threading
+from collections import OrderedDict
+import jsonschema.validators as schema_validators
 import run as launcher
 import pins
 
@@ -14,6 +19,238 @@ f, m, p, c, need, digest = l.a.f, l.m, l.p, l.c, l.need, l.digest
 Rejection, ERRORS = l.Rejection, l.ERRORS
 PROFILE = 'ct69.formal-activation-set-v1'
 NO_GRANTS = dict(l.NO_GRANTS, fixture_current=False, historical_replay=False)
+
+# Process-private construction work, never currentness or a domain decision.
+# Every return is detached, including the first one. Full owner integrity and
+# current formal/source reads still execute at each original boundary.
+_TEMPLATE_CACHE_ENABLED = True
+_TEMPLATES = []
+_TEMPLATE_LIMIT = 8
+_TEMPLATE_BYTES = 16 * 1024 * 1024
+
+# A CLI-scoped adapter for successful schema-definition checks only. Native
+# schema readers/feature checks, fresh validators and all data checks still run.
+_DRAFT = c.Draft202012Validator
+_META_DESCRIPTOR = _DRAFT.__dict__['check_schema']
+_SCHEMA_CACHE_ENABLED = True
+_SCHEMA_CACHE = OrderedDict()
+_SCHEMA_LIMIT = 64
+_SCHEMA_BYTES = 4 * 1024 * 1024
+_SCHEMA_DEPTH = 0
+_SCHEMA_SEMANTICS = None
+_SCHEMA_LOCK = threading.RLock()
+_SCHEMA_STATS = dict(calls=0, cold=0, hits=0)
+_GATE_CANONICAL = l.a.g.canonical
+_CANONICAL_MODULES = (l.a.g, l.a.k.v, l.a.k)
+_CANONICAL_CACHE_ENABLED = True
+_CANONICAL_CACHE = OrderedDict()
+_CANONICAL_LIMIT = 1024
+_CANONICAL_BYTES = 8 * 1024 * 1024
+_CANONICAL_DEPTH = 0
+_CANONICAL_BINDING = None
+_CANONICAL_STATS = dict(calls=0, cold=0, hits=0)
+
+
+def _canonical_binding():
+    return (l.a.g.MAX_FRAME_BYTES, l.a.g.common.LIMIT,
+            l.a.g.common.json_value, l.a.g.common.rfc8785.dumps)
+
+
+def _cached_canonical(value):
+    with _SCHEMA_LOCK:
+        _CANONICAL_STATS['calls'] += 1
+        eligible = (_CANONICAL_CACHE_ENABLED and _CANONICAL_DEPTH
+                    and _canonical_binding() == _CANONICAL_BINDING
+                    and threading.current_thread() is threading.main_thread())
+        key = _schema_bytes(value) if eligible else None
+        if key is not None and key in _CANONICAL_CACHE:
+            _CANONICAL_CACHE.move_to_end(key)
+            _CANONICAL_STATS['hits'] += 1
+            return _CANONICAL_CACHE[key]
+        _CANONICAL_STATS['cold'] += 1
+        result = _GATE_CANONICAL(value)
+        if key is not None and len(key) + len(result) <= _CANONICAL_BYTES:
+            while _CANONICAL_CACHE and (len(_CANONICAL_CACHE) >= _CANONICAL_LIMIT
+                    or sum(len(k) + len(v) for k, v in _CANONICAL_CACHE.items())
+                    + len(key) + len(result) > _CANONICAL_BYTES):
+                _CANONICAL_CACHE.popitem(last=False)
+            _CANONICAL_CACHE[key] = result
+        return result
+
+
+@contextmanager
+def validation_construction_cache():
+    """Explicit isolated-CLI scope; no current/data/domain verdict is memoized."""
+    global _CANONICAL_DEPTH, _CANONICAL_BINDING
+    with schema_construction_cache():
+        with _SCHEMA_LOCK:
+            if _CANONICAL_DEPTH == 0:
+                need(all(module.canonical is _GATE_CANONICAL for module in _CANONICAL_MODULES), 'canonical-adapter-drift')
+                _CANONICAL_BINDING = _canonical_binding()
+                _CANONICAL_CACHE.clear()
+                _CANONICAL_STATS.update(calls=0, cold=0, hits=0)
+                for module in _CANONICAL_MODULES:
+                    module.canonical = _cached_canonical
+            _CANONICAL_DEPTH += 1
+        try:
+            yield
+        finally:
+            with _SCHEMA_LOCK:
+                _CANONICAL_DEPTH -= 1
+                if _CANONICAL_DEPTH == 0:
+                    drift = any(module.canonical is not _cached_canonical for module in _CANONICAL_MODULES)
+                    for module in _CANONICAL_MODULES:
+                        module.canonical = _GATE_CANONICAL
+                    _CANONICAL_CACHE.clear()
+                    _CANONICAL_BINDING = None
+                    need(not drift, 'canonical-adapter-drift')
+
+
+def _schema_semantics():
+    return (schema_validators.validator_for,
+            tuple(sorted(schema_validators._META_SCHEMAS.items())),
+            _DRAFT.FORMAT_CHECKER,
+            tuple(sorted(_DRAFT.FORMAT_CHECKER.checkers.items())),
+            _DRAFT.TYPE_CHECKER, _DRAFT.ID_OF, _DRAFT._APPLICABLE_VALIDATORS,
+            tuple(sorted(_DRAFT.VALIDATORS.items())))
+
+
+def _schema_bytes(value):
+    budget = [0, 0]
+    def plain(item, depth=0):
+        budget[0] += 1
+        if budget[0] > 50000 or depth > 96:
+            return False
+        if type(item) is dict:
+            return all(type(k) is str and plain(k, depth + 1) and plain(v, depth + 1)
+                       for k, v in item.items())
+        if type(item) is list:
+            return all(plain(v, depth + 1) for v in item)
+        if type(item) is str:
+            if len(item) > 1024 * 1024 - budget[1]:
+                return False
+            budget[1] += len(item.encode('utf-8'))
+            return budget[1] <= 1024 * 1024
+        if type(item) is int:
+            return abs(item) <= 9007199254740991
+        return item is None or type(item) in (bool, float)
+    try:
+        if not plain(value):
+            return None
+        raw = json.dumps(value, sort_keys=True, ensure_ascii=True,
+                         separators=(',', ':'), allow_nan=False).encode('ascii')
+        return raw if len(raw) <= 1024 * 1024 else None
+    except (TypeError, ValueError, RecursionError, OverflowError):
+        return None
+
+
+def _meta_check(cls, schema, *args, **kwargs):
+    return _META_DESCRIPTOR.__get__(None, cls)(schema, *args, **kwargs)
+
+
+def _cached_meta_check(cls, schema, *args, **kwargs):
+    with _SCHEMA_LOCK:
+        _SCHEMA_STATS['calls'] += 1
+        eligible = (_SCHEMA_CACHE_ENABLED and _SCHEMA_DEPTH and cls is _DRAFT
+                    and not args and not kwargs
+                    and schema_validators.validator_for(cls.META_SCHEMA, default=cls) is cls
+                    and threading.current_thread() is threading.main_thread()
+                    and _schema_semantics() == _SCHEMA_SEMANTICS)
+        key = (_schema_bytes(schema), _schema_bytes(cls.META_SCHEMA)) if eligible else None
+        if key is not None and None not in key:
+            if key in _SCHEMA_CACHE:
+                _SCHEMA_CACHE.move_to_end(key)
+                _SCHEMA_STATS['hits'] += 1
+                return None
+        else:
+            key = None
+        _SCHEMA_STATS['cold'] += 1
+        result = _meta_check(cls, schema, *args, **kwargs)
+        if key is not None:
+            size = sum(map(len, key))
+            while _SCHEMA_CACHE and (len(_SCHEMA_CACHE) >= _SCHEMA_LIMIT
+                    or sum(_SCHEMA_CACHE.values()) + size > _SCHEMA_BYTES):
+                _SCHEMA_CACHE.popitem(last=False)
+            if size <= _SCHEMA_BYTES:
+                _SCHEMA_CACHE[key] = size
+        return result
+
+
+_CACHED_META_DESCRIPTOR = classmethod(_cached_meta_check)
+
+
+@contextmanager
+def schema_construction_cache():
+    """Only the isolated CLI opts in; never persist or import cache contents."""
+    global _SCHEMA_DEPTH, _SCHEMA_SEMANTICS
+    need(threading.current_thread() is threading.main_thread(), 'schema-cache-thread')
+    with _SCHEMA_LOCK:
+        if _SCHEMA_DEPTH == 0:
+            need(_DRAFT.__dict__['check_schema'] is _META_DESCRIPTOR, 'schema-adapter-drift')
+            _SCHEMA_SEMANTICS = _schema_semantics()
+            _SCHEMA_CACHE.clear()
+            _SCHEMA_STATS.update(calls=0, cold=0, hits=0)
+            _DRAFT.check_schema = _CACHED_META_DESCRIPTOR
+        _SCHEMA_DEPTH += 1
+    try:
+        yield
+    finally:
+        with _SCHEMA_LOCK:
+            _SCHEMA_DEPTH -= 1
+            if _SCHEMA_DEPTH == 0:
+                drift = _DRAFT.__dict__['check_schema'] is not _CACHED_META_DESCRIPTOR
+                _DRAFT.check_schema = _META_DESCRIPTOR
+                _SCHEMA_CACHE.clear()
+                _SCHEMA_SEMANTICS = None
+                need(not drift, 'schema-adapter-drift')
+
+
+def _construction_inputs():
+    for name, sha in pins.UPSTREAM.items():
+        launcher.checked(ROOT.parent / name, sha)
+    return [inputs(), l.inputs(), l.a.inputs(), f.contract_inputs(),
+            m.contract_inputs(), p.contract_inputs()]
+
+
+def _constructed(family, arguments, factory):
+    """Reuse only a successful exact constructor; replay/current reads stay live."""
+    if not _TEMPLATE_CACHE_ENABLED:
+        return factory()
+    binding = _construction_inputs()
+    schema_context = (_schema_semantics(), _schema_bytes(_DRAFT.META_SCHEMA))
+    if (schema_context[1] is None or
+            schema_validators.validator_for(_DRAFT.META_SCHEMA, default=_DRAFT) is not _DRAFT):
+        return factory()
+    constructor = f.Model if family == 'ct45-empty' else l.Model
+    native_type = f.Model if family == 'ct45-empty' else l._Module
+    for index, entry in enumerate(_TEMPLATES):
+        if (entry['family'] == family and entry['constructor'] is constructor
+                and entry['native_type'] is native_type and m.same(entry['binding'], binding)
+                and m.same(entry['schema_context'], schema_context)
+                and m.same(entry['arguments'], arguments)):
+            _TEMPLATES.append(_TEMPLATES.pop(index))
+            return copy.deepcopy(entry['value'])
+    value = factory()  # No failed/partial construction is retained.
+    need(type(value) is constructor and
+         (family == 'ct45-empty' or type(value._owner) is native_type), 'construction-type')
+    schema = value.schemas if family == 'ct45-empty' else value._owner.schemas
+    size = len(repr((arguments, value._view(), schema.validator.schema)).encode('utf-8'))
+    if size <= _TEMPLATE_BYTES:
+        while _TEMPLATES and (len(_TEMPLATES) >= _TEMPLATE_LIMIT
+                or sum(x['size'] for x in _TEMPLATES) + size > _TEMPLATE_BYTES):
+            _TEMPLATES.pop(0)
+        _TEMPLATES.append(dict(family=family, constructor=constructor, native_type=native_type,
+                               binding=copy.deepcopy(binding),
+                               schema_context=schema_context,
+                               arguments=copy.deepcopy(arguments),
+                               value=copy.deepcopy(value), size=size))
+    return value
+
+
+def _module_replay(config, seed=(), history=()):
+    args = dict(role='module', config=config, seed=list(seed), history=list(history))
+    return _constructed('ct68-module', args,
+                        lambda: l.Model('module', config, seed, history))
 
 
 def inputs():
@@ -107,7 +344,7 @@ def _chain(module, provider, member=None):
         cut = reading['cuts']['module-lifecycle']
         need(cut['config'] == digest(module.config) and len(module._events) >= len(cut['journal'])
              and [digest(x) for x in module._events[:len(cut['journal'])]] == cut['journal'], 'member-module-prefix')
-        historical = l.Model('module', mc, module.config['seed'], module._events[:len(cut['journal'])])
+        historical = _module_replay(mc, module.config['seed'], module._events[:len(cut['journal'])])
         need(historical._owner._installed == installation['ref'] and historical._owner._enabled == records['enabling']['ref']
              and historical._proof() == reading['module_cut'], 'member-module-predecessor')
     env = environment(mc['environment'])
@@ -140,7 +377,16 @@ def member_projection(module, provider): return copy.deepcopy(_chain(module, pro
 class _Owner(f.Model):
     def __init__(self, config, readings=None, history=(), schemas=None):
         self._readings = copy.deepcopy(readings or {}); self._set_revision = None
-        super().__init__(config, history, schemas)
+        if schemas is not None:
+            super().__init__(config, history, schemas)
+            return
+        base = _constructed('ct45-empty', config, lambda: f.Model(config))
+        self.__dict__.update(base.__dict__)
+        need(type(history) in (list, tuple) and len(history) <= 16, 'history-limit')
+        for event in history:
+            before = len(self._history)
+            self._execute(event)
+            need(len(self._history) == before + 1, 'duplicate-history-command')
     def _integrity(self):
         expected = _Owner(self.config, self._readings, self._history, self.schemas)
         need(m.same(self._view(), expected._view()), 'native-owner-integrity')
@@ -228,7 +474,7 @@ class Model:
             self._seen[name] = copy.deepcopy(cut)
         statuses = [reading['status'], reading['formal_status']]
         if reading['formal'] is not None:
-            scratch = l.Model('module', reading['module_config'])
+            scratch = _module_replay(reading['module_config'])
             scratch._seen = copy.deepcopy(self._seen); scratch._source_heads = copy.deepcopy(self._formal_heads)
             scratch._source_outcomes = copy.deepcopy(self._formal_outcomes); scratch._invalid = copy.deepcopy(self._formal_invalid)
             statuses.append(scratch._knowledge(reading['formal'], reading['probe']))

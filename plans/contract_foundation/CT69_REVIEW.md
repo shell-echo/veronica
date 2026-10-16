@@ -1,7 +1,7 @@
 # CT69 verification and independent review
 
-Status: runtime static review complete; source-version test correction awaits
-exact-candidate review and complete current/no-Git reruns.
+Status: performance correction implemented; final current/no-Git execution and
+exact-candidate independent review remain pending.
 See the [independent plan](../CT69_FORMAL_ACTIVATION_SET_CURRENT_CONSUMPTION.md).
 
 ## Current scope
@@ -15,14 +15,17 @@ a deployment/environment approval. CT55 nonempty deployment is outside scope.
 
 ## Evidence
 
-Unchanged original CT45 isolated regression passed **38 methods**. Current CT69
-and no-Git standalone core fixtures each passed **3 methods**, both with validator
+Unchanged original CT45 isolated regression passed **38 methods**. Earlier CT69
+current and no-Git standalone core fixtures each passed **3 methods**, both with validator
 exit 0: the actual
 nonempty set assembly/current consumption, missing member proof and independent
 set-guard refusal. The 3 methods overlap the 24-method suite; they are not added
 to its unique count. Both full suites stopped after 12 methods with the same
 fixture-premise failure (11 passed); neither is a passing complete-suite result.
-Corrected complete current/no-Git 24-method suites remain pending.
+Later corrected full runs each stopped after 13 methods on an old guard-chain
+precondition before the intended rollback assertion. Final current/no-Git
+40-method suites and separate overlapping 3-method core suites remain pending.
+Earlier core results and static reviews do not validate the changed runtime.
 Development probes, interrupted runs and source-changing
 runs are not final passing evidence.
 
@@ -34,8 +37,8 @@ must never be described as a newly executed full CT68 suite.
 ## Review and findings
 
 Two independent nonwriter reviews inspected the exact committed implementation
-and its subsequent test-only assertion changes. Final security/reliability and
-semantic static conclusions are each **0 P1 / 0 P2 / 0 P3**. Neither reviewer
+and its subsequent test-only assertion changes. Their earlier security/reliability
+and semantic static conclusions were each **0 P1 / 0 P2 / 0 P3**. Neither reviewer
 substituted static inspection for execution of the final test suite.
 
 One P1 was reproduced: an observed but unapplied proposal could reuse the same
@@ -59,10 +62,11 @@ The final test assertions exercise a changed positive source with an old receipt
 require a new independent observation before application, retain the newer source
 knowledge, reject rollback, and explicitly cover changed-payload replay and stale
 CAS with unchanged native action state. The final boundary suite has 21 methods
-and the unchanged core suite has 3, for 24 unique methods. Both reviewers confirmed
+and the core suite has 3, for 24 domain methods. Both earlier reviewers confirmed
 that standalone core fixtures do not import the changed boundary test file;
-their unchanged runtime/fixture/core inputs remain valid for the same final
-combination. Passing execution results are still required before acceptance.
+the unchanged runtime/fixture/core inputs for that earlier combination.
+The performance correction adds 16 methods, for 40 unique methods; all changed
+runtime paths require new execution evidence and exact-candidate review.
 
 ## Full-suite fixture correction
 
@@ -78,9 +82,45 @@ The corrected test explicitly checks unchanged-source journal growth still
 consumes the same set, then advances native `security` with `source_revisions`.
 It verifies the actual old/new source refs and resulting set source cuts before
 retaining the old-set `unknown`/`unresolved` and new-proposal positive assertions.
-It runs first within the complete suite. Runtime/fixture/core files are unchanged;
+It runs first within the complete suite. For that earlier correction, runtime/fixture/core files were unchanged;
 the passed 3-method core modes remain evidence for those unchanged call paths.
-The test-only correction and PG result update still require exact-candidate review.
+Both independent exact-candidate reviews of the test-only correction and PG
+result update are **0 P1 / 0 P2 / 0 P3**. Their commands ended without writes or
+extra test launches. They confirmed the unchanged core call paths and event
+limits; only actual complete-suite results can close runtime verification.
+
+## Reconstruction cost and current correction
+
+The next failure reused the old set envelope after an unresolved apply had
+advanced its native guard heads. The fixture now creates a fresh consume envelope
+and command-bound inspections while the actual lifecycle owner still presents
+the old source. It retains the exact `source-rollback` assertion, newer high-water
+knowledge and a complete unchanged-state comparison after refusal.
+
+A bounded 60-second cold-chain profile measured 65 Policy constructions, 53
+Policy integrity checks, 92 Blueprint checks and about 69,000 Gate canonical
+calls. Schema-definition reuse alone had 1,442 hits and was insufficient: nested
+replay repeatedly verifies immutable metadata and encodes the same inputs.
+An identical-input 10-owner construction/snapshot microbenchmark measured CPU
+17.90 seconds uncached and 1.10 seconds with constructor reuse; this is not a
+complete-suite speedup claim.
+
+CT69 now reuses only successful exact constructor templates, complete fresh
+Blueprint byte snapshots, schema-definition validation and canonical bytes.
+Caches are process-private, bounded, drift-aware and discardable; returned
+templates/validators/registries are detached. CLI scopes restore all original
+method aliases. No current verdict, data validation or native Policy/Gate
+integrity check is memoized. A proposed broader integrity memo was rejected
+after independent design review identified additional mutable Schema/Registry
+dependencies, and was not implemented. `verify` runs full and overlapping core
+suites in one isolated child to prepare the real upstream fixture only once.
+
+Sixteen focused tests passed, covering cache-off equivalence, complete Module
+seed/history, corruption, exact inputs, failed construction, bounds, mutation,
+schema/default checker/registry drift, unsupported inputs and nested/exception
+restoration. Canonical keys explicitly avoid a valid Unicode scalar/surrogate
+pair alias. Final 40-method/current/no-Git and overlapping core evidence, plus two
+exact final-candidate independent reviews, remain required.
 
 ## Remaining premises
 

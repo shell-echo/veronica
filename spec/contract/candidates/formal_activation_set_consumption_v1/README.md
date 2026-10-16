@@ -35,7 +35,15 @@ revive. New owner proposals do not bypass invalid formal decisions or source rol
 ```sh
 /usr/bin/python3 -I -S -B spec/contract/candidates/formal_activation_set_consumption_v1/run.py fixtures
 /usr/bin/python3 -I -S -B spec/contract/candidates/formal_activation_set_consumption_v1/run.py tests
+/usr/bin/python3 -I -S -B spec/contract/candidates/formal_activation_set_consumption_v1/run.py verify
 ```
+
+`verify` runs all tests followed by the separate overlapping core fixtures in one
+isolated child, reusing the real upstream fixture preparation. Each method still
+creates its own set owner and reads current proof. The CLI scopes bounded reuse
+of successful exact schema-definition checks and Gate canonical encodings, then
+restores the original methods. All native data, replay and currentness checks run;
+no current verdict is cached. Single-suite modes remain available.
 
 No copied environment. No code execution/installation, Credential release,
 physical allocation, work dispatch, business permission, public port activation,

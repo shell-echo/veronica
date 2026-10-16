@@ -1,5 +1,6 @@
 """The nonempty CT67/CT68 activation set is a current owner observation."""
 import unittest
+from unittest.mock import patch
 
 import validate_formal_set as v
 from fixtures import Harness, shared_ready
@@ -34,6 +35,14 @@ class FormalSetConsumptionTests(unittest.TestCase):
         self.assertNotEqual(assemble['request']['idempotency'],
                             consume['request']['idempotency'])
         self.assertEqual(len(h.model.history()), 4)
+        # Constructor reuse must preserve the complete real positive journal,
+        # not merely the empty-owner shape checked by the focused cache tests.
+        history = h.model.history()
+        with patch.object(v, '_TEMPLATE_CACHE_ENABLED', False), \
+                patch.object(v, '_SCHEMA_CACHE_ENABLED', False), \
+                patch.object(v, '_CANONICAL_CACHE_ENABLED', False):
+            uncached = v.Model(h.config, history)
+        self.assertTrue(v.m.same(uncached.snapshot(), h.model.snapshot()))
 
     def test_missing_member_proof_is_unresolved_and_not_a_set(self):
         h = Harness(self.lifecycle)

@@ -219,11 +219,21 @@ class FormalSetBoundaryTests(unittest.TestCase):
         self.assertIsNone(h.model.status()['issued_set'])
         key = payload['owner_role'] + '.' + payload['role']
         self.assertEqual(h.model.snapshot()['heads'][key], source)
-        before = h.model.history()
+        # The unresolved apply advanced the native set guard chain. Use its
+        # current predecessor and a fresh command-bound inspection while the
+        # actual lifecycle owner still presents the old protected source.
+        rollback_envelope = h.envelope('consume')
+        rollback_bundle = h.bundle(rollback_envelope)
+        rollback_inspection = next(row for row in rollback_bundle['inspections']
+                                   if row['payload']['owner_role'] + '.' +
+                                   row['payload']['role'] == key)
+        self.assertEqual(rollback_inspection['payload']['source'], old['payload']['source'])
+        self.assertNotEqual(rollback_inspection['payload']['source'], source)
+        before = h.model.snapshot()
         with self.assertRaises(v.ERRORS) as caught:
-            h.observe(envelope, member=original)
+            h.observe(rollback_envelope, member=rollback_bundle)
         self.assertEqual(caught.exception.code, 'source-rollback')
-        self.assertEqual(h.model.history(), before)
+        self.assertEqual(h.model.snapshot(), before)
         self.assertEqual(h.model.snapshot()['heads'][key], source)
 
     def test_unapplied_set_observation_preserves_source_subject(self):

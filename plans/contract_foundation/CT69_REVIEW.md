@@ -115,12 +115,21 @@ after independent design review identified additional mutable Schema/Registry
 dependencies, and was not implemented. `verify` runs full and overlapping core
 suites in one isolated child to prepare the real upstream fixture only once.
 
-Sixteen focused tests passed, covering cache-off equivalence, complete Module
+Twenty-two focused tests passed, covering cache-off equivalence, complete Module
 seed/history, corruption, exact inputs, failed construction, bounds, mutation,
 schema/default checker/registry drift, unsupported inputs and nested/exception
 restoration. Canonical keys explicitly avoid a valid Unicode scalar/surrogate
-pair alias. Final 40-method/current/no-Git and overlapping core evidence, plus two
+pair alias. Final 46-method/current/no-Git and overlapping core evidence, plus two
 exact final-candidate independent reviews, remain required.
+
+The performance candidate's independent review identified incomplete transitive
+Schema inputs (P2) and default Registry context (P3). Corrections now recheck the
+capability/lineage locked bytes and exact schema directory, and snapshot the
+captured/default Registry graphs including typed anchors and mutable contents.
+Six added regressions cover warm-template file/closure/symlink drift, original
+rejection after resource mutation, default Registry replacement and anchor/spec
+distinctions. Focused 22-method execution passed; final independent review and
+complete current/no-Git execution on this correction are still pending.
 
 ## Remaining premises
 

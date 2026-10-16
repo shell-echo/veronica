@@ -92,6 +92,52 @@ class SchemaConstructionTests(unittest.TestCase):
             self.assertLessEqual(len(v._SCHEMA_CACHE), v._SCHEMA_LIMIT)
             self.assertLessEqual(sum(v._SCHEMA_CACHE.values()), v._SCHEMA_BYTES)
 
+    def test_default_registry_globals_cannot_hit_warm_success(self):
+        good = {'title': 'ct69-default-registries'}
+        with v.schema_construction_cache():
+            v._SCHEMA_CACHE.clear()
+            with patch.object(v, '_meta_check', wraps=v._meta_check) as original:
+                v._DRAFT.check_schema(good)
+                v._DRAFT.check_schema(good)
+                self.assertEqual(original.call_count, 1)
+                for name in ('_REMOTE_WARNING_REGISTRY', 'SPECIFICATIONS'):
+                    registry = v.c.Registry(retrieve=v.c.no_retrieve)
+                    with patch.object(v.schema_validators, name, registry):
+                        v._DRAFT.check_schema(good)
+                        v._DRAFT.check_schema(good)
+                self.assertEqual(original.call_count, 5)
+
+    def test_default_resource_mutation_replays_original_rejection(self):
+        good = {'title': 'ct69-resource-contents'}
+        with v.schema_construction_cache():
+            v._DRAFT.check_schema(good)
+            resource = v.schema_validators.SPECIFICATIONS.contents(
+                'https://json-schema.org/draft/2020-12/meta/validation')
+            with patch.dict(resource, {'not': {}}, clear=True):
+                with self.assertRaises(SchemaError):
+                    v._meta_check(v._DRAFT, good)
+                for _ in range(2):
+                    with self.assertRaises(SchemaError):
+                        v._DRAFT.check_schema(good)
+            v._DRAFT.check_schema(good)
+
+    def test_registry_context_includes_typed_anchors_and_resource_specification(self):
+        uri = 'urn:veronica:ct69:registry-context'
+        resource = v.c.Resource.from_contents({'$schema': v._DRAFT.META_SCHEMA['$schema']})
+        def registry(anchor, actual=resource):
+            return v.c.Registry(resources={uri: actual}, anchors={(uri, 'a'): anchor})
+        plain = v.Anchor('a', resource)
+        dynamic = v.DynamicAnchor('a', resource)
+        first = v._registry_context(registry(plain))
+        second = v._registry_context(registry(dynamic))
+        # Compare payload as well as identity, so registry replacement alone
+        # cannot satisfy this assertion about anchor semantics.
+        self.assertNotEqual(first[2], second[2])
+        opaque = v.c.Resource.opaque(resource.contents)
+        third = v._registry_context(registry(v.Anchor('a', opaque), opaque))
+        self.assertNotEqual(first[1:], third[1:])
+        self.assertIsNone(v._registry_context(v.c.Registry().with_resource(uri, v.c.Resource.opaque(object()))))
+
 
 if __name__ == '__main__':
     unittest.main()

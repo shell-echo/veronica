@@ -1,5 +1,8 @@
 """Exact constructor reuse must not hide validation or share mutable state."""
 import copy
+import io
+import json
+from pathlib import Path
 import unittest
 from unittest.mock import patch
 from jsonschema.exceptions import SchemaError
@@ -110,6 +113,66 @@ class ReconstructionTests(unittest.TestCase):
         before = model.snapshot()
         v._TEMPLATES.clear()
         self.assertTrue(v.m.same(model.snapshot(), before))
+
+    def test_warm_templates_reject_transitive_schema_bytes_drift(self):
+        config, seed = self.builder.mod.cfg, self.builder.mod.m.history()
+        factories = (lambda: v._Owner(self.config), lambda: v._module_replay(config, seed))
+        paths = [v.m.cap.ROOT / 'schemas/capability.schema.json'] + [
+            v.c.reuse.ROOT / 'schemas' / (name + '.schema.json') for name in v.m.cap.LINEAGE_PINS]
+        original_open = Path.open
+        for factory in factories:
+            factory()
+            before = len(v._TEMPLATES)
+            for path in paths:
+                with self.subTest(path=path.name):
+                    schema = json.loads(path.read_bytes())
+                    schema['not'] = {}
+                    for definition in schema.get('$defs', {}).values():
+                        if type(definition) is dict:
+                            definition['not'] = {}
+                    if path.name == 'fixture.schema.json':
+                        # This schema is constructed but not selected by this
+                        # config; invalid meta-syntax must still be observed.
+                        schema['type'] = 9
+                    raw = json.dumps(schema).encode('utf-8')
+                    def changed_open(actual, *args, **kwargs):
+                        return io.BytesIO(raw) if actual == path else original_open(actual, *args, **kwargs)
+                    with patch.object(Path, 'open', changed_open):
+                        with patch.object(v, '_TEMPLATE_CACHE_ENABLED', False):
+                            with self.assertRaises(v.ERRORS + (SchemaError,)):
+                                factory()
+                        with self.assertRaisesRegex(RuntimeError, 'CT69 input byte drift'):
+                            factory()
+                    self.assertEqual(len(v._TEMPLATES), before)
+
+    def test_warm_templates_reject_lineage_directory_and_symlink_drift(self):
+        v._Owner(self.config)
+        root = v.c.reuse.ROOT / 'schemas'
+        original_iterdir, original_symlink = Path.iterdir, Path.is_symlink
+        def extra_entry(actual):
+            values = list(original_iterdir(actual))
+            return iter(values + [root / 'unexpected']) if actual == root else iter(values)
+        with patch.object(Path, 'iterdir', extra_entry):
+            with self.assertRaises(v.ERRORS) as caught:
+                v._Owner(self.config)
+            self.assertEqual(caught.exception.code, 'construction-lineage-closure')
+        def linked(actual):
+            return actual == root or original_symlink(actual)
+        with patch.object(Path, 'is_symlink', linked):
+            with self.assertRaises(v.ERRORS) as caught:
+                v._Owner(self.config)
+            self.assertEqual(caught.exception.code, 'construction-lineage-path')
+
+    def test_warm_template_cannot_hide_default_registry_resource_mutation(self):
+        v._Owner(self.config)
+        resource = v.schema_validators.SPECIFICATIONS.contents(
+            'https://json-schema.org/draft/2020-12/meta/validation')
+        with patch.dict(resource, {'not': {}}, clear=True):
+            with patch.object(v, '_TEMPLATE_CACHE_ENABLED', False):
+                with self.assertRaises(SchemaError):
+                    v._Owner(self.config)
+            with self.assertRaises(SchemaError):
+                v._Owner(self.config)
 
 
 if __name__ == '__main__':

@@ -14,7 +14,7 @@ Main owns architecture, critical implementation, integration and acceptance.
    Unchanged CT45 regression passed 38 methods. Earlier full suites failed on
    two fixture preconditions; neither is passing evidence. The source-change
    differential and fresh rollback guard chain retain their exact assertions.
-   Sixteen focused cache/bounds/drift tests passed. The final 40-method suite and
+   Twenty-two focused cache/bounds/drift tests passed. The final 46-method suite and
    separate 3-method overlapping core suite require current/no-Git verification.
    Earlier static reviews do not cover this performance correction; two exact
    final-candidate independent reviews remain required before acceptance.
@@ -155,6 +155,16 @@ upstream fixture construction, `verify` runs the full suite and then the separat
 overlapping core suite in the same isolated child. Each method still constructs
 its own set owner and reacquires current proof. Current and no-Git runs remain
 separate admitted child processes. Existing single-suite modes stay available.
+
+Independent review found two additional cache-equivalence gaps before acceptance:
+constructor reuse must recheck CT09's pinned capability schema and CT02's exact
+schema directory closure/bytes, including nonsymlink paths. Meta-validation and
+constructor context must include the Validator's captured default Registry and
+both jsonschema default Registry globals, their resources/specifications/contents,
+typed anchors, uncrawled sets and retrieval functions. Unknown or oversized
+contexts bypass reuse. Add warm-cache drift regressions using test-owned copies
+or restored mocks, without mutating original inputs. Interrupted runs are not
+passing evidence; rerun both final combinations after these findings close.
 
 Preserve all existing domain assertions. Correct failing fixture prerequisites so
 the intended rollback branch is actually reached, including fresh command-bound

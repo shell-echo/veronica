@@ -8,6 +8,8 @@ from pathlib import Path
 import threading
 from collections import OrderedDict
 import jsonschema.validators as schema_validators
+from referencing._core import Anchor, Specification
+from referencing.jsonschema import DynamicAnchor
 import run as launcher
 import pins
 
@@ -106,8 +108,54 @@ def validation_construction_cache():
                     need(not drift, 'canonical-adapter-drift')
 
 
+def _registry_context(registry):
+    """Snapshot the admitted immutable containers and mutable resource contents."""
+    if type(registry) is not c.Registry or len(registry) > 64 or len(registry._anchors) > 128:
+        return None
+    size = 0
+    def resource_context(resource):
+        nonlocal size
+        if type(resource) is not c.Resource or type(resource._specification) is not Specification:
+            return None
+        raw = _schema_bytes(resource.contents)
+        if raw is None:
+            return None
+        size += len(raw)
+        if size > 4 * 1024 * 1024:
+            return None
+        spec = resource._specification
+        return (type(resource), spec.name, spec.id_of, spec.subresources_of,
+                spec.maybe_in_subresource, spec._anchors_in, raw)
+    resources, anchors = [], []
+    if any(type(uri) is not str for uri in registry._resources):
+        return None
+    for uri, resource in sorted(registry._resources.items()):
+        context = resource_context(resource)
+        if context is None:
+            return None
+        resources.append((uri, context))
+    for key, anchor in registry._anchors.items():
+        if (type(key) is not tuple or len(key) != 2 or any(type(k) is not str for k in key)
+                or type(anchor) not in (Anchor, DynamicAnchor) or type(anchor.name) is not str):
+            return None
+        context = resource_context(anchor.resource)
+        if context is None:
+            return None
+        anchors.append((key, type(anchor), anchor.name, context))
+    if any(type(uri) is not str for uri in registry._uncrawled):
+        return None
+    return (id(registry), tuple(resources), tuple(sorted(anchors)),
+            tuple(sorted(registry._uncrawled)), registry._retrieve)
+
+
 def _schema_semantics():
-    return (schema_validators.validator_for,
+    default = next(field.default for field in _DRAFT.__attrs_attrs__ if field.name == '_registry')
+    registries = tuple(_registry_context(registry) for registry in
+                       (default, schema_validators._REMOTE_WARNING_REGISTRY,
+                        schema_validators.SPECIFICATIONS))
+    if None in registries:
+        return None
+    return (registries, schema_validators.validator_for,
             tuple(sorted(schema_validators._META_SCHEMAS.items())),
             _DRAFT.FORMAT_CHECKER,
             tuple(sorted(_DRAFT.FORMAT_CHECKER.checkers.items())),
@@ -155,6 +203,7 @@ def _cached_meta_check(cls, schema, *args, **kwargs):
                     and not args and not kwargs
                     and schema_validators.validator_for(cls.META_SCHEMA, default=cls) is cls
                     and threading.current_thread() is threading.main_thread()
+                    and _SCHEMA_SEMANTICS is not None
                     and _schema_semantics() == _SCHEMA_SEMANTICS)
         key = (_schema_bytes(schema), _schema_bytes(cls.META_SCHEMA)) if eligible else None
         if key is not None and None not in key:
@@ -208,6 +257,15 @@ def schema_construction_cache():
 def _construction_inputs():
     for name, sha in pins.UPSTREAM.items():
         launcher.checked(ROOT.parent / name, sha)
+    for name, sha in m.CAP_PINS.items():
+        launcher.checked(m.cap.ROOT / name, sha)
+    lineage_root = c.reuse.ROOT / 'schemas'
+    need(not any(path.is_symlink() for path in (lineage_root, *lineage_root.parents))
+         and lineage_root.is_dir(), 'construction-lineage-path')
+    need({path.name for path in lineage_root.iterdir()} ==
+         {name + '.schema.json' for name in c.reuse.IDS}, 'construction-lineage-closure')
+    for name, sha in m.cap.LINEAGE_PINS.items():
+        launcher.checked(lineage_root / (name + '.schema.json'), sha)
     return [inputs(), l.inputs(), l.a.inputs(), f.contract_inputs(),
             m.contract_inputs(), p.contract_inputs()]
 
@@ -218,7 +276,7 @@ def _constructed(family, arguments, factory):
         return factory()
     binding = _construction_inputs()
     schema_context = (_schema_semantics(), _schema_bytes(_DRAFT.META_SCHEMA))
-    if (schema_context[1] is None or
+    if (None in schema_context or
             schema_validators.validator_for(_DRAFT.META_SCHEMA, default=_DRAFT) is not _DRAFT):
         return factory()
     constructor = f.Model if family == 'ct45-empty' else l.Model

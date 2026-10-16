@@ -66,6 +66,11 @@ checks (64 entries/4 MiB of key payload) and Gate canonical bytes (1024 entries/
 8 MiB of key/output payload). Exact plain JSON keys preserve numeric/boolean
 types and reject surrogate-code-point aliases. Meta-schema, registry/default
 checker changes and native encoding-bound changes cannot reuse old success.
+Constructor reuse rechecks pinned transitive capability/lineage schema bytes and
+the exact nonsymlink lineage directory closure. Meta-validation and template
+contexts snapshot the captured default Registry and both jsonschema Registry
+globals, including resources, contents, specifications, typed anchors, uncrawled
+sets and retrieval functions. Unsupported or oversized contexts run uncached.
 Nondefault or unsupported inputs go through the original methods; failures are
 not cached. Native schema reads, Validator/Registry objects, data validation and
 all Policy/Gate integrity replay remain original. Nested/exception exit restores

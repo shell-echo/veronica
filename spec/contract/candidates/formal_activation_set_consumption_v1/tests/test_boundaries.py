@@ -204,9 +204,17 @@ class FormalSetBoundaryTests(unittest.TestCase):
         changed['inspections'][0] = v.inspection(
             owner, payload['role'], source, 'permit', h.config,
             envelope, envelope['request']['now'])
-        observed = h.observe(envelope, member=changed)
-        self.assertEqual(observed['payload']['status'], 'unknown')
-        result = h.apply(envelope, observed['ref'], member=changed)
+        observed = h.observe(envelope, member=original)
+        self.assertEqual(observed['payload']['status'], 'permit')
+        with self.assertRaises(v.ERRORS) as caught:
+            h.apply(envelope, observed['ref'], member=changed)
+        self.assertEqual(caught.exception.code, 'new-observation-required')
+        retained = h.model.snapshot()
+        self.assertNotEqual(retained['latest'], observed['ref'])
+        self.assertEqual(len(retained['events']), 2)
+        self.assertTrue(all(x['kind'] == 'observation' for x in retained['events']))
+        self.assertEqual(h.model.native().history(), [])
+        result = h.apply(envelope, retained['latest'], member=changed)
         self.assertEqual(h.model.resolve(result['decision'])['outcome'], 'unresolved')
         self.assertIsNone(h.model.status()['issued_set'])
         key = payload['owner_role'] + '.' + payload['role']
@@ -488,16 +496,24 @@ class FormalSetBoundaryTests(unittest.TestCase):
         changed = copy.deepcopy(envelope)
         changed['request']['data']['proposal']['payload']['requirements'] = \
             ct45.ext('activation-requirements', 'other')
-        self.assert_no_event(h, changed, member=None)
+        with self.assertRaises(v.ERRORS) as caught:
+            h.apply(changed, observed['ref'], member=None)
+        self.assertEqual(caught.exception.code, 'idempotency-conflict')
+        self.assertEqual(h.model.history(), old_history)
         stale = h.envelope('consume', expected=ct45.ext(
             'formal-admission-command', 'old-head'))
         stale_seen = h.observe(stale, member=None)
         before_apply = h.model.history()
+        retained_heads = h.model.snapshot()['heads']
+        current = h.model.native()._head
         with self.assertRaises(v.ERRORS) as caught:
             h.apply(stale, stale_seen['ref'], member=None)
         self.assertEqual(caught.exception.code, 'expected-current')
         self.assertEqual(h.model.history(), before_apply)
         self.assertEqual(h.model.history()[:len(old_history)], old_history)
+        self.assertEqual(h.model.snapshot()['heads'], retained_heads)
+        self.assertEqual(h.model.native()._head, current)
+        self.assertEqual(len(before_apply), len(old_history) + 1)
 
     def test_bounded_observation_journal_rejects_atomically(self):
         h = Harness(self.lifecycle)

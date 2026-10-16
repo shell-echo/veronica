@@ -2,22 +2,27 @@
 
 ## Status and phases
 
-`in_progress / reconstruction-cost-and-verification`. Indexed before Contract writes.
-Main owns architecture, critical implementation, integration and acceptance.
+`accepted / formal-activation-set-current-consumption-closed`. Indexed before
+Contract writes. Main owns architecture, critical implementation, integration
+and acceptance. Three phases complete; **no remaining items in this finite slice**.
 
 1. Accepted inputs, reachable member/dependency closure and current reader locked.
-2. Versioned Formal Admission owner seam and positive/negative fixtures written.
-   Earlier current/no-Git core results each passed 3 overlapping methods; runtime
-   optimization changes their inputs, so rerun them within the final combination.
-3. Validate the same final current/no-Git combination, unchanged relevant regressions,
-   two exact-candidate nonwriter reviews and authorized local delivery. No push.
-   Unchanged CT45 regression passed 38 methods. Earlier full suites failed on
-   two fixture preconditions; neither is passing evidence. The source-change
-   differential and fresh rollback guard chain retain their exact assertions.
-   Twenty-five focused cache/bounds/drift tests passed. The final 49-method suite,
-   including its 3 core methods executed last, requires current/no-Git verification.
-   Earlier static reviews do not cover this performance correction; two exact
-   final-candidate independent reviews remain required before acceptance.
+2. Versioned Formal Admission owner seam, positive/negative fixtures and bounded
+   exact construction/validation reuse implemented. All 24 domain methods remain;
+   25 focused cache/bounds/drift methods passed before full verification.
+3. Final current/no-Git combinations each passed **49 unique methods**, ordered
+   as 21 boundary, 25 cache/bounds/drift and 3 core methods executed once each.
+   Validator and parent exits were 0, with original method restoration and tool
+   postchecks. Both exact-implementation independent nonwriter reviews were
+   **0 P1 / 0 P2 / 0 P3**. Unchanged CT45 regression evidence covers 38 methods;
+   source/called-path verification justified reuse. All 1,603 protected original
+   files remain byte-identical; source/export, paths, syntax, links, whitelist and
+   Git checks passed. Delivery is local only; no push.
+
+The correction and measured costs are recorded in the
+[verification and review record](contract_foundation/CT69_REVIEW.md).
+Next, independently plan CT55 consumption of this current nonempty formal set.
+Multiple members, nonempty dependencies, full Contract and Application remain open.
 
 ## Scope and locked finite profile
 
@@ -223,4 +228,5 @@ No architecture deviation is established. Runtime source authentication, complet
 fresh protected histories, durable concurrency and physical effects remain
 external premises. Nonempty dependencies, multiple members, CT55 nonempty
 deployment, original entry-point/CT56 selection upgrades, full Contract and
-Application remain open. Results and exact reviewed combination are pending.
+Application remain open. No necessary review finding remains open in this finite
+combination; the external premises and broader profiles are not thereby proved.

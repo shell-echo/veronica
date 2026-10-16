@@ -190,8 +190,43 @@ class ConsumptionTests(unittest.TestCase):
         with self.assertRaises(v.Rejection):h.consume(checked['receipt'],activation=bundle)
         self.assertTrue(h.model._invalidated)
         stopped=h.model.resolve(h.model._head);self.assertEqual(stopped['payload']['disposition'],'invalidated')
+        decision=h.model._decision
+        # The fourth full observation reaches the real ordinary node/byte
+        # budget. Its reserved closure must preserve the stop, not reopen it.
+        with self.assertRaises(v.Rejection) as exhausted:h.apply('replace')
+        self.assertEqual(exhausted.exception.code,'history-limit')
+        self.assertTrue(h.model._capacity_closed)
+        self.assertTrue(h.model._invalidated)
+        self.assertEqual(h.model._decision,decision)
+        self.assertEqual(h.model.resolve(h.model._head),stopped)
+        history=h.model.history()
+        self.assertEqual(history[-1]['kind'],'ct70-capacity-closed')
+        restored=v.Model(h.config,history)
+        self.assertTrue(v.u.m.same(restored.snapshot(),h.model.snapshot()))
+        h.model=restored
+        with self.assertRaises(v.Rejection) as closed:h.apply('replace')
+        self.assertEqual(closed.exception.code,'owner-capacity-closed')
+        with self.assertRaises(v.Rejection):h.consume(checked['receipt'])
+        self.assertTrue(h.model._capacity_closed)
+        self.assertEqual(h.model._decision,decision)
+        self.assertEqual(h.model.resolve(h.model._head),stopped)
+
+        # Separately retain the non-capacity no-revival assertion: one issue,
+        # one adverse inspection and one replacement fit the finite journal.
+        h=Harness(self.chain);issued=h.apply();self.grants_false(issued)
+        q=h.envelope('inspect');bundle=h.bundle(q)
+        bundle['member']['inspections'].pop()
+        with self.assertRaises(v.Rejection):h.model.apply(q,activation=bundle,**h.live)
+        self.assertTrue(h.model._invalidated)
+        proof=h.model.resolve(h.model._activation_latest)['payload']
+        self.assertEqual(proof['status'],'unknown')
+        self.assertFalse(h.model._capacity_closed)
+        h.model=v.Model(h.config,h.model.history())
         replacement=h.apply('replace')
         self.assertEqual(replacement['status'],'unresolved')
+        self.assertFalse(h.model._capacity_closed)
+        self.assertNotEqual(replacement['decision'],issued['decision'])
+        self.assertEqual(h.model.resolve(issued['decision'])['payload']['outcome'],'approved')
         self.grants_false(replacement)
 
     def test_crash_windows_replay_and_explicit_authorized_successor(self):

@@ -192,3 +192,22 @@ governed later work, not clearing this journal. Add restoration and old-source
 replacement negatives, including a real adverse observation plus budget fault.
 The current old-source run is interrupted for correction; its separate no-Git
 execution may finish diagnostic collection. Neither is final new-source evidence.
+
+The capacity-corrected complete current/no-Git executions each passed 25 methods
+and reported one error: the same-tick lost-proof test expected an unresolved
+replacement, but its fourth full observation reached the real ordinary history
+budget. Both independent reviewers confirmed the protected owner must instead
+close permanently at that boundary. Correct only this method to assert the exact
+capacity refusal, retained stop/decision, history restoration and refusal of old
+receipts/proofs. In the same method use a separate fresh owner and a shorter
+observation sequence to retain the unresolved-successor assertion with capacity
+remaining; neither owner mutates shared upstream fixtures.
+
+For this strictly method-local change, retain the two complete runs' raw passing
+evidence for the other 25 unchanged methods. Run the corrected method freshly in
+both current and no-Git snapshots, check unique discovery and byte identity of
+runtime, runner, fixtures, upstream inputs and the other method bodies. This is
+combined regression evidence, not a claim that a final single 26-method process
+exited zero. Any change beyond this method or shared-state interference requires
+complete new execution. The earlier processes remain recorded as failed, not
+silently converted to passes.

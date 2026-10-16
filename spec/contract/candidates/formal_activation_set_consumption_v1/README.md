@@ -42,8 +42,13 @@ revive. New owner proposals do not bypass invalid formal decisions or source rol
 isolated child, reusing the real upstream fixture preparation. Each method still
 creates its own set owner and reads current proof. The CLI scopes bounded reuse
 of successful exact schema-definition checks and Gate canonical encodings, then
-restores the original methods. All native data, replay and currentness checks run;
-no current verdict is cached. Single-suite modes remain available.
+restores the original methods. Exact constructor templates reuse prior config,
+registration-seed and historical-prefix construction validation under freshly
+checked inputs. Live owners and fresh commands retain their original integrity,
+replay, data and current-proof checks; no separate arbitrary data-result or current
+verdict cache is added. Meta-validation and template reuse require the original
+default context and a locally closed default Meta Schema; alternate contexts run
+uncached. Single-suite modes remain available.
 
 No copied environment. No code execution/installation, Credential release,
 physical allocation, work dispatch, business permission, public port activation,

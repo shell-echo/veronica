@@ -103,6 +103,10 @@ class ReconstructionTests(unittest.TestCase):
             with self.assertRaises(SchemaError):
                 v._Owner(self.config)
         self.assertEqual(len(v._TEMPLATES), before)
+        with patch.object(v._DRAFT, 'check_schema', side_effect=SchemaError('changed method')):
+            with self.assertRaises(SchemaError):
+                v._Owner(self.config)
+        self.assertEqual(len(v._TEMPLATES), before)
 
     def test_cache_is_bounded_and_can_be_discarded_without_state_loss(self):
         for index in range(v._TEMPLATE_LIMIT + 2):
@@ -173,6 +177,34 @@ class ReconstructionTests(unittest.TestCase):
                     v._Owner(self.config)
             with self.assertRaises(SchemaError):
                 v._Owner(self.config)
+
+    def test_alternate_meta_success_never_creates_a_constructor_template(self):
+        uri = 'https://ct69.invalid/changing-constructor-meta'
+        meta = {'$schema': v._DRAFT.META_SCHEMA['$schema'], '$ref': uri}
+        state = dict(deny=False, calls=0)
+        def retrieve(request, *args, **kwargs):
+            self.assertEqual(request.full_url, uri)
+            state['calls'] += 1
+            return io.BytesIO(json.dumps({'not': {}} if state['deny'] else {}).encode())
+        original, calls = v.f.Model.__init__, []
+        def counted(owner, *args, **kwargs):
+            calls.append(1)
+            return original(owner, *args, **kwargs)
+        with patch.object(v._DRAFT, 'META_SCHEMA', meta), v.schema_construction_cache():
+            with patch('urllib.request.urlopen', retrieve), patch.object(v.f.Model, '__init__', counted):
+                v._Owner(self.config)
+                v._Owner(self.config)
+                self.assertEqual(len(calls), 2)
+                self.assertEqual(v._TEMPLATES, [])
+                before = state['calls']
+                self.assertGreater(before, 0)
+                state['deny'] = True
+                for _ in range(2):
+                    with self.assertRaises(SchemaError):
+                        v._Owner(self.config)
+                self.assertEqual(len(calls), 4)
+                self.assertEqual(state['calls'], before + 2)
+                self.assertEqual(v._TEMPLATES, [])
 
 
 if __name__ == '__main__':

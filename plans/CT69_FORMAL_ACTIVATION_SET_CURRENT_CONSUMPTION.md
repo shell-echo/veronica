@@ -14,7 +14,7 @@ Main owns architecture, critical implementation, integration and acceptance.
    Unchanged CT45 regression passed 38 methods. Earlier full suites failed on
    two fixture preconditions; neither is passing evidence. The source-change
    differential and fresh rollback guard chain retain their exact assertions.
-   Twenty-two focused cache/bounds/drift tests passed. The final 46-method suite and
+   Twenty-five focused cache/bounds/drift tests passed. The final 49-method suite and
    separate 3-method overlapping core suite require current/no-Git verification.
    Earlier static reviews do not cover this performance correction; two exact
    final-candidate independent reviews remain required before acceptance.
@@ -128,10 +128,13 @@ thresholds. Update this plan before extending any ownership boundary.
 
 The isolated CT69 CLI may additionally use a scoped adapter for the admitted
 Draft202012Validator's pure `check_schema` meta-validation. It may reuse only an
-exact schema/default-meta-validation context that already succeeded. All schema
-file reads, native feature/ref inspections, fresh Validator/Registry construction,
-data checks, journal replay and current proofs remain unchanged. Explicit custom
-checker arguments and unsupported/oversized keys go through the original method.
+exact schema/default-meta-validation context that already succeeded. Exact
+successful constructor templates reuse configuration, registration-seed and
+historical-prefix construction validation only under freshly checked closed
+inputs. Live owner histories and fresh commands retain their original integrity,
+replay, data and current-proof checks; no separate arbitrary data-result or
+current-owner verdict cache is added. Explicit custom checker arguments and
+unsupported/oversized keys go through the original method.
 Bound the private cache, do not retain failures, support nesting and exceptions,
 and restore the exact original classmethod before leaving the isolated process's
 validation scope. Do not edit installed tools or their locks. Verify changed and
@@ -165,6 +168,19 @@ typed anchors, uncrawled sets and retrieval functions. Unknown or oversized
 contexts bypass reuse. Add warm-cache drift regressions using test-owned copies
 or restored mocks, without mutating original inputs. Interrupted runs are not
 passing evidence; rerun both final combinations after these findings close.
+
+A subsequent mocked external-reference counterexample showed that unchanged
+Registry/retrieval-function identity does not imply unchanged retrieved content.
+Both meta-validation and constructor reuse must be restricted to the exact
+original admitted default Meta Schema and complete default context captured at
+isolated import. First prove the default Meta Schema reference graph is locally
+closed using a bounded traversal and a no-retrieval Registry; unresolved or
+unsupported closure disables reuse. Every changed/custom context always calls
+the original method or factory and is never stored, even after success. Test
+default local closure without retrieval and changing external content through
+both paths, using local mocks only. Earlier full runs remain baseline evidence;
+the final runtime guard requires complete current/no-Git suites and overlapping
+core fixtures again, including restoration checks in their full execution order.
 
 Preserve all existing domain assertions. Correct failing fixture prerequisites so
 the intended rollback branch is actually reached, including fresh command-bound

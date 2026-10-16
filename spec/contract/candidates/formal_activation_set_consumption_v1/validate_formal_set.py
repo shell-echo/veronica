@@ -30,8 +30,8 @@ _TEMPLATES = []
 _TEMPLATE_LIMIT = 8
 _TEMPLATE_BYTES = 16 * 1024 * 1024
 
-# A CLI-scoped adapter for successful schema-definition checks only. Native
-# schema readers/feature checks, fresh validators and all data checks still run.
+# A CLI-scoped adapter for successful schema-definition checks only. This adds
+# no separate arbitrary data-result or current-owner verdict cache.
 _DRAFT = c.Draft202012Validator
 _META_DESCRIPTOR = _DRAFT.__dict__['check_schema']
 _SCHEMA_CACHE_ENABLED = True
@@ -192,6 +192,93 @@ def _schema_bytes(value):
         return None
 
 
+def _schema_context():
+    semantics, meta = _schema_semantics(), _schema_bytes(_DRAFT.META_SCHEMA)
+    if (semantics is None or meta is None or
+            schema_validators.validator_for(_DRAFT.META_SCHEMA, default=_DRAFT) is not _DRAFT):
+        return None
+    return semantics, meta
+
+
+def _default_meta_is_local():
+    """Conservative closure proof for the pinned original Draft2020 meta graph."""
+    try:
+        default = next(field.default for field in _DRAFT.__attrs_attrs__ if field.name == '_registry')
+        registry = (default if default is schema_validators._REMOTE_WARNING_REGISTRY
+                    else schema_validators.SPECIFICATIONS.combine(default))
+        local = c.Registry(resources=registry._resources, anchors=registry._anchors,
+                           uncrawled=registry._uncrawled, retrieve=c.no_retrieve)
+        root = c.Resource.from_contents(_DRAFT.META_SCHEMA)
+        local = local.with_resource(root.id(), root).crawl()
+        pending = [(root, local.resolver_with_root(root))]
+        seen, size = set(), 0
+        while pending:
+            if len(pending) > 512:
+                return False
+            resource, resolver = pending.pop()
+            if (type(resource) is not c.Resource or
+                    resource._specification != root._specification):
+                return False
+            raw = _schema_bytes(resource.contents)
+            if raw is None:
+                return False
+            key = (resolver._base_uri, raw)
+            if key in seen:
+                continue
+            seen.add(key)
+            size += len(raw)
+            if len(seen) > 512 or size > 4 * 1024 * 1024:
+                return False
+            value = resource.contents
+            if type(value) is dict:
+                if '$recursiveRef' in value:
+                    return False
+                for keyword in ('$ref', '$dynamicRef'):
+                    if keyword not in value:
+                        continue
+                    ref = value[keyword]
+                    if type(ref) is not str:
+                        return False
+                    resolved = resolver.lookup(ref)
+                    target = c.Resource.from_contents(resolved.contents,
+                                                       default_specification=root._specification)
+                    pending.append((target, resolved.resolver))
+                    if keyword == '$dynamicRef':
+                        # The original graph uses only #meta. Enumerating all
+                        # local targets covers every possible dynamic scope;
+                        # this is not a general dynamic-reference interpreter.
+                        if ref != '#meta':
+                            return False
+                        for (uri, name), anchor in local._anchors.items():
+                            if name == 'meta':
+                                if type(anchor) is not DynamicAnchor:
+                                    return False
+                                pending.append((anchor.resource, local.resolver(uri)))
+            pending.extend((sub, resolver.in_subresource(sub))
+                           for sub in resource.subresources())
+        return True
+    except Exception:
+        return False  # Unknown closure must never enable either cache.
+
+
+def _initial_schema_context():
+    context = _schema_context()
+    if context is None or not _default_meta_is_local():
+        return None
+    return context if _schema_context() == context else None
+
+
+_DEFAULT_SCHEMA_CONTEXT = _initial_schema_context()
+
+
+def _admitted_schema_context():
+    expected = _CACHED_META_DESCRIPTOR if _SCHEMA_DEPTH else _META_DESCRIPTOR
+    if _DRAFT.__dict__['check_schema'] is not expected:
+        return None
+    context = _schema_context()
+    return context if _DEFAULT_SCHEMA_CONTEXT is not None and context == _DEFAULT_SCHEMA_CONTEXT else None
+
+
 def _meta_check(cls, schema, *args, **kwargs):
     return _META_DESCRIPTOR.__get__(None, cls)(schema, *args, **kwargs)
 
@@ -201,10 +288,9 @@ def _cached_meta_check(cls, schema, *args, **kwargs):
         _SCHEMA_STATS['calls'] += 1
         eligible = (_SCHEMA_CACHE_ENABLED and _SCHEMA_DEPTH and cls is _DRAFT
                     and not args and not kwargs
-                    and schema_validators.validator_for(cls.META_SCHEMA, default=cls) is cls
                     and threading.current_thread() is threading.main_thread()
                     and _SCHEMA_SEMANTICS is not None
-                    and _schema_semantics() == _SCHEMA_SEMANTICS)
+                    and _admitted_schema_context() == _SCHEMA_SEMANTICS)
         key = (_schema_bytes(schema), _schema_bytes(cls.META_SCHEMA)) if eligible else None
         if key is not None and None not in key:
             if key in _SCHEMA_CACHE:
@@ -236,7 +322,7 @@ def schema_construction_cache():
     with _SCHEMA_LOCK:
         if _SCHEMA_DEPTH == 0:
             need(_DRAFT.__dict__['check_schema'] is _META_DESCRIPTOR, 'schema-adapter-drift')
-            _SCHEMA_SEMANTICS = _schema_semantics()
+            _SCHEMA_SEMANTICS = _admitted_schema_context()
             _SCHEMA_CACHE.clear()
             _SCHEMA_STATS.update(calls=0, cold=0, hits=0)
             _DRAFT.check_schema = _CACHED_META_DESCRIPTOR
@@ -275,9 +361,8 @@ def _constructed(family, arguments, factory):
     if not _TEMPLATE_CACHE_ENABLED:
         return factory()
     binding = _construction_inputs()
-    schema_context = (_schema_semantics(), _schema_bytes(_DRAFT.META_SCHEMA))
-    if (None in schema_context or
-            schema_validators.validator_for(_DRAFT.META_SCHEMA, default=_DRAFT) is not _DRAFT):
+    schema_context = _admitted_schema_context()
+    if schema_context is None:
         return factory()
     constructor = f.Model if family == 'ct45-empty' else l.Model
     native_type = f.Model if family == 'ct45-empty' else l._Module

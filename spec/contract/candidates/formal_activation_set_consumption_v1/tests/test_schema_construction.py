@@ -1,5 +1,7 @@
 """The scoped CLI adapter reuses only successful exact meta-validation."""
 import copy
+import io
+import json
 import unittest
 from unittest.mock import patch
 
@@ -8,6 +10,43 @@ import validate_formal_set as v
 
 
 class SchemaConstructionTests(unittest.TestCase):
+    def test_default_meta_closure_needs_no_retrieval_and_unknown_graph_disables_reuse(self):
+        with patch.object(v.c, 'no_retrieve', side_effect=AssertionError('retrieval disabled')):
+            with patch('urllib.request.urlopen', side_effect=AssertionError('no network')):
+                self.assertTrue(v._default_meta_is_local())
+                self.assertIsNotNone(v._DEFAULT_SCHEMA_CONTEXT)
+                with v.schema_construction_cache():
+                    v._DRAFT.check_schema({'title': 'ct69-local-meta'})
+                for ref in ({'$ref': 'https://ct69.invalid/unavailable'},
+                            {'$dynamicRef': '#unsupported'}, {'$recursiveRef': '#'}):
+                    meta = dict(ref, **{'$schema': v._DRAFT.META_SCHEMA['$schema']})
+                    with patch.object(v._DRAFT, 'META_SCHEMA', meta):
+                        self.assertFalse(v._default_meta_is_local())
+                        self.assertIsNone(v._admitted_schema_context())
+
+    def test_external_meta_success_is_never_reused_even_at_scope_entry(self):
+        uri = 'https://ct69.invalid/changing-meta'
+        meta = {'$schema': v._DRAFT.META_SCHEMA['$schema'], '$ref': uri}
+        state = dict(deny=False, calls=0)
+        def retrieve(request, *args, **kwargs):
+            self.assertEqual(request.full_url, uri)
+            state['calls'] += 1
+            return io.BytesIO(json.dumps({'not': {}} if state['deny'] else {}).encode())
+        with patch.object(v._DRAFT, 'META_SCHEMA', meta), v.schema_construction_cache():
+            with patch('urllib.request.urlopen', retrieve):
+                with patch.object(v, '_meta_check', wraps=v._meta_check) as original:
+                    good = {'title': 'ct69-external-meta'}
+                    for _ in range(2):
+                        v._DRAFT.check_schema(good)
+                    self.assertEqual(original.call_count, 2)
+                    self.assertEqual(state['calls'], 2)
+                    state['deny'] = True
+                    for _ in range(2):
+                        with self.assertRaises(SchemaError):
+                            v._DRAFT.check_schema(good)
+                    self.assertEqual(original.call_count, 4)
+                    self.assertEqual(state['calls'], 4)
+
     def test_exact_success_reuses_check_but_failures_and_types_do_not(self):
         good = {'title': 'ct69-meta-type-test', 'minimum': 1}
         bad = dict(good, minimum=True)

@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT70 CT55 对当前非空正式激活集合的消费](CT70_PRODUCTION_CURRENT_ACTIVATION_SET_CONSUMPTION.md)
+已独立索引，当前 `in_progress / versioned-consumer-implementation`。
+锁定 CT69 单内部成员／显式空依赖范围，保留原始生命周期决定、独立部署环境、当前证明及生产批准边界。
+本次授权实现、验证、必要独立复审和本地提交；不推送。
+
 [CT69 正式激活集合对当前生命周期成员／依赖的消费](CT69_FORMAL_ACTIVATION_SET_CURRENT_CONSUMPTION.md)
 已 `accepted / formal-activation-set-current-consumption-closed`，三个阶段完成，本切片剩余 **0 项**。
 正式集合 owner 实际消费一个 CT68 当前内部成员与显式空依赖闭包，保留原始决定、当前来源及失败后的不利知识。

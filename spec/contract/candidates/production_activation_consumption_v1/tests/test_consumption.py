@@ -230,6 +230,21 @@ class ConsumptionTests(unittest.TestCase):
         self.assertFalse(original([],large,'observe'))
         self.assertTrue(original([],large,'invalidate'))
 
+    def test_action_budget_after_observation_uses_reserved_stop(self):
+        h=self.h;h.apply();checked=h.apply('inspect')
+        original=v.history_room; threshold=len(h.model.history())
+        def no_action_room(history,envelope,action):
+            if action=='inspect' and len(history)>=threshold:return False
+            return original(history,envelope,action)
+        with patch.object(v,'history_room',no_action_room):
+            with self.assertRaises(v.Rejection):h.apply('inspect')
+        self.assertTrue(h.model._invalidated)
+        history=h.model.history()
+        self.assertEqual(len(history),threshold+2)
+        self.assertEqual(history[-2]['kind'],'ct70-activation-observation')
+        self.assertEqual(history[-1]['request']['action'],'invalidate')
+        with self.assertRaises(v.Rejection):h.consume(checked['receipt'])
+
     def test_old_owner_configuration_and_closed_shapes(self):
         h=self.h;cfg=copy.deepcopy(h.config);cfg['inputs']['encoding']='veronica-ct55-production-jcs-v1'
         with self.assertRaises(v.Rejection):v.Model(cfg)

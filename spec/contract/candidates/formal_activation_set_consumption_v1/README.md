@@ -38,8 +38,11 @@ revive. New owner proposals do not bypass invalid formal decisions or source rol
 /usr/bin/python3 -I -S -B spec/contract/candidates/formal_activation_set_consumption_v1/run.py verify
 ```
 
-`verify` runs all tests followed by the separate overlapping core fixtures in one
-isolated child, reusing the real upstream fixture preparation. Each method still
+`verify` runs all 49 tests once in one isolated child: 21 boundary methods, 25
+cache regressions, then the 3 core fixtures after all fault-injection patches are
+restored. Discovery, group counts and unique identities are checked before
+execution; the core methods are not repeated. The real upstream fixture is
+prepared once. Each method still
 creates its own set owner and reads current proof. The CLI scopes bounded reuse
 of successful exact schema-definition checks and Gate canonical encodings, then
 restores the original methods. Exact constructor templates reuse prior config,

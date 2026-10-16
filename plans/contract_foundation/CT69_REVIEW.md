@@ -54,8 +54,10 @@ local mocks and make no external requests.
 
 The final source has **49 unique methods**: 24 domain and 25 cache/bounds/drift
 regressions. Focused 25-method execution passed with validator and parent exit 0.
-The separate 3-method core fixture overlaps the full suite and is not added to
-its unique count. Final current/no-Git full-plus-core runs remain required, with
+The full suite includes its 3 core methods, executed last after the 21 boundary
+and 25 cache methods. Discovery, exact group counts and unique identities are
+asserted; redundant same-child core repetition adds no coverage and is removed
+after two independent design assessments. Final current/no-Git runs remain required, with
 original method restoration, tool postchecks and identical export/source bytes.
 
 The prior implementation printed full-suite **46/46 OK** in both contexts. Its

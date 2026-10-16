@@ -107,14 +107,28 @@ def main():
 sys.path.extend(sys.argv[1:3])
 import validate_formal_set as v
 with v.validation_construction_cache():
-    patterns=[('tests','test_*.py'),('fixtures','test_consumption.py')] if sys.argv[4]=='verify' else [(sys.argv[4],'test_consumption.py' if sys.argv[4]=='fixtures' else 'test_*.py')]
-    for label,pattern in patterns:
-        print('CT69 suite:',label,flush=True)
-        suite=unittest.defaultTestLoader.discover(sys.argv[3],pattern=pattern)
-        assert suite.countTestCases()>0,'tests missing'
-        result=unittest.TextTestRunner(verbosity=2,failfast=True).run(suite)
-        if not result.wasSuccessful():
-            break
+    mode=sys.argv[4]
+    suite=unittest.defaultTestLoader.discover(sys.argv[3],pattern='test_consumption.py' if mode=='fixtures' else 'test_*.py')
+    def cases(node):
+        for child in node:
+            if isinstance(child,unittest.TestSuite):
+                yield from cases(child)
+            else:
+                yield child
+    found=list(cases(suite))
+    ids=[test.id() for test in found]
+    assert len(ids)==len(set(ids)), 'duplicate tests'
+    assert len(ids)==(3 if mode=='fixtures' else 49), 'test discovery drift'
+    if mode=='verify':
+        groups={name:[test for test in found if test.__class__.__module__==name] for name in ('test_boundaries','test_pure_work','test_reconstruction','test_schema_construction','test_consumption')}
+        assert [len(group) for group in groups.values()]==[21,5,9,11,3], 'test group drift'
+        ordered=[test for group in groups.values() for test in group]
+        assert len(ordered)==len(ids) and {test.id() for test in ordered}==set(ids), 'tests omitted'
+        suite=unittest.TestSuite(ordered)
+    print('CT69 suite:',mode,'unique methods:',len(ids),flush=True)
+    result=unittest.TextTestRunner(verbosity=2,failfast=True).run(suite)
+    if result.wasSuccessful():
+        assert result.testsRun==len(ids) and not result.skipped, 'tests not executed'
     print('CT69 schema-definition checks:',v._SCHEMA_STATS,flush=True)
     print('CT69 canonical encodings:',v._CANONICAL_STATS,flush=True)
 assert v._DRAFT.__dict__['check_schema'] is v._META_DESCRIPTOR,'schema adapter not restored'

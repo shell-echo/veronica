@@ -8,14 +8,14 @@ Main owns architecture, critical implementation, integration and acceptance.
 1. Accepted inputs, reachable member/dependency closure and current reader locked.
 2. Versioned Formal Admission owner seam and positive/negative fixtures written.
    Earlier current/no-Git core results each passed 3 overlapping methods; runtime
-   optimization changes their inputs, so rerun them on the final combination.
+   optimization changes their inputs, so rerun them within the final combination.
 3. Validate the same final current/no-Git combination, unchanged relevant regressions,
    two exact-candidate nonwriter reviews and authorized local delivery. No push.
    Unchanged CT45 regression passed 38 methods. Earlier full suites failed on
    two fixture preconditions; neither is passing evidence. The source-change
    differential and fresh rollback guard chain retain their exact assertions.
-   Twenty-five focused cache/bounds/drift tests passed. The final 49-method suite and
-   separate 3-method overlapping core suite require current/no-Git verification.
+   Twenty-five focused cache/bounds/drift tests passed. The final 49-method suite,
+   including its 3 core methods executed last, requires current/no-Git verification.
    Earlier static reviews do not cover this performance correction; two exact
    final-candidate independent reviews remain required before acceptance.
 
@@ -154,10 +154,15 @@ old work. These are pure validation/encoding caches, never current owner verdict
 The proposed Policy/Gate integrity memo was rejected after review identified
 additional mutable Schema/Resource/Registry dependencies; it was not implemented.
 Their original full replay/data checks remain unchanged. To avoid duplicate cold
-upstream fixture construction, `verify` runs the full suite and then the separate
-overlapping core suite in the same isolated child. Each method still constructs
-its own set owner and reacquires current proof. Current and no-Git runs remain
-separate admitted child processes. Existing single-suite modes stay available.
+upstream fixture construction, `verify` prepares one real fixture per isolated
+child. The complete suite runs each discovered method once, ordered as 21 boundary,
+25 cache/bounds/drift and 3 core methods. Core methods run after all injected
+patches are restored. Assert complete discovery, exact group counts and unique
+test identities before execution; retain fail-fast nonzero exit, original alias
+restoration and tool postchecks. The earlier additional same-child repetition of
+core methods added no unique coverage and is removed after independent design
+review. Each method still constructs its own set owner and reacquires current
+proof. Current/no-Git remain separate admitted children; standalone modes remain.
 
 Independent review found two additional cache-equivalence gaps before acceptance:
 constructor reuse must recheck CT09's pinned capability schema and CT02's exact
@@ -179,14 +184,14 @@ unsupported closure disables reuse. Every changed/custom context always calls
 the original method or factory and is never stored, even after success. Test
 default local closure without retrieval and changing external content through
 both paths, using local mocks only. Earlier full runs remain baseline evidence;
-the final runtime guard requires complete current/no-Git suites and overlapping
-core fixtures again, including restoration checks in their full execution order.
+the final runtime guard requires complete current/no-Git suites including all
+core methods, with restoration checks in their full execution order.
 
 Preserve all existing domain assertions. Correct failing fixture prerequisites so
 the intended rollback branch is actually reached, including fresh command-bound
 guards/inspections; do not replace exact error assertions with broad rejection.
 Runtime changes invalidate prior CT69 execution evidence for the changed paths:
-rerun complete current/no-Git suites and core fixtures on the final same bytes,
+rerun complete current/no-Git suites including core fixtures on the final same bytes,
 and obtain independent exact-candidate nonwriter review before local closeout.
 
 Prove an actual CT67→CT68→nonempty set chain first, with exact native records and
@@ -198,7 +203,7 @@ rollback, all required independent guard categories, immutable input versions,
 CAS/idempotency, response loss before/after commit, detached reconstruction,
 corruption and bounds. Never count overlapping core fixtures twice.
 
-Run identical isolated current/no-Git candidate tests and core fixtures with the
+Run identical isolated current/no-Git candidate tests including core fixtures with the
 separately admitted tool root, never a copied environment. Run unchanged CT45
 regression and the actual CT68 chain through the new fixture; reuse prior unchanged evidence
 only with exact-byte and called-path justification. Verify original input bytes,

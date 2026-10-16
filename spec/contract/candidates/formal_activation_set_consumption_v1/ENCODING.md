@@ -84,10 +84,13 @@ every original method alias. The launcher reuses accepted Blueprint verification
 only while a fresh complete package-tree byte snapshot is identical; its tree,
 path/revision/verifier binding and original trust constants remain required.
 
-`verify` executes the full suite and the separate overlapping core suite within
-one isolated child so the actual upstream cold fixture is prepared once. Current
-and no-Git combinations still run in separate admitted processes. This changes
-test preparation cost, not their domain assertions or protected-input premise.
+`verify` executes all 49 unique methods once in one isolated child: 21 boundary,
+25 cache/bounds/drift and 3 core methods, with exact counts and no duplicate or
+omitted discovered test identities. Core methods run last to verify the real
+chain after all injected patches are restored. The actual upstream cold fixture
+is prepared once. Current/no-Git still run in separate admitted processes; the
+standalone `fixtures` mode remains. No domain assertion or protected-input premise
+is removed by eliminating the additional same-child core repetition.
 
 Independent observation verifies each complete proposal record and retains its
 identity/revision/Digest before any action is committed. Rebinding an observed

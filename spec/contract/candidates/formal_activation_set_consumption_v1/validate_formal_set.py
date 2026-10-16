@@ -253,7 +253,7 @@ class Model:
         statuses.extend(by_role.get(key, 'unknown') for key in expected)
         status = l.verdict(statuses); proposal = self._proposal(envelope)['ref']; key = digest(proposal)
         if status != 'permit' and key not in self._invalid: self._invalid.append(key)
-        elif key in self._invalid: status = 'unknown'
+        elif status == 'permit' and key in self._invalid: status = 'unknown'
         return status
     def _read(self, envelope, member):
         q = self._envelope(envelope); proposal = self._proposal(envelope); body = self._owner._proposal_body(proposal)

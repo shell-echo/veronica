@@ -1,138 +1,103 @@
 # CT70 verification and independent review
 
-## Current status
+## Outcome and finite boundary
 
-`in_progress / final-combination-verification`. Local implementation is present.
-Initial current/no-Git combination failed at CT50 activation-reference shape
-before test methods. The four-to-five-field projection correction requires new
-exact review and final execution; no passing combination is claimed. No push or external operation.
+`accepted / production-current-activation-consumption-closed`. All three phases
+are complete; this slice has zero remaining items. Local commits only, no push.
 
-## Delivered finite boundary
+One actual CT69 set contains one CT68 internal package Provider/member, explicit
+empty dependencies and the same actual CT67 formal admission. A private five-field
+projection commits the original four-field ref, issuer and complete set/member;
+no BP02 issuer or decision is created or renamed. The actual ModuleAdmissionGate
+is a DeploymentQualificationGate predecessor. The same Kernel/Contract/freeze,
+separate actual CT50 deployment environment, nonempty deployment, actual CT48
+Evaluation/Profile, readiness and independent approval form the finite chain.
+The lifecycle alias and Module test environment retain their separate meaning.
 
-One actual CT69 set contains one CT68 internal package Provider/member with an
-explicit empty dependency closure and the same actual CT67 formal admission.
-A private five-field projection commits the original four-field set ref, issuer
-and complete payload for the physical CT49 deployment. A CT70-private typed
-member projection retains the complete original member/activation/admission;
-the pinned Gate's admission-role mapping is an explicit encoding projection,
-not a new BP02 signature or issuer migration. The actual ModuleAdmissionGate is
-a deployment-qualification predecessor, retaining its original evidence,
-physical subject and restricted-test environment.
+Every fresh approval/inspection/use reacquires typed current owner proof. Original
+policy/limits, BP03 command authorization, serial CAS, validity, immutable outcomes,
+idempotency, crash windows, authorized successors and untransported intent remain.
+All operational grant flags remain false. History is not issuer authentication.
 
-Qualification, actual CT48 Evaluation/Profile and readiness join the exact
-nonempty deployment/set and the independently created actual CT50 deployment
-environment. CT69 lifecycle and CT67 test environment bindings remain separate.
-Original Kernel/Contract/freeze aliases are recomputed from actual refs. The
-independent approval owner retains policy/limits, BP03 command authorization,
-CAS, validity, immutable history, explicit successors and untransported intent.
-Fresh use reacquires real typed owner proof; no stored Gate/set receipt grants
-currentness or business/physical permission.
+## Closed findings and integration corrections
 
-## Necessary corrections
+- Current drift, source high water and adverse proof must persist before an action
+  can fail. Denied authorization, stale CAS and before-commit loss retain them.
+  Reconstruction checks native consume action, tick/proposal, actor/scope/lineage,
+  lifecycle environment, frozen input correspondence and owner journal prefixes.
+- Native four-field references cannot be passed into five-field CT50/49/Gate
+  positions. Complete deterministic private projections preserve original facts.
+- A current Gate environment reference alone does not assert its activation fact.
+  The reader checks the original typed CT50 document/current assessment, deployment
+  usage/context and exact single activation reference. Wrong/extra/unknown facts
+  and real same-tick revocation are negative vectors.
+- Qualification mapping equality includes its typed ref and complete payload,
+  reconstructed with explicit identity and original member/Module/Gate binding.
+  No payload-only or partial-field comparison is accepted.
+- Ordinary history reserves one event, 2 MiB and 20,000 nodes within 24 CT70
+  events and the native 32 MiB/200,000-node/depth-96 aggregate limits. A rejected larger proof
+  cannot be forgotten to accept a smaller old proof: a private capacity marker
+  permanently closes fresh observation/approval/use, including before approval.
+  It recreates the ordinary stop/disposition/intent when needed, survives full
+  reconstruction, and does not claim the oversized proof was saved. Ordinary
+  authorized successors after non-capacity stops remain separately covered.
 
-Independent initial reviews identified current-drift retention, stop behavior,
-historical cross-binding and capacity coverage gaps. The corrected reader first
-captures the actual same-context owner prefix, then records mismatches as unknown
-before refusing an action. An observed set successor or rollback, current-proof
-failure during observe/inspect, or ordinary-history exhaustion stops an existing
-approved decision; restoring source bytes cannot resurrect it. A fixed invalid
-set proposal remains invalid across production successors.
+These were implementation/encoding defects, not authority changes. Upstream
+Schemas, locks, owners and accepted Blueprint bytes are unchanged. Failed and
+interrupted earlier combinations are not passing evidence.
 
-Restoration rechecks native consume action, same tick/proposal, actor/scope/
-lineage, lifecycle environment and actual frozen-input correspondence. Ordinary
-history reserves one event, 2 MiB and 20,000 aggregate nodes for final stop.
-Separate tests cover observation-budget rejection and observation success followed
-by action-budget rejection. Historical action replay is explicitly marked and
-creates no fresh receipt or operational grant.
+## Actual verification and bounded reuse
 
-## Verification design and measured observations
+There are 26 uniquely discovered methods: 8 predicate/projection/bounds and typed
+environment methods, plus 18 integration/boundary methods. Each isolated child
+builds one shared real upstream chain; every method creates separate approval
+state. Immutable projection templates are copied detached. Original current reads
+and full native replay remain; no current verdict or integrity result is cached.
+The existing CT69 bounded pure-construction/encoding adapters are scoped and their
+restoration is checked, along with accepted r27 and admitted tools before/after.
+Function-only vectors and the mocked codec smoke are not actual domain proof.
 
-The finite suite contains **26 unique methods**: 8 predicate/projection/bounds
-and typed-environment methods and 18 integration/boundary methods. Function-only
-vectors are not actual upstream proof. Each admitted child constructs one expensive shared
-CT67/68/69 plus deployment/Evaluation/readiness chain. Each method uses a separate
-approval owner. Fixed immutable Gate/freeze/Evaluation projection construction is
-performed once and copied detached; every fresh approval/use still executes its
-native current checks. Template isolation has an explicit assertion.
+The complete current/no-Git executions each passed 25 methods and errored at the
+fourth observation of the same-tick lost-proof method (5,670.108 / 5,677.049 seconds).
+That observation reached the real ordinary capacity bound; the assertion wrongly
+expected an unresolved return. Each process exited 1 and remains failed evidence.
+Only that executable method body changed afterward; its plan and project status
+records were updated separately. AST comparison confirms the
+other 25 methods and module setup are identical, and runtime/runner/fixtures/inputs
+remain byte-identical. The corrected method was freshly run against the current
+and an independent no-Git export; both passed, with parent exits 0. It verifies
+persistent capacity closure and, in a separate isolated Harness with capacity left,
+a lost proof followed by restored old proof and an unresolved authorized successor.
+It retains original approved history, no fresh approval, and false grant flags.
 
-A superseded diagnostic child was interrupted after implementation corrections;
-its parent exited nonzero and it is not passing evidence. The separately admitted
-focused predicate run passed 5 methods. Final source/export executions and exits
-remain pending; do not substitute those focused checks or source review for them.
+Final coverage is therefore **25 unchanged passes + 1 fresh corrected method per
+snapshot**. It is not a final single 26-method all-green execution. This selective
+reuse is limited to the method-local change and absence of shared owner mutation;
+any wider source/fixture/input drift would require affected new verification.
+The focused executions took 2,328.251 / 2,337.469 seconds, including independently
+built real upstream chains. The failed append had six existing events and
+201,674 aggregate nodes versus the 180,000 ordinary and 200,000 native node bounds.
+Diagnostic compact JSON occupied 3,584,141 bytes; nodes, not byte capacity, caused
+this refusal. The wrapper called the original budget predicate unchanged and only
+measured a rejected append; it did not substitute a verdict.
 
-CT69's already reviewed bounded construction/meta-schema/canonical adapters run
-only in their original isolated scope. No current-owner verdict cache, integrity
-memo, native replay omission, new dependency or copied environment is introduced.
-The original Gate/Policy full integrity replay remains expensive.
+All 1,617 protected original files are unchanged and 1,632 tracked files match the
+complete no-Git export. Nonsymlink paths, AST/JSON/local links, write whitelist and
+`git diff --check` pass. No whole upstream regression suite was rerun: its source
+bytes remain pinned, and the selected actual called chain is exercised here;
+this does not broaden upstream historical coverage or Contract conformance.
 
-## Independent review and remaining risks
+## Independent review and remaining work
 
-The prior independent nonwriter source reviews reported **0 P1 / 0 P2 / 0 P3**
-before the actual reference-shape failure. Corrected projection reviews remain
-pending; prior results do not cover these changed bytes. The reviewers did not
-run the expensive suite. The principal agent remains responsible for final combined execution,
-protected bytes, actual paths, source/export identity and final project state.
+Two independent nonwriter reviewers inspected exact local source candidates,
+reporting **0 P1 / 0 P2 / 0 P3** each. Review did not replace
+the principal's actual execution, and no review finding is waived.
 
-Original issuer/current-source authentication, latest complete protected
-histories, clock, deployment requirements/application closure, independent BP03
-and BP04 producers and serial ownership remain explicit premises. Durable
-concurrency, physical deployment/drain/traffic, multi-member/nonempty-dependency
-profiles, full Contract, Application and platform/production maturity remain
-separate work. No current finding is waived or converted into a platform Gate.
-
-## Actual Schema integration failure
-
-Both first final-combination runs reached the actual current CT69 set, then
-failed in CT50 environment construction: native refs have no owner, whereas
-CT50/CT49/Gate require five fields. Each parent exited 1, with zero methods
-executed (about 2,129/2,128 seconds including setup). This is failed integration
-evidence. The corrected adapter must project the full original ref/issuer/set,
-retain all original bytes and validate field shapes before rebuilding the chain.
-The prior source-review result is not acceptance of this corrected mapping.
-
-## Current Environment activation join
-
-Independent security review of the first projection correction identified one
-P2: the generic current Gate environment reader does not assert the original
-CT50 activation fact. The production reader now checks the actual typed current
-environment, its deployment usage/context and known activation references
-against exactly the deployment's single projected set. Valid current CT50
-environments with different/extra/unknown activation facts are negative vectors.
-The actual positive integration method checks that approval, inspection and use
-all invoke the binding. A cloned real environment owner is revoked at the same
-tick to verify sticky stop after restoration without changing the shared owner.
-This correction requires independent exact-source review and actual final
-execution. The pair interrupted for this correction is not passing evidence.
-
-## Complete qualification mapping comparison
-
-The next actual pair constructed the full nonempty chain and passed the
-absent-proof method, then failed the next method's first live action. The reader
-compared a complete Gate mapping containing `ref` to a payload-only dictionary.
-It now rebuilds the complete mapping from its explicit identity and the exact
-expected set/member/admission/Module payload and compares every field. Cheap
-native-Schema preflight and positive/tampered/substituted mapping vectors cover
-the seam. The launcher collects all independent methods after shared setup,
-retaining nonzero exit for any failure. Each failed pair executed two methods
-with one error (about 1,405/1,401 seconds); it is not final passing evidence.
-New exact review and current/no-Git final execution remain required.
-
-## Capacity rejection and old-source replacement
-
-Additional independent review confirmed one P2: ordinary nodes/bytes rejection
-discarded staged new CT69 knowledge, while the ordinary stop could later be
-cleared by replacement with a smaller old proof. Row exhaustion alone would
-remain full; input-size exhaustion need not. Original-source services enforcing
-latest complete histories exclude such an old input, but do not establish the
-consumer's promised durable anti-rollback behavior on rejected observations.
-
-The corrected finite owner writes an explicit private capacity-closure event in
-the reserved row. Approved state recreates the ordinary stop/disposition/intent;
-closure before any approval is also durable. Fresh observation, approval and
-replacement stay closed after reconstruction. No oversized proof is truncated or
-claimed saved, and ordinary authorized successors after non-capacity stops remain.
-Tests retain the capacity-after-observation branch and add adverse proof rejection
-followed by old-source replacement, restored closure, pre-approval closure,
-malformed/duplicate events and aggregate-byte overflow. Final corrected-source
-review and actual current/no-Git execution remain pending. Superseded diagnostic
-runs are not final acceptance evidence.
+Original source/issuer authentication, latest complete protected histories, clock,
+deployment requirements/Application closure and independent BP03/BP04 producers
+remain explicit premises. Serial reference models do not establish durable
+concurrency. Multi-member/nonempty-dependency profiles, real deployment/drain/
+traffic, business permission, complete Contract, Application and actual platform
+or production maturity remain open. Capacity recovery needs separate governance;
+clearing this finite journal is not authorized recovery. Subsequent slices require
+independently indexed plans against the current CT56 gap register.

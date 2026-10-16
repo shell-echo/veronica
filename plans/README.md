@@ -1,16 +1,18 @@
 # 实施切片计划索引
 
 [CT70 CT55 对当前非空正式激活集合的消费](CT70_PRODUCTION_CURRENT_ACTIVATION_SET_CONSUMPTION.md)
-已独立索引，当前 `in_progress / versioned-consumer-implementation`。
-锁定 CT69 单内部成员／显式空依赖范围，保留原始生命周期决定、独立部署环境、当前证明及生产批准边界。
-本次授权实现、验证、必要独立复审和本地提交；不推送。
+已 `accepted / production-current-activation-consumption-closed`，三个阶段完成，本切片剩余 **0 项**。
+实际 CT69 单内部成员／空依赖集合进入非空部署资格、CT48 Evaluation、就绪与独立批准，
+保留原始决定、独立环境、当前证明、不利知识和容量关闭。当前／无 Git 各 **25＋1 项组合证据**
+（25 项同核心快照通过、修订方法新鲜通过），两份独立复审均 **0/0/0**。
+本地提交，未推送。多成员、非空依赖、完整 Contract／Application 与真实生产成熟度仍开放。
 
 [CT69 正式激活集合对当前生命周期成员／依赖的消费](CT69_FORMAL_ACTIVATION_SET_CURRENT_CONSUMPTION.md)
 已 `accepted / formal-activation-set-current-consumption-closed`，三个阶段完成，本切片剩余 **0 项**。
 正式集合 owner 实际消费一个 CT68 当前内部成员与显式空依赖闭包，保留原始决定、当前来源及失败后的不利知识。
 重复构造、纯校验和编码采用有界精确复用；49 项只各执行一次，其中 3 项核心位于全部缓存回归之后。
 当前／无 Git 各 **49/49** 通过，父进程退出码均为 0；两份独立复审均 **0/0/0**。
-本地提交，未推送。下一步独立规划 CT55 对当前非空正式集合的消费；多成员、非空依赖、完整 Contract 和 Application 仍开放。
+本地提交，未推送。所选当前非空集合的部署消费已由上方 CT70 显式交付；多成员、非空依赖、完整 Contract 和 Application 仍开放。
 
 [CT68 当前正式准入结果到 Module／Provider 生命周期的消费](CT68_FORMAL_ADMISSION_LIFECYCLE_CONSUMPTION.md)
 已 `accepted / formal-admission-lifecycle-consumption-closed`，三个阶段完成，本切片剩余 **0 项**。
@@ -19,7 +21,7 @@
 当前／无 Git 各 **24 项测试、3 项核心 fixture 方法**（重叠）通过；未变 CT39／40／67
 回归 **44／35／18** 项通过。最终安全／可靠性与语义独立复审均 **0/0/0**。
 本地提交，未推送。所选单成员／空依赖正式集合已由上方 CT69 独立交付；
-CT55 非空正式部署、完整 Contract 和 Application 仍未完成。
+所选 CT55 非空正式部署消费已由 CT70 交付；更宽 profile、完整 Contract 和 Application 仍未完成。
 
 [CT67 正式准入当前证明消费](CT67_FORMAL_ADMISSION_CURRENT_PROOF_CONSUMPTION.md)
 已 `accepted / formal-admission-current-proof-consumption-closed`，三个阶段完成，本切片剩余 **0 项**。
@@ -28,7 +30,7 @@ CT55 非空正式部署、完整 Contract 和 Application 仍未完成。
 当前／无 Git 各 **18 项测试、2 项核心 fixture 方法**（重叠）通过；未变 CT45／51／52／53
 回归 **38／35／43／20** 项通过。最终安全／可靠性与语义独立复审均 **0/0/0**。
 本地提交，未推送。所选正式准入到生命周期的当前消费已由上方 CT68 独立交付；
-更宽正式集合、非空部署、完整 Contract 和 Application 仍未完成。
+所选非空正式集合／部署消费已由 CT69／CT70 交付；更宽集合／部署 profile、完整 Contract 和 Application 仍未完成。
 
 [CT66 语义完成到技术用量入口的消费边界](CT66_SEMANTIC_COMPLETION_AND_USAGE_CONSUMPTION.md)
 已 `accepted / semantic-usage-consumption-closed`，三个阶段完成，本切片剩余 **0 项**。
@@ -137,7 +139,7 @@ CT01—CT55 的 457 文件及 3 项元数据经实际 CT49 组合解析；64 个
 当前／无 Git 各 **16 测试／15 轻量场景**，495 个运行文件及 1,460 个导出文件前后一致。
 四项 Major 已关闭，两份最终独立复审各 **0/0/0**。本地提交，未推送。
 完整 Contract 组合与缺口收敛已由上方 CT56 独立索引并推进有限装配审计；
-非空正式激活闭包、完整 Contract、Application 与真实生产成熟度仍未完成。
+原 CT55 入口仍限空正式集合；CT70 已显式交付选定非空集合的当前消费，更宽 profile、完整 Contract、Application 与真实生产成熟度仍未完成。
 
 [CT54 兼容性与失效](CT54_COMPATIBILITY_AND_INVALIDATION.md)
 已 `accepted / compatibility-invalidation-slice-closed`，本切片剩余 **0 项**。

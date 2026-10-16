@@ -2,7 +2,8 @@
 
 ## Status and phases
 
-`in_progress / versioned-consumer-implementation`. Indexed before Contract writes.
+`accepted / production-current-activation-consumption-closed`. All three phases
+complete; this slice has zero remaining items. Indexed before Contract writes.
 The owner authorized implementation, verification, necessary independent review
 and local commits. No push or external operation is authorized.
 
@@ -145,69 +146,40 @@ premises. Durable concurrent owners, actual effects and all wider Contract and
 Application obligations require later independently indexed work. No fixed
 remaining project step count or new platform maturity is asserted.
 
-## Integration correction
+## Resolved deviations and final verification
 
-Both initial final-combination attempts reached the real current CT69 set, then
-failed before any test method when CT50 rejected a four-field native reference.
-The original set ref has no `owner`; prior descriptions of direct five-field
-consumption were incorrect. The corrected version explicitly projects the whole
-native set/ref/issuer into a private five-field encoding, retains the original
-bytes, and rechecks every mapping. No upstream Schema or authority is changed.
-The earlier source reviews do not cover this correction; exact corrected source
-review and fresh final-combination execution are required.
+The native CT69 ref has four fields, while the deployment boundary requires five.
+The private mapping retains the complete original ref, issuer and payload; the
+original owner and all upstream Schemas remain unchanged. The actual CT50 current
+activation fact and complete qualification mapping, including its ref, are checked
+explicitly. Current-drift retention, restoration bindings and old-source rollback
+findings were corrected. A permanent capacity marker within reserved stop space
+closes an owner rather than forgetting a rejected larger proof and reopening from
+a smaller old source. Ordinary non-capacity authorized successors remain distinct.
 
-Independent security review additionally found that a current deployment
-EnvironmentRevision was not checked for its exact activation fact. Add an
-explicit typed CT50 document/current-assessment check and require known
-activation references equal to the deployment's single projected set ref.
-The upstream generic Gate reader remains unchanged. Cover a valid same-scope
-environment with substituted activation facts, plus approved-owner failure and
-restoration behavior. This is a necessary same-environment/set join, not a new
-Environment authority or expansion of the finite profile. The running pair was
-interrupted before completion; it is not passing evidence.
+Both complete current/no-Git runs passed 25 methods and reported one error: the
+fourth observation of the same-tick lost-proof method reached the actual history
+budget, where the test still expected a returned unresolved successor. Only that
+method was changed. It now checks the exact capacity refusal, persisted closure,
+unchanged stopped decision/head, reconstruction and old proof/receipt refusal.
+A separate isolated Harness instance with the same test configuration uses three
+observations to retain the unresolved-successor assertion with capacity remaining.
+It is not a second production identity and does not mutate shared upstream owners.
 
-The subsequent actual pair built Deployment/qualification/Evaluation/readiness,
-passed the absent-proof method and failed the next method: the consumer compared
-the complete Gate module mapping (including its `ref`) with a payload-only
-dictionary. Correct the comparison by rebuilding the complete typed mapping from
-its explicit identity plus the exact expected original member/module payload.
-Add cheap complete-mapping positive and tamper/substitution negatives before
-another cold chain. Retain full equality, not a weaker partial-field assertion.
-The failed pair is not final validation; repeat final combined execution after
-the corrected candidate has independent review.
-After shared setup, collect all independent methods in one run rather than
-abandoning the suite at its first method error. Every method has a separate
-approval owner and restores temporary shared-file/patch mutations. Any failure
-still makes the whole process fail; no method, assertion or error is suppressed.
+Final verification combines the two complete runs' 25 unchanged passing methods
+with fresh successful current/no-Git execution of the corrected method. Runtime,
+runner, fixtures, upstream inputs and the other method bodies are byte-identical;
+unique discovery still contains 26 methods. Both focused parent exits are zero.
+This is 25+1 combined evidence, not a final single 26-method all-green process.
+The prior failed/superseded executions are not relabeled passing. Any broader
+source/shared-state change invalidates this selective reuse and requires affected
+new execution. All 1,617 protected original files and the 1,632-file no-Git export
+match; real paths, syntax, JSON, local links, whitelist and whitespace checks pass.
 
-Additional independent review confirmed a capacity rollback gap: if a larger new
-observation cannot fit, discarding its staged knowledge and recording only an
-ordinary stop permits a later smaller old proof to fit and authorize replacement.
-Persist a private capacity-closed event within the reserved stop budget, including
-before the first approval. This permanently closes fresh observation/approval/use
-for that finite owner while retaining historical replay and records. Do not
-truncate the rejected proof or claim it was retained. Preserve ordinary explicit
-successors for non-capacity stops; recovering capacity requires separately
-governed later work, not clearing this journal. Add restoration and old-source
-replacement negatives, including a real adverse observation plus budget fault.
-The current old-source run is interrupted for correction; its separate no-Git
-execution may finish diagnostic collection. Neither is final new-source evidence.
-
-The capacity-corrected complete current/no-Git executions each passed 25 methods
-and reported one error: the same-tick lost-proof test expected an unresolved
-replacement, but its fourth full observation reached the real ordinary history
-budget. Both independent reviewers confirmed the protected owner must instead
-close permanently at that boundary. Correct only this method to assert the exact
-capacity refusal, retained stop/decision, history restoration and refusal of old
-receipts/proofs. In the same method use a separate fresh owner and a shorter
-observation sequence to retain the unresolved-successor assertion with capacity
-remaining; neither owner mutates shared upstream fixtures.
-
-For this strictly method-local change, retain the two complete runs' raw passing
-evidence for the other 25 unchanged methods. Run the corrected method freshly in
-both current and no-Git snapshots, check unique discovery and byte identity of
-runtime, runner, fixtures, upstream inputs and the other method bodies. This is
-combined regression evidence, not a claim that a final single 26-method process
-exited zero. Any change beyond this method or shared-state interference requires
-complete new execution. The earlier processes remain recorded as failed, not
-silently converted to passes.
+Two independent nonwriter exact-source reviews report 0/0/0. Their
+source review is distinct from the principal's actual execution. The reviewed
+capacity and mapping findings are closed; no finding is waived. See
+[review](contract_foundation/CT70_REVIEW.md). Local commits only; no push.
+Follow-on work is selected independently from the current CT56 gap register,
+including wider profiles and unclosed owner/conformance edges; full Contract,
+Application and actual platform/production maturity remain open.

@@ -1,6 +1,6 @@
 # Veronica 项目状态
 
-> 最后更新：2026-10-15
+> 最后更新：2026-10-16
 
 **当前选定已接受 Blueprint 为 r27；BP01 执行状态机补全已按所有者确认的精确方案落库。**
 r27 包含闭合 WorkOrder／AgentRun 状态、转换和收敛规则；当前／无 Git strict accepted-consumption 均通过。
@@ -31,6 +31,9 @@ CT68 [当前正式准入到生命周期消费](plans/CT68_FORMAL_ADMISSION_LIFEC
 已完成有限内部包的 CT39／CT40 消费链；当前／无 Git 各通过 24 项测试和 3 项重叠核心 fixture，
 最终两份独立复审均为 0/0/0。三个阶段完成，本切片剩余 0 项；本地提交，未推送。
 同一正式准入引用不替代 BP03／BP04 条件，不授予代码执行、业务操作或生产许可。
+CT69 [正式激活集合当前成员／依赖消费](plans/CT69_FORMAL_ACTIVATION_SET_CURRENT_CONSUMPTION.md)
+已独立规划并开始实现，范围为一个真实 CT68 内部成员及显式空依赖闭包。
+本轮当前／无 Git 组合验证和必要最终复审尚未完成；CT55 非空部署消费仍开放。
 完整 Contract、Application、平台 Kernel freeze、Gate、部署和生产批准尚未交付。
 
 ## 当前已接受架构与信任输入

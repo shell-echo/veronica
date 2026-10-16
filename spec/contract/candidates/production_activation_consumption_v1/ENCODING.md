@@ -58,6 +58,14 @@ envelopes retain CT55's closed schema and per-input limits. The protected
 aggregate history uses CT69's bounded JSON codec (32 MiB, 200,000 nodes, depth 96)
 and at most 24 events, reserving one event, 2 MiB and 20,000 JSON nodes for a final stop. There is no
 proof truncation. Duplicate indexes are checked during full reconstruction.
+If an observation or action cannot fit, a private `ct70-capacity-closed` event
+uses that reserved row. For an approved decision it deterministically recreates
+the ordinary stop/disposition/publication, and permanently closes fresh use and
+replacement for this finite owner. Closure also persists before a first approval.
+The rejected oversized proof is not claimed as saved; later smaller old proofs
+cannot reopen the owner. Records and explicit historical replay remain readable.
+This differs from ordinary revocation, whose authorized successor still requires
+fresh valid proof. Capacity recovery requires separately governed later work.
 
 Fresh consumption still requires the exact current inspection receipt and an
 explicit fresh protected source cut. It reacquires the set proof and actual

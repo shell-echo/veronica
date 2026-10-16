@@ -374,6 +374,7 @@ def _join_reading(data, body, reading):
 
 _KNOWLEDGE = ('_seen', '_heads', '_outcomes', '_subjects', '_proposal_bindings',
               '_formal_heads', '_formal_outcomes', '_formal_invalid', '_invalid')
+_CAPACITY_ERRORS = {'history-limit','aggregate-size','aggregate-nodes','aggregate-depth'}
 
 def history_room(history, envelope, action):
     stopping = action == 'invalidate'
@@ -386,7 +387,11 @@ def history_room(history, envelope, action):
         if count > (200000 if stopping else 180000): return False
         if type(item) is dict: pending.extend(item.keys()); pending.extend(item.values())
         elif type(item) is list: pending.extend(item)
-    return len(u.l.a.raw([history, envelope])) <= (32 if stopping else 30) * 1024 * 1024
+    try:
+        return len(u.l.a.raw([history, envelope])) <= (32 if stopping else 30) * 1024 * 1024
+    except u.ERRORS as error:
+        if error.code in _CAPACITY_ERRORS: return False
+        raise
 
 
 class SimulatedCrash(e.SimulatedCrash): pass
@@ -405,6 +410,7 @@ class Model:
         self._now = 0; self._invalidated = False
         self._bindings = {}; self._cuts = {}; self._source_heads = {}; self._auth_claims = {}; self._auth_head = None
         self._activation_latest = None; self._activation_proofs = {}; self._activation_states = {}; self._activation_seen = {}
+        self._capacity_closed = False
         need(type(history) in (list, tuple) and len(history) <= 24, 'history-limit')
         for row in history:
             count = len(self._history); self._execute(row); need(len(self._history) == count + 1, 'duplicate-history')
@@ -442,6 +448,7 @@ class Model:
         return proof
 
     def _observe_event(self, event):
+        need(not self._capacity_closed, 'owner-capacity-closed')
         need(set(event) == {'kind','request','data','proof'}, 'activation-observation-shape')
         request, data, proof = event['request'], event['data'], copy.deepcopy(event['proof'])
         need(set(proof) == {'command','now','binding','config','history','envelope','reading','status','issue'}, 'activation-proof-shape')
@@ -494,7 +501,8 @@ class Model:
         return copy.deepcopy(row)
 
     def observe(self, envelope, *, activation=None):
-        self._integrity(); self.schemas.check(envelope, 'envelope')
+        self._integrity(); need(not self._capacity_closed, 'owner-capacity-closed')
+        self.schemas.check(envelope, 'envelope')
         q = envelope['request']; need(q['action'] in ('issue','replace','inspect'), 'activation-observation-action')
         data = copy.deepcopy(envelope['data'] if q['action'] != 'inspect' else self._data)
         if q['action'] == 'inspect':
@@ -504,8 +512,11 @@ class Model:
             proof = self._proof(envelope, data, activation)
             staged = copy.deepcopy(self)
             row = staged._observe_event(dict(kind='ct70-activation-observation', request=copy.deepcopy(q), data=data, proof=proof))
-        except (*u.ERRORS, Rejection, ev.Rejection, OSError):
-            self._stop_if_approved(max(q['now'], self._now)); raise
+        except (*u.ERRORS, Rejection, ev.Rejection, OSError) as error:
+            now = max(q['now'], self._now)
+            if getattr(error, 'code', None) in _CAPACITY_ERRORS: self._capacity_stop(now)
+            else: self._stop_if_approved(now)
+            raise
         self.__dict__ = staged.__dict__
         if row['payload']['status'] != 'permit': self._stop_if_approved(q['now'])
         return row
@@ -526,12 +537,15 @@ class Model:
     _authorize = f.Model._authorize
 
     def _execute(self, envelope):
+        if type(envelope) is dict and envelope.get('kind') == 'ct70-capacity-closed':
+            return self._capacity_event(envelope)
         if type(envelope) is dict and envelope.get('kind') == 'ct70-activation-observation':
             return self._observe_event(envelope)
         self.schemas.check(envelope, 'envelope'); q = envelope['request']; action = q['action']
         prior = self._replays.get(q['idempotency'])
         if prior is not None:
             need(e.same(envelope, prior['envelope']), 'idempotency-payload-conflict'); return copy.deepcopy(prior['result'])
+        need(not self._capacity_closed or action in ('invalidate','revoke'), 'owner-capacity-closed')
         need(history_room(self._history, envelope, action), 'history-limit')
         need(q['issuer'] == self.config['owner'] and all(q[k] == self.config[k] for k in ('actor', 'scope', 'purpose')), 'request-owner-context')
         need(q['expected'] == self._head, 'expected-current'); need(q['now'] >= self._now, 'clock-rollback')
@@ -635,6 +649,29 @@ class Model:
             kernel = freeze['model'].snapshot()['_data']['kernel']
             need(model.resolve(model.snapshot()['_profile'])['bindings']['contract'] == ownerless(kernel['content']['contract'], 'contract-revision'), 'evaluation-contract-binding')
 
+    def _capacity_event(self, event):
+        need(set(event) == {'kind','now'} and event['kind'] == 'ct70-capacity-closed', 'capacity-event-shape')
+        self.schemas.check(event['now'], 'time')
+        need(not self._capacity_closed and event['now'] >= self._now, 'capacity-event-order')
+        need(history_room(self._history, event, 'invalidate'), 'capacity-stop-budget')
+        count = len(self._history)
+        if self._decision is not None and not self._invalidated and self._records[key(self._decision)]['payload']['outcome'] == 'approved':
+            # Recreate the ordinary stop/disposition/publication deterministically,
+            # but retain one explicit private closure event in the reserved row.
+            self._stop(event['now'])
+            self._history[-1] = copy.deepcopy(event)
+        else:
+            self._now = event['now']; self._history.append(copy.deepcopy(event))
+        self._capacity_closed = True; self._receipt = None; self._inspection = None
+        need(len(self._history) == count + 1, 'capacity-event-count')
+        return dict(status='capacity-closed', **NO_GRANTS)
+
+    def _capacity_stop(self, now):
+        if self._capacity_closed: return
+        staged = copy.deepcopy(self)
+        staged._capacity_event(dict(kind='ct70-capacity-closed', now=now))
+        self.__dict__ = staged.__dict__
+
     def _stop(self, now):
         """Append a monotone safety observation, never authorize physical draining."""
         if self._invalidated: return
@@ -662,7 +699,7 @@ class Model:
         staged = copy.deepcopy(self)
         try: result = staged._execute(envelope)
         except Rejection as error:
-            if error.code == 'history-limit': self._stop_if_approved(q['now'])
+            if error.code in _CAPACITY_ERRORS: self._capacity_stop(max(q['now'],self._now))
             raise
         if fail_at == 'before_commit': raise SimulatedCrash(False)
         self.__dict__ = staged.__dict__
@@ -671,7 +708,7 @@ class Model:
 
     def consume(self, receipt, now, *, cut=None, activation=None, readiness=None, freeze=None, evaluation=None):
         self._integrity(); self.schemas.check(now, 'time')
-        need(receipt is not None and receipt == self._receipt and now >= self._now and not self._invalidated, 'fresh-consumption')
+        need(not self._capacity_closed and receipt is not None and receipt == self._receipt and now >= self._now and not self._invalidated, 'fresh-consumption')
         if now != self._now:
             self._stop(now); need(False, 'fresh-consumption')
         try:

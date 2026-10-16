@@ -54,6 +54,22 @@ class PredicateTests(unittest.TestCase):
         self.assertFalse(v.history_room([{}]*23,{},'observe'))
         self.assertTrue(v.history_room([{}]*23,{},'invalidate'))
         self.assertFalse(v.history_room([{}]*24,{},'invalidate'))
+        self.assertFalse(v.history_room([], 'x'*(33*1024*1024), 'observe'))
+
+    def test_capacity_closure_before_first_approval_is_durable(self):
+        env=environment_fixture.Builder(name='ct70-capacity-empty',usage='deployment')
+        config=dict(owner=v.OWNER,owner_id='ct70-capacity-empty',
+            **{name:copy.deepcopy(env.config[name]) for name in ('actor','scope','lineage','purpose')},inputs=v.inputs())
+        model=v.Model(config);model._capacity_stop(2)
+        history=model.history()
+        self.assertEqual(history,[dict(kind='ct70-capacity-closed',now=2)])
+        restored=v.Model(config,history)
+        self.assertTrue(restored._capacity_closed)
+        self.assertTrue(v.u.m.same(restored.snapshot(),model.snapshot()))
+        with self.assertRaises(v.Rejection) as error:restored.observe({})
+        self.assertEqual(error.exception.code,'owner-capacity-closed')
+        for changed in ([*history,*history],[dict(history[0],extra=True)]):
+            with self.assertRaises(v.Rejection):v.Model(config,changed)
 
     def test_complete_qualification_mapping_retains_ref_and_payload(self):
         member=dict(activation=dict(ref=v.u.c.record('provider-activation-decision','native',{})['ref']),
@@ -290,9 +306,22 @@ class ConsumptionTests(unittest.TestCase):
             # Fault injection at the ordinary budget predicate only; the real
             # history is intact and the final stop must use the original bound.
             return original(history,envelope,action) if action=='invalidate' or len(history)<threshold else False
+        q=h.envelope('inspect');adverse=h.bundle(q)
+        adverse['member']['inspections'].pop()
         with patch.object(v,'history_room',exhausted):
-            with self.assertRaises(v.Rejection):h.apply('inspect')
+            with self.assertRaises(v.Rejection):h.model.apply(q,activation=adverse,**h.live)
         self.assertTrue(h.model._invalidated)
+        self.assertTrue(h.model._capacity_closed)
+        self.assertEqual(h.model.resolve(h.model._head)['payload']['disposition'],'invalidated')
+        history=h.model.history()
+        self.assertEqual(history[-1]['kind'],'ct70-capacity-closed')
+        restored=v.Model(h.config,history)
+        self.assertTrue(v.u.m.same(restored.snapshot(),h.model.snapshot()))
+        h.model=restored
+        with self.assertRaises(v.Rejection) as error:h.apply('replace')
+        self.assertEqual(error.exception.code,'owner-capacity-closed')
+        rollback=copy.deepcopy(history);rollback[-1]['now']-=1
+        with self.assertRaises(v.Rejection):v.Model(h.config,rollback)
         with self.assertRaises(v.Rejection):h.consume(checked['receipt'])
         large=[None]*180000
         self.assertFalse(original([],large,'observe'))
@@ -310,7 +339,9 @@ class ConsumptionTests(unittest.TestCase):
         history=h.model.history()
         self.assertEqual(len(history),threshold+2)
         self.assertEqual(history[-2]['kind'],'ct70-activation-observation')
-        self.assertEqual(history[-1]['request']['action'],'invalidate')
+        self.assertEqual(history[-1]['kind'],'ct70-capacity-closed')
+        self.assertTrue(h.model._capacity_closed)
+        self.assertEqual(h.model.resolve(h.model._head)['payload']['disposition'],'invalidated')
         with self.assertRaises(v.Rejection):h.consume(checked['receipt'])
 
     def test_old_owner_configuration_and_closed_shapes(self):

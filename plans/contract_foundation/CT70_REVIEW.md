@@ -47,7 +47,7 @@ creates no fresh receipt or operational grant.
 
 ## Verification design and measured observations
 
-The finite suite contains **25 unique methods**: 7 predicate/projection/bounds
+The finite suite contains **26 unique methods**: 8 predicate/projection/bounds
 and typed-environment methods and 18 integration/boundary methods. Function-only
 vectors are not actual upstream proof. Each admitted child constructs one expensive shared
 CT67/68/69 plus deployment/Evaluation/readiness chain. Each method uses a separate
@@ -116,3 +116,23 @@ the seam. The launcher collects all independent methods after shared setup,
 retaining nonzero exit for any failure. Each failed pair executed two methods
 with one error (about 1,405/1,401 seconds); it is not final passing evidence.
 New exact review and current/no-Git final execution remain required.
+
+## Capacity rejection and old-source replacement
+
+Additional independent review confirmed one P2: ordinary nodes/bytes rejection
+discarded staged new CT69 knowledge, while the ordinary stop could later be
+cleared by replacement with a smaller old proof. Row exhaustion alone would
+remain full; input-size exhaustion need not. Original-source services enforcing
+latest complete histories exclude such an old input, but do not establish the
+consumer's promised durable anti-rollback behavior on rejected observations.
+
+The corrected finite owner writes an explicit private capacity-closure event in
+the reserved row. Approved state recreates the ordinary stop/disposition/intent;
+closure before any approval is also durable. Fresh observation, approval and
+replacement stay closed after reconstruction. No oversized proof is truncated or
+claimed saved, and ordinary authorized successors after non-capacity stops remain.
+Tests retain the capacity-after-observation branch and add adverse proof rejection
+followed by old-source replacement, restored closure, pre-approval closure,
+malformed/duplicate events and aggregate-byte overflow. Final corrected-source
+review and actual current/no-Git execution remain pending. Superseded diagnostic
+runs are not final acceptance evidence.

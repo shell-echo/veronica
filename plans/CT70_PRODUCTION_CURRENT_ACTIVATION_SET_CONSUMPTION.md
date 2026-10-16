@@ -179,3 +179,16 @@ After shared setup, collect all independent methods in one run rather than
 abandoning the suite at its first method error. Every method has a separate
 approval owner and restores temporary shared-file/patch mutations. Any failure
 still makes the whole process fail; no method, assertion or error is suppressed.
+
+Additional independent review confirmed a capacity rollback gap: if a larger new
+observation cannot fit, discarding its staged knowledge and recording only an
+ordinary stop permits a later smaller old proof to fit and authorize replacement.
+Persist a private capacity-closed event within the reserved stop budget, including
+before the first approval. This permanently closes fresh observation/approval/use
+for that finite owner while retaining historical replay and records. Do not
+truncate the rejected proof or claim it was retained. Preserve ordinary explicit
+successors for non-capacity stops; recovering capacity requires separately
+governed later work, not clearing this journal. Add restoration and old-source
+replacement negatives, including a real adverse observation plus budget fault.
+The current old-source run is interrupted for correction; its separate no-Git
+execution may finish diagnostic collection. Neither is final new-source evidence.

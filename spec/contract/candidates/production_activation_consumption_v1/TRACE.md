@@ -13,6 +13,7 @@ member08 immutable/current discipline and ADR-BP05-004-R1.
 | Separate deployment and test/lifecycle environment | `deployment_environment_binding`, actual Gate/Evaluation consumers | actual CT50 wrong/extra/unknown activation facts, revoked environment or stale source cannot supply currentness |
 | Currentness at each governed use | `observe`, `apply`, `consume` | missing inspection, old receipt, source proof loss and owner rollback |
 | Failure cannot erase adverse facts | ordered observation and approval history | denial, stale CAS and before-commit loss retain observation |
+| Capacity cannot reopen an old source | private durable capacity closure within reserved stop row | rejected adverse proof, smaller old-source replacement and restored owner remain closed |
 | Independent production approval | unchanged CT55-style policy/authorization/CAS branch | no readiness/set-only approval; explicit authorized successor |
 | Historical integrity and no physical grant | full reconstruction and false grant flags | tamper, idempotency conflict, stale replay and sticky stop |
 

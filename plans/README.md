@@ -2,7 +2,9 @@
 
 [CT69 正式激活集合对当前生命周期成员／依赖的消费](CT69_FORMAL_ACTIVATION_SET_CURRENT_CONSUMPTION.md)
 已 `in_progress / current-no-git-verification-pending`，已锁定单个真实 CT68 内部成员与显式空依赖闭包。
-CT45 正式 owner 消费入口和 24 个测试方法已写入；本轮当前／无 Git 验证和最终复审待完成。
+CT45 正式 owner 消费入口和 24 个测试方法已写入；当前／无 Git 核心 fixture 各 3 项
+（与完整测试重叠）通过。两组完整测试同在来源版本夹具前提上失败；运行时未改，
+已修正夹具并保留原拒绝断言，完整重跑及测试增量复审待完成。
 非空依赖及 CT55 非空部署、完整 Contract 和 Application 仍开放。
 
 [CT68 当前正式准入结果到 Module／Provider 生命周期的消费](CT68_FORMAL_ADMISSION_LIFECYCLE_CONSUMPTION.md)

@@ -7,9 +7,15 @@ Main owns architecture, critical implementation, integration and acceptance.
 
 1. Accepted inputs, reachable member/dependency closure and current reader locked.
 2. Versioned Formal Admission owner seam and positive/negative fixtures written;
-   final runtime verification is pending.
+   current/no-Git isolated core fixtures each passed 3 overlapping methods, including the
+   actual nonempty set assembly and current consumption.
 3. Validate the same final current/no-Git combination, unchanged relevant regressions,
    two exact-candidate nonwriter reviews and authorized local delivery. No push.
+   Both static reviews are 0/0/0 and unchanged CT45 regression passed 38 methods;
+   both full suites failed the same fixture-premise assertion after 11 passed
+   methods. Correct the source-change fixture and run it first in each complete
+   24-method suite. Runtime implementation and the passed core call paths remain
+   unchanged; the test-only correction requires exact-candidate review.
 
 ## Scope and locked finite profile
 
@@ -45,6 +51,10 @@ even if positive. A later actual native revalidation retains its original
 decision provenance; an issued set's exact native source cut cannot change
 implicitly and requires a new proposal if those versions change.
 Set-level authorization/completeness/environment/effects remain separate guards.
+An otherwise current native journal extension with unchanged protected source
+versions does not by itself change the immutable set inputs. Verify both that
+case and an explicit native security-source advance; guard-record revision is
+not source revision. Keep the old-set unknown and new-proposal positive assertions.
 
 Independent observations retain adverse facts and owner/source high-water marks
 before a stale/failing action is refused. They also retain each proposal's exact

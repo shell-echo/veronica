@@ -33,7 +33,9 @@ CT68 [当前正式准入到生命周期消费](plans/CT68_FORMAL_ADMISSION_LIFEC
 同一正式准入引用不替代 BP03／BP04 条件，不授予代码执行、业务操作或生产许可。
 CT69 [正式激活集合当前成员／依赖消费](plans/CT69_FORMAL_ACTIVATION_SET_CURRENT_CONSUMPTION.md)
 已独立规划并开始实现，范围为一个真实 CT68 内部成员及显式空依赖闭包。
-本轮当前／无 Git 组合验证和必要最终复审尚未完成；CT55 非空部署消费仍开放。
+当前／无 Git 核心 fixture 各 3 项（与完整测试重叠）通过；两组完整测试同在来源版本
+夹具前提上失败。运行时未改，修正夹具后的完整重跑及测试增量复审待完成，尚未验收收口；
+CT55 非空部署消费仍开放。
 完整 Contract、Application、平台 Kernel freeze、Gate、部署和生产批准尚未交付。
 
 ## 当前已接受架构与信任输入

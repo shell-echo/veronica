@@ -404,21 +404,57 @@ class FormalSetBoundaryTests(unittest.TestCase):
         self.assertEqual(h.model.resolve(result['decision'])['outcome'], 'unresolved')
         self.assertIsNone(h.model.status()['issued_set'])
 
-    def test_new_native_module_consume_requires_new_set_input_version(self):
+    def test_00_native_source_change_requires_new_set_but_prefix_growth_does_not(self):
         lifecycle = clone_ready()
         h = Harness(lifecycle)
-        _, _, first = h.enact('assemble')
+        _, first_seen, first = h.enact('assemble')
         first_set = h.model.resolve(first['decision'])['formal_set']
         self.assertIsNotNone(first_set)
+        first_cut = h.model.resolve(first_set)['lifecycle_inputs']
         native = lifecycle.mod.native()
         installed = native._installed
-        _, _, used = lifecycle.event('module', 'consume', dict(
+        original_sources = copy.deepcopy(native._sources)
+        original_guard = native._guard_heads['security']
+        # CT39 reuses the protected source version for the same outcome and
+        # subject. A new command/guard/journal entry alone is not a new input.
+        _, _, unchanged = lifecycle.event('module', 'consume', dict(
             installation=installed,
             admission=native.resolve(installed)['admission']))
+        self.assertEqual(lifecycle.module_outcome(unchanged), 'usable')
+        native = lifecycle.mod.native()
+        self.assertEqual(native._sources, original_sources)
+        self.assertNotEqual(native._guard_heads['security'], original_guard)
+        same_envelope = h.envelope('consume')
+        same_bundle = h.bundle(same_envelope)
+        same_seen = h.observe(same_envelope, member=same_bundle)
+        self.assertEqual(same_seen['payload']['source_cut'], first_cut)
+        self.assertGreater(
+            len(same_seen['payload']['cuts']['module-lifecycle']['journal']),
+            len(first_seen['payload']['cuts']['module-lifecycle']['journal']))
+        self.assertEqual(same_seen['payload']['status'], 'permit')
+        same = h.apply(same_envelope, same_seen['ref'], member=same_bundle)
+        self.assertEqual(h.model.resolve(same['decision'])['outcome'], 'current')
+        self.assertEqual(h.model.resolve(same['decision'])['formal_set'], first_set)
+
+        # Explicitly advance a required protected source through the actual
+        # native owner before expecting the old immutable set to become stale.
+        prior_security = copy.deepcopy(native._sources['security'])
+        _, _, used = lifecycle.event('module', 'consume', dict(
+            installation=installed,
+            admission=native.resolve(installed)['admission']),
+            source_revisions={'security': int(prior_security['revision']) + 1})
         self.assertEqual(lifecycle.module_outcome(used), 'usable')
+        advanced_security = lifecycle.mod.native()._sources['security']
+        self.assertNotEqual(advanced_security, prior_security)
+        self.assertEqual({row['role']: row['source'] for row in first_cut}
+                         ['module.security'], prior_security)
         consume = h.envelope('consume')
         current_bundle = h.bundle(consume)
         seen = h.observe(consume, member=current_bundle)
+        self.assertNotEqual(seen['payload']['source_cut'], first_cut)
+        self.assertEqual({row['role']: row['source']
+                          for row in seen['payload']['source_cut']}
+                         ['module.security'], advanced_security)
         self.assertEqual(seen['payload']['status'], 'unknown')
         stale = h.apply(consume, seen['ref'], member=current_bundle)
         self.assertEqual(h.model.resolve(stale['decision'])['outcome'], 'unresolved')
@@ -430,7 +466,11 @@ class FormalSetBoundaryTests(unittest.TestCase):
         self.assertEqual(fresh_seen['payload']['status'], 'permit')
         fresh = h.apply(next_envelope, fresh_seen['ref'], member=fresh_bundle)
         self.assertEqual(h.model.resolve(fresh['decision'])['outcome'], 'current')
-        self.assertNotEqual(h.model.resolve(fresh['decision'])['formal_set'], first_set)
+        fresh_set = h.model.resolve(fresh['decision'])['formal_set']
+        self.assertNotEqual(fresh_set, first_set)
+        self.assertEqual({row['role']: row['source']
+                          for row in h.model.resolve(fresh_set)['lifecycle_inputs']}
+                         ['module.security'], advanced_security)
 
     def test_old_issued_set_cannot_substitute_for_denied_new_proposal(self):
         h = Harness(self.lifecycle)

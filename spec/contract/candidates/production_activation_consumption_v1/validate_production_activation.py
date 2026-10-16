@@ -310,12 +310,38 @@ def _binding_from_row(config, data, reference, body, member):
                     u.digest(payload), payload)
 
 
+def _join_reading(data, body, reading):
+    formal = reading['formal']
+    need(formal is not None and formal['subject'] is not None, 'actual-formal-subject')
+    need(type(formal['bp05']) is dict and type(formal['bp05'].get('module')) is dict and
+         type(formal['bp05'].get('freeze')) is dict, 'actual-formal-proof')
+    module_doc = formal['bp05']['module']['subject']
+    freeze_row = formal['bp05']['freeze']
+    need(type(reading['module_config']) is dict and body['environment'] ==
+         u.environment(reading['module_config']['environment']), 'activation-lifecycle-environment')
+    content = data['deployment']['content']
+    need(body['kernel'] == u.l.a.alias('kernel-baseline', content['kernel']) and
+         body['contract'] == u.l.a.alias('contract-interface', module_doc['content']['contract']) and
+         body['freeze'] == u.l.a.alias('kernel-freeze-decision', content['freeze']), 'set-frozen-deployment-binding')
+    need(content['kernel'] == module_doc['content']['kernel'] and
+         content['freeze'] == module_doc['content']['freeze'] == freeze_row['ref'], 'actual-deployment-freeze')
+
+
 _KNOWLEDGE = ('_seen', '_heads', '_outcomes', '_subjects', '_proposal_bindings',
               '_formal_heads', '_formal_outcomes', '_formal_invalid', '_invalid')
 
 def history_room(history, envelope, action):
-    limit = 24 if action == 'invalidate' else 23
-    return len(history) < limit and len(u.l.a.raw([history, envelope])) <= (32 if action == 'invalidate' else 30) * 1024 * 1024
+    stopping = action == 'invalidate'
+    if len(history) >= (24 if stopping else 23): return False
+    # Reserve node budget as well as rows/bytes: the final stop must still fit
+    # the unchanged aggregate codec even after the ordinary budget is used.
+    pending = [[history, envelope]]; count = 0
+    while pending:
+        item = pending.pop(); count += 1
+        if count > (200000 if stopping else 180000): return False
+        if type(item) is dict: pending.extend(item.keys()); pending.extend(item.values())
+        elif type(item) is list: pending.extend(item)
+    return len(u.l.a.raw([history, envelope])) <= (32 if stopping else 30) * 1024 * 1024
 
 
 class SimulatedCrash(e.SimulatedCrash): pass
@@ -352,35 +378,19 @@ class Model:
         need(type(activation) is dict and set(activation) == {'model','envelope','member','binding'}, 'activation-bundle')
         model = activation['model']; reference, body = _set_row(model)
         need(all(model.config['native'][k] == self.config[k] for k in ('actor','scope','lineage')), 'activation-consumer-context')
-        need(body['scope'] == self.config['scope'] and body['environment'] ==
-             u.environment(activation['member']['module'].config['native']['environment']), 'activation-lifecycle-environment')
-        need(data['deployment']['content']['formal_activation'] == _activation_from_row(reference, body), 'deployment-activation-exact')
-        need(activation['binding'] == _binding_from_row(self.config, data, reference, body, body['members'][0]), 'deployment-binding')
-        need(data['formal'] is not None and data['formal']['payload']['state'] == 'required', 'required-deployment-declaration')
-        q = activation['envelope']['request']
-        need(q['action'] == 'consume' and q['now'] == now and q['data']['proposal'] == body['proposal'], 'fresh-set-consume-command')
         before = copy.deepcopy(model._view())
         proof.update(binding=copy.deepcopy(activation['binding']), config=copy.deepcopy(model.config['native']),
                      history=copy.deepcopy(model._events), envelope=copy.deepcopy(activation['envelope']))
         try:
+            need(body['scope'] == self.config['scope'], 'activation-scope')
+            need(data['deployment']['content']['formal_activation'] == _activation_from_row(reference, body), 'deployment-activation-exact')
+            need(activation['binding'] == _binding_from_row(self.config, data, reference, body, body['members'][0]), 'deployment-binding')
+            need(data['formal'] is not None and data['formal']['payload']['state'] == 'required', 'required-deployment-declaration')
+            q = activation['envelope']['request']
+            need(q['action'] == 'consume' and q['now'] == now and q['data']['proposal'] == body['proposal'], 'fresh-set-consume-command')
             reading = model._read(activation['envelope'], activation['member'])
             proof.update(reading=reading, status=reading['status'])
-            formal = reading['formal']
-            need(formal is not None and formal['subject'] is not None, 'actual-formal-subject')
-            module_doc = formal['bp05']['module']['subject']
-            freeze_row = formal['bp05']['freeze']
-            content = data['deployment']['content']
-            need(body['kernel'] == u.l.a.alias('kernel-baseline', content['kernel']) and
-                 body['contract'] == u.l.a.alias('contract-interface', module_doc['content']['contract']) and
-                 body['freeze'] == u.l.a.alias('kernel-freeze-decision', content['freeze']), 'set-frozen-deployment-binding')
-            need(content['kernel'] == module_doc['content']['kernel'] and content['freeze'] == module_doc['content']['freeze'] == freeze_row['ref'], 'actual-deployment-freeze')
-            if data['gate'] is not None:
-                predecessors = data['gate']['result']['payload']['predecessors']
-                qualification = predecessors[0]
-                need(qualification['gate'] == 'DeploymentQualificationGate', 'qualification-kind')
-            # The actual Module Gate is also re-read by CT69. Its exact subject
-            # and original admission are separately joined to the readiness
-            # predecessor's immutable qualification assessment below in _live.
+            _join_reading(data, body, reading)
         except u.ERRORS as error:
             proof['status'] = 'unknown'; proof['issue'] = error.code
         need(u.m.same(before, model._view()), 'activation-reader-race')
@@ -397,8 +407,11 @@ class Model:
         if proof['config'] is not None:
             model = u.Model(proof['config'], proof['history'])
             reference, body = _set_row(model, reconstructed=True)
-            need(proof['binding'] == _binding_from_row(self.config, data, reference, body, body['members'][0]), 'observed-deployment-binding')
-            need(data['deployment']['content']['formal_activation'] == _activation_from_row(reference, body), 'observed-exact-set')
+            need(all(model.config['native'][k] == self.config[k] for k in ('actor','scope','lineage')),
+                 'observed-activation-context')
+            bound = (proof['binding'] == _binding_from_row(self.config, data, reference, body, body['members'][0]) and
+                     data['deployment']['content']['formal_activation'] == _activation_from_row(reference, body))
+            need(bound or proof['status'] == 'unknown' and proof['issue'] is not None and proof['reading'] is None, 'observed-deployment-binding')
             label = u.digest(model.config); journal = [u.digest(x) for x in proof['history']]
             previous = self._activation_seen.get(label)
             need(previous is None or len(journal) >= len(previous) and journal[:len(previous)] == previous, 'activation-owner-rollback')
@@ -407,12 +420,23 @@ class Model:
             if known is not None:
                 for name, value in known.items(): setattr(model, name, copy.deepcopy(value))
             if proof['reading'] is not None:
+                q = model._envelope(proof['envelope'])
+                need(q['action'] == 'consume' and q['now'] == request['now'] and
+                     q['data']['proposal'] == body['proposal'], 'observed-set-command')
+                need(body['scope'] == self.config['scope'], 'observed-set-scope')
+                config = proof['reading']['module_config']
+                need((type(config) is dict and body['environment'] == u.environment(config['environment'])) or
+                     config is None and proof['status'] == 'unknown', 'observed-lifecycle-environment')
+                if proof['issue'] is None: _join_reading(data, body, proof['reading'])
                 status = model._knowledge(proof['reading'], proof['envelope'])
                 if proof['issue'] is not None: status = 'unknown'
                 need(status == proof['status'] or status == 'unknown', 'activation-observed-status')
                 proof['status'] = status
             else:
                 need(proof['status'] == 'unknown', 'missing-reading-status')
+                if bound:
+                    proposal = u.digest(body['proposal'])
+                    if proposal not in model._invalid: model._invalid.append(proposal)
             self._activation_states[label] = {name:copy.deepcopy(getattr(model,name)) for name in _KNOWLEDGE}
         else:
             need(all(proof[k] is None for k in ('binding','history','envelope','reading','issue')) and proof['status'] == 'unknown', 'absent-activation-proof')
@@ -431,13 +455,19 @@ class Model:
         if q['action'] == 'inspect':
             need(data is not None, 'inspect-current')
             for name in ('gate','freeze','evaluation'): data[name] = envelope['data'][name]
-        proof = self._proof(envelope, data, activation)
-        staged = copy.deepcopy(self)
-        row = staged._observe_event(dict(kind='ct70-activation-observation', request=copy.deepcopy(q), data=data, proof=proof))
+        try:
+            proof = self._proof(envelope, data, activation)
+            staged = copy.deepcopy(self)
+            row = staged._observe_event(dict(kind='ct70-activation-observation', request=copy.deepcopy(q), data=data, proof=proof))
+        except (*u.ERRORS, Rejection, ev.Rejection, OSError):
+            self._stop_if_approved(max(q['now'], self._now)); raise
         self.__dict__ = staged.__dict__
-        if row['payload']['status'] != 'permit' and self._decision is not None and self._records[key(self._decision)]['payload']['outcome'] == 'approved':
-            self._stop(q['now'])
+        if row['payload']['status'] != 'permit': self._stop_if_approved(q['now'])
         return row
+
+    def _stop_if_approved(self, now):
+        if self._decision is not None and self._records[key(self._decision)]['payload']['outcome'] == 'approved':
+            self._stop(now)
 
     def _view(self): return {k: v for k, v in self.__dict__.items() if k != 'schemas'}
     def _integrity(self): need(u.m.same(self._view(), Model(self.config, self._history, self.schemas)._view()), 'owned-state-integrity')
@@ -577,12 +607,20 @@ class Model:
             else: data = envelope['data']
             validate_data(data, self.config, self.schemas)
             self.observe(envelope, activation=activation)
-            self._live(data, q['now'], readiness, freeze, evaluation)
-        staged = copy.deepcopy(self); result = staged._execute(envelope)
+            try:
+                self._live(data, q['now'], readiness, freeze, evaluation)
+            except (*u.ERRORS, Rejection, ev.Rejection, OSError):
+                self._stop_if_approved(q['now']); raise
+        replayed = q['idempotency'] in self._replays
+        staged = copy.deepcopy(self)
+        try: result = staged._execute(envelope)
+        except Rejection as error:
+            if error.code == 'history-limit': self._stop_if_approved(q['now'])
+            raise
         if fail_at == 'before_commit': raise SimulatedCrash(False)
         self.__dict__ = staged.__dict__
         if fail_at == 'after_commit': raise SimulatedCrash(True)
-        return copy.deepcopy(result)
+        return dict(copy.deepcopy(result), historical_replay=replayed)
 
     def consume(self, receipt, now, *, cut=None, activation=None, readiness=None, freeze=None, evaluation=None):
         self._integrity(); self.schemas.check(now, 'time')
@@ -602,5 +640,5 @@ class Model:
                 activation=activation, readiness=readiness, freeze=freeze, evaluation=evaluation)
         except (*u.ERRORS, Rejection, ev.Rejection, OSError):
             self._stop(now); raise
-        return dict(decision=self._decision, receipt=self._receipt, status=result['status'], **NO_GRANTS)
+        return dict(decision=self._decision, receipt=self._receipt, status=result['status'], historical_replay=False, **NO_GRANTS)
 

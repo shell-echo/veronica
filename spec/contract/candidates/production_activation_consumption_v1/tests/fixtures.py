@@ -126,6 +126,21 @@ class Chain:
             self.readiness_sources = self.readiness['sources']
             self.readiness_live = self.readiness['live']
             assert self.readiness['result']['payload']['outcome'] == 'passed'
+            self.projection_template = dict(
+                gate=v.gate_projection(self.readiness_adapter,
+                    self.readiness_receipt, self.now,
+                    self.readiness_sources, **self.readiness_live),
+                freeze=v.freeze_projection(self.freeze_builder.model,
+                    self.freeze_receipt, self.now, **self.freeze_live),
+                evaluation=v.evaluation_projection(
+                    self.evaluation_builder.model, self.evaluation_receipt,
+                    self.now, self.evaluation_subject))
+            # Only command bytes and protected inspection rows are reusable.
+            # Each approval boundary below still invokes the current CT69 reader.
+            self.set_envelope_template = self.set_harness.envelope('consume', now=self.now)
+            self.set_inspections_template = copy.deepcopy(
+                self.set_harness.bundle(self.set_envelope_template)['inspections'])
+            stage('detached projection templates ready')
         except BaseException:
             self.close()
             raise
@@ -353,6 +368,27 @@ def shared_chain():
     return _SHARED_CHAIN
 
 
+def assert_independent_harness_templates(first, second):
+    """Assert one Harness cannot mutate another's nested proof projections."""
+    assert first is not second and first.chain is second.chain
+
+    def mutable_ids(value):
+        if type(value) is dict:
+            return {id(value)} | set().union(*(mutable_ids(item)
+                                               for item in value.values()))
+        if type(value) is list:
+            return {id(value)} | set().union(*(mutable_ids(item)
+                                               for item in value))
+        return set()
+
+    for name in ('gate', 'freeze', 'evaluation'):
+        original = first.chain.projection_template[name]
+        assert first.data[name] == second.data[name] == original
+        assert mutable_ids(first.data[name]).isdisjoint(mutable_ids(second.data[name]))
+        assert mutable_ids(first.data[name]).isdisjoint(mutable_ids(original))
+        assert mutable_ids(second.data[name]).isdisjoint(mutable_ids(original))
+
+
 class Harness:
     """New CT70 approval owner over the one retained real chain."""
 
@@ -397,19 +433,12 @@ class Harness:
                  activation_set=body['formal_activation']['ref'],
                  members=body['formal_activation']['members'],
                  state='required', valid_from=0, expires_at=1000))
+        projected = copy.deepcopy(self.chain.projection_template)
+        assert all(projected[name] is not self.chain.projection_template[name]
+                   for name in ('gate', 'freeze', 'evaluation'))
         self.data = dict(deployment=copy.deepcopy(deployment),
                          evaluation_subject=copy.deepcopy(evaluation_subject),
-                         gate=v.gate_projection(self.chain.readiness_adapter,
-                            self.chain.readiness_receipt, self.chain.now,
-                            self.chain.readiness_sources, **self.chain.readiness_live),
-                         freeze=v.freeze_projection(
-                            self.chain.freeze_builder.model,
-                            self.chain.freeze_receipt, self.chain.now,
-                            **self.chain.freeze_live),
-                         evaluation=v.evaluation_projection(
-                            self.chain.evaluation_builder.model,
-                            self.chain.evaluation_receipt, self.chain.now,
-                            evaluation_subject),
+                         **projected,
                          policy=policy, formal=formal_requirements,
                          limits=limits, reason=ref('production-approval-reason'),
                          expires_at=1000)
@@ -479,11 +508,17 @@ class Harness:
                         outcome=authorization, valid_from=0, expires_at=1000)
         return dict(request=request, data=data, cut=cut, authorization=auth)
 
-    def bundle(self, envelope=None, *, data=None, member=None):
+    def bundle(self, envelope=None, *, data=None, member=None,
+               set_envelope=None):
         """Supply fresh CT69 reader inputs bound to this approval request."""
         native = self.chain.set_harness
-        set_envelope = native.envelope('consume', now=self.chain.now)
-        member = native.bundle(set_envelope) if member is None else member
+        reuse_protected_inputs = set_envelope is None
+        set_envelope = (copy.deepcopy(self.chain.set_envelope_template)
+                        if set_envelope is None else set_envelope)
+        if member is None:
+            member = native.bundle(set_envelope,
+                inspections=copy.deepcopy(self.chain.set_inspections_template)
+                if reuse_protected_inputs else None)
         effective = data if data is not None else self.data
         binding = v.deployment_binding(self.config, effective,
                                        self.chain.set_model, self.chain.member)

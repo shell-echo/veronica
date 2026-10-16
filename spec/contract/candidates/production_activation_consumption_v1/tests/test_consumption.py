@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import patch
 
 import validate_production_activation as v
-from fixtures import Harness, shared_chain
+from fixtures import Harness, shared_chain, assert_independent_harness_templates
 
 
 class PredicateTests(unittest.TestCase):
@@ -88,8 +88,8 @@ class ConsumptionTests(unittest.TestCase):
     def test_binding_and_member_projection_substitution_are_refused(self):
         h=self.h;q=h.envelope();bundle=h.bundle(q)
         bundle['binding']=copy.deepcopy(bundle['binding']);bundle['binding']['payload']['deployment_environment']['digest']=v.digest('wrong-environment')
-        with self.assertRaises(v.u.ERRORS):h.model.apply(q,activation=bundle,**h.live)
-        self.assertIsNone(h.model._decision)
+        result=h.model.apply(q,activation=bundle,**h.live)
+        self.assertEqual(result['status'],'unresolved')
         q=h.envelope();q['data']['deployment']['content']['formal_activation']['members']=[]
         with self.assertRaises((*v.u.ERRORS,v.Rejection)):h.model.apply(q,activation=h.bundle(),**h.live)
 
@@ -133,7 +133,7 @@ class ConsumptionTests(unittest.TestCase):
         self.assertEqual(len(h.model.history()),1)
         with self.assertRaises(v.SimulatedCrash) as committed:h.model.apply(q,activation=bundle,fail_at='after_commit',**h.live)
         self.assertTrue(committed.exception.committed)
-        replay=h.model.apply(q);self.assertEqual(replay['status'],'approved');self.assertIsNone(replay['receipt'])
+        replay=h.model.apply(q);self.assertEqual(replay['status'],'approved');self.assertIsNone(replay['receipt']);self.assertTrue(replay['historical_replay'])
         old=replay['decision'];h.apply('revoke');self.assertTrue(h.model._invalidated)
         replacement=h.apply('replace');self.assertEqual(replacement['status'],'approved')
         self.assertNotEqual(replacement['decision'],old)
@@ -154,6 +154,81 @@ class ConsumptionTests(unittest.TestCase):
         self.assertNotEqual(row,h.model.resolve(h.model._activation_latest))
         history=h.model.history();history[0]['proof']['command']=v.u.digest('tampered')
         with self.assertRaises(v.u.ERRORS):v.Model(h.config,history)
+
+    def test_harness_templates_do_not_share_mutable_proofs(self):
+        other=Harness(self.chain)
+        assert_independent_harness_templates(self.h,other)
+        other.data['gate']['status']='unresolved'
+        self.assertEqual(self.h.data['gate']['status'],'passed')
+        self.assertEqual(self.chain.projection_template['gate']['status'],'passed')
+
+    def test_live_evidence_loss_during_inspect_stops_after_restoration(self):
+        h=self.h;h.apply();checked=h.apply('inspect')
+        source=next(iter(h.chain.readiness_sources.values()))
+        path=v.Path(source['path']);hidden=path.with_name(path.name+'.ct70-hidden')
+        path.rename(hidden)
+        try:
+            with self.assertRaises((*v.u.ERRORS,v.Rejection,OSError)):
+                h.apply('inspect')
+            self.assertTrue(h.model._invalidated)
+        finally: hidden.rename(path)
+        with self.assertRaises(v.Rejection):h.consume(checked['receipt'])
+        self.assertTrue(h.model._invalidated)
+
+    def test_genuine_set_successor_is_observed_before_old_owner_is_refused(self):
+        h=self.h;h.apply();checked=h.apply('inspect')
+        native=copy.copy(h.chain.set_harness)
+        original=native.model
+        native.model=v.u.Model(original.config['native'],original.history())
+        native.builder=copy.copy(native.builder)
+        native.enact('assemble',proposal=native.proposal(revision='2'))
+        q=h.envelope('inspect');advanced=h.bundle(q)
+        advanced['model']=native.model
+        # Keep the old deployment binding: a successor set requires a new
+        # deployment/qualification/Evaluation chain, never silent replacement.
+        with self.assertRaises(v.Rejection):h.model.apply(q,activation=advanced,**h.live)
+        self.assertTrue(h.model._invalidated)
+        observed=h.model.resolve(h.model._activation_latest)['payload']
+        self.assertEqual(observed['issue'],'deployment-activation-exact')
+        self.assertEqual(observed['status'],'unknown')
+        with self.assertRaises(v.u.ERRORS) as rollback:
+            h.model.observe(h.envelope('inspect'),activation=h.bundle())
+        self.assertEqual(rollback.exception.code,'activation-owner-rollback')
+        with self.assertRaises(v.Rejection):h.consume(checked['receipt'])
+
+    def test_restoration_rechecks_set_tick_action_proposal_and_context(self):
+        h=self.h;q=h.envelope();h.model.observe(q,activation=h.bundle(q))
+        original=h.model.history()
+        for case in ('tick','action','proposal','actor'):
+            history=copy.deepcopy(original);event=history[0]
+            if case=='tick':
+                event['request']['now']+=1;event['proof']['now']+=1
+                event['proof']['command']=v.u.digest(event['request'])
+            elif case=='action':event['proof']['envelope']['request']['action']='assemble'
+            elif case=='proposal':event['proof']['envelope']['request']['data']['proposal']['digest']=v.digest('wrong')
+            else:event['proof']['config']['actor']['kind']='client_application'
+            with self.subTest(case=case),self.assertRaises((*v.u.ERRORS,v.Rejection)):
+                v.Model(h.config,history)
+
+    def test_missing_member_is_unknown_not_a_synthetic_positive(self):
+        h=self.h;q=h.envelope();bundle=h.bundle(q);bundle['member']=None
+        result=h.model.apply(q,activation=bundle,**h.live)
+        self.assertEqual(result['status'],'unresolved');self.grants_false(result)
+
+    def test_exhausted_ordinary_budget_latches_reserved_stop(self):
+        h=self.h;h.apply();checked=h.apply('inspect')
+        original=v.history_room; threshold=len(h.model.history())
+        def exhausted(history,envelope,action):
+            # Fault injection at the ordinary budget predicate only; the real
+            # history is intact and the final stop must use the original bound.
+            return original(history,envelope,action) if action=='invalidate' or len(history)<threshold else False
+        with patch.object(v,'history_room',exhausted):
+            with self.assertRaises(v.Rejection):h.apply('inspect')
+        self.assertTrue(h.model._invalidated)
+        with self.assertRaises(v.Rejection):h.consume(checked['receipt'])
+        large=[None]*180000
+        self.assertFalse(original([],large,'observe'))
+        self.assertTrue(original([],large,'invalidate'))
 
     def test_old_owner_configuration_and_closed_shapes(self):
         h=self.h;cfg=copy.deepcopy(h.config);cfg['inputs']['encoding']='veronica-ct55-production-jcs-v1'

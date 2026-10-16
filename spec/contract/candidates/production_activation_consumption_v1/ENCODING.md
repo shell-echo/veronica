@@ -48,7 +48,7 @@ Observations create no production decision, operation permission or physical
 side effect. The approval decision cites its exact observation. Ordinary domain
 envelopes retain CT55's closed schema and per-input limits. The protected
 aggregate history uses CT69's bounded JSON codec (32 MiB, 200,000 nodes, depth 96)
-and at most 24 events, reserving one event and 2 MiB for a final stop. There is no
+and at most 24 events, reserving one event, 2 MiB and 20,000 JSON nodes for a final stop. There is no
 proof truncation. Duplicate indexes are checked during full reconstruction.
 
 Fresh consumption still requires the exact current inspection receipt and an

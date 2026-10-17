@@ -2,7 +2,7 @@
 
 ## Status and phases
 
-`in_progress / actual-composition-validation`. The owner authorizes implementation,
+`blocked / production-proof-history-capacity-gap`. The owner authorizes implementation,
 verification, final independent review and local commits; no push. This plan is
 indexed before Contract writes. The principal owns architecture, critical joins,
 implementation, integration and final acceptance. Narrow read-only assessment and
@@ -219,11 +219,32 @@ BP03/BP04 services remain premises. Publication is an untransported reconciliati
 intent, not drain/traffic or operation authorization. Wider graphs/profiles,
 durable services and full Contract/Application remain separate future work.
 
-## Current execution state
+## Current execution state and new capacity stop
 
-Input selection, source integration and both reopened cheap 10/10 preflights are
-complete. Both uninvolved source reviews found no blocking implementation issue;
-one P3 historical remaining-work sentence was corrected. Full current/no-Git
-34-method processes are running with one remembered Chain each. Actual positive
-composition, all failure/replay assertions and final independent acceptance are
-still unproved; previous CT73 success is not their evidence.
+Input selection, integration and reopened current/no-Git cheap preflights each
+passed 10/10. Both new full runs constructed one Pair/Chain without retry, issued
+the complete set and passed native qualification, CT48 Evaluation, EvaluationGate
+and ProductionReadinessGate with exact distinct GateResult slots. The first
+actual case issued an approved decision and passed inspection, then fresh consume
+failed while adding the third complete activation-proof observation: `history_room`
+rejected it with `history-limit`. Neither run passed that actual method; each
+ended with 10 cheap passes and one error, host exits 1/1, after 2942.610/2944.062
+test seconds. The other 23 actual methods did not execute.
+
+The first approval's complete history measured 64987 logical JSON nodes and
+1166492 bytes. The failure is in the direct complete-history capacity predicate,
+not CT73's former scalar-wrapped state codec and not a new policy-union rejection.
+Ordinary limits remain 23-event admission, 180000 nodes and 30 MiB, with reserved
+24-event/200000-node/32-MiB closure. Exact third-observation node/byte totals were
+not printed; do not invent them or claim the actual closure/replay assertions,
+which were not reached. Full source exports and original logs remain retained.
+
+This hits the locked stop on an unreachable unchanged budget. Stop positive
+execution on this known route before another Pair, retain all 34 methods and all
+assertions, keep the 10-method boundary mode, and check unchanged ordinary/closure
+node limits cheaply. A separately indexed capacity investigation/encoding plan
+must define complete proof/journal retention and actual measurement before any
+new positive execution. No limit increase, truncated proof, extra production owner,
+old receipt, skipped current read or cached current verdict is authorized here.
+CT73 remains accepted; CT72 is not accepted. Final independent review will seal
+the accurate blocked record and local commit only, without a positive claim.

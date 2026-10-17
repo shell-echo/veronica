@@ -7,10 +7,10 @@
 CT72 尚须显式选择 accepted 输入并独立恢复验证。
 
 [CT72 CT55 对 CT71 两成员／非空依赖正式集合的消费](CT72_PRODUCTION_DEPENDENCY_ACTIVATION_CONSUMPTION.md)
-当前 `in_progress / actual-composition-validation`。CT73 已以双端 52/52 和两份最终独立复审接受；
-本计划现显式锁定其 27 文件及原生传递输入，重开完整正向验证，保留单一策略 owner／完整日志。
-实际资格、Evaluation、就绪 Gate owner 槽必须各自精确绑定 Gate／主体，旧 10/10 边界证据不等于新组合通过。
-新双端完整验证、最终独立复审及 CT72 本地接受仍待完成。不推送。
+当前 `blocked / production-proof-history-capacity-gap`。accepted CT73 的显式接入已越过旧策略阻塞；
+新实际两端资格／Evaluation／就绪、批准及检查通过后，首次 fresh consume 因完整历史 `history-limit` 失败。
+每端 10 项便宜通过＋1 项实际错误，父进程退出码 1/1，余下 23 项实际方法未执行；完整模式停止已知失败路线。
+保留单一策略 owner／全部证明日志／断言和原限额，待独立容量计划；最终 blocked 记录复审待完成，未验收 CT72。不推送。
 
 [CT71 多成员／非空依赖正式激活集合消费](CT71_MULTI_MEMBER_DEPENDENCY_ACTIVATION_CONSUMPTION.md)
 已 `accepted / multi-member-dependency-consumption-closed`，三个阶段完成，本切片剩余 **0 项**。

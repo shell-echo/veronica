@@ -3,11 +3,12 @@
 > 最后更新：2026-10-18
 
 CT72 [CT55 对 CT71 两成员／非空依赖集合的生产消费](plans/CT72_PRODUCTION_DEPENDENCY_ACTIVATION_CONSUMPTION.md)
-当前 `in_progress / actual-composition-validation`，未接受。此前实际组合在部署资格处暴露
-CT52 singleton／union 当前策略缺口，旧当前／无 Git 负面边界各 10/10 仅支持 blocked 记录。
-前置 CT73 现已接受；CT72 独立计划已显式选择其 27 文件及原生传递输入，重新验证实际资格、
-Evaluation、就绪和独立批准。保留单一真实策略 owner／完整日志，三个 Gate 各绑定精确 owner 槽。
-新当前／无 Git 完整正向验证、最终独立复审和 CT72 接受尚未完成。
+当前 `blocked / production-proof-history-capacity-gap`，未接受。已显式选择 accepted CT73 的
+27 文件及原生传递输入；实际两端越过原策略阻塞，完成资格、CT48 Evaluation、就绪 Gate、批准和检查。
+首次 fresh consume 追加第三份完整激活证明时被 `history-limit` 拒绝。两端各 10 项便宜通过、
+1 项实际错误，父进程退出码 1/1；其余 23 项实际方法未执行。首次批准历史为 64987 节点／1166492 字节。
+计划命中“原预算不可达则停止”；将保留全部断言和日志，完整模式在新容量计划就绪前不再启动 Pair。
+最终受阻记录复审尚待完成。CT72 完整正向验证与接受仍未完成，不能由三 Gate 通过推断其通过。
 前置 [CT73 共享证据策略组消费](plans/CT73_SHARED_EVIDENCE_POLICY_GROUP_CONSUMPTION.md)
 已 `accepted / shared-evidence-group-consumption-closed`：单一真实策略 owner／完整日志的版本化组读取、
 准入／生命周期／集合接入与完整状态计量修订均已验证。当前／无 Git 各 **52/52** 通过，父进程退出码 **0/0**。

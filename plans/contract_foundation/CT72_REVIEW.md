@@ -2,15 +2,13 @@
 
 ## Current outcome
 
-`in_progress / actual-composition-validation`, not accepted. The independent plan
-now explicitly selects the accepted CT73 shared-group companion, all 27 files and
-unchanged transitive originals. Exact runtime/fixture identities, one live Module
-policy owner/full journal and separate GateResult slots are enforced. Full modes
-are reopened, fixed to 34 unique methods, one remembered Chain and fail-fast.
-New current/no-Git full validation is running after both reopened 10/10 boundary
-preflights (host exits 0/0); actual positive/failure results and final reviews remain
-pending. The earlier failed route below is diagnostic evidence only; accepted r27
-and all original CT52/CT71 bytes remain unchanged.
+`blocked / production-proof-history-capacity-gap`, not accepted. The accepted CT73
+input and single-policy shared group passed actual native qualification, CT48
+Evaluation/EvaluationGate and readiness in both new runs. Approval and inspection
+also passed in the first actual case; fresh consume was rejected by complete
+history capacity admission. This new stop is separate from the old policy seam.
+No native/private limit is raised and all necessary methods/assertions remain.
+Final independent blocked-record review and local closeout are pending.
 
 ## Actual failed full run
 
@@ -98,14 +96,42 @@ At that blocked stage, remaining work was: CT73 seam design/implementation
 and acceptance, explicit CT72 input selection, complete current/no-Git positives
 and failures, then actual final slice acceptance. No push.
 
-## Current disposition: explicit accepted-input reopening
+## Accepted-input reopening and new actual stop
 
-CT73 has completed its own current/no-Git 52/52, host exits 0/0 and final
-independent 0/0/0 reviews. CT72 is now in_progress / actual-composition-validation
-under its revised independent plan. All 27 exact companion files and unchanged
-transitive originals are pinned, exact module/fixture identities checked,
-and complete single-policy journals retained. GateResult slots for qualification,
-Evaluation and readiness bind their respective Gate/subject/context, without
-splitting policy authority. The new full 34-method positive/failure suites and
-CT72 final reviews remain pending; current/no-Git full runs have started after
-new 10/10 preflights. Old blocked evidence does not accept them.
+The independent plan selected all 27 accepted CT73 files and unchanged transitive
+originals (119 pins). Exact runtime/fixture namespaces, one live Module policy
+owner/full journal and distinct qualification/Evaluation/readiness GateResult
+slots are enforced. Reopened current/no-Git boundary preflights each passed 10/10,
+host exits 0/0. Both source preflight reviews permitted actual verification; one
+P3 historical remaining-work sentence was corrected. These were not slice acceptance.
+
+Both full runs discovered 34 unique methods, constructed one actual Pair/Chain
+without retry, and completed set assembly, deployment qualification, CT48
+Evaluation, EvaluationGate and ProductionReadinessGate. The first actual case
+also passed approved issuance and inspection. Its fresh consume then failed in
+`observe -> _observe_event -> history_room(..., 'observe')` with `history-limit`.
+Each run ended with **10 cheap passes + 1 actual error**, host exits **1/1**,
+in 2942.610/2944.062 test seconds; the remaining 23 actual methods did not run.
+All 38 CT72/CT73 source hashes match the executed source and 1696-file no-Git export.
+The later guidance-only edits do not convert this failed source into a pass.
+
+First approved history measured **64987 logical JSON nodes / 1166492 bytes** in
+both contexts. The direct whole-history predicate retains original ordinary
+180000-node/30-MiB/23-event admission and 200000-node/32-MiB/24-event closure
+ceilings. It counts complete JSON keys/values/containers, without CT73's old
+scalar wrappers. Third-observation exact totals were not logged; no precise
+count or completed fresh-use/actual closure/replay result is claimed. Approval
+and inspection are partial assertions inside a failed actual method, not an
+independently accepted positive suite.
+
+Raw evidence is retained in `.checks/ct72-20261018/logs/current-reopen-full.log`
+and `no-git-reopen-full.log`, alongside both cheap preflights, source checkpoint
+and the independent no-Git export. Both hosts/native children have ended; no
+cold rebuild is left running. CT73's separate accepted 52/52 remains valid.
+
+This meets the plan's stop on an unreachable unchanged budget. Full modes must
+refuse before another Pair until a separately indexed capacity plan defines
+complete proof/journal retention and actual measurement. Preserve all 34 methods,
+10 cheap boundaries, original limits, same owner and current reads. No dropping
+proofs, raising ceilings, extra owner or current-verdict cache. Final independent
+review will seal only this blocked disposition; CT72 remains unaccepted.

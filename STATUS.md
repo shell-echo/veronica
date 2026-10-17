@@ -3,14 +3,14 @@
 > 最后更新：2026-10-17
 
 CT71 [多成员／非空依赖正式集合消费](plans/CT71_MULTI_MEMBER_DEPENDENCY_ACTIVATION_CONSUMPTION.md)
-当前 `in_progress / current-reader-failure-correction`。已建立 Module owner 发布的精确依赖编码及
+当前 `in_progress / final-independent-review`。已建立 Module owner 发布的精确依赖编码及
 配套版本化准入、生命周期和两成员集合入口；保留原入口和 BP03／BP04 边界。
 容量关闭与原生段大小编码修正后，独立复核又确认普通读取异常可丢失不利知识；
-已停止四个自有旧验证进程，修正引用预检及三层持久关闭，待修订组合重新验证。
+已修正引用预检及三层持久关闭，两端实际验证完成，最终独立复审尚待关闭。
+两份实际 Module Gate、独立正式准入及完整生命周期进入两成员／一依赖集合；
+当前／无 Git 各采用 **29 个未改方法通过＋1 个修订 Root 方法新鲜通过**的组合证据。
+四个父进程退出码均为 0；运行时、共享夹具及其他方法字节一致。不是单次最终 30 项全绿。
 尚未验收此切片，也未升级 CT70 部署消费者。仅本地提交，不推送。
-候选夹具中，两端的两个实际 Module Gate、独立正式准入和完整 Module／Provider 生命周期
-均已通过；证明绑定与目标替换两个方法通过。这些仅是已中断版本的诊断进度，
-集合正例及其余反例尚未全部完成，不是最终验收证据。
 当前验证和必要收口项见 [复核记录](plans/contract_foundation/CT71_REVIEW.md)。
 
 **当前选定已接受 Blueprint 为 r27；BP01 执行状态机补全已按所有者确认的精确方案落库。**

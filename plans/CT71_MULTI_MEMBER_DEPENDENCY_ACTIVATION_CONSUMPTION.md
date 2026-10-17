@@ -2,7 +2,7 @@
 
 ## Status and phases
 
-`in_progress / current-reader-failure-correction`. The independent plan is
+`in_progress / final-independent-review`. The independent plan is
 indexed before Contract writes. The owner authorized repository implementation,
 verification, necessary independent review and local commits; no push.
 
@@ -17,15 +17,17 @@ No project-wide step count is implied. The principal owns architecture, critical
 implementation, integration and final acceptance. Narrow read-only assessment or
 nonconflicting implementation/review may be delegated without subdelegation.
 
-Current progress: the native dependency encoding and actual package/physical seam
-are reachable; both current/no-Git fixtures have passed two distinct Module Gates,
-two independent formal admissions and both complete Module/Provider lifecycles.
-The binding/tamper and target-registration-substitution methods passed in both
-interrupted full runs. All four owned verifiers were stopped after an independent
-review confirmed another adverse-knowledge loss path. Their partial progress is
-diagnostic only; corrected runtime requires fresh current/no-Git verification.
-The revocation fixture correction is integrated. No final slice acceptance or
-all-green suite is claimed. See the current
+Current progress: both frozen current/no-Git suites have completed the actual
+Kernel/freeze, two distinct Module Gates, independent formal admissions and both
+complete Module/Provider lifecycles. Both frozen complete runs passed all 30
+methods with host exit zero; final reconciliation selects their 29 unchanged
+methods, including all group consumption and upstream capacity closure methods.
+Separate fresh current/no-Git runs passed the precise Root malformed-reference
+regression described below, with host exit zero. Runtime, runner, shared fixture
+and the other 29 methods are unchanged; exact byte/method checks justify **29+1**
+evidence in each context. Earlier interrupted development runs are diagnostic
+only. Final exact-candidate independent review and local closeout remain; no
+single final all-green suite is claimed. See the current
 [review record](contract_foundation/CT71_REVIEW.md).
 
 ## Scope and non-goals
@@ -156,7 +158,9 @@ Retain a reviewable diff; use explicit successor commits, never reset or rewrite
 shared history. An unavailable upstream input blocks its consumer, not independent
 work establishing that input under this plan.
 
-No deviation is currently accepted. Original issuer/source authentication, latest
+No architecture or original-input deviation is proposed. The amended validation
+reconciles 29 unchanged methods with one freshly strengthened method per context;
+this is not one final 30-method run. Original issuer/source authentication, latest
 complete protected histories, clock, declared deployment completeness and
 independent BP03/BP04 producers remain premises. The versioned two-node result
 will not prove arbitrary graphs, wider deployment/production consumers, durable
@@ -205,13 +209,11 @@ guard/source inspections. Keep the Provider proof and original proposal intact;
 assert group unresolved and subsequent shorter-owner rollback closure. Do not
 relax the reader or fabricate a positive projection for the disabled owner.
 
-The currently running complete suites retain their frozen method bytes. If an
-isolated scaffold failure is confirmed, correct only that method and execute it
-fresh in both source contexts. Unchanged methods may supply evidence only after
-exact runtime/runner/fixture and method-body equivalence checks and independent
-review; report any such combination explicitly rather than claiming one final
-all-green suite. A runtime or shared-fixture correction invalidates affected
-evidence and requires the corresponding wider rerun.
+The final fixture correction remained confined to one method. Both fresh source
+contexts passed it; exact runtime/runner/fixture and other-method byte equivalence
+supports the explicitly reported combination. A runtime or shared-fixture
+correction would invalidate affected evidence and require the corresponding
+wider rerun.
 
 ## Current-reader exception correction
 
@@ -246,3 +248,22 @@ loading the pinned fixture, restore its previous value and assert the fixture's
 actual module identity. Reject discovery errors or a count other than 30 before
 building the Pair. The two discovery-defective runs were stopped promptly and
 are not validation evidence.
+
+## Exact Root reference regression
+
+Review of the actual malformed-reference vector found that attaching one target
+proof to the zero-dependency Leaf reaches an arity rejection before the original
+unchecked native-ref lookup. Correct only that test method: additionally clone
+and actually disable Root, whose package has exactly one dependency, refresh its
+actual Module guards, and supply the genuine Leaf registration paired with the
+deliberately wrong physical Leaf ref. A forwarding trace must observe Root's
+actual adverse current state before the typed reference rejection. Keep the
+separate original Leaf disable, unresolved decision and shorter-owner rollback
+assertions. No runtime, runner, shared fixture or other method changes are needed.
+
+Both frozen complete runs passed, as did fresh execution of the corrected method
+in current and no-Git contexts; all four host exits are zero. Exact byte/method
+equivalence checks support the 29 unchanged plus one corrected method combination.
+Independent final evidence review is pending. Do not report a single final
+30-method all-green run. Any relevant shared change instead requires affected
+wider validation again.

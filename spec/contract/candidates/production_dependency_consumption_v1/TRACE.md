@@ -1,7 +1,7 @@
 # CT72 authority and executable trace
 
-This composition explicitly selects accepted CT73; it is unaccepted and not yet
-a positive CT72 conformance result.
+This composition explicitly selects accepted CT73; it is unaccepted and blocked at
+complete production-proof history capacity, not a positive CT72 conformance result.
 Only accepted r27 defines domain facts. The byte-checked catalogue selects member12
 formal activation/deployment/production, member11 typed subjects/Gates, member10
 Evaluation, member09 formal governance, member04 independent authorization,
@@ -22,9 +22,11 @@ locks the exact Module-owned dependency and canonical identity/sole-writer seams
 | Source and fixture isolation | pinned loader, scoped aliases, shared fixture | original module identity, detached harness data, no duplicate cold build or cached current verdict |
 
 Ten cheap methods establish schema/predicate/encoding and native policy-cut
-boundaries only. Twenty-four actual methods are reopened and await new validation. The earlier complete
+boundaries only. One actual method reached approved issuance/inspection but failed fresh consume
+history admission; 23 actual methods did not run. Full modes now refuse before Pair. The earlier complete
 run reached a real Pair/set/deployment and failed deployment qualification; it is
-negative reachability evidence, not successful production consumption. Latest
+negative reachability evidence. New runs passed those native Gates and failed
+the first fresh consume with history-limit; they are not successful production consumption. Latest
 complete protected journals, clock, independent requirements, source authentication
 and BP03/BP04 producers remain premises. CT73 is independently accepted; CT72 explicitly selects its versioned seam
 without inheriting a positive deployment result. This is not a ContractManifest, platform Gate

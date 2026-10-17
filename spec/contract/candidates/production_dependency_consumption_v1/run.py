@@ -100,6 +100,8 @@ def main():
     parser.add_argument('--tool-root', type=Path, default=REPO / 'tools/contract')
     parser.add_argument('mode', choices=('fixtures', 'tests', 'verify', 'boundaries'))
     args = parser.parse_args()
+    if args.mode!='boundaries':
+        parser.error('CT72 full composition is blocked at complete production-proof history capacity; see the CT72 plan. Use boundaries for negative checks; no Pair is started.')
     boundary = load_checked('_ct72_pinned_bootstrap', ROOT.parent / 'lineage_v1/run.py', BOOTSTRAP_SHA)
     python, site = boundary.verify_tools(args.tool_root)
     blueprint_check()

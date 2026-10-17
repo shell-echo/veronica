@@ -4,8 +4,10 @@ This unaccepted composition explicitly selects the accepted CT73 shared-evidence
 companion of CT71, with all 27 files and original transitive owner bytes pinned.
 Both member and aggregate readers use one original live PolicyModel with complete
 journal and latest exact union inspection. The earlier blocked singleton/union
-route is retained only as diagnosed failure evidence. Full positive modes are
-reopened for independent verification; this does not establish a positive pass.
+route is retained only as diagnosed failure evidence. The new actual qualification/Evaluation/readiness chain and approved issuance/
+inspection passed; first fresh consume failed complete-history admission. Full
+positive modes now refuse before Pair pending a separate capacity plan. This is
+not a full positive pass and no limit or necessary assertion changes.
 Cloned policies and split policy identities remain forbidden. The three native
 GateResult fixture owner_id slots bind Gate, full subject and actor/scope/purpose/
 inputs before creation; their result_authority and policy roles are unchanged.

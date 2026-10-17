@@ -9,13 +9,16 @@ Evaluation and readiness GateResult slots bind each Gate/subject/context separat
 policy authority is unchanged. Original CT55/CT70/CT71 entry bytes remain unchanged.
 
 Run admitted Apple Silicon macOS tools with host Python -I -S -B on run.py.
-`boundaries` runs the 10 cheap methods; `fixtures`, `tests` and `verify` run all
-34 unique methods, cheap-first and fail-fast, with one remembered actual Chain per
-child. Fixtures are included once. Current/no-Git positive composition remains to
-be proved; reopening the runner does not imply a pass. No environment is copied,
+Discovery preserves 34 unique methods; `boundaries` runs the 10 cheap methods.
+The full suite, when reopened by a new plan, remains cheap-first and fail-fast,
+with one remembered actual Chain per child. Fixtures are included once. The new actual runs reached approved issuance and inspection, then fresh consume
+hit the original complete-history capacity limit. Each ended with 10 cheap passes
+and one actual error, host exits 1/1. CT72 is blocked at that new budget boundary;
+full modes now refuse before another Pair. Only `boundaries` is executable until
+a separately indexed capacity plan is ready. All 34 methods/assertions remain. No environment is copied,
 no dependency or native bound is changed and no policy owner is cloned.
 
-The prototype retains complete set projections, both Module Gate bindings, actual
+The blocked composition retains complete set projections, both Module Gate bindings, actual
 deployment/Evaluation/readiness inputs, independent approval, failure closure and
 historical/no-grant assertions for later integration. These are not accepted
 conformance results. Native source authentication, latest complete journals, clock,

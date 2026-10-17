@@ -98,6 +98,10 @@ class PredicateTests(unittest.TestCase):
         self.assertTrue(v.history_room([{}]*23,{},'invalidate'))
         self.assertFalse(v.history_room([{}]*24,{},'invalidate'))
         self.assertFalse(v.history_room([], 'x'*(33*1024*1024), 'observe'))
+        self.assertTrue(v.history_room([], [None]*179997, 'observe'))
+        self.assertFalse(v.history_room([], [None]*179998, 'observe'))
+        self.assertTrue(v.history_room([], [None]*179998, 'invalidate'))
+        self.assertFalse(v.history_room([], [None]*199998, 'invalidate'))
 
     def test_capacity_closure_before_first_approval_is_durable(self):
         env=environment_fixture.Builder(name='ct72-capacity-empty',usage='deployment')

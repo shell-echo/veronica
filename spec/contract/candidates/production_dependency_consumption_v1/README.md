@@ -1,44 +1,39 @@
-# CT71 dependency activation to conditional production consumption
+# CT72 dependency activation production prototype — blocked
 
-Unissued finite CT72 composition over accepted r27. Select this versioned entry
-explicitly; original CT55, CT70 and CT71 bytes and entries remain unchanged.
+Unaccepted, unissued prototype over accepted r27. The actual two-member/one-
+dependency CT71 chain and set constructed successfully, but deployment qualification
+failed CT52 `aggregate-policy-inspection`. The upstream CT52/CT71 current-policy
+interfaces cannot presently supply both singleton member reads and the complete
+union inspection under one current policy owner. No positive production composition
+or full-suite pass is delivered. Original CT55/CT70/CT71 entries remain unchanged.
 
-Two actual internal Module/Provider members and Root's one package dependency
-share one frozen Kernel/Contract and Principal, with zero public targets. The
-complete CT71 formal set enters a native DeploymentRevision through private
-projections retaining original references, issuer and full payload. Deployment
-has no dependency field: the physical Module package owns the dependency. Both
-original ModuleAdmissionGate results, physical packages, evidence and distinct
-restricted-test environments feed actual DeploymentQualification. CT48 Evaluation,
-EvaluationGate and ProductionReadiness bind the same deployment, full set and
-separate actual CT50 deployment environment.
+Cloning a policy model, splitting purpose/owner or bypassing native Adapter checks
+would create conflicting local latest authority histories. The consumer now also
+rejects divergent or shorter shared policy cuts across members. This is a negative
+boundary, not a repair of the missing versioned group-consumption seam.
 
-Independent production approval preserves policy, limits, BP03 authorization,
-serial CAS, idempotency, validity and explicit successor. Each fresh boundary
-reads both current members and native Gate/Evidence/freeze/Evaluation owners.
-Producer history and consumer observations independently constrain eligibility.
-Unknown dominates refusal; failed current reading, reduction or encoding closes
-this consumer durably, including before its first approval. Historical replay
-never grants fresh eligibility. All operational grant flags remain false.
-
-Run with separately admitted Apple Silicon macOS tools; no environment is copied:
+Run the cheap boundaries with separately admitted Apple Silicon macOS tools:
 
 ```
-/usr/bin/python3 -I -S -B spec/contract/candidates/production_dependency_consumption_v1/run.py verify
+/usr/bin/python3 -I -S -B spec/contract/candidates/production_dependency_consumption_v1/run.py boundaries
 ```
 
-`fixtures`, `tests` and `verify` run the same 33 uniquely discovered methods once.
-Nine cheap methods precede the actual-chain class. One actual CT71 Pair and
-post-freeze chain are built per isolated child; construction failure is remembered.
-The first positive production method aborts the run on failure, before unrelated
-heavy scenarios. Stage/method timings are printed. Only pinned bounded pure
-construction/encoding adapters are scoped and restoration-checked; current proof
-and native integrity replay remain live. Current and no-Git executions are separate.
+Discovery checks all 34 unique methods; `boundaries` executes 10 cheap methods.
+The 24 actual methods are blocked. `fixtures`, `tests` and `verify` explicitly
+refuse before Pair construction until the prerequisite is resolved; none silently
+skips the positive suite or reports it passed. The earlier genuine failed run is
+retained in the review record, not a current instruction to rebuild a known failed
+route. No environment is copied and no dependency or native bound is changed.
 
-See [encoding](ENCODING.md), [trace](TRACE.md), [source catalogue](catalog.json),
-[plan](../../../../plans/CT72_PRODUCTION_DEPENDENCY_ACTIVATION_CONSUMPTION.md) and
-[verification status](../../../../plans/contract_foundation/CT72_REVIEW.md).
-Protected issuer authentication, latest complete history, clock, independent
-requirements and BP03/BP04 services remain premises. No physical deployment,
-drain, traffic, business grant, durable concurrent service, full Contract,
-Application or platform production maturity is delivered.
+The prototype retains complete set projections, both Module Gate bindings, actual
+deployment/Evaluation/readiness inputs, independent approval, failure closure and
+historical/no-grant assertions for later integration. These are not accepted
+conformance results. Native source authentication, latest complete journals, clock,
+independent requirements and BP03/BP04 services remain premises.
+
+See [encoding](ENCODING.md), [trace](TRACE.md), [CT72 plan](../../../../plans/CT72_PRODUCTION_DEPENDENCY_ACTIVATION_CONSUMPTION.md),
+[failed composition and review](../../../../plans/contract_foundation/CT72_REVIEW.md)
+and [CT73 prerequisite](../../../../plans/CT73_SHARED_EVIDENCE_POLICY_GROUP_CONSUMPTION.md).
+No physical deployment/drain/traffic, business grant, durable service, full
+Contract/Application or platform production maturity is delivered. Local work only;
+no push is authorized.

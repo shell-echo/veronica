@@ -1,58 +1,86 @@
-# CT72 verification and independent review
+# CT72 failed composition, bounded verification and independent review
 
-## Current status
+## Current outcome
 
-`in_progress / verification-preparation`. Scope is the explicit CT71 two-member,
-one-Module-dependency current set entering actual deployment qualification,
-Evaluation/readiness and independent conditional production approval. Original
-CT55/CT70/CT71 inputs remain read-only; no push is authorized.
+`blocked / shared-policy-consumption-gap`, not accepted. The explicit CT71
+two-member/one-dependency set cannot currently enter the full CT55-style production
+chain through the pinned CT52/CT71 interfaces. This is a proven upstream Contract
+composition gap; accepted r27 is unchanged. [CT73](../CT73_SHARED_EVIDENCE_POLICY_GROUP_CONSUMPTION.md)
+is independently indexed as planned, with no Contract implementation dispatched.
 
-Reachability was checked against accepted r27 and native CT49/CT51: Module owns
-the physical dependency; Deployment binds the full formal set; two mapping rows
-require two original Module Gate predecessors, original subject/evidence packages
-and distinct restricted-test environments. No new Blueprint decision is needed.
+The initial CT49/CT51 reachability check correctly identified physical dependency,
+two mapping rows and two Gate predecessors, but was incomplete: it did not prove
+that their current trust-policy readers compose. All original bytes are retained.
+The prototype and its local commits are not a slice acceptance or full Contract.
 
-## Initial source review and corrections
+## Actual failed full run
 
-Uninvolved security/reliability initial review found P1/P2/P3 **0/1/0**. If native
-producer knowledge was unknown and consumer reduction then failed on B rollback,
-the initial code discarded staged knowledge including A's just-read adverse
-source, retaining only fixed-proposal invalidity. A successor could escape that
-lost high-water. The correction propagates any failed consumer reduction to
-reserved durable closure. A regression uses two genuine members and independently
-advanced unknown inspection sources, then A-new/B-old rollback; no positive proof
-is fabricated. This regression's actual execution remains pending.
+The genuine current run discovered 33 unique methods and passed 9 cheap methods.
+It built the actual Kernel Gate/freeze, two distinct Module Gate results, two
+formal admissions, both complete Module/Provider lifecycles and the complete
+CT71 two-member set. Pair construction took 1,638.6 seconds; the set was issued
+at 1,876.1 seconds and the typed deployment was ready at 1,914.6 seconds.
+DeploymentQualification then failed native CT52 `aggregate-policy-inspection`.
+The parent exited **1** after **1,924.301 seconds**. No actual production method
+ran; no issue/inspect/fresh-consume positive or proof-budget pass was obtained.
+The runner's class-initialization error handler additionally raised AttributeError
+while reporting this failure; its getattr correction preserves the original
+failure instead of masking it. It does not convert the failed run into a pass.
 
-Uninvolved semantic/authority initial review found **0/0/1**: CT48 fixture import
-left a global module alias changed. The alias now restores in try/finally and
-asserts the actual fixture runtime identity. The first correction passed an independent security source recheck, but semantic
-recheck found a second P2 before full proof construction: CT71 private `_read`
-could fail after A’s adverse read and before returning a complete reading, and the
-outer code converted that error into unknown without closing. It now propagates
-to durable closure too. A distinct real-reader regression advances B in original
-producer history, then reads A-new/B-old and asserts the adverse source was reached
-before exact rollback rejection/closure. The earlier run stopped during initial
-Kernel construction when this finding arrived; it supplies no actual-chain evidence.
-All source corrections need exact-candidate review; none is final acceptance.
+An earlier 69-second Kernel construction was stopped when an independent review
+found a source defect; it is not positive evidence. The no-Git export then matched
+all 1,667 tracked files and its 9 cheap methods passed, but no no-Git Pair was
+started. Deferring that cold build avoided repeating the now-proven failed route.
+These earlier checks do not validate the subsequently changed prototype.
 
-Cheap tests also exposed inappropriate lexical ordering of physical Module refs.
-Physical subjects must stay associated with original set members; distinct subjects
-are checked without imposing a second subject order. Native CT51 requires canonical
-complete mapping rows; rows and Gate predecessors now follow that native order,
-joined back to actual members by exact physical subject. Native predecessor
-resolution is now also exercised by the cheap preflight. No upstream byte changed.
+## Root cause and independent authority assessment
 
-## Evidence and remaining work
+CT52 groups by Gate/scope/purpose. Both Module frames must use the same original
+PolicyModel object, same latest assessment and exact union of both evidence source
+closures. CT71's per-member formal reader instead calls the native singleton
+Module GateAdapter.consume, whose inspection must cover exactly its own frame.
+Native PolicyModel.assessment accepts only its latest receipt and exact extra.
+One latest assessment cannot simultaneously be both singletons and their union.
 
-Actual namespace import and native two-member Schema preflight passed. Nine cheap
-schema/predicate/reserved-budget methods passed after the order correction.
-The suite declares 33 unique methods, with cheap tests before one shared actual
-Pair/production chain and early stop on failed first positive method. Full current
-and independent no-Git runs, actual proof-size confirmation, protected-original
-and export reconciliation, final independent reviews and accepted closeout remain.
+The two CT71 fixtures currently supply equal policy rows/configs through separate
+model instances and subset inspections. Direct aggregation is rejected. Sharing a
+new union receipt invalidates singleton receipts; declaring union in a singleton
+fails aggregate-evidence-closure. Repointing a member to another history violates
+CT71 cut-prefix tracking. Deep-copying a policy for the downstream union merely
+creates divergent local latest histories of the same authority. A separate
+purpose is not available while keeping the same shared freeze/context.
 
-The finite source is an unissued partial Contract candidate. Authentication,
-latest complete protected history, clock, independent deployment requirements and
-BP03/BP04 producers remain premises. Wider graphs/deployment profiles, durable
-concurrency, physical deployment/drain/traffic, complete Contract/Application and
-platform production maturity remain separate future work.
+Both uninvolved security/reliability and semantic/authority reviewers independently
+confirmed this incompatibility and rejected the cloned-inspector workaround.
+Their basis is r27 member11's single-head/current-input rule, CT52 exact current
+policy/evidence closure and CT71 complete journal-prefix checks. No Blueprint
+change is proposed; the prerequisite is a versioned shared group-reading seam
+under one real policy owner and complete journal. A cheap native PolicyModel probe
+also reproduced equal policies/different current subset receipts and the invalidity
+of an old subset after a union inspection; this is no full-chain positive.
+
+## Source corrections and blocked boundary verification
+
+Initial source review found a consumer staged-reduction P2: A's newer adverse
+knowledge could be discarded when B rolled back, leaving only fixed-proposal
+invalidity. A subsequent independent review found the analogous private-reader
+P2 before a complete reading returned. Both now propagate to reserved durable
+closure; their two distinct actual regression methods remain in the blocked suite
+and have **not executed**. A fixture module-alias P3 was corrected with scoped
+restoration and a real sentinel check. Native mapping rows are canonicalized and
+Gate results joined by exact subject identity. Source rechecks of those corrections
+were 0/0/0, explicitly not final actual validation.
+
+The current prototype additionally rejects divergent/shorter shared policy cuts
+across members, using actual native PolicyModel histories in a cheap comparison
+vector. This closes a negative boundary; it cannot supply the missing positive
+policy-group authority. The launcher discovers 34 unique methods, executes only
+10 cheap methods in `boundaries`, and clearly refuses full modes before Pair
+construction. Twenty-four actual methods stay blocked, not skipped-as-passed.
+Native 32 MiB/200,000-node/depth-96 bounds and all original assertions remain.
+
+Final current/no-Git boundary execution, byte/path/scope reconciliation and final
+independent review of this blocked snapshot are pending. They can close the
+blocked-state record, not accept CT72. Remaining: CT73 seam design/implementation
+and acceptance, explicit CT72 input selection, complete current/no-Git positives
+and failures, then actual final slice acceptance. No push.

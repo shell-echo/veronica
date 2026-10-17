@@ -98,8 +98,10 @@ def main():
         raise RuntimeError('Use trusted host Python -I -S -B')
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--tool-root', type=Path, default=REPO / 'tools/contract')
-    parser.add_argument('mode', choices=('fixtures', 'tests', 'verify'))
+    parser.add_argument('mode', choices=('fixtures', 'tests', 'verify', 'boundaries'))
     args = parser.parse_args()
+    if args.mode!='boundaries':
+        parser.error('CT72 positive composition is blocked by the CT52/CT71 shared-policy seam; see the CT72/CT73 plans. Use boundaries for negative checks; no Pair is started.')
     boundary = load_checked('_ct72_pinned_bootstrap', ROOT.parent / 'lineage_v1/run.py', BOOTSTRAP_SHA)
     python, site = boundary.verify_tools(args.tool_root)
     blueprint_check()
@@ -113,19 +115,21 @@ with v.u.base.validation_construction_cache():
             if isinstance(child,unittest.TestSuite): yield from cases(child)
             else: yield child
     found=list(cases(suite));ids=[test.id() for test in found]
-    assert len(found)==33 and len(ids)==len(set(ids)), 'missing/duplicate tests or discovery drift'
+    assert len(found)==34 and len(ids)==len(set(ids)), 'missing/duplicate tests or discovery drift'
+    found=[test for test in found if type(test).__name__=='PredicateTests']
+    assert len(found)==10,'boundary discovery drift'
     found.sort(key=lambda t:(type(t).__name__=='ActualConsumptionTests',t.id()))
     class TimedResult(unittest.TextTestResult):
         def startTest(self,test):self.began=time.monotonic();super().startTest(test)
         def addFailure(self,test,error):
             super().addFailure(test,error)
-            if test._testMethodName.startswith('test_00_'):self.stop()
+            if getattr(test,'_testMethodName','').startswith('test_00_'):self.stop()
         def addError(self,test,error):
             super().addError(test,error)
-            if test._testMethodName.startswith('test_00_'):self.stop()
+            if getattr(test,'_testMethodName','').startswith('test_00_'):self.stop()
         def stopTest(self,test):
             super().stopTest(test);self.stream.writeln('ct72 method elapsed %.3fs'%(time.monotonic()-self.began))
-    print('ct72 discovered %d unique methods'%len(found),file=sys.stderr,flush=True)
+    print('ct72 discovered 34 unique methods; running 10 boundary methods; 24 actual methods BLOCKED',file=sys.stderr,flush=True)
     result=unittest.TextTestRunner(verbosity=2,resultclass=TimedResult).run(unittest.TestSuite(found))
     good=result.wasSuccessful()
 assert v.u.base._DRAFT.__dict__['check_schema'] is v.u.base._META_DESCRIPTOR

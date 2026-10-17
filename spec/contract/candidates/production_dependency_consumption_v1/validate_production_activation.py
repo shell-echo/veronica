@@ -358,9 +358,33 @@ def _member_readings(body,reading):
     return [row['reading'] for row in reading['members']]
 
 
-def _join_reading(data,body,reading):
+def shared_policy_knowledge(config,rows):
+    """Two current members cannot supply forks of one trust-policy owner."""
+    need(type(rows) is list and len(rows)==2,'complete-policy-member-readings')
+    required='policy:'+u.digest(dict(gate='ModuleAdmissionGate',scope=config['scope'],purpose=config['purpose']))
+    seen={}
+    for row in rows:
+        formal=row.get('formal')
+        need(type(formal) is dict and type(formal.get('bp05')) is dict,'shared-policy-proof-required')
+        cuts=formal['bp05'].get('cuts')
+        need(type(cuts) is dict and required in cuts,'shared-policy-proof-required')
+        for label,cut in cuts.items():
+            if not label.startswith('policy:'):continue
+            need(type(cut) is dict and set(cut)=={'config','journal'} and
+                 type(cut['config']) is str and type(cut['journal']) is list and
+                 1<=len(cut['journal'])<=48 and all(type(x) is str for x in cut['journal']),
+                 'shared-policy-cut-shape')
+            previous=seen.get(label)
+            # Even a shorter prefix is not the latest complete policy journal
+            # when this same current read already exposes a later one.
+            need(previous is None or u.m.same(previous,cut),'shared-policy-owner-cut')
+            seen[label]=copy.deepcopy(cut)
+
+
+def _join_reading(config,data,body,reading):
     content=data['deployment']['content']
-    for row in _member_readings(body,reading):
+    rows=_member_readings(body,reading)
+    for row in rows:
         formal=row['formal']
         need(formal is not None and formal['subject'] is not None,'actual-formal-subject')
         need(type(formal['bp05']) is dict and type(formal['bp05'].get('module')) is dict and type(formal['bp05'].get('freeze')) is dict,'actual-formal-proof')
@@ -370,6 +394,7 @@ def _join_reading(data,body,reading):
              body['contract']==u.l.a.alias('contract-interface',module_doc['content']['contract']) and
              body['freeze']==u.l.a.alias('kernel-freeze-decision',content['freeze']),'set-frozen-deployment-binding')
         need(content['kernel']==module_doc['content']['kernel'] and content['freeze']==module_doc['content']['freeze']==freeze_row['ref'],'actual-deployment-freeze')
+    shared_policy_knowledge(config,rows)
 
 
 _KNOWLEDGE=('_members','_proposal_bindings','_invalid')
@@ -447,7 +472,7 @@ class Model:
             # is no replayable high-water: propagate to durable closure.
             reading = model._read(activation['envelope'], activation['members'])
             proof.update(reading=reading, status=reading['status'])
-            try:_join_reading(data,body,reading)
+            try:_join_reading(self.config,data,body,reading)
             except u.ERRORS as error:
                 proof['status']='unknown';proof['issue']=error.code
         need(u.m.same(before, model._view()), 'activation-reader-race')
@@ -489,7 +514,7 @@ class Model:
                     config=row['module_config']
                     need((type(config) is dict and body['environment']==u.environment(config['environment'])) or
                          config is None and proof['status']=='unknown','observed-lifecycle-environment')
-                if proof['issue'] is None: _join_reading(data, body, proof['reading'])
+                if proof['issue'] is None: _join_reading(self.config,data, body, proof['reading'])
                 # Original producer history and consumer observations constrain
                 # eligibility independently. Never commit a partial reducer on
                 # failure or turn an upstream unknown into a positive reading.

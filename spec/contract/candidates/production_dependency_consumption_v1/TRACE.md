@@ -1,5 +1,6 @@
 # CT72 authority and executable trace
 
+This prototype is blocked, unaccepted and not a positive conformance result.
 Only accepted r27 defines domain facts. The byte-checked catalogue selects member12
 formal activation/deployment/production, member11 typed subjects/Gates, member10
 Evaluation, member09 formal governance, member04 independent authorization,
@@ -16,11 +17,14 @@ locks the exact Module-owned dependency and canonical identity/sole-writer seams
 | Failure retains safety before action | `observe`, `apply`, reserved closure | denial/CAS retain observation; ordinary reader/staging exception before/after approval cannot reopen; BaseException/crash distinct |
 | Native bounds and durable closure | `history_room`, `_capacity_event` | ordinary/action capacity exhaustion, reconstruction and retry remain closed within original codec |
 | Independent production approval and fresh use | CT55-style transaction, `consume` | authorized successor, stale receipt/tick/cut, idempotency and full replay; every operational grant false |
+| One current trust-policy owner | `shared_policy_knowledge`, native CT52 aggregation | actual fork/shorter native policy cuts rejected; singleton/union positive seam remains blocked |
 | Source and fixture isolation | pinned loader, scoped aliases, shared fixture | original module identity, detached harness data, no duplicate cold build or cached current verdict |
 
-Nine cheap methods establish schema/predicate/encoding boundaries only. Actual
-methods share one genuine Pair/qualification/Evaluation/readiness chain per process;
-separate current and no-Git executions establish only this finite candidate's
-repository evidence. Latest complete protected journals, clock, independent
-requirements, source authentication and BP03/BP04 producers remain premises.
-This is not a ContractManifest, platform Gate result or production approval.
+Ten cheap methods establish schema/predicate/encoding and native policy-cut
+boundaries only. Twenty-four actual methods remain blocked. The earlier complete
+run reached a real Pair/set/deployment and failed deployment qualification; it is
+negative reachability evidence, not successful production consumption. Latest
+complete protected journals, clock, independent requirements, source authentication
+and BP03/BP04 producers remain premises. CT73 is independently planned but has not
+implemented the versioned seam. This is not a ContractManifest, platform Gate
+result or production approval.

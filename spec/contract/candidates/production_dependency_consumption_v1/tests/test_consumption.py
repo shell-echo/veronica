@@ -8,10 +8,34 @@ from unittest.mock import patch
 
 import validate_production_activation as v
 from fixtures import (Harness, shared_chain, assert_independent_harness_templates,
-                      environment_fixture, ref, fast_schema_preflight, set_fixture)
+                      environment_fixture, ref, fast_schema_preflight, set_fixture,kernel_fixture)
 
 
 class PredicateTests(unittest.TestCase):
+    def test_native_policy_forks_and_shorter_current_cuts_cannot_join(self):
+        first=kernel_fixture.policy_fixture.Builder(name='ct72-native-policy',gate='ModuleAdmissionGate')
+        second=kernel_fixture.policy_fixture.Builder(name='ct72-native-policy',gate='ModuleAdmissionGate')
+        first.create();second.create()
+        first.inspect(extra=[ref('gate-subject','leaf')],now=2)
+        second.inspect(extra=[ref('gate-subject','root')],now=2)
+        self.assertEqual(first.config,second.config);self.assertEqual(first.row,second.row)
+        self.assertNotEqual(first.model.history(),second.model.history())
+        label='policy:'+v.u.digest({k:first.config[k] for k in ('gate','scope','purpose')})
+        def cut(model):return dict(config=v.u.digest(model.config),journal=[v.u.digest(x) for x in model.history()])
+        def reading(value):return dict(formal=dict(bp05=dict(cuts={label:value})))
+        original=cut(first.model);other=cut(second.model)
+        # This is only a cut-comparison vector, never a positive member proof.
+        v.shared_policy_knowledge(first.config,[reading(original),reading(copy.deepcopy(original))])
+        shorter=copy.deepcopy(original);shorter['journal'].pop()
+        changed=copy.deepcopy(original);changed['config']=v.u.digest('another owner')
+        for bad in (other,shorter,changed):
+            with self.subTest(cut=bad),self.assertRaises(v.Rejection) as error:
+                v.shared_policy_knowledge(first.config,[reading(original),reading(bad)])
+            self.assertEqual(error.exception.code,'shared-policy-owner-cut')
+        with self.assertRaises(v.Rejection) as missing:
+            v.shared_policy_knowledge(first.config,[reading(original),dict(formal=dict(bp05=dict(cuts={})))])
+        self.assertEqual(missing.exception.code,'shared-policy-proof-required')
+
     def test_native_pair_schema_and_original_module_namespace(self):
         fast_schema_preflight()
         self.assertIs(set_fixture.v,v.u)

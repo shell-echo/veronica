@@ -60,7 +60,11 @@ Gate cannot become this member's failed result. New cheap tests issue a genuinel
 failed authenticated obligation before native Gate issuance, verify own failed/
 peer passed and the native aggregate failed result, then commit a genuine unknown
 source inspection and verify unknown dominates without rewriting either result.
-Revised seam and full current/no-Git verification are pending.
+The revised real native seam passed 14/14, including conclusive failure and actual
+unknown inspection. Terminal verification additionally checks that a peer frame
+change makes the old Leaf admission unknown (also after reconstruction); lifecycle
+now compares the fresh full group descriptor to the originally committed one.
+Full current/no-Git verification remains pending.
 
 The first independent no-Git export contained 1692 byte-equal tracked files, without
 .git or a copied environment. It is retained as the interrupted-source record;

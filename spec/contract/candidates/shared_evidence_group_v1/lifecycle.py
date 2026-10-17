@@ -225,6 +225,8 @@ class Model:
         if owner._owner._admission == bundle['decision'] and q['now'] < subject['expires_at']:
             status = {'admitted': 'permit', 'denied': 'refuse', 'unresolved': 'unknown'}[fact['payload']['outcome']]
         if owner._pair(proof) in owner._invalid: status = 'unknown'
+        if not m.same(proof['evidence_group'],effective['evidence_group']):
+            status='unknown';result['issues'].append('evidence-group-changed')
         result.update(admission=fact, subject=subject, registration=copy.deepcopy(registration), cuts=cuts,
                       inputs=copy.deepcopy(bundle['inputs']), original_inputs=copy.deepcopy(original['guards']),
                       formal_config_digest=owner._owner.config_digest, bp05=proof,

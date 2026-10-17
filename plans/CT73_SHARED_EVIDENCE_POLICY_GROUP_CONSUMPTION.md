@@ -37,7 +37,9 @@ Gate result, historical singleton receipt, substituted owner or cached current v
 The companion admission records all group Gate/environment/policy config and complete
 journal cuts before/after reads; existing replay, monotone-prefix, unknown dominance,
 failed-read closure and bounded-history rules remain. Its proof commits exact group
-membership alongside the member proof. Lifecycle/set replay uses the companion exact
+membership alongside the member proof. Fresh lifecycle consumption must match that
+committed complete frame descriptor; a different group requires a new governed
+admission, and the old decision becomes unknown without rewriting its outcome. Lifecycle/set replay uses the companion exact
 types, never monkeypatches old owner predicates. The private context is not an
 Application-facing compatibility commitment.
 

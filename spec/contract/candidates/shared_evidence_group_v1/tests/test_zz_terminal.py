@@ -95,6 +95,16 @@ class TerminalTransitionTests(unittest.TestCase):
         self.assertEqual(leaf.module_adapter.consume(leaf.module_receipt,pair.now,sources,**leaf.module_live)['status'],'passed')
         self.assertEqual(root.module_adapter.consume(root.module_receipt,pair.now,sources,**root.module_live)['status'],'failed')
         self.assertEqual(evidence.policy.model.history()[:len(old_policy)],old_policy)
+        # The old Leaf fact committed the earlier complete frame context.
+        # Its own Gate still passes, but consuming that old decision under a
+        # different peer result requires governed re-admission, never silent reuse.
+        probe=v.formal_probe(pair.leaf.mod,pair.now)
+        bundle=pair.leaf._formal_bundle('module',pair.leaf.mod.config['native'],probe)
+        fresh=pair.leaf.mod._formal_read(probe,bundle)
+        self.assertEqual(fresh['status'],'unknown')
+        self.assertIn('evidence-group-changed',fresh['issues'])
+        restored=v.l.Model('module',pair.leaf.mod.config['native'],pair.leaf.mod.config['seed'],pair.leaf.mod.history())
+        self.assertEqual(restored._formal_read(probe,bundle)['status'],'unknown')
         subject=copy.deepcopy(root.formal.subject);body=subject['payload']
         body['module_gate']=v.a.alias('module-admission-gate-result',native.resolve(replaced['result']))
         body['reviews']['evidence']=v.a.alias('evidence-bundle',evidence.bundle['ref'])
@@ -105,7 +115,12 @@ class TerminalTransitionTests(unittest.TestCase):
         self.assertEqual(root.model.resolve(pair.root.admission),old_admission)
         try:
             _,_,result=h.enact('consume')
-        except v.ERRORS:
+        except v.ERRORS as error:
+            self.assertEqual(error.code,'module-result-freeze')
             self.assertTrue(h.model._closed)
-        else:self.assertFalse(result['fixture_current'])
+        else:
+            self.assertFalse(result['fixture_current'])
+            self.assertEqual(h.model.resolve(result['decision'])['outcome'],'unresolved')
+        restored=v.Model(h.config,h.model.history())
+        self.assertTrue(v.m.same(restored.snapshot(),h.model.snapshot()))
         self.assertEqual(native.resolve(old_result['ref']),old_result)

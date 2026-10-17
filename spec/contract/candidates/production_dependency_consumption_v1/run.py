@@ -113,7 +113,7 @@ with v.u.base.validation_construction_cache():
             if isinstance(child,unittest.TestSuite): yield from cases(child)
             else: yield child
     found=list(cases(suite));ids=[test.id() for test in found]
-    assert len(found)==32 and len(ids)==len(set(ids)), 'missing/duplicate tests or discovery drift'
+    assert len(found)==33 and len(ids)==len(set(ids)), 'missing/duplicate tests or discovery drift'
     found.sort(key=lambda t:(type(t).__name__=='ActualConsumptionTests',t.id()))
     class TimedResult(unittest.TextTestResult):
         def startTest(self,test):self.began=time.monotonic();super().startTest(test)

@@ -27,7 +27,7 @@ Run with separately admitted Apple Silicon macOS tools; no environment is copied
 /usr/bin/python3 -I -S -B spec/contract/candidates/production_dependency_consumption_v1/run.py verify
 ```
 
-`fixtures`, `tests` and `verify` run the same 32 uniquely discovered methods once.
+`fixtures`, `tests` and `verify` run the same 33 uniquely discovered methods once.
 Nine cheap methods precede the actual-chain class. One actual CT71 Pair and
 post-freeze chain are built per isolated child; construction failure is remembered.
 The first positive production method aborts the run on failure, before unrelated

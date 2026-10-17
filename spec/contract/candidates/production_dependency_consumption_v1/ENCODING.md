@@ -10,9 +10,10 @@ A private five-field set projection commits original ref, issuer and complete se
 Each private member projection commits the whole original member, original Provider
 activation and admission. The Gate admission-role encoding commits the exact native
 admission/issuer, set, member and physical Module subject; its historical role label
-is not new BP02 issuance. Recompute both complete mapping rows in original member
-order, require distinct physical subjects without imposing a different lexical
-order, and compare both actual Module Gate results in that same order.
+is not new BP02 issuance. Associate each physical subject with its original member, then canonicalize the
+complete mapping rows as native CT51 requires. Distinct physical subjects need
+not have the same lexical order as original members. Compare both actual Module
+Gate results in native mapping-row order using exact subject identity.
 
 Root's Module package binds Leaf's exact native package and physical subject.
 DeploymentRevision binds the complete formal_activation set and has no dependencies
@@ -38,7 +39,9 @@ immutable. No read or observation itself grants production use.
 A failed staged two-member reduction may have seen A's new adverse proof before
 rejecting B's rollback. It therefore propagates to reserved durable closure; merely
 invalidating the fixed proposal would lose A's high-water across a successor.
-Ordinary current-read/staging/encoding exceptions close before rethrow. BaseException
+A typed failure inside CT71’s private reader also propagates: before it returns
+a complete reading, it may already have seen an adverse member. Ordinary
+current-read/staging/encoding exceptions close before rethrow. BaseException
 and explicit before/after-commit fault hooks retain interruption semantics. Closed
 owners can reconstruct and resolve history, but cannot reopen fresh consumption or
 replacement with older/smaller proof; exact historical replay has false grants.

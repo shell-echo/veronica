@@ -25,18 +25,28 @@ is fabricated. This regression's actual execution remains pending.
 
 Uninvolved semantic/authority initial review found **0/0/1**: CT48 fixture import
 left a global module alias changed. The alias now restores in try/finally and
-asserts the actual fixture runtime identity. Source corrections need exact-candidate
-review; neither initial review is final acceptance.
+asserts the actual fixture runtime identity. The first correction passed an independent security source recheck, but semantic
+recheck found a second P2 before full proof construction: CT71 private `_read`
+could fail after A’s adverse read and before returning a complete reading, and the
+outer code converted that error into unknown without closing. It now propagates
+to durable closure too. A distinct real-reader regression advances B in original
+producer history, then reads A-new/B-old and asserts the adverse source was reached
+before exact rollback rejection/closure. The earlier run stopped during initial
+Kernel construction when this finding arrived; it supplies no actual-chain evidence.
+All source corrections need exact-candidate review; none is final acceptance.
 
 Cheap tests also exposed inappropriate lexical ordering of physical Module refs.
-Mapping rows must keep original set-member order; distinct subjects are now
-checked without sorting or imposing a second order. No upstream byte changed.
+Physical subjects must stay associated with original set members; distinct subjects
+are checked without imposing a second subject order. Native CT51 requires canonical
+complete mapping rows; rows and Gate predecessors now follow that native order,
+joined back to actual members by exact physical subject. Native predecessor
+resolution is now also exercised by the cheap preflight. No upstream byte changed.
 
 ## Evidence and remaining work
 
 Actual namespace import and native two-member Schema preflight passed. Nine cheap
 schema/predicate/reserved-budget methods passed after the order correction.
-The suite declares 32 unique methods, with cheap tests before one shared actual
+The suite declares 33 unique methods, with cheap tests before one shared actual
 Pair/production chain and early stop on failed first positive method. Full current
 and independent no-Git runs, actual proof-size confirmation, protected-original
 and export reconciliation, final independent reviews and accepted closeout remain.

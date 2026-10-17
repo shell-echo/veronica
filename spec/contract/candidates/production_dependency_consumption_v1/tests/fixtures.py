@@ -125,12 +125,17 @@ def fast_schema_preflight():
         mapping = v.g.mapping_projection('gate-module-map',
             'BP02 Formal Admission Authority', 'ct72-preflight-map',
             dict(state='known', activation_set=projected['ref'],
-                 members=[dict(activation=v.member_projection(native, member)['ref'],
+                 members=v.ordered([dict(activation=v.member_projection(native, member)['ref'],
                                module=module,
                                admission=v.admission_projection(native, member, module))
-                          for member, module in zip(members, modules)]))
+                          for member, module in zip(members, modules)])))
         v.g.Schemas().check(mapping, 'modules')
         v.qualification_member_mapping(mapping, native, body, modules)
+        dep_ref=v.s.subject_ref(deployment)
+        predecessors,known=v.g.expected_predecessors('DeploymentQualificationGate',dep_ref,
+            {v.key(dep_ref):deployment},dict(extension=None,modules=mapping,evaluation=None,compatibility=None),v.g.Schemas())
+        assert known and [x['subject'] for x in predecessors]==[x['module'] for x in mapping['members']]
+        assert len(predecessors)==2
         bad_mapping = copy.deepcopy(mapping)
         bad_mapping['activation_set'] = native
         rejects_native(lambda: v.g.Schemas().check(bad_mapping, 'modules'), 'schema')
@@ -308,7 +313,7 @@ class Chain:
                 'gate-module-map', 'BP02 Formal Admission Authority',
                 'ct72-exact-current-members',
                 dict(state='known', activation_set=self.formal_activation['ref'],
-                     members=entries))
+                     members=v.ordered(entries)))
             assert v.ordered([row['activation'] for row in entries]) == \
                 self.formal_activation['members']
             v.qualification_member_mapping(mapping['modules'], self.set_ref,
@@ -328,8 +333,9 @@ class Chain:
 
     def _predecessors(self, gate):
         if gate == 'DeploymentQualificationGate':
-            return [self._module_predecessor(formal)
-                    for _, formal in self.module_rows]
+            by_subject={v.key(formal.module_ref):formal for _,formal in self.module_rows}
+            return [self._module_predecessor(by_subject[v.key(row['module'])])
+                    for row in self.module_mapping['members']]
         if gate == 'EvaluationGate':
             return [copy.deepcopy(self._rows['DeploymentQualificationGate'])]
         if gate == 'ProductionReadinessGate':

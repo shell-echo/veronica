@@ -96,8 +96,8 @@ class PredicateTests(unittest.TestCase):
         native=v.u.c.record('formal-activation-set','set',body)['ref']
         modules=[ref('module-subject','actual-module-'+str(i)) for i in (1,2)]
         payload=dict(state='known',activation_set=v.set_projection(native,body)['ref'],
-            members=[dict(activation=v.member_projection(native,m)['ref'],
-                          admission=v.admission_projection(native,m,module),module=module) for m,module in zip(body['members'],modules)])
+            members=v.ordered([dict(activation=v.member_projection(native,m)['ref'],
+                          admission=v.admission_projection(native,m,module),module=module) for m,module in zip(body['members'],modules)]))
         mapping=v.g.mapping_projection('gate-module-map','BP02 Formal Admission Authority','mapping',payload)
         v.qualification_member_mapping(mapping,native,body,modules)
         for case in ('digest','member','owner','extra','payload-only','omit','swapped'):
@@ -148,6 +148,18 @@ class ActualConsumptionTests(unittest.TestCase):
     def grants_false(self,result):
         for name in v.NO_GRANTS:self.assertFalse(result[name],name)
 
+    def advance_unknown(self,bundle,index):
+        row=bundle['members'][index]
+        i=next(i for i,x in enumerate(row['inspections']) if x['payload']['owner_role']=='module')
+        before=row['inspections'][i]['payload'];source=before['source']
+        newer=v.u.c.record(source['kind'],source['id'],
+            dict(reason='ct72 independently observed unavailable source'),
+            str(int(source['revision'])+1))['ref']
+        row['inspections'][i]=v.u.inspection(row['module'],before['role'],newer,'unknown',
+            self.chain.set_harness.config,bundle['envelope'],self.chain.now,
+            expires_at=before['expires_at'])
+        return newer
+
     def test_00_actual_two_member_dependency_qualification_evaluation_readiness_and_approval(self):
         h=self.h; c=self.chain
         body=c.set_model.resolve(c.set_ref);projection=v.set_projection(c.set_ref,body)
@@ -156,7 +168,8 @@ class ActualConsumptionTests(unittest.TestCase):
         self.assertEqual(projection['payload']['original_ref'],c.set_ref)
         self.assertEqual(projection['payload']['original_issuer'],v.u.f.OWNER)
         self.assertEqual(projection['payload']['original_set'],body)
-        self.assertEqual([row['result'] for row in c._rows['DeploymentQualificationGate']['assessment']['predecessors']], [formal.module_gate_result for _,formal in c.module_rows])
+        original_results={v.key(formal.module_ref):formal.module_gate_result for _,formal in c.module_rows}
+        self.assertEqual([row['result'] for row in c._rows['DeploymentQualificationGate']['assessment']['predecessors']], [original_results[v.key(row['module'])] for row in c.module_mapping['members']])
         self.assertEqual(len(body['members']),2)
         self.assertEqual(sum(len(member['dependencies']) for member in body['members']),1)
         self.assertEqual(c.pair.root.formal.module_document['content']['dependencies'],[c.pair.leaf.formal.module_ref])
@@ -431,20 +444,9 @@ class ActualConsumptionTests(unittest.TestCase):
 
     def test_partial_member_reduction_failure_cannot_discard_new_adverse_source(self):
         h=self.h;q=h.envelope();first=h.bundle(q)
-        def advance_unknown(bundle,index):
-            row=bundle['members'][index]
-            i=next(i for i,x in enumerate(row['inspections']) if x['payload']['owner_role']=='module')
-            before=row['inspections'][i]['payload'];source=before['source']
-            newer=v.u.c.record(source['kind'],source['id'],
-                dict(reason='ct72 independently observed unavailable source'),
-                str(int(source['revision'])+1))['ref']
-            row['inspections'][i]=v.u.inspection(row['module'],before['role'],newer,'unknown',
-                self.chain.set_harness.config,bundle['envelope'],self.chain.now,
-                expires_at=before['expires_at'])
-            return newer
         # B's newer protected source is unknown, never a synthetic permit.
         # It is knowledge held by this consumer but not the unchanged producer.
-        newer_b=advance_unknown(first,1)
+        newer_b=self.advance_unknown(first,1)
         observed=h.model.observe(q,activation=first)
         self.assertEqual(observed['payload']['status'],'unknown')
         self.assertIn(newer_b, [source for known in h.model._activation_states.values()
@@ -452,7 +454,7 @@ class ActualConsumptionTests(unittest.TestCase):
         # Native CT71 can read A's newer unknown source with old B. Consumer
         # replay first sees A then rejects B's rollback. The entire consumer
         # must close rather than retaining only proposal-local invalidity.
-        q=h.envelope();second=h.bundle(q);advance_unknown(second,0)
+        q=h.envelope();second=h.bundle(q);self.advance_unknown(second,0)
         with self.assertRaises(v.u.ERRORS) as error:h.model.observe(q,activation=second)
         self.assertEqual(error.exception.code,'source-rollback')
         self.assertTrue(h.model._closed)
@@ -461,6 +463,28 @@ class ActualConsumptionTests(unittest.TestCase):
         self.assertTrue(v.u.m.same(restored.snapshot(),h.model.snapshot()))
         with self.assertRaises(v.Rejection) as closed:restored.observe(q,activation=h.bundle(q))
         self.assertEqual(closed.exception.code,'owner-closed')
+
+    def test_partial_native_private_read_failure_closes_without_complete_reading(self):
+        h=self.h;q=h.envelope();first=h.bundle(q);self.advance_unknown(first,1)
+        producer=v.u.Model(first['model'].config['native'],first['model'].history())
+        observed=producer.observe(first['envelope'],members=first['members'])
+        self.assertEqual(observed['payload']['status'],'unknown')
+        second=h.bundle(q);second['model']=producer
+        newer_a=self.advance_unknown(second,0)
+        original=v.u._MemberState._source;adverse=[]
+        def traced(member,role,source,outcome):
+            if source==newer_a and outcome=='unknown':adverse.append(source)
+            return original(member,role,source,outcome)
+        with patch.object(v.u._MemberState,'_source',traced):
+            with self.assertRaises(v.u.ERRORS) as failure:h.model.observe(q,activation=second)
+        self.assertEqual(failure.exception.code,'source-rollback')
+        self.assertIn(newer_a,adverse)
+        self.assertTrue(h.model._closed);self.assertIsNone(h.model._decision)
+        self.assertIsNone(h.model._activation_latest)
+        history=h.model.history();self.assertEqual(history,[dict(kind='ct72-capacity-closed',now=self.chain.now,reason='current-proof')])
+        restored=v.Model(h.config,history);self.assertTrue(restored._closed)
+        with self.assertRaises(v.Rejection) as retry:restored.observe(q,activation=h.bundle(q))
+        self.assertEqual(retry.exception.code,'owner-closed')
 
     def test_exhausted_ordinary_budget_latches_reserved_stop(self):
         h=self.h;h.apply();checked=h.apply('inspect')

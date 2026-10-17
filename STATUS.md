@@ -5,8 +5,8 @@
 CT72 [CT55 对 CT71 两成员／非空依赖集合的生产消费](plans/CT72_PRODUCTION_DEPENDENCY_ACTIVATION_CONSUMPTION.md)
 当前 `in_progress / paired-consumer-verification`。上游可达范围及独立计划已锁定；
 新配套消费者与实际双 Module Gate／部署／Evaluation／readiness 夹具已实现。
-9 项廉价检查通过，32 个唯一方法已固定；完整当前／无 Git 验证和最终独立复审尚待完成。
-初审的一项安全缺陷与一项夹具别名缺陷已修正，仍需实际回归和修正复核。
+9 项廉价检查通过，33 个唯一方法已固定；完整当前／无 Git 验证和最终独立复审尚待完成。
+初审的两处不利知识丢失路径及夹具别名缺陷已修正，仍需实际回归和修正复核。
 本地候选提交不代表切片接受；原 CT55／CT70／CT71 与完整 Contract／Application 边界保留。
 
 CT71 [多成员／非空依赖正式集合消费](plans/CT71_MULTI_MEMBER_DEPENDENCY_ACTIVATION_CONSUMPTION.md)

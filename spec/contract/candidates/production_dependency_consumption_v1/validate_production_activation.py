@@ -324,10 +324,10 @@ def qualification_member_mapping(mapping, reference, body, modules):
     # Positional order follows the original set members, not physical-ref
     # lexical order. Require distinct subjects without reordering the join.
     need(len({canonical(x) for x in modules})==2,'actual-module-uniqueness')
-    payload=dict(state='known',activation_set=_activation_from_row(reference,body)['ref'],members=[
+    payload=dict(state='known',activation_set=_activation_from_row(reference,body)['ref'],members=ordered([
         dict(activation=member_projection(reference,member)['ref'],
              admission=admission_projection(reference,member,module),module=module)
-        for member,module in zip(body['members'],modules)])
+        for member,module in zip(body['members'],modules)]))
     need(type(mapping) is dict and type(mapping.get('ref')) is dict,'actual-qualification-member-mapping')
     identity=mapping['ref'];need(set(identity)=={'kind','owner','id','revision','digest'},'actual-qualification-member-mapping')
     role(identity,'gate-module-map','BP02 Formal Admission Authority')
@@ -439,11 +439,17 @@ class Model:
             need(data['formal'] is not None and data['formal']['payload']['state'] == 'required', 'required-deployment-declaration')
             q = activation['envelope']['request']
             need(q['action'] == 'consume' and q['now'] == now and q['data']['proposal'] == body['proposal'], 'fresh-set-consume-command')
-            reading = model._read(activation['envelope'], activation['members'])
-            proof.update(reading=reading, status=reading['status'])
-            _join_reading(data, body, reading)
         except u.ERRORS as error:
             proof['status'] = 'unknown'; proof['issue'] = error.code
+        else:
+            # A private reader may have read A's new adverse source before B
+            # raises a typed rollback error. Without a complete reading there
+            # is no replayable high-water: propagate to durable closure.
+            reading = model._read(activation['envelope'], activation['members'])
+            proof.update(reading=reading, status=reading['status'])
+            try:_join_reading(data,body,reading)
+            except u.ERRORS as error:
+                proof['status']='unknown';proof['issue']=error.code
         need(u.m.same(before, model._view()), 'activation-reader-race')
         return proof
 
@@ -647,8 +653,10 @@ class Model:
                     modules=[row['formal']['bp05']['module'] for row in rows]
                     qualification=snapshot['_data']['predecessors'][0]['assessment']
                     qualification_member_mapping(qualification['mapping']['modules'],set_ref,set_body,[s.subject_ref(x['subject']) for x in modules])
+                    by_subject={key(s.subject_ref(x['subject'])):x['result'] for x in modules}
+                    expected=[by_subject[key(x['module'])] for x in qualification['mapping']['modules']['members']]
                     predecessors=qualification['predecessors']
-                    need(len(predecessors)==2 and [x['result'] for x in predecessors]==[x['result'] for x in modules],'actual-module-gate-predecessors')
+                    need(len(predecessors)==2 and [x['result'] for x in predecessors]==expected,'actual-module-gate-predecessors')
             if data['evaluation'] is not None:
                 need(mapping is not None and mapping['decision'] == data['evaluation']['decision'] and mapping['subject'] == data['evaluation_subject'], 'readiness-evaluation-mapping')
                 mapped = dict(satisfied='satisfied', unsatisfied='not-satisfied', unknown='unresolved')[mapping['status']]

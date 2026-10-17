@@ -30,7 +30,8 @@ Module-owned file and physical dependencies bind Leaf; DeploymentRevision has no
 dependencies field and must not acquire one. Its complete formal_activation
 projection, declaration and independent binding cover both members.
 
-Build two mapping rows and consume both exact actual ModuleAdmissionGate results,
+Build two native-canonical mapping rows, associate them by exact physical subject
+to original members, and consume both exact actual ModuleAdmissionGate results,
 physical packages, evidence and restricted-test environments as native
 DeploymentQualificationGate predecessors. CT48 Evaluation, its physical subject
 and EvaluationGate, ProductionReadinessGate and independent production approval

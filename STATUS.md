@@ -3,7 +3,7 @@
 > 最后更新：2026-10-18
 
 CT72 [CT55 对 CT71 两成员／非空依赖集合的生产消费](plans/CT72_PRODUCTION_DEPENDENCY_ACTIVATION_CONSUMPTION.md)
-当前 `in_progress / accepted-ct73-input-selection`，未接受。此前实际组合在部署资格处暴露
+当前 `in_progress / actual-composition-validation`，未接受。此前实际组合在部署资格处暴露
 CT52 singleton／union 当前策略缺口，旧当前／无 Git 负面边界各 10/10 仅支持 blocked 记录。
 前置 CT73 现已接受；CT72 独立计划已显式选择其 27 文件及原生传递输入，重新验证实际资格、
 Evaluation、就绪和独立批准。保留单一真实策略 owner／完整日志，三个 Gate 各绑定精确 owner 槽。
@@ -14,7 +14,7 @@ Evaluation、就绪和独立批准。保留单一真实策略 owner／完整日�
 同一 Root owner 已提交 denied 并精确重建，旧 Leaf 在组变化后为 unknown，旧集合停止当前消费；
 完整状态容量投影 86879 节点／1279142 字节，未提高原生或私有预算上限。
 最终安全／可靠性与语义／权威两份独立复审均 **0/0/0**，本切片剩余 **0 项**；
-本地接受记录已提交。下一步显式选择 CT73 并重开 CT72 正向验证，不能由 CT73 推断 CT72 已通过。
+本地接受记录已提交。CT72 已显式选择 CT73 并重开正向验证，不能由 CT73 推断 CT72 已通过。
 原 CT55／CT70／CT71 和完整 Contract／Application 边界保持；仅本地提交，未推送。
 
 CT71 [多成员／非空依赖正式集合消费](plans/CT71_MULTI_MEMBER_DEPENDENCY_ACTIVATION_CONSUMPTION.md)

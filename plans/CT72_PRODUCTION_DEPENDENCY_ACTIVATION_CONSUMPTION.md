@@ -2,7 +2,7 @@
 
 ## Status and phases
 
-`in_progress / accepted-ct73-input-selection`. The owner authorizes implementation,
+`in_progress / actual-composition-validation`. The owner authorizes implementation,
 verification, final independent review and local commits; no push. This plan is
 indexed before Contract writes. The principal owns architecture, critical joins,
 implementation, integration and final acceptance. Narrow read-only assessment and
@@ -218,3 +218,12 @@ protected journals, clock, independently declared deployment requirements and
 BP03/BP04 services remain premises. Publication is an untransported reconciliation
 intent, not drain/traffic or operation authorization. Wider graphs/profiles,
 durable services and full Contract/Application remain separate future work.
+
+## Current execution state
+
+Input selection, source integration and both reopened cheap 10/10 preflights are
+complete. Both uninvolved source reviews found no blocking implementation issue;
+one P3 historical remaining-work sentence was corrected. Full current/no-Git
+34-method processes are running with one remembered Chain each. Actual positive
+composition, all failure/replay assertions and final independent acceptance are
+still unproved; previous CT73 success is not their evidence.

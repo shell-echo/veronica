@@ -2,12 +2,13 @@
 
 ## Current outcome
 
-`in_progress / accepted-ct73-input-selection`, not accepted. The independent plan
+`in_progress / actual-composition-validation`, not accepted. The independent plan
 now explicitly selects the accepted CT73 shared-group companion, all 27 files and
 unchanged transitive originals. Exact runtime/fixture identities, one live Module
 policy owner/full journal and separate GateResult slots are enforced. Full modes
 are reopened, fixed to 34 unique methods, one remembered Chain and fail-fast.
-New actual current/no-Git positive and failure validation and final reviews remain
+New current/no-Git full validation is running after both reopened 10/10 boundary
+preflights (host exits 0/0); actual positive/failure results and final reviews remain
 pending. The earlier failed route below is diagnostic evidence only; accepted r27
 and all original CT52/CT71 bytes remain unchanged.
 
@@ -100,10 +101,11 @@ and failures, then actual final slice acceptance. No push.
 ## Current disposition: explicit accepted-input reopening
 
 CT73 has completed its own current/no-Git 52/52, host exits 0/0 and final
-independent 0/0/0 reviews. CT72 is now in_progress / accepted-ct73-input-selection
+independent 0/0/0 reviews. CT72 is now in_progress / actual-composition-validation
 under its revised independent plan. All 27 exact companion files and unchanged
-transitive originals will be pinned, exact module/fixture identities checked,
+transitive originals are pinned, exact module/fixture identities checked,
 and complete single-policy journals retained. GateResult slots for qualification,
 Evaluation and readiness bind their respective Gate/subject/context, without
 splitting policy authority. The new full 34-method positive/failure suites and
-CT72 final reviews remain unexecuted; old blocked evidence does not accept them.
+CT72 final reviews remain pending; current/no-Git full runs have started after
+new 10/10 preflights. Old blocked evidence does not accept them.

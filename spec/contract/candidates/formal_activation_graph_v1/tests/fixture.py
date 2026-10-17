@@ -8,6 +8,7 @@ import upstream
 import lifecycle_fixture
 
 _SHARED=None
+_FAILED=None
 
 class Pair:
     def __init__(self):
@@ -16,10 +17,14 @@ class Pair:
             leaf=upstream.Harness('leaf');self.modules.append(leaf)
             root=upstream.Harness('root',base=leaf,target=leaf);self.modules.append(root)
             self.leaf=lifecycle_fixture.Harness(leaf)
+            self.stage('leaf actual formal admission ready')
             self.root=lifecycle_fixture.Harness(root)
             self.stage('two actual formal admissions ready')
             for name,member in (('leaf',self.leaf),('root',self.root)):
-                member.install();member.enable_and_consume();member.configure();member.activate()
+                member.install();self.stage(name+' installed')
+                member.enable_and_consume();self.stage(name+' enabled and usable')
+                member.configure();self.stage(name+' Provider configured')
+                member.activate()
                 self.stage(name+' actual lifecycle current')
             self.now=leaf.now
             self.projections=sorted([v.member_projection(x.mod,x.provider) for x in (self.leaf,self.root)],key=lambda x:v.c.common.canonical_json(x['instance']))
@@ -31,9 +36,12 @@ class Pair:
 
 
 def shared():
-    global _SHARED
+    global _SHARED,_FAILED
+    if _FAILED is not None:raise RuntimeError('CT71 shared construction already failed; no automatic rebuild') from _FAILED
     if _SHARED is None:
-        _SHARED=Pair();atexit.register(_SHARED.close)
+        try:_SHARED=Pair()
+        except BaseException as error:_FAILED=error;raise
+        atexit.register(_SHARED.close)
     return Harness(_SHARED)
 
 

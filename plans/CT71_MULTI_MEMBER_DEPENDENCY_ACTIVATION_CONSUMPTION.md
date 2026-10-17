@@ -167,3 +167,18 @@ replay but cannot supply fresh proofs or reopen from old sources. Do not raise
 native bounds, silently discard an adverse observation or alter old entry points.
 Test rejected new adverse proof followed by old-source retry and reconstruction
 at each layer, including closure before a first admission.
+
+## Native segment encoding correction
+
+The actual root Module Gate was reachable, but embedding its complete dependency
+registration proof again in the native formal-admission record exceeded CT01's
+unchanged 64 KiB segment budget. Keep that native budget and every full original
+proof. The new private admission observation uses the existing bounded aggregate
+codec; the native decision binds its complete effective proof by a closed profile,
+canonical Digest and byte length. The wrapper journal retains the full observation
+and deterministically derives that exact decision binding on reconstruction;
+lifecycle checks the binding before reacquiring current proof. This is a versioned
+encoding projection, not a new source or permission. Include native segment budget
+failures in durable closure and test wrong Digest/length, detached proof and a
+segment-sized rejection before the next expensive actual chain. The failed
+development run is not passing evidence.

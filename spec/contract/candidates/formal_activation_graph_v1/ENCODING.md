@@ -38,6 +38,14 @@ installation/enabling and Provider configuration/activation remain independently
 owned and immutable. Original command/cut/instance/scope and journal prefixes are
 checked, including the native Module prefix used by Provider configuration.
 
+The admission private observation retains the complete proof using the unchanged
+bounded aggregate codec. Its native formal-admission decision stores a closed
+`ct71-admission-proof-binding-v1` projection with canonical Digest and byte length
+of the complete effective proof, so the native 64 KiB segment limit remains intact.
+Wrapper reconstruction derives that projection from the original observation and
+retained invalidation knowledge; the lifecycle reader verifies it before a fresh
+current read. The projection cannot replace the original proof or its issuer.
+
 The set has exactly two distinct native packages/instances, explicit required
 members and one directed root-to-leaf edge. Each projected member dependency is the
 exact native target package ref justified by its package file; the original native

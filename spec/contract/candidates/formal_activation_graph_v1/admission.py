@@ -34,6 +34,16 @@ def raw(value):
 
 
 def digest(value):return 'sha256:'+hashlib.sha256(raw(value)).hexdigest()
+def proof_binding(proof):
+    data=raw(proof)
+    return dict(profile='ct71-admission-proof-binding-v1',digest='sha256:'+hashlib.sha256(data).hexdigest(),length=len(data))
+
+def _observation(config,envelope,proof):
+    payload=dict(command=digest(envelope),proof=copy.deepcopy(proof))
+    identity=digest([config,payload]);kind='ct71-admission-proof-observation'
+    body=dict(kind=kind,id=identity,revision='1',payload=payload)
+    return dict(ref=dict(kind=kind,id=identity,revision='1',digest=digest(body)),payload=payload)
+
 def inputs():
     from shared import check_source
     check_source()
@@ -83,7 +93,7 @@ class _Owner(f.Model):
         extra['reasons']=sorted(set(proof['issues']+[name for name,value in verdicts.items() if value!='permit']))
         return self._append(kind,dict(issuer=f.OWNER,actor=q['actor'],scope=q['scope'],purpose='formal',
             action=q['action'],request_digest=f.command_digest(self.config_digest,q),inputs=copy.deepcopy(self._input_cut),
-            proof_cut=q['proof_cut'],outcome=reduce(verdicts),bp05=proof,**extra),q)
+            proof_cut=q['proof_cut'],outcome=reduce(verdicts),bp05=proof_binding(proof),**extra),q)
 
 
 class Model:
@@ -251,7 +261,7 @@ class Model:
         q=self._envelope(event['envelope']);size=len(raw(event));need(len(self._events)<23 and self._bytes+size<=30*1024*1024,'history-limit')
         if event['kind']=='observation':
             row=event['proof'];p=row['payload'];need(set(p)=={'command','proof'} and p['command']==digest(event['envelope']),'observation-command')
-            need(row==c.record('ct71-admission-proof-observation',digest([self.config,p]),p),'observation-digest')
+            need(row==_observation(self.config,event['envelope'],p['proof']),'observation-digest')
             proof=p['proof'];need(set(proof)=={'freeze_status','module_status','freeze','module','environment','cuts','issues','dependency_packages'},'proof-shape')
             need(all(proof[a] in ('permit','refuse','unknown') for a in ('freeze_status','module_status')),'proof-status')
             self._join(event['envelope'],proof)
@@ -287,8 +297,7 @@ class Model:
     def observe(self,envelope,*,freeze=None,module=None):
         self._integrity();q=self._envelope(envelope)
         try:
-            proof=self._read(envelope,freeze,module);p=dict(command=digest(envelope),proof=proof)
-            row=c.record('ct71-admission-proof-observation',digest([self.config,p]),p)
+            proof=self._read(envelope,freeze,module);row=_observation(self.config,envelope,proof)
             staged=copy.deepcopy(self);result=staged._push(dict(kind='observation',envelope=copy.deepcopy(envelope),proof=row))
             staged._integrity()
         except (*ERRORS,OSError) as error:self._close(q['now'],error);raise
@@ -303,8 +312,7 @@ class Model:
             return dict(copy.deepcopy(old['result']),fixture_admitted=False,fixture_denied=False,historical_replay=True)
         q=self._envelope(envelope)
         try:
-            fresh=self._read(envelope,freeze,module);p=dict(command=digest(envelope),proof=fresh)
-            row=c.record('ct71-admission-proof-observation',digest([self.config,p]),p)
+            fresh=self._read(envelope,freeze,module);row=_observation(self.config,envelope,fresh)
         except (*ERRORS,OSError) as error:self._close(q['now'],error);raise
         if row['ref']!=receipt or receipt!=self._receipt:
             self.observe(envelope,freeze=freeze,module=module);need(False,'new-proof-observation-required')

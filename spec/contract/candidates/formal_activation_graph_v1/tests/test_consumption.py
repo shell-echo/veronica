@@ -39,6 +39,22 @@ class ConsumptionTests(unittest.TestCase):
         restored=v.Model(h.config,h.model.history())
         self.assertTrue(v.m.same(restored.snapshot(),h.model.snapshot()))
 
+    def test_actual_admission_binds_full_effective_proof_and_rejects_detachment(self):
+        for member in (self.pair.leaf,self.pair.root):
+            owner=member.formal.model
+            command=member.formal_envelope['request']
+            effective=owner._owner._proofs[v.f.command_digest(owner._owner.config_digest,command)]
+            fact=owner.resolve(member.admission)
+            self.assertEqual(fact['bp05'],v.a.proof_binding(effective))
+            for field in ('digest','length','proof'):
+                bad=copy.deepcopy(owner)
+                if field=='proof':
+                    bad._owner._proofs[v.f.command_digest(bad._owner.config_digest,command)]['issues'].append('detached')
+                else:
+                    binding=bad._owner._records[v.c.key(member.admission)]['payload']['bp05']
+                    binding[field]='sha256:'+'0'*64 if field=='digest' else binding[field]+1
+                with self.subTest(member=member.formal.name,field=field),self.assertRaises(v.a.ERRORS):bad._integrity()
+
     def test_missing_member_unknown_dominates_conclusive_refusal(self):
         for missing in ('leaf','root'):
             h=fixture.Harness(self.pair);q=h.envelope(outcomes={'authorization':'refuse'})

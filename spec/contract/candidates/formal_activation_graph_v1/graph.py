@@ -8,6 +8,7 @@ from shared import base
 import admission as a
 import lifecycle as l
 import dependency
+import bounds
 ROOT=Path(__file__).resolve().parent
 f,m,p,c,need,digest=l.a.f,l.m,l.p,l.c,l.need,l.digest
 Rejection,ERRORS=l.Rejection,l.ERRORS
@@ -555,7 +556,7 @@ class Model:
             result=staged._push(dict(kind='observation',envelope=copy.deepcopy(envelope),reading=self._observation(envelope,reading)))
             staged._integrity()
         except ERRORS as error:
-            self._close(q['now'],'capacity' if error.code in ('history-limit','aggregate-nodes','aggregate-depth','aggregate-size') else 'current-proof');raise
+            self._close(q['now'],'capacity' if error.code in bounds.CAPACITY else 'current-proof');raise
         self.__dict__=staged.__dict__;return result
 
     def apply(self,envelope,receipt,*,members,fail_at=None):
@@ -564,14 +565,14 @@ class Model:
         if envelope['request']['idempotency'] not in self._applications:
             try:reading=self._read(envelope,members)
             except ERRORS as error:
-                self._close(envelope['request']['now'],'capacity' if error.code in ('history-limit','aggregate-nodes','aggregate-depth','aggregate-size') else 'current-proof');raise
+                self._close(envelope['request']['now'],'capacity' if error.code in bounds.CAPACITY else 'current-proof');raise
             row=self._observation(envelope,reading)
             if row['ref']!=receipt or receipt!=self._latest:
                 self.observe(envelope,members=members);need(False,'new-observation-required')
         staged=copy.deepcopy(self)
         try:result=staged._push(event);staged._integrity()
         except ERRORS as error:
-            if error.code in ('history-limit','aggregate-nodes','aggregate-depth','aggregate-size'):self._close(envelope['request']['now'],'capacity')
+            if error.code in bounds.CAPACITY:self._close(envelope['request']['now'],'capacity')
             raise
         if fail_at=='before_commit':raise f.SimulatedCrash(False)
         self.__dict__=staged.__dict__

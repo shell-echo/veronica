@@ -200,6 +200,8 @@ class Model:
         need(len(matches) == 1, 'actual-admission-application')
         original = copy.deepcopy(matches[0]); registration = original['module']
         need(registration is not None and fact['payload']['proof_cut'] == a.f.proof_cut(registration), 'admission-registration')
+        effective = owner._owner._proofs[a.f.command_digest(owner._owner.config_digest, original['request'])]
+        need(fact['payload']['bp05'] == a.proof_binding(effective), 'admission-proof-binding')
         need(subject['profiles'] == [] and owner.config['native']['scope'] == self.config['native']['scope']
              and owner.config['native']['actor'] == self.config['native']['actor'], 'formal-scope-profile')
         bound = self._bound(envelope)

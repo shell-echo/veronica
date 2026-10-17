@@ -1,6 +1,6 @@
 """Reserved capacity in the unchanged native aggregate codec."""
 from shared import base
-CAPACITY={'aggregate-nodes','aggregate-depth','aggregate-size','history-limit','event-limit','state-limit'}
+CAPACITY={'aggregate-nodes','aggregate-depth','aggregate-size','history-limit','event-limit','state-limit','size','depth'}
 
 def within(value,closing=False):
     pending=[value];count=0

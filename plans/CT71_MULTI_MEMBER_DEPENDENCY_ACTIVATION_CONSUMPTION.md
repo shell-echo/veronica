@@ -240,3 +240,9 @@ consumption and the next read's native replay still run. No cache of domain or
 current verdicts is added. Run cheap codec/reference/ordinary-failure methods
 before building one real Pair per isolated suite, with each unique method exactly
 once and per-method elapsed reporting. The corrected suite has 30 methods.
+Combined discovery exposed a fixture-only native-module alias conflict; the
+isolated codec invocation had not exposed that import order. Scope the alias to
+loading the pinned fixture, restore its previous value and assert the fixture's
+actual module identity. Reject discovery errors or a count other than 30 before
+building the Pair. The two discovery-defective runs were stopped promptly and
+are not validation evidence.

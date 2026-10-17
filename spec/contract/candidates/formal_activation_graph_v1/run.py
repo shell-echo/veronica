@@ -107,13 +107,15 @@ def main():
 sys.path.extend(sys.argv[1:3])
 import shared
 with shared.base.validation_construction_cache():
-    suite=unittest.defaultTestLoader.discover(sys.argv[3],pattern='test_*.py')
+    loader=unittest.TestLoader()
+    suite=loader.discover(sys.argv[3],pattern='test_*.py')
+    assert not loader.errors, '\\n'.join(loader.errors)
     def cases(node):
         for child in node:
             if isinstance(child,unittest.TestSuite):yield from cases(child)
             else:yield child
     found=list(cases(suite));ids=[x.id() for x in found]
-    assert found and len(ids)==len(set(ids)), 'missing/duplicate tests'
+    assert len(found)==30 and len(ids)==len(set(ids)), 'missing/duplicate tests'
     priority={'test_proof_encoding':0,'test_dependency_encoding':1,'test_reader_failure':2}
     found.sort(key=lambda test:(priority.get(type(test).__module__,3),test.id()))
     class TimedResult(unittest.TextTestResult):

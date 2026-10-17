@@ -15,12 +15,17 @@ import dependency as d
 
 m, s = d.m, d.s
 previous = sys.modules.get('validate_module_lifecycle')
-assert previous is None or previous is m
-sys.modules['validate_module_lifecycle'] = m
-native_fixture = d.base.launcher.load_checked(
-    '_ct71_native_dependency_fixture',
-    d.shared.ROOT.parent / 'module_lifecycle_v1/tests/test_module_lifecycle_contract.py',
-    d.shared.pins.UPSTREAM['module_lifecycle_v1/tests/test_module_lifecycle_contract.py'])
+try:
+    sys.modules['validate_module_lifecycle'] = m
+    native_fixture = d.base.launcher.load_checked(
+        '_ct71_native_dependency_fixture',
+        d.shared.ROOT.parent / 'module_lifecycle_v1/tests/test_module_lifecycle_contract.py',
+        d.shared.pins.UPSTREAM['module_lifecycle_v1/tests/test_module_lifecycle_contract.py'])
+finally:
+    if previous is None:sys.modules.pop('validate_module_lifecycle',None)
+    else:sys.modules['validate_module_lifecycle']=previous
+assert native_fixture.v is m
+assert sys.modules.get('validate_module_lifecycle') is previous
 
 
 def _builder(name):

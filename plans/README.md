@@ -10,7 +10,7 @@ CT72 尚须显式选择 accepted 输入并独立恢复验证。
 当前 `blocked / production-proof-history-capacity-gap`。accepted CT73 的显式接入已越过旧策略阻塞；
 新实际两端资格／Evaluation／就绪、批准及检查通过后，首次 fresh consume 因完整历史 `history-limit` 失败。
 每端 10 项便宜通过＋1 项实际错误，父进程退出码 1/1，余下 23 项实际方法未执行；完整模式停止已知失败路线。
-保留单一策略 owner／全部证明日志／断言和原限额，待独立容量计划；最终 blocked 记录复审待完成，未验收 CT72。不推送。
+保留单一策略 owner／全部证明日志／断言和原限额，待独立容量计划；最终边界双端各 10/10、完整模式提前拒绝，blocked 记录复审待完成，未验收 CT72。不推送。
 
 [CT71 多成员／非空依赖正式激活集合消费](CT71_MULTI_MEMBER_DEPENDENCY_ACTIVATION_CONSUMPTION.md)
 已 `accepted / multi-member-dependency-consumption-closed`，三个阶段完成，本切片剩余 **0 项**。

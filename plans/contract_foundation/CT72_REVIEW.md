@@ -135,3 +135,21 @@ complete proof/journal retention and actual measurement. Preserve all 34 methods
 10 cheap boundaries, original limits, same owner and current reads. No dropping
 proofs, raising ceilings, extra owner or current-verdict cache. Final independent
 review will seal only this blocked disposition; CT72 remains unaccepted.
+
+## Final blocked-mode verification
+
+Current/no-Git blocked revisions each pass **10/10** boundary methods in
+3.786/3.835 seconds, host exits **0/0**. The retained budget method now also
+checks exact ordinary/closure node ceilings without an actual Pair or weaker
+assertion. All 34 methods remain discoverable. Full `verify` refusal is checked
+in both contexts: host exits **2/2**, explicit history-capacity reason, no new
+Pair scratch directory. These expected refusals are not full-suite passes.
+
+The final blocked export contains 1696 byte-equal tracked files, no Git database
+or copied environment. The executed failed export is separately retained.
+Compared with the failed execution, only the declared runner stop, additional
+cheap budget assertions and family descriptions change; all CT73 accepted source
+bytes and actual fixture/consumer integration remain unchanged. Original limits,
+complete model histories and actual fresh-consume assertions remain. All live
+validation and observer commands have ended. Final independent review remains
+pending and may accept only the accuracy of this blocked record.

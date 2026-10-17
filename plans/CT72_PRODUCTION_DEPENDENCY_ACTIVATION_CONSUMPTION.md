@@ -248,3 +248,7 @@ new positive execution. No limit increase, truncated proof, extra production own
 old receipt, skipped current read or cached current verdict is authorized here.
 CT73 remains accepted; CT72 is not accepted. Final independent review will seal
 the accurate blocked record and local commit only, without a positive claim.
+
+Final blocked-mode current/no-Git boundary verification passes 10/10 each, hosts
+0/0; full refusal exits 2/2 before Pair. These results seal fail-closed repository
+behavior, not positive CT72 acceptance. Final uninvolved reviews remain pending.

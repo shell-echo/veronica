@@ -2,7 +2,7 @@
 
 ## Status and phases
 
-`ready / shared-policy-group-contract-locked`. Accepted r27 is the sole architecture.
+`in_progress / shared-policy-group-implementation`. Accepted r27 is the sole architecture.
 This revision locks the versioned seam before Contract writing. CT72 remains blocked
 until this companion passes its own acceptance and is explicitly selected there.
 
@@ -84,7 +84,7 @@ explicit runtime path and exact native types; another family cannot be silently
 selected under a shared alias.
 
 Whitelist: this plan, plans/README.md, STATUS.md,
-plans/contract_foundation/COMPOSITION_GAP_AUDIT.md,
+plans/contract_foundation/CT56_COMPOSITION_GAPS.md,
 plans/contract_foundation/CT73_REVIEW.md; new shared_evidence_group_v1/**.
 After CT73 acceptance, CT72 plan/review and production_dependency_consumption_v1/**
 may explicitly select this new input and reopen full modes; first update that plan.

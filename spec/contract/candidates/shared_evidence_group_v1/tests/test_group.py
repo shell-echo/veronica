@@ -1,0 +1,68 @@
+"""Cheap real native two-Module seam; no Kernel Pair is constructed here."""
+import copy
+import unittest
+from unittest.mock import patch
+import group as v
+from native_group_fixture import NativePair
+
+class GroupTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.native=NativePair();cls.native.build()
+    @classmethod
+    def tearDownClass(cls):cls.native.doCleanups()
+    def consume(self,index=0,**changes):
+        row=self.native.members[index]
+        return self.native.adapters[index].consume(changes.get('receipt',row['receipt']),changes.get('now',2),
+            changes.get('sources',self.native.sources),**changes.get('live',row['live']))
+    def rejects(self,call,code=None):
+        with self.assertRaises(v.g.Rejection) as error:call()
+        if code is not None:self.assertEqual(error.exception.code,code)
+    def test_00_both_native_members_and_aggregate_consume(self):
+        n=self.native;policy=n.evidence[0].policy.model;before=copy.deepcopy(policy.history())
+        self.assertIs(policy,n.evidence[1].policy.model)
+        for index in range(2):
+            result=self.consume(index);self.assertEqual(result['status'],'passed')
+            self.assertEqual(result['result'],n.members[index]['model']._result)
+            for name,value in v.g.NO_GRANTS.items():self.assertEqual(result[name],value)
+        self.assertEqual(n.aggregate_adapter.consume(n.aggregate_receipt,2,n.aggregate_sources,**n.aggregate_live)['status'],'passed')
+        self.assertEqual(policy.history(),before)
+    def test_missing_extra_and_substituted_sources(self):
+        sources=self.native.sources
+        self.rejects(lambda:self.consume(sources={next(iter(sources)):next(iter(sources.values()))}),'group-exact-source-set')
+        wrong=dict(sources);first=next(iter(wrong));wrong['wrong']=wrong.pop(first)
+        self.rejects(lambda:self.consume(sources=wrong),'group-missing-evidence')
+    def test_forked_or_shorter_owner_rejected(self):
+        sources=copy.copy(self.native.sources);label=next(iter(sources));source=dict(sources[label]);original=source['policy_model']
+        for history in (original.history(),original.history()[:-1]):
+            fork=type(original)(original.config,history)
+            source=dict(source,policy_model=fork);sources[label]=source
+            self.rejects(lambda:self.consume(sources=sources),'group-single-policy-owner')
+    def test_wrong_tick_and_old_receipts(self):
+        self.rejects(lambda:self.consume(now=3))
+        self.rejects(lambda:self.consume(receipt=None),'group-member-consumption-binding')
+        sources=copy.copy(self.native.sources);label=next(iter(sources))
+        sources[label]=dict(sources[label],policy_receipt=None)
+        self.rejects(lambda:self.consume(sources=sources))
+    def test_partial_or_inflated_inspection(self):
+        for extra in ([],self.native.sources[next(iter(self.native.sources))]['inspection_extra'][:-1]):
+            sources={label:dict(source,inspection_extra=extra) for label,source in self.native.sources.items()}
+            self.rejects(lambda:self.consume(sources=sources))
+    def test_other_member_access_loss(self):
+        second=self.native.evidence[1]
+        with patch.object(second,'access_state','denied'):
+            self.rejects(self.consume)
+    def test_other_member_revocation(self):
+        second=self.native.evidence[1];policy=second.policy;original=policy.model
+        revoked=type(original)(original.config,original.history())
+        # A revoked clone is rejected even before its history could hide the owner.
+        sources={label:dict(source,policy_model=revoked) for label,source in self.native.sources.items()}
+        self.rejects(lambda:self.consume(sources=sources),'group-single-policy-owner')
+        with patch.object(original,'_revoked',True):self.rejects(self.consume)
+    def test_exact_member_live_and_group_binding(self):
+        self.rejects(lambda:self.consume(live=self.native.members[1]['live']),'group-member-consumption-binding')
+        with patch.object(self.native.group,'members',self.native.members[:1]):self.rejects(self.consume)
+    def test_no_cached_positive_after_other_frame_key_loss(self):
+        self.assertEqual(self.consume()['status'],'passed')
+        with patch.object(self.native.evidence[1],'key_state','revoked'):self.rejects(self.consume)
+        self.assertEqual(self.consume()['status'],'passed')

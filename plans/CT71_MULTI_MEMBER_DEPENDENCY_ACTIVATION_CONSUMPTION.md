@@ -2,7 +2,7 @@
 
 ## Status and phases
 
-`in_progress / final-independent-review`. The independent plan is
+`accepted / multi-member-dependency-consumption-closed`. The independent plan is
 indexed before Contract writes. The owner authorized repository implementation,
 verification, necessary independent review and local commits; no push.
 
@@ -12,6 +12,13 @@ verification, necessary independent review and local commits; no push.
    for two actual internal Modules/Providers with one directed Module dependency.
 3. Run actual current/no-Git validation, independent exact-candidate reviews and
    closeout with deviations, remaining risks and local commits.
+
+All three phases are complete; this slice has **0 remaining items**. Current and
+no-Git each have **29 unchanged methods plus one freshly corrected method**;
+all four host exits are zero. Final independent security/reliability and
+semantic/authority reviews both report P1/P2/P3 **0/0/0**. Only local commits are
+authorized. Next work is a separately indexed plan for explicit CT55/deployment
+consumption of this new paired profile; it is not part of this acceptance.
 
 No project-wide step count is implied. The principal owns architecture, critical
 implementation, integration and final acceptance. Narrow read-only assessment or
@@ -26,7 +33,7 @@ Separate fresh current/no-Git runs passed the precise Root malformed-reference
 regression described below, with host exit zero. Runtime, runner, shared fixture
 and the other 29 methods are unchanged; exact byte/method checks justify **29+1**
 evidence in each context. Earlier interrupted development runs are diagnostic
-only. Final exact-candidate independent review and local closeout remain; no
+only. Final exact-candidate independent reviews are closed; no
 single final all-green suite is claimed. See the current
 [review record](contract_foundation/CT71_REVIEW.md).
 
@@ -163,9 +170,9 @@ reconciles 29 unchanged methods with one freshly strengthened method per context
 this is not one final 30-method run. Original issuer/source authentication, latest
 complete protected histories, clock, declared deployment completeness and
 independent BP03/BP04 producers remain premises. The versioned two-node result
-will not prove arbitrary graphs, wider deployment/production consumers, durable
-concurrency or full Contract/Application. Remaining work and each phase's actual
-result must be recorded before acceptance.
+does not prove arbitrary graphs, wider deployment/production consumers, durable
+concurrency or full Contract/Application. These are remaining project boundaries,
+not unfinished work in this accepted finite slice.
 
 ## Early review correction
 
@@ -264,6 +271,6 @@ assertions. No runtime, runner, shared fixture or other method changes are neede
 Both frozen complete runs passed, as did fresh execution of the corrected method
 in current and no-Git contexts; all four host exits are zero. Exact byte/method
 equivalence checks support the 29 unchanged plus one corrected method combination.
-Independent final evidence review is pending. Do not report a single final
+Both independent final evidence reviews report **0/0/0**. Do not report a single final
 30-method all-green run. Any relevant shared change instead requires affected
 wider validation again.

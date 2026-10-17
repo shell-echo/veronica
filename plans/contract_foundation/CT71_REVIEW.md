@@ -2,7 +2,8 @@
 
 ## Current outcome and finite boundary
 
-`in_progress / final-independent-review`. This slice is not yet accepted. Local
+`accepted / multi-member-dependency-consumption-closed`. All three phases are
+complete; this finite slice has **0 remaining items**. Local
 commits only; no push. The current implementation is the explicit versioned
 [two-member entry](../../spec/contract/candidates/formal_activation_graph_v1/README.md)
 under the [independent plan](../CT71_MULTI_MEMBER_DEPENDENCY_ACTIVATION_CONSUMPTION.md).
@@ -20,8 +21,10 @@ Earlier source reviews reported P1/P2/P3 **0/0/0**, but a later concrete
 counterexample established another **P2** in ordinary reader exception handling.
 Both uninvolved reviewers confirmed it; their earlier zero findings were not final
 acceptance. Independent exact-candidate reviews of the correction and subsequent
-fixture-alias/discovery fix each report source-level P1/P2/P3 **0/0/0**. Actual
-verification and the final evidence/closeout still need acceptance.
+fixture-alias/discovery fix each report source-level P1/P2/P3 **0/0/0**. Final
+uninvolved security/reliability and semantic/authority reviews of the integrated
+code and reconciled actual evidence both report P1/P2/P3 **0/0/0**. No finding
+remains open; both accept the finite slice's closeout.
 
 - Capacity failure in new admission/lifecycle entry points previously could lose
   adverse knowledge. Every new owner now reserves native capacity for a durable
@@ -89,8 +92,8 @@ after tool revalidation and pure adapter restoration assertions. These one-metho
 runs took 4,737.033 and 4,731.324 seconds, including their actual Pair construction
 (3,830.5 and 3,825.7 seconds). Final evidence is **29 unchanged methods plus one
 freshly corrected method in each context**. Both reviewers accepted this method-
-level reconciliation conditionally on actual passes; final evidence review is
-pending. It is not a single final 30-method all-green suite. The superseded version of that
+level reconciliation and confirmed the actual passes in final review. It is not
+a single final 30-method all-green suite. The superseded version of that
 method and all interrupted/development runs are not substitutes for the new
 counterexample evidence.
 
@@ -103,8 +106,9 @@ method correction is integrated locally. Syntax/JSON, changed local links,
 nonsymlink paths, scope and whitespace checks passed; source/pin, complete
 accepted-r27 and admitted-tool checks passed in each actual launcher.
 
-Remaining: final exact-candidate independent evidence/closeout review, reconcile
-the accepted status, verify the final document export and commit local closeout.
+The final document export is checked against all tracked bytes after accepted
+status reconciliation; no runtime, runner, fixture or test changed after the
+reviewed evidence. Local closeout does not authorize pushing or platform release.
 
 ## Remaining project boundary
 

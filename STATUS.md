@@ -3,15 +3,16 @@
 > 最后更新：2026-10-17
 
 CT71 [多成员／非空依赖正式集合消费](plans/CT71_MULTI_MEMBER_DEPENDENCY_ACTIVATION_CONSUMPTION.md)
-当前 `in_progress / final-independent-review`。已建立 Module owner 发布的精确依赖编码及
+已 `accepted / multi-member-dependency-consumption-closed`。已建立 Module owner 发布的精确依赖编码及
 配套版本化准入、生命周期和两成员集合入口；保留原入口和 BP03／BP04 边界。
 容量关闭与原生段大小编码修正后，独立复核又确认普通读取异常可丢失不利知识；
-已修正引用预检及三层持久关闭，两端实际验证完成，最终独立复审尚待关闭。
+已修正引用预检及三层持久关闭，两端实际验证和最终独立复审均已完成。
 两份实际 Module Gate、独立正式准入及完整生命周期进入两成员／一依赖集合；
 当前／无 Git 各采用 **29 个未改方法通过＋1 个修订 Root 方法新鲜通过**的组合证据。
 四个父进程退出码均为 0；运行时、共享夹具及其他方法字节一致。不是单次最终 30 项全绿。
-尚未验收此切片，也未升级 CT70 部署消费者。仅本地提交，不推送。
-当前验证和必要收口项见 [复核记录](plans/contract_foundation/CT71_REVIEW.md)。
+最终安全／可靠性和语义／权威两份独立复审均 **0/0/0**；三个阶段完成，本切片剩余 **0 项**。
+未升级 CT70 部署消费者。本地提交，未推送。下一项需独立规划 CT55 对此新集合的显式消费。
+完整 Contract／Application 与真实平台成熟度仍未完成，见 [复核记录](plans/contract_foundation/CT71_REVIEW.md)。
 
 **当前选定已接受 Blueprint 为 r27；BP01 执行状态机补全已按所有者确认的精确方案落库。**
 r27 包含闭合 WorkOrder／AgentRun 状态、转换和收敛规则；当前／无 Git strict accepted-consumption 均通过。
@@ -48,7 +49,8 @@ CT69 [正式激活集合当前成员／依赖消费](plans/CT69_FORMAL_ACTIVATIO
 重复构造、纯校验和编码采用有界精确复用；原生当前证明、回放及必要失败断言保留。
 原生 Gate／Policy 完整回放仍耗时，最终整套各约 91–92 分钟，微测收益不代表全套倍速。
 三个阶段完成，本切片剩余 0 项；本地提交，未推送。
-所选 CT55 当前非空集合的部署消费已由下方 CT70 独立交付；多成员和非空依赖仍开放。
+所选 CT55 单成员／空依赖非空集合的部署消费由下方 CT70 交付；
+选定两成员／一依赖正式集合已由 CT71 交付，该新集合的部署消费与通用依赖图仍开放。
 CT70 [当前非空正式集合到生产消费](plans/CT70_PRODUCTION_CURRENT_ACTIVATION_SET_CONSUMPTION.md)
 已连接同一实际准入／生命周期／集合到 DeploymentQualification、CT48 Evaluation、
 ProductionReadiness 与独立批准；每次使用重读当前证明，保留不利知识与容量关闭。

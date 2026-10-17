@@ -2,7 +2,7 @@
 
 ## Status and phases
 
-`in_progress / paired-consumer-verification`. The owner authorizes implementation,
+`blocked / shared-policy-consumption-gap`. The owner authorizes implementation,
 verification, final independent review and local commits; no push. This plan is
 indexed before Contract writes. The principal owns architecture, critical joins,
 implementation, integration and final acceptance. Narrow read-only assessment and
@@ -14,9 +14,11 @@ uninvolved exact-candidate reviews may be delegated without subdelegation.
 3. Verify current and independent no-Git sources, close final independent reviews,
    record finite results/risks and commit locally.
 
-Reachability is established from current accepted inputs and executable schemas;
-no new Blueprint decision is needed. Implementation and cheap checks are complete;
-actual current/no-Git validation and final uninvolved review remain.
+The initial CT49/CT51 reachability check was insufficient. Actual composition
+proved an incompatible CT52/CT71 current-policy seam after both real Module
+chains and the complete set were built. The prototype is not accepted. Positive
+current/no-Git composition and slice acceptance remain blocked; no Blueprint
+change is proposed. See the separately indexed CT73 prerequisite plan.
 This is a finite slice, not a fixed remaining project step count.
 
 ## Scope and non-goals
@@ -85,6 +87,33 @@ knowledge. Therefore choose a new paired consumer, not a relaxed count predicate
 or a monkeypatch of original owner types. The deployment schema already permits
 the complete two-member activation view; adding a dependencies field is invalid.
 
+## Proven upstream stop and bounded continuation
+
+Actual current execution reached both formal admissions, both complete current
+lifecycles, issued CT71 set and typed deployment, then failed native CT52 with
+`aggregate-policy-inspection`. Both independent reviewers confirmed the stop:
+CT52 groups by Gate/scope/purpose and requires one original PolicyModel, latest
+receipt and exact union evidence closure; CT71 currently calls single-Module
+GateAdapter.consume for each member, requiring a singleton closure. One latest
+native assessment cannot simultaneously cover the two singletons and their
+union. Shared freeze/context rules prevent changing purpose to split the slot.
+
+Cloning a PolicyModel creates divergent local latest histories for the same
+single-head authority. Repointing existing sources loses CT71 journal prefixes
+and makes receipts stale. Neither is an allowed fix. Accepted r27 member11's
+EvidenceTrustPolicy single-head/current-input discipline, native CT52's exact
+aggregation and the plan's stop on unreachable input prohibit a positive claim.
+
+CT73 must first supply a versioned shared evidence-group consumption seam under
+one real policy owner/full journal, usable by both member and aggregate readers.
+This plan remains blocked until that input is accepted and explicitly selected.
+No further expensive positive runs on the unchanged failed route. In this blocked
+revision only add the consumer's shared-policy-cut fork/rollback rejection,
+lightweight native negative vectors, accurate failure reporting and local review
+records. `boundaries` runs the cheap vectors; full modes must refuse before Pair
+construction while the prerequisite is unavailable. This is no positive or full
+ConformanceSuite pass. All original inputs, bounds and necessary assertions stay.
+
 ## Alternatives, ownership and whitelist
 
 Reuse pinned native Gate/Evidence/subject/environment/Evaluation readers, the
@@ -94,6 +123,7 @@ facts or independent owner authority. Restrict custom code to this versioned
 join/knowledge reducer and bounded encoding; introduce no dependency or service.
 
 Whitelist: this plan, `plans/README.md`, `STATUS.md`,
+`plans/CT73_SHARED_EVIDENCE_POLICY_GROUP_CONSUMPTION.md` (planned prerequisite only),
 `plans/contract_foundation/CT72_REVIEW.md`,
 `plans/contract_foundation/CT56_COMPOSITION_GAPS.md`,
 `spec/contract/candidates/production_dependency_consumption_v1/`, and exclusively
@@ -145,7 +175,9 @@ invalid evidence, unprovable current state or escaped side effects. Update the
 plan before material scope/input/validation changes and retain a reviewable diff.
 Use an explicit successor commit for rollback; never reset or rewrite history.
 
-No deviation is proposed. Original issuer/source authentication, latest complete
+The initial reachability assertion is superseded by the actual failed composition.
+The scope is stopped at CT52/CT71; the blocked boundary-only evidence cannot
+replace the unfinished positive suite. Original issuer/source authentication, latest complete
 protected journals, clock, independently declared deployment requirements and
 BP03/BP04 services remain premises. Publication is an untransported reconciliation
 intent, not drain/traffic or operation authorization. Wider graphs/profiles,

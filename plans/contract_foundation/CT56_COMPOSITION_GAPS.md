@@ -32,6 +32,13 @@ Principal、固定完整来源／语义操作和两个目标。全部旧目标�
 独立 BP01 测量／质量和 BP03／BP04 输入仍受保护，真实发送／序列化／耐久及其它 profile
 继续开放；原入口和 CT56 装配没有自动升级，后继须显式选择 CT65。
 
+[CT72](../CT72_PRODUCTION_DEPENDENCY_ACTIVATION_CONSUMPTION.md) 的实际双成员部署组合
+已暴露 CT52／CT71 的当前策略聚合缺口：逐成员 singleton fresh consume 与同一
+Gate／scope／purpose 的最新完整 union inspection 不能同时满足。两份独立复核确认
+复制策略模型会分叉单头权威，不能作为正例。CT72 当前 blocked，尚未闭合本表所列
+两成员集合到部署的边；[CT73](../CT73_SHARED_EVIDENCE_POLICY_GROUP_CONSUMPTION.md)
+独立计划先设计一条真实 owner／完整日志的版本化共享组读取边界，未派发实现。
+
 ## 按语义族登记
 
 [CT68](../CT68_FORMAL_ADMISSION_LIFECYCLE_CONSUMPTION.md) 已交付当前正式准入到

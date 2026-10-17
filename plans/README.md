@@ -1,10 +1,14 @@
 # 实施切片计划索引
 
+[CT73 当前证据策略共享组消费前置桥接](CT73_SHARED_EVIDENCE_POLICY_GROUP_CONSUMPTION.md)
+已独立索引，`planned / contract-seam-design-required`。需先闭合 CT52 最新 union inspection
+与 CT71 逐成员 singleton fresh consume 的不相容接口；尚未派发 Contract 写入。
+
 [CT72 CT55 对 CT71 两成员／非空依赖正式集合的消费](CT72_PRODUCTION_DEPENDENCY_ACTIVATION_CONSUMPTION.md)
-已独立索引，当前 `in_progress / paired-consumer-verification`。上游可达范围已核对：
-非空依赖属于 ModulePackageRevision，Deployment 绑定完整集合；新配套入口需消费两条实际
-ModuleAdmissionGate 前驱及同部署的 Evaluation／readiness／独立批准。验证和最终复审待完成。
-保留原 CT55／CT70／CT71、零公开目标及 BP03／BP04 边界；仅本地提交，不推送。
+当前 `blocked / shared-policy-consumption-gap`。实际两成员／集合与部署构造通过后，
+DeploymentQualification 被原生 CT52 聚合策略检查拒绝；正向整体验证与切片接受未完成。
+不能通过克隆策略模型、拆分 purpose／owner 或跳过原 Adapter 修复。CT73 是已索引前置；
+当前仅收敛拒绝分叉证明的负面边界与失败记录。本地提交，不推送。
 
 [CT71 多成员／非空依赖正式激活集合消费](CT71_MULTI_MEMBER_DEPENDENCY_ACTIVATION_CONSUMPTION.md)
 已 `accepted / multi-member-dependency-consumption-closed`，三个阶段完成，本切片剩余 **0 项**。

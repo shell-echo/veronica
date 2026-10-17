@@ -36,7 +36,7 @@ Principal、固定完整来源／语义操作和两个目标。全部旧目标�
 已暴露 CT52／CT71 的当前策略聚合缺口：逐成员 singleton fresh consume 与同一
 Gate／scope／purpose 的最新完整 union inspection 不能同时满足。两份独立复核确认
 复制策略模型会分叉单头权威，不能作为正例。CT72 接受 CT73 后显式恢复实际验证，已越过策略缺口；首次 fresh consume
-又被完整证明历史容量准入拒绝，当前 blocked，尚未闭合本表所列
+又被完整证明历史容量准入拒绝，当前 blocked，最终两份复审均 0/0/0 仅封存受阻记录；尚未闭合本表所列
 两成员集合到部署的边；[CT73](../CT73_SHARED_EVIDENCE_POLICY_GROUP_CONSUMPTION.md)
 已实现单一真实 owner／完整日志的版本化共享组读取边界，当前／无 Git 各 52/52 通过，
 最终两份独立复审均 0/0/0，已有限接受；尚未闭合 CT72 组合边。

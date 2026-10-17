@@ -246,9 +246,14 @@ node limits cheaply. A separately indexed capacity investigation/encoding plan
 must define complete proof/journal retention and actual measurement before any
 new positive execution. No limit increase, truncated proof, extra production owner,
 old receipt, skipped current read or cached current verdict is authorized here.
-CT73 remains accepted; CT72 is not accepted. Final independent review will seal
+CT73 remains accepted; CT72 is not accepted. Final independent reviews seal
 the accurate blocked record and local commit only, without a positive claim.
 
 Final blocked-mode current/no-Git boundary verification passes 10/10 each, hosts
 0/0; full refusal exits 2/2 before Pair. These results seal fail-closed repository
-behavior, not positive CT72 acceptance. Final uninvolved reviews remain pending.
+behavior, not positive CT72 acceptance. Both final uninvolved reviews report
+P1/P2/P3 0/0/0 and permit local sealing of the blocked record only. Input selection
+and integration are complete; verification/actual slice acceptance remain blocked.
+The first complete positive case and the other 23 actual methods are unfinished;
+next is a separate complete-proof-history capacity plan, not another known failing
+Pair rebuild. All commands have ended. Local closeout only, no push.

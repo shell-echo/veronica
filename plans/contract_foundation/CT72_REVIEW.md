@@ -8,7 +8,8 @@ Evaluation/EvaluationGate and readiness in both new runs. Approval and inspectio
 also passed in the first actual case; fresh consume was rejected by complete
 history capacity admission. This new stop is separate from the old policy seam.
 No native/private limit is raised and all necessary methods/assertions remain.
-Final independent blocked-record review and local closeout are pending.
+Final independent blocked-record review is complete; both reviews report 0/0/0
+and permit local sealing of this blocked disposition only.
 
 ## Actual failed full run
 
@@ -134,7 +135,7 @@ refuse before another Pair until a separately indexed capacity plan defines
 complete proof/journal retention and actual measurement. Preserve all 34 methods,
 10 cheap boundaries, original limits, same owner and current reads. No dropping
 proofs, raising ceilings, extra owner or current-verdict cache. Final independent
-review will seal only this blocked disposition; CT72 remains unaccepted.
+review seals only this blocked disposition; CT72 remains unaccepted.
 
 ## Final blocked-mode verification
 
@@ -151,5 +152,15 @@ Compared with the failed execution, only the declared runner stop, additional
 cheap budget assertions and family descriptions change; all CT73 accepted source
 bytes and actual fixture/consumer integration remain unchanged. Original limits,
 complete model histories and actual fresh-consume assertions remain. All live
-validation and observer commands have ended. Final independent review remains
-pending and may accept only the accuracy of this blocked record.
+validation and observer commands have ended.
+
+Both final uninvolved security/reliability and semantic/authority reviews report
+**P1/P2/P3 = 0/0/0** on the exact blocked candidate. An index sentence still described
+CT72 input selection as future work; the P3 was corrected and both reviewers checked
+its closure. Both independently reconciled the two raw failed logs, final boundary/
+refusal logs, checkpoints and no-Git trees, without writing or running another Pair.
+They permit sealing the accurate blocked record, expressly **not CT72 acceptance**.
+Local closeout is recorded, no push. CT72 verification phase remains blocked: the
+first full positive case, 23 other actual methods and actual final slice acceptance
+are unfinished. A separate capacity plan must first define complete retention and
+measure the third pending observation. CT73's finite acceptance is unchanged.

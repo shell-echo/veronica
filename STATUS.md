@@ -3,13 +3,11 @@
 > 最后更新：2026-10-18
 
 CT72 [CT55 对 CT71 两成员／非空依赖集合的生产消费](plans/CT72_PRODUCTION_DEPENDENCY_ACTIVATION_CONSUMPTION.md)
-当前 `blocked / shared-policy-consumption-gap`，未接受。实际当前运行完成两份正式准入、
-两成员生命周期、CT71 集合与 typed deployment 后，在部署资格处被 CT52
-`aggregate-policy-inspection` 拒绝，父进程退出码 1；未形成正向通过证据。
-两个 singleton fresh consume 与同槽最新 union inspection 无法同时满足原生接口；
-两份独立复核确认不能用克隆当前策略 owner 或改 purpose 绕过。完整当前／无 Git 正向验证未完成。
-当前／无 Git 负面边界各 **10/10** 通过；24 项实际方法保留为受阻，完整模式在 Pair 前明确拒绝。
-最终两份独立复核均 **0/0/0**，仅同意封存 blocked 记录，明确不能接受 CT72 切片。
+当前 `in_progress / accepted-ct73-input-selection`，未接受。此前实际组合在部署资格处暴露
+CT52 singleton／union 当前策略缺口，旧当前／无 Git 负面边界各 10/10 仅支持 blocked 记录。
+前置 CT73 现已接受；CT72 独立计划已显式选择其 27 文件及原生传递输入，重新验证实际资格、
+Evaluation、就绪和独立批准。保留单一真实策略 owner／完整日志，三个 Gate 各绑定精确 owner 槽。
+新当前／无 Git 完整正向验证、最终独立复审和 CT72 接受尚未完成。
 前置 [CT73 共享证据策略组消费](plans/CT73_SHARED_EVIDENCE_POLICY_GROUP_CONSUMPTION.md)
 已 `accepted / shared-evidence-group-consumption-closed`：单一真实策略 owner／完整日志的版本化组读取、
 准入／生命周期／集合接入与完整状态计量修订均已验证。当前／无 Git 各 **52/52** 通过，父进程退出码 **0/0**。

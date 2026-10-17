@@ -2,7 +2,7 @@
 
 ## Status and phases
 
-`blocked / shared-policy-consumption-gap`. The owner authorizes implementation,
+`in_progress / accepted-ct73-input-selection`. The owner authorizes implementation,
 verification, final independent review and local commits; no push. This plan is
 indexed before Contract writes. The principal owns architecture, critical joins,
 implementation, integration and final acceptance. Narrow read-only assessment and
@@ -16,14 +16,16 @@ uninvolved exact-candidate reviews may be delegated without subdelegation.
 
 The initial CT49/CT51 reachability check was insufficient. Actual composition
 proved an incompatible CT52/CT71 current-policy seam after both real Module
-chains and the complete set were built. The prototype is not accepted. Positive
-current/no-Git composition and slice acceptance remain blocked; no Blueprint
-change is proposed. See the separately indexed CT73 prerequisite plan.
+chains and the complete set were built. The original prototype remains unaccepted.
+CT73 is now independently accepted: current/no-Git 52/52, host exits 0/0 and both
+final independent reviews 0/0/0. This revision explicitly selects that versioned
+companion and reopens CT72 verification; CT72 itself is not accepted and its old
+boundary passes are not positive evidence. No Blueprint change is proposed.
 This is a finite slice, not a fixed remaining project step count.
 
 ## Scope and non-goals
 
-Consume the actual CT71 complete two-member internal Module/Provider set, with
+Consume the accepted CT73 companion of the CT71 two-member internal Module/Provider set, with
 one root-to-leaf Module dependency, same Principal/actor/clock, same frozen
 Kernel/Contract, one internal surface per Module and zero public targets/Profiles.
 Every member retains its original formal admission, lifecycle and activation,
@@ -42,7 +44,7 @@ deployment environment. Recompute aliases rather than equating native four-field
 refs to BP05 five-field refs. Preserve full original identity/issuer/payload in
 private versioned projections; no new BP02/BP05 issuance is inferred from them.
 
-Each fresh issue/replace/inspect/use re-reads the actual CT71 owner and both
+Each fresh issue/replace/inspect/use re-reads the explicitly selected CT73 owner and both
 members/dependency. Retain complete source and owner-prefix high water, per-member
 knowledge, immutable outcomes, fixed-proposal invalidation, unknown dominance,
 observations before failed actions, independent policy/authorization, serial CAS,
@@ -74,8 +76,9 @@ member00 canonical encoding and member01 sole writers; ADR-BP02R3-003/004-R1,
 ADR-BP05-004-R1 and the applicable BP05-002/003-R1 boundaries.
 
 Root AGENTS, STATUS, plans index, CT70/71 plans and their encoding/trace, CT56 gaps
-govern repository work only. Executable inputs are byte-pinned CT71 graph,
-admission/lifecycle/dependency and their transitive native CT39/40/45/49/50/51/52/53,
+govern repository work only. Executable inputs are all 27 accepted CT73 companion files (including exact
+shared/group/admission/lifecycle/graph/fixtures) plus their unchanged transitive
+CT71 and native CT39/40/45/49/50/51/52/53 bytes,
 plus CT70's CT55-style reducer and CT48 Evaluation. Previous results are not new
 executions or architecture authority.
 
@@ -104,15 +107,31 @@ and makes receipts stale. Neither is an allowed fix. Accepted r27 member11's
 EvidenceTrustPolicy single-head/current-input discipline, native CT52's exact
 aggregation and the plan's stop on unreachable input prohibit a positive claim.
 
-CT73 must first supply a versioned shared evidence-group consumption seam under
-one real policy owner/full journal, usable by both member and aggregate readers.
-This plan remains blocked until that input is accepted and explicitly selected.
-No further expensive positive runs on the unchanged failed route. In this blocked
-revision only add the consumer's shared-policy-cut fork/rollback rejection,
-lightweight native negative vectors, accurate failure reporting and local review
-records. `boundaries` runs the cheap vectors; full modes must refuse before Pair
-construction while the prerequisite is unavailable. This is no positive or full
-ConformanceSuite pass. All original inputs, bounds and necessary assertions stay.
+CT73 supplies the accepted versioned shared evidence-group seam under one actual
+PolicyModel and full journal. Pin all 27 companion files and the union of unchanged
+transitive inputs; select `shared_evidence_group_v1` explicitly. Scoped import-time
+launcher/pin aliases load that family's exact shared/group/bounds/dependency/
+admission/lifecycle/graph types and its exact fixture/upstream/evidence/lifecycle
+helpers. Restore caller aliases afterward; reject mixed module paths or duplicate
+native owner classes before Pair construction. Keep both actual Module readers and
+all aggregate Gate sources attached to that same live Group and PolicyModel.
+No per-member clone, split policy slot, historical receipt or monkeypatch.
+
+The three actual CT72 Gate fixtures also require distinct native GateResult owner
+slots. Bind each stable owner_id before native model creation to Gate kind, full
+typed physical subject, actor/scope/purpose and locked inputs; retain native
+result_authority and independent original trust-policy owners. Qualification and
+readiness share a Deployment subject but are different Gates, so their heads must
+not collide. Assert full head slot identities and exact predecessor closure in the
+actual positive test. This changes fixture head identity, not policy authority.
+
+Reopen full `fixtures/tests/verify` modes, retaining fixed 34 unique methods,
+cheap 10 first, first-error/failure stop and one remembered Chain construction per
+child. Prove the original aggregate CT52 qualification/Evaluation/readiness readers
+consume both member frames under their exact latest union. Measure actual complete
+proof/history bytes and nodes at the first positive entry before broader failures.
+If another native input or unchanged budget is unreachable, retain logs and stop;
+do not replay the old failed route or silently raise limits.
 
 ## Alternatives, ownership and whitelist
 
@@ -167,7 +186,7 @@ method/runtime/runner/fixture evidence may be reused with an explicit affected-
 path justification and independent review; never label a combination one final
 all-green process. Final uninvolved reviewers inspect an exact candidate commit.
 
-## Blocked-state verification and review
+## Earlier blocked-state evidence (not current positive evidence)
 
 The failed actual full run ended with host exit 1 after 1,924.301 seconds, before
 any production method. Final current/no-Git `boundaries` each passed 10/10;
@@ -179,8 +198,9 @@ subsequent status/review-only document edits do not imply a new full execution.
 
 Both final uninvolved reviews report 0/0/0 and permit sealing the blocked record,
 not accepting CT72. No finding authorizes a cloned policy owner or a bypass.
-The prototype remains unaccepted; CT73 input acceptance, explicit selection,
-full positive/negative validation and actual CT72 acceptance remain unfinished.
+The original prototype remains unaccepted. CT73 is now accepted and explicitly
+selected above; new full positive/negative validation and actual CT72 acceptance
+remain unfinished.
 Local commits only, no push. See the full CT72 review record for evidence limits.
 
 ## Stops, rollback, deviations and remaining risks
@@ -192,8 +212,8 @@ plan before material scope/input/validation changes and retain a reviewable diff
 Use an explicit successor commit for rollback; never reset or rewrite history.
 
 The initial reachability assertion is superseded by the actual failed composition.
-The scope is stopped at CT52/CT71; the blocked boundary-only evidence cannot
-replace the unfinished positive suite. Original issuer/source authentication, latest complete
+The old CT52/CT71 stop is addressed only through accepted CT73 input selection;
+blocked boundary-only evidence cannot replace the new unfinished positive suite. Original issuer/source authentication, latest complete
 protected journals, clock, independently declared deployment requirements and
 BP03/BP04 services remain premises. Publication is an untransported reconciliation
 intent, not drain/traffic or operation authorization. Wider graphs/profiles,

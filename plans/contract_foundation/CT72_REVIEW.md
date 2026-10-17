@@ -98,3 +98,14 @@ export is checked separately; it is not another positive/full execution.
 Remaining: CT73 seam design/implementation
 and acceptance, explicit CT72 input selection, complete current/no-Git positives
 and failures, then actual final slice acceptance. No push.
+
+## Explicit accepted-input reopening
+
+CT73 has completed its own current/no-Git 52/52, host exits 0/0 and final
+independent 0/0/0 reviews. CT72 is now in_progress / accepted-ct73-input-selection
+under its revised independent plan. All 27 exact companion files and unchanged
+transitive originals will be pinned, exact module/fixture identities checked,
+and complete single-policy journals retained. GateResult slots for qualification,
+Evaluation and readiness bind their respective Gate/subject/context, without
+splitting policy authority. The new full 34-method positive/failure suites and
+CT72 final reviews remain unexecuted; old blocked evidence does not accept them.

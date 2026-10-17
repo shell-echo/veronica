@@ -7,11 +7,10 @@
 CT72 尚须显式选择 accepted 输入并独立恢复验证。
 
 [CT72 CT55 对 CT71 两成员／非空依赖正式集合的消费](CT72_PRODUCTION_DEPENDENCY_ACTIVATION_CONSUMPTION.md)
-当前 `blocked / shared-policy-consumption-gap`。实际两成员／集合与部署构造通过后，
-DeploymentQualification 被原生 CT52 聚合策略检查拒绝；正向整体验证与切片接受未完成。
-不能通过克隆策略模型、拆分 purpose／owner 或跳过原 Adapter 修复。CT73 是已索引前置；
-当前／无 Git 边界各 10/10；最终两份独立复核均 0/0/0，仅封存 blocked 记录，未验收切片。
-本地提交，不推送。
+当前 `in_progress / accepted-ct73-input-selection`。CT73 已以双端 52/52 和两份最终独立复审接受；
+本计划现显式锁定其 27 文件及原生传递输入，重开完整正向验证，保留单一策略 owner／完整日志。
+实际资格、Evaluation、就绪 Gate owner 槽必须各自精确绑定 Gate／主体，旧 10/10 边界证据不等于新组合通过。
+新双端完整验证、最终独立复审及 CT72 本地接受仍待完成。不推送。
 
 [CT71 多成员／非空依赖正式激活集合消费](CT71_MULTI_MEMBER_DEPENDENCY_ACTIVATION_CONSUMPTION.md)
 已 `accepted / multi-member-dependency-consumption-closed`，三个阶段完成，本切片剩余 **0 项**。

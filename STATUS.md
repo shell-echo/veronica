@@ -1,6 +1,6 @@
 # Veronica 项目状态
 
-> 最后更新：2026-10-17
+> 最后更新：2026-10-18
 
 CT72 [CT55 对 CT71 两成员／非空依赖集合的生产消费](plans/CT72_PRODUCTION_DEPENDENCY_ACTIVATION_CONSUMPTION.md)
 当前 `blocked / shared-policy-consumption-gap`，未接受。实际当前运行完成两份正式准入、
@@ -12,7 +12,10 @@ CT72 [CT55 对 CT71 两成员／非空依赖集合的生产消费](plans/CT72_PR
 最终两份独立复核均 **0/0/0**，仅同意封存 blocked 记录，明确不能接受 CT72 切片。
 前置 [CT73 共享证据策略组消费](plans/CT73_SHARED_EVIDENCE_POLICY_GROUP_CONSUMPTION.md)
 当前 in_progress：版本化组读取已实现；首轮实际验证因发现确定性失败归约错误而主动中止并保留日志。
-修订版正在补真实失败／未知反例，需重新完成当前／无 Git 验证及最终独立复审后再重开 CT72。
+修订版原生接缝 14/14 通过；当前／无 Git 各 45 项完整验证已结束，均为 44 通过、1 错误，父进程退出码均为 1。
+终端同一 Root owner 的第二次正式准入触发 CT73 自有 `state-limit`，尚未提交 denied；旧 Leaf 的组变化 unknown 已通过。
+计划已锁定完整状态的无损容量投影修订，保留原生限额、完整性摘要、单一策略 owner 及完整日志；修订验证尚未完成。
+需通过最终独立复审和本地接受后再重开 CT72。
 原 CT55／CT70／CT71 和完整 Contract／Application 边界保持；仅本地提交，未推送。
 
 CT71 [多成员／非空依赖正式集合消费](plans/CT71_MULTI_MEMBER_DEPENDENCY_ACTIVATION_CONSUMPTION.md)

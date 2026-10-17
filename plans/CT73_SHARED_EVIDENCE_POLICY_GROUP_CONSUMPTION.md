@@ -2,7 +2,7 @@
 
 ## Status and phases
 
-`in_progress / conclusive-failure-seam-validation`. Accepted r27 is the sole architecture.
+`in_progress / full-state-budget-repair`. Accepted r27 is the sole architecture.
 This revision locks the versioned seam before Contract writing. CT72 remains blocked
 until this companion passes its own acceptance and is explicitly selected there.
 
@@ -48,6 +48,19 @@ at Root construction without resetting, cloning or truncating. All singleton and
 final union inspections append to that same journal. Both formal admissions start
 after union inspection. The protected key/access services remain original finite
 fixture services. Aggregate deployment consumption retains native CT52 GateAdapter.
+
+The actual terminal successor must remain on the original Root formal owner/head.
+Both complete runs reached 44 passes then rejected its second admission with
+`state-limit`. The companion's old budget input repeats type wrappers around every
+scalar in the complete internal view. This revision explicitly changes only that
+private capacity representation to a lossless typed-container projection: JSON
+scalars remain direct, list/tuple/dict containers remain distinct, and every key,
+value, event, proof and native owner field remains present. It is a material CT73
+capacity-accounting change, not merely a speed optimization. Original `state()`
+integrity/race digests, native owner limits/encodings and the ordinary/closure
+180000/200000-node and 30/32-MiB ceilings remain unchanged. The projection may not
+count fewer nodes than the complete logical view. No deduplication, history/proof
+truncation, capacity-escaping new owner, cache or native predicate replacement.
 
 ## Non-goals and alternatives
 
@@ -121,6 +134,14 @@ Check exact path/byte pins, original input immutability, whitelist, git diff --c
 current/no-Git related tests and final exact-candidate reviews. CT72 validation is
 reported separately and cannot be inferred from CT73 or old blocked boundary runs.
 
+Before another actual run, verify projection type/key injectivity, complete-value
+retention, mutation sensitivity, deterministic dictionary ordering, unsupported
+value/depth rejection, logical-node lower bound, ordinary limits and reserved
+closure capacity. Measure the actual old typed view, complete logical view and new
+budget projection at the second admission and retained closure. Re-run all affected
+capacity/replay paths and the full current/no-Git suite on the revised runtime;
+44 passes from the failed earlier runtime are not final revised-runtime evidence.
+
 ## Stops, rollback, deviations and remaining risks
 
 Stop affected writes on authority/type/call-path gap, input/tool drift, incomplete
@@ -128,6 +149,12 @@ or stale group proof, failed prerequisite, unclosed review finding, escaped effe
 or unprovable final state. Material scope/input/verification changes update this
 plan first. Keep reviewable diff and logs. Rollback uses a new explicit successor
 commit, never reset, amended shared history or removal of user work.
+
+If the complete logical view itself exceeds the unchanged ordinary ceiling, the
+lossless projection still cannot fit, or closure reserve cannot retain a full
+failure event, stop this repair and record the actual budget/authority gap. Do not
+silently change ceilings, move the same Module to a new formal owner, or report a
+capacity closure as proof of the required committed denied successor.
 
 Preflight review found cross-member policy high-water and duplicate fixture Gate-owner
 slots: the companion now requires one live Group, exact same-read shared policy

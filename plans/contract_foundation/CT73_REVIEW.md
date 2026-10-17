@@ -2,7 +2,7 @@
 
 ## Current disposition
 
-`in_progress / conclusive-failure-seam-validation`. CT73 is not accepted and CT72 remains
+`in_progress / full-state-budget-repair`. CT73 is not accepted and CT72 remains
 blocked pending its accepted prerequisite and explicit input selection. Scope is
 one finite versioned two-Module group context and companion admission/lifecycle/set;
 original CT52/CT71 entry points and bytes remain pinned and unchanged.
@@ -64,7 +64,39 @@ The revised real native seam passed 14/14, including conclusive failure and actu
 unknown inspection. Terminal verification additionally checks that a peer frame
 change makes the old Leaf admission unknown (also after reconstruction); lifecycle
 now compares the fresh full group descriptor to the originally committed one.
-Full current/no-Git verification remains pending.
+Final current/no-Git runs now discover 45 unique methods (14 native group seam,
+30 retained companion regressions and one terminal real-owner transition). They
+use one shared Pair each; the new no-Git export has 1694 byte-equal tracked files.
+Full verification and final independent review remain pending.
+
+Both complete runs ended with 44 passes and one terminal error (host exits 1), including both complete actual Module/
+Provider lifecycles, real set assembly, fresh consumption and historical
+reconstruction, caller-edge/member-omission rejection, capacity closure, crash
+windows and real dependency disable/old-owner rollback rejection. Each child constructed
+one Kernel/Pair with no automatic retry. Current/no-Git elapsed test times were
+11568.341/11672.850 seconds. The terminal same-Root successor reached real failed
+Gate issuance, retained policy/Gate prefixes and old Leaf unknown after group
+change, then the second admission failed at CT73's complete typed-view `state-limit`.
+No denied successor was committed and the later old-set assertions were not reached.
+Full original logs remain retained; these failed runs do not accept the slice.
+
+The locked repair changes only CT73's private full-state budget representation to
+a lossless typed-container projection. It changes capacity accounting and requires
+new actual validation; the original full `state()` integrity encoding, native
+owner/limits and all logs remain. A new owner for the same Root is forbidden.
+The previously measured Root/Leaf/set histories were respectively 164232/133491/
+535561 bytes and 9509/7705/29448 nodes; those are histories, not the complete view
+that failed the budget. Actual complete-view measurements remain pending.
+
+A separate admitted native diagnostic profiled one original Kernel current
+consume: 477,950,260 calls in 186.905 profiled seconds, including three Gate
+integrity replays, 44 evidence-frame visits and 88 policy integrity replays.
+JSON Schema traversal accounted for 68.047 cumulative seconds; pure encoding and
+its exact cache-key traversal were also substantial. Profiling adds overhead and
+is not a wall-clock estimate for an ordinary run. It confirms repeated live native
+verification, not repeated cold Pair construction. No owner/predicate or instance
+validation success cache was introduced; full currentness, histories and original
+bounds remain. The diagnostic parent exited 0 and its raw profile/log are retained.
 
 The first independent no-Git export contained 1692 byte-equal tracked files, without
 .git or a copied environment. It is retained as the interrupted-source record;

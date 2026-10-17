@@ -1,8 +1,8 @@
 # 实施切片计划索引
 
 [CT73 当前证据策略共享组消费前置桥接](CT73_SHARED_EVIDENCE_POLICY_GROUP_CONSUMPTION.md)
-已独立索引，`planned / contract-seam-design-required`。需先闭合 CT52 最新 union inspection
-与 CT71 逐成员 singleton fresh consume 的不相容接口；尚未派发 Contract 写入。
+已锁定独立计划，`ready / shared-policy-group-contract-locked`。显式完整组 Adapter 与
+配套版本化准入／生命周期／集合入口保留单一原生策略 owner 和完整日志；先验证廉价原生接缝。
 
 [CT72 CT55 对 CT71 两成员／非空依赖正式集合的消费](CT72_PRODUCTION_DEPENDENCY_ACTIVATION_CONSUMPTION.md)
 当前 `blocked / shared-policy-consumption-gap`。实际两成员／集合与部署构造通过后，

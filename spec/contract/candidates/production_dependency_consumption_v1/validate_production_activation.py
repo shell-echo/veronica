@@ -321,7 +321,9 @@ def admission_projection(reference, member, module):
 
 def qualification_member_mapping(mapping, reference, body, modules):
     need(type(modules) is list and len(modules)==len(body['members'])==2,'actual-module-completeness')
-    unique(modules)
+    # Positional order follows the original set members, not physical-ref
+    # lexical order. Require distinct subjects without reordering the join.
+    need(len({canonical(x) for x in modules})==2,'actual-module-uniqueness')
     payload=dict(state='known',activation_set=_activation_from_row(reference,body)['ref'],members=[
         dict(activation=member_projection(reference,member)['ref'],
              admission=admission_projection(reference,member,module),module=module)
@@ -485,13 +487,14 @@ class Model:
                 # Original producer history and consumer observations constrain
                 # eligibility independently. Never commit a partial reducer on
                 # failure or turn an upstream unknown into a positive reading.
+                # Any failed reduction may have read another member's newer
+                # adverse source before detecting rollback. Discarding that
+                # partial reduction while leaving this owner open would let a
+                # successor proposal escape the lost high-water. Propagate to
+                # observe's reserved durable closure instead.
                 staged=copy.deepcopy(model)
-                try:
-                    consumer_status=staged._knowledge(proof['reading'],proof['envelope'])
-                except u.ERRORS as error:
-                    if native_status!='unknown':raise
-                    consumer_status='unknown';proof['issue']=proof['issue'] or error.code
-                else:model=staged
+                consumer_status=staged._knowledge(proof['reading'],proof['envelope'])
+                model=staged
                 status = u.l.verdict([native_status,consumer_status])
                 if proof['issue'] is not None: status = 'unknown'
                 need(status == proof['status'] or status == 'unknown', 'activation-observed-status')

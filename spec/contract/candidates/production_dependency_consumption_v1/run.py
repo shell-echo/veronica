@@ -113,10 +113,16 @@ with v.u.base.validation_construction_cache():
             if isinstance(child,unittest.TestSuite): yield from cases(child)
             else: yield child
     found=list(cases(suite));ids=[test.id() for test in found]
-    assert found and len(ids)==len(set(ids)), 'missing/duplicate tests'
+    assert len(found)==32 and len(ids)==len(set(ids)), 'missing/duplicate tests or discovery drift'
     found.sort(key=lambda t:(type(t).__name__=='ActualConsumptionTests',t.id()))
     class TimedResult(unittest.TextTestResult):
         def startTest(self,test):self.began=time.monotonic();super().startTest(test)
+        def addFailure(self,test,error):
+            super().addFailure(test,error)
+            if test._testMethodName.startswith('test_00_'):self.stop()
+        def addError(self,test,error):
+            super().addError(test,error)
+            if test._testMethodName.startswith('test_00_'):self.stop()
         def stopTest(self,test):
             super().stopTest(test);self.stream.writeln('ct72 method elapsed %.3fs'%(time.monotonic()-self.began))
     print('ct72 discovered %d unique methods'%len(found),file=sys.stderr,flush=True)

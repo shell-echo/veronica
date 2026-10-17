@@ -21,11 +21,17 @@ kernel_fixture = set_fixture.upstream.kernel_fixture
 gate_fixture = kernel_fixture.gate_fixture
 environment_fixture = gate_fixture.up50
 EvidenceBuilder = kernel_fixture.EvidenceBuilder
-sys.modules['validate_evaluation'] = v.ev
-evaluation_fixture = v.launcher.load_checked(
-    '_ct72_evaluation_fixture',
-    ROOT.parent / 'evaluation_v1/tests/test_evaluation_contract.py',
-    'e6144b2e03983de5d75baabcb020eaec66e1f46a9115d9e24c6580aa08fe1244')
+_previous_evaluation = sys.modules.get('validate_evaluation')
+try:
+    sys.modules['validate_evaluation'] = v.ev
+    evaluation_fixture = v.launcher.load_checked(
+        '_ct72_evaluation_fixture',
+        ROOT.parent / 'evaluation_v1/tests/test_evaluation_contract.py',
+        'e6144b2e03983de5d75baabcb020eaec66e1f46a9115d9e24c6580aa08fe1244')
+finally:
+    if _previous_evaluation is None:sys.modules.pop('validate_evaluation',None)
+    else:sys.modules['validate_evaluation']=_previous_evaluation
+assert evaluation_fixture.v is v.ev
 
 _SHARED_CHAIN = None
 _FAILED_CHAIN = None

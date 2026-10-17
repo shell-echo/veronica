@@ -1,0 +1,59 @@
+# CT72 encoding and independent owner boundaries
+
+The runtime commits its launcher, pinned upstream catalogue, versioned reducer,
+closed schema, r27 excerpts and original-module integration loader. Original CT71
+and all transitive owner bytes remain unchanged. The new CT55-style production
+consumer explicitly selects the two-member/one-Module-dependency profile.
+
+Native CT71 set references have four fields; they are never extended or renamed.
+A private five-field set projection commits original ref, issuer and complete set.
+Each private member projection commits the whole original member, original Provider
+activation and admission. The Gate admission-role encoding commits the exact native
+admission/issuer, set, member and physical Module subject; its historical role label
+is not new BP02 issuance. Recompute both complete mapping rows in original member
+order, require distinct physical subjects without imposing a different lexical
+order, and compare both actual Module Gate results in that same order.
+
+Root's Module package binds Leaf's exact native package and physical subject.
+DeploymentRevision binds the complete formal_activation set and has no dependencies
+field. Independent Deployment requirements and a protected binding cover both
+members, original set, required instances, application closure, requirements,
+actor/scope/purpose, Application, Kernel/freeze and deployment/lifecycle environments.
+Native Kernel/Contract/freeze aliases are recomputed from actual typed references.
+The lifecycle alias, each Module's actual restricted-test environment and actual
+CT50 deployment environment retain separate roles. The last must have exactly the
+projected set as its known activation fact, and be currently assessed. Evaluation,
+qualification and readiness bind the same deployment and complete activation view.
+
+Every new issue/replace/inspect first reads the actual CT71 owner and members.
+The protected private observation stores full source history and fresh group
+reading. Reconstruction replays original producer knowledge and, independently,
+consumer-observed per-member knowledge. Preserve owner journal prefix, source
+high-water, immutable outcomes, proposal bindings and invalidity. Unknown dominates
+refusal; a fixed invalid upstream proposal cannot be repaired by a production
+successor. Authorized production successors still need eligible current inputs.
+Observations precede authorization/CAS/action failure; stopped old decisions stay
+immutable. No read or observation itself grants production use.
+
+A failed staged two-member reduction may have seen A's new adverse proof before
+rejecting B's rollback. It therefore propagates to reserved durable closure; merely
+invalidating the fixed proposal would lose A's high-water across a successor.
+Ordinary current-read/staging/encoding exceptions close before rethrow. BaseException
+and explicit before/after-commit fault hooks retain interruption semantics. Closed
+owners can reconstruct and resolve history, but cannot reopen fresh consumption or
+replacement with older/smaller proof; exact historical replay has false grants.
+
+Ordinary envelopes keep native closed schemas and the 1 MiB input ceiling. Protected
+aggregate history keeps the original 32 MiB, 200,000-node, depth-96 codec and 24-event
+ceiling. Ordinary work reserves one event, 2 MiB and 20,000 nodes for stop/closure;
+proofs are not truncated and limits are not raised. A private
+`ct72-capacity-closed` event records capacity or current-proof closure. For an
+approved decision it recreates the ordinary invalidated disposition and
+untransported reconciliation intent; closure also persists before first approval.
+Capacity recovery and durable concurrent services require separate later work.
+
+Fresh use requires the current inspection receipt, same tick and a new protected
+cut, then reacquires current member/set, readiness/evidence, freeze and Evaluation
+proof and commits a new receipt. Publication is not drain, traffic, returned
+capacity, credential release or BP03 per-operation authorization. Current source
+and issuer authentication are explicit premises, not services supplied here.

@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT72 CT55 对 CT71 两成员／非空依赖正式集合的消费](CT72_PRODUCTION_DEPENDENCY_ACTIVATION_CONSUMPTION.md)
-已独立索引，当前 `in_progress / paired-consumer-implementation`。上游可达范围已核对：
+已独立索引，当前 `in_progress / paired-consumer-verification`。上游可达范围已核对：
 非空依赖属于 ModulePackageRevision，Deployment 绑定完整集合；新配套入口需消费两条实际
 ModuleAdmissionGate 前驱及同部署的 Evaluation／readiness／独立批准。验证和最终复审待完成。
 保留原 CT55／CT70／CT71、零公开目标及 BP03／BP04 边界；仅本地提交，不推送。

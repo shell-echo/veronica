@@ -2,7 +2,7 @@
 
 ## Status and phases
 
-`in_progress / paired-consumer-implementation`. The owner authorizes implementation,
+`in_progress / paired-consumer-verification`. The owner authorizes implementation,
 verification, final independent review and local commits; no push. This plan is
 indexed before Contract writes. The principal owns architecture, critical joins,
 implementation, integration and final acceptance. Narrow read-only assessment and
@@ -15,7 +15,8 @@ uninvolved exact-candidate reviews may be delegated without subdelegation.
    record finite results/risks and commit locally.
 
 Reachability is established from current accepted inputs and executable schemas;
-no new Blueprint decision is needed. Implementation has started; actual validation remains.
+no new Blueprint decision is needed. Implementation and cheap checks are complete;
+actual current/no-Git validation and final uninvolved review remain.
 This is a finite slice, not a fixed remaining project step count.
 
 ## Scope and non-goals

@@ -1,0 +1,26 @@
+# CT72 authority and executable trace
+
+Only accepted r27 defines domain facts. The byte-checked catalogue selects member12
+formal activation/deployment/production, member11 typed subjects/Gates, member10
+Evaluation, member09 formal governance, member04 independent authorization,
+member08 immutable/current discipline and ADR-BP05-004-R1. The plan additionally
+locks the exact Module-owned dependency and canonical identity/sole-writer seams.
+
+| Obligation | Boundary | Assertions |
+|---|---|---|
+| Complete actual two-member/one-dependency set | `_set_row`, `_proof`, `_member_readings` | either member missing, unknown inspections, native/private ref substitution cannot approve |
+| Original BP02 identities and immutable dependencies | set/member/admission projections, CT71 readers | retain ref/issuer/payload; actual Root physical dependency targets Leaf; Deployment has no dependency field |
+| Both actual Module Gate predecessors | `qualification_member_mapping`, `_live`, native CT51 | omission of either Gate, swapped/substituted result/module/mapping rejected |
+| Same deployment, actual environment and Evaluation | `_join_reading`, `deployment_environment_binding`, `_live` | recomputed Kernel/Contract/freeze aliases; wrong/extra/unknown activation fact, live environment revocation or evidence loss cannot qualify |
+| Independent producer and consumer knowledge | `_observe_event`, original CT71 reducers | owner-prefix rollback, unknown dominance, fixed invalid proposal, A-new/B-rollback partial reduction, restoration and successor boundaries |
+| Failure retains safety before action | `observe`, `apply`, reserved closure | denial/CAS retain observation; ordinary reader/staging exception before/after approval cannot reopen; BaseException/crash distinct |
+| Native bounds and durable closure | `history_room`, `_capacity_event` | ordinary/action capacity exhaustion, reconstruction and retry remain closed within original codec |
+| Independent production approval and fresh use | CT55-style transaction, `consume` | authorized successor, stale receipt/tick/cut, idempotency and full replay; every operational grant false |
+| Source and fixture isolation | pinned loader, scoped aliases, shared fixture | original module identity, detached harness data, no duplicate cold build or cached current verdict |
+
+Nine cheap methods establish schema/predicate/encoding boundaries only. Actual
+methods share one genuine Pair/qualification/Evaluation/readiness chain per process;
+separate current and no-Git executions establish only this finite candidate's
+repository evidence. Latest complete protected journals, clock, independent
+requirements, source authentication and BP03/BP04 producers remain premises.
+This is not a ContractManifest, platform Gate result or production approval.

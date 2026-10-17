@@ -555,24 +555,28 @@ class Model:
             reading=self._read(envelope,members);staged=copy.deepcopy(self)
             result=staged._push(dict(kind='observation',envelope=copy.deepcopy(envelope),reading=self._observation(envelope,reading)))
             staged._integrity()
-        except ERRORS as error:
-            self._close(q['now'],'capacity' if error.code in bounds.CAPACITY else 'current-proof');raise
+        except Exception as error:
+            self._close(q['now'],'capacity' if getattr(error,'code',None) in bounds.CAPACITY else 'current-proof');raise
         self.__dict__=staged.__dict__;return result
 
     def apply(self,envelope,receipt,*,members,fail_at=None):
         need(fail_at in (None,'before_commit','after_commit'),'fault-hook');self._integrity()
+        self._envelope(envelope,historical=envelope['request']['idempotency'] in self._applications)
         event=dict(kind='application',envelope=copy.deepcopy(envelope),receipt=copy.deepcopy(receipt))
         if envelope['request']['idempotency'] not in self._applications:
-            try:reading=self._read(envelope,members)
-            except ERRORS as error:
-                self._close(envelope['request']['now'],'capacity' if error.code in bounds.CAPACITY else 'current-proof');raise
-            row=self._observation(envelope,reading)
+            self._shape(envelope)
+            try:
+                reading=self._read(envelope,members)
+                row=self._observation(envelope,reading)
+            except Exception as error:
+                self._close(envelope['request']['now'],'capacity' if getattr(error,'code',None) in bounds.CAPACITY else 'current-proof');raise
             if row['ref']!=receipt or receipt!=self._latest:
                 self.observe(envelope,members=members);need(False,'new-observation-required')
         staged=copy.deepcopy(self)
         try:result=staged._push(event);staged._integrity()
-        except ERRORS as error:
-            if error.code in bounds.CAPACITY:self._close(envelope['request']['now'],'capacity')
+        except Exception as error:
+            if not isinstance(error,ERRORS) or error.code in bounds.CAPACITY:
+                self._close(envelope['request']['now'],'capacity' if getattr(error,'code',None) in bounds.CAPACITY else 'current-proof')
             raise
         if fail_at=='before_commit':raise f.SimulatedCrash(False)
         self.__dict__=staged.__dict__

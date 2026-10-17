@@ -392,7 +392,7 @@ class Model:
         try:
             reading=self._read(envelope,formal,module);row=_observation(self.config,envelope,reading)
             staged=copy.deepcopy(self);output=staged._push(dict(kind='observation',envelope=copy.deepcopy(envelope),reading=row));staged._integrity()
-        except (*ERRORS,OSError) as error:self._close(q['now'],error);raise
+        except Exception as error:self._close(q['now'],error);raise
         self.__dict__=staged.__dict__;return output
     def apply(self,envelope,receipt,*,formal=None,module=None,fail_at=None):
         need(fail_at in (None,'before_commit','after_commit'),'fault-hook');self._integrity()
@@ -403,13 +403,13 @@ class Model:
             need(old['event']==event,'idempotency-conflict');return dict(copy.deepcopy(old['result']),historical_replay=True)
         q=self._envelope(envelope)
         try:reading=self._read(envelope,formal,module);row=_observation(self.config,envelope,reading)
-        except (*ERRORS,OSError) as error:self._close(q['now'],error);raise
+        except Exception as error:self._close(q['now'],error);raise
         if row['ref']!=receipt or receipt!=self._latest:
             self.observe(envelope,formal=formal,module=module);need(False,'new-observation-required')
         before=copy.deepcopy(self._view());staged=copy.deepcopy(self)
         try:output=staged._push(event);staged._integrity()
-        except ERRORS as error:
-            if error.code in bounds.CAPACITY:self._close(q['now'],error)
+        except Exception as error:
+            if not isinstance(error,ERRORS) or error.code in bounds.CAPACITY:self._close(q['now'],error)
             raise
         need(m.same(before,self._view()),'lifecycle-owner-race')
         if fail_at=='before_commit':raise m.SimulatedCrash(False)

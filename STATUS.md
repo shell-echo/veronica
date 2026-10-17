@@ -2,6 +2,17 @@
 
 > 最后更新：2026-10-17
 
+CT71 [多成员／非空依赖正式集合消费](plans/CT71_MULTI_MEMBER_DEPENDENCY_ACTIVATION_CONSUMPTION.md)
+当前 `in_progress / current-reader-failure-correction`。已建立 Module owner 发布的精确依赖编码及
+配套版本化准入、生命周期和两成员集合入口；保留原入口和 BP03／BP04 边界。
+容量关闭与原生段大小编码修正后，独立复核又确认普通读取异常可丢失不利知识；
+已停止四个自有旧验证进程，修正引用预检及三层持久关闭，待修订组合重新验证。
+尚未验收此切片，也未升级 CT70 部署消费者。仅本地提交，不推送。
+候选夹具中，两端的两个实际 Module Gate、独立正式准入和完整 Module／Provider 生命周期
+均已通过；证明绑定与目标替换两个方法通过。这些仅是已中断版本的诊断进度，
+集合正例及其余反例尚未全部完成，不是最终验收证据。
+当前验证和必要收口项见 [复核记录](plans/contract_foundation/CT71_REVIEW.md)。
+
 **当前选定已接受 Blueprint 为 r27；BP01 执行状态机补全已按所有者确认的精确方案落库。**
 r27 包含闭合 WorkOrder／AgentRun 状态、转换和收敛规则；当前／无 Git strict accepted-consumption 均通过。
 实际交付的两份独立复核均为 0/0/0；CT06 执行状态机、CT07 Context／Workspace／恢复观察、CT08 Conversation／Memory 组合、CT09 Capability 身份／检查点、CT10 Provider 引用／生命周期消费、CT11 Artifact 身份／交付资格、CT12 Transformation、CT13 Skill、CT14 业务投影／准入、CT15 授权收缩／操作授权、CT16 Approval 使用／只缩小权限的控制、CT17 Credential 授权／材料释放、CT18 技术用量确认／Entry 应用、CT19 冲正／撤销／迟到原始项、CT20 Budget 授权／账本、CT21 Settlement 封账／重开／证明、CT22 数据分类／处理、CT23 同意／隐私、CT24 保留／保全／删除、CT25 脱敏／导出、CT26 内容安全、CT27 内容解释安全、CT28 Skill 安全、CT29 Artifact 扫描、CT30 事务发布／Inbox、CT31 会计决定应用、CT32 调度知识／外部副作用收敛、CT33 资源生命周期／Lease／fencing／时间、CT34 Provider 观察／物理交付／迁移、CT35 容量预留／有限公平性、CT36 平台事件／运维收敛、CT37 厂商中立可观测性、CT38 ReliabilityProfile、CT39 Module 生命周期、CT40 Provider 配置／激活、CT41 Skill 生命周期／互操作映射、CT42 Offering／确定性选择、CT43 Capability 语义完成、CT44 受限测试／资格鉴定、CT45 正式准入／目标集、CT46 Witness 场景／适用性、CT47 独立性／执行、CT48 冻结后 Evaluation、CT49 类型化主体内容、CT50 评估环境、CT51 Gate 定义／适用性／结果、CT52 证据／信任、CT53 Kernel 主体／冻结、CT54 兼容性／失效及 CT55 部署／生产有限切片均已完成并通过复审。CT01—CT05 是各自锁定 r26 的有限静态候选；

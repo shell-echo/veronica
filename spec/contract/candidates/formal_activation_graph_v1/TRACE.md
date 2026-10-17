@@ -11,6 +11,7 @@ The source catalogue selects accepted r27; original native inputs stay byte-pinn
 | Complete group and every dependency current | `graph.Model._shape`, `_graph_join`, `_read` | omitted member/edge, wrong actual target, revoked member or absent proof is not current |
 | Failure retains adverse facts | namespaced member `_knowledge` and observation-before-action | denied authorization, stale CAS, crash and old-source restoration do not erase invalidation |
 | Finite failure cannot reopen old proof | reserved durable `closed` event at admission, lifecycle and group | capacity rejection/reconstruction/historical receipt cannot restore fresh use |
+| Ordinary proof failure retains adverse knowledge | closed ref/container preflight and ordinary exception closure | actual disabled member plus malformed target, encoding failure and old-owner retry remain closed |
 | Historical integrity and independent authority | native CAS/idempotency/publication plus strict reconstruction | replay has no fresh currentness or operational grant |
 
 Synthetic shape/codec cases do not establish a physical/current target. The actual

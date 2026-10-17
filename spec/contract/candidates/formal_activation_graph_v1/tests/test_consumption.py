@@ -111,6 +111,36 @@ class ConsumptionTests(unittest.TestCase):
             role=inspection['payload']['role'];native=changed.mod._owner
             guard=native._resolve(native._guard_heads[role])
             row['inspections'][index]=v.inspection(changed.mod,role,native._sources[role],guard['outcome'],h.config,q,q['request']['now'])
+        # A malformed nested target must not discard the real disabled state
+        # already read by _chain. The original physical subject is deliberately
+        # the wrong reference type; its native registration proof is genuine.
+        broken=fixture.Harness(self.pair);bad_q=broken.envelope()
+        self.assertEqual(bad_q,q)
+        bad_members=[dict(x) for x in members]
+        bad_row=next(x for x in bad_members if x['instance']==instance)
+        bad_row['formal']=dict(bad_row['formal'])
+        bad_row['formal']['module']=dict(bad_row['formal']['module'],dependency_packages=[dict(
+            reference=copy.deepcopy(original.formal.module_ref),
+            proof=copy.deepcopy(original.formal.native_proof))])
+        actual_chain=v._chain;adverse=[]
+        def traced_chain(module,provider,selected=None):
+            result=actual_chain(module,provider,selected)
+            if module is changed.mod:adverse.append(result[2])
+            return result
+        with patch.object(v,'_chain',side_effect=traced_chain):
+            with self.assertRaises(v.ERRORS) as malformed:
+                broken.model.observe(bad_q,members=bad_members)
+        self.assertEqual(malformed.exception.code,'dependency-native-ref-shape')
+        self.assertIn(False,adverse)
+        self.assertTrue(broken.model._closed)
+        self.assertEqual(broken.model.history()[-1]['reason'],'current-proof')
+        restored=v.Model(broken.config,broken.model.history())
+        self.assertTrue(restored._closed)
+        for owner in (broken.model,restored):
+            with self.assertRaises(v.ERRORS) as retry:
+                owner.observe(bad_q,members=broken.bundles(bad_q))
+            self.assertEqual(retry.exception.code,'owner-closed')
+            self.assertIsNone(owner._owner._set_revision)
         o=h.model.observe(q,members=members);r=h.model.apply(q,o['ref'],members=members)
         self.assertFalse(r['fixture_current']);self.assertEqual(self.decision(r)['outcome'],'unresolved')
         self.assertTrue(h.model._members)

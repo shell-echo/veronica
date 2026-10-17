@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT71 多成员／非空依赖正式激活集合消费](CT71_MULTI_MEMBER_DEPENDENCY_ACTIVATION_CONSUMPTION.md)
-已独立索引，当前 `in_progress / upstream-profile-and-binding-design`。
+已独立索引，当前 `in_progress / current-reader-failure-correction`。
 先补齐版本化上游的精确依赖映射与实际当前证明，再验证两成员／一依赖的有限集合消费；
 保留原 CT67—CT70 入口、零公共目标及 BP03／BP04 独立边界。本次只本地提交，不推送。
 

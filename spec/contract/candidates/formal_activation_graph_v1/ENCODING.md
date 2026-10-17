@@ -77,6 +77,17 @@ for that finite owner; imported history replays the closure. Oversized new proof
 is not truncated or falsely claimed retained. Historical records/replays remain
 readable without current grants. Recovery requires separately governed work.
 
+Closed native four-field package references and registration containers are
+checked before target replay/key lookup; physical five-field subjects cannot
+enter that namespace. An ordinary current-reader, observation-encoding or staging
+exception persists closure before rethrowing the original error. Explicit commit
+crash hooks and BaseException retain their separate interruption semantics.
+
+Within one admission join, the exact fully replayed package result is reused for
+its manifest and original-record comparisons. Fixture instance labels route to
+the selected member, whose actual owner/chain is always rechecked. Neither local
+reuse is a current verdict cache or a substitute for the next fresh read/replay.
+
 All source/issuer authentication, fresh complete journals, clock, deployment
 requirements/completeness and independent BP03/BP04 predicates remain protected
 premises. This is a serial oracle, not durable concurrent ownership, physical

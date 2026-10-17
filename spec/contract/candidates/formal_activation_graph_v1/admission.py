@@ -55,15 +55,19 @@ def alias(kind,source):return c.record(kind,'ct71-admission:'+kind+':'+digest(so
 def typed_source(kind,source):return g.record(kind,'BP02 Module authority','ct71-admission:'+digest(source),dict(profile=PROFILE,source=source))['ref']
 
 
-def manifest(proof,reference):
-    parsed=dependency.read_package(proof,reference)
+def _manifest(proof,parsed):
+    """Encode the full registration already replayed in this same read."""
     definition=parsed['definition']['payload']
     need(len(definition['surfaces'])==1,'internal-module-profile')
     surface=definition['surfaces'][0];db=f.cap.Database(proof['config']['capability'],f.cap.Schemas())
     f.cap.compound(db,surface)
     classes=[r for r in db.current.values() if r['kind']=='classification' and db.resolve(r,'classification')['surface']==surface]
     need(len(classes)==1 and f.cap.classification(db,classes[0],surface)['category']=='internal','internal-fixture-classification')
-    return dependency.manifest(proof,reference)
+    return raw(dict(profile=dependency.PROFILE,**parsed))
+
+
+def manifest(proof,reference):
+    return _manifest(proof,dependency.read_package(proof,reference))
 
 
 def state(x):
@@ -134,7 +138,9 @@ class Model:
                 need(type(bundle['dependency_packages']) is list and len(bundle['dependency_packages'])<=1,'dependency-proof-limit')
                 for row in bundle['dependency_packages']:
                     need(type(row) is dict and set(row)=={'reference','proof'},'dependency-proof-shape')
-                    model=f.m.Model(row['proof']['config'],row['proof']['history'])
+                    schemas=f.m.Schemas()
+                    dependency.package_proof_shape(row['proof'],row['reference'],schemas)
+                    model=f.m.Model(row['proof']['config'],row['proof']['history'],schemas)
                     need(all(model.config[x]==self.config['native'][x] for x in ('actor','scope','lineage','capability','clock','epoch')),'dependency-producer-context')
                     add('dependency:'+digest(row['reference']),model)
             adapter=bundle['adapter'];need(type(adapter) is trust.GateAdapter and type(adapter.model) is g.Model,'gate-adapter-type')
@@ -215,15 +221,16 @@ class Model:
                 need(body['environment']==alias('environment-revision',proof['environment']) and p['test_scope']==typed_source('module-test-scope',proof['environment']),'assessment-environment')
             need(p['support']==typed_source('support-policy',body['support_policy']) and p['formal_scope']==typed_source('module-formal-scope',dict(actor=self.config['native']['actor'],scope=self.config['native']['scope'],purpose='formal')),'module-support-formal-scope')
             if envelope['module'] is not None:
-                data=manifest(envelope['module'],body['package']);native=f.m.Model(envelope['module']['config'],envelope['module']['history'])
-                package=native._resolve(body['package'],'module-package');definition=native._resolve(package['definition'],'module-definition')
-                definition_row=c.record('module-definition',package['definition']['id'],definition,package['definition']['revision'])
+                parsed=dependency.read_package(envelope['module'],body['package'])
+                data=_manifest(envelope['module'],parsed);definition_row=parsed['definition']
                 members=p['package'];need(len(members)==1 and members[0]['digest']=='sha256:'+hashlib.sha256(data).hexdigest() and members[0]['length']==len(data),'module-package-projection')
                 need(p['definition']==typed_source('module-definition',definition_row),'module-definition-projection')
-                parsed=dependency.read_package(envelope['module'],body['package'])
                 bindings=parsed['bindings']['bindings']
                 need(p['dependencies']==f.ordered([b['target_subject'] for b in bindings]),'exact-physical-dependencies')
                 actual=proof['dependency_packages'];need(len(actual)==len(bindings),'dependency-proof-completeness')
+                for target in actual:
+                    need(type(target) is dict and set(target)=={'reference','proof'},'dependency-proof-shape')
+                    dependency.package_proof_shape(target['proof'],target['reference'],f.m.Schemas())
                 targets={c.key(x['reference']):x for x in actual}
                 need(len(targets)==len(actual),'duplicate-dependency-proof')
                 documents={s.ref_key(s.subject_ref(x)):x for x in proof['module']['dependencies']}
@@ -236,7 +243,7 @@ class Model:
                     need(target['reference']!=body['package'],'dependency-self-cycle')
                     doc=documents.get(s.ref_key(binding['target_subject']))
                     need(doc is not None and s.subject_ref(doc)==binding['target_subject'],'dependency-subject-target')
-                    physical=doc['content'];encoded=manifest(target['proof'],target['reference'])
+                    physical=doc['content'];encoded=_manifest(target['proof'],target_data)
                     need(physical['kernel']==p['kernel'] and physical['contract']==p['contract'] and physical['freeze']==p['freeze'],'dependency-frozen-inputs')
                     need(physical['definition']==typed_source('module-definition',target_data['definition']),'dependency-definition-projection')
                     need(physical['public_profiles']==[] and physical['dependencies']==[],'leaf-physical-profile')
@@ -300,7 +307,7 @@ class Model:
             proof=self._read(envelope,freeze,module);row=_observation(self.config,envelope,proof)
             staged=copy.deepcopy(self);result=staged._push(dict(kind='observation',envelope=copy.deepcopy(envelope),proof=row))
             staged._integrity()
-        except (*ERRORS,OSError) as error:self._close(q['now'],error);raise
+        except Exception as error:self._close(q['now'],error);raise
         self.__dict__=staged.__dict__;return result
     def apply(self,envelope,receipt,*,freeze=None,module=None,fail_at=None):
         need(fail_at in (None,'before_commit','after_commit'),'fault-hook');self._integrity()
@@ -313,13 +320,13 @@ class Model:
         q=self._envelope(envelope)
         try:
             fresh=self._read(envelope,freeze,module);row=_observation(self.config,envelope,fresh)
-        except (*ERRORS,OSError) as error:self._close(q['now'],error);raise
+        except Exception as error:self._close(q['now'],error);raise
         if row['ref']!=receipt or receipt!=self._receipt:
             self.observe(envelope,freeze=freeze,module=module);need(False,'new-proof-observation-required')
         before=digest(state(self._view()));staged=copy.deepcopy(self)
         try:result=staged._push(event);staged._integrity()
-        except ERRORS as error:
-            if error.code in bounds.CAPACITY:self._close(q['now'],error)
+        except Exception as error:
+            if not isinstance(error,ERRORS) or error.code in bounds.CAPACITY:self._close(q['now'],error)
             raise
         need(before==digest(state(self._view())),'admission-owner-race')
         if fail_at=='before_commit':raise f.SimulatedCrash(False)

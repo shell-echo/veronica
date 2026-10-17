@@ -103,7 +103,7 @@ def main():
     boundary = load_checked('_ct71_pinned_bootstrap', ROOT.parent / 'lineage_v1/run.py', BOOTSTRAP_SHA)
     python, site = boundary.verify_tools(args.tool_root)
     blueprint_check()
-    code = """import sys,unittest
+    code = """import sys,time,unittest
 sys.path.extend(sys.argv[1:3])
 import shared
 with shared.base.validation_construction_cache():
@@ -114,7 +114,16 @@ with shared.base.validation_construction_cache():
             else:yield child
     found=list(cases(suite));ids=[x.id() for x in found]
     assert found and len(ids)==len(set(ids)), 'missing/duplicate tests'
-    result=unittest.TextTestRunner(verbosity=2).run(unittest.TestSuite(found))
+    priority={'test_proof_encoding':0,'test_dependency_encoding':1,'test_reader_failure':2}
+    found.sort(key=lambda test:(priority.get(type(test).__module__,3),test.id()))
+    class TimedResult(unittest.TextTestResult):
+        def startTest(self,test):
+            self.began=time.monotonic();super().startTest(test)
+        def stopTest(self,test):
+            super().stopTest(test)
+            self.stream.writeln('ct71 method elapsed %.3fs'%(time.monotonic()-self.began))
+    print('ct71 discovered %d unique methods'%len(found),file=sys.stderr,flush=True)
+    result=unittest.TextTestRunner(verbosity=2,resultclass=TimedResult).run(unittest.TestSuite(found))
 assert shared.base._DRAFT.__dict__['check_schema'] is shared.base._META_DESCRIPTOR
 assert all(m.canonical is shared.base._GATE_CANONICAL for m in shared.base._CANONICAL_MODULES)
 sys.exit(not result.wasSuccessful())

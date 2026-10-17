@@ -72,7 +72,11 @@ class Harness:
         rows=[]
         for name,member in (('leaf',leaf or self.pair.leaf),('root',root or self.pair.root)):
             if name in missing:continue
-            instance=v.member_projection(member.mod,member.provider)['instance']
+            # A routing label is not a fresh positive projection. The group
+            # reader independently validates this original instance against
+            # the actual supplied owners, including a now-disabled member.
+            package=(self.pair.leaf if name=='leaf' else self.pair.root).formal.native_package['ref']
+            instance=next(x['instance'] for x in self.pair.projections if x['package']==package)
             probe=v.formal_probe(member.mod,envelope['request']['now'])
             formal=member._formal_bundle('module',member.mod.config['native'],probe)
             inspections=[]

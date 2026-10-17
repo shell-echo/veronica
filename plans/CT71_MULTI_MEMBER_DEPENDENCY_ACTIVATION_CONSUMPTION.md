@@ -2,7 +2,7 @@
 
 ## Status and phases
 
-`in_progress / upstream-profile-and-binding-design`. The independent plan is
+`in_progress / current-reader-failure-correction`. The independent plan is
 indexed before Contract writes. The owner authorized repository implementation,
 verification, necessary independent review and local commits; no push.
 
@@ -16,6 +16,17 @@ verification, necessary independent review and local commits; no push.
 No project-wide step count is implied. The principal owns architecture, critical
 implementation, integration and final acceptance. Narrow read-only assessment or
 nonconflicting implementation/review may be delegated without subdelegation.
+
+Current progress: the native dependency encoding and actual package/physical seam
+are reachable; both current/no-Git fixtures have passed two distinct Module Gates,
+two independent formal admissions and both complete Module/Provider lifecycles.
+The binding/tamper and target-registration-substitution methods passed in both
+interrupted full runs. All four owned verifiers were stopped after an independent
+review confirmed another adverse-knowledge loss path. Their partial progress is
+diagnostic only; corrected runtime requires fresh current/no-Git verification.
+The revocation fixture correction is integrated. No final slice acceptance or
+all-green suite is claimed. See the current
+[review record](contract_foundation/CT71_REVIEW.md).
 
 ## Scope and non-goals
 
@@ -182,3 +193,50 @@ encoding projection, not a new source or permission. Include native segment budg
 failures in durable closure and test wrong Digest/length, detached proof and a
 segment-sized rejection before the next expensive actual chain. The failed
 development run is not passing evidence.
+
+## Revocation fixture diagnostic
+
+Static integration review found that the disable/old-owner regression asks the
+fixture to derive a new positive member projection after the actual Module has
+been disabled. That helper requires an enabled member and can fail before the
+group reader. The regression must retain the original proposal's exact instance,
+substitute the actual disabled owner and reacquire its real latest Module
+guard/source inspections. Keep the Provider proof and original proposal intact;
+assert group unresolved and subsequent shorter-owner rollback closure. Do not
+relax the reader or fabricate a positive projection for the disabled owner.
+
+The currently running complete suites retain their frozen method bytes. If an
+isolated scaffold failure is confirmed, correct only that method and execute it
+fresh in both source contexts. Unchanged methods may supply evidence only after
+exact runtime/runner/fixture and method-body equivalence checks and independent
+review; report any such combination explicitly rather than claiming one final
+all-green suite. A runtime or shared-fixture correction invalidates affected
+evidence and requires the corresponding wider rerun.
+
+## Current-reader exception correction
+
+Independent review confirmed that a physical five-field ref in a native target
+proof could reach an unchecked key lookup. The group had already read a real
+disabled Module, but the resulting ordinary exception bypassed durable closure.
+An old shorter owner could then be retried. Validate closed native reference and
+registration proof shapes before construction/key lookup. Across all three new
+owners, an ordinary exception during current reading or observation staging must
+append the reserved closed marker and rethrow the original failure. Do not catch
+BaseException or absorb simulated before/after-commit crash hooks. Preserve
+historical replay and original records without fresh grants.
+
+Add exact malformed-reference and malformed-registration preflight vectors, plus
+ordinary reader failure after adverse state, retry and reconstruction regressions
+for every new owner. Inspect cheap failure paths before restarting expensive
+chains. Existing full and targeted runs were deliberately interrupted and are not
+final evidence. Any performance change must reuse only exact, detached pure
+construction/encoding, retain all current native readers/replay and necessary
+assertions, and receive separate equivalence checks and independent review.
+
+The selected local de-duplication reuses only the once-derived fixed Pair instance
+as a routing label and the same fully validated package result within one join
+for manifest/record comparisons. Actual current member derivation, formal/Gate
+consumption and the next read's native replay still run. No cache of domain or
+current verdicts is added. Run cheap codec/reference/ordinary-failure methods
+before building one real Pair per isolated suite, with each unique method exactly
+once and per-method elapsed reporting. The corrected suite has 30 methods.

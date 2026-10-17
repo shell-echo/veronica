@@ -8,6 +8,7 @@ import hashlib
 import json
 import sys
 import unittest
+from unittest.mock import patch
 
 import dependency as d
 
@@ -131,6 +132,19 @@ class DependencyEncodingTests(unittest.TestCase):
                 self.reject(lambda: d.data([binding]), code)
         self.reject(lambda: d.data([self.binding, self.binding]),
                     'dependency-binding-count')
+
+    def test_native_proof_preflight_rejects_physical_reference_before_replay(self):
+        with patch.object(m,'Model',side_effect=AssertionError('replay-before-shape')) as replay:
+            self.reject(lambda:d.read_package(self.leaf_proof,_subject()),
+                        'dependency-native-ref-shape')
+            replay.assert_not_called()
+
+    def test_native_registration_container_is_closed_before_replay(self):
+        for proof in (None,{},dict(self.leaf_proof,extra=True)):
+            with self.subTest(proof=type(proof).__name__),patch.object(m,'Model',side_effect=AssertionError('replay-before-shape')) as replay:
+                self.reject(lambda:d.read_package(proof,self.leaf_ref),
+                            'native-package-proof-shape')
+                replay.assert_not_called()
 
     def test_noncanonical_duplicate_nonjson_and_extra_payload_reject(self):
         valid = json.loads(d.data([self.binding]))

@@ -23,6 +23,19 @@ _REF_KEYS = {'kind', 'id', 'revision', 'digest'}
 _SUBJECT_KEYS = {'branch', 'owner', 'id', 'revision', 'digest'}
 
 
+def package_proof_shape(proof, reference, schemas):
+    """Reject malformed caller containers before any replay or key lookup."""
+    need(type(reference) is dict and set(reference) == _REF_KEYS,
+         'dependency-native-ref-shape')
+    schemas.check(reference, 'ref')
+    need(reference['kind'] == 'module-package', 'dependency-native-ref-kind')
+    need(type(proof) is dict and set(proof) == {'config', 'history'},
+         'native-package-proof-shape')
+    schemas.check(proof['config'], 'config')
+    need(type(proof['history']) in (list, tuple) and len(proof['history']) <= 64,
+         'history-limit')
+
+
 def _binding(row, native_schemas, subject_schemas):
     need(type(row) is dict and set(row) == _BINDING_KEYS, 'dependency-binding-shape')
     for name, kind in (('dependency', 'module-dependency'),
@@ -66,9 +79,9 @@ def _native_record(model, reference, kind):
 
 def read_package(proof, reference):
     """Replay a native CT39 owner and inspect its exact registered package."""
-    need(type(proof) is dict and set(proof) == {'config', 'history'},
-         'native-package-proof-shape')
-    model = m.Model(proof['config'], proof['history'])
+    schemas = m.Schemas()
+    package_proof_shape(proof, reference, schemas)
+    model = m.Model(proof['config'], proof['history'], schemas)
     model._integrity()
     package = _native_record(model, reference, 'module-package')
     body = package['payload']

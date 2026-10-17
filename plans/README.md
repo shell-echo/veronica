@@ -1,5 +1,11 @@
 # 实施切片计划索引
 
+[CT72 CT55 对 CT71 两成员／非空依赖正式集合的消费](CT72_PRODUCTION_DEPENDENCY_ACTIVATION_CONSUMPTION.md)
+已独立索引，当前 `ready / upstream-reachability-locked`。上游可达范围已核对：
+非空依赖属于 ModulePackageRevision，Deployment 绑定完整集合；新配套入口需消费两条实际
+ModuleAdmissionGate 前驱及同部署的 Evaluation／readiness／独立批准。验证和最终复审待完成。
+保留原 CT55／CT70／CT71、零公开目标及 BP03／BP04 边界；仅本地提交，不推送。
+
 [CT71 多成员／非空依赖正式激活集合消费](CT71_MULTI_MEMBER_DEPENDENCY_ACTIVATION_CONSUMPTION.md)
 已 `accepted / multi-member-dependency-consumption-closed`，三个阶段完成，本切片剩余 **0 项**。
 已补齐 Module owner 发布的精确依赖映射与配套准入／生命周期入口；两个实际内部成员／一条依赖

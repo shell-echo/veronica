@@ -115,10 +115,12 @@ with shared.base.validation_construction_cache():
             if isinstance(child,unittest.TestSuite):yield from cases(child)
             else:yield child
     found=list(cases(suite));ids=[x.id() for x in found]
-    assert len(found)==45 and len(ids)==len(set(ids)), 'missing/duplicate tests'
+    assert len(found)==48 and len(ids)==len(set(ids)), 'missing/duplicate tests'
     if sys.argv[4]=='seam':found=[test for test in found if type(test).__name__ in ('GroupTests','ConclusiveFailureTests')]
-    priority={'test_group':0,'test_proof_encoding':1,'test_dependency_encoding':2,'test_reader_failure':3}
-    found.sort(key=lambda test:(priority.get(type(test).__module__,4),test.id()))
+    priority={'test_budget':0,'test_group':1,'test_proof_encoding':2,'test_dependency_encoding':3,'test_reader_failure':4}
+    # The terminal successor mutates the shared native owners and must run last.
+    priority['test_zz_terminal']=6
+    found.sort(key=lambda test:(priority.get(type(test).__module__,5),test.id()))
     class TimedResult(unittest.TextTestResult):
         def startTest(self,test):
             self.began=time.monotonic();super().startTest(test)

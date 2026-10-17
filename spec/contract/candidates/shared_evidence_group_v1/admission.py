@@ -265,7 +265,7 @@ class Model:
             need(not self._closed and type(event['now']) is int and self._now<=event['now']<=9007199254740991,'closure-order')
             need(len(self._events)<24,'closure-budget')
             self._closed=True;self._receipt=None;self._now=event['now'];self._events.append(copy.deepcopy(event))
-            need(bounds.within(state(self._view()),True),'closure-budget')
+            need(bounds.within_state(self._view(),True),'closure-budget')
             return dict(status='closed',**NO_GRANTS)
         need(not self._closed,'owner-closed')
         need(type(event) is dict and event.get('kind') in ('observation','admission'),'event-kind')
@@ -302,7 +302,7 @@ class Model:
             result=dict(result,**{a:b for a,b in NO_GRANTS.items() if a not in result})
             result['fixture_admitted']=decision['outcome']=='admitted';result['fixture_denied']=decision['outcome']=='denied'
             self._applications[q['idempotency']]=dict(event=copy.deepcopy(event),result=copy.deepcopy(result))
-        self._events.append(copy.deepcopy(event));self._bytes+=size;self._now=q['now'];need(bounds.within(state(self._view())),'state-limit');return copy.deepcopy(result)
+        self._events.append(copy.deepcopy(event));self._bytes+=size;self._now=q['now'];need(bounds.within_state(self._view()),'state-limit');return copy.deepcopy(result)
     def _close(self,now,error):
         if self._closed:return
         staged=copy.deepcopy(self);staged._push(dict(kind='closed',now=max(now,self._now),reason='capacity' if getattr(error,'code',None) in bounds.CAPACITY else 'current-proof'));self.__dict__=staged.__dict__

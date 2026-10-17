@@ -6,6 +6,7 @@ import graph as v
 import group
 import fixture
 from evidence_fixture import EvidenceBuilder
+from test_budget import nodes
 
 
 class SuccessorEvidence(EvidenceBuilder):
@@ -53,6 +54,19 @@ def measure(label,value):
     print('ct73 actual budget %s bytes=%d nodes=%d depth=%d'%(label,len(data),nodes,depth),file=sys.stderr,flush=True)
 
 
+def measure_owner(test,label,owner):
+    view=owner._view();logical=nodes(view)
+    print('ct73 actual budget %s logical-nodes=%d'%(label,logical),file=sys.stderr,flush=True)
+    for name,encoded in (('integrity',v.a.state(view)),('capacity',v.a.bounds.budget_state(view))):
+        # Measurement only: do not feed an over-budget integrity representation
+        # through a bounded codec or replace any owner admission predicate.
+        data=v.c.common.rfc8785.dumps(encoded)
+        print('ct73 actual budget %s %s bytes=%d nodes=%d'%(label,name,len(data),nodes(encoded)),file=sys.stderr,flush=True)
+    test.assertGreaterEqual(nodes(v.a.bounds.budget_state(view)),logical)
+    test.assertLessEqual(logical,180000)
+    test.assertTrue(v.a.bounds.within_state(view))
+
+
 class TerminalTransitionTests(unittest.TestCase):
     def test_real_failed_gate_denies_own_formal_and_stops_old_current_set(self):
         pair=fixture.shared().pair;root=pair.root.formal;leaf=pair.leaf.formal
@@ -60,6 +74,7 @@ class TerminalTransitionTests(unittest.TestCase):
         measure('current-set-history',h.model.history())
         measure('root-formal-history',root.model.history())
         measure('leaf-formal-history',leaf.model.history())
+        measure_owner(self,'root-before-successor',root.model)
         old_admission=copy.deepcopy(root.model.resolve(pair.root.admission))
         native=root.module_adapter.model;old_result=copy.deepcopy(native.resolve(native._result))
         before=native.history();old_policy=copy.deepcopy(root.module_evidence.policy.model.history())
@@ -113,6 +128,9 @@ class TerminalTransitionTests(unittest.TestCase):
         self.assertTrue(denied['fixture_denied']);self.assertFalse(denied['fixture_admitted'])
         self.assertEqual(root.model.resolve(denied['decision'])['outcome'],'denied')
         self.assertEqual(root.model.resolve(pair.root.admission),old_admission)
+        measure_owner(self,'root-after-denied',root.model)
+        replayed=v.a.Model(root.model.config['native'],root.model.config['purpose'],root.model.history())
+        self.assertEqual(v.a.state(replayed._view()),v.a.state(root.model._view()))
         try:
             _,_,result=h.enact('consume')
         except v.ERRORS as error:

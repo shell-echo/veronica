@@ -13,3 +13,14 @@ original owner journal digest sequences. Its digest/length binding uses the exis
 closure space are unchanged. The set requires identical descriptors whose subject
 closure equals the actual two Module proofs. Group membership/current owners cannot
 be substituted by a caller-selected subset, cloned policy or historical receipt.
+
+Only companion admission capacity accounting uses `bounds.budget_state`: null,
+bool, integer and string retain native JSON types; each list/tuple/dictionary is
+tagged, string dictionary keys remain exact and other keys are encoded with their
+types. Every repeated proof, owner field and log entry remains represented. This
+changes the private capacity representation compared with scalar-wrapped `state`;
+it does not change `state()` integrity/race digests or native fact/proof codecs.
+The projected count is never smaller than the complete logical view's count.
+Ordinary 180000 nodes/30 MiB and reserved closure 200000 nodes/32 MiB stay fixed;
+unsupported values, cycles and excessive depth are rejected. The raw view, old
+integrity form and new capacity form are measured in the actual successor test.

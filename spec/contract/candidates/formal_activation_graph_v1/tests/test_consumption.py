@@ -111,21 +111,38 @@ class ConsumptionTests(unittest.TestCase):
             role=inspection['payload']['role'];native=changed.mod._owner
             guard=native._resolve(native._guard_heads[role])
             row['inspections'][index]=v.inspection(changed.mod,role,native._sources[role],guard['outcome'],h.config,q,q['request']['now'])
-        # A malformed nested target must not discard the real disabled state
-        # already read by _chain. The original physical subject is deliberately
-        # the wrong reference type; its native registration proof is genuine.
+        # Root has one binding, so one malformed target reaches reference
+        # validation rather than Leaf's zero-dependency arity rejection. Really
+        # disable Root as well, making its own adverse read precede its bad ref
+        # regardless of canonical member ordering. Keep the normal Leaf-only
+        # case below and its original proposal/owners separate.
         broken=fixture.Harness(self.pair);bad_q=broken.envelope()
         self.assertEqual(bad_q,q)
         bad_members=[dict(x) for x in members]
-        bad_row=next(x for x in bad_members if x['instance']==instance)
-        bad_row['formal']=dict(bad_row['formal'])
+        root=self.pair.root;bad_root=copy.copy(root)
+        bad_root.mod=v.l.Model('module',root.mod.config['native'],seed=root.mod.config['seed'],history=root.mod.history())
+        bad_root.mod_builder=copy.copy(root.mod_builder);bad_root.mod_builder.m=bad_root.mod.native()
+        root_installed=bad_root.mod._owner._installed
+        root_admission=bad_root.mod._owner._resolve(root_installed)['admission']
+        _,_,root_disabled=bad_root.event('module','disable',dict(installation=root_installed,admission=root_admission))
+        self.assertEqual(bad_root.module_outcome(root_disabled),'disabled')
+        bad_row=next(x for x in bad_members if x['instance']!=instance)
+        bad_row['module']=bad_root.mod
+        bad_row['formal']=bad_root._formal_bundle('module',bad_root.mod.config['native'],v.formal_probe(bad_root.mod,bad_q['request']['now']))
+        self.assertEqual(len(bad_row['formal']['module']['dependency_packages']),1)
         bad_row['formal']['module']=dict(bad_row['formal']['module'],dependency_packages=[dict(
             reference=copy.deepcopy(original.formal.module_ref),
             proof=copy.deepcopy(original.formal.native_proof))])
+        bad_row['inspections']=list(bad_row['inspections'])
+        for index,inspection in enumerate(bad_row['inspections']):
+            if inspection['payload']['owner_role']!='module':continue
+            role=inspection['payload']['role'];native=bad_root.mod._owner
+            guard=native._resolve(native._guard_heads[role])
+            bad_row['inspections'][index]=v.inspection(bad_root.mod,role,native._sources[role],guard['outcome'],broken.config,bad_q,bad_q['request']['now'])
         actual_chain=v._chain;adverse=[]
         def traced_chain(module,provider,selected=None):
             result=actual_chain(module,provider,selected)
-            if module is changed.mod:adverse.append(result[2])
+            if module is bad_root.mod:adverse.append(result[2])
             return result
         with patch.object(v,'_chain',side_effect=traced_chain):
             with self.assertRaises(v.ERRORS) as malformed:

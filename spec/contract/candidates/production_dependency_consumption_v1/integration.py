@@ -1,6 +1,6 @@
-"""Load the unchanged CT71 graph with its original module identities.
+"""Explicitly select the accepted CT73 companion with exact module identities.
 
-Only import-time launcher/pin aliases are scoped. CT71's lazy shared import
+Only import-time launcher/pin aliases are scoped. The companion's lazy shared import
 continues to resolve its own exact module; no owner predicate is replaced.
 """
 import importlib
@@ -11,11 +11,11 @@ import run as launcher
 import pins
 
 ROOT = Path(__file__).resolve().parent
-UPSTREAM = ROOT.parent / 'formal_activation_graph_v1'
-original_run = launcher.load_checked('_ct72_ct71_launcher', UPSTREAM/'run.py',
-    pins.UPSTREAM['formal_activation_graph_v1/run.py'])
-original_pins = launcher.load_checked('_ct72_ct71_pins', UPSTREAM/'pins.py',
-    pins.UPSTREAM['formal_activation_graph_v1/pins.py'])
+UPSTREAM = ROOT.parent / 'shared_evidence_group_v1'
+original_run = launcher.load_checked('_ct72_ct73_launcher', UPSTREAM/'run.py',
+    pins.UPSTREAM['shared_evidence_group_v1/run.py'])
+original_pins = launcher.load_checked('_ct72_ct73_pins', UPSTREAM/'pins.py',
+    pins.UPSTREAM['shared_evidence_group_v1/pins.py'])
 
 
 @contextmanager
@@ -46,17 +46,18 @@ def checked_module(name, directory):
 
 with original_imports():
     u=checked_module('graph',UPSTREAM)
-    for name in ('shared','bounds','dependency','admission','lifecycle'):
+    for name in ('shared','group','bounds','dependency','admission','lifecycle'):
         checked_module(name,UPSTREAM)
 if u.launcher is not original_run or u.pins is not original_pins:
-    raise RuntimeError('CT72 CT71 runtime namespace drift')
+    raise RuntimeError('CT72 CT73 runtime namespace drift')
 
 
 def load_fixture():
     with original_imports():
         result=checked_module('fixture',UPSTREAM/'tests')
-        checked_module('upstream',UPSTREAM/'tests')
-        checked_module('lifecycle_fixture',UPSTREAM/'tests')
-    if result.v is not u:
+        upstream=checked_module('upstream',UPSTREAM/'tests')
+        lifecycle=checked_module('lifecycle_fixture',UPSTREAM/'tests')
+        evidence=checked_module('evidence_fixture',UPSTREAM/'tests')
+    if result.v is not u or upstream.v is not u.a or lifecycle.v is not u.l or evidence.v is not u.a.trust or evidence.group is not u.group:
         raise RuntimeError('CT72 fixture owner identity drift')
     return result

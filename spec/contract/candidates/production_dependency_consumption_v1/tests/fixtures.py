@@ -188,6 +188,11 @@ class Chain:
                 assert member['package'] == formal.native_package['ref']
                 self.module_rows.append((member, formal))
             assert len({row.module_ref['digest'] for _, row in self.module_rows}) == 2
+            context=self.pair.group
+            for _,formal in self.module_rows:
+                assert formal.module_adapter.group is context
+                assert formal.module_sources is context.sources
+                assert formal.module_evidence.policy.model is context.policy
             stage('CT71 two-member set issued')
             self.package = self.formal.chain.package
             self.now = self.pair.now
@@ -351,6 +356,9 @@ class Chain:
         root.mkdir()
         with _exact_identity(self.formal):
             evidence = EvidenceBuilder(physical, root, gate)
+        cfg=evidence.gate.config
+        cfg['owner_id']='ct72-gate:'+v.g.digest([gate,evidence.data['subject'],
+            cfg['actor'],cfg['scope'],cfg['purpose'],cfg['inputs']])[7:]
         self.evidence[gate] = evidence
         mapping = self._mapping(gate)
         data = evidence.data
@@ -363,6 +371,7 @@ class Chain:
         assert data['applicability']['payload']['status'] == 'required'
         evidence.ready(now=self.now)
         adapter = evidence.adapter()
+        assert adapter.model.config['owner']==v.g.definition(data['definition'],evidence.gate.schemas)['result_authority']
         sources = {evidence.manifest['ref']['digest']: evidence.source()}
         if gate == 'DeploymentQualificationGate':
             for _, formal in self.module_rows:
@@ -404,6 +413,8 @@ class Chain:
         self.gates[gate] = dict(builder=evidence, adapter=adapter,
                                 receipt=checked['receipt'], sources=sources,
                                 live=live, result=row['result'])
+        heads=[entry['adapter'].model._head for entry in self.gates.values()]
+        assert len({(head['kind'],head['owner'],head['id']) for head in heads})==len(heads)
 
     def _evaluation(self):
         with _exact_identity(self.formal, evaluation=True):

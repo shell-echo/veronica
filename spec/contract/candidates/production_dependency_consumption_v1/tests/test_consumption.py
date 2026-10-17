@@ -43,6 +43,9 @@ class PredicateTests(unittest.TestCase):
         self.assertIs(v.u.pins,v.integration.original_pins)
         self.assertIsNot(v.launcher,v.u.launcher)
         self.assertIsNot(v.pins,v.u.pins)
+        self.assertEqual(v.integration.UPSTREAM.name,'shared_evidence_group_v1')
+        self.assertIs(v.u.group.trust,v.v)
+        self.assertIs(v.u.group.g,v.g)
         sentinel=types.ModuleType('validate_evaluation')
         with patch.dict(sys.modules,{'validate_evaluation':sentinel}):
             loaded=runpy.run_path(str(v.ROOT/'tests/fixtures.py'))
@@ -193,6 +196,17 @@ class ActualConsumptionTests(unittest.TestCase):
         self.assertEqual(projection['payload']['original_issuer'],v.u.f.OWNER)
         self.assertEqual(projection['payload']['original_set'],body)
         original_results={v.key(formal.module_ref):formal.module_gate_result for _,formal in c.module_rows}
+        for _,formal in c.module_rows:
+            self.assertIs(formal.module_adapter.group,c.pair.group)
+            self.assertIs(formal.module_evidence.policy.model,c.pair.group.policy)
+            self.assertIs(formal.module_sources,c.pair.group.sources)
+        slots=[]
+        for gate,entry in c.gates.items():
+            cfg=entry['adapter'].model.config;head=entry['adapter'].model._head
+            self.assertEqual(cfg['owner_id'],'ct72-gate:'+v.g.digest([gate,cfg['subject'],cfg['actor'],cfg['scope'],cfg['purpose'],cfg['inputs']])[7:])
+            slots.append((head['kind'],head['owner'],head['id']))
+        self.assertEqual(len(slots),3)
+        self.assertEqual(len(set(slots)),3)
         self.assertEqual([row['result'] for row in c._rows['DeploymentQualificationGate']['assessment']['predecessors']], [original_results[v.key(row['module'])] for row in c.module_mapping['members']])
         self.assertEqual(len(body['members']),2)
         self.assertEqual(sum(len(member['dependencies']) for member in body['members']),1)

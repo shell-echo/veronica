@@ -1,13 +1,14 @@
 # CT72 encoding and independent owner boundaries
 
-This is an unaccepted blocked prototype. The descriptions below are implementation
-boundaries, not proof that the positive composition works. Actual deployment
-qualification failed the native shared-policy check. CT73 must first supply a
-single-owner group context usable by both member and aggregate current readers.
-Full positive modes refuse before expensive construction; only cheap `boundaries`
-are currently executable. Neither cloned current owners nor split identities are
-accepted substitutes.
-
+This unaccepted composition explicitly selects the accepted CT73 shared-evidence
+companion of CT71, with all 27 files and original transitive owner bytes pinned.
+Both member and aggregate readers use one original live PolicyModel with complete
+journal and latest exact union inspection. The earlier blocked singleton/union
+route is retained only as diagnosed failure evidence. Full positive modes are
+reopened for independent verification; this does not establish a positive pass.
+Cloned policies and split policy identities remain forbidden. The three native
+GateResult fixture owner_id slots bind Gate, full subject and actor/scope/purpose/
+inputs before creation; their result_authority and policy roles are unchanged.
 
 The runtime commits its launcher, pinned upstream catalogue, versioned reducer,
 closed schema, r27 excerpts and original-module integration loader. Original CT71
@@ -40,9 +41,10 @@ member. Repeated policy slots must have identical config and complete journal
 commitments; divergent forks or a shorter claimed-current prefix are unknown.
 This prevents a downstream cloned aggregate inspector from hiding the original
 member policy forks. Comparison alone does not authenticate or synthesize a new
-current owner. The native singleton/union incompatibility still blocks positivity.
+current owner. The accepted CT73 group context resolves the earlier singleton/union seam without
+changing the original CT52 aggregate reader; CT72 still needs its own actual proof.
 
-Every new issue/replace/inspect first reads the actual CT71 owner and members.
+Every new issue/replace/inspect first reads the actual selected CT73 companion owner and members.
 The protected private observation stores full source history and fresh group
 reading. Reconstruction replays original producer knowledge and, independently,
 consumer-observed per-member knowledge. Preserve owner journal prefix, source

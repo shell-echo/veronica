@@ -2,16 +2,14 @@
 
 ## Current outcome
 
-`blocked / shared-policy-consumption-gap`, not accepted. The explicit CT71
-two-member/one-dependency set cannot currently enter the full CT55-style production
-chain through the pinned CT52/CT71 interfaces. This is a proven upstream Contract
-composition gap; accepted r27 is unchanged. [CT73](../CT73_SHARED_EVIDENCE_POLICY_GROUP_CONSUMPTION.md)
-is independently indexed as planned, with no Contract implementation dispatched.
-
-The initial CT49/CT51 reachability check correctly identified physical dependency,
-two mapping rows and two Gate predecessors, but was incomplete: it did not prove
-that their current trust-policy readers compose. All original bytes are retained.
-The prototype and its local commits are not a slice acceptance or full Contract.
+`in_progress / accepted-ct73-input-selection`, not accepted. The independent plan
+now explicitly selects the accepted CT73 shared-group companion, all 27 files and
+unchanged transitive originals. Exact runtime/fixture identities, one live Module
+policy owner/full journal and separate GateResult slots are enforced. Full modes
+are reopened, fixed to 34 unique methods, one remembered Chain and fail-fast.
+New actual current/no-Git positive and failure validation and final reviews remain
+pending. The earlier failed route below is diagnostic evidence only; accepted r27
+and all original CT52/CT71 bytes remain unchanged.
 
 ## Actual failed full run
 
@@ -99,7 +97,7 @@ Remaining: CT73 seam design/implementation
 and acceptance, explicit CT72 input selection, complete current/no-Git positives
 and failures, then actual final slice acceptance. No push.
 
-## Explicit accepted-input reopening
+## Current disposition: explicit accepted-input reopening
 
 CT73 has completed its own current/no-Git 52/52, host exits 0/0 and final
 independent 0/0/0 reviews. CT72 is now in_progress / accepted-ct73-input-selection

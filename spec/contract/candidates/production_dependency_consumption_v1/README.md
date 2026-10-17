@@ -1,29 +1,19 @@
-# CT72 dependency activation production prototype — blocked
+# CT72 dependency activation production composition
 
-Unaccepted, unissued prototype over accepted r27. The actual two-member/one-
-dependency CT71 chain and set constructed successfully, but deployment qualification
-failed CT52 `aggregate-policy-inspection`. The upstream CT52/CT71 current-policy
-interfaces cannot presently supply both singleton member reads and the complete
-union inspection under one current policy owner. No positive production composition
-or full-suite pass is delivered. Original CT55/CT70/CT71 entries remain unchanged.
+Unaccepted, unissued composition over accepted r27. The original actual CT71 route
+failed CT52's singleton/union policy seam; accepted CT73 now supplies the explicitly
+selected shared-group companion. All 27 companion files and unchanged transitive
+inputs are pinned. Both actual Module readers and native aggregate evidence readers
+retain one live Module trust-policy owner and full journal. Qualification,
+Evaluation and readiness GateResult slots bind each Gate/subject/context separately;
+policy authority is unchanged. Original CT55/CT70/CT71 entry bytes remain unchanged.
 
-Cloning a policy model, splitting purpose/owner or bypassing native Adapter checks
-would create conflicting local latest authority histories. The consumer now also
-rejects divergent or shorter shared policy cuts across members. This is a negative
-boundary, not a repair of the missing versioned group-consumption seam.
-
-Run the cheap boundaries with separately admitted Apple Silicon macOS tools:
-
-```
-/usr/bin/python3 -I -S -B spec/contract/candidates/production_dependency_consumption_v1/run.py boundaries
-```
-
-Discovery checks all 34 unique methods; `boundaries` executes 10 cheap methods.
-The 24 actual methods are blocked. `fixtures`, `tests` and `verify` explicitly
-refuse before Pair construction until the prerequisite is resolved; none silently
-skips the positive suite or reports it passed. The earlier genuine failed run is
-retained in the review record, not a current instruction to rebuild a known failed
-route. No environment is copied and no dependency or native bound is changed.
+Run admitted Apple Silicon macOS tools with host Python -I -S -B on run.py.
+`boundaries` runs the 10 cheap methods; `fixtures`, `tests` and `verify` run all
+34 unique methods, cheap-first and fail-fast, with one remembered actual Chain per
+child. Fixtures are included once. Current/no-Git positive composition remains to
+be proved; reopening the runner does not imply a pass. No environment is copied,
+no dependency or native bound is changed and no policy owner is cloned.
 
 The prototype retains complete set projections, both Module Gate bindings, actual
 deployment/Evaluation/readiness inputs, independent approval, failure closure and

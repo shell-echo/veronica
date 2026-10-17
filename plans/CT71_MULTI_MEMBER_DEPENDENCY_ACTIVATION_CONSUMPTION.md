@@ -1,0 +1,153 @@
+# CT71 multi-member and nonempty-dependency formal activation consumption
+
+## Status and phases
+
+`in_progress / upstream-profile-and-binding-design`. The independent plan is
+indexed before Contract writes. The owner authorized repository implementation,
+verification, necessary independent review and local commits; no push.
+
+1. Establish the reachable upstream profile and exact dependency encoding under
+   the existing Module owner; validate the native-package/physical-subject seam.
+2. Implement versioned formal admission, lifecycle and complete-set consumption
+   for two actual internal Modules/Providers with one directed Module dependency.
+3. Run actual current/no-Git validation, independent exact-candidate reviews and
+   closeout with deviations, remaining risks and local commits.
+
+No project-wide step count is implied. The principal owns architecture, critical
+implementation, integration and final acceptance. Narrow read-only assessment or
+nonconflicting implementation/review may be delegated without subdelegation.
+
+## Scope and non-goals
+
+Select a finite leaf/root pair, one same Principal/actor/clock/lifecycle environment,
+zero public targets/Profiles, one internal surface per Module, one exact frozen
+Kernel/Contract and an explicit complete required-instance set. Root depends on
+leaf; there are no cycles or non-Module dependencies in this profile. Each member
+must have its own exact registered package, physical ModulePackageRevision,
+current ModuleAdmissionGate, separate formal admission and original current
+installation/enabling/configuration/activation. Sharing Kernel/freeze construction
+does not share member decisions or turn one member's proof into another's.
+
+The dependency relation must originate in immutable BP02-owned package content,
+not an aggregate caller's arbitrary edge. Use a closed, versioned inert package
+file committing the complete native dependency refs and exact target native
+package/physical subject refs. Validate native definition support and closure,
+full target package/definition correspondences and same Kernel/Contract. A target
+physical five-field ref is not the native four-field dependency or package ref;
+retain all originals and issue no new authority through the mapping. The package
+cannot include its own future Digest. Bind the map to the exact published package
+and physical manifest; every current dependency must resolve to an exact actual
+member. Domain-separated projections are encoding only.
+
+Implement a distinct new consumer profile for necessary upstream joins and set
+aggregation. Preserve closed schema checks, original owner decisions, current
+proof reacquisition, immutable source outcomes, journal-prefix/source high water,
+adverse observation retention before failed actions, unknown dominance, CAS,
+idempotency, failure windows, history reconstruction and false operational grants.
+A current aggregate requires every member and dependency to be current. Source
+restoration, historical success or a new member cannot repair an invalid old
+proposal silently. Explicit complete dependency/required-member declarations stay
+separate from independent BP03/BP04 inputs.
+
+Do not modify or automatically upgrade CT39/40/45/49/67/68/69/70 entry points,
+accepted Blueprint, tool/environment/lock/config/AGENTS or previous evidence.
+No new public target, generic graph/profile support, Application/Kernel-supplied
+dependency, actual installation/execution/drain/traffic, BP03 permission or full
+Contract/Application/platform maturity. CT70 production consumption of the new
+profile is separate later work; this slice proves the formal set consumption
+boundary itself, not production readiness for a wider deployment.
+
+## Authority and upstream reachability
+
+Only accepted `veronica-blueprint-kernel-v1-revision-0027` is architecture authority:
+Digest `sha256:512cccee277e01769339737c2bec5d4a507d50c578376d4be53e006ab43261fd`,
+authority `veronica-repository-owner`, acceptance record
+`aa65ed48-1462-4711-990a-7f85ee1ee00a`, record Digest
+`sha256:a1249776b956fb20aa271fd44a624a5593f7825d0077b4088467a88ed7ddb895`.
+Verify the complete standalone package. Applicable inputs are member09 Module
+content/installation and post-freeze formal admission/complete current activation
+set, member11 closed ModulePackageRevision/Gate/evidence/environment rules,
+member12 formal activation/deployment boundary, member03 exact identity/scope,
+member00 canonical identities, member01 sole writers, member04 authorization,
+member08 immutable/current/publication, ADR-BP02R3-003-R1 and -004-R1. The explicit
+zero public target baseline does not prohibit internal Module dependencies.
+
+Root AGENTS, STATUS, plans index, CT70 plan and CT56 gaps govern repository work.
+Lock the actual CT39/40/45/49/50/51/52/53/67/68/69 sources and their exact
+transitive inputs as executable reuse, not architecture authority.
+
+The current accepted executable profile cannot produce this witness unchanged:
+CT67 `manifest` rejects nonempty native dependencies (`inert-module-profile`),
+and its BP05 join rejects physical dependencies (`zero-profile-module`). CT68
+accepts only that exact typed formal owner. CT69 restricts projection to empty
+package dependencies and one complete member. Native CT39 supports dependency
+records/closure, and native CT49 supports exact ModulePackageRevision dependency
+subjects; native CT45's generic multi-member shape alone still yields unresolved.
+Those are implementation/profile gaps, not evidence of a Blueprint prohibition.
+No caller permit, forged lifecycle record, name-based identity equality or global
+monkeypatch may bypass them. Versioned upstream producer and matching consumers
+are prerequisites within this plan, not a reason to claim the whole task blocked.
+
+## Alternatives, implementation ownership and whitelist
+
+Reuse the existing pinned native Module/Provider/Formal/Gate/Evidence/freeze
+machinery, admitted JSON Schema/JCS and unittest. Generic graph libraries cannot
+supply BP02 package facts, per-member original decisions or independent authority;
+for the two-node profile explicit typed closure/equality checks suffice. No new
+package, framework or service is needed. A bare caller edge or relaxing the old
+CT67/69 count/empty predicates fails the required owner/provenance boundary.
+
+Whitelist: this plan, `plans/README.md`, `STATUS.md`,
+`plans/contract_foundation/CT71_REVIEW.md`,
+`plans/contract_foundation/CT56_COMPOSITION_GAPS.md`,
+`spec/contract/candidates/formal_activation_graph_v1/`, and exclusively owned
+`plans/contract_foundation/.checks/ct71-*`. Unchanged upstream fixtures may use
+only their existing test-owned scratch paths. All other files remain read-only.
+There is one writer per file; the principal owns shared APIs and runtime sources.
+Delegate work only after exact interfaces and ownership are fixed.
+
+## Validation
+
+Before expensive chains, test the closed dependency file, full original records,
+native/physical ref shapes, support/closure equality, missing/extra/duplicate/
+wrong-Digest targets, cycles, forbidden self/future bindings and cross-scope/
+Kernel/Contract substitutions. A synthetic vector is not a live member proof.
+Then build one shared real Kernel/freeze per isolated child and two independent
+registered packages, Module Gates, formal decisions and lifecycle chains; verify
+an actual two-member/one-edge set and fresh consumption.
+
+Cover per-member omission, wrong target/native/physical/package/decision join,
+missing current proof, dependency revocation/unknown and restoration, source and
+owner rollback, observed failure retention, unknown dominance, fixed old proposal
+invalidation, explicit successor, denied authorization, stale CAS, idempotency,
+crash/replay and detached reconstruction. Test aggregate limits before expensive
+replay; retain a durable fail-closed outcome when a new adverse proof cannot fit.
+Do not raise upstream limits, truncate proofs, cache current verdicts or omit
+native replay. Construction may reuse reviewed bounded pure adapters only within
+their admitted scope. Profile duplicate fixture construction before repeating it.
+
+Run actual current and independent no-Git source snapshots with the separately
+admitted Darwin arm64 tool root, no copied environment. All manual Python launches
+use `-I -S -B`. Check exact nonsymlink paths, syntax/JSON/local links, source/pin
+identity, write whitelist, `git diff --check`, meaningful test discovery/counts
+and original bytes. Required nonwriter reviews inspect exact candidate commits.
+Record actual pass/fail/not-run evidence and distinguish candidate validation
+from platform Gate/maturity. Only equivalent unchanged evidence may be reused
+with an explicit affected-path justification.
+
+## Stops, rollback, deviations and remaining risks
+
+Stop affected writes on unclear upstream authority/ownership, unproven exact
+package-to-target mapping, unavailable current member/Module Gate, lock/platform
+or source drift, unclosed material review finding, invalid evidence or escaped
+side effect. Update this plan before material scope/interface/validation changes.
+Retain a reviewable diff; use explicit successor commits, never reset or rewrite
+shared history. An unavailable upstream input blocks its consumer, not independent
+work establishing that input under this plan.
+
+No deviation is currently accepted. Original issuer/source authentication, latest
+complete protected histories, clock, declared deployment completeness and
+independent BP03/BP04 producers remain premises. The versioned two-node result
+will not prove arbitrary graphs, wider deployment/production consumers, durable
+concurrency or full Contract/Application. Remaining work and each phase's actual
+result must be recorded before acceptance.

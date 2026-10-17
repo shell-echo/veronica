@@ -98,7 +98,19 @@ class ConsumptionTests(unittest.TestCase):
         admission=changed.mod._owner._resolve(installed)['admission']
         _,_,disabled=changed.event('module','disable',dict(installation=installed,admission=admission))
         self.assertEqual(changed.module_outcome(disabled),'disabled')
-        q=h.envelope();members=h.bundles(q,leaf=changed)
+        # Keep the fixed proposal's original member identity. A disabled owner
+        # cannot create a new positive projection, but its real current journal
+        # and latest guards must reach the group reader for invalidation.
+        q=h.envelope();members=h.bundles(q)
+        instance=v.member_projection(original.mod,original.provider)['instance']
+        row=next(x for x in members if x['instance']==instance)
+        row['module']=changed.mod
+        row['formal']=changed._formal_bundle('module',changed.mod.config['native'],v.formal_probe(changed.mod,q['request']['now']))
+        for index,inspection in enumerate(row['inspections']):
+            if inspection['payload']['owner_role']!='module':continue
+            role=inspection['payload']['role'];native=changed.mod._owner
+            guard=native._resolve(native._guard_heads[role])
+            row['inspections'][index]=v.inspection(changed.mod,role,native._sources[role],guard['outcome'],h.config,q,q['request']['now'])
         o=h.model.observe(q,members=members);r=h.model.apply(q,o['ref'],members=members)
         self.assertFalse(r['fixture_current']);self.assertEqual(self.decision(r)['outcome'],'unresolved')
         self.assertTrue(h.model._members)

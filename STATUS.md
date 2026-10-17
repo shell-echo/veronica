@@ -11,14 +11,11 @@ CT72 [CT55 对 CT71 两成员／非空依赖集合的生产消费](plans/CT72_PR
 当前／无 Git 负面边界各 **10/10** 通过；24 项实际方法保留为受阻，完整模式在 Pair 前明确拒绝。
 最终两份独立复核均 **0/0/0**，仅同意封存 blocked 记录，明确不能接受 CT72 切片。
 前置 [CT73 共享证据策略组消费](plans/CT73_SHARED_EVIDENCE_POLICY_GROUP_CONSUMPTION.md)
-当前 in_progress：版本化组读取已实现；首轮实际验证因发现确定性失败归约错误而主动中止并保留日志。
-修订版原生接缝 14/14 通过；当前／无 Git 各 45 项完整验证已结束，均为 44 通过、1 错误，父进程退出码均为 1。
-终端同一 Root owner 的第二次正式准入触发 CT73 自有 `state-limit`，尚未提交 denied；旧 Leaf 的组变化 unknown 已通过。
-无损容量投影修订后的当前／无 Git 各 48 项均为 47 通过、1 错误，父进程退出码 1/1；
-第二次准入已通过容量检查，随后旧完整性摘要的冗余类型包装触发 `aggregate-nodes`，denied 仍未提交。
-计划已进一步锁定复用原 CT45 全状态精确比较，保留重放、类型／容量检查、原生限额、单一策略 owner 和完整日志。
-修订验证与最终独立复审尚未完成。
-需通过最终独立复审和本地接受后再重开 CT72。
+当前 `in_progress / final-independent-review`：单一真实策略 owner／完整日志的版本化组读取、
+准入／生命周期／集合接入与完整状态计量修订均已验证。当前／无 Git 各 **52/52** 通过，父进程退出码 **0/0**。
+同一 Root owner 已提交 denied 并精确重建，旧 Leaf 在组变化后为 unknown，旧集合停止当前消费；
+完整状态容量投影 86879 节点／1279142 字节，未提高原生或私有预算上限。
+最终独立复审与接受记录仍待完成；随后才显式选择 CT73 并重开 CT72 正向验证。
 原 CT55／CT70／CT71 和完整 Contract／Application 边界保持；仅本地提交，未推送。
 
 CT71 [多成员／非空依赖正式集合消费](plans/CT71_MULTI_MEMBER_DEPENDENCY_ACTIVATION_CONSUMPTION.md)

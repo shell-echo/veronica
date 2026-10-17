@@ -2,7 +2,7 @@
 
 ## Status and phases
 
-`in_progress / exact-state-integrity-repair`. Accepted r27 is the sole architecture.
+`in_progress / final-independent-review`. Accepted r27 is the sole architecture.
 This revision locks the versioned seam before Contract writing. CT72 remains blocked
 until this companion passes its own acceptance and is explicitly selected there.
 
@@ -12,6 +12,11 @@ until this companion passes its own acceptance and is explicitly selected there.
    close independent exact-candidate security and semantic reviews and local commits.
 3. Explicitly reopen CT72 with accepted companion byte pins, then resume its actual
    positive and failure validation, final independent review and local closeout.
+
+Phases 1 and 2 constitute CT73 acceptance; phase 3 is the separately tracked CT72
+successor. Current/no-Git full suites each pass all 52 unique methods, host exits
+0/0, including the same-Root denied successor, exact replay and old-set stop.
+Final independent reviews and acceptance recording remain; CT72 stays blocked.
 
 ## Scope and invariants
 
@@ -188,3 +193,21 @@ stable per physical subject and the group rejects duplicates. These repairs stay
 within the locked single-owner/currentness scope. Original entries remain unchanged. Real protected services, authenticated current owners/clock,
 complete durable logs and BP03/BP04 service correctness remain premises. Finite
 fixture success does not prove a real platform Gate or complete Contract/Application.
+
+## Current verification result
+
+The revised current/no-Git suites pass 52/52 in 6907.239/6893.000 test seconds;
+37-method cheap preflights also pass in both contexts. Each complete process
+constructs one actual Pair without retry. Both full hosts exit 0 after tool
+revalidation and original cache restoration assertions. The no-Git tree contains
+1696 byte-equal tracked files, no Git database or copied environment.
+
+The same Root owner/head commits the actual denied successor, retaining the old
+admission, original Gate result and all policy/Gate journal prefixes. Old Leaf
+becomes unknown under the changed group, including after reconstruction; the old
+set stops current consumption and replays exactly. Complete Root state grows from
+34682 to 66761 logical nodes. Capacity projection grows from 45278 nodes/662818 bytes to
+86879 nodes/1279142 bytes, within the unchanged ordinary 180000-node/30-MiB ceiling.
+The legacy diagnostic representation after denied has 229458 nodes/1792722 bytes;
+it explains the prior redundant-encoding failure and is not a runtime predicate.
+All raw logs and failed-source records remain locally retained.

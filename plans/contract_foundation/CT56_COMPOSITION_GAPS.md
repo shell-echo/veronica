@@ -38,7 +38,7 @@ Gate／scope／purpose 的最新完整 union inspection 不能同时满足。两
 复制策略模型会分叉单头权威，不能作为正例。CT72 当前 blocked，尚未闭合本表所列
 两成员集合到部署的边；[CT73](../CT73_SHARED_EVIDENCE_POLICY_GROUP_CONSUMPTION.md)
 已实现单一真实 owner／完整日志的版本化共享组读取边界，当前／无 Git 各 52/52 通过，
-正在最终独立复审；尚未接受或闭合 CT72 组合边。
+最终两份独立复审均 0/0/0，已有限接受；尚未闭合 CT72 组合边。
 
 ## 按语义族登记
 

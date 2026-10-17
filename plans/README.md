@@ -1,9 +1,10 @@
 # 实施切片计划索引
 
 [CT73 当前证据策略共享组消费前置桥接](CT73_SHARED_EVIDENCE_POLICY_GROUP_CONSUMPTION.md)
-当前 `in_progress / final-independent-review`。保留单一策略 owner／完整日志，完成无损预算和原 CT45
+已 `accepted / shared-evidence-group-consumption-closed`。保留单一策略 owner／完整日志，完成无损预算和原 CT45
 全状态精确比较修订。当前／无 Git 各 **52/52** 通过、父进程退出码 **0/0**；同一 Root denied
-已提交并精确重建，旧集合停止当前消费。未提高限额或截断证明；最终独立复审／接受记录待完成，CT72 仍 blocked。
+已提交并精确重建，旧集合停止当前消费。未提高限额或截断证明；最终两份独立复审均 **0/0/0**，本切片剩余 **0 项**。本地提交，未推送；
+CT72 尚须显式选择 accepted 输入并独立恢复验证。
 
 [CT72 CT55 对 CT71 两成员／非空依赖正式集合的消费](CT72_PRODUCTION_DEPENDENCY_ACTIVATION_CONSUMPTION.md)
 当前 `blocked / shared-policy-consumption-gap`。实际两成员／集合与部署构造通过后，

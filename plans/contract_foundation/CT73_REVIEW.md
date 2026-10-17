@@ -2,8 +2,8 @@
 
 ## Current disposition
 
-`in_progress / final-independent-review`. CT73 is not accepted and CT72 remains
-blocked pending its accepted prerequisite and explicit input selection. Scope is
+`accepted / shared-evidence-group-consumption-closed`. CT73 is accepted in its finite scope. CT72 requires explicit input selection and
+independent positive/failure validation before its own acceptance. Scope is
 one finite versioned two-Module group context and companion admission/lifecycle/set;
 original CT52/CT71 entry points and bytes remain pinned and unchanged.
 
@@ -160,10 +160,18 @@ do not count as final-runtime passes.
 
 ## Remaining acceptance work and limits
 
-Close final independent exact-candidate reviews, record disposition and local
-acceptance. Then explicitly reopen CT72 with accepted companion byte pins and
-resume its actual positive/failure verification and review; its old blocked
-boundary evidence does not upgrade the new composition. No push is authorized.
+Both final uninvolved security/reliability and semantic/authority reviews report
+**P1/P2/P3 0/0/0**, supporting finite CT73 acceptance. The security review found
+one P3 in old verification paragraphs whose present/future tense conflicted with
+the final result; it was corrected and both reviewers checked the final exact
+candidate. No implementation or runtime byte changed after the successful runs.
+Both reviewers checked original logs, byte identity, currentness/owner boundaries
+and no-Git evidence, made no file writes and left no commands running.
+
+CT73 phases 1 and 2 are complete; remaining CT73 acceptance items: **0**. The local
+acceptance is recorded. Explicitly reopen CT72 with these accepted companion byte
+pins and resume its own actual positive/failure verification and review; its old
+blocked boundary evidence does not upgrade the new composition. No push is authorized.
 
 Finite fixture protected services, authenticated current owners/clock and complete
 journals remain premises. These tests do not establish a real platform Gate,

@@ -2,9 +2,9 @@
 
 ## Status and phases
 
-`in_progress / final-independent-review`. Accepted r27 is the sole architecture.
-This revision locks the versioned seam before Contract writing. CT72 remains blocked
-until this companion passes its own acceptance and is explicitly selected there.
+`accepted / shared-evidence-group-consumption-closed`. Accepted r27 is the sole architecture.
+The versioned seam, full validation and independent reviews are complete. CT72
+requires explicit selection of this accepted input and its own validation.
 
 1. Implement and prove the cheap native two-Module group, one original policy owner,
    current exact union inspection and both native per-member Gate consumers.
@@ -16,7 +16,9 @@ until this companion passes its own acceptance and is explicitly selected there.
 Phases 1 and 2 constitute CT73 acceptance; phase 3 is the separately tracked CT72
 successor. Current/no-Git full suites each pass all 52 unique methods, host exits
 0/0, including the same-Root denied successor, exact replay and old-set stop.
-Final independent reviews and acceptance recording remain; CT72 stays blocked.
+Both final uninvolved security/reliability and semantic/authority reviews report
+P1/P2/P3 0/0/0. Phases 1 and 2 are complete, CT73 remaining items: 0. Local
+acceptance is recorded; phase 3 continues under the independent CT72 plan. No push.
 
 ## Scope and invariants
 

@@ -124,6 +124,10 @@ or unprovable final state. Material scope/input/verification changes update this
 plan first. Keep reviewable diff and logs. Rollback uses a new explicit successor
 commit, never reset, amended shared history or removal of user work.
 
-No deviations yet. Real protected services, authenticated current owners/clock,
+Preflight review found cross-member policy high-water and duplicate fixture Gate-owner
+slots: the companion now requires one live Group, exact same-read shared policy
+cuts and a replayed cross-member high-water; Module fixture Gate owner IDs are
+stable per physical subject and the group rejects duplicates. These repairs stay
+within the locked single-owner/currentness scope. Original entries remain unchanged. Real protected services, authenticated current owners/clock,
 complete durable logs and BP03/BP04 service correctness remain premises. Finite
 fixture success does not prove a real platform Gate or complete Contract/Application.

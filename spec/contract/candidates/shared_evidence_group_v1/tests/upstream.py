@@ -232,6 +232,7 @@ class Harness:
         self.module_evidence.gate.test_environments = ((self.environment.model,
                                                         self.environment_receipt),)
         self.module_evidence.ready(now=self.now)
+        self.module_evidence.gate.config['owner_id']='ct73-module-result:'+self.module_ref['digest'][7:]
         self.module_adapter = self.module_evidence.adapter()
         self.module_sources = {self.module_evidence.manifest['ref']['digest']:
                                self.module_evidence.source()}

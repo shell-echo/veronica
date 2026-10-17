@@ -93,3 +93,8 @@ class GroupTests(unittest.TestCase):
             self.rejects(lambda:v.policy_knowledge([first,{label:bad}]),'group-shared-policy-cut')
             self.rejects(lambda:v.policy_knowledge([{label:bad}],known),'group-policy-rollback')
         self.assertEqual(v.policy_knowledge([],known),known)
+
+    def test_native_gate_owner_slot_conflict_rejected(self):
+        first,second=self.native.members
+        with patch.dict(second['model'].config,owner_id=first['model'].config['owner_id']):
+            self.rejects(self.consume,'group-distinct-gate-owners')

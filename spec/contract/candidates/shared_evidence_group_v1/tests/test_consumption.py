@@ -20,6 +20,8 @@ class ConsumptionTests(unittest.TestCase):
         root=self.pair.root;leaf=self.pair.leaf
         self.assertIs(root.formal.chain,leaf.formal.chain)
         self.assertNotEqual(root.formal.module_ref,leaf.formal.module_ref)
+        self.assertNotEqual(root.formal.module_adapter.model.config['owner_id'],leaf.formal.module_adapter.model.config['owner_id'])
+        self.assertNotEqual(root.formal.module_adapter.model._head['id'],leaf.formal.module_adapter.model._head['id'])
         self.assertNotEqual(root.admission,leaf.admission)
         self.assertEqual(root.formal.module_document['content']['dependencies'],[leaf.formal.module_ref])
         self.assertEqual(leaf.formal.module_document['content']['dependencies'],[])

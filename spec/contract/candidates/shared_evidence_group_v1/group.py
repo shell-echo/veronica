@@ -48,11 +48,13 @@ class Group:
         self.owners()
 
     def _describe(self):
-        subjects=[];configs=[];dependencies=[];frames=[];common=None
+        subjects=[];configs=[];owner_slots=[];dependencies=[];frames=[];common=None
         for member in self.members:
             need(type(member) is dict and set(member)=={'model','receipt','live'},'group-member-shape')
             model=member['model'];need(type(model) is g.Model,'group-native-gate-type')
             cfg=model.config;need(cfg['gate']=='ModuleAdmissionGate','group-module-gate')
+            owner_slots.append((cfg['owner'],cfg['owner_id']))
+            need(len(owner_slots)==len(set(owner_slots)),'group-distinct-gate-owners')
             need(model._data is not None and model._result is not None,'group-issued-gate-required')
             data=model._data;need(data['predecessors']==[],'group-leaf-gate-frames')
             docs=g.documents(data['documents'],cfg['subject'],model.schemas)

@@ -115,7 +115,7 @@ with shared.base.validation_construction_cache():
             if isinstance(child,unittest.TestSuite):yield from cases(child)
             else:yield child
     found=list(cases(suite));ids=[x.id() for x in found]
-    assert len(found)==41 and len(ids)==len(set(ids)), 'missing/duplicate tests'
+    assert len(found)==42 and len(ids)==len(set(ids)), 'missing/duplicate tests'
     if sys.argv[4]=='seam':found=[test for test in found if type(test).__name__=='GroupTests']
     priority={'test_group':0,'test_proof_encoding':1,'test_dependency_encoding':2,'test_reader_failure':3}
     found.sort(key=lambda test:(priority.get(type(test).__module__,3),test.id()))

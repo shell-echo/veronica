@@ -96,6 +96,14 @@ class NativePair(unittest.TestCase):
         self.assertNotEqual(first.data['subject'], second.data['subject'])
         self.assertEqual(first.policy.row, second.policy.row)
 
+        negative=getattr(self,'negative',False)
+        if negative:
+            original=first.artifacts[0];payload=copy.deepcopy(original['payload'])
+            payload['obligation']['verdict']='failed'
+            payload['obligation']['reason']=ref('gate-reason','ct73-conclusive-failure')
+            first.artifacts[0]=v.record(original['ref']['kind'],original['ref']['owner'],
+                original['ref']['id'],payload,original['ref']['revision'])
+            first.assemble()
         # Both frames consume the same PolicyModel object and the one latest
         # same-tick inspection. Neither frame may manufacture a private current
         # receipt from only its own subset of sources.
@@ -119,7 +127,7 @@ class NativePair(unittest.TestCase):
             issued = evidence.gate.apply(
                 envelope=evidence.gate.envelope(data=evidence.data, now=2))
             self.assertTrue(issued['applied'])
-            self.assertEqual(issued['status'], 'passed')
+            self.assertEqual(issued['status'], 'failed' if negative and evidence is first else 'passed')
             evidence.issued = dict(assessment=copy.deepcopy(evidence.data),
                 applicability=evidence.gate.model.resolve(issued['applicability']),
                 result=evidence.gate.model.resolve(issued['result']))
@@ -186,14 +194,14 @@ class NativePair(unittest.TestCase):
         issued = adapter.apply(deployment.gate.envelope(data=deployment.data, now=2),
                                sources, **live)
         self.assertTrue(issued['applied'])
-        self.assertEqual(issued['status'], 'passed')
+        self.assertEqual(issued['status'], 'failed' if negative else 'passed')
         self.assertEqual(len(deployment.gate.model.resolve(issued['result'])
                              ['payload']['predecessors']), 2)
         inspected = adapter.apply(deployment.gate.envelope('inspect', now=2),
                                   sources, **live)
-        self.assertEqual(inspected['status'], 'passed')
+        self.assertEqual(inspected['status'], 'failed' if negative else 'passed')
         consumed = adapter.consume(inspected['receipt'], 2, sources, **live)
-        self.assertEqual(consumed['status'], 'passed')
+        self.assertEqual(consumed['status'], 'failed' if negative else 'passed')
         for row in (issued, inspected, consumed):
             for name, value in v.NO_GRANTS.items():
                 self.assertEqual(row[name], value)

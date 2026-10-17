@@ -125,9 +125,10 @@ class Group:
         results=[member['model'].consume(member['receipt'],now,**member['live']) for member in self.members]
         need(before==self.cuts(),'group-reader-race')
         # An adverse sibling never rewrites the requested immutable GateResult.
-        # The whole group is required for current eligibility of either member.
+        # Unknown shared currentness dominates; conclusive failures stay with
+        # their own Gate and formal admission owner, then the complete set.
         result=copy.deepcopy(results[self.members.index(selected)])
-        if any(row['status']!='passed' for row in results):result['status']='unresolved'
+        if any(row['status']=='unresolved' for row in results):result['status']='unresolved'
         return result
 
 

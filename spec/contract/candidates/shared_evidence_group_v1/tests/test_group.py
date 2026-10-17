@@ -98,3 +98,31 @@ class GroupTests(unittest.TestCase):
         first,second=self.native.members
         with patch.dict(second['model'].config,owner_id=first['model'].config['owner_id']):
             self.rejects(self.consume,'group-distinct-gate-owners')
+
+
+class ConclusiveFailureTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.native=NativePair();cls.native.negative=True;cls.native.build()
+    @classmethod
+    def tearDownClass(cls):cls.native.doCleanups()
+    def consume(self,index):
+        n=self.native;row=n.members[index]
+        return n.adapters[index].consume(row['receipt'],2,n.sources,**row['live'])
+    def test_00_conclusive_failure_keeps_each_native_member_result(self):
+        n=self.native;before=[copy.deepcopy(row['model'].resolve(row['model']._result)) for row in n.members]
+        self.assertEqual(self.consume(0)['status'],'failed')
+        self.assertEqual(self.consume(1)['status'],'passed')
+        for index,row in enumerate(n.members):
+            self.assertEqual(self.consume(index)['result'],before[index]['ref'])
+            self.assertEqual(row['model'].resolve(row['model']._result),before[index])
+        self.assertEqual(n.aggregate_adapter.consume(n.aggregate_receipt,2,n.aggregate_sources,**n.aggregate_live)['status'],'failed')
+    def test_z_actual_unknown_inspection_dominates_failed_member(self):
+        n=self.native;before=[copy.deepcopy(row['model'].resolve(row['model']._result)) for row in n.members]
+        gate=n.evidence[1].gate
+        inspected=gate.apply('inspect',now=2,cut_state='unknown')
+        self.assertEqual(inspected['status'],'unresolved')
+        n.members[1]['receipt']=inspected['receipt']
+        for index,row in enumerate(n.members):
+            self.assertEqual(self.consume(index)['status'],'unresolved')
+            self.assertEqual(row['model'].resolve(row['model']._result),before[index])

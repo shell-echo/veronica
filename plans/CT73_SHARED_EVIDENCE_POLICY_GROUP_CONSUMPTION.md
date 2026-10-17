@@ -2,7 +2,7 @@
 
 ## Status and phases
 
-`in_progress / shared-policy-group-implementation`. Accepted r27 is the sole architecture.
+`in_progress / conclusive-failure-seam-validation`. Accepted r27 is the sole architecture.
 This revision locks the versioned seam before Contract writing. CT72 remains blocked
 until this companion passes its own acceptance and is explicitly selected there.
 
@@ -29,7 +29,9 @@ through original CT52 authentication, access and evidence resolution, requires t
 same exact native PolicyModel object, latest same-tick receipt and exact union
 inspection closure, and consumes both original CT51 Gate models with their actual
 physical packages and test environments. Original immutable results are unchanged;
-missing or adverse group knowledge makes member eligibility unresolved. No synthetic
+missing, invalid or unknown shared source/currentness makes member eligibility unresolved.
+Conclusive native Gate failures retain the requested member's original failed/passed
+status; a peer failure cannot rewrite this member's Gate result. No synthetic
 Gate result, historical singleton receipt, substituted owner or cached current verdict.
 
 The companion admission records all group Gate/environment/policy config and complete
@@ -95,7 +97,8 @@ record actual outcomes/remaining work in tracked review; no Git identity in guid
 ## Validation and resource strategy
 
 First run cheap real native two-Module Gate tests, including both member current
-consumers and original aggregate evidence verification. Cover exact membership,
+consumers and original aggregate evidence verification. Cover conclusive native failed/passed member results and formal denial without
+rewriting a peer result, unknown dominance, exact membership,
 missing/extra/substituted frames and sources, distinct/forked/shorter policy owners,
 stale receipt/tick, revocation, failed/unknown evidence, access loss, race, and no
 false grant. Do not cold-build the Kernel Pair until this seam passes and source

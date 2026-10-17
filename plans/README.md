@@ -1,8 +1,9 @@
 # 实施切片计划索引
 
 [CT73 当前证据策略共享组消费前置桥接](CT73_SHARED_EVIDENCE_POLICY_GROUP_CONSUMPTION.md)
-已锁定独立计划，`ready / shared-policy-group-contract-locked`。显式完整组 Adapter 与
-配套版本化准入／生命周期／集合入口保留单一原生策略 owner 和完整日志；先验证廉价原生接缝。
+当前 `in_progress / conclusive-failure-seam-validation`。版本化入口保留单一策略 owner／完整日志；
+已修正跨成员策略日志、Gate owner 同槽及确定性 failed 被改为 unknown 的问题。
+修订版正补真实失败／未知义务验证；两端首次完整运行已主动中止并保留日志，尚未接受，CT72 维持 blocked。
 
 [CT72 CT55 对 CT71 两成员／非空依赖正式集合的消费](CT72_PRODUCTION_DEPENDENCY_ACTIVATION_CONSUMPTION.md)
 当前 `blocked / shared-policy-consumption-gap`。实际两成员／集合与部署构造通过后，

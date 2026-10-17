@@ -37,7 +37,8 @@ Principal、固定完整来源／语义操作和两个目标。全部旧目标�
 Gate／scope／purpose 的最新完整 union inspection 不能同时满足。两份独立复核确认
 复制策略模型会分叉单头权威，不能作为正例。CT72 当前 blocked，尚未闭合本表所列
 两成员集合到部署的边；[CT73](../CT73_SHARED_EVIDENCE_POLICY_GROUP_CONSUMPTION.md)
-独立计划先设计一条真实 owner／完整日志的版本化共享组读取边界，未派发实现。
+已实现单一真实 owner／完整日志的版本化共享组读取边界，正在进行当前／无 Git 实际验证，
+尚未接受或闭合 CT72 组合边。
 
 ## 按语义族登记
 

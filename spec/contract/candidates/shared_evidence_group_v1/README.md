@@ -9,7 +9,8 @@ types fail. Accepted r27 and native owners remain authority.
 subjects/results/evidence identities, actual packages/environments and a single
 original PolicyModel. `GroupAdapter.consume` re-resolves both frames through native
 CT52 and exact latest union inspection, consumes both native CT51 models, checks
-owner cuts before/after, and returns no current eligibility if either is adverse.
+owner cuts before/after. Unknown shared currentness blocks both member reads;
+conclusive Gate outcomes remain with their own member and formal admission authority.
 It issues no policy, Gate result or domain permission and caches no current verdict.
 
 Admission records both Gates/environments and the one policy's complete journal;

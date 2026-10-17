@@ -87,7 +87,14 @@ Source and export reconciliation covers **1,668** tracked files; **1,651** prote
 original files remain unchanged. Syntax/JSON, nonsymlink paths, local links, scope
 and whitespace checks pass. Both executions use the original admitted tools and
 scoped pure adapters with restoration assertions; no environment was copied.
-Final uninvolved review of this exact blocked snapshot is pending. It can close
-the blocked-state record, not accept CT72. Remaining: CT73 seam design/implementation
+Final uninvolved security/reliability and semantic/authority reviews both report
+**P1/P2/P3 = 0/0/0** and permit sealing this blocked record, expressly **not CT72
+acceptance**. Both reviewers reconciled the real failed run and final 10/10
+boundary/refusal evidence; all their commands ended and neither wrote files.
+The no-Git execution export precedes only status/review document edits; runtime,
+runner, shared fixture and every method are byte-identical. Final documentation
+export is checked separately; it is not another positive/full execution.
+
+Remaining: CT73 seam design/implementation
 and acceptance, explicit CT72 input selection, complete current/no-Git positives
 and failures, then actual final slice acceptance. No push.

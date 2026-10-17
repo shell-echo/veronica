@@ -9,6 +9,7 @@ CT72 [CT55 对 CT71 两成员／非空依赖集合的生产消费](plans/CT72_PR
 两个 singleton fresh consume 与同槽最新 union inspection 无法同时满足原生接口；
 两份独立复核确认不能用克隆当前策略 owner 或改 purpose 绕过。完整当前／无 Git 正向验证未完成。
 当前／无 Git 负面边界各 **10/10** 通过；24 项实际方法保留为受阻，完整模式在 Pair 前明确拒绝。
+最终两份独立复核均 **0/0/0**，仅同意封存 blocked 记录，明确不能接受 CT72 切片。
 前置 [CT73 共享证据策略组消费](plans/CT73_SHARED_EVIDENCE_POLICY_GROUP_CONSUMPTION.md)
 已独立索引为 planned；需先闭合版本化 Contract 读取边界，再重开 CT72。
 原 CT55／CT70／CT71 和完整 Contract／Application 边界保持；仅本地提交，未推送。

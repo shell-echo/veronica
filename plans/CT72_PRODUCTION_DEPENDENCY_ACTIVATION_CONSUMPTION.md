@@ -167,6 +167,22 @@ method/runtime/runner/fixture evidence may be reused with an explicit affected-
 path justification and independent review; never label a combination one final
 all-green process. Final uninvolved reviewers inspect an exact candidate commit.
 
+## Blocked-state verification and review
+
+The failed actual full run ended with host exit 1 after 1,924.301 seconds, before
+any production method. Final current/no-Git `boundaries` each passed 10/10;
+34 methods are discovered, 24 actual methods remain blocked. Full mode refusal
+was separately checked in both contexts (exit 2, no new Pair). Original 1,651
+protected files, 1,668-file source export, paths/pins/AST/JSON/links/whitelist and
+whitespace checks pass. The unchanged execution bytes support boundary evidence;
+subsequent status/review-only document edits do not imply a new full execution.
+
+Both final uninvolved reviews report 0/0/0 and permit sealing the blocked record,
+not accepting CT72. No finding authorizes a cloned policy owner or a bypass.
+The prototype remains unaccepted; CT73 input acceptance, explicit selection,
+full positive/negative validation and actual CT72 acceptance remain unfinished.
+Local commits only, no push. See the full CT72 review record for evidence limits.
+
 ## Stops, rollback, deviations and remaining risks
 
 Stop affected writes on missing authority, unreachable native predecessor/

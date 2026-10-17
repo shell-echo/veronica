@@ -8,7 +8,8 @@
 当前 `blocked / shared-policy-consumption-gap`。实际两成员／集合与部署构造通过后，
 DeploymentQualification 被原生 CT52 聚合策略检查拒绝；正向整体验证与切片接受未完成。
 不能通过克隆策略模型、拆分 purpose／owner 或跳过原 Adapter 修复。CT73 是已索引前置；
-当前仅收敛拒绝分叉证明的负面边界与失败记录。本地提交，不推送。
+当前／无 Git 边界各 10/10；最终两份独立复核均 0/0/0，仅封存 blocked 记录，未验收切片。
+本地提交，不推送。
 
 [CT71 多成员／非空依赖正式激活集合消费](CT71_MULTI_MEMBER_DEPENDENCY_ACTIVATION_CONSUMPTION.md)
 已 `accepted / multi-member-dependency-consumption-closed`，三个阶段完成，本切片剩余 **0 项**。

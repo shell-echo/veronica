@@ -79,8 +79,15 @@ policy-group authority. The launcher discovers 34 unique methods, executes only
 construction. Twenty-four actual methods stay blocked, not skipped-as-passed.
 Native 32 MiB/200,000-node/depth-96 bounds and all original assertions remain.
 
-Final current/no-Git boundary execution, byte/path/scope reconciliation and final
-independent review of this blocked snapshot are pending. They can close the
-blocked-state record, not accept CT72. Remaining: CT73 seam design/implementation
+Final current/no-Git boundary executions both passed **10/10**, with native child
+and tool-revalidated host exit zero. Full mode was separately exercised in both
+contexts: each refused with exit **2**, the specific upstream-gap message and no
+new Pair. These refusals are expected fail-closed behavior, not full-suite passes.
+Source and export reconciliation covers **1,668** tracked files; **1,651** protected
+original files remain unchanged. Syntax/JSON, nonsymlink paths, local links, scope
+and whitespace checks pass. Both executions use the original admitted tools and
+scoped pure adapters with restoration assertions; no environment was copied.
+Final uninvolved review of this exact blocked snapshot is pending. It can close
+the blocked-state record, not accept CT72. Remaining: CT73 seam design/implementation
 and acceptance, explicit CT72 input selection, complete current/no-Git positives
 and failures, then actual final slice acceptance. No push.

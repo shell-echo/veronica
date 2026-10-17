@@ -93,7 +93,7 @@ The no-Git execution export precedes only status/review document edits; runtime,
 runner, shared fixture and every method are byte-identical. Final documentation
 export is checked separately; it is not another positive/full execution.
 
-Remaining: CT73 seam design/implementation
+At that blocked stage, remaining work was: CT73 seam design/implementation
 and acceptance, explicit CT72 input selection, complete current/no-Git positives
 and failures, then actual final slice acceptance. No push.
 

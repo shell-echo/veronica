@@ -39,12 +39,12 @@ Preflight independent security and semantic source reviews found and closed:
 Latest exact-candidate preflight source reviews both report 0 blocker / 0 major /
 0 minor. These are permission to enter actual validation, not final slice acceptance.
 
-## Actual verification so far
+## Development failures and diagnosed cause
 
 Earlier cheap native seam runs passed 9/9 and then 11/11 after relevant fixes; the
 11-method run included real original-owner revocation and retained cut assertions.
 No Kernel Pair was launched before those seam and source checks. They are development
-evidence, not the final 42-method source result.
+evidence, not the final-runtime result.
 
 The first complete runs discovered 42 unique methods. Current and no-Git each
 passed 24 cheap methods and built both physical Module Gates, then were deliberately
@@ -64,10 +64,9 @@ The revised real native seam passed 14/14, including conclusive failure and actu
 unknown inspection. Terminal verification additionally checks that a peer frame
 change makes the old Leaf admission unknown (also after reconstruction); lifecycle
 now compares the fresh full group descriptor to the originally committed one.
-Final current/no-Git runs now discover 45 unique methods (14 native group seam,
+The next current/no-Git runs discovered 45 unique methods (14 native group seam,
 30 retained companion regressions and one terminal real-owner transition). They
-use one shared Pair each; the new no-Git export has 1694 byte-equal tracked files.
-Full verification and final independent review remain pending.
+used one shared Pair each; that no-Git export had 1694 byte-equal tracked files.
 
 Both complete runs ended with 44 passes and one terminal error (host exits 1), including both complete actual Module/
 Provider lifecycles, real set assembly, fresh consumption and historical
@@ -81,7 +80,7 @@ No denied successor was committed and the later old-set assertions were not reac
 Full original logs remain retained; these failed runs do not accept the slice.
 
 The first locked repair changed CT73's private full-state budget representation to
-a lossless typed-container projection. It changes capacity accounting and requires
+a lossless typed-container projection. It changed capacity accounting and required
 new actual validation; at that intermediate stage the original full `state()`
 integrity encoding, native owner/limits and all logs remained. A new owner for the same Root is forbidden.
 The previously measured Root/Leaf/set histories were respectively 164232/133491/
@@ -95,15 +94,15 @@ subsequent complete reconstruction still encoded scalar-wrapped state for integr
 and hit native `aggregate-nodes`. The denied successor was not committed and the
 old-set assertions were not reached. Before the successor, complete Root logical
 state had 34682 nodes; legacy typed encoding had 119116 nodes/929175 bytes and the
-lossless projection had 45278 nodes/662818 bytes. Post-denied metrics remain unproved.
+lossless projection had 45278 nodes/662818 bytes. At that stage post-denied metrics were unproved.
 Full logs and the 1695-file byte-equal no-Git source export remain retained separately.
 
-The updated independent plan now locks original CT45 exact full-state equality for
+The next independent plan revision locked original CT45 exact full-state equality for
 private integrity/race, with complete reconstruction and strict type/resource
 validation before comparison. Race capture is a complete deep copy. Native facts,
 proof digest/length encoding, original limits and full journals remain unchanged.
-This is a material integrity implementation change; cheap regression and fresh
-actual current/no-Git validation and exact-candidate final review are required.
+This was a material integrity implementation change; the new cheap and actual
+validation results are recorded below.
 
 A separate admitted native diagnostic profiled one original Kernel current
 consume: 477,950,260 calls in 186.905 profiled seconds, including three Gate
@@ -117,10 +116,10 @@ bounds remain. The diagnostic parent exited 0 and its raw profile/log are retain
 
 The first independent no-Git export contained 1692 byte-equal tracked files, without
 .git or a copied environment. It is retained as the interrupted-source record;
-a revised export must select the corrected source. Full raw logs, source checkpoint
+the final export selects the corrected source. Full raw logs, source checkpoint
 and interruption traces remain in the exclusively owned local
-`.checks/ct73-20261017` evidence directory. New runs will verify host admitted tools
-and strict accepted r27, then revalidate tools and inspect parent exit status.
+`.checks/ct73-20261017` evidence directory. The final runs verified host admitted
+tools and strict accepted r27, revalidated tools and checked both host exits.
 
 ## Final-runtime actual evidence
 

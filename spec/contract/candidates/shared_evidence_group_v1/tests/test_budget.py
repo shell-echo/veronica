@@ -1,4 +1,4 @@
-"""Lossless capacity accounting, separate from complete integrity encoding."""
+"""Lossless capacity accounting and complete type-strict state comparisons."""
 import copy
 import unittest
 import admission as a

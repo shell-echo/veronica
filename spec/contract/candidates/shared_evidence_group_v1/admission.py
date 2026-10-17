@@ -87,8 +87,10 @@ class _Owner(f.Model):
         self._proofs=copy.deepcopy({} if proofs is None else proofs)
         super().__init__(config,history,schemas)
     def _integrity(self):
+        view=self._view();need(bounds.within_state(view,True),'state-limit')
         expected=_Owner(self.config,self._proofs,self._history,self.schemas)
-        need(digest(state(self._view()))==digest(state(expected._view())),'native-owner-integrity')
+        other=expected._view();need(bounds.within_state(other,True),'state-limit')
+        need(f.same(view,other),'native-owner-integrity')
     def _decision(self,kind,q,**extra):
         need(kind=='formal-admission','admission-only-profile')
         proof=self._proofs.get(f.command_digest(self.config_digest,q));need(proof is not None,'verified-proof-required')
@@ -110,14 +112,15 @@ class Model:
         need(type(history) in (list,tuple) and len(history)<=24,'history-limit')
         for event in history:
             before=len(self._events);self._push(event);need(len(self._events)==before+1,'duplicate-history')
-        digest(state(self._view()))
+        need(bounds.within_state(self._view(),self._closed),'state-limit')
     def _view(self):
         return dict(config=self.config,owner=self._owner._view(),events=self._events,observations=self._observations,
             receipt=self._receipt,seen=self._seen,invalid=self._invalid,last_pair=self._last_pair,bytes=self._bytes,now=self._now,applications=self._applications,closed=self._closed)
     def _integrity(self):
         need(type(self._owner) is _Owner,'native-owner-type')
+        view=self._view();need(bounds.within_state(view,self._closed),'state-limit')
         expected=Model(self.config['native'],self.config['purpose'],self._events)
-        need(digest(state(self._view()))==digest(state(expected._view())),'owned-composition-integrity')
+        need(f.same(view,expected._view()),'owned-composition-integrity')
     def _envelope(self,envelope):
         need(not self._closed,'owner-closed')
         self._owner.schemas.check(envelope,'envelope');q=envelope['request'];self._owner.schemas.check(q['data'],'admit')
@@ -328,12 +331,13 @@ class Model:
         except Exception as error:self._close(q['now'],error);raise
         if row['ref']!=receipt or receipt!=self._receipt:
             self.observe(envelope,freeze=freeze,module=module);need(False,'new-proof-observation-required')
-        before=digest(state(self._view()));staged=copy.deepcopy(self)
+        before=copy.deepcopy(self._view());staged=copy.deepcopy(self)
         try:result=staged._push(event);staged._integrity()
         except Exception as error:
             if not isinstance(error,ERRORS) or error.code in bounds.CAPACITY:self._close(q['now'],error)
             raise
-        need(before==digest(state(self._view())),'admission-owner-race')
+        need(bounds.within_state(self._view(),self._closed),'state-limit')
+        need(f.same(before,self._view()),'admission-owner-race')
         if fail_at=='before_commit':raise f.SimulatedCrash(False)
         self.__dict__=staged.__dict__
         if fail_at=='after_commit':raise f.SimulatedCrash(True)

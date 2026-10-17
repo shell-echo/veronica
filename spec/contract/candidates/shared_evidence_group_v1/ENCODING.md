@@ -18,8 +18,13 @@ Only companion admission capacity accounting uses `bounds.budget_state`: null,
 bool, integer and string retain native JSON types; each list/tuple/dictionary is
 tagged, string dictionary keys remain exact and other keys are encoded with their
 types. Every repeated proof, owner field and log entry remains represented. This
-changes the private capacity representation compared with scalar-wrapped `state`;
-it does not change `state()` integrity/race digests or native fact/proof codecs.
+changes the private capacity representation compared with scalar-wrapped `state`.
+Private integrity replays the complete owner and uses original CT45 `f.same` for
+type-strict full-state equality after complete type/resource validation; race
+comparison retains a deep copy of the complete original view. Detached native
+subtrees use the closure ceiling; the containing owner enforces its applicable
+ordinary/closed mode. No field or repeated entry is omitted. Legacy `state()` is
+diagnostic only; native fact/proof digest and length codecs remain unchanged.
 The projected count is never smaller than the complete logical view's count.
 Ordinary 180000 nodes/30 MiB and reserved closure 200000 nodes/32 MiB stay fixed;
 unsupported values, cycles and excessive depth are rejected. The raw view, old

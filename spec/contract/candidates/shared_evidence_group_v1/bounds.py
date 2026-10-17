@@ -24,7 +24,8 @@ def budget_state(value):
             if kind is dict:
                 if all(type(key) is str for key in item):
                     return ['dict',{project(key,depth+1):project(item[key],depth+1) for key in sorted(item)}]
-                return ['map',[[project(key,depth+1),project(item[key],depth+1)] for key in sorted(item,key=repr)]]
+                pairs=[[project(key,depth+1),project(child,depth+1)] for key,child in item.items()]
+                return ['map',sorted(pairs,key=lambda pair:base.l.a.raw(pair[0]))]
             return ['list' if kind is list else 'tuple',[project(child,depth+1) for child in item]]
         finally:active.remove(identity)
     return project(value,0)

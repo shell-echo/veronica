@@ -52,7 +52,9 @@ class BudgetProjectionTests(unittest.TestCase):
         self.assertEqual(restore(a.bounds.budget_state(large)),large)
 
     def test_unsupported_cycles_and_depth_cannot_hide_state(self):
-        for value in (1.5,b'bytes',object(),{frozenset({1}):'value'}):
+        class UnknownKey:
+            def __repr__(self):raise AssertionError('must reject without executing unknown repr')
+        for value in (1.5,b'bytes',object(),{frozenset({1}):'value'},{UnknownKey():'value'}):
             with self.assertRaises(a.ERRORS):a.bounds.budget_state(value)
         cycle=[];cycle.append(cycle)
         with self.assertRaises(a.ERRORS):a.bounds.budget_state(cycle)

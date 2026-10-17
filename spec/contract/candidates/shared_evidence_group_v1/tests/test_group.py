@@ -66,3 +66,13 @@ class GroupTests(unittest.TestCase):
         self.assertEqual(self.consume()['status'],'passed')
         with patch.object(self.native.evidence[1],'key_state','revoked'):self.rejects(self.consume)
         self.assertEqual(self.consume()['status'],'passed')
+
+    def test_z_actual_single_owner_revocation_retains_complete_log(self):
+        n=self.native;policy=n.evidence[0].policy;before=copy.deepcopy(policy.model.history())
+        result=policy.apply('revoke',now=2)
+        self.assertTrue(result['applied']);self.assertIsNone(policy.model.current_policy())
+        self.assertEqual(policy.model.history()[:len(before)],before)
+        self.assertEqual(len(policy.model.history()),len(before)+1)
+        self.assertIs(n.evidence[1].policy.model,policy.model)
+        self.rejects(lambda:self.consume(0));self.rejects(lambda:self.consume(1))
+        self.rejects(lambda:n.aggregate_adapter.consume(n.aggregate_receipt,2,n.aggregate_sources,**n.aggregate_live))

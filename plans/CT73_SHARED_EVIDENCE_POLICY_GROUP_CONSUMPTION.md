@@ -2,7 +2,7 @@
 
 ## Status and phases
 
-`in_progress / full-state-budget-repair`. Accepted r27 is the sole architecture.
+`in_progress / exact-state-integrity-repair`. Accepted r27 is the sole architecture.
 This revision locks the versioned seam before Contract writing. CT72 remains blocked
 until this companion passes its own acceptance and is explicitly selected there.
 
@@ -50,17 +50,32 @@ after union inspection. The protected key/access services remain original finite
 fixture services. Aggregate deployment consumption retains native CT52 GateAdapter.
 
 The actual terminal successor must remain on the original Root formal owner/head.
-Both complete runs reached 44 passes then rejected its second admission with
-`state-limit`. The companion's old budget input repeats type wrappers around every
-scalar in the complete internal view. This revision explicitly changes only that
-private capacity representation to a lossless typed-container projection: JSON
-scalars remain direct, list/tuple/dict containers remain distinct, and every key,
-value, event, proof and native owner field remains present. It is a material CT73
-capacity-accounting change, not merely a speed optimization. Original `state()`
-integrity/race digests, native owner limits/encodings and the ordinary/closure
-180000/200000-node and 30/32-MiB ceilings remain unchanged. The projection may not
-count fewer nodes than the complete logical view. No deduplication, history/proof
-truncation, capacity-escaping new owner, cache or native predicate replacement.
+Both earlier 45-method runs rejected its second admission at `state-limit`; the
+lossless typed-container budget projection now fits the complete logical view.
+Both subsequent 48-method runs passed 47 methods, then the same successor passed
+`_push` but failed during reconstruction: the old scalar-wrapped integrity digest
+exceeded the original native aggregate codec's 200000-node ceiling. No denied
+successor was committed in either run. Full logs and all fields remain retained.
+
+This revision explicitly reuses original CT45 `f.same` for private full-state
+integrity and race comparisons, replacing redundant scalar-wrapped whole-view
+hashes. Every integrity check still reconstructs the complete owner from full
+history and compares every field with exact Python types. Validate the complete
+current and reconstructed views with the lossless budget projection before
+comparison; unsupported objects, floats, cycles and over-budget state cannot
+reach custom equality or representation hooks. Ordinary/closure views retain
+180000/200000-node and 30/32-MiB limits; the detached native subtree uses the closure
+ceiling while its containing owner enforces its applicable stricter mode. Race
+checks retain a deep copy of the complete original view and compare it after
+staging. The constructor must check the applicable budget predicate's result,
+including closed-history reconstruction. No alias can conceal a nested mutation.
+
+The lossless projection retains distinct container types, every key, value, event,
+proof and native field, and cannot count fewer nodes than the logical view. Legacy
+`state()` remains diagnostic only. Native message/event/proof codecs, proof digest
+and length bindings, original owner predicates and limits, and closure reserve
+remain unchanged. No deduplication, history/proof truncation, capacity-escaping
+new owner, cache or native predicate replacement.
 
 ## Non-goals and alternatives
 
@@ -77,6 +92,11 @@ context adapter reuses original policy/evidence/Gate readers and changes only th
 scope of evidence resolution. General receipt/query revisions would expand original
 policy semantics; the finite companion avoids that unnecessary change. Native
 bounded JSON/schema/hash tools are reused; no external package is introduced.
+For private integrity, the original CT45 exact full-tree equality already preserves
+type and field identity without applying message encoding overhead to owner state.
+A new streaming hash would add an unnecessary codec; raising native codec ceilings
+or omitting repeated fields would weaken existing bounds. Reuse exact equality
+with explicit complete-state type/resource checks and full replay instead.
 
 ## Applicable authority and source locks
 
@@ -140,7 +160,12 @@ value/depth rejection, logical-node lower bound, ordinary limits and reserved
 closure capacity. Measure the actual old typed view, complete logical view and new
 budget projection at the second admission and retained closure. Re-run all affected
 capacity/replay paths and the full current/no-Git suite on the revised runtime;
-44 passes from the failed earlier runtime are not final revised-runtime evidence.
+previous failed-runtime passes are not final revised-runtime evidence. Before the
+actual Pair, cover exact type/field equality versus legacy state equality on small
+vectors, dict ordering, tuple keys, nested mutation and deep-copy race detection;
+constructor budget rejection, closure reserve/reconstruction and detached native
+unknown-value rejection must also pass. Preserve the actual same-Root denied,
+precise reconstruction and old-set current-consumption refusal assertions.
 
 ## Stops, rollback, deviations and remaining risks
 

@@ -2,7 +2,7 @@
 
 ## Current disposition
 
-`in_progress / full-state-budget-repair`. CT73 is not accepted and CT72 remains
+`in_progress / exact-state-integrity-repair`. CT73 is not accepted and CT72 remains
 blocked pending its accepted prerequisite and explicit input selection. Scope is
 one finite versioned two-Module group context and companion admission/lifecycle/set;
 original CT52/CT71 entry points and bytes remain pinned and unchanged.
@@ -87,6 +87,23 @@ owner/limits and all logs remain. A new owner for the same Root is forbidden.
 The previously measured Root/Leaf/set histories were respectively 164232/133491/
 535561 bytes and 9509/7705/29448 nodes; those are histories, not the complete view
 that failed the budget. Actual complete-view measurements remain pending.
+
+The revised 48-method current/no-Git runs each completed 47 passes and one terminal
+error, host exits 1/1, in 7965.009/7961.649 test seconds. Each built one Pair and did
+not retry. The new budget projection permitted the staged second admission; its
+subsequent complete reconstruction still encoded scalar-wrapped state for integrity
+and hit native `aggregate-nodes`. The denied successor was not committed and the
+old-set assertions were not reached. Before the successor, complete Root logical
+state had 34682 nodes; legacy typed encoding had 119116 nodes/929175 bytes and the
+lossless projection had 45278 nodes/662818 bytes. Post-denied metrics remain unproved.
+Full logs and the 1695-file byte-equal no-Git source export remain retained separately.
+
+The updated independent plan now locks original CT45 exact full-state equality for
+private integrity/race, with complete reconstruction and strict type/resource
+validation before comparison. Race capture is a complete deep copy. Native facts,
+proof digest/length encoding, original limits and full journals remain unchanged.
+This is a material integrity implementation change; cheap regression and fresh
+actual current/no-Git validation and exact-candidate final review are required.
 
 A separate admitted native diagnostic profiled one original Kernel current
 consume: 477,950,260 calls in 186.905 profiled seconds, including three Gate

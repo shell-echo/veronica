@@ -9,6 +9,7 @@ import admission as a
 import lifecycle as l
 import dependency
 import bounds
+import group
 ROOT=Path(__file__).resolve().parent
 f,m,p,c,need,digest=l.a.f,l.m,l.p,l.c,l.need,l.digest
 Rejection,ERRORS=l.Rejection,l.ERRORS
@@ -382,7 +383,7 @@ class Model:
         self.config=dict(native=copy.deepcopy(native_config),inputs=inputs())
         self._owner=_Owner(native_config);self._events=[];self._latest=None
         self._observations={};self._applications={};self._members={}
-        self._proposal_bindings={};self._invalid=[];self._now=0;self._closed=False
+        self._proposal_bindings={};self._group_seen={};self._invalid=[];self._now=0;self._closed=False
         need(type(history) in (tuple,list) and len(history)<=16,'event-limit')
         for event in history:
             count=len(self._events);self._push(event);need(len(self._events)==count+1,'duplicate-history')
@@ -390,7 +391,7 @@ class Model:
     def _view(self):
         return dict(config=self.config,owner=self._owner._view(),events=self._events,latest=self._latest,
             observations=self._observations,applications=self._applications,members=self._members,
-            proposal_bindings=self._proposal_bindings,invalid=self._invalid,now=self._now,closed=self._closed)
+            proposal_bindings=self._proposal_bindings,group_seen=self._group_seen,invalid=self._invalid,now=self._now,closed=self._closed)
 
     def _integrity(self):
             need(type(self._owner) is _Owner, 'native-owner-type')
@@ -427,6 +428,7 @@ class Model:
     def _graph_join(self,body,rows):
         status=[];by_package={digest(x['package']):(x,row['reading']) for x,row in zip(body['members'],rows)}
         proofs=[row['reading']['formal']['bp05'] for row in rows if row['reading']['formal'] is not None and row['reading']['formal']['bp05'] is not None]
+        group.policy_knowledge([proof['cuts'] for proof in proofs])
         if len(proofs)==2 and all(p['module'] is not None for p in proofs):
             binding=proofs[0]['evidence_group']
             need(binding is not None and all(p['evidence_group']==binding for p in proofs),'complete-evidence-group')
@@ -469,6 +471,9 @@ class Model:
         need(reading['source_cut']==m.ordered(sources),'complete-member-source-cut')
         need(reading['formal_status']==l.verdict(formal),'complete-formal-status')
         statuses.append(self._graph_join(body,rows))
+        proofs=[row['reading']['formal']['bp05'] for row in rows if row['reading']['formal'] is not None and row['reading']['formal']['bp05'] is not None]
+        self._group_seen=group.policy_knowledge([proof['cuts'] for proof in proofs],self._group_seen)
+        need(len(self._group_seen)<=64,'group-policy-slot-limit')
         status=l.verdict(statuses);key=digest(ref)
         if status!='permit' and key not in self._invalid:self._invalid.append(key)
         elif status=='permit' and key in self._invalid:status='unknown'
@@ -486,6 +491,8 @@ class Model:
                 need(type(model) is l.Model,'lifecycle-owner-type');model._integrity();owners.append((model,copy.deepcopy(model._view())))
             if bundle['formal'] is not None:
                 model=bundle['formal']['model'];need(type(model) is a.Model,'formal-owner-type');model._integrity();owners.append((model,copy.deepcopy(model._view())))
+        contexts=[bundle['formal']['module']['adapter'].group for bundle in members if bundle['formal'] is not None and bundle['formal']['module'] is not None]
+        need(not contexts or all(type(item) is group.Group and item is contexts[0] for item in contexts),'single-live-evidence-group')
         expected={digest(x['instance']) for x in body['members']}
         need(set(available)<=expected,'extra-member-bundle')
         rows=[];sources=[];statuses=[];formal=[]

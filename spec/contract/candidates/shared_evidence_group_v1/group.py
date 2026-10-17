@@ -20,6 +20,22 @@ def check_binding(binding):
     need(g.ordered([row['subject'] for row in binding['frames']])==binding['subjects'] and sorted(row['gate'] for row in binding['frames'])==binding['gates'],'group-binding-frame-closure')
 
 
+def policy_knowledge(cuts,prior=None):
+    """Exact same-read shared cuts plus a monotone cross-member high-water."""
+    known=copy.deepcopy({} if prior is None else prior);current={}
+    for proof in cuts:
+        need(type(proof) is dict,'group-policy-proof')
+        for name,cut in proof.items():
+            label=name[6:] if name.startswith('group:') else name
+            if not label.startswith('policy:'):continue
+            need(type(cut) is dict and set(cut)=={'config','journal'} and type(cut['journal']) is list and 1<=len(cut['journal'])<=48,'group-policy-cut')
+            need(label not in current or current[label]==cut,'group-shared-policy-cut')
+            old=known.get(label)
+            need(old is None or old['config']==cut['config'] and len(cut['journal'])>=len(old['journal']) and cut['journal'][:len(old['journal'])]==old['journal'],'group-policy-rollback')
+            current[label]=copy.deepcopy(cut)
+    known.update(current);return known
+
+
 class Group:
     """Protected live readers for one finite exact group, never current verdicts."""
     def __init__(self,members,sources):

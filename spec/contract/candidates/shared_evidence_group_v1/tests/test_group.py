@@ -69,10 +69,27 @@ class GroupTests(unittest.TestCase):
 
     def test_z_actual_single_owner_revocation_retains_complete_log(self):
         n=self.native;policy=n.evidence[0].policy;before=copy.deepcopy(policy.model.history())
+        before_cuts=n.group.cuts()
         result=policy.apply('revoke',now=2)
         self.assertTrue(result['applied']);self.assertIsNone(policy.model.current_policy())
         self.assertEqual(policy.model.history()[:len(before)],before)
         self.assertEqual(len(policy.model.history()),len(before)+1)
         self.assertIs(n.evidence[1].policy.model,policy.model)
+        after_cuts=n.group.cuts()
+        label=next(name for name in before_cuts if name.startswith('policy:'))
+        self.assertEqual(after_cuts[label]['journal'][:-1],before_cuts[label]['journal'])
         self.rejects(lambda:self.consume(0));self.rejects(lambda:self.consume(1))
         self.rejects(lambda:n.aggregate_adapter.consume(n.aggregate_receipt,2,n.aggregate_sources,**n.aggregate_live))
+
+    def test_cross_member_shorter_fork_and_later_rollback(self):
+        policy=self.native.evidence[0].policy.model
+        def cut(history):return dict(config=v.digest(policy.config),journal=[v.digest(row) for row in history])
+        label='policy:'+v.digest({name:policy.config[name] for name in ('gate','scope','purpose')})
+        original=cut(policy.history());shorter=cut(policy.history()[:-1])
+        fork=copy.deepcopy(original);fork['journal'][-1]=v.digest('forked actual slot')
+        first={label:original};same={'group:'+label:copy.deepcopy(original)}
+        known=v.policy_knowledge([first,same]);self.assertEqual(known,first)
+        for bad in (shorter,fork):
+            self.rejects(lambda:v.policy_knowledge([first,{label:bad}]),'group-shared-policy-cut')
+            self.rejects(lambda:v.policy_knowledge([{label:bad}],known),'group-policy-rollback')
+        self.assertEqual(v.policy_knowledge([],known),known)

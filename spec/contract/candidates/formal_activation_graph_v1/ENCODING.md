@@ -56,9 +56,13 @@ set reference or action replay is fresh eligibility.
 
 ## Bounds, failure and external premises
 
-The native aggregate codec remains 32 MiB, 200,000 nodes, depth 96. Group journals
-have at most 16 events; ordinary events use at most 30 MiB/180,000 nodes and reserve
-one event plus remaining native capacity for a private durable closed marker. It
+The native aggregate codec remains 32 MiB, 200,000 nodes, depth 96. Admission
+journals have at most 24 events and apply the bound to the original tagged complete
+state; lifecycle journals have at most 32 events and apply the bound to their
+config/event aggregate; group journals have at most 16 events with the same
+config/event aggregate bound. Ordinary storage uses at most 30 MiB/180,000 nodes
+and reserves one event plus remaining native capacity for a private durable closed
+marker at each new owner. It
 contains only monotone time and a closed reason discriminator. Capacity or an
 unverifiable fresh current proof closes observation/application/use permanently
 for that finite owner; imported history replays the closure. Oversized new proof

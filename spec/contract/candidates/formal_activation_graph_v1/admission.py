@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 import run as launcher
 import pins
+import bounds
 
 ROOT=Path(__file__).resolve().parent
 from shared import base
@@ -36,7 +37,7 @@ def digest(value):return 'sha256:'+hashlib.sha256(raw(value)).hexdigest()
 def inputs():
     from shared import check_source
     check_source()
-    paths=[ROOT/name for name in ('run.py','pins.py','shared.py','catalog.json','admission.py','dependency.py')]
+    paths=[ROOT/name for name in ('run.py','pins.py','shared.py','catalog.json','bounds.py','admission.py','dependency.py')]
     need(all(p.is_file() and not any(x.is_symlink() for x in (p,*p.parents)) for p in paths),'runtime-path')
     return dict(profile=PROFILE,files={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in paths})
 def owner_id(label):return 'ct71-admission:'+digest(inputs())[7:]+':'+label
@@ -90,19 +91,20 @@ class Model:
         need(native_config['owner_id'].startswith('ct71-admission:'+digest(inputs())[7:]+':'),'explicit-owner-profile')
         self.config=copy.deepcopy(dict(native=native_config,purpose=assessment_purpose,profile=PROFILE,inputs=inputs()))
         self._owner=_Owner(native_config);self._events=[];self._observations={};self._receipt=None
-        self._seen={};self._invalid=[];self._last_pair=None;self._bytes=0;self._now=0;self._applications={}
+        self._seen={};self._invalid=[];self._last_pair=None;self._bytes=0;self._now=0;self._applications={};self._closed=False
         need(type(history) in (list,tuple) and len(history)<=24,'history-limit')
         for event in history:
             before=len(self._events);self._push(event);need(len(self._events)==before+1,'duplicate-history')
         digest(state(self._view()))
     def _view(self):
         return dict(config=self.config,owner=self._owner._view(),events=self._events,observations=self._observations,
-            receipt=self._receipt,seen=self._seen,invalid=self._invalid,last_pair=self._last_pair,bytes=self._bytes,now=self._now,applications=self._applications)
+            receipt=self._receipt,seen=self._seen,invalid=self._invalid,last_pair=self._last_pair,bytes=self._bytes,now=self._now,applications=self._applications,closed=self._closed)
     def _integrity(self):
         need(type(self._owner) is _Owner,'native-owner-type')
         expected=Model(self.config['native'],self.config['purpose'],self._events)
         need(digest(state(self._view()))==digest(state(expected._view())),'owned-composition-integrity')
     def _envelope(self,envelope):
+        need(not self._closed,'owner-closed')
         self._owner.schemas.check(envelope,'envelope');q=envelope['request'];self._owner.schemas.check(q['data'],'admit')
         need(q['action']=='admit','admission-only-profile');need(q['now']>=self._now,'time-rollback')
         need(all(q[a]==self.config['native'][a] for a in ('actor','scope','policy','clock','epoch')),'request-context')
@@ -236,9 +238,17 @@ class Model:
         if proof['freeze'] is not None and proof['module'] is not None:return digest([proof['freeze']['ref'],proof['module']['result']['ref']])
         return self._last_pair
     def _push(self,event):
+        if type(event) is dict and event.get('kind')=='closed':
+            need(set(event)=={'kind','now','reason'} and event['reason'] in ('capacity','current-proof'),'closure-shape')
+            need(not self._closed and type(event['now']) is int and self._now<=event['now']<=9007199254740991,'closure-order')
+            need(len(self._events)<24,'closure-budget')
+            self._closed=True;self._receipt=None;self._now=event['now'];self._events.append(copy.deepcopy(event))
+            need(bounds.within(state(self._view()),True),'closure-budget')
+            return dict(status='closed',**NO_GRANTS)
+        need(not self._closed,'owner-closed')
         need(type(event) is dict and event.get('kind') in ('observation','admission'),'event-kind')
         need(set(event)==({'kind','envelope','proof'} if event['kind']=='observation' else {'kind','envelope','receipt'}),'event-shape')
-        q=self._envelope(event['envelope']);size=len(raw(event));need(len(self._events)<24 and self._bytes+size<=32*1024*1024,'history-limit')
+        q=self._envelope(event['envelope']);size=len(raw(event));need(len(self._events)<23 and self._bytes+size<=30*1024*1024,'history-limit')
         if event['kind']=='observation':
             row=event['proof'];p=row['payload'];need(set(p)=={'command','proof'} and p['command']==digest(event['envelope']),'observation-command')
             need(row==c.record('ct71-admission-proof-observation',digest([self.config,p]),p),'observation-digest')
@@ -270,23 +280,39 @@ class Model:
             result=dict(result,**{a:b for a,b in NO_GRANTS.items() if a not in result})
             result['fixture_admitted']=decision['outcome']=='admitted';result['fixture_denied']=decision['outcome']=='denied'
             self._applications[q['idempotency']]=dict(event=copy.deepcopy(event),result=copy.deepcopy(result))
-        self._events.append(copy.deepcopy(event));self._bytes+=size;self._now=q['now'];return copy.deepcopy(result)
+        self._events.append(copy.deepcopy(event));self._bytes+=size;self._now=q['now'];need(bounds.within(state(self._view())),'state-limit');return copy.deepcopy(result)
+    def _close(self,now,error):
+        if self._closed:return
+        staged=copy.deepcopy(self);staged._push(dict(kind='closed',now=max(now,self._now),reason='capacity' if getattr(error,'code',None) in bounds.CAPACITY else 'current-proof'));self.__dict__=staged.__dict__
     def observe(self,envelope,*,freeze=None,module=None):
-        self._integrity();proof=self._read(envelope,freeze,module);p=dict(command=digest(envelope),proof=proof)
-        row=c.record('ct71-admission-proof-observation',digest([self.config,p]),p)
-        staged=copy.deepcopy(self);result=staged._push(dict(kind='observation',envelope=copy.deepcopy(envelope),proof=row))
-        staged._integrity();self.__dict__=staged.__dict__;return result
+        self._integrity();q=self._envelope(envelope)
+        try:
+            proof=self._read(envelope,freeze,module);p=dict(command=digest(envelope),proof=proof)
+            row=c.record('ct71-admission-proof-observation',digest([self.config,p]),p)
+            staged=copy.deepcopy(self);result=staged._push(dict(kind='observation',envelope=copy.deepcopy(envelope),proof=row))
+            staged._integrity()
+        except (*ERRORS,OSError) as error:self._close(q['now'],error);raise
+        self.__dict__=staged.__dict__;return result
     def apply(self,envelope,receipt,*,freeze=None,module=None,fail_at=None):
         need(fail_at in (None,'before_commit','after_commit'),'fault-hook');self._integrity()
+        self._owner.schemas.check(envelope,'envelope')
         event=dict(kind='admission',envelope=copy.deepcopy(envelope),receipt=copy.deepcopy(receipt))
-        if envelope['request']['idempotency'] not in self._applications:
+        old=self._applications.get(envelope['request']['idempotency'])
+        if old is not None:
+            need(old['event']==event,'idempotency-conflict')
+            return dict(copy.deepcopy(old['result']),fixture_admitted=False,fixture_denied=False,historical_replay=True)
+        q=self._envelope(envelope)
+        try:
             fresh=self._read(envelope,freeze,module);p=dict(command=digest(envelope),proof=fresh)
             row=c.record('ct71-admission-proof-observation',digest([self.config,p]),p)
-            if row['ref']!=receipt or receipt!=self._receipt:
-                self.observe(envelope,freeze=freeze,module=module)
-                need(False,'new-proof-observation-required')
-        before=digest(state(self._view()));staged=copy.deepcopy(self);result=staged._push(event)
-        staged._integrity()
+        except (*ERRORS,OSError) as error:self._close(q['now'],error);raise
+        if row['ref']!=receipt or receipt!=self._receipt:
+            self.observe(envelope,freeze=freeze,module=module);need(False,'new-proof-observation-required')
+        before=digest(state(self._view()));staged=copy.deepcopy(self)
+        try:result=staged._push(event);staged._integrity()
+        except ERRORS as error:
+            if error.code in bounds.CAPACITY:self._close(q['now'],error)
+            raise
         need(before==digest(state(self._view())),'admission-owner-race')
         if fail_at=='before_commit':raise f.SimulatedCrash(False)
         self.__dict__=staged.__dict__

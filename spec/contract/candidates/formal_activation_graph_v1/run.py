@@ -119,7 +119,7 @@ assert shared.base._DRAFT.__dict__['check_schema'] is shared.base._META_DESCRIPT
 assert all(m.canonical is shared.base._GATE_CANONICAL for m in shared.base._CANONICAL_MODULES)
 sys.exit(not result.wasSuccessful())
 """
-    result = subprocess.run([str(python), '-I', '-S', '-B', '-c', code, str(site), str(ROOT), *tail],
+    result = subprocess.run([str(python), '-I', '-S', '-B', '-c', code, str(site), str(ROOT), str(ROOT / 'tests')],
                             cwd=REPO, env={'PATH': '/usr/bin:/bin', 'LC_ALL': 'C', 'LANG': 'C'})
     boundary.verify_tools(args.tool_root)
     return result.returncode

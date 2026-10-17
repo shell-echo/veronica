@@ -5,6 +5,7 @@ import hashlib
 from pathlib import Path
 import run as launcher
 import pins
+import bounds
 
 ROOT = Path(__file__).resolve().parent
 from shared import base
@@ -23,7 +24,7 @@ def inputs():
     from shared import check_source
     check_source()
     files = {}
-    for name in ('run.py', 'pins.py', 'shared.py','catalog.json', 'admission.py', 'dependency.py', 'lifecycle.py'):
+    for name in ('run.py', 'pins.py', 'shared.py','catalog.json','bounds.py', 'admission.py', 'dependency.py', 'lifecycle.py'):
         path = ROOT / name
         need(path.is_file() and not any(x.is_symlink() for x in (path, *path.parents)), 'runtime-path')
         files[name] = hashlib.sha256(path.read_bytes()).hexdigest()
@@ -137,7 +138,7 @@ class Model:
         self._owner = (_Module if role == 'module' else _Provider)(native_config, history=seed)
         self._events = []; self._latest = None; self._observations = {}; self._applications = {}
         self._seen = {}; self._source_heads = {}; self._source_outcomes = {}; self._invalid = []
-        self._now = 0; self._admission = None
+        self._now = 0; self._admission = None;self._closed=False
         need(type(history) in (list, tuple) and len(history) <= 32, 'event-limit')
         for event in history:
             count = len(self._events); self._push(event); need(len(self._events) == count + 1, 'duplicate-history')
@@ -147,7 +148,7 @@ class Model:
         return dict(config=self.config, owner=self._owner._view(), events=self._events, latest=self._latest,
                     observations=self._observations, applications=self._applications, seen=self._seen,
                     source_heads=self._source_heads, source_outcomes=self._source_outcomes,
-                    invalid=self._invalid, now=self._now, admission=self._admission)
+                    invalid=self._invalid, now=self._now, admission=self._admission, closed=self._closed)
 
     def _integrity(self):
         cls = _Module if self.config['role'] == 'module' else _Provider
@@ -156,6 +157,7 @@ class Model:
         need(m.same(self._view(), other._view()), 'owned-state-integrity')
 
     def _envelope(self, envelope, historical=False):
+        need(not self._closed or historical,'owner-closed')
         self._owner.schemas.check(envelope, 'envelope'); q = envelope['request']
         api = m if self.config['role'] == 'module' else p
         self._owner.schemas.check(q['data'], m.DATA[q['action']] if api is m else q['action'])
@@ -237,7 +239,7 @@ class Model:
         if live is None:
             need(envelope['module'] is None, 'missing-live-module'); return
         need(type(live) is Model and live.config['role'] == 'module', 'module-owner-type')
-        live._integrity(); proof = live._proof()
+        live._integrity(); need(not live._closed, 'module-owner-closed'); proof = live._proof()
         need(m.same(envelope['module'], proof), 'exact-module-proof')
         cfg = live.config['native']
         need(all(m.same(cfg[k], self.config['native'][k]) for k in ('actor', 'scope', 'environment', 'purpose', 'clock', 'epoch', 'test_context', 'lineage')), 'module-provider-context')
@@ -333,6 +335,13 @@ class Model:
         return reading
 
     def _push(self, event):
+        if type(event) is dict and event.get('kind')=='closed':
+            need(set(event)=={'kind','now','reason'} and event['reason'] in ('capacity','current-proof'),'closure-shape')
+            need(not self._closed and type(event['now']) is int and self._now<=event['now']<=9007199254740991,'closure-order')
+            need(len(self._events)<32 and bounds.within([self.config,self._events,event],True),'closure-budget')
+            self._closed=True;self._latest=None;self._now=event['now'];self._events.append(copy.deepcopy(event))
+            return dict(status='closed',**NO_GRANTS)
+        need(not self._closed,'owner-closed')
         need(type(event) is dict and event.get('kind') in ('observation', 'application'), 'event-shape')
         digest(event)
         envelope = event['envelope']
@@ -369,30 +378,41 @@ class Model:
             output = self._owner._execute(envelope)
             output.update(NO_GRANTS); output['historical_replay'] = False
             self._applications[q['idempotency']] = dict(event=copy.deepcopy(event), result=copy.deepcopy(output))
-        need(len(self._events) < 32, 'event-limit')
+        need(len(self._events) < 31 and bounds.within([self.config,self._events,event]), 'event-limit')
         self._events.append(copy.deepcopy(event)); self._now = q['now']
         return copy.deepcopy(output)
 
-    def observe(self, envelope, *, formal=None, module=None):
-        self._integrity(); reading = self._read(envelope, formal, module)
-        row = _observation(self.config, envelope, reading)
-        staged = copy.deepcopy(self); output = staged._push(dict(kind='observation', envelope=copy.deepcopy(envelope), reading=row))
-        staged._integrity(); self.__dict__ = staged.__dict__; return output
-
-    def apply(self, envelope, receipt, *, formal=None, module=None, fail_at=None):
-        need(fail_at in (None, 'before_commit', 'after_commit'), 'fault-hook'); self._integrity()
-        event = dict(kind='application', envelope=copy.deepcopy(envelope), receipt=copy.deepcopy(receipt))
-        replay = self._applications.get(envelope['request']['idempotency'])
-        if replay is None:
-            reading = self._read(envelope, formal, module)
-            row = _observation(self.config, envelope, reading)
-            if row['ref'] != receipt or receipt != self._latest:
-                self.observe(envelope, formal=formal, module=module); need(False, 'new-observation-required')
-        before = copy.deepcopy(self._view()); staged = copy.deepcopy(self); output = staged._push(event)
-        staged._integrity(); need(m.same(before, self._view()), 'lifecycle-owner-race')
-        if fail_at == 'before_commit': raise m.SimulatedCrash(False)
-        self.__dict__ = staged.__dict__
-        if fail_at == 'after_commit': raise m.SimulatedCrash(True)
+    def _close(self,now,error):
+        if self._closed:return
+        staged=copy.deepcopy(self);staged._push(dict(kind='closed',now=max(now,self._now),reason='capacity' if getattr(error,'code',None) in bounds.CAPACITY else 'current-proof'));self.__dict__=staged.__dict__
+    def observe(self,envelope,*,formal=None,module=None):
+        self._integrity();q=self._envelope(envelope)
+        try:
+            reading=self._read(envelope,formal,module);row=_observation(self.config,envelope,reading)
+            staged=copy.deepcopy(self);output=staged._push(dict(kind='observation',envelope=copy.deepcopy(envelope),reading=row));staged._integrity()
+        except (*ERRORS,OSError) as error:self._close(q['now'],error);raise
+        self.__dict__=staged.__dict__;return output
+    def apply(self,envelope,receipt,*,formal=None,module=None,fail_at=None):
+        need(fail_at in (None,'before_commit','after_commit'),'fault-hook');self._integrity()
+        self._owner.schemas.check(envelope,'envelope')
+        event=dict(kind='application',envelope=copy.deepcopy(envelope),receipt=copy.deepcopy(receipt))
+        old=self._applications.get(envelope['request']['idempotency'])
+        if old is not None:
+            need(old['event']==event,'idempotency-conflict');return dict(copy.deepcopy(old['result']),historical_replay=True)
+        q=self._envelope(envelope)
+        try:reading=self._read(envelope,formal,module);row=_observation(self.config,envelope,reading)
+        except (*ERRORS,OSError) as error:self._close(q['now'],error);raise
+        if row['ref']!=receipt or receipt!=self._latest:
+            self.observe(envelope,formal=formal,module=module);need(False,'new-observation-required')
+        before=copy.deepcopy(self._view());staged=copy.deepcopy(self)
+        try:output=staged._push(event);staged._integrity()
+        except ERRORS as error:
+            if error.code in bounds.CAPACITY:self._close(q['now'],error)
+            raise
+        need(m.same(before,self._view()),'lifecycle-owner-race')
+        if fail_at=='before_commit':raise m.SimulatedCrash(False)
+        self.__dict__=staged.__dict__
+        if fail_at=='after_commit':raise m.SimulatedCrash(True)
         return output
 
     def _proof(self):
@@ -401,13 +421,13 @@ class Model:
         return dict(config=copy.deepcopy(self.config['native']), history=copy.deepcopy(history), receipt=copy.deepcopy(receipt))
 
     def proof(self):
-        self._integrity(); need(self.config['role'] == 'module', 'module-proof-only'); return self._proof()
+        self._integrity();need(not self._closed,'owner-closed'); need(self.config['role'] == 'module', 'module-proof-only'); return self._proof()
     def native(self): self._integrity(); return copy.deepcopy(self._owner)
     def history(self): self._integrity(); return copy.deepcopy(self._events)
     def snapshot(self): self._integrity(); return copy.deepcopy(self._view())
     def resolve(self, ref): self._integrity(); return copy.deepcopy(self._owner._resolve(ref))
     def status(self):
-        self._integrity(); result = self._owner.status(); result.update(NO_GRANTS); return result
+        self._integrity(); result = self._owner.status(); result.update(NO_GRANTS);result['closed']=self._closed; return result
 
 
 if __name__ == '__main__':

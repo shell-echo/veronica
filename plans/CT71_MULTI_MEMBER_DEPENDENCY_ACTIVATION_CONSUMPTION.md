@@ -151,3 +151,19 @@ independent BP03/BP04 producers remain premises. The versioned two-node result
 will not prove arbitrary graphs, wider deployment/production consumers, durable
 concurrency or full Contract/Application. Remaining work and each phase's actual
 result must be recorded before acceptance.
+
+## Early review correction
+
+The first candidate reused admission/lifecycle budget rejection unchanged. Early
+security review found that a larger new adverse proof could fail staged storage,
+leaving insufficient retained high water to reject a later smaller old proof.
+Group-only closure cannot repair that upstream owner. The development smoke was
+interrupted after both actual Module Gates were built; it is not final evidence.
+Add reserved, durable closure to every new owner before further validation.
+Admission keeps the original tagged full-state native bound, lifecycle the original
+config/event aggregate bound; ordinary storage reserves native capacity for one
+small final marker. Closed owners retain history/records and explicit historical
+replay but cannot supply fresh proofs or reopen from old sources. Do not raise
+native bounds, silently discard an adverse observation or alter old entry points.
+Test rejected new adverse proof followed by old-source retry and reconstruction
+at each layer, including closure before a first admission.

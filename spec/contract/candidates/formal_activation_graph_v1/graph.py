@@ -77,7 +77,7 @@ def inputs():
     from shared import check_source
     check_source()
     files = {}
-    for name in ('run.py','pins.py','shared.py','catalog.json','admission.py','dependency.py','lifecycle.py','graph.py'):
+    for name in ('run.py','pins.py','shared.py','catalog.json','bounds.py','admission.py','dependency.py','lifecycle.py','graph.py'):
         path = ROOT / name
         need(path.is_file() and not any(x.is_symlink() for x in (path, *path.parents)), 'runtime-path')
         files[name] = hashlib.sha256(path.read_bytes()).hexdigest()

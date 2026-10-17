@@ -150,7 +150,7 @@ class Harness:
                                adapter=self.chain.adapter, gate_receipt=self.chain.receipt,
                                sources=self.chain.sources, live=self.chain.live)
             stage('freeze decision ready')
-    
+
         else:
             for name in ('chain','now','kernel','kernel_ref','kernel_gate','freeze_fixture','freeze_live','freeze_ref','freeze_receipt','freeze'):
                 setattr(self,name,getattr(self.base,name))

@@ -4,7 +4,7 @@
 已 `accepted / shared-evidence-group-consumption-closed`。保留单一策略 owner／完整日志，完成无损预算和原 CT45
 全状态精确比较修订。当前／无 Git 各 **52/52** 通过、父进程退出码 **0/0**；同一 Root denied
 已提交并精确重建，旧集合停止当前消费。未提高限额或截断证明；最终两份独立复审均 **0/0/0**，本切片剩余 **0 项**。本地提交，未推送；
-CT72 尚须显式选择 accepted 输入并独立恢复验证。
+CT72 已显式选择 accepted 输入并恢复验证，现因完整证明历史容量受阻。
 
 [CT72 CT55 对 CT71 两成员／非空依赖正式集合的消费](CT72_PRODUCTION_DEPENDENCY_ACTIVATION_CONSUMPTION.md)
 当前 `blocked / production-proof-history-capacity-gap`。accepted CT73 的显式接入已越过旧策略阻塞；

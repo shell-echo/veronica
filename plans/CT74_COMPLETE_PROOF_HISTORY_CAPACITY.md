@@ -72,6 +72,15 @@ Any finite custom adapter must be justified by the measured mismatch and reuse
 mature encoding/hash/storage primitives, without a new package or service.
 The exact choice and its limits are locked only after phase 1 measurements.
 
+The currently authorized node/byte accounting is the original complete expanded
+`[history, event]`, including every repeated occurrence. Keeping the same numbers
+only for a shared-storage envelope while permitting a larger complete expansion
+would change the capacity rule. It is not an equivalent count or an optimization
+within the existing expanded-history limit. If the measured complete candidate
+exceeds that limit, phase 2 requires an explicit owner decision on this constraint;
+without that decision preserve the original refusal and CT72 block. A finite sum
+of per-event bounds cannot silently replace the existing whole-history ceiling.
+
 ## Applicable authority and implementation inputs
 
 Root AGENTS, STATUS, index, current CT72 blocked plan/review and accepted CT73 plan/

@@ -11,8 +11,11 @@
 原第三观察189477节点／3411562字节、完整捕获及明确的存储／展开计费选择保留。
 
 CT72 [CT55 对 CT71 两成员／非空依赖集合的生产消费](plans/CT72_PRODUCTION_DEPENDENCY_ACTIVATION_CONSUMPTION.md)
-当前 `in_progress / ct74-corrected-positive-verification`，尚未接受。计划已锁定显式选择重新接受的CT74字节，
-其余119份输入不变，全部36个方法及原断言保持。先完成新输入边界，再恢复完整当前／无Git实际验证。
+当前 `in_progress / current-owner-journal-fixture-correction`，尚未接受。计划已锁定显式选择重新接受的CT74字节，
+其余119份输入不变。修正容量后的当前运行18项通过，第19项因用例在观察禁用后又供给旧Leaf短日志，
+被原生 owner-history-rollback 拒绝；主机1，完整错误保留。已先锁定只修该用例的独立计划，
+保持原断言并增加旧日志持久关闭反例；运行时／夹具／锁／预算不变。无Git旧导出只继续未改方法，
+在已知失败方法入口停止。后续新鲜执行18项并核对源码及共享状态隔离，明确报告18＋18组合，非单次全绿。
 被主动中断的旧输入当前15/36、无Git12/36只作部分旧证据，全部进程已结束且完整日志保留。
 新鲜验证、最终独立复审和CT72本地接受仍待完成；不推送。
 前置 [CT73 共享证据策略组消费](plans/CT73_SHARED_EVIDENCE_POLICY_GROUP_CONSUMPTION.md)

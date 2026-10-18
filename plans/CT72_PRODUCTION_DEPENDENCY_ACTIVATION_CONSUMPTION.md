@@ -2,7 +2,7 @@
 
 ## Status and phases
 
-`in_progress / ct74-corrected-positive-verification`. The owner authorizes implementation,
+`in_progress / current-owner-journal-fixture-correction`. The owner authorizes implementation,
 verification, final independent review and local commits; no push. This plan is
 indexed before Contract writes. The principal owns architecture, critical joins,
 implementation, integration and final acceptance. Narrow read-only assessment and
@@ -385,3 +385,73 @@ after current's first actual positive passes. Old interrupted runs are preserved
 partial evidence and not passes for this input. Do not run historical diagnostic
 modes pinned to obsolete CT72 files. Final independent reviews/local acceptance
 remain required. No push; complete Contract/Application remains unfinished.
+
+## Actual current-journal fixture correction and locked continuation
+
+The corrected-capacity current run passed18 methods, then failed the Leaf-disable
+method: after observing the actual disabled Leaf's longer Module journal and
+restoring its adverse knowledge, default Harness.apply('replace') rebuilt a bundle
+from the original shorter Leaf journal. The accepted group owner correctly rejects
+owner-history-rollback; consumer observation durably closes. This is a test-input
+error, not authority to relax that guard or change CT74/native runtime. Host exits1;
+19 methods attempted,18 passed,17 not executed. Complete original error/log remains.
+Both uninvolved read-only assessments confirm the cause and correction scope.
+
+Before test writing, lock only that method's correction. A fresh replacement
+request must explicitly rebuild both-member inputs from the same changed Leaf;
+retain every original unknown/unresolved, new-decision, immutable-old-approved and
+NO_GRANTS assertion. Independently reconstruct the observed adverse prefix and
+prove the old default journal causes exactly owner-history-rollback, durable
+closed/invalidated state, full-carriage reconstruction equality and continued
+refusal. Do not let this deliberate rollback branch contaminate the current-input
+replacement branch. No owner, guard, policy slot, runtime, fixture, pin, schema,
+configuration, budget, run.py or other method changes.
+
+Verification may transparently combine unchanged-method results: current18 passes
+from the failed parent plus18 fresh selected methods below; independent no-Git may
+retain the same first18 unchanged methods from its in-flight original export and
+stop at the known failing method entry, then run these18 against a new exact test
+export. It must not execute the known bad replacement again. If an earlier failure
+occurs, stop and audit the affected route. Preserve raw failure/intentional-stop
+parent codes; never call these two batches a single36-method all-green run.
+
+The consumer runtime, original runner, all120 input pins and fixture bytes must be
+identical. Compare exact source segments/AST of the other35 methods and all shared
+class/module setup. Prove prefix isolation by inspecting original fresh Harness
+copies, read-only upstream set/Gate/freeze/Evaluation consumption and the temporary
+environment clone/restoration; additionally snapshot complete native Chain owner
+views and projection/template inputs around each fresh selected method, excluding
+pure schema/construction caches. Any actual shared-authority/template mutation
+stops evidence reuse. File changes in later deliberate evidence-loss tests must be
+restored before method return. No current verdict is cached.
+
+Use an external Repository verification helper only in owned .checks: verify the
+same admitted tool root and strict accepted r27 through the unchanged trusted
+launcher, import the same runtime/test module and construction-cache scope,
+discover36 unique original methods, and select exactly these18 by fixed names.
+No arbitrary skip flag or production source change. Keep ordinary full36 CLI
+available unchanged. Each fresh context constructs one Chain only, failfast, with
+full raw logs, per-method timing, source checks before/after and parent exits.
+Final dual exact-candidate review must independently approve the combination and
+source/isolation evidence; otherwise do not accept CT72.
+
+Fixed fresh methods:
+
+- `test_current_leaf_dependency_disable_cannot_restore_old_eligibility`
+- `test_denied_authorization_preserves_observation_without_approval`
+- `test_exhausted_ordinary_budget_latches_reserved_stop`
+- `test_genuine_set_successor_is_observed_before_old_owner_is_refused`
+- `test_harness_templates_do_not_share_mutable_proofs`
+- `test_live_evidence_loss_during_inspect_stops_after_restoration`
+- `test_missing_inspection_dominates_negative_policy`
+- `test_missing_member_is_unknown_not_a_synthetic_positive`
+- `test_native_qualification_requires_both_exact_module_gate_predecessors`
+- `test_old_owner_configuration_and_closed_shapes`
+- `test_ordinary_reader_failure_and_base_interruption_have_distinct_semantics`
+- `test_ordinary_staging_failure_after_unknown_read_closes_before_and_after_approval`
+- `test_owner_prefix_rollback_and_tampered_reconstruction`
+- `test_partial_member_reduction_failure_cannot_discard_new_adverse_source`
+- `test_partial_native_private_read_failure_closes_without_complete_reading`
+- `test_restoration_rechecks_set_tick_action_proposal_and_context`
+- `test_same_tick_current_proof_loss_latches_stop_and_cannot_revive`
+- `test_stale_cas_does_not_remove_observed_adverse_knowledge`

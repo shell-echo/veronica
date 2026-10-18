@@ -12,9 +12,11 @@
 CT72 已选择 CT73；CT74 资源修正重新接受后正显式恢复验证，尚未接受。
 
 [CT72 CT55 对 CT71 两成员／非空依赖正式集合的消费](CT72_PRODUCTION_DEPENDENCY_ACTIVATION_CONSUMPTION.md)
-当前 `in_progress / ct74-corrected-positive-verification`，尚未接受。
+当前 `in_progress / current-owner-journal-fixture-correction`，尚未接受。
 计划已锁定显式更新重新接受的CT74字节输入；保留其余119份输入、全部36方法和原断言。
-先新鲜边界，再完整当前／无Git实际验证及最终独立复审。两条旧中断运行完整日志保留，仅部分旧证据。
+新容量实际运行18项通过，第19项测试重新供给旧Leaf短日志，被原生owner-history-rollback拒绝。
+计划已锁定只修该用例并保留／加强全部必要断言；运行时／夹具／120份锁不变。
+按明确方法级18＋18组合策略新鲜验证与最终双审，不能称单次全绿。全部失败／中断日志保留。
 
 [CT71 多成员／非空依赖正式激活集合消费](CT71_MULTI_MEMBER_DEPENDENCY_ACTIVATION_CONSUMPTION.md)
 已 `accepted / multi-member-dependency-consumption-closed`，三个阶段完成，本切片剩余 **0 项**。

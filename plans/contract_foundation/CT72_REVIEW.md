@@ -2,7 +2,7 @@
 
 ## Current outcome
 
-`in_progress / ct74-corrected-positive-verification`, not accepted. The plan explicitly
+`in_progress / current-owner-journal-fixture-correction`, not accepted. The plan explicitly
 selects accepted CT74 codec bytes and v2 input/encoding before consumer writing.
 The same owner will retain complete logical history and checked owned carriage;
 all34 original methods plus two cheap owner tests remain required. CT73/CT74's
@@ -220,3 +220,19 @@ independent export equals execution-time tracked bytes and contains no .git,
 ct74-byte-boundaries-current/no-git.log and no-git-ct74-byte-export.json in the
 owned evidence area. Complete36-method actual validation and both final reviews
 remain required; old interrupted successes are not corrected-runtime passes.
+
+## Actual Leaf journal rollback counterexample
+
+Corrected-capacity current19-method run has18 passes and one error, host1 after
+5748.99s, test5746.287s, RSS493535232 bytes, zero swaps. First actual positive
+passes730.280s; absent proof56.615s; action capacity close756.934s; environment
+revocation596.603s; member binding substitution68.518s; crash/replay/successor
+699.413s. The failed Leaf-disable method777.808s supplies the old shorter Module
+journal at replacement after recording the actual disabled Leaf's newer journal;
+accepted group graph correctly refuses owner-history-rollback. Complete error and
+prior passes remain in ct74-byte-full-current.log, not an all-green result.
+Both uninvolved assessments confirm a test-input correction only. The indexed
+plan locks preserved current-input unresolved/no-revival assertions, additional
+old-journal closed replay, unchanged runtime/fixtures/pins/runner and transparent
+method-level continuation with source/isolation checks. This evidence strategy
+requires final independent review; no CT72 acceptance follows yet.

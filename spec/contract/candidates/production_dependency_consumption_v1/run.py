@@ -129,7 +129,7 @@ with v.u.base.validation_construction_cache():
         def stopTest(self,test):
             super().stopTest(test);self.stream.writeln('ct72 method elapsed %.3fs'%(time.monotonic()-self.began))
     print('ct72 discovered 36 unique methods; running %d methods'%len(found),file=sys.stderr,flush=True)
-    result=unittest.TextTestRunner(verbosity=2,resultclass=TimedResult).run(unittest.TestSuite(found))
+    result=unittest.TextTestRunner(verbosity=2,resultclass=TimedResult,failfast=True).run(unittest.TestSuite(found))
     good=result.wasSuccessful()
 assert v.u.base._DRAFT.__dict__['check_schema'] is v.u.base._META_DESCRIPTOR
 assert all(module.canonical is v.u.base._GATE_CANONICAL for module in v.u.base._CANONICAL_MODULES)

@@ -510,14 +510,15 @@ class Model:
             self._activation_seen[label] = journal
             native_status='unknown'
             if proof['reading'] is not None:
+                # The private native reducer requires a validated consume command.
+                q = model._envelope(proof['envelope'])
+                need(q['action'] == 'consume' and q['now'] == request['now'] and
+                     q['data']['proposal'] == body['proposal'], 'observed-set-command')
                 native_status=model._knowledge(proof['reading'],proof['envelope'])
             known = self._activation_states.get(label)
             if known is not None:
                 for name, value in known.items(): setattr(model, name, copy.deepcopy(value))
             if proof['reading'] is not None:
-                q = model._envelope(proof['envelope'])
-                need(q['action'] == 'consume' and q['now'] == request['now'] and
-                     q['data']['proposal'] == body['proposal'], 'observed-set-command')
                 need(body['scope'] == self.config['scope'], 'observed-set-scope')
                 for row in _member_readings(body,proof['reading']):
                     config=row['module_config']

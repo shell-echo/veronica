@@ -2,7 +2,7 @@
 
 ## Status and phases
 
-`blocked / restore-envelope-before-knowledge`. The owner authorizes implementation,
+`in_progress / restore-envelope-validation-correction`. The owner authorizes implementation,
 verification, final independent review and local commits; no push. This plan is
 indexed before Contract writes. The principal owns architecture, critical joins,
 implementation, integration and final acceptance. Narrow read-only assessment and
@@ -532,3 +532,24 @@ per process, no automatic reconstruction, full raw logs/times/source guards/exit
 Start no-Git actual only after current's full positive passes. No CT71/CT74
 independent suites need rerunning without relevant upstream changes. Final dual
 exact-candidate reviews and local acceptance remain required; no push.
+
+## Confirmed traceback and correction dispatch
+
+The complete actual traceback confirms KeyError('payload') through CT72
+_observe_event -> CT73 graph._knowledge/_shape -> original _proposal_body.
+The old current parent exits1 after10139.56s:17 complete methods passed, the
+restoration method has one action subTest error. Eighteen shared-state checks
+passed, which does not convert that method error into success. The old no-Git
+parent exits254 after5803.67s:5 complete methods passed; its interrupted sixth
+method only ran the finally invariance check. All owned processes ended and
+all raw logs remain. None of these old-input results accepts the new source.
+
+Both minimal old-source probes reproduce the defects without a Chain: the real
+native schema rejects the malformed assemble command, whereas the isolated CT72
+restore call enters knowledge and raises KeyError; the exact runner AST executes
+later subcases and another method with failfast absent. The restore vector
+explicitly bypasses unrelated outer joins and makes no positive proof claim.
+Implementation may now move only the existing reading-present command validation
+before first knowledge and set run.py failfast=True. Repeat both identical cheap
+probes, retain the actual malformed-action assertion and all36 original methods,
+then perform the fresh-input full validation and final reviews specified above.

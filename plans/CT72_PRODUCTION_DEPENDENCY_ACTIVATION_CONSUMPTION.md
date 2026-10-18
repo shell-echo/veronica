@@ -2,7 +2,7 @@
 
 ## Status and phases
 
-`in_progress / current-owner-journal-fixture-correction`. The owner authorizes implementation,
+`blocked / restore-envelope-before-knowledge`. The owner authorizes implementation,
 verification, final independent review and local commits; no push. This plan is
 indexed before Contract writes. The principal owns architecture, critical joins,
 implementation, integration and final acceptance. Narrow read-only assessment and
@@ -489,3 +489,46 @@ if they disagree. Recheck both discovery/tool/source guards and uninvolved helpe
 preflight. Only then one fresh Chain per context; keep the actual first corrected
 method+isolation success prerequisite before fresh no-Git construction. Never call
 this failed helper attempt a domain test pass or hide its extra cold construction.
+
+## Restore-envelope validation before native knowledge
+
+The old-input fresh current run passed15 complete actual methods, then its
+restoration method reported ERROR in the action subTest. The original traceback
+is still pending while the already-entered remaining methods finish; this error
+is not a passed method, even if its separate shared-state fingerprint passes.
+Two uninvolved source assessments identify a P2 ordering defect: _observe_event
+calls native _knowledge before native _envelope and the exact consume/tick/
+proposal binding. Changing consume to assemble leaves a reference where native
+proposal parsing expects a complete record. The expected KeyError still needs
+confirmation against the complete raw traceback. Construction fails, not grants,
+but typed rejection and restore-input discipline are missing.
+
+The auxiliary runner also failed to stop on subTest errors: overriding addError/
+addFailure does not cover addSubTest. The actual current process is retained only
+to obtain its stored error traceback. The independently verified no-Git native
+process was intentionally stopped after5 complete fresh methods, before the known
+bad restoration method; host254, full raw interruption and PID checks retained.
+No old CT72 result may be called final acceptance. CT74 remains independently
+accepted and all original upstream bytes/120 pins remain protected.
+
+Before implementation, lock this correction to the existing CT72 whitelist.
+Confirm the complete traceback; move the existing native _envelope and exact
+consume/now/proposal checks before the first _knowledge call. Retain native
+knowledge, prior consumer knowledge, staged second reduction, full histories,
+all original36 methods and necessary assertions. Do not change CT73/native
+helpers, accept KeyError in the test, widen exception catches or alter budgets.
+Set the original run.py TextTestRunner failfast=True so subTest failures also
+stop and report their trace. Repair any future external continuation helper
+separately; the new final runs use the unchanged36-method discovery/full suite.
+
+Changing either core file changes inputs().contract_digest. Preserve old logs
+only as diagnostic/regression evidence; the old18+18 combination cannot verify
+this new input identity. Do not restore old configs/carriages as new input.
+First cheaply reproduce the native envelope/restore ordering with exact source
+and real native schema boundaries, and test the real runner's subTest failfast
+behavior without constructing a Chain. Then run fresh12 cheap boundaries and
+complete current/no-Git36-method suites on the final exact new source. One Chain
+per process, no automatic reconstruction, full raw logs/times/source guards/exits.
+Start no-Git actual only after current's full positive passes. No CT71/CT74
+independent suites need rerunning without relevant upstream changes. Final dual
+exact-candidate reviews and local acceptance remain required; no push.

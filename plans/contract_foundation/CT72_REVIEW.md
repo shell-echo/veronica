@@ -2,13 +2,25 @@
 
 ## Current outcome
 
-`in_progress / current-owner-journal-fixture-correction`, not accepted. The plan explicitly
-selects accepted CT74 codec bytes and v2 input/encoding before consumer writing.
-The same owner will retain complete logical history and checked owned carriage;
-all34 original methods plus two cheap owner tests remain required. CT73/CT74's
-finite acceptance does not establish new CT72 positives. Integration, complete
-current/no-Git36-method verification and final uninvolved reviews remain pending.
-All blocked evidence below describes the original encoding, not the new profile.
+`blocked / restore-envelope-before-knowledge`, not accepted. Current fresh
+continuation passed15 actual methods; restoration action subTest then reported
+ERROR. Its complete traceback is pending; the already-entered tail methods run
+only to preserve that stored error report. A passing invariance check does not
+make the errored method pass. The auxiliary runner's missing subTest failfast
+explains why it continued. No-Git was intentionally stopped after5 fresh passes,
+host254, before the known error; all of its owned processes ended.
+
+Two uninvolved read-only source assessments identify P2: CT72 enters native
+_knowledge before native envelope and exact consume/tick/proposal validation.
+The assemble mutation leaves a ref where proposal parsing expects payload; the
+expected KeyError still awaits raw traceback confirmation. This is restore-input
+reliability, not evidence of an accepted malformed history or grant. The indexed
+plan locks a minimal guard-order and run.py failfast correction, preserving all
+36 methods, original assertions, upstream120 pins, full logs and limits. Core
+source changes alter contract_digest, so prior CT72 passes cannot accept the new
+input. Cheap exact native regressions, fresh full current/no-Git verification,
+final dual reviews and local acceptance remain required. CT74 is independently
+accepted; no push. The older records below are diagnostic history only.
 
 ## Actual failed full run
 

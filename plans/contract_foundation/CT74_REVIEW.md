@@ -99,8 +99,12 @@ numeric ceilings and canonical output remain unchanged.
 
 Complete actual captured five-event bytes remain identical: expanded189476 nodes /
 3411560 bytes, stored130650 /2341515. Complete original closed history and near-1M
-expansion/alias isolation pass. The independent export has1708 byte-equal tracked
-files and no .git, .venv or artifacts. Raw logs codec-byte-current/no-git.log and
+expansion/alias isolation pass. The independent export contains1708 tracked
+files, byte-equal to the workspace at execution, and no .git, .venv or artifacts.
+All runtime/fixture/test files match the exact candidate. Three result documents
+(this review, the CT74 plan and CT56 gap register) changed after export;1705/1708
+whole-export file bytes still match. These record-only changes do not invalidate
+the unchanged executable evidence. Raw logs codec-byte-current/no-git.log and
 no-git-byte-export.json are retained below the owned evidence directory. Source
 checks confirm CT72 and original CT73/transitive inputs unchanged during this fix.
 Historical measurement/audit modes remain intentionally pinned to pre-adoption
@@ -108,3 +112,9 @@ CT72 and are not rerun against mismatched downstream sources; their original6/6
 and identical complete audit evidence remains diagnostic, not new runtime proof.
 Both commands ended. Final uninvolved exact-candidate reviews remain pending;
 CT72 stays blocked until component reacceptance and explicit pin selection.
+
+Final security review identified P3 in the aggregate-correction evidence wording:
+export count alone implied whole-candidate equality despite three later result
+record updates. The paragraph above now gives the exact scope and discrepancy;
+no runtime or test changed and no test rebuild is needed. Both final reviewers
+must verify this record correction on the same final exact candidate.

@@ -22,6 +22,22 @@ def unique_object(pairs):
     return result
 
 
+def crosscheck(value,expected):
+    # A separate recursive count and standard-library JSON size cross-check the
+    # iterative observer. JCS ordering changes no byte length for these JSON-only
+    # values; authoritative canonical bytes/digests still use pinned RFC 8785.
+    def visit(item,level):
+        if type(item) is dict:children=[*item.keys(),*item.values()]
+        elif type(item) is list:children=item
+        else:return 1,level
+        rows=[visit(child,level+1) for child in children]
+        return 1+sum(row[0] for row in rows),max([level,*[row[1] for row in rows]])
+    nodes,depth=visit(value,0)
+    size=len(json.dumps(value,ensure_ascii=False,allow_nan=False,separators=(',',':')).encode())
+    if (nodes,size,depth)!=(expected['nodes'],expected['bytes'],expected['depth']):
+        raise RuntimeError('CT74 audit independent count/size/depth mismatch')
+
+
 def audit(directory):
     directory=Path(directory)
     report=json.loads(read(directory/'measurement.json',1048576),object_pairs_hook=unique_object)
@@ -31,8 +47,14 @@ def audit(directory):
     full=json.loads(data,object_pairs_hook=unique_object)
     if set(full)!={'config','history_before','pending','history_after'}:
         raise RuntimeError('CT74 audit complete capture shape')
+    if measure.v.c.common.rfc8785.dumps(full)!=data:
+        raise RuntimeError('CT74 audit complete capture is not canonical')
     prior,event,closed=full['history_before'],full['pending'],full['history_after']
     measured=dict(prior=measure.metrics(prior),event=measure.metrics(event),candidate=measure.metrics([prior,event]),closure=measure.metrics(closed))
+    for name,value in (('prior',prior),('event',event),('candidate',[prior,event]),('closure',closed)):
+        crosscheck(value,measured[name])
+    if measured['candidate']['nodes']!=1+measured['prior']['nodes']+measured['event']['nodes'] or measured['candidate']['bytes']!=3+measured['prior']['bytes']+measured['event']['bytes']:
+        raise RuntimeError('CT74 audit complete candidate arithmetic mismatch')
     if any(report[name]!=value for name,value in measured.items()):
         raise RuntimeError('CT74 audit original metrics mismatch')
     limits=dict(events=23,nodes=180000,bytes=30*1024*1024)

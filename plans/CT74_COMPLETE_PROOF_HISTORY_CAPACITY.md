@@ -2,7 +2,7 @@
 
 ## Status and phases
 
-`in_progress / exact-capacity-measurement`. Accepted r27 remains the sole
+`in_progress / shared-history-encoding-locked`. Accepted r27 remains the sole
 architecture. This independent plan is indexed before Contract writing. The owner
 authorizes local implementation, validation, uninvolved final review and commits;
 no push. CT72 remains blocked until this capacity slice is accepted and explicitly
@@ -21,10 +21,61 @@ selected there. Its existing full CLI remains closed during diagnosis.
    restore its complete positive/failure assertions and finish its own validation
    and final review. CT74 does not automatically accept CT72 or the whole project.
 
-Phase 1 is ready to dispatch. Phase 2's specific storage representation is not yet
-locked; measurement or authority contrary to a proposal stops that proposal and
+Phase 1 is complete. Phase 2's exact private representation is locked below;
+measurement or authority contrary to it stops the affected implementation and
 updates this plan before further writing. The main writer locks the actual clean
 execution baseline in task context, not in this guidance document.
+
+## Exact observation and selected capacity rule
+
+The original actual method reached the third observation with four committed
+events. Original `[history, event]` is 189477 nodes / 3411562 canonical bytes /
+depth 25, exceeding ordinary nodes by 9477 only. Prior history is 129188 nodes /
+2320509 bytes; pending event is 60288 nodes / 1091050 bytes. Native hard encoding
+still fits. Original refusal is retained; this was not a positive test pass.
+Actual capacity closure retained the complete prefix (129195 nodes / 2320569
+bytes) and reconstructed exactly. Full config, before/pending/after input capture
+is 5735246 bytes. One Chain was built; the diagnostic host exited 0 after the
+expected original error. Three producer histories are byte-identical, each
+29448 nodes / 535561 bytes.
+
+The owner delegates the capacity-accounting choice. Select a new, explicit private
+encoding with a flat, content-addressed table of complete producer history events.
+Ordinary/closure **complete stored envelope** ceilings remain 180000/200000 nodes,
+30/32 MiB and 23/24 events. This changes the former complete-expanded-history node
+rule; it is not an equivalent count or a claim that expansion has fewer nodes.
+Complete expanded history has an independent maximum of 4800000 JSON nodes,
+ordinary/closure 30/32 MiB and depth 96. Each complete expanded consumer event and
+each complete native block remains <=200000 nodes / 32 MiB / depth 96, with every
+native domain/materialization check and segment limit unchanged. Count every key,
+value, reference, table record, event wrapper and repeated order entry. Enforce
+expanded byte/node/depth costs before materialization; no unchecked opaque blob.
+
+Wire envelope has exactly encoding/context/events/blocks. Context is the SHA-256
+commitment of the separately validated complete consumer configuration. Each event
+wrapper has exactly event/history. Inline events have history=null and carry the
+complete event. A ct72-activation-observation with list-valued proof.history has
+that one field moved to an ordered list of block refs; every other field remains
+exact. Each ref has digest/length. Each block has ref/value, carrying one complete
+native producer event. Digests bind a fixed encoding domain, context and complete
+canonical value; lengths verify exact canonical bytes. Blocks are unique, sorted
+by digest and all reachable. There are no interpreted refs inside block values,
+so the storage graph is flat and cannot contain reference cycles. Logical event
+order and repeated references are retained. Decode must reproduce the exact
+canonical encoding on re-encode, rejecting extra/missing/substituted/cross-context
+blocks, duplicate refs/keys, alternative factoring and mutable aliases. A digest
+collision with different complete bytes rejects; storage refs create no domain
+identity, authenticity, authority or currentness.
+
+Pack/unpack are pure and bounded. Domain integration retains logical history as
+a bounded derived view, plus the complete canonical stored envelope as owned
+carriage. Each append prepares both before atomic staged commit; integrity checks
+decode carriage, compare every logical event and replay the unchanged domain
+reducer. Tampering cannot create a grant. Restore accepts explicit carriage with
+the exact config commitment; source observations, CAS/idempotency, negative high
+water, immutable decisions, fresh reads and reserved closure remain with the same
+domain owner. A byte-equivalent all-zero context is permitted only in pure budget
+calculation; no restore or domain decision uses it as an ownership assertion.
 
 ## Scope and invariants
 
@@ -46,7 +97,7 @@ complete immutable content, verify every reference/digest/length and expose full
 logical history without losing any event or field. Its stored and expanded costs
 must both be measured and explicitly bounded, never hidden behind opaque blobs.
 
-Existing ordinary/closure numeric ceilings remain 180000/200000 nodes,
+Complete stored-envelope ordinary/closure numeric ceilings remain 180000/200000 nodes,
 30/32 MiB and 23/24-event admission. Native message/proof 200000-node/32-MiB/
 depth-96, native segment limits and per-operation domain checks remain unchanged.
 Any representation change must name exactly what is charged, preserve all native
@@ -72,14 +123,13 @@ Any finite custom adapter must be justified by the measured mismatch and reuse
 mature encoding/hash/storage primitives, without a new package or service.
 The exact choice and its limits are locked only after phase 1 measurements.
 
-The currently authorized node/byte accounting is the original complete expanded
-`[history, event]`, including every repeated occurrence. Keeping the same numbers
-only for a shared-storage envelope while permitting a larger complete expansion
-would change the capacity rule. It is not an equivalent count or an optimization
-within the existing expanded-history limit. If the measured complete candidate
-exceeds that limit, phase 2 requires an explicit owner decision on this constraint;
-without that decision preserve the original refusal and CT72 block. A finite sum
-of per-event bounds cannot silently replace the existing whole-history ceiling.
+The measured old refusal is permanent diagnostic evidence. The selected new
+capacity rule above is a separately versioned encoding choice, never a silent
+replacement of the old expanded count. JCS and native immutable-reference
+mechanisms are reused. Compression alone cannot change the old node count;
+SQLite alone supplies neither canonical carriage nor currentness. Flat native
+event sharing is the smallest adapter that preserves append prefixes, full native
+bytes and all existing owners without a package, database or generic recursive DAG.
 
 ## Applicable authority and implementation inputs
 
@@ -147,7 +197,8 @@ scope justification and independent review, never called a single all-green run.
 ## Stops, rollback, deviations and open risks
 
 Stop affected work on authority gap, loss of any original proof/event/negative
-knowledge, multiple current owners, numeric limit raise, unchecked expansion,
+knowledge, multiple current owners, stored-envelope/native numeric limit raise,
+expansion above the explicit independent bounds, unchecked expansion,
 invalid/unsupported native proof, source/tool drift, unclosed review finding or
 unprovable final state. If no lossless bounded carriage fits, record the actual
 constraint and keep CT72 blocked; do not bypass it by changing terminology.
@@ -155,9 +206,8 @@ Material input/scope/representation/verification changes update this plan first.
 Rollback by a new explicit successor commit, never reset/amend shared history or
 remove user work. Preserve complete logs and reviewable diff on any stop.
 
-Only first approved history was measured previously (64987 nodes/1166492 bytes).
-Exact third pending capacity, actual closure and replay remain unknown at start.
-This slice must establish those facts before selecting implementation. Protected
+Original first approved history was 64987 nodes/1166492 bytes; phase 1 now also
+establishes the exact third candidate, closure and replay above. Protected
 fixture services, authenticated current owners/clock and complete native logs
 remain premises. Finite validation does not deliver full Contract/Application or
 platform production approval. Wider profiles and durable concurrent services are

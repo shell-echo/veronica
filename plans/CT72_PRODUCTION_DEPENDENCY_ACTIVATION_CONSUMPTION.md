@@ -342,3 +342,10 @@ Complete actual current/no-Git results and final independent reviews remain pend
 Two initial cheap fault-injection/debug failures are retained in raw owned logs;
 the corrected final12/12 evidence above covers the final runtime/method bytes.
 No push. Source checkpoints and raw logs remain in the owned CT72 evidence area.
+
+The selected actual first positive now passes:711.936s, complete approved/inspect/
+fresh-consume and full raw/carriage restored-state comparison. Expanded history
+193389 nodes/3474640 bytes; stored134567/2404620. The absent-proof method also
+passes. Complete current/no-Git suites are still running; final parent exits and
+uninvolved final reviews are not yet available. Preserve these complete logs;
+partial positive evidence does not accept CT72 or close the whole Contract edge.

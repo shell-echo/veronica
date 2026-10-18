@@ -18,6 +18,8 @@ CT72 已显式选择 accepted CT73及CT74输入并恢复新版本真实验证，
 将保留全部34个原方法并新增2个便宜owner用例，以完整封套／独立展开计费接入同一生产owner的追加、恢复及关闭。
 新版本两端12/12边界通过，源预检两份0/0/0，36项当前真实验证已启动，尚未接受；历史history-limit错误不构成新正向证据。
 完成新边界、完整当前／无Git验证与两份最终独立复审后本地提交，不推送。
+首个实际批准／inspect／fresh consume及完整封套恢复已通过：展开193389节点／3474640字节，存储134567／2404620；
+当前与无Git完整套件仍在运行，父进程最终结果及独立终审尚未获得。
 
 [CT71 多成员／非空依赖正式激活集合消费](CT71_MULTI_MEMBER_DEPENDENCY_ACTIVATION_CONSUMPTION.md)
 已 `accepted / multi-member-dependency-consumption-closed`，三个阶段完成，本切片剩余 **0 项**。

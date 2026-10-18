@@ -15,7 +15,9 @@ CT72 [CT55 对 CT71 两成员／非空依赖集合的生产消费](plans/CT72_PR
 显式v2编码与完整owned carriage恢复；保留原34方法及单一真实策略owner，新增2项便宜owner边界。
 历史原版本在fresh consume被history-limit拒绝，不作为新版本通过证据。新接入两端12/12边界通过，
 源预检两份0/0/0，36项当前真实验证已启动；完整当前／无Git结果、
-最终独立复审及CT72本地接受仍待完成。原CT73／74有限验收保持；不推送。
+最终独立复审及CT72本地接受仍待完成。
+首个实际批准／inspect／fresh consume及完整封套恢复已通过：展开193389节点／3474640字节，存储134567／2404620；
+当前与无Git完整套件仍在运行，父进程最终结果及独立终审尚未获得。原CT73／74有限验收保持；不推送。
 前置 [CT73 共享证据策略组消费](plans/CT73_SHARED_EVIDENCE_POLICY_GROUP_CONSUMPTION.md)
 已 `accepted / shared-evidence-group-consumption-closed`：单一真实策略 owner／完整日志的版本化组读取、
 准入／生命周期／集合接入与完整状态计量修订均已验证。当前／无 Git 各 **52/52** 通过，父进程退出码 **0/0**。

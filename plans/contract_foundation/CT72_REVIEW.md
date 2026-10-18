@@ -177,3 +177,22 @@ per context, not CT72 acceptance. The actual current36-method run is underway;
 complete current/no-Git native positives/failures, final reviews and local finite
 acceptance remain required. Raw preflight, debug-failure and actual logs are kept
 under the owned CT72 .checks directory. Accepted CT74/CT73 remain unchanged.
+
+## First actual positive on the selected carriage
+
+The actual current run passed the first complete native two-member/dependency
+method in711.936s after one Chain construction. Qualification, Evaluation,
+readiness, independent approved issuance, inspect and fresh consume all passed;
+raw-history and explicit full-carriage restoration compare the complete owner
+state. First issuance retains64987 nodes/1166492 bytes. After fresh consume the
+complete expanded history is193389 nodes/3474640 bytes/depth24; the complete stored
+envelope is134567 nodes/2404620 bytes/depth23. This proves the selected actual
+positive can exceed the old aggregate logical-node limit while respecting the
+explicit stored/native and independent expansion bounds, with no missing event.
+
+The absent-current-proof method also passes48.795s. At the independent no-Git
+full-run start, current had14/36 methods passed; the remaining actual failures and
+both full parent exits remain pending. The byte-equal no-Git source is now running
+its own one-Chain36-method suite against the same admitted external tool root.
+No acceptance or all-green claim follows from this partial positive. The full
+raw logs and exact source/export checkpoints remain retained in the owned area.

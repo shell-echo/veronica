@@ -11,14 +11,14 @@
 原第三观察189477节点／3411562字节、完整捕获及明确的存储／展开计费选择保留。
 
 CT72 [CT55 对 CT71 两成员／非空依赖集合的生产消费](plans/CT72_PRODUCTION_DEPENDENCY_ACTIVATION_CONSUMPTION.md)
-当前 `blocked / restore-envelope-before-knowledge`，尚未接受。新鲜当前补跑前15实际方法通过，
-第16恢复校验的action子场景ERROR；完整堆栈待当前已进入的尾部方法结束后取得。两份独立源码调查
-确认恢复路径在原生命令形状／consume绑定检查前进入知识归约的P2，具体原异常仍待堆栈确认。
-辅助器漏停subTest错误，故该方法的不变性通过不能算方法通过。无Git在已通过5项后主动停止，
-主机254，全部相关进程已结束；当前仅保留原错误报告进程，不重建。修复计划先锁定校验顺序和
-runner failfast；核心字节变更会改变输入摘要，旧18＋18策略不得充当新候选验收。
-后续先做便宜的原生反例／子测试停止检查，再完整重验当前／无Git36项、最终双审和本地接受。
-全部旧失败／中断日志保留，CT74独立接受不受影响；不推送。
+当前 `in_progress / restore-envelope-validation-correction`，尚未接受。完整堆栈已确认恢复路径
+先归约再校验导致KeyError('payload')；原当前补跑17项通过、1项子场景错误，主机1；
+无Git5项后主动停止，主机254。所有相关进程均已结束，完整日志保留，旧结果只作诊断。
+已修正两个核心文件：恢复读取先做原生命令及consume／tick／proposal绑定检查，
+runner启用subTest failfast。相同便宜探针均通过：typed拒绝发生在归约前，首个子场景
+错误后不再执行其他子场景／方法。36个原方法、必要断言、120份上游输入和全部限额未改。
+核心字节使输入摘要变化，旧18＋18策略不再适用；新输入当前／无Git完整36项、
+最终独立双审及本地接受仍待完成。CT74独立接受不受影响；不推送。
 前置 [CT73 共享证据策略组消费](plans/CT73_SHARED_EVIDENCE_POLICY_GROUP_CONSUMPTION.md)
 已 `accepted / shared-evidence-group-consumption-closed`：单一真实策略 owner／完整日志的版本化组读取、
 准入／生命周期／集合接入与完整状态计量修订均已验证。当前／无 Git 各 **52/52** 通过，父进程退出码 **0/0**。

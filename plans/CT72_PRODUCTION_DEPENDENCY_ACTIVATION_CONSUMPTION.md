@@ -553,3 +553,11 @@ Implementation may now move only the existing reading-present command validation
 before first knowledge and set run.py failfast=True. Repeat both identical cheap
 probes, retain the actual malformed-action assertion and all36 original methods,
 then perform the fresh-input full validation and final reviews specified above.
+
+The minimal correction and both identical cheap probes now pass. Native restore
+validation reports typed schema rejection with call order envelope only; the
+runner probe reports failfast=True, one synthetic method, one deliberate error,
+markers[1], stopped=True and full traceback. No Chain was built. Static checks
+confirm all36 actual method bodies and120 upstream pins unchanged; only the two
+planned core files differ. Freeze this candidate before source preflight and
+fresh cheap/current/no-Git complete validation; no old CT72 runtime result reuse.

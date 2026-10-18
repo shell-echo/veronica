@@ -2,25 +2,27 @@
 
 ## Current outcome
 
-`blocked / restore-envelope-before-knowledge`, not accepted. Current fresh
-continuation passed15 actual methods; restoration action subTest then reported
-ERROR. Its complete traceback is pending; the already-entered tail methods run
-only to preserve that stored error report. A passing invariance check does not
-make the errored method pass. The auxiliary runner's missing subTest failfast
-explains why it continued. No-Git was intentionally stopped after5 fresh passes,
-host254, before the known error; all of its owned processes ended.
+`in_progress / restore-envelope-validation-correction`, not accepted. The complete
+trace confirms KeyError('payload') at original proposal parsing because CT72
+entered native knowledge before command validation. Old current:17 complete
+methods pass, restoration action subTest error, host1/test10135.110s/wall10139.56s.
+No-Git:5 complete methods pass, intentional interruption of method6, host254/
+wall5803.67s. Its sixth finally invariance check is not a method pass. All owned
+processes ended; full raw logs and source contexts are preserved as old-input
+diagnostics only. The old18+18 combination cannot accept the new core digest.
 
-Two uninvolved read-only source assessments identify P2: CT72 enters native
-_knowledge before native envelope and exact consume/tick/proposal validation.
-The assemble mutation leaves a ref where proposal parsing expects payload; the
-expected KeyError still awaits raw traceback confirmation. This is restore-input
-reliability, not evidence of an accepted malformed history or grant. The indexed
-plan locks a minimal guard-order and run.py failfast correction, preserving all
-36 methods, original assertions, upstream120 pins, full logs and limits. Core
-source changes alter contract_digest, so prior CT72 passes cannot accept the new
-input. Cheap exact native regressions, fresh full current/no-Git verification,
-final dual reviews and local acceptance remain required. CT74 is independently
-accepted; no push. The older records below are diagnostic history only.
+The indexed plan preceded the minimal two-file correction: move existing native
+envelope/exact consume/tick/proposal validation before first knowledge; enable
+run.py TextTestRunner failfast=True. All36 methods, necessary assertions,120
+upstream pins, single policy owner, full histories and numeric limits remain.
+Two identical cheap probes now pass: an isolated restore ordering vector with
+real native schema/empty history rejects before knowledge (unrelated outer joins
+are mocked, no positive domain claim); the exact runner AST stops after the first
+deliberate subTest error, prints its traceback and executes neither later subcase
+nor next method. Both probes construct no actual Chain. These are source/boundary
+checks, not full CT72 acceptance. Fresh current/no-Git36-method validation, final
+uninvolved dual reviews and local finite acceptance remain required. CT74 is
+independently accepted; no push. Older records below are diagnostic history.
 
 ## Actual failed full run
 

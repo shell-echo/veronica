@@ -1,6 +1,6 @@
 # CT74 complete proof-history capacity review
 
-`in_progress / aggregate-byte-preallocation-correction`. CT72 remains
+`accepted / bounded-full-history-carriage-closed`. CT72 remains
 blocked and CT73 accepted. The plan explicitly selects a new stored-envelope node
 rule and independent complete expansion bound; it does not claim equivalence to
 the original expanded-history counter. Single policy owner and all original logs,
@@ -101,20 +101,25 @@ Complete actual captured five-event bytes remain identical: expanded189476 nodes
 3411560 bytes, stored130650 /2341515. Complete original closed history and near-1M
 expansion/alias isolation pass. The independent export contains1708 tracked
 files, byte-equal to the workspace at execution, and no .git, .venv or artifacts.
-All runtime/fixture/test files match the exact candidate. Three result documents
+All runtime/fixture/test files match the exact candidate. At the final correction review, three result documents
 (this review, the CT74 plan and CT56 gap register) changed after export;1705/1708
-whole-export file bytes still match. These record-only changes do not invalidate
+whole-export file bytes matched. Subsequent acceptance/downstream records are
+separate changes; the export is the immutable execution snapshot. These record-only changes do not invalidate
 the unchanged executable evidence. Raw logs codec-byte-current/no-git.log and
 no-git-byte-export.json are retained below the owned evidence directory. Source
 checks confirm CT72 and original CT73/transitive inputs unchanged during this fix.
 Historical measurement/audit modes remain intentionally pinned to pre-adoption
 CT72 and are not rerun against mismatched downstream sources; their original6/6
 and identical complete audit evidence remains diagnostic, not new runtime proof.
-Both commands ended. Final uninvolved exact-candidate reviews remain pending;
-CT72 stays blocked until component reacceptance and explicit pin selection.
+Both commands ended. Final uninvolved exact-candidate reviews are complete;
+CT72 still requires explicit corrected pin selection and its own validation.
 
 Final security review identified P3 in the aggregate-correction evidence wording:
 export count alone implied whole-candidate equality despite three later result
 record updates. The paragraph above now gives the exact scope and discrepancy;
 no runtime or test changed and no test rebuild is needed. Both final reviewers
-must verify this record correction on the same final exact candidate.
+verified this record correction on the same final exact candidate. Each final
+security/reliability and semantic/authority result is P1/P2/P3=0/0/0. The principal
+checked the original goal, full correction diff, all26 assertions and raw evidence.
+Finite CT74 component reacceptance is recorded locally, remaining0; no push.
+This does not accept CT72, the complete Contract or Application.

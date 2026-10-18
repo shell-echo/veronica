@@ -3,18 +3,18 @@
 > 最后更新：2026-10-18
 
 [CT74 完整证明历史容量承载](plans/CT74_COMPLETE_PROOF_HISTORY_CAPACITY.md)
-当前 `in_progress / aggregate-byte-preallocation-correction`。已确认 P2：聚合 JCS 字节超限
-仍可在拒绝前进入完整编码器分配；小型 mock 反例与独立安全复核均确认，未执行大值编码。
-已重开独立计划，锁定逐次出现、键／UTF-8／转义／标点的精确编码前字节计量；
-限额、完整日志、原生语义、单一 owner 与编码结果保持。先修复、双端验证及最终独立复审后重新接受。
-原第三观察189477节点／3411562字节、完整无损捕获与明确的存储／展开计费选择保留；
-此前24项及复审未覆盖新缺口，不能据此继续消费。
+已重新 `accepted / bounded-full-history-carriage-closed`。聚合 JCS 字节预分配 P2 已修复：
+编码前按每次出现精确累计 UTF-8／转义／键／标点／标量，4096字符分块计量；
+保持全部数值限额、完整证明／日志、单一 owner 和原编码结果。当前／无Git各26/26通过，
+完整第三观察与近百万展开均通过；最终安全／可靠性及语义／权威复审各0/0/0，
+导出证据范围的P3也已关闭。有限组件剩余0项，本地接受；不推送。
+原第三观察189477节点／3411562字节、完整捕获及明确的存储／展开计费选择保留。
 
 CT72 [CT55 对 CT71 两成员／非空依赖集合的生产消费](plans/CT72_PRODUCTION_DEPENDENCY_ACTIVATION_CONSUMPTION.md)
-当前 `blocked / ct74-canonical-byte-allocation-gap`，尚未接受。两条完整验证已主动中断且全部进程结束。
-旧输入当前15/36、无Git12/36方法通过；首个实际批准／inspect／fresh consume与封套恢复、
-缺失证明及容量持久关闭已通过，但不构成完整验证或修正后结果。完整日志和原断言保留。
-CT74重新接受后须显式更新字节输入，再完成CT72验证、最终独立复审和本地提交；不推送。
+当前 `in_progress / ct74-corrected-positive-verification`，尚未接受。计划已锁定显式选择重新接受的CT74字节，
+其余119份输入不变，全部36个方法及原断言保持。先完成新输入边界，再恢复完整当前／无Git实际验证。
+被主动中断的旧输入当前15/36、无Git12/36只作部分旧证据，全部进程已结束且完整日志保留。
+新鲜验证、最终独立复审和CT72本地接受仍待完成；不推送。
 前置 [CT73 共享证据策略组消费](plans/CT73_SHARED_EVIDENCE_POLICY_GROUP_CONSUMPTION.md)
 已 `accepted / shared-evidence-group-consumption-closed`：单一真实策略 owner／完整日志的版本化组读取、
 准入／生命周期／集合接入与完整状态计量修订均已验证。当前／无 Git 各 **52/52** 通过，父进程退出码 **0/0**。

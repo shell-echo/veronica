@@ -2,7 +2,7 @@
 
 ## Status and phases
 
-`in_progress / aggregate-byte-preallocation-correction`. Accepted r27 remains the sole
+`accepted / bounded-full-history-carriage-closed`. Accepted r27 remains the sole
 architecture. This independent plan is indexed before Contract writing. The owner
 authorizes local implementation, validation, uninvolved final review and commits;
 no push. CT72 remains blocked until this capacity slice is accepted and explicitly
@@ -21,8 +21,8 @@ selected there. Its existing full CLI remains closed during diagnosis.
    restore its complete positive/failure assertions and finish its own validation
    and final review. CT74 does not automatically accept CT72 or the whole project.
 
-Phase 1 is complete. Phase 2 is reopened: a confirmed P2 aggregate-byte
-preallocation gap invalidates the prior component acceptance for downstream use.
+Phase 1 and corrected phase 2 are complete. A confirmed P2 aggregate-byte
+preallocation gap required reopening the prior acceptance for downstream use.
 The prior 24/24 codec results and dual reviews did not cover it. CT72 validation
 has stopped; both native children and their host processes ended after intentional
 SIGINT, with complete logs retained. No old partial result accepts this correction.
@@ -254,6 +254,8 @@ aggregate bytes first. No large encoding was performed. Both the principal and
 uninvolved security reviewer confirmed P2; changing only raw character limits is
 insufficient. Full details and old partial results remain in the review record.
 Exact byte preflight and fresh current/no-Git26/26 validation are complete.
-Remaining: final independent reviews and local reacceptance; then separate CT72
-input selection and validation.
+Final uninvolved security/reliability and semantic/authority reviews each report
+P1/P2/P3=0/0/0 on the same corrected candidate; the evidence-wording P3 is closed.
+Local finite component reacceptance is recorded. CT74 component remaining:0.
+Separate CT72 input selection and complete validation still remain.
 No push; full Contract/Application and production maturity remain open.

@@ -2,7 +2,7 @@
 
 ## Status and phases
 
-`blocked / ct74-canonical-byte-allocation-gap`. The owner authorizes implementation,
+`in_progress / ct74-corrected-positive-verification`. The owner authorizes implementation,
 verification, final independent review and local commits; no push. This plan is
 indexed before Contract writes. The principal owns architecture, critical joins,
 implementation, integration and final acceptance. Narrow read-only assessment and
@@ -325,7 +325,7 @@ its actual root, preserve full evidence and stop that affected route before any
 repeat cold build. CT74 acceptance does not imply CT72 acceptance; all actual
 positive and failure tests plus final reviews/local acceptance remain required.
 
-## Current verification checkpoint
+## Prior selected-input verification checkpoint
 
 Explicit input/encoding/owner integration is committed. Current/no-Git36-method
 source trees each passed12/12 cheap methods (7.744/7.766s; host0/0), including
@@ -365,3 +365,23 @@ validated and independently reaccepted. Then explicitly select its exact codec
 bytes here before resuming boundaries and actual verification. Preserve every
 original assertion and one Chain construction per process; do not automatically
 retry old input. New runtime evidence and both final reviews remain required.
+
+## Corrected CT74 input selection before consumer writing
+
+CT74 aggregate-byte correction is now independently reaccepted: exact pre-encoder
+JCS byte cost, unchanged numeric ceilings/canonical bytes, fresh current/no-Git
+26/26 and final dual reviews0/0/0. Explicitly replace only the CT74 codec SHA in
+UPSTREAM with these accepted corrected bytes; keep all119 other pins, the v2
+profile/schema, one domain/policy owner, all36 methods and every original
+assertion unchanged. Changing the codec byte pin also changes the local config
+input digest; do not reinterpret old configs or reuse old consumer histories.
+No other runtime or fixture change is planned. Source changes outside this exact
+selection require a revised plan and new evidence.
+
+Run fresh12-method cheap boundaries in current and a new independent no-Git
+execution export, then the complete36-method actual suite per context, one cold
+Chain each, failfast with full logs/timing/parent exits. Start no-Git actual only
+after current's first actual positive passes. Old interrupted runs are preserved
+partial evidence and not passes for this input. Do not run historical diagnostic
+modes pinned to obsolete CT72 files. Final independent reviews/local acceptance
+remain required. No push; complete Contract/Application remains unfinished.

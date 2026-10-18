@@ -465,3 +465,27 @@ structure, streams bytes, and is only compared before/after within one process.
 It does not measure domain capacity or substitute for any original current check.
 The source-key interface issue was found before any fresh cold Chain, not after a
 failed rebuild. Recheck the external helper hash and both discovery checks first.
+
+## Auxiliary view-type correction before further cold construction
+
+The first fresh continuation parent exited1 after2276.03s before startTest could
+start any actual method: its new exact-built-in fingerprint guard omitted set.
+The real CT48 Model stores _used_ids=set(), and the native Provider Model stores
+_instances=set(). This is a verification-helper compatibility failure, not a
+passed domain method or new CT74/domain failure. All processes have ended.
+The current corrected test remains unvalidated; the old18-method prefix evidence
+on each side remains separately scoped. Old no-Git parent254 and watcher0 confirm
+intentional stop during initial changed-Module reconstruction, before disable or
+the known bad replacement, after18 passes. Preserve all raw outputs/helper bytes.
+
+Before any further cold Chain, inventory the exact private owner constructor/view
+field types. Extend only the auxiliary exact-built-in whitelist and traversal to
+set/frozenset; retain every element/type/alias in the streaming Pickler hash, no
+load, field omission, cache of a current verdict or domain-limit/encoding change.
+Private sets are not admitted as JSON domain events. Run cheap counterexamples for
+all allowed private scalar/container types, tuple-key maps, set mutation and alias
+structure, plus all fixed snapshot-access/file interfaces; fail before construction
+if they disagree. Recheck both discovery/tool/source guards and uninvolved helper
+preflight. Only then one fresh Chain per context; keep the actual first corrected
+method+isolation success prerequisite before fresh no-Git construction. Never call
+this failed helper attempt a domain test pass or hide its extra cold construction.

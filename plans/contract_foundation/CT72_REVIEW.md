@@ -236,3 +236,22 @@ plan locks preserved current-input unresolved/no-revival assertions, additional
 old-journal closed replay, unchanged runtime/fixtures/pins/runner and transparent
 method-level continuation with source/isolation checks. This evidence strategy
 requires final independent review; no CT72 acceptance follows yet.
+
+## Continuation helper failure and original no-Git prefix
+
+The original no-Git run completed the same18 unchanged methods and was stopped by
+its owned guard during initial changed-Module reconstruction at the known test
+entry, before disable and the erroneous replacement. Native SIGINT / host254,
+5398.90s, RSS445923328 bytes, zero swaps; watcher exits0. The complete stop trace,
+exact PID/path guard metadata and all18 raw passes are retained. This is a
+transparent interrupted prefix, not a complete36-method no-Git success.
+
+Fresh current continuation built one Chain2273.6s, then its new auxiliary snapshot
+type guard rejected a legitimate native set before any actual test started.
+Host1/2276.03s, RSS276512768 bytes, zero swaps. CT48 _used_ids and Provider
+_instances are sets; neither changes domain JSON types. This preflight oversight
+is owned by the principal. Old helper bytes and the complete raw error are kept;
+source preflight did not prove actual snapshot compatibility. The plan now locks
+a full cheap type/interface audit and exact set/frozenset support before any
+further cold construction. Corrected-domain method results and final acceptance
+remain pending, with all prior failure/interruption facts retained.

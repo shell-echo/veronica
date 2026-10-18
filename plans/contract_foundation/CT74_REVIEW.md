@@ -32,29 +32,31 @@ unchanged. Flat complete native events, exact config context, canonical byte Dig
 and length, closed/ordered/reachable tables, deterministic re-encoding, all repeated
 refs charged on expansion, no interpreted nested refs and no mutable aliasing.
 
-Current 23/23 tests pass, 9.311s (host 0); full captured five-event history expands
-to 189476 nodes /3411560 bytes and stores 130650 /2341515. The original counter's
+Final corrected current/no-Git codec suites each pass24/24. Current test9.138s,
+host0/10.33s, RSS238911488 bytes; no-Git test9.103s, host0/10.05s,
+RSS274104320 bytes; neither swaps. Full captured five-event history expands to
+189476 nodes /3411560 bytes and stores130650 /2341515. The original counter's
 extra enclosing shape accounts for one node/two bytes. Full canonical values and
 closed original history roundtrip exactly. Near-1M expansion and corruption,
 context/collision, preallocation limits, parser limits, closure reserve and alias
-cases pass. Pending-sibling lower bounds also prevent stack growth before the node refusal. Final process maximum RSS 235421696 bytes, no swaps, host10.46s. This is finite
-fixture/transport evidence, not a current domain proof or CT72 native positive pass.
+cases pass. Pending-sibling lower bounds prevent stack growth before node refusal.
+This finite fixture/transport evidence is not a current domain proof or CT72 pass.
 
-No-Git final codec runtime also passes 23/23 in8.956s (host0,10.06s), with identical
-full/expanded metrics, RSS235569152 bytes and no swaps. Export contains1708 byte-equal
-tracked files and no Git object database or copied environment. Both final legacy
-measurement-counter suites pass6/6 and both complete-capture audits return0; no second
-Chain is constructed. Full raw logs are codec-queue-current/no-git.log,
-measurement-queue-current/no-git.log and audit-queue-current/no-git.log below the
-owned CT74 evidence directory. Runtime source/fixture/method bytes are unchanged
-between tested code and this review candidate; later changes here are result text.
+The final no-Git export contains1708 byte-equal tracked files, no Git object database
+and no copied environment. Both final measurement-counter suites pass6/6 and both
+complete-capture audits return0 with identical output; no second Chain is built.
+Full raw logs are codec-scalar-current/no-git.log,
+measurement-scalar-current/no-git.log and audit-scalar-current/no-git.log below the
+owned CT74 evidence directory. Source/fixture/method bytes match this final candidate;
+result-record changes do not affect executable inputs. Earlier22/23 logs are retained
+and are not presented as coverage of the final correction.
 
 Uninvolved exact-candidate security/reliability and semantic/authority final reviews,
 local component acceptance and explicit CT72 adoption remain. Component acceptance
 will not by itself accept CT72, durable storage, current domain proofs or the full
 Contract/Application.
 
-## Final-review correction in progress
+## Final-review correction
 
 The initial final security review found P2: the lexical scanner counted a decimal
 integer as one node before json.loads but did not bound its digits, allowing
@@ -64,7 +66,5 @@ The corrected scanner limits token length during scanning (17 integer /5 literal
 characters), requires exact safe-integer syntax/range or true/false/null before
 json.loads, and rejects floats/exponents and malformed literals before allocation.
 A new regression patches json.loads to forbid decoder entry for long, out-of-range
-and malformed scalar tokens and tests valid safe scalar boundaries. Current final
-24/24 pass in9.138s, host0/10.33s, RSS238911488 bytes, no swaps. The former23/23
-logs remain historical evidence and do not cover this correction. Fresh no-Git24
-validation and both exact corrected-candidate final reviews remain required.
+and malformed scalar tokens and tests valid safe scalar boundaries. Fresh current/no-Git24/24 evidence above covers the correction. Both independent
+reviewers must assess the same corrected exact candidate before acceptance.

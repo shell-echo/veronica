@@ -1,10 +1,10 @@
 # CT74 complete proof-history capacity review
 
-`accepted / bounded-full-history-carriage-closed`. CT72 remains
+`in_progress / aggregate-byte-preallocation-correction`. CT72 remains
 blocked and CT73 accepted. The plan explicitly selects a new stored-envelope node
 rule and independent complete expansion bound; it does not claim equivalence to
 the original expanded-history counter. Single policy owner and all original logs,
-proofs and necessary assertions remain. No CT72 consumer bytes have changed yet.
+proofs and necessary assertions remain. CT72 consumer integration has since changed under its own indexed plan.
 
 ## Original actual measurement
 
@@ -73,3 +73,16 @@ json.loads, and rejects floats/exponents and malformed literals before allocatio
 A new regression patches json.loads to forbid decoder entry for long, out-of-range
 and malformed scalar tokens and tests valid safe scalar boundaries. Fresh current/no-Git24/24 evidence above covers the correction. Both independent
 reviewers confirmed the finding closed on the same corrected final candidate.
+
+## Reopened aggregate-byte preallocation P2
+
+The principal and an uninvolved security reviewer confirmed that measure invoked
+rfc8785.dumps before checking the aggregate serialized byte count. Its per-string
+character guard did not prevent many bounded aliases from expanding far above
+the byte cap. A 1000-alias / 1024-character / 1024-byte-limit mock-encoder check
+reaches the encoder; no large output was allocated. This invalidates the previous
+finite acceptance for downstream selection and its source-preflight conclusion.
+Both affected CT72 runs were intentionally interrupted; all child/host processes
+ended. Prior logs and successes are retained, not reclassified as new passes.
+The indexed plan now locks exact bounded JCS byte preflight and regressions before
+implementation. Correction validation and both final independent reviews remain.

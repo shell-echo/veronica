@@ -2,7 +2,7 @@
 
 ## Status and phases
 
-`accepted / bounded-full-history-carriage-closed`. Accepted r27 remains the sole
+`in_progress / aggregate-byte-preallocation-correction`. Accepted r27 remains the sole
 architecture. This independent plan is indexed before Contract writing. The owner
 authorizes local implementation, validation, uninvolved final review and commits;
 no push. CT72 remains blocked until this capacity slice is accepted and explicitly
@@ -21,10 +21,26 @@ selected there. Its existing full CLI remains closed during diagnosis.
    restore its complete positive/failure assertions and finish its own validation
    and final review. CT74 does not automatically accept CT72 or the whole project.
 
-Phases 1 and 2 are complete: current/no-Git24/24 codec checks,6/6 measurement
-checks, identical complete-capture audits and both final independent reviews0/0/0.
-The corrected scalar pre-parser closes the final security P2. Phase 3 remains a
-separate CT72 adoption/validation task, not unfinished CT74 component acceptance.
+Phase 1 is complete. Phase 2 is reopened: a confirmed P2 aggregate-byte
+preallocation gap invalidates the prior component acceptance for downstream use.
+The prior 24/24 codec results and dual reviews did not cover it. CT72 validation
+has stopped; both native children and their host processes ended after intentional
+SIGINT, with complete logs retained. No old partial result accepts this correction.
+
+Before further codec writing, lock this correction: count exact JCS bytes for every
+occurrence before invoking the full encoder, including keys, UTF-8, JSON escapes,
+brackets/braces, commas, colons, scalar tokens and quotes. String accounting uses
+bounded chunks and refuses overflow without allocating a full escaped string.
+Keep the existing node/depth/cycle/queued-sibling checks, every numeric ceiling,
+canonical output, storage format, domain owner and all prior assertions unchanged.
+After preflight, verify the pinned encoder's result length equals the exact count.
+Add mock-encoder refusal regressions for aliased aggregate strings, escapes,
+non-ASCII keys and container punctuation; compare exact boundary counts against
+real pinned JCS. Run fresh current/no-Git codec suites, full retained capture and
+near-limit checks; close two uninvolved exact-candidate final reviews before
+reacceptance. Then explicitly update the downstream CT72 codec byte pin, rerun
+its cheap boundaries and complete actual validation with new final reviews.
+
 Phase 2's exact private representation is locked below;
 measurement or authority contrary to it stops the affected implementation and
 updates this plan before further writing. The main writer locks the actual clean
@@ -229,12 +245,14 @@ remain premises. Finite validation does not deliver full Contract/Application or
 platform production approval. Wider profiles and durable concurrent services are
 separate work.
 
-## Finite acceptance and remaining boundary
+## Current correction and remaining boundary
 
-The complete original counterexample and journal are retained without truncation.
-Final current/no-Git24/24 test, measurement6/6 and audit evidence is recorded in
-[CT74 review](contract_foundation/CT74_REVIEW.md). Both uninvolved final reviews
-of the same corrected candidate are0/0/0. Local component acceptance is recorded;
-no push. CT74 component remaining items:0. Explicit CT72 carriage integration,
-native current/CAS/closure/crash assertions and its actual final acceptance remain
-under CT72; full Contract/Application and production maturity remain open.
+The complete original counterexample and journal remain intact. The newly confirmed
+small counterexample uses 1000 references to one 1024-character string and a
+1024-byte limit: the old measure reaches a mocked encoder instead of refusing
+aggregate bytes first. No large encoding was performed. Both the principal and
+uninvolved security reviewer confirmed P2; changing only raw character limits is
+insufficient. Full details and old partial results remain in the review record.
+Remaining: exact byte preflight, fresh dual-context validation, final independent
+reviews and local reacceptance; then separate CT72 input selection and validation.
+No push; full Contract/Application and production maturity remain open.

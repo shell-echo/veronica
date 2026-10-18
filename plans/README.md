@@ -1,25 +1,20 @@
 # 实施切片计划索引
 
 [CT74 完整证明历史容量承载](CT74_COMPLETE_PROOF_HISTORY_CAPACITY.md)
-已 `accepted / bounded-full-history-carriage-closed`。原第三次观察189477节点，仅超原普通节点9477；完整捕获和原关闭／重放已完成。
-已锁定平面完整历史块共享，保留完整存储封套／逐份原生限额，另明确完整展开1000000节点及30／32 MiB、深度96；
-不把计费对象改变称等价优化。当前／无Git各24项编码测试通过，完整五事件封套130650节点／2341515字节。
-最终安全／可靠性及语义／权威复审均0/0/0，CT74组件剩余0项；本地接受记录。
-CT72现显式选择该编码并接入验证；单一策略owner、完整日志及断言保持。不推送。
+当前 `in_progress / aggregate-byte-preallocation-correction`。聚合字节预分配 P2 已确认；
+已锁定精确 JCS 编码前计量修正，保留所有限额、日志、编码及原断言。
+须新鲜双端验证、最终独立复审和本地重新接受，之后恢复 CT72；不推送。
 
 [CT73 当前证据策略共享组消费前置桥接](CT73_SHARED_EVIDENCE_POLICY_GROUP_CONSUMPTION.md)
 已 `accepted / shared-evidence-group-consumption-closed`。保留单一策略 owner／完整日志，完成无损预算和原 CT45
 全状态精确比较修订。当前／无 Git 各 **52/52** 通过、父进程退出码 **0/0**；同一 Root denied
 已提交并精确重建，旧集合停止当前消费。未提高限额或截断证明；最终两份独立复审均 **0/0/0**，本切片剩余 **0 项**。本地提交，未推送；
-CT72 已显式选择 accepted CT73及CT74输入并恢复新版本真实验证，尚未接受。
+CT72 已选择 CT73；CT74 新资源缺口使当前实际验证停止，尚未接受。
 
 [CT72 CT55 对 CT71 两成员／非空依赖正式集合的消费](CT72_PRODUCTION_DEPENDENCY_ACTIVATION_CONSUMPTION.md)
-当前 `in_progress / ct74-positive-verification`。accepted CT73已越过原策略缺口；accepted CT74现显式选为私有容量承载输入。
-将保留全部34个原方法并新增2个便宜owner用例，以完整封套／独立展开计费接入同一生产owner的追加、恢复及关闭。
-新版本两端12/12边界通过，源预检两份0/0/0，36项当前真实验证已启动，尚未接受；历史history-limit错误不构成新正向证据。
-完成新边界、完整当前／无Git验证与两份最终独立复审后本地提交，不推送。
-首个实际批准／inspect／fresh consume及完整封套恢复已通过：展开193389节点／3474640字节，存储134567／2404620；
-当前与无Git完整套件仍在运行，父进程最终结果及独立终审尚未获得。
+当前 `blocked / ct74-canonical-byte-allocation-gap`，尚未接受。
+两条实际验证因上游资源缺口主动中断，全部进程已结束，完整日志保留。
+旧输入当前15/36与无Git12/36属于部分结果；CT74修正验收后显式更新字节输入并重验。
 
 [CT71 多成员／非空依赖正式激活集合消费](CT71_MULTI_MEMBER_DEPENDENCY_ACTIVATION_CONSUMPTION.md)
 已 `accepted / multi-member-dependency-consumption-closed`，三个阶段完成，本切片剩余 **0 项**。

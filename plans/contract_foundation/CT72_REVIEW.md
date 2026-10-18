@@ -196,3 +196,15 @@ both full parent exits remain pending. The byte-equal no-Git source is now runni
 its own one-Chain36-method suite against the same admitted external tool root.
 No acceptance or all-green claim follows from this partial positive. The full
 raw logs and exact source/export checkpoints remain retained in the owned area.
+
+## CT74 resource stop (supersedes the running checkpoint)
+
+Aggregate canonical-byte preallocation P2 is confirmed in selected CT74; both
+CT72 actual runs were intentionally stopped with native SIGINT / host254.
+All associated processes ended. Current had15/36 methods pass (including durable
+capacity closure in650.347s); no-Git had12 cheap methods pass and an unfinished
+cold Chain. Wall times4229.39/1331.25s are interrupted runs, not all-green results.
+Earlier source preflight did not cover this resource failure and cannot accept
+the combination. Preserve complete logs and all assertions. CT74 correction,
+fresh component verification/reviews/reacceptance, explicit new input selection,
+CT72 validation and its own final reviews/local acceptance remain required.

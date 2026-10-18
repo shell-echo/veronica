@@ -2,7 +2,7 @@
 
 ## Status and phases
 
-`in_progress / ct74-positive-verification`. The owner authorizes implementation,
+`blocked / ct74-canonical-byte-allocation-gap`. The owner authorizes implementation,
 verification, final independent review and local commits; no push. This plan is
 indexed before Contract writes. The principal owns architecture, critical joins,
 implementation, integration and final acceptance. Narrow read-only assessment and
@@ -349,3 +349,19 @@ fresh-consume and full raw/carriage restored-state comparison. Expanded history
 passes. Complete current/no-Git suites are still running; final parent exits and
 uninvolved final reviews are not yet available. Preserve these complete logs;
 partial positive evidence does not accept CT72 or close the whole Contract edge.
+
+## Current resource stop and recovery condition
+
+CT74 measure can enter an unbounded canonical encoder before aggregate byte
+refusal. A small mock-encoder counterexample confirms P2 without large allocation.
+Both current/no-Git actual runs were intentionally interrupted and all associated
+processes ended. Current had 15/36 methods pass, including first actual approval /
+inspect / fresh consume, absent proof and durable capacity closure; no-Git had
+12/36 cheap methods pass and an unfinished cold Chain. These are partial old-input
+results, not final suite passes. Complete logs and interruption metadata remain.
+
+Stop all affected actual validation until CT74's indexed correction is freshly
+validated and independently reaccepted. Then explicitly select its exact codec
+bytes here before resuming boundaries and actual verification. Preserve every
+original assertion and one Chain construction per process; do not automatically
+retry old input. New runtime evidence and both final reviews remain required.

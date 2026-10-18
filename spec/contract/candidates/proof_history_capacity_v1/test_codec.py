@@ -197,6 +197,15 @@ class CodecTests(unittest.TestCase):
             with patch.object(c.json,'loads',side_effect=AssertionError('parsed before bounds')):
                 with self.assertRaises(c.Capacity):c.loads(value,self.context)
 
+    def test_scalar_token_bounds_precede_json_allocation(self):
+        cases=(b'9'*100000,b'-' + b'9'*17,b'9007199254740992',b'-9007199254740992',
+               b'01',b'1e2',b'1.5',b'truex',b'null0',b'false'*10000)
+        for value in cases:
+            with self.subTest(value=value[:24]),patch.object(c.json,'loads',side_effect=AssertionError('parsed before scalar bounds')):
+                with self.assertRaises(c.Invalid):c.loads(value,self.context)
+        wire=c.pack([9007199254740991,-9007199254740991,True,False,None],self.context)
+        self.assertEqual(c.loads(c.dumps(wire,self.context),self.context),wire)
+
     def test_queued_siblings_are_bounded_before_stack_growth(self):
         value=[None]*100000+[[None]*100000]
         with patch.object(c,'require',wraps=c.require) as checked:

@@ -53,3 +53,18 @@ Uninvolved exact-candidate security/reliability and semantic/authority final rev
 local component acceptance and explicit CT72 adoption remain. Component acceptance
 will not by itself accept CT72, durable storage, current domain proofs or the full
 Contract/Application.
+
+## Final-review correction in progress
+
+The initial final security review found P2: the lexical scanner counted a decimal
+integer as one node before json.loads but did not bound its digits, allowing
+unbounded integer construction on bootstrap Python3.9. The semantic review found
+0/0/0 within the finite component scope; this does not override the security stop.
+The corrected scanner limits token length during scanning (17 integer /5 literal
+characters), requires exact safe-integer syntax/range or true/false/null before
+json.loads, and rejects floats/exponents and malformed literals before allocation.
+A new regression patches json.loads to forbid decoder entry for long, out-of-range
+and malformed scalar tokens and tests valid safe scalar boundaries. Current final
+24/24 pass in9.138s, host0/10.33s, RSS238911488 bytes, no swaps. The former23/23
+logs remain historical evidence and do not cover this correction. Fresh no-Git24
+validation and both exact corrected-candidate final reviews remain required.

@@ -13,6 +13,7 @@ DEPTH=96
 MIB=1024*1024
 BUDGET_CONTEXT='sha256:'+'0'*64
 _SHA=re.compile(r'sha256:[0-9a-f]{64}\Z')
+_INTEGER=re.compile(r'-?(?:0|[1-9][0-9]{0,15})\Z')
 
 
 class Invalid(ValueError): pass
@@ -226,7 +227,15 @@ def loads(data,owner_context,*,closing=False):
             else:raise Invalid('json-string')
         else:
             require(char in '-0123456789tfn','json-token')
-            while index<len(text) and text[index] not in ',]} \t\r\n':index+=1
+            start=index;limit=5 if char in 'tfn' else 17
+            while index<len(text) and text[index] not in ',]} \t\r\n':
+                index+=1
+                require(index-start<=limit,'json-token-length')
+            token=text[start:index]
+            if char in 'tfn':require(token in ('true','false','null'),'json-token')
+            else:
+                require(_INTEGER.fullmatch(token) is not None,'json-integer')
+                require(abs(int(token))<=9007199254740991,'json-integer-range')
     require(level==0,'json-depth')
     try:wire=json.loads(text,object_pairs_hook=_unique)
     except (ValueError,RecursionError) as error:raise Invalid('json') from error

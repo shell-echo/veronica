@@ -45,7 +45,7 @@ No database, durable transaction, concurrent service or new dependency is suppli
 
 Use admitted Apple Silicon macOS tools with manual Python -I -S -B:
 
-- `run.py tests`: 23 standalone codec tests, including the complete captured third
+- `run.py tests`: 24 standalone codec tests, including the complete captured third
   proof, near-limit expansion, resource/corruption/alias and closure-reserve cases.
 - `run.py measurement-tests`: six original-counter checks against eleven exactly
   pinned historical CT72 files; no Pair is constructed.

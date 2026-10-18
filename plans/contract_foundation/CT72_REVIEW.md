@@ -2,7 +2,7 @@
 
 ## Current outcome
 
-`in_progress / ct74-carriage-integration`, not accepted. The plan explicitly
+`in_progress / ct74-positive-verification`, not accepted. The plan explicitly
 selects accepted CT74 codec bytes and v2 input/encoding before consumer writing.
 The same owner will retain complete logical history and checked owned carriage;
 all34 original methods plus two cheap owner tests remain required. CT73/CT74's
@@ -163,3 +163,17 @@ Local closeout is recorded, no push. CT72 verification phase remains blocked: th
 first full positive case, 23 other actual methods and actual final slice acceptance
 are unfinished. A separate capacity plan must first define complete retention and
 measure the third pending observation. CT73's finite acceptance is unchanged.
+
+## Current CT74 adoption preflight (new version, not acceptance)
+
+The new explicit codec/owner integration preserves all119 old input pins and adds
+only the accepted CT74 runtime codec. All34 original methods remain, with two new
+cheap methods and necessary actual wire/native-replay/crash/staging assertions.
+Current/no-Git12/12 cheap checks pass in7.744/7.766s (host0/0), with exact stored
+180000/180001 and200000/200001 plus expanded980000/980001 reserve checks. A1708-file
+byte-equal no-Git export contains no copied environment or Git object database.
+Both uninvolved source preflights are0/0/0, permitting one actual validation chain
+per context, not CT72 acceptance. The actual current36-method run is underway;
+complete current/no-Git native positives/failures, final reviews and local finite
+acceptance remain required. Raw preflight, debug-failure and actual logs are kept
+under the owned CT72 .checks directory. Accepted CT74/CT73 remain unchanged.

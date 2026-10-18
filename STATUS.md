@@ -11,9 +11,10 @@
 CT72已开始显式接入，须单独验证；CT73接受状态不变。
 
 CT72 [CT55 对 CT71 两成员／非空依赖集合的生产消费](plans/CT72_PRODUCTION_DEPENDENCY_ACTIVATION_CONSUMPTION.md)
-当前 `in_progress / ct74-carriage-integration`，尚未接受。已锁定accepted CT74的单一codec字节输入、
+当前 `in_progress / ct74-positive-verification`，尚未接受。已锁定accepted CT74的单一codec字节输入、
 显式v2编码与完整owned carriage恢复；保留原34方法及单一真实策略owner，新增2项便宜owner边界。
-历史原版本在fresh consume被history-limit拒绝，不作为新版本通过证据。新接入、36项当前／无Git完整验证、
+历史原版本在fresh consume被history-limit拒绝，不作为新版本通过证据。新接入两端12/12边界通过，
+源预检两份0/0/0，36项当前真实验证已启动；完整当前／无Git结果、
 最终独立复审及CT72本地接受仍待完成。原CT73／74有限验收保持；不推送。
 前置 [CT73 共享证据策略组消费](plans/CT73_SHARED_EVIDENCE_POLICY_GROUP_CONSUMPTION.md)
 已 `accepted / shared-evidence-group-consumption-closed`：单一真实策略 owner／完整日志的版本化组读取、

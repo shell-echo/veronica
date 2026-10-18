@@ -11,12 +11,12 @@ CT72现显式选择该编码并接入验证；单一策略owner、完整日志�
 已 `accepted / shared-evidence-group-consumption-closed`。保留单一策略 owner／完整日志，完成无损预算和原 CT45
 全状态精确比较修订。当前／无 Git 各 **52/52** 通过、父进程退出码 **0/0**；同一 Root denied
 已提交并精确重建，旧集合停止当前消费。未提高限额或截断证明；最终两份独立复审均 **0/0/0**，本切片剩余 **0 项**。本地提交，未推送；
-CT72 已显式选择 accepted 输入并恢复验证，现因完整证明历史容量受阻。
+CT72 已显式选择 accepted CT73及CT74输入并恢复新版本真实验证，尚未接受。
 
 [CT72 CT55 对 CT71 两成员／非空依赖正式集合的消费](CT72_PRODUCTION_DEPENDENCY_ACTIVATION_CONSUMPTION.md)
-当前 `in_progress / ct74-carriage-integration`。accepted CT73已越过原策略缺口；accepted CT74现显式选为私有容量承载输入。
+当前 `in_progress / ct74-positive-verification`。accepted CT73已越过原策略缺口；accepted CT74现显式选为私有容量承载输入。
 将保留全部34个原方法并新增2个便宜owner用例，以完整封套／独立展开计费接入同一生产owner的追加、恢复及关闭。
-当前CT72新版本尚未验证或接受；历史10项便宜通过＋实际history-limit错误不构成新正向证据。
+新版本两端12/12边界通过，源预检两份0/0/0，36项当前真实验证已启动，尚未接受；历史history-limit错误不构成新正向证据。
 完成新边界、完整当前／无Git验证与两份最终独立复审后本地提交，不推送。
 
 [CT71 多成员／非空依赖正式激活集合消费](CT71_MULTI_MEMBER_DEPENDENCY_ACTIVATION_CONSUMPTION.md)

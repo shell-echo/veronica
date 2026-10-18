@@ -2,7 +2,7 @@
 
 ## Status and phases
 
-`in_progress / ct74-carriage-integration`. The owner authorizes implementation,
+`in_progress / ct74-positive-verification`. The owner authorizes implementation,
 verification, final independent review and local commits; no push. This plan is
 indexed before Contract writes. The principal owns architecture, critical joins,
 implementation, integration and final acceptance. Narrow read-only assessment and
@@ -324,3 +324,21 @@ If a new fixed native bound is unreachable or material failure remains, inspect
 its actual root, preserve full evidence and stop that affected route before any
 repeat cold build. CT74 acceptance does not imply CT72 acceptance; all actual
 positive and failure tests plus final reviews/local acceptance remain required.
+
+## Current verification checkpoint
+
+Explicit input/encoding/owner integration is committed. Current/no-Git36-method
+source trees each passed12/12 cheap methods (7.744/7.766s; host0/0), including
+exact full-wire and expanded reserve boundaries, old-version rejection, detached
+carriage isolation, replay and failed post-budget owned staging. All34 original
+methods remain. All119 old pins are unchanged plus the single accepted codec pin;
+120 source hashes, AST/JSON/path/link and diff checks pass. Both uninvolved source
+preflights are0/0/0 and allow actual verification, expressly not acceptance.
+The no-Git export has1708 byte-equal tracked files and no Git database/environment.
+
+The actual current36-method run has started with one remembered Chain,12 cheap
+first and first-error/failure stop. No current-verdict cache or repeated cold build.
+Complete actual current/no-Git results and final independent reviews remain pending.
+Two initial cheap fault-injection/debug failures are retained in raw owned logs;
+the corrected final12/12 evidence above covers the final runtime/method bytes.
+No push. Source checkpoints and raw logs remain in the owned CT72 evidence area.

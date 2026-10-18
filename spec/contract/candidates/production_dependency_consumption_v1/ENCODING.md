@@ -6,8 +6,9 @@ Both member and aggregate readers use one original live PolicyModel with complet
 journal and latest exact union inspection. The earlier blocked singleton/union
 route and original expanded-history refusal remain diagnosed failure evidence.
 The explicitly selected accepted CT74 codec now carries complete proof histories;
-new CT72 current/no-Git36/36 positive/negative verification has passed; final
-independent reviews and local finite acceptance remain pending.
+new CT72 current/no-Git36/36 positive/negative verification has passed. Final
+independent security/reliability and semantic/authority reviews are both0/0/0,
+supporting local finite repository acceptance; no formal Contract is issued.
 Cloned policies and split policy identities remain forbidden. The three native
 GateResult fixture owner_id slots bind Gate, full subject and actor/scope/purpose/
 inputs before creation; their result_authority and policy roles are unchanged.

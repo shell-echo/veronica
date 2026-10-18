@@ -3,7 +3,8 @@
 This unissued composition explicitly selects accepted CT73 and CT74. The old
 policy seam and original expanded-history refusal are historical diagnostics.
 New complete consumer validation passed current/no-Git36/36, host0/0, after the
-explicit v2 carriage input; final independent reviews/local acceptance remain pending.
+explicit v2 carriage input. Final independent security/reliability and
+semantic/authority reviews are both0/0/0; local finite acceptance is recorded.
 Only accepted r27 defines domain facts. The byte-checked catalogue selects member12
 formal activation/deployment/production, member11 typed subjects/Gates, member10
 Evaluation, member09 formal governance, member04 independent authorization,
@@ -28,7 +29,8 @@ context-bound owner-carriage restore/alias/integrity and atomic failed staging.
 The24 original actual methods retain both-member/Gate joins, all current/CAS/
 authorization/failure/crash/closure assertions; explicit carriage replay is added
 without replacing native reducers. Full current/no-Git36/36 validation has passed;
-all runtime/test/pin bytes match, and final independent reviews remain pending.
+all runtime/test/pin bytes match, and final independent reviews are both0/0/0.
+The finite slice is locally accepted with0 remaining items; the Contract is unissued.
 The earlier original actual refusal remains evidence, never a new-profile pass.
 Latest
 complete protected journals, clock, independent requirements, source authentication

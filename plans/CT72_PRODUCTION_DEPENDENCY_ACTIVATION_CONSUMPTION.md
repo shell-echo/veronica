@@ -2,7 +2,7 @@
 
 ## Status and phases
 
-`in_progress / final-review-pending`. The owner authorizes implementation,
+`accepted / production-dependency-consumption-closed`. The owner authorizes implementation,
 verification, final independent review and local commits; no push. This plan was
 indexed before Contract writing. The principal owns architecture, critical joins,
 implementation, integration and acceptance. Uninvolved reviewers remain read-only
@@ -10,9 +10,10 @@ and do not subdelegate.
 
 The reachable-profile lock and finite consumer implementation are complete. Fresh
 current and independent no-Git executions each passed all36 unique methods
-(12 cheap,24 actual), host exits0/0. Final independent reviews and the local finite
-acceptance record are the remaining items. This is not a fixed project step count
-or formal ContractRevision acceptance.
+(12 cheap,24 actual), host exits0/0. Final uninvolved security/reliability and
+semantic/authority reviews each report P1/P2/P3=0/0/0. All three slice phases are
+complete, remaining0; the local finite acceptance is recorded. This is not a fixed
+project step count or formal ContractRevision acceptance.
 
 ## Scope and non-goals
 
@@ -166,7 +167,7 @@ binding, policy/authorization/CAS, stale receipt, adverse high water, owner roll
 ordinary/partial read and staged-reduction failure, closure before/after approval,
 crash, explicit successor and no-operational-grant assertions. The final restore
 method rejects tick/action/proposal/actor mutations as typed errors. Source checks
-confirm that the minimal validation-order/failfast fix changed no36 method bodies.
+confirm that the minimal validation-order/failfast fix changed none of the36 method bodies.
 
 Both fresh full runs passed36/36 in one process each, host0/0, with complete raw
 logs, per-method timings, source guards and ended PIDs. No old18+18 combination,
@@ -178,8 +179,9 @@ claim that every final documentation byte was re-executed in the old export.
 
 Standard Git scope/whitespace checks, exact nonsymlink paths, source/pin hashes,
 syntax/JSON/local links and complete raw-result reconciliation supplement these
-runs. Uninvolved security/reliability and semantic/authority reviewers inspect an
-exact candidate plus both new36-method logs. Source preflight is not final review.
+runs. Uninvolved security/reliability and semantic/authority reviewers inspected
+the exact candidate and both new36-method logs, each with final0/0/0. Source
+preflight is distinct from this final review.
 See [verification and review](contract_foundation/CT72_REVIEW.md) for measured costs,
 correction evidence and final disposition. No extra duplicate full suite is needed
 for a reporting-only change with these executed bytes unchanged.
@@ -232,4 +234,5 @@ and production approval remain separate work. The next repository work is to
 reconcile the remaining [CT56 gaps](contract_foundation/CT56_COMPOSITION_GAPS.md)
 into separately indexed slices, not to treat this slice as project completion.
 
-Remaining for this slice: final two independent reviews and local acceptance.
+All three slice phases are complete; remaining0. Final two independent reviews
+are0/0/0, and local finite acceptance is recorded. No push.

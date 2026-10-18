@@ -1,8 +1,9 @@
 # CT72 dependency activation production composition
 
 Unissued Contract candidate over accepted r27. The bounded repository composition
-has complete new current/no-Git36/36 verification, host exits0/0; final independent
-reviews and local finite acceptance remain pending. These are not a formal
+has complete new current/no-Git36/36 verification, host exits0/0. Final independent
+security/reliability and semantic/authority reviews each report P1/P2/P3=0/0/0;
+local finite acceptance is recorded, all three phases complete and remaining0. These are not a formal
 ContractRevision, ConformanceSuite or platform Gate result.
 
 Explicitly select accepted CT73's shared-group companion and the accepted CT74

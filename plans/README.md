@@ -12,10 +12,10 @@
 CT72 已显式选择 CT73／CT74 并完成新输入双端36项验证，最终复审与有限接受见其计划。
 
 [CT72 CT55 对 CT71 两成员／非空依赖正式集合的消费](CT72_PRODUCTION_DEPENDENCY_ACTIVATION_CONSUMPTION.md)
-当前 `in_progress / final-review-pending`。新输入当前／无 Git 各 **36/36** 完整通过，
+已 `accepted / production-dependency-consumption-closed`，三个阶段完成，本切片剩余 **0 项**。新输入当前／无 Git 各 **36/36** 完整通过，
 主机退出码 **0/0**，每端一次真实链，全部进程结束；旧结果不计入新输入通过数。
 恢复四种篡改与 subTest failfast 均已验证；必要断言、完整日志、120 份输入和所有限额保留。
-最终独立双审及本地接受仍待完成；不推送。
+最终安全／可靠性与语义／权威两份独立复审均 **0/0/0**；本地有限接受，未推送。
 
 [CT71 多成员／非空依赖正式激活集合消费](CT71_MULTI_MEMBER_DEPENDENCY_ACTIVATION_CONSUMPTION.md)
 已 `accepted / multi-member-dependency-consumption-closed`，三个阶段完成，本切片剩余 **0 项**。

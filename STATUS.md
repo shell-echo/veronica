@@ -11,12 +11,12 @@
 原第三观察189477节点／3411562字节、完整捕获及明确的存储／展开计费选择保留。
 
 CT72 [CT55 对 CT71 两成员／非空依赖集合的生产消费](plans/CT72_PRODUCTION_DEPENDENCY_ACTIVATION_CONSUMPTION.md)
-当前 `in_progress / final-review-pending`，尚未接受。新输入当前／无 Git 各 **36/36** 完整通过，
+已 `accepted / production-dependency-consumption-closed`，三个阶段完成，本切片剩余 **0 项**。新输入当前／无 Git 各 **36/36** 完整通过，
 含 12 项便宜边界和 24 项真实消费；主机退出码 **0/0**，每端仅构造一次真实链，所有进程已结束。
 完整恢复已覆盖 tick／action／proposal／actor 四种篡改；恢复先校验原生命令，runner 保留 subTest failfast。
 本次核心修正未改 36 个方法、必要断言、120 份上游输入或任何限额；全部旧日志保留且只作诊断。
 新实际 fresh-consume 完整展开 193389 节点／3474640 字节，共享封套 134567／2404620，全部证明保留。
-当前／无 Git 整轮耗时 16950.13／16875.66 秒，零 swap。最终独立双审及本地接受仍待完成；不推送。
+当前／无 Git 整轮耗时 16950.13／16875.66 秒，零 swap。最终安全／可靠性与语义／权威两份独立复审均 **0/0/0**；本地有限接受，未推送。
 前置 [CT73 共享证据策略组消费](plans/CT73_SHARED_EVIDENCE_POLICY_GROUP_CONSUMPTION.md)
 已 `accepted / shared-evidence-group-consumption-closed`：单一真实策略 owner／完整日志的版本化组读取、
 准入／生命周期／集合接入与完整状态计量修订均已验证。当前／无 Git 各 **52/52** 通过，父进程退出码 **0/0**。

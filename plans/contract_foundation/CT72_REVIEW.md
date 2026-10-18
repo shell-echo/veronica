@@ -2,11 +2,13 @@
 
 ## Current outcome
 
-`in_progress / final-review-pending`, not yet accepted as a repository slice.
+`accepted / production-dependency-consumption-closed` as a finite repository slice.
 The new selected input has passed complete current and independent no-Git36-method
 runs, including12 cheap and24 actual methods in each. No old prefix, interrupted
-run or18+18 combination is counted. Final uninvolved dual reviews/local acceptance
-remain. The Contract candidate is unissued and does not constitute a platform Gate.
+run or18+18 combination is counted. Final uninvolved security/reliability and
+semantic/authority reviews are both P1/P2/P3=0/0/0; local finite acceptance is
+recorded, all three phases complete and remaining0. The Contract candidate is
+unissued and does not constitute a platform Gate.
 
 ## Executed scope and results
 
@@ -86,9 +88,14 @@ core correction. Its changed contract_digest invalidates old CT72 result reuse.
 ## Independent review and remaining work
 
 Both uninvolved source preflights were P1/P2/P3=0/0/0 and permitted fresh verification
-only. Final security/reliability and semantic/authority reviews must now inspect the
-exact candidate, complete new36/36 logs on both sides and the reporting boundaries.
-Those final reviews and the local finite acceptance record remain pending.
+only. After both new full runs, final security/reliability and semantic/authority
+reviewers independently inspected the exact candidate, raw36-method logs, complete
+source/export guards,120 pins and reporting boundaries. Each final review reports
+P1/P2/P3=0/0/0 and permits local finite acceptance. Both confirmed no writes, no
+heavy reruns and no unfinished commands. Their conditional cross-review requirement
+is satisfied by the two completed final reviews. Local finite acceptance is
+recorded; this slice has0 remaining items. Subsequent acceptance-document changes
+preserve all executed runtime/test/input bytes and the exact verified scope.
 
 The selected two-member/one-dependency internal profile is finite. Original
 CT55/CT70/CT71 and CT56 assembly do not automatically upgrade. Source/issuer

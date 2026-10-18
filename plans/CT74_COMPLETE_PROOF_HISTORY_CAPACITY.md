@@ -44,10 +44,13 @@ encoding with a flat, content-addressed table of complete producer history event
 Ordinary/closure **complete stored envelope** ceilings remain 180000/200000 nodes,
 30/32 MiB and 23/24 events. This changes the former complete-expanded-history node
 rule; it is not an equivalent count or a claim that expansion has fewer nodes.
-Complete expanded history has an independent maximum of 4800000 JSON nodes,
+Complete expanded history has an independent maximum of 1000000 JSON nodes,
 ordinary/closure 30/32 MiB and depth 96. Each complete expanded consumer event and
 each complete native block remains <=200000 nodes / 32 MiB / depth 96, with every
-native domain/materialization check and segment limit unchanged. Count every key,
+native domain/materialization check and segment limit unchanged. This is tighter
+than the 24-times-per-event theoretical sum: bound Python object/deep-copy costs
+as well as wire bytes. Validate the representative full capture and a near-limit
+expansion adversary with actual CPU/RSS before acceptance. Count every key,
 value, reference, table record, event wrapper and repeated order entry. Enforce
 expanded byte/node/depth costs before materialization; no unchecked opaque blob.
 
@@ -63,7 +66,8 @@ by digest and all reachable. There are no interpreted refs inside block values,
 so the storage graph is flat and cannot contain reference cycles. Logical event
 order and repeated references are retained. Decode must reproduce the exact
 canonical encoding on re-encode, rejecting extra/missing/substituted/cross-context
-blocks, duplicate refs/keys, alternative factoring and mutable aliases. A digest
+blocks, duplicate table identities/JSON keys, alternative factoring and mutable aliases.
+Repeated ordered refs remain legal and count at every expanded occurrence. A digest
 collision with different complete bytes rejects; storage refs create no domain
 identity, authenticity, authority or currentness.
 

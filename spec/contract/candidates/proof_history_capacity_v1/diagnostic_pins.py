@@ -1,0 +1,12 @@
+"""Temporary exact diagnostic inputs; not a new domain authority."""
+INPUTS = {'production_dependency_consumption_v1/ENCODING.md': '9ba2feaba280876d4ed29a7e91b4fe357abfd9e1b10dfc13957d45d0f5ade135',
+ 'production_dependency_consumption_v1/README.md': '4c624e6c31a91d88fec0c5d7fd39c2523272797556f8457da7d931e24d25aea2',
+ 'production_dependency_consumption_v1/TRACE.md': '3dea1d9fb6d311371e26adbfd33adccbb8a1f8084ea666fb182a25129c04fdd1',
+ 'production_dependency_consumption_v1/catalog.json': 'af93bebc8bfcc18cff97cc47a128c411564e40dff4bb39877957c27a764cab33',
+ 'production_dependency_consumption_v1/integration.py': '3356f31b6d7a99643f969781a9b8586ad98ccd8a7caac9492b539254edd43223',
+ 'production_dependency_consumption_v1/pins.py': 'c999ce8434549ef33546916749f1c6f60812f6b0100a5c6398b22fddeebfef25',
+ 'production_dependency_consumption_v1/run.py': '188aca64cac86b0d99209b773e225f72e2b13b810c6674ad988823f6039fb37b',
+ 'production_dependency_consumption_v1/schemas/production.schema.json': 'e1e29bd6e0569ee3bebef4f0b738c40cf9695f6a4feff1d716030d8e4957aea2',
+ 'production_dependency_consumption_v1/tests/fixtures.py': '61d6baa642527c7d4c8fde042ccc0aef91730ce7245157f87d63dc1e4df89b72',
+ 'production_dependency_consumption_v1/tests/test_consumption.py': '29e1a9a941637e5427536453c9a1f09e322eee0b3297dc6eeabcfca6e34eefd2',
+ 'production_dependency_consumption_v1/validate_production_activation.py': 'f05abb8757552737013e42507c81f05c8327fceebef2637488d9dd77948f63f9'}

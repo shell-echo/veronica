@@ -2,7 +2,7 @@
 
 ## Current outcome
 
-`in_progress / ct74-positive-verification`, not accepted. The plan explicitly
+`in_progress / ct74-corrected-positive-verification`, not accepted. The plan explicitly
 selects accepted CT74 codec bytes and v2 input/encoding before consumer writing.
 The same owner will retain complete logical history and checked owned carriage;
 all34 original methods plus two cheap owner tests remain required. CT73/CT74's
@@ -208,3 +208,15 @@ Earlier source preflight did not cover this resource failure and cannot accept
 the combination. Preserve complete logs and all assertions. CT74 correction,
 fresh component verification/reviews/reacceptance, explicit new input selection,
 CT72 validation and its own final reviews/local acceptance remain required.
+
+## Corrected capacity input preflight
+
+After independent CT74 reacceptance, only its codec byte SHA is explicitly updated
+in the120-entry input table. All119 native/CT73 pins, consumer runtime, complete
+fixtures and all36 test methods are unchanged. New current/no-Git cheap boundaries
+each pass12/12, host0/0; no actual Chain is built by these checks. The new1708-file
+independent export equals execution-time tracked bytes and contains no .git,
+.venv or artifacts; later result-record changes are separate. Raw logs are
+ct74-byte-boundaries-current/no-git.log and no-git-ct74-byte-export.json in the
+owned evidence area. Complete36-method actual validation and both final reviews
+remain required; old interrupted successes are not corrected-runtime passes.

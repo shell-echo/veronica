@@ -120,4 +120,4 @@ UPSTREAM = {'evidence_v1/policy.py': '0cf6956c0f5c441f1eef9eb48235743910cc7736bb
  'shared_evidence_group_v1/tests/upstream.py': '8ecc2d3f1fc0df4075b7bf3017f5f2c63945400e653ec36f8450c8def7630be0'}
 
 # Explicit accepted CT74 runtime transport; original upstream pins remain exact.
-UPSTREAM['proof_history_capacity_v1/codec.py'] = '2db7d9d07afc7659cbf9befae88754dfc1b4e94e1f2d730b023f2f1632d0d1b2'
+UPSTREAM['proof_history_capacity_v1/codec.py'] = '2718708f76e461e668d5f2dae01031f3270c74b88e2525505dbaaa3d64c33a33'

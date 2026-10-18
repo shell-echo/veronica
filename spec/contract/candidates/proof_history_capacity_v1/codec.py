@@ -25,22 +25,25 @@ def require(condition,reason):
 
 def measure(value,*,nodes=NATIVE_NODES,size=32*MIB,depth=DEPTH):
     """Count all occurrences, keys and containers before bounded canonicalization."""
-    stack=[(value,0,False)];active=set();count=0;height=0
+    stack=[(value,0,False)];active=set();count=0;height=0;queued=1
     while stack:
         item,level,leave=stack.pop()
         if leave:active.remove(id(item));continue
+        queued-=1
         count+=1;height=max(height,level)
         if count>nodes:raise Capacity('nodes')
         if level>depth:raise Capacity('depth')
         kind=type(item)
         if kind in (dict,list):
-            if count+(2*len(item) if kind is dict else len(item))>nodes:raise Capacity('nodes')
+            children_count=2*len(item) if kind is dict else len(item)
+            if count+queued+children_count>nodes:raise Capacity('nodes')
             require(id(item) not in active,'cycle')
             active.add(id(item));stack.append((item,level,True))
             if kind is dict:
                 require(all(type(key) is str for key in item),'key')
                 children=[*item.keys(),*item.values()]
             else:children=item
+            queued+=children_count
             stack.extend((child,level+1,False) for child in children)
         else:
             require(item is None or kind in (str,bool) or kind is int and abs(item)<=9007199254740991,'value')

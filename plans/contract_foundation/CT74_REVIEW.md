@@ -32,12 +32,12 @@ unchanged. Flat complete native events, exact config context, canonical byte Dig
 and length, closed/ordered/reachable tables, deterministic re-encoding, all repeated
 refs charged on expansion, no interpreted nested refs and no mutable aliasing.
 
-Current 22/22 tests pass, 8.860s (host 0); full captured five-event history expands
+Current 23/23 tests pass, 9.311s (host 0); full captured five-event history expands
 to 189476 nodes /3411560 bytes and stores 130650 /2341515. The original counter's
 extra enclosing shape accounts for one node/two bytes. Full canonical values and
 closed original history roundtrip exactly. Near-1M expansion and corruption,
 context/collision, preallocation limits, parser limits, closure reserve and alias
-cases pass. Final process maximum RSS 297975808 bytes, no swaps, host9.94s. This is finite
+cases pass. Pending-sibling lower bounds also prevent stack growth before the node refusal. Final process maximum RSS 235421696 bytes, no swaps, host10.46s. This is finite
 fixture/transport evidence, not a current domain proof or CT72 native positive pass.
 
 No-Git final runtime validation, uninvolved exact-candidate security/reliability and

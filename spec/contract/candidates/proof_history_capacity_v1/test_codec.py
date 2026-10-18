@@ -197,6 +197,12 @@ class CodecTests(unittest.TestCase):
             with patch.object(c.json,'loads',side_effect=AssertionError('parsed before bounds')):
                 with self.assertRaises(c.Capacity):c.loads(value,self.context)
 
+    def test_queued_siblings_are_bounded_before_stack_growth(self):
+        value=[None]*100000+[[None]*100000]
+        with patch.object(c,'require',wraps=c.require) as checked:
+            with self.assertRaisesRegex(c.Capacity,'nodes'):c.measure(value)
+            self.assertLess(checked.call_count,10)
+
     def test_near_expansion_limit_cpu_rss_and_alias_isolation(self):
         began=time.monotonic();block=[{'n':None} for _ in range(30000)]
         events=[observation([block])]*11

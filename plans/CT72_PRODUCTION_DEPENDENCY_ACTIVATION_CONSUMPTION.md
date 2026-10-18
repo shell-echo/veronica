@@ -455,3 +455,13 @@ Fixed fresh methods:
 - `test_restoration_rechecks_set_tick_action_proposal_and_context`
 - `test_same_tick_current_proof_loss_latches_stop_and_cannot_revive`
 - `test_stale_cas_does_not_remove_observed_adverse_knowledge`
+
+The verification fingerprint must cover private owner maps with tuple reference
+keys. Standard JSON cannot encode these private views. Use the standard-library
+Pickler with a SHA sink (protocol4, no load/deserialization), after exact built-in
+container/scalar type validation; no new platform encoding or authority is created.
+This lossless typed state fingerprint retains tuple/list distinctions and alias
+structure, streams bytes, and is only compared before/after within one process.
+It does not measure domain capacity or substitute for any original current check.
+The source-key interface issue was found before any fresh cold Chain, not after a
+failed rebuild. Recheck the external helper hash and both discovery checks first.

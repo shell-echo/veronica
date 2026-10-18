@@ -34,6 +34,12 @@ The complete table is unique, sorted and reachable; refs and event order are kep
 Re-encoding must be exact. Returned data does not share mutable aliases with inputs
 or other repeated occurrences. Historical/unknown/failed proof is not removed.
 
+Before the canonical encoder allocates its full buffer, measure counts exact JCS
+bytes for every occurrence: UTF-8 and escaped strings/keys, quotes, scalar tokens
+and container punctuation. String counting uses bounded chunks; aggregate overflow
+refuses before encoding. The pinned encoder must then produce that exact length.
+Numeric limits and canonical bytes are unchanged.
+
 `dumps` and `loads` require canonical JSON. Before JSON parsing, loads bounds bytes,
 lexical nodes and depth; duplicate keys, malformed/noncanonical values, corrupted
 refs, extra/missing blocks, cross-context replacement and collisions fail closed.
@@ -45,7 +51,7 @@ No database, durable transaction, concurrent service or new dependency is suppli
 
 Use admitted Apple Silicon macOS tools with manual Python -I -S -B:
 
-- `run.py tests`: 24 standalone codec tests, including the complete captured third
+- `run.py tests`: 26 standalone codec tests, including the complete captured third
   proof, near-limit expansion, resource/corruption/alias and closure-reserve cases.
 - `run.py measurement-tests`: six original-counter checks against eleven exactly
   pinned historical CT72 files; no Pair is constructed.

@@ -253,6 +253,7 @@ small counterexample uses 1000 references to one 1024-character string and a
 aggregate bytes first. No large encoding was performed. Both the principal and
 uninvolved security reviewer confirmed P2; changing only raw character limits is
 insufficient. Full details and old partial results remain in the review record.
-Remaining: exact byte preflight, fresh dual-context validation, final independent
-reviews and local reacceptance; then separate CT72 input selection and validation.
+Exact byte preflight and fresh current/no-Git26/26 validation are complete.
+Remaining: final independent reviews and local reacceptance; then separate CT72
+input selection and validation.
 No push; full Contract/Application and production maturity remain open.

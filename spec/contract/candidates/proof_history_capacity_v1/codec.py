@@ -14,6 +14,7 @@ MIB=1024*1024
 BUDGET_CONTEXT='sha256:'+'0'*64
 _SHA=re.compile(r'sha256:[0-9a-f]{64}\Z')
 _INTEGER=re.compile(r'-?(?:0|[1-9][0-9]{0,15})\Z')
+_ESCAPE=re.compile(r'[\x00-\x1f"\\]')
 
 
 class Invalid(ValueError): pass
@@ -24,9 +25,24 @@ def require(condition,reason):
     if not condition:raise Invalid(reason)
 
 
+def _string_bytes(value,remaining):
+    # Each occurrence pays for quotes, exact UTF-8 and JCS escapes. Never build
+    # a complete encoded/escaped string while deciding whether it fits.
+    if len(value)+2>remaining:raise Capacity('bytes')
+    total=2
+    for start in range(0,len(value),4096):
+        chunk=value[start:start+4096]
+        try:total+=len(chunk.encode('utf-8'))
+        except UnicodeError as error:raise Invalid('canonical') from error
+        for match in _ESCAPE.finditer(chunk):
+            total+=1 if match.group() in '\b\t\n\f\r"\\' else 5
+        if total>remaining:raise Capacity('bytes')
+    return total
+
+
 def measure(value,*,nodes=NATIVE_NODES,size=32*MIB,depth=DEPTH):
     """Count all occurrences, keys and containers before bounded canonicalization."""
-    stack=[(value,0,False)];active=set();count=0;height=0;queued=1
+    stack=[(value,0,False)];active=set();count=0;height=0;queued=1;cost=0
     while stack:
         item,level,leave=stack.pop()
         if leave:active.remove(id(item));continue
@@ -39,6 +55,8 @@ def measure(value,*,nodes=NATIVE_NODES,size=32*MIB,depth=DEPTH):
             children_count=2*len(item) if kind is dict else len(item)
             if count+queued+children_count>nodes:raise Capacity('nodes')
             require(id(item) not in active,'cycle')
+            cost+=2+max(0,len(item)-1)+(len(item) if kind is dict else 0)
+            if cost>size:raise Capacity('bytes')
             active.add(id(item));stack.append((item,level,True))
             if kind is dict:
                 require(all(type(key) is str for key in item),'key')
@@ -48,11 +66,15 @@ def measure(value,*,nodes=NATIVE_NODES,size=32*MIB,depth=DEPTH):
             stack.extend((child,level+1,False) for child in children)
         else:
             require(item is None or kind in (str,bool) or kind is int and abs(item)<=9007199254740991,'value')
-            if kind is str and len(item)>size:raise Capacity('bytes')
+            if kind is str:cost+=_string_bytes(item,size-cost)
+            elif item is None:cost+=4
+            elif kind is bool:cost+=4 if item else 5
+            else:cost+=len(str(item))
+            if cost>size:raise Capacity('bytes')
     try:data=rfc8785.dumps(value)
     except (ValueError,UnicodeError) as error:raise Invalid('canonical') from error
-    if len(data)>size:raise Capacity('bytes')
-    return data,dict(nodes=count,bytes=len(data),depth=height)
+    require(len(data)==cost,'canonical-byte-accounting')
+    return data,dict(nodes=count,bytes=cost,depth=height)
 
 
 def context(config):

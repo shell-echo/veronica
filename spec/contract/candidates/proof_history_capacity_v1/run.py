@@ -53,7 +53,7 @@ if sys.argv[5]=='tests':
     import test_codec
     suite=unittest.defaultTestLoader.loadTestsFromModule(test_codec)
     found=[test for group in suite for test in group]
-    assert len(found)==24 and len({test.id() for test in found})==24
+    assert len(found)==26 and len({test.id() for test in found})==26
     heavy={'test_complete_actual_third_observation_roundtrip','test_near_expansion_limit_cpu_rss_and_alias_isolation'}
     found.sort(key=lambda test:(test._testMethodName in heavy,test.id()))
     class Timed(unittest.TextTestResult):

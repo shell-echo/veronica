@@ -23,7 +23,7 @@ unchanged after execution. Raw original log and measurement remain below
 canonical full capture, recursive node/depth/stdlib byte counts, original predicate,
 complete prefix and all original metrics without rebuilding a Chain.
 
-## New finite codec
+## Prior finite codec evidence (superseded for acceptance)
 
 Full stored envelope: ordinary/closure 180000/200000 nodes, 30/32 MiB, 23/24 events.
 Complete expanded history: <=1000000 nodes, 30/32 MiB, depth96. Each complete native
@@ -86,3 +86,25 @@ Both affected CT72 runs were intentionally interrupted; all child/host processes
 ended. Prior logs and successes are retained, not reclassified as new passes.
 The indexed plan now locks exact bounded JCS byte preflight and regressions before
 implementation. Correction validation and both final independent reviews remain.
+
+## Corrected aggregate-byte validation
+
+Fresh current/no-Git suites each pass26/26 unique methods, test11.600/11.587s,
+host0/0 (12.72/12.65s), RSS263208960/264798208 bytes, zero swaps.
+Every original24 method remains. Two added methods cover aggregate-alias overflow
+before a mocked encoder, exact UTF-8/escape/key/punctuation cost at and below
+boundaries, surrogates and encoder/count disagreement. No full oversize output is
+constructed. Exact accounting uses4096-character chunks before full JCS encoding;
+numeric ceilings and canonical output remain unchanged.
+
+Complete actual captured five-event bytes remain identical: expanded189476 nodes /
+3411560 bytes, stored130650 /2341515. Complete original closed history and near-1M
+expansion/alias isolation pass. The independent export has1708 byte-equal tracked
+files and no .git, .venv or artifacts. Raw logs codec-byte-current/no-git.log and
+no-git-byte-export.json are retained below the owned evidence directory. Source
+checks confirm CT72 and original CT73/transitive inputs unchanged during this fix.
+Historical measurement/audit modes remain intentionally pinned to pre-adoption
+CT72 and are not rerun against mismatched downstream sources; their original6/6
+and identical complete audit evidence remains diagnostic, not new runtime proof.
+Both commands ended. Final uninvolved exact-candidate reviews remain pending;
+CT72 stays blocked until component reacceptance and explicit pin selection.

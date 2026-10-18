@@ -206,6 +206,38 @@ class CodecTests(unittest.TestCase):
         wire=c.pack([9007199254740991,-9007199254740991,True,False,None],self.context)
         self.assertEqual(c.loads(c.dumps(wire,self.context),self.context),wire)
 
+    def test_aggregate_byte_refusal_precedes_canonical_allocation(self):
+        cases=[(['x'*1024]*1000,1024),
+               (['汉'*512]*100,1024),
+               (['\x00'*512]*100,1024),
+               ({'汉':None},len(c.rfc8785.dumps({'汉':None}))-1),
+               ({'a':[], 'b':{}},len(c.rfc8785.dumps({'a':[], 'b':{}}))-1),
+               ([None]*100,500),
+               ('𐀀'*4097,16389)]
+        for value,limit in cases:
+            with self.subTest(limit=limit),patch.object(c.rfc8785,'dumps',side_effect=AssertionError('encoded before aggregate bounds')):
+                with self.assertRaisesRegex(c.Capacity,'bytes'):c.measure(value,size=limit)
+
+    def test_exact_jcs_byte_preflight_boundaries_and_mismatch_refusal(self):
+        strings=['','ascii','汉𐀀','"\\', ''.join(map(chr,range(32))),
+                 'a'*4095+'汉𐀀\n'+'b'*4097]
+        values=[None,True,False,0,9007199254740991,-9007199254740991,[],{}]
+        values+=strings
+        values+=[[s,False,None,{'\x00':s,'𐀀':[]}] for s in strings]
+        values+=[{s:[s,{},[],i]} for i,s in enumerate(strings)]
+        for value in values:
+            expected=c.rfc8785.dumps(value)
+            with self.subTest(value_type=type(value).__name__,length=len(expected)):
+                actual,summary=c.measure(value,size=len(expected))
+                self.assertEqual(actual,expected);self.assertEqual(summary['bytes'],len(expected))
+                with patch.object(c.rfc8785,'dumps',side_effect=AssertionError('encoded before exact byte refusal')):
+                    with self.assertRaises(c.Capacity):c.measure(value,size=len(expected)-1)
+        for value in ('\ud800','x'*4096+'\udfff',{'\ud800':0}):
+            with patch.object(c.rfc8785,'dumps',side_effect=AssertionError('encoded invalid unicode')):
+                with self.assertRaises(c.Invalid):c.measure(value)
+        with patch.object(c.rfc8785,'dumps',return_value=b'wrong'):
+            with self.assertRaisesRegex(c.Invalid,'canonical-byte-accounting'):c.measure(None)
+
     def test_queued_siblings_are_bounded_before_stack_growth(self):
         value=[None]*100000+[[None]*100000]
         with patch.object(c,'require',wraps=c.require) as checked:

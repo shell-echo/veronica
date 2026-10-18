@@ -1,6 +1,6 @@
 # CT74 complete proof-history capacity review
 
-`in_progress / final-independent-review`. Not yet accepted; CT72 remains
+`accepted / bounded-full-history-carriage-closed`. CT72 remains
 blocked and CT73 accepted. The plan explicitly selects a new stored-envelope node
 rule and independent complete expansion bound; it does not claim equivalence to
 the original expanded-history counter. Single policy owner and all original logs,
@@ -51,10 +51,15 @@ owned CT74 evidence directory. Source/fixture/method bytes match this final cand
 result-record changes do not affect executable inputs. Earlier22/23 logs are retained
 and are not presented as coverage of the final correction.
 
-Uninvolved exact-candidate security/reliability and semantic/authority final reviews,
-local component acceptance and explicit CT72 adoption remain. Component acceptance
-will not by itself accept CT72, durable storage, current domain proofs or the full
-Contract/Application.
+Both uninvolved final security/reliability and semantic/authority reviewers
+examined the same corrected exact candidate and raw final evidence. Each reports
+P1/P2/P3=0/0/0 and agrees only to finite CT74 component acceptance. Original CT72
+consumer bytes were unchanged, neither reviewer wrote or built a Chain, and all
+commands ended. The principal checked the goal, complete diff, original14-file
+source pins, final tests, resource limits and preserved assertions. Local acceptance
+is recorded; no push. Remaining CT74 component items:0. CT72 explicit adoption and
+native positive/currentness/CAS/closure/crash verification remain separate work;
+no durable storage/full Contract/Application or platform approval is inferred.
 
 ## Final-review correction
 
@@ -67,4 +72,4 @@ characters), requires exact safe-integer syntax/range or true/false/null before
 json.loads, and rejects floats/exponents and malformed literals before allocation.
 A new regression patches json.loads to forbid decoder entry for long, out-of-range
 and malformed scalar tokens and tests valid safe scalar boundaries. Fresh current/no-Git24/24 evidence above covers the correction. Both independent
-reviewers must assess the same corrected exact candidate before acceptance.
+reviewers confirmed the finding closed on the same corrected final candidate.

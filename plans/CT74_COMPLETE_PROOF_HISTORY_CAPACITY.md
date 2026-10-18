@@ -2,7 +2,7 @@
 
 ## Status and phases
 
-`in_progress / final-independent-review`. Accepted r27 remains the sole
+`accepted / bounded-full-history-carriage-closed`. Accepted r27 remains the sole
 architecture. This independent plan is indexed before Contract writing. The owner
 authorizes local implementation, validation, uninvolved final review and commits;
 no push. CT72 remains blocked until this capacity slice is accepted and explicitly
@@ -21,7 +21,11 @@ selected there. Its existing full CLI remains closed during diagnosis.
    restore its complete positive/failure assertions and finish its own validation
    and final review. CT74 does not automatically accept CT72 or the whole project.
 
-Phase 1 is complete. Phase 2's exact private representation is locked below;
+Phases 1 and 2 are complete: current/no-Git24/24 codec checks,6/6 measurement
+checks, identical complete-capture audits and both final independent reviews0/0/0.
+The corrected scalar pre-parser closes the final security P2. Phase 3 remains a
+separate CT72 adoption/validation task, not unfinished CT74 component acceptance.
+Phase 2's exact private representation is locked below;
 measurement or authority contrary to it stops the affected implementation and
 updates this plan before further writing. The main writer locks the actual clean
 execution baseline in task context, not in this guidance document.
@@ -224,3 +228,13 @@ fixture services, authenticated current owners/clock and complete native logs
 remain premises. Finite validation does not deliver full Contract/Application or
 platform production approval. Wider profiles and durable concurrent services are
 separate work.
+
+## Finite acceptance and remaining boundary
+
+The complete original counterexample and journal are retained without truncation.
+Final current/no-Git24/24 test, measurement6/6 and audit evidence is recorded in
+[CT74 review](contract_foundation/CT74_REVIEW.md). Both uninvolved final reviews
+of the same corrected candidate are0/0/0. Local component acceptance is recorded;
+no push. CT74 component remaining items:0. Explicit CT72 carriage integration,
+native current/CAS/closure/crash assertions and its actual final acceptance remain
+under CT72; full Contract/Application and production maturity remain open.

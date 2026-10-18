@@ -3,11 +3,12 @@
 > 最后更新：2026-10-18
 
 [CT74 完整证明历史容量承载](plans/CT74_COMPLETE_PROOF_HISTORY_CAPACITY.md)
-当前 `in_progress / final-independent-review`。实际第三次候选为 189477 节点／3411562 字节／深度25，
+已 `accepted / bounded-full-history-carriage-closed`。实际第三次候选为 189477 节点／3411562 字节／深度25，
 仅超原普通节点9477；完整反例与关闭／重放已保留，原正向仍 ERROR。已显式选择平面完整历史块共享：
 完整存储封套保留 180000／200000 节点、30／32 MiB、23／24事件，完整展开另限1000000节点及30／32 MiB、深度96。
 这是已明确的计费对象改变，不称等价优化。当前／无Git各24项编码测试通过，完整待观察五事件无损封套为130650节点／2341515字节；
-最终独立复审尚待完成，CT72仍受阻；CT73接受状态不变。
+最终安全／可靠性及语义／权威复审均0/0/0，CT74组件剩余0项；本地接受记录，未推送。
+CT72仍受阻，须显式接入并验证；CT73接受状态不变。
 
 CT72 [CT55 对 CT71 两成员／非空依赖集合的生产消费](plans/CT72_PRODUCTION_DEPENDENCY_ACTIVATION_CONSUMPTION.md)
 当前 `blocked / production-proof-history-capacity-gap`，未接受。已显式选择 accepted CT73 的

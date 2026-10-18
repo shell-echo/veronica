@@ -140,7 +140,7 @@
           "const": "sha256:512cccee277e01769339737c2bec5d4a507d50c578376d4be53e006ab43261fd"
         },
         "encoding": {
-          "const": "veronica-ct72-production-activation-jcs-v1"
+          "const": "veronica-ct72-production-activation-flat-history-jcs-v2"
         },
         "contract_digest": {
           "$ref": "#/$defs/digest"

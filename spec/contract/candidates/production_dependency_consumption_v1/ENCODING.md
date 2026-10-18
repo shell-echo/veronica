@@ -4,10 +4,9 @@ This unaccepted composition explicitly selects the accepted CT73 shared-evidence
 companion of CT71, with all 27 files and original transitive owner bytes pinned.
 Both member and aggregate readers use one original live PolicyModel with complete
 journal and latest exact union inspection. The earlier blocked singleton/union
-route is retained only as diagnosed failure evidence. The new actual qualification/Evaluation/readiness chain and approved issuance/
-inspection passed; first fresh consume failed complete-history admission. Full
-positive modes now refuse before Pair pending a separate capacity plan. This is
-not a full positive pass and no limit or necessary assertion changes.
+route and original expanded-history refusal remain diagnosed failure evidence.
+The explicitly selected accepted CT74 codec now carries complete proof histories;
+new CT72 positive/negative verification is required before finite acceptance.
 Cloned policies and split policy identities remain forbidden. The three native
 GateResult fixture owner_id slots bind Gate, full subject and actor/scope/purpose/
 inputs before creation; their result_authority and policy roles are unchanged.
@@ -67,9 +66,14 @@ owners can reconstruct and resolve history, but cannot reopen fresh consumption 
 replacement with older/smaller proof; exact historical replay has false grants.
 
 Ordinary envelopes keep native closed schemas and the 1 MiB input ceiling. Protected
-aggregate history keeps the original 32 MiB, 200,000-node, depth-96 codec and 24-event
-ceiling. Ordinary work reserves one event, 2 MiB and 20,000 nodes for stop/closure;
-proofs are not truncated and limits are not raised. A private
+aggregate history uses the explicitly versioned CT74 full-carriage encoding.
+The complete stored envelope has ordinary/closure180000/200000 nodes,30/32MiB,
+23/24 events and depth96; complete expanded history separately has980000 ordinary
+nodes (20000 reserved) /1000000 closure nodes,30/32MiB and depth96. Each complete
+native block/event remains <=200000 nodes/32MiB/96; all native reducer and segment
+checks remain unchanged. This changes the old aggregate logical-node billing
+object and is not a claim that expansion has fewer nodes. Nothing is truncated.
+A private
 `ct72-capacity-closed` event records capacity or current-proof closure. For an
 approved decision it recreates the ordinary invalidated disposition and
 untransported reconciliation intent; closure also persists before first approval.
@@ -80,3 +84,18 @@ cut, then reacquires current member/set, readiness/evidence, freeze and Evaluati
 proof and commits a new receipt. Publication is not drain, traffic, returned
 capacity, credential release or BP03 per-operation authorization. Current source
 and issuer authentication are explicit premises, not services supplied here.
+
+The private version is `veronica-ct72-production-activation-flat-history-jcs-v2`,
+projection profile `ct72.current-formal-set-production-v2`; the schema/inputs bind
+this explicit choice. The codec's exact accepted byte SHA is in pins.UPSTREAM,
+alongside all unchanged119 original inputs. Codec refs bind config context and
+complete canonical native events with exact digest/length, sorted unique reachable
+flat blocks and ordered repeated refs. They never establish domain identity/currentness.
+
+The owner atomically stages complete logical `_history` and checked `_carriage`.
+`history()` preserves every original event; `carriage()` returns an isolated complete
+wire. `Model(config,carriage=wire)` rejects ambiguity with nonempty raw history,
+fully validates/expands within bounds and replays every original domain reducer.
+Integrity compares decoded complete history and full reconstructed owned state;
+including explicit closure replacement keeps both views exact. Valid transport
+cannot legalize a malformed native proof, freshen an old receipt or grant an action.

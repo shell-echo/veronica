@@ -100,8 +100,6 @@ def main():
     parser.add_argument('--tool-root', type=Path, default=REPO / 'tools/contract')
     parser.add_argument('mode', choices=('fixtures', 'tests', 'verify', 'boundaries'))
     args = parser.parse_args()
-    if args.mode!='boundaries':
-        parser.error('CT72 full composition is blocked at complete production-proof history capacity; see the CT72 plan. Use boundaries for negative checks; no Pair is started.')
     boundary = load_checked('_ct72_pinned_bootstrap', ROOT.parent / 'lineage_v1/run.py', BOOTSTRAP_SHA)
     python, site = boundary.verify_tools(args.tool_root)
     blueprint_check()
@@ -115,10 +113,10 @@ with v.u.base.validation_construction_cache():
             if isinstance(child,unittest.TestSuite): yield from cases(child)
             else: yield child
     found=list(cases(suite));ids=[test.id() for test in found]
-    assert len(found)==34 and len(ids)==len(set(ids)), 'missing/duplicate tests or discovery drift'
+    assert len(found)==36 and len(ids)==len(set(ids)), 'missing/duplicate tests or discovery drift'
     if sys.argv[4]=='boundaries':
         found=[test for test in found if type(test).__name__=='PredicateTests']
-        assert len(found)==10,'boundary discovery drift'
+        assert len(found)==12,'boundary discovery drift'
     found.sort(key=lambda t:(type(t).__name__=='ActualConsumptionTests',t.id()))
     class TimedResult(unittest.TextTestResult):
         def startTest(self,test):self.began=time.monotonic();super().startTest(test)
@@ -130,7 +128,7 @@ with v.u.base.validation_construction_cache():
             self.stop()
         def stopTest(self,test):
             super().stopTest(test);self.stream.writeln('ct72 method elapsed %.3fs'%(time.monotonic()-self.began))
-    print('ct72 discovered 34 unique methods; running %d methods'%len(found),file=sys.stderr,flush=True)
+    print('ct72 discovered 36 unique methods; running %d methods'%len(found),file=sys.stderr,flush=True)
     result=unittest.TextTestRunner(verbosity=2,resultclass=TimedResult).run(unittest.TestSuite(found))
     good=result.wasSuccessful()
 assert v.u.base._DRAFT.__dict__['check_schema'] is v.u.base._META_DESCRIPTOR

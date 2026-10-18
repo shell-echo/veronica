@@ -118,3 +118,6 @@ UPSTREAM = {'evidence_v1/policy.py': '0cf6956c0f5c441f1eef9eb48235743910cc7736bb
  'shared_evidence_group_v1/tests/test_upstream_closure.py': 'c91392a540f5d421ac63fd19d970d1b776df09554534dc57e07b9021d6aabaae',
  'shared_evidence_group_v1/tests/test_zz_terminal.py': '4955906510593e4b2a4778b02c5bf69bd7a59aa7a345aa8e9bb6077a5513b7a1',
  'shared_evidence_group_v1/tests/upstream.py': '8ecc2d3f1fc0df4075b7bf3017f5f2c63945400e653ec36f8450c8def7630be0'}
+
+# Explicit accepted CT74 runtime transport; original upstream pins remain exact.
+UPSTREAM['proof_history_capacity_v1/codec.py'] = '2db7d9d07afc7659cbf9befae88754dfc1b4e94e1f2d730b023f2f1632d0d1b2'

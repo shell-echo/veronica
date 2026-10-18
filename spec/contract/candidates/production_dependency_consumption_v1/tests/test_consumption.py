@@ -98,10 +98,72 @@ class PredicateTests(unittest.TestCase):
         self.assertTrue(v.history_room([{}]*23,{},'invalidate'))
         self.assertFalse(v.history_room([{}]*24,{},'invalidate'))
         self.assertFalse(v.history_room([], 'x'*(33*1024*1024), 'observe'))
-        self.assertTrue(v.history_room([], [None]*179997, 'observe'))
-        self.assertFalse(v.history_room([], [None]*179998, 'observe'))
-        self.assertTrue(v.history_room([], [None]*179998, 'invalidate'))
-        self.assertFalse(v.history_room([], [None]*199998, 'invalidate'))
+        codec=v.history_codec
+        overhead=codec.measure(codec.pack([[]],codec.BUDGET_CONTEXT))[1]['nodes']
+        for limit,action in ((180000,'observe'),(200000,'invalidate')):
+            event=[None]*(limit-overhead)
+            wire=codec.pack([event],codec.BUDGET_CONTEXT,closing=action=='invalidate')
+            self.assertEqual(codec.measure(wire)[1]['nodes'],limit)
+            self.assertTrue(v.history_room([],event,action))
+            self.assertFalse(v.history_room([],event+[None],action))
+        self.assertTrue(v.history_room([],[None]*(180001-overhead),'invalidate'))
+        # Ordinary full expansion independently reserves 20000 nodes for closure.
+        event=dict(kind='ct72-activation-observation',proof=dict(history=[[None]*97990]))
+        history=[event]*9;pending=copy.deepcopy(event);pending['proof']['padding']=[]
+        used=codec.measure([*history,pending],nodes=codec.EXPANDED_NODES)[1]['nodes']
+        pending['proof']['padding']=[None]*(980000-used)
+        self.assertEqual(codec.measure([*history,pending],nodes=codec.EXPANDED_NODES)[1]['nodes'],980000)
+        self.assertTrue(v.history_room(history,pending,'observe'))
+        pending['proof']['padding'].append(None)
+        self.assertFalse(v.history_room(history,pending,'observe'))
+        self.assertTrue(v.history_room(history,pending,'invalidate'))
+
+    def carriage_config(self,name):
+        env=environment_fixture.Builder(name=name,usage='deployment')
+        return dict(owner=v.OWNER,owner_id=name,
+            **{field:copy.deepcopy(env.config[field]) for field in ('actor','scope','lineage','purpose')},inputs=v.inputs())
+
+    def test_owned_carriage_restore_context_integrity_and_aliases(self):
+        config=self.carriage_config('ct72-carriage-restore');model=v.Model(config)
+        model._capacity_stop(2,'current-proof');wire=model.carriage();history=model.history()
+        rebuilt=v.Model(config,carriage=wire)
+        self.assertTrue(v.u.m.same(rebuilt.snapshot(),model.snapshot()))
+        self.assertEqual(rebuilt.history(),history)
+        with self.assertRaises(v.Rejection):v.Model(config,history,carriage=wire)
+        with self.assertRaises(v.Rejection):v.Model(dict(config,owner_id='other-owner'),carriage=wire)
+        old=copy.deepcopy(config);old['inputs']['encoding']='veronica-ct72-production-activation-jcs-v1'
+        with self.assertRaises(v.Rejection):v.Model(old,carriage=wire)
+        changed=copy.deepcopy(wire);changed['events'][0]['event']['now']=3
+        altered=v.Model(config,carriage=changed)
+        self.assertNotEqual(altered.history(),model.history())
+        # A new valid closed history is no grant. Owned state cannot silently diverge.
+        self.assertTrue(altered._closed);self.assertIsNone(altered._decision)
+        detached=model.carriage();detached['events'].clear()
+        self.assertEqual(model.history(),history)
+        for target in ('_history','_carriage'):
+            damaged=v.Model(config,carriage=wire)
+            if target=='_history':damaged._history[0]['now']=3
+            else:damaged._carriage['events'][0]['event']['now']=3
+            with self.subTest(target=target),self.assertRaises(v.Rejection) as error:damaged.snapshot()
+            self.assertEqual(error.exception.code,'owned-state-integrity')
+        for field in ('encoding','context'):
+            damaged=copy.deepcopy(wire);damaged[field]='unrecognized'
+            with self.subTest(field=field),self.assertRaises(v.Rejection):v.Model(config,carriage=damaged)
+
+    def test_failed_carriage_stage_preserves_both_owned_histories(self):
+        config=self.carriage_config('ct72-carriage-stage');model=v.Model(config)
+        before=copy.deepcopy(model._view())
+        original=v.history_codec.pack;context=v.history_codec.context(config)
+        def failed(events,owner_context,**kwargs):
+            if owner_context==context:raise v.history_codec.Capacity('injected owned stage')
+            return original(events,owner_context,**kwargs)
+        with patch.object(v.history_codec,'pack',failed):
+            with self.assertRaises(v.Rejection) as error:model._capacity_stop(2)
+        self.assertEqual(error.exception.code,'history-limit')
+        self.assertTrue(v.u.m.same(model.snapshot(),before))
+        self.assertEqual(model.history(),[])
+        model._capacity_stop(2)
+        self.assertTrue(v.Model(config,carriage=model.carriage())._closed)
 
     def test_capacity_closure_before_first_approval_is_durable(self):
         env=environment_fixture.Builder(name='ct72-capacity-empty',usage='deployment')
@@ -238,6 +300,13 @@ class ActualConsumptionTests(unittest.TestCase):
         self.assertIsNotNone(row['payload']['activation_observation'])
         rebuilt=v.Model(h.config,h.model.history())
         self.assertTrue(v.u.m.same(rebuilt.snapshot(),h.model.snapshot()))
+        wire=h.model.carriage();restored=v.Model(h.config,carriage=wire)
+        self.assertTrue(v.u.m.same(restored.snapshot(),h.model.snapshot()))
+        logical=v.history_codec.measure(h.model.history(),nodes=v.history_codec.EXPANDED_NODES)[1]
+        physical=v.history_codec.measure(wire)[1]
+        self.assertGreater(logical['nodes'],180000)
+        self.assertLessEqual(physical['nodes'],180000)
+        print('ct72 fresh-consume full history expanded=%s stored=%s'%(logical,physical),flush=True)
 
     def test_absent_current_set_proof_is_unresolved(self):
         h=self.h; q=h.envelope()
@@ -319,6 +388,7 @@ class ActualConsumptionTests(unittest.TestCase):
         with self.assertRaises(v.SimulatedCrash) as stopped:h.model.apply(q,activation=bundle,fail_at='before_commit',**h.live)
         self.assertFalse(stopped.exception.committed);self.assertIsNone(h.model._decision)
         self.assertEqual(len(h.model.history()),1)
+        self.assertEqual(v.history_codec.unpack(h.model.carriage(),v.history_codec.context(h.config)),h.model.history())
         with self.assertRaises(v.SimulatedCrash) as committed:h.model.apply(q,activation=bundle,fail_at='after_commit',**h.live)
         self.assertTrue(committed.exception.committed)
         replay=h.model.apply(q);self.assertEqual(replay['status'],'approved');self.assertIsNone(replay['receipt']);self.assertTrue(replay['historical_replay'])
@@ -327,6 +397,7 @@ class ActualConsumptionTests(unittest.TestCase):
         self.assertNotEqual(replacement['decision'],old)
         self.assertEqual(h.model.resolve(old)['payload']['outcome'],'approved')
         self.assertEqual(h.model.apply(q),replay)
+        self.assertTrue(v.u.m.same(v.Model(h.config,carriage=h.model.carriage()).snapshot(),h.model.snapshot()))
         changed=copy.deepcopy(q);changed['data']['reason']['digest']=v.digest('conflict')
         with self.assertRaises(v.Rejection):h.model.apply(changed)
 
@@ -342,6 +413,9 @@ class ActualConsumptionTests(unittest.TestCase):
         self.assertNotEqual(row,h.model.resolve(h.model._activation_latest))
         history=h.model.history();history[0]['proof']['command']=v.u.digest('tampered')
         with self.assertRaises(v.u.ERRORS):v.Model(h.config,history)
+        # Transport-valid re-encoding of an altered proof still runs native replay.
+        wire=v.history_codec.pack(history,v.history_codec.context(h.config),closing=True)
+        with self.assertRaises(v.u.ERRORS):v.Model(h.config,carriage=wire)
 
     def test_harness_templates_do_not_share_mutable_proofs(self):
         other=Harness(self.chain)
@@ -448,7 +522,7 @@ class ActualConsumptionTests(unittest.TestCase):
     def test_ordinary_staging_failure_after_unknown_read_closes_before_and_after_approval(self):
         original=v.Model._proof
         original_observe=v.Model._observe_event
-        for approved in (False,True):
+        for approved,codec_fault in ((False,False),(True,False),(False,True),(True,True)):
             h=Harness(self.chain)
             if approved:h.apply()
             q=h.envelope('inspect' if approved else 'issue')
@@ -460,7 +534,13 @@ class ActualConsumptionTests(unittest.TestCase):
                 if event['request']['idempotency']==q['request']['idempotency']:
                     raise RuntimeError('proof staging fault')
                 return original_observe(owner,event)
-            with patch.object(v.Model,'_proof',fresh),patch.object(v.Model,'_observe_event',staging):
+            original_pack=v.history_codec.pack
+            owner_context=v.history_codec.context(h.config)
+            def failed_pack(events,context,**kwargs):
+                if context==owner_context and events and events[-1].get('kind')=='ct72-activation-observation' and events[-1]['request']['idempotency']==q['request']['idempotency']:
+                    raise RuntimeError('proof staging fault')
+                return original_pack(events,context,**kwargs)
+            with patch.object(v.Model,'_proof',fresh),patch.object(v.Model,'_observe_event',original_observe if codec_fault else staging),patch.object(v.history_codec,'pack',failed_pack if codec_fault else original_pack):
                 with self.assertRaisesRegex(RuntimeError,'proof staging fault'):
                     h.model.apply(q,activation=bundle,**h.live)
             self.assertEqual(readings,['unknown'])
@@ -471,6 +551,7 @@ class ActualConsumptionTests(unittest.TestCase):
             self.assertEqual(history[-1]['reason'],'current-proof')
             restored=v.Model(h.config,history)
             self.assertTrue(v.u.m.same(restored.snapshot(),h.model.snapshot()))
+            self.assertTrue(v.u.m.same(v.Model(h.config,carriage=h.model.carriage()).snapshot(),h.model.snapshot()))
             with self.assertRaises(v.Rejection):restored.apply(q,activation=h.bundle(q),**h.live)
 
     def test_ordinary_reader_failure_and_base_interruption_have_distinct_semantics(self):

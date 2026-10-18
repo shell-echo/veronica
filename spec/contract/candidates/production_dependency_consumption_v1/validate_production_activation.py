@@ -9,6 +9,8 @@ import pins
 for name, sha in pins.UPSTREAM.items():
     launcher.checked(ROOT.parent / name, sha)
 import integration
+history_codec = launcher.load_checked('_ct72_ct74_history_codec', ROOT.parent / 'proof_history_capacity_v1/codec.py',
+    pins.UPSTREAM['proof_history_capacity_v1/codec.py'])
 u = integration.u
 f = u.l.a.k
 ev = launcher.load_checked('_ct72_evaluation', ROOT.parent / 'evaluation_v1/validate_evaluation.py',
@@ -18,9 +20,9 @@ need, Rejection, canonical, digest, ordered, unique, key, slot, source_refs = (
     f.need, f.Rejection, f.canonical, f.digest, f.ordered, f.unique, f.key, f.slot, f.source_refs)
 OWNER = 'BP05 Production Approval Authority'
 EVALUATION_OWNER = 'BP05 Evaluation Authority'
-ENCODING = 'veronica-ct72-production-activation-jcs-v1'
+ENCODING = 'veronica-ct72-production-activation-flat-history-jcs-v2'
 PROJECTION_OWNER = 'CT72 private deployment projection'
-PROFILE = 'ct72.current-formal-set-production-v1'
+PROFILE = 'ct72.current-formal-set-production-v2'
 NO_GRANTS = dict(f.NO_GRANTS, production_approval=False, operation_authorized=False,
                  business_authorization=False, traffic_started=False, physical_cleanup=False)
 SOURCE_SPEC = (
@@ -401,28 +403,20 @@ _KNOWLEDGE=('_members','_proposal_bindings','_invalid')
 _CAPACITY_ERRORS={'history-limit','aggregate-size','aggregate-nodes','aggregate-depth','event-limit','state-limit','size','depth'}
 
 def history_room(history, envelope, action):
-    stopping = action == 'invalidate'
-    if len(history) >= (24 if stopping else 23): return False
-    # Reserve node budget as well as rows/bytes: the final stop must still fit
-    # the unchanged aggregate codec even after the ordinary budget is used.
-    pending = [[history, envelope]]; count = 0
-    while pending:
-        item = pending.pop(); count += 1
-        if count > (200000 if stopping else 180000): return False
-        if type(item) is dict: pending.extend(item.keys()); pending.extend(item.values())
-        elif type(item) is list: pending.extend(item)
     try:
-        return len(u.l.a.raw([history, envelope])) <= (32 if stopping else 30) * 1024 * 1024
-    except u.ERRORS as error:
-        if error.code in _CAPACITY_ERRORS: return False
-        raise
+        if not history_codec.room(history, envelope, action): return False
+        if action != 'invalidate':
+            history_codec.measure([*history,envelope], nodes=980000, size=30*history_codec.MIB)
+        return True
+    except history_codec.Capacity: return False
+    except history_codec.Invalid as error: raise Rejection('semantic','history-encoding') from error
 
 
 class SimulatedCrash(e.SimulatedCrash): pass
 
 class Model:
     """One protected serial Production Approval Authority per scope and purpose."""
-    def __init__(self, config, history=(), schemas=None):
+    def __init__(self, config, history=(), schemas=None, *, carriage=None):
         self.schemas = schemas or Schemas(); self.schemas.check(config, 'config')
         check_source(); launcher.blueprint_check(); need(config['inputs'] == inputs(), 'contract-inputs')
         lineage = c.reuse.Snapshot(config['lineage'], self.schemas.lineage)
@@ -430,14 +424,29 @@ class Model:
         need(config['purpose']['kind'] == 'assessment-purpose' and config['scope']['kind'] == 'principal' and
              lineage.actor_scope(config['actor']) == config['scope'], 'actor-scope-purpose')
         self.config = copy.deepcopy(config); self._history = []; self._replays = {}; self._records = {}
+        self._carriage = history_codec.pack([], history_codec.context(self.config))
         self._head = None; self._decision = None; self._data = None; self._receipt = None; self._inspection = None
         self._now = 0; self._invalidated = False
         self._bindings = {}; self._cuts = {}; self._source_heads = {}; self._auth_claims = {}; self._auth_head = None
         self._activation_latest = None; self._activation_proofs = {}; self._activation_states = {}; self._activation_seen = {}
         self._closed = False
         need(type(history) in (list, tuple) and len(history) <= 24, 'history-limit')
+        if carriage is not None:
+            need(not history, 'ambiguous-history-carriage')
+            try: history = history_codec.unpack(carriage, history_codec.context(self.config), closing=True)
+            except (history_codec.Invalid, history_codec.Capacity) as error:
+                raise Rejection('semantic','history-carriage') from error
         for row in history:
             count = len(self._history); self._execute(row); need(len(self._history) == count + 1, 'duplicate-history')
+
+    def _set_history(self, history, *, closing=False):
+        try: wire = history_codec.pack(history, history_codec.context(self.config), closing=closing)
+        except history_codec.Capacity as error: raise Rejection('semantic','history-limit') from error
+        except history_codec.Invalid as error: raise Rejection('semantic','history-encoding') from error
+        self._history = history; self._carriage = wire
+
+    def _append_history(self, event, *, closing=False):
+        self._set_history([*self._history,copy.deepcopy(event)], closing=closing)
 
     def _activation_status(self, request):
         if self._activation_latest is None: return 'unknown'
@@ -546,7 +555,7 @@ class Model:
         if self._activation_latest == row['ref']: return copy.deepcopy(row)
         need(history_room(self._history, event, 'observe'), 'history-limit')
         self._activation_latest = self._store(row); self._activation_proofs[key(row['ref'])] = row
-        self._now = request['now']; self._history.append(copy.deepcopy(event))
+        self._now = request['now']; self._append_history(event)
         return copy.deepcopy(row)
 
     def observe(self, envelope, *, activation=None):
@@ -574,9 +583,15 @@ class Model:
             self._stop(now)
 
     def _view(self): return {k: v for k, v in self.__dict__.items() if k != 'schemas'}
-    def _integrity(self): need(u.m.same(self._view(), Model(self.config, self._history, self.schemas)._view()), 'owned-state-integrity')
+    def _integrity(self):
+        try: decoded = history_codec.unpack(self._carriage, history_codec.context(self.config), closing=True)
+        except (history_codec.Invalid, history_codec.Capacity) as error:
+            raise Rejection('semantic','owned-state-integrity') from error
+        need(u.m.same(decoded, self._history), 'owned-state-integrity')
+        need(u.m.same(self._view(), Model(self.config, decoded, self.schemas)._view()), 'owned-state-integrity')
     def snapshot(self): self._integrity(); return copy.deepcopy(self._view())
     def history(self): self._integrity(); return copy.deepcopy(self._history)
+    def carriage(self): self._integrity(); return copy.deepcopy(self._carriage)
     def resolve(self, reference):
         self._integrity(); row = self._records.get(key(reference))
         need(row is not None and row['ref'] == reference, 'owned-record'); return copy.deepcopy(row)
@@ -652,7 +667,7 @@ class Model:
                 dict(head=self._head, decision=self._decision, status=status, observed_at=self._now)))
         result = dict(applied=applied, head=self._head, decision=self._decision, status=status,
                       publication=publication, receipt=self._receipt, **NO_GRANTS)
-        self._history.append(copy.deepcopy(envelope)); self._replays[q['idempotency']] = dict(envelope=copy.deepcopy(envelope), result=copy.deepcopy(result))
+        self._append_history(envelope, closing=action=='invalidate'); self._replays[q['idempotency']] = dict(envelope=copy.deepcopy(envelope), result=copy.deepcopy(result))
         return result
 
     def _live(self, data, now, readiness=None, freeze=None, evaluation=None):
@@ -710,9 +725,9 @@ class Model:
             # Recreate the ordinary stop/disposition/publication deterministically,
             # but retain one explicit private closure event in the reserved row.
             self._stop(event['now'])
-            self._history[-1] = copy.deepcopy(event)
+            self._set_history([*self._history[:-1],copy.deepcopy(event)], closing=True)
         else:
-            self._now = event['now']; self._history.append(copy.deepcopy(event))
+            self._now = event['now']; self._append_history(event, closing=True)
         self._closed = True; self._receipt = None; self._inspection = None
         need(len(self._history) == count + 1, 'capacity-event-count')
         return dict(status='capacity-closed', **NO_GRANTS)

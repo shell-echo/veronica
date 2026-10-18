@@ -295,7 +295,10 @@ reads, immutable outcome/idempotency/crash and negative-knowledge branches remai
 Charge the full stored envelope180000/200000 nodes,30/32MiB,23/24 events; complete
 expanded history independently <=1000000 nodes,30/32MiB,depth96; every complete
 native event/block <=200000nodes/32MiB/96 and all native domain/segment bounds
-unchanged. This explicitly changes the old aggregate logical-node billing rule,
+unchanged. CT72 ordinary admission additionally reserves20000 expanded nodes
+(ordinary<=980000, closure<=1000000), as well as existing wire/byte/event reserves,
+so expansion exhaustion cannot consume the final closure allowance. Test the exact
+980000/980001 boundary on shared full events before actual construction. This explicitly changes the old aggregate logical-node billing rule,
 not its numeric ceilings or proof contents. Preserve the original three-argument
 budget seam and necessary fault assertions. No cached current verdict, dropped
 proof, duplicate policy owner or artificial journal reset.

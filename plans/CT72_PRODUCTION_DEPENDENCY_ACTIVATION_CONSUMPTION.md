@@ -2,26 +2,17 @@
 
 ## Status and phases
 
-`in_progress / restore-envelope-validation-correction`. The owner authorizes implementation,
-verification, final independent review and local commits; no push. This plan is
-indexed before Contract writes. The principal owns architecture, critical joins,
-implementation, integration and final acceptance. Narrow read-only assessment and
-uninvolved exact-candidate reviews may be delegated without subdelegation.
+`in_progress / final-review-pending`. The owner authorizes implementation,
+verification, final independent review and local commits; no push. This plan was
+indexed before Contract writing. The principal owns architecture, critical joins,
+implementation, integration and acceptance. Uninvolved reviewers remain read-only
+and do not subdelegate.
 
-1. Lock the reachable CT71 two-member profile and native deployment/Gate seams.
-2. Implement a separately selected production consumer and actual same-input
-   qualification/Evaluation/readiness/independent approval fixture.
-3. Verify current and independent no-Git sources, close final independent reviews,
-   record finite results/risks and commit locally.
-
-The initial CT49/CT51 reachability check was insufficient. Actual composition
-proved an incompatible CT52/CT71 current-policy seam after both real Module
-chains and the complete set were built. The original prototype remains unaccepted.
-CT73 is now independently accepted: current/no-Git 52/52, host exits 0/0 and both
-final independent reviews 0/0/0. This revision explicitly selects that versioned
-companion and reopens CT72 verification; CT72 itself is not accepted and its old
-boundary passes are not positive evidence. No Blueprint change is proposed.
-This is a finite slice, not a fixed remaining project step count.
+The reachable-profile lock and finite consumer implementation are complete. Fresh
+current and independent no-Git executions each passed all36 unique methods
+(12 cheap,24 actual), host exits0/0. Final independent reviews and the local finite
+acceptance record are the remaining items. This is not a fixed project step count
+or formal ContractRevision acceptance.
 
 ## Scope and non-goals
 
@@ -90,474 +81,155 @@ knowledge. Therefore choose a new paired consumer, not a relaxed count predicate
 or a monkeypatch of original owner types. The deployment schema already permits
 the complete two-member activation view; adding a dependencies field is invalid.
 
-## Proven upstream stop and bounded continuation
+## Selected companions, encoding and owner boundaries
 
-Actual current execution reached both formal admissions, both complete current
-lifecycles, issued CT71 set and typed deployment, then failed native CT52 with
-`aggregate-policy-inspection`. Both independent reviewers confirmed the stop:
-CT52 groups by Gate/scope/purpose and requires one original PolicyModel, latest
-receipt and exact union evidence closure; CT71 currently calls single-Module
-GateAdapter.consume for each member, requiring a singleton closure. One latest
-native assessment cannot simultaneously cover the two singletons and their
-union. Shared freeze/context rules prevent changing purpose to split the slot.
+The original CT52 singleton/union incompatibility is addressed by explicitly
+selecting all27 accepted CT73 companion files and their unchanged transitive
+inputs. Both actual Module readers and aggregate qualification/evaluation/readiness
+readers share one live Module trust-policy owner and its complete current journal.
+No cloned policy, split authority, historical subset receipt or original upstream
+entry upgrade is permitted. The three GateResult fixture owner slots bind Gate,
+full physical subject, actor/scope/purpose and inputs before construction; their
+native result_authority and independent policy roles are unchanged.
 
-Cloning a PolicyModel creates divergent local latest histories for the same
-single-head authority. Repointing existing sources loses CT71 journal prefixes
-and makes receipts stale. Neither is an allowed fix. Accepted r27 member11's
-EvidenceTrustPolicy single-head/current-input discipline, native CT52's exact
-aggregation and the plan's stop on unreachable input prohibit a positive claim.
+The sole additional runtime dependency is the exact accepted CT74 codec byte pin;
+all119 original CT73/native pins remain unchanged (120 total). CT74's corrected
+preparse and pre-encoder byte checks have their own accepted26/26 current/no-Git
+component evidence. Its old measured third observation was189477 nodes /
+3411562 bytes /depth25,9477 nodes above the old ordinary ceiling. Preserve the
+complete capture, original refusal and native closure/replay; do not rerun the
+obsolete diagnostic profile or equate CT74 acceptance with CT72 acceptance.
 
-CT73 supplies the accepted versioned shared evidence-group seam under one actual
-PolicyModel and full journal. Pin all 27 companion files and the union of unchanged
-transitive inputs; select `shared_evidence_group_v1` explicitly. Scoped import-time
-launcher/pin aliases load that family's exact shared/group/bounds/dependency/
-admission/lifecycle/graph types and its exact fixture/upstream/evidence/lifecycle
-helpers. Restore caller aliases afterward; reject mixed module paths or duplicate
-native owner classes before Pair construction. Keep both actual Module readers and
-all aggregate Gate sources attached to that same live Group and PolicyModel.
-No per-member clone, split policy slot, historical receipt or monkeypatch.
+Select private encoding `veronica-ct72-production-activation-flat-history-jcs-v2`
+and profile `ct72.current-formal-set-production-v2`. Reject old profile/config
+identities instead of reinterpreting historical issuance. These are private
+Contract candidate encodings, not new Blueprint facts or public compatibility.
 
-The three actual CT72 Gate fixtures also require distinct native GateResult owner
-slots. Bind each stable owner_id before native model creation to Gate kind, full
-typed physical subject, actor/scope/purpose and locked inputs; retain native
-result_authority and independent original trust-policy owners. Qualification and
-readiness share a Deployment subject but are different Gates, so their heads must
-not collide. Assert full head slot identities and exact predecessor closure in the
-actual positive test. This changes fixture head identity, not policy authority.
+The protected owner stages complete logical `_history` and checked `_carriage`
+atomically. Context-bound flat blocks retain each complete native event, exact
+Digest/length, sorted unique reachable block table and ordered repeated refs.
+Raw history and explicit keyword-only `carriage=` both reconstruct every original
+event through native reducers. Reject nonempty raw history plus carriage, tampered
+context/blocks, aliases and any native semantic failure. Integrity compares the
+complete decoded stream and complete rebuilt owner state. Repack the final closure
+replacement as well as normal appends; codec validity never establishes eligibility.
 
-At the earlier CT73 reopening, full `fixtures/tests/verify` modes retained34 unique methods,
-cheap10 first, first-error/failure stop and one remembered Chain construction per
-child. Prove the original aggregate CT52 qualification/Evaluation/readiness readers
-consume both member frames under their exact latest union. Measure actual complete
-proof/history bytes and nodes at the first positive entry before broader failures.
-If another native input or unchanged budget is unreachable, retain logs and stop;
-do not replay the old failed route or silently raise limits.
+Stored full-envelope ordinary/closure bounds remain180000/200000 nodes,30/32MiB,
+23/24 events and depth96. Full expansion is separately bounded at980000 ordinary
+nodes /1000000 closure nodes,30/32MiB and depth96, reserving20000 expanded nodes.
+Each complete native block/event remains <=200000nodes/32MiB/96; native segment
+bounds are unchanged. The chosen stored-envelope billing object explicitly differs
+from the former aggregate expanded-node billing object. Expansion has not become
+smaller; no proof is truncated and no selected numeric ceiling is raised.
+
+Keep original authorization/CAS/current receipt, source/member/owner high water,
+unknown dominance, immutable outcomes, no-grant, crash/idempotency and durable
+closure semantics. Current native reads and full domain replay are never cached.
 
 ## Alternatives, ownership and whitelist
 
 Reuse pinned native Gate/Evidence/subject/environment/Evaluation readers, the
-CT55-style policy/transaction branches, admitted JSON Schema/JCS and unittest.
-General deployment/workflow/policy frameworks cannot supply the original BP02
-facts or independent owner authority. Restrict custom code to this versioned
-join/knowledge reducer and bounded encoding; introduce no dependency or service.
+CT55 transaction pattern, admitted JSON Schema/JCS, standard unittest and accepted
+CT74 encoding. General deployment/workflow/policy frameworks cannot provide the
+original BP02 facts or independent authorities. Generic compression or storage
+does not supply context-bound complete replay and separate expanded/native bounds.
+Custom code is limited to the selected versioned join/knowledge reducer; no new
+package, service, tool, dependency lock or environment is introduced.
 
 Whitelist: this plan, `plans/README.md`, `STATUS.md`,
-`plans/CT73_SHARED_EVIDENCE_POLICY_GROUP_CONSUMPTION.md` (planned prerequisite only),
 `plans/contract_foundation/CT72_REVIEW.md`,
 `plans/contract_foundation/CT56_COMPOSITION_GAPS.md`,
 `spec/contract/candidates/production_dependency_consumption_v1/`, and exclusively
-owned `plans/contract_foundation/.checks/ct72-*`. Existing upstream fixtures may
-use only their existing test-owned scratch paths. One writer per file; all
-original inputs remain read-only. The principal owns shared APIs and runtime.
+owned `plans/contract_foundation/.checks/ct72-*`. All upstream sources, Blueprint,
+AGENTS, tools/locks and external projects remain read-only. One writer per file;
+the principal owns shared APIs/runtime and result reconciliation.
 
-## Validation and resource strategy
+## Verification and resource strategy
 
-Before costly construction, test native/private reference shapes, two-member
-mapping/declaration completeness, original issuer/admission binding, exact CT71
-module identity/import namespace, unknown/refusal priority, node/byte budgets,
-ordinary failure closure and reconstruction. Synthetic vectors are not live proof.
-Then prove the complete actual same-Kernel/freeze chain through both member Gates,
-qualification, Evaluation, readiness, independent approval and fresh consumption.
-Use one real Pair/chain per isolated process, remember construction failure and
-never automatically rebuild it. A minimally issued current set needs one actual
-assembly; every later production boundary still reads a fresh consume command.
-Do not duplicate upstream history just to fabricate an extra source event.
+The full launcher discovers exactly36 unique methods, runs12 cheap methods first,
+then24 actual methods, with true unittest failfast including subTests. Each process
+constructs one remembered Chain and never automatically retries construction.
+All manual Python starts use `-I -S -B` and admitted Darwin arm64 tools. No environment
+is copied into the independent no-Git source export.
 
-For the newly selected profile below, preserve the CT74 complete stored-envelope
-32MiB/200000-node/depth96 closure ceiling and ordinary reserve, its separately
-bounded complete expansion, and every unchanged native per-event limit. Do not
-truncate original proofs or raise any selected numeric ceiling. Check actual proof sizes early at the first complete
-chain. Use reviewed bounded exact pure construction/encoding reuse only, never
-a current verdict cache or omitted native replay. Report stages and method times;
-freeze unique discovery before complete current/no-Git runs.
+Cheap tests cover exact native/private shapes, two-member mapping/declaration,
+issuer/admission/module identity, policy forks, unknown/refusal, full wire and
+expanded reserve boundaries, owned carriage/context/alias/integrity and atomic
+failed staging. The actual positive follows both original Module Gates, formal
+admissions and lifecycles into qualification, CT48 Evaluation, readiness,
+independent approval, current inspection and fresh use. It compares full raw and
+carriage restored states. Actual complete history is193389nodes/3474640bytes/
+depth24 expanded,134567nodes/2404620bytes/depth23 stored.
 
-Cover omission/substitution of either member or Gate, wrong package/physical
-dependency/native ref, wrong deployment/environment/set/mapping, expired/missing
-or revoked current proof, same-tick loss/restoration, shorter owner/source,
-sticky invalidity, authorized successor, stale CAS/denied authorization,
-idempotency/crash, tampered/detached histories, failure before first approval and
-after approval, and false operational grant flags. Inspect actual failure roots
-before restarting expensive work; preserve necessary assertions.
+Retain all current-proof omission/substitution/revocation, environment/Gate/member
+binding, policy/authorization/CAS, stale receipt, adverse high water, owner rollback,
+ordinary/partial read and staged-reduction failure, closure before/after approval,
+crash, explicit successor and no-operational-grant assertions. The final restore
+method rejects tick/action/proposal/actor mutations as typed errors. Source checks
+confirm that the minimal validation-order/failfast fix changed no36 method bodies.
 
-Use admitted Darwin arm64 tools without copying an environment; all manual Python
-starts use `-I -S -B`. Check exact nonsymlink paths, source/pin and accepted-r27
-identity, syntax/JSON/links, protected originals, whitelist and `git diff --check`.
-Validate actual current and independent no-Git sources. Only exact unchanged
-method/runtime/runner/fixture evidence may be reused with an explicit affected-
-path justification and independent review; never label a combination one final
-all-green process. Final uninvolved reviewers inspect an exact candidate commit.
+Both fresh full runs passed36/36 in one process each, host0/0, with complete raw
+logs, per-method timings, source guards and ended PIDs. No old18+18 combination,
+interrupted prefix or boundary-only result is counted for this new input digest.
+The1708-file no-Git execution export and732-file source snapshot matched at
+execution. Later reporting-document edits do not change runtime, runner, fixture,
+all36 test bodies, six local digest inputs or120 upstream pins; they are not a
+claim that every final documentation byte was re-executed in the old export.
 
-## Earlier blocked-state evidence (not current positive evidence)
+Standard Git scope/whitespace checks, exact nonsymlink paths, source/pin hashes,
+syntax/JSON/local links and complete raw-result reconciliation supplement these
+runs. Uninvolved security/reliability and semantic/authority reviewers inspect an
+exact candidate plus both new36-method logs. Source preflight is not final review.
+See [verification and review](contract_foundation/CT72_REVIEW.md) for measured costs,
+correction evidence and final disposition. No extra duplicate full suite is needed
+for a reporting-only change with these executed bytes unchanged.
 
-The failed actual full run ended with host exit 1 after 1,924.301 seconds, before
-any production method. Final current/no-Git `boundaries` each passed 10/10;
-34 methods are discovered, 24 actual methods remain blocked. Full mode refusal
-was separately checked in both contexts (exit 2, no new Pair). Original 1,651
-protected files, 1,668-file source export, paths/pins/AST/JSON/links/whitelist and
-whitespace checks pass. The unchanged execution bytes support boundary evidence;
-subsequent status/review-only document edits do not imply a new full execution.
+## Corrections and diagnostic evidence
 
-Both final uninvolved reviews report 0/0/0 and permit sealing the blocked record,
-not accepting CT72. No finding authorizes a cloned policy owner or a bypass.
-The original prototype remains unaccepted. CT73 is now accepted and explicitly
-selected above; new full positive/negative validation and actual CT72 acceptance
-remain unfinished.
-Local commits only, no push. See the full CT72 review record for evidence limits.
+The initial policy-group reachability failure and original expanded-history
+capacity refusal remain diagnosed failures. CT73 and CT74 were separately planned,
+verified and accepted before explicit consumer selection. Original upstream
+CT55/CT70/CT71 bytes were never relaxed.
+
+The Leaf-disable fixture originally supplied a shorter old journal after observing
+a longer adverse Leaf journal. Preserve exact rollback rejection/durable closure
+in an independent branch; fresh replacement explicitly supplies the current full
+Leaf journal and stays unresolved without rewriting old approval. Both new full
+runs cover this corrected method with all original necessary assertions retained.
+
+The old auxiliary continuation helper first lacked private set/frozenset support;
+that failed construction is diagnostic, not a passed method. The later actual
+trace confirmed CT72 entered native `_knowledge` before `_envelope`, producing
+KeyError('payload') for a consume-to-assemble mutation with a proposal ref. Move
+only the existing envelope/consume/tick/proposal checks before first knowledge;
+retain native knowledge, prior consumer knowledge and staged second reduction.
+Enable `TextTestRunner(failfast=True)` because addError/addFailure alone misses
+subTest failures. Do not accept KeyError, broaden catches or alter native readers.
+
+Identical cheap old/new probes reproduced and then closed both defects without
+a Chain: the real native schema rejects before knowledge, and exact runner AST
+stops at the first deliberate subTest error with full traceback. The new core bytes
+change the local input digest, so all old CT72 results are diagnostic only. Full
+old error/interruption/helper logs and complete new logs are preserved locally.
 
 ## Stops, rollback, deviations and remaining risks
 
-Stop affected writes on missing authority, unreachable native predecessor/
-environment/identity join, source/lock/platform drift, unclosed material finding,
-invalid evidence, unprovable current state or escaped side effects. Update the
-plan before material scope/input/validation changes and retain a reviewable diff.
-Use an explicit successor commit for rollback; never reset or rewrite history.
+Stop affected work on authority, input/lock/platform drift, unreachable native
+joins, material unclosed findings, invalid evidence, unprovable state or escaped
+side effects. Change the indexed plan before material scope/input/verification
+changes; retain a reviewable diff. Rollback uses an explicit successor commit,
+never reset, forced checkout or rewritten history.
 
-The initial reachability assertion is superseded by the actual failed composition.
-The old CT52/CT71 stop is addressed only through accepted CT73 input selection;
-blocked boundary-only evidence cannot replace the new unfinished positive suite. Original issuer/source authentication, latest complete
-protected journals, clock, independently declared deployment requirements and
-BP03/BP04 services remain premises. Publication is an untransported reconciliation
-intent, not drain/traffic or operation authorization. Wider graphs/profiles,
-durable services and full Contract/Application remain separate future work.
+The original reachability assumption was disproved; the accepted companion and
+new private carriage profile are explicit deviations with tested boundaries.
+Current scope is only two internal members, one Root-to-Leaf dependency, one
+Principal/clock and zero public targets/Profiles. Original source/issuer
+authentication, latest complete protected journals, independently declared
+requirements, clocks and BP03/BP04 services remain premises. Publication is an
+untransported reconciliation intent. Wider graphs/profiles, cross-owner coverage,
+full Contract issuance/Conformance, Application, physical deployment/drain/traffic
+and production approval remain separate work. The next repository work is to
+reconcile the remaining [CT56 gaps](contract_foundation/CT56_COMPOSITION_GAPS.md)
+into separately indexed slices, not to treat this slice as project completion.
 
-## Historical execution and original capacity stop (not the current profile)
-
-Input selection, integration and reopened current/no-Git cheap preflights each
-passed 10/10. Both new full runs constructed one Pair/Chain without retry, issued
-the complete set and passed native qualification, CT48 Evaluation, EvaluationGate
-and ProductionReadinessGate with exact distinct GateResult slots. The first
-actual case issued an approved decision and passed inspection, then fresh consume
-failed while adding the third complete activation-proof observation: `history_room`
-rejected it with `history-limit`. Neither run passed that actual method; each
-ended with 10 cheap passes and one error, host exits 1/1, after 2942.610/2944.062
-test seconds. The other 23 actual methods did not execute.
-
-The first approval's complete history measured 64987 logical JSON nodes and
-1166492 bytes. The failure is in the direct complete-history capacity predicate,
-not CT73's former scalar-wrapped state codec and not a new policy-union rejection.
-Ordinary limits remain 23-event admission, 180000 nodes and 30 MiB, with reserved
-24-event/200000-node/32-MiB closure. Exact third-observation node/byte totals were
-not printed; do not invent them or claim the actual closure/replay assertions,
-which were not reached. Full source exports and original logs remain retained.
-
-This hits the locked stop on an unreachable unchanged budget. Stop positive
-execution on this known route before another Pair, retain all 34 methods and all
-assertions, keep the 10-method boundary mode, and check unchanged ordinary/closure
-node limits cheaply. A separately indexed capacity investigation/encoding plan
-must define complete proof/journal retention and actual measurement before any
-new positive execution. No limit increase, truncated proof, extra production owner,
-old receipt, skipped current read or cached current verdict is authorized here.
-CT73 remains accepted; CT72 is not accepted. Final independent reviews seal
-the accurate blocked record and local commit only, without a positive claim.
-
-Final blocked-mode current/no-Git boundary verification passes 10/10 each, hosts
-0/0; full refusal exits 2/2 before Pair. These results seal fail-closed repository
-behavior, not positive CT72 acceptance. Both final uninvolved reviews report
-P1/P2/P3 0/0/0 and permit local sealing of the blocked record only. Input selection
-and integration are complete; verification/actual slice acceptance remain blocked.
-The first complete positive case and the other 23 actual methods are unfinished;
-next is a separate complete-proof-history capacity plan, not another known failing
-Pair rebuild. All commands have ended. Local closeout only, no push.
-
-## Accepted CT74 selection and locked integration
-
-CT74 is accepted as a finite transport component: current/no-Git24/24 codec and6/6
-measurement tests, identical complete-capture audit, final independent security/
-reliability and semantic/authority reviews0/0/0, corrected preparse scalar bound.
-Its actual diagnostic measured the old third `[history,event]`189477 nodes /
-3411562 bytes /depth25; the original refusal and complete closure/replay/capture
-remain evidence. Do not rerun that known failing original profile. This plan now
-explicitly selects accepted `proof_history_capacity_v1/codec.py` with its exact byte
-SHA in the existing upstream pin table; all119 original CT73/native pins remain
-unchanged. This is the only additional runtime dependency; no diagnostic launcher,
-6MB fixture, mutable sibling runner or new owner is imported by production.
-
-Select private encoding `veronica-ct72-production-activation-flat-history-jcs-v2`
-and projection profile `ct72.current-formal-set-production-v2`. Its schema input
-encoding constant and local Contract input digest change explicitly. Reject the
-old profile/config rather than silently reinterpret old issuance. This is not a
-new Blueprint fact, public compatibility promise or formal ContractRevision.
-
-The protected owner retains full logical `_history` plus canonical full `_carriage`.
-Each append prepares the new complete envelope against `codec.context(config)`
-before assigning either field; staging/commit still belongs to the original owner.
-`history()` returns the complete expanded stream, `carriage()` an isolated full
-wire copy. Explicit keyword-only `carriage=` restoration decodes, verifies context/
-all blocks and reconstructs every original event through the unchanged domain
-reducer. Nonempty raw history plus carriage is rejected. Integrity decodes the
-owned envelope, compares every logical event and reconstructs/compares the complete
-owned view. Repack the explicit final closure-event replacement as well as normal
-appends, so no closure leaves stale carriage. Typed codec errors become existing
-owner rejection codes; ordinary staging errors still trigger original reserved
-closure before/after approval. Original CAS, authorization, high water, current
-reads, immutable outcome/idempotency/crash and negative-knowledge branches remain.
-
-Charge the full stored envelope180000/200000 nodes,30/32MiB,23/24 events; complete
-expanded history independently <=1000000 nodes,30/32MiB,depth96; every complete
-native event/block <=200000nodes/32MiB/96 and all native domain/segment bounds
-unchanged. CT72 ordinary admission additionally reserves20000 expanded nodes
-(ordinary<=980000, closure<=1000000), as well as existing wire/byte/event reserves,
-so expansion exhaustion cannot consume the final closure allowance. Test the exact
-980000/980001 boundary on shared full events before actual construction. This explicitly changes the old aggregate logical-node billing rule,
-not its numeric ceilings or proof contents. Preserve the original three-argument
-budget seam and necessary fault assertions. No cached current verdict, dropped
-proof, duplicate policy owner or artificial journal reset.
-
-Keep all34 original unique methods and their necessary assertions. Revise the
-cheap exact-node vector for complete wire overhead, proving exact180000/180001
-and200000/200001 boundaries plus reserved stop. Add two cheap owner-level tests
-for explicit carriage restoration/context/tamper/alias/integrity and failed staged
-carriage commit, totaling36 methods (12 cheap,24 actual). Extend the original
-actual positive to compare complete wire restoration and measure both physical
-and expanded history; extend actual closure/crash/adverse staging and tampered
-native replay assertions through explicit carriage. Codec transport validity
-alone must never bypass native validation of a complete altered event.
-
-After cheap current/no-Git checks and source preflight, reopen full modes with36
-unique methods,12 cheap first, first-error/failure stop and one remembered actual
-Chain per child. Complete current and independent no-Git runs with full raw logs,
-source checkpoints, per-method times, parent exits and final independent exact-
-candidate reviews. Select the same admitted external tool root, never copy env.
-Known original diagnostic/source-pin modes are historical and intentionally reject
-modified CT72 bytes; do not alter accepted CT74 to bless this consumer revision.
-If a new fixed native bound is unreachable or material failure remains, inspect
-its actual root, preserve full evidence and stop that affected route before any
-repeat cold build. CT74 acceptance does not imply CT72 acceptance; all actual
-positive and failure tests plus final reviews/local acceptance remain required.
-
-## Prior selected-input verification checkpoint
-
-Explicit input/encoding/owner integration is committed. Current/no-Git36-method
-source trees each passed12/12 cheap methods (7.744/7.766s; host0/0), including
-exact full-wire and expanded reserve boundaries, old-version rejection, detached
-carriage isolation, replay and failed post-budget owned staging. All34 original
-methods remain. All119 old pins are unchanged plus the single accepted codec pin;
-120 source hashes, AST/JSON/path/link and diff checks pass. Both uninvolved source
-preflights are0/0/0 and allow actual verification, expressly not acceptance.
-The no-Git export has1708 byte-equal tracked files and no Git database/environment.
-
-The actual current36-method run has started with one remembered Chain,12 cheap
-first and first-error/failure stop. No current-verdict cache or repeated cold build.
-Complete actual current/no-Git results and final independent reviews remain pending.
-Two initial cheap fault-injection/debug failures are retained in raw owned logs;
-the corrected final12/12 evidence above covers the final runtime/method bytes.
-No push. Source checkpoints and raw logs remain in the owned CT72 evidence area.
-
-The selected actual first positive now passes:711.936s, complete approved/inspect/
-fresh-consume and full raw/carriage restored-state comparison. Expanded history
-193389 nodes/3474640 bytes; stored134567/2404620. The absent-proof method also
-passes. Complete current/no-Git suites are still running; final parent exits and
-uninvolved final reviews are not yet available. Preserve these complete logs;
-partial positive evidence does not accept CT72 or close the whole Contract edge.
-
-## Current resource stop and recovery condition
-
-CT74 measure can enter an unbounded canonical encoder before aggregate byte
-refusal. A small mock-encoder counterexample confirms P2 without large allocation.
-Both current/no-Git actual runs were intentionally interrupted and all associated
-processes ended. Current had 15/36 methods pass, including first actual approval /
-inspect / fresh consume, absent proof and durable capacity closure; no-Git had
-12/36 cheap methods pass and an unfinished cold Chain. These are partial old-input
-results, not final suite passes. Complete logs and interruption metadata remain.
-
-Stop all affected actual validation until CT74's indexed correction is freshly
-validated and independently reaccepted. Then explicitly select its exact codec
-bytes here before resuming boundaries and actual verification. Preserve every
-original assertion and one Chain construction per process; do not automatically
-retry old input. New runtime evidence and both final reviews remain required.
-
-## Corrected CT74 input selection before consumer writing
-
-CT74 aggregate-byte correction is now independently reaccepted: exact pre-encoder
-JCS byte cost, unchanged numeric ceilings/canonical bytes, fresh current/no-Git
-26/26 and final dual reviews0/0/0. Explicitly replace only the CT74 codec SHA in
-UPSTREAM with these accepted corrected bytes; keep all119 other pins, the v2
-profile/schema, one domain/policy owner, all36 methods and every original
-assertion unchanged. Changing the codec byte pin also changes the local config
-input digest; do not reinterpret old configs or reuse old consumer histories.
-No other runtime or fixture change is planned. Source changes outside this exact
-selection require a revised plan and new evidence.
-
-Run fresh12-method cheap boundaries in current and a new independent no-Git
-execution export, then the complete36-method actual suite per context, one cold
-Chain each, failfast with full logs/timing/parent exits. Start no-Git actual only
-after current's first actual positive passes. Old interrupted runs are preserved
-partial evidence and not passes for this input. Do not run historical diagnostic
-modes pinned to obsolete CT72 files. Final independent reviews/local acceptance
-remain required. No push; complete Contract/Application remains unfinished.
-
-## Actual current-journal fixture correction and locked continuation
-
-The corrected-capacity current run passed18 methods, then failed the Leaf-disable
-method: after observing the actual disabled Leaf's longer Module journal and
-restoring its adverse knowledge, default Harness.apply('replace') rebuilt a bundle
-from the original shorter Leaf journal. The accepted group owner correctly rejects
-owner-history-rollback; consumer observation durably closes. This is a test-input
-error, not authority to relax that guard or change CT74/native runtime. Host exits1;
-19 methods attempted,18 passed,17 not executed. Complete original error/log remains.
-Both uninvolved read-only assessments confirm the cause and correction scope.
-
-Before test writing, lock only that method's correction. A fresh replacement
-request must explicitly rebuild both-member inputs from the same changed Leaf;
-retain every original unknown/unresolved, new-decision, immutable-old-approved and
-NO_GRANTS assertion. Independently reconstruct the observed adverse prefix and
-prove the old default journal causes exactly owner-history-rollback, durable
-closed/invalidated state, full-carriage reconstruction equality and continued
-refusal. Do not let this deliberate rollback branch contaminate the current-input
-replacement branch. No owner, guard, policy slot, runtime, fixture, pin, schema,
-configuration, budget, run.py or other method changes.
-
-Verification may transparently combine unchanged-method results: current18 passes
-from the failed parent plus18 fresh selected methods below; independent no-Git may
-retain the same first18 unchanged methods from its in-flight original export and
-stop at the known failing method entry, then run these18 against a new exact test
-export. It must not execute the known bad replacement again. If an earlier failure
-occurs, stop and audit the affected route. Preserve raw failure/intentional-stop
-parent codes; never call these two batches a single36-method all-green run.
-
-The consumer runtime, original runner, all120 input pins and fixture bytes must be
-identical. Compare exact source segments/AST of the other35 methods and all shared
-class/module setup. Prove prefix isolation by inspecting original fresh Harness
-copies, read-only upstream set/Gate/freeze/Evaluation consumption and the temporary
-environment clone/restoration; additionally snapshot complete native Chain owner
-views and projection/template inputs around each fresh selected method, excluding
-pure schema/construction caches. Any actual shared-authority/template mutation
-stops evidence reuse. File changes in later deliberate evidence-loss tests must be
-restored before method return. No current verdict is cached.
-
-Use an external Repository verification helper only in owned .checks: verify the
-same admitted tool root and strict accepted r27 through the unchanged trusted
-launcher, import the same runtime/test module and construction-cache scope,
-discover36 unique original methods, and select exactly these18 by fixed names.
-No arbitrary skip flag or production source change. Keep ordinary full36 CLI
-available unchanged. Each fresh context constructs one Chain only, failfast, with
-full raw logs, per-method timing, source checks before/after and parent exits.
-Final dual exact-candidate review must independently approve the combination and
-source/isolation evidence; otherwise do not accept CT72.
-
-Fixed fresh methods:
-
-- `test_current_leaf_dependency_disable_cannot_restore_old_eligibility`
-- `test_denied_authorization_preserves_observation_without_approval`
-- `test_exhausted_ordinary_budget_latches_reserved_stop`
-- `test_genuine_set_successor_is_observed_before_old_owner_is_refused`
-- `test_harness_templates_do_not_share_mutable_proofs`
-- `test_live_evidence_loss_during_inspect_stops_after_restoration`
-- `test_missing_inspection_dominates_negative_policy`
-- `test_missing_member_is_unknown_not_a_synthetic_positive`
-- `test_native_qualification_requires_both_exact_module_gate_predecessors`
-- `test_old_owner_configuration_and_closed_shapes`
-- `test_ordinary_reader_failure_and_base_interruption_have_distinct_semantics`
-- `test_ordinary_staging_failure_after_unknown_read_closes_before_and_after_approval`
-- `test_owner_prefix_rollback_and_tampered_reconstruction`
-- `test_partial_member_reduction_failure_cannot_discard_new_adverse_source`
-- `test_partial_native_private_read_failure_closes_without_complete_reading`
-- `test_restoration_rechecks_set_tick_action_proposal_and_context`
-- `test_same_tick_current_proof_loss_latches_stop_and_cannot_revive`
-- `test_stale_cas_does_not_remove_observed_adverse_knowledge`
-
-The verification fingerprint must cover private owner maps with tuple reference
-keys. Standard JSON cannot encode these private views. Use the standard-library
-Pickler with a SHA sink (protocol4, no load/deserialization), after exact built-in
-container/scalar type validation; no new platform encoding or authority is created.
-This lossless typed state fingerprint retains tuple/list distinctions and alias
-structure, streams bytes, and is only compared before/after within one process.
-It does not measure domain capacity or substitute for any original current check.
-The source-key interface issue was found before any fresh cold Chain, not after a
-failed rebuild. Recheck the external helper hash and both discovery checks first.
-
-## Auxiliary view-type correction before further cold construction
-
-The first fresh continuation parent exited1 after2276.03s before startTest could
-start any actual method: its new exact-built-in fingerprint guard omitted set.
-The real CT48 Model stores _used_ids=set(), and the native Provider Model stores
-_instances=set(). This is a verification-helper compatibility failure, not a
-passed domain method or new CT74/domain failure. All processes have ended.
-The current corrected test remains unvalidated; the old18-method prefix evidence
-on each side remains separately scoped. Old no-Git parent254 and watcher0 confirm
-intentional stop during initial changed-Module reconstruction, before disable or
-the known bad replacement, after18 passes. Preserve all raw outputs/helper bytes.
-
-Before any further cold Chain, inventory the exact private owner constructor/view
-field types. Extend only the auxiliary exact-built-in whitelist and traversal to
-set/frozenset; retain every element/type/alias in the streaming Pickler hash, no
-load, field omission, cache of a current verdict or domain-limit/encoding change.
-Private sets are not admitted as JSON domain events. Run cheap counterexamples for
-all allowed private scalar/container types, tuple-key maps, set mutation and alias
-structure, plus all fixed snapshot-access/file interfaces; fail before construction
-if they disagree. Recheck both discovery/tool/source guards and uninvolved helper
-preflight. Only then one fresh Chain per context; keep the actual first corrected
-method+isolation success prerequisite before fresh no-Git construction. Never call
-this failed helper attempt a domain test pass or hide its extra cold construction.
-
-## Restore-envelope validation before native knowledge
-
-The old-input fresh current run passed15 complete actual methods, then its
-restoration method reported ERROR in the action subTest. The original traceback
-is still pending while the already-entered remaining methods finish; this error
-is not a passed method, even if its separate shared-state fingerprint passes.
-Two uninvolved source assessments identify a P2 ordering defect: _observe_event
-calls native _knowledge before native _envelope and the exact consume/tick/
-proposal binding. Changing consume to assemble leaves a reference where native
-proposal parsing expects a complete record. The expected KeyError still needs
-confirmation against the complete raw traceback. Construction fails, not grants,
-but typed rejection and restore-input discipline are missing.
-
-The auxiliary runner also failed to stop on subTest errors: overriding addError/
-addFailure does not cover addSubTest. The actual current process is retained only
-to obtain its stored error traceback. The independently verified no-Git native
-process was intentionally stopped after5 complete fresh methods, before the known
-bad restoration method; host254, full raw interruption and PID checks retained.
-No old CT72 result may be called final acceptance. CT74 remains independently
-accepted and all original upstream bytes/120 pins remain protected.
-
-Before implementation, lock this correction to the existing CT72 whitelist.
-Confirm the complete traceback; move the existing native _envelope and exact
-consume/now/proposal checks before the first _knowledge call. Retain native
-knowledge, prior consumer knowledge, staged second reduction, full histories,
-all original36 methods and necessary assertions. Do not change CT73/native
-helpers, accept KeyError in the test, widen exception catches or alter budgets.
-Set the original run.py TextTestRunner failfast=True so subTest failures also
-stop and report their trace. Repair any future external continuation helper
-separately; the new final runs use the unchanged36-method discovery/full suite.
-
-Changing either core file changes inputs().contract_digest. Preserve old logs
-only as diagnostic/regression evidence; the old18+18 combination cannot verify
-this new input identity. Do not restore old configs/carriages as new input.
-First cheaply reproduce the native envelope/restore ordering with exact source
-and real native schema boundaries, and test the real runner's subTest failfast
-behavior without constructing a Chain. Then run fresh12 cheap boundaries and
-complete current/no-Git36-method suites on the final exact new source. One Chain
-per process, no automatic reconstruction, full raw logs/times/source guards/exits.
-Start no-Git actual only after current's full positive passes. No CT71/CT74
-independent suites need rerunning without relevant upstream changes. Final dual
-exact-candidate reviews and local acceptance remain required; no push.
-
-## Confirmed traceback and correction dispatch
-
-The complete actual traceback confirms KeyError('payload') through CT72
-_observe_event -> CT73 graph._knowledge/_shape -> original _proposal_body.
-The old current parent exits1 after10139.56s:17 complete methods passed, the
-restoration method has one action subTest error. Eighteen shared-state checks
-passed, which does not convert that method error into success. The old no-Git
-parent exits254 after5803.67s:5 complete methods passed; its interrupted sixth
-method only ran the finally invariance check. All owned processes ended and
-all raw logs remain. None of these old-input results accepts the new source.
-
-Both minimal old-source probes reproduce the defects without a Chain: the real
-native schema rejects the malformed assemble command, whereas the isolated CT72
-restore call enters knowledge and raises KeyError; the exact runner AST executes
-later subcases and another method with failfast absent. The restore vector
-explicitly bypasses unrelated outer joins and makes no positive proof claim.
-Implementation may now move only the existing reading-present command validation
-before first knowledge and set run.py failfast=True. Repeat both identical cheap
-probes, retain the actual malformed-action assertion and all36 original methods,
-then perform the fresh-input full validation and final reviews specified above.
-
-The minimal correction and both identical cheap probes now pass. Native restore
-validation reports typed schema rejection with call order envelope only; the
-runner probe reports failfast=True, one synthetic method, one deliberate error,
-markers[1], stopped=True and full traceback. No Chain was built. Static checks
-confirm all36 actual method bodies and120 upstream pins unchanged; only the two
-planned core files differ. Freeze this candidate before source preflight and
-fresh cheap/current/no-Git complete validation; no old CT72 runtime result reuse.
+Remaining for this slice: final two independent reviews and local acceptance.

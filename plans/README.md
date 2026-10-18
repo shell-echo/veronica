@@ -3,33 +3,33 @@
 [CT74 完整证明历史容量承载](CT74_COMPLETE_PROOF_HISTORY_CAPACITY.md)
 已重新 `accepted / bounded-full-history-carriage-closed`。编码前聚合字节精确计量修正完成，
 保持所有限额、完整日志和原断言；当前／无Git26/26，最终两份独立复审0/0/0。
-导出证据范围P3已关闭，有限组件剩余0项。本地接受；CT72须显式更新输入并单独验证，不推送。
+导出证据范围P3已关闭，有限组件剩余0项。本地接受；CT72已显式选用并独立完成双端36项验证，最终复审见其计划；不推送。
 
 [CT73 当前证据策略共享组消费前置桥接](CT73_SHARED_EVIDENCE_POLICY_GROUP_CONSUMPTION.md)
 已 `accepted / shared-evidence-group-consumption-closed`。保留单一策略 owner／完整日志，完成无损预算和原 CT45
 全状态精确比较修订。当前／无 Git 各 **52/52** 通过、父进程退出码 **0/0**；同一 Root denied
 已提交并精确重建，旧集合停止当前消费。未提高限额或截断证明；最终两份独立复审均 **0/0/0**，本切片剩余 **0 项**。本地提交，未推送；
-CT72 已选择 CT73；CT74 资源修正重新接受后正显式恢复验证，尚未接受。
+CT72 已显式选择 CT73／CT74 并完成新输入双端36项验证，最终复审与有限接受见其计划。
 
 [CT72 CT55 对 CT71 两成员／非空依赖正式集合的消费](CT72_PRODUCTION_DEPENDENCY_ACTIVATION_CONSUMPTION.md)
-当前 `in_progress / restore-envelope-validation-correction`，尚未接受。完整堆栈确认恢复先归约
-后校验导致KeyError；原当前17项通过／1错误，无Git5项后中断，全部旧日志保留且只作诊断。
-已最小修复恢复校验顺序及subTest failfast；两项便宜反例探针通过。36个原方法和120份输入未改。
-新输入当前／无Git完整36项、最终双审及本地接受仍待完成；不推送。
+当前 `in_progress / final-review-pending`。新输入当前／无 Git 各 **36/36** 完整通过，
+主机退出码 **0/0**，每端一次真实链，全部进程结束；旧结果不计入新输入通过数。
+恢复四种篡改与 subTest failfast 均已验证；必要断言、完整日志、120 份输入和所有限额保留。
+最终独立双审及本地接受仍待完成；不推送。
 
 [CT71 多成员／非空依赖正式激活集合消费](CT71_MULTI_MEMBER_DEPENDENCY_ACTIVATION_CONSUMPTION.md)
 已 `accepted / multi-member-dependency-consumption-closed`，三个阶段完成，本切片剩余 **0 项**。
 已补齐 Module owner 发布的精确依赖映射与配套准入／生命周期入口；两个实际内部成员／一条依赖
 的完整当前集合消费通过双端 **29＋1** 组合验证，四个父进程退出码均为 0；最终两份独立复审均 **0/0/0**。
 保留原 CT67—CT70 入口、零公共目标及 BP03／BP04 独立边界。本地提交，未推送。
-下一项需独立规划 CT55 对此新集合的显式消费；通用图、其它部署 profile 和完整 Contract／Application 仍开放。
+新集合的显式生产消费由 CT72 独立验证与复审；通用图、其它部署 profile 和完整 Contract／Application 仍开放。
 
 [CT70 CT55 对当前非空正式激活集合的消费](CT70_PRODUCTION_CURRENT_ACTIVATION_SET_CONSUMPTION.md)
 已 `accepted / production-current-activation-consumption-closed`，三个阶段完成，本切片剩余 **0 项**。
 实际 CT69 单内部成员／空依赖集合进入非空部署资格、CT48 Evaluation、就绪与独立批准，
 保留原始决定、独立环境、当前证明、不利知识和容量关闭。当前／无 Git 各 **25＋1 项组合证据**
 （25 项同核心快照通过、修订方法新鲜通过），两份独立复审均 **0/0/0**。
-本地提交，未推送。CT71 已交付选定两成员／一依赖正式集合；该新集合的部署消费、通用图、
+本地提交，未推送。CT71 已交付选定两成员／一依赖正式集合；该新集合的显式部署消费见 CT72；通用图、
 完整 Contract／Application 与真实生产成熟度仍开放。
 
 [CT69 正式激活集合对当前生命周期成员／依赖的消费](CT69_FORMAL_ACTIVATION_SET_CURRENT_CONSUMPTION.md)
@@ -38,7 +38,7 @@ CT72 已选择 CT73；CT74 资源修正重新接受后正显式恢复验证，�
 重复构造、纯校验和编码采用有界精确复用；49 项只各执行一次，其中 3 项核心位于全部缓存回归之后。
 当前／无 Git 各 **49/49** 通过，父进程退出码均为 0；两份独立复审均 **0/0/0**。
 本地提交，未推送。所选单成员／空依赖非空集合的部署消费已由上方 CT70 显式交付；
-CT71 已交付选定两成员／一依赖正式集合，该新集合的部署消费、通用图、完整 Contract 和 Application 仍开放。
+CT71 已交付选定两成员／一依赖正式集合，该新集合的显式部署消费见 CT72；通用图、完整 Contract 和 Application 仍开放。
 
 [CT68 当前正式准入结果到 Module／Provider 生命周期的消费](CT68_FORMAL_ADMISSION_LIFECYCLE_CONSUMPTION.md)
 已 `accepted / formal-admission-lifecycle-consumption-closed`，三个阶段完成，本切片剩余 **0 项**。

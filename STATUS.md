@@ -1,6 +1,6 @@
 # Veronica 项目状态
 
-> 最后更新：2026-10-18
+> 最后更新：2026-10-19
 
 [CT74 完整证明历史容量承载](plans/CT74_COMPLETE_PROOF_HISTORY_CAPACITY.md)
 已重新 `accepted / bounded-full-history-carriage-closed`。聚合 JCS 字节预分配 P2 已修复：
@@ -11,21 +11,19 @@
 原第三观察189477节点／3411562字节、完整捕获及明确的存储／展开计费选择保留。
 
 CT72 [CT55 对 CT71 两成员／非空依赖集合的生产消费](plans/CT72_PRODUCTION_DEPENDENCY_ACTIVATION_CONSUMPTION.md)
-当前 `in_progress / restore-envelope-validation-correction`，尚未接受。完整堆栈已确认恢复路径
-先归约再校验导致KeyError('payload')；原当前补跑17项通过、1项子场景错误，主机1；
-无Git5项后主动停止，主机254。所有相关进程均已结束，完整日志保留，旧结果只作诊断。
-已修正两个核心文件：恢复读取先做原生命令及consume／tick／proposal绑定检查，
-runner启用subTest failfast。相同便宜探针均通过：typed拒绝发生在归约前，首个子场景
-错误后不再执行其他子场景／方法。36个原方法、必要断言、120份上游输入和全部限额未改。
-核心字节使输入摘要变化，旧18＋18策略不再适用；新输入当前／无Git完整36项、
-最终独立双审及本地接受仍待完成。CT74独立接受不受影响；不推送。
+当前 `in_progress / final-review-pending`，尚未接受。新输入当前／无 Git 各 **36/36** 完整通过，
+含 12 项便宜边界和 24 项真实消费；主机退出码 **0/0**，每端仅构造一次真实链，所有进程已结束。
+完整恢复已覆盖 tick／action／proposal／actor 四种篡改；恢复先校验原生命令，runner 保留 subTest failfast。
+本次核心修正未改 36 个方法、必要断言、120 份上游输入或任何限额；全部旧日志保留且只作诊断。
+新实际 fresh-consume 完整展开 193389 节点／3474640 字节，共享封套 134567／2404620，全部证明保留。
+当前／无 Git 整轮耗时 16950.13／16875.66 秒，零 swap。最终独立双审及本地接受仍待完成；不推送。
 前置 [CT73 共享证据策略组消费](plans/CT73_SHARED_EVIDENCE_POLICY_GROUP_CONSUMPTION.md)
 已 `accepted / shared-evidence-group-consumption-closed`：单一真实策略 owner／完整日志的版本化组读取、
 准入／生命周期／集合接入与完整状态计量修订均已验证。当前／无 Git 各 **52/52** 通过，父进程退出码 **0/0**。
 同一 Root owner 已提交 denied 并精确重建，旧 Leaf 在组变化后为 unknown，旧集合停止当前消费；
 完整状态容量投影 86879 节点／1279142 字节，未提高原生或私有预算上限。
 最终安全／可靠性与语义／权威两份独立复审均 **0/0/0**，本切片剩余 **0 项**；
-本地接受记录已提交。CT72 已显式选择 CT73 并重开正向验证，不能由 CT73 推断 CT72 已通过。
+本地接受记录已提交。CT72 已显式选择 CT73，并以自己的新输入完成双端36项验证；最终复审见其计划。
 原 CT55／CT70／CT71 和完整 Contract／Application 边界保持；仅本地提交，未推送。
 
 CT71 [多成员／非空依赖正式集合消费](plans/CT71_MULTI_MEMBER_DEPENDENCY_ACTIVATION_CONSUMPTION.md)
@@ -37,7 +35,7 @@ CT71 [多成员／非空依赖正式集合消费](plans/CT71_MULTI_MEMBER_DEPEND
 当前／无 Git 各采用 **29 个未改方法通过＋1 个修订 Root 方法新鲜通过**的组合证据。
 四个父进程退出码均为 0；运行时、共享夹具及其他方法字节一致。不是单次最终 30 项全绿。
 最终安全／可靠性和语义／权威两份独立复审均 **0/0/0**；三个阶段完成，本切片剩余 **0 项**。
-未升级 CT70 部署消费者。本地提交，未推送。下一项需独立规划 CT55 对此新集合的显式消费。
+原 CT70 部署消费者未升级。本地提交，未推送；新集合的显式生产消费由 CT72 独立验证与复审。
 完整 Contract／Application 与真实平台成熟度仍未完成，见 [复核记录](plans/contract_foundation/CT71_REVIEW.md)。
 
 **当前选定已接受 Blueprint 为 r27；BP01 执行状态机补全已按所有者确认的精确方案落库。**
@@ -76,7 +74,7 @@ CT69 [正式激活集合当前成员／依赖消费](plans/CT69_FORMAL_ACTIVATIO
 原生 Gate／Policy 完整回放仍耗时，最终整套各约 91–92 分钟，微测收益不代表全套倍速。
 三个阶段完成，本切片剩余 0 项；本地提交，未推送。
 所选 CT55 单成员／空依赖非空集合的部署消费由下方 CT70 交付；
-选定两成员／一依赖正式集合已由 CT71 交付，该新集合的部署消费与通用依赖图仍开放。
+选定两成员／一依赖正式集合已由 CT71 交付，该新集合的显式部署消费见 CT72；通用依赖图仍开放。
 CT70 [当前非空正式集合到生产消费](plans/CT70_PRODUCTION_CURRENT_ACTIVATION_SET_CONSUMPTION.md)
 已连接同一实际准入／生命周期／集合到 DeploymentQualification、CT48 Evaluation、
 ProductionReadiness 与独立批准；每次使用重读当前证明，保留不利知识与容量关闭。

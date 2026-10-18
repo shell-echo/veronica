@@ -1,8 +1,9 @@
 # CT72 authority and executable trace
 
-This unaccepted composition explicitly selects accepted CT73 and CT74. The old
-policy seam and original expanded-history refusal are historical diagnostics;
-new complete consumer validation remains pending after explicit v2 carriage input.
+This unissued composition explicitly selects accepted CT73 and CT74. The old
+policy seam and original expanded-history refusal are historical diagnostics.
+New complete consumer validation passed current/no-Git36/36, host0/0, after the
+explicit v2 carriage input; final independent reviews/local acceptance remain pending.
 Only accepted r27 defines domain facts. The byte-checked catalogue selects member12
 formal activation/deployment/production, member11 typed subjects/Gates, member10
 Evaluation, member09 formal governance, member04 independent authorization,
@@ -26,7 +27,8 @@ Twelve cheap methods cover schema/predicate, exact wire/expanded reserves,
 context-bound owner-carriage restore/alias/integrity and atomic failed staging.
 The24 original actual methods retain both-member/Gate joins, all current/CAS/
 authorization/failure/crash/closure assertions; explicit carriage replay is added
-without replacing native reducers. Full current/no-Git validation is pending.
+without replacing native reducers. Full current/no-Git36/36 validation has passed;
+all runtime/test/pin bytes match, and final independent reviews remain pending.
 The earlier original actual refusal remains evidence, never a new-profile pass.
 Latest
 complete protected journals, clock, independent requirements, source authentication

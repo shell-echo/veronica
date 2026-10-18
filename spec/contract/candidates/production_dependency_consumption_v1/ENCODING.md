@@ -1,12 +1,13 @@
 # CT72 encoding and independent owner boundaries
 
-This unaccepted composition explicitly selects the accepted CT73 shared-evidence
+This unissued composition explicitly selects the accepted CT73 shared-evidence
 companion of CT71, with all 27 files and original transitive owner bytes pinned.
 Both member and aggregate readers use one original live PolicyModel with complete
 journal and latest exact union inspection. The earlier blocked singleton/union
 route and original expanded-history refusal remain diagnosed failure evidence.
 The explicitly selected accepted CT74 codec now carries complete proof histories;
-new CT72 positive/negative verification is required before finite acceptance.
+new CT72 current/no-Git36/36 positive/negative verification has passed; final
+independent reviews and local finite acceptance remain pending.
 Cloned policies and split policy identities remain forbidden. The three native
 GateResult fixture owner_id slots bind Gate, full subject and actor/scope/purpose/
 inputs before creation; their result_authority and policy roles are unchanged.
@@ -43,7 +44,7 @@ commitments; divergent forks or a shorter claimed-current prefix are unknown.
 This prevents a downstream cloned aggregate inspector from hiding the original
 member policy forks. Comparison alone does not authenticate or synthesize a new
 current owner. The accepted CT73 group context resolves the earlier singleton/union seam without
-changing the original CT52 aggregate reader; CT72 still needs its own actual proof.
+changing the original CT52 aggregate reader; CT72 has its own complete two-context actual verification, independently of CT73 acceptance.
 
 Every new issue/replace/inspect first reads the actual selected CT73 companion owner and members.
 The protected private observation stores full source history and fresh group

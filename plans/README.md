@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT74 完整证明历史容量承载](CT74_COMPLETE_PROOF_HISTORY_CAPACITY.md)
+当前 `in_progress / exact-capacity-measurement`。先用原谓词测清第三次观察的完整候选与历史，
+再锁定无损且有界的承载方案；单一策略 owner、完整日志／断言和所有限额保持。CT72 仍 blocked，
+CT74 验证、最终独立复审与本地接受后才显式恢复其正向验证。不推送。
+
 [CT73 当前证据策略共享组消费前置桥接](CT73_SHARED_EVIDENCE_POLICY_GROUP_CONSUMPTION.md)
 已 `accepted / shared-evidence-group-consumption-closed`。保留单一策略 owner／完整日志，完成无损预算和原 CT45
 全状态精确比较修订。当前／无 Git 各 **52/52** 通过、父进程退出码 **0/0**；同一 Root denied

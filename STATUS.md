@@ -2,6 +2,10 @@
 
 > 最后更新：2026-10-18
 
+[CT74 完整证明历史容量承载](plans/CT74_COMPLETE_PROOF_HISTORY_CAPACITY.md)
+已建立独立计划，当前 `in_progress / exact-capacity-measurement`；第三次观察的精确容量将由原容量谓词
+保持结果的实际诊断测量确认。具体承载方案尚未锁定；CT72 保持受阻，CT73 接受状态不变。
+
 CT72 [CT55 对 CT71 两成员／非空依赖集合的生产消费](plans/CT72_PRODUCTION_DEPENDENCY_ACTIVATION_CONSUMPTION.md)
 当前 `blocked / production-proof-history-capacity-gap`，未接受。已显式选择 accepted CT73 的
 27 文件及原生传递输入；实际两端越过原策略阻塞，完成资格、CT48 Evaluation、就绪 Gate、批准和检查。

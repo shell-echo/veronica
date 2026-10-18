@@ -40,6 +40,9 @@ Gate／scope／purpose 的最新完整 union inspection 不能同时满足。两
 两成员集合到部署的边；[CT73](../CT73_SHARED_EVIDENCE_POLICY_GROUP_CONSUMPTION.md)
 已实现单一真实 owner／完整日志的版本化共享组读取边界，当前／无 Git 各 52/52 通过，
 最终两份独立复审均 0/0/0，已有限接受；尚未闭合 CT72 组合边。
+[CT74](../CT74_COMPLETE_PROOF_HISTORY_CAPACITY.md) 已测清原第三次观察189477节点，仅超原普通节点9477；
+原关闭与重放通过，完整反例保留。当前独立编码显式改变存储计费对象，并另限完整展开1000000节点；
+完整封套和逐份原生限额保持。当前22项编码测试通过，无Git验证／最终复审与CT72显式接入仍待完成。
 
 ## 按语义族登记
 

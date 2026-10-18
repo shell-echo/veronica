@@ -2,7 +2,7 @@
 
 ## Status and phases
 
-`blocked / production-proof-history-capacity-gap`. The owner authorizes implementation,
+`in_progress / ct74-carriage-integration`. The owner authorizes implementation,
 verification, final independent review and local commits; no push. This plan is
 indexed before Contract writes. The principal owns architecture, critical joins,
 implementation, integration and final acceptance. Narrow read-only assessment and
@@ -125,8 +125,8 @@ readiness share a Deployment subject but are different Gates, so their heads mus
 not collide. Assert full head slot identities and exact predecessor closure in the
 actual positive test. This changes fixture head identity, not policy authority.
 
-Reopen full `fixtures/tests/verify` modes, retaining fixed 34 unique methods,
-cheap 10 first, first-error/failure stop and one remembered Chain construction per
+At the earlier CT73 reopening, full `fixtures/tests/verify` modes retained34 unique methods,
+cheap10 first, first-error/failure stop and one remembered Chain construction per
 child. Prove the original aggregate CT52 qualification/Evaluation/readiness readers
 consume both member frames under their exact latest union. Measure actual complete
 proof/history bytes and nodes at the first positive entry before broader failures.
@@ -163,9 +163,10 @@ never automatically rebuild it. A minimally issued current set needs one actual
 assembly; every later production boundary still reads a fresh consume command.
 Do not duplicate upstream history just to fabricate an extra source event.
 
-Retain the original 32 MiB/200,000-node/depth-96 aggregate ceiling and reserve an
-event, byte and node allowance for durable closure. Do not truncate original
-proofs or raise bounds. Check actual proof sizes early at the first complete
+For the newly selected profile below, preserve the CT74 complete stored-envelope
+32MiB/200000-node/depth96 closure ceiling and ordinary reserve, its separately
+bounded complete expansion, and every unchanged native per-event limit. Do not
+truncate original proofs or raise any selected numeric ceiling. Check actual proof sizes early at the first complete
 chain. Use reviewed bounded exact pure construction/encoding reuse only, never
 a current verdict cache or omitted native replay. Report stages and method times;
 freeze unique discovery before complete current/no-Git runs.
@@ -219,7 +220,7 @@ BP03/BP04 services remain premises. Publication is an untransported reconciliati
 intent, not drain/traffic or operation authorization. Wider graphs/profiles,
 durable services and full Contract/Application remain separate future work.
 
-## Current execution state and new capacity stop
+## Historical execution and original capacity stop (not the current profile)
 
 Input selection, integration and reopened current/no-Git cheap preflights each
 passed 10/10. Both new full runs constructed one Pair/Chain without retry, issued
@@ -257,3 +258,66 @@ and integration are complete; verification/actual slice acceptance remain blocke
 The first complete positive case and the other 23 actual methods are unfinished;
 next is a separate complete-proof-history capacity plan, not another known failing
 Pair rebuild. All commands have ended. Local closeout only, no push.
+
+## Accepted CT74 selection and locked integration
+
+CT74 is accepted as a finite transport component: current/no-Git24/24 codec and6/6
+measurement tests, identical complete-capture audit, final independent security/
+reliability and semantic/authority reviews0/0/0, corrected preparse scalar bound.
+Its actual diagnostic measured the old third `[history,event]`189477 nodes /
+3411562 bytes /depth25; the original refusal and complete closure/replay/capture
+remain evidence. Do not rerun that known failing original profile. This plan now
+explicitly selects accepted `proof_history_capacity_v1/codec.py` with its exact byte
+SHA in the existing upstream pin table; all119 original CT73/native pins remain
+unchanged. This is the only additional runtime dependency; no diagnostic launcher,
+6MB fixture, mutable sibling runner or new owner is imported by production.
+
+Select private encoding `veronica-ct72-production-activation-flat-history-jcs-v2`
+and projection profile `ct72.current-formal-set-production-v2`. Its schema input
+encoding constant and local Contract input digest change explicitly. Reject the
+old profile/config rather than silently reinterpret old issuance. This is not a
+new Blueprint fact, public compatibility promise or formal ContractRevision.
+
+The protected owner retains full logical `_history` plus canonical full `_carriage`.
+Each append prepares the new complete envelope against `codec.context(config)`
+before assigning either field; staging/commit still belongs to the original owner.
+`history()` returns the complete expanded stream, `carriage()` an isolated full
+wire copy. Explicit keyword-only `carriage=` restoration decodes, verifies context/
+all blocks and reconstructs every original event through the unchanged domain
+reducer. Nonempty raw history plus carriage is rejected. Integrity decodes the
+owned envelope, compares every logical event and reconstructs/compares the complete
+owned view. Repack the explicit final closure-event replacement as well as normal
+appends, so no closure leaves stale carriage. Typed codec errors become existing
+owner rejection codes; ordinary staging errors still trigger original reserved
+closure before/after approval. Original CAS, authorization, high water, current
+reads, immutable outcome/idempotency/crash and negative-knowledge branches remain.
+
+Charge the full stored envelope180000/200000 nodes,30/32MiB,23/24 events; complete
+expanded history independently <=1000000 nodes,30/32MiB,depth96; every complete
+native event/block <=200000nodes/32MiB/96 and all native domain/segment bounds
+unchanged. This explicitly changes the old aggregate logical-node billing rule,
+not its numeric ceilings or proof contents. Preserve the original three-argument
+budget seam and necessary fault assertions. No cached current verdict, dropped
+proof, duplicate policy owner or artificial journal reset.
+
+Keep all34 original unique methods and their necessary assertions. Revise the
+cheap exact-node vector for complete wire overhead, proving exact180000/180001
+and200000/200001 boundaries plus reserved stop. Add two cheap owner-level tests
+for explicit carriage restoration/context/tamper/alias/integrity and failed staged
+carriage commit, totaling36 methods (12 cheap,24 actual). Extend the original
+actual positive to compare complete wire restoration and measure both physical
+and expanded history; extend actual closure/crash/adverse staging and tampered
+native replay assertions through explicit carriage. Codec transport validity
+alone must never bypass native validation of a complete altered event.
+
+After cheap current/no-Git checks and source preflight, reopen full modes with36
+unique methods,12 cheap first, first-error/failure stop and one remembered actual
+Chain per child. Complete current and independent no-Git runs with full raw logs,
+source checkpoints, per-method times, parent exits and final independent exact-
+candidate reviews. Select the same admitted external tool root, never copy env.
+Known original diagnostic/source-pin modes are historical and intentionally reject
+modified CT72 bytes; do not alter accepted CT74 to bless this consumer revision.
+If a new fixed native bound is unreachable or material failure remains, inspect
+its actual root, preserve full evidence and stop that affected route before any
+repeat cold build. CT74 acceptance does not imply CT72 acceptance; all actual
+positive and failure tests plus final reviews/local acceptance remain required.

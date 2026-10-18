@@ -8,17 +8,13 @@
 完整存储封套保留 180000／200000 节点、30／32 MiB、23／24事件，完整展开另限1000000节点及30／32 MiB、深度96。
 这是已明确的计费对象改变，不称等价优化。当前／无Git各24项编码测试通过，完整待观察五事件无损封套为130650节点／2341515字节；
 最终安全／可靠性及语义／权威复审均0/0/0，CT74组件剩余0项；本地接受记录，未推送。
-CT72仍受阻，须显式接入并验证；CT73接受状态不变。
+CT72已开始显式接入，须单独验证；CT73接受状态不变。
 
 CT72 [CT55 对 CT71 两成员／非空依赖集合的生产消费](plans/CT72_PRODUCTION_DEPENDENCY_ACTIVATION_CONSUMPTION.md)
-当前 `blocked / production-proof-history-capacity-gap`，未接受。已显式选择 accepted CT73 的
-27 文件及原生传递输入；实际两端越过原策略阻塞，完成资格、CT48 Evaluation、就绪 Gate、批准和检查。
-首次 fresh consume 追加第三份完整激活证明时被 `history-limit` 拒绝。两端各 10 项便宜通过、
-1 项实际错误，父进程退出码 1/1；其余 23 项实际方法未执行。首次批准历史为 64987 节点／1166492 字节。
-计划命中“原预算不可达则停止”；将保留全部断言和日志，完整模式在新容量计划就绪前不再启动 Pair。
-最终受阻模式当前／无 Git 边界各 10/10、父进程 0/0；完整模式提前拒绝各退出 2，未新建 Pair。
-最终安全／可靠性与语义／权威受阻记录复审均 **0/0/0**，仅同意封存 blocked，本地提交，未推送。
-CT72 完整正向验证与接受仍未完成；容量已由 CT74 独立测清，须先完成其新编码验收再恢复 CT72。
+当前 `in_progress / ct74-carriage-integration`，尚未接受。已锁定accepted CT74的单一codec字节输入、
+显式v2编码与完整owned carriage恢复；保留原34方法及单一真实策略owner，新增2项便宜owner边界。
+历史原版本在fresh consume被history-limit拒绝，不作为新版本通过证据。新接入、36项当前／无Git完整验证、
+最终独立复审及CT72本地接受仍待完成。原CT73／74有限验收保持；不推送。
 前置 [CT73 共享证据策略组消费](plans/CT73_SHARED_EVIDENCE_POLICY_GROUP_CONSUMPTION.md)
 已 `accepted / shared-evidence-group-consumption-closed`：单一真实策略 owner／完整日志的版本化组读取、
 准入／生命周期／集合接入与完整状态计量修订均已验证。当前／无 Git 各 **52/52** 通过，父进程退出码 **0/0**。

@@ -2,14 +2,13 @@
 
 ## Current outcome
 
-`blocked / production-proof-history-capacity-gap`, not accepted. The accepted CT73
-input and single-policy shared group passed actual native qualification, CT48
-Evaluation/EvaluationGate and readiness in both new runs. Approval and inspection
-also passed in the first actual case; fresh consume was rejected by complete
-history capacity admission. This new stop is separate from the old policy seam.
-No native/private limit is raised and all necessary methods/assertions remain.
-Final independent blocked-record review is complete; both reviews report 0/0/0
-and permit local sealing of this blocked disposition only.
+`in_progress / ct74-carriage-integration`, not accepted. The plan explicitly
+selects accepted CT74 codec bytes and v2 input/encoding before consumer writing.
+The same owner will retain complete logical history and checked owned carriage;
+all34 original methods plus two cheap owner tests remain required. CT73/CT74's
+finite acceptance does not establish new CT72 positives. Integration, complete
+current/no-Git36-method verification and final uninvolved reviews remain pending.
+All blocked evidence below describes the original encoding, not the new profile.
 
 ## Actual failed full run
 

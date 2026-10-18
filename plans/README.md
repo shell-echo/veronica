@@ -4,7 +4,8 @@
 已 `accepted / bounded-full-history-carriage-closed`。原第三次观察189477节点，仅超原普通节点9477；完整捕获和原关闭／重放已完成。
 已锁定平面完整历史块共享，保留完整存储封套／逐份原生限额，另明确完整展开1000000节点及30／32 MiB、深度96；
 不把计费对象改变称等价优化。当前／无Git各24项编码测试通过，完整五事件封套130650节点／2341515字节。
-待最终独立复审与本地接受后才显式恢复CT72；单一策略owner、完整日志及断言保持。不推送。
+最终安全／可靠性及语义／权威复审均0/0/0，CT74组件剩余0项；本地接受记录。
+CT72现显式选择该编码并接入验证；单一策略owner、完整日志及断言保持。不推送。
 
 [CT73 当前证据策略共享组消费前置桥接](CT73_SHARED_EVIDENCE_POLICY_GROUP_CONSUMPTION.md)
 已 `accepted / shared-evidence-group-consumption-closed`。保留单一策略 owner／完整日志，完成无损预算和原 CT45
@@ -13,10 +14,10 @@
 CT72 已显式选择 accepted 输入并恢复验证，现因完整证明历史容量受阻。
 
 [CT72 CT55 对 CT71 两成员／非空依赖正式集合的消费](CT72_PRODUCTION_DEPENDENCY_ACTIVATION_CONSUMPTION.md)
-当前 `blocked / production-proof-history-capacity-gap`。accepted CT73 的显式接入已越过旧策略阻塞；
-新实际两端资格／Evaluation／就绪、批准及检查通过后，首次 fresh consume 因完整历史 `history-limit` 失败。
-每端 10 项便宜通过＋1 项实际错误，父进程退出码 1/1，余下 23 项实际方法未执行；完整模式停止已知失败路线。
-保留单一策略 owner／全部证明日志／断言和原限额，待独立容量计划；最终边界双端各 10/10、完整模式提前拒绝，blocked 最终两份复审均 **0/0/0**，仅封存受阻记录，未验收 CT72。本地提交，不推送。
+当前 `in_progress / ct74-carriage-integration`。accepted CT73已越过原策略缺口；accepted CT74现显式选为私有容量承载输入。
+将保留全部34个原方法并新增2个便宜owner用例，以完整封套／独立展开计费接入同一生产owner的追加、恢复及关闭。
+当前CT72新版本尚未验证或接受；历史10项便宜通过＋实际history-limit错误不构成新正向证据。
+完成新边界、完整当前／无Git验证与两份最终独立复审后本地提交，不推送。
 
 [CT71 多成员／非空依赖正式激活集合消费](CT71_MULTI_MEMBER_DEPENDENCY_ACTIVATION_CONSUMPTION.md)
 已 `accepted / multi-member-dependency-consumption-closed`，三个阶段完成，本切片剩余 **0 项**。

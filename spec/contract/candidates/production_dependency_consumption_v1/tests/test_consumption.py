@@ -513,7 +513,30 @@ class ActualConsumptionTests(unittest.TestCase):
         self.assertEqual(observed['status'],'unknown')
         self.assertNotEqual(observed['reading']['members'],[])
         h.model=v.Model(h.config,h.model.history())
-        replacement=h.apply('replace')
+        # Independent replay branch: returning to the original shorter Leaf
+        # journal must durably close, never turn rollback into a new decision.
+        adverse=h.model.history();stale=v.Model(h.config,adverse)
+        stale_request=h.envelope('replace')
+        with self.assertRaises(v.u.ERRORS) as rollback:
+            stale.apply(stale_request,activation=h.bundle(stale_request),**h.live)
+        self.assertEqual(rollback.exception.code,'owner-history-rollback')
+        self.assertTrue(stale._closed);self.assertTrue(stale._invalidated)
+        closed_history=stale.history()
+        self.assertTrue(v.u.m.same(closed_history[:-1],adverse))
+        self.assertEqual(closed_history[-1],dict(kind='ct72-capacity-closed',now=self.chain.now,reason='current-proof'))
+        closed=v.Model(h.config,carriage=stale.carriage())
+        self.assertTrue(v.u.m.same(closed.snapshot(),stale.snapshot()))
+        self.assertTrue(closed._closed);self.assertTrue(closed._invalidated)
+        self.assertEqual(closed.resolve(issued['decision'])['payload']['outcome'],'approved')
+        with self.assertRaises(v.Rejection) as retry:closed.observe(stale_request)
+        self.assertEqual(retry.exception.code,'owner-closed')
+
+        # Keep the original no-revival assertion with a freshly read current
+        # disabled Leaf, rather than substituting the old shorter owner log.
+        q=h.envelope('replace');set_q=copy.deepcopy(self.chain.set_envelope_template)
+        current_members=self.chain.set_harness.bundles(set_q,leaf=changed)
+        replacement=h.apply('replace',envelope=q,activation=h.bundle(q,members=current_members,set_envelope=set_q))
+        self.assertFalse(h.model._closed)
         self.assertEqual(replacement['status'],'unresolved')
         self.assertNotEqual(replacement['decision'],issued['decision'])
         self.assertEqual(h.model.resolve(issued['decision'])['payload']['outcome'],'approved')

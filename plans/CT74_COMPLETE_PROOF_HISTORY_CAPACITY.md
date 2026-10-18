@@ -2,7 +2,7 @@
 
 ## Status and phases
 
-`in_progress / shared-history-encoding-locked`. Accepted r27 remains the sole
+`in_progress / final-independent-review`. Accepted r27 remains the sole
 architecture. This independent plan is indexed before Contract writing. The owner
 authorizes local implementation, validation, uninvolved final review and commits;
 no push. CT72 remains blocked until this capacity slice is accepted and explicitly
@@ -171,6 +171,14 @@ expected error and full raw log; inspect actual owner after refusal for closure
 and exact replay. Instrumentation/measurement output is not a GateResult.
 
 ## Validation and resource strategy
+
+Component acceptance covers exact event-stream restoration, complete stored and expanded
+accounting, parsing/integrity/alias failures and pure staging. Native CAS/idempotency,
+current source reads, domain crash windows and closed-owner behavior remain with the
+unchanged consumer; their explicit carriage integration and full original assertions
+are the separately governed downstream CT72 phase after this component acceptance.
+The old actual native closure/reconstruction is phase-1 evidence, not a new positive
+native approval or a replacement for CT72 validation.
 
 First check tools/platform/nonsymlink paths, byte locks and strict accepted r27.
 Manual Python starts use -I -S -B. One diagnostic Chain per process; remember failed

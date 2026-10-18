@@ -1,6 +1,6 @@
 # CT74 complete proof-history capacity review
 
-`in_progress / shared-history-codec-verification`. Not yet accepted; CT72 remains
+`in_progress / final-independent-review`. Not yet accepted; CT72 remains
 blocked and CT73 accepted. The plan explicitly selects a new stored-envelope node
 rule and independent complete expansion bound; it does not claim equivalence to
 the original expanded-history counter. Single policy owner and all original logs,
@@ -40,5 +40,16 @@ context/collision, preallocation limits, parser limits, closure reserve and alia
 cases pass. Pending-sibling lower bounds also prevent stack growth before the node refusal. Final process maximum RSS 235421696 bytes, no swaps, host10.46s. This is finite
 fixture/transport evidence, not a current domain proof or CT72 native positive pass.
 
-No-Git final runtime validation, uninvolved exact-candidate security/reliability and
-semantic/authority review, acceptance record and explicit CT72 adoption remain.
+No-Git final codec runtime also passes 23/23 in8.956s (host0,10.06s), with identical
+full/expanded metrics, RSS235569152 bytes and no swaps. Export contains1708 byte-equal
+tracked files and no Git object database or copied environment. Both final legacy
+measurement-counter suites pass6/6 and both complete-capture audits return0; no second
+Chain is constructed. Full raw logs are codec-queue-current/no-git.log,
+measurement-queue-current/no-git.log and audit-queue-current/no-git.log below the
+owned CT74 evidence directory. Runtime source/fixture/method bytes are unchanged
+between tested code and this review candidate; later changes here are result text.
+
+Uninvolved exact-candidate security/reliability and semantic/authority final reviews,
+local component acceptance and explicit CT72 adoption remain. Component acceptance
+will not by itself accept CT72, durable storage, current domain proofs or the full
+Contract/Application.

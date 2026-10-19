@@ -39,4 +39,7 @@ Application or production maturity is delivered. No network, installation or pus
 See [plan](../../../../plans/CT76_BP01_TERMINAL_PREDICATE_TRACE.md),
 [encoding](ENCODING.md), [trace limits](TRACE.md) and
 [verification](../../../../plans/contract_foundation/CT76_REVIEW.md).
-Implementation and verification are in progress; finite acceptance is pending.
+Fresh current/no-Git full runs each passed74/74, host0/0, wall25.15s each, zero
+swaps. All22 new native groups executed. Final independent reviews/local finite
+acceptance remain pending. Reporting edits do not alter executed runtime/tests/
+trace/input bytes; the execution export is not a run of later reporting documents.

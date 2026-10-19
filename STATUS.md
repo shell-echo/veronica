@@ -3,8 +3,8 @@
 > 最后更新：2026-10-19
 
 [CT76 BP01 终态谓词追溯](plans/CT76_BP01_TERMINAL_PREDICATE_TRACE.md)
-`in_progress / full-validation-pending`：22个有限模型终态谓词的追溯及原生正反例已实现，
-便宜结构11/11及原生22/22通过；最终源码当前／无Git各74项完整验证与最终独立复审待完成。
+`in_progress / final-review-pending`：22个有限模型终态谓词的追溯及原生正反例已实现，
+最终源码当前／无Git各74/74通过（33新＋41原方法），主机0/0，各25.15秒，零swap；最终两份独立复审待完成。
 真实result cut、BP04清理／释放与持久冲突阻断明确保留缺口，尚未宣告完整Contract。
 
 [CT75 BP01 闭合执行矩阵追溯与符合性核对](plans/CT75_BP01_CLOSED_MATRIX_TRACE_AND_CONFORMANCE.md)

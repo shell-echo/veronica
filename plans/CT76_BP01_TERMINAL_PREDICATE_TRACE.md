@@ -2,7 +2,7 @@
 
 ## Status and phases
 
-`in_progress / full-validation-pending`. This independent plan is indexed before any
+`in_progress / final-review-pending`. This independent plan is indexed before any
 Contract write. The owner authorizes implementation, verification, necessary
 independent review and local commits; no push. The principal owns the core design,
 all writes, integration and acceptance. A separate read-only assessment checks
@@ -129,13 +129,22 @@ descendant or race cases. Result content/cut checks and persistent dispute block
 are unsupported and explicitly excluded, not repaired in this slice.
 Protected fixture statuses prove the model's consumer behavior, not real service
 truth. Exclusive local source/tool ownership remains assumed; byte/path checking
-is not an OS sandbox. The22 selected predicates have not yet been validated;
-verification and independent acceptance remain pending. Full CT56 gaps stay open.
+is not an OS sandbox. The22 selected predicates have passed finite native checks;
+independent review and local acceptance remain pending. Full CT56 gaps stay open.
 
 ## Current verification
 
 Scope and implementation phases are complete. Preliminary structural11/11 and
 native22/22 passed with collected host exits0/0. The final launcher additionally
 validates the graph before test discovery/native construction; preliminary logs
-do not substitute for final-source full verification. Current/no-Git74-method
-verification and both final independent reviews remain to be completed.
+do not substitute for final-source full verification. Final current/no-Git each
+passed74 unique methods (33 new plus41 original), with collected host exits0/0.
+Test times23.378/23.293s, wall25.15s each, maximum RSS74891264/74842112 bytes,
+zero swaps. All22 named native groups executed in each context. Internal vectors
+are overlapping evidence, not extra tests. All validation commands have ended.
+
+All1728 tracked execution/export files matched before/after; all740 pre-existing
+Blueprint/Contract/tool files remain unchanged. Later reporting-only edits affect
+six documents, not runtime/tests/trace/pins; final reporting documents are not
+claimed as executed in the earlier export. All logs remain complete. Both final
+independent exact-candidate reviews and local finite acceptance remain open.

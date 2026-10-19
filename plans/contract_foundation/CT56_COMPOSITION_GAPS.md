@@ -41,7 +41,8 @@ root关闭后的新原生CT43当前consume，再进入未改CT06 `wo.close`，�
 
 [CT79](../CT79_WORKORDER_PUBLICATION_AND_CLIENT_RECONNECT.md) 已实现独立选定的单WorkOrder客户端观察入口：
 实际CT58／CT06后继经CT30 source／final receipt，生成独立WorkOrder进度及完整快照／事件重连，保留原生phase／outcome和完整来源绑定。
-当前／无Git各30/30、原CT61／CT07／CT30回归26／78／54通过；最终独立双审与有限接受待完成。
+当前／无Git各30/30、原CT61／CT07／CT30回归26／78／54通过，最终两份独立复审均0/0/0；已本地有限接受并提交，未推送。
+三个阶段完成、本切片剩余0项，所选单WorkOrder自身的受治理观察边已收口。
 该表面只描述所选WorkOrder自身，不断言整个root／子树当前进度，不接入CT78结果来源消费；新槽位、多Principal、
 真实认证／传输／持久性、物理清理与通用持久争议阻断仍开放。原入口和CT56装配不自动升级。
 

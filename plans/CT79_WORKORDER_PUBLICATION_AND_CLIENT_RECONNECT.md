@@ -2,7 +2,7 @@
 
 ## Status and phases
 
-`in_progress / final-review`. The principal is the only writer. This independent
+`accepted / workorder-observation-closed`. The principal is the only writer. This independent
 plan is indexed before new Contract writes. Native reachability has passed: actual
 CT58/CT06 WorkOrder termination/close, native CT30 Outbox/incoming final receipt are
 reachable, while CT61 emits no WorkOrder client event and refuses WorkOrder views.
@@ -10,7 +10,7 @@ reachable, while CT61 emits no WorkOrder client event and refuses WorkOrder view
 1. Check remaining gaps, native reachability, authority and finite mapping (complete).
 2. Implement and exercise the separately selected WorkOrder observation profile (complete).
 3. Verify identical current/no-Git execution bytes, relevant regressions and two
-   uninvolved exact-candidate reviews, then locally commit finite acceptance.
+   uninvolved exact-candidate reviews, then locally commit finite acceptance (complete).
 
 The owner authorizes implementation, validation, independent dual review and local
 commits; no push. These phases are not a whole-project remaining-task count.
@@ -144,6 +144,9 @@ the dedicated conflict assertion. Self-consistent source-rewrite negatives were
 also strengthened; a complete 30-method development run passed before final runs.
 No runtime limit or assertion was weakened. Earlier failed logs remain outside
 final pass totals. Extra CT07/30 regressions were explicitly added before execution;
-there is no implementation/scope deviation. Independent dual review and local
-finite acceptance remain. Other gap-register boundaries remain open. See
+there is no implementation/scope deviation. Both uninvolved read-only reviews of
+the same exact committed candidate returned P1/P2/P3 0/0/0 and agreed to finite
+local acceptance; no open finding remains. Reviewers and all validation commands
+ended. All three phases are complete with zero remaining slice items, locally
+committed and accepted; no push. Other gap-register boundaries remain open. See
 [verification/review](contract_foundation/CT79_REVIEW.md).

@@ -1,10 +1,11 @@
 # CT79 WorkOrder observation verification and review
 
-`in_progress / final-review`. The independent indexed plan preceded all new
+`accepted / workorder-observation-closed`. The independent indexed plan preceded all new
 Contract writes. Principal-only implementation selects one same-Principal existing
 WorkOrder and unchanged original execution/publication owners. Native reachability,
-finite implementation and final validation are complete; independent exact-candidate
-dual review and local finite acceptance remain pending. No push.
+finite implementation, final validation and independent exact-candidate dual review
+are complete. All three phases are complete with zero remaining slice items;
+locally committed and finitely accepted. No push.
 
 The new WorkOrder progress type preserves native phase/outcome and full source
 reference/payload/transaction commitments. Actual incoming final receipts govern
@@ -47,8 +48,24 @@ outside final totals. No runtime limits or necessary assertions were weakened.
 Post-execution report edits affect only STATUS, plan index, CT79 plan, gap register
 and this review record. The other 1747 files retain the exact tested bytes, including
 all runtime/tests/pins/encoding/README and original inputs. The earlier export does
-not claim execution of later reporting text. Both independent reviewers will
-receive the same exact candidate and full evidence/export boundary.
+not claim execution of later reporting text. Both independent reviewers examined
+the same exact committed candidate and full evidence/export boundary:
+
+| Independent review | P1 | P2 | P3 | Result |
+|---|---:|---:|---:|---|
+| Security/reliability | 0 | 0 | 0 | Finite local acceptance |
+| Semantics/authority | 0 | 0 | 0 | Finite local acceptance |
+
+Reviews independently checked the distinct WorkOrder/Run types, exact native
+source/phase/outcome/transaction binding, source/Outbox and consumer/event/receipt/
+watermark atomic members, all current predicates before gap, replay/fault/recovery
+and scope/maturity limits. Both checked the five raw logs/parent exits and recomputed
+all 1752 export-file hashes; current non-report 1747 files match the tested snapshot.
+The security reviewer also checked the eight CT06 files and its earlier raw
+log/exit evidence. Neither reviewer changed files or reran complete suites; both
+confirmed all their read-only commands ended, without background validation.
+There is no open finding. Acceptance edits affect only these five report documents;
+reviewed executable and other non-report bytes remain unchanged. No push.
 
 Original CT61/58/30/08/07/06, accepted r27 and admitted tools remain unchanged.
 Prior source baseline, authentication/completeness, normalized current predicates,

@@ -3,8 +3,9 @@
 > 最后更新：2026-10-19
 
 [CT83 当前子结果与父等待续行](plans/CT83_PARENT_CURRENT_CHILD_RESULT_CONTINUATION.md)
-`in_progress / final-review`：实际成功required直接子结果的当前来源、CT58精确授权消费与CT06父续行已接通。
-当前／无Git各30/30、父进程0/0，原CT82／CT58／CT06回归28／30／41通过；最终独立双审及本地有限接受待完成。
+`accepted / parent-current-result-continuation-closed`：实际成功required直接子结果的当前来源、CT58精确授权消费与CT06父续行已接通。
+当前／无Git各30/30、父进程0/0，原CT82／CT58／CT06回归28／30／41通过；最终两份独立复审均0/0/0。
+三个阶段完成、本切片剩余0项；已本地有限接受并提交，未推送。
 保留单一后续执行writer、唯一wait claim及独立父criteria；父关闭、WorkOrder传播、真实运行时及完整Contract／Application仍开放，不推送。
 
 [CT82 直接子运行的实际结果来源关闭](plans/CT82_DIRECT_CHILD_RESULT_SOURCE_CONSUMPTION.md)

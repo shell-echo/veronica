@@ -1,8 +1,9 @@
 # 实施切片计划索引
 
 [CT83 当前子结果与父等待续行](CT83_PARENT_CURRENT_CHILD_RESULT_CONTINUATION.md)
-`in_progress / final-review`：实际成功required直接子结果的当前来源、CT58精确授权消费与CT06父续行已接通。
-当前／无Git各30/30、主机0/0，原CT82／CT58／CT06回归28／30／41通过；最终独立双审及本地有限接受待完成，不推送。
+`accepted / parent-current-result-continuation-closed`：实际成功required直接子结果的当前来源、CT58精确授权消费与CT06父续行已接通。
+当前／无Git各30/30、主机0/0，原CT82／CT58／CT06回归28／30／41通过；最终两份独立复审均0/0/0。
+三个阶段完成、本切片剩余0项，本地有限接受并提交，未推送；父关闭及完整Contract／Application仍开放。
 
 [CT82 直接子运行的实际结果来源关闭](CT82_DIRECT_CHILD_RESULT_SOURCE_CONSUMPTION.md)
 `accepted / direct-child-result-source-closed`：实际CT43非空子结果→原CT77 witness→原CT06子运行关闭已接通，父等待与WorkOrder保持。

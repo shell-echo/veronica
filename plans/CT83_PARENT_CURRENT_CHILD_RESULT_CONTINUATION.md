@@ -2,15 +2,16 @@
 
 ## Status and phases
 
-`in_progress / final-review`. The plan was indexed before Contract writes.
+`accepted / parent-current-result-continuation-closed`. The plan was indexed before Contract writes.
 Principal owns implementation/integration; two uninvolved exact-candidate reviewers
 are read-only. Local implementation and acceptance commits are authorized; no push.
 
 1. Inspect remaining gaps, authority and actual native reachability (complete).
 2. Implement the finite source-qualified parent continuation composition (complete).
-3. Verify identical current/no-Git bytes and related regressions (complete), obtain
-   independent dual reviews, then record finite acceptance and local commits.
-   These are finite phases.
+3. Verify identical current/no-Git bytes and related regressions, obtain independent
+   dual reviews, then record finite acceptance and local commits (complete).
+   Both reviews report P1/P2/P3=0/0/0; all validation/review commands ended.
+   All three finite phases are complete, with zero remaining slice actions; no push.
 
 ## Authority and selected scope
 
@@ -146,5 +147,11 @@ passed 30/30 (537.889/533.014 test seconds); fresh original CT82/CT58/CT06 passe
 current/export files matched before and after execution; exact method identities,
 pins, real paths, syntax/links/allowlist and Git whitespace checks passed. Only five
 reporting documents change afterward; the other1779 files retain tested bytes.
-Exact-candidate dual review and local finite acceptance remain; broader gaps stay
-open. See [verification/review](contract_foundation/CT83_REVIEW.md).
+Both independent exact-candidate read-only reviews report P1/P2/P3=0/0/0 and agree
+to finite local acceptance. Each read five original logs/exits and independently
+hashed all1784 export/1779 current non-report files; semantics also reconciled all
+method identities with AST and all15 upstream pins. The security review assessed
+the native A/B paths and three-segment budget. All their commands ended without
+writes or background validation. Acceptance/local commits are complete, with no
+open finding or remaining slice action; no push. Broader gaps stay open.
+See [verification/review](contract_foundation/CT83_REVIEW.md).

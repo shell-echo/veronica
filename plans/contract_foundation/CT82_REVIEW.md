@@ -1,6 +1,6 @@
 # CT82 direct-child actual result verification and review
 
-`in_progress / final-review`. The independent plan preceded Contract
+`accepted / direct-child-result-source-closed`. The independent plan preceded Contract
 writes. Native reachability passed for actual CT43 required nonempty child result,
 original generic witness and original CT06 child close; parent wait/WorkOrder remain
 unchanged. The separate native future-parent probe is not a delivered guarded
@@ -29,8 +29,29 @@ verified Darwin arm64 tools. Accepted r27, exact pins, nonsymlink paths, syntax,
 local links/allowlist and Git whitespace checks passed. Only STATUS, index, CT82
 plan, CT56 gap register and this report change afterward; 1771 non-report files
 retain tested bytes. Later reporting text is not claimed as executed in that export.
-Two uninvolved reviewers will receive one exact committed candidate and this
-complete evidence boundary. Dual review and finite local acceptance remain pending.
+Two uninvolved reviewers received the same exact committed candidate and this
+complete evidence boundary. Both completed their independent read-only reviews:
+
+| Review | P1 | P2 | P3 | Finite local acceptance |
+|---|---:|---:|---:|---|
+| Security/reliability | 0 | 0 | 0 | Agree |
+| Semantics/authority | 0 | 0 | 0 | Agree |
+
+Both inspected the implementation, 28 test methods, original owner/reducer paths,
+accepted r27 clauses and plan boundaries. Security/reliability checked full native
+bootstrap replay, current-tree/source binding, independent terminal predicates,
+parent wait preservation and recovery. Semantics/authority checked exact roles,
+lineage, immutable criteria, direct-child/Handoff mapping and the absence of parent
+result-use or higher-maturity claims. Neither found an open finding.
+
+Each independently read all five original final logs and exit records, and computed
+all 1776 export hashes plus the 1771 current non-report hashes. Both confirmed the
+five-report-only difference and clean Git whitespace check. Neither reran suites,
+Kernel/feasibility or real runtime validation; all read-only commands ended with no
+writes, background validation or old-checkout operations. The reviewed source/tests
+remain unchanged through reporting closeout; these five reporting edits preserve
+all tested execution bytes. All three finite phases are complete, with zero remaining
+slice actions. Finite local acceptance and local commits are complete; no push.
 
 Initial
 scratch purpose-mismatch denials are retained as diagnostics and do not count as

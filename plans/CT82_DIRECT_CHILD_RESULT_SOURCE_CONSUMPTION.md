@@ -2,8 +2,8 @@
 
 ## Status and phases
 
-`in_progress / final-review`. Principal is sole writer; this plan is
-indexed before Contract changes. Native reachability passed for actual CT43
+`accepted / direct-child-result-source-closed`. Principal is sole writer; this plan
+was indexed before Contract changes. Native reachability passed for actual CT43
 required nonempty child output/fresh consume, the original CT77 generic witness
 helper and native CT06 child close. The parent remains Handoff-waiting and the
 WorkOrder open. A separate native future-parent probe can consume that terminal
@@ -11,9 +11,11 @@ cut, but no source-qualified parent-consumer adapter exists in this slice.
 
 1. Verify current gaps, accepted authority and actual native reachability (complete).
 2. Implement the explicitly selected direct-child bootstrap/result consumer (complete).
-3. Verify final identical current/no-Git bytes and related original regressions (complete),
+3. Verify final identical current/no-Git bytes and related original regressions,
    obtain two uninvolved exact-candidate read-only reviews, and record finite local
-   acceptance/local commits. No push. These are finite slice phases only.
+   acceptance/local commits (complete). Both reviews report P1/P2/P3=0/0/0;
+   all validation/review commands ended. All three finite phases are complete,
+   with zero remaining slice actions. No push.
 
 ## Scope and authority
 
@@ -139,6 +141,10 @@ complete: current/no-Git 28/28 each (83.838/84.172 test seconds), fresh original
 CT77/CT06/CT43 42/41/31, all five parent exits 0 and zero swap. All 1776 files
 matched current/export before and after execution; exact methods, pins, paths,
 syntax, local links/allowlist and Git checks passed. Only five reporting documents
-change afterward; the other 1771 files retain tested bytes. Exact-candidate dual
-review and local finite acceptance/commits remain. Broader gaps continue afterward;
+change afterward; the other 1771 files retain tested bytes. Both uninvolved
+exact-candidate read-only reviews independently checked the five original logs and
+all 1776 export/1771 current non-report hashes, reporting P1/P2/P3=0/0/0 and
+agreeing to finite local acceptance. All their commands ended without writes or
+background validation. Finite acceptance and local commits are complete, with no
+open finding or remaining slice action; no push. Broader gaps continue afterward;
 see [verification/review](contract_foundation/CT82_REVIEW.md).

@@ -1,8 +1,9 @@
 # CT77 result-source verification and review
 
-`in_progress / final-review`. Mapping, finite implementation and final-source
-verification are complete; two uninvolved exact-candidate reviews and local finite
-acceptance remain pending. The principal is the sole writer. Original
+`accepted / result-source-consumption-closed`. All three slice phases are
+complete and this finite slice has zero remaining items. Mapping, implementation,
+final-source verification and two uninvolved exact-candidate reviews are complete;
+local finite acceptance is recorded. The principal is the sole writer. Original
 CT06/11/12/43/75/76 and CT56 assembly are unchanged. No dependency/environment
 change, physical dispatch, accounting write or push occurred.
 
@@ -50,8 +51,22 @@ an otherwise valid mismatched result commitment.
 Reporting-only edits after execution affect this record, the plan, index, STATUS
 and gap register. All runtime/tests/pins/encoding/README and original inputs retain
 the exact tested bytes. The earlier export does not claim execution of these final
-reporting texts. Two read-only independent security/reliability and semantic/
-authority reviews of the exact candidate remain required before finite acceptance.
+reporting texts. Final read-only independent security/reliability and semantic/authority
+reviews each report P1/P2/P3 = 0/0/0 and approve finite local acceptance. No finding
+remains open. Both reviewers inspected the same exact candidate and raw evidence,
+recomputed source/export bytes and confirmed the native call paths, necessary
+assertions, no extra grants and bounded recovery. They did not rerun suites or
+write files; all reviewer commands ended.
+
+The invocation reference is a private BP01 invocation/context association in the
+existing CT43 input slot. It does not issue the BP04 Dispatch Authority's formal
+CapabilityInvocation fact or create/dispatch an invocation. This follows the
+original protected CT43 association boundary and retains invocation_created=false.
+It cannot be reused as actual BP04 fact authority outside this private profile.
+
+Acceptance changes only these same five reporting documents. All tested source,
+fixture, pin, encoding and README bytes remain unchanged; no new execution claim
+is made for reporting text. Local delivery is committed and no push occurred.
 
 Real source authentication/external latestness/completeness, production persistence,
 cross-owner currentness, BP04 physical cleanup/release and general persistent

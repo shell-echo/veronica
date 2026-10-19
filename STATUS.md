@@ -3,9 +3,10 @@
 > 最后更新：2026-10-19
 
 [CT77 BP01 当前结果来源消费](plans/CT77_BP01_CURRENT_RESULT_SOURCE_CONSUMPTION.md)
-`in_progress / final-review`：实际CT43非空required输出的fresh consume、BP01结果witness和原生CT06关闭已接通；
-当前／无Git各42/42、父进程0/0，原生CT06／11／12／43回归41／37／42／31通过。
-最终两份独立复审和本地有限接受待完成；原入口不自动升级，完整Contract／Application仍开放。
+`accepted / result-source-consumption-closed`：已连接实际CT43非空required输出的fresh consume、
+BP01私有结果witness和未改CT06原生关闭。当前／无Git各42/42、父进程0/0；原生CT06／11／12／43回归41／37／42／31通过。
+最终两份独立复审均0/0/0，三个阶段完成、本切片剩余0项；已本地有限接受并提交，未推送。
+私有invocation关联不发行BP04正式事实；实际来源认证／外部最新性、物理清理和持久争议阻断等缺口继续保留，完整Contract／Application仍开放。
 
 [CT76 BP01 终态谓词追溯](plans/CT76_BP01_TERMINAL_PREDICATE_TRACE.md)
 `accepted / terminal-predicate-trace-closed`：22个有限模型终态谓词的追溯及原生正反例已完成，

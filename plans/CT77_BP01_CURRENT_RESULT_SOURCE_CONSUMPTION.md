@@ -2,10 +2,11 @@
 
 ## Status and phases
 
-`in_progress / final-review`. The independent plan preceded every Contract write.
-Mapping/API and finite implementation are complete. Final current/no-Git 42/42
-and native CT06/11/12/43 regressions passed; exact-candidate independent reviews
-and local finite acceptance remain pending.
+`accepted / result-source-consumption-closed`. The independent plan preceded
+all Contract writes. All three phases are complete and this finite slice has zero
+remaining items. Current/no-Git each 42/42 and original native regressions passed;
+final independent security/reliability and semantic/authority reviews each report
+P1/P2/P3 = 0/0/0. Local delivery is committed; no push.
 The owner authorizes repository implementation, verification, necessary independent
 reviews and local commits; no push. The principal owns core design and all writes.
 
@@ -209,10 +210,16 @@ Update this plan before material mapping/scope/verification changes. Upstream
 repairs need separately indexed scope. Preserve reviewable work; rollback uses a
 new explicit commit, never reset or rewritten history.
 
-Phases 1 and 2 are complete. Phase 3 verification passed: current/no-Git each
-42/42, parent exits 0/0, unchanged native regressions 41/37/42/31 all passed.
-All 1736 execution/export files matched and all commands ended. Reporting-only
-updates do not change tested runtime bytes; the export boundary is explicit in
-[the review record](contract_foundation/CT77_REVIEW.md). Two independent exact-
-candidate reviews and local finite acceptance remain; full Contract/Application
-remain open.
+All three phases are complete: current/no-Git each 42/42, parent exits 0/0;
+unchanged native CT06/11/12/43 regressions 41/37/42/31 all passed. All 1736
+execution/export files matched. Final independent reviews of the same exact
+candidate each report P1/P2/P3 = 0/0/0; no finding remains. All writer validation
+and reviewer commands ended. Reporting-only acceptance changes five documents;
+1731 non-report files retain tested bytes, with the explicit export boundary in
+[the review record](contract_foundation/CT77_REVIEW.md). This finite slice has
+zero remaining items, local delivery is committed and no push occurred.
+
+The invocation is only a private BP01 context association for the protected CT43
+input, never issuance of a formal BP04 CapabilityInvocation fact. Wider operation
+revisions/profiles, actual source authentication/latestness, BP04 physical cleanup,
+general persistent dispute blocking and complete Contract/Application remain open.

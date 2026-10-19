@@ -2,9 +2,10 @@
 
 ## Status and phases
 
-`in_progress / reachability-locked`. This independent plan is indexed before any
-Contract write. Read-only source assessment is complete; runtime implementation,
-new tests, current/no-Git verification and final reviews have not started.
+`in_progress / final-review`. The independent plan preceded every Contract write.
+Mapping/API and finite implementation are complete. Final current/no-Git 42/42
+and native CT06/11/12/43 regressions passed; exact-candidate independent reviews
+and local finite acceptance remain pending.
 The owner authorizes repository implementation, verification, necessary independent
 reviews and local commits; no push. The principal owns core design and all writes.
 
@@ -53,7 +54,7 @@ them, stop/close execution, grant authority, issue Artifact eligibility or prove
 zero usage. All original CT06/CT11/CT12/CT43 and accepted trace families stay
 immutable. Existing entry points and CT56 assembly do not upgrade automatically.
 
-## Reachability and mapping decisions still to finalize
+## Reachability and locked finite mapping
 
 The original CT43 fixture's `test_required_artifact_output_and_source_order`
 constructs the actual nonempty generic output and completed decision. Its default
@@ -77,6 +78,73 @@ historical replay remains historical; changed payload conflicts and cross-entry
 application identities cannot produce a second successor. Define integrity,
 recovery, after-commit response loss, native bounds and composite resource limits
 before broad validation. Do not reconstruct expensive chains per assertion.
+
+The selected API is a private replayable `Model(config, admission, source_config,
+history=())`. The admission is one actually applied CT06 `wo.create`, with one
+root, no child roles and `allow_no_result=false`; its criteria purpose equals
+the CT43 purpose. The authenticated tenant Principal is fixed. CT02 validates
+its exact Principal scope and the explicit contraction of the CT43 tenant (or
+same Principal) scope. CT06 actor is the JCS Digest of the complete typed actor;
+its four lineage strings are the Digests of the original typed lineage refs.
+The private config selects exact WorkOrder/root/criteria and own source inputs.
+
+Before the first native revision, `invocation_reference` commits the admitted
+creation request, initial WorkOrder/root refs, immutable criteria, purpose,
+typed actor and both scopes under `ct77.invocation.v1`. This has no dependency
+on a future close request or result. Every selected CT43 revision must carry
+that exact invocation, generic mode and one required target with independent
+eligibility explicitly not selected. No other invocation is imported.
+Only the initial operation revision is selected; a second revision is refused,
+so a new revision cannot discard a known conflict on the selected operation.
+The selected final content must have positive length. Revision replacement and
+explicit dispute resolution require a separately planned profile.
+
+`observe(envelope)` commits a real native CT43 command separately. Its complete
+accepted history includes unresolved/negative observations even after execution
+has closed. `apply(envelope, witness=None)` selects only root activation,
+request-stop, record-drain and run.close; each retains the original CT06 decision
+and all independent native predicates. No WorkOrder close or implicit upgrade
+is selected. Both entry points share one exact application-identity map: changing
+payload or entry point conflicts; exact replay is explicitly historical and
+does not create a fresh consume or successor.
+
+`witness()` is available only for the current stopping root and the latest native
+source command being a new conformant consume with one final output. It binds
+the full native journal Digest, command/head/consumption/completion/operation,
+ordered source refs and source cut, the original output/ArtifactRevision/source
+payload (including Digest, length and lineage), and exact current WorkOrder/root,
+criteria, invocation, actor and scopes. `result_reference` is a separate BP01
+domain-separated `result` identity committing this versioned witness.
+`results_proof(request, witness)` exposes only the exact BP01 results predicate;
+its identity commits the witness and request while its body retains CT06's normal
+Digest. The caller independently issues the complete decision over that predicate.
+At close the adapter recomputes and compares all bytes before native application;
+it never reseals a caller's decision or supplies criteria/failure/handling/cleanup.
+
+Each mutation stages a detached owned state, checks complete native integrity and
+commits journal, receipt and owner state together. Before-commit faults change
+nothing; after-commit response loss resolves by exact replay. Recovery reconstructs
+all accepted source and execution events, including native denied dispositions;
+tampered hidden state or journal fails integrity. Source updates commit before
+any later closure attempt; a refusal cannot roll back their adverse knowledge.
+This is a finite local serialization model, not distributed durability.
+
+Controlled mutation preserves an exact detached seal of the complete accepted
+owner/config/journal/receipt view. Repeated reads compare all retained state to
+that seal; they do not reconstruct identical native proofs on every assertion.
+Only construction/recovery executes the full journal, while each new mutation
+enters the unchanged native reducer after checking the prior seal. The seal is
+private model memory, never an imported authority or a replacement for replay
+validation on recovery; its complete duplicate storage is included in the bound.
+
+Resource policy: at most 64 composite events, 2 MiB per seed/event, 16 MiB complete
+encoded journal/seed inputs, 100000 expanded JSON nodes per value, depth 48 and
+262144 characters per string. A bounded prewalk measures escaped UTF-8 in 4096
+character pieces before whole-value JCS allocation, rejects cycles and counts
+shared values per occurrence. Complete owner state is also bounded at 16 MiB;
+native CT43 16-command/24-MiB-envelope/64-MiB-history limits remain unchanged.
+Limits reject without truncating or dropping facts. Fixture chains may be built
+once and detached per method; actual current native consume is never memoized.
 
 ## Non-goals and retained gaps
 
@@ -141,5 +209,10 @@ Update this plan before material mapping/scope/verification changes. Upstream
 repairs need separately indexed scope. Preserve reviewable work; rollback uses a
 new explicit commit, never reset or rewritten history.
 
-Mapping/API, implementation, all new validation and final review remain pending.
-This plan records source reachability, not a newly run test result or acceptance.
+Phases 1 and 2 are complete. Phase 3 verification passed: current/no-Git each
+42/42, parent exits 0/0, unchanged native regressions 41/37/42/31 all passed.
+All 1736 execution/export files matched and all commands ended. Reporting-only
+updates do not change tested runtime bytes; the export boundary is explicit in
+[the review record](contract_foundation/CT77_REVIEW.md). Two independent exact-
+candidate reviews and local finite acceptance remain; full Contract/Application
+remain open.

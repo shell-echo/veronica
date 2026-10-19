@@ -26,6 +26,12 @@ CT56 的不可变装配仍只选择原始候选；后继完整 Contract 必须�
 实际result cut、真实BP04清理／释放和晚到冲突的持久消费阻断明确未实现；不据此关闭整段终态或完整F01／Contract。
 后继先核对实际result来源cut的上游可达范围并独立规划接入，不能把protected status当作已认证producer。
 
+[CT77](../CT77_BP01_CURRENT_RESULT_SOURCE_CONSUMPTION.md) 正在独立版本化入口连接实际CT43 generic／
+单个非空required CT11输出的fresh consume与BP01结果witness，再进入未改CT06 `run.close`。
+映射与有限实现已完成，当前／无Git各42/42及相关原生回归通过；最终独立复审仍待完成，尚未有限接受。
+独立criteria／failure／handling／effects／cleanup继续是原生保护输入；真实认证／外部最新性、
+BP04物理清理／释放与持久跨系统晚到争议阻断仍开放。原入口、CT75／76及CT56装配不自动升级。
+
 [CT60](../CT60_CONTEXT_CURRENT_SAFETY_AND_GUARDED_READ.md) 已完成 CT59 受控来源读取、
 CT26／27 当前安全消费与 CT07 Context 的显式组合入口，并通过当前／无 Git 验证和两份独立复审。
 本轮仅覆盖同 Principal、完整单投影来源、`model_consume`；多消息／多来源明确拒绝。

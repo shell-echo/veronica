@@ -2,6 +2,11 @@
 
 > 最后更新：2026-10-19
 
+[CT84 失败／取消子运行的当前结果与父续行](plans/CT84_FAILED_CANCELLED_CHILD_CONTINUATION.md)
+`in_progress / final-review`：已有非空最终结果的失败／取消required直接子运行，经当前来源和精确授权解除父等待的新入口已通过最终验证。
+当前／无Git各24/24、父进程0/0，原CT83／CT06回归30／41通过；独立双审及本地有限接受待完成，未推送。
+原CT83直接入口的重放响应别名风险已另记差距登记；本切片仅隔离新入口，父关闭及完整Contract／Application仍开放。
+
 [CT83 当前子结果与父等待续行](plans/CT83_PARENT_CURRENT_CHILD_RESULT_CONTINUATION.md)
 `accepted / parent-current-result-continuation-closed`：实际成功required直接子结果的当前来源、CT58精确授权消费与CT06父续行已接通。
 当前／无Git各30/30、父进程0/0，原CT82／CT58／CT06回归28／30／41通过；最终两份独立复审均0/0/0。

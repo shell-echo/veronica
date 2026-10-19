@@ -2,7 +2,7 @@
 
 ## Status and phases
 
-`in_progress / scope-definition`. This independent plan is indexed before any
+`in_progress / predicate-scope-locked`. This independent plan is indexed before any
 Contract write. The owner authorizes implementation, verification, necessary
 independent review and local commits; no push. The principal owns the core design,
 all writes, integration and acceptance. A separate read-only assessment checks
@@ -25,6 +25,20 @@ launcher. Select member02's run/WorkOrder close rows, terminal convergence and
 cancellation/race paragraphs, their root-termination atomic boundary, and effective
 ADR-BP01-002-R1/009-R1. Member11 trace/conformance requirements do not make this
 finite selection exhaustive.
+
+The selected normalized predicates are: effects; cleanup; results knowledge;
+lawful current handling; all descendants closed; required child success; required
+child failure priority; same-ancestor child cancellation; independent required
+child cancellation; conclusive local failure; committed cancellation priority;
+unknown failure/criteria; explicit no-result branch; non-removable stopping
+cancellation; cancel/close comparison races; closed cancellation denial;
+WorkOrder root-outcome propagation; atomic root termination; immutable required/
+optional criteria; terminal current comparison/publication/replay; denial is not
+execution failure; and observations/closure do not confer other owner outcomes.
+These22 are a finite model selection, not an exhaustive terminal obligation list.
+Each has one named new native test group; all internal vectors retain assertions.
+Exact source fragments may also reference member02's immutable criteria and pure
+convergence handling paragraphs, and the closed section's required cases.
 
 Create unissued `execution_terminal_trace_v1`, a separate successor to CT75's
 routing-only trace. Decompose selected enforceable terminal constraints into
@@ -102,7 +116,10 @@ changing scope; a required upstream repair needs its own indexed scope and canno
 be hidden inside a trace. Preserve a reviewable diff. Rollback uses a new explicit
 commit, never reset or rewritten history.
 
+Read-only assessment found no blocking native defect for the selected priority,
+descendant or race cases. Result content/cut checks and persistent dispute blocking
+are unsupported and explicitly excluded, not repaired in this slice.
 Protected fixture statuses prove the model's consumer behavior, not real service
 truth. Exclusive local source/tool ownership remains assumed; byte/path checking
-is not an OS sandbox. Exact selected counts and coverage are not yet claimed;
-validation and independent acceptance remain pending. Full CT56 gaps stay open.
+is not an OS sandbox. The22 selected predicates have not yet been validated;
+verification and independent acceptance remain pending. Full CT56 gaps stay open.

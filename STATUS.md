@@ -2,6 +2,10 @@
 
 > 最后更新：2026-10-19
 
+[CT77 BP01 当前结果来源消费](plans/CT77_BP01_CURRENT_RESULT_SOURCE_CONSUMPTION.md)
+`in_progress / reachability-locked`：已核对实际CT43 generic＋单个非空required Artifact输出可达，
+先建立独立消费计划；精确映射、实现和新验证尚未完成。不得把Capability completed当作BP01执行成功。
+
 [CT76 BP01 终态谓词追溯](plans/CT76_BP01_TERMINAL_PREDICATE_TRACE.md)
 `accepted / terminal-predicate-trace-closed`：22个有限模型终态谓词的追溯及原生正反例已完成，
 当前／无Git各74/74通过（33新＋41原方法），主机0/0，各25.15秒，零swap；最终两份独立复审均0/0/0。

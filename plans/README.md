@@ -1,5 +1,9 @@
 # 实施切片计划索引
 
+[CT77 BP01 当前结果来源消费](CT77_BP01_CURRENT_RESULT_SOURCE_CONSUMPTION.md)
+`in_progress / reachability-locked`：已只读核对CT43 generic＋单个非空required Artifact输出的来源链并索引独立计划。
+精确映射／API待锁定，尚未实施或运行新测试；原CT06／CT43等保持不变，仅本地提交，暂不推送。
+
 [CT76 BP01 终态谓词追溯与原生符合性核对](CT76_BP01_TERMINAL_PREDICATE_TRACE.md)
 `accepted / terminal-predicate-trace-closed`：22个有限模型终态谓词已完成独立追溯及原生正反例；当前／无Git各74/74、主机0/0。
 最终两份独立复审均0/0/0，三个阶段完成、本切片剩余0项；原CT06／CT75及全部日志保留，本地有限接受，未推送。

@@ -2,6 +2,11 @@
 
 > 最后更新：2026-10-19
 
+[CT87 带子树的 WorkOrder 当前结果传播](plans/CT87_TREE_WORKORDER_RESULT_PROPAGATION.md)
+`in_progress / tree-workorder-result-review`：固定root＋一个成功required直接子运行的结果传播已实现，等待精确候选的独立双审。
+当前／无Git各26/26、原CT86／CT78／CT06回归24／34／41通过，五组父进程退出证据均0。
+当前完整套件复用未改源码的已通过运行；无Git及三组回归另行执行。其它profile及完整Contract／Application仍开放。
+
 [CT86 父续行后的独立结果关闭](plans/CT86_PARENT_OWN_RESULT_AFTER_CONTINUATION.md)
 `accepted / parent-own-result-closed`：成功required直接子运行续行后，父自身独立CT43当前结果到原生停止／关闭已完成有限接受。
 当前／无Git各24/24、原CT83／CT06／CT43回归30／41／31通过，五个父进程及协调器均0；独立双审均P1/P2/P3=0/0/0。

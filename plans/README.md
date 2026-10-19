@@ -1,5 +1,9 @@
 # 实施切片计划索引
 
+[CT76 BP01 终态谓词追溯与原生符合性核对](CT76_BP01_TERMINAL_PREDICATE_TRACE.md)
+`in_progress / scope-definition`：先锁定终态收敛的可达谓词与精确来源，再新增独立追溯及原生正反例。
+原CT06／CT75保持不变；验证和独立复审尚未完成，仅本地提交，暂不推送。
+
 [CT75 BP01 闭合执行矩阵追溯与符合性核对](CT75_BP01_CLOSED_MATRIX_TRACE_AND_CONFORMANCE.md)
 `accepted / closed-matrix-trace-closed`：18 行精确来源／Schema／代码／案例／消费关联已完成，
 保留全部81个来源单元与显式缺口；当前／无Git各55/55、主机0/0，最终两份独立复审各0/0/0。

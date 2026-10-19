@@ -2,6 +2,10 @@
 
 > 最后更新：2026-10-19
 
+[CT76 BP01 终态谓词追溯](plans/CT76_BP01_TERMINAL_PREDICATE_TRACE.md)
+`in_progress / scope-definition`：已先索引独立计划，核对失败／取消／成功优先级、后代关闭、
+清理／副作用未知与关闭竞争的实际CT06消费边界；尚未宣告验证通过或完整Contract。
+
 [CT75 BP01 闭合执行矩阵追溯与符合性核对](plans/CT75_BP01_CLOSED_MATRIX_TRACE_AND_CONFORMANCE.md)
 `accepted / closed-matrix-trace-closed`：18行精确关联与原生CT06消费核对已完成，81个来源单元均有覆盖分类或缺口。
 当前／无Git各55/55（14新校验＋41原方法），主机0/0，各约15.55秒；所有原CT06输入不变，全部日志保留。

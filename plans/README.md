@@ -1,8 +1,9 @@
 # 实施切片计划索引
 
 [CT78 BP01 WorkOrder 当前 root 结果传播](CT78_BP01_WORKORDER_CURRENT_RESULT_PROPAGATION.md)
-`in_progress / final-review`：已提交root结果＋关闭后新CT43 consume的guarded WorkOrder传播已实现。
-当前／无Git各34/34、主机0/0，原CT77／CT06回归42／41通过；最终双审及本地有限接受待完成，仅本地提交，不推送。
+`accepted / workorder-result-propagation-closed`：已提交root结果＋关闭后新CT43 consume的guarded WorkOrder传播已实现。
+当前／无Git各34/34、主机0/0，原CT77／CT06回归42／41通过；最终两份独立复审均0/0/0。
+三个阶段完成、本切片剩余0项，本地有限接受并提交，未推送；完整Contract／Application边界保持。
 
 [CT77 BP01 当前结果来源消费](CT77_BP01_CURRENT_RESULT_SOURCE_CONSUMPTION.md)
 `accepted / result-source-consumption-closed`：真实fresh consume→BP01结果witness→未改原生关闭已完成有限接入。

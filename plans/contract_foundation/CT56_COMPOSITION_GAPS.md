@@ -33,9 +33,10 @@ CT56 的不可变装配仍只选择原始候选；后继完整 Contract 必须�
 独立criteria／failure／handling／effects／cleanup继续是原生保护输入；真实认证／外部最新性、
 BP04物理清理／释放与持久跨系统晚到争议阻断仍开放。原入口、CT75／76及CT56装配不自动升级。
 
-[CT78](../CT78_BP01_WORKORDER_CURRENT_RESULT_PROPAGATION.md) 正在显式新入口接入已提交CT77 root结果与
+[CT78](../CT78_BP01_WORKORDER_CURRENT_RESULT_PROPAGATION.md) 已在显式新入口接入已提交CT77 root结果与
 root关闭后的新原生CT43当前consume，再进入未改CT06 `wo.close`，只传播原root outcome及单个WorkOrder publication。
-当前／无Git各34/34和原CT77／CT06回归42／41通过；最终独立双审待完成，尚未有限接受。
+当前／无Git各34/34和原CT77／CT06回归42／41通过；最终两份独立复审均0/0/0，已本地有限接受并提交，未推送。
+仅选定同Principal、无子运行、单root／单原始完成的当前结果传播边已收口，本切片剩余0项；其它profile仍需独立规划。
 独立criteria／failure／handling／effects／cleanup、实际来源认证／外部最新性和持久争议服务等边界保持。
 
 [CT60](../CT60_CONTEXT_CURRENT_SAFETY_AND_GUARDED_READ.md) 已完成 CT59 受控来源读取、

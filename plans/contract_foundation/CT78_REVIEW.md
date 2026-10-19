@@ -1,8 +1,9 @@
 # CT78 WorkOrder root-result verification and review
 
-`in_progress / final-review`. Mapping, finite implementation and final-source
-verification are complete; two uninvolved exact-candidate reviews and local finite
-acceptance remain pending. The indexed independent plan preceded Contract writes.
+`accepted / workorder-result-propagation-closed`. Mapping, finite implementation,
+final-source verification and both uninvolved exact-candidate reviews are complete.
+All three phases are complete, with zero remaining slice items; locally committed
+and finitely accepted. The indexed independent plan preceded Contract writes.
 The principal is the sole writer; original CT06/11/12/43/77 and all Blueprint/tool
 inputs stay unchanged. No dependency/environment change, physical effect or push.
 
@@ -51,8 +52,22 @@ failure and all development logs remain, outside final pass totals. A complete
 Reporting-only edits after execution change this record, CT78 plan, index, STATUS
 and the gap register. The other 1739 files, including all runtime/tests/pins/encoding/
 README and original inputs, retain the exact tested bytes. The earlier export does
-not claim execution of later reporting text. Both final independent security/
-reliability and semantic/authority reviews of one exact candidate remain required.
+not claim execution of later reporting text. Both final independent reviews examined
+the same exact committed candidate and agreed to finite local acceptance:
+
+| Independent review | P1 | P2 | P3 | Result |
+|---|---:|---:|---:|---|
+| Security/reliability | 0 | 0 | 0 | Finite local acceptance |
+| Semantics/authority | 0 | 0 | 0 | Finite local acceptance |
+
+Reviewers checked committed root provenance, fresh current consumption, exact source/
+proof/decision binding, native expected-current and outcome propagation, shared
+identity/replay/recovery and unchanged bounded-state refusal. Each independently
+checked the raw method/parent-exit records and the 1744-file manifest/export boundary;
+1739 non-report files retained the tested bytes. Neither reviewer changed files or
+reran the heavy suites, and both confirmed all their read-only commands ended.
+There are no open findings. Subsequent acceptance edits affect only these five
+report documents; the reviewed execution bytes remain unchanged. No push.
 
 The invocation remains a private protected BP01 context association, not issuance
 of a formal BP04 CapabilityInvocation fact. Real authentication/external latestness/

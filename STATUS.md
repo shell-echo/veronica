@@ -3,9 +3,10 @@
 > 最后更新：2026-10-19
 
 [CT78 BP01 WorkOrder 当前 root 结果传播](plans/CT78_BP01_WORKORDER_CURRENT_RESULT_PROPAGATION.md)
-`in_progress / final-review`：已在新入口将实际CT77 root结果与关闭后的新原生CT43 consume接入CT06 WorkOrder关闭。
-当前／无Git各34/34、父进程0/0，原CT77／CT06回归42／41通过；最终独立双审与本地有限接受待完成。
-原owner、独立关闭谓词及成熟度边界保持，不推送。
+`accepted / workorder-result-propagation-closed`：已在新入口将实际CT77 root结果与关闭后的新原生CT43 consume接入CT06 WorkOrder关闭。
+当前／无Git各34/34、父进程0/0，原CT77／CT06回归42／41通过；最终两份独立复审均0/0/0。
+三个阶段完成、本切片剩余0项；已本地有限接受并提交，未推送。原owner、独立关闭谓词及成熟度边界保持；
+真实来源认证／外部最新性、物理清理与持久争议阻断等缺口保留，完整Contract／Application仍开放。
 
 [CT77 BP01 当前结果来源消费](plans/CT77_BP01_CURRENT_RESULT_SOURCE_CONSUMPTION.md)
 `accepted / result-source-consumption-closed`：已连接实际CT43非空required输出的fresh consume、

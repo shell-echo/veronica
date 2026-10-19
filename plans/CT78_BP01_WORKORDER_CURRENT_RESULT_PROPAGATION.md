@@ -2,7 +2,7 @@
 
 ## Status and phases
 
-`in_progress / final-review`. The principal is the sole writer.
+`accepted / workorder-result-propagation-closed`. The principal is the sole writer.
 Read-only native reachability passed: an actual CT77 root close, a later native
 CT43 conformant consume and original CT06 WorkOrder close are reachable. That
 last native results predicate was still protected fixture input, not a newly
@@ -15,8 +15,9 @@ This independent indexed plan precedes all new Contract writes.
    two uninvolved exact-candidate reviews and finite local acceptance.
 These are slice phases, not a whole-project task count. The owner authorizes
 implementation, validation, necessary independent reviews and local commits;
-no push. Mapping and finite implementation are complete. Final current/no-Git each 34/34
-and relevant CT77/CT06 regressions passed; independent reviews and acceptance remain.
+no push. All three phases are complete, with zero remaining slice items. Final
+current/no-Git each 34/34 and relevant CT77/CT06 regressions passed; both independent
+final reviews are P1/P2/P3 0/0/0. The slice is locally committed and finitely accepted.
 
 ## Scope and applicable authority
 
@@ -179,9 +180,13 @@ If scope/input/verification materially changes, update this plan before continui
 Preserve reviewable work; rollback uses an explicit new commit/plan, never reset,
 shared history rewrite or cleaning unrelated files.
 
-Phases 1 and 2 are complete. Phase 3 verification passed: current/no-Git each
+All three phases are complete. Verification passed: current/no-Git each
 34/34, parent exits 0/0, new original CT77/CT06 regressions 42/42 and 41/41.
 All 1744 execution/export files matched. Reporting-only updates preserve 1739
 non-report files; the exact evidence/export boundary and prior identical-component
 reuse are in [the review record](contract_foundation/CT78_REVIEW.md).
-Two independent exact-candidate reviews and local finite acceptance remain.
+Two uninvolved read-only reviews of the same exact candidate independently checked
+security/reliability and semantics/authority, each P1/P2/P3 0/0/0, with no open finding.
+Both reviewers and all validation commands ended. Local finite acceptance and
+commits are complete; no push. This slice has zero remaining items. The broader
+Contract/Application and the explicit protected-premise gaps remain open.

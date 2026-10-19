@@ -1,6 +1,6 @@
 # CT85 direct CT83 public response isolation verification/review
 
-`in_progress / final-review`. The independent
+`accepted / ct83-response-isolation-closed`. The independent
 [plan](../CT85_CT83_PUBLIC_RESPONSE_ISOLATION.md) was indexed before Contract writes.
 
 ## Impact and repair
@@ -56,10 +56,23 @@ Later reporting text is not claimed as executed in that export.
 
 ## Review and remaining boundaries
 
-Two uninvolved read-only exact-candidate reviews remain pending: security/reliability
-and semantics/authority. No finite acceptance is claimed yet. Principal has inspected
-the combined implementation, native call/replay chain, strengthened assertions and
-all four complete raw logs/exits. Local commits are authorized; no push.
+Two uninvolved read-only reviewers assessed the same exact committed candidate:
+
+| Independent review | P1 | P2 | P3 | Conclusion |
+|---|---:|---:|---:|---|
+| Security/reliability | 0 | 0 | 0 | Finite local acceptance |
+| Semantics/authority | 0 | 0 | 0 | Finite local acceptance |
+
+Both read all12 changes and all four complete raw logs/exits, independently matched
+method identities with AST, checked6 direct/15 transitive pins, rehashed1794 exported
+and1789 current non-report files, and matched12 committed blobs. Semantic review
+also reconciled the accepted r27 tuple/record and CT58 strict parameters. Neither
+reviewer wrote, reran tests or started background work; both completed with all
+commands ended. No required finding remains open. Principal inspected the combined
+implementation, native call/replay chain, strengthened assertions, raw evidence and
+five-report acceptance delta; all tested non-report bytes stay unchanged. Finite
+local acceptance, implementation and acceptance commits are complete. No remaining
+slice action; no push.
 
 The correction closes only the selected direct public response escape. It does not
 audit every other native API or permit direct private-state/module mutation. Parent

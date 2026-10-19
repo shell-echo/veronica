@@ -2,7 +2,7 @@
 
 ## Status and finite phases
 
-`in_progress / final-review`. This independent plan is indexed before
+`accepted / ct83-response-isolation-closed`. This independent plan is indexed before
 Contract writes. Principal is the sole implementation/integration/report writer.
 Two uninvolved exact-candidate reviewers are read-only and cannot delegate.
 The owner authorizes local commits for this slice and explicitly forbids push.
@@ -12,12 +12,12 @@ The owner authorizes local commits for this slice and explicitly forbids push.
    explicitly rebind the sole direct CT84 consumer (complete).
 3. Validate final identical current/no-Git CT83 and CT84 bytes, obtain independent
    security/reliability and semantic/authority reviews, and record finite local
-   acceptance with local commits (validation complete; reviews/acceptance pending).
-   These are finite phases.
+   acceptance with local commits (complete). All three finite phases are complete;
+   no slice action remains. No push.
 
 ## Scope and confirmed impact
 
-The original CT83 Model.apply historical replay exposes the module-level NO_GRANTS
+The pre-repair CT83 Model.apply historical replay exposed the module-level NO_GRANTS
 mapping. A real admitted-runtime direct-entry probe changed all20 flags through one
 response, observed pollution in another instance and a fresh denied response, and
 confirmed that the original retained owner state did not change. The exact native
@@ -138,4 +138,11 @@ All1794 source/export files matched before/after execution and method identities
 match AST sets. The detached jobs survived conversation interruption. Only five
 reporting documents change afterward; other1789 files retain tested bytes. Exact
 measurements are in the [review record](contract_foundation/CT85_REVIEW.md).
-Independent dual review and finite local acceptance remain pending.
+Both uninvolved exact-candidate reviews returned P1/P2/P3=0/0/0 and agreed to
+finite local acceptance. Both read all12 changes and four complete raw logs/exits,
+reconciled method sets/AST, rehashed1794 exported and1789 current non-report files,
+and checked6 direct/15 transitive pins and12 committed blobs. Semantic review also
+checked accepted r27 bindings. Neither wrote or reran tests; both completed with all
+commands ended. Principal reviewed the five-report acceptance delta; tested source,
+tests and pins retain their exact bytes. Local implementation/acceptance commits
+are complete; no push. Broader unselected profiles and Application remain open.

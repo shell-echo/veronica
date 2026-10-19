@@ -1,8 +1,8 @@
 # 实施切片计划索引
 
 [CT85 CT83 直接入口响应隔离](CT85_CT83_PUBLIC_RESPONSE_ISOLATION.md)
-`in_progress / final-review`：原CT83历史响应别名已修复，CT84精确依赖已重绑，原生授权拒绝保持。
-当前／无Git CT83各30/30、CT84各24/24，四个父进程均0；独立双审与有限本地接受待完成，暂不推送。
+`accepted / ct83-response-isolation-closed`：原CT83历史响应别名已修复，CT84精确依赖已重绑，原生授权拒绝保持。
+当前／无Git CT83各30/30、CT84各24/24，四个父进程均0；独立双审均P1/P2/P3=0/0/0，有限本地接受及提交完成，暂不推送。
 
 [CT84 失败／取消子运行的当前结果与父续行](CT84_FAILED_CANCELLED_CHILD_CONTINUATION.md)
 `accepted / failed-cancelled-child-continuation-closed`：已有非空最终结果的失败／取消required直接子运行，经当前来源和精确授权解除父等待的新入口已完成有限本地接受。

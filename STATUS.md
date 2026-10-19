@@ -2,6 +2,10 @@
 
 > 最后更新：2026-10-19
 
+[CT85 CT83 直接入口响应隔离](plans/CT85_CT83_PUBLIC_RESPONSE_ISOLATION.md)
+`in_progress / final-review`：原CT83历史响应别名已修复，CT84精确依赖已重绑，原生授权拒绝保持。
+当前／无Git CT83各30/30、CT84各24/24，四个父进程均0；独立双审与有限本地接受待完成，暂不推送。
+
 [CT84 失败／取消子运行的当前结果与父续行](plans/CT84_FAILED_CANCELLED_CHILD_CONTINUATION.md)
 `accepted / failed-cancelled-child-continuation-closed`：已有非空最终结果的失败／取消required直接子运行，经当前来源和精确授权解除父等待的新入口已完成有限本地接受。
 当前／无Git各24/24、父进程0/0，原CT83／CT06回归30／41通过；独立安全／可靠性、语义／权威双审均P1/P2/P3=0/0/0，本地提交完成，未推送。

@@ -3,7 +3,10 @@
 Unissued finite CT84 profile under accepted r27. The independent
 [plan](../../../../plans/CT84_FAILED_CANCELLED_CHILD_CONTINUATION.md) defines scope,
 authority, ownership and validation; [encoding](ENCODING.md) records the mapping.
-All six original CT83 family files and unchanged transitive native inputs are pinned.
+All six selected CT83 family files and unchanged transitive native inputs are pinned.
+[CT85](../../../../plans/CT85_CT83_PUBLIC_RESPONSE_ISOLATION.md) explicitly rebinds
+this consumer to the repaired CT83 direct return and expanded isolation regression.
+The exact input commitment changes; no historical input is implicitly upgraded.
 
 One required direct child has an actual nonempty final CT43 result and a committed
 native CT82 failed or cancelled execution close. These are distinct decisions:

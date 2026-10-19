@@ -1,9 +1,12 @@
 # CT84 private failed/cancelled-terminal continuation mapping
 
-The indexed plan fixes accepted r27 and its exact trusted tuple. The original CT83
-family is immutable and pinned in full, including tests/docs, and its launcher retains
-all transitive native/source/Blueprint/tool checks. `contract_inputs()` binds this
-runtime/launcher/pins, original CT83 inputs and its full family commitment. No formal
+The indexed plan fixes accepted r27 and its exact trusted tuple. The selected CT83
+family is pinned in full, including tests/docs, and its launcher retains all transitive
+native/source/Blueprint/tool checks. CT85 explicitly selects the corrected direct
+historical response boundary and expanded tests/docs through new exact pins; it
+retains this entry's outer response copy. `contract_inputs()` binds this runtime/
+launcher/pins, the selected CT83 inputs and its full family commitment. Old exact
+inputs are rejected, never implicitly migrated. No formal
 ContractRevision, new BP04 invocation or live authority service is issued.
 
 `Model(source, authority_source, inputs, history=())` reuses CT83's constructor input
@@ -18,7 +21,7 @@ execution provenance and accepts only source observations; CT58 alone writes liv
 execution. No snapshot/seal or relabelled successful child is imported.
 
 The explicit new constructor, `result_witness`, `prepare` and continuation branch
-select this profile. CT83's unchanged parent class supplies source/authority routing,
+select this profile. CT83's selected parent class supplies source/authority routing,
 full mutable owner-cache/high-water/binding/replay view, integrity seals, detached
 snapshots, fault-window staging, byte/claim/history accounting and schema sharing.
 No original global function is patched to skip a succeeded-only guard. CT83 remains

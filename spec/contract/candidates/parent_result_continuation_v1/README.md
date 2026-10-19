@@ -14,6 +14,10 @@ execution; CT82 retains frozen execution provenance and source-only observations
 Actual current CT15/16 authorization consumption and the original CT06 reducer
 atomically consume the exact Handoff wait and publish the parent running successor.
 Parent criteria are not thereby complete, and WorkOrder/child facts remain unchanged.
+Public fresh and historical responses are detached from shared flags and retained
+claims. [CT85](../../../../plans/CT85_CT83_PUBLIC_RESPONSE_ISOLATION.md) repairs the
+direct historical return; it changes the exact runtime input commitment. Previous
+commitments are rejected, with no implicit snapshot or downstream upgrade.
 
 ```sh
 /usr/bin/python3 -I -S -B spec/contract/candidates/parent_result_continuation_v1/run.py smoke

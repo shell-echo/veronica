@@ -321,9 +321,44 @@ class ParentTests(unittest.TestCase):
             with self.assertRaises(v.Rejection): f.model.snapshot()
 
     def test_returned_views_are_detached(self):
-        f = self.f; before = f.model.snapshot()
+        f = self.f; other = self.ready.fork(); before = f.model.snapshot()
         snap = f.model.snapshot(); snap['history'].clear(); f.model.execution()['runs'].clear(); f.model.prepare()['witness'].clear()
         self.assertEqual(before, f.model.snapshot())
+        authority = [next(event for event in f.model.history() if event['envelope']['owner'] == owner)
+                     for owner in ('authorization', 'approval')]
+        # Continue before the later source observation: current authorization binds
+        # the original exact source cut, and the repair must not relax that rule.
+        continuation = f.event(); fresh_continue = f.model.apply(continuation)
+        source = f.observe(); fresh_source = f.model.apply(source)
+        revoke = dict(kind='authority', envelope=dict(kind='authority', owner='authorization', event=f.b.b.envelope('revoke')))
+        fresh_authority = f.model.apply(revoke)
+        before, other_before = f.model.snapshot(), other.model.snapshot()
+        for reply in (fresh_continue, fresh_source, fresh_authority):
+            self.assertFalse(any(reply['grants'].values()))
+            self.assertIsNot(reply['grants'], v.NO_GRANTS)
+            reply['grants'].update(dict.fromkeys(reply['grants'], True)); reply['native'].clear()
+            self.assertEqual(f.model.snapshot(), before)
+        for event in (*authority, source, continuation, revoke):
+            with self.subTest(kind=event['kind'], owner=event.get('envelope', {}).get('owner')):
+                reply = f.model.apply(event); expected = copy.deepcopy(reply)
+                self.assertTrue(reply['historical_replay']); self.assertFalse(reply['fixture_execution_applied'])
+                self.assertFalse(any(reply['grants'].values()))
+                self.assertIsNot(reply['grants'], v.NO_GRANTS)
+                reply['grants'].update(dict.fromkeys(reply['grants'], True))
+                reply['historical_result']['grants'].update(dict.fromkeys(reply['historical_result']['grants'], True))
+                reply['historical_result']['native'].clear()
+                self.assertFalse(any(v.NO_GRANTS.values()))
+                self.assertEqual(f.model.snapshot(), before)
+                self.assertEqual(other.model.snapshot(), other_before)
+                self.assertEqual(f.model.apply(event), expected)
+        cross = other.model.apply(authority[0])
+        self.assertTrue(cross['historical_replay']); self.assertFalse(any(cross['grants'].values()))
+        denied = other.event(); denied['transition']['decision'] = None
+        execution = other.model.execution(); reply = other.model.apply(denied)
+        self.assertEqual(reply['native']['path'], 'B'); self.assertFalse(any(reply['grants'].values()))
+        self.assertEqual(other.model.execution()['current'], execution['current'])
+        self.assertEqual(other.model.execution()['wait_uses'], {})
+        self.assertEqual(f.recover().snapshot(), before)
 
     def test_bounds_reject_before_mutation(self):
         event = self.f.event(); event['witness']['oversized'] = 'x' * (v.p.MAX_STRING + 1)
@@ -344,6 +379,12 @@ class ParentTests(unittest.TestCase):
     def test_inputs_scope_and_bootstrap_bindings_are_exact(self):
         f = self.f
         with self.assertRaises(v.Rejection): v.Model(f.source, f.b.source, {})
+        # Exact pre-repair commitment: changed code is never silently relabelled.
+        legacy_digest = 'sha256:5ff6934aa6ee660de91218e9c3bbf790512b6a8468bb30fe25c93b1e5c75fb06'
+        self.assertNotEqual(v.contract_inputs()['digest'], legacy_digest)
+        with self.assertRaises(v.Rejection) as error:
+            v.Model(f.source, f.b.source, dict(v.contract_inputs(), digest=legacy_digest))
+        self.assertEqual(error.exception.code, 'parent-contract-inputs')
         source = copy.deepcopy(f.source); source['config']['parent'] = 'child'
         with self.assertRaises(v.Rejection): v.Model(source, f.b.source, v.contract_inputs())
         with self.assertRaises(v.Rejection): v.Model(dict(f.source, snapshot={}), f.b.source, v.contract_inputs())

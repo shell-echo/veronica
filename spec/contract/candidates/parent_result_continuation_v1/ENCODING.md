@@ -45,7 +45,12 @@ CT58 `transition` and exact `witness`. No bare execution or alternate control ac
 is accepted. A shared application-identity namespace reserves every original source
 and execution application; new event replay requires complete equality across
 entries. Historical responses expose no new execution application/grant and cannot
-consume a second wait. Source observations remain accepted after continuation;
+consume a second wait. CT85 copies the complete historical public response at the
+escaping apply boundary; fresh responses already copy the complete wrapper. Returned
+grant mappings and nested historical results cannot mutate module-level NO_GRANTS,
+retained claims, other instances or later replies. The changed runtime hash changes
+contract_inputs; a pre-repair exact input is rejected, without implicit migration.
+Source observations remain accepted after continuation;
 late conflict is retained without rewriting execution or reapplying history.
 
 All input events are bounded before copying or native evaluation. Bootstrap bytes

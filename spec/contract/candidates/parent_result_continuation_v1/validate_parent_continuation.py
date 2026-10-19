@@ -208,7 +208,7 @@ class Model:
     def apply(self, event, fail_at=None):
         need(fail_at in (None, 'before_commit', 'after_commit'), 'fault-hook')
         self._integrity(); staged = clone(self); result = staged._accept(event); staged._seal()
-        if result['historical_replay']: return result
+        if result['historical_replay']: return copy.deepcopy(result)
         if fail_at == 'before_commit': raise s.SimulatedCrash(False)
         self.__dict__ = staged.__dict__
         if fail_at == 'after_commit': raise s.SimulatedCrash(True)

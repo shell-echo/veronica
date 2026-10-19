@@ -59,6 +59,11 @@ Run返回仍限原已授权投影，完整原生行只作内部绑定；当前�
 三个阶段完成、本切片剩余0项；仅所选单root关闭到观察边已闭合，本地提交，未推送。
 不提升为CT80整树接入、结果内容读取／使用资格、真实认证／传输／持久性或完整Contract／Application。
 
+[CT82](../CT82_DIRECT_CHILD_RESULT_SOURCE_CONSUMPTION.md) 已在新入口接通required直接child的实际CT43非空结果与原CT77 witness／原CT06关闭。
+原生可达性已核对；选定四个原生应用重放的root／child Handoff基线，父运行保持waiting、WorkOrder保持open，不消费父wait claim。
+当前／无Git各28/28，原CT77／CT06／CT43回归42／41／31通过，独立双审与有限接受待完成。
+父继续执行／结果使用仍需当前来源和授权的独立消费组合，原有root-only入口与CT56装配不自动升级。
+
 [CT60](../CT60_CONTEXT_CURRENT_SAFETY_AND_GUARDED_READ.md) 已完成 CT59 受控来源读取、
 CT26／27 当前安全消费与 CT07 Context 的显式组合入口，并通过当前／无 Git 验证和两份独立复审。
 本轮仅覆盖同 Principal、完整单投影来源、`model_consume`；多消息／多来源明确拒绝。

@@ -2,6 +2,11 @@
 
 > 最后更新：2026-10-19
 
+[CT82 直接子运行的实际结果来源关闭](plans/CT82_DIRECT_CHILD_RESULT_SOURCE_CONSUMPTION.md)
+`in_progress / final-review`：实际CT43非空结果／原CT77 witness已接入required直接child的原CT06关闭。
+当前／无Git各28/28、父进程0/0，原CT77／CT06／CT43回归42／41／31通过；最终独立双审与本地有限接受待完成。
+父运行仍等待、WorkOrder仍open，不授予父继续执行或结果使用；真实运行时及完整Contract／Application仍开放，不推送。
+
 [CT81 实际 root 结果关闭的发布与 WorkOrder 重连](plans/CT81_WORKORDER_RESULT_PUBLICATION_AND_RECONNECT.md)
 `accepted / result-close-observation-closed`：实际CT78单root结果关闭→CT30原子outbox／最终回执→CT79受治理WorkOrder观察已接通。
 当前／无Git各32/32、父进程0/0，原CT78／CT79／CT30回归34／30／54通过；最终两份独立复审均0/0/0。

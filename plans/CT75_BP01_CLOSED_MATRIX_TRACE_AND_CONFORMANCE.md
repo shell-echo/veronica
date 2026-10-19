@@ -2,7 +2,8 @@
 
 ## Status and phases
 
-`in_progress / final-review-pending`. Indexed before Contract writes. The owner
+`accepted / closed-matrix-trace-closed`. All three phases are complete; this
+finite slice has zero remaining items. Indexed before Contract writes. The owner
 authorizes implementation, verification, necessary independent reviews and local
 commits; no push. The principal owns design, implementation, integration and
 acceptance. Read-only assessment confirmed CT57 is a fixed foundation graph and
@@ -131,5 +132,13 @@ All1718 tracked export files matched at execution and all732 pre-existing
 Blueprint/Contract/tool files remain unchanged. Later reporting edits do not
 change any executed runtime, test, trace graph or pinned input; export equality
 is limited to the execution snapshot. Complete logs and the initial new-fixture
-failure remain in the owned CT75 checks area. Final two uninvolved exact-candidate
-reviews and local finite acceptance are the remaining items.
+failure remain in the owned CT75 checks area. Final uninvolved security/reliability
+and semantic/authority exact-candidate reviews each report P1/P2/P3=0/0/0 and
+approve finite local acceptance. All validation and review commands have ended.
+Only six reporting documents change for closeout; execution evidence is reused
+for identical runtime/test/trace/input bytes. Local delivery is committed; no push.
+
+Follow-up work must separately decompose selected narrative/ADR obligations and
+additional row predicates, then bind their actual owner consumers and applicable
+positive/negative evidence. The63 inventory units are not63 atomic obligations.
+Full F01, wider domain trace, formal Contract and Application remain open.

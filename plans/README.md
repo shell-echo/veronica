@@ -1,8 +1,8 @@
 # 实施切片计划索引
 
 [CT84 失败／取消子运行的当前结果与父续行](CT84_FAILED_CANCELLED_CHILD_CONTINUATION.md)
-`in_progress / final-review`：已有非空最终结果的失败／取消required直接子运行，经当前来源和精确授权解除父等待的新入口已通过最终验证。
-当前／无Git各24/24、父进程0/0，原CT83／CT06回归30／41通过；独立双审及本地有限接受待完成，未推送。
+`accepted / failed-cancelled-child-continuation-closed`：已有非空最终结果的失败／取消required直接子运行，经当前来源和精确授权解除父等待的新入口已完成有限本地接受。
+当前／无Git各24/24、父进程0/0，原CT83／CT06回归30／41通过；独立双审均P1/P2/P3=0/0/0，本地提交完成，未推送。
 
 [CT83 当前子结果与父等待续行](CT83_PARENT_CURRENT_CHILD_RESULT_CONTINUATION.md)
 `accepted / parent-current-result-continuation-closed`：实际成功required直接子结果的当前来源、CT58精确授权消费与CT06父续行已接通。

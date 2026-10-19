@@ -2,15 +2,15 @@
 
 ## Status and phases
 
-`in_progress / final-review`. This independent plan was indexed before
+`accepted / failed-cancelled-child-continuation-closed`. This independent plan was indexed before
 Contract writes. Principal owns implementation/integration; two uninvolved exact-
 candidate reviewers are read-only. Local commits are authorized; no push.
 
 1. Inspect gaps, accepted inputs and actual native reachability (complete).
 2. Implement the selected failed/cancelled-child continuation profile (complete).
 3. Verify identical current/no-Git bytes, related original regressions and independent
-   dual reviews; record finite acceptance/local commits (validation complete; reviews/
-   acceptance pending). These are finite phases.
+   dual reviews; record finite acceptance/local commits (complete). All three finite
+   phases are complete; no slice action remains. No push.
 
 ## Authority and scope
 
@@ -128,7 +128,8 @@ authenticity/currentness and independent normalized native predicates remain pro
 assumptions. Implementation is complete. The locked three-method overlapping smoke
 passed3/3 in209.212 seconds, including both outcomes and late source conflicts with
 full recovery before the later detached-response repair. Final current/no-Git24 runs and original CT83/CT06 regressions30/41
-use frozen source/test bytes; dual reviews and finite local acceptance remain.
+use frozen source/test bytes; independent dual reviews and finite local acceptance
+are complete.
 
 Two incomplete final invocations are diagnostic only: a conversation interruption
 ended the first without suite/parent exits, and principal inspection stopped the
@@ -155,5 +156,10 @@ contention the export interpreter paused1206.498 seconds and automatically resum
 after the current parent exited; the coordinator ended0. Recorded test/wall times
 include this wait and are not a performance benchmark. Subsequent edits are limited
 to the five reporting documents; other1787 files keep tested bytes. The verification
-report records complete measurements. Independent dual review and local finite
-acceptance remain required.
+report records complete measurements. Both uninvolved read-only reviewers assessed
+the same exact committed implementation, with P1/P2/P3=0/0/0 each and finite local
+acceptance agreed. Both independently read all four raw logs and rehashed the full
+1792-file export and1787 current non-report files; neither reran tests or wrote.
+All reviewer commands ended. Principal checked the report-only acceptance delta;
+source/test bytes retain their final evidence. Local commits are complete; no push.
+The original CT83 direct-entry alias risk and other unselected profiles remain open.

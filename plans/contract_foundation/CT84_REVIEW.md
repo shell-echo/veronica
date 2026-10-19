@@ -1,6 +1,6 @@
 # CT84 failed/cancelled child continuation verification/review
 
-`in_progress / final-review`. The independent [plan](../CT84_FAILED_CANCELLED_CHILD_CONTINUATION.md)
+`accepted / failed-cancelled-child-continuation-closed`. The independent [plan](../CT84_FAILED_CANCELLED_CHILD_CONTINUATION.md)
 was indexed before Contract writes. Both actual native failed/cancelled required
 child closes with nonempty final CT43 output reach original CT58 current parent
 authorization consumption and CT06 continue-wait. Semantic output remains conformant;
@@ -34,8 +34,22 @@ it uses the same verified Darwin arm64 tool root. Accepted r27, complete upstrea
 pins, real paths, syntax/local links/allowlist and Git whitespace checks passed.
 After execution only STATUS, index, CT84 plan, CT56 gap register and this report
 change; the other1787 files retain tested bytes. Later report text is not claimed
-as executed in that export. Two uninvolved read-only reviews of one exact committed
-implementation snapshot remain pending; no finite acceptance is claimed yet.
+as executed in that export. Two uninvolved read-only reviewers assessed the same
+exact committed implementation snapshot and agreed to finite local acceptance.
+
+| Independent review | P1 | P2 | P3 | Conclusion |
+|---|---:|---:|---:|---|
+| Security/reliability | 0 | 0 | 0 | Finite local acceptance |
+| Semantics/authority | 0 | 0 | 0 | Finite local acceptance |
+
+Both read all11 changed files and four complete raw logs/exit records, independently
+reconciled new method sets, and rehashed all1792 exported files and1787 current
+non-report files. The semantic reviewer additionally reconciled all four AST sets,
+accepted r27 tuple, six original CT83 family pins and15 transitive pins. Neither
+reviewer wrote or reran tests; both completed with all commands ended. Principal
+reviewed the five-report acceptance delta and retained source/test byte equality.
+Implementation, final verification, dual review and authorized local commits are
+complete. No slice action remains; no push.
 
 Original CT83 staging/seals/full mutable owner caches and fixed complete three-
 segment accounting are reused. Explicit new constructor/witness/continuation

@@ -65,6 +65,11 @@ Run返回仍限原已授权投影，完整原生行只作内部绑定；当前�
 三个阶段完成、本切片剩余0项；仅所选直接子运行实际结果来源到关闭边已闭合，本地有限接受并提交，未推送。
 父继续执行／结果使用仍需当前来源和授权的独立消费组合，原有root-only入口与CT56装配不自动升级。
 
+[CT83](../CT83_PARENT_CURRENT_CHILD_RESULT_CONTINUATION.md) 已接通所选成功required直接子结果的当前来源与实际CT58授权消费、原CT06父等待续行组合。
+完整原生重放后作一次性执行所有权交接；新鲜来源必须发生在子关闭之后，父请求精确绑定wait、当前全树、结果与授权。
+当前／无Git各30/30，原CT82／CT58／CT06回归28／30／41通过；最终独立双审及本地有限接受待完成。
+父criteria完成／关闭、失败取消分支、WorkOrder传播、通用结果交付资格、真实运行时及完整Contract／Application仍开放。
+
 [CT60](../CT60_CONTEXT_CURRENT_SAFETY_AND_GUARDED_READ.md) 已完成 CT59 受控来源读取、
 CT26／27 当前安全消费与 CT07 Context 的显式组合入口，并通过当前／无 Git 验证和两份独立复审。
 本轮仅覆盖同 Principal、完整单投影来源、`model_consume`；多消息／多来源明确拒绝。

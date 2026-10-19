@@ -2,8 +2,9 @@
 
 ## Current conclusion
 
-Implementation and verification are complete; exact-candidate independent dual
-review and finite acceptance are pending. Select one same-Principal WorkOrder,
+Implementation, verification, exact-candidate independent dual review and finite
+acceptance are complete. All three finite stages are complete, with zero remaining
+items in this scope. Select one same-Principal WorkOrder,
 root and one succeeded required direct child. Original CT87 closes the WorkOrder
 with exact succeeded/failed root outcome; one original CT30 source/outbox and final
 consumer receipt/watermark/event feed original CT79 WorkOrder observation. The
@@ -55,10 +56,19 @@ is a lower bound that did not expand sets, not an exact capacity count. Original
 budgets and the new outer64-event/16MiB journal/2MiB event/4096-byte content bounds
 remain; no dynamic segmentation, truncation or capacity guarantee.
 
-Two uninvolved read-only reviewers will assess the exact committed eleven-file
-candidate and raw evidence. The configured implementation_agent role remains
-gpt-6-sol/xhigh; actual per-agent runtime model metadata is unavailable, the same
-previously disclosed observation limitation. Findings and finite acceptance pending.
+Two uninvolved read-only implementation_agent reviewers independently reviewed
+the exact committed eleven-file candidate, applicable accepted authority and raw
+evidence. Semantic/authority and security/reliability reviews each returned
+P1/P2/P3=0/0/0 and supported finite acceptance. Both checked the eleven blobs,1818
+export inventory,1813 nonreport hashes, all specified pins and five raw log/exit
+evidence sets. Neither reran the suite or wrote files; both ended all own commands.
+No finding remains open. The principal separately checked all changes, native call
+chain, assertions and complete raw logs. Acceptance changes only five reports; all
+1813 tested nonreport files remain unchanged.
+
+The configured role remains gpt-6-sol/xhigh; actual per-agent runtime model metadata
+is unavailable, the same previously disclosed observation limitation. Neither
+review claims external-service evidence or CT30 verbose executed identities.
 
 Normalized independent owner predicates and protected producer authenticity/currentness
 remain assumptions. Simulated local transactions/recovery do not prove real storage,

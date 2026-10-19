@@ -3,9 +3,10 @@
 > 最后更新：2026-10-19
 
 [CT88 带子树结果关闭的发布与 WorkOrder 观察](plans/CT88_TREE_RESULT_PUBLICATION_AND_WORKORDER_OBSERVATION.md)
-`in_progress / tree-result-observation-review`：固定root＋成功required直接子运行的CT87关闭→CT30发布／最终回执→CT79 WorkOrder自身观察已实现，等待独立双审。
-当前／无Git各34/34、原CT87／CT79／CT30回归26／30／54通过，五个父进程及协调器均0。
-全部五组均为冻结字节的新鲜完整运行；整树观察、其它profile及完整Contract／Application仍开放。
+`accepted / tree-result-observation-closed`：固定root＋成功required直接子运行的CT87关闭→CT30发布／最终回执→CT79 WorkOrder自身观察已完成有限接受。
+当前／无Git各34/34、原CT87／CT79／CT30回归26／30／54通过；独立双审均P1/P2/P3=0/0/0。
+三个有限阶段完成、剩余0项；五组均为冻结字节的新鲜完整运行，保留原writer、独立谓词及迟到冲突。
+范围限WorkOrder自身观察；CT80整树观察、其它profile、结果使用及完整Contract／Application仍开放。
 
 [CT87 带子树的 WorkOrder 当前结果传播](plans/CT87_TREE_WORKORDER_RESULT_PROPAGATION.md)
 `accepted / tree-workorder-result-closed`：固定root＋一个成功required直接子运行的当前root结果传播已完成有限接受。

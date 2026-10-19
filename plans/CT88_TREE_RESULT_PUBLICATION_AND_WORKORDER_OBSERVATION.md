@@ -2,7 +2,7 @@
 
 ## Status, phases and authority
 
-`in_progress / tree-result-observation-review`. Indexed before Contract
+`accepted / tree-result-observation-closed`. Indexed before Contract
 writes. The principal is the only implementation/integration writer. Two uninvolved
 read-only reviewers independently assess the exact committed candidate. The owner
 explicitly authorizes local commits, push to the current remote branch and final
@@ -10,8 +10,10 @@ local/remote comparison; these repository operations do not define domain facts.
 
 1. Inspect remaining gaps, accepted authority and native reachability (complete).
 2. Implement the finite tree-result close/publication/WorkOrder-read entry (complete).
-3. Verify the same final current/no-Git runtime bytes and original regressions
-   (complete); obtain independent dual review and record finite acceptance (pending).
+3. Verify the same final current/no-Git runtime bytes and original regressions,
+   obtain independent dual review and record finite acceptance (complete). All
+   three finite stages are complete with zero remaining items in this scope.
+   Authorized commit/push/remote comparison remain repository delivery operations.
 
 Sole architecture is accepted veronica-blueprint-kernel-v1-revision-0027, Digest
 sha256:512cccee277e01769339737c2bec5d4a507d50c578376d4be53e006ab43261fd, authority
@@ -146,7 +148,7 @@ Subsequent launcher path hardening and removal of redundant integrity traversal
 preserve all native checks/limits; complete final verification uses the updated
 bytes, not the earlier smoke as final evidence. No material scope deviation.
 
-## Completed verification; independent review pending
+## Completed verification and independent review
 
 | Evidence set | Passed methods | Test seconds | Parent exit |
 | --- | ---: | ---: | ---: |
@@ -165,5 +167,15 @@ only the five reports change; all1813 nonreport files retain tested bytes. Exact
 19 direct pins plus original6/6/15/9/13 pin maps, actual paths, source syntax,
 links/whitelist and staged/unstaged/full-baseline whitespace checks pass. The initial
 smoke is diagnostic before final hardening, not additional final coverage.
-Two uninvolved read-only exact-candidate reviews remain pending. Original entry,
-normalized producer assumptions and all broader non-goals remain unchanged.
+Two uninvolved read-only implementation_agent reviewers independently assessed the
+exact committed eleven-file candidate, accepted authority and original evidence.
+Semantic/authority and security/reliability reviews each returned P1/P2/P3=0/0/0
+and supported finite acceptance. Both checked all eleven blobs,1818 export files,
+1813 nonreport hashes, pins and five raw log/exit sets; neither reran the suite or
+wrote files, and both ended all own commands. The principal separately checked all
+changes, critical native chain, test assertions and complete raw logs. No finding
+remains open. Only five reporting files change for acceptance; all1813 tested
+nonreport files remain unchanged. Role configuration is gpt-6-sol/xhigh, while
+actual per-agent model metadata is not exposed, the previously disclosed limitation.
+Original entries, normalized producer assumptions and all broader non-goals remain
+unchanged.

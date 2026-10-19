@@ -2,6 +2,10 @@
 
 > 最后更新：2026-10-19
 
+[CT75 BP01 closed execution matrix trace](plans/CT75_BP01_CLOSED_MATRIX_TRACE_AND_CONFORMANCE.md)
+`ready / closed-matrix-input-locked`: next finite trace/conformance slice is indexed.
+Original CT06 inputs remain unchanged; no new verification or maturity is claimed.
+
 [CT74 完整证明历史容量承载](plans/CT74_COMPLETE_PROOF_HISTORY_CAPACITY.md)
 已重新 `accepted / bounded-full-history-carriage-closed`。聚合 JCS 字节预分配 P2 已修复：
 编码前按每次出现精确累计 UTF-8／转义／键／标点／标量，4096字符分块计量；

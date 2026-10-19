@@ -1,5 +1,11 @@
 # 实施切片计划索引
 
+[CT75 BP01 closed execution matrix trace](CT75_BP01_CLOSED_MATRIX_TRACE_AND_CONFORMANCE.md)
+`ready / closed-matrix-input-locked`: exact18 matrix-row links and native CT06
+finite positive/negative consumption; narrative/predicate-level gaps remain explicit.
+Current/no-Git verification, final independent reviews and local acceptance pending.
+No push; this does not complete F01 or the whole Contract.
+
 [CT74 完整证明历史容量承载](CT74_COMPLETE_PROOF_HISTORY_CAPACITY.md)
 已重新 `accepted / bounded-full-history-carriage-closed`。编码前聚合字节精确计量修正完成，
 保持所有限额、完整日志和原断言；当前／无Git26/26，最终两份独立复审0/0/0。

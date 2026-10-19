@@ -28,3 +28,9 @@ is delivered. No dependency installation, network, Kernel lifecycle chain or pus
 See [plan](../../../../plans/CT75_BP01_CLOSED_MATRIX_TRACE_AND_CONFORMANCE.md),
 [encoding](ENCODING.md), [trace boundaries](TRACE.md) and
 [verification](../../../../plans/contract_foundation/CT75_REVIEW.md).
+
+Fresh current/no-Git full runs each passed55/55, host0/0, wall15.55s each. Final
+independent reviews/local finite acceptance remain pending. All runtime/test/trace
+and upstream inputs match the execution snapshot; later reporting changes are not
+a new execution of every export document. Exclusive source/tool ownership is
+assumed; path/byte checks are not an OS sandbox.

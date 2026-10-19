@@ -2,7 +2,7 @@
 
 ## Status and phases
 
-`in_progress / matrix-trace-implemented`. Indexed before Contract writes. The owner
+`in_progress / final-review-pending`. Indexed before Contract writes. The owner
 authorizes implementation, verification, necessary independent reviews and local
 commits; no push. The principal owns design, implementation, integration and
 acceptance. Read-only assessment confirmed CT57 is a fixed foundation graph and
@@ -120,3 +120,16 @@ erase those gaps. Protected fixture knowledge does not authenticate a source or
 provide a durable service. Full F01/F02-F11 trace, compatibility and declared
 Conformance closure remain in CT56. No new deviation or completed validation is
 claimed at plan establishment.
+
+## Integrated verification
+
+Current and independent no-Git sources each passed55 unique methods:14 new and41
+unchanged original methods, host exits0/0. Test times14.319/14.326s, wall15.55s each,
+maximum RSS75513856/75677696 bytes, zero swaps. The54 fixture steps and per-row
+assertions overlap these tests and are not additive counts. No Kernel chain ran.
+All1718 tracked export files matched at execution and all732 pre-existing
+Blueprint/Contract/tool files remain unchanged. Later reporting edits do not
+change any executed runtime, test, trace graph or pinned input; export equality
+is limited to the execution snapshot. Complete logs and the initial new-fixture
+failure remain in the owned CT75 checks area. Final two uninvolved exact-candidate
+reviews and local finite acceptance are the remaining items.

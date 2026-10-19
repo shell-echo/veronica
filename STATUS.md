@@ -3,8 +3,9 @@
 > 最后更新：2026-10-19
 
 [CT75 BP01 闭合执行矩阵追溯与符合性核对](plans/CT75_BP01_CLOSED_MATRIX_TRACE_AND_CONFORMANCE.md)
-`in_progress / matrix-trace-implemented`：18行精确关联与原生CT06消费核对已实现，81个来源单元均有覆盖分类或缺口。
-14项新增边界预检通过；原CT06全部字节不变，完整当前／无Git与最终双审待完成。不推送；未宣告完整F01／Contract。
+`in_progress / final-review-pending`：18行精确关联与原生CT06消费核对已实现，81个来源单元均有覆盖分类或缺口。
+当前／无Git各55/55（14新校验＋41原方法），主机0/0，各约15.55秒；所有原CT06输入不变，全部日志保留。
+最终两份独立复审及本地有限接受待完成。不推送；未宣告整行谓词、完整F01／Contract。
 
 [CT74 完整证明历史容量承载](plans/CT74_COMPLETE_PROOF_HISTORY_CAPACITY.md)
 已重新 `accepted / bounded-full-history-carriage-closed`。聚合 JCS 字节预分配 P2 已修复：

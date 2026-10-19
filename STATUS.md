@@ -3,9 +3,10 @@
 > 最后更新：2026-10-19
 
 [CT86 父续行后的独立结果关闭](plans/CT86_PARENT_OWN_RESULT_AFTER_CONTINUATION.md)
-`in_progress / parent-own-result-review`：原生父续行、独立CT43父来源与停止／关闭的可达性已核对；独立有限计划已索引。
-当前／无Git各24/24、原CT83／CT06／CT43回归30／41／31通过，五个父进程均0；候选独立双审待完成。
-仅选定父自身结果关闭；WorkOrder关闭和完整Contract／Application仍开放。
+`accepted / parent-own-result-closed`：成功required直接子运行续行后，父自身独立CT43当前结果到原生停止／关闭已完成有限接受。
+当前／无Git各24/24、原CT83／CT06／CT43回归30／41／31通过，五个父进程及协调器均0；独立双审均P1/P2/P3=0/0/0。
+三个有限阶段完成，剩余0项；保留独立criteria／failure／handling／effects／cleanup，WorkOrder保持closing。
+WorkOrder结果传播、其它子终态profile及完整Contract／Application仍开放；仓库交付按owner持续提交／推送授权执行。
 
 [CT85 CT83 直接入口响应隔离](plans/CT85_CT83_PUBLIC_RESPONSE_ISOLATION.md)
 `accepted / ct83-response-isolation-closed`：原CT83历史响应别名已修复，CT84精确依赖已重绑，原生授权拒绝保持。

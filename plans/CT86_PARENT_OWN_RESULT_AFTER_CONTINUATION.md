@@ -2,15 +2,18 @@
 
 ## Status and phases
 
-`in_progress / parent-own-result-review`. Indexed before Contract writes.
+`accepted / parent-own-result-closed`. Indexed before Contract writes.
 The principal owns all implementation, integration and acceptance. Two uninvolved
 read-only reviewers independently assess the exact candidate. Local commits and
 push to the current remote branch are authorized by the owner's continuing instruction.
 
 1. Inspect current gaps, accepted authority and native reachability (complete).
 2. Implement one finite parent-owned result / stop / close entry (complete).
-3. Validate identical current/no-Git bytes, obtain independent dual review, record
-   finite acceptance, commit and push, then verify local/remote equality (pending).
+3. Validate identical current/no-Git bytes, obtain independent dual review and record
+   finite acceptance (complete). Both reviews report P1/P2/P3=0/0/0; all validation
+   and review commands ended. All three finite phases are complete, with zero
+   remaining slice actions. Repository delivery/synchronization follows the owner's
+   standing commit/push instruction and is checked directly in Git.
 
 ## Scope and authority inputs
 
@@ -135,7 +138,16 @@ current/no-Git24/24 each passed, original CT83/CT06/CT43 passed30/41/31; all fiv
 parents and the coordinator exited0 with zero swap and all processes ended.
 All1802 export/current files matched before/after; only five reporting documents
 change afterward, with other1797 bytes unchanged. Pins, actual paths, syntax/links,
-whitelist and whitespace checks passed. Exact-candidate dual review is pending.
+whitelist and whitespace checks passed. Both uninvolved exact-candidate reviews returned P1/P2/P3=0/0/0 and agreed to finite
+acceptance. Each independently checked all11 blobs,1802 export files,1797 current
+non-report files,6+15 pins and the original logs/exits. Both were read-only and all
+commands ended. Supplemental record-drain→replay/recovery→close passed on the same
+source, with child/criteria/wait preserved and WorkOrder closing; it is not an extra
+method. The semantic reviewer did not rerun precise capacity measurement, whose raw
+diagnostic was read by the main session. A reporting-only EOF blank line was
+explicitly corrected; full final diff checks pass. Acceptance changes only the five
+reporting documents, preserving validated/reviewed source bytes. No required open
+finding or remaining finite action remains; broader protected boundaries persist.
 See [verification and review](contract_foundation/CT86_REVIEW.md). Source authentication, external latestness and
 independent owner normalized predicates remain protected assumptions. A simulated
 local commit is not cross-owner durable storage. Original entries and CT56 assembly

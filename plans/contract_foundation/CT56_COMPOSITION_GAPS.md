@@ -83,10 +83,10 @@ CT84验收时原CT83字节未改，其直接入口的已知返回值别名风险
 修复历史公开返回，保留新响应及嵌套结果隔离，并显式重绑唯一直接下游CT84的精确pin；不放宽原生规则或限额。
 最终当前／无Git CT83各30/30、CT84各24/24通过，四个父进程均0；独立双审均P1/P2/P3=0/0/0，本地接受及提交完成，暂不推送。
 
-[CT86](../CT86_PARENT_OWN_RESULT_AFTER_CONTINUATION.md) 已完成验证一个成功required直接子运行之后，父自身独立CT43结果到原生停止／关闭的新入口。
+[CT86](../CT86_PARENT_OWN_RESULT_AFTER_CONTINUATION.md) 已有限接受一个成功required直接子运行之后，父自身独立CT43结果到原生停止／关闭的新入口。
 已核对原生可达路径；子结果仅解除父等待，父结果另有invocation、当前consume和完整来源绑定。
-当前／无Git各24/24、原CT83／CT06／CT43回归30／41／31通过，独立双审待完成。
-父criteria／failure／handling／effects／cleanup保持独立，WorkOrder关闭、其它子终态profile及完整Contract／Application仍开放。
+当前／无Git各24/24、原CT83／CT06／CT43回归30／41／31通过，独立双审均P1/P2/P3=0/0/0；三个阶段完成，有限剩余0项。
+父criteria／failure／handling／effects／cleanup保持独立，WorkOrder仍closing；其当前结果传播到WorkOrder关闭、其它子终态profile及完整Contract／Application仍开放。
 
 [CT60](../CT60_CONTEXT_CURRENT_SAFETY_AND_GUARDED_READ.md) 已完成 CT59 受控来源读取、
 CT26／27 当前安全消费与 CT07 Context 的显式组合入口，并通过当前／无 Git 验证和两份独立复审。

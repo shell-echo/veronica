@@ -285,6 +285,23 @@ class JointTests(unittest.TestCase):
   class Key:pass
   bad=copy.deepcopy(original);bad[Key()]=None
   with self.assertRaises(v.ERRORS):v.read_size(bad)
+  callbacks.clear()
+  class RunLabel(str):
+   def __eq__(self,other):callbacks.append(other);return str.__eq__(self,other)
+  for index,run in enumerate(('root','child')):
+   env=original['runs'][index]['envelope'];before=self.f.m.snapshot()
+   result=self.f.m.reconnect_snapshot(env,run)
+   self.assertEqual(result['disposition'],'observed')
+   self.assertEqual(result['snapshot']['ref'],original['cut']['run_cuts'][index]['snapshot'])
+   self.assertTrue(all(result[key] is False for key in v.NO_GRANTS))
+   self.assertTrue(v.p.same_state(before,self.f.m.snapshot()))
+   for label in (RunLabel(run),CallbackLabel(),None,True,1,{},[], 'foreign'):
+    with self.subTest(run=run,selector_type=type(label).__name__):
+     before=self.f.m.snapshot()
+     with self.assertRaises(v.ERRORS) as error:self.f.m.reconnect_snapshot(env,label)
+     self.assertEqual(error.exception.code,'snapshot-run-profile')
+     self.assertEqual(callbacks,[])
+     self.assertTrue(v.p.same_state(before,self.f.m.snapshot()))
 
 
  def test_fixed_reader_budget_and_no_native_change(self):

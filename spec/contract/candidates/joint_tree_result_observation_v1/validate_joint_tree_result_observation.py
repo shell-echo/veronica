@@ -110,6 +110,7 @@ class Model(o.Model):
                       for run, ref in zip(self._reader['members'], self._reader['sources'])])
 
     def _run_cut(self, run, cut=None):
+        need(type(run) is str, 'snapshot-run-profile')
         cut = self._tree_cut() if cut is None else cut
         need(run in self._reader['members'], 'snapshot-run-profile')
         return dict(actor=cut['actor'], purpose='observe fixed closed run snapshot',

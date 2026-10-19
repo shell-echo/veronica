@@ -3,8 +3,8 @@
 > 最后更新：2026-10-20
 
 [CT89 带子树结果关闭的整树联合快照观察](plans/CT89_JOINT_TREE_RESULT_OBSERVATION.md)
-`in_progress / joint-closed-snapshot-review`：固定root＋成功required直接子Run的实际CT88关闭／最终回执已接入新的最小关闭快照与独立整树观察，等待独立双审。
-当前／无Git各30/30、原CT80回归30/30通过，三个父进程及协调器均0；两端为冻结字节的新鲜完整运行。
+`in_progress / joint-closed-snapshot-review`：固定root＋成功required直接子Run的实际CT88关闭／最终回执已接入新的最小关闭快照与独立整树观察，直接Run标签P3已修复，等待精确修订候选双审。
+修复前当前／无Git完整各30/30、原CT80回归30/30；修复后针对性当前／无Git各3/3，所有父进程及协调器均0。完整套件与修复后局部证据分别绑定各自冻结字节。
 原CT08／CT61不透明cut与完整Run事件投影、其它profile、结果使用及完整Contract／Application仍开放。
 
 [CT88 带子树结果关闭的发布与 WorkOrder 观察](plans/CT88_TREE_RESULT_PUBLICATION_AND_WORKORDER_OBSERVATION.md)

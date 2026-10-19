@@ -1,7 +1,8 @@
 # CT89 joint closed tree result observation verification and review
 
-`in_progress / joint-closed-snapshot-review`. Implementation and verification are
-complete; exact-candidate independent dual review and finite acceptance pending.
+`in_progress / joint-closed-snapshot-review`. Implementation and pre-repair complete verification are
+complete; the direct Run-selector P3 repair and fresh focused
+current/no-Git validation passed; exact-candidate independent dual re-review is pending.
 The independent indexed plan preceded Contract writes. The principal is the sole
 writer; all original execution/source/publication/inbox/consumer owners remain.
 
@@ -29,12 +30,13 @@ after reads; late conflict is retained without changing outcomes or result-use r
 | ct89-no-git | 30/30 | 3226.943 | 3232.628 | 678756352 | 0 | 0 |
 | ct80-regression | 30/30 | 200.773 | 202.673 | 178700288 | 0 | 0 |
 
-The three complete fresh suites passed with no skip/failure/error and exact
+Before the independent-review repair, three complete fresh suites passed with no skip/failure/error and exact
 verbose method identities matching the locked30 AST methods. All1826 current/
 export file hashes/inventory matched before and after all three jobs. Export has
 no Git/environment/pycache/symlink; original admitted tools and accepted r27 were
-verified by launchers. After testing only five reports may change; all1821 other
-files retain tested bytes. Exact12 direct pins plus6/19/6/6/15/9/13 source pin maps,
+verified by launchers. Those pre-repair bytes retain their frozen export and raw logs. The later isolated
+repair changes exactly the new validator and its existing shape test; full suites
+are not claimed for the revised bytes. Each evidence set has its own file hashes. Exact12 direct pins plus6/19/6/6/15/9/13 source pin maps,
 owned paths, syntax/local links and staged/unstaged/full-baseline whitespace pass.
 
 Prior unchanged-component evidence is explicitly reused, not new CT89 execution:
@@ -67,13 +69,54 @@ immutable reader metadata and seal each use
 one complete original2MiB/100000-occurrence/depth48/string262144 segment. Original
 CT80 five64KiB-document read accounting327808 bytes remains exact with equal-length
 new version. No original proof/history is removed, dynamically split or discounted.
-All native/cache/metadata corruption and detached fresh/historical outputs are
-covered by the final suite. Simulated atomicity/recovery is not physical durability.
+Native/cache/metadata corruption and detached fresh/historical outputs were
+covered by the pre-repair complete suite; the isolated repair is verified below. Simulated atomicity/recovery is not physical durability.
 
-Two uninvolved exact-candidate read-only reviews are pending. Configured role is
+Initial independent semantic review had no finding; security review identified
+one P3: the direct Run selector may invoke user equality before exact str
+validation. No authorization bypass or incorrect observed return was found.
+The bounded repair adds the guard and extends the existing shape method with
+valid direct root/child reads, invalid selectors, exact error, zero callbacks
+and complete unchanged state. Final focused current/no-Git tests cover actual
+joint close, shape and public profile; both exact-candidate re-reviews are pending.
+Configured role is
 gpt-6-sol/xhigh; actual per-agent model metadata is not exposed, the same previously
 disclosed observation limitation. Normalized group/node source authenticity and
 predicate currentness, full Run event projections/original CT08 opaque-cut support,
 other profiles, result use, real transport/storage/concurrency/cleanup and full
 Contract/Application/Gate/production remain open. Original APIs and CT56 assembly
 do not automatically upgrade.
+
+
+## Final focused independent-review repair verification
+
+Independent security review's one P3 was reproduced through the actual direct
+entry: a str-subclass selector invoked equality twice before JSON rejection;
+complete state remained unchanged, with no successful observation. The shared
+run-cut selector now requires an exact built-in str before any cut construction
+or membership comparison. The extended existing shape method checks valid direct
+root and child reads, then eight invalid selectors per node, exact rejection,
+zero callbacks and complete unchanged state. Valid internal selectors are
+already built-in strings from the verified source; the runtime diff is one guard.
+
+| Final repair context | Methods | Test seconds | Wall seconds | Max RSS bytes | Parent exit | Swaps |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| repair-current | 3/3 | 476.686 | 479.264 | 235077632 | 0 | 0 |
+| repair-no-git | 3/3 | 477.781 | 480.160 | 235814912 | 0 | 0 |
+
+These are fresh final-byte current/no-Git runs of actual joint close,
+shape/accounting and public profile. The complete discovered method set remains
+30; the revised bytes have focused3/3 coverage per context, not a new complete
+30/30 claim. Both parents and the coordinator exited0 with no skip/error/failure.
+All1826 exported files and all1821 current nonreport files match the new frozen
+manifest; export has no Git/environment/bytecode/symlink. All applicable pins,
+accepted r27 and admitted tools are checked. The repair changes exactly two
+nonreport files: validator plus expanded existing test; all1819 others retain
+pre-repair bytes. Earlier complete30/30,30/30 and original CT80 30/30 evidence
+remains bound to its own earlier frozen manifest. This bounded reuse is subject
+to independent exact-candidate re-review; no old evidence is relabelled.
+
+The principal personally read both final raw logs/exit records and checked the
+one-guard runtime delta, all retained assertions, actual joint positive,
+per-node positive/negative direct reads and zero-callback/state invariants.
+Both uninvolved exact-candidate re-reviews and finite acceptance remain pending.

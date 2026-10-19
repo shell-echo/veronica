@@ -170,7 +170,7 @@ and compares complete before/after state. All44 Run,22 group and22 WorkOrder
 negative cases/assertions remain. This removes redundant fixture input generation,
 not predicate/owner validation. No old incomplete run is relabelled as passing.
 
-## Completed verification; independent review pending
+## Pre-repair complete verification
 
 | Context | Methods | Test seconds | Wall seconds | Max RSS bytes | Parent exit | Swaps |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -178,12 +178,13 @@ not predicate/owner validation. No old incomplete run is relabelled as passing.
 | ct89-no-git | 30/30 | 3226.943 | 3232.628 | 678756352 | 0 | 0 |
 | ct80-regression | 30/30 | 200.773 | 202.673 | 178700288 | 0 | 0 |
 
-The three complete fresh suites passed with no skip/failure/error and exact
+Before the independent-review repair, three complete fresh suites passed with no skip/failure/error and exact
 verbose method identities matching the locked30 AST methods. All1826 current/
 export file hashes/inventory matched before and after all three jobs. Export has
 no Git/environment/pycache/symlink; original admitted tools and accepted r27 were
-verified by launchers. After testing only five reports may change; all1821 other
-files retain tested bytes. Exact12 direct pins plus6/19/6/6/15/9/13 source pin maps,
+verified by launchers. Those pre-repair bytes retain their frozen export and raw logs. The later isolated
+repair changes exactly the new validator and its existing shape test; full suites
+are not claimed for the revised bytes. Each evidence set has its own file hashes. Exact12 direct pins plus6/19/6/6/15/9/13 source pin maps,
 owned paths, syntax/local links and staged/unstaged/full-baseline whitespace pass.
 
 Prior unchanged-component evidence is explicitly reused, not new CT89 execution:
@@ -210,4 +211,66 @@ All44 Run/22 group/22 WorkOrder refusal cases retain full public joint validatio
 exact predicate-outcome error assertions and complete before/after state checks;
 only unchanged detached fixture request templates are reused for construction.
 
-Exact-candidate independent dual review and finite acceptance remain pending.
+Initial independent reviews completed; the security P3 is covered by the final
+focused repair below. Exact revised-candidate dual review and acceptance remain pending.
+
+## Focused independent-review repair
+
+Independent security review found one P3 in the direct single-Run snapshot entry:
+an invalid Python run selector can invoke user-defined equality before rejection.
+No authorization bypass or incorrect observed result was found. Semantic review
+has no finding. Acceptance stops until the finding is repaired and both reviewers
+reassess the exact revised candidate; both initial reviews were read-only and
+all reviewer commands ended before repair writes.
+
+Scope remains the indexed finite profile. Add an exact built-in str guard before
+any run comparison in the shared cut selector, and extend the existing shape
+method with both valid direct root/child reads plus string-subclass, callback,
+foreign-string and other invalid selectors, exact rejection codes, zero callbacks
+and unchanged complete state. No original method, predicate or assertion is removed.
+
+Verification for this isolated repair is fresh current/no-Git execution of the
+actual joint close chain, extended shape/accounting and original public-profile
+methods on identical revised bytes. The guard only rejects non-built-in strings;
+all valid internal node selectors already come from verified built-in strings.
+Principal and independent reviewers must confirm that separation. The preceding
+complete current/no-Git30/30 and original CT80 30/30 remain evidence for the
+pre-repair snapshot, never complete-suite claims for the revised bytes. Unchanged
+component evidence keeps its original hash and coverage boundary. Material
+counterevidence, any targeted failure or disagreement about this bounded reuse
+stops acceptance for reassessment. Both full-suite evidence and final focused
+repair results must be distinguished in the accepted report.
+
+
+## Final focused independent-review repair verification
+
+Independent security review's one P3 was reproduced through the actual direct
+entry: a str-subclass selector invoked equality twice before JSON rejection;
+complete state remained unchanged, with no successful observation. The shared
+run-cut selector now requires an exact built-in str before any cut construction
+or membership comparison. The extended existing shape method checks valid direct
+root and child reads, then eight invalid selectors per node, exact rejection,
+zero callbacks and complete unchanged state. Valid internal selectors are
+already built-in strings from the verified source; the runtime diff is one guard.
+
+| Final repair context | Methods | Test seconds | Wall seconds | Max RSS bytes | Parent exit | Swaps |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| repair-current | 3/3 | 476.686 | 479.264 | 235077632 | 0 | 0 |
+| repair-no-git | 3/3 | 477.781 | 480.160 | 235814912 | 0 | 0 |
+
+These are fresh final-byte current/no-Git runs of actual joint close,
+shape/accounting and public profile. The complete discovered method set remains
+30; the revised bytes have focused3/3 coverage per context, not a new complete
+30/30 claim. Both parents and the coordinator exited0 with no skip/error/failure.
+All1826 exported files and all1821 current nonreport files match the new frozen
+manifest; export has no Git/environment/bytecode/symlink. All applicable pins,
+accepted r27 and admitted tools are checked. The repair changes exactly two
+nonreport files: validator plus expanded existing test; all1819 others retain
+pre-repair bytes. Earlier complete30/30,30/30 and original CT80 30/30 evidence
+remains bound to its own earlier frozen manifest. This bounded reuse is subject
+to independent exact-candidate re-review; no old evidence is relabelled.
+
+The principal personally read both final raw logs/exit records and checked the
+one-guard runtime delta, all retained assertions, actual joint positive,
+per-node positive/negative direct reads and zero-callback/state invariants.
+Both uninvolved exact-candidate re-reviews and finite acceptance remain pending.

@@ -2,7 +2,7 @@
 
 ## Status and phases
 
-`in_progress / predicate-scope-locked`. This independent plan is indexed before any
+`in_progress / full-validation-pending`. This independent plan is indexed before any
 Contract write. The owner authorizes implementation, verification, necessary
 independent review and local commits; no push. The principal owns the core design,
 all writes, integration and acceptance. A separate read-only assessment checks
@@ -106,6 +106,14 @@ reliability and semantic/authority reviewers inspect an exact candidate and raw
 evidence. Reporting-only acceptance may reuse identical execution bytes with an
 explicit export boundary.
 
+The implementation selects11 new structural and22 new native methods; the full
+suite adds41 unchanged CT06 methods, totaling74 unique methods per context.
+`boundaries` runs the11 structural methods; `counterexamples` runs the22 native
+methods before full verification. Three CT75 executable helpers join the original
+14 input pins, for17 immutable source inputs. Every new native group must record
+its unique matching case id after its assertions; the successful suite checks
+complete execution closure. This is method evidence, not a source obligation count.
+
 ## Stops, rollback, deviations and remaining risks
 
 Stop affected work for authority/platform/source/lock drift, an unreachable selected
@@ -123,3 +131,11 @@ Protected fixture statuses prove the model's consumer behavior, not real service
 truth. Exclusive local source/tool ownership remains assumed; byte/path checking
 is not an OS sandbox. The22 selected predicates have not yet been validated;
 verification and independent acceptance remain pending. Full CT56 gaps stay open.
+
+## Current verification
+
+Scope and implementation phases are complete. Preliminary structural11/11 and
+native22/22 passed with collected host exits0/0. The final launcher additionally
+validates the graph before test discovery/native construction; preliminary logs
+do not substitute for final-source full verification. Current/no-Git74-method
+verification and both final independent reviews remain to be completed.

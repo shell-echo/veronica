@@ -2,7 +2,7 @@
 
 ## Status and phases
 
-`in_progress / final-review`. Principal owns all writes. This plan is
+`accepted / result-close-observation-closed`. Principal owns all writes. This plan is
 indexed before Contract changes. The native probe replayed actual CT78 required
 nonempty result production/root close/fresh consume, applied its native WorkOrder
 close, committed the exact CT79 projection through CT30 and obtained a final
@@ -11,9 +11,14 @@ reconnect composition; no existing entry supplies it.
 
 1. Inspect current gaps, accepted authority and actual reachability (complete).
 2. Implement the finite source/consumer/read composition (complete).
-3. Verify identical current/no-Git bytes and original regressions (complete); obtain two
+3. Verify identical current/no-Git bytes and original regressions; obtain two
    uninvolved exact-candidate read-only reviews, then finite local acceptance and
-   local commits. No push. These are slice phases, not whole-project steps.
+   local commits (complete). No push. These are slice phases, not whole-project steps.
+
+All three phases are complete; this finite slice has zero remaining actions.
+Both uninvolved reviews of the same exact candidate returned P1/P2/P3 0/0/0 and
+agreed to finite local acceptance. No finding remains open. All validation and
+review commands ended; implementation and acceptance are locally committed.
 
 ## Scope and authority inputs
 
@@ -145,4 +150,6 @@ the other 1763 tested files unchanged. The scratch orchestrator's initial prefli
 caught a stale copied plan-path name before any export/job; that diagnostic log is
 preserved and the corrected complete run is separate. No earlier component evidence
 is reused as fresh execution. Exact-candidate dual review and local finite
-acceptance/commits remain. See [verification/review](contract_foundation/CT81_REVIEW.md).
+acceptance/commits are complete, both reviews 0/0/0 with no open finding. Only the
+five reporting documents change after review; all 1763 non-report files retain
+tested bytes. Broader gaps remain open. See [verification/review](contract_foundation/CT81_REVIEW.md).

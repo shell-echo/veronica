@@ -94,6 +94,11 @@ CT84验收时原CT83字节未改，其直接入口的已知返回值别名风险
 当前套件复用未改源码的已通过运行，其余四组另行执行。完整树比较、独立终态谓词和精确root outcome保持，仅WO产生后继。
 其它子终态／树profile、结果使用、交付／客户端观察及完整Contract／Application仍开放；原入口和CT56装配不自动升级。
 
+[CT88](../CT88_TREE_RESULT_PUBLICATION_AND_WORKORDER_OBSERVATION.md) 已实现固定子树CT87结果关闭到CT30发布／最终回执和CT79 WorkOrder自身观察的新入口，等待独立双审。
+当前／无Git各34/34、原CT87／CT79／CT30回归26／30／54通过；五个父进程及协调器均0，均为冻结字节的新鲜完整运行。
+范围限后续WorkOrder关闭，保留唯一执行writer、独立关闭／读取谓词和迟到冲突；原CT81／CT80及CT56装配不自动升级。
+整树观察、其它profile、结果使用及完整Contract／Application仍开放。
+
 [CT60](../CT60_CONTEXT_CURRENT_SAFETY_AND_GUARDED_READ.md) 已完成 CT59 受控来源读取、
 CT26／27 当前安全消费与 CT07 Context 的显式组合入口，并通过当前／无 Git 验证和两份独立复审。
 本轮仅覆盖同 Principal、完整单投影来源、`model_consume`；多消息／多来源明确拒绝。

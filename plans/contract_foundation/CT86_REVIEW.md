@@ -53,4 +53,3 @@ budget remain. No proof/history is omitted or discounted.
 
 Exact-candidate security/reliability and semantic/authority reviews are pending.
 Both reviewers must remain read-only and assess the final same source composition.
-

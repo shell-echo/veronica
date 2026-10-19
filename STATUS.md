@@ -2,6 +2,11 @@
 
 > 最后更新：2026-10-19
 
+[CT79 WorkOrder 发布与客户端重连](plans/CT79_WORKORDER_PUBLICATION_AND_CLIENT_RECONNECT.md)
+`in_progress / final-review`：单WorkOrder的独立进度投影、最终回执／事件和当前重连已实现。
+当前／无Git各30/30、父进程0/0；原CT61／CT07／CT30回归26／78／54通过。
+最终独立双审与本地有限接受待完成；原入口、独立权限、CT78结果来源及完整Contract／Application边界保持，不推送。
+
 [CT78 BP01 WorkOrder 当前 root 结果传播](plans/CT78_BP01_WORKORDER_CURRENT_RESULT_PROPAGATION.md)
 `accepted / workorder-result-propagation-closed`：已在新入口将实际CT77 root结果与关闭后的新原生CT43 consume接入CT06 WorkOrder关闭。
 当前／无Git各34/34、父进程0/0，原CT77／CT06回归42／41通过；最终两份独立复审均0/0/0。

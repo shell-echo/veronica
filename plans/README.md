@@ -1,5 +1,9 @@
 # 实施切片计划索引
 
+[CT79 WorkOrder 发布与客户端重连](CT79_WORKORDER_PUBLICATION_AND_CLIENT_RECONNECT.md)
+`in_progress / final-review`：单WorkOrder的受治理快照／事件重连已实现，原生来源与最终回执保持独立。
+当前／无Git各30/30、主机0/0；原CT61／CT07／CT30回归26／78／54通过。最终独立双审与有限接受待完成；不推送。
+
 [CT78 BP01 WorkOrder 当前 root 结果传播](CT78_BP01_WORKORDER_CURRENT_RESULT_PROPAGATION.md)
 `accepted / workorder-result-propagation-closed`：已提交root结果＋关闭后新CT43 consume的guarded WorkOrder传播已实现。
 当前／无Git各34/34、主机0/0，原CT77／CT06回归42／41通过；最终两份独立复审均0/0/0。

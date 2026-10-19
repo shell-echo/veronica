@@ -39,6 +39,12 @@ root关闭后的新原生CT43当前consume，再进入未改CT06 `wo.close`，�
 仅选定同Principal、无子运行、单root／单原始完成的当前结果传播边已收口，本切片剩余0项；其它profile仍需独立规划。
 独立criteria／failure／handling／effects／cleanup、实际来源认证／外部最新性和持久争议服务等边界保持。
 
+[CT79](../CT79_WORKORDER_PUBLICATION_AND_CLIENT_RECONNECT.md) 已实现独立选定的单WorkOrder客户端观察入口：
+实际CT58／CT06后继经CT30 source／final receipt，生成独立WorkOrder进度及完整快照／事件重连，保留原生phase／outcome和完整来源绑定。
+当前／无Git各30/30、原CT61／CT07／CT30回归26／78／54通过；最终独立双审与有限接受待完成。
+该表面只描述所选WorkOrder自身，不断言整个root／子树当前进度，不接入CT78结果来源消费；新槽位、多Principal、
+真实认证／传输／持久性、物理清理与通用持久争议阻断仍开放。原入口和CT56装配不自动升级。
+
 [CT60](../CT60_CONTEXT_CURRENT_SAFETY_AND_GUARDED_READ.md) 已完成 CT59 受控来源读取、
 CT26／27 当前安全消费与 CT07 Context 的显式组合入口，并通过当前／无 Git 验证和两份独立复审。
 本轮仅覆盖同 Principal、完整单投影来源、`model_consume`；多消息／多来源明确拒绝。
@@ -47,7 +53,8 @@ CT26／27 当前安全消费与 CT07 Context 的显式组合入口，并通过�
 [CT61](../CT61_EXECUTION_PUBLICATION_AND_CLIENT_RECONNECT.md) 已交付实际执行后继、
 CT30 发布／消费和 CT07 客户端重连的有限连接，当前／无 Git 验证与两份修正复审均通过。
 来源侧覆盖固定已有槽位，观察侧覆盖所选 Run 及其引用的 WorkOrder 版本；完整 WorkOrder
-客户端进度、新槽位及真实 owner 认证／耐久事务仍开放。原入口和 CT56 不自动升级。
+客户端进度的更宽profile、新槽位及真实 owner 认证／耐久事务仍开放；所选单WorkOrder自身的观察见CT79。
+原入口和 CT56 不自动升级。
 
 [CT65](../CT65_SELECTION_CONTEXT_AND_DISPATCH_CONSUMPTION.md) 已在显式有限入口接入实际
 CT42／CT40 当前选择、CT07 target-specific Context 应用和 CT32 attempt 元数据，覆盖同

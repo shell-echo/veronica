@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT81 实际 root 结果关闭的发布与 WorkOrder 重连](CT81_WORKORDER_RESULT_PUBLICATION_AND_RECONNECT.md)
+`in_progress / final-review`：单root实际CT78关闭→CT30原子outbox／最终回执→CT79受治理观察已接通。
+当前／无Git各32/32、主机0/0，原CT78／CT79／CT30回归34／30／54通过；最终独立双审与本地有限接受待完成。
+不推送，不扩展到CT80子树或结果内容读取；完整Contract／Application仍开放。
+
 [CT80 固定 root／直接子运行的联合当前观察](CT80_FIXED_TREE_CURRENT_OBSERVATION.md)
 `accepted / fixed-tree-observation-closed`：固定三节点联合cut与独立组／逐节点谓词已接通，返回原授权投影。
 当前／无Git各30/30、主机0/0，原CT79回归30/30通过；最终两份独立复审均0/0/0。

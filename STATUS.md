@@ -2,6 +2,11 @@
 
 > 最后更新：2026-10-19
 
+[CT81 实际 root 结果关闭的发布与 WorkOrder 重连](plans/CT81_WORKORDER_RESULT_PUBLICATION_AND_RECONNECT.md)
+`in_progress / final-review`：实际CT78单root结果关闭→CT30原子outbox／最终回执→CT79受治理WorkOrder观察已接通。
+当前／无Git各32/32、父进程0/0，原CT78／CT79／CT30回归34／30／54通过；最终独立双审与本地有限接受待完成。
+保留实际唯一执行writer、独立读取谓词及迟到冲突；不接入CT80树或结果内容使用，真实运行时及完整Contract／Application仍开放，不推送。
+
 [CT80 固定 root／直接子运行的联合当前观察](plans/CT80_FIXED_TREE_CURRENT_OBSERVATION.md)
 `accepted / fixed-tree-observation-closed`：三节点的精确联合cut、独立组谓词及原生逐节点重连已接通，Run返回保持原投影范围。
 当前／无Git各30/30、父进程0/0，原CT79回归30/30通过；最终两份独立复审均0/0/0。

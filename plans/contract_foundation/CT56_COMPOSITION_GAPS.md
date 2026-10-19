@@ -53,6 +53,11 @@ Run返回仍限原已授权投影，完整原生行只作内部绑定；当前�
 组谓词仍为受保护归一化输入，不是实际BP03生产者接入；更深／通用／新槽位树、CT78结果消费、真实认证／外部最新性／传输／持久性仍开放。
 原入口与CT56装配不自动升级，不产生完整Contract／Application／Gate结论。
 
+[CT81](../CT81_WORKORDER_RESULT_PUBLICATION_AND_RECONNECT.md) 已在新入口接通实际CT78单root结果关闭与CT30发布／最终消费、CT79受治理WorkOrder观察。
+原生可达性已核对；新组合从完整原生重放的关闭前基线出发，只发布后续WorkOrder关闭，保留唯一执行writer、独立读取谓词和迟到冲突。
+当前／无Git各32/32，原CT78／CT79／CT30回归34／30／54通过，独立双审与有限接受待完成。
+不提升为CT80整树接入、结果内容读取／使用资格、真实认证／传输／持久性或完整Contract／Application。
+
 [CT60](../CT60_CONTEXT_CURRENT_SAFETY_AND_GUARDED_READ.md) 已完成 CT59 受控来源读取、
 CT26／27 当前安全消费与 CT07 Context 的显式组合入口，并通过当前／无 Git 验证和两份独立复审。
 本轮仅覆盖同 Principal、完整单投影来源、`model_consume`；多消息／多来源明确拒绝。

@@ -2,7 +2,7 @@
 
 ## Status and phases
 
-`in_progress / final-review`. The principal is the sole writer. This independent
+`accepted / fixed-tree-observation-closed`. The principal is the sole writer. This independent
 plan is indexed before Contract writes. Native reachability passed: actual CT79/
 CT61 source and final receipts make one WorkOrder, root and direct child observable;
 a later WorkOrder-only successor leaves both Run reads valid in their narrower
@@ -11,7 +11,12 @@ scope but invalidates a joint-current inference. There is no existing tree entry
 1. Verify gaps, actual reachability, accepted authority and finite mapping (complete).
 2. Implement and exercise the explicitly selected fixed-tree read profile (complete).
 3. Verify current/no-Git identical execution bytes, relevant original regression,
-   two uninvolved exact-candidate reviews and finite local acceptance/commits.
+   two uninvolved exact-candidate reviews and finite local acceptance/commits (complete).
+
+All three phases are complete; this finite slice has zero remaining actions.
+Both uninvolved read-only reviews of the same exact candidate returned P1/P2/P3
+0/0/0 and agreed to finite local acceptance. No finding remains open, all review
+commands ended, and the implementation and acceptance record are locally committed.
 
 Implementation, validation, independent dual review and local commits are owner
 authorized; no push. These phases are not a whole-project remaining-step count.
@@ -150,5 +155,8 @@ three parent exits 0 and zero swap. All 1760 execution/export files matched befo
 and after runs. Later report-only changes preserve the other 1755 tested files;
 earlier CT61/07/30 component evidence is reused only after byte/raw-log/exit checks,
 not relabelled as new CT80 execution. Exact-candidate independent dual review and
-local finite acceptance remain; broader gaps stay open. See
+local finite acceptance are complete, with both reviews 0/0/0 and no open finding.
+Only the five reporting documents change after the reviewed implementation; the
+1755 non-report files retain tested bytes. No validation or review process remains.
+This finite edge is closed; broader gaps stay open. See
 [verification/review](contract_foundation/CT80_REVIEW.md).

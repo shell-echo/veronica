@@ -3,8 +3,9 @@
 > 最后更新：2026-10-19
 
 [CT80 固定 root／直接子运行的联合当前观察](plans/CT80_FIXED_TREE_CURRENT_OBSERVATION.md)
-`in_progress / final-review`：三节点的精确联合cut、独立组谓词及原生逐节点重连已接通，Run返回保持原投影范围。
-当前／无Git各30/30、父进程0/0，原CT79回归30/30通过；最终独立双审与本地有限接受待完成。
+`accepted / fixed-tree-observation-closed`：三节点的精确联合cut、独立组谓词及原生逐节点重连已接通，Run返回保持原投影范围。
+当前／无Git各30/30、父进程0/0，原CT79回归30/30通过；最终两份独立复审均0/0/0。
+三个阶段完成、本切片剩余0项；已本地有限接受并提交，未推送。
 仅所选同Principal、现有root＋一个直接子运行；通用树、真实来源／认证／传输／持久性、CT78结果来源接入及完整Contract／Application仍开放，不推送。
 
 [CT79 WorkOrder 发布与客户端重连](plans/CT79_WORKORDER_PUBLICATION_AND_CLIENT_RECONNECT.md)

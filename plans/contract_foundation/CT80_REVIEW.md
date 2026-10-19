@@ -1,10 +1,12 @@
 # CT80 fixed-tree current observation verification and review
 
-`in_progress / final-review`. The indexed independent plan preceded Contract
+`accepted / fixed-tree-observation-closed`. The indexed independent plan preceded Contract
 writes. Principal-only implementation selects one existing root/direct-child tree,
 retains all original owners and adds a read-only joint entry. Actual per-node native
-reachability, implementation and final validation passed; exact-candidate dual
-review and finite local acceptance remain pending. No push.
+reachability, implementation and final validation passed. Both uninvolved reviews
+of the same exact committed candidate returned P1/P2/P3 0/0/0 and agreed to finite
+local acceptance. All three phases are complete, with zero remaining slice actions
+and no open finding. Implementation and acceptance are locally committed; no push.
 
 Principal review tightened the mapping before final verification: a complete
 independent group predicate set covers the extra association, and Run output stays
@@ -51,8 +53,25 @@ read reject a mixed-current cut. Any delivery gap returns no partial sources/fac
 Only STATUS, index, CT80 plan, gap register and this record change after execution.
 The other 1755 files, including all runtime/tests/pins/encoding/README and original
 inputs, retain exact tested bytes. The earlier export does not claim execution of
-later reporting text. Both uninvolved reviewers will receive one exact committed
-candidate and this complete evidence/export boundary.
+later reporting text. Both uninvolved reviewers received one exact committed
+candidate and this complete evidence/export boundary. Only these same five reports
+change for acceptance; no implementation or test byte changes after review.
+
+| Independent review | P1 | P2 | P3 | Disposition |
+|---|---:|---:|---:|---|
+| Security / reliability | 0 | 0 | 0 | Finite local acceptance |
+| Semantics / authority | 0 | 0 | 0 | Finite local acceptance |
+
+Security/reliability checked independent group/cut binding, all native node
+validators, later denials behind gaps, no partial tree, segmented budgets, minimal
+Run projections and the actual interleaved update. It independently hashed all
+1755 non-report current/export files. Semantics/authority checked the accepted
+mapping and finite maturity boundary, independently hashed all 1760 export files
+and all 1755 non-report current files. Both inspected raw current/no-Git/original
+CT79 logs and parent exits, plus the exact CT61/07/30 component reuse boundary.
+All checks matched. Both reviewers stayed read-only, ran no full suite or background
+validation, and confirmed all their commands ended. The principal audited the
+five-report acceptance delta against the frozen implementation and tested bytes.
 
 Protected source authenticity/currentness, normalized group/node predicates, real
 authentication/transport/persistence, CT78 result joins, physical cleanup, generic

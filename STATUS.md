@@ -2,9 +2,9 @@
 
 > 最后更新：2026-10-19
 
-[CT75 BP01 closed execution matrix trace](plans/CT75_BP01_CLOSED_MATRIX_TRACE_AND_CONFORMANCE.md)
-`ready / closed-matrix-input-locked`: next finite trace/conformance slice is indexed.
-Original CT06 inputs remain unchanged; no new verification or maturity is claimed.
+[CT75 BP01 闭合执行矩阵追溯与符合性核对](plans/CT75_BP01_CLOSED_MATRIX_TRACE_AND_CONFORMANCE.md)
+`in_progress / matrix-trace-implemented`：18行精确关联与原生CT06消费核对已实现，81个来源单元均有覆盖分类或缺口。
+14项新增边界预检通过；原CT06全部字节不变，完整当前／无Git与最终双审待完成。不推送；未宣告完整F01／Contract。
 
 [CT74 完整证明历史容量承载](plans/CT74_COMPLETE_PROOF_HISTORY_CAPACITY.md)
 已重新 `accepted / bounded-full-history-carriage-closed`。聚合 JCS 字节预分配 P2 已修复：

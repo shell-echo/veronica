@@ -1,0 +1,3654 @@
+{
+  "encoding": "veronica-ct75-execution-matrix-trace-v1",
+  "blueprint_revision": "veronica-blueprint-kernel-v1-revision-0027",
+  "coverage": "matrix-routing-and-common-application-only",
+  "full_contract": false,
+  "whole_row_predicates_complete": false,
+  "source_units": [
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:152-152",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md",
+        "first": 152,
+        "last": 152,
+        "sha256": "1eedcff8c1bd48ddaa826fc87bfb71dabd249e9fa63f78dc8b04bab373fe5a3d",
+        "text": "## Closed execution-state semantics\n"
+      },
+      "owner": "BP01",
+      "coverage": "source-inventory-only",
+      "gap": "Not decomposed into or proven as exhaustive atomic predicates; independent BP02/BP03/BP04 owners remain."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:154-157",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md",
+        "first": 154,
+        "last": 157,
+        "sha256": "a840eda8af2db38f0bfc24f9f82f49b7a69f5707af6f9e09e4ce48e45fa188ae",
+        "text": "The following state vocabulary, matrices and predicates complete the transition\nboundary of ADR-BP01-002-R1 under ADR-BP01-009-R1. They govern WorkOrder and AgentRun\nonly. They do not replace BP02 operation completion, BP03 authorization or BP04\nattempt/resource outcomes. A framework state is not one of these facts.\n"
+      },
+      "owner": "BP01",
+      "coverage": "source-inventory-only",
+      "gap": "Not decomposed into or proven as exhaustive atomic predicates; independent BP02/BP03/BP04 owners remain."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:159-159",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md",
+        "first": 159,
+        "last": 159,
+        "sha256": "0d66256973f2e4c71cbb4925ff22db2829ba6dd09bf417a2090e8b3e03fffe03",
+        "text": "### State and immutable inputs\n"
+      },
+      "owner": "BP01",
+      "coverage": "source-inventory-only",
+      "gap": "Not decomposed into or proven as exhaustive atomic predicates; independent BP02/BP03/BP04 owners remain."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:161-167",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md",
+        "first": 161,
+        "last": 167,
+        "sha256": "08de0600c973b7c2601025e2a6ce7950e974523fc6d691d07fc5623393e3b1f3",
+        "text": "A WorkOrder has exactly one phase: `open`, `closing`, or `closed`. Creation enters\n`open`. An AgentRun has exactly one phase: `ready`, `running`, `waiting`,\n`suspending`, `suspended`, `stopping`, or `closed`. Root/child creation enters `ready`.\nOnly `closed` carries a final execution outcome: `succeeded`, `failed`, or\n`cancelled`. Nonclosed phases have no final outcome. `unresolved` is explicit\nknowledge about an unmet predicate or outstanding obligation, never a terminal\nphase or a successful default. Closed phases are absorbing.\n"
+      },
+      "owner": "BP01",
+      "coverage": "source-inventory-only",
+      "gap": "Not decomposed into or proven as exhaustive atomic predicates; independent BP02/BP03/BP04 owners remain."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:169-178",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md",
+        "first": 169,
+        "last": 178,
+        "sha256": "090bb11ee88b064e793ea72fb45f99995ca95c17c3a7e025fb0e2dcbfc82d1b4",
+        "text": "Every immutable execution revision binds its owning WorkOrder, exact run topology\nwhere applicable, full lineage, phase, final outcome if closed, expected predecessor\nor expected-absence target, causal decision, current input references, state\ngeneration, execution ownership generation when present, active source cuts and\npublication intent. State generation advances only on an applied successor of that\nfact. Ownership generation changes only at first activation or successful resume\nand is absent before any owner is assigned. It is distinct from Lease generation,\naudit ordering, transport sequence and an implementation process identity. Contract selects its\nlossless encoding, not its meaning. Optional fields use explicit absence when they\ndo not apply; omission cannot be a wildcard for unknown required knowledge.\n"
+      },
+      "owner": "BP01",
+      "coverage": "source-inventory-only",
+      "gap": "Not decomposed into or proven as exhaustive atomic predicates; independent BP02/BP03/BP04 owners remain."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:180-188",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md",
+        "first": 180,
+        "last": 188,
+        "sha256": "52fc1487bd6794e409e5cb9459d1a82ae79b9ba7fc7ec933e5b49b928dd88001",
+        "text": "At creation, BP01 binds immutable completion criteria to the exact admitted purpose\nand bounded request. These criteria identify the required results, allowed explicit\nno-Artifact result, required child-result obligations and references to applicable\nowner-defined completion/cleanup rules. They are fields of the execution boundary,\nnot a mandatory plan engine or a new Kernel admission category. Criteria cannot\nwaive BP03/BP04 predicates, import a Provider's private success condition, or be\nrelaxed after observing a result. A strategy/replan may change explicit active inputs\nunder current authorization within these criteria; a different admitted objective\nor relaxed completion criteria requires a new WorkOrder and new admission.\n"
+      },
+      "owner": "BP01",
+      "coverage": "source-inventory-only",
+      "gap": "Not decomposed into or proven as exhaustive atomic predicates; independent BP02/BP03/BP04 owners remain."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:190-196",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md",
+        "first": 190,
+        "last": 196,
+        "sha256": "fd6afad1b421b8adeb08c44f22045f49597e650713eadfa728de2c6efdc71d95",
+        "text": "BP01 evaluates these criteria using the exact current source decisions. A BP02\n`completed` operation or BP04 `succeeded` attempt is an input, not an execution\noutcome. Partial output, missing result, missing required child, unknown effect,\nunavailable predicate or timeout alone cannot establish success or conclusive\nfailure. A required child-result obligation and its relevance are bound by the\nparent's criteria before spawning that child; optional child failure remains\nvisible and cannot be used to hide a failed required branch.\n"
+      },
+      "owner": "BP01",
+      "coverage": "source-inventory-only",
+      "gap": "Not decomposed into or proven as exhaustive atomic predicates; independent BP02/BP03/BP04 owners remain."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:198-198",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md",
+        "first": 198,
+        "last": 198,
+        "sha256": "ea9a0f2a6af4b6a9f24388a2e5412a40e7db2cec25f91a96a770166eeda76871",
+        "text": "### Serialization and A/B/C application\n"
+      },
+      "owner": "BP01",
+      "coverage": "source-inventory-only",
+      "gap": "Not decomposed into or proven as exhaustive atomic predicates; independent BP02/BP03/BP04 owners remain."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:200-205",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md",
+        "first": 200,
+        "last": 205,
+        "sha256": "9d3e959d747198a22a12ee67baa498e4ac40f18b6d9a33c30ed51af5bde56476",
+        "text": "One BP01 Execution Authority serializes execution mutations under a WorkOrder\nauthority key. This includes all run current slots, the root binding, child-identity\nclaims, admission-consumption claim, local idempotency claims and checkpoint-use\nclaims for that tree. Context, accounting, authorization, resources and transport\nremain other owners; they are exact referenced inputs, not additional writers in\nthis transaction. No cross-owner distributed transaction is required or implied.\n"
+      },
+      "owner": "BP01",
+      "coverage": "source-inventory-only",
+      "gap": "Not decomposed into or proven as exhaustive atomic predicates; independent BP02/BP03/BP04 owners remain."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:207-212",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md",
+        "first": 207,
+        "last": 212,
+        "sha256": "aeec6ae6b1a126912fff4665f23bbda877cad1936d252614cf208c59ecc6d0e1",
+        "text": "An immutable transition decision binds the operation, actor/ControlAuthority where\napplicable, exact WorkOrder/run targets, lineage, expected absence/current revisions\nand Digests, requested resulting phases and payload Digest, idempotency identity,\nthe row-specific admission/authorization inputs below and applicable domain predicates. Missing or conflicting\nbindings produce a denied or unresolved decision with no execution successor.\nOnly BP01 applies execution state; decision issuance alone applies nothing.\n"
+      },
+      "owner": "BP01",
+      "coverage": "source-inventory-only",
+      "gap": "Not decomposed into or proven as exhaustive atomic predicates; independent BP02/BP03/BP04 owners remain."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:214-215",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md",
+        "first": 214,
+        "last": 215,
+        "sha256": "5aaef9575dc093a61de3f378357de7cc706fa51a66b7fc432fc38f1692eee1fc",
+        "text": "The authorizing input depends on the operation, not merely on the presence of a\nstate write:\n"
+      },
+      "owner": "BP01",
+      "coverage": "source-inventory-only",
+      "gap": "Not decomposed into or proven as exhaustive atomic predicates; independent BP02/BP03/BP04 owners remain."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:217-217",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md",
+        "first": 217,
+        "last": 217,
+        "sha256": "0cae3b58845bab28e823791aef3c20e4702718d52702635950b6d35341ef6806",
+        "text": "| Operation class | Exact required authority input |\n"
+      },
+      "owner": "BP01",
+      "coverage": "source-inventory-only",
+      "gap": "Not decomposed into or proven as exhaustive atomic predicates; independent BP02/BP03/BP04 owners remain."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:218-218",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md",
+        "first": 218,
+        "last": 218,
+        "sha256": "ac92d1b091b25afced4265ab8cc2f40af0ad8ffa13d3ba560710a1caa14bfa06",
+        "text": "|---|---|\n"
+      },
+      "owner": "BP01",
+      "coverage": "source-inventory-only",
+      "gap": "Not decomposed into or proven as exhaustive atomic predicates; independent BP02/BP03/BP04 owners remain."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:219-219",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md",
+        "first": 219,
+        "last": 219,
+        "sha256": "7117542838675a49d9a8b28405a3b3d5791da9cd064f711975c53e51239c29a6",
+        "text": "| WorkOrder create / create-root | One current BP03 admitted decision bound to the exact planned WorkOrder/request and its still-valid inputs. No additional OperationAuthorizationDecision is invented for consuming admission. The planned root is the BP01 creation request's unique root for that admitted WorkOrder, not an extra BP03 admission output. |\n"
+      },
+      "owner": "BP01",
+      "coverage": "source-inventory-only",
+      "gap": "Not decomposed into or proven as exhaustive atomic predicates; independent BP02/BP03/BP04 owners remain."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:220-220",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md",
+        "first": 220,
+        "last": 220,
+        "sha256": "5c00341c998925eb363861fb6086dc969481cc716288b4c18430404c7b4e5674",
+        "text": "| Spawn, activate, continue-wait, record-progress, Handoff, resume | A current BP03 authorized decision for that exact continuation/control operation and its applicable grant, scope, accounting and Capability inputs. Control commands also bind current ControlAuthority and sequence. State consistency alone grants no continuation. |\n"
+      },
+      "owner": "BP01",
+      "coverage": "source-inventory-only",
+      "gap": "Not decomposed into or proven as exhaustive atomic predicates; independent BP02/BP03/BP04 owners remain."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:221-221",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md",
+        "first": 221,
+        "last": 221,
+        "sha256": "e77d91c6232e761b9756c13b25bb0c4f5b37dd5c2a60e8f7bff529104eb70540",
+        "text": "| Requested cancellation or pause | Current exact BP03-authorized control command, or an applicable BP03 SystemSafetyInterventionDecision with its actual reduction scope; neither expands rights. A new cancellation through record-drain uses this same rule. |\n"
+      },
+      "owner": "BP01",
+      "coverage": "source-inventory-only",
+      "gap": "Not decomposed into or proven as exhaustive atomic predicates; independent BP02/BP03/BP04 owners remain."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:222-222",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md",
+        "first": 222,
+        "last": 222,
+        "sha256": "2ee3c4693b497025df81364c91f4b33ccf4dfa2834d0e41a3c5b20fdce33df7e",
+        "text": "| BP01 protective suspension/stop | An exact BP01 decision applying an already governed ownership-loss, revocation, conclusive failure or completion observation within its existing execution boundary. It can only restrict or converge state; it cannot issue BP03 intervention authority, renew a grant or authorize a new effect. |\n"
+      },
+      "owner": "BP01",
+      "coverage": "source-inventory-only",
+      "gap": "Not decomposed into or proven as exhaustive atomic predicates; independent BP02/BP03/BP04 owners remain."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:223-223",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md",
+        "first": 223,
+        "last": 223,
+        "sha256": "2b3b55853131596eee5fdedd114529fdf2424aea7f51d977b1501cb7e9353943",
+        "text": "| await, confirm-suspend, record-drain without new control request, WorkOrder begin-termination/record-convergence/close and run close | An exact BP01 convergence decision over the owned current state, criteria and referenced source evidence. The already committed reduction/failure/completion decision is retained. Fresh permission to continue business work is not a prerequisite for recording its cessation. |\n"
+      },
+      "owner": "BP01",
+      "coverage": "source-inventory-only",
+      "gap": "Not decomposed into or proven as exhaustive atomic predicates; independent BP02/BP03/BP04 owners remain."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:225-232",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md",
+        "first": 225,
+        "last": 232,
+        "sha256": "0774a89b342593f50e7639a54c0c5ba0543d41169502a12c53093a61f3d154be",
+        "text": "Pure convergence is limited to execution metadata and already governed evidence\nthat BP03 still permits this authority to consume. It cannot read revoked source\ncontent, ignore classification/retention/handling policy, or treat unavailable proof\nas success. Revocation alone does not prevent writing a safely established terminal\nstate; if a required proof cannot lawfully be obtained, the state remains unresolved.\nEvery actual cleanup, resource fencing request, dispatch or other external effect\nstill requires its own current BP03 authorization and BP04 predicates, even when\ntriggered by a permitted state-only transition. A durable intent is not that permission.\n"
+      },
+      "owner": "BP01",
+      "coverage": "source-inventory-only",
+      "gap": "Not decomposed into or proven as exhaustive atomic predicates; independent BP02/BP03/BP04 owners remain."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:234-241",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md",
+        "first": 234,
+        "last": 241,
+        "sha256": "de0759be6b4665e0ff72c2b532fd992947dbd6d8a509dd3bf0b87d7e37195b65",
+        "text": "Before application, revalidate every required current input and every ancestor\nrestriction. An exact same-idempotency, same-payload replay returns the already\nrecorded disposition and immutable references, including after a crash or later\nstate change; it grants no new operation under historical authorization. Changed\npayload under that identity conflicts. An old unresolved/denied disposition cannot\nbe overwritten with success: a new decision/application identity is required.\nUnknown prior-commit knowledge remains unresolved until the authoritative claim\nis read; retry cannot assume expected absence or create a second successor.\n"
+      },
+      "owner": "BP01",
+      "coverage": "source-inventory-only",
+      "gap": "Not decomposed into or proven as exhaustive atomic predicates; independent BP02/BP03/BP04 owners remain."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:243-251",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md",
+        "first": 243,
+        "last": 251,
+        "sha256": "1154459b52ee6c10e13039c6c47d018747fc9e4f71513817ff5043e9739b51bb",
+        "text": "On path A, successful expected-absence/current comparison atomically writes the\nidempotency disposition, all matrix-declared new immutable revisions/current slots,\nidentity/consumption claims, causal bindings and durable publication intents. One\ntransition can bind several execution facts only where a row explicitly requires\nit. A failed comparison is path B: no new state, generation, consumed claim or\npublication of success. Path C may separately append the denied decision's audit\nobligation under its own identity/order; it cannot rewrite B as A. Retrying B/C\ncannot allocate an A generation. Audit/Outbox delivery and observation arrival do\nnot decide execution order or repair a missing atomic member.\n"
+      },
+      "owner": "BP01",
+      "coverage": "source-inventory-only",
+      "gap": "Not decomposed into or proven as exhaustive atomic predicates; independent BP02/BP03/BP04 owners remain."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:253-253",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md",
+        "first": 253,
+        "last": 253,
+        "sha256": "2fc1c9d36835336608841d8bbb3220a4c97dc6a4d073cf4f6b0be0046a50bde0",
+        "text": "### WorkOrder transition matrix\n"
+      },
+      "owner": "BP01",
+      "coverage": "source-inventory-only",
+      "gap": "Not decomposed into or proven as exhaustive atomic predicates; independent BP02/BP03/BP04 owners remain."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:255-257",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md",
+        "first": 255,
+        "last": 257,
+        "sha256": "b7a84a23435b69ba48c2a0c1e0777a22b6074879acee4e730129ea6bf0d98339",
+        "text": "Only the following operations are permitted. All include the application conditions\nabove; an unlisted operation/edge is rejected. Equal phase labels on unrelated\ntypes never imply a shared state machine.\n"
+      },
+      "owner": "BP01",
+      "coverage": "source-inventory-only",
+      "gap": "Not decomposed into or proven as exhaustive atomic predicates; independent BP02/BP03/BP04 owners remain."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:259-259",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md",
+        "first": 259,
+        "last": 259,
+        "sha256": "c28441a446ad3cfa71793fdf420b96200ee1b88cef00d750deefc777fd821bec",
+        "text": "| Operation | From | To | Additional predicates and atomic execution members |\n"
+      },
+      "owner": "BP01",
+      "coverage": "source-inventory-only",
+      "gap": "Not decomposed into or proven as exhaustive atomic predicates; independent BP02/BP03/BP04 owners remain."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:260-260",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md",
+        "first": 260,
+        "last": 260,
+        "sha256": "831fe3c04df7a9636704897ab8a76cc59f773c34bfa6860f2a2c02e60a033832",
+        "text": "|---|---|---|---|\n"
+      },
+      "owner": "BP01",
+      "coverage": "source-inventory-only",
+      "gap": "Not decomposed into or proven as exhaustive atomic predicates; independent BP02/BP03/BP04 owners remain."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:261-261",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md",
+        "first": 261,
+        "last": 261,
+        "sha256": "b43ed8cf13adeb2666b78fe7786a34921411e8ada35eac0d61e75fde3bdb69db",
+        "text": "| create | absent | open | One current BP03 `admitted` decision for the exact planned WorkOrder, unconsumed under this key; claim WorkOrder and planned root AgentRun together, root ready, exact initial non-expanding grant/accounting refs, criteria and initial cuts, admission consumption and both publication intents. No capacity reservation or grant is created by this row. |\n"
+      },
+      "owner": "BP01",
+      "coverage": "matrix-routing-and-common-application-only",
+      "gap": "Additional row predicates and their real owner services are not exhaustively proven by this routing trace."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:262-262",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md",
+        "first": 262,
+        "last": 262,
+        "sha256": "3afa14ca84b5441fc690a42dfb4a8d6097e4b7367fed4702b7edf7e0cdcc59df",
+        "text": "| request-cancel | open/closing | closing | Current authorized exact control command or applicable BP03 reduction-only intervention; root must not be closed; atomically apply root request-stop or, if already stopping, record-drain, plus a cancellation restriction to the whole tree; record root/WorkOrder successors and bounded propagation intents. No child is silently marked closed. |\n"
+      },
+      "owner": "BP01",
+      "coverage": "matrix-routing-and-common-application-only",
+      "gap": "Additional row predicates and their real owner services are not exhaustively proven by this routing trace."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:263-263",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md",
+        "first": 263,
+        "last": 263,
+        "sha256": "5cfc3bc53dc3893db135b6aadcbb0fb095a112819650645745c122648def04f2",
+        "text": "| begin-termination | open | closing | Root request-stop for conclusive failure or satisfied completion; atomically apply root stopping and WorkOrder no-new-work restriction, termination reason/source cut and both publication intents. A callback, client disconnect or delivery receipt cannot substitute for that decision. |\n"
+      },
+      "owner": "BP01",
+      "coverage": "matrix-routing-and-common-application-only",
+      "gap": "Additional row predicates and their real owner services are not exhaustively proven by this routing trace."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:264-264",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md",
+        "first": 264,
+        "last": 264,
+        "sha256": "fcebc977f764ad07465c67b37a9765b2bd1e65e3e8e80dc8d2110fc486a9a2d4",
+        "text": "| record-convergence | closing | closing | A newly governed source/convergence decision updates the exact tree/obligation cut; no new work, new child, changed criteria, invented receipt or positive inference from missing knowledge. |\n"
+      },
+      "owner": "BP01",
+      "coverage": "matrix-routing-and-common-application-only",
+      "gap": "Additional row predicates and their real owner services are not exhaustively proven by this routing trace."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:265-265",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md",
+        "first": 265,
+        "last": 265,
+        "sha256": "d4d1bf1e017ead0b0b2d69de5436b45a904a21b1848d36dba7773bb3e7866199",
+        "text": "| close | closing | closed | Root and every admitted descendant are closed, all execution terminal predicates below resolve, and exact root outcome is propagated; compare the whole required tree/current cut and write the one WorkOrder terminal revision/publication. |\n"
+      },
+      "owner": "BP01",
+      "coverage": "matrix-routing-and-common-application-only",
+      "gap": "Additional row predicates and their real owner services are not exhaustively proven by this routing trace."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:267-273",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md",
+        "first": 267,
+        "last": 273,
+        "sha256": "b17c00ee256c963f99002dbee7f1f77b8708ef2ba3a96a5dae8c5407ceb89387",
+        "text": "Only one root identity is ever bound. Admission replay returns it, never a second\nroot. Missing/stale/unresolved admission creates neither WorkOrder nor root. An\nunavailable grant/accounting input leaves the admitted decision unconsumed until a\nnew valid application; creation does not manufacture those upstream references.\nIf the root closes before a cancellation comparison wins, cancellation cannot\nretroactively change it; the closing path propagates the committed root outcome.\nIf cancellation wins first, root success is no longer an available terminal branch.\n"
+      },
+      "owner": "BP01",
+      "coverage": "source-inventory-only",
+      "gap": "Not decomposed into or proven as exhaustive atomic predicates; independent BP02/BP03/BP04 owners remain."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:275-275",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md",
+        "first": 275,
+        "last": 275,
+        "sha256": "6d3e1736df1eb6ec25e942f5f5f2db286045e8df98139437c883ec1d49d6b2a5",
+        "text": "### AgentRun transition matrix\n"
+      },
+      "owner": "BP01",
+      "coverage": "source-inventory-only",
+      "gap": "Not decomposed into or proven as exhaustive atomic predicates; independent BP02/BP03/BP04 owners remain."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:277-279",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md",
+        "first": 277,
+        "last": 279,
+        "sha256": "1aaf8c678b71ecbb8d7fbe9dedd385e4be0be89617c8513eb153fbf01a853e27",
+        "text": "In this table `active` means only ready/running/waiting. A set in a cell is an\nexplicit finite expansion, not a new phase. All operations bind current WorkOrder,\ntarget and ancestor states under the WorkOrder key.\n"
+      },
+      "owner": "BP01",
+      "coverage": "source-inventory-only",
+      "gap": "Not decomposed into or proven as exhaustive atomic predicates; independent BP02/BP03/BP04 owners remain."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:281-281",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md",
+        "first": 281,
+        "last": 281,
+        "sha256": "c28441a446ad3cfa71793fdf420b96200ee1b88cef00d750deefc777fd821bec",
+        "text": "| Operation | From | To | Additional predicates and atomic execution members |\n"
+      },
+      "owner": "BP01",
+      "coverage": "source-inventory-only",
+      "gap": "Not decomposed into or proven as exhaustive atomic predicates; independent BP02/BP03/BP04 owners remain."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:282-282",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md",
+        "first": 282,
+        "last": 282,
+        "sha256": "831fe3c04df7a9636704897ab8a76cc59f773c34bfa6860f2a2c02e60a033832",
+        "text": "|---|---|---|---|\n"
+      },
+      "owner": "BP01",
+      "coverage": "source-inventory-only",
+      "gap": "Not decomposed into or proven as exhaustive atomic predicates; independent BP02/BP03/BP04 owners remain."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:283-283",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md",
+        "first": 283,
+        "last": 283,
+        "sha256": "8166885103f96012577016ab0039be482b50b7eada11fe6f4db2f0a7fd59725d",
+        "text": "| create-root | absent | ready | Only inside the WorkOrder create transaction; no independent root creation. |\n"
+      },
+      "owner": "BP01",
+      "coverage": "matrix-routing-and-common-application-only",
+      "gap": "Additional row predicates and their real owner services are not exhaustively proven by this routing trace."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:284-284",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md",
+        "first": 284,
+        "last": 284,
+        "sha256": "a7664b1b8b63d9f3d73462d1185edb139f2d7d614f288b2f0932cd3ac631dba7",
+        "text": "| spawn | absent | ready | Parent running, WorkOrder open, all ancestors permit new work; exact authorized SpawnDecision and expected-current parent plus expected-absent child; contract child grant/accounting refs and required-result role within parent criteria; atomically parent successor with child binding, child initial revision/current slot, identity claim and both publication intents. |\n"
+      },
+      "owner": "BP01",
+      "coverage": "matrix-routing-and-common-application-only",
+      "gap": "Additional row predicates and their real owner services are not exhaustively proven by this routing trace."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:285-285",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md",
+        "first": 285,
+        "last": 285,
+        "sha256": "cbb54a1a53f07ac5faf3e4a3e7006e224df067ec07e35c0880380bc35700eef3",
+        "text": "| activate | ready | running | First ownership assignment, or the current ownership already assigned by resume, with applicable current BP04 Lease/fencing, authorization, exact source cuts, grants/accounting and required Capability predicates; no ancestor suspending/suspended/stopping/closed or WorkOrder closing/closed. No actual dispatch is implied. |\n"
+      },
+      "owner": "BP01",
+      "coverage": "matrix-routing-and-common-application-only",
+      "gap": "Additional row predicates and their real owner services are not exhaustively proven by this routing trace."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:286-286",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md",
+        "first": 286,
+        "last": 286,
+        "sha256": "432931322d9384572f3ebe2313d4b5d8a94a1f6ccbddf142cfbe3d343740ecca",
+        "text": "| await | running | waiting | Exact governed wait condition and source/side-effect cut, with pending effects explicitly identified; it grants no automatic timeout completion or replay. |\n"
+      },
+      "owner": "BP01",
+      "coverage": "matrix-routing-and-common-application-only",
+      "gap": "Additional row predicates and their real owner services are not exhaustively proven by this routing trace."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:287-287",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md",
+        "first": 287,
+        "last": 287,
+        "sha256": "5b25e7824f8359d681d85042a66b2c14cc7037f2ca4891a5d4b9786d4f8baca3",
+        "text": "| continue-wait | waiting | running | Required event/decision has resolved the exact wait condition; for Handoff, only the bound direct-child closed terminal/result cut may resolve it as specified below. Current owner/fencing, cuts and authorization remain valid; pending dispatch is not silently resent. Otherwise use suspension/recovery, not the old owner. |\n"
+      },
+      "owner": "BP01",
+      "coverage": "matrix-routing-and-common-application-only",
+      "gap": "Additional row predicates and their real owner services are not exhaustively proven by this routing trace."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:288-288",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md",
+        "first": 288,
+        "last": 288,
+        "sha256": "207681ba4631eaea9ec343c26c4eebc6b294ff55ad5996d2cf3a3e3aecf874a4",
+        "text": "| record-progress | ready/running/waiting | same phase | Exact authorized source/input update within immutable criteria; preserve phase and ownership generation, except the new state revision generation; cannot expand rights or bypass a lifecycle edge. |\n"
+      },
+      "owner": "BP01",
+      "coverage": "matrix-routing-and-common-application-only",
+      "gap": "Additional row predicates and their real owner services are not exhaustively proven by this routing trace."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:289-289",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md",
+        "first": 289,
+        "last": 289,
+        "sha256": "098094815e893e8720931f3693390888da7400beef276d8a3ff1129061b0693b",
+        "text": "| handoff | parent running and direct child ready | parent waiting and child running | One exact HandoffDecision, child activation predicates including first ownership assignment if absent and current applicable fencing; atomically both successors, transferred responsibility, the exact child-bound Handoff wait obligation below and both publication intents. No second active consumer; other descendants/siblings/ancestors/self/cross-tree targets reject. |\n"
+      },
+      "owner": "BP01",
+      "coverage": "matrix-routing-and-common-application-only",
+      "gap": "Additional row predicates and their real owner services are not exhaustively proven by this routing trace."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:290-290",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md",
+        "first": 290,
+        "last": 290,
+        "sha256": "76a7eb2b66b665b7deec6814e2fa03fe5cde6cc88c91772e73cb21880d3f6468",
+        "text": "| request-suspend | ready/running/waiting | suspending | Exact authorized pause or recovery decision, or applicable BP03 reduction-only intervention; immediately disallow new work for this subtree and publish governed fence/drain requests. Worker loss is evidence for a decision, not a state write. |\n"
+      },
+      "owner": "BP01",
+      "coverage": "matrix-routing-and-common-application-only",
+      "gap": "Additional row predicates and their real owner services are not exhaustively proven by this routing trace."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:291-291",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md",
+        "first": 291,
+        "last": 291,
+        "sha256": "66c2225b8808fdd2b0d7e8488bce5d7fda53da195695ea84442bdb93037d7cd9",
+        "text": "| confirm-suspend | suspending | suspended | Known old execution ownership fenced or never active, descendants quiescent under their own suspension/closure decisions, and one exact checkpoint/source cut; atomically create checkpoint bound to the preceding AgentRun revision and store that checkpoint ref in the suspended successor. Unknown prior effects stay explicitly unknown in it. |\n"
+      },
+      "owner": "BP01",
+      "coverage": "matrix-routing-and-common-application-only",
+      "gap": "Additional row predicates and their real owner services are not exhaustively proven by this routing trace."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:292-292",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md",
+        "first": 292,
+        "last": 292,
+        "sha256": "bc4bc78b64c77bb616f3a5cf9e2a02e7b9a085bef1101d643ebea3b8c110b63d",
+        "text": "| resume | suspended | ready/waiting | One current BP01 recovery decision, exact unused checkpoint bound to this suspended revision's predecessor, current Context/History/Workspace/cuts and applicable authorization, new/current BP04 Lease and Fencing inputs, and exact latest reconciled succeeded migration if needed; the BP01 transaction assigns a fresh BP01 execution-ownership generation, consumes the checkpoint's unique continuation claim and creates one successor/publication. Resume to waiting if the checkpoint retains an unconsumed wait obligation, otherwise ready. Never reuse old ownership or old fencing. |\n"
+      },
+      "owner": "BP01",
+      "coverage": "matrix-routing-and-common-application-only",
+      "gap": "Additional row predicates and their real owner services are not exhaustively proven by this routing trace."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:293-293",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md",
+        "first": 293,
+        "last": 293,
+        "sha256": "ac4149f193cf69d3106c1f9a295b369bd5b99f5d7210b2664d208e960299f2c3",
+        "text": "| request-stop | ready/running/waiting/suspending/suspended | stopping | Current authorized cancellation, conclusive execution-failure decision or satisfied-completion decision; immediately prohibit new work for the subtree, bind termination reasons/source cut, publish drain/child-control intents. Completed output alone cannot apply this operation. |\n"
+      },
+      "owner": "BP01",
+      "coverage": "matrix-routing-and-common-application-only",
+      "gap": "Additional row predicates and their real owner services are not exhaustively proven by this routing trace."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:294-294",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md",
+        "first": 294,
+        "last": 294,
+        "sha256": "a5465dc42ecacb4e31f94931a64225a0efb71701ee18f41d676c0f071ce6270a",
+        "text": "| record-drain | stopping | stopping | Exact governed result/reconciliation/cleanup update, preserving no-new-work and cancellation restrictions; changes only bound closure knowledge/reasons, never creates new business work or erases a failed branch. |\n"
+      },
+      "owner": "BP01",
+      "coverage": "matrix-routing-and-common-application-only",
+      "gap": "Additional row predicates and their real owner services are not exhaustively proven by this routing trace."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:295-295",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md",
+        "first": 295,
+        "last": 295,
+        "sha256": "09a6e73f69f67dbe347829fbc1b4e09800aa153ceaaab377f5585a01441bfa58",
+        "text": "| close | stopping | closed | All execution terminal predicates resolve; choose the exact outcome by the rule below, consume expected-current and publish one immutable terminal result. |\n"
+      },
+      "owner": "BP01",
+      "coverage": "matrix-routing-and-common-application-only",
+      "gap": "Additional row predicates and their real owner services are not exhaustively proven by this routing trace."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:297-303",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md",
+        "first": 297,
+        "last": 303,
+        "sha256": "67bcdc1dc83931877861282a2512be1112d41858443068d40d4df30c5231efa3",
+        "text": "Resume must also satisfy WorkOrder open and ancestor permission. It does not resume\ndescendants: each suspended child requires its own recovery decision, checkpoint\nclaim and fresh owner. Confirm-suspend can complete quiescence while an ancestor is\nsuspending; this does not authorize business work. request-stop, record-drain and\nclose remain possible under ancestor/WorkOrder reduction restrictions, but each\ncleanup or external operation still needs its own current BP03 authorization and\nBP04 predicates. Revocation cannot be bypassed by naming work cleanup.\n"
+      },
+      "owner": "BP01",
+      "coverage": "source-inventory-only",
+      "gap": "Not decomposed into or proven as exhaustive atomic predicates; independent BP02/BP03/BP04 owners remain."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:305-322",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md",
+        "first": 305,
+        "last": 322,
+        "sha256": "776a55da3694f6e72caeb9fc63941007a72601521eebdaf9c18098bd473f687e",
+        "text": "The Handoff wait obligation binds the exact HandoffDecision, parent waiting\nrevision, direct-child identity, transferred responsibility and required child-owned\nterminal/result source cut. Its only resolving proof is that exact child's committed\nclosed revision and bound result (including an explicit failed/cancelled/no-result\nbranch). The parent continue-wait transaction compares its current wait obligation,\nthe matching authoritative child terminal cut and current authorization, atomically\nrecords the obligation's unique consumption and the parent successor/publication.\nProgress, partial output, child-started events, transport receipts, Adapter callbacks,\nanother child's result or a stale/mismatched cut cannot resolve it. A replay returns\nthe same parent successor; a duplicate cannot consume it again. A result can resolve\nthe wait without satisfying the parent's completion criteria. If cancellation or\nsuspension changes the parent first, a late result cannot apply continue-wait against\nthe old waiting revision. A checkpoint preserves the unconsumed obligation and\nits original Handoff provenance. Resume restores waiting in this case; continue-wait\nthen compares the new current waiting revision carrying that same obligation, not\nthe historical waiting revision. No progress/replan/activation/recovery row may\nclear or replace it to bypass the child's terminal/result proof. Stop/close may end\nthe parent's continuation without claiming the wait resolved or the result delivered.\n"
+      },
+      "owner": "BP01",
+      "coverage": "source-inventory-only",
+      "gap": "Not decomposed into or proven as exhaustive atomic predicates; independent BP02/BP03/BP04 owners remain."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:324-329",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md",
+        "first": 324,
+        "last": 329,
+        "sha256": "4952ec008e726ce588606183af1c0f6f3b57456569ef5b9d212c4b6b4a1b6b92",
+        "text": "For root request-stop, the same transaction moves an open WorkOrder to closing and\npublishes its no-new-work restriction. WorkOrder request-cancel is the root\nrequest-stop cancellation branch; it is one transaction, not two competing writers.\nWorkOrder begin-termination is the root request-stop failure/completion branch.\nA root cannot reach stopping or closed while its WorkOrder remains open.\nNo work may start after the root or any ancestor has entered a reduction phase.\n"
+      },
+      "owner": "BP01",
+      "coverage": "source-inventory-only",
+      "gap": "Not decomposed into or proven as exhaustive atomic predicates; independent BP02/BP03/BP04 owners remain."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:331-331",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md",
+        "first": 331,
+        "last": 331,
+        "sha256": "384b243b3550a859d3d0db5558dd40e30b1b9a565148826761b03a0391a4b5e4",
+        "text": "### Termination, cancellation and recovery races\n"
+      },
+      "owner": "BP01",
+      "coverage": "source-inventory-only",
+      "gap": "Not decomposed into or proven as exhaustive atomic predicates; independent BP02/BP03/BP04 owners remain."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:333-341",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md",
+        "first": 333,
+        "last": 341,
+        "sha256": "c1e060705d98d197c562f988d7c70f56684941d36b897453a8df909c5a75fed5",
+        "text": "Closing a run requires its declared local completion/failure/cancellation evidence,\nall owned invocation/dispatch outcomes reconciled, every descendant closed, exact\nresult source cuts (or explicit no-result branch), and applicable resource/ownership\ncleanup obligations conclusively satisfied. Known failed cleanup also blocks closure\nuntil its owning authority establishes the required safe convergence. Every child, including an optional-result\nchild, must relinquish execution ownership. Closure cannot release accounting or\ncapacity rights by assertion. The applicable source owner supplies actual release/\ncleanup knowledge. Unknown cleanup or possibly dispatched work keeps stopping/closing\nunresolved; a timer does not promote it to failed, cancelled or succeeded.\n"
+      },
+      "owner": "BP01",
+      "coverage": "source-inventory-only",
+      "gap": "Not decomposed into or proven as exhaustive atomic predicates; independent BP02/BP03/BP04 owners remain."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:343-350",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md",
+        "first": 343,
+        "last": 350,
+        "sha256": "31ae6503dd24e8b41eca19e3db5632bb7465b6c045f275f7818bd650dae3126e",
+        "text": "At the successful close comparison, choose failed when an authoritative failure\nconclusively defeats a required criterion; otherwise choose cancelled when a current\napplicable cancellation restriction was committed before that comparison; otherwise\nchoose succeeded only when every immutable required criterion is proven satisfied.\nA child cancelled solely by the same ancestor cancellation is not on that fact alone\na conclusive failure; an independent required failure remains visible and takes\nprecedence. Missing knowledge yields no terminal revision. A declined/refused\noperation request is not itself proof that the execution failed.\n"
+      },
+      "owner": "BP01",
+      "coverage": "source-inventory-only",
+      "gap": "Not decomposed into or proven as exhaustive atomic predicates; independent BP02/BP03/BP04 owners remain."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:352-358",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md",
+        "first": 352,
+        "last": 358,
+        "sha256": "9e92ecdb247a51b94dd19e31f00ec7537a303cdf4113f3f450e18b38b4c8debf",
+        "text": "Cancellation on an already stopping run is a current authorized record-drain update\nthat adds the non-removable cancellation restriction. It never removes an established\nfailure or an earlier restriction. Cancellation and close compare the same current\nrun/WorkOrder key, so exactly one wins; the loser re-evaluates current state with a\nnew decision unless replaying an already committed disposition. Cancellation of a\nclosed run is a no-transition denial, not a new cancelled revision. Reductions apply\nat every new effect boundary; in-flight effects still need BP04 convergence.\n"
+      },
+      "owner": "BP01",
+      "coverage": "source-inventory-only",
+      "gap": "Not decomposed into or proven as exhaustive atomic predicates; independent BP02/BP03/BP04 owners remain."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:360-366",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md",
+        "first": 360,
+        "last": 366,
+        "sha256": "d7e3716fdd5f2db5eb070534171e090dfadb2d1d8c940cd5fce95dffac6a2793",
+        "text": "Parent/child and WorkOrder terminal propagation references the committed child/root\nrevisions and explicit tree cut. Propagation may be retried by durable intents, but\nonly the parent/WorkOrder's own successful comparison writes its result. Late child\noutputs cannot resurrect a stopped/closed ancestor or widen its rights. Conflicting\nlate evidence is retained and blocks affected future result consumption pending\ngoverned investigation; it cannot rewrite a historical terminal outcome or restart\nthe closed identity. A separately admitted new WorkOrder is a new execution.\n"
+      },
+      "owner": "BP01",
+      "coverage": "source-inventory-only",
+      "gap": "Not decomposed into or proven as exhaustive atomic predicates; independent BP02/BP03/BP04 owners remain."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:368-371",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md",
+        "first": 368,
+        "last": 371,
+        "sha256": "4fa80b8223520370dd262d7ee4f4d6b17ba7aaecd0814af42838f93ffa53c6e8",
+        "text": "Execution closure is not Accounting finalization, Artifact eligibility/delivery,\nGate success, production approval or proof of zero usage. Durable accounting source\nobligations and late-usage correction/reopening continue under BP03/BP04 after an\nexecution closes; no execution state erases them or claims their completion.\n"
+      },
+      "owner": "BP01",
+      "coverage": "source-inventory-only",
+      "gap": "Not decomposed into or proven as exhaustive atomic predicates; independent BP02/BP03/BP04 owners remain."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:373-379",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md",
+        "first": 373,
+        "last": 379,
+        "sha256": "09aaaee9c8205590542d20ca88013162bfc82ff98ae4d1e3254ba9f239c4ac05",
+        "text": "Physical loss and wall-clock timeout do not themselves apply transitions. Recovery\nfirst narrows the old boundary through request-suspend/confirm-suspend; a crash in\neither phase remains there until authoritative reconciliation. A crash before the\nresume transaction commits leaves the checkpoint unconsumed; a crash after commit\nreplays the same claimed successor. A second crash cannot consume that checkpoint\nagain: recovery of the new revision must first create a distinct checkpoint. Unknown\nresume-commit knowledge must resolve the claim before issuing a new continuation.\n"
+      },
+      "owner": "BP01",
+      "coverage": "source-inventory-only",
+      "gap": "Not decomposed into or proven as exhaustive atomic predicates; independent BP02/BP03/BP04 owners remain."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:381-381",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md",
+        "first": 381,
+        "last": 381,
+        "sha256": "ba846bd4bc18a453eace27a96230ee78a8b8d1ffcb439f7787c3a94a92294121",
+        "text": "### Required execution-state cases\n"
+      },
+      "owner": "BP01",
+      "coverage": "source-inventory-only",
+      "gap": "Not decomposed into or proven as exhaustive atomic predicates; independent BP02/BP03/BP04 owners remain."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:383-394",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md",
+        "first": 383,
+        "last": 394,
+        "sha256": "16dcb2c9c1c2b284f692e1e1e7da2491d9e5d92e667f4622ebda62a41f6474ef",
+        "text": "Each matrix operation requires a positive case plus wrong identity/Digest/lineage,\nmissing/stale current input, denied/unresolved decision, expected-current race and\nsame-idempotency/different-payload cases. Every unlisted source/target phase pair,\nincluding closed-to-active and open-to-closed, must reject without new state.\nRequired cases additionally cover one admitted creation/one root; atomic missing\nmember; A/B/C separation; direct-child handoff versus all forbidden relatives;\nnon-expanding spawn; ancestor cancellation before descendant dispatch; independent\nfailure versus inherited cancellation; suspend with unfenced old owner; resume twice\nand crash before/after claim; recovery with unknown migration/effect; root/WorkOrder\nclose races; optional versus required child results; cleanup uncertainty; late usage\nwithout execution reopening; and late callback/client transport state as nonauthority.\nThese are required Contract/runtime tests, not a claim that this document ran them.\n"
+      },
+      "owner": "BP01",
+      "coverage": "source-inventory-only",
+      "gap": "Not decomposed into or proven as exhaustive atomic predicates; independent BP02/BP03/BP04 owners remain."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/DECISIONS.md:672-672",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/DECISIONS.md",
+        "first": 672,
+        "last": 672,
+        "sha256": "07b633bdcc6e132bb3139107027bd1ea0f6ebc30fec3dbb8ed06c537962c8edb",
+        "text": "<!-- ADR-CANONICAL-START:ADR-BP01-002-R1 -->\n"
+      },
+      "owner": "BP01",
+      "coverage": "source-inventory-only",
+      "gap": "Not decomposed into or proven as exhaustive atomic predicates; independent BP02/BP03/BP04 owners remain."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/DECISIONS.md:673-673",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/DECISIONS.md",
+        "first": 673,
+        "last": 673,
+        "sha256": "81b35520eec8b1db18b83e17725cfe0261789911b951fd730c4f2bc90f1f98d9",
+        "text": "## WorkOrder and AgentRun transition semantics\n"
+      },
+      "owner": "BP01",
+      "coverage": "source-inventory-only",
+      "gap": "Not decomposed into or proven as exhaustive atomic predicates; independent BP02/BP03/BP04 owners remain."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/DECISIONS.md:675-676",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/DECISIONS.md",
+        "first": 675,
+        "last": 676,
+        "sha256": "ca150dce3ea944efa24f3156f86f256349e94bd0b36987cd1e57364df48b4b43",
+        "text": "- Decision Revision identity: `ADR-BP01-002-R1`\n- Owner: BP01 execution architecture\n"
+      },
+      "owner": "BP01",
+      "coverage": "source-inventory-only",
+      "gap": "Not decomposed into or proven as exhaustive atomic predicates; independent BP02/BP03/BP04 owners remain."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/DECISIONS.md:678-678",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/DECISIONS.md",
+        "first": 678,
+        "last": 678,
+        "sha256": "0ced6dc0eb2d42153be7b3fbba02f666e228424eb51c876541466e60f44c14e7",
+        "text": "### Decision\n"
+      },
+      "owner": "BP01",
+      "coverage": "source-inventory-only",
+      "gap": "Not decomposed into or proven as exhaustive atomic predicates; independent BP02/BP03/BP04 owners remain."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/DECISIONS.md:680-683",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/DECISIONS.md",
+        "first": 680,
+        "last": 683,
+        "sha256": "b6f6419bae4d29f6abaeb1b8890de84e79bb540c53e93a98d90443c69569cb5e",
+        "text": "WorkOrder and AgentRun are related but distinct governed facts. A WorkOrder is\ncreated only by an accepted admission decision; AgentRun is the governed execution\nnode. Neither a Runtime callback nor a model response may directly update either\nfact's current state.\n"
+      },
+      "owner": "BP01",
+      "coverage": "source-inventory-only",
+      "gap": "Not decomposed into or proven as exhaustive atomic predicates; independent BP02/BP03/BP04 owners remain."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/DECISIONS.md:685-690",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/DECISIONS.md",
+        "first": 685,
+        "last": 690,
+        "sha256": "8fea73f4924d07a667273a0253b2e3ec4b0e79c92774d834f0213d7553467e47",
+        "text": "An applied transition binds one expected predecessor, one authorized decision,\none resulting immutable revision, the corresponding current slot update, causal\nreferences, and durable publication intent. Creation uses a planned\nidentity/expected-absent comparison; a later applied transition uses an\nexpected-current comparison. Only a successful compare-and-write produces a new\nstate revision or generation.\n"
+      },
+      "owner": "BP01",
+      "coverage": "source-inventory-only",
+      "gap": "Not decomposed into or proven as exhaustive atomic predicates; independent BP02/BP03/BP04 owners remain."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/DECISIONS.md:692-696",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/DECISIONS.md",
+        "first": 692,
+        "last": 696,
+        "sha256": "c13db9054f81c2f47036147a026cf6ad0581acc005bd72230da128bb166bb3c2",
+        "text": "The three outcomes remain separate: an applied A path updates state; a denied B\npath may perform compare-only validation without writing state; and a denied C\npath may append a decision-audit entry under its own ordering rule. A denial never\nfabricates an applied state or reuses a state-generation sequence as an audit\nsequence.\n"
+      },
+      "owner": "BP01",
+      "coverage": "source-inventory-only",
+      "gap": "Not decomposed into or proven as exhaustive atomic predicates; independent BP02/BP03/BP04 owners remain."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/DECISIONS.md:698-698",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/DECISIONS.md",
+        "first": 698,
+        "last": 698,
+        "sha256": "6ada0427b79caa1a4544a0235e680f8bdc3c415552c724050d554b1f9f98cab1",
+        "text": "### Consequences\n"
+      },
+      "owner": "BP01",
+      "coverage": "source-inventory-only",
+      "gap": "Not decomposed into or proven as exhaustive atomic predicates; independent BP02/BP03/BP04 owners remain."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/DECISIONS.md:700-706",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/DECISIONS.md",
+        "first": 700,
+        "last": 706,
+        "sha256": "66a39e769b7397c3de97b827df64dcd892c7e26a6ab761323fbcfb1c4235631f",
+        "text": "- Duplicate, stale, cross-lineage, or conflicting requests are rejected or\n  resolved by their existing idempotency decision; they do not create a second\n  successful successor.\n- State-machine detail remains BP01 architecture, while capability completion and\n  transport-attempt convergence remain respectively BP02 and BP04 concerns.\n- A plan, replan, or active-input update cannot expand grant, policy, scope, or\n  Accounting Authority-owned budget or capacity authorization.\n"
+      },
+      "owner": "BP01",
+      "coverage": "source-inventory-only",
+      "gap": "Not decomposed into or proven as exhaustive atomic predicates; independent BP02/BP03/BP04 owners remain."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/DECISIONS.md:3265-3265",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/DECISIONS.md",
+        "first": 3265,
+        "last": 3265,
+        "sha256": "95d67a5aa16a4817cd5d6f2c8bede75e1117897b408c97e98ec6a3fc5dd0266a",
+        "text": "<!-- ADR-CANONICAL-START:ADR-BP01-009-R1 -->\n"
+      },
+      "owner": "BP01",
+      "coverage": "source-inventory-only",
+      "gap": "Not decomposed into or proven as exhaustive atomic predicates; independent BP02/BP03/BP04 owners remain."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/DECISIONS.md:3266-3266",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/DECISIONS.md",
+        "first": 3266,
+        "last": 3266,
+        "sha256": "0ebd33f3d833904a4c4708300eaed8ab3aa5ef46d57c7450854ff8e0b1596870",
+        "text": "## Closed WorkOrder and AgentRun state machines\n"
+      },
+      "owner": "BP01",
+      "coverage": "source-inventory-only",
+      "gap": "Not decomposed into or proven as exhaustive atomic predicates; independent BP02/BP03/BP04 owners remain."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/DECISIONS.md:3268-3269",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/DECISIONS.md",
+        "first": 3268,
+        "last": 3269,
+        "sha256": "4802ac9b5f423f75ed60191af359ec6e08ea164cff8222f8a56d33fe499bdc11",
+        "text": "- Decision Revision identity: `ADR-BP01-009-R1`\n- Owner: BP01 execution architecture\n"
+      },
+      "owner": "BP01",
+      "coverage": "source-inventory-only",
+      "gap": "Not decomposed into or proven as exhaustive atomic predicates; independent BP02/BP03/BP04 owners remain."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/DECISIONS.md:3271-3271",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/DECISIONS.md",
+        "first": 3271,
+        "last": 3271,
+        "sha256": "0ced6dc0eb2d42153be7b3fbba02f666e228424eb51c876541466e60f44c14e7",
+        "text": "### Decision\n"
+      },
+      "owner": "BP01",
+      "coverage": "source-inventory-only",
+      "gap": "Not decomposed into or proven as exhaustive atomic predicates; independent BP02/BP03/BP04 owners remain."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/DECISIONS.md:3273-3275",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/DECISIONS.md",
+        "first": 3273,
+        "last": 3275,
+        "sha256": "136ba1d9fe5db48be7dc4ec0bd0877fb4253547a20972ca46d7853ce069c4171",
+        "text": "Adopt member 02's Closed execution-state semantics as the exact completion of\nBP01-002-R1, BP01-003-R1 and BP01-007-R1. Prior CAS, A/B/C, contraction, source-cut,\nRecovery, Context/Workspace and sole-owner rules remain required.\n"
+      },
+      "owner": "BP01",
+      "coverage": "source-inventory-only",
+      "gap": "Not decomposed into or proven as exhaustive atomic predicates; independent BP02/BP03/BP04 owners remain."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/DECISIONS.md:3277-3282",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/DECISIONS.md",
+        "first": 3277,
+        "last": 3282,
+        "sha256": "40a14b9e2851ae41a0687945f44b643f731f8120504644a0186eefd3a10f3fbf",
+        "text": "WorkOrder phases are open, closing and closed. AgentRun phases are ready, running,\nwaiting, suspending, suspended, stopping and closed. Only closed carries succeeded,\nfailed or cancelled; unresolved is explicit nonterminal knowledge. Member 02's\nmatrices are closed: unlisted edges and all terminal resurrection reject. Immutable\ncompletion criteria belong to the bounded execution input, not a framework state,\nmandatory planning engine, generic policy interpreter or new Kernel type promotion.\n"
+      },
+      "owner": "BP01",
+      "coverage": "source-inventory-only",
+      "gap": "Not decomposed into or proven as exhaustive atomic predicates; independent BP02/BP03/BP04 owners remain."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/DECISIONS.md:3284-3298",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/DECISIONS.md",
+        "first": 3284,
+        "last": 3298,
+        "sha256": "9990369f0cc4ab535ea3983cbbcfe0e429d97a436f96a008795833b55dff6a3c",
+        "text": "BP01 serializes its WorkOrder tree authority key. Admission consumption/root creation,\nSpawn, direct-child Handoff, root termination/WorkOrder restriction and checkpoint\ncontinuation have their explicit atomic members. Other owners' grants, accounting,\nContext, physical resource and transport decisions remain referenced inputs.\nOnly successful comparison creates a state generation; denied compare and denied\naudit outcomes remain distinct. Replay preserves the existing disposition.\nAdmission consumption requires the current admitted decision, not a second invented\noperation authorization. Requested continuation/control uses its exact BP03 authority;\npure BP01 convergence records cessation without renewing business rights. Current\nBP03 handling still governs consumed evidence, and every new cleanup or external\neffect separately needs current authorization and BP04 predicates. BP01 alone assigns\nexecution ownership generation; BP04 supplies Lease/Fencing facts.\nHandoff's unconsumed wait binds the exact direct child's closed terminal/result cut.\nProgress or a callback cannot wake the parent, and checkpoint recovery preserves\nthat obligation by restoring waiting rather than bypassing it through activation.\n"
+      },
+      "owner": "BP01",
+      "coverage": "source-inventory-only",
+      "gap": "Not decomposed into or proven as exhaustive atomic predicates; independent BP02/BP03/BP04 owners remain."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/DECISIONS.md:3300-3306",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/DECISIONS.md",
+        "first": 3300,
+        "last": 3306,
+        "sha256": "dc30c25da76c205a9ff680e157b11ade522409e12e2ef240248f931e992136d8",
+        "text": "Pause/recovery first restricts work and quiesces/fences old ownership. Resume claims\none checkpoint once with fresh ownership and exact succeeded migration when needed.\nCancellation remains reduction-only and races terminal closure on the same current\nboundary. Conclusive required failure takes precedence, then previously committed\napplicable cancellation, then proven completion. Missing effects/cleanup knowledge\ncannot create a terminal revision. Every descendant must close before parent/root\nclosure; required versus optional result obligations cannot be changed after results.\n"
+      },
+      "owner": "BP01",
+      "coverage": "source-inventory-only",
+      "gap": "Not decomposed into or proven as exhaustive atomic predicates; independent BP02/BP03/BP04 owners remain."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/DECISIONS.md:3308-3312",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/DECISIONS.md",
+        "first": 3308,
+        "last": 3312,
+        "sha256": "e340149a21cf79e4da937acc1b2788d3547c0b11782886f13b94100397746a54",
+        "text": "Closed execution does not close accounting, create Artifact eligibility, erase late\nusage or prove a Gate. Independent authoritative observations may block future\nconsumption of a disputed result without rewriting historical execution or restoring\nold ownership. Member 02's matrices, predicates and required cases are normative;\nContract encodes them and cannot invent another transition branch.\n"
+      },
+      "owner": "BP01",
+      "coverage": "source-inventory-only",
+      "gap": "Not decomposed into or proven as exhaustive atomic predicates; independent BP02/BP03/BP04 owners remain."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/DECISIONS.md:3314-3314",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/DECISIONS.md",
+        "first": 3314,
+        "last": 3314,
+        "sha256": "2456d711eb51d48e4f6f6ca1266870911fea525515036f036fe067f432c73a02",
+        "text": "### Alternatives and consequences\n"
+      },
+      "owner": "BP01",
+      "coverage": "source-inventory-only",
+      "gap": "Not decomposed into or proven as exhaustive atomic predicates; independent BP02/BP03/BP04 owners remain."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/DECISIONS.md:3316-3320",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/DECISIONS.md",
+        "first": 3316,
+        "last": 3320,
+        "sha256": "a9f92073cf51d5df98555cccf6397c0a9be923241f7df4f5c71eca57832397b4",
+        "text": "Delegating lifecycle to a workflow engine or inferring it from callbacks is rejected\nbecause it creates replaceability and sole-writer gaps. An unqualified running/done\nBoolean loses waiting, quiescence, unknown effects and terminal-race meaning. The\nexplicit phases retain these distinctions without selecting a scheduler, database,\nworker architecture or general-purpose state-machine implementation.\n"
+      },
+      "owner": "BP01",
+      "coverage": "source-inventory-only",
+      "gap": "Not decomposed into or proven as exhaustive atomic predicates; independent BP02/BP03/BP04 owners remain."
+    },
+    {
+      "id": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/DECISIONS.md:3322-3326",
+      "source": {
+        "file": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/DECISIONS.md",
+        "first": 3322,
+        "last": 3326,
+        "sha256": "238a0b90028915e4267dc6874ae774b3d9fa37dca4a0682b0b86e64478bfb2c5",
+        "text": "One WorkOrder authority key has serialization cost; distributed Application designs\nmust preserve its logical atomicity. External uncertainty may keep stopping/closing\nopen indefinitely until governed reconciliation; this is an honest unresolved state,\nnot a timeout-to-success policy. Full Contract conformance and real crash/fencing/\ncleanup tests remain future work and are not established by architecture acceptance.\n"
+      },
+      "owner": "BP01",
+      "coverage": "source-inventory-only",
+      "gap": "Not decomposed into or proven as exhaustive atomic predicates; independent BP02/BP03/BP04 owners remain."
+    }
+  ],
+  "rows": [
+    {
+      "operation": "wo.create",
+      "source_unit": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:261-261",
+      "cells": [
+        "create",
+        "absent",
+        "open",
+        "One current BP03 `admitted` decision for the exact planned WorkOrder, unconsumed under this key; claim WorkOrder and planned root AgentRun together, root ready, exact initial non-expanding grant/accounting refs, criteria and initial cuts, admission consumption and both publication intents. No capacity reservation or grant is created by this row."
+      ],
+      "coverage": "matrix-routing-and-common-application-only",
+      "schema": [
+        "#/$defs/request/properties/operation/enum/0",
+        "#/$defs/request/allOf/0/then/properties/data",
+        "#/$defs/request/properties/idempotency",
+        "#/$defs/request/properties/operation",
+        "#/$defs/request/properties/workorder",
+        "#/$defs/request/properties/run",
+        "#/$defs/request/properties/peer",
+        "#/$defs/request/properties/lineage",
+        "#/$defs/request/properties/actor",
+        "#/$defs/request/properties/control",
+        "#/$defs/request/properties/expected",
+        "#/$defs/request/properties/data",
+        "#/$defs/request/properties/result_phases"
+      ],
+      "declaration": "WO_EDGES.create",
+      "consumers": [
+        "Machine.apply",
+        "Machine._transition",
+        "required_roles"
+      ],
+      "tests": [
+        "test_all_matrix_operations_have_literal_oracle_requirements",
+        "test_every_positive_row_common_binding_decision_race_and_replay_negatives",
+        "test_missing_or_stale_authority_and_each_predicate_fail_for_every_operation"
+      ],
+      "fixtures": [
+        {
+          "fixture": "spec/contract/candidates/execution_v1/fixtures/traces.json",
+          "trace": "success-and-workorder-convergence",
+          "step": 0,
+          "expected": {
+            "disposition": "applied",
+            "phase": "open"
+          }
+        },
+        {
+          "fixture": "spec/contract/candidates/execution_v1/fixtures/traces.json",
+          "trace": "cancel-after-stop",
+          "step": 0,
+          "expected": {
+            "disposition": "applied",
+            "phase": "open"
+          }
+        },
+        {
+          "fixture": "spec/contract/candidates/execution_v1/fixtures/traces.json",
+          "trace": "failure-survives-cancellation",
+          "step": 0,
+          "expected": {
+            "disposition": "applied",
+            "phase": "open"
+          }
+        },
+        {
+          "fixture": "spec/contract/candidates/execution_v1/fixtures/traces.json",
+          "trace": "pause-recovery-new-ownership",
+          "step": 0,
+          "expected": {
+            "disposition": "applied",
+            "phase": "open"
+          }
+        },
+        {
+          "fixture": "spec/contract/candidates/execution_v1/fixtures/traces.json",
+          "trace": "handoff-child-terminal-before-parent-wakeup",
+          "step": 0,
+          "expected": {
+            "disposition": "applied",
+            "phase": "open"
+          }
+        },
+        {
+          "fixture": "spec/contract/candidates/execution_v1/fixtures/traces.json",
+          "trace": "unknown-physical-knowledge-keeps-stopping",
+          "step": 0,
+          "expected": {
+            "disposition": "applied",
+            "phase": "open"
+          }
+        },
+        {
+          "fixture": "spec/contract/candidates/execution_v1/fixtures/traces.json",
+          "trace": "explicit-ancestor-cancellation-propagation",
+          "step": 0,
+          "expected": {
+            "disposition": "applied",
+            "phase": "open"
+          }
+        }
+      ],
+      "external_inputs": "Protected fixture BP03/BP04/BP02 oracles, not authenticated live producers."
+    },
+    {
+      "operation": "wo.request-cancel",
+      "source_unit": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:262-262",
+      "cells": [
+        "request-cancel",
+        "open/closing",
+        "closing",
+        "Current authorized exact control command or applicable BP03 reduction-only intervention; root must not be closed; atomically apply root request-stop or, if already stopping, record-drain, plus a cancellation restriction to the whole tree; record root/WorkOrder successors and bounded propagation intents. No child is silently marked closed."
+      ],
+      "coverage": "matrix-routing-and-common-application-only",
+      "schema": [
+        "#/$defs/request/properties/operation/enum/14",
+        "#/$defs/request/allOf/14/then/properties/data",
+        "#/$defs/request/properties/idempotency",
+        "#/$defs/request/properties/operation",
+        "#/$defs/request/properties/workorder",
+        "#/$defs/request/properties/run",
+        "#/$defs/request/properties/peer",
+        "#/$defs/request/properties/lineage",
+        "#/$defs/request/properties/actor",
+        "#/$defs/request/properties/control",
+        "#/$defs/request/properties/expected",
+        "#/$defs/request/properties/data",
+        "#/$defs/request/properties/result_phases"
+      ],
+      "declaration": "WO_EDGES.request-cancel",
+      "consumers": [
+        "Machine.apply",
+        "Machine._transition",
+        "required_roles"
+      ],
+      "tests": [
+        "test_all_matrix_operations_have_literal_oracle_requirements",
+        "test_every_positive_row_common_binding_decision_race_and_replay_negatives",
+        "test_missing_or_stale_authority_and_each_predicate_fail_for_every_operation"
+      ],
+      "fixtures": [
+        {
+          "fixture": "spec/contract/candidates/execution_v1/fixtures/traces.json",
+          "trace": "cancel-after-stop",
+          "step": 2,
+          "expected": {
+            "disposition": "applied",
+            "phase": "closing"
+          }
+        },
+        {
+          "fixture": "spec/contract/candidates/execution_v1/fixtures/traces.json",
+          "trace": "explicit-ancestor-cancellation-propagation",
+          "step": 3,
+          "expected": {
+            "disposition": "applied",
+            "phase": "closing"
+          }
+        }
+      ],
+      "external_inputs": "Protected fixture BP03/BP04/BP02 oracles, not authenticated live producers."
+    },
+    {
+      "operation": "wo.begin-termination",
+      "source_unit": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:263-263",
+      "cells": [
+        "begin-termination",
+        "open",
+        "closing",
+        "Root request-stop for conclusive failure or satisfied completion; atomically apply root stopping and WorkOrder no-new-work restriction, termination reason/source cut and both publication intents. A callback, client disconnect or delivery receipt cannot substitute for that decision."
+      ],
+      "coverage": "matrix-routing-and-common-application-only",
+      "schema": [
+        "#/$defs/request/properties/operation/enum/15",
+        "#/$defs/request/allOf/15/then/properties/data",
+        "#/$defs/request/properties/idempotency",
+        "#/$defs/request/properties/operation",
+        "#/$defs/request/properties/workorder",
+        "#/$defs/request/properties/run",
+        "#/$defs/request/properties/peer",
+        "#/$defs/request/properties/lineage",
+        "#/$defs/request/properties/actor",
+        "#/$defs/request/properties/control",
+        "#/$defs/request/properties/expected",
+        "#/$defs/request/properties/data",
+        "#/$defs/request/properties/result_phases"
+      ],
+      "declaration": "WO_EDGES.begin-termination",
+      "consumers": [
+        "Machine.apply",
+        "Machine._transition",
+        "required_roles"
+      ],
+      "tests": [
+        "test_all_matrix_operations_have_literal_oracle_requirements",
+        "test_every_positive_row_common_binding_decision_race_and_replay_negatives",
+        "test_missing_or_stale_authority_and_each_predicate_fail_for_every_operation"
+      ],
+      "fixtures": [
+        {
+          "fixture": "spec/contract/candidates/execution_v1/fixtures/traces.json",
+          "trace": "success-and-workorder-convergence",
+          "step": 6,
+          "expected": {
+            "disposition": "applied",
+            "phase": "closing"
+          }
+        },
+        {
+          "fixture": "spec/contract/candidates/execution_v1/fixtures/traces.json",
+          "trace": "failure-survives-cancellation",
+          "step": 1,
+          "expected": {
+            "disposition": "applied",
+            "phase": "closing"
+          }
+        }
+      ],
+      "external_inputs": "Protected fixture BP03/BP04/BP02 oracles, not authenticated live producers."
+    },
+    {
+      "operation": "wo.record-convergence",
+      "source_unit": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:264-264",
+      "cells": [
+        "record-convergence",
+        "closing",
+        "closing",
+        "A newly governed source/convergence decision updates the exact tree/obligation cut; no new work, new child, changed criteria, invented receipt or positive inference from missing knowledge."
+      ],
+      "coverage": "matrix-routing-and-common-application-only",
+      "schema": [
+        "#/$defs/request/properties/operation/enum/16",
+        "#/$defs/request/allOf/16/then/properties/data",
+        "#/$defs/request/properties/idempotency",
+        "#/$defs/request/properties/operation",
+        "#/$defs/request/properties/workorder",
+        "#/$defs/request/properties/run",
+        "#/$defs/request/properties/peer",
+        "#/$defs/request/properties/lineage",
+        "#/$defs/request/properties/actor",
+        "#/$defs/request/properties/control",
+        "#/$defs/request/properties/expected",
+        "#/$defs/request/properties/data",
+        "#/$defs/request/properties/result_phases"
+      ],
+      "declaration": "WO_EDGES.record-convergence",
+      "consumers": [
+        "Machine.apply",
+        "Machine._transition",
+        "required_roles"
+      ],
+      "tests": [
+        "test_all_matrix_operations_have_literal_oracle_requirements",
+        "test_every_positive_row_common_binding_decision_race_and_replay_negatives",
+        "test_missing_or_stale_authority_and_each_predicate_fail_for_every_operation"
+      ],
+      "fixtures": [
+        {
+          "fixture": "spec/contract/candidates/execution_v1/fixtures/traces.json",
+          "trace": "success-and-workorder-convergence",
+          "step": 8,
+          "expected": {
+            "disposition": "applied",
+            "phase": "closing"
+          }
+        }
+      ],
+      "external_inputs": "Protected fixture BP03/BP04/BP02 oracles, not authenticated live producers."
+    },
+    {
+      "operation": "wo.close",
+      "source_unit": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:265-265",
+      "cells": [
+        "close",
+        "closing",
+        "closed",
+        "Root and every admitted descendant are closed, all execution terminal predicates below resolve, and exact root outcome is propagated; compare the whole required tree/current cut and write the one WorkOrder terminal revision/publication."
+      ],
+      "coverage": "matrix-routing-and-common-application-only",
+      "schema": [
+        "#/$defs/request/properties/operation/enum/17",
+        "#/$defs/request/allOf/17/then/properties/data",
+        "#/$defs/request/properties/idempotency",
+        "#/$defs/request/properties/operation",
+        "#/$defs/request/properties/workorder",
+        "#/$defs/request/properties/run",
+        "#/$defs/request/properties/peer",
+        "#/$defs/request/properties/lineage",
+        "#/$defs/request/properties/actor",
+        "#/$defs/request/properties/control",
+        "#/$defs/request/properties/expected",
+        "#/$defs/request/properties/data",
+        "#/$defs/request/properties/result_phases"
+      ],
+      "declaration": "WO_EDGES.close",
+      "consumers": [
+        "Machine.apply",
+        "Machine._transition",
+        "required_roles"
+      ],
+      "tests": [
+        "test_all_matrix_operations_have_literal_oracle_requirements",
+        "test_every_positive_row_common_binding_decision_race_and_replay_negatives",
+        "test_missing_or_stale_authority_and_each_predicate_fail_for_every_operation"
+      ],
+      "fixtures": [
+        {
+          "fixture": "spec/contract/candidates/execution_v1/fixtures/traces.json",
+          "trace": "success-and-workorder-convergence",
+          "step": 10,
+          "expected": {
+            "disposition": "applied",
+            "phase": "closed",
+            "outcome": "succeeded"
+          }
+        },
+        {
+          "fixture": "spec/contract/candidates/execution_v1/fixtures/traces.json",
+          "trace": "cancel-after-stop",
+          "step": 4,
+          "expected": {
+            "disposition": "applied",
+            "phase": "closed",
+            "outcome": "cancelled"
+          }
+        },
+        {
+          "fixture": "spec/contract/candidates/execution_v1/fixtures/traces.json",
+          "trace": "failure-survives-cancellation",
+          "step": 4,
+          "expected": {
+            "disposition": "applied",
+            "phase": "closed",
+            "outcome": "failed"
+          }
+        },
+        {
+          "fixture": "spec/contract/candidates/execution_v1/fixtures/traces.json",
+          "trace": "handoff-child-terminal-before-parent-wakeup",
+          "step": 10,
+          "expected": {
+            "disposition": "applied",
+            "phase": "closed",
+            "outcome": "succeeded"
+          }
+        },
+        {
+          "fixture": "spec/contract/candidates/execution_v1/fixtures/traces.json",
+          "trace": "explicit-ancestor-cancellation-propagation",
+          "step": 7,
+          "expected": {
+            "disposition": "applied",
+            "phase": "closed",
+            "outcome": "cancelled"
+          }
+        }
+      ],
+      "external_inputs": "Protected fixture BP03/BP04/BP02 oracles, not authenticated live producers."
+    },
+    {
+      "operation": "run.create-root",
+      "source_unit": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:283-283",
+      "cells": [
+        "create-root",
+        "absent",
+        "ready",
+        "Only inside the WorkOrder create transaction; no independent root creation."
+      ],
+      "coverage": "matrix-routing-and-common-application-only",
+      "schema": [
+        "#/$defs/request/properties/operation/enum/1",
+        "#/$defs/request/allOf/1/then/properties/data",
+        "#/$defs/request/properties/idempotency",
+        "#/$defs/request/properties/operation",
+        "#/$defs/request/properties/workorder",
+        "#/$defs/request/properties/run",
+        "#/$defs/request/properties/peer",
+        "#/$defs/request/properties/lineage",
+        "#/$defs/request/properties/actor",
+        "#/$defs/request/properties/control",
+        "#/$defs/request/properties/expected",
+        "#/$defs/request/properties/data",
+        "#/$defs/request/properties/result_phases"
+      ],
+      "declaration": "RUN_EDGES.create-root",
+      "consumers": [
+        "Machine.apply",
+        "Machine._transition",
+        "required_roles"
+      ],
+      "tests": [
+        "test_all_matrix_operations_have_literal_oracle_requirements",
+        "test_creation_is_one_pair_and_admission_replay_cannot_create_second_root"
+      ],
+      "fixtures": [
+        {
+          "fixture": "spec/contract/candidates/execution_v1/fixtures/traces.json",
+          "trace": "success-and-workorder-convergence",
+          "step": 1,
+          "expected": {
+            "disposition": "denied",
+            "phase": "ready",
+            "code": "root-only-inside-create"
+          }
+        }
+      ],
+      "external_inputs": "Protected fixture BP03/BP04/BP02 oracles, not authenticated live producers."
+    },
+    {
+      "operation": "run.spawn",
+      "source_unit": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:284-284",
+      "cells": [
+        "spawn",
+        "absent",
+        "ready",
+        "Parent running, WorkOrder open, all ancestors permit new work; exact authorized SpawnDecision and expected-current parent plus expected-absent child; contract child grant/accounting refs and required-result role within parent criteria; atomically parent successor with child binding, child initial revision/current slot, identity claim and both publication intents."
+      ],
+      "coverage": "matrix-routing-and-common-application-only",
+      "schema": [
+        "#/$defs/request/properties/operation/enum/2",
+        "#/$defs/request/allOf/2/then/properties/data",
+        "#/$defs/request/properties/idempotency",
+        "#/$defs/request/properties/operation",
+        "#/$defs/request/properties/workorder",
+        "#/$defs/request/properties/run",
+        "#/$defs/request/properties/peer",
+        "#/$defs/request/properties/lineage",
+        "#/$defs/request/properties/actor",
+        "#/$defs/request/properties/control",
+        "#/$defs/request/properties/expected",
+        "#/$defs/request/properties/data",
+        "#/$defs/request/properties/result_phases"
+      ],
+      "declaration": "RUN_EDGES.spawn",
+      "consumers": [
+        "Machine.apply",
+        "Machine._transition",
+        "required_roles"
+      ],
+      "tests": [
+        "test_all_matrix_operations_have_literal_oracle_requirements",
+        "test_every_positive_row_common_binding_decision_race_and_replay_negatives",
+        "test_missing_or_stale_authority_and_each_predicate_fail_for_every_operation"
+      ],
+      "fixtures": [
+        {
+          "fixture": "spec/contract/candidates/execution_v1/fixtures/traces.json",
+          "trace": "handoff-child-terminal-before-parent-wakeup",
+          "step": 2,
+          "expected": {
+            "disposition": "applied",
+            "phase": "ready"
+          }
+        },
+        {
+          "fixture": "spec/contract/candidates/execution_v1/fixtures/traces.json",
+          "trace": "explicit-ancestor-cancellation-propagation",
+          "step": 2,
+          "expected": {
+            "disposition": "applied",
+            "phase": "ready"
+          }
+        }
+      ],
+      "external_inputs": "Protected fixture BP03/BP04/BP02 oracles, not authenticated live producers."
+    },
+    {
+      "operation": "run.activate",
+      "source_unit": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:285-285",
+      "cells": [
+        "activate",
+        "ready",
+        "running",
+        "First ownership assignment, or the current ownership already assigned by resume, with applicable current BP04 Lease/fencing, authorization, exact source cuts, grants/accounting and required Capability predicates; no ancestor suspending/suspended/stopping/closed or WorkOrder closing/closed. No actual dispatch is implied."
+      ],
+      "coverage": "matrix-routing-and-common-application-only",
+      "schema": [
+        "#/$defs/request/properties/operation/enum/3",
+        "#/$defs/request/allOf/3/then/properties/data",
+        "#/$defs/request/properties/idempotency",
+        "#/$defs/request/properties/operation",
+        "#/$defs/request/properties/workorder",
+        "#/$defs/request/properties/run",
+        "#/$defs/request/properties/peer",
+        "#/$defs/request/properties/lineage",
+        "#/$defs/request/properties/actor",
+        "#/$defs/request/properties/control",
+        "#/$defs/request/properties/expected",
+        "#/$defs/request/properties/data",
+        "#/$defs/request/properties/result_phases"
+      ],
+      "declaration": "RUN_EDGES.activate",
+      "consumers": [
+        "Machine.apply",
+        "Machine._transition",
+        "required_roles"
+      ],
+      "tests": [
+        "test_all_matrix_operations_have_literal_oracle_requirements",
+        "test_every_positive_row_common_binding_decision_race_and_replay_negatives",
+        "test_missing_or_stale_authority_and_each_predicate_fail_for_every_operation"
+      ],
+      "fixtures": [
+        {
+          "fixture": "spec/contract/candidates/execution_v1/fixtures/traces.json",
+          "trace": "success-and-workorder-convergence",
+          "step": 2,
+          "expected": {
+            "disposition": "applied",
+            "phase": "running"
+          }
+        },
+        {
+          "fixture": "spec/contract/candidates/execution_v1/fixtures/traces.json",
+          "trace": "pause-recovery-new-ownership",
+          "step": 1,
+          "expected": {
+            "disposition": "applied",
+            "phase": "running"
+          }
+        },
+        {
+          "fixture": "spec/contract/candidates/execution_v1/fixtures/traces.json",
+          "trace": "pause-recovery-new-ownership",
+          "step": 5,
+          "expected": {
+            "disposition": "applied",
+            "phase": "running"
+          }
+        },
+        {
+          "fixture": "spec/contract/candidates/execution_v1/fixtures/traces.json",
+          "trace": "handoff-child-terminal-before-parent-wakeup",
+          "step": 1,
+          "expected": {
+            "disposition": "applied",
+            "phase": "running"
+          }
+        },
+        {
+          "fixture": "spec/contract/candidates/execution_v1/fixtures/traces.json",
+          "trace": "explicit-ancestor-cancellation-propagation",
+          "step": 1,
+          "expected": {
+            "disposition": "applied",
+            "phase": "running"
+          }
+        }
+      ],
+      "external_inputs": "Protected fixture BP03/BP04/BP02 oracles, not authenticated live producers."
+    },
+    {
+      "operation": "run.await",
+      "source_unit": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:286-286",
+      "cells": [
+        "await",
+        "running",
+        "waiting",
+        "Exact governed wait condition and source/side-effect cut, with pending effects explicitly identified; it grants no automatic timeout completion or replay."
+      ],
+      "coverage": "matrix-routing-and-common-application-only",
+      "schema": [
+        "#/$defs/request/properties/operation/enum/4",
+        "#/$defs/request/allOf/4/then/properties/data",
+        "#/$defs/request/properties/idempotency",
+        "#/$defs/request/properties/operation",
+        "#/$defs/request/properties/workorder",
+        "#/$defs/request/properties/run",
+        "#/$defs/request/properties/peer",
+        "#/$defs/request/properties/lineage",
+        "#/$defs/request/properties/actor",
+        "#/$defs/request/properties/control",
+        "#/$defs/request/properties/expected",
+        "#/$defs/request/properties/data",
+        "#/$defs/request/properties/result_phases"
+      ],
+      "declaration": "RUN_EDGES.await",
+      "consumers": [
+        "Machine.apply",
+        "Machine._transition",
+        "required_roles"
+      ],
+      "tests": [
+        "test_all_matrix_operations_have_literal_oracle_requirements",
+        "test_every_positive_row_common_binding_decision_race_and_replay_negatives",
+        "test_missing_or_stale_authority_and_each_predicate_fail_for_every_operation"
+      ],
+      "fixtures": [
+        {
+          "fixture": "spec/contract/candidates/execution_v1/fixtures/traces.json",
+          "trace": "success-and-workorder-convergence",
+          "step": 4,
+          "expected": {
+            "disposition": "applied",
+            "phase": "waiting"
+          }
+        }
+      ],
+      "external_inputs": "Protected fixture BP03/BP04/BP02 oracles, not authenticated live producers."
+    },
+    {
+      "operation": "run.continue-wait",
+      "source_unit": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:287-287",
+      "cells": [
+        "continue-wait",
+        "waiting",
+        "running",
+        "Required event/decision has resolved the exact wait condition; for Handoff, only the bound direct-child closed terminal/result cut may resolve it as specified below. Current owner/fencing, cuts and authorization remain valid; pending dispatch is not silently resent. Otherwise use suspension/recovery, not the old owner."
+      ],
+      "coverage": "matrix-routing-and-common-application-only",
+      "schema": [
+        "#/$defs/request/properties/operation/enum/5",
+        "#/$defs/request/allOf/5/then/properties/data",
+        "#/$defs/request/properties/idempotency",
+        "#/$defs/request/properties/operation",
+        "#/$defs/request/properties/workorder",
+        "#/$defs/request/properties/run",
+        "#/$defs/request/properties/peer",
+        "#/$defs/request/properties/lineage",
+        "#/$defs/request/properties/actor",
+        "#/$defs/request/properties/control",
+        "#/$defs/request/properties/expected",
+        "#/$defs/request/properties/data",
+        "#/$defs/request/properties/result_phases"
+      ],
+      "declaration": "RUN_EDGES.continue-wait",
+      "consumers": [
+        "Machine.apply",
+        "Machine._transition",
+        "required_roles"
+      ],
+      "tests": [
+        "test_all_matrix_operations_have_literal_oracle_requirements",
+        "test_every_positive_row_common_binding_decision_race_and_replay_negatives",
+        "test_missing_or_stale_authority_and_each_predicate_fail_for_every_operation"
+      ],
+      "fixtures": [
+        {
+          "fixture": "spec/contract/candidates/execution_v1/fixtures/traces.json",
+          "trace": "success-and-workorder-convergence",
+          "step": 5,
+          "expected": {
+            "disposition": "applied",
+            "phase": "running"
+          }
+        },
+        {
+          "fixture": "spec/contract/candidates/execution_v1/fixtures/traces.json",
+          "trace": "handoff-child-terminal-before-parent-wakeup",
+          "step": 4,
+          "expected": {
+            "disposition": "unresolved",
+            "phase": "waiting",
+            "code": "handoff-not-terminal"
+          }
+        },
+        {
+          "fixture": "spec/contract/candidates/execution_v1/fixtures/traces.json",
+          "trace": "handoff-child-terminal-before-parent-wakeup",
+          "step": 7,
+          "expected": {
+            "disposition": "applied",
+            "phase": "running"
+          }
+        }
+      ],
+      "external_inputs": "Protected fixture BP03/BP04/BP02 oracles, not authenticated live producers."
+    },
+    {
+      "operation": "run.record-progress",
+      "source_unit": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:288-288",
+      "cells": [
+        "record-progress",
+        "ready/running/waiting",
+        "same phase",
+        "Exact authorized source/input update within immutable criteria; preserve phase and ownership generation, except the new state revision generation; cannot expand rights or bypass a lifecycle edge."
+      ],
+      "coverage": "matrix-routing-and-common-application-only",
+      "schema": [
+        "#/$defs/request/properties/operation/enum/6",
+        "#/$defs/request/allOf/6/then/properties/data",
+        "#/$defs/request/properties/idempotency",
+        "#/$defs/request/properties/operation",
+        "#/$defs/request/properties/workorder",
+        "#/$defs/request/properties/run",
+        "#/$defs/request/properties/peer",
+        "#/$defs/request/properties/lineage",
+        "#/$defs/request/properties/actor",
+        "#/$defs/request/properties/control",
+        "#/$defs/request/properties/expected",
+        "#/$defs/request/properties/data",
+        "#/$defs/request/properties/result_phases"
+      ],
+      "declaration": "RUN_EDGES.record-progress",
+      "consumers": [
+        "Machine.apply",
+        "Machine._transition",
+        "required_roles"
+      ],
+      "tests": [
+        "test_all_matrix_operations_have_literal_oracle_requirements",
+        "test_every_positive_row_common_binding_decision_race_and_replay_negatives",
+        "test_missing_or_stale_authority_and_each_predicate_fail_for_every_operation"
+      ],
+      "fixtures": [
+        {
+          "fixture": "spec/contract/candidates/execution_v1/fixtures/traces.json",
+          "trace": "success-and-workorder-convergence",
+          "step": 3,
+          "expected": {
+            "disposition": "applied",
+            "phase": "running"
+          }
+        }
+      ],
+      "external_inputs": "Protected fixture BP03/BP04/BP02 oracles, not authenticated live producers."
+    },
+    {
+      "operation": "run.handoff",
+      "source_unit": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:289-289",
+      "cells": [
+        "handoff",
+        "parent running and direct child ready",
+        "parent waiting and child running",
+        "One exact HandoffDecision, child activation predicates including first ownership assignment if absent and current applicable fencing; atomically both successors, transferred responsibility, the exact child-bound Handoff wait obligation below and both publication intents. No second active consumer; other descendants/siblings/ancestors/self/cross-tree targets reject."
+      ],
+      "coverage": "matrix-routing-and-common-application-only",
+      "schema": [
+        "#/$defs/request/properties/operation/enum/7",
+        "#/$defs/request/allOf/7/then/properties/data",
+        "#/$defs/request/properties/idempotency",
+        "#/$defs/request/properties/operation",
+        "#/$defs/request/properties/workorder",
+        "#/$defs/request/properties/run",
+        "#/$defs/request/properties/peer",
+        "#/$defs/request/properties/lineage",
+        "#/$defs/request/properties/actor",
+        "#/$defs/request/properties/control",
+        "#/$defs/request/properties/expected",
+        "#/$defs/request/properties/data",
+        "#/$defs/request/properties/result_phases"
+      ],
+      "declaration": "RUN_EDGES.handoff",
+      "consumers": [
+        "Machine.apply",
+        "Machine._transition",
+        "required_roles"
+      ],
+      "tests": [
+        "test_all_matrix_operations_have_literal_oracle_requirements",
+        "test_every_positive_row_common_binding_decision_race_and_replay_negatives",
+        "test_missing_or_stale_authority_and_each_predicate_fail_for_every_operation"
+      ],
+      "fixtures": [
+        {
+          "fixture": "spec/contract/candidates/execution_v1/fixtures/traces.json",
+          "trace": "handoff-child-terminal-before-parent-wakeup",
+          "step": 3,
+          "expected": {
+            "disposition": "applied",
+            "phase": "waiting"
+          }
+        }
+      ],
+      "external_inputs": "Protected fixture BP03/BP04/BP02 oracles, not authenticated live producers."
+    },
+    {
+      "operation": "run.request-suspend",
+      "source_unit": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:290-290",
+      "cells": [
+        "request-suspend",
+        "ready/running/waiting",
+        "suspending",
+        "Exact authorized pause or recovery decision, or applicable BP03 reduction-only intervention; immediately disallow new work for this subtree and publish governed fence/drain requests. Worker loss is evidence for a decision, not a state write."
+      ],
+      "coverage": "matrix-routing-and-common-application-only",
+      "schema": [
+        "#/$defs/request/properties/operation/enum/8",
+        "#/$defs/request/allOf/8/then/properties/data",
+        "#/$defs/request/properties/idempotency",
+        "#/$defs/request/properties/operation",
+        "#/$defs/request/properties/workorder",
+        "#/$defs/request/properties/run",
+        "#/$defs/request/properties/peer",
+        "#/$defs/request/properties/lineage",
+        "#/$defs/request/properties/actor",
+        "#/$defs/request/properties/control",
+        "#/$defs/request/properties/expected",
+        "#/$defs/request/properties/data",
+        "#/$defs/request/properties/result_phases"
+      ],
+      "declaration": "RUN_EDGES.request-suspend",
+      "consumers": [
+        "Machine.apply",
+        "Machine._transition",
+        "required_roles"
+      ],
+      "tests": [
+        "test_all_matrix_operations_have_literal_oracle_requirements",
+        "test_every_positive_row_common_binding_decision_race_and_replay_negatives",
+        "test_missing_or_stale_authority_and_each_predicate_fail_for_every_operation"
+      ],
+      "fixtures": [
+        {
+          "fixture": "spec/contract/candidates/execution_v1/fixtures/traces.json",
+          "trace": "pause-recovery-new-ownership",
+          "step": 2,
+          "expected": {
+            "disposition": "applied",
+            "phase": "suspending"
+          }
+        }
+      ],
+      "external_inputs": "Protected fixture BP03/BP04/BP02 oracles, not authenticated live producers."
+    },
+    {
+      "operation": "run.confirm-suspend",
+      "source_unit": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:291-291",
+      "cells": [
+        "confirm-suspend",
+        "suspending",
+        "suspended",
+        "Known old execution ownership fenced or never active, descendants quiescent under their own suspension/closure decisions, and one exact checkpoint/source cut; atomically create checkpoint bound to the preceding AgentRun revision and store that checkpoint ref in the suspended successor. Unknown prior effects stay explicitly unknown in it."
+      ],
+      "coverage": "matrix-routing-and-common-application-only",
+      "schema": [
+        "#/$defs/request/properties/operation/enum/9",
+        "#/$defs/request/allOf/9/then/properties/data",
+        "#/$defs/request/properties/idempotency",
+        "#/$defs/request/properties/operation",
+        "#/$defs/request/properties/workorder",
+        "#/$defs/request/properties/run",
+        "#/$defs/request/properties/peer",
+        "#/$defs/request/properties/lineage",
+        "#/$defs/request/properties/actor",
+        "#/$defs/request/properties/control",
+        "#/$defs/request/properties/expected",
+        "#/$defs/request/properties/data",
+        "#/$defs/request/properties/result_phases"
+      ],
+      "declaration": "RUN_EDGES.confirm-suspend",
+      "consumers": [
+        "Machine.apply",
+        "Machine._transition",
+        "required_roles"
+      ],
+      "tests": [
+        "test_all_matrix_operations_have_literal_oracle_requirements",
+        "test_every_positive_row_common_binding_decision_race_and_replay_negatives",
+        "test_missing_or_stale_authority_and_each_predicate_fail_for_every_operation"
+      ],
+      "fixtures": [
+        {
+          "fixture": "spec/contract/candidates/execution_v1/fixtures/traces.json",
+          "trace": "pause-recovery-new-ownership",
+          "step": 3,
+          "expected": {
+            "disposition": "applied",
+            "phase": "suspended"
+          }
+        }
+      ],
+      "external_inputs": "Protected fixture BP03/BP04/BP02 oracles, not authenticated live producers."
+    },
+    {
+      "operation": "run.resume",
+      "source_unit": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:292-292",
+      "cells": [
+        "resume",
+        "suspended",
+        "ready/waiting",
+        "One current BP01 recovery decision, exact unused checkpoint bound to this suspended revision's predecessor, current Context/History/Workspace/cuts and applicable authorization, new/current BP04 Lease and Fencing inputs, and exact latest reconciled succeeded migration if needed; the BP01 transaction assigns a fresh BP01 execution-ownership generation, consumes the checkpoint's unique continuation claim and creates one successor/publication. Resume to waiting if the checkpoint retains an unconsumed wait obligation, otherwise ready. Never reuse old ownership or old fencing."
+      ],
+      "coverage": "matrix-routing-and-common-application-only",
+      "schema": [
+        "#/$defs/request/properties/operation/enum/10",
+        "#/$defs/request/allOf/10/then/properties/data",
+        "#/$defs/request/properties/idempotency",
+        "#/$defs/request/properties/operation",
+        "#/$defs/request/properties/workorder",
+        "#/$defs/request/properties/run",
+        "#/$defs/request/properties/peer",
+        "#/$defs/request/properties/lineage",
+        "#/$defs/request/properties/actor",
+        "#/$defs/request/properties/control",
+        "#/$defs/request/properties/expected",
+        "#/$defs/request/properties/data",
+        "#/$defs/request/properties/result_phases"
+      ],
+      "declaration": "RUN_EDGES.resume",
+      "consumers": [
+        "Machine.apply",
+        "Machine._transition",
+        "required_roles"
+      ],
+      "tests": [
+        "test_all_matrix_operations_have_literal_oracle_requirements",
+        "test_every_positive_row_common_binding_decision_race_and_replay_negatives",
+        "test_missing_or_stale_authority_and_each_predicate_fail_for_every_operation"
+      ],
+      "fixtures": [
+        {
+          "fixture": "spec/contract/candidates/execution_v1/fixtures/traces.json",
+          "trace": "pause-recovery-new-ownership",
+          "step": 4,
+          "expected": {
+            "disposition": "applied",
+            "phase": "ready"
+          }
+        }
+      ],
+      "external_inputs": "Protected fixture BP03/BP04/BP02 oracles, not authenticated live producers."
+    },
+    {
+      "operation": "run.request-stop",
+      "source_unit": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:293-293",
+      "cells": [
+        "request-stop",
+        "ready/running/waiting/suspending/suspended",
+        "stopping",
+        "Current authorized cancellation, conclusive execution-failure decision or satisfied-completion decision; immediately prohibit new work for the subtree, bind termination reasons/source cut, publish drain/child-control intents. Completed output alone cannot apply this operation."
+      ],
+      "coverage": "matrix-routing-and-common-application-only",
+      "schema": [
+        "#/$defs/request/properties/operation/enum/11",
+        "#/$defs/request/allOf/11/then/properties/data",
+        "#/$defs/request/properties/idempotency",
+        "#/$defs/request/properties/operation",
+        "#/$defs/request/properties/workorder",
+        "#/$defs/request/properties/run",
+        "#/$defs/request/properties/peer",
+        "#/$defs/request/properties/lineage",
+        "#/$defs/request/properties/actor",
+        "#/$defs/request/properties/control",
+        "#/$defs/request/properties/expected",
+        "#/$defs/request/properties/data",
+        "#/$defs/request/properties/result_phases"
+      ],
+      "declaration": "RUN_EDGES.request-stop",
+      "consumers": [
+        "Machine.apply",
+        "Machine._transition",
+        "required_roles"
+      ],
+      "tests": [
+        "test_all_matrix_operations_have_literal_oracle_requirements",
+        "test_every_positive_row_common_binding_decision_race_and_replay_negatives",
+        "test_missing_or_stale_authority_and_each_predicate_fail_for_every_operation"
+      ],
+      "fixtures": [
+        {
+          "fixture": "spec/contract/candidates/execution_v1/fixtures/traces.json",
+          "trace": "cancel-after-stop",
+          "step": 1,
+          "expected": {
+            "disposition": "applied",
+            "phase": "stopping"
+          }
+        },
+        {
+          "fixture": "spec/contract/candidates/execution_v1/fixtures/traces.json",
+          "trace": "pause-recovery-new-ownership",
+          "step": 6,
+          "expected": {
+            "disposition": "applied",
+            "phase": "stopping"
+          }
+        },
+        {
+          "fixture": "spec/contract/candidates/execution_v1/fixtures/traces.json",
+          "trace": "handoff-child-terminal-before-parent-wakeup",
+          "step": 5,
+          "expected": {
+            "disposition": "applied",
+            "phase": "stopping"
+          }
+        },
+        {
+          "fixture": "spec/contract/candidates/execution_v1/fixtures/traces.json",
+          "trace": "handoff-child-terminal-before-parent-wakeup",
+          "step": 8,
+          "expected": {
+            "disposition": "applied",
+            "phase": "stopping"
+          }
+        },
+        {
+          "fixture": "spec/contract/candidates/execution_v1/fixtures/traces.json",
+          "trace": "unknown-physical-knowledge-keeps-stopping",
+          "step": 1,
+          "expected": {
+            "disposition": "applied",
+            "phase": "stopping"
+          }
+        },
+        {
+          "fixture": "spec/contract/candidates/execution_v1/fixtures/traces.json",
+          "trace": "explicit-ancestor-cancellation-propagation",
+          "step": 4,
+          "expected": {
+            "disposition": "applied",
+            "phase": "stopping"
+          }
+        }
+      ],
+      "external_inputs": "Protected fixture BP03/BP04/BP02 oracles, not authenticated live producers."
+    },
+    {
+      "operation": "run.record-drain",
+      "source_unit": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:294-294",
+      "cells": [
+        "record-drain",
+        "stopping",
+        "stopping",
+        "Exact governed result/reconciliation/cleanup update, preserving no-new-work and cancellation restrictions; changes only bound closure knowledge/reasons, never creates new business work or erases a failed branch."
+      ],
+      "coverage": "matrix-routing-and-common-application-only",
+      "schema": [
+        "#/$defs/request/properties/operation/enum/12",
+        "#/$defs/request/allOf/12/then/properties/data",
+        "#/$defs/request/properties/idempotency",
+        "#/$defs/request/properties/operation",
+        "#/$defs/request/properties/workorder",
+        "#/$defs/request/properties/run",
+        "#/$defs/request/properties/peer",
+        "#/$defs/request/properties/lineage",
+        "#/$defs/request/properties/actor",
+        "#/$defs/request/properties/control",
+        "#/$defs/request/properties/expected",
+        "#/$defs/request/properties/data",
+        "#/$defs/request/properties/result_phases"
+      ],
+      "declaration": "RUN_EDGES.record-drain",
+      "consumers": [
+        "Machine.apply",
+        "Machine._transition",
+        "required_roles"
+      ],
+      "tests": [
+        "test_all_matrix_operations_have_literal_oracle_requirements",
+        "test_every_positive_row_common_binding_decision_race_and_replay_negatives",
+        "test_missing_or_stale_authority_and_each_predicate_fail_for_every_operation"
+      ],
+      "fixtures": [
+        {
+          "fixture": "spec/contract/candidates/execution_v1/fixtures/traces.json",
+          "trace": "success-and-workorder-convergence",
+          "step": 7,
+          "expected": {
+            "disposition": "applied",
+            "phase": "stopping"
+          }
+        },
+        {
+          "fixture": "spec/contract/candidates/execution_v1/fixtures/traces.json",
+          "trace": "failure-survives-cancellation",
+          "step": 2,
+          "expected": {
+            "disposition": "applied",
+            "phase": "stopping"
+          }
+        },
+        {
+          "fixture": "spec/contract/candidates/execution_v1/fixtures/traces.json",
+          "trace": "unknown-physical-knowledge-keeps-stopping",
+          "step": 4,
+          "expected": {
+            "disposition": "applied",
+            "phase": "stopping"
+          }
+        }
+      ],
+      "external_inputs": "Protected fixture BP03/BP04/BP02 oracles, not authenticated live producers."
+    },
+    {
+      "operation": "run.close",
+      "source_unit": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md:295-295",
+      "cells": [
+        "close",
+        "stopping",
+        "closed",
+        "All execution terminal predicates resolve; choose the exact outcome by the rule below, consume expected-current and publish one immutable terminal result."
+      ],
+      "coverage": "matrix-routing-and-common-application-only",
+      "schema": [
+        "#/$defs/request/properties/operation/enum/13",
+        "#/$defs/request/allOf/13/then/properties/data",
+        "#/$defs/request/properties/idempotency",
+        "#/$defs/request/properties/operation",
+        "#/$defs/request/properties/workorder",
+        "#/$defs/request/properties/run",
+        "#/$defs/request/properties/peer",
+        "#/$defs/request/properties/lineage",
+        "#/$defs/request/properties/actor",
+        "#/$defs/request/properties/control",
+        "#/$defs/request/properties/expected",
+        "#/$defs/request/properties/data",
+        "#/$defs/request/properties/result_phases"
+      ],
+      "declaration": "RUN_EDGES.close",
+      "consumers": [
+        "Machine.apply",
+        "Machine._transition",
+        "required_roles"
+      ],
+      "tests": [
+        "test_all_matrix_operations_have_literal_oracle_requirements",
+        "test_every_positive_row_common_binding_decision_race_and_replay_negatives",
+        "test_missing_or_stale_authority_and_each_predicate_fail_for_every_operation"
+      ],
+      "fixtures": [
+        {
+          "fixture": "spec/contract/candidates/execution_v1/fixtures/traces.json",
+          "trace": "success-and-workorder-convergence",
+          "step": 9,
+          "expected": {
+            "disposition": "applied",
+            "phase": "closed",
+            "outcome": "succeeded"
+          }
+        },
+        {
+          "fixture": "spec/contract/candidates/execution_v1/fixtures/traces.json",
+          "trace": "cancel-after-stop",
+          "step": 3,
+          "expected": {
+            "disposition": "applied",
+            "phase": "closed",
+            "outcome": "cancelled"
+          }
+        },
+        {
+          "fixture": "spec/contract/candidates/execution_v1/fixtures/traces.json",
+          "trace": "failure-survives-cancellation",
+          "step": 3,
+          "expected": {
+            "disposition": "applied",
+            "phase": "closed",
+            "outcome": "failed"
+          }
+        },
+        {
+          "fixture": "spec/contract/candidates/execution_v1/fixtures/traces.json",
+          "trace": "pause-recovery-new-ownership",
+          "step": 7,
+          "expected": {
+            "disposition": "applied",
+            "phase": "closed",
+            "outcome": "succeeded"
+          }
+        },
+        {
+          "fixture": "spec/contract/candidates/execution_v1/fixtures/traces.json",
+          "trace": "handoff-child-terminal-before-parent-wakeup",
+          "step": 6,
+          "expected": {
+            "disposition": "applied",
+            "phase": "closed",
+            "outcome": "succeeded"
+          }
+        },
+        {
+          "fixture": "spec/contract/candidates/execution_v1/fixtures/traces.json",
+          "trace": "handoff-child-terminal-before-parent-wakeup",
+          "step": 9,
+          "expected": {
+            "disposition": "applied",
+            "phase": "closed",
+            "outcome": "succeeded"
+          }
+        },
+        {
+          "fixture": "spec/contract/candidates/execution_v1/fixtures/traces.json",
+          "trace": "unknown-physical-knowledge-keeps-stopping",
+          "step": 2,
+          "expected": {
+            "disposition": "unresolved",
+            "phase": "stopping",
+            "code": "predicate-effects"
+          }
+        },
+        {
+          "fixture": "spec/contract/candidates/execution_v1/fixtures/traces.json",
+          "trace": "unknown-physical-knowledge-keeps-stopping",
+          "step": 3,
+          "expected": {
+            "disposition": "denied",
+            "phase": "stopping",
+            "code": "predicate-cleanup"
+          }
+        },
+        {
+          "fixture": "spec/contract/candidates/execution_v1/fixtures/traces.json",
+          "trace": "unknown-physical-knowledge-keeps-stopping",
+          "step": 5,
+          "expected": {
+            "disposition": "applied",
+            "phase": "closed",
+            "outcome": "succeeded"
+          }
+        },
+        {
+          "fixture": "spec/contract/candidates/execution_v1/fixtures/traces.json",
+          "trace": "explicit-ancestor-cancellation-propagation",
+          "step": 5,
+          "expected": {
+            "disposition": "applied",
+            "phase": "closed",
+            "outcome": "cancelled"
+          }
+        },
+        {
+          "fixture": "spec/contract/candidates/execution_v1/fixtures/traces.json",
+          "trace": "explicit-ancestor-cancellation-propagation",
+          "step": 6,
+          "expected": {
+            "disposition": "applied",
+            "phase": "closed",
+            "outcome": "cancelled"
+          }
+        }
+      ],
+      "external_inputs": "Protected fixture BP03/BP04/BP02 oracles, not authenticated live producers."
+    }
+  ],
+  "schema_fields": {
+    "#/$defs/request/properties/operation/enum/0": {
+      "file": "spec/contract/candidates/execution_v1/schemas/execution.schema.json",
+      "value": "wo.create",
+      "evidence": "shape-only"
+    },
+    "#/$defs/request/allOf/0/then/properties/data": {
+      "file": "spec/contract/candidates/execution_v1/schemas/execution.schema.json",
+      "value": {
+        "type": "object",
+        "properties": {
+          "criteria": {
+            "type": "object",
+            "properties": {
+              "ref": {
+                "$ref": "#/$defs/ref"
+              },
+              "purpose": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              "allow_no_result": {
+                "type": "boolean"
+              },
+              "child_roles": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "role": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256
+                    },
+                    "required": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "role",
+                    "required"
+                  ],
+                  "additionalProperties": false
+                },
+                "maxItems": 128
+              }
+            },
+            "required": [
+              "ref",
+              "purpose",
+              "allow_no_result",
+              "child_roles"
+            ],
+            "additionalProperties": false
+          },
+          "grant": {
+            "$ref": "#/$defs/ref"
+          },
+          "accounting": {
+            "$ref": "#/$defs/ref"
+          },
+          "cuts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/ref"
+            },
+            "maxItems": 128
+          }
+        },
+        "required": [
+          "criteria",
+          "grant",
+          "accounting",
+          "cuts"
+        ],
+        "additionalProperties": false
+      },
+      "evidence": "shape-only"
+    },
+    "#/$defs/request/properties/idempotency": {
+      "file": "spec/contract/candidates/execution_v1/schemas/execution.schema.json",
+      "value": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 256
+      },
+      "evidence": "shape-only"
+    },
+    "#/$defs/request/properties/operation": {
+      "file": "spec/contract/candidates/execution_v1/schemas/execution.schema.json",
+      "value": {
+        "enum": [
+          "wo.create",
+          "run.create-root",
+          "run.spawn",
+          "run.activate",
+          "run.await",
+          "run.continue-wait",
+          "run.record-progress",
+          "run.handoff",
+          "run.request-suspend",
+          "run.confirm-suspend",
+          "run.resume",
+          "run.request-stop",
+          "run.record-drain",
+          "run.close",
+          "wo.request-cancel",
+          "wo.begin-termination",
+          "wo.record-convergence",
+          "wo.close"
+        ]
+      },
+      "evidence": "shape-only"
+    },
+    "#/$defs/request/properties/workorder": {
+      "file": "spec/contract/candidates/execution_v1/schemas/execution.schema.json",
+      "value": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 256
+      },
+      "evidence": "shape-only"
+    },
+    "#/$defs/request/properties/run": {
+      "file": "spec/contract/candidates/execution_v1/schemas/execution.schema.json",
+      "value": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 256
+      },
+      "evidence": "shape-only"
+    },
+    "#/$defs/request/properties/peer": {
+      "file": "spec/contract/candidates/execution_v1/schemas/execution.schema.json",
+      "value": {
+        "anyOf": [
+          {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "evidence": "shape-only"
+    },
+    "#/$defs/request/properties/lineage": {
+      "file": "spec/contract/candidates/execution_v1/schemas/execution.schema.json",
+      "value": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "minItems": 4,
+        "maxItems": 4
+      },
+      "evidence": "shape-only"
+    },
+    "#/$defs/request/properties/actor": {
+      "file": "spec/contract/candidates/execution_v1/schemas/execution.schema.json",
+      "value": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 256
+      },
+      "evidence": "shape-only"
+    },
+    "#/$defs/request/properties/control": {
+      "file": "spec/contract/candidates/execution_v1/schemas/execution.schema.json",
+      "value": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "authority": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              "sequence": {
+                "type": "string",
+                "pattern": "^(0|[1-9][0-9]{0,19})$",
+                "minLength": 1,
+                "maxLength": 20,
+                "not": {
+                  "pattern": "[^0-9]"
+                }
+              }
+            },
+            "required": [
+              "authority",
+              "sequence"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "evidence": "shape-only"
+    },
+    "#/$defs/request/properties/expected": {
+      "file": "spec/contract/candidates/execution_v1/schemas/execution.schema.json",
+      "value": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/ref"
+        },
+        "maxItems": 128
+      },
+      "evidence": "shape-only"
+    },
+    "#/$defs/request/properties/data": {
+      "file": "spec/contract/candidates/execution_v1/schemas/execution.schema.json",
+      "value": {},
+      "evidence": "shape-only"
+    },
+    "#/$defs/request/properties/result_phases": {
+      "file": "spec/contract/candidates/execution_v1/schemas/execution.schema.json",
+      "value": {
+        "type": "array",
+        "maxItems": 2,
+        "minItems": 1,
+        "items": {
+          "type": "object",
+          "required": [
+            "kind",
+            "id",
+            "phase"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "enum": [
+                "workorder",
+                "run"
+              ]
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "phase": {
+              "enum": [
+                "open",
+                "closing",
+                "closed",
+                "ready",
+                "running",
+                "waiting",
+                "suspending",
+                "suspended",
+                "stopping"
+              ]
+            }
+          }
+        }
+      },
+      "evidence": "shape-only"
+    },
+    "#/$defs/request/properties/operation/enum/14": {
+      "file": "spec/contract/candidates/execution_v1/schemas/execution.schema.json",
+      "value": "wo.request-cancel",
+      "evidence": "shape-only"
+    },
+    "#/$defs/request/allOf/14/then/properties/data": {
+      "file": "spec/contract/candidates/execution_v1/schemas/execution.schema.json",
+      "value": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "enum": [
+              "control",
+              "intervention"
+            ]
+          },
+          "cancellation_source": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ref"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "mode",
+          "cancellation_source"
+        ],
+        "additionalProperties": false
+      },
+      "evidence": "shape-only"
+    },
+    "#/$defs/request/properties/operation/enum/15": {
+      "file": "spec/contract/candidates/execution_v1/schemas/execution.schema.json",
+      "value": "wo.begin-termination",
+      "evidence": "shape-only"
+    },
+    "#/$defs/request/allOf/15/then/properties/data": {
+      "file": "spec/contract/candidates/execution_v1/schemas/execution.schema.json",
+      "value": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "enum": [
+              "failure",
+              "complete"
+            ]
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "additionalProperties": false
+      },
+      "evidence": "shape-only"
+    },
+    "#/$defs/request/properties/operation/enum/16": {
+      "file": "spec/contract/candidates/execution_v1/schemas/execution.schema.json",
+      "value": "wo.record-convergence",
+      "evidence": "shape-only"
+    },
+    "#/$defs/request/allOf/16/then/properties/data": {
+      "file": "spec/contract/candidates/execution_v1/schemas/execution.schema.json",
+      "value": {
+        "type": "object",
+        "properties": {
+          "cuts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/ref"
+            },
+            "maxItems": 128
+          }
+        },
+        "required": [
+          "cuts"
+        ],
+        "additionalProperties": false
+      },
+      "evidence": "shape-only"
+    },
+    "#/$defs/request/properties/operation/enum/17": {
+      "file": "spec/contract/candidates/execution_v1/schemas/execution.schema.json",
+      "value": "wo.close",
+      "evidence": "shape-only"
+    },
+    "#/$defs/request/allOf/17/then/properties/data": {
+      "file": "spec/contract/candidates/execution_v1/schemas/execution.schema.json",
+      "value": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "evidence": "shape-only"
+    },
+    "#/$defs/request/properties/operation/enum/1": {
+      "file": "spec/contract/candidates/execution_v1/schemas/execution.schema.json",
+      "value": "run.create-root",
+      "evidence": "shape-only"
+    },
+    "#/$defs/request/allOf/1/then/properties/data": {
+      "file": "spec/contract/candidates/execution_v1/schemas/execution.schema.json",
+      "value": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "evidence": "shape-only"
+    },
+    "#/$defs/request/properties/operation/enum/2": {
+      "file": "spec/contract/candidates/execution_v1/schemas/execution.schema.json",
+      "value": "run.spawn",
+      "evidence": "shape-only"
+    },
+    "#/$defs/request/allOf/2/then/properties/data": {
+      "file": "spec/contract/candidates/execution_v1/schemas/execution.schema.json",
+      "value": {
+        "type": "object",
+        "properties": {
+          "criteria": {
+            "type": "object",
+            "properties": {
+              "ref": {
+                "$ref": "#/$defs/ref"
+              },
+              "purpose": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              "allow_no_result": {
+                "type": "boolean"
+              },
+              "child_roles": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "role": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256
+                    },
+                    "required": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "role",
+                    "required"
+                  ],
+                  "additionalProperties": false
+                },
+                "maxItems": 128
+              }
+            },
+            "required": [
+              "ref",
+              "purpose",
+              "allow_no_result",
+              "child_roles"
+            ],
+            "additionalProperties": false
+          },
+          "grant": {
+            "$ref": "#/$defs/ref"
+          },
+          "accounting": {
+            "$ref": "#/$defs/ref"
+          },
+          "cuts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/ref"
+            },
+            "maxItems": 128
+          },
+          "role": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        },
+        "required": [
+          "criteria",
+          "grant",
+          "accounting",
+          "cuts",
+          "role"
+        ],
+        "additionalProperties": false
+      },
+      "evidence": "shape-only"
+    },
+    "#/$defs/request/properties/operation/enum/3": {
+      "file": "spec/contract/candidates/execution_v1/schemas/execution.schema.json",
+      "value": "run.activate",
+      "evidence": "shape-only"
+    },
+    "#/$defs/request/allOf/3/then/properties/data": {
+      "file": "spec/contract/candidates/execution_v1/schemas/execution.schema.json",
+      "value": {
+        "type": "object",
+        "properties": {
+          "fencing": {
+            "$ref": "#/$defs/ref"
+          }
+        },
+        "required": [
+          "fencing"
+        ],
+        "additionalProperties": false
+      },
+      "evidence": "shape-only"
+    },
+    "#/$defs/request/properties/operation/enum/4": {
+      "file": "spec/contract/candidates/execution_v1/schemas/execution.schema.json",
+      "value": "run.await",
+      "evidence": "shape-only"
+    },
+    "#/$defs/request/allOf/4/then/properties/data": {
+      "file": "spec/contract/candidates/execution_v1/schemas/execution.schema.json",
+      "value": {
+        "type": "object",
+        "properties": {
+          "wait": {
+            "$ref": "#/$defs/ref"
+          },
+          "cuts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/ref"
+            },
+            "maxItems": 128
+          }
+        },
+        "required": [
+          "wait",
+          "cuts"
+        ],
+        "additionalProperties": false
+      },
+      "evidence": "shape-only"
+    },
+    "#/$defs/request/properties/operation/enum/5": {
+      "file": "spec/contract/candidates/execution_v1/schemas/execution.schema.json",
+      "value": "run.continue-wait",
+      "evidence": "shape-only"
+    },
+    "#/$defs/request/allOf/5/then/properties/data": {
+      "file": "spec/contract/candidates/execution_v1/schemas/execution.schema.json",
+      "value": {
+        "type": "object",
+        "properties": {
+          "child_result": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ref"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cuts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/ref"
+            },
+            "maxItems": 128
+          }
+        },
+        "required": [
+          "child_result",
+          "cuts"
+        ],
+        "additionalProperties": false
+      },
+      "evidence": "shape-only"
+    },
+    "#/$defs/request/properties/operation/enum/6": {
+      "file": "spec/contract/candidates/execution_v1/schemas/execution.schema.json",
+      "value": "run.record-progress",
+      "evidence": "shape-only"
+    },
+    "#/$defs/request/allOf/6/then/properties/data": {
+      "file": "spec/contract/candidates/execution_v1/schemas/execution.schema.json",
+      "value": {
+        "type": "object",
+        "properties": {
+          "cuts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/ref"
+            },
+            "maxItems": 128
+          }
+        },
+        "required": [
+          "cuts"
+        ],
+        "additionalProperties": false
+      },
+      "evidence": "shape-only"
+    },
+    "#/$defs/request/properties/operation/enum/7": {
+      "file": "spec/contract/candidates/execution_v1/schemas/execution.schema.json",
+      "value": "run.handoff",
+      "evidence": "shape-only"
+    },
+    "#/$defs/request/allOf/7/then/properties/data": {
+      "file": "spec/contract/candidates/execution_v1/schemas/execution.schema.json",
+      "value": {
+        "type": "object",
+        "properties": {
+          "fencing": {
+            "$ref": "#/$defs/ref"
+          },
+          "responsibility": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        },
+        "required": [
+          "fencing",
+          "responsibility"
+        ],
+        "additionalProperties": false
+      },
+      "evidence": "shape-only"
+    },
+    "#/$defs/request/properties/operation/enum/8": {
+      "file": "spec/contract/candidates/execution_v1/schemas/execution.schema.json",
+      "value": "run.request-suspend",
+      "evidence": "shape-only"
+    },
+    "#/$defs/request/allOf/8/then/properties/data": {
+      "file": "spec/contract/candidates/execution_v1/schemas/execution.schema.json",
+      "value": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "enum": [
+              "control",
+              "intervention",
+              "protective"
+            ]
+          }
+        },
+        "required": [
+          "mode"
+        ],
+        "additionalProperties": false
+      },
+      "evidence": "shape-only"
+    },
+    "#/$defs/request/properties/operation/enum/9": {
+      "file": "spec/contract/candidates/execution_v1/schemas/execution.schema.json",
+      "value": "run.confirm-suspend",
+      "evidence": "shape-only"
+    },
+    "#/$defs/request/allOf/9/then/properties/data": {
+      "file": "spec/contract/candidates/execution_v1/schemas/execution.schema.json",
+      "value": {
+        "type": "object",
+        "properties": {
+          "cuts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/ref"
+            },
+            "maxItems": 128
+          }
+        },
+        "required": [
+          "cuts"
+        ],
+        "additionalProperties": false
+      },
+      "evidence": "shape-only"
+    },
+    "#/$defs/request/properties/operation/enum/10": {
+      "file": "spec/contract/candidates/execution_v1/schemas/execution.schema.json",
+      "value": "run.resume",
+      "evidence": "shape-only"
+    },
+    "#/$defs/request/allOf/10/then/properties/data": {
+      "file": "spec/contract/candidates/execution_v1/schemas/execution.schema.json",
+      "value": {
+        "type": "object",
+        "properties": {
+          "checkpoint": {
+            "$ref": "#/$defs/ref"
+          },
+          "fencing": {
+            "$ref": "#/$defs/ref"
+          },
+          "cuts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/ref"
+            },
+            "maxItems": 128
+          },
+          "migration": {
+            "enum": [
+              "not-required",
+              "succeeded",
+              "failed",
+              "unresolved"
+            ]
+          }
+        },
+        "required": [
+          "checkpoint",
+          "fencing",
+          "cuts",
+          "migration"
+        ],
+        "additionalProperties": false
+      },
+      "evidence": "shape-only"
+    },
+    "#/$defs/request/properties/operation/enum/11": {
+      "file": "spec/contract/candidates/execution_v1/schemas/execution.schema.json",
+      "value": "run.request-stop",
+      "evidence": "shape-only"
+    },
+    "#/$defs/request/allOf/11/then/properties/data": {
+      "file": "spec/contract/candidates/execution_v1/schemas/execution.schema.json",
+      "value": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "enum": [
+              "cancel",
+              "failure",
+              "complete"
+            ]
+          },
+          "mode": {
+            "enum": [
+              "control",
+              "intervention",
+              "protective"
+            ]
+          },
+          "cancellation_source": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ref"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "reason",
+          "mode",
+          "cancellation_source"
+        ],
+        "additionalProperties": false
+      },
+      "evidence": "shape-only"
+    },
+    "#/$defs/request/properties/operation/enum/12": {
+      "file": "spec/contract/candidates/execution_v1/schemas/execution.schema.json",
+      "value": "run.record-drain",
+      "evidence": "shape-only"
+    },
+    "#/$defs/request/allOf/12/then/properties/data": {
+      "file": "spec/contract/candidates/execution_v1/schemas/execution.schema.json",
+      "value": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "enum": [
+              "none",
+              "cancel",
+              "failure"
+            ]
+          },
+          "mode": {
+            "enum": [
+              "none",
+              "control",
+              "intervention",
+              "protective"
+            ]
+          },
+          "cuts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/ref"
+            },
+            "maxItems": 128
+          },
+          "cancellation_source": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ref"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "reason",
+          "mode",
+          "cuts",
+          "cancellation_source"
+        ],
+        "additionalProperties": false
+      },
+      "evidence": "shape-only"
+    },
+    "#/$defs/request/properties/operation/enum/13": {
+      "file": "spec/contract/candidates/execution_v1/schemas/execution.schema.json",
+      "value": "run.close",
+      "evidence": "shape-only"
+    },
+    "#/$defs/request/allOf/13/then/properties/data": {
+      "file": "spec/contract/candidates/execution_v1/schemas/execution.schema.json",
+      "value": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ref"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "additionalProperties": false
+      },
+      "evidence": "shape-only"
+    }
+  },
+  "code_symbols": {
+    "Machine._transition": {
+      "file": "spec/contract/candidates/execution_v1/validate_execution.py",
+      "first": 302,
+      "last": 470,
+      "sha256": "ec67fcf94b7b1c1d6d23b44a8bb3375093ac589fc1d2f1cec1b503238378f3dc"
+    },
+    "Machine.apply": {
+      "file": "spec/contract/candidates/execution_v1/validate_execution.py",
+      "first": 186,
+      "last": 230,
+      "sha256": "2482a0be4e3d6e51887bccb3b2260f11ac96d3900acb4815e48c718f938a682b"
+    },
+    "RUN_EDGES.activate": {
+      "file": "spec/contract/candidates/execution_v1/validate_execution.py",
+      "first": 25,
+      "last": 25,
+      "sha256": "00f386501125b8d3b16b38e306bc36636e5115b0cf80abbe2d85344d01ee3391"
+    },
+    "RUN_EDGES.await": {
+      "file": "spec/contract/candidates/execution_v1/validate_execution.py",
+      "first": 25,
+      "last": 25,
+      "sha256": "00f386501125b8d3b16b38e306bc36636e5115b0cf80abbe2d85344d01ee3391"
+    },
+    "RUN_EDGES.close": {
+      "file": "spec/contract/candidates/execution_v1/validate_execution.py",
+      "first": 30,
+      "last": 30,
+      "sha256": "69c16b8884da7cd2b82c1186789b30c8a5f7f86f02363671fcebc1c5736bcbc0"
+    },
+    "RUN_EDGES.confirm-suspend": {
+      "file": "spec/contract/candidates/execution_v1/validate_execution.py",
+      "first": 28,
+      "last": 28,
+      "sha256": "35bcbd1ec011f14a1d8245c20764098d5720bd0b5f681bff59c4f8f178e4c039"
+    },
+    "RUN_EDGES.continue-wait": {
+      "file": "spec/contract/candidates/execution_v1/validate_execution.py",
+      "first": 26,
+      "last": 26,
+      "sha256": "ec5dd27a4a73cf523b31a3e2eec4b59904922394531be0d8a0ba0419533ce88c"
+    },
+    "RUN_EDGES.create-root": {
+      "file": "spec/contract/candidates/execution_v1/validate_execution.py",
+      "first": 24,
+      "last": 24,
+      "sha256": "309859269333eba938811fdd838b2525a03e78b2fe2a3c575484a94976e3391d"
+    },
+    "RUN_EDGES.handoff": {
+      "file": "spec/contract/candidates/execution_v1/validate_execution.py",
+      "first": 27,
+      "last": 27,
+      "sha256": "94473744cd73e6481761f9402335ad7d95d623cdf4d608da3c6472c2752232fd"
+    },
+    "RUN_EDGES.record-drain": {
+      "file": "spec/contract/candidates/execution_v1/validate_execution.py",
+      "first": 30,
+      "last": 30,
+      "sha256": "69c16b8884da7cd2b82c1186789b30c8a5f7f86f02363671fcebc1c5736bcbc0"
+    },
+    "RUN_EDGES.record-progress": {
+      "file": "spec/contract/candidates/execution_v1/validate_execution.py",
+      "first": 26,
+      "last": 26,
+      "sha256": "ec5dd27a4a73cf523b31a3e2eec4b59904922394531be0d8a0ba0419533ce88c"
+    },
+    "RUN_EDGES.request-stop": {
+      "file": "spec/contract/candidates/execution_v1/validate_execution.py",
+      "first": 29,
+      "last": 29,
+      "sha256": "e98cb496bd0805657ebd20332ad489dcf606849d019416cb8374f0df7c9da9c3"
+    },
+    "RUN_EDGES.request-suspend": {
+      "file": "spec/contract/candidates/execution_v1/validate_execution.py",
+      "first": 27,
+      "last": 27,
+      "sha256": "94473744cd73e6481761f9402335ad7d95d623cdf4d608da3c6472c2752232fd"
+    },
+    "RUN_EDGES.resume": {
+      "file": "spec/contract/candidates/execution_v1/validate_execution.py",
+      "first": 28,
+      "last": 28,
+      "sha256": "35bcbd1ec011f14a1d8245c20764098d5720bd0b5f681bff59c4f8f178e4c039"
+    },
+    "RUN_EDGES.spawn": {
+      "file": "spec/contract/candidates/execution_v1/validate_execution.py",
+      "first": 24,
+      "last": 24,
+      "sha256": "309859269333eba938811fdd838b2525a03e78b2fe2a3c575484a94976e3391d"
+    },
+    "WO_EDGES.begin-termination": {
+      "file": "spec/contract/candidates/execution_v1/validate_execution.py",
+      "first": 33,
+      "last": 33,
+      "sha256": "725765f877877a4f527335f6663d56c469301e7b5f8020b470df00346e0ef68c"
+    },
+    "WO_EDGES.close": {
+      "file": "spec/contract/candidates/execution_v1/validate_execution.py",
+      "first": 34,
+      "last": 34,
+      "sha256": "713b3bcaa9ff1ceb8521346756e0b519e1f03d39177044c04600a567609bf025"
+    },
+    "WO_EDGES.create": {
+      "file": "spec/contract/candidates/execution_v1/validate_execution.py",
+      "first": 32,
+      "last": 32,
+      "sha256": "39b7b7bd00685a14e045cd357aec9f5a6cf69e835c97b151aeacd7fe921b5bb4"
+    },
+    "WO_EDGES.record-convergence": {
+      "file": "spec/contract/candidates/execution_v1/validate_execution.py",
+      "first": 33,
+      "last": 33,
+      "sha256": "725765f877877a4f527335f6663d56c469301e7b5f8020b470df00346e0ef68c"
+    },
+    "WO_EDGES.request-cancel": {
+      "file": "spec/contract/candidates/execution_v1/validate_execution.py",
+      "first": 32,
+      "last": 32,
+      "sha256": "39b7b7bd00685a14e045cd357aec9f5a6cf69e835c97b151aeacd7fe921b5bb4"
+    },
+    "required_roles": {
+      "file": "spec/contract/candidates/execution_v1/validate_execution.py",
+      "first": 112,
+      "last": 134,
+      "sha256": "816889e7599215665b4efe9dd4894ce12a453ad2185cc3b92463b6bda65be1aa"
+    }
+  },
+  "upstream_tests": [
+    {
+      "method": "test_all_matrix_operations_have_literal_oracle_requirements",
+      "source": {
+        "file": "spec/contract/candidates/execution_v1/tests/test_execution_contract.py",
+        "first": 225,
+        "last": 229,
+        "sha256": "a603d8ed5006b1c0f259e2f54fb61052bc88591525383957b2e6895546eb27e3"
+      },
+      "coverage": "upstream-regression-not-atomic-obligation-proof"
+    },
+    {
+      "method": "test_all_unlisted_phase_edges_fail",
+      "source": {
+        "file": "spec/contract/candidates/execution_v1/tests/test_execution_contract.py",
+        "first": 231,
+        "last": 241,
+        "sha256": "05285d4ae392aa8062624dd4302a04b2d1d22120298a8d20c86de68a9a98b609"
+      },
+      "coverage": "upstream-regression-not-atomic-obligation-proof"
+    },
+    {
+      "method": "test_all_unlisted_workorder_phase_edges_fail",
+      "source": {
+        "file": "spec/contract/candidates/execution_v1/tests/test_execution_contract.py",
+        "first": 599,
+        "last": 607,
+        "sha256": "281d5c61cbdd876ba9c7467ca372d58f8475c2598f917fb810d4366e4d164337"
+      },
+      "coverage": "upstream-regression-not-atomic-obligation-proof"
+    },
+    {
+      "method": "test_ancestor_reduction_prevents_child_new_work",
+      "source": {
+        "file": "spec/contract/candidates/execution_v1/tests/test_execution_contract.py",
+        "first": 343,
+        "last": 347,
+        "sha256": "04a09eeeb53dfcf458feed5145e0ea7735e04eb6b4e815eedb20dbc5267febc7"
+      },
+      "coverage": "upstream-regression-not-atomic-obligation-proof"
+    },
+    {
+      "method": "test_applied_snapshot_contains_all_claims_and_disposition",
+      "source": {
+        "file": "spec/contract/candidates/execution_v1/tests/test_execution_contract.py",
+        "first": 447,
+        "last": 453,
+        "sha256": "e644a4b6d37b1baf2507bb2a18555ecb5ca842ec58f92d4410b50308cf0b0364"
+      },
+      "coverage": "upstream-regression-not-atomic-obligation-proof"
+    },
+    {
+      "method": "test_audit_identity_binds_source_and_order_not_equal_disposition_shape",
+      "source": {
+        "file": "spec/contract/candidates/execution_v1/tests/test_execution_contract.py",
+        "first": 566,
+        "last": 575,
+        "sha256": "836721732c8bfdef88ad2273823f299ec2c34fa3790926e6ace52dcf1a1257fa"
+      },
+      "coverage": "upstream-regression-not-atomic-obligation-proof"
+    },
+    {
+      "method": "test_cancel_close_race_and_closed_state_absorbing",
+      "source": {
+        "file": "spec/contract/candidates/execution_v1/tests/test_execution_contract.py",
+        "first": 394,
+        "last": 400,
+        "sha256": "7f5c607db99eabee9477407dea997ae0fd85576b66ccf2a40a0776efb40874ea"
+      },
+      "coverage": "upstream-regression-not-atomic-obligation-proof"
+    },
+    {
+      "method": "test_cancellation_propagation_uses_exact_committed_ancestor_source",
+      "source": {
+        "file": "spec/contract/candidates/execution_v1/tests/test_execution_contract.py",
+        "first": 549,
+        "last": 564,
+        "sha256": "bffe029b6056e925e72307b786558d83eef0957fb9cdfe3c0f121708f4261a5a"
+      },
+      "coverage": "upstream-regression-not-atomic-obligation-proof"
+    },
+    {
+      "method": "test_checkpoint_requires_fencing_and_recovery_is_one_claim",
+      "source": {
+        "file": "spec/contract/candidates/execution_v1/tests/test_execution_contract.py",
+        "first": 349,
+        "last": 361,
+        "sha256": "4c7937113fd2d614cdd1a44fab892de6f051f82be9e45d3ccc33b09a1f7132c3"
+      },
+      "coverage": "upstream-regression-not-atomic-obligation-proof"
+    },
+    {
+      "method": "test_child_purpose_and_negative_contraction_cannot_expand",
+      "source": {
+        "file": "spec/contract/candidates/execution_v1/tests/test_execution_contract.py",
+        "first": 476,
+        "last": 482,
+        "sha256": "f5e9bba291841b844bede8d21383105d5e6e4b89929cbcf9032c32057e863426"
+      },
+      "coverage": "upstream-regression-not-atomic-obligation-proof"
+    },
+    {
+      "method": "test_close_needs_criteria_and_required_child_but_cancel_is_not_failure",
+      "source": {
+        "file": "spec/contract/candidates/execution_v1/tests/test_execution_contract.py",
+        "first": 383,
+        "last": 392,
+        "sha256": "9e45371c4429fe28f6f17ffff10ebbf526d63343f533ab5e93d5d2c5dda0e43c"
+      },
+      "coverage": "upstream-regression-not-atomic-obligation-proof"
+    },
+    {
+      "method": "test_competing_expected_current_has_single_successor",
+      "source": {
+        "file": "spec/contract/candidates/execution_v1/tests/test_execution_contract.py",
+        "first": 300,
+        "last": 302,
+        "sha256": "772c4b7bcb498308b50e4a3eec3bb7c4d394d4ab5846e13cc5a2867a380c6ecd"
+      },
+      "coverage": "upstream-regression-not-atomic-obligation-proof"
+    },
+    {
+      "method": "test_control_sequence_is_current_and_intervention_reduces_only",
+      "source": {
+        "file": "spec/contract/candidates/execution_v1/tests/test_execution_contract.py",
+        "first": 419,
+        "last": 423,
+        "sha256": "6e5077582474d05d66c2b4637ca5c561aa60c2d4c28724f33d72cc6870fadcf8"
+      },
+      "coverage": "upstream-regression-not-atomic-obligation-proof"
+    },
+    {
+      "method": "test_creation_is_one_pair_and_admission_replay_cannot_create_second_root",
+      "source": {
+        "file": "spec/contract/candidates/execution_v1/tests/test_execution_contract.py",
+        "first": 264,
+        "last": 273,
+        "sha256": "44516a69197d01605f599606f3ded27f2f004ec0f425c1efe811cd560eb22ec0"
+      },
+      "coverage": "upstream-regression-not-atomic-obligation-proof"
+    },
+    {
+      "method": "test_criteria_wait_and_checkpoint_reference_rebindings_fail",
+      "source": {
+        "file": "spec/contract/candidates/execution_v1/tests/test_execution_contract.py",
+        "first": 537,
+        "last": 547,
+        "sha256": "1ea8a7b84770ecf094554e23d6985856f4fbb80d1ce1a7dcc0f5c743ecb29caf"
+      },
+      "coverage": "upstream-regression-not-atomic-obligation-proof"
+    },
+    {
+      "method": "test_decimal_revisions_and_control_sequences_reject_non_digits",
+      "source": {
+        "file": "spec/contract/candidates/execution_v1/tests/test_execution_contract.py",
+        "first": 504,
+        "last": 509,
+        "sha256": "9882841da54a4cfe1fa38bd0be84390ce8302004aeb7f65cad45d31316075518"
+      },
+      "coverage": "upstream-regression-not-atomic-obligation-proof"
+    },
+    {
+      "method": "test_decision_ref_is_verified_before_binding_and_stale_is_unresolved",
+      "source": {
+        "file": "spec/contract/candidates/execution_v1/tests/test_execution_contract.py",
+        "first": 455,
+        "last": 459,
+        "sha256": "b51a0045087587f58d04fd7df11fd28556c72d0f618e52a3fa56d60f6ebd7642"
+      },
+      "coverage": "upstream-regression-not-atomic-obligation-proof"
+    },
+    {
+      "method": "test_denial_unresolved_and_path_c_never_allocate_state",
+      "source": {
+        "file": "spec/contract/candidates/execution_v1/tests/test_execution_contract.py",
+        "first": 283,
+        "last": 291,
+        "sha256": "33a7daaa58e5348d4369f5458560a7228856efd2b048d8e687fc906746f1ec0b"
+      },
+      "coverage": "upstream-regression-not-atomic-obligation-proof"
+    },
+    {
+      "method": "test_every_positive_row_common_binding_decision_race_and_replay_negatives",
+      "source": {
+        "file": "spec/contract/candidates/execution_v1/tests/test_execution_contract.py",
+        "first": 577,
+        "last": 597,
+        "sha256": "47adfd44f0230ec57068d8f05a152447d5f47485fca9ae66750fe7a72959ddd8"
+      },
+      "coverage": "upstream-regression-not-atomic-obligation-proof"
+    },
+    {
+      "method": "test_exact_digest_tokens_for_all_opaque_refs_and_request_bindings",
+      "source": {
+        "file": "spec/contract/candidates/execution_v1/tests/test_execution_contract.py",
+        "first": 484,
+        "last": 502,
+        "sha256": "11d08dd44dc7929ad05baf5fd1858883ec14a97cce82b56128a85cca2d81ef65"
+      },
+      "coverage": "upstream-regression-not-atomic-obligation-proof"
+    },
+    {
+      "method": "test_handoff_ancestor_sibling_and_grandchild_reject",
+      "source": {
+        "file": "spec/contract/candidates/execution_v1/tests/test_execution_contract.py",
+        "first": 461,
+        "last": 468,
+        "sha256": "6eef49034394922638fde4501d6f418e11630e0c7424729151aaf1f2106f54e1"
+      },
+      "coverage": "upstream-regression-not-atomic-obligation-proof"
+    },
+    {
+      "method": "test_handoff_only_direct_child_and_terminal_cut",
+      "source": {
+        "file": "spec/contract/candidates/execution_v1/tests/test_execution_contract.py",
+        "first": 320,
+        "last": 329,
+        "sha256": "6e3d163bbe8c96aa4c19594a10b19a8409e6be22e67cb4c8f87fe6eb69d28e26"
+      },
+      "coverage": "upstream-regression-not-atomic-obligation-proof"
+    },
+    {
+      "method": "test_handoff_wait_survives_pause_recovery_without_bypass",
+      "source": {
+        "file": "spec/contract/candidates/execution_v1/tests/test_execution_contract.py",
+        "first": 331,
+        "last": 341,
+        "sha256": "266ed5f0a49ca55a96afdaaa65a90acc7405a883552cba808939f7bb2758690b"
+      },
+      "coverage": "upstream-regression-not-atomic-obligation-proof"
+    },
+    {
+      "method": "test_immutable_reference_binding_for_predicate_roles_and_opaque_inputs",
+      "source": {
+        "file": "spec/contract/candidates/execution_v1/tests/test_execution_contract.py",
+        "first": 511,
+        "last": 535,
+        "sha256": "aae356fd5c823cb438aac4e58fe941794feed5df564ac8ca8dcfb303ea99206d"
+      },
+      "coverage": "upstream-regression-not-atomic-obligation-proof"
+    },
+    {
+      "method": "test_launcher_exact_r27_and_no_historical_blueprint_fallback",
+      "source": {
+        "file": "spec/contract/candidates/execution_v1/tests/test_execution_contract.py",
+        "first": 609,
+        "last": 612,
+        "sha256": "173b860b9809732400159ec884ec97d8da4d72337b93c90c68af321b317a45b8"
+      },
+      "coverage": "upstream-regression-not-atomic-obligation-proof"
+    },
+    {
+      "method": "test_missing_or_stale_authority_and_each_predicate_fail_for_every_operation",
+      "source": {
+        "file": "spec/contract/candidates/execution_v1/tests/test_execution_contract.py",
+        "first": 243,
+        "last": 262,
+        "sha256": "3b7e991b535693dc51960694a14cc60a935551042410b453d8a00de280b46fef"
+      },
+      "coverage": "upstream-regression-not-atomic-obligation-proof"
+    },
+    {
+      "method": "test_no_partial_atomic_members_or_mutable_return_alias",
+      "source": {
+        "file": "spec/contract/candidates/execution_v1/tests/test_execution_contract.py",
+        "first": 275,
+        "last": 281,
+        "sha256": "41c3c7b32c963652a41af6c1f7a46f094a98e1e4da08f054a1e7730dc1a5afed"
+      },
+      "coverage": "upstream-regression-not-atomic-obligation-proof"
+    },
+    {
+      "method": "test_observations_and_late_usage_cannot_reopen_or_finalize",
+      "source": {
+        "file": "spec/contract/candidates/execution_v1/tests/test_execution_contract.py",
+        "first": 413,
+        "last": 417,
+        "sha256": "e2d1f78731d442e111f2b05a74d6381e52e1d440e5eb2f646e052dfd95efc17d"
+      },
+      "coverage": "upstream-regression-not-atomic-obligation-proof"
+    },
+    {
+      "method": "test_optional_child_still_must_close_and_required_failure_wins_cancel",
+      "source": {
+        "file": "spec/contract/candidates/execution_v1/tests/test_execution_contract.py",
+        "first": 368,
+        "last": 375,
+        "sha256": "47b57802eccc560b6bf513f0db1e5798e24d4b0a6acf43b72cfd332cc165a814"
+      },
+      "coverage": "upstream-regression-not-atomic-obligation-proof"
+    },
+    {
+      "method": "test_progress_cannot_change_criteria_or_outcome_and_ownership_is_distinct",
+      "source": {
+        "file": "spec/contract/candidates/execution_v1/tests/test_execution_contract.py",
+        "first": 407,
+        "last": 411,
+        "sha256": "d2d02e8e5a65cbc7083be53b3d3de9c8150eddae92d5d367e239b4c448372d4d"
+      },
+      "coverage": "upstream-regression-not-atomic-obligation-proof"
+    },
+    {
+      "method": "test_pure_convergence_after_revocation_needs_handling_not_new_business_grant",
+      "source": {
+        "file": "spec/contract/candidates/execution_v1/tests/test_execution_contract.py",
+        "first": 402,
+        "last": 405,
+        "sha256": "e78dec28696e4c2a06275df3215704f51361ccb35d283feead62155f777dd26a"
+      },
+      "coverage": "upstream-regression-not-atomic-obligation-proof"
+    },
+    {
+      "method": "test_recovery_migration_unknown_or_failed_does_not_allocate",
+      "source": {
+        "file": "spec/contract/candidates/execution_v1/tests/test_execution_contract.py",
+        "first": 363,
+        "last": 366,
+        "sha256": "4ae4d761ec894fb85a59aefbf4b6048b72a3cb9575f21fd479ad365ed97542cf"
+      },
+      "coverage": "upstream-regression-not-atomic-obligation-proof"
+    },
+    {
+      "method": "test_requested_atomic_phase_set_must_be_exact",
+      "source": {
+        "file": "spec/contract/candidates/execution_v1/tests/test_execution_contract.py",
+        "first": 435,
+        "last": 445,
+        "sha256": "a0c3162a80ce50460449daf939d25850be4049d802da3632d82793d856067fe2"
+      },
+      "coverage": "upstream-regression-not-atomic-obligation-proof"
+    },
+    {
+      "method": "test_required_child_independent_cancel_is_not_hidden_by_later_parent_cancel",
+      "source": {
+        "file": "spec/contract/candidates/execution_v1/tests/test_execution_contract.py",
+        "first": 470,
+        "last": 474,
+        "sha256": "d9f5de7a9a85d18860b99e8d4fc8a37b5177f67e2105b0476381fef5998abb78"
+      },
+      "coverage": "upstream-regression-not-atomic-obligation-proof"
+    },
+    {
+      "method": "test_same_payload_replay_after_later_state_and_changed_payload_conflict",
+      "source": {
+        "file": "spec/contract/candidates/execution_v1/tests/test_execution_contract.py",
+        "first": 293,
+        "last": 298,
+        "sha256": "f07d72b9f42fb28ae10545468bced28945f3a503923e8b59dcf8075a49dd9495"
+      },
+      "coverage": "upstream-regression-not-atomic-obligation-proof"
+    },
+    {
+      "method": "test_source_and_trace_matrix_without_network",
+      "source": {
+        "file": "spec/contract/candidates/execution_v1/tests/test_execution_contract.py",
+        "first": 214,
+        "last": 218,
+        "sha256": "b4a3512825ad9673e5ddc4ef5c25c09b2ed9361677370fa9eb35ace9b1522d1a"
+      },
+      "coverage": "upstream-regression-not-atomic-obligation-proof"
+    },
+    {
+      "method": "test_source_catalog_is_byte_bound",
+      "source": {
+        "file": "spec/contract/candidates/execution_v1/tests/test_execution_contract.py",
+        "first": 220,
+        "last": 223,
+        "sha256": "086401728b1277c8444d8be66954a98a801d958a796c2d3e32fd3abbf39fe3c9"
+      },
+      "coverage": "upstream-regression-not-atomic-obligation-proof"
+    },
+    {
+      "method": "test_spawn_requires_predeclared_role_and_binds_parent_child_atomically",
+      "source": {
+        "file": "spec/contract/candidates/execution_v1/tests/test_execution_contract.py",
+        "first": 311,
+        "last": 318,
+        "sha256": "981743cf593005fef9e87e12ae4c61a07fa5de59c1ecd97314b0ed24db2b40bc"
+      },
+      "coverage": "upstream-regression-not-atomic-obligation-proof"
+    },
+    {
+      "method": "test_strict_json_and_closed_offline_schema",
+      "source": {
+        "file": "spec/contract/candidates/execution_v1/tests/test_execution_contract.py",
+        "first": 425,
+        "last": 433,
+        "sha256": "6a506567020c1da04509b521829e93f4c1c4a53159424b7b305ee6fb973aefdb"
+      },
+      "coverage": "upstream-regression-not-atomic-obligation-proof"
+    },
+    {
+      "method": "test_unresolved_or_failed_cleanup_and_effects_never_mean_terminal",
+      "source": {
+        "file": "spec/contract/candidates/execution_v1/tests/test_execution_contract.py",
+        "first": 377,
+        "last": 381,
+        "sha256": "247c4bcdae6a5ef4f85d34a5a07b007be5004437e3e207a363c3a8d2f1e07046"
+      },
+      "coverage": "upstream-regression-not-atomic-obligation-proof"
+    },
+    {
+      "method": "test_wrong_workorder_lineage_and_decision_binding",
+      "source": {
+        "file": "spec/contract/candidates/execution_v1/tests/test_execution_contract.py",
+        "first": 304,
+        "last": 309,
+        "sha256": "8e04b07b045b2709307e0eb2b64f69187f3a97fdd8a476dfff29093a81a6b950"
+      },
+      "coverage": "upstream-regression-not-atomic-obligation-proof"
+    }
+  ],
+  "gaps": [
+    "Narrative/ADR atomic obligation decomposition and additional row predicates.",
+    "Real owner-current consumption in CT58-64 is not selected or proved here.",
+    "Context/Conversation/Workspace, full F01-F11 trace, compatibility and formal Conformance remain open."
+  ]
+}

@@ -15,6 +15,11 @@ r26→r27 基础桥接与双向追溯，原 r26 候选继续保留原始字节�
 F01—F11 的全域逐字段追溯和后述 owner 消费边不因本基础切片而关闭。
 CT56 的不可变装配仍只选择原始候选；后继完整 Contract 必须显式选择 CT57 桥接表面。
 
+[CT75](../CT75_BP01_CLOSED_MATRIX_TRACE_AND_CONFORMANCE.md) 正补充 BP01 闭合执行矩阵的有限追溯：
+18行关联精确来源、原始Schema／代码／案例和原生消费；81个来源单元均保留，63个非矩阵单元
+仍属库存说明或待逐义务分解，行内附加谓词也未宣告穷尽覆盖。新增14项预检通过；完整双端验证、
+最终独立复审和有限接受待完成。全F01／F02—F11字段、原子义务、真实owner消费及Conformance继续开放。
+
 [CT60](../CT60_CONTEXT_CURRENT_SAFETY_AND_GUARDED_READ.md) 已完成 CT59 受控来源读取、
 CT26／27 当前安全消费与 CT07 Context 的显式组合入口，并通过当前／无 Git 验证和两份独立复审。
 本轮仅覆盖同 Principal、完整单投影来源、`model_consume`；多消息／多来源明确拒绝。

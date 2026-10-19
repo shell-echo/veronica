@@ -2,7 +2,7 @@
 
 ## Status and phases
 
-`ready / closed-matrix-input-locked`. Indexed before Contract writes. The owner
+`in_progress / matrix-trace-implemented`. Indexed before Contract writes. The owner
 authorizes implementation, verification, necessary independent reviews and local
 commits; no push. The principal owns design, implementation, integration and
 acceptance. Read-only assessment confirmed CT57 is a fixed foundation graph and

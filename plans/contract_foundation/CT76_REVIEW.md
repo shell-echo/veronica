@@ -1,6 +1,7 @@
 # CT76 terminal predicate verification and review
 
-`in_progress / final-review-pending`. Independent plan indexed and22 finite
+`accepted / terminal-predicate-trace-closed`. All three phases are complete;
+this finite slice has zero remaining items. Independent plan indexed and22 finite
 normalized predicates locked before Contract writes. Original CT06/CT75 remain
 immutable;17 exact inputs are pinned. All81 source units remain, with explicit
 selected links and gaps. No full source-clause/terminal/F01/Contract completion.
@@ -28,7 +29,18 @@ exclusively owned CT76 checks area. No push.
 Reporting-only updates after execution change six documents; runtime/test/trace/
 pinned-input bytes remain identical. The earlier export does not assert execution
 of final reporting documents. Final independent security/reliability and semantic/
-authority reviews of the exact candidate and local finite acceptance remain pending.
+authority reviews of the exact candidate each report P1/P2/P3=0/0/0 and approve
+finite local acceptance. Reviewers independently checked source/guard/case links,
+the native assertions, strict input boundary, raw identities/group records,
+source/export hashes and maturity limits. They did not write or rerun suites;
+all their commands ended. No finding remains open within this finite scope.
+
+Acceptance changes only those same six reporting documents. Runtime/tests/trace/
+pins retain all tested bytes, assertions and complete logs; no rerun is needed for
+this reporting-only update. Local delivery is committed; no push. Follow-up must
+first inspect actual result source/cut reachability and establish its own plan.
+Persistent late-dispute blocking, real BP04 producers and wider terminal/F01/
+Contract and Application remain open; no higher maturity is issued.
 
 Read-only assessment confirmed original finite reachability of the selected
 priority/descendant/race behavior. It also confirmed the unimplemented actual

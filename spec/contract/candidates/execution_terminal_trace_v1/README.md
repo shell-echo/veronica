@@ -40,6 +40,7 @@ See [plan](../../../../plans/CT76_BP01_TERMINAL_PREDICATE_TRACE.md),
 [encoding](ENCODING.md), [trace limits](TRACE.md) and
 [verification](../../../../plans/contract_foundation/CT76_REVIEW.md).
 Fresh current/no-Git full runs each passed74/74, host0/0, wall25.15s each, zero
-swaps. All22 new native groups executed. Final independent reviews/local finite
-acceptance remain pending. Reporting edits do not alter executed runtime/tests/
+swaps. All22 new native groups executed. Final independent security/reliability
+and semantic/authority reviews each report P1/P2/P3=0/0/0; finite local acceptance
+is complete with zero slice items remaining. Reporting edits do not alter executed runtime/tests/
 trace/input bytes; the execution export is not a run of later reporting documents.

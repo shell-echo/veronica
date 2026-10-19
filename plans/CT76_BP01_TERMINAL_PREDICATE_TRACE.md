@@ -2,7 +2,8 @@
 
 ## Status and phases
 
-`in_progress / final-review-pending`. This independent plan is indexed before any
+`accepted / terminal-predicate-trace-closed`. All three phases are complete;
+this finite slice has zero remaining items. This independent plan is indexed before any
 Contract write. The owner authorizes implementation, verification, necessary
 independent review and local commits; no push. The principal owns the core design,
 all writes, integration and acceptance. A separate read-only assessment checks
@@ -129,8 +130,8 @@ descendant or race cases. Result content/cut checks and persistent dispute block
 are unsupported and explicitly excluded, not repaired in this slice.
 Protected fixture statuses prove the model's consumer behavior, not real service
 truth. Exclusive local source/tool ownership remains assumed; byte/path checking
-is not an OS sandbox. The22 selected predicates have passed finite native checks;
-independent review and local acceptance remain pending. Full CT56 gaps stay open.
+is not an OS sandbox. The22 selected predicates have passed finite native checks
+and independent review; finite local acceptance is complete. Full CT56 gaps stay open.
 
 ## Current verification
 
@@ -146,5 +147,15 @@ are overlapping evidence, not extra tests. All validation commands have ended.
 All1728 tracked execution/export files matched before/after; all740 pre-existing
 Blueprint/Contract/tool files remain unchanged. Later reporting-only edits affect
 six documents, not runtime/tests/trace/pins; final reporting documents are not
-claimed as executed in the earlier export. All logs remain complete. Both final
-independent exact-candidate reviews and local finite acceptance remain open.
+claimed as executed in the earlier export. All logs remain complete. Final
+uninvolved security/reliability and semantic/authority exact-candidate reviews each
+report P1/P2/P3=0/0/0 and support finite local acceptance. All review commands have
+ended; reviewers did not write or rerun tests. Acceptance changes only the same
+six reporting documents; execution evidence remains valid for identical runtime/
+test/trace/input bytes. Local delivery is committed; no push.
+
+The follow-up should first inspect reachable actual result source/cut producers
+and establish its own plan before connecting them to BP01 consumption. Persistent
+late-dispute blocking and other terminal/owner obligations remain independent
+open scopes. This does not declare exhaustive terminal/F01/Contract conformance
+or Application completion, and does not set a project-wide step count.

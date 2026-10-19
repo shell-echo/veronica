@@ -1,8 +1,9 @@
 # 实施切片计划索引
 
 [CT76 BP01 终态谓词追溯与原生符合性核对](CT76_BP01_TERMINAL_PREDICATE_TRACE.md)
-`in_progress / final-review-pending`：22个有限模型终态谓词已实现独立追溯及原生正反例；当前／无Git各74/74、主机0/0。
-原CT06／CT75保持不变，全部日志保留；最终两份独立复审及本地有限接受待完成，暂不推送。
+`accepted / terminal-predicate-trace-closed`：22个有限模型终态谓词已完成独立追溯及原生正反例；当前／无Git各74/74、主机0/0。
+最终两份独立复审均0/0/0，三个阶段完成、本切片剩余0项；原CT06／CT75及全部日志保留，本地有限接受，未推送。
+后继先核对实际result来源cut上游可达范围并独立规划；完整终态、F01／Contract及Application仍开放。
 
 [CT75 BP01 闭合执行矩阵追溯与符合性核对](CT75_BP01_CLOSED_MATRIX_TRACE_AND_CONFORMANCE.md)
 `accepted / closed-matrix-trace-closed`：18 行精确来源／Schema／代码／案例／消费关联已完成，

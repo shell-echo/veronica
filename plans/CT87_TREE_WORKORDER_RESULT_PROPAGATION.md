@@ -2,7 +2,7 @@
 
 ## Status and phases
 
-`in_progress / tree-workorder-result-review`. Indexed before Contract writes.
+`accepted / tree-workorder-result-closed`. Indexed before Contract writes.
 The principal owns all implementation/integration and acceptance. Two uninvolved
 read-only reviewers independently assess the exact committed candidate. The owner
 explicitly authorizes local commits, push to the current remote branch and final
@@ -10,10 +10,10 @@ local/remote comparison; repository delivery facts remain in Git/task context.
 
 1. Inspect current gaps, accepted authority and native reachability (complete).
 2. Implement the finite tree WorkOrder result-consumption entry (complete).
-3. Verify identical current/no-Git runtime bytes and original regressions
-   (complete); obtain independent dual review and record finite acceptance
-   (pending). Complete the authorized commit/push and remote equality check as
-   repository delivery.
+3. Verify identical current/no-Git runtime bytes and original regressions, obtain
+   independent dual review and record finite acceptance (complete). All finite
+   stages are complete, with zero remaining items in this scope. Authorized Git
+   delivery and remote comparison remain repository operations, not domain facts.
 
 ## Scope and applicable authority
 
@@ -59,8 +59,8 @@ Actual unchanged native probes passed both selected root outcomes: CT86 original
 root close, new parent CT43 conformant consume, CT58/CT06 WorkOrder close A; all
 three current facts compared, both Runs and wait unchanged, one WO publication.
 The probes use normalized criteria/handling/cleanup premises, not actual external
-producer authentication. The new wrapper verification below is complete;
-independent candidate reviews remain pending.
+producer authentication. The new wrapper verification and independent exact-candidate
+reviews below are complete.
 
 ## Alternatives, ownership and non-goals
 
@@ -121,6 +121,15 @@ Current/no-Git CT87 and original CT86/CT78 verbose identities match their fixed
 AST sets; CT06 reports41 executed tests with its41-method AST set, without verbose
 executed identities. Exact6 CT86 direct pins,6 CT83 pins and15 deeper pins pass.
 Paths, syntax, links, eleven-path whitelist and Git whitespace checks pass.
+
+Two uninvolved implementation_agent reviewers independently assessed the exact
+committed eleven-file candidate and original evidence, with P1/P2/P3=0/0/0 each.
+Both support finite acceptance, performed zero writes and ended all own commands.
+The principal separately reviewed all changes, critical native call chain and test
+assertions. No finding or material deviation remains open in this selected scope.
+The role remains configured gpt-6-sol/xhigh; actual per-agent runtime model metadata
+is not exposed, the same previously disclosed observation limitation. Only the five
+reporting files change to record acceptance; all1805 tested nonreport bytes remain.
 
 All native/event limits stay: 2-MiB event,100000 expanded occurrences,depth48,
 string262144,64 wrapper events,16-MiB bootstrap+journal. Charge the new exact input

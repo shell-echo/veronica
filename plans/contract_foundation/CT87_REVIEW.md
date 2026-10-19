@@ -2,10 +2,11 @@
 
 ## Current conclusion
 
-Implementation and related verification are complete; independent exact-candidate
-reviews and finite acceptance are pending. Scope is one WorkOrder with root plus
-one succeeded required direct child, actual CT86 root result succeeded/failed,
-fresh parent source after root close and native WorkOrder outcome propagation.
+Implementation, related verification, independent exact-candidate reviews and
+finite acceptance are complete. All three finite stages are complete, with zero
+remaining items in this scope. Scope is one WorkOrder with root plus one succeeded
+required direct child, actual CT86 root result succeeded/failed, fresh parent source
+after root close and native WorkOrder outcome propagation.
 Original sole owner and independent criteria/failure/handling/effects/cleanup
 remain. Full Contract/Application and other profiles stay open.
 
@@ -56,11 +57,20 @@ absorption; no owner code, budget or protected predicate was weakened.
 
 ## Independent review and limits
 
-Two uninvolved read-only reviewers will receive the exact committed candidate,
-all eleven owned blobs, the accepted authority and raw evidence. The configured
-implementation_agent role remains gpt-6-sol/xhigh; per-agent actual runtime model
-metadata is not exposed, the same previously disclosed observation limitation.
-Review findings, reviewer limits and finite acceptance remain pending.
+Two uninvolved read-only implementation_agent reviewers independently reviewed
+the exact committed candidate, all eleven owned blobs, applicable authority and
+raw evidence. Security/reliability and semantic/authority reviews each returned
+P1/P2/P3=0/0/0 and supported finite acceptance. Both independently checked the1810
+export inventory,1805 nonreport hashes and five original log/exit evidence sets.
+Neither reran the suite or wrote files; both ended all commands. No finding remains
+open. The principal separately reviewed all changes, native call chain and test
+assertions. The acceptance update changes only five reporting files, preserving
+all tested nonreport bytes.
+
+The configured role remains gpt-6-sol/xhigh; actual per-agent runtime model metadata
+is not exposed, the same previously disclosed observation limitation. Reviewers did
+not validate external services or claim uncollected current-run resource metrics.
+CT06 verbose executed method identities remain unavailable as described above.
 
 Tests use protected source currentness/authentication and normalized independent
 owner predicates. Simulated local atomicity does not prove real cleanup, durable

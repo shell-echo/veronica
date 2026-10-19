@@ -2,7 +2,7 @@
 
 ## Status and phases
 
-`in_progress / joint-closed-snapshot-review`. The principal is the sole
+`accepted / joint-closed-snapshot-closed`. The principal is the sole
 writer. This independent plan is indexed before Contract writes. Owner authorizes
 implementation, verification, two uninvolved read-only reviews, local commits,
 push to the current branch and final local/remote equality verification.
@@ -10,7 +10,7 @@ push to the current branch and final local/remote equality verification.
 1. Inspect remaining gaps, authority and primitive reachability (complete).
 2. Implement the finite closed-snapshot joint adapter and adversarial fixtures (complete).
 3. Verify frozen current/no-Git bytes, relevant regression/evidence, independent
-   exact-candidate dual review and finite acceptance (in progress).
+   exact-candidate dual review and finite acceptance (complete).
 
 ## Authority and remaining gap
 
@@ -212,15 +212,15 @@ exact predicate-outcome error assertions and complete before/after state checks;
 only unchanged detached fixture request templates are reused for construction.
 
 Initial independent reviews completed; the security P3 is covered by the final
-focused repair below. Exact revised-candidate dual review and acceptance remain pending.
+focused repair below. Revised-candidate dual review and finite acceptance are complete.
 
 ## Focused independent-review repair
 
 Independent security review found one P3 in the direct single-Run snapshot entry:
 an invalid Python run selector can invoke user-defined equality before rejection.
 No authorization bypass or incorrect observed result was found. Semantic review
-has no finding. Acceptance stops until the finding is repaired and both reviewers
-reassess the exact revised candidate; both initial reviews were read-only and
+has no finding. Acceptance required repair and both reviewers to reassess the
+exact revised candidate; both initial reviews were read-only and
 all reviewer commands ended before repair writes.
 
 Scope remains the indexed finite profile. Add an exact built-in str guard before
@@ -267,10 +267,33 @@ manifest; export has no Git/environment/bytecode/symlink. All applicable pins,
 accepted r27 and admitted tools are checked. The repair changes exactly two
 nonreport files: validator plus expanded existing test; all1819 others retain
 pre-repair bytes. Earlier complete30/30,30/30 and original CT80 30/30 evidence
-remains bound to its own earlier frozen manifest. This bounded reuse is subject
-to independent exact-candidate re-review; no old evidence is relabelled.
+remains bound to its own earlier frozen manifest. Both independent reviewers
+confirm this bounded reuse; no old evidence is relabelled.
 
 The principal personally read both final raw logs/exit records and checked the
 one-guard runtime delta, all retained assertions, actual joint positive,
 per-node positive/negative direct reads and zero-callback/state invariants.
-Both uninvolved exact-candidate re-reviews and finite acceptance remain pending.
+Both uninvolved exact-candidate re-reviews support finite acceptance; see below.
+
+
+## Independent review and finite acceptance
+
+Independent semantic/authority and security/reliability reviews of the same exact
+revised candidate each conclude P1/P2/P3=0/0/0 and support this indexed finite
+acceptance. Both confirm the initial direct-selector P3 is closed, valid native
+string paths retain their authority/authorization/currentness behavior, and the
+bounded final focused tests plus explicitly pre-repair complete-suite evidence
+are sufficient for this isolated guard. Neither claims a revised full-suite run.
+They checked all11 candidate blobs, the new1826 export and1821 current nonreport
+hashes, and the two-file-only nonreport delta. All original assertions and30
+method identities remain. Both reviewers made zero writes and all their commands
+ended before acceptance reports were edited. The principal rechecks the five-
+report-only acceptance delta against the reviewed and tested runtime/test bytes.
+
+All three finite phases are complete; remaining finite-scope items:0. Scope is
+only actual fixed WorkOrder close/final delivery plus separately authorized
+minimized closed root/child snapshots and independent joint observation. Richer
+original CT08/61 cut mapping/Run events, other profiles, result-use eligibility,
+real authentication/external latestness/transport/durability/concurrency/cleanup
+and full Contract/Application/Gate/production remain open. Original APIs and
+CT56 assembly do not automatically upgrade.

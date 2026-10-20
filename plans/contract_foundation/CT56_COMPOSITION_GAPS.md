@@ -207,8 +207,11 @@ open. Protected seeds/predicates and serial memory do not prove real source
 issuance, current external authentication, persistence or full Contract/Application.
 
 
-[CT93](../CT93_HISTORY_CUT_ISSUANCE_AND_CONTEXT_SOURCE.md) 正在独立补足 History 发行前置项。
-实际 CT08 append 只产生 message／turn／branch；CT59／60 读取调用方给定的 History／Context，
-CT65 的局部 attempt 关联不能证明父 Run 当前 Context。新入口从完整原生 append 派生 History 并发行，
-再显式选择 CT59／60 当前消费；稳定源码正向容量探针通过，完整验证和独立双审待完成。
-Context／attempt 发行与父归属、CT92 Workspace 联合绑定及 CT08／61 完整 Run 观察仍开放。
+[CT93](../CT93_HISTORY_CUT_ISSUANCE_AND_CONTEXT_SOURCE.md) 已有限接受 History 发行与当前消费前置项。
+原 CT08 append 仍只产生 message／turn／branch；新入口从完整原生 append 派生单条完整 History，
+原子提交发行／current／未传输 intent，再显式选择原 CT59 当前读取及 CT60 的实际 CT26／27／07 消费。
+完整 producer/consumer 输入与事件重建保留原 owner 的全部 identity/binding/replay 状态；历史重试不授新资格。
+原完整当前／无 Git 各26/26，最终断言补测各1/1与其余25项复用、原 CT60／CT08 冒烟各3/3；独立双审均0/0/0。
+所选空 branch／单来源／单消息的发行消费边已闭合，本切片剩余0项；Context／attempt 发行与父归属、
+CT92 Workspace 联合来源及 CT08／61 完整 Run 观察仍开放。原入口和 CT56 装配未自动升级；
+受保护 predicates、真实认证／外部最新性／持久发布及完整 Contract／Application 边界保持。

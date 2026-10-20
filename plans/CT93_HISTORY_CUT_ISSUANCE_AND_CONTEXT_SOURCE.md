@@ -2,21 +2,25 @@
 
 ## Status and phases
 
-`in_progress / history-cut-issuance`. Principal owns runtime and reports; a separate
-test writer owns only tests/test_history_cut.py. Owner authorizes
-implementation, verification, independent dual review, commits and push to the
-current branch, then local/remote equality. This plan is indexed before Contract
-writes. The selected finite prerequisite is History issuance; complete parent
-Context/attempt binding is not claimed by this slice.
+`accepted / history-cut-consumption-closed`. Principal owns runtime, integration
+and acceptance; a separate test writer completed the test module, then Principal
+owned its one-method assertion repair. Owner authorizes commits and push to the
+current branch with local/remote equality. The finite prerequisite is History
+issuance; complete parent Context/attempt binding is not claimed.
 
-1. Verify actual owners, missing issuer and native positive (complete): original
-   append produces message/turn/branch; complete native retained state agrees at
-   handoff and actual CT59/CT60 consumption succeeds in the isolated probe.
-2. Implement the explicit History issuer and current consumer (complete); initial
-   current/no-Git26 each pass, native CT60/CT08 smoke3 each pass. Stable implementation
-   positive commits four outer events; fixed state
-   segments are29332/616260/347230/247168 bytes (1239990 total), below8MiB.
-3. Independent exact-candidate dual review, finite acceptance and delivery (in progress).
+1. Actual owner/issuer gap and native positive verified (complete).
+2. History issuer/current consumer implemented and capacity verified (complete):
+   actual append produces three records, the whole native state agrees at handoff,
+   and four outer events issue/observe/consume. State segments are29332/616260/
+   347230/247168 bytes (1239990 total), below8MiB.
+3. Verification, independent exact-source dual review and finite acceptance
+   complete; zero remaining slice actions. Repository delivery follows owner
+   authorization and standard Git checks, not a platform Gate.
+
+Final coverage retains25 unchanged methods per current/no-Git from full26 passes,
+plus the strengthened issue-transaction method freshly passing1 per location.
+Native CT60/CT08 smoke3 each passes. No final full26 rerun is claimed after the
+assertion-only changes. See [review](contract_foundation/CT93_REVIEW.md).
 
 ## Applicable authority and actual gap
 
@@ -100,7 +104,7 @@ CT92 and original candidates, Blueprint, AGENTS/config/credentials/tools/locks,
 external projects and unrelated work. Investigator is read-only with no tests;
 two uninvolved reviewers inspect the same exact candidate, no writes, suites or
 delegation. Principal implements/integrates and checks assertions/native calls.
-After source freeze only the five report docs may close.
+After the final source freeze only the five report docs may close.
 
 Use Python -I -S -B, existing admitted Darwin arm64 CPython3.13.16 and tools,
 accepted r27 and exact unchanged native pins. Before implementation prove empty
@@ -117,23 +121,27 @@ no-Git portability coverage plus affected native smoke; record exact executed
 identities/exits/code state and do not turn partial runs into full-pass claims.
 Check real paths, links, AST, allowlist, git diff --check and candidate whitespace.
 
-Initial independent source review: security/reliability0/0/0; semantic/authority
-0/0/1. The P3 is a missing explicit assertion of the issue transaction's producer
-commitment, causal append, current slot and untransported/non-durable intent;
-the implementation already sets them correctly. Required finite repair: after
-the frozen current/no-Git runs end, strengthen only that one test method, retain
-their original tested-state evidence, compare the other25 method/helper ASTs and
-all runtime/dependency bytes, then run the changed method in current/no-Git and
-obtain both independent reviews of the exact new source. No runtime, bound or
-scope change is authorized by this test-only repair; any such need stops it.
-The test writer has ended all commands and stopped writing; Principal owns this
-one-method assertion repair and its integration. Initial full runs are retained;
-all25 other methods/helpers and runtime/dependency bytes must remain unchanged.
-The first assertion repair passed current/no-Git1 each, but review retained P3:
-producer_cut expectations must be computed independently from the complete raw
-producer via the admitted JCS primitive, rather than echoed from the proposal.
-Complete that same one-method repair and repeat only its current/no-Git checks;
-retain the first targeted logs and require exact-source dual re-review.
+## Review closure and evidence reuse
+
+Both independent security/reliability and semantic/authority final source reviews
+are P1/P2/P3=0/0/0. One P3 test-assertion finding is fully closed: the transaction
+checks derive the complete raw producer cut independently through the pinned JCS
+primitive, bind the causal append/request, validate record identities and current
+slot, and require the exact untransported/non-durable publication intent.
+Only this test method changed; runtime, inputs, bounds, fixtures,25 other methods,
+helpers and module structure remain unchanged. Complete initial runs and both
+intermediate/final targeted logs are retained; only final targeted checks qualify
+this strengthened method. No runtime or authority deviation was needed.
+
+Current/no-Git initial26 each, final targeted1 each and native smoke6 all exit0.
+Both1858-file exports match their tested bytes;1852 nonreport files remain unchanged
+across the test repair. The1845 prior nonreport files and135 files of the original
+accepted CT60 family/transitive inputs/tool locks are unchanged. Prior original
+CT60 full29/revocation evidence is reused only for its original scope; new wrapper
+unknown/deny/expiry/refusal/replay/reconstruction and native decisions have fresh
+integration results. Tools/accepted r27, paths, AST, links, pins, allowlist and Git
+whitespace pass; all writers, reviewers and owned verification commands ended.
+After the final source freeze only the five reporting documents close.
 
 ## Non-goals, stops, rollback, deviations and remaining risks
 
@@ -148,7 +156,7 @@ Stop affected writes for missing architecture authority, native positive or exac
 handoff, capacity failure, input/tool drift, concurrent writer, material scope/
 meaning change, invalid evidence or open required finding. Update plan before
 dependent work; retain a reviewable diff. Rollback by explicit new commit/indexed
-slice, never shared-history rewrite or user-work cleanup. No deviation yet.
+slice, never shared-history rewrite or user-work cleanup. No authority/input/runtime/bound deviation.
 History producer seed and append predicates remain protected premises; qualified
 current Context consumption still does not establish an active Context for the
 parent. A later slice must define and prove attempt/Context assignment and joint

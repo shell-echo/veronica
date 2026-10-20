@@ -1,7 +1,9 @@
 # 实施切片计划索引
 
 [CT93 History cut 发行与 Context 来源消费](CT93_HISTORY_CUT_ISSUANCE_AND_CONTEXT_SOURCE.md)
-`in_progress / history-cut-issuance`：先补原生追加之后缺失的 History cut 发行，验证其进入当前 CT59／CT60 消费；Context／attempt 到父运行的归属契约仍开放。
+`accepted / history-cut-consumption-closed`：实际 CT08 append→新 BP01 History 发行／current／未传输 intent→当前 CT59／CT60 消费已有限接受。
+原完整当前／无 Git 各26/26；断言加强后各1/1补测，复用其余25项，原 CT60／CT08 冒烟各3/3；最终独立双审均0/0/0。
+三个阶段完成，本切片剩余0项；Context／attempt 到父运行的归属、CT92 联合绑定及完整 Run 观察仍开放，不构成完整 Contract／Application。
 
 [CT92 新父续行的 Workspace 来源绑定](CT92_PARENT_WORKSPACE_SOURCE_BINDING.md)
 `accepted / workspace-binding-closed`：原生 CT07 fork／fresh read 已通过既有 BP01 source_cuts 接入新 CT83 父续行，并由完整历史重放核对原 CT58／CT06 后继；独立安全／可靠性和语义／权威双审均 P1/P2/P3=0/0/0。

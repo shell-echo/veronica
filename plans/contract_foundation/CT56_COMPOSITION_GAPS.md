@@ -171,3 +171,11 @@ Module／Provider 与一条 Root→Leaf 依赖的配套版本化入口。上游 
 4. **全域 conformance 与声明表面。** 对剩余 F02／F04—F09 的 owner 连接做按用途的完整性裁决，尤其安全／数据／会计／测量／Witness 不得被合成许可替代；对每个保留 protected premise 记录可信来源、失败形态、消费者验证与明确的 Application 接口。执行全部声明的正负 Conformance、跨 owner 故障及兼容性用例，要求证据绑定最终相同的 Contract 输入。无法证明的覆盖维持 `unknown` 或失败，不能由 CT56 打包成功或某切片 `0/0/0` 抹平。
 
 这些批次可交错细分：当证据显示某连接属于 Application 实现而 Contract 已有完整 typed 输入与失败语义时，应记录边界并移出 Contract 阻塞清单；反之，缺少规范化 owner 身份、当前消费、负面知识或 declared-surface conformance 时，应保持 Contract 未完成。真实服务、凭据托管、持久日志、物理执行、资源释放和生产控制需在 Application 与相应 Gate 上另验，不能要求 CT56 文件装配替它们运行，也不能用它们尚未部署作为本候选文件验证失败的理由。
+
+[CT90](../CT90_BUNDLE_NATIVE_FULL_RUN_OBSERVATION.md) implements a complete authorized original Run response for the original CT61
+bundle-native profile; root/existing-child reachability and new smoke passed,
+frozen current/no-Git26/26 and original CT61/CT08 regressions26/72 passed;
+independent dual review pending. Only the exact original authorized
+projection/snapshot/event source closure is returned after final-delivery checks.
+CT83 result-cut provenance/CT08 resolver connection and CT87/88/89 full original
+Run observation remain open, as do wider profiles, result use and full Contract/Application.

@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT94 已发行 History 的 Context 修订发行](CT94_CONTEXT_REVISION_ISSUANCE_FROM_HISTORY.md)
+`in_progress / context-revision-issuance`：派生精确 Context，经原生当前消费后提交修订／current／intent；attempt 与父运行归属仍保留为后继缺口。
+
 [CT93 History cut 发行与 Context 来源消费](CT93_HISTORY_CUT_ISSUANCE_AND_CONTEXT_SOURCE.md)
 `accepted / history-cut-consumption-closed`：实际 CT08 append→新 BP01 History 发行／current／未传输 intent→当前 CT59／CT60 消费已有限接受。
 原完整当前／无 Git 各26/26；断言加强后各1/1补测，复用其余25项，原 CT60／CT08 冒烟各3/3；最终独立双审均0/0/0。

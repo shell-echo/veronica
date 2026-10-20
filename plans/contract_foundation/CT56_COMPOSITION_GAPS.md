@@ -215,3 +215,9 @@ issuance, current external authentication, persistence or full Contract/Applicat
 所选空 branch／单来源／单消息的发行消费边已闭合，本切片剩余0项；Context／attempt 发行与父归属、
 CT92 Workspace 联合来源及 CT08／61 完整 Run 观察仍开放。原入口和 CT56 装配未自动升级；
 受保护 predicates、真实认证／外部最新性／持久发布及完整 Contract／Application 边界保持。
+
+
+[CT94](../CT94_CONTEXT_REVISION_ISSUANCE_FROM_HISTORY.md) 正在补足独立 Context 修订发行。
+同一 CT93 已发行 History 的精确投影行，经实际当前 CT59／CT60／CT26／27／07 消费后，
+由新 BP01 owner 提交 Context／current／intent；正向链路及完整容量通过，23项验证与双审待完成。
+attempt仍是受保护引用，父 Run／CT92 联合绑定、真实 BP02 选型与完整观察仍开放。

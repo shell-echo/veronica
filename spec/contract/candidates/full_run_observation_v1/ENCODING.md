@@ -9,6 +9,9 @@ bounded seal. The original complete bootstrap/proofs/journals remain in CT61;
 the commitment is not a replacement for them. Metadata and native integrity are
 checked before public operations. Mutation, preview, history and consumer-value
 operations delegate to that same original owner; no new transition/event/writer.
+Every integrity check also compares the complete metadata shape with freshly
+computed contract_inputs() and the original bootstrap commitment; synchronously
+editing metadata and seal cannot replace that fixed binding.
 
 The original CT08 replay still requires one exact source-bundle cut per native
 Run revision and validates its complete referenced sources, lineage and fencing.
@@ -42,6 +45,11 @@ predecessor, Context/History/Workspace, lease/fencing and checkpoint. Referenced
 native source dependencies and prior projection chain remain complete. External
 references retain their original meaning; they are not invented source rows.
 No caller-provided extra row, predicate proof or source-bundle payload is returned.
+Any reachable predicate, including a non-null historical Workspace.decision,
+rejects the whole observed response with full-run-source-profile after the native
+authorization/delivery check. No row is filtered to conceal an incomplete closure.
+Decision=null Workspace remains supported; wider decision-proof disclosure is
+excluded from this finite profile. Native gap responses still expose no sources.
 This is complete original projected content, not every private CT06 fact field.
 The causal WorkOrder may precede current WorkOrder; this is not a joint-tree read.
 

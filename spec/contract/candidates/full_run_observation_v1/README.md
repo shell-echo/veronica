@@ -11,6 +11,10 @@ selected from the verified original owner. No arbitrary caller records, predicat
 source-bundle body or unrelated Run is exported. Final delivery gaps return no
 partial material. Before/after full typed owner and cut checks reject an interleaved
 change while retaining that valid update. Reads are detached and issue no rights.
+If the complete source closure contains a predicate (for example a historical
+Workspace.decision), the adapter rejects the whole observed response after native
+authorization. It never omits that row to claim a complete response. Workspace with
+decision=null remains supported; historical decision-proof disclosure is open.
 
 One original CT61 model retains its sole actual execution and publication owners,
 original events, journals, limits, failure windows and reconstruction. Protected

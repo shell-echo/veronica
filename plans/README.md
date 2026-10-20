@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT90 原生 bundle cut 的完整 Run 观察响应](CT90_BUNDLE_NATIVE_FULL_RUN_OBSERVATION.md)
-`in_progress / full-run-response-review`：完整授权投影／快照／事件响应当前／无Git各26/26，原CT61／CT08回归26／72通过，等待独立双审；原CT83 cut接入仍开放。
+`in_progress / full-run-response-rereview`：两项P2修复后完整当前／无Git各27/27、原CT61／CT08回归26／72通过，等待精确候选独立双重复审；含predicate来源整体拒绝，原CT83 cut仍开放。
 
 [CT89 带子树结果关闭的整树联合快照观察](CT89_JOINT_TREE_RESULT_OBSERVATION.md)
 `accepted / joint-closed-snapshot-closed`：实际CT88关闭／最终回执到固定root＋成功required直接子Run的整树最小关闭快照联合观察已有限接受；初审P3已关闭，最终独立双审均P1/P2/P3=0/0/0。

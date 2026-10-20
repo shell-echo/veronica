@@ -42,7 +42,8 @@ class Model:
         need(p.same_state(self._meta, self._seal), 'full-run-metadata-integrity')
         need(type(self._owner) is b.Model, 'full-run-owner-type')
         self._owner._integrity()
-        need(b.event_digest(self._owner._bootstrap) == self._meta['bootstrap'], 'full-run-bootstrap-binding')
+        expected = dict(inputs=contract_inputs(), bootstrap=b.event_digest(self._owner._bootstrap))
+        need(p.same_state(self._meta, expected), 'full-run-metadata-binding')
 
     def _run(self, run):
         need(type(run) is str, 'full-run-profile')
@@ -92,7 +93,9 @@ class Model:
             need(result['disposition'] == 'observed' and len(result['sources']) == 1,
                  'full-run-native-observation')
             db = c.Database(view['database'], c.Schemas()); q = view['request']
-            selected = {c.key(ref) for ref in db.closure(dict(snapshot=q['snapshot'], events=q['events']))
+            closure = db.closure(dict(snapshot=q['snapshot'], events=q['events']))
+            need(not any(ref['kind'] == 'predicate' for ref in closure), 'full-run-source-profile')
+            selected = {c.key(ref) for ref in closure
                         if ref['kind'] in c.NATIVE}
             rows = [row for row in view['database']['records'] if c.key(row['ref']) in selected]
             source = self._owner._projection['execution_map'][c.key(cut['source']['source'])]

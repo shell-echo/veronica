@@ -174,8 +174,12 @@ Module／Provider 与一条 Root→Leaf 依赖的配套版本化入口。上游 
 
 [CT90](../CT90_BUNDLE_NATIVE_FULL_RUN_OBSERVATION.md) implements a complete authorized original Run response for the original CT61
 bundle-native profile; root/existing-child reachability and new smoke passed,
-frozen current/no-Git26/26 and original CT61/CT08 regressions26/72 passed;
-independent dual review pending. Only the exact original authorized
+pre-review current/no-Git26/26 and original CT61/CT08 regressions26/72 passed.
+Initial review found historical Workspace decision-proof disclosure and mutable
+metadata/seal binding gaps; repaired targeted2/2 and fresh full current/no-Git
+27/27 plus native CT61/CT08 26/72 passed. Exact new candidate dual rereview
+remains required. Predicate-bearing
+source closures are excluded and reject whole observed responses after native authorization. Only the exact original authorized
 projection/snapshot/event source closure is returned after final-delivery checks.
 CT83 result-cut provenance/CT08 resolver connection and CT87/88/89 full original
 Run observation remain open, as do wider profiles, result use and full Contract/Application.

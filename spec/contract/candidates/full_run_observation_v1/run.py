@@ -84,7 +84,7 @@ def flatten(node):
   if isinstance(item,unittest.TestSuite):yield from flatten(item)
   else:yield item
 selected=list(flatten(unittest.defaultTestLoader.loadTestsFromModule(t)))
-assert len(selected)==len({x.id() for x in selected})==26
+assert len(selected)==len({x.id() for x in selected})==27
 if sys.argv[3]=='smoke':
  names=['test_actual_root_full_response','test_actual_child_full_response','test_interleaved_owner_change_retained']
  selected=sorted([x for x in selected if x._testMethodName in names],key=lambda x:names.index(x._testMethodName))

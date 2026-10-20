@@ -57,6 +57,29 @@ class Fixture(base.Builder):
                        self.reader.history() if history is None else history)
 
 
+def rich_database(scope, decision=False):
+    original, _ = ORIGINAL_DATABASE(scope); bundle = original['records'][-1]
+    protected = base.ct07.context_fixture(); lineage = bundle['payload']['lineage']
+    for row in list(protected.records):
+        if 'lineage' in row['payload']:
+            protected.edit(row['ref']['kind'], row['ref']['id'], lambda p:p.update(lineage=lineage))
+    context = protected.ref('context', 'context'); history = protected.ref('cut', 'cut')
+    proof = None
+    if decision:
+        proof = protected.add('predicate', 'ct90-historical-decision', dict(role='merge-policy',
+            issuer='BP01', request_digest=v.c.digest('protected-old-decision'),
+            inputs_digest=v.c.digest([]), upstream=[], outcome='permit'))
+    workspace = protected.add('workspace', 'ct90-workspace', dict(lineage=lineage, cut=history,
+        predecessor=None, fork=None, decision=proof, publication='fixture-initial'))
+    row = v.c.record('source-bundle', 'ct90-rich', dict(bundle['payload'],
+                      context=context, history=history, workspace=workspace))
+    return dict(records=[original['records'][0], *protected.records, row],
+                current=[original['current'][0], *protected.current, row['ref']]), v.b.f.bundle_cut(row['ref'])
+
+
+ORIGINAL_DATABASE = base.projection_database
+
+
 class FullRunTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -136,21 +159,6 @@ class FullRunTests(unittest.TestCase):
         self.assertEqual(set(body), {'lineage','workorder','phase','outcome','ownership','predecessor',
                                     'context','history','workspace','lease','fencing','checkpoint'})
         self.assertEqual(self.f.m._cut(self.f.run)['dependency']['source'], body['workorder'])
-        original_database = base.projection_database
-        def rich_database(scope):
-            original, _ = original_database(scope); bundle = original['records'][-1]
-            protected = base.ct07.context_fixture(); lineage = bundle['payload']['lineage']
-            for row in list(protected.records):
-                if 'lineage' in row['payload']:
-                    protected.edit(row['ref']['kind'], row['ref']['id'], lambda p:p.update(lineage=lineage))
-            context = protected.ref('context', 'context'); history = protected.ref('cut', 'cut')
-            workspace = protected.add('workspace', 'ct90-workspace', dict(lineage=lineage, cut=history,
-                predecessor=None, fork=None, decision=None, publication='fixture-initial'))
-            row = v.c.record('source-bundle', 'ct90-rich', dict(bundle['payload'],
-                              context=context, history=history, workspace=workspace))
-            records = [original['records'][0], *protected.records, row]
-            current = [original['current'][0], *protected.current, row['ref']]
-            return dict(records=records, current=current), v.b.f.bundle_cut(row['ref'])
         with patch.object(base, 'projection_database', rich_database):
             f = Fixture(); f.attempt(); f.consume_all(); result = self.observed(f)
         db = v.c.Database(result['database'], v.c.Schemas()); body = db.resolve(result['projection'])
@@ -158,6 +166,21 @@ class FullRunTests(unittest.TestCase):
             self.assertIsNotNone(body[field]); self.assertEqual(db.resolve(body[field], kind),
                 next(row['payload'] for row in f.database['records'] if row['ref'] == body[field]))
         self.assertTrue(any(row['ref']['kind'] == 'source' for row in result['database']['records']))
+
+    def test_historical_workspace_decision_rejects_complete_response(self):
+        with patch.object(base, 'projection_database', lambda scope:rich_database(scope, decision=True)):
+            f = Fixture()
+        for delivered in (False, True):
+            if delivered:
+                f.attempt(); self.pending(f); f.consume_all()
+            env = f.envelope(); before = f.reader.snapshot()
+            self.assertEqual(f.m.reconnect(env, f.run)['disposition'], 'observed')
+            view = f.reader.view(f.run); db = v.c.Database(view['database'], v.c.Schemas())
+            closure = db.closure(dict(snapshot=view['request']['snapshot'], events=view['request']['events']))
+            self.assertTrue(any(ref['kind'] == 'predicate' and ref['id'] == 'ct90-historical-decision' for ref in closure))
+            self.reject(env, 'full-run-source-profile', f)
+            self.reject(f.envelope({'privacy':'refuse'}), 'predicate-refuse', f)
+            self.assertTrue(v.p.same_state(before, f.reader.snapshot()))
 
     def test_original_validators_and_sole_owner_called(self):
         calls = []; replay, validate, publication = v.b.f.replay, v.c.validate, v.p.Model.apply
@@ -263,6 +286,19 @@ class FullRunTests(unittest.TestCase):
                        lambda r:r._owner._events['root'].clear()):
             f = self.ready.fork(); mutate(f.reader)
             with self.assertRaises(v.ERRORS): f.reader.snapshot()
+        for change in ('revision', 'extra'):
+            f = self.ready.fork(); env = f.envelope()
+            for metadata in (f.reader._meta, f.reader._seal):
+                if change == 'revision': metadata['inputs']['revision'] = 'foreign'
+                else: metadata['extra'] = 'foreign'
+            self.assertTrue(v.p.same_state(f.reader._meta, f.reader._seal))
+            for operation in (f.reader.snapshot, f.reader.history,
+                              lambda:f.reader.view(f.run), lambda:f.reader.reconnect(env, f.run),
+                              lambda:f.reader.preview({}), lambda:f.reader.apply({}),
+                              lambda:f.reader.consumer_value({})):
+                with self.subTest(change=change, operation=operation):
+                    with self.assertRaises(v.ERRORS) as error: operation()
+                    self.assertEqual(error.exception.code, 'full-run-metadata-binding')
 
     def test_strict_run_labels_have_no_callbacks(self):
         callbacks = []

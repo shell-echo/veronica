@@ -236,5 +236,7 @@ Context opaque attempt 不等于 CT32 调度 attempt；物理父执行归属、C
 最终当前／无 Git 各12/12、原 CT94／CT07／CT83 冒烟各3/3通过，所有父进程及协调器均0；独立双审均P1/P2/P3=0/0/0。35固定完整状态段共享16MiB联合预算，外 seal 单独同预算，原 owner 限制不变；三个有限阶段完成，本切片剩余0项。
 原 CT95／CT92 单来源入口与旧映射不自动升级；物理 attempt 归属、effects／Lease／Provider／checkpoint／plan／step 来源及原 CT08／CT61 完整 Run 观察仍开放。
 
-[CT97](../CT97_PARENT_RESOURCE_FENCING.md) 正在核对真实 CT33 Lease 的 preactivation fencing 投影与新父当前续行消费。
-既有 CT96 fixture fencing 不可事后回填；保留联合 Context／Workspace 来源、唯一 BP01 writer 和独立 BP03／ownership。正向／容量、冻结验证及双审待完成；Worker 与 BP01 ownership 不作等同，完整 Lease 集合／物理 attempt 仍开放。
+[CT97](../CT97_PARENT_RESOURCE_FENCING.md) 已有限接受真实 CT33 Lease 从新父首次 activate 的 fencing 投影到联合续行的当前消费。
+预创建 intent、完整 Resource prefix、首激活原生 commit 和续行 fresh check_use 共同绑定 typed fencing；它与 CT96 source_cuts 分别进入同一原父 A 后继。Renew／revoke 拒绝旧锚定，Resource 事实不被失败续行回滚；B／Context 负史和完整重建保留。
+最终当前／无 Git 各10/10、原 CT33／CT96 冒烟各3/3、实际父进程及协调器均0；独立双审均0/0/0。38固定完整段通过16MiB预算，三个有限阶段完成、本切片剩余0项。
+既有 CT96 fencing 不可回填；Worker、Resource generation 与 BP01 ownership 不等同。完整 Lease 集合、物理 attempt、其它来源维度与原 CT08／CT61 完整 Run 观察仍开放，未自动提升其它入口。

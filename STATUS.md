@@ -3,7 +3,7 @@
 > 最后更新：2026-10-20
 
 [CT97 从首次激活到父联合续行的 Resource fencing](plans/CT97_PARENT_RESOURCE_FENCING.md)
-`in_progress / parent-resource-fencing`：核对真实 CT33 Lease 从新父首次 activate 的 fencing 锚定到联合续行的当前消费；正向／容量及独立验收待核。物理 owner／attempt、完整 Lease 集合及完整 Run 观察仍开放。
+`accepted / parent-resource-fencing-closed`：新父首次 activate 已提交真实 CT33 Lease 的 fencing 投影，续行 fresh check_use 与原 CT96 Context／Workspace 联合来源共同经唯一原父 owner 产生 A 后继。最终当前／无 Git 各10/10、原 CT33／CT96 冒烟各3/3通过，实际父进程及协调器均0；独立双审均P1/P2/P3=0/0/0。38固定完整状态段通过16MiB预算，三个有限阶段完成，本切片剩余0项。仅新入口具备该关系；旧前缀不可回填，物理 owner／attempt、完整 Lease 集合及完整 Run 观察仍开放。
 
 [CT96 新父续行的 Context／Workspace 联合来源绑定](plans/CT96_PARENT_JOINT_SOURCE_BINDING.md)
 `accepted / parent-joint-source-binding-closed`：已有限接入 Context 当前消费与 Workspace fork 后新鲜读取，共同经一份 source_cuts 证明提交到唯一原 CT83／CT58／CT06 父后继，保留原结果 cut、独立授权、负面／B 知识及完整恢复。最终当前／无 Git 各12/12、原 CT94／CT07／CT83 冒烟各3/3通过，所有父进程及协调器均0；独立双审均P1/P2/P3=0/0/0。三个有限阶段完成，本切片剩余0项。仅显式 CT96 新入口具备该联合关系；物理 attempt 归属、其它来源维度及完整 Run 观察仍开放。

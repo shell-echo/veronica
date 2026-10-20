@@ -2,7 +2,7 @@
 
 ## Status, phases and ownership
 
-`in_progress / parent-resource-fencing`. Owner authorizes implementation,
+`accepted / parent-resource-fencing-closed`. Owner authorizes implementation,
 verification, independent dual review, commits and push to the current branch,
 then local/remote equality. Principal owns architecture, runtime, fixtures,
 integration and acceptance; separately assigned test work owns only its named
@@ -140,3 +140,43 @@ Preserve reviewable diff and update plan before dependent work. Rollback uses a
 new explicit commit/indexed slice, never shared-history rewrite or user cleanup.
 No known authority deviation; protected sources/intent, in-memory serialization
 and unknown physical assignment remain premises and open risks.
+
+## Delivered finite state and verification
+
+All three finite phases are complete; remaining work within this slice is zero.
+The actual native chain constructs a genuinely activated CT33 Resource before
+first parent activation, commits its typed fencing and BP04 proof in the original
+Run row, and fresh current-use plus CT96 Context/Workspace jointly support one
+original parent A successor. No prior prefix was backfilled. Source_cuts and
+fencing are independently committed; original result/wait/current authorization
+and ownership semantics remain. Resource renew/revoke facts survive rejection;
+B/negative Context, historical retries, both continuation/Resource crash windows,
+full raw recovery and detached views are covered. No authority or limit deviation.
+
+Final frozen current and no-Git suites each passed all10 unique methods; original
+CT33 and CT96 smoke each passed3. Additional current/no-Git native boundary probes each passed4 cases: valid old
+parent, generic activation proof, foreign planned Run and foreign purpose. They
+first prove native input validity, then assert the exact CT97 rejection guard.
+All actual test parents and coordinators ended0.
+Principal inspected the combined implementation, native calls and assertions.
+Two uninvolved exact-source reviews each returned P1/P2/P3=0/0/0 with no open
+finding; final test and byte-audit conditions are satisfied. No focused repair
+round was required. Native positive/capacity is proved at38 fixed complete segments
+under16MiB, plus the equal seal budget; limits and original owners are unchanged.
+
+The frozen export has1894 paths,1889 nonreport paths matching current source;
+the five current closing reports were separately checked. All1880 prior nonreport inputs match, including
+original source/fixture/schema/transitive tools and accepted Blueprint; prior
+CT96 current/no-Git12 and CT94/CT07/CT83 smoke evidence is retained only in its
+unchanged scope. New checks are the tests above, AST/JSON, actual paths/links,
+allowlist and Git whitespace; no original full suite was newly rerun. Existing
+admitted isolated Darwin arm64 Python3.13.16/tools/r27 checks remain valid without
+installation or configuration changes.
+
+This remains finite unissued Contract candidate work with protected initial
+admission inputs and in-memory staging. Complete Lease collection, physical
+Worker/attempt/BP01 assignment, other source dimensions and original complete
+CT08/61 Run/client observation remain open. Typed fencing is a projection;
+renewal cannot replace this activation's fence or imply resume, and no platform
+Gate, durable production state or operation permission follows. A successor must
+reaudit reachable producers and index its own bounded plan before changing code.

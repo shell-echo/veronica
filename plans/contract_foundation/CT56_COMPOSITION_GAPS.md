@@ -249,3 +249,9 @@ Context opaque attempt 不等于 CT32 调度 attempt；物理父执行归属、C
 完整 Lease／Run effects 集合仍无同父权威生产者，不能由单 fencing 投影补全原 CT08／61。
 物理 owner fencing、暂停完成、checkpoint／resume、外部清理和完整 Run 观察仍开放；
 受保护 handling／source_cuts 与串行内存前提保留，未授新业务权限或自动提升原入口。
+
+[CT99](../CT99_PROTECTIVE_INTENT_PUBLICATION_MAPPING.md) 正在验证保护性暂停 intent 的受治理发布映射。
+原 CT98 父已激活，不能使用 never-active；当前 CT33／32／34／63 不能证明同父旧 BP01 owner 已 fenced，
+confirm-suspend／checkpoint／resume 仍缺上游事实，CT61 亦仍缺完整 source-bundle。
+所选范围为完整 CT98 A／原生 intent 到 CT30 自身协议状态与 Outbox；原 Run 与新 Outbox 是不同事务，
+不回填原子性、不形成完整 Run／客户端观察。原生正例／16段容量通过，最终冻结测试与独立双审尚待完成。

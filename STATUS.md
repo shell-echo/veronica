@@ -3,7 +3,7 @@
 > 最后更新：2026-10-20
 
 [CT98 Resource 撤销到父保护性暂停请求](plans/CT98_RESOURCE_REVOCATION_PROTECTIVE_SUSPENSION.md)
-`in_progress / frozen-verification`：真实 CT97 锚定 Lease 撤销已在原生探针中产生唯一父 suspending 后继；保留原 wait／ownership／fence／子结果与 WorkOrder。78完整段约24.05MB，处于32MiB新组合预算内；正在最终验证与独立双审，尚未接受。完整 Run 观察、物理归属和集合完整性仍开放。
+`accepted / parent-revocation-suspension-closed`：真实 CT97 锚定 Lease 撤销已通过原生 CT58／CT06 产生唯一父 suspending 后继，保留 wait／ownership／fence／子结果与 WorkOrder。当前／无 Git 各8/8、原 CT58 冒烟3/3通过，实际父进程及协调器均0；独立双审均P1/P2/P3=0/0/0。78完整段通过32MiB新组合预算，原生限制不变；三个阶段完成，本切片剩余0项。物理 fencing、暂停完成、完整集合及完整 Run 观察仍开放。
 
 [CT97 从首次激活到父联合续行的 Resource fencing](plans/CT97_PARENT_RESOURCE_FENCING.md)
 `accepted / parent-resource-fencing-closed`：新父首次 activate 已提交真实 CT33 Lease 的 fencing 投影，续行 fresh check_use 与原 CT96 Context／Workspace 联合来源共同经唯一原父 owner 产生 A 后继。最终当前／无 Git 各10/10、原 CT33／CT96 冒烟各3/3通过，实际父进程及协调器均0；独立双审均P1/P2/P3=0/0/0。38固定完整状态段通过16MiB预算，三个有限阶段完成，本切片剩余0项。仅新入口具备该关系；旧前缀不可回填，物理 owner／attempt、完整 Lease 集合及完整 Run 观察仍开放。

@@ -2,7 +2,7 @@
 
 ## Status, phases and ownership
 
-`in_progress / frozen-verification`. The owner authorizes this finite successor,
+`accepted / parent-revocation-suspension-closed`. The owner authorizes this finite successor,
 verification, independent dual review, local commits and push to the current
 branch, followed by local/remote equality. Principal owns scope, architecture,
 runtime, fixtures, integration and acceptance. A separately assigned test writer
@@ -135,3 +135,48 @@ primitive bootstrap/journal components, which reconstruct every owner/cache; all
 native limit or aggregate budget changed. A fresh corrected probe completed the actual CT58/CT06 A successor to suspending
 with one parent revision, unchanged other facts and actual parent/coordinator exits0.
 This preliminary probe is not final frozen verification or acceptance.
+
+## Delivered finite state and verification
+
+All three finite phases are complete; remaining work within this slice is zero.
+A complete actual CT97 anchored parent and CT33 plan/activate/revoke prefix is
+reconstructed and retained as immutable provenance. Its actual CT58 owner remains
+the sole current execution writer. Exact whole-request/source/parent/revocation
+binding supports only the original CT06 waiting-to-suspending A successor. Native
+revision/generation advances; the rest of the parent fact, required closed child,
+WorkOrder, original wait/cuts/criteria/ownership/fence remain unchanged. No old
+CT83 journal is mutated or resealed to claim this transition. Native B retains
+negative dispositions without a mapping; retry and resolution grant nothing.
+
+Frozen current and no-Git suites each passed all8 unique methods; affected original
+CT58 protective/convergence/lawful-handling smoke passed3. All actual test parents
+and coordinators ended0. Tests include actual CT33 and CT58/06 calls, independent
+raw proof commitments, native-valid non-revoke source rejection, independent
+handling/source/decision negatives, complete recovery/resolve and corrupt journals,
+idempotency, both crash windows, detached views, full seal/cache mutations and
+primitive/expanded/aggregate limits. Principal inspected the full combined diff,
+critical native call chain and assertions. No source changed after freeze.
+
+Two uninvolved exact-source reviews independently returned P1/P2/P3=0/0/0 with no
+open finding. Both were read-only and ran no tests/scripts; the principal verified
+their final runtime/byte/report conditions. No post-review source repair was needed.
+The preliminary owned-cache encoding correction is described above; no authority,
+scope or native-limit deviation remains.
+
+The frozen no-Git export contains1903 paths;1898 nonreport files match current
+source, and the five current closing reports were separately checked. All1889
+prior nonreport source/fixture/schema/transitive/tool/Blueprint bytes are unchanged.
+Prior CT97 current/no-Git10, original CT33/CT96 smoke3 each and native-valid boundary
+probes4 each remain valid only within their original scope; no original full suite
+was newly rerun. Paths/links/AST/JSON/allowlist and Git whitespace passed. Existing
+admitted isolated Darwin arm64 Python3.13.16 and accepted r27/tool checks passed
+without installation or configuration changes. The78 complete state segments fit
+the new32MiB aggregate and equal seal budget; original CT97/native limits are intact.
+
+This is finite unissued Contract candidate work over protected raw sources,
+handling/source predicates and a serialized in-memory closed prefix. Physical
+owner loss/fencing, completed suspension, actual effects/cleanup, resume/checkpoint,
+complete Lease/effects collections, other Run sources and original CT08/61 full
+Run/client observation remain open. A successor must independently audit actual
+reachable inputs and index its own bounded plan; no Application/platform Gate or
+production authority follows from repository acceptance.

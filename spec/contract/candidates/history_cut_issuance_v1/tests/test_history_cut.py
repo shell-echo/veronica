@@ -203,8 +203,10 @@ class HistoryCutTests(unittest.TestCase):
         self.assertIn('issuance', issued)
         self.assertIn('publication_intent', issued)
         issuance, publication = issued['issuance'], issued['publication_intent']
+        producer_cut = v.p.journal_digest(data['producer'])
+        self.assertEqual(data['proposal']['producer_cut'], producer_cut)
         expected = dict(issuer='BP01', version='ct93.history-issuance.v1', request=q,
-                        history=result['history'], producer_cut=data['proposal']['producer_cut'],
+                        history=result['history'], producer_cut=producer_cut,
                         append=v.c.digest(data['producer']['append']['request']))
         self.assertEqual(issuance['payload'], expected)
         self.assertEqual(issuance, v.c.record('history-cut-issuance',

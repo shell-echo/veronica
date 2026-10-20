@@ -129,6 +129,11 @@ scope change is authorized by this test-only repair; any such need stops it.
 The test writer has ended all commands and stopped writing; Principal owns this
 one-method assertion repair and its integration. Initial full runs are retained;
 all25 other methods/helpers and runtime/dependency bytes must remain unchanged.
+The first assertion repair passed current/no-Git1 each, but review retained P3:
+producer_cut expectations must be computed independently from the complete raw
+producer via the admitted JCS primitive, rather than echoed from the proposal.
+Complete that same one-method repair and repeat only its current/no-Git checks;
+retain the first targeted logs and require exact-source dual re-review.
 
 ## Non-goals, stops, rollback, deviations and remaining risks
 

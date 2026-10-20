@@ -24,11 +24,11 @@ tools/config/environment/locks/credentials/Blueprint and AGENTS stay unchanged.
 Initial current validation passed13 methods, then one fixture used dictionary
 indexing on the original Principal list identity. Its TypeError is diagnostic;
 the parent exited1. Only that mutation line changes. The13 unaffected methods
-will be reused after byte/AST comparison; the corrected method and remaining seven
-run afresh, and all21 run together without Git for final combination coverage.
-Final validation will distinguish current/no-Git coverage and targeted native
+were reused after byte/AST comparison; the corrected method and remaining seven
+passed afresh, and all21 passed together without Git for final combination coverage.
+Final validation distinguishes current/no-Git coverage and targeted native
 checks from reused unchanged CT90/CT08 complete coverage. Code-state/pin/environment
-comparison is required before reuse, in accordance with the owner's updated rule.
+comparison was completed before reuse, in accordance with the owner's updated rule.
 
 Full observation/source-mapping producers, CT87/88/89 integration and broader
 Contract/Application/Gate maturity remain open. See the

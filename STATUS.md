@@ -3,8 +3,9 @@
 > 最后更新：2026-10-20
 
 [CT90 原生 bundle cut 的完整 Run 观察响应](plans/CT90_BUNDLE_NATIVE_FULL_RUN_OBSERVATION.md)
-`in_progress / full-run-response-rereview`：原生bundle cut完整Run响应的两项P2已修复；修复后当前／无Git各27/27、原CT61／CT08各26／72完整通过，等待精确候选独立双重复审。
-原CT83 cut映射及CT87／88／89完整Run接入继续开放；不推断缺失Context／Workspace内容。
+`accepted / full-run-response-closed`：原生bundle cut的所选root／既有直接子Run完整授权投影、快照、事件和来源闭包已有限接受；初审两项P2已修复，最终独立双审均P1/P2/P3=0/0/0。
+修复后当前／无Git完整各27/27、原CT61／CT08回归26／72通过，所有父进程及协调器退出0；三个阶段完成、本切片剩余0项。
+含predicate的来源闭包在原授权后整体拒绝；原CT83 cut、CT87／88／89完整Run接入、历史decision证明披露及完整Contract／Application仍开放。
 
 [CT89 带子树结果关闭的整树联合快照观察](plans/CT89_JOINT_TREE_RESULT_OBSERVATION.md)
 `accepted / joint-closed-snapshot-closed`：实际CT88关闭／最终回执到固定root＋成功required直接子Run的整树最小关闭快照联合观察已有限接受；初审P3已关闭，最终独立双审均P1/P2/P3=0/0/0。

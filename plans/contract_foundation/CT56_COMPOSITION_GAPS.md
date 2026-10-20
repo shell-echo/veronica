@@ -172,14 +172,14 @@ Module／Provider 与一条 Root→Leaf 依赖的配套版本化入口。上游 
 
 这些批次可交错细分：当证据显示某连接属于 Application 实现而 Contract 已有完整 typed 输入与失败语义时，应记录边界并移出 Contract 阻塞清单；反之，缺少规范化 owner 身份、当前消费、负面知识或 declared-surface conformance 时，应保持 Contract 未完成。真实服务、凭据托管、持久日志、物理执行、资源释放和生产控制需在 Application 与相应 Gate 上另验，不能要求 CT56 文件装配替它们运行，也不能用它们尚未部署作为本候选文件验证失败的理由。
 
-[CT90](../CT90_BUNDLE_NATIVE_FULL_RUN_OBSERVATION.md) implements a complete authorized original Run response for the original CT61
-bundle-native profile; root/existing-child reachability and new smoke passed,
-pre-review current/no-Git26/26 and original CT61/CT08 regressions26/72 passed.
-Initial review found historical Workspace decision-proof disclosure and mutable
-metadata/seal binding gaps; repaired targeted2/2 and fresh full current/no-Git
-27/27 plus native CT61/CT08 26/72 passed. Exact new candidate dual rereview
-remains required. Predicate-bearing
-source closures are excluded and reject whole observed responses after native authorization. Only the exact original authorized
-projection/snapshot/event source closure is returned after final-delivery checks.
-CT83 result-cut provenance/CT08 resolver connection and CT87/88/89 full original
-Run observation remain open, as do wider profiles, result use and full Contract/Application.
+[CT90](../CT90_BUNDLE_NATIVE_FULL_RUN_OBSERVATION.md) finitely accepts the original CT61 bundle-native root/existing-direct-child
+complete Run response after actual original authorization and final delivery.
+Final repaired current/no-Git27/27 and native CT61/CT08 26/72 full suites passed;
+independent security/reliability and semantic/authority rereviews both report
+P1/P2/P3=0/0/0. Complete native projection/snapshot/event source closure is returned;
+any reachable historical predicate excludes the whole observed response, without
+omitting a row. Private metadata/seal is rechecked against fixed inputs and the
+original bootstrap binding on every integrity check.
+CT83 result-cut provenance/CT08 resolver connection, CT87/88/89 full original Run
+observation, historical Workspace decision-proof disclosure, wider profiles,
+result use and full Contract/Application remain open.

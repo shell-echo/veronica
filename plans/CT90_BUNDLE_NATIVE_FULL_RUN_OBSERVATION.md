@@ -2,7 +2,7 @@
 
 ## Status and phases
 
-`in_progress / full-run-response-rereview`. Principal is sole writer. Owner explicitly
+`accepted / full-run-response-closed`. Principal is sole writer. Owner explicitly
 requests implementation, verification, independent dual review, local commits,
 push to the current branch and local/remote equality. This independent plan is
 indexed before Contract writes.
@@ -10,7 +10,7 @@ indexed before Contract writes.
 1. Verify cut gap, exact inputs and a real existing-child positive (complete).
 2. Implement one bounded full original Run observation response (complete).
 3. Verify identical frozen current/no-Git bytes and native regressions, exact-
-   candidate independent dual review and finite acceptance (in progress).
+   candidate independent dual review and finite acceptance (complete).
 
 ## Authority and actual gap
 
@@ -143,166 +143,16 @@ Remaining broader cut/provenance and full project gaps do not disappear through
 this finite response adapter. Deviations and actual verification/review results
 will be recorded before acceptance.
 
-## Reachability confirmed and implementation baseline
+## Actual native reachability and accepted scope
 
-Actual original CT61 root and already-existing child each passed protected baseline
-read, actual CT58 activate/source publication, publication-gap read, final CT30
-consume/event and actual CT07 observed read. Each produced one governed event and
-a complete12-field CT08 execution projection. Source databases were5107/8425 bytes.
-This proves this selected profile, not an opaque-cut conversion. The first probe
-misrouted the child envelope to the default root selector; original request binding
-correctly rejected it. Its nonzero log remains diagnostic; the corrected explicit
-selector probe exited0. No source changed between probes and all probe commands
-ended before implementation writes. A read-only independent investigation agreed
-with the cut gap and finite profile, without running or implementing tests.
-
-## Implementation and verification boundary
-
-The new wrapper retains one exact original CT61 owner. Three smoke methods passed
-on the initial implementation: actual root, actual existing child and a retained
-interleaved incoming update rejected by full-state comparison. This is diagnostic
-pre-freeze evidence, not final complete coverage. The pre-review full suite retained26 unique
-methods, including a real non-null Context/History/Workspace source-bundle and
-checkpoint projection closure, all11 refused/unknown predicates in current/gap
-contexts, exact source selection, atomic crash/replay and bounded detached output.
-Final frozen current/no-Git full suite and native regressions passed below;
-independent exact-candidate review remains pending.
-
-## Verification fixture correction
-
-The first current/no-Git full attempt reached15 methods, with14 passing and one
-opaque-cut test failing its exact error assertion. Changing an already-generated
-native bootstrap left its CT58 source projections bound to the original refs;
-actual CT58 correctly rejected execution-projection-source before CT08 lookup.
-Both parents exited1, coordinator1, and all owned commands ended before repair.
-Those raw logs/export remain diagnostic only. Correct the fixture to use original
-CT61/CT58 Builder normalization before any source binding, then call the new
-constructor with that consistent opaque-cut bootstrap. Preserve the exact
-bundle-cut-binding assertion and additionally call actual CT08 replay on the
-original valid opaque-cut native trace. No runtime code or predicate assertion is
-weakened; source scope stays. Freeze corrected bytes and rerun both full suites
-and original regressions. Preserve prior artifacts in their original directory.
-
-## Principal review: selected-source disclosure repair
-
-Before acceptance, principal review identified that returning a commitment to the
-whole outer journal includes history outside the selected authorized Run source
-closure. Member06 treats metadata/Digests as potentially sensitive too; original
-CT61 permissions bind its selected Run/delivery cut, not arbitrary journal output.
-Remove that public journal commitment. Keep full native typed state comparison
-and complete original integrity/reconstruction privately, so a real interleaved
-update still invalidates the read without being rolled back. Public source-window metadata contains only already-authorized projection,
-snapshot and ordered event references; implementation/bootstrap/native/delivery
-cut data remain private.
-Add a real unrelated-child incoming update proving the root response stays
-identical; existing interleaving rejection remains. The in-flight corrected-fixture
-run was stopped only via owned process groups; all children/coordinator ended.
-Its incomplete logs/export remain diagnostic. Freeze this correction and rerun
-all four full suites. No source/predicate row is weakened or silently omitted.
-
-Independent read-only authority review confirmed that the original CT61 private
-cut body itself is also outside the original CT07 request source closure: its
-native Run refs/receipt/watermark are not given disclosure permission merely by
-projection/reconciliation predicate-ID commitments. The same principal disclosure
-repair therefore keeps the entire original native/delivery cut private. Public
-cut repeats only already-authorized projection/snapshot/ordered-event refs; the
-only new public wrapper tag is a fixed literal format version, no data-derived
-input/bootstrap/config/journal metadata. Tests explicitly require that narrow
-shape, while private native causal/delivery assertions and interleaving rejection
-remain. All affected verifier groups/coordinator ended before this source change;
-all pre-final logs remain diagnostic. No final revised-byte pass is inferred from
-them. The reviewer wrote nothing and its commands ended.
-
-The source-window complete run passed25 methods per context, then its extra-caller-
-row fixture was rejected by observation-cut-proof: appending a record after the
-ordered predicate block was not the original binder's normal form. Normalize
-that augmented envelope with the actual unchanged CT61 binder before the positive
-read, retaining the extra record in its input and the strict no-extra-output
-assertion. Runtime and all authorization/source checks stay unchanged. Both
-parents/coordinator exited1 and all groups ended before this one-line fixture
-repair; logs stay diagnostic. Final full suites are rerun on the corrected bytes.
+Original CT61 root and existing direct child each passed protected baseline,
+actual CT58 activate/source publication, publication-gap read, final CT30 consume/
+event and original CT07 observed reconnect. Each produced the original complete
+12-field Run projection. Source databases were5107/8425 bytes. This establishes
+the selected bundle-native profile, without inventing CT83 source meaning.
 
 
-## Pre-review frozen verification boundary
-
-| Context | Methods | Test seconds | Wall seconds | Max RSS bytes | Parent exit | Swaps |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| ct90-current | 26/26 | 164.167 | 166.779 | 207175680 | 0 | 0 |
-| ct90-no-git | 26/26 | 161.635 | 164.541 | 208650240 | 0 | 0 |
-| ct61-regression | 26/26 | 110.008 | 111.806 | 88899584 | 0 | 0 |
-| ct08-regression | 72/72 | 98.127 | 100.172 | 75497472 | 0 | 0 |
-
-All four are fresh complete suites on the pre-review frozen implementation/test snapshot,
-with no skips/failures/errors and every parent/coordinator exit0. CT90 current/
-no-Git26/26 and original CT61 26/26 have exact verbose execution identities matching
-locked AST identities; original CT08 72/72 is nonverbose, so its raw summary and
-fixed AST are verified without claiming per-method observed identities. All1834
-export/current files matched before/after all jobs, export has no Git/environment/
-bytecode/symlink and existing admitted tools/accepted r27 were verified. Only five
-reports may change afterward; all1829 nonreport files matched that pre-review tested snapshot.
-Exact direct7/CT61 89/CT58 62 pins, paths/syntax/links/whitespace are checked.
-
-The pre-review26 methods include actual root/child baseline→source→gap→final event/read,
-all11 refused/unknown predicates in current and gap contexts, non-null Context/
-History/Workspace and checkpoint source closure, exact full fields and source
-selection, native opaque-cut rejection, causal WorkOrder delivery, cursors, source/
-consumer failures, full recovery/tamper, strict labels/zero callbacks, capacity,
-detached fresh/historical results and retained interleaved owner update rejection.
-An unrelated child's incoming update leaves the authorized root response identical.
-
-Pre-final probe/fixture/verification runs remain diagnostic only, never merged into
-these passing counts. The initial child probe omitted its explicit selector and
-was correctly rejected; the corrected original probe passed. The first full test
-changed already-bound history and failed before its intended CT08 resolver; the
-final negative now builds a consistent original CT58 bootstrap and preserves the
-exact original CT08 bundle-cut-binding rejection. Principal disclosure review,
-independently confirmed read-only, removed whole-journal and private native/
-delivery cut data from public output. Public cut repeats only authorized CT07
-projection/snapshot/event refs. The top-level format tag is a fixed literal. Original
-native/delivery cut and full typed owner-state checks stay private and complete.
-The extra-caller-row positive fixture also uses the original CT61 binder to
-normalize its proof block after adding the valid unrelated row; the retained
-row is present on input and absent on output. This preserves exact original
-proof-order checks instead of bypassing them. All stopped owned processes ended
-before repairs; old logs/export remain intact.
-
-Exact-candidate independent semantic/authority and security/reliability dual review
-and finite acceptance remain pending. No wider opaque-cut or maturity conclusion.
-
-## Independent review repair and final validation scope
-
-Initial independent semantic/authority review reported P1/P2/P3=0/1/0;
-security/reliability reported0/2/0. Both were read-only, all commands ended and
-finite acceptance was withheld. Their shared P2 is the actually reachable native
-Workspace.decision predicate chain: returning all native closure records could
-publish its historical proof, despite the no-proof scope. The other P2 is that
-synchronously changing metadata and seal could evade their mutual comparison.
-
-The indexed profile now excludes predicate-bearing source closures. After actual
-original authorization/delivery and unchanged-state checks, reject the entire
-observed response with full-run-source-profile; never drop a predicate row and
-claim completeness. Native gap responses stay empty. The real rich decision=null
-Context/History/Workspace source remains supported. Each integrity check compares
-the complete metadata shape against freshly computed contract inputs and the
-original bootstrap binding, in addition to the separate seal/native checks.
-
-Both findings reproduced before the runtime fix in a two-method run (exit1).
-The Workspace case reached original CT61 observed and then failed the missing
-adapter-rejection assertion. Synchronous metadata/seal edits escaped the wrapper
-checks; deliberately invalid delegated arguments also surfaced downstream errors.
-Those failures are diagnostic, not native regressions. The same two methods
-passed after the fix (2/2, exit0, all commands ended). The new27-method complete
-suite keeps all original26 identities and adds the actual historical-decision
-boundary before and after real publication/final consume, with authorization
-refusal and publication-gap precedence. Metadata tests cover synchronous revision
-and extra-shape edits across snapshot/history/view/reconnect/preview/apply/consumer
-value. These are finite private-state tamper checks, not real source authentication.
-Fresh current/no-Git27/27 and native CT61/CT08 full regressions, then exact new
-candidate dual rereview, are required; prior26-method passes do not validate the
-repair. Historical decision-proof disclosure and opaque CT83 provenance stay open.
-
-
-## Final repair verification; exact-candidate dual rereview pending
+## Final verification and independent review
 
 | Context | Methods | Test seconds | Wall seconds | Max RSS bytes | Parent exit | Swaps |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -311,28 +161,64 @@ repair. Historical decision-proof disclosure and opaque CT83 provenance stay ope
 | ct61-regression | 26/26 | 107.446 | 109.220 | 87457792 | 0 | 0 |
 | ct08-regression | 72/72 | 95.450 | 97.233 | 75612160 | 0 | 0 |
 
-All four full suites were freshly rerun on the same final repaired source/test
-bytes; every parent and coordinator exited0, with no failure/error/skip and no
-running owned process. CT90 current/no-Git27/27 and native CT61 26/26 have exact
-AST/executed verbose identities; native CT08 has72/72 raw nonverbose summary and
-locked AST, without claiming individual observed identities. All1834 current/
-no-Git files matched before/after all jobs; export has no Git/environment/bytecode/
-symlink. Only five reports may subsequently change;1829 nonreport files remain
-bound to these tested bytes. Exact direct7/CT61 89/CT58 62 pins, existing admitted
-tools/accepted r27, syntax/paths/links and whitespace checks passed.
+All four are fresh complete runs on the same final repaired source/test bytes;
+all parents/coordinator exited0, without skips/failures/errors, and all owned
+commands ended. CT90 current/no-Git27/27 and native CT61 26/26 have exact verbose
+AST/executed identities; CT08 has72/72 nonverbose raw summary and locked AST,
+without a per-method execution identity claim. All1834 current/export files
+matched before/after jobs; no Git/environment/bytecode/symlink was exported.
+Only five reporting documents changed afterward;1829 nonreport files retain the
+final tested bytes. Direct7/CT61 89/CT58 62 pins, accepted r27/admitted tools,
+syntax/paths/links and staged/unstaged/baseline whitespace checks passed.
 
-Both P2 fixes are included in these full runs. The actual decision-bearing source
-is accepted by original CT61 both at baseline and after publication/final consume;
-the new adapter rejects the whole response with full-run-source-profile, preserves
-state and lets native authorization refusal/publication gaps retain precedence.
-The real decision=null source still returns full Context/History/Workspace rows.
-All original26 method identities and assertions remain. Synchronous metadata/seal
-revision and extra-shape edits now reject with full-run-metadata-binding before
-any snapshot/history/view/reconnect/preview/apply/consumer-value operation.
+The27 methods preserve all original26 identities and add the actual historical
+Workspace decision boundary. They cover original root/existing-child source and
+final consumption, complete12-field projection and non-null Context/History/
+Workspace/checkpoint closure, all11 current refused/unknown predicates also behind
+gaps, causal WorkOrder delivery, cursor/current-source binding, caller extras,
+opaque CT08 rejection, crash/replay/recovery, private-state tamper, strict labels
+with zero callbacks, full response bounds, detached outputs and a retained real
+interleaved owner update that invalidates the response. An unrelated-child incoming
+update leaves the authorized root response identical.
 
-The pre-review26-method full passes and failed before-fix two-method diagnostic
-remain separate evidence. The after-fix targeted2/2 and these final complete
-27/27,27/27,26/26,72/72 passes validate the repair; no old pass is reassigned to
-new bytes. Independent exact new candidate dual rereview and finite acceptance
-remain pending. Opaque CT83 provenance and historical decision-proof disclosure
-remain outside this finite slice.
+Initial independent semantic/authority review found P1/P2/P3=0/1/0;
+security/reliability found0/2/0. Two distinct P2 findings were reproduced and
+repaired: historical Workspace decision proofs could enter the public native
+closure; synchronous metadata/seal edits could evade mutual comparison. The
+indexed profile was narrowed before repair. Predicate-bearing complete source
+closures now reject the entire observed response after native authorization/
+delivery checks; no row is dropped. Every integrity check compares the entire
+metadata shape against fresh contract inputs and original bootstrap binding.
+Both fixes reproduced in the pre-fix two-method failure and passed targeted2/2
+afterward, then all four full suites above were freshly rerun. The decision-bearing
+fixture is accepted by actual original CT61 at baseline and after final consume;
+the adapter rejects unchanged state while authorization refusals and gaps retain
+precedence. Decision=null rich source still returns its complete native closure.
+
+Final uninvolved read-only security/reliability and semantic/authority reviewers
+examined the same exact repaired candidate and all11 blobs. Both report
+P1/P2/P3=0/0/0 and support only this indexed finite acceptance. Both confirmed
+zero writes and all own commands ended; neither implemented code or reran the
+complete suites. Principal independently checked original goal, full combined
+diff, actual native calls, assertions, raw logs and frozen bytes. The configured
+review role stayed unchanged; per-agent model metadata remains unavailable under
+the previously disclosed observation limitation. No required finding remains.
+
+## Deviations and remaining boundaries
+
+An early child probe omitted its explicit selector and was correctly rejected;
+the corrected native root/child probe passed. Early opaque-cut and extra-row test
+fixtures needed original bootstrap/binder normalization; necessary assertions
+were retained. Principal disclosure review removed journal commitments and raw
+private native/delivery cut data from public output. Incomplete or failed owned
+runs were ended before repairs and remain diagnostic; pre-review26-method passes
+are separate from the repaired27-method evidence above. No old pass is reassigned
+to new bytes and no necessary test was removed.
+
+The finite response slice has three completed phases and zero remaining items.
+Opaque CT83 result-cut provenance, CT87/88/89 full original Run integration,
+historical Workspace decision-proof disclosure, wider profiles, whole-tree/
+WorkOrder currentness, result use, real source/predicate authentication/latestness,
+transport/durability/concurrency/cleanup and full Contract/Application/Gate/
+production remain open. The causal WorkOrder reference can be historical.
+No old candidate/CT56 entry is automatically upgraded and no maturity is granted.

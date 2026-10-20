@@ -250,8 +250,12 @@ Context opaque attempt 不等于 CT32 调度 attempt；物理父执行归属、C
 物理 owner fencing、暂停完成、checkpoint／resume、外部清理和完整 Run 观察仍开放；
 受保护 handling／source_cuts 与串行内存前提保留，未授新业务权限或自动提升原入口。
 
-[CT99](../CT99_PROTECTIVE_INTENT_PUBLICATION_MAPPING.md) 正在验证保护性暂停 intent 的受治理发布映射。
-原 CT98 父已激活，不能使用 never-active；当前 CT33／32／34／63 不能证明同父旧 BP01 owner 已 fenced，
-confirm-suspend／checkpoint／resume 仍缺上游事实，CT61 亦仍缺完整 source-bundle。
-所选范围为完整 CT98 A／原生 intent 到 CT30 自身协议状态与 Outbox；原 Run 与新 Outbox 是不同事务，
-不回填原子性、不形成完整 Run／客户端观察。原生正例／16段容量通过，最终冻结测试与独立双审尚待完成。
+[CT99](../CT99_PROTECTIVE_INTENT_PUBLICATION_MAPPING.md) 已有限接受保护性暂停 intent 的受治理发布映射。
+完整真实 CT98 A／原生 intent 经原 CT30 的独立授权／handling／发布 Lease 和 CAS，
+提交一份协议状态与 Outbox，完整材料／原始来源与精确 digest／length 保留，可完整重建。
+当前／无 Git 各8/8、原 CT30 冒烟3/3、实际父进程／协调器均0；独立双审均0/0/0。
+16完整段在16MiB内，载荷1004字节；三个阶段完成、本切片剩余0项。
+原 Run A／intent 与新 CT30 协议事务是不同边界；本切片不回填原子性或生成完整 Run／客户端观察。
+父已激活，never-active 不适用；同父旧 BP01 owner 已 fenced 仍无真实生产者，
+暂停完成／checkpoint／resume、完整 Lease／effects／source-bundle 与物理归属仍开放。
+发布失败保留既有保护性暂停；真实传输／认证／外部最新性／持久性仍未证明。

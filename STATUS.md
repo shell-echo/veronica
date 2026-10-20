@@ -3,7 +3,7 @@
 > 最后更新：2026-10-20
 
 [CT99 保护性暂停 intent 的受治理发布映射](plans/CT99_PROTECTIVE_INTENT_PUBLICATION_MAPPING.md)
-`in_progress / frozen-verification`：完整 CT98 已提交 intent 到原 CT30 协议状态／Outbox 的原生正例及16段容量探针通过，正在冻结测试与独立双审。旧物理 owner fencing、暂停完成和完整 Run 观察仍开放；尚未接受。
+`accepted / protective-intent-publication-mapping-closed`：完整 CT98 A 的原生 intent 已精确绑定原 CT30 协议状态／Outbox，保留独立授权／handling／发布 Lease、历史重试和完整恢复。当前／无 Git 各8/8、原 CT30 冒烟3/3通过，实际父进程／协调器均0；独立双审均P1/P2/P3=0/0/0。16完整段在16MiB内，载荷1004字节；三个阶段完成、本切片剩余0项。原 Run 与新协议事务保持区别；物理 fencing、暂停完成及完整 Run／客户端观察仍开放。
 
 [CT98 Resource 撤销到父保护性暂停请求](plans/CT98_RESOURCE_REVOCATION_PROTECTIVE_SUSPENSION.md)
 `accepted / parent-revocation-suspension-closed`：真实 CT97 锚定 Lease 撤销已通过原生 CT58／CT06 产生唯一父 suspending 后继，保留 wait／ownership／fence／子结果与 WorkOrder。当前／无 Git 各8/8、原 CT58 冒烟3/3通过，实际父进程及协调器均0；独立双审均P1/P2/P3=0/0/0。78完整段通过32MiB新组合预算，原生限制不变；三个阶段完成，本切片剩余0项。物理 fencing、暂停完成、完整集合及完整 Run 观察仍开放。

@@ -2,7 +2,7 @@
 
 ## Status, phases and ownership
 
-`in_progress / frozen-verification`. The owner authorizes audit, this finite
+`accepted / protective-intent-publication-mapping-closed`. The owner authorizes audit, this finite
 implementation, verification, independent dual review, local commits and push to
 the current branch, then local/remote equality. Principal owns architecture,
 runtime, fixtures, integration and acceptance; separately assigned test work owns
@@ -142,5 +142,59 @@ A genuine complete CT98 A/native intent reconstructed and committed one original
 CT30 owner-state and Outbox with exact provenance. Actual probe parent/coordinator
 exited0. Sixteen complete persisted segments charged1689504 initial bytes within
 16MiB; compact payload1004 bytes within original4096. No source/native bounds or
-scope change was needed. Full frozen verification and independent reviews remain
-pending; this probe alone is not acceptance.
+scope change was needed. This probe is preliminary evidence; final frozen verification and independent
+review results are recorded below.
+
+## Delivered finite state and verification
+
+All three finite phases are complete; remaining work within this slice is zero.
+Full actual CT98 A source/native intent reconstructs from thirteen complete raw
+components. Its exact native row, intent, protection mapping/decision and input
+basis derive the full material and compact canonical payload. The actual native
+CT30 owner commits one protocol owner-state/Outbox, with exact source fact and
+protocol transaction binding. Original Run A/intent remains earlier immutable
+provenance; no missing original atomic member is repaired or backfilled.
+
+Source validators are transient full owners, not persisted selective caches or
+additional current BP01 writers. Complete raw source, derived material, all CT30
+caches and wrapper journal/claims/mapping/counts are retained. Native independent
+authorization, handling, publication Lease and CAS remain mandatory. Denial leaves
+publication unchanged and preserves already committed source suspension. Exact
+replay grants nothing, changed payload conflicts, and both fault windows preserve
+one native protocol state and Outbox. Full raw restore and resolver are historical
+provenance, without current client/physical-delivery qualification.
+
+Frozen current and no-Git suites each passed all8 unique methods; affected original
+CT30 atomic source/Outbox, replay/conflict and guard-denial smoke passed3. All actual
+parents and coordinators exited0. Assertions inspect real CT98 replay and native
+CT30 calls, independently enumerate raw components and recompute full material,
+payload/digest/length, prove native-valid B/missing-A/config boundaries, exercise
+independent publication denials and source preservation, wrong identity/owner/route/
+value/CAS, full recovery/journal rejection, both crash windows, detached views and
+full cache/seal/primitive/expanded/aggregate limits. Principal inspected the whole
+combined diff, source/consumer chain and assertions. No source changed after freeze.
+
+Two uninvolved exact-source reviews independently returned P1/P2/P3=0/0/0 with zero
+open findings. Both were read-only and ran no tests/scripts; the principal verified
+their final runtime, byte and closing-report conditions. No post-review source
+repair or authority/scope/native-limit deviation was required.
+
+The no-Git export has1912 frozen paths;1907 nonreport files match current source,
+with five current closing reports checked separately. All1898 prior nonreport
+source/fixture/schema/transitive/tool/Blueprint files remain unchanged. Prior CT98
+current/no-Git8, original CT58 smoke3 and retained CT97/33/96 evidence remain valid
+only in their original unchanged scope; no unaffected original full suite was
+newly rerun. Paths/links/AST/JSON/allowlist and Git whitespace passed. Existing
+admitted isolated Darwin arm64 Python3.13.16 and accepted r27/tool checks passed
+without dependencies, installation or configuration changes. Sixteen complete
+persisted segments fit16MiB plus the equal seal budget; genuine initial charged
+state1689504 bytes and compact payload1004 bytes are within the declared/native
+limits, with no source-owner bound changed.
+
+This remains a finite unissued publication-mapping profile over authentic protected
+source/config/guards and serial memory. It adds no Run revision, original Run/CT30
+transaction atomicity, publication transport/receipts/Inbox/client consumption,
+physical owner fencing or completed suspension, checkpoint/resume, complete Lease/
+effects sources or full CT08/61 Run/client observation. No Application/platform Gate
+or production claim follows. A successor must reaudit actual reachable producers
+and index its own bounded plan before changing code.

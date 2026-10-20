@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT99 保护性暂停 intent 的受治理发布映射](CT99_PROTECTIVE_INTENT_PUBLICATION_MAPPING.md)
-`in_progress / frozen-verification`：完整 CT98 intent 到原 CT30 协议状态／Outbox 的真实正例与16段容量通过，正在冻结验证与独立双审。物理 fencing／暂停完成与完整 Run 观察仍开放。
+`accepted / protective-intent-publication-mapping-closed`：完整真实 CT98 A／intent 到原 CT30 协议状态与 Outbox；当前／无 Git 各8/8、原 CT30 冒烟3/3、父进程／协调器均0，双审均0/0/0。16段在16MiB内，三个阶段完成、剩余0项。原 Run／新协议事务不混同；物理 fencing、暂停完成与完整观察仍开放。
 
 [CT98 Resource 撤销到父保护性暂停请求](CT98_RESOURCE_REVOCATION_PROTECTIVE_SUSPENSION.md)
 `accepted / parent-revocation-suspension-closed`：完整真实 CT97 撤销前缀到原生 CT58／CT06 唯一父 suspending 后继；当前／无 Git 各8/8、原 CT58 冒烟3/3及全部父进程／协调器0；双审均0/0/0。78完整段在32MiB新组合预算内，原生限制不变；三个阶段完成、剩余0项。物理 fencing、暂停完成与完整 Run 仍开放。

@@ -145,7 +145,7 @@ class BindingTests(unittest.TestCase):
         self.assertEqual(error.exception.code, 'binding-state-integrity')
 
     def test_original_b_is_retained_without_mapping(self):
-        event = self.event(transition=self.f.event({'capability':'unknown'})); result = self.m.apply(event)
+        event = self.event(transition=self.f.event({'capability':'unresolved'})); result = self.m.apply(event)
         self.assertEqual(result['native']['native']['path'], 'B'); self.assertIsNone(result['mapping'])
         self.assertEqual(self.m.execution()['runs']['root']['phase'], 'waiting')
         self.assertEqual(len(self.m.history()), 2)

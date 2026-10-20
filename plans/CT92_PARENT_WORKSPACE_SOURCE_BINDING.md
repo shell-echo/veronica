@@ -108,6 +108,13 @@ budget failure, concurrent writer, scope/meaning change, invalid evidence or ope
 required finding; update this plan before dependent work if material inputs,
 scope or verification change. Preserve reviewable diff; rollback via new explicit
 commit/indexed slice, never shared-history rewrite or user-work cleanup.
-No deviation yet. Future full observation needs separately qualified owner
+The first frozen current run passed13 methods, then its B fixture supplied the
+invalid native status unknown and failed schema validation before application.
+Correct only that test to the existing native unresolved status. Preserve the
+runtime, launcher, fixtures and other21 method ASTs; retain13 unaffected passes
+after exact comparison, run the corrected method and remaining eight in current
+context, then run all22 together in the final no-Git export. Do not call the
+failed current parent an overall pass or claim a fresh current full22 run.
+Future full observation needs separately qualified owner
 relationships and a compatible versioned CT08/61 adapter for every original cut;
 this private Workspace relationship proves only the selected new continuation.

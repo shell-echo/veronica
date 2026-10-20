@@ -189,5 +189,6 @@ provenance resolution and original full-observation inapplicability. Both ordina
 and predeclared-bundle initial profiles reached actual CT83 A, while original
 CT08/CT61 rejected the result cut. The protected construction resolver passed current targeted8/no-Git full21
 and native CT83 smoke3, retaining13 unaffected earlier current passes and reusing
-unchanged original CT90/CT08 full27/72 coverage; independent dual review is pending; it does not supply a Context/Workspace source binding, client observation
+unchanged original CT90/CT08 full27/72 coverage. Both final independent read-only
+reviews report P1/P2/P3=0/0/0 and support finite acceptance; it does not supply a Context/Workspace source binding, client observation
 or result-use qualification. Original full integration remains open.

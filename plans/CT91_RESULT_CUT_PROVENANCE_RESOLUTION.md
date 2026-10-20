@@ -2,7 +2,7 @@
 
 ## Status and phases
 
-`in_progress / result-cut-review`. Principal is sole writer. Owner authorizes
+`accepted / committed-cut-resolution-closed`. Principal is sole writer. Owner authorizes
 implementation, verification, independent dual review, commits and push to the
 current branch, followed by local/remote equality. This plan is indexed before
 Contract writes.
@@ -10,7 +10,7 @@ Contract writes.
 1. Verify actual CT83 committed-result resolution and original CT08/CT61 rejection (complete).
 2. Implement the bounded protected-input provenance resolver (complete).
 3. Verify frozen current/no-Git bytes and related native regressions, review one
-   exact candidate independently twice, record finite acceptance and deliver.
+   exact candidate independently twice, record finite acceptance and deliver (complete).
 
 ## Applicable authority and verified gap
 
@@ -151,7 +151,7 @@ the rejection. Thus initial opaque cuts are not the only blocker. Both probes
 ended successfully before implementation; no committed trace was rewritten.
 
 
-## Verified code state and independent review pending
+## Verified code state and coverage
 
 | Fresh scope | Methods passed | Test seconds | Wall seconds | Parent exit |
 | --- | ---: | ---: | ---: | ---: |
@@ -184,4 +184,41 @@ All1842 current/export files matched around the fresh verification jobs; export
 contains no Git/environment/bytecode/symlink. Only five reports may change now;
 1837 nonreport files stay frozen. Direct34/CT83 15/CT90 7/CT61 89/CT58 62 pins,
 real paths, syntax, local links and whitespace checks passed. Exact-candidate
-independent dual review and finite acceptance are pending.
+independent dual review and finite acceptance are complete below.
+
+
+## Finite acceptance
+
+Three indexed phases are complete and this provenance-inspection slice has zero
+remaining actions. Initial semantic review found one P3: report text retained
+future tense despite completed checks. Those four wording corrections
+changed no code, tests, fixtures, dependencies or execution environment; the
+still-valid evidence was reused without another test run. Both uninvolved
+read-only reviewers examined the same exact
+candidate and11 blobs, critical native calls, assertions and scoped evidence.
+Security/reliability and semantic/authority reviews each report P1/P2/P3=0/0/0,
+supporting only this finite acceptance. They wrote nothing, reran no suites and
+confirmed all own commands ended. Principal separately checked the full combined
+change and original objective; no required finding remains.
+
+Verification retains its exact scopes above: current prior13 successes (initial
+parent exit1), current targeted8/8, final no-Git complete21/21, original CT83 smoke
+3/3 and reused unchanged CT90/CT08 full27/72. There is no new successful full21
+current run or full30 CT83 claim. The final no-Git run verifies all21 together;
+the current targeted run covers the changed test and previous unexecuted paths.
+All evidence was checked against actual source/fixture/dependency/environment
+differences, as required by the owner's updated verification convention.
+
+The role's verification instructions were updated during the task and rechecked;
+configured model/effort stayed unchanged, while actual per-agent model metadata
+remains unavailable under the disclosed observation limitation. No project tool,
+environment, credential, agent configuration or AGENTS was edited by principal.
+
+The resolver establishes historical committed cut provenance only. Complete
+CT83→CT08/CT61 Run observation, owner-qualified Context/History/Workspace source
+mappings and absence declarations, effects/lease/provider mappings, CT87/88/89
+full integration, client disclosure/result-use/current-source eligibility and
+full Contract/Application/Gate/production remain open. No old entry auto-upgrades.
+The next source-mapping slice first needs a real Context/Execution owner-qualified
+record for every original cut; it must design/review a compatible projection path
+without relabelling or rewriting immutable execution history.

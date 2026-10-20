@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT98 Resource 撤销到父保护性暂停请求](CT98_RESOURCE_REVOCATION_PROTECTIVE_SUSPENSION.md)
+`in_progress / frozen-verification`：完整 CT97 撤销前缀到唯一原生父 request-suspend；真实后继与78段容量已通过探针，正在冻结验证与独立双审。完整集合与完整 Run 观察仍开放。
+
 [CT97 从首次激活到父联合续行的 Resource fencing](CT97_PARENT_RESOURCE_FENCING.md)
 `accepted / parent-resource-fencing-closed`：真实 CT33 Lease 从新父首次 activate 的投影绑定到 fresh fencing 与 CT96 联合来源续行；保留唯一原父 writer、原结果 cut 与独立 BP03／ownership。最终当前／无 Git 各10/10、原 CT33／CT96 各3/3、实际父进程及协调器均0；双审均0/0/0，38完整段预算通过，三个有限阶段完成、剩余0项。完整 Lease 集合、物理 attempt 和完整 Run 仍开放。
 

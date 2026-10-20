@@ -240,3 +240,9 @@ Context opaque attempt 不等于 CT32 调度 attempt；物理父执行归属、C
 预创建 intent、完整 Resource prefix、首激活原生 commit 和续行 fresh check_use 共同绑定 typed fencing；它与 CT96 source_cuts 分别进入同一原父 A 后继。Renew／revoke 拒绝旧锚定，Resource 事实不被失败续行回滚；B／Context 负史和完整重建保留。
 最终当前／无 Git 各10/10、原 CT33／CT96 冒烟各3/3、实际父进程及协调器均0；独立双审均0/0/0。38固定完整段通过16MiB预算，三个有限阶段完成、本切片剩余0项。
 既有 CT96 fencing 不可回填；Worker、Resource generation 与 BP01 ownership 不等同。完整 Lease 集合、物理 attempt、其它来源维度与原 CT08／CT61 完整 Run 观察仍开放，未自动提升其它入口。
+
+[CT98](../CT98_RESOURCE_REVOCATION_PROTECTIVE_SUSPENSION.md) 正在有限验证真实撤销到父保护性暂停请求。
+已确认完整 Lease／Run effects 集合仍无同父权威生产者，不能由单 fencing 投影补全原 CT08／61。
+所选完整 CT97 撤销前缀保持不可变，唯一当前原生 CT58／CT06 owner 消费 BP01 protection，
+只推进 waiting→suspending，保留 wait／ownership／fence／子结果与 WorkOrder；不确认暂停完成或物理 owner 已 fenced。
+原生正例和78段容量探针通过，最终 current／no-Git、原 CT58 冒烟及独立双审尚未关闭，不作接受声明。

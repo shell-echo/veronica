@@ -1,0 +1,53 @@
+# Finite Resource revocation to parent protective suspension
+
+Unissued Contract candidate under the [independent plan](../../../../plans/CT98_RESOURCE_REVOCATION_PROTECTIVE_SUSPENSION.md).
+Only accepted Blueprint r27 supplies architecture authority.
+
+This new entry replays a complete actual CT97 anchored waiting-parent prefix with
+one successful closed required direct child, its Workspace fork and exactly one
+native CT33 revoke. The complete prefix remains immutable provenance. Its actual
+CT58 execution owner is cloned as the sole current writer under the same WorkOrder
+key. The unchanged CT83 continuation wrapper is not modified or given an
+unsupported suspension event.
+
+A versioned BP01 protection proof binds the whole request and input lock, complete
+primitive producer input/journal basis, exact parent/ownership/activation/fence and
+native revoked Resource decision/proof. Prepare and apply verify the same current
+closed prefix. Only original CT58/CT06 A commits one parent `suspending` successor
+with the proof as a decision input. Native generation/revision advances; wait,
+cuts, criteria, ownership, fencing, child and WorkOrder facts are retained.
+
+`handling` and `source_cuts` are explicit protected native predicates, not newly
+issued permissions or current Context/Workspace reads. Negative/unresolved
+predicates and refusal remain native B with retained dispositions and no mapping.
+No new BP03 database/decision/control command is accepted. Historical retries and
+resolver output grant nothing; only a complete raw bootstrap/journal can rebuild
+the current native state. Pre-commit loss changes nothing; post-commit response
+loss retains the unique result. Resource revocation was already committed and
+cannot be rolled back by failed protection.
+
+State has78 fixed complete segments: all38 CT97 live segments, all38 CT97 seal
+segments, the whole current native CT58 owner excluding immutable schema mechanics,
+and one control segment. Every occurrence is charged against32MiB plus a separate
+equal seal budget; original CT97/native limits remain unchanged. Per-segment
+expanded nodes100000/depth48/string262144, events2MiB and journal8/16MiB including
+raw bootstrap. No selective caches, sharing discount, dynamic splitting or truncation.
+
+The bounded API is `Model(source, inputs, history=())`, `prepare(transition)`,
+`apply(event, fail_at=None)`, detached `snapshot`/`execution`/`history`/
+`source_bootstrap`, and historical `resolve(bootstrap, identity, inputs)`.
+The event is exactly `{kind: suspend, transition, witness}` with an original native
+CT58 transition. `contract_inputs()` locks the source and unchanged transitive
+inputs. No Git access is needed to construct, apply or recover this profile.
+
+Use the existing admitted tool environment, without installation/configuration:
+
+```sh
+python3 -I -S -B spec/contract/candidates/parent_revocation_suspension_v1/run.py tests
+```
+
+`smoke` selects the native-positive/capacity, proof/profile and native-negative
+checks. Currentness is only within the protected serial prefix. No completed
+suspension, physical owner loss/fencing/absence, Resource permission, cleanup,
+resume/checkpoint, complete Lease/effects collection, full Run/client observation,
+issued Contract, Application lock, platform Gate or production durability follows.

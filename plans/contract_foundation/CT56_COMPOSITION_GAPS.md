@@ -205,3 +205,10 @@ Effects/Lease and other owner relationships, explicit absence declarations,
 compatible CT08/61 full observation, client disclosure and wider profiles remain
 open. Protected seeds/predicates and serial memory do not prove real source
 issuance, current external authentication, persistence or full Contract/Application.
+
+
+[CT93](../CT93_HISTORY_CUT_ISSUANCE_AND_CONTEXT_SOURCE.md) 正在独立补足 History 发行前置项。
+实际 CT08 append 只产生 message／turn／branch；CT59／60 读取调用方给定的 History／Context，
+CT65 的局部 attempt 关联不能证明父 Run 当前 Context。新入口从完整原生 append 派生 History 并发行，
+再显式选择 CT59／60 当前消费；稳定源码正向容量探针通过，完整验证和独立双审待完成。
+Context／attempt 发行与父归属、CT92 Workspace 联合绑定及 CT08／61 完整 Run 观察仍开放。

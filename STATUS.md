@@ -2,6 +2,11 @@
 
 > 最后更新：2026-10-20
 
+[CT93 History cut 发行与 Context 来源消费](plans/CT93_HISTORY_CUT_ISSUANCE_AND_CONTEXT_SOURCE.md)
+`in_progress / history-cut-issuance`：已核对 CT08 缺少 History 发行及 Context／attempt 尚无父运行归属契约。
+选定单空 branch／单完整来源的原生 append→新 History 发行→当前 CT59／CT60 消费；正向容量探针通过。
+实现已就绪，26项验证及独立双审待完成；不声明父运行 Context 绑定、完整 Run 观察或完整 Contract／Application。
+
 [CT92 新父续行的 Workspace 来源绑定](plans/CT92_PARENT_WORKSPACE_SOURCE_BINDING.md)
 `accepted / workspace-binding-closed`：原生 CT07 fork／fresh read 已通过既有 BP01 source_cuts 接入新 CT83 父续行，并由完整历史重放核对原 CT58／CT06 后继；独立安全／可靠性和语义／权威双审均 P1/P2/P3=0/0/0。
 当前采用 **13＋7＋2 项组合通过证据**，最终无 Git **22/22**，原 CT07／CT83 冒烟各 **3/3**；未称当前最终完整22项重跑通过。三个阶段完成，本切片剩余0项。

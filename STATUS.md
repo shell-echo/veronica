@@ -3,7 +3,7 @@
 > 最后更新：2026-10-20
 
 [CT96 新父续行的 Context／Workspace 联合来源绑定](plans/CT96_PARENT_JOINT_SOURCE_BINDING.md)
-`in_progress / parent-joint-source-binding`：联合 CT95 Context 与 CT92 Workspace 的实际新鲜消费到一个原 CT83 父后继；原生正向／容量和独立验收待核。物理 attempt 归属、其它来源维度及完整 Run 观察仍开放。
+`accepted / parent-joint-source-binding-closed`：已有限接入 Context 当前消费与 Workspace fork 后新鲜读取，共同经一份 source_cuts 证明提交到唯一原 CT83／CT58／CT06 父后继，保留原结果 cut、独立授权、负面／B 知识及完整恢复。最终当前／无 Git 各12/12、原 CT94／CT07／CT83 冒烟各3/3通过，所有父进程及协调器均0；独立双审均P1/P2/P3=0/0/0。三个有限阶段完成，本切片剩余0项。仅显式 CT96 新入口具备该联合关系；物理 attempt 归属、其它来源维度及完整 Run 观察仍开放。
 
 [CT95 新父续行的 Context 来源绑定](plans/CT95_PARENT_CONTEXT_SOURCE_BINDING.md)
 `accepted / parent-context-source-binding-closed`：已有限接入已发行 Context 的新鲜消费，经原 CT83／CT58／CT06 将来源证明提交到新父后继，保留原结果 cut、独立授权、负面知识及完整重建。最终当前／无 Git 各18/18、原 CT94／CT83 冒烟各3/3通过，父进程及协调器均0；独立双审均P1/P2/P3=0/0/0。三个有限阶段完成，本切片剩余0项。opaque attempt 的物理父执行归属、CT92 Workspace 联合绑定和原 CT08／CT61 完整 Run 观察仍开放。

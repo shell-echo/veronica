@@ -231,5 +231,7 @@ attempt仍是受保护引用，父 Run／CT92 联合绑定、真实 BP02 选型�
 最终当前／无 Git 各18/18、原 CT94／CT83 冒烟各3/3通过，父进程及协调器均0；独立双审均P1/P2/P3=0/0/0。32固定完整状态段在新16MiB联合预算内，原 owner 限制不变；三个有限阶段完成，本切片剩余0项。
 Context opaque attempt 不等于 CT32 调度 attempt；物理父执行归属、CT92 Workspace 联合绑定、其它来源维度及原 CT08／CT61 完整 Run 观察仍开放。
 
-[CT96](../CT96_PARENT_JOINT_SOURCE_BINDING.md) 正在核对 Context 与 Workspace 的联合来源绑定。
-两项新鲜原生消费需共同进入同一个新父后继的 source_cuts，不能用两个单来源后继代替；正向／容量、冻结验证和双审待完成。物理 attempt 归属及完整 Run 观察仍开放。
+[CT96](../CT96_PARENT_JOINT_SOURCE_BINDING.md) 已有限接受 Context 与 Workspace 到同一新父续行的联合来源绑定。
+实际 CT94 当前消费和 CT07 fork 后新鲜读取共同进入一份 source_cuts，经唯一原 CT83／CT58／CT06 owner 应用一个父 A 后继，保留原结果 cut／wait proof、独立 BP03、Context 负史、Workspace 拒绝回滚及父 B／迟到知识。
+最终当前／无 Git 各12/12、原 CT94／CT07／CT83 冒烟各3/3通过，所有父进程及协调器均0；独立双审均P1/P2/P3=0/0/0。35固定完整状态段共享16MiB联合预算，外 seal 单独同预算，原 owner 限制不变；三个有限阶段完成，本切片剩余0项。
+原 CT95／CT92 单来源入口与旧映射不自动升级；物理 attempt 归属、effects／Lease／Provider／checkpoint／plan／step 来源及原 CT08／CT61 完整 Run 观察仍开放。

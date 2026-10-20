@@ -2,20 +2,31 @@
 
 ## Status, scope and ownership
 
-`in_progress / parent-joint-source-binding`. Owner authorizes the next finite
+`accepted / parent-joint-source-binding-closed`. Owner authorizes the next finite
 slice, implementation, verification, independent dual review, commits and push,
 then current-branch local/remote equality. Principal owns architecture, runtime,
 fixtures, integration and acceptance; named test work may be delegated after its
 contract is stable. Uninvolved reviewers independently inspect the exact source
-candidate. Phases: owner/reachability audit; native positive and bounded joint
-implementation; frozen verification, review and delivery.
+candidate. All three finite phases are complete: owner/reachability audit;
+native positive and bounded joint implementation; frozen verification and review.
+Final current/no-Git tests passed12/12 each, original CT94/CT07/CT83 smoke passed3/3
+each, all actual test parents/coordinators exited0. Both independent exact-source
+reviews returned P1/P2/P3=0/0/0, with all acceptance conditions closed. This finite
+slice has0 remaining items; broader boundaries remain below.
 
 Owner audit and initial native positive/capacity/full reconstruction/resolution
 passed. The35 segments totaled12899064 bytes, scoped to the early probe only.
 Before freeze the rejection union was completed for the independent Workspace
-loader's native classes; final tests must validate the frozen source and bound.
-No scope, native limit or authority meaning changed. Test work is in progress;
-final verification, reviews and delivery remain pending.
+loader's native classes; the final tests independently validated that source and bound.
+No scope, native limit or authority meaning changed. Test writing ended before
+source freeze; final current/no-Git positive assertions confirmed the35 complete
+segments within the same16MiB bound, without promoting the early exact count to
+the later version. All7 reviewed candidate files equal tested/exported bytes;
+1880 non-report files remain frozen, and the1885-file export has no Git metadata.
+Paths/links/AST/JSON/allowlist/Git whitespace checks passed, including the five
+closing reports. Prior evidence is retained only for1871 unchanged original
+non-report files and their unchanged source/fixture/transitive/tool scope.
+All review/test commands ended with no remaining source writer.
 
 ## Applicable authority and actual gap
 

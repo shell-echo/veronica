@@ -121,6 +121,14 @@ its interrupted run has no passing-method claim. Correct that one method's
 input and expected code, retain the same13 unaffected successes, restart the
 same9-method selection and final no-Git22/native6 validation. Both corrections
 affect test methods only; no runtime/launcher/pins/fixture or assertion is removed.
+The restarted targeted run passed seven methods, then its refusal test changed
+the first historical fork authorization row rather than the current read proof.
+The native read correctly remained permitted. Select the exact read proof ref,
+assert its role/outcome and retain the expected native refusal assertion. Preserve
+those seven additional unchanged method results and run only the corrected
+method plus the final unexecuted method in current context. Current coverage is
+therefore13+7+2 scoped passes if successful, not one final full22 run. Keep both
+failed-parent logs and the explicitly interrupted zero-pass run separately.
 Future full observation needs separately qualified owner
 relationships and a compatible versioned CT08/61 adapter for every original cut;
 this private Workspace relationship proves only the selected new continuation.

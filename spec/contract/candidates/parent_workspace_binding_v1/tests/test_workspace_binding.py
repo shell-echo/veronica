@@ -137,7 +137,19 @@ class BindingTests(unittest.TestCase):
     def test_workspace_current_and_closure_are_checked(self):
         read = copy.deepcopy(self.read); read['database']['records'] = [x for x in read['database']['records'] if x['ref']['kind'] != 'source']
         with self.assertRaises(v.ERRORS): self.m.prepare(self.f.event(), read)
-        denied = ws.poison_proof(self.read, 'authorization', lambda p: p.update(outcome='refuse'))
+        denied = copy.deepcopy(self.read)
+        # Complete read databases also retain earlier fork predicates. Refuse
+        # the exact current read proof, not the first historical role match.
+        ref = denied['proofs'][-1]
+        row = next(x for x in denied['database']['records'] if x['ref'] == ref)
+        self.assertEqual(row['payload']['role'], 'authorization')
+        self.assertEqual(row['payload']['request_digest'], v.c.digest(denied['request']))
+        replacement = v.c.record('predicate', ref['id'], dict(row['payload'], outcome='refuse'), ref['revision'])
+        denied['database']['records'] = [replacement if x['ref'] == ref else x for x in denied['database']['records']]
+        denied['database']['current'] = ws.replace(denied['database']['current'], ref, replacement['ref'])
+        denied['proofs'] = ws.replace(denied['proofs'], ref, replacement['ref'])
+        self.assertEqual(next(x['payload']['outcome'] for x in denied['database']['records']
+                              if x['ref'] == denied['proofs'][-1]), 'refuse')
         with self.assertRaises(v.ERRORS) as error: self.m.prepare(self.f.event(), denied)
         self.assertEqual(error.exception.code, 'predicate-refuse')
         self.m._workspace._heads['fork']['revision'] = '99'

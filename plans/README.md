@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT92 新父续行的 Workspace 来源绑定](CT92_PARENT_WORKSPACE_SOURCE_BINDING.md)
+`in_progress / workspace-binding`：固定成功 required 直接子运行，原生 Workspace fork／fresh read 到新父续行 source_cuts 的有限私有绑定；完整 Run 与其余来源维度仍开放。
+
 [CT91 结果 cut 来源解析与完整观察适用边界](CT91_RESULT_CUT_PROVENANCE_RESOLUTION.md)
 `accepted / committed-cut-resolution-closed`：实际CT83已提交结果cut的历史来源解析与原完整观察不适用诊断已有限接受；独立安全／可靠性和语义／权威双审均P1/P2/P3=0/0/0。
 当前补测8/8、无Git完整21/21及原CT83冒烟3/3通过；复用未受影响的13项当前通过及旧CT90／CT08完整27／72覆盖，未称当前整轮重跑通过。三个阶段完成、本切片剩余0项。

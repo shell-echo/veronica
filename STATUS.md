@@ -2,6 +2,9 @@
 
 > 最后更新：2026-10-21
 
+[CT101 保护性暂停 intent 的 Inbox 与最终协议消费](plans/CT101_PROTECTIVE_INTENT_INBOX_CONSUMPTION.md)
+`in_progress / inbox-consumption-integration`：实际可达范围已限定为完整 CT100 来源到原 CT30 receive／consume；保留独立接收／消费权限与原子最终回执，不提升为完整 Run／客户端观察。
+
 [CT100 保护性暂停 intent 的发布尝试与回执知识](plans/CT100_PROTECTIVE_INTENT_PUBLICATION_KNOWLEDGE.md)
 `accepted / protective-intent-publication-knowledge-closed`：完整 CT99 原生 Outbox 已接入实际 CT30 publish／ack，保留独立 guards、未知／冲突知识与禁止盲重发。当前／无 Git 各8/8、原 CT30 冒烟5/5，实际父进程／协调器均0；双审均0/0/0。20段在16MiB内，三个阶段完成、剩余0项。Inbox／客户端消费、物理 fencing、暂停完成和完整 Run 观察仍开放。
 

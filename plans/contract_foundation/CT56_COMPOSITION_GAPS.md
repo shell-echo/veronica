@@ -1,5 +1,9 @@
 # CT56 当前 Contract 组合差距登记
 
+[CT101](../CT101_PROTECTIVE_INTENT_INBOX_CONSUMPTION.md) 正在接通完整 CT100 来源的原 CT30 Inbox／最终协议消费。
+发布回执不替代独立接收／消费权限，后继／最终回执／watermark 保留原生原子边界。完整 Run／客户端观察、
+物理 owner fencing、暂停完成与完整来源集合仍开放，尚未宣告本切片接受。
+
 [CT100](../CT100_PROTECTIVE_INTENT_PUBLICATION_KNOWLEDGE.md) 已有限接受完整 CT99 原生 Outbox 到
 实际 CT30 publish／ack 的尝试和回执知识。当前／无 Git 各8/8、原 CT30 冒烟5/5及实际父进程／协调器0；
 独立双审均P1/P2/P3=0/0/0，三个阶段完成、本切片剩余0项。保留完整来源／原生缓存、独立 guards、

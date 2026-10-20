@@ -212,12 +212,15 @@ issuance, current external authentication, persistence or full Contract/Applicat
 原子提交发行／current／未传输 intent，再显式选择原 CT59 当前读取及 CT60 的实际 CT26／27／07 消费。
 完整 producer/consumer 输入与事件重建保留原 owner 的全部 identity/binding/replay 状态；历史重试不授新资格。
 原完整当前／无 Git 各26/26，最终断言补测各1/1与其余25项复用、原 CT60／CT08 冒烟各3/3；独立双审均0/0/0。
-所选空 branch／单来源／单消息的发行消费边已闭合，本切片剩余0项；Context／attempt 发行与父归属、
+所选空 branch／单来源／单消息的发行消费边已闭合，本切片剩余0项；Context／attempt 到父运行的归属、
 CT92 Workspace 联合来源及 CT08／61 完整 Run 观察仍开放。原入口和 CT56 装配未自动升级；
 受保护 predicates、真实认证／外部最新性／持久发布及完整 Contract／Application 边界保持。
 
 
-[CT94](../CT94_CONTEXT_REVISION_ISSUANCE_FROM_HISTORY.md) 正在补足独立 Context 修订发行。
-同一 CT93 已发行 History 的精确投影行，经实际当前 CT59／CT60／CT26／27／07 消费后，
-由新 BP01 owner 提交 Context／current／intent；正向链路及完整容量通过，23项验证与双审待完成。
-attempt仍是受保护引用，父 Run／CT92 联合绑定、真实 BP02 选型与完整观察仍开放。
+[CT94](../CT94_CONTEXT_REVISION_ISSUANCE_FROM_HISTORY.md) 已有限接受独立 Context 修订发行。
+同一 CT93 已发行 History 的精确派生 Context，经实际当前 CT59／CT60／CT26／27／07 消费后，
+由新 BP01 owner 原子提交 Context／current／issuance／未传输 intent，并可再次当前消费。
+新鲜完整当前／无 Git 各23/23、原 CT93 冒烟3/3及所有父进程／协调器0；独立双审均0/0/0。
+三个阶段完成、本切片剩余0项；九段完整容量2987843字节通过，原生来源和约束保持。
+attempt仍是受保护引用，父 Run／CT92 联合绑定、真实 BP02 选型与完整观察仍开放；
+原入口及 CT56 装配没有自动升级，完整 Contract／Application、真实认证／最新性／持久发布仍未完成。

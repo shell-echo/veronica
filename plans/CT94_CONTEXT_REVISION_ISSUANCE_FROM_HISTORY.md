@@ -2,14 +2,16 @@
 
 ## Status and phases
 
-`in_progress / context-revision-issuance`. Owner authorizes implementation,
+`accepted / context-revision-issuance-closed`. Owner authorizes implementation,
 verification, independent dual review, commits and push to the current branch,
 then local/remote equality. Principal owns runtime, integration and acceptance.
 The selected finite prerequisite is a Context revision, not parent assignment.
 
 1. Actual owner/authority audit, native positive and capacity complete.
-2. Implementation complete; current/no-Git23 verification in progress.
-3. Independent exact-source dual review and finite delivery in progress.
+2. Implementation and fresh current/no-Git23/23 verification complete; affected
+   original CT93 smoke3/3, all parents/coordinators0.
+3. Independent exact-source dual review complete, both P1/P2/P3=0/0/0;
+   finite delivery submitted. All three phases complete, this slice remaining0.
 
 ## Applicable authority and actual scope
 
@@ -112,6 +114,21 @@ reuse unchanged evidence only after source/fixture/dependency/config/environment
 comparison. Record actual methods/exits/tested bytes, distinguish retained and
 fresh results, inspect assertions/calls, check paths/links/AST/allowlist and
 git diff --check. No full rerun for report-only changes or mere interruption.
+
+## Accepted verification and review
+
+[Detailed review and evidence scope](contract_foundation/CT94_REVIEW.md).
+New current and no-Git complete23/23 each, original CT93 smoke3/3; every actual
+parent/coordinator exited0. Final reviewed, tested and current candidate files
+agree. Paths/links/syntax/allowlist/whitespace and all1867 frozen export files
+checked,1862 non-report files unchanged. Prior1853 non-report source files and
+original CT60/transitive/tool-lock135 files remain unchanged; retained native
+evidence applies only to its original scope. No final source repair or broader
+rerun was needed. Final report-only changes do not invalidate source evidence.
+Two uninvolved reviewers independently checked the exact submitted source;
+security/reliability and semantics/authority both P1/P2/P3=0/0/0, all review
+commands ended and their validation conditions were confirmed by Principal.
+This accepts only the selected finite protected profile, without higher maturity.
 
 ## Non-goals, stops, rollback, deviations and risks
 

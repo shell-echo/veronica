@@ -2,6 +2,9 @@
 
 > 最后更新：2026-10-20
 
+[CT100 保护性暂停 intent 的发布尝试与回执知识](plans/CT100_PROTECTIVE_INTENT_PUBLICATION_KNOWLEDGE.md)
+`in_progress / publication-knowledge-integration`：实际可达范围已限定为完整 CT99 来源到原 CT30 publish／ack；实现和有限验证推进中。保留未知／冲突知识与独立授权，不包含 Inbox／客户端消费或物理 fencing。
+
 [CT99 保护性暂停 intent 的受治理发布映射](plans/CT99_PROTECTIVE_INTENT_PUBLICATION_MAPPING.md)
 `accepted / protective-intent-publication-mapping-closed`：完整 CT98 A 的原生 intent 已精确绑定原 CT30 协议状态／Outbox，保留独立授权／handling／发布 Lease、历史重试和完整恢复。当前／无 Git 各8/8、原 CT30 冒烟3/3通过，实际父进程／协调器均0；独立双审均P1/P2/P3=0/0/0。16完整段在16MiB内，载荷1004字节；三个阶段完成、本切片剩余0项。原 Run 与新协议事务保持区别；物理 fencing、暂停完成及完整 Run／客户端观察仍开放。
 

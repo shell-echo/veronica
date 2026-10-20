@@ -1,5 +1,9 @@
 # CT56 当前 Contract 组合差距登记
 
+[CT100](../CT100_PROTECTIVE_INTENT_PUBLICATION_KNOWLEDGE.md) 正在接入完整 CT99 原生 Outbox 的
+CT30 publish／ack；实际范围仅为协议尝试和回执知识，独立 guards、未知／冲突与禁止盲重发保持。
+Inbox／最终消费、物理 owner fencing、暂停完成及完整 Run／客户端观察仍开放；未宣告本切片接受。
+
 ## 判定范围
 
 本登记以 accepted `veronica-blueprint-kernel-v1-revision-0027` 的完整 member／ADR 集合为权威；其中 [member11](../../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/11_ARCHITECTURE_ACCEPTANCE.md) 要求 `ContractRevision` 锁定 accepted Blueprint／ADR、规范 Schema／Fixture／Conformance 成员闭包、兼容和编码版本，`ContractArtifactGate` 还要求穷尽的 owner 可追溯性、正负向符合性及声明表面的兼容性（第 33、185 行）。[member12](../../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/12_EXTENSION_AND_KERNEL_FREEZE.md) 的后继成熟度依赖不能由仓库测试或包完整性替代。

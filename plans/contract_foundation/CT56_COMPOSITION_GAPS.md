@@ -224,3 +224,8 @@ CT92 Workspace 联合来源及 CT08／61 完整 Run 观察仍开放。原入口�
 三个阶段完成、本切片剩余0项；九段完整容量2987843字节通过，原生来源和约束保持。
 attempt仍是受保护引用，父 Run／CT92 联合绑定、真实 BP02 选型与完整观察仍开放；
 原入口及 CT56 装配没有自动升级，完整 Contract／Application、真实认证／最新性／持久发布仍未完成。
+
+
+[CT95](../CT95_PARENT_CONTEXT_SOURCE_BINDING.md) 正在接入新父续行的 Context 来源。
+原 CT94 新鲜当前消费与原 CT83／CT58／CT06 source_cuts 证明接缝已选定，正向及容量待核。
+Context opaque attempt 不等于 CT32 调度 attempt；物理父执行归属及完整 Run 观察仍开放。

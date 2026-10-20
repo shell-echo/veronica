@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT95 新父续行的 Context 来源绑定](CT95_PARENT_CONTEXT_SOURCE_BINDING.md)
+`in_progress / parent-context-source-binding`：核对已发行 Context 的新鲜消费与原 CT83／CT58／CT06 父后继来源证明；opaque attempt 不升级为调度／父执行 attempt。
+
 [CT94 已发行 History 的 Context 修订发行](CT94_CONTEXT_REVISION_ISSUANCE_FROM_HISTORY.md)
 `accepted / context-revision-issuance-closed`：同一 CT93 已发行 History 的派生 Context，经实际原生当前消费后提交修订／current／未传输 intent，并可再次消费。
 当前／无 Git 新鲜完整各23/23、原 CT93 冒烟3/3，所有父进程／协调器0；独立双审均P1/P2/P3=0/0/0。

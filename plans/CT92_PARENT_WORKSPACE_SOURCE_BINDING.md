@@ -115,6 +115,12 @@ runtime, launcher, fixtures and other21 method ASTs; retain13 unaffected passes
 after exact comparison, run the corrected method and remaining eight in current
 context, then run all22 together in the final no-Git export. Do not call the
 failed current parent an overall pass or claim a fresh current full22 run.
+Static schema inspection then found a second unexecuted fixture used deny where
+CT07 requires refuse. Stop only the owned targeted child before changing bytes;
+its interrupted run has no passing-method claim. Correct that one method's
+input and expected code, retain the same13 unaffected successes, restart the
+same9-method selection and final no-Git22/native6 validation. Both corrections
+affect test methods only; no runtime/launcher/pins/fixture or assertion is removed.
 Future full observation needs separately qualified owner
 relationships and a compatible versioned CT08/61 adapter for every original cut;
 this private Workspace relationship proves only the selected new continuation.

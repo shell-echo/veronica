@@ -137,9 +137,9 @@ class BindingTests(unittest.TestCase):
     def test_workspace_current_and_closure_are_checked(self):
         read = copy.deepcopy(self.read); read['database']['records'] = [x for x in read['database']['records'] if x['ref']['kind'] != 'source']
         with self.assertRaises(v.ERRORS): self.m.prepare(self.f.event(), read)
-        denied = ws.poison_proof(self.read, 'authorization', lambda p: p.update(outcome='deny'))
+        denied = ws.poison_proof(self.read, 'authorization', lambda p: p.update(outcome='refuse'))
         with self.assertRaises(v.ERRORS) as error: self.m.prepare(self.f.event(), denied)
-        self.assertEqual(error.exception.code, 'predicate-deny')
+        self.assertEqual(error.exception.code, 'predicate-refuse')
         self.m._workspace._heads['fork']['revision'] = '99'
         with self.assertRaises(v.ERRORS) as error: self.m.prepare(self.f.event(), self.read)
         self.assertEqual(error.exception.code, 'binding-state-integrity')

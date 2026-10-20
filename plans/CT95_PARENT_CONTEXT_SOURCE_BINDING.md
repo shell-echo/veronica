@@ -2,12 +2,15 @@
 
 ## Status, phases and ownership
 
-`in_progress / parent-context-source-binding`. The owner authorizes implementation,
+`accepted / parent-context-source-binding-closed`. The owner authorizes implementation,
 verification, independent dual review, commits and push to the current branch,
 then local/remote equality. Principal owns scope, runtime, fixture integration and
-acceptance. Source/owner audit, actual positive/capacity and complete reconstruction/resolution
-are proved. Tests are being completed before source freeze. Then verify current/no-Git and affected
-native paths, obtain two uninvolved exact-source reviews, close and deliver.
+acceptance. All three finite phases are complete: owner/reachable-scope audit;
+implementation with actual native positive/capacity and full recovery; frozen
+verification and independent dual review. Final current/no-Git tests passed18/18
+each; original CT94/CT83 native smoke passed3/3 each. Every test parent/coordinator
+exited0. Two uninvolved exact-source reviews are P1/P2/P3=0/0/0 with all acceptance
+conditions closed. This slice has0 remaining items; broader gaps remain below.
 
 ## Applicable authority and actual remaining gap
 
@@ -129,10 +132,16 @@ Stop affected work on authority/input drift, nonmatching identities, failed nati
 positive/capacity, unresolved ownership, changed scope/limits or required finding.
 Preserve reviewable diff and update plan before dependent writes. Rollback uses an
 explicit new commit/indexed slice, never shared-history rewrite or user-work cleanup.
-No known authority deviation. Initial native positive/rebuild/resolve passed with
-all32 segments totaling12771479 bytes. Before freeze, primitive structure guards
-and an explicit CT95 input commitment were added; final positive tests must validate
-that tested source and its fixed bound, while the initial probe remains scoped to
-its earlier bytes. The fixture proxy delegates to the original CT58 Model. Protected attempt and other unproduced dimensions
+No known authority deviation. Final positive tests in current/no-Git runs passed
+actual consume, original parent A, reconstruction/resolution and the explicit
+32-segment aggregate check against the fixed16MiB bound. The earlier native probe
+totaled12771479 bytes, scoped only to its earlier bytes before primitive guards and
+explicit CT95 input commitment; that exact count is not a final-version measurement.
+All7 reviewed candidate files equal the tested/exported files;1871 non-report files
+equal the frozen source. Final report changes passed paths/links/AST/JSON/allowlist
+and Git whitespace checks without changing implementation inputs. Prior evidence
+is reused only for1862 unchanged original non-report files and135 unchanged CT60
+source/fixture/transitive/tool-lock files, within its original scope. The fixture
+proxy delegates to the original CT58 Model. Protected attempt and other unproduced dimensions
 remain premises; this source binding cannot establish complete active Context for
 a physical parent attempt or repair unqualified upstream semantics.

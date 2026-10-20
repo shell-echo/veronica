@@ -3,7 +3,7 @@
 > 最后更新：2026-10-20
 
 [CT95 新父续行的 Context 来源绑定](plans/CT95_PARENT_CONTEXT_SOURCE_BINDING.md)
-`in_progress / parent-context-source-binding`：有限接入已发行 Context 的新鲜消费与原 CT83 父后继来源证明；原生正向／容量验证中，opaque attempt 的实际执行归属仍开放。
+`accepted / parent-context-source-binding-closed`：已有限接入已发行 Context 的新鲜消费，经原 CT83／CT58／CT06 将来源证明提交到新父后继，保留原结果 cut、独立授权、负面知识及完整重建。最终当前／无 Git 各18/18、原 CT94／CT83 冒烟各3/3通过，父进程及协调器均0；独立双审均P1/P2/P3=0/0/0。三个有限阶段完成，本切片剩余0项。opaque attempt 的物理父执行归属、CT92 Workspace 联合绑定和原 CT08／CT61 完整 Run 观察仍开放。
 
 [CT94 已发行 History 的 Context 修订发行](plans/CT94_CONTEXT_REVISION_ISSUANCE_FROM_HISTORY.md)
 `accepted / context-revision-issuance-closed`：实际 CT93 已发行 History 的同一派生 Context，经原生 CT59／CT60／CT26／27／07 当前消费后原子提交修订／current／未传输 intent，并可再次当前消费。

@@ -12,10 +12,11 @@ Context/attempt binding is not claimed by this slice.
 1. Verify actual owners, missing issuer and native positive (complete): original
    append produces message/turn/branch; complete native retained state agrees at
    handoff and actual CT59/CT60 consumption succeeds in the isolated probe.
-2. Implement the explicit History issuer and current consumer (complete); verification
-   in progress. Stable implementation positive commits four outer events; fixed state
+2. Implement the explicit History issuer and current consumer (complete); initial
+   current/no-Git26 each pass, native CT60/CT08 smoke3 each pass. Stable implementation
+   positive commits four outer events; fixed state
    segments are29332/616260/347230/247168 bytes (1239990 total), below8MiB.
-3. Independent exact-candidate dual review, finite acceptance and delivery (pending).
+3. Independent exact-candidate dual review, finite acceptance and delivery (in progress).
 
 ## Applicable authority and actual gap
 
@@ -115,6 +116,19 @@ for interruption/report-only changes. Run sufficient new current/integration and
 no-Git portability coverage plus affected native smoke; record exact executed
 identities/exits/code state and do not turn partial runs into full-pass claims.
 Check real paths, links, AST, allowlist, git diff --check and candidate whitespace.
+
+Initial independent source review: security/reliability0/0/0; semantic/authority
+0/0/1. The P3 is a missing explicit assertion of the issue transaction's producer
+commitment, causal append, current slot and untransported/non-durable intent;
+the implementation already sets them correctly. Required finite repair: after
+the frozen current/no-Git runs end, strengthen only that one test method, retain
+their original tested-state evidence, compare the other25 method/helper ASTs and
+all runtime/dependency bytes, then run the changed method in current/no-Git and
+obtain both independent reviews of the exact new source. No runtime, bound or
+scope change is authorized by this test-only repair; any such need stops it.
+The test writer has ended all commands and stopped writing; Principal owns this
+one-method assertion repair and its integration. Initial full runs are retained;
+all25 other methods/helpers and runtime/dependency bytes must remain unchanged.
 
 ## Non-goals, stops, rollback, deviations and remaining risks
 

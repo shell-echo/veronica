@@ -202,6 +202,21 @@ class HistoryCutTests(unittest.TestCase):
         self.assertEqual(issued['history'], data['proposal']['history'])
         self.assertIn('issuance', issued)
         self.assertIn('publication_intent', issued)
+        issuance, publication = issued['issuance'], issued['publication_intent']
+        expected = dict(issuer='BP01', version='ct93.history-issuance.v1', request=q,
+                        history=result['history'], producer_cut=data['proposal']['producer_cut'],
+                        append=v.c.digest(data['producer']['append']['request']))
+        self.assertEqual(issuance['payload'], expected)
+        self.assertEqual(issuance, v.c.record('history-cut-issuance',
+                         v.c.digest(['ct93.issuance-id.v1', expected]), expected))
+        self.assertEqual(issued['current'], issuance['ref'])
+        intent = dict(issuer='BP01', issuance=issuance['ref'], history=result['history'],
+                      transported=False, durable=False)
+        self.assertEqual(publication['payload'], intent)
+        self.assertIs(publication['payload']['transported'], False)
+        self.assertIs(publication['payload']['durable'], False)
+        self.assertEqual(publication, v.c.record('history-publication-intent',
+                         v.c.digest(['ct93.publication-id.v1', intent]), intent))
         self.no_grants(result)
 
     def test_proposal_is_detached_and_uses_original_append(self):

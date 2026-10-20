@@ -183,3 +183,11 @@ original bootstrap binding on every integrity check.
 CT83 result-cut provenance/CT08 resolver connection, CT87/88/89 full original Run
 observation, historical Workspace decision-proof disclosure, wider profiles,
 result use and full Contract/Application remain open.
+
+[CT91](../CT91_RESULT_CUT_PROVENANCE_RESOLUTION.md) isolates committed CT83 result-cut
+provenance resolution and original full-observation inapplicability. Both ordinary
+and predeclared-bundle initial profiles reached actual CT83 A, while original
+CT08/CT61 rejected the result cut. The protected construction resolver passed current targeted8/no-Git full21
+and native CT83 smoke3, retaining13 unaffected earlier current passes and reusing
+unchanged original CT90/CT08 full27/72 coverage; independent dual review is pending; it does not supply a Context/Workspace source binding, client observation
+or result-use qualification. Original full integration remains open.

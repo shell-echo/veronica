@@ -2,6 +2,9 @@
 
 > 最后更新：2026-10-20
 
+[CT91 结果 cut 来源解析与完整观察适用边界](plans/CT91_RESULT_CUT_PROVENANCE_RESOLUTION.md)
+`in_progress / result-cut-review`：真实提交来源解析已实现；当前补测8/8、无Git完整21/21及原CT83冒烟3/3通过，复用未改13项和旧CT90／CT08完整27／72覆盖，等待独立双审。完整观察来源映射仍开放。
+
 [CT90 原生 bundle cut 的完整 Run 观察响应](plans/CT90_BUNDLE_NATIVE_FULL_RUN_OBSERVATION.md)
 `accepted / full-run-response-closed`：原生bundle cut的所选root／既有直接子Run完整授权投影、快照、事件和来源闭包已有限接受；初审两项P2已修复，最终独立双审均P1/P2/P3=0/0/0。
 修复后当前／无Git完整各27/27、原CT61／CT08回归26／72通过，所有父进程及协调器退出0；三个阶段完成、本切片剩余0项。

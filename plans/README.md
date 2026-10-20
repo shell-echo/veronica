@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT97 从首次激活到父联合续行的 Resource fencing](CT97_PARENT_RESOURCE_FENCING.md)
+`in_progress / parent-resource-fencing`：新父首次 activate 即绑定真实 CT33 Lease 投影，续行时重新消费当前资源 fencing；保留 CT96 联合来源、原结果 cut 与独立 BP03／ownership。正向／容量、冻结验证和双审待完成。
+
 [CT96 新父续行的 Context／Workspace 联合来源绑定](CT96_PARENT_JOINT_SOURCE_BINDING.md)
 `accepted / parent-joint-source-binding-closed`：两项新鲜原生消费经一份 source_cuts 共同绑定到同一新父后继，保留唯一执行 owner、原结果 cut 与独立授权。最终当前／无 Git 各12/12、原 CT94／CT07／CT83 冒烟各3/3，所有父进程及协调器均0；独立双审均P1/P2/P3=0/0/0。三个有限阶段完成，本切片剩余0项；原单来源入口不自动升级，物理 attempt、其它来源维度及完整 Run 观察仍开放。
 

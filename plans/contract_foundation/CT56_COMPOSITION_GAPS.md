@@ -235,3 +235,6 @@ Context opaque attempt 不等于 CT32 调度 attempt；物理父执行归属、C
 实际 CT94 当前消费和 CT07 fork 后新鲜读取共同进入一份 source_cuts，经唯一原 CT83／CT58／CT06 owner 应用一个父 A 后继，保留原结果 cut／wait proof、独立 BP03、Context 负史、Workspace 拒绝回滚及父 B／迟到知识。
 最终当前／无 Git 各12/12、原 CT94／CT07／CT83 冒烟各3/3通过，所有父进程及协调器均0；独立双审均P1/P2/P3=0/0/0。35固定完整状态段共享16MiB联合预算，外 seal 单独同预算，原 owner 限制不变；三个有限阶段完成，本切片剩余0项。
 原 CT95／CT92 单来源入口与旧映射不自动升级；物理 attempt 归属、effects／Lease／Provider／checkpoint／plan／step 来源及原 CT08／CT61 完整 Run 观察仍开放。
+
+[CT97](../CT97_PARENT_RESOURCE_FENCING.md) 正在核对真实 CT33 Lease 的 preactivation fencing 投影与新父当前续行消费。
+既有 CT96 fixture fencing 不可事后回填；保留联合 Context／Workspace 来源、唯一 BP01 writer 和独立 BP03／ownership。正向／容量、冻结验证及双审待完成；Worker 与 BP01 ownership 不作等同，完整 Lease 集合／物理 attempt 仍开放。

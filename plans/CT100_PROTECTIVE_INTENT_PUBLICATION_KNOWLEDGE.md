@@ -2,7 +2,7 @@
 
 ## Status, phases and ownership
 
-`in_progress / publication-knowledge-integration`. The owner authorizes this
+`accepted / protective-intent-publication-knowledge-closed`. The owner authorizes this
 finite implementation, verification, independent dual review, commits and push
 to the current branch, followed by local/remote equality. Principal owns audit,
 architecture, runtime, fixtures, integration and final acceptance. A separately
@@ -123,3 +123,45 @@ finding; preserve reviewable diff and update the plan before dependent writes.
 Rollback uses a new explicit commit/indexed slice, never history rewrite or user
 cleanup. No known authority deviation; protected-input authenticity and in-memory
 staging remain explicit limitations.
+
+## Delivered finite state and verification
+
+All three finite phases are complete; remaining work within this slice is zero.
+Full genuine CT99 raw reconstruction provides the exact immutable protocol Outbox,
+material and provenance. Its complete CT30 owner continues as the sole protocol
+writer for native publish/ack. Protected observations, independent authorization,
+handling and publication Lease/fencing remain required. All source state, protocol
+source/destination heads, payload, source transaction and watermark stay unchanged.
+Native attempts and receipts remain distinct facts; unknown/conflicting knowledge,
+not-dispatched safe retry and prohibition of possibly-dispatched blind retry are
+preserved. Exact replay is historical and grants nothing. Full raw recovery, both
+fault windows, complete native caches/seals and detached views are exercised.
+
+Frozen current and no-Git each passed8 unique methods; affected original CT30
+publication response-loss, safe retry, exact observation/contradictory ack and
+unknown/conflicting knowledge smoke passed5. All actual test parents, probe and
+coordinators exited0. Principal inspected the combined diff, actual native call
+chain and assertions. No source changed after freeze. Two uninvolved exact-source
+reviews independently returned P1/P2/P3=0/0/0 with zero open findings. Both were
+read-only and ran no tests/scripts; principal verified their closing conditions.
+No source repair, authority deviation or limit change was required.
+
+The no-Git export contains1921 frozen paths;1916 nonreport files match current
+source, with five closing reports checked separately. All1907 prior nonreport
+source/fixture/schema/transitive/tool/Blueprint bytes remain unchanged. Earlier
+CT99 current/no-Git8 and original CT30 smoke3, plus retained deeper evidence, are
+reused only in their original unchanged scope; no old full suite was newly rerun.
+Paths/links/AST/JSON/allowlist and Git whitespace passed. Existing admitted isolated
+Darwin arm64 Python3.13.16, tools and accepted r27 checks passed before/after runs,
+without dependency, tool or configuration changes. Twenty complete persisted
+segments fit16MiB plus the equal seal budget; initial native charge 1721321 bytes
+and after publish/ack 1754325 bytes were measured. Original source/native limits
+remain unchanged.
+
+This finite unissued profile proves protected protocol knowledge, without actual
+sending, physical delivery, Inbox/final consumer receipt, original Run/CT30 atomicity,
+physical BP01 owner fencing, completed suspension/checkpoint/resume, complete source
+collections, full Run/client observation or Application/platform Gate/production
+qualification. Authentic protected sources/guards/observations and closed serial
+memory remain premises. Successor work must reaudit actual producer reachability
+and index its own bounded plan.

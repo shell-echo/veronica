@@ -1,8 +1,11 @@
 # CT56 当前 Contract 组合差距登记
 
-[CT100](../CT100_PROTECTIVE_INTENT_PUBLICATION_KNOWLEDGE.md) 正在接入完整 CT99 原生 Outbox 的
-CT30 publish／ack；实际范围仅为协议尝试和回执知识，独立 guards、未知／冲突与禁止盲重发保持。
-Inbox／最终消费、物理 owner fencing、暂停完成及完整 Run／客户端观察仍开放；未宣告本切片接受。
+[CT100](../CT100_PROTECTIVE_INTENT_PUBLICATION_KNOWLEDGE.md) 已有限接受完整 CT99 原生 Outbox 到
+实际 CT30 publish／ack 的尝试和回执知识。当前／无 Git 各8/8、原 CT30 冒烟5/5及实际父进程／协调器0；
+独立双审均P1/P2/P3=0/0/0，三个阶段完成、本切片剩余0项。保留完整来源／原生缓存、独立 guards、
+未知／冲突知识、禁止盲重发、历史重试和完整恢复；20段在16MiB内，原生限制不变。
+这是受保护协议观察，尚未证明真实发送或物理送达。Inbox／最终消费、物理 owner fencing、暂停完成、
+完整 Run／客户端观察及完整 Contract／Application 仍开放，原入口和 CT56 装配不自动升级。
 
 ## 判定范围
 

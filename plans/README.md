@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT100 保护性暂停 intent 的发布尝试与回执知识](CT100_PROTECTIVE_INTENT_PUBLICATION_KNOWLEDGE.md)
-`in_progress / publication-knowledge-integration`：完整 CT99 来源到实际 CT30 publish／ack；保留独立 guards、未知／冲突知识与禁止盲重发。仅有限发布协议，不含 Inbox／客户端消费或物理 fencing。
+`accepted / protective-intent-publication-knowledge-closed`：完整 CT99 原生 Outbox 已接入实际 CT30 publish／ack，保留独立 guards、未知／冲突知识与禁止盲重发。当前／无 Git 各8/8、原 CT30 冒烟5/5，实际父进程／协调器均0；双审均0/0/0。20段在16MiB内，三个阶段完成、剩余0项。Inbox／客户端消费、物理 fencing、暂停完成和完整 Run 观察仍开放。
 
 [CT99 保护性暂停 intent 的受治理发布映射](CT99_PROTECTIVE_INTENT_PUBLICATION_MAPPING.md)
 `accepted / protective-intent-publication-mapping-closed`：完整真实 CT98 A／intent 到原 CT30 协议状态与 Outbox；当前／无 Git 各8/8、原 CT30 冒烟3/3、父进程／协调器均0，双审均0/0/0。16段在16MiB内，三个阶段完成、剩余0项。原 Run／新协议事务不混同；物理 fencing、暂停完成与完整观察仍开放。

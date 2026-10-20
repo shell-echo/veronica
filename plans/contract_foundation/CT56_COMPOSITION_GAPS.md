@@ -192,3 +192,16 @@ and native CT83 smoke3, retaining13 unaffected earlier current passes and reusin
 unchanged original CT90/CT08 full27/72 coverage. Both final independent read-only
 reviews report P1/P2/P3=0/0/0 and support finite acceptance; it does not supply a Context/Workspace source binding, client observation
 or result-use qualification. Original full integration remains open.
+
+
+[CT92](../CT92_PARENT_WORKSPACE_SOURCE_BINDING.md) finitely accepts a new successful
+required-direct-child parent continuation's protected Workspace relationship:
+actual original CT07 fork/fresh read -> exact BP01 source_cuts commitment ->
+original CT83/CT58/CT06 A -> complete producer/continuation replay. It does not
+backfill existing continuations or alter the original result cut. Current13+7+2
+scoped successes, final no-Git22 and native CT07/CT83 smoke3 each pass; both
+independent final source reviews report P1/P2/P3=0/0/0. Complete Context/History/
+Effects/Lease and other owner relationships, explicit absence declarations,
+compatible CT08/61 full observation, client disclosure and wider profiles remain
+open. Protected seeds/predicates and serial memory do not prove real source
+issuance, current external authentication, persistence or full Contract/Application.

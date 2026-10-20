@@ -2,13 +2,13 @@
 
 ## Status and phases
 
-`in_progress / workspace-binding`. Principal is sole writer; owner authorizes
+`accepted / workspace-binding-closed`. Principal is sole writer; owner authorizes
 implementation, verification, independent dual review, local commits and push,
 then exact local/remote equality. This plan is indexed before Contract writes.
 
 1. Check remaining owner gaps and native reachable profile (complete).
-2. Implement and verify a bounded Workspace producer/binding/consumer (in progress).
-3. Freeze, obtain two independent exact-candidate reviews, accept and deliver (pending).
+2. Implement and verify a bounded Workspace producer/binding/consumer (complete).
+3. Freeze, obtain two independent exact-candidate reviews, accept and deliver (complete).
 
 ## Applicable authority and actual reachability
 
@@ -110,25 +110,68 @@ scope or verification change. Preserve reviewable diff; rollback via new explici
 commit/indexed slice, never shared-history rewrite or user-work cleanup.
 The first frozen current run passed13 methods, then its B fixture supplied the
 invalid native status unknown and failed schema validation before application.
-Correct only that test to the existing native unresolved status. Preserve the
-runtime, launcher, fixtures and other21 method ASTs; retain13 unaffected passes
-after exact comparison, run the corrected method and remaining eight in current
-context, then run all22 together in the final no-Git export. Do not call the
-failed current parent an overall pass or claim a fresh current full22 run.
+Only that test was corrected to the existing native unresolved status. Runtime,
+launcher, fixtures and other21 method ASTs were preserved;13 unaffected passes
+were retained after exact comparison. The failed current parent is not an
+overall pass or a fresh current full22 result.
 Static schema inspection then found a second unexecuted fixture used deny where
-CT07 requires refuse. Stop only the owned targeted child before changing bytes;
-its interrupted run has no passing-method claim. Correct that one method's
-input and expected code, retain the same13 unaffected successes, restart the
-same9-method selection and final no-Git22/native6 validation. Both corrections
+CT07 requires refuse. Only the owned targeted child was stopped before changing
+bytes; its interrupted run has no passing-method claim. That method's input and
+expected code were corrected, retaining the same13 unaffected successes before
+the same9-method selection restarted. Both corrections
 affect test methods only; no runtime/launcher/pins/fixture or assertion is removed.
 The restarted targeted run passed seven methods, then its refusal test changed
 the first historical fork authorization row rather than the current read proof.
-The native read correctly remained permitted. Select the exact read proof ref,
-assert its role/outcome and retain the expected native refusal assertion. Preserve
-those seven additional unchanged method results and run only the corrected
-method plus the final unexecuted method in current context. Current coverage is
-therefore13+7+2 scoped passes if successful, not one final full22 run. Keep both
-failed-parent logs and the explicitly interrupted zero-pass run separately.
+The native read correctly remained permitted. The exact read proof ref is now
+selected with role/outcome assertions and the original native refusal assertion.
+Those seven additional unchanged results were retained; only the corrected
+method and final unexecuted method were run again in current context. Current
+coverage is13+7+2 scoped passes, not one final full22 run. Both failed-parent logs
+and the explicitly interrupted zero-pass run remain separate.
 Future full observation needs separately qualified owner
 relationships and a compatible versioned CT08/61 adapter for every original cut;
 this private Workspace relationship proves only the selected new continuation.
+
+
+## Verified code state and finite acceptance
+
+| Fresh scope | Methods passed | Test seconds | Wall seconds | Parent exit |
+| --- | ---: | ---: | ---: | ---: |
+| current-targeted | 2 | 53.808 | 58.177 | 0 |
+| no-git-full | 22 | 697.293 | 703.053 | 0 |
+| native-smoke | 6 | 17.897 | 19.276 | 0 |
+
+All three final parents and the coordinator exited0, no failure/error/skip;
+all owned commands ended. Current final coverage is13 prior unchanged passes,
+plus7 later unchanged passes, plus2 fresh targeted successes, covering all22
+unique identities. The initial current parent exited1 after13 successes due to
+an invalid fixture status. One explicitly stopped targeted run has child-15,
+parent241 and zero claimed passes. The next targeted parent exited1 after7
+successes because its helper selected historical fork authorization rather than
+the current read proof. Those facts remain distinct from the final successful
+parents. Final no-Git22 ran together on the final frozen bytes; current22 did
+not run together successfully after repair. No assertion was removed or weakened.
+Runtime/launcher/pins/helpers/fixtures and the unaffected method ASTs are unchanged.
+The new precise refusal check verifies role/request digest/outcome before invoking
+native current authorization; its original predicate-refuse assertion passes.
+
+Native smoke exercises original CT07 Workspace sequential successors, failed
+predicate atomicity and retained reference binding (3), plus original CT83 real
+parent continuation, native consumers and full handoff reconstruction (3), in
+the new loader context; it is not a full original suite. Prior original CT90
+full27/CT08 full72 and CT91 CT83 smoke3 evidence remains valid only in its unchanged
+scope: all1837 prior shared nonreport bytes match, tools/dependencies/config and
+accepted r27 are reverified. No old result is presented as a new full regression.
+
+All1850 current/export files matched around verification; export has no Git,
+environment, bytecode or symlink. Only five reporting documents change for this
+finite acceptance;1845 nonreport bytes remain frozen. Direct27 pins, paths, syntax,
+local links, allowlist and Git whitespace checks pass. Principal inspected actual
+native calls, complete owner state, proof/successor assertions and all raw logs.
+Two uninvolved read-only reviewers examined the same exact final source candidate,
+retaining unaffected earlier review and inspecting each test-only correction;
+both report P1/P2/P3=0/0/0, with zero writes/tests/delegation and ended commands.
+They do not claim a different model or a blind review. Their verification
+conditions are now met. This slice has zero remaining implementation/verification/
+review actions and is finitely accepted; no authority or maturity claim expands.
+Future source relationships and compatible complete Run observation remain open.

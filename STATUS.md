@@ -2,6 +2,11 @@
 
 > 最后更新：2026-10-20
 
+[CT92 新父续行的 Workspace 来源绑定](plans/CT92_PARENT_WORKSPACE_SOURCE_BINDING.md)
+`accepted / workspace-binding-closed`：原生 CT07 fork／fresh read 已通过既有 BP01 source_cuts 接入新 CT83 父续行，并由完整历史重放核对原 CT58／CT06 后继；独立安全／可靠性和语义／权威双审均 P1/P2/P3=0/0/0。
+当前采用 **13＋7＋2 项组合通过证据**，最终无 Git **22/22**，原 CT07／CT83 冒烟各 **3/3**；未称当前最终完整22项重跑通过。三个阶段完成，本切片剩余0项。
+结论限私有、受保护输入和串行内存中的 Workspace 历史来源关系；其余来源维度、完整 Run／客户端观察及完整 Contract／Application 仍开放。
+
 [CT91 结果 cut 来源解析与完整观察适用边界](plans/CT91_RESULT_CUT_PROVENANCE_RESOLUTION.md)
 `accepted / committed-cut-resolution-closed`：实际CT83已提交结果cut的历史来源解析与原完整观察不适用诊断已有限接受；独立安全／可靠性和语义／权威双审均P1/P2/P3=0/0/0。
 当前补测8/8、无Git完整21/21及原CT83冒烟3/3通过；复用未受影响的13项当前通过及旧CT90／CT08完整27／72覆盖，未称当前整轮重跑通过。三个阶段完成、本切片剩余0项。

@@ -1,5 +1,8 @@
 # Veronica 项目状态
 
+[CT108 撤销后旧 dispatch 知识收敛](plans/CT108_REVOKED_DISPATCH_KNOWLEDGE.md)
+`in_progress / revoked-dispatch-knowledge`：已选定同一 ownership／原生 dispatch 边界内的迟到观察、冲突与对账消费；保留当前 Lease 拒绝和唯一原生 BP04 writer，无新增 owner／journal／缓存。实现、验证、独立双审待完成；物理 fencing、全部写范围及暂停完成仍开放。
+
 [CT107 绑定 ownership 的原生 dispatch fencing 证据](plans/CT107_OWNER_BOUND_DISPATCH_FENCING.md)
 `accepted / owner-bound-dispatch-fencing-closed`：已有 CT98 owner 已将精确旧逻辑 ownership 绑定到真实 CT33→CT32 gate，生成原生当前 Lease 拒绝的有限观察；回执绑定完整技术操作范围、来源与命令，保留既有 possibly_dispatched 知识。当前／无 Git CT98 定向各3/3，下游真实生命周期各1/1；实际子／父／协调器均0，独立双审均P1/P2/P3=0/0/0。原函数／10项测试、状态与预算保持，无新 owner／journal／缓存；未称完整12／20重跑。三个阶段完成，本切片剩余0项；物理 fencing、其它／全部写边界、完整 Lease 集合、checkpoint cut、暂停完成及完整 Run／全局最新性仍开放。
 

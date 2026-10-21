@@ -59,3 +59,19 @@ repeat reads/denials recompute against the same actual sources. Original owned
 segments, histories, budgets and transitions remain unchanged. Other write gates,
 whole-owner cessation, physical assignment, full Lease sets and checkpoint source
 cuts remain unresolved; no old_owner_fenced predicate is issued.
+
+The CT108 knowledge observation uses the same ownership/native-consumer boundary
+for `observe` and `reconcile`. Unlike fresh begin denial, an accepted knowledge
+command changes the supplied native CT32 journal, not the BP01 source. Its version
+is ct108.owner-bound-dispatch-knowledge.v1; status is knowledge-recorded or
+knowledge-replayed. native_result is the exact committed command result, knowledge
+is the actual current native knowledge, replayed distinguishes historical retry,
+and consumer_successor binds the resulting config/complete-history basis.
+consumer_basis continues to bind the state before the call. No native_rejection
+field is present for this successful native knowledge consumption. All common
+ownership/source/scope/command/guard/unknown/grant fields and the complete-body
+evidence digest remain mandatory. The native configuration and attempts do not
+change; history adds one event or none on exact replay. Native errors propagate,
+and errors after native commit never roll that separate owner's transaction back.
+No receipt is durable, authoritative restore input or evidence of revoked
+eligibility returning. All physical and whole-owner unknowns remain.

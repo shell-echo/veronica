@@ -70,6 +70,23 @@ external write acknowledgement. Its `scope-denied` status and evidence digest
 cover only this native consumer; `old_owner_fenced_proof` remains null and all
 physical/whole-owner/checkpoint unknowns remain. It adds no stored state, owner,
 journal or cache. See the [dispatch fencing plan](../../../../plans/CT107_OWNER_BOUND_DISPATCH_FENCING.md).
+The same method also consumes native `observe` and `reconcile` for existing
+attempts. It retains late results and conflicting evidence under the exact
+current revoked Resource guard, including when independent allowed flags are
+negative. Native evidence, currentness, CAS, generation/token and complete-cut
+validation remain mandatory. Only native CT32 writes the outcome; no new attempt
+or BP01 source mutation is allowed. A reconciliation safe action never overrides
+the revoked Lease's denial of a new `begin`.
+
+Its CT108 receipt separately binds the historical native result and actual current
+native knowledge, marks identical replays, and includes before/after complete
+consumer-history digests. A replay adds no event; a fresh accepted knowledge
+command adds exactly one. Errors produce no receipt. If native commit precedes
+an error or lost response, that native successor remains committed and its exact
+journal retry resolves it without a second event. The receipt is detached,
+unstored and grants nothing; protected Provider evidence is not authenticated
+transport, physical fencing or semantic completion. See the
+[knowledge convergence plan](../../../../plans/CT108_REVOKED_DISPATCH_KNOWLEDGE.md).
 The event is exactly `{kind: suspend, transition, witness}` with an original native
 CT58 transition. `contract_inputs()` locks the source and unchanged transitive
 inputs. No Git access is needed to construct, apply or recover this profile.

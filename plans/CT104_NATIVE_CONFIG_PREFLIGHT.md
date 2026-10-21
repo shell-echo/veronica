@@ -1,6 +1,6 @@
 # CT104 Native configuration preflight
 
-Current restore journal ingress is being refined by
+Current restore journal preflight is accepted in
 [CT105](CT105_RESTORE_JOURNAL_PREFLIGHT.md); prior results retain their input scope.
 
 ## Status, phases and ownership

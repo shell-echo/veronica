@@ -2,7 +2,7 @@
 
 ## Status and ownership
 
-`in_progress / journal-preflight`. The repository owner authorizes this finite
+`accepted / journal-preflight-closed`. The repository owner authorizes this finite
 audit, implementation, verification, independent dual review, commits, push and
 local/remote equality. Execution baseline is locked in visible task context.
 Principal owns architecture, runtime, launcher, documents and final acceptance.
@@ -26,9 +26,9 @@ CT98/97/96/58/06 source machinery, native CT30 configuration/envelope Schema,
 CT07 read validators and their complete locked dependencies are actual inputs.
 
 CT104 moved native configuration and raw binding rejection before source replay.
-The remaining restore ingress checks only the outer journal type and length17
+The audited restore ingress checked only the outer journal type and length17
 before replay; malformed primitives, excessive per-event documents or native
-Schema-invalid events are discovered after expensive complete CT98 construction.
+Schema-invalid events were discovered after expensive complete CT98 construction.
 Model and resolve are real public entry paths into the same constructor.
 
 Resource revocation remains distinct from proof of old execution ownership
@@ -125,3 +125,44 @@ input or verification changes require a plan amendment first. Preserve reviewabl
 diffs; rollback uses a new explicit commit/indexed slice, no shared history rewrite
 or user cleanup. Private error ordering can change. No elapsed-time benchmark or
 physical completion claim follows from early structural rejection.
+
+## Verified current result and deviations
+
+All three phases are complete, with zero outstanding items inside this slice.
+The old-order negative diagnostic reached the CT98 call sentinel once; the new
+diagnostic rejects malformed journal as container-shape with zero CT98 calls.
+Both supervising processes exited0. The strengthened cheap class passed2/2 in
+1.528s with actual parent/coordinator0. These are negative-only ordering proofs,
+not fabricated source-positive results.
+
+Fresh complete current-tree and no-Git suites each passed all20 unique methods
+in 3854.126s and 3861.406s. Original CT30/CT07 smoke passed10/10 (five per family) afresh
+in 129.044s. Native children, launch parents and tool coordinators all exited0.
+All18 original methods remain; cheap negatives precede genuine fixture setup.
+Own-source input-lock changes are covered by the new full runs, not old18 reuse.
+
+Wrapper byte/node/string/depth/primitive failures reject before native config
+construction; native fragment/shape/Schema failures, including a bad later event,
+reject before CT98 for both Model and resolve. A Schema-valid but semantically
+wrong history still reconstructs real CT98 once and rejects intent-source-binding.
+Real full source/lifecycle, native-B, trusted route identity, tuple valid prefix,
+complete raw restore, late ack, faults, atomicity and all11 read predicates passed.
+No Schema verdict is cached and actual per-event guards remain mandatory.
+
+Original wrapper2MiB/depth48/100000-node/string262144, native64KiB fragments,
+512KiB segmented envelope, native history8MiB, list/tuple<=17 and all19 complete
+sealed parts/16MiB remain. No whole-journal primitive aggregation was introduced.
+Budget wording was clarified against actual code; no numerical limit changed.
+
+Two uninvolved read-only reviewers each reported P1/P2/P3=0/0/0. Principal checked
+their completion conditions, actual logs/exits, final source and assertions.
+The frozen source/export covers1924 files;1918 nonreport bytes remain unchanged,
+and only the six closing reports changed afterward. Path scope, relative links,
+Python AST, JSON and git diff --check passed. No required finding remains.
+
+No authority or scope expansion occurred. Rejection precedence for multiply-
+invalid private inputs may change; no historical-format compatibility is promised.
+No portable wall-time speedup, physical fencing, completed suspension or higher
+Contract/Application/Gate maturity is claimed. Next expansion still requires the
+real old execution-owner fencing producer and its authority/verification contract;
+Resource revocation, Schema validity or a publication receipt cannot replace it.

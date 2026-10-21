@@ -315,7 +315,7 @@ class ProtectiveIntentTests(unittest.TestCase):
                 with self.assertRaises(v.ERRORS) as caught:
                     v.Model(**raw)
                 if field in ('streams', 'routes'):
-                    self.assertEqual(caught.exception.code, 'intent-' + field)
+                    self.assertEqual(caught.exception.code, {'streams': 'intent-streams', 'routes': 'intent-route'}[field])
 
     def test_phase_writer_identity_route_cas_and_prefix_freeze(self):
         initial = self.case('initial'); mapped = self.case('mapped')

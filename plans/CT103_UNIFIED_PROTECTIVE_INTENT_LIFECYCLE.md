@@ -135,8 +135,17 @@ mutable caches/seals/bounds, 11 independent read predicates, cursor/anchor/sourc
 binding, deep alias and cut-refresh assertions. Use one genuine fixture and
 trusted internal full clones for per-case isolation. Validate semantic negative
 fixture Schema shapes before expensive replay. Full frozen current/no-Git suites
-and affected original CT30/CT07 smoke must finish with actual child/parent and
-coordinator exits0; fail-fast is not required for independent cases. Compare
+must finish and retain their actual results; fail-fast is not required for
+independent cases. If a complete run's only failure is a diagnostic literal in
+one test assertion, preserve that failure, correct only the literal, and compare
+all runtime/launcher/pins/fixtures, remaining assertions and transitive native/
+tool/Blueprint bytes. The fifteen unchanged passing methods may retain their
+actual scope. Run the complete affected source/config method on both corrected
+frozen current/no-Git trees with actual child/parent/coordinator exits0; this
+provides sixteen combined methods, not a fresh final full-suite rerun. Additional
+failures or any wider input/behavior change require reassessing the affected
+scope before writes or reuse. Original CT30/CT07 smoke must have actual exits0.
+Compare
 unchanged upstream source/fixture/schema/transitive/tool/Blueprint bytes before
 reusing prior evidence only within its old scope. No automatic old full reruns.
 
@@ -207,3 +216,13 @@ CT30/CT07 smoke10 passed on unchanged native inputs and is retained only in that
 scope after exact input/harness comparison. New full current/no-Git runs and both
 independent exact-candidate reviews are required after refreeze. No new publish
 after Inbox, new source authority, bound increase or maturity claim is introduced.
+
+Both complete current/no-Git runs finished with fifteen methods passing and
+exactly one routes subtest failure, with actual parent/coordinator exits1. The
+test expects intent-routes while the runtime correctly defines intent-route.
+No source/test bytes changed during those runs. The named test writer may now
+correct only that expected diagnostic expression and refreeze; no native negative
+case or assertion is removed. The selective evidence rule above and final
+exact-candidate dual reviews apply to that correction. Final reports must retain
+failed/interrupted results as such and distinguish unchanged passing coverage
+from the fresh complete source/config method supplement.

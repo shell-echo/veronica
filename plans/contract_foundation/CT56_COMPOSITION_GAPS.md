@@ -1,6 +1,6 @@
 # CT56 当前 Contract 组合差距登记
 
-[CT107](../CT107_OWNER_BOUND_DISPATCH_FENCING.md) 正在实现／验证 CT106 逻辑 ownership 到原生 CT33→CT32 精确 dispatch 拒绝证据的有限连接；只有其他 guards 满足且原生当前 Lease guard 导致拒绝、完整消费者状态不变时返回观察。不发行 old_owner_fenced，不把 Resource holder 作为物理 executor；全部写范围与暂停完成仍开放。当前验证与独立双审待完成。
+[CT107](../CT107_OWNER_BOUND_DISPATCH_FENCING.md) 已有限接通 CT106 当前旧逻辑 ownership 到真实 CT33→CT32 的精确技术 dispatch 拒绝证据。原生完整 subject／payload／scope／actor／Capability／profile／Provider／configuration／purpose 与当前 generation/token guard 共同约束消费；其它独立 guards 满足后，仅 semantic:predicate-denied 且完整消费者状态不变才生成私有 scope-denied 观察。回执绑定 owner、来源、配置／完整历史、命令／envelope 与负面 guard，不是持久 BP04 decision、物理屏障回执或 old_owner_fenced proof；既有可能派发知识保留。当前／无 Git 各3/3定向、下游真实生命周期各1/1，实际子／父／协调器0，独立双审均0/0/0。原10测试和全部旧函数保持，78段32MiB／下游19段16MiB保持，无新状态／owner／journal／缓存。三个阶段完成、切片剩余0项；既有证据保留原范围，未称新完整12／20重跑。仅此显式当前来源 gate 被连接，裸 CT32 等其它入口不自动升级；物理 owner、全部写边界、完整 Lease／checkpoint cut、暂停完成与完整 Run／全局最新性仍开放。
 
 [CT106](../CT106_OLD_OWNER_FENCING_PROVENANCE.md) 已关闭原 CT98 owner／resolver 内的旧逻辑 ownership／Resource fencing 来源解析缺口：真实父 suspending 后继、前驱、首次激活、精确撤销／proof 和原生全部后代状态共同可解析。真实 check_use 分别核对 stale-lease-proof 与 lease-not-positive；其他失败或意外成功不生成报告。当前／无 Git CT98 全新各10/10，下游真实生命周期及完整恢复各2/2，实际子／父／协调器均0，独立双审均0/0/0。无新增状态、owner、journal、缓存、依赖或客户端披露，原78段32MiB及下游19段16MiB保持。三个阶段完成，本切片剩余0项。报告仍为 unresolved／无 old_owner_fenced proof；Worker Lease holder 不证明物理 Run executor 的归属。物理隔离生产者、完整写边界／Lease 集合、checkpoint source cut、暂停完成及完整 Run／全局最新性仍开放。下游其余CT105覆盖保留原范围，未称本轮完整20项重跑。
 

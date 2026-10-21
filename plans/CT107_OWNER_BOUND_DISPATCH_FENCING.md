@@ -2,7 +2,7 @@
 
 ## Status, phases and ownership
 
-`in_progress / owner-bound-dispatch-fencing`. The repository owner authorizes
+`accepted / owner-bound-dispatch-fencing-closed`. The repository owner authorizes
 audit, this independently bounded implementation, verification, independent dual
 review, commits, push and final local/remote equality on the current branch.
 Execution baseline is locked in visible task context. Phases: audit/plan;
@@ -149,7 +149,48 @@ authentication, transport, persistence/concurrency, full Run/global latestness,
 Application/issued Contract/Gate or production qualification. This evidence covers
 only the exact native technical dispatch consumer in a protected serial prefix.
 
-## Current result and deviations
+## Verified current result and deviations
 
-Audit and finite selection complete. Implementation, verification, independent
-reviews and delivery pending. No scope or authority deviation is accepted.
+All three phases are complete; no item remains within this finite scope.
+The same existing CT98 owner now joins its exact CT106 parent ref/ownership/
+activation fencing anchor to the actual native CT33-to-CT32 gate. Both native
+methods are called; the current revoked Resource supplies the exact negative
+Lease guard and the other four independent guards must allow. Only the actual
+semantic predicate-denied result plus complete unchanged native consumer state
+can produce a detached bounded scope-denied observation. Complete native consumer
+config/history, write binding, Resource/ownership provenance, request/envelope,
+guard and rejection are committed by its evidence digest. No receipt is stored.
+
+Fresh current/no-Git selected CT98 each passed3/3 in 1470.108s/1467.939s: actual
+pre-revoke native positive control; current native denial with exact ownership/
+write scope; preserved prior possibly dispatched attempt, guard/fence caches,
+records and journal; deterministic detached output; full raw source/consumer
+reconstruction; wrong identity/owner/binding/guards/CAS/clock/replay; corrupt and
+fault-mutated state; unexpected native success/error; original complete raw
+rebuild/resolve and corrupt journal paths. All original10 test methods/helpers
+and all pre-existing runtime functions retain their original AST/bytes.
+This is not a fresh full12 run. CT106's other9 methods retain prior-scope evidence.
+
+Fresh downstream genuine lifecycle each passed1/1 current/no-Git in 548.272s/
+548.104s. Actual source reconstruction once, native commit/publish/ack/receive/
+consume and reauthorized read passed under updated exact source pins. Its
+runtime, launcher and all20 tests are unchanged; no new downstream full20 run is
+claimed. Actual native children, launcher parents and coordinators all exited0.
+
+Two uninvolved independent exact-source reviews each reported P1/P2/P3=0/0/0,
+with no required finding or post-review source repair. Principal checked all
+assertions/native calls, actual logs/exits, unchanged functions, source/pins,
+frozen nonreport bytes and the five closing reports. Paths/links/Python AST and
+git diff --check passed. Original78 complete CT98 segments/32MiB and19 downstream
+segments/16MiB remain unchanged, with no added owned fields or stored receipt.
+
+No architecture, authority or scope expansion occurred. All guards outside this
+explicit native current-source gate retain their previous protected-premise scope.
+The isolated positive control grants no BP01 permission or real external effect.
+The receipt authenticates nothing, is no persisted BP04 fact/decision or physical
+barrier proof, and cannot restore state or become old_owner_fenced. Physical
+executor mapping, all-write-boundary coverage, complete Lease collection,
+checkpoint source cut, suspended/resume and full Run/global latestness remain
+unresolved. Any next evidence consumer must retain these distinctions and obtain
+its independently governed source/verification boundary before declaring complete
+owner fencing or pause completion.

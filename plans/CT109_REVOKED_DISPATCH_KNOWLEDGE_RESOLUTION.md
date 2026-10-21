@@ -2,7 +2,7 @@
 
 ## Status, phases and ownership
 
-`in_progress / dispatch-knowledge-resolution`. Phases are audit/plan,
+`accepted / dispatch-knowledge-resolution-closed`. Phases are audit/plan,
 implementation/verification and independent review/delivery. The repository owner
 explicitly authorizes finite implementation, verification, independent dual review,
 local commits, nonforce push and local/remote equality on the current branch.
@@ -171,7 +171,58 @@ full Run/global latestness, issued Contract/Application/platform Gate or product
 qualification. These independently governed sources remain required for later
 maturity or complete suspension; this private scoped query supplies none of them.
 
-## Current result
+## Verified current result and deviations
 
-Audit and finite scope selection complete; implementation, actual verification,
-independent dual review and delivery pending.
+All three finite phases are complete; no item remains within this slice.
+The existing resolver reconstructs the complete supplied native config/history cut
+and complete CT98 source, joins the actual current A/ownership/fencing provenance
+to the real native current knowledge, and calls native CT33 dispatch_guard for the
+last owned observe/reconcile request. Its whole Lease guard must exactly match the
+current revoked Resource-derived guard. No live dispatch/apply command is sent.
+The outer bounded detached body digest commits both sources, scope, last command/
+envelope/guard and actual knowledge while retaining all unknown/no-grants fields.
+A valid earlier prefix produces its own historical basis; it does not prove the
+absence of later events or global latestness. Only the last Lease guard is matched
+to Resource; all earlier physical dispatches are not independently proven.
+
+Fresh selected CT98 current/no-Git each passed3/3 in 3029.686s/3037.261s: both new
+read-only resolution methods and the original complete-rebuild/resolve/corrupt-raw-
+journal method. Actual CT108 native begin/late success/conflict/reconciliation/
+later cancellation produce the input cuts. Tests verify actual current unknown
+knowledge rather than a corrupted old receipt; real source reconstruction, native
+guard validation, no live command sentinels, exact whole-body digest/scope/basis,
+unknown/grants, list/tuple equivalence, deterministic repeated reads, deep detachment,
+source/raw/native state and attempts unchanged. Reconciliation and valid earlier
+success cuts resolve distinctly. Cached-head/receipt substitution, empty/begin-only,
+broken/duplicate/reordered/corrupt raw native histories, wrong inputs/identity/B-only/
+drifted source, actual pre-revoke positive guard and native-valid foreign scope/
+different guard sources fail closed.
+
+All original14 test methods/helpers remain unchanged. Only resolve changes among
+pre-existing runtime functions; fenced_dispatch, BP01 transitions and original
+restore behavior remain. Other13 methods retain prior-scope evidence, not a fresh
+full16 run. Downstream genuine lifecycle passed fresh1/1 each tree in 662.256s/
+662.190s under exact updated pins; its runtime/launcher/all20 methods remain unchanged,
+not a fresh full20 run. Actual native children, parents and coordinators all exited0.
+Paths/links/Python AST, unchanged functions/tests, exact pins, frozen nonreport bytes
+and git diff --check passed. Original78 CT98 segments/32MiB,19 downstream segments/
+16MiB and native config/command/journal/fact/attempt/observation limits remain;
+no new aggregate raw limit, authoritative owner/class, journal, state field, cache
+or dependency was introduced.
+
+Both uninvolved independent exact-source reviewers, security/reliability and
+semantics/authority, reported P1/P2/P3=0/0/0. They wrote nothing, ran no tests/scripts
+and ended all commands. Principal personally checked all changes/call chains/
+assertions, actual logs/exits, source/pins, full closing reports and all review
+conditions. No required finding, source repair after review, authority or scope
+deviation remains.
+
+This remains a protected private source-cut query. Provider/transport evidence is
+not authenticated here; the digest is no signature or platform fact. Current
+knowledge belongs to the given native cut, not a full Run/global current view.
+The report is no durable restore input, physical fence, complete effects/Lease
+collection, checkpoint source cut or BP01/BP02 completion. Physical executor mapping,
+all-write/Workspace coverage, full effects sets, checkpoint/confirm-suspend/resume,
+full Run/global latestness and higher maturity remain open. A later consumer needs
+its independently governed source/authority boundary; one technical outcome cannot
+supply BP01 suspension completion.

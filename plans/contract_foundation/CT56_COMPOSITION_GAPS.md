@@ -1,6 +1,6 @@
 # CT56 当前 Contract 组合差距登记
 
-[CT108](../CT108_REVOKED_DISPATCH_KNOWLEDGE.md) 正在闭合同一 ownership／技术 dispatch 范围的迟到观察、冲突与对账到唯一原生 BP04 writer 的连接；撤销仍拒绝新派发，不恢复资格。Workspace 写侧 BP04 fence、物理旧 owner、全部写边界／Lease 集合及暂停完成仍开放。
+[CT108](../CT108_REVOKED_DISPATCH_KNOWLEDGE.md) 已有限闭合同一当前 ownership／技术 dispatch 范围的真实原生迟到观察、冲突与对账消费。只有 CT32 写 normalized outcome／reconciliation；负面独立 allowed flags 不丢失知识，原生新鲜性、CAS、证据精确绑定、完整 cut、时序及 generation/token 保持。回执区分历史命令结果与当前知识，绑定前后完整历史，无新增 attempt；提交后异常／丢响应保留原生事实，精确重试不二写，不恢复资格或 BP01/BP02 完成。当前／无 Git 定向各4/4、下游真实生命周期各1/1，实际子／父／协调器0，独立双审各0/0/0。原12测试／helpers保持，78段32MiB／下游19段16MiB不变；无新 owner／journal／缓存，未称完整14／20重跑。三个阶段完成、切片剩余0项。Workspace 写侧 BP04 fence 仍缺生产者；物理 owner、全部写边界／Lease 集合、checkpoint cut、暂停完成及完整 Run／全局最新性继续开放。
 
 [CT107](../CT107_OWNER_BOUND_DISPATCH_FENCING.md) 已有限接通 CT106 当前旧逻辑 ownership 到真实 CT33→CT32 的精确技术 dispatch 拒绝证据。原生完整 subject／payload／scope／actor／Capability／profile／Provider／configuration／purpose 与当前 generation/token guard 共同约束消费；其它独立 guards 满足后，仅 semantic:predicate-denied 且完整消费者状态不变才生成私有 scope-denied 观察。回执绑定 owner、来源、配置／完整历史、命令／envelope 与负面 guard，不是持久 BP04 decision、物理屏障回执或 old_owner_fenced proof；既有可能派发知识保留。当前／无 Git 各3/3定向、下游真实生命周期各1/1，实际子／父／协调器0，独立双审均0/0/0。原10测试和全部旧函数保持，78段32MiB／下游19段16MiB保持，无新状态／owner／journal／缓存。三个阶段完成、切片剩余0项；既有证据保留原范围，未称新完整12／20重跑。仅此显式当前来源 gate 被连接，裸 CT32 等其它入口不自动升级；物理 owner、全部写边界、完整 Lease／checkpoint cut、暂停完成与完整 Run／全局最新性仍开放。
 

@@ -2,7 +2,7 @@
 
 ## Status, phases and ownership
 
-`in_progress / revoked-dispatch-knowledge`. Audit/plan, implementation/verification,
+`accepted / revoked-dispatch-knowledge-closed`. Audit/plan, implementation/verification,
 and independent review/delivery are the three phases. The repository owner
 explicitly authorizes this finite implementation, tests, independent dual review,
 commits, nonforce push and local/remote equality on the current branch. The visible
@@ -155,7 +155,50 @@ Application/platform Gate or production qualification. This remains a private
 protected serial construction with bounded native knowledge, not real external
 sending or execution. No authority/scope deviation is accepted.
 
-## Current result
+## Verified current result and deviations
 
-Audit and finite selection complete. Implementation, actual verification,
-independent dual review and delivery pending.
+All three phases are complete; no item remains within this finite scope.
+The same fenced_dispatch uses one real CT33 dispatch call and the sole native CT32
+writer for begin denial and observe/reconcile knowledge. Exact ownership, operation,
+Resource scope and current negative Lease source remain mandatory. Native knowledge
+can advance under negative independent allowed flags; no attempt or source mutation
+is allowed. The native configuration, full history delta and exact committed return
+are checked before the detached bounded receipt. Native facts remain native-owned;
+replays separately identify historical native_result and actual current knowledge.
+
+Fresh selected current/no-Git CT98 each passed4/4 in 1521.569s/1516.693s: both new
+knowledge methods and both CT107 methods. Tests cover actual late success, conflicting
+failure/unknown, complete-cut governed reconciliation, still-denied begin, later
+negative evidence, historic replay/current knowledge separation, detachment/body
+digest, complete raw source/consumer restoration and continued consumption. Negative
+owner/binding/guard/CAS/evidence/cut/replay/corruption and unexpected native return
+paths produce no receipt. Actual native before/after-commit fault hooks and lost
+response recovery preserve the exact native commit once; a bad return after real
+commit is rejected without rolling that commit back.
+
+All original12 test methods/helpers remain unchanged. Only fenced_dispatch changes
+among existing runtime functions; original BP01 transitions, restore and CT106
+resolver remain unchanged. Other10 methods retain prior-scope evidence; this is not
+a fresh full14 run. Downstream genuine lifecycle passed fresh1/1 each tree in
+686.286s/681.449s under exact updated pins. Its runtime/launcher/all20 methods remain
+unchanged; no fresh full20 run is claimed. Actual native children, parents and
+coordinators all exited0. Paths/links/Python AST, exact pins, frozen nonreport bytes
+and git diff --check passed. Original78 segments/32MiB and19 downstream segments/
+16MiB remain. No additional owner, owned-state field, journal, receipt cache or dependency was introduced.
+
+Two uninvolved reviewers independently inspected the exact same source candidate,
+security/reliability and semantics/authority, each P1/P2/P3=0/0/0. Both were read-only,
+ran no tests/scripts and ended all commands. Principal checked the whole diff,
+actual call chains/assertions/results/exits, original methods, scope/pins and five
+closing reports. No required finding, source repair after review, authority or
+scope deviation remains.
+
+Protected Provider/transport/resolution inputs remain protected premises; this
+slice authenticates no producer and proves no real external effect. Native
+technical outcome is not BP01/BP02 semantic completion, physical ownership or a
+whole-owner fence. The receipt remains private, unstored, non-authoritative restore
+input with no old_owner_fenced proof or grants. Workspace fencing, physical executor
+mapping, all-write coverage, complete Lease set, checkpoint cut, suspension/resume,
+full Run/global latestness and higher maturity remain open. Any next consumer must
+obtain its independently governed authority/source/validation boundary rather than
+promoting this observation into permission or pause completion.

@@ -1,5 +1,8 @@
 # CT103 Unified protective intent lifecycle
 
+Current constructor ordering is being refined by [CT104](CT104_NATIVE_CONFIG_PREFLIGHT.md).
+The lifecycle boundaries remain; the results below retain their original input scope.
+
 ## Status, phases and ownership
 
 `accepted / unified-intent-lifecycle-closed`. The owner authorizes this audit,

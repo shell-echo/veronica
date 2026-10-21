@@ -1,12 +1,18 @@
 # Unified protective intent lifecycle candidate
 
-The [indexed plan](../../../../plans/CT103_UNIFIED_PROTECTIVE_INTENT_LIFECYCLE.md)
-governs one current private implementation for source mapping, publication
+The [lifecycle plan](../../../../plans/CT103_UNIFIED_PROTECTIVE_INTENT_LIFECYCLE.md)
+and [configuration preflight plan](../../../../plans/CT104_NATIVE_CONFIG_PREFLIGHT.md)
+govern one current private implementation for source mapping, publication
 knowledge, Inbox/final consumption and minimal client observation. Four earlier
 implementation directories are replaced; no compatibility wrapper or historical
 bootstrap parser remains. This unissued candidate is not an Application service.
 
-A complete genuine CT98 source is reconstructed once at construction. All live
+A native CT30 owner first validates configuration. Bounded raw scope/actor/lineage,
+streams and fixed route metadata can reject a mismatch before expensive source
+replay. Missing required raw config leaves reject explicitly. These checks do not
+authenticate raw input: a complete genuine CT98 source is still reconstructed once
+on every potentially successful construction, with route identity checked against
+its validated Run only afterward. All live
 stages share one full native CT30 owner and its canonical envelope journal.
 `Model(source, config, inputs, history=())` supports `prepare()`, `apply(envelope)`,
 `prepare('consume')`, `history()`, `bootstrap()`, `snapshot()` and `knowledge()`.
@@ -39,8 +45,10 @@ selective source cache is persisted. See [encoding](ENCODING.md).
 
 Run `python3 -I -S -B spec/contract/candidates/protective_intent_v1/run.py tests`
 with the existing admitted tools. `smoke` selects three meaningful integration
-methods. The full suite contains16 unique methods covering the replaced32-method
-functional scope. It uses a genuine source, not a fake native positive.
+methods. The full suite contains18 unique methods covering the replaced32-method
+functional scope plus configuration preflight. Fast negative-only sentinels prove
+zero source replays for rejected profiles; genuine success, native B rejection,
+trusted route identity and restore still use actual native source validation.
 
 This observes a closed source cut. Full Run/global latestness, physical owner
 fencing, completed suspension/checkpoint/resume, original Run transaction repair,

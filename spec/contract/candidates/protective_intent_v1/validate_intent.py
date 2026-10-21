@@ -87,10 +87,26 @@ def bound(parts):
 def route(reference):
     return 'ct103.route:' + c.digest([reference['kind'], reference['id']])
 
-def material(source):
+def material(source, config):
     parts = source_parts(source)
     need(sum(b.bounded(x, MAX_STATE) for x in parts) <= MAX_STATE, 'intent-source-limit')
     need(type(source['history']) is list and len(source['history']) == 1, 'intent-single-protection-event')
+    publication = p.Model(copy.deepcopy(config))
+    parent = source['source']['parent']['source']; resource = source['source']['resource']
+    need(type(parent) is dict and type(parent.get('config')) is dict and
+         {'scope', 'actor'} <= set(parent['config']) and
+         type(resource) is dict and type(resource.get('config')) is dict and
+         'lineage' in resource['config'], 'intent-source-profile')
+    cfg = parent['config']
+    # Raw equality can reject a mismatch; only the complete replay below authenticates source.
+    need(same([config['scope'], config['actor'], config['lineage']],
+              [cfg['scope'], cfg['actor'], resource['config']['lineage']]), 'intent-scope-actor')
+    need(config['streams'] == p.ordered([dict(id='execution', owner=SOURCE), dict(id='projection', owner=DESTINATION)]),
+         'intent-streams')
+    need(len(config['routes']) == 1 and
+         {key: value for key, value in config['routes'][0].items() if key != 'id'} ==
+         dict(source='execution', destination='projection', purpose='publish protective suspension', external_idempotency=None),
+         'intent-route')
     owner = v.Model(**copy.deepcopy(source))  # Transient full source replay, never an input state/cache.
     state = owner.execution()
     need(len(owner._mappings) == 1, 'protection-source-A-required')
@@ -107,10 +123,11 @@ def material(source):
          row['payload']['idempotency'] == intent['transaction'] == source['history'][0]['transition']['execution']['request']['idempotency'] and
          row['payload']['decision'] == mapping['decision'] and row['payload']['inputs'].count(mapping['proof']) == 1,
          'intent-source-commit')
+    need(config['routes'][0]['id'] == route(ref), 'intent-route')
     result = dict(profile=VERSION, inputs=contract_inputs(), native=row, intent=intent,
                   protection=mapping, source_basis=[b.journal_digest(x) for x in parts])
     b.bounded(result)
-    return copy.deepcopy(result)
+    return copy.deepcopy(result), publication
 
 def payload(materialization):
     b.bounded(materialization)
@@ -134,16 +151,8 @@ class Model:
         b.bounded(inputs); b.bounded(config)
         need(same(inputs, contract_inputs()), 'intent-contract-inputs')
         need(type(history) in (list, tuple) and len(history) <= 17, 'intent-history-limit')
-        self._material = material(source)
+        self._material, self._publication = material(source, config)
         self._source, self._inputs = copy.deepcopy(source), copy.deepcopy(inputs)
-        self._publication = p.Model(copy.deepcopy(config))
-        cfg = source['source']['parent']['source']['config']
-        need((config['scope'], config['actor']) == (cfg['scope'], cfg['actor']) and
-             config['lineage'] == source['source']['resource']['config']['lineage'], 'intent-scope-actor')
-        need(config['streams'] == p.ordered([dict(id='execution', owner=SOURCE), dict(id='projection', owner=DESTINATION)]),
-             'intent-streams')
-        need(config['routes'] == [dict(id=route(self._material['native']['ref']), source='execution', destination='projection',
-             purpose='publish protective suspension', external_idempotency=None)], 'intent-route')
         self._mapping, self._final, self._presentation = None, None, None
         self._seal()
         for envelope in history:

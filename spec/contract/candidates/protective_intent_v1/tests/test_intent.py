@@ -11,6 +11,109 @@ import validate_intent as v
 import fixtures as f
 
 
+class ConfigurationPreflightTests(unittest.TestCase):
+    """Small unauthenticated raw inputs exercise only early rejection paths."""
+
+    @staticmethod
+    def minimal_inputs():
+        lineage = f.publication.lineage()
+        kinds = ('business_application', 'client_application', 'tenant', 'principal')
+        second = {}; previous = None
+        for kind in kinds:
+            identity = f.publication.identity(kind, kind + '-two')
+            node = dict(kind=kind, identity=identity)
+            if previous is not None: node['parent'] = previous
+            lineage['nodes'].append(node); second[kind] = identity; previous = identity
+        lineage['authenticated_actors'].append(dict(kind='tenant_principal', identity=second['principal']))
+        first_scope, first_actor = f.publication.scope(), f.publication.actor()
+        second_scope = dict(kind='principal', **second)
+        second_actor = dict(second_scope, kind='tenant_principal')
+        config = dict(lineage=copy.deepcopy(lineage), scope=copy.deepcopy(first_scope),
+            actor=copy.deepcopy(first_actor),
+            streams=v.p.ordered([dict(id='execution', owner=v.SOURCE),
+                                 dict(id='projection', owner=v.DESTINATION)]),
+            routes=[dict(id='ct104.unverified-route', source='execution', destination='projection',
+                         purpose='publish protective suspension', external_idempotency=None)])
+        source = dict(source=dict(context=dict(source=dict(producer={},
+            consumer=dict(governance={}, safety={}), inputs={}, history=[]), assembly={}, history=[]),
+            parent=dict(source=dict(config=dict(scope=first_scope, actor=first_actor)),
+                        authority_source={}, inputs={}, history=[]),
+            workspace={}, resource=dict(config=dict(lineage=lineage)), inputs={}, history=[]),
+            inputs={}, history=[{}])
+        return source, config, second_scope, second_actor
+
+    def test_native_valid_config_and_malformed_raw_reject_before_source(self):
+        source, config, second_scope, second_actor = self.minimal_inputs()
+        parts = v.source_parts(source)
+        self.assertEqual(len(parts), 13)
+        self.assertLessEqual(sum(v.b.bounded(part, v.MAX_STATE) for part in parts), v.MAX_STATE)
+        self.assertIsNone(v.p.Model(copy.deepcopy(config)).head('execution'))
+        for mode in ('different-principal', 'different-lineage', 'different-streams',
+                     'route-direction', 'route-purpose', 'route-external'):
+            with self.subTest(config=mode):
+                candidate = copy.deepcopy(config)
+                if mode == 'different-principal':
+                    candidate['scope'], candidate['actor'] = second_scope, second_actor
+                elif mode == 'different-lineage':
+                    candidate['lineage']['namespace_owners']['business_application'].append('fixture.other')
+                elif mode == 'different-streams':
+                    next(row for row in candidate['streams'] if row['id'] == 'projection')['owner'] = 'BP01-OtherProjection'
+                elif mode == 'route-direction':
+                    candidate['routes'][0].update(source='projection', destination='execution')
+                elif mode == 'route-purpose':
+                    candidate['routes'][0]['purpose'] = 'foreign purpose'
+                else:
+                    candidate['routes'][0]['external_idempotency'] = f.publication.ext(
+                        'external-idempotency-contract', 'foreign')
+                self.assertIsNone(v.p.Model(copy.deepcopy(candidate)).head('execution'))
+                expected = ('intent-scope-actor' if mode in ('different-principal', 'different-lineage')
+                            else 'intent-streams' if mode == 'different-streams' else 'intent-route')
+                with patch.object(v.v, 'Model', side_effect=AssertionError('CT98 replay before rejection')) as replay:
+                    with self.assertRaises(v.ERRORS) as caught:
+                        v.Model(source, candidate, v.contract_inputs())
+                self.assertEqual(caught.exception.code, expected)
+                replay.assert_not_called()
+        for mode in ('parent-config-missing', 'parent-config-list', 'parent-scope-missing',
+                     'parent-actor-missing', 'resource-config-missing', 'resource-config-list',
+                     'resource-lineage-missing'):
+            with self.subTest(raw=mode):
+                candidate = copy.deepcopy(source)
+                parent = candidate['source']['parent']['source']
+                resource = candidate['source']['resource']
+                if mode == 'parent-config-missing': parent.pop('config')
+                elif mode == 'parent-config-list': parent['config'] = []
+                elif mode == 'parent-scope-missing': parent['config'].pop('scope')
+                elif mode == 'parent-actor-missing': parent['config'].pop('actor')
+                elif mode == 'resource-config-missing': resource.pop('config')
+                elif mode == 'resource-config-list': resource['config'] = []
+                else: resource['config'].pop('lineage')
+                self.assertEqual(len(v.source_parts(candidate)), 13)
+                with patch.object(v.v, 'Model', side_effect=AssertionError('CT98 replay before rejection')) as replay:
+                    with self.assertRaises(v.ERRORS) as caught:
+                        v.Model(candidate, config, v.contract_inputs())
+                self.assertEqual(caught.exception.code, 'intent-source-profile')
+                replay.assert_not_called()
+        class NeverCopy:
+            def __deepcopy__(self, memo):
+                raise AssertionError('unbounded raw copied before rejection')
+        for mode in ('primitive-before-copy', 'cycle', 'depth', 'expanded'):
+            with self.subTest(bound=mode):
+                candidate = copy.deepcopy(source)
+                if mode == 'primitive-before-copy': candidate['source']['workspace'] = NeverCopy()
+                elif mode == 'cycle':
+                    cycle = []; cycle.append(cycle); candidate['source']['workspace'] = cycle
+                elif mode == 'depth':
+                    deep = None
+                    for _ in range(55): deep = [deep]
+                    candidate['source']['workspace'] = deep
+                else:
+                    candidate['source']['workspace'] = ['x' * 262144] * 70
+                with patch.object(v.v, 'Model', side_effect=AssertionError('CT98 replay before bounds')) as replay:
+                    with self.assertRaises(v.ERRORS):
+                        v.Model(candidate, config, v.contract_inputs())
+                replay.assert_not_called()
+
+
 class ProtectiveIntentTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -291,8 +394,18 @@ class ProtectiveIntentTests(unittest.TestCase):
                     cfg = raw['source']['source']['parent']['source']['config']
                     self.assertEqual(native.execution()['runs'][cfg['parent']]['phase'], 'waiting')
                     self.assertEqual(native._mappings, {})
-                with self.assertRaises(v.ERRORS) as caught:
-                    v.Model(**raw)
+                if mode == 'native-B':
+                    calls = []; actual_init = v.v.Model.__init__
+                    def observed_source(owner, *args, **kwargs):
+                        calls.append(1)
+                        return actual_init(owner, *args, **kwargs)
+                    with patch.object(v.v.Model, '__init__', observed_source):
+                        with self.assertRaises(v.ERRORS) as caught:
+                            v.Model(**raw)
+                    self.assertEqual(calls, [1])
+                else:
+                    with self.assertRaises(v.ERRORS) as caught:
+                        v.Model(**raw)
                 if mode in ('missing-A', 'native-B'):
                     self.assertEqual(caught.exception.code,
                         'intent-single-protection-event' if mode == 'missing-A'
@@ -312,10 +425,26 @@ class ProtectiveIntentTests(unittest.TestCase):
                     cfg['routes'][0]['purpose'] = 'foreign'
                 if field in ('lineage', 'streams', 'routes'):
                     self.assertIsNone(v.p.Model(copy.deepcopy(cfg)).head('execution'))
-                with self.assertRaises(v.ERRORS) as caught:
-                    v.Model(**raw)
+                with patch.object(v.v, 'Model', side_effect=AssertionError('CT98 replay before rejection')) as replay:
+                    with self.assertRaises(v.ERRORS) as caught:
+                        v.Model(**raw)
+                replay.assert_not_called()
                 if field in ('streams', 'routes'):
                     self.assertEqual(caught.exception.code, {'streams': 'intent-streams', 'routes': 'intent-route'}[field])
+
+    def test_native_valid_wrong_route_id_requires_real_ct98_replay(self):
+        raw = self.case('initial').bootstrap(); config = copy.deepcopy(raw['config'])
+        config['routes'][0]['id'] = 'ct104.foreign-route'
+        self.assertIsNone(v.p.Model(copy.deepcopy(config)).head('execution'))
+        calls = []; actual_init = v.v.Model.__init__
+        def observed_source(owner, *args, **kwargs):
+            calls.append(1)
+            return actual_init(owner, *args, **kwargs)
+        with patch.object(v.v.Model, '__init__', observed_source):
+            with self.assertRaises(v.ERRORS) as caught:
+                v.Model(raw['source'], config, raw['inputs'])
+        self.assertEqual(caught.exception.code, 'intent-route')
+        self.assertEqual(calls, [1])
 
     def test_phase_writer_identity_route_cas_and_prefix_freeze(self):
         initial = self.case('initial'); mapped = self.case('mapped')

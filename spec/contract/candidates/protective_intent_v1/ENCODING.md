@@ -13,9 +13,19 @@ journal are all retained and checked by the original native owner. The lifecycle
 derives bounded identity replay from that same journal rather than a second
 claims cache. Corruption rejects instead of reconstruction into the live owner.
 
-Material replays CT98 once and proves the exact current suspending Run row,
-publication intent, source transaction and protection proof. Mapping commit uses
-a distinct CT30 transaction and exact canonical payload. First Inbox attempt
+Input-lock/history and thirteen raw-part bounds precede construction. Native CT30
+configuration and exact raw scope/actor/lineage/stream/route metadata consistency
+are checked before CT98 replay. Raw parent.source.config and resource.config
+containers and required keys have explicit intent-source-profile guards. Raw
+equality is only a negative check; it issues no source fact or cached verdict.
+The internal material helper returns the material and that one initialized
+native owner; no compatibility overload or duplicated profile check remains.
+Private rejection precedence for multiply-invalid inputs is not stable.
+
+Material still replays CT98 once and proves the exact current suspending Run row,
+publication intent, source transaction and protection proof. Route identity binds
+to that validated source. Mapping commit uses a distinct CT30 transaction and
+exact canonical payload. First Inbox attempt
 freezes the publication-prefix journal. The consumer value binds own input lock,
 full material/mapping/Outbox, all thirteen raw digests and that entire prefix's
 digest. New publish actions stop; late protected ack for an existing attempt

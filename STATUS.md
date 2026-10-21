@@ -1,5 +1,8 @@
 # Veronica 项目状态
 
+[CT104 原生配置预检](plans/CT104_NATIVE_CONFIG_PREFLIGHT.md)
+`in_progress / native-config-preflight`：在完整 CT98 重放前复用原生配置校验并拒绝字面不一致输入；成功路径保留一次真实来源重建，route ID 留待真实 material 核对。物理 fencing、暂停完成和完整 Run 来源仍开放。
+
 [CT103 保护性暂停 intent 生命周期整合](plans/CT103_UNIFIED_PROTECTIVE_INTENT_LIFECYCLE.md)
 `accepted / unified-intent-lifecycle-closed`：CT99—102 已归并到 `protective_intent_v1` 的单一原生 owner／journal，四套旧实现已移除，无历史兼容壳。当前／无 Git 均由15项原有通过与1项完整补测组成16项有效覆盖；补测父进程／协调器0，原全组单一断言拼写失败保留，未称为最终全组重跑。原 CT30／CT07 冒烟各5/5在原范围复用；独立双审均P1/P2/P3=0/0/0。19完整段在16MiB内，原生权限／事务／11项读取谓词保持；三个阶段完成，本切片剩余0项。物理 owner fencing、暂停完成、完整来源集合及完整 Run／全局最新性仍开放。
 

@@ -1,5 +1,7 @@
 # CT100 Protective intent publication attempts and receipt knowledge
 
+Implementation supersession: [CT103 unified lifecycle](CT103_UNIFIED_PROTECTIVE_INTENT_LIFECYCLE.md) replaces this private implementation in `protective_intent_v1` with one canonical native journal. Historical private formats have no compatibility promise; no adapter or parallel old implementation is retained. The earlier verification below describes its original scope; the current combined implementation is accepted only through CT103 verification and review. Physical execution-owner fencing, suspension completion and complete Run observation remain open.
+
 ## Status, phases and ownership
 
 `accepted / protective-intent-publication-knowledge-closed`. The owner authorizes this

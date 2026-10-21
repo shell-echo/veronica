@@ -1,17 +1,24 @@
 # Veronica 项目状态
 
+[CT103 保护性暂停 intent 生命周期整合](plans/CT103_UNIFIED_PROTECTIVE_INTENT_LIFECYCLE.md)
+`in_progress / unified-intent-implementation`：归并 CT99—102 到单一原生生命周期 owner／journal，移除重复实现；保留全部来源／权限／观察边界，不保留未上线历史格式兼容。
+
 > 最后更新：2026-10-21
 
 [CT102 已消费保护性暂停请求的最小客户端观察](plans/CT102_PROTECTIVE_PROGRESS_CLIENT_OBSERVATION.md)
+实现归并：本项私有实现由 CT103 的 `protective_intent_v1` 统一替代；以下验收数字保留原范围，当前组合以 CT103 为准。
 `accepted / protective-progress-observation-closed`：完整 CT101 最终消费已接入封闭 cut 内的最小 suspending 快照／重连，保留全部11项独立谓词、精确来源／锚点与游标 gap。当前／无 Git 各8/8、原 CT07 冒烟5/5，最终验收父进程／协调器均0；独立双审均0/0/0。26段在16MiB内，三个阶段完成、剩余0项。完整 Run／全局最新性、物理 fencing 与暂停完成仍开放。
 
 [CT101 保护性暂停 intent 的 Inbox 与最终协议消费](plans/CT101_PROTECTIVE_INTENT_INBOX_CONSUMPTION.md)
+实现归并：本项私有实现由 CT103 的 `protective_intent_v1` 统一替代；以下验收数字保留原范围，当前组合以 CT103 为准。
 `accepted / protective-intent-inbox-consumption-closed`：完整 CT100 来源已接入实际 CT30 receive／consume，独立接收／消费权限与后继／最终回执／watermark 原子边界保持。当前／无 Git 各8/8、原 CT30 冒烟5/5，实际父进程／协调器均0；独立双审均0/0/0。22段在16MiB内，三个阶段完成、剩余0项。物理 fencing、暂停完成与完整 Run／客户端观察仍开放。
 
 [CT100 保护性暂停 intent 的发布尝试与回执知识](plans/CT100_PROTECTIVE_INTENT_PUBLICATION_KNOWLEDGE.md)
+实现归并：本项私有实现由 CT103 的 `protective_intent_v1` 统一替代；以下验收数字保留原范围，当前组合以 CT103 为准。
 `accepted / protective-intent-publication-knowledge-closed`：完整 CT99 原生 Outbox 已接入实际 CT30 publish／ack，保留独立 guards、未知／冲突知识与禁止盲重发。当前／无 Git 各8/8、原 CT30 冒烟5/5，实际父进程／协调器均0；双审均0/0/0。20段在16MiB内，三个阶段完成、剩余0项。Inbox／客户端消费、物理 fencing、暂停完成和完整 Run 观察仍开放。
 
 [CT99 保护性暂停 intent 的受治理发布映射](plans/CT99_PROTECTIVE_INTENT_PUBLICATION_MAPPING.md)
+实现归并：本项私有实现由 CT103 的 `protective_intent_v1` 统一替代；以下验收数字保留原范围，当前组合以 CT103 为准。
 `accepted / protective-intent-publication-mapping-closed`：完整 CT98 A 的原生 intent 已精确绑定原 CT30 协议状态／Outbox，保留独立授权／handling／发布 Lease、历史重试和完整恢复。当前／无 Git 各8/8、原 CT30 冒烟3/3通过，实际父进程／协调器均0；独立双审均P1/P2/P3=0/0/0。16完整段在16MiB内，载荷1004字节；三个阶段完成、本切片剩余0项。原 Run 与新协议事务保持区别；物理 fencing、暂停完成及完整 Run／客户端观察仍开放。
 
 [CT98 Resource 撤销到父保护性暂停请求](plans/CT98_RESOURCE_REVOCATION_PROTECTIVE_SUSPENSION.md)

@@ -1,5 +1,7 @@
 # CT56 当前 Contract 组合差距登记
 
+[CT103](../CT103_UNIFIED_PROTECTIVE_INTENT_LIFECYCLE.md) 正在把 CT99—102 归并为单一保护性 intent 生命周期 owner／原生 journal，删除重复实现，不保留未上线历史格式兼容。全部来源／独立权限／最小观察范围保持；物理旧 owner fencing 真实生产者仍缺失，暂停完成、完整 Run 与全局最新性不因此关闭。
+
 [CT102](../CT102_PROTECTIVE_PROGRESS_CLIENT_OBSERVATION.md) 已有限接受 CT101 完整最终消费来源的最小暂停请求观察。
 仅所选封闭 cut 内真实 suspending／null outcome／ownership、原始来源承诺及单快照／锚点；全部11项原 CT07
 读取谓词和完整 cut 先于游标 gap／数据响应。当前／无 Git 各8/8、原 CT07 冒烟5/5及最终验收父进程／协调器0；

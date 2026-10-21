@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CT102 offline protective intent publication with unchanged admitted native tools."""
+"""CT103 offline protective intent publication with unchanged admitted native tools."""
 import sys
 if not (sys.flags.isolated and sys.flags.no_site and sys.dont_write_bytecode):
     raise RuntimeError('Use host Python -I -S -B')
@@ -17,18 +17,18 @@ REPO = ROOT.parents[3]
 def read(path):
     path = Path(os.path.abspath(path))
     if any(p.is_symlink() for p in (path, *path.parents)) or not path.is_file():
-        raise RuntimeError('CT102 nonsymlink input required: ' + str(path))
+        raise RuntimeError('CT103 nonsymlink input required: ' + str(path))
     with path.open('rb') as stream:
         raw = stream.read(1048577)
     if len(raw) > 1048576:
-        raise RuntimeError('CT102 input size')
+        raise RuntimeError('CT103 input size')
     return raw
 
 
 def load(name, path, sha=None):
     raw = read(path)
     if sha is not None and hashlib.sha256(raw).hexdigest() != sha:
-        raise RuntimeError('CT102 pinned input drift: ' + str(path))
+        raise RuntimeError('CT103 pinned input drift: ' + str(path))
     module = types.ModuleType(name)
     module.__file__ = str(path)
     sys.modules[name] = module
@@ -40,15 +40,15 @@ def load(name, path, sha=None):
     return module
 
 
-pins = load('_ct102_pins', ROOT / 'pins.py')
+pins = load('_ct103_pins', ROOT / 'pins.py')
 
 
 def verify_sources():
-    for relative in ('run.py', 'pins.py', 'validate_progress_observation.py', 'tests/fixtures.py', 'tests/test_progress_observation.py'):
+    for relative in ('run.py', 'pins.py', 'validate_intent.py', 'tests/fixtures.py', 'tests/test_intent.py'):
         read(ROOT / relative)
     for relative, sha in pins.FILES.items():
         if hashlib.sha256(read(REPO / relative)).hexdigest() != sha:
-            raise RuntimeError('CT102 upstream drift: ' + relative)
+            raise RuntimeError('CT103 upstream drift: ' + relative)
 
 
 def native(family, module):
@@ -56,14 +56,26 @@ def native(family, module):
     prefix = 'spec/contract/candidates/' + family + '/'
     previous = {key: sys.modules.get(key) for key in ('run', 'pins')}
     try:
-        sys.modules['run'] = load('_ct102_launcher_' + family, REPO / (prefix + 'run.py'), pins.FILES[prefix + 'run.py'])
-        sys.modules['pins'] = load('_ct102_pins_' + family, REPO / (prefix + 'pins.py'), pins.FILES[prefix + 'pins.py'])
-        return load('_ct102_native_' + family, REPO / (prefix + module), pins.FILES[prefix + module])
+        sys.modules['run'] = load('_ct103_launcher_' + family, REPO / (prefix + 'run.py'), pins.FILES[prefix + 'run.py'])
+        sys.modules['pins'] = load('_ct103_pins_' + family, REPO / (prefix + 'pins.py'), pins.FILES[prefix + 'pins.py'])
+        return load('_ct103_native_' + family, REPO / (prefix + module), pins.FILES[prefix + module])
     finally:
         for key, value in previous.items():
             if value is None: sys.modules.pop(key, None)
             else: sys.modules[key] = value
 
+
+
+def publication():
+    verify_sources()
+    prefix = 'spec/contract/candidates/publication_v1/'
+    previous = sys.modules.get('run')
+    try:
+        sys.modules['run'] = load('_ct103_publication_launcher', REPO / (prefix + 'run.py'), pins.FILES[prefix + 'run.py'])
+        return load('_ct103_publication', REPO / (prefix + 'validate_publication.py'), pins.FILES[prefix + 'validate_publication.py'])
+    finally:
+        if previous is None: sys.modules.pop('run', None)
+        else: sys.modules['run'] = previous
 
 
 def main():
@@ -73,26 +85,26 @@ def main():
     args = parser.parse_args()
     verify_sources()
     path = 'spec/contract/candidates/execution_authority_v1/run.py'
-    auth = load('_ct102_authority_launcher', REPO / path, pins.FILES[path])
-    bootstrap = auth.load_checked('_ct102_bootstrap', ROOT.parent / 'lineage_v1/run.py', auth.BOOTSTRAP_SHA)
+    auth = load('_ct103_authority_launcher', REPO / path, pins.FILES[path])
+    bootstrap = auth.load_checked('_ct103_bootstrap', ROOT.parent / 'lineage_v1/run.py', auth.BOOTSTRAP_SHA)
     python, site = bootstrap.verify_tools(args.tool_root)
     auth.blueprint_check()
     code = '''import sys,unittest
 sys.path.extend(sys.argv[1:3])
-import test_progress_observation as t
+import test_intent as t
 t.v.check_source()
 def flatten(node):
     for item in node:
         if isinstance(item,unittest.TestSuite):yield from flatten(item)
         else:yield item
 selected=list(flatten(unittest.defaultTestLoader.loadTestsFromModule(t)))
-assert len(selected)==len({x.id() for x in selected})==8
+assert len(selected)==len({x.id() for x in selected})==16
 if sys.argv[3]=='smoke':
-    names=['test_real_consumed_source_and_minimal_observation','test_all_independent_predicates_precede_gap','test_cursor_snapshot_anchor_and_read_only']
+    names=['test_genuine_lifecycle_reconstructs_source_once','test_all_native_guards_remain_independent','test_all_read_predicates_precede_gap']
     selected=sorted([x for x in selected if x._testMethodName in names],key=lambda x:names.index(x._testMethodName))
     assert len(selected)==3
-print('ct102 unique methods selected=%d'%len(selected),flush=True)
-r=unittest.TextTestRunner(verbosity=2,failfast=True).run(unittest.TestSuite(selected))
+print('ct103 unique methods selected=%d'%len(selected),flush=True)
+r=unittest.TextTestRunner(verbosity=2,failfast=False).run(unittest.TestSuite(selected))
 t.v.launcher.verify_sources()
 sys.exit(not r.wasSuccessful())
 '''
@@ -100,6 +112,7 @@ sys.exit(not r.wasSuccessful())
                             cwd=REPO, env={'PATH': '/usr/bin:/bin', 'LC_ALL': 'C', 'LANG': 'C'})
     verify_sources()
     bootstrap.verify_tools(args.tool_root)
+    auth.blueprint_check()
     return result.returncode
 
 

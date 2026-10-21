@@ -2,7 +2,7 @@
 
 ## Status, phases and ownership
 
-`in_progress / frozen-verification`. The owner authorizes this finite audit,
+`accepted / native-config-preflight-closed`. The owner authorizes this finite audit,
 implementation, verification, independent dual review, commits, push and final
 local/remote equality. Execution baseline is locked in visible task context.
 Principal owns architecture, runtime, launcher, documentation and acceptance.
@@ -32,11 +32,11 @@ Suspension completion/checkpoint/resume, full source collections, complete Run
 observation and global latestness remain unreachable in this slice. A new client
 operation or a receipt cannot supply those missing facts.
 
-The reachable gap is constructor work on inadmissible inputs: Model currently
-replays all CT98 source before native configuration validation and obvious
+The audited gap was constructor work on inadmissible inputs: Model replayed
+all CT98 source before native configuration validation and obvious
 scope/actor/lineage/stream/route metadata rejection. A private malformed config
-can therefore trigger expensive source reconstruction for no possible success.
-Move those existing rejection checks before replay. This changes rejection work
+could trigger expensive source reconstruction for no possible success.
+Those existing rejection checks now precede replay. This changes rejection work
 and private diagnostic precedence, not source authority or the accepted success
 set. Route identity still depends on the genuinely validated source Run.
 
@@ -137,3 +137,40 @@ not shared-history rewrite or user cleanup. Error ordering for multiply-invalid
 private inputs may change; only rejection, complete validation on acceptance and
 the named explicit shape/profile codes are promised. Physical-owner and complete
 source producer gaps remain separate prerequisites for later expansion.
+
+## Verified current result and deviations
+
+All three phases are complete; this finite slice has zero outstanding items.
+The ordering diagnostic reproduced one attempted source replay before rejection;
+the repaired negative diagnostic rejects intent-route with zero source calls.
+The independent fast negative class passed in 0.857s. These are negative-only
+ordering observations, never genuine source-positive evidence.
+
+Fresh complete current-tree and no-Git suites each passed all eighteen unique
+methods in 9920.580s and 9913.582s respectively. Original native CT30/CT07 smoke passed
+all ten methods (five per family) afresh in 912.945s. Native children, launcher
+parents and supervising tool coordinators all exited0. Own-source input-lock
+changes are covered by these new complete runs; no older combined16 result is
+represented as a rerun. Cheap negatives ran before genuine fixture construction.
+
+Genuine source A/lifecycle, native-B rejection, trusted wrong-route-id rejection,
+all five actual native operations and raw restore used real native code. Success
+reconstructed source once; inconsistent metadata/required-leaf negatives made
+zero source calls. No original method or meaningful guard was removed or skipped.
+All19 complete state segments/16MiB and original primitive/native limits remain.
+
+Two uninvolved read-only reviewers independently reported P1/P2/P3=0/0/0, with
+no required findings. Principal inspected the final code, changed assertions and
+actual completion records. Frozen current/no-Git inputs cover1922 tracked files;
+1916 nonreport files remain byte-identical. Only six closing reports changed
+after freeze; path scope, relative links, Python AST, JSON and git diff --check
+passed. Repository checks are not platform Gate or production evidence.
+
+The verification plan was amended before execution: the original smoke input
+map includes the changed launcher, so its prior result was not reused and ten
+native methods were rerun afresh. No scope or authority expansion followed.
+Multiply-invalid private inputs may expose different rejection precedence.
+No portable elapsed-time speedup or physical fencing capability is claimed.
+The next expansion requires a real old execution-owner fencing producer and
+its authority/verification contract; receipts and Resource revocation cannot
+substitute for it. Suspension completion and full Run observation remain open.

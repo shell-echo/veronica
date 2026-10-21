@@ -1,8 +1,8 @@
 # CT56 当前 Contract 组合差距登记
 
-[CT104](../CT104_NATIVE_CONFIG_PREFLIGHT.md) 正在优化单一 intent owner 的构造拒绝路径：先复用原生 CT30 配置校验和 raw 字面一致性检查，再完整重放真实 CT98。预检不认证来源；暂停完成所需的真实执行 owner fencing 生产者仍缺失。
+[CT104](../CT104_NATIVE_CONFIG_PREFLIGHT.md) 已关闭单一 intent owner 的构造拒绝路径缺口：原生配置和 raw 一致性检查先拒绝不一致，任何可能成功构造仍完整重放真实 CT98 一次，可信 route ID 后验核对。当前／无 Git 全新完整18/18，原 CT30／CT07 全新各5/5；实际子／父／协调器0，独立双审均0/0/0。所有19段／16MiB、原生事务、late ack／恢复和11项读取谓词保持；三个阶段完成，本切片剩余0项。当前组合证据以CT104为准，前驱数字保留原输入范围。预检不认证来源；物理执行 owner fencing 真实生产者、暂停完成、完整来源集合、完整 Run 与全局最新性仍缺失。
 
-[CT103](../CT103_UNIFIED_PROTECTIVE_INTENT_LIFECYCLE.md) 已将 CT99—102 归并为单一 `protective_intent_v1` owner／原生 journal，并移除四套重复实现；无历史私有格式兼容壳。当前／无 Git 均为15项原有通过＋1项完整补测的16项组合覆盖；原全组单一断言拼写失败保留，补测父进程／协调器0，未声称最终全组重跑。原 CT30／CT07 各5/5在原范围复用，独立双审均0/0/0。构造后完整 CT98 只重建一次，全部19段／16MiB、原生事务／guards 与11项读取谓词均保持。三个阶段完成，本切片剩余0项。以下前驱实现数字保留其原验证范围；当前组合以CT103为准。物理旧 owner fencing 真实生产者仍缺失，暂停完成、完整来源集合、完整 Run 与全局最新性继续开放。
+[CT103](../CT103_UNIFIED_PROTECTIVE_INTENT_LIFECYCLE.md) 已将 CT99—102 归并为单一 `protective_intent_v1` owner／原生 journal，并移除四套重复实现；无历史私有格式兼容壳。当前／无 Git 均为15项原有通过＋1项完整补测的16项组合覆盖；原全组单一断言拼写失败保留，补测父进程／协调器0，未声称最终全组重跑。原 CT30／CT07 各5/5在原范围复用，独立双审均0/0/0。构造后完整 CT98 只重建一次，全部19段／16MiB、原生事务／guards 与11项读取谓词均保持。三个阶段完成，本切片剩余0项。以下前驱实现数字保留其原验证范围；该阶段组合以CT103为准；当前组合见页首CT104。物理旧 owner fencing 真实生产者仍缺失，暂停完成、完整来源集合、完整 Run 与全局最新性继续开放。
 
 [CT102](../CT102_PROTECTIVE_PROGRESS_CLIENT_OBSERVATION.md) 已有限接受 CT101 完整最终消费来源的最小暂停请求观察。
 仅所选封闭 cut 内真实 suspending／null outcome／ownership、原始来源承诺及单快照／锚点；全部11项原 CT07

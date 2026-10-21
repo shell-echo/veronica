@@ -1,8 +1,11 @@
 # CT56 当前 Contract 组合差距登记
 
-[CT102](../CT102_PROTECTIVE_PROGRESS_CLIENT_OBSERVATION.md) 正在接通 CT101 完整最终消费来源的最小暂停请求观察。
-仅选择封闭 cut 内已证明的 suspending／null outcome／ownership 与原始来源承诺，独立 CT07 全部读取谓词与
-快照事件锚点必须验证；完整 Run、全局最新性、物理 owner fencing 和暂停完成仍开放，尚未宣告切片接受。
+[CT102](../CT102_PROTECTIVE_PROGRESS_CLIENT_OBSERVATION.md) 已有限接受 CT101 完整最终消费来源的最小暂停请求观察。
+仅所选封闭 cut 内真实 suspending／null outcome／ownership、原始来源承诺及单快照／锚点；全部11项原 CT07
+读取谓词和完整 cut 先于游标 gap／数据响应。当前／无 Git 各8/8、原 CT07 冒烟5/5及最终验收父进程／协调器0；
+独立双审均P1/P2/P3=0/0/0。26段在16MiB内，三个阶段完成、本切片剩余0项；原生限制不变。
+读侧派生事件不回填原消费事务。完整 CT08／61／90 Run、全局最新性、完整来源集合、物理 owner fencing、
+暂停完成及真实认证／传输／持久性仍开放，不形成完整 Contract／Application／Gate，旧入口和 CT56 装配不自动升级。
 
 [CT101](../CT101_PROTECTIVE_INTENT_INBOX_CONSUMPTION.md) 已有限接受完整 CT100 原生来源到实际 CT30
 receive／consume；发布回执不替代独立接收／消费权限。原生目的后继／最终回执／watermark 原子提交，

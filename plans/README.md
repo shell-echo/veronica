@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT102 已消费保护性暂停请求的最小客户端观察](CT102_PROTECTIVE_PROGRESS_CLIENT_OBSERVATION.md)
-`in_progress / protective-progress-observation-integration`：完整 CT101 最终消费到最小 suspending 快照／重连；独立原生谓词、来源绑定与游标 gap 保持，完整 Run 仍开放。
+`accepted / protective-progress-observation-closed`：完整 CT101 最终消费已接入封闭 cut 内的最小 suspending 快照／重连，保留全部11项独立谓词、精确来源／锚点与游标 gap。当前／无 Git 各8/8、原 CT07 冒烟5/5，最终验收父进程／协调器均0；独立双审均0/0/0。26段在16MiB内，三个阶段完成、剩余0项。完整 Run／全局最新性、物理 fencing 与暂停完成仍开放。
 
 [CT101 保护性暂停 intent 的 Inbox 与最终协议消费](CT101_PROTECTIVE_INTENT_INBOX_CONSUMPTION.md)
 `accepted / protective-intent-inbox-consumption-closed`：完整 CT100 来源已接入实际 CT30 receive／consume，独立接收／消费权限与后继／最终回执／watermark 原子边界保持。当前／无 Git 各8/8、原 CT30 冒烟5/5，实际父进程／协调器均0；独立双审均0/0/0。22段在16MiB内，三个阶段完成、剩余0项。物理 fencing、暂停完成与完整 Run／客户端观察仍开放。

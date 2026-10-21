@@ -90,20 +90,29 @@ transport, physical fencing or semantic completion. See the
 The resolver's optional `dispatch` is exactly the native `{config, history}` raw
 source, not a receipt or cached head. It reconstructs that complete native cut and
 the full CT98 source, requires its last committed command to be `observe` or
-`reconcile`, and compares the last Lease guard with actual CT33 reconstruction
-under the current revoked Resource proof. No `dispatch` or `apply` command is sent.
+`reconcile`, and compares every committed Lease guard using actual CT33 validation.
+Each earlier command, including every begin, selects the real anchored or revoked
+Resource cut by generation; full native typed guard equality is mandatory. The
+last command must match the current revoked Resource. Legitimate old positive
+observe/reconcile prefixes remain supported. No `dispatch` or `apply` command is sent.
 The report joins actual current native knowledge, scope, full source basis and last
 committed command to the resolved parent/ownership provenance in one body digest.
 Inputs and state remain unchanged; no native command result is acknowledged.
 
 Current knowledge is relative to that supplied closed journal cut. A valid earlier
 prefix has its own distinct basis; this query cannot detect an unseen later tail
-or prove global latestness. Empty/begin-only, positive pre-revoke, mismatched Lease
+or prove global latestness. Empty/begin-only, old-positive-only, mismatched Lease
 or foreign scope sources cannot satisfy this finite profile. Original unknown
 execution assignment/Lease collection, all unresolved fencing dimensions,
 source_bundle/projection absence and no-grants remain. This supplies no BP01 state
 consumer, physical fence, complete effects set or checkpoint. See the
 [read-only resolution plan](../../../../plans/CT109_REVOKED_DISPATCH_KNOWLEDGE_RESOLUTION.md).
+The [complete-journal plan](../../../../plans/CT110_DISPATCH_JOURNAL_LEASE_SOURCE_COMPATIBILITY.md)
+adds Lease-source compatibility for the entire supplied journal. It authenticates
+no producer and proves neither actual CT33 dispatch/physical execution nor old
+commands' cross-owner timing relative to revoke. No new report field/index,
+owner, cache or stored journal is added; the existing full history basis and both
+Resource proofs bind the checked sources.
 The event is exactly `{kind: suspend, transition, witness}` with an original native
 CT58 transition. `contract_inputs()` locks the source and unchanged transitive
 inputs. No Git access is needed to construct, apply or recover this profile.

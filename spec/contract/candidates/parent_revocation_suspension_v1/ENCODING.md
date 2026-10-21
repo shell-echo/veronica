@@ -93,3 +93,17 @@ The report is not restore input or a full Run bundle/projection. A valid earlier
 native prefix is a separately named cut, not proof of absent later events or
 global currentness. All original unknowns, unresolved dimensions and grants remain;
 no state, semantic owner, journal, cache or completion/fencing predicate is added.
+
+CT110 strengthens that same dispatch-present resolver without changing its report
+shape/version or adding a per-command index. Reconstruct one disposable actual
+CT33 anchored owner from the validated CT98 Resource prefix. In journal order,
+validate each complete Lease guard exactly once using actual dispatch_guard and
+its real request/revision/config/proof: earlier generations select anchored or
+revoked cut, while the last knowledge command must select current revoked cut.
+Other generations or any full guard mismatch fail closed. Native CT32 still
+checks causal history, generation monotonicity and same-generation token; old
+positive observe/reconcile prefixes are preserved. Complete history digest and
+the two exact Resource proofs already bind all these comparisons. This is only
+source-cut compatibility, not authentication of the producer, actual dispatch,
+physical execution/permission or cross-owner time order relative to revocation.
+No complete effects set, old_owner_fenced or suspension completion follows.

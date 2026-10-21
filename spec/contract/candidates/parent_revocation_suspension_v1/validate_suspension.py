@@ -339,9 +339,16 @@ def resolve(bootstrap, identity, inputs, *, dispatch=None):
         source_bundle=None, projection=None, grants=NO_GRANTS)
     if consumer is not None:
         last = history[-1]; q = last['request']; supplied = last['guards'][-1]
-        expected = model._source._resource.dispatch_guard(consumer, q, supplied['ref']['revision'],
-            result['old_owner_fencing']['resource']['current_proof'])
-        need(g.r.d.same(supplied, expected), 'protection-resolve-dispatch-lease')
+        resource = result['old_owner_fencing']['resource']
+        raw = model._source._resource_bootstrap
+        anchored = g.r.Model(raw['config'], raw['history'])
+        for index, row in enumerate(history):
+            guard = row['guards'][-1]
+            old = index < len(history) - 1 and guard['payload']['generation'] == resource['activation_proof']['generation']
+            owner = anchored if old else model._source._resource
+            proof = resource['activation_proof'] if old else resource['current_proof']
+            expected = owner.dispatch_guard(consumer, row['request'], guard['ref']['revision'], proof)
+            need(g.r.d.same(guard, expected), 'protection-resolve-dispatch-lease')
         result['dispatch_knowledge'] = dict(version='ct109.revoked-dispatch-knowledge-cut.v1',
             status='knowledge-observed', no_dispatch_command=True,
             consumer_basis=dict(config=consumer.config_digest, history=p.journal_digest(history)),

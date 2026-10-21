@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT110 完整 dispatch journal 的 Lease 来源兼容性](CT110_DISPATCH_JOURNAL_LEASE_SOURCE_COMPATIBILITY.md)
+`in_progress / dispatch-journal-source-compatibility`：已核对末条正确 guard 无法排除较早异源记录；计划逐条复用真实锚定／撤销 Resource 校验全部 guard，保留合法旧正向知识。仅检查逻辑来源兼容性，物理派发／跨 owner 时间顺序及暂停完成仍开放。
+
 [CT109 撤销后 dispatch 知识 cut 的只读解析](CT109_REVOKED_DISPATCH_KNOWLEDGE_RESOLUTION.md)
 `accepted / dispatch-knowledge-resolution-closed`：现有 resolver 已只读重建完整 CT32 知识 cut 与 CT98 来源，将末条知识命令的原生 Lease guard 对齐当前撤销 Resource，完整摘要绑定 scope／current knowledge／实际 ownership 来源；不发送 dispatch／apply，不信任旧回执或缓存 head。当前／无 Git CT98 定向各3/3，下游真实生命周期各1/1，实际子／父／协调器均0，独立双审均P1/P2/P3=0/0/0。原14测试／helpers及除 resolver 外原函数保持；无新 owner／journal／缓存，原预算不变，未称完整16／20重跑。三个阶段完成、切片剩余0项。较早合法 prefix 是不同历史 cut；全局最新、此前全部物理派发、完整 effects／Lease／写边界、物理 fencing、checkpoint 及暂停完成仍开放。
 

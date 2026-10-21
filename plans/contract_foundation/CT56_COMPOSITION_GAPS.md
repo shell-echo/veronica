@@ -1,5 +1,7 @@
 # CT56 当前 Contract 组合差距登记
 
+[CT107](../CT107_OWNER_BOUND_DISPATCH_FENCING.md) 正在实现／验证 CT106 逻辑 ownership 到原生 CT33→CT32 精确 dispatch 拒绝证据的有限连接；只有其他 guards 满足且原生当前 Lease guard 导致拒绝、完整消费者状态不变时返回观察。不发行 old_owner_fenced，不把 Resource holder 作为物理 executor；全部写范围与暂停完成仍开放。当前验证与独立双审待完成。
+
 [CT106](../CT106_OLD_OWNER_FENCING_PROVENANCE.md) 已关闭原 CT98 owner／resolver 内的旧逻辑 ownership／Resource fencing 来源解析缺口：真实父 suspending 后继、前驱、首次激活、精确撤销／proof 和原生全部后代状态共同可解析。真实 check_use 分别核对 stale-lease-proof 与 lease-not-positive；其他失败或意外成功不生成报告。当前／无 Git CT98 全新各10/10，下游真实生命周期及完整恢复各2/2，实际子／父／协调器均0，独立双审均0/0/0。无新增状态、owner、journal、缓存、依赖或客户端披露，原78段32MiB及下游19段16MiB保持。三个阶段完成，本切片剩余0项。报告仍为 unresolved／无 old_owner_fenced proof；Worker Lease holder 不证明物理 Run executor 的归属。物理隔离生产者、完整写边界／Lease 集合、checkpoint source cut、暂停完成及完整 Run／全局最新性仍开放。下游其余CT105覆盖保留原范围，未称本轮完整20项重跑。
 
 [CT105](../CT105_RESTORE_JOURNAL_PREFLIGHT.md) 已关闭恢复 journal 结构拒绝顺序缺口：逐事件原 wrapper 预算和同一原生 CT30 Schema 先拒绝坏输入，结构有效仍完整重放真实 CT98 一次并执行全部原生／生命周期 guards。当前／无 Git 全新各20/20，原 CT30／CT07 全新各5/5，实际子／父／协调器0，独立双审均0/0/0。保留list／tuple、17项、原逐事件和原生预算、全部19段16MiB及11项读取谓词；无whole-journal聚合缩限、预应用、缓存、额外owner或兼容壳。三个阶段完成，本切片剩余0项。该阶段组合证据以CT105为准，最新来源解析及下游补测见页首CT106；物理旧 owner fencing 真实生产者、暂停完成、完整来源集合、完整 Run 与全局最新性仍开放。

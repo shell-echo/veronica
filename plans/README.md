@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT107 绑定 ownership 的原生 dispatch fencing 证据](CT107_OWNER_BOUND_DISPATCH_FENCING.md)
+`in_progress / owner-bound-dispatch-fencing`：计划已独立登记；将旧逻辑 ownership 与精确 Resource／技术操作载荷绑定，复用真实 CT33→CT32 gate 生成有限拒绝观察。物理 owner fencing、完整写边界及暂停完成仍未决；实施、验证和双审待完成。
+
 [CT106 旧执行 ownership 与 fencing 来源解析](CT106_OLD_OWNER_FENCING_PROVENANCE.md)
 `accepted / old-owner-provenance-closed`：原 CT98 owner／resolver 已解析当前父后继、首次激活、逻辑 ownership、Resource 撤销和全部后代状态；两个原生 Lease 拒绝码经真实消费核对。当前／无 Git CT98 全新各10/10，下游真实生命周期／完整恢复各2/2；实际子／父／协调器均0，独立双审均P1/P2/P3=0/0/0。无新增 owner、journal、缓存或兼容壳，原预算与状态转移保持。三个阶段完成，本切片剩余0项；物理 fencing、完整写边界／Lease 集合、checkpoint cut、暂停完成和完整 Run／全局最新性仍开放。
 

@@ -40,3 +40,22 @@ Original78-segment/32MiB and primitive bounds remain; the detached report itself
 must fit the original per-document bound. Unknown physical fencing/write coverage,
 complete Lease collection and checkpoint source cuts remain unresolved. No
 old_owner_fenced predicate or confirm-suspend transition is produced.
+
+The CT107 scoped dispatch-denial receipt is derived by the same owner on demand.
+Its exact ownership claim names the current parent ref, BP01 ownership generation
+and original fencing anchor. These remain distinct from the Resource holder and
+Lease generation/token. The native CT33 guard and CT32 consumer bind the Resource
+subject and exact payload plus scope/actor/Capability/profile/Provider/configuration/
+purpose, the fresh command, all independent guards and complete consumer journal.
+Only a native semantic predicate-denied outcome with unchanged complete consumer
+state is reportable. A stale/malformed input or unrelated guard failure is not
+converted into a successful denial receipt. No source or native staging is skipped.
+
+The receipt's evidence_digest uses the existing bounded JCS journal digest over
+the complete receipt body excluding that digest field. It is an integrity binding
+of a private protected construction observation, not an authentication signature,
+BP04 fact/decision, physical barrier proof or restore input. No receipt is stored;
+repeat reads/denials recompute against the same actual sources. Original owned
+segments, histories, budgets and transitions remain unchanged. Other write gates,
+whole-owner cessation, physical assignment, full Lease sets and checkpoint source
+cuts remain unresolved; no old_owner_fenced predicate is issued.

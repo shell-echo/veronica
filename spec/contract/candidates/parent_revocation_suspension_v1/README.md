@@ -53,6 +53,23 @@ Its status remains `unresolved`, old_owner_fenced_proof is absent/null, and phys
 owner fencing, complete protected write coverage, complete Lease collection and
 checkpoint source cut remain explicit missing inputs even with quiescent children.
 See the [provenance plan](../../../../plans/CT106_OLD_OWNER_FENCING_PROVENANCE.md).
+`fenced_dispatch(identity, ownership, consumer, envelope)` joins that provenance
+to an actual pinned CT32 native consumer and a fresh `begin` request. The ownership
+claim is exactly `{parent, ownership, fencing}` from the current provenance parent.
+Native CT33 binds the exact Resource subject/payload and scoped use, verifies the
+supplied current revoked Lease guard and calls actual CT32 apply. With the four
+other independent guards allowed, only native `semantic:predicate-denied` can
+produce a detached scoped denial receipt; every other failure or unexpected
+success prevents a receipt. The complete consumer state must remain unchanged,
+including prior possibly dispatched attempts. Independent guards remain protected
+inputs; their shape or allowed flag is not an authenticated authority service.
+The receipt commits ownership, activation/Resource provenance, native write scope,
+complete consumer config/history basis, command/envelope digests, the negative
+Lease guard and observed rejection. It is not a persisted BP04 decision or an
+external write acknowledgement. Its `scope-denied` status and evidence digest
+cover only this native consumer; `old_owner_fenced_proof` remains null and all
+physical/whole-owner/checkpoint unknowns remain. It adds no stored state, owner,
+journal or cache. See the [dispatch fencing plan](../../../../plans/CT107_OWNER_BOUND_DISPATCH_FENCING.md).
 The event is exactly `{kind: suspend, transition, witness}` with an original native
 CT58 transition. `contract_inputs()` locks the source and unchanged transitive
 inputs. No Git access is needed to construct, apply or recover this profile.

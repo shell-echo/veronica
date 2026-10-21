@@ -178,6 +178,46 @@ class Model:
         p.bounded(result)
         return copy.deepcopy(result)
 
+    def fenced_dispatch(self, identity, ownership, consumer, envelope):
+        """Observe a real scoped native denial; never certify physical owner fencing."""
+        p.bounded(ownership); p.bounded(envelope)
+        dispatch = g.r.d
+        need(type(consumer) is dispatch.Model, 'protection-dispatch-owner-type')
+        consumer._integrity(); consumer.schemas.check(envelope, 'envelope')
+        q = envelope['request']; history = consumer.history()
+        need(q['operation'] == 'begin', 'protection-dispatch-operation')
+        need(q['idempotency'] not in {row['request']['idempotency'] for row in history},
+             'protection-dispatch-fresh-request')
+        need(all(row['payload']['allowed'] is True for row in envelope['guards']
+                 if row['payload']['role'] != 'lease'), 'protection-dispatch-other-guards')
+        provenance = self.fencing_provenance(identity)
+        parent = provenance['parent']
+        expected = dict(parent=parent['ref'], ownership=parent['ownership'], fencing=parent['fencing'])
+        need(same(ownership, expected), 'protection-dispatch-owner')
+        before = consumer.snapshot()
+        try:
+            self._source._resource.dispatch(consumer, envelope, provenance['resource']['current_proof'])
+        except g.r.Rejection as error:
+            need(error.layer == 'semantic' and error.code == 'predicate-denied',
+                 'protection-dispatch-denial-mismatch')
+            rejection = dict(owner=dispatch.OWNER, layer=error.layer, code=error.code)
+        else:
+            need(False, 'protection-dispatch-denial-missing')
+        need(same(consumer.snapshot(), before), 'protection-dispatch-mutated')
+        self._integrity()
+        result = dict(version='ct107.owner-bound-dispatch-denial.v1', inputs=self._inputs,
+                      historical_provenance=True, protection_identity=identity, owner=expected,
+                      activation=provenance['activation'], resource=provenance['resource'],
+                      write_scope=consumer._binding(),
+                      consumer_basis=dict(config=consumer.config_digest, history=p.journal_digest(history)),
+                      command_digest=dispatch.command_digest(consumer.config_digest, q),
+                      envelope_digest=p.journal_digest(envelope), lease_guard=envelope['guards'][-1],
+                      native_rejection=rejection, no_new_attempt=True, status='scope-denied',
+                      old_owner_fenced_proof=None, unresolved=provenance['unresolved'], grants=NO_GRANTS)
+        result['evidence_digest'] = p.journal_digest(result)
+        p.bounded(result)
+        return copy.deepcopy(result)
+
     def _witness(self, transition):
         need(type(transition) is dict and set(transition) == {'kind', 'execution', 'database', 'decision', 'command', 'now'} and
              transition['kind'] == 'transition', 'protection-transition')

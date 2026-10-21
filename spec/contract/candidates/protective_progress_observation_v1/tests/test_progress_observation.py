@@ -225,7 +225,8 @@ class ProgressObservationTests(unittest.TestCase):
         snap = rows['database']['records'][2]
         rows['database']['records'][2] = v.c.record('snapshot', snap['ref']['id'], snap['payload'], snap['ref']['revision'])
         rows = f.context.replace(rows, snap['ref'], rows['database']['records'][2]['ref'])
-        self.rejected(model, f.envelope(model, view=rows), 'progress-source-bytes')
+        # The changed snapshot ref fails the request binding before source bytes are checked.
+        self.rejected(model, f.envelope(model, view=rows), 'progress-request-binding')
         projection = next(i for i, (role, _) in enumerate(v.c.roles(good['request'])) if role == 'projection')
         wrong_cut = self.proof_edit(good, projection, identity='foreign-projection-cut')
         self.rejected(model, wrong_cut, 'progress-cut-proof')

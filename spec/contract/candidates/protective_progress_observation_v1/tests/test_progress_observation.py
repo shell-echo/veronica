@@ -244,12 +244,14 @@ class ProgressObservationTests(unittest.TestCase):
     def test_predicate_owner_dependency_and_current_conflicts(self):
         model = self.case(); good = f.envelope(model)
         for role, changes, code in [
-            ('classification', {'issuer': 'foreign-authority'}, 'progress-predicate-conflict'),
+            ('classification', {'issuer': 'BP04'}, 'progress-predicate-conflict'),
             ('privacy', {'request_digest': v.c.digest('foreign-request')}, 'progress-predicate-conflict'),
             ('handling', {'inputs_digest': v.c.digest('foreign-cut')}, 'predicate-inputs')]:
             with self.subTest(role=role):
                 index = next(i for i, (name, _) in enumerate(v.c.roles(good['request'])) if name == role)
-                self.rejected(model, self.proof_edit(good, index, changes), code)
+                bad = self.proof_edit(good, index, changes)
+                v.Schemas().check(bad)
+                self.rejected(model, bad, code)
         wrong = copy.deepcopy(good); wrong['database']['current'].pop()
         self.rejected(model, wrong)
         conflict = copy.deepcopy(good); authorization = next(row for row in conflict['database']['records']

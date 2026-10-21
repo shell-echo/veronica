@@ -2,7 +2,7 @@
 
 ## Status, phases and ownership
 
-`in_progress / old-owner-provenance`. The owner authorizes this finite audit,
+`accepted / old-owner-provenance-closed`. The owner authorizes this finite audit,
 implementation, verification, independent dual review, commits and push on the
 current branch, followed by local/remote equality. Execution baseline is locked
 in visible task context. Phases: audit/plan; implementation/verification;
@@ -117,7 +117,44 @@ persistence, concurrency, new dependency or higher maturity/Gate qualification.
 The deliverable closes provenance attribution only; true owner-fencing evidence
 and its independently governed consumer remain separate successor work.
 
-## Current results and deviations
+## Verified current results and deviations
 
-Audit and scope selection complete. Implementation, verification and independent
-reviews pending. No deviation from the finite boundary is accepted.
+All three phases are complete; zero items remain inside this finite slice.
+The existing owner now resolves logical ownership/activation/Resource provenance
+and original native descendant current refs on demand, after full integrity and
+committed-A/current-parent checks. The two actual native check_use calls reject
+as stale-lease-proof and lease-not-positive. Unexpected success, other rejection
+codes, integrity failure, missing/B-only identity and damaged state fail closed.
+Reports are detached, bounded and never stored or accepted as restore input.
+The existing resolver includes the same report after full raw reconstruction.
+
+Fresh current/no-Git CT98 suites each passed all10 unique methods in 3506.565s
+and 3485.223s. All eight original methods remain. Genuine source/transition,
+independent proofs, native negatives, source/operation substitutions, unique
+mapping/retry, complete restore/corruption, both crash windows and seal/budget
+checks passed alongside the new attribution/denial/unknown/detachment/fail-closed
+assertions. Actual native children, launcher parents and coordinators exited0.
+
+Fresh current/no-Git downstream genuine lifecycle and full restore each passed2/2
+in 1619.813s and 1624.297s, with actual child/parent/coordinator exits0. They cover
+new source locks, exactly one real CT98 reconstruction, original native commit,
+publish/ack/receive/consume, reauthorized read, tuple prefix, late ack and corrupt
+raw/source journal rejection. Its runtime and all20 test methods are unchanged;
+only three exact CT98 source pins changed. CT105's remaining evidence retains
+its original scope; this is not a fresh downstream full20 rerun.
+
+Independent security/reliability and semantic/authority reviewers each reported
+P1/P2/P3=0/0/0 with no required finding. Principal checked their conditions against
+actual logs/exits, code/assertions, frozen nonreport bytes and the five closing
+reports. Paths, links, Python AST, exact pins and git diff --check passed.
+Pre-existing state/transition functions, owned fields, complete raw histories,
+78 CT98 segments/32MiB and19 downstream segments/16MiB remain unchanged.
+
+No authority/scope deviation or post-review source repair occurred. The chosen
+reachable gap is provenance attribution only. No old_owner_fenced predicate,
+physical execution-owner mapping, physical write-barrier result, complete Lease
+collection, exact checkpoint cut, suspended transition, full Run/global latestness
+or higher Contract/Application/Gate maturity follows. The next independently
+planned expansion must define and validate the missing normalized BP04 fencing
+evidence boundary and its exact ownership/write-scope binding before consuming
+it as suspension completion; actual physical implementation remains separate.

@@ -320,15 +320,38 @@ class Model:
         return result
 
 
-def resolve(bootstrap, identity, inputs):
+def resolve(bootstrap, identity, inputs, *, dispatch=None):
     need(type(bootstrap) is dict and set(bootstrap) == {'source', 'inputs', 'history'}, 'protection-resolve-bootstrap')
     need(same(inputs, contract_inputs()) and same(inputs, bootstrap['inputs']), 'protection-resolve-inputs')
+    consumer = None
+    if dispatch is not None:
+        need(type(dispatch) is dict and set(dispatch) == {'config', 'history'},
+             'protection-resolve-dispatch-source')
+        consumer = g.r.d.Model(dispatch['config'], dispatch['history'])
+        history = consumer.history()
+        need(history and history[-1]['request']['operation'] in ('observe', 'reconcile'),
+             'protection-resolve-dispatch-cut')
     model = Model(**bootstrap)
     need(type(identity) is str and identity in model._mappings, 'unresolved-protection')
-    return copy.deepcopy(dict(version=VERSION, historical_provenance=True, mapping=model._mappings[identity],
+    result = dict(version=VERSION, historical_provenance=True, mapping=model._mappings[identity],
         old_owner_fencing=model.fencing_provenance(identity),
         unknown_execution_attempt_assignment=True, unknown_lease_collection=True,
-        source_bundle=None, projection=None, grants=NO_GRANTS))
+        source_bundle=None, projection=None, grants=NO_GRANTS)
+    if consumer is not None:
+        last = history[-1]; q = last['request']; supplied = last['guards'][-1]
+        expected = model._source._resource.dispatch_guard(consumer, q, supplied['ref']['revision'],
+            result['old_owner_fencing']['resource']['current_proof'])
+        need(g.r.d.same(supplied, expected), 'protection-resolve-dispatch-lease')
+        result['dispatch_knowledge'] = dict(version='ct109.revoked-dispatch-knowledge-cut.v1',
+            status='knowledge-observed', no_dispatch_command=True,
+            consumer_basis=dict(config=consumer.config_digest, history=p.journal_digest(history)),
+            write_scope=consumer._binding(), knowledge=consumer.knowledge(), lease_guard=supplied,
+            last_command=dict(operation=q['operation'], identity=q['idempotency'],
+                command_digest=g.r.d.command_digest(consumer.config_digest, q),
+                envelope_digest=p.journal_digest(last)))
+        result['evidence_digest'] = p.journal_digest(result)
+        p.bounded(result)
+    return copy.deepcopy(result)
 
 
 def check_source():

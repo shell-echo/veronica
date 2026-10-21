@@ -35,7 +35,7 @@ raw bootstrap. No selective caches, sharing discount, dynamic splitting or trunc
 
 The bounded API is `Model(source, inputs, history=())`, `prepare(transition)`,
 `apply(event, fail_at=None)`, detached `snapshot`/`execution`/`history`/
-`source_bootstrap`, and historical `resolve(bootstrap, identity, inputs)`.
+`source_bootstrap`, and historical `resolve(bootstrap, identity, inputs, *, dispatch=None)`.
 `fencing_provenance(identity)` resolves a committed A mapping to the exact current
 suspending parent, logical ownership generation, original activation/fence,
 bounded Resource binding/intent, positive activation proof and current revoke.
@@ -87,6 +87,23 @@ journal retry resolves it without a second event. The receipt is detached,
 unstored and grants nothing; protected Provider evidence is not authenticated
 transport, physical fencing or semantic completion. See the
 [knowledge convergence plan](../../../../plans/CT108_REVOKED_DISPATCH_KNOWLEDGE.md).
+The resolver's optional `dispatch` is exactly the native `{config, history}` raw
+source, not a receipt or cached head. It reconstructs that complete native cut and
+the full CT98 source, requires its last committed command to be `observe` or
+`reconcile`, and compares the last Lease guard with actual CT33 reconstruction
+under the current revoked Resource proof. No `dispatch` or `apply` command is sent.
+The report joins actual current native knowledge, scope, full source basis and last
+committed command to the resolved parent/ownership provenance in one body digest.
+Inputs and state remain unchanged; no native command result is acknowledged.
+
+Current knowledge is relative to that supplied closed journal cut. A valid earlier
+prefix has its own distinct basis; this query cannot detect an unseen later tail
+or prove global latestness. Empty/begin-only, positive pre-revoke, mismatched Lease
+or foreign scope sources cannot satisfy this finite profile. Original unknown
+execution assignment/Lease collection, all unresolved fencing dimensions,
+source_bundle/projection absence and no-grants remain. This supplies no BP01 state
+consumer, physical fence, complete effects set or checkpoint. See the
+[read-only resolution plan](../../../../plans/CT109_REVOKED_DISPATCH_KNOWLEDGE_RESOLUTION.md).
 The event is exactly `{kind: suspend, transition, witness}` with an original native
 CT58 transition. `contract_inputs()` locks the source and unchanged transitive
 inputs. No Git access is needed to construct, apply or recover this profile.

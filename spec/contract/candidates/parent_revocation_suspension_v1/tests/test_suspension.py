@@ -609,6 +609,205 @@ class SuspensionTests(unittest.TestCase):
         self.assertEqual(consumer.snapshot(), consumer_before)
         self.assertEqual(model._parts(), source_before)
 
+    def test_resolve_revoked_dispatch_knowledge_cut_without_commands(self):
+        identity = 'ct109-knowledge-cut'
+        model, builder, positive, _ = self.dispatch_case(identity)
+        consumer = builder.m; resource = model._source._resource
+        _, claim = self._ct108_claim(model, identity)
+        attempt = copy.deepcopy(consumer._attempts[0])
+        source_before = model.snapshot(); original_attempts = copy.deepcopy(consumer._attempts)
+
+        success = self._ct108_envelope(
+            builder, resource, 'observe', evidence=builder.evidence(attempt, 'callback', 'succeeded'),
+            idempotency='ct109-late-success', now=12, allowed={'authorization': False})
+        old_receipt = model.fenced_dispatch(identity, claim, consumer, success)
+        successful_cut = consumer.history()
+        conflict = self._ct108_envelope(
+            builder, resource, 'observe', evidence=builder.evidence(attempt, 'poll', 'failed'),
+            idempotency='ct109-conflict', now=13)
+        model.fenced_dispatch(identity, claim, consumer, conflict)
+        resolution = builder.resolution(disposition='not_dispatched', outcome='failed', safe_action='retry')
+        self.assertEqual(resolution['payload']['observations'], consumer._observations)
+        reconcile = self._ct108_envelope(builder, resource, 'reconcile', evidence=resolution,
+                                          idempotency='ct109-reconcile', now=14)
+        model.fenced_dispatch(identity, claim, consumer, reconcile)
+        reconciled_cut = consumer.history()
+        adverse = self._ct108_envelope(
+            builder, resource, 'observe', evidence=builder.evidence(attempt, 'callback', 'cancelled'),
+            idempotency='ct109-later-cancelled', now=15)
+        model.fenced_dispatch(identity, claim, consumer, adverse)
+        final_history = consumer.history(); native_before = consumer.snapshot()
+        self.assertEqual(consumer._attempts, original_attempts)
+        self.assertEqual(consumer.knowledge()['outcome']['outcome'], 'unknown')
+        self.assertEqual(model.snapshot(), source_before)
+        # A prior command receipt is deliberately not part of either raw recovery input.
+        old_receipt['knowledge']['outcome']['outcome'] = 'failed'
+        old_receipt['consumer_successor']['history'] = 'foreign'
+        raw = f.construction(model)
+        raw_dispatch = dict(config=copy.deepcopy(consumer.config), history=copy.deepcopy(final_history))
+        raw_before, dispatch_before = copy.deepcopy(raw), copy.deepcopy(raw_dispatch)
+        inputs = v.contract_inputs()
+        base = v.resolve(raw, identity, inputs)
+        native_guard = v.g.r.Model.dispatch_guard; guard_calls = []
+        def actual_guard(owner, target, request, revision, proof):
+            guard_calls.append((request['idempotency'], copy.deepcopy(proof)))
+            return native_guard(owner, target, request, revision, proof)
+        with patch.object(v.g.r.Model, 'dispatch', side_effect=AssertionError('read dispatched')), \
+             patch.object(v.g.r.d.Model, 'apply', side_effect=AssertionError('read applied')), \
+             patch.object(v.g.r.Model, 'dispatch_guard', actual_guard):
+            report = v.resolve(raw, identity, inputs, dispatch=raw_dispatch)
+        self.assertEqual(guard_calls[-1], (adverse['request']['idempotency'],
+                                           base['old_owner_fencing']['resource']['current_proof']))
+        self.assertEqual(report['mapping'], base['mapping'])
+        self.assertEqual(report['old_owner_fencing'], base['old_owner_fencing'])
+        self.assertTrue(report['historical_provenance'])
+        self.assertTrue(report['unknown_execution_attempt_assignment'])
+        self.assertTrue(report['unknown_lease_collection'])
+        self.assertIsNone(report['source_bundle']); self.assertIsNone(report['projection'])
+        self.assertFalse(any(report['grants'].values()))
+        last = final_history[-1]; q = last['request']
+        body = dict(base, dispatch_knowledge=dict(
+            version='ct109.revoked-dispatch-knowledge-cut.v1', status='knowledge-observed',
+            no_dispatch_command=True,
+            consumer_basis=dict(config=consumer.config_digest,
+                                history=v.p.journal_digest(final_history)),
+            write_scope=consumer._binding(), knowledge=consumer.knowledge(),
+            lease_guard=last['guards'][-1],
+            last_command=dict(operation=q['operation'], identity=q['idempotency'],
+                              command_digest=v.g.r.d.command_digest(consumer.config_digest, q),
+                              envelope_digest=v.p.journal_digest(last))))
+        self.assertEqual(report, dict(body, evidence_digest=v.p.journal_digest(body)))
+        self.assertNotIn('native_result', report['dispatch_knowledge'])
+        self.assertEqual(report['dispatch_knowledge']['knowledge']['outcome']['outcome'], 'unknown')
+        self.assertEqual(report['dispatch_knowledge']['knowledge']['current'], consumer._head)
+        self.assertFalse(any(report['old_owner_fencing']['grants'].values()))
+        self.assertIsNone(report['old_owner_fencing']['old_owner_fenced_proof'])
+        self.assertEqual(report, v.resolve(raw, identity, inputs, dispatch=raw_dispatch))
+        self.assertEqual(report, v.resolve(raw, identity, inputs,
+                                           dispatch=dict(config=raw_dispatch['config'],
+                                                         history=tuple(final_history))))
+
+        # Completeness is relative to the caller's explicit journal cut, not global latestness.
+        early = v.resolve(raw, identity, inputs,
+                          dispatch=dict(config=copy.deepcopy(consumer.config), history=successful_cut))
+        reconciled = v.resolve(raw, identity, inputs,
+                               dispatch=dict(config=copy.deepcopy(consumer.config), history=reconciled_cut))
+        self.assertEqual(early['dispatch_knowledge']['knowledge']['outcome']['outcome'], 'succeeded')
+        self.assertEqual(reconciled['dispatch_knowledge']['knowledge']['outcome']['outcome'], 'failed')
+        self.assertEqual(reconciled['dispatch_knowledge']['last_command']['operation'], 'reconcile')
+        self.assertEqual(reconciled['dispatch_knowledge']['lease_guard'], reconcile['guards'][-1])
+        self.assertEqual(early['dispatch_knowledge']['consumer_basis']['history'],
+                         v.p.journal_digest(successful_cut))
+        self.assertNotEqual(early['dispatch_knowledge']['consumer_basis']['history'],
+                            report['dispatch_knowledge']['consumer_basis']['history'])
+        self.assertNotEqual(reconciled['evidence_digest'], report['evidence_digest'])
+
+        report['dispatch_knowledge']['knowledge']['outcome']['outcome'] = 'succeeded'
+        report['dispatch_knowledge']['write_scope']['operation']['id'] = 'foreign'
+        report['old_owner_fencing']['resource']['current_proof']['decision']['id'] = 'foreign'
+        report['grants']['physical_owner_fenced'] = True
+        self.assertEqual(v.resolve(raw, identity, inputs, dispatch=raw_dispatch),
+                         dict(body, evidence_digest=v.p.journal_digest(body)))
+        restored = v.Model(**copy.deepcopy(raw))
+        self.assertEqual(restored.snapshot(), source_before)
+        self.assertEqual(v.resolve(f.construction(restored), identity, inputs, dispatch=raw_dispatch),
+                         dict(body, evidence_digest=v.p.journal_digest(body)))
+        self.assertEqual((raw, raw_dispatch), (raw_before, dispatch_before))
+        self.assertEqual((model.snapshot(), consumer.snapshot()), (source_before, native_before))
+        self.assertEqual(consumer._attempts, original_attempts)
+
+    def test_resolve_dispatch_cut_rejects_foreign_or_corrupt_sources(self):
+        identity = 'ct109-invalid-cut'
+        model, builder, positive, _ = self.dispatch_case(identity)
+        consumer = builder.m; resource = model._source._resource
+        _, claim = self._ct108_claim(model, identity)
+        attempt = copy.deepcopy(consumer._attempts[0])
+        first = self._ct108_envelope(
+            builder, resource, 'observe', evidence=builder.evidence(attempt, 'callback', 'succeeded'),
+            idempotency='ct109-invalid-first', now=12)
+        model.fenced_dispatch(identity, claim, consumer, first)
+        raw = f.construction(model); inputs = v.contract_inputs()
+        good = dict(config=copy.deepcopy(consumer.config), history=consumer.history())
+        source_before, native_before = copy.deepcopy(model._parts()), consumer.snapshot()
+        self.assertEqual(v.resolve(raw, identity, inputs, dispatch=good)['dispatch_knowledge']['knowledge'],
+                         consumer.knowledge())
+
+        def rejected(dispatch, *, bootstrap=raw, who=identity, supplied=inputs, code=None):
+            with self.assertRaises(v.ERRORS) as caught:
+                v.resolve(bootstrap, who, supplied, dispatch=dispatch)
+            if code is not None: self.assertEqual(caught.exception.code, code)
+
+        rejected(dict(good, current=consumer._head), code='protection-resolve-dispatch-source')
+        rejected(dict(good, receipt={'status': 'knowledge-recorded'}),
+                 code='protection-resolve-dispatch-source')
+        rejected(dict(config=good['config'], history=[]), code='protection-resolve-dispatch-cut')
+        rejected(dict(config=good['config'], history=[positive]), code='protection-resolve-dispatch-cut')
+        malformed = copy.deepcopy(good); malformed['history'][-1]['payload_digest'] = 'sha256:' + '0' * 64
+        rejected(malformed, code='payload-digest')
+        dependent = copy.deepcopy(good); dependent['history'].pop(0)
+        rejected(dependent)
+        duplicated = copy.deepcopy(good); duplicated['history'].append(copy.deepcopy(first))
+        rejected(duplicated, code='duplicate-history-command')
+        reordered = copy.deepcopy(good); reordered['history'].reverse()
+        rejected(reordered)
+        wrong_inputs = copy.deepcopy(inputs); wrong_inputs['revision'] += '-foreign'
+        rejected(good, supplied=wrong_inputs, code='protection-resolve-inputs')
+        rejected(good, who='ct109-no-A', code='unresolved-protection')
+        incomplete = self.case(); b_event = f.event(incomplete, identity='ct109-B-only', handling='unresolved')
+        self.assertEqual(incomplete.apply(b_event)['native']['path'], 'B')
+        rejected(good, bootstrap=f.construction(incomplete), who='ct109-B-only',
+                 code='unresolved-protection')
+        source_drift = copy.deepcopy(raw)
+        source_drift['history'][-1]['witness']['version'] = 'foreign'
+        rejected(good, bootstrap=source_drift)
+
+        original = v.g.r.Model(model._source._resource_bootstrap['config'],
+                               model._source._resource_bootstrap['history'])
+        pre = f.original.resource.d.Builder(copy.deepcopy(consumer.config))
+        pre.m = v.g.r.d.Model(copy.deepcopy(consumer.config), [positive])
+        pre.guard_revision = {role: 1 for role in v.g.r.d.ROLES}
+        pre_observation = pre.envelope('observe', evidence=pre.evidence(attempt, 'transport', 'accepted'),
+                                       idempotency='ct109-pre-revoke', now=11)
+        pre_observation['guards'][-1] = original.dispatch_guard(
+            pre.m, pre_observation['request'], pre_observation['guards'][-1]['ref']['revision'], original.proof())
+        pre_observation['payload_digest'] = v.g.r.d.payload_digest(
+            pre.m.config_digest, pre_observation['request'], pre_observation['guards'])
+        original.dispatch(pre.m, pre_observation, original.proof())
+        rejected(dict(config=pre.m.config, history=pre.m.history()),
+                 code='protection-resolve-dispatch-lease')
+
+        for field in ('operation', 'payload', 'scope'):
+            with self.subTest(foreign=field):
+                cfg = copy.deepcopy(consumer.config)
+                if field == 'operation':
+                    cfg['operation'] = f.original.resource.ext('platform-technical-operation', 'foreign')
+                elif field == 'payload': cfg['payload']['run'] = 'foreign'
+                else:
+                    cfg['actor'] = f.original.resource.d.t.a.actor('two')
+                    cfg['scope'] = dict(cfg['actor'], kind='principal')
+                foreign = f.original.resource.d.Builder(cfg)
+                foreign.apply(idempotency='ct109-foreign-begin-' + field)
+                foreign.observe('transport', 'accepted')
+                rejected(dict(config=cfg, history=foreign.m.history()),
+                         code='lease-use-binding' if field == 'scope' else 'lease-subject')
+
+        # These are native-valid protected fixture guards, not an asserted CT33 producer.
+        for generation, token in ((resource.proof()['generation'], 'foreign-token'),
+                                  (resource.proof()['generation'] + 1, 'future-token')):
+            with self.subTest(native_guard=(generation, token)):
+                divergent = f.original.resource.d.Builder(copy.deepcopy(consumer.config))
+                divergent.m = v.g.r.d.Model(copy.deepcopy(consumer.config), [positive])
+                divergent.guard_revision = {role: 1 for role in v.g.r.d.ROLES}
+                envelope = divergent.envelope(
+                    'observe', evidence=divergent.evidence(attempt, 'transport', 'accepted'),
+                    idempotency='ct109-divergent-' + token, now=11,
+                    guard_changes={'lease': {'generation': generation, 'token': token}})
+                divergent.m.apply(envelope)
+                rejected(dict(config=divergent.m.config, history=divergent.m.history()),
+                         code='protection-resolve-dispatch-lease')
+        self.assertEqual((model._parts(), consumer.snapshot()), (source_before, native_before))
+        self.assertEqual((raw, good['history']), (f.construction(model), consumer.history()))
+
     def test_independent_proof_and_profiles(self):
         model = self.case(); event = f.event(model); before = model.snapshot()
         prepared = model.prepare(event['transition'])

@@ -75,3 +75,21 @@ change; history adds one event or none on exact replay. Native errors propagate,
 and errors after native commit never roll that separate owner's transaction back.
 No receipt is durable, authoritative restore input or evidence of revoked
 eligibility returning. All physical and whole-owner unknowns remain.
+
+CT109 extends the existing resolver only when `dispatch={config, history}` is
+provided. Original native per-config/per-command validation and journal/fact/
+attempt/observation bounds apply; no new aggregate raw limit or cached head is used.
+The last committed knowledge command must carry exactly the current Resource's
+derived Lease guard. Its historical request time is part of that source-cut check,
+not a new permission or action. Neither native dispatch nor apply is called.
+
+The original resolver report gains dispatch_knowledge with version
+ct109.revoked-dispatch-knowledge-cut.v1, status knowledge-observed,
+no_dispatch_command=true, consumer_basis, write_scope, current knowledge,
+the last committed lease_guard and last_command operation/identity/command_digest/
+envelope_digest. It has no native_result. One outer evidence_digest commits the
+complete joined body excluding itself; output is detached and primitively bounded.
+The report is not restore input or a full Run bundle/projection. A valid earlier
+native prefix is a separately named cut, not proof of absent later events or
+global currentness. All original unknowns, unresolved dimensions and grants remain;
+no state, semantic owner, journal, cache or completion/fencing predicate is added.

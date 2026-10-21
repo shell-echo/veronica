@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT109 撤销后 dispatch 知识 cut 的只读解析](CT109_REVOKED_DISPATCH_KNOWLEDGE_RESOLUTION.md)
+`in_progress / dispatch-knowledge-resolution`：已选定完整原生 config／journal 到当前 ownership／Resource 绑定知识的只读恢复查询，不发送原生命令、不信任旧回执。实现、验证和独立双审待完成；物理 fencing、完整集合、checkpoint／暂停完成仍开放。
+
 [CT108 撤销后旧 dispatch 知识收敛](CT108_REVOKED_DISPATCH_KNOWLEDGE.md)
 `accepted / revoked-dispatch-knowledge-closed`：同一 ownership／技术 dispatch 边界已接入真实 CT33→CT32 observe／reconcile，保留迟到成功、冲突、未知及显式对账；负面 Lease 仍拒绝新派发。历史 native_result 与当前 knowledge 分离，精确重试不二写，提交后异常不回滚原生事实。当前／无 Git CT98 定向各4/4，下游真实生命周期各1/1，实际子／父／协调器均0，独立双审均P1/P2/P3=0/0/0；原12测试与原helpers保持，无新 owner／journal／缓存，原预算不变，未称完整14／20重跑。三个阶段完成、切片剩余0项；物理 fencing、Workspace／全部写边界、完整 Lease／checkpoint cut、暂停完成及完整 Run／全局最新性仍开放。
 

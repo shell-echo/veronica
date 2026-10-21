@@ -404,4 +404,3 @@ def check_source():
     return dict(unified_lifecycle=True, minimal_closed_cut_progress_only=True, full_run=False,
                 original_run_outbox_atomicity=False, physical_delivery=False, physical_owner_fenced=False,
                 suspension_complete=False, contract_issued=False, platform_gate=False)
-

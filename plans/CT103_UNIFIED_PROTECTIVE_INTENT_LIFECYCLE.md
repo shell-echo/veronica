@@ -182,3 +182,12 @@ and complete probe1,504.811s are local observations, not a portable speed promis
 The four replaced private directories are removed after test coverage transfer.
 Sixteen-method frozen current/no-Git and affected original CT30/CT07 smoke, two
 independent exact-candidate reviews and final delivery remain pending.
+
+Freeze correction: the staged whitespace check found one extra trailing blank
+line after the first local source commit. Preserve that candidate/export and
+initial genuine probe as their original state; correct the whitespace in a new
+commit and freeze again before reviews or full suites. The change preserves the
+Python AST but changes the private own-source input digest. Initial probe metrics
+belong to the initial input lock; final current/no-Git16 must prove the corrected
+lock, including genuine all-stage observation and complete capacity assertions.
+No prior probe is represented as a rerun on the corrected source.

@@ -136,6 +136,48 @@ class Model:
         return copy.deepcopy(dict(src._bootstrap, resource=src._resource_bootstrap,
                                   inputs=src._lease_inputs, history=src.history()))
 
+    def fencing_provenance(self, identity):
+        """Protected source attribution; native Lease denial is not physical fencing."""
+        self._integrity()
+        need(type(identity) is str and identity in self._mappings, 'unresolved-protection')
+        mapping = self._mappings[identity]
+        cfg, original, old_parent, revocation, proof = self._source_profile()
+        state = self._execution.snapshot()['execution']; parent = state['runs'][cfg['parent']]
+        current = state['current']['run:' + cfg['parent']]
+        need(current == mapping['successor'] and parent['phase'] == 'suspending' and
+             mapping['witness']['parent'] == original['current']['run:' + cfg['parent']] and
+             parent['ownership'] == old_parent['ownership'] == mapping['witness']['ownership'] and
+             parent['fencing'] == old_parent['fencing'] == self._source._anchor['ref'],
+             'protection-fencing-parent')
+        resource = self._source._resource; anchored = self._source._anchor['payload']['proof']
+        checks = {}
+        for name, candidate, code in (('anchored', anchored, 'stale-lease-proof'),
+                                      ('current', proof, 'lease-not-positive')):
+            try:
+                resource.check_use(candidate)
+            except g.r.Rejection as error:
+                need(error.code == code, 'protection-lease-denial-mismatch')
+                checks[name] = dict(accepted=False, reason=error.code)
+            else:
+                need(False, 'protection-lease-denial-missing')
+        descendants = [dict(ref=state['current']['run:' + run['id']], phase=run['phase'])
+                       for run in sorted(e.Machine._descendants(state, cfg['parent']), key=lambda run: run['id'])]
+        result = dict(version='ct106.old-owner-fencing-provenance.v1', inputs=self._inputs,
+                      historical_provenance=True, protection_identity=identity,
+                      protection_predecessor=mapping['witness']['parent'],
+                      parent=dict(ref=current, phase=parent['phase'], ownership=parent['ownership'],
+                                  fencing=parent['fencing']), activation=self._source._activation['ref'],
+                      resource=dict(binding=resource._binding(), intent=self._source._resource_bootstrap['intent'],
+                                    activation_proof=anchored, revocation=revocation, current_proof=proof,
+                                    source_basis=g.source_basis(resource)),
+                      lease_checks=checks, descendants=descendants,
+                      descendants_quiescent=all(run['phase'] in ('suspended', 'closed') for run in descendants),
+                      status='unresolved', old_owner_fenced_proof=None,
+                      unresolved=['physical_execution_owner_fencing', 'protected_write_boundary_coverage',
+                                  'complete_lease_collection', 'checkpoint_source_cut'], grants=NO_GRANTS)
+        p.bounded(result)
+        return copy.deepcopy(result)
+
     def _witness(self, transition):
         need(type(transition) is dict and set(transition) == {'kind', 'execution', 'database', 'decision', 'command', 'now'} and
              transition['kind'] == 'transition', 'protection-transition')
@@ -221,6 +263,7 @@ def resolve(bootstrap, identity, inputs):
     model = Model(**bootstrap)
     need(type(identity) is str and identity in model._mappings, 'unresolved-protection')
     return copy.deepcopy(dict(version=VERSION, historical_provenance=True, mapping=model._mappings[identity],
+        old_owner_fencing=model.fencing_provenance(identity),
         unknown_execution_attempt_assignment=True, unknown_lease_collection=True,
         source_bundle=None, projection=None, grants=NO_GRANTS))
 

@@ -36,6 +36,23 @@ raw bootstrap. No selective caches, sharing discount, dynamic splitting or trunc
 The bounded API is `Model(source, inputs, history=())`, `prepare(transition)`,
 `apply(event, fail_at=None)`, detached `snapshot`/`execution`/`history`/
 `source_bootstrap`, and historical `resolve(bootstrap, identity, inputs)`.
+`fencing_provenance(identity)` resolves a committed A mapping to the exact current
+suspending parent, logical ownership generation, original activation/fence,
+bounded Resource binding/intent, positive activation proof and current revoke.
+It calls the actual native Lease checker: the anchored proof must reject as
+`stale-lease-proof` and the current negative proof as `lease-not-positive`.
+Unexpected success, other rejection reasons or integrity failures cannot prove
+either denial. The original execution traversal supplies every descendant's
+current ref/phase and quiescence result. The existing historical resolver includes
+the same detached report after complete raw reconstruction; there is no stored
+report/cache or additional owner. This protected construction report is not a
+client projection, physical attempt identity, BP04 predicate or permission.
+The Resource proof's Worker holder identifies the bounded Lease holder; it is
+not evidence that this Worker is the physical executor of the logical Run owner.
+Its status remains `unresolved`, old_owner_fenced_proof is absent/null, and physical
+owner fencing, complete protected write coverage, complete Lease collection and
+checkpoint source cut remain explicit missing inputs even with quiescent children.
+See the [provenance plan](../../../../plans/CT106_OLD_OWNER_FENCING_PROVENANCE.md).
 The event is exactly `{kind: suspend, transition, witness}` with an original native
 CT58 transition. `contract_inputs()` locks the source and unchanged transitive
 inputs. No Git access is needed to construct, apply or recover this profile.

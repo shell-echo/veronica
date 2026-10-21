@@ -66,6 +66,70 @@ class SuspensionTests(unittest.TestCase):
         self.assertEqual(len(model._parts()), 78)
         self.assertLessEqual(sum(v.p.bounded(x, v.MAX_STATE, owned=True) for x in model._parts()), v.MAX_STATE)
 
+    def test_real_old_owner_fencing_provenance_remains_unresolved(self):
+        model = self.case(); event = f.event(model, identity='ct106-provenance')
+        result = model.apply(event)
+        self.assertEqual(result['native']['path'], 'A')
+        identity = event['transition']['execution']['request']['idempotency']
+        before = model.snapshot(); raw = f.construction(model)
+        src = model._source; owner = src._resource; state = model.execution()
+        cfg = raw['source']['parent']['source']['config']; root = cfg['parent']
+        mapping = result['mapping']; parent = state['runs'][root]
+        activation = src._activation; anchor = src._anchor
+        knowledge = owner.knowledge(); current_proof = owner.proof()
+        revocation = dict(ref=knowledge['current'], payload=knowledge['decision'])
+        descendants = sorted((dict(ref=state['current']['run:' + child['id']], phase=child['phase'])
+                              for child in v.e.Machine._descendants(state, root)),
+                             key=lambda row: row['ref']['id'])
+        self.assertEqual(state['current']['run:' + root], mapping['successor'])
+        self.assertEqual(parent['fencing'], anchor['ref'])
+        self.assertEqual(parent['ownership'], activation['payload']['fact']['ownership'])
+        self.assertEqual(revocation['payload']['previous'], anchor['payload']['proof']['decision'])
+        self.assertEqual(revocation['payload']['state'], 'revoked')
+        self.assertEqual(current_proof['decision'], revocation['ref'])
+        self.assertEqual(current_proof['lease'], None)
+        self.assertTrue(descendants)
+        self.assertTrue(all(row['phase'] in ('suspended', 'closed') for row in descendants))
+        expected = dict(version='ct106.old-owner-fencing-provenance.v1',
+                        inputs=v.contract_inputs(), historical_provenance=True,
+                        protection_identity=identity,
+                        protection_predecessor=mapping['witness']['parent'],
+                        parent=dict(ref=mapping['successor'], phase=parent['phase'],
+                                    ownership=parent['ownership'], fencing=parent['fencing']),
+                        activation=activation['ref'],
+                        resource=dict(binding=owner._binding(),
+                                      intent=raw['source']['resource']['intent'],
+                                      activation_proof=anchor['payload']['proof'],
+                                      revocation=revocation, current_proof=current_proof,
+                                      source_basis=v.g.source_basis(owner)),
+                        lease_checks=dict(anchored=dict(accepted=False, reason='stale-lease-proof'),
+                                          current=dict(accepted=False, reason='lease-not-positive')),
+                        descendants=descendants, descendants_quiescent=True,
+                        status='unresolved', old_owner_fenced_proof=None,
+                        unresolved=['physical_execution_owner_fencing',
+                                    'protected_write_boundary_coverage',
+                                    'complete_lease_collection', 'checkpoint_source_cut'],
+                        grants=v.NO_GRANTS)
+        calls = []; native_check = v.g.r.Model.check_use
+        def observed_check(resource_owner, proof):
+            try:
+                return native_check(resource_owner, proof)
+            except v.g.r.Rejection as error:
+                calls.append((copy.deepcopy(proof), error.code))
+                raise
+        with patch.object(v.g.r.Model, 'check_use', observed_check):
+            report = model.fencing_provenance(identity)
+        self.assertEqual(calls, [(anchor['payload']['proof'], 'stale-lease-proof'),
+                                 (current_proof, 'lease-not-positive')])
+        self.assertEqual(report, expected)
+        self.assertEqual(model.snapshot(), before)
+        report['parent']['ref']['id'] = 'foreign'
+        report['resource']['binding']['resource']['id'] = 'foreign'
+        report['descendants'][0]['ref']['id'] = 'foreign'
+        report['unresolved'].clear(); report['grants']['physical_owner_fenced'] = True
+        self.assertEqual(model.fencing_provenance(identity), expected)
+        self.assertEqual(model.snapshot(), before)
+
     def test_independent_proof_and_profiles(self):
         model = self.case(); event = f.event(model); before = model.snapshot()
         prepared = model.prepare(event['transition'])
@@ -135,6 +199,52 @@ class SuspensionTests(unittest.TestCase):
                 self.assertIn(event['transition']['execution']['request']['idempotency'], model._execution._dispositions)
                 self.assertEqual(model._mappings, {})
                 self.assertFalse(any(result['grants'].values()))
+
+    def test_fencing_provenance_rejects_missing_corrupt_and_false_native_denials(self):
+        model = self.case(); event = f.event(model, identity='ct106-fail-closed')
+        identity = event['transition']['execution']['request']['idempotency']
+        before = model.snapshot()
+        for query in (None, 7, identity, 'ct106-foreign'):
+            with self.subTest(unissued=query):
+                with self.assertRaises(v.ERRORS) as caught:
+                    model.fencing_provenance(query)
+                self.assertEqual(caught.exception.code, 'unresolved-protection')
+                self.assertEqual(model.snapshot(), before)
+        denied = self.case(); negative = f.event(denied, identity='ct106-B-only', handling='unresolved')
+        self.assertEqual(denied.apply(negative)['native']['path'], 'B')
+        denied_state = denied.snapshot()
+        with self.assertRaises(v.ERRORS) as caught:
+            denied.fencing_provenance('ct106-B-only')
+        self.assertEqual(caught.exception.code, 'unresolved-protection')
+        self.assertEqual(denied.snapshot(), denied_state)
+
+        self.assertEqual(model.apply(event)['native']['path'], 'A')
+        committed = model.snapshot(); cfg = model._source._bootstrap['parent']['source']['config']
+        for mode in ('seal', 'resource-native', 'execution-native'):
+            with self.subTest(corruption=mode):
+                damaged = v.clone(model)
+                if mode == 'seal': damaged._sealed[0] = None
+                elif mode == 'resource-native': damaged._source._resource._head = None
+                else: damaged._execution._machine._state['runs'][cfg['parent']]['ownership'] = '999'
+                with self.assertRaises(v.ERRORS):
+                    damaged.fencing_provenance(identity)
+                self.assertEqual(model.snapshot(), committed)
+
+        for mode, effect, code in (
+            ('unexpected-success', dict(lease_use_conformant=True), 'protection-lease-denial-missing'),
+            ('wrong-rejection', v.g.r.Rejection('semantic', 'foreign-denial'), 'protection-lease-denial-mismatch')):
+            with self.subTest(native=mode):
+                argument = {'return_value': effect} if mode == 'unexpected-success' else {'side_effect': effect}
+                with patch.object(v.g.r.Model, 'check_use', **argument) as native:
+                    with self.assertRaises(v.ERRORS) as caught:
+                        model.fencing_provenance(identity)
+                self.assertEqual(caught.exception.code, code)
+                native.assert_called()
+                self.assertEqual(model.snapshot(), committed)
+        with patch.object(v.g.r.Model, 'check_use', side_effect=RuntimeError('ct106-native-integrity')):
+            with self.assertRaisesRegex(RuntimeError, 'ct106-native-integrity'):
+                model.fencing_provenance(identity)
+        self.assertEqual(model.snapshot(), committed)
 
     def test_source_and_operation_profile_substitutions_reject_atomically(self):
         for mode in ('missing-revoke', 'reordered-prefix', 'positive-renew',
@@ -208,9 +318,11 @@ class SuspensionTests(unittest.TestCase):
         with self.assertRaises(v.ERRORS):
             v.resolve(f.construction(model), identity, v.contract_inputs())
         result = model.apply(event); raw = f.construction(model)
-        self.assertEqual(v.Model(**raw).snapshot(), model.snapshot())
+        rebuilt = v.Model(**raw)
+        self.assertEqual(rebuilt.snapshot(), model.snapshot())
         report = v.resolve(raw, identity, v.contract_inputs())
         self.assertEqual(report['mapping'], result['mapping'])
+        self.assertEqual(report['old_owner_fencing'], rebuilt.fencing_provenance(identity))
         self.assertTrue(report['historical_provenance'])
         self.assertTrue(report['unknown_execution_attempt_assignment'])
         self.assertTrue(report['unknown_lease_collection'])

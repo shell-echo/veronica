@@ -27,3 +27,16 @@ mapping. Duplicate raw events reject reconstruction; exact live retry is histori
 and produces no fresh current grant. Missing history reconstructs only that shorter
 prefix and cannot resolve a missing successor. Resume, physical fencing and full
 observation require independently governed successor work.
+
+The CT106 read-only fencing provenance report is derived on demand from this
+same current owner and its fully validated source. It binds the committed A
+identity/predecessor/current parent to the existing activation, logical ownership
+and Resource anchor; Resource binding and source-basis digests cover the actual
+native configuration and complete journal. Exact native check_use rejection codes
+are observations of this bounded oracle, not physical write-barrier receipts.
+All descendants come from the original native ancestry traversal, sorted by id.
+No report is accepted as restore input or persisted in an extra seal segment.
+Original78-segment/32MiB and primitive bounds remain; the detached report itself
+must fit the original per-document bound. Unknown physical fencing/write coverage,
+complete Lease collection and checkpoint source cuts remain unresolved. No
+old_owner_fenced predicate or confirm-suspend transition is produced.

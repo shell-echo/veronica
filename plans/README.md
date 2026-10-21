@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT106 旧执行 ownership 与 fencing 来源解析](CT106_OLD_OWNER_FENCING_PROVENANCE.md)
+`in_progress / old-owner-provenance`：在原 CT98 owner／resolver 内解析实际父后继、首次激活、逻辑 ownership、Resource 撤销和全部后代静止状态；原生 Lease 拒绝不提升为物理 fencing。独立计划已登记，实施、验证与双审待完成。
+
 [CT105 恢复 journal 结构预检](CT105_RESTORE_JOURNAL_PREFLIGHT.md)
 `accepted / journal-preflight-closed`：恢复 journal 逐事件原预算与同一原生 CT30 owner 的 Schema 已前置到完整 CT98 回放前；结构检查只拒绝，不授予来源或命令权威，成功路径保留真实来源一次重建及原逐事件 guards。当前／无 Git 全新完整各20/20，原 CT30／CT07 全新各5/5，实际子／父／协调器均0；独立双审均P1/P2/P3=0/0/0。list／tuple、17项上限及逐事件／原生／19段16MiB预算保持，无新增兼容壳或缓存。三个阶段完成，本切片剩余0项；物理 owner fencing、暂停完成及完整 Run／全局最新性仍开放。
 

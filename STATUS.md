@@ -2,6 +2,9 @@
 
 > 最后更新：2026-10-21
 
+[CT102 已消费保护性暂停请求的最小客户端观察](plans/CT102_PROTECTIVE_PROGRESS_CLIENT_OBSERVATION.md)
+`in_progress / protective-progress-observation-integration`：正在接通完整 CT101 最终消费到封闭 cut 内的最小 suspending 快照／重连；完整 Run／全局最新性和物理 fencing 仍开放。
+
 [CT101 保护性暂停 intent 的 Inbox 与最终协议消费](plans/CT101_PROTECTIVE_INTENT_INBOX_CONSUMPTION.md)
 `accepted / protective-intent-inbox-consumption-closed`：完整 CT100 来源已接入实际 CT30 receive／consume，独立接收／消费权限与后继／最终回执／watermark 原子边界保持。当前／无 Git 各8/8、原 CT30 冒烟5/5，实际父进程／协调器均0；独立双审均0/0/0。22段在16MiB内，三个阶段完成、剩余0项。物理 fencing、暂停完成与完整 Run／客户端观察仍开放。
 

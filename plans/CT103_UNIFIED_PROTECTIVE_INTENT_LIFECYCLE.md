@@ -2,7 +2,7 @@
 
 ## Status, phases and ownership
 
-`in_progress / frozen-combined-verification`. The owner authorizes this audit,
+`accepted / unified-intent-lifecycle-closed`. The owner authorizes this audit,
 bounded consolidation, relevant verification, independent dual review, commits,
 push and final local/remote equality. The project is not deployed: historical
 private code/format compatibility is not a goal. Preserve functionality,
@@ -185,44 +185,50 @@ reviewable diff; rollback with a new explicit commit/indexed slice, not history
 rewrite or user cleanup. No known authority deviation. Complete physical-owner
 and full-source producers remain prerequisites for later functional expansion.
 
-## Current verification state
+## Acceptance and remaining work
 
-The genuine complete CT98 A -> native commit/publish/ack/receive/consume ->
-reauthorized client observation completed with actual child and parent exits0.
-Nineteen complete segments total1,759,233 bytes within16MiB; client envelope21,636
-bytes and response4,855 bytes within64KiB. Source/lifecycle construction1,496.174s
-and complete probe1,504.811s are local observations, not a portable speed promise.
-The four replaced private directories are removed after test coverage transfer.
-Sixteen-method frozen current/no-Git and affected original CT30/CT07 smoke, two
-independent exact-candidate reviews and final delivery remain pending.
+All three finite phases are complete; no slice implementation/validation/review
+item remains. One current private lifecycle replaces the four earlier owners,
+launchers and format handoffs, with no parallel legacy code or compatibility
+parser. Current and no-Git each have sixteen-method combined coverage: fifteen unchanged
+methods passed in the complete runs, and the corrected complete source/config
+method passed in supplemental runs with actual child/parent/coordinator exits0.
+The complete runs each exited1 solely because routes expected intent-routes
+instead of the runtime's intent-route; they remain failed runs. Only that literal
+assertion changed afterward. Runtime/launcher/pins/fixtures, other assertions and
+all native inputs are byte-identical, so the fifteen results retain their actual
+scope. This is not a fresh final sixteen-method full-suite rerun. Original
+CT30 and CT07 smoke each passed5/5 with exits0, reused in unchanged native scope.
+All16 unique methods include genuine complete source reconstruction once after
+raw source preparation, five live native stages, final client observation,
+nineteen complete segments within16MiB, independent guards/observations, every
+mutable native field, restore/corruption, faults/retries and read predicates/cuts.
+Original64KiB document bounds remain unchanged. Full tests use genuine native
+calls and trusted complete internal clones; no fake positive or source shortcut.
 
-Freeze correction: the staged whitespace check found one extra trailing blank
-line after the first local source commit. Preserve that candidate/export and
-initial genuine probe as their original state; correct the whitespace in a new
-commit and freeze again before reviews or full suites. The change preserves the
-Python AST but changes the private own-source input digest. Initial probe metrics
-belong to the initial input lock; final current/no-Git16 must prove the corrected
-lock, including genuine all-stage observation and complete capacity assertions.
-No prior probe is represented as a rerun on the corrected source.
+Initial semantic review found a P2 late-ack rejection: it is corrected by keeping
+late protected receipt knowledge appendable while the consumer prefix/plan/final
+remain fixed. Late acknowledgement, restore, fault/budget and old-cut rejection
+coverage passed. Two uninvolved final exact-candidate read-only reviews closed
+with P1/P2/P3=0/0/0 each.
+Principal checked all combined source/assertions and actual results, frozen byte
+identity, current/export paths, removals/no surviving callers or pins, AST/JSON,
+links and Git whitespace. Closing reports leave all nonreport bytes unchanged.
+Unchanged surviving upstream source/fixture/schema/transitive/tool/Blueprint
+inputs retain their earlier evidence only in the original scope. Initial probe
+results were on their original input lock; the sixteen combined methods validate
+the current runtime lock. No authority deviation remains; initial interrupted
+and failed full runs are not passes.
+The original native smoke is reused only after exact unchanged native input and
+launcher/import/harness byte comparisons; lifecycle admission changes do not
+execute in those original native tests.
 
-Review correction before further source writes: independent semantic review found
-one P2 because the combined prefix freeze also discarded legitimate late BP04
-acknowledgement knowledge. Accepted ADR-BP04-001-R1 and native CT30 keep publication
-receipts independent of Inbox progress. Stop both affected full runs and preserve
-their interrupted results; do not count them as passes. Correct only the bounded
-ack admission/counting, unchanged consumer prefix/final, complete read-cut refresh,
-and matching late-ack/fault/restore coverage within the same16-method suite. Native
-CT30/CT07 smoke10 passed on unchanged native inputs and is retained only in that
-scope after exact input/harness comparison. New full current/no-Git runs and both
-independent exact-candidate reviews are required after refreeze. No new publish
-after Inbox, new source authority, bound increase or maturity claim is introduced.
-
-Both complete current/no-Git runs finished with fifteen methods passing and
-exactly one routes subtest failure, with actual parent/coordinator exits1. The
-test expects intent-routes while the runtime correctly defines intent-route.
-No source/test bytes changed during those runs. The named test writer may now
-correct only that expected diagnostic expression and refreeze; no native negative
-case or assertion is removed. The selective evidence rule above and final
-exact-candidate dual reviews apply to that correction. Final reports must retain
-failed/interrupted results as such and distinguish unchanged passing coverage
-from the fresh complete source/config method supplement.
+Structural savings are one lifecycle/native journal, one CT98 reconstruction
+per construction/live lifecycle, four launchers replaced by one, and19 vs26
+complete segments. Wall time is an environment-specific observation, not a
+portable speed promise. No source/guard/integrity/capacity validation was elided.
+Physical old-owner fencing needs a genuine BP04 producer; only after that and
+all native confirm-suspend prerequisites can checkpoint/suspension completion
+be evaluated. Complete source collections, physical effect attempts, full Run/
+tree observation/global latestness and real authentication/transport/persistence
+remain separate future work. This accepts no issued Contract, Application or Gate.

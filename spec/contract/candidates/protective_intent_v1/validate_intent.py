@@ -232,8 +232,9 @@ class Model:
         else:
             need(self._mapping is not None, 'intent-mapping-required')
             if op in ('publish', 'ack'):
-                need(not incoming, 'intent-publication-prefix-frozen')
-                need(len(journal) - 1 < 8, 'intent-publication-limit')
+                if op == 'publish': need(not incoming, 'intent-publication-prefix-frozen')
+                need(sum(item['request']['operation'] in ('publish', 'ack') for item in journal) < 8,
+                     'intent-publication-limit')
             else:
                 records = self._publication.records()
                 need(all(any(row['ref']['kind'] == kind and row['payload']['entry'] == self._mapping['outbox']

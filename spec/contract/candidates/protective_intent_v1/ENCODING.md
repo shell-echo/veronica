@@ -18,7 +18,12 @@ publication intent, source transaction and protection proof. Mapping commit uses
 a distinct CT30 transaction and exact canonical payload. First Inbox attempt
 freezes the publication-prefix journal. The consumer value binds own input lock,
 full material/mapping/Outbox, all thirteen raw digests and that entire prefix's
-digest. `expected=None/forward=None` remain fixed. Native final receipt, successor
+digest. New publish actions stop; late protected ack for an existing attempt
+remains appendable and updates independent publication knowledge, including after
+final consumption. It does not change the fixed prefix, consumer plan or final,
+but changes the full native cut and requires new read proofs. All publish/ack
+envelopes share the eight-event publication budget regardless of Inbox progress.
+`expected=None/forward=None` remain fixed. Native final receipt, successor
 and watermark are one atomic native transaction. A new identity asking about an
 existing final is checked on a staged whole native owner and then discarded,
 including any query journal/cache changes. Exact historical retry grants nothing.

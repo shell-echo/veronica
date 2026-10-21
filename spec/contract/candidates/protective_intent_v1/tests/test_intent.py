@@ -169,7 +169,8 @@ class ProtectiveIntentTests(unittest.TestCase):
 
     def test_all_native_guards_remain_independent(self):
         stages = [('initial', 'commit'), ('mapped', 'publish'), ('attempted', 'ack'),
-                  ('published', 'receive'), ('received', 'consume')]
+                  ('published', 'receive'), ('received', 'consume'),
+                  ('received', 'ack'), ('consumed', 'ack')]
         for stage, operation in stages:
             with self.subTest(stage=stage):
                 model = self.case(stage)
@@ -181,12 +182,20 @@ class ProtectiveIntentTests(unittest.TestCase):
                     ('handling', {'state': 'revoked'}, 'guard-negative-or-unbound'),
                     ('lease', {'outcome': 'unknown'}, 'guard-negative-or-unbound')]:
                     bad = f.event(model, operation, guard_edits={role: edit}, **fields)
+                    if operation == 'ack' and stage in ('received', 'consumed'):
+                        model._publication.schemas.check(bad)
                     self.rejected(model, bad, code)
-                self.rejected(model, f.event(model, operation,
-                    guard_edits={'authorization': {'expires_at': 101}}, **fields), 'guard-expired')
+                expired = f.event(model, operation,
+                    guard_edits={'authorization': {'expires_at': 101}}, **fields)
+                if operation == 'ack' and stage in ('received', 'consumed'):
+                    model._publication.schemas.check(expired)
+                self.rejected(model, expired, 'guard-expired')
                 if operation in ('publish', 'ack', 'consume'):
-                    self.rejected(model, f.event(model, operation,
-                        guard_edits={'lease': {'token': 'foreign-token'}}, **fields), 'fence-rebind')
+                    stale_fence = f.event(model, operation,
+                        guard_edits={'lease': {'token': 'foreign-token'}}, **fields)
+                    if operation == 'ack' and stage in ('received', 'consumed'):
+                        model._publication.schemas.check(stale_fence)
+                    self.rejected(model, stale_fence, 'fence-rebind')
         model = self.case('initial'); event = f.event(model)
         lease = next(row for row in event['database']['records'] if row['payload']['role'] == 'lease')
         event['database']['records'].append(v.c.record(
@@ -215,6 +224,14 @@ class ProtectiveIntentTests(unittest.TestCase):
                 attempt=f.publication.ext('publication-attempt', 'foreign'))), 'observation-binding')
         self.rejected(attempted, f.event(attempted, 'ack', attempt=attempt,
             observation_edit=f.publication.observation_fields(start=0, end=0)), 'ack-before-attempt')
+        late = self.case('consumed'); late_attempt = late.knowledge()['publication_attempts'][0]
+        for edit, code in [({'attempt': f.publication.ext('publication-attempt', 'foreign')}, 'observation-binding'),
+                           ({'start': 0, 'end': 0}, 'ack-before-attempt')]:
+            with self.subTest(stage='late-ack', edit=edit):
+                bad = f.event(late, 'ack', attempt=late_attempt,
+                    observation_edit=f.publication.observation_fields(**edit))
+                late._publication.schemas.check(bad)
+                self.rejected(late, bad, code)
         for edit, code in [({'consumer': 'foreign'}, 'observation-binding'),
                            ({'source': 'foreign'}, 'observation-binding'),
                            ({'payload_digest': 'sha256:' + '0' * 64}, 'observation-binding'),
@@ -333,8 +350,22 @@ class ProtectiveIntentTests(unittest.TestCase):
         self.rejected(no_receipt, f.event(no_receipt, 'receive'), 'intent-publication-receipt-required')
         received = self.case('received')
         self.rejected(received, f.event(received, 'publish'), 'intent-publication-prefix-frozen')
-        self.rejected(received, f.event(received, 'ack',
-            attempt=received.knowledge()['publication_attempts'][0]), 'intent-publication-prefix-frozen')
+        consumed = self.case('consumed')
+        self.rejected(consumed, f.event(consumed, 'publish'), 'intent-publication-prefix-frozen')
+        frozen_prefix, plan = received._prefix(), received.prepare('consume')
+        source, mapping = received._source, received._mapping
+        head = received._publication.head('execution')
+        late_ack = f.event(received, 'ack', attempt=received.knowledge()['publication_attempts'][0])
+        received._publication.schemas.check(late_ack)
+        late_result = received.apply(late_ack)
+        self.assertFalse(late_result['historical_replay'])
+        self.assertEqual(late_result['native']['receipt']['kind'], 'publication-receipt')
+        self.assertEqual(late_result['native']['knowledge'], 'succeeded')
+        self.assertEqual((received._prefix(), received.prepare('consume')), (frozen_prefix, plan))
+        self.assertEqual((received._source, received._mapping, received._publication.head('execution')),
+                         (source, mapping, head))
+        self.assertIsNone(received.knowledge()['final'])
+        self.assertEqual(received.history()[-1], late_ack)
         for stage, operation in [('mapped', 'publish'), ('published', 'receive')]:
             owner = self.case(stage); bad = f.event(owner, operation)
             bad['request']['entry'] = f.publication.ext('outbox', 'foreign')
@@ -369,6 +400,41 @@ class ProtectiveIntentTests(unittest.TestCase):
         self.assertFalse(final['historical_replay'])
         self.assertIsNotNone(unresolved.knowledge()['final'])
         self.assertFalse(any(unresolved.knowledge()['grants'].values()))
+        old_proof = f.read_envelope(unresolved); old_cut = unresolved._cut()
+        frozen_prefix, plan = unresolved._prefix(), unresolved.prepare('consume')
+        source, committed_final = copy.deepcopy(unresolved._source), copy.deepcopy(unresolved._final)
+        out = unresolved._publication.resolve(unresolved._mapping['outbox'], 'outbox')
+        heads = (unresolved._publication.head('execution'), unresolved._publication.head('projection'),
+                 unresolved._publication.watermark(out['route']))
+        late_ack = f.event(unresolved, 'ack', attempt=publication_attempt)
+        unresolved._publication.schemas.check(late_ack)
+        settled = unresolved.apply(late_ack)
+        self.assertFalse(settled['historical_replay'])
+        self.assertEqual((settled['native']['knowledge'], unresolved.knowledge()['publication']),
+                         ('succeeded', 'succeeded'))
+        self.assertEqual((unresolved._prefix(), unresolved.prepare('consume')), (frozen_prefix, plan))
+        self.assertEqual((unresolved._source, unresolved._final), (source, committed_final))
+        self.assertEqual((unresolved._publication.head('execution'),
+                          unresolved._publication.head('projection'),
+                          unresolved._publication.watermark(out['route'])), heads)
+        self.assertNotEqual(unresolved._cut()['native_history_digest'], old_cut['native_history_digest'])
+        self.rejected(unresolved, old_proof, 'progress-cut-proof', read=True)
+        rebound = f.read_envelope(unresolved)
+        fresh = unresolved.reconnect(rebound)
+        self.assertEqual(fresh['progress'], unresolved.view()['database']['records'][0])
+        self.assertFalse(any(fresh['grants'].values()))
+        conflicting = f.event(unresolved, 'ack', attempt=publication_attempt,
+            observation_edit=f.publication.observation_fields(result='failed'))
+        unresolved._publication.schemas.check(conflicting)
+        conflict_result = unresolved.apply(conflicting)
+        self.assertEqual((conflict_result['native']['knowledge'], unresolved.knowledge()['publication']),
+                         ('unknown', 'unknown'))
+        self.assertEqual((unresolved._prefix(), unresolved.prepare('consume')), (frozen_prefix, plan))
+        self.assertEqual((unresolved._source, unresolved._final), (source, committed_final))
+        self.assertEqual((unresolved._publication.head('execution'),
+                          unresolved._publication.head('projection'),
+                          unresolved._publication.watermark(out['route'])), heads)
+        self.rejected(unresolved, rebound, 'progress-cut-proof', read=True)
 
     def test_exact_replay_late_receive_and_historical_final_query(self):
         model = self.case(); exact = model.history()[-1]; before = model.snapshot()
@@ -402,14 +468,18 @@ class ProtectiveIntentTests(unittest.TestCase):
         self.rejected(model, conflict, 'intent-idempotency-conflict')
 
     def test_full_restore_valid_prefix_and_corrupt_raw_journals(self):
-        model = self.case(); raw = model.bootstrap(); expected = model.snapshot()
+        model = self.case()
+        late_ack = f.event(model, 'ack', attempt=model.knowledge()['publication_attempts'][0])
+        model._publication.schemas.check(late_ack)
+        model.apply(late_ack)
+        raw = model.bootstrap(); expected = model.snapshot()
         self.assertEqual(v.Model(**copy.deepcopy(raw)).snapshot(), expected)
         historical = v.resolve(raw, v.contract_inputs())
         self.assertEqual(historical, model.knowledge())
         self.assertTrue(historical['historical_protocol_snapshot'])
         self.assertIsNone(historical['source_bundle']); self.assertIsNone(historical['client_observation'])
         self.assertFalse(any(historical['grants'].values()))
-        prefix = copy.deepcopy(raw); prefix['history'].pop()
+        prefix = copy.deepcopy(raw); del prefix['history'][-2:]
         pending = v.Model(**prefix)
         self.assertEqual(len(pending.knowledge()['inbox_attempts']), 1)
         self.assertIsNone(pending.knowledge()['final'])
@@ -441,7 +511,7 @@ class ProtectiveIntentTests(unittest.TestCase):
     def test_before_and_after_commit_faults_for_every_phase(self):
         for stage, operation in [('initial', 'commit'), ('mapped', 'publish'),
                                  ('attempted', 'ack'), ('published', 'receive'),
-                                 ('received', 'consume')]:
+                                 ('received', 'consume'), ('consumed', 'ack')]:
             with self.subTest(operation=operation):
                 model = self.case(stage)
                 fields = ({'attempt': model.knowledge()['publication_attempts'][0]} if operation == 'ack'
@@ -548,17 +618,25 @@ class ProtectiveIntentTests(unittest.TestCase):
         self.assertLessEqual(len(v.p.common.canonical_json(ordinary)), 65536)
         capped = self.case('mapped')
         attempt = capped.apply(f.event(capped, 'publish'))['native']['attempt']
-        for _ in range(7):
+        for _ in range(6):
             self.assertEqual(capped.apply(f.event(capped, 'ack', attempt=attempt))
                              ['native']['knowledge'], 'succeeded')
-        self.assertEqual(len(capped.history()), 9)  # Commit plus eight publication envelopes.
-        self.rejected(capped, f.event(capped, 'ack', attempt=attempt), 'intent-publication-limit')
+        early_cap = v.clone(capped)
+        early_cap.apply(f.event(early_cap, 'ack', attempt=attempt))
+        self.assertEqual(len(early_cap.history()), 9)  # Commit plus eight publication envelopes.
+        self.rejected(early_cap, f.event(early_cap, 'ack', attempt=attempt), 'intent-publication-limit')
         for _ in range(8):
             self.assertEqual(capped.apply(f.event(capped, 'receive'))['native']['attempt']['kind'],
                              'inbox-attempt')
-        self.assertEqual(len(capped.history()), 17)
+        self.assertEqual(len(capped.history()), 16)
         self.assertEqual(len(capped.knowledge()['inbox_attempts']), 8)
         self.rejected(capped, f.event(capped, 'receive'), 'intent-inbox-limit')
+        late_ack = f.event(capped, 'ack', attempt=attempt)
+        capped._publication.schemas.check(late_ack)
+        self.assertEqual(capped.apply(late_ack)['native']['knowledge'], 'succeeded')
+        self.assertEqual(len(capped.history()), 17)
+        self.rejected(capped, f.event(capped, 'ack', attempt=attempt), 'intent-publication-limit')
+        self.rejected(capped, f.event(capped, 'publish'), 'intent-publication-prefix-frozen')
         self.assertLessEqual(len(capped._publication.history()), 64)
         self.assertLessEqual(sum(v.b.bounded(part, v.MAX_STATE, owned=True)
                                  for part in capped._parts()), v.MAX_STATE)

@@ -16,9 +16,12 @@ replays all source and native envelopes through the same lifecycle checks.
 One source mapping commit precedes bounded native publish/ack and receive/consume.
 Every operation keeps independent current writer, authorization/handling/Lease,
 fencing and protected observation checks. First receive requires a real publication
-attempt/receipt and freezes the publication prefix; receipt success is not a
-consumer permission. The fixed consuming plan binds that complete prefix and raw
-source. Final receipt/state/watermark share the actual native consuming transaction.
+attempt/receipt and freezes the consumer's publication prefix; receipt success is
+not a consumer permission. New publish stops after first receive. Protected late
+ack for an existing attempt remains appendable before or after final consumption;
+its independent knowledge cannot change the fixed prefix, consumer plan or final.
+The fixed consuming plan binds that complete prefix and raw source. Final
+receipt/state/watermark share the actual native consuming transaction.
 Historical queries use a disposable whole owner; live state/claims do not grow.
 
 Only actual final consumption enables `view()` and `reconnect(envelope)`. Client

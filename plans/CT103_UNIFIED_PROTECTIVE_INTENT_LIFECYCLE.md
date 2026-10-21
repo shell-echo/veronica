@@ -73,7 +73,11 @@ into a distinct native protocol transaction and atomic owner-state/Outbox.
 Publication attempts/receipts keep unknown/failed/conflicting knowledge and forbid
 blind resend. First receive requires an actual publication attempt and receipt,
 without treating receipt success as its authorization. After first receive the
-publication prefix is frozen; exact historical retries do not change state.
+publication prefix is frozen for the consumer plan; new publish actions stop,
+but valid late ack for an existing attempt remains independently appendable before
+or after final consumption. Its knowledge can converge or conflict without changing
+that prefix, consumer value or final. Count all publish/ack envelopes directly for
+the publication budget. Exact historical retries do not change state.
 Other native operation-specific writer, authorization/handling/Lease/fence and
 protected transport/ack/delivery predicates stay independent and unchanged.
 
@@ -95,7 +99,7 @@ consuming transaction or a transmitted PlatformEvent. Every reconnect checks all
 before gap or data output. Matching/absent/known-anchor cursors retain the finite
 snapshot semantics; unknown/rebound events, another stream and event ranges reject.
 Reads/retries are pure, outputs deeply detached, all grants false. Changed native
-knowledge invalidates the previous cut's projection/reconciliation proofs.
+knowledge, including late ack, invalidates the previous cut's projection/reconciliation proofs.
 
 Nineteen fixed complete state segments: thirteen raw CT98 components; material,
 mapping, final, all native mutable state excluding immutable schema mechanics,
@@ -125,7 +129,7 @@ observation, without an environment-independent wall-time promise. No fake nativ
 positive, validated snapshot shortcut or integrity/predicate elision is allowed.
 
 New 16-method suite must cover the replaced 32-method functional scope with equal
-or stronger source/value/transaction/guard, unknown/conflict/retry, fixed consumer
+or stronger source/value/transaction/guard, unknown/conflict/retry/late protected ack, fixed consumer
 plan, historical query/no-new-claim, fault-window, raw restore/corruption, all
 mutable caches/seals/bounds, 11 independent read predicates, cursor/anchor/source
 binding, deep alias and cut-refresh assertions. Use one genuine fixture and
@@ -191,3 +195,15 @@ Python AST but changes the private own-source input digest. Initial probe metric
 belong to the initial input lock; final current/no-Git16 must prove the corrected
 lock, including genuine all-stage observation and complete capacity assertions.
 No prior probe is represented as a rerun on the corrected source.
+
+Review correction before further source writes: independent semantic review found
+one P2 because the combined prefix freeze also discarded legitimate late BP04
+acknowledgement knowledge. Accepted ADR-BP04-001-R1 and native CT30 keep publication
+receipts independent of Inbox progress. Stop both affected full runs and preserve
+their interrupted results; do not count them as passes. Correct only the bounded
+ack admission/counting, unchanged consumer prefix/final, complete read-cut refresh,
+and matching late-ack/fault/restore coverage within the same16-method suite. Native
+CT30/CT07 smoke10 passed on unchanged native inputs and is retained only in that
+scope after exact input/harness comparison. New full current/no-Git runs and both
+independent exact-candidate reviews are required after refreeze. No new publish
+after Inbox, new source authority, bound increase or maturity claim is introduced.

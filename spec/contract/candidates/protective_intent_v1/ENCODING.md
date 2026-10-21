@@ -22,6 +22,16 @@ The internal material helper returns the material and that one initialized
 native owner; no compatibility overload or duplicated profile check remains.
 Private rejection precedence for multiply-invalid inputs is not stable.
 
+Restore journal list/tuple length17 and each event's original wrapper primitive
+budget (2MiB/depth48/100000 nodes/string262144) are checked before material
+construction. Native64KiB fragments and512KiB segmented envelopes remain
+independent original limits. The same native CT30 owner's
+envelope Schema then rejects structural errors before full CT98 replay. The
+journal is not a new aggregate JSON document: per-event depth/node/byte limits
+remain independent. No event is pre-applied, and no Schema verdict is retained.
+Schema-valid history still requires authentic source plus every original live
+apply check in order, including writer, binding, CAS, authorization and replay.
+
 Material still replays CT98 once and proves the exact current suspending Run row,
 publication intent, source transaction and protection proof. Route identity binds
 to that validated source. Mapping commit uses a distinct CT30 transaction and

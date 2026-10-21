@@ -113,6 +113,76 @@ class ConfigurationPreflightTests(unittest.TestCase):
                         v.Model(candidate, config, v.contract_inputs())
                 replay.assert_not_called()
 
+    def test_restore_journal_preflight_rejects_before_source_for_model_and_resolve(self):
+        source, config, _, _ = self.minimal_inputs()
+        self.assertIsNone(v.p.Model(copy.deepcopy(config)).head('execution'))
+        builder = f.publication.Builder(config)
+        valid = builder.envelope('commit', stream='execution',
+                                 route=config['routes'][0]['id'], expected=None)
+        builder.m.schemas.check(valid)  # A native-valid prefix, not an authenticated CT98 source.
+
+        class NeverCopy:
+            def __deepcopy__(self, memo):
+                raise AssertionError('journal copied before primitive rejection')
+
+        cycle = []; cycle.append(cycle)
+        deep = None
+        for _ in range(55): deep = [deep]
+        too_large = copy.deepcopy(valid); too_large['request']['value'] = 'x' * 66000
+        self.assertLess(v.b.bounded(too_large), v.b.MAX_EVENT_BYTES)
+        with self.assertRaises(v.ERRORS):
+            builder.m.schemas.check(too_large)  # CT01's original 64 KiB primitive limit.
+        malformed = copy.deepcopy(valid); malformed['request']['operation'] = 'foreign'
+        with self.assertRaises(v.ERRORS):
+            builder.m.schemas.check(malformed)
+        incomplete = {'request': copy.deepcopy(valid['request'])}
+        with self.assertRaises(v.ERRORS):
+            builder.m.schemas.check(incomplete)
+
+        cases = dict(outer_type={}, outer_count=[valid] * 18, primitive=[{1, 2}],
+                     copy_bomb=[NeverCopy()], cycle=[cycle], depth=[deep],
+                     string_limit=['x' * (v.b.MAX_STRING + 1)],
+                     nodes=[[None] * (v.b.MAX_NODES + 1)],
+                     expanded=[['x' * v.b.MAX_STRING] * 9],
+                     native_64k=[too_large], envelope_shape=[incomplete],
+                     envelope_schema=[malformed], later_schema=[valid, malformed],
+                     later_primitive=[valid, NeverCopy()])
+        wrapper_codes = dict(primitive=('composite-json-type', 0),
+                             copy_bomb=('composite-json-type', 0),
+                             cycle=('composite-cycle', 0),
+                             depth=('composite-structure-limit', 0),
+                             string_limit=('composite-string-limit', 0),
+                             nodes=('composite-structure-limit', 0),
+                             expanded=('composite-byte-limit', 0),
+                             later_primitive=('composite-json-type', 1))
+        for name, history in cases.items():
+            if name in wrapper_codes:
+                code, position = wrapper_codes[name]
+                with self.assertRaises(v.ERRORS) as bounded:
+                    v.b.bounded(history[position])
+                self.assertEqual(bounded.exception.code, code)
+            for entry in ('Model', 'resolve'):
+                with self.subTest(case=name, entry=entry):
+                    raw = dict(source=source, config=config, inputs=v.contract_inputs(), history=history)
+                    with patch.object(v.v, 'Model',
+                                      side_effect=AssertionError('CT98 replay before journal preflight')) as replay:
+                        def construct():
+                            if entry == 'Model': v.Model(**raw)
+                            else: v.resolve(raw, v.contract_inputs())
+                        if name in wrapper_codes:
+                            with patch.object(v.p, 'Model',
+                                              side_effect=AssertionError('native config before wrapper bound')) as native:
+                                with self.assertRaises(v.ERRORS) as caught:
+                                    construct()
+                            native.assert_not_called()
+                            self.assertEqual(caught.exception.code, wrapper_codes[name][0])
+                        else:
+                            with self.assertRaises(v.ERRORS) as caught:
+                                construct()
+                    if name.startswith('outer_'):
+                        self.assertEqual(caught.exception.code, 'intent-history-limit')
+                    replay.assert_not_called()
+
 
 class ProtectiveIntentTests(unittest.TestCase):
     @classmethod
@@ -446,6 +516,23 @@ class ProtectiveIntentTests(unittest.TestCase):
         self.assertEqual(caught.exception.code, 'intent-route')
         self.assertEqual(calls, [1])
 
+    def test_schema_valid_wrong_journal_replays_real_source_once(self):
+        initial = self.case('initial'); raw = initial.bootstrap()
+        wrong = f.event(initial)
+        wrong['request']['idempotency'] = 'ct105.invalid-commit-idempotency'
+        wrong['payload_digest'] = v.c.digest(wrong['request'])
+        initial._publication.schemas.check(wrong)  # Shape is valid; source binding is not.
+        raw['history'] = [wrong]
+        calls = []; actual_init = v.v.Model.__init__
+        def observed_source(owner, *args, **kwargs):
+            calls.append(1)
+            return actual_init(owner, *args, **kwargs)
+        with patch.object(v.v.Model, '__init__', observed_source):
+            with self.assertRaises(v.ERRORS) as caught:
+                v.Model(**raw)
+        self.assertEqual(caught.exception.code, 'intent-source-binding')
+        self.assertEqual(calls, [1])
+
     def test_phase_writer_identity_route_cas_and_prefix_freeze(self):
         initial = self.case('initial'); mapped = self.case('mapped')
         with self.assertRaises(v.ERRORS) as caught:
@@ -609,6 +696,7 @@ class ProtectiveIntentTests(unittest.TestCase):
         self.assertIsNone(historical['source_bundle']); self.assertIsNone(historical['client_observation'])
         self.assertFalse(any(historical['grants'].values()))
         prefix = copy.deepcopy(raw); del prefix['history'][-2:]
+        prefix['history'] = tuple(prefix['history'])
         pending = v.Model(**prefix)
         self.assertEqual(len(pending.knowledge()['inbox_attempts']), 1)
         self.assertIsNone(pending.knowledge()['final'])

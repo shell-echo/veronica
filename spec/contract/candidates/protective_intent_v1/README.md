@@ -2,6 +2,7 @@
 
 The [lifecycle plan](../../../../plans/CT103_UNIFIED_PROTECTIVE_INTENT_LIFECYCLE.md)
 and [configuration preflight plan](../../../../plans/CT104_NATIVE_CONFIG_PREFLIGHT.md)
+plus [journal preflight plan](../../../../plans/CT105_RESTORE_JOURNAL_PREFLIGHT.md)
 govern one current private implementation for source mapping, publication
 knowledge, Inbox/final consumption and minimal client observation. Four earlier
 implementation directories are replaced; no compatibility wrapper or historical
@@ -18,6 +19,11 @@ stages share one full native CT30 owner and its canonical envelope journal.
 `prepare('consume')`, `history()`, `bootstrap()`, `snapshot()` and `knowledge()`.
 Config lineage/scope/actor must match that exact source. Bootstrap restoration
 replays all source and native envelopes through the same lifecycle checks.
+Each restore event retains its original primitive budget and is checked against
+the same native owner's envelope Schema before CT98 replay. Structural validity
+issues no command authority: real source replay and every original apply guard
+remain mandatory. The outer journal accepts list or tuple, at most17 events;
+no tighter whole-journal primitive/depth/node limit or trusted verdict is added.
 
 One source mapping commit precedes bounded native publish/ack and receive/consume.
 Every operation keeps independent current writer, authorization/handling/Lease,
@@ -39,14 +45,15 @@ bound read proofs. Reads are pure and all outputs are deeply detached.
 
 Nineteen complete segments, thirteen raw, retain full source/material/mapping/final,
 every mutable native field and complete presentation/own inputs. Aggregate16MiB
-plus equal typed seals; original64KiB client/native documents,128-record and native
-history/budget limits stay unchanged. No second wrapper journal/claim index or
+plus equal typed seals; wrapper2MiB per-event, native64KiB primitive fragments,
+512KiB segmented envelopes, client64KiB documents,128-record and native history/
+budget limits stay unchanged. No second wrapper journal/claim index or
 selective source cache is persisted. See [encoding](ENCODING.md).
 
 Run `python3 -I -S -B spec/contract/candidates/protective_intent_v1/run.py tests`
 with the existing admitted tools. `smoke` selects three meaningful integration
-methods. The full suite contains18 unique methods covering the replaced32-method
-functional scope plus configuration preflight. Fast negative-only sentinels prove
+methods. The full suite contains20 unique methods covering the replaced32-method
+functional scope plus configuration and journal preflight. Fast negative-only sentinels prove
 zero source replays for rejected profiles; genuine success, native B rejection,
 trusted route identity and restore still use actual native source validation.
 

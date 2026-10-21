@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT105 恢复 journal 结构预检](CT105_RESTORE_JOURNAL_PREFLIGHT.md)
+`in_progress / journal-preflight`：在真实 CT98 回放前复用逐事件原有限制及同一原生 owner 的 Schema 拒绝畸形恢复日志；结构有效仍须完整来源重建和逐事件独立校验。物理 fencing、暂停完成与完整 Run 仍开放。
+
 [CT104 原生配置预检](CT104_NATIVE_CONFIG_PREFLIGHT.md)
 `accepted / native-config-preflight-closed`：复用唯一原生 CT30 owner，在完整 CT98 回放前拒绝无效配置和 raw 绑定不一致；raw 预检不认证来源，可能成功的构造仍完整重建一次，route ID 由真实来源核对。当前／无 Git 全新完整18/18，原 CT30／CT07 全新各5/5，实际子进程／父进程／协调器均0；两位未参与实现者独立审查均P1/P2/P3=0/0/0。19完整段／16MiB、原生事务、late ack、恢复与11项读取谓词保持。三个阶段完成，本切片剩余0项；物理旧 owner fencing 生产者、暂停完成及完整 Run／全局最新性仍开放。
 

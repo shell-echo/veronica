@@ -87,7 +87,7 @@ def bound(parts):
 def route(reference):
     return 'ct103.route:' + c.digest([reference['kind'], reference['id']])
 
-def material(source, config):
+def material(source, config, history):
     parts = source_parts(source)
     need(sum(b.bounded(x, MAX_STATE) for x in parts) <= MAX_STATE, 'intent-source-limit')
     need(type(source['history']) is list and len(source['history']) == 1, 'intent-single-protection-event')
@@ -107,6 +107,8 @@ def material(source, config):
          {key: value for key, value in config['routes'][0].items() if key != 'id'} ==
          dict(source='execution', destination='projection', purpose='publish protective suspension', external_idempotency=None),
          'intent-route')
+    for envelope in history:
+        publication.schemas.check(envelope)  # Shape rejection only; apply still validates every restored command.
     owner = v.Model(**copy.deepcopy(source))  # Transient full source replay, never an input state/cache.
     state = owner.execution()
     need(len(owner._mappings) == 1, 'protection-source-A-required')
@@ -151,7 +153,9 @@ class Model:
         b.bounded(inputs); b.bounded(config)
         need(same(inputs, contract_inputs()), 'intent-contract-inputs')
         need(type(history) in (list, tuple) and len(history) <= 17, 'intent-history-limit')
-        self._material, self._publication = material(source, config)
+        for envelope in history:
+            b.bounded(envelope)
+        self._material, self._publication = material(source, config, history)
         self._source, self._inputs = copy.deepcopy(source), copy.deepcopy(inputs)
         self._mapping, self._final, self._presentation = None, None, None
         self._seal()

@@ -1,5 +1,8 @@
 # CT104 Native configuration preflight
 
+Current restore journal ingress is being refined by
+[CT105](CT105_RESTORE_JOURNAL_PREFLIGHT.md); prior results retain their input scope.
+
 ## Status, phases and ownership
 
 `accepted / native-config-preflight-closed`. The owner authorizes this finite audit,

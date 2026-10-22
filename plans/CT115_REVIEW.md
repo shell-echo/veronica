@@ -32,9 +32,26 @@ The seventeen-file frozen manifest, exact input/whitelist, local links and diff
 whitespace pass. Earlier unchanged canonical self-test evidence is reused in
 its original scope. No native runtime or physical fencing test is claimed.
 
-Exact-candidate authority/reliability and semantic independent reviews and
-candidate git show --check are pending. Principal owns the record, current
-selection, documentation reconciliation and final integration.
+The authority/reliability review reports P1/P2/P3=0/0/0 and confirms distinct owner
+authorization, package-external expected trust, complete record binding and the
+absence of implicit lock migration or maturity promotion. The semantic review
+initially reports 0/0/1: one plan sentence described the initial absent-record
+audit in present tense. Principal corrected it to refer explicitly to the audit
+before issuance. Both reviewers checked the same exact corrected candidate;
+final authority/reliability and semantic conclusions are each 0/0/0. No required
+finding remains. The semantic reviewer independently ran current and no-Git
+strict accepted CLI successfully; both reviewers read the original validation
+logs. Their correction recheck used only the one-sentence delta and reused
+unaffected evidence. Neither changed tracked files, and all commands have ended.
+
+Principal checked all nine paths, the sixty-five-line record, unchanged canonical
+and verifier bytes, external tuple cells and the full actual result set. The
+corrected candidate passes git show --check. Final closure only changes five
+result reports; the seventeen frozen package files and selected trust inputs
+remain exactly reviewed/tested. Final path/link/whitespace/source checks complete
+the combination; no extra full test run is claimed. All in-scope work is closed,
+with standard owner-authorized commit/push/ref-equality handoff. Principal retains
+responsibility for the final selection, record and integration.
 Both reviewers must be uninvolved in this lifecycle implementation and examine
 the same exact source commit; they do not write tracked content or delegate.
 

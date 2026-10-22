@@ -2,7 +2,7 @@
 
 ## Status, phases and ownership
 
-`in_progress / independent-review`. Finite phases: acceptance-condition audit
+`accepted / r28-blueprint-acceptance-closed`. Three completed finite phases: acceptance-condition audit
 and indexed plan; record issuance, external trust/selection and validation;
 exact-candidate independent dual review, authorized commits/nonforce push and
 ref equality. Principal alone writes all files and owns integration/acceptance.
@@ -162,4 +162,23 @@ Python3.13.16 Darwin arm64, stdlib only. Earlier unaffected CT114 integrity/
 self-tests and prose semantic review are reused in their original scope; no
 native runtime, executable domain conformance or physical fencing tests reran.
 Owned scratch retains the export, exact source hashes and actual logs.
-Exact-candidate independent authority/reliability and semantic reviews are pending.
+Independent authority/reliability review reports P1/P2/P3=0/0/0. The semantic
+review identified one nonblocking P3: the initial audit's absent-record statement
+used present tense despite completed issuance. That sentence now explicitly
+describes the preissuance audit. Both uninvolved reviewers checked the exact
+corrected candidate and report final P1/P2/P3=0/0/0; no required finding remains.
+They performed no tracked writes and ended all commands. The semantic reviewer
+also independently ran current/no-Git strict accepted CLI successfully; its
+later single-sentence review reused that unaffected evidence, not another run.
+
+Principal personally checked the full nine-path change, exact record/proposal,
+independent trust inputs, actual twenty-eight validation outcomes and both
+reviews. Corrected candidate git show --check passes. Final closure changes
+only the five current result reports; record, external tuple and all seventeen
+package files stay frozen. Source hashes, selection/tuple cells, paths, links
+and final whitespace/commit checks establish the final combination without
+rerunning unaffected tests. All validation/delegated processes have ended.
+The finite acceptance scope has zero remaining implementation/validation/review
+items. Repository commit/nonforce push/ref equality complete the authorized
+handoff; architecture acceptance still supplies no downstream implementation
+or maturity result.

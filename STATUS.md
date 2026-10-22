@@ -1,7 +1,7 @@
 # Veronica 项目状态
 
 [CT115 r28 架构正式接受](plans/CT115_R28_BLUEPRINT_ACCEPTANCE.md)
-`in_progress / independent-review`：已按仓库所有者本次明确授权分别固定包外预期信任输入、发行唯一r28接受记录，并将新后继工作的当前架构选择指向r28；精确绑定见下方“当前已接受架构与信任输入”。当前／无Git实际接受消费与原r27输入检查共3项通过，25项负向按预期拒绝；15个规范成员／58项ADR及verifier保持原字节，独立双审进行中。现有Contract显式锁仍保持r27，其运行证明不自动升级为r28。
+`accepted / r28-blueprint-acceptance-closed`：已按仓库所有者本次明确授权分别固定包外预期信任输入、发行唯一r28接受记录，新后继工作的当前已接受架构选择为r28；精确绑定见下方“当前已接受架构与信任输入”。当前／无Git实际接受消费与原r27输入检查共3项通过，25项负向按预期拒绝；15个规范成员／58项ADR及verifier保持原字节，独立双审最终各P1/P2/P3=0/0/0，计划审计时态P3已关闭，片内剩余0。现有Contract显式锁仍保持r27，其运行证明不自动升级为r28；下一片独立锁定r28并推进真实writer分配／准入生产者，物理fencing及完整暂停仍开放。
 
 [CT114 Workspace writer 与写 Lease 架构候选](plans/CT114_WORKSPACE_WRITE_AUTHORITY_BLUEPRINT_CANDIDATE.md)
 `accepted / blueprint-candidate-delivery-closed`：审计确认可达层没有 Workspace writer／写 Lease 权威分配生产者，有限切片已交付独立 r28 架构候选，明确单次 merge 的 assignment、Run 工作准入、BP04权威资源键／Lease-use、holder Binding、单次消费与真实fence边界。当前／无 Git 完整性和自测通过，未接受消费按预期拒绝，r27精确接受校验通过；15成员、56原ADR payload字节保持及58有效ADR核验通过，独立双审各0/0/0。18项文字案例是架构审查，未执行域符合性或物理fencing测试；片内剩余0。CT114证据范围保持候选交付阶段；r28正式接受由CT115单独治理。现有Contract／runtime／保护性拒绝及r27显式锁保持，后继真实生产者接入、完整集合／checkpoint／暂停完成仍待后续。

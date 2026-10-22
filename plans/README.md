@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT115 r28 架构正式接受](CT115_R28_BLUEPRINT_ACCEPTANCE.md)
-`in_progress / independent-review`：按仓库所有者本次明确授权建立包外信任元组和唯一r28接受记录，当前新后继架构选择已对齐；规范内容／verifier／58项ADR保持。当前／无Git实际接受消费与原r27检查共3项通过，25项负向按预期拒绝，独立双审进行中；既有Contract的r27锁不自动迁移。
+`accepted / r28-blueprint-acceptance-closed`：按仓库所有者明确授权完成包外信任绑定、唯一r28接受记录和当前选择对齐，规范内容／verifier／58项ADR保持。当前／无Git实际接受消费与原r27检查共3项通过，25项负向按预期拒绝，独立双审最终各0/0/0，审计时态P3已关闭，片内剩余0。既有Contract的r27锁不自动迁移；后继独立锁定r28并实现实际生产／消费，架构接受不代表运行或物理fencing通过。
 
 [CT114 Workspace writer 与写 Lease 架构候选](CT114_WORKSPACE_WRITE_AUTHORITY_BLUEPRINT_CANDIDATE.md)
 `accepted / blueprint-candidate-delivery-closed`：独立 r28 Blueprint 候选已明确单次 merge 的 Workspace assignment、当前 Run 工作准入、BP04 权威资源键／Lease-use、唯一 writer 及实际 fencing／单次消费边界。15规范成员、56原ADR payload字节保持及58有效ADR核验通过；当前／无 Git 完整性和自测通过，未接受消费两端按预期拒绝，原r27精确接受校验通过。18项文字架构案例经独立双审，各P1/P2/P3=0/0/0，不是已执行域符合性；主会话核对冻结源与五报告，片内剩余0。该项范围是候选交付，正式接受由CT115单独治理；Contract／runtime及r27显式锁保持，真实生产者／认证／物理fencing和完整暂停仍待后续。

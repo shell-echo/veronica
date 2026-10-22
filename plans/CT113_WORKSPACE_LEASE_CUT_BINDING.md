@@ -67,7 +67,10 @@ Capability/profile, Provider/configuration and policy. Require the presented
 holder to match the original activation's declared holder; equality is a bounded
 identity constraint, never proof of physical Run execution assignment.
 
-Bound the complete supplied input before reconstruction/copy. Reconstruct one
+Bound the complete supplied input before reconstruction/copy under explicit
+MAX_STATE32MiB with owned tuple counting; native schemas still reject unsupported
+config/proof/event containers and retain their primitive bounds. Both list and
+tuple complete histories are admitted equivalently. Reconstruct one
 actual CT33 owner from the complete config/history; require the initial native
 plan/activate prefix and preserve its original32-command/native budgets. Validate
 the supplied exact-current proof with native check_use. Positive results are
@@ -110,6 +113,9 @@ receipt and all no-grants/unknowns, detachment/repeat and full raw reconstructio
 current native revoke, stale/changed proof, original Run-only cut, corrupted or
 duplicate journal, native-valid mismatched configs/intent/holder, unexpected
 native check results and native failure must reject without actual mutation.
+Verify equivalent genuine list/tuple cuts through the public entry and explicit
+whole-input bounds before native construction. A structural/budget probe is not
+a native-valid large-journal positive or a wider native-capacity claim.
 Use real native positives; sentinels/fault injection are negative-only. Test
 scope/actor/purpose encodings and native schema rejection independently. Selected
 negative helper checks may reuse a genuinely verified immutable source context;
@@ -161,3 +167,8 @@ Audit and independently indexed scope are complete; implementation is in progres
 No validation pass or independent review is claimed yet. The narrowing from authoritative
 Workspace Lease assignment to supplied-cut compatibility is explicit above;
 implementation, verification, review and delivery remain.
+
+Review identified an inconsistent default JSON-only input prebound for the
+admitted tuple journal. Affected native validation was stopped without a pass
+claim. The explicit whole-input ceiling/tuple treatment above and corresponding
+regression checks must pass exact-source re-review before acceptance.

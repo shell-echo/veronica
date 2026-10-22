@@ -1340,11 +1340,17 @@ class SuspensionTests(unittest.TestCase):
         recovered = copy.deepcopy(restored._source._workspace,
                                   {id(restored._source._workspace.schemas): restored._source._workspace.schemas})
         restored_before = restored.snapshot()
+        tuple_cut = dict(config=copy.deepcopy(cut['config']),
+                         history=tuple(copy.deepcopy(cut['history'])),
+                         proof=copy.deepcopy(cut['proof']))
+        tuple_before = copy.deepcopy(tuple_cut)
+        self.assertEqual(restored._workspace_lease(tuple_cut, provenance, claim, envelope),
+                         expected_lease)
         self.assertEqual(restored.fenced_workspace_merge(identity, claim, recovered, envelope,
-                                                          workspace_lease=copy.deepcopy(cut)), expected)
+                                                          workspace_lease=tuple_cut), expected)
         self.assertEqual((restored.snapshot(), f.construction(restored),
-                          workspace.workspace_state(recovered)),
-                         (restored_before, raw_before, consumer_before))
+                          workspace.workspace_state(recovered), tuple_cut),
+                         (restored_before, raw_before, consumer_before, tuple_before))
 
         builder.apply('revoke')
         stale_current = dict(config=copy.deepcopy(cut['config']), history=builder.m.history(),
@@ -1457,6 +1463,50 @@ class SuspensionTests(unittest.TestCase):
         rejected(no_proof_shape, 'schema')
         bad_proof_shape = copy.deepcopy(cut); bad_proof_shape['proof'] = {}
         rejected(bad_proof_shape, 'schema')
+        # owned=True admits tuple/set structure to the wrapper's bounded pass;
+        # the exact config binding and CT33's JSON schema still reject these.
+        non_json_config = copy.deepcopy(cut); non_json_config['config']['purpose'] = {'foreign'}
+        with self.assertRaises(v.g.r.Rejection) as native_error:
+            v.g.r.Model(non_json_config['config'])
+        self.assertEqual(native_error.exception.code, 'json-type')
+        rejected(non_json_config, 'protection-workspace-lease-binding')
+        non_json_proof = copy.deepcopy(cut); non_json_proof['proof']['token'] = {'foreign'}
+        with self.assertRaises(v.g.r.Rejection) as native_error:
+            v.g.r.Model(cut['config'], cut['history']).check_use(non_json_proof['proof'])
+        self.assertEqual(native_error.exception.code, 'json-type')
+        rejected(non_json_proof, 'json-type')
+        non_json_event = copy.deepcopy(cut)
+        non_json_event['history'][0]['request']['reason'] = {'foreign'}
+        with self.assertRaises(v.g.r.Rejection) as native_error:
+            v.g.r.Model(non_json_event['config'], non_json_event['history'])
+        self.assertEqual(native_error.exception.code, 'json-type')
+        rejected(non_json_event, 'json-type')
+
+        # These invalid raw inputs probe only the outer expanded-byte budget;
+        # neither is a native-valid large CT33 journal.
+        shared = 'x' * v.p.MAX_STRING
+        above_default = dict(cut, extra=[shared] * 9)
+        expanded = dict(cut, extra=[shared] * 129)
+        actual_bound, bounded_args, admitted_sizes = v.p.bounded, [], []
+        def checked_bound(value, limit=v.p.MAX_EVENT_BYTES, owned=False):
+            if value is above_default or value is expanded:
+                bounded_args.append((limit, owned))
+            size = actual_bound(value, limit, owned=owned)
+            if value is above_default: admitted_sizes.append(size)
+            return size
+        with patch.object(v.p, 'bounded', side_effect=checked_bound), \
+             patch.object(v.g.r, 'Model', side_effect=AssertionError('CT33 copied before bound')) as constructor:
+            with self.assertRaises(v.ERRORS) as shape_error:
+                model._workspace_lease(above_default, provenance, claim, envelope)
+            with self.assertRaises(v.p.Rejection) as bounded_error:
+                model._workspace_lease(expanded, provenance, claim, envelope)
+        self.assertEqual(shape_error.exception.code, 'protection-workspace-lease-input')
+        self.assertEqual(bounded_error.exception.code, 'composite-byte-limit')
+        self.assertEqual(bounded_args, [(v.MAX_STATE, True)] * 2)
+        self.assertEqual(len(admitted_sizes), 1)
+        self.assertGreater(admitted_sizes[0], v.p.MAX_EVENT_BYTES)
+        self.assertLess(admitted_sizes[0], v.MAX_STATE)
+        constructor.assert_not_called()
 
         wrong_holder = next(ref for ref in cut['config']['holders']
                             if ref != provenance['resource']['activation_proof']['holder'])

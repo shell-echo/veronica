@@ -151,7 +151,9 @@ binds this current logical owner/activation, produced Workspace head and complet
 seed/fork basis, command and envelope. Its deterministic technical-operation
 subject and payload Digest differ from the original Run-only subject. All other
 Resource config fields and the activation's declared holder must match the
-validated construction. Real native reconstruction and `check_use` verify the
+validated construction. The complete input has an explicit32MiB bound before
+copy/reconstruction, admitting list/tuple journals under unchanged native schemas
+and limits. Real native reconstruction and `check_use` verify the
 complete supplied journal and exact-current proof. Only a genuine current
 `lease-not-positive` is reported as a negative predicate; other failures reject.
 

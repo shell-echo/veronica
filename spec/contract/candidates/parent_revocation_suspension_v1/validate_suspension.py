@@ -180,7 +180,7 @@ class Model:
 
     def _workspace_lease(self, raw, provenance, ownership, envelope):
         """Check one supplied bounded-use cut, never a physical writer assignment."""
-        p.bounded(raw)
+        p.bounded(raw, MAX_STATE, owned=True)
         need(type(raw) is dict and set(raw) == {'config', 'history', 'proof'}, 'protection-workspace-lease-input')
         history = raw['history']
         need(type(history) in (list, tuple) and 2 <= len(history) <= 32 and

@@ -156,7 +156,10 @@ is the native reference for that intent under the exact identity
 `ct113:workspace-merge:` plus its journal Digest; payload_digest is the intent's
 native Digest. This is a new bounded config slot, never expansion of CT97 intent.
 
-Input is bounded before native reconstruction. The complete journal has its
+Input is bounded before native reconstruction under the explicit32MiB whole-input
+limit with native tuple counting; list/tuple histories are equivalent, while
+native config/proof/event JSON schemas and primitive limits remain unchanged.
+The complete journal has its
 native plan/activate prefix, at most32 commands and all unchanged native limits.
 The actual CT33 owner checks its current proof and bounded positive-use predicate;
 only semantic `lease-not-positive` qualifies a negative observation. Stale/changed

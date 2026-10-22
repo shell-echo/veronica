@@ -26,7 +26,8 @@ Digest sha256:459a0a606f5578b01a1415e6fd2f25a9b9d0da086e48512b5f0bece10a436fba:
 fifteen canonical members, all fifty-eight effective ADR identity/Digest bindings
 in local order, empty replacement declaration, and unchanged portable verifier.
 CT114's two independent reviews were both P1/P2/P3=0/0/0; its architecture content
-has no required open finding. This audit confirms no record exists yet.
+has no required open finding. The initial audit confirmed that no record existed
+before issuance.
 
 The repository owner's current instruction explicitly authorizes formal
 acceptance of that r28 candidate, independent review, commit and push. Under

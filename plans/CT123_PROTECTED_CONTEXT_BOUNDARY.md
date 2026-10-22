@@ -183,3 +183,10 @@ is reused only after exact unchanged source comparison. Full new current/no-Git2
 each and original CT07 targeted3 are running, not yet counted as passed. Exact
 committed source dual review and acceptance pending. No scope deviation. Source
 acceptance and actual authorized Git delivery/ref equality remain separate.
+
+Required replay finding: independent reviewers reproduced that changed native
+envelope or BP04 tail could receive historical knowledge at the same request.
+Static auxiliary binding now precedes the historical return; current read remains
+independent of new mutation permission. The interrupted full runs are not passing
+results. Regression, fresh affected full validation and exact fixed-source dual
+review remain pending; source acceptance is not yet claimed.

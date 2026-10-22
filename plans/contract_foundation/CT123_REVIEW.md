@@ -16,3 +16,10 @@ actual results, exact committed source dual review and acceptance pending.
 No physical endpoint/global source authentication, multi-endpoint fence ack,
 durable concurrency, cross-owner obligation completion or higher maturity is
 claimed. Source acceptance and actual authorized Git delivery are separate.
+
+Required replay finding: independent reviewers reproduced that changed native
+envelope or BP04 tail could receive historical knowledge at the same request.
+Static auxiliary binding now precedes the historical return; current read remains
+independent of new mutation permission. The interrupted full runs are not passing
+results. Regression, fresh affected full validation and exact fixed-source dual
+review remain pending; source acceptance is not yet claimed.

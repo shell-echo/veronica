@@ -411,13 +411,33 @@ class BoundaryTests(unittest.TestCase):
         self.assertEqual(owner.snapshot(), before)
         self.assertEqual(owner.history(), journal)
         self.assertEqual(owner.publication(), publication)
+        changed_native = copy.deepcopy(event)
+        changed_native['native']['request']['idempotency'] = 'ct123-altered-native-replay'
+        self.assertEqual(c.common.canonical_json(changed_native['request']),
+                         c.common.canonical_json(event['request']))
+        self.reject(owner, changed_native)
+        self.assertEqual(owner._replays, native_replays)
+        self.assertEqual(owner.snapshot(), before)
+        self.assertEqual(owner.history(), journal)
         changed = copy.deepcopy(event)
         changed['request']['ownership'] = '2'
         self.reject(owner, reauthorize(changed))
         self.reject(owner, boundary_event(owner, identity='ct123-other-claim'))
         other = self.owner()
         fence = boundary_event(other, b.FENCE, identity='ct123-shared-id')
-        other.install_fence(copy.deepcopy(fence))
+        first_fence = other.install_fence(copy.deepcopy(fence))
+        self.assertEqual(other.install_fence(copy.deepcopy(fence)),
+                         dict(first_fence, historical=True, fresh=False))
+        fence_before, fence_journal = other.snapshot(), other.history()
+        fence_replays = copy.deepcopy(other._replays)
+        changed_tail = copy.deepcopy(fence)
+        changed_tail['bp04_tail'] = [copy.deepcopy(self.bp04_revoke_event)]
+        self.assertEqual(c.common.canonical_json(changed_tail['request']),
+                         c.common.canonical_json(fence['request']))
+        self.reject(other, changed_tail)
+        self.assertEqual(other.snapshot(), fence_before)
+        self.assertEqual(other.history(), fence_journal)
+        self.assertEqual(other._replays, fence_replays)
         self.reject(other, boundary_event(other, b.CONSUME, identity='ct123-shared-id'))
 
     def test_full_five_event_restore_and_invalid_journal_orders(self):

@@ -230,6 +230,13 @@ class Model(v.Model):
         q = event['request']
         common.identity_parts([VERSION, 'idempotency', q['idempotency']])
         self._auth(event, read=True)
+        # Immutable auxiliary input remains part of exact replay. These checks
+        # grant no new mutation and do not require a historical cut to be current.
+        if operation == CONSUME:
+            need(c.digest(event['native']) == self._admissions['use']['payload']['merge_digest'] and
+                 event['native']['request'] == q['merge'], 'boundary-exact-native-envelope')
+        elif operation == FENCE:
+            need(c.digest(event['bp04_tail']) == q['tail_digest'], 'boundary-exact-fence-tail')
         old = self._claims.get(q['idempotency'])
         if old is not None:
             need(old['digest'] == command_digest(q) and
@@ -269,8 +276,7 @@ class Model(v.Model):
         if old is not None:
             return old
         tail = event['bp04_tail']
-        need(c.digest(tail) == q['tail_digest'] and (not self._resource_tail or tail == self._resource_tail),
-             'boundary-fence-tail')
+        need(not self._resource_tail or tail == self._resource_tail, 'boundary-fence-tail')
         full = list(self._boundary_source['history']) + tail
         need(len(full) <= 5, 'boundary-fence-resource-limit')
         use = self._admissions['use']
@@ -315,8 +321,7 @@ class Model(v.Model):
         lease, binding = self._resource['lease'], self._resource['binding']
         need(self._current == active and q['expected'] == active['ref'], 'boundary-current-active')
         need(q['work_admission'] == self._admissions['work']['ref'] and
-             q['use_admission'] == self._admissions['use']['ref'] and q['merge'] == use['merge'] and
-             c.digest(event['native']) == use['merge_digest'] and event['native']['request'] == q['merge'],
+             q['use_admission'] == self._admissions['use']['ref'] and q['merge'] == use['merge'],
              'boundary-exact-command')
         need(lease['payload']['state'] == 'positive' and q['lease'] == lease['ref'] == use['lease'] and
              q['holder_binding'] == binding['ref'] == use['holder_binding'] and

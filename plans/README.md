@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT122 BP04 一次性 Workspace Lease-use](CT122_BP04_LEASE_USE_ADMISSION.md)
+`in_progress / validation-and-independent-review`：同一CT119 BP04 owner真实消费CT121 work admission／active／完整命令，复核current Lease／Binding／代次／token后发行一次性use／义务／intent，并用最小同key逻辑撤销验证先后序。不授实际写入或物理fence；实现／实际链路probe完成，七文件冻结／45锁／90导出核对；完整验证／独立双审和授权Git交付待完成。
+
 [CT121 Execution 一次性 Workspace 工作准入](CT121_EXECUTION_WORK_ADMISSION.md)
 `accepted / execution-work-admission-closed`：同一原CT06 owner真实消费active／完整merge及当前资格／ownership，原子提交一次性准入／义务／intent，与限制同序，未决义务阻止正向旧证明绕过confirm／close。最终当前／无Git完整各20/20、本次原CT06及核心定向各3/3通过，七文件冻结／40锁／85导出；旧CT12022/22、CT11922/22、CT11822/22、CT11735/35两端仅按未变范围复用。精确候选独立双审各P1/P2/P3=0/0/0，主会话核对最终组合，实现／源码审查剩余0；源码接受与实际Git交付分开。不授BP04 use或实际写权，后继为BP04一次性Lease-use及实际merge／fence／义务收敛。
 

@@ -1,6 +1,6 @@
 # CT56 当前 Contract 组合差距登记
 
-[CT110](../CT110_DISPATCH_JOURNAL_LEASE_SOURCE_COMPATIBILITY.md) 正在补齐所提供完整 CT32 journal 到真实锚定／撤销 Resource cut 的逐条 Lease guard 兼容性；不认证实际 producer、物理派发或跨 owner 时间顺序，保留合法旧正向知识。
+[CT110](../CT110_DISPATCH_JOURNAL_LEASE_SOURCE_COMPATIBILITY.md) 已补齐完整提供 CT32 journal 与实际锚定／撤销 Resource cut 的逐条 Lease guard 兼容性。真实原生基线已复现正确尾记录掩盖较早异源 guard；修复后全部 begin／observe／reconcile 在读取时各经实际 CT33 校验一次，完整 typed guard 相等且末条匹配当前撤销态，合法旧正向知识保留。当前／无 Git 定向各4/4、下游真实生命周期各1/1，实际子／父／协调器0，独立双审各0/0/0。原16方法／helpers、未传 dispatch 路径、报告结构／版本／未知／零权限、原生限制及78段32MiB／下游19段16MiB保持，无新owner／journal／缓存／逐命令索引，未称完整18／20重跑。三个阶段完成、切片剩余0项。这不认证 producer、不证明实际 CT33 派发、物理执行或旧命令相对 revoke 的跨 owner 时间顺序；全局最新性、Workspace／全部写边界、完整 Lease／effects、物理 fencing、checkpoint／暂停完成仍开放。
 
 [CT109](../CT109_REVOKED_DISPATCH_KNOWLEDGE_RESOLUTION.md) 已有限接通完整原生 config／journal 到现有 resolver 的只读知识 cut 解析。真实 CT32 恢复当前知识、真实 CT98 恢复当前 A／ownership 来源，真实 CT33 dispatch_guard 全量核对末条已提交知识命令与当前撤销 Resource；无 live dispatch／apply、新 event／attempt 或输入／状态修改。原未知项、source_bundle=None／projection=None及零权限保持，完整 body digest 绑定两份精确来源 cut。当前／无 Git 定向各3/3、下游真实生命周期各1/1，实际子／父／协调器0，独立双审各0/0/0。原14测试及除 resolver 外原函数保持，78段32MiB／下游19段16MiB及原生限制不变，无新owner／journal／缓存，未称完整16／20重跑。三个阶段完成、切片剩余0项。最后 guard 一致不证明此前每次物理派发、完整 effects／Lease／写边界或旧 owner 已隔离；合法早 prefix 仅为不同历史 cut，未提供 later tail／全局最新、Workspace fence、checkpoint／暂停完成仍开放。
 

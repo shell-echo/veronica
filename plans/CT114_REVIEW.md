@@ -2,8 +2,10 @@
 
 ## Review boundary
 
-The deliverable is an unaccepted standalone r28 Blueprint Candidate. The accepted
-r27 architecture, its record/trusted tuple and all Contract/runtime locks stay
+The deliverable is the lifecycle-neutral standalone r28 Blueprint Candidate.
+Formal acceptance/current selection are governed separately by
+[CT115](CT115_R28_BLUEPRINT_ACCEPTANCE.md) and [STATUS](../STATUS.md). This slice
+left r27 architecture, its record/trusted tuple and all Contract/runtime locks
 unchanged. The new package defines architectural allocation and consumption
 obligations; no live write producer, authenticated physical endpoint or actual
 fence is implemented. Passing repository review cannot confer Blueprint acceptance.
@@ -57,8 +59,10 @@ cannot confer Blueprint acceptance or change the remaining boundary below.
 
 ## Remaining boundary
 
-An exact owner-issued AcceptanceRecord and package-external trusted tuple are
-required before downstream consumption of r28. Separately indexed Contract work
+CT115 separately issues the owner-authorized exact AcceptanceRecord and external
+trusted tuple for r28; they are required for downstream accepted consumption.
+This review's absent-record failures describe candidate-stage evidence only.
+Separately indexed Contract work
 must then implement and verify real assignment, current work/Lease-use admissions,
 holder authentication and physical mutation/fence ordering. The current protective
 denial remains the only implemented selected Workspace merge behavior. Full-tree

@@ -11,9 +11,13 @@ uninvolved reviewers assess authority/reliability and semantics independently;
 no child delegation. Execution baseline is temporarily locked in visible task
 context. Repository acceptance of this slice never accepts a Blueprint.
 
+Formal acceptance and the current selected architecture are governed separately
+by [CT115](CT115_R28_BLUEPRINT_ACCEPTANCE.md) and [STATUS](../STATUS.md). This
+plan's input/evidence statements below describe its candidate-only delivery scope.
+
 ## Applicable authority and audited reach
 
-The sole accepted architecture remains veronica-blueprint-kernel-v1-revision-0027,
+This candidate-only slice consumed accepted veronica-blueprint-kernel-v1-revision-0027,
 Digest sha256:512cccee277e01769339737c2bec5d4a507d50c578376d4be53e006ab43261fd,
 authority veronica-repository-owner, AcceptanceRecord
 aa65ed48-1462-4711-990a-7f85ee1ee00a, record Digest
@@ -131,8 +135,8 @@ verify. Current and candidate-only no-Git integrity/self-tests pass (four exit0)
 both explicit accepted-consumption attempts reject the absent candidate record
 as expected (two exit1). The unchanged r27 exact trusted tuple passes (exit0).
 Source whitelist, local links, Python syntax, diff whitespace and unchanged
-Contract/tool/accepted-package bytes pass. Eighteen architecture prose cases are
-ready for semantic review; they were not executed as domain conformance. No long
+Contract/tool/accepted-package bytes pass. Eighteen architecture prose cases were
+semantically reviewed; they were not executed as domain conformance. No long
 native suite was rerun. Environment: isolated offline Python3.13.16 Darwin arm64,
 stdlib only. Nonreport byte manifest/export and actual logs are retained in
 owned untracked scratch. Independent authority/reliability and semantic reviews
@@ -148,4 +152,6 @@ their path/link/whitespace and source-manifest checks complete repository
 acceptance. Existing current/no-Git results remain valid because their sixteen
 source files are unchanged; no repeated full test run is claimed. All delegated
 writers/reviewers and validation processes have ended. Slice scope has zero
-remaining items; r28 formal acceptance and runtime implementation remain separate.
+remaining items. CT115 governs formal acceptance separately; runtime production
+and enforcement remain subsequent work. The two absent-record rejection results
+above describe the candidate stage, not the current accepted package.

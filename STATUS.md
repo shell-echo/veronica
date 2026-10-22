@@ -1,7 +1,10 @@
 # Veronica 项目状态
 
+[CT115 r28 架构正式接受](plans/CT115_R28_BLUEPRINT_ACCEPTANCE.md)
+`in_progress / independent-review`：已按仓库所有者本次明确授权分别固定包外预期信任输入、发行唯一r28接受记录，并将新后继工作的当前架构选择指向r28；精确绑定见下方“当前已接受架构与信任输入”。当前／无Git实际接受消费与原r27输入检查共3项通过，25项负向按预期拒绝；15个规范成员／58项ADR及verifier保持原字节，独立双审进行中。现有Contract显式锁仍保持r27，其运行证明不自动升级为r28。
+
 [CT114 Workspace writer 与写 Lease 架构候选](plans/CT114_WORKSPACE_WRITE_AUTHORITY_BLUEPRINT_CANDIDATE.md)
-`accepted / blueprint-candidate-delivery-closed`：审计确认可达层没有 Workspace writer／写 Lease 权威分配生产者，有限切片已交付独立 r28 架构候选，明确单次 merge 的 assignment、Run 工作准入、BP04权威资源键／Lease-use、holder Binding、单次消费与真实fence边界。当前／无 Git 完整性和自测通过，未接受消费按预期拒绝，r27精确接受校验通过；15成员、56原ADR payload字节保持及58有效ADR核验通过，独立双审各0/0/0。18项文字案例是架构审查，未执行域符合性或物理fencing测试；片内剩余0。r27仍是唯一已接受架构，现有Contract／runtime／保护性拒绝保持；r28正式接受和后继真实生产者接入、完整集合／checkpoint／暂停完成仍待后续。
+`accepted / blueprint-candidate-delivery-closed`：审计确认可达层没有 Workspace writer／写 Lease 权威分配生产者，有限切片已交付独立 r28 架构候选，明确单次 merge 的 assignment、Run 工作准入、BP04权威资源键／Lease-use、holder Binding、单次消费与真实fence边界。当前／无 Git 完整性和自测通过，未接受消费按预期拒绝，r27精确接受校验通过；15成员、56原ADR payload字节保持及58有效ADR核验通过，独立双审各0/0/0。18项文字案例是架构审查，未执行域符合性或物理fencing测试；片内剩余0。CT114证据范围保持候选交付阶段；r28正式接受由CT115单独治理。现有Contract／runtime／保护性拒绝及r27显式锁保持，后继真实生产者接入、完整集合／checkpoint／暂停完成仍待后续。
 
 [CT113 Workspace merge 写意图与 Lease cut 绑定](plans/CT113_WORKSPACE_LEASE_CUT_BINDING.md)
 `accepted / workspace-lease-cut-binding-closed`：已有保护性拒绝入口可核验独立受保护CT33 cut与真实父逻辑ownership／activation、Workspace完整构造及完整命令的精确范围兼容性。原生当前正向／撤销proof分别记录，旧Run-only Lease、错配及stale来源拒绝；真实Workspace不写，原未知项／零权限保持。当前／无Git CT98定向各2/2、下游真实生命周期各1/1，实际子／父／工具退出0，独立双审各P1/P2/P3=0/0/0。原21测试／helpers、无keyword路径及其它runtime函数保持；原预算不变，无新owner／journal／缓存，未称完整23／20重跑。三个阶段完成、片内剩余0。独立config的当前性仅相对提供journal，权威Workspace写Lease分配、物理writer、全局仲裁、完整集合／checkpoint及暂停完成仍未决。
@@ -259,22 +262,29 @@ ProductionReadiness 与独立批准；每次使用重读当前证明，保留不
 
 ## 当前已接受架构与信任输入
 
-唯一后继消费入口是 [r27 standalone package](spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0027/README.md)。
-其 15 个 canonical members 和 56 个 effective ADR 自包含，不依赖历史包或 Git 数据库。
+新后继实施的唯一当前架构选择是 [r28 standalone package](spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0028/README.md)。
+其 15 个 canonical members 和 58 个 effective ADR 自包含，不依赖历史包或 Git 数据库。
 
 | 绑定 | 当前选择 |
 |---|---|
-| BlueprintRevision | `veronica-blueprint-kernel-v1-revision-0027` |
-| Blueprint Digest | `sha256:512cccee277e01769339737c2bec5d4a507d50c578376d4be53e006ab43261fd` |
+| BlueprintRevision | `veronica-blueprint-kernel-v1-revision-0028` |
+| Blueprint Digest | `sha256:459a0a606f5578b01a1415e6fd2f25a9b9d0da086e48512b5f0bece10a436fba` |
 | Package-external authority | `veronica-repository-owner` |
-| AcceptanceRecord identity | `aa65ed48-1462-4711-990a-7f85ee1ee00a` |
-| Record Digest | `sha256:a1249776b956fb20aa271fd44a624a5593f7825d0077b4088467a88ed7ddb895` |
+| AcceptanceRecord identity | `247ced43-ce08-470b-953f-957b022ede7d` |
+| Record Digest | `sha256:5c95fdb742268f1e5a680638633ea20d58f89b747339d7a718050e801e202f55` |
 
-这些外部信任输入来自仓库所有者对精确已审查方案的确认；本文件只记录该选择，不能自行制造
-接受或信任。实际记录在该 package 的 `ACCEPTANCE_RECORD`，不属于 canonical member。
+本次仓库所有者明确授权正式接受精确已审查 r28 候选。本文件按该授权先独立固定包外
+预期信任绑定，再发行实际记录；消费时显式提供该元组，不能从待信任记录中自取预期值。
+本文件记录 owner 的委托接受动作，不能凭目录、Git、校验器或审查结论自行制造接受。
+实际非规范记录是该 package 内唯一的 [ACCEPTANCE_RECORD](spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0028/ACCEPTANCE_RECORD)。
+当前协议不声称密码学签名或独立身份认证。
 
-r26 及更早包均保留原始字节；它们不是 r27 的运行时 base、resolver 或权威输入。
-r27 的 54 个继承 ADR payload 原样保留，新增 ADR-BP00-009-R1 和 ADR-BP01-009-R1。
+所有 r28 canonical bytes、身份与 Digest 均保持候选原样，新增接受记录不进入 Blueprint Digest。
+r28 完整保留 56 个原 ADR payload，新增 ADR-BP01-010-R1 和 ADR-BP04-010-R1，明确单次
+Workspace merge 的 assignment、工作／Lease-use 准入与 fencing 义务；正式接受只提供架构权威输入。
+r27 及更早包／记录保持不可变，仍可供已有显式锁消费；当前架构选择不迁移这些锁、不追认
+既有 runtime 已实现 r28，也不撤销它们的原接受。新后继切片必须独立锁定 r28、核对适用
+语义并验证接入，不能根据 revision 数字自动升级、fallback 或合并历史包。
 
 ## 交付和验证
 
@@ -286,7 +296,7 @@ r27 的 54 个继承 ADR payload 原样保留，新增 ADR-BP00-009-R1 和 ADR-B
   本轮交付已接受并关闭，没有剩余动作。完整发现及修正见 [审查记录](plans/architecture_completion_draft/REVIEW.md)。
 - [当前可行性汇总](feasibility/tf00/remaining_v1/REPORT.md) 选择 **T1-T7=pass**，
   每项只在其受限范围成立。该报告是原 r24 输入下的不可变研究记录，其旧 BP05 下一步描述已完成，
-  不作为当前架构状态；新状态以本文件和 r27 为准。所有实验调用已消费，禁止自动重跑。
+  不作为当前架构状态；新状态以本文件的显式当前架构选择为准。所有实验调用已消费，禁止自动重跑。
 - 本轮交付已本地提交；所有者已授权换机提交与推送。当前分支、备份和环境恢复方式见
   [换机交接](plans/REPOSITORY_HANDOFF.md)，最新远端同步情况由 Git refs 核对。
   既有无关 `.f4-research-capture-parent/` 未改动，并作为迁移备份保存。

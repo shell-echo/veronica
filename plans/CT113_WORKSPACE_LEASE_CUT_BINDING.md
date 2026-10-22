@@ -2,7 +2,7 @@
 
 ## Status, phases and ownership
 
-`in_progress / workspace-lease-cut-binding`. Three finite phases: audit/indexed plan;
+`accepted / workspace-lease-cut-binding-closed`. Three finite phases: audit/indexed plan;
 implementation and affected validation; independent dual review and authorized
 commits/nonforce push/remote equality. Principal owns architecture, runtime,
 integration, launcher/pins and reports. The delegated test writer exclusively owns
@@ -161,14 +161,17 @@ observation, durable transport/concurrency, performance targets or higher
 Contract/Application/Gate/production maturity. Full nested provenance checks
 remain costly. Protected cut compatibility alone never closes these unknowns.
 
-## Current result
+## Verified result, deviations and remaining risks
 
-Audit and independently indexed scope are complete; implementation is in progress.
-No validation pass or independent review is claimed yet. The narrowing from authoritative
-Workspace Lease assignment to supplied-cut compatibility is explicit above;
-implementation, verification, review and delivery remain.
+All three finite phases are complete; no item remains inside this slice.
+Fresh current/no-Git selected2/2 each (880.930s/875.416s), downstream genuine
+lifecycle selected1/1 each (674.157s/682.091s), actual native/parent/tool exits0;
+uninvolved dual reviews each P1/P2/P3=0/0/0. Principal checked all conditions and
+five closing reports. Original21 tests/helpers, no-keyword path, other functions,
+limits and no-grants remain; no fresh full23/20 run is claimed.
 
-Review identified an inconsistent default JSON-only input prebound for the
-admitted tuple journal. Affected native validation was stopped without a pass
-claim. The explicit whole-input ceiling/tuple treatment above and corresponding
-regression checks must pass exact-source re-review before acceptance.
+The audit narrowing to supplied-cut compatibility was made before source writes;
+no unrecorded deviation or required finding remains. The
+[verification/review](contract_foundation/CT113_REVIEW.md) records current evidence.
+All non-goals above remain, particularly authoritative Workspace Lease/physical
+writer assignment, global currentness/arbitration, complete coverage and suspension.

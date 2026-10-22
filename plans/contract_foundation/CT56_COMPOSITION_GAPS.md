@@ -1,6 +1,6 @@
 # CT56 当前 Contract 组合差距登记
 
-[CT113](../CT113_WORKSPACE_LEASE_CUT_BINDING.md) 正在有限接入 Workspace merge 写意图与独立受保护 CT33 cut 的范围兼容性检查；不扩大 CT97 Run-only intent，不把独立 config／journal 的当前性当成原资源的全局 Lease。权威 Workspace 分配、物理 writer／全写边界及暂停完成继续开放；本轮验证／双审待完成。
+[CT113](../CT113_WORKSPACE_LEASE_CUT_BINDING.md) 已有限接通选定merge写意图与独立受保护CT33完整cut的范围兼容性：精确父ownership／activation、Workspace seed／fork／head及命令／envelope摘要派生bounded subject／payload，其余Resource字段与原构造及声明holder严格匹配；真实native check_use核对当前正／负proof，stale、原Run-only或错配来源不发回执。当前／无Git各2/2、下游各1/1，实际子／父／工具0，独立双审各0/0/0；原21方法／helpers、无keyword路径／其它函数及预算保持，无新owner／journal／缓存，未称完整23／20重跑，片内剩余0。正向独立cut可与原CT97撤销态共存，因此仅称supplied-journal-only compatibility，实际Workspace仍不写、全部未知／零权限保持。权威写Lease／物理writer分配、全局current／跨journal仲裁、完整写／Lease／effects、checkpoint与暂停完成仍开放。
 
 [CT112](../CT112_PROTECTIVE_WORKSPACE_MERGE_DENIAL.md) 已有限接入同一真实suspending父／精确逻辑ownership／已产生Workspace目标的保护性merge拒绝。完整原生Workspace状态含identities／bindings／replays须匹配来源；复用CT92／96请求绑定和真实CT07副本apply，只有副本实际merged后才生成明确counterfactual且实际workspace_applied=False的回执。当前／无Git定向各3/3、下游各1/1，实际子／父／工具0，独立双审各0/0/0；原19方法／helpers及全部旧runtime函数保持，原预算保持，无新owner／journal／缓存，未称完整21／20重跑。三个阶段完成、片内剩余0。审计把原BP04写fencing方向收缩为BP01保护性拒绝：原Lease仅覆盖run.activate／run.continue-wait，未提供Workspace写Lease或物理writer映射。裸CT07／其它入口、全部写边界、完整Lease／effects、checkpoint、整树fencing和暂停完成仍开放。
 

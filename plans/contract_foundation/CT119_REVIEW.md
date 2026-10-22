@@ -3,8 +3,8 @@
 ## Boundary and ownership
 
 Main owns requirements, architecture, runtime, Schema, launcher and integration.
-The delegated writer owns only the new tests. Two uninvolved reviewers will
-independently inspect the same exact committed candidate. Accepted r28 governs
+The delegated writer owned only the new tests and has stopped. Two uninvolved reviewers
+independently inspected the same exact committed source candidate. Accepted r28 governs
 the new profile; all preceding native sources and explicit locks remain unchanged.
 
 This profile inherits the original BP04 scope owner rather than introducing a
@@ -18,18 +18,26 @@ The issued technical Lease/Binding do not activate BP01 or admit work/use/write.
 Main inspected the runtime, Schema, launcher and all22 test methods/assertions.
 An early actual complete-chain probe passed same-owner current/journal, exact
 Lease/Binding bounds, precommit atomicity, historical retry, complete restore and
-unchanged source pending. Fresh original BP04 planning/current, historical replay
-and restoration regression pass3/3 with actual coordinator exit0.
+unchanged source pending. Final frozen-source current/no-Git suites each actually
+pass22/22 with child/launcher/coordinator exit0. Fresh original BP04 planning/
+current, historical replay and restoration regressions pass3/3 with actual
+coordinator exit0. Interrupted partial runs are not counted as complete successes.
+Both independent decisions have full-shape rehashed key/source/command negatives;
+native-produced zero-version holder/policy pending rejects at allocation. All
+detachment, full restoration, fault and typed integrity assertions pass.
 
 Seven new component files are frozen;30 exact producer/helper pins and original
 sources/Blueprint/tool locks remain unchanged. Prior CT118 current/no-Git22/22
-and CT11735/35 are reused only for their unchanged source/tool scope. The scoped
-75-file no-Git source/Blueprint export uses the original admitted tools, not a
-standalone tool or whole-project export. Scope/path/link/syntax/pin checks and
-git diff --check pass. Current and no-Git full22-method validations are running;
-interrupted partial runs are not complete successes. Exact-candidate independent
-dual review/source acceptance remain pending. Actual authorized Git delivery and
-remote-ref equality are separate task-evidence results.
+and CT11735/35 are reused only for their unchanged source/tool scope, not fresh
+old full suites. The scoped75-file no-Git source/Blueprint export uses the original
+admitted tools, not a standalone tool or whole-project export. Scope/path/link/
+syntax/pin checks and git diff --check pass. Independent authority/security/
+reliability and semantic/architecture reviews of the same exact committed source
+candidate each report P1/P2/P3=0/0/0, zero writes and all commands ended. Main
+reconciled source, assertions, actual evidence and both reviews; committed source
+accepted and implementation/source review remaining0. Only five reports close
+afterward, with all seven tested files and30 upstream pins unchanged. Actual
+authorized Git delivery and remote-ref equality are separate task-evidence results.
 
 ## Remaining boundary
 

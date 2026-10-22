@@ -2,10 +2,11 @@
 
 ## Status and ownership
 
-`in_progress / validation-and-independent-review`. Main owns requirements, architecture, runtime,
-Schema, launcher, integration and reports. A delegated writer may own only the
-new test file after explicit handoff. Two uninvolved reviewers independently
-review the same exact committed candidate; no child delegation. Source acceptance,
+`accepted / workspace-pending-allocation-closed`. Main owns requirements, architecture, runtime,
+Schema, launcher, integration and reports. The delegated writer owned only the
+new test file after explicit handoff and has stopped. Two uninvolved reviewers independently
+reviewed the same exact committed source candidate, each P1/P2/P3=0/0/0 with
+zero writes and all commands ended; no child delegation. Source acceptance,
 validation and review are distinct from authorized push and actual ref equality.
 Execution baseline is temporarily locked in visible task context.
 
@@ -157,8 +158,14 @@ Main implemented and inspected the full runtime, Schema, launcher and all22 test
 methods/assertions. The early actual pending -> allocation probe passed same-owner
 journal/current, exact lifecycle revision2 versus Lease generation/token1,
 precommit atomicity, historical retry, complete restore and unchanged source
-pending. Fresh original BP04 planning/current, historical replay and restoration
-regressions pass3/3 with actual coordinator exit0 through the new loader.
+pending. Final frozen-source current and scoped no-Git suites each pass22/22 with
+actual child/launcher/coordinator exit0. Fresh original BP04 planning/current,
+historical replay and restoration regressions pass3/3 through the new loader,
+with actual coordinator exit0. Interrupted partial runs are not used as complete
+successes. Full-shape rehashed key/source/command counterexamples cover both
+independent decisions; genuine native-produced pending with zero-version holder/
+policy rejects at allocation. Constructor/output detachment, three-event restore,
+both faults, orphan retention and typed seals pass without positive native mocks.
 
 Seven new component files are frozen;30 exact producer/helper pins and original
 sources/Blueprint/tool locks remain unchanged. Prior CT118 current/no-Git22/22
@@ -166,7 +173,10 @@ and CT11735/35 are reused only after comparing their complete seven-file source
 sets and admitted tool inputs, not as fresh old full suites. Path/link/syntax/pin
 checks and git diff --check pass. The scoped75-file no-Git source/Blueprint export
 uses the independently admitted original tools, not a standalone tool/project
-export. Current and no-Git complete22-method validations are running; interrupted
-partial runs have no final success claim. Source acceptance and exact-candidate
-independent dual review remain pending. Actual Git delivery/ref equality remains
-a separate task-evidence result.
+export. No old state machine duplication, dependency or input migration is added.
+Both uninvolved exact-source-candidate reviews report P1/P2/P3=0/0/0, zero writes
+and all commands ended. Main reconciled original invariants, all changes, actual
+assertions/results and both reviews. Committed source is accepted within this
+finite boundary; implementation/source review remaining0. Only five reports close
+afterward; unchanged tested-source evidence remains valid. Actual Git delivery/ref
+equality remains a separate task-evidence result.

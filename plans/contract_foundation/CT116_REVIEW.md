@@ -5,8 +5,9 @@
 The finite deliverable is an unissued r28-bound BP04 namespace claim/current
 producer. Existing CT07 Workspace and CT33 Resource writers/locks remain unchanged.
 Principal owns runtime, schema, architecture and integration; a delegated writer
-owns only the new tests and has stopped writing. Two uninvolved reviewers will
-assess the same exact source candidate for authority/reliability and semantics.
+owns only the new tests and has stopped writing. Two uninvolved reviewers
+independently assessed the same exact source candidate for authority/reliability
+and semantics.
 
 The new owner consumes an actual native fork and fresh native read with complete
 source closure, plus separately protected exact BP03 claim authorization. Source
@@ -37,7 +38,15 @@ bytes, with no parallel validator or cache; the added regression rejects numeric
 boolean aliases1/true, true/1 and false/0. Both final complete23-test suites ran
 after this fix; earlier22-test runs do not substitute for final evidence.
 Raw inputs retain native primitive64KiB/depth limits and one applied namespace
-event. Exact-candidate independent dual review and delivery closeout are pending.
+event. Independent authority/security/reliability review and independent semantic/
+architecture review each return P1/P2/P3=0/0/0 on the same exact candidate. Both
+reviewers inspected the real native path, stable key, separate authorization,
+transaction/replay/restore boundaries and the scoped evidence. Neither wrote
+source or reran long tests; all their commands have ended. No required finding
+remains. Main verified both verdicts, final12-path scope and all7 frozen nonreport
+hashes; the five closing reports do not change tested behavior. The three finite
+phases are complete and in-slice remaining items are zero. The repository
+deliverable is accepted without promoting its maturity or broadening its claims.
 
 ## Remaining boundary
 

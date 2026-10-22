@@ -1,7 +1,7 @@
 # Veronica 项目状态
 
 [CT116 Workspace 资源键 claim 生产者](plans/CT116_WORKSPACE_RESOURCE_SCOPE_PRODUCER.md)
-`in_progress / independent-review`：已接受r28下新增有限BP04 namespace claim／current生产者，真实复用原CT07 fork／fresh read，独立核对受保护claim授权；单一稳定key映射／幂等／未发送intent在同一事务提交。最终当前／无Git完整各23/23通过，原CT07定向3/3在未变原生源范围继续有效；主会话复现并关闭JSON布尔／数字封存别名缺陷，两端完整重测通过。原CT07／CT33及其它r27锁保持；精确候选独立双审及交付待完成。此片不发pending assignment、Lease或写权限，实际writer／认证／物理fencing与完整暂停仍待后继。
+`accepted / workspace-resource-scope-producer-closed`：已接受r28下交付有限BP04 namespace claim／current生产者，真实复用原CT07 fork／fresh read，独立核对受保护claim授权；单一稳定key映射／幂等／未发送intent在同一事务提交。最终当前／无Git完整各23/23通过，原CT07定向3/3在未变原生源范围继续有效；JSON布尔／数字封存别名已复现修复并完整重测。精确候选独立权威／可靠性和语义双审各P1/P2/P3=0/0/0，主会话核对最终组合，三个阶段完成、片内剩余0。原CT07／CT33及其它r27锁保持；此片不发pending assignment、Lease或写权限。后继须核对pending对该owner key／current的真实消费及BP04前驱／absence来源，实际writer／认证／物理fencing与完整暂停仍开放。
 
 [CT115 r28 架构正式接受](plans/CT115_R28_BLUEPRINT_ACCEPTANCE.md)
 `accepted / r28-blueprint-acceptance-closed`：已按仓库所有者本次明确授权分别固定包外预期信任输入、发行唯一r28接受记录，新后继工作的当前已接受架构选择为r28；精确绑定见下方“当前已接受架构与信任输入”。当前／无Git实际接受消费与原r27输入检查共3项通过，25项负向按预期拒绝；15个规范成员／58项ADR及verifier保持原字节，独立双审最终各P1/P2/P3=0/0/0，计划审计时态P3已关闭，片内剩余0。现有Contract显式锁仍保持r27，其运行证明不自动升级为r28；下一片独立锁定r28并推进真实writer分配／准入生产者，物理fencing及完整暂停仍开放。

@@ -2,12 +2,12 @@
 
 ## Status, phases and ownership
 
-`in_progress / independent-review`. Finite phases: actual-reach audit and indexed
+`accepted / workspace-resource-scope-producer-closed`. Finite phases: actual-reach audit and indexed
 plan; implementation and bounded validation; exact-candidate independent dual
 review and authorized commits/nonforce push/ref equality. Principal owns all
-architecture, runtime implementation, integration and reports. After handoff a
-delegated test writer exclusively owned tests/test_workspace_scope.py and has stopped. Two uninvolved
-reviewers independently assess authority/reliability and semantics. A completed
+architecture, runtime implementation, integration and reports. The delegated
+test writer exclusively owned tests/test_workspace_scope.py and has stopped. Two uninvolved
+reviewers independently assessed authority/reliability and semantics. A completed
 read-only audit contributes code locations only. No child delegation. Execution
 baseline is temporarily locked in visible task context, never content authority.
 
@@ -165,5 +165,15 @@ this guard protects every entry, the final23 tests were rerun completely in both
 environments after the fix. Earlier22-test runs are superseded for this source.
 Primitive bounds and the one-event limit remain unchanged. Source paths/links,
 syntax, exact native pins, original-source preservation and git diff --check pass.
-No positive native mock or added dependency. Exact-candidate independent dual
-review, final report closeout and authorized commit/push/ref equality remain.
+No positive native mock or added dependency. Two uninvolved reviewers independently
+reviewed the same exact source candidate: authority/security/reliability and
+semantics each P1/P2/P3=0/0/0, with no required finding. They inspected actual
+source/Schema/positive native assertions and scoped logs; neither reran long
+tests or wrote code. All delegated writing and review commands have ended.
+Main confirmed both reviews, complete12-path scope, final7-file source hashes,
+upstream preservation and the five closing reports. The three finite phases
+are complete, with no in-slice remaining item. Final report-only closure preserves
+all tested nonreport bytes; source test evidence remains valid. Repository
+acceptance is limited to this deliverable, not issued Contract or platform
+acceptance. Authorized delivery/ref-equality checks stay in task evidence rather
+than becoming domain inputs or a tracked Git history.

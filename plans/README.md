@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT116 Workspace 资源键 claim 生产者](CT116_WORKSPACE_RESOURCE_SCOPE_PRODUCER.md)
-`in_progress / independent-review`：已实现 pending assignment 前缺失的 BP04 key claim：真实原生 Workspace fork／fresh read与独立受保护授权约束同一稳定namespace，初始映射／幂等／未发送intent原子提交。最终当前／无Git完整各23/23、未变原生源定向3/3通过；JSON布尔／数字封存别名已复现修复并完整重测。绑定已接受r28，原CT07／CT33 writer及r27锁保持，不授予Lease／assignment／写权限。精确候选独立双审和交付待完成。
+`accepted / workspace-resource-scope-producer-closed`：交付 pending assignment 前缺失的 BP04 key claim：真实原生 Workspace fork／fresh read与独立受保护授权约束同一稳定namespace，初始映射／幂等／未发送intent原子提交。最终当前／无Git完整各23/23、未变原生源定向3/3通过；JSON布尔／数字封存别名已复现修复并完整重测，精确候选独立双审各P1/P2/P3=0/0/0，主会话核对最终组合。三个阶段完成、片内剩余0。绑定已接受r28，原CT07／CT33 writer及r27锁保持，不授予Lease／assignment／写权限；后继核对pending的真实消费与BP04前驱／absence来源。
 
 [CT115 r28 架构正式接受](CT115_R28_BLUEPRINT_ACCEPTANCE.md)
 `accepted / r28-blueprint-acceptance-closed`：按仓库所有者明确授权完成包外信任绑定、唯一r28接受记录和当前选择对齐，规范内容／verifier／58项ADR保持。当前／无Git实际接受消费与原r27检查共3项通过，25项负向按预期拒绝，独立双审最终各0/0/0，审计时态P3已关闭，片内剩余0。既有Contract的r27锁不自动迁移；后继独立锁定r28并实现实际生产／消费，架构接受不代表运行或物理fencing通过。

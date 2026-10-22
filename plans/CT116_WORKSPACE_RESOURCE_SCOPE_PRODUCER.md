@@ -2,7 +2,10 @@
 
 ## Status, phases and ownership
 
-`accepted / workspace-resource-scope-producer-closed`. Finite phases: actual-reach audit and indexed
+`accepted / workspace-resource-scope-producer-closed` records committed source
+acceptance, validation and closed independent source review. Authorized Git
+delivery/ref equality is a separate step whose actual result belongs to task
+evidence. Finite phases: actual-reach audit and indexed
 plan; implementation and bounded validation; exact-candidate independent dual
 review and authorized commits/nonforce push/ref equality. Principal owns all
 architecture, runtime implementation, integration and reports. The delegated
@@ -171,9 +174,12 @@ semantics each P1/P2/P3=0/0/0, with no required finding. They inspected actual
 source/Schema/positive native assertions and scoped logs; neither reran long
 tests or wrote code. All delegated writing and review commands have ended.
 Main confirmed both reviews, complete12-path scope, final7-file source hashes,
-upstream preservation and the five closing reports. The three finite phases
-are complete, with no in-slice remaining item. Final report-only closure preserves
+upstream preservation and the five closing reports. Implementation, validation
+and independent source review are complete, with no remaining implementation or
+source-review item. Final report-only closure preserves
 all tested nonreport bytes; source test evidence remains valid. Repository
 acceptance is limited to this deliverable, not issued Contract or platform
-acceptance. Authorized delivery/ref-equality checks stay in task evidence rather
+acceptance. A report-closeout temporal P3 was corrected by distinguishing
+committed source acceptance from the separate Git delivery step; the source
+verdicts remain valid. Authorized delivery/ref-equality checks stay in task evidence rather
 than becoming domain inputs or a tracked Git history.

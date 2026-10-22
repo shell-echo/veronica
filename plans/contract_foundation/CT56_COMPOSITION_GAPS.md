@@ -1,6 +1,6 @@
 # CT56 当前 Contract 组合差距登记
 
-[CT116](../CT116_WORKSPACE_RESOURCE_SCOPE_PRODUCER.md) 已交付r28下先于pending assignment的BP04 Workspace资源键初始claim／current生产者：真实原生fork／fresh read和独立受保护claim授权共同约束同一稳定namespace，Resource／命令／配置不能换槽；claim、幂等和未发送intent在一个有限owner事务提交。最终当前／无Git完整各23/23、未变原生源定向3/3通过；JSON封存别名已复现修复并完整重测，精确候选独立双审各0/0/0，主会话核对最终组合，三个阶段完成、片内剩余0，既有native／锁不变。保护性完整来源与namespace journal仍是fixture前提；此片不认证全局absence/current，不发assignment、Lease-use或实际写权限。后继核对BP01 pending对该owner key／current的真实消费、Run归属／完整操作及BP04前驱／absence来源，再推进allocation／active和实际准入；认证／物理fencing／完整暂停仍开放。
+[CT116](../CT116_WORKSPACE_RESOURCE_SCOPE_PRODUCER.md) 已交付r28下先于pending assignment的BP04 Workspace资源键初始claim／current生产者：真实原生fork／fresh read和独立受保护claim授权共同约束同一稳定namespace，Resource／命令／配置不能换槽；claim、幂等和未发送intent在一个有限owner事务提交。最终当前／无Git完整各23/23、未变原生源定向3/3通过；JSON封存别名已复现修复并完整重测，精确候选独立双审各0/0/0，主会话核对最终组合，实现与源码审查剩余0，既有native／锁不变；仓库内接受与Git交付核对已分开，收口时序P3据此更正，远端结果留在本次任务证据。保护性完整来源与namespace journal仍是fixture前提；此片不认证全局absence/current，不发assignment、Lease-use或实际写权限。后继核对BP01 pending对该owner key／current的真实消费、Run归属／完整操作及BP04前驱／absence来源，再推进allocation／active和实际准入；认证／物理fencing／完整暂停仍开放。
 
 [CT115](../CT115_R28_BLUEPRINT_ACCEPTANCE.md) 已按仓库所有者明确授权正式接受r28：唯一非规范接受记录与包外独立预期信任元组精确绑定，当前新后继架构选择以根STATUS为准。规范成员／verifier／58项ADR及旧接受包保持；当前／无Git实际接受消费与原r27检查共3项通过，25项负向按预期拒绝，独立双审最终各0/0/0，审计时态P3已关闭，片内剩余0。已有Contract的r27锁未迁移；后继独立锁定r28，实现writer分配、Run工作／Lease-use生产者与认证消费，再证明实际mutation/fence排序。完整集合／checkpoint／暂停完成仍开放。
 

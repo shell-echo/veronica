@@ -44,9 +44,12 @@ reviewers inspected the real native path, stable key, separate authorization,
 transaction/replay/restore boundaries and the scoped evidence. Neither wrote
 source or reran long tests; all their commands have ended. No required finding
 remains. Main verified both verdicts, final12-path scope and all7 frozen nonreport
-hashes; the five closing reports do not change tested behavior. The three finite
-phases are complete and in-slice remaining items are zero. The repository
-deliverable is accepted without promoting its maturity or broadening its claims.
+hashes; the five closing reports do not change tested behavior. Implementation,
+validation and independent source review are complete, with no remaining item
+in those scopes. A report-closeout temporal P3 was corrected by explicitly
+separating committed source acceptance from authorized Git delivery/ref-equality;
+the actual delivery result belongs to task evidence. Repository source acceptance
+does not promote maturity or broaden claims.
 
 ## Remaining boundary
 

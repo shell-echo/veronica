@@ -2,10 +2,11 @@
 
 ## Status and ownership
 
-`in_progress / independent-review`. Main owns requirements, architecture, runtime,
+`accepted / initial-workspace-pending-closed`. Main owns requirements, architecture, runtime,
 launcher, Schema, integration and reports. A delegated writer owns only the new
-test file after explicit handoff and has stopped; two uninvolved reviewers review the same exact
-candidate for authority/reliability and semantics. No child delegation. Committed
+test file after explicit handoff and has stopped; two uninvolved reviewers independently
+reviewed the same exact source candidate for authority/reliability and semantics,
+each with P1/P2/P3=0/0/0, zero writes and all commands ended. No child delegation. Committed
 repository source acceptance is distinct from authorized push/ref equality, whose
 actual result stays in task evidence. Execution baseline is temporarily locked
 in the visible task context.
@@ -176,6 +177,11 @@ admitted original tool root, not a standalone tool or whole-project export.
 Seven new component files are frozen; path/link/syntax/pin checks and git diff
 --check pass. Main strengthened full-shape rehashed authorization key/source
 counterexamples and direct constructor-input detachment assertions before final
-freeze. No positive native mocks, new dependency or old source rewrite. Exact-
-candidate independent dual review and source acceptance remain pending; Git
-delivery/ref equality is a separate actual task-evidence result.
+freeze. No positive native mocks, new dependency or old source rewrite. Both
+uninvolved exact-candidate reviews report P1/P2/P3=0/0/0, zero writes and all
+commands ended. Main reconciled their conclusions against the original joint
+invariants, full changes, assertions and actual evidence. Implementation/source
+review remaining0; source is committed and accepted within this finite boundary.
+Only the five result reports close afterward; the seven tested component files
+and25 upstream pins remain unchanged, so tested-source evidence remains valid.
+Git delivery/ref equality is a separate actual task-evidence result.

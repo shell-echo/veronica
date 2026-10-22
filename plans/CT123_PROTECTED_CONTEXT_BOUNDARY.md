@@ -2,10 +2,11 @@
 
 ## Status, authority and ownership
 
-`in_progress / validation-and-independent-review`. Main owns audit, architecture, runtime,
-Schema, launcher, integration and reports. A delegated writer may own only new
-tests after explicit handoff. Two uninvolved reviewers independently inspect the
-same exact committed source and final report candidate; no child delegation.
+`accepted / context-boundary-model-closed`. Main owns audit, architecture, runtime,
+Schema, launcher, integration and reports. The delegated writer completed only new
+tests and stopped; main inspected all changes/assertions. Two uninvolved reviewers
+independently reviewed the exact committed source; final report review checks
+unchanged source/evidence. No child delegation.
 Source acceptance and actual authorized Git delivery/ref equality are separate.
 
 Root AGENTS, STATUS, plan index, CT122 profile/plan and CT56 gap register apply.
@@ -165,28 +166,52 @@ owners' obligations and real authenticated mutation-boundary enforcement separat
 
 ## Results
 
-Implementation and stable-core actual-chain probe completed with actual process
-exit0. Actual CT122 source->positive local install->native merge/consumed->negative
-fence preserved committed facts; fence-first rejected mutation, revoked mutation
-permission still allowed separately authorized historical read, precommit fault
-preserved native/assignment state and full journal restoration matched. The first
-unfinished probe was explicitly stopped before removing redundant identical-cut
-reconstruction; it is retained as interrupted, never counted as a passing result.
-Typed-sealed facts are reused for identical cuts; new tails still execute the
-actual BP04 producer. This changes no authority/currentness premise or scope.
+The committed seven-file source is accepted as this serial reference model. Main
+inspected every runtime/Schema/launcher/test change, assertion and final combination.
+Complete new current and scoped no-Git runs passed20/20 each with actual child/
+launcher/coordinator exit0. Original admitted tool closure, accepted r28 and native
+r27 guards passed before/after. Seven component files remained frozen;50 upstream
+pins and95 exported files matched, including all seven tested component files.
+Path/link/syntax/whitespace,20 unique methods, git diff --check and exact-candidate
+git show --check passed.
 
-Main inspected runtime/Schema/launcher/test changes and assertions; delegated
-writer stopped. Seven component files frozen;20 unique methods,50 upstream pins,
-95-file no-Git export and path/link/syntax/whitespace audit passed. Old CT12220/20,
-CT12120/20, CT12022/22, CT11922/22, CT11822/22 and CT11735/35 current/no-Git evidence
-is reused only after exact unchanged source comparison. Full new current/no-Git20
-each and original CT07 targeted3 are running, not yet counted as passed. Exact
-committed source dual review and acceptance pending. No scope deviation. Source
-acceptance and actual authorized Git delivery/ref equality remain separate.
+Earlier positive-chain probe passed exit0 on unchanged native transaction paths:
+actual CT122 source, positive local fence installation, native merge/consumed, negative fence after merge preserving
+facts, fence-first refusal, separately authorized historical read with mutation
+permission denied, precommit atomicity and full journal restoration. The earlier
+unfinished probe was explicitly stopped before identical-cut replay optimization;
+it is retained as interrupted and never counted as passed. Identical protected
+resource facts are reused only under typed seal; new tails still replay actual
+BP04 producers. This changes no scope or authentication/currentness premise.
 
-Required replay finding: independent reviewers reproduced that changed native
-envelope or BP04 tail could receive historical knowledge at the same request.
-Static auxiliary binding now precedes the historical return; current read remains
-independent of new mutation permission. The interrupted full runs are not passing
-results. Regression, fresh affected full validation and exact fixed-source dual
-review remain pending; source acceptance is not yet claimed.
+An independent P2 finding reproduced changed auxiliary payload accepted as historical.
+Static full-native/tail binding now precedes old-claim return; new same-request
+negative regressions and unchanged current-read/mutationFalse behavior passed
+in fresh final full runs. Both reviewers closed the required finding. Interrupted
+pre-fix full runs were not counted.
+
+Full tests cover actual native state and hidden set/tuple ref/replay preservation,
+consumed/head/completion/intent atomicity, exact active/work/use/two-Digest and
+current holder/credential/policy/ownership/Lease/Binding/Token/fence, ten mutation,
+five admin and five read predicates, Context revoke/fence orders, historical retry
+without another write, one-claim/identity conflict, full raw restoration, all three
+operation fault windows, detached views, typed alias/hidden-cache changes and
+bounded raw histories/events. No native positive mocks or receipt-seeded authority.
+Original CT07 targeted3/3 passed earlier in this task and is reused only for
+unchanged native reducer/tool scope: stale CAS, conflict/denied/unresolved head
+preservation and exact replay/changed payload conflict. Those native losing paths
+are not mislabeled as newly reachable competing writes in this immutable-command
+profile. Old CT12220/20, CT12120/20, CT12022/22, CT11922/22, CT11822/22 and CT11735/35
+current/no-Git evidence is reused only after exact unchanged source/tool comparison;
+no fresh old full suites are claimed.
+
+Independent authority/security/reliability and semantic/architecture reviews of
+the exact committed source each closed P1/P2/P3=0/0/0, zero writes and ended
+commands. Main verified final combination; implementation/source-review remaining0,
+no scope deviation. Only five reports close after frozen source; final exact-
+candidate review checks source/evidence reuse. Source acceptance and actual
+authorized Git push/ref equality remain separate task evidence. Reference-model
+ordering proves no physical endpoint/multi-endpoint fence acknowledgement, live
+write, durable concurrency, global latestness, completed obligations/pause or
+higher maturity. Completion delivery and real authenticated effect-boundary
+implementation/qualification remain separate successors.

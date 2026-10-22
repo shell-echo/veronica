@@ -1,7 +1,7 @@
 # Veronica 项目状态
 
 [CT123 受保护 Context merge 边界](plans/CT123_PROTECTED_CONTEXT_BOUNDARY.md)
-`in_progress / validation-and-independent-review`：已核对真实work／use尚未进入原生merge，active无consumed后继、fence无同写入边界生产者。有限片在同一Context owner复用原生状态／merge，绑定精确active／work／use／命令及current holder／fence，原子消费并以两种先后序验证。外部物理端点、多端点ack、义务完成及完整暂停仍开放。
+`accepted / context-boundary-model-closed`：同一CT120 Context owner已真实消费CT122 work／use来源，联合精确active／完整merge双摘要／current holder／Binding／ownership／Lease／Token与本地已安装fence，复用原CT07 reducer原子提交原生merge／head、consumed assignment、隐藏ref／replay知识、幂等、completion知识与未发送intent。显式本地fence与Context revoke分别同序；fence／revoke先发生则不写，merge先发生保留事实，历史仅按独立current read授权返回fresh=False。最终当前／无Git完整各20/20、原CT07定向3/3在未变native范围复用；七文件冻结／50锁／95导出，旧CT12220/20、CT12120/20、CT12022/22、CT11922/22、CT11822/22、CT11735/35仅按未变范围复用。精确候选独立双审各P1/P2/P3=0/0/0，主会话核对最终组合，实现／源码审查剩余0；源码接受与实际Git交付分开。本片是串行参考模型，physical_fenced=False；无live write／外部物理认证／多端点ack，三义务仍未收敛，后继核对completion投递与真实物理边界。
 
 [CT122 BP04 一次性 Workspace Lease-use](plans/CT122_BP04_LEASE_USE_ADMISSION.md)
 `accepted / workspace-lease-use-closed`：同一继承CT119 BP04 owner已真实消费CT121 work／CT120 active／完整merge，复核权威current正向Lease／Binding／代次／FencingToken和独立九项BP03谓词，原子提交唯一use／未决义务／intent。最小同key逻辑撤销推进负向Lease；撤销先发生则拒绝新use，use先发生则保留资源／Execution及原orphan义务，撤销后精确重试仅历史fresh=False。最终当前／无Git完整各20/20、本次原BP04定向3/3通过；七文件冻结／45锁／90导出核对，旧CT12120/20、CT12022/22、CT11922/22、CT11822/22、CT11735/35两端仅按未变范围复用。精确候选独立双审各P1/P2/P3=0/0/0，主会话核对最终组合，实现／源码审查剩余0；源码接受与实际Git交付核对分开。尚无实际merge／assignment consumption、物理holder认证／fence acknowledgement、义务完成或完整暂停；后继先核对protected Context消费与真实effect boundary。
@@ -63,7 +63,7 @@
 [CT103 保护性暂停 intent 生命周期整合](plans/CT103_UNIFIED_PROTECTIVE_INTENT_LIFECYCLE.md)
 `accepted / unified-intent-lifecycle-closed`：CT99—102 已归并到 `protective_intent_v1` 的单一原生 owner／journal，四套旧实现已移除，无历史兼容壳。当前／无 Git 均由15项原有通过与1项完整补测组成16项有效覆盖；补测父进程／协调器0，原全组单一断言拼写失败保留，未称为最终全组重跑。原 CT30／CT07 冒烟各5/5在原范围复用；独立双审均P1/P2/P3=0/0/0。19完整段在16MiB内，原生权限／事务／11项读取谓词保持；三个阶段完成，本切片剩余0项。物理 owner fencing、暂停完成、完整来源集合及完整 Run／全局最新性仍开放。
 
-> 最后更新：2026-10-22
+> 最后更新：2026-10-23
 
 [CT102 已消费保护性暂停请求的最小客户端观察](plans/CT102_PROTECTIVE_PROGRESS_CLIENT_OBSERVATION.md)
 实现归并：本项私有实现由 CT103 的 `protective_intent_v1` 统一替代；以下验收数字保留原范围，当前组合以 CT103 为准。

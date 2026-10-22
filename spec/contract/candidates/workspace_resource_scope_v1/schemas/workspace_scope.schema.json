@@ -1,24 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:veronica:ct116:unissued:workspace-resource-scope",
-  "type": "object",
-  "properties": {
-    "request": {
-      "$ref": "#/$defs/request"
-    },
-    "read": {
-      "type": "object"
-    },
-    "authorization": {
-      "$ref": "#/$defs/authorization"
-    }
-  },
-  "required": [
-    "request",
-    "read",
-    "authorization"
-  ],
-  "additionalProperties": false,
+  "$id": "urn:veronica:ct117:unissued:workspace-resource-scope",
   "$defs": {
     "digest": {
       "type": "string",
@@ -231,84 +213,12 @@
       "additionalProperties": false
     },
     "scope_payload": {
-      "type": "object",
-      "properties": {
-        "version": {
-          "const": "ct116.workspace-resource-scope.v1"
-        },
-        "issuer": {
-          "const": "BP04-ResourceLifecycle"
-        },
-        "key": {
-          "$ref": "#/$defs/key"
-        },
-        "generation": {
-          "const": 1
-        },
-        "previous": {
-          "type": "null"
-        },
-        "resource": {
-          "$ref": "#/$defs/ref"
-        },
-        "policy": {
-          "$ref": "#/$defs/ref"
-        },
-        "actor": {
-          "$ref": "#/$defs/ref"
-        },
-        "purpose": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 2048
-        },
-        "workspace": {
-          "$ref": "#/$defs/ref"
-        },
-        "source_basis": {
-          "$ref": "#/$defs/basis"
-        },
-        "read_digest": {
-          "$ref": "#/$defs/digest"
-        },
-        "native_read_digest": {
-          "$ref": "#/$defs/digest"
-        },
-        "command": {
-          "$ref": "#/$defs/digest"
-        },
-        "authorization": {
-          "$ref": "#/$defs/ref"
-        },
-        "publication": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 2048
-        },
-        "inputs": {
-          "$ref": "#/$defs/inputs"
+      "allOf": [
+        {
+          "$ref": "#/$defs/bound_payload"
         }
-      },
-      "required": [
-        "version",
-        "issuer",
-        "key",
-        "generation",
-        "previous",
-        "resource",
-        "policy",
-        "actor",
-        "purpose",
-        "workspace",
-        "source_basis",
-        "read_digest",
-        "native_read_digest",
-        "command",
-        "authorization",
-        "publication",
-        "inputs"
       ],
-      "additionalProperties": false
+      "unevaluatedProperties": false
     },
     "scope_record": {
       "type": "object",
@@ -382,60 +292,7 @@
           "type": "boolean"
         },
         "grants": {
-          "type": "object",
-          "properties": {
-            "operation_authorized": {
-              "const": false
-            },
-            "writer_assigned": {
-              "const": false
-            },
-            "workspace_write": {
-              "const": false
-            },
-            "lease_allocated": {
-              "const": false
-            },
-            "execution_admitted": {
-              "const": false
-            },
-            "resource_use_admitted": {
-              "const": false
-            },
-            "physical_writer": {
-              "const": false
-            },
-            "physical_fenced": {
-              "const": false
-            },
-            "suspension_complete": {
-              "const": false
-            },
-            "global_current": {
-              "const": false
-            },
-            "contract_issued": {
-              "const": false
-            },
-            "platform_gate": {
-              "const": false
-            }
-          },
-          "required": [
-            "operation_authorized",
-            "writer_assigned",
-            "workspace_write",
-            "lease_allocated",
-            "execution_admitted",
-            "resource_use_admitted",
-            "physical_writer",
-            "physical_fenced",
-            "suspension_complete",
-            "global_current",
-            "contract_issued",
-            "platform_gate"
-          ],
-          "additionalProperties": false
+          "$ref": "#/$defs/grants"
         }
       },
       "required": [
@@ -452,7 +309,7 @@
       "type": "object",
       "properties": {
         "revision": {
-          "const": "ct116-unissued-workspace-resource-scope-v1"
+          "const": "ct117-unissued-workspace-resource-scope-v1"
         },
         "digest": {
           "$ref": "#/$defs/digest"
@@ -471,6 +328,348 @@
         "native_inputs"
       ],
       "additionalProperties": false
+    },
+    "claim_envelope": {
+      "type": "object",
+      "properties": {
+        "request": {
+          "$ref": "#/$defs/request"
+        },
+        "read": {
+          "type": "object"
+        },
+        "authorization": {
+          "$ref": "#/$defs/authorization"
+        }
+      },
+      "required": [
+        "request",
+        "read",
+        "authorization"
+      ],
+      "additionalProperties": false
+    },
+    "planning_request": {
+      "type": "object",
+      "properties": {
+        "operation": {
+          "const": "plan-workspace-resource"
+        },
+        "idempotency": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        },
+        "expected": {
+          "type": "null"
+        },
+        "workspace": {
+          "$ref": "#/$defs/ref"
+        },
+        "resource": {
+          "$ref": "#/$defs/ref"
+        },
+        "policy": {
+          "$ref": "#/$defs/ref"
+        },
+        "actor": {
+          "$ref": "#/$defs/ref"
+        },
+        "purpose": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        },
+        "read_digest": {
+          "$ref": "#/$defs/digest"
+        },
+        "scope": {
+          "$ref": "#/$defs/ref"
+        }
+      },
+      "required": [
+        "operation",
+        "idempotency",
+        "expected",
+        "workspace",
+        "resource",
+        "policy",
+        "actor",
+        "purpose",
+        "read_digest",
+        "scope"
+      ],
+      "additionalProperties": false
+    },
+    "planning_envelope": {
+      "type": "object",
+      "properties": {
+        "request": {
+          "$ref": "#/$defs/planning_request"
+        },
+        "read": {
+          "type": "object"
+        },
+        "authorization": {
+          "$ref": "#/$defs/authorization"
+        }
+      },
+      "required": [
+        "request",
+        "read",
+        "authorization"
+      ],
+      "additionalProperties": false
+    },
+    "bound_payload": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "const": "ct117.workspace-resource-scope.v1"
+        },
+        "issuer": {
+          "const": "BP04-ResourceLifecycle"
+        },
+        "key": {
+          "$ref": "#/$defs/key"
+        },
+        "generation": {
+          "const": 1
+        },
+        "previous": {
+          "type": "null"
+        },
+        "resource": {
+          "$ref": "#/$defs/ref"
+        },
+        "policy": {
+          "$ref": "#/$defs/ref"
+        },
+        "actor": {
+          "$ref": "#/$defs/ref"
+        },
+        "purpose": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        },
+        "workspace": {
+          "$ref": "#/$defs/ref"
+        },
+        "source_basis": {
+          "$ref": "#/$defs/basis"
+        },
+        "read_digest": {
+          "$ref": "#/$defs/digest"
+        },
+        "native_read_digest": {
+          "$ref": "#/$defs/digest"
+        },
+        "command": {
+          "$ref": "#/$defs/digest"
+        },
+        "authorization": {
+          "$ref": "#/$defs/ref"
+        },
+        "publication": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        },
+        "inputs": {
+          "$ref": "#/$defs/inputs"
+        }
+      },
+      "required": [
+        "version",
+        "issuer",
+        "key",
+        "generation",
+        "previous",
+        "resource",
+        "policy",
+        "actor",
+        "purpose",
+        "workspace",
+        "source_basis",
+        "read_digest",
+        "native_read_digest",
+        "command",
+        "authorization",
+        "publication",
+        "inputs"
+      ]
+    },
+    "lifecycle_payload": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/bound_payload"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "scope": {
+              "$ref": "#/$defs/ref"
+            },
+            "state": {
+              "const": "planned"
+            },
+            "lease": {
+              "type": "null"
+            }
+          },
+          "required": [
+            "scope",
+            "state",
+            "lease"
+          ]
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "lifecycle_record": {
+      "type": "object",
+      "properties": {
+        "ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "payload": {
+          "$ref": "#/$defs/lifecycle_payload"
+        }
+      },
+      "required": [
+        "ref",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    "grants": {
+      "type": "object",
+      "properties": {
+        "operation_authorized": {
+          "const": false
+        },
+        "writer_assigned": {
+          "const": false
+        },
+        "workspace_write": {
+          "const": false
+        },
+        "lease_allocated": {
+          "const": false
+        },
+        "execution_admitted": {
+          "const": false
+        },
+        "resource_use_admitted": {
+          "const": false
+        },
+        "physical_writer": {
+          "const": false
+        },
+        "physical_fenced": {
+          "const": false
+        },
+        "suspension_complete": {
+          "const": false
+        },
+        "global_current": {
+          "const": false
+        },
+        "contract_issued": {
+          "const": false
+        },
+        "platform_gate": {
+          "const": false
+        }
+      },
+      "required": [
+        "operation_authorized",
+        "writer_assigned",
+        "workspace_write",
+        "lease_allocated",
+        "execution_admitted",
+        "resource_use_admitted",
+        "physical_writer",
+        "physical_fenced",
+        "suspension_complete",
+        "global_current",
+        "contract_issued",
+        "platform_gate"
+      ],
+      "additionalProperties": false
+    },
+    "planning_result": {
+      "type": "object",
+      "properties": {
+        "record": {
+          "$ref": "#/$defs/lifecycle_record"
+        },
+        "publication": {
+          "$ref": "#/$defs/publication_record"
+        },
+        "current": {
+          "$ref": "#/$defs/ref"
+        },
+        "key": {
+          "$ref": "#/$defs/key"
+        },
+        "historical": {
+          "type": "boolean"
+        },
+        "grants": {
+          "$ref": "#/$defs/grants"
+        }
+      },
+      "required": [
+        "record",
+        "publication",
+        "current",
+        "key",
+        "historical",
+        "grants"
+      ],
+      "additionalProperties": false
+    },
+    "pending_basis": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/key"
+        },
+        "scope": {
+          "$ref": "#/$defs/scope_record"
+        },
+        "lifecycle": {
+          "$ref": "#/$defs/lifecycle_record"
+        },
+        "expected": {
+          "$ref": "#/$defs/ref"
+        },
+        "lease": {
+          "type": "null"
+        },
+        "grants": {
+          "$ref": "#/$defs/grants"
+        }
+      },
+      "required": [
+        "key",
+        "scope",
+        "lifecycle",
+        "expected",
+        "lease",
+        "grants"
+      ],
+      "additionalProperties": false
     }
-  }
+  },
+  "oneOf": [
+    {
+      "$ref": "#/$defs/claim_envelope"
+    },
+    {
+      "$ref": "#/$defs/planning_envelope"
+    }
+  ]
 }

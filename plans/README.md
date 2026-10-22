@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT117 Workspace 同 key 生命周期前驱](CT117_WORKSPACE_SCOPED_LIFECYCLE_PREDECESSOR.md)
+`in_progress / independent-review`：同一BP04 owner已消费真实claim/current及fresh native read，独立planning授权下原子提交planned决定／current／幂等／未发送intent，提供精确owned前驱读取，claim单独不证明absence。最终当前／无Git完整各35/35、原23方法AST保持，原CT07定向3/3按未变来源复用。精确候选双审与Git交付核对待完成；不发pending、Lease、Binding或写权限，后继仍需同源merge／Run归属及pending生产者。
+
 [CT116 Workspace 资源键 claim 生产者](CT116_WORKSPACE_RESOURCE_SCOPE_PRODUCER.md)
 `accepted / workspace-resource-scope-producer-closed`：交付 pending assignment 前缺失的 BP04 key claim：真实原生 Workspace fork／fresh read与独立受保护授权约束同一稳定namespace，初始映射／幂等／未发送intent原子提交。最终当前／无Git完整各23/23、未变原生源定向3/3通过；JSON布尔／数字封存别名已复现修复并完整重测，精确候选独立双审各P1/P2/P3=0/0/0，主会话核对最终组合。实现与源码审查剩余0；仓库内接受与Git交付核对分开记录，收口时序P3已据此更正，远端结果留在本次任务证据。绑定已接受r28，原CT07／CT33 writer及r27锁保持，不授予Lease／assignment／写权限；后继核对pending的真实消费与BP04前驱／absence来源。
 

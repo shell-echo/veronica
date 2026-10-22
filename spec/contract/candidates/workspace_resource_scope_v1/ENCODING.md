@@ -1,6 +1,6 @@
 # Private scope encoding and protected-input boundary
 
-The version is `ct116.workspace-resource-scope.v1`. JCS, reference framing,
+The private unissued version is `ct117.workspace-resource-scope.v1`. JCS, reference framing,
 strict JSON primitive validation and identity labels reuse CT07/CT02/CT01.
 No Provider-private process or framework identity becomes a platform fact.
 The closed [Schema](schemas/workspace_scope.schema.json) covers command,
@@ -40,13 +40,41 @@ references that exact scope fact and remains `not-sent`. Null previous means
 initial namespace claim in this protected finite model; it does not assert that
 an external Resource or Lease is absent.
 
+The distinct `plan-workspace-resource` envelope retains the claim's request fields
+and adds `scope`, which must be the exact owned namespace current. Resource,
+policy, actor and purpose must match its payload. Its separate
+`workspace-plan-authorization` input has a distinct per-key identity and binds
+the planning command, source basis, current and allowed status. It cannot be
+replaced by a namespace or native-read authorization. The complete native read
+is validated again against the unchanged owner-produced fork and source closure.
+
+The initial lifecycle record has kind `workspace-resource-lifecycle`, a stable
+same-key lifecycle identity, generation1/null previous and `state=planned`,
+`scope=<owned namespace ref>`, `lease=null`, plus the same closed authority/input/
+source/command/authorization/publication bindings. Namespace and lifecycle
+payloads share one Schema definition of these common bindings. Planning commits
+its record/current, idempotency and unsent publication in the same existing BP04
+owner transaction. The original namespace fact/intent remains immutable; the
+publication view selects the latest intent. The two operations share one request
+idempotency namespace, so cross-operation reuse conflicts.
+
+`pending_basis(scope_ref, lifecycle_ref)` requires both exact owned current
+references and returns the actual records, key, expected planned predecessor,
+null Lease and all-false grants. It refuses an unplanned scope or caller-selected
+predecessor. This read-only basis is not a BP01 assignment or global currentness
+certificate. Namespace current alone never supplies lifecycle/Lease absence.
+
 Scope/current, idempotency and publication commit in one BP04 model step. Cross-
 authority source reads remain references/validated inputs, never hidden joined
 transactions. Exact request replay returns `historical=True` after current input
 validation, without a second commit or fresh permission. A different request at
-the same idempotency or any second mapping rejects. Only one applied event is
-allowed; restoration takes the complete primitive command journal, not outputs,
-cached heads or claimed scope facts. All returned objects are deep detached.
+the same idempotency or any second mapping/planning rejects. At most two applied
+events are allowed, ordered claim then plan; restoration takes the complete
+primitive command journal, not outputs, cached heads or claimed scope facts.
+History container/type/count is checked before replay, with each event preflighted
+under the unchanged native64KiB/depth/node bounds. Owned history is similarly
+checked per event; other existing per-field bounds remain. All returned objects
+are deep detached.
 Owned-state comparison reuses the native canonical bytes already produced by
 primitive preflight, so JSON booleans cannot alias numeric generation/grant values
 through Python equality. No additional serialization pass or stored cache is added.
@@ -54,5 +82,5 @@ through Python equality. No additional serialization pass or stored cache is add
 No actual Workspace mutation, CT33 journal, Lease issuance, pending assignment,
 Run transition, transport send, physical fencing or Kernel/Core promotion occurs.
 Later producers must consume the owner's exact key/current claim, independently
-establish BP04 lifecycle predecessor/absence and BP01 ownership/operation scope,
+consume this exact planned predecessor and establish BP01 ownership/operation scope,
 and retain all current authorization and enforcement obligations from accepted r28.

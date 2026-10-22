@@ -66,6 +66,36 @@ def claim_event(owner, read, fixtures, *, identity='ct116-claim-1',
             'authorization': authorization}
 
 
+def plan_event(owner, read, *, identity='ct117-plan-1', request_edit=None):
+    scope = owner.current()
+    payload = owner.resolve(scope)
+    request = {
+        'operation': 'plan-workspace-resource',
+        'idempotency': identity,
+        'expected': None,
+        'scope': scope,
+        'workspace': owner.workspace(),
+        'resource': copy.deepcopy(payload['resource']),
+        'policy': copy.deepcopy(payload['policy']),
+        'actor': copy.deepcopy(payload['actor']),
+        'purpose': payload['purpose'],
+        'read_digest': c.digest(read),
+    }
+    if request_edit:
+        request_edit(request)
+    authorization = c.record('workspace-plan-authorization',
+                             v.planning_authorization_id(owner.key()), {
+                                 'issuer': 'BP03-Authorization',
+                                 'key': owner.key(),
+                                 'command': v.command_digest(request),
+                                 'source_basis': owner.source_basis(),
+                                 'current': True,
+                                 'allowed': True,
+                             }, revision='1')
+    return {'request': request, 'read': copy.deepcopy(read),
+            'authorization': authorization}
+
+
 class WorkspaceScopeTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -80,6 +110,15 @@ class WorkspaceScopeTests(unittest.TestCase):
     def event(self, owner, read=None, **changes):
         return claim_event(owner, self.read if read is None else read,
                            self.fixtures, **changes)
+
+    def planning(self, owner, read=None, **changes):
+        return plan_event(owner, self.read if read is None else read, **changes)
+
+    def plan_rejected(self, owner, event):
+        before = owner.snapshot()
+        with self.assertRaises(v.Rejection):
+            owner.plan(copy.deepcopy(event))
+        self.assertEqual(owner.snapshot(), before)
 
     def rejected(self, owner, event, error=v.Rejection):
         before = owner.snapshot()
@@ -422,6 +461,280 @@ class WorkspaceScopeTests(unittest.TestCase):
                 self.assertEqual(owner._view(), owner._sealed)
                 with self.assertRaises(v.Rejection):
                     owner.current()
+
+    def test_real_claim_plan_and_owned_pending_predecessor(self):
+        owner = self.owner()
+        claim = owner.claim(self.event(owner))
+        scope_ref = claim['current']
+        event = self.planning(owner)
+        original = copy.deepcopy(event)
+        planned = owner.plan(event)
+        self.assertEqual(event, original)
+        self.assertIs(planned['historical'], False)
+        self.assertEqual(planned['record']['ref']['kind'], 'workspace-resource-lifecycle')
+        self.assertEqual(planned['record']['payload']['scope'], scope_ref)
+        self.assertEqual(planned['record']['payload']['state'], 'planned')
+        self.assertIsNone(planned['record']['payload']['lease'])
+        self.assertEqual(planned['record']['payload']['resource'], claim['record']['payload']['resource'])
+        self.assertEqual(planned['record']['payload']['policy'], claim['record']['payload']['policy'])
+        self.assertEqual(planned['record']['payload']['generation'], 1)
+        self.assertIsNone(planned['record']['payload']['previous'])
+        expected_payload = copy.deepcopy(claim['record']['payload'])
+        expected_payload.update(scope=scope_ref, state='planned', lease=None,
+                                command=v.command_digest(event['request']),
+                                read_digest=c.digest(event['read']),
+                                authorization=event['authorization']['ref'],
+                                publication=event['request']['idempotency'])
+        self.assertEqual(planned['record']['payload'], expected_payload)
+        self.assertEqual(owner.current(), scope_ref)
+        self.assertEqual(owner.lifecycle_current(), planned['current'])
+        self.assertEqual(owner.resolve(scope_ref), claim['record']['payload'])
+        self.assertEqual(owner.resolve(planned['current']), planned['record']['payload'])
+        self.assertEqual(owner.publication(), planned['publication'])
+        self.assertEqual(planned['publication']['payload']['state'], 'not-sent')
+        self.assertEqual(planned['publication']['payload']['source'], planned['current'])
+        self.assertEqual(planned['publication']['payload']['command'],
+                         v.command_digest(event['request']))
+        self.assertEqual(len(owner.history()), 2)
+        basis = owner.pending_basis(scope_ref, planned['current'])
+        self.assertEqual(basis, dict(key=owner.key(), scope=claim['record'],
+                                     lifecycle=planned['record'], expected=planned['current'],
+                                     lease=None, grants=v.NO_GRANTS))
+        self.assertEqual(planned['grants'], v.NO_GRANTS)
+
+    def test_pending_basis_requires_both_owned_current_facts(self):
+        owner = self.owner()
+        self.assertIsNone(owner.lifecycle_current())
+        with self.assertRaises(v.Rejection):
+            owner.pending_basis(self.head, self.head)
+        claim = owner.claim(self.event(owner))
+        self.assertIsNone(owner.lifecycle_current())
+        with self.assertRaises(v.Rejection):
+            owner.pending_basis(claim['current'], claim['current'])
+        planned = owner.plan(self.planning(owner))
+        for scope, lifecycle in ((self.head, planned['current']),
+                                 (claim['current'], self.head),
+                                 (planned['current'], claim['current'])):
+            with self.subTest(scope=scope, lifecycle=lifecycle):
+                with self.assertRaises(v.Rejection):
+                    owner.pending_basis(scope, lifecycle)
+        with self.assertRaises(v.Rejection):
+            owner.resolve(self.head)
+
+    def test_plan_requires_prior_owned_claim_not_foreign_receipt(self):
+        claimed = self.owner()
+        claimed.claim(self.event(claimed))
+        prepared = self.planning(claimed)
+        unclaimed = self.owner()
+        self.plan_rejected(unclaimed, prepared)
+        self.assertIsNone(unclaimed.current())
+        self.assertIsNone(unclaimed.lifecycle_current())
+
+    def test_plan_authorization_is_separate_current_and_exact(self):
+        def reseal(authorization):
+            r = authorization['ref']
+            return c.record(r['kind'], r['id'], authorization['payload'], r['revision'])
+
+        changes = (
+            lambda a: a['payload'].update(current=False),
+            lambda a: a['payload'].update(allowed=False),
+            lambda a: a['payload'].update(issuer='BP01-Context'),
+            lambda a: a['payload']['key'].update(workspace='other'),
+            lambda a: a['payload'].update(command=c.digest(['other-command'])),
+            lambda a: a['payload']['source_basis'].update(seed=c.digest(['other-seed'])),
+        )
+        for change in changes:
+            with self.subTest(change=change):
+                owner = self.owner()
+                owner.claim(self.event(owner))
+                event = self.planning(owner)
+                change(event['authorization'])
+                event['authorization'] = reseal(event['authorization'])
+                self.plan_rejected(owner, event)
+        owner = self.owner()
+        owner.claim(self.event(owner))
+        event = self.planning(owner)
+        event['authorization'] = self.event(owner)['authorization']
+        self.plan_rejected(owner, event)
+        event = self.planning(owner)
+        event['authorization']['ref']['digest'] = 'sha256:' + '0' * 64
+        self.plan_rejected(owner, event)
+
+    def test_plan_scope_and_request_bounds_cannot_be_retargeted(self):
+        foreign_scope = c.record('workspace-resource-scope', 'foreign', {})['ref']
+        changes = (
+            lambda q: q.update(scope=foreign_scope),
+            lambda q: q.update(expected=self.head),
+            lambda q: q.update(workspace=self.producer['fork']['request']['source']),
+            lambda q: q.update(resource=self.fixtures.ext('sandbox', 'other')),
+            lambda q: q.update(policy=self.fixtures.ext('resource-lifecycle-policy', 'other')),
+            lambda q: q.update(actor=self.fixtures.ext('actor', 'other')),
+            lambda q: q.update(purpose='another-purpose'),
+            lambda q: q.update(read_digest=c.digest(['other-read'])),
+        )
+        for change in changes:
+            with self.subTest(change=change):
+                owner = self.owner()
+                owner.claim(self.event(owner))
+                self.plan_rejected(owner, self.planning(owner, request_edit=change))
+
+    def test_plan_rechecks_fresh_native_read_proofs_records_and_current(self):
+        owner = self.owner()
+        owner.claim(self.event(owner))
+        for damage in (
+            lambda read: read['proofs'].pop(),
+            lambda read: read['database']['current'].remove(self.head),
+            lambda read: read['request'].update(expected=self.producer['fork']['request']['source']),
+        ):
+            with self.subTest(damage=damage):
+                read = copy.deepcopy(self.read)
+                damage(read)
+                self.plan_rejected(owner, self.planning(owner, read))
+        changed = copy.deepcopy(self.read)
+        position = next(i for i, row in enumerate(changed['database']['records'])
+                        if row['ref'] == self.head)
+        payload = copy.deepcopy(changed['database']['records'][position]['payload'])
+        payload['publication'] = 'foreign-source'
+        changed['database']['records'][position] = c.record('workspace', self.head['id'],
+                                                             payload, self.head['revision'])
+        self.plan_rejected(owner, self.planning(owner, changed))
+
+    def test_plan_same_key_competition_and_unified_idempotency(self):
+        owner = self.owner()
+        claim = owner.claim(self.event(owner))
+        event = self.planning(owner)
+        planned = owner.plan(event)
+        changed_builder = copy.deepcopy(self.builder)
+        changed_builder.request['idempotency'] = 'ct117-second-current-read'
+        changed_read = changed_builder.envelope()
+        native = c.WorkspaceModel(copy.deepcopy(self.producer['seed']))
+        self.assertTrue(native.apply(copy.deepcopy(self.producer['fork']))['applied'])
+        self.assertEqual(native.apply(copy.deepcopy(changed_read))['disposition'], 'read')
+        for changed in (
+            self.planning(owner, identity='ct117-second-plan'),
+            self.planning(owner, changed_read, identity=event['request']['idempotency']),
+            self.planning(owner, identity=self.event(owner)['request']['idempotency']),
+        ):
+            with self.subTest(request=changed['request']):
+                self.plan_rejected(owner, changed)
+        self.assertEqual(owner.current(), claim['current'])
+        self.assertEqual(owner.lifecycle_current(), planned['current'])
+        self.assertEqual(len(owner.history()), 2)
+
+    def test_plan_and_claim_historical_replay_preserve_latest_publication(self):
+        owner = self.owner()
+        scope_event = self.event(owner)
+        scope = owner.claim(scope_event)
+        plan_event_raw = self.planning(owner)
+        lifecycle = owner.plan(plan_event_raw)
+        before = owner.snapshot()
+        plan_replay = owner.plan(copy.deepcopy(plan_event_raw))
+        claim_replay = owner.claim(copy.deepcopy(scope_event))
+        self.assertIs(plan_replay['historical'], True)
+        self.assertIs(claim_replay['historical'], True)
+        self.assertEqual(plan_replay['record'], lifecycle['record'])
+        self.assertEqual(claim_replay['record'], scope['record'])
+        self.assertEqual(claim_replay['publication'], scope['publication'])
+        self.assertEqual(owner.publication(), lifecycle['publication'])
+        self.assertEqual(owner.snapshot(), before)
+        self.assertEqual(plan_replay['grants'], v.NO_GRANTS)
+        self.assertEqual(claim_replay['grants'], v.NO_GRANTS)
+
+    def test_two_event_list_tuple_restore_and_bad_history_order(self):
+        owner = self.owner()
+        scope_event = self.event(owner)
+        scope = owner.claim(scope_event)
+        plan_event_raw = self.planning(owner)
+        lifecycle = owner.plan(plan_event_raw)
+        journal = owner.history()
+        for history in (list(journal), tuple(journal)):
+            with self.subTest(container=type(history)):
+                restored = self.owner(history=history)
+                self.assertEqual(restored.snapshot(), owner.snapshot())
+                self.assertEqual(restored.pending_basis(scope['current'], lifecycle['current']),
+                                 owner.pending_basis(scope['current'], lifecycle['current']))
+                self.assertIs(restored.plan(plan_event_raw)['historical'], True)
+        prefix = self.owner(history=journal[:1])
+        self.assertEqual(prefix.current(), scope['current'])
+        self.assertIsNone(prefix.lifecycle_current())
+        with self.assertRaises(v.Rejection):
+            prefix.pending_basis(scope['current'], lifecycle['current'])
+        invalid = (journal[::-1], journal[1:], journal + journal[1:],
+                   journal + [copy.deepcopy(journal[0])],
+                   journal[:1] + [c.record('workspace-resource-lifecycle', 'fabricated', {})],
+                   [journal[0], copy.deepcopy(journal[1])])
+        for entries in invalid:
+            with self.subTest(entries=entries):
+                history = copy.deepcopy(entries)
+                if history == journal:
+                    history[1]['authorization']['payload']['allowed'] = 1
+                with self.assertRaises(v.Rejection):
+                    self.owner(history=history)
+
+    def test_plan_fault_windows_and_exact_retry(self):
+        for stage, committed in (('before-commit', False), ('after-commit', True)):
+            with self.subTest(stage=stage):
+                owner = self.owner()
+                scope = owner.claim(self.event(owner))
+                old_publication = owner.publication()
+                event = self.planning(owner)
+                with self.assertRaises(v.SimulatedCrash) as caught:
+                    owner.plan(event, fault=stage)
+                self.assertIs(caught.exception.committed, committed)
+                self.assertEqual(len(owner.history()), 2 if committed else 1)
+                if committed:
+                    self.assertIsNotNone(owner.lifecycle_current())
+                else:
+                    self.assertIsNone(owner.lifecycle_current())
+                    self.assertEqual(owner.publication(), old_publication)
+                result = owner.plan(event)
+                self.assertIs(result['historical'], committed)
+                self.assertEqual(len(owner.history()), 2)
+                self.assertEqual(owner.pending_basis(scope['current'], result['current'])['expected'],
+                                 result['current'])
+
+    def test_plan_results_pending_basis_and_owned_cache_are_detached(self):
+        owner = self.owner()
+        scope = owner.claim(self.event(owner))
+        event = self.planning(owner)
+        result = owner.plan(event)
+        baseline = owner.snapshot()
+        basis = owner.pending_basis(scope['current'], result['current'])
+        for exposed in (result, basis, owner.publication(), owner.history(),
+                        owner.snapshot(), owner.lifecycle_current(),
+                        owner.resolve(result['current'])):
+            exposed.clear()
+        event.clear()
+        self.assertEqual(owner.snapshot(), baseline)
+        self.assertEqual(owner.pending_basis(scope['current'], owner.lifecycle_current())['grants'],
+                         v.NO_GRANTS)
+        for damage in (
+            lambda model: model._lifecycle['payload'].update(generation=True),
+            lambda model: model._history[1]['authorization']['payload'].update(allowed=1),
+            lambda model: model._claims['ct117-plan-1']['result']['grants'].update(
+                operation_authorized=0),
+        ):
+            with self.subTest(damage=damage):
+                model = self.owner(history=baseline['_history'])
+                damage(model)
+                with self.assertRaises(v.Rejection):
+                    model.lifecycle_current()
+
+    def test_plan_event_bounds_apply_separately_to_restored_history(self):
+        owner = self.owner()
+        owner.claim(self.event(owner))
+        event = self.planning(owner)
+        for damage in (
+            lambda value: value['request'].update(purpose='x' * 65537),
+            lambda value: value['request'].update(purpose=None),
+            lambda value: value['request'].update(extra=value),
+        ):
+            with self.subTest(damage=damage):
+                bad = copy.deepcopy(event)
+                damage(bad)
+                self.plan_rejected(owner, bad)
+                with self.assertRaises(v.Rejection):
+                    self.owner(history=[owner.history()[0], bad])
 
 
 if __name__ == '__main__':

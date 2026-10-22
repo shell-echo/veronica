@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CT116 offline r28 profile; reuse CT07 byte/tool admission and native owner."""
+"""CT117 offline r28 profile; reuse CT07 byte/tool admission and native owner."""
 import sys
 if not (sys.flags.isolated and sys.flags.no_site and sys.dont_write_bytecode):
     raise RuntimeError('Use host Python -I -S -B')
@@ -19,23 +19,23 @@ BLUEPRINT = REPO / 'spec/blueprint/revisions' / REVISION
 CONTEXT_RUN_SHA = 'e1068970c2585768a232cc3ea78c3e30e9943814bba954f06f8d2ce159ad5dc3'
 def subject_bytes(path):
     if any(p.is_symlink() for p in (path, *path.parents)) or not path.is_file():
-        raise RuntimeError('CT116 source path')
+        raise RuntimeError('CT117 source path')
     with path.open('rb') as stream:
         data = stream.read(1048577)
     if len(data) > 1048576:
-        raise RuntimeError('CT116 source bound')
+        raise RuntimeError('CT117 source bound')
     return data
 
 
 path = CONTEXT / 'run.py'
 raw = subject_bytes(path)
 if hashlib.sha256(raw).hexdigest() != CONTEXT_RUN_SHA:
-    raise RuntimeError('CT116 bootstrap bytes')
-context_launcher = types.ModuleType('_ct116_context_launcher')
+    raise RuntimeError('CT117 bootstrap bytes')
+context_launcher = types.ModuleType('_ct117_context_launcher')
 context_launcher.__file__ = str(path)
 sys.modules[context_launcher.__name__] = context_launcher
 exec(compile(raw, str(path), 'exec'), context_launcher.__dict__)
-pins = types.ModuleType('_ct116_pins')
+pins = types.ModuleType('_ct117_pins')
 exec(compile(subject_bytes(ROOT / 'pins.py'), str(ROOT / 'pins.py'), 'exec'), pins.__dict__)
 
 
@@ -50,7 +50,7 @@ def verify_sources():
 def blueprint_check():
     verify_sources()
     name = 'spec/blueprint/revisions/' + REVISION + '/verify_revision.py'
-    verifier = context_launcher.load_checked('_ct116_blueprint', REPO / name, pins.FILES[name])
+    verifier = context_launcher.load_checked('_ct117_blueprint', REPO / name, pins.FILES[name])
     argv = sys.argv
     try:
         sys.argv = [str(BLUEPRINT / 'verify_revision.py'), '--root', str(REPO),
@@ -61,7 +61,7 @@ def blueprint_check():
                     '--trusted-record-digest', 'sha256:5c95fdb742268f1e5a680638633ea20d58f89b747339d7a718050e801e202f55']
         with contextlib.redirect_stdout(io.StringIO()):
             if verifier.main() != 0:
-                raise RuntimeError('CT116 accepted r28 input rejected')
+                raise RuntimeError('CT117 accepted r28 input rejected')
     finally:
         sys.argv = argv
     context_launcher.blueprint_check()
@@ -88,12 +88,12 @@ _context = None
 def native_context():
     global _context
     if _context is None:
-        _context = _context_module('_ct116_context', 'validate_context.py', {'run': context_launcher})
+        _context = _context_module('_ct117_context', 'validate_context.py', {'run': context_launcher})
     return _context
 
 
 def context_fixtures():
-    return _context_module('_ct116_native_fixtures', 'tests/test_context_contract.py',
+    return _context_module('_ct117_native_fixtures', 'tests/test_context_contract.py',
                            {'validate_context': native_context()})
 
 
@@ -103,7 +103,7 @@ def main():
     parser.add_argument('--tool-root', type=Path, default=REPO / 'tools/contract')
     args = parser.parse_args()
     blueprint_check()
-    boundary = context_launcher.load_checked('_ct116_tools', CONTEXT.parent / 'lineage_v1/run.py',
+    boundary = context_launcher.load_checked('_ct117_tools', CONTEXT.parent / 'lineage_v1/run.py',
                                               context_launcher.BOOTSTRAP_SHA)
     python, site = boundary.verify_tools(args.tool_root)
     code = '''import sys,unittest
@@ -116,8 +116,8 @@ def flatten(node):
         if isinstance(x,unittest.TestSuite):yield from flatten(x)
         else:yield x
 tests=list(flatten(suite))
-assert len(tests)==len({x.id() for x in tests})==23
-print('CT116 full unique methods=%d'%len(tests),flush=True)
+assert len(tests)==len({x.id() for x in tests})==35
+print('CT117 full unique methods=%d'%len(tests),flush=True)
 result=unittest.TextTestRunner(verbosity=2,failfast=True).run(unittest.TestSuite(tests))
 t.v.launcher.verify_sources()
 sys.exit(not result.wasSuccessful())

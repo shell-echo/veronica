@@ -1,5 +1,7 @@
 # CT56 当前 Contract 组合差距登记
 
+[CT112](../CT112_PROTECTIVE_WORKSPACE_MERGE_DENIAL.md) 正在把已有suspending父的保护性拒绝接到选定Workspace merge入口；CT97 Lease不是Workspace写Lease，不把同构造关系提升为物理归属，整树fencing／完整集合／暂停完成保持未决。
+
 [CT111](../CT111_LIVE_DISPATCH_KNOWLEDGE_SOURCE_ADMISSION.md) 已把完整提供journal的Lease来源检查接到live observe／reconcile的真实ownership之后、实际派发之前，与resolver共用一个私有helper；live前缀允许合法旧正向末条，resolver仍要求当前撤销态末条。坏前缀的fresh observe／reconcile／精确replay均在dispatch/apply前拒绝，原生知识、幂等和提交后恢复保持。当前／无Git定向各5/5、下游真实生命周期各1/1，实际子／父／协调器0，独立双审各0/0/0。原17方法／helpers、begin／未传dispatch路径、结构／版本／未知／零权限和原预算保持，无新owner／journal／缓存，未称完整19／20重跑。三个阶段完成、切片剩余0项。begin回执仍只证明本次拒绝，其完整history摘要不认证前缀来源；producer认证、实际派发／物理执行／跨owner时间、全局最新性、Workspace／全部写边界、完整Lease／effects、物理fencing、checkpoint／暂停完成仍开放。
 
 [CT110](../CT110_DISPATCH_JOURNAL_LEASE_SOURCE_COMPATIBILITY.md) 已补齐完整提供 CT32 journal 与实际锚定／撤销 Resource cut 的逐条 Lease guard 兼容性。真实原生基线已复现正确尾记录掩盖较早异源 guard；修复后全部 begin／observe／reconcile 在读取时各经实际 CT33 校验一次，完整 typed guard 相等且末条匹配当前撤销态，合法旧正向知识保留。当前／无 Git 定向各4/4、下游真实生命周期各1/1，实际子／父／协调器0，独立双审各0/0/0。原16方法／helpers、未传 dispatch 路径、报告结构／版本／未知／零权限、原生限制及78段32MiB／下游19段16MiB保持，无新owner／journal／缓存／逐命令索引，未称完整18／20重跑。三个阶段完成、切片剩余0项。这不认证 producer、不证明实际 CT33 派发、物理执行或旧命令相对 revoke 的跨 owner 时间顺序；全局最新性、Workspace／全部写边界、完整 Lease／effects、物理 fencing、checkpoint／暂停完成仍开放。

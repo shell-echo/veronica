@@ -74,6 +74,32 @@ class SuspensionTests(unittest.TestCase):
         return provenance, dict(parent=parent['ref'], ownership=parent['ownership'],
                                 fencing=parent['fencing'])
 
+    def _ct112_workspace_merge(self, model, identity='ct112-merge'):
+        """Use the actual fork row and its native database for one candidate merge."""
+        source = model._source; native = source._workspace
+        fork = source._fork['envelope']; head = source._fork['result']['head']
+        row = next(record for record in native._records if record['ref'] == head)
+        ws = f.original.joint.ws
+        builder = ws.Builder()
+        builder.records = copy.deepcopy(fork['database']['records']) + [copy.deepcopy(row)]
+        builder.current = copy.deepcopy(fork['database']['current']) + [copy.deepcopy(head)]
+        origin = native._heads['a']
+        origin_row = next(record for record in builder.records if record['ref'] == origin)
+        contributed = origin_row['payload']['cut']; target_cut = row['payload']['cut']
+        target_row = next(record for record in builder.records if record['ref'] == target_cut)
+        contribution_row = next(record for record in builder.records if record['ref'] == contributed)
+        sources = copy.deepcopy(target_row['payload']['sources'])
+        sources.extend(ref for ref in contribution_row['payload']['sources'] if ref not in sources)
+        result_cut = builder.add('cut', 'ct112-result-cut',
+                                 dict(lineage=copy.deepcopy(row['payload']['lineage']), sources=sources))
+        builder.request = dict(operation='merge', idempotency=identity,
+                               actor=copy.deepcopy(fork['request']['actor']),
+                               purpose=fork['request']['purpose'], source=copy.deepcopy(origin),
+                               target_id=head['id'], target_lineage=copy.deepcopy(row['payload']['lineage']),
+                               expected=copy.deepcopy(head), contribution=copy.deepcopy(contributed),
+                               result_cut=result_cut, policy=ws.ext('merge-policy'), outcome='merged')
+        return builder, builder.envelope()
+
     def test_real_revocation_native_suspend_and_capacity(self):
         model = self.case(); event = f.event(model, identity='ct98-native-suspend')
         before = model.execution(); calls = []
@@ -1007,6 +1033,201 @@ class SuspensionTests(unittest.TestCase):
                                  (native_before, history, attempts_before))
                 self.assertEqual((model.snapshot(), f.construction(model)), (source_before, raw_before))
                 self.assertEqual(envelope, unchanged_envelope)
+
+    def test_protective_workspace_merge_denial_and_reconstruction(self):
+        identity = 'ct112-protective-merge'
+        model = self.case(); self.assertEqual(model.apply(f.event(model, identity=identity))['native']['path'], 'A')
+        provenance, claim = self._ct108_claim(model, identity)
+        source = model._source; workspace = v.g.j.w
+        consumer = copy.deepcopy(source._workspace,
+                                 {id(source._workspace.schemas): source._workspace.schemas})
+        builder, envelope = self._ct112_workspace_merge(model, 'ct112-genuine-merge')
+        q = envelope['request']; head = source._fork['result']['head']
+        self.assertEqual((q['target_id'], q['expected']), (head['id'], head))
+        self.assertEqual(q['actor'], source._fork['envelope']['request']['actor'])
+        self.assertEqual(q['purpose'], source._fork['envelope']['request']['purpose'])
+        self.assertEqual(len(q['identity_cut']), len(source._workspace._records))
+        disposable = copy.deepcopy(consumer, {id(consumer.schemas): consumer.schemas})
+        genuine = disposable.apply(copy.deepcopy(envelope))
+        self.assertEqual((genuine['applied'], genuine['disposition']), (True, 'merged'))
+        self.assertEqual((genuine['head']['id'], genuine['head']['revision']), (head['id'], '2'))
+        self.assertEqual(disposable._heads[head['id']], genuine['head'])
+        self.assertNotEqual(workspace.workspace_state(disposable), workspace.workspace_state(consumer))
+        source_before = model.snapshot()
+        consumer_before = copy.deepcopy(workspace.workspace_state(consumer))
+        raw, envelope_before = f.construction(model), copy.deepcopy(envelope)
+        native_apply = v.g.j.z.WorkspaceModel.apply; calls = []
+        def actual_apply(owner, candidate):
+            calls.append((owner, copy.deepcopy(candidate)))
+            return native_apply(owner, candidate)
+        with patch.object(v.g.j.z.WorkspaceModel, 'apply', actual_apply):
+            receipt = model.fenced_workspace_merge(identity, claim, consumer, envelope)
+        self.assertEqual(len(calls), 1)
+        self.assertIsNot(calls[0][0], consumer)
+        self.assertIsNot(calls[0][0], source._workspace)
+        self.assertEqual(calls[0][1], envelope)
+        self.assertEqual(calls[0][0]._heads[head['id']], genuine['head'])
+        body = dict(version='ct112.owner-bound-workspace-denial.v1', inputs=v.contract_inputs(),
+                    historical_provenance=True, protection_identity=identity, owner=claim,
+                    activation=provenance['activation'], resource=provenance['resource'],
+                    workspace=dict(protected_construction_only=True, head=head,
+                                   **{key: q[key] for key in ('source', 'contribution', 'result_cut', 'policy',
+                                                               'target_lineage', 'actor', 'purpose')},
+                                   source_basis=dict(seed=v.p.journal_digest(source._bootstrap['workspace']),
+                                                     fork=v.p.journal_digest(source._fork['envelope']))),
+                    command_digest=v.p.journal_digest(q), envelope_digest=v.p.journal_digest(envelope),
+                    native_validation=dict(counterfactual=True, disposition='merged',
+                                           result_digest=v.p.journal_digest(genuine)),
+                    status='write-denied', reason='parent-suspending', workspace_applied=False,
+                    old_owner_fenced_proof=None,
+                    unresolved=provenance['unresolved'] + ['workspace_write_lease_binding'], grants=v.NO_GRANTS)
+        expected = dict(body, evidence_digest=v.p.journal_digest(body))
+        self.assertEqual(receipt, expected)
+        self.assertEqual(provenance['parent']['phase'], 'suspending')
+        self.assertEqual(provenance['resource']['revocation']['payload']['state'], 'revoked')
+        self.assertEqual(provenance['resource']['intent']['operations'], ['run.activate', 'run.continue-wait'])
+        self.assertFalse(any(receipt['grants'].values()))
+        self.assertEqual((model.snapshot(), workspace.workspace_state(consumer), f.construction(model), envelope),
+                         (source_before, consumer_before, raw, envelope_before))
+        receipt['workspace']['source_basis']['seed'] = 'foreign'
+        receipt['resource']['intent']['operations'].append('workspace.merge')
+        receipt['unresolved'].clear(); receipt['grants']['physical_owner_fenced'] = True
+        self.assertEqual(model.fenced_workspace_merge(identity, claim, consumer, envelope), expected)
+        restored = v.Model(**copy.deepcopy(raw))
+        recovered = copy.deepcopy(restored._source._workspace,
+                                  {id(restored._source._workspace.schemas): restored._source._workspace.schemas})
+        restored_before = restored.snapshot()
+        recovered_before = copy.deepcopy(workspace.workspace_state(recovered))
+        self.assertEqual(restored.fenced_workspace_merge(identity, claim, recovered, envelope), expected)
+        self.assertEqual((restored.snapshot(), workspace.workspace_state(recovered), f.construction(restored)),
+                         (restored_before, recovered_before, raw))
+        self.assertEqual((model.snapshot(), workspace.workspace_state(consumer), f.construction(model), envelope),
+                         (source_before, consumer_before, raw, envelope_before))
+
+    def test_workspace_merge_denial_rejects_unrelated_or_corrupt_inputs(self):
+        identity = 'ct112-merge-failures'
+        model = self.case(); self.assertEqual(model.apply(f.event(model, identity=identity))['native']['path'], 'A')
+        _, claim = self._ct108_claim(model, identity)
+        source = model._source; workspace = v.g.j.w; native = v.g.j.z.WorkspaceModel
+        consumer = copy.deepcopy(source._workspace,
+                                 {id(source._workspace.schemas): source._workspace.schemas})
+        builder, good = self._ct112_workspace_merge(model, 'ct112-failures-merge')
+        source_before, raw_before = model.snapshot(), f.construction(model)
+
+        def rejected(envelope=good, *, owner=model, who=identity, binding=claim, target=consumer,
+                     code=None, no_trial=False):
+            previous = (copy.deepcopy(workspace.workspace_state(target)) if type(target) is native else None)
+            raw_envelope = copy.deepcopy(envelope)
+            if no_trial:
+                with patch.object(native, 'apply', side_effect=AssertionError('unexpected trial')) as call:
+                    with self.assertRaises(v.ERRORS) as caught:
+                        owner.fenced_workspace_merge(who, binding, target, envelope)
+                call.assert_not_called()
+            else:
+                with self.assertRaises(v.ERRORS) as caught:
+                    owner.fenced_workspace_merge(who, binding, target, envelope)
+            if code is not None: self.assertEqual(caught.exception.code, code)
+            if previous is not None: self.assertEqual(workspace.workspace_state(target), previous)
+            self.assertEqual(envelope, raw_envelope)
+
+        rejected(who='ct112-no-A', code='unresolved-protection', no_trial=True)
+        denied = self.case(); denial = f.event(denied, identity='ct112-B-only', handling='unresolved')
+        self.assertEqual(denied.apply(denial)['native']['path'], 'B')
+        denied_before = denied.snapshot()
+        rejected(owner=denied, who='ct112-B-only', code='unresolved-protection', no_trial=True)
+        self.assertEqual(denied.snapshot(), denied_before)
+        for field in ('parent', 'ownership', 'fencing'):
+            with self.subTest(owner=field):
+                wrong = copy.deepcopy(claim)
+                if field == 'ownership': wrong[field] = '999'
+                else: wrong[field]['id'] = 'foreign'
+                rejected(binding=wrong, code='protection-workspace-owner', no_trial=True)
+        rejected(target={}, code='protection-workspace-owner-type', no_trial=True)
+        wrong_schema = copy.deepcopy(consumer, {id(consumer.schemas): consumer.schemas})
+        wrong_schema.schemas = object()
+        rejected(target=wrong_schema, code='protection-workspace-owner-type', no_trial=True)
+
+        for field in ('_heads', '_records', '_workspace_ids', '_bindings', '_replays'):
+            with self.subTest(full_state=field):
+                altered = copy.deepcopy(consumer, {id(consumer.schemas): consumer.schemas})
+                if field == '_heads': altered._heads['fork']['id'] = 'foreign'
+                elif field == '_records': altered._records.append(copy.deepcopy(altered._records[-1]))
+                elif field == '_workspace_ids': altered._workspace_ids.add('foreign')
+                elif field == '_bindings':
+                    key = next(iter(altered._bindings)); altered._bindings[key] = 'sha256:' + '0' * 64
+                else: altered._replays['foreign'] = copy.deepcopy(next(iter(altered._replays.values())))
+                rejected(target=altered, code='protection-workspace-source', no_trial=True)
+
+        for field in ('target', 'lineage', 'actor', 'purpose', 'source', 'read', 'fork', 'replayed-id'):
+            with self.subTest(request=field):
+                variant = copy.deepcopy(builder)
+                q = variant.request
+                if field == 'target': q['target_id'] = 'a'
+                elif field == 'lineage': q['target_lineage']['tenant'] = 'foreign'
+                elif field == 'actor': q['actor']['id'] = 'foreign'
+                elif field == 'purpose': q['purpose'] = 'foreign'
+                elif field == 'source': q['source'] = source._workspace._heads['b']
+                elif field in ('read', 'fork'):
+                    q['operation'] = field; q.pop('policy'); q.pop('outcome')
+                    q['source'] = source._fork['result']['head']
+                    q['contribution'] = q['result_cut'] = next(
+                        row['payload']['cut'] for row in variant.records if row['ref'] == q['source'])
+                    if field == 'read': q['expected'] = q['source']
+                    else: q.update(target_id='ct112-new-fork', expected=None)
+                else: q['idempotency'] = source._fork['envelope']['request']['idempotency']
+                candidate = variant.envelope()
+                expected = {'target': 'protection-workspace-target',
+                            'lineage': 'binding-workspace-lineage',
+                            'actor': 'binding-workspace-actor-purpose',
+                            'purpose': 'binding-workspace-actor-purpose',
+                            'source': 'contribution-binding',
+                            'read': 'binding-workspace-lineage',
+                            'fork': 'binding-workspace-lineage',
+                            'replayed-id': 'binding-fresh-workspace-event'}[field]
+                rejected(candidate, code=expected, no_trial=field != 'source')
+
+        malformed = copy.deepcopy(good); malformed['request']['expected'] = 'foreign'
+        rejected(malformed, code='schema', no_trial=True)
+        stale = copy.deepcopy(builder); stale.request['expected'] = source._workspace._heads['a']
+        rejected(stale.envelope(), code='protection-workspace-not-merged')
+        stale_proof = copy.deepcopy(good)
+        stale_proof['database']['current'].remove(stale_proof['proofs'][-1])
+        rejected(stale_proof, code='stale-reference')
+        refused = copy.deepcopy(good)
+        old_ref = refused['proofs'][-1]
+        index = next(i for i, row in enumerate(refused['database']['records']) if row['ref'] == old_ref)
+        row = refused['database']['records'][index]
+        new_row = v.g.j.z.record('predicate', old_ref['id'], dict(row['payload'], outcome='refuse'),
+                                 old_ref['revision'])
+        refused['database']['records'][index] = new_row
+        refused['database']['current'] = f.original.joint.ws.replace(
+            refused['database']['current'], old_ref, new_row['ref'])
+        refused['proofs'][-1] = new_row['ref']
+        rejected(refused, code='predicate-refuse')
+        missing = copy.deepcopy(builder); missing.request['result_cut'] = source._fork['envelope']['request']['result_cut']
+        rejected(missing.envelope(), code='merge-coverage')
+
+        head = source._fork['result']['head']
+        forged = dict(applied=True, disposition='merged', head=dict(head, revision='2'))
+        with patch.object(native, 'apply', return_value=forged) as call:
+            rejected(code='protection-workspace-not-merged')
+        call.assert_called_once()
+        with patch.object(native, 'apply', side_effect=RuntimeError('native fault')) as call:
+            with self.assertRaisesRegex(RuntimeError, 'native fault'):
+                model.fenced_workspace_merge(identity, claim, consumer, good)
+        call.assert_called_once()
+        native_apply = native.apply
+        def commit_then_lose(owner, envelope):
+            result = native_apply(owner, envelope)
+            self.assertTrue(result['applied'])
+            raise RuntimeError('lost counterfactual result')
+        with patch.object(native, 'apply', autospec=True, side_effect=commit_then_lose) as call:
+            with self.assertRaisesRegex(RuntimeError, 'lost counterfactual result'):
+                model.fenced_workspace_merge(identity, claim, consumer, good)
+        call.assert_called_once()
+        self.assertEqual((model.snapshot(), f.construction(model)), (source_before, raw_before))
+        self.assertEqual(workspace.workspace_state(consumer), workspace.workspace_state(source._workspace))
+        self.assertEqual(good, builder.envelope())
 
     def test_independent_proof_and_profiles(self):
         model = self.case(); event = f.event(model); before = model.snapshot()

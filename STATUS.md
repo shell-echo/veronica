@@ -1,5 +1,8 @@
 # Veronica 项目状态
 
+[CT112 选定 Workspace merge 的保护性拒绝](plans/CT112_PROTECTIVE_WORKSPACE_MERGE_DENIAL.md)
+`in_progress / protective-workspace-merge-denial`：原Lease仅覆盖父激活／续行，不能升级为Workspace写权限。本片限定同一真实suspending父与已产生Workspace的保护性merge拒绝；原生完整校验在副本执行，实际owner不写。物理assignment、Workspace写Lease、全写边界及暂停完成仍未决。
+
 [CT111 live dispatch 知识接入前的来源检查](plans/CT111_LIVE_DISPATCH_KNOWLEDGE_SOURCE_ADMISSION.md)
 `accepted / live-knowledge-source-admission-closed`：observe／reconcile 在真实 ownership 校验后、Resource.dispatch 前，与 resolver 共用一处完整 journal Lease 来源检查。坏前缀连同精确 replay 均先拒绝，合法旧正向前缀、原生知识／重试／提交后恢复保留；resolver 末条仍须当前撤销态。当前／无 Git CT98 定向各5/5、下游真实生命周期各1/1，实际子／父／协调器0，独立双审各P1/P2/P3=0/0/0。原17方法／helpers、begin／未传dispatch路径、报告结构／版本／未知／零权限及预算不变，无新owner／journal／缓存；未称完整19／20重跑。三个阶段完成、切片剩余0项。begin仍仅本次拒绝，其history摘要不认证整段来源；producer认证、实际／物理派发、跨owner时间、全局最新性、完整写／Lease／effects及checkpoint／暂停完成仍开放。
 

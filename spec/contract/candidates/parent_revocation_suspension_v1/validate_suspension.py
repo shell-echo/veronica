@@ -178,6 +178,53 @@ class Model:
         p.bounded(result)
         return copy.deepcopy(result)
 
+    def fenced_workspace_merge(self, identity, ownership, consumer, envelope):
+        """Deny one protected merge while suspending; never issue Workspace permission."""
+        p.bounded(ownership); p.bounded(envelope)
+        workspace = g.j.w
+        need(type(consumer) is g.j.z.WorkspaceModel and type(getattr(consumer, 'schemas', None)) is g.j.z.Schemas,
+             'protection-workspace-owner-type')
+        state = workspace.workspace_state(consumer)
+        p.bounded(state, MAX_STATE, owned=True)
+        provenance = self.fencing_provenance(identity)
+        parent = provenance['parent']
+        expected = dict(parent=parent['ref'], ownership=parent['ownership'], fencing=parent['fencing'])
+        need(same(ownership, expected), 'protection-workspace-owner')
+        source = self._source
+        need(same(state, workspace.workspace_state(source._workspace)), 'protection-workspace-source')
+        q = source._workspace_request(envelope, 'merge')
+        head = source._fork['result']['head']
+        need(q['target_id'] == head['id'] and source._workspace._heads.get(head['id']) == head,
+             'protection-workspace-target')
+        before = copy.deepcopy(state)
+        trial = copy.deepcopy(source._workspace, {id(source._workspace.schemas): source._workspace.schemas})
+        native = trial.apply(copy.deepcopy(envelope))
+        need(type(native) is dict and native.get('applied') is True and native.get('disposition') == 'merged' and
+             native.get('head') == trial._heads[q['target_id']] and native['head'] != head and
+             len(trial._records) == len(before['_records']) + 1 and
+             trial._records[-1]['ref'] == native['head'] and
+             trial._replays.get(q['idempotency']) == (g.j.z.digest(q), native),
+             'protection-workspace-not-merged')
+        need(same(workspace.workspace_state(consumer), before), 'protection-workspace-mutated')
+        self._integrity()
+        result = dict(version='ct112.owner-bound-workspace-denial.v1', inputs=self._inputs,
+                      historical_provenance=True, protection_identity=identity, owner=expected,
+                      activation=provenance['activation'], resource=provenance['resource'],
+                      workspace=dict(protected_construction_only=True, head=head,
+                          **{key: q[key] for key in ('source', 'contribution', 'result_cut', 'policy',
+                                                    'target_lineage', 'actor', 'purpose')},
+                          source_basis=dict(seed=p.journal_digest(source._bootstrap['workspace']),
+                                            fork=p.journal_digest(source._fork['envelope']))),
+                      command_digest=p.journal_digest(q), envelope_digest=p.journal_digest(envelope),
+                      native_validation=dict(counterfactual=True, disposition='merged',
+                                             result_digest=p.journal_digest(native)),
+                      status='write-denied', reason='parent-suspending', workspace_applied=False,
+                      old_owner_fenced_proof=None,
+                      unresolved=provenance['unresolved'] + ['workspace_write_lease_binding'], grants=NO_GRANTS)
+        result['evidence_digest'] = p.journal_digest(result)
+        p.bounded(result)
+        return copy.deepcopy(result)
+
     def _dispatch_history(self, consumer, history, resource, *, last_current=False):
         raw = self._source._resource_bootstrap
         anchored = g.r.Model(raw['config'], raw['history'])

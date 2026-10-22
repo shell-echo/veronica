@@ -123,3 +123,26 @@ is an integrity digest, not certification that the old journal matches Resource
 sources. CT111's full-prefix admission claim covers knowledge operations only.
 Source compatibility authenticates neither producer nor physical/temporal behavior;
 all unresolved fencing/whole-write/Lease/effects/checkpoint/completion limits stay.
+
+CT112 adds one denial-only `fenced_workspace_merge` method, without changing any
+existing construction, journal, transition, resolver or dispatch receipt. Its
+actual native Workspace type and complete owned state must match this source;
+the existing CT92/96 merge-request binding and the produced fork target define
+the selected profile. All original CT07 predicates, coverage, idempotency and CAS
+are evaluated by actual native apply on a disposable complete source-owner copy.
+The actual consumer is never applied. A conflict or unrelated failure emits no
+protective-denial receipt, and a claimed merged result without a native successor
+and replay also fails. Schema objects are not consumer state or grant authority;
+the trial uses the validated source's original native schema.
+
+The detached `ct112.owner-bound-workspace-denial.v1` receipt commits exact logical
+owner/activation/Resource provenance, produced Workspace head, request source/
+contribution/result cut/policy/lineage/actor/purpose, complete seed/fork basis,
+command/envelope digests and a counterfactual native-result digest. It records
+`write-denied`, `parent-suspending`, `workspace_applied=False`, all original
+no-grants/null old_owner_fenced proof and unresolved Workspace-write-Lease binding.
+No ephemeral trial successor is published as a current Workspace fact. The body
+digest uses the unchanged admitted encoding and bounds; no extra owner, state,
+journal, cache, version compatibility wrapper, dependency or limit is introduced.
+The Resource intent is not widened to merge, construction lineage is not physical
+assignment, and this receipt does not certify BP04 complete fencing or suspension.

@@ -128,6 +128,23 @@ branch keeps its scoped negative-Lease denial, with no new attempt or knowledge
 absorption; its consumer-history digest does not certify prior source compatibility.
 Neither path authenticates a producer, actual physical dispatch or cross-owner
 time order, nor supplies whole-owner fencing or completed suspension.
+`fenced_workspace_merge(identity, ownership, consumer, envelope)` is a separate
+denial-only entry for the selected protected construction's produced Workspace.
+It requires the same current suspending-parent ownership claim and the complete
+native Workspace state, including identities, bindings and replays, to match the
+validated source. The original CT92/96 binding checks and a genuine CT07 merge on
+a disposable copy validate the candidate's source, policy, predicates and CAS.
+Only a real merged successor on that copy qualifies the detached `write-denied`
+receipt; the actual consumer and source never apply the merge. The receipt marks
+the trial counterfactual, binds the complete seed/fork basis and native result
+digest, and states `workspace_applied=False` and `reason=parent-suspending`.
+
+This is BP01 protective refusal at one explicit entry. The original Resource
+intent still covers only parent activation/continuation; it is no Workspace write
+Lease. A matching construction is no physical writer assignment. No other entry,
+whole-owner fencing, completed pause or current client projection follows. See the
+[Workspace denial plan](../../../../plans/CT112_PROTECTIVE_WORKSPACE_MERGE_DENIAL.md).
+
 The event is exactly `{kind: suspend, transition, witness}` with an original native
 CT58 transition. `contract_inputs()` locks the source and unchanged transitive
 inputs. No Git access is needed to construct, apply or recover this profile.

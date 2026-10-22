@@ -1,7 +1,7 @@
 # Veronica 项目状态
 
 [CT114 Workspace writer 与写 Lease 架构候选](plans/CT114_WORKSPACE_WRITE_AUTHORITY_BLUEPRINT_CANDIDATE.md)
-`in_progress / independent-review`：实际可达链路没有已提交的 Workspace writer／写 Lease 权威分配生产者；当前父处于 suspending，现有 read cut／record-progress／独立正向 Lease 都不能补出该权利。独立 r28 Blueprint 候选已定义单次 merge 的分配、Run 工作准入、Lease-use 准入、消费及 fencing 边界。当前／无 Git 完整性、自测及未接受拒绝检查符合预期，r27 接受输入核对通过，独立双审进行中。r27 仍是唯一已接受架构，Contract／runtime 和原保护性拒绝保持；候选正式接受及后继实现另行治理。
+`accepted / blueprint-candidate-delivery-closed`：审计确认可达层没有 Workspace writer／写 Lease 权威分配生产者，有限切片已交付独立 r28 架构候选，明确单次 merge 的 assignment、Run 工作准入、BP04权威资源键／Lease-use、holder Binding、单次消费与真实fence边界。当前／无 Git 完整性和自测通过，未接受消费按预期拒绝，r27精确接受校验通过；15成员、56原ADR payload字节保持及58有效ADR核验通过，独立双审各0/0/0。18项文字案例是架构审查，未执行域符合性或物理fencing测试；片内剩余0。r27仍是唯一已接受架构，现有Contract／runtime／保护性拒绝保持；r28正式接受和后继真实生产者接入、完整集合／checkpoint／暂停完成仍待后续。
 
 [CT113 Workspace merge 写意图与 Lease cut 绑定](plans/CT113_WORKSPACE_LEASE_CUT_BINDING.md)
 `accepted / workspace-lease-cut-binding-closed`：已有保护性拒绝入口可核验独立受保护CT33 cut与真实父逻辑ownership／activation、Workspace完整构造及完整命令的精确范围兼容性。原生当前正向／撤销proof分别记录，旧Run-only Lease、错配及stale来源拒绝；真实Workspace不写，原未知项／零权限保持。当前／无Git CT98定向各2/2、下游真实生命周期各1/1，实际子／父／工具退出0，独立双审各P1/P2/P3=0/0/0。原21测试／helpers、无keyword路径及其它runtime函数保持；原预算不变，无新owner／journal／缓存，未称完整23／20重跑。三个阶段完成、片内剩余0。独立config的当前性仅相对提供journal，权威Workspace写Lease分配、物理writer、全局仲裁、完整集合／checkpoint及暂停完成仍未决。

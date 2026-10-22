@@ -1,6 +1,6 @@
 # CT56 当前 Contract 组合差距登记
 
-[CT114](../CT114_WORKSPACE_WRITE_AUTHORITY_BLUEPRINT_CANDIDATE.md) 审计确认当前 CT07／92／96／97／98／113／33 可达链路缺少 Workspace 写分配生产者；Lease config/journal 的当前性不是权威资源键选择，holder 身份也不是物理 Run executor 的事实。独立 r28 Blueprint 候选已定义 Context assignment、Execution 单次工作准入与 BP04 Lease-use 的唯一 writer，实际 merge 单次消费保留 CAS／独立 BP03。当前／无 Git 完整性和自测通过，未接受消费按预期拒绝，原 r27 精确接受输入核对通过，双审进行中。候选尚未接受，不能用于新 Contract 权利；所有已有 runtime／锁不变。正式接受、真实生产者／认证接入、物理 mutation/fence 排序与完整集合／checkpoint／暂停完成仍开放。
+[CT114](../CT114_WORKSPACE_WRITE_AUTHORITY_BLUEPRINT_CANDIDATE.md) 已有限交付独立 r28 Blueprint 候选：Context assignment、Execution单次工作准入、BP04权威资源键／holder Binding／Lease-use分别归属唯一writer，实际merge原子消费assignment并保留CAS／独立BP03，撤销／在途／孤儿／fence各自明确。15成员／58有效ADR核验通过，56原ADR payload字节保持；当前／无Git完整性和自测通过，未接受消费按预期拒绝，原r27精确接受校验通过，独立双审各0/0/0，片内剩余0。18项案例仅是架构文字审查，非已执行域符合性。候选尚未接受，不能用于新Contract权利；现有runtime／锁与保护性拒绝保持。后继先正式接受精确r28，再独立计划实际assignment／工作及Lease-use生产者、认证消费与物理mutation/fence排序；完整写／Lease／effects集合、checkpoint／暂停完成仍开放。
 
 [CT113](../CT113_WORKSPACE_LEASE_CUT_BINDING.md) 已有限接通选定merge写意图与独立受保护CT33完整cut的范围兼容性：精确父ownership／activation、Workspace seed／fork／head及命令／envelope摘要派生bounded subject／payload，其余Resource字段与原构造及声明holder严格匹配；真实native check_use核对当前正／负proof，stale、原Run-only或错配来源不发回执。当前／无Git各2/2、下游各1/1，实际子／父／工具0，独立双审各0/0/0；原21方法／helpers、无keyword路径／其它函数及预算保持，无新owner／journal／缓存，未称完整23／20重跑，片内剩余0。正向独立cut可与原CT97撤销态共存，因此仅称supplied-journal-only compatibility，实际Workspace仍不写、全部未知／零权限保持。权威写Lease／物理writer分配、全局current／跨journal仲裁、完整写／Lease／effects、checkpoint与暂停完成仍开放。
 

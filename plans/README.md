@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT114 Workspace writer 与写 Lease 架构候选](CT114_WORKSPACE_WRITE_AUTHORITY_BLUEPRINT_CANDIDATE.md)
-`in_progress / independent-review`：审计确认当前链路缺少权威 Workspace writer／写 Lease 分配生产者；独立 r28 Blueprint 候选已定义单次 merge 的逻辑 writer、权威资源键、分配及撤销消费边界。当前／无 Git 完整性和自测通过，未接受消费两端按预期拒绝，r27 接受输入核对通过；18项架构文字案例待语义审查。r27 仍是唯一已接受架构，Contract 不变；独立双审和交付进行中，正式接受与后继实现另行治理。
+`accepted / blueprint-candidate-delivery-closed`：独立 r28 Blueprint 候选已明确单次 merge 的 Workspace assignment、当前 Run 工作准入、BP04 权威资源键／Lease-use、唯一 writer 及实际 fencing／单次消费边界。15规范成员、56原ADR payload字节保持及58有效ADR核验通过；当前／无 Git 完整性和自测通过，未接受消费两端按预期拒绝，原r27精确接受校验通过。18项文字架构案例经独立双审，各P1/P2/P3=0/0/0，不是已执行域符合性；主会话核对冻结源与五报告，片内剩余0。r27仍是唯一已接受架构，Contract／runtime不变；r28正式接受、真实生产者／认证／物理fencing和完整暂停另行治理。
 
 [CT113 Workspace merge 写意图与 Lease cut 绑定](CT113_WORKSPACE_LEASE_CUT_BINDING.md)
 `accepted / workspace-lease-cut-binding-closed`：已有保护性拒绝入口可核验独立受保护CT33 cut与真实父逻辑ownership／activation、Workspace完整构造及完整命令的精确范围兼容性。原生当前正向／撤销proof分别记录，旧Run-only Lease、错配及stale来源拒绝；真实Workspace不写，原未知项／零权限保持。当前／无Git CT98定向各2/2、下游真实生命周期各1/1，实际子／父／工具退出0，独立双审各P1/P2/P3=0/0/0。原21测试／helpers、无keyword路径及其它runtime函数保持；原预算不变，无新owner／journal／缓存，未称完整23／20重跑。三个阶段完成、片内剩余0。独立config的当前性仅相对提供journal，权威Workspace写Lease分配、物理writer、全局仲裁、完整集合／checkpoint及暂停完成仍未决。

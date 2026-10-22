@@ -2,7 +2,7 @@
 
 ## Status, phases and owners
 
-`in_progress / independent-review`. Three phases: actual-reach audit
+`accepted / blueprint-candidate-delivery-closed`. Three completed finite phases: actual-reach audit
 and indexed plan; standalone candidate and bounded validation; exact-candidate
 independent dual review and authorized commits/push/equality. The principal owns
 all normative architecture, ADRs, integration and reports. A delegated writer
@@ -135,4 +135,17 @@ Contract/tool/accepted-package bytes pass. Eighteen architecture prose cases are
 ready for semantic review; they were not executed as domain conformance. No long
 native suite was rerun. Environment: isolated offline Python3.13.16 Darwin arm64,
 stdlib only. Nonreport byte manifest/export and actual logs are retained in
-owned untracked scratch. Exact-candidate independent dual review is pending.
+owned untracked scratch. Independent authority/reliability and semantic reviews
+of the same exact source candidate each report P1/P2/P3=0/0/0. Neither reviewer
+participated in implementation, changed tracked content or reran the tests.
+Principal checked their evidence against the full change and actual logs, with
+no remaining required finding. Four unchanged members are raw-byte-identical;
+five other members change only this package's revision self-identity, and the
+remaining six carry the scoped content/metadata/ADR additions. The original
+fifty-six ADR payloads remain identical. The reviewed source commit passes
+git show --check. Only the five closing reports change after source freeze;
+their path/link/whitespace and source-manifest checks complete repository
+acceptance. Existing current/no-Git results remain valid because their sixteen
+source files are unchanged; no repeated full test run is claimed. All delegated
+writers/reviewers and validation processes have ended. Slice scope has zero
+remaining items; r28 formal acceptance and runtime implementation remain separate.

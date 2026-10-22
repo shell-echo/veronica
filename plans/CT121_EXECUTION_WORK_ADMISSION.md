@@ -2,10 +2,10 @@
 
 ## Status, ownership and authority
 
-`in_progress / validation-and-independent-review`. Main owns requirements, architecture, runtime,
-Schema, launcher, integration and reports. A delegated writer owns only the new
-tests after explicit handoff. Two uninvolved reviewers independently inspect the
-same exact committed candidate. No child delegation. Source acceptance and
+`accepted / execution-work-admission-closed`. Main owns requirements, architecture, runtime,
+Schema, launcher, integration and reports. The delegated writer completed only the new
+tests and stopped; main inspected all changes. Two uninvolved reviewers
+independently reviewed the same exact committed source candidate. No child delegation. Source acceptance and
 actual authorized Git push/ref equality remain separate task evidence.
 
 Root AGENTS, STATUS, plan index, CT120 plan/component and CT56 gap register apply.
@@ -165,18 +165,33 @@ protected consumption/fencing and explicit cross-owner convergence follow.
 
 ## Results
 
-Implementation complete within scope. The delegated test writer has stopped;
-main owns final integration and inspected all runtime/Schema/launcher/tests.
-Seven component files are frozen;40 upstream pins,85 exported files,20 unique
-methods, paths/links/syntax/whitespace and exact old source comparisons passed.
-The actual source->admission->restriction chain passed, keeping phase/current
-unchanged at admission, preserving the obligation after restriction and refusing
-confirm-suspend despite a positive native fencing proof. Restriction-first
-rejection, historical retry, mixed B restoration and precommit atomicity passed,
-actual coordinator exit0. Stable-core targeted3/3 passed exact command/two-Digest
-causality, current progress and positive-effects completion refusal. Fresh original CT06 targeted3/3 passed, actual exit0. Full current/no-Git20-method
-runs have started; their results and exact-candidate independent dual review/
-source acceptance remain pending. Original
-CT12022/22, CT11922/22, CT11822/22 and CT11735/35 current/no-Git evidence is reused
-only after exactly unchanged source/tool comparison, not as fresh old full suites.
-Actual authorized Git delivery/ref equality remains separate task evidence.
+The committed seven-file source is accepted in the stated finite profile. Main
+inspected every runtime/Schema/launcher/test change and final composition. Full
+new-profile current and no-Git runs passed20/20 each, with actual child/launcher/
+coordinator exit0. The original admitted tool closure and exact accepted r28/
+native r27 guards passed before/after. Seven source files remained frozen;
+40 upstream pins and85 exported files matched, with the seven exported component
+files equal to tested current source. Paths/links/syntax/whitespace,20 unique
+methods, git diff --check and exact-candidate git show --check passed.
+
+Actual source->admission->restriction, phase/current preservation, positive native
+fence completion refusal, restriction-first rejection, historical retry, mixed B
+restoration and precommit atomicity passed the early probe. Stable-core targeted
+3/3 verified exact command/two-Digest causality, fresh progress and positive
+effects closure refusal. Full tests additionally cover all eight independent
+BP03 predicates and unknown/missing/extra input, current refs/phase/ownership,
+one claim/identity collision, both faults, detached views, typed boolean/numeric
+aliases, actual native B knowledge and21-segment/closed bounds. No native positive
+mocks or caller-result state seeding are used. Original CT06 targeted3/3 passed
+on this task; old CT12022/22, CT11922/22, CT11822/22 and CT11735/35 current/no-Git
+evidence is reused only for exactly unchanged source/tool scopes, not as fresh old
+full-suite runs.
+
+Independent authority/security/reliability and semantic/architecture reviews of
+the exact committed source each closed P1/P2/P3=0/0/0 with zero writes. Main
+verified the final combination; implementation/source-review remaining0, no
+scope deviation. Only five reports close afterward; final exact-candidate report
+review verifies unchanged source/evidence reuse. Source acceptance and actual
+authorized push/ref equality are separate task evidence, not Contract issuance
+or a higher maturity result. The stated fixture/authentication, BP04 use, actual
+mutation/fencing, obligation convergence and complete-pause limits remain open.

@@ -1,7 +1,7 @@
 # Veronica 项目状态
 
 [CT121 Execution 一次性 Workspace 工作准入](plans/CT121_EXECUTION_WORK_ADMISSION.md)
-`in_progress / validation-and-independent-review`：同一继承CT06 owner已实现真实active／完整merge与当前资格／ownership消费、一次性准入／义务／未发送intent。真实准入→限制→正向fencing仍B、限制优先拒绝、历史重试／混合B恢复及提交前原子性通过，稳定核心定向3/3通过。七文件冻结／40上游锁／85文件导出／20唯一方法核对；原CT06本次定向3/3通过，两端全20运行中，精确候选双审和源码接受待完成。不授BP04 use或实际写权，实际Git交付另核对。
+`accepted / execution-work-admission-closed`：同一继承CT06 Execution owner已真实消费CT120 active、完整merge与当前WorkOrder／Run资格和ownership，提交唯一assignment／operation准入、未完成义务及intent。完整request摘要与原native envelope摘要分别绑定；准入不虚增Run phase/current，限制先发生则拒绝新准入，准入先发生则保留义务，旧正向fence/effects不能绕过原生完成谓词。最终当前／无Git完整各20/20、本次原CT06定向3/3及核心定向3/3通过；七文件冻结／40锁／85导出核对，旧CT12022/22、CT11922/22、CT11822/22、CT11735/35两端仅按未变范围复用。精确候选独立双审各P1/P2/P3=0/0/0，主会话核对最终组合，实现／源码审查剩余0；源码接受与实际Git交付核对分开。历史重试无新工作权，不授BP04 use／实际写入；后继为精确work admission／active／command的BP04一次性Lease-use，实际merge／fence、义务完成与完整暂停仍开放。
 
 [CT120 Workspace active assignment](plans/CT120_WORKSPACE_ACTIVE_ASSIGNMENT.md)
 `accepted / workspace-active-assignment-closed`：有限profile继承既有BP01 Context owner，在同一assignment/current槽真实消费CT119 allocation／Lease／holder Binding，独立复核原生fresh Workspace read和当前Run资格／ownership后原子提交首次active。origin Run2与current progress3／ownership1分开；真实waiting、受限WorkOrder、恢复后ownership2及已变head即使fresh read有效也拒绝。最终当前／无Git完整各22/22、本次原CT06定向3/3通过，七文件冻结／35上游锁／80文件导出核对；原CT11735/35、CT11822/22、CT11922/22两端仅按未变范围复用。精确候选独立权威／可靠性及语义双审各P1/P2/P3=0/0/0，主会话核对最终组合，实现／源码审查剩余0；仓库内接受与实际Git交付核对分开。BP04原义务保留；active不授工作／资源使用准入或实际写权。后继为fresh one-use Execution work admission，BP04 use admission、实际merge／fence及完整暂停仍开放。

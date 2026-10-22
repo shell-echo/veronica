@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT121 Execution 一次性 Workspace 工作准入](CT121_EXECUTION_WORK_ADMISSION.md)
-`in_progress / validation-and-independent-review`：同一原CT06 owner消费真实active／完整merge命令和当前资格／归属，提交一次性准入／未完成义务／intent并与原生限制同序。早期实际链路及核心定向3/3通过；七文件冻结／40锁／85导出核对，本次原CT06定向3/3通过，两端全20运行中，精确候选双审／源码接受及Git交付待完成。不授BP04 use或实际写权。
+`accepted / execution-work-admission-closed`：同一原CT06 owner真实消费active／完整merge及当前资格／ownership，原子提交一次性准入／义务／intent，与限制同序，未决义务阻止正向旧证明绕过confirm／close。最终当前／无Git完整各20/20、本次原CT06及核心定向各3/3通过，七文件冻结／40锁／85导出；旧CT12022/22、CT11922/22、CT11822/22、CT11735/35两端仅按未变范围复用。精确候选独立双审各P1/P2/P3=0/0/0，主会话核对最终组合，实现／源码审查剩余0；源码接受与实际Git交付分开。不授BP04 use或实际写权，后继为BP04一次性Lease-use及实际merge／fence／义务收敛。
 
 [CT120 Workspace active assignment](CT120_WORKSPACE_ACTIVE_ASSIGNMENT.md)
 `accepted / workspace-active-assignment-closed`：同一BP01 Context owner/current消费真实allocation／Lease／holder Binding，独立复核fresh Workspace及当前Run资格／归属后提交首次active；origin Run2与current progress3／ownership1分开，不授工作／使用准入或实际写权。最终当前／无Git完整各22/22、本次原CT06定向3/3通过，七文件冻结／35上游锁／80文件导出核对；原CT11735/35、CT11822/22、CT11922/22两端仅按未变范围复用。精确候选独立双审各P1/P2/P3=0/0/0，主会话核对最终组合，实现／源码审查剩余0；仓库内接受与实际Git交付核对分开。后继须发行fresh one-use Execution work admission；BP04 use admission、实际merge／fence、原义务收敛及完整暂停仍开放。

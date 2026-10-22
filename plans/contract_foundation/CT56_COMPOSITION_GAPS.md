@@ -1,6 +1,6 @@
 # CT56 当前 Contract 组合差距登记
 
-[CT121](../CT121_EXECUTION_WORK_ADMISSION.md) 同一原CT06 owner的work admission有限实现已完成：真实active／完整merge、当前资格／ownership和独立BP03谓词联合消费，限制同序及未决义务参与完成谓词。真实早期链路／核心定向3/3、七文件冻结／40锁／85导出核对通过；本次原CT06定向3/3通过，两端全20运行中，双审及源码接受待完成。BP04 use、实际merge／fence、完整树、义务完成与暂停完成仍开放，实际Git交付另核对。
+[CT121](../CT121_EXECUTION_WORK_ADMISSION.md) 已接受同一原CT06 Execution owner的一次性work admission：真实active／完整merge、当前资格／ownership及独立BP03谓词联合消费，原子记录唯一准入／义务／intent，与原生限制同序。历史重试不再开工，未决义务阻止positive old fence/effects绕过confirm／close。最终当前／无Git完整各20/20、本次原CT06与核心定向各3/3通过；七文件冻结／40锁／85导出，原CT12022/22、CT11922/22、CT11822/22、CT11735/35两端仅按未变范围复用。精确候选独立双审各P1/P2/P3=0/0/0，主会话核对最终组合，实现／源码审查剩余0；源码接受与Git交付分开。后继BP04须消费精确work admission／active／command及权威current Lease／Binding／token后单次准入；实际merge／fence、完整树、义务完成和完整暂停仍开放。受保护完整串行来源与独立current BP03决定仍是fixture前提。
 
 [CT120](../CT120_WORKSPACE_ACTIVE_ASSIGNMENT.md) 已接受同一Context owner/current下的首次active有限接入：真实消费CT119 scoped allocation／Lease／Binding，并用原生fresh Workspace read及当前Run有限尾日志复核。origin Run2与current progress3／ownership1分开，实际waiting、受限WorkOrder、恢复后ownership2和已变Workspace head即使read有效也拒绝；BP04原orphan义务保留。最终当前／无Git完整各22/22、本次原CT06定向3/3通过，七文件冻结／35上游锁／80文件导出核对，原CT11735/35、CT11822/22、CT11922/22两端仅按未变范围复用。精确候选独立双审各P1/P2/P3=0/0/0，主会话核对最终组合，实现／源码审查剩余0；仓库内接受与实际Git交付核对分开。active不授工作／使用准入或实际写权；后继fresh one-use Execution work admission、BP04 use admission、实际merge／fence、完整树、义务收敛及完整暂停仍开放，受保护完整串行来源及独立current BP03决定仍是fixture前提。
 

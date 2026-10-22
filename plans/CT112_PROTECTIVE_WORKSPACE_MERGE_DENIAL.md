@@ -2,7 +2,7 @@
 
 ## Status, phases and ownership
 
-`in_progress / protective-workspace-merge-denial`. Finite phases: audit and plan;
+`accepted / protective-workspace-merge-denial-closed`. Finite phases: audit and plan;
 implementation/affected verification; independent dual review and authorized
 commits/nonforce push/remote equality. Principal owns authority/scope decisions,
 critical runtime, integration, launcher/pins, reports and final acceptance. One
@@ -163,9 +163,18 @@ Application/Gate/production maturity. The rejected proposal is native-admissible
 under protected fixture inputs only. This finite gate does not make bare CT07 a
 protected endpoint or close the original BP04 whole-owner fencing gap.
 
-## Current result
+## Verified current result, deviations and remaining risks
 
-Audit and independently indexed finite plan complete; implementation, affected
-verification, independent dual review and delivery pending. The audit narrowing
-from broad BP04 write fencing to a BP01 protective refusal is explicit above;
-no authority or permission expansion is accepted.
+All three finite phases are complete; no item remains inside this slice.
+Fresh current/no-Git CT98 selected3/3 each (4338.281s/4323.986s) and genuine downstream
+selected1/1 each (2193.719s/2223.365s) passed with actual native/parent/tool exits0.
+Both uninvolved exact-source reviews reported P1/P2/P3=0/0/0; principal checked
+all conditions and five closing reports. Original19 methods/helpers/all old
+runtime functions, bounds and no-grants remain; no fresh full21/20 run is claimed.
+The audit narrowing to BP01 denial-only is the only scope adjustment, made before
+Contract writes; no unrecorded deviation or required finding remains.
+
+Detailed current verification and review conclusions are in the
+[CT112 review](contract_foundation/CT112_REVIEW.md). The authority/physical writer
+and Workspace-write-Lease mapping, other entry enforcement, complete coverage,
+checkpoint/suspension and all other non-goals above remain unresolved.

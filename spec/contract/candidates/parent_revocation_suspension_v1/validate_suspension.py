@@ -178,7 +178,51 @@ class Model:
         p.bounded(result)
         return copy.deepcopy(result)
 
-    def fenced_workspace_merge(self, identity, ownership, consumer, envelope):
+    def _workspace_lease(self, raw, provenance, ownership, envelope):
+        """Check one supplied bounded-use cut, never a physical writer assignment."""
+        p.bounded(raw)
+        need(type(raw) is dict and set(raw) == {'config', 'history', 'proof'}, 'protection-workspace-lease-input')
+        history = raw['history']
+        need(type(history) in (list, tuple) and 2 <= len(history) <= 32 and
+             all(type(row) is dict and type(row.get('request')) is dict for row in history) and
+             [row['request'].get('operation') for row in history[:2]] == ['plan', 'activate'],
+             'protection-workspace-lease-prefix')
+        source = self._source
+        use = dict(version='ct113.workspace-merge-use.v1', operation='workspace.merge',
+                   owner=ownership, activation=provenance['activation'],
+                   workspace=dict(head=source._fork['result']['head'],
+                       seed=p.journal_digest(source._bootstrap['workspace']),
+                       fork=p.journal_digest(source._fork['envelope'])),
+                   command_digest=p.journal_digest(envelope['request']),
+                   envelope_digest=p.journal_digest(envelope))
+        expected = copy.deepcopy(source._resource_bootstrap['config'])
+        expected['subject'] = e.ref('platform-technical-operation',
+                                   'ct113:workspace-merge:' + p.journal_digest(use), '1', use)
+        expected['payload_digest'] = e.digest(use)
+        need(same(raw['config'], expected), 'protection-workspace-lease-binding')
+        owner = g.r.Model(copy.deepcopy(raw['config']), copy.deepcopy(history))
+        try:
+            checked = owner.check_use(raw['proof'])
+        except g.r.Rejection as error:
+            if error.layer != 'semantic' or error.code != 'lease-not-positive':
+                raise
+            need(owner.proof()['lease'] is None, 'protection-workspace-lease-result')
+            checked = dict(accepted=False, reason=error.code, result=None)
+        else:
+            need(raw['proof']['lease'] is not None and same(checked, dict(lease_use_conformant=True,
+                 decision=raw['proof']['decision'], lease=raw['proof']['lease'], **g.r.NO_GRANTS)),
+                 'protection-workspace-lease-result')
+            checked = dict(accepted=True, reason=None, result=checked)
+        proof = owner.proof()
+        need(same(raw['proof'], proof), 'protection-workspace-lease-current-proof')
+        need(proof['holder'] == provenance['resource']['activation_proof']['holder'],
+             'protection-workspace-lease-holder')
+        return dict(version='ct113.supplied-workspace-lease-cut.v1', status='scope-compatible',
+                    currentness='supplied-journal-only', authoritative_workspace_assignment=False,
+                    physical_writer_assignment=None, intent=use, binding=owner._binding(),
+                    proof=proof, source_basis=g.source_basis(owner), native_check=checked)
+
+    def fenced_workspace_merge(self, identity, ownership, consumer, envelope, *, workspace_lease=None):
         """Deny one protected merge while suspending; never issue Workspace permission."""
         p.bounded(ownership); p.bounded(envelope)
         workspace = g.j.w
@@ -196,6 +240,8 @@ class Model:
         head = source._fork['result']['head']
         need(q['target_id'] == head['id'] and source._workspace._heads.get(head['id']) == head,
              'protection-workspace-target')
+        lease = (self._workspace_lease(workspace_lease, provenance, expected, envelope)
+                 if workspace_lease is not None else None)
         before = copy.deepcopy(state)
         trial = copy.deepcopy(source._workspace, {id(source._workspace.schemas): source._workspace.schemas})
         native = trial.apply(copy.deepcopy(envelope))
@@ -221,6 +267,9 @@ class Model:
                       status='write-denied', reason='parent-suspending', workspace_applied=False,
                       old_owner_fenced_proof=None,
                       unresolved=provenance['unresolved'] + ['workspace_write_lease_binding'], grants=NO_GRANTS)
+        if lease is not None:
+            result['version'] = 'ct113.workspace-lease-cut-denial.v1'
+            result['workspace_lease'] = lease
         result['evidence_digest'] = p.journal_digest(result)
         p.bounded(result)
         return copy.deepcopy(result)

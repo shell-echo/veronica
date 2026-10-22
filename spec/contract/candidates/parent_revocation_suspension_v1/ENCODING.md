@@ -146,3 +146,32 @@ digest uses the unchanged admitted encoding and bounds; no extra owner, state,
 journal, cache, version compatibility wrapper, dependency or limit is introduced.
 The Resource intent is not widened to merge, construction lineage is not physical
 assignment, and this receipt does not certify BP04 complete fencing or suspension.
+
+CT113 optionally admits exactly `{config, history, proof}` as `workspace_lease`.
+One private helper derives `ct113.workspace-merge-use.v1`: `operation=workspace.merge`,
+the verified owner claim and activation, produced head with complete seed/fork
+digests, and complete command/envelope digests. The expected CT33 config copies
+every original protected Resource field except subject/payload_digest. Subject
+is the native reference for that intent under the exact identity
+`ct113:workspace-merge:` plus its journal Digest; payload_digest is the intent's
+native Digest. This is a new bounded config slot, never expansion of CT97 intent.
+
+Input is bounded before native reconstruction. The complete journal has its
+native plan/activate prefix, at most32 commands and all unchanged native limits.
+The actual CT33 owner checks its current proof and bounded positive-use predicate;
+only semantic `lease-not-positive` qualifies a negative observation. Stale/changed
+proofs, positive-use effect uncertainty, unrelated native failures or unexpected
+results cannot produce a receipt. The native current proof's holder must equal
+the original activation's declared holder; this does not assign a physical writer.
+
+The resulting `ct113.workspace-lease-cut-denial.v1` body adds `workspace_lease`
+with version `ct113.supplied-workspace-lease-cut.v1`, `status=scope-compatible`,
+derived intent, native binding/proof/config-history source_basis and
+`native_check={accepted, reason, result}`. Positive result is the actual native
+check_use response; current negative has reason `lease-not-positive` and null
+result. `currentness=supplied-journal-only`, authoritative Workspace assignment
+false and physical assignment null are explicit. All previous unresolved items,
+including workspace_write_lease_binding, remain. The complete receipt digest
+covers this addition; all original no-grants, protective refusal and unapplied
+actual Workspace fields remain. No new persisted state, owner, journal or cache.
+The no-keyword branch retains the original CT112 receipt exactly.

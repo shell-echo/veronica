@@ -1,5 +1,8 @@
 # Veronica 项目状态
 
+[CT113 Workspace merge 写意图与 Lease cut 绑定](plans/CT113_WORKSPACE_LEASE_CUT_BINDING.md)
+`in_progress / workspace-lease-cut-binding`：已审计并索引独立计划，正在核验独立受保护 Lease cut 与真实父逻辑归属／Workspace／完整命令的精确范围兼容性；实际写入继续拒绝。新 config／journal 不代表原资源全局当前 Lease，权威 Workspace 分配及物理 writer 仍未决；未宣称本轮测试或审查通过。
+
 [CT112 选定 Workspace merge 的保护性拒绝](plans/CT112_PROTECTIVE_WORKSPACE_MERGE_DENIAL.md)
 `accepted / protective-workspace-merge-denial-closed`：现有CT98 owner新增选定Workspace merge的保护性拒绝入口，真实suspending父／精确ownership与完整Workspace状态先绑定，原生CT07在副本实际校验merge后拒绝实际写入。回执标记counterfactual／workspace_applied=False，绑定完整seed／fork、命令和原生校验摘要；其它原生失败不给回执。当前／无Git CT98定向各3/3、下游真实生命周期各1/1，实际子／父／工具退出0，独立双审各0/0/0。原19测试／helpers及全部旧runtime函数保持，原预算不变，无新owner／journal／缓存，未称完整21／20重跑。三个阶段完成、片内剩余0。原Lease仅覆盖父激活／续行；本片不是Workspace写Lease、物理assignment或BP04整树fencing，完整集合／checkpoint／暂停完成仍未决。
 

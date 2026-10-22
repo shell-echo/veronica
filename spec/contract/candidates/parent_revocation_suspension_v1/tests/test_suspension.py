@@ -100,6 +100,27 @@ class SuspensionTests(unittest.TestCase):
                                result_cut=result_cut, policy=ws.ext('merge-policy'), outcome='merged')
         return builder, builder.envelope()
 
+    def _ct113_lease_cut(self, model, provenance, ownership, envelope, holder=None):
+        """Issue a separate actual CT33 cut for this one protected merge intent."""
+        source = model._source
+        use = dict(version='ct113.workspace-merge-use.v1', operation='workspace.merge',
+                   owner=copy.deepcopy(ownership), activation=copy.deepcopy(provenance['activation']),
+                   workspace=dict(head=copy.deepcopy(source._fork['result']['head']),
+                       seed=v.p.journal_digest(source._bootstrap['workspace']),
+                       fork=v.p.journal_digest(source._fork['envelope'])),
+                   command_digest=v.p.journal_digest(envelope['request']),
+                   envelope_digest=v.p.journal_digest(envelope))
+        config = copy.deepcopy(source._resource_bootstrap['config'])
+        config['subject'] = v.e.ref('platform-technical-operation',
+                                  'ct113:workspace-merge:' + v.p.journal_digest(use), '1', use)
+        config['payload_digest'] = v.e.digest(use)
+        builder = f.original.resource.Builder(config)
+        selected = holder if holder is not None else provenance['resource']['activation_proof']['holder']
+        builder.apply('plan', holder=selected)
+        builder.apply('activate', holder=selected)
+        cut = dict(config=copy.deepcopy(config), history=builder.m.history(), proof=builder.m.proof())
+        return cut, use, builder
+
     def test_real_revocation_native_suspend_and_capacity(self):
         model = self.case(); event = f.event(model, identity='ct98-native-suspend')
         before = model.execution(); calls = []
@@ -1228,6 +1249,298 @@ class SuspensionTests(unittest.TestCase):
         self.assertEqual((model.snapshot(), f.construction(model)), (source_before, raw_before))
         self.assertEqual(workspace.workspace_state(consumer), workspace.workspace_state(source._workspace))
         self.assertEqual(good, builder.envelope())
+
+    def test_workspace_lease_cut_binding_and_reconstruction(self):
+        identity = 'ct113-supplied-lease'
+        model = self.case()
+        self.assertEqual(model.apply(f.event(model, identity=identity))['native']['path'], 'A')
+        provenance, claim = self._ct108_claim(model, identity)
+        source = model._source; workspace = v.g.j.w; native = v.g.j.z.WorkspaceModel
+        consumer = copy.deepcopy(source._workspace,
+                                 {id(source._workspace.schemas): source._workspace.schemas})
+        _, envelope = self._ct112_workspace_merge(model, 'ct113-genuine-merge')
+        disposable = copy.deepcopy(consumer, {id(consumer.schemas): consumer.schemas})
+        native_merge = disposable.apply(copy.deepcopy(envelope))
+        self.assertEqual((native_merge['applied'], native_merge['disposition']), (True, 'merged'))
+        old_receipt = model.fenced_workspace_merge(identity, claim, consumer, envelope)
+        self.assertEqual(old_receipt['version'], 'ct112.owner-bound-workspace-denial.v1')
+        self.assertNotIn('workspace_lease', old_receipt)
+        cut, use, builder = self._ct113_lease_cut(model, provenance, claim, envelope)
+        actual = v.g.r.Model(copy.deepcopy(cut['config']), copy.deepcopy(cut['history']))
+        native_positive = actual.check_use(copy.deepcopy(cut['proof']))
+        self.assertTrue(native_positive['lease_use_conformant'])
+        self.assertEqual(actual.proof(), cut['proof'])
+        original_config = source._resource_bootstrap['config']
+        self.assertEqual({key: cut['config'][key] for key in original_config
+                          if key not in ('subject', 'payload_digest')},
+                         {key: original_config[key] for key in original_config
+                          if key not in ('subject', 'payload_digest')})
+        self.assertEqual(set(cut['config']), set(original_config))
+        self.assertEqual(cut['config']['subject'], v.e.ref('platform-technical-operation',
+            'ct113:workspace-merge:' + v.p.journal_digest(use), '1', use))
+        self.assertEqual(cut['config']['payload_digest'], v.e.digest(use))
+        self.assertEqual(cut['config']['resource'], original_config['resource'])
+        self.assertEqual(source._resource_bootstrap['intent']['operations'],
+                         ['run.activate', 'run.continue-wait'])
+        self.assertNotEqual(actual.config_digest, source._resource.config_digest)
+        self.assertEqual(cut['proof']['holder'], provenance['resource']['activation_proof']['holder'])
+        with self.assertRaises(v.g.r.Rejection) as caught:
+            source._resource.check_use(source._resource.proof())
+        self.assertEqual(caught.exception.code, 'lease-not-positive')
+        parent_config = source._bootstrap['parent']['source']
+        self.assertEqual(envelope['request']['actor'], v.g.j.w.actor_reference(parent_config['config']['actor']))
+        self.assertEqual(envelope['request']['purpose'], parent_config['source_config']['purpose'])
+        root = parent_config['config']['parent']
+        self.assertEqual(envelope['request']['target_lineage'], dict(zip(
+            ('business', 'client', 'tenant', 'principal'),
+            source._parent.execution()['runs'][root]['lineage'])))
+        source_before = model.snapshot(); raw_before = f.construction(model)
+        consumer_before = copy.deepcopy(workspace.workspace_state(consumer))
+        envelope_before, cut_before = copy.deepcopy(envelope), copy.deepcopy(cut)
+        real_check, real_apply = v.g.r.Model.check_use, native.apply
+        checks, trials = [], []
+        def checked(owner, proof):
+            checks.append(owner.config_digest)
+            return real_check(owner, proof)
+        def trial(owner, candidate):
+            trials.append(owner)
+            return real_apply(owner, candidate)
+        with patch.object(v.g.r.Model, 'check_use', checked), patch.object(native, 'apply', trial):
+            receipt = model.fenced_workspace_merge(identity, claim, consumer, envelope,
+                                                   workspace_lease=cut)
+        self.assertEqual(checks.count(actual.config_digest), 1)
+        self.assertEqual(len(trials), 1)
+        self.assertIsNot(trials[0], consumer)
+        self.assertIsNot(trials[0], source._workspace)
+        expected_lease = dict(version='ct113.supplied-workspace-lease-cut.v1', status='scope-compatible',
+            currentness='supplied-journal-only', authoritative_workspace_assignment=False,
+            physical_writer_assignment=None, intent=use, binding=actual._binding(),
+            proof=cut['proof'], source_basis=v.g.source_basis(actual),
+            native_check=dict(accepted=True, reason=None, result=native_positive))
+        expected = {key: copy.deepcopy(value) for key, value in old_receipt.items()
+                    if key != 'evidence_digest'}
+        expected.update(version='ct113.workspace-lease-cut-denial.v1', workspace_lease=expected_lease)
+        expected['evidence_digest'] = v.p.journal_digest(expected)
+        self.assertEqual(receipt, expected)
+        self.assertEqual(receipt['native_validation']['counterfactual'], True)
+        self.assertEqual((receipt['status'], receipt['workspace_applied'], receipt['old_owner_fenced_proof']),
+                         ('write-denied', False, None))
+        self.assertIn('workspace_write_lease_binding', receipt['unresolved'])
+        self.assertFalse(any(receipt['grants'].values()))
+        self.assertEqual((model.snapshot(), workspace.workspace_state(consumer), f.construction(model),
+                          envelope, cut),
+                         (source_before, consumer_before, raw_before, envelope_before, cut_before))
+        receipt['workspace_lease']['intent']['workspace']['head']['id'] = 'mutated'
+        receipt['workspace_lease']['source_basis']['history'] = 'mutated'
+        receipt['grants']['operation_authorized'] = True
+        self.assertEqual(model.fenced_workspace_merge(identity, claim, consumer, envelope,
+                                                       workspace_lease=cut), expected)
+        self.assertEqual(model.fenced_workspace_merge(identity, claim, consumer, envelope), old_receipt)
+        restored = v.Model(**copy.deepcopy(raw_before))
+        recovered = copy.deepcopy(restored._source._workspace,
+                                  {id(restored._source._workspace.schemas): restored._source._workspace.schemas})
+        restored_before = restored.snapshot()
+        self.assertEqual(restored.fenced_workspace_merge(identity, claim, recovered, envelope,
+                                                          workspace_lease=copy.deepcopy(cut)), expected)
+        self.assertEqual((restored.snapshot(), f.construction(restored),
+                          workspace.workspace_state(recovered)),
+                         (restored_before, raw_before, consumer_before))
+
+        builder.apply('revoke')
+        stale_current = dict(config=copy.deepcopy(cut['config']), history=builder.m.history(),
+                             proof=copy.deepcopy(cut['proof']))
+        with self.assertRaises(v.g.r.Rejection) as caught:
+            v.g.r.Model(stale_current['config'], stale_current['history']).check_use(
+                stale_current['proof'])
+        self.assertEqual(caught.exception.code, 'stale-lease-proof')
+        with self.assertRaises(v.ERRORS) as caught:
+            model._workspace_lease(stale_current, provenance, claim, envelope)
+        self.assertEqual(caught.exception.code, 'stale-lease-proof')
+        negative = dict(config=copy.deepcopy(cut['config']), history=builder.m.history(), proof=builder.m.proof())
+        negative_before = copy.deepcopy(negative)
+        current = v.g.r.Model(copy.deepcopy(negative['config']), copy.deepcopy(negative['history']))
+        with self.assertRaises(v.g.r.Rejection) as caught:
+            current.check_use(copy.deepcopy(negative['proof']))
+        self.assertEqual(caught.exception.code, 'lease-not-positive')
+        denied = model.fenced_workspace_merge(identity, claim, consumer, envelope, workspace_lease=negative)
+        self.assertEqual(denied['workspace_lease']['native_check'],
+                         dict(accepted=False, reason='lease-not-positive', result=None))
+        self.assertEqual(denied['workspace_lease']['proof'], current.proof())
+        self.assertEqual(denied['workspace_lease']['source_basis'], v.g.source_basis(current))
+        self.assertEqual((denied['status'], denied['workspace_applied'],
+                          denied['workspace_lease']['physical_writer_assignment']),
+                         ('write-denied', False, None))
+        self.assertEqual(denied['unresolved'], old_receipt['unresolved'])
+        self.assertFalse(any(denied['grants'].values()))
+        negative_body = {key: copy.deepcopy(value) for key, value in denied.items()
+                         if key != 'evidence_digest'}
+        self.assertEqual(denied['evidence_digest'], v.p.journal_digest(negative_body))
+        self.assertEqual(restored.fenced_workspace_merge(identity, claim, recovered, envelope,
+                                                          workspace_lease=copy.deepcopy(negative)), denied)
+        self.assertEqual((restored.snapshot(), f.construction(restored),
+                          workspace.workspace_state(recovered)),
+                         (restored_before, raw_before, consumer_before))
+        self.assertEqual((model.snapshot(), workspace.workspace_state(consumer), f.construction(model),
+                          envelope, cut, negative),
+                         (source_before, consumer_before, raw_before, envelope_before, cut_before,
+                          negative_before))
+
+    def test_workspace_lease_cut_rejects_mismatched_sources(self):
+        identity = 'ct113-lease-failures'
+        model = self.case()
+        self.assertEqual(model.apply(f.event(model, identity=identity))['native']['path'], 'A')
+        provenance, claim = self._ct108_claim(model, identity)
+        source = model._source; native = v.g.j.z.WorkspaceModel; workspace = v.g.j.w
+        consumer = copy.deepcopy(source._workspace,
+                                 {id(source._workspace.schemas): source._workspace.schemas})
+        _, envelope = self._ct112_workspace_merge(model, 'ct113-failures-merge')
+        cut, _, _ = self._ct113_lease_cut(model, provenance, claim, envelope)
+        source_before, raw_before = model.snapshot(), f.construction(model)
+        consumer_before = copy.deepcopy(workspace.workspace_state(consumer))
+        envelope_before, cut_before = copy.deepcopy(envelope), copy.deepcopy(cut)
+
+        def rejected(value, expected, candidate=envelope):
+            raw = copy.deepcopy(value)
+            with self.assertRaises(v.ERRORS) as caught:
+                model._workspace_lease(value, provenance, claim, candidate)
+            self.assertEqual(caught.exception.code, expected)
+            self.assertEqual(value, raw)
+
+        original = source._resource_bootstrap
+        rejected(dict(config=original['config'], history=original['history'],
+                      proof=source._anchor['payload']['proof']), 'protection-workspace-lease-binding')
+        for field in ('subject', 'payload_digest', 'resource', 'capability', 'profile',
+                      'provider', 'configuration', 'policy', 'purpose', 'holders',
+                      'scope', 'actor', 'lineage'):
+            with self.subTest(native_valid_config=field):
+                config = copy.deepcopy(cut['config'])
+                if field == 'payload_digest': config[field] = v.e.digest(['foreign-payload'])
+                elif field == 'purpose': config[field] = 'foreign-workspace-purpose'
+                elif field == 'holders':
+                    active = provenance['resource']['activation_proof']['holder']
+                    old = next(ref for ref in config['holders'] if ref != active)
+                    config[field] = sorted([f.original.resource.ext('worker', 'ct113-other') if ref == old else ref
+                                            for ref in config['holders']], key=v.g.r.common.canonical_json)
+                elif field == 'scope':
+                    kind = 'tenant' if config['scope']['kind'] == 'principal' else 'principal'
+                    fields = ('business_application', 'client_application', 'tenant')
+                    if kind == 'principal': fields += ('principal',)
+                    config['scope'] = dict(kind=kind, **{key: copy.deepcopy(config['actor'][key])
+                                                        for key in fields})
+                elif field == 'actor':
+                    ct02 = f.original.resource.d.t.a
+                    suffix = 'two' if config['actor'] != ct02.actor('two') else 'one'
+                    config['actor'] = ct02.actor(suffix)
+                    config['scope'] = ct02.boundary(suffix)
+                elif field == 'lineage':
+                    # CT02's existing tenant chain admits one more authenticated sibling.
+                    sibling = ['ct02.fixture.principal',
+                               config['lineage']['namespace_owners']['principal'][0], 'ct113-sibling']
+                    config['lineage']['nodes'].append(dict(kind='principal', identity=sibling,
+                                                            parent=copy.deepcopy(config['actor']['tenant'])))
+                    config['lineage']['authenticated_actors'].append(
+                        dict(kind='tenant_principal', identity=sibling))
+                else:
+                    config[field] = f.original.resource.ext(config[field]['kind'], 'ct113-other-' + field)
+                other = f.original.resource.Builder(config).activated().m
+                value = dict(config=config, history=other.history(), proof=other.proof())
+                self.assertTrue(v.g.r.Model(config, value['history']).check_use(value['proof'])
+                                ['lease_use_conformant'])
+                rejected(value, 'protection-workspace-lease-binding')
+
+        for value in (dict(config=cut['config'], history=cut['history']),
+                      dict(config=cut['config'], proof=cut['proof']),
+                      dict(history=cut['history'], proof=cut['proof']),
+                      dict(cut, extra='not-admitted')):
+            rejected(value, 'protection-workspace-lease-input')
+        no_proof_shape = copy.deepcopy(cut); no_proof_shape['proof'] = []
+        rejected(no_proof_shape, 'schema')
+        bad_proof_shape = copy.deepcopy(cut); bad_proof_shape['proof'] = {}
+        rejected(bad_proof_shape, 'schema')
+
+        wrong_holder = next(ref for ref in cut['config']['holders']
+                            if ref != provenance['resource']['activation_proof']['holder'])
+        holder_builder = f.original.resource.Builder(copy.deepcopy(cut['config']))
+        holder_builder.apply('plan', holder=wrong_holder)
+        holder_builder.apply('activate', holder=wrong_holder)
+        holder_cut = dict(config=copy.deepcopy(cut['config']), history=holder_builder.m.history(),
+                          proof=holder_builder.m.proof())
+        self.assertTrue(v.g.r.Model(holder_cut['config'], holder_cut['history'])
+                        .check_use(holder_cut['proof'])['lease_use_conformant'])
+        rejected(holder_cut, 'protection-workspace-lease-holder')
+        _, other_envelope = self._ct112_workspace_merge(model, 'ct113-other-valid-merge')
+        disposable = copy.deepcopy(consumer, {id(consumer.schemas): consumer.schemas})
+        self.assertTrue(disposable.apply(copy.deepcopy(other_envelope))['applied'])
+        rejected(cut, 'protection-workspace-lease-binding', other_envelope)
+
+        stale = copy.deepcopy(cut); stale['proof']['token'] = 'sha256:' + '0' * 64
+        with self.assertRaises(v.g.r.Rejection) as native_error:
+            v.g.r.Model(stale['config'], stale['history']).check_use(stale['proof'])
+        self.assertEqual(native_error.exception.code, 'stale-lease-proof')
+        rejected(stale, 'stale-lease-proof')
+        malformed = copy.deepcopy(cut); malformed['proof']['holder'] = 'foreign'
+        with self.assertRaises(v.g.r.Rejection) as native_error:
+            v.g.r.Model(malformed['config'], malformed['history']).check_use(malformed['proof'])
+        self.assertEqual(native_error.exception.code, 'schema')
+        rejected(malformed, 'schema')
+        unrepresentable = copy.deepcopy(cut['config'])
+        unrepresentable['subject'] = source._fork['result']['head']
+        with self.assertRaises(v.g.r.Rejection) as native_error:
+            v.g.r.Model(unrepresentable)
+        self.assertEqual(native_error.exception.code, 'subject-kind')
+        duplicate = copy.deepcopy(cut); duplicate['history'].append(copy.deepcopy(duplicate['history'][-1]))
+        with self.assertRaises(v.g.r.Rejection):
+            v.g.r.Model(duplicate['config'], duplicate['history'])
+        with self.assertRaises(v.ERRORS):
+            model._workspace_lease(duplicate, provenance, claim, envelope)
+        corrupt = copy.deepcopy(cut); corrupt['history'][0]['payload_digest'] = 'sha256:' + '0' * 64
+        with self.assertRaises(v.g.r.Rejection):
+            v.g.r.Model(corrupt['config'], corrupt['history'])
+        with self.assertRaises(v.ERRORS):
+            model._workspace_lease(corrupt, provenance, claim, envelope)
+        short = copy.deepcopy(cut); short['history'] = short['history'][:1]
+        rejected(short, 'protection-workspace-lease-prefix')
+
+        # CT33's native late-effect sequence leaves a current positive Lease,
+        # but its unresolved effect cut independently defeats check_use.
+        effects = f.original.resource.Builder(copy.deepcopy(cut['config']))
+        effects.apply('plan', holder=cut['proof']['holder'])
+        effects.apply('activate', holder=cut['proof']['holder'])
+        effects.apply('revoke')
+        effects.apply('cleanup')
+        effects.apply('observe-effect', evidence=effects.effect('succeeded'))
+        effects.apply('reconcile', evidence=effects.resolution('succeeded'), outcome='succeeded')
+        effects.apply('recover')
+        self.assertTrue(effects.m.check_use(effects.m.proof())['lease_use_conformant'])
+        effects.apply('observe-effect', evidence=effects.effect('failed'))
+        unresolved = dict(config=copy.deepcopy(cut['config']), history=effects.m.history(),
+                          proof=effects.m.proof())
+        self.assertIsNotNone(unresolved['proof']['lease'])
+        with self.assertRaises(v.g.r.Rejection) as native_error:
+            v.g.r.Model(unresolved['config'], unresolved['history']).check_use(unresolved['proof'])
+        self.assertEqual(native_error.exception.code, 'effect-unresolved')
+        rejected(unresolved, 'effect-unresolved')
+
+        with patch.object(native, 'apply', side_effect=AssertionError('unexpected Workspace trial')) as trial:
+            with self.assertRaises(v.ERRORS) as caught:
+                model.fenced_workspace_merge(identity, claim, consumer, envelope, workspace_lease=stale)
+        self.assertEqual(caught.exception.code, 'stale-lease-proof')
+        trial.assert_not_called()
+
+        actual_check = v.g.r.Model.check_use
+        def wrong_result(owner, proof):
+            observed = actual_check(owner, proof)
+            observed['decision']['id'] = 'foreign'
+            return observed
+        with patch.object(v.g.r.Model, 'check_use', autospec=True, side_effect=wrong_result):
+            rejected(cut, 'protection-workspace-lease-result')
+        with patch.object(v.g.r.Model, 'check_use', autospec=True,
+                          side_effect=RuntimeError('native check lost')):
+            with self.assertRaisesRegex(RuntimeError, 'native check lost'):
+                model._workspace_lease(cut, provenance, claim, envelope)
+        self.assertEqual((model.snapshot(), f.construction(model), workspace.workspace_state(consumer),
+                          envelope, cut),
+                         (source_before, raw_before, consumer_before, envelope_before, cut_before))
 
     def test_independent_proof_and_profiles(self):
         model = self.case(); event = f.event(model); before = model.snapshot()

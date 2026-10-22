@@ -145,6 +145,26 @@ Lease. A matching construction is no physical writer assignment. No other entry,
 whole-owner fencing, completed pause or current client projection follows. See the
 [Workspace denial plan](../../../../plans/CT112_PROTECTIVE_WORKSPACE_MERGE_DENIAL.md).
 
+The optional keyword `workspace_lease={config, history, proof}` checks a separate
+protected CT33 cut against the exact proposed merge. The derived bounded intent
+binds this current logical owner/activation, produced Workspace head and complete
+seed/fork basis, command and envelope. Its deterministic technical-operation
+subject and payload Digest differ from the original Run-only subject. All other
+Resource config fields and the activation's declared holder must match the
+validated construction. Real native reconstruction and `check_use` verify the
+complete supplied journal and exact-current proof. Only a genuine current
+`lease-not-positive` is reported as a negative predicate; other failures reject.
+
+With this keyword the detached receipt adds the intent, full native binding,
+proof, full source basis and native check result. It explicitly says
+`currentness=supplied-journal-only`, `authoritative_workspace_assignment=False`
+and `physical_writer_assignment=None`. An independent positive cut may coexist
+with the original CT97 revoked slot; this is source compatibility, not global
+Lease currentness or authenticated writer assignment. BP01 still refuses the
+write, all original unknowns/grants remain, and no Resource or actual Workspace
+command is applied. Without the keyword the original receipt and work are
+unchanged. See the [Lease cut plan](../../../../plans/CT113_WORKSPACE_LEASE_CUT_BINDING.md).
+
 The event is exactly `{kind: suspend, transition, witness}` with an original native
 CT58 transition. `contract_inputs()` locks the source and unchanged transitive
 inputs. No Git access is needed to construct, apply or recover this profile.

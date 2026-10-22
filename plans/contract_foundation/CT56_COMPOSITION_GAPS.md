@@ -1,5 +1,7 @@
 # CT56 当前 Contract 组合差距登记
 
+[CT113](../CT113_WORKSPACE_LEASE_CUT_BINDING.md) 正在有限接入 Workspace merge 写意图与独立受保护 CT33 cut 的范围兼容性检查；不扩大 CT97 Run-only intent，不把独立 config／journal 的当前性当成原资源的全局 Lease。权威 Workspace 分配、物理 writer／全写边界及暂停完成继续开放；本轮验证／双审待完成。
+
 [CT112](../CT112_PROTECTIVE_WORKSPACE_MERGE_DENIAL.md) 已有限接入同一真实suspending父／精确逻辑ownership／已产生Workspace目标的保护性merge拒绝。完整原生Workspace状态含identities／bindings／replays须匹配来源；复用CT92／96请求绑定和真实CT07副本apply，只有副本实际merged后才生成明确counterfactual且实际workspace_applied=False的回执。当前／无Git定向各3/3、下游各1/1，实际子／父／工具0，独立双审各0/0/0；原19方法／helpers及全部旧runtime函数保持，原预算保持，无新owner／journal／缓存，未称完整21／20重跑。三个阶段完成、片内剩余0。审计把原BP04写fencing方向收缩为BP01保护性拒绝：原Lease仅覆盖run.activate／run.continue-wait，未提供Workspace写Lease或物理writer映射。裸CT07／其它入口、全部写边界、完整Lease／effects、checkpoint、整树fencing和暂停完成仍开放。
 
 [CT111](../CT111_LIVE_DISPATCH_KNOWLEDGE_SOURCE_ADMISSION.md) 已把完整提供journal的Lease来源检查接到live observe／reconcile的真实ownership之后、实际派发之前，与resolver共用一个私有helper；live前缀允许合法旧正向末条，resolver仍要求当前撤销态末条。坏前缀的fresh observe／reconcile／精确replay均在dispatch/apply前拒绝，原生知识、幂等和提交后恢复保持。当前／无Git定向各5/5、下游真实生命周期各1/1，实际子／父／协调器0，独立双审各0/0/0。原17方法／helpers、begin／未传dispatch路径、结构／版本／未知／零权限和原预算保持，无新owner／journal／缓存，未称完整19／20重跑。三个阶段完成、切片剩余0项。begin回执仍只证明本次拒绝，其完整history摘要不认证前缀来源；producer认证、实际派发／物理执行／跨owner时间、全局最新性、Workspace／全部写边界、完整Lease／effects、物理fencing、checkpoint／暂停完成仍开放。

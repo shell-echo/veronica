@@ -1,5 +1,8 @@
 # Veronica 项目状态
 
+[CT123 受保护 Context merge 边界](plans/CT123_PROTECTED_CONTEXT_BOUNDARY.md)
+`in_progress / validation-and-independent-review`：已核对真实work／use尚未进入原生merge，active无consumed后继、fence无同写入边界生产者。有限片在同一Context owner复用原生状态／merge，绑定精确active／work／use／命令及current holder／fence，原子消费并以两种先后序验证。外部物理端点、多端点ack、义务完成及完整暂停仍开放。
+
 [CT122 BP04 一次性 Workspace Lease-use](plans/CT122_BP04_LEASE_USE_ADMISSION.md)
 `accepted / workspace-lease-use-closed`：同一继承CT119 BP04 owner已真实消费CT121 work／CT120 active／完整merge，复核权威current正向Lease／Binding／代次／FencingToken和独立九项BP03谓词，原子提交唯一use／未决义务／intent。最小同key逻辑撤销推进负向Lease；撤销先发生则拒绝新use，use先发生则保留资源／Execution及原orphan义务，撤销后精确重试仅历史fresh=False。最终当前／无Git完整各20/20、本次原BP04定向3/3通过；七文件冻结／45锁／90导出核对，旧CT12120/20、CT12022/22、CT11922/22、CT11822/22、CT11735/35两端仅按未变范围复用。精确候选独立双审各P1/P2/P3=0/0/0，主会话核对最终组合，实现／源码审查剩余0；源码接受与实际Git交付核对分开。尚无实际merge／assignment consumption、物理holder认证／fence acknowledgement、义务完成或完整暂停；后继先核对protected Context消费与真实effect boundary。
 

@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT123 受保护 Context merge 边界](CT123_PROTECTED_CONTEXT_BOUNDARY.md)
+`in_progress / validation-and-independent-review`：同一Context owner内闭合active／work／use与原生merge的一次性消费，加入本地单边界fence安装／写入顺序和Context revoke，保留三义务。仅串行参考模型；外部物理认证／fence ack与跨owner完成仍开放，验证／双审／Git交付待完成。
+
 [CT122 BP04 一次性 Workspace Lease-use](CT122_BP04_LEASE_USE_ADMISSION.md)
 `accepted / workspace-lease-use-closed`：同一CT119 BP04 owner真实消费work／active／完整命令及current Lease／Binding／代次／token，独立授权下原子提交唯一use／义务／intent，并以最小同key逻辑撤销验证两种先后序与历史重试。最终当前／无Git完整各20/20、原BP04定向3/3通过；七文件冻结／45锁／90导出，旧CT12120/20、CT12022/22、CT11922/22、CT11822/22、CT11735/35两端按未变范围复用。精确候选独立双审各0/0/0，主会话核对组合，实现／源码审查剩余0；源码接受与实际Git交付分开。实际merge／assignment消费、物理认证／fence、义务收敛与完整暂停仍开放。
 

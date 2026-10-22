@@ -1,5 +1,8 @@
 # Veronica 项目状态
 
+[CT119 Workspace pending allocation／holder Binding](plans/CT119_WORKSPACE_PENDING_ALLOCATION.md)
+`in_progress / validation-and-independent-review`：有限profile继承既有BP04 owner，在同一lifecycle/current槽消费真实CT118 pending并复核planned前驱，独立授权／holder认证策略下原子发行首次allocation／Lease／技术Binding。早期实际完整链路及全新原BP04定向3/3通过，七文件冻结、30上游锁未变；当前／无Git完整22方法验证进行中，原CT11822/22与CT11735/35两端按未变范围复用，精确候选双审／源码接受待完成。保留orphan obligation，不创建平行config owner，不授active／准入／实际写权；受保护串行来源／认证前提与后继activation／物理边界保留，实际Git交付核对分开记录。
+
 [CT118 初始 Workspace pending assignment](plans/CT118_PENDING_WORKSPACE_ASSIGNMENT.md)
 `accepted / initial-workspace-pending-closed`：新建根Run首次激活路径已联合真实CT06 current／ownership、完整同源CT07 merge和CT117 owned planned前驱，提交pending／幂等／未发送intent；创建／激活actor、完整lineage／purpose／fork cut及独立pending授权已绑定。最终当前／无Git完整各22/22、全新CT06定向3/3通过，CT117原35/35两端按未变源范围复用；精确候选独立权威／可靠性及语义双审各P1/P2/P3=0/0/0，主会话核对最终组合，实现／源码审查剩余0。仓库内接受与Git交付核对分开，实际远端结果在本次任务证据。原生merge只临时验证，不推进上游状态，不发Lease、Binding、active、准入或写权限；后继BP04须消费精确pending并复核planned前驱，单独发行allocation／holder Binding；认证／物理fencing／完整暂停仍开放。
 

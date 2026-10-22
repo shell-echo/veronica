@@ -1,5 +1,8 @@
 # Veronica 项目状态
 
+[CT111 live dispatch 知识接入前的来源检查](plans/CT111_LIVE_DISPATCH_KNOWLEDGE_SOURCE_ADMISSION.md)
+`in_progress / live-knowledge-source-admission`：已确认坏前缀仍能被 live 知识命令吸收，计划让 observe／reconcile 在派发前与 resolver 共用完整 Lease 来源检查。begin 仍限本次拒绝回执；真实 producer／物理／时间／暂停完成边界保持。
+
 [CT110 完整 dispatch journal 的 Lease 来源兼容性](plans/CT110_DISPATCH_JOURNAL_LEASE_SOURCE_COMPATIBILITY.md)
 `accepted / dispatch-journal-source-compatibility-closed`：已复现原生合法的较早错配会被正确尾记录隐藏，并在现有 resolver 内逐条复用真实 CT33 校验全部 Lease guard（含 begin）。锚定／撤销 cut 按原生代次匹配，末条仍须当前撤销态；合法旧正向 observe／reconcile 保留。当前／无 Git CT98 定向各4/4、下游真实生命周期各1/1，实际子／父／协调器0，独立双审各P1/P2/P3=0/0/0。原16方法／helpers及未传 dispatch 路径保持；报告结构／版本、原预算、未知项和零权限不变，无新 owner／journal／缓存／逐命令索引，未称完整18／20重跑。三个阶段完成、切片剩余0项。结论只限完整提供 journal 与两份 Resource cut 的 Lease 来源兼容性；producer 认证、实际派发、跨 owner 时间顺序、全局最新性、物理 fencing、完整集合及 checkpoint／暂停完成仍开放。
 

@@ -113,6 +113,21 @@ no producer and proves neither actual CT33 dispatch/physical execution nor old
 commands' cross-owner timing relative to revoke. No new report field/index,
 owner, cache or stored journal is added; the existing full history basis and both
 Resource proofs bind the checked sources.
+The [live admission plan](../../../../plans/CT111_LIVE_DISPATCH_KNOWLEDGE_SOURCE_ADMISSION.md)
+uses that one private history check for both paths. Before a live `observe` or
+`reconcile` reaches Resource dispatch, all existing committed Lease guards must
+match their actual anchored/current cuts. A legitimate old positive last row is
+allowed on this live prefix; the new command still faces the original current
+revoked Resource validation. An incompatible prefix blocks even an identical
+replay before dispatch/apply. Native postcommit errors preserve committed history;
+compatible exact recovery retries retain native idempotency. Report fields and
+versions, state and budgets remain unchanged.
+
+This admission strengthening is specific to knowledge commands. The `begin`
+branch keeps its scoped negative-Lease denial, with no new attempt or knowledge
+absorption; its consumer-history digest does not certify prior source compatibility.
+Neither path authenticates a producer, actual physical dispatch or cross-owner
+time order, nor supplies whole-owner fencing or completed suspension.
 The event is exactly `{kind: suspend, transition, witness}` with an original native
 CT58 transition. `contract_inputs()` locks the source and unchanged transitive
 inputs. No Git access is needed to construct, apply or recover this profile.

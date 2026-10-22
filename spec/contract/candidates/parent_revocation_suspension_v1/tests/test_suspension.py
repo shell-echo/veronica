@@ -919,8 +919,22 @@ class SuspensionTests(unittest.TestCase):
                     builder, current, 'observe',
                     evidence=builder.evidence(attempt, 'poll', 'failed'),
                     idempotency='ct110-correct-tail-' + variant, now=13)
-                receipt = model.fenced_dispatch(identity, claim, builder.m, tail)
-                self.assertEqual(receipt['status'], 'knowledge-recorded')
+                prefix = builder.m.history()
+                self.assertEqual(v.g.r.d.Model(copy.deepcopy(builder.m.config), prefix).snapshot(),
+                                 builder.m.snapshot())
+                native_before = builder.m.snapshot()
+                attempts_before = copy.deepcopy(builder.m._attempts)
+                with patch.object(v.g.r.Model, 'dispatch', side_effect=AssertionError('live dispatched')) as dispatch_call, \
+                     patch.object(v.g.r.d.Model, 'apply', side_effect=AssertionError('live applied')) as apply_call:
+                    with self.assertRaises(v.ERRORS) as caught:
+                        model.fenced_dispatch(identity, claim, builder.m, tail)
+                self.assertEqual(caught.exception.code, 'protection-resolve-dispatch-lease')
+                dispatch_call.assert_not_called(); apply_call.assert_not_called()
+                self.assertEqual((builder.m.snapshot(), builder.m.history(), builder.m._attempts),
+                                 (native_before, prefix, attempts_before))
+                self.assertEqual((model.snapshot(), f.construction(model)), (source_before, raw))
+                native = current.dispatch(builder.m, tail, current.proof())
+                self.assertEqual(native['consumer_result']['current'], builder.m._head)
                 self.assertEqual(tail['guards'][-1], current.dispatch_guard(
                     builder.m, tail['request'], tail['guards'][-1]['ref']['revision'], current.proof()))
                 journal = builder.m.history()
@@ -934,6 +948,65 @@ class SuspensionTests(unittest.TestCase):
                 self.assertEqual((supplied, builder.m.snapshot()), (supplied_before, native_before))
                 self.assertEqual(model.snapshot(), source_before)
         self.assertEqual(raw, f.construction(model))
+
+    def test_fenced_knowledge_rejects_incompatible_replay_and_reconciliation(self):
+        identity = 'ct111-incompatible-knowledge'
+        model, builder, positive, _ = self.dispatch_case(identity)
+        consumer = builder.m; current = model._source._resource
+        anchored = v.g.r.Model(model._source._resource_bootstrap['config'],
+                               model._source._resource_bootstrap['history'])
+        _, claim = self._ct108_claim(model, identity)
+        attempt = copy.deepcopy(consumer._attempts[0])
+        old = self._ct108_envelope(
+            builder, anchored, 'observe', evidence=builder.evidence(attempt, 'callback', 'succeeded'),
+            idempotency='ct111-foreign-old-observe', now=11)
+        guard = old['guards'][-1]
+        old['guards'][-1] = v.g.r.c.record(
+            'dispatch-guard', guard['ref']['id'], dict(guard['payload'], allowed=False),
+            guard['ref']['revision'])
+        old['payload_digest'] = v.g.r.d.payload_digest(
+            consumer.config_digest, old['request'], old['guards'])
+        consumer.schemas.check(old, 'envelope')
+        consumer.apply(old)
+        tail = self._ct108_envelope(
+            builder, current, 'observe', evidence=builder.evidence(attempt, 'poll', 'failed'),
+            idempotency='ct111-current-tail', now=12)
+        committed = current.dispatch(consumer, tail, current.proof())
+        self.assertEqual(committed['consumer_result']['current'], consumer._head)
+        self.assertEqual(consumer.knowledge()['outcome']['outcome'], 'unknown')
+        history = consumer.history()
+        self.assertEqual(v.g.r.d.Model(copy.deepcopy(consumer.config), history).snapshot(), consumer.snapshot())
+        resolution = builder.resolution(disposition='not_dispatched', outcome='failed', safe_action='retry')
+        self.assertEqual(resolution['payload']['observations'], consumer._observations)
+        reconcile = self._ct108_envelope(
+            builder, current, 'reconcile', evidence=resolution,
+            idempotency='ct111-fresh-reconcile', now=13)
+        source_before, native_before = model.snapshot(), consumer.snapshot()
+        attempts_before, raw_before = copy.deepcopy(consumer._attempts), f.construction(model)
+        for label, envelope in (('reconcile', reconcile), ('exact-replay', tail)):
+            with self.subTest(operation=label):
+                disposable = v.g.r.d.Model(copy.deepcopy(consumer.config), history)
+                actual = current.dispatch(disposable, envelope, current.proof())
+                if label == 'reconcile':
+                    self.assertEqual(disposable.history(), history + [reconcile])
+                    self.assertEqual(actual['consumer_result']['current'], disposable._head)
+                    self.assertEqual(disposable.knowledge()['outcome']['outcome'], 'failed')
+                else:
+                    self.assertEqual(disposable.history(), history)
+                    self.assertEqual(actual['consumer_result'],
+                                     disposable._replays[tail['request']['idempotency']]['result'])
+                self.assertEqual(disposable._attempts, attempts_before)
+                unchanged_envelope = copy.deepcopy(envelope)
+                with patch.object(v.g.r.Model, 'dispatch', side_effect=AssertionError('live dispatched')) as dispatch_call, \
+                     patch.object(v.g.r.d.Model, 'apply', side_effect=AssertionError('live applied')) as apply_call:
+                    with self.assertRaises(v.ERRORS) as caught:
+                        model.fenced_dispatch(identity, claim, consumer, envelope)
+                self.assertEqual(caught.exception.code, 'protection-resolve-dispatch-lease')
+                dispatch_call.assert_not_called(); apply_call.assert_not_called()
+                self.assertEqual((consumer.snapshot(), consumer.history(), consumer._attempts),
+                                 (native_before, history, attempts_before))
+                self.assertEqual((model.snapshot(), f.construction(model)), (source_before, raw_before))
+                self.assertEqual(envelope, unchanged_envelope)
 
     def test_independent_proof_and_profiles(self):
         model = self.case(); event = f.event(model); before = model.snapshot()

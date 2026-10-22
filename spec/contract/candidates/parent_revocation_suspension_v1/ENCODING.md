@@ -107,3 +107,19 @@ the two exact Resource proofs already bind all these comparisons. This is only
 source-cut compatibility, not authentication of the producer, actual dispatch,
 physical execution/permission or cross-owner time order relative to revocation.
 No complete effects set, old_owner_fenced or suspension completion follows.
+
+CT111 extracts the same complete-history comparison into a single private Model
+helper. resolve enables its last-current requirement. Live observe/reconcile call
+it after ownership/provenance validation and before current Resource.dispatch,
+allowing a legitimate old-positive prefix tail. The new envelope still receives
+unchanged native current-proof/CAS/evidence/idempotency checks. Historical replay
+cannot bypass an incompatible prefix. Rejection emits no command/event/attempt
+and mutates no input/source/native state; a separate native commit preceding an
+error is preserved and compatible exact retry remains idempotent. No new report
+field/version/index, owner/cache/journal/state field or limit is introduced.
+
+begin remains only the existing scoped current-Lease rejection. Its history basis
+is an integrity digest, not certification that the old journal matches Resource
+sources. CT111's full-prefix admission claim covers knowledge operations only.
+Source compatibility authenticates neither producer nor physical/temporal behavior;
+all unresolved fencing/whole-write/Lease/effects/checkpoint/completion limits stay.

@@ -178,6 +178,18 @@ class Model:
         p.bounded(result)
         return copy.deepcopy(result)
 
+    def _dispatch_history(self, consumer, history, resource, *, last_current=False):
+        raw = self._source._resource_bootstrap
+        anchored = g.r.Model(raw['config'], raw['history'])
+        for index, row in enumerate(history):
+            guard = row['guards'][-1]
+            old = ((not last_current or index < len(history) - 1) and
+                   guard['payload']['generation'] == resource['activation_proof']['generation'])
+            owner = anchored if old else self._source._resource
+            proof = resource['activation_proof'] if old else resource['current_proof']
+            expected = owner.dispatch_guard(consumer, row['request'], guard['ref']['revision'], proof)
+            need(g.r.d.same(guard, expected), 'protection-resolve-dispatch-lease')
+
     def fenced_dispatch(self, identity, ownership, consumer, envelope):
         """Keep scoped denial and late native knowledge separate from physical fencing."""
         p.bounded(ownership); p.bounded(envelope)
@@ -198,6 +210,8 @@ class Model:
         parent = provenance['parent']
         expected = dict(parent=parent['ref'], ownership=parent['ownership'], fencing=parent['fencing'])
         need(same(ownership, expected), 'protection-dispatch-owner')
+        if knowledge:
+            self._dispatch_history(consumer, history, provenance['resource'])
         before = consumer.snapshot()
         try:
             native = self._source._resource.dispatch(consumer, envelope, provenance['resource']['current_proof'])
@@ -339,16 +353,7 @@ def resolve(bootstrap, identity, inputs, *, dispatch=None):
         source_bundle=None, projection=None, grants=NO_GRANTS)
     if consumer is not None:
         last = history[-1]; q = last['request']; supplied = last['guards'][-1]
-        resource = result['old_owner_fencing']['resource']
-        raw = model._source._resource_bootstrap
-        anchored = g.r.Model(raw['config'], raw['history'])
-        for index, row in enumerate(history):
-            guard = row['guards'][-1]
-            old = index < len(history) - 1 and guard['payload']['generation'] == resource['activation_proof']['generation']
-            owner = anchored if old else model._source._resource
-            proof = resource['activation_proof'] if old else resource['current_proof']
-            expected = owner.dispatch_guard(consumer, row['request'], guard['ref']['revision'], proof)
-            need(g.r.d.same(guard, expected), 'protection-resolve-dispatch-lease')
+        model._dispatch_history(consumer, history, result['old_owner_fencing']['resource'], last_current=True)
         result['dispatch_knowledge'] = dict(version='ct109.revoked-dispatch-knowledge-cut.v1',
             status='knowledge-observed', no_dispatch_command=True,
             consumer_basis=dict(config=consumer.config_digest, history=p.journal_digest(history)),

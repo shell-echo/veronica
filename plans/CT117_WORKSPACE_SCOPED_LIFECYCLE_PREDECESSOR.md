@@ -2,10 +2,10 @@
 
 ## Status, phases and ownership
 
-`in_progress / independent-review`. Main owns requirements, architecture, runtime,
+`accepted / workspace-scoped-lifecycle-predecessor-closed`. Main owns requirements, architecture, runtime,
 Schema, launcher, integration and reports. A delegated writer owns only the
 component test file after explicit handoff and has stopped writing. Two uninvolved reviewers independently
-review the same exact candidate for authority/reliability and semantics. No child
+reviewed the same exact candidate for authority/reliability and semantics. No child
 delegation. Committed source acceptance, validation and closed review are distinct
 from authorized Git delivery/ref equality, whose actual result stays in task
 evidence. Execution baseline is locked temporarily in the visible task context.
@@ -158,5 +158,13 @@ full old Contract suite is claimed. Seven component files are byte-frozen,
 including unchanged pins.py. Path/link/syntax/native-pin checks and git diff
 --check pass. Six nonreport component files plus five reports form the changed
 scope. No positive native mocks, compatibility shells, parallel issuer or new
-dependency. Exact-candidate independent dual review and source acceptance remain;
+dependency. Two uninvolved reviewers independently inspected the same exact
+candidate, source/Schema/assertions and scoped test evidence. Authority/security/
+reliability and semantic/architecture verdicts each P1/P2/P3=0/0/0, with no required
+finding. Neither reviewer wrote code or reran tests; all delegated implementation
+and source-review commands have ended. Main checked both verdicts, the complete
+eleven-path change and five closing reports against all seven frozen component
+bytes. Implementation, validation and independent source review are complete,
+with no remaining implementation or source-review item. Report-only closure
+preserves all tested bytes. This is committed repository source acceptance;
 authorized Git delivery/ref equality is separately checked in task evidence.

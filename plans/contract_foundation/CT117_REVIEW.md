@@ -3,7 +3,7 @@
 ## Boundary and ownership
 
 Main owns architecture, implementation and integration; the delegated test writer
-owns only the component test file. Independent final reviewers have not modified
+owned only the component test file and has stopped. Independent final reviewers have not modified
 this slice. Accepted r28 authorizes expected-absence planning and the selected
 Workspace resource-use authority key; existing native r27/tool inputs remain
 explicit and unchanged.
@@ -30,9 +30,15 @@ component files are byte-frozen (pins.py unchanged);15 exact native pins and all
 other sources/Blueprint/tool locks remain unchanged. Prior CT07 targeted3/3 is
 reused only in that unchanged native/tool scope, not described as a fresh old
 suite. Path/link/syntax checks and git diff --check pass. Actual changed scope is
-six nonreport component files and five reports. Exact-candidate independent dual
-review and source acceptance remain pending; actual authorized Git delivery/ref
-equality is a separate task-evidence result.
+six nonreport component files and five reports. Two uninvolved reviewers inspected
+the same exact candidate and actual source/Schema/assertions/byte indexes/logs;
+authority/security/reliability and semantics/architecture each return
+P1/P2/P3=0/0/0, with no required finding. Neither wrote source nor reran tests,
+and all their commands have ended. Main confirmed both verdicts and the final
+eleven-path combination plus five closing reports against frozen component bytes.
+Implementation/validation/source review have no remaining item. Committed
+repository source acceptance is recorded separately from actual authorized Git
+delivery/ref equality in task evidence; no completed remote delivery is inferred.
 
 ## Remaining boundary
 

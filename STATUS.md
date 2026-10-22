@@ -1,7 +1,7 @@
 # Veronica 项目状态
 
 [CT117 Workspace 同 key 生命周期前驱](plans/CT117_WORKSPACE_SCOPED_LIFECYCLE_PREDECESSOR.md)
-`in_progress / independent-review`：同一BP04 owner已真实消费scope claim/current及fresh native read，用独立planning授权原子提交初始planned决定／current／幂等／未发送intent，并只读取精确owned前驱；claim单独不能提供absence。最终当前／无Git完整各35/35通过，原23方法AST保持、增12项；原CT07定向3/3按未变原生／工具范围复用，精确候选双审待完成。原CT33／其它r27锁保持，不发pending、Lease、Binding、准入或写权限。后继仍须同源完整merge命令、Run归属与pending真实生产／消费，认证／物理fencing／完整暂停仍开放。
+`accepted / workspace-scoped-lifecycle-predecessor-closed`：同一BP04 owner已真实消费scope claim/current及fresh native read，用独立planning授权原子提交初始planned决定／current／幂等／未发送intent，并只读取精确owned前驱；claim单独不能提供absence。最终当前／无Git完整各35/35通过，原23方法AST保持、增12项；原CT07定向3/3按未变原生／工具范围复用。精确候选独立权威／可靠性及语义双审各P1/P2/P3=0/0/0，主会话核对最终组合，实现／源码审查剩余0；仓库内接受与Git交付核对分开，实际远端结果在本次任务证据。原CT33／其它r27锁保持，不发pending、Lease、Binding、准入或写权限。后继须绑定真实Run current／ownership、完整同源merge命令／来源、holder提名／策略与精确scope／planned前驱，完成BP01 pending生产；认证／物理fencing／完整暂停仍开放。
 
 [CT116 Workspace 资源键 claim 生产者](plans/CT116_WORKSPACE_RESOURCE_SCOPE_PRODUCER.md)
 `accepted / workspace-resource-scope-producer-closed`：已接受r28下交付有限BP04 namespace claim／current生产者，真实复用原CT07 fork／fresh read，独立核对受保护claim授权；单一稳定key映射／幂等／未发送intent在同一事务提交。最终当前／无Git完整各23/23通过，原CT07定向3/3在未变原生源范围继续有效；JSON布尔／数字封存别名已复现修复并完整重测。精确候选独立权威／可靠性和语义双审各P1/P2/P3=0/0/0，主会话核对最终组合，实现与源码审查剩余0；仓库内接受与Git交付核对分开记录，收口时序P3已据此更正，实际远端结果留在本次任务证据。原CT07／CT33及其它r27锁保持；此片不发pending assignment、Lease或写权限。后继须核对pending对该owner key／current的真实消费及BP04前驱／absence来源，实际writer／认证／物理fencing与完整暂停仍开放。

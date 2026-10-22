@@ -1,5 +1,7 @@
 # CT56 当前 Contract 组合差距登记
 
+[CT116](../CT116_WORKSPACE_RESOURCE_SCOPE_PRODUCER.md) 实现r28下先于pending assignment的BP04 Workspace资源键初始claim／current生产者：真实原生fork／fresh read和独立受保护claim授权共同约束同一稳定namespace，Resource／命令／配置不能换槽；claim、幂等和未发送intent在一个有限owner事务提交。最终当前／无Git完整各23/23、未变原生源定向3/3通过；主会话已复现修复JSON封存别名并完整重测，精确候选双审与交付待完成，既有native／锁不变。保护性完整来源与namespace journal仍是fixture前提；此片不认证全局absence/current，不发assignment、Lease-use或实际写权限。
+
 [CT115](../CT115_R28_BLUEPRINT_ACCEPTANCE.md) 已按仓库所有者明确授权正式接受r28：唯一非规范接受记录与包外独立预期信任元组精确绑定，当前新后继架构选择以根STATUS为准。规范成员／verifier／58项ADR及旧接受包保持；当前／无Git实际接受消费与原r27检查共3项通过，25项负向按预期拒绝，独立双审最终各0/0/0，审计时态P3已关闭，片内剩余0。已有Contract的r27锁未迁移；后继独立锁定r28，实现writer分配、Run工作／Lease-use生产者与认证消费，再证明实际mutation/fence排序。完整集合／checkpoint／暂停完成仍开放。
 
 [CT114](../CT114_WORKSPACE_WRITE_AUTHORITY_BLUEPRINT_CANDIDATE.md) 已有限交付独立 r28 Blueprint 候选：Context assignment、Execution单次工作准入、BP04权威资源键／holder Binding／Lease-use分别归属唯一writer，实际merge原子消费assignment并保留CAS／独立BP03，撤销／在途／孤儿／fence各自明确。15成员／58有效ADR核验通过，56原ADR payload字节保持；当前／无Git完整性和自测通过，未接受消费按预期拒绝，原r27精确接受校验通过，独立双审各0/0/0，片内剩余0。18项案例仅是架构文字审查，非已执行域符合性。CT114验证／审查范围是候选交付，正式接受单独由CT115治理；现有runtime／r27锁与保护性拒绝保持。后继须独立计划并锁定已接受r28，落实assignment／工作及Lease-use生产者、认证消费与物理mutation/fence排序；完整写／Lease／effects集合、checkpoint／暂停完成仍开放。

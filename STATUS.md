@@ -1,7 +1,7 @@
 # Veronica 项目状态
 
 [CT122 BP04 一次性 Workspace Lease-use](plans/CT122_BP04_LEASE_USE_ADMISSION.md)
-`in_progress / validation-and-independent-review`：已核对work admission尚不授资源use，CT119无同Workspace key的use／撤销后继。有限切片复用同一BP04 owner，绑定真实work／active／命令与current Lease／Binding／代次／token，记录单次use义务，并以逻辑撤销实测当前性；实现与实际链路probe已完成，七文件／45锁／90导出已核对；完整验证和精确候选双审进行中，实际Git交付分开。不接入实际merge／physical fence。
+`accepted / workspace-lease-use-closed`：同一继承CT119 BP04 owner已真实消费CT121 work／CT120 active／完整merge，复核权威current正向Lease／Binding／代次／FencingToken和独立九项BP03谓词，原子提交唯一use／未决义务／intent。最小同key逻辑撤销推进负向Lease；撤销先发生则拒绝新use，use先发生则保留资源／Execution及原orphan义务，撤销后精确重试仅历史fresh=False。最终当前／无Git完整各20/20、本次原BP04定向3/3通过；七文件冻结／45锁／90导出核对，旧CT12120/20、CT12022/22、CT11922/22、CT11822/22、CT11735/35两端仅按未变范围复用。精确候选独立双审各P1/P2/P3=0/0/0，主会话核对最终组合，实现／源码审查剩余0；源码接受与实际Git交付核对分开。尚无实际merge／assignment consumption、物理holder认证／fence acknowledgement、义务完成或完整暂停；后继先核对protected Context消费与真实effect boundary。
 
 [CT121 Execution 一次性 Workspace 工作准入](plans/CT121_EXECUTION_WORK_ADMISSION.md)
 `accepted / execution-work-admission-closed`：同一继承CT06 Execution owner已真实消费CT120 active、完整merge与当前WorkOrder／Run资格和ownership，提交唯一assignment／operation准入、未完成义务及intent。完整request摘要与原native envelope摘要分别绑定；准入不虚增Run phase/current，限制先发生则拒绝新准入，准入先发生则保留义务，旧正向fence/effects不能绕过原生完成谓词。最终当前／无Git完整各20/20、本次原CT06定向3/3及核心定向3/3通过；七文件冻结／40锁／85导出核对，旧CT12022/22、CT11922/22、CT11822/22、CT11735/35两端仅按未变范围复用。精确候选独立双审各P1/P2/P3=0/0/0，主会话核对最终组合，实现／源码审查剩余0；源码接受与实际Git交付核对分开。历史重试无新工作权，不授BP04 use／实际写入；后继为精确work admission／active／command的BP04一次性Lease-use，实际merge／fence、义务完成与完整暂停仍开放。

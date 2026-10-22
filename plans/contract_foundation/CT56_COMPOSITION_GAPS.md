@@ -1,6 +1,6 @@
 # CT56 当前 Contract 组合差距登记
 
-[CT122](../CT122_BP04_LEASE_USE_ADMISSION.md) 已选定同一原BP04 owner的一次性Lease-use／最小逻辑撤销切片，真实消费work admission／active／精确命令及权威current Lease／Binding／代次／token，保留先前工作和新use义务。实现及实际链路probe完成，完整验证和独立双审待完成；实际merge／assignment consumption、物理认证／fence、义务完成与完整暂停仍开放。
+[CT122](../CT122_BP04_LEASE_USE_ADMISSION.md) 已接受同一原BP04 owner的一次性Lease-use／最小逻辑撤销：真实work／active／完整命令与权威current Lease／Binding／代次／token绑定，独立九谓词下提交use／义务／intent。撤销先发生拒绝新use，use先发生保留resource／Execution／orphan义务；历史重试fresh=False不恢复权限。最终当前／无Git完整各20/20、原BP04定向3/3通过，七文件冻结／45锁／90导出；旧CT12120/20、CT12022/22、CT11922/22、CT11822/22、CT11735/35两端按未变范围复用。独立双审各P1/P2/P3=0/0/0，主会话核对最终组合，实现／源码审查剩余0；源码接受与Git交付分开。protected Context assignment消费／实际merge、物理提交者认证／单调scope fence／ack、跨owner义务收敛与完整暂停仍开放；受保护完整串行来源和独立current BP03决定仍为fixture前提。
 
 [CT121](../CT121_EXECUTION_WORK_ADMISSION.md) 已接受同一原CT06 Execution owner的一次性work admission：真实active／完整merge、当前资格／ownership及独立BP03谓词联合消费，原子记录唯一准入／义务／intent，与原生限制同序。历史重试不再开工，未决义务阻止positive old fence/effects绕过confirm／close。最终当前／无Git完整各20/20、本次原CT06与核心定向各3/3通过；七文件冻结／40锁／85导出，原CT12022/22、CT11922/22、CT11822/22、CT11735/35两端仅按未变范围复用。精确候选独立双审各P1/P2/P3=0/0/0，主会话核对最终组合，实现／源码审查剩余0；源码接受与Git交付分开。后继BP04须消费精确work admission／active／command及权威current Lease／Binding／token后单次准入；实际merge／fence、完整树、义务完成和完整暂停仍开放。受保护完整串行来源与独立current BP03决定仍是fixture前提。
 

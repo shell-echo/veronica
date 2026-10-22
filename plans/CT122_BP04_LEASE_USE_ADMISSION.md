@@ -2,11 +2,12 @@
 
 ## Status, authority and ownership
 
-`in_progress / validation-and-independent-review`. Main owns requirements, architecture, runtime,
-Schema, launcher, integration and reports. A delegated writer may own only new
-tests after explicit handoff. Two uninvolved reviewers independently inspect the
-same exact committed candidate. No child delegation. Source acceptance and
-actual authorized Git push/ref equality remain separate task evidence.
+`accepted / workspace-lease-use-closed`. Main owns requirements, architecture, runtime,
+Schema, launcher, integration and reports. The delegated writer completed only new
+tests and stopped; main inspected all changes. Two uninvolved reviewers
+independently reviewed the same exact committed source candidate. No child
+delegation. Source acceptance and actual authorized Git push/ref equality remain
+separate task evidence.
 
 Root AGENTS, STATUS, plan index, CT121 plan/component, CT119 allocation owner and
 CT56 gap register apply. Accepted authority is
@@ -164,17 +165,36 @@ completion knowledge must converge both outstanding owners separately.
 
 ## Results
 
-Implementation and actual-chain probe completed. The same BP04 owner issued use,
-then logical revoke; outstanding resource and Execution obligations survived,
-revoke-first use refused, revoked exact retry stayed historical/fresh=False,
-full five-event restoration matched and precommit fault preserved prestate.
-The actual probe process exited0. Main inspected all component changes and test
-assertions; delegated tests stopped with no live commands.
+The committed seven-file source is accepted in this finite profile. Main inspected
+all runtime/Schema/launcher/test changes and the final combination. Complete new
+current and scoped no-Git runs passed20/20 each with actual child/launcher/
+coordinator exit0; original admitted tools and accepted r28/native r27 guards
+passed before/after. Seven source files remained frozen;45 upstream pins and90
+exported files matched, including all seven tested component files. Path/link/
+syntax/whitespace,20 unique methods, git diff --check and exact-candidate git
+show --check passed.
 
-Seven component files are frozen. Path/link/syntax/whitespace,20 unique methods,
-45 upstream pins and90-file no-Git export audit passed. Old CT12120/20,
-CT12022/22, CT11922/22, CT11822/22 and CT11735/35 current/no-Git evidence is reused
-only after exact unchanged source checks. Full new current/no-Git20 each and
-original BP04 targeted3 are running; no passed result is claimed yet. Exact
-committed source dual review and acceptance remain pending. No scope deviation.
-Source acceptance and authorized Git delivery/ref equality remain separate.
+Actual source->use->revoke, retained resource/Execution obligations, revoke-first
+refusal, revoked historical/fresh=False retry, full five-event restore and
+precommit atomicity passed the early probe with actual exit0. Full tests cover
+exact work/active/command/two-Digest joins, current positive Lease/Binding/
+generation/token/ownership, independently positive nine BP03 predicates and closed
+unknown input, native Execution restriction after admitted work, both local orders,
+three retained obligations, historical/one-claim/identity behavior, complete raw
+restoration, both fault windows, detached views, typed boolean/numeric aliases
+and23 raw-segment structural bounds. The maximal raw count is not a semantically
+eligible positive chain. No native positive mocks or receipt-seeded authority.
+
+Fresh original BP04 targeted3/3 passed retry/current preservation, before/after
+commit and typed owned-state drift. Old CT12120/20, CT12022/22, CT11922/22,
+CT11822/22 and CT11735/35 current/no-Git results are reused only for exactly
+unchanged source/tool scopes; no fresh old full-suite runs are claimed.
+Independent authority/security/reliability and semantic/architecture reviews of
+the exact committed source each closed P1/P2/P3=0/0/0 with zero writes and ended
+commands. Main verified final composition; implementation/source-review remaining0,
+no scope deviation. Only five reports close afterward; final exact-candidate
+review verifies unchanged source/evidence. Source acceptance and actual authorized
+push/ref equality are separate task evidence, not Contract issuance or higher
+maturity. Protected-source/current-authentication premises, actual Context merge,
+physical holder/fence enforcement, obligation convergence and complete pause remain
+open as stated above.

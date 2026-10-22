@@ -1,5 +1,7 @@
 # CT56 当前 Contract 组合差距登记
 
+[CT118](../CT118_PENDING_WORKSPACE_ASSIGNMENT.md) 已实现初始pending producer：原CT06 create／activate实际产生current／ownership，完整同源CT07 merge在临时owner实际校验，与CT117 owned scope／planned predecessor联合绑定，由唯一Context assignment owner提交零权限pending／幂等／未发送intent。显式绑定创建／激活actor及完整lineage／purpose／fork cut，上游不二写。最终当前／无Git完整各22/22、全新CT06定向3/3，原CT117两端35/35按未变输入复用，精确候选双审待完成。后继allocation／holder Binding／active、准入、实际merge／fence及完整暂停仍开放，来源／授权仍是受保护串行fixture前提。
+
 [CT117](../CT117_WORKSPACE_SCOPED_LIFECYCLE_PREDECESSOR.md) 已接受同一稳定BP04 key下的初始planned生命周期前驱：真实消费原scope owner的claim/current、fresh原生read和独立planning授权，同一步提交planned／current／幂等／未发送intent并只读给出精确owned前驱；namespace claim本身不证明absence。最终当前／无Git完整各35/35，原23方法AST保持、增12项，原CT07定向3/3按未变原生／工具范围复用；精确候选独立双审各0/0/0，主会话核对最终组合，实现／源码审查剩余0。仓库内接受与Git交付核对分开，远端结果在本次任务证据。原CT33与其它锁保持；不发行pending、Lease、Binding或权限。下一步核对真实Run current／ownership、完整同源merge命令／来源、holder提名／策略与精确scope／planned前驱的BP01 pending联合生产；完整源/journal仍是受保护fixture前提，认证／全局当前性／物理fencing／完整暂停仍开放。
 
 [CT116](../CT116_WORKSPACE_RESOURCE_SCOPE_PRODUCER.md) 已交付r28下先于pending assignment的BP04 Workspace资源键初始claim／current生产者：真实原生fork／fresh read和独立受保护claim授权共同约束同一稳定namespace，Resource／命令／配置不能换槽；claim、幂等和未发送intent在一个有限owner事务提交。最终当前／无Git完整各23/23、未变原生源定向3/3通过；JSON封存别名已复现修复并完整重测，精确候选独立双审各0/0/0，主会话核对最终组合，实现与源码审查剩余0，既有native／锁不变；仓库内接受与Git交付核对已分开，收口时序P3据此更正，远端结果留在本次任务证据。保护性完整来源与namespace journal仍是fixture前提；此片不认证全局absence/current，不发assignment、Lease-use或实际写权限。后继核对BP01 pending对该owner key／current的真实消费、Run归属／完整操作及BP04前驱／absence来源，再推进allocation／active和实际准入；认证／物理fencing／完整暂停仍开放。

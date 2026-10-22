@@ -1,5 +1,8 @@
 # Veronica 项目状态
 
+[CT118 初始 Workspace pending assignment](plans/CT118_PENDING_WORKSPACE_ASSIGNMENT.md)
+`in_progress / independent-review`：新建根Run首次激活路径已联合真实CT06 current／ownership、完整同源CT07 merge和CT117 owned planned前驱，提交pending／幂等／未发送intent；创建／激活actor、完整lineage／purpose／fork cut及独立pending授权已绑定。最终当前／无Git完整各22/22、全新CT06定向3/3通过，CT117原35/35两端按未变源范围复用；精确候选双审待完成。原生merge只临时验证，不推进上游状态，不发Lease、Binding、active、准入或写权限；认证／物理fencing／完整暂停仍开放。
+
 [CT117 Workspace 同 key 生命周期前驱](plans/CT117_WORKSPACE_SCOPED_LIFECYCLE_PREDECESSOR.md)
 `accepted / workspace-scoped-lifecycle-predecessor-closed`：同一BP04 owner已真实消费scope claim/current及fresh native read，用独立planning授权原子提交初始planned决定／current／幂等／未发送intent，并只读取精确owned前驱；claim单独不能提供absence。最终当前／无Git完整各35/35通过，原23方法AST保持、增12项；原CT07定向3/3按未变原生／工具范围复用。精确候选独立权威／可靠性及语义双审各P1/P2/P3=0/0/0，主会话核对最终组合，实现／源码审查剩余0；仓库内接受与Git交付核对分开，实际远端结果在本次任务证据。原CT33／其它r27锁保持，不发pending、Lease、Binding、准入或写权限。后继须绑定真实Run current／ownership、完整同源merge命令／来源、holder提名／策略与精确scope／planned前驱，完成BP01 pending生产；认证／物理fencing／完整暂停仍开放。
 

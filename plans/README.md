@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT118 初始 Workspace pending assignment](CT118_PENDING_WORKSPACE_ASSIGNMENT.md)
+`in_progress / independent-review`：新建根Run首次激活的真实current／ownership、同源完整merge及owned planned前驱已联合提交零权限pending／幂等／未发送intent，显式闭合actor／完整lineage／purpose／fork cut对应。最终当前／无Git完整各22/22、全新CT06定向3/3通过，原CT117两端35/35按未变范围复用；原生merge仅临时验证，上游不推进。精确候选双审与Git交付核对待完成，不发Lease／Binding／active或写权限。
+
 [CT117 Workspace 同 key 生命周期前驱](CT117_WORKSPACE_SCOPED_LIFECYCLE_PREDECESSOR.md)
 `accepted / workspace-scoped-lifecycle-predecessor-closed`：同一BP04 owner已消费真实claim/current及fresh native read，独立planning授权下原子提交planned决定／current／幂等／未发送intent，提供精确owned前驱读取，claim单独不证明absence。最终当前／无Git完整各35/35、原23方法AST保持，原CT07定向3/3按未变来源复用；精确候选独立双审各P1/P2/P3=0/0/0，主会话核对最终组合，实现／源码审查剩余0。仓库内接受与Git交付核对分开，远端结果在本次任务证据；不发pending、Lease、Binding或写权限，后继须完整同源merge、Run current／ownership及精确scope／planned前驱的BP01 pending联合生产。
 

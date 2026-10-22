@@ -21,16 +21,21 @@ active/pending historical retries and complete restoration. Actual waiting and
 actual changed-head with a native-valid fresh read both reject activation, leaving
 pending/BP04 allocation and orphan obligation unchanged. Coordinator exit0.
 
-Seven component files are frozen; the test writer has stopped. Main inspected
-all runtime/Schema/launcher/test changes, including an independent native read
-result Digest assertion. Paths/links/syntax/whitespace,35 upstream pins,22 unique
-methods and80-file no-Git export checks passed. Fresh original CT06 targeted
-regressions passed3/3, actual exit0. Full current/no-Git22-method runs have started;
-their results and exact-candidate independent dual review/source acceptance
-remain pending. Original CT11735/35, CT11822/22 and CT11922/22 current/no-Git
-evidence is reused only for exactly unchanged seven-file source/tool scopes;
-no fresh old full-suite run is claimed. Actual authorized Git delivery/ref
-equality is separate task evidence, not a Contract or production acceptance result.
+The delegated test writer stopped; main owns final correction and all files.
+First independent authority/security/reliability review found no issue, while
+semantic/architecture review found one reachable P2: CT06 returns historical
+A/applied on exact idempotency replay without advancing its current. Actual
+repeated progress source reproduced active on the reviewed candidate, violating
+the stated duplicate-tail invariant. The unfinished full current/no-Git runs were
+intentionally interrupted and both coordinators ended; no full success is claimed.
+Main now requires each native source event to advance that same owner's current.
+Three real tail/prefix replay negatives and the positive chain passed focused2/2
+with actual exit0. Corrected seven-file source is frozen and full current/no-Git
+22-method validation has restarted; new exact-candidate independent reviews remain
+pending. This is within the original scope. Source acceptance remains open.
+Fresh original CT06 targeted3/3 and original CT11735/35, CT11822/22, CT11922/22
+current/no-Git results are reusable only for their unchanged source/tool scopes.
+Actual Git delivery/ref equality remains separate task evidence.
 
 ## Remaining boundary
 

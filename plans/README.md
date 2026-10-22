@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT120 Workspace active assignment](CT120_WORKSPACE_ACTIVE_ASSIGNMENT.md)
-`in_progress / validation-and-independent-review`：继承既有BP01 pending owner，真实消费CT119 allocation／Lease／holder Binding，在同一assignment/current槽复核fresh Workspace read及有限当前Run资格／归属后提交首次active；不授工作／资源使用准入或实际写权。七文件冻结／35上游锁／80文件无Git导出检查及真实链路通过，全新原CT06定向3/3通过；完整当前／无Git各22项运行中，精确候选独立双审／源码接受及授权Git交付核对待完成。
+`in_progress / native-tail-replay-correction`：继承同一BP01 owner消费真实allocation／Lease／Binding和fresh当前来源。首轮语义审查的一项P2已实际复现：原生历史applied不能当新tail推进。两端未完成全测已结束；当前推进校验和三类真实重放负例已补，定向2/2通过；七文件重新冻结，两端全22运行中，精确候选独立复审及源码接受未完成。工作／使用准入及实际写权不在范围内，授权Git交付核对分开。
 
 [CT119 Workspace pending allocation／holder Binding](CT119_WORKSPACE_PENDING_ALLOCATION.md)
 `accepted / workspace-pending-allocation-closed`：扩展既有BP04 owner，在同一lifecycle/current槽消费真实CT118 pending并复核planned前驱，独立授权／holder认证策略下原子发行首次allocation、Lease及技术Binding。最终当前／无Git完整各22/22、全新原BP04定向3/3通过，七文件冻结／30上游锁未变；原CT11822/22与CT11735/35仅按未变源范围复用。精确候选独立双审各P1/P2/P3=0/0/0，主会话核对最终组合，实现／源码审查剩余0；仓库内接受与实际Git交付核对分开。不创建平行config owner，不授active／准入／实际写权；orphan obligation保留，后继BP01须消费精确allocation／Lease／Binding并复核自身及当前Run来源。

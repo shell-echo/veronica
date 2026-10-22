@@ -118,8 +118,10 @@ def current_sources(sources, current, bounds, key, workspace_cut):
         need(type(event) is dict and type(event.get('request')) is dict, 'active-execution-event')
         q = event['request']
         need(q.get('operation') in TAIL_OPERATIONS | {'wo.create'}, 'active-execution-profile')
+        before = machine.current()
         result = machine.apply(event)
-        need(result['path'] == 'A' and result['disposition'] == 'applied', 'active-execution-not-applied')
+        need(result['path'] == 'A' and result['disposition'] == 'applied'
+             and machine.current() != before, 'active-execution-not-newly-applied')
         need(q['actor'] == c.digest(bounds['actor']) and q['lineage'] ==
              [key['lineage'][name] for name in p.LINEAGE_FIELDS]
              and q['workorder'] == bounds['workorder']['id'] and q['run'] == bounds['run']['id'],

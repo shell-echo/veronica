@@ -288,7 +288,22 @@ class ActiveTests(unittest.TestCase):
                                 read=copy.deepcopy(self.current_sources['read'])))
         self.rejected(owner, self.event(owner, state))
 
-    def test_native_valid_progress_cut_drift_and_actor_mismatch_reject(self):
+    def test_native_execution_replays_cut_drift_and_actor_mismatch_reject(self):
+        progress = self.current_sources['execution'][0]
+        _, initial = execution_tail(self.case, [])
+        for events, state in (([progress, copy.deepcopy(progress)], self.progress_snapshot),
+                              ([self.case['sources']['execution'][-1]], initial),
+                              ([progress, self.case['sources']['execution'][-1]], self.progress_snapshot)):
+            with self.subTest(replayed_tail=events):
+                machine = e.Machine()
+                for event in self.case['sources']['execution'] + events:
+                    before = machine.current()
+                    applied = machine.apply(copy.deepcopy(event))
+                    self.assertEqual(applied['path'], 'A')
+                self.assertEqual(machine.current(), before)
+                owner = self.owner(dict(execution=copy.deepcopy(events), workspace=[],
+                                        read=copy.deepcopy(self.current_sources['read'])))
+                self.rejected(owner, self.event(owner, state))
         edits = (
             dict(data_edits={0: {'cuts': [self.case['execution_fixtures'].entity('cut', 'different')]}}),
             dict(request_edit=lambda i, q: q.update(actor='another-actor')),

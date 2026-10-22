@@ -2,10 +2,13 @@
 
 ## Boundary and ownership
 
-Main owns requirements, architecture, runtime, Schema, launcher and integration;
-the delegated writer owns only new tests. Two uninvolved reviewers will inspect
-the same exact committed candidate. Accepted r28 governs the new profile;
-CT117/118/119 and original native sources/locks remain unchanged.
+Main owned requirements, architecture, runtime, Schema, launcher and integration;
+the delegated writer completed only the new tests and stopped. Main inspected
+all changes and final composition. Two uninvolved reviewers independently
+reviewed the same exact committed source candidate, without writes or child
+delegation. Accepted r28 governs; original CT117/118/119/native sources/locks
+remain unchanged. This is Repository source acceptance, not Contract issuance
+or a higher Gate/Application/production result.
 
 The same inherited Context owner consumes real scoped allocation/Lease/Binding
 and fresh bounded Workspace/Execution sources before its active successor. Actual
@@ -15,34 +18,41 @@ BP04's source obligation is preserved until separate convergence.
 
 ## Validation and findings
 
-The early actual complete-chain probe passed same Context identity/revision2,
-origin Run2/current progress3/ownership1, exact immutable bounds, precommit atomicity,
-active/pending historical retries and complete restoration. Actual waiting and
-actual changed-head with a native-valid fresh read both reject activation, leaving
-pending/BP04 allocation and orphan obligation unchanged. Coordinator exit0.
+Final frozen source passed full current and no-Git22/22 each, actual child,
+launcher and coordinator exit0. Original admitted tools and accepted r28/native
+r27 guards passed before/after. Seven source files and35 upstream pins remained
+unchanged; the80-file scoped no-Git export matched and its seven component files
+equal the tested current source. Path/link/syntax/whitespace,22 unique methods,
+git diff --check and exact-candidate git show --check passed.
 
-The delegated test writer stopped; main owns final correction and all files.
-First independent authority/security/reliability review found no issue, while
-semantic/architecture review found one reachable P2: CT06 returns historical
-A/applied on exact idempotency replay without advancing its current. Actual
-repeated progress source reproduced active on the reviewed candidate, violating
-the stated duplicate-tail invariant. The unfinished full current/no-Git runs were
-intentionally interrupted and both coordinators ended; no full success is claimed.
-Main now requires each native source event to advance that same owner's current.
-Three real tail/prefix replay negatives and the positive chain passed focused2/2
-with actual exit0. Corrected seven-file source is frozen and full current/no-Git
-22-method validation has restarted; new exact-candidate independent reviews remain
-pending. This is within the original scope. Source acceptance remains open.
-Fresh original CT06 targeted3/3 and original CT11735/35, CT11822/22, CT11922/22
-current/no-Git results are reusable only for their unchanged source/tool scopes.
-Actual Git delivery/ref equality remains separate task evidence.
+Actual pending/allocation/active chain, current progress versus stale phases,
+restricted WorkOrder, resumed ownership2, real changed-head with native-valid
+read, full proof/view/bounds and independent authorization failures are covered.
+Same-key CAS, historical active/pending retries, complete restoration, both
+fault windows, unchanged BP04 orphan obligation, detached views and bounded raw
+segments/typed seals are covered. First review found and actual replay reproduced
+one P2: native historical A/applied was treated as a fresh tail. Same-owner current
+advancement now rejects duplicate progress and original-prefix replays; three
+real negative cases and the positive chain verify this correction. The required
+finding is closed on the corrected exact source. The native read Digest assertion uses the
+independent actual native result. No native positive mocks are used.
+
+Fresh original CT06 regressions passed3/3 on unchanged runtime/upstream inputs.
+Original CT11735/35, CT11822/22 and CT11922/22 current/no-Git evidence is reused
+only after exact unchanged seven-file source/tool comparison; no fresh old full
+suites are claimed. Independent authority/security/reliability and semantic/
+architecture reviews each closed P1/P2/P3=0/0/0 with zero writes. Main checked
+the final composition; implementation/source-review remaining0, no scope deviation.
+Only five reports close after the frozen source; their final exact-candidate
+review checks unchanged source/evidence reuse. Actual authorized Git push/ref
+equality remains separate task evidence, not a maturity acceptance result.
 
 ## Remaining boundary
 
 Protected complete serial sources/journals and independently current BP03 decisions
 remain fixture premises. No production authentication, globally latest current,
 cross-owner atomicity, physical Run attribution or actual endpoint/fence is proved.
-Next Execution Authority must issue one-use work admission for exact active/
+Next Execution Authority must issue fresh one-use work admission for exact active/
 command against its current WorkOrder/Run; BP04 use admission and protected merge
 consumption/fencing follow separately. General tree, revoke/reuse/reconcile,
 complete Lease/effect/checkpoint sets and completed suspension remain open.

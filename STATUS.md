@@ -1,7 +1,7 @@
 # Veronica 项目状态
 
 [CT120 Workspace active assignment](plans/CT120_WORKSPACE_ACTIVE_ASSIGNMENT.md)
-`in_progress / native-tail-replay-correction`：同一BP01 Context owner下真实allocation／Lease／holder Binding及fresh Workspace／当前Run消费已实现，真实正向及waiting／变head拒绝链路通过。首轮语义审查发现并实际复现一项P2：原生历史applied被误作新tail推进。两端未完成全测已结束，当前推进校验与三类真实重放负例已补，修复定向2/2通过；七文件重新冻结，两端全22运行中，精确候选独立复审及源码接受未完成。active不授工作／使用准入或实际写权，实际Git交付核对分开。
+`accepted / workspace-active-assignment-closed`：有限profile继承既有BP01 Context owner，在同一assignment/current槽真实消费CT119 allocation／Lease／holder Binding，独立复核原生fresh Workspace read和当前Run资格／ownership后原子提交首次active。origin Run2与current progress3／ownership1分开；真实waiting、受限WorkOrder、恢复后ownership2及已变head即使fresh read有效也拒绝。最终当前／无Git完整各22/22、本次原CT06定向3/3通过，七文件冻结／35上游锁／80文件导出核对；原CT11735/35、CT11822/22、CT11922/22两端仅按未变范围复用。精确候选独立权威／可靠性及语义双审各P1/P2/P3=0/0/0，主会话核对最终组合，实现／源码审查剩余0；仓库内接受与实际Git交付核对分开。BP04原义务保留；active不授工作／资源使用准入或实际写权。后继为fresh one-use Execution work admission，BP04 use admission、实际merge／fence及完整暂停仍开放。
 
 [CT119 Workspace pending allocation／holder Binding](plans/CT119_WORKSPACE_PENDING_ALLOCATION.md)
 `accepted / workspace-pending-allocation-closed`：有限profile继承既有BP04 owner，在同一lifecycle/current槽消费真实CT118 pending并复核planned前驱，独立授权／holder认证策略下原子发行首次allocation／Lease／技术Binding。最终当前／无Git完整各22/22、全新原BP04定向3/3通过，七文件冻结、30上游锁未变；原CT11822/22与CT11735/35两端仅按未变范围复用。精确候选独立权威／可靠性及语义双审各P1/P2/P3=0/0/0，主会话核对最终组合，实现／源码审查剩余0；仓库内接受与实际Git交付核对分开。保留orphan obligation，不创建平行config owner，不授active／准入／实际写权；后继BP01须消费精确allocation／Lease／Binding并复核assignment／Workspace和当前Run eligibility／ownership，认证／物理边界及完整暂停仍开放。

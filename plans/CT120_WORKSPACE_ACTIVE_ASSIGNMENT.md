@@ -2,11 +2,12 @@
 
 ## Status and ownership
 
-`in_progress / native-tail-replay-correction`. Main owns requirements, architecture, runtime,
-Schema, launcher, integration and reports. A delegated writer may own only the
-new tests after explicit handoff. Two uninvolved reviewers independently review
-the same exact committed candidate; no child delegation. Committed source
-acceptance/validation/review are separate from authorized push and actual ref
+`accepted / workspace-active-assignment-closed`. Main owns requirements, architecture, runtime,
+Schema, launcher, integration and reports. The delegated writer completed only
+the new tests and stopped; main inspected all changes. Two uninvolved reviewers
+independently reviewed the same exact committed source candidate; no child
+delegation. Committed source acceptance/validation/review are separate from
+authorized push and actual ref
 equality. Execution baseline is temporarily locked in visible task context.
 
 ## Authority and audited reach
@@ -171,22 +172,33 @@ use admission and protected effect-boundary enforcement remain separate steps.
 
 ## Results
 
-Initial implementation and actual chain probe passed positive active revision2,
-origin Run2/current progress3/ownership1 and real waiting/changed-head rejection.
-Fresh original CT06 targeted regressions passed3/3. First exact-candidate review
-found a reachable native-tail replay defect: CT06 can return historical A/applied
-without advancing its current. Repeating a valid progress event twice actually
-produced active on the reviewed source. One authority review had no finding;
-semantic review has one open P2. No source acceptance is claimed. Both unfinished
-full test runs were intentionally interrupted and their coordinators ended.
+The committed seven-file source is accepted within the stated finite profile.
+Main inspected all runtime/Schema/launcher/test changes and the final combined
+state. Full new-profile current and no-Git runs passed22/22 each, including
+actual child/launcher/coordinator exit0. The original admitted tool closure and
+accepted r28/native r27 guards passed before/after. Seven source files remained
+frozen;35 upstream pins and80 exported files matched. Paths, syntax, links,
+unique22 methods, git diff --check and exact-candidate git show --check passed.
 
-Main owns this correction and the test file after the delegated writer stopped.
-Each actual native application now must advance that same owner's current;
-repeated tail and original-prefix events reject. Three actual duplicate-tail
-negative cases and the positive progress chain passed focused2/2, actual exit0. This implements the existing invariant without changing scope,
-inputs or budgets. The seven-file corrected source is frozen; full current/no-Git22-method
-validation has restarted. Both uninvolved reviewers must recheck the new exact
-committed candidate before closing the finding. Original
-CT11735/35, CT11822/22 and CT11922/22 current/no-Git results remain reusable only
-within their exactly unchanged source/tool scope. Actual Git delivery/ref equality
-remains separate task evidence.
+The early actual chain proved same assignment active revision2, origin Run2/
+current progress3/ownership1, real waiting and changed-head/native-valid-read
+rejection, precommit atomicity, historical retries, restoration and unchanged BP04 obligation.
+The full suite additionally proved actual restricted/closed states, resumed
+ownership2, fresh proof/view/bounds/authorization failures, same-key CAS,
+detachment, complete journals and bounded15-segment/typed integrity behavior.
+The first semantic review found one P2: native historical A/applied did not imply
+a new tail event. Actual duplicate progress reproduced it before correction.
+Each source application now must advance its same native owner current; three
+real repeated tail/prefix cases reject while the running progress case succeeds.
+The required finding is closed on the corrected exact source.
+Fresh original CT06 targeted regressions passed3/3; their runtime and upstream
+inputs remain unchanged. Original CT11735/35, CT11822/22 and CT11922/22
+current/no-Git evidence is reused only for exactly unchanged seven-file source
+and original tool scopes; no fresh old full suites are claimed.
+
+Independent authority/security/reliability and semantic/architecture reviews of
+the exact committed source each closed with P1/P2/P3=0/0/0 and zero writes.
+Implementation/source-review remaining0, no scope deviation. Only these five
+reports close afterward; source/evidence reuse is subject to exact final report
+review. Source acceptance and actual authorized push/ref equality remain separate
+task evidence; this does not issue a Contract or imply higher maturity.

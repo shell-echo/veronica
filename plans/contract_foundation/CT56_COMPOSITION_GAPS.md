@@ -1,5 +1,7 @@
 # CT56 当前 Contract 组合差距登记
 
+[CT120](../CT120_WORKSPACE_ACTIVE_ASSIGNMENT.md) 已实现同一Context owner/current下的首次active有限接入：真实消费CT119 scoped allocation／Lease／Binding，并用原生fresh Workspace read及当前Run有限尾日志复核。真实链路已区分origin Run2／current progress3／ownership1，实际waiting及已变Workspace head即使read有效也拒绝，BP04原orphan义务保留。七文件冻结／35上游锁／80文件无Git导出检查及全新原CT06定向3/3通过；完整当前／无Git各22项运行中，精确候选双审／源码接受待完成，实际Git交付核对分开。后继fresh work admission、BP04 use admission、实际merge／fence、完整树及完整暂停仍开放。
+
 [CT119](../CT119_WORKSPACE_PENDING_ALLOCATION.md) 已接受同一BP04 owner/current槽的真实pending与planned前驱联合消费，独立授权及holder认证策略输入下原子发行首次allocation／Lease／技术Binding；最终当前／无Git完整各22/22、全新原BP04定向3/3通过，七文件冻结／30上游锁未变，原CT11822/22与CT11735/35两端仅按未变源范围复用。精确候选独立双审各P1/P2/P3=0/0/0，主会话核对最终组合，实现／源码审查剩余0；仓库内接受与实际Git交付核对分开。不以CT33任意config journal选择该key，不创建第二事实writer，不授active／准入／实际写权限。后继BP01须消费精确allocation／Lease／Binding并复核assignment／Workspace和当前Run eligibility／ownership；work/use admission、实际merge/fence、orphan reconciliation和完整暂停仍开放，完整保护来源及独立current BP03决定仍是串行fixture前提。
 
 [CT118](../CT118_PENDING_WORKSPACE_ASSIGNMENT.md) 已接受初始pending producer：原CT06 create／activate实际产生current／ownership，完整同源CT07 merge在临时owner实际校验，与CT117 owned scope／planned predecessor联合绑定，由唯一Context assignment owner提交零权限pending／幂等／未发送intent。显式绑定创建／激活actor及完整lineage／purpose／fork cut，上游不二写。最终当前／无Git完整各22/22、全新CT06定向3/3，原CT117两端35/35按未变输入复用；精确候选独立双审各P1/P2/P3=0/0/0，主会话核对最终组合，实现／源码审查剩余0。仓库内接受与Git交付核对分开，实际远端结果在本次任务证据。后继BP04须消费精确pending及planned前驱并单独发行allocation／holder Binding；active、准入、实际merge／fence及完整暂停仍开放，来源／授权仍是受保护串行fixture前提。

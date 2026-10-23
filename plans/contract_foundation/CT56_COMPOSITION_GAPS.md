@@ -1,5 +1,7 @@
 # CT56 当前 Contract 组合差距登记
 
+[CT125](../CT125_BP04_COMPLETION_PUBLICATION.md) 已接受单一completion mapper的Execution／Resource双目的publish／ack。精确原CT30仅在隔离模块特化唯一注册条件，原文件／模块及其它AST／Schema／ROLE_MAP／guards／协议保持；固定双route中Resource仅目的，wrapper／history只准commit／publish／ack。真实CT123来源和独立BP03桥接绑定completion／intent／命令／准入／Workspace及三义务。当前22+2／无Git21+3分别有效覆盖全部24方法；原全组用户中断，无完整24项退出声明。补测实际子／协调器0、恢复及补测前后／独立最终权威工具复查通过；原CT30定向3/3、七源码冻结／60锁／105导出保持。精确源码双审各0/0/0、主会话核对组合、源码剩余0，Git交付另核。两route分别事务，部分fanout和unknown／迟到ack保留；后继核对两owner最终Inbox及分别授权的work／use后继，原orphan仍独立。原merge→Outbox原子性／自动恢复、最终消费／义务结算、认证／物理fence／完整暂停仍开放；发布ack仅传输fixture知识。
+
 [CT124](../CT124_CONTEXT_COMPLETION_PUBLICATION.md) 已接受完整Context consumed completion到唯一Execution目的的后置原CT30投递映射／Outbox与publish／ack，显式独立BP03 bridge绑定native身份与typed传输config；原guards、exact重放、unknown／迟到冲突ack、故障／恢复和三个义务保留。最终当前／无Git完整各16/16，恢复后原CT30定向3/3；六源码冻结／60锁／104导出、旧CT123两端20/20仅按未变范围复用；精确源码独立双审各0/0/0，主会话核对组合，源码剩余0，Git交付另核。BP04目的被原CT30 owner-role禁止，计划已收窄且不别名绕过。原merge→Outbox原子性／自动恢复、BP04投递、最终Inbox／义务结算、实际认证／物理fence／完整暂停仍开放；发布成功仅传输fixture知识。
 
 [CT123](../CT123_PROTECTED_CONTEXT_BOUNDARY.md) 已接受同一Context owner的单边界参考模型：真实active／work／use及精确命令、current holder／fence共同约束原CT07 merge与assignment consumed，native head／隐藏ref/replay、幂等、completion和intent同事务。Context revoke、BP04逻辑撤销、本地fence分别记录；两种先后序／历史读取和故障恢复保持三义务。最终当前／无Git各20/20、原CT07定向3/3在未变native范围复用；七文件冻结／50锁／95导出，旧CT117—122仅按未变范围复用；独立双审各P1/P2/P3=0/0/0，实现／源码审查剩余0，Git交付另核。本地串行结果不证明live write、物理认证或多端点fence ack；completion未投递，两owner义务与原orphan未自动关闭，完整暂停仍开放。

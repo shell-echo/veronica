@@ -2,7 +2,7 @@
 
 ## Status and ownership
 
-`in_progress / bp04-completion-publication-implementation`. Main owns requirements,
+`accepted / bp04-completion-publication-closed`. Main owns requirements,
 audit, architecture, all implementation/tests, integration and final acceptance.
 Two uninvolved implementation_agent reviewers independently inspect exact committed
 candidates for authority/security/reliability and semantics/architecture. No child
@@ -99,8 +99,8 @@ source/AST drift, without broad code generation, monkeypatching or a duplicate r
 ## Validation
 
 First probe actual Context completion -> resource mapping/outbox -> publish/ack plus
-partial fanout/fault. Freeze seven profile files before final current and scoped
-no-Git complete24-method tests; only five reports close afterward. Preserve the16
+partial fanout/fault. Freeze seven profile files before current and scoped
+no-Git24-method coverage; only five reports close afterward. Preserve the16
 existing behavioral cases adapted to both destinations, and add8 qualification/
 resource/two-route tests. Cover exact base SHA/unique AST gate/full unchanged AST,
 original module rejection, specialized fixed registration/other-role/alias/source/
@@ -117,6 +117,21 @@ candidate git show --check. Reuse earlier CT123 evidence only after exact unchan
 seven-source/tool comparison; no new old-full-suite claim. Do not reuse CT12416/16
 as coverage of changed wrapper/native eligibility. Main personally inspects all
 changes/assertions, actual child/launcher/coordinator exits and final combination.
+The initial two complete runs were interrupted by the user after22 current and21
+no-Git methods had actually returned OK. Neither complete child/launcher/coordinator
+exit nor the original after-run guards are claimed. Recovery audited identical
+seven-source bytes,60 upstream locks,105 export paths, exact successful method/log
+identities and both roots' accepted-r28/original-r27/admitted-tool guards. Reuse
+only those completed independent methods; run the remaining2 current and3 no-Git
+methods through their unchanged real TestCase/setUpClass/assertions, with fresh
+source reconstruction and before/after guards. Recheck both roots independently
+after supplements and verify the exact disjoint24-method union. This is composed
+coverage, not a fresh complete24-method suite exit. No positive native mocks or
+weakened assertion, source/fixture/tool change, failed-method reuse or historical
+CT124 coverage substitution is permitted. Update only this report before resuming;
+the seven source files stay frozen. This verification adjustment avoids repeating
+unaffected completed tests; implementation scope and acceptance predicates remain.
+
 Both uninvolved exact candidate reviews must close every required finding; verify
 actual nonforce push and HEAD/tracking/FETCH_HEAD/remote equality separately.
 
@@ -139,11 +154,59 @@ aliased owner/changed ROLE_MAP/guard suppression, second semantic writer/copied
 protocol, unchecked native receive/consume access, lost obligations, invalid evidence,
 required open finding, uncontrolled side effect or physical/maturity promotion.
 Update this plan before material input/scope/verification changes; preserve a
-reviewable diff and state restoration conditions. No scope deviation yet.
+reviewable diff and state restoration conditions. No implementation scope deviation occurred; the interrupted-run verification
+adjustment is recorded above.
 
 No final Inbox/Execution work/BP04 use/orphan settlement, original source-Outbox
 atomicity/automatic recovery scanner, durable concurrency, global latestness,
 authenticated external endpoint, live transport/write, physical fence or Run-process
 attribution, full pause/checkpoint, reuse/cleanup or higher Contract/Application/Gate/
 production maturity. Normalized current sources/bridge/transport observations remain
-protected serial fixture premises. Implementation, tests, reviews and acceptance pending.
+protected serial fixture premises. Source implementation, tests and necessary independent source reviews are closed.
+Only five reports close afterward; final report-candidate review checks unchanged
+source and actual evidence. Actual authorized Git delivery/ref equality is separate.
+
+## Results and successor boundary
+
+Current coverage is22 previously completed methods plus2 fresh supplements;
+scoped no-Git coverage is21 plus3. Each disjoint union contains all24 unique
+methods. The original complete runs were user-interrupted; no complete24-method
+child/launcher/coordinator exit is claimed. Supplemental child/coordinator exits
+were actually0. Accepted r28, original r27 and admitted tools passed recovery,
+supplemental before/after and independent final postrun checks on both roots.
+Seven component files remained frozen;60 upstream locks and105 export files were
+checked. The tested seven exported source files equal current bytes. Original
+CT30 targeted3/3 passed with original fixtures and admitted tools before/after:
+atomic mapping/Outbox, response-loss unknown/unsafe retry, contradictory ack/exact
+observation rejection. Actual complete-source probe passed Resource publication/ack,
+partial fanout fault and independent dual-route unknown/late convergence. Three
+standalone native qualification tests also passed; those alone do not prove
+Context reconstruction. No incomplete method or interrupted whole run is counted
+as passing; only exact completed method results are reused after drift checks.
+
+All24 unique tests retain the original16 behavioral cases adapted to two routes
+and add8 qualification/Resource cases. Assertions cover raw SHA/gate drift/unique
+AST, unchanged other native methods/Schema/ROLE_MAP and reconstruction namespace,
+original module rejection, fixed registration/alias/outgoing/purpose/exemption
+rejection, exact Resource Outbox payload/source, partial fanout commit faults,
+route-specific unknown/late ack and cross-route/issuer/identity conflicts, raw
+restoration of both routes and duplicate history refusal, no Inbox through apply
+or early history preflight, guards/replay/typed hidden state/bounds and all three
+unclosed obligations. No positive native mocks are used. Prior CT12320/20 each
+is reused only for exact unchanged seven-source/native/tool scope; CT12416/16 is
+not coverage of this changed profile and no fresh old full suite is claimed.
+
+Main inspected all changes/assertions and the final combination. Paths, syntax,
+local links, whitespace, pins/export, git diff --check and source candidate
+git show --check passed. Both uninvolved exact source reviews returned
+P1/P2/P3=0/0/0, zero writes and ended commands; required source findings0.
+The validation-plan report changed before supplements; final closure touches only
+five reports and no runtime input. Final report-candidate review checks the tested
+source and composed evidence; actual authorized remote equality is separate.
+
+The next finite audit should follow each exact route's publication observation
+into its owner's final Inbox and authorized work/use successor, keeping Execution,
+Resource and orphan obligations distinct. A successful publication ack alone is
+not final receipt, semantic completion or reuse permission. Original source-Outbox
+atomicity/recovery scanner, physical authentication/fencing and full pause remain
+open and cannot be inferred from this protected serial fixture profile.

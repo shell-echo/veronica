@@ -28,10 +28,35 @@ partial fanout and unknown publication are retained, without semantic settlement
 
 ## Verification and findings
 
-Implementation probe, source freeze, final current/no-Git24/24, original CT30
-three targeted cases, independent exact source/final reviews and acceptance remain
-pending. No unfinished command or prior CT12416/16 is counted as this new profile.
-Original CT123 evidence can be reused only within exact unchanged source/tool scope.
+Frozen-source current22 completed methods plus2 fresh supplements and scoped
+no-Git21 plus3 each cover all24 unique methods without overlap. Original complete
+runs were user-interrupted; no complete24-method process exit is claimed.
+Supplemental child/coordinator exits were actually0; recovery, supplemental
+before/after and independent final postrun guards passed accepted r28, original
+r27, exact upstream source and admitted tools. Seven source files,60 upstream
+locks and105 export files were
+checked. Original CT30 targeted3/3 passed with original fixtures and admitted
+tools before/after. Actual full-source Resource/partial-fanout/dual-ack probe and
+three standalone native qualification tests passed within their stated scopes.
+
+All24 unique methods retain16 existing behaviors adapted to two routes plus8
+new registration/Resource cases: exact raw/unique-gate/other-AST qualification,
+original module refusal, fixed owner/route policy, native reconstruction,
+actual Resource payload and obligations, independent unknown/late/conflicting
+receipts, partial fanout faults, cross-route identity refusal and no native
+Inbox through apply/restored history. Production source is reconstructed; the
+independent fixture bridge does not replace it. Prior CT12320/20 each is reused
+only for verified unchanged source/tool scope; CT12416/16 is not reused as new
+profile coverage. No fresh old full-suite result is claimed.
+
+Main inspected changes/assertions and the combined result. Syntax/path/link/
+whitespace, pins/export, git diff/show --check passed. Both uninvolved exact
+source reviews returned P1/P2/P3=0/0/0, zero writes and ended commands; required
+source findings0. The plan recorded the interruption/reuse/supplement adjustment
+before resuming; no source or assertion changed. Final closure touches only five
+reports. Final report-candidate review checks unchanged tested source and actual
+composed evidence; actual authorized Git delivery/ref equality is separately
+verified. No implementation scope deviation occurred.
 
 ## Remaining risks
 

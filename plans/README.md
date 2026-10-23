@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT129 Workspace cleanup unknown 启动](CT129_WORKSPACE_CLEANUP_START.md)
-`in_progress / workspace-cleanup-start`：先限定真实 BP04 撤销／已结清 use 后的一次 cleanup unknown，不推导 orphan 关闭或物理 absence。
+`accepted / workspace-cleanup-start-closed`：同一 BP04 owner 已在真实 use completed 与原撤销后提交一次 cleanup unknown：精确 current／holder／scope／ownership／command／代次／Token 和独立 BP03／fresh read 共同约束，attempt、同身份 lifecycle／负面 Lease 后继、待对账义务、幂等／tail 与未发送 intent 原子提交。orphan、原 Binding／claims、已结清 use 和外国事实保留；二次尝试、跨操作身份碰撞及无来源成功／复用均拒绝。当前／无 Git 各16/16定向实际退出0（8新＋8受影响原方法，未称整28重跑），两端独立最终来源／r28／r27／工具检查通过；六文件冻结、73原锁／117导出核对。原20方法AST未变，其余旧证据保留原范围；源码精确独立双审各P1/P2/P3=0/0/0，主会话核对组合。五报告最终复核核查受测源码不变与实际证据，Git交付另核。物理 cleanup派发／观察、对账／orphan关闭／scope复用、Outbox原子发布、物理fence和完整暂停仍开放。
 
 [CT128 BP04 use completion 原子结算](CT128_BP04_USE_COMPLETION.md)
 `accepted / bp04-use-completion-closed`：同一继承CT122 BP04 owner已重建真实CT126 Resource Inbox／Context completion及已观察撤销尾，精确use／command、原ownership和当前lifecycle／Lease／Binding／代次／Token复核后，原子提交既有use义务completed revision2／current、final receipt、水位、幂等知识与未发送intent。原admission／义务1／claims、allocation orphan和外国事实保留；撤销前后均可收敛，历史须当前独立read且不授新use。当前／无Git各有效覆盖20方法（原12＋补测9，重叠1；补测各9/9实际退出0，未称单次完整20通过）、原CT122三＋CT30三定向6/6仅按未变上游／工具范围复用，两端独立最终权威／工具检查通过；六源码冻结、73锁／117导出核对，精确源码独立双审各P1/P2/P3=0/0/0，主会话核对组合、源码剩余0。最终五报告复核不变源码与实际证据，Git交付另核。orphan清理／对账与scope复用、各结算和原Context到Outbox原子发布／恢复、实际认证／物理fence、全局联合观察与完整暂停仍开放。

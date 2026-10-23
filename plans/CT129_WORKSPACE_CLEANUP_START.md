@@ -2,7 +2,7 @@
 
 ## Status and ownership
 
-`in_progress / workspace-cleanup-start`. Main owns audit, architecture, critical
+`accepted / workspace-cleanup-start-closed`. Main owns audit, architecture, critical
 implementation, integration and acceptance. Two uninvolved read-only
 implementation_agent reviewers examine exact committed candidates independently
 for authority/security/reliability and semantics/architecture. No child delegation.
@@ -106,11 +106,47 @@ Material scope/input/verification changes require plan update first. Preserve di
 and resume conditions. Rollback uses a new explicit commit/indexed slice, never
 rewrites shared history.
 
-## Deviations, results and remaining risk
+## Results, deviations and remaining risk
 
-Implementation/validation/reviews are pending. Protected complete source journals
-and independent BP03 assertions remain serial fixture premises. Cleanup start is
-not a physical effect or success report. Orphan remains outstanding until later
-qualified observations and explicit same-owner reconciliation. Unsent intent is
-not TransactionalOutboxEntry. Actual authorized Git delivery is verified separately
-from source acceptance.
+The actual first complete chain passed1/1 before source freeze. On the frozen
+candidate, current and scoped no-Git each passed all selected16 methods with
+actual child/launcher/coordinator exit0: eight new cleanup methods plus eight
+original affected methods00/02/03/05/06/13/16/19. No full28 rerun is claimed.
+Original20 test method ASTs and all73 upstream pins are unchanged. Unselected old
+CT128 evidence retains only its previous scope; earlier native targeted6 likewise
+retains unchanged upstream/tool scope, without a new native or whole-suite claim.
+Both-root source/accepted-r28/original-r27/admitted-tool checks passed at launch,
+after child completion and independently postrun. Six frozen files and117 scoped
+export files match; no-Git had no Git metadata. No implementation or verification
+scope deviation was required.
+
+The real source chain closes use via protected Resource Inbox, then cleanup start
+requires its completed current and original logical revoke. Same lifecycle/Lease
+identities advance revision/generation/token; unknown attempt, reconciliation
+obligation, idempotency/tail and unsent intent enter the same staged transaction.
+Native namespace, holder Binding, original claims/use, completed obligation and
+foreign facts remain intact; orphan stays true. Exact reference/current/holder/
+scope/ownership/command/fence mismatches, independent authorization/read denials,
+known reference rebinding, second attempt and cross-operation identity collisions
+reject without writes. Historical retry requires new current read and creates no
+second effect. Both settlement/revoke orders and before/after commit faults pass.
+Complete raw recovery matches all owned state; tampered outcome/order/duplicate/
+overflow rejects. Typed corruption and detached outputs pass. The complete new
+three-event tail remains separately bounded, original BP04 history5 and all raw/
+native budgets unchanged.
+
+Main inspected the complete diff, critical source/owner call chain, assertions,
+actual exits and final combination. Both uninvolved exact-source reviewers closed
+P1/P2/P3=0/0/0, zero writes and ended commands. Five report-only closure files are
+reviewed separately for unchanged tested source and faithful evidence. Actual
+Git push/ref equality is verified separately from Repository source acceptance.
+
+Protected complete source journals, independent BP03 assertions and delivery cuts
+remain serial fixture premises. No physical cleanup call, outcome observation,
+succeeded/failed reconciliation, orphan closure, physical fence acknowledgement,
+identity/scope reuse, durable concurrency, global joint observation, complete
+pause or higher maturity is proved. Unsent intent is not TransactionalOutboxEntry.
+Settlement and original Context-to-Outbox atomicity/publication/recovery remain
+open. A successor must establish exact protected cleanup observation/dispatch
+sources and current owner reconciliation before closing orphan or permitting any
+scope reuse; logical revoke and completed use alone cannot prove physical absence.

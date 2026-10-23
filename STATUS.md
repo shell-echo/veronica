@@ -1,7 +1,7 @@
 # Veronica 项目状态
 
 [CT131 清理派发基准](plans/CT131_CLEANUP_DISPATCH_BASIS.md)
-`in_progress / cleanup-dispatch-basis`：真实清理执行端尚缺，先补齐现有 BP04 owner 的只读精确派发基准；不授派发或执行权限。
+`accepted / cleanup-dispatch-basis-closed`：现有 BP04 owner 已提供独立当前读取授权下的只读清理派发基准，绑定完整原命令／attempt、权威资源映射、原始与当前 fence、holder、已完成 use 及未结清义务／观察 cut；迟到知识或对账使旧读取授权失效。读取不改变状态、journal、幂等或 publication，派发及全部 grants 均为 false。当前／无 Git 各7/40定向通过（4新＋3原），独立最终来源／r28／r27／工具检查通过，原36方法AST／73锁不变，6源码／117导出核对，精确源码独立双审各0/0/0。真实清理执行端与观察生产者尚缺；本片完成可达前置契约，物理派发、认证、fencing、成功对账及orphan关闭／复用仍待后继。最终报告复核与实际Git交付分别核对。
 
 [CT130 清理观察与保守对账](plans/CT130_CLEANUP_OBSERVATION_RECONCILIATION.md)
 `accepted / cleanup-observation-reconciliation-closed`：同一 BP04 Workspace owner 已消费至多2项精确 cleanup attempt／scope／holder／ownership／command／原代次Token绑定的受保护观察；独立 BP03 来源／handling断言和命令／当前read保持。一个完整有序 cut 的显式 unknown／全failed 对账原子提交负面 lifecycle／Lease 后继、resolution、既有清理义务 current revision2、幂等／tail及未发送intent。迟到success／冲突保留，旧cut不足时effective unknown；cut_unreconciled仅表示cut覆盖，不表示义务关闭，orphan与其他owner事实保持。跨ID重复观察无写入拒绝，失败ID可作首次有效提交，已接受ID禁止重绑。修正当前／无Git各15/15定向实际退出0（8新＋7原，未称整36），双端独立最终来源／r28／r27／工具通过；6文件冻结／73锁不变／117导出核对。初审P2幂等及两项P3已关闭，旧中断运行不计通过；精确源码双审各0/0/0，主会话核对组合，五报告最终复核保持受测源码。来源断言仍是受保护串行fixture前提，未实现真实物理producer／认证／派发、成功对账、orphan关闭／复用、物理fence、Outbox或完整暂停。Git交付另核。

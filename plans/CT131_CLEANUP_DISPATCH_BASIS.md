@@ -2,7 +2,7 @@
 
 ## Status and ownership
 
-`in_progress / cleanup-dispatch-basis`. Main owns audit, design, implementation,
+`accepted / cleanup-dispatch-basis-closed`. Main owns audit, design, implementation,
 integration and acceptance. Two uninvolved read-only implementation_agent reviewers
 review exact candidates independently. Main is the sole writer; no child delegation.
 
@@ -99,7 +99,44 @@ explicit commit/indexed slice, never shared-history rewriting.
 
 ## Results and deviations
 
-Audit selected the bounded prerequisite above because the physical producer is
-absent. Implementation, verification and independent reviews are pending. This
-scope correction does not claim the original physical dispatch/observation gap
-closed. Repository source acceptance and actual Git delivery are separate.
+The audit confirmed that no authenticated physical cleanup executor/result producer
+is reachable. CT32/33/123 retain their own finite journal/boundary ownership; their
+labels and hashes cannot become physical Workspace evidence. The delivered finite
+prerequisite is the existing BP04 owner's read-only exact dispatch basis. Physical
+dispatch/observation source closure remains blocked and is not claimed completed.
+
+The basis derives the original full committed command/start and authoritative
+namespace/key/Workspace, actual current lifecycle/Lease/holder Binding, completed
+use and cleanup knowledge/current obligation. Attempt and current fences stay
+separate after reconciliation; late observations invalidate old read decisions
+even when current resource rows are unchanged. The fixed query reuses independent
+BP03 read guards and immutable reference checking. It writes no owner state,
+journal, identity claim or publication; all grants and dispatch_allowed remain
+false. Returned values are detached, typed-state tampering rejects, and complete
+raw restoration reproduces the same projection. Existing mutation reducers,
+six-entry successor tail/five-entry BP04 history and raw/native limits are unchanged.
+No dependency, duplicate owner, issuer or compatibility adapter is introduced.
+
+Current and scoped no-Git each passed the selected 7/40 methods with actual
+child/launcher/coordinator exit0: four new methods36-39 and affected original
+28/34/35. The original36 method ASTs and73 upstream pins remain unchanged. Earlier
+unselected/native evidence retains only its old scope; no fresh whole40/native
+suite is claimed. Both-root source/accepted-r28/original-r27/admitted tools passed
+at launch, child exit and independently postrun. Frozen6 component files and117
+scoped export files were checked; no Git metadata was present in the export.
+
+Main inspected the full diff, actual owner/source and read-authorization chain,
+assertions and raw exits. Independent exact-source authority/security/reliability
+and semantics/architecture reviews closed P1/P2/P3=0/0/0, zero writes and ended
+commands. Five final report-only files receive separate exact-candidate review
+with unchanged tested source and faithful evidence. Actual authorized nonforce
+Git delivery/ref equality is separate from Repository source acceptance.
+
+Protected complete serial histories and independent BP03 source/current decisions
+remain fixture premises. No actual dispatch admission, possible-dispatch receipt,
+authenticated endpoint/result producer, physical fence acknowledgement, success,
+orphan closure/reuse, Outbox publication, durable concurrency, complete pause or
+higher maturity follows. The next physical-path slice must first establish one
+qualified executor and source binding, exact-current effect/fence ordering and
+possible-dispatch recording/replay. A projection or its Digest supplies none of
+those missing facts; old attempt identity cannot be replaced by a fresh hash.

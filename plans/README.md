@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT129 Workspace cleanup unknown 启动](CT129_WORKSPACE_CLEANUP_START.md)
+`in_progress / workspace-cleanup-start`：先限定真实 BP04 撤销／已结清 use 后的一次 cleanup unknown，不推导 orphan 关闭或物理 absence。
+
 [CT128 BP04 use completion 原子结算](CT128_BP04_USE_COMPLETION.md)
 `accepted / bp04-use-completion-closed`：同一继承CT122 BP04 owner已重建真实CT126 Resource Inbox／Context completion及已观察撤销尾，精确use／command、原ownership和当前lifecycle／Lease／Binding／代次／Token复核后，原子提交既有use义务completed revision2／current、final receipt、水位、幂等知识与未发送intent。原admission／义务1／claims、allocation orphan和外国事实保留；撤销前后均可收敛，历史须当前独立read且不授新use。当前／无Git各有效覆盖20方法（原12＋补测9，重叠1；补测各9/9实际退出0，未称单次完整20通过）、原CT122三＋CT30三定向6/6仅按未变上游／工具范围复用，两端独立最终权威／工具检查通过；六源码冻结、73锁／117导出核对，精确源码独立双审各P1/P2/P3=0/0/0，主会话核对组合、源码剩余0。最终五报告复核不变源码与实际证据，Git交付另核。orphan清理／对账与scope复用、各结算和原Context到Outbox原子发布／恢复、实际认证／物理fence、全局联合观察与完整暂停仍开放。
 

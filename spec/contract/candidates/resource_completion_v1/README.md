@@ -1,6 +1,6 @@
-# BP04 use completion settlement profile
+# BP04 use completion and unknown cleanup start
 
-CT128 is an unissued r28 finite serial reference profile. It inherits the actual
+CT129 extends the unissued r28 finite serial reference profile. It inherits the actual
 CT122 Resource owner, stable Workspace resource key, lifecycle, Lease, holder
 Binding, use admission and use obligation. Complete protected CT126 raw Context
 and Inbox history is reconstructed. Only the Resource-route attempt can settle
@@ -23,9 +23,19 @@ retains the complete original prefix/revoke history. Raw recovery rejects change
 outcomes, duplicate and reordered commits. Detached public values and typed seals
 protect state; retries require current independent read authority.
 
-Use admitted Python with `-I -S -B` through run.py tests. Accepted r28, original r27,
+After original revoke and actual use settlement, `cleanup(event, read)` commits
+one unknown cleanup attempt, same-identity lifecycle/negative Lease successors,
+pending reconciliation obligation, idempotency and unsent intent together. Exact
+current resource/holder/ownership/full command and independent BP03 command/read
+records are required. The holder Binding and completed use remain unchanged;
+orphan remains outstanding. No external cleanup occurs. A second attempt, success
+assertion or reuse is refused. `cleanup_status()` returns detached committed facts.
+Historical retry requires fresh current read permission and cannot repeat an effect.
+
+Use admitted Python with `-I -S -B` through `run.py tests` (all28 methods) or
+`run.py cleanup` (the16 cleanup and affected original methods). Accepted r28, original r27,
 source pins and admitted tools are checked before/after the child. This delivers
-no live transport, physical holder authentication/fence acknowledgement, orphan
-cleanup/reuse, settlement Outbox dispatch/recovery, original Context-Outbox atomicity,
+no live transport, physical holder authentication/fence acknowledgement, physical
+cleanup/reconciliation/reuse, settlement Outbox dispatch/recovery, original Context-Outbox atomicity,
 durable concurrency, global latestness, complete pause or higher maturity.
-See [encoding](ENCODING.md) and [plan](../../../../plans/CT128_BP04_USE_COMPLETION.md).
+See [encoding](ENCODING.md) and [plan](../../../../plans/CT129_WORKSPACE_CLEANUP_START.md).

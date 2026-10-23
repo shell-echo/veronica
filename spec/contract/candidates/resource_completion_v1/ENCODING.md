@@ -5,8 +5,8 @@ by the immutable shared helper. Complete CT126 history remains at most18;
 original raw26/64KiB and native512KiB/48records/8MiB bounds remain. The original
 BP04 namespace/plan/allocation/use prefix has4 entries, or5 with one revoke.
 Any validated Context-observed revoke tail is included in that actual prefix.
-The separately bounded successor tail has at most2 typed event/result entries:
-one original revoke and one settlement. Each segment retains native canonical
+The separately bounded successor tail has at most3 typed event/result entries:
+one original revoke, one settlement and one cleanup. Each segment retains native canonical
 bounds; no larger aggregate primitive limit is introduced.
 
 Settlement fields are closed: operation/idempotency/attempt/completion/use/work/
@@ -36,3 +36,39 @@ owner transfer or absence inference. Before-commit failure leaves all members
 absent; after-commit response loss leaves all present. An unsent intent is not a
 TransactionalOutboxEntry. Its atomic publication/dispatch/recovery and original
 Context-to-Outbox atomicity remain separate open work.
+
+
+## One unknown cleanup start
+
+The actual inherited BP04 state is extended in place. No second Resource journal
+or CT33 config-to-Workspace authority mapping is introduced. New cleanup requires
+the original use current completed and a negative same-admission revoke successor.
+The exact closed request fields are operation/idempotency/expected/lease/binding/
+generation/fencing_token/allocation/use/use_obligation/command/ownership/resource/
+holder/scope. `command` is the original full merge command Digest; the independent
+cleanup request Digest binds all fields. BP03 authorization additionally binds the
+full original holder bounds, source and current component inputs. Read permission
+binds the complete event plus actual current resource, completed use and cleanup
+identity knowledge. Both full payloads determine their record identities and share
+the existing immutable reference-binding map.
+
+The transaction advances lifecycle and Lease identities/revisions, generation and
+token while preserving the original holder Binding. That Binding identifies the
+old allocation holder; it does not grant use under the new negative Lease. The
+cleanup attempt is immutable unknown/not-dispatched knowledge recorded before any
+possible external call. Its new generation/token describes the negative successor,
+not a physical fence acknowledgement. A pending reconciliation obligation and
+not-sent publication intent commit with the attempt/current/idempotency/tail.
+Original namespace, allocation/use claims, completed use, Context and Execution
+facts remain intact. Orphan stays true; no physical absence or reuse follows.
+
+The profile admits one cleanup start only. Exact full-event retries need fresh
+read permission, return the committed attempt historically and append nothing.
+Changed authorization/envelope or another identity cannot create a second attempt.
+Native and settlement commands cannot claim the cleanup identity. Recovery
+reconstructs raw source and all ordered typed event/result entries; changed
+outcomes, duplicate commits and cleanup before settlement/revoke reject. Every
+segment retains the existing canonical budget; the original BP04 history stays5.
+No external dispatch, effect observation, succeeded/failed result, reconciliation,
+orphan closure, recovery or scope reuse is implemented. Such a successor must
+first establish the exact protected physical observations and fencing boundary.

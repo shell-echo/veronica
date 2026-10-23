@@ -2,7 +2,7 @@
 import copy
 import unittest
 import validate_completion as r
-c, p, u, v, m = r.c, r.p, r.u, r.v, r.m
+c, p, u, v, m, common = r.c, r.p, r.u, r.v, r.m, r.common
 
 
 def permission(owner, packet, read=False):
@@ -320,3 +320,176 @@ class CompletionTests(unittest.TestCase):
         native=self.use_fixtures.use_event(owner,packet['request']['idempotency'],revoke=True);before=owner.snapshot()
         with self.assertRaises(r.ERRORS):owner.revoke(native)
         self.assertEqual(owner.snapshot(),before)
+
+
+    def ready_cleanup(self, reverse=False):
+        owner = self.owner()
+        if reverse:
+            self.revoke(owner)
+        self.settle(owner)
+        if not reverse:
+            self.revoke(owner)
+        return owner
+
+    def cleanup_permission(self, owner, packet, read=False):
+        payload = owner.cleanup_read_payload(packet) if read else owner.cleanup_authorization_payload(packet['request'])
+        return c.record('workspace-cleanup-authorization',
+                        c.digest([r.CLEANUP_VERSION, 'read', payload] if read else [r.CLEANUP_VERSION, payload]), payload)
+
+    def cleanup_event(self, owner, identity='ct129-cleanup'):
+        state, use = owner.resource(), owner.use_admission()
+        bounds = state['binding']['payload']['bounds']
+        packet = dict(request=dict(operation='start-workspace-cleanup', idempotency=identity,
+            expected=state['lifecycle']['ref'], lease=state['lease']['ref'], binding=state['binding']['ref'],
+            generation=state['lease']['payload']['generation'], fencing_token=state['lease']['payload']['fencing_token'],
+            allocation=use['payload']['allocation'], use=use['ref'], use_obligation=owner.use_status()['ref'],
+            command=use['payload']['merge_command_digest'], ownership=use['payload']['ownership'],
+            resource=bounds['resource'], holder=bounds['holder'], scope=bounds['scope']))
+        packet['authorization'] = self.cleanup_permission(owner, packet)
+        return copy.deepcopy(packet)
+
+    def cleanup(self, owner, packet=None, fault=None):
+        packet = self.cleanup_event(owner) if packet is None else packet
+        return owner.cleanup(copy.deepcopy(packet), self.cleanup_permission(owner, packet, True), fault)
+
+    def reject_cleanup(self, owner, packet, read=None):
+        before = owner.snapshot()
+        with self.assertRaises(r.ERRORS):
+            owner.cleanup(copy.deepcopy(packet), self.cleanup_permission(owner, packet, True) if read is None else read)
+        self.assertTrue(p.same_state(owner.snapshot(), before))
+
+    def test_20_actual_cleanup_unknown_atomic_same_owner_retains_orphan(self):
+        owner = self.ready_cleanup(); before = owner.snapshot(); result = self.cleanup(owner)
+        self.assertIsInstance(owner, u.Model)
+        after = owner.snapshot()
+        self.assertEqual(owner.resource()['lifecycle'], result['record'])
+        self.assertEqual(owner.resource()['lease'], result['lease'])
+        for field in ('_current', '_holder_binding', '_use', '_use_obligation', '_claims', '_history',
+                      '_execution_obligation', '_completion_final', '_completion_material'):
+            self.assertEqual(before[field], after[field], field)
+        self.assertEqual(result['record']['ref']['id'], before['_lifecycle']['ref']['id'])
+        self.assertEqual(result['record']['payload']['previous'], before['_lifecycle']['ref'])
+        self.assertEqual(result['lease']['ref']['id'], before['_lease']['ref']['id'])
+        self.assertEqual(result['lease']['payload']['previous'], before['_lease']['ref'])
+        self.assertEqual(result['lease']['payload']['generation'], '3')
+        self.assertEqual(result['lease']['payload']['fencing_token'], '3')
+        self.assertEqual(result['record']['payload']['generation'], before['_lifecycle']['payload']['generation']+1)
+        self.assertEqual(result['record']['payload']['outcome'], 'unknown')
+        self.assertEqual(result['attempt']['payload']['outcome'], 'unknown')
+        self.assertIs(result['attempt']['payload']['dispatched'], False)
+        self.assertEqual(result['record']['payload']['effect_attempt'], result['attempt']['ref'])
+        self.assertEqual(result['obligation']['payload']['state'], 'awaiting-reconciliation')
+        self.assertEqual(result['obligation']['payload']['current'], result['record']['ref'])
+        self.assertEqual(result['obligation']['payload']['attempt'], result['attempt']['ref'])
+        self.assertIs(owner.orphan_obligation()['outstanding'], True)
+        self.assertIsNone(owner.outstanding())
+        self.assertFalse(result['reuse_allowed']); self.assertFalse(result['physical_cleanup'])
+        self.assertFalse(result['physical_fenced']); self.assertTrue(all(value is False for value in result['grants'].values()))
+        self.assertEqual(owner.publication(), result['publication'])
+        self.assertEqual(result['publication']['payload']['state'], 'not-sent')
+        for name in ('record', 'lease', 'attempt', 'obligation', 'publication'):
+            self.assertEqual(owner.resolve(result[name]['ref']), result[name]['payload'])
+        self.assertEqual(owner.cleanup_status(), result)
+
+    def test_21_cleanup_exact_current_source_holder_command_and_scope(self):
+        base = self.ready_cleanup()
+        for field in r.CLEANUP_FIELDS-{'operation', 'idempotency'}:
+            owner = copy.deepcopy(base); packet = self.cleanup_event(owner)
+            value = packet['request'][field]
+            packet['request'][field] = dict(value, digest=c.digest('foreign')) if type(value) is dict else 'foreign'
+            packet['authorization'] = self.cleanup_permission(owner, packet)
+            self.reject_cleanup(owner, packet)
+
+    def test_22_cleanup_authorization_read_predicates_identity_and_rebinding(self):
+        base = self.ready_cleanup()
+        for read, names in ((False, r.CLEANUP_PREDICATES), (True, r.READ_PREDICATES)):
+            for name in names:
+                owner = copy.deepcopy(base); packet = self.cleanup_event(owner)
+                row = self.cleanup_permission(owner, packet, read)
+                row['payload']['predicates'][name] = False
+                row = c.record(row['ref']['kind'], row['ref']['id'], row['payload'])
+                if not read:packet['authorization'] = row
+                self.reject_cleanup(owner, packet, row if read else None)
+        for name, value in [('allowed', False), ('current', False), ('source', c.digest('wrong')), ('bounds', {})]:
+            owner = copy.deepcopy(base); packet = self.cleanup_event(owner)
+            row = packet['authorization']; row['payload'][name] = value
+            payload = row['payload']
+            packet['authorization'] = c.record(row['ref']['kind'], c.digest([r.CLEANUP_VERSION, payload]), payload)
+            self.reject_cleanup(owner, packet)
+        owner = copy.deepcopy(base); packet = self.cleanup_event(owner); stale = self.cleanup_permission(owner, packet, True)
+        self.cleanup(owner, packet); self.reject_cleanup(owner, packet, stale)
+        read = self.cleanup_permission(owner, packet, True); ref = read['ref']
+        key = common.canonical_json([ref['kind'], ref['id'], ref['revision']]).decode()
+        owner._completion_bindings[key] = c.digest('rebound'); owner._seal()
+        self.reject_cleanup(owner, packet, read)
+
+    def test_23_cleanup_retry_conflict_second_attempt_and_cross_operation_identity(self):
+        owner = self.ready_cleanup(); packet = self.cleanup_event(owner); first = self.cleanup(owner, packet)
+        saved = owner.snapshot(); retry = self.cleanup(owner, packet)
+        self.assertTrue(retry['historical']); self.assertFalse(retry['fresh'])
+        self.assertEqual(retry['attempt'], first['attempt']); self.assertEqual(owner.snapshot(), saved)
+        second = self.cleanup_event(owner, 'another-cleanup'); self.reject_cleanup(owner, second)
+        bad = copy.deepcopy(packet); row = bad['authorization']
+        bad['authorization'] = c.record(row['ref']['kind'], row['ref']['id'], row['payload'], '2')
+        self.reject_cleanup(owner, bad)
+        native = self.use_fixtures.use_event(owner, packet['request']['idempotency'], revoke=True)
+        with self.assertRaises(r.ERRORS):owner.revoke(native)
+        self.assertEqual(owner.snapshot(), saved)
+        self.reject(owner, event(owner, identity=packet['request']['idempotency']))
+        for identity in (next(iter(owner._claims)), owner._completion_final['identity']):
+            other = self.ready_cleanup(); self.reject_cleanup(other, self.cleanup_event(other, identity))
+        with self.assertRaises(r.ERRORS):owner.admit(self.use_fixtures.use_event(owner, 'new-after-cleanup'))
+        self.assertEqual(owner.snapshot(), saved)
+
+    def test_24_cleanup_fault_windows_and_both_revoke_settlement_orders(self):
+        for reverse in (False, True):
+            owner = self.ready_cleanup(reverse); packet = self.cleanup_event(owner); before = owner.snapshot()
+            with self.assertRaises(r.SimulatedCrash) as caught:self.cleanup(owner, packet, 'before-commit')
+            self.assertFalse(caught.exception.committed); self.assertEqual(owner.snapshot(), before)
+            self.assertIsNone(owner.cleanup_status())
+            with self.assertRaises(r.SimulatedCrash) as caught:self.cleanup(owner, packet, 'after-commit')
+            self.assertTrue(caught.exception.committed)
+            result = owner.cleanup_status(); self.assertEqual(owner.resource()['lifecycle'], result['record'])
+            self.assertEqual(owner.publication(), result['publication'])
+            self.assertTrue(self.cleanup(owner, packet)['historical'])
+            self.assertEqual(len(owner.history()), 3); self.assertEqual(len(owner.use_history()), 5)
+
+    def test_25_cleanup_full_raw_recovery_order_tamper_and_bounds(self):
+        owner = self.ready_cleanup(); self.cleanup(owner); history = owner.history()
+        restored = r.Model(copy.deepcopy(self.source), r.contract_inputs(), history)
+        self.assertTrue(p.same_state(restored.snapshot(), owner.snapshot()))
+        self.assertEqual(restored.cleanup_status(), owner.cleanup_status())
+        bad = copy.deepcopy(history); bad[-1]['result']['attempt']['payload']['outcome'] = 'succeeded'
+        with self.assertRaises(r.ERRORS):r.Model(copy.deepcopy(self.source), r.contract_inputs(), bad)
+        bad = [history[-1], *history[:-1]]
+        with self.assertRaises(r.ERRORS):r.Model(copy.deepcopy(self.source), r.contract_inputs(), bad)
+        for bad in (history+[history[-1]], [history[-1]]*2, [dict(type='unknown', event={}, result={})]):
+            with self.assertRaises(r.ERRORS):r.Model(copy.deepcopy(self.source), r.contract_inputs(), bad)
+        bad = copy.deepcopy(history); bad[-1]['event']['cleanup']['request']['idempotency'] = 'x'*65536
+        with self.assertRaises(r.ERRORS):r.Model(copy.deepcopy(self.source), r.contract_inputs(), bad)
+
+    def test_26_cleanup_typed_integrity_and_detached_public_values(self):
+        base = self.ready_cleanup(); self.cleanup(base)
+        for field in ('_cleanup_final', '_lifecycle', '_lease', '_use_obligation'):
+            owner = copy.deepcopy(base); setattr(owner, field, {})
+            with self.assertRaises(r.ERRORS):owner.snapshot()
+        owner = copy.deepcopy(base); owner._completion_tail[-1]['result']['reuse_allowed'] = 0
+        with self.assertRaises(r.ERRORS):owner.cleanup_status()
+        owner = copy.deepcopy(base); before = owner.snapshot()
+        packet = self.cleanup_event(owner)
+        for value in (owner.cleanup_status(), owner.resource(), owner.orphan_obligation(),
+                      owner.cleanup_authorization_payload(packet['request']), owner.cleanup_read_payload(packet)):
+            value.clear(); self.assertEqual(owner.snapshot(), before)
+        result = self.cleanup(owner, owner.history()[-1]['event']['cleanup'])
+        result['record']['payload'].clear(); result['attempt']['payload'].clear()
+        self.assertEqual(owner.snapshot(), before)
+
+    def test_27_cleanup_unsettled_positive_and_unqualified_outcome_cannot_close_orphan(self):
+        owner = self.owner(); self.revoke(owner)
+        self.reject_cleanup(owner, self.cleanup_event(owner))
+        owner = self.owner(); self.settle(owner)
+        self.reject_cleanup(owner, self.cleanup_event(owner))
+        owner = self.ready_cleanup(); packet = self.cleanup_event(owner)
+        packet['request']['outcome'] = 'succeeded'; packet['authorization'] = self.cleanup_permission(owner, packet)
+        self.reject_cleanup(owner, packet)
+        self.assertIsNone(owner.cleanup_status()); self.assertTrue(owner.orphan_obligation()['outstanding'])

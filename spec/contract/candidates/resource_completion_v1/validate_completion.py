@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""BP04 use completion in the existing Resource owner, retaining orphan cleanup."""
+"""BP04 use completion in the existing Resource owner, including one unknown cleanup start."""
 import sys
 if not (sys.flags.isolated and sys.flags.no_site and sys.dont_write_bytecode):
     raise RuntimeError('Use the CT128 verified launcher')
@@ -16,17 +16,22 @@ ROOT = Path(__file__).resolve().parent
 VERSION = 'ct128.resource-completion.v1'
 PREDICATES, READ_PREDICATES = v.PREDICATES, v.READ_PREDICATES
 EXTRA = {'_inbox_source', '_completion_material', '_completion_inputs', '_completion_tail',
-         '_completion_final', '_completion_bindings'}
+         '_completion_final', '_completion_bindings', '_cleanup_final'}
 REQUEST_FIELDS = {'operation', 'idempotency', 'attempt', 'completion', 'use', 'work', 'command',
                   'expected_obligation', 'current_lifecycle', 'current_lease', 'current_binding',
                   'generation', 'fencing_token', 'ownership', 'inbox_digest'}
 CURRENT_FIELDS = ('lifecycle', 'lease', 'binding')
+CLEANUP_VERSION = 'ct129.workspace-cleanup.v1'
+CLEANUP_FIELDS = {'operation', 'idempotency', 'expected', 'lease', 'binding', 'generation',
+                  'fencing_token', 'allocation', 'use', 'use_obligation', 'command', 'ownership',
+                  'resource', 'holder', 'scope'}
+CLEANUP_PREDICATES = ('authorization', 'scope', 'resource', 'holder', 'ownership', 'cleanup_policy')
 
 
 def contract_inputs():
     hashes = {name: hashlib.sha256(launcher.subject_bytes(ROOT/name)).hexdigest()
               for name in ('run.py', 'pins.py', 'validate_completion.py')}
-    return dict(revision='ct128-unissued-resource-completion-v1', digest=c.digest(hashes),
+    return dict(revision='ct129-unissued-resource-completion-cleanup-v1', digest=c.digest(hashes),
                 blueprint=u.w.v.p.launcher.scope_launcher.REVISION,
                 native_inputs=c.digest(launcher.pins.FILES))
 
@@ -37,8 +42,8 @@ def check_source():
 
 
 def history_bytes(history):
-    need(type(history) in (list, tuple) and len(history) <= 2, 'resource-completion-history-limit')
-    counts = dict(revoke=0, settlement=0)
+    need(type(history) in (list, tuple) and len(history) <= 3, 'resource-completion-history-limit')
+    counts = dict(revoke=0, settlement=0, cleanup=0)
     raw = []
     for entry in history:
         need(type(entry) is dict and set(entry) == {'type', 'event', 'result'} and
@@ -66,6 +71,7 @@ class Model(u.Model):
         self._completion_material = copy.deepcopy(inbox._material)
         self._completion_inputs = copy.deepcopy(inputs)
         self._completion_tail, self._completion_final, self._completion_bindings = [], None, {}
+        self._cleanup_final = None
         boundary = source['source']['source']
         # CT123 validated this complete protected prefix and any later observed revoke.
         prefix = list(boundary['history'])
@@ -91,8 +97,12 @@ class Model(u.Model):
         for entry in history:
             before = len(self._completion_tail)
             packet = entry['event']
-            result = (self.apply(packet) if entry['type'] == 'revoke' else
-                      self.settle(packet['settlement'], packet['read']))
+            if entry['type'] == 'revoke':
+                result = self.apply(packet)
+            elif entry['type'] == 'settlement':
+                result = self.settle(packet['settlement'], packet['read'])
+            else:
+                result = self.cleanup(packet['cleanup'], packet['read'])
             need(len(self._completion_tail) == before+1 and p.same_state(result, entry['result']),
                  'resource-completion-history-outcome')
 
@@ -134,8 +144,10 @@ class Model(u.Model):
     def resolve(self, ref):
         self._integrity()
         for entry in self._completion_tail:
-            if entry['type'] == 'settlement':
-                for name in ('record', 'receipt', 'watermark', 'publication'):
+            if entry['type'] in ('settlement', 'cleanup'):
+                names = (('record', 'receipt', 'watermark', 'publication') if entry['type'] == 'settlement'
+                         else ('record', 'lease', 'attempt', 'obligation', 'publication'))
+                for name in names:
                     row = entry['result'][name]
                     if p.same_state(row['ref'], ref):
                         return copy.deepcopy(row['payload'])
@@ -156,6 +168,7 @@ class Model(u.Model):
         common.canonical_json(event)
         need(type(event) is dict and type(event.get('request')) is dict, 'resource-completion-native-event')
         operation = event['request'].get('operation')
+        self._cleanup_identity(event['request'])
         need(operation in ('admit-workspace-lease-use', 'revoke-workspace-lease'), 'resource-completion-native-operation')
         need(self._completion_final is None or event['request'].get('idempotency') !=
              self._completion_final['identity'], 'resource-completion-identity-conflict')
@@ -238,6 +251,7 @@ class Model(u.Model):
         self._integrity()
         need(fault in (None, 'before-commit', 'after-commit'), 'resource-completion-fault')
         q, inbox, attempt, out = self._packet(event, read_authorization)
+        self._cleanup_identity(q)
         if self._completion_final:
             prior = next(entry for entry in self._completion_tail if entry['type'] == 'settlement')
             original = prior['event']['settlement']
@@ -296,6 +310,116 @@ class Model(u.Model):
         u.w.e.Machine._bind_references([row, receipt, watermark, intent, event['authorization'], read_authorization],
                                       staged['_completion_bindings'])
         staged['_completion_tail'].append(dict(type='settlement', event=dict(settlement=copy.deepcopy(event),
+              read=copy.deepcopy(read_authorization)), result=copy.deepcopy(result)))
+        self._commit_completion(staged, fault)
+        return copy.deepcopy(result)
+
+
+    def _cleanup_identity(self, request):
+        need(self._cleanup_final is None or request.get('idempotency') !=
+             self._cleanup_final['identity'], 'cleanup-identity-conflict')
+
+    def cleanup_status(self):
+        self._integrity()
+        if self._cleanup_final is None:
+            return None
+        return copy.deepcopy(next(entry['result'] for entry in self._completion_tail if entry['type'] == 'cleanup'))
+
+    def cleanup_authorization_payload(self, request):
+        self._integrity()
+        return copy.deepcopy(dict(issuer='BP03-Authorization', key=self._key,
+                    command=c.digest([CLEANUP_VERSION, request]), source=self.source_digest(),
+                    inputs=self._completion_inputs, bounds=self._holder_binding['payload']['bounds'],
+                    predicates={name: True for name in CLEANUP_PREDICATES}, current=True, allowed=True))
+
+    def cleanup_read_payload(self, event):
+        self._integrity()
+        return copy.deepcopy(dict(issuer='BP03-Authorization', key=self._key,
+                    command=c.digest([CLEANUP_VERSION, 'read', event]), source=self.source_digest(),
+                    inputs=self._completion_inputs, resource=self.resource(), use=self.use_status(),
+                    cleanup=self._cleanup_final, predicates={name: True for name in READ_PREDICATES},
+                    current=True, allowed=True))
+
+    def cleanup(self, event, read_authorization, fault=None):
+        """Commit unknown intent before any possible external effect; never infer absence."""
+        self._integrity()
+        need(fault in (None, 'before-commit', 'after-commit'), 'cleanup-fault')
+        common.canonical_json(event)
+        common.canonical_json(read_authorization)
+        need(type(event) is dict and set(event) == {'request', 'authorization'}, 'cleanup-event')
+        q = event['request']
+        need(type(q) is dict and set(q) == CLEANUP_FIELDS and q['operation'] == 'start-workspace-cleanup',
+             'cleanup-request')
+        common.identity_parts([CLEANUP_VERSION, 'idempotency', q['idempotency']])
+        expected = self.cleanup_authorization_payload(q)
+        v.record_check(event['authorization'], 'workspace-cleanup-authorization',
+                       c.digest([CLEANUP_VERSION, expected]))
+        need(p.same_state(event['authorization']['payload'], expected), 'cleanup-authorization-denied')
+        expected_read = self.cleanup_read_payload(event)
+        v.record_check(read_authorization, 'workspace-cleanup-authorization',
+                       c.digest([CLEANUP_VERSION, 'read', expected_read]))
+        need(p.same_state(read_authorization['payload'], expected_read), 'cleanup-read-denied')
+        u.w.e.Machine._bind_references([event['authorization'], read_authorization],
+                                      copy.deepcopy(self._completion_bindings))
+        if self._cleanup_final is not None:
+            prior = next(entry for entry in self._completion_tail if entry['type'] == 'cleanup')
+            need(p.same_state(event, prior['event']['cleanup']), 'cleanup-second-attempt-or-conflict')
+            return copy.deepcopy(dict(prior['result'], historical=True, fresh=False))
+        need(q['idempotency'] not in self._claims and
+             (self._completion_final is None or q['idempotency'] != self._completion_final['identity']),
+             'cleanup-identity-conflict')
+        need(self._completion_final is not None and self._use_obligation['payload']['state'] == 'completed',
+             'cleanup-use-unsettled')
+        use, lease, lifecycle = self._use['payload'], self._lease['payload'], self._lifecycle['payload']
+        bounds = self._holder_binding['payload']['bounds']
+        fixed = dict(expected=self._lifecycle['ref'], lease=self._lease['ref'], binding=self._holder_binding['ref'],
+                     generation=lease['generation'], fencing_token=lease['fencing_token'],
+                     allocation=use['allocation'], use=self._use['ref'], use_obligation=self._use_obligation['ref'],
+                     command=use['merge_command_digest'], ownership=use['ownership'],
+                     resource=bounds['resource'], holder=bounds['holder'], scope=bounds['scope'])
+        need(all(p.same_state(q[name], value) for name, value in fixed.items()), 'cleanup-current-binding')
+        need(lifecycle['state'] == lease['state'] == 'revoked' and lifecycle['orphan_obligation'] is True and
+             p.same_state(lifecycle['previous'], use['allocation']) and
+             p.same_state(lease['previous'], use['lease']) and
+             p.same_state(self._holder_binding['ref'], use['holder_binding']) and
+             p.same_state(bounds['ownership'], use['ownership']) and
+             int(q['generation']) == int(use['generation'])+1 and
+             int(q['fencing_token']) == int(use['fencing_token'])+1, 'cleanup-revoked-admitted-chain')
+        digest = c.digest([CLEANUP_VERSION, q])
+        authorization = event['authorization']['ref']
+        generation, token = str(int(q['generation'])+1), str(int(q['fencing_token'])+1)
+        attempt = c.record('workspace-cleanup-attempt', c.digest([CLEANUP_VERSION, self._key, q['idempotency']]),
+                  dict(version=CLEANUP_VERSION, issuer=OWNER, key=self._key, inputs=self._completion_inputs,
+                       previous=q['expected'], lease=q['lease'], binding=q['binding'], allocation=q['allocation'],
+                       use=q['use'], use_obligation=q['use_obligation'], command=q['command'], ownership=q['ownership'],
+                       bounds=bounds, generation=generation, fencing_token=token,
+                       authorization=authorization, request=digest, outcome='unknown', dispatched=False))
+        successor_lease = c.record('workspace-write-lease', self._lease['ref']['id'],
+                  dict(lease, version=CLEANUP_VERSION, inputs=self._completion_inputs, previous=self._lease['ref'],
+                       state='cleanup', generation=generation, fencing_token=token, command=digest,
+                       authorization=authorization), str(int(self._lease['ref']['revision'])+1))
+        row = c.record('workspace-resource-lifecycle', self._lifecycle['ref']['id'],
+                  dict(lifecycle, version=CLEANUP_VERSION, inputs=self._completion_inputs,
+                       previous=self._lifecycle['ref'], state='cleanup', outcome='unknown',
+                       effect_attempt=attempt['ref'], generation=lifecycle['generation']+1,
+                       lease=successor_lease['ref'], command=digest, authorization=authorization,
+                       publication=q['idempotency']), str(int(self._lifecycle['ref']['revision'])+1))
+        obligation = c.record('workspace-cleanup-obligation', c.digest([CLEANUP_VERSION, 'obligation', attempt['ref']]),
+                  dict(issuer=OWNER, key=self._key, allocation=use['allocation'], current=row['ref'],
+                       attempt=attempt['ref'], state='awaiting-reconciliation', outcome='unknown',
+                       orphan_obligation=True))
+        intent = c.record('publication-intent', c.digest([CLEANUP_VERSION, 'publication', row['ref']]),
+                  dict(issuer=OWNER, source=row['ref'], attempt=attempt['ref'], obligation=obligation['ref'], state='not-sent'))
+        result = dict(record=row, lease=successor_lease, attempt=attempt, obligation=obligation, publication=intent,
+                      historical=False, fresh=True, physical_cleanup=False, physical_fenced=False,
+                      orphan_obligation_retained=True, reuse_allowed=False, grants=m.NO_GRANTS)
+        staged = copy.deepcopy(self._view())
+        staged.update(_lifecycle=copy.deepcopy(row), _lease=copy.deepcopy(successor_lease),
+                      _publication=copy.deepcopy(intent), _cleanup_final=dict(identity=q['idempotency'],
+                          event_digest=c.digest(event), current=row['ref'], attempt=attempt['ref'], obligation=obligation['ref']))
+        u.w.e.Machine._bind_references([row, successor_lease, attempt, obligation, intent,
+                                      event['authorization'], read_authorization], staged['_completion_bindings'])
+        staged['_completion_tail'].append(dict(type='cleanup', event=dict(cleanup=copy.deepcopy(event),
               read=copy.deepcopy(read_authorization)), result=copy.deepcopy(result)))
         self._commit_completion(staged, fault)
         return copy.deepcopy(result)

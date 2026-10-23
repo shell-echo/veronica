@@ -135,8 +135,8 @@ class Model(w.Model):
         self._integrity()
         bounds = self._active['payload']['bounds']
         run = self._state['runs'][bounds['run']['id']]
-        return dict(workorder=self._state['current']['workorder:'+self._key['workorder']],
-                    run=self._state['current']['run:'+run['id']], ownership=run['ownership'])
+        return copy.deepcopy(dict(workorder=self._state['current']['workorder:'+self._key['workorder']],
+                    run=self._state['current']['run:'+run['id']], ownership=run['ownership']))
 
     def work_status(self):
         self._integrity()
@@ -191,17 +191,17 @@ class Model(w.Model):
                          for name, value in raw.items()})
 
     def authorization_payload(self, request):
-        return dict(issuer='BP03-Authorization', key=self._key, command=command_digest(request),
+        return copy.deepcopy(dict(issuer='BP03-Authorization', key=self._key, command=command_digest(request),
                     source=self.source_digest(), inputs=self._settlement_inputs,
                     current_execution={name: request['current_'+name] for name in ('workorder', 'run')},
                     ownership=request['ownership'], predicates={name: True for name in PREDICATES},
-                    current=True, allowed=True)
+                    current=True, allowed=True))
 
     def read_payload(self, event):
-        return dict(issuer='BP03-Authorization', key=self._key, command=c.digest([VERSION, 'read', event]),
+        return copy.deepcopy(dict(issuer='BP03-Authorization', key=self._key, command=c.digest([VERSION, 'read', event]),
                     source=self.source_digest(), inputs=self._settlement_inputs,
                     current_execution=self.execution(), obligation=self.work_status()['ref'],
-                    predicates={name: True for name in READ_PREDICATES}, current=True, allowed=True)
+                    predicates={name: True for name in READ_PREDICATES}, current=True, allowed=True))
 
     def _packet(self, event, read):
         common.canonical_json(event)

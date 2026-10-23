@@ -210,7 +210,7 @@ class SettlementTests(unittest.TestCase):
         packet['inbox']['database']['records'].append(c.record('guard',lease['ref']['id'],payload,'100'))
         reauthorize(owner,packet);self.reject(owner,packet)
 
-    def test_current_execution_refs_and_ownership_are_rechecked(self):
+    def test_02_current_execution_refs_and_ownership_are_rechecked(self):
         for name in ('current_workorder','current_run','ownership'):
             owner=self.owner();packet=event(owner)
             if name=='ownership':packet['request'][name]='2'
@@ -308,15 +308,20 @@ class SettlementTests(unittest.TestCase):
         with self.assertRaises(v.ERRORS):
             owner.admit(self.work_fixtures.work_event(owner,identity='second-work-after-settlement'))
 
-    def test_detached_results_and_hidden_typed_state_seal(self):
-        owner=self.owner();result=self.settle(owner);before=owner.snapshot()
+    def test_01_detached_results_and_hidden_typed_state_seal(self):
+        owner=self.owner();packet=event(owner);before=owner.snapshot()
+        execution=owner.execution();execution['run']['revision']='999';execution['workorder']['digest']=c.digest('mutated')
+        payload=owner.authorization_payload(packet['request']);payload['key']['workorder']='mutated';payload['inputs']['digest']=c.digest('mutated')
+        payload=owner.read_payload(packet);payload['key']['workorder']='mutated';payload['inputs']['digest']=c.digest('mutated')
+        self.assertTrue(p.same_state(before,owner.snapshot()))
+        result=self.settle(owner);before=owner.snapshot()
         result['record']['payload']['state']='outstanding'
         history=owner.history();history[0]['result']['fresh']=False
         status=owner.work_status();status['payload']['state']='outstanding'
         self.assertTrue(p.same_state(before,owner.snapshot()))
         for field in ('_settlement_inputs','_completion_material','_settlement_history'):
             invalid=self.owner()
-            setattr(invalid,field,[])
+            setattr(invalid,field,{} if field=='_settlement_history' else [])
             with self.assertRaises(v.ERRORS):invalid.snapshot()
         invalid=self.owner();invalid._state['workspace_work']['result']['fresh']=1
         with self.assertRaises(v.ERRORS):invalid.snapshot()
@@ -377,7 +382,7 @@ class SettlementTests(unittest.TestCase):
         self.reject(owner,wrong)
         self.assertTrue(self.settle(owner,duplicate)['historical'])
 
-    def test_four_native_events_plus_settlement_keep_original_state_bound(self):
+    def test_03_four_native_events_plus_settlement_keep_original_state_bound(self):
         owner=self.owner();self.settle(owner)
         for index in range(4):
             _,result=self.native(owner,'run.record-progress',identity='maximum-'+str(index))

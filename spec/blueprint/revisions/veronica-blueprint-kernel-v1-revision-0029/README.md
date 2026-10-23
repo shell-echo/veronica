@@ -11,7 +11,8 @@ The added finite profile specifies one governed cleanup executor Binding,
 negative-current cleanup admission and protected retirement boundary. BP03 retains
 lawful current operation authorization; BP04 Resource Lifecycle retains technical
 Binding/admission and lifecycle reconciliation; Dispatch Reliability retains the
-one dispatch attempt and uncertainty. Read projections and old work holders grant
+one dispatch attempt and uncertainty through an existing governed cleanup
+Capability/Profile and current Provider Binding/configuration. Read projections and old work holders grant
 no cleanup effect. This package supplies architecture, not a physical producer,
 formal acceptance or an executable permission.
 
@@ -46,7 +47,7 @@ canonicalization: veronica-blueprint-standalone-successor-c14n-v2
 physical_representation: standalone_snapshot
 digest_algorithm: sha-256
 canonical_package_path: spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0029
-declared_digest: sha256:c768394448c0d025baef1f1ac5a44e8f46ae152cfb58d6ad2772feda88888081
+declared_digest: sha256:be66414d114b4d2f315009792727877b365959b224cb530e081a96171eec6386
 canonical_members:
   - spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0029/00_ARCHITECTURE_BASELINE.md
   - spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0029/01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md

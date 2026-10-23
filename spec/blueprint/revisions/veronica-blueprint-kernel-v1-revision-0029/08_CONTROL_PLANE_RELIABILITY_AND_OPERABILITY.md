@@ -263,11 +263,26 @@ It identifies a bounded executor/endpoint association, not a logical Workspace
 writer or proof of the physical process that ran the original AgentRun. The former
 holder Binding remains unchanged and confers no cleanup execution authority.
 
+The finite route uses an existing governed cleanup Capability Port/Profile and
+exact current Provider Binding/configuration, applicability and eligibility issued
+by their BP02 owners (members03/09). Those exact references and payload/authorization
+bounds are mandatory in Binding proposal/issuance, final effect authorization,
+admission and every Dispatch Reliability attempt/disposition/outcome. This is the
+existing ADR-BP04-003 field boundary; no not-applicable or unregistered private
+endpoint branch is created. A governed service may supply the protected endpoint,
+but its registration/configuration alone grants no effect authority.
+
 The dependency order is existing cleanup attempt/current -> current BP03 decision
 authorizing the proposed executor/endpoint Binding -> BP04-issued Binding -> final
 current BP03 authorization for the bound cleanup effect -> BP04 cleanup admission.
-Each owner authenticates its exact inputs. There is no authorization issued from
-its own proposed output or hidden transaction spanning these authorities.
+Binding issuance and admission issuance are separate local BP04 transactions;
+each commits its own fact, claim/idempotency and publication. Final BP03 effect
+authorization occurs between them. A Binding whose later admission is denied,
+interrupted or made stale remains non-executable technical knowledge; it grants
+no effect and does not discharge the original orphan obligation. Source, policy,
+route or resource-current drift requires fresh lawful evaluation at the later
+stage. Each owner authenticates its exact inputs. No authority is issued from
+its own proposed output or a hidden transaction spanning these authorities.
 
 After final authorization, BP04 alone serializes one CleanupExecutionAdmission
 against the same key's exact current cleanup lifecycle/negative Lease and the

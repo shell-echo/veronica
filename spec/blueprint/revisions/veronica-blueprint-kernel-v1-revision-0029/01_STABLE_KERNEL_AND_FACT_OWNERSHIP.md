@@ -48,8 +48,11 @@ their logical transactions.
 For the finite scoped cleanup profile, BP03 alone owns current actor/source and
 operation authorization decisions. Resource Lifecycle Authority alone issues the
 cleanup executor Binding and unique cleanup admission under that same resource
-key; their local decisions/claims/idempotency/publication commit together when
-issued as one local step. Dispatch Reliability separately owns the unique dispatch
+key. Binding issuance and admission issuance are separate local transactions,
+with the final BP03 effect authorization between them. Each transaction commits
+its own fact, unique claim, idempotency disposition and publication intent.
+Unconsumed Binding knowledge grants no effect; intervening current/authority drift
+blocks the later step. Dispatch Reliability separately owns the unique dispatch
 attempt and disposition/outcome knowledge committed before any possible effect.
 The protected endpoint owns its acceptance/effect/fence ordering, not lifecycle
 or authorization decisions. These are the existing logical authority roles, with

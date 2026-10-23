@@ -121,8 +121,8 @@
 | `ADR-BP01-009-R1` | `veronica-adr-c14n-v2` | `sha256:58620c0dd2c874382c934a5687e70047ad0af8884b0e7fb90908e085535bf80e` |
 | `ADR-BP01-010-R1` | `veronica-adr-c14n-v2` | `sha256:ec927eede8e732888a5d9197f49875bbabc2724f0deb905f7028ff848a2f1bce` |
 | `ADR-BP04-010-R1` | `veronica-adr-c14n-v2` | `sha256:c84461ab07dcd41abcbaf126b710b0b18ea38944dc11350af5a6e6832a9a8352` |
-| `ADR-BP03-004-R1` | `veronica-adr-c14n-v2` | `sha256:2efcf3a515e3deb52320c32d2c7fbcfeac4cd6122aa078869b9d9723a8e04959` |
-| `ADR-BP04-011-R1` | `veronica-adr-c14n-v2` | `sha256:d3387ceb21b4dc9239f0aa1e85b8d097e594425b9f0eec0cf2172de117f69e4b` |
+| `ADR-BP03-004-R1` | `veronica-adr-c14n-v2` | `sha256:31c244863bce3afa6a4fe2067aa64961add0abbab5a8a2ce9a050ff1de603342` |
+| `ADR-BP04-011-R1` | `veronica-adr-c14n-v2` | `sha256:85e371153aa46ae18f7d230f3121dada143eb74fa37753a9d78649c1b3830f50` |
 <!-- ADR-EFFECTIVE-END -->
 <!-- ADR-REPLACEMENTS-START -->
 | Replacement identity | Replacement Digest | Target identity | Target Digest |
@@ -3444,7 +3444,9 @@ lineage, scope, Credential and handling/policy inputs. BP03 independently author
 creation of the proposed bounded executor Binding; BP04 issues that Binding; only
 then does BP03 issue the final current authorization for the exact cleanup effect
 and issued Binding. Neither proposal nor binding-creation permission authorizes
-the effect. The existing lawful authorization chain and contraction remain; no
+the effect. Required current BP02 Capability/Profile and Provider Binding/configuration
+bounds follow through this finite route. The existing lawful authorization chain
+and contraction remain; no
 service-authority root, cleanup exception to revocation or renewed business grant
 is created. Missing lawful current authority blocks cleanup.
 
@@ -3490,6 +3492,12 @@ one CleanupExecutionAdmission under the original key/current cleanup lifecycle,
 negative Lease and independently current BP03 effect authorization. The ordinary
 Lease remains nonpositive. Retirement-only cleanup creates no business work,
 Workspace content/head mutation, logical writer, remapping or positive Lease.
+
+Binding and admission are separately committed local BP04 steps, with final BP03
+authorization between them; an unused Binding is not permission. This finite route
+requires current governed BP02 cleanup Capability/Profile and Provider Binding/
+configuration throughout. It introduces no inapplicable-field or private direct
+endpoint exception to ADR-BP04-003.
 
 Dispatch Reliability owns one attempt and its disposition/outcome knowledge for
 that admission, committing a unique claim and possible-dispatch/unknown knowledge

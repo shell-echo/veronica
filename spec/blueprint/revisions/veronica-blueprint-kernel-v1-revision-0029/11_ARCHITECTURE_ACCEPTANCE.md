@@ -60,7 +60,9 @@ A later Contract and enforcement assessment must establish all of the following:
   to revocation or invented service-authority root.
 - The acyclic binding-creation authorization -> issued technical Binding -> final
   operation authorization -> Resource admission chain under the original stable
-  key, with one uniquely consumed admission and preserved negative work eligibility.
+  key, with separately committed Binding and admission steps, current BP02 cleanup
+  Port/Profile and Provider/configuration bounds, one uniquely consumed admission
+  and preserved negative work eligibility.
 - One Dispatch Reliability attempt committed before any possible call, exact local
   claims/publication and historical replay without a new call; crash/response loss
   stays unknown rather than creating an unrecorded retry.
@@ -77,11 +79,12 @@ Contract ConformanceSuite or physical enforcement evidence:
 | Case | Required architectural result |
 |---|---|
 | Exact current binding proposal, lawful actor/lineage and independent BP03 authorization | BP04 may issue the scoped technical Binding; no effect is admitted yet. |
-| Issued Binding, final exact BP03 authorization and current cleanup lifecycle/negative Lease | BP04 may admit the one bounded retirement action; ordinary work remains prohibited. |
+| Issued Binding, final exact BP03 authorization, required current BP02 route and current cleanup lifecycle/negative Lease | BP04 may admit the one bounded retirement action; ordinary work remains prohibited. |
 | Service principal or old holder label supplied without current authority | Reject or remain unresolved; identity is not cleanup permission. |
 | Required business/operation grant is revoked and no lawful current chain permits cleanup | Block cleanup; no administrative grant is inferred. |
 | Actor, Tenant/Principal, endpoint or scope differs from the issued Binding | Reject before the effect. |
 | Binding-creation decision is offered as final effect authorization | Reject the missing independent operation decision. |
+| Capability/Profile or Provider Binding/configuration is missing, stale, mismatched or labeled inapplicable | Block this finite cleanup dispatch profile; no private direct endpoint exception. |
 | Alternate config/hash/key is used for the same Workspace scope | Reject authority substitution; retain the original key/current. |
 | Cleanup would change Workspace content/head or allocate a writer | Outside this finite profile; require the owner-specific accepted protocol. |
 | Competing identities request admission or dispatch for the same cleanup attempt | At most one local claim in each owning authority; no second effect on replay. |

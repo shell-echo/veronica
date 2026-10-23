@@ -408,7 +408,7 @@ def parse_adrs(decisions: bytes) -> tuple[Adr, ...]:
         "ADR replacements",
     )
     if replacements:
-        fail("ADR replacements: r28 requires the exact empty representation")
+        fail("ADR replacements: r29 requires the exact empty representation")
     if tuple(row[0] for row in inherited) != INHERITED_IDENTITIES:
         fail("inherited ADR declarations: identities are missing, extra, duplicate, or reordered")
     if tuple(row[0] for row in effective) != ADR_IDENTITIES:
@@ -646,7 +646,7 @@ def run_self_test(args: argparse.Namespace) -> None:
     metadata, adrs, digest = verify_candidate(args)
     if digest != metadata.declared_digest:
         fail("self-test: selected package Digest drifted")
-    with tempfile.TemporaryDirectory(prefix="veronica-r28-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="veronica-r29-") as temporary:
         temporary_root = Path(temporary)
 
         good_root = temporary_root / "good-export"
@@ -947,7 +947,7 @@ def run_self_test(args: argparse.Namespace) -> None:
                 ADR_REPLACEMENTS_END.encode("ascii"), replacement + ADR_REPLACEMENTS_END.encode("ascii"), 1
             )
         )
-        expect_failure(lambda: verify_candidate(candidate_args(replacement_root, digest)), "nonempty r28 replacement set")
+        expect_failure(lambda: verify_candidate(candidate_args(replacement_root, digest)), "nonempty r29 replacement set")
 
         acceptance_root = temporary_root / "acceptance-record"
         acceptance_package = copy_export(source_root, acceptance_root)
@@ -961,9 +961,9 @@ def run_self_test(args: argparse.Namespace) -> None:
         accepted_package = copy_export(source_root, accepted_root)
         record_lines = [
             "acceptance_record_version: veronica-blueprint-acceptance-v1\n",
-            "acceptance_record_id: transient-r28-record\n",
+            "acceptance_record_id: transient-r29-record\n",
             "decision: accepted\n",
-            "authority_id: transient-r28-authority\n",
+            "authority_id: transient-r29-authority\n",
             f"blueprint_revision_id: {REVISION_ID}\n",
             f"blueprint_digest: {digest}\n",
         ]
@@ -994,8 +994,8 @@ def run_self_test(args: argparse.Namespace) -> None:
             **{
                 **vars(candidate_args(accepted_root, digest)),
                 "require_accepted": True,
-                "trusted_authority_id": "transient-r28-authority",
-                "trusted_record_id": "transient-r28-record",
+                "trusted_authority_id": "transient-r29-authority",
+                "trusted_record_id": "transient-r29-record",
                 "trusted_record_digest": record_digest,
             }
         )
@@ -1004,8 +1004,8 @@ def run_self_test(args: argparse.Namespace) -> None:
             record, REVISION_ID, digest, adrs
         )
         if (authority, record_id, verified_record_digest) != (
-            "transient-r28-authority",
-            "transient-r28-record",
+            "transient-r29-authority",
+            "transient-r29-record",
             record_digest,
         ):
             fail("self-test: accepted-consumption binding did not round-trip")

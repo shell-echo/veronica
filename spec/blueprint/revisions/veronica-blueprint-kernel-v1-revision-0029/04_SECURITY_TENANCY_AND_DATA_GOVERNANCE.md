@@ -161,6 +161,13 @@ this actor/action, cleanup is denied or unresolved even if resource reclamation
 is desirable. A revoked work grant, reduction decision, cleanup intent or
 read-only dispatch basis cannot repair that absence.
 
+This finite cleanup route requires the exact governed CapabilityPortProfileRef,
+current applicability/eligibility and Provider Binding/configuration from the
+respective BP02 owners. They bind proposal, technical Binding, final authorization,
+admission and dispatch knowledge. A matching endpoint label does not establish
+those references. Missing, stale, mismatched or purportedly inapplicable required
+route inputs block this profile; private direct endpoint cleanup is outside it.
+
 Binding creation is independently authorized against the proposed actor, endpoint,
 attempt, command and current resource bounds. BP04 then issues the technical
 Binding; the final operation authorization references that exact issued Binding.

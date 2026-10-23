@@ -17,8 +17,8 @@ Architecture remains accepted veronica-blueprint-kernel-v1-revision-0028,
 Digest sha256:459a0a606f5578b01a1415e6fd2f25a9b9d0da086e48512b5f0bece10a436fba,
 acceptance authority veronica-repository-owner, record247ced43-ce08-470b-953f-957b022ede7d,
 record Digest sha256:5c95fdb742268f1e5a680638633ea20d58f89b747339d7a718050e801e202f55.
-Its complete local member/ADR set applies, especially members01/02/04/08/11,
-ADR-BP03-002-R1 and ADR-BP04-003/004/010-R1. Original r27 primitive qualification
+Its complete local member/ADR set applies, especially members01/02/03/04/08/09/11,
+ADR-BP03-001/002-R1 and ADR-BP04-003/004/010-R1. Original r27 primitive qualification
 is distinct and unchanged. No external project supplies authority.
 
 Audit confirms: CT131 is a no-grant read projection. r28 requires exact current
@@ -54,6 +54,17 @@ actor's authority or a new BP01 Workspace writer. Cleanup is bounded retirement
 of the exact governed allocation/resource; Workspace content/head mutation and
 reassignment require their own owner protocol and remain outside this profile.
 
+Binding issuance and admission issuance are two separate local BP04 commits,
+with final BP03 effect authorization between them. Each commits its own fact,
+claim/idempotency and publication. An unused Binding is not executable permission;
+source/current/policy drift between stages blocks the later step.
+
+This finite profile requires an existing governed cleanup Capability Port/Profile,
+current applicability/eligibility and exact Provider Binding/configuration from
+their BP02 owners, carried through proposal/Binding/final authorization/admission/
+dispatch. It does not invent an inapplicable branch for ADR-BP04-003's mandatory
+fields. A direct private endpoint without that governed route is outside scope.
+
 The protected boundary authenticates the actual submitting actor and endpoint,
 revalidates the exact admission/current scope/fence and BP03 inputs, and orders
 acceptance/effect against fencing across all applicable endpoints. BP04 Dispatch
@@ -74,7 +85,8 @@ authority or grant cleanup by configuration. No dependency or product selection.
 The complete standalone architecture snapshot and verifier are required portable
 packaging, not duplicate runtime engines or historical compatibility layers.
 
-No physical executor/authenticator/dispatch/result producer, runtime schema,
+No direct cleanup route without the required Capability/Profile/Provider inputs,
+physical executor/authenticator/dispatch/result producer, runtime schema,
 Contract conformance, deployment, actual cleanup success, orphan closure/reuse,
 complete effect/fence collection, full pause, new Kernel admission or higher
 maturity. Candidate delivery is the finite implementation here. Formal acceptance
@@ -120,6 +132,11 @@ slice; no shared-history rewrite or unrelated cleanup.
 ## Results, deviations and successor
 
 Authority audit selected an upstream candidate rather than a Contract/runtime
-change. Candidate authoring, validation and independent reviews are pending.
+change. Initial review found two P2 issues: ambiguous combined Binding/admission
+transaction wording, and missing inherited Capability/Provider dispatch bounds.
+The scope above now requires separate commits and the existing governed route;
+19 reviewed prose cases include missing/mismatched route rejection. A verifier
+r28-specific diagnostic/fixture naming P3 is also being corrected. Corrected
+candidate validation and independent review remain pending.
 Accepted r28 and CT131's physical-path restrictions remain current. Formal r29
 acceptance and its later producer/consumer implementations remain separate work.

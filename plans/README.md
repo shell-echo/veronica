@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT132 清理执行者架构候选](CT132_CLEANUP_EXECUTOR_BLUEPRINT_CANDIDATE.md)
-`in_progress / cleanup-executor-blueprint-candidate`：先补齐清理执行者 Binding／专用准入与受保护边界的架构输入；r29 仍为候选，r28 与 Contract 保持。
+`accepted / blueprint-candidate-delivery-closed`：已交付清理执行者 r29 独立 Blueprint 候选，15规范成员／本地校验器，58原ADR载荷不变、共60项。BP03合法授权、BP04清理Binding与单次准入、Dispatch尝试和实际端点各守归属；Binding与准入分别提交，完整当前BP02 Capability／Provider路由贯穿，负面Lease不恢复普通工作。修正两项P2及诊断P3后，当前／无Git完整性与自测四次退出0、两次缺接受记录拒绝符合预期，原r28精确信任校验通过；19项仅为架构案例审查，16冻结文件核对。修正源码独立双审各0/0/0。r29尚未正式接受，r28与Contract保持；真实执行／认证／fencing、orphan关闭及更高成熟度仍开放。
 
 [CT131 清理派发基准](CT131_CLEANUP_DISPATCH_BASIS.md)
 `accepted / cleanup-dispatch-basis-closed`：现有 BP04 owner 已提供独立当前读取授权下的只读清理派发基准，绑定完整原命令／attempt、权威资源映射、原始与当前 fence、holder、已完成 use 及未结清义务／观察 cut；迟到知识或对账使旧读取授权失效。读取不改变状态、journal、幂等或 publication，派发及全部 grants 均为 false。当前／无 Git 各7/40定向通过（4新＋3原），独立最终来源／r28／r27／工具检查通过，原36方法AST／73锁不变，6源码／117导出核对，精确源码独立双审各0/0/0。真实清理执行端与观察生产者尚缺；本片完成可达前置契约，物理派发、认证、fencing、成功对账及orphan关闭／复用仍待后继。最终报告复核与实际Git交付分别核对。

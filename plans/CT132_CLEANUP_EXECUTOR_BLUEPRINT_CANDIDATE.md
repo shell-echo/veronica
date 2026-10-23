@@ -2,7 +2,7 @@
 
 ## Status and ownership
 
-`in_progress / cleanup-executor-blueprint-candidate`. Main owns authority audit,
+`accepted / blueprint-candidate-delivery-closed`. Main owns authority audit,
 all normative content, portable verifier adaptation, integration and acceptance.
 Two uninvolved read-only implementation_agent reviewers independently assess
 exact committed candidates. Main is sole writer; no child delegation. Repository
@@ -131,12 +131,57 @@ slice; no shared-history rewrite or unrelated cleanup.
 
 ## Results, deviations and successor
 
-Authority audit selected an upstream candidate rather than a Contract/runtime
-change. Initial review found two P2 issues: ambiguous combined Binding/admission
-transaction wording, and missing inherited Capability/Provider dispatch bounds.
-The scope above now requires separate commits and the existing governed route;
-19 reviewed prose cases include missing/mismatched route rejection. A verifier
-r28-specific diagnostic/fixture naming P3 is also being corrected. Corrected
-candidate validation and independent review remain pending.
-Accepted r28 and CT131's physical-path restrictions remain current. Formal r29
-acceptance and its later producer/consumer implementations remain separate work.
+The finite delivery is the standalone unaccepted r29 architecture candidate,
+Digest sha256:be66414d114b4d2f315009792727877b365959b224cb530e081a96171eec6386.
+All15 canonical members and the local portable verifier are present. All58
+inherited ADR payloads are byte-identical; two new decisions give60 effective
+entries. Four members are raw-byte-identical; four others change only the package
+revision self-identity. Normative additions are confined to ownership, execution
+boundary, BP03 authorization, BP04 cleanup and acceptance obligations plus local
+ADR/metadata declarations. No accepted package, Contract, Application or tool changes.
+
+Audit found missing cleanup executor/negative-current admission/endpoint authority
+semantics, so a Contract implementation was not justified under accepted r28.
+The candidate separates BP03 lawful current authorization, BP04 technical Binding/
+admission, Dispatch Reliability attempt knowledge and actual endpoint ordering.
+It grants no administrative cleanup exception or restored business work. The
+finite route requires governed BP02 Capability/Profile, applicability/eligibility
+and Provider Binding/configuration throughout; direct private endpoints without
+these mandatory inputs are outside the profile. Workspace content/head mutation
+and writer reassignment remain outside the bounded retirement operation.
+
+Initial independent review found two P2 issues: combined Binding/admission commit
+wording contradicted the intervening final BP03 authorization; and the new route
+omitted Capability/Provider bounds required by inherited dispatch semantics.
+Both are corrected with separate local transactions, unused-Binding nonpermission,
+intervening-drift rejection and the explicit governed route. The verifier's r28
+specific diagnostics/temporary fixture names were corrected as P3. The revised
+scope was recorded before changing normative content. Initial candidate/evidence
+is preserved separately and is not reused as corrected-candidate verification.
+
+Corrected current and candidate-only no-Git integrity/self-tests all passed
+(four actual exit0). Both accepted-consumption attempts rejected the absent r29
+AcceptanceRecord as expected (two exit1); the unchanged r28 exact trusted tuple
+passed (exit0). Python3.13.16 Darwin arm64, isolated stdlib-only execution; all16
+frozen files matched the tested corrected export. Nineteen architecture cases
+were semantically reviewed, not run as Contract/domain or physical conformance.
+No native runtime suite was rerun. An initial coordinator CLI argument mismatch
+exited2 before validation; it was corrected without changing candidate bytes and
+is separately retained, never counted as a successful check.
+
+Main inspected actual normative differences, authority/dependency ordering,
+failure semantics, all19 cases, verifier scope, raw results and final combination.
+Independent exact corrected-source authority/security/reliability and semantic/
+architecture reviews each closed P1/P2/P3=0/0/0, zero writes and ended commands.
+Only five final reports change after source acceptance and receive their own
+exact-candidate review. Actual authorized nonforce Git delivery/ref equality is
+separate from Repository source acceptance.
+
+Formal acceptance still requires a separately authorized exact owner decision,
+revision-scoped record and external trusted tuple. Accepted r28 and downstream
+locks remain current. After formal acceptance, a new indexed Contract slice may
+encode the Binding proposal/issuance, final authorization and admission producers.
+Actual BP02 route/protected endpoint/source authentication, durable attempt and
+endpoint claims, effect/fence ordering and crash/replay convergence remain to be
+implemented and verified. No physical dispatch, cleanup success, orphan closure/
+reuse, complete pause, Kernel admission, issued Contract or higher maturity follows.

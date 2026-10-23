@@ -1,7 +1,10 @@
 # Veronica 项目状态
 
+[CT133 r29 正式接受](plans/CT133_R29_BLUEPRINT_ACCEPTANCE.md)
+`in_progress / r29-blueprint-acceptance`：已按所有者委托先固定包外信任再发行精确r29接受记录，16原文件／60项ADR保持；当前／无Git／原r28共3次正向退出0，25项负向按原因拒绝，17文件冻结／18文件导出核对。独立双审和最终交付待完成；既有r27／r28 Contract锁与物理执行等后继义务保持。
+
 [CT132 清理执行者架构候选](plans/CT132_CLEANUP_EXECUTOR_BLUEPRINT_CANDIDATE.md)
-`accepted / blueprint-candidate-delivery-closed`：已交付清理执行者 r29 独立 Blueprint 候选，15规范成员／本地校验器，58原ADR载荷不变、共60项。BP03合法授权、BP04清理Binding与单次准入、Dispatch尝试和实际端点各守归属；Binding与准入分别提交，完整当前BP02 Capability／Provider路由贯穿，负面Lease不恢复普通工作。修正两项P2及诊断P3后，当前／无Git完整性与自测四次退出0、两次缺接受记录拒绝符合预期，原r28精确信任校验通过；19项仅为架构案例审查，16冻结文件核对。修正源码独立双审各0/0/0。r29尚未正式接受，r28与Contract保持；真实执行／认证／fencing、orphan关闭及更高成熟度仍开放。
+`accepted / blueprint-candidate-delivery-closed`：已交付清理执行者 r29 独立 Blueprint 候选，15规范成员／本地校验器，58原ADR载荷不变、共60项。BP03合法授权、BP04清理Binding与单次准入、Dispatch尝试和实际端点各守归属；Binding与准入分别提交，完整当前BP02 Capability／Provider路由贯穿，负面Lease不恢复普通工作。修正两项P2及诊断P3后，当前／无Git完整性与自测四次退出0、两次缺接受记录拒绝符合预期，原r28精确信任校验通过；19项仅为架构案例审查，16冻结文件核对。修正源码独立双审各0/0/0。r29已由CT133正式接受，既有Contract锁仍保持；真实执行／认证／fencing、orphan关闭及更高成熟度仍开放。
 
 [CT131 清理派发基准](plans/CT131_CLEANUP_DISPATCH_BASIS.md)
 `accepted / cleanup-dispatch-basis-closed`：现有 BP04 owner 已提供独立当前读取授权下的只读清理派发基准，绑定完整原命令／attempt、权威资源映射、原始与当前 fence、holder、已完成 use 及未结清义务／观察 cut；迟到知识或对账使旧读取授权失效。读取不改变状态、journal、幂等或 publication，派发及全部 grants 均为 false。当前／无 Git 各7/40定向通过（4新＋3原），独立最终来源／r28／r27／工具检查通过，原36方法AST／73锁不变，6源码／117导出核对，精确源码独立双审各0/0/0。真实清理执行端与观察生产者尚缺；本片完成可达前置契约，物理派发、认证、fencing、成功对账及orphan关闭／复用仍待后继。最终报告复核与实际Git交付分别核对。
@@ -267,7 +270,7 @@ CT71 [多成员／非空依赖正式集合消费](plans/CT71_MULTI_MEMBER_DEPEND
 原 CT70 部署消费者未升级。本地提交，未推送；新集合的显式生产消费由 CT72 独立验证与复审。
 完整 Contract／Application 与真实平台成熟度仍未完成，见 [复核记录](plans/contract_foundation/CT71_REVIEW.md)。
 
-**当前选定已接受 Blueprint 为 r27；BP01 执行状态机补全已按所有者确认的精确方案落库。**
+**下述既有 Contract 组件与证据仍按各自 r27 显式锁解释；当前架构选择见“当前已接受架构与信任输入”。**
 r27 包含闭合 WorkOrder／AgentRun 状态、转换和收敛规则；当前／无 Git strict accepted-consumption 均通过。
 实际交付的两份独立复核均为 0/0/0；CT06 执行状态机、CT07 Context／Workspace／恢复观察、CT08 Conversation／Memory 组合、CT09 Capability 身份／检查点、CT10 Provider 引用／生命周期消费、CT11 Artifact 身份／交付资格、CT12 Transformation、CT13 Skill、CT14 业务投影／准入、CT15 授权收缩／操作授权、CT16 Approval 使用／只缩小权限的控制、CT17 Credential 授权／材料释放、CT18 技术用量确认／Entry 应用、CT19 冲正／撤销／迟到原始项、CT20 Budget 授权／账本、CT21 Settlement 封账／重开／证明、CT22 数据分类／处理、CT23 同意／隐私、CT24 保留／保全／删除、CT25 脱敏／导出、CT26 内容安全、CT27 内容解释安全、CT28 Skill 安全、CT29 Artifact 扫描、CT30 事务发布／Inbox、CT31 会计决定应用、CT32 调度知识／外部副作用收敛、CT33 资源生命周期／Lease／fencing／时间、CT34 Provider 观察／物理交付／迁移、CT35 容量预留／有限公平性、CT36 平台事件／运维收敛、CT37 厂商中立可观测性、CT38 ReliabilityProfile、CT39 Module 生命周期、CT40 Provider 配置／激活、CT41 Skill 生命周期／互操作映射、CT42 Offering／确定性选择、CT43 Capability 语义完成、CT44 受限测试／资格鉴定、CT45 正式准入／目标集、CT46 Witness 场景／适用性、CT47 独立性／执行、CT48 冻结后 Evaluation、CT49 类型化主体内容、CT50 评估环境、CT51 Gate 定义／适用性／结果、CT52 证据／信任、CT53 Kernel 主体／冻结、CT54 兼容性／失效及 CT55 部署／生产有限切片均已完成并通过复审。CT01—CT05 是各自锁定 r26 的有限静态候选；
 CT56 完整候选语料的有限组合装配与全域缺口审计也已收口。
@@ -313,29 +316,29 @@ ProductionReadiness 与独立批准；每次使用重读当前证明，保留不
 
 ## 当前已接受架构与信任输入
 
-新后继实施的唯一当前架构选择是 [r28 standalone package](spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0028/README.md)。
-其 15 个 canonical members 和 58 个 effective ADR 自包含，不依赖历史包或 Git 数据库。
+新后继实施的唯一当前架构选择是 [r29 standalone package](spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0029/README.md)。
+其15个 canonical members 和60个 effective ADR 自包含，解析不依赖历史包或 Git 数据库。
 
 | 绑定 | 当前选择 |
 |---|---|
-| BlueprintRevision | `veronica-blueprint-kernel-v1-revision-0028` |
-| Blueprint Digest | `sha256:459a0a606f5578b01a1415e6fd2f25a9b9d0da086e48512b5f0bece10a436fba` |
+| BlueprintRevision | `veronica-blueprint-kernel-v1-revision-0029` |
+| Blueprint Digest | `sha256:be66414d114b4d2f315009792727877b365959b224cb530e081a96171eec6386` |
 | Package-external authority | `veronica-repository-owner` |
-| AcceptanceRecord identity | `247ced43-ce08-470b-953f-957b022ede7d` |
-| Record Digest | `sha256:5c95fdb742268f1e5a680638633ea20d58f89b747339d7a718050e801e202f55` |
+| AcceptanceRecord identity | `0fad3ceb-68af-46a7-8036-dcf39638f714` |
+| Record Digest | `sha256:66328ca1d2eb560ecc7c87c428104902b338b4d7d3b93495fe82445b9609aca4` |
 
-本次仓库所有者明确授权正式接受精确已审查 r28 候选。本文件按该授权先独立固定包外
-预期信任绑定，再发行实际记录；消费时显式提供该元组，不能从待信任记录中自取预期值。
-本文件记录 owner 的委托接受动作，不能凭目录、Git、校验器或审查结论自行制造接受。
-实际非规范记录是该 package 内唯一的 [ACCEPTANCE_RECORD](spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0028/ACCEPTANCE_RECORD)。
-当前协议不声称密码学签名或独立身份认证。
+本次所有者明确同意进入 r29 正式接受步骤。主会话按该委托先独立固定以上包外预期信任绑定，
+再发行精确记录；消费时显式提供元组，不能从待信任记录读取预期身份或 Digest。
+Git、目录、校验器、仓库审查不提供接受权威；本协议不声称密码学签名或独立发行者认证。
+实际非规范记录是该 package 内的 [ACCEPTANCE_RECORD](spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0029/ACCEPTANCE_RECORD)。
 
-所有 r28 canonical bytes、身份与 Digest 均保持候选原样，新增接受记录不进入 Blueprint Digest。
-r28 完整保留 56 个原 ADR payload，新增 ADR-BP01-010-R1 和 ADR-BP04-010-R1，明确单次
-Workspace merge 的 assignment、工作／Lease-use 准入与 fencing 义务；正式接受只提供架构权威输入。
-r27 及更早包／记录保持不可变，仍可供已有显式锁消费；当前架构选择不迁移这些锁、不追认
-既有 runtime 已实现 r28，也不撤销它们的原接受。新后继切片必须独立锁定 r28、核对适用
-语义并验证接入，不能根据 revision 数字自动升级、fallback 或合并历史包。
+所有 r29 canonical／ADR／verifier bytes 与候选保持一致，接受记录不进入 Blueprint Digest。
+r29保留58项原ADR载荷并新增清理执行者授权／Binding／负面current专用准入与单次派发边界；
+当前受限路线要求完整受治理BP02 Capability／Profile及Provider Binding／configuration，
+真实执行端、来源认证、effect／fence排序、orphan关闭及更高成熟度仍待实现和验证。
+r28及更早包／记录继续不可变且仍为已有显式锁的合法输入，现有r27／r28 Contract锁保持；
+当前架构选择不追认既有实现满足r29、不自动迁移／fallback，也不撤销旧包的原接受。
+后继必须独立锁定r29并验证适用接入，不能根据revision数字自动升级。
 
 ## 交付和验证
 

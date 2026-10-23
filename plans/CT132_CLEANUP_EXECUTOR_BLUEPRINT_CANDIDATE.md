@@ -8,6 +8,8 @@ Two uninvolved read-only implementation_agent reviewers independently assess
 exact committed candidates. Main is sole writer; no child delegation. Repository
 acceptance of this slice does not accept the Blueprint candidate.
 
+Formal acceptance and current selection are now governed by [CT133](CT133_R29_BLUEPRINT_ACCEPTANCE.md) and [STATUS](../STATUS.md). Candidate-only statements and absent-record evidence below describe this slice before that lifecycle action.
+
 ## Applicable authority and actual reach
 
 Root and Blueprint AGENTS, STATUS, plan index,

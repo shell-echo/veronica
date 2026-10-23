@@ -3,6 +3,8 @@
 [Plan](../CT132_CLEANUP_EXECUTOR_BLUEPRINT_CANDIDATE.md). Repository delivery
 acceptance is separate from Blueprint lifecycle acceptance and actual Git delivery.
 
+This review records the candidate-delivery stage. Present formal acceptance is governed separately by [CT133](../CT133_R29_BLUEPRINT_ACCEPTANCE.md); preacceptance evidence below retains its original scope.
+
 ## Delivered candidate and authority boundary
 
 Standalone r29 supplies the cleanup executor/negative-current admission/endpoint

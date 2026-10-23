@@ -2,7 +2,7 @@
 
 ## Status and ownership
 
-`in_progress / bp04-use-completion-implementation`. Main owns audit, architecture, implementation,
+`accepted / bp04-use-completion-closed`. Main owns audit, architecture, implementation,
 integration and acceptance. Two uninvolved read-only implementation_agent reviewers
 review exact committed candidates independently for authority/security/reliability
 and semantics/architecture. No child delegation. Actual authorized Git delivery is
@@ -143,5 +143,68 @@ coverage is9 methods (corrected12 through19 plus repeated actual00), overlap1,
 for all20 unique methods per root. Product and shared fixture helpers are unchanged;
 failed whole runs are preserved, never counted as passing. Native targeted6 is
 reused only for unchanged upstream/tool scope. Protected complete cuts, independent BP03
-assertions and delivery evidence are serial fixture premises. Implementation,
-validation, exact candidate reviews and actual Git delivery remain pending.
+assertions and delivery evidence are serial fixture premises. Source implementation,
+validation and independent exact-source reviews are closed. Final report-candidate
+review verifies unchanged tested source/evidence; authorized actual Git delivery
+and ref equality are separate operations.
+
+## Results and remaining scope
+
+Current and scoped no-Git each validly cover20 unique methods: prior12 actual
+passes plus9 supplemental passes, overlapping the actual first chain once. Both
+supplemental child/launcher/coordinator exits are0. Earlier whole runs ended
+Ran13 FAILED; no successful fresh whole20 run is claimed. Only method12 changed:
+product5 bytes, shared helper/setUp AST and all other19 method ASTs are identical,
+so main and both reviewers verified that prior12 are unaffected. The corrected
+method requires rejection of known-generation token rebinding and stale
+generation, while allowing a new technical generation/token. This is a fixture correction,
+not a product rule change. Original CT122 revoke successor, retained
+obligations and revoke fault/seal cases plus original CT30 Inbox crash,
+destination guard/current binding and protected delivery cases passed6/6. They
+passed before the test-fixture correction and are reused only for their
+unchanged upstream/tool scope; no old full-suite rerun or successful earlier
+component combination is claimed. Both-root independent
+postrun source/accepted-r28/original-r27/admitted-tool checks passed. Six source
+files remain frozen,73 upstream pins unchanged and117 scoped export files match.
+No-Git execution had no Git metadata.
+
+Actual positive chain rebuilds the protected pending/allocation/active/work/use,
+committed Context merge, immutable publication and Resource Inbox attempt. The
+existing use current advances to completed revision2 with original revision1
+retained; final receipt/watermark/identity/unsent intent share its staged commit.
+Original namespace/lifecycle/Lease/Binding, admission/claims, Execution and Context
+facts stay unchanged by settlement. Separate actual CT127 work settlement cannot
+settle BP04 use or discharge orphan; both owners converge independently and still
+retain the allocation cleanup/reconciliation obligation. No global joint current
+or complete pause follows from their separate completions.
+
+Both revoke/settle orders pass full raw recovery and reject reordered/tampered
+outcomes. Protected Context-observed BP04 revoke tails reconstruct the actual
+negative owner prefix, never an older positive cut. Stale current/ref/holder/
+generation/token and wrong completion/use/work/command/obligation/ownership reject
+without writes. Exact retries/duplicate attempts produce one final receipt;
+changed full events and native identity collisions reject. Independent BP03
+settlement/read predicates and native destination guards remain required.
+Historical reads after current advancement require new read authority and never
+renew eligibility. Fault windows show all transaction members absent or present.
+Original use history stays within5; local tail at most one revoke plus one
+settlement, with raw/canonical limits unchanged. Native historical admission
+cannot reopen the slot or overwrite completed status. Detached outputs and typed
+hidden-state mutations are tested.
+
+Main inspected the complete implementation, critical call chain, test assertions,
+actual exits and final combination. Independent exact-source authority/security/
+reliability and semantics/architecture reviews each closed P1/P2/P3=0/0/0, with
+zero writes and ended commands. Scope/path/link/syntax/whitespace and Git checks
+passed. Only five reports close after source freeze; final report review verifies
+unchanged tested source and actual evidence. Actual Git delivery remains separate.
+
+Orphan cleanup/reconciliation and identity/scope reuse are not implemented; logical
+revoke or known merged completion never fabricates absence or physical quiescence.
+This transaction creates unsent intent, not TransactionalOutboxEntry. Resource
+and Execution settlement-to-Outbox atomic publication/dispatch/recovery, original
+Context-to-Outbox atomicity/scanner, ownership transfer, other/unknown outcomes,
+physical authentication/fence acknowledgements, durable concurrency, global
+joint observation, complete pause/closure and higher maturity remain open.
+A successor must select one actual owner/publication gap under an independent
+indexed plan and establish its protected sources before implementation.

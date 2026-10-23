@@ -1,7 +1,7 @@
 # CT56 当前 Contract 组合差距登记
 
 [CT128](../CT128_BP04_USE_COMPLETION.md)
-`in_progress / bp04-use-completion-validation`：真实Resource Inbox到同一BP04 use义务结算已有候选；orphan清理／对账、实际发布／物理fencing与完整暂停仍开放。完整验证、双审及实际Git交付待完成。
+`accepted / bp04-use-completion-closed`：同一继承CT122 BP04 owner已重建真实CT126 Resource Inbox／Context completion及已观察撤销尾，精确use／command、原ownership和当前lifecycle／Lease／Binding／代次／Token复核后，原子提交既有use义务completed revision2／current、final receipt、水位、幂等知识与未发送intent。原admission／义务1／claims、allocation orphan和外国事实保留；撤销前后均可收敛，历史须当前独立read且不授新use。当前／无Git各有效覆盖20方法（原12＋补测9，重叠1；补测各9/9实际退出0，未称单次完整20通过）、原CT122三＋CT30三定向6/6仅按未变上游／工具范围复用，两端独立最终权威／工具检查通过；六源码冻结、73锁／117导出核对，精确源码独立双审各P1/P2/P3=0/0/0，主会话核对组合、源码剩余0。最终五报告复核不变源码与实际证据，Git交付另核。orphan清理／对账与scope复用、各结算和原Context到Outbox原子发布／恢复、实际认证／物理fence、全局联合观察与完整暂停仍开放。
 
 [CT127](../CT127_EXECUTION_COMPLETION_SETTLEMENT.md)
 `accepted / execution-completion-settlement-closed`：同一继承CT121 Execution owner已完整重建真实CT126 Context／Inbox来源，在既有workspace_work子槽原子提交completed义务revision2／current、final Inbox receipt、精确来源水位与未发送intent。admission保留，Run／WorkOrder阶段不由结算改变；仅解除work专属阻断，原生effects／fence／criteria仍独立。BP03授权完整载荷绑定身份，fresh／历史引用检查和当前read授权保持；四native＋结算仍守原state64KiB。当前／无Git各有效覆盖22方法（原通过9＋补测14、重叠1），补测实际各14/14退出0；两端独立最终权威／工具检查通过，六源码冻结／67上游锁／111导出核对。原CT30三＋CT121二定向5/5仅按未变上游范围复用；精确修正源码独立双审各0/0/0、主会话核对组合，源码剩余0。最终五报告复核不变源码与实际证据，实际Git交付另核。BP04 use／orphan结算、ownership转移、CT127自身结算到Outbox原子发布／派发／恢复、原Context到Outbox原子性、物理认证／fence及完整暂停仍开放。

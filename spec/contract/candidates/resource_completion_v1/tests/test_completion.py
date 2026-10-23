@@ -722,3 +722,99 @@ class CompletionTests(unittest.TestCase):
         result['observation']['payload'].clear(); self.assertEqual(owner.snapshot(), before)
         bare = self.owner(); packet = self.knowledge_event(self.knowledge_owner())
         packet['authorization'] = self.cleanup_permission(bare, packet); self.reject_knowledge(bare, packet)
+
+    def dispatch_permission(self, owner, payload=None):
+        payload = owner.cleanup_dispatch_read_payload() if payload is None else payload
+        return c.record('workspace-cleanup-authorization',
+                        c.digest([r.CLEANUP_VERSION, 'read', payload]), payload)
+
+    def test_36_actual_dispatch_basis_binds_origin_current_and_never_mutates(self):
+        owner = self.knowledge_owner(); before = owner.snapshot()
+        result = owner.cleanup_dispatch_basis(self.dispatch_permission(owner)); basis = result['basis']
+        start = owner.cleanup_status(); attempt = start['attempt']['payload']
+        self.assertEqual(basis['start'], start)
+        self.assertEqual(basis['command'], owner.history()[2]['event']['cleanup'])
+        self.assertEqual(c.digest([r.CLEANUP_VERSION, basis['command']['request']]), attempt['request'])
+        self.assertEqual(basis['key'], owner.key())
+        self.assertEqual(basis['namespace']['ref'], owner.current())
+        self.assertEqual(basis['workspace'], owner.workspace())
+        self.assertEqual(basis['resource'], owner.resource())
+        self.assertEqual(basis['resource']['binding']['ref'], attempt['binding'])
+        self.assertEqual(basis['use']['ref'], attempt['use'])
+        self.assertEqual(basis['use_obligation'], owner.use_status())
+        self.assertEqual(basis['knowledge']['obligation'], start['obligation'])
+        self.assertEqual(basis['source'], owner.source_digest())
+        self.assertEqual(basis['inputs'], r.contract_inputs())
+        self.assertEqual(result['digest'], c.digest(basis))
+        self.assertTrue(result['preparation_only']); self.assertTrue(result['orphan_obligation_retained'])
+        for name in ('dispatch_allowed', 'physical_cleanup', 'physical_fenced', 'reuse_allowed'):
+            self.assertIs(result[name], False)
+        self.assertTrue(all(value is False for value in result['grants'].values()))
+        self.assertEqual(owner.cleanup_dispatch_basis(self.dispatch_permission(owner)), result)
+        self.assertEqual(owner.snapshot(), before)
+        for bare in (self.owner(), self.ready_cleanup()):
+            saved = bare.snapshot()
+            with self.assertRaises(r.ERRORS):bare.cleanup_dispatch_basis(self.dispatch_permission(bare))
+            self.assertEqual(bare.snapshot(), saved)
+
+    def test_37_dispatch_basis_read_guards_purpose_and_exact_bytes(self):
+        owner = self.knowledge_owner(); before = owner.snapshot()
+        payload = owner.cleanup_dispatch_read_payload()
+        for name in r.READ_PREDICATES:
+            changed = copy.deepcopy(payload); changed['predicates'][name] = False
+            with self.assertRaises(r.ERRORS):owner.cleanup_dispatch_basis(self.dispatch_permission(owner, changed))
+        for name, value in (('current', False), ('allowed', False), ('inputs', {}),
+                            ('source', c.digest('foreign-source')), ('issuer', r.OWNER),
+                            ('resource', {}), ('use', {}), ('knowledge', {}),
+                            ('command', c.digest('another-purpose'))):
+            changed = copy.deepcopy(payload); changed[name] = value
+            with self.assertRaises(r.ERRORS):owner.cleanup_dispatch_basis(self.dispatch_permission(owner, changed))
+        other = self.cleanup_permission(owner, self.cleanup_event(owner), True)
+        bad = self.dispatch_permission(owner); bad['ref']['digest'] = c.digest('tampered-ref')
+        for denied in (None, {}, other, bad):
+            with self.assertRaises(r.ERRORS):owner.cleanup_dispatch_basis(denied)
+        self.assertEqual(owner.snapshot(), before)
+
+    def test_38_dispatch_basis_separates_attempt_fence_from_current_and_late_cut(self):
+        owner = self.knowledge_owner(); read = self.dispatch_permission(owner)
+        initial = owner.cleanup_dispatch_basis(read)
+        self.knowledge(owner)
+        with self.assertRaises(r.ERRORS):owner.cleanup_dispatch_basis(read)
+        read = self.dispatch_permission(owner); observed = owner.cleanup_dispatch_basis(read)
+        self.assertNotEqual(initial['digest'], observed['digest'])
+        self.knowledge(owner, self.knowledge_event(owner, 'ct131-resolve', outcome='failed'))
+        with self.assertRaises(r.ERRORS):owner.cleanup_dispatch_basis(read)
+        read = self.dispatch_permission(owner); resolved = owner.cleanup_dispatch_basis(read)
+        for result in (observed, resolved):
+            self.assertEqual(result['basis']['start'], initial['basis']['start'])
+            self.assertEqual(result['basis']['command'], initial['basis']['command'])
+            self.assertEqual(result['basis']['key'], initial['basis']['key'])
+        self.assertEqual(resolved['basis']['start']['attempt']['payload']['generation'], '3')
+        self.assertEqual(resolved['basis']['start']['attempt']['payload']['fencing_token'], '3')
+        self.assertEqual(resolved['basis']['resource']['lease']['payload']['generation'], '4')
+        self.assertEqual(resolved['basis']['resource']['lease']['payload']['fencing_token'], '4')
+        self.assertEqual(resolved['basis']['knowledge']['obligation']['ref']['revision'], '2')
+        self.assertFalse(resolved['basis']['knowledge']['cut_unreconciled'])
+        self.knowledge(owner, self.knowledge_event(owner, 'ct131-late',
+            observation=self.protected_observation(owner, 'succeeded', '2')))
+        with self.assertRaises(r.ERRORS):owner.cleanup_dispatch_basis(read)
+        late = owner.cleanup_dispatch_basis(self.dispatch_permission(owner))
+        self.assertEqual(late['basis']['resource'], resolved['basis']['resource'])
+        self.assertEqual(late['basis']['start'], initial['basis']['start'])
+        self.assertTrue(late['basis']['knowledge']['cut_unreconciled'])
+        self.assertEqual(late['basis']['knowledge']['outcome'], 'unknown')
+        self.assertFalse(late['dispatch_allowed']); self.assertTrue(owner.orphan_obligation()['outstanding'])
+
+    def test_39_dispatch_basis_detachment_typed_integrity_and_raw_restore(self):
+        owner = self.knowledge_owner(); before = owner.snapshot()
+        first = owner.cleanup_dispatch_basis(self.dispatch_permission(owner))
+        restored = r.Model(copy.deepcopy(self.source), r.contract_inputs(), owner.history())
+        self.assertEqual(restored.cleanup_dispatch_basis(self.dispatch_permission(restored)), first)
+        for value in (owner.cleanup_dispatch_read_payload(),
+                      owner.cleanup_dispatch_basis(self.dispatch_permission(owner))['basis'],
+                      owner.cleanup_dispatch_basis(self.dispatch_permission(owner))['grants']):
+            value.clear(); self.assertEqual(owner.snapshot(), before)
+        for field in ('_cleanup_final', '_current', '_lease'):
+            changed = copy.deepcopy(owner); getattr(changed, field).clear()
+            with self.assertRaises(r.ERRORS):changed.cleanup_dispatch_basis(self.dispatch_permission(owner))
+        self.assertEqual(owner.snapshot(), before)

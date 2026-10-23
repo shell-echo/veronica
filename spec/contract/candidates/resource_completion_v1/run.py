@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CT130 isolated BP04 cleanup observation consumption and conservative reconciliation."""
+"""CT131 isolated BP04 cleanup knowledge and read-only dispatch basis."""
 import sys
 if not (sys.flags.isolated and sys.flags.no_site and sys.dont_write_bytecode):
     raise RuntimeError('Use host Python -I -S -B')
@@ -10,7 +10,8 @@ import subprocess
 import types
 ROOT = Path(__file__).resolve().parent
 REPO = ROOT.parents[3]
-EXPECTED_TESTS = 36
+EXPECTED_TESTS = 40
+DISPATCH_BASIS_TESTS = {28, 34, 35, *range(36, 40)}
 RECONCILIATION_TESTS = {0, 13, 16, 20, 22, 23, 24, *range(28, 36)}
 CLEANUP_TESTS = {0, 2, 3, 5, 6, 13, 16, 19, *range(20, 28)}
 
@@ -87,17 +88,17 @@ def blueprint_check():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('mode', choices=('tests', 'cleanup', 'reconciliation'))
+    parser.add_argument('mode', choices=('tests', 'cleanup', 'reconciliation', 'dispatch_basis'))
     parser.add_argument('--tool-root', type=Path, default=REPO/'tools/contract')
     args = parser.parse_args()
     blueprint_check()
     tools = loader.load_checked('_ct128_tools', REPO/'spec/contract/candidates/lineage_v1/run.py',
                                 pins.FILES['spec/contract/candidates/lineage_v1/run.py'])
     python, site = tools.verify_tools(args.tool_root)
-    code = "import sys,unittest\nsys.path.extend(sys.argv[1:4])\nimport test_completion as t\nimport validate_completion as v\nv.check_source()\ndef flatten(node):\n    for item in node:\n        if isinstance(item,unittest.TestSuite):yield from flatten(item)\n        else:yield item\ntests=list(flatten(unittest.defaultTestLoader.loadTestsFromModule(t)))\nassert len(tests)==len({x.id() for x in tests})==int(sys.argv[4])>0\nselected=[x for x in tests if int(x._testMethodName.split('_')[1]) in set(map(int,sys.argv[5].split(',')))] if sys.argv[5] else tests\nassert selected and len(selected)==len({x.id() for x in selected})\nprint('CT130 selected unique methods=%d of %d'%(len(selected),len(tests)),flush=True)\nr=unittest.TextTestRunner(verbosity=2,failfast=True).run(unittest.TestSuite(selected))\nv.check_source()\nsys.exit(not r.wasSuccessful())\n"
+    code = "import sys,unittest\nsys.path.extend(sys.argv[1:4])\nimport test_completion as t\nimport validate_completion as v\nv.check_source()\ndef flatten(node):\n    for item in node:\n        if isinstance(item,unittest.TestSuite):yield from flatten(item)\n        else:yield item\ntests=list(flatten(unittest.defaultTestLoader.loadTestsFromModule(t)))\nassert len(tests)==len({x.id() for x in tests})==int(sys.argv[4])>0\nselected=[x for x in tests if int(x._testMethodName.split('_')[1]) in set(map(int,sys.argv[5].split(',')))] if sys.argv[5] else tests\nassert selected and len(selected)==len({x.id() for x in selected})\nprint('CT131 selected unique methods=%d of %d'%(len(selected),len(tests)),flush=True)\nr=unittest.TextTestRunner(verbosity=2,failfast=True).run(unittest.TestSuite(selected))\nv.check_source()\nsys.exit(not r.wasSuccessful())\n"
     result = subprocess.run([str(python), '-I', '-S', '-B', '-c', code, str(site),
                              str(ROOT), str(ROOT/'tests'), str(EXPECTED_TESTS),
-                             ','.join(map(str, sorted(RECONCILIATION_TESTS if args.mode == 'reconciliation' else CLEANUP_TESTS))) if args.mode != 'tests' else ''], cwd=REPO,
+                             ','.join(map(str, sorted({'reconciliation': RECONCILIATION_TESTS, 'cleanup': CLEANUP_TESTS, 'dispatch_basis': DISPATCH_BASIS_TESTS}[args.mode]))) if args.mode != 'tests' else ''], cwd=REPO,
                             env={'PATH': '/usr/bin:/bin', 'LC_ALL': 'C', 'LANG': 'C'})
     blueprint_check()
     tools.verify_tools(args.tool_root)

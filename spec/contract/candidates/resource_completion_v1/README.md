@@ -1,6 +1,6 @@
 # BP04 completion, cleanup knowledge and conservative reconciliation
 
-CT130 extends the unissued r28 finite serial reference profile. It inherits the actual
+CT131 extends the unissued r28 finite serial reference profile. It inherits the actual
 CT122 Resource owner, stable Workspace resource key, lifecycle, Lease, holder
 Binding, use admission and use obligation. Complete protected CT126 raw Context
 and Inbox history is reconstructed. Only the Resource-route attempt can settle
@@ -32,14 +32,15 @@ orphan remains outstanding. No external cleanup occurs. A second attempt, succes
 assertion or reuse is refused. `cleanup_status()` returns detached committed facts.
 Historical retry requires fresh current read permission and cannot repeat an effect.
 
-Use admitted Python with `-I -S -B` through `run.py tests` (all36 methods),
+Use admitted Python with `-I -S -B` through `run.py tests` (all40 methods),
 `run.py cleanup` (the16 earlier cleanup/affected methods) or `run.py reconciliation`
-(the15 new observation/reconciliation and affected original methods). Accepted r28, original r27,
+(the15 observation/reconciliation and affected original methods), or
+`run.py dispatch_basis` (the7 dispatch-basis and affected knowledge methods). Accepted r28, original r27,
 source pins and admitted tools are checked before/after the child. This delivers
 no live transport, physical holder authentication/fence acknowledgement, physical
 cleanup/succeeded-reconciliation/reuse, settlement Outbox dispatch/recovery, original Context-Outbox atomicity,
 durable concurrency, global latestness, complete pause or higher maturity.
-See [encoding](ENCODING.md) and [plan](../../../../plans/CT130_CLEANUP_OBSERVATION_RECONCILIATION.md).
+See [encoding](ENCODING.md) and [plan](../../../../plans/CT131_CLEANUP_DISPATCH_BASIS.md).
 
 
 `observe_cleanup(event, read)` consumes an exact immutable runtime observation plus
@@ -58,3 +59,19 @@ unknown, without rewriting the old decision. No succeeded resolution is supporte
 cut_unreconciled reports cut coverage only; a covered unknown/failed cut still has
 an outstanding obligation. Cross-ID duplicate observations reject without claiming
 the rejected identity; only an accepted command permanently binds its identity.
+
+
+`cleanup_dispatch_basis(read_authorization)` derives a detached, exact-current
+preparation basis under a fresh independent BP03 read decision for the fixed query
+from `cleanup_dispatch_read_payload()`. It includes the full committed cleanup
+command/start, authoritative key/namespace/Workspace, original attempt fence,
+actual current lifecycle/Lease/holder Binding, completed use and retained cleanup
+knowledge/obligation. Late evidence or reconciliation invalidates an old read
+permission; the original command/attempt remains immutable. No state, identity,
+publication or journal is written. The content Digest describes bytes only.
+
+This basis is not an executable command or dispatch admission: dispatch_allowed
+and every grant are false. The physical cleanup executor and authenticated result
+producer are absent. Protected source/currentness assertions remain fixture
+premises; endpoint authentication, possible-dispatch recording, effect/fence
+ordering and crash/replay convergence remain prerequisites for actual dispatch.

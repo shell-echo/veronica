@@ -121,3 +121,28 @@ scope reuse, fence acknowledgement, Outbox publication and full pause remain ope
 cut_unreconciled means only that the current observation cut lacks an exact matching
 resolution. A covered cut can still have unknown/failed outcome and an outstanding
 cleanup obligation; this Boolean never indicates orphan settlement or reuse.
+
+
+## Read-only exact cleanup dispatch basis
+
+CT131 adds no successor event, identity claim or mutable slot. A fixed versioned
+read query reuses the full cleanup read payload and record identity calculation.
+The exact independent BP03 record must authorize that query against actual current
+resource/use and observation/resolution cut; known reference rebinding rejects.
+No caller-supplied command, resource key or endpoint is accepted by this reader.
+
+The detached basis carries the original full cleanup event and start result,
+namespace/Workspace/key, source/component inputs, actual current resource, admitted
+use/completed use obligation and retained cleanup knowledge/current obligation.
+Original command predecessor fence, issued attempt fence and newer current fence
+remain distinct. The content Digest identifies this projection only; no resource
+mapping, dispatch identity, permission, idempotency claim or physical provenance
+is derived from it. Fresh authorization is required after knowledge/current changes.
+The successor tail stays6 and original BP04 history5; all native/raw limits remain.
+
+The response marks preparation_only and retained orphan, with dispatch_allowed,
+physical_cleanup, physical_fenced, reuse_allowed and every generic grant false.
+It cannot prove admission, possible dispatch, operation outcome or scope-wide
+fencing. Source/currentness authentication is still a protected serial fixture
+premise. Actual executor/result producer and their authentication, dispatch
+recording, effect/fence ordering and durable replay must precede physical writes.

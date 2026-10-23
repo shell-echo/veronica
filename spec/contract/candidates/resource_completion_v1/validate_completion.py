@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""BP04 use completion in the existing Resource owner, including one unknown cleanup start."""
+"""BP04 completion, cleanup knowledge and read-only dispatch preparation."""
 import sys
 if not (sys.flags.isolated and sys.flags.no_site and sys.dont_write_bytecode):
     raise RuntimeError('Use the CT128 verified launcher')
@@ -28,6 +28,7 @@ CLEANUP_FIELDS = {'operation', 'idempotency', 'expected', 'lease', 'binding', 'g
                   'fencing_token', 'allocation', 'use', 'use_obligation', 'command', 'ownership',
                   'resource', 'holder', 'scope'}
 KNOWLEDGE_VERSION = 'ct130.cleanup-knowledge.v1'
+DISPATCH_BASIS_VERSION = 'ct131.cleanup-dispatch-basis.v1'
 KNOWLEDGE_CURRENT = {'expected', 'lease', 'binding', 'generation', 'fencing_token', 'attempt'}
 OBSERVE_FIELDS = KNOWLEDGE_CURRENT | {'operation', 'idempotency', 'observation', 'source_authorization'}
 RECONCILE_FIELDS = KNOWLEDGE_CURRENT | {'operation', 'idempotency', 'observations', 'outcome'}
@@ -37,7 +38,7 @@ CLEANUP_PREDICATES = ('authorization', 'scope', 'resource', 'holder', 'ownership
 def contract_inputs():
     hashes = {name: hashlib.sha256(launcher.subject_bytes(ROOT/name)).hexdigest()
               for name in ('run.py', 'pins.py', 'validate_completion.py')}
-    return dict(revision='ct130-unissued-cleanup-knowledge-v1', digest=c.digest(hashes),
+    return dict(revision='ct131-unissued-cleanup-dispatch-basis-v1', digest=c.digest(hashes),
                 blueprint=u.w.v.p.launcher.scope_launcher.REVISION,
                 native_inputs=c.digest(launcher.pins.FILES))
 
@@ -342,6 +343,35 @@ class Model(u.Model):
         if self._cleanup_final is None:
             return None
         return copy.deepcopy(next(entry['result'] for entry in self._completion_tail if entry['type'] == 'cleanup'))
+
+    def cleanup_dispatch_read_payload(self):
+        """Existing independent read projection, scoped to this fixed query."""
+        return self.cleanup_read_payload(dict(operation='read-workspace-cleanup-dispatch-basis',
+                                             version=DISPATCH_BASIS_VERSION))
+
+    def cleanup_dispatch_basis(self, read_authorization):
+        """Derive preparation bytes only; this never admits or dispatches cleanup."""
+        self._integrity()
+        common.canonical_json(read_authorization)
+        expected = self.cleanup_dispatch_read_payload()
+        v.record_check(read_authorization, 'workspace-cleanup-authorization',
+                       c.digest([CLEANUP_VERSION, 'read', expected]))
+        need(p.same_state(read_authorization['payload'], expected), 'cleanup-dispatch-read-denied')
+        u.w.e.Machine._bind_references([read_authorization], copy.deepcopy(self._completion_bindings))
+        need(self._cleanup_final is not None and self._completion_final is not None and
+             self._use_obligation['payload']['state'] == 'completed' and
+             self._lifecycle['payload']['state'] == self._lease['payload']['state'] == 'cleanup' and
+             self._lifecycle['payload']['orphan_obligation'] is True, 'cleanup-dispatch-basis-unavailable')
+        entry = next(row for row in self._completion_tail if row['type'] == 'cleanup')
+        basis = dict(version=DISPATCH_BASIS_VERSION, issuer=OWNER, key=self._key,
+                     namespace=self._current, workspace=self._workspace,
+                     source=self.source_digest(), inputs=self._completion_inputs,
+                     command=entry['event']['cleanup'], start=entry['result'],
+                     resource=self.resource(), use=self._use, use_obligation=self._use_obligation,
+                     knowledge=self.cleanup_knowledge())
+        return copy.deepcopy(dict(basis=basis, digest=c.digest(basis), preparation_only=True,
+                    dispatch_allowed=False, physical_cleanup=False, physical_fenced=False,
+                    orphan_obligation_retained=True, reuse_allowed=False, grants=m.NO_GRANTS))
 
     def cleanup_authorization_payload(self, request):
         self._integrity()

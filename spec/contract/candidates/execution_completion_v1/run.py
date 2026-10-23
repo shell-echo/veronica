@@ -10,7 +10,7 @@ import subprocess
 import types
 ROOT = Path(__file__).resolve().parent
 REPO = ROOT.parents[3]
-EXPECTED_TESTS = 20
+EXPECTED_TESTS = 22
 
 
 def subject_bytes(path):

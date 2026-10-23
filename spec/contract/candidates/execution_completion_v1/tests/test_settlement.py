@@ -6,12 +6,12 @@ c, p, w = v.c, v.p, v.w
 
 
 def authorization(owner, request):
-    return c.record('execution-completion-authorization', v.authorization_id(owner.key()),
+    return c.record('execution-completion-authorization', v.authorization_id(owner.authorization_payload(request)),
                     owner.authorization_payload(request))
 
 
 def read(owner, event):
-    return c.record('execution-completion-authorization', v.authorization_id(owner.key(), True),
+    return c.record('execution-completion-authorization', v.authorization_id(owner.read_payload(event), True),
                     owner.read_payload(event))
 
 
@@ -327,10 +327,12 @@ class SettlementTests(unittest.TestCase):
             if mode=='history-limit':source['history']*=3
             elif mode=='consume':
                 packet=event(self.owner());source['history'].append(packet['inbox'])
-                source['source']={}
             elif mode=='source-shape':source['snapshot']={}
             else:inputs['digest']=c.digest('bad')
-            with self.assertRaises(v.ERRORS):v.Model(source,inputs)
+            if mode=='consume':
+                with self.assertRaisesRegex(v.ERRORS,'settlement-source-operation'):v.Model(source,inputs)
+            else:
+                with self.assertRaises(v.ERRORS):v.Model(source,inputs)
         with self.assertRaises(v.ERRORS):v.history_bytes([dict(type='native',event={},result={})]*6)
         v.check_source()
 
@@ -352,3 +354,39 @@ class SettlementTests(unittest.TestCase):
         self.assertEqual(owner._state['workspace_work']['result']['obligation'],material['facts']['execution_obligation'])
         self.assertTrue(material['facts']['orphan_obligation'])
         self.assertEqual(material['facts']['resource_obligation']['payload']['state'],'outstanding')
+
+    def test_authorization_identity_and_known_reference_rebinding(self):
+        owner=self.owner();packet=event(owner);first_read=read(owner,packet)
+        result=self.settle(owner,packet)
+        current_read=read(owner,packet)
+        self.assertNotEqual(first_read['ref']['id'],current_read['ref']['id'])
+        self.assertNotEqual(first_read['ref']['digest'],current_read['ref']['digest'])
+        self.assertEqual(result['receipt'],self.settle(owner,packet)['receipt'])
+        bad=c.record(current_read['ref']['kind'],first_read['ref']['id'],current_read['payload'])
+        self.reject(owner,packet,bad)
+        before=owner.snapshot()
+        forged=dict(first_read['ref'],digest=c.digest('rebound'))
+        with self.assertRaises(v.ERRORS):
+            w.e.Machine._bind_references(forged,copy.deepcopy(before['reference_bindings']))
+        self.assertTrue(p.same_state(before,owner.snapshot()))
+        duplicate=event(owner,identity='distinct-delivery')
+        self.assertNotEqual(duplicate['authorization']['ref']['id'],packet['authorization']['ref']['id'])
+        wrong=copy.deepcopy(duplicate)
+        wrong['authorization']=c.record('execution-completion-authorization',packet['authorization']['ref']['id'],
+                                       duplicate['authorization']['payload'])
+        self.reject(owner,wrong)
+        self.assertTrue(self.settle(owner,duplicate)['historical'])
+
+    def test_four_native_events_plus_settlement_keep_original_state_bound(self):
+        owner=self.owner();self.settle(owner)
+        for index in range(4):
+            _,result=self.native(owner,'run.record-progress',identity='maximum-'+str(index))
+            self.assertEqual(result['path'],'A')
+        self.assertEqual(len(owner.history()),5)
+        self.assertLessEqual(len(v.common.canonical_json(owner.snapshot())),65536)
+        restored=v.Model(copy.deepcopy(self.source),v.contract_inputs(),owner.history())
+        self.assertTrue(p.same_state(owner.snapshot(),restored.snapshot()))
+        before=owner.snapshot()
+        packet=self.work_fixtures.native_event(owner,self.native_case,'run.record-progress',identity='over-maximum')
+        with self.assertRaises(v.ERRORS):owner.apply(packet)
+        self.assertTrue(p.same_state(owner.snapshot(),before))

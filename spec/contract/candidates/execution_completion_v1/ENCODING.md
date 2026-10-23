@@ -36,3 +36,10 @@ Workspace fencing.
 
 Work obligation current is obligation_current inside the original workspace_work
 slot. The native current map and its closed WorkOrder/Run Schema stay unchanged.
+
+Authorization IDs bind complete payload bytes. Fresh commits bind settlement and
+read references; historical responses check both against known bindings. Changes
+in current/effect/read decisions therefore use distinct canonical identities.
+Native workspace_completion stores only refs/identity/event Digest. Full packet
+and result are encoded once in the segmented successor tail; native state retains
+its original aggregate64KiB limit, including four native events plus settlement.

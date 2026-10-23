@@ -50,7 +50,12 @@ No synthetic destination head or CT30 final index is presented as real owner sta
 
 Within one inherited staged commit write the existing work obligation's completed
 revision/current slot, owner final Inbox receipt, exact source ordering watermark,
-idempotency result and unsent local intent. Preserve native Run/WorkOrder phase,
+idempotency result and unsent local intent. Keep only transaction member refs,
+identity and event Digest in native state; full packets/results occur only in the
+bounded segmented tail. Preserve the original aggregate native-state64KiB bound.
+Authorization identity binds its complete payload; changing BP03 decisions uses
+a different identity, never same-tuple byte replacement. Fresh settlement binds
+both authorizations; historical lookup also checks known reference bindings. Preserve native Run/WorkOrder phase,
 all admission and Context facts, original intent, BP04 use and allocation orphan
 obligations. Expose the actual current work status and outstanding=None only after
 that atomic commit. Remove only the work-specific terminal/quiescence blocker;
@@ -75,7 +80,8 @@ No private-format backward compatibility is needed.
 
 No BP04 use/orphan settlement, ownership-transfer reconciliation, nonmerged or
 ambiguous outcome, full-tree pause/closure, new Run phase, replayed Workspace merge,
-original source-Outbox atomicity/scanner, physical holder/fence acknowledgement,
+original source-Outbox atomicity/scanner, CT127 settlement-to-Outbox atomic
+publication/dispatch/recovery, physical holder/fence acknowledgement,
 durable concurrent storage, production transport/authentication or higher maturity.
 Existing raw26-segment/64KiB source, CT126 history18, native512KiB/48record/8MiB
 bounds remain. New local history is bounded separately; no larger upstream budget.
@@ -95,6 +101,8 @@ postrun. Reuse unchanged upstream evidence only at its actual scope; run origina
 CT121 and CT30 targeted checks for native outstanding barriers and attempt/final
 separation. No claim of rerunning old full suites.
 
+Run22 unique component methods, including a four-native-plus-settlement maximum
+history/state case and explicit authorization same-tuple/Digest conflicts.
 Cover exact message/source/admission/command/current/ownership, no publication ack
 substitute, wrong route/attempt/consumer, every BP03 predicate, destination guards/
 writer/fencing, stale or changed read authority, duplicate delivery/exact retry/

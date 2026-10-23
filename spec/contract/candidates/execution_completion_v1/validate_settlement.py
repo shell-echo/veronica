@@ -68,8 +68,8 @@ def command_digest(request):
     return c.digest([VERSION, request])
 
 
-def authorization_id(key, read=False):
-    return c.digest([VERSION, 'read' if read else 'settlement', key])
+def authorization_id(payload, read=False):
+    return c.digest([VERSION, 'read' if read else 'settlement', payload])
 
 
 def record_check(row, kind, identity):
@@ -141,7 +141,8 @@ class Model(w.Model):
     def work_status(self):
         self._integrity()
         settled = self._state.get('workspace_completion')
-        row = settled['result']['record'] if settled else self._state['workspace_work']['result']['obligation']
+        row = (next(row for row in self._state['history'] if p.same_state(row['ref'], settled['record']))
+               if settled else self._state['workspace_work']['result']['obligation'])
         need(p.same_state(row['ref'], self._state['workspace_work']['obligation_current']),
              'settlement-obligation-current-integrity')
         return copy.deepcopy(row)
@@ -160,7 +161,7 @@ class Model(w.Model):
     def _transition(self, state, request, statuses):
         work, settled = state['workspace_work'], state.get('workspace_completion')
         completed = settled is not None and p.same_state(
-            work.get('obligation_current'), settled['result']['record']['ref'])
+            work.get('obligation_current'), settled['record'])
         if work is not None and not completed and request['operation'] in (
                 'run.confirm-suspend', 'run.close', 'wo.close'):
             e.need(False, 'workspace-work-outstanding', True)
@@ -172,7 +173,7 @@ class Model(w.Model):
         need(type(event) is dict and type(event.get('request')) is dict, 'settlement-native-shape')
         settled = self._state.get('workspace_completion')
         need(settled is None or event.get('request', {}).get('idempotency') !=
-             settled['event']['request']['idempotency'], 'settlement-native-identity-conflict')
+             settled['identity'], 'settlement-native-identity-conflict')
         staged = self._stage()
         before = len(staged._journal)
         result = w.Model.apply(staged, copy.deepcopy(event))
@@ -234,10 +235,13 @@ class Model(w.Model):
         need(p.same_state(q['completion'], material['completion']['ref']) and
              p.same_state(q['work'], self.admission()['ref']) and q['command'] == material['completion']['payload']['command'] and
              p.same_state(q['expected_obligation'], original['ref']), 'settlement-exact-effect')
-        record_check(event['authorization'], 'execution-completion-authorization', authorization_id(self._key))
+        record_check(event['authorization'], 'execution-completion-authorization',
+                     authorization_id(self.authorization_payload(q)))
         need(p.same_state(event['authorization']['payload'], self.authorization_payload(q)), 'settlement-authorization-denied')
-        record_check(read, 'execution-completion-authorization', authorization_id(self._key, True))
+        record_check(read, 'execution-completion-authorization', authorization_id(self.read_payload(event), True))
         need(p.same_state(read['payload'], self.read_payload(event)), 'settlement-read-denied')
+        bindings = copy.deepcopy(self._state['reference_bindings'])
+        e.Machine._bind_references([event['authorization'], read], bindings)
         return q, inbox, attempt, out
 
     def settle(self, event, read_authorization, fault=None):
@@ -246,12 +250,15 @@ class Model(w.Model):
         q, inbox, attempt, out = self._packet(event, read_authorization)
         settled = self._state['workspace_completion']
         if settled:
-            original = settled['event']['request']
+            entry = next(entry for entry in self._settlement_history if entry['type'] == 'settlement')
+            prior_event, prior_result = entry['event']['settlement'], entry['result']
+            need(settled['event_digest'] == c.digest(prior_event), 'settlement-final-event-integrity')
+            original = prior_event['request']
             if q['idempotency'] == original['idempotency']:
-                need(p.same_state(event, settled['event']), 'settlement-replay-conflict')
+                need(p.same_state(event, prior_event), 'settlement-replay-conflict')
             fixed = REQUEST_FIELDS-{'idempotency', 'attempt', 'inbox_digest'}
             need(all(p.same_state(q[name], original[name]) for name in fixed), 'settlement-effect-conflict')
-            return copy.deepcopy(dict(settled['result'], historical=True, fresh=False))
+            return copy.deepcopy(dict(prior_result, historical=True, fresh=False))
         execution = self.execution()
         need(p.same_state(q['current_workorder'], execution['workorder']) and
              p.same_state(q['current_run'], execution['run']) and q['ownership'] == execution['ownership'] ==
@@ -284,11 +291,13 @@ class Model(w.Model):
                       historical=False, fresh=True, workspace_applied=False, work_obligation_settled=True,
                       resource_obligation_retained=True, orphan_obligation_retained=True, grants=m.NO_GRANTS)
         staged = self._stage()
-        staged._state['workspace_completion'] = dict(event=copy.deepcopy(event), result=copy.deepcopy(result))
+        staged._state['workspace_completion'] = dict(
+            record=row['ref'], receipt=receipt['ref'], watermark=watermark['ref'], publication=intent['ref'],
+            identity=q['idempotency'], event_digest=c.digest(event))
         staged._state['workspace_work']['obligation_current'] = row['ref']
         staged._state['history'].extend(copy.deepcopy([row, receipt, watermark]))
         staged._state['publications'].append(dict(source=row['ref'], intent=intent['ref'], transaction=transaction))
-        e.Machine._bind_references([row, receipt, watermark, intent, event['authorization']], staged._state['reference_bindings'])
+        e.Machine._bind_references([row, receipt, watermark, intent, event['authorization'], read_authorization], staged._state['reference_bindings'])
         staged._settlement_history.append(dict(type='settlement', event=dict(settlement=copy.deepcopy(event),
               read=copy.deepcopy(read_authorization)), result=copy.deepcopy(result)))
         self._commit(staged, fault)

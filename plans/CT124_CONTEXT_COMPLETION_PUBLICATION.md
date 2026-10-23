@@ -2,7 +2,7 @@
 
 ## Status and ownership
 
-`in_progress / completion-publication-implementation`. Main owns audit, architecture,
+`accepted / completion-publication-mapping-closed`. Main owns audit, architecture,
 implementation, tests, integration and acceptance. Two uninvolved implementation_agent
 reviewers own read-only authority/reliability and semantic/architecture review of
 exact committed candidates. No child delegation; no concurrent writer in this scope.
@@ -131,4 +131,45 @@ decisions and transport observations are fixture premises. Scope narrowed after 
 BP04-ResourceLifecycle (a guard authority) as stream owner. Preserve that authority
 exclusion; do not introduce an owner alias to bypass it. BP04 publication mapping
 requires a separately governed successor. The failed probe is not passing evidence.
-Implementation, validation, independent reviews and acceptance remain pending.
+Source implementation, validation and necessary independent source reviews are closed.
+Only five reports close afterward; exact final-candidate review checks unchanged
+source and final evidence. Actual authorized Git delivery/ref equality is separate.
+
+## Results
+
+Final complete current and scoped no-Git runs passed16/16 each, with actual
+child/launcher/coordinator exit0, original admitted tools and accepted r28/native
+r27 guards before/after. Six component files remained frozen;60 upstream pins
+and104 exported paths were checked. Six exported tested source files equal current.
+Original CT30 targeted3/3 passed after exact tool-tree recovery with before/after
+guards: atomic mapping/outbox, response-loss unknown and unsafe retry, contradictory
+ack/exact observation rejection. Prior CT123 current/no-Git20/20 is reused only for
+unchanged seven-source/native/tool scope; no fresh old full suite is claimed.
+
+A preliminary probe was interrupted while source changed and a two-destination
+constructor probe failed at native owner-role; neither is passing evidence. Scope
+was narrowed before further source edits. First full attempts were blocked before
+tests by bytecode generated during configuration inspection. Own extra/overwritten
+bytecode was preserved reversibly; original runtime bytes were restored from the
+exact locked archive and complete runtime/wheel/source-lock verification passed.
+Final tests above ran afterward; pre-recovery probes/native runs are not final
+qualified-tool evidence. No guard, source lock or dependency check was weakened.
+
+All16 unique tests assert actual Context source and native CT30 behavior: compact
+exact Outbox bytes/Digest/length, single destination and retained original intent,
+unknown/late/conflicting ack, blind retry refusal, independent negative/expired/
+stale guards, exact envelope replay, mapping/publish/ack fault windows, complete
+raw restoration and duplicate journal refusal, explicit bridge predicates, no
+Inbox/semantic successor/obligation grant, detached views/typed hidden integrity
+and raw/count/owner-role limits. Syntax/paths/links/whitespace, pins/export,
+git diff --check and source candidate git show --check passed. Main inspected
+all source/assertions and final combination. Independent authority/security/
+reliability and semantic/architecture source reviews each returned P1/P2/P3=0/0/0,
+zero writes and ended commands. Source findings remaining0. Final report candidate
+review verifies the unchanged tested source; actual remote equality is separate.
+
+One intentional scope correction: BP04 destination is unavailable in original
+CT30, and no alias bypass is introduced. Next audit a separately authorized BP04
+publication adaptation, original source-Outbox/recovery gap and each owner's final
+Inbox/obligation successor. None follows from transport success. Three obligations,
+physical boundary/authentication, full pause and higher maturity remain open.

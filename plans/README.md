@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT124 Context completion Execution 发布](CT124_CONTEXT_COMPLETION_PUBLICATION.md)
-`in_progress / completion-publication-implementation`：核对已确认 CT123 仅有 completion／未发送 intent，三个义务仍未关闭；有限范围为完整来源到原 CT30 Execution 映射、发布 attempt 与 ack；真实构造证实 BP04 目的受原生 owner-role 限制，保留后继，后继单独接 Inbox／owner 义务收敛。当前尚未完成实现／验证／双审，不声称物理送达或 fencing。
+`accepted / completion-publication-mapping-closed`：完整重建CT123已提交consumed／completion／intent，显式独立BP03身份桥接下复用原CT30提交唯一Execution投递映射／Outbox、publish／ack；原生guards、未知／迟到回执、幂等、故障及恢复保持三个义务。最终当前／无Git完整各16/16、恢复后原CT30定向3/3通过；六文件冻结／60锁／104导出，旧CT123两端20/20仅按未变范围复用。精确源码独立双审各P1/P2/P3=0/0/0，主会话核对组合，实现／源码审查剩余0；最终报告审查核对不变源码及证据，Git交付另核。真实探针证实BP04 guard owner不能作为原CT30 stream owner，范围已先收窄，未别名绕过。仅后置映射与传输fixture知识；原Context→Outbox原子性／自动恢复、BP04目的、最终Inbox／义务结算、实际认证／物理fencing及完整暂停仍开放。
 
 [CT123 受保护 Context merge 边界](CT123_PROTECTED_CONTEXT_BOUNDARY.md)
 `accepted / context-boundary-model-closed`：同一Context owner复用原生merge／隐藏状态，精确active／work／use／命令与current holder／fence绑定后原子消费assignment／head／幂等／completion intent；独立Context revoke和本地fence先后序、历史read／fresh分离已验证。当前／无Git完整各20/20、原CT07定向3/3在未变native范围复用，七文件冻结／50锁／95导出，旧CT117—122仅按未变源范围复用；独立双审各0/0/0，主会话核对组合，实现／源码审查剩余0。源码接受与Git交付分开；仅本地串行模型，物理认证／多端点fence、completion跨owner投递／义务收敛和完整暂停仍开放。

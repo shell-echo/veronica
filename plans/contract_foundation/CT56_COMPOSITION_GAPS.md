@@ -1,5 +1,7 @@
 # CT56 当前 Contract 组合差距登记
 
+[CT124](../CT124_CONTEXT_COMPLETION_PUBLICATION.md) 已接受完整Context consumed completion到唯一Execution目的的后置原CT30投递映射／Outbox与publish／ack，显式独立BP03 bridge绑定native身份与typed传输config；原guards、exact重放、unknown／迟到冲突ack、故障／恢复和三个义务保留。最终当前／无Git完整各16/16，恢复后原CT30定向3/3；六源码冻结／60锁／104导出、旧CT123两端20/20仅按未变范围复用；精确源码独立双审各0/0/0，主会话核对组合，源码剩余0，Git交付另核。BP04目的被原CT30 owner-role禁止，计划已收窄且不别名绕过。原merge→Outbox原子性／自动恢复、BP04投递、最终Inbox／义务结算、实际认证／物理fence／完整暂停仍开放；发布成功仅传输fixture知识。
+
 [CT123](../CT123_PROTECTED_CONTEXT_BOUNDARY.md) 已接受同一Context owner的单边界参考模型：真实active／work／use及精确命令、current holder／fence共同约束原CT07 merge与assignment consumed，native head／隐藏ref/replay、幂等、completion和intent同事务。Context revoke、BP04逻辑撤销、本地fence分别记录；两种先后序／历史读取和故障恢复保持三义务。最终当前／无Git各20/20、原CT07定向3/3在未变native范围复用；七文件冻结／50锁／95导出，旧CT117—122仅按未变范围复用；独立双审各P1/P2/P3=0/0/0，实现／源码审查剩余0，Git交付另核。本地串行结果不证明live write、物理认证或多端点fence ack；completion未投递，两owner义务与原orphan未自动关闭，完整暂停仍开放。
 
 [CT122](../CT122_BP04_LEASE_USE_ADMISSION.md) 已接受同一原BP04 owner的一次性Lease-use／最小逻辑撤销：真实work／active／完整命令与权威current Lease／Binding／代次／token绑定，独立九谓词下提交use／义务／intent。撤销先发生拒绝新use，use先发生保留resource／Execution／orphan义务；历史重试fresh=False不恢复权限。最终当前／无Git完整各20/20、原BP04定向3/3通过，七文件冻结／45锁／90导出；旧CT12120/20、CT12022/22、CT11922/22、CT11822/22、CT11735/35两端按未变范围复用。独立双审各P1/P2/P3=0/0/0，主会话核对最终组合，实现／源码审查剩余0；源码接受与Git交付分开。protected Context assignment消费／实际merge、物理提交者认证／单调scope fence／ack、跨owner义务收敛与完整暂停仍开放；受保护完整串行来源和独立current BP03决定仍为fixture前提。

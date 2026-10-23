@@ -28,10 +28,24 @@ automatic recovery scan, final owner Inbox and obligations remain successors.
 
 ## Validation and findings
 
-Implementation, source freeze, complete current/no-Git validation, targeted original
-CT30 tests and independent exact candidate verdicts are pending. No pass is inferred
-from an unfinished command. Required findings must close before source acceptance;
-actual authorized Git delivery/ref equality is separately verified.
+Final frozen-source current/no-Git16/16 each passed with actual child/launcher/
+coordinator exit0 and original tools/accepted r28/native r27 guards before/after.
+Six component hashes,60 pins and104-file scoped export were checked. Restored-tool
+original CT30 targeted3/3 passed with guards before/after. Prior CT12320/20 each
+is reused only after exact unchanged seven-source/tool comparison, not rerun.
+Main inspected all16 assertions and final combination; syntax/path/link/whitespace,
+git diff/show --check passed. Both exact source reviewers returned P1/P2/P3=0/0/0,
+zero writes and ended commands; required source findings0. Only five reports close
+after source freeze. Final report candidate review checks source/evidence; actual
+authorized Git delivery and remote equality are separate.
+
+A source-changing preliminary probe was interrupted; a two-destination probe failed
+native owner-role. Both are preserved, not passing evidence. Scope narrowed in the
+plan before source edits. First full attempts were blocked before tests by own
+configuration-read bytecode. Extras/overwritten bytes were preserved reversibly,
+exact locked archive bytes restored and full admitted runtime/wheel/lock verified.
+The final full and targeted results above ran after recovery. Pre-recovery probes/
+native results are not final qualified-tool evidence; no guard was relaxed.
 
 ## Remaining risks
 

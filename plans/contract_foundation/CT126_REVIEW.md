@@ -19,10 +19,30 @@ stay unchanged. No consume, final receipt, watermark or obligation grant is expo
 
 ## Verification and findings
 
-Implementation, native probe, frozen-source current/no-Git32-method tests,
-original CT30 targeted3, exact-source/final independent reviews and acceptance
-remain pending. No earlier CT125 wrapper result is evidence of new ct126 behavior.
-Main will inspect all changes/assertions, actual exits and final combination.
+Frozen-source final current and scoped no-Git32/32 passed with actual child/
+launcher/coordinator exit0. First complete-chain case on both roots proved actual
+Context completion -> two mappings -> possible publication -> protected Inbox
+attempts, retaining three obligations and absent final/domain/watermark state.
+Accepted r28/original r27/source/tools checks passed at launch, after child and
+independently after both final runs. Seven frozen files,60 upstream locks and105
+export files match; native qualification and pins.py bytes are unchanged.
+
+Original CT30 targeted3/3 passed with original fixtures/tools before/after for
+publication/Inbox separation, attempt-before-final crash and delivery bindings.
+The qualified-native probe only proved registration/reception, not Context source.
+The24 prior behavioral cases were adapted for intentional reception/cap changes;
+8 new cases verify exact causal and delivery binding, independent destination
+guards/writer/fencing, unknown publication with delivery, successful ack without
+delivery, bounded duplicate attempts/exact replay, partial-route faults and
+unsettled obligations. Recovery includes attempts; consume/history preflight
+remain closed. No positive native mocks or old CT125-wrapper coverage substitution.
+
+Main checked changes/assertions/combination. Syntax/paths/local links/whitespace,
+source/pins/export and git diff/show --check passed. Both exact-source independent
+reviews returned P1/P2/P3=0/0/0, zero writes and ended commands; required source
+findings0. Five report-only updates follow frozen source. Final report-candidate
+review checks unchanged source and actual evidence; authorized Git delivery/ref
+equality is separate. No scope deviation occurred.
 
 ## Remaining risks
 

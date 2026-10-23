@@ -2,7 +2,7 @@
 
 ## Status and ownership
 
-`in_progress / completion-inbox-reception-implementation`. Main owns audit, architecture,
+`accepted / completion-inbox-reception-closed`. Main owns audit, architecture,
 implementation/tests, integration and acceptance. Two uninvolved
 implementation_agent reviewers independently review exact committed candidates
 for authority/security/reliability and semantics/architecture. No child delegation
@@ -127,9 +127,52 @@ Rollback uses an explicit new commit/indexed slice, never shared-history rewriti
 
 ## Deviations and remaining risks
 
-No scope deviation yet. No final Inbox receipt/owner watermark, Execution work or
+No scope deviation occurred. No final Inbox receipt/owner watermark, Execution work or
 BP04 use/orphan settlement, original merge-to-Outbox atomicity/recovery scanner,
 real credentials/transport/write/physical holder authentication/fence acknowledgement,
 global latestness/durable concurrency, complete pause or higher maturity is delivered.
 Normalized source/bridge/delivery/guard assertions remain protected serial fixture
-premises. Implementation, validation, independent reviews and acceptance are pending.
+premises. Source implementation, validation and necessary independent source reviews are
+closed. Final report-candidate review checks unchanged tested source and evidence;
+actual authorized Git delivery/ref equality is separate.
+
+## Results and successor boundary
+
+Final complete current and scoped no-Git runs passed32/32 each with actual
+child/launcher/coordinator exit0. The first method traversed real Context source,
+both mappings/possibly-dispatched publication and protected Inbox attempts while
+retaining three obligations and absent final owner heads/receipts/watermarks.
+Launch/after-child guards and independent final checks passed accepted r28,
+original r27, exact source and admitted tools on both roots. Seven component files
+remained frozen;60 upstream pin values and105 export files were checked. The
+registration qualification and pin file themselves retain their original bytes.
+
+The32 methods comprise24 prior cases adapted to intentionally extended reception
+permission/history capacity, plus8 new dual reception, causal eligibility,
+delivery binding, destination guards/fencing/writer isolation, duplicate/count/
+exact replay, fault/partial reception, late/conflicting ack independence and
+ack-without-delivery cases. Complete recovery includes Inbox attempts and rejects
+duplicate history. Valid consume envelopes are rejected both in apply and before
+deep restoration of an invalid source. No positive native mocks are used.
+
+Qualified-native dual Inbox probe passed within registration/reception scope;
+it alone was not Context-source proof. Original CT30 targeted3/3 passed with exact
+original fixtures and admitted tools before/after: publication/Inbox separation,
+attempt-before-final crash and delivery interval/consumer binding. Earlier CT125
+wrapper24 results are not coverage of changed ct126 behavior. No fresh old full
+suite or final owner settlement is claimed.
+
+Main inspected all changed code,32 test methods and their assertions, and the final combination. Source/
+pin/export/path/syntax/local-link/whitespace checks, git diff --check and source
+candidate git show --check passed. Both uninvolved exact-source reviews returned
+P1/P2/P3=0/0/0, zero writes and ended commands; source findings remaining0.
+Only five reports close after source freeze. Final report-candidate review checks
+unchanged tested source/evidence; actual authorized remote equality is separate.
+
+Next independently plan a real completion-settlement operation on one existing
+owner, binding exact completion/admission/command/current state and permitted
+source consumption. Its final Inbox receipt, actual authoritative successor and
+watermark must commit atomically. The other owner's outstanding obligation and
+allocation orphan cleanup stay distinct; neither follows from reception. Source
+Outbox/recovery, physical authentication/fencing, complete pause and higher
+maturity remain open under the protected serial fixture assumptions.

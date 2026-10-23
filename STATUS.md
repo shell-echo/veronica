@@ -1,7 +1,7 @@
 # Veronica 项目状态
 
 [CT126 completion 双路 Inbox 接收](plans/CT126_COMPLETION_INBOX_RECEPTION.md)
-`in_progress / completion-inbox-reception-implementation`：已核对通用native consume不能替代真实work／use owner结算；本片接通双路受保护Inbox attempt，保留独立目的端guards及三义务。当前实施中，最终receipt／owner后继／watermark、义务结算与物理边界仍开放。
+`accepted / completion-inbox-reception-closed`：单一mapper已接通Execution／Resource双路受保护Inbox attempt；精确owned Outbox和已知可能派发的publication attempt联合消费，独立目的端guards／Inbox writer／protected delivery绑定消息、字节与consumer。publication未知时可有投递观察，ack成功不能替代delivery；每路最多2次attempt，精确重放、部分接收、故障／恢复保持三义务。最终当前／无Git完整各32/32、原CT30定向3/3及两端独立最终权威／工具检查通过；七文件冻结、60上游锁／105导出一致，原生资格保持原字节。精确源码独立双审各P1/P2/P3=0/0/0，主会话核对组合，源码剩余0；最终报告复核检查不变源码与证据，实际Git交付另核。consume仍在调用／历史预检拒绝；最终receipt／真实owner后继／watermark和work／use／orphan结算、原source-Outbox原子性／恢复scanner、物理认证／fence及完整暂停仍开放。
 
 [CT125 BP04 completion 发布适配](plans/CT125_BP04_COMPLETION_PUBLICATION.md)
 `accepted / bp04-completion-publication-closed`：已升级单一completion mapper到Execution／Resource双目的；精确原CT30仅在隔离模块特化唯一注册条件，原文件／模块、其它AST、Schema／ROLE_MAP／guards／协议保持。Resource仅目的，交付wrapper／history只准commit／publish／ack；真实CT123来源和独立BP03桥接绑定completion／intent／准入／命令／Workspace及三个义务。当前22项复用+2项补测／无Git21+3，分别有效覆盖全部24方法；原全组因用户中断，无完整24项退出声明。补测实际子／协调器0、恢复及补测前后／独立最终权威工具复查通过；原CT30定向3/3、七文件冻结／60锁／105导出保持。精确源码独立双审各P1/P2/P3=0/0/0，主会话核对组合，实现／源码审查剩余0；最终报告审查核对不变源码与实际证据，Git交付另核。两路分别事务，部分fanout、未知／迟到回执与精确恢复已验证；发布ack仍仅传输fixture知识。原Context→Outbox原子性／自动恢复、最终Inbox／work／use／orphan结算、实际认证／物理fencing及完整暂停仍开放。

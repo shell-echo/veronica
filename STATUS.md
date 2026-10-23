@@ -1,7 +1,7 @@
 # Veronica 项目状态
 
 [CT130 清理观察与保守对账](plans/CT130_CLEANUP_OBSERVATION_RECONCILIATION.md)
-`in_progress / cleanup-observation-reconciliation`：选定受保护输入消费及 unknown／failed owner 对账；物理 producer、成功清理、orphan关闭与复用继续开放。
+`accepted / cleanup-observation-reconciliation-closed`：同一 BP04 Workspace owner 已消费至多2项精确 cleanup attempt／scope／holder／ownership／command／原代次Token绑定的受保护观察；独立 BP03 来源／handling断言和命令／当前read保持。一个完整有序 cut 的显式 unknown／全failed 对账原子提交负面 lifecycle／Lease 后继、resolution、既有清理义务 current revision2、幂等／tail及未发送intent。迟到success／冲突保留，旧cut不足时effective unknown；cut_unreconciled仅表示cut覆盖，不表示义务关闭，orphan与其他owner事实保持。跨ID重复观察无写入拒绝，失败ID可作首次有效提交，已接受ID禁止重绑。修正当前／无Git各15/15定向实际退出0（8新＋7原，未称整36），双端独立最终来源／r28／r27／工具通过；6文件冻结／73锁不变／117导出核对。初审P2幂等及两项P3已关闭，旧中断运行不计通过；精确源码双审各0/0/0，主会话核对组合，五报告最终复核保持受测源码。来源断言仍是受保护串行fixture前提，未实现真实物理producer／认证／派发、成功对账、orphan关闭／复用、物理fence、Outbox或完整暂停。Git交付另核。
 
 [CT129 Workspace cleanup unknown 启动](plans/CT129_WORKSPACE_CLEANUP_START.md)
 `accepted / workspace-cleanup-start-closed`：同一 BP04 owner 已在真实 use completed 与原撤销后提交一次 cleanup unknown：精确 current／holder／scope／ownership／command／代次／Token 和独立 BP03／fresh read 共同约束，attempt、同身份 lifecycle／负面 Lease 后继、待对账义务、幂等／tail 与未发送 intent 原子提交。orphan、原 Binding／claims、已结清 use 和外国事实保留；二次尝试、跨操作身份碰撞及无来源成功／复用均拒绝。当前／无 Git 各16/16定向实际退出0（8新＋8受影响原方法，未称整28重跑），两端独立最终来源／r28／r27／工具检查通过；六文件冻结、73原锁／117导出核对。原20方法AST未变，其余旧证据保留原范围；源码精确独立双审各P1/P2/P3=0/0/0，主会话核对组合。五报告最终复核核查受测源码不变与实际证据，Git交付另核。物理 cleanup派发／观察、对账／orphan关闭／scope复用、Outbox原子发布、物理fence和完整暂停仍开放。

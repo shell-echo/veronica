@@ -2,7 +2,7 @@
 
 ## Status and ownership
 
-`in_progress / cleanup-observation-reconciliation`. Main owns audit, architecture,
+`accepted / cleanup-observation-reconciliation-closed`. Main owns audit, architecture,
 implementation, integration and acceptance. Two uninvolved read-only
 implementation_agent reviewers independently review exact committed candidates
 for authority/security/reliability and semantics/architecture. No child delegation.
@@ -126,8 +126,50 @@ commit/indexed slice; no shared-history rewriting.
 
 ## Results, deviations and remaining risk
 
-Implementation/verification/reviews pending. Protected complete serial sources and
-independent BP03 assertions are premises, not physical evidence producers. Full
-cleanup observation/dispatch authentication and scope-wide fencing remain absent;
-therefore orphan and reuse stay blocked. Actual Git delivery is separate from
-Repository source acceptance.
+Corrected frozen source passed15/15 selected methods on current and scoped no-Git
+roots, with actual child/launcher/coordinator exit0: eight new methods plus original
+00/13/16/20/22/23/24. Original28 method ASTs and all73 upstream pins are unchanged.
+Unselected CT128/129 and original native6 evidence retain prior scope only; no fresh
+whole36 or native-suite claim. Both-root source/accepted-r28/original-r27/admitted
+checks passed at launch, child exit and independently postrun. Six frozen files and
+117 scoped export files match; no-Git execution had no Git metadata.
+
+Initial review found cross-ID historical duplicates left the new identity unbound.
+Cross-ID duplicates now reject before writes, without reserving failed identities
+or adding alias state. Tests prove A/obs1 accepted, B/obs1 rejected without writes,
+B/obs2 first accepted, then B/obs3 rejected. Two wording issues were also corrected:
+current protected observation/reconciliation capability is explicit, and
+cut_unreconciled names cut coverage only. Covered unknown/failed cuts still leave
+cleanup obligation and orphan outstanding. Both older runs were intentionally
+interrupted after review before any method completed; they are preserved and
+counted neither as passes nor completed test failures. Final15 runs restarted on
+corrected source. The pre-freeze developmental probe is not final-source evidence.
+
+Actual source reconstructs pending/allocation/active/work/use/Context merge,
+Resource Inbox completion, original revoke and unknown cleanup start. Protected
+observation/source assertions bind exact bytes, source/policy/sequence and original
+attempt fence; command/read binds actual current owner fence and complete cut.
+Late success/conflicts persist, and the older resolution remains immutable while
+effective knowledge becomes unknown. One explicit unknown/all-failed reconciliation
+advances negative lifecycle/Lease and real cleanup-obligation current revision2 in
+the same staged transaction as resolution/idempotency/tail/unsent intent. Original
+start/Binding/namespace/use/claims and other-owner facts remain intact. All grants
+are false, orphan retained, no succeeded resolution/absence/reuse inferred. Faults
+show all-or-none commit; maximal6-event raw recovery, order/result tamper, duplicates/
+limits, typed integrity and detached values are covered. BP04 original history5 and
+raw/native budgets remain. No new dependency or historical compatibility adapter.
+
+Main inspected full diff, critical owner/source chain, assertions, actual exits and
+final combination. Both uninvolved exact-source reviewers closed P1/P2/P3=0/0/0,
+zero writes and ended commands. Five report-only files are separately reviewed for
+unchanged tested source and faithful evidence. Actual nonforce Git delivery/ref
+equality is separate from Repository source acceptance.
+
+Source-authentication/handling projections, complete journals and BP03 decisions
+remain explicit serial fixture premises, not physical provenance or authenticated
+runtime producers. Physical dispatch, endpoint fence acknowledgement, succeeded
+reconciliation, orphan closure/reuse, another resolution after a late dirty cut,
+durable concurrency/global current, Outbox publication, full pause and higher
+maturity remain open. A successor must establish protected physical dispatch/
+observation producers and complete fencing/currentness before success/closure/reuse;
+no issuer label, Digest, failed or unknown result replaces these missing sources.

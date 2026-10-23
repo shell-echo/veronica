@@ -93,9 +93,14 @@ protected Inbox -> inherited Execution settlement chain, no mocks. Prove real
 obligation revision/current plus final receipt/watermark/intent atomic, same owner
 native progress/restriction, unchanged Run phase and foreign obligations. Stop for
 architecture/current/owner ambiguity before expanding. Then record and freeze all new source
-for complete current and scoped no-Git suites. A complete current run on those
-unchanged bytes may be reused after source-state comparison; report-only closure
-does not invalidate its evidence. Check accepted r28/original r27,
+for current and scoped no-Git coverage of all22 unique methods. A complete run is
+preferred. If only a pure detached-copy correction to a test fixture changes,
+compare the actual source, test AST and JSON-only call chain: unchanged product
+code and already-passed methods that never mutate the aliased refs retain their
+narrow evidence. Re-execute every failed/unrun affected method plus the actual
+first chain on both roots. Record composed coverage explicitly, including prior
+passes, new actual exits and overlap; never label a failed whole run as passing.
+Report-only closure does not invalidate unchanged tested source. Check accepted r28/original r27,
 all upstream hashes and admitted tools at launch, after child exit and independently
 postrun. Reuse unchanged upstream evidence only at its actual scope; run original
 CT121 and CT30 targeted checks for native outstanding barriers and attempt/final

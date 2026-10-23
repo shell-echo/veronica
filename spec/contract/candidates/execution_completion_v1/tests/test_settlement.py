@@ -34,7 +34,7 @@ def event(owner, attempt=None, identity='ct127-settle', guard_edits=None):
              command=owner._completion_material['completion']['payload']['command'], expected_obligation=original,
              current_workorder=execution['workorder'], current_run=execution['run'], ownership=execution['ownership'],
              inbox_digest=c.digest(inbox))
-    return dict(request=q, inbox=inbox, authorization=authorization(owner, q))
+    return copy.deepcopy(dict(request=q, inbox=inbox, authorization=authorization(owner, q)))
 
 
 def reauthorize(owner, packet):

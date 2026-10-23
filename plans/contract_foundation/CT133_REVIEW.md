@@ -2,7 +2,8 @@
 
 [Plan](../CT133_R29_BLUEPRINT_ACCEPTANCE.md). Main owns issuance, verification and
 integration. Two uninvolved read-only implementation_agent reviewers independently
-review exact committed candidates; source review and final reports remain pending.
+accepted the exact committed source candidate; final report review and actual Git
+delivery are verified separately in task context.
 
 ## Acceptance and authority
 
@@ -47,10 +48,18 @@ actual outcomes. CT132's unchanged canonical integrity/self-test and prose cases
 are reused only in their demonstrated scope; no native Contract/runtime suite was
 rerun, and the19 architecture cases were not executable domain tests.
 
-## Remaining work
+## Independent review and remaining work
 
-Exact source dual review, main final integration, final report review and actual
-Git delivery remain pending. No known required finding or scope deviation.
+Each independent source review closed P1/P2/P3=0/0/0. Both reviewers verified the
+immutable16 originals, complete record, independently fixed trust, actual positive/
+negative evidence and lifecycle boundaries; both made zero writes and ended all
+own commands. Main personally inspected the raw record, framing/proposal/trust,
+logs and combined scope. No required finding remains and no scope deviation
+occurred. The final closure changes five result reports only, retaining the frozen
+tested17-file package, STATUS trust section and README/CT132 navigation. Exact
+final report review and actual Git delivery are separate checks; this source
+acceptance report does not assert a remote update.
+
 Formal acceptance supplies architecture input; the next independently planned
 slice must lock r29 and examine the finite cleanup Binding proposal/issuance
 producer/consumer. Real authorization/route/endpoint sources, authentication,

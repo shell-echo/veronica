@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT133 r29 正式接受](CT133_R29_BLUEPRINT_ACCEPTANCE.md)
-`in_progress / r29-blueprint-acceptance`：已按所有者委托先固定包外信任再发行精确r29接受记录，16原文件／60项ADR保持；当前／无Git／原r28共3次正向退出0，25项负向按原因拒绝，17文件冻结／18文件导出核对。独立双审和最终交付待完成；既有r27／r28 Contract锁与物理执行等后继义务保持。
+`accepted / r29-blueprint-acceptance-closed`：已按所有者委托先固定包外信任再发行精确r29接受记录，16原文件／60项ADR保持；当前／无Git／原r28共3次正向退出0，25项负向按原因拒绝，17文件冻结／18文件导出核对。精确源码独立双审各0/0/0，主会话核对组合；五报告收口保持受测包与信任／选择，最终报告复核及实际Git交付另核。既有r27／r28 Contract锁不迁移，真实执行／认证／物理fencing、orphan关闭和更高成熟度仍开放。
 
 [CT132 清理执行者架构候选](CT132_CLEANUP_EXECUTOR_BLUEPRINT_CANDIDATE.md)
 `accepted / blueprint-candidate-delivery-closed`：已交付清理执行者 r29 独立 Blueprint 候选，15规范成员／本地校验器，58原ADR载荷不变、共60项。BP03合法授权、BP04清理Binding与单次准入、Dispatch尝试和实际端点各守归属；Binding与准入分别提交，完整当前BP02 Capability／Provider路由贯穿，负面Lease不恢复普通工作。修正两项P2及诊断P3后，当前／无Git完整性与自测四次退出0、两次缺接受记录拒绝符合预期，原r28精确信任校验通过；19项仅为架构案例审查，16冻结文件核对。修正源码独立双审各0/0/0。r29已由CT133正式接受，既有Contract锁仍保持；真实执行／认证／fencing、orphan关闭及更高成熟度仍开放。

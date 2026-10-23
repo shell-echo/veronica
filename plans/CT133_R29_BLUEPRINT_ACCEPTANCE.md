@@ -2,7 +2,7 @@
 
 ## Status and ownership
 
-`in_progress / r29-blueprint-acceptance`. Main owns the acceptance-condition audit,
+`accepted / r29-blueprint-acceptance-closed`. Main owns the acceptance-condition audit,
 record/trust issuance, integration, validation and acceptance. Two uninvolved
 read-only implementation_agent reviewers independently review exact candidates.
 Main is sole writer; no child delegation. Repository checks and Git do not issue
@@ -133,9 +133,16 @@ only that package plus separately provided trust. Paths/links and diff checks pa
 Unchanged CT132 integrity/self-test/prose-review evidence retains its prior scope;
 no Contract/runtime suite or physical behavior was rerun or newly proved.
 
-Exact source independent dual review and final result reports remain pending.
-No scope/input deviation or known required finding. After closure, independently
-plan the narrow r29-bound
+Two uninvolved implementation_agent reviewers independently accepted the exact
+source candidate, each P1/P2/P3=0/0/0, with zero writes and all own commands ended.
+Main personally checked the record, independent trust, actual logs and combined
+scope. No required finding remains and no scope/input deviation occurred. Final
+closure changes only the five result reports, preserving the tested17 package
+files, external trust section and frozen selection/navigation. Exact final report
+review and actual Git delivery are checked separately in the task context; source
+acceptance is not evidence of a remote update.
+
+Independently plan the narrow r29-bound
 cleanup Binding proposal/issuance producer and consumer. Required actual source/
 route/endpoint producers, authentication/currentness, dispatch/claim durability,
 physical effect/fence crash convergence and orphan closure/reuse remain open.

@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT127 Execution completion 原子结算](CT127_EXECUTION_COMPLETION_SETTLEMENT.md)
+`in_progress / execution-completion-implementation`：选定单一真实Execution work owner，完整重建CT126接收来源；原子结算work后继、final Inbox receipt与水位，BP04 use／orphan保留。验证、独立双审与实际Git交付待完成。
+
 [CT126 completion 双路 Inbox 接收](CT126_COMPLETION_INBOX_RECEPTION.md)
 `accepted / completion-inbox-reception-closed`：单一mapper已接通Execution／Resource双路受保护Inbox attempt；精确owned Outbox和已知可能派发的publication attempt联合消费，独立目的端guards／Inbox writer／protected delivery绑定消息、字节与consumer。publication未知时可有投递观察，ack成功不能替代delivery；每路最多2次attempt，精确重放、部分接收、故障／恢复保持三义务。最终当前／无Git完整各32/32、原CT30定向3/3及两端独立最终权威／工具检查通过；七文件冻结、60上游锁／105导出一致，原生资格保持原字节。精确源码独立双审各P1/P2/P3=0/0/0，主会话核对组合，源码剩余0；最终报告复核检查不变源码与证据，实际Git交付另核。consume仍在调用／历史预检拒绝；最终receipt／真实owner后继／watermark和work／use／orphan结算、原source-Outbox原子性／恢复scanner、物理认证／fence及完整暂停仍开放。
 

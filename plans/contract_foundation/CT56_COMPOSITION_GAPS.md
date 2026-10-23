@@ -1,5 +1,8 @@
 # CT56 当前 Contract 组合差距登记
 
+[CT127](../CT127_EXECUTION_COMPLETION_SETTLEMENT.md)
+`in_progress / execution-completion-validation`：同一Execution work状态槽内实现completion原子结算候选，保留admission及BP04 use／orphan。原生current Schema仅含WorkOrder／Run，work current位于既有workspace_work子槽；完整验证、独立双审及实际Git交付待完成。
+
 [CT126](../CT126_COMPLETION_INBOX_RECEPTION.md) `accepted / completion-inbox-reception-closed`：单一mapper已接通Execution／Resource双路受保护Inbox attempt；精确owned Outbox和已知可能派发的publication attempt联合消费，独立目的端guards／Inbox writer／protected delivery绑定消息、字节与consumer。publication未知时可有投递观察，ack成功不能替代delivery；每路最多2次attempt，精确重放、部分接收、故障／恢复保持三义务。最终当前／无Git完整各32/32、原CT30定向3/3及两端独立最终权威／工具检查通过；七文件冻结、60上游锁／105导出一致，原生资格保持原字节。精确源码独立双审各P1/P2/P3=0/0/0，主会话核对组合，源码剩余0；最终报告复核检查不变源码与证据，实际Git交付另核。consume仍在调用／历史预检拒绝；最终receipt／真实owner后继／watermark和work／use／orphan结算、原source-Outbox原子性／恢复scanner、物理认证／fence及完整暂停仍开放。
 
 [CT125](../CT125_BP04_COMPLETION_PUBLICATION.md) 已接受单一completion mapper的Execution／Resource双目的publish／ack。精确原CT30仅在隔离模块特化唯一注册条件，原文件／模块及其它AST／Schema／ROLE_MAP／guards／协议保持；固定双route中Resource仅目的，wrapper／history只准commit／publish／ack。真实CT123来源和独立BP03桥接绑定completion／intent／命令／准入／Workspace及三义务。当前22+2／无Git21+3分别有效覆盖全部24方法；原全组用户中断，无完整24项退出声明。补测实际子／协调器0、恢复及补测前后／独立最终权威工具复查通过；原CT30定向3/3、七源码冻结／60锁／105导出保持。精确源码双审各0/0/0、主会话核对组合、源码剩余0，Git交付另核。两route分别事务，部分fanout和unknown／迟到ack保留；后继核对两owner最终Inbox及分别授权的work／use后继，原orphan仍独立。原merge→Outbox原子性／自动恢复、最终消费／义务结算、认证／物理fence／完整暂停仍开放；发布ack仅传输fixture知识。

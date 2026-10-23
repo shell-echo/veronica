@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT134 清理执行者技术 Binding](CT134_CLEANUP_EXECUTOR_BINDING.md)
+`in_progress / cleanup-executor-binding`：在既有BP04 owner内接入r29的精确提案、独立受保护输入复核及一次技术Binding提交／读取；外部BP03／BP02来源仍为明确测试前提，准入和物理执行不在本片。
+
 [CT133 r29 正式接受](CT133_R29_BLUEPRINT_ACCEPTANCE.md)
 `accepted / r29-blueprint-acceptance-closed`：已按所有者委托先固定包外信任再发行精确r29接受记录，16原文件／60项ADR保持；当前／无Git／原r28共3次正向退出0，25项负向按原因拒绝，17文件冻结／18文件导出核对。精确源码独立双审各0/0/0，主会话核对组合；五报告收口保持受测包与信任／选择，最终报告复核及实际Git交付另核。既有r27／r28 Contract锁不迁移，真实执行／认证／物理fencing、orphan关闭和更高成熟度仍开放。
 

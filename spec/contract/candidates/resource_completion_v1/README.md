@@ -1,6 +1,8 @@
-# BP04 completion, cleanup knowledge and conservative reconciliation
+# BP04 completion, cleanup knowledge and technical executor Binding
 
-CT131 extends the unissued r28 finite serial reference profile. It inherits the actual
+CT134 explicitly consumes accepted r29 for the technical cleanup Binding, retaining
+the exact r28/r27 upstream component locks. This unissued finite serial candidate
+inherits the actual
 CT122 Resource owner, stable Workspace resource key, lifecycle, Lease, holder
 Binding, use admission and use obligation. Complete protected CT126 raw Context
 and Inbox history is reconstructed. Only the Resource-route attempt can settle
@@ -32,15 +34,16 @@ orphan remains outstanding. No external cleanup occurs. A second attempt, succes
 assertion or reuse is refused. `cleanup_status()` returns detached committed facts.
 Historical retry requires fresh current read permission and cannot repeat an effect.
 
-Use admitted Python with `-I -S -B` through `run.py tests` (all40 methods),
+Use admitted Python with `-I -S -B` through `run.py tests` (all48 methods),
 `run.py cleanup` (the16 earlier cleanup/affected methods) or `run.py reconciliation`
 (the15 observation/reconciliation and affected original methods), or
-`run.py dispatch_basis` (the7 dispatch-basis and affected knowledge methods). Accepted r28, original r27,
+`run.py dispatch_basis` (the7 dispatch-basis and affected knowledge methods), or
+`run.py binding` (16 selected methods:8 new plus8 affected originals). Accepted r29/r28, original r27,
 source pins and admitted tools are checked before/after the child. This delivers
 no live transport, physical holder authentication/fence acknowledgement, physical
 cleanup/succeeded-reconciliation/reuse, settlement Outbox dispatch/recovery, original Context-Outbox atomicity,
 durable concurrency, global latestness, complete pause or higher maturity.
-See [encoding](ENCODING.md) and [plan](../../../../plans/CT131_CLEANUP_DISPATCH_BASIS.md).
+See [encoding](ENCODING.md) and [plan](../../../../plans/CT134_CLEANUP_EXECUTOR_BINDING.md).
 
 
 `observe_cleanup(event, read)` consumes an exact immutable runtime observation plus
@@ -75,3 +78,39 @@ and every grant are false. The physical cleanup executor and authenticated resul
 producer are absent. Protected source/currentness assertions remain fixture
 premises; endpoint authentication, possible-dispatch recording, effect/fence
 ordering and crash/replay convergence remain prerequisites for actual dispatch.
+
+## Separately committed technical executor Binding
+
+`cleanup_binding_proposal(selection, read)` derives an exact detached proposal from
+the existing committed cleanup basis, under the independent fixed-query read
+payload from `cleanup_binding_proposal_read_payload(selection)`. Selection has
+exact actor/endpoint/authentication/authority/policy refs and all five mandatory
+governed route refs: Capability Port/Profile, applicability, eligibility, Provider
+Binding and configuration. Missing/inapplicable/private-route substitutes reject.
+The owner supplies key/Workspace, original full cleanup command/attempt, allocation/
+holder/ownership provenance, current negative Lease/fence and observation cut.
+
+`bind_cleanup_executor(event, read, fault=None)` consumes that exact proposal with
+independent current BP03 binding-creation command authorization/read plus separate
+BP03 identity/source and BP02 route assertions. `cleanup_binding_source_payload`
+describes their expected protected fixture payloads; it is not an issuer. Actual
+BP03 cleanup actor authentication/authorization and BP02 current cleanup routing
+producers are still absent. Positive serial tests assume these protected premises,
+and do not authenticate actors or endpoints by matching labels/hashes.
+
+One BP04 local commit issues the immutable Binding, one attempt/idempotency claim,
+replay event and unsent publication intent. No final effect authorization or
+admission is created. Before-commit faults leave no fact/claim/intent; after-commit
+response loss retains all. Only exact historical retry with fresh read is allowed;
+another ID cannot create a second Binding. Cross-operation identity collisions and
+changed full event/source bytes reject. Original holder Binding, current negative
+Lease/lifecycle, completed use and orphan obligation remain unchanged.
+
+`cleanup_executor_binding(read)` consumes the fixed-query read payload from
+`cleanup_executor_binding_read_payload()`, returning None or the committed record
+and `owner_cut_matches`. This Boolean compares only the exact modeled owner resource/
+knowledge cut, not external BP03/BP02 currentness. Later knowledge/reconciliation
+invalidates old reads and may make the original Binding stale; it never rewrites
+the Binding or grants authority. All admission/dispatch/effect/reuse grants remain
+false. Final effect authorization, separate admission, physical dispatch/endpoint
+authentication/fence enforcement and orphan closure remain successor work.

@@ -818,3 +818,208 @@ class CompletionTests(unittest.TestCase):
             changed = copy.deepcopy(owner); getattr(changed, field).clear()
             with self.assertRaises(r.ERRORS):changed.cleanup_dispatch_basis(self.dispatch_permission(owner))
         self.assertEqual(owner.snapshot(), before)
+
+    def binding_selection(self):
+        def ref(kind, name):return c.record(kind, 'ct134-'+name, dict(protected_fixture=True))['ref']
+        return dict(**{name: ref(kind, name) for name, kind in r.SELECTION_FIELDS.items()},
+                    route={name: ref(kind, name) for name, kind in r.ROUTE_FIELDS.items()})
+
+    def binding_read(self, owner, payload):
+        return c.record('workspace-cleanup-authorization', c.digest([r.CLEANUP_VERSION, 'read', payload]), payload)
+
+    def proposal(self, owner, selection=None):
+        selection = self.binding_selection() if selection is None else selection
+        read = self.binding_read(owner, owner.cleanup_binding_proposal_read_payload(selection))
+        return owner.cleanup_binding_proposal(copy.deepcopy(selection), read)
+
+    def binding_event(self, owner, identity='ct134-binding', proposal=None):
+        proposal = self.proposal(owner)['proposal'] if proposal is None else copy.deepcopy(proposal)
+        q = dict(operation='bind-workspace-cleanup-executor', idempotency=identity, proposal=proposal)
+        for role in r.BINDING_SOURCE_PREDICATES:
+            body = owner.cleanup_binding_source_payload(proposal, role)
+            q[role+'_source'] = c.record('cleanup-binding-'+role+'-authorization',
+                                        c.digest([r.BINDING_VERSION, role, body]), body)
+        packet = dict(request=q); packet['authorization'] = self.cleanup_permission(owner, packet)
+        return packet
+
+    def bind(self, owner, packet=None, fault=None):
+        packet = self.binding_event(owner) if packet is None else packet
+        return owner.bind_cleanup_executor(copy.deepcopy(packet), self.cleanup_permission(owner, packet, True), fault)
+
+    def bound(self, owner):
+        return owner.cleanup_executor_binding(self.binding_read(owner, owner.cleanup_executor_binding_read_payload()))
+
+    def reject_binding(self, owner, packet, read=None):
+        before = owner.snapshot()
+        with self.assertRaises(r.ERRORS):
+            owner.bind_cleanup_executor(copy.deepcopy(packet), self.cleanup_permission(owner, packet, True) if read is None else read)
+        self.assertEqual(owner.snapshot(), before)
+
+    def test_40_actual_proposal_binding_transaction_and_protected_consumer(self):
+        owner = self.knowledge_owner(); before = owner.snapshot(); selection = self.binding_selection()
+        prepared = self.proposal(owner, selection); proposal = prepared['proposal']
+        self.assertEqual(owner.snapshot(), before); self.assertEqual(prepared['digest'], c.digest(proposal))
+        self.assertTrue(prepared['preparation_only']); self.assertFalse(prepared['admission_allowed'])
+        self.assertEqual(proposal['inputs']['blueprint'], r.launcher.REVISION)
+        self.assertEqual(proposal['key'], owner.key()); self.assertEqual(proposal['workspace'], owner.workspace())
+        self.assertEqual(proposal['command'], owner.history()[2]['event']['cleanup'])
+        self.assertEqual(proposal['attempt'], owner.cleanup_status()['attempt']['ref'])
+        self.assertEqual(proposal['bounds'], owner.resource()['binding']['payload']['bounds'])
+        self.assertEqual(proposal['original']['allocation'], owner.use_admission()['payload']['allocation'])
+        self.assertEqual(proposal['original']['ownership'], owner.use_admission()['payload']['ownership'])
+        self.assertEqual(proposal['original']['use_obligation'], owner.use_status()['ref'])
+        self.assertEqual(proposal['resource']['generation'], '3')
+        self.assertEqual(proposal['selection'], selection)
+        self.assertEqual(proposal['basis_digest'], owner.cleanup_dispatch_basis(self.dispatch_permission(owner))['digest'])
+        self.assertIsNone(self.bound(owner))
+        packet = self.binding_event(owner, proposal=proposal); result = self.bind(owner, packet)
+        self.assertEqual(result['record']['ref']['kind'], 'workspace-cleanup-executor-binding')
+        self.assertEqual(result['record']['payload']['proposal'], proposal)
+        self.assertEqual(result['record']['payload']['authorization'], packet['authorization']['ref'])
+        for role in r.BINDING_SOURCE_PREDICATES:
+            self.assertEqual(result['record']['payload'][role+'_source'], packet['request'][role+'_source']['ref'])
+        self.assertEqual(owner.resolve(result['record']['ref']), result['record']['payload'])
+        self.assertEqual(result['publication'], owner.publication())
+        self.assertEqual(result['publication']['payload']['state'], 'not-sent')
+        self.assertEqual(result['publication']['payload']['source'], result['record']['ref'])
+        self.assertEqual(owner.history()[-1]['type'], 'binding')
+        for field in ('_current','_lifecycle','_lease','_holder_binding','_use','_use_obligation','_cleanup_obligation','_claims','_history'):
+            self.assertEqual(owner.snapshot()[field], before[field], field)
+        view = self.bound(owner); self.assertEqual(view['record'], result['record']); self.assertTrue(view['owner_cut_matches'])
+        self.assertTrue(owner.orphan_obligation()['outstanding']); self.assertIsNone(owner.outstanding())
+        for response in (prepared, result, view):
+            self.assertFalse(response['admission_allowed']); self.assertFalse(response['dispatch_allowed'])
+            self.assertTrue(all(value is False for value in response['grants'].values()))
+
+    def test_41_owned_proposal_and_closed_required_governed_route(self):
+        owner = self.knowledge_owner(); before = owner.snapshot(); original = self.proposal(owner)['proposal']
+        for field, value in [('key',{}),('attempt',owner.use_admission()['ref']),('bounds',{}),('action','merge'),
+                             ('command',{}),('resource',{}),('knowledge',{}),('source',c.digest('foreign')),
+                             ('inputs',{}),('original',{}),('basis_digest',c.digest('invented'))]:
+            bad = copy.deepcopy(original); bad[field] = value
+            self.reject_binding(owner, self.binding_event(owner, proposal=bad))
+        selections = []
+        for group, names in [('selection',r.SELECTION_FIELDS),('route',r.ROUTE_FIELDS)]:
+            for name in names:
+                for value in (None, 'not-applicable', {'kind':'private-endpoint'}):
+                    selection = self.binding_selection(); (selection if group=='selection' else selection['route'])[name]=value
+                    selections.append(selection)
+                selection = self.binding_selection(); (selection if group=='selection' else selection['route']).pop(name)
+                selections.append(selection)
+        selection = self.binding_selection(); selection['extra'] = True; selections.append(selection)
+        for selection in selections:
+            with self.assertRaises(r.ERRORS):self.proposal(owner, selection)
+        for bare in (self.owner(), self.ready_cleanup()):
+            with self.assertRaises(r.ERRORS):self.proposal(bare)
+        self.assertEqual(owner.snapshot(), before)
+
+    def test_42_independent_binding_identity_route_command_and_read_guards(self):
+        owner = self.knowledge_owner()
+        for role, predicates in r.BINDING_SOURCE_PREDICATES.items():
+            for field in [*predicates, 'current', 'allowed', 'issuer', 'proposal', 'key', 'inputs', 'source']:
+                packet = self.binding_event(owner); row = packet['request'][role+'_source']; body=copy.deepcopy(row['payload'])
+                if field in predicates:body['predicates'][field]=False
+                else:body[field]=False if field in ('current','allowed') else {} if field in ('key','inputs') else 'untrusted'
+                packet['request'][role+'_source'] = c.record(row['ref']['kind'],row['ref']['id'],body)
+                packet['authorization'] = self.cleanup_permission(owner, packet)
+                self.reject_binding(owner, packet)
+        packet = self.binding_event(owner)
+        for read in (False, True):
+            payload = owner.cleanup_read_payload(packet) if read else owner.cleanup_authorization_payload(packet['request'])
+            for predicate in payload['predicates']:
+                for denied in (False, 1):
+                    changed=copy.deepcopy(payload); changed['predicates'][predicate]=denied
+                    row=c.record('workspace-cleanup-authorization',c.digest([r.CLEANUP_VERSION,'read',changed] if read else [r.CLEANUP_VERSION,changed]),changed)
+                    bad=copy.deepcopy(packet)
+                    if not read:bad['authorization']=row
+                    self.reject_binding(owner,bad,row if read else None)
+
+    def test_43_one_binding_claim_exact_replay_and_cross_operation_collisions(self):
+        owner = self.knowledge_owner()
+        for identity in [owner._completion_final['identity'],owner._cleanup_final['identity'],*owner._claims]:
+            self.reject_binding(owner, self.binding_event(owner, identity=identity))
+        observation = self.knowledge_event(owner); self.knowledge(owner, observation)
+        self.reject_binding(owner, self.binding_event(owner, identity=observation['request']['idempotency']))
+        packet = self.binding_event(owner); stale_read=self.cleanup_permission(owner,packet,True)
+        first=self.bind(owner,packet); saved=owner.snapshot()
+        self.reject_binding(owner,packet,stale_read)
+        replay=self.bind(owner,packet); self.assertTrue(replay['historical']); self.assertFalse(replay['fresh'])
+        self.assertEqual(replay['record'],first['record']); self.assertEqual(owner.snapshot(),saved)
+        self.reject_binding(owner,self.binding_event(owner,identity='another-id'))
+        changed=copy.deepcopy(packet); changed['request']['proposal']['selection']['endpoint']=self.binding_selection()['actor']
+        changed['authorization']=self.cleanup_permission(owner,changed); self.reject_binding(owner,changed)
+        duplicate=self.knowledge_event(owner,identity=packet['request']['idempotency'])
+        self.reject_knowledge(owner,duplicate)
+        self.reject_cleanup(owner,self.cleanup_event(owner,identity=packet['request']['idempotency']))
+        native=self.use_fixtures.use_event(owner,packet['request']['idempotency'],revoke=True)
+        with self.assertRaises(r.ERRORS):owner.revoke(native)
+        self.assertEqual(owner.snapshot(),saved)
+
+    def test_44_current_drift_late_knowledge_and_fresh_read_do_not_reissue(self):
+        owner=self.knowledge_owner(); packet=self.binding_event(owner)
+        selection=self.binding_selection(); read=self.binding_read(owner,owner.cleanup_binding_proposal_read_payload(selection))
+        self.knowledge(owner)
+        self.reject_binding(owner,packet)
+        with self.assertRaises(r.ERRORS):owner.cleanup_binding_proposal(selection,read)
+        packet=self.binding_event(owner); first=self.bind(owner,packet)
+        read=self.binding_read(owner,owner.cleanup_executor_binding_read_payload())
+        self.knowledge(owner,self.knowledge_event(owner,'ct134-reconcile',outcome='failed'))
+        with self.assertRaises(r.ERRORS):owner.cleanup_executor_binding(read)
+        view=self.bound(owner); self.assertFalse(view['owner_cut_matches']); self.assertEqual(view['record'],first['record'])
+        self.assertEqual(view['record']['payload']['proposal']['resource']['generation'],'3')
+        self.assertEqual(owner.resource()['lease']['payload']['generation'],'4')
+        oldview=copy.deepcopy(view)
+        self.knowledge(owner,self.knowledge_event(owner,'ct134-late',observation=self.protected_observation(owner,'succeeded','2')))
+        view=self.bound(owner); self.assertEqual(view,oldview); self.assertTrue(owner.cleanup_knowledge()['cut_unreconciled'])
+        replay=self.bind(owner,packet); self.assertEqual(replay['record'],first['record']); self.assertTrue(replay['historical'])
+        self.assertTrue(owner.orphan_obligation()['outstanding']); self.assertFalse(view['admission_allowed'])
+
+    def test_45_binding_atomic_faults_and_complete_seven_event_raw_restoration(self):
+        for fault in ('before-commit','after-commit'):
+            owner=self.knowledge_owner(); packet=self.binding_event(owner); before=owner.snapshot()
+            with self.assertRaises(r.SimulatedCrash) as caught:self.bind(owner,packet,fault)
+            self.assertEqual(caught.exception.committed,fault=='after-commit')
+            if fault=='before-commit':self.assertEqual(owner.snapshot(),before); self.assertIsNone(self.bound(owner))
+            else:self.assertIsNotNone(self.bound(owner)); self.assertEqual(owner.history()[-1]['type'],'binding')
+            result=self.bind(owner,packet); self.assertEqual(result['historical'],fault=='after-commit')
+        self.knowledge(owner)
+        self.knowledge(owner,self.knowledge_event(owner,'ct134-max-reconcile',outcome='unknown'))
+        self.knowledge(owner,self.knowledge_event(owner,'ct134-max-late',observation=self.protected_observation(owner,'failed','2')))
+        history=owner.history(); self.assertEqual(len(history),7)
+        restored=r.Model(copy.deepcopy(self.source),r.contract_inputs(),copy.deepcopy(history))
+        self.assertEqual(restored.snapshot(),owner.snapshot()); self.assertEqual(self.bound(restored),self.bound(owner))
+        self.assertEqual(len(restored.use_history()),5)
+        changed=copy.deepcopy(history); changed[3]['result']['record']['payload']['proposal']['action']='merge'
+        for bad in (changed,history[:3]+list(reversed(history[3:])),history+[history[-1]]):
+            with self.assertRaises(r.ERRORS):r.Model(copy.deepcopy(self.source),r.contract_inputs(),bad)
+
+    def test_46_binding_read_predicates_detachment_and_hidden_typed_seals(self):
+        owner=self.knowledge_owner(); self.bind(owner); before=owner.snapshot()
+        payload=owner.cleanup_executor_binding_read_payload()
+        for predicate in payload['predicates']:
+            changed=copy.deepcopy(payload); changed['predicates'][predicate]=False
+            with self.assertRaises(r.ERRORS):owner.cleanup_executor_binding(self.binding_read(owner,changed))
+        for field in ('command','resource','knowledge','executor_binding','inputs'):
+            changed=copy.deepcopy(payload); changed[field]={}
+            with self.assertRaises(r.ERRORS):owner.cleanup_executor_binding(self.binding_read(owner,changed))
+        for value in (self.bound(owner)['record'],self.bound(owner)['grants'],self.proposal(owner)['proposal'],owner.history()):
+            value.clear(); self.assertEqual(owner.snapshot(),before)
+        for value in ({},[],False,1):
+            changed=copy.deepcopy(owner); changed._cleanup_binding_final=value
+            with self.assertRaises(r.ERRORS):self.bound(changed)
+        read=self.binding_read(owner,owner.cleanup_executor_binding_read_payload()); read['ref']['digest']=c.digest('wrong')
+        with self.assertRaises(r.ERRORS):owner.cleanup_executor_binding(read)
+        self.assertEqual(owner.snapshot(),before)
+
+    def test_47_failed_identity_reuse_and_immutable_source_replay_binding(self):
+        owner=self.knowledge_owner(); packet=self.binding_event(owner)
+        bad=copy.deepcopy(packet); bad['request']['route_source']['payload']['current']=False
+        row=bad['request']['route_source']; bad['request']['route_source']=c.record(row['ref']['kind'],row['ref']['id'],row['payload'])
+        bad['authorization']=self.cleanup_permission(owner,bad); self.reject_binding(owner,bad)
+        first=self.bind(owner,packet); saved=owner.snapshot()
+        changed=copy.deepcopy(packet); row=changed['request']['identity_source']; body=copy.deepcopy(row['payload']); body['current']=False
+        changed['request']['identity_source']=c.record(row['ref']['kind'],row['ref']['id'],body)
+        changed['authorization']=self.cleanup_permission(owner,changed); self.reject_binding(owner,changed)
+        replay=self.bind(owner,packet)
+        self.assertEqual(replay['record'],first['record']); self.assertTrue(replay['historical'])
+        self.assertEqual(owner.snapshot(),saved)

@@ -1,5 +1,6 @@
 """Immutable source inputs for the finite BP04 completion profile."""
 FILES = {'spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0028/verify_revision.py': 'a305d075a140383341b1acd7be73c7de97322d3e24e6b7aefef7cb47d035b446',
+ 'spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0029/verify_revision.py': '3a9745816fc33da46db7c3520a1325c4478feb24cdac93d6caa2c5f05966d49c',
  'spec/contract/candidates/completion_publication_v1/ENCODING.md': '8ad9f6083d52a8dca1080f833c4502b2732a46b0cc86757e0d189dfeade0740e',
  'spec/contract/candidates/completion_publication_v1/README.md': 'cf714b52f725654adcd8703335c8dcbd2afa263d01db7b30044af751bad8eaab',
  'spec/contract/candidates/completion_publication_v1/native_profile.py': 'ee53a5261aa61a6ff58a620d0c528cc3820ca2ad032d5c9bbdfd2d9c9635d28c',

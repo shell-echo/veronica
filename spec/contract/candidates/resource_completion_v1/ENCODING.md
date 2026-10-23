@@ -5,8 +5,9 @@ by the immutable shared helper. Complete CT126 history remains at most18;
 original raw26/64KiB and native512KiB/48records/8MiB bounds remain. The original
 BP04 namespace/plan/allocation/use prefix has4 entries, or5 with one revoke.
 Any validated Context-observed revoke tail is included in that actual prefix.
-The separately bounded successor tail has at most6 typed event/result entries:
-one original revoke, one settlement, one cleanup, at most2 observations and one reconciliation. Each segment retains native canonical
+The separately bounded successor tail has at most7 typed event/result entries:
+one original revoke, one settlement, one cleanup, at most2 observations, one
+reconciliation and one technical executor Binding. Each segment retains native canonical
 bounds; no larger aggregate primitive limit is introduced.
 
 Settlement fields are closed: operation/idempotency/attempt/completion/use/work/
@@ -109,7 +110,7 @@ knowledge is unknown/cut_unreconciled, while historical lifecycle/decision
 bytes stay intact. Only a later qualified profile can issue another resolution.
 
 At most2 observations and1 reconciliation are admitted, giving6 separately bounded
-tail events with the original3. Complete raw recovery replays every typed commit
+tail events with the original3, plus the separately bounded Binding event below. Complete raw recovery replays every typed commit
 and compares exact outcomes. Exact same-ID retries return historical knowledge under fresh read, without
 another event. Cross-ID duplicate observations reject without claiming the rejected
 ID; after a first distinct valid submission, that ID cannot bind another event. Changed
@@ -138,7 +139,8 @@ Original command predecessor fence, issued attempt fence and newer current fence
 remain distinct. The content Digest identifies this projection only; no resource
 mapping, dispatch identity, permission, idempotency claim or physical provenance
 is derived from it. Fresh authorization is required after knowledge/current changes.
-The successor tail stays6 and original BP04 history5; all native/raw limits remain.
+This read adds no event; the current tail is7 including Binding and original BP04
+history remains5; all native/raw byte/depth limits remain.
 
 The response marks preparation_only and retained orphan, with dispatch_allowed,
 physical_cleanup, physical_fenced, reuse_allowed and every generic grant false.
@@ -146,3 +148,50 @@ It cannot prove admission, possible dispatch, operation outcome or scope-wide
 fencing. Source/currentness authentication is still a protected serial fixture
 premise. Actual executor/result producer and their authentication, dispatch
 recording, effect/fence ordering and durable replay must precede physical writes.
+
+## Cleanup executor Binding transaction and read
+
+The component explicitly locks accepted r29 and additionally verifies the unchanged
+r28/r27 upstream closure. Existing73 source pins are unchanged; the r29 verifier
+pin is added. This is one updated unissued private profile, with no historical
+input adapter or migration of upstream components.
+
+Selection is closed to actor, protected endpoint, authentication/authority/policy
+refs and a closed five-ref route. Every ref passes the existing native ref schema
+and exact kind check; no null/inapplicable route branch exists. The proposal binds
+the complete original cleanup command and attempt, stable key/Workspace, exact
+allocation/holder/ownership/use provenance, bounded retirement action, owned
+negative lifecycle/Lease/fence and observation/resolution/obligation cut. Its basis
+Digest is derived from the existing dispatch basis; a hash supplies no authority.
+Expected fixed-query read payloads bind the complete selection and current owner
+cut. The proposal is not persisted and confers no grant.
+
+The request has only operation/idempotency/proposal/identity_source/route_source;
+operation is bind-workspace-cleanup-executor. The existing closed command/read
+envelope binds the full request and exact component source/input Digest. Independent
+protected identity and route assertion records bind the full proposal Digest, key,
+source and component inputs, exact issuer, current/allowed and all role predicates.
+They are fixture premises supplied independently, not facts produced by BP04 or
+physical source authentication. Binding-creation authorization is purpose-bound;
+it cannot stand in for final effect authorization.
+
+One immutable workspace-cleanup-executor-binding identity binds the stable key and
+original attempt. Its payload retains the complete proposal and all three exact
+command/source authorization refs. A single staged BP04 commit adds this row's
+claim/index, typed binding event/result, immutable reference bindings and not-sent
+publication intent. Same-ID full-event Digest and fresh read permit historical
+return; changed payload or another ID cannot reissue. Accepted Binding IDs cannot
+be reused by native revoke, settlement, cleanup or knowledge operations; rejected
+IDs are not reserved. Existing native records/current/claims and knowledge3 remain
+unchanged; the new Binding claim has a distinct same-owner slot.
+
+Read payloads include the committed Binding claim, so preissuance reads become
+stale after commit. The getter checks current read and returns the immutable row;
+owner_cut_matches compares the original proposal to today's owner-derived proposal.
+It does not establish external route/policy currentness or physical authentication.
+Reconciliation/late observations preserve historical Binding bytes and require fresh
+reads; no permission, admission, dispatch, orphan completion or reuse follows.
+The seven-entry complete raw tail replays every commit and exact outcome. The
+original history5 and all primitive size/depth bounds remain intact. Durable
+cross-process concurrency, final authorization/admission and physical enforcement
+are outside this serial reference candidate.

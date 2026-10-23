@@ -1,5 +1,8 @@
 # Veronica 项目状态
 
+[CT124 Context completion Execution 发布](plans/CT124_CONTEXT_COMPLETION_PUBLICATION.md)
+`in_progress / completion-publication-implementation`：核对已确认 CT123 仅有 completion／未发送 intent，三个义务仍未关闭；有限范围为完整来源到原 CT30 Execution 映射、发布 attempt 与 ack；真实构造证实 BP04 目的受原生 owner-role 限制，保留后继，后继单独接 Inbox／owner 义务收敛。当前尚未完成实现／验证／双审，不声称物理送达或 fencing。
+
 [CT123 受保护 Context merge 边界](plans/CT123_PROTECTED_CONTEXT_BOUNDARY.md)
 `accepted / context-boundary-model-closed`：同一CT120 Context owner已真实消费CT122 work／use来源，联合精确active／完整merge双摘要／current holder／Binding／ownership／Lease／Token与本地已安装fence，复用原CT07 reducer原子提交原生merge／head、consumed assignment、隐藏ref／replay知识、幂等、completion知识与未发送intent。显式本地fence与Context revoke分别同序；fence／revoke先发生则不写，merge先发生保留事实，历史仅按独立current read授权返回fresh=False。最终当前／无Git完整各20/20、原CT07定向3/3在未变native范围复用；七文件冻结／50锁／95导出，旧CT12220/20、CT12120/20、CT12022/22、CT11922/22、CT11822/22、CT11735/35仅按未变范围复用。精确候选独立双审各P1/P2/P3=0/0/0，主会话核对最终组合，实现／源码审查剩余0；源码接受与实际Git交付分开。本片是串行参考模型，physical_fenced=False；无live write／外部物理认证／多端点ack，三义务仍未收敛，后继核对completion投递与真实物理边界。
 

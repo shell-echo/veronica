@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT124 Context completion Execution 发布](CT124_CONTEXT_COMPLETION_PUBLICATION.md)
+`in_progress / completion-publication-implementation`：核对已确认 CT123 仅有 completion／未发送 intent，三个义务仍未关闭；有限范围为完整来源到原 CT30 Execution 映射、发布 attempt 与 ack；真实构造证实 BP04 目的受原生 owner-role 限制，保留后继，后继单独接 Inbox／owner 义务收敛。当前尚未完成实现／验证／双审，不声称物理送达或 fencing。
+
 [CT123 受保护 Context merge 边界](CT123_PROTECTED_CONTEXT_BOUNDARY.md)
 `accepted / context-boundary-model-closed`：同一Context owner复用原生merge／隐藏状态，精确active／work／use／命令与current holder／fence绑定后原子消费assignment／head／幂等／completion intent；独立Context revoke和本地fence先后序、历史read／fresh分离已验证。当前／无Git完整各20/20、原CT07定向3/3在未变native范围复用，七文件冻结／50锁／95导出，旧CT117—122仅按未变源范围复用；独立双审各0/0/0，主会话核对组合，实现／源码审查剩余0。源码接受与Git交付分开；仅本地串行模型，物理认证／多端点fence、completion跨owner投递／义务收敛和完整暂停仍开放。
 

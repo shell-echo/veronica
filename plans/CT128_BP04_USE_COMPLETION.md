@@ -89,7 +89,12 @@ First prove actual complete pending/allocation/active/work/use/Context merge ->
 protected Resource Inbox -> inherited BP04 settlement, without positive mocks.
 Validate atomic status/receipt/watermark/intent and retained orphan/foreign facts
 before expanding. Freeze all six new files for full current and scoped no-Git
-component runs. Include real CT127 Execution settlement as an independent foreign
+component runs. If only one test method's incorrect fixture is corrected, compare
+all product bytes, fixture helpers and every test method AST. Already passed
+unchanged methods retain their narrow evidence; rerun the corrected method and
+all unrun methods plus the actual first chain on both roots. Record the original
+failed whole runs, actual supplemental exits and exact overlap explicitly; never
+call this a successful fresh whole20 run. Include real CT127 Execution settlement as an independent foreign
 owner check, both revoke/settle orders, exact current/holder/fence bindings,
 every independent BP03 predicate, native guards/writer/technical fencing,
 authorization identity/rebinding, exact/duplicate/conflicting retries, fault
@@ -129,6 +134,14 @@ explicit commit/indexed slice; never rewrite shared history.
 
 ## Deviations and remaining risks
 
-No deviation currently recorded. Protected complete cuts, independent BP03
+The first two whole runs failed at a negative technical-fencing fixture after12
+actual passes. A new technical Lease generation with a new token is valid; only
+same-known-generation token rebinding or a generation below an observed high
+water is refused. Correct that one method, retain a positive new-generation case,
+and reuse the unchanged12 only after byte/AST/call-chain comparison. Supplemental
+coverage is9 methods (corrected12 through19 plus repeated actual00), overlap1,
+for all20 unique methods per root. Product and shared fixture helpers are unchanged;
+failed whole runs are preserved, never counted as passing. Native targeted6 is
+reused only for unchanged upstream/tool scope. Protected complete cuts, independent BP03
 assertions and delivery evidence are serial fixture premises. Implementation,
 validation, exact candidate reviews and actual Git delivery remain pending.

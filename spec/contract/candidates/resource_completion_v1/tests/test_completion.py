@@ -237,7 +237,14 @@ class CompletionTests(unittest.TestCase):
     def test_12_native_destination_guards_and_technical_fencing_stay_independent(self):
         for role in p.ROLE_MAP:
             owner=self.owner();self.reject(owner,event(owner,guard_edits={role:dict(state='revoked')}))
-        owner=self.owner();self.reject(owner,event(owner,guard_edits={'lease':dict(generation=2,token='wrong')}))
+        owner=self.owner();self.reject(owner,event(owner,guard_edits={'lease':dict(generation=1,token='wrong')}))
+        owner=self.owner();packet=event(owner,guard_edits={'lease':dict(generation=2,token='lease-resource-2')})
+        self.assertTrue(self.settle(owner,packet)['resource_obligation_settled'])
+        owner=self.owner();packet=event(owner)
+        lease=next(row for row in packet['inbox']['database']['records'] if row['payload']['role']=='lease')
+        payload=dict(lease['payload'],generation=2,token='lease-resource-2')
+        packet['inbox']['database']['records'].append(c.record('guard',lease['ref']['id'],payload,'100'))
+        self.reject(owner,reauthorize(owner,packet))
         owner=self.owner();packet=event(owner);packet['inbox']['database']['current']=[]
         self.reject(owner,reauthorize(owner,packet))
 

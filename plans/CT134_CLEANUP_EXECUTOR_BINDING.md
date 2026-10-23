@@ -2,7 +2,7 @@
 
 ## Status and ownership
 
-`in_progress / cleanup-executor-binding`. Main owns audit, design, implementation,
+`accepted / cleanup-executor-binding-closed`. Main owns audit, design, implementation,
 integration and acceptance and is the sole writer. Two uninvolved read-only
 implementation_agent reviewers independently review exact committed candidates.
 No child delegation. Local commit and push to the current branch are authorized.
@@ -124,7 +124,33 @@ commit/indexed slice, never accepted-byte mutation or shared-history rewriting.
 
 ## Results, deviations and remaining work
 
-Audit and finite scope selected; implementation/verification/review pending. Actual
-BP03 cleanup source/authorization, BP02 route producers, final authorization,
-separate admission, possible-dispatch recording, endpoint authentication/fencing,
-late physical outcomes and orphan closure/reuse remain independent successor work.
+The same BP04 reference owner now derives the exact cleanup proposal, consumes
+independent command/read and protected identity/route inputs, and commits one
+immutable technical Binding, unique claim, ordered tail and unsent intent. The
+separate protected reader exposes the committed record and owner-cut match only.
+The seven-event successor tail restores through the real owner operations; all
+original native/history/knowledge limits and all zero-grant boundaries remain.
+
+Current and scoped no-Git roots each passed the selected16/48 methods: new40-47
+and affected original00/06/13/16/25/34/38/39. Actual child, launcher and coordinator
+exits are0. Both independent postrun source, accepted r29/r28/original r27 and
+admitted-tool checks passed. Six component files and the134-file tested export
+were checked; original40 method ASTs and73 pins remain unchanged, with only the
+r29 verifier pin added for74. This is not a full48/native-suite rerun. The initial
+interrupted diagnostic contributes no pass. Final report-only export refresh
+changes five reports and preserves the other129 files and all tested source.
+
+Two uninvolved read-only reviewers independently accepted the exact source
+candidate, each P1/P2/P3=0/0/0, with zero writes and all own commands ended. Main
+checked the combined diff, call/commit/replay path, assertions, raw logs and locks.
+No required finding or scope deviation remains. The aggregate BP02 fixture premise
+is clarified in [the review](contract_foundation/CT134_REVIEW.md): each independent
+owner fact must already have been verified; a label/digest cannot authenticate it.
+Final five-report review verifies preservation of tested source and evidence;
+actual authorized Git delivery is separately checked in the task context.
+
+Actual BP03 cleanup identity/action authorization and BP02 route producers,
+current-source authentication, final effect authorization, separate admission,
+possible-dispatch recording, endpoint authentication/fencing, physical outcomes
+and orphan closure/reuse remain independent successor work. This slice does not
+qualify a complete Contract, Application, full pause or higher maturity.

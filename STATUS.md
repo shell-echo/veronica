@@ -1,7 +1,7 @@
 # Veronica 项目状态
 
 [CT134 清理执行者技术 Binding](plans/CT134_CLEANUP_EXECUTOR_BINDING.md)
-`in_progress / cleanup-executor-binding`：在既有BP04 owner内接入r29的精确提案、独立受保护输入复核及一次技术Binding提交／读取；外部BP03／BP02来源仍为明确测试前提，准入和物理执行不在本片。
+`accepted / cleanup-executor-binding-closed`：同一BP04 owner已接入r29下的精确清理提案、独立BP03命令／当前read及受保护身份／路由输入，原子提交一次技术Binding、唯一claim、tail与未发送intent；独立读取返回原记录及owner cut匹配，不证明外部当前性，全部grants为false。当前／无Git各16/48定向通过（8新＋8原），子／运行器／协调器与双端独立最终来源／r29／r28／r27／工具检查均0；6文件冻结／134导出核对，原40方法AST／73锁不变，新增r29 verifier锁共74。精确源码独立双审各0/0/0，主会话核对组合；五报告收口保持受测源码，最终报告复核和实际Git交付另核。BP02聚合断言仅为各owner事实已分别验证的受保护fixture前提；真实BP03／BP02生产者、最终授权、独立清理准入、物理派发／认证／fence、orphan关闭与复用仍开放。
 
 [CT133 r29 正式接受](plans/CT133_R29_BLUEPRINT_ACCEPTANCE.md)
 `accepted / r29-blueprint-acceptance-closed`：已按所有者委托先固定包外信任再发行精确r29接受记录，16原文件／60项ADR保持；当前／无Git／原r28共3次正向退出0，25项负向按原因拒绝，17文件冻结／18文件导出核对。精确源码独立双审各0/0/0，主会话核对组合；五报告收口保持受测包与信任／选择，最终报告复核及实际Git交付另核。既有r27／r28 Contract锁不迁移，真实执行／认证／物理fencing、orphan关闭和更高成熟度仍开放。
@@ -96,7 +96,7 @@
 [CT103 保护性暂停 intent 生命周期整合](plans/CT103_UNIFIED_PROTECTIVE_INTENT_LIFECYCLE.md)
 `accepted / unified-intent-lifecycle-closed`：CT99—102 已归并到 `protective_intent_v1` 的单一原生 owner／journal，四套旧实现已移除，无历史兼容壳。当前／无 Git 均由15项原有通过与1项完整补测组成16项有效覆盖；补测父进程／协调器0，原全组单一断言拼写失败保留，未称为最终全组重跑。原 CT30／CT07 冒烟各5/5在原范围复用；独立双审均P1/P2/P3=0/0/0。19完整段在16MiB内，原生权限／事务／11项读取谓词保持；三个阶段完成，本切片剩余0项。物理 owner fencing、暂停完成、完整来源集合及完整 Run／全局最新性仍开放。
 
-> 最后更新：2026-10-23
+> 最后更新：2026-10-24
 
 [CT102 已消费保护性暂停请求的最小客户端观察](plans/CT102_PROTECTIVE_PROGRESS_CLIENT_OBSERVATION.md)
 实现归并：本项私有实现由 CT103 的 `protective_intent_v1` 统一替代；以下验收数字保留原范围，当前组合以 CT103 为准。

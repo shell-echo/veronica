@@ -1,4 +1,5 @@
 """Actual Context source, independent destination publication, no obligation shortcut."""
+import ast
 import copy
 import unittest
 import validate_completion as v
@@ -27,7 +28,11 @@ class CompletionTests(unittest.TestCase):
         cls.native_result = cls.context.consume(copy.deepcopy(cls.consume))
         cls.source = dict(source=copy.deepcopy(cls.context._boundary_source),
                           inputs=b.contract_inputs(), history=cls.context.history())
-        cls.material = v.materialize(cls.source)
+        bounds = cls.context.facts()['active']['payload']['bounds']
+        # Independent BP03 fixture binds the actual producer result; Model still
+        # reconstructs the complete source itself rather than accepting this view.
+        cls.material = dict(key=cls.context.key(), completion=cls.native_result['completion'],
+                            lineage=bounds['lineage'], actor=bounds['actor'], source=c.digest(v.basis(cls.source)))
         cfg = v.launcher.publication_fixtures().config()
         cfg['streams'] = p.ordered([dict(id='context', owner=v.SOURCE)] +
             [dict(id=name, owner=owner) for name, owner in v.DESTINATIONS.items()])
@@ -38,6 +43,7 @@ class CompletionTests(unittest.TestCase):
         cls.bridge = c.record('completion-publication-binding', v.bridge_id(cls.material['key']),
                               v.bridge_payload(cls.material, cfg))
         cls.base = v.Model(cls.source, cfg, cls.bridge, v.contract_inputs())
+        cls.material = copy.deepcopy(cls.base._material)
 
     def owner(self):
         return v.clone(self.base)
@@ -76,8 +82,8 @@ class CompletionTests(unittest.TestCase):
             self.assertEqual(row['consumer'], v.DESTINATIONS[name])
             self.assertLessEqual(len(raw), 4096)
         rows = owner._publication.records()
-        self.assertEqual(sum(row['ref']['kind'] == 'outbox' for row in rows), 1)
-        self.assertEqual(len({row['payload']['ordering_key'][-1] for row in rows if row['ref']['kind'] == 'outbox'}), 1)
+        self.assertEqual(sum(row['ref']['kind'] == 'outbox' for row in rows), 2)
+        self.assertEqual(len({row['payload']['ordering_key'][-1] for row in rows if row['ref']['kind'] == 'outbox'}), 2)
 
     def test_unknown_and_late_receipts_preserve_attempt_knowledge(self):
         owner = self.owner()
@@ -237,6 +243,8 @@ class CompletionTests(unittest.TestCase):
         owner = self.owner()
         entry = self.mapping(owner)
         self.ack(owner, self.publish(owner, entry))
+        resource_entry = self.mapping(owner, 'resource')
+        self.ack(owner, self.publish(owner, resource_entry))
         history = owner.history()
         restored = v.Model(self.source, self.config, self.bridge, v.contract_inputs(), history)
         self.assertTrue(p.same_state(owner.snapshot(), restored.snapshot()))
@@ -295,7 +303,7 @@ class CompletionTests(unittest.TestCase):
 
     def test_source_history_config_and_native_raw_limits_preflight(self):
         with self.assertRaises(v.ERRORS):
-            v.Model(self.source, self.config, self.bridge, v.contract_inputs(), [None]*8)
+            v.Model(self.source, self.config, self.bridge, v.contract_inputs(), [None]*15)
         source = copy.deepcopy(self.source)
         source['history'] = [None]*6
         with self.assertRaises(v.ERRORS):
@@ -304,10 +312,9 @@ class CompletionTests(unittest.TestCase):
         source['history'][0]['unexpected'] = 'x'*65537
         with self.assertRaises(v.ERRORS):
             v.source_bytes(source)
-        config = copy.deepcopy(self.config)
-        config['streams'] = p.ordered(config['streams'] + [dict(id='resource', owner='BP04-ResourceLifecycle')])
-        with self.assertRaises(p.Rejection) as caught:
-            p.Model(config)
+        original = v.launcher.original_publication()
+        with self.assertRaises(original.Rejection) as caught:
+            original.Model(copy.deepcopy(self.config))
         self.assertEqual(caught.exception.code, 'owner-role')
         owner = self.owner()
         event = envelope(owner)
@@ -315,3 +322,151 @@ class CompletionTests(unittest.TestCase):
         self.reject(owner, event)
         with self.assertRaises(v.ERRORS):
             owner.prepare('foreign')
+
+    def test_native_specialization_is_one_ast_condition_and_keeps_protocol(self):
+        profile = v.launcher.native_profile()
+        original = v.launcher.original_publication()
+        raw = v.launcher.loader.checked(v.launcher.REPO/profile.BASE_PATH, profile.BASE_SHA)
+        tree, proof = profile.specialize(ast.parse(raw))
+        before = next(n for n in ast.parse(raw).body if isinstance(n, ast.ClassDef) and n.name == 'Model')
+        after = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == 'Model')
+        originals = {n.name: n for n in before.body if isinstance(n, ast.FunctionDef)}
+        changed = [n.name for n in after.body if isinstance(n, ast.FunctionDef) and
+                   ast.dump(n, include_attributes=False) != ast.dump(originals[n.name], include_attributes=False)]
+        self.assertEqual(changed, ['__init__'])
+        for name in ('_guards', '_outbox', '_knowledge', '_execute', '_integrity', '_accept', 'apply'):
+            self.assertEqual(getattr(p.Model, name).__code__.co_code,
+                             getattr(original.Model, name).__code__.co_code)
+        self.assertEqual(p.ROLE_MAP, original.ROLE_MAP)
+        self.assertEqual(p.Schemas().validator.schema, original.Schemas().validator.schema)
+        self.assertIs(p.Model._integrity.__globals__['Model'], p.Model)
+        self.assertIsNot(p.Model, original.Model)
+        self.assertTrue(proof['other_ast_unchanged'])
+        self.assertNotEqual(proof['base_ast'], proof['qualified_ast'])
+
+    def test_native_qualification_refuses_raw_hash_and_gate_drift(self):
+        profile = v.launcher.native_profile()
+        raw = v.launcher.loader.checked(v.launcher.REPO/profile.BASE_PATH, profile.BASE_SHA)
+        for bad in (raw+b'\n', raw.replace(b"'owner-role'", b"'other-owner'")):
+            with self.assertRaises(RuntimeError):
+                profile.build(bad, v.launcher.REPO/profile.BASE_PATH, v.launcher.publication_launcher())
+        for replacement in ('True', 'False'):
+            changed = ast.parse(raw)
+            init = next(n for cl in changed.body if isinstance(cl, ast.ClassDef) and cl.name == 'Model'
+                        for n in cl.body if isinstance(n, ast.FunctionDef) and n.name == '__init__')
+            call = next(n for n in ast.walk(init) if isinstance(n, ast.Call) and len(n.args) == 2 and
+                        isinstance(n.args[1], ast.Constant) and n.args[1].value == 'owner-role')
+            call.args[0] = ast.parse(replacement, mode='eval').body
+            with self.assertRaises(RuntimeError):
+                profile.specialize(changed)
+        changed = ast.parse(raw)
+        init = next(n for cl in changed.body if isinstance(cl, ast.ClassDef) and cl.name == 'Model'
+                    for n in cl.body if isinstance(n, ast.FunctionDef) and n.name == '__init__')
+        init.body.append(ast.parse(profile.OWNER_GATE).body[0])
+        with self.assertRaises(RuntimeError):
+            profile.specialize(changed)
+
+    def test_resource_registration_rejects_role_alias_and_outgoing_routes(self):
+        for owner in ('BP03-Authorization', 'BP03R2-DataHandling', p.PUBLICATION, p.INBOX,
+                      'BP04-ResourceAlias'):
+            cfg = copy.deepcopy(self.config)
+            next(row for row in cfg['streams'] if row['id'] == 'resource')['owner'] = owner
+            cfg['streams'] = p.ordered(cfg['streams'])
+            with self.assertRaises(p.Rejection) as caught:
+                p.Model(cfg)
+            self.assertEqual(caught.exception.code, 'owner-role')
+        for edit in (lambda x: x.update(source='resource'),
+                     lambda x: x.update(destination='context'),
+                     lambda x: x.update(purpose='other purpose'),
+                     lambda x: x.update(external_idempotency=dict(kind='external-idempotency-contract',
+                                      id='exemption', revision='1', digest=c.digest(['exemption'])))):
+            cfg = copy.deepcopy(self.config)
+            edit(cfg['routes'][0]); cfg['routes'] = p.ordered(cfg['routes'])
+            with self.assertRaises(p.Rejection) as caught:
+                p.Model(cfg)
+            self.assertEqual(caught.exception.code, 'owner-role')
+        original = v.launcher.original_publication()
+        with self.assertRaises(original.Rejection) as caught:
+            original.Model(copy.deepcopy(self.config))
+        self.assertEqual(caught.exception.code, 'owner-role')
+
+    def test_resource_outbox_binds_actual_completion_and_retained_obligations(self):
+        owner = self.owner()
+        entry = self.mapping(owner, 'resource')
+        out = owner._publication.resolve(entry, 'outbox')
+        body = p.common.parse_json(bytes.fromhex(out['content_hex']))
+        self.assertEqual(out['consumer'], 'BP04-ResourceLifecycle')
+        self.assertEqual(out['source'], 'context')
+        self.assertEqual(out['destination'], 'resource')
+        self.assertEqual(out['sequence'], 1)
+        self.assertEqual(body['completion'], self.native_result['completion']['ref'])
+        self.assertEqual(body['consumed'], self.native_result['record']['ref'])
+        self.assertEqual(body['intent'], self.native_result['publication']['ref'])
+        self.assertEqual(body['allocation'], self.context.facts()['active']['payload']['allocation'])
+        self.assertEqual(body['resource_obligation'], self.context.facts()['resource_obligation']['ref'])
+        self.assertTrue(body['orphan_obligation'])
+        self.ack(owner, self.publish(owner, entry))
+        self.assertEqual(owner.knowledge()['routes']['resource']['publication'], 'succeeded')
+        self.assertTrue(all(value is False for value in owner.knowledge()['grants'].values()))
+        self.assertEqual(owner.knowledge()['obligations'], self.context.facts())
+
+    def test_both_routes_keep_unknown_and_late_receipts_independent(self):
+        owner = self.owner()
+        execution, resource = self.mapping(owner), self.mapping(owner, 'resource')
+        attempt = self.publish(owner, execution)
+        self.ack(owner, attempt, 'unknown')
+        other = self.publish(owner, resource)
+        self.ack(owner, other)
+        knowledge = owner.knowledge()['routes']
+        self.assertEqual(knowledge['execution']['publication'], 'unknown')
+        self.assertEqual(knowledge['resource']['publication'], 'succeeded')
+        self.assertNotEqual(knowledge['execution']['attempts'], knowledge['resource']['attempts'])
+        self.ack(owner, attempt)
+        self.assertEqual(owner.knowledge()['routes']['execution']['publication'], 'succeeded')
+        self.assertEqual(owner.knowledge()['routes']['resource']['publication'], 'succeeded')
+
+    def test_partial_fanout_failure_preserves_first_outbox_and_resource_retry(self):
+        owner = self.owner()
+        execution = self.mapping(owner)
+        event = envelope(owner, destination='resource')
+        before = owner.snapshot()
+        with self.assertRaises(v.SimulatedCrash) as caught:
+            owner.apply(event, 'before_commit')
+        self.assertFalse(caught.exception.committed)
+        self.assertTrue(p.same_state(before, owner.snapshot()))
+        self.assertEqual(owner.knowledge()['routes']['execution']['mapping']['outbox'], execution)
+        self.assertIsNone(owner.knowledge()['routes']['resource']['mapping'])
+        with self.assertRaises(v.SimulatedCrash) as caught:
+            owner.apply(event, 'after_commit')
+        self.assertTrue(caught.exception.committed)
+        self.assertTrue(owner.apply(event)['historical'])
+        self.assertEqual(len(owner.history()), 2)
+        self.assertEqual(len([row for row in owner._publication.records() if row['ref']['kind'] == 'outbox']), 2)
+        owner._publication._integrity()  # Uses specialized module-global Model, not original registration.
+
+    def test_cross_route_attempt_observation_and_issuer_cannot_substitute(self):
+        owner = self.owner()
+        execution, resource = self.mapping(owner), self.mapping(owner, 'resource')
+        attempt = self.publish(owner, execution)
+        edit = v.launcher.publication_fixtures().observation_fields(entry=resource, destination='resource')
+        self.reject(owner, envelope(owner, 'ack', attempt=attempt, observation_edit=edit))
+        event = envelope(owner, 'publish', entry=resource, issuer='BP04-ResourceLifecycle')
+        self.reject(owner, event)
+        event = envelope(owner, destination='resource')
+        event['request']['idempotency'] = owner.history()[0]['request']['idempotency']
+        event['payload_digest'] = c.digest(event['request'])
+        self.reject(owner, event)
+
+    def test_resource_inbox_denied_in_apply_and_before_source_restore(self):
+        owner = self.owner()
+        entry = self.mapping(owner, 'resource')
+        event = envelope(owner, 'receive', entry=entry)
+        self.reject(owner, event)
+        source = copy.deepcopy(self.source)
+        source['history'][-1]['request']['idempotency'] = 'invalid-source-command'
+        with self.assertRaises(v.ERRORS) as caught:
+            v.Model(source, self.config, self.bridge, v.contract_inputs(), [event])
+        self.assertEqual(caught.exception.code, 'completion-operation')
+        self.assertEqual(owner._publication.head('resource'), None)
+        self.assertEqual(owner._publication._finals, {})
+        self.assertEqual(owner._publication.watermark(v.route(self.native_result['completion']['ref'], 'resource')), None)

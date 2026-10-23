@@ -1,52 +1,58 @@
-# Context completion publication mapping
+# Context completion publication: Execution and Resource
 
-Private unissued reference profile under accepted
+Private unissued ct125 profile under accepted
 [r28](../../../blueprint/revisions/veronica-blueprint-kernel-v1-revision-0028/README.md),
-members01/02/08/11. Reuses actual [CT123 Context source](../workspace_boundary_v1/README.md)
-and unchanged [CT30 publication](../publication_v1/README.md); no copied message reducer.
+members01/02/08/11. The single existing completion mapper now serves both exact
+admission owners. This private input/route/command revision supersedes its earlier
+Execution-only encoding; no old private-format compatibility is supplied.
 
-`Model(source, config, bridge, contract_inputs(), history=())` accepts source exactly
-`{source, inputs, history}` for the original Context owner. It actually restores the
-complete source and requires consumed assignment/merged Workspace plus the original
-completion and unsent intent. Receipts cannot seed this source. The independently
-current normalized BP03 bridge binds native actor/lineage, exact completion and
-source commitments to CT30 typed transport config and this profile inputs. A name
-match is insufficient. Original per-action CT30 authorization, handling and technical
-publication Lease remain independently required. The bridge and all transport
-observations are protected fixture premises, not external authentication.
+`Model(source, config, bridge, contract_inputs(), history=())` restores actual
+[CT123 Context](../workspace_boundary_v1/README.md) from complete raw source, inputs
+and history. Require real consumed/merged completion, original unsent intent,
+active/work/use/command/Workspace and all three retained obligations. Caller rows,
+receipts and snapshots cannot seed this authority. Independently current normalized
+BP03 bridge joins source actor/lineage to the typed transport config/inputs; each
+native publication action still requires independent auth/handling/technical Lease.
+These are protected fixture premises, not authenticated network endpoints.
 
-`prepare(destination)` returns exact mapping command fields for `execution`. `apply(envelope, fail_at=None)` accepts only native CT30 `commit`,
-`publish`, `ack`, with before_commit/after_commit fault windows. Source stream owner
-is BP01-Context; the single destination is explicitly BP01-Execution, with exact
-route/ordering key/payload/idempotency.
-Each native mapping owner-state and its Outbox commit atomically. This owner-state
-is post-commit publication mapping knowledge, never a second Context assignment,
-Execution state or BP04 resource decision. The original CT30 owner-role rules reject BP04-ResourceLifecycle as a stream
-owner. BP04 destination adaptation remains a successor; no alias bypasses it.
-Missing mapping remains explicit knowledge, recoverable from exact raw history.
+Original [CT30](../publication_v1/README.md) excludes BP04 guard owners from stream
+registration. Its exact source and old callers stay unchanged. The isolated
+[native profile](native_profile.py) checks the pinned original bytes, locates the
+single exact constructor owner-role AST condition and specializes only that
+condition to a fixed r28 registration policy. Restoring that condition must yield
+the complete original AST. Schema, ROLE_MAP, all guards, protocol methods, retries,
+Outbox, receipt, native integrity and reconstruction stay unchanged. This is a
+qualified profile difference; original CT30 still rejects Resource registration.
+No copied reducer, global patch, owner alias or suppressed guard exception.
 
-The original CT123 merge/intent transaction precedes this mapping. This profile
-does not retroactively make its thin intent a full transactional Outbox, promise
-atomic source-Outbox delivery, or supply an automatic durable recovery scanner.
-Already merged with the route unmapped retains the unsent intent and unknown
-publication. That source-Outbox/recovery gap remains open alongside final Inbox.
+Registration is exactly context(BP01-Context), execution(BP01-Execution),
+resource(BP04-ResourceLifecycle), with two exact Context-originating routes/purposes.
+Resource is destination-only; Publication/Inbox/other guard owners and aliases
+remain ineligible. The isolated native class is a private primitive, not a generic
+admitted Resource state API. Only this wrapper is delivered; its apply/history
+boundaries allow commit/publish/ack and reject receive/consume before source replay.
+No native generic consumer state is claimed as a real BP04 domain successor.
 
-`knowledge()`, `snapshot()` and `history()` are detached reference-model knowledge.
-Per-attempt unknown/failed/success observations cannot substitute
-for one another. Exact replay adds no event; changed envelopes conflict. Native
-possibly-dispatched non-idempotent retry is blocked. Technical publication Lease
-is distinct from the Workspace write Lease and physical fence acknowledgement.
+`prepare('execution'|'resource')` returns exact mapping fields. `apply(envelope,
+fail_at=None)` reuses native transactions with before_commit/after_commit hooks.
+Each mapping owner-state/Outbox is atomic; two destination mappings are independent.
+Partial fanout, unknown/failed/conflicting per-attempt acknowledgement and missing
+mapping remain visible. Historical exact envelopes add no operation; changed
+payloads conflict, and possibly-dispatched non-idempotent retry remains blocked.
+`knowledge()`, `history()` and `snapshot()` are detached knowledge. Technical
+publication Lease is distinct from Workspace write Lease/fence.
 
-Work/use obligations and original orphan fact stay unchanged. No receive/consume,
-final Inbox, source watermark, semantic settlement, real physical delivery, new
-Workspace write, physical fencing or higher Contract/Application/Gate maturity is
-provided. Source histories/current decisions are complete protected serial fixture
-cuts, without global latestness, durable concurrency or real identity verification.
+Original Context merge/intent and later mapping are separate transactions. No
+original source-Outbox atomicity or automatic recovery scanner is delivered.
+Transport success is not final Inbox, work/use/orphan settlement, physical delivery,
+fencing, new Workspace permission or pause completion. No live transport/write,
+durable concurrency, real credential/Run-process attribution, global latestness
+or higher Contract/Application/Gate maturity. Three obligations remain outstanding.
 
 ```sh
 tools/contract/.venv/bin/python -I -S -B spec/contract/candidates/completion_publication_v1/run.py tests
 ```
 
-The launcher checks accepted r28, unchanged original r27 inputs and admitted tool
-closure before/after. No new dependency. See [encoding](ENCODING.md) and
-[indexed plan](../../../../plans/CT124_CONTEXT_COMPLETION_PUBLICATION.md).
+The launcher checks accepted r28/native r27 authority at launch and after the
+child returns, as well as pinned sources and original admitted tools. No dependency
+is added. See [encoding](ENCODING.md) and [plan](../../../../plans/CT125_BP04_COMPLETION_PUBLICATION.md).

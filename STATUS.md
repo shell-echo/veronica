@@ -1,5 +1,8 @@
 # Veronica 项目状态
 
+[CT125 BP04 completion 发布适配](plans/CT125_BP04_COMPLETION_PUBLICATION.md)
+`in_progress / bp04-completion-publication-implementation`：已核对r28双owner消费要求与原CT30注册profile限制；有限切片拟以精确受限AST特化复用原生协议，升级单一completion mapper到Execution／Resource双目的，止于publish／ack。原源码／guards保持，当前尚未实现／验证／接受，不代表Inbox或义务收敛。
+
 [CT124 Context completion Execution 发布](plans/CT124_CONTEXT_COMPLETION_PUBLICATION.md)
 `accepted / completion-publication-mapping-closed`：完整重建CT123已提交consumed／completion／intent，显式独立BP03身份桥接下复用原CT30提交唯一Execution投递映射／Outbox、publish／ack；原生guards、未知／迟到回执、幂等、故障及恢复保持三个义务。最终当前／无Git完整各16/16、恢复后原CT30定向3/3通过；六文件冻结／60锁／104导出，旧CT123两端20/20仅按未变范围复用。精确源码独立双审各P1/P2/P3=0/0/0，主会话核对组合，实现／源码审查剩余0；最终报告审查核对不变源码及证据，Git交付另核。真实探针证实BP04 guard owner不能作为原CT30 stream owner，范围已先收窄，未别名绕过。仅后置映射与传输fixture知识；原Context→Outbox原子性／自动恢复、BP04目的、最终Inbox／义务结算、实际认证／物理fencing及完整暂停仍开放。
 

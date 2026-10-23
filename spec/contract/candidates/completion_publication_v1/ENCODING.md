@@ -1,39 +1,46 @@
-# Completion mapping encoding and limits
+# Completion mapping encoding and native registration policy
 
-Full bootstrap is raw CT123 source/inputs/history, transport config, independently
-current normalized BP03 bridge, exact profile inputs and full CT30 command history.
-Source preflight keeps native raw64KiB/depth/node/string budgets and source count
-limits; maximum CT123 source/new-event structure26 remains. No receipt/snapshot
-is a restoration authority. Reconstruct original owners, then execute every CT30
-command. Repeated historical entries cannot extend a restored journal. Valid
-prefixes represent cuts, not detectable global truncation.
+Full bootstrap is raw CT123 source/inputs/history, typed transport config, independent
+current BP03 bridge, new ct125 profile inputs and full native publication history.
+Original source maximum26 raw segments/64KiB primitive limits remain. Preflight raw
+source/history/config bounds, native Schema and allowed publication operations before
+copies or deep source replay; every successful construction actually reconstructs
+CT123 once. A valid earlier prefix is a cut, not proof of global latestness.
 
-The bridge has its own exact record Digest/id/revision and binds native lineage/
-actor, completion, source commitment, transport config Digest and profile inputs,
-with independent read/handling/purpose/sharing/policy. Transport identity does not
-silently become native actor identity. Bridge hashes do not authenticate real
-endpoints. Compact canonical payload contains exact completion/consumed/intent/
-active/work/use/Workspace/allocation/obligation refs, command and whole native
-merge envelope Digest, source/input commitments and bridge ref, plus destination
-and consumer. Canonical bytes are at most4096bytes; original CT30 computes payload
-Digest/length and source transaction/ordering keys. Allocation orphan is an original
-retained boolean fact, not a fabricated independently completed obligation record.
+The explicit normalized bridge binds native actor/lineage, actual completion/source,
+full transport config Digest and own inputs, with read/handling/purpose/sharing/
+policy allowed. Same identity strings cannot replace this binding. Compact payload
+binds completion/consumed/intent/active/work/use/Workspace/allocation/obligation refs,
+exact command and original full native merge Digest, source/input commitments,
+bridge ref and destination/consumer. At most4096 canonical bytes; original CT30
+computes exact payload Digest/length and source transaction/ordering key. Original
+orphan is a retained boolean fact, not a fabricated completion record.
 
-At most one mapping commit, two attempts and four ack
-give7 native history events; structural bounds do not imply all maximum
-combinations are eligible. Each native event retains CT30 segmented512KiB/48records,
-primitive limits and total8MiB history cap. CT30 owns all native transaction,
-reference/replay/guard/current/fence/receipt knowledge. Adapter typed sealing
-includes all native implementation fields; boolean/numeric aliases and tuple-key
-mutation reject rather than repair state. No persistence format compatibility.
+Own contract_inputs hashes run/pins/mapper/native_profile, plus exact upstream pins.
+Native profile first verifies original CT30 SHA, then an exact unique AST assertion
+in Model.__init__. Only its condition becomes the fixed named registration policy;
+restoring it must reproduce the entire original AST. The isolated module retains
+the original Schema/catalog root, ROLE_MAP and all other native AST. Its global
+Model points to itself for native reconstruction. Raw hash/gate/count/AST drift
+rejects before compilation. Original module is never mutated; its r27 checks and
+registration rejection remain independently testable. This is private qualification
+machinery, not a platform fact, authority decision or automatic Contract promotion.
 
-Same issuer/idempotency requires an identical complete envelope, including guards.
-Historical resolution grants nothing and adds no command/transport attempt; it
-is not a fresh authorized operation. New actions execute all original CT30 current
-guards. Ack applies only to its exact attempt/entry and protected destination/bytes
-observation. Per-attempt ambiguity survives favorable information on another attempt.
+Fixed profile has three explicit streams and two Context-source routes; Resource
+is a destination-only BP04-ResourceLifecycle endpoint. No different guard/source/
+owner alias/exemption is accepted. The outer mapper fixes completion-derived route
+identities/purposes/config, then uses the unchanged native commit/publish/ack paths.
+Native generic receive/consume code remains a private primitive; outer apply and
+restored history reject it, and never write actual BP04 or Execution state.
 
-Original Context merge/intent and later mapping are separate transactions. Missing
-mapping, absent ack and unknown effect never imply absence, physical fencing or
-settled work/use/orphan. Final owner Inbox and actual source-Outbox recovery/atomicity
-remain separate successors. No automatic resume/retry/reuse or pause completion.
+At most two mapping commits, two attempts and four ack each give14 native events,
+with original segmented512KiB/48records/8MiB total caps. Structural maxima do not
+promise every combination is eligible. Exact full-envelope identity/replay and
+per-route current/CAS, bytes, observations and independent guards remain native.
+Typed sealing includes every native hidden index and detects bool/numeric aliases.
+Partial fanout/faults preserve committed first-route knowledge and permit only
+exact second-route continuation. Ack on another attempt/route cannot settle unknown.
+
+Original merge/intent and later mapping remain distinct transactions. No source
+Outbox atomicity, scanner, final Inbox/watermark, work/use/orphan settlement, reuse,
+physical transport/fence/authentication or higher maturity is implied by this model.

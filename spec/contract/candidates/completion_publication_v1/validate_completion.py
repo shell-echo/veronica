@@ -2,7 +2,7 @@
 """Exact post-commit Context completion mapping through the admitted CT30 oracle."""
 import sys
 if not (sys.flags.isolated and sys.flags.no_site and sys.dont_write_bytecode):
-    raise RuntimeError('Use the CT124 verified launcher')
+    raise RuntimeError('Use the CT125 verified launcher')
 import copy
 import hashlib
 from pathlib import Path
@@ -13,9 +13,9 @@ c, common, need = b.c, b.common, b.need
 ERRORS = tuple(dict.fromkeys((*b.ERRORS, p.Rejection)))
 SimulatedCrash = p.SimulatedCrash
 ROOT = Path(__file__).resolve().parent
-VERSION = 'ct124.context-completion-publication.v1'
+VERSION = 'ct125.context-completion-publication.v1'
 SOURCE = 'BP01-Context'
-DESTINATIONS = {'execution': 'BP01-Execution'}
+DESTINATIONS = {'execution': 'BP01-Execution', 'resource': 'BP04-ResourceLifecycle'}
 BRIDGE_PREDICATES = ('read', 'handling', 'purpose', 'sharing', 'policy')
 NO_GRANTS = dict(p.NO_GRANTS, physical_fenced=False, obligations_completed=False,
                  original_source_outbox_atomic=False, final_inbox=False)
@@ -24,8 +24,8 @@ FIELDS = {'_source', '_inputs', '_bridge', '_material', '_publication', '_mappin
 
 def contract_inputs():
     hashes = {name: hashlib.sha256(launcher.subject_bytes(ROOT/name)).hexdigest()
-              for name in ('run.py', 'pins.py', 'validate_completion.py')}
-    return dict(revision='ct124-unissued-context-completion-publication-v1', digest=c.digest(hashes),
+              for name in ('run.py', 'pins.py', 'validate_completion.py', 'native_profile.py')}
+    return dict(revision='ct125-unissued-context-completion-publication-v1', digest=c.digest(hashes),
                 blueprint=b.u.w.v.p.launcher.scope_launcher.REVISION,
                 native_inputs=c.digest(launcher.pins.FILES))
 
@@ -53,7 +53,7 @@ def basis(source):
 
 
 def route(completion, destination):
-    return 'ct124.route:' + c.digest([VERSION, completion, destination])
+    return 'ct125.route:' + c.digest([VERSION, completion, destination])
 
 
 def bridge_payload(material, config):
@@ -144,11 +144,13 @@ class Model:
         for value in (config, bridge, inputs):
             common.canonical_json(value)
         need(p.same_state(inputs, contract_inputs()), 'completion-contract-inputs')
-        need(type(history) in (list, tuple) and len(history) <= 7, 'completion-history-limit')
+        need(type(history) in (list, tuple) and len(history) <= 14, 'completion-history-limit')
         schemas = p.Schemas()
         schemas.check(config, 'config')
         for event in history:
             schemas.check(event)
+            need(event['request']['operation'] in ('commit', 'publish', 'ack'), 'completion-operation')
+        publication = p.Model(config, schemas=schemas)  # Native profile preflight, before deep source replay.
         self._material = materialize(source)
         need(config['streams'] == p.ordered([dict(id='context', owner=SOURCE)] +
              [dict(id=name, owner=owner) for name, owner in DESTINATIONS.items()]), 'completion-streams')
@@ -156,7 +158,7 @@ class Model:
              source='context', destination=name, purpose='publish Context completion to '+name,
              external_idempotency=None) for name in DESTINATIONS]), 'completion-routes')
         check_bridge(self._material, config, bridge)
-        self._publication = p.Model(config, schemas=schemas)
+        self._publication = publication
         self._source, self._inputs, self._bridge = copy.deepcopy(source), copy.deepcopy(inputs), copy.deepcopy(bridge)
         self._mappings = {}
         self._seal()
@@ -195,7 +197,7 @@ class Model:
                     route=route(self._material['completion']['ref'], destination),
                     expected=self._publication.head('context'), value=c.digest([self._material, destination]),
                     content_hex=content(self._material, self._bridge, destination).hex(),
-                    idempotency='ct124.mapping:'+c.digest([self._material['completion']['ref'], destination]))
+                    idempotency='ct125.mapping:'+c.digest([self._material['completion']['ref'], destination]))
 
     def knowledge(self):
         self._integrity()
@@ -222,7 +224,7 @@ class Model:
         if previous:
             need(len(previous) == 1 and p.same_state(previous[0], event), 'completion-replay-conflict')
             return dict(historical=True, native=None, grants=copy.deepcopy(NO_GRANTS))
-        need(len(history) < 7, 'completion-history-limit')
+        need(len(history) < 14, 'completion-history-limit')
         if q['operation'] == 'commit':
             destinations = [name for name in DESTINATIONS if q['route'] == route(self._material['completion']['ref'], name)]
             need(len(destinations) == 1, 'completion-route')

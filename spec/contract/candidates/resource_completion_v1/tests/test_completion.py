@@ -493,3 +493,226 @@ class CompletionTests(unittest.TestCase):
         packet['request']['outcome'] = 'succeeded'; packet['authorization'] = self.cleanup_permission(owner, packet)
         self.reject_cleanup(owner, packet)
         self.assertIsNone(owner.cleanup_status()); self.assertTrue(owner.orphan_obligation()['outstanding'])
+
+
+    def knowledge_owner(self):
+        owner = self.ready_cleanup(); self.cleanup(owner)
+        return owner
+
+    def protected_observation(self, owner, outcome='failed', sequence='1', source='runtime-a'):
+        attempt = owner.cleanup_status()['attempt']; body = attempt['payload']; bounds = body['bounds']
+        origin = c.record('cleanup-runtime-source', source, dict(scope=bounds['scope']))['ref']
+        policy = c.record('cleanup-observation-policy', 'fixture-policy', dict(purpose='cleanup-observation'))['ref']
+        payload = dict(issuer='protected-resource-runtime', key=owner.key(), attempt=attempt['ref'],
+            allocation=body['allocation'], resource=bounds['resource'], scope=bounds['scope'], holder=bounds['holder'],
+            ownership=body['ownership'], generation=body['generation'], fencing_token=body['fencing_token'],
+            command=body['request'], source=origin, policy=policy, sequence=sequence,
+            raw_digest=c.digest(['fixture-protected-bytes', sequence, outcome]), outcome=outcome)
+        return c.record('workspace-cleanup-observation',
+                        c.digest([r.KNOWLEDGE_VERSION, attempt['ref'], origin, sequence]), payload)
+
+    def knowledge_event(self, owner, identity='ct130-observe', observation=None, outcome=None):
+        state = owner.resource()
+        q = dict(operation='observe-workspace-cleanup' if outcome is None else 'reconcile-workspace-cleanup',
+                 idempotency=identity, expected=state['lifecycle']['ref'], lease=state['lease']['ref'],
+                 binding=state['binding']['ref'], generation=state['lease']['payload']['generation'],
+                 fencing_token=state['lease']['payload']['fencing_token'], attempt=owner.cleanup_status()['attempt']['ref'])
+        if outcome is None:
+            q['observation'] = self.protected_observation(owner) if observation is None else copy.deepcopy(observation)
+            payload = owner.cleanup_source_payload(q['observation'])
+            q['source_authorization'] = c.record('workspace-cleanup-source-authorization',
+                                                c.digest([r.KNOWLEDGE_VERSION, 'source', payload]), payload)
+        else:
+            q.update(observations=[row['ref'] for row in owner.cleanup_knowledge()['observations']], outcome=outcome)
+        packet = dict(request=q); packet['authorization'] = self.cleanup_permission(owner, packet)
+        return packet
+
+    def knowledge_reauthorize(self, owner, packet):
+        q = packet['request']
+        if 'observation' in q:
+            row = q['observation']; body = row['payload']
+            row = c.record(row['ref']['kind'], c.digest([r.KNOWLEDGE_VERSION, body['attempt'], body['source'], body['sequence']]), body)
+            q['observation'] = row
+            payload = owner.cleanup_source_payload(row)
+            q['source_authorization'] = c.record('workspace-cleanup-source-authorization',
+                c.digest([r.KNOWLEDGE_VERSION, 'source', payload]), payload)
+        packet['authorization'] = self.cleanup_permission(owner, packet)
+        return packet
+
+    def knowledge(self, owner, packet=None, fault=None):
+        packet = self.knowledge_event(owner) if packet is None else packet
+        method = owner.observe_cleanup if packet['request']['operation'] == 'observe-workspace-cleanup' else owner.reconcile_cleanup
+        return method(copy.deepcopy(packet), self.cleanup_permission(owner, packet, True), fault)
+
+    def reject_knowledge(self, owner, packet, read=None):
+        before = owner.snapshot()
+        method = owner.observe_cleanup if packet['request']['operation'] == 'observe-workspace-cleanup' else owner.reconcile_cleanup
+        with self.assertRaises(r.ERRORS):
+            method(copy.deepcopy(packet), self.cleanup_permission(owner, packet, True) if read is None else read)
+        self.assertEqual(owner.snapshot(), before)
+
+    def test_28_actual_protected_observation_and_failed_reconciliation_keep_orphan(self):
+        owner = self.knowledge_owner(); before = owner.snapshot(); first = self.knowledge(owner)
+        for field in ('_current', '_lifecycle', '_lease', '_holder_binding', '_use', '_use_obligation',
+                      '_claims', '_history', '_execution_obligation', '_completion_final'):
+            self.assertEqual(owner.snapshot()[field], before[field], field)
+        self.assertEqual(owner.cleanup_knowledge()['observations'], [first['observation']])
+        before = owner.snapshot(); packet = self.knowledge_event(owner, 'resolve', outcome='failed')
+        result = self.knowledge(owner, packet)
+        self.assertIsInstance(owner, u.Model)
+        for field in ('_current', '_holder_binding', '_use', '_use_obligation', '_claims', '_history',
+                      '_execution_obligation', '_completion_final', '_cleanup_final'):
+            self.assertEqual(owner.snapshot()[field], before[field], field)
+        self.assertEqual(result['record']['ref']['id'], before['_lifecycle']['ref']['id'])
+        self.assertEqual(result['record']['payload']['previous'], before['_lifecycle']['ref'])
+        self.assertEqual(result['lease']['payload']['generation'], '4')
+        self.assertEqual(result['lease']['payload']['fencing_token'], '4')
+        self.assertEqual(result['lease']['payload']['state'], 'cleanup')
+        self.assertEqual(result['resolution']['payload']['observations'], [first['observation']['ref']])
+        self.assertEqual(result['record']['payload']['outcome'], 'failed')
+        self.assertEqual(result['obligation']['ref']['revision'], '2')
+        self.assertEqual(owner.cleanup_knowledge()['obligation'], result['obligation'])
+        self.assertEqual(result['obligation']['payload']['previous'], owner.cleanup_status()['obligation']['ref'])
+        self.assertEqual(result['obligation']['payload']['state'], 'awaiting-reconciliation')
+        self.assertTrue(owner.orphan_obligation()['outstanding']); self.assertIsNone(owner.outstanding())
+        self.assertEqual(owner.cleanup_knowledge()['outcome'], 'failed')
+        self.assertFalse(owner.cleanup_knowledge()['reconciliation_required'])
+        self.assertFalse(owner.cleanup_knowledge()['reuse_allowed'])
+        self.assertTrue(all(x is False for x in result['grants'].values()))
+        self.assertFalse(result['physical_cleanup']); self.assertFalse(result['physical_fenced'])
+        for name in ('record', 'lease', 'resolution', 'obligation', 'publication'):
+            self.assertEqual(owner.resolve(result[name]['ref']), result[name]['payload'])
+        self.assertEqual(owner.resolve(first['observation']['ref']), first['observation']['payload'])
+        self.assertEqual(owner.publication(), result['publication'])
+
+    def test_29_late_success_conflicts_and_unknown_never_restore_eligibility(self):
+        owner = self.knowledge_owner(); self.knowledge(owner)
+        self.knowledge(owner, self.knowledge_event(owner, 'resolve', outcome='failed'))
+        current = owner.resource(); known = owner.cleanup_knowledge()['resolution']
+        late = self.protected_observation(owner, 'succeeded', '2')
+        result = self.knowledge(owner, self.knowledge_event(owner, 'late', observation=late))
+        self.assertEqual(result['observation']['payload']['generation'], '3')
+        self.assertEqual(owner.resource(), current)
+        knowledge = owner.cleanup_knowledge()
+        self.assertEqual(knowledge['resolution'], known); self.assertEqual(knowledge['outcome'], 'unknown')
+        self.assertTrue(knowledge['reconciliation_required']); self.assertFalse(knowledge['reuse_allowed'])
+        self.assertEqual(current['lifecycle']['payload']['outcome'], 'failed')
+        owner = self.knowledge_owner()
+        for n, outcome in enumerate(('succeeded', 'failed'), 1):
+            self.knowledge(owner, self.knowledge_event(owner, 'observe-'+str(n),
+                observation=self.protected_observation(owner, outcome, str(n))))
+        self.reject_knowledge(owner, self.knowledge_event(owner, 'bad-failed', outcome='failed'))
+        result = self.knowledge(owner, self.knowledge_event(owner, 'unknown-resolution', outcome='unknown'))
+        self.assertEqual(result['record']['payload']['outcome'], 'unknown')
+        self.assertTrue(owner.orphan_obligation()['outstanding'])
+
+    def test_30_exact_observation_attempt_scope_holder_command_and_current(self):
+        base = self.knowledge_owner()
+        for field in ('key', 'attempt', 'allocation', 'resource', 'scope', 'holder', 'ownership', 'generation',
+                      'fencing_token', 'command', 'issuer'):
+            owner = copy.deepcopy(base); packet = self.knowledge_event(owner); value = packet['request']['observation']['payload'][field]
+            packet['request']['observation']['payload'][field] = dict(value, digest=c.digest('foreign')) if type(value) is dict else 'foreign'
+            self.reject_knowledge(owner, self.knowledge_reauthorize(owner, packet))
+        for field in r.KNOWLEDGE_CURRENT:
+            owner = copy.deepcopy(base); packet = self.knowledge_event(owner); value = packet['request'][field]
+            packet['request'][field] = dict(value, digest=c.digest('foreign')) if type(value) is dict else '99'
+            packet['authorization'] = self.cleanup_permission(owner, packet); self.reject_knowledge(owner, packet)
+        for field, value in (('sequence', '0'), ('raw_digest', 'bad'), ('outcome', 'timeout')):
+            owner = copy.deepcopy(base); packet = self.knowledge_event(owner)
+            packet['request']['observation']['payload'][field] = value
+            self.reject_knowledge(owner, self.knowledge_reauthorize(owner, packet))
+
+    def test_31_complete_ordered_cut_stale_reads_and_no_succeeded_resolution(self):
+        owner = self.knowledge_owner()
+        self.reject_knowledge(owner, self.knowledge_event(owner, 'empty', outcome='unknown'))
+        stale = self.knowledge_event(owner); stale_read = self.cleanup_permission(owner, stale, True)
+        self.knowledge(owner, stale); self.reject_knowledge(owner, stale, stale_read)
+        self.knowledge(owner, self.knowledge_event(owner, 'second', observation=self.protected_observation(owner, 'failed', '2')))
+        for cut in ([], [owner.cleanup_knowledge()['observations'][0]['ref']],
+                    [row['ref'] for row in reversed(owner.cleanup_knowledge()['observations'])]):
+            packet = self.knowledge_event(owner, 'bad-cut', outcome='failed'); packet['request']['observations'] = cut
+            packet['authorization'] = self.cleanup_permission(owner, packet); self.reject_knowledge(owner, packet)
+        self.reject_knowledge(owner, self.knowledge_event(owner, 'unqualified-success', outcome='succeeded'))
+        packet = self.knowledge_event(owner, 'current-stale', outcome='failed'); packet['request']['generation'] = '2'
+        packet['authorization'] = self.cleanup_permission(owner, packet); self.reject_knowledge(owner, packet)
+        self.knowledge(owner, self.knowledge_event(owner, 'resolve', outcome='failed'))
+        self.reject_knowledge(owner, self.knowledge_event(owner, 'another-resolution', outcome='unknown'))
+
+    def test_32_source_projection_predicates_bytes_and_identity_are_independent(self):
+        base = self.knowledge_owner()
+        for name in ('source', 'scope', 'handling', 'policy'):
+            owner = copy.deepcopy(base); packet = self.knowledge_event(owner); row = packet['request']['source_authorization']
+            row['payload']['predicates'][name] = False
+            row = c.record(row['ref']['kind'], c.digest([r.KNOWLEDGE_VERSION, 'source', row['payload']]), row['payload'])
+            packet['request']['source_authorization'] = row
+            packet['authorization'] = self.cleanup_permission(owner, packet); self.reject_knowledge(owner, packet)
+        for name, value in [('authenticated', False), ('current', False), ('allowed', False),
+                            ('content', c.digest('other-bytes')), ('bounds', {}), ('issuer', 'protected-resource-runtime')]:
+            owner = copy.deepcopy(base); packet = self.knowledge_event(owner); row = packet['request']['source_authorization']
+            row['payload'][name] = value
+            packet['request']['source_authorization'] = c.record(row['ref']['kind'],
+                c.digest([r.KNOWLEDGE_VERSION, 'source', row['payload']]), row['payload'])
+            packet['authorization'] = self.cleanup_permission(owner, packet); self.reject_knowledge(owner, packet)
+        owner = copy.deepcopy(base); packet = self.knowledge_event(owner); self.knowledge(owner, packet)
+        changed = self.protected_observation(owner, 'succeeded')
+        self.reject_knowledge(owner, self.knowledge_event(owner, 'same-source-rebound', observation=changed))
+        other = self.protected_observation(owner, 'failed', '1', 'runtime-b')
+        self.assertTrue(self.knowledge(owner, self.knowledge_event(owner, 'other-source', observation=other))['fresh'])
+
+    def test_33_knowledge_retries_collisions_and_both_atomic_fault_windows(self):
+        owner = self.knowledge_owner(); packet = self.knowledge_event(owner); before = owner.snapshot()
+        with self.assertRaises(r.SimulatedCrash) as caught:self.knowledge(owner, packet, 'before-commit')
+        self.assertFalse(caught.exception.committed); self.assertEqual(owner.snapshot(), before)
+        with self.assertRaises(r.SimulatedCrash) as caught:self.knowledge(owner, packet, 'after-commit')
+        self.assertTrue(caught.exception.committed)
+        saved = owner.snapshot(); self.assertTrue(self.knowledge(owner, packet)['historical']); self.assertEqual(owner.snapshot(), saved)
+        duplicate = self.knowledge_event(owner, 'duplicate', observation=packet['request']['observation'])
+        self.assertTrue(self.knowledge(owner, duplicate)['historical']); self.assertEqual(owner.snapshot(), saved)
+        conflict = copy.deepcopy(packet); conflict['request']['observation']['payload']['raw_digest'] = c.digest('rebound')
+        self.reject_knowledge(owner, self.knowledge_reauthorize(owner, conflict))
+        for method, native in [(owner.revoke, self.use_fixtures.use_event(owner, 'ct130-observe', revoke=True)),
+                               (lambda q: self.cleanup(owner, q), self.cleanup_event(owner, 'ct130-observe'))]:
+            with self.assertRaises(r.ERRORS):method(native)
+        self.reject(owner, event(owner, identity='ct130-observe'))
+        for identity in (owner._cleanup_final['identity'], owner._completion_final['identity'], next(iter(owner._claims))):
+            self.reject_knowledge(owner, self.knowledge_event(owner, identity))
+        resolution = self.knowledge_event(owner, 'resolve', outcome='failed'); before = owner.snapshot()
+        with self.assertRaises(r.SimulatedCrash):self.knowledge(owner, resolution, 'before-commit')
+        self.assertEqual(owner.snapshot(), before)
+        with self.assertRaises(r.SimulatedCrash):self.knowledge(owner, resolution, 'after-commit')
+        self.assertEqual(owner.cleanup_knowledge()['outcome'], 'failed')
+        saved = owner.snapshot(); self.assertTrue(self.knowledge(owner, resolution)['historical']); self.assertEqual(owner.snapshot(), saved)
+
+    def test_34_maximal_raw_recovery_tamper_order_and_bounded_history(self):
+        owner = self.knowledge_owner(); self.knowledge(owner)
+        self.knowledge(owner, self.knowledge_event(owner, 'resolve', outcome='failed'))
+        self.knowledge(owner, self.knowledge_event(owner, 'late', observation=self.protected_observation(owner, 'succeeded', '2')))
+        history = owner.history(); self.assertEqual(len(history), 6); self.assertEqual(len(owner.use_history()), 5)
+        restored = r.Model(copy.deepcopy(self.source), r.contract_inputs(), history)
+        self.assertTrue(p.same_state(restored.snapshot(), owner.snapshot()))
+        self.assertTrue(restored.cleanup_knowledge()['reconciliation_required'])
+        bad = copy.deepcopy(history); bad[-1]['result']['observation']['payload']['outcome'] = 'unknown'
+        with self.assertRaises(r.ERRORS):r.Model(copy.deepcopy(self.source), r.contract_inputs(), bad)
+        bad = copy.deepcopy(history); bad[3], bad[4] = bad[4], bad[3]
+        with self.assertRaises(r.ERRORS):r.Model(copy.deepcopy(self.source), r.contract_inputs(), bad)
+        for bad in (history+[history[-1]], [history[-1]]*3):
+            with self.assertRaises(r.ERRORS):r.Model(copy.deepcopy(self.source), r.contract_inputs(), bad)
+        self.reject_knowledge(owner, self.knowledge_event(owner, 'third-observation',
+            observation=self.protected_observation(owner, 'unknown', '3')))
+
+    def test_35_knowledge_typed_seals_detachment_and_missing_cleanup(self):
+        base = self.knowledge_owner(); first = self.knowledge(base)
+        self.knowledge(base, self.knowledge_event(base, 'resolve', outcome='unknown'))
+        for field, value in (('_cleanup_observations', ()), ('_cleanup_knowledge_claims', []), ('_cleanup_resolution', {}), ('_cleanup_obligation', None)):
+            owner = copy.deepcopy(base); setattr(owner, field, value)
+            with self.assertRaises(r.ERRORS):owner.cleanup_knowledge()
+        owner = copy.deepcopy(base); owner._cleanup_observations[0]['payload']['outcome'] = 'succeeded'
+        with self.assertRaises(r.ERRORS):owner.snapshot()
+        owner = copy.deepcopy(base); before = owner.snapshot()
+        for value in (owner.cleanup_knowledge(), owner.cleanup_source_payload(first['observation']),
+                      owner.resolve(first['observation']['ref'])):
+            value.clear(); self.assertEqual(owner.snapshot(), before)
+        packet = owner.history()[3]['event']['knowledge']; result = self.knowledge(owner, packet)
+        result['observation']['payload'].clear(); self.assertEqual(owner.snapshot(), before)
+        bare = self.owner(); packet = self.knowledge_event(self.knowledge_owner())
+        packet['authorization'] = self.cleanup_permission(bare, packet); self.reject_knowledge(bare, packet)

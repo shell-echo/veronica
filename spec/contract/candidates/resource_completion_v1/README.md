@@ -1,6 +1,6 @@
-# BP04 use completion and unknown cleanup start
+# BP04 completion, cleanup knowledge and conservative reconciliation
 
-CT129 extends the unissued r28 finite serial reference profile. It inherits the actual
+CT130 extends the unissued r28 finite serial reference profile. It inherits the actual
 CT122 Resource owner, stable Workspace resource key, lifecycle, Lease, holder
 Binding, use admission and use obligation. Complete protected CT126 raw Context
 and Inbox history is reconstructed. Only the Resource-route attempt can settle
@@ -32,10 +32,25 @@ orphan remains outstanding. No external cleanup occurs. A second attempt, succes
 assertion or reuse is refused. `cleanup_status()` returns detached committed facts.
 Historical retry requires fresh current read permission and cannot repeat an effect.
 
-Use admitted Python with `-I -S -B` through `run.py tests` (all28 methods) or
-`run.py cleanup` (the16 cleanup and affected original methods). Accepted r28, original r27,
+Use admitted Python with `-I -S -B` through `run.py tests` (all36 methods),
+`run.py cleanup` (the16 earlier cleanup/affected methods) or `run.py reconciliation`
+(the15 new observation/reconciliation and affected original methods). Accepted r28, original r27,
 source pins and admitted tools are checked before/after the child. This delivers
 no live transport, physical holder authentication/fence acknowledgement, physical
 cleanup/reconciliation/reuse, settlement Outbox dispatch/recovery, original Context-Outbox atomicity,
 durable concurrency, global latestness, complete pause or higher maturity.
-See [encoding](ENCODING.md) and [plan](../../../../plans/CT129_WORKSPACE_CLEANUP_START.md).
+See [encoding](ENCODING.md) and [plan](../../../../plans/CT130_CLEANUP_OBSERVATION_RECONCILIATION.md).
+
+
+`observe_cleanup(event, read)` consumes an exact immutable runtime observation plus
+an independent protected BP03 source/handling assertion. The source assertions are
+explicit fixture input premises; this does not implement a physical producer or
+process authentication. At most2 source/sequence identities and all3 observation
+outcomes are retained, including conflict and late success. They do not change
+lifecycle or establish cleanup completion. `reconcile_cleanup(event, read)` issues
+one owner successor over the complete ordered cut, choosing unknown or failed only
+when every observation says failed. Orphan remains outstanding and reuse denied.
+`cleanup_status()` is the immutable original start result; `cleanup_knowledge()`
+separately exposes current owner/cut/resolution and conservative effective outcome.
+Late evidence makes an earlier resolution cut insufficient and effective outcome
+unknown, without rewriting the old decision. No succeeded resolution is supported.

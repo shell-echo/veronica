@@ -1,5 +1,7 @@
 # CT56 当前 Contract 组合差距登记
 
+[CT130](../CT130_CLEANUP_OBSERVATION_RECONCILIATION.md) 正在实现受保护清理观察输入消费及完整 cut 的 unknown／failed 对账。来源认证是明确的受保护输入前提，不宣称真实物理 producer；orphan／复用仍阻断。
+
 [CT129](../CT129_WORKSPACE_CLEANUP_START.md) 已接受：同一 BP04 owner 已在真实 use completed 与原撤销后提交一次 cleanup unknown：精确 current／holder／scope／ownership／command／代次／Token 和独立 BP03／fresh read 共同约束，attempt、同身份 lifecycle／负面 Lease 后继、待对账义务、幂等／tail 与未发送 intent 原子提交。orphan、原 Binding／claims、已结清 use 和外国事实保留；二次尝试、跨操作身份碰撞及无来源成功／复用均拒绝。当前／无 Git 各16/16定向实际退出0（8新＋8受影响原方法，未称整28重跑），两端独立最终来源／r28／r27／工具检查通过；六文件冻结、73原锁／117导出核对。原20方法AST未变，其余旧证据保留原范围；源码精确独立双审各P1/P2/P3=0/0/0，主会话核对组合。五报告最终复核核查受测源码不变与实际证据，Git交付另核。物理 cleanup派发／观察、对账／orphan关闭／scope复用、Outbox原子发布、物理fence和完整暂停仍开放。
 
 [CT128](../CT128_BP04_USE_COMPLETION.md)

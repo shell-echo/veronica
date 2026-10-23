@@ -5,6 +5,7 @@ if not (sys.flags.isolated and sys.flags.no_site and sys.dont_write_bytecode):
     raise RuntimeError('Use the CT128 verified launcher')
 import copy
 import hashlib
+import re
 from pathlib import Path
 import run as launcher
 
@@ -16,7 +17,8 @@ ROOT = Path(__file__).resolve().parent
 VERSION = 'ct128.resource-completion.v1'
 PREDICATES, READ_PREDICATES = v.PREDICATES, v.READ_PREDICATES
 EXTRA = {'_inbox_source', '_completion_material', '_completion_inputs', '_completion_tail',
-         '_completion_final', '_completion_bindings', '_cleanup_final'}
+         '_completion_final', '_completion_bindings', '_cleanup_final',
+         '_cleanup_observations', '_cleanup_resolution', '_cleanup_knowledge_claims', '_cleanup_obligation'}
 REQUEST_FIELDS = {'operation', 'idempotency', 'attempt', 'completion', 'use', 'work', 'command',
                   'expected_obligation', 'current_lifecycle', 'current_lease', 'current_binding',
                   'generation', 'fencing_token', 'ownership', 'inbox_digest'}
@@ -25,13 +27,17 @@ CLEANUP_VERSION = 'ct129.workspace-cleanup.v1'
 CLEANUP_FIELDS = {'operation', 'idempotency', 'expected', 'lease', 'binding', 'generation',
                   'fencing_token', 'allocation', 'use', 'use_obligation', 'command', 'ownership',
                   'resource', 'holder', 'scope'}
+KNOWLEDGE_VERSION = 'ct130.cleanup-knowledge.v1'
+KNOWLEDGE_CURRENT = {'expected', 'lease', 'binding', 'generation', 'fencing_token', 'attempt'}
+OBSERVE_FIELDS = KNOWLEDGE_CURRENT | {'operation', 'idempotency', 'observation', 'source_authorization'}
+RECONCILE_FIELDS = KNOWLEDGE_CURRENT | {'operation', 'idempotency', 'observations', 'outcome'}
 CLEANUP_PREDICATES = ('authorization', 'scope', 'resource', 'holder', 'ownership', 'cleanup_policy')
 
 
 def contract_inputs():
     hashes = {name: hashlib.sha256(launcher.subject_bytes(ROOT/name)).hexdigest()
               for name in ('run.py', 'pins.py', 'validate_completion.py')}
-    return dict(revision='ct129-unissued-resource-completion-cleanup-v1', digest=c.digest(hashes),
+    return dict(revision='ct130-unissued-cleanup-knowledge-v1', digest=c.digest(hashes),
                 blueprint=u.w.v.p.launcher.scope_launcher.REVISION,
                 native_inputs=c.digest(launcher.pins.FILES))
 
@@ -42,15 +48,15 @@ def check_source():
 
 
 def history_bytes(history):
-    need(type(history) in (list, tuple) and len(history) <= 3, 'resource-completion-history-limit')
-    counts = dict(revoke=0, settlement=0, cleanup=0)
+    need(type(history) in (list, tuple) and len(history) <= 6, 'resource-completion-history-limit')
+    counts = dict(revoke=0, settlement=0, cleanup=0, observation=0, reconciliation=0)
     raw = []
     for entry in history:
         need(type(entry) is dict and set(entry) == {'type', 'event', 'result'} and
              type(entry['type']) is str and entry['type'] in counts, 'resource-completion-history-entry')
         counts[entry['type']] += 1
         raw.append(common.canonical_json(entry))
-    need(all(value <= 1 for value in counts.values()), 'resource-completion-history-count')
+    need(all(value <= (2 if name == 'observation' else 1) for name, value in counts.items()), 'resource-completion-history-count')
     return raw
 
 
@@ -72,6 +78,8 @@ class Model(u.Model):
         self._completion_inputs = copy.deepcopy(inputs)
         self._completion_tail, self._completion_final, self._completion_bindings = [], None, {}
         self._cleanup_final = None
+        self._cleanup_obligation = None
+        self._cleanup_observations, self._cleanup_resolution, self._cleanup_knowledge_claims = [], None, {}
         boundary = source['source']['source']
         # CT123 validated this complete protected prefix and any later observed revoke.
         prefix = list(boundary['history'])
@@ -101,8 +109,11 @@ class Model(u.Model):
                 result = self.apply(packet)
             elif entry['type'] == 'settlement':
                 result = self.settle(packet['settlement'], packet['read'])
-            else:
+            elif entry['type'] == 'cleanup':
                 result = self.cleanup(packet['cleanup'], packet['read'])
+            else:
+                method = self.observe_cleanup if entry['type'] == 'observation' else self.reconcile_cleanup
+                result = method(packet['knowledge'], packet['read'])
             need(len(self._completion_tail) == before+1 and p.same_state(result, entry['result']),
                  'resource-completion-history-outcome')
 
@@ -110,6 +121,9 @@ class Model(u.Model):
         need(EXTRA <= set(view), 'resource-completion-owned-fields')
         need(type(view['_completion_tail']) is list and type(view['_completion_bindings']) is dict,
              'resource-completion-owned-types')
+        need(type(view['_cleanup_observations']) is list and len(view['_cleanup_observations']) <= 2 and
+             type(view['_cleanup_knowledge_claims']) is dict and len(view['_cleanup_knowledge_claims']) <= 3,
+             'cleanup-knowledge-owned-types')
         result = u.Model._check_view(self, {k: value for k, value in view.items() if k not in EXTRA})
         result['_inbox_source'] = v.source_bytes(view['_inbox_source'])
         result['_completion_tail'] = history_bytes(view['_completion_tail'])
@@ -144,9 +158,11 @@ class Model(u.Model):
     def resolve(self, ref):
         self._integrity()
         for entry in self._completion_tail:
-            if entry['type'] in ('settlement', 'cleanup'):
-                names = (('record', 'receipt', 'watermark', 'publication') if entry['type'] == 'settlement'
-                         else ('record', 'lease', 'attempt', 'obligation', 'publication'))
+            names = dict(settlement=('record', 'receipt', 'watermark', 'publication'),
+                         cleanup=('record', 'lease', 'attempt', 'obligation', 'publication'),
+                         observation=('observation', 'publication'),
+                         reconciliation=('record', 'lease', 'resolution', 'obligation', 'publication')).get(entry['type'])
+            if names is not None:
                 for name in names:
                     row = entry['result'][name]
                     if p.same_state(row['ref'], ref):
@@ -318,6 +334,8 @@ class Model(u.Model):
     def _cleanup_identity(self, request):
         need(self._cleanup_final is None or request.get('idempotency') !=
              self._cleanup_final['identity'], 'cleanup-identity-conflict')
+        need(not any(request.get('idempotency') == identity for identity in self._cleanup_knowledge_claims),
+             'cleanup-knowledge-identity-conflict')
 
     def cleanup_status(self):
         self._integrity()
@@ -337,18 +355,20 @@ class Model(u.Model):
         return copy.deepcopy(dict(issuer='BP03-Authorization', key=self._key,
                     command=c.digest([CLEANUP_VERSION, 'read', event]), source=self.source_digest(),
                     inputs=self._completion_inputs, resource=self.resource(), use=self.use_status(),
-                    cleanup=self._cleanup_final, predicates={name: True for name in READ_PREDICATES},
+                    cleanup=self._cleanup_final, knowledge=dict(
+                        observations=[row['ref'] for row in self._cleanup_observations],
+                        resolution=None if self._cleanup_resolution is None else self._cleanup_resolution['ref']),
+                    predicates={name: True for name in READ_PREDICATES},
                     current=True, allowed=True))
 
-    def cleanup(self, event, read_authorization, fault=None):
-        """Commit unknown intent before any possible external effect; never infer absence."""
+    def _cleanup_packet(self, event, read_authorization, fault, fields, operation):
         self._integrity()
         need(fault in (None, 'before-commit', 'after-commit'), 'cleanup-fault')
         common.canonical_json(event)
         common.canonical_json(read_authorization)
         need(type(event) is dict and set(event) == {'request', 'authorization'}, 'cleanup-event')
         q = event['request']
-        need(type(q) is dict and set(q) == CLEANUP_FIELDS and q['operation'] == 'start-workspace-cleanup',
+        need(type(q) is dict and set(q) == fields and q['operation'] == operation,
              'cleanup-request')
         common.identity_parts([CLEANUP_VERSION, 'idempotency', q['idempotency']])
         expected = self.cleanup_authorization_payload(q)
@@ -361,6 +381,12 @@ class Model(u.Model):
         need(p.same_state(read_authorization['payload'], expected_read), 'cleanup-read-denied')
         u.w.e.Machine._bind_references([event['authorization'], read_authorization],
                                       copy.deepcopy(self._completion_bindings))
+        return q
+
+    def cleanup(self, event, read_authorization, fault=None):
+        """Commit unknown intent before any possible external effect; never infer absence."""
+        q = self._cleanup_packet(event, read_authorization, fault, CLEANUP_FIELDS, 'start-workspace-cleanup')
+        need(q['idempotency'] not in self._cleanup_knowledge_claims, 'cleanup-knowledge-identity-conflict')
         if self._cleanup_final is not None:
             prior = next(entry for entry in self._completion_tail if entry['type'] == 'cleanup')
             need(p.same_state(event, prior['event']['cleanup']), 'cleanup-second-attempt-or-conflict')
@@ -415,7 +441,8 @@ class Model(u.Model):
                       orphan_obligation_retained=True, reuse_allowed=False, grants=m.NO_GRANTS)
         staged = copy.deepcopy(self._view())
         staged.update(_lifecycle=copy.deepcopy(row), _lease=copy.deepcopy(successor_lease),
-                      _publication=copy.deepcopy(intent), _cleanup_final=dict(identity=q['idempotency'],
+                      _publication=copy.deepcopy(intent), _cleanup_obligation=copy.deepcopy(obligation),
+                      _cleanup_final=dict(identity=q['idempotency'],
                           event_digest=c.digest(event), current=row['ref'], attempt=attempt['ref'], obligation=obligation['ref']))
         u.w.e.Machine._bind_references([row, successor_lease, attempt, obligation, intent,
                                       event['authorization'], read_authorization], staged['_completion_bindings'])
@@ -423,3 +450,138 @@ class Model(u.Model):
               read=copy.deepcopy(read_authorization)), result=copy.deepcopy(result)))
         self._commit_completion(staged, fault)
         return copy.deepcopy(result)
+
+
+    def cleanup_source_payload(self, observation):
+        """Protected BP03 projection premise; not a runtime authenticator."""
+        self._integrity()
+        return copy.deepcopy(dict(issuer='BP03-Authorization', key=self._key,
+                    source=observation['payload']['source'], policy=observation['payload']['policy'],
+                    observation=observation['ref'], content=c.digest(observation),
+                    bounds=self._holder_binding['payload']['bounds'], current=True, authenticated=True, allowed=True,
+                    predicates={name: True for name in ('source', 'scope', 'handling', 'policy')}))
+
+    def cleanup_knowledge(self):
+        self._integrity()
+        cut = [row['ref'] for row in self._cleanup_observations]
+        resolved = self._cleanup_resolution is not None and p.same_state(cut, self._cleanup_resolution['payload']['observations'])
+        return copy.deepcopy(dict(attempt=None if self._cleanup_final is None else self._cleanup_final['attempt'],
+                    current=self._lifecycle['ref'], observations=self._cleanup_observations,
+                    resolution=self._cleanup_resolution, obligation=self._cleanup_obligation, reconciliation_required=not resolved,
+                    outcome=self._cleanup_resolution['payload']['outcome'] if resolved else 'unknown',
+                    orphan_obligation=True, reuse_allowed=False))
+
+    def _knowledge_prepare(self, event, read, fault, reconcile):
+        q = self._cleanup_packet(event, read, fault, RECONCILE_FIELDS if reconcile else OBSERVE_FIELDS,
+                'reconcile-workspace-cleanup' if reconcile else 'observe-workspace-cleanup')
+        old = self._cleanup_knowledge_claims.get(q['idempotency'])
+        if old is not None:
+            need(old['digest'] == c.digest(event), 'cleanup-knowledge-replay-conflict')
+            return q, copy.deepcopy(dict(self._completion_tail[old['index']]['result'], historical=True, fresh=False))
+        need(q['idempotency'] not in self._claims and
+             (self._completion_final is None or q['idempotency'] != self._completion_final['identity']) and
+             self._cleanup_final is not None and q['idempotency'] != self._cleanup_final['identity'],
+             'cleanup-knowledge-identity-conflict')
+        fixed = dict(expected=self._lifecycle['ref'], lease=self._lease['ref'], binding=self._holder_binding['ref'],
+                     generation=self._lease['payload']['generation'], fencing_token=self._lease['payload']['fencing_token'],
+                     attempt=self._cleanup_final['attempt'])
+        need(all(p.same_state(q[name], value) for name, value in fixed.items()) and
+             self._lifecycle['payload']['state'] == self._lease['payload']['state'] == 'cleanup' and
+             self._lifecycle['payload']['orphan_obligation'] is True and self._completion_final is not None and
+             self._use_obligation['payload']['state'] == 'completed', 'cleanup-knowledge-current')
+        return q, None
+
+    def _commit_knowledge(self, event, read, result, fault, kind, **updates):
+        staged = copy.deepcopy(self._view())
+        staged.update(copy.deepcopy(updates), _publication=copy.deepcopy(result['publication']))
+        staged['_cleanup_knowledge_claims'][event['request']['idempotency']] = dict(
+            digest=c.digest(event), index=len(staged['_completion_tail']))
+        u.w.e.Machine._bind_references([event, read, result], staged['_completion_bindings'])
+        staged['_completion_tail'].append(dict(type=kind, event=dict(knowledge=copy.deepcopy(event),
+              read=copy.deepcopy(read)), result=copy.deepcopy(result)))
+        self._commit_completion(staged, fault)
+        return copy.deepcopy(result)
+
+    def observe_cleanup(self, event, read_authorization, fault=None):
+        q, old = self._knowledge_prepare(event, read_authorization, fault, False)
+        if old is not None:
+            return old
+        observation = q['observation']
+        need(type(observation) is dict and set(observation) == {'ref', 'payload'} and
+             type(observation['payload']) is dict, 'cleanup-observation-shape')
+        payload = observation['payload']
+        attempt = self.cleanup_status()['attempt']
+        bounds = attempt['payload']['bounds']
+        fields = {'issuer', 'key', 'attempt', 'allocation', 'resource', 'scope', 'holder', 'ownership',
+                  'generation', 'fencing_token', 'command', 'source', 'policy', 'sequence', 'raw_digest', 'outcome'}
+        need(set(payload) == fields, 'cleanup-observation-fields')
+        for name, kind in (('source', 'cleanup-runtime-source'), ('policy', 'cleanup-observation-policy')):
+            p.Schemas().check(payload[name], 'ref')
+            need(payload[name]['kind'] == kind, 'cleanup-observation-source-kind')
+        need(type(payload['sequence']) is str and re.fullmatch('[1-9][0-9]{0,5}', payload['sequence']) is not None and
+             type(payload['raw_digest']) is str and re.fullmatch('sha256:[0-9a-f]{64}', payload['raw_digest']) is not None and
+             type(payload['outcome']) is str and payload['outcome'] in ('succeeded', 'failed', 'unknown'),
+             'cleanup-observation-result')
+        fixed = dict(issuer='protected-resource-runtime', key=self._key, attempt=attempt['ref'],
+                     allocation=attempt['payload']['allocation'], resource=bounds['resource'], scope=bounds['scope'],
+                     holder=bounds['holder'], ownership=attempt['payload']['ownership'],
+                     generation=attempt['payload']['generation'], fencing_token=attempt['payload']['fencing_token'],
+                     command=attempt['payload']['request'])
+        need(all(p.same_state(payload[name], value) for name, value in fixed.items()), 'cleanup-observation-attempt-binding')
+        identity = c.digest([KNOWLEDGE_VERSION, attempt['ref'], payload['source'], payload['sequence']])
+        v.record_check(observation, 'workspace-cleanup-observation', identity)
+        need(observation['ref']['revision'] == '1', 'cleanup-observation-immutable')
+        expected = self.cleanup_source_payload(observation)
+        v.record_check(q['source_authorization'], 'workspace-cleanup-source-authorization',
+                       c.digest([KNOWLEDGE_VERSION, 'source', expected]))
+        need(p.same_state(q['source_authorization']['payload'], expected), 'cleanup-observation-source-denied')
+        u.w.e.Machine._bind_references([observation, q['source_authorization']], copy.deepcopy(self._completion_bindings))
+        for entry in self._completion_tail:
+            if entry['type'] == 'observation' and p.same_state(entry['result']['observation'], observation):
+                return copy.deepcopy(dict(entry['result'], historical=True, fresh=False))
+        need(len(self._cleanup_observations) < 2, 'cleanup-observation-limit')
+        intent = c.record('publication-intent', c.digest([KNOWLEDGE_VERSION, 'publication', observation['ref']]),
+                         dict(issuer=OWNER, source=observation['ref'], attempt=attempt['ref'], state='not-sent'))
+        result = dict(observation=observation, publication=intent, historical=False, fresh=True,
+                      physical_cleanup=False, physical_fenced=False, orphan_obligation_retained=True,
+                      reuse_allowed=False, grants=m.NO_GRANTS)
+        return self._commit_knowledge(event, read_authorization, result, fault, 'observation',
+                                      _cleanup_observations=self._cleanup_observations+[observation])
+
+    def reconcile_cleanup(self, event, read_authorization, fault=None):
+        q, old = self._knowledge_prepare(event, read_authorization, fault, True)
+        if old is not None:
+            return old
+        cut = [row['ref'] for row in self._cleanup_observations]
+        need(self._cleanup_resolution is None and cut and p.same_state(q['observations'], cut), 'cleanup-reconciliation-cut')
+        outcomes = {row['payload']['outcome'] for row in self._cleanup_observations}
+        need(q['outcome'] == 'unknown' or (q['outcome'] == 'failed' and outcomes == {'failed'}),
+             'cleanup-reconciliation-outcome')
+        generation, token = str(int(q['generation'])+1), str(int(q['fencing_token'])+1)
+        command, authorization = c.digest([KNOWLEDGE_VERSION, q]), event['authorization']['ref']
+        resolution = c.record('workspace-cleanup-reconciliation', c.digest([KNOWLEDGE_VERSION, 'resolution', q['attempt']]),
+                    dict(version=KNOWLEDGE_VERSION, issuer=OWNER, key=self._key, attempt=q['attempt'],
+                         previous=q['expected'], previous_lease=q['lease'], binding=q['binding'], observations=cut,
+                         outcome=q['outcome'], generation=generation, fencing_token=token,
+                         command=command, authorization=authorization))
+        lease = c.record('workspace-write-lease', self._lease['ref']['id'],
+                    dict(self._lease['payload'], version=KNOWLEDGE_VERSION, previous=self._lease['ref'],
+                         generation=generation, fencing_token=token, command=command, authorization=authorization),
+                    str(int(self._lease['ref']['revision'])+1))
+        row = c.record('workspace-resource-lifecycle', self._lifecycle['ref']['id'],
+                    dict(self._lifecycle['payload'], version=KNOWLEDGE_VERSION, previous=self._lifecycle['ref'],
+                         lease=lease['ref'], generation=self._lifecycle['payload']['generation']+1,
+                         outcome=q['outcome'], observations=cut, reconciliation=resolution['ref'],
+                         command=command, authorization=authorization, publication=q['idempotency']),
+                    str(int(self._lifecycle['ref']['revision'])+1))
+        original = self.cleanup_status()['obligation']
+        obligation = c.record(original['ref']['kind'], original['ref']['id'],
+                    dict(original['payload'], previous=original['ref'], current=row['ref'],
+                         reconciliation=resolution['ref'], observations=cut, outcome=q['outcome']), '2')
+        intent = c.record('publication-intent', c.digest([KNOWLEDGE_VERSION, 'publication', resolution['ref']]),
+                    dict(issuer=OWNER, source=row['ref'], resolution=resolution['ref'], obligation=obligation['ref'], state='not-sent'))
+        result = dict(record=row, lease=lease, resolution=resolution, obligation=obligation, publication=intent,
+                      historical=False, fresh=True, physical_cleanup=False, physical_fenced=False,
+                      orphan_obligation_retained=True, reuse_allowed=False, grants=m.NO_GRANTS)
+        return self._commit_knowledge(event, read_authorization, result, fault, 'reconciliation',
+                    _lifecycle=row, _lease=lease, _cleanup_resolution=resolution, _cleanup_obligation=obligation)

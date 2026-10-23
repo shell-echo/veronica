@@ -5,8 +5,8 @@ by the immutable shared helper. Complete CT126 history remains at most18;
 original raw26/64KiB and native512KiB/48records/8MiB bounds remain. The original
 BP04 namespace/plan/allocation/use prefix has4 entries, or5 with one revoke.
 Any validated Context-observed revoke tail is included in that actual prefix.
-The separately bounded successor tail has at most3 typed event/result entries:
-one original revoke, one settlement and one cleanup. Each segment retains native canonical
+The separately bounded successor tail has at most6 typed event/result entries:
+one original revoke, one settlement, one cleanup, at most2 observations and one reconciliation. Each segment retains native canonical
 bounds; no larger aggregate primitive limit is introduced.
 
 Settlement fields are closed: operation/idempotency/attempt/completion/use/work/
@@ -72,3 +72,46 @@ segment retains the existing canonical budget; the original BP04 history stays5.
 No external dispatch, effect observation, succeeded/failed result, reconciliation,
 orphan closure, recovery or scope reuse is implemented. Such a successor must
 first establish the exact protected physical observations and fencing boundary.
+
+
+## Protected input observation consumption and conservative owner reconciliation
+
+The Workspace-specific observation is not a relabeled CT33 observation. Its full
+closed payload binds issuer, key, attempt, allocation, resource/scope/holder,
+ownership, original cleanup command, attempt generation/token, source/policy
+references, positive decimal source sequence, raw Digest and succeeded/failed/
+unknown result. Identity derives from attempt/source/sequence; its immutable
+revision1 and every reference Digest are verified. Distinct source revisions
+remain distinct, and same-source/sequence bytes cannot rebind. A separate BP03
+source assertion binds the exact row bytes, source/policy and full holder bounds,
+authenticated/current/allowed and source/scope/handling/policy predicates. These
+assertions and complete protected cuts are explicit serial premises, not proof
+from issuer labels or hashes, real process authentication or a physical producer.
+
+Observe/reconcile requests share exact current lifecycle/Lease/Binding, current
+generation/token and the original immutable attempt. Observations additionally
+carry the full row/source assertion. The command/read decisions reuse the existing
+complete cleanup permission mechanism; read binds the observation cut and current
+resolution as well as actual current resource/use. Evidence retains its original
+attempt generation/token even after a later negative current advances; no physical
+operation occurs when retaining this late evidence. Observation and unsent intent/
+idempotency/tail commit atomically without changing lifecycle or completed use.
+
+Reconciliation requires a nonempty complete ordered observation cut, current CAS
+and independent authorization. It chooses unknown, or failed only for an all-failed
+cut. Succeeded is retained as observation only, never issued as a result. The one
+resolution commits with same-identity negative lifecycle/Lease revision/generation/
+token successors, the existing _cleanup_obligation current advances to revision2 still awaiting reconciliation,
+idempotency/tail and unsent intent. Orphan stays true and all grants stay false.
+A later new observation makes the older resolution cut insufficient: effective
+knowledge is unknown/reconciliation_required, while historical lifecycle/decision
+bytes stay intact. Only a later qualified profile can issue another resolution.
+
+At most2 observations and1 reconciliation are admitted, giving6 separately bounded
+tail events with the original3. Complete raw recovery replays every typed commit
+and compares exact outcomes. Exact retries and duplicate exact observation rows
+return historical knowledge under fresh read, without another event. Changed
+same-key event/source bytes and native/start/settlement identity collisions fail.
+Every raw/native canonical budget and original BP04 history5 remain unchanged.
+Physical dispatch/observation authentication, succeeded resolution, orphan closure,
+scope reuse, fence acknowledgement, Outbox publication and full pause remain open.

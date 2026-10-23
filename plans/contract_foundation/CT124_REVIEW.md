@@ -29,7 +29,9 @@ automatic recovery scan, final owner Inbox and obligations remain successors.
 ## Validation and findings
 
 Final frozen-source current/no-Git16/16 each passed with actual child/launcher/
-coordinator exit0 and original tools/accepted r28/native r27 guards before/after.
+coordinator exit0. Original tools were verified before/after; accepted r28/native
+r27 authority guards ran at launch and in separate post-run checks of both roots.
+Pinned sources were checked afterward.
 Six component hashes,60 pins and104-file scoped export were checked. Restored-tool
 original CT30 targeted3/3 passed with guards before/after. Prior CT12320/20 each
 is reused only after exact unchanged seven-source/tool comparison, not rerun.

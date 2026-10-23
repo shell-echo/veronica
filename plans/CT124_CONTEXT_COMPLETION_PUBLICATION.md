@@ -138,8 +138,9 @@ source and final evidence. Actual authorized Git delivery/ref equality is separa
 ## Results
 
 Final complete current and scoped no-Git runs passed16/16 each, with actual
-child/launcher/coordinator exit0, original admitted tools and accepted r28/native
-r27 guards before/after. Six component files remained frozen;60 upstream pins
+child/launcher/coordinator exit0. Admitted tools were verified before/after;
+accepted r28/native r27 authority guards ran at launch and in separate independent
+post-run checks of both roots. Pinned sources were verified afterward. Six component files remained frozen;60 upstream pins
 and104 exported paths were checked. Six exported tested source files equal current.
 Original CT30 targeted3/3 passed after exact tool-tree recovery with before/after
 guards: atomic mapping/outbox, response-loss unknown and unsafe retry, contradictory

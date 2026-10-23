@@ -42,8 +42,8 @@ token, source identity/revision/sequence, raw Digest and succeeded/failed/unknow
 result. Retain conflicting and late observations without changing lifecycle or
 issuing another cleanup. Same source identity/sequence cannot rebind bytes;
 reference versions cannot rebind Digest. Exact retries require fresh current read
-and are historical. Same observation under another identity cannot create a second
-fact. Record and unsent intent/idempotency/tail commit together.
+and are historical. The same observation under another identity rejects before writes; a rejected
+identity is unclaimed and can later make its first distinct valid submission. Record and unsent intent/idempotency/tail commit together.
 
 One explicit authorized owner reconciliation binds exact current lifecycle/Lease/
 Binding/generation/token, immutable cleanup attempt and the complete ordered
@@ -53,10 +53,12 @@ Atomically issue reconciliation, same-identity negative lifecycle/Lease successo
 cleanup obligation revision2 still outstanding, idempotency/tail and unsent intent.
 Keep original start/admission/use/namespace/Binding and other-owner facts unchanged.
 Late evidence after this resolution makes its old cut insufficient: report effective
-unknown and reconciliation_required without rewriting historical owner decisions.
+unknown and cut_unreconciled without rewriting historical owner decisions.
 A later profile must reconcile the new cut; this slice issues at most1 resolution.
 
 All native/start/settlement and new knowledge identities share collision checks.
+cut_unreconciled describes observation-cut coverage only; even a covered unknown/
+failed cut leaves the cleanup obligation and orphan outstanding.
 Reuse existing staged owner commit, record/JCS, immutable reference binding and
 cleanup command/read authorization logic; factor common packet checks rather than
 copy them. Recover from full raw source plus ordered typed results, never snapshots.
@@ -84,8 +86,8 @@ knowledge or restores new-use permission.
 First prove the actual pending/allocation/active/work/use/Context/Resource Inbox
 settlement/revoke/cleanup start chain into observation and failed reconciliation.
 Then cover all source/current/attempt/holder/scope/command/fence bindings, independent
-BP03 collection/source/read decisions, same-source rebinding, conflicting/late
-success, stale current and incomplete cut, historical/duplicate/conflicting retries,
+BP03 collection/source/read decisions, same-source rebinding, cross-ID duplicate rejection without claiming failed IDs,
+accepted-ID rebinding rejection, conflicting/late success, stale current and incomplete cut, historical/duplicate/conflicting retries,
 cross-operation identities, atomic fault windows, complete maximal raw recovery,
 tamper/order/duplicate/bounds, typed integrity/detachment and retained owner facts.
 

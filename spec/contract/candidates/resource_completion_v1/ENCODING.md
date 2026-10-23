@@ -69,9 +69,10 @@ Native and settlement commands cannot claim the cleanup identity. Recovery
 reconstructs raw source and all ordered typed event/result entries; changed
 outcomes, duplicate commits and cleanup before settlement/revoke reject. Every
 segment retains the existing canonical budget; the original BP04 history stays5.
-No external dispatch, effect observation, succeeded/failed result, reconciliation,
-orphan closure, recovery or scope reuse is implemented. Such a successor must
-first establish the exact protected physical observations and fencing boundary.
+Cleanup start alone does not dispatch or observe a physical effect. The section
+below adds protected-input consumption and conservative owner reconciliation.
+Physical producer authentication, succeeded reconciliation, orphan closure,
+resource recovery/reactivation and scope reuse remain unsupported.
 
 
 ## Protected input observation consumption and conservative owner reconciliation
@@ -104,14 +105,19 @@ resolution commits with same-identity negative lifecycle/Lease revision/generati
 token successors, the existing _cleanup_obligation current advances to revision2 still awaiting reconciliation,
 idempotency/tail and unsent intent. Orphan stays true and all grants stay false.
 A later new observation makes the older resolution cut insufficient: effective
-knowledge is unknown/reconciliation_required, while historical lifecycle/decision
+knowledge is unknown/cut_unreconciled, while historical lifecycle/decision
 bytes stay intact. Only a later qualified profile can issue another resolution.
 
 At most2 observations and1 reconciliation are admitted, giving6 separately bounded
 tail events with the original3. Complete raw recovery replays every typed commit
-and compares exact outcomes. Exact retries and duplicate exact observation rows
-return historical knowledge under fresh read, without another event. Changed
+and compares exact outcomes. Exact same-ID retries return historical knowledge under fresh read, without
+another event. Cross-ID duplicate observations reject without claiming the rejected
+ID; after a first distinct valid submission, that ID cannot bind another event. Changed
 same-key event/source bytes and native/start/settlement identity collisions fail.
 Every raw/native canonical budget and original BP04 history5 remain unchanged.
 Physical dispatch/observation authentication, succeeded resolution, orphan closure,
 scope reuse, fence acknowledgement, Outbox publication and full pause remain open.
+
+cut_unreconciled means only that the current observation cut lacks an exact matching
+resolution. A covered cut can still have unknown/failed outcome and an outstanding
+cleanup obligation; this Boolean never indicates orphan settlement or reuse.

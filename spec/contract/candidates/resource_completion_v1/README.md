@@ -37,7 +37,7 @@ Use admitted Python with `-I -S -B` through `run.py tests` (all36 methods),
 (the15 new observation/reconciliation and affected original methods). Accepted r28, original r27,
 source pins and admitted tools are checked before/after the child. This delivers
 no live transport, physical holder authentication/fence acknowledgement, physical
-cleanup/reconciliation/reuse, settlement Outbox dispatch/recovery, original Context-Outbox atomicity,
+cleanup/succeeded-reconciliation/reuse, settlement Outbox dispatch/recovery, original Context-Outbox atomicity,
 durable concurrency, global latestness, complete pause or higher maturity.
 See [encoding](ENCODING.md) and [plan](../../../../plans/CT130_CLEANUP_OBSERVATION_RECONCILIATION.md).
 
@@ -54,3 +54,7 @@ when every observation says failed. Orphan remains outstanding and reuse denied.
 separately exposes current owner/cut/resolution and conservative effective outcome.
 Late evidence makes an earlier resolution cut insufficient and effective outcome
 unknown, without rewriting the old decision. No succeeded resolution is supported.
+
+cut_unreconciled reports cut coverage only; a covered unknown/failed cut still has
+an outstanding obligation. Cross-ID duplicate observations reject without claiming
+the rejected identity; only an accepted command permanently binds its identity.

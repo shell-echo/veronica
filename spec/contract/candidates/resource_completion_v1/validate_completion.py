@@ -467,7 +467,7 @@ class Model(u.Model):
         resolved = self._cleanup_resolution is not None and p.same_state(cut, self._cleanup_resolution['payload']['observations'])
         return copy.deepcopy(dict(attempt=None if self._cleanup_final is None else self._cleanup_final['attempt'],
                     current=self._lifecycle['ref'], observations=self._cleanup_observations,
-                    resolution=self._cleanup_resolution, obligation=self._cleanup_obligation, reconciliation_required=not resolved,
+                    resolution=self._cleanup_resolution, obligation=self._cleanup_obligation, cut_unreconciled=not resolved,
                     outcome=self._cleanup_resolution['payload']['outcome'] if resolved else 'unknown',
                     orphan_obligation=True, reuse_allowed=False))
 
@@ -538,7 +538,7 @@ class Model(u.Model):
         u.w.e.Machine._bind_references([observation, q['source_authorization']], copy.deepcopy(self._completion_bindings))
         for entry in self._completion_tail:
             if entry['type'] == 'observation' and p.same_state(entry['result']['observation'], observation):
-                return copy.deepcopy(dict(entry['result'], historical=True, fresh=False))
+                need(False, 'cleanup-observation-duplicate-identity')
         need(len(self._cleanup_observations) < 2, 'cleanup-observation-limit')
         intent = c.record('publication-intent', c.digest([KNOWLEDGE_VERSION, 'publication', observation['ref']]),
                          dict(issuer=OWNER, source=observation['ref'], attempt=attempt['ref'], state='not-sent'))

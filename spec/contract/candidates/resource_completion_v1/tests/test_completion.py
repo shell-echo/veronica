@@ -576,7 +576,7 @@ class CompletionTests(unittest.TestCase):
         self.assertEqual(result['obligation']['payload']['state'], 'awaiting-reconciliation')
         self.assertTrue(owner.orphan_obligation()['outstanding']); self.assertIsNone(owner.outstanding())
         self.assertEqual(owner.cleanup_knowledge()['outcome'], 'failed')
-        self.assertFalse(owner.cleanup_knowledge()['reconciliation_required'])
+        self.assertFalse(owner.cleanup_knowledge()['cut_unreconciled'])
         self.assertFalse(owner.cleanup_knowledge()['reuse_allowed'])
         self.assertTrue(all(x is False for x in result['grants'].values()))
         self.assertFalse(result['physical_cleanup']); self.assertFalse(result['physical_fenced'])
@@ -595,7 +595,7 @@ class CompletionTests(unittest.TestCase):
         self.assertEqual(owner.resource(), current)
         knowledge = owner.cleanup_knowledge()
         self.assertEqual(knowledge['resolution'], known); self.assertEqual(knowledge['outcome'], 'unknown')
-        self.assertTrue(knowledge['reconciliation_required']); self.assertFalse(knowledge['reuse_allowed'])
+        self.assertTrue(knowledge['cut_unreconciled']); self.assertFalse(knowledge['reuse_allowed'])
         self.assertEqual(current['lifecycle']['payload']['outcome'], 'failed')
         owner = self.knowledge_owner()
         for n, outcome in enumerate(('succeeded', 'failed'), 1):
@@ -667,7 +667,13 @@ class CompletionTests(unittest.TestCase):
         self.assertTrue(caught.exception.committed)
         saved = owner.snapshot(); self.assertTrue(self.knowledge(owner, packet)['historical']); self.assertEqual(owner.snapshot(), saved)
         duplicate = self.knowledge_event(owner, 'duplicate', observation=packet['request']['observation'])
-        self.assertTrue(self.knowledge(owner, duplicate)['historical']); self.assertEqual(owner.snapshot(), saved)
+        self.reject_knowledge(owner, duplicate); self.assertEqual(owner.snapshot(), saved)
+        self.assertNotIn('duplicate', owner._cleanup_knowledge_claims)
+        next_observation = self.protected_observation(owner, 'failed', '2')
+        accepted = self.knowledge(owner, self.knowledge_event(owner, 'duplicate', observation=next_observation))
+        self.assertTrue(accepted['fresh']); self.assertIn('duplicate', owner._cleanup_knowledge_claims)
+        self.reject_knowledge(owner, self.knowledge_event(owner, 'duplicate',
+            observation=self.protected_observation(owner, 'unknown', '3')))
         conflict = copy.deepcopy(packet); conflict['request']['observation']['payload']['raw_digest'] = c.digest('rebound')
         self.reject_knowledge(owner, self.knowledge_reauthorize(owner, conflict))
         for method, native in [(owner.revoke, self.use_fixtures.use_event(owner, 'ct130-observe', revoke=True)),
@@ -690,7 +696,7 @@ class CompletionTests(unittest.TestCase):
         history = owner.history(); self.assertEqual(len(history), 6); self.assertEqual(len(owner.use_history()), 5)
         restored = r.Model(copy.deepcopy(self.source), r.contract_inputs(), history)
         self.assertTrue(p.same_state(restored.snapshot(), owner.snapshot()))
-        self.assertTrue(restored.cleanup_knowledge()['reconciliation_required'])
+        self.assertTrue(restored.cleanup_knowledge()['cut_unreconciled'])
         bad = copy.deepcopy(history); bad[-1]['result']['observation']['payload']['outcome'] = 'unknown'
         with self.assertRaises(r.ERRORS):r.Model(copy.deepcopy(self.source), r.contract_inputs(), bad)
         bad = copy.deepcopy(history); bad[3], bad[4] = bad[4], bad[3]

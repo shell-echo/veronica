@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT128 BP04 use completion 原子结算](CT128_BP04_USE_COMPLETION.md)
+`in_progress / bp04-use-completion-implementation`：选定同一BP04 owner的use义务结算，真实Resource Inbox与当前Lease／Binding联合消费；orphan清理／对账继续保留。实施、验证、独立双审和实际Git交付待完成。
+
 [CT127 Execution completion 原子结算](CT127_EXECUTION_COMPLETION_SETTLEMENT.md)
 `accepted / execution-completion-settlement-closed`：同一继承CT121 Execution owner已完整重建真实CT126 Context／Inbox来源，在既有workspace_work子槽原子提交completed义务revision2／current、final Inbox receipt、精确来源水位与未发送intent。admission保留，Run／WorkOrder阶段不由结算改变；仅解除work专属阻断，原生effects／fence／criteria仍独立。BP03授权完整载荷绑定身份，fresh／历史引用检查和当前read授权保持；四native＋结算仍守原state64KiB。当前／无Git各有效覆盖22方法（原通过9＋补测14、重叠1），补测实际各14/14退出0；两端独立最终权威／工具检查通过，六源码冻结／67上游锁／111导出核对。原CT30三＋CT121二定向5/5仅按未变上游范围复用；精确修正源码独立双审各0/0/0、主会话核对组合，源码剩余0。最终五报告复核不变源码与实际证据，实际Git交付另核。BP04 use／orphan结算、ownership转移、CT127自身结算到Outbox原子发布／派发／恢复、原Context到Outbox原子性、物理认证／fence及完整暂停仍开放。
 

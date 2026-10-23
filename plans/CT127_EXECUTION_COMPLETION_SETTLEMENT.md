@@ -2,7 +2,7 @@
 
 ## Status and ownership
 
-`in_progress / execution-completion-implementation`. Main owns audit, design,
+`accepted / execution-completion-settlement-closed`. Main owns audit, design,
 implementation, integration and acceptance. Two uninvolved implementation_agent
 reviewers independently review exact committed candidates for authority/security/
 reliability and semantics/architecture. Reviewers are read-only, without child
@@ -141,5 +141,66 @@ history rewriting.
 No deviation currently recorded. Protected complete source, normalized bridge,
 delivery and independent current BP03 decisions are serial fixture premises.
 Real authentication, durability/concurrency, global latestness, ownership transfer,
-Resource use/orphan convergence and complete pause remain open. Implementation,
-validation, exact candidate reviews and actual Git delivery remain pending.
+Resource use/orphan convergence and complete pause remain open. Source implementation, validation and independent exact-source reviews are closed.
+Final report-candidate review checks unchanged tested source and actual evidence;
+authorized Git delivery/ref equality is a separate actual operation.
+
+## Results and remaining scope
+
+Current and scoped no-Git each have valid coverage of all22 unique methods:
+9 previously passed methods plus14 actual supplemental passes, with the first
+actual chain overlapping once. Both supplemental child/launcher/coordinator exits
+are0. Earlier whole runs ended Ran10 FAILED; no fresh successful whole22 run is
+claimed. Only the fixture return gained a deep copy: all five product files and
+all22 method ASTs are unchanged, prior9 never mutate those private refs, and all
+product consumers compare typed JSON values. Main and both reviewers checked the
+actual diff/call chain and exact coverage sets before reusing that narrow evidence.
+
+Both supplemental roots used the same frozen six source files;67 immutable
+upstream pins and111 scoped export files were checked. Launch/after-child source,
+accepted-r28/original-r27/tool checks and independent final postrun checks passed
+on both roots. No-Git execution had no Git metadata.
+
+The first method traverses actual Context completion, both protected reception
+routes and the inherited Execution settlement. Completed obligation revision2,
+its current subslot, final receipt, watermark, unsent intent and idempotency commit
+as one stage. Run/WorkOrder phases, original admission/obligation1, Context source,
+BP04 use/orphan and unknown publication knowledge remain unchanged. Fault windows,
+duplicate attempts, full-envelope conflict, current/read/domain/native guard
+binding, restriction before convergence and mixed ordered recovery are covered. The
+maximum four-native-plus-settlement case passes original aggregate state64KiB and
+exact recovery; fifth native operation is rejected without mutation.
+
+Reference tests require payload-bound unique authorization identities, reject
+same-tuple replacement, bind fresh read/settlement references and validate historical
+reads against current state and known bindings. Same admission cannot reopen work.
+Valid source plus a native consume command is rejected with the exact early
+settlement-source-operation code, independently of source-shape rejection.
+
+Original CT30 publication/Inbox separation, attempt-before-final crash and delivery
+bindings plus original CT121 positive-fence/effects outstanding barriers passed5/5
+before the local corrections. Their exact primitive/source inputs and admitted
+tools remain unchanged, so only that upstream scope is reused; this is not a new
+full old-suite run or evidence of the failed earlier component combination. Final
+new-profile coverage is the explicit9+14-minus1 composition above; failed whole
+runs are not labeled as passing. The failed/unrun methods all passed the new
+supplemental group, which also repeats the actual complete first chain.
+
+Main inspected the actual code,22 assertions, native call chain and final combined
+scope. Source review findings about reference identity, aggregate state size and
+public helper aliases were corrected; early-operation refusal and settlement publication boundaries were
+clarified. Independent exact corrected-source authority/reliability and semantics
+reviews each returned P1/P2/P3=0/0/0, zero writes, ended commands, findings remaining0.
+Path/link/syntax/source/pin/export/whitespace and Git diff/show checks passed. Only
+five reports close after source freeze. Final report review and actual Git delivery
+are separate from the completed source acceptance.
+
+Only Execution work is settled. Resource use completion and allocation orphan
+cleanup remain independent owner obligations. This transaction creates an unsent
+intent; CT127 settlement-to-Outbox atomic publication/dispatch/recovery is still
+open, separately from original Context merge-to-Outbox atomicity/scanner. Ownership
+transfer, actual credentials/physical fencing, concurrent durability/global
+latestness, complete pause/closure and higher maturity remain open. A successor
+must select one owner/publication gap and verify its actual complete chain under
+an independently indexed plan, without converting this serial fixture to production
+or platform Gate evidence.

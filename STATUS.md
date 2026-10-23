@@ -1,7 +1,7 @@
 # Veronica 项目状态
 
 [CT127 Execution completion 原子结算](plans/CT127_EXECUTION_COMPLETION_SETTLEMENT.md)
-`in_progress / execution-completion-validation`：同一Execution work状态槽内实现completion原子结算候选，保留admission及BP04 use／orphan。原生current Schema仅含WorkOrder／Run，work current位于既有workspace_work子槽；完整验证、独立双审及实际Git交付待完成。
+`accepted / execution-completion-settlement-closed`：同一继承CT121 Execution owner已完整重建真实CT126 Context／Inbox来源，在既有workspace_work子槽原子提交completed义务revision2／current、final Inbox receipt、精确来源水位与未发送intent。admission保留，Run／WorkOrder阶段不由结算改变；仅解除work专属阻断，原生effects／fence／criteria仍独立。BP03授权完整载荷绑定身份，fresh／历史引用检查和当前read授权保持；四native＋结算仍守原state64KiB。当前／无Git各有效覆盖22方法（原通过9＋补测14、重叠1），补测实际各14/14退出0；两端独立最终权威／工具检查通过，六源码冻结／67上游锁／111导出核对。原CT30三＋CT121二定向5/5仅按未变上游范围复用；精确修正源码独立双审各0/0/0、主会话核对组合，源码剩余0。最终五报告复核不变源码与实际证据，实际Git交付另核。BP04 use／orphan结算、ownership转移、CT127自身结算到Outbox原子发布／派发／恢复、原Context到Outbox原子性、物理认证／fence及完整暂停仍开放。
 
 [CT126 completion 双路 Inbox 接收](plans/CT126_COMPLETION_INBOX_RECEPTION.md)
 `accepted / completion-inbox-reception-closed`：单一mapper已接通Execution／Resource双路受保护Inbox attempt；精确owned Outbox和已知可能派发的publication attempt联合消费，独立目的端guards／Inbox writer／protected delivery绑定消息、字节与consumer。publication未知时可有投递观察，ack成功不能替代delivery；每路最多2次attempt，精确重放、部分接收、故障／恢复保持三义务。最终当前／无Git完整各32/32、原CT30定向3/3及两端独立最终权威／工具检查通过；七文件冻结、60上游锁／105导出一致，原生资格保持原字节。精确源码独立双审各P1/P2/P3=0/0/0，主会话核对组合，源码剩余0；最终报告复核检查不变源码与证据，实际Git交付另核。consume仍在调用／历史预检拒绝；最终receipt／真实owner后继／watermark和work／use／orphan结算、原source-Outbox原子性／恢复scanner、物理认证／fence及完整暂停仍开放。

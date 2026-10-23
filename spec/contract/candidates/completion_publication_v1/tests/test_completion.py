@@ -64,6 +64,9 @@ class CompletionTests(unittest.TestCase):
         edit = v.launcher.publication_fixtures().observation_fields(result=result)
         return owner.apply(envelope(owner, 'ack', attempt=attempt, observation_edit=edit))
 
+    def receive(self, owner, entry, **fields):
+        return owner.apply(envelope(owner, 'receive', entry=entry, **fields))['native']['attempt']
+
     def test_actual_completion_binds_the_exact_outbox_payload(self):
         owner = self.owner()
         self.assertEqual(owner.knowledge()['completion'], self.native_result['completion'])
@@ -214,22 +217,14 @@ class CompletionTests(unittest.TestCase):
         next_attempt = self.publish(owner, entry)
         self.assertNotEqual(next_attempt, attempt)
 
-    def test_no_inbox_or_domain_successor_or_obligation_grant(self):
+    def test_no_final_inbox_or_domain_successor_or_obligation_grant(self):
         owner = self.owner()
         native_before = self.context.snapshot()
         entry = self.mapping(owner)
         attempt = self.publish(owner, entry)
         self.ack(owner, attempt)
-        for operation in ('receive', 'consume'):
-            fields = dict(entry=entry) if operation == 'receive' else dict(attempt=attempt)
-            if operation == 'consume':
-                # Original CT30 resolves this only as inbox-attempt; no such owner operation is exposed.
-                event = envelope(owner, 'receive', entry=entry)
-                event['request']['operation'] = 'consume'
-                event['payload_digest'] = c.digest(event['request'])
-            else:
-                event = envelope(owner, operation, **fields)
-            self.reject(owner, event)
+        inbox = self.receive(owner, entry)
+        self.reject(owner, envelope(owner, 'consume', attempt=inbox))
         knowledge = owner.knowledge()
         self.assertTrue(all(value is False for value in knowledge['grants'].values()))
         self.assertTrue(p.same_state(native_before, self.context.snapshot()))
@@ -243,13 +238,15 @@ class CompletionTests(unittest.TestCase):
         owner = self.owner()
         entry = self.mapping(owner)
         self.ack(owner, self.publish(owner, entry))
+        self.receive(owner, entry)
         resource_entry = self.mapping(owner, 'resource')
         self.ack(owner, self.publish(owner, resource_entry))
+        self.receive(owner, resource_entry)
         history = owner.history()
         restored = v.Model(self.source, self.config, self.bridge, v.contract_inputs(), history)
         self.assertTrue(p.same_state(owner.snapshot(), restored.snapshot()))
         with self.assertRaises(v.ERRORS):
-            v.Model(self.source, self.config, self.bridge, v.contract_inputs(), history+[history[0]])
+            v.Model(self.source, self.config, self.bridge, v.contract_inputs(), history+[history[-1]])
 
     def test_nonconsumed_prefix_and_receipt_seeded_source_reject(self):
         source = copy.deepcopy(self.source)
@@ -303,7 +300,7 @@ class CompletionTests(unittest.TestCase):
 
     def test_source_history_config_and_native_raw_limits_preflight(self):
         with self.assertRaises(v.ERRORS):
-            v.Model(self.source, self.config, self.bridge, v.contract_inputs(), [None]*15)
+            v.Model(self.source, self.config, self.bridge, v.contract_inputs(), [None]*19)
         source = copy.deepcopy(self.source)
         source['history'] = [None]*6
         with self.assertRaises(v.ERRORS):
@@ -457,10 +454,12 @@ class CompletionTests(unittest.TestCase):
         event['payload_digest'] = c.digest(event['request'])
         self.reject(owner, event)
 
-    def test_resource_inbox_denied_in_apply_and_before_source_restore(self):
+    def test_resource_final_consume_denied_in_apply_and_before_source_restore(self):
         owner = self.owner()
         entry = self.mapping(owner, 'resource')
-        event = envelope(owner, 'receive', entry=entry)
+        self.publish(owner, entry)
+        attempt = self.receive(owner, entry)
+        event = envelope(owner, 'consume', attempt=attempt)
         self.reject(owner, event)
         source = copy.deepcopy(self.source)
         source['history'][-1]['request']['idempotency'] = 'invalid-source-command'
@@ -470,3 +469,157 @@ class CompletionTests(unittest.TestCase):
         self.assertEqual(owner._publication.head('resource'), None)
         self.assertEqual(owner._publication._finals, {})
         self.assertEqual(owner._publication.watermark(v.route(self.native_result['completion']['ref'], 'resource')), None)
+
+    def test_00_actual_dual_reception_keeps_real_completion_and_three_obligations(self):
+        owner = self.owner()
+        before = self.context.snapshot()
+        for destination, consumer in v.DESTINATIONS.items():
+            entry = self.mapping(owner, destination)
+            self.publish(owner, entry)
+            attempt = self.receive(owner, entry)
+            row = next(row for row in owner._publication.records() if row['ref'] == attempt)
+            out = owner._publication.resolve(entry, 'outbox')
+            payload = row['payload']
+            self.assertEqual(payload['writer'], p.INBOX)
+            self.assertEqual(payload['entry'], entry)
+            self.assertEqual(payload['message_identity'], entry['id'])
+            self.assertEqual(payload['payload_digest'], out['payload_digest'])
+            self.assertEqual(payload['consumer'], consumer)
+            self.assertEqual(payload['source'], 'context')
+            self.assertEqual(payload['destination'], destination)
+            delivery = payload['observation']
+            self.assertEqual(delivery['ref']['kind'], 'protected-delivery')
+            self.assertEqual(delivery['payload']['byte_length'], out['byte_length'])
+            body = p.common.parse_json(bytes.fromhex(out['content_hex']))
+            self.assertEqual(body['completion'], self.native_result['completion']['ref'])
+            route = owner.knowledge()['routes'][destination]
+            self.assertEqual(route['publication'], 'unknown')
+            self.assertEqual(route['inbox_attempts'], [attempt])
+            self.assertIsNone(owner._publication.head(destination))
+        self.assertEqual(owner.knowledge()['obligations'], self.context.facts())
+        self.assertTrue(p.same_state(before, self.context.snapshot()))
+        self.assertTrue(all(value is False for value in owner.knowledge()['grants'].values()))
+        self.assertEqual(owner._publication._finals, {})
+        self.assertTrue(all(mark is None for mark in owner._publication._watermarks.values()))
+
+    def test_receive_requires_a_known_possibly_dispatched_entry(self):
+        owner = self.owner()
+        entry = self.mapping(owner)
+        self.reject(owner, envelope(owner, 'receive', entry=entry))
+        edit = v.launcher.publication_fixtures().observation_fields(disposition='not_dispatched')
+        first = self.publish(owner, entry, observation_edit=edit)
+        self.reject(owner, envelope(owner, 'receive', entry=entry))
+        self.ack(owner, first, 'failed')
+        self.publish(owner, entry)
+        received = self.receive(owner, entry)
+        self.assertEqual(owner.knowledge()['routes']['execution']['inbox_attempts'], [received])
+        self.assertEqual(owner.knowledge()['routes']['execution']['publication'], 'unknown')
+
+    def test_delivery_binds_exact_entry_route_consumer_bytes_and_interval(self):
+        owner = self.owner()
+        entry = self.mapping(owner)
+        other = self.mapping(owner, 'resource')
+        self.publish(owner, entry)
+        out = owner._publication.resolve(entry, 'outbox')
+        for changes in ({'entry': other}, {'source': 'foreign'}, {'destination': 'resource'},
+                        {'consumer': v.DESTINATIONS['resource']}, {'purpose': 'foreign'},
+                        {'payload_digest': c.digest(['foreign'])}, {'byte_length': out['byte_length']+1},
+                        {'start': 999}, {'end': 999}):
+            with self.subTest(changes=changes):
+                edit = v.launcher.publication_fixtures().observation_fields(**changes)
+                self.reject(owner, envelope(owner, 'receive', entry=entry, observation_edit=edit))
+        self.assertEqual(owner.knowledge()['routes']['execution']['inbox_attempts'], [])
+
+    def test_inbox_destination_guards_writer_and_fencing_are_independent(self):
+        for destination in v.DESTINATIONS:
+            owner = self.owner()
+            entry = self.mapping(owner, destination)
+            self.publish(owner, entry)
+            for issuer in (p.PUBLICATION, v.DESTINATIONS[destination]):
+                self.reject(owner, envelope(owner, 'receive', entry=entry, issuer=issuer))
+            source_guards = copy.deepcopy(owner.history()[-1]['database'])
+            event = envelope(owner, 'receive', entry=entry)
+            event['database'] = source_guards
+            self.reject(owner, event)
+            for role in p.ROLE_MAP:
+                for changes in ({'outcome': 'denied'}, {'state': 'revoked'}, {'expires_at': 1},
+                                {'intent': c.digest(['foreign'])}):
+                    with self.subTest(destination=destination, role=role, changes=changes):
+                        self.reject(owner, envelope(owner, 'receive', entry=entry,
+                                                   guard_edits={role: changes}))
+            self.receive(owner, entry, guard_edits={'lease': {'generation': 2, 'token': 'destination-token-2'}})
+            self.reject(owner, envelope(owner, 'receive', entry=entry))
+            self.assertEqual(len(owner.knowledge()['routes'][destination]['inbox_attempts']), 1)
+
+    def test_duplicate_delivery_attempts_are_distinct_bounded_and_exactly_replayed(self):
+        owner = self.owner()
+        entry = self.mapping(owner)
+        self.publish(owner, entry)
+        event = envelope(owner, 'receive', entry=entry)
+        first = owner.apply(event)['native']['attempt']
+        before = owner.snapshot()
+        self.assertTrue(owner.apply(copy.deepcopy(event))['historical'])
+        self.assertTrue(p.same_state(before, owner.snapshot()))
+        second = self.receive(owner, entry)
+        self.assertNotEqual(first, second)
+        self.reject(owner, envelope(owner, 'receive', entry=entry))
+        self.assertTrue(owner.apply(copy.deepcopy(event))['historical'])
+        bad = copy.deepcopy(event)
+        bad['database']['records'][0]['payload']['outcome'] = 'denied'
+        self.reject(owner, bad)
+        self.assertEqual(owner.knowledge()['routes']['execution']['inbox_attempts'], [first, second])
+        self.assertEqual(owner._publication._finals, {})
+
+    def test_receive_faults_keep_whole_attempt_and_partial_dual_reception(self):
+        owner = self.owner()
+        first = self.mapping(owner)
+        self.publish(owner, first)
+        event = envelope(owner, 'receive', entry=first)
+        before = owner.snapshot()
+        with self.assertRaises(v.SimulatedCrash) as caught:
+            owner.apply(event, 'before_commit')
+        self.assertFalse(caught.exception.committed)
+        self.assertTrue(p.same_state(before, owner.snapshot()))
+        with self.assertRaises(v.SimulatedCrash) as caught:
+            owner.apply(event, 'after_commit')
+        self.assertTrue(caught.exception.committed)
+        self.assertTrue(owner.apply(event)['historical'])
+        received = owner.knowledge()['routes']['execution']['inbox_attempts']
+        second = self.mapping(owner, 'resource')
+        self.publish(owner, second)
+        event = envelope(owner, 'receive', entry=second)
+        before = owner.snapshot()
+        with self.assertRaises(v.SimulatedCrash):
+            owner.apply(event, 'before_commit')
+        self.assertTrue(p.same_state(before, owner.snapshot()))
+        self.assertEqual(owner.knowledge()['routes']['execution']['inbox_attempts'], received)
+        self.assertEqual(owner.knowledge()['routes']['resource']['inbox_attempts'], [])
+        self.receive(owner, second)
+        self.assertEqual(owner._publication._finals, {})
+        self.assertEqual(owner.knowledge()['obligations'], self.context.facts())
+
+    def test_receive_and_late_or_conflicting_ack_keep_separate_knowledge(self):
+        owner = self.owner()
+        entry = self.mapping(owner)
+        attempt = self.publish(owner, entry)
+        self.ack(owner, attempt, 'unknown')
+        received = self.receive(owner, entry)
+        self.assertEqual(owner.knowledge()['routes']['execution']['publication'], 'unknown')
+        self.ack(owner, attempt)
+        self.assertEqual(owner.knowledge()['routes']['execution']['publication'], 'succeeded')
+        self.ack(owner, attempt, 'failed')
+        route = owner.knowledge()['routes']['execution']
+        self.assertEqual(route['publication'], 'unknown')
+        self.assertEqual(route['inbox_attempts'], [received])
+        self.assertEqual(owner._publication._finals, {})
+
+    def test_successful_ack_cannot_substitute_for_protected_delivery(self):
+        owner = self.owner()
+        entry = self.mapping(owner)
+        self.ack(owner, self.publish(owner, entry))
+        self.assertEqual(owner.knowledge()['routes']['execution']['publication'], 'succeeded')
+        self.assertEqual(owner.knowledge()['routes']['execution']['inbox_attempts'], [])
+        ack = copy.deepcopy(owner.history()[-1]['request']['observation'])
+        self.reject(owner, envelope(owner, 'receive', entry=entry, observation_edit=lambda _: ack))
+        self.assertEqual(owner.knowledge()['routes']['execution']['inbox_attempts'], [])
+        self.assertTrue(all(value is False for value in owner.knowledge()['grants'].values()))

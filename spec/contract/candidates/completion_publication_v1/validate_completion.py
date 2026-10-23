@@ -2,7 +2,7 @@
 """Exact post-commit Context completion mapping through the admitted CT30 oracle."""
 import sys
 if not (sys.flags.isolated and sys.flags.no_site and sys.dont_write_bytecode):
-    raise RuntimeError('Use the CT125 verified launcher')
+    raise RuntimeError('Use the CT126 verified launcher')
 import copy
 import hashlib
 from pathlib import Path
@@ -13,7 +13,7 @@ c, common, need = b.c, b.common, b.need
 ERRORS = tuple(dict.fromkeys((*b.ERRORS, p.Rejection)))
 SimulatedCrash = p.SimulatedCrash
 ROOT = Path(__file__).resolve().parent
-VERSION = 'ct125.context-completion-publication.v1'
+VERSION = 'ct126.context-completion-publication.v1'
 SOURCE = 'BP01-Context'
 DESTINATIONS = {'execution': 'BP01-Execution', 'resource': 'BP04-ResourceLifecycle'}
 BRIDGE_PREDICATES = ('read', 'handling', 'purpose', 'sharing', 'policy')
@@ -25,7 +25,7 @@ FIELDS = {'_source', '_inputs', '_bridge', '_material', '_publication', '_mappin
 def contract_inputs():
     hashes = {name: hashlib.sha256(launcher.subject_bytes(ROOT/name)).hexdigest()
               for name in ('run.py', 'pins.py', 'validate_completion.py', 'native_profile.py')}
-    return dict(revision='ct125-unissued-context-completion-publication-v1', digest=c.digest(hashes),
+    return dict(revision='ct126-unissued-context-completion-publication-v1', digest=c.digest(hashes),
                 blueprint=b.u.w.v.p.launcher.scope_launcher.REVISION,
                 native_inputs=c.digest(launcher.pins.FILES))
 
@@ -53,7 +53,7 @@ def basis(source):
 
 
 def route(completion, destination):
-    return 'ct125.route:' + c.digest([VERSION, completion, destination])
+    return 'ct126.route:' + c.digest([VERSION, completion, destination])
 
 
 def bridge_payload(material, config):
@@ -144,12 +144,12 @@ class Model:
         for value in (config, bridge, inputs):
             common.canonical_json(value)
         need(p.same_state(inputs, contract_inputs()), 'completion-contract-inputs')
-        need(type(history) in (list, tuple) and len(history) <= 14, 'completion-history-limit')
+        need(type(history) in (list, tuple) and len(history) <= 18, 'completion-history-limit')
         schemas = p.Schemas()
         schemas.check(config, 'config')
         for event in history:
             schemas.check(event)
-            need(event['request']['operation'] in ('commit', 'publish', 'ack'), 'completion-operation')
+            need(event['request']['operation'] in ('commit', 'publish', 'ack', 'receive'), 'completion-operation')
         publication = p.Model(config, schemas=schemas)  # Native profile preflight, before deep source replay.
         self._material = materialize(source)
         need(config['streams'] == p.ordered([dict(id='context', owner=SOURCE)] +
@@ -197,19 +197,20 @@ class Model:
                     route=route(self._material['completion']['ref'], destination),
                     expected=self._publication.head('context'), value=c.digest([self._material, destination]),
                     content_hex=content(self._material, self._bridge, destination).hex(),
-                    idempotency='ct125.mapping:'+c.digest([self._material['completion']['ref'], destination]))
+                    idempotency='ct126.mapping:'+c.digest([self._material['completion']['ref'], destination]))
 
     def knowledge(self):
         self._integrity()
         routes = {}
+        rows = self._publication.records()
         for destination in DESTINATIONS:
             mapping = self._mappings.get(destination)
             entry = mapping['outbox'] if mapping else None
-            rows = self._publication.records()
             routes[destination] = dict(mapping=copy.deepcopy(mapping),
                 publication=self._publication.knowledge(entry) if entry else 'unknown',
                 attempts=[row['ref'] for row in rows if row['ref']['kind'] == 'publication-attempt' and row['payload']['entry'] == entry],
-                receipts=[row['ref'] for row in rows if row['ref']['kind'] == 'publication-receipt' and row['payload']['entry'] == entry])
+                receipts=[row['ref'] for row in rows if row['ref']['kind'] == 'publication-receipt' and row['payload']['entry'] == entry],
+                inbox_attempts=[row['ref'] for row in rows if row['ref']['kind'] == 'inbox-attempt' and row['payload']['entry'] == entry])
         return copy.deepcopy(dict(profile=VERSION, source_intent=self._material['intent'],
                     completion=self._material['completion'], obligations=self._material['facts'],
                     routes=routes, grants=NO_GRANTS))
@@ -217,14 +218,14 @@ class Model:
     def _accept(self, event):
         self._publication.schemas.check(event)
         q = event['request']
-        need(q['operation'] in ('commit', 'publish', 'ack'), 'completion-operation')
+        need(q['operation'] in ('commit', 'publish', 'ack', 'receive'), 'completion-operation')
         history = self._publication.history()
         previous = [item for item in history if (item['request']['issuer'], item['request']['idempotency']) ==
                     (q['issuer'], q['idempotency'])]
         if previous:
             need(len(previous) == 1 and p.same_state(previous[0], event), 'completion-replay-conflict')
             return dict(historical=True, native=None, grants=copy.deepcopy(NO_GRANTS))
-        need(len(history) < 14, 'completion-history-limit')
+        need(len(history) < 18, 'completion-history-limit')
         if q['operation'] == 'commit':
             destinations = [name for name in DESTINATIONS if q['route'] == route(self._material['completion']['ref'], name)]
             need(len(destinations) == 1, 'completion-route')
@@ -232,13 +233,19 @@ class Model:
             need(destination not in self._mappings and all(p.same_state(q.get(key), value)
                  for key, value in self.prepare(destination).items()), 'completion-exact-mapping')
         else:
-            entry = q['entry'] if q['operation'] == 'publish' else self._publication.resolve(q['attempt'], 'publication-attempt')['entry']
+            entry = q['entry'] if q['operation'] in ('publish', 'receive') else self._publication.resolve(q['attempt'], 'publication-attempt')['entry']
             destinations = [name for name, mapping in self._mappings.items() if mapping['outbox'] == entry]
             need(len(destinations) == 1, 'completion-entry')
             destination = destinations[0]
-            kind = 'publication-attempt' if q['operation'] == 'publish' else 'publication-receipt'
+            kind, limit = {'publish': ('publication-attempt', 2),
+                           'ack': ('publication-receipt', 4),
+                           'receive': ('inbox-attempt', 2)}[q['operation']]
             count = sum(row['ref']['kind'] == kind and row['payload']['entry'] == entry for row in self._publication.records())
-            need(count < (2 if kind == 'publication-attempt' else 4), 'completion-publication-limit')
+            need(count < limit, 'completion-attempt-limit')
+            if q['operation'] == 'receive':
+                need(any(row['ref']['kind'] == 'publication-attempt' and row['payload']['entry'] == entry
+                         and row['payload']['observation']['payload']['disposition'] != 'not_dispatched'
+                         for row in self._publication.records()), 'completion-publication-required')
         result = self._publication.apply(copy.deepcopy(event))
         need(len(self._publication.history()) == len(history)+1, 'completion-fresh-event')
         if q['operation'] == 'commit':

@@ -1,10 +1,11 @@
-# Context completion publication: Execution and Resource
+# Context completion publication and Inbox reception
 
-Private unissued ct125 profile under accepted
+Private unissued ct126 profile under accepted
 [r28](../../../blueprint/revisions/veronica-blueprint-kernel-v1-revision-0028/README.md),
 members01/02/08/11. The single existing completion mapper now serves both exact
-admission owners. This private input/route/command revision supersedes its earlier
-Execution-only encoding; no old private-format compatibility is supplied.
+admission owners and records protected Inbox attempts for both. This private
+input/route/command revision replaces the earlier publication-only encoding;
+no old private-format compatibility is supplied.
 
 `Model(source, config, bridge, contract_inputs(), history=())` restores actual
 [CT123 Context](../workspace_boundary_v1/README.md) from complete raw source, inputs
@@ -23,6 +24,7 @@ condition to a fixed r28 registration policy. Restoring that condition must yiel
 the complete original AST. Schema, ROLE_MAP, all guards, protocol methods, retries,
 Outbox, receipt, native integrity and reconstruction stay unchanged. This is a
 qualified profile difference; original CT30 still rejects Resource registration.
+The existing registration qualification is byte-identical in this slice.
 No copied reducer, global patch, owner alias or suppressed guard exception.
 
 Registration is exactly context(BP01-Context), execution(BP01-Execution),
@@ -30,7 +32,7 @@ resource(BP04-ResourceLifecycle), with two exact Context-originating routes/purp
 Resource is destination-only; Publication/Inbox/other guard owners and aliases
 remain ineligible. The isolated native class is a private primitive, not a generic
 admitted Resource state API. Only this wrapper is delivered; its apply/history
-boundaries allow commit/publish/ack and reject receive/consume before source replay.
+boundaries allow commit/publish/ack/receive and reject consume before source replay.
 No native generic consumer state is claimed as a real BP04 domain successor.
 
 `prepare('execution'|'resource')` returns exact mapping fields. `apply(envelope,
@@ -41,6 +43,19 @@ mapping remain visible. Historical exact envelopes add no operation; changed
 payloads conflict, and possibly-dispatched non-idempotent retry remains blocked.
 `knowledge()`, `history()` and `snapshot()` are detached knowledge. Technical
 publication Lease is distinct from Workspace write Lease/fence.
+
+`receive` requires an exact owned mapped entry with a known possibly-dispatched
+publication attempt; not_dispatched-only history is ineligible. Independent
+protected-delivery evidence and destination-stream guards are validated by the
+unchanged native Inbox path. Acknowledgement success never replaces delivery;
+unknown publication may coexist with a protected Inbox attempt. Each route has
+at most two distinct attempts; exact complete-envelope replay adds none.
+`knowledge()['routes'][destination]['inbox_attempts']` exposes their detached refs.
+Before/after commit faults preserve whole attempts and partial dual reception.
+Inbox Reliability records attempts only. Actual Execution work/BP04 use owners
+still lack completion-settlement operations; native generic consume would write
+a synthetic state and cannot substitute for those real owners. Final receipt,
+owner successor and watermark remain absent; three obligations remain outstanding.
 
 Original Context merge/intent and later mapping are separate transactions. No
 original source-Outbox atomicity or automatic recovery scanner is delivered.
@@ -55,4 +70,4 @@ tools/contract/.venv/bin/python -I -S -B spec/contract/candidates/completion_pub
 
 The launcher checks accepted r28/native r27 authority at launch and after the
 child returns, as well as pinned sources and original admitted tools. No dependency
-is added. See [encoding](ENCODING.md) and [plan](../../../../plans/CT125_BP04_COMPLETION_PUBLICATION.md).
+is added. See [encoding](ENCODING.md) and [plan](../../../../plans/CT126_COMPLETION_INBOX_RECEPTION.md).

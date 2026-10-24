@@ -53,10 +53,10 @@ class DispatchTests(unittest.TestCase):
         self.assertIsNone(self.knowledge(owner)); self.assertEqual(owner.snapshot(),saved)
         packet=self.packet(owner,resource); result=self.claim(owner,resource,packet)
         self.assertEqual(resource.snapshot(),before);self.assertEqual(result['record']['payload']['issuer'],'BP04-DispatchReliability')
-        basis=result['record']['payload']['basis']; self.assertEqual(basis['admission'],self.case.admitted(resource)['record'])
-        self.assertEqual(basis['binding']['ref'],basis['admission']['payload']['binding'])
-        self.assertEqual(basis['admission']['payload']['proposal']['command'],resource.history()[2]['event']['cleanup'])
-        self.assertEqual(basis['key'],resource.key());self.assertEqual(basis['resource'],resource.resource())
+        basis=result['record']['payload']['basis']; self.assertEqual(basis['admission'],self.case.admitted(resource)['record']['ref'])
+        self.assertEqual(basis['binding'],self.case.admitted(resource)['record']['payload']['binding'])
+        self.assertEqual(basis['proposal']['command'],resource.history()[2]['event']['cleanup'])
+        self.assertEqual(basis['key'],resource.key());self.assertEqual(basis['resource'],{name:row['ref'] for name,row in resource.resource().items()})
         self.assertEqual(result['record']['payload']['disposition'],'possibly-dispatched')
         self.assertEqual(result['record']['payload']['outcome'],'unknown');self.assertEqual(result['publication']['payload']['state'],'not-sent')
         self.assertEqual(result['publication']['payload']['source'],result['record']['ref']);self.assertEqual(len(owner.history()),1)
@@ -85,7 +85,7 @@ class DispatchTests(unittest.TestCase):
             bad=copy.deepcopy(original);bad['request']['basis'][field]={};bad['authorization']=self.permission(owner,bad['request'])
             self.reject(owner,resource,bad)
         for field in ('actor','endpoint','authentication','authority','policy','route'):
-            bad=copy.deepcopy(original);bad['request']['basis']['admission']['payload']['proposal']['selection'][field]=None
+            bad=copy.deepcopy(original);bad['request']['basis']['proposal']['selection'][field]=None
             bad['authorization']=self.permission(owner,bad['request']);self.reject(owner,resource,bad)
         sources=[resource.history()[3]['event']['binding']['authorization'],resource.history()[4]['event']['admission']['request']['effect_authorization']]
         for source in sources:

@@ -40,16 +40,22 @@ def source_bytes(source):
                 history=r.history_bytes(source['history']))
 
 
+def resource_history_digest(history):
+    return c.digest([hashlib.sha256(raw).hexdigest() for raw in r.history_bytes(history)])
+
+
 def history_bytes(history):
     need(type(history) in (list, tuple) and len(history) <= 1, 'cleanup-dispatch-history-limit')
     result = []
     for entry in history:
         need(type(entry) is dict and set(entry) == {'event', 'resource_history', 'resource_read', 'read', 'result'},
              'cleanup-dispatch-history-entry')
-        r.history_bytes(entry['resource_history'])
-        raw = common.canonical_json(entry)
-        need(len(raw) <= ENTRY_LIMIT, 'cleanup-dispatch-entry-limit')
-        result.append(raw)
+        parts = {k: common.canonical_json(entry[k]) for k in ('event', 'resource_read', 'read', 'result')}
+        parts['resource_history'] = r.history_bytes(entry['resource_history'])
+        size = sum(len(raw) for raw in parts['resource_history'])
+        size += sum(len(raw) for k, raw in parts.items() if k != 'resource_history')
+        need(size <= ENTRY_LIMIT, 'cleanup-dispatch-entry-limit')
+        result.append(parts)
     return result
 
 
@@ -64,7 +70,7 @@ class Model:
         self._source, self._inputs = copy.deepcopy(source), copy.deepcopy(inputs)
         self._key, self._admission = resource.key(), copy.deepcopy(admissions[0])
         self._source_digest = c.digest([resource.source_digest(), source['inputs'],
-                                       [c.digest(e) for e in source['history']]])
+                                       resource_history_digest(source['history'])])
         self._history, self._claim, self._bindings, self._publication = [], None, {}, None
         # Foreign raw facts retain their original owners' reference namespaces.
         r.u.w.e.Machine._bind_references(self._admission['ref'], self._bindings)
@@ -122,9 +128,10 @@ class Model:
         admission, history = self._joint(resource, resource_read)
         need(admission['owner_cut_matches'] is True, 'cleanup-dispatch-stale-admission')
         binding = next(entry['result']['record'] for entry in history if entry['type'] == 'binding')
-        return copy.deepcopy(dict(version=VERSION, key=self._key, admission=admission['record'], binding=binding,
-                    resource=resource.resource(), knowledge=admission['record']['payload']['proposal']['knowledge'],
-                    resource_history=c.digest(history), resource_source=resource.source_digest(),
+        return copy.deepcopy(dict(version=VERSION, key=self._key, admission=admission['record']['ref'], binding=binding['ref'],
+                    proposal=admission['record']['payload']['proposal'],
+                    resource={name: row['ref'] for name, row in resource.resource().items()},
+                    resource_history=resource_history_digest(history), resource_source=resource.source_digest(),
                     resource_inputs=resource._completion_inputs))
 
     def authority_payload(self, basis, role):

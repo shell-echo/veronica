@@ -55,3 +55,12 @@ Own typed canonical seals protect every stored field;
 public values detach. Resource source budgets, tail8, native5 and observation2/
 knowledge3 remain unchanged. In-process guards/seals are not physical authentication,
 durable multi-process exactly-once, endpoint fencing or production qualification.
+
+Resource history is identified by an ordered Digest of per-event native-validated
+hashes, never by bypassing native size limits for the whole list. The basis carries
+exact admission/Binding refs plus the full owned proposal (complete command/bounds),
+without repeating their full record payloads. Original records remain in the sealed
+Resource source/journal and are actually reconstructed and compared. Own raw history
+validates event, Resource read, own read and result as four native64KiB/depth32
+segments, plus up to8 separately native-validated Resource entries. The one-entry
+aggregate remains bounded to1MiB; no primitive budget or canonical encoding changes.

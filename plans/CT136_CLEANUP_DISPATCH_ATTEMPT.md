@@ -66,6 +66,11 @@ No transport/callback/hook is invoked or accepted. A committed claim is conserva
 possibly-dispatched knowledge, not proof that a call occurred or did not occur.
 Dispatch/effect/fence/reuse/generic work/use grants stay false. Resource source,
 Binding/admission/negative Lease/holder/completed use/orphan remain untouched.
+The basis carries exact admission/Binding refs and their full owned proposal, not
+duplicate foreign record payloads. Resource history identity uses an ordered list of
+natively validated per-event hashes. The one-entry raw journal separately validates
+event, Resource read, own read, result and up to8 Resource history entries under the
+original64KiB/depth32 primitive limits; total own-entry bytes stay within1MiB.
 Own raw journal is bounded to one committed attempt; source tail stays8, native
 history5, observation2/knowledge3 and all existing raw byte/depth limits unchanged.
 Reuse canonical records, exact guards, checked loader and reference binding. CT32's
@@ -120,7 +125,10 @@ Audit and bounded scope selected. Initial validation failed during setup on both
 roots (zero methods run) because foreign source ref namespaces were flattened into
 a Dispatch cache. Failure evidence is preserved; no pass is claimed. The local
 implementation correction keeps native Resource validation and narrows cache
-ownership to Dispatch boundary records. Corrected validation and exact independent
+ownership to Dispatch boundary records. A second run reached the first test but failed on a whole-history Digest over the
+native64KiB limit (one method run, zero passes). This encoding defect is corrected
+by ordered per-event hashing, compact exact refs/full proposal and bounded journal
+segments; primitive budgets are not raised. Corrected validation and independent
 dual review remain pending. Real sources/currentness, Dispatch outcome
 observations, endpoint acceptance/physical fencing and orphan closure/reuse remain
 independent successor work. Admission, attempt and effect are distinct facts.

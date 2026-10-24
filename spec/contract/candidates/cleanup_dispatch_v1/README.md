@@ -16,8 +16,8 @@ not a globally authenticated registry or production durability guarantee.
 
 `basis(resource, resource_read)` checks the actual same-source Resource owner,
 complete original history prefix and independent current Resource read. A current
-matching admission/Binding proposal is required. The detached basis binds full
-admission/Binding, original complete command/actor/endpoint/scope/required route,
+matching admission/Binding proposal is required. The detached basis binds exact
+admission/Binding refs and full proposal/original complete command/actor/endpoint/scope/required route,
 negative current lifecycle/Lease/fence, knowledge cut and exact source/input hashes.
 It supplies preparation only and does not authenticate global source currentness.
 
@@ -50,3 +50,12 @@ Actual BP03/BP02 producers, authenticated global current heads, durable namespac
 claims, Dispatch outcomes, endpoint acceptance and physical fence/effect ordering
 remain absent. Neither admission nor this conservative attempt fact enables a real
 call, orphan closure/reuse, complete pause, issued Contract/Application or maturity.
+
+Resource history is identified by an ordered Digest of per-event native-validated
+hashes, never by bypassing native size limits for the whole list. The basis carries
+exact admission/Binding refs plus the full owned proposal (complete command/bounds),
+without repeating their full record payloads. Original records remain in the sealed
+Resource source/journal and are actually reconstructed and compared. Own raw history
+validates event, Resource read, own read and result as four native64KiB/depth32
+segments, plus up to8 separately native-validated Resource entries. The one-entry
+aggregate remains bounded to1MiB; no primitive budget or canonical encoding changes.

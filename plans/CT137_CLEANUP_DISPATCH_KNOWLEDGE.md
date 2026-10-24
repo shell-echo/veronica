@@ -2,7 +2,7 @@
 
 ## Status and ownership
 
-`in_progress / cleanup-dispatch-knowledge`. Main owns all investigation, design,
+`accepted / cleanup-dispatch-knowledge-closed`. Main owns all investigation, design,
 implementation, integration and final acceptance. Two uninvolved read-only
 reviewers examine exact source/final candidates; no subdelegation or shared writer.
 Local commits/current-branch push are authorized. Execution baseline is locked in
@@ -119,6 +119,57 @@ were paired with possibly-dispatched. Original attempt stays immutable; only exp
 normalized knowledge may become dispatched. Both initial runs were interrupted
 before a method completed and contribute no passing evidence; logs/export are
 preserved. Scope and accepted inputs are unchanged; corrected verification and
-independent acceptance remain pending.
+independent acceptance are complete, with no required finding remaining.
 Real producers/authentication/currentness, endpoint/physical fencing and results
 flow to Resource/orphan reconciliation remain successors.
+
+
+## Interrupted-run recovery
+
+A later conversation interruption ended both corrected validation process trees
+without available child/launcher/coordinator exits. Each raw log contains four
+completed original methods (00-03) with ok; method04 did not complete. Exact six
+component hashes and all applicable upstreams stay unchanged, so these method
+results retain their scope, without a successful full-suite claim. Preserve logs,
+export and manifests. Supplement only remaining10 methods04-13 at both roots in
+admitted isolated children using the unchanged launcher/checked loader, source and
+tool checks before/after, with actual child/coordinator exits. Independently run
+postrun checks after completion. Effective coverage may combine4+10=14, but must
+not be presented as a fresh single complete14/14 run or an observed exit for the
+interrupted commands. Report-only recovery changes do not invalidate tested source.
+
+
+## Proven result and review scope
+
+The same Dispatch owner now atomically retains up to2 independently protected
+observations and1 normalized outcome, with exact original causal bounds and
+current collection/handling/command/both-read authorization. Transport and endpoint
+reception reports remain distinct from technical outcome. Complete ordered cuts normalize
+homogeneous conclusive technical results with dispatched disposition only;
+absent/unknown/conflicting knowledge stays possibly-dispatched/unknown. Late observations preserve the original fact/resolution
+but invalidate effective cut coverage. There is no second resolution or resend.
+Resource and original attempt/claim remain unchanged, with every physical grant
+false. Raw four-entry recovery replays actual Resource and Dispatch methods.
+
+Current and scoped no-Git roots each effectively cover all14 methods (original8
+plus6 new):4 completed before conversation interruption and10 passed in isolated
+supplements. Only supplemental child/coordinator exits0 are observed; no successful
+single complete14 run or unavailable interrupted exit is claimed. The six tested
+source files stayed unchanged across recovery; the supplemented launcher/source/
+tool checks run before/after execution. Independent postrun source, accepted
+r29/r28/original r27 and admitted tools checks passed in both roots. Six component
+files stayed frozen; original8 test AST and all80 upstream bytes match baseline.
+The140-file scoped export matches; final five-report refresh preserves the other135
+files and all tested source/upstream bytes. Unchanged upstream54/native tests were
+not rerun; earlier evidence retains only its original scope.
+
+Two uninvolved read-only reviewers accepted the exact source, each P1/P2/P3=0/0/0,
+zero writes/network/test reruns and all own commands ended. Main inspected the
+combined change, actual call/permission/current/cut/identity/cache boundaries,
+assertions and raw results. Final report review and actual authorized Git delivery
+are separately checked in task context. See [review](contract_foundation/CT137_REVIEW.md).
+Full provenance replay is computationally expensive in this serial reference;
+functional checks supply no latency/throughput or production sizing evidence.
+Actual producers/authentication/currentness, durable claims, physical endpoint
+acceptance/effect/fence coverage, Resource reconciliation/orphan closure/reuse,
+cross-owner publication and complete pause remain independent successors.

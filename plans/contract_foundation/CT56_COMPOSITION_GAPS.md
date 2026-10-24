@@ -1,5 +1,8 @@
 # CT56 当前 Contract 组合差距登记
 
+[CT135 清理执行准入](../CT135_CLEANUP_EXECUTION_ADMISSION.md)
+`in_progress / cleanup-execution-admission`：在既有技术Binding之后消费独立最终效果授权与当前保护来源，限定同一BP04 owner的一次准入事务；真实来源生产者和物理派发仍开放。
+
 [CT134 清理执行者技术 Binding](../CT134_CLEANUP_EXECUTOR_BINDING.md)
 `accepted / cleanup-executor-binding-closed`：同一BP04 owner已接入r29下的精确清理提案、独立BP03命令／当前read及受保护身份／路由输入，原子提交一次技术Binding、唯一claim、tail与未发送intent；独立读取返回原记录及owner cut匹配，不证明外部当前性，全部grants为false。当前／无Git各16/48定向通过（8新＋8原），子／运行器／协调器与双端独立最终来源／r29／r28／r27／工具检查均0；6文件冻结／134导出核对，原40方法AST／73锁不变，新增r29 verifier锁共74。精确源码独立双审各0/0/0，主会话核对组合；五报告收口保持受测源码，最终报告复核和实际Git交付另核。BP02聚合断言仅为各owner事实已分别验证的受保护fixture前提；真实BP03／BP02生产者、最终授权、独立清理准入、物理派发／认证／fence、orphan关闭与复用仍开放。
 

@@ -1023,3 +1023,149 @@ class CompletionTests(unittest.TestCase):
         replay=self.bind(owner,packet)
         self.assertEqual(replay['record'],first['record']); self.assertTrue(replay['historical'])
         self.assertEqual(owner.snapshot(),saved)
+
+    def admission_event(self, owner, identity='ct135-admission'):
+        binding = self.bound(owner)['record']
+        proposal = copy.deepcopy(binding['payload']['proposal'])
+        q = dict(operation='admit-workspace-cleanup', idempotency=identity, binding=binding['ref'], proposal=proposal)
+        for role in r.ADMISSION_PREDICATES:
+            body = owner.cleanup_admission_authority_payload(proposal, role)
+            name = 'effect_authorization' if role == 'effect' else role+'_source'
+            q[name] = c.record('cleanup-admission-'+role+'-authorization',
+                              c.digest([r.ADMISSION_VERSION, role, body]), body)
+        packet = dict(request=q); packet['authorization'] = self.cleanup_permission(owner, packet)
+        return packet
+
+    def cleanup_admit(self, owner, packet=None, fault=None):
+        packet = self.admission_event(owner) if packet is None else packet
+        return owner.admit_cleanup(copy.deepcopy(packet), self.cleanup_permission(owner, packet, True), fault)
+
+    def admitted(self, owner):
+        return owner.cleanup_execution_admission(self.binding_read(owner, owner.cleanup_execution_admission_read_payload()))
+
+    def reject_admission(self, owner, packet, read=None):
+        before = owner.snapshot()
+        with self.assertRaises(r.ERRORS):
+            owner.admit_cleanup(copy.deepcopy(packet), self.cleanup_permission(owner, packet, True) if read is None else read)
+        self.assertEqual(owner.snapshot(), before)
+
+    def test_48_real_binding_final_authorization_separate_admission_and_read(self):
+        owner=self.knowledge_owner(); binding=self.bind(owner); before=owner.snapshot()
+        self.assertIsNone(self.admitted(owner)); self.assertEqual(owner.snapshot(),before)
+        packet=self.admission_event(owner); read=self.binding_read(owner,owner.cleanup_executor_binding_read_payload())
+        result=self.cleanup_admit(owner,packet); row=result['record']
+        self.assertEqual(row['ref']['kind'],'workspace-cleanup-execution-admission')
+        self.assertEqual(row['payload']['binding'],binding['record']['ref'])
+        self.assertEqual(row['payload']['proposal'],binding['record']['payload']['proposal'])
+        self.assertEqual(row['payload']['effect_authorization'],packet['request']['effect_authorization']['ref'])
+        self.assertNotEqual(row['payload']['effect_authorization'],binding['record']['payload']['authorization'])
+        self.assertEqual(owner.resolve(row['ref']),row['payload']); self.assertTrue(result['cleanup_admitted'])
+        self.assertEqual(owner.publication(),result['publication']); self.assertEqual(result['publication']['payload']['source'],row['ref'])
+        self.assertEqual(result['publication']['payload']['state'],'not-sent'); self.assertEqual(owner.history()[-1]['type'],'admission')
+        self.assertEqual(len(owner.history()),5)
+        for name in ('_current','_lifecycle','_lease','_holder_binding','_use','_use_obligation','_cleanup_obligation',
+                     '_claims','_history','_cleanup_binding_final','_execution_obligation'):
+            self.assertEqual(owner.snapshot()[name],before[name],name)
+        self.assertTrue(owner.orphan_obligation()['outstanding']); self.assertEqual(owner.resource()['lease']['payload']['state'],'cleanup')
+        with self.assertRaises(r.ERRORS):owner.cleanup_executor_binding(read)
+        current=self.admitted(owner); self.assertEqual(current['record'],row); self.assertTrue(current['owner_cut_matches'])
+        for response in (result,current):
+            self.assertFalse(response['dispatch_allowed']); self.assertFalse(response['reuse_allowed'])
+            self.assertFalse(response['physical_cleanup']); self.assertTrue(all(value is False for value in response['grants'].values()))
+
+    def test_49_exact_issued_binding_owned_proposal_and_final_decision_purpose(self):
+        owner=self.knowledge_owner(); self.bind(owner); original=self.admission_event(owner)
+        changes=[('binding',owner.resource()['binding']['ref'])]
+        for field in original['request']['proposal']:
+            if field!='selection':changes.append(('proposal.'+field,{}))
+        for key,value in changes:
+            packet=copy.deepcopy(original)
+            if key.startswith('proposal.'):packet['request']['proposal'][key.split('.',1)[1]]=value
+            else:packet['request'][key]=value
+            packet['authorization']=self.cleanup_permission(owner,packet); self.reject_admission(owner,packet)
+        for source in (owner.history()[3]['event']['binding']['authorization'],original['authorization']):
+            packet=copy.deepcopy(original); packet['request']['effect_authorization']=source
+            packet['authorization']=self.cleanup_permission(owner,packet); self.reject_admission(owner,packet)
+        packet=copy.deepcopy(original); packet['request'].pop('effect_authorization')
+        packet['authorization']=self.cleanup_permission(owner,packet); self.reject_admission(owner,packet)
+        unbound=self.knowledge_owner(); packet=copy.deepcopy(original)
+        packet['authorization']=self.cleanup_permission(unbound,packet); self.reject_admission(unbound,packet)
+        self.assertIsNone(self.admitted(owner)); self.assertEqual(len(owner.history()),4)
+
+    def test_50_independent_final_identity_route_command_and_current_read_denials(self):
+        owner=self.knowledge_owner(); self.bind(owner); original=self.admission_event(owner)
+        for role,predicates in r.ADMISSION_PREDICATES.items():
+            name='effect_authorization' if role=='effect' else role+'_source'
+            for field in [*predicates,'current','allowed','issuer','binding','proposal','source','inputs']:
+                packet=copy.deepcopy(original); row=packet['request'][name]; body=copy.deepcopy(row['payload'])
+                if field in predicates:body['predicates'][field]=False
+                else:body[field]=1 if field in ('current','allowed') else {}
+                packet['request'][name]=c.record(row['ref']['kind'],c.digest([r.ADMISSION_VERSION,role,body]),body)
+                packet['authorization']=self.cleanup_permission(owner,packet); self.reject_admission(owner,packet)
+        for read in (False,True):
+            payload=owner.cleanup_read_payload(original) if read else owner.cleanup_authorization_payload(original['request'])
+            for predicate in payload['predicates']:
+                body=copy.deepcopy(payload); body['predicates'][predicate]=False
+                guard=c.record('workspace-cleanup-authorization',c.digest([r.CLEANUP_VERSION,'read',body] if read else [r.CLEANUP_VERSION,body]),body)
+                packet=copy.deepcopy(original)
+                if not read:packet['authorization']=guard
+                self.reject_admission(owner,packet,guard if read else None)
+        self.assertIsNone(self.admitted(owner))
+
+    def test_51_one_attempt_claim_replay_conflict_and_cross_operation_identity(self):
+        owner=self.knowledge_owner(); self.bind(owner); original=self.admission_event(owner)
+        for identity in [owner._completion_final['identity'],owner._cleanup_final['identity'],owner._cleanup_binding_final['identity'],*owner._claims]:
+            packet=copy.deepcopy(original); packet['request']['idempotency']=identity
+            packet['authorization']=self.cleanup_permission(owner,packet); self.reject_admission(owner,packet)
+        stale=self.cleanup_permission(owner,original,True); first=self.cleanup_admit(owner,original); saved=owner.snapshot()
+        self.reject_admission(owner,original,stale)
+        replay=self.cleanup_admit(owner,original); self.assertTrue(replay['historical']); self.assertFalse(replay['fresh'])
+        self.assertEqual(replay['record'],first['record']); self.assertEqual(owner.snapshot(),saved)
+        for field,value in [('idempotency','different-admission'),('proposal',{})]:
+            packet=copy.deepcopy(original); packet['request'][field]=value
+            packet['authorization']=self.cleanup_permission(owner,packet); self.reject_admission(owner,packet)
+        identity=original['request']['idempotency']
+        self.reject_binding(owner,self.binding_event(owner,identity=identity))
+        self.reject_cleanup(owner,self.cleanup_event(owner,identity=identity))
+        self.reject_knowledge(owner,self.knowledge_event(owner,identity=identity))
+        with self.assertRaises(r.ERRORS):owner.revoke(self.use_fixtures.use_event(owner,identity,revoke=True))
+        self.reject(owner,event(owner,identity=identity)); self.assertEqual(owner.snapshot(),saved)
+
+    def test_52_late_cut_blocks_fresh_admission_and_never_renews_historical_permission(self):
+        owner=self.knowledge_owner(); binding=self.bind(owner); packet=self.admission_event(owner)
+        self.knowledge(owner); packet['authorization']=self.cleanup_permission(owner,packet)
+        self.reject_admission(owner,packet); self.assertIsNone(self.admitted(owner))
+        self.assertEqual(self.bound(owner)['record'],binding['record']); self.assertFalse(self.bound(owner)['owner_cut_matches'])
+        owner=self.knowledge_owner(); self.bind(owner); packet=self.admission_event(owner)
+        first=self.cleanup_admit(owner,packet); read=self.binding_read(owner,owner.cleanup_execution_admission_read_payload())
+        self.knowledge(owner); self.knowledge(owner,self.knowledge_event(owner,'ct135-reconcile',outcome='failed'))
+        with self.assertRaises(r.ERRORS):owner.cleanup_execution_admission(read)
+        current=self.admitted(owner); self.assertFalse(current['owner_cut_matches']); self.assertEqual(current['record'],first['record'])
+        replay=self.cleanup_admit(owner,packet); self.assertTrue(replay['historical']); self.assertFalse(replay['fresh'])
+        self.assertFalse(replay['dispatch_allowed']); self.assertTrue(owner.orphan_obligation()['outstanding'])
+        self.reject_admission(owner,self.admission_event(owner,'ct135-renew'))
+        self.assertEqual(owner.resource()['lease']['payload']['generation'],'4')
+
+    def test_53_atomic_faults_detachment_seals_and_full_eight_event_restoration(self):
+        for fault in ('before-commit','after-commit'):
+            owner=self.knowledge_owner(); self.bind(owner); packet=self.admission_event(owner); before=owner.snapshot()
+            with self.assertRaises(r.SimulatedCrash) as caught:self.cleanup_admit(owner,packet,fault)
+            self.assertEqual(caught.exception.committed,fault=='after-commit')
+            if fault=='before-commit':self.assertEqual(owner.snapshot(),before); self.assertIsNone(self.admitted(owner))
+            else:self.assertIsNotNone(self.admitted(owner))
+            result=self.cleanup_admit(owner,packet); self.assertEqual(result['historical'],fault=='after-commit')
+        saved=owner.snapshot()
+        for value in (result['record'],result['publication'],self.admitted(owner)['record'],owner.history()):
+            value.clear(); self.assertEqual(owner.snapshot(),saved)
+        for value in ({},[],False,1):
+            corrupt=copy.deepcopy(owner); corrupt._cleanup_admission_final=value
+            with self.assertRaises(r.ERRORS):self.admitted(corrupt)
+        self.knowledge(owner); self.knowledge(owner,self.knowledge_event(owner,'ct135-max-reconcile',outcome='unknown'))
+        self.knowledge(owner,self.knowledge_event(owner,'ct135-max-late',observation=self.protected_observation(owner,'failed','2')))
+        history=owner.history(); self.assertEqual(len(history),8)
+        restored=r.Model(copy.deepcopy(self.source),r.contract_inputs(),copy.deepcopy(history))
+        self.assertEqual(restored.snapshot(),owner.snapshot()); self.assertEqual(self.admitted(restored),self.admitted(owner))
+        self.assertEqual(len(restored.use_history()),5)
+        changed=copy.deepcopy(history); changed[4]['result']['record']['payload']['proposal']['action']='merge'
+        for bad in (changed,history[:3]+[history[4],history[3]]+history[5:],history+[history[-1]]):
+            with self.assertRaises(r.ERRORS):r.Model(copy.deepcopy(self.source),r.contract_inputs(),bad)

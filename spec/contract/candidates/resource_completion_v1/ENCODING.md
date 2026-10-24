@@ -139,7 +139,7 @@ Original command predecessor fence, issued attempt fence and newer current fence
 remain distinct. The content Digest identifies this projection only; no resource
 mapping, dispatch identity, permission, idempotency claim or physical provenance
 is derived from it. Fresh authorization is required after knowledge/current changes.
-This read adds no event; the current tail is7 including Binding and original BP04
+This read adds no event; the current tail is8 including Binding/admission and original BP04
 history remains5; all native/raw byte/depth limits remain.
 
 The response marks preparation_only and retained orphan, with dispatch_allowed,
@@ -191,7 +191,45 @@ owner_cut_matches compares the original proposal to today's owner-derived propos
 It does not establish external route/policy currentness or physical authentication.
 Reconciliation/late observations preserve historical Binding bytes and require fresh
 reads; no permission, admission, dispatch, orphan completion or reuse follows.
-The seven-entry complete raw tail replays every commit and exact outcome. The
+The eight-entry complete raw tail replays every commit and exact outcome. The
 original history5 and all primitive size/depth bounds remain intact. Durable
-cross-process concurrency, final authorization/admission and physical enforcement
-are outside this serial reference candidate.
+cross-process concurrency, actual final authorization production and physical enforcement
+are outside this serial reference candidate. Separate modeled admission is below.
+
+## Separate cleanup admission encoding
+
+The admit-workspace-cleanup request is closed to operation, idempotency, binding,
+proposal, effect_authorization, identity_source and route_source. Existing BP03
+command/read envelopes still bind the complete event/current state. A new sealed
+same-owner _cleanup_admission_final claim binds identity/full event Digest/index/ref;
+all cleanup reads include it. Cross-operation guards check both Binding/admission
+claims in addition to original native/settlement/cleanup/knowledge identities.
+
+Expected final-stage protected assertions use ADMISSION_VERSION and three distinct
+cleanup-admission-{effect,identity,route}-authorization kinds/identities. Each payload
+binds exact version/purpose, issuer, issued Binding ref, full proposal Digest,
+resource key, actual source and component inputs, current/allowed and all role
+predicates. Exact typed payload equality rejects unresolved/denied or wrong-stage
+inputs. These serialized premises require real independent current BP03/BP02 source
+verification outside the fixture; no helper authenticates or issues them. The BP02
+aggregate presupposes each respective owner's actual payload/authorization/current
+head and cross-ref applicability, eligibility, scope/profile/configuration agreement.
+
+A fresh admission requires the offered proposal equal the immutable Binding proposal
+and today's owner-derived proposal. One staged commit writes the immutable
+workspace-cleanup-execution-admission, unique attempt claim, reference bindings,
+one typed admission event/result and unsent publication. The row retains full
+proposal, Binding and all exact final/identity/route/command authorization refs.
+The Binding and ordinary negative lifecycle/Lease/holder/use/orphan facts do not
+change. Rejection/before-commit faults write nothing; after-commit response loss
+retains everything. Same-ID full-event equality and a fresh read return historical
+knowledge without fresh admission/dispatch. Different IDs or payloads reject even
+if current inputs later change. The getter returns the immutable row with only an
+owner-cut match indicator; neither that flag nor historical cleanup_admitted proves
+current permission or physical execution. Dispatch, effect/fence/reuse and generic
+work/use grants remain false. No source-output circular authorization is introduced.
+
+The eight-entry ordered raw successor tail includes at most one admission and
+replays it through the actual same-owner method after Binding, checking exact
+outcomes. Native history5, two observations/one reconciliation and every raw/native
+size/depth bound remain unchanged. No historical format compatibility is promised.

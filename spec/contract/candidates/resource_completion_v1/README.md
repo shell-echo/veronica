@@ -1,6 +1,6 @@
-# BP04 completion, cleanup knowledge and technical executor Binding
+# BP04 completion, cleanup Binding and separate execution admission
 
-CT134 explicitly consumes accepted r29 for the technical cleanup Binding, retaining
+CT135 consumes accepted r29 for the technical Binding and separate cleanup admission, retaining
 the exact r28/r27 upstream component locks. This unissued finite serial candidate
 inherits the actual
 CT122 Resource owner, stable Workspace resource key, lifecycle, Lease, holder
@@ -34,11 +34,12 @@ orphan remains outstanding. No external cleanup occurs. A second attempt, succes
 assertion or reuse is refused. `cleanup_status()` returns detached committed facts.
 Historical retry requires fresh current read permission and cannot repeat an effect.
 
-Use admitted Python with `-I -S -B` through `run.py tests` (all48 methods),
+Use admitted Python with `-I -S -B` through `run.py tests` (all54 methods),
 `run.py cleanup` (the16 earlier cleanup/affected methods) or `run.py reconciliation`
 (the15 observation/reconciliation and affected original methods), or
 `run.py dispatch_basis` (the7 dispatch-basis and affected knowledge methods), or
-`run.py binding` (16 selected methods:8 new plus8 affected originals). Accepted r29/r28, original r27,
+`run.py binding` (the16 earlier Binding/affected methods), or `run.py admission`
+(10 selected methods:6 new plus4 affected original Binding methods). Accepted r29/r28, original r27,
 source pins and admitted tools are checked before/after the child. This delivers
 no live transport, physical holder authentication/fence acknowledgement, physical
 cleanup/succeeded-reconciliation/reuse, settlement Outbox dispatch/recovery, original Context-Outbox atomicity,
@@ -114,3 +115,44 @@ invalidates old reads and may make the original Binding stale; it never rewrites
 the Binding or grants authority. All admission/dispatch/effect/reuse grants remain
 false. Final effect authorization, separate admission, physical dispatch/endpoint
 authentication/fence enforcement and orphan closure remain successor work.
+
+## Separate cleanup execution admission
+
+`admit_cleanup(event, read)` requires the actual previously committed technical
+Binding and exact owner-derived proposal/current cut. Its closed request carries
+operation/idempotency/binding/proposal and three independently protected final-stage
+inputs: effect_authorization, identity_source and route_source. The final BP03
+effect decision is purpose-bound to this exact issued Binding, action and full
+proposal; neither binding-creation approval nor command/read approval substitutes.
+`cleanup_admission_authority_payload(proposal, role)` only describes expected
+protected fixture bytes; it never issues or authenticates BP03/BP02 facts.
+
+The three new input kinds bind the current component/source, full proposal and
+issued Binding. Identity and the complete governed route must be independently
+re-evaluated at this later step. The private BP02 aggregate remains a conjunction
+premise over independently verified respective owner payloads, authorization/current
+heads and cross-ref bounds; issuer labels, current=true and digests prove none of
+this. Actual cleanup BP03/BP02 producers are still absent.
+
+One same-owner local commit writes an immutable execution admission, unique
+attempt/idempotency claim, reference bindings, ordered tail and unsent intent.
+`cleanup_admitted=true` describes the bounded retirement admission fact only;
+dispatch/effect/fence/reuse and all generic work/use grants remain false. The
+Binding, holder, negative Lease, completed use and orphan facts are preserved.
+Another ID/config or changed event cannot issue again. Exact retry under a fresh
+read returns historical knowledge, never a call or renewed current permission.
+
+`cleanup_execution_admission_read_payload()` and `cleanup_execution_admission(read)`
+provide a protected current read of None or the immutable record and owner_cut_matches.
+Only BP04's owned cut is compared; external source/policy/route currentness is not
+proved. All cleanup read payloads bind the admission claim, invalidating precommit
+reads. Later observations/reconciliation can make the original admission cut stale,
+without rewriting the fact or authorizing another attempt. Existing history/resolve
+are in-process diagnostics, not physical access-control enforcement.
+
+The successor tail now permits8 entries including one separate admission; native
+history5, observation2/knowledge3 and all original raw byte/depth budgets remain.
+Final effect authorization production, real source authentication/currentness,
+Dispatch Reliability's separate possible-dispatch claim, endpoint acceptance and
+physical fence/effect ordering remain open, as do orphan closure/reuse and complete
+pause. This is an unissued serial reference candidate, not a physical qualification.

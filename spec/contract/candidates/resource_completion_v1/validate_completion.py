@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""BP04 completion, cleanup knowledge and separately committed technical Binding."""
+"""BP04 completion, cleanup knowledge and separate technical Binding and cleanup admission."""
 import sys
 if not (sys.flags.isolated and sys.flags.no_site and sys.dont_write_bytecode):
     raise RuntimeError('Use the CT128 verified launcher')
@@ -19,7 +19,7 @@ PREDICATES, READ_PREDICATES = v.PREDICATES, v.READ_PREDICATES
 EXTRA = {'_inbox_source', '_completion_material', '_completion_inputs', '_completion_tail',
          '_completion_final', '_completion_bindings', '_cleanup_final',
          '_cleanup_observations', '_cleanup_resolution', '_cleanup_knowledge_claims', '_cleanup_obligation',
-         '_cleanup_binding_final'}
+         '_cleanup_binding_final', '_cleanup_admission_final'}
 REQUEST_FIELDS = {'operation', 'idempotency', 'attempt', 'completion', 'use', 'work', 'command',
                   'expected_obligation', 'current_lifecycle', 'current_lease', 'current_binding',
                   'generation', 'fencing_token', 'ownership', 'inbox_digest'}
@@ -31,6 +31,7 @@ CLEANUP_FIELDS = {'operation', 'idempotency', 'expected', 'lease', 'binding', 'g
 KNOWLEDGE_VERSION = 'ct130.cleanup-knowledge.v1'
 DISPATCH_BASIS_VERSION = 'ct131.cleanup-dispatch-basis.v1'
 BINDING_VERSION = 'ct134.cleanup-executor-binding.v1'
+ADMISSION_VERSION = 'ct135.cleanup-execution-admission.v1'
 ROUTE_FIELDS = dict(capability_port_profile='capability-port-profile', applicability='capability-applicability',
                     eligibility='capability-eligibility', provider_binding='provider-binding',
                     provider_configuration='provider-configuration')
@@ -39,16 +40,21 @@ SELECTION_FIELDS = dict(actor='actor', endpoint='protected-endpoint', authentica
 BINDING_FIELDS = {'operation', 'idempotency', 'proposal', 'identity_source', 'route_source'}
 BINDING_SOURCE_PREDICATES = {'identity': ('authenticated', 'governed_actor', 'lineage', 'scope', 'authority', 'policy'),
                              'route': ('registered', 'profile', 'applicability', 'eligibility', 'configuration', 'scope')}
+CLEANUP_PREDICATES = ('authorization', 'scope', 'resource', 'holder', 'ownership', 'cleanup_policy')
+ADMISSION_PREDICATES = dict(BINDING_SOURCE_PREDICATES,
+                            effect=(*CLEANUP_PREDICATES, 'binding', 'action', 'identity', 'route', 'source_current'))
+ADMISSION_FIELDS = {'operation', 'idempotency', 'binding', 'proposal',
+                    'effect_authorization', 'identity_source', 'route_source'}
+
 KNOWLEDGE_CURRENT = {'expected', 'lease', 'binding', 'generation', 'fencing_token', 'attempt'}
 OBSERVE_FIELDS = KNOWLEDGE_CURRENT | {'operation', 'idempotency', 'observation', 'source_authorization'}
 RECONCILE_FIELDS = KNOWLEDGE_CURRENT | {'operation', 'idempotency', 'observations', 'outcome'}
-CLEANUP_PREDICATES = ('authorization', 'scope', 'resource', 'holder', 'ownership', 'cleanup_policy')
 
 
 def contract_inputs():
     hashes = {name: hashlib.sha256(launcher.subject_bytes(ROOT/name)).hexdigest()
               for name in ('run.py', 'pins.py', 'validate_completion.py')}
-    return dict(revision='ct134-unissued-cleanup-executor-binding-v1', digest=c.digest(hashes),
+    return dict(revision='ct135-unissued-cleanup-execution-admission-v1', digest=c.digest(hashes),
                 blueprint=launcher.REVISION,
                 native_inputs=c.digest(launcher.pins.FILES))
 
@@ -59,8 +65,8 @@ def check_source():
 
 
 def history_bytes(history):
-    need(type(history) in (list, tuple) and len(history) <= 7, 'resource-completion-history-limit')
-    counts = dict(revoke=0, settlement=0, cleanup=0, observation=0, reconciliation=0, binding=0)
+    need(type(history) in (list, tuple) and len(history) <= 8, 'resource-completion-history-limit')
+    counts = dict(revoke=0, settlement=0, cleanup=0, observation=0, reconciliation=0, binding=0, admission=0)
     raw = []
     for entry in history:
         need(type(entry) is dict and set(entry) == {'type', 'event', 'result'} and
@@ -90,6 +96,7 @@ class Model(u.Model):
         self._completion_tail, self._completion_final, self._completion_bindings = [], None, {}
         self._cleanup_final = None
         self._cleanup_binding_final = None
+        self._cleanup_admission_final = None
         self._cleanup_obligation = None
         self._cleanup_observations, self._cleanup_resolution, self._cleanup_knowledge_claims = [], None, {}
         boundary = source['source']['source']
@@ -125,6 +132,8 @@ class Model(u.Model):
                 result = self.cleanup(packet['cleanup'], packet['read'])
             elif entry['type'] == 'binding':
                 result = self.bind_cleanup_executor(packet['binding'], packet['read'])
+            elif entry['type'] == 'admission':
+                result = self.admit_cleanup(packet['admission'], packet['read'])
             else:
                 method = self.observe_cleanup if entry['type'] == 'observation' else self.reconcile_cleanup
                 result = method(packet['knowledge'], packet['read'])
@@ -176,6 +185,7 @@ class Model(u.Model):
                          cleanup=('record', 'lease', 'attempt', 'obligation', 'publication'),
                          observation=('observation', 'publication'),
                          binding=('record', 'publication'),
+                         admission=('record', 'publication'),
                          reconciliation=('record', 'lease', 'resolution', 'obligation', 'publication')).get(entry['type'])
             if names is not None:
                 for name in names:
@@ -347,6 +357,8 @@ class Model(u.Model):
 
 
     def _cleanup_identity(self, request):
+        need(self._cleanup_admission_final is None or request.get('idempotency') !=
+             self._cleanup_admission_final['identity'], 'cleanup-admission-identity-conflict')
         need(self._cleanup_binding_final is None or request.get('idempotency') !=
              self._cleanup_binding_final['identity'], 'cleanup-binding-identity-conflict')
         need(self._cleanup_final is None or request.get('idempotency') !=
@@ -411,7 +423,7 @@ class Model(u.Model):
                     cleanup=self._cleanup_final, knowledge=dict(
                         observations=[row['ref'] for row in self._cleanup_observations],
                         resolution=None if self._cleanup_resolution is None else self._cleanup_resolution['ref']),
-                    executor_binding=self._cleanup_binding_final,
+                    executor_binding=self._cleanup_binding_final, execution_admission=self._cleanup_admission_final,
                     predicates={name: True for name in READ_PREDICATES},
                     current=True, allowed=True))
 
@@ -424,6 +436,8 @@ class Model(u.Model):
         q = event['request']
         need(type(q) is dict and set(q) == fields and q['operation'] == operation,
              'cleanup-request')
+        need(operation == 'admit-workspace-cleanup' or self._cleanup_admission_final is None or
+             q['idempotency'] != self._cleanup_admission_final['identity'], 'cleanup-admission-identity-conflict')
         need(operation == 'bind-workspace-cleanup-executor' or self._cleanup_binding_final is None or
              q['idempotency'] != self._cleanup_binding_final['identity'], 'cleanup-binding-identity-conflict')
         common.identity_parts([CLEANUP_VERSION, 'idempotency', q['idempotency']])
@@ -537,6 +551,75 @@ class Model(u.Model):
         return copy.deepcopy(dict(record=row, owner_cut_matches=p.same_state(proposal,
                     self._binding_proposal(proposal['selection'])), technical_only=True,
                     admission_allowed=False, dispatch_allowed=False, reuse_allowed=False, grants=m.NO_GRANTS))
+
+    def _cleanup_binding_record(self):
+        self._integrity()
+        need(self._cleanup_binding_final is not None, 'cleanup-admission-binding-unavailable')
+        return self._completion_tail[self._cleanup_binding_final['index']]['result']['record']
+
+    def cleanup_admission_authority_payload(self, proposal, role):
+        """Expected protected final-stage fixture input, never an authority issuer."""
+        need(type(role) is str and role in ADMISSION_PREDICATES, 'cleanup-admission-source-role')
+        binding = self._cleanup_binding_record()
+        return copy.deepcopy(dict(version=ADMISSION_VERSION,
+                    issuer='BP02-CapabilityProvider' if role == 'route' else 'BP03-Authorization',
+                    operation='authorize-cleanup-effect' if role == 'effect' else 'verify-cleanup-'+role,
+                    binding=binding['ref'], proposal=c.digest(proposal), key=self._key,
+                    source=self.source_digest(), inputs=self._completion_inputs,
+                    predicates={name: True for name in ADMISSION_PREDICATES[role]}, current=True, allowed=True))
+
+    def admit_cleanup(self, event, read_authorization, fault=None):
+        q = self._cleanup_packet(event, read_authorization, fault, ADMISSION_FIELDS, 'admit-workspace-cleanup')
+        old = self._cleanup_admission_final
+        if old is not None:
+            need(q['idempotency'] == old['identity'] and c.digest(event) == old['digest'],
+                 'cleanup-admission-second-or-conflict')
+            return copy.deepcopy(dict(self._completion_tail[old['index']]['result'], historical=True, fresh=False))
+        self._cleanup_identity(q)
+        need(q['idempotency'] not in self._claims and (self._completion_final is None or
+             q['idempotency'] != self._completion_final['identity']), 'cleanup-admission-identity-conflict')
+        binding = self._cleanup_binding_record()
+        proposal = binding['payload']['proposal']
+        need(p.same_state(q['binding'], binding['ref']) and p.same_state(q['proposal'], proposal) and
+             p.same_state(proposal, self._binding_proposal(proposal['selection'])), 'cleanup-admission-current-binding')
+        sources = {}
+        for role in ADMISSION_PREDICATES:
+            name = 'effect_authorization' if role == 'effect' else role+'_source'
+            expected = self.cleanup_admission_authority_payload(proposal, role)
+            v.record_check(q[name], 'cleanup-admission-'+role+'-authorization',
+                           c.digest([ADMISSION_VERSION, role, expected]))
+            need(p.same_state(q[name]['payload'], expected), 'cleanup-admission-source-denied')
+            sources[name] = q[name]['ref']
+        row = c.record('workspace-cleanup-execution-admission',
+                       c.digest([ADMISSION_VERSION, self._key, proposal['attempt']]),
+                       dict(version=ADMISSION_VERSION, issuer=OWNER, binding=binding['ref'], proposal=proposal,
+                            command_authorization=event['authorization']['ref'], **sources))
+        intent = c.record('publication-intent', c.digest([ADMISSION_VERSION, 'publication', row['ref']]),
+                          dict(issuer=OWNER, source=row['ref'], attempt=proposal['attempt'], state='not-sent'))
+        result = dict(record=row, publication=intent, historical=False, fresh=True, cleanup_admitted=True,
+                      dispatch_allowed=False, physical_cleanup=False, physical_fenced=False, reuse_allowed=False,
+                      orphan_obligation_retained=True, grants=copy.deepcopy(m.NO_GRANTS))
+        staged = copy.deepcopy(self._view())
+        staged.update(_publication=copy.deepcopy(intent), _cleanup_admission_final=dict(identity=q['idempotency'],
+                      digest=c.digest(event), index=len(staged['_completion_tail']), ref=row['ref']))
+        u.w.e.Machine._bind_references([event, read_authorization, result], staged['_completion_bindings'])
+        staged['_completion_tail'].append(dict(type='admission', event=dict(admission=copy.deepcopy(event),
+                                               read=copy.deepcopy(read_authorization)), result=copy.deepcopy(result)))
+        self._commit_completion(staged, fault)
+        return copy.deepcopy(result)
+
+    def cleanup_execution_admission_read_payload(self):
+        return self.cleanup_read_payload(dict(operation='read-cleanup-execution-admission', version=ADMISSION_VERSION))
+
+    def cleanup_execution_admission(self, read_authorization):
+        self._authorize_cleanup_read(read_authorization, self.cleanup_execution_admission_read_payload())
+        if self._cleanup_admission_final is None:
+            return None
+        row = self._completion_tail[self._cleanup_admission_final['index']]['result']['record']
+        proposal = row['payload']['proposal']
+        return copy.deepcopy(dict(record=row, owner_cut_matches=p.same_state(proposal,
+                    self._binding_proposal(proposal['selection'])), dispatch_allowed=False,
+                    physical_cleanup=False, reuse_allowed=False, grants=m.NO_GRANTS))
 
     def cleanup(self, event, read_authorization, fault=None):
         """Commit unknown intent before any possible external effect; never infer absence."""

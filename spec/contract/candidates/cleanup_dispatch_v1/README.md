@@ -4,7 +4,7 @@ An unissued serial reference candidate under exact accepted r29. It consumes the
 unchanged resource_completion_v1 and its complete r28/r27 closure. Resource
 Lifecycle and Dispatch Reliability remain separate owners and serialization points.
 The checked loader pins all six Resource component files plus its74 original pins.
-Run admitted Python with `-I -S -B` through `run.py tests` for all8 methods; an
+Run admitted Python with `-I -S -B` through `run.py tests` for all14 methods; an
 explicit admitted `--tool-root` supports a scoped no-Git source export.
 
 `Model(source, contract_inputs(), history=())` consumes a closed source with inbox,
@@ -43,11 +43,11 @@ The record proves neither a call nor non-dispatch; unknown is not absence.
 or detached historical attempt knowledge. Own reads become stale after commit.
 `history`/`snapshot` are in-process diagnostics, not physical access control.
 Every operation/dispatch/retry/effect/fence/reuse grant remains false. The own journal
-allows one entry; original Resource tail8/native history5/knowledge3 and every
+allows one claim, two observations and one normalization (four entries); original Resource tail8/native history5/knowledge3 and every
 source raw byte/depth limit stay unchanged. One own entry is bounded to1MiB.
 
 Actual BP03/BP02 producers, authenticated global current heads, durable namespace
-claims, Dispatch outcomes, endpoint acceptance and physical fence/effect ordering
+claims, physical Dispatch outcome producers, endpoint acceptance and physical fence/effect ordering
 remain absent. Neither admission nor this conservative attempt fact enables a real
 call, orphan closure/reuse, complete pause, issued Contract/Application or maturity.
 
@@ -57,5 +57,39 @@ exact admission/Binding refs plus the full owned proposal (complete command/boun
 without repeating their full record payloads. Original records remain in the sealed
 Resource source/journal and are actually reconstructed and compared. Own raw history
 validates event, Resource read, own read and result as four native64KiB/depth32
-segments, plus up to8 separately native-validated Resource entries. The one-entry
+segments, plus up to8 separately native-validated Resource entries. Each entry
 aggregate remains bounded to1MiB; no primitive budget or canonical encoding changes.
+
+
+CT137 extends this same owner with `observe`, `reconcile`, `observation_basis`,
+`source_payload` and `current_knowledge`. Up to two immutable protected observations
+bind the exact original attempt and full owned basis (including admission, Binding,
+complete command/executor/endpoint/route and original fence), producer/policy refs,
+sequence and raw Digest. Separate current collection/authentication/handling proof,
+command and both owner reads are required. `source_payload` describes expected
+fixture bytes, never a real issuer. Effect permission need not be renewed for lawful
+late collection; actual Resource source/prefix/admission identity remain verified.
+No foreign owner is mutated and no original attempt is rewritten.
+
+Transport acknowledgement/response loss, endpoint acceptance and technical outcome
+are distinct. Only technical observations contribute succeeded/failed/cancelled/
+unknown evidence. Explicit reconciliation requires the complete ordered cut and
+issues one normalized Dispatch outcome: homogeneous conclusive technical values
+produce that value; absent/unknown/conflicting values produce unknown. Neither
+transport acknowledgement nor acceptance alone establishes application or success.
+A late observation outside the committed cut retains all history and makes current
+knowledge unknown/unreconciled. There is no automatic second reconciliation or retry.
+
+Reads bind the observation/resolution cut as well as the claim. Each write commits
+references/idempotency/journal/unsent intent atomically and invalidates old reads;
+exact replay requires fresh lawful reads and returns the historical result only.
+The own journal permits four entries total (claim + up to2 observations +1 outcome).
+Each entry still uses independently native64KiB/depth32 segments and a1MiB total;
+upstream Resource/source budgets and all80 pins stay unchanged. Full raw restore
+replays the actual methods and compares exact results. `knowledge` retains the
+original attempt result; protected `current_knowledge` returns observations,
+historical resolution, cut coverage and effective normalized outcome. In-process
+seals/fixture assertions do not establish real authentication, durability, physical
+calls/fence/effects, semantic completion, Resource reconciliation, orphan closure or
+reuse. All call/non-dispatch proofs and grants remain false even on normalized
+success. Actual source producers and physical enforcement remain successor work.

@@ -1,5 +1,8 @@
 # Veronica 项目状态
 
+[CT137 清理派发观察与知识归并](plans/CT137_CLEANUP_DISPATCH_KNOWLEDGE.md)
+`in_progress / cleanup-dispatch-knowledge`：限定现有Dispatch owner的两条受保护观察及一次完整cut归并；保持原attempt／Resource，禁止派发、重试与orphan关闭。实现、验证和双审待完成。
+
 [CT136 清理派发尝试知识](plans/CT136_CLEANUP_DISPATCH_ATTEMPT.md)
 `accepted / cleanup-dispatch-attempt-closed`：新增独立BP04 Dispatch Reliability owner，从完整真实Resource源重建准入、复核同源前缀／当前Resource read／owner cut与独立dispatch阶段effect／identity／route及command／自身read，一次提交attempt／唯一claim／possibly-dispatched＋unknown／未发送intent。重放只读历史、不再claim或调用；Resource与原义务保持，无端点入口或执行／重试／复用grant。此前双端分别0项及1项失败，foreign命名空间合并与原生预算组合两缺陷已修正，旧结果不计通过。修正版当前／无Git各完整8/8及子／运行器／协调器、双端来源／r29／r28／r27／工具后验均0；6新源码冻结／80上游锁／140导出核对，CT135六文件及原74锁字节不变。修正精确源码独立双审各0/0/0，五报告收口保持受测源码，最终报告复核／Git交付另核。真实BP03／BP02来源、全局current／持久唯一性、派发结果／端点认证／物理fence、orphan关闭／复用仍开放。
 

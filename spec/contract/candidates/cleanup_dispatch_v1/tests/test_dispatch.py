@@ -178,3 +178,154 @@ class DispatchTests(unittest.TestCase):
             with self.assertRaises(d.ERRORS):d.Model(source,d.contract_inputs(),bad)
         bad=copy.deepcopy(history);bad[0]['event']['padding']='x'*(d.ENTRY_LIMIT+1)
         with self.assertRaises(d.ERRORS):d.history_bytes(bad)
+
+
+    def observation(self, owner, value='succeeded', sequence='1', kind='technical-outcome'):
+        owned=owner.observation_basis()
+        body=dict(issuer='protected-cleanup-observer',attempt=owned['attempt'],basis=owned['basis'],
+                  source=c.record('cleanup-dispatch-producer','fixture-producer',{})['ref'],
+                  policy=c.record('cleanup-dispatch-observation-policy','fixture-policy',{})['ref'],
+                  sequence=sequence,raw_digest=c.digest(['raw',kind,value,sequence]),kind=kind,value=value)
+        return c.record('cleanup-dispatch-observation',c.digest([d.VERSION,owned['attempt'],body['source'],sequence]),body)
+
+    def knowledge_event(self, owner, identity='ct137-observe', observation=None, outcome=None):
+        attempt=owner.observation_basis()['attempt']
+        if outcome is None:
+            observation=self.observation(owner) if observation is None else observation
+            payload=owner.source_payload(observation)
+            proof=c.record('cleanup-dispatch-source-authorization',c.digest([d.VERSION,'source',payload]),payload)
+            q=dict(operation='observe-cleanup-dispatch',idempotency=identity,attempt=attempt,
+                   observation=observation,source_authorization=proof)
+        else:q=dict(operation='reconcile-cleanup-dispatch',idempotency=identity,attempt=attempt,
+                    observations=owner._cut()['observations'],outcome=outcome)
+        return dict(request=q,authorization=self.permission(owner,q))
+
+    def apply_knowledge(self,owner,resource,event,fault=None,read=None,resource_read=None):
+        method=owner.observe if event['request']['operation']=='observe-cleanup-dispatch' else owner.reconcile
+        return method(copy.deepcopy(event),resource,self.resource_read(resource) if resource_read is None else resource_read,
+                      self.permission(owner,event,True) if read is None else read,fault)
+
+    def current(self,owner):
+        return owner.current_knowledge(self.permission(owner,dict(operation='read-cleanup-dispatch-current',version=d.VERSION),True))
+
+    def reject_knowledge(self,owner,resource,event,**kwargs):
+        before,other=owner.snapshot(),resource.snapshot()
+        with self.assertRaises(d.ERRORS):self.apply_knowledge(owner,resource,event,**kwargs)
+        self.assertEqual(owner.snapshot(),before);self.assertEqual(resource.snapshot(),other)
+
+    def test_08_actual_claim_observation_normalized_success_separate_resource_owner(self):
+        owner,resource=self.pair();self.assertIsNone(self.current(owner));first=self.claim(owner,resource)
+        before=resource.snapshot();event=self.knowledge_event(owner);stale=self.permission(owner,event,True)
+        result=self.apply_knowledge(owner,resource,event);self.assertEqual(result['record'],event['request']['observation'])
+        self.assertEqual(result['publication']['payload']['state'],'not-sent');self.assertTrue(self.current(owner)['cut_unreconciled'])
+        self.reject_knowledge(owner,resource,event,read=stale)
+        normalized=self.apply_knowledge(owner,resource,self.knowledge_event(owner,'ct137-normalized',outcome='succeeded'))
+        current=self.current(owner);self.assertEqual(current['resolution'],normalized['record'])
+        self.assertEqual(current['outcome'],'succeeded');self.assertFalse(current['cut_unreconciled'])
+        self.assertEqual(current['attempt'],first['record']);self.assertEqual(self.knowledge(owner)['record'],first['record'])
+        self.assertEqual(resource.snapshot(),before);self.assertTrue(resource.orphan_obligation()['outstanding'])
+        for name in ('dispatch_allowed','retry_allowed','call_proven','non_dispatch_proven','physical_cleanup','physical_fenced','reuse_allowed'):
+            self.assertIs(current[name],False,name)
+        self.assertTrue(all(v is False for v in current['grants'].values()))
+        result['record'].clear();current['observations'].clear();self.assertEqual(len(self.current(owner)['observations']),1)
+
+    def test_09_transport_acceptance_conflict_and_late_cut_do_not_invent_success(self):
+        for kind,value in (('transport','acknowledged'),('endpoint-acceptance','accepted')):
+            owner,resource=self.pair();self.claim(owner,resource)
+            event=self.knowledge_event(owner,observation=self.observation(owner,value,kind=kind));self.apply_knowledge(owner,resource,event)
+            bad=self.knowledge_event(owner,'false-success',outcome='succeeded');self.reject_knowledge(owner,resource,bad)
+            self.apply_knowledge(owner,resource,self.knowledge_event(owner,'normalized',outcome='unknown'))
+            resolution=self.current(owner)['resolution']
+            self.apply_knowledge(owner,resource,self.knowledge_event(owner,'late-success',self.observation(owner,'succeeded','2')))
+            current=self.current(owner);self.assertTrue(current['cut_unreconciled']);self.assertEqual(current['outcome'],'unknown')
+            self.assertEqual(current['resolution'],resolution);self.assertEqual(len(current['observations']),2)
+            self.reject_knowledge(owner,resource,self.knowledge_event(owner,'second-resolution',outcome='succeeded'))
+        owner,resource=self.pair();self.claim(owner,resource)
+        for value,seq in (('succeeded','1'),('failed','2')):
+            self.apply_knowledge(owner,resource,self.knowledge_event(owner,'conflict-'+seq,self.observation(owner,value,seq)))
+        self.reject_knowledge(owner,resource,self.knowledge_event(owner,'conflict-resolution',outcome='succeeded'))
+        self.apply_knowledge(owner,resource,self.knowledge_event(owner,'conflict-resolution',outcome='unknown'))
+        self.assertEqual(self.current(owner)['outcome'],'unknown')
+
+        for value in ('failed','cancelled','unknown'):
+            owner,resource=self.pair();self.claim(owner,resource)
+            self.apply_knowledge(owner,resource,self.knowledge_event(owner,observation=self.observation(owner,value)))
+            self.apply_knowledge(owner,resource,self.knowledge_event(owner,'terminal-'+value,outcome=value))
+            self.assertEqual(self.current(owner)['outcome'],value);self.assertFalse(self.current(owner)['retry_allowed'])
+
+    def test_10_exact_original_bounds_source_and_independent_collection_denials(self):
+        owner,resource=self.pair();self.claim(owner,resource);original=self.observation(owner)
+        for path in (('attempt',),('basis','admission'),('basis','proposal','command'),('basis','proposal','selection','actor'),
+                     ('basis','proposal','selection','endpoint'),('basis','proposal','selection','route'),
+                     ('basis','proposal','resource','fencing_token'),('sequence',),('raw_digest',)):
+            bad=copy.deepcopy(original);target=bad['payload']
+            for part in path[:-1]:target=target[part]
+            target[path[-1]]='wrong'
+            bad=c.record(bad['ref']['kind'],bad['ref']['id'],bad['payload'])
+            self.reject_knowledge(owner,resource,self.knowledge_event(owner,observation=bad))
+        event=self.knowledge_event(owner)
+        for predicate in event['request']['source_authorization']['payload']['predicates']:
+            bad=copy.deepcopy(event);row=bad['request']['source_authorization'];row['payload']['predicates'][predicate]=False
+            bad['request']['source_authorization']=c.record(row['ref']['kind'],row['ref']['id'],row['payload'])
+            bad['authorization']=self.permission(owner,bad['request']);self.reject_knowledge(owner,resource,bad)
+        self.apply_knowledge(owner,resource,event)
+        changed=copy.deepcopy(original);changed['payload']['value']='failed'
+        changed=c.record(changed['ref']['kind'],changed['ref']['id'],changed['payload'])
+        self.reject_knowledge(owner,resource,self.knowledge_event(owner,'same-source-sequence-new-bytes',changed))
+
+    def test_11_fresh_collection_both_reads_and_late_resource_restrictions(self):
+        owner,resource=self.pair();claim=self.packet(owner,resource);self.claim(owner,resource,claim)
+        event=self.knowledge_event(owner);old_resource_read=self.resource_read(resource)
+        for field,kind in (('command','command'),('read','read')):
+            payload=owner.command_payload(event['request']) if field=='command' else owner.read_payload(event)
+            payload['allowed']=False
+            denied=c.record('cleanup-dispatch-authorization',c.digest([d.VERSION,kind,payload]),payload)
+            bad=copy.deepcopy(event)
+            if field=='command':bad['authorization']=denied
+            self.reject_knowledge(owner,resource,bad,**({'read':denied} if field=='read' else {}))
+        self.case.knowledge(resource)
+        self.reject_knowledge(owner,resource,event,resource_read=old_resource_read)
+        before=resource.snapshot();self.apply_knowledge(owner,resource,event)
+        self.assertEqual(resource.snapshot(),before);self.assertFalse(self.case.admitted(resource)['owner_cut_matches'])
+        replay=self.claim(owner,resource,claim);self.assertTrue(replay['historical']);self.assertFalse(replay['dispatch_allowed'])
+        self.assertEqual(len(self.current(owner)['observations']),1)
+
+    def test_12_knowledge_atomic_faults_replay_identity_and_complete_cut(self):
+        for operation in ('observe','reconcile'):
+            owner,resource=self.pair();self.claim(owner,resource)
+            if operation=='reconcile':self.apply_knowledge(owner,resource,self.knowledge_event(owner))
+            event=self.knowledge_event(owner,operation+'-fault',outcome='succeeded' if operation=='reconcile' else None)
+            before=owner.snapshot()
+            with self.assertRaises(d.SimulatedCrash) as caught:self.apply_knowledge(owner,resource,event,'before-commit')
+            self.assertFalse(caught.exception.committed);self.assertEqual(owner.snapshot(),before)
+            with self.assertRaises(d.SimulatedCrash) as caught:self.apply_knowledge(owner,resource,event,'after-commit')
+            self.assertTrue(caught.exception.committed);saved=owner.snapshot()
+            replay=self.apply_knowledge(owner,resource,event);self.assertTrue(replay['historical']);self.assertEqual(owner.snapshot(),saved)
+            bad=copy.deepcopy(event);bad['request']['attempt']={};bad['authorization']=self.permission(owner,bad['request'])
+            self.reject_knowledge(owner,resource,bad)
+        owner,resource=self.pair();self.claim(owner,resource)
+        event=self.knowledge_event(owner);event['request']['idempotency']='ct136-attempt';event['authorization']=self.permission(owner,event['request'])
+        self.reject_knowledge(owner,resource,event)
+        self.apply_knowledge(owner,resource,self.knowledge_event(owner))
+        duplicate=self.knowledge_event(owner,'duplicate-observation');self.reject_knowledge(owner,resource,duplicate)
+        self.apply_knowledge(owner,resource,self.knowledge_event(owner,'second-observation',self.observation(owner,'failed','2')))
+        event=self.knowledge_event(owner,'full-cut',outcome='unknown');event['request']['observations'].reverse();event['authorization']=self.permission(owner,event['request'])
+        self.reject_knowledge(owner,resource,event)
+        self.apply_knowledge(owner,resource,self.knowledge_event(owner,'full-cut',outcome='unknown'))
+        self.reject_knowledge(owner,resource,self.knowledge_event(owner,'third-observation',self.observation(owner,'unknown','3')))
+
+    def test_13_full_four_entry_recovery_tamper_and_typed_knowledge_seals(self):
+        owner,resource=self.pair();self.claim(owner,resource)
+        self.apply_knowledge(owner,resource,self.knowledge_event(owner))
+        self.apply_knowledge(owner,resource,self.knowledge_event(owner,'resolution',outcome='succeeded'))
+        self.apply_knowledge(owner,resource,self.knowledge_event(owner,'late',self.observation(owner,'failed','2')))
+        history=owner.history();self.assertEqual(len(history),4)
+        restored=d.Model(self.source,d.contract_inputs(),history);self.assertEqual(restored.snapshot(),owner.snapshot())
+        self.assertEqual(self.current(restored)['outcome'],'unknown');self.assertTrue(self.current(restored)['cut_unreconciled'])
+        for field in ('_observations','_resolution','_knowledge_claims'):
+            broken=copy.deepcopy(owner);setattr(broken,field,False)
+            with self.assertRaises(d.ERRORS):self.current(broken)
+        for bad in (history+history[:1],list(reversed(history)),[dict(history[0],extra=True)]):
+            with self.assertRaises(d.ERRORS):d.Model(self.source,d.contract_inputs(),bad)
+        bad=copy.deepcopy(history);bad[-1]['result']['record']['payload']['value']='succeeded'
+        with self.assertRaises(d.ERRORS):d.Model(self.source,d.contract_inputs(),bad)

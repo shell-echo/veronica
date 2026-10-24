@@ -2,7 +2,7 @@
 
 ## Status and ownership
 
-`in_progress / cleanup-reconciliation-basis`. Main alone owns audit, design,
+`accepted / cleanup-reconciliation-basis-closed`. Main alone owns audit, design,
 implementation, integration and acceptance. Two uninvolved read-only reviewers
 review exact source/final candidates; no subdelegation or shared writer. Local
 commit/current-branch push are authorized. Execution baseline is locked in task
@@ -109,7 +109,53 @@ permission minting, technical-to-physical result relabeling, foreign mutation,
 lost facts/obligations, budget bypass, scope expansion, invalid evidence or required
 findings. Update this indexed plan before dependent writes if input/scope/testing
 changes. Preserve reviewable state; rollback uses a new explicit commit/indexed
-slice, never shared-history rewrite. No deviation yet; verification/review pending.
+slice, never shared-history rewrite. No scope deviation or required finding remains.
 Actual Resource consumption/reconciliation, producers/authentication/currentness,
 physical endpoint/fence/effect coverage, durable uniqueness, orphan closure/reuse,
 publication/recovery and performance remain independent successors.
+
+
+## Results and acceptance
+
+The existing Dispatch owner now exposes one protected, detached reconciliation
+basis. It consumes the actual sealed same-source Resource model, complete original
+prefix, exact issued admission and native independent cleanup-dispatch basis.
+Three complete read assertions retain different exact purposes; the own read binds
+both supplied Resource proofs and its current claim/observation/resolution cut.
+Original attempt/complete command and current key are checked against the owned
+original basis. Current Resource lifecycle/negative Lease/holder/use/obligations,
+generation/Token and knowledge cut remain separate from original basis/fence and
+Dispatch effective outcome/cut. Late or contradictory facts remain visible and do
+not rewrite either owner or authorize reconciliation, retry, physical work or reuse.
+The query writes no owner state, cache, claim, journal or publication and does not
+convert a Dispatch result into a protected-runtime observation. globally_atomic
+and all permission/physical grants stay false. current_knowledge reuses its exact
+previous projection through one shared helper; no duplicate normalization exists.
+
+Current and scoped no-Git roots each passed the selected6/18 methods: four new
+joint-read methods and two affected original current-knowledge methods. Actual
+child/launcher/coordinator exits were0. Unknown and duplicate launcher selections
+were independently rejected before any test method with the exact expected reason
+and actual exit1. Separate postrun source/accepted r29/accepted r28/original r27/
+admitted-tool checks passed at both roots. Six component files stayed frozen;
+all80 upstream pins and140 scoped exported files were checked. Original14 test AST
+and existing write/replay/state/budget algorithms remain unchanged; their prior
+results keep their original scope. No fresh full18, prior14, upstream54 or native
+whole-suite pass is claimed. Five-report refresh preserves the other135 tested
+export files and all source/upstream bytes. This is no performance benchmark.
+
+Two uninvolved read-only reviewers accepted the exact source, each P1/P2/P3=0/0/0,
+zero writes/network/test reruns and all own commands ended. Main inspected the
+combined change, key native calls/read boundaries, original/current projections,
+assertions and actual evidence. No required finding or scope deviation remains.
+Final five-report review verifies evidence and unchanged tested source; authorized
+Git delivery and actual remote equality are separately checked in task context.
+See the self-contained [review](contract_foundation/CT138_REVIEW.md).
+
+Actual Resource observation/reconciliation consumption still requires its separate
+physical source and independent authorization. Dispatch's normalized result is
+not that source. Advancing the frozen Resource owner would require a separately
+planned dependency migration, not a circular pin update. Real producers/currentness,
+endpoint authentication/fence/effects, durable claims, orphan closure/reuse,
+publication/recovery, complete pause, performance and issued Contract/Application
+or higher maturity remain independent successors.

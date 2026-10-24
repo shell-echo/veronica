@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT138 清理联合对账基准](CT138_CLEANUP_RECONCILIATION_BASIS.md)
-`in_progress / cleanup-reconciliation-basis`：限定实际Dispatch／Resource与三份独立读取授权的只读联合基准，分开保留原fence／当前cut及各自结果；不写入Resource、不转换物理观察。实现、验证及双审待完成。
+`accepted / cleanup-reconciliation-basis-closed`：同一Dispatch owner已提供三份独立精确读取授权下的只读联合基准，真实sealed同源Resource／完整前缀／已发准入及原attempt／完整command共同绑定。原basis／fence、当前Resource代次／Token／义务与各自结果／cut分别保留；迟到或冲突不混同，globally_atomic及全部grants均false，不写入或转换物理观察。当前／无Git各6/18定向通过（4新＋2受影响原方法），实际子／运行器／协调器及双端来源／r29／r28／r27／工具后验均0；原14方法AST／写入重放状态算法／80锁保持，6源码冻结／140导出核对。源码精确独立双审各0/0/0，五报告收口保持其他135受测文件，最终报告复核与实际Git交付分别核对。未称整18／原14／上游54新跑。Resource真实消费／物理producer与fencing／orphan关闭复用／性能仍开放。
 
 [CT137 清理派发观察与知识归并](CT137_CLEANUP_DISPATCH_KNOWLEDGE.md)
 `accepted / cleanup-dispatch-knowledge-closed`：同一Dispatch owner已接入最多两条精确原attempt／admission／Binding／完整command／executor／endpoint／route／原fence绑定的受保护观察，独立当前collection／handling、command及两owner read共同约束。传输报告／端点接收报告／技术结果分离，一次完整有序cut归并；迟到观察保留历史并使有效知识unknown，不重授effect／重试／关闭orphan。当前与无Git各有效覆盖14（中断前4＋补测10），补测10/10及实际子／协调器、独立来源／r29／r28／r27／工具后验通过；未称单次完整14通过或中断命令exit。6组件冻结、原8方法AST／80上游锁保持，140导出核对。精确源码独立双审各0/0/0，五报告收尾保持受测源码，最终报告复核与Git交付分别核对。真实producer认证／全局current／持久唯一性、物理执行与Resource对账／orphan关闭／复用仍开放。

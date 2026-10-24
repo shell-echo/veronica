@@ -66,7 +66,8 @@ class Model:
         self._source_digest = c.digest([resource.source_digest(), source['inputs'],
                                        [c.digest(e) for e in source['history']]])
         self._history, self._claim, self._bindings, self._publication = [], None, {}, None
-        r.u.w.e.Machine._bind_references([source, admissions], self._bindings)
+        # Foreign raw facts retain their original owners' reference namespaces.
+        r.u.w.e.Machine._bind_references(self._admission['ref'], self._bindings)
         self._seal()
         for entry in history:
             current = r.Model(copy.deepcopy(source['inbox']), copy.deepcopy(source['inputs']),
@@ -190,7 +191,9 @@ class Model:
         staged = copy.deepcopy(self._view())
         staged.update(_claim=dict(identity=q['idempotency'], digest=c.digest(event), ref=row['ref']),
                       _publication=copy.deepcopy(publication))
-        r.u.w.e.Machine._bind_references([event, resource_read, read, result], staged['_bindings'])
+        r.u.w.e.Machine._bind_references([event['authorization'], read,
+                    *[q['effect_authorization' if role == 'effect' else role+'_source'] for role in ROLE_PREDICATES],
+                    row['ref'], publication], staged['_bindings'])
         staged['_history'].append(dict(event=copy.deepcopy(event), resource_history=resource_history,
                                       resource_read=copy.deepcopy(resource_read), read=copy.deepcopy(read), result=copy.deepcopy(result)))
         self._check_view(staged)

@@ -49,7 +49,10 @@ assertions at dispatch stage, plus separate BP03 command and Dispatch read guard
 All bind the issued admission, full original command/bounds and exact current cut.
 Each BP02 owner's payload/authorization/current head and cross-ref agreement must
 already be independently verified; no aggregate label/current flag supplies proof.
-No owner issues authority from its proposed output.
+No owner issues authority from its proposed output. Foreign facts retain their original
+authority reference namespaces and full Resource verification; only Dispatch-owned
+boundary authorization/record refs enter the Dispatch reference cache. Never flatten
+the legacy source tree into a new shared cache.
 
 One local Dispatch transaction commits one immutable attempt, unique admission/
 original-attempt claim/idempotency disposition, reference bindings, possibly-dispatched
@@ -113,7 +116,11 @@ rewrite or locked-source mutation.
 
 ## Results, deviations and remaining risks
 
-Audit and bounded scope selected. Implementation, actual validation and exact
-independent dual review pending. Real sources/currentness, Dispatch outcome
+Audit and bounded scope selected. Initial validation failed during setup on both
+roots (zero methods run) because foreign source ref namespaces were flattened into
+a Dispatch cache. Failure evidence is preserved; no pass is claimed. The local
+implementation correction keeps native Resource validation and narrows cache
+ownership to Dispatch boundary records. Corrected validation and exact independent
+dual review remain pending. Real sources/currentness, Dispatch outcome
 observations, endpoint acceptance/physical fencing and orphan closure/reuse remain
 independent successor work. Admission, attempt and effect are distinct facts.

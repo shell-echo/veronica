@@ -46,7 +46,12 @@ unchanged; after-commit response loss retains the complete unknown attempt.
 A closed one-entry own journal stores event, exact Resource history/read, own read
 and result. Each entry is bounded to1MiB and replays through actual Resource and
 Dispatch methods with exact outcome comparison; duplicates/overflow/tamper reject.
-Own typed canonical seals and reference bindings protect every stored field;
+Foreign raw facts keep their own authority namespaces: Resource's original validators
+check them and exact basis/prefix comparison binds their projection. Dispatch does
+not flatten them into its local reference cache. That cache binds its own command/
+read/role assertions, attempt/publication and explicit admission ref. Full Resource
+read/history evidence remains sealed and is revalidated by native methods on replay.
+Own typed canonical seals protect every stored field;
 public values detach. Resource source budgets, tail8, native5 and observation2/
 knowledge3 remain unchanged. In-process guards/seals are not physical authentication,
 durable multi-process exactly-once, endpoint fencing or production qualification.

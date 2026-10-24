@@ -129,6 +129,9 @@ class DispatchTests(unittest.TestCase):
             self.reject(owner,resource,bad)
         body=copy.deepcopy(original);body['request']['extra_config']='alternate';body['authorization']=self.permission(owner,body['request'])
         self.reject(owner,resource,body);self.assertFalse(self.knowledge(owner)['retry_allowed'])
+        changed=copy.deepcopy(original);row=changed['request']['identity_source'];row['payload']['allowed']=False
+        changed['request']['identity_source']=c.record(row['ref']['kind'],row['ref']['id'],row['payload'])
+        changed['authorization']=self.permission(owner,changed['request']);self.reject(owner,resource,changed)
 
     def test_05_late_resource_knowledge_blocks_fresh_claim_not_historical_facts(self):
         owner,resource=self.pair();packet=self.packet(owner,resource);stale_resource=self.resource_read(resource)

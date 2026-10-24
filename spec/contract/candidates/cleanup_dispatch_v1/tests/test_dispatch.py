@@ -221,7 +221,7 @@ class DispatchTests(unittest.TestCase):
         self.reject_knowledge(owner,resource,event,read=stale)
         normalized=self.apply_knowledge(owner,resource,self.knowledge_event(owner,'ct137-normalized',outcome='succeeded'))
         current=self.current(owner);self.assertEqual(current['resolution'],normalized['record'])
-        self.assertEqual(current['outcome'],'succeeded');self.assertFalse(current['cut_unreconciled'])
+        self.assertEqual(current['outcome'],'succeeded');self.assertEqual(current['disposition'],'dispatched');self.assertFalse(current['cut_unreconciled'])
         self.assertEqual(current['attempt'],first['record']);self.assertEqual(self.knowledge(owner)['record'],first['record'])
         self.assertEqual(resource.snapshot(),before);self.assertTrue(resource.orphan_obligation()['outstanding'])
         for name in ('dispatch_allowed','retry_allowed','call_proven','non_dispatch_proven','physical_cleanup','physical_fenced','reuse_allowed'):
@@ -239,6 +239,7 @@ class DispatchTests(unittest.TestCase):
             self.apply_knowledge(owner,resource,self.knowledge_event(owner,'late-success',self.observation(owner,'succeeded','2')))
             current=self.current(owner);self.assertTrue(current['cut_unreconciled']);self.assertEqual(current['outcome'],'unknown')
             self.assertEqual(current['resolution'],resolution);self.assertEqual(len(current['observations']),2)
+            self.assertEqual(current['disposition'],'possibly-dispatched')
             self.reject_knowledge(owner,resource,self.knowledge_event(owner,'second-resolution',outcome='succeeded'))
         owner,resource=self.pair();self.claim(owner,resource)
         for value,seq in (('succeeded','1'),('failed','2')):
@@ -246,12 +247,15 @@ class DispatchTests(unittest.TestCase):
         self.reject_knowledge(owner,resource,self.knowledge_event(owner,'conflict-resolution',outcome='succeeded'))
         self.apply_knowledge(owner,resource,self.knowledge_event(owner,'conflict-resolution',outcome='unknown'))
         self.assertEqual(self.current(owner)['outcome'],'unknown')
+        self.assertEqual(self.current(owner)['disposition'],'possibly-dispatched')
 
         for value in ('failed','cancelled','unknown'):
             owner,resource=self.pair();self.claim(owner,resource)
             self.apply_knowledge(owner,resource,self.knowledge_event(owner,observation=self.observation(owner,value)))
             self.apply_knowledge(owner,resource,self.knowledge_event(owner,'terminal-'+value,outcome=value))
             self.assertEqual(self.current(owner)['outcome'],value);self.assertFalse(self.current(owner)['retry_allowed'])
+            self.assertEqual(self.current(owner)['disposition'],'possibly-dispatched' if value=='unknown' else 'dispatched')
+            self.assertEqual(self.knowledge(owner)['record']['payload']['disposition'],'possibly-dispatched')
 
     def test_10_exact_original_bounds_source_and_independent_collection_denials(self):
         owner,resource=self.pair();self.claim(owner,resource);original=self.observation(owner)

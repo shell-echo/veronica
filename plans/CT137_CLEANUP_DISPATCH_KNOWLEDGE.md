@@ -54,7 +54,9 @@ outcome are distinct observation classes. The first two never establish technica
 success or physical application. Technical outcomes are succeeded/failed/cancelled/
 unknown. New observations retain evidence; only an explicit sole-writer normalized
 record binds the complete ordered current cut. Homogeneous conclusive technical
-outcomes permit that outcome, otherwise unknown. A late observation outside the
+outcomes permit that outcome with dispatched disposition; otherwise outcome unknown
+and possibly-dispatched disposition. These are protected model knowledge, not real
+physical call/effect proof. The original attempt remains possibly-dispatched/unknown. A late observation outside the
 one committed resolution makes effective current knowledge unknown and preserves
 both historical resolution and late evidence. No automatic second successor.
 
@@ -110,6 +112,11 @@ permission, duplicate call/claim, lost evidence/obligations, scope expansion, na
 budget bypass, invalid evidence or required findings. Update this indexed plan
 before dependent writes if scope/input/validation changes. Preserve reviewable
 state; rollback uses an explicit new commit/indexed slice, never shared-history
-rewrite. No deviation yet. Implementation, verification and reviews are pending.
+rewrite. Main detected and corrected an invalid normalized pair: conclusive technical outcomes
+were paired with possibly-dispatched. Original attempt stays immutable; only explicit
+normalized knowledge may become dispatched. Both initial runs were interrupted
+before a method completed and contribute no passing evidence; logs/export are
+preserved. Scope and accepted inputs are unchanged; corrected verification and
+independent acceptance remain pending.
 Real producers/authentication/currentness, endpoint/physical fencing and results
 flow to Resource/orphan reconciliation remain successors.

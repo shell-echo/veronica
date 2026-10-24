@@ -80,7 +80,8 @@ Transport acknowledgement/response loss, endpoint acceptance and technical outco
 are distinct. Only technical observations contribute succeeded/failed/cancelled/
 unknown evidence. Explicit reconciliation requires the complete ordered cut and
 issues one normalized Dispatch outcome: homogeneous conclusive technical values
-produce that value; absent/unknown/conflicting values produce unknown. Neither
+produce dispatched plus that value; absent/unknown/conflicting values produce
+possibly-dispatched plus unknown. The original attempt is never rewritten. Neither
 transport acknowledgement nor acceptance alone establishes application or success.
 A late observation outside the committed cut retains all history and makes current
 knowledge unknown/unreconciled. There is no automatic second reconciliation or retry.
@@ -98,3 +99,10 @@ seals/fixture assertions do not establish real authentication, durability, physi
 calls/fence/effects, semantic completion, Resource reconciliation, orphan closure or
 reuse. All call/non-dispatch proofs and grants remain false even on normalized
 success. Actual source producers and physical enforcement remain successor work.
+
+Normalized dispatched is knowledge from independently verified technical-result
+fixture evidence, never actual physical call/effect proof. call_proven=false means
+no real physical call is proved. Current knowledge projects a resolution pair only
+when it covers the full current cut; late evidence returns possibly-dispatched/
+unknown while retaining the historical resolution. Cancellation requests or control
+acknowledgements are not technical cancelled outcomes and are not admitted here.

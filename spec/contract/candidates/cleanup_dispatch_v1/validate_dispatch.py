@@ -339,7 +339,8 @@ class Model:
         row = c.record('cleanup-dispatch-normalized-outcome', c.digest([VERSION, 'outcome', self._claim['ref']]),
                        dict(version=VERSION, issuer=OWNER, attempt=owned['attempt'], basis=owned['basis'],
                             previous=self._claim['ref'], observations=cut, outcome=expected,
-                            disposition='possibly-dispatched', authorization=event['authorization']['ref']))
+                            disposition='possibly-dispatched' if expected == 'unknown' else 'dispatched',
+                            authorization=event['authorization']['ref']))
         return self._knowledge_commit(event, history, resource_read, read, row, fault, _resolution=row)
 
     def current_knowledge(self, read):
@@ -351,6 +352,7 @@ class Model:
         return copy.deepcopy(dict(attempt=self._history[0]['result']['record'], observations=self._observations,
                     resolution=self._resolution, cut_unreconciled=not covered,
                     outcome=self._resolution['payload']['outcome'] if covered else 'unknown',
-                    disposition='possibly-dispatched', dispatch_allowed=False, retry_allowed=False,
+                    disposition=self._resolution['payload']['disposition'] if covered else 'possibly-dispatched',
+                    dispatch_allowed=False, retry_allowed=False,
                     call_proven=False, non_dispatch_proven=False, physical_cleanup=False, physical_fenced=False,
                     reuse_allowed=False, orphan_obligation_retained=True, grants=r.m.NO_GRANTS))

@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT136 清理派发尝试知识](CT136_CLEANUP_DISPATCH_ATTEMPT.md)
-`in_progress / cleanup-dispatch-attempt`：独立Dispatch Reliability owner消费真实准入／当前保护读取，限定一次可能派发／未知知识提交；不调用端点，真实认证和物理fence仍开放。
+`accepted / cleanup-dispatch-attempt-closed`：新增独立BP04 Dispatch Reliability owner，从完整真实Resource源重建准入、复核同源前缀／当前Resource read／owner cut与独立dispatch阶段effect／identity／route及command／自身read，一次提交attempt／唯一claim／possibly-dispatched＋unknown／未发送intent。重放只读历史、不再claim或调用；Resource与原义务保持，无端点入口或执行／重试／复用grant。此前双端分别0项及1项失败，foreign命名空间合并与原生预算组合两缺陷已修正，旧结果不计通过。修正版当前／无Git各完整8/8及子／运行器／协调器、双端来源／r29／r28／r27／工具后验均0；6新源码冻结／80上游锁／140导出核对，CT135六文件及原74锁字节不变。修正精确源码独立双审各0/0/0，五报告收口保持受测源码，最终报告复核／Git交付另核。真实BP03／BP02来源、全局current／持久唯一性、派发结果／端点认证／物理fence、orphan关闭／复用仍开放。
 
 [CT135 清理执行准入](CT135_CLEANUP_EXECUTION_ADMISSION.md)
 `accepted / cleanup-execution-admission-closed`：同一BP04 owner已在实际技术Binding后消费独立最终effect／identity／route保护输入、原command／fresh read及精确当前proposal，另一次原子提交准入、唯一claim、tail与未发送intent；重放只返回历史，不再准入或派发。原Binding／负面Lease／holder／completed use／orphan保持，owner_cut_matches仅本owner cut。当前／无Git各10/54定向通过（6新＋4原），实际子／运行器／协调器及双端独立来源／r29／r28／r27／工具后验均0；6文件冻结（5变＋原pins）／134导出核对，原48方法AST和全部74锁未变。精确源码独立双审各0/0/0；五报告收口保持受测源码，最终报告复核与实际Git交付另核。BP03／BP02来源与最终授权生产仍是受保护fixture前提；Dispatch attempt、真实认证／物理fence／效果、orphan关闭／复用与完整暂停仍开放。

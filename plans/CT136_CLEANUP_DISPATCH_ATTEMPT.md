@@ -2,7 +2,7 @@
 
 ## Status and ownership
 
-`in_progress / cleanup-dispatch-attempt`. Main is sole writer for audit, design,
+`accepted / cleanup-dispatch-attempt-closed`. Main is sole writer for audit, design,
 implementation, integration and acceptance. Two uninvolved read-only reviewers
 review exact source and final report candidates, without child delegation. Local
 commit/current-branch push are authorized. Execution baseline is locked in task
@@ -121,14 +121,43 @@ rewrite or locked-source mutation.
 
 ## Results, deviations and remaining risks
 
-Audit and bounded scope selected. Initial validation failed during setup on both
-roots (zero methods run) because foreign source ref namespaces were flattened into
-a Dispatch cache. Failure evidence is preserved; no pass is claimed. The local
-implementation correction keeps native Resource validation and narrows cache
-ownership to Dispatch boundary records. A second run reached the first test but failed on a whole-history Digest over the
-native64KiB limit (one method run, zero passes). This encoding defect is corrected
-by ordered per-event hashing, compact exact refs/full proposal and bounded journal
-segments; primitive budgets are not raised. Corrected validation and independent
-dual review remain pending. Real sources/currentness, Dispatch outcome
-observations, endpoint acceptance/physical fencing and orphan closure/reuse remain
-independent successor work. Admission, attempt and effect are distinct facts.
+The distinct Dispatch owner now reconstructs actual Resource admission, binds the
+stable namespace and independently consumes the same-source/current Resource read,
+complete baseline prefix/owned basis and exact dispatch-stage protected authorities.
+One local commit records the unique attempt/claim, possibly-dispatched/unknown,
+reference bindings, ordered one-entry journal and unsent publication. Exact replay
+returns history only. Resource Lifecycle and all its facts/obligations stay unchanged;
+there is no transport/callback/hook, effect/retry/fence/reuse or ordinary work grant.
+
+Initial current/no-Git initialization failed after valid native Resource replay
+because foreign raw reference namespaces were flattened into one Dispatch cache.
+Both ran0 methods and exited1; no pass is claimed. The local correction preserves
+full native source/getter/prefix/basis validation and sealed raw replay, while each
+foreign authority retains its reference namespace and Dispatch caches only its own
+boundary records plus the explicit admission ref. A second run failed its first method (zero passes) on a whole-history Digest over
+the native64KiB limit. Both failures remain preserved and excluded. Ordered
+native-validated event hashing, exact record refs/full proposal and separately
+native-bounded journal segments correct that encoding defect without raising any
+primitive budget. These were implementation defects, not accepted-input/scope
+changes.
+
+Corrected current/no-Git roots each passed all8 methods with actual child/launcher/
+coordinator exits0, and independent postrun source/accepted r29/r28/original r27/
+admitted-tool checks passed at both roots. Six new source files stayed frozen;
+all80 upstream pins and140 tested export files were checked. CT135 six files and
+its74 pins remain exact baseline bytes; its54/native methods were not rerun or
+claimed fresh. Final export refresh changes five reports only, preserving the
+other135 files and all tested source/upstream bytes. Earlier evidence keeps its scope.
+
+Two uninvolved read-only reviewers accepted the corrected exact source, each
+P1/P2/P3=0/0/0, zero writes/network/test reruns and all own commands ended. Main
+checked combined changes, source/current/read/claim/cache boundaries, assertions,
+raw failures and corrected passes. No required finding or scope deviation remains.
+Final five-report review verifies evidence and unchanged tested source; authorized
+Git delivery and actual remote equality are separately checked in the task context.
+See the self-contained [review](contract_foundation/CT136_REVIEW.md).
+
+Real BP03/BP02 sources, global authenticated current heads/namespace and durable
+claims remain protected premises. Dispatch observations/results, protected endpoint
+acceptance and physical fence/effect ordering, orphan closure/reuse, complete pause
+and issued Contract/Application or higher maturity remain independent successors.

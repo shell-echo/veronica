@@ -49,9 +49,11 @@ bytes. No renewed effect approval or current owner_cut match is required to reta
 lawful late evidence; an actual same-source Resource owner, complete original
 prefix and independently authorized current Resource read remain required.
 
-Transport response-loss/acknowledgement, endpoint acceptance and technical operation
+Transport response-loss/acknowledgement, endpoint reception reports and technical operation
 outcome are distinct observation classes. The first two never establish technical
-success or physical application. Technical outcomes are succeeded/failed/cancelled/
+success or physical application. endpoint-report=accepted is an observer report,
+not an independently authenticated endpoint acceptance record; it supplies no
+dispatched proof and remains conservative in this finite profile. Technical outcomes are succeeded/failed/cancelled/
 unknown. New observations retain evidence; only an explicit sole-writer normalized
 record binds the complete ordered current cut. Homogeneous conclusive technical
 outcomes permit that outcome with dispatched disposition; otherwise outcome unknown

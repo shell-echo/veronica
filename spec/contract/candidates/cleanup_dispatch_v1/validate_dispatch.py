@@ -23,7 +23,7 @@ OBSERVE_FIELDS = {'operation', 'idempotency', 'attempt', 'observation', 'source_
 RECONCILE_FIELDS = {'operation', 'idempotency', 'attempt', 'observations', 'outcome'}
 KNOWLEDGE_PREDICATES = ('collection', 'source', 'handling', 'policy', 'scope', 'dispatch_knowledge', 'no_effect')
 OBSERVATION_VALUES = {'transport': ('response-lost', 'acknowledged'),
-                      'endpoint-acceptance': ('accepted',),
+                      'endpoint-report': ('accepted',),
                       'technical-outcome': ('succeeded', 'failed', 'cancelled', 'unknown')}
 ENTRY_LIMIT = 1048576
 

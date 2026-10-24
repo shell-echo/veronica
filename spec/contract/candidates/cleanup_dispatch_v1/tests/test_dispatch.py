@@ -230,7 +230,7 @@ class DispatchTests(unittest.TestCase):
         result['record'].clear();current['observations'].clear();self.assertEqual(len(self.current(owner)['observations']),1)
 
     def test_09_transport_acceptance_conflict_and_late_cut_do_not_invent_success(self):
-        for kind,value in (('transport','acknowledged'),('endpoint-acceptance','accepted')):
+        for kind,value in (('transport','acknowledged'),('endpoint-report','accepted')):
             owner,resource=self.pair();self.claim(owner,resource)
             event=self.knowledge_event(owner,observation=self.observation(owner,value,kind=kind));self.apply_knowledge(owner,resource,event)
             bad=self.knowledge_event(owner,'false-success',outcome='succeeded');self.reject_knowledge(owner,resource,bad)

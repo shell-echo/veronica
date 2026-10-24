@@ -101,3 +101,9 @@ no real physical call is proved. Current knowledge projects a resolution pair on
 when it covers the full current cut; late evidence returns possibly-dispatched/
 unknown while retaining the historical resolution. Cancellation requests or control
 acknowledgements are not technical cancelled outcomes and are not admitted here.
+
+`endpoint-report=accepted` is a protected observer report about endpoint reception,
+not an independently authenticated endpoint acceptance record with effect/fence
+ordering. It therefore remains possibly-dispatched/unknown in this finite profile.
+Actual endpoint acceptance proof would require its separate accepted producer and
+contract; no such receipt is accepted or inferred from this label.

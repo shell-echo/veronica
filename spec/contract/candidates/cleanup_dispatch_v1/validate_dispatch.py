@@ -2,7 +2,7 @@
 """One distinct Dispatch Reliability journal; conservative knowledge, no transport."""
 import sys
 if not (sys.flags.isolated and sys.flags.no_site and sys.dont_write_bytecode):
-    raise RuntimeError('Use the CT137 verified launcher')
+    raise RuntimeError('Use the CT138 verified launcher')
 import copy
 import hashlib
 import re
@@ -12,7 +12,7 @@ import run as launcher
 r = launcher.resource()
 v, p, c, common, need = r.v, r.p, r.c, r.common, r.need
 OWNER = 'BP04-DispatchReliability'
-VERSION = 'ct137.cleanup-dispatch-knowledge.v1'
+VERSION = 'ct138.cleanup-reconciliation-basis.v1'
 ROOT = Path(__file__).resolve().parent
 ERRORS, SimulatedCrash = r.ERRORS, r.SimulatedCrash
 ROLE_PREDICATES = copy.deepcopy(r.ADMISSION_PREDICATES)
@@ -31,7 +31,7 @@ ENTRY_LIMIT = 1048576
 def contract_inputs():
     hashes = {n: hashlib.sha256(launcher.subject_bytes(ROOT/n)).hexdigest()
               for n in ('run.py', 'pins.py', 'validate_dispatch.py')}
-    return dict(revision='ct137-unissued-cleanup-dispatch-knowledge-v1', digest=c.digest(hashes),
+    return dict(revision='ct138-unissued-cleanup-reconciliation-basis-v1', digest=c.digest(hashes),
                 blueprint=launcher.REVISION, native_inputs=c.digest(launcher.pins.FILES))
 
 
@@ -345,6 +345,9 @@ class Model:
 
     def current_knowledge(self, read):
         self._guard(read, self.read_payload(dict(operation='read-cleanup-dispatch-current', version=VERSION)), 'read')
+        return self._current_knowledge()
+
+    def _current_knowledge(self):
         if self._claim is None:
             return None
         cut = self._cut()['observations']
@@ -356,3 +359,44 @@ class Model:
                     dispatch_allowed=False, retry_allowed=False,
                     call_proven=False, non_dispatch_proven=False, physical_cleanup=False, physical_fenced=False,
                     reuse_allowed=False, orphan_obligation_retained=True, grants=r.m.NO_GRANTS))
+
+    def reconciliation_read_payload(self, admission_read, resource_basis_read):
+        """Expected own read assertion bytes, not a BP03 authorization issuer."""
+        return self.read_payload(dict(operation='read-cleanup-reconciliation-basis', version=VERSION,
+                    admission_read=c.digest(admission_read), resource_basis_read=c.digest(resource_basis_read)))
+
+    def reconciliation_basis(self, resource, admission_read, resource_basis_read, read):
+        self._guard(read, self.reconciliation_read_payload(admission_read, resource_basis_read), 'read')
+        need(self._claim is not None, 'cleanup-reconciliation-unclaimed')
+        admission, history = self._joint(resource, admission_read)
+        prepared = resource.cleanup_dispatch_basis(resource_basis_read)
+        native, original = prepared['basis'], self.observation_basis()['basis']
+        need(p.same_state(native['key'], self._key) and
+             p.same_state(native['start']['attempt']['ref'], original['proposal']['attempt']) and
+             p.same_state(native['command'], original['proposal']['command']), 'cleanup-reconciliation-source-binding')
+        dispatch = self._current_knowledge()
+        knowledge, lease = native['knowledge'], native['resource']['lease']['payload']
+        view = dict(version=VERSION, key=self._key, source=self._source_digest, inputs=self._inputs,
+                    attempt=self._claim['ref'], original=original,
+                    original_owner_cut_matches=admission['owner_cut_matches'],
+                    dispatch=dict(observations=[row['ref'] for row in dispatch['observations']],
+                        resolution=None if dispatch['resolution'] is None else dispatch['resolution']['ref'],
+                        outcome=dispatch['outcome'], disposition=dispatch['disposition'],
+                        cut_unreconciled=dispatch['cut_unreconciled']),
+                    resource=dict(source=native['source'], inputs=native['inputs'],
+                        history=resource_history_digest(history), basis_digest=prepared['digest'],
+                        current={name: row['ref'] for name, row in native['resource'].items()},
+                        generation=lease['generation'], fencing_token=lease['fencing_token'],
+                        use=native['use']['ref'], use_obligation=native['use_obligation']['ref'],
+                        cleanup_obligation=knowledge['obligation']['ref'],
+                        observations=[row['ref'] for row in knowledge['observations']],
+                        resolution=None if knowledge['resolution'] is None else knowledge['resolution']['ref'],
+                        outcome=knowledge['outcome'], cut_unreconciled=knowledge['cut_unreconciled']),
+                    read_authorizations=dict(dispatch=read['ref'], admission=admission_read['ref'],
+                                             resource_basis=resource_basis_read['ref']),
+                    preparation_only=True, globally_atomic=False, reconciliation_allowed=False,
+                    dispatch_allowed=False, retry_allowed=False, call_proven=False, non_dispatch_proven=False,
+                    physical_cleanup=False, physical_fenced=False, reuse_allowed=False,
+                    orphan_obligation_retained=True, grants=r.m.NO_GRANTS)
+        common.canonical_json(view)
+        return copy.deepcopy(view)

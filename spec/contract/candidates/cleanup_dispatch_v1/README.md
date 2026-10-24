@@ -4,7 +4,7 @@ An unissued serial reference candidate under exact accepted r29. It consumes the
 unchanged resource_completion_v1 and its complete r28/r27 closure. Resource
 Lifecycle and Dispatch Reliability remain separate owners and serialization points.
 The checked loader pins all six Resource component files plus its74 original pins.
-Run admitted Python with `-I -S -B` through `run.py tests` for all14 methods; an
+Run admitted Python with `-I -S -B` through `run.py tests` for all18 methods; an
 explicit admitted `--tool-root` supports a scoped no-Git source export.
 
 `Model(source, contract_inputs(), history=())` consumes a closed source with inbox,
@@ -107,3 +107,28 @@ not an independently authenticated endpoint acceptance record with effect/fence
 ordering. It therefore remains possibly-dispatched/unknown in this finite profile.
 Actual endpoint acceptance proof would require its separate accepted producer and
 contract; no such receipt is accepted or inferred from this label.
+
+
+CT138 adds read-only `reconciliation_basis(resource, admission_read,
+resource_basis_read, read)` with `reconciliation_read_payload` as the expected own
+read assertion helper. Each of three read purposes remains independently checked:
+own read binds complete Resource proof Digests and own current cut; actual same-
+source Resource admission/current and cleanup-dispatch-basis getters each verify
+their exact read. Wrong-purpose, denied or stale proofs cannot substitute. A real
+committed claim, actual sealed Resource model, full original prefix and exact
+issued admission/original cleanup command/attempt are required.
+
+The detached native64KiB/depth32 view carries the full original owned basis once,
+independent effective Dispatch pair/cut and current Resource facts/cut, original
+owner-cut comparison, original/current fence and read refs. Contradictory or late
+facts remain distinct. This is preparation only, with globally_atomic=false and
+all reconciliation/dispatch/retry/physical/reuse grants false. It writes no journal,
+claim, cache, publication or foreign owner and converts no technical outcome into
+a physical-runtime observation. Resource alone may later issue its own successor.
+Three local reads do not prove global head authentication or cross-owner atomicity.
+current_knowledge shares its existing projection with this query; normalization,
+write/replay/state algorithms, max4 journal and all80 pins remain unchanged.
+Actual sources/endpoint/fence/effects, Resource consumption/orphan closure and
+performance remain future work. Default tests run all18; repeated `--test-name`
+selects only unique known methods, with available/selected counts checked. Prior
+checks retain original scopes; selected execution is never claimed as all18.

@@ -333,3 +333,92 @@ class DispatchTests(unittest.TestCase):
             with self.assertRaises(d.ERRORS):d.Model(self.source,d.contract_inputs(),bad)
         bad=copy.deepcopy(history);bad[-1]['result']['record']['payload']['value']='succeeded'
         with self.assertRaises(d.ERRORS):d.Model(self.source,d.contract_inputs(),bad)
+
+
+    def joint_owner(self, outcome='failed'):
+        owner,resource=self.pair();self.claim(owner,resource)
+        self.apply_knowledge(owner,resource,self.knowledge_event(owner,observation=self.observation(owner,outcome)))
+        self.apply_knowledge(owner,resource,self.knowledge_event(owner,'ct138-normalized',outcome=outcome))
+        return owner,resource
+
+    def joint_permission(self,owner,admission_read,basis_read):
+        payload=owner.reconciliation_read_payload(admission_read,basis_read)
+        return c.record('cleanup-dispatch-authorization',c.digest([d.VERSION,'read',payload]),payload)
+
+    def joint_proofs(self,owner,resource):
+        admission_read=self.resource_read(resource)
+        basis_read=self.case.binding_read(resource,resource.cleanup_dispatch_read_payload())
+        return admission_read,basis_read,self.joint_permission(owner,admission_read,basis_read)
+
+    def joint(self,owner,resource):
+        return owner.reconciliation_basis(resource,*self.joint_proofs(owner,resource))
+
+    def reject_joint(self,owner,resource,proofs,target=None):
+        before,other=owner.snapshot(),resource.snapshot()
+        with self.assertRaises(d.ERRORS):owner.reconciliation_basis(resource if target is None else target,*proofs)
+        self.assertEqual(owner.snapshot(),before);self.assertEqual(resource.snapshot(),other)
+
+    def test_14_actual_joint_basis_preserves_independent_facts_and_both_owner_snapshots(self):
+        owner,resource=self.joint_owner();before,other=owner.snapshot(),resource.snapshot()
+        view=self.joint(owner,resource);attempt=self.knowledge(owner)['record']
+        self.assertEqual(view['attempt'],attempt['ref']);self.assertEqual(view['original'],attempt['payload']['basis'])
+        self.assertTrue(view['original_owner_cut_matches']);self.assertEqual(view['dispatch']['outcome'],'failed')
+        self.assertEqual(view['dispatch']['disposition'],'dispatched');self.assertEqual(view['resource']['outcome'],'unknown')
+        self.assertEqual(view['resource']['current'],{name:row['ref'] for name,row in resource.resource().items()})
+        self.assertEqual(view['resource']['fencing_token'],resource.resource()['lease']['payload']['fencing_token'])
+        self.assertEqual(view['resource']['cleanup_obligation'],resource.cleanup_knowledge()['obligation']['ref'])
+        self.assertEqual(len(view['dispatch']['observations']),1);self.assertEqual(view['resource']['observations'],[])
+        self.assertTrue(view['preparation_only']);self.assertTrue(view['orphan_obligation_retained'])
+        for name in ('globally_atomic','reconciliation_allowed','dispatch_allowed','retry_allowed','call_proven',
+                     'non_dispatch_proven','physical_cleanup','physical_fenced','reuse_allowed'):
+            self.assertIs(view[name],False,name)
+        self.assertTrue(all(value is False for value in view['grants'].values()))
+        self.assertEqual(owner.snapshot(),before);self.assertEqual(resource.snapshot(),other)
+        self.assertEqual(len(owner.history()),3);self.assertTrue(resource.orphan_obligation()['outstanding'])
+        d.common.canonical_json(view)
+
+    def test_15_joint_three_read_permissions_purposes_and_resource_staleness(self):
+        owner,resource=self.joint_owner();proofs=self.joint_proofs(owner,resource)
+        for index in range(3):
+            bad=list(copy.deepcopy(proofs));row=bad[index];row['payload']['allowed']=False
+            if index<2:
+                bad[index]=self.case.binding_read(resource,row['payload'])
+                bad[2]=self.joint_permission(owner,bad[0],bad[1])
+            else:bad[2]=c.record(row['ref']['kind'],c.digest([d.VERSION,'read',row['payload']]),row['payload'])
+            self.reject_joint(owner,resource,bad)
+        bad=list(proofs);bad[2]=self.permission(owner,dict(operation='read-cleanup-dispatch-current',version=d.VERSION),True)
+        self.reject_joint(owner,resource,bad)
+        for index in (0,1):
+            bad=list(proofs);bad[index]=proofs[1-index];bad[2]=self.joint_permission(owner,bad[0],bad[1])
+            self.reject_joint(owner,resource,bad)
+        self.case.knowledge(resource)
+        self.reject_joint(owner,resource,proofs)
+        view=self.joint(owner,resource);self.assertFalse(view['original_owner_cut_matches'])
+        self.assertEqual(view['dispatch']['outcome'],'failed');self.assertFalse(view['reconciliation_allowed'])
+
+    def test_16_joint_original_fence_current_resource_and_late_dispatch_cuts_stay_distinct(self):
+        owner,resource=self.joint_owner('succeeded');original=self.knowledge(owner)['record']['payload']['basis']
+        self.case.knowledge(resource,self.case.knowledge_event(resource,observation=self.case.protected_observation(resource,'failed','1')))
+        self.case.knowledge(resource,self.case.knowledge_event(resource,'ct138-resource-reconcile',outcome='failed'))
+        view=self.joint(owner,resource);self.assertFalse(view['original_owner_cut_matches'])
+        self.assertEqual(view['dispatch']['outcome'],'succeeded');self.assertEqual(view['resource']['outcome'],'failed')
+        self.assertEqual(view['original'],original)
+        self.assertGreater(int(view['resource']['fencing_token']),int(original['proposal']['resource']['fencing_token']))
+        proofs=self.joint_proofs(owner,resource)
+        self.apply_knowledge(owner,resource,self.knowledge_event(owner,'ct138-late',self.observation(owner,'failed','2')))
+        self.reject_joint(owner,resource,proofs)
+        view=self.joint(owner,resource)
+        self.assertEqual(view['dispatch']['outcome'],'unknown');self.assertEqual(view['dispatch']['disposition'],'possibly-dispatched')
+        self.assertTrue(view['dispatch']['cut_unreconciled']);self.assertEqual(view['resource']['outcome'],'failed')
+        self.assertFalse(view['resource']['cut_unreconciled']);self.assertEqual(view['original'],original)
+        self.assertTrue(resource.orphan_obligation()['outstanding']);self.assertFalse(view['reuse_allowed'])
+
+    def test_17_joint_real_source_unclaimed_and_detached_native_bounded_projection(self):
+        owner,resource=self.joint_owner();proofs=self.joint_proofs(owner,resource)
+        self.reject_joint(owner,resource,proofs,target={})
+        unclaimed,actual=self.pair();self.reject_joint(unclaimed,actual,self.joint_proofs(unclaimed,actual))
+        older=self.case.knowledge_owner();self.reject_joint(owner,older,self.joint_proofs(owner,older))
+        before,other=owner.snapshot(),resource.snapshot();view=self.joint(owner,resource)
+        self.assertLessEqual(len(d.common.canonical_json(view)),65536)
+        for value in (view['original'],view['dispatch'],view['resource'],view['read_authorizations'],view['grants']):
+            value.clear();self.assertEqual(owner.snapshot(),before);self.assertEqual(resource.snapshot(),other)

@@ -2,7 +2,7 @@
 
 ## Status and ownership
 
-`in_progress / cleanup-execution-admission`. Main is sole writer and owns the
+`accepted / cleanup-execution-admission-closed`. Main is sole writer and owns the
 current-reach audit, design, implementation, integration and acceptance. Two
 uninvolved read-only reviewers independently review exact source and final report
 candidates, without child delegation. Local commit and current-branch push are
@@ -105,6 +105,32 @@ history rewriting; preserve reviewable diff and recovery conditions on a stop.
 
 ## Results, deviations and remaining risks
 
-Audit and bounded scope selected. Implementation, verification and exact dual
-review pending. Real BP03/BP02 sources/currentness, final authorization production,
-dispatch/endpoint/physical fencing and orphan closure/reuse remain successor work.
+The same BP04 owner consumes the actual issued Binding and exact current proposal,
+independent protected final effect/identity/route assertions and command/read guards.
+A separate local transaction commits one immutable admission, claim, ordered tail
+and unsent intent. Historical replay never admits or calls again; the reader gives
+immutable knowledge and owner-cut match only. Original Binding, negative Lease,
+holder, completed use and orphan facts remain unchanged; no ordinary work/use,
+dispatch, physical effect/fence or reuse follows. No new dependency or adapter.
+
+Current and scoped no-Git roots each passed selected10/54: new48-53 and affected
+original40/43/44/45, with actual child/launcher/coordinator exits0. Both independent
+postrun source/accepted r29/r28/original r27/admitted-tool checks passed. Six component
+files stayed frozen (five changed plus unchanged pins),134 tested export files were
+checked, and original48 method ASTs/all74 pins are unchanged. No full54/native-suite
+rerun is claimed. Report-only export refresh affects five reports, preserving the
+other129 files and every tested source/upstream byte; prior evidence keeps its scope.
+
+Two uninvolved read-only reviewers accepted the exact source candidate, each
+P1/P2/P3=0/0/0, zero writes/network/test reruns and all own commands ended. Main
+checked the combined diff, critical input/claim/commit/replay/read paths, assertions,
+raw logs and hashes. No required finding or scope deviation remains. Final five-report
+review checks preservation of tested source and accurate evidence; actual authorized
+Git delivery is separately checked in the task context. See the self-contained
+[review](contract_foundation/CT135_REVIEW.md) for exact limits.
+
+Real BP03/BP02 sources/currentness and final authorization production still require
+independent implementation. A separate Dispatch Reliability attempt must record
+possible-dispatch knowledge before any possible call; endpoint authentication,
+physical fence/effect ordering, outcomes, orphan closure/reuse, complete pause and
+higher Contract/Application maturity remain open. No such effect occurred here.

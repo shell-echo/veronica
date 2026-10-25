@@ -1,7 +1,7 @@
 # Veronica 项目状态
 
 [CT145 BP03基础授权／批准与Credential原子追溯](plans/CT145_BP03_CORE_ATOMIC_TRACE.md)
-`in_progress / review_pending`：完整基础220源单位草案／524追溯行，54待执行case要求；approval-use原子owner/key一项未决保留4阻塞行，四项producer/source映射待核。既有三域/C1保持；结构／精确输入检查通过；首轮审查未接受，已集中修正，待精确复审。C2/U2开放，后继BP03R1/R2/R3 572及BP04/BP05 582共1,154单位pending。
+`in_progress / review_pending`：完整基础220源单位草案／528追溯行，54待执行case要求；approval-use原子owner/key一项未决保留4阻塞行，四项producer/source映射待核。既有三域/C1保持；结构／精确输入检查通过；首轮审查未接受，已集中修正，待精确复审。C2/U2开放，后继BP03R1/R2/R3 572及BP04/BP05 582共1,154单位pending。
 
 [CT144 BP02 Capability／内容与生命周期原子追溯](plans/CT144_BP02_ATOMIC_TRACE.md)
 `accepted / bp02-atomic-baseline`：完整BP02 395源单位已处置，996追溯行含130待执行case要求和3项Provider原fact producer阻塞；29面BP02独立反查。C1／BP00／BP01保持；10路径／来源图、当前及独立无Git精确r29与工具检查通过，修正精确双审各0/0/0。仅接受本片，C2／U2开放，余BP03 792及BP04/BP05 582共1,374单位pending；最终状态复核／实际Git同步分别核对。
@@ -28,7 +28,7 @@
 |---|---|---|
 | Blueprint | r29完整15成员／60ADR已接受，精确信任绑定仍见下方专节 | 后继按精确输入消费，不把候选旧锁自动升级 |
 | Contract声明 | [声明](plans/contract_foundation/CONTRACT_DECLARATION.md)、[110项处置](plans/contract_foundation/CANDIDATE_DISPOSITION.md)、[完整源](plans/contract_foundation/BLUEPRINT_INPUT_SCOPE.md)设计已接受 | C2原子追溯→C3规范边／C4迁移→C5闭包→C6完整Conformance→C7实际Gate |
-| C2追溯 | [各域基线及全域待办](plans/contract_foundation/ATOMIC_TRACE.md)：BP01的248单位／1,105行已接受；BP00的796单位／1,093行已接受（仅本片），BP02的395单位／996行已接受（仅本片）；BP03基础220单位／524行待审，其余1,154单位pending；全域仍in_progress | BP03基础双审→BP03R1/R2/R3→BP04/BP05，U2保持；Memory具体writer返BP01 |
+| C2追溯 | [各域基线及全域待办](plans/contract_foundation/ATOMIC_TRACE.md)：BP01的248单位／1,105行已接受；BP00的796单位／1,093行已接受（仅本片），BP02的395单位／996行已接受（仅本片）；BP03基础220单位／528行待审，其余1,154单位pending；全域仍in_progress | BP03基础双审→BP03R1/R2/R3→BP04/BP05，U2保持；Memory具体writer返BP01 |
 | Contract候选实现 | 110有限目录及原范围测试；CT56旧55目录／457文件装配保持 | 选择不是r29代码等价或最终成员发行，不累加局部pass |
 | Application | 尚无已通过的输入锁／组件基线 | 可先做Repository规划；实际锁须精确passed ContractArtifactGate，baseline／integration按顺序 |
 | 真实平台／生产 | 仍为有限reference与Fixture，未形成真实集成或生产批准 | 真实issuer／持久事务／物理执行／独立实现与各适用Gate分别兑现 |

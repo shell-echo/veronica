@@ -105,3 +105,7 @@ metadata检查均通过；仅文档/CSV，case/组件/Gate未执行。精确cand
 Credential-use来源/知识收敛与54case精确路由/局部阻塞说明。修正版524行、四项C3
 来源待核，4原子阻塞行仍只对应一项上游归属未决；范围及10路径白名单不变。
 复审和最终Git交付仍待完成，不把首轮未接受作为通过。
+
+修正版复审各剩一项P2，第二轮集中修正通用授权规则/字段的宽surface路由根因、
+Revision/Ref与四种Provider引用各自current失败叶；共528追溯行、十项actualrelease
+guard，重建双向图。输入、Scope和白名单不变，第二轮精确复审待完成。

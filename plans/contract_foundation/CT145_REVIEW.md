@@ -8,7 +8,7 @@
 ## 实际范围与实施
 
 220 source单位＝member04 121＋四BP03 ADR 99（25/27/28/19），146 mapped／69 metadata／
-5 context。524追溯行含54去重后未执行case要求；4条blueprint_blocked对应一项
+5 context。528追溯行含54去重后未执行case要求；4条blueprint_blocked对应一项
 approval-use原子owner/key未决问题，不是四个独立新问题。另四producer/source映射
 pending是WO/Run中间grant、CredentialRevision及Credential-use链与真实release来源：结构/收缩已知，具体producer或可信
 source proof仍先由C3核，不能由consumer自seal；需新logical归属则返上游。既有6项
@@ -37,7 +37,7 @@ ownership、不改异步；独立无finiteapproval分支继续。C2行有义务�
 ## 验证与独立审查
 
 十路径实际路径/symlink/UTF-8/LF/链接、全2,813单位非空行span无遗漏/重叠、
-220source↔524rows↔29面反向图、1,154 pending、C1/前三域六表及STATUS历史tail
+220source↔528rows↔29面反向图、1,154 pending、C1/前三域六表及STATUS历史tail
 字节保持与git diff --check均通过。当前及17文件独立无Git导出按锁定包外信任核
 精确r29接受消费均退出0，admitted runtime/tools版本与完整package metadata核对退出0。
 结构通过不替代语义，集中修正candidate的独立双审待完成。case均未执行，未跑组件套件/Conformance/Gate/性能；
@@ -55,10 +55,22 @@ approval blocker扩散过宽。主会话集中修正：四类载体字段改为r
 approval-use一项上游未决和四阻塞行。54 case按实际type/consumer缩窄surface并重建
 双向图，只有真实依赖finite approval链的case强制等待该未决恢复。
 
-范围、accepted输入与10路径白名单未变化；54未执行case数保持，524追溯行不是
+范围、accepted输入与10路径白名单未变化；54未执行case数保持，528追溯行不是
 新机器类型或已运行结果。新增结构回归核对上述绑定角色、22项普通OpAuth发行字段、
 独立失败叶、六项release guard、四来源待核、精确case路由和局部阻塞说明。精确复审
 待完成，首轮结果不记通过。
+
+## 第二轮集中修正
+
+修正版复审各剩一项P2：通用商业grant链/普通OpAuth发行字段仍向27面扇出；
+actual release的Revision与Ref、四种Provider引用仍合并独立失败条件。本轮将所有
+同类通用授权/字段规则反查收窄至B03（前两edge另含已明B04 consumer），其他scope/
+owner/deferred条目按自身职责路由；实际动作依专条映射，不把A01创建或BP05事实
+当商业链消费者。四种Provider引用与Revision/Ref分别为独立current guard和仅改单项
+oracle，新增4行共528，十项actualrelease检查。重建完整反查并增强回归检查；
+四来源待核及四阻塞行/一项上游未决不变。第二轮精确复审待完成，旧两轮均不计通过。
+本轮结构回归曾误要求两条实际dispatch专条也仅归B03；核原源和目标consumer后，
+保留其具体目标路由，收窄该校验的通用规则范围，再完整退出0；未删业务条件。
 
 ## 剩余范围
 

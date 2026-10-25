@@ -3,7 +3,7 @@
 [CT145 BP03基础授权／批准与Credential原子追溯](CT145_BP03_CORE_ATOMIC_TRACE.md)
 `in_progress / bp03-core-decomposition`：完整BP03基础220源单位逐项分解；Approval-use
 原子writer归属未决保留上游阻塞。既有三域/C1保持，C2/U2开放；后继1,154单位待办，
-结构／精确输入检查通过，首轮双审未接受后已集中修正；精确复审及提交推送待完成。
+结构／精确输入检查通过，两轮双审未接受后已集中修正；第二轮修正版精确复审及提交推送待完成。
 
 [CT144 BP02 Capability／内容与生命周期原子追溯](CT144_BP02_ATOMIC_TRACE.md)
 `accepted / bp02-atomic-baseline`：完整395源单位／996追溯行与29面subset已接受；3项

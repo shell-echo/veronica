@@ -69,8 +69,8 @@ C1选择的兼容政策为：C5发行不可变Contract revision与独立surface 
 
 ## 唯一声明边界与组件消费者
 
-B00–B20只是本页路由标签，不是新平台类型、事实owner、API路径或封闭判别集合。每行
-中的多authority继续独立写自己的事实；按accepted member01事实表与相应成员分区，
+B00–B20只是本页路由标签，不是新平台类型、事实owner、API路径或封闭判别集合。每行是协议归组。行内已分列的authority按具体事实类型各自唯一写入；
+这些authority继续独立写自己的事实；按accepted member01事实表与相应成员分区，
 绝不由该行建立一个聚合writer。复用codec／validator不转移事实权。C2分解时必须将
 每个具体字段和谓词挂到这些原owner，缺规范输入进入C3，不能借标签直接实施新事实。
 
@@ -82,18 +82,18 @@ B00–B20只是本页路由标签，不是新平台类型、事实owner、API路
 | B03 | 当前操作授权、Approval、Credential | Authorization、Approval和Credential各自accepted authority，彼此只引用，不合成许可writer | 每个精确操作／读取／材料释放的目标组件 | 04／BP03 |
 | B04 | WorkOrder／AgentRun／树结果与control | BP01 Execution Authority | Context、Dispatch、Accounting及B18观察投影 | 02／BP01，含009 |
 | B05 | Context／History／Workspace与assignment | BP01选定Context Authority；不写Execution／Resource事实 | Execution、受保护merge端点及History／Context consumer | 02／BP01，含010 |
-| B06 | Conversation／Memory执行投影 | BP01 Context Authority；隐私和数据决策由B13独立拥有 | 受授权Conversation／Memory／Context组件 | 02、06／BP01及BP03R2 |
-| B07 | Capability／Provider／Skill语义与选择 | Capability Governance Authority；Artifact事实只引用B10，生命周期只引用B08 | Discovery／resolution／selection／dispatch及Context | 03、09／BP02 |
-| B08 | Module／Provider／Skill生命周期与资格 | BP02选定Lifecycle Authority；BP05资格证据与结果另由B19提供 | 安装／测试／配置／选择／正式激活consumer | 03、09／BP02及BP02R3 |
-| B09 | Invocation／Attempt／Dispatch知识 | Dispatch Authority；Resource事实另由B15持有 | 执行、资源对账、Accounting及观察consumer | 03、08／BP04-003 |
+| B06 | Conversation／Memory执行投影 | Conversation／Context投影按BP01 Context Authority；Memory fact／source-cut归BP01（member06），分列原事实writer，不假定其就是Context writer；BP03隐私决策只引用B13 | 受授权Conversation／Memory／Context组件，各自消费相应原owner的typed事实／cut | 02、06／BP01及BP03R2 |
+| B07 | Capability／Provider／Skill语义、选择与完成 | Capability identity／scope／discoverability／resolution由Capability Governance Authority；CapabilityOperationRevision／CompletionDecision由Capability Operation Authority；Transformation由member03独立语义authority；只引用B08生命周期及B10 Artifact事实 | Discovery／resolution／selection／dispatch及Context，分别消费每种独立决定 | 03、09／BP02，尤其09 Generic capability semantic completion |
+| B08 | Module／Provider／Skill生命周期与资格 | Module Lifecycle Authority、Provider Lifecycle Authority、Skill Lifecycle Authority分别写各自package／installation／configuration／activation投影；BP05资格证据与结果由B19独立提供 | 安装／测试／配置／选择／正式激活consumer，各按精确type／owner消费 | 03、09／BP02及BP02R3 |
+| B09 | Invocation／Attempt、Dispatch知识及受保护清理端点 | Dispatch Authority（Capability Dispatch）保留Invocation／Attempt身份与授权绑定；BP04 Dispatch Reliability Authority独立写dispatch disposition／outcome与cleanup attempt／knowledge；受保护实际端点独立序列化本地acceptance／effect／fence watermark，不写Resource或Dispatch事实 | Execution、Resource对账、Accounting与观察器分别消费原owner事实；端点消费精确Resource admission与Dispatch bounds | 01 Capability Dispatch；08 Authority boundary及cleanup独立序列点／BP04-011 |
 | B10 | Artifact内容／资格／交付 | BP02选定Artifact Authority；扫描结论引用B14 | Execution、Context、交付consumer | 03、07／BP02 |
 | B11 | Usage／Budget／Settlement决定 | BP03R1 Usage、Budget、Settlement Accounting各自authority | BP04账本应用、Execution／capacity与BusinessApplication证据Adapter | 05／BP03R1 |
 | B12 | 技术账本应用／capacity | BP04选定技术账本及Capacity各自authority；不发行B11商业／语义决定 | B11决定所指定的技术应用者、资源／执行组件 | 05、08／BP04-002及006 |
 | B13 | classification／handling／privacy／lifecycle／export | Data Classification、Data Handling、Consent Projection、Privacy Access、Data Lifecycle、Export Governance各自authority | 所有读写／处理／检索／删除／导出组件 | 04、06／BP03及BP03R2 |
 | B14 | content／interpretation／Skill／Artifact安全 | BP03R3各自安全authority；不替代B03授权或B13处理 | 解释／执行／加载／交付的精确consumer | 07／BP03R3 |
-| B15 | Resource／Lease／Binding／use／cleanup | BP04 Resource Lifecycle authority；holder不是事实writer，执行／Context归属独立 | Execution、Context受保护端点、Dispatch与资源对账 | 08／BP04，含010、011 |
-| B16 | Publication／Outbox／Inbox可靠性协议 | 源owner提交事实与待发布义务，目的owner独立提交Inbox消费；传输组件不改领域事实 | 各精确source→destination route | 01、08／BP04-001及可靠性ADR |
-| B17 | Audit／Recording／PlatformEvent／可运维观察 | Audit Append、Recording Append、PlatformEvent append各自authority；来源事实仍归源owner | 审计／debug／运维／Evidence collector；无状态或授权回写 | 01、08／BP04 |
+| B15 | Resource／Lease／Binding／use／cleanup与Provider收敛引用 | Resource Lifecycle authority独立写Resource／Lease／holder Binding／use／cleanup准入及资源对账；Provider Convergence Authority独立写callback／poll／physical delivery与Provider migration，绝不写Resource、Dispatch outcome或BP02 completion | Execution、Context受保护端点、Dispatch与资源对账分别消费精确原owner来源 | 08 Authority boundary／Resource及Provider convergence；BP04-010、011 |
+| B16 | Publication／Outbox／Inbox及ReliabilityProfile | 原领域owner提交事实＋Outbox／最终Inbox receipt＋本owner后继；Publication Reliability Authority只写publication attempts／receipts；Inbox Reliability Authority只写InboxProcessingAttempt；Reliability Profile Authority单独发行profile／评估，不写传输或领域事实 | 各精确source→destination route与profile的适用可靠性评估consumer分别消费 | 01、08 Authority boundary及ReliabilityProfile／BP04 |
+| B17 | Audit／Recording／PlatformEvent／可运维观察 | Audit Append、Recording Append各自写自身记录；Platform Event and Operability Authority写event envelope／append／sequence及operation程序；Observability Policy Authority写观测policy/profile，producer只写自身stream；源事实仍归源owner | 审计／debug／运维／Evidence collector分别按相应policy消费；无状态／授权回写 | 01；08 Platform events and operability、Observability policy／BP04 |
 | B18 | 客户端执行观察／恢复 | BP01源事实及B16发布事实各自拥有；观察器只派生，不新增state writer | 首个内部Application的API／CLI观察组件 | 02、08／BP01 |
 | B19 | Witness／subject／environment／Gate／Evidence | BP05各Definition／Applicability／Execution／Evidence／Result authority分开；不由Repository review发行 | 适用Gate执行与结果消费组件 | 10、11／BP05 |
 | B20 | compatibility／freeze／后继evaluation与production规则 | BP05适用决策owner；KernelFreezeAuthority与生产批准owner保持独立 | 后继Gate／freeze／Evaluation／部署批准consumer | 10、11、12／BP05 |
@@ -102,6 +102,17 @@ B12的consumer是B11决定所指定的应用组件。B07中的
 Provider／Skill／Transformation定义、B08生命周期、B10 Artifact事实分别保持其原owner，
 不因一个函数或文件可处理多种对象而合并。B18只能重建带原来源的观察，不发布新的
 权威Run／WorkOrder current。B19/B20的规范类型不等于真实Gate已执行或获得批准。
+
+B06的Memory来源只按member06固定BP01归属，未把Memory原事实与Context中引用它的
+cut当成同一writer／同一current槽。C2须按具体Memory事实、source-cut及Context派生
+引用分解authority绑定；若accepted输入不足以定位所需唯一writer或意图将其与Context
+合并，停止该行并返回BP01，不能由C3命名或fixture对象替代授权。C1选择这一边界而
+不虚构源未给出的具体writer身份；后继不能因本表已存在而跳过该阻塞检查。
+
+B07/B08/B09/B15/B16/B17内的多种owner必须在C2逐事实／consumer分行；目录复用／同
+组件部署不合并writer。Capability语义完成、普通Invocation、BP04 dispatch knowledge、
+cleanup Dispatch及端点本地接受各按源顺序独立；Provider迁移／Resource生命周期／
+ReliabilityProfile／event／observability policy也各自保留唯一current与claim命名空间。
 
 ## Tier、版本与持久映射承诺
 
@@ -130,7 +141,7 @@ C4迁移针对当前未发行私有模型；它不豁免上方将来正式发行
 
 业务事实流允许引用而不允许源码／pin循环：B01/B03/B13/B14提供精确源与独立决定；
 B02决定由B04一次创建消费；B04/B05与B15遵循pending→allocation→active→work→use→
-merge的分阶段协议；B09调度知识不修改B15结算。completion经B16分别送B04/B15独立
+merge的分阶段协议；B09内Dispatch Reliability知识不修改B15 Resource结算，实际端点不改Dispatch知识。completion经B16分别送B04/B15独立
 消费；结果／fence／checkpoint不凭传输ack闭合。cleanup授权创建、技术Binding、最终
 执行授权、Resource准入、Dispatch与端点接受按r29各自序列点串接，负面Lease不复活。
 B11/B12独立识别／应用用量，B18只观察，B19/B20只按适用owner／证据作决定。

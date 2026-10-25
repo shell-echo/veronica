@@ -27,7 +27,12 @@
 涵盖所有catalog／bootstrap或运行时路径，未宣称全依赖动态验证。当前与17文件独立
 无Gitr29接受包各一次按包外精确元组校验退出0；admitted runtime／tools元数据完整性
 检查退出0。源码／接受包／工具没有变化，后续状态文档修改可按此范围复用结果。
-精确candidate的独立权威／安全与语义／完整性双审待完成，不预记通过。
+初次精确候选双审均暂不接受：权威侧P1/P2/P3=0/1组/0，语义侧0/1/0。两者指出
+协议路由内若干独立writer被概括为一个owner，涉及Capability Operation／生命周期、
+Provider convergence／Reliability／event／observability与cleanup Dispatch／实际端点。
+主会话逐原源修正声明、12项素材理由及源专项；明确Memory原事实BP01归属不等同
+Context writer，C2若缺精确绑定即阻塞返回BP01。修正后重新冻结候选，双审待复核；
+不把初审或未执行的复审计为通过。
 本片只改10份计划／文档，不执行旧组件套件、ConformanceSuite、平台Gate或性能测试。
 
 ## 剩余风险

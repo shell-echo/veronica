@@ -110,7 +110,9 @@
 
 BP00-002的六Tier、member01互斥四类Kernel admission、BP00-009的BP03 admission／BP01
 唯一创建、BP01-009闭合执行矩阵、BP01-010及BP04-010 writer/work/use/fence链、
-BP03-004及BP04-011的独立cleanup授权／Binding／最终准入／Dispatch／端点必须由C2
+BP03-004及BP04-011的独立cleanup授权／Binding／最终准入／Dispatch／端点，以及
+member09独立Capability Operation／Module／Provider／Skill Lifecycle authority、member08
+Provider Convergence／Publication／Inbox／ReliabilityProfile／event／observability authority必须由C2
 显式拆解，不能以旧局部同名predicate代替。零public-target依据是member09规范选择，
 不是缺文件／候选标签／演示排期。后继新target须BP02新decision/revision与完整适用性。
 

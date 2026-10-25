@@ -1,6 +1,7 @@
 # 当前 C2 各域分解基线与源待办
 
-当前BP03基础由[CT145计划](../CT145_BP03_CORE_ATOMIC_TRACE.md)管理，`accepted / bp03-core-atomic-baseline`；
+当前BP03R1由[CT146计划](../CT146_BP03R1_ACCOUNTING_ATOMIC_TRACE.md)管理，`in_progress / review_pending`；
+[CT145计划](../CT145_BP03_CORE_ATOMIC_TRACE.md)保留已接受BP03基础范围；
 [CT144计划](../CT144_BP02_ATOMIC_TRACE.md)、[CT143计划](../CT143_BP00_ATOMIC_TRACE.md)和
 [CT142计划](../CT142_CONTRACT_ATOMIC_TRACE.md)保留已接受BP02／BP00／BP01范围。共同消费
 [C1声明](CONTRACT_DECLARATION.md)、[逐候选处置](CANDIDATE_DISPOSITION.md)和
@@ -24,19 +25,20 @@ typed operation允许关系及完整禁边差集的要求；不能将这些不�
 | BP00及包metadata | 本片796单位已接受：579映射、177metadata、40context；1,093追溯行，精确独立双审各0/0/0 | 基础／owner／Tier／identity／canonicalization／历史适用性细化；C3–C7仍待兑现 |
 | BP02 member03/09／11ADR | 本片395单位已接受：222 mapped、161 metadata、12 context；996追溯行含130待执行case要求，修正精确双审各0/0/0 | 3项Provider原fact producer映射返BP02阻塞；结构consumer继续，C3–C7未通过 |
 | BP03基础 member04／4ADR | 本片220单位已接受：146 mapped、69 metadata、5 context；528追溯行含54待执行case要求，修正精确双审各0/0/0 | approval-use原子owner/key一项未决（4阻塞行）；四项producer/source映射待C3先核，不能补造权威 |
-| BP03R1／R2／R3 | 181／148／243共572源单位pending | 分别核账务、隐私生命周期和内容安全，base不代发它们的predicate |
+| BP03R1 member05／3ADR | 181单位草案：129 mapped、51 metadata、1 context；579追溯行含28待执行case要求，精确双审待完成 | 三个producer/source及shared carrier因果适用性待C3核，不补owner或未来决定 |
+| BP03R2／R3 | 148／243共391源单位pending | 分别核隐私生命周期和内容安全，base/R1不代发它们的predicate |
 | BP04/BP05 | 582源单位pending | 分清publication／Inbox／Dispatch／Resource／端点及各Gate权威；逐叶分解 |
 
-其余共1,154单位尚待处理，包含结构／metadata，不能称为1,154项未实现功能。全域
+其余共973单位尚待处理，包含结构／metadata，不能称为973项未实现功能。全域
 义务总量尚未形成。原C2退出条件保持：全部规范源有据分解、双向关联与缺项分派完整，
-再接受C2；当前只推进已分别核验的分区。本片之后固定为BP03R1→R2→R3→BP04/BP05，
+再接受C2；当前只推进已分别核验的分区。本片之后固定为BP03R2→R3→BP04/BP05，
 需要架构意义决定的行单独阻塞，不以继续追加局部功能绕开。
 
 ## 表与双向读取
 
 | 资产 | 内容与用途 |
 |---|---|
-| [source backlog](traceability/source_backlog.csv) | 全部2,813单位；BP00／BP01／BP02／BP03基础明确处置及其余pending，完整自包含后继清单 |
+| [source backlog](traceability/source_backlog.csv) | 全部2,813单位；BP00／BP01／BP02／BP03基础／R1明确处置及其余pending，完整自包含后继清单 |
 | [BP01 source](traceability/bp01_sources.csv) | member02／10ADR的248单位与义务的正向关联、结构／上下文理由 |
 | [BP01 obligations](traceability/bp01_obligations.csv) | 独立字段／谓词／禁止／co-commit不变量和case意图，各自source、owner、consumer及后继 |
 | [BP00 source](traceability/bp00_sources.csv) | member00／member01／README／9项有效BP00 ADR及本地声明metadata共796单位的正向处置 |
@@ -45,7 +47,9 @@ typed operation允许关系及完整禁边差集的要求；不能将这些不�
 | [BP02 obligations](traceability/bp02_obligations.csv) | 字段／condition／独立边界、未知／负面oracle与用例意图；3 producer映射明确上游阻塞 |
 | [BP03基础 source](traceability/bp03_core_sources.csv) | member04与四项BP03 ADR共220单位正向处置，不含R1/R2/R3分解 |
 | [BP03基础 obligations](traceability/bp03_core_obligations.csv) | 投影／准入／授权／cleanup／批准／Credential逐叶与case；原子归属未决和source映射待核分别记录 |
-| [surface review](traceability/surface_review.csv) | 全部A01–A08／B00–B20逐面分别反查BP00／BP01／BP02／BP03基础义务及仍未覆盖分区，不标任何完整表面已通过 |
+| [BP03R1 source](traceability/bp03r1_sources.csv) | member05及三项BP03R1 ADR的181源单位与各自处置 |
+| [BP03R1 obligations](traceability/bp03r1_obligations.csv) | R1三语义owner／BP04精确应用、字段/current、Budget及独立结算决定与未执行case |
+| [surface review](traceability/surface_review.csv) | 全部A01–A08／B00–B20逐面分别反查BP00／BP01／BP02／BP03基础／R1义务及仍未覆盖分区，不标任何完整表面已通过 |
 
 所有CSV为UTF-8／LF、标准带表头格式，多值以`|`分隔。unit／obligation本地ID仅是
 Repository行标签，不是规范identity、fact owner或新的闭合Schema。原文位置相对
@@ -93,6 +97,52 @@ case列均为**未执行的用例意图**，不是现存fixture、测试结果�
 各type有限phase域减去18行允许关系给出；record-progress必须同phase，Handoff按两事实
 parent／direct-child关系计算，resume的ready／waiting分支另受原wait义务约束。不将
 一个unlisted-edge规则复制成数百个“新义务”，C6须真正实例化并执行全部差集反例。
+
+## BP03R1 技术账务边界与剩余证明
+
+本片181源单位＝member05 88＋三ADR 93（33/29/31）；129 mapped、51 metadata、1
+context。579追溯行含28未执行case要求，均非已实现机器规则或唯一规范义务总数。
+Usage、Budget、Settlement Accounting各写自身语义决定，BP04 Accounting Application
+Executor只应用获准输出；共部署不合fact身份／幂等命名域／current水位／原因／授权。
+BA商业原件与平台技术账务各自独立；BP01仍写执行，源issuer/collector与U登记分开。
+
+shared字段按原载体生成/消费，三个源待核分别是BudgetPolicyRevision、BudgetAccountRef、
+SettlementScopeRevision的精确producer/source/current key。先交C3证明既有合法来源，
+需选择新logical归属则返BP03R1，不凭ADR owner/B11标签代授。另保留shared request绑定
+decision identity/outcome全称与request先提出cut之间的因果适用性风险：不删原required
+字段、不让未来决定/Entry预存、不自造请求outcome；C3须据完整原源证明载体/阶段矩阵，
+无法闭合返BP03R1。当前未证明新架构不可能，不无条件把全部R1标Blueprint blocked。
+
+versioned dimension/unit、current normalization及source值/rounding/precision/lineage
+独立核验。observation不认定usage；冲突保留各source，不按到达/last-write-wins选一。
+recognition用原Entry expected-absence；correction/reversal用真实existing前驱及current
+causal head。late无原Entry时，适用reopen后走late-original，不伪造调整前驱；有原Entry
+走相应调整。显示标签/数据库sequence/到达时间不证明semantic current或相同单位。
+
+BudgetAuthorization authorized只允许后续non-expanding reservation决定，不直接写Entry。
+reserve/consume/release分别发行原TransitionDecision，只有allowed允许对应后继，实际
+发行与BP04应用的current/expected-current分别核。dispatch成功不推消费金额；unknown
+不返还。release需要current release-kind决定及规范proof/适用accepted reconciliation，
+capacity/时钟/重试/操作员不能复活或widen reservation，也不能替Budget/OpAuth权限。
+
+BP04仅应用每type确实许可的精确输出，不把Budget authorized或Settlement closed全
+硬作字面allowed。A-path依member05及同包member08:99–113共同提交Entry/后继、
+current watermark、幂等claim、immutable application entry与适用source-derived未发送
+intent，或全不写。应用record/Entry/语义decision、B publication及C attempt/receipt/
+reconciliation分别保留。timeout/crash/partial visibility只对账同决定，不替语义、猜零、
+重复Entry或假称外部效果同库原子。确实无法保留accepted决定则停受影响分支返上游；
+这一条件义务不是已证明所有应用均不可实现。
+
+closure、reopen、finalization、no-usage分别immutable；每个pending/unknown/possibly-
+dispatched、缺required source、未应用决定、conflicting observation、开放reservation和
+reconciliation gap各自阻false closed/zero。等待到期不证明无用量，late不修改旧closed/
+final事实；reopen/finalize同head竞争。BA证据Adapter保留原revision/lineage/scope/unit/
+cut/decision/Entry/watermark及unresolved，不据此替BA价格/账单/支付决定或写回平台。
+
+通用字段及语义规则反查B11，BP04应用专条B12，intent专条另含B16；实际dispatch和BA
+证据/case只关联其具体consumer，不默认扇出全部A/B面、不给A01 create增加Budget或
+OpAuth前置。R1反查为subset，其余973源单位及C2/U2仍开放，C3–C7未通过。case/组件/
+Conformance/Gate未执行，当前仅文档/CSV分解，见[CT146复核](CT146_REVIEW.md)。
 
 ## BP03 基础边界与实际未决项
 

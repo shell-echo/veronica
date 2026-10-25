@@ -1,0 +1,147 @@
+# 当前 Contract 声明选择
+
+本页与[逐资产处置](CANDIDATE_DISPOSITION.md)、[完整源输入](BLUEPRINT_INPUT_SCOPE.md)
+共同固定C1设计选择，由[CT141计划](../CT141_CONTRACT_DECLARATION_AND_INPUT_SELECTION.md)
+管理。它是Repository可实施声明，不是已发行ContractRevision／Manifest、稳定版本或
+GateResult。选中素材不表示其旧字节已满足r29；最终实现与内容闭包分别在C4、C5完成。
+
+## 选定范围与明确排除
+
+唯一架构输入是完整accepted r29的15成员／60ADR，精确信任见完整源输入。mandatory
+Kernel／Platform Governance和对应Contract规则全部纳入；Post-freeze规则保留其阶段
+约束与拒绝提前使用的反例，不把它们改为已实现功能。member01的四类Kernel分类原样
+保留；Workspace assignment、资源清理、Gate等Platform Governance不升级Kernel Core。
+
+依据member00及ADR-BP00-002-R2，首个声明选择供分别拥有的Veronica组件消费的
+`internal_governed`跨组件协议、分别映射的`persistent_internal`耐久表示，以及
+下面A01–A08的`application_facing_stable`规范应用协议。
+下面的consumer是待实现角色，不是声称当前已有部署消费者。当前reference、fixtures、
+Python私有对象均不是发行成员或被支持的历史Contract。
+
+- `application_facing_stable`：选择A01–A08参数化规范表面。消费者是BusinessApplication
+  通过每一个精确登记ClientApplication的调用方／观察方；每个消费绑定必须带不可变
+  ClientApplication引用、其BusinessApplication lineage、精确Contract／surface版本与
+  授权scope，不能以“任意Client”作运行时通配符。Fixture必须实例化两个独立Client／
+  Tenant／Principal隔离边界。C5发行前完成这些绑定的编码与consumer fixtures；正式
+  消费前由Lineage／授权角色验证实际登记与当前权限。这里选协议角色，不虚构已存在
+  的产品注册、活跃消费者或通过的Application。未完成绑定不得发行／消费为稳定表面。
+- `public_extension_stable`：精确零成员，直接消费r29 member09的Explicit initial
+  public-target baseline；没有Port/Profile注册，也不发布第三方扩展兼容承诺。
+- `experimental`：不选为本次发行表面；有限候选不因名称自动获得实验注册或权威。
+- `adapter_private`：RuntimeSession、WorkflowHistory、框架ID、容器／Provider handle等
+  保持私有。其受保护观察只能按规范化typed输入进入，不变为状态／授权／资源事实。
+
+零公开target不豁免内部Capability身份／scope／admission／授权、Kernel多代理／恢复／
+隔离／安全／usage／vendor-neutral观察、两个真实独立实现及适用Gate。ExtensionFreezeGate
+仍需有效零成员结果；KernelFreezeGate八项精确前置与独立freeze决定保持。
+
+## Application-facing规范表面与支持窗口
+
+以下是面向BusinessApplication通过精确ClientApplication合同的操作语义选择，和组件
+协议B00–B20分别命名、分别编码／校验／版本化；共享primitive只经显式映射。端点URL、
+SDK、transport及最终surface version由C3/C5定义，不从Python对象或候选目录导出。
+该应用面是member11/12要求的最终Contract输入，不能用内部子合同替代。
+
+| 表面 | 应用consumer可请求／观察的规范能力 | 唯一权威映射及保留限制 |
+|---|---|---|
+| A01 lineage与工作准入 | 在精确登记ClientApplication／Tenant／Principal下提交商业Intent／Grant投影、请求admission并观察WorkOrder／root创建结果 | B01→B02→B04；商业原件不转为平台所有；admitted决定和BP01一次性创建分别提交，不返回虚构跨owner原子成功 |
+| A02 execution与control | 有授权的WorkOrder／Run查询、spawn／Handoff／取消／暂停／恢复与结果消费 | B03/B04→B18；全部矩阵与当前cut／ownership／fence生效，未知effects不因取消或查询变成功 |
+| A03 Conversation／Memory／Context／Workspace | 授权读写／branch／share／source-cut与受限Workspace contribution／merge请求及决定观察 | B05/B06，独立消费B03/B13/B14/B15；公开请求不绕过assignment→work→use→实际受保护merge |
+| A04 governed Capability交互 | 授权discover／resolve／selection请求与调用／attempt／normalized outcome观察 | B07/B08/B09；请求不是直接Provider／Runtime调用或公开扩展target激活，完整当前资格／路由与grant分别核验 |
+| A05 Artifact与交付 | 不可变Artifact内容引用、资格／delivery决定与合法取得／转换请求 | B10与B07，独立消费B03/B13/B14；存储存在或扫描通过均不自动授权交付 |
+| A06 数据治理请求 | 按各自权限提交／查询Consent投影、privacy／handling、retention／hold／deletion及redaction／export请求与结果 | B13/B03及原owner；调用方不能自发issuer决定，删除／导出完成须独立充分证明，证据失效停止消费 |
+| A07 技术用量／预算／settlement证据 | 授权查询usage、调整、预算与settlement决定／watermark，提交被允许的源或请求 | B11决定／B12应用分别映射；不承诺商业账单或支付功能，不由操作结果推用量／账务终态 |
+| A08 事件／客户端恢复观察 | 授权订阅／重连／按cut查询上述执行、结果、资源义务与允许暴露的运维事件投影 | B16/B17→B18保留来源与current／history区别；不可见字段经B03/B13过滤，ack不等于事实或cleanup结算 |
+
+每个A表面只有BusinessApplication经精确ClientApplication的消费者；内部B消息不直接
+暴露，耐久格式不透传。调用／读取／投递／结果等每个边界仍独立授权，历史可读不授
+新操作。错误与领域outcome分开：编码不合法、wrong typed reference／lineage、stale／
+失效、denied、未决／冲突及部分提交须可区分，具体closed编码由C3按源定义，不能用
+统一成功／permit隐藏。C2逐项展开全部应用面consumer和正／负／unknown／故障fixtures。
+
+C1选择的兼容政策为：C5发行不可变Contract revision与独立surface version；版本自
+声明生效持续支持。破坏改动必须新revision／surface version、明确错误／迁移与恢复
+路径；旧稳定版本从公告弃用至停止支持至少90个自然日，并且全部已登记consumer迁移
+完成，两条件取较晚者。过渡期由明确版本协商与consumer清单验证；禁止就地重绑旧
+身份／Digest。无历史发行的首版不造旧数据兼容分支，仍需编码负例与首次baseline规则。
+选择90日最低窗口让外部consumer有明确迁移期限；全consumer完成条件避免期限到就
+遗弃状态。它是待发行Contract的政策选择，不是当前已有对外服务或生产SLA承诺。
+
+## 唯一声明边界与组件消费者
+
+B00–B20只是本页路由标签，不是新平台类型、事实owner、API路径或封闭判别集合。每行
+中的多authority继续独立写自己的事实；按accepted member01事实表与相应成员分区，
+绝不由该行建立一个聚合writer。复用codec／validator不转移事实权。C2分解时必须将
+每个具体字段和谓词挂到这些原owner，缺规范输入进入C3，不能借标签直接实施新事实。
+
+| 路由 | 所选协议范围 | 唯一事实写入边界 | 明确组件consumer | r29输入定位 |
+|---|---|---|---|---|
+| B00 | 身份／引用／scope编码与适用性 | 各事实owner保留其身份与引用解析权；共享codec无事实writer | 全部下列组件的边界校验 | 00、01／BP00 |
+| B01 | Lineage投影 | Lineage Authority | Admission、Authorization及所有scoped事实consumer | 01、04／BP00-001 |
+| B02 | Intent／Grant投影与admission | BP03 Authorization Authority的admission角色；商业原件仍BusinessApplication所有 | BP01原子创建WorkOrder／root | 01、04／BP00-009 |
+| B03 | 当前操作授权、Approval、Credential | Authorization、Approval和Credential各自accepted authority，彼此只引用，不合成许可writer | 每个精确操作／读取／材料释放的目标组件 | 04／BP03 |
+| B04 | WorkOrder／AgentRun／树结果与control | BP01 Execution Authority | Context、Dispatch、Accounting及B18观察投影 | 02／BP01，含009 |
+| B05 | Context／History／Workspace与assignment | BP01选定Context Authority；不写Execution／Resource事实 | Execution、受保护merge端点及History／Context consumer | 02／BP01，含010 |
+| B06 | Conversation／Memory执行投影 | BP01 Context Authority；隐私和数据决策由B13独立拥有 | 受授权Conversation／Memory／Context组件 | 02、06／BP01及BP03R2 |
+| B07 | Capability／Provider／Skill语义与选择 | Capability Governance Authority；Artifact事实只引用B10，生命周期只引用B08 | Discovery／resolution／selection／dispatch及Context | 03、09／BP02 |
+| B08 | Module／Provider／Skill生命周期与资格 | BP02选定Lifecycle Authority；BP05资格证据与结果另由B19提供 | 安装／测试／配置／选择／正式激活consumer | 03、09／BP02及BP02R3 |
+| B09 | Invocation／Attempt／Dispatch知识 | Dispatch Authority；Resource事实另由B15持有 | 执行、资源对账、Accounting及观察consumer | 03、08／BP04-003 |
+| B10 | Artifact内容／资格／交付 | BP02选定Artifact Authority；扫描结论引用B14 | Execution、Context、交付consumer | 03、07／BP02 |
+| B11 | Usage／Budget／Settlement决定 | BP03R1 Usage、Budget、Settlement Accounting各自authority | BP04账本应用、Execution／capacity与BusinessApplication证据Adapter | 05／BP03R1 |
+| B12 | 技术账本应用／capacity | BP04选定技术账本及Capacity各自authority；不发行B11商业／语义决定 | B11决定所指定的技术应用者、资源／执行组件 | 05、08／BP04-002及006 |
+| B13 | classification／handling／privacy／lifecycle／export | Data Classification、Data Handling、Consent Projection、Privacy Access、Data Lifecycle、Export Governance各自authority | 所有读写／处理／检索／删除／导出组件 | 04、06／BP03及BP03R2 |
+| B14 | content／interpretation／Skill／Artifact安全 | BP03R3各自安全authority；不替代B03授权或B13处理 | 解释／执行／加载／交付的精确consumer | 07／BP03R3 |
+| B15 | Resource／Lease／Binding／use／cleanup | BP04 Resource Lifecycle authority；holder不是事实writer，执行／Context归属独立 | Execution、Context受保护端点、Dispatch与资源对账 | 08／BP04，含010、011 |
+| B16 | Publication／Outbox／Inbox可靠性协议 | 源owner提交事实与待发布义务，目的owner独立提交Inbox消费；传输组件不改领域事实 | 各精确source→destination route | 01、08／BP04-001及可靠性ADR |
+| B17 | Audit／Recording／PlatformEvent／可运维观察 | Audit Append、Recording Append、PlatformEvent append各自authority；来源事实仍归源owner | 审计／debug／运维／Evidence collector；无状态或授权回写 | 01、08／BP04 |
+| B18 | 客户端执行观察／恢复 | BP01源事实及B16发布事实各自拥有；观察器只派生，不新增state writer | 首个内部Application的API／CLI观察组件 | 02、08／BP01 |
+| B19 | Witness／subject／environment／Gate／Evidence | BP05各Definition／Applicability／Execution／Evidence／Result authority分开；不由Repository review发行 | 适用Gate执行与结果消费组件 | 10、11／BP05 |
+| B20 | compatibility／freeze／后继evaluation与production规则 | BP05适用决策owner；KernelFreezeAuthority与生产批准owner保持独立 | 后继Gate／freeze／Evaluation／部署批准consumer | 10、11、12／BP05 |
+
+B12的consumer是B11决定所指定的应用组件。B07中的
+Provider／Skill／Transformation定义、B08生命周期、B10 Artifact事实分别保持其原owner，
+不因一个函数或文件可处理多种对象而合并。B18只能重建带原来源的观察，不发布新的
+权威Run／WorkOrder current。B19/B20的规范类型不等于真实Gate已执行或获得批准。
+
+## Tier、版本与持久映射承诺
+
+| 声明对象 | Tier／权威和校验 | 版本／兼容与迁移承诺 | consumer边界 |
+|---|---|---|---|
+| A01–A08规范应用请求／响应／事件 | application_facing_stable；与内部消息／存储分开的显式字段映射，意义仍归原owner | 上节90日最低弃用窗口、全consumer迁移、新不可变revision／surface version与精确版本协商 | BusinessApplication经每个精确登记ClientApplication；C5实例化隔离及consumer fixtures |
+| B00共享身份／引用codec | internal_governed；现存／planned分支、scope与类型按原owner解析 | C5发行不可变internal Contract及编码版本；任何字节／意义变化须新版本和全部引用consumer定向反例 | B01–B20；不形成全局事实注册writer |
+| B01–B20的组件命令、决定、事实引用与观察信封 | internal_governed；各owner验证自己事实，consumer独立验证精确输入及当前性 | 协调升级全部声明consumer；不兼容改动先迁移引用／错误处理再移除旧版本；无第三方支持窗口承诺 | 仅上表角色；新跨组件consumer必须显式登记复核 |
+| 每个B01–B20内原owner的耐久事实／claim／current／pending obligation表示 | persistent_internal；每个owner独立schema，不共用跨owner事务；这是消息到存储的显式映射，不是同一类型双Tier | C5锁定不可变state-format/schema版本；C4/C5定义可确定迁移、恢复／回滚及混合版本读写策略；无reader遗留才移除 | 该owner当前／未来持久reader、recovery／迁移器；外部仅消费受控引用与B16消息 |
+| Runtime／Adapter私有缓存与对象 | 不选为Contract成员，adapter_private | 私有实现自理；不得被其他组件直接消费或声称平台兼容 | 单一Adapter边界；需共享时先设计规范映射 |
+
+耐久表示必须将身份、generation、内容Digest、claim和current条件映射回同一owner的
+规范事实；发布意图与Inbox消费分开映射，不复制对方current、不把原始内容永久复制
+当必需方案。原始证据可用受保护引用，但须有typed载荷／解析／真实性／完整性／
+授权／current／失效及失败义务；只存Digest或permit不满足C3。
+
+C4迁移针对当前未发行私有模型；它不豁免上方将来正式发行的应用面支持政策：不保留r26/r27/r28运行兼容分支或累积wrapper；逐项
+复用有据素材并删除当前实现冗余需在C4另索引范围后做。旧不可变Blueprint包／接受记录
+保持原样。尚无平台持久数据的事实也不能豁免未来schema的迁移／恢复和错误反例。
+本页没有先行确定最终版本字符串或成员文件；这些由C5按最终机器内容发行。
+
+## 依赖方向与实际准入顺序
+
+规范源是r29 → 本声明／C2义务 → C3机器边界与C4当前实现 → C5同输入内容闭包 → C6
+完整Conformance → C7实际ContractArtifactGate。下游不得反向修改上游的定义。
+
+业务事实流允许引用而不允许源码／pin循环：B01/B03/B13/B14提供精确源与独立决定；
+B02决定由B04一次创建消费；B04/B05与B15遵循pending→allocation→active→work→use→
+merge的分阶段协议；B09调度知识不修改B15结算。completion经B16分别送B04/B15独立
+消费；结果／fence／checkpoint不凭传输ack闭合。cleanup授权创建、技术Binding、最终
+执行授权、Resource准入、Dispatch与端点接受按r29各自序列点串接，负面Lease不复活。
+B11/B12独立识别／应用用量，B18只观察，B19/B20只按适用owner／证据作决定。
+
+这些是消息依赖，非单向总拓扑的全局事务；跨owner来回传播必须通过typed引用／
+Outbox／Inbox协议，不能靠互相import完整owner或回锁下游源码达成原子性。C4须将当前
+冗长fixture重放链与产品依赖区分；无法去掉重复writer／source-pin环就停止受影响迁移。
+
+## C1完成边界及下一交付
+
+C1固定设计表面、完整输入与110项素材处置；不把缺失实现选为passed。C2的下一份独立
+计划必须逐15成员／60ADR分解原子义务，建立owner→字段／predicate→consumer→正／负／
+unknown／故障case的双向矩阵，并将未完成项明确交C3/C4/C6。既有18行／22谓词等只能
+作参考。发现本声明遗漏强制表面则显式重开C1；需要变动架构含义则回Blueprint owner。

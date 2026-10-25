@@ -1,5 +1,8 @@
 # Veronica 项目状态
 
+[CT141 Contract声明与精确输入选择](plans/CT141_CONTRACT_DECLARATION_AND_INPUT_SELECTION.md)
+`in_progress / declaration-selected-review-pending`：C1已选A01–A08应用规范面、B00–B20内部路由及独立持久映射；完整r29的15成员／60ADR全部归属，110候选逐项55选用改编／46归并／7验证参考／2排除。零公开扩展target依accepted依据；旧锁保持，C4迁移／C5发行仍开放。验证与精确独立双审进行中，下一优先C2。
+
 [CT140 Contract整体收口与Application进入条件](plans/CT140_CONTRACT_CLOSEOUT_AND_APPLICATION_ENTRY.md)
 `accepted / closeout-audit-delivered`：已交付7个固定Contract收口工作包的计划、Q0效率诊断任务、5项未决输入清单和首个Application闭环的8项验收目标，110候选目录逐项盘点；仅接受本次审计计划，C1–C7仍planned，下一优先是C1独立声明／输入选择计划。七路径文档检查、当前／独立无Git精确r29消费及工具元数据检查通过，精确候选独立双审各0/0/0；没有新组件Conformance、Gate或Application准入，实际推送另核。
 
@@ -7,19 +10,21 @@
 
 [唯一当前收口板](plans/contract_foundation/CONTRACT_CLOSEOUT.md)与
 [110候选资产盘点](plans/contract_foundation/CANDIDATE_SCOPE_MAP.md)提供宏观入口。
-本次CT140仅审计与规划，未改变平台成熟度。当前事实与后继优先级如下：
+本次C1交付声明选择设计，未提升平台成熟度。当前事实与后继优先级如下：
 
 | 层级 | 当前已证明 | 下一退出条件 |
 |---|---|---|
 | Blueprint | r29完整15成员／60ADR已接受，精确信任绑定仍见下方专节 | 后继按精确输入消费，不把候选旧锁自动升级 |
-| Contract候选 | 当前110目录、选定模型／组合与各自测试；CT56只装配旧55目录／457文件 | C1–C7：声明集、全域追溯、规范边、版本选择、内容闭包、完整Conformance、实际ContractArtifactGate |
-| Application | 尚无已通过的输入锁／组件基线 | 可先做Repository规划；实际锁须消费精确passed ContractArtifactGate，再按后继Gate逐层进入 |
-| 真实平台／生产 | 现有Gate／freeze／部署规则是有限模型，未形成真实集成或生产批准 | 真正服务、持久事务、物理执行与各适用Gate分别兑现 |
+| Contract声明 | [声明](plans/contract_foundation/CONTRACT_DECLARATION.md)、[110项处置](plans/contract_foundation/CANDIDATE_DISPOSITION.md)、[完整源](plans/contract_foundation/BLUEPRINT_INPUT_SCOPE.md)已选择，待精确审查 | C2原子追溯→C3规范边／C4迁移→C5闭包→C6完整Conformance→C7实际Gate |
+| Contract候选实现 | 110有限目录及原范围测试；CT56旧55目录／457文件装配保持 | 选择不是r29代码等价或最终成员发行，不累加局部pass |
+| Application | 尚无已通过的输入锁／组件基线 | 可先做Repository规划；实际锁须精确passed ContractArtifactGate，baseline／integration按顺序 |
+| 真实平台／生产 | 仍为有限reference与Fixture，未形成真实集成或生产批准 | 真实issuer／持久事务／物理执行／独立实现与各适用Gate分别兑现 |
 
-唯一下一优先是为C1建立独立索引计划，固定首个Contract的声明范围与完整输入；Q0验证
-效率诊断可另建独立支持计划。原拟继续清理原始证据编码先接受C2/C3分类，不自动派发。
-首个Application场景按收口板固定为8项实际闭环，场景收缩不豁免Kernel义务、独立实现
-证明、适用Gate或生产批准。任务编号／目录数／局部剩余0不表示总体完成百分比。
+唯一下一优先为C2独立全域原子义务与双向追溯计划。Q0效率诊断可另立支持计划；不再
+自动沿清理细节追加有限模型。A01–A08的应用面必须有精确ClientApplication绑定和支持
+政策，内部子合同不能代替它；public-extension零target则有r29直接规范依据。
+首个Application场景仍按收口板8项实际闭环；场景收缩不豁免Kernel、独立实现、八前置
+或生产批准。C1选择完成不代表C2–C7或实现已完成，不以任务编号／目录数推算百分比。
 
 以下详细切片记录保留各自原输入和验证范围；早期“未推送”“下一步”等文字不表示
 当前Git现场或新的派发许可。当前代码同步以实际Git refs核对，不由状态文档授予。

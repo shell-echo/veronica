@@ -1,11 +1,11 @@
 # CT56 当前 Contract 组合差距登记
 
-当前整体收口以[CT140审计计划](../CT140_CONTRACT_CLOSEOUT_AND_APPLICATION_ENTRY.md)和
-[唯一收口板](CONTRACT_CLOSEOUT.md)为入口；[当前110候选盘点](CANDIDATE_SCOPE_MAP.md)恰好
-覆盖目录库存，不是正式成员选择。下一优先为C1的独立声明／输入计划，随后按C2–C7收口，
-不继续自动沿清理链扩CT。下方主体r27登记及后继各切片保持各自实际锁，不能改标为r29。
-真实服务／物理执行在typed边界与失败语义完整后归App；缺少规范输入／consumer仍是
-Contract缺口。局部已接入、目录数和受保护fixture前提不代表整体发行或Application已实现。
+当前整体收口以[唯一收口板](CONTRACT_CLOSEOUT.md)为入口；[C1声明](CONTRACT_DECLARATION.md)、
+[110项处置](CANDIDATE_DISPOSITION.md)和[完整r29源归属](BLUEPRINT_INPUT_SCOPE.md)固定设计选择。
+下一优先是C2的独立原子义务／双向追溯计划，随后按C3–C7关闭，不自动沿清理链扩CT。
+下方主体r27登记及后继各切片保持各自实际锁，不能改标为r29。C1取舍不证明实现迁移／
+Conformance或发行。真实服务／物理执行在typed边界与失败语义完整后归App；缺规范
+输入／consumer仍是Contract缺口。内部合同不能代替已选Application-facing规范面。
 
 [CT139 清理端点局部接受](../CT139_CLEANUP_ENDPOINT_ACCEPTANCE.md)
 `accepted / cleanup-endpoint-acceptance-closed`：新增独立端点局部序列参考模型，真实Dispatch初始claim／Resource及CT138三read、原admission／Binding／完整command／executor／路由与独立当前端点授权共同绑定，一次in-flight接受／unknown效果及单次精确native-current watermark推进分别提交claim／有序证据／未发送intent。旧请求受限、历史不重授权，外部owner／orphan保持，全部physical／重试／复用grants为false。初始两轮setup零方法中断不计通过；有界源码读取与原生own-read／handling谓词遗漏均已修复。修正版当前／无Git完整各6/6、实际子／运行器／协调器及独立来源／r29／r28／r27／工具后验0；六新源码冻结／86原锁不变／146导出核对，five-report刷新保持其他141文件。源码精确双审各0/0/0，最终报告复核与Git交付另核。未称上游18／54／native新跑；真实认证／端点覆盖和物理fence／effect、运行时原始来源与Resource消费、orphan关闭／复用仍开放。

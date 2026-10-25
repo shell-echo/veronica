@@ -1,6 +1,7 @@
 # 当前候选资产范围盘点
 
-[收口板](CONTRACT_CLOSEOUT.md) · [审计计划](../CT140_CONTRACT_CLOSEOUT_AND_APPLICATION_ENTRY.md)
+[收口板](CONTRACT_CLOSEOUT.md) · [审计计划](../CT140_CONTRACT_CLOSEOUT_AND_APPLICATION_ENTRY.md) ·
+[C1声明](CONTRACT_DECLARATION.md) · [逐项处置](CANDIDATE_DISPOSITION.md)
 
 本次读取当前110个候选目录的README及实际代码入口，逐目录恰好一次归入12个主审计族。
 这是目录级库存与导航，不是正式Contract成员选择、atomic义务清单、Conformance或
@@ -8,8 +9,9 @@
 其他语义仍完全服从accepted Blueprint和实际源，不能由这里的归组改变。
 
 每项均保持unissued候选性质；它原有测试只在原片及原代码范围有效。本次不重跑这些
-组件，也不把其r26/r27/r28输入自动重标为r29。C1必须逐项明确选用／参考／替代／排除及
-理由和完整输入闭包。当前110不是最终Contract应有110成员的决定。
+组件，也不把其r26/r27/r28输入自动重标为r29。C1现已逐项选择55改编／46归并／7验证
+参考／2排除，具体理由、目标和实际旧输入入口见处置表；C4实际迁移／C5发行闭包仍
+开放。当前110不是最终Contract应有110成员的决定。
 CT56旧assembly只装配CT01–55的55目录／457文件；另外55目录没有自动纳入，含CT56
 自身与之后的独立候选。每行README和代码入口可定位声明范围，但不代表逐字段全审。
 新增/删除目录或调整首版声明范围时，必须先更新C1的范围裁决，不通过增目录改变分母。

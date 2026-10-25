@@ -1,12 +1,16 @@
 # 实施切片计划索引
 
+[CT141 Contract声明与精确输入选择](CT141_CONTRACT_DECLARATION_AND_INPUT_SELECTION.md)
+`in_progress / declaration-selected-review-pending`：C1已选A01–A08应用规范面、B00–B20内部路由及独立持久映射；完整r29的15成员／60ADR全部归属，110候选逐项55选用改编／46归并／7验证参考／2排除。零公开扩展target依accepted依据；旧锁保持，C4迁移／C5发行仍开放。验证与精确独立双审进行中，下一优先C2。
+
 [CT140 Contract整体收口与Application进入条件](CT140_CONTRACT_CLOSEOUT_AND_APPLICATION_ENTRY.md)
 `accepted / closeout-audit-delivered`：已交付7个固定Contract收口工作包的计划、Q0效率诊断任务、5项未决输入清单和首个Application闭环的8项验收目标，110候选目录逐项盘点；仅接受本次审计计划，C1–C7仍planned，下一优先是C1独立声明／输入选择计划。七路径文档检查、当前／独立无Git精确r29消费及工具元数据检查通过，精确候选独立双审各0/0/0；没有新组件Conformance、Gate或Application准入，实际推送另核。
 
-当前实施优先级以[Contract收口板](contract_foundation/CONTRACT_CLOSEOUT.md)为准，
-[资产盘点](contract_foundation/CANDIDATE_SCOPE_MAP.md)是库存导航。下一项先索引C1的
-声明表面／精确输入选择计划；C2–C7均保留planned，不能自动派发源码写入。Q0可独立
-规划诊断。以下旧切片的下一步与成熟度文字保留原范围，不替代这一当前优先级。
+当前实施优先级以[Contract收口板](contract_foundation/CONTRACT_CLOSEOUT.md)为准。
+C1的[声明](contract_foundation/CONTRACT_DECLARATION.md)、[110项处置](contract_foundation/CANDIDATE_DISPOSITION.md)
+及[完整源输入](contract_foundation/BLUEPRINT_INPUT_SCOPE.md)是当前设计选择。
+下一项先索引C2全域原子义务／双向追溯计划；C3–C7保留planned，不能自动派发源码写入。
+Q0可独立规划诊断。下方CT140及旧切片的状态／下一步保留各自原范围。
 
 [CT139 清理端点局部接受](CT139_CLEANUP_ENDPOINT_ACCEPTANCE.md)
 `accepted / cleanup-endpoint-acceptance-closed`：新增独立端点局部序列参考模型，真实Dispatch初始claim／Resource及CT138三read、原admission／Binding／完整command／executor／路由与独立当前端点授权共同绑定，一次in-flight接受／unknown效果及单次精确native-current watermark推进分别提交claim／有序证据／未发送intent。旧请求受限、历史不重授权，外部owner／orphan保持，全部physical／重试／复用grants为false。初始两轮setup零方法中断不计通过；有界源码读取与原生own-read／handling谓词遗漏均已修复。修正版当前／无Git完整各6/6、实际子／运行器／协调器及独立来源／r29／r28／r27／工具后验0；六新源码冻结／86原锁不变／146导出核对，five-report刷新保持其他141文件。源码精确双审各0/0/0，最终报告复核与Git交付另核。未称上游18／54／native新跑；真实认证／端点覆盖和物理fence／effect、运行时原始来源与Resource消费、orphan关闭／复用仍开放。

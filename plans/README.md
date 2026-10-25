@@ -22,7 +22,7 @@ C2／U2仍开放，下一独立计划BP02/BP03，后两分区1,769单位pending�
 当前实施优先级以[Contract收口板](contract_foundation/CONTRACT_CLOSEOUT.md)为准。
 C1的[声明](contract_foundation/CONTRACT_DECLARATION.md)、[110项处置](contract_foundation/CANDIDATE_DISPOSITION.md)
 及[完整源输入](contract_foundation/BLUEPRINT_INPUT_SCOPE.md)是当前设计选择。
-C2的[当前基线与源待办](contract_foundation/ATOMIC_TRACE.md)含分别接受的BP01与BP00基线；
+C2的[当前基线与源待办](contract_foundation/ATOMIC_TRACE.md)含分别接受的BP00／BP01／BP02基线；
 下一项索引BP03独立计划，随后BP04/BP05。C2全域保持in_progress，
 C3–C7保留planned，不自动派发源码写入。
 Q0可独立规划诊断。下方CT140及旧切片的状态／下一步保留各自原范围。

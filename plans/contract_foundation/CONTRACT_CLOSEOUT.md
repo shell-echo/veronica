@@ -179,7 +179,7 @@ Evaluation是freeze后readiness输入，不改为freeze前置。部署、生产r
 ## 当前执行规则和剩余风险
 
 C1设计选择见[CT141记录](CT141_REVIEW.md)；C2本片基线和全域pending见
-[CT142记录](CT142_REVIEW.md)及[CT143记录](CT143_REVIEW.md)，C2全域仍in_progress，C3–C7、
+[CT142记录](CT142_REVIEW.md)、[CT143记录](CT143_REVIEW.md)及[CT144记录](CT144_REVIEW.md)，C2全域仍in_progress，C3–C7、
 Q0与AP00尚未完成。Memory事实的细粒度authority在C2据源核定，缺绑定则阻塞该行
 返回BP01；本片未将其直接等同Context writer。没有新增Conformance、Gate、真实producer或性能优化结果。
 BP00本片已接受，BP02本片已接受，下一次先索引C2 BP03独立分解计划；不得自动恢复清理细节或追加场景。

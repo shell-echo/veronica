@@ -1,7 +1,7 @@
 # Veronica 项目状态
 
 [CT147 BP03R2隐私、数据处理与生命周期原子追溯](plans/CT147_BP03R2_PRIVACY_LIFECYCLE_ATOMIC_TRACE.md)
-`in_progress / review_pending`：148源单位草案／668追溯行，37待执行case要求；四项producer/source及profile、物理coverage和阶段适用性仍待核，不补writer/未来输出。既有C1/此前五分区保持；十路径／来源图、当前及独立无Git精确r29与工具检查通过，精确双审待完成。C2/U2开放，余R3 243及BP04/BP05 582共825源单位pending。
+`in_progress / review_pending`：148源单位草案／680追溯行，37待执行case要求；四项producer/source及profile、物理coverage和阶段适用性仍待核，不补writer/未来输出。既有C1/此前五分区保持；十路径／来源图、当前及独立无Git精确r29与工具检查通过，首轮必要问题集中修正后待精确复审。C2/U2开放，余R3 243及BP04/BP05 582共825源单位pending。
 
 [CT146 BP03R1技术用量／Budget与结算原子追溯](plans/CT146_BP03R1_ACCOUNTING_ATOMIC_TRACE.md)
 `accepted / bp03r1-atomic-baseline`：181源单位已处置／579追溯行，含28待执行case要求；三个Policy/Account/Scope来源和一项shared carrier因果适用性仍待C3核证。十路径／来源图、当前及独立无Git精确r29与工具检查通过；两轮集中修正后精确独立双审各0/0/0，C1／此前四分区及历史状态保持。仅接受本片，C2/U2开放，余R2 148／R3 243及BP04/BP05 582共973源单位pending。最终状态复核／实际Git同步分别核对。
@@ -34,7 +34,7 @@
 |---|---|---|
 | Blueprint | r29完整15成员／60ADR已接受，精确信任绑定仍见下方专节 | 后继按精确输入消费，不把候选旧锁自动升级 |
 | Contract声明 | [声明](plans/contract_foundation/CONTRACT_DECLARATION.md)、[110项处置](plans/contract_foundation/CANDIDATE_DISPOSITION.md)、[完整源](plans/contract_foundation/BLUEPRINT_INPUT_SCOPE.md)设计已接受 | C2原子追溯→C3规范边／C4迁移→C5闭包→C6完整Conformance→C7实际Gate |
-| C2追溯 | [各域基线及全域待办](plans/contract_foundation/ATOMIC_TRACE.md)：BP01的248单位／1,105行已接受；BP00的796单位／1,093行已接受（仅本片），BP02的395单位／996行已接受（仅本片）；BP03基础220单位／528行已接受（仅本片）；R1的181单位／579行已接受（仅本片）；R2的148单位／668行待审，其余825单位pending；全域仍in_progress | R2双审→BP03R3→BP04/BP05，U2保持；Memory具体writer返BP01 |
+| C2追溯 | [各域基线及全域待办](plans/contract_foundation/ATOMIC_TRACE.md)：BP01的248单位／1,105行已接受；BP00的796单位／1,093行已接受（仅本片），BP02的395单位／996行已接受（仅本片）；BP03基础220单位／528行已接受（仅本片）；R1的181单位／579行已接受（仅本片）；R2的148单位／680行待审，其余825单位pending；全域仍in_progress | R2双审→BP03R3→BP04/BP05，U2保持；Memory具体writer返BP01 |
 | Contract候选实现 | 110有限目录及原范围测试；CT56旧55目录／457文件装配保持 | 选择不是r29代码等价或最终成员发行，不累加局部pass |
 | Application | 尚无已通过的输入锁／组件基线 | 可先做Repository规划；实际锁须精确passed ContractArtifactGate，baseline／integration按顺序 |
 | 真实平台／生产 | 仍为有限reference与Fixture，未形成真实集成或生产批准 | 真实issuer／持久事务／物理执行／独立实现与各适用Gate分别兑现 |

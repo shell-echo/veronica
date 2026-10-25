@@ -27,7 +27,7 @@ typed operation允许关系及完整禁边差集的要求；不能将这些不�
 | BP02 member03/09／11ADR | 本片395单位已接受：222 mapped、161 metadata、12 context；996追溯行含130待执行case要求，修正精确双审各0/0/0 | 3项Provider原fact producer映射返BP02阻塞；结构consumer继续，C3–C7未通过 |
 | BP03基础 member04／4ADR | 本片220单位已接受：146 mapped、69 metadata、5 context；528追溯行含54待执行case要求，修正精确双审各0/0/0 | approval-use原子owner/key一项未决（4阻塞行）；四项producer/source映射待C3先核，不能补造权威 |
 | BP03R1 member05／3ADR | 181单位已接受：129 mapped、51 metadata、1 context；579追溯行含28待执行case要求，修正精确双审各0/0/0 | 三个producer/source及shared carrier因果适用性待C3核，不补owner或未来决定 |
-| BP03R2 member06／4ADR | 148单位草案：95 mapped、51 metadata、2 context；668追溯行含37待执行case要求，精确双审待完成 | 四producer/source、profile/物理coverage来源及首发/阶段适用性待C3核，不补writer或未来输出 |
+| BP03R2 member06／4ADR | 148单位草案：95 mapped、51 metadata、2 context；680追溯行含37待执行case要求，精确双审待完成 | 四producer/source、profile/物理coverage来源及首发/阶段适用性待C3核，不补writer或未来输出 |
 | BP03R3 | 243源单位pending | 独立分解内容安全，base/R1/R2不代发其predicate |
 | BP04/BP05 | 582源单位pending | 分清publication／Inbox／Dispatch／Resource／端点及各Gate权威；逐叶分解 |
 
@@ -105,7 +105,7 @@ parent／direct-child关系计算，resume的ready／waiting分支另受原wait�
 ## BP03R2 隐私、处理与生命周期边界
 
 本片148源单位＝member06 42＋四ADR 106（28/27/26/25），95 mapped、51 metadata、
-2 context。668追溯行含37待执行case设计；不是机器实现、已运行case或全域唯一义务数。
+2 context。680追溯行含37待执行case设计；不是机器实现、已运行case或全域唯一义务数。
 分类、Handling、Consent投影、Privacy Access、Lifecycle和Export分别写原决定；BA
 独占原Consent/status，BP01持有Conversation/Memory执行/cut，BP02持有转化，BP03写
 最终OpAuth，BP04执行/对账不发R2语义。共部署不合身份/幂等/current水位/事务边界。
@@ -114,11 +114,14 @@ parent／direct-child关系计算，resume的ready／waiting分支另受原wait�
 RetentionPolicyRevision；先C3证明既有合法source/issuer/current key，需要新逻辑归属
 则返BP03R2。PrivacyPolicyRevision已有明确Privacy Access issuer，不误列待分配。
 另保留accepted governing/non-consent profile与BP04物理coverage两项source proof，
-Handling首发前驱与Lifecycle各type首发/后继输入两项适用性证明。来源/阶段不能据
+Handling、ConsentStatusSnapshot、PrivacyPolicyRevision、PrivacyBasisDecision四项首发
+前驱及Lifecycle各type首发/后继输入一项矩阵共五项适用性证明。来源/阶段不能据
 完整上游闭合时返原Blueprint，不用名字/selfseal/Boolean补证，也不先断言全R2不可实现。
 
 DataClassRef是governed-open identity，未知class/组合/registry或classifier drift均
-unresolved。classified output非空、unresolved为空，证据按exact(authority,identity)
+unresolved。classified output非空、unresolved为空；重复/乱序/错绑或不合法cardinality的候选决定
+拒发行和消费，不以携坏证据的unresolved绕过。evidence authority需独立核原source
+真值，不能只核pair唯一性。证据按exact(authority,identity)
 pair唯一，outputs按exactRef唯一，bound policy给deterministic total order；每item
 issuer/authority/id/revision/Digest/subject/source/representation独立绑定并在发行和
 消费核验。相同bytes/Digest/位置不合scope/visibility/retention/lineage/classification。
@@ -126,7 +129,9 @@ issuer/authority/id/revision/Digest/subject/source/representation独立绑定并
 Handling记录exact actor/action/purpose/source/destination/environment/representation，
 并消费各实际required current privacy/lifecycle/export/content-safety输入；分类相关
 谓词与Handling同complete current classification refs/outputs/order/coverage。
-唯一方向predicates→Handling→最终OpAuth→executor；不以未来OpAuth为前序privacy/
+上游谓词/Eligibility先独立按自身完整current分类绑定发行，不以未来Handling为输入。
+Handling发行/消费和动作中做下游精确比较，失败只阻该Handling/动作，不改写既有
+上游immutable outcome。唯一方向predicates→Handling→最终OpAuth→executor；不以未来OpAuth为前序privacy/
 Lifecycle/Export输入。实际动作独立重核Handling与OpAuth，不能从旧immutable ref或
 bare/cached label推current/权限；classification/Consent/可见性等不相互代替。
 
@@ -137,6 +142,10 @@ snapshot，non-consent须accepted profile指定原authority/projection，不强�
 classification独立current/match条件，各自unique current allowed才可positive。
 sameTenant/participant/Contextcopy不授权，crossscope reuse须exact双scope/destination；
 withdraw/revoke收缩未来消费，不擦历史cut/Audit或另一个明确合法basis。
+竞态按BA/P/V/BP01/BP04各原type/key的局部target治理，不造一个global CAS。source-cut
+由BP01写，V仅消费；BA withdrawal与V历史允许记录可以各自提交，后续依赖该Consent
+的retrieval在动作边界因有效cut撤销/当前证明缺失而停，不要求两域仅一个事实存在。
+L本域hold/delete竞争与BP04 restore分开，历史共存不授权stale动作。
 
 四Lifecycle type按对应consumer的exact outcome消费，不把released或retention-not-
 required变delete grant。首发自身expected-absence不预存future Hold/Deletion/Completion，

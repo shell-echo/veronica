@@ -70,6 +70,16 @@ C1路由选择或旧候选反向定义Blueprint含义。
 与剩余缺口；外部需求管理服务或新增policy/DLP框架不能代替原源权威判断，因此不引
 依赖、不自造ProjectControl Gate/Evidence schema，技术选型归后继索引切片。
 
+首轮同范围约束补充：classification重复/乱序/字段mismatch及不合法output cardinality
+须拒该候选决定的发行和消费，不能接纳携坏证据的unresolved。evidence authority与
+可信原source归属逐项相符，pair唯一性不代真值。上游privacy/lifecycle/export先各自
+绑定自身完整current分类序列；后续Handling比较不匹配只阻该Handling/动作，不能
+反向改上游immutable outcome或要求未来Handling预存。竞态按原owner/type/key局部
+target治理，BA/P/V/BP01/BP04记录可各自存在，不造global CAS或将BP01 cut交V写。
+除Handling首发外，ConsentStatusSnapshot、PrivacyPolicyRevision、PrivacyBasisDecision
+也仅明定expected-current predecessor而无genesis，分别列C3首发/后继来源适用性待核，
+不移植他type absence；无法据完整上游闭合返BP03R2，Lifecycle阶段矩阵另保留。
+
 ## Non-goals
 
 不改Blueprint、机器Contract候选／Application／tools／锁／AGENTS或C1三声明，不发行
@@ -124,7 +134,12 @@ issuer，不误列缺源。accepted governing/non-consent profile和BP04物理co
 BP05、C3编码/来源/适用性、C4迁移、C5发行、C6完整Conformance、C7合法Gate及
 Application均未通过。本片只接受源分解和缺口分派，不提升成熟度或按行数报功能率。
 
-当前草案148源单位（95 mapped／51 metadata／2 context）、668追溯行及37未执行case
+当前草案148源单位（95 mapped／51 metadata／2 context）、680追溯行及37未执行case
 要求。主会话十路径/Markdown结构/源span/双向图/825 pending/C1十表与历史tail保持
 检查通过；当前及17文件无Git精确r29消费各退出0，admitted runtime/八包metadata与
 路径检查退出0。精确candidate独立双审待完成，case/组件/Conformance/Gate/性能未执行。
+
+首轮authority 0/2/0、semantic 0/3/0未接受。已按原owner/key竞态、classification
+坏候选拒发行消费、authority真值、上游独立发行/Handling下游比较、三类首发前驱
+待证五组集中修正；680行/37case，来源分配4/source proof2/阶段5待核。输入和Scope
+未变，重建双向关联、增加回归后交修正版精确双审；先前未接受结果不记通过。

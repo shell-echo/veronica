@@ -8,7 +8,7 @@ candidate独立双审及最终Git交付待完成，不宣称机器实现、真�
 ## 实际范围与实现
 
 完整148源单位＝member06 42＋四BP03R2 ADR 106（28/27/26/25）；95 mapped、51 metadata、
-2 context。668追溯行含37未执行case设计；源/行/case不代表唯一义务数或功能率。
+2 context。680追溯行含37未执行case设计；源/行/case不代表唯一义务数或功能率。
 新source/obligation两表、2,813 backlog及29面R2反查，原identity/span/group不变；
 C1三声明和此前五分区十表字节保持，STATUS历史tail保持。余R3 243和BP04/BP05 582
 共825源单位pending，C2/U2不关闭，不改Blueprint/机器候选/tools/锁/AGENTS。
@@ -39,18 +39,36 @@ delivery/消费分开；no-export优先，目的/recipient/representation/fields
 RetentionPolicyRevision未逐fact指定精确issuer/current producer/key。C3先核既有
 合法来源，需新归属返BP03R2，不凭decision owner/B13标签代授；PrivacyPolicyRevision
 已明issuer，不误列未分配。另有accepted governing/non-consent profile和BP04物理
-coverage两项source proof，以及Handling首发前驱、Lifecycle首发/后继输入两项阶段
-适用性待核。无法据完整上游闭合则返原Blueprint，当前不把未知来源先判全R2不可能。
+coverage两项source proof，以及Handling、Snapshot、PrivacyPolicy、PrivacyBasis四类首发前驱与Lifecycle
+首发/后继一项矩阵共五项阶段适用性待核。无法据完整上游闭合则返原Blueprint，当前不把未知来源先判全R2不可能。
 既有Memory/Provider/approval及基础/R1来源与因果风险保持，R2不替其他owner关闭。
 
 ## 验证与独立审查
 
 十路径/实际路径/symlink/UTF-8/LF/链接/Markdown结构、15成员/60ADR、全2,813
-非空源行span、148处置、source↔668rows↔29面双向图、825 pending、C1/十表和STATUS
+非空源行span、148处置、source↔680rows↔29面双向图、825 pending、C1/十表和STATUS
 历史tail字节保持及git diff --check均通过。当前/17文件独立无Git精确r29接受消费
 各退出0，admitted runtime/八包完整metadata/依赖字段与路径包含检查退出0。结构结果
 不替代语义，精确candidate独立双审待完成。
 37case均未执行；仅文档/CSV，不跑约53分钟旧组件套件、Conformance/Gate或性能测试。
+
+## 首轮审查与集中修正
+
+首轮authority P1/P2/P3＝0/2/0、semantic 0/3/0，均未接受。集中修正五组根因：
+竞态逐原owner/type/key限定，source-cut回归BP01原writer，BA/P/V/BP01历史可分别
+存在而动作重核，不造global CAS；分类坏候选拒发行/消费，合法canonical unresolved
+另按自身规则；补独立evidence authority真值guard，不能pair唯一便信任伪authority；
+上游先独立发行完整分类绑定，Handling下游比较只阻本次Handling/动作，不倒改上游
+outcome或预存future Handling；Snapshot/PrivacyPolicy/PrivacyBasis首次路径各列C3
+待证，不给裸expected-current字段私造genesis/absence。
+
+新增逐原owner局部race/动作控制、三条上游独立sequence绑定、authority真值和三项
+首次路径待核。共680追溯行、37未执行case；四producer、两source proof、五阶段
+适用性待核，825 pending/C2U2不变；原规范输入/Scope/十路径未变，重建R2双向图。
+新增结构回归覆盖原owner、坏载荷拒绝、先上游后Handling、authority单错与首发缺口。
+当前/无Git r29与工具证据未受影响，结构组合检查后交精确修正版复审；旧未接受
+结果不记通过。首次authoring命令因Python语法前缀错误未执行即退出，未触及tracked
+内容；改用独立脚本执行后检查，不把该命令计作验证通过。
 
 ## 偏差与剩余计划
 

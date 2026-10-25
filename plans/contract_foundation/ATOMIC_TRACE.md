@@ -1,6 +1,6 @@
 # 当前 C2 源待办与 BP00／BP01／BP02 分解基线
 
-当前BP02由[CT144计划](../CT144_BP02_ATOMIC_TRACE.md)管理，`in_progress / review_pending`；
+当前BP02由[CT144计划](../CT144_BP02_ATOMIC_TRACE.md)管理，`accepted / bp02-atomic-baseline`，精确修正双审各0/0/0；
 [CT143计划](../CT143_BP00_ATOMIC_TRACE.md)与[CT142计划](../CT142_CONTRACT_ATOMIC_TRACE.md)
 分别保留已接受BP00／BP01范围。共同消费[C1声明](CONTRACT_DECLARATION.md)、
 [逐候选处置](CANDIDATE_DISPOSITION.md)及[完整r29输入](BLUEPRINT_INPUT_SCOPE.md)。
@@ -22,7 +22,7 @@ typed operation允许关系及完整禁边差集的要求；不能将这些不�
 |---|---|---|
 | BP01 member02／10ADR | 本片248单位已人工分解，1,105追溯行已接受（仅本片） | 本片review已完成；每行后继仍须按C3/C4/C5/C6或BP01阻塞处理 |
 | BP00及包metadata | 本片796单位已接受：579映射、177metadata、40context；1,093追溯行，精确独立双审各0/0/0 | 基础／owner／Tier／identity／canonicalization／历史适用性细化；C3–C7仍待兑现 |
-| BP02 member03/09／11ADR | 本片395单位完成草案：222 mapped、161 metadata、12 context；996追溯行含130待执行case要求，待精确双审 | 3项Provider原fact producer映射返BP02阻塞；结构consumer继续，C3–C7未通过 |
+| BP02 member03/09／11ADR | 本片395单位已接受：222 mapped、161 metadata、12 context；996追溯行含130待执行case要求，修正精确双审各0/0/0 | 3项Provider原fact producer映射返BP02阻塞；结构consumer继续，C3–C7未通过 |
 | BP03含R1/R2/R3 | 792源单位pending | 独立逐writer／字段／consumer／适用性和case分解，不整合未接受自动草稿 |
 | BP04/BP05 | 582源单位pending | 分清publication／Inbox／Dispatch／Resource／端点及各Gate权威；逐叶分解 |
 

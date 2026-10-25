@@ -2,7 +2,7 @@
 
 ## 状态、范围与授权
 
-`in_progress / bp02-decomposition`。所有者授权继续有限切片、独立双审、提交并推送。
+`accepted / bp02-atomic-baseline`。所有者授权继续有限切片、独立双审、提交并推送。
 主会话锁定当前未漂移execution baseline于任务上下文，不写长期Git链。tracked/index
 起始干净，旧checks保留。主会话直接负责源核实、边界判断、关键分解、整合及验收；
 两名未参与写入reviewer先只读取证，后审精确candidate。角色配置保持agents.enabled=true、
@@ -87,7 +87,7 @@ C2／U2、BP03和BP04/BP05、C3机器编码／C4迁移／C5闭包／C6完整Conf
 实际Gate及Application仍开放；本片不能作为Contract发行或平台成熟度结论。
 
 主会话十路径／CSV来源图、当前及17文件独立无Git精确r29、admitted tools metadata
-检查均通过；无case/组件执行。精确candidate独立双审待完成，本片尚未接受。
+检查均通过；无case/组件执行。修正后的精确candidate独立双审均接受，各P1/P2/P3=0/0/0；必要finding剩余0。
 
 首轮独立双审发现原owner／consumer、动态current、适用性和复合case的偏差；已先核
 原源、集中修正后再送精确复审，范围／上游输入不变。Artifact请求只在未知producer
@@ -98,3 +98,8 @@ C2／U2、BP03和BP04/BP05、C3机器编码／C4迁移／C5闭包／C6完整Conf
 替代实际proof。另主会话计数替换误及STATUS旧历史摘要，已逐字恢复原历史tail并
 加入baseline字节保持验证；计数限定当前区段/token。此为必要纠错，未改变源输入、
 白名单或本片范围，原未通过候选不作为通过证据。详见CT144_REVIEW。
+
+主会话亲自核对原始目标、原文／owner／carrier／consumer／case断言、全部组合及原始
+证据，只接受本片BP02分解。最终状态收口保持四CSV与既有C1/BP00/BP01字节，仅改
+六份说明文档；再审最终精确提交后按授权非强推送全部本片提交并实核远端与0/0，
+关闭自有传输、清点命令，保留旧checks。C2／U2与三producer上游阻塞继续开放。

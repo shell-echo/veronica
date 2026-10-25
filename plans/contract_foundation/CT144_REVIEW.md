@@ -2,8 +2,9 @@
 
 [计划](../CT144_BP02_ATOMIC_TRACE.md) · [追溯说明](ATOMIC_TRACE.md) · [收口板](CONTRACT_CLOSEOUT.md)
 
-`in_progress / review_pending`。仅本片BP02分解，C2／U2保持开放；独立精确双审及
-最终状态与Git交付待完成，不宣称Contract发行、case执行或平台Gate通过。
+`accepted / bp02-atomic-baseline`。仅接受本片BP02分解，修正精确实质候选两位独立
+审查均接受，各P1/P2/P3=0/0/0，必要finding剩余0；C2／U2保持开放。最终状态与实际
+Git交付分别核对，不宣称Contract发行、case执行或平台Gate通过。
 
 ## 实际范围与成果
 
@@ -71,3 +72,12 @@ P1为主会话无边界数字替换误改STATUS历史摘要。已从execution ba
 起的全部历史tail，其他改动md的长hex核无误；新增整段历史字节保持断言，后续计数
 只更新当前段的独立数值token。没有改写共享历史或源包，受损候选保留Git记录并用
 显式新提交修复。当前集中第二轮修正待精确复审；不把旧候选误记通过。
+
+最终修正实质候选已获两位未参与写入者独立接受，各P1/P2/P3=0/0/0，必要finding
+全部关闭；所有自有只读命令结束。主会话亲自验收原始目标与最终组合：395单位／
+996行／130待执行case／3 Provider producer上游阻塞、29面subset及1,374 pending均
+一致；全源span／双向图／路径与字节检查通过。当前／17文件独立无Git精确r29与
+admitted tools证据因上游未变继续有效；未执行case／组件套件／Conformance／Gate。
+最终收口仅六.md状态说明，四CSV保持实质受审字节，历史STATUS tail与baseline相同；
+精确最终状态另经双审后按授权非强推送、核HEAD／tracking／FETCH_HEAD／真实远端及
+0/0，保留旧checks并关闭自有SSH传输。只接受BP02本片，后继BP03及C2／U2仍开放。

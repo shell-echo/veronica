@@ -21,7 +21,7 @@ typed operation允许关系及完整禁边差集的要求；不能将这些不�
 | C2分区 | 当前状态与单位数 | 后继完成条件 |
 |---|---|---|
 | BP01 member02／10ADR | 本片248单位已人工分解，1,105追溯行已接受（仅本片） | 本片review已完成；每行后继仍须按C3/C4/C5/C6或BP01阻塞处理 |
-| BP00及包metadata | 本片796单位完成分解草案：579映射、177metadata、40context；1,075追溯行，待精确独立双审 | 基础／owner／Tier／identity／canonicalization／历史适用性细化；C3–C7仍待兑现 |
+| BP00及包metadata | 本片796单位完成分解草案：579映射、177metadata、40context；1,081追溯行，待精确独立双审 | 基础／owner／Tier／identity／canonicalization／历史适用性细化；C3–C7仍待兑现 |
 | BP02/BP03含R1/R2/R3 | 1,187源单位pending | 逐writer／字段／consumer／适用性和case分解，不整合未接受自动草稿 |
 | BP04/BP05 | 582源单位pending | 分清publication／Inbox／Dispatch／Resource／端点及各Gate权威；逐叶分解 |
 
@@ -92,7 +92,7 @@ parent／direct-child关系计算，resume的ready／waiting分支另受原wait�
 
 BP00分区包括member00的151、member01的162、README的44、DECISIONS的439单位。
 后者包含9项BP00有效payload及整包inherited/effective/replacement声明metadata，不把
-其他domain payload算入本片。1,075追溯行内有75条待执行case要求、24条旧revision
+其他domain payload算入本片。1,081追溯行内有75条待执行case要求、24条旧revision
 专属形态适用性处置；数量不是规范义务总数。原文有效owner、字段、适用分支和条件
 是后继机器编码的输入，表ID不是新平台类型／authority。
 

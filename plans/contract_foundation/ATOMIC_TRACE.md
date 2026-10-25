@@ -22,7 +22,7 @@ typed operation允许关系及完整禁边差集的要求；不能将这些不�
 |---|---|---|
 | BP01 member02／10ADR | 本片248单位已人工分解，1,105追溯行已接受（仅本片） | 本片review已完成；每行后继仍须按C3/C4/C5/C6或BP01阻塞处理 |
 | BP00及包metadata | 本片796单位已接受：579映射、177metadata、40context；1,093追溯行，精确独立双审各0/0/0 | 基础／owner／Tier／identity／canonicalization／历史适用性细化；C3–C7仍待兑现 |
-| BP02 member03/09／11ADR | 本片395单位完成草案：222 mapped、161 metadata、12 context；995追溯行含130待执行case要求，待精确双审 | 3项Provider原fact producer映射返BP02阻塞；结构consumer继续，C3–C7未通过 |
+| BP02 member03/09／11ADR | 本片395单位完成草案：222 mapped、161 metadata、12 context；996追溯行含130待执行case要求，待精确双审 | 3项Provider原fact producer映射返BP02阻塞；结构consumer继续，C3–C7未通过 |
 | BP03含R1/R2/R3 | 792源单位pending | 独立逐writer／字段／consumer／适用性和case分解，不整合未接受自动草稿 |
 | BP04/BP05 | 582源单位pending | 分清publication／Inbox／Dispatch／Resource／端点及各Gate权威；逐叶分解 |
 
@@ -94,7 +94,7 @@ parent／direct-child关系计算，resume的ready／waiting分支另受原wait�
 ## BP02 精确语义与受阻 producer
 
 本片完整BP02 395单位＝member03的117＋member09的61＋7项BP02 ADR的165＋4项BP02R3
-ADR的52。222单位关联义务、161结构／ADR身份metadata、12背景／引语context。995
+ADR的52。222单位关联义务、161结构／ADR身份metadata、12背景／引语context。996
 追溯行含130条待执行case要求（完全同义的case联合source去重）及3条blueprint_blocked
 producer mapping；行数不是唯一原子义务数或测试通过数。原文位置与未完成责任全在
 tracked表，不依赖生成器或Git继续当前含义。

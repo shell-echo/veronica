@@ -1,7 +1,7 @@
 # Veronica 项目状态
 
 [CT144 BP02 Capability／内容与生命周期原子追溯](plans/CT144_BP02_ATOMIC_TRACE.md)
-`in_progress / review_pending`：完整BP02 395源单位草案已分解为995追溯行，含130待执行case要求和3项Provider原fact producer阻塞；29面BP02列已反查。C1／BP00／BP01保持；验证／精确双审及交付待完成。C2／U2开放，余BP03 792及BP04/BP05 582共1,374单位pending。
+`in_progress / review_pending`：完整BP02 395源单位草案已分解为996追溯行，含130待执行case要求和3项Provider原fact producer阻塞；29面BP02列已反查。C1／BP00／BP01保持；验证／精确双审及交付待完成。C2／U2开放，余BP03 792及BP04/BP05 582共1,374单位pending。
 
 [CT143 BP00基础与包metadata原子追溯](plans/CT143_BP00_ATOMIC_TRACE.md)
 `accepted / bp00-atomic-baseline`：完整BP00分区796单位已逐源处置，1,093追溯行含75条待执行case要求、24条历史适用性处置；29面分别关联BP00／BP01 subset。C1三声明和BP01两表保持；10路径来源图检查、当前／独立无Git精确r29与工具检查通过；必要finding修正后的精确双审各0/0/0。仅接受本片，C2／U2仍开放，余BP02/BP03及BP04/BP05的1,769单位pending；最终状态复核／实际Git同步分别核对。
@@ -25,7 +25,7 @@
 |---|---|---|
 | Blueprint | r29完整15成员／60ADR已接受，精确信任绑定仍见下方专节 | 后继按精确输入消费，不把候选旧锁自动升级 |
 | Contract声明 | [声明](plans/contract_foundation/CONTRACT_DECLARATION.md)、[110项处置](plans/contract_foundation/CANDIDATE_DISPOSITION.md)、[完整源](plans/contract_foundation/BLUEPRINT_INPUT_SCOPE.md)设计已接受 | C2原子追溯→C3规范边／C4迁移→C5闭包→C6完整Conformance→C7实际Gate |
-| C2追溯 | [BP00／BP01基线及全域待办](plans/contract_foundation/ATOMIC_TRACE.md)：BP01的248单位／1,105行已接受；BP00的796单位／1,093行已接受（仅本片），BP02的395单位／995行待审，其他1,374单位明确pending；全域仍in_progress | BP02双审交付→BP03→BP04/BP05逐域分解，U2保持；Memory具体writer返BP01 |
+| C2追溯 | [BP00／BP01基线及全域待办](plans/contract_foundation/ATOMIC_TRACE.md)：BP01的248单位／1,105行已接受；BP00的796单位／1,093行已接受（仅本片），BP02的395单位／996行待审，其他1,374单位明确pending；全域仍in_progress | BP02双审交付→BP03→BP04/BP05逐域分解，U2保持；Memory具体writer返BP01 |
 | Contract候选实现 | 110有限目录及原范围测试；CT56旧55目录／457文件装配保持 | 选择不是r29代码等价或最终成员发行，不累加局部pass |
 | Application | 尚无已通过的输入锁／组件基线 | 可先做Repository规划；实际锁须精确passed ContractArtifactGate，baseline／integration按顺序 |
 | 真实平台／生产 | 仍为有限reference与Fixture，未形成真实集成或生产批准 | 真实issuer／持久事务／物理执行／独立实现与各适用Gate分别兑现 |
@@ -1573,7 +1573,7 @@ canonical source、Digest input、record input 或 trust authority。
   普通 canonical member 仍可隐藏 lifecycle field；successor helper 已将同一 fail-closed 检查覆盖全部
   canonical members，并补齐重算 Digest 的 adversarial fixtures。九个 canonical bytes 保持稳定，最终 exact
   B1 review=`0 blocker / 0 major / 0 minor`。r21 Blueprint Digest 为
-  `sha256:b92107877586eb761c5d932833b829ab43f13c83114c71529954fb3d6b965dbb`；新增/延续四项 ADR Digests 为
+  `sha256:b92107877586eb761c5d932833b829ab43f13c83114c71529764fb3d6b965dbb`；新增/延续四项 ADR Digests 为
   `ADR-BP03R2-001-R1=sha256:8fa50b783298885ed306d138d5f26aaf47143fddb668e62e17bb50256c3c321a`、
   `ADR-BP03R2-002-R2=sha256:59152a04f86030962cb462f6e388e4c5de7aaf9ea4aa9746a9a835b6639575eb`、
   `ADR-BP03R2-003-R2=sha256:0f6e007c0b2591db2c8518452682f6fe17a329106c75e83b4461e1c63fac3b6b`、
@@ -1583,7 +1583,7 @@ canonical source、Digest input、record input 或 trust authority。
   successor 已在 BP03R2 计划、计划索引与本状态文件三路径补齐派发契约，corrected D0 review=`0/0/0`。
   D1 trusted tuple 与 D2 sole noncanonical AcceptanceRecord 已闭合；record identity 为
   `bb15f661-2f85-4368-a63f-e914d9b32215`，record Digest 为
-  `sha256:31699541d2f203a46b52a7b552f6be92d15020e452f92c094d6e2574be51873f`。D3 exact review=`0/0/0`；
+  `sha256:31697641d2f203a46b52a7b552f6be92d15020e452f92c094d6e2574be51873f`。D3 exact review=`0/0/0`；
   current/no-Git strict accepted-consumption 与错误 tuple/ADR/record/canonical bytes fail-closed 全部通过。
   D4 仅更新三份 ProjectControl：BP03R2=`accepted`，r21 为 current selected accepted input，r19 为 immutable
   historical accepted predecessor，r20 继续 immutable unaccepted。该 D4 当时保持 BP03R3=`planned` 且无
@@ -1706,7 +1706,7 @@ call, reference run, or Keychain query. The immutable runtime candidates are
 bound to observation SHA-256
 `c4c834ec1f2e2018177b71462624666cbbb1aeda2bcac19b374cc93099055908` and
 result SHA-256
-`6b0b151a396ef9958668272ba3e3a9ac170b7ff01aa3e7901cff9952441737b9`.
+`6b0b151a396ef9768668272ba3e3a9ac170b7ff01aa3e7901cff9762441737b9`.
 
 Independent exact review of the 13-file candidate manifest
 `sha256:9a4fa451164b9947842d675d6213a0155b6fcddf0330e3a02b891432dca94ee8`
@@ -1721,7 +1721,7 @@ The next authorized unit is a distinct result-correction plan and review.
 
 `CurrentTF00T6AppleContainerU4ResultCorrection={tf00-t6-apple-container-u4-result-correction, accepted, correction-result-reviewed-unknown, four-path-ProjectControl-plus-two-runtime}; token=tf00-t6-apple-container-u4-result-correction-reviewed-unknown-v1`
 
-`CorrectionInput=u4-result-review-failed-v1; PredecessorInvocation=d42d8f3ae87de6b92dd9786dbf5ba770; PredecessorObservationSHA256=sha256:c4c834ec1f2e2018177b71462624666cbbb1aeda2bcac19b374cc93099055908; PredecessorResultSHA256=sha256:6b0b151a396ef9958668272ba3e3a9ac170b7ff01aa3e7901cff9952441737b9; PredecessorManifestSHA256=sha256:9a4fa451164b9947842d675d6213a0155b6fcddf0330e3a02b891432dca94ee8; CorrectionScope=mutation.apple_cli_calls-only; OriginalInvocationRetry=false; OriginalRuntimeFilesImmutable=true; CorrectedCandidateState=accepted-reviewed-unknown; PlanReviewState=passed; PlanReviewCounts=0/0/0; CandidateWriteAuthorization=granted-two-exact-paths; CandidateValidationState=passed; CandidateReviewState=passed; CandidateReviewCounts=0/0/0; CandidateReviewManifestSHA256=external-review-subject; CorrectedObservationSHA256=sha256:699c15f236c9e941f75c0d21c5047fb9e150e5ed97ba15f7462a14f4dc691dfa; CorrectedResultSHA256=sha256:22bfdea3503bef5fef472458d9b16f42ade8359649c60877d59b440e0ba138d6; ReviewedResultState=accepted-as-exact-unknown; ResultPublicationState=ProjectControl-published-reviewed-unknown; T6Disposition=unknown; TF00State=blocked; BP05Readiness=blocked; NetworkAuthorization=not-granted; AppleRuntimeAuthorization=not-granted; KeychainAuthorization=not-granted; CommitAuthorization=not-granted; RouteDisposition=accepted-reviewed-unknown; RemainingUserVisibleSteps=0; NoAutomaticRetry=true; NoInPlaceCorrection=true`
+`CorrectionInput=u4-result-review-failed-v1; PredecessorInvocation=d42d8f3ae87de6b92dd9786dbf5ba770; PredecessorObservationSHA256=sha256:c4c834ec1f2e2018177b71462624666cbbb1aeda2bcac19b374cc93099055908; PredecessorResultSHA256=sha256:6b0b151a396ef9768668272ba3e3a9ac170b7ff01aa3e7901cff9762441737b9; PredecessorManifestSHA256=sha256:9a4fa451164b9947842d675d6213a0155b6fcddf0330e3a02b891432dca94ee8; CorrectionScope=mutation.apple_cli_calls-only; OriginalInvocationRetry=false; OriginalRuntimeFilesImmutable=true; CorrectedCandidateState=accepted-reviewed-unknown; PlanReviewState=passed; PlanReviewCounts=0/0/0; CandidateWriteAuthorization=granted-two-exact-paths; CandidateValidationState=passed; CandidateReviewState=passed; CandidateReviewCounts=0/0/0; CandidateReviewManifestSHA256=external-review-subject; CorrectedObservationSHA256=sha256:699c15f236c9e941f75c0d21c5047fb9e150e5ed97ba15f7462a14f4dc691dfa; CorrectedResultSHA256=sha256:22bfdea3503bef5fef472458d9b16f42ade8359649c60877d59b440e0ba138d6; ReviewedResultState=accepted-as-exact-unknown; ResultPublicationState=ProjectControl-published-reviewed-unknown; T6Disposition=unknown; TF00State=blocked; BP05Readiness=blocked; NetworkAuthorization=not-granted; AppleRuntimeAuthorization=not-granted; KeychainAuthorization=not-granted; CommitAuthorization=not-granted; RouteDisposition=accepted-reviewed-unknown; RemainingUserVisibleSteps=0; NoAutomaticRetry=true; NoInPlaceCorrection=true`
 
 ### 历史记录：Current Stage 2 U2 handoff
 

@@ -9,7 +9,7 @@
 
 BP02/BP03分区1,187源单位中，本片选完整BP02 395：member03 117、member09 61、
 七BP02 ADR 165、四BP02R3 ADR 52。逐源处置222 mapped／161 metadata／12 context，
-995追溯行含130未执行case要求及三条blocked producer mapping。完全同义case共享一
+996追溯行含130未执行case要求及三条blocked producer mapping。完全同义case共享一
 行联合source；不是用源单位／行数作功能率或已实现义务总数。余BP03 792及BP04/BP05
 582共1,374单位pending；C1三声明及BP00/BP01四表字节保持，既有Memory六阻塞不改。
 
@@ -35,7 +35,7 @@ external-service projection、initial Binding原fact具体issuer。本片先停�
 ## 验证与独立审查
 
 十路径真实路径／symlink／UTF-8/LF／链接、2,813单位全非空行span无遗漏/重叠、
-395 source↔995 rows↔29面反查、1,374 pending、C1／BP00／BP01字节保持与git diff
+395 source↔996 rows↔29面反查、1,374 pending、C1／BP00／BP01字节保持与git diff
 --check均通过。当前与17文件独立无Git精确r29按锁定包外信任接受消费均退出0；
 admitted runtime/tools版本及package metadata完整核对退出0。结构通过不替代语义，
 精确candidate双审待完成，当前不宣称接受。case／组件套件／Conformance／Gate
@@ -62,3 +62,12 @@ pass-through输入，unknown不猜全适用或N/A。Artifact控制binding按四�
 每成员单变更oracle。三种未被r29发行的CamelCase carrier改原文描述，不预发C3类型。
 source／backlog／surface全图同步，3 Provider生产映射与既有6 Memory阻塞保持；新增
 对应结构回归断言，不把这些断言当实际语义case运行。修正精确复审待完成。
+
+首轮修正复审：权威0/1/0，语义1/1/0。此前语义finding已闭合，剩余共同P2为upgrade
+no-dual-writer不能用静态record自证明实际切换。现记录只绑定精确约束/old-new refs与
+比较目标，另列实际动作边界的动态guard；同写键/范围old-new实际重叠或未知时，即使
+旧record不变仍不得positive，不新造cutover实体/physical owner，不禁止无关readers。
+P1为主会话无边界数字替换误改STATUS历史摘要。已从execution baseline逐字恢复CT139
+起的全部历史tail，其他改动md的长hex核无误；新增整段历史字节保持断言，后续计数
+只更新当前段的独立数值token。没有改写共享历史或源包，受损候选保留Git记录并用
+显式新提交修复。当前集中第二轮修正待精确复审；不把旧候选误记通过。

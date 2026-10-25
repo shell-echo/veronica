@@ -93,3 +93,8 @@ C2／U2、BP03和BP04/BP05、C3机器编码／C4迁移／C5闭包／C6完整Conf
 原源、集中修正后再送精确复审，范围／上游输入不变。Artifact请求只在未知producer
 欲声明权威原fact时阻该分支，不把普通envelope也要求为预存权威fact；不无条件新增
 第四Blueprint阻塞。详细反证与处置见CT144_REVIEW，原C2退出条件保持。
+
+复审发现upgrade切换约束仍需动态无双writer核验，已补独立动作guard；记录绑定不
+替代实际proof。另主会话计数替换误及STATUS旧历史摘要，已逐字恢复原历史tail并
+加入baseline字节保持验证；计数限定当前区段/token。此为必要纠错，未改变源输入、
+白名单或本片范围，原未通过候选不作为通过证据。详见CT144_REVIEW。

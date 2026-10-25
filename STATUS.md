@@ -1,5 +1,31 @@
 # Veronica 项目状态
 
+[CT140 Contract整体收口与Application进入条件](plans/CT140_CONTRACT_CLOSEOUT_AND_APPLICATION_ENTRY.md)
+`in_progress / contract-closeout-audit`：先建立固定收口清单、分层职责与阶段退出条件；原拟清理原始证据实现待分类后再排期。
+
+## 当前整体阶段视图
+
+[唯一当前收口板](plans/contract_foundation/CONTRACT_CLOSEOUT.md)与
+[110候选资产盘点](plans/contract_foundation/CANDIDATE_SCOPE_MAP.md)提供宏观入口。
+本次CT140仅审计与规划，未改变平台成熟度。当前事实与后继优先级如下：
+
+| 层级 | 当前已证明 | 下一退出条件 |
+|---|---|---|
+| Blueprint | r29完整15成员／60ADR已接受，精确信任绑定仍见下方专节 | 后继按精确输入消费，不把候选旧锁自动升级 |
+| Contract候选 | 当前110目录、选定模型／组合与各自测试；CT56只装配旧55目录／457文件 | C1–C7：声明集、全域追溯、规范边、版本选择、内容闭包、完整Conformance、实际ContractArtifactGate |
+| Application | 尚无已通过的输入锁／组件基线 | 可先做Repository规划；实际锁须消费精确passed ContractArtifactGate，再按后继Gate逐层进入 |
+| 真实平台／生产 | 现有Gate／freeze／部署规则是有限模型，未形成真实集成或生产批准 | 真正服务、持久事务、物理执行与各适用Gate分别兑现 |
+
+唯一下一优先是为C1建立独立索引计划，固定首个Contract的声明范围与完整输入；Q0验证
+效率诊断可另建独立支持计划。原拟继续清理原始证据编码先接受C2/C3分类，不自动派发。
+首个Application场景按收口板固定为8项实际闭环，场景收缩不豁免Kernel义务、独立实现
+证明、适用Gate或生产批准。任务编号／目录数／局部剩余0不表示总体完成百分比。
+
+以下详细切片记录保留各自原输入和验证范围；早期“未推送”“下一步”等文字不表示
+当前Git现场或新的派发许可。当前代码同步以实际Git refs核对，不由状态文档授予。
+Contract仍须定义typed source／可信角色／当前消费与失败语义；这些边界完整后，真实
+issuer、持久化／传输、物理fence/effect与资源释放才归Application实现，不能混同层级。
+
 [CT139 清理端点局部接受](plans/CT139_CLEANUP_ENDPOINT_ACCEPTANCE.md)
 `accepted / cleanup-endpoint-acceptance-closed`：新增独立端点局部序列参考模型，真实Dispatch初始claim／Resource及CT138三read、原admission／Binding／完整command／executor／路由与独立当前端点授权共同绑定，一次in-flight接受／unknown效果及单次精确native-current watermark推进分别提交claim／有序证据／未发送intent。旧请求受限、历史不重授权，外部owner／orphan保持，全部physical／重试／复用grants为false。初始两轮setup零方法中断不计通过；有界源码读取与原生own-read／handling谓词遗漏均已修复。修正版当前／无Git完整各6/6、实际子／运行器／协调器及独立来源／r29／r28／r27／工具后验0；六新源码冻结／86原锁不变／146导出核对，five-report刷新保持其他141文件。源码精确双审各0/0/0，最终报告复核与Git交付另核。未称上游18／54／native新跑；真实认证／端点覆盖和物理fence／effect、运行时原始来源与Resource消费、orphan关闭／复用仍开放。
 

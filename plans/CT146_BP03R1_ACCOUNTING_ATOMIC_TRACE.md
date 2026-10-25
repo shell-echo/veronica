@@ -2,7 +2,7 @@
 
 ## 状态、范围与授权
 
-`in_progress / bp03r1-decomposition`。所有者授权继续下一有限切片、独立双审、提交并
+`accepted / bp03r1-atomic-baseline`。所有者授权继续下一有限切片、独立双审、提交并
 推送。主会话在可见任务上下文锁定未漂移当前HEAD为execution baseline，不将提交链
 写入tracked内容。起始tracked/index干净，仅旧checks未跟踪且全部保留。主会话负责
 原源核实、关键分解、整合与验收，独占writer；两名未参与写入reviewer独立审精确
@@ -112,19 +112,22 @@ shared identity对request绑定decision identity/outcome的全称与request先�
 C3编码/source proof、C4迁移、C5发行、C6完整Conformance、C7合法Gate及Application
 均未通过。本片仅接受自身源分解和缺项分派，不提升成熟度，不按行数估功能完成率。
 
-当前草案181源单位（129 mapped／51 metadata／1 context）、579追溯行及28未执行case
-要求。主会话十路径/源span/双向图/973 pending、C1八表与STATUS历史tail保持检查均
-通过；当前和17文件无Git精确r29消费各退出0，admitted runtime/八包metadata及路径
-检查退出0。首轮精确candidate独立双审各0/1/0未接受；集中修正版待复审，case/组件/Conformance/
-Gate/性能未执行。
+181源单位已处置（129 mapped／51 metadata／1 context），579追溯行及28未执行case
+要求。主会话十路径/全源span/双向图/973 pending、C1八表与STATUS历史tail保持检查
+均通过；当前和17文件无Git精确r29消费各退出0，admitted runtime/八包metadata及
+路径检查退出0。只有文档/CSV变化，case/组件/Conformance/Gate/性能均未执行。
 
-首轮同一P2仅涉及PolicyRevision/AccountRef current watermark：已改为原source在实际
-消费时读取的input_guard，旧immutable引用/发行快照不证明当下current。三项来源待核
-保持，不合并Policy/Account/ledger head或选新writer；两行修正、三份关联CSV字节保持，
-579行/28case/973 pending不变。新增动态current回归，修正版精确独立双审待完成。
+首轮独立双审各0/1/0未接受：Policy/Account current watermark误作immutable发行值。
+第一轮改为现场读取后，复审为authority 0/0/1、semantic 0/1/1：统一expected-current/
+所有type再消费Policy扩大规范，新增说明另有字面加号破坏Markdown标题。第二轮
+必要修正按各type实际原引用与治理target核current，不对Policy一律CAS；合法原
+reservation的Transition不因未要求的新Policy输入而被拒，required未知仍停。说明
+前缀和标题已恢复，新增回归核current角色、正/负/unknown控制与Markdown结构。
+最终精确实质独立双审各0/0/0；旧未接受结果不记通过。
 
-第二轮集中修正统一expected-current/全部type重消费Policy的越界与说明字面加号。
-两条current规则按每type实际原引用与治理target适用，Policy当前适用性不一律CAS；
-合法reservation的Transition不因未要求的新Policy水位比较被拒，required未知仍停。
-新增单项正向/负面控制与Markdown标题结构检查；输入、Scope、source/row/case计数
-和三关联CSV保持。第二轮修正版独立精确双审待完成，旧未接受结果不记通过。
+输入、Scope及十路径白名单未漂移；三项producer/source与shared carrier因果适用性
+保持待核，未补owner/未来决定或隐含跨authority事务。只接受本片分解/缺口分派，
+C2/U2及C3–C7不关闭。状态收口冻结受审四CSV，仅六Markdown更新后再核精确最终
+提交；最终独立双审、实际非强推送/本地远端一致和自有SSH关闭分别核对。
+下一优先BP03R2隐私生命周期148源单位独立计划，余973源继续pending，不自动扩写
+机器实现或把已接受分区提升为完整Contract/平台成熟度。

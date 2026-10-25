@@ -2,8 +2,8 @@
 
 [计划](../CT146_BP03R1_ACCOUNTING_ATOMIC_TRACE.md) · [追溯说明](ATOMIC_TRACE.md) · [收口板](CONTRACT_CLOSEOUT.md)
 
-`in_progress / review_pending`。本片交付原源分解与缺口分派，C2/U2仍开放；文档／精确输入／工具检查通过，
-精确candidate独立双审及最终Git交付待完成，不宣称机器实现或平台成熟度。
+`accepted / bp03r1-atomic-baseline`。本片交付原源分解与缺口分派，C2/U2仍开放；文档／精确输入／工具检查通过，
+两轮集中修正后的精确实质candidate独立双审各0/0/0；最终状态复核及实际Git交付分别核对，不宣称机器实现或平台成熟度。
 
 ## 实际范围、原源与实现
 
@@ -45,7 +45,7 @@ carrier因果适用性待核保留request绑定decision identity/outcome全称�
 rows↔29面双向图、973 pending、C1/八表及STATUS历史tail字节保持、git diff --check
 均通过。当前及17文件独立无Git精确r29接受消费各退出0，admitted runtime与八包
 完整metadata/依赖字段及路径包含检查退出0。结构通过不替代语义，两个独立reviewer
-首轮精确candidate均0/1/0未接受；同一current问题已集中修正，修正版待独立复审。
+首轮精确candidate均0/1/0未接受；同一current问题已集中修正，修正版先后复审结果见下，未接受不记通过。
 28 case均未执行；仅文档/CSV，不跑约53分钟旧组件套件、Conformance/Gate或性能测试。
 
 ## 首轮审查与集中修正
@@ -60,7 +60,7 @@ source正向表、全backlog与surface反查三份CSV字节保持，source/row/c
 计数均未变；只有obligations中两行语义更新。新增回归断言两项为current input_guard、
 原current已推进但旧record字节保持时旧proof不能positive，未知来源继续阻断。范围和
 输入未变，当前/无Git r29与工具检查证据继续适用；结构图与文档组合复核通过后交
-精确修正版独立双审，首轮未接受不记通过。
+精确修正版独立双审；首轮未接受不记通过。
 
 ## 第二轮集中修正
 
@@ -75,7 +75,7 @@ expected-current predecessor，Adjustment按account/target Entry/current head；
 新正向控制保留合法reservation后的Transition：规范未要求新Policy输入时，Policy
 水位变化不能单独拒绝；required source/适用性未知仍阻该分支，不猜N/A。三来源待核、
 shared因果证明、579行/28case/973 pending和三关联CSV字节均保持。已清除字面加号，
-加Markdown标题/前缀结构回归。第二轮精确修正版待复审，先前未接受结果不记通过。
+加Markdown标题/前缀结构回归。第二轮精确实质修正版独立双审各0/0/0，先前未接受结果不记通过。
 
 ## 偏差与剩余计划
 

@@ -1,7 +1,10 @@
 # 实施切片计划索引
 
 [CT146 BP03R1技术用量／Budget与结算原子追溯](CT146_BP03R1_ACCOUNTING_ATOMIC_TRACE.md)
-`in_progress / bp03r1-decomposition`：181源单位逐项核原owner、绑定与消费、Budget/current及结算失败边界；十路径有限分解，既有C1/四分区保持。十路径／精确r29及工具检查通过，两轮必要问题已集中修正，精确复审及提交推送待完成；C2/U2开放，本片后973源单位pending。
+`accepted / bp03r1-atomic-baseline`：181源单位／579追溯行和29面R1 subset已接受，
+28待执行case；三producer/source及shared carrier因果适用性仍待核。十路径／精确
+r29与工具检查通过，两轮集中修正后精确独立双审各0/0/0，C1/此前四分区保持。
+C2/U2开放，下一BP03R2独立计划148源，余973源单位；最终状态及Git交付另核。
 
 [CT145 BP03基础授权／批准与Credential原子追溯](CT145_BP03_CORE_ATOMIC_TRACE.md)
 `accepted / bp03-core-atomic-baseline`：220源单位／528追溯行与29面subset已接受，
@@ -31,8 +34,8 @@ C2／U2仍开放，下一独立计划BP02/BP03，后两分区1,769单位pending�
 当前实施优先级以[Contract收口板](contract_foundation/CONTRACT_CLOSEOUT.md)为准。
 C1的[声明](contract_foundation/CONTRACT_DECLARATION.md)、[110项处置](contract_foundation/CANDIDATE_DISPOSITION.md)
 及[完整源输入](contract_foundation/BLUEPRINT_INPUT_SCOPE.md)是当前设计选择。
-C2的[当前基线与源待办](contract_foundation/ATOMIC_TRACE.md)含已分别接受BP00／BP01／BP02及BP03基础分区基线和当前R1草案；
-R1双审交付后下一索引R2，随后R3及BP04/BP05。C2全域保持in_progress，
+C2的[当前基线与源待办](contract_foundation/ATOMIC_TRACE.md)含已分别接受BP00／BP01／BP02及BP03基础分区基线和已接受R1分区；
+下一索引R2，随后R3及BP04/BP05。C2全域保持in_progress，
 C3–C7保留planned，不自动派发源码写入。
 Q0可独立规划诊断。下方CT140及旧切片的状态／下一步保留各自原范围。
 

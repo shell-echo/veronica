@@ -22,7 +22,7 @@ typed operation允许关系及完整禁边差集的要求；不能将这些不�
 |---|---|---|
 | BP01 member02／10ADR | 本片248单位已人工分解，1,105追溯行已接受（仅本片） | 本片review已完成；每行后继仍须按C3/C4/C5/C6或BP01阻塞处理 |
 | BP00及包metadata | 本片796单位已接受：579映射、177metadata、40context；1,093追溯行，精确独立双审各0/0/0 | 基础／owner／Tier／identity／canonicalization／历史适用性细化；C3–C7仍待兑现 |
-| BP02 member03/09／11ADR | 本片395单位完成草案：222 mapped、161 metadata、12 context；976追溯行含130待执行case要求，待精确双审 | 3项Provider原fact producer映射返BP02阻塞；结构consumer继续，C3–C7未通过 |
+| BP02 member03/09／11ADR | 本片395单位完成草案：222 mapped、161 metadata、12 context；995追溯行含130待执行case要求，待精确双审 | 3项Provider原fact producer映射返BP02阻塞；结构consumer继续，C3–C7未通过 |
 | BP03含R1/R2/R3 | 792源单位pending | 独立逐writer／字段／consumer／适用性和case分解，不整合未接受自动草稿 |
 | BP04/BP05 | 582源单位pending | 分清publication／Inbox／Dispatch／Resource／端点及各Gate权威；逐叶分解 |
 
@@ -94,7 +94,7 @@ parent／direct-child关系计算，resume的ready／waiting分支另受原wait�
 ## BP02 精确语义与受阻 producer
 
 本片完整BP02 395单位＝member03的117＋member09的61＋7项BP02 ADR的165＋4项BP02R3
-ADR的52。222单位关联义务、161结构／ADR身份metadata、12背景／引语context。976
+ADR的52。222单位关联义务、161结构／ADR身份metadata、12背景／引语context。995
 追溯行含130条待执行case要求（完全同义的case联合source去重）及3条blueprint_blocked
 producer mapping；行数不是唯一原子义务数或测试通过数。原文位置与未完成责任全在
 tracked表，不依赖生成器或Git继续当前含义。
@@ -131,6 +131,21 @@ denied/rejected处理；authentic evidence不能把failed Witness/Gate变positiv
 当前zero target是显式accepted决定，只令extension成员矩阵空，不免Kernel可移植性、
 两真实独立实现／适用BP05 Gate及独立freeze。具体协议／role／model/Port/Profile未选，
 不得在C2/C3或Provider中自行增target。
+
+请求与观察按实际来源分开：BP01可产生ArtifactPromotionRequest，ART只核参数／本地
+intake幂等，不冒充原source writer，不要求新request预存。未知非BP01源欲发行权威原
+request/current而原文未选定时才阻该producer分支；不无条件阻普通合法envelope。
+Staging保留真实producer/provenance，BP04 physical-delivery、BP04对应cleanup原owner、
+BP03 semantic deletion各自归属。每次实际delivery在BP04边界重核ART eligibility与
+BP03 auth/policy，旧ART核验或receipt不授新交付。三个Provider producer阻塞不变。
+Formal set的exact链／scope是immutable字段；member/dependency current是每次消费时
+动态guard，后续失效不改旧set却使它不current。四formal生命周期决定仍各归Module/
+Provider owner，仅引用同formal admission，不由Formal Authority代发。checkpoint和
+opaque-pass-through只要求accepted规则判定为required的typed predicates，适用集合
+未知阻受影响positive，不强迫全适用也不自报N/A。Artifact四类typed控制binding与六类
+故障组成完整适用负例族；stale必须是该动作所需current已被原owner证明失效，不把
+合法历史版本按年龄拒绝，equal scalar hash也不推出跨lineage。描述性carrier名不是
+新规范type，未来C3定机器名称／编码。
 
 source只有原句相同含义时联合；BP02R3“采用member09章节”单独记录采用关系，不能
 把采用句逐字段扇出当该字段原文。详细字段仍以对应member09为直接source。surface

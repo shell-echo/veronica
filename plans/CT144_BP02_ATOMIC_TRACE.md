@@ -88,3 +88,8 @@ C2／U2、BP03和BP04/BP05、C3机器编码／C4迁移／C5闭包／C6完整Conf
 
 主会话十路径／CSV来源图、当前及17文件独立无Git精确r29、admitted tools metadata
 检查均通过；无case/组件执行。精确candidate独立双审待完成，本片尚未接受。
+
+首轮独立双审发现原owner／consumer、动态current、适用性和复合case的偏差；已先核
+原源、集中修正后再送精确复审，范围／上游输入不变。Artifact请求只在未知producer
+欲声明权威原fact时阻该分支，不把普通envelope也要求为预存权威fact；不无条件新增
+第四Blueprint阻塞。详细反证与处置见CT144_REVIEW，原C2退出条件保持。

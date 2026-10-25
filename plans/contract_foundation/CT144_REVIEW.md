@@ -9,7 +9,7 @@
 
 BP02/BP03分区1,187源单位中，本片选完整BP02 395：member03 117、member09 61、
 七BP02 ADR 165、四BP02R3 ADR 52。逐源处置222 mapped／161 metadata／12 context，
-976追溯行含130未执行case要求及三条blocked producer mapping。完全同义case共享一
+995追溯行含130未执行case要求及三条blocked producer mapping。完全同义case共享一
 行联合source；不是用源单位／行数作功能率或已实现义务总数。余BP03 792及BP04/BP05
 582共1,374单位pending；C1三声明及BP00/BP01四表字节保持，既有Memory六阻塞不改。
 
@@ -35,7 +35,7 @@ external-service projection、initial Binding原fact具体issuer。本片先停�
 ## 验证与独立审查
 
 十路径真实路径／symlink／UTF-8/LF／链接、2,813单位全非空行span无遗漏/重叠、
-395 source↔976 rows↔29面反查、1,374 pending、C1／BP00／BP01字节保持与git diff
+395 source↔995 rows↔29面反查、1,374 pending、C1／BP00／BP01字节保持与git diff
 --check均通过。当前与17文件独立无Git精确r29按锁定包外信任接受消费均退出0；
 admitted runtime/tools版本及package metadata完整核对退出0。结构通过不替代语义，
 精确candidate双审待完成，当前不宣称接受。case／组件套件／Conformance／Gate
@@ -47,3 +47,18 @@ C2／U2开放，后继先BP03含R1/R2/R3再BP04/BP05；三项Provider producer�
 writer缺口分别回各Blueprint owner，不由C3自行起名。C3类型／source proof及consumer、
 C4唯一实现迁移、C5自包含发行、C6同输入全Conformance、C7合法Gate与Application均
 未通过。结构检查不证明原子完整性或机器实现；最终双审与真实Git同步分别验收。
+
+首轮精确候选未接受：权威P1/P2/P3=0/2/0、语义0/5/1。主会话集中按根因修正：
+Formal set member/dependency current从immutable field改动态消费guard，旧set不变而后续
+撤销／失效／未知阻positive；installation/enable归Module、config/activation归Provider，
+同formal ID约束四叶保留，合并的重复关系去掉，R3单subject owner按真实角色区分。
+Artifact staging/请求/source保留实际producer，BP01为明确请求来源，ART只消费参数及
+自己的intake幂等；不新增无条件第四producer阻塞。只有未知来源欲声明治理原fact而
+owner未定时阻该分支。physical delivery及每次动作guard回BP04，cleanup与BP03 semantic
+删除分开；精确原owner在notes指回当前r29相应跨层章节，不把它们变为Artifact事实。
+Transformer等原决定边界补入consumer。按accepted边界适用性消费checkpoint／opaque
+pass-through输入，unknown不猜全适用或N/A。Artifact控制binding按四对象×六故障
+独立反例展开，显式保留合法历史source及相等bytes不推lineage；其他列表pattern亦要求
+每成员单变更oracle。三种未被r29发行的CamelCase carrier改原文描述，不预发C3类型。
+source／backlog／surface全图同步，3 Provider生产映射与既有6 Memory阻塞保持；新增
+对应结构回归断言，不把这些断言当实际语义case运行。修正精确复审待完成。

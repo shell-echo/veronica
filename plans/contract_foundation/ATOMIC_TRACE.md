@@ -120,10 +120,11 @@ causal head。late无原Entry时，适用reopen后走late-original，不伪造�
 走相应调整。显示标签/数据库sequence/到达时间不证明semantic current或相同单位。
 
 BudgetAuthorization authorized只允许后续non-expanding reservation决定，不直接写Entry。
-PolicyRevision与AccountRef的current watermark分别由其原source在实际消费时读取，
-不是发行后固定的current值；immutable引用/发行观察cut只保留身份或历史快照，不能
-替代当下current。原producer/writer/key未知仍阻该positive消费，不把Policy与Account/
-账本状态强合一个头。
+PolicyRevision与AccountRef的current按本type实际原引用/阶段读取，不能靠发行快照
+替当前证明。Authorization直接消费Policy/Account；Transition按原Auth/reservation及
+expected-current predecessor，Adjustment按account/Entry/current head，不无条件增加
+Policy重新消费。只有原边界明定expected-current比较才比较其target，不把Policy、
+AccountRef发行水位与ledger头强等；source/适用性未知仍阻受影响positive。
 reserve/consume/release分别发行原TransitionDecision，只有allowed允许对应后继，实际
 发行与BP04应用的current/expected-current分别核。dispatch成功不推消费金额；unknown
 不返还。release需要current release-kind决定及规范proof/适用accepted reconciliation，

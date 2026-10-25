@@ -122,3 +122,9 @@ Gate/性能未执行。
 消费时读取的input_guard，旧immutable引用/发行快照不证明当下current。三项来源待核
 保持，不合并Policy/Account/ledger head或选新writer；两行修正、三份关联CSV字节保持，
 579行/28case/973 pending不变。新增动态current回归，修正版精确独立双审待完成。
+
+第二轮集中修正统一expected-current/全部type重消费Policy的越界与说明字面加号。
+两条current规则按每type实际原引用与治理target适用，Policy当前适用性不一律CAS；
+合法reservation的Transition不因未要求的新Policy水位比较被拒，required未知仍停。
+新增单项正向/负面控制与Markdown标题结构检查；输入、Scope、source/row/case计数
+和三关联CSV保持。第二轮修正版独立精确双审待完成，旧未接受结果不记通过。

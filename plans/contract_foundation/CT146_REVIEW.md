@@ -49,20 +49,35 @@ rows↔29面双向图、973 pending、C1/八表及STATUS历史tail字节保持�
 28 case均未执行；仅文档/CSV，不跑约53分钟旧组件套件、Conformance/Gate或性能测试。
 
 ## 首轮审查与集中修正
-+
-+首轮两个独立reviewer均P1/P2/P3＝0/1/0，指向同一根因：PolicyRevision/AccountRef
-+的current watermark被误作immutable发行字段且解析只核旧值，无法表达后续current
-+推进。主会话仅改两条追溯行的角色/现场读取与单项失败oracle：逐原source在实际
-+正向消费时核current/expected-current，immutable引用或发行观察cut只保留身份/快照；
-+不预选三类未决producer，不把Policy与Account/ledger head强合一个状态。
-+
-+source正向表、全backlog与surface反查三份CSV字节保持，source/row/case/pending
-+计数均未变；只有obligations中两行语义更新。新增回归断言两项为current input_guard、
-+原current已推进但旧record字节保持时旧proof不能positive，未知来源继续阻断。范围和
-+输入未变，当前/无Git r29与工具检查证据继续适用；结构图与文档组合复核通过后交
-+精确修正版独立双审，首轮未接受不记通过。
-+
-+## 偏差与剩余计划
+
+首轮两个独立reviewer均P1/P2/P3＝0/1/0，指向同一根因：PolicyRevision/AccountRef
+的current watermark被误作immutable发行字段且解析只核旧值，无法表达后续current
+推进。主会话仅改两条追溯行的角色/现场读取与单项失败oracle：逐原source在各type实际
+required消费时核current，并仅在原边界明定时核其expected-current target，immutable引用或发行观察cut只保留身份/快照；
+不预选三类未决producer，不把Policy与Account/ledger head强合一个状态。
+
+source正向表、全backlog与surface反查三份CSV字节保持，source/row/case/pending
+计数均未变；只有obligations中两行语义更新。新增回归断言两项为current input_guard、
+原current已推进但旧record字节保持时旧proof不能positive，未知来源继续阻断。范围和
+输入未变，当前/无Git r29与工具检查证据继续适用；结构图与文档组合复核通过后交
+精确修正版独立双审，首轮未接受不记通过。
+
+## 第二轮集中修正
+
+修正版复审为authority 0/0/1、semantic 0/1/1。原immutable-current错误已闭合，但
+新的统一expected-current/所有type消费Policy守卫扩大了原规范；修正说明还误带字面
+加号，使后续Markdown标题失效。本轮仅再修两条current输入的type/引用适用性及文档
+结构：Authorization直接引用Policy/Account，Transition按原authorization/reservation及
+expected-current predecessor，Adjustment按account/target Entry/current head；只有原
+边界确需Policy/Account引用时才额外重核，不把Policy、AccountRef历史水位和ledger头
+强等。Policy当前适用性与原type规定的expected-current target分开。
+
+新正向控制保留合法reservation后的Transition：规范未要求新Policy输入时，Policy
+水位变化不能单独拒绝；required source/适用性未知仍阻该分支，不猜N/A。三来源待核、
+shared因果证明、579行/28case/973 pending和三关联CSV字节均保持。已清除字面加号，
+加Markdown标题/前缀结构回归。第二轮精确修正版待复审，先前未接受结果不记通过。
+
+## 偏差与剩余计划
 
 输入、Scope与十路径白名单未变化，偏差目前无；必要新增问题按原owner/后继记录。
 下一BP03R2隐私生命周期独立计划148源，后R3 243及BP04/BP05 582；C2/U2未关闭。

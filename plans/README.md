@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT141 Contract声明与精确输入选择](CT141_CONTRACT_DECLARATION_AND_INPUT_SELECTION.md)
-`in_progress / declaration-selected-review-pending`：C1已选A01–A08应用规范面、B00–B20内部路由及独立持久映射；完整r29的15成员／60ADR全部归属，110候选逐项55选用改编／46归并／7验证参考／2排除。零公开扩展target依accepted依据；旧锁保持，C4迁移／C5发行仍开放。验证与精确独立双审进行中，下一优先C2。
+`accepted / declaration-selected`：C1已选A01–A08应用规范面、B00–B20内部路由及独立持久映射；完整r29的15成员／60ADR全部归属，110候选逐项55选用改编／46归并／7验证参考／2排除。零公开扩展target依accepted依据；旧锁保持，C4迁移／C5发行仍开放。10路径文档／完整输入及既有3,824显式锁检查通过，修正精确候选独立双审各0/0/0；C1设计选择关闭，下一优先C2。
 
 [CT140 Contract整体收口与Application进入条件](CT140_CONTRACT_CLOSEOUT_AND_APPLICATION_ENTRY.md)
 `accepted / closeout-audit-delivered`：已交付7个固定Contract收口工作包的计划、Q0效率诊断任务、5项未决输入清单和首个Application闭环的8项验收目标，110候选目录逐项盘点；仅接受本次审计计划，C1–C7仍planned，下一优先是C1独立声明／输入选择计划。七路径文档检查、当前／独立无Git精确r29消费及工具元数据检查通过，精确候选独立双审各0/0/0；没有新组件Conformance、Gate或Application准入，实际推送另核。

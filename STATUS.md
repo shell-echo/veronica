@@ -1,7 +1,7 @@
 # Veronica 项目状态
 
 [CT141 Contract声明与精确输入选择](plans/CT141_CONTRACT_DECLARATION_AND_INPUT_SELECTION.md)
-`in_progress / declaration-selected-review-pending`：C1已选A01–A08应用规范面、B00–B20内部路由及独立持久映射；完整r29的15成员／60ADR全部归属，110候选逐项55选用改编／46归并／7验证参考／2排除。零公开扩展target依accepted依据；旧锁保持，C4迁移／C5发行仍开放。验证与精确独立双审进行中，下一优先C2。
+`accepted / declaration-selected`：C1已选A01–A08应用规范面、B00–B20内部路由及独立持久映射；完整r29的15成员／60ADR全部归属，110候选逐项55选用改编／46归并／7验证参考／2排除。零公开扩展target依accepted依据；旧锁保持，C4迁移／C5发行仍开放。10路径文档／完整输入及既有3,824显式锁检查通过，修正精确候选独立双审各0/0/0；C1设计选择关闭，下一优先C2。
 
 [CT140 Contract整体收口与Application进入条件](plans/CT140_CONTRACT_CLOSEOUT_AND_APPLICATION_ENTRY.md)
 `accepted / closeout-audit-delivered`：已交付7个固定Contract收口工作包的计划、Q0效率诊断任务、5项未决输入清单和首个Application闭环的8项验收目标，110候选目录逐项盘点；仅接受本次审计计划，C1–C7仍planned，下一优先是C1独立声明／输入选择计划。七路径文档检查、当前／独立无Git精确r29消费及工具元数据检查通过，精确候选独立双审各0/0/0；没有新组件Conformance、Gate或Application准入，实际推送另核。
@@ -15,7 +15,7 @@
 | 层级 | 当前已证明 | 下一退出条件 |
 |---|---|---|
 | Blueprint | r29完整15成员／60ADR已接受，精确信任绑定仍见下方专节 | 后继按精确输入消费，不把候选旧锁自动升级 |
-| Contract声明 | [声明](plans/contract_foundation/CONTRACT_DECLARATION.md)、[110项处置](plans/contract_foundation/CANDIDATE_DISPOSITION.md)、[完整源](plans/contract_foundation/BLUEPRINT_INPUT_SCOPE.md)已选择，待精确审查 | C2原子追溯→C3规范边／C4迁移→C5闭包→C6完整Conformance→C7实际Gate |
+| Contract声明 | [声明](plans/contract_foundation/CONTRACT_DECLARATION.md)、[110项处置](plans/contract_foundation/CANDIDATE_DISPOSITION.md)、[完整源](plans/contract_foundation/BLUEPRINT_INPUT_SCOPE.md)设计已接受 | C2原子追溯→C3规范边／C4迁移→C5闭包→C6完整Conformance→C7实际Gate |
 | Contract候选实现 | 110有限目录及原范围测试；CT56旧55目录／457文件装配保持 | 选择不是r29代码等价或最终成员发行，不累加局部pass |
 | Application | 尚无已通过的输入锁／组件基线 | 可先做Repository规划；实际锁须精确passed ContractArtifactGate，baseline／integration按顺序 |
 | 真实平台／生产 | 仍为有限reference与Fixture，未形成真实集成或生产批准 | 真实issuer／持久事务／物理执行／独立实现与各适用Gate分别兑现 |

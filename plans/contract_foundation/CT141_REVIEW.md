@@ -3,8 +3,8 @@
 [计划](../CT141_CONTRACT_DECLARATION_AND_INPUT_SELECTION.md) · [声明](CONTRACT_DECLARATION.md) ·
 [处置](CANDIDATE_DISPOSITION.md) · [完整源](BLUEPRINT_INPUT_SCOPE.md)
 
-`in_progress / declaration-selected-review-pending`。实质选择已写入，变更相关检查与精确
-候选独立双审待完成。仅主会话写入；两位复核者未参与任何文件修改。
+`accepted / declaration-selected`。实质选择、变更相关检查与修正精确候选独立双审
+均已完成。仅主会话写入；两位复核者未参与任何文件修改。
 
 ## 主会话调查与设计纠正
 
@@ -31,12 +31,13 @@
 协议路由内若干独立writer被概括为一个owner，涉及Capability Operation／生命周期、
 Provider convergence／Reliability／event／observability与cleanup Dispatch／实际端点。
 主会话逐原源修正声明、12项素材理由及源专项；明确Memory原事实BP01归属不等同
-Context writer，C2若缺精确绑定即阻塞返回BP01。修正后重新冻结候选，双审待复核；
+Context writer，C2若缺精确绑定即阻塞返回BP01。修正后重新冻结候选再审；
 不把初审或未执行的复审计为通过。首轮修正后语义侧接受0/0/0，权威侧仍有P2=1：
 BP02 Offering／Selection／Interop及test／qualification／formal writer尚不完整，且formal
 资格结果被概括为BP05。第二轮集中修正逐member09补齐BP02独立writer／类型／consumer，
 明确BP05只给Witness／Evidence／Gate输入，并同步6项素材理由、源专项和其余具名
-安全／授权owner；最终修正精确候选再次独立复核，结果待记录。
+安全／授权owner。最终修正精确候选再次独立复核，两位均接受，权威与语义各
+P1/P2/P3=0/0/0；必要finding剩余0，均零写入／网络／组件套件／子委派，自有命令结束。
 本片只改10份计划／文档，不执行旧组件套件、ConformanceSuite、平台Gate或性能测试。
 
 ## 剩余风险
@@ -45,3 +46,9 @@ BP02 Offering／Selection／Interop及test／qualification／formal writer尚不
 迁移、C5精确机器成员／consumer／编码／兼容闭包、C6最终同输入Conformance、C7实际
 获授权Gate及真正Application依旧开放。首个稳定应用面的实际消费须精确登记绑定；
 本片未虚构产品注册或外部兼容已发行。原不可变接受包、候选源码／锁及测试结果不变。
+
+
+主会话亲自核对完整diff、原始源、断言／计数和实际证据，确认C1只关闭声明设计与素材
+选择，未将r26/r27/r28锁升级或把局部结果称为当前Conformance／Gate。最终状态收口
+保持三份实质声明字节；后续精确最终复核只检查这些状态／审查声明与无漂移组合。
+提交推送及真实远端一致性单独核对；Repository接受不授予平台Gate权威。

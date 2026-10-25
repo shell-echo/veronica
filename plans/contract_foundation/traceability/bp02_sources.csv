@@ -1,0 +1,396 @@
+unit_id,source_member,start_line,end_line,adr_id,section,kind,disposition,obligation_ids,reason
+M03-U0001,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,1,1,,BP02 Capability Provider Artifact Transformation and Skill Content,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+M03-U0002,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,3,3,,Scope and authority,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+M03-U0003,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,5,14,,Scope and authority,paragraph,mapped,O-02-0001,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0004,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,16,24,,Scope and authority,paragraph,mapped,O-02-0002|O-02-0003|O-02-0004|O-02-0005,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0005,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,26,26,,Capability Port/Profile identity,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+M03-U0006,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,28,32,,Capability Port/Profile identity,paragraph,mapped,O-02-0006|O-02-0007|O-02-0008|O-02-0009,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0007,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,34,39,,Capability Port/Profile identity,paragraph,mapped,O-02-0010|O-02-0011|O-02-0012|O-02-0013,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0008,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,41,45,,Capability Port/Profile identity,paragraph,mapped,O-02-0014|O-02-0015|O-02-0016|O-02-0017|O-02-0018|O-02-0019|O-02-0020|O-02-0021|O-02-0022|O-02-0023|O-02-0024,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0009,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,47,51,,Capability Port/Profile identity,paragraph,mapped,O-02-0025|O-02-0026|O-02-0027|O-02-0028|O-02-0029|O-02-0030|O-02-0031|O-02-0032|O-02-0033|O-02-0034|O-02-0035|O-02-0036|O-02-0037|O-02-0038|O-02-0039|O-02-0040|O-02-0041|O-02-0042|O-02-0043|O-02-0044|O-02-0045|O-02-0046|O-02-0047|O-02-0048|O-02-0049|O-02-0050|O-02-0051|O-02-0052|O-02-0053|O-02-0054|O-02-0055|O-02-0056|O-02-0057|O-02-0058,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0010,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,53,53,,Compatible evolution,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+M03-U0011,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,55,59,,Compatible evolution,paragraph,mapped,O-02-0059|O-02-0060|O-02-0061|O-02-0062|O-02-0063|O-02-0064|O-02-0065|O-02-0066|O-02-0067|O-02-0068|O-02-0069,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0012,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,61,62,,Compatible evolution,paragraph,context,,仅引出四类evolution区别；四个实际列表项已逐项映射
+M03-U0013,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,64,64,,Compatible evolution,list,mapped,O-02-0070,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0014,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,65,65,,Compatible evolution,list,mapped,O-02-0071,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0015,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,66,66,,Compatible evolution,list,mapped,O-02-0072,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0016,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,67,68,,Compatible evolution,list,mapped,O-02-0073,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0017,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,70,72,,Compatible evolution,paragraph,mapped,O-02-0074|O-02-0075|O-02-0076|O-02-0077|O-02-0078|O-02-0079|O-02-0080|O-02-0081|O-02-0082,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0018,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,74,74,,Classification non-grant boundary,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+M03-U0019,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,76,80,,Classification non-grant boundary,paragraph,mapped,O-02-0083|O-02-0084|O-02-0085|O-02-0086|O-02-0087|O-02-0088|O-02-0089,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0020,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,82,86,,Classification non-grant boundary,paragraph,mapped,O-02-0090|O-02-0091|O-02-0092|O-02-0093|O-02-0094|O-02-0095|O-02-0096,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0021,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,88,96,,Classification non-grant boundary,paragraph,mapped,O-02-0097|O-02-0098|O-02-0099|O-02-0100|O-02-0101|O-02-0102|O-02-0103|O-02-0104|O-02-0105|O-02-0106|O-02-0107|O-02-0108|O-02-0109|O-02-0110|O-02-0111|O-02-0112|O-02-0113,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0022,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,98,102,,Classification non-grant boundary,paragraph,mapped,O-02-0114,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0023,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,104,104,,Capability scope binding,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+M03-U0024,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,106,109,,Capability scope binding,paragraph,mapped,O-02-0115|O-02-0762|O-02-0763|O-02-0764|O-02-0765|O-02-0766|O-02-0767|O-02-0768|O-02-0769|O-02-0770,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0025,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,111,118,,Capability scope binding,paragraph,mapped,O-02-0116|O-02-0117|O-02-0118|O-02-0119|O-02-0120|O-02-0121|O-02-0122|O-02-0123|O-02-0124|O-02-0125|O-02-0126|O-02-0127|O-02-0128|O-02-0129,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0026,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,120,122,,Capability scope binding,paragraph,mapped,O-02-0130|O-02-0131|O-02-0132|O-02-0133|O-02-0134|O-02-0135|O-02-0136|O-02-0137,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0027,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,124,124,,Lifecycle checkpoints,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+M03-U0028,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,126,131,,Lifecycle checkpoints,paragraph,mapped,O-02-0138|O-02-0139|O-02-0140|O-02-0141|O-02-0142|O-02-0143,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0029,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,133,134,,Lifecycle checkpoints,list,mapped,O-02-0144|O-02-0145,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0030,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,135,137,,Lifecycle checkpoints,list,mapped,O-02-0146|O-02-0147|O-02-0148,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0031,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,138,141,,Lifecycle checkpoints,list,mapped,O-02-0149|O-02-0150|O-02-0151|O-02-0152|O-02-0153|O-02-0154|O-02-0155|O-02-0156,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0032,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,143,147,,Lifecycle checkpoints,paragraph,mapped,O-02-0157|O-02-0158|O-02-0159|O-02-0160|O-02-0161|O-02-0162|O-02-0163|O-02-0164|O-02-0165|O-02-0166|O-02-0167,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0033,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,149,153,,Lifecycle checkpoints,paragraph,mapped,O-02-0168|O-02-0169|O-02-0170|O-02-0171|O-02-0172|O-02-0173,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0034,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,155,155,,Provider definition external service and binding references,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+M03-U0035,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,157,163,,Provider definition external service and binding references,paragraph,mapped,O-02-0174|O-02-0175|O-02-0176|O-02-0177|O-02-0178|O-02-0179|O-02-0180|O-02-0181|O-02-0759|O-02-0760|O-02-0761,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0036,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,165,169,,Provider definition external service and binding references,paragraph,mapped,O-02-0182|O-02-0183|O-02-0184|O-02-0185|O-02-0186|O-02-0187|O-02-0188|O-02-0189|O-02-0190,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0037,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,171,178,,Provider definition external service and binding references,paragraph,mapped,O-02-0191|O-02-0192|O-02-0193|O-02-0194|O-02-0195|O-02-0196|O-02-0197|O-02-0198|O-02-0199|O-02-0200|O-02-0201|O-02-0202|O-02-0203|O-02-0204|O-02-0205|O-02-0206|O-02-0207|O-02-0208|O-02-0209|O-02-0210|O-02-0211,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0038,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,180,185,,Provider definition external service and binding references,paragraph,mapped,O-02-0212,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0039,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,187,187,,Artifact identity lineage lifecycle and eligibility,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+M03-U0040,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,189,195,,Artifact identity lineage lifecycle and eligibility,paragraph,mapped,O-02-0213|O-02-0214|O-02-0215|O-02-0216|O-02-0217|O-02-0218|O-02-0219|O-02-0220|O-02-0221|O-02-0222,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0041,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,197,203,,Artifact identity lineage lifecycle and eligibility,paragraph,mapped,O-02-0223|O-02-0224|O-02-0225|O-02-0226|O-02-0227|O-02-0228|O-02-0229|O-02-0230|O-02-0231|O-02-0232|O-02-0233|O-02-0234|O-02-0235|O-02-0236|O-02-0237,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0042,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,205,212,,Artifact identity lineage lifecycle and eligibility,paragraph,mapped,O-02-0238|O-02-0239|O-02-0240|O-02-0241|O-02-0242|O-02-0243|O-02-0244|O-02-0245|O-02-0246|O-02-0247|O-02-0248|O-02-0249|O-02-0250|O-02-0251,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0043,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,214,222,,Artifact identity lineage lifecycle and eligibility,paragraph,mapped,O-02-0252|O-02-0253|O-02-0254|O-02-0255|O-02-0256|O-02-0257|O-02-0258|O-02-0259|O-02-0260|O-02-0261|O-02-0262|O-02-0263|O-02-0264|O-02-0265|O-02-0266|O-02-0267|O-02-0268|O-02-0269|O-02-0270|O-02-0271|O-02-0272,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0044,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,224,231,,Artifact identity lineage lifecycle and eligibility,paragraph,mapped,O-02-0273|O-02-0274|O-02-0275|O-02-0276|O-02-0277|O-02-0278|O-02-0279|O-02-0280|O-02-0281|O-02-0282|O-02-0283|O-02-0284|O-02-0285,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0045,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,233,233,,Transformation operation lifecycle and semantic completion,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+M03-U0046,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,235,243,,Transformation operation lifecycle and semantic completion,paragraph,mapped,O-02-0286|O-02-0287|O-02-0288|O-02-0289|O-02-0290|O-02-0291|O-02-0292|O-02-0293|O-02-0294|O-02-0295|O-02-0296|O-02-0297|O-02-0298,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0047,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,245,252,,Transformation operation lifecycle and semantic completion,paragraph,mapped,O-02-0299|O-02-0300|O-02-0301|O-02-0302|O-02-0303|O-02-0304|O-02-0305|O-02-0306|O-02-0307|O-02-0308|O-02-0309|O-02-0310|O-02-0311,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0048,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,254,261,,Transformation operation lifecycle and semantic completion,paragraph,mapped,O-02-0312|O-02-0313|O-02-0314|O-02-0315|O-02-0316|O-02-0317|O-02-0318|O-02-0319|O-02-0320|O-02-0321|O-02-0322|O-02-0323|O-02-0324|O-02-0325,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0049,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,263,272,,Transformation operation lifecycle and semantic completion,paragraph,mapped,O-02-0326|O-02-0327|O-02-0328|O-02-0329|O-02-0330|O-02-0331|O-02-0332|O-02-0333|O-02-0334|O-02-0335|O-02-0336|O-02-0337|O-02-0338|O-02-0339|O-02-0340|O-02-0341|O-02-0342,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0050,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,274,274,,Skill package content identity and classification,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+M03-U0051,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,276,283,,Skill package content identity and classification,paragraph,mapped,O-02-0343|O-02-0344|O-02-0345|O-02-0346|O-02-0347|O-02-0348|O-02-0349,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0052,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,285,292,,Skill package content identity and classification,paragraph,mapped,O-02-0350|O-02-0351|O-02-0352|O-02-0353|O-02-0354|O-02-0355|O-02-0356|O-02-0357|O-02-0358|O-02-0359|O-02-0360|O-02-0361|O-02-0362|O-02-0363|O-02-0364,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0053,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,294,300,,Skill package content identity and classification,paragraph,mapped,O-02-0365|O-02-0366|O-02-0367|O-02-0368|O-02-0369|O-02-0370|O-02-0371|O-02-0372|O-02-0373|O-02-0374|O-02-0375|O-02-0376|O-02-0377|O-02-0378|O-02-0379|O-02-0380|O-02-0381|O-02-0382|O-02-0383,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0054,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,302,308,,Skill package content identity and classification,paragraph,mapped,O-02-0384|O-02-0385|O-02-0386|O-02-0387|O-02-0388|O-02-0389|O-02-0390|O-02-0391|O-02-0392|O-02-0393|O-02-0394|O-02-0395|O-02-0396|O-02-0397|O-02-0398|O-02-0399|O-02-0400|O-02-0401|O-02-0402|O-02-0403|O-02-0404|O-02-0405|O-02-0406|O-02-0407|O-02-0408|O-02-0409|O-02-0410,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0055,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,310,310,,Ownership and deferred surface,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+M03-U0056,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,312,320,,Ownership and deferred surface,paragraph,mapped,O-02-0411,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0057,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,322,329,,Ownership and deferred surface,paragraph,mapped,O-02-0412,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0058,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,331,331,,Required fixtures,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+M03-U0059,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,333,333,,F1: classification non-grant,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+M03-U0060,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,335,335,,F1: classification non-grant,table,metadata,,case表头／separator；实际数据行均另映射
+M03-U0061,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,336,336,,F1: classification non-grant,table,metadata,,case表头／separator；实际数据行均另映射
+M03-U0062,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,337,337,,F1: classification non-grant,table,mapped,O-02-0803,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0063,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,338,338,,F1: classification non-grant,table,mapped,O-02-0804,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0064,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,339,339,,F1: classification non-grant,table,mapped,O-02-0805,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0065,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,340,340,,F1: classification non-grant,table,mapped,O-02-0806,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0066,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,341,341,,F1: classification non-grant,table,mapped,O-02-0807,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0067,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,343,343,,F2: identity,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+M03-U0068,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,345,345,,F2: identity,table,metadata,,case表头／separator；实际数据行均另映射
+M03-U0069,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,346,346,,F2: identity,table,metadata,,case表头／separator；实际数据行均另映射
+M03-U0070,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,347,347,,F2: identity,table,mapped,O-02-0808,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0071,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,348,348,,F2: identity,table,mapped,O-02-0809,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0072,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,349,349,,F2: identity,table,mapped,O-02-0810,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0073,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,350,350,,F2: identity,table,mapped,O-02-0811,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0074,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,352,352,,F3: scope and checkpoint separation,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+M03-U0075,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,354,354,,F3: scope and checkpoint separation,table,metadata,,case表头／separator；实际数据行均另映射
+M03-U0076,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,355,355,,F3: scope and checkpoint separation,table,metadata,,case表头／separator；实际数据行均另映射
+M03-U0077,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,356,356,,F3: scope and checkpoint separation,table,mapped,O-02-0812,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0078,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,357,357,,F3: scope and checkpoint separation,table,mapped,O-02-0813,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0079,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,358,358,,F3: scope and checkpoint separation,table,mapped,O-02-0814,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0080,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,359,359,,F3: scope and checkpoint separation,table,mapped,O-02-0815,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0081,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,360,360,,F3: scope and checkpoint separation,table,mapped,O-02-0816,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0082,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,361,361,,F3: scope and checkpoint separation,table,mapped,O-02-0817,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0083,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,363,363,,F4: Provider reference separation,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+M03-U0084,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,365,365,,F4: Provider reference separation,table,metadata,,case表头／separator；实际数据行均另映射
+M03-U0085,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,366,366,,F4: Provider reference separation,table,metadata,,case表头／separator；实际数据行均另映射
+M03-U0086,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,367,367,,F4: Provider reference separation,table,mapped,O-02-0818,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0087,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,368,368,,F4: Provider reference separation,table,mapped,O-02-0819,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0088,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,369,369,,F4: Provider reference separation,table,mapped,O-02-0820,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0089,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,370,370,,F4: Provider reference separation,table,mapped,O-02-0821,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0090,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,371,371,,F4: Provider reference separation,table,mapped,O-02-0822,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0091,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,373,373,,F5: Artifact lineage and eligibility,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+M03-U0092,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,375,375,,F5: Artifact lineage and eligibility,table,metadata,,case表头／separator；实际数据行均另映射
+M03-U0093,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,376,376,,F5: Artifact lineage and eligibility,table,metadata,,case表头／separator；实际数据行均另映射
+M03-U0094,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,377,377,,F5: Artifact lineage and eligibility,table,mapped,O-02-0823,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0095,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,378,378,,F5: Artifact lineage and eligibility,table,mapped,O-02-0824,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0096,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,379,379,,F5: Artifact lineage and eligibility,table,mapped,O-02-0825,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0097,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,380,380,,F5: Artifact lineage and eligibility,table,mapped,O-02-0826,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0098,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,381,381,,F5: Artifact lineage and eligibility,table,mapped,O-02-0827,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0099,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,382,382,,F5: Artifact lineage and eligibility,table,mapped,O-02-0828,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0100,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,384,384,,F6: Transformation semantic completion,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+M03-U0101,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,386,386,,F6: Transformation semantic completion,table,metadata,,case表头／separator；实际数据行均另映射
+M03-U0102,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,387,387,,F6: Transformation semantic completion,table,metadata,,case表头／separator；实际数据行均另映射
+M03-U0103,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,388,388,,F6: Transformation semantic completion,table,mapped,O-02-0829,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0104,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,389,389,,F6: Transformation semantic completion,table,mapped,O-02-0830,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0105,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,390,390,,F6: Transformation semantic completion,table,mapped,O-02-0831,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0106,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,391,391,,F6: Transformation semantic completion,table,mapped,O-02-0832,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0107,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,392,392,,F6: Transformation semantic completion,table,mapped,O-02-0833,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0108,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,393,393,,F6: Transformation semantic completion,table,mapped,O-02-0834,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0109,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,395,395,,F7: Skill content classification non-grant,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+M03-U0110,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,397,397,,F7: Skill content classification non-grant,table,metadata,,case表头／separator；实际数据行均另映射
+M03-U0111,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,398,398,,F7: Skill content classification non-grant,table,metadata,,case表头／separator；实际数据行均另映射
+M03-U0112,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,399,399,,F7: Skill content classification non-grant,table,mapped,O-02-0835,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0113,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,400,400,,F7: Skill content classification non-grant,table,mapped,O-02-0836,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0114,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,401,401,,F7: Skill content classification non-grant,table,mapped,O-02-0837,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0115,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,402,402,,F7: Skill content classification non-grant,table,mapped,O-02-0838,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0116,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,403,403,,F7: Skill content classification non-grant,table,mapped,O-02-0839,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M03-U0117,03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md,404,404,,F7: Skill content classification non-grant,table,mapped,O-02-0840,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M09-U0001,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,1,1,,"Capability Lifecycle, Selection and Qualification",heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+M09-U0002,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,3,3,,Scope and authority,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+M09-U0003,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,5,11,,Scope and authority,paragraph,mapped,O-02-0413,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M09-U0004,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,13,13,,Common governed-decision rule,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+M09-U0005,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,15,21,,Common governed-decision rule,paragraph,mapped,O-02-0414|O-02-0415|O-02-0416|O-02-0417|O-02-0418|O-02-0419|O-02-0420|O-02-0421|O-02-0422|O-02-0423|O-02-0424|O-02-0425|O-02-0426|O-02-0976,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M09-U0006,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,23,31,,Common governed-decision rule,paragraph,mapped,O-02-0427|O-02-0428|O-02-0429|O-02-0430|O-02-0431|O-02-0432|O-02-0433|O-02-0434,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M09-U0007,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,33,33,,Module content and installation,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+M09-U0008,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,35,48,,Module content and installation,paragraph,mapped,O-02-0435|O-02-0436|O-02-0437|O-02-0438|O-02-0439|O-02-0440|O-02-0441|O-02-0442|O-02-0443|O-02-0444|O-02-0445|O-02-0446|O-02-0447|O-02-0448|O-02-0449|O-02-0450|O-02-0451|O-02-0452|O-02-0453|O-02-0454|O-02-0455|O-02-0456|O-02-0457|O-02-0458|O-02-0459|O-02-0460,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M09-U0009,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,50,59,,Module content and installation,paragraph,mapped,O-02-0461|O-02-0462|O-02-0463|O-02-0464|O-02-0465|O-02-0466|O-02-0467|O-02-0468|O-02-0469|O-02-0470|O-02-0471|O-02-0472|O-02-0473|O-02-0474|O-02-0475|O-02-0476,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M09-U0010,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,61,67,,Module content and installation,paragraph,mapped,O-02-0477|O-02-0478|O-02-0479|O-02-0480|O-02-0481|O-02-0482|O-02-0483|O-02-0484|O-02-0485|O-02-0486|O-02-0487|O-02-0488|O-02-0489|O-02-0490|O-02-0491|O-02-0492|O-02-0493|O-02-0494|O-02-0495|O-02-0496,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M09-U0011,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,69,69,,Provider configuration and activation,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+M09-U0012,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,71,77,,Provider configuration and activation,paragraph,mapped,O-02-0497|O-02-0498|O-02-0499|O-02-0500|O-02-0501|O-02-0502|O-02-0503|O-02-0504|O-02-0505|O-02-0506|O-02-0507|O-02-0508|O-02-0509|O-02-0510,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M09-U0013,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,79,89,,Provider configuration and activation,paragraph,mapped,O-02-0511|O-02-0512|O-02-0513|O-02-0514|O-02-0515|O-02-0516|O-02-0517|O-02-0518|O-02-0519|O-02-0520|O-02-0521|O-02-0522|O-02-0523|O-02-0524|O-02-0525|O-02-0526|O-02-0527|O-02-0528,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M09-U0014,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,91,96,,Provider configuration and activation,paragraph,mapped,O-02-0529|O-02-0530|O-02-0531|O-02-0532|O-02-0533,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M09-U0015,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,98,98,,Skill lifecycle and interoperability,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+M09-U0016,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,100,109,,Skill lifecycle and interoperability,paragraph,mapped,O-02-0534|O-02-0535|O-02-0536|O-02-0537|O-02-0538|O-02-0539|O-02-0540|O-02-0541|O-02-0542|O-02-0543|O-02-0544|O-02-0545|O-02-0546|O-02-0547|O-02-0548|O-02-0549|O-02-0550|O-02-0551|O-02-0552|O-02-0553|O-02-0554|O-02-0555,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M09-U0017,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,111,115,,Skill lifecycle and interoperability,paragraph,mapped,O-02-0556|O-02-0557|O-02-0558|O-02-0559|O-02-0560|O-02-0561,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M09-U0018,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,117,123,,Skill lifecycle and interoperability,paragraph,mapped,O-02-0562|O-02-0563|O-02-0564|O-02-0565|O-02-0566|O-02-0567|O-02-0568|O-02-0569|O-02-0570|O-02-0571|O-02-0572|O-02-0573,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M09-U0019,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,125,125,,Offerings and deterministic selection,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+M09-U0020,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,127,133,,Offerings and deterministic selection,paragraph,mapped,O-02-0574|O-02-0575|O-02-0576|O-02-0577|O-02-0578|O-02-0579|O-02-0580|O-02-0581|O-02-0582|O-02-0583|O-02-0584|O-02-0585|O-02-0586|O-02-0587|O-02-0588|O-02-0589,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M09-U0021,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,135,143,,Offerings and deterministic selection,paragraph,mapped,O-02-0590|O-02-0591|O-02-0592|O-02-0593|O-02-0594|O-02-0595|O-02-0596|O-02-0597|O-02-0598|O-02-0599|O-02-0600|O-02-0601|O-02-0602|O-02-0603|O-02-0604|O-02-0605|O-02-0606|O-02-0607|O-02-0608|O-02-0609,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M09-U0022,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,145,151,,Offerings and deterministic selection,paragraph,mapped,O-02-0610|O-02-0611|O-02-0612|O-02-0613|O-02-0614|O-02-0615,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M09-U0023,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,153,153,,Generic capability semantic completion,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+M09-U0024,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,155,160,,Generic capability semantic completion,paragraph,mapped,O-02-0616|O-02-0617|O-02-0618|O-02-0619|O-02-0620|O-02-0621|O-02-0622|O-02-0623|O-02-0624|O-02-0625|O-02-0626,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M09-U0025,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,162,170,,Generic capability semantic completion,paragraph,mapped,O-02-0627|O-02-0628|O-02-0629|O-02-0630|O-02-0631|O-02-0632|O-02-0633|O-02-0634|O-02-0635|O-02-0636|O-02-0637|O-02-0638,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M09-U0026,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,172,178,,Generic capability semantic completion,paragraph,mapped,O-02-0639,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M09-U0027,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,180,180,,"Restricted test admission, qualification and formal governance",heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+M09-U0028,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,182,192,,"Restricted test admission, qualification and formal governance",paragraph,mapped,O-02-0640|O-02-0641|O-02-0642|O-02-0643|O-02-0644|O-02-0645|O-02-0646|O-02-0647|O-02-0648|O-02-0649|O-02-0650|O-02-0651|O-02-0652|O-02-0653|O-02-0654|O-02-0655|O-02-0656|O-02-0657|O-02-0658|O-02-0659|O-02-0660|O-02-0661|O-02-0662|O-02-0663|O-02-0664|O-02-0665|O-02-0666|O-02-0667,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M09-U0029,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,194,203,,"Restricted test admission, qualification and formal governance",paragraph,mapped,O-02-0668|O-02-0669|O-02-0670|O-02-0671|O-02-0672|O-02-0673|O-02-0674|O-02-0675|O-02-0676|O-02-0677|O-02-0678|O-02-0679|O-02-0680|O-02-0681,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M09-U0030,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,205,212,,"Restricted test admission, qualification and formal governance",paragraph,mapped,O-02-0682|O-02-0683|O-02-0684|O-02-0685|O-02-0686|O-02-0687|O-02-0688|O-02-0689|O-02-0690,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M09-U0031,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,214,224,,"Restricted test admission, qualification and formal governance",paragraph,mapped,O-02-0691|O-02-0692|O-02-0693|O-02-0694|O-02-0695|O-02-0696|O-02-0697|O-02-0698|O-02-0699|O-02-0700|O-02-0701|O-02-0702|O-02-0703,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M09-U0032,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,226,248,,"Restricted test admission, qualification and formal governance",paragraph,mapped,O-02-0704|O-02-0705|O-02-0706|O-02-0707|O-02-0708|O-02-0709|O-02-0710|O-02-0711|O-02-0712|O-02-0713|O-02-0714|O-02-0715|O-02-0716|O-02-0717|O-02-0718|O-02-0719|O-02-0720|O-02-0721|O-02-0722|O-02-0723|O-02-0724|O-02-0725|O-02-0726|O-02-0727|O-02-0728|O-02-0729|O-02-0730|O-02-0731|O-02-0732|O-02-0733|O-02-0734|O-02-0735|O-02-0736|O-02-0737|O-02-0738|O-02-0739,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M09-U0033,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,250,250,,Disposition of previously deferred BP02 concerns,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+M09-U0034,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,252,260,,Disposition of previously deferred BP02 concerns,paragraph,mapped,O-02-0740,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M09-U0035,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,262,269,,Disposition of previously deferred BP02 concerns,paragraph,mapped,O-02-0741|O-02-0742,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M09-U0036,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,271,278,,Disposition of previously deferred BP02 concerns,paragraph,mapped,O-02-0743|O-02-0744,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M09-U0037,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,280,280,,Explicit initial public-target baseline,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+M09-U0038,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,282,291,,Explicit initial public-target baseline,paragraph,mapped,O-02-0745|O-02-0746|O-02-0747|O-02-0748|O-02-0749|O-02-0750,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M09-U0039,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,293,299,,Explicit initial public-target baseline,paragraph,mapped,O-02-0751|O-02-0752|O-02-0753|O-02-0754|O-02-0755|O-02-0756|O-02-0757|O-02-0758,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M09-U0040,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,301,301,,Required architecture consistency cases,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+M09-U0041,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,303,303,,Required architecture consistency cases,table,metadata,,case表头／separator；实际数据行均另映射
+M09-U0042,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,304,304,,Required architecture consistency cases,table,metadata,,case表头／separator；实际数据行均另映射
+M09-U0043,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,305,305,,Required architecture consistency cases,table,mapped,O-02-0841,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M09-U0044,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,306,306,,Required architecture consistency cases,table,mapped,O-02-0842,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M09-U0045,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,307,307,,Required architecture consistency cases,table,mapped,O-02-0843,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M09-U0046,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,308,308,,Required architecture consistency cases,table,mapped,O-02-0844,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M09-U0047,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,309,309,,Required architecture consistency cases,table,mapped,O-02-0845,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M09-U0048,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,310,310,,Required architecture consistency cases,table,mapped,O-02-0846,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M09-U0049,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,311,311,,Required architecture consistency cases,table,mapped,O-02-0847,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M09-U0050,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,312,312,,Required architecture consistency cases,table,mapped,O-02-0848,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M09-U0051,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,313,313,,Required architecture consistency cases,table,mapped,O-02-0849,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M09-U0052,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,314,314,,Required architecture consistency cases,table,mapped,O-02-0850,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M09-U0053,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,315,315,,Required architecture consistency cases,table,mapped,O-02-0851,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M09-U0054,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,316,316,,Required architecture consistency cases,table,mapped,O-02-0852,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M09-U0055,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,317,317,,Required architecture consistency cases,table,mapped,O-02-0853,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M09-U0056,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,318,318,,Required architecture consistency cases,table,mapped,O-02-0854,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M09-U0057,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,319,319,,Required architecture consistency cases,table,mapped,O-02-0855,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M09-U0058,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,320,320,,Required architecture consistency cases,table,mapped,O-02-0856,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M09-U0059,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,321,321,,Required architecture consistency cases,table,mapped,O-02-0857,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M09-U0060,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,322,322,,Required architecture consistency cases,table,mapped,O-02-0858,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+M09-U0061,09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md,323,323,,Required architecture consistency cases,table,mapped,O-02-0859,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0533,DECISIONS.md,916,916,ADR-BP02-001-R1,Consequences,marker,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U0534,DECISIONS.md,917,917,ADR-BP02-001-R1,Capability Port/Profile identity and compatible evolution,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U0535,DECISIONS.md,919,919,ADR-BP02-001-R1,Capability Port/Profile identity and compatible evolution,list,metadata,,有效ADR identity／语义owner metadata；不是把ADR架构owner直接当运行fact writer
+MD-U0536,DECISIONS.md,920,920,ADR-BP02-001-R1,Capability Port/Profile identity and compatible evolution,list,metadata,,有效ADR identity／语义owner metadata；不是把ADR架构owner直接当运行fact writer
+MD-U0537,DECISIONS.md,922,922,ADR-BP02-001-R1,Context,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U0538,DECISIONS.md,924,927,ADR-BP02-001-R1,Context,paragraph,context,,对应ADR问题背景与既有domain边界；随后Decision/Consequence和case逐项映射，不作为另一个事实writer
+MD-U0539,DECISIONS.md,929,929,ADR-BP02-001-R1,Decision,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U0540,DECISIONS.md,931,935,ADR-BP02-001-R1,Decision,paragraph,mapped,O-02-0006|O-02-0007|O-02-0008|O-02-0009,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0541,DECISIONS.md,937,942,ADR-BP02-001-R1,Decision,paragraph,mapped,O-02-0010|O-02-0011|O-02-0012|O-02-0013|O-02-0775,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0542,DECISIONS.md,944,947,ADR-BP02-001-R1,Decision,paragraph,mapped,O-02-0018|O-02-0019|O-02-0021|O-02-0022|O-02-0023|O-02-0025|O-02-0026|O-02-0027|O-02-0031|O-02-0032|O-02-0033|O-02-0034|O-02-0035|O-02-0036|O-02-0037|O-02-0038|O-02-0039|O-02-0040|O-02-0041|O-02-0042|O-02-0043|O-02-0044|O-02-0045|O-02-0046|O-02-0047|O-02-0048|O-02-0049|O-02-0050|O-02-0051|O-02-0052|O-02-0053|O-02-0054|O-02-0773|O-02-0774,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0543,DECISIONS.md,949,954,ADR-BP02-001-R1,Decision,paragraph,mapped,O-02-0059|O-02-0060|O-02-0069|O-02-0771|O-02-0772,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0544,DECISIONS.md,956,959,ADR-BP02-001-R1,Decision,paragraph,mapped,O-02-0074|O-02-0780,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0545,DECISIONS.md,961,961,ADR-BP02-001-R1,Required fixtures,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U0546,DECISIONS.md,963,963,ADR-BP02-001-R1,Required fixtures,table,metadata,,case表头／separator；实际数据行均另映射
+MD-U0547,DECISIONS.md,964,964,ADR-BP02-001-R1,Required fixtures,table,metadata,,case表头／separator；实际数据行均另映射
+MD-U0548,DECISIONS.md,965,965,ADR-BP02-001-R1,Required fixtures,table,mapped,O-02-0860,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0549,DECISIONS.md,966,966,ADR-BP02-001-R1,Required fixtures,table,mapped,O-02-0861,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0550,DECISIONS.md,967,967,ADR-BP02-001-R1,Required fixtures,table,mapped,O-02-0862,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0551,DECISIONS.md,968,968,ADR-BP02-001-R1,Required fixtures,table,mapped,O-02-0863,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0552,DECISIONS.md,970,970,ADR-BP02-001-R1,Consequences,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U0553,DECISIONS.md,972,973,ADR-BP02-001-R1,Consequences,list,mapped,O-02-0781|O-02-0782|O-02-0783|O-02-0784|O-02-0785|O-02-0786,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0554,DECISIONS.md,974,975,ADR-BP02-001-R1,Consequences,list,mapped,O-02-0787,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0555,DECISIONS.md,976,976,ADR-BP02-001-R1,Consequences,marker,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U0556,DECISIONS.md,977,977,ADR-BP02-002-R1,Consequences,marker,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U0557,DECISIONS.md,978,978,ADR-BP02-002-R1,Capability classification and non-grant boundary,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U0558,DECISIONS.md,980,980,ADR-BP02-002-R1,Capability classification and non-grant boundary,list,metadata,,有效ADR identity／语义owner metadata；不是把ADR架构owner直接当运行fact writer
+MD-U0559,DECISIONS.md,981,981,ADR-BP02-002-R1,Capability classification and non-grant boundary,list,metadata,,有效ADR identity／语义owner metadata；不是把ADR架构owner直接当运行fact writer
+MD-U0560,DECISIONS.md,983,983,ADR-BP02-002-R1,Context,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U0561,DECISIONS.md,985,987,ADR-BP02-002-R1,Context,paragraph,context,,对应ADR问题背景与既有domain边界；随后Decision/Consequence和case逐项映射，不作为另一个事实writer
+MD-U0562,DECISIONS.md,989,989,ADR-BP02-002-R1,Decision,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U0563,DECISIONS.md,991,995,ADR-BP02-002-R1,Decision,paragraph,mapped,O-02-0083|O-02-0090|O-02-0091|O-02-0092|O-02-0094|O-02-0095|O-02-0776,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0564,DECISIONS.md,997,1001,ADR-BP02-002-R1,Decision,paragraph,mapped,O-02-0097|O-02-0100|O-02-0101|O-02-0102|O-02-0103|O-02-0104|O-02-0107|O-02-0108|O-02-0109|O-02-0110|O-02-0111,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0565,DECISIONS.md,1003,1007,ADR-BP02-002-R1,Decision,paragraph,mapped,O-02-0112|O-02-0113,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0566,DECISIONS.md,1009,1013,ADR-BP02-002-R1,Decision,paragraph,mapped,O-02-0114,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0567,DECISIONS.md,1015,1015,ADR-BP02-002-R1,Required fixtures,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U0568,DECISIONS.md,1017,1017,ADR-BP02-002-R1,Required fixtures,table,metadata,,case表头／separator；实际数据行均另映射
+MD-U0569,DECISIONS.md,1018,1018,ADR-BP02-002-R1,Required fixtures,table,metadata,,case表头／separator；实际数据行均另映射
+MD-U0570,DECISIONS.md,1019,1019,ADR-BP02-002-R1,Required fixtures,table,mapped,O-02-0864,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0571,DECISIONS.md,1020,1020,ADR-BP02-002-R1,Required fixtures,table,mapped,O-02-0865,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0572,DECISIONS.md,1021,1021,ADR-BP02-002-R1,Required fixtures,table,mapped,O-02-0807,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0573,DECISIONS.md,1022,1022,ADR-BP02-002-R1,Required fixtures,table,mapped,O-02-0866,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0574,DECISIONS.md,1023,1023,ADR-BP02-002-R1,Required fixtures,table,mapped,O-02-0867,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0575,DECISIONS.md,1025,1025,ADR-BP02-002-R1,Consequences,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U0576,DECISIONS.md,1027,1028,ADR-BP02-002-R1,Consequences,list,mapped,O-02-0788,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0577,DECISIONS.md,1029,1029,ADR-BP02-002-R1,Consequences,list,mapped,O-02-0777,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0578,DECISIONS.md,1030,1030,ADR-BP02-002-R1,Consequences,marker,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U0579,DECISIONS.md,1031,1031,ADR-BP02-003-R1,Consequences,marker,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U0580,DECISIONS.md,1032,1032,ADR-BP02-003-R1,Capability scope binding and lifecycle checkpoints,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U0581,DECISIONS.md,1034,1034,ADR-BP02-003-R1,Capability scope binding and lifecycle checkpoints,list,metadata,,有效ADR identity／语义owner metadata；不是把ADR架构owner直接当运行fact writer
+MD-U0582,DECISIONS.md,1035,1035,ADR-BP02-003-R1,Capability scope binding and lifecycle checkpoints,list,metadata,,有效ADR identity／语义owner metadata；不是把ADR架构owner直接当运行fact writer
+MD-U0583,DECISIONS.md,1037,1037,ADR-BP02-003-R1,Context,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U0584,DECISIONS.md,1039,1044,ADR-BP02-003-R1,Context,paragraph,context,,对应ADR问题背景与既有domain边界；随后Decision/Consequence和case逐项映射，不作为另一个事实writer
+MD-U0585,DECISIONS.md,1046,1046,ADR-BP02-003-R1,Decision,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U0586,DECISIONS.md,1048,1054,ADR-BP02-003-R1,Decision,paragraph,mapped,O-02-0116|O-02-0117|O-02-0118|O-02-0119|O-02-0120|O-02-0121|O-02-0122|O-02-0123|O-02-0124|O-02-0125|O-02-0126|O-02-0127|O-02-0128|O-02-0789|O-02-0790|O-02-0791|O-02-0792|O-02-0793|O-02-0794|O-02-0795,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0587,DECISIONS.md,1056,1063,ADR-BP02-003-R1,Decision,paragraph,mapped,O-02-0138|O-02-0139|O-02-0140|O-02-0141|O-02-0142|O-02-0143|O-02-0144|O-02-0146|O-02-0149,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0588,DECISIONS.md,1065,1070,ADR-BP02-003-R1,Decision,paragraph,mapped,O-02-0150|O-02-0151|O-02-0152|O-02-0153|O-02-0154|O-02-0155|O-02-0156|O-02-0157|O-02-0158|O-02-0159|O-02-0160|O-02-0161|O-02-0162|O-02-0163|O-02-0164|O-02-0165|O-02-0166|O-02-0167,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0589,DECISIONS.md,1072,1075,ADR-BP02-003-R1,Decision,paragraph,mapped,O-02-0168|O-02-0169|O-02-0170|O-02-0171|O-02-0172|O-02-0173,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0590,DECISIONS.md,1077,1077,ADR-BP02-003-R1,Required fixtures,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U0591,DECISIONS.md,1079,1079,ADR-BP02-003-R1,Required fixtures,table,metadata,,case表头／separator；实际数据行均另映射
+MD-U0592,DECISIONS.md,1080,1080,ADR-BP02-003-R1,Required fixtures,table,metadata,,case表头／separator；实际数据行均另映射
+MD-U0593,DECISIONS.md,1081,1081,ADR-BP02-003-R1,Required fixtures,table,mapped,O-02-0868,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0594,DECISIONS.md,1082,1082,ADR-BP02-003-R1,Required fixtures,table,mapped,O-02-0869,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0595,DECISIONS.md,1083,1083,ADR-BP02-003-R1,Required fixtures,table,mapped,O-02-0870,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0596,DECISIONS.md,1084,1084,ADR-BP02-003-R1,Required fixtures,table,mapped,O-02-0871,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0597,DECISIONS.md,1085,1085,ADR-BP02-003-R1,Required fixtures,table,mapped,O-02-0872,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0598,DECISIONS.md,1086,1086,ADR-BP02-003-R1,Required fixtures,table,mapped,O-02-0873,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0599,DECISIONS.md,1088,1088,ADR-BP02-003-R1,Consequences,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U0600,DECISIONS.md,1090,1091,ADR-BP02-003-R1,Consequences,list,mapped,O-02-0796,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0601,DECISIONS.md,1092,1093,ADR-BP02-003-R1,Consequences,list,mapped,O-02-0778,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0602,DECISIONS.md,1094,1094,ADR-BP02-003-R1,Consequences,marker,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U0603,DECISIONS.md,1095,1095,ADR-BP02-004-R1,Consequences,marker,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U0604,DECISIONS.md,1096,1096,ADR-BP02-004-R1,Provider definition external service and binding references,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U0605,DECISIONS.md,1098,1098,ADR-BP02-004-R1,Provider definition external service and binding references,list,metadata,,有效ADR identity／语义owner metadata；不是把ADR架构owner直接当运行fact writer
+MD-U0606,DECISIONS.md,1099,1099,ADR-BP02-004-R1,Provider definition external service and binding references,list,metadata,,有效ADR identity／语义owner metadata；不是把ADR架构owner直接当运行fact writer
+MD-U0607,DECISIONS.md,1101,1101,ADR-BP02-004-R1,Context,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U0608,DECISIONS.md,1103,1107,ADR-BP02-004-R1,Context,paragraph,context,,对应ADR问题背景与既有domain边界；随后Decision/Consequence和case逐项映射，不作为另一个事实writer
+MD-U0609,DECISIONS.md,1109,1109,ADR-BP02-004-R1,Decision,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U0610,DECISIONS.md,1111,1117,ADR-BP02-004-R1,Decision,paragraph,mapped,O-02-0174|O-02-0175|O-02-0176|O-02-0177|O-02-0178|O-02-0179|O-02-0180|O-02-0181|O-02-0759|O-02-0760|O-02-0761,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0611,DECISIONS.md,1119,1123,ADR-BP02-004-R1,Decision,paragraph,mapped,O-02-0182|O-02-0183|O-02-0184|O-02-0185|O-02-0186|O-02-0187|O-02-0188|O-02-0189|O-02-0190,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0612,DECISIONS.md,1125,1131,ADR-BP02-004-R1,Decision,paragraph,mapped,O-02-0191|O-02-0192|O-02-0193|O-02-0194|O-02-0195|O-02-0196|O-02-0197|O-02-0198|O-02-0199|O-02-0200|O-02-0201|O-02-0202|O-02-0203|O-02-0204|O-02-0205|O-02-0206|O-02-0207|O-02-0208|O-02-0209|O-02-0210|O-02-0211,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0613,DECISIONS.md,1133,1138,ADR-BP02-004-R1,Decision,paragraph,mapped,O-02-0212,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0614,DECISIONS.md,1140,1140,ADR-BP02-004-R1,Required fixtures,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U0615,DECISIONS.md,1142,1142,ADR-BP02-004-R1,Required fixtures,table,metadata,,case表头／separator；实际数据行均另映射
+MD-U0616,DECISIONS.md,1143,1143,ADR-BP02-004-R1,Required fixtures,table,metadata,,case表头／separator；实际数据行均另映射
+MD-U0617,DECISIONS.md,1144,1144,ADR-BP02-004-R1,Required fixtures,table,mapped,O-02-0874,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0618,DECISIONS.md,1145,1145,ADR-BP02-004-R1,Required fixtures,table,mapped,O-02-0875,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0619,DECISIONS.md,1146,1146,ADR-BP02-004-R1,Required fixtures,table,mapped,O-02-0876,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0620,DECISIONS.md,1147,1147,ADR-BP02-004-R1,Required fixtures,table,mapped,O-02-0877,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0621,DECISIONS.md,1148,1148,ADR-BP02-004-R1,Required fixtures,table,mapped,O-02-0878,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0622,DECISIONS.md,1150,1150,ADR-BP02-004-R1,Consequences,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U0623,DECISIONS.md,1152,1153,ADR-BP02-004-R1,Consequences,list,mapped,O-02-0797,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0624,DECISIONS.md,1154,1155,ADR-BP02-004-R1,Consequences,list,mapped,O-02-0798,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0625,DECISIONS.md,1156,1156,ADR-BP02-004-R1,Consequences,marker,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U0626,DECISIONS.md,1157,1157,ADR-BP02-005-R1,Consequences,marker,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U0627,DECISIONS.md,1158,1158,ADR-BP02-005-R1,Artifact revision lineage lifecycle and delivery eligibility,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U0628,DECISIONS.md,1160,1160,ADR-BP02-005-R1,Artifact revision lineage lifecycle and delivery eligibility,list,metadata,,有效ADR identity／语义owner metadata；不是把ADR架构owner直接当运行fact writer
+MD-U0629,DECISIONS.md,1161,1161,ADR-BP02-005-R1,Artifact revision lineage lifecycle and delivery eligibility,list,metadata,,有效ADR identity／语义owner metadata；不是把ADR架构owner直接当运行fact writer
+MD-U0630,DECISIONS.md,1163,1163,ADR-BP02-005-R1,Context,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U0631,DECISIONS.md,1165,1169,ADR-BP02-005-R1,Context,paragraph,context,,对应ADR问题背景与既有domain边界；随后Decision/Consequence和case逐项映射，不作为另一个事实writer
+MD-U0632,DECISIONS.md,1171,1171,ADR-BP02-005-R1,Decision,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U0633,DECISIONS.md,1173,1180,ADR-BP02-005-R1,Decision,paragraph,mapped,O-02-0213|O-02-0214|O-02-0215|O-02-0216|O-02-0217|O-02-0220|O-02-0221|O-02-0222|O-02-0223|O-02-0225|O-02-0227|O-02-0228|O-02-0229|O-02-0230|O-02-0231|O-02-0232|O-02-0799,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0634,DECISIONS.md,1182,1187,ADR-BP02-005-R1,Decision,paragraph,mapped,O-02-0238|O-02-0239|O-02-0240|O-02-0241|O-02-0242|O-02-0243|O-02-0244|O-02-0245|O-02-0246|O-02-0247|O-02-0248|O-02-0249|O-02-0250|O-02-0251,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0635,DECISIONS.md,1189,1196,ADR-BP02-005-R1,Decision,paragraph,mapped,O-02-0252|O-02-0253|O-02-0254|O-02-0255|O-02-0256|O-02-0257|O-02-0258|O-02-0259|O-02-0260|O-02-0261|O-02-0262|O-02-0263|O-02-0264|O-02-0265|O-02-0266|O-02-0267|O-02-0268|O-02-0269|O-02-0270|O-02-0271|O-02-0272,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0636,DECISIONS.md,1198,1203,ADR-BP02-005-R1,Decision,paragraph,mapped,O-02-0273|O-02-0274|O-02-0275|O-02-0276|O-02-0277|O-02-0278|O-02-0279|O-02-0280|O-02-0281|O-02-0282|O-02-0283|O-02-0284|O-02-0285,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0637,DECISIONS.md,1205,1205,ADR-BP02-005-R1,Required fixtures,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U0638,DECISIONS.md,1207,1207,ADR-BP02-005-R1,Required fixtures,table,metadata,,case表头／separator；实际数据行均另映射
+MD-U0639,DECISIONS.md,1208,1208,ADR-BP02-005-R1,Required fixtures,table,metadata,,case表头／separator；实际数据行均另映射
+MD-U0640,DECISIONS.md,1209,1209,ADR-BP02-005-R1,Required fixtures,table,mapped,O-02-0879,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0641,DECISIONS.md,1210,1210,ADR-BP02-005-R1,Required fixtures,table,mapped,O-02-0880,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0642,DECISIONS.md,1211,1211,ADR-BP02-005-R1,Required fixtures,table,mapped,O-02-0881,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0643,DECISIONS.md,1212,1212,ADR-BP02-005-R1,Required fixtures,table,mapped,O-02-0882,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0644,DECISIONS.md,1213,1213,ADR-BP02-005-R1,Required fixtures,table,mapped,O-02-0883,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0645,DECISIONS.md,1214,1214,ADR-BP02-005-R1,Required fixtures,table,mapped,O-02-0884,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0646,DECISIONS.md,1216,1216,ADR-BP02-005-R1,Consequences,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U0647,DECISIONS.md,1218,1219,ADR-BP02-005-R1,Consequences,list,mapped,O-02-0800,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0648,DECISIONS.md,1220,1221,ADR-BP02-005-R1,Consequences,list,mapped,O-02-0800,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0649,DECISIONS.md,1222,1222,ADR-BP02-005-R1,Consequences,marker,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U0650,DECISIONS.md,1223,1223,ADR-BP02-006-R1,Consequences,marker,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U0651,DECISIONS.md,1224,1224,ADR-BP02-006-R1,Transformation operation lifecycle and semantic completion,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U0652,DECISIONS.md,1226,1226,ADR-BP02-006-R1,Transformation operation lifecycle and semantic completion,list,metadata,,有效ADR identity／语义owner metadata；不是把ADR架构owner直接当运行fact writer
+MD-U0653,DECISIONS.md,1227,1227,ADR-BP02-006-R1,Transformation operation lifecycle and semantic completion,list,metadata,,有效ADR identity／语义owner metadata；不是把ADR架构owner直接当运行fact writer
+MD-U0654,DECISIONS.md,1229,1229,ADR-BP02-006-R1,Context,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U0655,DECISIONS.md,1231,1236,ADR-BP02-006-R1,Context,paragraph,context,,对应ADR问题背景与既有domain边界；随后Decision/Consequence和case逐项映射，不作为另一个事实writer
+MD-U0656,DECISIONS.md,1238,1238,ADR-BP02-006-R1,Decision,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U0657,DECISIONS.md,1240,1247,ADR-BP02-006-R1,Decision,paragraph,mapped,O-02-0287|O-02-0288|O-02-0289|O-02-0290|O-02-0291|O-02-0292|O-02-0293|O-02-0294|O-02-0295|O-02-0296|O-02-0297|O-02-0298,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0658,DECISIONS.md,1249,1255,ADR-BP02-006-R1,Decision,paragraph,mapped,O-02-0299|O-02-0300|O-02-0301|O-02-0302|O-02-0303|O-02-0304|O-02-0305|O-02-0306|O-02-0307|O-02-0308|O-02-0309|O-02-0310|O-02-0311,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0659,DECISIONS.md,1257,1263,ADR-BP02-006-R1,Decision,paragraph,mapped,O-02-0312|O-02-0313|O-02-0314|O-02-0315|O-02-0316|O-02-0317|O-02-0318|O-02-0319|O-02-0320|O-02-0321|O-02-0322|O-02-0323|O-02-0324|O-02-0325,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0660,DECISIONS.md,1265,1271,ADR-BP02-006-R1,Decision,paragraph,mapped,O-02-0326|O-02-0327|O-02-0328|O-02-0329|O-02-0330|O-02-0331|O-02-0333|O-02-0334|O-02-0335|O-02-0336|O-02-0337|O-02-0338|O-02-0339|O-02-0340|O-02-0341|O-02-0342,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0661,DECISIONS.md,1273,1273,ADR-BP02-006-R1,Required fixtures,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U0662,DECISIONS.md,1275,1275,ADR-BP02-006-R1,Required fixtures,table,metadata,,case表头／separator；实际数据行均另映射
+MD-U0663,DECISIONS.md,1276,1276,ADR-BP02-006-R1,Required fixtures,table,metadata,,case表头／separator；实际数据行均另映射
+MD-U0664,DECISIONS.md,1277,1277,ADR-BP02-006-R1,Required fixtures,table,mapped,O-02-0885,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0665,DECISIONS.md,1278,1278,ADR-BP02-006-R1,Required fixtures,table,mapped,O-02-0886,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0666,DECISIONS.md,1279,1279,ADR-BP02-006-R1,Required fixtures,table,mapped,O-02-0887,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0667,DECISIONS.md,1280,1280,ADR-BP02-006-R1,Required fixtures,table,mapped,O-02-0888,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0668,DECISIONS.md,1281,1281,ADR-BP02-006-R1,Required fixtures,table,mapped,O-02-0889,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0669,DECISIONS.md,1282,1282,ADR-BP02-006-R1,Required fixtures,table,mapped,O-02-0890,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0670,DECISIONS.md,1284,1284,ADR-BP02-006-R1,Consequences,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U0671,DECISIONS.md,1286,1287,ADR-BP02-006-R1,Consequences,list,mapped,O-02-0801,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0672,DECISIONS.md,1288,1288,ADR-BP02-006-R1,Consequences,list,mapped,O-02-0801,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0673,DECISIONS.md,1289,1289,ADR-BP02-006-R1,Consequences,marker,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U0674,DECISIONS.md,1290,1290,ADR-BP02-007-R1,Consequences,marker,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U0675,DECISIONS.md,1291,1291,ADR-BP02-007-R1,Skill package content revision and executable-bearing classification,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U0676,DECISIONS.md,1293,1293,ADR-BP02-007-R1,Skill package content revision and executable-bearing classification,list,metadata,,有效ADR identity／语义owner metadata；不是把ADR架构owner直接当运行fact writer
+MD-U0677,DECISIONS.md,1294,1294,ADR-BP02-007-R1,Skill package content revision and executable-bearing classification,list,metadata,,有效ADR identity／语义owner metadata；不是把ADR架构owner直接当运行fact writer
+MD-U0678,DECISIONS.md,1296,1296,ADR-BP02-007-R1,Context,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U0679,DECISIONS.md,1298,1302,ADR-BP02-007-R1,Context,paragraph,context,,对应ADR问题背景与既有domain边界；随后Decision/Consequence和case逐项映射，不作为另一个事实writer
+MD-U0680,DECISIONS.md,1304,1304,ADR-BP02-007-R1,Decision,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U0681,DECISIONS.md,1306,1313,ADR-BP02-007-R1,Decision,paragraph,mapped,O-02-0343|O-02-0344|O-02-0345|O-02-0346|O-02-0347|O-02-0348|O-02-0349,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0682,DECISIONS.md,1315,1321,ADR-BP02-007-R1,Decision,paragraph,mapped,O-02-0350|O-02-0351|O-02-0352|O-02-0353|O-02-0354|O-02-0355|O-02-0356|O-02-0357|O-02-0358|O-02-0359|O-02-0360|O-02-0361|O-02-0362|O-02-0363|O-02-0364,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0683,DECISIONS.md,1323,1328,ADR-BP02-007-R1,Decision,paragraph,mapped,O-02-0365|O-02-0366|O-02-0367|O-02-0368|O-02-0369|O-02-0370|O-02-0371|O-02-0372|O-02-0373|O-02-0374|O-02-0375|O-02-0376|O-02-0377|O-02-0378|O-02-0379|O-02-0380|O-02-0381|O-02-0382|O-02-0383,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0684,DECISIONS.md,1330,1335,ADR-BP02-007-R1,Decision,paragraph,mapped,O-02-0384|O-02-0385|O-02-0386|O-02-0387|O-02-0388|O-02-0389|O-02-0390|O-02-0391|O-02-0392|O-02-0393|O-02-0394|O-02-0395|O-02-0396|O-02-0397|O-02-0398|O-02-0399|O-02-0400|O-02-0401|O-02-0402|O-02-0403|O-02-0404|O-02-0405|O-02-0406|O-02-0407|O-02-0408|O-02-0409|O-02-0410,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0685,DECISIONS.md,1337,1337,ADR-BP02-007-R1,Required fixtures,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U0686,DECISIONS.md,1339,1339,ADR-BP02-007-R1,Required fixtures,table,metadata,,case表头／separator；实际数据行均另映射
+MD-U0687,DECISIONS.md,1340,1340,ADR-BP02-007-R1,Required fixtures,table,metadata,,case表头／separator；实际数据行均另映射
+MD-U0688,DECISIONS.md,1341,1341,ADR-BP02-007-R1,Required fixtures,table,mapped,O-02-0891,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0689,DECISIONS.md,1342,1342,ADR-BP02-007-R1,Required fixtures,table,mapped,O-02-0892,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0690,DECISIONS.md,1343,1343,ADR-BP02-007-R1,Required fixtures,table,mapped,O-02-0893,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0691,DECISIONS.md,1344,1344,ADR-BP02-007-R1,Required fixtures,table,mapped,O-02-0894,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0692,DECISIONS.md,1345,1345,ADR-BP02-007-R1,Required fixtures,table,mapped,O-02-0895,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0693,DECISIONS.md,1346,1346,ADR-BP02-007-R1,Required fixtures,table,mapped,O-02-0896,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0694,DECISIONS.md,1348,1348,ADR-BP02-007-R1,Consequences,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U0695,DECISIONS.md,1350,1351,ADR-BP02-007-R1,Consequences,list,mapped,O-02-0779,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0696,DECISIONS.md,1352,1353,ADR-BP02-007-R1,Consequences,list,mapped,O-02-0802,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U0697,DECISIONS.md,1354,1354,ADR-BP02-007-R1,Consequences,marker,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U1295,DECISIONS.md,2999,2999,ADR-BP02R3-001-R1,Fixtures,marker,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U1296,DECISIONS.md,3000,3000,ADR-BP02R3-001-R1,"Module, Provider and Skill lifecycle",heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U1297,DECISIONS.md,3002,3002,ADR-BP02R3-001-R1,"Module, Provider and Skill lifecycle",list,metadata,,有效ADR identity／语义owner metadata；不是把ADR架构owner直接当运行fact writer
+MD-U1298,DECISIONS.md,3003,3003,ADR-BP02R3-001-R1,"Module, Provider and Skill lifecycle",list,metadata,,有效ADR identity／语义owner metadata；不是把ADR架构owner直接当运行fact writer
+MD-U1299,DECISIONS.md,3005,3005,ADR-BP02R3-001-R1,Context,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U1300,DECISIONS.md,3007,3009,ADR-BP02R3-001-R1,Context,paragraph,context,,ADR背景：先前有限边界需本member补充；不产生实现／成熟度或其他owner事实，实际Decision另逐项映射
+MD-U1301,DECISIONS.md,3011,3011,ADR-BP02R3-001-R1,Decision,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U1302,DECISIONS.md,3013,3013,ADR-BP02R3-001-R1,Decision,paragraph,mapped,O-02-0937|O-02-0938|O-02-0939|O-02-0940|O-02-0941|O-02-0942|O-02-0943|O-02-0944|O-02-0945|O-02-0946|O-02-0947|O-02-0948|O-02-0949,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U1303,DECISIONS.md,3015,3015,ADR-BP02R3-001-R1,Alternatives and tradeoffs,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U1304,DECISIONS.md,3017,3020,ADR-BP02R3-001-R1,Alternatives and tradeoffs,paragraph,mapped,O-02-0933,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U1305,DECISIONS.md,3022,3022,ADR-BP02R3-001-R1,Required checks,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U1306,DECISIONS.md,3024,3027,ADR-BP02R3-001-R1,Required checks,paragraph,mapped,O-02-0897|O-02-0898|O-02-0899|O-02-0900|O-02-0901|O-02-0902|O-02-0903|O-02-0904|O-02-0905,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U1307,DECISIONS.md,3028,3028,ADR-BP02R3-001-R1,Required checks,marker,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U1308,DECISIONS.md,3029,3029,ADR-BP02R3-002-R1,Required checks,marker,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U1309,DECISIONS.md,3030,3030,ADR-BP02R3-002-R1,Offering selection and semantic completion,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U1310,DECISIONS.md,3032,3032,ADR-BP02R3-002-R1,Offering selection and semantic completion,list,metadata,,有效ADR identity／语义owner metadata；不是把ADR架构owner直接当运行fact writer
+MD-U1311,DECISIONS.md,3033,3033,ADR-BP02R3-002-R1,Offering selection and semantic completion,list,metadata,,有效ADR identity／语义owner metadata；不是把ADR架构owner直接当运行fact writer
+MD-U1312,DECISIONS.md,3035,3035,ADR-BP02R3-002-R1,Context,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U1313,DECISIONS.md,3037,3039,ADR-BP02R3-002-R1,Context,paragraph,context,,ADR背景：先前有限边界需本member补充；不产生实现／成熟度或其他owner事实，实际Decision另逐项映射
+MD-U1314,DECISIONS.md,3041,3041,ADR-BP02R3-002-R1,Decision,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U1315,DECISIONS.md,3043,3043,ADR-BP02R3-002-R1,Decision,paragraph,mapped,O-02-0950|O-02-0951|O-02-0952|O-02-0953|O-02-0954|O-02-0955|O-02-0956,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U1316,DECISIONS.md,3045,3045,ADR-BP02R3-002-R1,Alternatives and tradeoffs,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U1317,DECISIONS.md,3047,3050,ADR-BP02R3-002-R1,Alternatives and tradeoffs,paragraph,mapped,O-02-0934,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U1318,DECISIONS.md,3052,3052,ADR-BP02R3-002-R1,Required checks,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U1319,DECISIONS.md,3054,3057,ADR-BP02R3-002-R1,Required checks,paragraph,mapped,O-02-0906|O-02-0907|O-02-0908|O-02-0909|O-02-0910|O-02-0911|O-02-0912|O-02-0913|O-02-0914,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U1320,DECISIONS.md,3058,3058,ADR-BP02R3-002-R1,Required checks,marker,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U1321,DECISIONS.md,3059,3059,ADR-BP02R3-003-R1,Required checks,marker,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U1322,DECISIONS.md,3060,3060,ADR-BP02R3-003-R1,"Directed test admission, qualification and formal governance",heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U1323,DECISIONS.md,3062,3062,ADR-BP02R3-003-R1,"Directed test admission, qualification and formal governance",list,metadata,,有效ADR identity／语义owner metadata；不是把ADR架构owner直接当运行fact writer
+MD-U1324,DECISIONS.md,3063,3063,ADR-BP02R3-003-R1,"Directed test admission, qualification and formal governance",list,metadata,,有效ADR identity／语义owner metadata；不是把ADR架构owner直接当运行fact writer
+MD-U1325,DECISIONS.md,3065,3065,ADR-BP02R3-003-R1,Context,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U1326,DECISIONS.md,3067,3069,ADR-BP02R3-003-R1,Context,paragraph,context,,ADR背景：先前有限边界需本member补充；不产生实现／成熟度或其他owner事实，实际Decision另逐项映射
+MD-U1327,DECISIONS.md,3071,3071,ADR-BP02R3-003-R1,Decision,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U1328,DECISIONS.md,3073,3073,ADR-BP02R3-003-R1,Decision,paragraph,mapped,O-02-0957|O-02-0958|O-02-0959|O-02-0960|O-02-0961|O-02-0962|O-02-0963|O-02-0964|O-02-0965|O-02-0966|O-02-0967|O-02-0968,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U1329,DECISIONS.md,3075,3075,ADR-BP02R3-003-R1,Alternatives and tradeoffs,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U1330,DECISIONS.md,3077,3080,ADR-BP02R3-003-R1,Alternatives and tradeoffs,paragraph,mapped,O-02-0935,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U1331,DECISIONS.md,3082,3082,ADR-BP02R3-003-R1,Required checks,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U1332,DECISIONS.md,3084,3087,ADR-BP02R3-003-R1,Required checks,paragraph,mapped,O-02-0915|O-02-0916|O-02-0917|O-02-0918|O-02-0919|O-02-0920|O-02-0921|O-02-0922|O-02-0923,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U1333,DECISIONS.md,3088,3088,ADR-BP02R3-003-R1,Required checks,marker,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U1334,DECISIONS.md,3089,3089,ADR-BP02R3-004-R1,Required checks,marker,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U1335,DECISIONS.md,3090,3090,ADR-BP02R3-004-R1,Explicit initial public target baseline and protocol-role boundary,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U1336,DECISIONS.md,3092,3092,ADR-BP02R3-004-R1,Explicit initial public target baseline and protocol-role boundary,list,metadata,,有效ADR identity／语义owner metadata；不是把ADR架构owner直接当运行fact writer
+MD-U1337,DECISIONS.md,3093,3093,ADR-BP02R3-004-R1,Explicit initial public target baseline and protocol-role boundary,list,metadata,,有效ADR identity／语义owner metadata；不是把ADR架构owner直接当运行fact writer
+MD-U1338,DECISIONS.md,3095,3095,ADR-BP02R3-004-R1,Context,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U1339,DECISIONS.md,3097,3099,ADR-BP02R3-004-R1,Context,paragraph,context,,ADR背景：先前有限边界需本member补充；不产生实现／成熟度或其他owner事实，实际Decision另逐项映射
+MD-U1340,DECISIONS.md,3101,3101,ADR-BP02R3-004-R1,Decision,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U1341,DECISIONS.md,3103,3103,ADR-BP02R3-004-R1,Decision,paragraph,mapped,O-02-0969|O-02-0970|O-02-0971|O-02-0972|O-02-0973|O-02-0974|O-02-0975,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U1342,DECISIONS.md,3105,3105,ADR-BP02R3-004-R1,Alternatives and tradeoffs,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U1343,DECISIONS.md,3107,3110,ADR-BP02R3-004-R1,Alternatives and tradeoffs,paragraph,mapped,O-02-0936,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U1344,DECISIONS.md,3112,3112,ADR-BP02R3-004-R1,Required checks,heading,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务
+MD-U1345,DECISIONS.md,3114,3117,ADR-BP02R3-004-R1,Required checks,paragraph,mapped,O-02-0924|O-02-0925|O-02-0926|O-02-0927|O-02-0928|O-02-0929|O-02-0930|O-02-0931|O-02-0932,逐字段／condition／禁止／case关联；只有确切同义/显式采用的member段才联合来源，不以多source扇出代替语义核验
+MD-U1346,DECISIONS.md,3118,3118,ADR-BP02R3-004-R1,Required checks,marker,metadata,,章节／canonical payload边界导航；当前包identity/grammar由已接受BP00规则核验，不是新事实义务

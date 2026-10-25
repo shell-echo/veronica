@@ -9,7 +9,7 @@
 
 现有完整r29分段2,813单位作为防漏导航。本片796单位中member00为151、member01为162、
 README为44、DECISIONS为439；包括9个有效BP00 ADR及全包声明metadata。逐源处置为
-578映射、177metadata、41context，1,038追溯行含75条待执行case要求和22条历史形态
+579映射、177metadata、40context，1,069追溯行含75条待执行case要求和23条历史形态
 适用性处置；均不是规范总义务数／已实现率。余BP02/BP03 1,187及BP04/BP05 582单位
 明确pending。BP01原248单位／1,105表行及C1三声明字节保持，Memory六项原阻塞保留。
 
@@ -33,7 +33,16 @@ TF00只作非权威报告，精确缺项后继不由本表命名补造。
 pending分区、C1三声明／BP01两表字节保持与git diff --check均通过。当前r29及17
 文件独立无Git导出按锁定包外信任核accepted消费均退出0；admitted runtime/tools
 版本和完整package metadata核对退出0。结构通过不能替代语义独立审查。case列均未执行；本片不改源码／Blueprint／锁，不重跑组件套件／Conformance，
-不新增Gate或性能结果。精确候选双审与必要finding结论待补，当前不宣称接受。
+不新增Gate或性能结果。首轮精确候选未接受：权威P1/P2/P3=0/3/2，语义0/3/0。反证为Tier反向面遗漏，
+package/acceptance source整组过宽与部分欠关联，旧r7七项误授r29的58/60取值，README
+remainder绑定错链、当前record精确路径与prior007-R1禁用未显式关联、复合失败叶及TF
+自报N/A缺项。主会话保持原源，系统重核全部package extra-source：逐predicate收窄
+真实授权条目并补通用保留不变量；r7计数单独historical，本地payload原则另映射。
+应用Tier连A01–A08，internal连B00–B20，persistent按C1连B01–B20原owner；未选Tier
+仅conditional治理，不虚构真实consumer。新增README remainder／当前noncanonical record
+locator／prior record-tuple不继承／007-R1禁止／TF self-report叶；拆Context三禁止、
+各失败分支durable知识成员及七项WO/root creation输出，并保留整体co-commit不变量。
+新增对应精确图与单缺项oracle断言；修正后结构检查另核，复审待完成，仍不宣称接受。
 
 ## 剩余风险与后继
 

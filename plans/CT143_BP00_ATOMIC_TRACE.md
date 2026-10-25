@@ -72,7 +72,7 @@ source↔atom↔surface无悬空，适用性／输出方向／原owner／case可
 baseline／输入漂移、越界或共享写入、无源扩义、混同writer、原子遗漏、未知适用性
 当豁免、旧示例当当前协议、必要review未关闭时停止受影响部分。范围／输入／验证
 实质变化先更新计划；架构意义缺口返上游owner。Rollback使用新的显式提交／索引
-切片，不改共享历史、不清理scratch。当前无实施偏差；发现后记录。
+切片，不改共享历史、不清理scratch。首轮独立双审发现来源图与细分粒度偏差，已先集中重核再修；范围／权威输入不变，详细反证和修正见CT143_REVIEW。
 C2仍开放，C3规范编码、C4迁移、C5成员发行／consumer、C6完整Conformance、C7合法
 Gate与Application仍未通过；BP01六项Memory具体writer阻塞保留。
 

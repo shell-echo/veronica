@@ -9,7 +9,7 @@ M00-U0007,00_ARCHITECTURE_BASELINE.md,17,17,,Revision content and authority,para
 M00-U0008,00_ARCHITECTURE_BASELINE.md,19,19,,Standalone snapshot boundary,heading,BP00/包metadata,bp00_metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
 M00-U0009,00_ARCHITECTURE_BASELINE.md,21,21,,Standalone snapshot boundary,paragraph,BP00/包metadata,bp00_mapped,O-00-1035,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
 M00-U0010,00_ARCHITECTURE_BASELINE.md,23,23,,Standalone snapshot boundary,paragraph,BP00/包metadata,bp00_mapped,O-00-0797|O-00-0798|O-00-0799|O-00-0800|O-00-0801|O-00-0802|O-00-0803|O-00-0804,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
-M00-U0011,00_ARCHITECTURE_BASELINE.md,25,25,,Standalone snapshot boundary,paragraph,BP00/包metadata,bp00_mapped,O-00-0871|O-00-0872|O-00-0873|O-00-0874|O-00-0875|O-00-0876|O-00-0877|O-00-0878|O-00-0879|O-00-0880|O-00-0881|O-00-0882|O-00-0883,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
+M00-U0011,00_ARCHITECTURE_BASELINE.md,25,25,,Standalone snapshot boundary,paragraph,BP00/包metadata,bp00_mapped,O-00-0871|O-00-0878,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
 M00-U0012,00_ARCHITECTURE_BASELINE.md,27,27,,Architectural invariants,heading,BP00/包metadata,bp00_metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
 M00-U0013,00_ARCHITECTURE_BASELINE.md,29,29,,Architectural invariants,list,BP00/包metadata,bp00_mapped,O-00-0005,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
 M00-U0014,00_ARCHITECTURE_BASELINE.md,30,30,,Architectural invariants,list,BP00/包metadata,bp00_mapped,O-00-0006,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
@@ -164,8 +164,8 @@ M01-U0011,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,20,20,,Logical context and fact
 M01-U0012,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,21,21,,Logical context and fact authority matrix,table,BP00/包metadata,bp00_mapped,O-00-0354|O-00-0355|O-00-0356|O-00-0357|O-00-0358|O-00-0359|O-00-0478,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
 M01-U0013,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,22,22,,Logical context and fact authority matrix,table,BP00/包metadata,bp00_mapped,O-00-0360|O-00-0361|O-00-0362|O-00-0363|O-00-0364|O-00-0365|O-00-0366|O-00-0367|O-00-0368|O-00-0369|O-00-0370,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
 M01-U0014,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,23,23,,Logical context and fact authority matrix,table,BP00/包metadata,bp00_mapped,O-00-0371|O-00-0372|O-00-0373|O-00-0374|O-00-0375|O-00-0376|O-00-0377|O-00-0477|O-00-0968|O-00-0969|O-00-0970|O-00-0971|O-00-0972|O-00-0973|O-00-0974|O-00-0975|O-00-0976|O-00-0977,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
-M01-U0015,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,24,24,,Logical context and fact authority matrix,table,BP00/包metadata,bp00_mapped,O-00-0378|O-00-0379|O-00-0380|O-00-0381|O-00-0382|O-00-0383|O-00-0384|O-00-0385|O-00-0386|O-00-0387|O-00-0388|O-00-0389|O-00-0390|O-00-0391|O-00-0968|O-00-0969|O-00-0970|O-00-0971|O-00-0972|O-00-0973|O-00-0974|O-00-0975|O-00-0976|O-00-0977,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
-M01-U0016,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,25,25,,Logical context and fact authority matrix,table,BP00/包metadata,bp00_mapped,O-00-0392|O-00-0393|O-00-0394|O-00-0395|O-00-0396|O-00-0397|O-00-0398|O-00-0399|O-00-0400|O-00-0401|O-00-0402|O-00-0403,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
+M01-U0015,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,24,24,,Logical context and fact authority matrix,table,BP00/包metadata,bp00_mapped,O-00-0378|O-00-0379|O-00-0380|O-00-0381|O-00-0382|O-00-0383|O-00-0384|O-00-0385|O-00-0386|O-00-0387|O-00-0388|O-00-0389|O-00-0390|O-00-0391|O-00-0968|O-00-0969|O-00-0970|O-00-0971|O-00-0972|O-00-0973|O-00-0974|O-00-0975|O-00-0976|O-00-0977|O-00-1063|O-00-1064|O-00-1065|O-00-1066|O-00-1067|O-00-1068|O-00-1069,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
+M01-U0016,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,25,25,,Logical context and fact authority matrix,table,BP00/包metadata,bp00_mapped,O-00-0392|O-00-0393|O-00-0394|O-00-0395|O-00-0396|O-00-0397|O-00-0398|O-00-0399|O-00-0400|O-00-0401|O-00-0402|O-00-0403|O-00-1046|O-00-1047,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
 M01-U0017,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,26,26,,Logical context and fact authority matrix,table,BP00/包metadata,bp00_mapped,O-00-0404|O-00-0405|O-00-0406|O-00-0407|O-00-0408|O-00-0409|O-00-0410|O-00-0411|O-00-0412|O-00-0413|O-00-0414,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
 M01-U0018,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,27,27,,Logical context and fact authority matrix,table,BP00/包metadata,bp00_mapped,O-00-0415|O-00-0416|O-00-0417|O-00-0418|O-00-0419|O-00-0420|O-00-0421|O-00-0422|O-00-0423|O-00-0424,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
 M01-U0019,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,28,28,,Logical context and fact authority matrix,table,BP00/包metadata,bp00_mapped,O-00-0425|O-00-0426|O-00-0427|O-00-0428|O-00-0429|O-00-0430|O-00-0431|O-00-0432|O-00-0433,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
@@ -198,16 +198,16 @@ M01-U0045,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,82,82,,Cross-context consistenc
 M01-U0046,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,84,84,,Failure convergence matrix,heading,BP00/包metadata,bp00_metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
 M01-U0047,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,86,86,,Failure convergence matrix,table,BP00/包metadata,bp00_metadata,,该表列名／separator；数据行逐项另外映射，表头不代替规范内容覆盖
 M01-U0048,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,87,87,,Failure convergence matrix,table,BP00/包metadata,bp00_metadata,,该表列名／separator；数据行逐项另外映射，表头不代替规范内容覆盖
-M01-U0049,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,88,88,,Failure convergence matrix,table,BP00/包metadata,bp00_mapped,O-00-0512|O-00-0513,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
-M01-U0050,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,89,89,,Failure convergence matrix,table,BP00/包metadata,bp00_mapped,O-00-0514|O-00-0515,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
-M01-U0051,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,90,90,,Failure convergence matrix,table,BP00/包metadata,bp00_mapped,O-00-0516|O-00-0517,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
-M01-U0052,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,91,91,,Failure convergence matrix,table,BP00/包metadata,bp00_mapped,O-00-0518|O-00-0519,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
-M01-U0053,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,92,92,,Failure convergence matrix,table,BP00/包metadata,bp00_mapped,O-00-0520|O-00-0521,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
-M01-U0054,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,93,93,,Failure convergence matrix,table,BP00/包metadata,bp00_mapped,O-00-0522|O-00-0523,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
-M01-U0055,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,94,94,,Failure convergence matrix,table,BP00/包metadata,bp00_mapped,O-00-0524|O-00-0525,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
-M01-U0056,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,95,95,,Failure convergence matrix,table,BP00/包metadata,bp00_mapped,O-00-0526|O-00-0527,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
-M01-U0057,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,96,96,,Failure convergence matrix,table,BP00/包metadata,bp00_mapped,O-00-0528|O-00-0529,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
-M01-U0058,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,97,97,,Failure convergence matrix,table,BP00/包metadata,bp00_mapped,O-00-0530|O-00-0531,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
+M01-U0049,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,88,88,,Failure convergence matrix,table,BP00/包metadata,bp00_mapped,O-00-0512|O-00-0513|O-00-1048,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
+M01-U0050,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,89,89,,Failure convergence matrix,table,BP00/包metadata,bp00_mapped,O-00-0514|O-00-0515|O-00-1049,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
+M01-U0051,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,90,90,,Failure convergence matrix,table,BP00/包metadata,bp00_mapped,O-00-0516|O-00-0517|O-00-1050|O-00-1051,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
+M01-U0052,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,91,91,,Failure convergence matrix,table,BP00/包metadata,bp00_mapped,O-00-0518|O-00-0519|O-00-1052|O-00-1053|O-00-1054,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
+M01-U0053,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,92,92,,Failure convergence matrix,table,BP00/包metadata,bp00_mapped,O-00-0520|O-00-0521|O-00-1055,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
+M01-U0054,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,93,93,,Failure convergence matrix,table,BP00/包metadata,bp00_mapped,O-00-0522|O-00-0523|O-00-1056,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
+M01-U0055,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,94,94,,Failure convergence matrix,table,BP00/包metadata,bp00_mapped,O-00-0524|O-00-0525|O-00-1057|O-00-1058,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
+M01-U0056,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,95,95,,Failure convergence matrix,table,BP00/包metadata,bp00_mapped,O-00-0526|O-00-0527|O-00-1059|O-00-1060,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
+M01-U0057,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,96,96,,Failure convergence matrix,table,BP00/包metadata,bp00_mapped,O-00-0528|O-00-0529|O-00-1061,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
+M01-U0058,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,97,97,,Failure convergence matrix,table,BP00/包metadata,bp00_mapped,O-00-0530|O-00-0531|O-00-1062,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
 M01-U0059,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,98,98,,Failure convergence matrix,table,BP00/包metadata,bp00_mapped,O-00-0532|O-00-0533,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
 M01-U0060,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,100,100,,Information layers,heading,BP00/包metadata,bp00_metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
 M01-U0061,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,102,102,,Information layers,table,BP00/包metadata,bp00_metadata,,该表列名／separator；数据行逐项另外映射，表头不代替规范内容覆盖
@@ -308,10 +308,10 @@ M01-U0155,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,213,213,,Phase boundaries,table
 M01-U0156,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,214,214,,Phase boundaries,table,BP00/包metadata,bp00_mapped,O-00-0732,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
 M01-U0157,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,216,216,,Phase boundaries,paragraph,BP00/包metadata,bp00_mapped,O-00-0733,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
 M01-U0158,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,218,218,,Technology Feasibility Track interface,heading,BP00/包metadata,bp00_metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
-M01-U0159,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,220,220,,Technology Feasibility Track interface,paragraph,BP00/包metadata,bp00_mapped,O-00-0957|O-00-0958|O-00-0959|O-00-0960|O-00-0961|O-00-0962|O-00-0963|O-00-0964|O-00-0965|O-00-0966|O-00-0967,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
-M01-U0160,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,222,226,,Technology Feasibility Track interface,code,BP00/包metadata,bp00_mapped,O-00-0957|O-00-0958|O-00-0959|O-00-0960|O-00-0961|O-00-0962|O-00-0963|O-00-0964|O-00-0965|O-00-0966|O-00-0967,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
-M01-U0161,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,228,228,,Technology Feasibility Track interface,paragraph,BP00/包metadata,bp00_mapped,O-00-0957|O-00-0958|O-00-0959|O-00-0960|O-00-0961|O-00-0962|O-00-0963|O-00-0964|O-00-0965|O-00-0966|O-00-0967,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
-M01-U0162,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,230,230,,Technology Feasibility Track interface,paragraph,BP00/包metadata,bp00_mapped,O-00-0957|O-00-0958|O-00-0959|O-00-0960|O-00-0961|O-00-0962|O-00-0963|O-00-0964|O-00-0965|O-00-0966|O-00-0967,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
+M01-U0159,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,220,220,,Technology Feasibility Track interface,paragraph,BP00/包metadata,bp00_mapped,O-00-0957,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
+M01-U0160,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,222,226,,Technology Feasibility Track interface,code,BP00/包metadata,bp00_mapped,O-00-0957,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
+M01-U0161,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,228,228,,Technology Feasibility Track interface,paragraph,BP00/包metadata,bp00_mapped,O-00-0958|O-00-0959|O-00-0960|O-00-0961|O-00-0962,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
+M01-U0162,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,230,230,,Technology Feasibility Track interface,paragraph,BP00/包metadata,bp00_mapped,O-00-0964|O-00-0965|O-00-0966|O-00-1045,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
 M02-U0001,02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md,1,1,,Agent Execution Context Workspace and Multi-agent Architecture,heading,BP01,bp01_metadata,,本片只完成分解／用例意图；逐行后继C3/C4/C5/C6或Blueprint-BP01，未执行用例
 M02-U0002,02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md,3,3,,Scope and authority,heading,BP01,bp01_metadata,,本片只完成分解／用例意图；逐行后继C3/C4/C5/C6或Blueprint-BP01，未执行用例
 M02-U0003,02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md,5,9,,Scope and authority,paragraph,BP01,bp01_mapped,O-01-0001,本片只完成分解／用例意图；逐行后继C3/C4/C5/C6或Blueprint-BP01，未执行用例
@@ -1487,22 +1487,22 @@ MD-U0204,DECISIONS.md,238,238,ADR-BP00-003-R2,Decision,paragraph,BP00/包metadat
 MD-U0205,DECISIONS.md,240,240,ADR-BP00-003-R2,Decision,list,BP00/包metadata,bp00_mapped,O-00-0900,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
 MD-U0206,DECISIONS.md,241,241,ADR-BP00-003-R2,Decision,list,BP00/包metadata,bp00_mapped,O-00-0901,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
 MD-U0207,DECISIONS.md,242,242,ADR-BP00-003-R2,Decision,list,BP00/包metadata,bp00_mapped,O-00-0902,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
-MD-U0208,DECISIONS.md,243,243,ADR-BP00-003-R2,Decision,list,BP00/包metadata,bp00_mapped,O-00-0903,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
+MD-U0208,DECISIONS.md,243,243,ADR-BP00-003-R2,Decision,list,BP00/包metadata,bp00_mapped,O-00-0903|O-00-1039,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
 MD-U0209,DECISIONS.md,244,244,ADR-BP00-003-R2,Decision,list,BP00/包metadata,bp00_mapped,O-00-0904,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
-MD-U0210,DECISIONS.md,245,245,ADR-BP00-003-R2,Decision,list,BP00/包metadata,bp00_mapped,O-00-0897|O-00-0898|O-00-0899,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
-MD-U0211,DECISIONS.md,247,247,ADR-BP00-003-R2,Decision,paragraph,BP00/包metadata,bp00_mapped,O-00-0853|O-00-0854|O-00-0855|O-00-0856|O-00-0857|O-00-0858|O-00-0859|O-00-0860|O-00-0861|O-00-0897|O-00-0898|O-00-0899,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
-MD-U0212,DECISIONS.md,249,249,ADR-BP00-003-R2,Decision,paragraph,BP00/包metadata,bp00_mapped,O-00-0853|O-00-0854|O-00-0855|O-00-0856|O-00-0857|O-00-0858|O-00-0859|O-00-0860|O-00-0861,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
-MD-U0213,DECISIONS.md,251,251,ADR-BP00-003-R2,Decision,list,BP00/包metadata,bp00_mapped,O-00-0853|O-00-0854|O-00-0855|O-00-0856|O-00-0857|O-00-0858|O-00-0859|O-00-0860|O-00-0861,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
+MD-U0210,DECISIONS.md,245,245,ADR-BP00-003-R2,Decision,list,BP00/包metadata,bp00_mapped,O-00-0897|O-00-0899,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
+MD-U0211,DECISIONS.md,247,247,ADR-BP00-003-R2,Decision,paragraph,BP00/包metadata,bp00_mapped,O-00-0856|O-00-0857|O-00-0858|O-00-0860|O-00-0898,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
+MD-U0212,DECISIONS.md,249,249,ADR-BP00-003-R2,Decision,paragraph,BP00/包metadata,bp00_mapped,O-00-0861,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
+MD-U0213,DECISIONS.md,251,251,ADR-BP00-003-R2,Decision,list,BP00/包metadata,bp00_mapped,O-00-0858,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
 MD-U0214,DECISIONS.md,252,252,ADR-BP00-003-R2,Decision,list,BP00/包metadata,bp00_mapped,O-00-0831,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
-MD-U0215,DECISIONS.md,253,253,ADR-BP00-003-R2,Decision,list,BP00/包metadata,bp00_mapped,O-00-0861,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
-MD-U0216,DECISIONS.md,254,254,ADR-BP00-003-R2,Decision,list,BP00/包metadata,bp00_mapped,O-00-0853|O-00-0854|O-00-0855|O-00-0856|O-00-0857|O-00-0858|O-00-0859|O-00-0860|O-00-0861,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
-MD-U0217,DECISIONS.md,256,256,ADR-BP00-003-R2,Decision,paragraph,BP00/包metadata,bp00_mapped,O-00-0871|O-00-0872|O-00-0873|O-00-0874|O-00-0875|O-00-0876|O-00-0877|O-00-0878|O-00-0879|O-00-0880|O-00-0881|O-00-0882|O-00-0883,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
-MD-U0218,DECISIONS.md,258,258,ADR-BP00-003-R2,Decision,list,BP00/包metadata,bp00_mapped,O-00-0871|O-00-0872|O-00-0873|O-00-0874|O-00-0875|O-00-0876|O-00-0877|O-00-0878|O-00-0879|O-00-0880|O-00-0881|O-00-0882|O-00-0883,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
-MD-U0219,DECISIONS.md,259,259,ADR-BP00-003-R2,Decision,list,BP00/包metadata,bp00_mapped,O-00-0871|O-00-0872|O-00-0873|O-00-0874|O-00-0875|O-00-0876|O-00-0877|O-00-0878|O-00-0879|O-00-0880|O-00-0881|O-00-0882|O-00-0883|O-00-0905,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
-MD-U0220,DECISIONS.md,260,260,ADR-BP00-003-R2,Decision,list,BP00/包metadata,bp00_mapped,O-00-0871|O-00-0872|O-00-0873|O-00-0874|O-00-0875|O-00-0876|O-00-0877|O-00-0878|O-00-0879|O-00-0880|O-00-0881|O-00-0882|O-00-0883,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
-MD-U0221,DECISIONS.md,261,261,ADR-BP00-003-R2,Decision,list,BP00/包metadata,bp00_mapped,O-00-0871|O-00-0872|O-00-0873|O-00-0874|O-00-0875|O-00-0876|O-00-0877|O-00-0878|O-00-0879|O-00-0880|O-00-0881|O-00-0882|O-00-0883,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
-MD-U0222,DECISIONS.md,262,262,ADR-BP00-003-R2,Decision,list,BP00/包metadata,bp00_mapped,O-00-0871|O-00-0872|O-00-0873|O-00-0874|O-00-0875|O-00-0876|O-00-0877|O-00-0878|O-00-0879|O-00-0880|O-00-0881|O-00-0882|O-00-0883,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
-MD-U0223,DECISIONS.md,264,264,ADR-BP00-003-R2,Decision,paragraph,BP00/包metadata,bp00_mapped,O-00-0871|O-00-0872|O-00-0873|O-00-0874|O-00-0875|O-00-0876|O-00-0877|O-00-0878|O-00-0879|O-00-0880|O-00-0881|O-00-0882|O-00-0883,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
+MD-U0215,DECISIONS.md,253,253,ADR-BP00-003-R2,Decision,list,BP00/包metadata,bp00_mapped,O-00-1039,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
+MD-U0216,DECISIONS.md,254,254,ADR-BP00-003-R2,Decision,list,BP00/包metadata,bp00_mapped,O-00-0861,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
+MD-U0217,DECISIONS.md,256,256,ADR-BP00-003-R2,Decision,paragraph,BP00/包metadata,bp00_mapped,O-00-0872|O-00-0899,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
+MD-U0218,DECISIONS.md,258,258,ADR-BP00-003-R2,Decision,list,BP00/包metadata,bp00_mapped,O-00-0871,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
+MD-U0219,DECISIONS.md,259,259,ADR-BP00-003-R2,Decision,list,BP00/包metadata,bp00_mapped,O-00-0872|O-00-0873|O-00-0874|O-00-0875|O-00-0876|O-00-0905,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
+MD-U0220,DECISIONS.md,260,260,ADR-BP00-003-R2,Decision,list,BP00/包metadata,bp00_mapped,O-00-0877,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
+MD-U0221,DECISIONS.md,261,261,ADR-BP00-003-R2,Decision,list,BP00/包metadata,bp00_mapped,O-00-0878|O-00-0879|O-00-0880|O-00-0881,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
+MD-U0222,DECISIONS.md,262,262,ADR-BP00-003-R2,Decision,list,BP00/包metadata,bp00_mapped,O-00-0882,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
+MD-U0223,DECISIONS.md,264,264,ADR-BP00-003-R2,Decision,paragraph,BP00/包metadata,bp00_mapped,O-00-0878|O-00-0879|O-00-0880|O-00-0883,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
 MD-U0224,DECISIONS.md,266,266,ADR-BP00-003-R2,Required fixtures,heading,BP00/包metadata,bp00_metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
 MD-U0225,DECISIONS.md,268,268,ADR-BP00-003-R2,Required fixtures,table,BP00/包metadata,bp00_metadata,,该表列名／separator；数据行逐项另外映射，表头不代替规范内容覆盖
 MD-U0226,DECISIONS.md,269,269,ADR-BP00-003-R2,Required fixtures,table,BP00/包metadata,bp00_metadata,,该表列名／separator；数据行逐项另外映射，表头不代替规范内容覆盖
@@ -1520,8 +1520,8 @@ MD-U0237,DECISIONS.md,280,280,ADR-BP00-003-R2,Required fixtures,table,BP00/包me
 MD-U0238,DECISIONS.md,282,282,ADR-BP00-003-R2,Consequences,heading,BP00/包metadata,bp00_metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
 MD-U0239,DECISIONS.md,284,284,ADR-BP00-003-R2,Consequences,list,BP00/包metadata,bp00_mapped,O-00-0805,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
 MD-U0240,DECISIONS.md,285,285,ADR-BP00-003-R2,Consequences,list,BP00/包metadata,bp00_mapped,O-00-0906,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
-MD-U0241,DECISIONS.md,286,286,ADR-BP00-003-R2,Consequences,list,BP00/包metadata,bp00_mapped,O-00-0871|O-00-0872|O-00-0873|O-00-0874|O-00-0875|O-00-0876|O-00-0877|O-00-0878|O-00-0879|O-00-0880|O-00-0881|O-00-0882|O-00-0883,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
-MD-U0242,DECISIONS.md,287,287,ADR-BP00-003-R2,Consequences,list,BP00/包metadata,bp00_mapped,O-00-0871|O-00-0872|O-00-0873|O-00-0874|O-00-0875|O-00-0876|O-00-0877|O-00-0878|O-00-0879|O-00-0880|O-00-0881|O-00-0882|O-00-0883,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
+MD-U0241,DECISIONS.md,286,286,ADR-BP00-003-R2,Consequences,list,BP00/包metadata,bp00_mapped,O-00-0883,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
+MD-U0242,DECISIONS.md,287,287,ADR-BP00-003-R2,Consequences,list,BP00/包metadata,bp00_mapped,O-00-0899,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
 MD-U0243,DECISIONS.md,288,288,ADR-BP00-003-R2,Consequences,marker,BP00/包metadata,bp00_metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
 MD-U0244,DECISIONS.md,289,289,ADR-BP00-004-R2,Consequences,marker,BP00/包metadata,bp00_metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
 MD-U0245,DECISIONS.md,290,290,ADR-BP00-004-R2,ADR-BP00-004: VCS-neutral and self-contained GateSubject boundary,heading,BP00/包metadata,bp00_metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
@@ -1570,8 +1570,8 @@ MD-U0287,DECISIONS.md,349,349,ADR-BP00-005-R2,ADR-BP00-005: One-way Technology F
 MD-U0288,DECISIONS.md,351,351,ADR-BP00-005-R2,Context,heading,BP00/包metadata,bp00_metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
 MD-U0289,DECISIONS.md,353,353,ADR-BP00-005-R2,Context,paragraph,BP00/包metadata,bp00_context,,TF00权威风险背景；具体owner/输入/报告/禁止/veto与适用阻塞另映射
 MD-U0290,DECISIONS.md,355,355,ADR-BP00-005-R2,Decision,heading,BP00/包metadata,bp00_metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
-MD-U0291,DECISIONS.md,357,357,ADR-BP00-005-R2,Decision,paragraph,BP00/包metadata,bp00_mapped,O-00-0957|O-00-0958|O-00-0959|O-00-0960|O-00-0961|O-00-0962|O-00-0963|O-00-0964|O-00-0965|O-00-0966|O-00-0967,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
-MD-U0292,DECISIONS.md,359,363,ADR-BP00-005-R2,Decision,code,BP00/包metadata,bp00_mapped,O-00-0957|O-00-0958|O-00-0959|O-00-0960|O-00-0961|O-00-0962|O-00-0963|O-00-0964|O-00-0965|O-00-0966|O-00-0967,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
+MD-U0291,DECISIONS.md,357,357,ADR-BP00-005-R2,Decision,paragraph,BP00/包metadata,bp00_mapped,O-00-0957,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
+MD-U0292,DECISIONS.md,359,363,ADR-BP00-005-R2,Decision,code,BP00/包metadata,bp00_mapped,O-00-0957,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
 MD-U0293,DECISIONS.md,365,365,ADR-BP00-005-R2,Decision,paragraph,BP00/包metadata,bp00_context,,字段／顺序／hypothesis清单引语；各后续要求已有独立字段／步骤行
 MD-U0294,DECISIONS.md,367,367,ADR-BP00-005-R2,Decision,list,BP00/包metadata,bp00_mapped,O-00-0941|O-00-0942,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
 MD-U0295,DECISIONS.md,368,368,ADR-BP00-005-R2,Decision,list,BP00/包metadata,bp00_mapped,O-00-0943|O-00-0944,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
@@ -1611,8 +1611,8 @@ MD-U0328,DECISIONS.md,414,414,ADR-BP00-006-R2,Decision,list,BP00/包metadata,bp0
 MD-U0329,DECISIONS.md,415,415,ADR-BP00-006-R2,Decision,list,BP00/包metadata,bp00_mapped,O-00-0908,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
 MD-U0330,DECISIONS.md,416,416,ADR-BP00-006-R2,Decision,list,BP00/包metadata,bp00_mapped,O-00-0909,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
 MD-U0331,DECISIONS.md,417,417,ADR-BP00-006-R2,Decision,list,BP00/包metadata,bp00_mapped,O-00-0910,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
-MD-U0332,DECISIONS.md,418,418,ADR-BP00-006-R2,Decision,list,BP00/包metadata,bp00_mapped,O-00-0871,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
-MD-U0333,DECISIONS.md,419,419,ADR-BP00-006-R2,Decision,list,BP00/包metadata,bp00_mapped,O-00-0884|O-00-0885|O-00-0886,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
+MD-U0332,DECISIONS.md,418,418,ADR-BP00-006-R2,Decision,list,BP00/包metadata,bp00_mapped,O-00-0871|O-00-0872|O-00-0873|O-00-0874|O-00-0875|O-00-0878|O-00-0879|O-00-0880|O-00-0899|O-00-1041,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
+MD-U0333,DECISIONS.md,419,419,ADR-BP00-006-R2,Decision,list,BP00/包metadata,bp00_mapped,O-00-0886,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
 MD-U0334,DECISIONS.md,420,420,ADR-BP00-006-R2,Decision,list,BP00/包metadata,bp00_mapped,O-00-1038,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
 MD-U0335,DECISIONS.md,422,422,ADR-BP00-006-R2,Supersession,heading,BP00/包metadata,bp00_metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
 MD-U0336,DECISIONS.md,424,424,ADR-BP00-006-R2,Supersession,paragraph,BP00/包metadata,bp00_mapped,O-00-0911,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
@@ -1631,7 +1631,7 @@ MD-U0348,DECISIONS.md,441,441,ADR-BP00-006-R2,Required fixtures,table,BP00/包me
 MD-U0349,DECISIONS.md,442,442,ADR-BP00-006-R2,Required fixtures,table,BP00/包metadata,bp00_mapped,O-00-0914,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
 MD-U0350,DECISIONS.md,444,444,ADR-BP00-006-R2,Consequences,heading,BP00/包metadata,bp00_metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
 MD-U0351,DECISIONS.md,446,446,ADR-BP00-006-R2,Consequences,list,BP00/包metadata,bp00_mapped,O-00-0915,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
-MD-U0352,DECISIONS.md,447,447,ADR-BP00-006-R2,Consequences,list,BP00/包metadata,bp00_mapped,O-00-0878|O-00-0879|O-00-0880,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
+MD-U0352,DECISIONS.md,447,447,ADR-BP00-006-R2,Consequences,list,BP00/包metadata,bp00_mapped,O-00-0872,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
 MD-U0353,DECISIONS.md,448,448,ADR-BP00-006-R2,Consequences,list,BP00/包metadata,bp00_mapped,O-00-0916,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
 MD-U0354,DECISIONS.md,449,449,ADR-BP00-006-R2,Consequences,list,BP00/包metadata,bp00_mapped,O-00-0917,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
 MD-U0355,DECISIONS.md,450,450,ADR-BP00-006-R2,Consequences,marker,BP00/包metadata,bp00_metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
@@ -1640,16 +1640,16 @@ MD-U0357,DECISIONS.md,452,452,ADR-BP00-007-R2,ADR-BP00-007: Explicit standalone 
 MD-U0358,DECISIONS.md,454,454,ADR-BP00-007-R2,ADR-BP00-007: Explicit standalone Blueprint snapshots,list,BP00/包metadata,bp00_metadata,,有效ADR显式identity／owner metadata；identity一致性／不可重绑／唯一payload在package义务中逐项约束
 MD-U0359,DECISIONS.md,455,455,ADR-BP00-007-R2,ADR-BP00-007: Explicit standalone Blueprint snapshots,list,BP00/包metadata,bp00_metadata,,有效ADR显式identity／owner metadata；identity一致性／不可重绑／唯一payload在package义务中逐项约束
 MD-U0360,DECISIONS.md,457,457,ADR-BP00-007-R2,Context,heading,BP00/包metadata,bp00_metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
-MD-U0361,DECISIONS.md,459,459,ADR-BP00-007-R2,Context,paragraph,BP00/包metadata,bp00_context,,独立快照协议背景／旧形态比较；早期候选与base不是当前输入；现行008-R4规则另完整分解
+MD-U0361,DECISIONS.md,459,459,ADR-BP00-007-R2,Context,paragraph,BP00/包metadata,bp00_mapped,O-00-1044,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
 MD-U0362,DECISIONS.md,461,461,ADR-BP00-007-R2,Decision,heading,BP00/包metadata,bp00_metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
 MD-U0363,DECISIONS.md,463,463,ADR-BP00-007-R2,Decision,paragraph,BP00/包metadata,bp00_mapped,O-00-0918,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
-MD-U0364,DECISIONS.md,465,465,ADR-BP00-007-R2,Decision,list,BP00/包metadata,bp00_mapped,O-00-0793|O-00-0807,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
+MD-U0364,DECISIONS.md,465,465,ADR-BP00-007-R2,Decision,list,BP00/包metadata,bp00_mapped,O-00-0793|O-00-0794|O-00-0795|O-00-0796|O-00-0797|O-00-0798|O-00-0799|O-00-0800|O-00-0801|O-00-0802|O-00-0803|O-00-0804|O-00-0805|O-00-0806|O-00-0807|O-00-0808,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
 MD-U0365,DECISIONS.md,466,466,ADR-BP00-007-R2,Decision,list,BP00/包metadata,bp00_mapped,O-00-0919,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
 MD-U0366,DECISIONS.md,467,467,ADR-BP00-007-R2,Decision,list,BP00/包metadata,bp00_mapped,O-00-0920,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
 MD-U0367,DECISIONS.md,468,468,ADR-BP00-007-R2,Decision,list,BP00/包metadata,bp00_mapped,O-00-0921,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
-MD-U0368,DECISIONS.md,469,469,ADR-BP00-007-R2,Decision,list,BP00/包metadata,bp00_mapped,O-00-0869|O-00-0870,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
-MD-U0369,DECISIONS.md,470,470,ADR-BP00-007-R2,Decision,list,BP00/包metadata,bp00_mapped,O-00-0878|O-00-0879|O-00-0880,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
-MD-U0370,DECISIONS.md,471,471,ADR-BP00-007-R2,Decision,list,BP00/包metadata,bp00_mapped,O-00-0884|O-00-0885|O-00-0886,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
+MD-U0368,DECISIONS.md,469,469,ADR-BP00-007-R2,Decision,list,BP00/包metadata,bp00_mapped,O-00-1042|O-00-1043,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
+MD-U0369,DECISIONS.md,470,470,ADR-BP00-007-R2,Decision,list,BP00/包metadata,bp00_mapped,O-00-0871|O-00-0872|O-00-0873|O-00-0874|O-00-0875|O-00-0878|O-00-0879|O-00-0880,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
+MD-U0370,DECISIONS.md,471,471,ADR-BP00-007-R2,Decision,list,BP00/包metadata,bp00_mapped,O-00-0886,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
 MD-U0371,DECISIONS.md,473,473,ADR-BP00-007-R2,Alternatives and evidence,heading,BP00/包metadata,bp00_metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
 MD-U0372,DECISIONS.md,475,475,ADR-BP00-007-R2,Alternatives and evidence,paragraph,BP00/包metadata,bp00_context,,独立快照协议背景／旧形态比较；早期候选与base不是当前输入；现行008-R4规则另完整分解
 MD-U0373,DECISIONS.md,477,477,ADR-BP00-007-R2,Required fixtures,heading,BP00/包metadata,bp00_metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
@@ -1665,9 +1665,9 @@ MD-U0382,DECISIONS.md,487,487,ADR-BP00-007-R2,Required fixtures,table,BP00/包me
 MD-U0383,DECISIONS.md,488,488,ADR-BP00-007-R2,Required fixtures,table,BP00/包metadata,bp00_mapped,O-00-1022,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
 MD-U0384,DECISIONS.md,489,489,ADR-BP00-007-R2,Required fixtures,table,BP00/包metadata,bp00_mapped,O-00-1023,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
 MD-U0385,DECISIONS.md,491,491,ADR-BP00-007-R2,Consequences,heading,BP00/包metadata,bp00_metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
-MD-U0386,DECISIONS.md,493,493,ADR-BP00-007-R2,Consequences,list,BP00/包metadata,bp00_mapped,O-00-0884|O-00-0885|O-00-0886,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
-MD-U0387,DECISIONS.md,494,494,ADR-BP00-007-R2,Consequences,list,BP00/包metadata,bp00_mapped,O-00-0897|O-00-0898|O-00-0899,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
-MD-U0388,DECISIONS.md,495,495,ADR-BP00-007-R2,Consequences,list,BP00/包metadata,bp00_mapped,O-00-0878|O-00-0879|O-00-0880,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
+MD-U0386,DECISIONS.md,493,493,ADR-BP00-007-R2,Consequences,list,BP00/包metadata,bp00_mapped,O-00-0885,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
+MD-U0387,DECISIONS.md,494,494,ADR-BP00-007-R2,Consequences,list,BP00/包metadata,bp00_mapped,O-00-0897|O-00-0898,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
+MD-U0388,DECISIONS.md,495,495,ADR-BP00-007-R2,Consequences,list,BP00/包metadata,bp00_mapped,O-00-0872,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
 MD-U0389,DECISIONS.md,496,496,ADR-BP00-007-R2,Consequences,marker,BP00/包metadata,bp00_metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
 MD-U0390,DECISIONS.md,497,497,ADR-BP00-008-R4,Consequences,marker,BP00/包metadata,bp00_metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
 MD-U0391,DECISIONS.md,498,498,ADR-BP00-008-R4,ADR-BP00-008: Generic standalone successor snapshot protocol,heading,BP00/包metadata,bp00_metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
@@ -1682,10 +1682,10 @@ MD-U0399,DECISIONS.md,525,532,ADR-BP00-008-R4,Decision,list,BP00/包metadata,bp0
 MD-U0400,DECISIONS.md,533,541,ADR-BP00-008-R4,Decision,list,BP00/包metadata,bp00_mapped,O-00-0821|O-00-0822|O-00-0823|O-00-0824|O-00-0825|O-00-0826|O-00-0827|O-00-0828|O-00-0829|O-00-0830|O-00-0831,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
 MD-U0401,DECISIONS.md,542,549,ADR-BP00-008-R4,Decision,list,BP00/包metadata,bp00_mapped,O-00-0832|O-00-0833|O-00-0834|O-00-0835|O-00-0836|O-00-0837|O-00-0838|O-00-0839|O-00-0840|O-00-0841|O-00-0842|O-00-0843|O-00-0844|O-00-0845|O-00-0846,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
 MD-U0402,DECISIONS.md,550,562,ADR-BP00-008-R4,Decision,list,BP00/包metadata,bp00_mapped,O-00-0847|O-00-0848|O-00-0849|O-00-0850|O-00-0851|O-00-0852|O-00-0869|O-00-0870,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
-MD-U0403,DECISIONS.md,563,578,ADR-BP00-008-R4,Decision,list,BP00/包metadata,bp00_mapped,O-00-0853|O-00-0854|O-00-0855|O-00-0856|O-00-0857|O-00-0858|O-00-0859|O-00-0860|O-00-0861,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
+MD-U0403,DECISIONS.md,563,578,ADR-BP00-008-R4,Decision,list,BP00/包metadata,bp00_mapped,O-00-0853|O-00-0854|O-00-0855|O-00-0856|O-00-0857|O-00-0858|O-00-0859|O-00-0860|O-00-1043,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
 MD-U0404,DECISIONS.md,579,588,ADR-BP00-008-R4,Decision,list,BP00/包metadata,bp00_mapped,O-00-0862|O-00-0863|O-00-0864|O-00-0865|O-00-0866|O-00-0867|O-00-0868,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
 MD-U0405,DECISIONS.md,589,600,ADR-BP00-008-R4,Decision,list,BP00/包metadata,bp00_mapped,O-00-0887|O-00-0888|O-00-0889|O-00-0890|O-00-0891|O-00-0892|O-00-0893|O-00-0894|O-00-0895|O-00-0896,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
-MD-U0406,DECISIONS.md,601,607,ADR-BP00-008-R4,Decision,list,BP00/包metadata,bp00_mapped,O-00-0871|O-00-0872|O-00-0873|O-00-0874|O-00-0875|O-00-0876|O-00-0877|O-00-0878|O-00-0879|O-00-0880|O-00-0881|O-00-0882|O-00-0883,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
+MD-U0406,DECISIONS.md,601,607,ADR-BP00-008-R4,Decision,list,BP00/包metadata,bp00_mapped,O-00-0871|O-00-0872|O-00-0873|O-00-0874|O-00-0875|O-00-0878|O-00-0879|O-00-0880|O-00-0882,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
 MD-U0407,DECISIONS.md,608,613,ADR-BP00-008-R4,Decision,list,BP00/包metadata,bp00_mapped,O-00-0884|O-00-0885|O-00-0886,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
 MD-U0408,DECISIONS.md,615,615,ADR-BP00-008-R4,Alternatives and evidence,heading,BP00/包metadata,bp00_metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
 MD-U0409,DECISIONS.md,617,621,ADR-BP00-008-R4,Alternatives and evidence,paragraph,BP00/包metadata,bp00_context,,独立快照协议背景／旧形态比较；早期候选与base不是当前输入；现行008-R4规则另完整分解
@@ -1705,8 +1705,8 @@ MD-U0422,DECISIONS.md,636,636,ADR-BP00-008-R4,Required fixtures,table,BP00/包me
 MD-U0423,DECISIONS.md,637,637,ADR-BP00-008-R4,Required fixtures,table,BP00/包metadata,bp00_mapped,O-00-1034,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
 MD-U0424,DECISIONS.md,639,639,ADR-BP00-008-R4,Consequences,heading,BP00/包metadata,bp00_metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
 MD-U0425,DECISIONS.md,641,642,ADR-BP00-008-R4,Consequences,list,BP00/包metadata,bp00_mapped,O-00-0351,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
-MD-U0426,DECISIONS.md,643,644,ADR-BP00-008-R4,Consequences,list,BP00/包metadata,bp00_mapped,O-00-0897|O-00-0898|O-00-0899,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
-MD-U0427,DECISIONS.md,645,645,ADR-BP00-008-R4,Consequences,list,BP00/包metadata,bp00_mapped,O-00-0878|O-00-0879|O-00-0880,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
+MD-U0426,DECISIONS.md,643,644,ADR-BP00-008-R4,Consequences,list,BP00/包metadata,bp00_mapped,O-00-0897|O-00-0898,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
+MD-U0427,DECISIONS.md,645,645,ADR-BP00-008-R4,Consequences,list,BP00/包metadata,bp00_mapped,O-00-0872,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
 MD-U0428,DECISIONS.md,646,646,ADR-BP00-008-R4,Consequences,marker,BP00/包metadata,bp00_metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
 MD-U0429,DECISIONS.md,647,647,ADR-BP01-001-R1,Consequences,marker,BP01,bp01_metadata,,本片只完成分解／用例意图；逐行后继C3/C4/C5/C6或Blueprint-BP01，未执行用例
 MD-U0430,DECISIONS.md,648,648,ADR-BP01-001-R1,WorkflowRun disposition and execution authority,heading,BP01,bp01_metadata,,本片只完成分解／用例意图；逐行后继C3/C4/C5/C6或Blueprint-BP01，未执行用例
@@ -2684,7 +2684,7 @@ MD-U1401,DECISIONS.md,3242,3242,ADR-BP00-009-R1,Admission to execution sole-writ
 MD-U1402,DECISIONS.md,3243,3243,ADR-BP00-009-R1,Admission to execution sole-writer interface,list,BP00/包metadata,bp00_metadata,,有效ADR显式identity／owner metadata；identity一致性／不可重绑／唯一payload在package义务中逐项约束
 MD-U1403,DECISIONS.md,3245,3245,ADR-BP00-009-R1,Decision,heading,BP00/包metadata,bp00_metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
 MD-U1404,DECISIONS.md,3247,3251,ADR-BP00-009-R1,Decision,paragraph,BP00/包metadata,bp00_mapped,O-00-0968|O-00-0969|O-00-0970,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
-MD-U1405,DECISIONS.md,3253,3258,ADR-BP00-009-R1,Decision,paragraph,BP00/包metadata,bp00_mapped,O-00-0971|O-00-0972|O-00-0973|O-00-0974|O-00-0975,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
+MD-U1405,DECISIONS.md,3253,3258,ADR-BP00-009-R1,Decision,paragraph,BP00/包metadata,bp00_mapped,O-00-0971|O-00-0972|O-00-0973|O-00-0974|O-00-0975|O-00-1063|O-00-1064|O-00-1065|O-00-1066|O-00-1067|O-00-1068|O-00-1069,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
 MD-U1406,DECISIONS.md,3260,3263,ADR-BP00-009-R1,Decision,paragraph,BP00/包metadata,bp00_mapped,O-00-0978,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
 MD-U1407,DECISIONS.md,3265,3265,ADR-BP00-009-R1,Required cases,heading,BP00/包metadata,bp00_metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
 MD-U1408,DECISIONS.md,3267,3271,ADR-BP00-009-R1,Required cases,paragraph,BP00/包metadata,bp00_mapped,O-00-0976|O-00-0977,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
@@ -2788,27 +2788,27 @@ MR-U0017,README.md,33,33,,Reading order,list,BP00/包metadata,bp00_context,,显�
 MR-U0018,README.md,34,34,,Reading order,list,BP00/包metadata,bp00_context,,显式阅读导航；canonical membership与顺序由README metadata的完整十五key规则核验，domain payload另归其分区
 MR-U0019,README.md,35,35,,Reading order,list,BP00/包metadata,bp00_context,,显式阅读导航；canonical membership与顺序由README metadata的完整十五key规则核验，domain payload另归其分区
 MR-U0020,README.md,37,37,,Snapshot metadata,heading,BP00/包metadata,bp00_metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
-MR-U0021,README.md,39,40,,Snapshot metadata,paragraph,BP00/包metadata,bp00_mapped,O-00-0821|O-00-0822|O-00-0823|O-00-0824|O-00-0825|O-00-0826|O-00-0827|O-00-0828|O-00-0829|O-00-0830|O-00-0831,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
+MR-U0021,README.md,39,40,,Snapshot metadata,paragraph,BP00/包metadata,bp00_mapped,O-00-0821,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
 MR-U0022,README.md,42,42,,Snapshot metadata,marker,BP00/包metadata,bp00_metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
-MR-U0023,README.md,43,67,,Snapshot metadata,code,BP00/包metadata,bp00_mapped,O-00-0821|O-00-0822|O-00-0823|O-00-0824|O-00-0825|O-00-0826|O-00-0827|O-00-0828|O-00-0829|O-00-0830|O-00-0831,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
+MR-U0023,README.md,43,67,,Snapshot metadata,code,BP00/包metadata,bp00_mapped,O-00-0825|O-00-0826|O-00-0827|O-00-0828|O-00-0829|O-00-1039,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
 MR-U0024,README.md,68,68,,Snapshot metadata,marker,BP00/包metadata,bp00_metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
-MR-U0025,README.md,70,74,,Snapshot metadata,paragraph,BP00/包metadata,bp00_mapped,O-00-0897|O-00-0898|O-00-0899|O-00-1037,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
+MR-U0025,README.md,70,74,,Snapshot metadata,paragraph,BP00/包metadata,bp00_mapped,O-00-0897|O-00-0899|O-00-1037,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
 MR-U0026,README.md,76,76,,Explicit selection and portable resolution,heading,BP00/包metadata,bp00_metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
-MR-U0027,README.md,78,84,,Explicit selection and portable resolution,paragraph,BP00/包metadata,bp00_mapped,O-00-0793|O-00-0794|O-00-0795|O-00-0796,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
-MR-U0028,README.md,86,90,,Explicit selection and portable resolution,paragraph,BP00/包metadata,bp00_mapped,O-00-0805|O-00-0806|O-00-0807|O-00-0808,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
-MR-U0029,README.md,92,97,,Explicit selection and portable resolution,paragraph,BP00/包metadata,bp00_mapped,O-00-0797|O-00-0798|O-00-0799|O-00-0800|O-00-0801|O-00-0802|O-00-0803|O-00-0804|O-00-0805|O-00-0806|O-00-0807|O-00-0808|O-00-0809|O-00-0810|O-00-0811|O-00-0812|O-00-0813|O-00-0814|O-00-0815|O-00-0816|O-00-0817|O-00-0818|O-00-0819|O-00-0820,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
+MR-U0027,README.md,78,84,,Explicit selection and portable resolution,paragraph,BP00/包metadata,bp00_mapped,O-00-0793|O-00-0794|O-00-0795|O-00-0796|O-00-0805|O-00-0806|O-00-0807,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
+MR-U0028,README.md,86,90,,Explicit selection and portable resolution,paragraph,BP00/包metadata,bp00_mapped,O-00-0805|O-00-0806|O-00-0807,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
+MR-U0029,README.md,92,97,,Explicit selection and portable resolution,paragraph,BP00/包metadata,bp00_mapped,O-00-0797|O-00-0798|O-00-0799|O-00-0800|O-00-0801|O-00-0802|O-00-0803|O-00-0804|O-00-0808|O-00-0809|O-00-0810|O-00-0811|O-00-0812|O-00-0813|O-00-0814|O-00-0815|O-00-0816|O-00-0817|O-00-0818|O-00-0819|O-00-0820,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
 MR-U0030,README.md,99,99,,Metadata and canonical Digest,heading,BP00/包metadata,bp00_metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
-MR-U0031,README.md,101,108,,Metadata and canonical Digest,paragraph,BP00/包metadata,bp00_mapped,O-00-0821|O-00-0822|O-00-0823|O-00-0824|O-00-0825|O-00-0826|O-00-0827|O-00-0828|O-00-0829|O-00-0830|O-00-0831,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
-MR-U0032,README.md,110,112,,Metadata and canonical Digest,paragraph,BP00/包metadata,bp00_mapped,O-00-0821|O-00-0822|O-00-0823|O-00-0824|O-00-0825|O-00-0826|O-00-0827|O-00-0828|O-00-0829|O-00-0830|O-00-0831|O-00-0832|O-00-0833|O-00-0834|O-00-0835|O-00-0836,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
-MR-U0033,README.md,114,116,,Metadata and canonical Digest,code,BP00/包metadata,bp00_mapped,O-00-0821|O-00-0822|O-00-0823|O-00-0824|O-00-0825|O-00-0826|O-00-0827|O-00-0828|O-00-0829|O-00-0830|O-00-0831,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
+MR-U0031,README.md,101,108,,Metadata and canonical Digest,paragraph,BP00/包metadata,bp00_mapped,O-00-0821|O-00-0822|O-00-0823|O-00-0824|O-00-0825|O-00-0826|O-00-0827|O-00-0828|O-00-0829|O-00-0830,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
+MR-U0032,README.md,110,112,,Metadata and canonical Digest,paragraph,BP00/包metadata,bp00_mapped,O-00-0831|O-00-0832|O-00-0833|O-00-0834,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
+MR-U0033,README.md,114,116,,Metadata and canonical Digest,code,BP00/包metadata,bp00_mapped,O-00-0831,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
 MR-U0034,README.md,118,118,,Metadata and canonical Digest,paragraph,BP00/包metadata,bp00_context,,仅引出README唯一self-reference替换值；原/替换字节块已关联精确sentinel义务
-MR-U0035,README.md,120,122,,Metadata and canonical Digest,code,BP00/包metadata,bp00_mapped,O-00-0821|O-00-0822|O-00-0823|O-00-0824|O-00-0825|O-00-0826|O-00-0827|O-00-0828|O-00-0829|O-00-0830|O-00-0831,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
-MR-U0036,README.md,124,125,,Metadata and canonical Digest,paragraph,BP00/包metadata,bp00_mapped,O-00-0832|O-00-0833|O-00-0834|O-00-0835|O-00-0836,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
+MR-U0035,README.md,120,122,,Metadata and canonical Digest,code,BP00/包metadata,bp00_mapped,O-00-0831,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
+MR-U0036,README.md,124,125,,Metadata and canonical Digest,paragraph,BP00/包metadata,bp00_mapped,O-00-0835|O-00-1039,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
 MR-U0037,README.md,127,136,,Metadata and canonical Digest,code,BP00/包metadata,bp00_mapped,O-00-0837|O-00-0838|O-00-0839|O-00-0840|O-00-0841|O-00-0842|O-00-0843|O-00-0844,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
-MR-U0038,README.md,138,141,,Metadata and canonical Digest,paragraph,BP00/包metadata,bp00_mapped,O-00-0832|O-00-0833|O-00-0834|O-00-0835|O-00-0836|O-00-0845|O-00-0846,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
+MR-U0038,README.md,138,141,,Metadata and canonical Digest,paragraph,BP00/包metadata,bp00_mapped,O-00-0836|O-00-0845|O-00-0846,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
 MR-U0039,README.md,143,143,,Local effective ADR snapshot,heading,BP00/包metadata,bp00_metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
-MR-U0040,README.md,145,150,,Local effective ADR snapshot,paragraph,BP00/包metadata,bp00_mapped,O-00-0847|O-00-0848|O-00-0849|O-00-0850|O-00-0851|O-00-0852|O-00-0853|O-00-0854|O-00-0855|O-00-0856|O-00-0857|O-00-0858|O-00-0859|O-00-0860|O-00-0861|O-00-0862|O-00-0863|O-00-0864|O-00-0865|O-00-0866|O-00-0867|O-00-0868,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
-MR-U0041,README.md,152,157,,Local effective ADR snapshot,paragraph,BP00/包metadata,bp00_mapped,O-00-0862|O-00-0863|O-00-0864|O-00-0865|O-00-0866|O-00-0867|O-00-0868|O-00-0869|O-00-0870,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
+MR-U0040,README.md,145,150,,Local effective ADR snapshot,paragraph,BP00/包metadata,bp00_mapped,O-00-0847|O-00-0848|O-00-0849|O-00-0850|O-00-0851|O-00-0852|O-00-0862|O-00-0863|O-00-0864|O-00-0865|O-00-0866|O-00-0867|O-00-0868|O-00-0869|O-00-0870|O-00-1043,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
+MR-U0041,README.md,152,157,,Local effective ADR snapshot,paragraph,BP00/包metadata,bp00_mapped,O-00-0869|O-00-0870,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
 MR-U0042,README.md,159,159,,Candidate and acceptance boundary,heading,BP00/包metadata,bp00_metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
-MR-U0043,README.md,161,168,,Candidate and acceptance boundary,paragraph,BP00/包metadata,bp00_mapped,O-00-0871|O-00-0872|O-00-0873|O-00-0874|O-00-0875|O-00-0876|O-00-0877|O-00-0878|O-00-0879|O-00-0880|O-00-0881|O-00-0882|O-00-0883,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
-MR-U0044,README.md,170,174,,Candidate and acceptance boundary,paragraph,BP00/包metadata,bp00_mapped,O-00-0871|O-00-0872|O-00-0873|O-00-0874|O-00-0875|O-00-0876|O-00-0877|O-00-0878|O-00-0879|O-00-0880|O-00-0881|O-00-0882|O-00-0883|O-00-0884|O-00-0885|O-00-0886,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
+MR-U0043,README.md,161,168,,Candidate and acceptance boundary,paragraph,BP00/包metadata,bp00_mapped,O-00-0871|O-00-0872|O-00-0873|O-00-0874|O-00-0875|O-00-1040,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过
+MR-U0044,README.md,170,174,,Candidate and acceptance boundary,paragraph,BP00/包metadata,bp00_mapped,O-00-0871|O-00-0886,C3/C4/C5/C6/C7按关联义务继续；本片仅源分解，非实现／Gate通过

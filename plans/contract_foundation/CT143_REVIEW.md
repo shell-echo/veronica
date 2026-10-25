@@ -9,7 +9,7 @@
 
 现有完整r29分段2,813单位作为防漏导航。本片796单位中member00为151、member01为162、
 README为44、DECISIONS为439；包括9个有效BP00 ADR及全包声明metadata。逐源处置为
-579映射、177metadata、40context，1,069追溯行含75条待执行case要求和23条历史形态
+579映射、177metadata、40context，1,075追溯行含75条待执行case要求和24条历史形态
 适用性处置；均不是规范总义务数／已实现率。余BP02/BP03 1,187及BP04/BP05 582单位
 明确pending。BP01原248单位／1,105表行及C1三声明字节保持，Memory六项原阻塞保留。
 
@@ -50,3 +50,14 @@ locator／prior record-tuple不继承／007-R1禁止／TF self-report叶；拆Co
 consumer、C4唯一实现与r29迁移、C5发行闭包／支持绑定、C6同输入全Conformance、C7合法
 实际Gate及Application均未通过。下一独立计划BP02/BP03，之后BP04/BP05；不恢复清理
 局部模型无限追加。只有本片审查通过后才收口BP00，并按授权提交推送核真实远端。
+
+第二轮集中修正前，复审仍未接受：权威0/2/1、语义0/3/0。主要首轮finding已关闭，
+剩余为旧007 tuple条目仍误授新protocol/具体当前path、旧006 selector禁止欠关联，
+absence被durable模板误建record及Inbox state被收窄为disposition。主会话按确切共同
+子句修正：selector与applicability分开，r7专属path单独historical；tuple、通用root/key
+解析与原文明确禁止才共享source，r29新grammar仍仅008/当前README授权。base/history
+与sibling分叶，old006目录/Git/registry/current/latest selector禁止有据关联。no-success、
+claim absent/reserved、no-eligible改为原owner可核的negative-state guard，不要求专门
+absence fact；reserved才绑定真实record，未知保持阻塞。Inbox恢复完整state及pending/
+claimed、applied、unknown分支，duplicate只一次apply。新增精确source/role断言通过；
+完整1,069行草案在这些集中修正后为1,075行，当前复审待完成，不称case实际执行。

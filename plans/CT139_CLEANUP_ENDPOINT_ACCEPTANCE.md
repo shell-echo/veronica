@@ -119,7 +119,10 @@ Preserve reviewable state; rollback via a new explicit commit/indexed slice, nev
 rewrite shared history. No scope deviation. Initial validation was stopped during setup before any test
 method after main and independent review found an unbounded source-file read before
 the existing1MiB check. The corrected loader reads at most1MiB+1 before rejecting;
-old interrupted results are preserved and excluded. Corrected validation/review pending. Physical
+old interrupted results are preserved and excluded. A second setup-only run was stopped before any method to give own reads the
+native read/handling/policy/purpose/sharing predicates rather than command
+predicates, with five independent denial assertions added to the original method.
+Both interrupted rounds remain excluded. Corrected validation/review pending. Physical
 producer/authentication/currentness, durable claim and endpoint coverage/fence/effect
 ordering, runtime raw evidence and Resource consumption, orphan closure/reuse,
 publication/recovery and performance remain independent successors.

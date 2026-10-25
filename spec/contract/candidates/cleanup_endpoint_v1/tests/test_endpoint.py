@@ -79,6 +79,10 @@ class EndpointTests(unittest.TestCase):
             payload['allowed']=False;denied=c.record('cleanup-endpoint-authorization',c.digest([e.VERSION,payload]),payload)
             if not read:bad['authorization']=denied
             self.reject(owner,dispatch,resource,bad,**({'read':denied} if read else {}))
+        for name in r.READ_PREDICATES:
+            payload=owner.read_payload(event);payload['predicates'][name]=False
+            denied=c.record('cleanup-endpoint-authorization',c.digest([e.VERSION,payload]),payload)
+            self.reject(owner,dispatch,resource,event,read=denied)
         for name in sorted(e.READS):
             reads=self.proofs(dispatch,resource);row=reads[name];row['payload']['allowed']=False
             if name!='dispatch':

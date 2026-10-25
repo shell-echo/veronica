@@ -162,7 +162,8 @@ class Model:
     def read_payload(self, body):
         payload = self.command_payload(body)
         payload.update(command=c.digest([VERSION, 'read', body]), watermark=copy.deepcopy(self._watermark),
-            accepted=copy.deepcopy(self._accepted), fence=copy.deepcopy(self._fence))
+            accepted=copy.deepcopy(self._accepted), fence=copy.deepcopy(self._fence),
+            predicates={name: True for name in r.READ_PREDICATES})
         return payload
 
     def _guard(self, row, expected):

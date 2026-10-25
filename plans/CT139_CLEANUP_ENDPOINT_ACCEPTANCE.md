@@ -116,7 +116,10 @@ independent authority, lost evidence, false physical/grant/coverage claim, forei
 mutation, wrong owner, circular dependency, budget bypass, scope expansion or
 unclosed required finding. Update this indexed plan before changed scope/inputs.
 Preserve reviewable state; rollback via a new explicit commit/indexed slice, never
-rewrite shared history. No deviation yet; validation/review pending. Physical
+rewrite shared history. No scope deviation. Initial validation was stopped during setup before any test
+method after main and independent review found an unbounded source-file read before
+the existing1MiB check. The corrected loader reads at most1MiB+1 before rejecting;
+old interrupted results are preserved and excluded. Corrected validation/review pending. Physical
 producer/authentication/currentness, durable claim and endpoint coverage/fence/effect
 ordering, runtime raw evidence and Resource consumption, orphan closure/reuse,
 publication/recovery and performance remain independent successors.

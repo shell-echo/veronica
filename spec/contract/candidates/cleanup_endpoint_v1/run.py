@@ -17,7 +17,8 @@ EXPECTED_TESTS = 6
 def subject_bytes(path):
     if any(p.is_symlink() for p in (path, *path.parents)) or not path.is_file():
         raise RuntimeError('CT139 source path')
-    raw = path.read_bytes()
+    with path.open('rb') as stream:
+        raw = stream.read(1048577)
     if len(raw) > 1048576:
         raise RuntimeError('CT139 source bound')
     return raw

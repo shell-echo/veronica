@@ -1,0 +1,797 @@
+unit_id,source_member,start_line,end_line,adr_id,section,kind,disposition,obligation_ids,reason
+M00-U0001,00_ARCHITECTURE_BASELINE.md,1,1,,Architecture Baseline,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+M00-U0002,00_ARCHITECTURE_BASELINE.md,3,3,,Revision content and authority,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+M00-U0003,00_ARCHITECTURE_BASELINE.md,5,5,,Revision content and authority,paragraph,mapped,O-00-0001,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0004,00_ARCHITECTURE_BASELINE.md,7,7,,Revision content and authority,paragraph,mapped,O-00-0002,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0005,00_ARCHITECTURE_BASELINE.md,9,9,,Revision content and authority,paragraph,context,,引出紧随的权威顺序／词汇／lineage／负例；实际规则与表行已逐项映射
+M00-U0006,00_ARCHITECTURE_BASELINE.md,11,15,,Revision content and authority,code,mapped,O-00-0003,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0007,00_ARCHITECTURE_BASELINE.md,17,17,,Revision content and authority,paragraph,mapped,O-00-0004,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0008,00_ARCHITECTURE_BASELINE.md,19,19,,Standalone snapshot boundary,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+M00-U0009,00_ARCHITECTURE_BASELINE.md,21,21,,Standalone snapshot boundary,paragraph,mapped,O-00-1035,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0010,00_ARCHITECTURE_BASELINE.md,23,23,,Standalone snapshot boundary,paragraph,mapped,O-00-0797|O-00-0798|O-00-0799|O-00-0800|O-00-0801|O-00-0802|O-00-0803|O-00-0804,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0011,00_ARCHITECTURE_BASELINE.md,25,25,,Standalone snapshot boundary,paragraph,mapped,O-00-0871|O-00-0872|O-00-0873|O-00-0874|O-00-0875|O-00-0876|O-00-0877|O-00-0878|O-00-0879|O-00-0880|O-00-0881|O-00-0882|O-00-0883,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0012,00_ARCHITECTURE_BASELINE.md,27,27,,Architectural invariants,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+M00-U0013,00_ARCHITECTURE_BASELINE.md,29,29,,Architectural invariants,list,mapped,O-00-0005,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0014,00_ARCHITECTURE_BASELINE.md,30,30,,Architectural invariants,list,mapped,O-00-0006,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0015,00_ARCHITECTURE_BASELINE.md,31,31,,Architectural invariants,list,mapped,O-00-0007,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0016,00_ARCHITECTURE_BASELINE.md,32,32,,Architectural invariants,list,mapped,O-00-0008,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0017,00_ARCHITECTURE_BASELINE.md,33,33,,Architectural invariants,list,mapped,O-00-0009,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0018,00_ARCHITECTURE_BASELINE.md,34,34,,Architectural invariants,list,mapped,O-00-0010,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0019,00_ARCHITECTURE_BASELINE.md,35,35,,Architectural invariants,list,mapped,O-00-0011,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0020,00_ARCHITECTURE_BASELINE.md,36,36,,Architectural invariants,list,mapped,O-00-0012,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0021,00_ARCHITECTURE_BASELINE.md,37,37,,Architectural invariants,list,mapped,O-00-0013,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0022,00_ARCHITECTURE_BASELINE.md,39,39,,System and authority boundary,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+M00-U0023,00_ARCHITECTURE_BASELINE.md,41,41,,System and authority boundary,table,metadata,,该表列名／separator；数据行逐项另外映射，表头不代替规范内容覆盖
+M00-U0024,00_ARCHITECTURE_BASELINE.md,42,42,,System and authority boundary,table,metadata,,该表列名／separator；数据行逐项另外映射，表头不代替规范内容覆盖
+M00-U0025,00_ARCHITECTURE_BASELINE.md,43,43,,System and authority boundary,table,mapped,O-00-0014|O-00-0015,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0026,00_ARCHITECTURE_BASELINE.md,44,44,,System and authority boundary,table,mapped,O-00-0016|O-00-0017,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0027,00_ARCHITECTURE_BASELINE.md,45,45,,System and authority boundary,table,mapped,O-00-0018|O-00-0019,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0028,00_ARCHITECTURE_BASELINE.md,46,46,,System and authority boundary,table,mapped,O-00-0020|O-00-0021,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0029,00_ARCHITECTURE_BASELINE.md,47,47,,System and authority boundary,table,mapped,O-00-0022|O-00-0023,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0030,00_ARCHITECTURE_BASELINE.md,49,49,,System and authority boundary,paragraph,mapped,O-00-0024,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0031,00_ARCHITECTURE_BASELINE.md,51,51,,Project concept audit,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+M00-U0032,00_ARCHITECTURE_BASELINE.md,53,53,,Project concept audit,paragraph,context,,引出紧随的权威顺序／词汇／lineage／负例；实际规则与表行已逐项映射
+M00-U0033,00_ARCHITECTURE_BASELINE.md,55,55,,Project concept audit,list,mapped,O-00-0025,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0034,00_ARCHITECTURE_BASELINE.md,56,56,,Project concept audit,list,mapped,O-00-0026,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0035,00_ARCHITECTURE_BASELINE.md,57,57,,Project concept audit,list,mapped,O-00-0027,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0036,00_ARCHITECTURE_BASELINE.md,58,58,,Project concept audit,list,mapped,O-00-0028,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0037,00_ARCHITECTURE_BASELINE.md,59,59,,Project concept audit,list,mapped,O-00-0029,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0038,00_ARCHITECTURE_BASELINE.md,61,61,,Project concept audit,paragraph,mapped,O-00-0030,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0039,00_ARCHITECTURE_BASELINE.md,63,63,,Project concept audit,table,metadata,,该表列名／separator；数据行逐项另外映射，表头不代替规范内容覆盖
+M00-U0040,00_ARCHITECTURE_BASELINE.md,64,64,,Project concept audit,table,metadata,,该表列名／separator；数据行逐项另外映射，表头不代替规范内容覆盖
+M00-U0041,00_ARCHITECTURE_BASELINE.md,65,65,,Project concept audit,table,mapped,O-00-0031|O-00-0032,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0042,00_ARCHITECTURE_BASELINE.md,66,66,,Project concept audit,table,mapped,O-00-0033|O-00-0034,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0043,00_ARCHITECTURE_BASELINE.md,67,67,,Project concept audit,table,mapped,O-00-0035|O-00-0036,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0044,00_ARCHITECTURE_BASELINE.md,68,68,,Project concept audit,table,mapped,O-00-0037|O-00-0038,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0045,00_ARCHITECTURE_BASELINE.md,69,69,,Project concept audit,table,mapped,O-00-0039|O-00-0040,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0046,00_ARCHITECTURE_BASELINE.md,70,70,,Project concept audit,table,mapped,O-00-0041|O-00-0042,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0047,00_ARCHITECTURE_BASELINE.md,71,71,,Project concept audit,table,mapped,O-00-0043|O-00-0044,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0048,00_ARCHITECTURE_BASELINE.md,72,72,,Project concept audit,table,mapped,O-00-0045|O-00-0046,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0049,00_ARCHITECTURE_BASELINE.md,73,73,,Project concept audit,table,mapped,O-00-0047|O-00-0048,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0050,00_ARCHITECTURE_BASELINE.md,74,74,,Project concept audit,table,mapped,O-00-0049|O-00-0050,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0051,00_ARCHITECTURE_BASELINE.md,75,75,,Project concept audit,table,mapped,O-00-0051|O-00-0052,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0052,00_ARCHITECTURE_BASELINE.md,76,76,,Project concept audit,table,mapped,O-00-0053|O-00-0054,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0053,00_ARCHITECTURE_BASELINE.md,77,77,,Project concept audit,table,mapped,O-00-0055|O-00-0056,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0054,00_ARCHITECTURE_BASELINE.md,78,78,,Project concept audit,table,mapped,O-00-0057|O-00-0058,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0055,00_ARCHITECTURE_BASELINE.md,79,79,,Project concept audit,table,mapped,O-00-0059|O-00-0060,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0056,00_ARCHITECTURE_BASELINE.md,80,80,,Project concept audit,table,mapped,O-00-0061|O-00-0062,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0057,00_ARCHITECTURE_BASELINE.md,81,81,,Project concept audit,table,mapped,O-00-0063|O-00-0064,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0058,00_ARCHITECTURE_BASELINE.md,82,82,,Project concept audit,table,mapped,O-00-0065|O-00-0066,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0059,00_ARCHITECTURE_BASELINE.md,83,83,,Project concept audit,table,mapped,O-00-0067|O-00-0068,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0060,00_ARCHITECTURE_BASELINE.md,84,84,,Project concept audit,table,mapped,O-00-0069|O-00-0070,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0061,00_ARCHITECTURE_BASELINE.md,85,85,,Project concept audit,table,mapped,O-00-0071|O-00-0072,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0062,00_ARCHITECTURE_BASELINE.md,86,86,,Project concept audit,table,mapped,O-00-0073|O-00-0074,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0063,00_ARCHITECTURE_BASELINE.md,87,87,,Project concept audit,table,mapped,O-00-0075|O-00-0076,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0064,00_ARCHITECTURE_BASELINE.md,88,88,,Project concept audit,table,mapped,O-00-0077|O-00-0078|O-00-0079,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0065,00_ARCHITECTURE_BASELINE.md,89,89,,Project concept audit,table,mapped,O-00-0080|O-00-0081,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0066,00_ARCHITECTURE_BASELINE.md,90,90,,Project concept audit,table,mapped,O-00-0082|O-00-0083|O-00-0084|O-00-0085|O-00-0086|O-00-0087,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0067,00_ARCHITECTURE_BASELINE.md,91,91,,Project concept audit,table,mapped,O-00-0088|O-00-0089|O-00-0090|O-00-0091|O-00-0092|O-00-0093,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0068,00_ARCHITECTURE_BASELINE.md,92,92,,Project concept audit,table,mapped,O-00-0094|O-00-0095|O-00-0096|O-00-0097|O-00-0098|O-00-0099|O-00-0100,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0069,00_ARCHITECTURE_BASELINE.md,93,93,,Project concept audit,table,mapped,O-00-0101|O-00-0102|O-00-0103|O-00-0104|O-00-0105|O-00-0106|O-00-0107|O-00-0108|O-00-0109,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0070,00_ARCHITECTURE_BASELINE.md,94,94,,Project concept audit,table,mapped,O-00-0110|O-00-0111,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0071,00_ARCHITECTURE_BASELINE.md,95,95,,Project concept audit,table,mapped,O-00-0112|O-00-0113,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0072,00_ARCHITECTURE_BASELINE.md,96,96,,Project concept audit,table,mapped,O-00-0114|O-00-0115|O-00-0116|O-00-0117|O-00-0118|O-00-0119,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0073,00_ARCHITECTURE_BASELINE.md,97,97,,Project concept audit,table,mapped,O-00-0120|O-00-0121,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0074,00_ARCHITECTURE_BASELINE.md,98,98,,Project concept audit,table,mapped,O-00-0122|O-00-0123,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0075,00_ARCHITECTURE_BASELINE.md,99,99,,Project concept audit,table,mapped,O-00-0124|O-00-0125,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0076,00_ARCHITECTURE_BASELINE.md,100,100,,Project concept audit,table,mapped,O-00-0126|O-00-0127|O-00-0128|O-00-0129|O-00-0130|O-00-0131|O-00-0132,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0077,00_ARCHITECTURE_BASELINE.md,101,101,,Project concept audit,table,mapped,O-00-0133|O-00-0134|O-00-0135|O-00-0136|O-00-0137|O-00-0138,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0078,00_ARCHITECTURE_BASELINE.md,102,102,,Project concept audit,table,mapped,O-00-0139|O-00-0140|O-00-0141|O-00-0142|O-00-0143|O-00-0144,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0079,00_ARCHITECTURE_BASELINE.md,103,103,,Project concept audit,table,mapped,O-00-0145|O-00-0146|O-00-0147,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0080,00_ARCHITECTURE_BASELINE.md,104,104,,Project concept audit,table,mapped,O-00-0148|O-00-0149|O-00-0150|O-00-0151|O-00-0152|O-00-0153|O-00-0154,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0081,00_ARCHITECTURE_BASELINE.md,105,105,,Project concept audit,table,mapped,O-00-0155|O-00-0156|O-00-0157|O-00-0158|O-00-0159|O-00-0160|O-00-0161|O-00-0162|O-00-0163,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0082,00_ARCHITECTURE_BASELINE.md,106,106,,Project concept audit,table,mapped,O-00-0164|O-00-0165|O-00-0166|O-00-0167|O-00-0168,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0083,00_ARCHITECTURE_BASELINE.md,107,107,,Project concept audit,table,mapped,O-00-0169|O-00-0170|O-00-0171|O-00-0172|O-00-0173|O-00-0174,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0084,00_ARCHITECTURE_BASELINE.md,108,108,,Project concept audit,table,mapped,O-00-0175|O-00-0176|O-00-0177|O-00-0178|O-00-0179,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0085,00_ARCHITECTURE_BASELINE.md,109,109,,Project concept audit,table,mapped,O-00-0180|O-00-0181|O-00-0182|O-00-0183|O-00-0184|O-00-0185,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0086,00_ARCHITECTURE_BASELINE.md,110,110,,Project concept audit,table,mapped,O-00-0186|O-00-0187|O-00-0188|O-00-0189|O-00-0190|O-00-0191,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0087,00_ARCHITECTURE_BASELINE.md,111,111,,Project concept audit,table,mapped,O-00-0192|O-00-0193|O-00-0194|O-00-0195,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0088,00_ARCHITECTURE_BASELINE.md,112,112,,Project concept audit,table,mapped,O-00-0196|O-00-0197,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0089,00_ARCHITECTURE_BASELINE.md,113,113,,Project concept audit,table,mapped,O-00-0198|O-00-0199|O-00-0200|O-00-0201,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0090,00_ARCHITECTURE_BASELINE.md,114,114,,Project concept audit,table,mapped,O-00-0202|O-00-0203|O-00-0204,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0091,00_ARCHITECTURE_BASELINE.md,115,115,,Project concept audit,table,mapped,O-00-0205|O-00-0206|O-00-0207|O-00-0208|O-00-0209|O-00-0210|O-00-0211|O-00-0212|O-00-0213|O-00-0214|O-00-0215,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0092,00_ARCHITECTURE_BASELINE.md,116,116,,Project concept audit,table,mapped,O-00-0216|O-00-0217|O-00-0218|O-00-0219|O-00-0220|O-00-0221|O-00-0222|O-00-0223|O-00-0224|O-00-0225|O-00-0226,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0093,00_ARCHITECTURE_BASELINE.md,117,117,,Project concept audit,table,mapped,O-00-0227|O-00-0228|O-00-0229|O-00-0230|O-00-0231|O-00-0232|O-00-0233|O-00-0234|O-00-0235|O-00-0236|O-00-0237|O-00-0238,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0094,00_ARCHITECTURE_BASELINE.md,118,118,,Project concept audit,table,mapped,O-00-0239|O-00-0240|O-00-0241|O-00-0242|O-00-0243|O-00-0244|O-00-0245|O-00-0246|O-00-0247,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0095,00_ARCHITECTURE_BASELINE.md,119,119,,Project concept audit,table,mapped,O-00-0248|O-00-0249|O-00-0250|O-00-0251,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0096,00_ARCHITECTURE_BASELINE.md,121,121,,Identity spaces,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+M00-U0097,00_ARCHITECTURE_BASELINE.md,123,123,,Identity spaces,paragraph,mapped,O-00-0252,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0098,00_ARCHITECTURE_BASELINE.md,125,125,,Common canonical rules,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+M00-U0099,00_ARCHITECTURE_BASELINE.md,127,127,,Common canonical rules,paragraph,mapped,O-00-0253|O-00-0254|O-00-0255|O-00-0256|O-00-0257|O-00-0258|O-00-0259|O-00-0260,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0100,00_ARCHITECTURE_BASELINE.md,129,129,,Common canonical rules,paragraph,mapped,O-00-0261|O-00-0262|O-00-0263|O-00-0264|O-00-0265|O-00-0266|O-00-0267|O-00-0268|O-00-0269,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0101,00_ARCHITECTURE_BASELINE.md,131,131,,Common canonical rules,table,metadata,,该表列名／separator；数据行逐项另外映射，表头不代替规范内容覆盖
+M00-U0102,00_ARCHITECTURE_BASELINE.md,132,132,,Common canonical rules,table,metadata,,该表列名／separator；数据行逐项另外映射，表头不代替规范内容覆盖
+M00-U0103,00_ARCHITECTURE_BASELINE.md,133,133,,Common canonical rules,table,mapped,O-00-0270|O-00-0271|O-00-0272|O-00-0273,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0104,00_ARCHITECTURE_BASELINE.md,134,134,,Common canonical rules,table,mapped,O-00-0274|O-00-0275|O-00-0276|O-00-0277,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0105,00_ARCHITECTURE_BASELINE.md,135,135,,Common canonical rules,table,mapped,O-00-0278|O-00-0279|O-00-0280|O-00-0281,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0106,00_ARCHITECTURE_BASELINE.md,136,136,,Common canonical rules,table,mapped,O-00-0282|O-00-0283|O-00-0284|O-00-0285,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0107,00_ARCHITECTURE_BASELINE.md,137,137,,Common canonical rules,table,mapped,O-00-0286|O-00-0287|O-00-0288|O-00-0289,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0108,00_ARCHITECTURE_BASELINE.md,138,138,,Common canonical rules,table,mapped,O-00-0290|O-00-0291|O-00-0292|O-00-0293,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0109,00_ARCHITECTURE_BASELINE.md,139,139,,Common canonical rules,table,mapped,O-00-0294|O-00-0295|O-00-0296|O-00-0297,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0110,00_ARCHITECTURE_BASELINE.md,141,141,,Common canonical rules,paragraph,mapped,O-00-0298,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0111,00_ARCHITECTURE_BASELINE.md,143,143,,"Lineage, scope, and actor foundation",heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+M00-U0112,00_ARCHITECTURE_BASELINE.md,145,145,,"Lineage, scope, and actor foundation",paragraph,context,,引出紧随的权威顺序／词汇／lineage／负例；实际规则与表行已逐项映射
+M00-U0113,00_ARCHITECTURE_BASELINE.md,147,152,,"Lineage, scope, and actor foundation",code,mapped,O-00-0299|O-00-0300|O-00-0301,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0114,00_ARCHITECTURE_BASELINE.md,154,154,,"Lineage, scope, and actor foundation",paragraph,mapped,O-00-0299|O-00-0300|O-00-0301|O-00-0302,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0115,00_ARCHITECTURE_BASELINE.md,156,156,,"Lineage, scope, and actor foundation",paragraph,mapped,O-00-0303|O-00-0304|O-00-0305,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0116,00_ARCHITECTURE_BASELINE.md,158,158,,"Lineage, scope, and actor foundation",paragraph,mapped,O-00-0306|O-00-0307,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0117,00_ARCHITECTURE_BASELINE.md,160,160,,"Lineage, scope, and actor foundation",paragraph,context,,引出紧随的权威顺序／词汇／lineage／负例；实际规则与表行已逐项映射
+M00-U0118,00_ARCHITECTURE_BASELINE.md,162,162,,"Lineage, scope, and actor foundation",table,metadata,,该表列名／separator；数据行逐项另外映射，表头不代替规范内容覆盖
+M00-U0119,00_ARCHITECTURE_BASELINE.md,163,163,,"Lineage, scope, and actor foundation",table,metadata,,该表列名／separator；数据行逐项另外映射，表头不代替规范内容覆盖
+M00-U0120,00_ARCHITECTURE_BASELINE.md,164,164,,"Lineage, scope, and actor foundation",table,mapped,O-00-0308,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0121,00_ARCHITECTURE_BASELINE.md,165,165,,"Lineage, scope, and actor foundation",table,mapped,O-00-0309,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0122,00_ARCHITECTURE_BASELINE.md,166,166,,"Lineage, scope, and actor foundation",table,mapped,O-00-0310,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0123,00_ARCHITECTURE_BASELINE.md,167,167,,"Lineage, scope, and actor foundation",table,mapped,O-00-0311,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0124,00_ARCHITECTURE_BASELINE.md,168,168,,"Lineage, scope, and actor foundation",table,mapped,O-00-0312,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0125,00_ARCHITECTURE_BASELINE.md,170,170,,Eligibility and applicability,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+M00-U0126,00_ARCHITECTURE_BASELINE.md,172,172,,Eligibility and applicability,paragraph,mapped,O-00-0318,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0127,00_ARCHITECTURE_BASELINE.md,174,174,,Eligibility and applicability,table,metadata,,该表列名／separator；数据行逐项另外映射，表头不代替规范内容覆盖
+M00-U0128,00_ARCHITECTURE_BASELINE.md,175,175,,Eligibility and applicability,table,metadata,,该表列名／separator；数据行逐项另外映射，表头不代替规范内容覆盖
+M00-U0129,00_ARCHITECTURE_BASELINE.md,176,176,,Eligibility and applicability,table,mapped,O-00-0319|O-00-0320|O-00-0321|O-00-0322|O-00-0323|O-00-0324,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0130,00_ARCHITECTURE_BASELINE.md,177,177,,Eligibility and applicability,table,mapped,O-00-0325|O-00-0326|O-00-0327|O-00-0328|O-00-0329|O-00-0330|O-00-0331,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0131,00_ARCHITECTURE_BASELINE.md,178,178,,Eligibility and applicability,table,mapped,O-00-0332|O-00-0333|O-00-0334|O-00-0335|O-00-0336|O-00-0337|O-00-0338|O-00-0339,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0132,00_ARCHITECTURE_BASELINE.md,180,180,,Eligibility and applicability,paragraph,mapped,O-00-0340,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0133,00_ARCHITECTURE_BASELINE.md,182,182,,Eligibility and applicability,paragraph,mapped,O-00-0341|O-00-0342,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0134,00_ARCHITECTURE_BASELINE.md,184,184,,Eligibility and applicability,paragraph,context,,引出紧随的权威顺序／词汇／lineage／负例；实际规则与表行已逐项映射
+M00-U0135,00_ARCHITECTURE_BASELINE.md,186,186,,Eligibility and applicability,table,metadata,,该表列名／separator；数据行逐项另外映射，表头不代替规范内容覆盖
+M00-U0136,00_ARCHITECTURE_BASELINE.md,187,187,,Eligibility and applicability,table,metadata,,该表列名／separator；数据行逐项另外映射，表头不代替规范内容覆盖
+M00-U0137,00_ARCHITECTURE_BASELINE.md,188,188,,Eligibility and applicability,table,mapped,O-00-0313,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0138,00_ARCHITECTURE_BASELINE.md,189,189,,Eligibility and applicability,table,mapped,O-00-0314,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0139,00_ARCHITECTURE_BASELINE.md,190,190,,Eligibility and applicability,table,mapped,O-00-0315,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0140,00_ARCHITECTURE_BASELINE.md,191,191,,Eligibility and applicability,table,mapped,O-00-0316,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0141,00_ARCHITECTURE_BASELINE.md,192,192,,Eligibility and applicability,table,mapped,O-00-0317,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0142,00_ARCHITECTURE_BASELINE.md,194,194,,Contract stability boundary,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+M00-U0143,00_ARCHITECTURE_BASELINE.md,196,196,,Contract stability boundary,paragraph,mapped,O-00-0739|O-00-0740|O-00-0741|O-00-0742|O-00-0743|O-00-0744|O-00-0745|O-00-0746|O-00-0747|O-00-0748|O-00-0749|O-00-0750|O-00-0751|O-00-0752|O-00-0753|O-00-0754|O-00-0755|O-00-0756|O-00-0757|O-00-0758|O-00-0759|O-00-0760|O-00-0761|O-00-0762|O-00-0763|O-00-0764|O-00-0765|O-00-0766|O-00-0767|O-00-0768|O-00-0769|O-00-0770|O-00-0771|O-00-0772|O-00-0773|O-00-0774|O-00-0775|O-00-0776|O-00-0777|O-00-0778|O-00-0779|O-00-0780|O-00-0781|O-00-0782|O-00-0783|O-00-0784|O-00-0785|O-00-0786|O-00-0787|O-00-0788|O-00-0789|O-00-0790|O-00-0791|O-00-0792,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0144,00_ARCHITECTURE_BASELINE.md,198,198,,Contract stability boundary,paragraph,mapped,O-00-0343,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0145,00_ARCHITECTURE_BASELINE.md,200,200,,Downstream ownership and explicit non-decisions,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+M00-U0146,00_ARCHITECTURE_BASELINE.md,202,202,,Downstream ownership and explicit non-decisions,list,mapped,O-00-0344,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0147,00_ARCHITECTURE_BASELINE.md,203,203,,Downstream ownership and explicit non-decisions,list,mapped,O-00-0345,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0148,00_ARCHITECTURE_BASELINE.md,204,204,,Downstream ownership and explicit non-decisions,list,mapped,O-00-0346,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0149,00_ARCHITECTURE_BASELINE.md,205,205,,Downstream ownership and explicit non-decisions,list,mapped,O-00-0347,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0150,00_ARCHITECTURE_BASELINE.md,206,206,,Downstream ownership and explicit non-decisions,list,mapped,O-00-0348,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M00-U0151,00_ARCHITECTURE_BASELINE.md,208,208,,Downstream ownership and explicit non-decisions,paragraph,mapped,O-00-0349,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0001,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,1,1,,Stable Kernel and Fact Ownership,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+M01-U0002,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,3,3,,Snapshot packaging ownership,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+M01-U0003,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,5,5,,Snapshot packaging ownership,paragraph,mapped,O-00-0350,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0004,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,7,7,,Snapshot packaging ownership,paragraph,mapped,O-00-0351,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0005,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,9,9,,Snapshot packaging ownership,paragraph,mapped,O-00-0352,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0006,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,11,11,,Purpose,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+M01-U0007,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,13,13,,Purpose,paragraph,context,,文档职责及负例引语；不新增service/schema，后续数据行另映射
+M01-U0008,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,15,15,,Purpose,paragraph,mapped,O-00-0353,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0009,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,17,17,,Logical context and fact authority matrix,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+M01-U0010,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,19,19,,Logical context and fact authority matrix,table,metadata,,该表列名／separator；数据行逐项另外映射，表头不代替规范内容覆盖
+M01-U0011,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,20,20,,Logical context and fact authority matrix,table,metadata,,该表列名／separator；数据行逐项另外映射，表头不代替规范内容覆盖
+M01-U0012,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,21,21,,Logical context and fact authority matrix,table,mapped,O-00-0354|O-00-0355|O-00-0356|O-00-0357|O-00-0358|O-00-0359|O-00-0478,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0013,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,22,22,,Logical context and fact authority matrix,table,mapped,O-00-0360|O-00-0361|O-00-0362|O-00-0363|O-00-0364|O-00-0365|O-00-0366|O-00-0367|O-00-0368|O-00-0369|O-00-0370,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0014,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,23,23,,Logical context and fact authority matrix,table,mapped,O-00-0371|O-00-0372|O-00-0373|O-00-0374|O-00-0375|O-00-0376|O-00-0377|O-00-0477|O-00-0968|O-00-0969|O-00-0970|O-00-0971|O-00-0972|O-00-0973|O-00-0974|O-00-0975|O-00-0976|O-00-0977,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0015,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,24,24,,Logical context and fact authority matrix,table,mapped,O-00-0378|O-00-0379|O-00-0380|O-00-0381|O-00-0382|O-00-0383|O-00-0384|O-00-0385|O-00-0386|O-00-0387|O-00-0388|O-00-0389|O-00-0390|O-00-0391|O-00-0968|O-00-0969|O-00-0970|O-00-0971|O-00-0972|O-00-0973|O-00-0974|O-00-0975|O-00-0976|O-00-0977,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0016,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,25,25,,Logical context and fact authority matrix,table,mapped,O-00-0392|O-00-0393|O-00-0394|O-00-0395|O-00-0396|O-00-0397|O-00-0398|O-00-0399|O-00-0400|O-00-0401|O-00-0402|O-00-0403,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0017,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,26,26,,Logical context and fact authority matrix,table,mapped,O-00-0404|O-00-0405|O-00-0406|O-00-0407|O-00-0408|O-00-0409|O-00-0410|O-00-0411|O-00-0412|O-00-0413|O-00-0414,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0018,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,27,27,,Logical context and fact authority matrix,table,mapped,O-00-0415|O-00-0416|O-00-0417|O-00-0418|O-00-0419|O-00-0420|O-00-0421|O-00-0422|O-00-0423|O-00-0424,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0019,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,28,28,,Logical context and fact authority matrix,table,mapped,O-00-0425|O-00-0426|O-00-0427|O-00-0428|O-00-0429|O-00-0430|O-00-0431|O-00-0432|O-00-0433,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0020,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,29,29,,Logical context and fact authority matrix,table,mapped,O-00-0434|O-00-0435|O-00-0436|O-00-0437|O-00-0438|O-00-0439|O-00-0440|O-00-0441|O-00-0442|O-00-0479,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0021,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,30,30,,Logical context and fact authority matrix,table,mapped,O-00-0443|O-00-0444|O-00-0445|O-00-0446|O-00-0447|O-00-0448|O-00-0449|O-00-0450|O-00-0480,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0022,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,31,31,,Logical context and fact authority matrix,table,mapped,O-00-0451|O-00-0452|O-00-0453|O-00-0454|O-00-0455|O-00-0456|O-00-0457|O-00-0458|O-00-0481,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0023,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,32,32,,Logical context and fact authority matrix,table,mapped,O-00-0459|O-00-0460|O-00-0461,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0024,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,33,33,,Logical context and fact authority matrix,table,mapped,O-00-0462|O-00-0463|O-00-0464|O-00-0465|O-00-0466|O-00-0467,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0025,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,34,34,,Logical context and fact authority matrix,table,mapped,O-00-0468|O-00-0469|O-00-0470,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0026,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,35,35,,Logical context and fact authority matrix,table,mapped,O-00-0471|O-00-0472|O-00-0473|O-00-0474|O-00-0475|O-00-0476,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0027,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,37,46,,Logical context and fact authority matrix,paragraph,mapped,O-00-0482|O-00-0483|O-00-0484|O-00-0485,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0028,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,48,61,,Logical context and fact authority matrix,paragraph,mapped,O-00-0486|O-00-0487|O-00-0488|O-00-0489|O-00-0490|O-00-0491,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0029,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,63,63,,Writer exclusion rules,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+M01-U0030,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,65,65,,Writer exclusion rules,list,mapped,O-00-0492,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0031,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,66,66,,Writer exclusion rules,list,mapped,O-00-0493,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0032,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,67,67,,Writer exclusion rules,list,mapped,O-00-0494,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0033,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,68,68,,Writer exclusion rules,list,mapped,O-00-0495,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0034,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,69,69,,Writer exclusion rules,list,mapped,O-00-0496,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0035,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,70,70,,Writer exclusion rules,list,mapped,O-00-0497,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0036,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,72,72,,Cross-context consistency patterns,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+M01-U0037,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,74,74,,Cross-context consistency patterns,table,metadata,,该表列名／separator；数据行逐项另外映射，表头不代替规范内容覆盖
+M01-U0038,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,75,75,,Cross-context consistency patterns,table,metadata,,该表列名／separator；数据行逐项另外映射，表头不代替规范内容覆盖
+M01-U0039,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,76,76,,Cross-context consistency patterns,table,mapped,O-00-0498|O-00-0499,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0040,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,77,77,,Cross-context consistency patterns,table,mapped,O-00-0500|O-00-0501,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0041,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,78,78,,Cross-context consistency patterns,table,mapped,O-00-0502|O-00-0503,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0042,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,79,79,,Cross-context consistency patterns,table,mapped,O-00-0504|O-00-0505,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0043,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,80,80,,Cross-context consistency patterns,table,mapped,O-00-0506|O-00-0507,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0044,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,81,81,,Cross-context consistency patterns,table,mapped,O-00-0508|O-00-0509,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0045,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,82,82,,Cross-context consistency patterns,table,mapped,O-00-0510|O-00-0511,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0046,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,84,84,,Failure convergence matrix,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+M01-U0047,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,86,86,,Failure convergence matrix,table,metadata,,该表列名／separator；数据行逐项另外映射，表头不代替规范内容覆盖
+M01-U0048,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,87,87,,Failure convergence matrix,table,metadata,,该表列名／separator；数据行逐项另外映射，表头不代替规范内容覆盖
+M01-U0049,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,88,88,,Failure convergence matrix,table,mapped,O-00-0512|O-00-0513,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0050,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,89,89,,Failure convergence matrix,table,mapped,O-00-0514|O-00-0515,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0051,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,90,90,,Failure convergence matrix,table,mapped,O-00-0516|O-00-0517,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0052,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,91,91,,Failure convergence matrix,table,mapped,O-00-0518|O-00-0519,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0053,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,92,92,,Failure convergence matrix,table,mapped,O-00-0520|O-00-0521,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0054,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,93,93,,Failure convergence matrix,table,mapped,O-00-0522|O-00-0523,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0055,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,94,94,,Failure convergence matrix,table,mapped,O-00-0524|O-00-0525,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0056,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,95,95,,Failure convergence matrix,table,mapped,O-00-0526|O-00-0527,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0057,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,96,96,,Failure convergence matrix,table,mapped,O-00-0528|O-00-0529,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0058,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,97,97,,Failure convergence matrix,table,mapped,O-00-0530|O-00-0531,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0059,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,98,98,,Failure convergence matrix,table,mapped,O-00-0532|O-00-0533,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0060,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,100,100,,Information layers,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+M01-U0061,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,102,102,,Information layers,table,metadata,,该表列名／separator；数据行逐项另外映射，表头不代替规范内容覆盖
+M01-U0062,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,103,103,,Information layers,table,metadata,,该表列名／separator；数据行逐项另外映射，表头不代替规范内容覆盖
+M01-U0063,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,104,104,,Information layers,table,mapped,O-00-0534|O-00-0535|O-00-0536|O-00-0537|O-00-0538,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0064,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,105,105,,Information layers,table,mapped,O-00-0539|O-00-0540|O-00-0541|O-00-0542|O-00-0543,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0065,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,106,106,,Information layers,table,mapped,O-00-0544|O-00-0545|O-00-0546|O-00-0547|O-00-0548,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0066,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,107,107,,Information layers,table,mapped,O-00-0549|O-00-0550|O-00-0551|O-00-0552|O-00-0553,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0067,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,109,109,,Information layers,paragraph,context,,文档职责及负例引语；不新增service/schema，后续数据行另映射
+M01-U0068,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,111,111,,Information layers,table,metadata,,该表列名／separator；数据行逐项另外映射，表头不代替规范内容覆盖
+M01-U0069,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,112,112,,Information layers,table,metadata,,该表列名／separator；数据行逐项另外映射，表头不代替规范内容覆盖
+M01-U0070,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,113,113,,Information layers,table,mapped,O-00-0554,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0071,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,114,114,,Information layers,table,mapped,O-00-0555,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0072,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,115,115,,Information layers,table,mapped,O-00-0556,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0073,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,116,116,,Information layers,table,mapped,O-00-0557,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0074,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,118,118,,Kernel Admission Matrix,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+M01-U0075,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,120,120,,Kernel Admission Matrix,paragraph,mapped,O-00-0558|O-00-0559|O-00-0560|O-00-0561,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0076,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,122,122,,Kernel Admission Matrix,list,mapped,O-00-0558,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0077,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,123,123,,Kernel Admission Matrix,list,mapped,O-00-0559,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0078,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,124,124,,Kernel Admission Matrix,list,mapped,O-00-0560,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0079,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,125,125,,Kernel Admission Matrix,list,mapped,O-00-0561,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0080,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,127,127,,Kernel Admission Matrix,paragraph,mapped,O-00-0562,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0081,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,129,129,,Kernel Admission Matrix,table,metadata,,该表列名／separator；数据行逐项另外映射，表头不代替规范内容覆盖
+M01-U0082,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,130,130,,Kernel Admission Matrix,table,metadata,,该表列名／separator；数据行逐项另外映射，表头不代替规范内容覆盖
+M01-U0083,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,131,131,,Kernel Admission Matrix,table,mapped,O-00-0563|O-00-0564|O-00-0565|O-00-0566,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0084,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,132,132,,Kernel Admission Matrix,table,mapped,O-00-0567|O-00-0568|O-00-0569|O-00-0570,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0085,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,133,133,,Kernel Admission Matrix,table,mapped,O-00-0571|O-00-0572|O-00-0573|O-00-0574,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0086,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,134,134,,Kernel Admission Matrix,table,mapped,O-00-0575|O-00-0576|O-00-0577|O-00-0578,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0087,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,135,135,,Kernel Admission Matrix,table,mapped,O-00-0579|O-00-0580|O-00-0581|O-00-0582,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0088,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,136,136,,Kernel Admission Matrix,table,mapped,O-00-0583|O-00-0584|O-00-0585|O-00-0586,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0089,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,137,137,,Kernel Admission Matrix,table,mapped,O-00-0587|O-00-0588|O-00-0589|O-00-0590,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0090,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,138,138,,Kernel Admission Matrix,table,mapped,O-00-0591|O-00-0592|O-00-0593|O-00-0594,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0091,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,139,139,,Kernel Admission Matrix,table,mapped,O-00-0595|O-00-0596|O-00-0597|O-00-0598,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0092,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,140,140,,Kernel Admission Matrix,table,mapped,O-00-0599|O-00-0600|O-00-0601|O-00-0602,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0093,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,141,141,,Kernel Admission Matrix,table,mapped,O-00-0603|O-00-0604|O-00-0605|O-00-0606,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0094,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,142,142,,Kernel Admission Matrix,table,mapped,O-00-0607|O-00-0608|O-00-0609|O-00-0610,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0095,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,143,143,,Kernel Admission Matrix,table,mapped,O-00-0611|O-00-0612|O-00-0613|O-00-0614,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0096,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,144,144,,Kernel Admission Matrix,table,mapped,O-00-0615|O-00-0616|O-00-0617|O-00-0618,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0097,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,145,145,,Kernel Admission Matrix,table,mapped,O-00-0619|O-00-0620|O-00-0621|O-00-0622,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0098,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,146,146,,Kernel Admission Matrix,table,mapped,O-00-0623|O-00-0624|O-00-0625|O-00-0626,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0099,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,147,147,,Kernel Admission Matrix,table,mapped,O-00-0627|O-00-0628|O-00-0629|O-00-0630,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0100,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,148,148,,Kernel Admission Matrix,table,mapped,O-00-0631|O-00-0632|O-00-0633|O-00-0634,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0101,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,149,149,,Kernel Admission Matrix,table,mapped,O-00-0635|O-00-0636|O-00-0637|O-00-0638,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0102,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,150,150,,Kernel Admission Matrix,table,mapped,O-00-0639|O-00-0640|O-00-0641|O-00-0642,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0103,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,151,151,,Kernel Admission Matrix,table,mapped,O-00-0643|O-00-0644|O-00-0645|O-00-0646,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0104,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,152,152,,Kernel Admission Matrix,table,mapped,O-00-0647|O-00-0648|O-00-0649|O-00-0650,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0105,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,153,153,,Kernel Admission Matrix,table,mapped,O-00-0651|O-00-0652|O-00-0653|O-00-0654,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0106,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,154,154,,Kernel Admission Matrix,table,mapped,O-00-0655|O-00-0656|O-00-0657|O-00-0658,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0107,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,155,155,,Kernel Admission Matrix,table,mapped,O-00-0659|O-00-0660|O-00-0661|O-00-0662,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0108,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,156,156,,Kernel Admission Matrix,table,mapped,O-00-0663|O-00-0664|O-00-0665|O-00-0666,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0109,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,157,157,,Kernel Admission Matrix,table,mapped,O-00-0667|O-00-0668|O-00-0669|O-00-0670,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0110,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,158,158,,Kernel Admission Matrix,table,mapped,O-00-0671|O-00-0672|O-00-0673|O-00-0674,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0111,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,159,159,,Kernel Admission Matrix,table,mapped,O-00-0675|O-00-0676|O-00-0677|O-00-0678,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0112,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,160,160,,Kernel Admission Matrix,table,mapped,O-00-0679|O-00-0680|O-00-0681|O-00-0682,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0113,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,161,161,,Kernel Admission Matrix,table,mapped,O-00-0683|O-00-0684|O-00-0685|O-00-0686,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0114,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,162,162,,Kernel Admission Matrix,table,mapped,O-00-0687|O-00-0688|O-00-0689|O-00-0690,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0115,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,163,163,,Kernel Admission Matrix,table,mapped,O-00-0691|O-00-0692|O-00-0693|O-00-0694,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0116,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,164,164,,Kernel Admission Matrix,table,mapped,O-00-0695|O-00-0696|O-00-0697|O-00-0698,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0117,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,165,165,,Kernel Admission Matrix,table,mapped,O-00-0699|O-00-0700|O-00-0701|O-00-0702,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0118,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,167,167,,Admission negative fixtures,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+M01-U0119,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,169,169,,Admission negative fixtures,table,metadata,,该表列名／separator；数据行逐项另外映射，表头不代替规范内容覆盖
+M01-U0120,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,170,170,,Admission negative fixtures,table,metadata,,该表列名／separator；数据行逐项另外映射，表头不代替规范内容覆盖
+M01-U0121,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,171,171,,Admission negative fixtures,table,mapped,O-00-0703,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0122,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,172,172,,Admission negative fixtures,table,mapped,O-00-0704,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0123,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,173,173,,Admission negative fixtures,table,mapped,O-00-0705,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0124,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,174,174,,Admission negative fixtures,table,mapped,O-00-0706,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0125,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,175,175,,Admission negative fixtures,table,mapped,O-00-0707,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0126,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,177,177,,Kernel v1 WitnessScenarioRevision boundary,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+M01-U0127,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,179,179,,Kernel v1 WitnessScenarioRevision boundary,paragraph,mapped,O-00-0708,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0128,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,181,181,,Required high-level inputs,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+M01-U0129,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,183,183,,Required high-level inputs,list,mapped,O-00-0709,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0130,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,184,184,,Required high-level inputs,list,mapped,O-00-0710,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0131,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,185,185,,Required high-level inputs,list,mapped,O-00-0711,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0132,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,186,186,,Required high-level inputs,list,mapped,O-00-0712,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0133,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,187,187,,Required high-level inputs,list,mapped,O-00-0713,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0134,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,188,188,,Required high-level inputs,list,mapped,O-00-0714,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0135,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,189,189,,Required high-level inputs,list,mapped,O-00-0715,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0136,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,190,190,,Required high-level inputs,list,mapped,O-00-0716,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0137,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,192,192,,Required high-level outputs,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+M01-U0138,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,194,194,,Required high-level outputs,list,mapped,O-00-0717,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0139,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,195,195,,Required high-level outputs,list,mapped,O-00-0718,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0140,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,196,196,,Required high-level outputs,list,mapped,O-00-0719,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0141,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,197,197,,Required high-level outputs,list,mapped,O-00-0720,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0142,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,198,198,,Required high-level outputs,list,mapped,O-00-0721,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0143,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,199,199,,Required high-level outputs,list,mapped,O-00-0722,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0144,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,200,200,,Required high-level outputs,list,mapped,O-00-0723,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0145,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,201,201,,Required high-level outputs,list,mapped,O-00-0724,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0146,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,202,202,,Required high-level outputs,list,mapped,O-00-0725,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0147,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,204,204,,Phase boundaries,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+M01-U0148,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,206,206,,Phase boundaries,table,metadata,,该表列名／separator；数据行逐项另外映射，表头不代替规范内容覆盖
+M01-U0149,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,207,207,,Phase boundaries,table,metadata,,该表列名／separator；数据行逐项另外映射，表头不代替规范内容覆盖
+M01-U0150,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,208,208,,Phase boundaries,table,mapped,O-00-0726,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0151,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,209,209,,Phase boundaries,table,mapped,O-00-0727,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0152,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,210,210,,Phase boundaries,table,mapped,O-00-0728,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0153,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,211,211,,Phase boundaries,table,mapped,O-00-0729,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0154,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,212,212,,Phase boundaries,table,mapped,O-00-0730,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0155,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,213,213,,Phase boundaries,table,mapped,O-00-0731,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0156,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,214,214,,Phase boundaries,table,mapped,O-00-0732,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0157,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,216,216,,Phase boundaries,paragraph,mapped,O-00-0733,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0158,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,218,218,,Technology Feasibility Track interface,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+M01-U0159,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,220,220,,Technology Feasibility Track interface,paragraph,mapped,O-00-0957|O-00-0958|O-00-0959|O-00-0960|O-00-0961|O-00-0962|O-00-0963|O-00-0964|O-00-0965|O-00-0966|O-00-0967,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0160,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,222,226,,Technology Feasibility Track interface,code,mapped,O-00-0957|O-00-0958|O-00-0959|O-00-0960|O-00-0961|O-00-0962|O-00-0963|O-00-0964|O-00-0965|O-00-0966|O-00-0967,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0161,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,228,228,,Technology Feasibility Track interface,paragraph,mapped,O-00-0957|O-00-0958|O-00-0959|O-00-0960|O-00-0961|O-00-0962|O-00-0963|O-00-0964|O-00-0965|O-00-0966|O-00-0967,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+M01-U0162,01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md,230,230,,Technology Feasibility Track interface,paragraph,mapped,O-00-0957|O-00-0958|O-00-0959|O-00-0960|O-00-0961|O-00-0962|O-00-0963|O-00-0964|O-00-0965|O-00-0966|O-00-0967,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0001,DECISIONS.md,1,1,,,marker,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U0002,DECISIONS.md,2,2,,,table,metadata,,本地inherited/effective/replacement grammar结构；完整严格字节及顺序由008-R4义务核验，不是独立domain payload
+MD-U0003,DECISIONS.md,3,3,,,table,metadata,,该表列名／separator；数据行逐项另外映射，表头不代替规范内容覆盖
+MD-U0004,DECISIONS.md,4,4,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0005,DECISIONS.md,5,5,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0006,DECISIONS.md,6,6,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0007,DECISIONS.md,7,7,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0008,DECISIONS.md,8,8,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0009,DECISIONS.md,9,9,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0010,DECISIONS.md,10,10,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0011,DECISIONS.md,11,11,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0012,DECISIONS.md,12,12,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0013,DECISIONS.md,13,13,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0014,DECISIONS.md,14,14,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0015,DECISIONS.md,15,15,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0016,DECISIONS.md,16,16,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0017,DECISIONS.md,17,17,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0018,DECISIONS.md,18,18,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0019,DECISIONS.md,19,19,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0020,DECISIONS.md,20,20,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0021,DECISIONS.md,21,21,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0022,DECISIONS.md,22,22,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0023,DECISIONS.md,23,23,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0024,DECISIONS.md,24,24,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0025,DECISIONS.md,25,25,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0026,DECISIONS.md,26,26,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0027,DECISIONS.md,27,27,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0028,DECISIONS.md,28,28,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0029,DECISIONS.md,29,29,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0030,DECISIONS.md,30,30,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0031,DECISIONS.md,31,31,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0032,DECISIONS.md,32,32,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0033,DECISIONS.md,33,33,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0034,DECISIONS.md,34,34,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0035,DECISIONS.md,35,35,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0036,DECISIONS.md,36,36,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0037,DECISIONS.md,37,37,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0038,DECISIONS.md,38,38,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0039,DECISIONS.md,39,39,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0040,DECISIONS.md,40,40,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0041,DECISIONS.md,41,41,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0042,DECISIONS.md,42,42,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0043,DECISIONS.md,43,43,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0044,DECISIONS.md,44,44,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0045,DECISIONS.md,45,45,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0046,DECISIONS.md,46,46,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0047,DECISIONS.md,47,47,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0048,DECISIONS.md,48,48,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0049,DECISIONS.md,49,49,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0050,DECISIONS.md,50,50,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0051,DECISIONS.md,51,51,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0052,DECISIONS.md,52,52,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0053,DECISIONS.md,53,53,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0054,DECISIONS.md,54,54,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0055,DECISIONS.md,55,55,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0056,DECISIONS.md,56,56,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0057,DECISIONS.md,57,57,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0058,DECISIONS.md,58,58,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0059,DECISIONS.md,59,59,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0060,DECISIONS.md,60,60,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0061,DECISIONS.md,61,61,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0062,DECISIONS.md,62,62,,,marker,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U0063,DECISIONS.md,63,63,,,marker,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U0064,DECISIONS.md,64,64,,,table,metadata,,本地inherited/effective/replacement grammar结构；完整严格字节及顺序由008-R4义务核验，不是独立domain payload
+MD-U0065,DECISIONS.md,65,65,,,table,metadata,,该表列名／separator；数据行逐项另外映射，表头不代替规范内容覆盖
+MD-U0066,DECISIONS.md,66,66,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0067,DECISIONS.md,67,67,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0068,DECISIONS.md,68,68,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0069,DECISIONS.md,69,69,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0070,DECISIONS.md,70,70,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0071,DECISIONS.md,71,71,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0072,DECISIONS.md,72,72,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0073,DECISIONS.md,73,73,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0074,DECISIONS.md,74,74,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0075,DECISIONS.md,75,75,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0076,DECISIONS.md,76,76,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0077,DECISIONS.md,77,77,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0078,DECISIONS.md,78,78,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0079,DECISIONS.md,79,79,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0080,DECISIONS.md,80,80,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0081,DECISIONS.md,81,81,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0082,DECISIONS.md,82,82,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0083,DECISIONS.md,83,83,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0084,DECISIONS.md,84,84,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0085,DECISIONS.md,85,85,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0086,DECISIONS.md,86,86,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0087,DECISIONS.md,87,87,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0088,DECISIONS.md,88,88,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0089,DECISIONS.md,89,89,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0090,DECISIONS.md,90,90,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0091,DECISIONS.md,91,91,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0092,DECISIONS.md,92,92,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0093,DECISIONS.md,93,93,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0094,DECISIONS.md,94,94,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0095,DECISIONS.md,95,95,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0096,DECISIONS.md,96,96,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0097,DECISIONS.md,97,97,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0098,DECISIONS.md,98,98,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0099,DECISIONS.md,99,99,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0100,DECISIONS.md,100,100,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0101,DECISIONS.md,101,101,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0102,DECISIONS.md,102,102,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0103,DECISIONS.md,103,103,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0104,DECISIONS.md,104,104,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0105,DECISIONS.md,105,105,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0106,DECISIONS.md,106,106,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0107,DECISIONS.md,107,107,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0108,DECISIONS.md,108,108,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0109,DECISIONS.md,109,109,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0110,DECISIONS.md,110,110,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0111,DECISIONS.md,111,111,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0112,DECISIONS.md,112,112,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0113,DECISIONS.md,113,113,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0114,DECISIONS.md,114,114,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0115,DECISIONS.md,115,115,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0116,DECISIONS.md,116,116,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0117,DECISIONS.md,117,117,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0118,DECISIONS.md,118,118,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0119,DECISIONS.md,119,119,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0120,DECISIONS.md,120,120,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0121,DECISIONS.md,121,121,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0122,DECISIONS.md,122,122,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0123,DECISIONS.md,123,123,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0124,DECISIONS.md,124,124,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0125,DECISIONS.md,125,125,,,table,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0126,DECISIONS.md,126,126,,,marker,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U0127,DECISIONS.md,127,127,,,marker,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U0128,DECISIONS.md,128,128,,,table,metadata,,本地inherited/effective/replacement grammar结构；完整严格字节及顺序由008-R4义务核验，不是独立domain payload
+MD-U0129,DECISIONS.md,129,129,,,table,metadata,,该表列名／separator；数据行逐项另外映射，表头不代替规范内容覆盖
+MD-U0130,DECISIONS.md,130,130,,,marker,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U0131,DECISIONS.md,131,131,ADR-BP00-001-R2,,marker,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U0132,DECISIONS.md,132,132,ADR-BP00-001-R2,ADR-BP00-001: Product-scoped Tenant lineage,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U0133,DECISIONS.md,134,134,ADR-BP00-001-R2,ADR-BP00-001: Product-scoped Tenant lineage,list,metadata,,有效ADR显式identity／owner metadata；identity一致性／不可重绑／唯一payload在package义务中逐项约束
+MD-U0134,DECISIONS.md,135,135,ADR-BP00-001-R2,ADR-BP00-001: Product-scoped Tenant lineage,list,metadata,,有效ADR显式identity／owner metadata；identity一致性／不可重绑／唯一payload在package义务中逐项约束
+MD-U0135,DECISIONS.md,137,137,ADR-BP00-001-R2,Context,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U0136,DECISIONS.md,139,139,ADR-BP00-001-R2,Context,paragraph,context,,ADR001背景及候选比较；产品scoped决定与隔离后果已映射，未选择的global/BA-shared方案不是当前义务
+MD-U0137,DECISIONS.md,141,141,ADR-BP00-001-R2,Context,paragraph,context,,ADR001背景及候选比较；产品scoped决定与隔离后果已映射，未选择的global/BA-shared方案不是当前义务
+MD-U0138,DECISIONS.md,143,143,ADR-BP00-001-R2,Context,list,context,,ADR001背景及候选比较；产品scoped决定与隔离后果已映射，未选择的global/BA-shared方案不是当前义务
+MD-U0139,DECISIONS.md,144,144,ADR-BP00-001-R2,Context,list,context,,ADR001背景及候选比较；产品scoped决定与隔离后果已映射，未选择的global/BA-shared方案不是当前义务
+MD-U0140,DECISIONS.md,145,145,ADR-BP00-001-R2,Context,list,context,,ADR001背景及候选比较；产品scoped决定与隔离后果已映射，未选择的global/BA-shared方案不是当前义务
+MD-U0141,DECISIONS.md,147,147,ADR-BP00-001-R2,Context,paragraph,context,,ADR001背景及候选比较；产品scoped决定与隔离后果已映射，未选择的global/BA-shared方案不是当前义务
+MD-U0142,DECISIONS.md,149,149,ADR-BP00-001-R2,Decision,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U0143,DECISIONS.md,151,151,ADR-BP00-001-R2,Decision,paragraph,mapped,O-00-0299|O-00-0300|O-00-0301,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0144,DECISIONS.md,153,155,ADR-BP00-001-R2,Decision,code,mapped,O-00-0299|O-00-0300|O-00-0301,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0145,DECISIONS.md,157,157,ADR-BP00-001-R2,Decision,list,mapped,O-00-0299,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0146,DECISIONS.md,158,158,ADR-BP00-001-R2,Decision,list,mapped,O-00-0734,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0147,DECISIONS.md,159,159,ADR-BP00-001-R2,Decision,list,mapped,O-00-0301,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0148,DECISIONS.md,160,160,ADR-BP00-001-R2,Decision,list,mapped,O-00-0302,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0149,DECISIONS.md,161,161,ADR-BP00-001-R2,Decision,list,mapped,O-00-0735,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0150,DECISIONS.md,162,162,ADR-BP00-001-R2,Decision,list,mapped,O-00-0736,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0151,DECISIONS.md,164,164,ADR-BP00-001-R2,Consequences,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U0152,DECISIONS.md,166,166,ADR-BP00-001-R2,Consequences,list,mapped,O-00-0738,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0153,DECISIONS.md,167,167,ADR-BP00-001-R2,Consequences,list,mapped,O-00-1036,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0154,DECISIONS.md,168,168,ADR-BP00-001-R2,Consequences,list,mapped,O-00-0737,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0155,DECISIONS.md,169,169,ADR-BP00-001-R2,Consequences,list,mapped,O-00-0738,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0156,DECISIONS.md,171,171,ADR-BP00-001-R2,Fixtures,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U0157,DECISIONS.md,173,173,ADR-BP00-001-R2,Fixtures,table,metadata,,该表列名／separator；数据行逐项另外映射，表头不代替规范内容覆盖
+MD-U0158,DECISIONS.md,174,174,ADR-BP00-001-R2,Fixtures,table,metadata,,该表列名／separator；数据行逐项另外映射，表头不代替规范内容覆盖
+MD-U0159,DECISIONS.md,175,175,ADR-BP00-001-R2,Fixtures,table,mapped,O-00-0979,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0160,DECISIONS.md,176,176,ADR-BP00-001-R2,Fixtures,table,mapped,O-00-0980,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0161,DECISIONS.md,177,177,ADR-BP00-001-R2,Fixtures,table,mapped,O-00-0981,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0162,DECISIONS.md,178,178,ADR-BP00-001-R2,Fixtures,table,mapped,O-00-0982,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0163,DECISIONS.md,179,179,ADR-BP00-001-R2,Fixtures,table,mapped,O-00-0983,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0164,DECISIONS.md,180,180,ADR-BP00-001-R2,Fixtures,marker,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U0165,DECISIONS.md,181,181,ADR-BP00-002-R2,Fixtures,marker,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U0166,DECISIONS.md,182,182,ADR-BP00-002-R2,ADR-BP00-002: Contract Stability Surface and Tier model,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U0167,DECISIONS.md,184,184,ADR-BP00-002-R2,ADR-BP00-002: Contract Stability Surface and Tier model,list,metadata,,有效ADR显式identity／owner metadata；identity一致性／不可重绑／唯一payload在package义务中逐项约束
+MD-U0168,DECISIONS.md,185,185,ADR-BP00-002-R2,ADR-BP00-002: Contract Stability Surface and Tier model,list,metadata,,有效ADR显式identity／owner metadata；identity一致性／不可重绑／唯一payload在package义务中逐项约束
+MD-U0169,DECISIONS.md,187,187,ADR-BP00-002-R2,Context,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U0170,DECISIONS.md,189,189,ADR-BP00-002-R2,Context,paragraph,context,,ADR002问题背景；六Tier具体行与治理边界另逐项映射
+MD-U0171,DECISIONS.md,191,191,ADR-BP00-002-R2,Decision,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U0172,DECISIONS.md,193,193,ADR-BP00-002-R2,Decision,paragraph,mapped,O-00-0792,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0173,DECISIONS.md,195,195,ADR-BP00-002-R2,Decision,table,metadata,,该表列名／separator；数据行逐项另外映射，表头不代替规范内容覆盖
+MD-U0174,DECISIONS.md,196,196,ADR-BP00-002-R2,Decision,table,metadata,,该表列名／separator；数据行逐项另外映射，表头不代替规范内容覆盖
+MD-U0175,DECISIONS.md,197,197,ADR-BP00-002-R2,Decision,table,mapped,O-00-0739|O-00-0740|O-00-0741|O-00-0757|O-00-0758|O-00-0759|O-00-0760|O-00-0761|O-00-0762|O-00-0763|O-00-0764|O-00-0765,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0176,DECISIONS.md,198,198,ADR-BP00-002-R2,Decision,table,mapped,O-00-0742|O-00-0743|O-00-0744|O-00-0766|O-00-0767|O-00-0768|O-00-0769|O-00-0770,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0177,DECISIONS.md,199,199,ADR-BP00-002-R2,Decision,table,mapped,O-00-0745|O-00-0746|O-00-0747|O-00-0771|O-00-0772|O-00-0773|O-00-0774,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0178,DECISIONS.md,200,200,ADR-BP00-002-R2,Decision,table,mapped,O-00-0748|O-00-0749|O-00-0750|O-00-0775|O-00-0776|O-00-0777|O-00-0778|O-00-0779|O-00-0780,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0179,DECISIONS.md,201,201,ADR-BP00-002-R2,Decision,table,mapped,O-00-0751|O-00-0752|O-00-0753|O-00-0781|O-00-0782|O-00-0783|O-00-0784|O-00-0785|O-00-0786,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0180,DECISIONS.md,202,202,ADR-BP00-002-R2,Decision,table,mapped,O-00-0754|O-00-0755|O-00-0756|O-00-0787|O-00-0788|O-00-0789|O-00-0790,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0181,DECISIONS.md,204,204,ADR-BP00-002-R2,Decision,paragraph,mapped,O-00-0791,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0182,DECISIONS.md,206,206,ADR-BP00-002-R2,Decision,paragraph,mapped,O-00-0343,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0183,DECISIONS.md,208,208,ADR-BP00-002-R2,Rejected alternatives,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U0184,DECISIONS.md,210,210,ADR-BP00-002-R2,Rejected alternatives,list,mapped,O-00-0791,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0185,DECISIONS.md,211,211,ADR-BP00-002-R2,Rejected alternatives,list,mapped,O-00-0343,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0186,DECISIONS.md,212,212,ADR-BP00-002-R2,Rejected alternatives,list,mapped,O-00-0343,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0187,DECISIONS.md,214,214,ADR-BP00-002-R2,Fixtures,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U0188,DECISIONS.md,216,216,ADR-BP00-002-R2,Fixtures,table,metadata,,该表列名／separator；数据行逐项另外映射，表头不代替规范内容覆盖
+MD-U0189,DECISIONS.md,217,217,ADR-BP00-002-R2,Fixtures,table,metadata,,该表列名／separator；数据行逐项另外映射，表头不代替规范内容覆盖
+MD-U0190,DECISIONS.md,218,218,ADR-BP00-002-R2,Fixtures,table,mapped,O-00-0984,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0191,DECISIONS.md,219,219,ADR-BP00-002-R2,Fixtures,table,mapped,O-00-0985,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0192,DECISIONS.md,220,220,ADR-BP00-002-R2,Fixtures,table,mapped,O-00-0986,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0193,DECISIONS.md,221,221,ADR-BP00-002-R2,Fixtures,table,mapped,O-00-0987,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0194,DECISIONS.md,222,222,ADR-BP00-002-R2,Fixtures,table,mapped,O-00-0988,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0195,DECISIONS.md,223,223,ADR-BP00-002-R2,Fixtures,marker,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U0196,DECISIONS.md,224,224,ADR-BP00-003-R2,Fixtures,marker,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U0197,DECISIONS.md,225,225,ADR-BP00-003-R2,ADR-BP00-003: VCS-neutral BlueprintRevision and ADR Decision Revision identity,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U0198,DECISIONS.md,227,227,ADR-BP00-003-R2,ADR-BP00-003: VCS-neutral BlueprintRevision and ADR Decision Revision identity,list,metadata,,有效ADR显式identity／owner metadata；identity一致性／不可重绑／唯一payload在package义务中逐项约束
+MD-U0199,DECISIONS.md,228,228,ADR-BP00-003-R2,ADR-BP00-003: VCS-neutral BlueprintRevision and ADR Decision Revision identity,list,metadata,,有效ADR显式identity／owner metadata；identity一致性／不可重绑／唯一payload在package义务中逐项约束
+MD-U0200,DECISIONS.md,230,230,ADR-BP00-003-R2,Context,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U0201,DECISIONS.md,232,232,ADR-BP00-003-R2,Context,paragraph,mapped,O-00-0885,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0202,DECISIONS.md,234,234,ADR-BP00-003-R2,Decision,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U0203,DECISIONS.md,236,236,ADR-BP00-003-R2,Decision,paragraph,mapped,O-00-1037,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0204,DECISIONS.md,238,238,ADR-BP00-003-R2,Decision,paragraph,context,,仅引出r2专属示例，后续每项历史适用性有明确当前替代依据
+MD-U0205,DECISIONS.md,240,240,ADR-BP00-003-R2,Decision,list,mapped,O-00-0900,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0206,DECISIONS.md,241,241,ADR-BP00-003-R2,Decision,list,mapped,O-00-0901,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0207,DECISIONS.md,242,242,ADR-BP00-003-R2,Decision,list,mapped,O-00-0902,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0208,DECISIONS.md,243,243,ADR-BP00-003-R2,Decision,list,mapped,O-00-0903,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0209,DECISIONS.md,244,244,ADR-BP00-003-R2,Decision,list,mapped,O-00-0904,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0210,DECISIONS.md,245,245,ADR-BP00-003-R2,Decision,list,mapped,O-00-0897|O-00-0898|O-00-0899,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0211,DECISIONS.md,247,247,ADR-BP00-003-R2,Decision,paragraph,mapped,O-00-0853|O-00-0854|O-00-0855|O-00-0856|O-00-0857|O-00-0858|O-00-0859|O-00-0860|O-00-0861|O-00-0897|O-00-0898|O-00-0899,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0212,DECISIONS.md,249,249,ADR-BP00-003-R2,Decision,paragraph,mapped,O-00-0853|O-00-0854|O-00-0855|O-00-0856|O-00-0857|O-00-0858|O-00-0859|O-00-0860|O-00-0861,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0213,DECISIONS.md,251,251,ADR-BP00-003-R2,Decision,list,mapped,O-00-0853|O-00-0854|O-00-0855|O-00-0856|O-00-0857|O-00-0858|O-00-0859|O-00-0860|O-00-0861,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0214,DECISIONS.md,252,252,ADR-BP00-003-R2,Decision,list,mapped,O-00-0831,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0215,DECISIONS.md,253,253,ADR-BP00-003-R2,Decision,list,mapped,O-00-0861,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0216,DECISIONS.md,254,254,ADR-BP00-003-R2,Decision,list,mapped,O-00-0853|O-00-0854|O-00-0855|O-00-0856|O-00-0857|O-00-0858|O-00-0859|O-00-0860|O-00-0861,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0217,DECISIONS.md,256,256,ADR-BP00-003-R2,Decision,paragraph,mapped,O-00-0871|O-00-0872|O-00-0873|O-00-0874|O-00-0875|O-00-0876|O-00-0877|O-00-0878|O-00-0879|O-00-0880|O-00-0881|O-00-0882|O-00-0883,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0218,DECISIONS.md,258,258,ADR-BP00-003-R2,Decision,list,mapped,O-00-0871|O-00-0872|O-00-0873|O-00-0874|O-00-0875|O-00-0876|O-00-0877|O-00-0878|O-00-0879|O-00-0880|O-00-0881|O-00-0882|O-00-0883,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0219,DECISIONS.md,259,259,ADR-BP00-003-R2,Decision,list,mapped,O-00-0871|O-00-0872|O-00-0873|O-00-0874|O-00-0875|O-00-0876|O-00-0877|O-00-0878|O-00-0879|O-00-0880|O-00-0881|O-00-0882|O-00-0883|O-00-0905,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0220,DECISIONS.md,260,260,ADR-BP00-003-R2,Decision,list,mapped,O-00-0871|O-00-0872|O-00-0873|O-00-0874|O-00-0875|O-00-0876|O-00-0877|O-00-0878|O-00-0879|O-00-0880|O-00-0881|O-00-0882|O-00-0883,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0221,DECISIONS.md,261,261,ADR-BP00-003-R2,Decision,list,mapped,O-00-0871|O-00-0872|O-00-0873|O-00-0874|O-00-0875|O-00-0876|O-00-0877|O-00-0878|O-00-0879|O-00-0880|O-00-0881|O-00-0882|O-00-0883,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0222,DECISIONS.md,262,262,ADR-BP00-003-R2,Decision,list,mapped,O-00-0871|O-00-0872|O-00-0873|O-00-0874|O-00-0875|O-00-0876|O-00-0877|O-00-0878|O-00-0879|O-00-0880|O-00-0881|O-00-0882|O-00-0883,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0223,DECISIONS.md,264,264,ADR-BP00-003-R2,Decision,paragraph,mapped,O-00-0871|O-00-0872|O-00-0873|O-00-0874|O-00-0875|O-00-0876|O-00-0877|O-00-0878|O-00-0879|O-00-0880|O-00-0881|O-00-0882|O-00-0883,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0224,DECISIONS.md,266,266,ADR-BP00-003-R2,Required fixtures,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U0225,DECISIONS.md,268,268,ADR-BP00-003-R2,Required fixtures,table,metadata,,该表列名／separator；数据行逐项另外映射，表头不代替规范内容覆盖
+MD-U0226,DECISIONS.md,269,269,ADR-BP00-003-R2,Required fixtures,table,metadata,,该表列名／separator；数据行逐项另外映射，表头不代替规范内容覆盖
+MD-U0227,DECISIONS.md,270,270,ADR-BP00-003-R2,Required fixtures,table,mapped,O-00-0989,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0228,DECISIONS.md,271,271,ADR-BP00-003-R2,Required fixtures,table,mapped,O-00-0990,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0229,DECISIONS.md,272,272,ADR-BP00-003-R2,Required fixtures,table,mapped,O-00-0991,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0230,DECISIONS.md,273,273,ADR-BP00-003-R2,Required fixtures,table,mapped,O-00-0992,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0231,DECISIONS.md,274,274,ADR-BP00-003-R2,Required fixtures,table,mapped,O-00-0993,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0232,DECISIONS.md,275,275,ADR-BP00-003-R2,Required fixtures,table,mapped,O-00-0994,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0233,DECISIONS.md,276,276,ADR-BP00-003-R2,Required fixtures,table,mapped,O-00-0995,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0234,DECISIONS.md,277,277,ADR-BP00-003-R2,Required fixtures,table,mapped,O-00-0996,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0235,DECISIONS.md,278,278,ADR-BP00-003-R2,Required fixtures,table,mapped,O-00-0997,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0236,DECISIONS.md,279,279,ADR-BP00-003-R2,Required fixtures,table,mapped,O-00-0998,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0237,DECISIONS.md,280,280,ADR-BP00-003-R2,Required fixtures,table,mapped,O-00-0999,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0238,DECISIONS.md,282,282,ADR-BP00-003-R2,Consequences,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U0239,DECISIONS.md,284,284,ADR-BP00-003-R2,Consequences,list,mapped,O-00-0805,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0240,DECISIONS.md,285,285,ADR-BP00-003-R2,Consequences,list,mapped,O-00-0906,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0241,DECISIONS.md,286,286,ADR-BP00-003-R2,Consequences,list,mapped,O-00-0871|O-00-0872|O-00-0873|O-00-0874|O-00-0875|O-00-0876|O-00-0877|O-00-0878|O-00-0879|O-00-0880|O-00-0881|O-00-0882|O-00-0883,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0242,DECISIONS.md,287,287,ADR-BP00-003-R2,Consequences,list,mapped,O-00-0871|O-00-0872|O-00-0873|O-00-0874|O-00-0875|O-00-0876|O-00-0877|O-00-0878|O-00-0879|O-00-0880|O-00-0881|O-00-0882|O-00-0883,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0243,DECISIONS.md,288,288,ADR-BP00-003-R2,Consequences,marker,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U0244,DECISIONS.md,289,289,ADR-BP00-004-R2,Consequences,marker,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U0245,DECISIONS.md,290,290,ADR-BP00-004-R2,ADR-BP00-004: VCS-neutral and self-contained GateSubject boundary,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U0246,DECISIONS.md,292,292,ADR-BP00-004-R2,ADR-BP00-004: VCS-neutral and self-contained GateSubject boundary,list,metadata,,有效ADR显式identity／owner metadata；identity一致性／不可重绑／唯一payload在package义务中逐项约束
+MD-U0247,DECISIONS.md,293,293,ADR-BP00-004-R2,ADR-BP00-004: VCS-neutral and self-contained GateSubject boundary,list,metadata,,有效ADR显式identity／owner metadata；identity一致性／不可重绑／唯一payload在package义务中逐项约束
+MD-U0248,DECISIONS.md,295,295,ADR-BP00-004-R2,Context,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U0249,DECISIONS.md,297,297,ADR-BP00-004-R2,Context,paragraph,mapped,O-00-0935,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0250,DECISIONS.md,299,299,ADR-BP00-004-R2,Decision,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U0251,DECISIONS.md,301,301,ADR-BP00-004-R2,Decision,paragraph,mapped,O-00-0935,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0252,DECISIONS.md,303,303,ADR-BP00-004-R2,Decision,paragraph,context,,字段／顺序／hypothesis清单引语；各后续要求已有独立字段／步骤行
+MD-U0253,DECISIONS.md,305,305,ADR-BP00-004-R2,Decision,list,mapped,O-00-0922,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0254,DECISIONS.md,306,306,ADR-BP00-004-R2,Decision,list,mapped,O-00-0923,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0255,DECISIONS.md,307,307,ADR-BP00-004-R2,Decision,list,mapped,O-00-0924,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0256,DECISIONS.md,308,308,ADR-BP00-004-R2,Decision,list,mapped,O-00-0925,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0257,DECISIONS.md,309,309,ADR-BP00-004-R2,Decision,list,mapped,O-00-0926,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0258,DECISIONS.md,310,310,ADR-BP00-004-R2,Decision,list,mapped,O-00-0927,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0259,DECISIONS.md,312,312,ADR-BP00-004-R2,Decision,paragraph,mapped,O-00-0936,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0260,DECISIONS.md,314,314,ADR-BP00-004-R2,Decision,paragraph,context,,字段／顺序／hypothesis清单引语；各后续要求已有独立字段／步骤行
+MD-U0261,DECISIONS.md,316,316,ADR-BP00-004-R2,Decision,list,mapped,O-00-0928,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0262,DECISIONS.md,317,317,ADR-BP00-004-R2,Decision,list,mapped,O-00-0929,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0263,DECISIONS.md,318,318,ADR-BP00-004-R2,Decision,list,mapped,O-00-0930,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0264,DECISIONS.md,319,319,ADR-BP00-004-R2,Decision,list,mapped,O-00-0931,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0265,DECISIONS.md,320,320,ADR-BP00-004-R2,Decision,list,mapped,O-00-0932,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0266,DECISIONS.md,321,321,ADR-BP00-004-R2,Decision,list,mapped,O-00-0933,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0267,DECISIONS.md,322,322,ADR-BP00-004-R2,Decision,list,mapped,O-00-0934,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0268,DECISIONS.md,324,324,ADR-BP00-004-R2,Decision,paragraph,mapped,O-00-0937|O-00-0938,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0269,DECISIONS.md,326,326,ADR-BP00-004-R2,Decision,paragraph,mapped,O-00-0939,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0270,DECISIONS.md,328,328,ADR-BP00-004-R2,Fixtures,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U0271,DECISIONS.md,330,330,ADR-BP00-004-R2,Fixtures,table,metadata,,该表列名／separator；数据行逐项另外映射，表头不代替规范内容覆盖
+MD-U0272,DECISIONS.md,331,331,ADR-BP00-004-R2,Fixtures,table,metadata,,该表列名／separator；数据行逐项另外映射，表头不代替规范内容覆盖
+MD-U0273,DECISIONS.md,332,332,ADR-BP00-004-R2,Fixtures,table,mapped,O-00-1000,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0274,DECISIONS.md,333,333,ADR-BP00-004-R2,Fixtures,table,mapped,O-00-1001,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0275,DECISIONS.md,334,334,ADR-BP00-004-R2,Fixtures,table,mapped,O-00-1002,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0276,DECISIONS.md,335,335,ADR-BP00-004-R2,Fixtures,table,mapped,O-00-1003,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0277,DECISIONS.md,336,336,ADR-BP00-004-R2,Fixtures,table,mapped,O-00-1004,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0278,DECISIONS.md,337,337,ADR-BP00-004-R2,Fixtures,table,mapped,O-00-1005,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0279,DECISIONS.md,339,339,ADR-BP00-004-R2,Consequences,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U0280,DECISIONS.md,341,341,ADR-BP00-004-R2,Consequences,list,mapped,O-00-0939,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0281,DECISIONS.md,342,342,ADR-BP00-004-R2,Consequences,list,mapped,O-00-0935,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0282,DECISIONS.md,343,343,ADR-BP00-004-R2,Consequences,list,mapped,O-00-0940,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0283,DECISIONS.md,344,344,ADR-BP00-004-R2,Consequences,marker,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U0284,DECISIONS.md,345,345,ADR-BP00-005-R2,Consequences,marker,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U0285,DECISIONS.md,346,346,ADR-BP00-005-R2,ADR-BP00-005: One-way Technology Feasibility Track,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U0286,DECISIONS.md,348,348,ADR-BP00-005-R2,ADR-BP00-005: One-way Technology Feasibility Track,list,metadata,,有效ADR显式identity／owner metadata；identity一致性／不可重绑／唯一payload在package义务中逐项约束
+MD-U0287,DECISIONS.md,349,349,ADR-BP00-005-R2,ADR-BP00-005: One-way Technology Feasibility Track,list,metadata,,有效ADR显式identity／owner metadata；identity一致性／不可重绑／唯一payload在package义务中逐项约束
+MD-U0288,DECISIONS.md,351,351,ADR-BP00-005-R2,Context,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U0289,DECISIONS.md,353,353,ADR-BP00-005-R2,Context,paragraph,context,,TF00权威风险背景；具体owner/输入/报告/禁止/veto与适用阻塞另映射
+MD-U0290,DECISIONS.md,355,355,ADR-BP00-005-R2,Decision,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U0291,DECISIONS.md,357,357,ADR-BP00-005-R2,Decision,paragraph,mapped,O-00-0957|O-00-0958|O-00-0959|O-00-0960|O-00-0961|O-00-0962|O-00-0963|O-00-0964|O-00-0965|O-00-0966|O-00-0967,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0292,DECISIONS.md,359,363,ADR-BP00-005-R2,Decision,code,mapped,O-00-0957|O-00-0958|O-00-0959|O-00-0960|O-00-0961|O-00-0962|O-00-0963|O-00-0964|O-00-0965|O-00-0966|O-00-0967,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0293,DECISIONS.md,365,365,ADR-BP00-005-R2,Decision,paragraph,context,,字段／顺序／hypothesis清单引语；各后续要求已有独立字段／步骤行
+MD-U0294,DECISIONS.md,367,367,ADR-BP00-005-R2,Decision,list,mapped,O-00-0941|O-00-0942,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0295,DECISIONS.md,368,368,ADR-BP00-005-R2,Decision,list,mapped,O-00-0943|O-00-0944,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0296,DECISIONS.md,369,369,ADR-BP00-005-R2,Decision,list,mapped,O-00-0945|O-00-0946,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0297,DECISIONS.md,370,370,ADR-BP00-005-R2,Decision,list,mapped,O-00-0947|O-00-0948|O-00-0949|O-00-0950,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0298,DECISIONS.md,371,371,ADR-BP00-005-R2,Decision,list,mapped,O-00-0951|O-00-0952|O-00-0953|O-00-0954|O-00-0955,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0299,DECISIONS.md,372,372,ADR-BP00-005-R2,Decision,list,mapped,O-00-0956,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0300,DECISIONS.md,374,374,ADR-BP00-005-R2,Decision,paragraph,mapped,O-00-0957|O-00-0958,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0301,DECISIONS.md,376,376,ADR-BP00-005-R2,Decision,list,mapped,O-00-0959,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0302,DECISIONS.md,377,377,ADR-BP00-005-R2,Decision,list,mapped,O-00-0960,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0303,DECISIONS.md,378,378,ADR-BP00-005-R2,Decision,list,mapped,O-00-0961,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0304,DECISIONS.md,379,379,ADR-BP00-005-R2,Decision,list,mapped,O-00-0962,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0305,DECISIONS.md,380,380,ADR-BP00-005-R2,Decision,list,mapped,O-00-0963,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0306,DECISIONS.md,382,382,ADR-BP00-005-R2,Decision,paragraph,mapped,O-00-0964|O-00-0965|O-00-0966,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0307,DECISIONS.md,384,384,ADR-BP00-005-R2,Fixtures,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U0308,DECISIONS.md,386,386,ADR-BP00-005-R2,Fixtures,table,metadata,,该表列名／separator；数据行逐项另外映射，表头不代替规范内容覆盖
+MD-U0309,DECISIONS.md,387,387,ADR-BP00-005-R2,Fixtures,table,metadata,,该表列名／separator；数据行逐项另外映射，表头不代替规范内容覆盖
+MD-U0310,DECISIONS.md,388,388,ADR-BP00-005-R2,Fixtures,table,mapped,O-00-1006,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0311,DECISIONS.md,389,389,ADR-BP00-005-R2,Fixtures,table,mapped,O-00-1007,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0312,DECISIONS.md,390,390,ADR-BP00-005-R2,Fixtures,table,mapped,O-00-1008,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0313,DECISIONS.md,391,391,ADR-BP00-005-R2,Fixtures,table,mapped,O-00-1009,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0314,DECISIONS.md,392,392,ADR-BP00-005-R2,Fixtures,table,mapped,O-00-1010,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0315,DECISIONS.md,394,394,ADR-BP00-005-R2,Consequences,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U0316,DECISIONS.md,396,396,ADR-BP00-005-R2,Consequences,list,mapped,O-00-0966,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0317,DECISIONS.md,397,397,ADR-BP00-005-R2,Consequences,list,mapped,O-00-0957,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0318,DECISIONS.md,398,398,ADR-BP00-005-R2,Consequences,list,mapped,O-00-0967,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0319,DECISIONS.md,399,399,ADR-BP00-005-R2,Consequences,marker,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U0320,DECISIONS.md,400,400,ADR-BP00-006-R2,Consequences,marker,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U0321,DECISIONS.md,401,401,ADR-BP00-006-R2,ADR-BP00-006: Lifecycle-neutral Blueprint revision packaging and evolution,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U0322,DECISIONS.md,403,403,ADR-BP00-006-R2,ADR-BP00-006: Lifecycle-neutral Blueprint revision packaging and evolution,list,metadata,,有效ADR显式identity／owner metadata；identity一致性／不可重绑／唯一payload在package义务中逐项约束
+MD-U0323,DECISIONS.md,404,404,ADR-BP00-006-R2,ADR-BP00-006: Lifecycle-neutral Blueprint revision packaging and evolution,list,metadata,,有效ADR显式identity／owner metadata；identity一致性／不可重绑／唯一payload在package义务中逐项约束
+MD-U0324,DECISIONS.md,406,406,ADR-BP00-006-R2,Context,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U0325,DECISIONS.md,408,408,ADR-BP00-006-R2,Context,paragraph,context,,r4打包背景与未选方案比较；旧base_plus_delta不作为r29源，current standalone协议另逐项映射
+MD-U0326,DECISIONS.md,410,410,ADR-BP00-006-R2,Decision,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U0327,DECISIONS.md,412,412,ADR-BP00-006-R2,Decision,paragraph,mapped,O-00-0907,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0328,DECISIONS.md,414,414,ADR-BP00-006-R2,Decision,list,mapped,O-00-1037,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0329,DECISIONS.md,415,415,ADR-BP00-006-R2,Decision,list,mapped,O-00-0908,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0330,DECISIONS.md,416,416,ADR-BP00-006-R2,Decision,list,mapped,O-00-0909,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0331,DECISIONS.md,417,417,ADR-BP00-006-R2,Decision,list,mapped,O-00-0910,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0332,DECISIONS.md,418,418,ADR-BP00-006-R2,Decision,list,mapped,O-00-0871,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0333,DECISIONS.md,419,419,ADR-BP00-006-R2,Decision,list,mapped,O-00-0884|O-00-0885|O-00-0886,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0334,DECISIONS.md,420,420,ADR-BP00-006-R2,Decision,list,mapped,O-00-1038,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0335,DECISIONS.md,422,422,ADR-BP00-006-R2,Supersession,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U0336,DECISIONS.md,424,424,ADR-BP00-006-R2,Supersession,paragraph,mapped,O-00-0911,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0337,DECISIONS.md,426,426,ADR-BP00-006-R2,Alternatives and evidence,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U0338,DECISIONS.md,428,428,ADR-BP00-006-R2,Alternatives and evidence,paragraph,context,,r4打包背景与未选方案比较；旧base_plus_delta不作为r29源，current standalone协议另逐项映射
+MD-U0339,DECISIONS.md,430,430,ADR-BP00-006-R2,Alternatives and evidence,paragraph,context,,r4打包背景与未选方案比较；旧base_plus_delta不作为r29源，current standalone协议另逐项映射
+MD-U0340,DECISIONS.md,432,432,ADR-BP00-006-R2,Required fixtures,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U0341,DECISIONS.md,434,434,ADR-BP00-006-R2,Required fixtures,table,metadata,,该表列名／separator；数据行逐项另外映射，表头不代替规范内容覆盖
+MD-U0342,DECISIONS.md,435,435,ADR-BP00-006-R2,Required fixtures,table,metadata,,该表列名／separator；数据行逐项另外映射，表头不代替规范内容覆盖
+MD-U0343,DECISIONS.md,436,436,ADR-BP00-006-R2,Required fixtures,table,mapped,O-00-0912,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0344,DECISIONS.md,437,437,ADR-BP00-006-R2,Required fixtures,table,mapped,O-00-0913,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0345,DECISIONS.md,438,438,ADR-BP00-006-R2,Required fixtures,table,mapped,O-00-1011,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0346,DECISIONS.md,439,439,ADR-BP00-006-R2,Required fixtures,table,mapped,O-00-1012,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0347,DECISIONS.md,440,440,ADR-BP00-006-R2,Required fixtures,table,mapped,O-00-1013,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0348,DECISIONS.md,441,441,ADR-BP00-006-R2,Required fixtures,table,mapped,O-00-1014,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0349,DECISIONS.md,442,442,ADR-BP00-006-R2,Required fixtures,table,mapped,O-00-0914,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0350,DECISIONS.md,444,444,ADR-BP00-006-R2,Consequences,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U0351,DECISIONS.md,446,446,ADR-BP00-006-R2,Consequences,list,mapped,O-00-0915,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0352,DECISIONS.md,447,447,ADR-BP00-006-R2,Consequences,list,mapped,O-00-0878|O-00-0879|O-00-0880,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0353,DECISIONS.md,448,448,ADR-BP00-006-R2,Consequences,list,mapped,O-00-0916,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0354,DECISIONS.md,449,449,ADR-BP00-006-R2,Consequences,list,mapped,O-00-0917,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0355,DECISIONS.md,450,450,ADR-BP00-006-R2,Consequences,marker,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U0356,DECISIONS.md,451,451,ADR-BP00-007-R2,Consequences,marker,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U0357,DECISIONS.md,452,452,ADR-BP00-007-R2,ADR-BP00-007: Explicit standalone Blueprint snapshots,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U0358,DECISIONS.md,454,454,ADR-BP00-007-R2,ADR-BP00-007: Explicit standalone Blueprint snapshots,list,metadata,,有效ADR显式identity／owner metadata；identity一致性／不可重绑／唯一payload在package义务中逐项约束
+MD-U0359,DECISIONS.md,455,455,ADR-BP00-007-R2,ADR-BP00-007: Explicit standalone Blueprint snapshots,list,metadata,,有效ADR显式identity／owner metadata；identity一致性／不可重绑／唯一payload在package义务中逐项约束
+MD-U0360,DECISIONS.md,457,457,ADR-BP00-007-R2,Context,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U0361,DECISIONS.md,459,459,ADR-BP00-007-R2,Context,paragraph,context,,独立快照协议背景／旧形态比较；早期候选与base不是当前输入；现行008-R4规则另完整分解
+MD-U0362,DECISIONS.md,461,461,ADR-BP00-007-R2,Decision,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U0363,DECISIONS.md,463,463,ADR-BP00-007-R2,Decision,paragraph,mapped,O-00-0918,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0364,DECISIONS.md,465,465,ADR-BP00-007-R2,Decision,list,mapped,O-00-0793|O-00-0807,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0365,DECISIONS.md,466,466,ADR-BP00-007-R2,Decision,list,mapped,O-00-0919,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0366,DECISIONS.md,467,467,ADR-BP00-007-R2,Decision,list,mapped,O-00-0920,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0367,DECISIONS.md,468,468,ADR-BP00-007-R2,Decision,list,mapped,O-00-0921,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0368,DECISIONS.md,469,469,ADR-BP00-007-R2,Decision,list,mapped,O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0369,DECISIONS.md,470,470,ADR-BP00-007-R2,Decision,list,mapped,O-00-0878|O-00-0879|O-00-0880,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0370,DECISIONS.md,471,471,ADR-BP00-007-R2,Decision,list,mapped,O-00-0884|O-00-0885|O-00-0886,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0371,DECISIONS.md,473,473,ADR-BP00-007-R2,Alternatives and evidence,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U0372,DECISIONS.md,475,475,ADR-BP00-007-R2,Alternatives and evidence,paragraph,context,,独立快照协议背景／旧形态比较；早期候选与base不是当前输入；现行008-R4规则另完整分解
+MD-U0373,DECISIONS.md,477,477,ADR-BP00-007-R2,Required fixtures,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U0374,DECISIONS.md,479,479,ADR-BP00-007-R2,Required fixtures,table,metadata,,该表列名／separator；数据行逐项另外映射，表头不代替规范内容覆盖
+MD-U0375,DECISIONS.md,480,480,ADR-BP00-007-R2,Required fixtures,table,metadata,,该表列名／separator；数据行逐项另外映射，表头不代替规范内容覆盖
+MD-U0376,DECISIONS.md,481,481,ADR-BP00-007-R2,Required fixtures,table,mapped,O-00-1015,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0377,DECISIONS.md,482,482,ADR-BP00-007-R2,Required fixtures,table,mapped,O-00-1016,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0378,DECISIONS.md,483,483,ADR-BP00-007-R2,Required fixtures,table,mapped,O-00-1017,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0379,DECISIONS.md,484,484,ADR-BP00-007-R2,Required fixtures,table,mapped,O-00-1018,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0380,DECISIONS.md,485,485,ADR-BP00-007-R2,Required fixtures,table,mapped,O-00-1019,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0381,DECISIONS.md,486,486,ADR-BP00-007-R2,Required fixtures,table,mapped,O-00-1020,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0382,DECISIONS.md,487,487,ADR-BP00-007-R2,Required fixtures,table,mapped,O-00-1021,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0383,DECISIONS.md,488,488,ADR-BP00-007-R2,Required fixtures,table,mapped,O-00-1022,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0384,DECISIONS.md,489,489,ADR-BP00-007-R2,Required fixtures,table,mapped,O-00-1023,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0385,DECISIONS.md,491,491,ADR-BP00-007-R2,Consequences,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U0386,DECISIONS.md,493,493,ADR-BP00-007-R2,Consequences,list,mapped,O-00-0884|O-00-0885|O-00-0886,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0387,DECISIONS.md,494,494,ADR-BP00-007-R2,Consequences,list,mapped,O-00-0897|O-00-0898|O-00-0899,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0388,DECISIONS.md,495,495,ADR-BP00-007-R2,Consequences,list,mapped,O-00-0878|O-00-0879|O-00-0880,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0389,DECISIONS.md,496,496,ADR-BP00-007-R2,Consequences,marker,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U0390,DECISIONS.md,497,497,ADR-BP00-008-R4,Consequences,marker,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U0391,DECISIONS.md,498,498,ADR-BP00-008-R4,ADR-BP00-008: Generic standalone successor snapshot protocol,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U0392,DECISIONS.md,500,500,ADR-BP00-008-R4,ADR-BP00-008: Generic standalone successor snapshot protocol,list,metadata,,有效ADR显式identity／owner metadata；identity一致性／不可重绑／唯一payload在package义务中逐项约束
+MD-U0393,DECISIONS.md,501,501,ADR-BP00-008-R4,ADR-BP00-008: Generic standalone successor snapshot protocol,list,metadata,,有效ADR显式identity／owner metadata；identity一致性／不可重绑／唯一payload在package义务中逐项约束
+MD-U0394,DECISIONS.md,503,503,ADR-BP00-008-R4,Context,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U0395,DECISIONS.md,505,510,ADR-BP00-008-R4,Context,paragraph,context,,独立快照协议背景／旧形态比较；早期候选与base不是当前输入；现行008-R4规则另完整分解
+MD-U0396,DECISIONS.md,512,512,ADR-BP00-008-R4,Decision,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U0397,DECISIONS.md,514,516,ADR-BP00-008-R4,Decision,paragraph,mapped,O-00-0827|O-00-0828,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0398,DECISIONS.md,518,524,ADR-BP00-008-R4,Decision,list,mapped,O-00-0793|O-00-0794|O-00-0795|O-00-0796|O-00-0797|O-00-0798|O-00-0799|O-00-0800|O-00-0801|O-00-0802|O-00-0803|O-00-0804,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0399,DECISIONS.md,525,532,ADR-BP00-008-R4,Decision,list,mapped,O-00-0805|O-00-0806|O-00-0807|O-00-0808|O-00-0809|O-00-0810|O-00-0811|O-00-0812|O-00-0813|O-00-0814|O-00-0815|O-00-0816|O-00-0817|O-00-0818|O-00-0819|O-00-0820,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0400,DECISIONS.md,533,541,ADR-BP00-008-R4,Decision,list,mapped,O-00-0821|O-00-0822|O-00-0823|O-00-0824|O-00-0825|O-00-0826|O-00-0827|O-00-0828|O-00-0829|O-00-0830|O-00-0831,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0401,DECISIONS.md,542,549,ADR-BP00-008-R4,Decision,list,mapped,O-00-0832|O-00-0833|O-00-0834|O-00-0835|O-00-0836|O-00-0837|O-00-0838|O-00-0839|O-00-0840|O-00-0841|O-00-0842|O-00-0843|O-00-0844|O-00-0845|O-00-0846,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0402,DECISIONS.md,550,562,ADR-BP00-008-R4,Decision,list,mapped,O-00-0847|O-00-0848|O-00-0849|O-00-0850|O-00-0851|O-00-0852|O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0403,DECISIONS.md,563,578,ADR-BP00-008-R4,Decision,list,mapped,O-00-0853|O-00-0854|O-00-0855|O-00-0856|O-00-0857|O-00-0858|O-00-0859|O-00-0860|O-00-0861,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0404,DECISIONS.md,579,588,ADR-BP00-008-R4,Decision,list,mapped,O-00-0862|O-00-0863|O-00-0864|O-00-0865|O-00-0866|O-00-0867|O-00-0868,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0405,DECISIONS.md,589,600,ADR-BP00-008-R4,Decision,list,mapped,O-00-0887|O-00-0888|O-00-0889|O-00-0890|O-00-0891|O-00-0892|O-00-0893|O-00-0894|O-00-0895|O-00-0896,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0406,DECISIONS.md,601,607,ADR-BP00-008-R4,Decision,list,mapped,O-00-0871|O-00-0872|O-00-0873|O-00-0874|O-00-0875|O-00-0876|O-00-0877|O-00-0878|O-00-0879|O-00-0880|O-00-0881|O-00-0882|O-00-0883,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0407,DECISIONS.md,608,613,ADR-BP00-008-R4,Decision,list,mapped,O-00-0884|O-00-0885|O-00-0886,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0408,DECISIONS.md,615,615,ADR-BP00-008-R4,Alternatives and evidence,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U0409,DECISIONS.md,617,621,ADR-BP00-008-R4,Alternatives and evidence,paragraph,context,,独立快照协议背景／旧形态比较；早期候选与base不是当前输入；现行008-R4规则另完整分解
+MD-U0410,DECISIONS.md,623,623,ADR-BP00-008-R4,Required fixtures,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U0411,DECISIONS.md,625,625,ADR-BP00-008-R4,Required fixtures,table,metadata,,该表列名／separator；数据行逐项另外映射，表头不代替规范内容覆盖
+MD-U0412,DECISIONS.md,626,626,ADR-BP00-008-R4,Required fixtures,table,metadata,,该表列名／separator；数据行逐项另外映射，表头不代替规范内容覆盖
+MD-U0413,DECISIONS.md,627,627,ADR-BP00-008-R4,Required fixtures,table,mapped,O-00-1024,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0414,DECISIONS.md,628,628,ADR-BP00-008-R4,Required fixtures,table,mapped,O-00-1025,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0415,DECISIONS.md,629,629,ADR-BP00-008-R4,Required fixtures,table,mapped,O-00-1026,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0416,DECISIONS.md,630,630,ADR-BP00-008-R4,Required fixtures,table,mapped,O-00-1027,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0417,DECISIONS.md,631,631,ADR-BP00-008-R4,Required fixtures,table,mapped,O-00-1028,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0418,DECISIONS.md,632,632,ADR-BP00-008-R4,Required fixtures,table,mapped,O-00-1029,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0419,DECISIONS.md,633,633,ADR-BP00-008-R4,Required fixtures,table,mapped,O-00-1030,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0420,DECISIONS.md,634,634,ADR-BP00-008-R4,Required fixtures,table,mapped,O-00-1031,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0421,DECISIONS.md,635,635,ADR-BP00-008-R4,Required fixtures,table,mapped,O-00-1032,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0422,DECISIONS.md,636,636,ADR-BP00-008-R4,Required fixtures,table,mapped,O-00-1033,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0423,DECISIONS.md,637,637,ADR-BP00-008-R4,Required fixtures,table,mapped,O-00-1034,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0424,DECISIONS.md,639,639,ADR-BP00-008-R4,Consequences,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U0425,DECISIONS.md,641,642,ADR-BP00-008-R4,Consequences,list,mapped,O-00-0351,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0426,DECISIONS.md,643,644,ADR-BP00-008-R4,Consequences,list,mapped,O-00-0897|O-00-0898|O-00-0899,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0427,DECISIONS.md,645,645,ADR-BP00-008-R4,Consequences,list,mapped,O-00-0878|O-00-0879|O-00-0880,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U0428,DECISIONS.md,646,646,ADR-BP00-008-R4,Consequences,marker,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U1399,DECISIONS.md,3239,3239,ADR-BP00-009-R1,Required checks,marker,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U1400,DECISIONS.md,3240,3240,ADR-BP00-009-R1,Admission to execution sole-writer interface,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U1401,DECISIONS.md,3242,3242,ADR-BP00-009-R1,Admission to execution sole-writer interface,list,metadata,,有效ADR显式identity／owner metadata；identity一致性／不可重绑／唯一payload在package义务中逐项约束
+MD-U1402,DECISIONS.md,3243,3243,ADR-BP00-009-R1,Admission to execution sole-writer interface,list,metadata,,有效ADR显式identity／owner metadata；identity一致性／不可重绑／唯一payload在package义务中逐项约束
+MD-U1403,DECISIONS.md,3245,3245,ADR-BP00-009-R1,Decision,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U1404,DECISIONS.md,3247,3251,ADR-BP00-009-R1,Decision,paragraph,mapped,O-00-0968|O-00-0969|O-00-0970,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U1405,DECISIONS.md,3253,3258,ADR-BP00-009-R1,Decision,paragraph,mapped,O-00-0971|O-00-0972|O-00-0973|O-00-0974|O-00-0975,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U1406,DECISIONS.md,3260,3263,ADR-BP00-009-R1,Decision,paragraph,mapped,O-00-0978,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U1407,DECISIONS.md,3265,3265,ADR-BP00-009-R1,Required cases,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MD-U1408,DECISIONS.md,3267,3271,ADR-BP00-009-R1,Required cases,paragraph,mapped,O-00-0976|O-00-0977,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MD-U1409,DECISIONS.md,3272,3272,ADR-BP00-009-R1,Required cases,marker,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MR-U0001,README.md,1,1,,Veronica Scoped Cleanup Executor Standalone Candidate,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MR-U0002,README.md,3,8,,Veronica Scoped Cleanup Executor Standalone Candidate,paragraph,mapped,O-00-1035,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MR-U0003,README.md,10,17,,Veronica Scoped Cleanup Executor Standalone Candidate,paragraph,mapped,O-00-0491|O-00-0978,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MR-U0004,README.md,19,19,,Reading order,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MR-U0005,README.md,21,21,,Reading order,list,mapped,O-00-0793,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MR-U0006,README.md,22,22,,Reading order,list,context,,显式阅读导航；canonical membership与顺序由README metadata的完整十五key规则核验，domain payload另归其分区
+MR-U0007,README.md,23,23,,Reading order,list,context,,显式阅读导航；canonical membership与顺序由README metadata的完整十五key规则核验，domain payload另归其分区
+MR-U0008,README.md,24,24,,Reading order,list,context,,显式阅读导航；canonical membership与顺序由README metadata的完整十五key规则核验，domain payload另归其分区
+MR-U0009,README.md,25,25,,Reading order,list,context,,显式阅读导航；canonical membership与顺序由README metadata的完整十五key规则核验，domain payload另归其分区
+MR-U0010,README.md,26,26,,Reading order,list,context,,显式阅读导航；canonical membership与顺序由README metadata的完整十五key规则核验，domain payload另归其分区
+MR-U0011,README.md,27,27,,Reading order,list,context,,显式阅读导航；canonical membership与顺序由README metadata的完整十五key规则核验，domain payload另归其分区
+MR-U0012,README.md,28,28,,Reading order,list,context,,显式阅读导航；canonical membership与顺序由README metadata的完整十五key规则核验，domain payload另归其分区
+MR-U0013,README.md,29,29,,Reading order,list,context,,显式阅读导航；canonical membership与顺序由README metadata的完整十五key规则核验，domain payload另归其分区
+MR-U0014,README.md,30,30,,Reading order,list,context,,显式阅读导航；canonical membership与顺序由README metadata的完整十五key规则核验，domain payload另归其分区
+MR-U0015,README.md,31,31,,Reading order,list,context,,显式阅读导航；canonical membership与顺序由README metadata的完整十五key规则核验，domain payload另归其分区
+MR-U0016,README.md,32,32,,Reading order,list,context,,显式阅读导航；canonical membership与顺序由README metadata的完整十五key规则核验，domain payload另归其分区
+MR-U0017,README.md,33,33,,Reading order,list,context,,显式阅读导航；canonical membership与顺序由README metadata的完整十五key规则核验，domain payload另归其分区
+MR-U0018,README.md,34,34,,Reading order,list,context,,显式阅读导航；canonical membership与顺序由README metadata的完整十五key规则核验，domain payload另归其分区
+MR-U0019,README.md,35,35,,Reading order,list,context,,显式阅读导航；canonical membership与顺序由README metadata的完整十五key规则核验，domain payload另归其分区
+MR-U0020,README.md,37,37,,Snapshot metadata,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MR-U0021,README.md,39,40,,Snapshot metadata,paragraph,mapped,O-00-0821|O-00-0822|O-00-0823|O-00-0824|O-00-0825|O-00-0826|O-00-0827|O-00-0828|O-00-0829|O-00-0830|O-00-0831,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MR-U0022,README.md,42,42,,Snapshot metadata,marker,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MR-U0023,README.md,43,67,,Snapshot metadata,code,mapped,O-00-0821|O-00-0822|O-00-0823|O-00-0824|O-00-0825|O-00-0826|O-00-0827|O-00-0828|O-00-0829|O-00-0830|O-00-0831,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MR-U0024,README.md,68,68,,Snapshot metadata,marker,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MR-U0025,README.md,70,74,,Snapshot metadata,paragraph,mapped,O-00-0897|O-00-0898|O-00-0899|O-00-1037,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MR-U0026,README.md,76,76,,Explicit selection and portable resolution,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MR-U0027,README.md,78,84,,Explicit selection and portable resolution,paragraph,mapped,O-00-0793|O-00-0794|O-00-0795|O-00-0796,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MR-U0028,README.md,86,90,,Explicit selection and portable resolution,paragraph,mapped,O-00-0805|O-00-0806|O-00-0807|O-00-0808,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MR-U0029,README.md,92,97,,Explicit selection and portable resolution,paragraph,mapped,O-00-0797|O-00-0798|O-00-0799|O-00-0800|O-00-0801|O-00-0802|O-00-0803|O-00-0804|O-00-0805|O-00-0806|O-00-0807|O-00-0808|O-00-0809|O-00-0810|O-00-0811|O-00-0812|O-00-0813|O-00-0814|O-00-0815|O-00-0816|O-00-0817|O-00-0818|O-00-0819|O-00-0820,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MR-U0030,README.md,99,99,,Metadata and canonical Digest,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MR-U0031,README.md,101,108,,Metadata and canonical Digest,paragraph,mapped,O-00-0821|O-00-0822|O-00-0823|O-00-0824|O-00-0825|O-00-0826|O-00-0827|O-00-0828|O-00-0829|O-00-0830|O-00-0831,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MR-U0032,README.md,110,112,,Metadata and canonical Digest,paragraph,mapped,O-00-0821|O-00-0822|O-00-0823|O-00-0824|O-00-0825|O-00-0826|O-00-0827|O-00-0828|O-00-0829|O-00-0830|O-00-0831|O-00-0832|O-00-0833|O-00-0834|O-00-0835|O-00-0836,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MR-U0033,README.md,114,116,,Metadata and canonical Digest,code,mapped,O-00-0821|O-00-0822|O-00-0823|O-00-0824|O-00-0825|O-00-0826|O-00-0827|O-00-0828|O-00-0829|O-00-0830|O-00-0831,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MR-U0034,README.md,118,118,,Metadata and canonical Digest,paragraph,context,,仅引出README唯一self-reference替换值；原/替换字节块已关联精确sentinel义务
+MR-U0035,README.md,120,122,,Metadata and canonical Digest,code,mapped,O-00-0821|O-00-0822|O-00-0823|O-00-0824|O-00-0825|O-00-0826|O-00-0827|O-00-0828|O-00-0829|O-00-0830|O-00-0831,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MR-U0036,README.md,124,125,,Metadata and canonical Digest,paragraph,mapped,O-00-0832|O-00-0833|O-00-0834|O-00-0835|O-00-0836,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MR-U0037,README.md,127,136,,Metadata and canonical Digest,code,mapped,O-00-0837|O-00-0838|O-00-0839|O-00-0840|O-00-0841|O-00-0842|O-00-0843|O-00-0844,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MR-U0038,README.md,138,141,,Metadata and canonical Digest,paragraph,mapped,O-00-0832|O-00-0833|O-00-0834|O-00-0835|O-00-0836|O-00-0845|O-00-0846,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MR-U0039,README.md,143,143,,Local effective ADR snapshot,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MR-U0040,README.md,145,150,,Local effective ADR snapshot,paragraph,mapped,O-00-0847|O-00-0848|O-00-0849|O-00-0850|O-00-0851|O-00-0852|O-00-0853|O-00-0854|O-00-0855|O-00-0856|O-00-0857|O-00-0858|O-00-0859|O-00-0860|O-00-0861|O-00-0862|O-00-0863|O-00-0864|O-00-0865|O-00-0866|O-00-0867|O-00-0868,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MR-U0041,README.md,152,157,,Local effective ADR snapshot,paragraph,mapped,O-00-0862|O-00-0863|O-00-0864|O-00-0865|O-00-0866|O-00-0867|O-00-0868|O-00-0869|O-00-0870,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MR-U0042,README.md,159,159,,Candidate and acceptance boundary,heading,metadata,,章节／identity-bearing canonical边界导航；精确grammar由对应package义务核验，不是额外fact authority
+MR-U0043,README.md,161,168,,Candidate and acceptance boundary,paragraph,mapped,O-00-0871|O-00-0872|O-00-0873|O-00-0874|O-00-0875|O-00-0876|O-00-0877|O-00-0878|O-00-0879|O-00-0880|O-00-0881|O-00-0882|O-00-0883,本unit逐谓词关联；相同语义联合source，不把行数作实现证明
+MR-U0044,README.md,170,174,,Candidate and acceptance boundary,paragraph,mapped,O-00-0871|O-00-0872|O-00-0873|O-00-0874|O-00-0875|O-00-0876|O-00-0877|O-00-0878|O-00-0879|O-00-0880|O-00-0881|O-00-0882|O-00-0883|O-00-0884|O-00-0885|O-00-0886,本unit逐谓词关联；相同语义联合source，不把行数作实现证明

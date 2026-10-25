@@ -1,5 +1,9 @@
 # 实施切片计划索引
 
+[CT143 BP00基础与包metadata原子追溯](CT143_BP00_ATOMIC_TRACE.md)
+`in_progress / bp00-decomposition`：完整BP00分区796源单位逐源分解，更新29面subset；
+BP01两表与C1三声明保持。C2整体／U2仍开放，后两分区1,769单位待办；精确双审与交付待完成。
+
 [CT142 BP01原子基线与全域源待办](CT142_CONTRACT_ATOMIC_TRACE.md)
 `accepted / bp01-atomic-baseline`：C2首片交付完整member02／10项BP01 ADR的人工分解基线，248源单位／1,105追溯行，29面反向subset与全域2,813单位待办；6项Memory绑定保留上游阻塞。C2整体仍in_progress、U2未关闭，余2,565单位待人工分解；10路径检查／精确r29输入与工具检查通过，修正精确候选独立双审各0/0/0；只接受BP01本片，不关闭C2。
 
@@ -12,8 +16,8 @@
 当前实施优先级以[Contract收口板](contract_foundation/CONTRACT_CLOSEOUT.md)为准。
 C1的[声明](contract_foundation/CONTRACT_DECLARATION.md)、[110项处置](contract_foundation/CANDIDATE_DISPOSITION.md)
 及[完整源输入](contract_foundation/BLUEPRINT_INPUT_SCOPE.md)是当前设计选择。
-C2的[当前基线与源待办](contract_foundation/ATOMIC_TRACE.md)只收BP01部分；下一项索引
-BP00基础／包metadata独立分解计划，随后BP02/BP03、BP04/BP05。C2全域保持in_progress，
+C2的[当前基线与源待办](contract_foundation/ATOMIC_TRACE.md)含BP01已接受基线与当前BP00草案；
+BP00双审交付后索引BP02/BP03独立分解计划，随后BP04/BP05。C2全域保持in_progress，
 C3–C7保留planned，不自动派发源码写入。
 Q0可独立规划诊断。下方CT140及旧切片的状态／下一步保留各自原范围。
 

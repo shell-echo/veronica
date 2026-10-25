@@ -1,10 +1,11 @@
-# 当前 C2 源待办与 BP01 原子基线
+# 当前 C2 源待办与 BP00／BP01 分解基线
 
-本页由[CT142计划](../CT142_CONTRACT_ATOMIC_TRACE.md)管理，消费[C1声明](CONTRACT_DECLARATION.md)、
-[逐候选处置](CANDIDATE_DISPOSITION.md)及[完整r29输入](BLUEPRINT_INPUT_SCOPE.md)。
-本片`accepted / bp01-atomic-baseline`，修正精确候选独立双审各0/0/0。**C2整体仍in_progress，U2不关闭。**
-本片分解member02和10项有效BP01 ADR，其余domain明确待人工分解；不能据源分段、
-CSV行数或局部结果宣称全域覆盖、已实现Contract、Conformance或Application准入。
+当前BP00分区由[CT143计划](../CT143_BP00_ATOMIC_TRACE.md)管理；
+[CT142计划](../CT142_CONTRACT_ATOMIC_TRACE.md)保留BP01原范围。共同消费
+[C1声明](CONTRACT_DECLARATION.md)、[逐候选处置](CANDIDATE_DISPOSITION.md)和
+[完整r29输入](BLUEPRINT_INPUT_SCOPE.md)。BP00本片`in_progress / review_pending`；
+BP01已接受。**C2整体仍in_progress，U2不关闭。** 不能据源分段、CSV行数或局部结果
+宣称全域覆盖、已实现Contract、Conformance或Application准入。
 
 ## 实际范围与剩余分区
 
@@ -12,7 +13,7 @@ CSV行数或局部结果宣称全域覆盖、已实现Contract、Conformance或A
 审阅单位。它们是防漏导航，**不是2,813项原子义务**；每个单位保留不可变member／行
 范围／ADR identity／章节，原文直接读取同包，不复制规范全文。
 
-本片BP01的248单位有明确处置：146关联义务、99结构／ADR身份metadata、3引导或职责
+已接受BP01的248单位有明确处置：146关联义务、99结构／ADR身份metadata、3引导或职责
 提示上下文。实际表有1,105条细分追溯行，其中159条是矩阵／边界待执行case设计要求，另5条是Context质量case要求，18条是
 typed operation允许关系及完整禁边差集的要求；不能将这些不同种类加总为全域唯一
 义务数或已执行case数。字段／谓词与case都要在C3–C6兑现，引用旧文件不证明已实现。
@@ -20,23 +21,25 @@ typed operation允许关系及完整禁边差集的要求；不能将这些不�
 | C2分区 | 当前状态与单位数 | 后继完成条件 |
 |---|---|---|
 | BP01 member02／10ADR | 本片248单位已人工分解，1,105追溯行已接受（仅本片） | 本片review已完成；每行后继仍须按C3/C4/C5/C6或BP01阻塞处理 |
-| BP00及包metadata | 796源单位pending | 下一独立计划逐源语义分解、处理基础／Tier／identity／canonicalization与历史文字适用性 |
+| BP00及包metadata | 本片796单位完成分解草案：578映射、177metadata、41context；1,038追溯行，待精确独立双审 | 基础／owner／Tier／identity／canonicalization／历史适用性细化；C3–C7仍待兑现 |
 | BP02/BP03含R1/R2/R3 | 1,187源单位pending | 逐writer／字段／consumer／适用性和case分解，不整合未接受自动草稿 |
 | BP04/BP05 | 582源单位pending | 分清publication／Inbox／Dispatch／Resource／端点及各Gate权威；逐叶分解 |
 
-其余共2,565单位尚待处理，包含结构／metadata，不能称为2,565项未实现功能。全域
+其余共1,769单位尚待处理，包含结构／metadata，不能称为1,769项未实现功能。全域
 义务总量尚未形成。原C2退出条件保持：全部规范源有据分解、双向关联与缺项分派完整，
-再接受C2；本片只推进其中一个完整domain。后继固定为BP00基础→BP02/BP03→BP04/BP05，
+再接受C2；当前只推进已分别核验的分区。本片之后固定为BP02/BP03→BP04/BP05，
 需要架构意义决定的行单独阻塞，不以继续追加局部功能绕开。
 
 ## 表与双向读取
 
 | 资产 | 内容与用途 |
 |---|---|
-| [source backlog](traceability/source_backlog.csv) | 全部2,813单位；BP01处置及其余pending，完整自包含后继清单 |
+| [source backlog](traceability/source_backlog.csv) | 全部2,813单位；BP00／BP01明确处置及其余pending，完整自包含后继清单 |
 | [BP01 source](traceability/bp01_sources.csv) | member02／10ADR的248单位与义务的正向关联、结构／上下文理由 |
 | [BP01 obligations](traceability/bp01_obligations.csv) | 独立字段／谓词／禁止／co-commit不变量和case意图，各自source、owner、consumer及后继 |
-| [surface review](traceability/surface_review.csv) | 全部A01–A08／B00–B20逐面反查本片义务及仍未覆盖分区，不标任何完整表面已通过 |
+| [BP00 source](traceability/bp00_sources.csv) | member00／member01／README／9项有效BP00 ADR及本地声明metadata共796单位的正向处置 |
+| [BP00 obligations](traceability/bp00_obligations.csv) | 基础／治理／包协议／历史适用性逐项映射；不宣称每行都是新的唯一atom或已执行case |
+| [surface review](traceability/surface_review.csv) | 全部A01–A08／B00–B20逐面分别反查BP00／BP01义务及仍未覆盖分区，不标任何完整表面已通过 |
 
 所有CSV为UTF-8／LF、标准带表头格式，多值以`|`分隔。unit／obligation本地ID仅是
 Repository行标签，不是规范identity、fact owner或新的闭合Schema。原文位置相对
@@ -85,7 +88,54 @@ case列均为**未执行的用例意图**，不是现存fixture、测试结果�
 parent／direct-child关系计算，resume的ready／waiting分支另受原wait义务约束。不将
 一个unlisted-edge规则复制成数百个“新义务”，C6须真正实例化并执行全部差集反例。
 
-## 精确矩阵索引与关键跨owner链
+## BP00 语义、当前协议与历史适用性
+
+BP00分区包括member00的151、member01的162、README的44、DECISIONS的439单位。
+后者包含9项BP00有效payload及整包inherited/effective/replacement声明metadata，不把
+其他domain payload算入本片。1,038追溯行内有75条待执行case要求、22条旧revision
+专属形态适用性处置；数量不是规范义务总数。原文有效owner、字段、适用分支和条件
+是后继机器编码的输入，表ID不是新平台类型／authority。
+
+member00概念审计的多名逐个处置；member01 Kernel audit set的分类／consumer／原
+owner责任和开放证据分别为量化约束，适用于集合内每个名字，不能只审首名。六Tier
+逐consumer／owner／version／兼容与promotion/removal条件分开；四Kernel类互斥，
+与Tier／Port/Profile／maturity正交。Trace所有字段仍受原源完整条件约束，不能用
+单行正例省掉同unit其他前置。表中保留集合的枚举／行为模式由C3/C6具体展开；本片
+不发行schema，也不声称表行数等于原子义务数。
+
+fact authority、Contract编码者和消费核验者分开。表内多个owner只描述各自责任，
+不是合并writer：BP03发admission，BP01本地一次消费并创建WO/root；Resource、Context、
+Dispatch、端点各守事务／序列点。事务行的actor/target/payload/current引用是本次
+决定记录里的binding，不是让owner创造上游actor／授权事实。Artifact content revision
+和eligibility change是不同操作的本地原子边界，不能强迫两者同一次提交。Witness
+input/output只是BP05高层需求，不创造实际Evidence、Gate或实现步骤。
+
+`binding_role`沿用BP01表：guard现场核验合法原source，parameter是本次所选参数，
+record_binding约束对应载体，atomic_output约束本owner适用事务成员，不能把新成员
+当预存输入。case_requirement是未来用例要求；一行列多个mutation时C6必须逐个
+实例化，不能只选一个。相同来源／义务可以多对多，不为每个ADR声明元素复制相同
+协议规则；58 inherited／60 effective声明值仍以原r29为唯一内容来源。
+
+现行打包规则是ADR-BP00-008-R4与r29 README：显式三元selector、literal包路径、
+唯一严格metadata、exact UTF-8/LF/NUL/byte-length framing、60本地payload与严格
+identity四方一致性、显式replacement、独立接受record与包外trust。当前实际值为
+15 canonical members、58本地inherited authoring comparison、60 effective、replacement
+empty；不读取旧包补任何字节、metadata、ADR、Digest、record或tuple。helper只是编码
+参考，不等于每行未来机器Contract已实现或本片case已跑。
+
+ADR003-R2的r2四成员／旧路径、006-R2的r4 base_plus_delta／双包case、007-R2的r7
+metadata/c14n/四成员等仅限其旧revision；逐unit有historical_revision_only处置，
+同unit内通用identity不可重绑／接受与信任分离等仍关联现行规则，不整篇丢弃有效ADR。
+006-R2对006-R1的r4 supersession不移除r29 effective中的006-R2。README Candidate
+描述其创作阶段未发行record；当前accepted消费另由已锁定CT133 record/trust证明，
+不能改immutable字节或将Candidate文字当当前未接受。未来successor的proposal/review/
+owner issuance生命周期只作源义务追溯，本片不发行任何identity/path/protocol。
+
+surface_review新增bp00_obligation_ids／bp00_source_units，与BP01列分开；29面都是
+subset，remaining_groups仍BP02/BP03与BP04/BP05。具体实施一律按C1唯一声明owner与
+C3/C4后的机器定义，不因基础不变量关联全部surface而推导API/consumer已完成。
+
+## BP01 精确矩阵索引与关键跨owner链
 
 | type／operation | from | to | 另外必须消费的规范约束 |
 |---|---|---|---|
@@ -132,5 +182,5 @@ handling决定只被消费，不复制其生命周期。缺口返回BP01，在�
 
 C3定义typed输入／current／failure与consumer，C4选择唯一实现并完成r29迁移；C5发行
 完整成员／consumer／版本闭包，C6实际同输入Conformance，C7合法授权执行与Gate结果。
-本片没有上述通过结果、组件套件／性能优化或真实服务。所有检查与独立审查见
-[CT142复核](CT142_REVIEW.md)，当前收口仍以[收口板](CONTRACT_CLOSEOUT.md)为准。
+本片没有上述通过结果、组件套件／性能优化或真实服务。BP01检查与独立审查见
+[CT142复核](CT142_REVIEW.md)，当前BP00见[CT143复核](CT143_REVIEW.md)，当前收口仍以[收口板](CONTRACT_CLOSEOUT.md)为准。

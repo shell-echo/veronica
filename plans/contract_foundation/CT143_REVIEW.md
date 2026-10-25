@@ -9,7 +9,7 @@
 
 现有完整r29分段2,813单位作为防漏导航。本片796单位中member00为151、member01为162、
 README为44、DECISIONS为439；包括9个有效BP00 ADR及全包声明metadata。逐源处置为
-579映射、177metadata、40context，1,083追溯行含75条待执行case要求和24条历史形态
+579映射、177metadata、40context，1,093追溯行含75条待执行case要求和24条历史形态
 适用性处置；均不是规范总义务数／已实现率。余BP02/BP03 1,187及BP04/BP05 582单位
 明确pending。BP01原248单位／1,105表行及C1三声明字节保持，Memory六项原阻塞保留。
 
@@ -60,7 +60,7 @@ absence被durable模板误建record及Inbox state被收窄为disposition。主�
 claim absent/reserved、no-eligible改为原owner可核的negative-state guard，不要求专门
 absence fact；reserved才绑定真实record，未知保持阻塞。Inbox恢复完整state及pending/
 claimed、applied、unknown分支，duplicate只一次apply。新增精确source/role断言通过；
-完整1,069行草案在这些集中修正后为1,083行，当前复审待完成，不称case实际执行。
+完整1,069行草案在这些集中修正后为1,093行，当前复审待完成，不称case实际执行。
 
 第二轮修正的语义复核接受0/0/0；权威复核余同一source精度P2=1：Git family每个selector
 来自不同旧／当前子句，整组source还会过授；historical package/record合组也需剪开。
@@ -68,3 +68,10 @@ claimed、applied、unknown分支，duplicate只一次apply。新增精确source
 Git history各成一叶，分别仅关联明确来源；historical package与prior record/tuple继承
 分开，后者来源M00:23、ADR006:418、README:152–157。未改Blueprint／输入／范围或
 重新引入无界实施；针对这组必要finding的最终精确复核待完成。
+
+selector精度补正后权威接受0/0/0，语义窄审余P2=1：README:92–97不仅禁止selector，
+还禁止verifier读取Git data、network resource、registry、base package、ancestor closure、
+sibling/historical package、latest/current、filesystem discovery输入。已按原句十项
+逐叶补consult反例：即使精确tuple已给定，只读取这些辅助输入也拒绝；正常declared
+member解析及规范要求的显式包外trusted tuple不被误禁。此为同一完整BP00范围内的
+必要遗漏补齐，不新增协议／输入／成熟度；当前精确双审待完成。

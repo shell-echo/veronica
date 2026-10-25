@@ -2,8 +2,9 @@
 
 [计划](../CT143_BP00_ATOMIC_TRACE.md) · [追溯说明](ATOMIC_TRACE.md) · [收口板](CONTRACT_CLOSEOUT.md)
 
-`in_progress / review_pending`。主会话直接核对原源与完整组合，独立双审／最终状态
-复核和Git交付待完成。只接受BP00分区，不关闭C2／U2，不提升Contract或Application。
+`accepted / bp00-atomic-baseline`。主会话直接核对原源与完整组合；最终修正精确
+实质候选两位独立审查均接受，各P1/P2/P3=0/0/0，必要finding剩余0。最终状态复核
+和实际Git交付分别核对。只接受BP00分区，不关闭C2／U2，不提升Contract或Application。
 
 ## 实际范围与实施
 
@@ -49,7 +50,7 @@ locator／prior record-tuple不继承／007-R1禁止／TF self-report叶；拆Co
 当前C2仍in_progress、U2开放；余1,769单位不是功能数。C3机器类型／source proof／
 consumer、C4唯一实现与r29迁移、C5发行闭包／支持绑定、C6同输入全Conformance、C7合法
 实际Gate及Application均未通过。下一独立计划BP02/BP03，之后BP04/BP05；不恢复清理
-局部模型无限追加。只有本片审查通过后才收口BP00，并按授权提交推送核真实远端。
+局部模型无限追加。本片BP00实质审查已通过，按授权完成最终状态复核／提交推送并实核远端。
 
 第二轮集中修正前，复审仍未接受：权威0/2/1、语义0/3/0。主要首轮finding已关闭，
 剩余为旧007 tuple条目仍误授新protocol/具体当前path、旧006 selector禁止欠关联，
@@ -67,11 +68,17 @@ claimed、applied、unknown分支，duplicate只一次apply。新增精确source
 主会话据原句完成必要窄补正：Git commit、branch、tag、worktree、ancestry、Git、Git data、
 Git history各成一叶，分别仅关联明确来源；historical package与prior record/tuple继承
 分开，后者来源M00:23、ADR006:418、README:152–157。未改Blueprint／输入／范围或
-重新引入无界实施；针对这组必要finding的最终精确复核待完成。
+重新引入无界实施；该selector精度finding随后由两位精确复核核实关闭。
 
 selector精度补正后权威接受0/0/0，语义窄审余P2=1：README:92–97不仅禁止selector，
 还禁止verifier读取Git data、network resource、registry、base package、ancestor closure、
 sibling/historical package、latest/current、filesystem discovery输入。已按原句十项
 逐叶补consult反例：即使精确tuple已给定，只读取这些辅助输入也拒绝；正常declared
 member解析及规范要求的显式包外trusted tuple不被误禁。此为同一完整BP00范围内的
-必要遗漏补齐，不新增协议／输入／成熟度；当前精确双审待完成。
+必要遗漏补齐，不新增协议／输入／成熟度；该补齐的精确双审均接受，各0/0/0。
+
+主会话完成最终组合验收：路径／源码范围与双向图检查通过，当前与17文件独立无Git
+精确r29接受消费／工具元数据证据保持有效，上游未变；本片未执行case／组件套件／
+Conformance／Gate。最终修正实质候选双审均0/0/0，全部未参与写入者自有命令结束；
+状态收口保持四CSV字节，仅更新六份文档，不重新生成或改变受审义务。最终精确
+状态提交另经双审后按授权非强推送、核真实远端和0/0，保留旧checks并关闭自有传输。

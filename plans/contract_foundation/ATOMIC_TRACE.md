@@ -3,7 +3,7 @@
 当前BP00分区由[CT143计划](../CT143_BP00_ATOMIC_TRACE.md)管理；
 [CT142计划](../CT142_CONTRACT_ATOMIC_TRACE.md)保留BP01原范围。共同消费
 [C1声明](CONTRACT_DECLARATION.md)、[逐候选处置](CANDIDATE_DISPOSITION.md)和
-[完整r29输入](BLUEPRINT_INPUT_SCOPE.md)。BP00本片`in_progress / review_pending`；
+[完整r29输入](BLUEPRINT_INPUT_SCOPE.md)。BP00本片`accepted / bp00-atomic-baseline`，修正精确双审各0/0/0；
 BP01已接受。**C2整体仍in_progress，U2不关闭。** 不能据源分段、CSV行数或局部结果
 宣称全域覆盖、已实现Contract、Conformance或Application准入。
 
@@ -21,7 +21,7 @@ typed operation允许关系及完整禁边差集的要求；不能将这些不�
 | C2分区 | 当前状态与单位数 | 后继完成条件 |
 |---|---|---|
 | BP01 member02／10ADR | 本片248单位已人工分解，1,105追溯行已接受（仅本片） | 本片review已完成；每行后继仍须按C3/C4/C5/C6或BP01阻塞处理 |
-| BP00及包metadata | 本片796单位完成分解草案：579映射、177metadata、40context；1,093追溯行，待精确独立双审 | 基础／owner／Tier／identity／canonicalization／历史适用性细化；C3–C7仍待兑现 |
+| BP00及包metadata | 本片796单位已接受：579映射、177metadata、40context；1,093追溯行，精确独立双审各0/0/0 | 基础／owner／Tier／identity／canonicalization／历史适用性细化；C3–C7仍待兑现 |
 | BP02/BP03含R1/R2/R3 | 1,187源单位pending | 逐writer／字段／consumer／适用性和case分解，不整合未接受自动草稿 |
 | BP04/BP05 | 582源单位pending | 分清publication／Inbox／Dispatch／Resource／端点及各Gate权威；逐叶分解 |
 

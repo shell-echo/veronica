@@ -13,13 +13,13 @@ CSV行数或局部结果宣称全域覆盖、已实现Contract、Conformance或A
 范围／ADR identity／章节，原文直接读取同包，不复制规范全文。
 
 本片BP01的248单位有明确处置：146关联义务、99结构／ADR身份metadata、3引导或职责
-提示上下文。实际表有1,075条细分追溯行，其中159条是矩阵／边界待执行case设计要求，另5条是Context质量case要求，18条是
+提示上下文。实际表有1,103条细分追溯行，其中159条是矩阵／边界待执行case设计要求，另5条是Context质量case要求，18条是
 typed operation允许关系及完整禁边差集的要求；不能将这些不同种类加总为全域唯一
 义务数或已执行case数。字段／谓词与case都要在C3–C6兑现，引用旧文件不证明已实现。
 
 | C2分区 | 当前状态与单位数 | 后继完成条件 |
 |---|---|---|
-| BP01 member02／10ADR | 本片248单位已人工分解，1,075追溯行待精确双审 | 本片review完成；每行后继仍须按C3/C4/C5/C6或BP01阻塞处理 |
+| BP01 member02／10ADR | 本片248单位已人工分解，1,103追溯行待精确双审 | 本片review完成；每行后继仍须按C3/C4/C5/C6或BP01阻塞处理 |
 | BP00及包metadata | 796源单位pending | 下一独立计划逐源语义分解、处理基础／Tier／identity／canonicalization与历史文字适用性 |
 | BP02/BP03含R1/R2/R3 | 1,187源单位pending | 逐writer／字段／consumer／适用性和case分解，不整合未接受自动草稿 |
 | BP04/BP05 | 582源单位pending | 分清publication／Inbox／Dispatch／Resource／端点及各Gate权威；逐叶分解 |
@@ -51,7 +51,7 @@ source表列为
 
 obligation表列为
 `obligation_id,source_units,authority_owner,subject,predicate,consumer,surfaces,applicability,implementation_ref,implementation_status,case_positive,case_negative,case_unknown_failure,followup,notes,binding_role`。
-binding_role区分input_guard（已存在/当前的前置）、decision_parameter（本次选定、planned
+binding_role区分input_guard（由当前边界核验的原source／条件，不要求额外预存guard fact）、decision_parameter（本次选定、planned
 目标不要求fact已存在）、record_binding（owner产生/读取record后检验内容）、atomic_output
 （本次owner共同创建提交、不得外部预造）、post_commit_message（从原事实及intent派生）、
 behavioral_invariant及case_requirement。产生checkpoint、merge revision/current、claim、
@@ -59,6 +59,18 @@ publication intent、Handoff wait或首次ownership都不能被要求在该首�
 一项字段绑定／条件／禁止为一行，多个事务输出分别追溯，另有共同提交／失败无写入
 不变量。原成员与ADR的相同语义以多来源关联；source引用是联合语义追溯，不代替
 机器proof。surface使用C1 A/B标签；每个原事实仍归accepted owner，不按路由合并writer。
+
+Conversation身份／可见性record与message author/actor按其各自载体生成／校验，首次
+创建不要求Conversation current已存在；命令idempotency/payload是本次命令参数。
+Workspace fork、sharing、request、decision、policy/result各约束自己的载体，未来merge
+结果不得成为先前immutable contribution的字段或要求改写它。active的21个immutable
+字段逐项等于current pending，不因fresh decision可重选；只有新执行identity的创建分支
+使用absence，上游Capability／Grant／Accounting／source-cut引用仍须原owner已发行有效。
+模型输出来源按已明确原owner区分：Dispatch normalized outcome、Provider callback/poll
+观察或Artifact内容由各自原owner持有，BP01只校验/保留provenance；其他表示先由C3
+明确规范映射，不新增闭合source-kind集合或BP01 payload writer。历史completion引用原
+committed work/use admission身份和source intent，旧准入已消费/Lease负面不抹历史；发布
+仍须当前read/handling合法，不要求旧使用许可复活，也不另造native intent。
 
 implementation_status为reference_only、definition_gap、migration_required或blueprint_blocked，
 不标passed。implementation_ref给真实旧文件的owner级素材入口或明确none，**不宣称

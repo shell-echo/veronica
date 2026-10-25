@@ -1,7 +1,7 @@
 # Veronica 项目状态
 
 [CT142 BP01原子基线与全域源待办](plans/CT142_CONTRACT_ATOMIC_TRACE.md)
-`in_progress / bp01-atomic-baseline`：C2首片交付完整member02／10项BP01 ADR的人工分解草案，248源单位／1,075追溯行，29面反向subset与全域2,813单位待办；6项Memory绑定保留上游阻塞。C2整体仍in_progress、U2未关闭，余2,565单位待人工分解；当前待精确双审。
+`in_progress / bp01-atomic-baseline`：C2首片交付完整member02／10项BP01 ADR的人工分解草案，248源单位／1,103追溯行，29面反向subset与全域2,813单位待办；6项Memory绑定保留上游阻塞。C2整体仍in_progress、U2未关闭，余2,565单位待人工分解；当前待精确双审。
 
 [CT141 Contract声明与精确输入选择](plans/CT141_CONTRACT_DECLARATION_AND_INPUT_SELECTION.md)
 `accepted / declaration-selected`：C1已选A01–A08应用规范面、B00–B20内部路由及独立持久映射；完整r29的15成员／60ADR全部归属，110候选逐项55选用改编／46归并／7验证参考／2排除。零公开扩展target依accepted依据；旧锁保持，C4迁移／C5发行仍开放。10路径文档／完整输入及既有3,824显式锁检查通过，修正精确候选独立双审各0/0/0；C1设计选择关闭，下一优先C2。
@@ -19,7 +19,7 @@
 |---|---|---|
 | Blueprint | r29完整15成员／60ADR已接受，精确信任绑定仍见下方专节 | 后继按精确输入消费，不把候选旧锁自动升级 |
 | Contract声明 | [声明](plans/contract_foundation/CONTRACT_DECLARATION.md)、[110项处置](plans/contract_foundation/CANDIDATE_DISPOSITION.md)、[完整源](plans/contract_foundation/BLUEPRINT_INPUT_SCOPE.md)设计已接受 | C2原子追溯→C3规范边／C4迁移→C5闭包→C6完整Conformance→C7实际Gate |
-| C2追溯 | [BP01基线及全域待办](plans/contract_foundation/ATOMIC_TRACE.md)：248单位／1,075追溯行待审，其他2,565单位明确pending；全域仍in_progress | BP00基础／包metadata→BP02/BP03→BP04/BP05逐域人工分解，U2保持；Memory具体writer返BP01 |
+| C2追溯 | [BP01基线及全域待办](plans/contract_foundation/ATOMIC_TRACE.md)：248单位／1,103追溯行待审，其他2,565单位明确pending；全域仍in_progress | BP00基础／包metadata→BP02/BP03→BP04/BP05逐域人工分解，U2保持；Memory具体writer返BP01 |
 | Contract候选实现 | 110有限目录及原范围测试；CT56旧55目录／457文件装配保持 | 选择不是r29代码等价或最终成员发行，不累加局部pass |
 | Application | 尚无已通过的输入锁／组件基线 | 可先做Repository规划；实际锁须精确passed ContractArtifactGate，baseline／integration按顺序 |
 | 真实平台／生产 | 仍为有限reference与Fixture，未形成真实集成或生产批准 | 真实issuer／持久事务／物理执行／独立实现与各适用Gate分别兑现 |

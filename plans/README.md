@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT142 BP01原子基线与全域源待办](CT142_CONTRACT_ATOMIC_TRACE.md)
-`in_progress / bp01-atomic-baseline`：C2首片交付完整member02／10项BP01 ADR的人工分解草案，248源单位／1,075追溯行，29面反向subset与全域2,813单位待办；6项Memory绑定保留上游阻塞。C2整体仍in_progress、U2未关闭，余2,565单位待人工分解；当前待精确双审。
+`in_progress / bp01-atomic-baseline`：C2首片交付完整member02／10项BP01 ADR的人工分解草案，248源单位／1,103追溯行，29面反向subset与全域2,813单位待办；6项Memory绑定保留上游阻塞。C2整体仍in_progress、U2未关闭，余2,565单位待人工分解；当前待精确双审。
 
 [CT141 Contract声明与精确输入选择](CT141_CONTRACT_DECLARATION_AND_INPUT_SELECTION.md)
 `accepted / declaration-selected`：C1已选A01–A08应用规范面、B00–B20内部路由及独立持久映射；完整r29的15成员／60ADR全部归属，110候选逐项55选用改编／46归并／7验证参考／2排除。零公开扩展target依accepted依据；旧锁保持，C4迁移／C5发行仍开放。10路径文档／完整输入及既有3,824显式锁检查通过，修正精确候选独立双审各0/0/0；C1设计选择关闭，下一优先C2。

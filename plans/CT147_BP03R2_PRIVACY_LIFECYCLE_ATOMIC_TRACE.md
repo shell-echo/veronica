@@ -2,7 +2,7 @@
 
 ## 状态、范围与授权
 
-`in_progress / bp03r2-decomposition`。所有者授权继续有限切片、独立双审、提交并推送。
+`accepted / bp03r2-atomic-baseline`。所有者授权继续有限切片、独立双审、提交并推送。
 主会话在可见任务上下文锁定未漂移HEAD为execution baseline，不回填tracked提交链。
 起始tracked/index干净，仅旧checks未跟踪且保留。主会话负责原源核实、关键分解、
 整合和验收，独占writer；两名未参与写入reviewer审精确candidate。沿用已接受同preset
@@ -134,17 +134,23 @@ issuer，不误列缺源。accepted governing/non-consent profile和BP04物理co
 BP05、C3编码/来源/适用性、C4迁移、C5发行、C6完整Conformance、C7合法Gate及
 Application均未通过。本片只接受源分解和缺口分派，不提升成熟度或按行数报功能率。
 
-当前草案148源单位（95 mapped／51 metadata／2 context）、680追溯行及37未执行case
-要求。主会话十路径/Markdown结构/源span/双向图/825 pending/C1十表与历史tail保持
-检查通过；当前及17文件无Git精确r29消费各退出0，admitted runtime/八包metadata与
-路径检查退出0。精确candidate独立双审待完成，case/组件/Conformance/Gate/性能未执行。
+148源单位已处置（95 mapped／51 metadata／2 context），680追溯行及37未执行case
+要求。主会话十路径/Markdown结构/源span/双向图/825 pending、C1十表与历史tail保持
+检查通过；当前及17文件无Git精确r29消费各退出0，admitted runtime/八包完整metadata/
+依赖与路径检查退出0。仅文档/CSV，case/组件/Conformance/Gate/性能未执行。
 
-首轮authority 0/2/0、semantic 0/3/0未接受。已按原owner/key竞态、classification
-坏候选拒发行消费、authority真值、上游独立发行/Handling下游比较、三类首发前驱
-待证五组集中修正；680行/37case，来源分配4/source proof2/阶段5待核。输入和Scope
-未变，重建双向关联、增加回归后交修正版精确双审；先前未接受结果不记通过。
+首轮authority 0/2/0、semantic 0/3/0未接受。第一轮集中修正原owner局部竞态、坏分类
+候选拒发行消费、evidence authority真值、上游独立发行/Handling下游比较及三类额外
+首发前驱待核；重建图后680行。复审均余0/1/0：批量模板反转两项合法cardinality，
+还错拒另发合法canonical unresolved。第二轮只修两条组合/正负unknown oracle，
+classified非空、unresolved为空合法，反向组合拒；合法新决定仍需所有原owner/phase/
+identity/Digest/幂等/current条件，不洗白坏evidence或同key异payload。精确实质独立
+双审各0/0/0，旧未接受结果不记通过。脚本语法未执行退出与oracle字面断言失败均
+未计通过，明确反例并复核后的组合/回归检查通过，没有删业务断言或跑组件。
 
-修正版复审各余0/1/0的cardinality模板错误。第二轮仅修两条组合及其oracle：
-classified非空、unresolved为空合法；反向组合拒发行/消费。合法canonical unresolved
-可依原规则另发，不宽松同key异payload或坏证据。三关联CSV和680/37/825计数不变，
-增强合法/非法组合结构回归后交第二轮精确复审；不把旧未接受作为通过。
+输入、Scope及十路径白名单未漂移；四项producer/source、两source proof和五阶段
+适用性保持待核，不补writer/genesis/未来输出/global CAS。只接受本片分解/缺项分派，
+C2/U2与C3–C7不关闭。状态收口冻结受审四CSV，仅六Markdown更新后核精确最终
+提交；最终双审、实际非强推送/本地远端一致及自有SSH关闭分别核对。
+下一优先BP03R3内容安全243源单位独立计划，BP04/BP05 582继续pending，余825源
+不是825功能数；不自动扩写机器实现或提升完整Contract/平台成熟度。

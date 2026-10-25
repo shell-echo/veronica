@@ -1,6 +1,6 @@
 # 当前 C2 各域分解基线与源待办
 
-当前BP03R2由[CT147计划](../CT147_BP03R2_PRIVACY_LIFECYCLE_ATOMIC_TRACE.md)管理，`in_progress / review_pending`；
+当前BP03R2由[CT147计划](../CT147_BP03R2_PRIVACY_LIFECYCLE_ATOMIC_TRACE.md)管理，`accepted / bp03r2-atomic-baseline`；
 [CT146计划](../CT146_BP03R1_ACCOUNTING_ATOMIC_TRACE.md)保留已接受R1范围；
 [CT145计划](../CT145_BP03_CORE_ATOMIC_TRACE.md)保留已接受BP03基础范围；
 [CT144计划](../CT144_BP02_ATOMIC_TRACE.md)、[CT143计划](../CT143_BP00_ATOMIC_TRACE.md)和
@@ -27,7 +27,7 @@ typed operation允许关系及完整禁边差集的要求；不能将这些不�
 | BP02 member03/09／11ADR | 本片395单位已接受：222 mapped、161 metadata、12 context；996追溯行含130待执行case要求，修正精确双审各0/0/0 | 3项Provider原fact producer映射返BP02阻塞；结构consumer继续，C3–C7未通过 |
 | BP03基础 member04／4ADR | 本片220单位已接受：146 mapped、69 metadata、5 context；528追溯行含54待执行case要求，修正精确双审各0/0/0 | approval-use原子owner/key一项未决（4阻塞行）；四项producer/source映射待C3先核，不能补造权威 |
 | BP03R1 member05／3ADR | 181单位已接受：129 mapped、51 metadata、1 context；579追溯行含28待执行case要求，修正精确双审各0/0/0 | 三个producer/source及shared carrier因果适用性待C3核，不补owner或未来决定 |
-| BP03R2 member06／4ADR | 148单位草案：95 mapped、51 metadata、2 context；680追溯行含37待执行case要求，精确双审待完成 | 四producer/source、profile/物理coverage来源及首发/阶段适用性待C3核，不补writer或未来输出 |
+| BP03R2 member06／4ADR | 148单位已接受：95 mapped、51 metadata、2 context；680追溯行含37待执行case要求，修正精确双审各0/0/0 | 四producer/source、profile/物理coverage来源及首发/阶段适用性待C3核，不补writer或未来输出 |
 | BP03R3 | 243源单位pending | 独立分解内容安全，base/R1/R2不代发其predicate |
 | BP04/BP05 | 582源单位pending | 分清publication／Inbox／Dispatch／Resource／端点及各Gate权威；逐叶分解 |
 

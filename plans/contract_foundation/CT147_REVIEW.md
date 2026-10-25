@@ -2,8 +2,8 @@
 
 [计划](../CT147_BP03R2_PRIVACY_LIFECYCLE_ATOMIC_TRACE.md) · [追溯说明](ATOMIC_TRACE.md) · [收口板](CONTRACT_CLOSEOUT.md)
 
-`in_progress / review_pending`。本片仅源分解和缺口分派，C2/U2仍开放；文档／精确输入／工具检查通过，精确
-candidate独立双审及最终Git交付待完成，不宣称机器实现、真实删除或平台成熟度。
+`accepted / bp03r2-atomic-baseline`。本片仅源分解和缺口分派，C2/U2仍开放；文档／精确输入／工具检查通过，精确
+实质candidate经两轮集中修正后独立双审各0/0/0；最终状态复核及实际Git交付分别核对，不宣称机器实现、真实删除或平台成熟度。
 
 ## 实际范围与实现
 
@@ -49,7 +49,7 @@ coverage两项source proof，以及Handling、Snapshot、PrivacyPolicy、Privacy
 非空源行span、148处置、source↔680rows↔29面双向图、825 pending、C1/十表和STATUS
 历史tail字节保持及git diff --check均通过。当前/17文件独立无Git精确r29接受消费
 各退出0，admitted runtime/八包完整metadata/依赖字段与路径包含检查退出0。结构结果
-不替代语义，精确candidate独立双审待完成。
+不替代语义，精确实质修正版独立双审各0/0/0。
 37case均未执行；仅文档/CSV，不跑约53分钟旧组件套件、Conformance/Gate或性能测试。
 
 ## 首轮审查与集中修正
@@ -81,7 +81,7 @@ current，不能就地改既有记录、以同key异payload重放或用outcome�
 两条cardinality规则及对应正/负/unknown控制明确，原evidence malformed拒绝不变。
 Source/backlog/surface三CSV逐字保持，680/37/825、四producer、两source proof与五
 阶段待核均不变。增强两种合法组合与两种非法组合的语义结构回归并核原case一致，
-第二轮精确修正版待独立复审；前两次未接受结果不记通过。
+第二轮精确实质修正版独立双审各0/0/0；前两次未接受结果不记通过。
 
 ## 偏差与剩余计划
 

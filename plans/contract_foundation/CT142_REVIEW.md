@@ -2,8 +2,8 @@
 
 [计划](../CT142_CONTRACT_ATOMIC_TRACE.md) · [追溯说明](ATOMIC_TRACE.md) · [收口板](CONTRACT_CLOSEOUT.md)
 
-`in_progress / bp01-atomic-baseline`。只接受本片BP01的分解／用例意图与全域待办；C2
-整体仍in_progress，U2不关闭。精确独立双审与最终Git交付待完成。
+`accepted / bp01-atomic-baseline`。只接受本片BP01的分解／用例意图与全域待办；C2
+整体仍in_progress，U2不关闭。修正精确候选独立双审已完成，最终状态复核与实际Git交付分别核对。
 
 ## 实际取证、范围修订与实施
 
@@ -47,7 +47,8 @@ Provider Convergence／Artifact原owner的consumer validation分支展开（非�
 第二轮语义复核接受0/0/0；权威复核余P2=1：initial cuts被整组当existing refs会错拒
 规范允许的明确absence/空值。主会话据M02:309–318、401补充区分cut值绑定与实际选用
 existing ref验证，并保留required-but-unknown不得推空，增加2个独立叶。此补充精确
-候选待两位最终实质复核，不预记通过。未执行组件套件、Conformance、Gate或性能
+候选已获两位独立实质复核接受，权威与语义各P1/P2/P3=0/0/0；必要finding剩余0。
+两位均零写入／网络／组件套件／子委派，所有自有命令结束。未执行组件套件、Conformance、Gate或性能
 测试；旧通过保持各自原输入和范围。
 
 ## 剩余风险
@@ -56,3 +57,9 @@ C2全域尚有BP00／包metadata 796单位、BP02/BP03 1,187单位、BP04/BP05 5
 分解；这不是2,565项功能或义务。下一独立计划先处理BP00基础。Memory原事实的具体
 唯一writer由BP01上游决定，缺口不转成C3自命名许可。C3–C7、实际Application与生产
 成熟度均未通过，本片行数与局部接受不能代替完整Conformance、Gate或项目完成率。
+
+
+主会话已亲自核对原始目标、完整diff与源位置、case意图、结构断言及原始证据。
+最终状态收口仅更新6份计划／说明／审查状态文字，四CSV保持受审字节；ATOMIC_TRACE
+只改三处审查状态短语。独立最终精确复核后授权提交推送并核真实远端一致性，Git
+结果不改变Blueprint／Contract／Application权威。只交付本片BP01基线，C2全域仍未完成。

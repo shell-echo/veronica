@@ -17,11 +17,11 @@ ContractArtifactGate。Application 输入锁、组件基线与真实集成尚未
 本板的 F00–F11 是审计归组，C1–C7 是 Repository 工作包，均不新增事实 owner、Kernel
 分类、平台 Gate、权威或授权。改变这些含义必须返回 Blueprint owner。
 
-**C2进行中：本片收BP01原子基线；下一优先为BP00基础／包metadata的独立分解计划。**
+**C2进行中：BP01本片基线已接受；下一优先为BP00基础／包metadata的独立分解计划。**
 [C1声明](CONTRACT_DECLARATION.md)、[110项处置](CANDIDATE_DISPOSITION.md)与
 [完整源输入](BLUEPRINT_INPUT_SCOPE.md)固定应用／内部／持久边界及全部源责任。
 C1不是代码迁移／内容发行；[C2当前基线与全域待办](ATOMIC_TRACE.md)仅完成BP01
-分解草案，C2整体仍in_progress、U2未关闭，C3–C7仍未通过。原清理原始证据功能先由C2/C3分类，
+分解基线，C2整体仍in_progress、U2未关闭，C3–C7仍未通过。原清理原始证据功能先由C2/C3分类，
 AP00只可准备Repository规划，实际输入锁仍等待合法passed ContractArtifactGate。
 
 ## 首个可运行闭环的固定功能靶子
@@ -110,7 +110,7 @@ CT76 的[终态谓词](../../spec/contract/candidates/execution_terminal_trace_v
 | 包／当前状态 | 依赖与责任 | 具体交付物与完成条件 | 不满足时 |
 |---|---|---|---|
 | C1 声明表面与精确输入／accepted，仅设计选择 | 主会话／Contract维护者；架构意义仍归Blueprint | [声明](CONTRACT_DECLARATION.md)选择A01–A08应用／B00–B20内部及独立持久映射；[110项处置](CANDIDATE_DISPOSITION.md)55改编／46归并／7参考／2排除；[完整源](BLUEPRINT_INPUT_SCOPE.md)15成员／60ADR全保留，精确consumer／支持窗口／零公开target与迁移边界明确 | 不发行旧字节、不称r29等价；C2细化、C3规范输入、C4迁移、C5闭包及C6/C7仍须完成；发现强制表面遗漏显式重开C1 |
-| C2 全域原子义务与双向证据／in_progress，BP01基线待双审 | C1；主会话整合、各domain逐源人工分解 | [基线与源待办](ATOMIC_TRACE.md)：完整2,813源单位可定位；本片248个BP01单位／1,105追溯行及29面subset；另BP00/包metadata796、BP02/BP03 1,187、BP04/BP05 582单位pending。完成仍须全部规范分解与owner→field/predicate→consumer→正负unknown/fault case双向关联及缺项分派 | 不以源/行/case数代替原子闭包；Memory6绑定原writer不足返BP01；C2全域不接受，下一先BP00独立计划 |
+| C2 全域原子义务与双向证据／in_progress，BP01本片已接受 | C1；主会话整合、各domain逐源人工分解 | [基线与源待办](ATOMIC_TRACE.md)：完整2,813源单位可定位；本片248个BP01单位／1,105追溯行及29面subset；另BP00/包metadata796、BP02/BP03 1,187、BP04/BP05 582单位pending。完成仍须全部规范分解与owner→field/predicate→consumer→正负unknown/fault case双向关联及缺项分派 | 不以源/行/case数代替原子闭包；Memory6绑定原writer不足返BP01；C2全域不接受，下一先BP00独立计划 |
 | C3 必要规范边与受保护输入／planned | C1及C2明确的缺口行；各领域唯一owner | 为全部选中强制缺项补机器类型、完整绑定/当前性、负面知识、失败/重放语义与consumer；逐行登记哪些proof由App提供，所有缺规范行关闭 | 不能把新增Boolean当真实source，不能为了闭合输入复制owner或形成循环 |
 | C4 当前实现选择、编码和版本归并／planned | C1/C2；与C3按明确接口协调 | 每个声明语义有唯一当前实现/consumer选择；旧候选仅按有据处置保留作参考；完成r26/r27/r28到所选r29输入的语义/编码/依赖关系证明或显式迁移，禁止别名重标旧通过 | 上游不可变包不改写；未上线私有格式无需保留运行兼容分支，但外部已声明边界仍依accepted要求 |
 | C5 当前Contract内容闭包／planned | C2/C3/C4的最终成员；Contract revision责任边界 | 构成自包含的当前Schema/Fixture/Conformance/兼容及编码版本闭包、精确引用和完整性解析；无Git可独立解析同一内容；不再沿用CT56旧55装配冒充当前110 | 内容闭包不完整则停止C6/C7；包装成功不等于语义通过 |

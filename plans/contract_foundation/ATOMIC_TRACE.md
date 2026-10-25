@@ -2,7 +2,7 @@
 
 本页由[CT142计划](../CT142_CONTRACT_ATOMIC_TRACE.md)管理，消费[C1声明](CONTRACT_DECLARATION.md)、
 [逐候选处置](CANDIDATE_DISPOSITION.md)及[完整r29输入](BLUEPRINT_INPUT_SCOPE.md)。
-当前`in_progress / bp01-atomic-baseline`，等待精确复核。**C2整体仍in_progress，U2不关闭。**
+本片`accepted / bp01-atomic-baseline`，修正精确候选独立双审各0/0/0。**C2整体仍in_progress，U2不关闭。**
 本片分解member02和10项有效BP01 ADR，其余domain明确待人工分解；不能据源分段、
 CSV行数或局部结果宣称全域覆盖、已实现Contract、Conformance或Application准入。
 
@@ -19,7 +19,7 @@ typed operation允许关系及完整禁边差集的要求；不能将这些不�
 
 | C2分区 | 当前状态与单位数 | 后继完成条件 |
 |---|---|---|
-| BP01 member02／10ADR | 本片248单位已人工分解，1,105追溯行待精确双审 | 本片review完成；每行后继仍须按C3/C4/C5/C6或BP01阻塞处理 |
+| BP01 member02／10ADR | 本片248单位已人工分解，1,105追溯行已接受（仅本片） | 本片review已完成；每行后继仍须按C3/C4/C5/C6或BP01阻塞处理 |
 | BP00及包metadata | 796源单位pending | 下一独立计划逐源语义分解、处理基础／Tier／identity／canonicalization与历史文字适用性 |
 | BP02/BP03含R1/R2/R3 | 1,187源单位pending | 逐writer／字段／consumer／适用性和case分解，不整合未接受自动草稿 |
 | BP04/BP05 | 582源单位pending | 分清publication／Inbox／Dispatch／Resource／端点及各Gate权威；逐叶分解 |

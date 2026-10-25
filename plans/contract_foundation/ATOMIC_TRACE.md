@@ -13,13 +13,13 @@ CSV行数或局部结果宣称全域覆盖、已实现Contract、Conformance或A
 范围／ADR identity／章节，原文直接读取同包，不复制规范全文。
 
 本片BP01的248单位有明确处置：146关联义务、99结构／ADR身份metadata、3引导或职责
-提示上下文。实际表有1,056条细分追溯行，其中159条是待执行case设计要求，18条是
+提示上下文。实际表有1,075条细分追溯行，其中159条是矩阵／边界待执行case设计要求，另5条是Context质量case要求，18条是
 typed operation允许关系及完整禁边差集的要求；不能将这些不同种类加总为全域唯一
 义务数或已执行case数。字段／谓词与case都要在C3–C6兑现，引用旧文件不证明已实现。
 
 | C2分区 | 当前状态与单位数 | 后继完成条件 |
 |---|---|---|
-| BP01 member02／10ADR | 本片248单位已人工分解，1,056追溯行待精确双审 | 本片review完成；每行后继仍须按C3/C4/C5/C6或BP01阻塞处理 |
+| BP01 member02／10ADR | 本片248单位已人工分解，1,075追溯行待精确双审 | 本片review完成；每行后继仍须按C3/C4/C5/C6或BP01阻塞处理 |
 | BP00及包metadata | 796源单位pending | 下一独立计划逐源语义分解、处理基础／Tier／identity／canonicalization与历史文字适用性 |
 | BP02/BP03含R1/R2/R3 | 1,187源单位pending | 逐writer／字段／consumer／适用性和case分解，不整合未接受自动草稿 |
 | BP04/BP05 | 582源单位pending | 分清publication／Inbox／Dispatch／Resource／端点及各Gate权威；逐叶分解 |
@@ -50,7 +50,12 @@ source表列为
 不表示其Memory阻塞或机器缺口已关闭。
 
 obligation表列为
-`obligation_id,source_units,authority_owner,subject,predicate,consumer,surfaces,applicability,implementation_ref,implementation_status,case_positive,case_negative,case_unknown_failure,followup,notes`。
+`obligation_id,source_units,authority_owner,subject,predicate,consumer,surfaces,applicability,implementation_ref,implementation_status,case_positive,case_negative,case_unknown_failure,followup,notes,binding_role`。
+binding_role区分input_guard（已存在/当前的前置）、decision_parameter（本次选定、planned
+目标不要求fact已存在）、record_binding（owner产生/读取record后检验内容）、atomic_output
+（本次owner共同创建提交、不得外部预造）、post_commit_message（从原事实及intent派生）、
+behavioral_invariant及case_requirement。产生checkpoint、merge revision/current、claim、
+publication intent、Handoff wait或首次ownership都不能被要求在该首次事务前已存在。
 一项字段绑定／条件／禁止为一行，多个事务输出分别追溯，另有共同提交／失败无写入
 不变量。原成员与ADR的相同语义以多来源关联；source引用是联合语义追溯，不代替
 机器proof。surface使用C1 A/B标签；每个原事实仍归accepted owner，不按路由合并writer。
@@ -97,7 +102,11 @@ Workspace链保留Context pending→Resource allocation→Context active→Execu
 Resource一次use→受保护端点及Context merge／assignment消费的各独立序列点。completion
 经发布分别收敛Execution／Resource义务，不是distributed atomic commit。Context revoked、
 Lease逻辑限制、物理fence与Execution禁止新work不合并Boolean。单scope证据不证明整树
-quiescence；unknown／failed cleanup在原owner证明安全收敛前仍阻terminal。
+quiescence。已准入在途effect与scoped fence必须排序：fence先赢拒迟到旧写，effect先赢
+保留已提交结果，顺序或结果unknown保持原义务并对账、不能confirm-suspend。
+启用live profile还须分别实现并验证Context／Execution／Resource producer、对应来源
+认证、真实端点精确消费、fence顺序及completion发布/两个owner各自消费收敛；只有
+holder认证和端点顺序不够。这些是实际write前置，不是本片新Gate或已通过。unknown／failed cleanup在原owner证明安全收敛前仍阻terminal。
 
 ## Memory阻塞与实际后继
 

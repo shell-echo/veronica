@@ -27,7 +27,8 @@ BLUEPRINT_INPUT_SCOPE。C1的8应用面／21内部路由及零公开target保持
 2. 人工分解完整member02与10项有效BP01 ADR：WorkOrder／AgentRun 18矩阵行及其全局
    条件、Context／Conversation、Memory阻塞、Workspace pending→allocation→active→
    work→use→merge→completion、撤销／fence、恢复／结果／观察与失败场景。
-   一行一项可独立失败的字段绑定／条件／禁止，不能一段作为一个atom。
+   一行一项可独立失败的字段绑定／条件／禁止，显式标明输入／参数／记录绑定／
+   原子输出／后置消息，不把新record要求为已有；不能一段作为一个atom。
 3. 每项记录精确source单位、事实owner、type／字段或predicate、consumer、A/B面、
    适用性、真实旧实现参考或明确gap、正／负／unknown或故障用例意图与后继包。
    ADR与member同义来源可关联同一义务，不能复制writer；未执行case不称fixture/pass。
@@ -54,7 +55,9 @@ ConformanceSuite／平台Gate，不启动实际App／物理执行／Q0优化，�
 主会话唯一writer：STATUS.md、plans/README.md、本计划、
 plans/contract_foundation/CONTRACT_CLOSEOUT.md、ATOMIC_TRACE.md、CT142_REVIEW.md，及
 plans/contract_foundation/traceability/source_backlog.csv、bp01_sources.csv、
-bp01_obligations.csv、surface_review.csv。原子表列契约见ATOMIC_TRACE；所有CSV为
+bp01_obligations.csv、surface_review.csv。原子表列契约见ATOMIC_TRACE；增加binding_role显式分辨input_guard／decision_parameter／
+record_binding／atomic_output／post_commit_message／behavioral_invariant／case_requirement，
+防止把本次生成物反当前置输入。所有CSV为
 UTF-8／LF。source unit本地ID只是Repository定位，不是义务或平台identity／authority。
 所有实质源位置与未完成状态保存在tracked表，不依赖Git或scratch才能继续当前含义。
 临时生成器／未接受草稿／验证日志仅在plans/contract_foundation/.checks/ct142-20261025/。
@@ -78,4 +81,6 @@ baseline／输入／共享表契约漂移、越界／共享写入、遗漏规范
 未关闭时停受影响部分。Scope／验证变化先修计划；含义缺口返Blueprint owner，不由
 表命名补造。回滚用新显式提交／索引切片，不重写共享历史、不清理旧checks。
 C3规范输入、C4迁移、C5发行与consumer绑定、C6完整Conformance、C7合法实际Gate和
-Application仍开放；本片不承诺原子义务总数或上线日期。偏差为上述范围收紧，保留全部反证与未接受草稿；当前实施结果见CT142_REVIEW。
+Application仍开放；本片不承诺原子义务总数或上线日期。偏差为上述范围收紧；首个精确候选又发现绑定模板输入/产物方向系统性错误，已先停止
+实质写入并重审：逐bind组按原文分类生命周期，不只改case字词；同时修owner、创建
+竞态和fence/live-write缺项。保留全部反证与未接受草稿；当前实施结果见CT142_REVIEW。

@@ -1,0 +1,221 @@
+unit_id,source_member,start_line,end_line,adr_id,section,kind,disposition,obligation_ids,reason
+M04-U0001,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,1,1,,Authorization Control and Credential Boundary,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务
+M04-U0002,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,3,3,,Scope and authority,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务
+M04-U0003,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,5,9,,Scope and authority,paragraph,mapped,O-03C-0001,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0004,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,11,19,,Scope and authority,paragraph,mapped,O-03C-0002|O-03C-0003|O-03C-0004|O-03C-0005,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0005,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,21,25,,Scope and authority,paragraph,mapped,O-03C-0006,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0006,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,27,27,,Commercial source facts and verified projections,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务
+M04-U0007,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,29,32,,Commercial source facts and verified projections,paragraph,mapped,O-03C-0007|O-03C-0008|O-03C-0009,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0008,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,34,36,,Commercial source facts and verified projections,paragraph,mapped,O-03C-0010,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0009,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,38,38,,Commercial source facts and verified projections,list,mapped,O-03C-0011|O-03C-0012,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0010,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,39,39,,Commercial source facts and verified projections,list,mapped,O-03C-0013|O-03C-0014,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0011,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,40,41,,Commercial source facts and verified projections,list,mapped,O-03C-0015|O-03C-0016|O-03C-0017,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0012,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,42,42,,Commercial source facts and verified projections,list,mapped,O-03C-0018,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0013,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,43,43,,Commercial source facts and verified projections,list,mapped,O-03C-0019|O-03C-0020,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0014,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,44,44,,Commercial source facts and verified projections,list,mapped,O-03C-0021|O-03C-0022|O-03C-0023|O-03C-0024,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0015,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,45,45,,Commercial source facts and verified projections,list,mapped,O-03C-0025|O-03C-0026,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0016,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,47,52,,Commercial source facts and verified projections,paragraph,mapped,O-03C-0027|O-03C-0028|O-03C-0029|O-03C-0030|O-03C-0031|O-03C-0032|O-03C-0033|O-03C-0034|O-03C-0035|O-03C-0036|O-03C-0037|O-03C-0038,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0017,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,54,58,,Commercial source facts and verified projections,paragraph,mapped,O-03C-0039|O-03C-0040|O-03C-0041|O-03C-0042|O-03C-0043|O-03C-0044|O-03C-0045|O-03C-0046|O-03C-0047|O-03C-0048|O-03C-0049,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0018,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,60,60,,WorkOrder admission,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务
+M04-U0019,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,62,67,,WorkOrder admission,paragraph,mapped,O-03C-0050|O-03C-0051|O-03C-0052|O-03C-0053|O-03C-0054|O-03C-0055|O-03C-0056|O-03C-0057|O-03C-0058|O-03C-0059|O-03C-0060|O-03C-0061|O-03C-0062|O-03C-0063,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0020,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,69,70,,WorkOrder admission,paragraph,mapped,O-03C-0064|O-03C-0065,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0021,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,72,73,,WorkOrder admission,list,mapped,O-03C-0066,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0022,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,74,74,,WorkOrder admission,list,mapped,O-03C-0067,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0023,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,75,76,,WorkOrder admission,list,mapped,O-03C-0068,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0024,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,78,83,,WorkOrder admission,paragraph,mapped,O-03C-0069|O-03C-0070|O-03C-0071|O-03C-0072|O-03C-0073|O-03C-0074|O-03C-0075|O-03C-0076|O-03C-0077|O-03C-0078|O-03C-0079|O-03C-0080|O-03C-0081|O-03C-0082|O-03C-0083,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0025,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,85,90,,WorkOrder admission,paragraph,mapped,O-03C-0084|O-03C-0085|O-03C-0086|O-03C-0087|O-03C-0088|O-03C-0089|O-03C-0090|O-03C-0091,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0026,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,92,92,,Authorization lineage and contraction,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务
+M04-U0027,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,94,94,,Authorization lineage and contraction,paragraph,context,,仅引出紧随的最小授权链；chain每edge和独立约束已映射
+M04-U0028,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,96,102,,Authorization lineage and contraction,code,mapped,O-03C-0092|O-03C-0093|O-03C-0094|O-03C-0095,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0029,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,104,110,,Authorization lineage and contraction,paragraph,mapped,O-03C-0096|O-03C-0097|O-03C-0098|O-03C-0099|O-03C-0100|O-03C-0101|O-03C-0102|O-03C-0103|O-03C-0104|O-03C-0105|O-03C-0106|O-03C-0107|O-03C-0108|O-03C-0109|O-03C-0110|O-03C-0111|O-03C-0112|O-03C-0113|O-03C-0114|O-03C-0115|O-03C-0116|O-03C-0117|O-03C-0394|O-03C-0395,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0030,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,112,117,,Authorization lineage and contraction,paragraph,mapped,O-03C-0118|O-03C-0119,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0031,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,119,120,,Authorization lineage and contraction,paragraph,mapped,O-03C-0120|O-03C-0121,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0032,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,122,123,,Authorization lineage and contraction,list,mapped,O-03C-0122,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0033,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,124,124,,Authorization lineage and contraction,list,mapped,O-03C-0123,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0034,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,125,125,,Authorization lineage and contraction,list,mapped,O-03C-0124,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0035,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,127,133,,Authorization lineage and contraction,paragraph,mapped,O-03C-0125|O-03C-0126|O-03C-0127|O-03C-0128|O-03C-0129|O-03C-0130|O-03C-0131|O-03C-0132|O-03C-0133|O-03C-0134|O-03C-0135|O-03C-0136|O-03C-0137|O-03C-0138|O-03C-0139|O-03C-0140|O-03C-0141|O-03C-0142|O-03C-0143|O-03C-0144|O-03C-0145|O-03C-0146|O-03C-0147|O-03C-0148|O-03C-0149|O-03C-0150,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0036,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,135,140,,Authorization lineage and contraction,paragraph,mapped,O-03C-0151|O-03C-0152|O-03C-0153|O-03C-0154|O-03C-0155|O-03C-0156|O-03C-0157|O-03C-0158|O-03C-0159|O-03C-0160|O-03C-0161|O-03C-0162|O-03C-0163|O-03C-0164,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0037,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,142,142,,Scoped resource cleanup actor and authorization,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务
+M04-U0038,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,144,150,,Scoped resource cleanup actor and authorization,paragraph,mapped,O-03C-0165|O-03C-0166|O-03C-0167|O-03C-0168|O-03C-0169|O-03C-0170|O-03C-0171|O-03C-0172|O-03C-0173|O-03C-0174,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0039,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,152,162,,Scoped resource cleanup actor and authorization,paragraph,mapped,O-03C-0175|O-03C-0176|O-03C-0177|O-03C-0178|O-03C-0179|O-03C-0180|O-03C-0181|O-03C-0182|O-03C-0183|O-03C-0184|O-03C-0185|O-03C-0186|O-03C-0187|O-03C-0188|O-03C-0189|O-03C-0190|O-03C-0191|O-03C-0192|O-03C-0193,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0040,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,164,169,,Scoped resource cleanup actor and authorization,paragraph,mapped,O-03C-0194|O-03C-0195|O-03C-0196|O-03C-0197|O-03C-0198|O-03C-0199,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0041,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,171,175,,Scoped resource cleanup actor and authorization,paragraph,mapped,O-03C-0200|O-03C-0201|O-03C-0202|O-03C-0203|O-03C-0204|O-03C-0205,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0042,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,177,184,,Scoped resource cleanup actor and authorization,paragraph,mapped,O-03C-0206|O-03C-0207|O-03C-0208|O-03C-0209|O-03C-0210|O-03C-0211|O-03C-0212|O-03C-0213|O-03C-0214|O-03C-0215|O-03C-0216|O-03C-0217,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0043,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,186,186,,Approval and control boundary,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务
+M04-U0044,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,188,193,,Approval and control boundary,paragraph,mapped,O-03C-0218|O-03C-0219|O-03C-0220|O-03C-0221|O-03C-0222|O-03C-0223|O-03C-0224,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0045,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,195,200,,Approval and control boundary,paragraph,mapped,O-03C-0225|O-03C-0226|O-03C-0227|O-03C-0228|O-03C-0229|O-03C-0230|O-03C-0231|O-03C-0232|O-03C-0233|O-03C-0234|O-03C-0235|O-03C-0236|O-03C-0237|O-03C-0238,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0046,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,202,208,,Approval and control boundary,paragraph,mapped,O-03C-0239|O-03C-0240|O-03C-0241|O-03C-0242|O-03C-0243|O-03C-0244|O-03C-0245|O-03C-0246|O-03C-0247,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0047,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,210,215,,Approval and control boundary,paragraph,mapped,O-03C-0248|O-03C-0249|O-03C-0250|O-03C-0251|O-03C-0252,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0048,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,217,223,,Approval and control boundary,paragraph,mapped,O-03C-0253|O-03C-0254|O-03C-0255|O-03C-0256|O-03C-0257|O-03C-0258|O-03C-0259|O-03C-0260,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0049,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,225,227,,Approval and control boundary,paragraph,mapped,O-03C-0261|O-03C-0262|O-03C-0263|O-03C-0264|O-03C-0265|O-03C-0266,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0050,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,229,235,,Approval and control boundary,paragraph,mapped,O-03C-0267|O-03C-0268|O-03C-0269|O-03C-0270|O-03C-0271|O-03C-0272|O-03C-0273|O-03C-0274|O-03C-0275|O-03C-0276|O-03C-0277|O-03C-0278,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0051,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,237,237,,Credential identity reference and grant,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务
+M04-U0052,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,239,244,,Credential identity reference and grant,paragraph,mapped,O-03C-0279|O-03C-0280|O-03C-0281|O-03C-0282|O-03C-0283|O-03C-0284|O-03C-0285|O-03C-0286|O-03C-0287|O-03C-0288,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0053,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,246,251,,Credential identity reference and grant,paragraph,mapped,O-03C-0289|O-03C-0290|O-03C-0291|O-03C-0292|O-03C-0293|O-03C-0294|O-03C-0295|O-03C-0296|O-03C-0297|O-03C-0298|O-03C-0396,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0054,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,253,257,,Credential identity reference and grant,paragraph,mapped,O-03C-0299|O-03C-0300|O-03C-0301|O-03C-0302|O-03C-0303|O-03C-0304|O-03C-0305|O-03C-0306,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0055,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,259,260,,Credential identity reference and grant,list,mapped,O-03C-0307|O-03C-0308|O-03C-0309|O-03C-0310|O-03C-0311|O-03C-0312|O-03C-0313,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0056,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,261,262,,Credential identity reference and grant,list,mapped,O-03C-0314|O-03C-0315|O-03C-0316|O-03C-0317,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0057,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,263,263,,Credential identity reference and grant,list,mapped,O-03C-0318|O-03C-0319,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0058,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,264,264,,Credential identity reference and grant,list,mapped,O-03C-0320|O-03C-0321|O-03C-0322|O-03C-0323|O-03C-0324,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0059,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,265,265,,Credential identity reference and grant,list,mapped,O-03C-0325|O-03C-0326,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0060,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,266,267,,Credential identity reference and grant,list,mapped,O-03C-0327|O-03C-0328|O-03C-0329,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0061,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,268,268,,Credential identity reference and grant,list,mapped,O-03C-0330|O-03C-0331|O-03C-0332|O-03C-0333,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0062,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,270,274,,Credential identity reference and grant,paragraph,mapped,O-03C-0334|O-03C-0335|O-03C-0336|O-03C-0337|O-03C-0338|O-03C-0339|O-03C-0340|O-03C-0341|O-03C-0342|O-03C-0343|O-03C-0344|O-03C-0345|O-03C-0346|O-03C-0347|O-03C-0348|O-03C-0349|O-03C-0350|O-03C-0351|O-03C-0352|O-03C-0353,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0063,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,276,288,,Credential identity reference and grant,paragraph,mapped,O-03C-0354|O-03C-0355|O-03C-0356|O-03C-0357|O-03C-0358|O-03C-0359|O-03C-0360|O-03C-0361|O-03C-0362|O-03C-0363|O-03C-0364|O-03C-0365|O-03C-0366|O-03C-0367|O-03C-0368,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0064,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,290,296,,Credential identity reference and grant,paragraph,mapped,O-03C-0369|O-03C-0370|O-03C-0371|O-03C-0372|O-03C-0373|O-03C-0374|O-03C-0375|O-03C-0376|O-03C-0377|O-03C-0378|O-03C-0379|O-03C-0380|O-03C-0381|O-03C-0382|O-03C-0383|O-03C-0384|O-03C-0385|O-03C-0386|O-03C-0387,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0065,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,298,298,,Ownership and deferred surface,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务
+M04-U0066,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,300,304,,Ownership and deferred surface,paragraph,mapped,O-03C-0388,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0067,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,306,306,,Ownership and deferred surface,paragraph,context,,仅引出各后继领域职责列表；每个实际列表项另映射
+M04-U0068,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,308,309,,Ownership and deferred surface,list,mapped,O-03C-0389,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0069,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,310,311,,Ownership and deferred surface,list,mapped,O-03C-0390,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0070,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,312,314,,Ownership and deferred surface,list,mapped,O-03C-0391,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0071,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,315,317,,Ownership and deferred surface,list,mapped,O-03C-0392,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0072,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,319,321,,Ownership and deferred surface,paragraph,mapped,O-03C-0393,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0073,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,323,323,,Required fixtures,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务
+M04-U0074,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,325,325,,F1: issuer projection and admission,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务
+M04-U0075,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,327,327,,F1: issuer projection and admission,table,metadata,,用例表头/separator，实际数据行另逐项映射
+M04-U0076,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,328,328,,F1: issuer projection and admission,table,metadata,,用例表头/separator，实际数据行另逐项映射
+M04-U0077,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,329,329,,F1: issuer projection and admission,table,mapped,O-03C-0426,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0078,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,330,330,,F1: issuer projection and admission,table,mapped,O-03C-0427,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0079,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,331,331,,F1: issuer projection and admission,table,mapped,O-03C-0428,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0080,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,332,332,,F1: issuer projection and admission,table,mapped,O-03C-0429,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0081,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,333,333,,F1: issuer projection and admission,table,mapped,O-03C-0430,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0082,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,334,334,,F1: issuer projection and admission,table,mapped,O-03C-0431,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0083,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,335,335,,F1: issuer projection and admission,table,mapped,O-03C-0432,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0084,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,336,336,,F1: issuer projection and admission,table,mapped,O-03C-0433,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0085,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,338,338,,F2: authorization contraction,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务
+M04-U0086,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,340,340,,F2: authorization contraction,table,metadata,,用例表头/separator，实际数据行另逐项映射
+M04-U0087,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,341,341,,F2: authorization contraction,table,metadata,,用例表头/separator，实际数据行另逐项映射
+M04-U0088,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,342,342,,F2: authorization contraction,table,mapped,O-03C-0434,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0089,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,343,343,,F2: authorization contraction,table,mapped,O-03C-0435,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0090,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,344,344,,F2: authorization contraction,table,mapped,O-03C-0436,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0091,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,345,345,,F2: authorization contraction,table,mapped,O-03C-0437,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0092,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,346,346,,F2: authorization contraction,table,mapped,O-03C-0438,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0093,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,348,348,,F3: finite-use approval and control,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务
+M04-U0094,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,350,350,,F3: finite-use approval and control,table,metadata,,用例表头/separator，实际数据行另逐项映射
+M04-U0095,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,351,351,,F3: finite-use approval and control,table,metadata,,用例表头/separator，实际数据行另逐项映射
+M04-U0096,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,352,352,,F3: finite-use approval and control,table,mapped,O-03C-0439,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0097,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,353,353,,F3: finite-use approval and control,table,mapped,O-03C-0440,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0098,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,354,354,,F3: finite-use approval and control,table,mapped,O-03C-0441,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0099,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,355,355,,F3: finite-use approval and control,table,mapped,O-03C-0442,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0100,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,356,356,,F3: finite-use approval and control,table,mapped,O-03C-0443,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0101,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,357,357,,F3: finite-use approval and control,table,mapped,O-03C-0444,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0102,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,358,358,,F3: finite-use approval and control,table,mapped,O-03C-0445,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0103,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,360,360,,F4: Credential separation,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务
+M04-U0104,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,362,362,,F4: Credential separation,table,metadata,,用例表头/separator，实际数据行另逐项映射
+M04-U0105,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,363,363,,F4: Credential separation,table,metadata,,用例表头/separator，实际数据行另逐项映射
+M04-U0106,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,364,364,,F4: Credential separation,table,mapped,O-03C-0446,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0107,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,365,365,,F4: Credential separation,table,mapped,O-03C-0447,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0108,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,366,366,,F4: Credential separation,table,mapped,O-03C-0448,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0109,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,367,367,,F4: Credential separation,table,mapped,O-03C-0449,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0110,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,368,368,,F4: Credential separation,table,mapped,O-03C-0450,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0111,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,369,369,,F4: Credential separation,table,mapped,O-03C-0451,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0112,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,370,370,,F4: Credential separation,table,mapped,O-03C-0452,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0113,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,371,371,,F4: Credential separation,table,mapped,O-03C-0453,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0114,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,373,373,,F5: cross-slice non-authority,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务
+M04-U0115,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,375,375,,F5: cross-slice non-authority,table,metadata,,用例表头/separator，实际数据行另逐项映射
+M04-U0116,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,376,376,,F5: cross-slice non-authority,table,metadata,,用例表头/separator，实际数据行另逐项映射
+M04-U0117,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,377,377,,F5: cross-slice non-authority,table,mapped,O-03C-0454,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0118,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,378,378,,F5: cross-slice non-authority,table,mapped,O-03C-0455,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0119,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,379,379,,F5: cross-slice non-authority,table,mapped,O-03C-0456,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0120,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,380,380,,F5: cross-slice non-authority,table,mapped,O-03C-0457,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+M04-U0121,04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md,381,381,,F5: cross-slice non-authority,table,mapped,O-03C-0458,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+MD-U0698,DECISIONS.md,1355,1355,ADR-BP03-001-R1,Consequences,marker,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务
+MD-U0699,DECISIONS.md,1356,1356,ADR-BP03-001-R1,Commercial projection admission and operation authorization contraction,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务
+MD-U0700,DECISIONS.md,1358,1358,ADR-BP03-001-R1,Commercial projection admission and operation authorization contraction,list,metadata,,有效ADR identity/语义owner metadata；不据此推断每个payload事实发行writer
+MD-U0701,DECISIONS.md,1359,1359,ADR-BP03-001-R1,Commercial projection admission and operation authorization contraction,list,metadata,,有效ADR identity/语义owner metadata；不据此推断每个payload事实发行writer
+MD-U0702,DECISIONS.md,1361,1361,ADR-BP03-001-R1,Context,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务
+MD-U0703,DECISIONS.md,1363,1369,ADR-BP03-001-R1,Context,paragraph,context,,对应ADR背景/问题界面；随后Decision/Consequence/case逐项映射，背景不新增事实发行writer
+MD-U0704,DECISIONS.md,1371,1371,ADR-BP03-001-R1,Decision,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务
+MD-U0705,DECISIONS.md,1373,1380,ADR-BP03-001-R1,Decision,paragraph,mapped,O-03C-0007|O-03C-0008|O-03C-0009|O-03C-0010|O-03C-0011|O-03C-0012|O-03C-0013|O-03C-0014|O-03C-0015|O-03C-0016|O-03C-0017|O-03C-0018|O-03C-0020|O-03C-0021|O-03C-0022|O-03C-0023|O-03C-0024|O-03C-0397,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+MD-U0706,DECISIONS.md,1382,1389,ADR-BP03-001-R1,Decision,paragraph,mapped,O-03C-0050|O-03C-0051|O-03C-0052|O-03C-0053|O-03C-0054|O-03C-0055|O-03C-0056|O-03C-0057|O-03C-0058|O-03C-0059|O-03C-0060|O-03C-0061|O-03C-0062|O-03C-0063|O-03C-0064|O-03C-0065|O-03C-0069|O-03C-0070|O-03C-0071|O-03C-0072|O-03C-0073|O-03C-0074|O-03C-0075|O-03C-0076|O-03C-0091|O-03C-0398,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+MD-U0707,DECISIONS.md,1391,1397,ADR-BP03-001-R1,Decision,paragraph,mapped,O-03C-0092|O-03C-0093|O-03C-0094|O-03C-0095|O-03C-0096|O-03C-0097|O-03C-0098|O-03C-0099|O-03C-0100|O-03C-0101|O-03C-0102|O-03C-0103|O-03C-0104|O-03C-0105|O-03C-0106|O-03C-0107|O-03C-0108|O-03C-0109|O-03C-0110|O-03C-0111|O-03C-0112|O-03C-0113|O-03C-0114|O-03C-0115|O-03C-0116|O-03C-0117|O-03C-0119|O-03C-0394|O-03C-0395,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+MD-U0708,DECISIONS.md,1399,1405,ADR-BP03-001-R1,Decision,paragraph,mapped,O-03C-0120|O-03C-0121|O-03C-0125|O-03C-0126|O-03C-0128|O-03C-0129|O-03C-0130|O-03C-0131|O-03C-0132|O-03C-0133|O-03C-0134|O-03C-0136|O-03C-0141|O-03C-0142|O-03C-0145|O-03C-0147|O-03C-0148|O-03C-0149|O-03C-0399,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+MD-U0709,DECISIONS.md,1407,1411,ADR-BP03-001-R1,Decision,paragraph,mapped,O-03C-0151|O-03C-0152|O-03C-0153|O-03C-0154|O-03C-0155|O-03C-0156|O-03C-0157|O-03C-0158|O-03C-0159|O-03C-0160|O-03C-0161|O-03C-0162|O-03C-0163|O-03C-0164|O-03C-0400|O-03C-0401,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+MD-U0710,DECISIONS.md,1413,1413,ADR-BP03-001-R1,Required fixtures,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务
+MD-U0711,DECISIONS.md,1415,1415,ADR-BP03-001-R1,Required fixtures,table,metadata,,用例表头/separator，实际数据行另逐项映射
+MD-U0712,DECISIONS.md,1416,1416,ADR-BP03-001-R1,Required fixtures,table,metadata,,用例表头/separator，实际数据行另逐项映射
+MD-U0713,DECISIONS.md,1417,1417,ADR-BP03-001-R1,Required fixtures,table,mapped,O-03C-0459,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+MD-U0714,DECISIONS.md,1418,1418,ADR-BP03-001-R1,Required fixtures,table,mapped,O-03C-0460,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+MD-U0715,DECISIONS.md,1419,1419,ADR-BP03-001-R1,Required fixtures,table,mapped,O-03C-0461,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+MD-U0716,DECISIONS.md,1420,1420,ADR-BP03-001-R1,Required fixtures,table,mapped,O-03C-0462,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+MD-U0717,DECISIONS.md,1421,1421,ADR-BP03-001-R1,Required fixtures,table,mapped,O-03C-0463,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+MD-U0718,DECISIONS.md,1422,1422,ADR-BP03-001-R1,Required fixtures,table,mapped,O-03C-0464,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+MD-U0719,DECISIONS.md,1424,1424,ADR-BP03-001-R1,Consequences,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务
+MD-U0720,DECISIONS.md,1426,1427,ADR-BP03-001-R1,Consequences,list,mapped,O-03C-0402,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+MD-U0721,DECISIONS.md,1428,1429,ADR-BP03-001-R1,Consequences,list,mapped,O-03C-0403,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+MD-U0722,DECISIONS.md,1430,1430,ADR-BP03-001-R1,Consequences,marker,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务
+MD-U0723,DECISIONS.md,1431,1431,ADR-BP03-002-R1,Consequences,marker,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务
+MD-U0724,DECISIONS.md,1432,1432,ADR-BP03-002-R1,Finite-use approval control and reduction-only intervention,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务
+MD-U0725,DECISIONS.md,1434,1434,ADR-BP03-002-R1,Finite-use approval control and reduction-only intervention,list,metadata,,有效ADR identity/语义owner metadata；不据此推断每个payload事实发行writer
+MD-U0726,DECISIONS.md,1435,1435,ADR-BP03-002-R1,Finite-use approval control and reduction-only intervention,list,metadata,,有效ADR identity/语义owner metadata；不据此推断每个payload事实发行writer
+MD-U0727,DECISIONS.md,1437,1437,ADR-BP03-002-R1,Context,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务
+MD-U0728,DECISIONS.md,1439,1443,ADR-BP03-002-R1,Context,paragraph,context,,对应ADR背景/问题界面；随后Decision/Consequence/case逐项映射，背景不新增事实发行writer
+MD-U0729,DECISIONS.md,1445,1445,ADR-BP03-002-R1,Decision,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务
+MD-U0730,DECISIONS.md,1447,1454,ADR-BP03-002-R1,Decision,paragraph,mapped,O-03C-0218|O-03C-0219|O-03C-0220|O-03C-0221|O-03C-0222|O-03C-0223|O-03C-0224|O-03C-0225|O-03C-0226|O-03C-0227|O-03C-0228|O-03C-0229|O-03C-0230|O-03C-0231|O-03C-0232|O-03C-0233|O-03C-0234|O-03C-0235|O-03C-0236|O-03C-0237|O-03C-0238,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+MD-U0731,DECISIONS.md,1456,1462,ADR-BP03-002-R1,Decision,paragraph,mapped,O-03C-0239|O-03C-0240|O-03C-0241|O-03C-0242|O-03C-0243|O-03C-0244|O-03C-0245|O-03C-0246|O-03C-0247,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+MD-U0732,DECISIONS.md,1464,1468,ADR-BP03-002-R1,Decision,paragraph,mapped,O-03C-0248|O-03C-0249|O-03C-0250|O-03C-0251|O-03C-0252,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+MD-U0733,DECISIONS.md,1470,1476,ADR-BP03-002-R1,Decision,paragraph,mapped,O-03C-0253|O-03C-0254|O-03C-0255|O-03C-0256|O-03C-0257|O-03C-0258|O-03C-0259|O-03C-0260,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+MD-U0734,DECISIONS.md,1478,1480,ADR-BP03-002-R1,Decision,paragraph,mapped,O-03C-0261|O-03C-0262|O-03C-0263|O-03C-0264|O-03C-0265|O-03C-0266,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+MD-U0735,DECISIONS.md,1482,1487,ADR-BP03-002-R1,Decision,paragraph,mapped,O-03C-0267|O-03C-0268|O-03C-0269|O-03C-0270|O-03C-0271|O-03C-0272|O-03C-0273|O-03C-0274|O-03C-0275|O-03C-0276|O-03C-0277|O-03C-0278,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+MD-U0736,DECISIONS.md,1489,1489,ADR-BP03-002-R1,Required fixtures,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务
+MD-U0737,DECISIONS.md,1491,1491,ADR-BP03-002-R1,Required fixtures,table,metadata,,用例表头/separator，实际数据行另逐项映射
+MD-U0738,DECISIONS.md,1492,1492,ADR-BP03-002-R1,Required fixtures,table,metadata,,用例表头/separator，实际数据行另逐项映射
+MD-U0739,DECISIONS.md,1493,1493,ADR-BP03-002-R1,Required fixtures,table,mapped,O-03C-0465,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+MD-U0740,DECISIONS.md,1494,1494,ADR-BP03-002-R1,Required fixtures,table,mapped,O-03C-0466,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+MD-U0741,DECISIONS.md,1495,1495,ADR-BP03-002-R1,Required fixtures,table,mapped,O-03C-0467,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+MD-U0742,DECISIONS.md,1496,1496,ADR-BP03-002-R1,Required fixtures,table,mapped,O-03C-0442,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+MD-U0743,DECISIONS.md,1497,1497,ADR-BP03-002-R1,Required fixtures,table,mapped,O-03C-0468,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+MD-U0744,DECISIONS.md,1498,1498,ADR-BP03-002-R1,Required fixtures,table,mapped,O-03C-0469,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+MD-U0745,DECISIONS.md,1499,1499,ADR-BP03-002-R1,Required fixtures,table,mapped,O-03C-0470,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+MD-U0746,DECISIONS.md,1501,1501,ADR-BP03-002-R1,Consequences,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务
+MD-U0747,DECISIONS.md,1503,1504,ADR-BP03-002-R1,Consequences,list,mapped,O-03C-0404,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+MD-U0748,DECISIONS.md,1505,1506,ADR-BP03-002-R1,Consequences,list,mapped,O-03C-0405,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+MD-U0749,DECISIONS.md,1507,1507,ADR-BP03-002-R1,Consequences,marker,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务
+MD-U0750,DECISIONS.md,1508,1508,ADR-BP03-003-R1,Consequences,marker,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务
+MD-U0751,DECISIONS.md,1509,1509,ADR-BP03-003-R1,Credential revision protected reference and short-lived grant,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务
+MD-U0752,DECISIONS.md,1511,1511,ADR-BP03-003-R1,Credential revision protected reference and short-lived grant,list,metadata,,有效ADR identity/语义owner metadata；不据此推断每个payload事实发行writer
+MD-U0753,DECISIONS.md,1512,1512,ADR-BP03-003-R1,Credential revision protected reference and short-lived grant,list,metadata,,有效ADR identity/语义owner metadata；不据此推断每个payload事实发行writer
+MD-U0754,DECISIONS.md,1514,1514,ADR-BP03-003-R1,Context,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务
+MD-U0755,DECISIONS.md,1516,1520,ADR-BP03-003-R1,Context,paragraph,context,,对应ADR背景/问题界面；随后Decision/Consequence/case逐项映射，背景不新增事实发行writer
+MD-U0756,DECISIONS.md,1522,1522,ADR-BP03-003-R1,Decision,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务
+MD-U0757,DECISIONS.md,1524,1528,ADR-BP03-003-R1,Decision,paragraph,mapped,O-03C-0279|O-03C-0280|O-03C-0281|O-03C-0282|O-03C-0283|O-03C-0284|O-03C-0285|O-03C-0286|O-03C-0287|O-03C-0288,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+MD-U0758,DECISIONS.md,1530,1534,ADR-BP03-003-R1,Decision,paragraph,mapped,O-03C-0289|O-03C-0290|O-03C-0291|O-03C-0292|O-03C-0293|O-03C-0294|O-03C-0295|O-03C-0296|O-03C-0297|O-03C-0298|O-03C-0396,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+MD-U0759,DECISIONS.md,1536,1546,ADR-BP03-003-R1,Decision,paragraph,mapped,O-03C-0299|O-03C-0300|O-03C-0301|O-03C-0302|O-03C-0303|O-03C-0304|O-03C-0305|O-03C-0306|O-03C-0307|O-03C-0308|O-03C-0309|O-03C-0310|O-03C-0311|O-03C-0312|O-03C-0313|O-03C-0314|O-03C-0315|O-03C-0316|O-03C-0317|O-03C-0318|O-03C-0319|O-03C-0320|O-03C-0321|O-03C-0322|O-03C-0323|O-03C-0324|O-03C-0325|O-03C-0326|O-03C-0327|O-03C-0328|O-03C-0329|O-03C-0330|O-03C-0331|O-03C-0332|O-03C-0333,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+MD-U0760,DECISIONS.md,1548,1551,ADR-BP03-003-R1,Decision,paragraph,mapped,O-03C-0334|O-03C-0335|O-03C-0336|O-03C-0337|O-03C-0338|O-03C-0339|O-03C-0340|O-03C-0341|O-03C-0342|O-03C-0343|O-03C-0344|O-03C-0345|O-03C-0346|O-03C-0347|O-03C-0348|O-03C-0349|O-03C-0350|O-03C-0351|O-03C-0352|O-03C-0353,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+MD-U0761,DECISIONS.md,1553,1564,ADR-BP03-003-R1,Decision,paragraph,mapped,O-03C-0354|O-03C-0355|O-03C-0356|O-03C-0357|O-03C-0358|O-03C-0359|O-03C-0360|O-03C-0361|O-03C-0362|O-03C-0363|O-03C-0364|O-03C-0365|O-03C-0366|O-03C-0367|O-03C-0368,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+MD-U0762,DECISIONS.md,1566,1572,ADR-BP03-003-R1,Decision,paragraph,mapped,O-03C-0369|O-03C-0370|O-03C-0371|O-03C-0372|O-03C-0373|O-03C-0374|O-03C-0375|O-03C-0376|O-03C-0377|O-03C-0378|O-03C-0379|O-03C-0380|O-03C-0381|O-03C-0382|O-03C-0383|O-03C-0384|O-03C-0385|O-03C-0386|O-03C-0387,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+MD-U0763,DECISIONS.md,1574,1574,ADR-BP03-003-R1,Required fixtures,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务
+MD-U0764,DECISIONS.md,1576,1576,ADR-BP03-003-R1,Required fixtures,table,metadata,,用例表头/separator，实际数据行另逐项映射
+MD-U0765,DECISIONS.md,1577,1577,ADR-BP03-003-R1,Required fixtures,table,metadata,,用例表头/separator，实际数据行另逐项映射
+MD-U0766,DECISIONS.md,1578,1578,ADR-BP03-003-R1,Required fixtures,table,mapped,O-03C-0446,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+MD-U0767,DECISIONS.md,1579,1579,ADR-BP03-003-R1,Required fixtures,table,mapped,O-03C-0471,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+MD-U0768,DECISIONS.md,1580,1580,ADR-BP03-003-R1,Required fixtures,table,mapped,O-03C-0472,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+MD-U0769,DECISIONS.md,1581,1581,ADR-BP03-003-R1,Required fixtures,table,mapped,O-03C-0473,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+MD-U0770,DECISIONS.md,1582,1582,ADR-BP03-003-R1,Required fixtures,table,mapped,O-03C-0450,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+MD-U0771,DECISIONS.md,1583,1583,ADR-BP03-003-R1,Required fixtures,table,mapped,O-03C-0451,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+MD-U0772,DECISIONS.md,1584,1584,ADR-BP03-003-R1,Required fixtures,table,mapped,O-03C-0474,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+MD-U0773,DECISIONS.md,1585,1585,ADR-BP03-003-R1,Required fixtures,table,mapped,O-03C-0475,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+MD-U0774,DECISIONS.md,1587,1587,ADR-BP03-003-R1,Consequences,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务
+MD-U0775,DECISIONS.md,1589,1590,ADR-BP03-003-R1,Consequences,list,mapped,O-03C-0406,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+MD-U0776,DECISIONS.md,1591,1592,ADR-BP03-003-R1,Consequences,list,mapped,O-03C-0407,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+MD-U0777,DECISIONS.md,1593,1593,ADR-BP03-003-R1,Consequences,marker,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务
+MD-U1448,DECISIONS.md,3425,3425,ADR-BP03-004-R1,Consequences and acceptance,marker,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务
+MD-U1449,DECISIONS.md,3426,3426,ADR-BP03-004-R1,Scoped cleanup executor identity and operation authorization,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务
+MD-U1450,DECISIONS.md,3428,3428,ADR-BP03-004-R1,Scoped cleanup executor identity and operation authorization,list,metadata,,有效ADR identity/语义owner metadata；不据此推断每个payload事实发行writer
+MD-U1451,DECISIONS.md,3429,3429,ADR-BP03-004-R1,Scoped cleanup executor identity and operation authorization,list,metadata,,有效ADR identity/语义owner metadata；不据此推断每个payload事实发行writer
+MD-U1452,DECISIONS.md,3431,3431,ADR-BP03-004-R1,Context and alternatives,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务
+MD-U1453,DECISIONS.md,3433,3437,ADR-BP03-004-R1,Context and alternatives,paragraph,mapped,O-03C-0480,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+MD-U1454,DECISIONS.md,3439,3439,ADR-BP03-004-R1,Decision,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务
+MD-U1455,DECISIONS.md,3441,3451,ADR-BP03-004-R1,Decision,paragraph,mapped,O-03C-0408|O-03C-0409|O-03C-0410|O-03C-0411|O-03C-0412|O-03C-0413|O-03C-0414|O-03C-0415,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+MD-U1456,DECISIONS.md,3453,3456,ADR-BP03-004-R1,Decision,paragraph,mapped,O-03C-0416|O-03C-0417|O-03C-0418|O-03C-0419|O-03C-0420,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+MD-U1457,DECISIONS.md,3458,3458,ADR-BP03-004-R1,Consequences and acceptance,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务
+MD-U1458,DECISIONS.md,3460,3463,ADR-BP03-004-R1,Consequences and acceptance,paragraph,mapped,O-03C-0421|O-03C-0422|O-03C-0423|O-03C-0424|O-03C-0425,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+MD-U1459,DECISIONS.md,3465,3465,ADR-BP03-004-R1,Fixtures,heading,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务
+MD-U1460,DECISIONS.md,3467,3467,ADR-BP03-004-R1,Fixtures,table,metadata,,用例表头/separator，实际数据行另逐项映射
+MD-U1461,DECISIONS.md,3468,3468,ADR-BP03-004-R1,Fixtures,table,metadata,,用例表头/separator，实际数据行另逐项映射
+MD-U1462,DECISIONS.md,3469,3469,ADR-BP03-004-R1,Fixtures,table,mapped,O-03C-0476,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+MD-U1463,DECISIONS.md,3470,3470,ADR-BP03-004-R1,Fixtures,table,mapped,O-03C-0477,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+MD-U1464,DECISIONS.md,3471,3471,ADR-BP03-004-R1,Fixtures,table,mapped,O-03C-0478,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+MD-U1465,DECISIONS.md,3472,3472,ADR-BP03-004-R1,Fixtures,table,mapped,O-03C-0479,逐独立字段/条件/禁止/case关联；同义原句才联合source，采用章节关系不冒充逐字段原文
+MD-U1466,DECISIONS.md,3473,3473,ADR-BP03-004-R1,Fixtures,marker,metadata,,章节/canonical payload边界；package grammar/identity由既有BP00规则核验，非新运行义务

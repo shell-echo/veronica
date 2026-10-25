@@ -1,5 +1,8 @@
 # 实施切片计划索引
 
+[CT142 BP01原子基线与全域源待办](CT142_CONTRACT_ATOMIC_TRACE.md)
+`in_progress / bp01-atomic-baseline`：C2首片交付完整member02／10项BP01 ADR的人工分解草案，248源单位／1,056追溯行，29面反向subset与全域2,813单位待办；6项Memory绑定保留上游阻塞。C2整体仍in_progress、U2未关闭，余2,565单位待人工分解；当前待精确双审。
+
 [CT141 Contract声明与精确输入选择](CT141_CONTRACT_DECLARATION_AND_INPUT_SELECTION.md)
 `accepted / declaration-selected`：C1已选A01–A08应用规范面、B00–B20内部路由及独立持久映射；完整r29的15成员／60ADR全部归属，110候选逐项55选用改编／46归并／7验证参考／2排除。零公开扩展target依accepted依据；旧锁保持，C4迁移／C5发行仍开放。10路径文档／完整输入及既有3,824显式锁检查通过，修正精确候选独立双审各0/0/0；C1设计选择关闭，下一优先C2。
 
@@ -9,7 +12,9 @@
 当前实施优先级以[Contract收口板](contract_foundation/CONTRACT_CLOSEOUT.md)为准。
 C1的[声明](contract_foundation/CONTRACT_DECLARATION.md)、[110项处置](contract_foundation/CANDIDATE_DISPOSITION.md)
 及[完整源输入](contract_foundation/BLUEPRINT_INPUT_SCOPE.md)是当前设计选择。
-下一项先索引C2全域原子义务／双向追溯计划；C3–C7保留planned，不能自动派发源码写入。
+C2的[当前基线与源待办](contract_foundation/ATOMIC_TRACE.md)只收BP01部分；下一项索引
+BP00基础／包metadata独立分解计划，随后BP02/BP03、BP04/BP05。C2全域保持in_progress，
+C3–C7保留planned，不自动派发源码写入。
 Q0可独立规划诊断。下方CT140及旧切片的状态／下一步保留各自原范围。
 
 [CT139 清理端点局部接受](CT139_CLEANUP_ENDPOINT_ACCEPTANCE.md)

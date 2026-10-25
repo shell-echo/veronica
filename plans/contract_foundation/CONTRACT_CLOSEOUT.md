@@ -17,10 +17,11 @@ ContractArtifactGate。Application 输入锁、组件基线与真实集成尚未
 本板的 F00–F11 是审计归组，C1–C7 是 Repository 工作包，均不新增事实 owner、Kernel
 分类、平台 Gate、权威或授权。改变这些含义必须返回 Blueprint owner。
 
-**C1声明选择设计已接受，唯一下一优先级为C2全域原子追溯。**
+**C2进行中：本片收BP01原子基线；下一优先为BP00基础／包metadata的独立分解计划。**
 [C1声明](CONTRACT_DECLARATION.md)、[110项处置](CANDIDATE_DISPOSITION.md)与
 [完整源输入](BLUEPRINT_INPUT_SCOPE.md)固定应用／内部／持久边界及全部源责任。
-C1不是代码迁移／内容发行；C2–C7仍未通过。原清理原始证据功能先由C2/C3分类，
+C1不是代码迁移／内容发行；[C2当前基线与全域待办](ATOMIC_TRACE.md)仅完成BP01
+分解草案，C2整体仍in_progress、U2未关闭，C3–C7仍未通过。原清理原始证据功能先由C2/C3分类，
 AP00只可准备Repository规划，实际输入锁仍等待合法passed ContractArtifactGate。
 
 ## 首个可运行闭环的固定功能靶子
@@ -109,7 +110,7 @@ CT76 的[终态谓词](../../spec/contract/candidates/execution_terminal_trace_v
 | 包／当前状态 | 依赖与责任 | 具体交付物与完成条件 | 不满足时 |
 |---|---|---|---|
 | C1 声明表面与精确输入／accepted，仅设计选择 | 主会话／Contract维护者；架构意义仍归Blueprint | [声明](CONTRACT_DECLARATION.md)选择A01–A08应用／B00–B20内部及独立持久映射；[110项处置](CANDIDATE_DISPOSITION.md)55改编／46归并／7参考／2排除；[完整源](BLUEPRINT_INPUT_SCOPE.md)15成员／60ADR全保留，精确consumer／支持窗口／零公开target与迁移边界明确 | 不发行旧字节、不称r29等价；C2细化、C3规范输入、C4迁移、C5闭包及C6/C7仍须完成；发现强制表面遗漏显式重开C1 |
-| C2 全域原子义务与双向证据／planned | C1；各领域Contract owner，主会话整合 | 固定15成员/60ADR中适用要求逐项分解，映射owner→类型/字段/predicate→consumer→正负/未知/故障case；每个缺项明确指向C3/C4/C6，无未解释的库存单元／适用性；反向检查额外surface | 不把653/81/18/22等数量充作原子义务；缺架构意义回C1/Blueprint |
+| C2 全域原子义务与双向证据／in_progress，BP01基线待双审 | C1；主会话整合、各domain逐源人工分解 | [基线与源待办](ATOMIC_TRACE.md)：完整2,813源单位可定位；本片248个BP01单位／1,056追溯行及29面subset；另BP00/包metadata796、BP02/BP03 1,187、BP04/BP05 582单位pending。完成仍须全部规范分解与owner→field/predicate→consumer→正负unknown/fault case双向关联及缺项分派 | 不以源/行/case数代替原子闭包；Memory6绑定原writer不足返BP01；C2全域不接受，下一先BP00独立计划 |
 | C3 必要规范边与受保护输入／planned | C1及C2明确的缺口行；各领域唯一owner | 为全部选中强制缺项补机器类型、完整绑定/当前性、负面知识、失败/重放语义与consumer；逐行登记哪些proof由App提供，所有缺规范行关闭 | 不能把新增Boolean当真实source，不能为了闭合输入复制owner或形成循环 |
 | C4 当前实现选择、编码和版本归并／planned | C1/C2；与C3按明确接口协调 | 每个声明语义有唯一当前实现/consumer选择；旧候选仅按有据处置保留作参考；完成r26/r27/r28到所选r29输入的语义/编码/依赖关系证明或显式迁移，禁止别名重标旧通过 | 上游不可变包不改写；未上线私有格式无需保留运行兼容分支，但外部已声明边界仍依accepted要求 |
 | C5 当前Contract内容闭包／planned | C2/C3/C4的最终成员；Contract revision责任边界 | 构成自包含的当前Schema/Fixture/Conformance/兼容及编码版本闭包、精确引用和完整性解析；无Git可独立解析同一内容；不再沿用CT56旧55装配冒充当前110 | 内容闭包不完整则停止C6/C7；包装成功不等于语义通过 |
@@ -128,7 +129,7 @@ C3/C4只有接口和唯一writer清楚的部分可并行；不会因并行而获
 | 未决输入 | 阻塞位置 | 恢复条件 |
 |---|---|---|
 | U1 声明设计／素材取舍已选，最终机器成员／迁移与发行字节尚未形成 | C1设计已接受；实现归C4／内容归C5 | C1三份声明精确复核已完成；C4证明当前实现的r29义务与版本关系，C5锁定完整成员／schema／fixture／consumer／编码与支持闭包，不能把设计选择当已发行 |
-| U2 完整r29原子义务、字段/predicate、consumer与case矩阵尚未形成 | C2及后继 | 所有15成员/60ADR适用要求已分解，缺项有明确owner和包，不用旧库存计数代替 |
+| U2 全域原子矩阵未形成；BP01仅本片基线，余2,565源单位pending | C2及后继；保持未关闭 | BP00基础/包metadata、BP02/BP03、BP04/BP05全部逐源分解，Memory唯一writer不足由BP01上游明确；不是按2,565条功能或义务计数 |
 | U3 各protected premise的typed来源与App责任尚未逐接口裁决 | C3 | 对每个输入明确可验证载荷/引用/当前性/失败语义和可信角色；再把真正服务实现移至App |
 | U4 ContractArtifactGate的实际获授权执行、可信证据发行与结果路径尚未确定 | C7／实际App输入锁 | 具体Gate/subject/input、owner、信任与执行安排合法且证据有效；不能使用Repository review代签 |
 | U5 Application精确技术栈、平台/环境与依赖锁尚未形成 | AP00后继交付 | 按r29依赖准入完成具体选型与来源/许可证/安全/完整性/升级退出审查，并满足对应前置Gate |
@@ -178,10 +179,11 @@ Evaluation是freeze后readiness输入，不改为freeze前置。部署、生产r
 
 ## 当前执行规则和剩余风险
 
-C1已固定设计选择与全部资产去向，精确复核见[CT141记录](CT141_REVIEW.md)。C2–C7、
+C1设计选择见[CT141记录](CT141_REVIEW.md)；C2本片基线和全域pending见
+[CT142记录](CT142_REVIEW.md)，C2全域仍in_progress，C3–C7、
 Q0与AP00尚未完成。Memory事实的细粒度authority在C2据源核定，缺绑定则阻塞该行
 返回BP01；本片未将其直接等同Context writer。没有新增Conformance、Gate、真实producer或性能优化结果。
-下一次继续先索引C2独立计划；不得自动恢复清理细节或追加场景。
+下一次继续先索引C2 BP00基础／包metadata独立分解计划；不得自动恢复清理细节或追加场景。
 
 全域原子分解、规范source／consumer、r29当前实现迁移、最终发行闭包和合法Gate
 执行／证据路径仍阻塞对应工作包。需要变更accepted义务时停止，形成独立Blueprint路径。

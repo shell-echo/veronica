@@ -20,14 +20,14 @@ C6仍须实际实例化执行。source与row关联、29个声明面反向subset�
 均为tracked当前内容，不依赖Git或临时草稿。
 
 248个BP01源单位中146映射义务、99结构／ADR身份metadata、3引导／职责提示context；
-1,103追溯行含159条矩阵／边界case设计要求及5条Context质量case要求及18条闭合关系要求，均未运行。6条Memory绑定保留
+1,105追溯行含159条矩阵／边界case设计要求及5条Context质量case要求及18条闭合关系要求，均未运行。6条Memory绑定保留
 Blueprint-BP01阻塞，不凭Context对象补造writer。旧实现列仅指真实owner级素材文件，
 逐项r29字段／predicate／consumer实现尚未证明，C3/C4缺口明确。
 
 ## 验证与独立审查
 
 主会话逐章节／ADR核对后，10路径实际文件／symlink／UTF-8/LF／本地链接、完整15
-成员／60有效ADR及2,813单位全非空行范围无遗漏／重叠、BP01 248单位与1,103行双向
+成员／60有效ADR及2,813单位全非空行范围无遗漏／重叠、BP01 248单位与1,105行双向
 引用、6条Memory阻塞、29面反向subset及2,565 pending分区检查通过；C1三份实质声明
 字节保持，白名单及git diff --check通过。当前与17文件独立无Gitr29按外部精确元组
 接受消费均退出0；admitted runtime／tools元数据完整性检查退出0。文档／CSV计数只
@@ -44,7 +44,10 @@ erase/不宣称结算。首轮修正复审仍未接受：权威0/3/1，语义0/4
 豁免上游fact存在/当前合法性，按真正载体生成case文本，active增加21字段逐项继承，
 completion复用原历史admission/intent并独立当前read/handling；模型输出按Dispatch／
 Provider Convergence／Artifact原owner的consumer validation分支展开（非新增闭合union）。
-全部必要修正已写，第二轮精确复审待完成，不预记通过。未执行组件套件、Conformance、Gate或性能
+第二轮语义复核接受0/0/0；权威复核余P2=1：initial cuts被整组当existing refs会错拒
+规范允许的明确absence/空值。主会话据M02:309–318、401补充区分cut值绑定与实际选用
+existing ref验证，并保留required-but-unknown不得推空，增加2个独立叶。此补充精确
+候选待两位最终实质复核，不预记通过。未执行组件套件、Conformance、Gate或性能
 测试；旧通过保持各自原输入和范围。
 
 ## 剩余风险

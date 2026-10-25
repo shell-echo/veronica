@@ -13,13 +13,13 @@ CSV行数或局部结果宣称全域覆盖、已实现Contract、Conformance或A
 范围／ADR identity／章节，原文直接读取同包，不复制规范全文。
 
 本片BP01的248单位有明确处置：146关联义务、99结构／ADR身份metadata、3引导或职责
-提示上下文。实际表有1,103条细分追溯行，其中159条是矩阵／边界待执行case设计要求，另5条是Context质量case要求，18条是
+提示上下文。实际表有1,105条细分追溯行，其中159条是矩阵／边界待执行case设计要求，另5条是Context质量case要求，18条是
 typed operation允许关系及完整禁边差集的要求；不能将这些不同种类加总为全域唯一
 义务数或已执行case数。字段／谓词与case都要在C3–C6兑现，引用旧文件不证明已实现。
 
 | C2分区 | 当前状态与单位数 | 后继完成条件 |
 |---|---|---|
-| BP01 member02／10ADR | 本片248单位已人工分解，1,103追溯行待精确双审 | 本片review完成；每行后继仍须按C3/C4/C5/C6或BP01阻塞处理 |
+| BP01 member02／10ADR | 本片248单位已人工分解，1,105追溯行待精确双审 | 本片review完成；每行后继仍须按C3/C4/C5/C6或BP01阻塞处理 |
 | BP00及包metadata | 796源单位pending | 下一独立计划逐源语义分解、处理基础／Tier／identity／canonicalization与历史文字适用性 |
 | BP02/BP03含R1/R2/R3 | 1,187源单位pending | 逐writer／字段／consumer／适用性和case分解，不整合未接受自动草稿 |
 | BP04/BP05 | 582源单位pending | 分清publication／Inbox／Dispatch／Resource／端点及各Gate权威；逐叶分解 |
@@ -66,6 +66,8 @@ Workspace fork、sharing、request、decision、policy/result各约束自己的�
 结果不得成为先前immutable contribution的字段或要求改写它。active的21个immutable
 字段逐项等于current pending，不因fresh decision可重选；只有新执行identity的创建分支
 使用absence，上游Capability／Grant／Accounting／source-cut引用仍须原owner已发行有效。
+initial cuts精确记录所选值：只有实际选用的existing引用需要原owner存在及当前合法
+消费；适用规则允许的明确absence/空值不要求先发行source fact，required未知不能填空。
 模型输出来源按已明确原owner区分：Dispatch normalized outcome、Provider callback/poll
 观察或Artifact内容由各自原owner持有，BP01只校验/保留provenance；其他表示先由C3
 明确规范映射，不新增闭合source-kind集合或BP01 payload writer。历史completion引用原

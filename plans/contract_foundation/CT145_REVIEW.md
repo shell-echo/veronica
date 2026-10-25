@@ -3,14 +3,14 @@
 [计划](../CT145_BP03_CORE_ATOMIC_TRACE.md) · [追溯说明](ATOMIC_TRACE.md) · [收口板](CONTRACT_CLOSEOUT.md)
 
 `in_progress / review_pending`。本片仅基础BP03的源分解和缺口分派，C2/U2仍开放，
-验证／精确candidate独立双审及最终Git交付待完成，不宣称机器实现或平台成熟度。
+结构／精确输入检查通过，集中修正后精确复审及最终Git交付待完成，不宣称机器实现或平台成熟度。
 
 ## 实际范围与实施
 
 220 source单位＝member04 121＋四BP03 ADR 99（25/27/28/19），146 mapped／69 metadata／
-5 context。480追溯行含54去重后未执行case要求；4条blueprint_blocked对应一项
-approval-use原子owner/key未决问题，不是四个独立新问题。另三producer/source映射
-pending是WO/Run中间grant及CredentialRevision：结构/收缩已知，具体producer或可信
+5 context。524追溯行含54去重后未执行case要求；4条blueprint_blocked对应一项
+approval-use原子owner/key未决问题，不是四个独立新问题。另四producer/source映射
+pending是WO/Run中间grant、CredentialRevision及Credential-use链与真实release来源：结构/收缩已知，具体producer或可信
 source proof仍先由C3核，不能由consumer自seal；需新logical归属则返上游。既有6项
 Memory与3项Provider阻塞保持，未因新表字段存在而关闭。剩余R1 181／R2 148／R3 243
 及BP04/BP05 582共1,154单位仍pending，不计功能率或独立义务总数。
@@ -37,11 +37,28 @@ ownership、不改异步；独立无finiteapproval分支继续。C2行有义务�
 ## 验证与独立审查
 
 十路径实际路径/symlink/UTF-8/LF/链接、全2,813单位非空行span无遗漏/重叠、
-220source↔480rows↔29面反向图、1,154 pending、C1/前三域六表及STATUS历史tail
+220source↔524rows↔29面反向图、1,154 pending、C1/前三域六表及STATUS历史tail
 字节保持与git diff --check均通过。当前及17文件独立无Git导出按锁定包外信任核
 精确r29接受消费均退出0，admitted runtime/tools版本与完整package metadata核对退出0。
-结构通过不替代语义，candidate独立双审待完成。case均未执行，未跑组件套件/Conformance/Gate/性能；
+结构通过不替代语义，集中修正candidate的独立双审待完成。case均未执行，未跑组件套件/Conformance/Gate/性能；
 本片只文档和表，不能把结构校验等同语义或把localcase当真实producer认证。
+
+## 首轮问题与集中修正
+
+首轮精确candidate未接受：authority复核P1/P2/P3＝0/2/1，semantic复核0/4/0。
+两者指出immutable发行绑定被简化为consumer guard、重放/并发拒绝条件合并、实际
+resolver current检查和Credential-use producer/source收敛不足，以及case反查面与
+approval blocker扩散过宽。主会话集中修正：四类载体字段改为record_binding、为
+已明普通OpAuth issuer逐字段实例化；发行/consume的current/CAS与静态record分开，
+各独立重放/冲突及六项实际release current guard拆行。新增Credential-use来源待核、
+真实release来源绑定和consumed-use收敛，不假称外部effect与ledger同事务；保留原
+approval-use一项上游未决和四阻塞行。54 case按实际type/consumer缩窄surface并重建
+双向图，只有真实依赖finite approval链的case强制等待该未决恢复。
+
+范围、accepted输入与10路径白名单未变化；54未执行case数保持，524追溯行不是
+新机器类型或已运行结果。新增结构回归核对上述绑定角色、22项普通OpAuth发行字段、
+独立失败叶、六项release guard、四来源待核、精确case路由和局部阻塞说明。精确复审
+待完成，首轮结果不记通过。
 
 ## 剩余范围
 

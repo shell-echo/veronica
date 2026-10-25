@@ -99,3 +99,9 @@ Conformance、C7合法Gate及Application均未通过；本片不提升任何成�
 
 主会话十路径/完整源span与双向图、当前和17文件无Git精确r29、admitted tools
 metadata检查均通过；仅文档/CSV，case/组件/Gate未执行。精确candidate独立双审待完成。
+
+首轮独立双审未接受（authority 0/2/1、semantic 0/4/0）；已在同一范围集中修正
+发行record绑定、普通OpAuth字段实例、独立重放/CAS、六项实际release current guard、
+Credential-use来源/知识收敛与54case精确路由/局部阻塞说明。修正版524行、四项C3
+来源待核，4原子阻塞行仍只对应一项上游归属未决；范围及10路径白名单不变。
+复审和最终Git交付仍待完成，不把首轮未接受作为通过。

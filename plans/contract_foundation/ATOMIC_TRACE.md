@@ -23,7 +23,7 @@ typed operation允许关系及完整禁边差集的要求；不能将这些不�
 | BP01 member02／10ADR | 本片248单位已人工分解，1,105追溯行已接受（仅本片） | 本片review已完成；每行后继仍须按C3/C4/C5/C6或BP01阻塞处理 |
 | BP00及包metadata | 本片796单位已接受：579映射、177metadata、40context；1,093追溯行，精确独立双审各0/0/0 | 基础／owner／Tier／identity／canonicalization／历史适用性细化；C3–C7仍待兑现 |
 | BP02 member03/09／11ADR | 本片395单位已接受：222 mapped、161 metadata、12 context；996追溯行含130待执行case要求，修正精确双审各0/0/0 | 3项Provider原fact producer映射返BP02阻塞；结构consumer继续，C3–C7未通过 |
-| BP03基础 member04／4ADR | 本片220单位草案：146 mapped、69 metadata、5 context；480追溯行含54待执行case要求，待精确双审 | approval-use原子owner/key一项未决（4阻塞行）；三项producer/source映射待C3先核，不能补造权威 |
+| BP03基础 member04／4ADR | 本片220单位草案：146 mapped、69 metadata、5 context；524追溯行含54待执行case要求，待精确双审 | approval-use原子owner/key一项未决（4阻塞行）；四项producer/source映射待C3先核，不能补造权威 |
 | BP03R1／R2／R3 | 181／148／243共572源单位pending | 分别核账务、隐私生命周期和内容安全，base不代发它们的predicate |
 | BP04/BP05 | 582源单位pending | 分清publication／Inbox／Dispatch／Resource／端点及各Gate权威；逐叶分解 |
 
@@ -97,10 +97,10 @@ parent／direct-child关系计算，resume的ready／waiting分支另受原wait�
 ## BP03 基础边界与实际未决项
 
 本片220单位是member04的121及四项BP03 ADR的99；146 mapped、69 metadata、5
-context。480追溯行含54未执行case要求；同义case只在完整oracle一致时联合source。
+context。524追溯行含54未执行case要求；同义case只在完整oracle一致时联合source。
 包含4条blueprint_blocked行对应**一项**approval-use原子owner/key未决问题，而非四
-种独立新架构问题。另三条producer/source mapping pending明确WO/Run中间grant与
-CredentialRevision的来源证明仍须C3先核；不把链名字／GrantDecision issuer当这些
+种独立新架构问题。另四条producer/source mapping pending明确WO/Run中间grant、
+CredentialRevision及Credential-use reservation/current/successor与真实release来源仍须C3先核；不把链名字／GrantDecision issuer当这些
 原事实producer。不能唯一建立原owner而需新logical归属时返BP03，consumer不得自seal。
 
 原BusinessApplication的Intent/Grant/status不转权威，verifiedprojection只记录精确原件、
@@ -128,6 +128,15 @@ material才耗Credential use，重放返回同useoutcome不再释放；只有已
 Grant issuer，不选择KMS/secretstore机制、不假定外部释放与数据库有隐藏共同事务。
 long-lived plaintext不得进入规范facts、模型/Context、日志/Telemetry/Audit等载体。
 
+发行时immutable字段绑定与消费时current检查分开：已明Authorization owner首次发行
+普通OpAuth决定须记录完整适用字段；中间grant、Revision及use-chain的producer/source
+未明仍先核C3、不据名字补writer。reservation发行时比较原current watermark/predecessor，
+不以写入同名字段自证CAS成功。实际material release逐项重核原OpAuth、适用Approval、
+CredentialRevision/Ref、撤销watermark、期限和适用Provider引用；required适用性未知
+即阻该release，不能要求已为原OpAuth耗用的approval use再次available或重复consume。
+真实release来源、一次consumed-use知识与unknown/unavailable收敛分开；具体producer/key
+先核，不能假定外部释放与账本同库原子。
+
 cleanup actualactor认证／Binding-create授权→BP04技术Binding→finaleffect授权→BP04
 admission/dispatch→protected endpoint各自独立。creation不要求尚未issued的Binding，
 final则必须绑定真正issued Binding；BP02 exact currentroute贯穿。负面Lease/旧holder/
@@ -138,7 +147,9 @@ safety等R1/R2/R3谓词只在accepted规则要求时消费，base不替后继发
 consumer列按原决定、实际动作与source边界区分；请求envelope可新构造，不要求一切
 概念先物化为权威fact。字段绑定只约束对应载体；新输出不预存，dynamic current在
 消费时核验；每个枚举mutaton须C6单独实例化。29面新增BP03基础双列，之前三域映射
-保持；外部请求只按C1既定A01–A08角色，不把内部approval/secret素材直接暴露为API。
+保持。54条case按实际type/consumer分配关联面，capacity不能替admission及cleanup
+用例均不扇出无关面；仅实际依赖finite approval的用例必须等待其原子归属恢复。
+外部请求只按C1既定A01–A08角色，不把内部approval/secret素材直接暴露为API。
 本片未执行case/组件/Conformance/Gate，C3编码/可信source proof、C4迁移、C5发行、
 C6/C7及Application仍未通过。审查与验证见[CT145复核](CT145_REVIEW.md)。
 

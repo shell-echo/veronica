@@ -32,7 +32,11 @@
 Provider convergence／Reliability／event／observability与cleanup Dispatch／实际端点。
 主会话逐原源修正声明、12项素材理由及源专项；明确Memory原事实BP01归属不等同
 Context writer，C2若缺精确绑定即阻塞返回BP01。修正后重新冻结候选，双审待复核；
-不把初审或未执行的复审计为通过。
+不把初审或未执行的复审计为通过。首轮修正后语义侧接受0/0/0，权威侧仍有P2=1：
+BP02 Offering／Selection／Interop及test／qualification／formal writer尚不完整，且formal
+资格结果被概括为BP05。第二轮集中修正逐member09补齐BP02独立writer／类型／consumer，
+明确BP05只给Witness／Evidence／Gate输入，并同步6项素材理由、源专项和其余具名
+安全／授权owner；最终修正精确候选再次独立复核，结果待记录。
 本片只改10份计划／文档，不执行旧组件套件、ConformanceSuite、平台Gate或性能测试。
 
 ## 剩余风险

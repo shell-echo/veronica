@@ -1,7 +1,7 @@
 # Veronica 项目状态
 
 [CT147 BP03R2隐私、数据处理与生命周期原子追溯](plans/CT147_BP03R2_PRIVACY_LIFECYCLE_ATOMIC_TRACE.md)
-`in_progress / review_pending`：148源单位草案／680追溯行，37待执行case要求；四项producer/source及profile、物理coverage和阶段适用性仍待核，不补writer/未来输出。既有C1/此前五分区保持；十路径／来源图、当前及独立无Git精确r29与工具检查通过，首轮必要问题集中修正后待精确复审。C2/U2开放，余R3 243及BP04/BP05 582共825源单位pending。
+`in_progress / review_pending`：148源单位草案／680追溯行，37待执行case要求；四项producer/source及profile、物理coverage和阶段适用性仍待核，不补writer/未来输出。既有C1/此前五分区保持；十路径／来源图、当前及独立无Git精确r29与工具检查通过，两轮必要问题集中修正后待精确复审。C2/U2开放，余R3 243及BP04/BP05 582共825源单位pending。
 
 [CT146 BP03R1技术用量／Budget与结算原子追溯](plans/CT146_BP03R1_ACCOUNTING_ATOMIC_TRACE.md)
 `accepted / bp03r1-atomic-baseline`：181源单位已处置／579追溯行，含28待执行case要求；三个Policy/Account/Scope来源和一项shared carrier因果适用性仍待C3核证。十路径／来源图、当前及独立无Git精确r29与工具检查通过；两轮集中修正后精确独立双审各0/0/0，C1／此前四分区及历史状态保持。仅接受本片，C2/U2开放，余R2 148／R3 243及BP04/BP05 582共973源单位pending。最终状态复核／实际Git同步分别核对。

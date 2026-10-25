@@ -143,3 +143,8 @@ Application均未通过。本片只接受源分解和缺口分派，不提升成
 坏候选拒发行消费、authority真值、上游独立发行/Handling下游比较、三类首发前驱
 待证五组集中修正；680行/37case，来源分配4/source proof2/阶段5待核。输入和Scope
 未变，重建双向关联、增加回归后交修正版精确双审；先前未接受结果不记通过。
+
+修正版复审各余0/1/0的cardinality模板错误。第二轮仅修两条组合及其oracle：
+classified非空、unresolved为空合法；反向组合拒发行/消费。合法canonical unresolved
+可依原规则另发，不宽松同key异payload或坏证据。三关联CSV和680/37/825计数不变，
+增强合法/非法组合结构回归后交第二轮精确复审；不把旧未接受作为通过。

@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT147 BP03R2隐私、数据处理与生命周期原子追溯](CT147_BP03R2_PRIVACY_LIFECYCLE_ATOMIC_TRACE.md)
-`in_progress / bp03r2-decomposition`：148源单位有限分解；核分类/处理/隐私/生命周期/export单向消费与原owner，C1/此前五分区保持。十路径／精确r29与工具检查通过，首轮必要问题已集中修正，精确复审及提交推送待完成；C2/U2开放，本片后825源单位pending。
+`in_progress / bp03r2-decomposition`：148源单位有限分解；核分类/处理/隐私/生命周期/export单向消费与原owner，C1/此前五分区保持。十路径／精确r29与工具检查通过，两轮必要问题已集中修正，精确复审及提交推送待完成；C2/U2开放，本片后825源单位pending。
 
 [CT146 BP03R1技术用量／Budget与结算原子追溯](CT146_BP03R1_ACCOUNTING_ATOMIC_TRACE.md)
 `accepted / bp03r1-atomic-baseline`：181源单位／579追溯行和29面R1 subset已接受，

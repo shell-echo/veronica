@@ -70,6 +70,19 @@ outcome或预存future Handling；Snapshot/PrivacyPolicy/PrivacyBasis首次路�
 结果不记通过。首次authoring命令因Python语法前缀错误未执行即退出，未触及tracked
 内容；改用独立脚本执行后检查，不把该命令计作验证通过。
 
+## 第二轮集中修正
+
+修正版两个reviewer均剩0/1/0：批量坏载荷模板把“classified非空／unresolved为空”
+合法条件误当坏结构，且负例一概禁止空输出另发合法unresolved。本轮仅修O0084/0085
+两个组合：classified+空、unresolved+非空才拒；classified非空与canonical unresolved
+空在各自其他条件合法时可发行/消费。新合法决定仍须满足原issuer/阶段/Digest/幂等/
+current，不能就地改既有记录、以同key异payload重放或用outcome切换洗白真实坏证据。
+
+两条cardinality规则及对应正/负/unknown控制明确，原evidence malformed拒绝不变。
+Source/backlog/surface三CSV逐字保持，680/37/825、四producer、两source proof与五
+阶段待核均不变。增强两种合法组合与两种非法组合的语义结构回归并核原case一致，
+第二轮精确修正版待独立复审；前两次未接受结果不记通过。
+
 ## 偏差与剩余计划
 
 输入/Scope/十路径白名单未变化，偏差目前无；新实质问题按原owner记录并停止受影响

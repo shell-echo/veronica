@@ -119,7 +119,9 @@ Handling、ConsentStatusSnapshot、PrivacyPolicyRevision、PrivacyBasisDecision�
 完整上游闭合时返原Blueprint，不用名字/selfseal/Boolean补证，也不先断言全R2不可实现。
 
 DataClassRef是governed-open identity，未知class/组合/registry或classifier drift均
-unresolved。classified output非空、unresolved为空；重复/乱序/错绑或不合法cardinality的候选决定
+unresolved。classified output必须非空、unresolved必须为空；只拒classified+空或unresolved+非空
+的非法组合，canonical合法unresolved新决定仍依原规则可发行。重复/乱序/错绑或
+不合法cardinality的候选决定
 拒发行和消费，不以携坏证据的unresolved绕过。evidence authority需独立核原source
 真值，不能只核pair唯一性。证据按exact(authority,identity)
 pair唯一，outputs按exactRef唯一，bound policy给deterministic total order；每item

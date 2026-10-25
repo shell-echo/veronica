@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT140 Contract整体收口与Application进入条件](CT140_CONTRACT_CLOSEOUT_AND_APPLICATION_ENTRY.md)
-`in_progress / contract-closeout-audit`：先建立固定收口清单、分层职责与阶段退出条件；原拟清理原始证据实现待分类后再排期。
+`accepted / closeout-audit-delivered`：已交付7个固定Contract收口工作包的计划、Q0效率诊断任务、5项未决输入清单和首个Application闭环的8项验收目标，110候选目录逐项盘点；仅接受本次审计计划，C1–C7仍planned，下一优先是C1独立声明／输入选择计划。七路径文档检查、当前／独立无Git精确r29消费及工具元数据检查通过，精确候选独立双审各0/0/0；没有新组件Conformance、Gate或Application准入，实际推送另核。
 
 当前实施优先级以[Contract收口板](contract_foundation/CONTRACT_CLOSEOUT.md)为准，
 [资产盘点](contract_foundation/CANDIDATE_SCOPE_MAP.md)是库存导航。下一项先索引C1的

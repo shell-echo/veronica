@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT146 BP03R1技术用量／Budget与结算原子追溯](CT146_BP03R1_ACCOUNTING_ATOMIC_TRACE.md)
-`in_progress / bp03r1-decomposition`：181源单位逐项核原owner、绑定与消费、Budget/current及结算失败边界；十路径有限分解，既有C1/四分区保持。十路径／精确r29及工具检查通过，独立双审、提交推送待完成；C2/U2开放，本片后973源单位pending。
+`in_progress / bp03r1-decomposition`：181源单位逐项核原owner、绑定与消费、Budget/current及结算失败边界；十路径有限分解，既有C1/四分区保持。十路径／精确r29及工具检查通过，首轮同一P2已集中修正，精确复审及提交推送待完成；C2/U2开放，本片后973源单位pending。
 
 [CT145 BP03基础授权／批准与Credential原子追溯](CT145_BP03_CORE_ATOMIC_TRACE.md)
 `accepted / bp03-core-atomic-baseline`：220源单位／528追溯行与29面subset已接受，

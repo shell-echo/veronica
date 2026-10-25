@@ -115,4 +115,10 @@ C3编码/source proof、C4迁移、C5发行、C6完整Conformance、C7合法Gate
 当前草案181源单位（129 mapped／51 metadata／1 context）、579追溯行及28未执行case
 要求。主会话十路径/源span/双向图/973 pending、C1八表与STATUS历史tail保持检查均
 通过；当前和17文件无Git精确r29消费各退出0，admitted runtime/八包metadata及路径
-检查退出0。精确candidate独立双审待完成，case/组件/Conformance/Gate/性能未执行。
+检查退出0。首轮精确candidate独立双审各0/1/0未接受；集中修正版待复审，case/组件/Conformance/
+Gate/性能未执行。
+
+首轮同一P2仅涉及PolicyRevision/AccountRef current watermark：已改为原source在实际
+消费时读取的input_guard，旧immutable引用/发行快照不证明当下current。三项来源待核
+保持，不合并Policy/Account/ledger head或选新writer；两行修正、三份关联CSV字节保持，
+579行/28case/973 pending不变。新增动态current回归，修正版精确独立双审待完成。

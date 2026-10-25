@@ -2,7 +2,7 @@
 
 ## Status, ownership and inputs
 
-`in_progress / cleanup-endpoint-acceptance`. Main alone owns implementation and
+`accepted / cleanup-endpoint-acceptance-closed`. Main alone owns implementation and
 integration; two uninvolved reviewers independently review exact source/final
 candidates read-only, with no subdelegation. Local commit and current-branch push
 are authorized. Execution baseline is locked in task context; preserve old checks.
@@ -122,7 +122,58 @@ the existing1MiB check. The corrected loader reads at most1MiB+1 before rejectin
 old interrupted results are preserved and excluded. A second setup-only run was stopped before any method to give own reads the
 native read/handling/policy/purpose/sharing predicates rather than command
 predicates, with five independent denial assertions added to the original method.
-Both interrupted rounds remain excluded. Corrected validation/review pending. Physical
+Both interrupted rounds remain excluded. Both implementation defects are closed; corrected validation and source double review passed. Physical
 producer/authentication/currentness, durable claim and endpoint coverage/fence/effect
 ordering, runtime raw evidence and Resource consumption, orphan closure/reuse,
 publication/recovery and performance remain independent successors.
+
+
+## Results and acceptance
+
+The separate endpoint reference owner reconstructs the actual initial Dispatch
+claim and its complete Resource provenance, derives the one namespace from its
+owned key/admission/endpoint, and consumes actual same-source sealed live models
+through all three independent native read purposes. Fresh acceptance requires the
+original current Resource cut/negative Lease/Binding/fence and complete command/
+executor/route, no prior Dispatch observation/resolution, independent endpoint-stage
+final effect/identity/coverage/route authority and independent command/own read.
+Own reads explicitly require native read/handling/policy/purpose/sharing predicates.
+
+One local acceptance atomically commits an in-flight modeled fact with unknown
+effect, unique claim/own refs, complete ordered evidence and unsent intent. One
+separately authorized fence installation may advance the logical watermark only
+to exact current native Resource values, strictly increasing token and never
+reducing generation. Fence-before-old-accept rejects; accept-before-later-fence
+retains history. Before-commit failure leaves nothing; response loss retains facts.
+Exact replay under fresh lawful reads returns history only. Neither foreign owner
+is written, no effect is called and all physical/retry/reuse/work grants stay false.
+
+Two early runs at each root were deliberately interrupted during setup, with no
+test method completed and actual coordinator exit1. Their raw evidence and source/
+export snapshots remain preserved and excluded. Main/independent review identified
+unbounded source-file allocation before a1MiB check and incomplete own-read handling
+predicates. Bounded1MiB+1 reads and original native read predicates plus five denial
+assertions close both defects. The actual admitted launcher separately accepted a
+1MiB source and rejected1MiB+1; this is no memory/performance benchmark.
+
+Corrected current and scoped no-Git roots each passed all6 new methods with actual
+child/launcher/coordinator exits0. Both independently passed postrun source,
+accepted r29/r28/original r27 and admitted-tool checks. Six new source files stayed
+frozen; all86 unchanged upstream pins and146 exported files were checked. No fresh
+Dispatch18, Resource54 or native suite pass is claimed; previous evidence retains
+its original scope. Five-report export refresh preserves other141 tested files.
+
+Two uninvolved read-only reviewers accepted the exact corrected source, each
+P1/P2/P3=0/0/0, zero writes/network/test reruns, all own commands ended. Main inspected
+all combined changes, source/native reads, independent authority, claims/fence
+ordering, raw recovery, tests and actual evidence. No required finding or scope
+deviation remains. Final five-report review verifies evidence and tested-source
+preservation; authorized Git delivery/actual remote equality are separately checked
+in task context. See the self-contained [review](contract_foundation/CT139_REVIEW.md).
+
+This closes only modeled endpoint-local serialization. Physical producers, actor/
+endpoint authentication/currentness and all-endpoint coverage/effect-fence ordering
+remain protected fixture premises, not proved by local records or booleans. Actual
+runtime raw evidence and Resource consumption still need the same Resource writer
+and acyclic one-way dependency migration. Orphan closure/reuse, durable uniqueness,
+publication/recovery, complete pause, performance and higher maturity remain open.

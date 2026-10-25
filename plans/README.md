@@ -1,7 +1,7 @@
 # 实施切片计划索引
 
 [CT139 清理端点局部接受](CT139_CLEANUP_ENDPOINT_ACCEPTANCE.md)
-`in_progress / cleanup-endpoint-acceptance`：限定真实Resource／Dispatch与三份独立read、当前端点授权和单调fence的一次局部接受；不调用端点、不写外部owner、不授物理效果。实现、验证及双审待完成。
+`accepted / cleanup-endpoint-acceptance-closed`：新增独立端点局部序列参考模型，真实Dispatch初始claim／Resource及CT138三read、原admission／Binding／完整command／executor／路由与独立当前端点授权共同绑定，一次in-flight接受／unknown效果及单次精确native-current watermark推进分别提交claim／有序证据／未发送intent。旧请求受限、历史不重授权，外部owner／orphan保持，全部physical／重试／复用grants为false。初始两轮setup零方法中断不计通过；有界源码读取与原生own-read／handling谓词遗漏均已修复。修正版当前／无Git完整各6/6、实际子／运行器／协调器及独立来源／r29／r28／r27／工具后验0；六新源码冻结／86原锁不变／146导出核对，five-report刷新保持其他141文件。源码精确双审各0/0/0，最终报告复核与Git交付另核。未称上游18／54／native新跑；真实认证／端点覆盖和物理fence／effect、运行时原始来源与Resource消费、orphan关闭／复用仍开放。
 
 [CT138 清理联合对账基准](CT138_CLEANUP_RECONCILIATION_BASIS.md)
 `accepted / cleanup-reconciliation-basis-closed`：同一Dispatch owner已提供三份独立精确读取授权下的只读联合基准，真实sealed同源Resource／完整前缀／已发准入及原attempt／完整command共同绑定。原basis／fence、当前Resource代次／Token／义务与各自结果／cut分别保留；迟到或冲突不混同，globally_atomic及全部grants均false，不写入或转换物理观察。当前／无Git各6/18定向通过（4新＋2受影响原方法），实际子／运行器／协调器及双端来源／r29／r28／r27／工具后验均0；原14方法AST／写入重放状态算法／80锁保持，6源码冻结／140导出核对。源码精确独立双审各0/0/0，五报告收口保持其他135受测文件，最终报告复核与实际Git交付分别核对。未称整18／原14／上游54新跑。Resource真实消费／物理producer与fencing／orphan关闭复用／性能仍开放。

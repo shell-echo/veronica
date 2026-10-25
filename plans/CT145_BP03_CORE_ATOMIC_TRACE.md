@@ -2,7 +2,7 @@
 
 ## 状态、范围与授权
 
-`in_progress / bp03-core-decomposition`。所有者授权继续有限切片、独立双审、提交并
+`accepted / bp03-core-atomic-baseline`。所有者授权继续有限切片、独立双审、提交并
 推送。主会话从未漂移HEAD锁execution baseline于任务上下文，不回填tracked提交链。
 起始tracked/index干净，仅旧checks未跟踪，全部保留。主会话直接负责核实、关键
 分解、整合与验收；两名未参与写入reviewer先只读取证后审精确candidate。配置维持
@@ -98,14 +98,16 @@ C2/U2、后继R1/R2/R3和BP04/BP05、C3编码/source proof、C4迁移、C5发行
 Conformance、C7合法Gate及Application均未通过；本片不提升任何成熟度。
 
 主会话十路径/完整源span与双向图、当前和17文件无Git精确r29、admitted tools
-metadata检查均通过；仅文档/CSV，case/组件/Gate未执行。精确candidate独立双审待完成。
+metadata检查均通过。首轮独立双审未接受（authority 0/2/1、semantic 0/4/0）：
+发行record绑定、普通OpAuth字段、独立重放/CAS、actualrelease current/source收敛及
+case反查/局部阻塞说明需补齐。第一轮修正复审各余一项P2：通用授权规则仍宽映射、
+Revision/Ref及Provider引用current失败叶仍合并。第二轮集中修正已闭合两类根因，
+共528追溯行、十项actualrelease独立guard、54未执行case；最终精确实质双审各0/0/0。
+结构回归一次误把两条实际dispatch专条也强制只归B03，核原consumer后保留其业务
+路由、收窄通用规则断言，再完整退出0；未删业务条件，未把失败计通过。
 
-首轮独立双审未接受（authority 0/2/1、semantic 0/4/0）；已在同一范围集中修正
-发行record绑定、普通OpAuth字段实例、独立重放/CAS、六项实际release current guard、
-Credential-use来源/知识收敛与54case精确路由/局部阻塞说明。修正版524行、四项C3
-来源待核，4原子阻塞行仍只对应一项上游归属未决；范围及10路径白名单不变。
-复审和最终Git交付仍待完成，不把首轮未接受作为通过。
-
-修正版复审各剩一项P2，第二轮集中修正通用授权规则/字段的宽surface路由根因、
-Revision/Ref与四种Provider引用各自current失败叶；共528追溯行、十项actualrelease
-guard，重建双向图。输入、Scope和白名单不变，第二轮精确复审待完成。
+输入、Scope及十路径白名单未变化；四C3来源待核与4原子阻塞行仍只对应各自未决
+边界，没有补owner/隐藏外部原子性。只接受本片源分解/缺口分派，case/组件/Gate未
+执行，C2/U2不关闭。受审四份CSV在状态收口中保持字节，最后仅六Markdown更新，
+再核精确最终提交；最终双审与实际非强推送/本地远端一致及自有SSH关闭分别核对。
+下一优先BP03R1 181源单位独立计划，R2/R3及BP04/BP05继续pending；不自动扩写代码。

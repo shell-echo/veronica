@@ -2,8 +2,8 @@
 
 [计划](../CT145_BP03_CORE_ATOMIC_TRACE.md) · [追溯说明](ATOMIC_TRACE.md) · [收口板](CONTRACT_CLOSEOUT.md)
 
-`in_progress / review_pending`。本片仅基础BP03的源分解和缺口分派，C2/U2仍开放，
-结构／精确输入检查通过，集中修正后精确复审及最终Git交付待完成，不宣称机器实现或平台成熟度。
+`accepted / bp03-core-atomic-baseline`。本片仅基础BP03的源分解和缺口分派，C2/U2仍开放，
+结构／精确输入检查通过，修正实质candidate独立双审各0/0/0；最终状态复核与实际Git交付分别核对，不宣称机器实现或平台成熟度。
 
 ## 实际范围与实施
 
@@ -40,7 +40,7 @@ ownership、不改异步；独立无finiteapproval分支继续。C2行有义务�
 220source↔528rows↔29面反向图、1,154 pending、C1/前三域六表及STATUS历史tail
 字节保持与git diff --check均通过。当前及17文件独立无Git导出按锁定包外信任核
 精确r29接受消费均退出0，admitted runtime/tools版本与完整package metadata核对退出0。
-结构通过不替代语义，集中修正candidate的独立双审待完成。case均未执行，未跑组件套件/Conformance/Gate/性能；
+结构通过不替代语义，两轮集中修正后的精确实质candidate独立双审各0/0/0。case均未执行，未跑组件套件/Conformance/Gate/性能；
 本片只文档和表，不能把结构校验等同语义或把localcase当真实producer认证。
 
 ## 首轮问题与集中修正
@@ -57,8 +57,8 @@ approval-use一项上游未决和四阻塞行。54 case按实际type/consumer缩
 
 范围、accepted输入与10路径白名单未变化；54未执行case数保持，528追溯行不是
 新机器类型或已运行结果。新增结构回归核对上述绑定角色、22项普通OpAuth发行字段、
-独立失败叶、六项release guard、四来源待核、精确case路由和局部阻塞说明。精确复审
-待完成，首轮结果不记通过。
+独立失败叶、六项release guard、四来源待核、精确case路由和局部阻塞说明。该轮复审
+仍各余一项P2，后续集中闭合见下；首轮结果不记通过。
 
 ## 第二轮集中修正
 
@@ -68,7 +68,7 @@ actual release的Revision与Ref、四种Provider引用仍合并独立失败条�
 owner/deferred条目按自身职责路由；实际动作依专条映射，不把A01创建或BP05事实
 当商业链消费者。四种Provider引用与Revision/Ref分别为独立current guard和仅改单项
 oracle，新增4行共528，十项actualrelease检查。重建完整反查并增强回归检查；
-四来源待核及四阻塞行/一项上游未决不变。第二轮精确复审待完成，旧两轮均不计通过。
+四来源待核及四阻塞行/一项上游未决不变。第二轮修正精确实质双审各0/0/0，先前两次未接受结果不计通过。
 本轮结构回归曾误要求两条实际dispatch专条也仅归B03；核原源和目标consumer后，
 保留其具体目标路由，收窄该校验的通用规则范围，再完整退出0；未删业务条件。
 

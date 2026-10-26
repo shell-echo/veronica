@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT153 Environment的Contract原生内容cut](CT153_CONTRACT_SOURCE_CONTENT_CUT.md)
+`in_progress / contract-source-content-cut`：定义单一未发行ContractRevision内容候选，
+校验完整已声明成员与精确r29/ADR并接入Environment的immutable cut消费。无现存真实
+签发来源，不能关闭实际required/传递闭包、认证/current或C3整体；验证/双审另核。
+
 [CT152 Environment原声明与已声明来源闭包](CT152_ENVIRONMENT_DECLARATION_CLOSURE.md)
 `accepted / environment-declaration-closure-baseline`：声明候选/19字段组、原Ref Digest
 绑定及全部已声明直接source/cut集合校验已接受，阻Query/Read共同漏项。append身份、

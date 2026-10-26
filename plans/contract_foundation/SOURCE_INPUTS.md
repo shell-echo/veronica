@@ -6,6 +6,15 @@
 
 ## 当前声明候选与内部直接闭包
 
+[CT153](../CT153_CONTRACT_SOURCE_CONTENT_CUT.md)推进单一ContractRevision原生内容
+候选：先辨原type/owner/版本身份，核精确r29与完整有序ADR、内嵌schema/fixture/
+conformance三role的全部已声明canonical JSON成员，再求自身typed Digest并绑定
+Environment原immutable内容cut。Schema仅2020-12/URN与本成员fragment，禁止外部/
+dynamic引用与嵌套$id/anchor；不执行成员，不从locator读取/导入。真实签发来源尚无。
+内容字节匹配不证明实际required成员已齐、角色合法、Conformance通过或原issuer/
+current/处理权限。fresh read token独立保留；其他四类App及BP02/03/04 native cut仍
+未支持。全部匹配仍unresolved，C2/U2/C3整体、C4–C7与原Blueprint阻塞不关闭。
+
 [CT152](../CT152_ENVIRONMENT_DECLARATION_CLOSURE.md)有限编码已接受：固定ENV kind/
 authority和19字段组/explicit gap，按closed canonical字节求Digest绑定原EnvironmentRef；
 从全部support bases及引用值派生完整已声明直接ref集合，source_cuts精确覆盖并保序。
@@ -17,7 +26,7 @@ Declaration/Query/Read统一候选引用形式与64项边界，先比较全部�
 semantic source codec保持unresolved；未知不能掩盖已知漏项，不过滤/N/A。
 五类已知source在三种carrier均强制原owner与VersionIdentity，缺版本或错owner结构拒绝，
 不降格为未支持候选；只有其他未选type可保两种候选identity形状。
-cut编码/locator仅声明元数据，当前没有已选原source cut codec；missing/claimed encoding
+CT152中的cut编码/locator仅声明元数据，当时没有已选原source cut codec；missing/claimed encoding
 均unresolved，不凭非空locator或新encoding标签建立可信输入。声明自己的immutable cut
 与消费现场fresh read cut不盲目合并。source role/type/原owner真实语义和当前消费仍待证。
 当前58/58与无Git58/58、精确r29/前后admitted工具字节核验通过，实质双审各0/0/0。

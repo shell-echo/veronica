@@ -178,6 +178,11 @@ Evaluation是freeze后readiness输入，不改为freeze前置。部署、生产r
 
 ## 当前执行规则和剩余风险
 
+[CT153](../CT153_CONTRACT_SOURCE_CONTENT_CUT.md)选定单一ContractRevision未发行原生
+内容候选及whole-content immutable cut；精确r29/完整有序ADR及全部已声明内嵌成员
+绑定到Environment。五类引用目前无现存真实来源签发/reader，不能关闭实际required/
+传递闭包、current/认证/授权、C2/U2/C3整体或C4–C7；验证与精确双审仍待完成。
+
 [CT152](../CT152_ENVIRONMENT_DECLARATION_CLOSURE.md)有限声明候选canonical解析/Digest
 绑定与完整已声明直接source/cut集合编码已接受，阻查询/回执共同漏项。当前58/58、
 独立无Git58/58、精确r29/前后工具字节及十三路径检查通过，实质双审各0/0/0，七接口

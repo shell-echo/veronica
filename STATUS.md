@@ -1,5 +1,10 @@
 # Veronica 项目状态
 
+[CT153 Environment的Contract原生内容cut](plans/CT153_CONTRACT_SOURCE_CONTENT_CUT.md)
+`in_progress / contract-source-content-cut`：单一未发行ContractRevision内容候选与精确
+r29/ADR、已声明成员及Environment immutable cut绑定进行中。现无真实签发/reader，
+实际required/传递闭包、认证/current/处理权限和C2/U2/C3整体继续开放。
+
 [CT152 Environment原声明与已声明来源闭包](plans/CT152_ENVIRONMENT_DECLARATION_CLOSURE.md)
 `accepted / environment-declaration-closure-baseline`：已交付声明候选/19字段组、原Ref
 Digest绑定及全部已声明直接source/cut集合校验，阻Query/Read共同漏项。追加观察不

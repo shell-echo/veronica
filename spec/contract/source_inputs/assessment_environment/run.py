@@ -35,20 +35,31 @@ def load_checked(name,path,sha):
     except BaseException:sys.modules.pop(name,None);raise
     return m
 
+def accepted_inputs():
+    """Resolve the complete fixed Blueprint and independently trusted acceptance."""
+    b=binding();bp=REPO/'spec/blueprint/revisions'/REVISION
+    verifier=load_checked('_environment_source_blueprint',bp/'verify_revision.py',b['verifier_sha256'])
+    args=argparse.Namespace(root=str(REPO),expected_revision_id=REVISION,
+                            expected_blueprint_digest=TRUST[0],require_accepted=True)
+    metadata,adrs,digest=verifier.verify_candidate(args)
+    record=checked(bp/'ACCEPTANCE_RECORD')
+    authority,record_id,record_digest=verifier.parse_record(record,metadata.revision_id,digest,adrs)
+    if (authority,record_id,record_digest)!=TRUST[1:]:raise ValueError('accepted Blueprint trust')
+    return dict(revision=metadata.revision_id,digest=digest,
+                decisions=[dict(revision=a.identity,digest=a.digest) for a in adrs])
+
 def main():
     if not (sys.flags.isolated and sys.flags.no_site and sys.dont_write_bytecode):
         raise RuntimeError('Run with admitted Python -I -S -B')
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--tool-root',type=Path,default=REPO/'tools/contract');args=p.parse_args()
     b=binding();boot=load_checked('_environment_source_tools',REPO/'spec/contract/candidates/lineage_v1/run.py',b['bootstrap_sha256'])
     python,site=boot.verify_tools(args.tool_root)
-    bp=REPO/'spec/blueprint/revisions'/REVISION;checked(bp/'verify_revision.py',b['verifier_sha256'])
+    accepted_inputs()
     env={'PATH':'/usr/bin:/bin','LC_ALL':'C','LANG':'C'}
-    cmd=[str(python),'-I','-S','-B',str(bp/'verify_revision.py'),'--root',str(REPO),'--expected-revision-id',REVISION,'--expected-blueprint-digest',TRUST[0],'--require-accepted','--trusted-authority-id',TRUST[1],'--trusted-record-id',TRUST[2],'--trusted-record-digest',TRUST[3]]
-    source=subprocess.run(cmd,cwd=REPO,env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
-    if source.returncode:raise RuntimeError('accepted Blueprint rejected: '+source.stdout[-1200:])
     code="import sys,unittest;sys.path.extend(sys.argv[1:3]);suite=unittest.defaultTestLoader.discover(sys.argv[3],pattern='test_*.py');r=unittest.TextTestRunner(verbosity=2).run(suite);sys.exit(not r.wasSuccessful())"
     result=subprocess.run([str(python),'-I','-S','-B','-c',code,str(site),str(ROOT),str(ROOT/'tests')],cwd=REPO,env=env)
     boot.verify_tools(args.tool_root)
+    accepted_inputs()
     return result.returncode
 
 if __name__=='__main__':sys.exit(main())

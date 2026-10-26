@@ -1020,6 +1020,140 @@
           }
         }
       ]
+    },
+    "ContractSource": {
+      "type": "object",
+      "properties": {
+        "encoding": {
+          "const": "veronica-contract-source-content-jcs-v1"
+        },
+        "type": {
+          "const": "ContractRevision"
+        },
+        "authority": {
+          "const": "Contract revision authority"
+        },
+        "identity": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/VersionIdentity"
+            },
+            {
+              "properties": {
+                "space": {
+                  "const": "ContractRevision"
+                }
+              }
+            }
+          ]
+        },
+        "blueprint": {
+          "type": "object",
+          "properties": {
+            "revision": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "digest": {
+              "$ref": "#/$defs/Digest"
+            },
+            "decisions": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "revision": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "digest": {
+                    "$ref": "#/$defs/Digest"
+                  }
+                },
+                "required": [
+                  "revision",
+                  "digest"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 1,
+              "maxItems": 128
+            }
+          },
+          "required": [
+            "revision",
+            "digest",
+            "decisions"
+          ],
+          "additionalProperties": false
+        },
+        "members": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string",
+                "pattern": "^urn:veronica:source-member:[a-z0-9._-]+(?![\\s\\S])",
+                "maxLength": 256
+              },
+              "role": {
+                "enum": [
+                  "schema",
+                  "fixture",
+                  "conformance"
+                ]
+              },
+              "content": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 65536
+              }
+            },
+            "required": [
+              "key",
+              "role",
+              "content"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 3,
+          "maxItems": 64
+        },
+        "compatibility_versions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "minItems": 1,
+          "maxItems": 32
+        },
+        "encoding_versions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "minItems": 1,
+          "maxItems": 32
+        }
+      },
+      "required": [
+        "encoding",
+        "type",
+        "authority",
+        "identity",
+        "blueprint",
+        "members",
+        "compatibility_versions",
+        "encoding_versions"
+      ],
+      "additionalProperties": false
     }
   },
   "oneOf": [
@@ -1031,6 +1165,9 @@
     },
     {
       "$ref": "#/$defs/Declaration"
+    },
+    {
+      "$ref": "#/$defs/ContractSource"
     }
   ]
 }

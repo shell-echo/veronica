@@ -3,7 +3,7 @@
 This B19 interface checks untrusted Environment declaration/query/read candidates.
 It resolves canonical declaration bytes and derives every direct reference explicitly
 present. It is not a source issuer, current reader, authenticator or published Contract.
-See the [current plan](../../../../plans/CT152_ENVIRONMENT_DECLARATION_CLOSURE.md)
+See the [current plan](../../../../plans/CT153_CONTRACT_SOURCE_CONTENT_CUT.md)
 and [source obligations](../../../../plans/contract_foundation/SOURCE_INPUTS.md).
 source_binding.json retains the exact accepted r29 input and admitted generic code;
 older candidate meanings are not architectural input.
@@ -61,8 +61,8 @@ original owner and version identity in all three carriers. Malformed known types
 reject structurally rather than falling back to unsupported candidates. Unsupported
 BP02/BP03/BP04 refs remain present, never filtered to five selected semantic source
 codecs. Missing cut encoding/locator is explicit null. A name
-does not select a verifier: no original-source cut codec is admitted here, so
-missing or claimed cut encodings remain unresolved. A fresh current-read locator
+does not select a verifier: only the bounded Contract content candidate below has
+a selected typed codec; missing or other claimed cut encodings remain unresolved. A fresh current-read locator
 is not blindly equated to the immutable declaration's original cut.
 
 ## Query, read and assessment
@@ -79,7 +79,7 @@ phase/correlation/input changes that Digest; matching old replies does not prove
 freshness. Only reported_usable requires nonempty cut_token; the other three
 statuses can explicitly lack it. No token supplies proof.
 
-assess(query_bytes, read_bytes=None, *, declaration_raw=None) requires the exact
+assess(query_bytes, read_bytes=None, *, declaration_raw=None, source_contents=()) requires the exact
 declaration candidate, matches its derived Ref/scope/purpose and source union,
 then checks all request/read bindings before testing semantic source-codec support.
 Query and Read cannot jointly omit even an unsupported declared source; known
@@ -92,6 +92,39 @@ Every ContractCheck is unverified_source_candidate with explicit unproved
 obligations and no authenticated/current/permission/Gate success flag. Only the
 fixed owned schema validator is compiled/cached; declaration/query/read/source,
 currentness, authorization and cut results are never cached.
+
+## Native Contract content candidate
+
+ContractSource uses veronica-contract-source-content-jcs-v1 with fixed
+ContractRevision type, original Contract revision authority and version identity.
+Its closed content binds the exact accepted Blueprint plus complete ordered ADR
+set, all declared inline schema/fixture/conformance members, compatibility versions
+and encoding versions. Every member is strict canonical JSON text, keyed by a
+unique ordered urn:veronica:source-member name. All three roles are required.
+No filesystem, URL, module, member code or Conformance execution is selected.
+
+The finite schema profile requires JSON Schema 2020-12 and its member key as $id.
+Only resolvable local fragment $ref is allowed. External/cross-member references,
+dynamic references, anchors and nested $id are rejected; reference-like data
+inside annotations is subject to the same conservative restriction. This is not
+a general final Contract content format. Fixture/conformance members are only
+JSON content; their coverage and truth remain unproved.
+
+contract_source_ref(raw) first checks typed canonical content and every member,
+then hashes those original bytes. Blueprint source resolution reuses the pinned
+native r29 verifier for all normative members, ordered ADRs and independently
+trusted acceptance, without Git, fallback or cached source status. The launcher
+performs this check before and after tests as well as admitted tool-byte checks.
+
+source_contents is an explicit tuple of these candidate bytes. Recomputed refs
+must match declared sources exactly; duplicates, extra sources and changed
+content reject. A declared immutable cut for this codec has its own source Digest
+as locator. It never stands for the independent fresh read token. Missing native
+bytes remain unresolved; other types/codecs are unsupported. Matching local bytes
+returns unresolved with source-authentication-currentness-unproven and all original
+proof obligations. There is no trusted Contract issuer or reader here, and actual
+required members/transitive closure, compatibility, handling and currentness are
+not established. Schema/fixture/conformance labels cannot issue a Contract or Gate.
 
 ## Remaining proof obligations
 

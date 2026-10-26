@@ -178,6 +178,12 @@ Evaluation是freeze后readiness输入，不改为freeze前置。部署、生产r
 
 ## 当前执行规则和剩余风险
 
+[CT156](../CT156_DATA_HANDLING_CONSUMPTION.md)推进独立handling basis/内容/当前读取
+候选与Contract消费绑定，分类顺序/输出/覆盖及各原owner谓词精确比对，缺失/负面/
+未知在原文解析前停止。只验声明字段和绑定，不证明真实policy顺序、registry已知、
+handling发行/current或最终授权；不合并owner/补首发absence/N/A。C2/U2/C3整体与
+C4–C7保持，验证及精确双审待完成。
+
 [CT155](../CT155_CONTRACT_READ_CONTEXT.md)有限显式actor/destination/representation
 读取上下文与来源请求绑定，以及已报告拒绝/未知/引用范围先于原内容解析已接受。actor不从
 Env scope默认认证，context不代替独立handling或最终BP03授权；仅本地未认证候选

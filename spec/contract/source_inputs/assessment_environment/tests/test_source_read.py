@@ -13,9 +13,11 @@ def owner_reply(q,source_ref,status='reported_usable',access='reported_allowed',
                 status=status,read_access=access,cut_token=token)
 
 def assess(q,r,d,raw,*reads):
+    from handling_fixtures import inputs
+    ctx=read_context(q)
     return c.assess(c.encode(q,'Query'),None if r is None else c.encode(r,'ReadCandidate'),
                     declaration_raw=c.encode(d,'Declaration'),source_contents=() if raw is None else (raw,),
-                    source_reads=tuple(c.encode(x,'ContractReadCandidate') for x in reads),read_context_raw=read_context(q))
+                    source_reads=tuple(c.encode(x,'ContractReadCandidate') for x in reads),read_context_raw=ctx,**inputs(q,d,ctx))
 
 class SourceReadTests(unittest.TestCase):
     @classmethod

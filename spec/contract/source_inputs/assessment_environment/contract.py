@@ -10,7 +10,8 @@ import run as launcher
 
 ROOT=Path(__file__).resolve().parent
 CONTRACT_CONTENT='veronica-contract-source-content-jcs-v1'
-MESSAGE_KINDS=('Query','ReadCandidate','Declaration','ContractSource','ContractReadQuery','ContractReadCandidate','ContractReadContext')
+HANDLING_KINDS=('HandlingRequest','HandlingBasis','HandlingDecision','HandlingReadQuery','HandlingReadCandidate')
+MESSAGE_KINDS=('Query','ReadCandidate','Declaration','ContractSource','ContractReadQuery','ContractReadCandidate','ContractReadContext',*HANDLING_KINDS)
 b=launcher.binding()
 common=launcher.load_checked('_environment_source_json',launcher.REPO/'spec/contract/candidates/identity_v1/validate.py',b['codec_sha256'])
 Rejection=common.Rejection
@@ -109,10 +110,12 @@ def _strings(value):
 @lru_cache(maxsize=1)
 def _validators():
     """Compile immutable owned definitions only, never cache source/current reads."""
-    schema=common.read_json(ROOT/'protocol.schema.json')
-    common.Draft202012Validator.check_schema(schema)
-    registry=common.Registry(retrieve=common.no_retrieve).with_resource(schema['$id'],common.Resource.from_contents(schema))
-    return {kind:common.Draft202012Validator({'$ref':schema['$id']+'#/$defs/'+kind},registry=registry) for kind in (*MESSAGE_KINDS,'SupportingSourceRef')}
+    schema=common.read_json(ROOT/'protocol.schema.json');handling=common.read_json(ROOT/'handling.schema.json')
+    registry=common.Registry(retrieve=common.no_retrieve)
+    for definition in (schema,handling):
+        common.Draft202012Validator.check_schema(definition)
+        registry=registry.with_resource(definition['$id'],common.Resource.from_contents(definition))
+    return {kind:common.Draft202012Validator({'$ref':(handling if kind in HANDLING_KINDS else schema)['$id']+'#/$defs/'+kind},registry=registry) for kind in (*MESSAGE_KINDS,'SupportingSourceRef')}
 
 def _check(value,kind):
     common.json_value(value);_strings(value)
@@ -125,6 +128,7 @@ def _check(value,kind):
     elif kind=='Declaration':_check_declaration(value)
     elif kind=='ContractSource':_check_contract_source(value)
     elif kind=='ContractReadQuery':need(value['original_cut']['locator']==value['source']['digest'],'contract-read-original-cut')
+    elif kind in HANDLING_KINDS:_check_handling(value,kind)
     return value
 
 def encode(value,kind):
@@ -220,7 +224,95 @@ def _source_reads(raws,query_raw,sources,entries,context):
         reads[key]=r
     return reads
 
-def assess(query_raw,read_raw=None,*,declaration_raw=None,source_contents=(),source_reads=(),read_context_raw=None):
+def _unique_binding_refs(refs):
+    # Policy owns order. Only identity uniqueness and exact header shape are checked here.
+    need(len({identity_key(x['identity']) for x in refs})==len(refs),'handling-reference-duplicate')
+    need(all(x['type']==x['identity']['space'] for x in refs),'handling-reference-space')
+
+def _check_handling(value,kind):
+    if kind=='HandlingRequest':
+        q=value['environment_query'];r=value['read_query'];_check(q,'Query');_check(r,'ContractReadQuery')
+        context=_read_context(q,encode(r['context'],'ContractReadContext'))
+        need(r['source'] in q['required_sources'],'handling-source-not-requested')
+        need(r==_contract_read_query(digest(encode(q,'Query')),r['source'],context),'handling-request-binding')
+    elif kind=='HandlingBasis':
+        _check(value['request'],'HandlingRequest');r=value['request']['read_query']
+        if 'gap' not in value['policy']:_unique_binding_refs([value['policy']])
+        classes=value['classifications']
+        if type(classes) is list:
+            _unique_binding_refs([x['decision'] for x in classes])
+            for x in classes:
+                need(x['source']==r['source'] and x['representation']==r['context']['representation'],'handling-classification-coverage')
+                need(bool(x['outputs'])==(x['outcome']=='classified'),'handling-classification-output')
+                _unique_binding_refs(x['outputs'])
+                for key in ('classifier_policy','class_registry'):
+                    if 'gap' not in x[key]:_unique_binding_refs([x[key]])
+        for entries in value['predicates'].values():
+            if type(entries) is list:
+                _unique_binding_refs([x['reference'] for x in entries])
+                for x in entries:need(x['classifications']==classes,'handling-predicate-classification-binding')
+    elif kind=='HandlingDecision':
+        _check(value['basis'],'HandlingBasis')
+        need(value['payload_digest']==digest(common.canonical_json(value['basis'])),'handling-payload-binding')
+        p=value['predecessor']
+        if 'gap' not in p:
+            need(identity_key(p['identity'])[:-1]==identity_key(value['identity'])[:-1] and p['identity']['revision']!=value['identity']['revision'],'handling-predecessor-binding')
+
+def handling_request(query_raw,source,*,read_context_raw):
+    q=decode(query_raw,'Query');read=decode(contract_read_query(query_raw,source,read_context_raw=read_context_raw),'ContractReadQuery')
+    return encode(dict(encoding='veronica-contract-handling-request-jcs-v1',environment_query=q,read_query=read),'HandlingRequest')
+
+def handling_ref(raw):
+    value=decode(raw,'HandlingDecision')
+    return dict(type=value['type'],authority=value['authority'],identity=value['identity'],digest=digest(raw))
+
+def _handling_read_query(basis,decision):
+    # Callers already validated the typed basis; do not re-read or revalidate its inputs.
+    return dict(encoding='veronica-handling-read-query-jcs-v1',basis_digest=digest(common.canonical_json(basis)),
+                decision=decision,source=basis['request']['read_query']['source'])
+
+def handling_read_query(basis_raw,decision):
+    return encode(_handling_read_query(decode(basis_raw,'HandlingBasis'),decision),'HandlingReadQuery')
+
+def _handling_inputs(basis_raws,decision_raws,read_raws,q,query_raw,sources,entries,context):
+    bases={};decisions={};reads={};decision_ids={};cuts={identity_key(x['source']['identity']):x['cuts'] for x in entries}
+    for kind,raws,target in (('HandlingBasis',basis_raws,bases),('HandlingDecision',decision_raws,decisions),('HandlingReadCandidate',read_raws,reads)):
+        for raw in raws:
+            value=decode(raw,kind)
+            basis=value if kind=='HandlingBasis' else value['basis'] if kind=='HandlingDecision' else None
+            source=basis['request']['read_query']['source'] if basis is not None else value['source'];key=identity_key(source['identity'])
+            need(source in sources,'handling-source-binding');need(key not in target,'handling-source-duplicate')
+            need(dict(encoding=CONTRACT_CONTENT,locator=source['digest']) in cuts[key],'handling-declared-cut-binding')
+            if basis is not None:
+                expected=dict(encoding='veronica-contract-handling-request-jcs-v1',environment_query=q,read_query=_contract_read_query(digest(query_raw),source,context))
+                need(basis['request']==expected,'handling-consumption-binding')
+            if kind=='HandlingDecision':
+                if key in bases:need(value['basis']==bases[key],'handling-basis-binding')
+                ref=dict(type=value['type'],authority=value['authority'],identity=value['identity'],digest=digest(raw))
+                fact_key=identity_key(ref['identity'])
+                need(fact_key not in decision_ids or decision_ids[fact_key]==ref,'handling-decision-identity-conflict')
+                decision_ids[fact_key]=ref;target[key]=(value,ref)
+            else:target[key]=value
+    for key,read in reads.items():
+        if key in decisions:need(read['decision']==decisions[key][1],'handling-read-decision-binding')
+        if key in bases:need(read['request_digest']==digest(encode(_handling_read_query(bases[key],read['decision']),'HandlingReadQuery')),'handling-read-request-binding')
+    return bases,decisions,reads
+
+def _basis_restriction(basis):
+    reports=[dict(status=basis['policy_status'],cut_token=basis['policy_cut'])];gaps='gap' in basis['policy']
+    classes=basis['classifications']
+    if type(classes) is dict:gaps=True
+    else:
+        reports.extend(classes)
+        gaps|=any(x['outcome']=='unresolved' or 'gap' in x['classifier_policy'] or 'gap' in x['class_registry'] for x in classes)
+    for entries in basis['predicates'].values():
+        if type(entries) is dict:gaps=True
+        else:reports.extend(entries)
+    if any(x['status']=='invalidated' or x.get('evaluation')=='reported_denied' for x in reports):return 'blocked'
+    if gaps or any(x['status']!='reported_current' or not x['cut_token'] or x.get('evaluation','reported_allowed')=='unknown' for x in reports):return 'unresolved'
+    return None
+
+def assess(query_raw,read_raw=None,*,declaration_raw=None,source_contents=(),source_reads=(),read_context_raw=None,handling_bases=(),handling_decisions=(),handling_reads=()):
     """Compare untrusted normalized candidates; never release a platform action."""
     q=decode(query_raw,'Query')
     if declaration_raw is None:return ContractCheck('unresolved','missing-environment-declaration')
@@ -232,9 +324,18 @@ def assess(query_raw,read_raw=None,*,declaration_raw=None,source_contents=(),sou
     if q['required_sources']!=sources:return ContractCheck('blocked','query-declared-source-set-mismatch')
     need(type(source_contents) is tuple and len(source_contents)<=64,'contract-source-sequence')
     need(type(source_reads) is tuple and len(source_reads)<=64,'contract-read-sequence')
+    for values in (handling_bases,handling_decisions,handling_reads):need(type(values) is tuple and len(values)<=64,'handling-sequence')
     _check_content_cuts(d['source_cuts'])
     context=_read_context(q,read_context_raw) if read_context_raw is not None else None
     owner_reads=_source_reads(source_reads,query_raw,sources,d['source_cuts'],context) if context is not None else {}
+    bases,decisions,handling_current=_handling_inputs(handling_bases,handling_decisions,handling_reads,q,query_raw,sources,d['source_cuts'],context) if context is not None else ({},{},{})
+    restrictions=[_basis_restriction(x) for x in bases.values()]
+    if any(x[0]['outcome']=='denied' for x in decisions.values()) or 'blocked' in restrictions:
+        return ContractCheck('blocked','handling-denied-or-invalidated')
+    for key,read in handling_current.items():
+        if key in bases and key in decisions:
+            if read['status']=='invalidated' or (read['status']=='reported_current' and read['current_head']!=decisions[key][1]):
+                return ContractCheck('blocked','handling-current-invalidated')
     if any(x['read_access']=='reported_denied' for x in owner_reads.values()):
         return ContractCheck('blocked','contract-source-read-denied')
     if any(x['status']=='invalidated' for x in owner_reads.values()):
@@ -256,8 +357,21 @@ def assess(query_raw,read_raw=None,*,declaration_raw=None,source_contents=(),sou
         return ContractCheck('unresolved','contract-source-read-access-unknown')
     if any(x['status'] in ('unknown','unavailable') for x in owner_reads.values()):
         return ContractCheck('unresolved','contract-source-currentness-unknown')
-    if context is None and (source_contents or source_reads):
+    if context is None and (source_contents or source_reads or handling_bases or handling_decisions or handling_reads):
         return ContractCheck('unresolved','missing-contract-read-context')
+    selected=[x['source'] for x in d['source_cuts'] if any(cut['encoding']==CONTRACT_CONTENT for cut in x['cuts'])]
+    for source in selected:
+        key=identity_key(source['identity'])
+        if key not in owner_reads:return ContractCheck('unresolved','missing-contract-source-read')
+    for source in selected:
+        key=identity_key(source['identity'])
+        if key not in bases:return ContractCheck('unresolved','missing-handling-basis')
+        if key not in decisions:return ContractCheck('unresolved','missing-handling-decision')
+        if key not in handling_current:return ContractCheck('unresolved','missing-handling-current-read')
+    if 'unresolved' in restrictions or any(x[0]['outcome']=='unresolved' or 'gap' in x[0]['predecessor'] for x in decisions.values()):
+        return ContractCheck('unresolved','handling-inputs-unresolved')
+    if any(x['status']!='reported_current' or not x['cut_token'] for x in handling_current.values()):
+        return ContractCheck('unresolved','handling-currentness-unknown')
     if context is not None and context['representation']=='source_reference':
         return ContractCheck('unresolved','contract-read-reference-only')
     provided=_source_contents(source_contents,sources)

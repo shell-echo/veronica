@@ -3,7 +3,7 @@
 This B19 interface checks untrusted Environment declaration/query/read candidates.
 It resolves canonical declaration bytes and derives every direct reference explicitly
 present. It is not a source issuer, current reader, authenticator or published Contract.
-See the [current plan](../../../../plans/CT155_CONTRACT_READ_CONTEXT.md)
+See the [current plan](../../../../plans/CT156_DATA_HANDLING_CONSUMPTION.md)
 and [source obligations](../../../../plans/contract_foundation/SOURCE_INPUTS.md).
 source_binding.json retains the exact accepted r29 input and admitted generic code;
 older candidate meanings are not architectural input.
@@ -79,7 +79,7 @@ phase/correlation/input changes that Digest; matching old replies does not prove
 freshness. Only reported_usable requires nonempty cut_token; the other three
 statuses can explicitly lack it. No token supplies proof.
 
-assess(query_bytes, read_bytes=None, *, declaration_raw=None, source_contents=(), source_reads=(), read_context_raw=None) requires the exact
+assess(query_bytes, read_bytes=None, *, declaration_raw=None, source_contents=(), source_reads=(), read_context_raw=None, handling_bases=(), handling_decisions=(), handling_reads=()) requires the exact
 declaration candidate, matches its derived Ref/scope/purpose and source union,
 then checks all request/read bindings before testing semantic source-codec support.
 Query and Read cannot jointly omit even an unsupported declared source; known
@@ -190,6 +190,63 @@ DataHandlingDecision and final BP03 OperationAuthorizationDecision with all curr
 inputs, and actual required/transitive closure still need proof. A context or
 reported_allowed cannot replace any of them; no combined authorization fact is
 issued. Schema, hash and synthetic tests do not establish lawful current reading.
+
+## Independent handling consumption candidates
+
+HandlingRequest carries the complete Environment Query and original ContractReadQuery.
+handling_request(query_bytes, source_ref, *, read_context_raw) checks both, including
+the full query Digest, original source/cut, purpose, actor, recipient and representation.
+HandlingBasis is an independent expected input, rather than being selected from a
+decision after it arrives. It contains policy reference/current report/cut, complete
+declared classification bindings and privacy/lifecycle/export/content_safety groups.
+
+Classification bindings retain original DataClassificationDecision refs, source and
+representation, classifier-policy/registry references or explicit gaps, classified/
+unresolved outcome and exact DataClassRef candidate outputs, current report and cut.
+Classified outputs are nonempty; unresolved outputs are empty. Identity duplicates,
+wrong original owner/version/space and conflicting coverage reject. The candidate
+class refs are not registered or known classes. Unknown policy/registry issuers and
+current keys remain unresolved reference candidates, never inferred from the owner
+of a decision. No missing predicate becomes not-applicable.
+
+Each predicate retains its original named owner/ref and the same entire classification
+sequence, outputs and coverage, plus untrusted evaluation/current reports. These
+groups may contain multiple entries. Policy determines order: the codec preserves
+it, checks uniqueness and compares the decision/predicates with the independent basis.
+It does not replace policy order with JSON sorting. Equal candidates may share a
+wrong or incomplete declaration; actual order, registry and semantic closure remain
+unproved. Neither current labels nor nonempty tokens supply source verification.
+
+HandlingDecision is closed, unissued DataHandlingDecision content owned only by
+Data Handling Authority. It binds the full basis, idempotency, reason, predecessor
+and allowed/denied/unresolved. payload_digest hashes the validated typed basis bytes;
+handling_ref(raw) identifies the original complete canonical decision candidate bytes.
+There is no own Digest, signature, current or Gate field. Only consumption of existing
+decisions is modeled: predecessor is an exact previous Handling ref or an explicit
+gap. First issuance/expected absence is not inferred from classification rules.
+
+handling_read_query(basis_bytes, decision_ref) binds that basis Digest and exact
+decision/source. HandlingReadCandidate separately reports Data Handling Authority's
+current knowledge/head/cut for this Handling logical key. This creates no global
+Contract head. The response must bind the exact read query and original decision;
+changed head, reported invalidation, unknown/unavailable or missing current cut
+cannot produce positive consumption. Authenticity/currentness remain unproved.
+
+assess accepts explicit independent handling_bases/handling_decisions/handling_reads
+byte tuples. All provided bindings are checked before restrictions; duplicate/extra
+sources, changed basis, wrong current response or identity rebinding reject. Required
+original-owner source reads and all handling inputs must be present before native
+content parsing. Denied/unresolved, invalidated, missing/gap or reported unknown input
+stops there; source_reference is no exemption. Only complete matching local candidate
+preconditions continue untrusted native-byte integrity validation, with the final
+result still unverified/unresolved and all seven proof obligations. No actual read,
+material release, handling issuance, final BP03 authorization or Gate is performed.
+
+handling.schema.json is a separate owned schema registered alongside protocol.schema.json;
+only these fixed local resources resolve. No payload supplies a schema/module URL.
+The generic reference carrier also preserves the newly known decisions' original
+owner/version header constraints. Real classification/policy/registry/provenance,
+full current input coverage and the independent final authorization remain required.
 
 ## Remaining proof obligations
 

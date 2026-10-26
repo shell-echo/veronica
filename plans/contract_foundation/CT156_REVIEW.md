@@ -1,0 +1,36 @@
+# CT156 独立 handling 消费复核
+
+[独立计划](../CT156_DATA_HANDLING_CONSUMPTION.md)限十九路径，主会话唯一writer，
+独立reviewer只读。baseline/branch/三棵树已核，仅原checks保留；C1三文件/二十CSV、
+STATUS CT139历史tail、Blueprint/旧candidate/tools锁保持。
+
+## 原文与可达范围
+
+r29 member06区分Classification、Handling、Privacy、Lifecycle、Export各原owner，
+member07区分各Safety owner，最终操作授权另属BP03。handling绑定完整读取上下文、
+policy/idempotency/predecessor及分类序列/输出和适用predicate，顺序由原policy决定。
+当前真实issuer/reader、policy/registry/classifier issuer/current key及来源证明仍无；
+本片只实现完整字段与相互绑定、缺失及负面/未知消费，不宣称真实当前合法读取。
+
+独立basis不从决定自选；同一source下期望policy/classification顺序/输出/coverage
+与决定及谓词全部一致，不修复/排序。双方可同错，真实policy/order/registry/覆盖
+仍未证。未选policy引用或explicit gap不升级fact authority，不由Handling代签policy。
+只消费既有handling候选，首发不在范围；predecessor原Ref或gap，不借分类absence。
+Typed决定原字节重算Ref及payload Digest，current read独立绑定basis/决定/原请求，
+不把opaque token当认证。缺必需来源响应/handling、denied/unresolved/gap/已报失效/
+未知在_source_contents前返回；引用表示也不豁免handling。完整本地匹配仍未认证/
+unresolved与原七proof，无真实source fetch、材料释放、最终授权或Gate结果。
+
+## 验证与接受边界
+
+原105场景按显式synthetic新增输入适配，保原断言及原58方法字节。原缺失响应前
+解析缺口已复现；新增反例覆盖原owner/请求/current/basis及classification/predicate
+顺序/输出/coverage、gap、拒绝、未知和解析sentinel。最终当前130/130、无Git130/130
+通过，新增25方法；原58方法字节不变，33文件导出与当前受测内容逐字一致。
+完整精确r29/有序ADR/接受记录、admitted runtime/八包字节前后核验、十九真实路径/
+链接/UTF-8/LF、二十三保留/历史tail及Git空白检查通过。精确实质/最终双审待完成。
+首轮夹具在故意漏源Query上提前构造请求的错误已改，不弱化原集合断言；失败未计
+通过。129后补current-read单包也必须核声明cut的前置，最终130覆盖新组合，前版
+结果不当新版本证据。主会话核原文/完整改动/调用链/断言，无Scope/输入/依赖漂移。
+不称真实handling/registry/policy/认证/最终授权或Conformance/Witness/Gate/物理测试。
+C2/U2/C3整体/C4–C7与Memory6/Provider3/approval-use及Application锁保持开放。

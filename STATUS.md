@@ -1,5 +1,10 @@
 # Veronica 项目状态
 
+[CT156 DataHandlingDecision消费前置](plans/CT156_DATA_HANDLING_CONSUMPTION.md)
+`in_progress / data-handling-consumption`：独立预期basis、handling内容及其当前读取候选
+接入Contract读取，缺必需来源响应/handling和负面未知先于原内容解析。只验候选绑定；
+真实分类/registry/policy/order、issuer/current/最终授权/actual closure与C3整体未证。
+
 [CT155 Contract读取上下文](plans/CT155_CONTRACT_READ_CONTEXT.md)
 `accepted / contract-read-context-baseline`：显式actor/接收方/表示已绑定来源请求，
 已报告拒绝/未知、缺上下文与仅引用范围不进入原内容解析。当前105/105、无Git

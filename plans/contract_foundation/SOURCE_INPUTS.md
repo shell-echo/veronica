@@ -6,6 +6,17 @@
 
 ## 当前声明候选与内部直接闭包
 
+[CT156](../CT156_DATA_HANDLING_CONSUMPTION.md)推进独立Data Handling Authority的
+HandlingRequest/basis、DataHandlingDecision内容及当前读取候选：精确绑定原Env Query、
+source/cut/actor/destination/表示/purpose，policy/分类序列/输出/coverage与四组原owner
+谓词及当前报告不可错绑。顺序仅与独立basis一致，不自动排序；真实policy order/
+分类registry/适用性与完整性仍未证。未选policy/classifier/registry issuer/key保未解析
+版本引用或explicit gap，不推定决定owner拥有policy，也不填N/A。
+只消费既有handling候选，前驱Ref或gap，不借classification首发规则造handling absence。
+来源响应/独立basis/handling决定/handling current read缺失及已报负面/未知先于原文
+解析；reference-only不豁免handling。局部allowed/current仅继续未认证候选字节校验，
+无真实fetch/材料释放/授权或平台正向结果；独立最终BP03授权与七proof保持。
+
 [CT155](../CT155_CONTRACT_READ_CONTEXT.md)已接受有限ContractReadContext候选：调用方显式
 传tenant_principal actor完整lineage、同Tenant principal接收方和source_reference/
 canonical_content请求表示；同Tenant不代表可读他人数据，不支持其他actor分支。

@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT156 DataHandlingDecision消费前置](CT156_DATA_HANDLING_CONSUMPTION.md)
+`in_progress / data-handling-consumption`：独立basis、handling内容/当前读取候选绑定
+Contract读取请求，缺必需来源响应/handling及负面未知在内容解析前停止。只验候选
+绑定，真实分类/策略/handling/current/最终授权与closure、C3整体仍未证。
+
 [CT155 Contract读取上下文](CT155_CONTRACT_READ_CONTEXT.md)
 `accepted / contract-read-context-baseline`：显式actor/destination/representation与
 来源请求绑定及负面/未知/引用范围先于原内容解析已接受。当前105/105、无Git105/105

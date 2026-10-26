@@ -461,6 +461,33 @@
           "then": {
             "$ref": "#/$defs/KnownSourceFields"
           }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "enum": [
+                  "DataHandlingDecision",
+                  "DataClassificationDecision",
+                  "PrivacyBasisDecision",
+                  "ConversationPrivacyAccessDecision",
+                  "MemoryPrivacyUseDecision",
+                  "DataRetentionDecision",
+                  "DataHoldDecision",
+                  "SemanticDeletionDecision",
+                  "DeletionCompletionDecision",
+                  "ExportEligibilityDecision",
+                  "ContentSafetyDecision",
+                  "ContentInterpretationSafetyDecision",
+                  "SkillSafetyDecision",
+                  "ArtifactScanDecision"
+                ]
+              }
+            }
+          },
+          "then": {
+            "$ref": "urn:veronica:unissued:handling-consumption:v1#/$defs/KnownHandlingFields"
+          }
         }
       ]
     },

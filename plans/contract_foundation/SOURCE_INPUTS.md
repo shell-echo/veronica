@@ -6,7 +6,7 @@
 
 ## 第一有限接口
 
-[CT151计划](../CT151_ASSESSMENT_ENVIRONMENT_SOURCE_CONTRACT.md)当前in_progress。
+[CT151计划](../CT151_ASSESSMENT_ENVIRONMENT_SOURCE_CONTRACT.md)本片接口编码已接受。
 [Environment source interface](../../spec/contract/source_inputs/assessment_environment/README.md)
 只实现B19有限wire profile与条件校验，输入均按未认证候选处理。主会话唯一writer，
 精确candidate独立双审；接口/fixture通过不是实际ENV issuer或source真实性/current证明。

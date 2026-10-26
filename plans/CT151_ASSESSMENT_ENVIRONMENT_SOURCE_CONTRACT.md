@@ -2,7 +2,7 @@
 
 ## 状态、范围与所有权
 
-`in_progress / environment-source-interface`。所有者授权本片核实、实施、验证、独立
+`accepted / environment-source-interface-baseline`。所有者授权本片核实、实施、验证、独立
 双审、提交并推送。当前分支及三棵树已核；execution baseline在可见任务上下文固定，
 tracked/index干净，原checks保留。主会话唯一writer，负责范围、设计、实现和验收；
 两位未参与写入者只读审精确candidate。沿用已接受的preset型号元数据观测边界，
@@ -114,7 +114,7 @@ current freshness/失效/授权、完整原声明内容解析、C3其余来源�
 STATUS tail及Git空白检查通过。主会话核三组原writer阻塞原文及完整本片代码/case。
 无实现范围偏差。未执行真实source reader/认证/physical test、平台Witness/Conformance/
 Gate或旧组件全量；31项只证明接口/条件逻辑，C2/U2与C3 source proof保持开放。
-精确实质独立双审及Git交付待完成。
+修正版精确实质双审各0/0/0；实际Git交付另核。
 
 ## 必要修正与复核
 
@@ -128,4 +128,13 @@ Gate或旧组件全量；31项只证明接口/条件逻辑，C2/U2与C3 source p
 修正版当前31/31、独立无Git31/31通过，launcher两端前后核admitted工具字节及完整
 精确r29接受。新增null gap/usable-null拒绝及共享身份各独立wrong-space/extra-field
 反例；549行schema复用标准defs，原per-type常量及closed边界保持。十二路径/二十三
-原文件/历史tail和空白检查通过。修正精确实质双审待完成，未扩展真实source证据范围。
+原文件/历史tail和空白检查通过。修正版精确实质双审各0/0/0，未扩展真实source证据范围。
+
+## 接受范围与最终复核
+
+修正版精确实质authority与semantic独立复审均0/0/0；主会话核全部目标/源/代码和单项
+反例。六接口文件受审字节冻结，仅六Markdown接受状态收口，再审精确最终提交。
+31+31测试只证明有限wire/条件逻辑，当前source真实性/当前性/完整闭包/授权仍未证。
+C2/U2、Memory6/Provider3/approval-use与C3其余proof及C4–C7保持，未运行平台case/
+Conformance/Gate/真实Witness或旧组件全量。非强推送、真实remote一致、命令及自有SSH
+结束另核；Repository接受不是平台成熟度。

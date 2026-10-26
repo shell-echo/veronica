@@ -1,9 +1,11 @@
 # 实施切片计划索引
 
 [CT151 C3 Environment来源读取与阶段绑定接口](CT151_ASSESSMENT_ENVIRONMENT_SOURCE_CONTRACT.md)
-`in_progress / environment-source-interface`：只选原ENV owner已明确的B19有限读取wire
-profile及条件校验；实际issuer/current/完整支持源闭包与授权证明仍开放，匹配也不产生
-平台可消费结论。Memory6／Provider3／approval-use原writer须返Blueprint，C2/U2保持。
+`accepted / environment-source-interface-baseline`：有限wire/阶段/绑定条件接口已接受；
+当前31/31、无Git31/31，精确r29/前后工具字节与十二路径检查通过，修正版实质双审各
+0/0/0。六接口文件冻结；conditional_match仍为未认证候选，实际issuer/current/完整
+source closure及授权未证，其他required来源不N/A。C2/U2、三组原writer及C3整体证明、
+C4–C7开放。最终状态复核与真实Git同步分别核对。
 
 [CT150 BP05 Witness／Gate与成熟度边界原子追溯](CT150_BP05_ACCEPTANCE_ATOMIC_TRACE.md)
 `accepted / bp05-atomic-baseline`：240源单位已逐源处置／860追溯行，含153未执行case要求；

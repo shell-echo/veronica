@@ -1,10 +1,11 @@
 # Veronica 项目状态
 
 [CT151 C3 Environment来源读取与阶段绑定接口](plans/CT151_ASSESSMENT_ENVIRONMENT_SOURCE_CONTRACT.md)
-`in_progress / environment-source-interface`：在B19实现有限wire/条件接口，不发ENV事实或
-测试准入。匹配也只conditional_match，保留真实issuer/current/完整source closure及授权
-未证；五类support source codec是子集，其他required来源不N/A。定向验证与精确双审待核。
-C2/U2与三组原writer阻塞、C3整体source proof和C4–C7继续开放。
+`accepted / environment-source-interface-baseline`：有限wire/阶段/绑定条件接口已接受；
+当前31/31、无Git31/31，精确r29/前后工具字节与十二路径检查通过，修正版实质双审各
+0/0/0。六接口文件冻结；conditional_match仍为未认证候选，实际issuer/current/完整
+source closure及授权未证，其他required来源不N/A。C2/U2、三组原writer及C3整体证明、
+C4–C7开放。最终状态复核与真实Git同步分别核对。
 
 [CT150 BP05 Witness／Gate与成熟度边界原子追溯](plans/CT150_BP05_ACCEPTANCE_ATOMIC_TRACE.md)
 `accepted / bp05-atomic-baseline`：240源单位已逐源处置／860追溯行，含153未执行case要求；
@@ -54,7 +55,7 @@ C2/U2与三组原writer阻塞、C3整体source proof和C4–C7继续开放。
 | Blueprint | r29完整15成员／60ADR已接受，精确信任绑定仍见下方专节 | 后继按精确输入消费，不把候选旧锁自动升级 |
 | Contract声明 | [声明](plans/contract_foundation/CONTRACT_DECLARATION.md)、[110项处置](plans/contract_foundation/CANDIDATE_DISPOSITION.md)、[完整源](plans/contract_foundation/BLUEPRINT_INPUT_SCOPE.md)设计已接受 | C2原子追溯→C3规范边／C4迁移→C5闭包→C6完整Conformance→C7实际Gate |
 | C2追溯 | [各域基线及全域处置](plans/contract_foundation/ATOMIC_TRACE.md)：此前八分区保持；BP05的240单位／860行已接受（仅本片），含153未执行case要求。全2,813源处置、源pending=0；C2全域仍in_progress | U2的Memory6／Provider3／approval-use owner/key仍须原owner恢复；下一C3 typed source/current/phase及必要Blueprint澄清 |
-| C3来源接口 | [Environment边界](plans/contract_foundation/SOURCE_INPUTS.md)首片in_progress：有限机器编码与阶段/绑定条件校验 | 实际可信reader、完整原声明/各source current/失效/授权仍未证；不消费为平台许可 |
+| C3来源接口 | [Environment边界](plans/contract_foundation/SOURCE_INPUTS.md)首片接口编码已接受：31/31当前与无Git定向验证；来源证明未证 | 实际可信reader、完整原声明/各source current/失效/授权仍未证；不消费为平台许可 |
 | Contract候选实现 | 110有限目录及原范围测试；CT56旧55目录／457文件装配保持 | 选择不是r29代码等价或最终成员发行，不累加局部pass |
 | Application | 尚无已通过的输入锁／组件基线 | 可先做Repository规划；实际锁须精确passed ContractArtifactGate，baseline／integration按顺序 |
 | 真实平台／生产 | 仍为有限reference与Fixture，未形成真实集成或生产批准 | 真实issuer／持久事务／物理执行／独立实现与各适用Gate分别兑现 |

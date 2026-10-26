@@ -178,8 +178,8 @@ Evaluation是freeze后readiness输入，不改为freeze前置。部署、生产r
 
 ## 当前执行规则和剩余风险
 
-[C3来源接口与未证义务](SOURCE_INPUTS.md)由[CT151](../CT151_ASSESSMENT_ENVIRONMENT_SOURCE_CONTRACT.md)
-首片推进Environment有限wire/条件校验。所有query/read按未认证candidate；即使conditional_match
+[C3来源接口与未证义务](SOURCE_INPUTS.md)记录[CT151](../CT151_ASSESSMENT_ENVIRONMENT_SOURCE_CONTRACT.md)已接受的
+Environment有限wire/条件接口；当前与无Git定向验证各31/31通过。所有query/read按未认证candidate；即使conditional_match
 仍未证明ENV及底层source真实性/current/完整闭包/授权或真实测试资格。接口结果不授Gate/许可，
 C2/U2、三组原owner语义退出及C3其余证明、C4–C7保持。
 

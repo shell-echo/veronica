@@ -2,7 +2,7 @@
 
 ## 状态、授权、输入与所有权
 
-`in_progress / r30-input-candidate-review`。所有者在“选择完整r30 Contract输入，核对
+`in_progress / r30-input-repair-review`。所有者在“选择完整r30 Contract输入，核对
 义务及依赖差异”建议后明确继续，授权本片修改、验证、独立双审、提交推送及远端
 一致核对。主会话唯一writer，两名既有reviewer只读、不再委派，沿用已确认同preset
 观测范围。branch/HEAD/三棵树已核，tracked/index净、仅原checks，执行baseline临时
@@ -91,3 +91,14 @@ exit0；原Environment binding/accepted_inputs实际仍报告r29，工具与完�
 本次不重跑未改的178等旧组件/真实Grant场景；CT159的31接受负例只按未变17文件
 范围复用，不能称本次新跑。当前/无Git正向为本片实际执行。必要独立双审待精确
 实质提交后进行，C1设计接受与C2/C3/Gate退出分别记录。
+
+## 集中修正一：创建前后时态
+
+首轮精确双审均P1/P2/P3=0/1/0，唯一根因为B03 consumer与差异D07/D09把初始
+create、spawn和后续use前置合写，可能让初次创建依赖future committed binding/
+BP01 current tree或第二OAD。两reviewer均只读并已结束命令后，由主会话在原白名单
+内修正声明和差异页：初始create核planned proposal/admission/两Grant当前及原create
+谓词，在事务内建binding且不加第二OAD；spawn核existing parent/parent OAD/planned
+child Grant再建binding；之后才核已创建目标的committed binding/tree/ownership及
+独立当前最终授权。仅澄清原r30，输入/范围/验证与停止条件不变，不引入新语义。
+原C1输入tuple及17包/机器/CSV字节不变，补文档检查/逐句原源核对，再独立复审。

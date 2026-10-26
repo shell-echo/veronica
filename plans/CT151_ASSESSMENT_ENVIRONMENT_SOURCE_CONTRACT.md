@@ -113,7 +113,7 @@ current freshness/失效/授权、完整原声明内容解析、C3其余来源�
 依赖与导出快照逐字对应。十二路径/真实路径/链接/UTF-8/LF、二十三保留文件、历史
 STATUS tail及Git空白检查通过。主会话核三组原writer阻塞原文及完整本片代码/case。
 无实现范围偏差。未执行真实source reader/认证/physical test、平台Witness/Conformance/
-Gate或旧组件全量；28项只证明接口/条件逻辑，C2/U2与C3 source proof保持开放。
+Gate或旧组件全量；31项只证明接口/条件逻辑，C2/U2与C3 source proof保持开放。
 精确实质独立双审及Git交付待完成。
 
 ## 必要修正与复核

@@ -158,13 +158,11 @@ class ContractTests(unittest.TestCase):
         q,_,d=fixtures();q['environment']['authority']='Worker'
         with self.assertRaises(c.Rejection):c.encode(q,'Query')
 
-    def test_unknown_source_owner_cannot_override_declaration_and_wrong_space_rejects(self):
+    def test_known_source_owner_and_type_cannot_be_rebound(self):
         for field in ('authority','type'):
             q,_,d=fixtures();q['required_sources'][0][field]='unknown'
             q['required_sources'].sort(key=c.common.canonical_json)
-            if field=='type':
-                with self.assertRaises(c.Rejection):c.encode(q,'Query')
-            else:self.assertEqual(assess(q,reply(q),d).reason,'query-declared-source-set-mismatch')
+            with self.assertRaises(c.Rejection):c.encode(q,'Query')
 
     def test_matching_forged_read_and_historical_token_never_authenticate(self):
         q,r,d=fixtures();r['source_reports'][0]['cut_token']='arbitrary-old-self-claimed-cut'

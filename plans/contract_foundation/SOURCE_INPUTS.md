@@ -15,6 +15,8 @@ authority和19字段组/explicit gap，按closed canonical字节求Digest绑定�
 可保未解析原type/owner描述及无revision的immutable append观察，不合成revision/current。
 Declaration/Query/Read统一候选引用形式与64项边界，先比较全部已声明集合，再对未支持
 semantic source codec保持unresolved；未知不能掩盖已知漏项，不过滤/N/A。
+五类已知source在三种carrier均强制原owner与VersionIdentity，缺版本或错owner结构拒绝，
+不降格为未支持候选；只有其他未选type可保两种候选identity形状。
 cut编码/locator仅声明元数据，当前没有已选原source cut codec；missing/claimed encoding
 均unresolved，不凭非空locator或新encoding标签建立可信输入。声明自己的immutable cut
 与消费现场fresh read cut不盲目合并。source role/type/原owner真实语义和当前消费仍待证。

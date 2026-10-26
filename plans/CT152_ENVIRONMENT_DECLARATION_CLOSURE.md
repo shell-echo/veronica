@@ -39,7 +39,8 @@ validity；exact source fact/observation cuts独立列出。没有自身Digest/c
 或过滤未支持type；每项保完整有序cut描述，未知encoding/locator明确null gap。
 
 声明可保未解析SourceReferenceCandidate，要求规范fact/version身份与declared type一致，但
-它不是已准入FactVersionRef或新fact type/issuer。只有CT151已选五类有引用codec；
+它不是已准入FactVersionRef或新fact type/issuer。只有CT151已选五类有引用codec，
+三种carrier均强制这些已知type的精确原owner与版本身份，不能降为未支持候选；
 BP02/03/04及其他未选source type保留且unresolved，不通过generic hash/空集合/N/A。
 source cut的encoding/locator也只是声明元数据，本片未选任何原source cut codec，
 不能把一个encoding字符串/locator命中当typed验证；全部实际cut解析仍unresolved。
@@ -113,9 +114,22 @@ Query/Read改为承载与Declaration同形的候选引用集合，先比较完�
 实际写边界仍十三路径，无架构/Scope扩展。引用结构与容量影响全链，全部相关当前/
 无Git接口测试重跑；首轮51项仅是前版证据，不覆盖新输入/组合。
 
-## 修正版当前验证
+## 第二次必要修正
 
-当前57/57、独立无Git57/57通过，launcher两端精确r29/工具字节前后核验通过。
+第一修正版authority为0/1/0、semantic为0/0/0；原反证闭合，但已知五类source不能
+因通用候选引用而丢其原owner/VersionIdentity字段约束。第二修正共用KnownSourceFields，
+只对已选type强制精确owner/版本身份；未知其他type仍保append/version候选，未准入
+为fact。增加五type×缺revision/错owner×Declaration/Query/Read的独立编码反例，
+全处一致替换以免被闭包错绑掩盖；不修改源语义/写边界或增加原cut codec。相关全部
+接口测试重跑，57项只作为前版修正版证据，仍不得关闭真实认证/current/typed cut证明。
+
+## 第一修正版验证记录
+
+第二修正版58/58、独立无Git58/58通过；两端精确r29/工具字节前后核验通过，
+导出二十七文件与当前源码逐字匹配。新增已知五类三carrier结构反例；更早拒绝导致
+旧冲突位置断言失败后已区分字段对应拒绝位置，调试失败未计通过。精确双审待完成。
+
+第一修正版57/57、独立无Git57/57通过，launcher两端精确r29/工具字节前后核验通过。
 新增6项append候选/冲突、未知source遗漏优先、已知版本引用约束、17/64/65容量边界
 反例；原51相关场景保持。未知owner单fault修改后重排以隔离集合绑定断言，调试失败
 未计通过。十三路径/二十三原文件/历史tail/UTF-8与Git检查通过，修正精确双审待完成。

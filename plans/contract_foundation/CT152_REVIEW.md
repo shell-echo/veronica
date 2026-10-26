@@ -28,8 +28,8 @@ C2/U2、C3整体、三组Blueprint writer阻塞与C4–C7继续开放。本片�
 
 ## 当前验证记录
 
-当前57/57、独立无Git57/57通过，launcher两端完整精确r29消费和admitted工具字节
-前后校验通过。原31边界按原声明前置保留，26项新声明/闭包/gap/cut反例增强而非
+当前58/58、独立无Git58/58通过，launcher两端完整精确r29消费和admitted工具字节
+前后校验通过。原31边界按原声明前置保留，27项新声明/闭包/gap/cut反例增强而非
 代替source认证；旧共同漏项现阻断，全gap空已知集合仍未决。初始测试单fault隔离
 时同时乱序的断言已更正，初始失败不计通过。十三路径/链接/二十三原文件/历史tail
 与Git检查通过，实际代码状态见本次scratch快照；精确实质独立双审待完成。
@@ -42,6 +42,14 @@ versioned约束仍在。直接引用候选同时由Declaration/Query/Read承载�
 请求回执绑定先核，未知type/owner再保持unresolved，不让unsupported掩盖已知漏项。
 三个carrier来源上限统一64，17及64项联合声明/查询/回执可达，65项明确拒超profile，
 不静默裁剪或猜N/A。五类只是已选reference profile，非真实性/原cut codec。
-新增6项针对原反证，当前57+无Git57；首轮51仅为前版证据。直接适用输入补同包
+新增6项针对原反证，第一修正版57+无Git57；首轮51仅为前版证据。直接适用输入补同包
 member08 append/versioned纪律，已先更新计划，实际写边界和架构Scope保持。
 修正精确双审待完成；来源/原cut/真实required与传递闭包/认证/current均未证。
+
+第一修正版authority为0/1/0、semantic为0/0/0，未满足双审接受。已知五类source
+不能因通用候选表示丢失原owner/VersionIdentity约束；第二次必要修正复用
+KnownSourceFields，在三种carrier强制已知type的精确字段，其他未选type继续保留
+append/version候选且unresolved。新增五type×两fault×三carrier矩阵，全部同源位置
+一致替换以隔离结构约束；已知错owner现在更早拒绝，冲突测试相应区分拒绝位置。
+第二修正58/58与无Git58/58均通过；更早拒绝使旧冲突位置断言失败的调试记录未计
+通过。schema与全部测试的最终组合接受仍待精确独立双审。

@@ -111,7 +111,8 @@ class DeclarationTests(unittest.TestCase):
         for field in ('digest','authority'):
             d=complete_candidate();d['claims']['toolchain']['sources'][0][field]='sha256:'+'b'*64 if field=='digest' else 'foreign-owner'
             d['claims']['toolchain']['sources'].sort(key=c.common.canonical_json)
-            with self.assertRaisesRegex(c.Rejection,'declaration-source-reference-conflict'):c.encode(d,'Declaration')
+            reason='declaration-source-reference-conflict' if field=='digest' else 'closed-shape'
+            with self.assertRaisesRegex(c.Rejection,reason):c.encode(d,'Declaration')
 
     def test_shared_exact_refs_are_not_duplicated_in_root_closure(self):
         d=complete_candidate();self.assertEqual(len(c.declared_sources(c.encode(d,'Declaration'))),2)
@@ -233,5 +234,25 @@ class DeclarationTests(unittest.TestCase):
         self.assertEqual(out.wire_outcome,'unresolved')
         q,_,d=fixtures();q['required_sources']=[]
         self.assertEqual(assess(q,reply(q),d).reason,'query-declared-source-set-mismatch')
+
+    def test_all_known_source_profiles_keep_exact_owner_and_revision_in_all_carriers(self):
+        owners={'ContractRevision':'Contract revision authority','ApplicationDependencyLockRevision':'Application dependency-lock authority','ApplicationBaselineRevision':'Application baseline authority','PlatformIntegrationRevision':'Application integration authority','DeploymentRevision':'Deployment configuration authority'}
+        def corrupt(value,kind,fault):
+            if type(value) is dict:
+                if set(value)=={'type','authority','identity','digest'} and value['type']==kind:
+                    if fault=='revision':del value['identity']['revision']
+                    else:value['authority']='different-owner'
+                else:
+                    for child in value.values():corrupt(child,kind,fault)
+            elif type(value) is list:
+                for child in value:corrupt(child,kind,fault)
+        for kind,owner in owners.items():
+            for fault in ('revision','owner'):
+                for carrier in ('Declaration','Query','ReadCandidate'):
+                    with self.subTest(kind=kind,fault=fault,carrier=carrier):
+                        q,r,d=fixtures(sources=[ref(kind,owner,kind)])
+                        value={'Declaration':d,'Query':q,'ReadCandidate':r}[carrier]
+                        corrupt(value,kind,fault)
+                        with self.assertRaises(c.Rejection):c.encode(value,carrier)
 
 if __name__=='__main__':unittest.main()

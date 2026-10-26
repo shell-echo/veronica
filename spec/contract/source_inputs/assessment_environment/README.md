@@ -56,6 +56,9 @@ preserve both versioned references and immutable append observations without a
 revision; nothing synthesizes a revision/current slot. Environment and admission
 refs retain their separate required version identities. Declaration, Query and
 Read carry the same candidate forms and at most 64 direct sources. Unsupported
+types retain either identity form; the five known source types require their exact
+original owner and version identity in all three carriers. Malformed known types
+reject structurally rather than falling back to unsupported candidates. Unsupported
 BP02/BP03/BP04 refs remain present, never filtered to five selected semantic source
 codecs. Missing cut encoding/locator is explicit null. A name
 does not select a verifier: no original-source cut codec is admitted here, so

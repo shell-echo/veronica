@@ -127,126 +127,12 @@
       ]
     },
     "SupportingSourceRef": {
-      "oneOf": [
+      "allOf": [
         {
-          "allOf": [
-            {
-              "$ref": "#/$defs/FactRef"
-            },
-            {
-              "properties": {
-                "type": {
-                  "const": "ContractRevision"
-                },
-                "authority": {
-                  "const": "Contract revision authority"
-                },
-                "identity": {
-                  "properties": {
-                    "space": {
-                      "const": "ContractRevision"
-                    }
-                  }
-                }
-              }
-            }
-          ]
+          "$ref": "#/$defs/FactRef"
         },
         {
-          "allOf": [
-            {
-              "$ref": "#/$defs/FactRef"
-            },
-            {
-              "properties": {
-                "type": {
-                  "const": "ApplicationDependencyLockRevision"
-                },
-                "authority": {
-                  "const": "Application dependency-lock authority"
-                },
-                "identity": {
-                  "properties": {
-                    "space": {
-                      "const": "ApplicationDependencyLockRevision"
-                    }
-                  }
-                }
-              }
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/$defs/FactRef"
-            },
-            {
-              "properties": {
-                "type": {
-                  "const": "ApplicationBaselineRevision"
-                },
-                "authority": {
-                  "const": "Application baseline authority"
-                },
-                "identity": {
-                  "properties": {
-                    "space": {
-                      "const": "ApplicationBaselineRevision"
-                    }
-                  }
-                }
-              }
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/$defs/FactRef"
-            },
-            {
-              "properties": {
-                "type": {
-                  "const": "PlatformIntegrationRevision"
-                },
-                "authority": {
-                  "const": "Application integration authority"
-                },
-                "identity": {
-                  "properties": {
-                    "space": {
-                      "const": "PlatformIntegrationRevision"
-                    }
-                  }
-                }
-              }
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "$ref": "#/$defs/FactRef"
-            },
-            {
-              "properties": {
-                "type": {
-                  "const": "DeploymentRevision"
-                },
-                "authority": {
-                  "const": "Deployment configuration authority"
-                },
-                "identity": {
-                  "properties": {
-                    "space": {
-                      "const": "DeploymentRevision"
-                    }
-                  }
-                }
-              }
-            }
-          ]
+          "$ref": "#/$defs/KnownSourceFields"
         }
       ]
     },
@@ -556,7 +442,27 @@
         "identity",
         "digest"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "enum": [
+                  "ContractRevision",
+                  "ApplicationDependencyLockRevision",
+                  "ApplicationBaselineRevision",
+                  "PlatformIntegrationRevision",
+                  "DeploymentRevision"
+                ]
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/KnownSourceFields"
+          }
+        }
+      ]
     },
     "Gap": {
       "type": "object",
@@ -1020,6 +926,100 @@
         "source_cuts"
       ],
       "additionalProperties": false
+    },
+    "KnownSourceFields": {
+      "properties": {
+        "identity": {
+          "$ref": "#/$defs/VersionIdentity"
+        }
+      },
+      "oneOf": [
+        {
+          "properties": {
+            "type": {
+              "const": "ContractRevision"
+            },
+            "authority": {
+              "const": "Contract revision authority"
+            },
+            "identity": {
+              "properties": {
+                "space": {
+                  "const": "ContractRevision"
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "ApplicationDependencyLockRevision"
+            },
+            "authority": {
+              "const": "Application dependency-lock authority"
+            },
+            "identity": {
+              "properties": {
+                "space": {
+                  "const": "ApplicationDependencyLockRevision"
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "ApplicationBaselineRevision"
+            },
+            "authority": {
+              "const": "Application baseline authority"
+            },
+            "identity": {
+              "properties": {
+                "space": {
+                  "const": "ApplicationBaselineRevision"
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "PlatformIntegrationRevision"
+            },
+            "authority": {
+              "const": "Application integration authority"
+            },
+            "identity": {
+              "properties": {
+                "space": {
+                  "const": "PlatformIntegrationRevision"
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "DeploymentRevision"
+            },
+            "authority": {
+              "const": "Deployment configuration authority"
+            },
+            "identity": {
+              "properties": {
+                "space": {
+                  "const": "DeploymentRevision"
+                }
+              }
+            }
+          }
+        }
+      ]
     }
   },
   "oneOf": [

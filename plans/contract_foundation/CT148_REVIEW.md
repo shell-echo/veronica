@@ -28,7 +28,7 @@ approval-use及R1/R2未决保留；C2/U2和C3–C7均开放。
 当前和17文件独立无Git快照对包外精确r29信任元组消费各退出0，admitted runtime与
 八包metadata/依赖/path containment检查退出0。十路径/格式/链接/全部2813源span、
 15成员/60ADR、243处置、双向图与582 pending检查通过；此前十五文件、六分区反查
-列和STATUS历史tail逐字保持，git diff --check通过。结构结果不替代语义，精确双审待完成。
+列和STATUS历史tail逐字保持，git diff --check通过。结构结果不替代语义；修正版实质精确独立双审各0/0/0。
 本片只有文档/CSV，case、组件、Conformance、Gate、真实scan、性能均未执行。
 源coverage guard曾在写CSV前发现一项遗漏关联，唯一subject guard发现分类标签歧义，
 补正关联/领域标签后重新生成；失败不记通过，没有机器组件回归结论。
@@ -52,6 +52,14 @@ approval-use及R1/R2未决保留；C2/U2和C3–C7均开放。
 真实consumer及B05/B07/B08/B09/B10/B15等适用路由；末端单向edge补BP04路径。
 新增A04实际受治理Capability调用的条件性消费行，不施全域请求前置。重建四CSV图后
 890行，243处置与30case、九/四/一待核及582 pending保持。新增字段双分类和逐动作
-route/consumer回归检查，修正版精确独立双审待完成。旧未接受结果不记通过。
+route/consumer回归检查通过，修正版实质精确独立双审各0/0/0。旧未接受结果不记通过。
 修正文档helper曾将计划文件名后缀误作ATOMIC_TRACE目标而中止，未计通过；改用精确
 路径并完成六文档后，增加当前R3计数一致性核验，最终十路径/来源图/定向回归检查通过。
+
+## 本片接受与最终状态复核
+
+集中修正后的精确实质authority、semantic独立审查均P1/P2/P3=0/0/0；主会话亲核
+原目标、全部改动、关键source/current/consumer与oracle。四CSV冻结受审字节，六份
+Markdown仅更新本片接受状态/验证与审查结论，再独立复核精确最终提交。来源/阶段
+未决及此前阻塞不变，C2/U2和C3–C7保持开放；30case及组件/Conformance/Gate未运行。
+实际非强推送/HEAD与真实remote一致、所有命令结束及自有SSH关闭分别核对。

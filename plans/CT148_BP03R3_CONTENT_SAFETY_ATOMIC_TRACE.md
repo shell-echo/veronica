@@ -2,7 +2,7 @@
 
 ## 状态与执行边界
 
-`in_progress / bp03r3-atomic-trace`。所有者授权继续有限切片、验证、独立双审、提交并
+`accepted / bp03r3-atomic-baseline`。所有者授权继续有限切片、验证、独立双审、提交并
 推送。当前 branch/HEAD 与三棵树在可见任务上下文核对并锁定 execution baseline；
 tracked/index 干净，原 checks 未跟踪且保留。主会话独占 writer，负责需求、架构、
 关键分解、组合核验与验收；两名只读 reviewer 独立审精确 candidate，不委派写入。
@@ -106,9 +106,15 @@ phase proof 缺口保持。偏差与审查/验证结果在交付时记录；本�
 当前分解：243源已处置（174 mapped／62 metadata／7 context），890追溯行含30待执行
 case；九producer/source、四source proof、一phase DAG待核。当前/17文件无Git精确r29
 与工具环境检查已退出0；十路径/格式/源span/双向图/582 pending及此前十五文件、
-六分区反查与历史tail保持检查通过，git diff --check通过。精确独立双审和实际Git
-交付待完成，未运行case/组件/Conformance/Gate。
+六分区反查与历史tail保持检查通过，git diff --check通过。修正版实质精确独立双审各0/0/0；实际Git
+交付另核，未运行case/组件/Conformance/Gate。
 
 首轮独立authority 0/2/0、semantic 0/1/0，未接受；同范围集中修正Skill字段/正负case
 及逐动作真实consumer/反向路由，增A04条件性消费后890行。243处置、30case及既有
-缺口不变，未扩大Blueprint或机器实现范围；修正版精确审查与Git交付仍待完成。
+缺口不变，未扩大Blueprint或机器实现范围；修正版实质精确双审各0/0/0；最终状态和实际Git交付分别核对。
+
+本片实质接受：集中修正后精确authority与semantic独立审查均0/0/0。主会话核对全部
+改动、来源/反查/断言和原目标；没有输入/范围漂移，九/四/一来源和phase待核及此前
+上游阻塞保持。四CSV冻结，仅六Markdown状态收口，再对精确最终提交复核；授权
+非强推送、实际remote一致与自有命令/SSH结束分别核对。case/组件/Conformance/Gate
+未执行，仅接受本片C2分解，不关闭C2/U2或C3–C7。下一BP04/BP05独立计划。

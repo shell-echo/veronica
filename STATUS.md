@@ -1,5 +1,19 @@
 # Veronica 项目状态
 
+[CT159 r30 Blueprint正式接受](plans/CT159_R30_BLUEPRINT_ACCEPTANCE.md)
+`in_progress / r30-acceptance-trust-review`：所有者已授权独立正式接受，当前先固定
+包外预期绑定并审查；尚未发行r30接受记录，当前架构选择仍见下方r29，Contract
+锁保持。下列预期由主会话按所有者委托从已选候选原稿独立固定，消费时不能从
+待信任记录中读取预期；精确双审通过后才发行该记录，不据校验成功推导接受授权。
+
+| r30发行前独立预期 | 精确绑定 |
+|---|---|
+| BlueprintRevision | `veronica-blueprint-kernel-v1-revision-0030` |
+| Blueprint Digest | `sha256:c4f56e87df040fb123d8fa3722e9f03ffb1bfb60d92cb6b4196fcac0c41d1629` |
+| Package-external authority | `veronica-repository-owner` |
+| AcceptanceRecord identity | `87cd8d3e-6b5b-4e4c-994e-ecbcacb07ec1` |
+| Record Digest | `sha256:043342560b961e1efc522d677a83eb1f42f766418d71d06ea649ede63b469f9a` |
+
 [CT158 两级Grant归属的Blueprint候选](plans/CT158_GRANT_AUTHORITY_BLUEPRINT_CANDIDATE.md)
 `accepted / grant-authority-candidate-delivered`：r30 standalone候选已交付，明确BP03
 两Grant唯一writer/独立key、每Run slot、计划身份预发行及BP01创建复核。十五成员/

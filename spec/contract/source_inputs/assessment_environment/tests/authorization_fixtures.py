@@ -7,15 +7,15 @@ import handling_fixtures as handling
 def authority_inputs():
     selected={'execution_grant':('ExecutionGrantSnapshot','BP03 Authorization Authority'),
               'execution_grant_status':('ExecutionGrantStatusSnapshot','BP03 Authorization Authority'),
-              'work_order_grant':('WorkOrderCapabilityGrant','BP03 Authorization Authority'),
-              'agent_run_grant':('AgentRunCapabilityGrant','BP03 Authorization Authority'),
+              'work_order_grant':('WorkOrderCapabilityGrant','unselected-work-order-grant-issuer'),
+              'agent_run_grant':('AgentRunCapabilityGrant','unselected-agent-run-grant-issuer'),
               'approval':('ApprovalUseReservation','unselected-approval-use-owner'),
               'credential':('CredentialRevision','unselected-credential-source-issuer')}
     inputs={}
     for role in ('actor_authentication','execution_grant','execution_grant_status','work_order_grant','agent_run_grant','applicability','capability_route','lifecycle','policy','approval','credential','time_boundary','use_boundary'):
         kind,owner=selected.get(role,('fixture.authorization-'+role,'unselected-'+role+'-issuer'))
         inputs[role]=dict(reference=ref(kind,owner,'synthetic-'+role),status='reported_current',applicability='reported_required',cut_token='unverified-'+role+'-cut')
-        if role=='approval':del inputs[role]['reference']['identity']['revision']
+        if role in ('approval','work_order_grant','agent_run_grant'):del inputs[role]['reference']['identity']['revision']
     return inputs
 
 def request_for_source(q,context,source,handling_ref):

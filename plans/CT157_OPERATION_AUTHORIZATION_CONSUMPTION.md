@@ -32,12 +32,14 @@ OperationAuthorizationDecision内容与原owner当前读取候选**，接入本�
 保actor认证、ExecutionGrantSnapshot及独立ExecutionGrantStatusSnapshot、
 WorkOrderCapabilityGrant/AgentRunCapabilityGrant、
 适用性、capability route/lifecycle、政策、Approval、Credential、time/use边界各原引用/
-当前知识报告/cut或gap。Grant及其状态投影保原type/BP03 owner；Approval槽只保原
+当前知识报告/cut或gap。ExecutionGrantSnapshot及状态投影保原type/BP03 owner；
+两级WorkOrder/AgentRun Grant只保已知type的未解析原引用或gap，不从链名/OAD issuer
+推producer、authority或版本身份形态。Approval槽只保原
 ApprovalUseReservation精确未解析引用（原Identity/VersionIdentity或gap），不选择其
 writer/key或造revision；Credential槽只保上游CredentialRevision引用，governing
 issuer/source仍未选。policy/route/actor/time/use的精确type/issuer/current key同样
 不选定，不补造原事实。CredentialGrant/GrantDecision/use是OAD下游，不得作其上游。
-其他未选source角色也原样保Identity/VersionIdentity候选；仅已明确versioned的Grant/
+其他未选source角色也原样保Identity/VersionIdentity候选；仅已明确versioned的snapshot/
 状态投影、policy和CredentialRevision强制版本。Approval真实consumed successor/原子use
 和owner/key仍是上游阻塞，Ref/current报告不建立授权；正例只校调用方已有未认证bytes。
 
@@ -108,14 +110,26 @@ scratch仅plans/contract_foundation/.checks/ct157-20261026/，保留原checks。
 
 ## 当前验证与审查状态
 
-当前176/176、独立无Git176/176通过，十六接口与36文件导出受测内容逐字一致。
+当前178/178、独立无Git178/178通过，十六接口与36文件导出受测内容逐字一致。
 原142方法的全部assertion AST保持，原58方法、handling fixture、run/source_binding
-字节不变；新增34方法。精确完整r29/有序ADR/接受记录与admitted runtime/八包字节
+字节不变；新增36方法。精确完整r29/有序ADR/接受记录与admitted runtime/八包字节
 前后核验通过；二十二路径/真实路径/链接/UTF-8/LF、二十三保留文件/历史tail和Git
 空白检查通过。未重跑未受影响旧组件，不称真实授权或Gate验证。
 
 实施前原文预核进一步明确CredentialGrant是下游，改保CredentialRevision上游引用；
 Approval只保未解析原reservation引用，不选其owner/key或版本形态，原子use/consumed
 successor仍待原owner。显式Grant状态投影不由Grant快照的current报告代替；未知源
-身份保原形态。早版173只属前版字节证据，当前176已重验最终组合。主会话核原文、
+身份保原形态。早版173/176只属前版字节证据，当前178已重验修正组合。主会话核原文、
 全部改动/调用链和single-fault；精确独立双审待完成，尚未接受或推送。
+
+## 首轮独立双审后的集中修正
+
+authority/semantic均0/1/0，暂不接受。原文及C2的O-03C-0394/0395未定位两级Grant的
+producer/source/issuer/authority，本片原先固定BP03 header/版本形态过早。先移除该
+推定，保精确未解析type/原identity形态或gap，不以C2导航代选架构owner。另一处是
+未解析actor等槽误收已知WorkOrderAdmissionDecision，违已知异角色先拒边界；补齐
+本BP03范围内已明确的商业源/准入/请求等非该角色类型排斥，保真正未知issuer未选。
+补两级Grant的3/4段原Ref保留、未知producer及跨generic carrier反例，以及一致重算
+三路包的单引用错角色/parser sentinel。仍在二十二路径内，不变原七proof/C3开放。
+修正组合当前/无Git各178/178通过，新增两方法；原142 assertion AST与保留字节保持。
+精确修正提交待独立复审，不据旧176或候选current报告关闭真实来源/归属缺口。

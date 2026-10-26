@@ -17,7 +17,7 @@ r29 member04规定BP03唯一最终授权、减权链及缺维度非通配，memb
 
 ## 验证与审查状态
 
-当前176/176、独立无Git176/176通过；新增34方法，原142方法assertion AST保持，
+当前178/178、独立无Git178/178通过；新增36方法，原142方法assertion AST保持，
 原58方法/handling fixture/run/pins字节不变，36文件导出与当前受测内容一致。精确
 完整r29/前后admitted工具字节、二十二路径/真实路径/链接/UTF-8/LF、二十三保留及
 历史tail/Git空白检查通过。原文预核已澄清Credential下游不可作上游、Approval原
@@ -26,3 +26,9 @@ Ref身份/owner保持未定，并补独立Grant状态投影；早173不作为当
 新Schema与原固定
 离线registry/strict JSON/JCS复用，不引入依赖或执行payload。原七proof、C2/U2/C3整体/
 C4–C7及原三组owner阻塞保持开放；真实issuer/reader/current/完整来源仍未证。
+
+首轮authority/semantic均0/1/0，未接受：两级Grant过早固定producer/header，未解析
+actor等槽误收已知准入决定。已按原文与C2未决记录修正：两级Grant保原未解析引用/
+身份形态，不给issuer；本BP03范围的商业原件/投影、准入及请求等已知异角色不能
+冒作未选actor/route/policy/time/use。补精确原Ref3/4段保留及三路hash一致的错引用
+parser-sentinel反例，修正组合两端178/178通过。旧176仅前版证据，精确复审待完成。

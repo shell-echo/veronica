@@ -496,8 +496,6 @@
                 "enum": [
                   "OperationAuthorizationDecision",
                   "ExecutionGrantSnapshot",
-                  "WorkOrderCapabilityGrant",
-                  "AgentRunCapabilityGrant",
                   "ApprovalDecision",
                   "CredentialGrant",
                   "ExecutionGrantStatusSnapshot"

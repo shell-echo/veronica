@@ -1041,7 +1041,17 @@
               "ApprovalGrant",
               "CredentialRevision",
               "CredentialUseReservation",
-              "ExecutionGrantStatusSnapshot"
+              "ExecutionGrantStatusSnapshot",
+              "ExecutionIntent",
+              "ExecutionGrant",
+              "ExecutionIntentSnapshot",
+              "WorkOrderAdmissionRequest",
+              "WorkOrderAdmissionDecision",
+              "ApprovalRequest",
+              "SystemSafetyInterventionDecision",
+              "Credential",
+              "CredentialRef",
+              "SecretRef"
             ]
           }
         }

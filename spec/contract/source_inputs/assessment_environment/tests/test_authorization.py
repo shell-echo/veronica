@@ -235,7 +235,7 @@ class AuthorizationTests(unittest.TestCase):
         self.no_parse(args,'missing-authorization-request',authorization=False);self.no_parse(args,'contract-read-reference-only')
 
     def test_known_authorization_ref_headers_hold_in_all_generic_carriers(self):
-        profiles=[('OperationAuthorizationDecision','BP03 Authorization Authority'),('ExecutionGrantSnapshot','BP03 Authorization Authority'),('ExecutionGrantStatusSnapshot','BP03 Authorization Authority'),('WorkOrderCapabilityGrant','BP03 Authorization Authority'),('AgentRunCapabilityGrant','BP03 Authorization Authority'),('ApprovalDecision','BP03 Approval and Control Authority'),('CredentialGrant','BP03 Credential Authority')]
+        profiles=[('OperationAuthorizationDecision','BP03 Authorization Authority'),('ExecutionGrantSnapshot','BP03 Authorization Authority'),('ExecutionGrantStatusSnapshot','BP03 Authorization Authority'),('ApprovalDecision','BP03 Approval and Control Authority'),('CredentialGrant','BP03 Credential Authority')]
         for kind,owner in profiles:
             q,r,d=fixtures(sources=[ref(kind,owner)])
             for message,definition,path in [(q,'Query',lambda v:v['required_sources'][0]),(r,'ReadCandidate',lambda v:v['source_reports'][0]['source']),(d,'Declaration',lambda v:v['source_cuts'][0]['source'])]:
@@ -297,5 +297,34 @@ class AuthorizationTests(unittest.TestCase):
             self.assertEqual(decoded['authority_inputs'][role]['reference'],reference)
         request=self.fixture()[8];del request['authority_inputs']['policy']['reference']['identity']['revision']
         with self.assertRaises(c.Rejection):c.encode(request,'AuthorizationRequest')
+
+    def test_intermediate_grants_keep_unresolved_producer_and_supplied_identity_form(self):
+        for role in ('work_order_grant','agent_run_grant'):
+            for versioned in (False,True):
+                args=self.fixture();reference=args[8]['authority_inputs'][role]['reference']
+                self.assertIn('unselected',reference['authority']);self.assertNotIn('revision',reference['identity'])
+                if versioned:reference['identity']['revision']='supplied-original-version'
+                request=c.decode(c.encode(args[8],'AuthorizationRequest'),'AuthorizationRequest');self.assertEqual(request['authority_inputs'][role]['reference'],reference)
+                out=self.assess(self.rebuild(args));self.assertEqual(out.wire_outcome,'unresolved');self.assertEqual(out.remaining_proofs,c.UNPROVEN)
+                q,r,d=fixtures(sources=[copy.deepcopy(reference)])
+                for value,kind in ((q,'Query'),(r,'ReadCandidate'),(d,'Declaration')):c.encode(value,kind)
+
+    def test_known_commercial_and_admission_sources_cannot_impersonate_unselected_roles(self):
+        for role in ('actor_authentication','applicability','capability_route','lifecycle','policy','time_boundary','use_boundary'):
+            for wrong_type in ('ExecutionIntent','ExecutionGrant','ExecutionIntentSnapshot','WorkOrderAdmissionRequest','WorkOrderAdmissionDecision','ApprovalRequest','SystemSafetyInterventionDecision','Credential','CredentialRef','SecretRef'):
+                q,r,d,raw,ctx,b,hd,hr,request,decision,read=self.fixture()
+                request['authority_inputs'][role]['reference']=ref(wrong_type,'BP03 Authorization Authority','wrong-source-role')
+                # Only this reference is semantically wrong; the three forged wire
+                # packets otherwise agree, including all request and body hashes.
+                request_raw=c.common.canonical_json(request);decision['request']=copy.deepcopy(request);decision['payload_digest']=c.digest(request_raw)
+                decision_raw=c.common.canonical_json(decision);reference=dict(type=decision['type'],authority=decision['authority'],identity=decision['identity'],digest=c.digest(decision_raw))
+                read['decision']=reference;read['current_head']=copy.deepcopy(reference)
+                query=dict(encoding='veronica-operation-authorization-read-query-jcs-v1',authorization_request_digest=c.digest(request_raw),decision=reference,handling=request['handling'],source=request['consumption']['read_query']['source'])
+                read['request_digest']=c.digest(c.encode(query,'AuthorizationReadQuery'))
+                with patch.object(c,'_source_contents',side_effect=AssertionError('premature native parse')):
+                    with self.assertRaises(c.Rejection):
+                        c.assess(c.encode(q,'Query'),c.encode(r,'ReadCandidate'),declaration_raw=c.encode(d,'Declaration'),source_contents=(raw,),read_context_raw=ctx,source_reads=h.source_reads(q,d,ctx),
+                            handling_bases=(c.encode(b,'HandlingBasis'),),handling_decisions=(c.encode(hd,'HandlingDecision'),),handling_reads=(c.encode(hr,'HandlingReadCandidate'),),
+                            authorization_requests=(request_raw,),authorization_decisions=(decision_raw,),authorization_reads=(c.encode(read,'AuthorizationReadCandidate'),))
 
 if __name__=='__main__':unittest.main()

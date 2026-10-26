@@ -287,8 +287,11 @@ preserving its supplied Identity/VersionIdentity shape without choosing the stil
 blocked logical writer/key. Credential retains an upstream CredentialRevision ref
 with unselected governing issuer/source. CredentialGrant/GrantDecision/use are
 downstream of authorization and cannot serve as its upstream credential input.
-Unselected source roles preserve supplied Identity/VersionIdentity forms; policy,
-CredentialRevision and the versioned grant/projection roles require revisions.
+The two WorkOrder/AgentRun grants retain known type but unresolved original
+producer/source/issuer/authority and Identity/VersionIdentity form. The grant chain
+and OAD issuer do not select those owners. Unselected source roles preserve supplied
+identity forms; policy, CredentialRevision and the versioned commercial snapshot/
+status projection require revisions.
 Each slot retains an original reference candidate or gap,
 reported currentness/applicability and an opaque cut. Unselected input types,
 issuers and current keys remain unselected; a reference never proves its content,
@@ -327,8 +330,10 @@ Known negatives are not hidden by a missing companion or another unknown input.
 Authorization cannot repair missing/invalid Handling or original-owner reads.
 
 The fixed local authorization schema joins the two existing offline schema resources.
-No payload selects a schema, module or URL. Known authorization/grant/approval/
-Credential refs retain their original owner and version header in generic carriers;
+No payload selects a schema, module or URL. Only refs whose original owner/version
+is established get fixed header profiles in generic carriers; the two unresolved
+WorkOrder/AgentRun grant refs do not inherit the OAD header. Known authorization,
+commercial projection, approval-decision and Credential-grant headers remain fixed;
 known wrong roles cannot masquerade as policies or other unresolved input roles.
 All matching still returns unverified_source_candidate/unresolved with the original
 seven proof obligations. No fetch, material release, state mutation, use reservation,

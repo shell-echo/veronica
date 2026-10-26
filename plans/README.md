@@ -1,8 +1,10 @@
 # 实施切片计划索引
 
 [CT161 r30两级Grant原子来源与消费追溯](CT161_R30_GRANT_ATOMIC_TRACE.md)
-`in_progress / r30-grant-atomic-trace`：独立r30 source/obligation/case增量，保旧20CSV，
-逐字段/本地事务/三阶段与当前源守卫分解；不关闭实际producer/source认证或C2/C3。
+`accepted / r30-grant-atomic-baseline`：102源/371非空行、268义务/320未执行case的有限
+增量已接受。当前/无Git来源包与表图检查通过、76保留输入/旧20CSV/机器锁不变；
+两轮修正后实质双审各0/0/0，八产物冻结，只六状态页收口。真实producer/source认证、
+current及C2/U2/C3仍开放；下一片核r30原生Grant内容/来源读取候选，最终状态/实际同步另核。
 
 [CT160 完整r30 Contract输入选择与差异](CT160_R30_CONTRACT_INPUT_SELECTION.md)
 `accepted / r30-contract-input-selected`：完整15/60设计选择、十二组差异与旧证据边界

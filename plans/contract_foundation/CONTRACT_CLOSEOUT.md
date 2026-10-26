@@ -183,6 +183,9 @@ Evaluation是freeze后readiness输入，不改为freeze前置。部署、生产r
 102源/268条目/320未执行case要求；原20CSV与机器锁不变，C2现在同时保原r29基线
 与有限r30增量。BP03 writer/key规则已定位不等于真实producer/reader/issuer-current/
 actor认证，其他r30全源重定位、Approval-use/Credential及C2/U2/C3整体未关闭。
+本有限设计追溯已接受：当前/无Git包与表图检查通过，76保护输入/旧20CSV/机器保持；
+两轮集中修正后精确实质双审各0/0/0，八产物冻结。320 case均未执行，旧31接受
+反例仅在未变包范围复用、旧178组件未新跑；最终状态/实际Git同步分别核对。
 
 
 [CT160](../CT160_R30_CONTRACT_INPUT_SELECTION.md)完整C1设计输入选择与差异分派已

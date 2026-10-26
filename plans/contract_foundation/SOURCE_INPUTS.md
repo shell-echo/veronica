@@ -14,6 +14,9 @@ source/current证明尚未交付，C2/U2/C3及[收口板](CONTRACT_CLOSEOUT.md)C
 本片分开fact writer、original source owner/待证来源、enforcer与三阶段/current guard；
 实际商业issuer-current、BP01 proposal/创建来源、actor/reader认证、BP02/原policy及
 跨owner排序仍须C3/App证明。case/关系检查不是Grant运行/Conformance/Gate结果。
+当前/无Git包接受与三表来源检查通过，76保护输入保持；两轮集中修正后实质双审
+各0/0/0，本有限追溯已接受，八实质产物冻结。原31包接受反例按未变17文件复用，
+320 case与旧178组件未新跑；最终状态/实际Git同步另核。
 
 ## 当前设计选择与既有候选的边界
 

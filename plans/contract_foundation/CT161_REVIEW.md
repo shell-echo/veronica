@@ -29,6 +29,8 @@ successor逐Ref/字段与first claim、复合叶与单故障覆盖、原case及�
 集中修正一双审均0/1/0，原问题已闭但actual postcreate共享叶路由仍遗漏B09/B10等
 反查。第二轮只修78行surfaces/required_when；issuer/local CAS/create/spawn/handoff
 保持专属边界，source/case与其余字段不改。当前/新无Git副本复验均exit0，必要finding
-未闭不接受或推送；现待第二修正版精确实质双审。C2/U2/C3整体、其他域r30源重定位、真实producer/reader/issuer-current/actor/
+未闭不接受或推送。第二修正版精确权威/架构与语义/逐叶双审均0/0/0、接受，残余
+条件路由finding已闭；双方全程只读且命令结束。八份实质产物冻结，仅六状态页收口；
+本片已提交并接受有限设计追溯。最终精确状态复核/实际Git同步分别核对。C2/U2/C3整体、其他域r30源重定位、真实producer/reader/issuer-current/actor/
 BP01 proposal认证与跨owner时态、Approval-use/Credential/Memory/Provider及C4–C7仍
 开放。下一实现片另核可达范围/独立计划，不能把这三表直接当已实现Grant协议。

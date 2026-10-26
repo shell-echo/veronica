@@ -1,9 +1,12 @@
 # Veronica 项目状态
 
 [CT161 r30两级Grant原子来源与消费追溯](plans/CT161_R30_GRANT_ATOMIC_TRACE.md)
-`in_progress / r30-grant-atomic-trace`：核定BP03主责及BP00/BP01/BP05直接接口有限来源，
-准备独立r30原子/未执行case表；保旧r29基线与机器锁，实际source/current/认证及
-C2/U2/C3整体仍开放。
+`accepted / r30-grant-atomic-baseline`：独立三表定位102源单位/371非空行，268条义务及
+320条未执行case要求；首发/后继Ref、逐字段/单故障、原owner与条件实际consumer路由
+已分开。当前/无Git包接受与来源图检查通过，76保护输入/旧20CSV/C1/机器锁保持；
+两轮集中修正后精确实质双审各0/0/0，八实质产物冻结。只接受有限设计追溯，真实
+producer/reader/current/认证及C2/U2/C3整体开放；下一片核原生Grant内容/来源读取
+候选与当前知识接口。最终状态复核及实际Git同步分别核对。
 
 [CT160 完整r30 Contract输入选择与差异](plans/CT160_R30_CONTRACT_INPUT_SELECTION.md)
 `accepted / r30-contract-input-selected`：C1显式选择完整r30十五成员/六十有效ADR及

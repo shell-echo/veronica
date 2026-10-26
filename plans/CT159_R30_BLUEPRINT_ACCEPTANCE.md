@@ -2,8 +2,8 @@
 
 ## 状态、授权与输入
 
-`in_progress / r30-acceptance-trust-review`。所有者在明确建议“独立核定并正式接受r30，
-再推进Contract输入选择与实现”后授权继续；本片只完成正式接受、验证、独立双审、
+`in_progress / r30-identity-and-trust-review`。所有者在明确建议“独立核定并正式接受r30，
+再推进Contract输入选择与实现”后授权继续；本片完成必要的独立身份发行/路径激活、正式接受、验证、独立双审、
 提交推送及远端一致性核对，不迁移Contract输入或实现Grant。主会话唯一writer，两名
 原reviewer只读、不再委派，沿用已确认的同preset观测边界。branch/HEAD/三棵树已核，
 tracked/index净、只有原checks；执行baseline临时锁于可见任务上下文。
@@ -19,9 +19,40 @@ r30完整十五canonical成员/六十有效ADR、member00/README和ADR-BP00-008-
 保持已交付r30十六文件（十五规范成员加非成员helper）逐字节不变，以独立revision-
 scoped非规范ACCEPTANCE_RECORD绑定精确revision/Blueprint Digest与完整有序六十ADR。
 先从明确选中的候选形成原稿，主会话按所有者委托独立固定包外预期authority/record
-identity/record Digest于STATUS；双审同一精确预期提交通过后才发行原稿。消费显式
+identity/record Digest于STATUS。精确双审零必要finding后，按R4第8项先单独发行
+已审身份并激活精确路径，再依第9项另行发行接受原稿；两动作不互相代替。消费显式
 提供这组预期值，不从待信任记录读取或自选trust；记录不进入Blueprint Digest。
 这不是密码学签名、独立发行者认证或真实来源current证明。
+
+R4身份发行与路径激活单独采用以下精确预案：BlueprintRevision是
+`veronica-blueprint-kernel-v1-revision-0030`，唯一新DecisionRevision是
+`ADR-BP03-001-R2`；不发行新protocol，不重新发行另59个已有有效DecisionRevision。
+有序canonical成员、内容Digest与ADR有效序列严格采用该r30 README/DECISIONS的
+已审声明。package路径固定为spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0030/。
+激活的完整16路径是该prefix下以下精确文件（编号范围不隐含额外文件）：
+
+- 00_ARCHITECTURE_BASELINE.md
+- 01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md
+- 02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md
+- 03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md
+- 04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md
+- 05_TECHNICAL_USAGE_BUDGET_AND_SETTLEMENT.md
+- 06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md
+- 07_UNTRUSTED_CONTENT_SKILL_AND_ARTIFACT_SECURITY.md
+- 08_CONTROL_PLANE_RELIABILITY_AND_OPERABILITY.md
+- 09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md
+- 10_KERNEL_WITNESS_AND_EVALUATION.md
+- 11_ARCHITECTURE_ACCEPTANCE.md
+- 12_EXTENSION_AND_KERNEL_FREEZE.md
+- DECISIONS.md
+- README.md
+- verify_revision.py（非canonical helper）
+
+本次用户对明确正式接受后继的授权作为Repository owner委托，主会话在双审后
+显式记录该独立发行/激活动作；不从review/校验结果自动推导authority，不追认CT158
+已经完成它。原16文件不再写入；以上激活集合不是扩大文件写白名单。之后以另外
+的非规范ACCEPTANCE_RECORD履行接受绑定。任一身份/字节/协议/路径改变即停并返回
+新提案，不凭“修复”重绑已发行身份。
 
 正式接受后，STATUS选择r30供新后继架构工作显式消费；README导航与当前工作板分别
 说明新架构选择和现有Contract的r29输入。r29及更早接受不撤销；禁止自动升级、fallback
@@ -61,7 +92,8 @@ record非成员。完整accepted r29在当前仍验证，原Contract显式锁与
 完整self-test及身份/路径/replacement证据，不把其无record拒绝结论用于已接受状态，
 也不重跑未受影响旧组件。架构具名case仍是要求，不声称运行真实Grant场景。
 
-包外预期信任先精确提交双审；零必要finding后发行实际接受记录并核当前/无Git正负
+精确身份/路径提案与包外预期信任先提交双审；零必要finding后单独记录身份发行/
+路径激活，再发行实际接受记录并核当前/无Git正负
 例，收口实际状态、偏差/风险，提交精确最终candidate并双审。最终组合与已测快照
 一致才推送当前origin同分支（非force），核HEAD/tracking/FETCH_HEAD/实际remote与
 0/0。所有自有进程/SSH结束。默认最多两轮集中返修，重大反证立即重审；必要finding
@@ -71,7 +103,9 @@ record非成员。完整accepted r29在当前仍验证，原Contract显式锁与
 ## Rollback、偏差与剩余风险
 
 Rollback按独立授权显式选择并验证旧不可变包，以新提交记录，不改写历史或删除旧
-接受。初始无偏差。正式接受只关闭r30架构接受：两级Grant唯一writer/计划target/
+接受。首轮预核发现R4身份发行/路径激活前置未列明，
+已在发行接受记录之前补齐计划与预案，不改原规范内容；记为一轮集中修正。
+正式接受只关闭r30架构接受：两级Grant唯一writer/计划target/
 current来源规则可供后继编码；真实actor/issuer认证、current与消费竞态、完整来源
 闭包/Grant运行场景、Approval-use owner/key、Credential、C2/U2/C3及C4–C7仍未证。
 当前Contract固定r29，不以接受新架构自动扩张既有测试证明。验证和审查结果后续补记。

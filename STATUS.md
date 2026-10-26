@@ -1,10 +1,13 @@
 # Veronica 项目状态
 
 [CT159 r30 Blueprint正式接受](plans/CT159_R30_BLUEPRINT_ACCEPTANCE.md)
-`in_progress / r30-acceptance-trust-review`：所有者已授权独立正式接受，当前先固定
-包外预期绑定并审查；尚未发行r30接受记录，当前架构选择仍见下方r29，Contract
+`in_progress / r30-identity-and-trust-review`：所有者已授权独立正式接受，当前先固定
+包外预期绑定及R4身份/路径预案并审查；身份发行/路径激活与接受记录分别执行。
+尚未执行这两动作，当前架构选择仍见下方r29，Contract
 锁保持。下列预期由主会话按所有者委托从已选候选原稿独立固定，消费时不能从
-待信任记录中读取预期；精确双审通过后才发行该记录，不据校验成功推导接受授权。
+待信任记录中读取预期；精确双审通过后，先依本次所有者委托单独发行r30与ADR-BP03-001-R2身份、
+激活[计划完整列明的16原路径](plans/CT159_R30_BLUEPRINT_ACCEPTANCE.md)，沿用原protocol/
+声明和字节，再独立发行该接受记录。不追认CT158已发行；不据校验成功推导接受授权。
 
 | r30发行前独立预期 | 精确绑定 |
 |---|---|

@@ -1,8 +1,9 @@
 # 实施切片计划索引
 
 [CT159 r30 Blueprint正式接受](CT159_R30_BLUEPRINT_ACCEPTANCE.md)
-`in_progress / r30-acceptance-trust-review`：已核正式接受与包外信任边界，先独立固定
-预期绑定、精确双审后发行记录；保持r30内容和当前Contract r29锁。真实Grant、
+`in_progress / r30-identity-and-trust-review`：已核正式接受与包外信任边界，先独立固定
+预期绑定及R4身份/路径预案；精确双审后先单独发行身份/激活路径，再另行发行
+接受记录。保持r30内容和当前Contract r29锁。真实Grant、
 C2/U2/C3及更高成熟度不随架构接受关闭。
 
 [CT158 两级Grant归属的Blueprint候选](CT158_GRANT_AUTHORITY_BLUEPRINT_CANDIDATE.md)

@@ -30,9 +30,9 @@ Veronica 遵守 Blueprint -> Contract -> Application 的单向权威顺序：Blu
 revision-scoped `ACCEPTANCE_RECORD` 从该 package 路径解析；显式选择与包外独立信任
 绑定以 [STATUS.md](STATUS.md) 为准。架构接受不证明真实 Grant、认证、current、创建／
 撤销竞态或物理 fencing 已实现。C1 已选择完整 r30 设计输入，差异与后继见
-[输入核定](plans/contract_foundation/R30_INPUT_DELTA.md)；现有 C2 CSV／C3 机器接口仍锁
-r29，其他候选保原 r27／r28 等输入。后继须逐义务核定来源与依赖后实施，不能自动
-升级机器锁或改标旧通过。
+[输入核定](plans/contract_foundation/R30_INPUT_DELTA.md)；原 C2 二十份 CSV 和 C3 机器接口仍保 r29，
+另有[两级 Grant 的有限 r30 追溯](plans/contract_foundation/GRANT_DELTA_TRACE.md)；其他候选保原
+r27／r28 等输入。后继须按所列未决来源与依赖实施，不能自动升级机器锁或改标旧通过。
 
 根 README 只保留项目介绍、导航和总体边界，不定义事实字段、状态机、CAS、Gate 输入或兼容承诺。
 架构接受不代表 Contract、Application、Kernel freeze 或生产验收通过。当前进度和开放风险以

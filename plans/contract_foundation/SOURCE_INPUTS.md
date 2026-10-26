@@ -6,6 +6,15 @@
 按其原r29输入解释，不能因新C1选择而改标。r30全源分解/重定位及实际producer/
 source/current证明尚未交付，C2/U2/C3及[收口板](CONTRACT_CLOSEOUT.md)C4–C7保持开放。
 
+## r30 Grant原子追溯与实际未证来源
+
+[CT161](../CT161_R30_GRANT_ATOMIC_TRACE.md)新增[两Grant独立r30追溯](GRANT_DELTA_TRACE.md)：
+102个选定源单位、241条字段/守卫/原子成员等条目、238条未执行case要求。原20CSV与
+实际Environment loader仍原r29，不以原source字符串或新逻辑owner定位产生真实许可。
+本片分开fact writer、original source owner/待证来源、enforcer与三阶段/current guard；
+实际商业issuer-current、BP01 proposal/创建来源、actor/reader认证、BP02/原policy及
+跨owner排序仍须C3/App证明。case/关系检查不是Grant运行/Conformance/Gate结果。
+
 ## 当前设计选择与既有候选的边界
 
 r30已明确两Grant的BP03 producer、独立key/current及计划身份创建顺序；C1选择只
@@ -15,9 +24,9 @@ r30已明确两Grant的BP03 producer、独立key/current及计划身份创建顺
 改issuer标签或revision常量跳过新来源/字段/时态/consumer/case；也不能把“该旧
 实现producer未定”误读为r30规范仍未分配。原来源审计见[Grant审计](GRANT_AUTHORITY.md)。
 
-下一片先对r30 BP03两Grant增量逐叶追溯，明确BP01 planned proposal/实际创建绑定、
-商业issuer-current及其他原owner source和阶段证明；之后另派机器消息/producer/
-current/消费实现。Approval-use原子key、Credential、Memory/Provider及C3完整闭包
+r30 BP03两Grant增量已在CT161作有限逐叶追溯；BP01 planned proposal/实际创建绑定、
+商业issuer-current及其他原owner source/阶段证明仍待实际接口。下一片另核r30原生
+Grant内容/来源读取候选与当前知识边界，再逐步接实际producer/current/消费。Approval-use原子key、Credential、Memory/Provider及C3完整闭包
 未因本片关闭。下述CT151–157的编码/测试范围仍为各自原r29快照，不是r30通过结果。
 
 CT160完整输入选择与差异分派已接受；当前/无Git包接受消费及完整15/60/110/13路径

@@ -41,8 +41,9 @@ actor认证、producer服务或已执行case**。解析r30不读r29包/Git；比
 
 ## 需要后继落实的语义差异
 
-下方D标签只是本页管理行号；源节在r30，summary不能替代完整原文。每行仍待C2
-逐叶定位/双向追溯、C3/4类型与实现、C6真实同输入case；这里不宣称义务已关闭。
+下方D标签只是本页管理行号；源节在r30，summary不能替代完整原文。CT161已将
+BP03两Grant及其直接跨域接口建立[有限逐叶反查](GRANT_DELTA_TRACE.md)；这不代表
+每个D行全部跨域来源已重定位，也不关闭C3/4实现或C6真实同输入case。
 
 | 差异与r30原文入口 | 原owner、consumer及后继责任 |
 |---|---|
@@ -82,11 +83,11 @@ member04行142，在r30落到新Grant段；旧R1相关source也不是R2的新来
 
 ## 后继顺序与退出边界
 
-下一有限片先以本页差异为范围，为BP03两Grant新增/变更规则建立r30原子source→
-owner/field/current/predicate→BP01/实际consumer→正/负/unknown case的双向追溯，
-并显式登记BP00/BP01/BP05交叉来源待对齐；不得只移动旧CSV行号。其余同义域再按
-真实源逐项重定位/复用，C2/U2整体不提前接受。缺架构含义返Blueprint，不能用
-codec/fixture假造planned proposal或issuer-current来源。
+[CT161](../CT161_R30_GRANT_ATOMIC_TRACE.md)按本页差异，给BP03两Grant及直接接口
+建立独立r30 source→owner/field/current/predicate→consumer→case反查，含完整R2和
+member11原case行，全部case未执行。原20CSV/旧行号仍保持r29；BP00/BP01/BP05及
+其他域未在本片完整更新的来源/consumer仍须逐项核定/复用。C2/U2不因此整体接受，
+缺真实source或阶段proof不能靠fixture构造/Boolean替代。
 
 只有输入/原owner/阶段与验证可证明后，才另派有限Grant消息/producer/source-cut/
 current和消费实现；每个实际对外副作用边界继续独立核真实源。Approval-use原子key、

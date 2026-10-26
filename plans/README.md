@@ -1,9 +1,11 @@
 # 实施切片计划索引
 
 [CT153 Environment的Contract原生内容cut](CT153_CONTRACT_SOURCE_CONTENT_CUT.md)
-`in_progress / contract-source-content-cut`：定义单一未发行ContractRevision内容候选，
-校验完整已声明成员与精确r29/ADR并接入Environment的immutable cut消费。无现存真实
-签发来源，不能关闭实际required/传递闭包、认证/current或C3整体；验证/双审另核。
+`accepted / contract-source-content-cut-baseline`：单一未发行ContractRevision原生内容
+候选、完整已声明成员/精确r29/ADR与Environment immutable cut绑定已接受。当前76/76、
+无Git76/76与完整输入/工具字节检查通过，实质双审各0/0/0，八接口冻结；全部匹配仍
+unresolved。真实required/传递闭包、issuer/current与C2/U2/C3整体/C4–C7保持开放，
+最终状态复核与实际Git同步分别核对。
 
 [CT152 Environment原声明与已声明来源闭包](CT152_ENVIRONMENT_DECLARATION_CLOSURE.md)
 `accepted / environment-declaration-closure-baseline`：声明候选/19字段组、原Ref Digest
@@ -80,9 +82,9 @@ C2／U2仍开放，下一独立计划BP02/BP03，后两分区1,769单位pending�
 当前实施优先级以[Contract收口板](contract_foundation/CONTRACT_CLOSEOUT.md)为准。
 C1的[声明](contract_foundation/CONTRACT_DECLARATION.md)、[110项处置](contract_foundation/CANDIDATE_DISPOSITION.md)
 及[完整源输入](contract_foundation/BLUEPRINT_INPUT_SCOPE.md)是当前设计选择。
-C2的[当前基线与源待办](contract_foundation/ATOMIC_TRACE.md)含已分别接受BP00／BP01／BP02及BP03基础分区基线和已分别接受R1/R2分区；
-下一索引R3及BP04/BP05。C2全域保持in_progress，
-C3–C7保留planned，不自动派发源码写入。
+C2的[当前基线与源待办](contract_foundation/ATOMIC_TRACE.md)含已分别接受的九分区源处置；
+C2全域/U2保持未关闭。C3仅接受有限候选编码/绑定，整体in_progress；C4–C7仍planned，
+后继源码写入须另索引明确输入和所有权的独立计划。
 Q0可独立规划诊断。下方CT140及旧切片的状态／下一步保留各自原范围。
 
 [CT139 清理端点局部接受](CT139_CLEANUP_ENDPOINT_ACCEPTANCE.md)

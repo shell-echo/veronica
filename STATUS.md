@@ -1,9 +1,12 @@
 # Veronica 项目状态
 
 [CT153 Environment的Contract原生内容cut](plans/CT153_CONTRACT_SOURCE_CONTENT_CUT.md)
-`in_progress / contract-source-content-cut`：单一未发行ContractRevision内容候选与精确
-r29/ADR、已声明成员及Environment immutable cut绑定进行中。现无真实签发/reader，
-实际required/传递闭包、认证/current/处理权限和C2/U2/C3整体继续开放。
+`accepted / contract-source-content-cut-baseline`：单一未发行ContractRevision原生内容
+候选已接Environment immutable cut，先核封闭字节/已声明成员及精确r29/有序ADR再求
+自身Digest；Schema fragment目标类型/形状核验，fresh read token独立保留。当前76/76、
+无Git76/76、完整r29/前后admitted工具字节及十四路径检查通过，实质双审各0/0/0，
+八接口冻结。全部匹配仍unresolved；真实签发/reader、实际required/传递闭包、
+认证/current/处理权限和C2/U2/C3整体/C4–C7开放。最终状态复核与Git同步分别核对。
 
 [CT152 Environment原声明与已声明来源闭包](plans/CT152_ENVIRONMENT_DECLARATION_CLOSURE.md)
 `accepted / environment-declaration-closure-baseline`：已交付声明候选/19字段组、原Ref
@@ -68,7 +71,7 @@ C4–C7开放。最终状态复核与真实Git同步分别核对。
 | Blueprint | r29完整15成员／60ADR已接受，精确信任绑定仍见下方专节 | 后继按精确输入消费，不把候选旧锁自动升级 |
 | Contract声明 | [声明](plans/contract_foundation/CONTRACT_DECLARATION.md)、[110项处置](plans/contract_foundation/CANDIDATE_DISPOSITION.md)、[完整源](plans/contract_foundation/BLUEPRINT_INPUT_SCOPE.md)设计已接受 | C2原子追溯→C3规范边／C4迁移→C5闭包→C6完整Conformance→C7实际Gate |
 | C2追溯 | [各域基线及全域处置](plans/contract_foundation/ATOMIC_TRACE.md)：此前八分区保持；BP05的240单位／860行已接受（仅本片），含153未执行case要求。全2,813源处置、源pending=0；C2全域仍in_progress | U2的Memory6／Provider3／approval-use owner/key仍须原owner恢复；下一C3 typed source/current/phase及必要Blueprint澄清 |
-| C3来源接口 | [Environment边界](plans/contract_foundation/SOURCE_INPUTS.md)：声明候选/Digest与完整已声明直接闭包编码已接受；所有结果仍未认证且无正向source结论 | 真实声明认证、实际required/传递闭包、typed cut/原owner current/授权待证 |
+| C3来源接口 | [Environment边界](plans/contract_foundation/SOURCE_INPUTS.md)：声明候选/直接已声明闭包及单一Contract原生内容cut候选编码已接受；所有结果仍未认证且无正向source结论 | 真实声明/来源认证、实际required/传递闭包、其他typed cut/原owner current/授权待证 |
 | Contract候选实现 | 110有限目录及原范围测试；CT56旧55目录／457文件装配保持 | 选择不是r29代码等价或最终成员发行，不累加局部pass |
 | Application | 尚无已通过的输入锁／组件基线 | 可先做Repository规划；实际锁须精确passed ContractArtifactGate，baseline／integration按顺序 |
 | 真实平台／生产 | 仍为有限reference与Fixture，未形成真实集成或生产批准 | 真实issuer／持久事务／物理执行／独立实现与各适用Gate分别兑现 |

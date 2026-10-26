@@ -29,6 +29,9 @@ Environment可提供明确native字节序列，逐源重算ref、拒额外/重�
 前后核验通过。十四路径/链接/真实路径/UTF-8/LF、二十三保留文件、历史tail及
 git diff --check通过。主会话核原目标/原文/全部代码与调用链、测试断言。
 信任反例因外层先拒绝的断言失败已隔离；可定位但非Schema的fragment反例已复现
-并修复target类型/形状检查。失败及补强前结果不计最终通过，精确实质/最终双审待完成。
+并修复target类型/形状检查。失败及补强前结果不计最终通过。精确实质独立authority/
+semantic双审各0/0/0接受本有限切片，均全程只读且自有命令结束；没有开放finding。
+八接口与两端受测字节冻结一致，之后仅六Markdown状态收口，精确最终状态复核及
+非强推送/实际HEAD/tracking/FETCH_HEAD/remote一致性另核。无Scope/输入/依赖漂移。
 未执行真实source/物理/Conformance/Witness/Gate或旧组件全量。C2/U2/C3整体、C4–C7、
 Memory6/Provider3/approval-use原owner阻塞与Application锁均保持开放。

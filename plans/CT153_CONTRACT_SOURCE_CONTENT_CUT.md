@@ -2,7 +2,7 @@
 
 ## 状态、范围与权威输入
 
-`in_progress / contract-source-content-cut`。所有者授权实现、验证、独立双审、提交并
+`accepted / contract-source-content-cut-baseline`。所有者授权实现、验证、独立双审、提交并
 推送。现场branch/HEAD与三棵树已核，baseline锁定于可见执行上下文；tracked/index
 干净，仅原checks保留。主会话唯一writer，独立reviewer只读、不再委派，沿用已确认
 同preset观测限制；不改模型/代理配置。根AGENTS→STATUS→plans索引/本计划→C1
@@ -87,7 +87,9 @@ Application锁继续开放；未上线私有接口无需历史兼容或重复实
 launcher完整精确r29/ADR与接受记录、admitted runtime/八包字节前后核验通过，二十八
 导出文件与当前受测内容一致。十四路径/真实路径/链接/UTF-8/LF、二十三保留文件、
 历史tail与Git检查通过。主会话核原文/全部改动/调用链与断言；未执行真实source、
-平台Conformance/Witness/Gate、物理或旧组件全量。精确实质独立双审待完成。
+平台Conformance/Witness/Gate、物理或旧组件全量。精确实质独立双审各0/0/0，接受
+本有限候选编码与Environment绑定；八接口与两端受测字节冻结一致，之后仅六Markdown
+状态收口，精确最终复核与实际非强推送/四ref同源一致性另核。必要审查无开放finding。
 
 初版75项通过后，新增接受信任反例因外层固定选择先拒绝而断言失败，已隔离外层
 选择以核原生记录比对；失败未计通过。主会话另复现可定位到非Schema片段的缺口，

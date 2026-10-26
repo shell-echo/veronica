@@ -1,5 +1,6 @@
 # 当前 C2 各域分解基线与源待办
 
+当前BP05由[CT150计划](../CT150_BP05_ACCEPTANCE_ATOMIC_TRACE.md)管理，`in_progress / bp05-atomic-trace`；
 当前BP04由[CT149计划](../CT149_BP04_RELIABILITY_ATOMIC_TRACE.md)管理，`accepted / bp04-atomic-baseline`；
 BP03R3由[CT148计划](../CT148_BP03R3_CONTENT_SAFETY_ATOMIC_TRACE.md)管理，`accepted / bp03r3-atomic-baseline`；
 BP03R2由[CT147计划](../CT147_BP03R2_PRIVACY_LIFECYCLE_ATOMIC_TRACE.md)管理，`accepted / bp03r2-atomic-baseline`；
@@ -32,18 +33,20 @@ typed operation允许关系及完整禁边差集的要求；不能将这些不�
 | BP03R2 member06／4ADR | 148单位已接受：95 mapped、51 metadata、2 context；680追溯行含37待执行case要求，修正精确双审各0/0/0 | 四producer/source、profile/物理coverage来源及首发/阶段适用性待C3核，不补writer或未来输出 |
 | BP03R3 member07／4ADR | 243单位已接受：174 mapped、62 metadata、7 context；890行含30待执行case，修正版精确双审各0/0/0 | 九producer/source、四source proof与一phase DAG待C3核，不补issuer或未来输出 |
 | BP04 member08／11ADR | 342单位已接受：192 mapped、135 metadata、15 context；818行含66未执行case（56领域／10非平台实验），修正版精确双审各0/0/0 | 4来源映射、8source proof、5阶段适用性待C3核，物理write前置保持 |
-| BP05 | 240源单位pending | 独立分解Witness／Gate／freeze／后继成熟度及适用性，不由本片代发 |
+| BP05 member10/11/12／4ADR | 240单位已处置：161 mapped、75 metadata、4 context；799行含153未执行case要求，待精确双审 | 4来源映射、8source proof、7阶段适用性待C3核；九subject／十三Gate／八freeze前置不混同 |
 
-其余共240单位尚待处理，包含结构／metadata，不能称为240项未实现功能。全域
-义务总量尚未形成。原C2退出条件保持：全部规范源有据分解、双向关联与缺项分派完整，
-再接受C2；当前只推进已分别核验的分区。本片之后固定为BP05独立切片，
-需要架构意义决定的行单独阻塞，不以继续追加局部功能绕开。
+全2,813源审阅单位已有处置，源待分解0；这只完成防漏导航与来源关联，不能按行数
+推唯一规范义务总量、功能进度或语义闭包。BP05本片待审；C2整体／U2保持in_progress／
+未关闭，Memory6、Provider3与approval-use原子owner/key须按原owner恢复。其余各域
+source/proof/phase待C3核：已有源可证明的规范化，需新增架构含义则返原Blueprint。
+下一独立计划优先C3及必要owner澄清，C4–C7另兑现，不再追加无据源分区或局部模型。
+以下旧分区段落保留各自交付范围与当时后继，当前全域状态以本节和收口板为准。
 
 ## 表与双向读取
 
 | 资产 | 内容与用途 |
 |---|---|
-| [source backlog](traceability/source_backlog.csv) | 全部2,813单位；BP00／BP01／BP02／BP03基础／R1／R2／R3／BP04明确处置及BP05 pending，完整自包含后继清单 |
+| [source backlog](traceability/source_backlog.csv) | 全部2,813单位／九分区均有处置；源pending=0，明确缺口分派仍不等于C2全域语义退出 |
 | [BP01 source](traceability/bp01_sources.csv) | member02／10ADR的248单位与义务的正向关联、结构／上下文理由 |
 | [BP01 obligations](traceability/bp01_obligations.csv) | 独立字段／谓词／禁止／co-commit不变量和case意图，各自source、owner、consumer及后继 |
 | [BP00 source](traceability/bp00_sources.csv) | member00／member01／README／9项有效BP00 ADR及本地声明metadata共796单位的正向处置 |
@@ -60,7 +63,9 @@ typed operation允许关系及完整禁边差集的要求；不能将这些不�
 | [BP03R3 obligations](traceability/bp03r3_obligations.csv) | 四原authority、精确字段/current/type/phase、单向消费和待执行case；来源/DAG证明仍待核 |
 | [BP04 source](traceability/bp04_sources.csv) | member08与11项BP04 ADR的342源单位及逐源处置 |
 | [BP04 obligations](traceability/bp04_obligations.csv) | append/current、各原writer/本地事务、可靠性/运维/实际端点和未执行case，来源与阶段证明保持开放 |
-| [surface review](traceability/surface_review.csv) | 全部A01–A08／B00–B20逐面分别反查BP00／BP01／BP02／BP03基础／R1／R2／R3／BP04义务及仍未覆盖分区，不标任何完整表面已通过 |
+| [BP05 source](traceability/bp05_sources.csv) | member10/11/12与四项ADR的240单位及逐源处置 |
+| [BP05 obligations](traceability/bp05_obligations.csv) | 799行：Witness、typed subject／Environment／Gate／Evidence、freeze／Evaluation／Approval及未执行case；来源／阶段缺口仍开放 |
+| [surface review](traceability/surface_review.csv) | 全部A01–A08／B00–B20逐面分别反查九分区来源subset，源待分解0，不标任何完整表面实现或通过 |
 
 所有CSV为UTF-8／LF、标准带表头格式，多值以`|`分隔。unit／obligation本地ID仅是
 Repository行标签，不是规范identity、fact owner或新的闭合Schema。原文位置相对
@@ -83,9 +88,10 @@ publication intent、Handoff wait或首次ownership都不能被要求在该首�
 一项字段绑定／条件／禁止为一行，多个事务输出分别追溯，另有共同提交／失败无写入
 不变量。原成员与ADR的相同语义以多来源关联；source引用是联合语义追溯，不代替
 机器proof。surface使用C1 A/B标签；每个原事实仍归accepted owner，不按路由合并writer。
-仅future TF00/App非平台实验/技术比较使用Repository标记`surfaces=none`，表示无运行时
-Contract consumer，不是新A/B面或平台N/A。此类行仍有完整source关联，明确followup
-独立非权威实验计划，不进29面反查，也不能当C6/Gate必跑或passed。
+future TF00/App非平台实验/技术比较，以及明确Repository/Blueprint内容审阅职责，使用
+Repository标记`surfaces=none`，表示无运行时Contract consumer，不是新A/B面或平台N/A。
+这些行仍有完整source关联；实验followup为独立非权威计划，内容审阅不发行平台事实，
+均不进29面运行时反查，也不能当可执行C6/Gate必跑或passed。
 
 Conversation身份／可见性record与message author/actor按其各自载体生成／校验，首次
 创建不要求Conversation current已存在；命令idempotency/payload是本次命令参数。
@@ -111,6 +117,56 @@ case列均为**未执行的用例意图**，不是现存fixture、测试结果�
 各type有限phase域减去18行允许关系给出；record-progress必须同phase，Handoff按两事实
 parent／direct-child关系计算，resume的ready／waiting分支另受原wait义务约束。不将
 一个unlisted-edge规则复制成数百个“新义务”，C6须真正实例化并执行全部差集反例。
+
+## BP05 Witness、typed Gate与成熟度边界
+
+本片240源（member10 36、member11 109、member12 43、四ADR各13）产生799追溯行，
+161源mapped、75metadata、4context；含153未执行case设计。4行仅Repository内容
+审阅职责，surfaces=none，不是运行时consumer或平台Evidence。双源同义KernelBaseline
+字段合并关联，不重复生成新义务；来源分段和追溯行不作为唯一规范atom计数。
+
+Scenario只发设计／fixture约束，Applicability给精确subject/scenario/accepted target的
+required/not-applicable/unresolved total mapping；11覆盖行不是永久scenario enum。实际
+execution与逐branch verdict不能由expected outcome或多数覆盖，重复运行有新identity。
+每Kernel及每nonempty exact公开target分别需两真实独立实现；reference、mock、replay、
+同state engine包装不能凑数。零公开target只零extension行，不豁免Kernel或八freeze前置。
+
+GateSubject为九branch封闭union，各自原content issuer／canonical closure先核，再核
+applicability；Environment不是第十branch。十三Gate的subject、逐输入及结果用途分别
+追溯。Environment Authority仅发声明，不创造物理/config事实；各implementation测试
+环境可各自精确绑定并比较共同条件，正式deployment/evaluation绑定同exact正式环境
+和complete activation set。known drift或未知current不得靠旧Digest绕过。
+
+Gate Definition、Applicability、definition指定Result Authority与Evidence Trust各有边界；
+collector只发自己的collection observation。EvidenceManifest/Bundle按实际producer/source/
+execution及合法handling/export/retention在自身phase绑定，不预存自己未来ResultDigest。
+Evidence、subject和GateResult独立核，failed/unknown不被aggregate隐藏。各type首发／
+replacement/current只按原源明示规则，不因immutable就给Scenario/Profile/Definition强加
+统一CAS。删除／不可达／不可信proof停未来消费，不能以selfsignature或曾经存在代证。
+
+KernelBaseline保持lifecycle-neutral，八current passed精确typed predecessor对应自身引用；
+KernelFreezeGate passed只取得独立freeze决定资格。决定、精确public binding及publication
+intent由原KernelFreeze Authority本地共提交，再经BP04/BP02治理消费；零target零binding。
+资格、test admission／activation、formal admission／activation与production按阶段分离，
+test不等待formal/freeze造成循环。rollback不复活旧grant，不扩大稳定surface支持承诺。
+
+EvaluationProfile在执行前固定输入、阈值、repeat/seed等policy，执行后才有实际metrics／
+Evidence／Decision；product EvaluationGate不是所有Gate通用assessment execution。
+Evaluation非KernelFreeze前置，只在freeze/formal/deployment后供ProductionReadiness；
+readiness另需同exact环境／activation／current Evidence。readiness不是traffic，独立current
+ProductionApproval只授bounded平台scope，商业与逐operation BP03许可仍由各原owner核。
+
+4项producer/source待C3先核完整原源：实际Witness execution/verdict、Evidence装配、具体
+evaluator／threshold／repeat policy值、稳定support/compatibility声明载体。8项proof逐行
+对应typed subject、Witness观察、两真实实现、Environment、Result issuer/trust、Evidence
+closure、freeze publication、Evaluation与production输入。7项phase针对Scenario/Profile/
+Definition、设计与执行、Evidence/Result、test/formal、Baseline/freeze、Evaluation及approval。
+这些pending只阻受影响positive；需新owner或架构含义必须返原Blueprint，不能补Boolean。
+
+Workspace/cleanup案例仍由member02/04/08原writer处理，BP05不发Lease、fence或实际effect。
+29面增加BP05独立来源subset，旧八分区及C1十九文件保持；不把上述观察义务强加每runtime
+请求。全源处置完成后C2/U2仍开放，下一C3及必要原Blueprint恢复，见[CT150复核](CT150_REVIEW.md)。
+case、组件、Conformance、Gate、真实Witness、生产与性能本片均未执行。
 
 ## BP04 可靠性、运维与受保护实际执行边界
 

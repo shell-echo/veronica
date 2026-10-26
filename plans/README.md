@@ -1,9 +1,11 @@
 # 实施切片计划索引
 
 [CT155 Contract读取上下文](CT155_CONTRACT_READ_CONTEXT.md)
-`in_progress / contract-read-context`：显式actor/destination/representation绑定原owner
-读取请求，拒绝/未知与引用范围先于原内容解析。仅候选协议，真实认证/current合法
-读取/独立handling与最终授权、actual closure及C2/U2/C3整体仍未证。
+`accepted / contract-read-context-baseline`：显式actor/destination/representation与
+来源请求绑定及负面/未知/引用范围先于原内容解析已接受。当前105/105、无Git105/105
+及完整输入/前后工具检查通过，实质双审各0/0/0，十接口冻结；完整匹配仍未认证/
+unresolved。真实身份/current合法读取、独立handling/最终授权、actual closure及
+C2/U2/C3整体/C4–C7保持开放；最终状态复核与实际Git同步另核。
 
 [CT154 Contract原owner来源读取](CT154_CONTRACT_SOURCE_OWNER_READ.md)
 `accepted / contract-source-owner-read-baseline`：独立来源读取候选与Environment绑定

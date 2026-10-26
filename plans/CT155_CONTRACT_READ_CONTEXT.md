@@ -2,7 +2,7 @@
 
 ## 状态、范围与输入
 
-`in_progress / contract-read-context`。所有者授权核缺口、有限计划、实现、验证、独立
+`accepted / contract-read-context-baseline`。所有者授权核缺口、有限计划、实现、验证、独立
 双审、提交并推送。branch/HEAD与三棵树已核，execution baseline锁于可见任务上下文；
 tracked/index干净，仅原checks保留。主会话唯一writer，独立reviewer只读、不再委派，
 沿用已确认同preset观测限制，不改代理/模型/权限配置。
@@ -102,5 +102,7 @@ destination/表示的旧响应拒绝，完整匹配仍unverified/unresolved与�
 两端launcher完整精确r29/有序ADR/接受记录和admitted runtime/八包字节前后核验
 通过，三十导出文件与当前受测内容逐字一致。十六路径/真实路径/链接/UTF-8/LF、
 二十三保留文件、历史tail与Git检查通过。主会话核原文/全部改动/调用链/单fault，
-精确实质独立双审待完成。原顺序缺口已复现；无Scope/输入/依赖漂移或隐藏失败。
+精确实质独立双审各0/0/0接受本有限切片，无开放finding；十接口与两端受测字节
+冻结一致，之后仅六Markdown状态收口，精确最终状态复核与实际非强推送/四ref
+同源核对另行完成。原顺序缺口已复现；无Scope/输入/依赖漂移或隐藏失败。
 未执行真实身份/reader/handling/最终授权/Conformance/Witness/Gate或物理测试。

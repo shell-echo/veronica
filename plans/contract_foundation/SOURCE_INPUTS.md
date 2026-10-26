@@ -6,7 +6,7 @@
 
 ## 当前声明候选与内部直接闭包
 
-[CT155](../CT155_CONTRACT_READ_CONTEXT.md)推进ContractReadContext候选：调用方显式
+[CT155](../CT155_CONTRACT_READ_CONTEXT.md)已接受有限ContractReadContext候选：调用方显式
 传tenant_principal actor完整lineage、同Tenant principal接收方和source_reference/
 canonical_content请求表示；同Tenant不代表可读他人数据，不支持其他actor分支。
 来源请求/响应Digest同时绑定该context与原完整Environment Query，不能跨actor/
@@ -15,6 +15,8 @@ native字节；仅引用范围或缺context不进入内容解析，无生产默�
 此处未实现受保护reader或真实材料释放；context及reported_allowed均不证明身份/
 handling/最终授权/current。原DataHandlingDecision与BP03最终操作授权分别缺真实
 输入，不能由简化决定合并，真实required/传递闭包与C3整体/后继仍开放。
+当前105/105、独立无Git105/105、精确r29/前后admitted工具字节及十六路径检查通过，
+实质独立双审各0/0/0；十接口受测字节冻结，只接受候选context/绑定/解析前置。
 
 [CT154](../CT154_CONTRACT_SOURCE_OWNER_READ.md)已接受单一ContractRevision原owner来源
 读取候选：独立请求绑定完整Environment Query Digest（含phase/admission/scope/purpose/

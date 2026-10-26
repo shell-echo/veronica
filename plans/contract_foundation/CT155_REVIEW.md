@@ -30,5 +30,7 @@ actor、destination与请求表示，完整绑定原source request，负面/未�
 有序ADR/独立接受记录、admitted runtime/八包字节前后核验通过，三十导出文件逐字
 一致。十六路径/真实路径/链接/UTF-8/LF、二十三保留文件、历史tail与git diff --check
 通过；主会话核原文/所有改动/调用链/断言。已复现的解析前置缺口已修正，无Scope/
-输入/依赖漂移或隐藏失败；精确实质与最终独立双审待完成。不称实际认证、授权、
-reader、Conformance/Witness/Gate或物理测试。
+输入/依赖漂移或隐藏失败；精确实质独立authority/semantic各0/0/0接受本有限切片，
+均全程只读且自有命令结束，无开放finding。十接口与当前/无Git受测字节冻结一致，
+之后仅六Markdown状态收口，再核精确最终提交与非强推送/实际四ref一致性。不称
+实际认证、授权、reader、Conformance/Witness/Gate或物理测试。

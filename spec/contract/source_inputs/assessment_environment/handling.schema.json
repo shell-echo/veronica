@@ -356,7 +356,7 @@
         "classifier_policy": {
           "oneOf": [
             {
-              "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/FactRef"
+              "$ref": "#/$defs/PolicyVersionCandidate"
             },
             {
               "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/Gap"
@@ -366,7 +366,7 @@
         "class_registry": {
           "oneOf": [
             {
-              "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/FactRef"
+              "$ref": "#/$defs/PolicyVersionCandidate"
             },
             {
               "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/Gap"
@@ -436,9 +436,6 @@
             }
           ]
         },
-        "classifications": {
-          "$ref": "#/$defs/ClassificationSequence"
-        },
         "evaluation": {
           "enum": [
             "reported_allowed",
@@ -451,14 +448,36 @@
         },
         "cut_token": {
           "$ref": "#/$defs/Cut"
+        },
+        "classification_snapshot": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ClassificationSequence"
+            },
+            {
+              "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/Gap"
+            }
+          ]
+        },
+        "classification_dependency": {
+          "enum": [
+            "reported_dependent",
+            "reported_independent",
+            "unknown"
+          ]
+        },
+        "source_binding": {
+          "$ref": "#/$defs/PredicateSourceBinding"
         }
       },
       "required": [
         "reference",
-        "classifications",
         "evaluation",
         "status",
-        "cut_token"
+        "cut_token",
+        "classification_snapshot",
+        "classification_dependency",
+        "source_binding"
       ],
       "additionalProperties": false
     },
@@ -484,9 +503,6 @@
             }
           ]
         },
-        "classifications": {
-          "$ref": "#/$defs/ClassificationSequence"
-        },
         "evaluation": {
           "enum": [
             "reported_allowed",
@@ -499,14 +515,36 @@
         },
         "cut_token": {
           "$ref": "#/$defs/Cut"
+        },
+        "classification_snapshot": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ClassificationSequence"
+            },
+            {
+              "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/Gap"
+            }
+          ]
+        },
+        "classification_dependency": {
+          "enum": [
+            "reported_dependent",
+            "reported_independent",
+            "unknown"
+          ]
+        },
+        "source_binding": {
+          "$ref": "#/$defs/PredicateSourceBinding"
         }
       },
       "required": [
         "reference",
-        "classifications",
         "evaluation",
         "status",
-        "cut_token"
+        "cut_token",
+        "classification_snapshot",
+        "classification_dependency",
+        "source_binding"
       ],
       "additionalProperties": false
     },
@@ -529,9 +567,6 @@
             }
           ]
         },
-        "classifications": {
-          "$ref": "#/$defs/ClassificationSequence"
-        },
         "evaluation": {
           "enum": [
             "reported_allowed",
@@ -544,14 +579,36 @@
         },
         "cut_token": {
           "$ref": "#/$defs/Cut"
+        },
+        "classification_snapshot": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ClassificationSequence"
+            },
+            {
+              "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/Gap"
+            }
+          ]
+        },
+        "classification_dependency": {
+          "enum": [
+            "reported_dependent",
+            "reported_independent",
+            "unknown"
+          ]
+        },
+        "source_binding": {
+          "$ref": "#/$defs/PredicateSourceBinding"
         }
       },
       "required": [
         "reference",
-        "classifications",
         "evaluation",
         "status",
-        "cut_token"
+        "cut_token",
+        "classification_snapshot",
+        "classification_dependency",
+        "source_binding"
       ],
       "additionalProperties": false
     },
@@ -577,9 +634,6 @@
             }
           ]
         },
-        "classifications": {
-          "$ref": "#/$defs/ClassificationSequence"
-        },
         "evaluation": {
           "enum": [
             "reported_allowed",
@@ -592,14 +646,36 @@
         },
         "cut_token": {
           "$ref": "#/$defs/Cut"
+        },
+        "classification_snapshot": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ClassificationSequence"
+            },
+            {
+              "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/Gap"
+            }
+          ]
+        },
+        "classification_dependency": {
+          "enum": [
+            "reported_dependent",
+            "reported_independent",
+            "unknown"
+          ]
+        },
+        "source_binding": {
+          "$ref": "#/$defs/PredicateSourceBinding"
         }
       },
       "required": [
         "reference",
-        "classifications",
         "evaluation",
         "status",
-        "cut_token"
+        "cut_token",
+        "classification_snapshot",
+        "classification_dependency",
+        "source_binding"
       ],
       "additionalProperties": false
     },
@@ -615,7 +691,7 @@
         "policy": {
           "oneOf": [
             {
-              "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/FactRef"
+              "$ref": "#/$defs/PolicyVersionCandidate"
             },
             {
               "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/Gap"
@@ -866,6 +942,85 @@
         "cut_token"
       ],
       "additionalProperties": false
+    },
+    "PolicyVersionCandidate": {
+      "allOf": [
+        {
+          "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/FactRef"
+        },
+        {
+          "not": {
+            "properties": {
+              "type": {
+                "enum": [
+                  "DataHandlingDecision",
+                  "DataClassificationDecision",
+                  "PrivacyBasisDecision",
+                  "ConversationPrivacyAccessDecision",
+                  "MemoryPrivacyUseDecision",
+                  "DataRetentionDecision",
+                  "DataHoldDecision",
+                  "SemanticDeletionDecision",
+                  "DeletionCompletionDecision",
+                  "ExportEligibilityDecision",
+                  "ContentSafetyDecision",
+                  "ContentInterpretationSafetyDecision",
+                  "SkillSafetyDecision",
+                  "ArtifactScanDecision",
+                  "OperationAuthorizationDecision",
+                  "MinimumTestAdmissionDecision",
+                  "ApprovalDecision",
+                  "CredentialGrantDecision"
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    "PredicateSourceBinding": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "full_sequence"
+            },
+            "sequence": {
+              "$ref": "#/$defs/ClassificationSequence"
+            }
+          },
+          "required": [
+            "kind",
+            "sequence"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "applicable_refs"
+            },
+            "references": {
+              "type": "array",
+              "items": {
+                "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/FactRef"
+              },
+              "minItems": 0,
+              "maxItems": 16
+            }
+          },
+          "required": [
+            "kind",
+            "references"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/Gap"
+        }
+      ]
     }
   },
   "oneOf": [

@@ -113,23 +113,23 @@ class HandlingTests(unittest.TestCase):
             elif fault=='class_version':b['classifications'][0]['decision']['identity']['revision']='changed'
             else:b['classifications'][0]['outputs'][0]['identity']['local_identity']='changed-output'
             if fault!='policy':
-                for entries in b['predicates'].values():entries[0]['classifications']=copy.deepcopy(b['classifications'])
+                f.sync_classifications(b)
             with self.assertRaisesRegex(c.Rejection,'handling-basis-binding'):self.assess(*args)
 
     def test_declared_policy_order_is_preserved_not_replaced_by_json_sort(self):
         args=list(self.fixture());b=args[5];first=b['classifications'][0];first['decision']['identity']['local_identity']='z-first'
         second=copy.deepcopy(first);second['decision']['identity']['local_identity']='a-second';b['classifications']=[first,second]
-        for entries in b['predicates'].values():entries[0]['classifications']=copy.deepcopy(b['classifications'])
+        f.sync_classifications(b)
         self.assertEqual(c.decode(c.encode(b,'HandlingBasis'),'HandlingBasis')['classifications'][0]['decision']['identity']['local_identity'],'z-first')
         h=f.decision(b);read=f.current(b,h)
         changed=copy.deepcopy(b);changed['classifications'].reverse()
-        for entries in changed['predicates'].values():entries[0]['classifications']=copy.deepcopy(changed['classifications'])
+        f.sync_classifications(changed)
         with self.assertRaisesRegex(c.Rejection,'handling-basis-binding'):self.assess(*args[:5],changed,h,read)
 
-    def test_predicates_require_same_complete_classification_sequence_outputs_and_coverage(self):
+    def test_consumer_snapshots_require_expected_sequence_outputs_and_coverage(self):
         for group in ('privacy','lifecycle','export','content_safety'):
             for fault in ('missing','output','source','representation'):
-                b=self.fixture()[5];classes=b['predicates'][group][0]['classifications']
+                b=self.fixture()[5];classes=b['predicates'][group][0]['classification_snapshot']
                 if fault=='missing':classes.pop()
                 elif fault=='output':classes[0]['outputs'][0]['identity']['local_identity']='other-class'
                 elif fault=='source':classes[0]['source']['digest']='sha256:'+'0'*64
@@ -145,15 +145,14 @@ class HandlingTests(unittest.TestCase):
             elif fault=='class_owner':b['classifications'][0]['decision']['authority']='Data Handling Authority'
             elif fault=='class_revision':del b['classifications'][0]['decision']['identity']['revision']
             else:b['predicates']['privacy'][0]['reference']['authority']='Data Handling Authority'
-            for entries in b['predicates'].values():
-                for p in entries:p['classifications']=copy.deepcopy(b['classifications'])
+            f.sync_classifications(b)
             with self.assertRaises(c.Rejection):c.encode(b,'HandlingBasis')
 
     def test_unresolved_classification_has_empty_outputs_and_current_unknown_stops(self):
         b=self.fixture()[5];b['classifications'][0]['outcome']='unresolved'
         with self.assertRaisesRegex(c.Rejection,'handling-classification-output'):c.encode(b,'HandlingBasis')
         b['classifications'][0]['outputs']=[]
-        for entries in b['predicates'].values():entries[0]['classifications']=copy.deepcopy(b['classifications'])
+        f.sync_classifications(b)
         args=list(self.fixture());args[5]=b;args[6]=f.decision(b);args[7]=f.current(b,args[6]);self.no_parse(args,'handling-inputs-unresolved')
 
     def test_policy_and_registry_gaps_are_not_inapplicable_or_known_registry(self):
@@ -162,7 +161,7 @@ class HandlingTests(unittest.TestCase):
             if fault=='policy':b['policy']={'gap':'original policy issuer/key not selected'}
             else:
                 b['classifications'][0]['class_registry' if fault=='registry' else 'classifier_policy']={'gap':'not obtained'}
-                for entries in b['predicates'].values():entries[0]['classifications']=copy.deepcopy(b['classifications'])
+                f.sync_classifications(b)
             args[6]=f.decision(b);args[7]=f.current(b,args[6]);self.no_parse(args,'handling-inputs-unresolved')
 
     def test_unknown_or_denied_predicate_is_not_silently_not_applicable(self):
@@ -242,5 +241,46 @@ class HandlingTests(unittest.TestCase):
         with patch.object(c,'_source_contents',side_effect=AssertionError('premature native parse')):
             with self.assertRaisesRegex(c.Rejection,'handling-declared-cut-binding'):
                 self.assess(q,r,d,raw,ctx,None,None,read)
+
+    def test_known_downstream_decisions_cannot_fill_policy_or_registry_roles(self):
+        for position in ('policy','classifier_policy','class_registry'):
+            for kind,owner in [('DataHandlingDecision','Data Handling Authority'),('DataClassificationDecision','Data Classification Authority'),('ContentSafetyDecision','Content Safety Authority'),('OperationAuthorizationDecision','BP03 Authorization Authority')]:
+                b=self.fixture()[5];wrong=ref(kind,owner,'downstream-decision')
+                if position=='policy':b['policy']=wrong
+                else:b['classifications'][0][position]=wrong;f.sync_classifications(b)
+                with self.assertRaises(c.Rejection):c.encode(b,'HandlingBasis')
+
+    def test_content_safety_original_ref_need_not_contain_complete_classification_fields(self):
+        args=self.fixture();predicate=args[5]['predicates']['content_safety'][0]
+        original=copy.deepcopy(predicate['reference'])
+        self.assertEqual(set(original),{'type','authority','identity','digest'})
+        self.assertEqual(predicate['source_binding']['kind'],'applicable_refs')
+        self.assertNotIn('sequence',predicate['source_binding'])
+        self.assertEqual(predicate['classification_snapshot'],args[5]['classifications'])
+        self.assertEqual(self.assess(*args).wire_outcome,'unresolved')
+        self.assertEqual(predicate['reference'],original)
+
+    def test_nonclassification_dependent_predicate_is_preserved_but_not_proved_inapplicable(self):
+        for group in ('privacy','content_safety'):
+            args=list(self.fixture());p=args[5]['predicates'][group][0]
+            p['classification_dependency']='reported_independent';p['source_binding']=dict(kind='applicable_refs',references=[])
+            args[6]=f.decision(args[5]);args[7]=f.current(args[5],args[6])
+            self.no_parse(args,'handling-inputs-unresolved')
+
+    def test_classification_dependent_three_groups_require_full_original_sequence(self):
+        for group in ('privacy','lifecycle','export'):
+            b=self.fixture()[5];b['predicates'][group][0]['source_binding']=dict(kind='applicable_refs',references=[])
+            with self.assertRaisesRegex(c.Rejection,'handling-predicate-source-sequence'):c.encode(b,'HandlingBasis')
+        b=self.fixture()[5];b['predicates']['privacy'][0]['source_binding']['sequence'][0]['outputs'][0]['identity']['local_identity']='different-source-output'
+        with self.assertRaisesRegex(c.Rejection,'handling-predicate-source-sequence'):c.encode(b,'HandlingBasis')
+
+    def test_available_predicate_ref_survives_unknown_consumer_classification_snapshot(self):
+        args=list(self.fixture());b=args[5];b['classifications']={'gap':'consumer classification inputs not obtained'}
+        for entries in b['predicates'].values():
+            for p in entries:
+                p['classification_snapshot']=copy.deepcopy(b['classifications']);p['classification_dependency']='unknown'
+                p['source_binding']=dict(kind='applicable_refs',references=[])
+        args[6]=f.decision(b);args[7]=f.current(b,args[6])
+        self.no_parse(args,'handling-inputs-unresolved')
 
 if __name__=='__main__':unittest.main()

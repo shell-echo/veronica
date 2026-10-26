@@ -209,10 +209,16 @@ class refs are not registered or known classes. Unknown policy/registry issuers 
 current keys remain unresolved reference candidates, never inferred from the owner
 of a decision. No missing predicate becomes not-applicable.
 
-Each predicate retains its original named owner/ref and the same entire classification
-sequence, outputs and coverage, plus untrusted evaluation/current reports. These
-groups may contain multiple entries. Policy determines order: the codec preserves
-it, checks uniqueness and compares the decision/predicates with the independent basis.
+Each predicate input retains its original named owner/ref and a separate consumer-side
+classification_snapshot of expected sequence, outputs and coverage. This is not a
+required field in the original fact and supplies no independent source proof.
+source_binding separately reports full_sequence, applicable_refs or an explicit gap;
+classification_dependency is also untrusted. Only classification-dependent privacy,
+lifecycle and export reports require the original complete sequence. Content safety
+may carry only applicable upstream refs without inventing fields in its fact.
+Reported independent/unknown dependency has no accepted exemption here and remains
+unresolved. Policy determines order; the codec preserves it, checks uniqueness and
+compares consumer snapshots with the independent basis.
 It does not replace policy order with JSON sorting. Equal candidates may share a
 wrong or incomplete declaration; actual order, registry and semantic closure remain
 unproved. Neither current labels nor nonempty tokens supply source verification.
@@ -245,7 +251,9 @@ material release, handling issuance, final BP03 authorization or Gate is perform
 handling.schema.json is a separate owned schema registered alongside protocol.schema.json;
 only these fixed local resources resolve. No payload supplies a schema/module URL.
 The generic reference carrier also preserves the newly known decisions' original
-owner/version header constraints. Real classification/policy/registry/provenance,
+owner/version header constraints. Known downstream decisions cannot fill handling
+policy, classifier policy or class registry roles; unselected genuine roles retain
+their unresolved issuer/source obligations. Real classification/policy/registry/provenance,
 full current input coverage and the independent final authorization remain required.
 
 ## Remaining proof obligations

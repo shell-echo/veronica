@@ -247,10 +247,18 @@ def _check_handling(value,kind):
                 _unique_binding_refs(x['outputs'])
                 for key in ('classifier_policy','class_registry'):
                     if 'gap' not in x[key]:_unique_binding_refs([x[key]])
-        for entries in value['predicates'].values():
+        for group,entries in value['predicates'].items():
             if type(entries) is list:
                 _unique_binding_refs([x['reference'] for x in entries])
-                for x in entries:need(x['classifications']==classes,'handling-predicate-classification-binding')
+                for x in entries:
+                    need(x['classification_snapshot']==classes,'handling-predicate-classification-binding')
+                    binding=x['source_binding']
+                    if 'gap' in binding:continue
+                    if binding['kind']=='full_sequence':
+                        need(binding['sequence']==classes,'handling-predicate-source-sequence')
+                    else:_unique_binding_refs(binding['references'])
+                    if group!='content_safety' and x['classification_dependency']=='reported_dependent':
+                        need(binding['kind']=='full_sequence','handling-predicate-source-sequence')
     elif kind=='HandlingDecision':
         _check(value['basis'],'HandlingBasis')
         need(value['payload_digest']==digest(common.canonical_json(value['basis'])),'handling-payload-binding')
@@ -307,7 +315,9 @@ def _basis_restriction(basis):
         gaps|=any(x['outcome']=='unresolved' or 'gap' in x['classifier_policy'] or 'gap' in x['class_registry'] for x in classes)
     for entries in basis['predicates'].values():
         if type(entries) is dict:gaps=True
-        else:reports.extend(entries)
+        else:
+            reports.extend(entries)
+            gaps|=any(x['classification_dependency']!='reported_dependent' or 'gap' in x['source_binding'] for x in entries)
     if any(x['status']=='invalidated' or x.get('evaluation')=='reported_denied' for x in reports):return 'blocked'
     if gaps or any(x['status']!='reported_current' or not x['cut_token'] or x.get('evaluation','reported_allowed')=='unknown' for x in reports):return 'unresolved'
     return None
@@ -384,10 +394,7 @@ def assess(query_raw,read_raw=None,*,declaration_raw=None,source_contents=(),sou
     for entry in d['source_cuts']:
         for cut in entry['cuts']:
             if cut['encoding']!=CONTRACT_CONTENT:return ContractCheck('unresolved','typed-source-cut-unsupported')
-        if context is None:return ContractCheck('unresolved','missing-contract-read-context')
         if identity_key(entry['source']['identity']) not in provided:
             return ContractCheck('unresolved','missing-contract-source-content')
-        if identity_key(entry['source']['identity']) not in owner_reads:
-            return ContractCheck('unresolved','missing-contract-source-read')
     if d['source_cuts']:return ContractCheck('unresolved','source-authentication-currentness-unproven')
     return ContractCheck('unresolved','typed-source-cut-unsupported')

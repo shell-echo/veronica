@@ -13,10 +13,20 @@ def basis(q,context,source):
         status='reported_current',cut_token='unverified-classification-cut')
     predicates={}
     for group,kind,owner in [('privacy','PrivacyBasisDecision','Privacy Access Authority'),('lifecycle','DataRetentionDecision','Data Lifecycle Authority'),('export','ExportEligibilityDecision','Export Governance Authority'),('content_safety','ContentSafetyDecision','Content Safety Authority')]:
-        predicates[group]=[dict(reference=ref(kind,owner,group+'-'+source['identity']['local_identity']),classifications=[copy.deepcopy(classification)],evaluation='reported_allowed',status='reported_current',cut_token='unverified-'+group+'-cut')]
+        binding=dict(kind='applicable_refs',references=[copy.deepcopy(classification['decision'])]) if group=='content_safety' else dict(kind='full_sequence',sequence=[copy.deepcopy(classification)])
+        predicates[group]=[dict(reference=ref(kind,owner,group+'-'+source['identity']['local_identity']),classification_snapshot=[copy.deepcopy(classification)],classification_dependency='reported_dependent',source_binding=binding,evaluation='reported_allowed',status='reported_current',cut_token='unverified-'+group+'-cut')]
     return dict(encoding='veronica-contract-handling-basis-jcs-v1',request=request,
                 policy=ref('fixture.handling-policy','unselected-handling-policy-owner'),policy_status='reported_current',policy_cut='unverified-policy-cut',
                 classifications=[classification],predicates=predicates)
+
+def sync_classifications(b):
+    """Synthetic consumer snapshots, not copied fields in original predicate facts."""
+    for group,entries in b['predicates'].items():
+        if type(entries) is not list:continue
+        for entry in entries:
+            entry['classification_snapshot']=copy.deepcopy(b['classifications'])
+            if group=='content_safety':entry['source_binding']=dict(kind='applicable_refs',references=[copy.deepcopy(x['decision']) for x in b['classifications']])
+            else:entry['source_binding']=dict(kind='full_sequence',sequence=copy.deepcopy(b['classifications']))
 
 def decision(b,outcome='allowed'):
     name='handling-'+b['request']['read_query']['source']['identity']['local_identity']

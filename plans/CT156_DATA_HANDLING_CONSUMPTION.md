@@ -41,9 +41,14 @@ unresolved及outputs、独立当前报告/cut。DataClassRef仍未注册候选�
 当已知class。classified须非空、unresolved须空；重复身份/输出、错owner/type/版本拒。
 
 四组谓词分别引用原已命名owner的决定，携自身当前/评估报告和同一完整classification
-序列/输出/coverage；可多项且保声明顺序。不得改写成handling或最终授权事实。
+消费期望快照；该快照不属于原predicate fact字段，也不是原事实已覆盖它的证明。
+另外保留原source_binding报告：仅classification-dependent privacy/lifecycle/export
+要求原绑定完整序列；content_safety保适用upstream refs，不要求原fact有完整序列。
+未知依赖或未证independent分支保未决，不补造序列/免除。可多项且保声明顺序。
+不得改写成handling或最终授权事实。
 顺序由真实policy决定，本片**不排序修复、不选JCS排序为领域规则**；只比较独立basis
-与决定/谓词保留的精确顺序、输出及coverage。双方一致仍可能同源错报，真实policy
+与决定/消费者期望快照保留的精确顺序、输出及coverage；依赖分类的三类另核原绑定。
+双方一致仍可能同源错报，真实policy
 及完整适用性依然未证。任何组缺失/未知不N/A，实际不适用须另获accepted规则。
 
 DataHandlingDecision固定type/Data Handling Authority/版本身份、完整basis、idempotency、
@@ -111,14 +116,29 @@ issuer/首发absence/N/A、候选顺序/allowed/current当真实proof、合并ha
 
 ## 当前验证结果
 
-最终当前130/130、独立无Git130/130通过，原105场景按显式synthetic handling输入
-适配，原58方法字节不变，新增25方法；十三接口与33文件导出受测内容逐字一致。
+修正组合当前135/135、独立无Git135/135通过，原105场景按显式synthetic handling输入
+适配，原58方法字节不变，新增30方法；十三接口与33文件导出受测内容逐字一致。
 完整精确r29/有序ADR/独立接受记录与admitted runtime/八包字节前后核验通过。
 十九路径/真实路径/链接/UTF-8/LF、二十三保留文件、历史tail及git diff --check通过。
 主会话核原文、全部改动/调用链/单fault及parser sentinel；精确实质独立双审待完成。
 
 首轮105有一夹具错误：Query故意漏源时fixture提前构造已漏来源的请求，已改fixture
 仅为Query已列来源构造，不改变声明集合错绑断言，错误不计通过。随后127/129相关
-版本通过只属前版证据；主会话补全只带current read包的声明cut前置及反例后，最终
-130为新组合两端结果。重复验证只由新反例/代码变化触发；不重跑未受影响旧组件。
+版本通过只属前版证据；主会话补全只带current read包的声明cut前置及反例后，130
+为首轮双审组合结果。重复验证只由新反例/代码变化触发；不重跑未受影响旧组件。
 无Scope/权威输入/依赖漂移，无真实source/handling/策略/注册/认证/最终授权/Gate通过。
+
+## 首轮双审后的必要修正
+
+authority/semantic各0/1/0，均未接受。修正一：policy/classifier-policy/class-registry
+不得接受已知下游决定，增明确role排斥；未知真正policy/registry引用仍未证，不
+借修正选issuer。修正二：原predicate上游绑定报告与consumer classification_snapshot
+分开。源绑定用full_sequence/applicable_refs/explicit gap，另报分类依赖知识；只有
+已报告依赖分类的privacy/lifecycle/export要求原完整序列。content_safety可只有其适用
+refs，consumer快照不能从原fact自动“证明”；原native predicate codec未实现。
+reported_independent/unknown依赖当前没有accepted免除依据，保持unresolved，不N/A。
+同源快照一致仍只是一致性，无独立真实性/覆盖证明。同步测试/文档并补无原序列的
+合法source Ref载体、错误策略角色及source_binding漂移反例；旧130仅前版证据。
+移除已被前置覆盖的两处末端重复检查，最终修正组合两端135/135通过。原报告与
+期望快照、unknown snapshot gap等五项新方法保失败关闭；精确修正提交待独立双审。
+Scope与验证按本节收紧，十九路径/原owner保持。

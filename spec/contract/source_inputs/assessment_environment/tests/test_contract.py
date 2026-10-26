@@ -1,0 +1,182 @@
+"""Synthetic wire candidates, including deliberate forgeries; no source service."""
+import copy
+import dataclasses
+import json
+import unittest
+import contract as c
+
+ENV='BP05 Assessment Environment Authority'
+def identity(space,name,revision=None):
+    r=dict(space=space,namespace_owner='fixture-namespace',local_identity=name)
+    if revision is not None:r['revision']=revision
+    return r
+def ref(kind,owner,name='one',revision='1',letter='a'):
+    return dict(type=kind,authority=owner,identity=identity(kind,name,revision),digest='sha256:'+letter*64)
+def fixtures(phase='restricted_test_admission'):
+    env=ref('EnvironmentRevision',ENV,'environment')
+    scope={k:identity(space,name) for k,space,name in [('business_application','BusinessApplication','business'),('client_application','ClientApplication','client'),('tenant','Tenant','tenant'),('principal','Principal','principal')]}
+    sources=[ref('ContractRevision','Contract revision authority','contract'),ref('ApplicationDependencyLockRevision','Application dependency-lock authority','lock')]
+    sources.sort(key=c.common.canonical_json)
+    q=dict(encoding='veronica-environment-source-query-jcs-v1',phase=phase,request_id='fixture-read-1',environment=env,scope=scope,purpose='fixture-compatibility-test',required_sources=sources)
+    if phase=='restricted_test_execution':q['admission']=dict(reference=ref('MinimumTestAdmissionDecision','BP02 Test Admission Authority','admission'),environment=copy.deepcopy(env))
+    return q,reply(q)
+def reply(q):
+    return dict(encoding='veronica-environment-source-read-jcs-v1',request_digest=c.digest(c.encode(q,'Query')),issuer=ENV,environment=copy.deepcopy(q['environment']),scope=copy.deepcopy(q['scope']),purpose=q['purpose'],disposition='current',current_head=copy.deepcopy(q['environment']),source_reports=[dict(source=copy.deepcopy(r),status='reported_usable',cut_token='unverified-fixture-cut') for r in q['required_sources']])
+def assess(q,r):return c.assess(c.encode(q,'Query'),None if r is None else c.encode(r,'ReadCandidate'))
+
+class ContractTests(unittest.TestCase):
+    def assert_unproven(self,result):
+        self.assertEqual(result.assurance,'unverified_source_candidate')
+        self.assertEqual(result.remaining_proofs,c.UNPROVEN)
+        self.assertGreaterEqual(len(result.remaining_proofs),7)
+        self.assertFalse(hasattr(result,'authorized'))
+        self.assertFalse(hasattr(result,'source_authenticated'))
+        self.assertFalse(hasattr(result,'gate_passed'))
+
+    def test_admission_match_only_conditional(self):
+        q,r=fixtures();out=assess(q,r);self.assertEqual(out.wire_outcome,'conditional_match');self.assert_unproven(out)
+        with self.assertRaises(dataclasses.FrozenInstanceError):out.assurance='verified'
+
+    def test_execution_match_only_conditional(self):
+        q,r=fixtures('restricted_test_execution');out=assess(q,r)
+        self.assertEqual(out.wire_outcome,'conditional_match');self.assert_unproven(out)
+
+    def test_no_future_admission_or_execution_on_admission_phase(self):
+        q,_=fixtures();q['admission']={'future':True}
+        with self.assertRaises(c.Rejection):c.encode(q,'Query')
+
+    def test_execution_requires_existing_admission(self):
+        q,_=fixtures('restricted_test_execution');del q['admission']
+        with self.assertRaises(c.Rejection):c.encode(q,'Query')
+
+    def test_admission_environment_cannot_rebind(self):
+        q,_=fixtures('restricted_test_execution');q['admission']['environment']['digest']='sha256:'+'b'*64
+        with self.assertRaisesRegex(c.Rejection,'admission-environment-mismatch'):c.encode(q,'Query')
+
+    def test_all_restricted_tests_recheck_environment_at_execution(self):
+        for name in ('compatibility-test','security-test','replacement-test','witness-test'):
+            with self.subTest(name=name):
+                q,_=fixtures('restricted_test_execution');q['request_id']=name;r=reply(q)
+                r['current_head']['identity']['revision']='2';r['current_head']['digest']='sha256:'+'b'*64
+                self.assertEqual(assess(q,r).reason,'environment-head-mismatch')
+
+    def test_source_drift_even_when_environment_head_and_digest_match(self):
+        q,r=fixtures();r['source_reports'][0]['status']='invalidated'
+        out=assess(q,r);self.assertEqual(out.reason,'supporting-source-invalidated');self.assert_unproven(out)
+
+    def test_missing_read_is_unresolved(self):
+        q,_=fixtures();self.assertEqual(assess(q,None).wire_outcome,'unresolved')
+
+    def test_revoked_replaced_unknown_are_not_matches(self):
+        for state,wanted in [('revoked','blocked'),('replaced','blocked'),('unknown','unresolved')]:
+            with self.subTest(state=state):
+                q,r=fixtures();r['disposition']=state;out=assess(q,r)
+                self.assertEqual(out.wire_outcome,wanted);self.assert_unproven(out)
+
+    def test_current_without_exact_head_is_blocked(self):
+        q,r=fixtures();r['current_head']=None;self.assertEqual(assess(q,r).reason,'environment-head-mismatch')
+
+    def test_cross_lineage_each_component(self):
+        for key in ('business_application','client_application','tenant','principal'):
+            with self.subTest(key=key):
+                q,r=fixtures();r['scope'][key]['local_identity']='foreign'
+                self.assertEqual(assess(q,r).reason,'scope-binding')
+
+    def test_purpose_is_independent_binding(self):
+        q,r=fixtures();r['purpose']='another-purpose';self.assertEqual(assess(q,r).reason,'purpose-binding')
+
+    def test_wrong_environment_digest_is_independent_binding(self):
+        q,r=fixtures();r['environment']['digest']='sha256:'+'b'*64
+        self.assertEqual(assess(q,r).reason,'environment-binding')
+
+    def test_response_for_old_request_or_other_phase(self):
+        q,r=fixtures();q['request_id']='next-read';self.assertEqual(assess(q,r).reason,'request-binding')
+        execution,_=fixtures('restricted_test_execution');self.assertEqual(assess(execution,r).reason,'request-binding')
+
+    def test_missing_extra_or_changed_report_not_silently_repaired(self):
+        for change in ('missing','extra','digest'):
+            with self.subTest(change=change):
+                q,r=fixtures()
+                if change=='missing':r['source_reports'].pop()
+                elif change=='extra':
+                    x=copy.deepcopy(r['source_reports'][0]);x['source']['identity']['local_identity']='different';r['source_reports'].append(x)
+                else:r['source_reports'][0]['source']['digest']='sha256:'+'b'*64
+                r['source_reports'].sort(key=lambda x:c.common.canonical_json(x['source']))
+                self.assertEqual(assess(q,r).reason,'declared-source-set-mismatch')
+
+    def test_duplicate_version_and_conflicting_digest_rejected(self):
+        for changed in (False,True):
+            q,_=fixtures();x=copy.deepcopy(q['required_sources'][0])
+            if changed:x['digest']='sha256:'+'b'*64
+            q['required_sources'].append(x);q['required_sources'].sort(key=c.common.canonical_json)
+            with self.assertRaisesRegex(c.Rejection,'source-identity-conflict'):c.encode(q,'Query')
+
+    def test_order_is_verified_not_normalized(self):
+        q,_=fixtures();q['required_sources'].reverse()
+        with self.assertRaisesRegex(c.Rejection,'source-order'):c.encode(q,'Query')
+
+    def test_unknown_and_unavailable_support_stay_unresolved(self):
+        for status in ('unknown','unavailable'):
+            q,r=fixtures();r['source_reports'][0]['status']=status
+            self.assertEqual(assess(q,r).wire_outcome,'unresolved')
+
+    def test_forged_authentication_flags_signatures_and_raw_credentials_rejected(self):
+        for name in ('authenticated','signature','raw_credential','authorized','gate_result'):
+            q,r=fixtures();r[name]='self-certified'
+            with self.assertRaises(c.Rejection):assess(q,r)
+
+    def test_wrong_environment_issuer_and_reference_owner(self):
+        q,r=fixtures();r['issuer']='collector'
+        with self.assertRaises(c.Rejection):assess(q,r)
+        q,_=fixtures();q['environment']['authority']='Worker'
+        with self.assertRaises(c.Rejection):c.encode(q,'Query')
+
+    def test_source_owner_and_type_closed_to_supported_subset(self):
+        for field in ('authority','type'):
+            q,_=fixtures();q['required_sources'][0][field]='unknown'
+            with self.assertRaises(c.Rejection):c.encode(q,'Query')
+
+    def test_matching_forged_read_and_historical_token_never_authenticate(self):
+        q,r=fixtures();r['source_reports'][0]['cut_token']='arbitrary-old-self-claimed-cut'
+        out=assess(q,r);self.assertEqual(out.wire_outcome,'conditional_match');self.assert_unproven(out)
+
+    def test_shared_omission_does_not_prove_true_declared_closure(self):
+        q,_=fixtures();q['required_sources']=q['required_sources'][:1];out=assess(q,reply(q))
+        self.assertEqual(out.wire_outcome,'conditional_match')
+        self.assertIn('resolve exact EnvironmentRevision canonical content and declared source closure',out.remaining_proofs)
+
+    def test_no_universal_head_for_immutable_source_versions(self):
+        q,_=fixtures();a=ref('ContractRevision','Contract revision authority','contract','1')
+        b=ref('ContractRevision','Contract revision authority','contract','2','b')
+        q['required_sources']=sorted([a,b],key=c.common.canonical_json)
+        out=assess(q,reply(q));self.assertEqual(out.wire_outcome,'conditional_match');self.assert_unproven(out)
+
+    def test_exact_nfc_no_alias_or_implicit_current(self):
+        q,_=fixtures();q['purpose']='e\u0301'
+        with self.assertRaises(c.Rejection):c.encode(q,'Query')
+        q,_=fixtures();q['environment']['identity']['revision']='current'
+        with self.assertRaises(c.Rejection):c.encode(q,'Query')
+
+    def test_duplicate_keys_whitespace_bom_and_numbers_rejected(self):
+        q,_=fixtures();raw=c.encode(q,'Query')
+        variants=[b' '+raw,b'\xef\xbb\xbf'+raw,raw[:-1]+b',"phase":"restricted_test_admission"}',raw.replace(b'"fixture-read-1"',b'true'),raw.replace(b'"fixture-read-1"',b'1.0')]
+        for raw in variants:
+            with self.subTest(raw=raw[:15]):
+                with self.assertRaises(c.Rejection):c.decode(raw,'Query')
+
+    def test_size_depth_runtime_objects_and_unknown_message_kind(self):
+        q,_=fixtures()
+        with self.assertRaises(c.Rejection):c.assess(q)
+        with self.assertRaises(c.Rejection):c.decode(b'['*34+b']'*34,'Query')
+        with self.assertRaises(c.Rejection):c.decode(b'x'*65537,'Query')
+        with self.assertRaises(c.Rejection):c.decode(b'{}','https://example.invalid/schema')
+        q['environment']['identity']['revision']=object()
+        with self.assertRaises(c.Rejection):c.encode(q,'Query')
+
+    def test_fixture_covers_all_supported_original_source_owners(self):
+        q,_=fixtures()
+        owners={'ContractRevision':'Contract revision authority','ApplicationDependencyLockRevision':'Application dependency-lock authority','ApplicationBaselineRevision':'Application baseline authority','PlatformIntegrationRevision':'Application integration authority','DeploymentRevision':'Deployment configuration authority'}
+        q['required_sources']=sorted([ref(k,o,k) for k,o in owners.items()],key=c.common.canonical_json)
+        self.assertEqual(assess(q,reply(q)).wire_outcome,'conditional_match')
+
+if __name__=='__main__':unittest.main()

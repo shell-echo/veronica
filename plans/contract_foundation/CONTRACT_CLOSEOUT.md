@@ -110,7 +110,7 @@ CT76 的[终态谓词](../../spec/contract/candidates/execution_terminal_trace_v
 |---|---|---|---|
 | C1 声明表面与精确输入／accepted，仅设计选择 | 主会话／Contract维护者；架构意义仍归Blueprint | [声明](CONTRACT_DECLARATION.md)选择A01–A08应用／B00–B20内部及独立持久映射；[110项处置](CANDIDATE_DISPOSITION.md)55改编／46归并／7参考／2排除；[完整源](BLUEPRINT_INPUT_SCOPE.md)15成员／60ADR全保留，精确consumer／支持窗口／零公开target与迁移边界明确 | 不发行旧字节、不称r29等价；C2细化、C3规范输入、C4迁移、C5闭包及C6/C7仍须完成；发现强制表面遗漏显式重开C1 |
 | C2 全域原子义务与双向证据／in_progress | C1；主会话整合、各domain逐源人工分解 | [各域基线与全域处置](ATOMIC_TRACE.md)：全2,813源有据处置、源pending=0；此前八分区接受基线保持，BP05的240源／860行已接受（仅本片），含153未执行case要求。全九分区source→owner/field/predicate→consumer/case双向导航及缺项分派可审，不等于原子语义闭包 | U2仍待Memory6／Provider3／approval-use原子owner/key按各原owner恢复；下一独立C3 typed source/current/phase及必要Blueprint澄清，C2不据计数自动接受 |
-| C3 必要规范边与受保护输入／planned | C1及C2明确的缺口行；各领域唯一owner | 为全部选中强制缺项补机器类型、完整绑定/当前性、负面知识、失败/重放语义与consumer；逐行登记哪些proof由App提供，所有缺规范行关闭 | 不能把新增Boolean当真实source，不能为了闭合输入复制owner或形成循环 |
+| C3 必要规范边与受保护输入／in_progress，仅首个接口编码 | C1及C2明确的缺口行；各领域唯一owner | 为全部选中强制缺项补机器类型、完整绑定/当前性、负面知识、失败/重放语义与consumer；逐行登记哪些proof由App提供，所有缺规范行关闭 | 不能把新增Boolean当真实source，不能为了闭合输入复制owner或形成循环 |
 | C4 当前实现选择、编码和版本归并／planned | C1/C2；与C3按明确接口协调 | 每个声明语义有唯一当前实现/consumer选择；旧候选仅按有据处置保留作参考；完成r26/r27/r28到所选r29输入的语义/编码/依赖关系证明或显式迁移，禁止别名重标旧通过 | 上游不可变包不改写；未上线私有格式无需保留运行兼容分支，但外部已声明边界仍依accepted要求 |
 | C5 当前Contract内容闭包／planned | C2/C3/C4的最终成员；Contract revision责任边界 | 构成自包含的当前Schema/Fixture/Conformance/兼容及编码版本闭包、精确引用和完整性解析；无Git可独立解析同一内容；不再沿用CT56旧55装配冒充当前110 | 内容闭包不完整则停止C6/C7；包装成功不等于语义通过 |
 | C6 最终同输入完整Conformance／planned | C5及C2所有要求；各领域验证与独立复核 | 执行全部声明适用正负用例、跨owner故障/撤销/迟到/冲突/重放及声明表面兼容；结果绑定最终相同Contract输入，失败/unknown保留，所有mandatory验收项关闭 | 不累加不同版本局部pass、不把mock当真实Witness；仅精确未受影响证据可按依赖复用 |
@@ -129,7 +129,7 @@ C3/C4只有接口和唯一writer清楚的部分可并行；不会因并行而获
 |---|---|---|
 | U1 声明设计／素材取舍已选，最终机器成员／迁移与发行字节尚未形成 | C1设计已接受；实现归C4／内容归C5 | C1三份声明精确复核已完成；C4证明当前实现的r29义务与版本关系，C5锁定完整成员／schema／fixture／consumer／编码与支持闭包，不能把设计选择当已发行 |
 | U2 全源已有处置，原子owner语义退出仍未完成；BP05本片源分解已接受 | C2及后继；保持未关闭 | approval-use原子owner/key、Provider3及Memory6按各owner恢复，Memory唯一writer不足由BP01上游明确；其余source/current/phase由C3先证原源，需新语义返Blueprint。源pending=0不替代这些退出条件 |
-| U3 各protected premise的typed来源与App责任尚未逐接口裁决 | C3 | 对每个输入明确可验证载荷/引用/当前性/失败语义和可信角色；再把真正服务实现移至App |
+| U3 各protected premise的typed来源与App责任尚未逐接口裁决；Environment首片仅接口编码 | C3；真实source proof仍开放 | 对每个输入明确可验证载荷/引用/当前性/失败语义和可信角色；再把真正服务实现移至App |
 | U4 ContractArtifactGate的实际获授权执行、可信证据发行与结果路径尚未确定 | C7／实际App输入锁 | 具体Gate/subject/input、owner、信任与执行安排合法且证据有效；不能使用Repository review代签 |
 | U5 Application精确技术栈、平台/环境与依赖锁尚未形成 | AP00后继交付 | 按r29依赖准入完成具体选型与来源/许可证/安全/完整性/升级退出审查，并满足对应前置Gate |
 
@@ -177,6 +177,11 @@ Evaluation是freeze后readiness输入，不改为freeze前置。部署、生产r
 继续由[既有路线图](../../docs/ROADMAP.md)及accepted member11/12约束。
 
 ## 当前执行规则和剩余风险
+
+[C3来源接口与未证义务](SOURCE_INPUTS.md)由[CT151](../CT151_ASSESSMENT_ENVIRONMENT_SOURCE_CONTRACT.md)
+首片推进Environment有限wire/条件校验。所有query/read按未认证candidate；即使conditional_match
+仍未证明ENV及底层source真实性/current/完整闭包/授权或真实测试资格。接口结果不授Gate/许可，
+C2/U2、三组原owner语义退出及C3其余证明、C4–C7保持。
 
 C1设计选择见[CT141记录](CT141_REVIEW.md)；C2本片基线和全域处置见
 [CT142记录](CT142_REVIEW.md)、[CT143记录](CT143_REVIEW.md)、[CT144记录](CT144_REVIEW.md)、[CT145记录](CT145_REVIEW.md)、[CT146记录](CT146_REVIEW.md)、[CT147记录](CT147_REVIEW.md)、[CT148记录](CT148_REVIEW.md)、[CT149记录](CT149_REVIEW.md)及[CT150记录](CT150_REVIEW.md)，C2全域仍in_progress，C3–C7、

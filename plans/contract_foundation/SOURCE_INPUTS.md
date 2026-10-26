@@ -1,0 +1,45 @@
+# C3 来源接口与未证义务
+
+本页是当前实施/缺口分派，不定义平台事实或Gate。完整规范输入仍为
+[C1锁定r29](BLUEPRINT_INPUT_SCOPE.md)，[C2来源图](ATOMIC_TRACE.md)保留九域义务，
+[收口板](CONTRACT_CLOSEOUT.md)保留C1–C7顺序。源pending=0不代表owner或proof已闭合。
+
+## 第一有限接口
+
+[CT151计划](../CT151_ASSESSMENT_ENVIRONMENT_SOURCE_CONTRACT.md)当前in_progress。
+[Environment source interface](../../spec/contract/source_inputs/assessment_environment/README.md)
+只实现B19有限wire profile与条件校验，输入均按未认证候选处理。主会话唯一writer，
+精确candidate独立双审；接口/fixture通过不是实际ENV issuer或source真实性/current证明。
+不新增候选目录、发行Contract、GateResult或Application准入。
+
+| 原规则/owner | 机器接口本片可验证 | 必须另证的真实边界 |
+|---|---|---|
+| r29 member11 Assessment Environment Authority | 既有EnvironmentRef的type/原issuer/规范identity/Digest及scope/purpose精确绑定 | 原声明真实发行/完整canonical内容与命名空间/lineage、ENV scope own current/revocation真实性 |
+| member11 supporting sources仍各原Contract/App/BP02/BP03/BP04 owner | 对声明序列核顺序、精确版本唯一性及query/read一致，不设全局immutable head | 从真实原Environment内容取得完整required closure；各source type/owner、原cut解析/认证、当前合法消费/撤销/drift，不靠scalar或旧字节 |
+| member09 BP02 Test Admission Authority；member11 all restricted test execution | admission阶段无未来决定；execution带既有admission及其同环境引用；非Witness不例外 | 实际admission内容/认证/current、独立BP03/资源/数据等前置及执行现场fresh读；ENV不代测试签发者 |
+| member11 unknown/revocation/invalidation | missing/unknown/unavailable保持unresolved；已报告错绑/撤销/漂移阻条件匹配 | 可信来源揭示真实状态；不能从query Digest/cut_token/fixture自证当前 |
+
+SupportingSourceRef首个codec仅支持member11已命名的ContractRevision、Application
+dependency-lock/baseline/integration、DeploymentRevision五个载体；不是全域source枚举。
+其他actual required来源或更广scope在此profile明确unsupported，不能猜空闭包/N/A。
+cut_token仅受保护来源定位符，typed原cut和合法解析尚未兑现。对同时遗漏真正来源的
+两个伪造候选仍可条件匹配，所以输出始终保留完整闭包与来源证明未完成，禁止正向消费。
+
+## 原Blueprint归属阻塞
+
+| 缺口 | 原输入不足 | 受影响后继/恢复条件 |
+|---|---|---|
+| Memory6 | member02 Context/Memory要求、member06 BP01归属未唯一选择事实writer/key；C1明确不等同Context writer | 返Blueprint-BP01明确Memory事实/source-cut唯一归属；C3不能命名或用Context fixture代签 |
+| Provider3 | member03三种不同定义/外服务/Binding引用；member09 Provider Lifecycle只明确configuration/decision/activation/instance | 返Blueprint-BP02及原lineage seam明确三原fact初发；现有lifecycle consumer不授原fact发行 |
+| approval-use | member04 Operation authorization要求授权决定/consume reservation/consumed successor同一BP03本地事务，但未定位logical writer/key | 返Blueprint-BP03明确同owner原子边界，不能改异步或用Dispatch/effect成功替use；无approval依赖分支可独立推进 |
+
+这些仍是C2/U2的语义退出条件，不把Repository判定当Blueprint新决策。原case和阻塞行
+继续定位到九域CSV，本页不复制另一个原子矩阵或以数量推成熟度。
+
+## 后继优先级
+
+本片之后仍须选定真实source reader适配边界和可信角色，解析完整原content/cut，定义
+认证/当前读取/失效/授权/phase消费的可验证输入；须新增上游含义则先返原Blueprint。
+C3其他type/producer映射、C4唯一实现/迁移、C5内容发行、C6完整Conformance及C7合法
+ContractArtifactGate分别开放。Application实现认证/服务/物理操作，不由Contract运行
+这些服务；Contract仍须完整定义其验证关系，不能用“归App”掩盖缺规范。

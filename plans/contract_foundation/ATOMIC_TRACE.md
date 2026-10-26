@@ -156,7 +156,8 @@ Evaluation非KernelFreeze前置，只在freeze/formal/deployment后供Production
 readiness另需同exact环境／activation／current Evidence。readiness不是traffic，独立current
 ProductionApproval只授bounded平台scope，商业与逐operation BP03许可仍由各原owner核。
 
-4项producer/source待C3先核完整原源：实际Witness execution/verdict、Evidence装配、具体
+4组producer/source待C3先核完整原源：所有restricted test执行（含非Witness）及Witness
+execution/verdict各自issuer、Evidence装配、具体
 evaluator／threshold／repeat policy值、稳定support/compatibility声明载体。8项proof逐行
 对应typed subject、Witness观察、两真实实现、Environment、Result issuer/trust、Evidence
 closure、freeze publication、Evaluation与production输入。7项phase针对Scenario/Profile/

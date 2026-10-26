@@ -59,3 +59,13 @@ KF本地输出保持；BP04 publication、BP02 binding消费与后继admission/a
 待核与全源pending=0保持。输入／Scope／十路径无漂移，增加issuer/consumer角色、五项
 unresolved、逐叶单fault及nonplatform路由断言；结构检查不替语义，修正精确复审待完成。
 未执行case／组件／Conformance／Gate／真实Witness或性能。
+
+## 第二轮必要修正
+
+第一轮修正版两名复审各0/1/0，原首轮finding已关闭；剩余同源反例是所有restricted
+test执行的Environment/current复核误归仅Witness producer。现归各实际restricted test
+execution producer/executor，含非Witness test；ENV不代执行，也不默认Witness issuer
+拥有全部受限测试。非Witness在admission后环境已换、其余输入合法时同样阻执行。
+C3同组按各type/phase分别证明实际issuer/source/key；未补新authority，不改860行／
+153未执行设计／10 none及4组来源／8proof／7phase、C2/U2开放。增加单fault与归属断言，
+第二轮修正精确复审待完成；仅定向文档/来源检查，无平台case/组件/Gate执行。

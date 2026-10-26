@@ -102,3 +102,15 @@ BP01 current tree或第二OAD。两reviewer均只读并已结束命令后，由�
 child Grant再建binding；之后才核已创建目标的committed binding/tree/ownership及
 独立当前最终授权。仅澄清原r30，输入/范围/验证与停止条件不变，不引入新语义。
 原C1输入tuple及17包/机器/CSV字节不变，补文档检查/逐句原源核对，再独立复审。
+
+## 集中修正二：各阶段当前性与受保护源读取
+
+第一轮修正版语义复审0/0/0、权威0/1/0：无future binding/第二create OAD已修，
+但spawn仍须明确当前WO/parent祖先链、当前parent-scoped OAD、精确当前planned child
+Grant与原spawn谓词。把当前source条件只列后续use会放过child发行后、spawn前的父
+限制/child supersession；后续业务读取也不能包含创建前必须进行的Grant源读取。
+主会话在双方已停命令后，第二轮只改原两实质页及计划/复核记录：各阶段共同复核
+适用current Grant/ancestor/商业及其他原source，缺失/负面/unknown不positive；源
+读取仍须自己的合法权限/current证明而不要求future BP01事实。原三阶段binding/
+授权顺序保持。本轮按上述反例逐句核r30 member02/04，补文档检查再精确双审；输入/
+白名单/机器锁均不变。这是默认两轮集中修正的第二轮，不绕过必要finding或停止条件。

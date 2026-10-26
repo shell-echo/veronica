@@ -23,3 +23,10 @@ producer/source/current/真实认证及C2/U2/C3整体仍未完成。两名预核
 一轮集中修正中按原member02/04区分初始create、spawn、后续use，防future binding/
 current tree与第二create OAD循环。输入/包/机器字节不变；文档检查与原源逐句核对
 补验后，修正版精确提交再次交两名只读reviewer，旧接受包结果仅在原范围继续复用。
+
+第一轮修正版语义0/0/0、权威0/1/0，剩余P2为spawn当前祖先/child/source条件不能
+只放后续use，且后续“读取”应限已创建目标的业务读取/释放。第二轮在B03/D07/D09
+补共通current源和spawn完整当前链/OAD/child Grant/原谓词，明确precreate受保护源
+读取有独立合法权限而不要求未来绑定。初始create仍无future binding/第二OAD，
+后续业务use仍核committed binding与最终授权；当前/新包/机器元组不改。逐句原源
+核对和受影响文档检查补验后，第二轮精确候选待两名独立复审，不绕过必要finding。

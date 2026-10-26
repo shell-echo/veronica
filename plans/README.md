@@ -1,17 +1,18 @@
 # 实施切片计划索引
 
 [CT159 r30 Blueprint正式接受](CT159_R30_BLUEPRINT_ACCEPTANCE.md)
-`in_progress / r30-identity-and-trust-review`：已核正式接受与包外信任边界，先独立固定
-预期绑定及R4身份/路径预案；精确双审后先单独发行身份/激活路径，再另行发行
-接受记录。保持r30内容和当前Contract r29锁。真实Grant、
-C2/U2/C3及更高成熟度不随架构接受关闭。
+`accepted / r30-blueprint-acceptance-closed`：精确预案双审后分别完成身份发行/路径
+激活和接受记录发行；原16字节/包Digest保持，当前/无Git实际接受消费通过，31项
+负例按原因拒绝、17文件冻结。当前架构选r30；C1/Contract仍锁r29，不自动迁移。
+后继独立完整输入选择及Grant来源/current实现；C2/U2/C3与更高成熟度仍开放，最终
+精确组合审查和实际Git同步分别核对。
 
 [CT158 两级Grant归属的Blueprint候选](CT158_GRANT_AUTHORITY_BLUEPRINT_CANDIDATE.md)
 `accepted / grant-authority-candidate-delivered`：完整r30候选、BP03独立Grant key/每Run
 slot、计划target→预发行→BP01创建/失败及撤销边界已交付。当前/无Git完整性及
 self-test通过、无接受record的正式接受检查按预期拒绝，实质双审各0/0/0，十八产物
-冻结。r30未正式接受；当前r29/Contract锁、真实source/权限及C2/U2/C3保持；后继
-独立接受、完整输入选择与实现分别派发，最终状态审查与实际Git同步另核。
+冻结。本片交付时尚未正式接受，现由CT159独立完成接受；Contract的r29锁、真实
+source/权限及C2/U2/C3保持，完整输入选择与实现仍分别派发。
 
 [CT157 最终操作授权消费前置](CT157_OPERATION_AUTHORIZATION_CONSUMPTION.md)
 `accepted / operation-authorization-consumption-baseline`：四消息/三路独立输入已绑定

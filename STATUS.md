@@ -1,30 +1,23 @@
 # Veronica 项目状态
 
 [CT159 r30 Blueprint正式接受](plans/CT159_R30_BLUEPRINT_ACCEPTANCE.md)
-`in_progress / r30-identity-and-trust-review`：所有者已授权独立正式接受，当前先固定
-包外预期绑定及R4身份/路径预案并审查；身份发行/路径激活与接受记录分别执行。
-尚未执行这两动作，当前架构选择仍见下方r29，Contract
-锁保持。下列预期由主会话按所有者委托从已选候选原稿独立固定，消费时不能从
-待信任记录中读取预期；精确双审通过后，先依本次所有者委托单独发行r30与ADR-BP03-001-R2身份、
-激活[计划完整列明的16原路径](plans/CT159_R30_BLUEPRINT_ACCEPTANCE.md)，沿用原protocol/
-声明和字节，再独立发行该接受记录。不追认CT158已发行；不据校验成功推导接受授权。
-
-| r30发行前独立预期 | 精确绑定 |
-|---|---|
-| BlueprintRevision | `veronica-blueprint-kernel-v1-revision-0030` |
-| Blueprint Digest | `sha256:c4f56e87df040fb123d8fa3722e9f03ffb1bfb60d92cb6b4196fcac0c41d1629` |
-| Package-external authority | `veronica-repository-owner` |
-| AcceptanceRecord identity | `87cd8d3e-6b5b-4e4c-994e-ecbcacb07ec1` |
-| Record Digest | `sha256:043342560b961e1efc522d677a83eb1f42f766418d71d06ea649ede63b469f9a` |
+`accepted / r30-blueprint-acceptance-closed`：已按所有者委托，在精确身份/路径与包外
+预期双审通过后，先独立发行r30/R2并激活16原路径，再另行发行唯一接受记录。
+r30原16文件/60有效ADR与包Digest保持；当前及无Git实际接受消费各exit0，31项
+信任/记录/结构负例按原因拒绝，旧r29与工具前后核验通过，17文件接受包冻结。
+当前架构选择与独立信任见下方；**Contract与C1仍显式锁r29，未自动迁移**。真实
+Grant来源/current/竞态及C2/U2/C3、Approval-use/Credential和更高成熟度保持开放。
+下一片独立选择完整r30 Contract输入并核义务/依赖差异，实际生产/消费另行实施。
+最终精确组合审查与实际Git同步分别核对。
 
 [CT158 两级Grant归属的Blueprint候选](plans/CT158_GRANT_AUTHORITY_BLUEPRINT_CANDIDATE.md)
 `accepted / grant-authority-candidate-delivered`：r30 standalone候选已交付，明确BP03
 两Grant唯一writer/独立key、每Run slot、计划身份预发行及BP01创建复核。十五成员/
 六十ADR、一显式原位替换，另59载荷保持；当前与无Git integrity/self-test通过，
 无接受记录的正式接受检查按预期拒绝，精确实质双审各0/0/0，十八产物冻结。
-仅接受候选交付，**r30未正式接受，当前accepted及Contract输入仍r29**。真实Grant
-来源/current/执行场景、Approval-use/Credential与C2/U2/C3整体仍开放；后继先做
-独立正式接受，再分别选择完整Contract输入和实现。最终状态复核与实际Git同步另核。
+该片只接受候选交付；r30正式接受由CT159另行完成，当前选择见下方。Contract仍
+锁r29，真实Grant来源/current/执行场景、Approval-use/Credential与C2/U2/C3整体保持
+开放；完整Contract输入选择和实现仍须独立派发。
 
 [CT157 最终操作授权消费前置](plans/CT157_OPERATION_AUTHORIZATION_CONSUMPTION.md)
 `accepted / operation-authorization-consumption-baseline`：独立授权请求/决定/current
@@ -479,29 +472,35 @@ ProductionReadiness 与独立批准；每次使用重读当前证明，保留不
 
 ## 当前已接受架构与信任输入
 
-新后继实施的唯一当前架构选择是 [r29 standalone package](spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0029/README.md)。
-其15个 canonical members 和60个 effective ADR 自包含，解析不依赖历史包或 Git 数据库。
+新后继架构工作的显式当前选择是 [r30 standalone package](spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0030/README.md)。
+十五canonical成员、完整有序六十effective ADR均在该包，无Git/旧包依赖。README内
+Candidate措辞是原生命周期中立内容，实际接受只由独立记录与包外预期共同验证。
 
 | 绑定 | 当前选择 |
 |---|---|
-| BlueprintRevision | `veronica-blueprint-kernel-v1-revision-0029` |
-| Blueprint Digest | `sha256:be66414d114b4d2f315009792727877b365959b224cb530e081a96171eec6386` |
+| BlueprintRevision | `veronica-blueprint-kernel-v1-revision-0030` |
+| Blueprint Digest | `sha256:c4f56e87df040fb123d8fa3722e9f03ffb1bfb60d92cb6b4196fcac0c41d1629` |
 | Package-external authority | `veronica-repository-owner` |
-| AcceptanceRecord identity | `0fad3ceb-68af-46a7-8036-dcf39638f714` |
-| Record Digest | `sha256:66328ca1d2eb560ecc7c87c428104902b338b4d7d3b93495fe82445b9609aca4` |
+| AcceptanceRecord identity | `87cd8d3e-6b5b-4e4c-994e-ecbcacb07ec1` |
+| Record Digest | `sha256:043342560b961e1efc522d677a83eb1f42f766418d71d06ea649ede63b469f9a` |
 
-本次所有者明确同意进入 r29 正式接受步骤。主会话按该委托先独立固定以上包外预期信任绑定，
-再发行精确记录；消费时显式提供元组，不能从待信任记录读取预期身份或 Digest。
-Git、目录、校验器、仓库审查不提供接受权威；本协议不声称密码学签名或独立发行者认证。
-实际非规范记录是该 package 内的 [ACCEPTANCE_RECORD](spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0029/ACCEPTANCE_RECORD)。
+本次所有者明确同意独立正式接受r30。主会话按该委托先固定以上包外预期和精确
+身份/路径预案，两名独立reviewer接受后依ADR-BP00-008-R4第8项单独发行r30与
+ADR-BP03-001-R2身份，并激活[计划完整列明的16原路径](plans/CT159_R30_BLUEPRINT_ACCEPTANCE.md)；
+未发行新protocol、不重发另59项ADR、不追认CT158已执行身份发行。随后依第9项
+另行发行[非规范ACCEPTANCE_RECORD](spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0030/ACCEPTANCE_RECORD)，
+精确绑定该包与六十ADR，记录不进入包Digest，原16文件字节保持。
 
-所有 r29 canonical／ADR／verifier bytes 与候选保持一致，接受记录不进入 Blueprint Digest。
-r29保留58项原ADR载荷并新增清理执行者授权／Binding／负面current专用准入与单次派发边界；
-当前受限路线要求完整受治理BP02 Capability／Profile及Provider Binding／configuration，
-真实执行端、来源认证、effect／fence排序、orphan关闭及更高成熟度仍待实现和验证。
-r28及更早包／记录继续不可变且仍为已有显式锁的合法输入，现有r27／r28 Contract锁保持；
-当前架构选择不追认既有实现满足r29、不自动迁移／fallback，也不撤销旧包的原接受。
-后继必须独立锁定r29并验证适用接入，不能根据revision数字自动升级。
+消费必须显式提供上述独立预期，不从待信任记录读取预期authority/id/Digest。Git、
+目录、helper、review、ProjectControl或单独Digest匹配都不是接受authority；本协议
+不声称密码学签名、独立签发者认证或真实Grant来源/current。r30明确两Grant的BP03
+writer/独立key、每Run slot、计划身份预发行、BP01创建/失败与撤销/竞态边界，实际
+实现和场景验证仍待后继，不构成Contract/Gate/Application或生产成熟度。
+
+r29及更早包/接受记录不变且仍可在各自显式选择下合法消费；**现有C1/Contract仍
+显式锁r29或其原r27/r28，不因本次架构接受自动升级、fallback或撤销旧接受**。新
+后继须独立选择完整r30输入、核全部义务/依赖差异与旧证明适用性，之后才能实现
+新的Grant source/current消费；不能把旧运行结果改标为r30已通过。
 
 ## 交付和验证
 

@@ -2,7 +2,7 @@
 
 ## 状态、授权与输入
 
-`in_progress / r30-identity-and-trust-review`。所有者在明确建议“独立核定并正式接受r30，
+`accepted / r30-blueprint-acceptance-closed`。所有者在明确建议“独立核定并正式接受r30，
 再推进Contract输入选择与实现”后授权继续；本片完成必要的独立身份发行/路径激活、正式接受、验证、独立双审、
 提交推送及远端一致性核对，不迁移Contract输入或实现Grant。主会话唯一writer，两名
 原reviewer只读、不再委派，沿用已确认的同preset观测边界。branch/HEAD/三棵树已核，
@@ -108,4 +108,23 @@ Rollback按独立授权显式选择并验证旧不可变包，以新提交记录
 正式接受只关闭r30架构接受：两级Grant唯一writer/计划target/
 current来源规则可供后继编码；真实actor/issuer认证、current与消费竞态、完整来源
 闭包/Grant运行场景、Approval-use owner/key、Credential、C2/U2/C3及C4–C7仍未证。
-当前Contract固定r29，不以接受新架构自动扩张既有测试证明。验证和审查结果后续补记。
+当前Contract固定r29，不以接受新架构自动扩张既有测试证明。本次验证与预案审查结果如下，最终精确组合审查和实际Git同步分别核对。
+
+## 实际交付与验证
+
+首轮预核的独立身份发行前置P2在一轮集中修正后关闭；修正预案同一精确提交的
+权威/架构、语义/接受协议两名reviewer均接受、P1/P2/P3各0/0/0，均只读且命令
+结束。主会话随后按本次所有者委托先在STATUS显式记录r30/R2身份发行和16路径
+激活，再另行发行与先前原稿/包外预期完全相同的67行非规范接受记录；不将review
+作为authority，不追认CT158已经执行发行。
+
+当前和仅含17个r30文件的无Git/旧包导出实际accepted-consumption各exit0；31项
+负例均exit1且匹配预期原因，结构反例独立重算record Digest仍拒绝。75保留输入
+包括原16文件、旧r29包与C1/Contract/tool受测来源均保持；原accepted r29与admitted
+工具前后核验通过，所有Contract/tools相对baseline无diff。接受记录不改原包Digest，
+17接受包文件受测字节冻结；九路径与链接/UTF-8/LF/无symlink及Git检查按最终组合
+核验。原CT158完整self-test仅在未变16文件范围复用，未重跑旧组件或真实Grant场景。
+
+r30现在可被后继架构工作按完整显式tuple选择，当前C1/Contract仍r29；独立完整
+r30输入选择/义务差异与机器编码/实际消费待派发。除一轮前置修正外无范围偏差，
+上述来源/current/竞态与C2/U2/C3等风险保持；本片不形成Gate或Application结论。

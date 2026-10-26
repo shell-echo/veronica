@@ -1,8 +1,9 @@
 # 两级 Grant 的来源核对与架构候选边界
 
 本页是Repository审计/候选导航，不定义Veronica事实或替代Blueprint。实施边界见
-[独立计划](../CT158_GRANT_AUTHORITY_BLUEPRINT_CANDIDATE.md)，当前接受输入仍为
-[C1完整r29选择](BLUEPRINT_INPUT_SCOPE.md)。
+[独立计划](../CT158_GRANT_AUTHORITY_BLUEPRINT_CANDIDATE.md)，当前Contract输入仍为
+[C1完整r29选择](BLUEPRINT_INPUT_SCOPE.md)；当前架构r30接受与独立信任见
+[STATUS](../../STATUS.md)及[CT159](../CT159_R30_BLUEPRINT_ACCEPTANCE.md)。
 
 ## 已确认与未定位
 
@@ -11,7 +12,7 @@ r29 member04:92–139及ADR-BP03-001-R1定义ExecutionGrantSnapshot→WorkOrderC
 只明确OAD由BP03 Authorization Authority发行。member01的Admission/OperationAuthorization
 行没有为两个中间Grant分别定位producer/current key；BP01只拥有执行状态与树。
 [C2定位](ATOMIC_TRACE.md)的O-03C-0394/0395保留producer/source/issuer/authority pending。
-因此原来源无法由当前接受内容唯一证明，不能恢复CT157中被移除的issuer/版本推定。
+因此原来源无法由r29内容唯一证明，不能恢复CT157中被移除的issuer/版本推定。
 
 member02 create行在BP01原子创建WO/root时需要initial non-expanding grant refs，
 spawn行同样要child grant ref；两行均不发行Grant。若规定Grant只在执行对象已创建
@@ -50,15 +51,17 @@ helper适配，不建立新的ProjectControl Gate或运行时Grant engine。
   dispatch、换child或自动回滚原Grant。父/商业撤销或未知即阻受影响新消费，子head
   与旧OAD同字节不能恢复权利；历史/安全收敛规则保持。
 
-这些提议由r30规范成员/ADR完整定义。本页只是导航，未accepted时不能变成Contract
-authority/source事实。Grant、OAD、Approval、Credential、BP01、BP04和BA原件不合并。
+这些规则由r30规范成员/ADR完整定义，正式接受由CT159单独完成。本页只是导航，
+当前Contract未选择r30前不得静默消费其分配，也不因此形成真实authority/source证明。Grant、OAD、Approval、Credential、BP01、BP04和BA原件不合并。
 
 ## 交付、验证及后继门槛
 
-候选内容与接受分离，不带ACCEPTANCE_RECORD或包外trusted tuple；Repository双审/
-提交/推送和candidate integrity不能正式接受它。当前C1/Contract显式锁r29，两个
-Grant仍按未解析source处理。正式接受须独立生命周期计划及所有者授权，再分别做
-Contract完整输入选择、producer/source编码与当前消费实现，不能直接改旧锁为r30。
+候选交付与正式接受分离：CT158没有接受记录；CT159在精确预案双审后按所有者委托
+先独立发行r30/R2身份、激活16原路径，再另行发行接受记录并保持原内容字节。
+包外预期信任在发行前独立固定，当前与无Git实际接受消费及31项拒绝反例通过；
+这不等于密码学签名或真实来源认证。完整接受绑定见STATUS，不从本页或记录自选
+trust。当前C1/Contract仍显式锁r29，两个Grant保持未解析source，必须后继独立选择
+完整r30输入、核义务/依赖差异后再编码producer/source/current及实际消费。
 
 本片验证范围是canonical包/替换/身份/路径/完整性与无Git自包含、文档与架构正负
 场景一致性。member11及新ADR的具名case是未来验收要求；没有运行真实Grant发行/

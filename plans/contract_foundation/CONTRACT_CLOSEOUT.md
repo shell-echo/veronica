@@ -12,8 +12,9 @@ ContractArtifactGate。Application 输入锁、组件基线与真实集成尚未
 “实际消费”表示候选模型真实调用其上游；“本片剩余0”只表示该片关闭。
 本板交付的是收口工作计划，不是 Contract 接受、GateResult 或 Application 准入。
 
-新后继以根 STATUS 指定的完整 accepted r29／ADR 为唯一架构输入；15规范成员与60ADR
-构成固定的源输入范围。r26/r27/r28 候选保持其实际显式锁，不自动改标为 r29。
+新架构后继以根 STATUS 显式指定的完整 accepted r30／ADR 为输入；本板现有C1及
+Contract仍固定r29的15规范成员/60ADR。完整r30输入选择与义务/依赖差异必须独立
+派发，不在正式接受片中暗改现有素材。r26/r27/r28候选也保持其实际显式锁。
 本板的 F00–F11 是审计归组，C1–C7 是 Repository 工作包，均不新增事实 owner、Kernel
 分类、平台 Gate、权威或授权。改变这些含义必须返回 Blueprint owner。
 
@@ -54,7 +55,7 @@ C1已按r29 member09确认规范public-target零成员；机器声明／适用�
 
 | 资产 | 可复用的已知结果 | 当前未证明 |
 |---|---|---|
-| Blueprint r29 | 完整包已正式接受，15成员／60ADR，包含 writer／cleanup authority 边界 | 实现满足它、物理执行或平台成熟度 |
+| 当前架构r30／现有Contract输入r29 | r30完整包已正式接受，15成员／60ADR，含两Grant归属/计划target；当前C1/Contract仍r29，待独立完整输入选择 | 自动迁移旧锁、实现满足它、真实Grant/物理执行或平台成熟度 |
 | 110候选目录 | 有可执行规则、参考状态机、Fixture、验证器和有限场景组合；逐项入口见盘点 | 110项正式 Contract 成员、当前全域覆盖或功能完成率 |
 | CT56 装配 | 固定CT01–55、55候选／457原文件，另3 metadata；结构、字节和 Schema closure 有有限验证 | 后续55目录自动纳入、semantic conformance、compatibility 或 Contract 发行 |
 | CT57 基础追溯 | 653选定源记录、304 fixtures 的有限基础桥接；381记录无基础 predicate、27案例无选定领域证据 | 原子义务总数或 F00–F11 穷尽覆盖；26个仅编码／资源案例也不能算领域证明 |
@@ -178,11 +179,12 @@ Evaluation是freeze后readiness输入，不改为freeze前置。部署、生产r
 
 ## 当前执行规则和剩余风险
 
-[CT158](../CT158_GRANT_AUTHORITY_BLUEPRINT_CANDIDATE.md)已接受r30两级Grant归属/来源
-候选交付，当前/无Git包完整性与self-test通过、精确实质双审各0/0/0，十八产物冻结。
-**r30未正式接受，当前accepted与Contract锁仍r29**；候选不能关闭真实producer/source/
-current及C2/U2/C3。后继先做独立正式接受，再分别完成完整Contract输入选择及Grant
-机器编码/当前消费，不能从Repository接受直接升级平台成熟度。
+[CT159](../CT159_R30_BLUEPRINT_ACCEPTANCE.md)正式接受r30，独立身份/路径发行与接受
+记录两个动作分别完成；当前/无Git实际接受消费通过、31项负例按原因拒绝，17接受
+包文件冻结。当前架构选r30，**本板现有C1与Contract仍显式锁r29**；后继独立选择
+完整r30输入并核全部义务/依赖差异，再实施Grant机器来源/current/消费，不修改旧
+不可变包或把旧证明改标r30。候选来源核对见[Grant审计](GRANT_AUTHORITY.md)，本片不
+关闭实际producer/current/认证或C2/U2/C3、Approval-use/Credential及更高成熟度。
 
 [CT157](../CT157_OPERATION_AUTHORIZATION_CONSUMPTION.md)有限独立最终授权候选及
 Handling/完整消费绑定已接受，缺失/负面/未知在native解析前停止。当前/无Git各

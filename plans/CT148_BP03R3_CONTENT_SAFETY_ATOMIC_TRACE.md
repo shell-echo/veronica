@@ -51,6 +51,14 @@ unknown/fault case 意图，并建立 source↔obligation↔29面反查。重点
 标准 CSV/文本与已 admitted Python 足以承载追溯；外部需求服务或扫描框架不能提供
 本片的规范权威判断，因此不新增依赖、不自造 ProjectControl Gate 或 schema。
 
+## 首轮同范围修正
+
+同范围首轮修正约束：Skill绑定原BP02内容分类决定及其实际三outcome，不能把
+member07的executable-bearing简称扩成全type发行前置；declarative_only与实际
+executable_bearing分别按自身条件核，unresolved不positive。实际动作守卫须按原
+执行者及各operation关联B05/B07/B08/B09/B10/B15等真实consumer，并为A04实际受治理
+Capability调用保留条件性消费；不对全部请求施加四类R3全域前置。来源/范围不变。
+
 ## Non-goals
 
 不改 Blueprint、机器 Contract 候选、Application、tools/锁、AGENTS 或 C1 三声明。
@@ -95,8 +103,12 @@ issuer、伪造 Boolean/可信 seal 或选择语义赢家。当前 phase/source 
 phase proof 缺口保持。偏差与审查/验证结果在交付时记录；本片只接受源分解和缺项
 分派，未得到下游实现或完整 Contract 接受。
 
-当前分解：243源已处置（174 mapped／62 metadata／7 context），889追溯行含30待执行
+当前分解：243源已处置（174 mapped／62 metadata／7 context），890追溯行含30待执行
 case；九producer/source、四source proof、一phase DAG待核。当前/17文件无Git精确r29
 与工具环境检查已退出0；十路径/格式/源span/双向图/582 pending及此前十五文件、
 六分区反查与历史tail保持检查通过，git diff --check通过。精确独立双审和实际Git
 交付待完成，未运行case/组件/Conformance/Gate。
+
+首轮独立authority 0/2/0、semantic 0/1/0，未接受；同范围集中修正Skill字段/正负case
+及逐动作真实consumer/反向路由，增A04条件性消费后890行。243处置、30case及既有
+缺口不变，未扩大Blueprint或机器实现范围；修正版精确审查与Git交付仍待完成。

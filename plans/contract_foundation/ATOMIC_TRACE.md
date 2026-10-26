@@ -29,7 +29,7 @@ typed operation允许关系及完整禁边差集的要求；不能将这些不�
 | BP03基础 member04／4ADR | 本片220单位已接受：146 mapped、69 metadata、5 context；528追溯行含54待执行case要求，修正精确双审各0/0/0 | approval-use原子owner/key一项未决（4阻塞行）；四项producer/source映射待C3先核，不能补造权威 |
 | BP03R1 member05／3ADR | 181单位已接受：129 mapped、51 metadata、1 context；579追溯行含28待执行case要求，修正精确双审各0/0/0 | 三个producer/source及shared carrier因果适用性待C3核，不补owner或未来决定 |
 | BP03R2 member06／4ADR | 148单位已接受：95 mapped、51 metadata、2 context；680追溯行含37待执行case要求，修正精确双审各0/0/0 | 四producer/source、profile/物理coverage来源及首发/阶段适用性待C3核，不补writer或未来输出 |
-| BP03R3 member07／4ADR | 243单位已分解：174 mapped、62 metadata、7 context；889行含30待执行case，精确审查待完成 | 九producer/source、四source proof与一phase DAG待C3核，不补issuer或未来输出 |
+| BP03R3 member07／4ADR | 243单位已分解：174 mapped、62 metadata、7 context；890行含30待执行case，精确审查待完成 | 九producer/source、四source proof与一phase DAG待C3核，不补issuer或未来输出 |
 | BP04/BP05 | 582源单位pending | 分清publication／Inbox／Dispatch／Resource／端点及各Gate权威；逐叶分解 |
 
 其余共582单位尚待处理，包含结构／metadata，不能称为582项未实现功能。全域
@@ -108,7 +108,7 @@ parent／direct-child关系计算，resume的ready／waiting分支另受原wait�
 ## BP03R3 内容安全与实际消费边界
 
 本片243源单位＝member07的136＋四ADR的107（26/27/27/27），174 mapped、62 metadata、
-7 context；889追溯行含30待执行case要求，待精确独立双审，不代表机器实现或已运行case。
+7 context；890追溯行含30待执行case要求，待精确独立双审，不代表机器实现或已运行case。
 四authority分别发行ContentSafety、InterpretationSafety、SkillSafety、ArtifactScan；
 BP01 role/precedence/cut、BP02内容/分类/生命周期、R2谓词、最终BP03授权、BP04执行/
 protected observation各归原owner。相同部署、bytes、Digest、Provider handle或scanner
@@ -157,8 +157,9 @@ action/phase DAG。先C3证明既有合法source/issuer/current key/适用性，
 owner或含义才返Blueprint，不能用B14/ADR owner自封上游issuer。未证明全R3不可能。
 canonical/unique坏载荷拒该候选发行消费，不能只改outcome洗白；合法负面按原规则另发。
 
-surface通用B14、Skill B07/B08、Artifact B10及各真实consumer分开；A03/A05仅在相应
-实际内容消费适用，不给A01或每请求追加全域安全前置。旧六分区reverse columns保持，
+surface通用B14、Skill B07/B08、Artifact B10及各真实consumer分开；动作守卫逐项
+挂到实际B05/B07/B08/B09/B10/B15等执行端，consumer说明原归属；A03/A04/A05仅在
+相应实际内容消费适用，不给A01或每请求追加全域安全前置。旧六分区reverse columns保持，
 29面均只subset，下一BP04/BP05的582源pending，C2/U2仍开放。case/组件/Conformance/
 Gate/性能未执行，具体核验与审查见[CT148复核](CT148_REVIEW.md)。
 

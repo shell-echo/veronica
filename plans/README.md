@@ -3,9 +3,9 @@
 [CT148 BP03R3内容安全原子追溯](CT148_BP03R3_CONTENT_SAFETY_ATOMIC_TRACE.md)
 `in_progress / bp03r3-atomic-trace`：独立分解 member07 与四 ADR 的243源单位，核四类
 决定、current-head、治理动作 DAG 和真实消费；此前六分区保持，后继582源仍 pending。
-已分解174 mapped／62 metadata／7 context，889行含30待执行case；九producer/source、
-四source proof与一phase DAG待C3核。仅文档追溯及缺项分派，验证、精确独立双审与
-Git交付待完成，C2/U2保持开放。
+已分解174 mapped／62 metadata／7 context，890行含30待执行case；九producer/source、
+四source proof与一phase DAG待C3核。首轮分类字段／消费路由finding已集中修正；
+十路径／来源图检查通过，修正版精确双审与Git交付待完成，C2/U2保持开放。
 
 [CT147 BP03R2隐私、数据处理与生命周期原子追溯](CT147_BP03R2_PRIVACY_LIFECYCLE_ATOMIC_TRACE.md)
 `accepted / bp03r2-atomic-baseline`：148源单位／680追溯行和29面R2 subset已接受，

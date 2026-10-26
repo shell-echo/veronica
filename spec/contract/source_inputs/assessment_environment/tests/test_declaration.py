@@ -21,9 +21,18 @@ def complete_candidate():
 def bind(d,phase='restricted_test_admission'):
     q,_,_=fixtures(phase);raw=c.encode(d,'Declaration')
     q.update(environment=c.declaration_ref(raw),scope=copy.deepcopy(d['scope']),purpose=d['purpose'])
+    q['required_sources']=c.declared_sources(raw)
     if 'admission' in q:q['admission']['environment']=copy.deepcopy(q['environment'])
-    # The existing query codec cannot admit unknown original source types.
     return q,reply(q)
+
+def with_observation():
+    d=complete_candidate();obs=ref('fixture.append-observation','fixture-original-observer','observation')
+    del obs['identity']['revision']
+    d['claims']['topology']['sources'].append(copy.deepcopy(obs))
+    d['claims']['topology']['sources'].sort(key=c.common.canonical_json)
+    d['source_cuts'].append(dict(source=copy.deepcopy(obs),cuts=[dict(encoding=None,locator=None)]))
+    d['source_cuts'].sort(key=lambda x:c.common.canonical_json(x['source']))
+    return d,obs
 
 class DeclarationTests(unittest.TestCase):
     def test_complete_closed_carrier_has_19_groups_and_ref_matches_its_own_bytes(self):
@@ -126,6 +135,63 @@ class DeclarationTests(unittest.TestCase):
         self.assertIn(native,c.declared_sources(c.encode(d,'Declaration')))
         q,r=bind(d);out=assess(q,r,d)
         self.assertEqual(out.reason,'unsupported-declared-source');self.assertEqual(out.wire_outcome,'unresolved')
+
+    def test_unknown_declared_source_missing_from_query_or_read_is_blocked_first(self):
+        d,obs=with_observation();q,r=bind(d)
+        q['required_sources']=[x for x in q['required_sources'] if x!=obs]
+        self.assertEqual(assess(q,reply(q),d).reason,'query-declared-source-set-mismatch')
+        q,r=bind(d);r['source_reports']=[x for x in r['source_reports'] if x['source']!=obs]
+        self.assertEqual(assess(q,r,d).reason,'declared-source-set-mismatch')
+
+    def test_append_observation_round_trips_without_fabricated_revision(self):
+        d,obs=with_observation();raw=c.encode(d,'Declaration');q,r=bind(d)
+        self.assertIn(obs,c.declared_sources(raw));self.assertIn(obs,q['required_sources'])
+        self.assertIn(obs,[x['source'] for x in r['source_reports']]);self.assertNotIn('revision',obs['identity'])
+        self.assertEqual(assess(q,r,d).reason,'unsupported-declared-source')
+        self.assertNotIn('revision',c.decode(raw,'Declaration')['claims']['topology']['sources'][-1]['identity'])
+
+    def test_append_observation_conflicting_digest_or_writer_is_not_a_second_source(self):
+        for field in ('digest','authority'):
+            d,obs=with_observation();other=copy.deepcopy(obs)
+            other[field]='sha256:'+'b'*64 if field=='digest' else 'another-writer'
+            d['claims']['failure_domains']['sources'].append(other)
+            d['claims']['failure_domains']['sources'].sort(key=c.common.canonical_json)
+            with self.assertRaisesRegex(c.Rejection,'declaration-source-reference-conflict'):c.encode(d,'Declaration')
+
+    def test_environment_and_admission_version_fields_are_still_required(self):
+        for location in ('environment','admission'):
+            q,_,_=fixtures('restricted_test_execution')
+            target=q['environment'] if location=='environment' else q['admission']['reference']
+            del target['identity']['revision']
+            with self.assertRaises(c.Rejection):c.encode(q,'Query')
+
+    def test_seventeen_supported_sources_fit_declaration_query_and_read(self):
+        sources=[ref('ContractRevision','Contract revision authority','source-'+str(i).zfill(2)) for i in range(17)]
+        q,r,d=fixtures(sources=sources)
+        self.assertEqual(len(c.declared_sources(c.encode(d,'Declaration'))),17)
+        self.assertEqual(len(c.decode(c.encode(q,'Query'),'Query')['required_sources']),17)
+        self.assertEqual(len(c.decode(c.encode(r,'ReadCandidate'),'ReadCandidate')['source_reports']),17)
+        self.assertEqual(assess(q,r,d).reason,'declared-environment-gap')
+
+    def test_all_three_carriers_share_the_64_source_boundary(self):
+        sources=[ref('ContractRevision','Contract revision authority','source-'+str(i).zfill(2)) for i in range(64)]
+        sources.sort(key=c.common.canonical_json);d=declaration([sources[0]])
+        d['claims']['platform']['sources']=copy.deepcopy(sources[:32])
+        d['claims']['configuration']={'references':copy.deepcopy(sources[32:])}
+        d['source_cuts']=[dict(source=copy.deepcopy(x),cuts=[dict(encoding=None,locator=None)]) for x in sources]
+        q,r=bind(d)
+        self.assertEqual(len(q['required_sources']),64);self.assertEqual(len(r['source_reports']),64)
+        self.assertEqual(assess(q,r,d).reason,'declared-environment-gap')
+        extra=ref('ContractRevision','Contract revision authority','source-64')
+        q['required_sources'].append(extra);q['required_sources'].sort(key=c.common.canonical_json)
+        with self.assertRaises(c.Rejection):c.encode(q,'Query')
+        r['source_reports'].append(dict(source=extra,status='reported_usable',cut_token='candidate'))
+        r['source_reports'].sort(key=lambda x:c.common.canonical_json(x['source']))
+        with self.assertRaises(c.Rejection):c.encode(r,'ReadCandidate')
+        d['claims']['topology']={'description':'synthetic','sources':[extra]}
+        d['source_cuts'].append(dict(source=extra,cuts=[dict(encoding=None,locator=None)]))
+        d['source_cuts'].sort(key=lambda x:c.common.canonical_json(x['source']))
+        with self.assertRaises(c.Rejection):c.encode(d,'Declaration')
 
     def test_claimed_cut_codec_or_locator_never_self_selects_a_verifier(self):
         for missing in (True,False):

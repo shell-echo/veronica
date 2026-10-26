@@ -17,14 +17,14 @@ def need(condition,code):
 
 def digest(raw):return 'sha256:'+hashlib.sha256(raw).hexdigest()
 
-def version_key(ref):
-    i=ref['identity']
-    return (ref['type'],ref['authority'],i['space'],i['namespace_owner'],i['local_identity'],i['revision'])
+def identity_key(i):
+    return tuple(i[k] for k in ('space','namespace_owner','local_identity'))+((i['revision'],) if 'revision' in i else ())
 
 def ordered_unique(refs):
     keys=[common.canonical_json(r) for r in refs]
     need(keys==sorted(keys),'source-order')
-    need(len({version_key(r) for r in refs})==len(refs),'source-identity-conflict')
+    need(len({identity_key(r['identity']) for r in refs})==len(refs),'source-identity-conflict')
+    need(all(r['type']==r['identity']['space'] for r in refs),'source-space')
 
 def _declared_sources(value):
     """All direct reference values and bases; no filtering by supported codec."""
@@ -32,7 +32,7 @@ def _declared_sources(value):
     for claim in value['claims'].values():
         for name in ('sources','references'):
             for r in claim.get(name,[]):
-                key=tuple(r['identity'][k] for k in ('space','namespace_owner','local_identity','revision'))
+                key=identity_key(r['identity'])
                 need(key not in found or found[key]==r,'declaration-source-reference-conflict')
                 found[key]=r
     return sorted(found.values(),key=common.canonical_json)
@@ -53,7 +53,6 @@ def _check_declaration(value):
     sources=_declared_sources(value)
     cuts=[x['source'] for x in value['source_cuts']]
     ordered_unique(cuts);need(cuts==sources,'declaration-source-cut-closure')
-    for r in sources:need(r['type']==r['identity']['space'],'declaration-source-space')
     for entry in value['source_cuts']:
         raw=[common.canonical_json(x) for x in entry['cuts']]
         need(raw==sorted(raw) and len(raw)==len(set(raw)),'declaration-cut-order')
@@ -136,8 +135,6 @@ def assess(query_raw,read_raw=None,*,declaration_raw=None):
     for name in ('scope','purpose'):
         if d[name]!=q[name]:return ContractCheck('blocked','declaration-'+name+'-binding')
     sources=_declared_sources(d)
-    known=_validators()['SupportingSourceRef']
-    if any(next(known.iter_errors(x),None) is not None for x in sources):return ContractCheck('unresolved','unsupported-declared-source')
     if q['required_sources']!=sources:return ContractCheck('blocked','query-declared-source-set-mismatch')
     if read_raw is None:return ContractCheck('unresolved','missing-source-read')
     r=decode(read_raw,'ReadCandidate')
@@ -152,6 +149,8 @@ def assess(query_raw,read_raw=None,*,declaration_raw=None):
     states={x['status'] for x in r['source_reports']}
     if 'invalidated' in states:return ContractCheck('blocked','supporting-source-invalidated')
     if states&{'unknown','unavailable'}:return ContractCheck('unresolved','supporting-source-unavailable')
+    known=_validators()['SupportingSourceRef']
+    if any(next(known.iter_errors(x),None) is not None for x in sources):return ContractCheck('unresolved','unsupported-declared-source')
     if any('gap' in claim for claim in d['claims'].values()):return ContractCheck('unresolved','declared-environment-gap')
     # A cut encoding label is not a selected original-source codec or proof.
     if any(cut['encoding'] is None or cut['locator'] is None for entry in d['source_cuts'] for cut in entry['cuts']):

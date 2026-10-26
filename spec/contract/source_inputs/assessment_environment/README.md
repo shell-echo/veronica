@@ -50,10 +50,14 @@ query/read sequences; it remains unresolved and never waives real requirements.
 Clearing both sequences against a nonempty declaration is blocked, rather than
 requiring a fabricated source just to encode an unknown state.
 
-SourceReferenceCandidate and cut descriptions are declaration metadata, not
-admitted fact types/issuers or typed cut proof. Unsupported BP02/BP03/BP04 refs
-are preserved and make consumption unresolved, never filtered to the five selected
-App/Contract query codecs. Missing cut encoding/locator is explicit null. A name
+SourceReferenceCandidate and cut descriptions are unverified metadata, not
+admitted fact types/issuers or typed cut proof. Their closed identity alternatives
+preserve both versioned references and immutable append observations without a
+revision; nothing synthesizes a revision/current slot. Environment and admission
+refs retain their separate required version identities. Declaration, Query and
+Read carry the same candidate forms and at most 64 direct sources. Unsupported
+BP02/BP03/BP04 refs remain present, never filtered to five selected semantic source
+codecs. Missing cut encoding/locator is explicit null. A name
 does not select a verifier: no original-source cut codec is admitted here, so
 missing or claimed cut encodings remain unresolved. A fresh current-read locator
 is not blindly equated to the immutable declaration's original cut.
@@ -74,8 +78,9 @@ statuses can explicitly lack it. No token supplies proof.
 
 assess(query_bytes, read_bytes=None, *, declaration_raw=None) requires the exact
 declaration candidate, matches its derived Ref/scope/purpose and source union,
-then checks the request/read bindings. Query and Read cannot jointly omit a
-declared source. Missing declaration/read, declaration gaps, unsupported source
+then checks all request/read bindings before testing semantic source-codec support.
+Query and Read cannot jointly omit even an unsupported declared source; known
+set omissions are blocked first. Missing declaration/read, declaration gaps, unsupported source
 mapping or unavailable typed cuts remain unresolved. Known mismatches or reported
 invalidation block condition matching. Malformed wire rejects locally, not as a
 GateResult. There is no legacy conditional-match path bypassing the declaration.

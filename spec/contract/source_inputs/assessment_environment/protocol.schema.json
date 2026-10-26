@@ -113,32 +113,18 @@
       ]
     },
     "FactRef": {
-      "type": "object",
-      "properties": {
-        "type": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 256
+      "allOf": [
+        {
+          "$ref": "#/$defs/SourceReferenceCandidate"
         },
-        "authority": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 256
-        },
-        "identity": {
-          "$ref": "#/$defs/VersionIdentity"
-        },
-        "digest": {
-          "$ref": "#/$defs/Digest"
+        {
+          "properties": {
+            "identity": {
+              "$ref": "#/$defs/VersionIdentity"
+            }
+          }
         }
-      },
-      "required": [
-        "type",
-        "authority",
-        "identity",
-        "digest"
-      ],
-      "additionalProperties": false
+      ]
     },
     "SupportingSourceRef": {
       "oneOf": [
@@ -379,9 +365,9 @@
         "required_sources": {
           "type": "array",
           "minItems": 0,
-          "maxItems": 16,
+          "maxItems": 64,
           "items": {
-            "$ref": "#/$defs/SupportingSourceRef"
+            "$ref": "#/$defs/SourceReferenceCandidate"
           }
         },
         "admission": {
@@ -424,7 +410,7 @@
       "type": "object",
       "properties": {
         "source": {
-          "$ref": "#/$defs/SupportingSourceRef"
+          "$ref": "#/$defs/SourceReferenceCandidate"
         },
         "status": {
           "enum": [
@@ -518,7 +504,7 @@
         "source_reports": {
           "type": "array",
           "minItems": 0,
-          "maxItems": 16,
+          "maxItems": 64,
           "items": {
             "$ref": "#/$defs/SourceReport"
           }
@@ -538,7 +524,39 @@
       "additionalProperties": false
     },
     "SourceReferenceCandidate": {
-      "$ref": "#/$defs/FactRef"
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "authority": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "identity": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Identity"
+            },
+            {
+              "$ref": "#/$defs/VersionIdentity"
+            }
+          ]
+        },
+        "digest": {
+          "$ref": "#/$defs/Digest"
+        }
+      },
+      "required": [
+        "type",
+        "authority",
+        "identity",
+        "digest"
+      ],
+      "additionalProperties": false
     },
     "Gap": {
       "type": "object",

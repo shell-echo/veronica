@@ -33,12 +33,12 @@ validity；exact source fact/observation cuts独立列出。没有自身Digest/c
 
 字段按本有限codec的identity/reference/description/validity binding承载，均绑定
 精确候选source refs；unknown/未取得值须explicit gap，缺字段/默认值不接受。引用值
-也是来源输入；逐所有字段派生source union，保同一精确版本/Digest的一致性，源序列
+也是来源输入；逐所有字段派生source union，保同一精确fact/version身份与Digest一致，源序列
 排序/唯一性检验但不排序修复。多处引用同一版本可共享；同身份异Digest冲突拒绝，
 不同immutable修订不强造global head。source_cuts精确覆盖全部已声明source，不能缺/多
 或过滤未支持type；每项保完整有序cut描述，未知encoding/locator明确null gap。
 
-声明可保未解析SourceReferenceCandidate，要求规范版本身份/declared type一致，但
+声明可保未解析SourceReferenceCandidate，要求规范fact/version身份与declared type一致，但
 它不是已准入FactVersionRef或新fact type/issuer。只有CT151已选五类有引用codec；
 BP02/03/04及其他未选source type保留且unresolved，不通过generic hash/空集合/N/A。
 source cut的encoding/locator也只是声明元数据，本片未选任何原source cut codec，
@@ -99,9 +99,31 @@ C3整体、C4–C7及Application输入锁保持开放，实际偏差/验证/审�
 这种未决状态，仍须绑定该声明并返回unresolved，不能为了形状捏造一个source。
 非空声明的双方共同清空必须阻断，不把空已知集合视为真实required为空或N/A。
 
-## 实际验证与当前状态
+## 首轮审查后的集中修正
 
-当前51/51、独立无Git51/51相关接口测试通过；两端launcher消费完整精确r29，并在
+首轮authority与semantic各0/2/0，均未接受；共通漏项反证不相互抵消或简单加总。
+同一完整r29新增直接核member08 Immutable append and versioned-current discipline：
+SourceReferenceCandidate分辨无revision的append observation与有revision的版本引用，
+不得合成revision/current槽。只扩未认证引用候选的表示，不命名新fact/issuer或实现原cut。
+Query/Read改为承载与Declaration同形的候选引用集合，先比较完整已声明集合及全部
+请求/回执绑定，再对未支持codec判unresolved；共同漏未知项也blocked，unknown不能
+掩盖已知遗漏。所有直接来源carrier容量统一64，声明内字段集合总量由同一source_cuts
+上限约束，增加17与64项联合链、未支持来源present/omitted、append来源跨字段保留等
+单fault；保原五类Environment/支持ref的version字段约束及unverified七义务。
+实际写边界仍十三路径，无架构/Scope扩展。引用结构与容量影响全链，全部相关当前/
+无Git接口测试重跑；首轮51项仅是前版证据，不覆盖新输入/组合。
+
+## 修正版当前验证
+
+当前57/57、独立无Git57/57通过，launcher两端精确r29/工具字节前后核验通过。
+新增6项append候选/冲突、未知source遗漏优先、已知版本引用约束、17/64/65容量边界
+反例；原51相关场景保持。未知owner单fault修改后重排以隔离集合绑定断言，调试失败
+未计通过。十三路径/二十三原文件/历史tail/UTF-8与Git检查通过，修正精确双审待完成。
+实际source真实性、typed cut、当前/授权证明与C2/U2/C3整体仍未关闭。
+
+## 首轮验证记录
+
+首轮51/51、独立无Git51/51相关接口测试通过；两端launcher消费完整精确r29，并在
 前后校验admitted runtime/八包字节，源码与导出快照逐字匹配。原31边界保留并适配
 必须原声明的前置，新增20声明/闭包/gap/cut反例；共同漏已声明项断言增强为blocked，
 未弱化为条件通过。初始冲突测试同时改变排序而失败，隔离该单fault后通过；失败

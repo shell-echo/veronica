@@ -12,7 +12,9 @@ authority和19字段组/explicit gap，按closed canonical字节求Digest绑定�
 共同漏掉已声明source会阻Query/Read匹配，不再仅比较两者自报集合。
 
 这是未认证声明候选的内容一致性，不证明实际应有/传递闭包。SourceReferenceCandidate
-可保未解析原type/owner描述；不在五类codec的来源保留且unresolved，不过滤/N/A。
+可保未解析原type/owner描述及无revision的immutable append观察，不合成revision/current。
+Declaration/Query/Read统一候选引用形式与64项边界，先比较全部已声明集合，再对未支持
+semantic source codec保持unresolved；未知不能掩盖已知漏项，不过滤/N/A。
 cut编码/locator仅声明元数据，当前没有已选原source cut codec；missing/claimed encoding
 均unresolved，不凭非空locator或新encoding标签建立可信输入。声明自己的immutable cut
 与消费现场fresh read cut不盲目合并。source role/type/原owner真实语义和当前消费仍待证。

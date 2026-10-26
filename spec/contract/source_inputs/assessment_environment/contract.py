@@ -11,7 +11,9 @@ import run as launcher
 ROOT=Path(__file__).resolve().parent
 CONTRACT_CONTENT='veronica-contract-source-content-jcs-v1'
 HANDLING_KINDS=('HandlingRequest','HandlingBasis','HandlingDecision','HandlingReadQuery','HandlingReadCandidate')
-MESSAGE_KINDS=('Query','ReadCandidate','Declaration','ContractSource','ContractReadQuery','ContractReadCandidate','ContractReadContext',*HANDLING_KINDS)
+AUTHORIZATION_KINDS=('AuthorizationRequest','AuthorizationDecision','AuthorizationReadQuery','AuthorizationReadCandidate')
+MESSAGE_KINDS=('Query','ReadCandidate','Declaration','ContractSource','ContractReadQuery','ContractReadCandidate','ContractReadContext',*HANDLING_KINDS,*AUTHORIZATION_KINDS)
+AUTHORIZATION_NEGATIVE=frozenset(('invalidated','revoked','expired','superseded'))
 # r29 member07 lists different upstream predicate roles for each safety decision.
 R2_PREDICATES=frozenset(('DataClassificationDecision','PrivacyBasisDecision','ConversationPrivacyAccessDecision','MemoryPrivacyUseDecision','DataRetentionDecision','DataHoldDecision','SemanticDeletionDecision','DeletionCompletionDecision','ExportEligibilityDecision'))
 SAFETY_UPSTREAM={
@@ -119,12 +121,12 @@ def _strings(value):
 @lru_cache(maxsize=1)
 def _validators():
     """Compile immutable owned definitions only, never cache source/current reads."""
-    schema=common.read_json(ROOT/'protocol.schema.json');handling=common.read_json(ROOT/'handling.schema.json')
+    schema=common.read_json(ROOT/'protocol.schema.json');handling=common.read_json(ROOT/'handling.schema.json');authorization=common.read_json(ROOT/'authorization.schema.json')
     registry=common.Registry(retrieve=common.no_retrieve)
-    for definition in (schema,handling):
+    for definition in (schema,handling,authorization):
         common.Draft202012Validator.check_schema(definition)
         registry=registry.with_resource(definition['$id'],common.Resource.from_contents(definition))
-    return {kind:common.Draft202012Validator({'$ref':(handling if kind in HANDLING_KINDS else schema)['$id']+'#/$defs/'+kind},registry=registry) for kind in (*MESSAGE_KINDS,'SupportingSourceRef')}
+    return {kind:common.Draft202012Validator({'$ref':(authorization if kind in AUTHORIZATION_KINDS else handling if kind in HANDLING_KINDS else schema)['$id']+'#/$defs/'+kind},registry=registry) for kind in (*MESSAGE_KINDS,'SupportingSourceRef')}
 
 def _check(value,kind):
     common.json_value(value);_strings(value)
@@ -138,6 +140,7 @@ def _check(value,kind):
     elif kind=='ContractSource':_check_contract_source(value)
     elif kind=='ContractReadQuery':need(value['original_cut']['locator']==value['source']['digest'],'contract-read-original-cut')
     elif kind in HANDLING_KINDS:_check_handling(value,kind)
+    elif kind in AUTHORIZATION_KINDS:_check_authorization(value,kind)
     return value
 
 def encode(value,kind):
@@ -339,7 +342,73 @@ def _basis_restriction(basis):
     if gaps or any(x['status']!='reported_current' or not x['cut_token'] or x.get('evaluation','reported_allowed')=='unknown' for x in reports):return 'unresolved'
     return None
 
-def assess(query_raw,read_raw=None,*,declaration_raw=None,source_contents=(),source_reads=(),read_context_raw=None,handling_bases=(),handling_decisions=(),handling_reads=()):
+def _check_authorization(value,kind):
+    if kind=='AuthorizationRequest':
+        _check_handling(value['consumption'],'HandlingRequest')
+        refs={}
+        for report in value['authority_inputs'].values():
+            ref=report['reference']
+            if 'gap' in ref:continue
+            _unique_binding_refs([ref]);key=identity_key(ref['identity'])
+            need(key not in refs or refs[key]==ref,'authorization-input-reference-conflict');refs[key]=ref
+    elif kind=='AuthorizationDecision':
+        _check_authorization(value['request'],'AuthorizationRequest')
+        need(value['payload_digest']==digest(common.canonical_json(value['request'])),'authorization-payload-binding')
+        previous=value['predecessor']
+        if 'gap' not in previous:
+            need(identity_key(previous['identity'])[:-1]==identity_key(value['identity'])[:-1] and previous['identity']['revision']!=value['identity']['revision'],'authorization-predecessor-binding')
+
+def authorization_request(query_raw,source,handling,*,read_context_raw,execution_scope,authority_inputs):
+    """Explicit expected bindings; neither an issued request nor an authority proof."""
+    consumption=decode(handling_request(query_raw,source,read_context_raw=read_context_raw),'HandlingRequest')
+    return encode(dict(encoding='veronica-operation-authorization-request-jcs-v1',consumption=consumption,handling=handling,
+                       execution_scope=execution_scope,authority_inputs=authority_inputs),'AuthorizationRequest')
+
+def authorization_ref(raw):
+    value=decode(raw,'AuthorizationDecision')
+    return dict(type=value['type'],authority=value['authority'],identity=value['identity'],digest=digest(raw))
+
+def _authorization_read_query(request,decision):
+    return dict(encoding='veronica-operation-authorization-read-query-jcs-v1',authorization_request_digest=digest(common.canonical_json(request)),
+                decision=decision,handling=request['handling'],source=request['consumption']['read_query']['source'])
+
+def authorization_read_query(request_raw,decision):
+    return encode(_authorization_read_query(decode(request_raw,'AuthorizationRequest'),decision),'AuthorizationReadQuery')
+
+def _authorization_inputs(request_raws,decision_raws,read_raws,q,query_raw,sources,entries,context,handling):
+    requests={};decisions={};reads={};decision_ids={};cuts={identity_key(x['source']['identity']):x['cuts'] for x in entries}
+    for kind,raws,target in (('AuthorizationRequest',request_raws,requests),('AuthorizationDecision',decision_raws,decisions),('AuthorizationReadCandidate',read_raws,reads)):
+        for raw in raws:
+            value=decode(raw,kind)
+            request=value if kind=='AuthorizationRequest' else value['request'] if kind=='AuthorizationDecision' else None
+            source=request['consumption']['read_query']['source'] if request is not None else value['source'];key=identity_key(source['identity'])
+            need(source in sources,'authorization-source-binding');need(key not in target,'authorization-source-duplicate')
+            need(dict(encoding=CONTRACT_CONTENT,locator=source['digest']) in cuts[key],'authorization-declared-cut-binding')
+            handling_ref=request['handling'] if request is not None else value['handling']
+            if key in handling:need(handling_ref==handling[key][1],'authorization-handling-binding')
+            if request is not None:
+                expected=dict(encoding='veronica-contract-handling-request-jcs-v1',environment_query=q,read_query=_contract_read_query(digest(query_raw),source,context))
+                need(request['consumption']==expected,'authorization-consumption-binding')
+            if kind=='AuthorizationDecision':
+                if key in requests:need(request==requests[key],'authorization-request-binding')
+                ref=dict(type=value['type'],authority=value['authority'],identity=value['identity'],digest=digest(raw));fact_key=identity_key(ref['identity'])
+                need(fact_key not in decision_ids or decision_ids[fact_key]==ref,'authorization-decision-identity-conflict')
+                decision_ids[fact_key]=ref;target[key]=(value,ref)
+            else:target[key]=value
+    for key,read in reads.items():
+        if key in decisions:need(read['decision']==decisions[key][1],'authorization-read-decision-binding')
+        if key in requests:
+            need(read['handling']==requests[key]['handling'],'authorization-read-handling-binding')
+            need(read['request_digest']==digest(encode(_authorization_read_query(requests[key],read['decision']),'AuthorizationReadQuery')),'authorization-read-request-binding')
+    return requests,decisions,reads
+
+def _authorization_restriction(request):
+    reports=request['authority_inputs'].values()
+    if any(x['status'] in AUTHORIZATION_NEGATIVE for x in reports):return 'blocked'
+    if 'gap' in request['execution_scope'] or any('gap' in x['reference'] or x['status']!='reported_current' or x['applicability']!='reported_required' or not x['cut_token'] for x in reports):return 'unresolved'
+    return None
+
+def assess(query_raw,read_raw=None,*,declaration_raw=None,source_contents=(),source_reads=(),read_context_raw=None,handling_bases=(),handling_decisions=(),handling_reads=(),authorization_requests=(),authorization_decisions=(),authorization_reads=()):
     """Compare untrusted normalized candidates; never release a platform action."""
     q=decode(query_raw,'Query')
     if declaration_raw is None:return ContractCheck('unresolved','missing-environment-declaration')
@@ -352,13 +421,21 @@ def assess(query_raw,read_raw=None,*,declaration_raw=None,source_contents=(),sou
     need(type(source_contents) is tuple and len(source_contents)<=64,'contract-source-sequence')
     need(type(source_reads) is tuple and len(source_reads)<=64,'contract-read-sequence')
     for values in (handling_bases,handling_decisions,handling_reads):need(type(values) is tuple and len(values)<=64,'handling-sequence')
+    for values in (authorization_requests,authorization_decisions,authorization_reads):need(type(values) is tuple and len(values)<=64,'authorization-sequence')
     _check_content_cuts(d['source_cuts'])
     context=_read_context(q,read_context_raw) if read_context_raw is not None else None
     owner_reads=_source_reads(source_reads,query_raw,sources,d['source_cuts'],context) if context is not None else {}
     bases,decisions,handling_current=_handling_inputs(handling_bases,handling_decisions,handling_reads,q,query_raw,sources,d['source_cuts'],context) if context is not None else ({},{},{})
+    auth_requests,auth_decisions,auth_current=_authorization_inputs(authorization_requests,authorization_decisions,authorization_reads,q,query_raw,sources,d['source_cuts'],context,decisions) if context is not None else ({},{},{})
+    auth_restrictions=[_authorization_restriction(x) for x in auth_requests.values()]
+    auth_restrictions.extend(_authorization_restriction(x[0]['request']) for key,x in auth_decisions.items() if key not in auth_requests)
     restrictions=[_basis_restriction(x) for x in bases.values()]
     if any(x[0]['outcome']=='denied' for x in decisions.values()) or 'blocked' in restrictions:
         return ContractCheck('blocked','handling-denied-or-invalidated')
+    if any(x[0]['outcome']=='denied' for x in auth_decisions.values()) or 'blocked' in auth_restrictions:
+        return ContractCheck('blocked','authorization-denied-or-invalidated')
+    if any(x['status'] in AUTHORIZATION_NEGATIVE or (x['status']=='reported_current' and x['current_head']!=x['decision']) for x in auth_current.values()):
+        return ContractCheck('blocked','authorization-current-invalidated')
     for key,read in handling_current.items():
         if key in bases and key in decisions:
             if read['status']=='invalidated' or (read['status']=='reported_current' and read['current_head']!=decisions[key][1]):
@@ -384,7 +461,7 @@ def assess(query_raw,read_raw=None,*,declaration_raw=None,source_contents=(),sou
         return ContractCheck('unresolved','contract-source-read-access-unknown')
     if any(x['status'] in ('unknown','unavailable') for x in owner_reads.values()):
         return ContractCheck('unresolved','contract-source-currentness-unknown')
-    if context is None and (source_contents or source_reads or handling_bases or handling_decisions or handling_reads):
+    if context is None and (source_contents or source_reads or handling_bases or handling_decisions or handling_reads or authorization_requests or authorization_decisions or authorization_reads):
         return ContractCheck('unresolved','missing-contract-read-context')
     selected=[x['source'] for x in d['source_cuts'] if any(cut['encoding']==CONTRACT_CONTENT for cut in x['cuts'])]
     for source in selected:
@@ -399,6 +476,15 @@ def assess(query_raw,read_raw=None,*,declaration_raw=None,source_contents=(),sou
         return ContractCheck('unresolved','handling-inputs-unresolved')
     if any(x['status']!='reported_current' or not x['cut_token'] for x in handling_current.values()):
         return ContractCheck('unresolved','handling-currentness-unknown')
+    for source in selected:
+        key=identity_key(source['identity'])
+        if key not in auth_requests:return ContractCheck('unresolved','missing-authorization-request')
+        if key not in auth_decisions:return ContractCheck('unresolved','missing-authorization-decision')
+        if key not in auth_current:return ContractCheck('unresolved','missing-authorization-current-read')
+    if 'unresolved' in auth_restrictions or any(x[0]['outcome']=='unresolved' or 'gap' in x[0]['predecessor'] for x in auth_decisions.values()):
+        return ContractCheck('unresolved','authorization-inputs-unresolved')
+    if any(x['status']!='reported_current' or not x['cut_token'] for x in auth_current.values()):
+        return ContractCheck('unresolved','authorization-currentness-unknown')
     if context is not None and context['representation']=='source_reference':
         return ContractCheck('unresolved','contract-read-reference-only')
     provided=_source_contents(source_contents,sources)

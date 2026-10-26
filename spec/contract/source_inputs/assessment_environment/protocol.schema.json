@@ -488,6 +488,26 @@
           "then": {
             "$ref": "urn:veronica:unissued:handling-consumption:v1#/$defs/KnownHandlingFields"
           }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "enum": [
+                  "OperationAuthorizationDecision",
+                  "ExecutionGrantSnapshot",
+                  "WorkOrderCapabilityGrant",
+                  "AgentRunCapabilityGrant",
+                  "ApprovalDecision",
+                  "CredentialGrant",
+                  "ExecutionGrantStatusSnapshot"
+                ]
+              }
+            }
+          },
+          "then": {
+            "$ref": "urn:veronica:unissued:operation-authorization-consumption:v1#/$defs/KnownAuthorizationFields"
+          }
         }
       ]
     },

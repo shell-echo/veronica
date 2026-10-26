@@ -269,6 +269,71 @@ in those three roles; no issuer or new policy type is selected. Unselected genui
 their unresolved issuer/source obligations. Real classification/policy/registry/provenance,
 full current input coverage and the independent final authorization remain required.
 
+## Independent final authorization consumption candidates
+
+CT157 adds four unissued kinds: AuthorizationRequest, AuthorizationDecision,
+AuthorizationReadQuery and AuthorizationReadCandidate. They are partial consumer
+binding candidates, not native codecs or issuance for grants, approval, Credential,
+actor authentication or policy. No real BP03 issuer or protected reader is present.
+
+The caller supplies an independent request: the complete HandlingRequest, an exact
+expected DataHandlingDecision ref, ordinary WorkOrder/AgentRun identities or an
+explicit execution-scope gap, and thirteen closed authority-input knowledge slots.
+Those slots cover actor authentication, the three grant-chain references and the
+separate original grant-status projection,
+applicability, capability route, lifecycle, policy, approval, Credential, time and
+use boundaries. Approval retains an exact unresolved ApprovalUseReservation ref,
+preserving its supplied Identity/VersionIdentity shape without choosing the still
+blocked logical writer/key. Credential retains an upstream CredentialRevision ref
+with unselected governing issuer/source. CredentialGrant/GrantDecision/use are
+downstream of authorization and cannot serve as its upstream credential input.
+Unselected source roles preserve supplied Identity/VersionIdentity forms; policy,
+CredentialRevision and the versioned grant/projection roles require revisions.
+Each slot retains an original reference candidate or gap,
+reported currentness/applicability and an opaque cut. Unselected input types,
+issuers and current keys remain unselected; a reference never proves its content,
+contraction, causal relation to execution scope, expiry, use or accepted applicability.
+
+There is no accepted exemption here for a standalone principal read. Missing
+dimensions cannot mean a wildcard, not-required Approval/Credential or an invented
+service route. Gaps and unknown applicability stop before native parsing. Complete
+synthetic references/reports only exercise local binding checks; they establish no
+Grant, reservation, authentication, real currentness, time/use enforcement or legal
+read. There is no default authorization fixture in the production API.
+Required approval's actual atomic use/consumed successor remains an upstream blocker;
+no candidate ref or current label closes its unresolved logical writer/key.
+
+The decision binds the exact independent request, fixed BP03 Authorization Authority,
+OperationAuthorizationDecision/version identity, authorized/denied/unresolved,
+idempotency, reason, payload Digest and original predecessor ref or gap. It never
+merges the Handling and final authorization writers. A typed canonical decision
+supplies its own recomputed ref; no arbitrary-dictionary digest fallback exists.
+First issuance, expected absence and current-head CAS are outside this profile.
+
+Current-read queries bind the independent request Digest, exact authorization and
+Handling refs and source. Replies retain the original BP03 issuer, exact current
+head and opaque cut; no global head is invented. Invalidated, revoked, expired,
+superseded or mismatched heads block; unknown/unavailable/no-cut stays unresolved.
+Headers and reported status never authenticate the source or its currentness.
+
+assess accepts three independent byte tuples: authorization_requests,
+authorization_decisions and authorization_reads. It validates every provided packet's
+declared source/native cut, complete consumption request, actual supplied Handling
+ref, duplicates and exact version/body consistency before aggregating negative
+knowledge. It compares independent requests with decision payloads and reads; the
+decision cannot select its own expected authority inputs. Missing companions,
+gaps and unknowns stop before _source_contents and before reference-only handling.
+Known negatives are not hidden by a missing companion or another unknown input.
+Authorization cannot repair missing/invalid Handling or original-owner reads.
+
+The fixed local authorization schema joins the two existing offline schema resources.
+No payload selects a schema, module or URL. Known authorization/grant/approval/
+Credential refs retain their original owner and version header in generic carriers;
+known wrong roles cannot masquerade as policies or other unresolved input roles.
+All matching still returns unverified_source_candidate/unresolved with the original
+seven proof obligations. No fetch, material release, state mutation, use reservation,
+authorization execution or Gate is performed.
+
 ## Remaining proof obligations
 
 Canonical integrity and declared-set equality cannot prove an honest declaration,

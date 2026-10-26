@@ -34,7 +34,8 @@ def read_context(q):
                          representation='canonical_content'),'ContractReadContext')
 
 def assess(q,r,d,*raw,owner_reads=True):
-    from handling_fixtures import inputs,source_reads
+    from authorization_fixtures import inputs
+    from handling_fixtures import source_reads
     ctx=read_context(q)
     return c.assess(c.encode(q,'Query'),c.encode(r,'ReadCandidate'),declaration_raw=c.encode(d,'Declaration'),source_contents=raw,read_context_raw=ctx,
                     source_reads=source_reads(q,d,ctx) if owner_reads else (),**inputs(q,d,ctx))

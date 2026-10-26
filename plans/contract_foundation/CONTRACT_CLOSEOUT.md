@@ -178,6 +178,10 @@ Evaluation是freeze后readiness输入，不改为freeze前置。部署、生产r
 
 ## 当前执行规则和剩余风险
 
+[CT157](../CT157_OPERATION_AUTHORIZATION_CONSUMPTION.md)独立最终授权与Handling消费
+绑定正在实施。先核原BP03维度与原owner，不把读取视为自动免Grant/route/Approval/
+Credential；引用/当前报告仅候选，真实来源/适用性/收缩和执行仍未证。C3整体保持。
+
 [CT156](../CT156_DATA_HANDLING_CONSUMPTION.md)有限独立handling basis/内容/当前读取
 候选及Contract消费绑定已接受，缺失/负面/未知和ArtifactScan两必需上游缺失均先于
 原文解析停止。当前/无Git各142/142、精确r29/前后工具与十九路径检查通过，修正版

@@ -20,9 +20,11 @@ class HandlingTests(unittest.TestCase):
         return copy.deepcopy(self.complete)
 
     def assess(self,q,r,d,raw,ctx,b,h,read,*,owner=True):
+        from authorization_fixtures import for_handling
+        decisions=() if h is None else (c.encode(h,'HandlingDecision'),)
         return c.assess(c.encode(q,'Query'),None if r is None else c.encode(r,'ReadCandidate'),declaration_raw=c.encode(d,'Declaration'),source_contents=(raw,),read_context_raw=ctx,
                         source_reads=f.source_reads(q,d,ctx) if owner else (),
-                        handling_bases=() if b is None else (c.encode(b,'HandlingBasis'),),handling_decisions=() if h is None else (c.encode(h,'HandlingDecision'),),handling_reads=() if read is None else (c.encode(read,'HandlingReadCandidate'),))
+                        handling_bases=() if b is None else (c.encode(b,'HandlingBasis'),),handling_decisions=decisions,handling_reads=() if read is None else (c.encode(read,'HandlingReadCandidate'),),**for_handling(q,ctx,decisions))
 
     def no_parse(self,args,reason,wire='unresolved',**kwargs):
         args=list(args);args[3]=b'{}'

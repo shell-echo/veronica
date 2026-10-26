@@ -6,6 +6,11 @@
 
 ## 当前声明候选与内部直接闭包
 
+[CT157](../CT157_OPERATION_AUTHORIZATION_CONSUMPTION.md)推进独立最终操作授权请求/
+内容/current候选，与完整消费和精确Handling绑定。authority-input引用/current报告
+及execution scope保显式缺口，不视为原Grant/Approval/Credential/认证codec或适用性
+证明。缺失/负面/未知在内容解析前停止；最终全部匹配仍未认证，原七proof保持。
+
 [CT156](../CT156_DATA_HANDLING_CONSUMPTION.md)已接受独立Data Handling Authority的
 HandlingRequest/basis、DataHandlingDecision内容及当前读取**未认证候选**。精确绑定
 完整Env Query、source/cut/actor/action/destination/表示/purpose及phase/admission；

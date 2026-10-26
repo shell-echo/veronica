@@ -1,5 +1,10 @@
 # Veronica 项目状态
 
+[CT157 最终操作授权消费前置](plans/CT157_OPERATION_AUTHORIZATION_CONSUMPTION.md)
+`in_progress / operation-authorization-consumption`：独立最终授权候选与Handling/完整
+读取消费绑定及解析前置待补。实际actor认证、Grant/route/适用性、当前来源及最终
+权限仍未证，不据候选authorized报告开启受保护读取或提升C3整体。
+
 [CT156 DataHandlingDecision消费前置](plans/CT156_DATA_HANDLING_CONSUMPTION.md)
 `accepted / data-handling-consumption-baseline`：独立预期basis、handling内容/当前读取
 候选已绑定完整Contract读取请求，缺必需来源响应/handling及负面未知先于原内容

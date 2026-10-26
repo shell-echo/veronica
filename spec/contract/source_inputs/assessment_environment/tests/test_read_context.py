@@ -22,7 +22,7 @@ class ReadContextTests(unittest.TestCase):
         return q,r,d,raw,ctx,owner_reply(q,ctx)
 
     def assess(self,q,r,d,raw,ctx,read):
-        from handling_fixtures import inputs
+        from authorization_fixtures import inputs
         return c.assess(c.encode(q,'Query'),None if r is None else c.encode(r,'ReadCandidate'),
                         declaration_raw=c.encode(d,'Declaration'),source_contents=(raw,),
                         source_reads=() if read is None else (read,),read_context_raw=ctx,**inputs(q,d,ctx))
@@ -131,7 +131,8 @@ class ReadContextTests(unittest.TestCase):
     def test_missing_owner_response_or_content_does_not_gain_permission_from_context(self):
         q,r,d,raw,ctx,_=self.fixture();out=self.assess(q,r,d,raw,ctx,None)
         self.assertEqual(out.reason,'missing-contract-source-read');self.assertEqual(out.wire_outcome,'unresolved')
-        from handling_fixtures import inputs,source_reads
+        from authorization_fixtures import inputs
+        from handling_fixtures import source_reads
         out=c.assess(c.encode(q,'Query'),c.encode(r,'ReadCandidate'),declaration_raw=c.encode(d,'Declaration'),read_context_raw=ctx,source_reads=source_reads(q,d,ctx),**inputs(q,d,ctx))
         self.assertEqual(out.reason,'missing-contract-source-content')
 

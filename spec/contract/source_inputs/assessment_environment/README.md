@@ -221,6 +221,10 @@ unresolved. Applicable upstream refs reject self-dependency and known downstream
 Handling/final authorization. The four safety types separately accept only the
 upstream predicate roles explicitly listed for them in r29 member07; a ContentSafety
 ref does not inherit the wider upstream set of an interpretation or Skill decision.
+ArtifactScan requires explicit exact ContentSafetyDecision and
+ContentInterpretationSafetyDecision refs. Empty or partial applicable refs and a
+classification-only full_sequence cannot stand in for those required upstreams;
+an explicit source-binding gap remains unresolved before native content parsing.
 The three BP03R2 groups also reject downstream safety predicates. Unsupported or
 unobtained original binding knowledge may remain an explicit gap. These checks do
 not verify actual policy applicability or the complete dependency graph.

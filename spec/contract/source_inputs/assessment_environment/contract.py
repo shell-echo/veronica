@@ -273,6 +273,9 @@ def _check_handling(value,kind):
                         else:need(all(ref['type'] not in R2_DOWNSTREAM for ref in refs),'handling-predicate-upstream-role')
                     if group!='content_safety' and x['classification_dependency']=='reported_dependent':
                         need(binding['kind']=='full_sequence','handling-predicate-source-sequence')
+                    if x['reference']['type']=='ArtifactScanDecision':
+                        required={'ContentSafetyDecision','ContentInterpretationSafetyDecision'}
+                        need(binding['kind']=='applicable_refs' and required<={ref['type'] for ref in binding['references']},'handling-scan-required-upstream')
     elif kind=='HandlingDecision':
         _check(value['basis'],'HandlingBasis')
         need(value['payload_digest']==digest(common.canonical_json(value['basis'])),'handling-payload-binding')

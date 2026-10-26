@@ -2,7 +2,7 @@
 
 ## 状态、输入与所有权
 
-`blocked / data-handling-required-upstream-gap`。所有者授权上一建议的实现、验证、独立双审、
+`in_progress / data-handling-required-upstream-repair`。所有者授权上一建议的实现、验证、独立双审、
 提交推送及同源核对。branch/HEAD及三棵树已核，execution baseline临时锁于可见
 上下文；tracked/index干净，仅原checks保留。主会话唯一writer，独立reviewer只读/
 不再委派，沿用已确认同preset观测限制，不改代理/模型/权限配置。
@@ -116,8 +116,8 @@ issuer/首发absence/N/A、候选顺序/allowed/current当真实proof、合并ha
 
 ## 当前验证结果
 
-最终修正组合当前140/140、独立无Git140/140通过，原105场景按显式synthetic handling输入
-适配，原58方法字节不变，新增35方法；十三接口与33文件导出受测内容逐字一致。
+最终修正组合当前142/142、独立无Git142/142通过，原105场景按显式synthetic handling输入
+适配，原58方法字节不变，新增37方法；十三接口与33文件导出受测内容逐字一致。
 完整精确r29/有序ADR/独立接受记录与admitted runtime/八包字节前后核验通过。
 十九路径/真实路径/链接/UTF-8/LF、二十三保留文件、历史tail及git diff --check通过。
 主会话核原文、全部改动/调用链/单fault及parser sentinel；精确实质复审仍有必要finding。
@@ -172,3 +172,17 @@ ArtifactScanDecision明确要求exact ContentSafetyDecision与ContentInterpretat
 未验收组合。恢复需所有者决定是否授权额外一轮：仅补该原kind两个必需上游的
 缺失守卫/单项反例与两项正例，重验受影响接口并完成精确独立双审；通过后才收口
 提交推送及实际remote一致性核对。其他Scope与原未证义务保持，不自行扩展返修。
+
+## 所有者授权的额外一轮
+
+所有者已明确授权“额外一轮修复，通过后提交推送”。恢复原十九路径内唯一writer，
+仅为ArtifactScan候选补两个已明确必需上游引用的存在性守卫及对应单项反例/正例。
+applicable_refs缺任一项、空列表或仅完整分类序列均不能替代这两个引用；显式gap
+仍未决，不强造原fact字段或source proof。原引用版本/owner/唯一性及方向守卫复用，
+不新增事实、native谓词codec或实际current/适用性/无环证明。重验当前/无Git相关
+接口，精确实质双审通过后冻结十三接口；仅六Markdown收口并双审最终精确提交，
+再非强推送及核实际remote一致。若仍有必要finding，保留现场并再次停止，不扩大本轮。
+该有限修正已完成：空列表、分别缺任一项及classification-only full_sequence在
+native parser前拒绝；两项齐全仍未认证/unresolved，显式gap也不解析。当前与无Git
+最终各142/142通过；调试中守卫顺序曾改变原自依赖拒绝优先级，已恢复原顺序且
+不改旧断言，失败不计通过。受测33文件一致、原锁/保留字节保持，精确复审待完成。

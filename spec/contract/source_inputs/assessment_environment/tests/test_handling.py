@@ -336,4 +336,24 @@ class HandlingTests(unittest.TestCase):
                 p['source_binding']=dict(kind='applicable_refs',references=[ref(kind,owner,'downstream')])
                 self.reject_basis_before_parse(b,'handling-predicate-upstream-role')
 
+    def test_artifact_scan_missing_each_required_upstream_stops_before_native_parse(self):
+        content=ref('ContentSafetyDecision','Content Safety Authority','scan-content-safety')
+        interpretation=ref('ContentInterpretationSafetyDecision','Content Interpretation Safety Authority','scan-interpretation')
+        for refs in ([],[content],[interpretation]):
+            b=self.fixture()[5];p=b['predicates']['content_safety'][0];p['reference']=ref('ArtifactScanDecision','Artifact Scan Authority','original-scan')
+            p['source_binding']=dict(kind='applicable_refs',references=copy.deepcopy(refs))
+            self.reject_basis_before_parse(b,'handling-scan-required-upstream')
+        b=self.fixture()[5];p=b['predicates']['content_safety'][0];p['reference']=ref('ArtifactScanDecision','Artifact Scan Authority','original-scan')
+        p['source_binding']=dict(kind='full_sequence',sequence=copy.deepcopy(b['classifications']))
+        self.reject_basis_before_parse(b,'handling-scan-required-upstream')
+
+    def test_artifact_scan_two_required_refs_remain_unverified_and_gap_does_not_parse(self):
+        args=list(self.fixture());p=args[5]['predicates']['content_safety'][0];p['reference']=ref('ArtifactScanDecision','Artifact Scan Authority','original-scan')
+        p['source_binding']=dict(kind='applicable_refs',references=[ref('ContentSafetyDecision','Content Safety Authority','scan-content-safety'),ref('ContentInterpretationSafetyDecision','Content Interpretation Safety Authority','scan-interpretation')])
+        args[6]=f.decision(args[5]);args[7]=f.current(args[5],args[6])
+        with patch.object(c,'_source_contents',wraps=c._source_contents) as parser:out=self.assess(*args)
+        parser.assert_called_once();self.assertEqual(out.reason,'source-authentication-currentness-unproven');self.assertEqual(out.wire_outcome,'unresolved');self.assertEqual(out.remaining_proofs,c.UNPROVEN)
+        p['source_binding']={'gap':'required scan upstream references not obtained'}
+        args[6]=f.decision(args[5]);args[7]=f.current(args[5],args[6]);self.no_parse(args,'handling-inputs-unresolved')
+
 if __name__=='__main__':unittest.main()

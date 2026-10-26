@@ -1,13 +1,14 @@
 # Veronica 项目状态
 
 [CT156 DataHandlingDecision消费前置](plans/CT156_DATA_HANDLING_CONSUMPTION.md)
-`blocked / data-handling-required-upstream-gap`：独立预期basis、handling内容及其当前读取候选
+`in_progress / data-handling-required-upstream-repair`：独立预期basis、handling内容及其当前读取候选
 接入Contract读取，缺必需来源响应/handling和负面未知先于原内容解析。只验候选绑定；
 真实分类/registry/policy/order、issuer/current/最终授权/actual closure与C3整体未证。
-当前140/140、无Git140/140通过；authority复审0/0/0，semantic仍0/1/0：ArtifactScan
+前版140/140、无Git140/140通过；authority复审0/0/0，semantic仍0/1/0：ArtifactScan
 报告空上游或只含ContentSafety/ContentInterpretationSafety之一仍可解析候选内容，
-主会话已复现三种情况。两轮集中返修上限已到，保留本地提交，等待是否额外修复
-的所有者决定；必要审查未关闭，未接受或推送，不进入受影响后继准入。
+主会话已复现三种情况；所有者已授权额外一轮，仅补两项必需引用检查与对应测试，
+通过双审后提交推送。必要审查未关闭，未接受或推送，不进入受影响后继准入。
+额外修正已补该缺失守卫及两项测试，当前/无Git各142/142通过，精确复审待完成。
 
 [CT155 Contract读取上下文](plans/CT155_CONTRACT_READ_CONTEXT.md)
 `accepted / contract-read-context-baseline`：显式actor/接收方/表示已绑定来源请求，

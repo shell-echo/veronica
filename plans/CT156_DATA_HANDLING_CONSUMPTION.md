@@ -2,7 +2,7 @@
 
 ## 状态、输入与所有权
 
-`in_progress / data-handling-consumption`。所有者授权上一建议的实现、验证、独立双审、
+`blocked / data-handling-required-upstream-gap`。所有者授权上一建议的实现、验证、独立双审、
 提交推送及同源核对。branch/HEAD及三棵树已核，execution baseline临时锁于可见
 上下文；tracked/index干净，仅原checks保留。主会话唯一writer，独立reviewer只读/
 不再委派，沿用已确认同preset观测限制，不改代理/模型/权限配置。
@@ -120,7 +120,7 @@ issuer/首发absence/N/A、候选顺序/allowed/current当真实proof、合并ha
 适配，原58方法字节不变，新增35方法；十三接口与33文件导出受测内容逐字一致。
 完整精确r29/有序ADR/独立接受记录与admitted runtime/八包字节前后核验通过。
 十九路径/真实路径/链接/UTF-8/LF、二十三保留文件、历史tail及git diff --check通过。
-主会话核原文、全部改动/调用链/单fault及parser sentinel；精确实质独立双审待完成。
+主会话核原文、全部改动/调用链/单fault及parser sentinel；精确实质复审仍有必要finding。
 
 首轮105有一夹具错误：Query故意漏源时fixture提前构造已漏来源的请求，已改fixture
 仅为Query已列来源构造，不改变声明集合错绑断言，错误不计通过。随后127/129相关
@@ -159,4 +159,16 @@ privacy/lifecycle/export拒Handling、最终授权及下游Safety决定，未证
 最终组合两端140/140通过，新增五项角色/方向方法；确定性测试夹具仅建一次后
 逐例deepcopy，不增加运行时cache或削弱断言。调试中两处测试访问不存在的私有
 validator入口报错，已改用公开Query载体验证原引用形状，失败不计通过；当前与
-无Git均重验最终字节。原输入/工具锁、二十三保留文件及历史tail保持，复审待完成。
+无Git均重验最终字节。原输入/工具锁、二十三保留文件及历史tail保持。
+
+## 当前停止原因与恢复条件
+
+最后修正版authority复审0/0/0、semantic为0/1/0，必要审查未关闭。r29 member07的
+ArtifactScanDecision明确要求exact ContentSafetyDecision与ContentInterpretationSafetyDecision
+上游引用；当前applicable_refs仅核类型/方向，未核这两项必需存在，空列表或只含
+其一仍进入未认证native候选解析。主会话分别复现三种情况，均不代表真实释放或
+平台授权；但违反本片已知缺项前置边界，不能据140项通过接受该组合。
+依个人协作约定及本计划两轮集中返修停止条件，保留可审代码和本地提交，不推送
+未验收组合。恢复需所有者决定是否授权额外一轮：仅补该原kind两个必需上游的
+缺失守卫/单项反例与两项正例，重验受影响接口并完成精确独立双审；通过后才收口
+提交推送及实际remote一致性核对。其他Scope与原未证义务保持，不自行扩展返修。

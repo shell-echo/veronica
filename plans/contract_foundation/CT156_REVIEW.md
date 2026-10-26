@@ -50,4 +50,12 @@ C2/U2/C3整体/C4–C7与Memory6/Provider3/approval-use及Application锁保持�
 第二轮已分别核四类Safety明确上游集合，拒自依赖及已知下游，三策略槽也拒本片
 已知异角色源事实与隐私/保留政策；不选真实policy/registry issuer。新增五方法，
 两端最终140/140通过。两处测试私有入口访问错误已改用公开Query验证，失败未计
-通过；确定性夹具复用仅减少测试setup，不加source cache或弱化断言。精确复审待完成。
+通过；确定性夹具复用仅减少测试setup，不加source cache或弱化断言。
+
+## 当前复审结论：未接受
+
+最后修正版authority为0/0/0、semantic为0/1/0，均只读且自有命令结束。原类型/方向
+finding关闭，但ArtifactScan明确必需的ContentSafetyDecision和ContentInterpretationSafetyDecision
+上游存在性未校验。主会话独立复现空列表、仅前者、仅后者三种候选均可到达native
+parser；140项通过未覆盖这个反例，不作为整体接受。两轮集中返修已用，本片blocked，
+保留本地提交，等待所有者决定是否额外修复；未推送、未做最终交付/remote同源确认。

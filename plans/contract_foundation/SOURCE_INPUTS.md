@@ -22,6 +22,10 @@ consumer classification_snapshot不是原fact字段或
 来源响应/独立basis/handling决定/handling current read缺失及已报负面/未知先于原文
 解析；reference-only不豁免handling。局部allowed/current仅继续未认证候选字节校验，
 无真实fetch/材料释放/授权或平台正向结果；独立最终BP03授权与七proof保持。
+当前本片blocked：两端140/140通过，authority复审0/0/0、semantic仍0/1/0，
+ArtifactScan明确必需的ContentSafety与ContentInterpretationSafety上游引用存在性
+尚未前置核验。三种缺失组合已复现，必要审查未关闭，未接受或推送；两轮返修
+上限已到，等待所有者决定是否授权额外一轮，不据本候选关闭C3或提升准入。
 
 [CT155](../CT155_CONTRACT_READ_CONTEXT.md)已接受有限ContractReadContext候选：调用方显式
 传tenant_principal actor完整lineage、同Tenant principal接收方和source_reference/

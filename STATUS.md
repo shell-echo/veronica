@@ -1,5 +1,10 @@
 # Veronica 项目状态
 
+[CT155 Contract读取上下文](plans/CT155_CONTRACT_READ_CONTEXT.md)
+`in_progress / contract-read-context`：显式actor/接收方/表示绑定独立来源请求，负面、
+未知及仅引用范围先于原内容解析。只校验未认证候选；真实身份、独立handling/
+最终授权、当前合法读取和actual closure仍未证，C3整体保持开放。
+
 [CT154 Contract原owner来源读取](plans/CT154_CONTRACT_SOURCE_OWNER_READ.md)
 `accepted / contract-source-owner-read-baseline`：来源请求/响应候选已接入Environment，
 绑定完整消费上下文/原Ref/native cut，独立失效/拒读优先于未知，ENV代报不能替原

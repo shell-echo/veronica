@@ -3,7 +3,7 @@
 This B19 interface checks untrusted Environment declaration/query/read candidates.
 It resolves canonical declaration bytes and derives every direct reference explicitly
 present. It is not a source issuer, current reader, authenticator or published Contract.
-See the [current plan](../../../../plans/CT154_CONTRACT_SOURCE_OWNER_READ.md)
+See the [current plan](../../../../plans/CT155_CONTRACT_READ_CONTEXT.md)
 and [source obligations](../../../../plans/contract_foundation/SOURCE_INPUTS.md).
 source_binding.json retains the exact accepted r29 input and admitted generic code;
 older candidate meanings are not architectural input.
@@ -79,7 +79,7 @@ phase/correlation/input changes that Digest; matching old replies does not prove
 freshness. Only reported_usable requires nonempty cut_token; the other three
 statuses can explicitly lack it. No token supplies proof.
 
-assess(query_bytes, read_bytes=None, *, declaration_raw=None, source_contents=(), source_reads=()) requires the exact
+assess(query_bytes, read_bytes=None, *, declaration_raw=None, source_contents=(), source_reads=(), read_context_raw=None) requires the exact
 declaration candidate, matches its derived Ref/scope/purpose and source union,
 then checks all request/read bindings before testing semantic source-codec support.
 Query and Read cannot jointly omit even an unsupported declared source; known
@@ -129,10 +129,10 @@ not established. Schema/fixture/conformance labels cannot issue a Contract or Ga
 
 ## Independent Contract owner read candidates
 
-contract_read_query(query_bytes, source_ref) creates canonical ContractReadQuery
+contract_read_query(query_bytes, source_ref, *, read_context_raw) creates canonical ContractReadQuery
 bytes only for an exact ContractRevision already listed in the Environment Query.
 It binds the entire query Digest and original whole-content immutable cut, including
-the source's own Digest. The Environment query Digest covers scope, purpose, phase,
+the source's own Digest, together with the explicit read context below. The Environment query Digest covers scope, purpose, phase,
 correlation, source set and any admission binding. It is not authentication or a
 proof of freshness, actor legitimacy or permission.
 
@@ -159,6 +159,37 @@ never authenticate either owner or establish current lawful handling. All local
 matching retains unverified_source_candidate and the seven proof obligations. A real
 issuer, protected reader, trust/actor/handling rules and complete required/transitive
 source closure remain absent; no callback or self-asserted Boolean can supply them.
+
+## Explicit actor, destination and representation
+
+ContractReadContext is a closed canonical candidate with action read_contract_source,
+an explicit tenant_principal actor carrying complete PrincipalScope lineage, a
+destination PrincipalScope and requested representation source_reference or
+canonical_content. This finite profile only represents principal actors/recipients
+in the Environment query's same product and Tenant. Different principals are
+represented separately; sharing a Tenant grants no permission to read their data.
+Other actor branches and representations are unsupported, never coerced to this
+profile. No production default infers an authenticated actor from query scope.
+
+The complete context participates in ContractReadQuery and its response Digest.
+A response for another actor, recipient or representation rejects, even with the
+same Environment/source and original content bytes. Query scope, purpose, phase,
+admission and source closure bindings remain independently covered by its Digest.
+
+assess validates metadata, context and provided response bindings first. Reported
+denial/invalidation, known unknown/unavailable state and reference-only scope
+return before _source_contents or native member parsing. Missing context cannot
+consume supplied native bytes or owner responses. A reference-only request never
+upgrades to canonical_content because bytes happen to be supplied. Explicit
+canonical_content only continues local validation of untrusted candidate bytes;
+all matching still remains unresolved/unverified with seven original obligations.
+
+This is no protected source fetch, material release or authorization execution.
+Real actor authentication, original-owner reader/currentness, the independent
+DataHandlingDecision and final BP03 OperationAuthorizationDecision with all current
+inputs, and actual required/transitive closure still need proof. A context or
+reported_allowed cannot replace any of them; no combined authorization fact is
+issued. Schema, hash and synthetic tests do not establish lawful current reading.
 
 ## Remaining proof obligations
 

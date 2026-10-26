@@ -25,8 +25,16 @@ def environment(s):
     d['source_cuts']=[dict(source=ref,cuts=[dict(encoding=c.CONTRACT_CONTENT,locator=ref['digest'])])]
     q,r=bind(d);return q,r,d,raw
 
+def read_context(q):
+    """Explicit synthetic actor/recipient, never inferred production authentication."""
+    actor=copy.deepcopy(q['scope']);actor['principal']['local_identity']='fixture-reader'
+    destination=copy.deepcopy(q['scope']);destination['principal']['local_identity']='fixture-recipient'
+    return c.encode(dict(encoding='veronica-contract-read-context-jcs-v1',action='read_contract_source',
+                         actor=dict(kind='tenant_principal',scope=actor),destination=destination,
+                         representation='canonical_content'),'ContractReadContext')
+
 def assess(q,r,d,*raw):
-    return c.assess(c.encode(q,'Query'),c.encode(r,'ReadCandidate'),declaration_raw=c.encode(d,'Declaration'),source_contents=raw)
+    return c.assess(c.encode(q,'Query'),c.encode(r,'ReadCandidate'),declaration_raw=c.encode(d,'Declaration'),source_contents=raw,read_context_raw=read_context(q))
 
 class ContractSourceTests(unittest.TestCase):
     def test_native_typed_bytes_own_ref_and_complete_declared_members(self):

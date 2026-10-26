@@ -178,6 +178,12 @@ Evaluation是freeze后readiness输入，不改为freeze前置。部署、生产r
 
 ## 当前执行规则和剩余风险
 
+[CT155](../CT155_CONTRACT_READ_CONTEXT.md)推进显式actor/destination/representation
+读取上下文与来源请求绑定，以及已知拒绝/未知/引用范围先于原内容解析。actor不从
+Env scope默认认证，context不代替独立handling或最终BP03授权；仅本地未认证候选
+校验，无真实reader/材料释放。真实认证/current合法读取/actual closure及C2/U2/C3
+整体/C4–C7保持开放，验证和精确双审待完成。
+
 [CT154](../CT154_CONTRACT_SOURCE_OWNER_READ.md)有限Contract原owner读取候选协议与
 Environment消费端绑定已接受：完整请求上下文/原Ref/immutable cut，分别消费原owner失效/
 拒读/未知，不能被ENV代报或另一unsupported遮蔽。真实签发/认证/当前受保护读取、

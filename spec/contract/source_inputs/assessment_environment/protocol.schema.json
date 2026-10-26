@@ -1199,13 +1199,17 @@
         },
         "original_cut": {
           "$ref": "#/$defs/ContractContentCut"
+        },
+        "context": {
+          "$ref": "#/$defs/ContractReadContext"
         }
       },
       "required": [
         "encoding",
         "environment_query_digest",
         "source",
-        "original_cut"
+        "original_cut",
+        "context"
       ],
       "additionalProperties": false
     },
@@ -1268,6 +1272,53 @@
           }
         }
       ]
+    },
+    "ContractReadActorCandidate": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "tenant_principal"
+        },
+        "scope": {
+          "$ref": "#/$defs/PrincipalScope"
+        }
+      },
+      "required": [
+        "kind",
+        "scope"
+      ],
+      "additionalProperties": false
+    },
+    "ContractReadContext": {
+      "type": "object",
+      "properties": {
+        "encoding": {
+          "const": "veronica-contract-read-context-jcs-v1"
+        },
+        "action": {
+          "const": "read_contract_source"
+        },
+        "actor": {
+          "$ref": "#/$defs/ContractReadActorCandidate"
+        },
+        "destination": {
+          "$ref": "#/$defs/PrincipalScope"
+        },
+        "representation": {
+          "enum": [
+            "source_reference",
+            "canonical_content"
+          ]
+        }
+      },
+      "required": [
+        "encoding",
+        "action",
+        "actor",
+        "destination",
+        "representation"
+      ],
+      "additionalProperties": false
     }
   },
   "oneOf": [
@@ -1288,6 +1339,9 @@
     },
     {
       "$ref": "#/$defs/ContractReadCandidate"
+    },
+    {
+      "$ref": "#/$defs/ContractReadContext"
     }
   ]
 }

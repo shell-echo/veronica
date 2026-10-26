@@ -4,10 +4,10 @@ import unittest
 import contract as c
 from test_contract import reply,ref
 from test_declaration import bind
-from test_source_cut import source,environment
+from test_source_cut import source,environment,read_context
 
 def owner_reply(q,source_ref,status='reported_usable',access='reported_allowed',token='unverified-original-owner-current-cut'):
-    query=c.contract_read_query(c.encode(q,'Query'),source_ref)
+    query=c.contract_read_query(c.encode(q,'Query'),source_ref,read_context_raw=read_context(q))
     return dict(encoding='veronica-contract-source-read-candidate-jcs-v1',request_digest=c.digest(query),
                 issuer='Contract revision authority',source=copy.deepcopy(source_ref),
                 status=status,read_access=access,cut_token=token)
@@ -15,7 +15,7 @@ def owner_reply(q,source_ref,status='reported_usable',access='reported_allowed',
 def assess(q,r,d,raw,*reads):
     return c.assess(c.encode(q,'Query'),None if r is None else c.encode(r,'ReadCandidate'),
                     declaration_raw=c.encode(d,'Declaration'),source_contents=() if raw is None else (raw,),
-                    source_reads=tuple(c.encode(x,'ContractReadCandidate') for x in reads))
+                    source_reads=tuple(c.encode(x,'ContractReadCandidate') for x in reads),read_context_raw=read_context(q))
 
 class SourceReadTests(unittest.TestCase):
     @classmethod
@@ -28,7 +28,7 @@ class SourceReadTests(unittest.TestCase):
         return q,r,d,raw,owner_reply(q,q['required_sources'][0])
 
     def test_query_binds_full_environment_query_source_and_immutable_cut(self):
-        q,_,_,_,read=self.fixture();raw=c.contract_read_query(c.encode(q,'Query'),read['source'])
+        q,_,_,_,read=self.fixture();raw=c.contract_read_query(c.encode(q,'Query'),read['source'],read_context_raw=read_context(q))
         value=c.decode(raw,'ContractReadQuery')
         self.assertEqual(value['environment_query_digest'],c.digest(c.encode(q,'Query')))
         self.assertEqual(value['source'],read['source']);self.assertEqual(value['original_cut']['locator'],read['source']['digest'])
@@ -81,11 +81,11 @@ class SourceReadTests(unittest.TestCase):
 
     def test_source_query_cannot_select_unlisted_ref_or_rebind_original_cut(self):
         q,_,_,_,read=self.fixture();other=copy.deepcopy(read['source']);other['digest']='sha256:'+'0'*64
-        with self.assertRaisesRegex(c.Rejection,'contract-read-source-not-requested'):c.contract_read_query(c.encode(q,'Query'),other)
-        query=c.decode(c.contract_read_query(c.encode(q,'Query'),read['source']),'ContractReadQuery')
+        with self.assertRaisesRegex(c.Rejection,'contract-read-source-not-requested'):c.contract_read_query(c.encode(q,'Query'),other,read_context_raw=read_context(q))
+        query=c.decode(c.contract_read_query(c.encode(q,'Query'),read['source'],read_context_raw=read_context(q)),'ContractReadQuery')
         query['original_cut']['locator']='sha256:'+'0'*64
         with self.assertRaisesRegex(c.Rejection,'contract-read-original-cut'):c.encode(query,'ContractReadQuery')
-        with self.assertRaises(c.Rejection):c.contract_read_query(c.encode(q,'Query'),object())
+        with self.assertRaises(c.Rejection):c.contract_read_query(c.encode(q,'Query'),object(),read_context_raw=read_context(q))
 
     def test_duplicate_or_extra_response_cannot_be_silently_deduplicated(self):
         q,r,d,raw,read=self.fixture()

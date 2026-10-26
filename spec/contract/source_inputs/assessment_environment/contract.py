@@ -10,7 +10,7 @@ import run as launcher
 
 ROOT=Path(__file__).resolve().parent
 CONTRACT_CONTENT='veronica-contract-source-content-jcs-v1'
-MESSAGE_KINDS=('Query','ReadCandidate','Declaration','ContractSource','ContractReadQuery','ContractReadCandidate')
+MESSAGE_KINDS=('Query','ReadCandidate','Declaration','ContractSource','ContractReadQuery','ContractReadCandidate','ContractReadContext')
 b=launcher.binding()
 common=launcher.load_checked('_environment_source_json',launcher.REPO/'spec/contract/candidates/identity_v1/validate.py',b['codec_sha256'])
 Rejection=common.Rejection
@@ -171,7 +171,7 @@ def contract_source_ref(raw):
     value=decode(raw,'ContractSource')
     return dict(type=value['type'],authority=value['authority'],identity=value['identity'],digest=digest(raw))
 
-def _source_contents(raws,sources,entries):
+def _source_contents(raws,sources):
     need(type(raws) is tuple and len(raws)<=64,'contract-source-sequence')
     provided={}
     for raw in raws:
@@ -179,25 +179,34 @@ def _source_contents(raws,sources,entries):
         need(key not in provided,'contract-source-duplicate')
         need(ref in sources,'contract-source-reference-binding')
         provided[key]=ref
+    return provided
+
+def _check_content_cuts(entries):
     for entry in entries:
         for cut in entry['cuts']:
             if cut['encoding']==CONTRACT_CONTENT:
                 need(entry['source']['type']=='ContractRevision','contract-cut-source-type')
                 need(cut['locator']==entry['source']['digest'],'contract-cut-content-binding')
-    return provided
 
-def _contract_read_query(query_digest,source):
+def _contract_read_query(query_digest,source,context):
     return dict(encoding='veronica-contract-source-read-query-jcs-v1',environment_query_digest=query_digest,
-                source=source,original_cut=dict(encoding=CONTRACT_CONTENT,locator=source['digest']))
+                source=source,original_cut=dict(encoding=CONTRACT_CONTENT,locator=source['digest']),context=context)
 
-def contract_read_query(query_raw,source):
+def _read_context(q,raw):
+    context=decode(raw,'ContractReadContext')
+    for scope in (context['actor']['scope'],context['destination']):
+        need(all(scope[k]==q['scope'][k] for k in ('business_application','client_application','tenant')),'contract-read-context-lineage')
+    return context
+
+def contract_read_query(query_raw,source,*,read_context_raw):
     """Request candidate for this exact consumption; not authenticated or fresh."""
     q=decode(query_raw,'Query')
     common.json_value(source)
     need(source in q['required_sources'],'contract-read-source-not-requested')
-    return encode(_contract_read_query(digest(query_raw),source),'ContractReadQuery')
+    context=_read_context(q,read_context_raw)
+    return encode(_contract_read_query(digest(query_raw),source,context),'ContractReadQuery')
 
-def _source_reads(raws,query_raw,sources,entries):
+def _source_reads(raws,query_raw,sources,entries,context):
     need(type(raws) is tuple and len(raws)<=64,'contract-read-sequence')
     reads={};query_digest=digest(query_raw)
     cuts={identity_key(x['source']['identity']):x['cuts'] for x in entries}
@@ -205,13 +214,13 @@ def _source_reads(raws,query_raw,sources,entries):
         r=decode(raw,'ContractReadCandidate');source=r['source'];key=identity_key(source['identity'])
         need(key not in reads,'contract-read-duplicate')
         need(source in sources,'contract-read-source-binding')
-        request=_contract_read_query(query_digest,source)
+        request=_contract_read_query(query_digest,source,context)
         need(request['original_cut'] in cuts[key],'contract-read-declared-cut-binding')
         need(r['request_digest']==digest(encode(request,'ContractReadQuery')),'contract-read-request-binding')
         reads[key]=r
     return reads
 
-def assess(query_raw,read_raw=None,*,declaration_raw=None,source_contents=(),source_reads=()):
+def assess(query_raw,read_raw=None,*,declaration_raw=None,source_contents=(),source_reads=(),read_context_raw=None):
     """Compare untrusted normalized candidates; never release a platform action."""
     q=decode(query_raw,'Query')
     if declaration_raw is None:return ContractCheck('unresolved','missing-environment-declaration')
@@ -221,8 +230,11 @@ def assess(query_raw,read_raw=None,*,declaration_raw=None,source_contents=(),sou
         if d[name]!=q[name]:return ContractCheck('blocked','declaration-'+name+'-binding')
     sources=_declared_sources(d)
     if q['required_sources']!=sources:return ContractCheck('blocked','query-declared-source-set-mismatch')
-    provided=_source_contents(source_contents,sources,d['source_cuts'])
-    owner_reads=_source_reads(source_reads,query_raw,sources,d['source_cuts'])
+    need(type(source_contents) is tuple and len(source_contents)<=64,'contract-source-sequence')
+    need(type(source_reads) is tuple and len(source_reads)<=64,'contract-read-sequence')
+    _check_content_cuts(d['source_cuts'])
+    context=_read_context(q,read_context_raw) if read_context_raw is not None else None
+    owner_reads=_source_reads(source_reads,query_raw,sources,d['source_cuts'],context) if context is not None else {}
     if any(x['read_access']=='reported_denied' for x in owner_reads.values()):
         return ContractCheck('blocked','contract-source-read-denied')
     if any(x['status']=='invalidated' for x in owner_reads.values()):
@@ -244,6 +256,11 @@ def assess(query_raw,read_raw=None,*,declaration_raw=None,source_contents=(),sou
         return ContractCheck('unresolved','contract-source-read-access-unknown')
     if any(x['status'] in ('unknown','unavailable') for x in owner_reads.values()):
         return ContractCheck('unresolved','contract-source-currentness-unknown')
+    if context is None and (source_contents or source_reads):
+        return ContractCheck('unresolved','missing-contract-read-context')
+    if context is not None and context['representation']=='source_reference':
+        return ContractCheck('unresolved','contract-read-reference-only')
+    provided=_source_contents(source_contents,sources)
     known=_validators()['SupportingSourceRef']
     if any(next(known.iter_errors(x),None) is not None for x in sources):return ContractCheck('unresolved','unsupported-declared-source')
     if any('gap' in claim for claim in d['claims'].values()):return ContractCheck('unresolved','declared-environment-gap')
@@ -253,6 +270,7 @@ def assess(query_raw,read_raw=None,*,declaration_raw=None,source_contents=(),sou
     for entry in d['source_cuts']:
         for cut in entry['cuts']:
             if cut['encoding']!=CONTRACT_CONTENT:return ContractCheck('unresolved','typed-source-cut-unsupported')
+        if context is None:return ContractCheck('unresolved','missing-contract-read-context')
         if identity_key(entry['source']['identity']) not in provided:
             return ContractCheck('unresolved','missing-contract-source-content')
         if identity_key(entry['source']['identity']) not in owner_reads:

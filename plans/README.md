@@ -1,9 +1,11 @@
 # 实施切片计划索引
 
 [CT152 Environment原声明与已声明来源闭包](CT152_ENVIRONMENT_DECLARATION_CLOSURE.md)
-`in_progress / environment-declaration-closure`：先解析/重算原声明候选Digest并派生完整
-已声明source/cut集合，阻Query/Read共同漏项；真实required/传递闭包、原owner真实性/
-current及typed cut仍未证，C2/U2与C3整体不关闭。验证与精确双审/推送另核。
+`accepted / environment-declaration-closure-baseline`：声明候选/19字段组、原Ref Digest
+绑定及全部已声明直接source/cut集合校验已接受，阻Query/Read共同漏项。append身份、
+五已知source原owner/版本约束与64项边界保持；当前58/58、无Git58/58及精确r29/
+工具字节核验通过，实质独立双审各0/0/0，七接口冻结。真实required/传递闭包、
+认证/current/typed cut未证，C2/U2/C3整体开放；最终状态复核与Git同步分别核对。
 
 [CT151 C3 Environment来源读取与阶段绑定接口](CT151_ASSESSMENT_ENVIRONMENT_SOURCE_CONTRACT.md)
 `accepted / environment-source-interface-baseline`：有限wire/阶段/绑定条件接口已接受；

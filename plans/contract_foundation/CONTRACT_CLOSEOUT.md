@@ -178,14 +178,17 @@ Evaluation是freeze后readiness输入，不改为freeze前置。部署、生产r
 
 ## 当前执行规则和剩余风险
 
-[CT152](../CT152_ENVIRONMENT_DECLARATION_CLOSURE.md)推进声明候选canonical解析/Digest
-绑定与完整已声明直接source/cut集合，阻查询/回执共同漏项。实际required/传递闭包、
+[CT152](../CT152_ENVIRONMENT_DECLARATION_CLOSURE.md)有限声明候选canonical解析/Digest
+绑定与完整已声明直接source/cut集合编码已接受，阻查询/回执共同漏项。当前58/58、
+独立无Git58/58、精确r29/前后工具字节及十三路径检查通过，实质双审各0/0/0，七接口
+文件冻结；最终状态复核与Git同步另核。实际required/传递闭包、
 字段/source角色、真实issuer/current/授权与typed cut仍未证；C2/U2、三组Blueprint writer
 阻塞与C3整体/C4–C7保持，不以声明自报/Repository审查代平台结论。
 
 [C3来源接口与未证义务](SOURCE_INPUTS.md)记录[CT151](../CT151_ASSESSMENT_ENVIRONMENT_SOURCE_CONTRACT.md)已接受的
-Environment有限wire/条件接口；当前与无Git定向验证各31/31通过。所有query/read按未认证candidate；即使conditional_match
-仍未证明ENV及底层source真实性/current/完整闭包/授权或真实测试资格。接口结果不授Gate/许可，
+Environment有限wire/条件接口基础；原31项验证仅为其旧版范围，当前必需原声明的
+58项组合见上。所有声明/query/read仍是未认证candidate；旧conditional_match路径已移除，
+真实ENV及底层source真实性/current/完整闭包/授权或测试资格仍未证。接口结果不授Gate/许可，
 C2/U2、三组原owner语义退出及C3其余证明、C4–C7保持。
 
 C1设计选择见[CT141记录](CT141_REVIEW.md)；C2本片基线和全域处置见

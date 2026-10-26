@@ -6,7 +6,7 @@
 
 ## 当前声明候选与内部直接闭包
 
-[CT152](../CT152_ENVIRONMENT_DECLARATION_CLOSURE.md)当前in_progress：固定ENV kind/
+[CT152](../CT152_ENVIRONMENT_DECLARATION_CLOSURE.md)有限编码已接受：固定ENV kind/
 authority和19字段组/explicit gap，按closed canonical字节求Digest绑定原EnvironmentRef；
 从全部support bases及引用值派生完整已声明直接ref集合，source_cuts精确覆盖并保序。
 共同漏掉已声明source会阻Query/Read匹配，不再仅比较两者自报集合。
@@ -20,6 +20,8 @@ semantic source codec保持unresolved；未知不能掩盖已知漏项，不过�
 cut编码/locator仅声明元数据，当前没有已选原source cut codec；missing/claimed encoding
 均unresolved，不凭非空locator或新encoding标签建立可信输入。声明自己的immutable cut
 与消费现场fresh read cut不盲目合并。source role/type/原owner真实语义和当前消费仍待证。
+当前58/58与无Git58/58、精确r29/前后admitted工具字节核验通过，实质双审各0/0/0。
+七接口文件冻结；这只证明声明候选及内部已声明闭包编码，C2/U2与C3整体不关闭。
 
 ## 已接受的接口基础
 

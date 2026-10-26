@@ -2,13 +2,13 @@
 
 ## 状态、范围与所有权
 
-`in_progress / environment-declaration-closure`。所有者授权核剩余/可达范围、独立计划、
+`accepted / environment-declaration-closure-baseline`。所有者授权核剩余/可达范围、独立计划、
 实现验证、精确独立双审、提交并推送。当前branch/HEAD及三棵树已核，execution baseline
 固定于可见任务上下文；tracked/index干净，仅原checks保留。主会话唯一writer，负责
 设计/实现/组合/验收，未参与写入的两名reviewer只读。沿用已接受preset观测边界，
 agents.enabled=true、multi_agent未显式关闭，不改配置或递归委派。
 
-当前B19接口只比较Query/ReadCandidate，未解析Environment原声明；两者可以共同漏源。
+进入本片时B19接口只比较Query/ReadCandidate，未解析Environment原声明；两者可以共同漏源。
 五类App/Contract SupportingSourceRef与cut_token不覆盖BP02/03/04全部来源或typed cut。
 本片选**原声明候选的封闭canonical内容、EnvironmentRef Digest绑定、完整已声明直接
 source-ref/cut序列派生与消费**，不以自报required_sources作为闭包权威。实际应有/传递
@@ -123,16 +123,25 @@ Query/Read改为承载与Declaration同形的候选引用集合，先比较完�
 全处一致替换以免被闭包错绑掩盖；不修改源语义/写边界或增加原cut codec。相关全部
 接口测试重跑，57项只作为前版修正版证据，仍不得关闭真实认证/current/typed cut证明。
 
-## 第一修正版验证记录
+## 当前组合验证与接受
+
+第二必要修正版精确实质独立authority/semantic双审均0/0/0，先前finding已关闭，
+主会话核原文/全部组合/断言；只接受本有限声明候选及直接已声明闭包编码。七接口
+文件与两端受测快照冻结一致；之后仅六Markdown状态收口，最终精确只读复核与
+非强推送/实际Git同源同步另核。十三路径检查、二十三保留文件和历史tail均保持。
+未执行真实来源/typed cut/current/授权、物理测试或平台Conformance/Gate；这些义务
+及C2/U2/C3整体/C4–C7保持。无输入/架构Scope/工具依赖漂移。
+
+## 验证范围与修正记录
 
 第二修正版58/58、独立无Git58/58通过；两端精确r29/工具字节前后核验通过，
 导出二十七文件与当前源码逐字匹配。新增已知五类三carrier结构反例；更早拒绝导致
-旧冲突位置断言失败后已区分字段对应拒绝位置，调试失败未计通过。精确双审待完成。
+旧冲突位置断言失败后已区分字段对应拒绝位置，调试失败未计通过。双审接受见上。
 
 第一修正版57/57、独立无Git57/57通过，launcher两端精确r29/工具字节前后核验通过。
 新增6项append候选/冲突、未知source遗漏优先、已知版本引用约束、17/64/65容量边界
 反例；原51相关场景保持。未知owner单fault修改后重排以隔离集合绑定断言，调试失败
-未计通过。十三路径/二十三原文件/历史tail/UTF-8与Git检查通过，修正精确双审待完成。
+未计通过。十三路径/二十三原文件/历史tail/UTF-8与Git检查通过。
 实际source真实性、typed cut、当前/授权证明与C2/U2/C3整体仍未关闭。
 
 ## 首轮验证记录
@@ -144,4 +153,4 @@ Query/Read改为承载与Declaration同形的候选引用集合，先比较完�
 不计通过。全gap空已知集合补测后51项为当前证据，前版50项不表述为当前全量。
 十三路径/真实路径/链接/UTF-8/LF、二十三原文件/历史tail及Git空白检查通过。
 主会话核全部source/代码/调用链/断言；未执行真实source proof、平台case/Conformance/
-Gate/物理测试或旧组件全量。无原输入/Scope漂移，精确实质独立双审与Git交付待完成。
+Gate/物理测试或旧组件全量。无原输入/Scope漂移，修正后的最终接受边界见上。

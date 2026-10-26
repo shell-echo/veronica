@@ -4,7 +4,20 @@
 [C1锁定r29](BLUEPRINT_INPUT_SCOPE.md)，[C2来源图](ATOMIC_TRACE.md)保留九域义务，
 [收口板](CONTRACT_CLOSEOUT.md)保留C1–C7顺序。源pending=0不代表owner或proof已闭合。
 
-## 第一有限接口
+## 当前声明候选与内部直接闭包
+
+[CT152](../CT152_ENVIRONMENT_DECLARATION_CLOSURE.md)当前in_progress：固定ENV kind/
+authority和19字段组/explicit gap，按closed canonical字节求Digest绑定原EnvironmentRef；
+从全部support bases及引用值派生完整已声明直接ref集合，source_cuts精确覆盖并保序。
+共同漏掉已声明source会阻Query/Read匹配，不再仅比较两者自报集合。
+
+这是未认证声明候选的内容一致性，不证明实际应有/传递闭包。SourceReferenceCandidate
+可保未解析原type/owner描述；不在五类codec的来源保留且unresolved，不过滤/N/A。
+cut编码/locator仅声明元数据，当前没有已选原source cut codec；missing/claimed encoding
+均unresolved，不凭非空locator或新encoding标签建立可信输入。声明自己的immutable cut
+与消费现场fresh read cut不盲目合并。source role/type/原owner真实语义和当前消费仍待证。
+
+## 已接受的接口基础
 
 [CT151计划](../CT151_ASSESSMENT_ENVIRONMENT_SOURCE_CONTRACT.md)本片接口编码已接受。
 [Environment source interface](../../spec/contract/source_inputs/assessment_environment/README.md)
@@ -22,8 +35,8 @@
 SupportingSourceRef首个codec仅支持member11已命名的ContractRevision、Application
 dependency-lock/baseline/integration、DeploymentRevision五个载体；不是全域source枚举。
 其他actual required来源或更广scope在此profile明确unsupported，不能猜空闭包/N/A。
-cut_token仅受保护来源定位符，typed原cut和合法解析尚未兑现。对同时遗漏真正来源的
-两个伪造候选仍可条件匹配，所以输出始终保留完整闭包与来源证明未完成，禁止正向消费。
+cut_token仍仅是定位符；CT152已要求匹配原声明派生集合，不能共同漏掉已声明来源。
+声明本身仍可能漏真实required来源，typed原cut、真实性及实际完整闭包均未证，禁止正向消费。
 
 unknown/unavailable/invalidated没有原cut时用explicit null gap，不能为了编码而伪造旧
 locator；reported_usable仍必须有非空locator，但其真实性/typed cut含义依然未证。

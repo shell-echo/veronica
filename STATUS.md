@@ -1,5 +1,10 @@
 # Veronica 项目状态
 
+[CT152 Environment原声明与已声明来源闭包](plans/CT152_ENVIRONMENT_DECLARATION_CLOSURE.md)
+`in_progress / environment-declaration-closure`：解析声明候选/19字段组并重算Digest，
+由全部引用派生已声明source/cut集合，阻Query/Read共同漏项。真实required/传递闭包、
+原owner认证/current及typed source-cut仍未证；C2/U2、C3整体与C4–C7开放。
+
 [CT151 C3 Environment来源读取与阶段绑定接口](plans/CT151_ASSESSMENT_ENVIRONMENT_SOURCE_CONTRACT.md)
 `accepted / environment-source-interface-baseline`：有限wire/阶段/绑定条件接口已接受；
 当前31/31、无Git31/31，精确r29/前后工具字节与十二路径检查通过，修正版实质双审各
@@ -55,7 +60,7 @@ C4–C7开放。最终状态复核与真实Git同步分别核对。
 | Blueprint | r29完整15成员／60ADR已接受，精确信任绑定仍见下方专节 | 后继按精确输入消费，不把候选旧锁自动升级 |
 | Contract声明 | [声明](plans/contract_foundation/CONTRACT_DECLARATION.md)、[110项处置](plans/contract_foundation/CANDIDATE_DISPOSITION.md)、[完整源](plans/contract_foundation/BLUEPRINT_INPUT_SCOPE.md)设计已接受 | C2原子追溯→C3规范边／C4迁移→C5闭包→C6完整Conformance→C7实际Gate |
 | C2追溯 | [各域基线及全域处置](plans/contract_foundation/ATOMIC_TRACE.md)：此前八分区保持；BP05的240单位／860行已接受（仅本片），含153未执行case要求。全2,813源处置、源pending=0；C2全域仍in_progress | U2的Memory6／Provider3／approval-use owner/key仍须原owner恢复；下一C3 typed source/current/phase及必要Blueprint澄清 |
-| C3来源接口 | [Environment边界](plans/contract_foundation/SOURCE_INPUTS.md)首片接口编码已接受：31/31当前与无Git定向验证；来源证明未证 | 实际可信reader、完整原声明/各source current/失效/授权仍未证；不消费为平台许可 |
+| C3来源接口 | [Environment边界](plans/contract_foundation/SOURCE_INPUTS.md)：CT151接口接受；CT152声明候选/Digest与已声明闭包进行中 | 真实声明认证、实际required/传递闭包、typed cut/原owner current/授权待证 |
 | Contract候选实现 | 110有限目录及原范围测试；CT56旧55目录／457文件装配保持 | 选择不是r29代码等价或最终成员发行，不累加局部pass |
 | Application | 尚无已通过的输入锁／组件基线 | 可先做Repository规划；实际锁须精确passed ContractArtifactGate，baseline／integration按顺序 |
 | 真实平台／生产 | 仍为有限reference与Fixture，未形成真实集成或生产批准 | 真实issuer／持久事务／物理执行／独立实现与各适用Gate分别兑现 |

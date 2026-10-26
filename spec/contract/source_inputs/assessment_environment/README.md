@@ -1,98 +1,100 @@
-# Environment source-read interface (unissued)
+# Environment declaration and source-read interface (unissued)
 
-This B19 machine interface encodes a selected existing `EnvironmentRevision`
-reference, a principal-scoped consumer query, and an **untrusted normalized read
-candidate**. It is not a source reader, Environment producer or published Contract.
-The [plan](../../../../plans/CT151_ASSESSMENT_ENVIRONMENT_SOURCE_CONTRACT.md) and
-[source obligations](../../../../plans/contract_foundation/SOURCE_INPUTS.md) define
-its current boundaries. `source_binding.json` locks the exact accepted r29 input
-and admitted generic codec/bootstrap bytes; previous candidate meaning is not input.
-
-Run the finite offline interface tests from the repository root:
+This B19 interface checks untrusted Environment declaration/query/read candidates.
+It resolves canonical declaration bytes and derives every direct reference explicitly
+present. It is not a source issuer, current reader, authenticator or published Contract.
+See the [current plan](../../../../plans/CT152_ENVIRONMENT_DECLARATION_CLOSURE.md)
+and [source obligations](../../../../plans/contract_foundation/SOURCE_INPUTS.md).
+source_binding.json retains the exact accepted r29 input and admitted generic code;
+older candidate meanings are not architectural input.
 
 ```sh
 tools/contract/.venv/bin/python -I -S -B spec/contract/source_inputs/assessment_environment/run.py
 ```
 
-For a relocated no-Git source export, pass `--tool-root` naming the separately
-admitted original `tools/contract`. The launcher verifies admitted runtime/wheel
-bytes, consumes the exact complete accepted r29 package, runs only these tests,
-and rechecks tools. It never installs, downloads, provisions, dispatches or runs
-a platform Witness/Gate. Tests use synthetic candidates, including deliberate
-forgeries; no source service or authenticated physical observation exists here.
+The offline launcher checks admitted runtime/wheel bytes before and after the
+related tests and consumes complete accepted r29. A relocated no-Git source export
+uses --tool-root for the separately admitted original tools/contract. No install,
+network retrieval, source service, physical test, Witness or Gate runs. Synthetic
+candidates include explicit gaps and deliberately unproved source-role mappings;
+they are not valid physical Environment evidence.
 
-## Wire and phases
+## Canonical declaration candidate
 
-`protocol.schema.json` defines local JSON Schema 2020-12 types. `contract.py`
-reuses the admitted strict CT01 JSON/JCS primitive; it does not copy its parser
-or use that old candidate's Blueprint. Input is bounded canonical RFC8785 JSON
-bytes with exact UTF-8/NFC text. Duplicate keys, alternative whitespace/BOM,
-floats/booleans, implicit `current/latest/*` identities, unknown/extra fields and
-unknown message kinds reject. Namespace/identity values still require real
-registration and lineage verification; shape cannot establish them.
+Declaration has encoding, fixed EnvironmentRevision type/ENV authority, canonical
+version identity, purpose, principal scope, claims and exact source_cuts. Nineteen
+required groups cover member11's platform/toolchain/build/dependencies/components,
+applicable configuration/activation, isolation/network/file/data policies,
+resource limits/classes, topology/failure domains, clock/observation interfaces,
+operational owner and validity. Shared identity/reference/description/static
+validity carriers bind source refs. Required unknown values use explicit gaps,
+never missing fields, defaults or empty-as-N/A repair. Wider scope and positive
+applicability profiles are not supplied by this finite codec.
 
-An EnvironmentRef binds type, original ENV authority, canonical version identity
-(space, namespace owner, local identity, revision) and declared content Digest.
-This reference codec does not define or verify full EnvironmentRevision canonical
-content. It never hashes a projection as if it were that original content.
-The finite scope profile carries BusinessApplication/ClientApplication/Tenant/
-Principal canonical identity tuples; it does not define the platform scope union.
+The candidate contains no own Digest/current head/future result. Its fixed type
+and closed shape/UTF-8/NFC are verified before canonical RFC8785 bytes and SHA-256.
+declaration_ref(raw) identifies these bytes, not issuance/authenticity. Any claim
+or cut change changes this reference. Arbitrary dictionaries, Git/host labels,
+raw Credential and self-result fields cannot replace original content/identity.
 
-`Query` binds selected environment, exact scope/purpose, transport correlation ID,
-phase and ordered required source references. `restricted_test_admission` cannot
-contain a future admission/execution fact. `restricted_test_execution` requires
-an existing `MinimumTestAdmissionDecision` reference from BP02 Test Admission
-Authority and its environment binding; that binding must equal the selected
-environment. Both Witness and non-Witness restricted tests use the same rule.
-Actual admission content/authenticity/currentness and all other independent
-execution conditions remain unproved; this is only the environment-binding seam.
+declared_sources(raw) derives the complete direct declared union from every
+support base and reference value. Shared exact versions are one root entry;
+conflicting Digest/authority for one canonical version identity rejects. Original
+sequences are ordered/unique, never sorted or silently repaired. Each derived
+reference has exactly one source_cuts entry containing all ordered unique cut
+descriptions; missing/extra/duplicate/rebound entries reject. Distinct immutable
+versions do not acquire a universal current head.
 
-`ReadCandidate` binds the complete query Digest, exact ENV issuer label,
-environment/scope/purpose, the reported ENV disposition/head and per-source reports.
-Changing phase, purpose, correlation ID, scope, source set or environment changes
-the query Digest; old replies cannot satisfy another query. Correlation/Digest
-matching is not authenticity or anti-replay proof. Identical historical candidates
-can still match conditionally and never supply authoritative freshness.
+An all-gap declaration can have an empty known source set and explicit empty
+query/read sequences; it remains unresolved and never waives real requirements.
+Clearing both sequences against a nonempty declaration is blocked, rather than
+requiring a fabricated source just to encode an unknown state.
 
-The current supporting-source wire subset is ContractRevision and Application
-dependency-lock/baseline/integration and DeploymentRevision, each with its original
-member11 owner. Other required policy/resource/observation types are unsupported
-by this wire profile; they remain mandatory where applicable, never N/A or silently
-omitted. Source ordering is ascending JCS bytes. The same exact version identity
-cannot appear twice or bind different Digests; distinct immutable versions do not
-automatically share a global current head. A report's `reported_usable` claim means
-only asserted legal consumption of that exact selected version, not newest version.
-`cut_token` is an unresolved protected locator, not typed/authenticated cut proof.
-Only `reported_usable` requires a nonempty locator; `unknown`, `unavailable` and
-`invalidated` can carry explicit null when no cut was obtained. A gap never needs
-a fabricated or historical locator to fit the wire. Shared identity/reference
-definitions preserve each type's fixed space/authority and closed shape.
+SourceReferenceCandidate and cut descriptions are declaration metadata, not
+admitted fact types/issuers or typed cut proof. Unsupported BP02/BP03/BP04 refs
+are preserved and make consumption unresolved, never filtered to the five selected
+App/Contract query codecs. Missing cut encoding/locator is explicit null. A name
+does not select a verifier: no original-source cut codec is admitted here, so
+missing or claimed cut encodings remain unresolved. A fresh current-read locator
+is not blindly equated to the immutable declaration's original cut.
 
-## Result and unresolved source obligations
+## Query, read and assessment
 
-`assess(query_bytes, read_bytes=None)` returns an immutable `ContractCheck`:
+Query selects an existing EnvironmentRef, exact scope/purpose, correlation ID,
+phase and required_sources. Admission does not pre-store a future admission or
+execution fact; execution requires the existing BP02 MinimumTestAdmission reference
+and its same environment. Witness and non-Witness tests use the same rule. Actual
+admission authenticity/currentness and other execution inputs remain unproved.
 
-- malformed/unsupported wire rejects with a local `Rejection`, not a GateResult;
-- missing read or reported unknown/unavailable knowledge returns `unresolved`;
-- mismatched bindings/head/source set or reported revocation/drift returns `blocked`;
-- all declared conditions match only as `conditional_match`.
+ReadCandidate binds the full query Digest, original ENV issuer label,
+environment/scope/purpose, reported disposition/head and source reports. Changed
+phase/correlation/input changes that Digest; matching old replies does not prove
+freshness. Only reported_usable requires nonempty cut_token; the other three
+statuses can explicitly lack it. No token supplies proof.
 
-Every result retains `assurance=unverified_source_candidate` and all explicit
-remaining proof obligations. It has no source-authenticated, admission, permission,
-Gate, qualification or production-success flag. These labels are local interface
-check outcomes, not new platform decision enums or authoritative facts.
+assess(query_bytes, read_bytes=None, *, declaration_raw=None) requires the exact
+declaration candidate, matches its derived Ref/scope/purpose and source union,
+then checks the request/read bindings. Query and Read cannot jointly omit a
+declared source. Missing declaration/read, declaration gaps, unsupported source
+mapping or unavailable typed cuts remain unresolved. Known mismatches or reported
+invalidation block condition matching. Malformed wire rejects locally, not as a
+GateResult. There is no legacy conditional-match path bypassing the declaration.
 
-ENV owns its declaration/head only. Before real consumption, Application must
-authenticate that original issuer and transport, resolve the full original
-Environment content and actual required closure, validate each supporting type/
-owner/cut with its original authority, obtain lawful current/invalidation reads
-at the actual boundary, and prove namespace/lineage/purpose and all independent
-admission/authorization conditions. A matching ENV head/Digest does not discharge
-these checks. Even matching forged candidates or a jointly omitted true source
-remain unverified. This code deliberately cannot authorize test execution.
+Every ContractCheck is unverified_source_candidate with explicit unproved
+obligations and no authenticated/current/permission/Gate success flag. Only the
+fixed owned schema validator is compiled/cached; declaration/query/read/source,
+currentness, authorization and cut results are never cached.
 
-The old `environment_v1` r27 state model remains read-only migration material.
-C4 must choose its current implementation/consumer without duplicate writers;
-C5 must issue the complete machine content. This interface adds no candidate
-inventory entry, owner, service, dependency, package signature, storage, global
-CAS rule, platform Gate or maturity acceptance.
+## Remaining proof obligations
+
+Canonical integrity and declared-set equality cannot prove an honest declaration,
+actual required/transitive closure or legitimate field/source-role mapping.
+Original issuer/namespace/lineage, complete source semantics, each original owner's
+typed content/cut/current invalidation and lawful handling/authorization must still
+be proved. ENV owns only its declaration/head. Validity syntax/order is not a
+trusted clock or currentness/expiry assessment.
+
+Old r27 environment_v1 remains read-only migration material. C4 chooses the unique
+current implementation/consumer; C5 issues complete machine content. This adds no
+candidate inventory entry, owner, service, dependency, storage/CAS system, platform
+Gate or maturity acceptance.

@@ -378,7 +378,7 @@
         },
         "required_sources": {
           "type": "array",
-          "minItems": 1,
+          "minItems": 0,
           "maxItems": 16,
           "items": {
             "$ref": "#/$defs/SupportingSourceRef"
@@ -536,6 +536,472 @@
         "source_reports"
       ],
       "additionalProperties": false
+    },
+    "SourceReferenceCandidate": {
+      "$ref": "#/$defs/FactRef"
+    },
+    "Gap": {
+      "type": "object",
+      "properties": {
+        "gap": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        }
+      },
+      "required": [
+        "gap"
+      ],
+      "additionalProperties": false
+    },
+    "IdentityClaim": {
+      "type": "object",
+      "properties": {
+        "identities": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/VersionIdentity"
+          },
+          "minItems": 1,
+          "maxItems": 16
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SourceReferenceCandidate"
+          },
+          "minItems": 1,
+          "maxItems": 32
+        }
+      },
+      "required": [
+        "identities",
+        "sources"
+      ],
+      "additionalProperties": false
+    },
+    "ActorClaim": {
+      "type": "object",
+      "properties": {
+        "identities": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Identity"
+          },
+          "minItems": 1,
+          "maxItems": 16
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SourceReferenceCandidate"
+          },
+          "minItems": 1,
+          "maxItems": 32
+        }
+      },
+      "required": [
+        "identities",
+        "sources"
+      ],
+      "additionalProperties": false
+    },
+    "ReferenceClaim": {
+      "type": "object",
+      "properties": {
+        "references": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SourceReferenceCandidate"
+          },
+          "minItems": 1,
+          "maxItems": 32
+        }
+      },
+      "required": [
+        "references"
+      ],
+      "additionalProperties": false
+    },
+    "DescriptionClaim": {
+      "type": "object",
+      "properties": {
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SourceReferenceCandidate"
+          },
+          "minItems": 1,
+          "maxItems": 32
+        }
+      },
+      "required": [
+        "description",
+        "sources"
+      ],
+      "additionalProperties": false
+    },
+    "ValidityClaim": {
+      "type": "object",
+      "properties": {
+        "not_before": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+        },
+        "not_after": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SourceReferenceCandidate"
+          },
+          "minItems": 1,
+          "maxItems": 32
+        }
+      },
+      "required": [
+        "not_before",
+        "not_after",
+        "sources"
+      ],
+      "additionalProperties": false
+    },
+    "DeclarationClaims": {
+      "type": "object",
+      "properties": {
+        "platform": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/IdentityClaim"
+            },
+            {
+              "$ref": "#/$defs/Gap"
+            }
+          ]
+        },
+        "toolchain": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/IdentityClaim"
+            },
+            {
+              "$ref": "#/$defs/Gap"
+            }
+          ]
+        },
+        "build": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/IdentityClaim"
+            },
+            {
+              "$ref": "#/$defs/Gap"
+            }
+          ]
+        },
+        "dependencies": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/IdentityClaim"
+            },
+            {
+              "$ref": "#/$defs/Gap"
+            }
+          ]
+        },
+        "components": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/IdentityClaim"
+            },
+            {
+              "$ref": "#/$defs/Gap"
+            }
+          ]
+        },
+        "configuration": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ReferenceClaim"
+            },
+            {
+              "$ref": "#/$defs/Gap"
+            }
+          ]
+        },
+        "activation": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ReferenceClaim"
+            },
+            {
+              "$ref": "#/$defs/Gap"
+            }
+          ]
+        },
+        "isolation_policy": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ReferenceClaim"
+            },
+            {
+              "$ref": "#/$defs/Gap"
+            }
+          ]
+        },
+        "network_policy": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ReferenceClaim"
+            },
+            {
+              "$ref": "#/$defs/Gap"
+            }
+          ]
+        },
+        "file_policy": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ReferenceClaim"
+            },
+            {
+              "$ref": "#/$defs/Gap"
+            }
+          ]
+        },
+        "data_policy": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ReferenceClaim"
+            },
+            {
+              "$ref": "#/$defs/Gap"
+            }
+          ]
+        },
+        "resource_limits": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ReferenceClaim"
+            },
+            {
+              "$ref": "#/$defs/Gap"
+            }
+          ]
+        },
+        "resource_classes": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ReferenceClaim"
+            },
+            {
+              "$ref": "#/$defs/Gap"
+            }
+          ]
+        },
+        "clock_interfaces": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ReferenceClaim"
+            },
+            {
+              "$ref": "#/$defs/Gap"
+            }
+          ]
+        },
+        "observation_interfaces": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ReferenceClaim"
+            },
+            {
+              "$ref": "#/$defs/Gap"
+            }
+          ]
+        },
+        "topology": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/DescriptionClaim"
+            },
+            {
+              "$ref": "#/$defs/Gap"
+            }
+          ]
+        },
+        "failure_domains": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/DescriptionClaim"
+            },
+            {
+              "$ref": "#/$defs/Gap"
+            }
+          ]
+        },
+        "operational_owner": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ActorClaim"
+            },
+            {
+              "$ref": "#/$defs/Gap"
+            }
+          ]
+        },
+        "validity": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ValidityClaim"
+            },
+            {
+              "$ref": "#/$defs/Gap"
+            }
+          ]
+        }
+      },
+      "required": [
+        "platform",
+        "toolchain",
+        "build",
+        "dependencies",
+        "components",
+        "configuration",
+        "activation",
+        "isolation_policy",
+        "network_policy",
+        "file_policy",
+        "data_policy",
+        "resource_limits",
+        "resource_classes",
+        "clock_interfaces",
+        "observation_interfaces",
+        "topology",
+        "failure_domains",
+        "operational_owner",
+        "validity"
+      ],
+      "additionalProperties": false
+    },
+    "CutDescription": {
+      "type": "object",
+      "properties": {
+        "encoding": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "locator": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "encoding",
+        "locator"
+      ],
+      "additionalProperties": false
+    },
+    "DeclaredSourceCut": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/SourceReferenceCandidate"
+        },
+        "cuts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CutDescription"
+          },
+          "minItems": 1,
+          "maxItems": 16
+        }
+      },
+      "required": [
+        "source",
+        "cuts"
+      ],
+      "additionalProperties": false
+    },
+    "Declaration": {
+      "type": "object",
+      "properties": {
+        "encoding": {
+          "const": "veronica-environment-declaration-jcs-v1"
+        },
+        "type": {
+          "const": "EnvironmentRevision"
+        },
+        "authority": {
+          "const": "BP05 Assessment Environment Authority"
+        },
+        "identity": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/VersionIdentity"
+            },
+            {
+              "properties": {
+                "space": {
+                  "const": "EnvironmentRevision"
+                }
+              }
+            }
+          ]
+        },
+        "purpose": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "scope": {
+          "$ref": "#/$defs/PrincipalScope"
+        },
+        "claims": {
+          "$ref": "#/$defs/DeclarationClaims"
+        },
+        "source_cuts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DeclaredSourceCut"
+          },
+          "minItems": 0,
+          "maxItems": 64
+        }
+      },
+      "required": [
+        "encoding",
+        "type",
+        "authority",
+        "identity",
+        "purpose",
+        "scope",
+        "claims",
+        "source_cuts"
+      ],
+      "additionalProperties": false
     }
   },
   "oneOf": [
@@ -544,6 +1010,9 @@
     },
     {
       "$ref": "#/$defs/ReadCandidate"
+    },
+    {
+      "$ref": "#/$defs/Declaration"
     }
   ]
 }

@@ -1,0 +1,35 @@
+# CT152 Environment 声明候选与已声明闭包复核
+
+[独立计划](../CT152_ENVIRONMENT_DECLARATION_CLOSURE.md)限定十三路径，主会话唯一
+writer。精确baseline及三棵树已核，仅原checks保留。二十三原C1/原子/全域表与STATUS
+CT139起历史tail保持，未改Blueprint/旧candidate/tools及三组writer归属。
+
+## 输入与实际范围
+
+r29 member11的ENV只拥有声明/head，Contract编码closed内容；底层source/current/授权
+保持原owner。本片补canonical Declaration候选、19字段组/explicit gap、Digest→原Ref
+绑定、由所有引用值和support bases派生直接已声明source union，并核source_cuts精确
+覆盖/一致/顺序；不把Query/Read自报集合当闭包权威。
+
+未支持type保留而unresolved，不从五类codec过滤。cut encoding/locator只是声明元数据，
+没有任何已选原source cut codec，缺失/未知均unresolved，不能凭字符串或token自证。
+Query必须绑定声明，phase/nonWitness/current/source drift和scope/purpose独立守卫保持；
+所有结果未认证、无平台正向结论。内部声明闭包不是实际required/传递闭包，字段真实
+含义/source角色、认证/current与合法读取仍未证。
+
+## 验证与接受边界
+
+复用已admitted JSON/JCS/JSONSchema与stdlib静态有效期检查；只缓存固定schema，
+不缓存来源/声明/当前读取。主会话核原文、全部代码与单fault，当前/独立无Git测试、
+完整r29/工具字节前后验证、路径/保留字节/Git检查及精确双审实际结果交付时记录。
+未执行真实source认证/physical test、平台Witness/Conformance/Gate或旧组件全量。
+C2/U2、C3整体、三组Blueprint writer阻塞与C4–C7继续开放。本片只可接受声明候选/
+内部直接闭包编码，真实source proof未关闭。
+
+## 当前验证记录
+
+当前51/51、独立无Git51/51通过，launcher两端完整精确r29消费和admitted工具字节
+前后校验通过。原31边界按原声明前置保留，20项新声明/闭包/gap/cut反例增强而非
+代替source认证；旧共同漏项现阻断，全gap空已知集合仍未决。初始测试单fault隔离
+时同时乱序的断言已更正，初始失败不计通过。十三路径/链接/二十三原文件/历史tail
+与Git检查通过，实际代码状态见本次scratch快照；精确实质独立双审待完成。

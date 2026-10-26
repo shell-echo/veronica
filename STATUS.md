@@ -1,5 +1,8 @@
 # Veronica 项目状态
 
+[CT148 BP03R3内容安全原子追溯](plans/CT148_BP03R3_CONTENT_SAFETY_ATOMIC_TRACE.md)
+`in_progress / bp03r3-atomic-trace`：243源单位已分解／889追溯行，含30待执行case要求；四类决定、本owner current-head、mode／Skill／scan及单向消费分别定位。九项producer/source、四项source proof与一项phase DAG待C3核；验证和精确独立双审待完成。此前六分区保持，C2/U2开放，余BP04/BP05 582源单位pending，不代表582项功能。
+
 [CT147 BP03R2隐私、数据处理与生命周期原子追溯](plans/CT147_BP03R2_PRIVACY_LIFECYCLE_ATOMIC_TRACE.md)
 `accepted / bp03r2-atomic-baseline`：148源单位已处置／680追溯行，含37待执行case要求；四项producer/source、两项source proof和五项阶段适用性仍待核。十路径／来源图、当前及独立无Git精确r29与工具检查通过；两轮集中修正后精确独立双审各0/0/0，C1／此前五分区及历史状态保持。仅接受本片，C2/U2开放，余R3 243及BP04/BP05 582共825源单位pending。最终状态复核／实际Git同步分别核对。
 
@@ -28,18 +31,18 @@
 
 [唯一当前收口板](plans/contract_foundation/CONTRACT_CLOSEOUT.md)与
 [110候选资产盘点](plans/contract_foundation/CANDIDATE_SCOPE_MAP.md)提供宏观入口。
-当前C2含已分别接受的BP00／BP01／BP02／BP03基础／R1／R2分区基线，未提升平台成熟度。当前事实与后继优先级如下：
+当前C2含已分别接受的BP00／BP01／BP02／BP03基础／R1／R2分区基线与R3待审分解，未提升平台成熟度。当前事实与后继优先级如下：
 
 | 层级 | 当前已证明 | 下一退出条件 |
 |---|---|---|
 | Blueprint | r29完整15成员／60ADR已接受，精确信任绑定仍见下方专节 | 后继按精确输入消费，不把候选旧锁自动升级 |
 | Contract声明 | [声明](plans/contract_foundation/CONTRACT_DECLARATION.md)、[110项处置](plans/contract_foundation/CANDIDATE_DISPOSITION.md)、[完整源](plans/contract_foundation/BLUEPRINT_INPUT_SCOPE.md)设计已接受 | C2原子追溯→C3规范边／C4迁移→C5闭包→C6完整Conformance→C7实际Gate |
-| C2追溯 | [各域基线及全域待办](plans/contract_foundation/ATOMIC_TRACE.md)：BP01的248单位／1,105行已接受；BP00的796单位／1,093行已接受（仅本片），BP02的395单位／996行已接受（仅本片）；BP03基础220单位／528行已接受（仅本片）；R1的181单位／579行已接受（仅本片）；R2的148单位／680行已接受（仅本片），其余825单位pending；全域仍in_progress | 下一BP03R3→BP04/BP05，U2保持；Memory具体writer返BP01 |
+| C2追溯 | [各域基线及全域待办](plans/contract_foundation/ATOMIC_TRACE.md)：BP01的248单位／1,105行已接受；BP00的796单位／1,093行已接受（仅本片），BP02的395单位／996行已接受（仅本片）；BP03基础220单位／528行已接受（仅本片）；R1的181单位／579行已接受（仅本片）；R2的148单位／680行已接受（仅本片）；R3的243单位／889行待审，其余582单位pending；全域仍in_progress | 下一BP04/BP05，U2保持；Memory具体writer返BP01 |
 | Contract候选实现 | 110有限目录及原范围测试；CT56旧55目录／457文件装配保持 | 选择不是r29代码等价或最终成员发行，不累加局部pass |
 | Application | 尚无已通过的输入锁／组件基线 | 可先做Repository规划；实际锁须精确passed ContractArtifactGate，baseline／integration按顺序 |
 | 真实平台／生产 | 仍为有限reference与Fixture，未形成真实集成或生产批准 | 真实issuer／持久事务／物理执行／独立实现与各适用Gate分别兑现 |
 
-BP03基础本片已接受，R1本片已接受，R2本片已接受，下一优先C2的BP03R3内容安全独立计划；C2全域仍开放。Q0效率诊断可另立支持计划；不再
+BP03基础/R1/R2分别已接受，R3本片待精确审查；后继优先C2的BP04/BP05独立计划，C2全域仍开放。Q0效率诊断可另立支持计划；不再
 自动沿清理细节追加有限模型。A01–A08的应用面必须有精确ClientApplication绑定和支持
 政策，内部子合同不能代替它；public-extension零target则有r29直接规范依据。
 首个Application场景仍按收口板8项实际闭环；场景收缩不豁免Kernel、独立实现、八前置

@@ -1,9 +1,11 @@
 # 实施切片计划索引
 
 [CT154 Contract原owner来源读取](CT154_CONTRACT_SOURCE_OWNER_READ.md)
-`in_progress / contract-source-owner-read`：独立来源读取请求/响应绑定完整Environment
-消费上下文、原Contract Ref与immutable cut，分别消费失效/拒读/未知。仅候选协议，
-真实来源/认证/current/handling及实际闭包仍未证，C2/U2/C3整体与后继保持开放。
+`accepted / contract-source-owner-read-baseline`：独立来源读取候选与Environment绑定
+已接受，原owner失效/拒读优先于未知，原内容和独立响应均必要。当前91/91、
+无Git91/91及完整输入/前后工具检查通过，实质双审各0/0/0，九接口冻结；全部匹配
+仍未认证/unresolved，真实来源/认证/current/handling及实际闭包、C2/U2/C3整体与
+C4–C7开放。最终状态复核和实际Git同步另核。
 
 [CT153 Environment的Contract原生内容cut](CT153_CONTRACT_SOURCE_CONTENT_CUT.md)
 `accepted / contract-source-content-cut-baseline`：单一未发行ContractRevision原生内容

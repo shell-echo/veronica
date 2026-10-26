@@ -2,7 +2,7 @@
 
 ## 状态、范围、权威输入
 
-`in_progress / contract-source-owner-read`。所有者授权核缺口/可达范围、独立计划、
+`accepted / contract-source-owner-read-baseline`。所有者授权核缺口/可达范围、独立计划、
 实现验证、独立双审、提交并推送。当前branch/HEAD及三棵树已核，execution baseline
 临时锁定于可见任务上下文；tracked/index干净，仅原checks保留。主会话唯一writer，
 独立reviewer只读、不再委派；沿用已确认同preset观测限制，不改代理/模型配置。
@@ -98,6 +98,8 @@ Boolean当真实认证/handling/current、遗漏仍positive、必要审查未关
 两端launcher完整精确r29/有序ADR/独立接受记录与admitted runtime/八包字节前后
 核验通过，二十九导出文件与当前受测内容逐字匹配。十五路径/真实路径/链接/
 UTF-8/LF、二十三保留文件、历史tail及Git检查通过。主会话核原文/完整改动/调用链/
-单fault断言；精确实质独立双审待完成。首轮91通过后只补source集合变化的旧响应
+单fault断言；精确实质独立双审各0/0/0接受本有限切片，无开放finding。九接口与
+两端受测字节冻结一致，之后仅六Markdown状态收口，精确最终状态复核与实际非强
+推送/四ref同源核对另行完成。首轮91通过后只补source集合变化的旧响应
 反例，最终91为补测后当前/无Git组合，无失败隐藏或Scope/输入/依赖漂移。
 未执行真实reader/签发/认证/权限、Conformance/Witness/Gate、物理或旧组件全量。

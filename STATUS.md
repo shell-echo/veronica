@@ -1,9 +1,12 @@
 # Veronica 项目状态
 
 [CT154 Contract原owner来源读取](plans/CT154_CONTRACT_SOURCE_OWNER_READ.md)
-`in_progress / contract-source-owner-read`：来源请求/响应候选绑定完整Environment
-消费上下文、原Ref/native cut，独立保失效/拒读/未知；ENV代报不能替原owner读取。
-真实来源、认证/current/handling及完整required/传递闭包仍未证，C3整体保持开放。
+`accepted / contract-source-owner-read-baseline`：来源请求/响应候选已接入Environment，
+绑定完整消费上下文/原Ref/native cut，独立失效/拒读优先于未知，ENV代报不能替原
+owner读取。当前91/91、无Git91/91、完整精确r29/前后工具字节及十五路径检查通过，
+实质双审各0/0/0，九接口冻结。全部匹配仍未认证/unresolved；真实issuer/reader、
+认证/current/handling及实际required/传递闭包与C2/U2/C3整体/C4–C7开放，最终状态
+复核与实际Git同步分别核对。
 
 [CT153 Environment的Contract原生内容cut](plans/CT153_CONTRACT_SOURCE_CONTENT_CUT.md)
 `accepted / contract-source-content-cut-baseline`：单一未发行ContractRevision原生内容
@@ -76,7 +79,7 @@ C4–C7开放。最终状态复核与真实Git同步分别核对。
 | Blueprint | r29完整15成员／60ADR已接受，精确信任绑定仍见下方专节 | 后继按精确输入消费，不把候选旧锁自动升级 |
 | Contract声明 | [声明](plans/contract_foundation/CONTRACT_DECLARATION.md)、[110项处置](plans/contract_foundation/CANDIDATE_DISPOSITION.md)、[完整源](plans/contract_foundation/BLUEPRINT_INPUT_SCOPE.md)设计已接受 | C2原子追溯→C3规范边／C4迁移→C5闭包→C6完整Conformance→C7实际Gate |
 | C2追溯 | [各域基线及全域处置](plans/contract_foundation/ATOMIC_TRACE.md)：此前八分区保持；BP05的240单位／860行已接受（仅本片），含153未执行case要求。全2,813源处置、源pending=0；C2全域仍in_progress | U2的Memory6／Provider3／approval-use owner/key仍须原owner恢复；下一C3 typed source/current/phase及必要Blueprint澄清 |
-| C3来源接口 | [Environment边界](plans/contract_foundation/SOURCE_INPUTS.md)：声明候选/直接已声明闭包及单一Contract原生内容cut候选编码已接受；所有结果仍未认证且无正向source结论 | 真实声明/来源认证、实际required/传递闭包、其他typed cut/原owner current/授权待证 |
+| C3来源接口 | [Environment边界](plans/contract_foundation/SOURCE_INPUTS.md)：声明候选/已声明直接闭包、Contract原生内容cut及独立原owner读取候选绑定已接受；所有结果仍未认证且无正向source结论 | 真实issuer/reader/认证、实际required/传递闭包、其他typed cut/原owner current/授权待证 |
 | Contract候选实现 | 110有限目录及原范围测试；CT56旧55目录／457文件装配保持 | 选择不是r29代码等价或最终成员发行，不累加局部pass |
 | Application | 尚无已通过的输入锁／组件基线 | 可先做Repository规划；实际锁须精确passed ContractArtifactGate，baseline／integration按顺序 |
 | 真实平台／生产 | 仍为有限reference与Fixture，未形成真实集成或生产批准 | 真实issuer／持久事务／物理执行／独立实现与各适用Gate分别兑现 |

@@ -178,6 +178,10 @@ Evaluation是freeze后readiness输入，不改为freeze前置。部署、生产r
 
 ## 当前执行规则和剩余风险
 
+[CT158](../CT158_GRANT_AUTHORITY_BLUEPRINT_CANDIDATE.md)两级Grant归属的独立Blueprint
+候选正在交付；来源缺口和planned creation时序见[审计](GRANT_AUTHORITY.md)。当前
+Contract仍只消费r29，未接受的新分配不关闭C3 producer/source证明或approval-use。
+
 [CT157](../CT157_OPERATION_AUTHORIZATION_CONSUMPTION.md)有限独立最终授权候选及
 Handling/完整消费绑定已接受，缺失/负面/未知在native解析前停止。当前/无Git各
 178/178、精确r29/前后工具与二十二路径检查通过，修正版实质双审各0/0/0，十六

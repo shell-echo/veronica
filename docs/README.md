@@ -11,5 +11,6 @@
 | [ROADMAP.md](ROADMAP.md) | 阶段顺序与阶段边界，不可直接派发 |
 | [REFERENCES.md](REFERENCES.md) | 候选依赖、参考项目和协议入口，不形成选型或兼容承诺 |
 | [plans/README.md](../plans/README.md) | 唯一可派发的实施切片计划索引与执行记录 |
+| [Grant归属候选审计](../plans/contract_foundation/GRANT_AUTHORITY.md) | 来源缺口/候选方案导航，不替代规范包或正式接受，不改变当前Contract输入 |
 
 `plans/`、`spec/` 和 `modules/` 是顶层生命周期资产，不属于本目录；未来 Blueprint 与机器 Contract 的 canonical 根路径分别为 `spec/blueprint/` 和 `spec/contract/`。Application 仍是独立成熟度阶段、GateSubject 和实现交付概念，但不绑定固定同名目录；仓库根是未来实现 workspace，语言原生源码目录由后继 AP00 在锁定输入下决定。目录位置不形成权威、GateResult 或成熟度；具体边界只按根 `AGENTS.md` 和适用层权威文档形成。

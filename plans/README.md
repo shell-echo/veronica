@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT158 两级Grant归属的Blueprint候选](CT158_GRANT_AUTHORITY_BLUEPRINT_CANDIDATE.md)
+`in_progress / grant-authority-blueprint-candidate`：先核原source/owner，形成独立
+standalone澄清候选，明确计划身份预发行与BP01创建时序；r29/Contract锁及真实
+producer不变，不在本片正式接受新Blueprint或关闭C3。
+
 [CT157 最终操作授权消费前置](CT157_OPERATION_AUTHORIZATION_CONSUMPTION.md)
 `accepted / operation-authorization-consumption-baseline`：四消息/三路独立输入已绑定
 完整消费和精确Handling，缺失/负面/未知在native解析前停止。当前178/178、无Git

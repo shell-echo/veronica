@@ -120,6 +120,26 @@ class ContractTests(unittest.TestCase):
             q,r=fixtures();r['source_reports'][0]['status']=status
             self.assertEqual(assess(q,r).wire_outcome,'unresolved')
 
+    def test_explicit_missing_cut_does_not_fabricate_source_knowledge(self):
+        for status,wanted in [('unknown','unresolved'),('unavailable','unresolved'),('invalidated','blocked')]:
+            with self.subTest(status=status):
+                q,r=fixtures();r['source_reports'][0].update(status=status,cut_token=None)
+                out=assess(q,r);self.assertEqual(out.wire_outcome,wanted);self.assert_unproven(out)
+
+    def test_usable_source_still_requires_a_locator(self):
+        q,r=fixtures();r['source_reports'][0]['cut_token']=None
+        with self.assertRaises(c.Rejection):assess(q,r)
+
+    def test_shared_identity_constraints_do_not_allow_wrong_spaces_or_extra_fields(self):
+        for place in ('environment','admission','source','scope'):
+            with self.subTest(place=place):
+                q,_=fixtures('restricted_test_execution')
+                value={'environment':q['environment']['identity'],'admission':q['admission']['reference']['identity'],'source':q['required_sources'][0]['identity'],'scope':q['scope']['tenant']}[place]
+                original_space=value['space'];value['space']='wrong-space'
+                with self.assertRaises(c.Rejection):c.encode(q,'Query')
+                value['space']=original_space;value['unexpected']='extra'
+                with self.assertRaises(c.Rejection):c.encode(q,'Query')
+
     def test_forged_authentication_flags_signatures_and_raw_credentials_rejected(self):
         for name in ('authenticated','signature','raw_credential','authorized','gate_result'):
             q,r=fixtures();r[name]='self-certified'

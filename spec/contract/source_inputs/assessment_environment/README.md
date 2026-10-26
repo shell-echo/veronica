@@ -63,6 +63,10 @@ cannot appear twice or bind different Digests; distinct immutable versions do no
 automatically share a global current head. A report's `reported_usable` claim means
 only asserted legal consumption of that exact selected version, not newest version.
 `cut_token` is an unresolved protected locator, not typed/authenticated cut proof.
+Only `reported_usable` requires a nonempty locator; `unknown`, `unavailable` and
+`invalidated` can carry explicit null when no cut was obtained. A gap never needs
+a fabricated or historical locator to fit the wire. Shared identity/reference
+definitions preserve each type's fixed space/authority and closed shape.
 
 ## Result and unresolved source obligations
 

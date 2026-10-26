@@ -22,9 +22,20 @@ restricted-test phase的query/read candidate及条件检查。ENV只拥有声明
 复用已准入JSON Schema/JCS/严格JSON primitive，未新增依赖/crypto或自造parser。
 主会话亲核schema、源责任/phase与单fault断言；原文见member00/01/09/11及适用ADR。
 当前/无Git接口定向测试、完整r29信任、工具字节检查、路径/链接/保留字节与Git检查
-在实质candidate前完成并记录：当前28/28、独立无Git28/28通过，launcher两端均消费
+在实质candidate前完成并记录：当前31/31、独立无Git31/31通过，launcher两端均消费
 精确r29并在前后核runtime/八包字节；十二路径/二十三保留文件/历史tail与Git空白检查
 通过。主会话亲核全部source、实现和单fault；精确独立双审仍待完成。
 
 只接受本片接口编码/条件规则；C3来源真实性与current证明未通过，C2/U2及C4–C7、
 Application输入锁、真实Witness、Conformance/Gate与生产均开放。未运行旧组件全量。
+
+## 集中修正
+
+首轮authority 0/0/0、semantic 0/1/1；具体反证优先，尚未双审接受。SourceReport现在
+仅reported_usable要求非空cut_token，unknown/unavailable/invalidated可用explicit null，
+不为编码伪造或复用旧cut。共享$defs/allOf保留每type space/authority和closed shape，
+复用身份/引用及phase字段，schema从756行收至549行；无新owner/平台enum或source真实性。
+增加无cut各状态、usable-null拒绝以及共享身份wrong-space/extra-field单fault用例。
+当前31/31与独立无Git31/31通过，launcher两端前后工具字节及精确r29消费通过；旧28
+项仅保留前版证据。输入/Scope/十二路径不变，原二十三文件/历史tail保持，修正精确
+双审待完成。C2/U2、三组writer阻塞及所有真实source proof义务继续开放。

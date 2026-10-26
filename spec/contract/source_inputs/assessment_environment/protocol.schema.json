@@ -65,99 +65,71 @@
       "pattern": "^sha256:[0-9a-f]{64}$"
     },
     "EnvironmentRef": {
-      "type": "object",
-      "properties": {
-        "type": {
-          "const": "EnvironmentRevision"
+      "allOf": [
+        {
+          "$ref": "#/$defs/FactRef"
         },
-        "authority": {
-          "const": "BP05 Assessment Environment Authority"
-        },
-        "identity": {
-          "type": "object",
+        {
           "properties": {
-            "space": {
+            "type": {
               "const": "EnvironmentRevision"
             },
-            "namespace_owner": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 256
+            "authority": {
+              "const": "BP05 Assessment Environment Authority"
             },
-            "local_identity": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 256
-            },
-            "revision": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 256
+            "identity": {
+              "properties": {
+                "space": {
+                  "const": "EnvironmentRevision"
+                }
+              }
             }
-          },
-          "required": [
-            "space",
-            "namespace_owner",
-            "local_identity",
-            "revision"
-          ],
-          "additionalProperties": false
-        },
-        "digest": {
-          "type": "string",
-          "pattern": "^sha256:[0-9a-f]{64}$"
+          }
         }
-      },
-      "required": [
-        "type",
-        "authority",
-        "identity",
-        "digest"
-      ],
-      "additionalProperties": false
+      ]
     },
     "TestAdmissionRef": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/FactRef"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "MinimumTestAdmissionDecision"
+            },
+            "authority": {
+              "const": "BP02 Test Admission Authority"
+            },
+            "identity": {
+              "properties": {
+                "space": {
+                  "const": "MinimumTestAdmissionDecision"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "FactRef": {
       "type": "object",
       "properties": {
         "type": {
-          "const": "MinimumTestAdmissionDecision"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
         },
         "authority": {
-          "const": "BP02 Test Admission Authority"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
         },
         "identity": {
-          "type": "object",
-          "properties": {
-            "space": {
-              "const": "MinimumTestAdmissionDecision"
-            },
-            "namespace_owner": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 256
-            },
-            "local_identity": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 256
-            },
-            "revision": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 256
-            }
-          },
-          "required": [
-            "space",
-            "namespace_owner",
-            "local_identity",
-            "revision"
-          ],
-          "additionalProperties": false
+          "$ref": "#/$defs/VersionIdentity"
         },
         "digest": {
-          "type": "string",
-          "pattern": "^sha256:[0-9a-f]{64}$"
+          "$ref": "#/$defs/Digest"
         }
       },
       "required": [
@@ -171,264 +143,124 @@
     "SupportingSourceRef": {
       "oneOf": [
         {
-          "type": "object",
-          "properties": {
-            "type": {
-              "const": "ContractRevision"
+          "allOf": [
+            {
+              "$ref": "#/$defs/FactRef"
             },
-            "authority": {
-              "const": "Contract revision authority"
-            },
-            "identity": {
-              "type": "object",
+            {
               "properties": {
-                "space": {
+                "type": {
                   "const": "ContractRevision"
                 },
-                "namespace_owner": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 256
+                "authority": {
+                  "const": "Contract revision authority"
                 },
-                "local_identity": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 256
-                },
-                "revision": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 256
+                "identity": {
+                  "properties": {
+                    "space": {
+                      "const": "ContractRevision"
+                    }
+                  }
                 }
-              },
-              "required": [
-                "space",
-                "namespace_owner",
-                "local_identity",
-                "revision"
-              ],
-              "additionalProperties": false
-            },
-            "digest": {
-              "type": "string",
-              "pattern": "^sha256:[0-9a-f]{64}$"
+              }
             }
-          },
-          "required": [
-            "type",
-            "authority",
-            "identity",
-            "digest"
-          ],
-          "additionalProperties": false
+          ]
         },
         {
-          "type": "object",
-          "properties": {
-            "type": {
-              "const": "ApplicationDependencyLockRevision"
+          "allOf": [
+            {
+              "$ref": "#/$defs/FactRef"
             },
-            "authority": {
-              "const": "Application dependency-lock authority"
-            },
-            "identity": {
-              "type": "object",
+            {
               "properties": {
-                "space": {
+                "type": {
                   "const": "ApplicationDependencyLockRevision"
                 },
-                "namespace_owner": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 256
+                "authority": {
+                  "const": "Application dependency-lock authority"
                 },
-                "local_identity": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 256
-                },
-                "revision": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 256
+                "identity": {
+                  "properties": {
+                    "space": {
+                      "const": "ApplicationDependencyLockRevision"
+                    }
+                  }
                 }
-              },
-              "required": [
-                "space",
-                "namespace_owner",
-                "local_identity",
-                "revision"
-              ],
-              "additionalProperties": false
-            },
-            "digest": {
-              "type": "string",
-              "pattern": "^sha256:[0-9a-f]{64}$"
+              }
             }
-          },
-          "required": [
-            "type",
-            "authority",
-            "identity",
-            "digest"
-          ],
-          "additionalProperties": false
+          ]
         },
         {
-          "type": "object",
-          "properties": {
-            "type": {
-              "const": "ApplicationBaselineRevision"
+          "allOf": [
+            {
+              "$ref": "#/$defs/FactRef"
             },
-            "authority": {
-              "const": "Application baseline authority"
-            },
-            "identity": {
-              "type": "object",
+            {
               "properties": {
-                "space": {
+                "type": {
                   "const": "ApplicationBaselineRevision"
                 },
-                "namespace_owner": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 256
+                "authority": {
+                  "const": "Application baseline authority"
                 },
-                "local_identity": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 256
-                },
-                "revision": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 256
+                "identity": {
+                  "properties": {
+                    "space": {
+                      "const": "ApplicationBaselineRevision"
+                    }
+                  }
                 }
-              },
-              "required": [
-                "space",
-                "namespace_owner",
-                "local_identity",
-                "revision"
-              ],
-              "additionalProperties": false
-            },
-            "digest": {
-              "type": "string",
-              "pattern": "^sha256:[0-9a-f]{64}$"
+              }
             }
-          },
-          "required": [
-            "type",
-            "authority",
-            "identity",
-            "digest"
-          ],
-          "additionalProperties": false
+          ]
         },
         {
-          "type": "object",
-          "properties": {
-            "type": {
-              "const": "PlatformIntegrationRevision"
+          "allOf": [
+            {
+              "$ref": "#/$defs/FactRef"
             },
-            "authority": {
-              "const": "Application integration authority"
-            },
-            "identity": {
-              "type": "object",
+            {
               "properties": {
-                "space": {
+                "type": {
                   "const": "PlatformIntegrationRevision"
                 },
-                "namespace_owner": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 256
+                "authority": {
+                  "const": "Application integration authority"
                 },
-                "local_identity": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 256
-                },
-                "revision": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 256
+                "identity": {
+                  "properties": {
+                    "space": {
+                      "const": "PlatformIntegrationRevision"
+                    }
+                  }
                 }
-              },
-              "required": [
-                "space",
-                "namespace_owner",
-                "local_identity",
-                "revision"
-              ],
-              "additionalProperties": false
-            },
-            "digest": {
-              "type": "string",
-              "pattern": "^sha256:[0-9a-f]{64}$"
+              }
             }
-          },
-          "required": [
-            "type",
-            "authority",
-            "identity",
-            "digest"
-          ],
-          "additionalProperties": false
+          ]
         },
         {
-          "type": "object",
-          "properties": {
-            "type": {
-              "const": "DeploymentRevision"
+          "allOf": [
+            {
+              "$ref": "#/$defs/FactRef"
             },
-            "authority": {
-              "const": "Deployment configuration authority"
-            },
-            "identity": {
-              "type": "object",
+            {
               "properties": {
-                "space": {
+                "type": {
                   "const": "DeploymentRevision"
                 },
-                "namespace_owner": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 256
+                "authority": {
+                  "const": "Deployment configuration authority"
                 },
-                "local_identity": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 256
-                },
-                "revision": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 256
+                "identity": {
+                  "properties": {
+                    "space": {
+                      "const": "DeploymentRevision"
+                    }
+                  }
                 }
-              },
-              "required": [
-                "space",
-                "namespace_owner",
-                "local_identity",
-                "revision"
-              ],
-              "additionalProperties": false
-            },
-            "digest": {
-              "type": "string",
-              "pattern": "^sha256:[0-9a-f]{64}$"
+              }
             }
-          },
-          "required": [
-            "type",
-            "authority",
-            "identity",
-            "digest"
-          ],
-          "additionalProperties": false
+          ]
         }
       ]
     },
@@ -436,100 +268,60 @@
       "type": "object",
       "properties": {
         "business_application": {
-          "type": "object",
-          "properties": {
-            "space": {
-              "const": "BusinessApplication"
+          "allOf": [
+            {
+              "$ref": "#/$defs/Identity"
             },
-            "namespace_owner": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 256
-            },
-            "local_identity": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 256
+            {
+              "properties": {
+                "space": {
+                  "const": "BusinessApplication"
+                }
+              }
             }
-          },
-          "required": [
-            "space",
-            "namespace_owner",
-            "local_identity"
-          ],
-          "additionalProperties": false
+          ]
         },
         "client_application": {
-          "type": "object",
-          "properties": {
-            "space": {
-              "const": "ClientApplication"
+          "allOf": [
+            {
+              "$ref": "#/$defs/Identity"
             },
-            "namespace_owner": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 256
-            },
-            "local_identity": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 256
+            {
+              "properties": {
+                "space": {
+                  "const": "ClientApplication"
+                }
+              }
             }
-          },
-          "required": [
-            "space",
-            "namespace_owner",
-            "local_identity"
-          ],
-          "additionalProperties": false
+          ]
         },
         "tenant": {
-          "type": "object",
-          "properties": {
-            "space": {
-              "const": "Tenant"
+          "allOf": [
+            {
+              "$ref": "#/$defs/Identity"
             },
-            "namespace_owner": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 256
-            },
-            "local_identity": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 256
+            {
+              "properties": {
+                "space": {
+                  "const": "Tenant"
+                }
+              }
             }
-          },
-          "required": [
-            "space",
-            "namespace_owner",
-            "local_identity"
-          ],
-          "additionalProperties": false
+          ]
         },
         "principal": {
-          "type": "object",
-          "properties": {
-            "space": {
-              "const": "Principal"
+          "allOf": [
+            {
+              "$ref": "#/$defs/Identity"
             },
-            "namespace_owner": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 256
-            },
-            "local_identity": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 256
+            {
+              "properties": {
+                "space": {
+                  "const": "Principal"
+                }
+              }
             }
-          },
-          "required": [
-            "space",
-            "namespace_owner",
-            "local_identity"
-          ],
-          "additionalProperties": false
+          ]
         }
       },
       "required": [
@@ -557,100 +349,74 @@
       "additionalProperties": false
     },
     "Query": {
-      "oneOf": [
-        {
-          "type": "object",
-          "properties": {
-            "encoding": {
-              "const": "veronica-environment-source-query-jcs-v1"
-            },
-            "phase": {
-              "const": "restricted_test_admission"
-            },
-            "request_id": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 128
-            },
-            "environment": {
-              "$ref": "#/$defs/EnvironmentRef"
-            },
-            "scope": {
-              "$ref": "#/$defs/PrincipalScope"
-            },
-            "purpose": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 128
-            },
-            "required_sources": {
-              "type": "array",
-              "minItems": 1,
-              "maxItems": 16,
-              "items": {
-                "$ref": "#/$defs/SupportingSourceRef"
-              }
-            }
-          },
-          "required": [
-            "encoding",
-            "phase",
-            "request_id",
-            "environment",
-            "scope",
-            "purpose",
-            "required_sources"
-          ],
-          "additionalProperties": false
+      "type": "object",
+      "properties": {
+        "encoding": {
+          "const": "veronica-environment-source-query-jcs-v1"
         },
+        "phase": {
+          "enum": [
+            "restricted_test_admission",
+            "restricted_test_execution"
+          ]
+        },
+        "request_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "environment": {
+          "$ref": "#/$defs/EnvironmentRef"
+        },
+        "scope": {
+          "$ref": "#/$defs/PrincipalScope"
+        },
+        "purpose": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "required_sources": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "items": {
+            "$ref": "#/$defs/SupportingSourceRef"
+          }
+        },
+        "admission": {
+          "$ref": "#/$defs/AdmissionBinding"
+        }
+      },
+      "required": [
+        "encoding",
+        "phase",
+        "request_id",
+        "environment",
+        "scope",
+        "purpose",
+        "required_sources"
+      ],
+      "additionalProperties": false,
+      "allOf": [
         {
-          "type": "object",
-          "properties": {
-            "encoding": {
-              "const": "veronica-environment-source-query-jcs-v1"
-            },
-            "phase": {
-              "const": "restricted_test_execution"
-            },
-            "request_id": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 128
-            },
-            "environment": {
-              "$ref": "#/$defs/EnvironmentRef"
-            },
-            "scope": {
-              "$ref": "#/$defs/PrincipalScope"
-            },
-            "purpose": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 128
-            },
-            "required_sources": {
-              "type": "array",
-              "minItems": 1,
-              "maxItems": 16,
-              "items": {
-                "$ref": "#/$defs/SupportingSourceRef"
+          "if": {
+            "properties": {
+              "phase": {
+                "const": "restricted_test_execution"
               }
-            },
-            "admission": {
-              "$ref": "#/$defs/AdmissionBinding"
             }
           },
-          "required": [
-            "encoding",
-            "phase",
-            "request_id",
-            "environment",
-            "scope",
-            "purpose",
-            "required_sources",
-            "admission"
-          ],
-          "additionalProperties": false
+          "then": {
+            "required": [
+              "admission"
+            ]
+          },
+          "else": {
+            "properties": {
+              "admission": false
+            }
+          }
         }
       ]
     },
@@ -669,9 +435,16 @@
           ]
         },
         "cut_token": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 256
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -679,7 +452,27 @@
         "status",
         "cut_token"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "reported_usable"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "cut_token": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              }
+            }
+          }
+        }
+      ]
     },
     "ReadCandidate": {
       "type": "object",

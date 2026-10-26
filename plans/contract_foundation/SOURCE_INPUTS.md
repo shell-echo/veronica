@@ -25,6 +25,9 @@ dependency-lock/baseline/integration、DeploymentRevision五个载体；不是�
 cut_token仅受保护来源定位符，typed原cut和合法解析尚未兑现。对同时遗漏真正来源的
 两个伪造候选仍可条件匹配，所以输出始终保留完整闭包与来源证明未完成，禁止正向消费。
 
+unknown/unavailable/invalidated没有原cut时用explicit null gap，不能为了编码而伪造旧
+locator；reported_usable仍必须有非空locator，但其真实性/typed cut含义依然未证。
+
 ## 原Blueprint归属阻塞
 
 | 缺口 | 原输入不足 | 受影响后继/恢复条件 |

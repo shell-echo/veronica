@@ -108,10 +108,24 @@ current freshness/失效/授权、完整原声明内容解析、C3其余来源�
 
 ## 实际验证与当前状态
 
-接口当前28/28、独立无Git导出28/28定向unittest通过；两端由launcher消费完整精确r29
+接口当前31/31、独立无Git导出31/31定向unittest通过；两端由launcher消费完整精确r29
 并在测试前后核已admitted runtime/八包字节。测试源码、schema、source pins及通用
 依赖与导出快照逐字对应。十二路径/真实路径/链接/UTF-8/LF、二十三保留文件、历史
 STATUS tail及Git空白检查通过。主会话核三组原writer阻塞原文及完整本片代码/case。
 无实现范围偏差。未执行真实source reader/认证/physical test、平台Witness/Conformance/
 Gate或旧组件全量；28项只证明接口/条件逻辑，C2/U2与C3 source proof保持开放。
 精确实质独立双审及Git交付待完成。
+
+## 必要修正与复核
+
+首轮authority为0/0/0，semantic为0/1/1，仍未双审接受。真实无cut的unknown/unavailable
+不能被wire迫使填旧值；同范围按status允许explicit null gap（invalidated亦可缺cut），
+仅reported_usable要求非空locator，并补各状态单fault。用标准$defs/allOf复用身份和
+引用/phase结构，消除七份版本身份复制与未用定义；不改每type原owner/space/closed shape。
+输入/Scope/十二路径不变；新schema组合影响完整接口解析，重跑全部定向当前/无Git，
+旧28项结果只保留为前版证据。真实proof/授权未证及三组owner阻塞不变。
+
+修正版当前31/31、独立无Git31/31通过，launcher两端前后核admitted工具字节及完整
+精确r29接受。新增null gap/usable-null拒绝及共享身份各独立wrong-space/extra-field
+反例；549行schema复用标准defs，原per-type常量及closed边界保持。十二路径/二十三
+原文件/历史tail和空白检查通过。修正精确实质双审待完成，未扩展真实source证据范围。

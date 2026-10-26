@@ -11,12 +11,12 @@ Gate/authority。完整原文仍为规范，不以摘要或计数替代。
 | 文件 | 当前内容与反查 |
 |---|---|
 | [r30_grant_sources.csv](traceability/r30_grant_sources.csv) | 102个选定source单位，显式完整revision、member闭区间/ADR、kind及direct atom/case反查 |
-| [r30_grant_obligations.csv](traceability/r30_grant_obligations.csv) | 241条手工分解，fact owner、original source owner、enforcer、适用phase、字段/条件、consumer与case分开 |
-| [r30_grant_cases.csv](traceability/r30_grant_cases.csv) | 238条未执行case要求；可复用同义positive setup，字段/守卫故障、unknown/race及protocol regression分别列source/atom与oracle |
+| [r30_grant_obligations.csv](traceability/r30_grant_obligations.csv) | 268条手工分解，fact owner、original source owner、enforcer、适用phase、字段/条件、consumer与case分开 |
+| [r30_grant_cases.csv](traceability/r30_grant_cases.csv) | 320条未执行case要求；可复用同义positive setup，字段/守卫故障、unknown/race及protocol regression分别列source/atom与oracle |
 
 102单位包含53个直接规范段、5个original-owner接口支持行、24个原case requirement
-行、18个metadata及2个context。结构/上下文只定位，不新造运行义务。241条目不是
-全平台唯一atom数，238也不是已运行测试数；所有implementation_status为not_proven_here，
+行、18个metadata及2个context。结构/上下文只定位，不新造运行义务。268条目不是
+全平台唯一atom数，320也不是已运行测试数；所有implementation_status为not_proven_here，
 所有execution_state为not_executed。一个原段可映射多个独立字段，多个同义原段也可
 支持同一条目；不能把source/atom/case行数相加为功能完成率。
 
@@ -53,6 +53,34 @@ wildcard。字段标签是原意描述，不选择实际JSON键、Ref元组长�
 或future execution变成派生输入。派生只取其步骤已经存在且适用的upstream；新Grant/
 Ref在原owner提交时形成。phase列只是适用步骤导航，具体用例仍须按WO/root/child、
 first/successor和原required_when实例化，不能由一个phase标签推出所有输入无条件必需。
+
+首发identity/slot claim只发生在BP03 first issuance；successor保持原claim并执行self/
+parent CAS。Ref输出逐项约束新提交的self Ref；另列已存在upstream/self predecessor输入
+的逐项校验，不将future self revision作为前置。每个immutable字段、Ref及收缩维度都
+覆盖grant_successor；capability、Port、Profile各自有独立反证。admission planned身份、
+absence、Intent/Grant/status投影与admitted/current/unused分别列叶；OAD exact/current/
+authorized/bound revisions和source-read保护/认证/typed cut/current-proof分别有故障要求。
+
+后续消费的committed binding、target、root/parent和execution资格保BP01 fact owner，
+lineage保原Lineage Authority，final OAD保BP03。其他domain前置只保原规则引用接口，
+不重定义原predicate。surfaces列是按C1声明的条件路由，实际consumer才执行守卫：
+
+| 适用应用边界 | 条件消费路由 |
+|---|---|
+| A01首次创建 | B02/B03/B04按独立planned create协议，无第二create OAD或future binding |
+| A02执行/control | B03/B04，观察派生另到B18 |
+| A03内容/Workspace | B05/B06，按实际动作独立依B03/B13/B14/B15 |
+| A04 Capability交互 | B07/B08/B09，各原资格/调用边界独立 |
+| A05 Artifact/交付 | B10/B07，按实际动作依B03/B13/B14 |
+| A06数据治理 | B13/B03及各原owner |
+| A07技术账务/容量 | B11/B12及各原owner |
+| A08事件/恢复观察 | B16/B17/B18，按实际动作依B03/B13 |
+
+只有原operation实际消费本WO/Run Grant profile时才套相应postcreate守卫；不是把所有
+admission/Gate/观测管理操作都强制挂execution。每个禁止动作也只路由到其原owner：
+approval/Credential保B03，execution保B04，Resource保B15，accounting/capacity保B11/B12。
+原case的历史authorization、Provider/content及其他观察替代、每种失败原因和assurance
+输入→结论提升分别列可辨单故障，不用一个合并case证明整行覆盖。仍全部未执行。
 
 三个阶段必须保持：
 

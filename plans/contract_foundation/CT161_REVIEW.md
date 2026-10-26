@@ -8,7 +8,7 @@ execution_state为not_executed；不把原owner命名或计数当producer/source
 ## 本次验证及语义边界
 
 102源单位覆盖所选371非空行；53规范/5接口支持/24原case/18metadata/2context分别
-处置，241追溯条目/238未执行case。当前与无Git/旧包副本的包接受消费及源跨度/
+处置，268追溯条目/320未执行case。当前与无Git/旧包副本的包接受消费及源跨度/
 完整ID/双向引用/两个原十二case表反查检查均exit0。14实际路径/链接/UTF-8/LF/
 无symlink、76保留文件（两接受包、原20CSV、C1及受测机器来源）、历史两块/接受元组
 保持；全部规范/机器/tools无diff。原Environment binding/accepted_inputs实际仍r29，
@@ -23,7 +23,9 @@ source明确包含接口支持而不是把其他域整行所有事务重基线�
 
 ## 审查状态与剩余
 
-精确实质candidate的权威/架构及语义/逐叶/用例审查待执行，必要finding未闭不接受
-或推送。C2/U2/C3整体、其他域r30源重定位、真实producer/reader/issuer-current/actor/
+首轮实质审查权威0/4/0、语义0/3/0，均未接受。主会话集中修正阶段/输出方向、
+successor逐Ref/字段与first claim、复合叶与单故障覆盖、原case及全失败原因反查、
+引用事实原owner及条件consumer路由。修正后当前/新无Git副本上述检查均exit0。
+修正版精确实质双审待完成，必要finding未闭不接受或推送。C2/U2/C3整体、其他域r30源重定位、真实producer/reader/issuer-current/actor/
 BP01 proposal认证与跨owner时态、Approval-use/Credential/Memory/Provider及C4–C7仍
 开放。下一实现片另核可达范围/独立计划，不能把这三表直接当已实现Grant协议。

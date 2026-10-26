@@ -109,3 +109,26 @@ UTF-8/LF/无symlink、76保护文件、原20CSV/C1及全部规范/机器字节�
 这些只验证有限结构/来源定位/完整性；逐原文语义由主会话及独立审查核对，不据
 371/102/241/238推语义穷尽/运行通过。CT159的31接受负例只按未变17包范围复用，
 未新跑旧178或Grant case。现待精确实质candidate双审，状态仍in_progress。
+
+## 集中修正一：首轮必要finding
+
+首轮精确实质双审权威0/4/0、语义0/3/0，均未接受，双方只读命令已结束。主会话
+在原选源/十四路径内集中修正：首发claim不列消费阶段，self Ref明确提交产出与
+已存在upstream输入，后继逐Ref/字段/收缩不遗漏；AgentRun current守卫只用于适用的
+existing WO/parent及后续目标，spawn child比较absence，初始create另按原行。
+
+对capability/Port/Profile、admission planned/absence/三投影/admitted/current/unused、
+OAD exact/current/authorized/bound revisions、final Auth/其他原predicate、protected/
+authenticated read与typed cut/current-proof分别拆独立叶及单故障。原case的每种assurance
+替代/历史授权与Provider/content观察、全失败原因分别挂真实源/条目，不用source数
+替语义覆盖。postcreate引用事实逐叶保BP01/Lineage/最终Auth各原owner，actual consumer
+才是enforcer；跨业务表面按C1 conditional route列明，不把B03/B04当穷尽，也不让每个
+禁止动作都扇出全部原域。初始r30包/原20CSV/C1/机器字节不改；本轮计数可按实际
+拆分增加，旧严格源范围/引用/不执行case的验证不弱化，最终计数同步导航与断言。
+
+集中修正一结果：102选定source/371非空行范围不变，268条义务、320未执行case要求。
+主会话已核对逐Ref输出/已存在输入、first claim与successor逐字段、复合条件分拆、
+十四类失败、历史/内容替代及assurance提升各变体；输出不要求future self/current。
+当前与新无Git/无旧包副本实际accepted-consumption及三表源/双向引用检查各exit0；
+14路径/76保护文件/旧20CSV/C1/机器与工具前后保持，旧31反例按原包范围复用，
+没有运行旧178或Grant case。现待修正版精确实质双审，未接受/推送。

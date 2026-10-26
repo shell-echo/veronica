@@ -9,7 +9,7 @@ source/current证明尚未交付，C2/U2/C3及[收口板](CONTRACT_CLOSEOUT.md)C
 ## r30 Grant原子追溯与实际未证来源
 
 [CT161](../CT161_R30_GRANT_ATOMIC_TRACE.md)新增[两Grant独立r30追溯](GRANT_DELTA_TRACE.md)：
-102个选定源单位、241条字段/守卫/原子成员等条目、238条未执行case要求。原20CSV与
+102个选定源单位、268条字段/守卫/原子成员等条目、320条未执行case要求。原20CSV与
 实际Environment loader仍原r29，不以原source字符串或新逻辑owner定位产生真实许可。
 本片分开fact writer、original source owner/待证来源、enforcer与三阶段/current guard；
 实际商业issuer-current、BP01 proposal/创建来源、actor/reader认证、BP02/原policy及

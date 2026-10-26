@@ -180,7 +180,7 @@ Evaluation是freeze后readiness输入，不改为freeze前置。部署、生产r
 ## 当前执行规则和剩余风险
 
 [CT161](../CT161_R30_GRANT_ATOMIC_TRACE.md)的[有限Grant追溯](GRANT_DELTA_TRACE.md)新增
-102源/241条目/238未执行case要求；原20CSV与机器锁不变，C2现在同时保原r29基线
+102源/268条目/320未执行case要求；原20CSV与机器锁不变，C2现在同时保原r29基线
 与有限r30增量。BP03 writer/key规则已定位不等于真实producer/reader/issuer-current/
 actor认证，其他r30全源重定位、Approval-use/Credential及C2/U2/C3整体未关闭。
 

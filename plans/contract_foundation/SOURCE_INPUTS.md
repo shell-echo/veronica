@@ -6,28 +6,26 @@
 
 ## 当前声明候选与内部直接闭包
 
-[CT156](../CT156_DATA_HANDLING_CONSUMPTION.md)推进独立Data Handling Authority的
-HandlingRequest/basis、DataHandlingDecision内容及当前读取候选：精确绑定原Env Query、
-source/cut/actor/destination/表示/purpose，policy/分类序列/输出/coverage与四组原owner
-谓词及当前报告不可错绑。顺序仅与独立basis一致，不自动排序；真实policy order/
-分类registry/适用性与完整性仍未证。未选policy/classifier/registry issuer/key保未解析
-版本引用或explicit gap，不推定决定owner拥有policy，也不填N/A；已知下游决定拒作
-policy/classifier policy/registry，已知源事实/隐私与保留政策也不能混入这三槽。
-applicable_refs另核各Safety原决定明确列出的上游类型、自依赖及已知下游方向；
-三BP03R2组拒下游Safety/Handling/最终授权。类型匹配不证明实际适用性或完整无环。
-consumer classification_snapshot不是原fact字段或
-真实性证明；source_binding另保原报告。只有依赖分类的privacy/lifecycle/export核原
-完整序列，content_safety保适用refs，不为其补造源字段。未知/independent依赖仍未决。
+[CT156](../CT156_DATA_HANDLING_CONSUMPTION.md)已接受独立Data Handling Authority的
+HandlingRequest/basis、DataHandlingDecision内容及当前读取**未认证候选**。精确绑定
+完整Env Query、source/cut/actor/action/destination/表示/purpose及phase/admission；
+独立basis与决定的policy/分类序列/输出/coverage及四组原owner谓词不可错绑。顺序
+保原声明，不自动排序为领域规则，真实policy/registry/适用性与完整性仍未证。
+
+三策略槽拒本片已知异角色源事实/政策，未知真正policy/classifier/registry issuer/
+key保持未选或explicit gap，不推定决定owner拥有policy。consumer classification_snapshot
+不是原fact字段或真实性证明；source_binding另保原报告，仅依赖分类的privacy/
+lifecycle/export要求完整源序列。四Safety分别核原文明确上游角色并拒自依赖/下游；
+ArtifactScan还须显式给出ContentSafety与ContentInterpretationSafety两个必需exact Ref，
+空/单缺/仅分类序列不解析。类型和报告匹配不证明实际适用性、current或完整无环。
+
 只消费既有handling候选，前驱Ref或gap，不借classification首发规则造handling absence。
-来源响应/独立basis/handling决定/handling current read缺失及已报负面/未知先于原文
-解析；reference-only不豁免handling。局部allowed/current仅继续未认证候选字节校验，
-无真实fetch/材料释放/授权或平台正向结果；独立最终BP03授权与七proof保持。
-此前两端140/140通过，但authority复审0/0/0、semantic仍0/1/0，
-ArtifactScan明确必需的ContentSafety与ContentInterpretationSafety上游引用存在性
-尚未前置核验。三种缺失组合已复现，所有者已授权额外一轮，仅补缺失守卫与
-对应测试，当前in_progress；未接受或推送，不据本候选关闭C3或提升准入。
-额外修正已前置核这两项必需存在性，两端142/142通过，精确双审待完成；显式gap
-不补造引用或真实proof，必需两项齐全也仍保原七项未证义务。
+来源响应/独立basis/handling内容/handling current read缺失及已报负面/未知均先于
+原文解析；reference-only不豁免handling。局部allowed/current仅继续未认证候选字节
+校验，无真实fetch/材料释放/授权或平台正向结果；最终BP03授权与原七proof保持。
+当前142/142、独立无Git142/142及精确r29/前后工具/十九路径检查通过，修正版实质
+独立双审各0/0/0，十三接口冻结。仅接受有限候选绑定和消费前置，真实来源/认证/
+当前合法处理/actual closure与C2/U2/C3整体/C4–C7及原owner阻塞仍开放。
 
 [CT155](../CT155_CONTRACT_READ_CONTEXT.md)已接受有限ContractReadContext候选：调用方显式
 传tenant_principal actor完整lineage、同Tenant principal接收方和source_reference/

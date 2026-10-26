@@ -2,7 +2,7 @@
 
 ## 状态、输入与所有权
 
-`in_progress / data-handling-required-upstream-repair`。所有者授权上一建议的实现、验证、独立双审、
+`accepted / data-handling-consumption-baseline`。所有者授权上一建议的实现、验证、独立双审、
 提交推送及同源核对。branch/HEAD及三棵树已核，execution baseline临时锁于可见
 上下文；tracked/index干净，仅原checks保留。主会话唯一writer，独立reviewer只读/
 不再委派，沿用已确认同preset观测限制，不改代理/模型/权限配置。
@@ -114,75 +114,32 @@ issuer/首发absence/N/A、候选顺序/allowed/current当真实proof、合并ha
 提交或独立切片，不改共享历史。真实分类/策略/registry/order与issuer/current、独立
 最终授权/受保护reader/完整closure未关闭，停止受影响后继正向准入。
 
-## 当前验证结果
+## 验证、审查与接受范围
 
-最终修正组合当前142/142、独立无Git142/142通过，原105场景按显式synthetic handling输入
-适配，原58方法字节不变，新增37方法；十三接口与33文件导出受测内容逐字一致。
-完整精确r29/有序ADR/独立接受记录与admitted runtime/八包字节前后核验通过。
-十九路径/真实路径/链接/UTF-8/LF、二十三保留文件、历史tail及git diff --check通过。
-主会话核原文、全部改动/调用链/单fault及parser sentinel；精确实质复审仍有必要finding。
+最终当前142/142、独立无Git142/142通过，原105场景按显式synthetic handling输入
+适配，原58方法字节不变，新增37方法。十三接口与33文件导出受测内容逐字一致；
+完整精确r29/有序ADR/接受记录及admitted runtime/八包字节前后核验通过。十九路径/
+真实路径/链接/UTF-8/LF、二十三保留文件、历史tail及Git空白检查通过。主会话核
+原文、全部改动/调用链/单fault及parser sentinel，精确修正版独立双审各0/0/0。
+十三接口冻结后仅六Markdown收口，最终精确状态复核与实际Git同步分别核对。
 
-首轮105有一夹具错误：Query故意漏源时fixture提前构造已漏来源的请求，已改fixture
-仅为Query已列来源构造，不改变声明集合错绑断言，错误不计通过。随后127/129相关
-版本通过只属前版证据；主会话补全只带current read包的声明cut前置及反例后，130
-为首轮双审组合结果。重复验证只由新反例/代码变化触发；不重跑未受影响旧组件。
-无Scope/权威输入/依赖漂移，无真实source/handling/策略/注册/认证/最终授权/Gate通过。
+必要finding已关闭：三策略槽拒本片已知异角色事实/政策，不选未知真正issuer；
+consumer快照与原source_binding分开，不补造原fact字段；四Safety按原文分别核
+上游类型并拒自依赖/已知下游；ArtifactScan空/单缺及仅分类full_sequence不能替代
+明确必需的ContentSafety与ContentInterpretationSafety两个exact Ref，均在native
+parser前拒。两项齐全仍未认证/unresolved，显式gap不解析，不以类型/字段匹配证明
+真实适用性、current或完整无环。原自依赖/方向拒绝优先级及旧断言保留。
 
-## 首轮双审后的必要修正
+两轮集中返修后曾按停止条件保留现场；所有者随后明确授权额外一轮，仅补上述
+ArtifactScan缺失守卫与对应正负例，现必要审查全部关闭。确定性测试夹具仅建一次
+后逐例deepcopy，不增加运行时source cache。调试中的夹具错误、私有测试入口错误
+及守卫优先级失败均未计通过；最终两端重验同一组合，不重跑未受影响旧组件。
+无权威输入/依赖漂移，不添加历史兼容旁路。原十九路径边界保持，仅接受本有限
+候选编码/绑定/消费前置，C2/U2/C3整体/C4–C7与原三组owner阻塞保持开放。
 
-authority/semantic各0/1/0，均未接受。修正一：policy/classifier-policy/class-registry
-不得接受已知下游决定，增明确role排斥；未知真正policy/registry引用仍未证，不
-借修正选issuer。修正二：原predicate上游绑定报告与consumer classification_snapshot
-分开。源绑定用full_sequence/applicable_refs/explicit gap，另报分类依赖知识；只有
-已报告依赖分类的privacy/lifecycle/export要求原完整序列。content_safety可只有其适用
-refs，consumer快照不能从原fact自动“证明”；原native predicate codec未实现。
-reported_independent/unknown依赖当前没有accepted免除依据，保持unresolved，不N/A。
-同源快照一致仍只是一致性，无独立真实性/覆盖证明。同步测试/文档并补无原序列的
-合法source Ref载体、错误策略角色及source_binding漂移反例；旧130仅前版证据。
-移除已被前置覆盖的两处末端重复检查，最终修正组合两端135/135通过。原报告与
-期望快照、unknown snapshot gap等五项新方法保失败关闭；精确修正提交待独立双审。
-Scope与验证按本节收紧，十九路径/原owner保持。
+## 剩余缺口与后继条件
 
-## 第二轮集中修正边界
-
-修正版复审authority为0/2/0、semantic为0/1/0，仍未接受。原决定角色反例与原字段
-过约束已关闭；剩余是同一引用角色边界：policy/classifier-policy/class-registry仍可
-混入已知异角色源事实/隐私政策，applicable_refs仍可混入原谓词下游决定。
-本轮仅收紧这些候选引用：三策略槽排斥本片已知源事实及已明确属于其他政策角色
-的引用，未知真正issuer/key保持未选；不定义真实策略/registry类型或发行者。
-内容安全按member07各原决定分别核其明确列出的上游谓词类型，拒自依赖/已知下游；
-privacy/lifecycle/export拒Handling、最终授权及下游Safety决定，未证独立分支仍未决。
-未知原来源可显式gap，不据候选类型通过证明实际适用性、真实current或无循环。
-补仅改单个引用的反例、各原Safety上游正例与gap失败关闭，再跑当前/无Git相关接口。
-十九路径、原owner及不新增事实/架构/真实授权的边界保持；这是最后一轮集中返修，
-若仍有必要finding则保留可审现场，不宣称接受或推送未验收组合。
-最终组合两端140/140通过，新增五项角色/方向方法；确定性测试夹具仅建一次后
-逐例deepcopy，不增加运行时cache或削弱断言。调试中两处测试访问不存在的私有
-validator入口报错，已改用公开Query载体验证原引用形状，失败不计通过；当前与
-无Git均重验最终字节。原输入/工具锁、二十三保留文件及历史tail保持。
-
-## 当前停止原因与恢复条件
-
-最后修正版authority复审0/0/0、semantic为0/1/0，必要审查未关闭。r29 member07的
-ArtifactScanDecision明确要求exact ContentSafetyDecision与ContentInterpretationSafetyDecision
-上游引用；当前applicable_refs仅核类型/方向，未核这两项必需存在，空列表或只含
-其一仍进入未认证native候选解析。主会话分别复现三种情况，均不代表真实释放或
-平台授权；但违反本片已知缺项前置边界，不能据140项通过接受该组合。
-依个人协作约定及本计划两轮集中返修停止条件，保留可审代码和本地提交，不推送
-未验收组合。恢复需所有者决定是否授权额外一轮：仅补该原kind两个必需上游的
-缺失守卫/单项反例与两项正例，重验受影响接口并完成精确独立双审；通过后才收口
-提交推送及实际remote一致性核对。其他Scope与原未证义务保持，不自行扩展返修。
-
-## 所有者授权的额外一轮
-
-所有者已明确授权“额外一轮修复，通过后提交推送”。恢复原十九路径内唯一writer，
-仅为ArtifactScan候选补两个已明确必需上游引用的存在性守卫及对应单项反例/正例。
-applicable_refs缺任一项、空列表或仅完整分类序列均不能替代这两个引用；显式gap
-仍未决，不强造原fact字段或source proof。原引用版本/owner/唯一性及方向守卫复用，
-不新增事实、native谓词codec或实际current/适用性/无环证明。重验当前/无Git相关
-接口，精确实质双审通过后冻结十三接口；仅六Markdown收口并双审最终精确提交，
-再非强推送及核实际remote一致。若仍有必要finding，保留现场并再次停止，不扩大本轮。
-该有限修正已完成：空列表、分别缺任一项及classification-only full_sequence在
-native parser前拒绝；两项齐全仍未认证/unresolved，显式gap也不解析。当前与无Git
-最终各142/142通过；调试中守卫顺序曾改变原自依赖拒绝优先级，已恢复原顺序且
-不改旧断言，失败不计通过。受测33文件一致、原锁/保留字节保持，精确复审待完成。
+真实classification/policy/registry/order、issuer与认证/current、独立最终BP03授权、
+受保护reader及actual required/传递来源闭包均未证；原七proof不减免。Memory6/
+Provider3/approval-use仍须各原owner恢复。后继必须先核原文/真实可达consumer并索引
+独立有限计划，不能把本候选allowed/current报告用于真实fetch、材料释放或平台准入。

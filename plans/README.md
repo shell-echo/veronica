@@ -1,13 +1,12 @@
 # 实施切片计划索引
 
 [CT156 DataHandlingDecision消费前置](CT156_DATA_HANDLING_CONSUMPTION.md)
-`in_progress / data-handling-required-upstream-repair`：独立basis、handling内容/当前读取候选绑定
-Contract读取请求，缺必需来源响应/handling及负面未知在内容解析前停止。只验候选
-绑定，真实分类/策略/handling/current/最终授权与closure、C3整体仍未证。
-前版两端140/140通过，但authority复审0/0/0、semantic仍0/1/0：ArtifactScan的两个必需
-上游引用缺失未前置停止，已复现。所有者已授权额外一轮，仅补该守卫和对应测试，
-通过双审后提交推送；必要审查未关闭，未接受或推送。
-额外修正两端142/142通过，精确复审待完成。
+`accepted / data-handling-consumption-baseline`：独立basis、handling内容/当前读取候选
+绑定完整Contract消费请求及缺失/负面/未知前置已接受，ArtifactScan两必需上游须
+显式提供。当前142/142、无Git142/142与完整输入/工具/十九路径检查通过，修正版
+实质双审各0/0/0，十三接口冻结；全部匹配仍未认证/unresolved。真实分类/策略/
+registry/handling来源、current/最终授权、closure及C2/U2/C3整体/C4–C7仍开放，
+最终状态复核与实际Git同步另核。
 
 [CT155 Contract读取上下文](CT155_CONTRACT_READ_CONTEXT.md)
 `accepted / contract-read-context-baseline`：显式actor/destination/representation与

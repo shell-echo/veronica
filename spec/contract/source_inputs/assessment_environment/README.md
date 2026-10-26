@@ -3,7 +3,7 @@
 This B19 interface checks untrusted Environment declaration/query/read candidates.
 It resolves canonical declaration bytes and derives every direct reference explicitly
 present. It is not a source issuer, current reader, authenticator or published Contract.
-See the [current plan](../../../../plans/CT153_CONTRACT_SOURCE_CONTENT_CUT.md)
+See the [current plan](../../../../plans/CT154_CONTRACT_SOURCE_OWNER_READ.md)
 and [source obligations](../../../../plans/contract_foundation/SOURCE_INPUTS.md).
 source_binding.json retains the exact accepted r29 input and admitted generic code;
 older candidate meanings are not architectural input.
@@ -79,7 +79,7 @@ phase/correlation/input changes that Digest; matching old replies does not prove
 freshness. Only reported_usable requires nonempty cut_token; the other three
 statuses can explicitly lack it. No token supplies proof.
 
-assess(query_bytes, read_bytes=None, *, declaration_raw=None, source_contents=()) requires the exact
+assess(query_bytes, read_bytes=None, *, declaration_raw=None, source_contents=(), source_reads=()) requires the exact
 declaration candidate, matches its derived Ref/scope/purpose and source union,
 then checks all request/read bindings before testing semantic source-codec support.
 Query and Read cannot jointly omit even an unsupported declared source; known
@@ -121,10 +121,44 @@ must match declared sources exactly; duplicates, extra sources and changed
 content reject. A declared immutable cut for this codec has its own source Digest
 as locator. It never stands for the independent fresh read token. Missing native
 bytes remain unresolved; other types/codecs are unsupported. Matching local bytes
-returns unresolved with source-authentication-currentness-unproven and all original
+also require an independent original-owner read candidate below. Matching all local
+inputs returns unresolved with source-authentication-currentness-unproven and all original
 proof obligations. There is no trusted Contract issuer or reader here, and actual
 required members/transitive closure, compatibility, handling and currentness are
 not established. Schema/fixture/conformance labels cannot issue a Contract or Gate.
+
+## Independent Contract owner read candidates
+
+contract_read_query(query_bytes, source_ref) creates canonical ContractReadQuery
+bytes only for an exact ContractRevision already listed in the Environment Query.
+It binds the entire query Digest and original whole-content immutable cut, including
+the source's own Digest. The Environment query Digest covers scope, purpose, phase,
+correlation, source set and any admission binding. It is not authentication or a
+proof of freshness, actor legitimacy or permission.
+
+ContractReadCandidate binds that separate request Digest, original Contract revision
+authority issuer label and exact source. Status is reported_usable, invalidated,
+unknown or unavailable. read_access is reported_allowed, reported_denied or unknown;
+it reports candidate read-check knowledge, never a BP03 authorization decision.
+Only reported_usable requires a nonempty opaque cut_token; other statuses permit
+null gaps. The fresh token remains separate from the immutable content cut and
+from ENV's own untrusted report. No global Contract head or implicit latest exists.
+
+source_reads is an explicit tuple of these response bytes. All provided bindings
+are checked before aggregating their restrictions. Duplicates, extra/foreign sources,
+changed requests or absent original declared cuts reject. Reported denial or source
+invalidation blocks candidate matching even when ENV claims usable, is unknown or
+has no read response. This conservative rejection writes no real domain fact.
+Original-owner unknown/unavailable or unknown read access remain unresolved; ENV's
+own negative guards remain. An unsupported source cannot hide a known negative.
+
+For a fully supplied selected native content cut, a separate owner read response
+is mandatory. Missing response yields missing-contract-source-read; response without
+content still cannot fill that content. Claimed usable/allowed and matching tokens
+never authenticate either owner or establish current lawful handling. All local
+matching retains unverified_source_candidate and the seven proof obligations. A real
+issuer, protected reader, trust/actor/handling rules and complete required/transitive
+source closure remain absent; no callback or self-asserted Boolean can supply them.
 
 ## Remaining proof obligations
 

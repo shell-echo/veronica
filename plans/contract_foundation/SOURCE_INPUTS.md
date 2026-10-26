@@ -6,6 +6,16 @@
 
 ## 当前声明候选与内部直接闭包
 
+[CT154](../CT154_CONTRACT_SOURCE_OWNER_READ.md)推进单一ContractRevision原owner来源
+读取候选：独立请求绑定完整Environment Query Digest（含phase/admission/scope/purpose/
+来源集合/correlation）、精确原Ref和原immutable内容cut；响应绑定原请求/issuer/source，
+保失效/unknown/unavailable、读取检查的候选报告及独立fresh token。原owner负面报告
+阻本次候选匹配，不写真实领域事实；ENV报告不能替代或覆盖。read_access只是读取
+检查知识候选，不是BP03决定，reported_allowed不建立actor/认证/当前合法handling。
+原native内容及独立响应均为必要输入，缺失保持unresolved；fresh token不等同原cut。
+尚无真实Contract签发者、受保护reader或认证机制；全部匹配仍保原七proof义务，
+真实required/传递闭包及C2/U2/C3整体、C4–C7和原owner阻塞仍未关闭。
+
 [CT153](../CT153_CONTRACT_SOURCE_CONTENT_CUT.md)已接受单一ContractRevision原生内容
 候选：先辨原type/owner/版本身份，核精确r29与完整有序ADR、内嵌schema/fixture/
 conformance三role的全部已声明canonical JSON成员，再求自身typed Digest并绑定

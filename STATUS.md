@@ -1,5 +1,10 @@
 # Veronica 项目状态
 
+[CT154 Contract原owner来源读取](plans/CT154_CONTRACT_SOURCE_OWNER_READ.md)
+`in_progress / contract-source-owner-read`：来源请求/响应候选绑定完整Environment
+消费上下文、原Ref/native cut，独立保失效/拒读/未知；ENV代报不能替原owner读取。
+真实来源、认证/current/handling及完整required/传递闭包仍未证，C3整体保持开放。
+
 [CT153 Environment的Contract原生内容cut](plans/CT153_CONTRACT_SOURCE_CONTENT_CUT.md)
 `accepted / contract-source-content-cut-baseline`：单一未发行ContractRevision原生内容
 候选已接Environment immutable cut，先核封闭字节/已声明成员及精确r29/有序ADR再求

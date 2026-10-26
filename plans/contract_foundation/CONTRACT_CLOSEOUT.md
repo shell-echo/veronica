@@ -178,6 +178,12 @@ Evaluation是freeze后readiness输入，不改为freeze前置。部署、生产r
 
 ## 当前执行规则和剩余风险
 
+[CT154](../CT154_CONTRACT_SOURCE_OWNER_READ.md)推进Contract原owner读取候选协议与
+Environment消费端绑定：完整请求上下文/原Ref/immutable cut，分别消费原owner失效/
+拒读/未知，不能被ENV代报或另一unsupported遮蔽。真实签发/认证/当前受保护读取、
+合法handling及实际required/传递闭包仍未证；不新增owner/global head或正向许可，
+C2/U2/C3整体/C4–C7保持，实际验证和独立双审待完成。
+
 [CT153](../CT153_CONTRACT_SOURCE_CONTENT_CUT.md)单一ContractRevision未发行原生
 内容候选及whole-content immutable cut有限编码已接受；精确r29/完整有序ADR及全部
 已声明内嵌成员绑定到Environment。当前76/76、无Git76/76及完整输入/工具字节检查

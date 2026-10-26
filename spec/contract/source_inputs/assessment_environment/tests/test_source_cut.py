@@ -119,7 +119,7 @@ class ContractSourceTests(unittest.TestCase):
 
     def test_environment_uses_real_typed_content_bytes_but_never_authenticates(self):
         q,r,d,raw=environment(source());out=assess(q,r,d,raw)
-        self.assertEqual(out.reason,'source-authentication-currentness-unproven')
+        self.assertEqual(out.reason,'missing-contract-source-read')
         self.assertEqual(out.wire_outcome,'unresolved');self.assertEqual(out.remaining_proofs,c.UNPROVEN)
         self.assertEqual(out.assurance,'unverified_source_candidate')
 
@@ -138,7 +138,7 @@ class ContractSourceTests(unittest.TestCase):
         q,r=bind(d)
         with self.assertRaisesRegex(c.Rejection,'contract-cut-content-binding'):assess(q,r,d,raw)
         q,r,d,raw=environment(source());r['source_reports'][0]['cut_token']='fresh-independent-current-read'
-        self.assertEqual(assess(q,r,d,raw).reason,'source-authentication-currentness-unproven')
+        self.assertEqual(assess(q,r,d,raw).reason,'missing-contract-source-read')
 
     def test_unknown_other_source_does_not_hide_broken_known_content(self):
         q,r,d,raw=environment(source());other=ref('fixture-observation','original-other-observer','unknown')

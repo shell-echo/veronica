@@ -1154,6 +1154,120 @@
         "encoding_versions"
       ],
       "additionalProperties": false
+    },
+    "ContractSourceRef": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/SupportingSourceRef"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "ContractRevision"
+            }
+          }
+        }
+      ]
+    },
+    "ContractContentCut": {
+      "type": "object",
+      "properties": {
+        "encoding": {
+          "const": "veronica-contract-source-content-jcs-v1"
+        },
+        "locator": {
+          "$ref": "#/$defs/Digest"
+        }
+      },
+      "required": [
+        "encoding",
+        "locator"
+      ],
+      "additionalProperties": false
+    },
+    "ContractReadQuery": {
+      "type": "object",
+      "properties": {
+        "encoding": {
+          "const": "veronica-contract-source-read-query-jcs-v1"
+        },
+        "environment_query_digest": {
+          "$ref": "#/$defs/Digest"
+        },
+        "source": {
+          "$ref": "#/$defs/ContractSourceRef"
+        },
+        "original_cut": {
+          "$ref": "#/$defs/ContractContentCut"
+        }
+      },
+      "required": [
+        "encoding",
+        "environment_query_digest",
+        "source",
+        "original_cut"
+      ],
+      "additionalProperties": false
+    },
+    "ContractReadCandidate": {
+      "type": "object",
+      "properties": {
+        "encoding": {
+          "const": "veronica-contract-source-read-candidate-jcs-v1"
+        },
+        "request_digest": {
+          "$ref": "#/$defs/Digest"
+        },
+        "issuer": {
+          "const": "Contract revision authority"
+        },
+        "source": {
+          "$ref": "#/$defs/ContractSourceRef"
+        },
+        "status": {
+          "$ref": "#/$defs/SourceReport/properties/status"
+        },
+        "read_access": {
+          "enum": [
+            "reported_allowed",
+            "reported_denied",
+            "unknown"
+          ]
+        },
+        "cut_token": {
+          "$ref": "#/$defs/SourceReport/properties/cut_token"
+        }
+      },
+      "required": [
+        "encoding",
+        "request_digest",
+        "issuer",
+        "source",
+        "status",
+        "read_access",
+        "cut_token"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "reported_usable"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "cut_token": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              }
+            }
+          }
+        }
+      ]
     }
   },
   "oneOf": [
@@ -1168,6 +1282,12 @@
     },
     {
       "$ref": "#/$defs/ContractSource"
+    },
+    {
+      "$ref": "#/$defs/ContractReadQuery"
+    },
+    {
+      "$ref": "#/$defs/ContractReadCandidate"
     }
   ]
 }

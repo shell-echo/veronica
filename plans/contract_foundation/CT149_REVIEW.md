@@ -29,7 +29,7 @@ DAG、Capacity first/attach、运维source/target/checkpoint。C3先核既有合
 
 当前及17文件独立无Git精确r29包外信任消费各退出0，admitted runtime/八包metadata/
 依赖及路径检查退出0。十路径/格式/源span/双向图/240 pending、此前十七文件/
-七域reverse columns/历史tail核验通过，git diff --check通过；精确独立双审待完成。
+七域reverse columns/历史tail核验通过，git diff --check通过；修正版实质精确独立双审各0/0/0。
 结构检查不替代语义。actual action许可与negative/unknown数据知识分开，合法当前
 read/handling可观察unknown历史；cleanup不需恢复正Lease，migration按实际scope分支。
 本片仅文档/CSV，case、组件、Conformance、Gate、真实派发与性能均未执行。
@@ -66,4 +66,12 @@ failure-family逐实际consumer路由，运维的affected集合逐operation/type
 
 组合为342源／818行／66未执行case（56领域、10非平台实验）；4/8/5待核和BP05 240
 pending保持。两轮仅修同范围角色/阶段/路由，不扩大架构。定向检查核预读/后读分离、
-none限定用途、case分类、逐族路由与Budget affected水位反例；最终精确双审待完成。
+none限定用途、case分类、逐族路由与Budget affected水位反例；修正版实质精确双审各0/0/0。
+
+## 本片接受与最终状态复核
+
+第二轮修正后的精确实质authority、semantic独立复审均P1/P2/P3=0/0/0，主会话核原
+目标及全部来源/绑定/断言。四CSV受审字节冻结，仅六Markdown状态收口，再独立审
+精确最终提交。C1十七文件/旧七域reverse/历史tail保持，818行/342源/66未执行设计
+及56领域/10实验分类一致；4/8/5待核和物理write前置不降级。C2/U2和C3–C7仍开放。
+非强推送/HEAD与真实remote一致、所有命令结束及自有SSH关闭分别核对。

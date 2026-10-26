@@ -1,11 +1,11 @@
 # 实施切片计划索引
 
 [CT149 BP04可靠性与执行边界原子追溯](CT149_BP04_RELIABILITY_ATOMIC_TRACE.md)
-`in_progress / bp04-atomic-trace`：独立分解member08与11ADR共342源单位，核原writer/
-append-current/局部事务与真实consumer、Resource–Dispatch–endpoint物理边界；此前
-七分区保持，后继BP05 240源仍pending。192 mapped／135 metadata／15 context、818行
-含66待执行case（56领域／10非平台实验）；4来源映射/8可信source proof/5阶段适用性待C3。两轮类型/阶段/历史知识与路由finding集中修正，
-十路径/来源图检查通过，修正版精确双审与实际Git同步待完成，C2/U2保持。
+`accepted / bp04-atomic-baseline`：342源单位／818行与29面BP04 subset已接受，66未执行
+case设计含56领域／10非平台实验；32非平台行无运行时consumer。4来源/8proof/5phase
+待C3且物理write前置保持。十路径／来源图／精确r29与工具检查通过；两轮集中修正
+后精确独立双审各0/0/0，C1/此前七分区保持。C2/U2开放，下一BP05独立计划240源；
+最终状态与实际Git交付分别核对。
 
 [CT148 BP03R3内容安全原子追溯](CT148_BP03R3_CONTENT_SAFETY_ATOMIC_TRACE.md)
 `accepted / bp03r3-atomic-baseline`：243源单位／890追溯行与29面R3 subset已接受，

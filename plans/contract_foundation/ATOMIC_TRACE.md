@@ -1,6 +1,6 @@
 # 当前 C2 各域分解基线与源待办
 
-当前BP04由[CT149计划](../CT149_BP04_RELIABILITY_ATOMIC_TRACE.md)管理，`in_progress / bp04-atomic-trace`；
+当前BP04由[CT149计划](../CT149_BP04_RELIABILITY_ATOMIC_TRACE.md)管理，`accepted / bp04-atomic-baseline`；
 BP03R3由[CT148计划](../CT148_BP03R3_CONTENT_SAFETY_ATOMIC_TRACE.md)管理，`accepted / bp03r3-atomic-baseline`；
 BP03R2由[CT147计划](../CT147_BP03R2_PRIVACY_LIFECYCLE_ATOMIC_TRACE.md)管理，`accepted / bp03r2-atomic-baseline`；
 [CT146计划](../CT146_BP03R1_ACCOUNTING_ATOMIC_TRACE.md)保留已接受R1范围；
@@ -31,7 +31,7 @@ typed operation允许关系及完整禁边差集的要求；不能将这些不�
 | BP03R1 member05／3ADR | 181单位已接受：129 mapped、51 metadata、1 context；579追溯行含28待执行case要求，修正精确双审各0/0/0 | 三个producer/source及shared carrier因果适用性待C3核，不补owner或未来决定 |
 | BP03R2 member06／4ADR | 148单位已接受：95 mapped、51 metadata、2 context；680追溯行含37待执行case要求，修正精确双审各0/0/0 | 四producer/source、profile/物理coverage来源及首发/阶段适用性待C3核，不补writer或未来输出 |
 | BP03R3 member07／4ADR | 243单位已接受：174 mapped、62 metadata、7 context；890行含30待执行case，修正版精确双审各0/0/0 | 九producer/source、四source proof与一phase DAG待C3核，不补issuer或未来输出 |
-| BP04 member08／11ADR | 342单位已处置：192 mapped、135 metadata、15 context；818行含66待执行case（56领域／10非平台实验），精确审查待完成 | 4来源映射、8source proof、5阶段适用性待C3核，物理write前置保持 |
+| BP04 member08／11ADR | 342单位已接受：192 mapped、135 metadata、15 context；818行含66未执行case（56领域／10非平台实验），修正版精确双审各0/0/0 | 4来源映射、8source proof、5阶段适用性待C3核，物理write前置保持 |
 | BP05 | 240源单位pending | 独立分解Witness／Gate／freeze／后继成熟度及适用性，不由本片代发 |
 
 其余共240单位尚待处理，包含结构／metadata，不能称为240项未实现功能。全域
@@ -115,7 +115,7 @@ parent／direct-child关系计算，resume的ready／waiting分支另受原wait�
 ## BP04 可靠性、运维与受保护实际执行边界
 
 本片342源单位＝member08 97＋11ADR 245（依序24/23/24/23/24/23/23/23/24/12/22），
-192 mapped／135 metadata／15 context；818追溯行含66待执行case（56领域／10非平台实验），精确审查待完成。
+192 mapped／135 metadata／15 context；818追溯行含66未执行case（56领域／10非平台实验），修正版精确双审各0/0/0。
 仅C2逐源分解，case/组件/Conformance/Gate/真实派发/性能均未执行，未提升平台成熟度。
 
 append-only按原identity/Digest/幂等保不可变历史，samepayload重放同fact、异payload

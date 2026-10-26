@@ -2,7 +2,7 @@
 
 ## 状态、范围与执行基线
 
-`in_progress / bp04-atomic-trace`。所有者授权先核范围、独立计划、实现/验证、独立双审、
+`accepted / bp04-atomic-baseline`。所有者授权先核范围、独立计划、实现/验证、独立双审、
 提交并推送、核真实远端。本片实现是C2文档/CSV来源分解，不是物理执行或平台准入。
 主会话核当前branch/HEAD和三棵树，在可见任务上下文锁定未漂移execution baseline；
 tracked/index干净，仅旧checks未跟踪且保留。主会话独占writer，负责关键分解、组合
@@ -129,7 +129,7 @@ append/CAS或phase/outcome混同、隐式跨owner事务/global snapshot、未知
 4来源映射、8可信source proof、5阶段适用性待C3核，物理write前置及既有缺口保持。
 当前/17文件无Git精确r29与工具环境检查各退出0，十路径/格式/源span/双向图/240
 pending及此前十七文件/七域反查/历史tail保持检查通过，git diff --check通过；精确
-独立双审及Git交付待完成，不把来源表或Repository接受当物理proof或成熟度。
+修正版实质精确独立双审各0/0/0，实际Git交付另核；不把来源表或Repository接受当物理proof或成熟度。
 
 首轮独立authority/semantic各0/5/0，未接受；按同范围约束集中修正请求/consumer/实验
 载体与阶段、late知识与新effect current、delivery动态guard和C3逐项路由。proposal
@@ -139,4 +139,10 @@ pending及此前十七文件/七域反查/历史tail保持检查通过，git dif
 第一轮复审authority 0/2/0、semantic 0/0/0，尚未满足双审；具体事件预读/后读及
 failure-family/TF00/operability路由反证优先，已第二轮集中修正。当前818行与66case
 分类明确，新增Budget affected水位单项反例；342源、4/8/5待核及240 pending保持。
-修正版图/格式/角色/阶段/none限定与逐族路由检查通过，精确最终组合审查仍待完成。
+修正版图/格式/角色/阶段/none限定与逐族路由检查通过，修正版实质精确双审各0/0/0。
+
+第二轮修正后的精确实质authority与semantic独立复审均0/0/0；主会话核原目标、全部
+改动、来源/type/phase/current/consumer及oracle。仅接受BP04本片C2分解，4/8/5待核、
+真实producer/physical write前置及既有阻塞保持；C2/U2和C3–C7未关闭。66设计仍未
+执行，32项非平台行不成为Contract consumer/C6/Gate。四CSV冻结，仅六Markdown状态
+收口后审精确最终提交；非强推送、真实远端一致和命令/SSH结束分别核对。

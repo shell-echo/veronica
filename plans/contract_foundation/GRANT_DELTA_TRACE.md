@@ -79,6 +79,11 @@ lineage保原Lineage Authority，final OAD保BP03。其他domain前置只保原�
 只有原operation实际消费本WO/Run Grant profile时才套相应postcreate守卫；不是把所有
 admission/Gate/观测管理操作都强制挂execution。每个禁止动作也只路由到其原owner：
 approval/Credential保B03，execution保B04，Resource保B15，accounting/capacity保B11/B12。
+既存Grant Ref、immutable content/parent/contraction、外源current/restriction及protected/
+authenticated read/typed cut/current-proof的每个共享postcreate叶，都显式列相同条件
+consumer依赖边。因此B09/B10等实际依赖者可逐叶反查，不只停在O221汇总。该扩展
+不改变BP03供源、原owner的fact writer或各步骤输入；issuer-only/local CAS及BP01
+create/spawn/handoff专属行继续原路由，非本profile操作不增加execution前置。
 原case的历史authorization、Provider/content及其他观察替代、每种失败原因和assurance
 输入→结论提升分别列可辨单故障，不用一个合并case证明整行覆盖。仍全部未执行。
 

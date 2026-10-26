@@ -132,3 +132,21 @@ authenticated read与typed cut/current-proof分别拆独立叶及单故障。原
 当前与新无Git/无旧包副本实际accepted-consumption及三表源/双向引用检查各exit0；
 14路径/76保护文件/旧20CSV/C1/机器与工具前后保持，旧31反例按原包范围复用，
 没有运行旧178或Grant case。现待修正版精确实质双审，未接受/推送。
+
+## 集中修正二：实际消费方逐叶条件路由
+
+修正版独立双审均0/1/0、未接受；首轮其他必要问题已闭，双方只读命令已结束。
+残余同根：Ref/content/contraction/source-read/独立current的若干postcreate叶仍默认
+B03/B04，不能让B09实际dispatch或B10交付按表面反查。第二轮仅在原十四路径/来源
+与268义务/320未执行case内，给明确actual postcreate consumer的共享叶补条件依赖边，
+保持原fact owner/phase/predicate/source/case不变。issuer-only、local CAS、create/spawn、
+handoff与动作专属行保各自原域，不强加所有operation/独立Gate或admission。
+
+复验受影响CSV/来源图和文档，并在新无Git副本验证同输入；未变包/机器与原验证
+范围复用，仍不运行Grant case或旧组件。需精确修正版双审全零后才冻结八实质产物；
+若第二轮仍有必要finding，保留现场等待所有者决定，不继续第三轮或推送。
+
+第二轮结果：78条义务仅surfaces/required_when变化（含orphan动作补B09），其余字段/
+三表source/case字节保持，计数仍102/268/320。共享消费者的B09/B10依赖与issuer/CAS/
+create/spawn/handoff专属路由逐项核对；当前/新无Git副本接受消费及表图检查各exit0，
+14路径/76保留输入、旧20CSV/C1/机器及工具前后不变。现待第二修正版精确双审。

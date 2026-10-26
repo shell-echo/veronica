@@ -1,9 +1,13 @@
 # Veronica 项目状态
 
 [CT158 两级Grant归属的Blueprint候选](plans/CT158_GRANT_AUTHORITY_BLUEPRINT_CANDIDATE.md)
-`in_progress / grant-authority-blueprint-candidate`：核定两级Grant来源不足，准备
-独立架构候选。当前accepted仍r29，Contract仍显式锁r29，不据候选或Repository
-检查恢复真实Grant producer/权限，C2/U2/C3整体等开放。
+`accepted / grant-authority-candidate-delivered`：r30 standalone候选已交付，明确BP03
+两Grant唯一writer/独立key、每Run slot、计划身份预发行及BP01创建复核。十五成员/
+六十ADR、一显式原位替换，另59载荷保持；当前与无Git integrity/self-test通过，
+无接受记录的正式接受检查按预期拒绝，精确实质双审各0/0/0，十八产物冻结。
+仅接受候选交付，**r30未正式接受，当前accepted及Contract输入仍r29**。真实Grant
+来源/current/执行场景、Approval-use/Credential与C2/U2/C3整体仍开放；后继先做
+独立正式接受，再分别选择完整Contract输入和实现。最终状态复核与实际Git同步另核。
 
 [CT157 最终操作授权消费前置](plans/CT157_OPERATION_AUTHORIZATION_CONSUMPTION.md)
 `accepted / operation-authorization-consumption-baseline`：独立授权请求/决定/current

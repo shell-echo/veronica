@@ -2,7 +2,7 @@
 
 ## 状态、输入与所有权
 
-`in_progress / grant-authority-blueprint-candidate`。所有者已授权本片核定来源、必要时
+`accepted / grant-authority-candidate-delivered`。所有者已授权本片核定来源、必要时
 交付独立Blueprint澄清候选，验证、独立双审、提交推送及同源核对；不含正式接受。
 主会话唯一writer，两名reviewer只读且不再委派，沿用已确认同preset观测限制。
 开始时branch/HEAD/三棵树、CT157状态已核，tracked/index净，仅原checks；execution
@@ -84,8 +84,8 @@ finding保现场等所有者决定。Rollback用新显式提交/独立片，不�
 
 本片候选交付可被Repository接受，但r30仍未正式接受；真实actor/Grant source/current/
 Grant收缩、C3全闭包、Approval-use owner/key、Credential与Memory/Provider其他缺口
-保持。新候选不能被下游静默消费或提升Gate/应用/生产成熟度。初始无实现偏差，
-实际验证/双审和未决项在交付时记录。
+保持。新候选不能被下游静默消费或提升Gate/应用/生产成熟度。无实现偏差；必要验证/实质审查已闭合，
+最终状态复核与实际Git同步分别核对。
 
 ## 本次验证记录
 
@@ -94,5 +94,20 @@ Grant收缩、C3全闭包、Approval-use owner/key、Credential与Memory/Provide
 显式原位替换及新增替换反例通过；修改非成员helper不改变包Digest。59份未替换ADR
 payload逐字节保持。前后完整accepted r29及admitted工具字节核验通过，24路径、
 UTF-8/LF/链接/非symlink、59保留输入、历史tail及diff检查通过。未运行Grant领域
-场景、旧组件全量或平台Conformance；新case只是架构验收要求。必要实质双审待精确
-候选提交，状态仍in_progress。
+场景、旧组件全量或平台Conformance；新case只是架构验收要求。精确实质提交独立双审均接受，P1/P2/P3各0/0/0；
+未发生集中返修。
+
+## 接受范围、冻结与剩余计划
+
+Repository只接受本片候选交付。权威/架构与语义/包及验证器两名独立reviewer均对
+同一精确实质提交接受、finding各0/0/0，均只读且命令已结束。主会话复核输入、
+全部范围及原create/spawn调用语义，冻结十六候选文件、审计页与文档索引共十八
+产物；其后仅六状态Markdown记录接受范围，并接受最终精确提交复核。包及相关
+输入未变，沿用本次当前/无Git验证，不重跑未受影响的组件。
+
+后继先核r30正式接受条件并建立独立生命周期计划，取得适用授权后形成独立接受
+绑定；此前不生成ACCEPTANCE_RECORD或包外trusted tuple，不迁移Contract锁。其后
+再独立完成Contract完整输入选择、两Grant producer/source/current的机器编码及
+实际消费。真实actor/商业issuer-current/创建与撤销竞态、Approval-use原子owner/
+key、Credential、其他C3来源及C2/U2/C3整体仍未证，不据包检查或双审提升成熟度。
+授权提交推送在必要最终审查及本地验收通过后执行，actual remote一致性单独核验。

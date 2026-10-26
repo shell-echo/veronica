@@ -6,9 +6,11 @@
 
 ## 当前声明候选与内部直接闭包
 
-[CT158](../CT158_GRANT_AUTHORITY_BLUEPRINT_CANDIDATE.md)准备独立两级Grant归属/来源
-架构候选，原文核对与选择见[候选审计](GRANT_AUTHORITY.md)。尚未正式接受，不得
+[CT158](../CT158_GRANT_AUTHORITY_BLUEPRINT_CANDIDATE.md)已接受两级Grant归属/来源的
+r30候选交付，原文核对与选择见[候选审计](GRANT_AUTHORITY.md)。当前/无Git包完整性
+及self-test通过、精确实质双审各0/0/0，十八产物冻结；**r30尚未正式接受**，不得
 据其给现有Contract Grant refs选issuer、identity形态或current key；当前仍锁r29。
+后继独立正式接受及完整Contract输入选择完成后，另派producer/source/current实现。
 
 [CT157](../CT157_OPERATION_AUTHORIZATION_CONSUMPTION.md)已接受未发行的独立最终
 授权Request/Decision/ReadQuery/ReadCandidate；完整消费、source/原cut、actor/action/

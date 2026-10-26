@@ -22,7 +22,14 @@ issuance、精确创建绑定及失败/未知/撤销边界，不能只改Grant i
 
 ## 审查与交付状态
 
-实质精确candidate的独立权威审查和语义/验证器审查待提交后执行；最终六状态页
-另需精确复核。当前仍in_progress，不宣称已推送。r30是standalone候选，本片不正式
-接受或生成真实Grant/Contract权限；当前接受输入及Contract仍r29，C2/U2/C3整体、
-Approval-use/Credential及其他来源缺口保持。正式接受须后继独立生命周期切片。
+精确实质candidate经两名独立reviewer分别进行权威/架构、语义/包/验证器审查，
+均接受，P1/P2/P3各0/0/0，无集中返修；只读且所有命令已结束。主会话完成原始
+目标、源输入、关键创建/消费边界及所有实质改动复核。十六候选文件、审计页与
+文档索引共十八产物已冻结，之后只有六状态页收口，最终精确提交再独立复核。
+最终页未改已测包/依赖/测试输入，故沿用本次当前/无Git结果；不声称末次文档
+提交重跑全部旧组件。实际Git推送及remote一致性分别核对。
+
+`accepted / grant-authority-candidate-delivered`仅表示本片交付接受，r30仍是
+standalone未正式接受候选。当前接受输入及Contract仍r29，C2/U2/C3整体、真实
+Grant/actor/current/执行场景、Approval-use/Credential及其他来源缺口保持；未形成
+Conformance或Gate。后继独立正式接受，再分别进行完整Contract输入选择与实现。

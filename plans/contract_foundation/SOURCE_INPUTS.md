@@ -12,7 +12,10 @@ source/cut/actor/destination/表示/purpose，policy/分类序列/输出/coverag
 谓词及当前报告不可错绑。顺序仅与独立basis一致，不自动排序；真实policy order/
 分类registry/适用性与完整性仍未证。未选policy/classifier/registry issuer/key保未解析
 版本引用或explicit gap，不推定决定owner拥有policy，也不填N/A；已知下游决定拒作
-policy/classifier policy/registry。consumer classification_snapshot不是原fact字段或
+policy/classifier policy/registry，已知源事实/隐私与保留政策也不能混入这三槽。
+applicable_refs另核各Safety原决定明确列出的上游类型、自依赖及已知下游方向；
+三BP03R2组拒下游Safety/Handling/最终授权。类型匹配不证明实际适用性或完整无环。
+consumer classification_snapshot不是原fact字段或
 真实性证明；source_binding另保原报告。只有依赖分类的privacy/lifecycle/export核原
 完整序列，content_safety保适用refs，不为其补造源字段。未知/independent依赖仍未决。
 只消费既有handling候选，前驱Ref或gap，不借classification首发规则造handling absence。

@@ -217,7 +217,14 @@ classification_dependency is also untrusted. Only classification-dependent priva
 lifecycle and export reports require the original complete sequence. Content safety
 may carry only applicable upstream refs without inventing fields in its fact.
 Reported independent/unknown dependency has no accepted exemption here and remains
-unresolved. Policy determines order; the codec preserves it, checks uniqueness and
+unresolved. Applicable upstream refs reject self-dependency and known downstream
+Handling/final authorization. The four safety types separately accept only the
+upstream predicate roles explicitly listed for them in r29 member07; a ContentSafety
+ref does not inherit the wider upstream set of an interpretation or Skill decision.
+The three BP03R2 groups also reject downstream safety predicates. Unsupported or
+unobtained original binding knowledge may remain an explicit gap. These checks do
+not verify actual policy applicability or the complete dependency graph.
+Policy determines order; the codec preserves it, checks uniqueness and
 compares consumer snapshots with the independent basis.
 It does not replace policy order with JSON sorting. Equal candidates may share a
 wrong or incomplete declaration; actual order, registry and semantic closure remain
@@ -252,7 +259,9 @@ handling.schema.json is a separate owned schema registered alongside protocol.sc
 only these fixed local resources resolve. No payload supplies a schema/module URL.
 The generic reference carrier also preserves the newly known decisions' original
 owner/version header constraints. Known downstream decisions cannot fill handling
-policy, classifier policy or class registry roles; unselected genuine roles retain
+policy, classifier policy or class registry roles. Known source/content facts and
+the separately named PrivacyPolicyRevision/RetentionPolicyRevision are also rejected
+in those three roles; no issuer or new policy type is selected. Unselected genuine roles retain
 their unresolved issuer/source obligations. Real classification/policy/registry/provenance,
 full current input coverage and the independent final authorization remain required.
 

@@ -12,6 +12,15 @@ ROOT=Path(__file__).resolve().parent
 CONTRACT_CONTENT='veronica-contract-source-content-jcs-v1'
 HANDLING_KINDS=('HandlingRequest','HandlingBasis','HandlingDecision','HandlingReadQuery','HandlingReadCandidate')
 MESSAGE_KINDS=('Query','ReadCandidate','Declaration','ContractSource','ContractReadQuery','ContractReadCandidate','ContractReadContext',*HANDLING_KINDS)
+# r29 member07 lists different upstream predicate roles for each safety decision.
+R2_PREDICATES=frozenset(('DataClassificationDecision','PrivacyBasisDecision','ConversationPrivacyAccessDecision','MemoryPrivacyUseDecision','DataRetentionDecision','DataHoldDecision','SemanticDeletionDecision','DeletionCompletionDecision','ExportEligibilityDecision'))
+SAFETY_UPSTREAM={
+    'ContentSafetyDecision':R2_PREDICATES,
+    'ContentInterpretationSafetyDecision':R2_PREDICATES|{'ContentSafetyDecision','SkillSafetyDecision','ArtifactScanDecision'},
+    'SkillSafetyDecision':R2_PREDICATES|{'ContentSafetyDecision','ContentInterpretationSafetyDecision','ArtifactScanDecision'},
+    'ArtifactScanDecision':R2_PREDICATES|{'ContentSafetyDecision','ContentInterpretationSafetyDecision'},
+}
+R2_DOWNSTREAM=frozenset(SAFETY_UPSTREAM)|{'DataHandlingDecision','OperationAuthorizationDecision'}
 b=launcher.binding()
 common=launcher.load_checked('_environment_source_json',launcher.REPO/'spec/contract/candidates/identity_v1/validate.py',b['codec_sha256'])
 Rejection=common.Rejection
@@ -256,7 +265,12 @@ def _check_handling(value,kind):
                     if 'gap' in binding:continue
                     if binding['kind']=='full_sequence':
                         need(binding['sequence']==classes,'handling-predicate-source-sequence')
-                    else:_unique_binding_refs(binding['references'])
+                    else:
+                        refs=binding['references'];_unique_binding_refs(refs)
+                        need(all(identity_key(ref['identity'])[:-1]!=identity_key(x['reference']['identity'])[:-1] for ref in refs),'handling-predicate-upstream-self')
+                        if group=='content_safety':
+                            need(all(ref['type'] in SAFETY_UPSTREAM[x['reference']['type']] for ref in refs),'handling-predicate-upstream-role')
+                        else:need(all(ref['type'] not in R2_DOWNSTREAM for ref in refs),'handling-predicate-upstream-role')
                     if group!='content_safety' and x['classification_dependency']=='reported_dependent':
                         need(binding['kind']=='full_sequence','handling-predicate-source-sequence')
     elif kind=='HandlingDecision':

@@ -11,11 +11,13 @@ import handling_fixtures as f
 
 class HandlingTests(unittest.TestCase):
     @classmethod
-    def setUpClass(cls):cls.base=environment(source())
+    def setUpClass(cls):
+        cls.base=environment(source())
+        q,r,d,raw=copy.deepcopy(cls.base);ctx=read_context(q);b=f.basis(q,ctx,q['required_sources'][0]);h=f.decision(b);read=f.current(b,h)
+        cls.complete=(q,r,d,raw,ctx,b,h,read)
 
     def fixture(self):
-        q,r,d,raw=copy.deepcopy(self.base);ctx=read_context(q);b=f.basis(q,ctx,q['required_sources'][0]);h=f.decision(b);read=f.current(b,h)
-        return q,r,d,raw,ctx,b,h,read
+        return copy.deepcopy(self.complete)
 
     def assess(self,q,r,d,raw,ctx,b,h,read,*,owner=True):
         return c.assess(c.encode(q,'Query'),None if r is None else c.encode(r,'ReadCandidate'),declaration_raw=c.encode(d,'Declaration'),source_contents=(raw,),read_context_raw=ctx,
@@ -26,6 +28,14 @@ class HandlingTests(unittest.TestCase):
         args=list(args);args[3]=b'{}'
         with patch.object(c,'_source_contents',side_effect=AssertionError('premature native parse')):out=self.assess(*args,**kwargs)
         self.assertEqual(out.reason,reason);self.assertEqual(out.wire_outcome,wire)
+
+    def reject_basis_before_parse(self,basis,code=None):
+        q,r,d,raw,ctx,_,h,read=self.fixture()
+        with patch.object(c,'_source_contents',side_effect=AssertionError('premature native parse')):
+            with self.assertRaisesRegex(c.Rejection,code or 'environment-source-interface'):
+                c.assess(c.encode(q,'Query'),c.encode(r,'ReadCandidate'),declaration_raw=c.encode(d,'Declaration'),source_contents=(raw,),read_context_raw=ctx,
+                         source_reads=f.source_reads(q,d,ctx),handling_bases=(c.common.canonical_json(basis),),
+                         handling_decisions=(c.encode(h,'HandlingDecision'),),handling_reads=(c.encode(read,'HandlingReadCandidate'),))
 
     def test_complete_typed_handling_ref_matches_original_bytes_and_remains_unverified(self):
         args=self.fixture();h=args[6];raw=c.encode(h,'HandlingDecision');ref=c.handling_ref(raw)
@@ -282,5 +292,48 @@ class HandlingTests(unittest.TestCase):
                 p['source_binding']=dict(kind='applicable_refs',references=[])
         args[6]=f.decision(b);args[7]=f.current(b,args[6])
         self.no_parse(args,'handling-inputs-unresolved')
+
+    def test_known_source_and_other_policy_facts_cannot_fill_three_unselected_policy_roles(self):
+        for position in ('policy','classifier_policy','class_registry'):
+            for kind,owner in [('PrivacyPolicyRevision','Privacy Access Authority'),('RetentionPolicyRevision','Data Lifecycle Authority'),('ContractRevision','Contract revision authority'),('ConsentStatusSnapshot','Consent Projection Authority'),('DataClassRef','unselected-registry-owner')]:
+                b=self.fixture()[5];wrong=ref(kind,owner,'wrong-role')
+                q=self.fixture()[0];q['required_sources']=[wrong];c.encode(q,'Query')
+                if position=='policy':b['policy']=wrong
+                else:b['classifications'][0][position]=wrong;f.sync_classifications(b)
+                self.reject_basis_before_parse(b)
+
+    def test_content_safety_upstream_cannot_consume_handling_final_authorization_or_unrelated_fact(self):
+        for kind,owner in [('DataHandlingDecision','Data Handling Authority'),('OperationAuthorizationDecision','BP03 Authorization Authority'),('MinimumTestAdmissionDecision','BP05 Assessment Admission Authority'),('ContractRevision','Contract revision authority')]:
+            b=self.fixture()[5];wrong=ref(kind,owner,'downstream-or-source')
+            q=self.fixture()[0];q['required_sources']=[wrong];c.encode(q,'Query')
+            b['predicates']['content_safety'][0]['source_binding']['references']=[wrong]
+            self.reject_basis_before_parse(b,'handling-predicate-upstream-role')
+
+    def test_each_safety_kind_preserves_its_original_explicit_upstream_predicate_roles(self):
+        r2=[('DataClassificationDecision','Data Classification Authority'),('PrivacyBasisDecision','Privacy Access Authority'),('ConversationPrivacyAccessDecision','Privacy Access Authority'),('MemoryPrivacyUseDecision','Privacy Access Authority'),('DataRetentionDecision','Data Lifecycle Authority'),('DataHoldDecision','Data Lifecycle Authority'),('SemanticDeletionDecision','Data Lifecycle Authority'),('DeletionCompletionDecision','Data Lifecycle Authority'),('ExportEligibilityDecision','Export Governance Authority')]
+        content=('ContentSafetyDecision','Content Safety Authority');interpretation=('ContentInterpretationSafetyDecision','Content Interpretation Safety Authority');skill=('SkillSafetyDecision','Skill Safety Authority');scan=('ArtifactScanDecision','Artifact Scan Authority')
+        for (kind,owner),additional in [(content,[]),(interpretation,[content,skill,scan]),(skill,[content,interpretation,scan]),(scan,[content,interpretation])]:
+            args=list(self.fixture());p=args[5]['predicates']['content_safety'][0];p['reference']=ref(kind,owner,'original-safety')
+            p['source_binding']['references']=[ref(t,o,'upstream-'+t) for t,o in r2+additional]
+            args[6]=f.decision(args[5]);args[7]=f.current(args[5],args[6]);out=self.assess(*args)
+            self.assertEqual(out.reason,'source-authentication-currentness-unproven');self.assertEqual(out.wire_outcome,'unresolved');self.assertEqual(out.remaining_proofs,c.UNPROVEN)
+
+    def test_safety_kinds_reject_self_dependency_and_other_kinds_downstream_roles(self):
+        content=('ContentSafetyDecision','Content Safety Authority');interpretation=('ContentInterpretationSafetyDecision','Content Interpretation Safety Authority');skill=('SkillSafetyDecision','Skill Safety Authority');scan=('ArtifactScanDecision','Artifact Scan Authority')
+        for kind,owner in (content,interpretation,skill,scan):
+            b=self.fixture()[5];p=b['predicates']['content_safety'][0];p['reference']=ref(kind,owner,'original-safety')
+            p['source_binding']['references']=[copy.deepcopy(p['reference'])]
+            self.reject_basis_before_parse(b,'handling-predicate-upstream-self')
+        for (kind,owner),(other,other_owner) in [(content,interpretation),(content,skill),(content,scan),(scan,skill)]:
+            b=self.fixture()[5];p=b['predicates']['content_safety'][0];p['reference']=ref(kind,owner,'original-safety')
+            p['source_binding']['references']=[ref(other,other_owner,'other-safety')]
+            self.reject_basis_before_parse(b,'handling-predicate-upstream-role')
+
+    def test_r2_predicates_cannot_bind_downstream_handling_authorization_or_safety(self):
+        for group in ('privacy','lifecycle','export'):
+            for kind,owner in [('DataHandlingDecision','Data Handling Authority'),('OperationAuthorizationDecision','BP03 Authorization Authority'),('ContentSafetyDecision','Content Safety Authority')]:
+                b=self.fixture()[5];p=b['predicates'][group][0];p['classification_dependency']='unknown'
+                p['source_binding']=dict(kind='applicable_refs',references=[ref(kind,owner,'downstream')])
+                self.reject_basis_before_parse(b,'handling-predicate-upstream-role')
 
 if __name__=='__main__':unittest.main()

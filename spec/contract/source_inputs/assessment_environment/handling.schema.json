@@ -970,7 +970,20 @@
                   "OperationAuthorizationDecision",
                   "MinimumTestAdmissionDecision",
                   "ApprovalDecision",
-                  "CredentialGrantDecision"
+                  "CredentialGrantDecision",
+                  "ContractRevision",
+                  "ApplicationDependencyLockRevision",
+                  "ApplicationBaselineRevision",
+                  "PlatformIntegrationRevision",
+                  "DeploymentRevision",
+                  "EnvironmentRevision",
+                  "DataClassRef",
+                  "ConsentSourceRevision",
+                  "ConsentStatusSnapshot",
+                  "PrivacyPolicyRevision",
+                  "RetentionPolicyRevision",
+                  "SkillPackageRevision",
+                  "ArtifactRevision"
                 ]
               }
             }

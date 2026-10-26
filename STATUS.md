@@ -1,9 +1,13 @@
 # Veronica 项目状态
 
 [CT160 完整r30 Contract输入选择与差异](plans/CT160_R30_CONTRACT_INPUT_SELECTION.md)
-`in_progress / r30-input-candidate-review`：完整C1设计输入与差异/依赖已核定，
-当前/无Git接受消费及13路径/完整15+60/110素材检查通过，待精确独立双审。C2旧
-源/CSV与C3机器接口仍锁r29，实际Grant/current/认证、C2/U2/C3及更高成熟度开放。
+`accepted / r30-contract-input-selected`：C1显式选择完整r30十五成员/六十有效ADR及
+独立信任，B02/B03/B04区分商业准入、派生Grant与BP01三阶段消费；十二组差异已
+路由，110素材类别/主目标及A01–A08/B00–B20不变。当前/无Git包接受消费通过，
+73保留输入/20CSV/机器锁保持；两轮文档时态修正后精确实质双审各0/0/0，七产物
+冻结。C2的2813源/旧行号仍限r29，新Grant原子追溯/跨域重定位与真实producer/
+current/认证未完成；C2/U2/C3整体与更高成熟度开放。下一片先逐叶r30 BP03 Grant
+增量来源/consumer/case，再在明确输入下编码。最终状态复核与实际Git同步另核。
 
 [CT159 r30 Blueprint正式接受](plans/CT159_R30_BLUEPRINT_ACCEPTANCE.md)
 `accepted / r30-blueprint-acceptance-closed`：已按所有者委托，在精确身份/路径与包外
@@ -503,10 +507,10 @@ ADR-BP03-001-R2身份，并激活[计划完整列明的16原路径](plans/CT159_
 writer/独立key、每Run slot、计划身份预发行、BP01创建/失败与撤销/竞态边界，实际
 实现和场景验证仍待后继，不构成Contract/Gate/Application或生产成熟度。
 
-r29及更早包/接受记录不变且仍可在各自显式选择下合法消费；**现有C1/Contract仍
-显式锁r29或其原r27/r28，不因本次架构接受自动升级、fallback或撤销旧接受**。新
-后继须独立选择完整r30输入、核全部义务/依赖差异与旧证明适用性，之后才能实现
-新的Grant source/current消费；不能把旧运行结果改标为r30已通过。
+r29及更早包/接受记录不变，仍可在各自显式选择下合法消费。**C1已由CT160独立
+选择完整r30设计输入；现有C2 CSV/C3机器接口仍锁r29，其他候选保原r27/r28等锁，
+不自动升级、fallback或撤销旧接受**。义务/依赖差异与旧证明范围见[输入核定](plans/contract_foundation/R30_INPUT_DELTA.md)。
+后继须逐叶补新来源/重定位及机器编码/实际消费，不能把旧运行结果改标为r30通过。
 
 ## 交付和验证
 

@@ -20,6 +20,11 @@ r30已明确两Grant的BP03 producer、独立key/current及计划身份创建顺
 current/消费实现。Approval-use原子key、Credential、Memory/Provider及C3完整闭包
 未因本片关闭。下述CT151–157的编码/测试范围仍为各自原r29快照，不是r30通过结果。
 
+CT160完整输入选择与差异分派已接受；当前/无Git包接受消费及完整15/60/110/13路径
+检查通过，73保护字节/旧CSV和机器锁保持。两轮三阶段时态修正后实质双审各0/0/0，
+七份实质页冻结；未新增真实source证明，原31包接受反例仅按未变包复用，旧组件/
+真实Grant场景不重跑。最终状态审查和实际Git同步分别核对。
+
 ## 已验证的原r29有限接口
 
 [CT157](../CT157_OPERATION_AUTHORIZATION_CONSUMPTION.md)已接受未发行的独立最终

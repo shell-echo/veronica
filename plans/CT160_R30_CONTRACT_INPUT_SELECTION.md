@@ -2,7 +2,7 @@
 
 ## 状态、授权、输入与所有权
 
-`in_progress / r30-input-repair-review`。所有者在“选择完整r30 Contract输入，核对
+`accepted / r30-contract-input-selected`。所有者在“选择完整r30 Contract输入，核对
 义务及依赖差异”建议后明确继续，授权本片修改、验证、独立双审、提交推送及远端
 一致核对。主会话唯一writer，两名既有reviewer只读、不再委派，沿用已确认同preset
 观测范围。branch/HEAD/三棵树已核，tracked/index净、仅原checks，执行baseline临时
@@ -49,8 +49,8 @@ Digest、旧pins/bootstrap或真实source认证；不新造Gate/Conformance/Appl
 plans/CT160_R30_CONTRACT_INPUT_SELECTION.md；plans/contract_foundation/下
 CT160_REVIEW.md、R30_INPUT_DELTA.md、CONTRACT_DECLARATION.md、BLUEPRINT_INPUT_SCOPE.md、
 CANDIDATE_DISPOSITION.md、ATOMIC_TRACE.md、SOURCE_INPUTS.md、CONTRACT_CLOSEOUT.md、
-GRANT_AUTHORITY.md。根AGENTS/其他旧计划/规范与实现不写；STATUS CT139起历史tail
-全部保持。scratch仅plans/contract_foundation/.checks/ct160-20261026/，保留旧checks。
+GRANT_AUTHORITY.md。根AGENTS/其他旧计划/规范与实现不写；STATUS CT139起历史叙述保持；独立“当前已接受架构与信任输入”节
+只同步C1设计/旧机器输入说明，r30架构选择及五项接受绑定保持。scratch仅plans/contract_foundation/.checks/ct160-20261026/，保留旧checks。
 
 核真实十三路径、UTF-8/LF/链接/无symlink、Git diff/show --check；C1有序15成员及
 60ADR链接/身份与r30声明逐项一致、独立trust与STATUS一致；110候选处置身份/类别/
@@ -74,10 +74,10 @@ binding/accepted_inputs仍报告r29，工具字节前后核。73保留文件包�
 后继。Scope/输入/验证实变先改计划；默认最多两轮集中返修，仍阻塞则保现场待决定。
 回滚以新明确提交/独立片和合法显式旧选择，不重写共享历史或回滚用户工作。
 
-初始无偏差。C1新设计选择不替代C2新源分解、C3实际source/current/phase、C4实现/
+两轮集中文档时态修正均在既有白名单内，未改上游/机器输入。C1新设计选择不替代C2新源分解、C3实际source/current/phase、C4实现/
 C5闭包/C6同输入Conformance/C7正式Gate；Approval-use原子owner/key、Credential、
 Memory/Provider及真实Grant创建/撤销竞态、完整App来源仍独立开放。当前包验证只
-证明内容与接受绑定，不能宣称机器迁移、真实Grant或成熟度。验证/双审结果交付时补记。
+证明内容与接受绑定，不能宣称机器迁移、真实Grant或成熟度。本次验证与最终实质审查记录如下，最终六状态审查和实际Git同步分别核对。
 
 ## 本次验证（实质审查前）
 
@@ -85,7 +85,7 @@ Memory/Provider及真实Grant创建/撤销竞态、完整App来源仍独立开�
 exit0；原Environment binding/accepted_inputs实际仍报告r29，工具与完整旧accepted
 输入前后核验保持。15成员/60ADR有序选择、110素材类别/主目标及55/46/7/2计数、
 8+21路由和未来应用面支持政策保持；13路径/链接/UTF-8/LF/非symlink、73保护输入、
-20CSV与所有Blueprint/Contract/tools无diff和历史tail核验通过。四编号成员增量和
+20CSV与所有Blueprint/Contract/tools无diff；实质审查前历史tail完整核验通过。四编号成员增量和
 唯一R2替换逐包比较，59 ADR载荷/身份/顺序逐字节相同；旧行号占用风险已单列。
 
 本次不重跑未改的178等旧组件/真实Grant场景；CT159的31接受负例只按未变17文件
@@ -114,3 +114,26 @@ Grant与原spawn谓词。把当前source条件只列后续use会放过child发�
 读取仍须自己的合法权限/current证明而不要求future BP01事实。原三阶段binding/
 授权顺序保持。本轮按上述反例逐句核r30 member02/04，补文档检查再精确双审；输入/
 白名单/机器锁均不变。这是默认两轮集中修正的第二轮，不绕过必要finding或停止条件。
+
+## 最终状态记录边界
+
+七份实质文档在第二轮精确双审接受后冻结。只六状态页收口；其中根STATUS旧CT139
+之后还含独立“当前已接受架构与信任输入”节，它是当前状态而非历史记录。为避免
+继续声称C1仍r29，先明确本片既有STATUS白名单中的此说明更新范围：只同步C1已选
+r30而机器仍原锁，不改变r30选择/包外五项接受绑定。验证改为该节前后历史两块逐
+字节保持并核接受元组不变；原完整tail的此前检查仅保留其当时适用范围。这不扩展
+文件、架构输入或实质语义，最终精确六状态diff由双审确认。
+
+## 接受范围与最终验证复用
+
+第二轮精确实质提交经权威/架构与语义/差异两名独立复审均接受，P1/P2/P3各0/0/0，
+必要finding已闭，两位只读且命令结束。主会话亲自核三阶段current/source条件、
+初始无future binding/第二OAD、spawn限制竞争与precreate源读可达性、全部13路径及
+完整C1/原C2/C3证据边界。七产物冻结；仅六状态Markdown补实际结果，最终精确
+组合独立双审和文档检查，不把未改源的包接受验证重复表述为新跑组件。
+
+本片实际current/noGit包接受消费各exit0；文档修正后补相关检查，C1选择tuple及
+17包/73保护字节保持。旧31接受反例仅按CT159未变包复用，旧178及真实Grant场景
+未重跑。13路径/15有序成员/60有序ADR、110素材55-46-7-2、A8/B21、原支持政策及
+旧CSV/所有规范/机器字节检查通过；历史两块与独立接受元组分别保持。仅接受C1
+设计输入更新和差异分派，不接受C2/C3整体或机器迁移，原未决与后继顺序保持。

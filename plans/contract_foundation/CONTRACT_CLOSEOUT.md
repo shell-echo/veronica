@@ -179,11 +179,13 @@ Evaluation是freeze后readiness输入，不改为freeze前置。部署、生产r
 
 ## 当前执行规则和剩余风险
 
-[CT160](../CT160_R30_CONTRACT_INPUT_SELECTION.md)显式选择完整r30作为C1设计输入，
-保留全部声明面/110素材类别，新增[差异与依赖待办](R30_INPUT_DELTA.md)。旧C2 CSV和
-机器接口仍锁原r29及更早输入；17文件r30接受包保持。下一片先逐叶BP03两Grant
-增量source/owner/current/consumer/case与跨域来源，再在可证明输入下实施机器规范。
-新C1选择不关闭实际producer/current/认证、C2/U2/C3、Approval-use/Credential或Gate。
+[CT160](../CT160_R30_CONTRACT_INPUT_SELECTION.md)完整C1设计输入选择与差异分派已
+接受：15/60全选择、110素材/全表面保持，当前/无Git包接受消费与13路径检查通过，
+两轮三阶段时态修正后精确实质双审各0/0/0、七产物冻结。73保护输入、旧20CSV及
+机器锁不变；r29计数/运行证明不变成r30通过。[差异待办](R30_INPUT_DELTA.md)要求
+下一片先逐叶BP03两Grant r30来源/consumer/case及跨域重定位，再依可验证输入实施。
+实际producer/current/认证与C2/U2/C3、Approval-use/Credential和Gate继续开放；最终
+六状态审查与实际Git同步另核。
 
 [CT157](../CT157_OPERATION_AUTHORIZATION_CONSUMPTION.md)有限独立最终授权候选及
 Handling/完整消费绑定已接受，缺失/负面/未知在native解析前停止。当前/无Git各

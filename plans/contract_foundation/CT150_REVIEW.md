@@ -7,8 +7,8 @@
 未跟踪并保留。独立reviewer只读、审精确candidate；沿用已接受preset元数据观测边界。
 无Git内容仍自包含；不把Git、Repository review或CSV当Blueprint／Contract／Gate权威。
 
-240源来自member10/11/12及四项ADR：161mapped、75metadata、4context；799追溯行，
-153未执行case要求，4行只作Repository内容审阅，无运行时consumer。完整2,813源
+240源来自member10/11/12及四项ADR：161mapped、75metadata、4context；860追溯行，
+153未执行case要求，10行只作Repository内容审阅，无运行时consumer。完整2,813源
 已处置，source pending=0；C1三声明及此前八域十六表共十九文件、旧八reverse列和
 STATUS CT139以下历史tail保持。九subject／十三Gate／八freeze前置分别核，不相互替代。
 
@@ -41,3 +41,21 @@ C2全域／U2及C3–C7仍开放。下一优先C3 typed source/current/phase与�
 owner恢复，逐项定义可验证输入、当前消费与失败语义后再实现；C4归并、C5闭包、C6
 完整Conformance、C7合法Gate不互相代替。实质审查通过后冻结四CSV，仅六Markdown
 状态收口并审精确最终提交；非强推送与真实remote一致及命令／SSH结束分别核对。
+
+## 第一轮集中修正与复审
+
+首轮799行候选的authority 0/6/0、semantic 0/2/0均不接受；trust分类反证重叠，不能
+抵消。修正ENV发行与BP02 test/qualification、Deployment/Evaluation/Gate实际消费；
+collector只发自身observation，Evidence assembler只构造carrier，Trust只发policy，
+Contract预编码机制，Result Authority独立验证与判定；R2原policy与数据动作保原owner。
+五类issuer/policy/key/context信任校验失败强制unresolved，拒将未证真实性当确证failed。
+各catalog required guard归实际Result Authority，独立真值逐叶／单fault（含六metric、八
+freeze输入与rollback等），同义readiness/Baseline字段以多来源合并，避免重复造义务。
+KF本地输出保持；BP04 publication、BP02 binding消费与后继admission/activation/use
+分别回到原owner。六private机制只作Repository内容边界审阅、surfaces=none，不根据
+框架名字机械扇出协议面；实际用途仍须C3/AP00逐源核全部适用BP02/03/04输入，无豁免。
+
+组合为240源／860追溯行／153未执行case，10非平台内容审阅行、4来源／8proof／7phase
+待核与全源pending=0保持。输入／Scope／十路径无漂移，增加issuer/consumer角色、五项
+unresolved、逐叶单fault及nonplatform路由断言；结构检查不替语义，修正精确复审待完成。
+未执行case／组件／Conformance／Gate／真实Witness或性能。

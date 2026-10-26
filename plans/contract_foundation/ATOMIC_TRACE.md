@@ -33,7 +33,7 @@ typed operation允许关系及完整禁边差集的要求；不能将这些不�
 | BP03R2 member06／4ADR | 148单位已接受：95 mapped、51 metadata、2 context；680追溯行含37待执行case要求，修正精确双审各0/0/0 | 四producer/source、profile/物理coverage来源及首发/阶段适用性待C3核，不补writer或未来输出 |
 | BP03R3 member07／4ADR | 243单位已接受：174 mapped、62 metadata、7 context；890行含30待执行case，修正版精确双审各0/0/0 | 九producer/source、四source proof与一phase DAG待C3核，不补issuer或未来输出 |
 | BP04 member08／11ADR | 342单位已接受：192 mapped、135 metadata、15 context；818行含66未执行case（56领域／10非平台实验），修正版精确双审各0/0/0 | 4来源映射、8source proof、5阶段适用性待C3核，物理write前置保持 |
-| BP05 member10/11/12／4ADR | 240单位已处置：161 mapped、75 metadata、4 context；799行含153未执行case要求，待精确双审 | 4来源映射、8source proof、7阶段适用性待C3核；九subject／十三Gate／八freeze前置不混同 |
+| BP05 member10/11/12／4ADR | 240单位已处置：161 mapped、75 metadata、4 context；860行含153未执行case要求，待精确双审 | 4来源映射、8source proof、7阶段适用性待C3核；九subject／十三Gate／八freeze前置不混同 |
 
 全2,813源审阅单位已有处置，源待分解0；这只完成防漏导航与来源关联，不能按行数
 推唯一规范义务总量、功能进度或语义闭包。BP05本片待审；C2整体／U2保持in_progress／
@@ -64,7 +64,7 @@ source/proof/phase待C3核：已有源可证明的规范化，需新增架构含
 | [BP04 source](traceability/bp04_sources.csv) | member08与11项BP04 ADR的342源单位及逐源处置 |
 | [BP04 obligations](traceability/bp04_obligations.csv) | append/current、各原writer/本地事务、可靠性/运维/实际端点和未执行case，来源与阶段证明保持开放 |
 | [BP05 source](traceability/bp05_sources.csv) | member10/11/12与四项ADR的240单位及逐源处置 |
-| [BP05 obligations](traceability/bp05_obligations.csv) | 799行：Witness、typed subject／Environment／Gate／Evidence、freeze／Evaluation／Approval及未执行case；来源／阶段缺口仍开放 |
+| [BP05 obligations](traceability/bp05_obligations.csv) | 860行：Witness、typed subject／Environment／Gate／Evidence、freeze／Evaluation／Approval及未执行case；来源／阶段缺口仍开放 |
 | [surface review](traceability/surface_review.csv) | 全部A01–A08／B00–B20逐面分别反查九分区来源subset，源待分解0，不标任何完整表面实现或通过 |
 
 所有CSV为UTF-8／LF、标准带表头格式，多值以`|`分隔。unit／obligation本地ID仅是
@@ -120,8 +120,8 @@ parent／direct-child关系计算，resume的ready／waiting分支另受原wait�
 
 ## BP05 Witness、typed Gate与成熟度边界
 
-本片240源（member10 36、member11 109、member12 43、四ADR各13）产生799追溯行，
-161源mapped、75metadata、4context；含153未执行case设计。4行仅Repository内容
+本片240源（member10 36、member11 109、member12 43、四ADR各13）产生860追溯行，
+161源mapped、75metadata、4context；含153未执行case设计。10行仅Repository内容
 审阅职责，surfaces=none，不是运行时consumer或平台Evidence。双源同义KernelBaseline
 字段合并关联，不重复生成新义务；来源分段和追溯行不作为唯一规范atom计数。
 

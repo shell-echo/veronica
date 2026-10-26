@@ -1,7 +1,7 @@
 # Veronica 项目状态
 
 [CT150 BP05 Witness／Gate与成熟度边界原子追溯](plans/CT150_BP05_ACCEPTANCE_ATOMIC_TRACE.md)
-`in_progress / bp05-atomic-trace`：240源单位已逐源处置／799追溯行，含153未执行case要求；
+`in_progress / bp05-atomic-trace`：240源单位已逐源处置／860追溯行，含153未执行case要求；
 九subject／十三Gate／八freeze前置分别映射。4来源／8proof／7phase待C3核，未补新writer。
 全2,813源已处置、源待分解0；C2全域／U2仍待原owner语义退出，不能据计数关闭。
 十路径与来源图、精确r29输入和工具检查、精确独立双审及Git交付分别核验。

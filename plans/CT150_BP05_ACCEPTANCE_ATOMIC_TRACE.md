@@ -2,7 +2,7 @@
 
 ## 状态、范围与执行边界
 
-`in_progress / bp05-atomic-trace`。所有者授权核剩余/可达范围、独立计划、实现验证、
+`accepted / bp05-atomic-baseline`。所有者授权核剩余/可达范围、独立计划、实现验证、
 独立双审、提交并推送及真实远端核对。本片实现是C2文档/CSV来源分解，未执行平台
 Witness/Conformance/Gate。本次branch/HEAD和三棵树已核，在可见任务上下文锁定未漂移
 execution baseline；tracked/index干净，仅原checks未跟踪并保留。主会话独占writer，
@@ -120,8 +120,8 @@ phase/物理write前置均保持。即使全源分解完成，C2全域/U2仍受�
 十路径、全九域来源／29面双向图、源span、十九文件／历史tail及Git空白检查通过；
 当前和17文件独立无Git精确r29消费、admitted runtime／八包检查通过。一次scratch
 检查器对“不发／不发行”文案的字面断言失败，纠正检查器后通过，失败不计通过。
-没有跑case／组件／Conformance／Gate／真实Witness或性能。精确实质独立双审及Git
-交付待完成；实质接受后冻结四CSV，仅六Markdown状态收口，再审精确最终提交。
+没有跑case／组件／Conformance／Gate／真实Witness或性能。修正版精确实质独立双审各0/0/0，实际Git
+交付另核；实质接受后冻结四CSV，仅六Markdown状态收口，再审精确最终提交。
 
 ## 首轮独立审查与集中修正范围
 
@@ -147,7 +147,7 @@ KF本地输出保持；BP04 publication、BP02 binding消费与后继admission/a
 
 组合为240源／860追溯行／153未执行case，10非平台内容审阅行、4来源／8proof／7phase
 待核与全源pending=0保持。输入／Scope／十路径无漂移，增加issuer/consumer角色、五项
-unresolved、逐叶单fault及nonplatform路由断言；结构检查不替语义，修正精确复审待完成。
+unresolved、逐叶单fault及nonplatform路由断言；此轮精确复审各0/1/0，余项见下节。
 未执行case／组件／Conformance／Gate／真实Witness或性能。
 
 ## 第二轮必要修正
@@ -158,4 +158,12 @@ member09核明，归各实际restricted test execution原producer/executor，Wit
 实例；非Witness在admission后环境变化也必须现场阻执行。C3同组待核按各type/phase
 分别证明这些issuer/source/key，不预设同一producer或新增authority。860行／153设计
 及4组来源／8proof／7phase不变，源pending=0仍不关C2/U2；增加非Witness单fault断言。
-十路径/原输入保持，第二轮修正精确复审待完成；未执行平台case/组件/Gate。
+十路径/原输入保持，第二轮修正版精确实质复审各0/0/0；未执行平台case/组件/Gate。
+
+## 本片接受与最终状态复核
+
+修正版精确实质authority与semantic独立复审均P1/P2/P3=0/0/0，主会话核原目标、全部
+改动、来源、type/phase/current、consumer和case断言。四CSV受审字节冻结，仅六Markdown
+状态收口后审精确最终提交；最终review不替实质review。仅接受BP05来源分解／缺项分派，
+C2全域／U2与C3–C7仍开放。case／组件／Conformance／Gate／真实Witness均未执行。
+非强推送、HEAD与真实remote一致、所有命令结束和自有SSH关闭分别核对。

@@ -1,10 +1,11 @@
 # Veronica 项目状态
 
 [CT150 BP05 Witness／Gate与成熟度边界原子追溯](plans/CT150_BP05_ACCEPTANCE_ATOMIC_TRACE.md)
-`in_progress / bp05-atomic-trace`：240源单位已逐源处置／860追溯行，含153未执行case要求；
+`accepted / bp05-atomic-baseline`：240源单位已逐源处置／860追溯行，含153未执行case要求；
 九subject／十三Gate／八freeze前置分别映射。4来源／8proof／7phase待C3核，未补新writer。
 全2,813源已处置、源待分解0；C2全域／U2仍待原owner语义退出，不能据计数关闭。
-十路径与来源图、精确r29输入和工具检查、精确独立双审及Git交付分别核验。
+十路径／来源图、当前及独立无Git精确r29与工具检查通过；修正版精确实质双审各0/0/0。
+仅接受BP05本片；C1／此前八分区和历史tail保持，最终状态审查／实际Git同步分别核对。
 
 [CT149 BP04可靠性与执行边界原子追溯](plans/CT149_BP04_RELIABILITY_ATOMIC_TRACE.md)
 `accepted / bp04-atomic-baseline`：342源单位已处置／818追溯行，含66未执行case要求（56领域／10非平台实验），32行明确无运行时Contract consumer。4来源映射／8source proof／5阶段适用性仍待C3，真实write前置保持。十路径／来源图、当前及独立无Git精确r29与工具检查通过；两轮类型/阶段/历史知识与路由修正后精确独立双审各0/0/0。C1／此前七分区及历史状态保持，仅接受本片；C2/U2开放，余BP05 240源pending，最终状态复核／实际Git同步分别核对。
@@ -40,18 +41,18 @@
 
 [唯一当前收口板](plans/contract_foundation/CONTRACT_CLOSEOUT.md)与
 [110候选资产盘点](plans/contract_foundation/CANDIDATE_SCOPE_MAP.md)提供宏观入口。
-当前C2含此前八分区接受基线与BP05本片待审分解；全源已有处置，原owner语义退出尚未完成。当前事实与后继优先级如下：
+当前C2含此前八分区接受基线与BP05本片接受分解；全源已有处置，原owner语义退出尚未完成。当前事实与后继优先级如下：
 
 | 层级 | 当前已证明 | 下一退出条件 |
 |---|---|---|
 | Blueprint | r29完整15成员／60ADR已接受，精确信任绑定仍见下方专节 | 后继按精确输入消费，不把候选旧锁自动升级 |
 | Contract声明 | [声明](plans/contract_foundation/CONTRACT_DECLARATION.md)、[110项处置](plans/contract_foundation/CANDIDATE_DISPOSITION.md)、[完整源](plans/contract_foundation/BLUEPRINT_INPUT_SCOPE.md)设计已接受 | C2原子追溯→C3规范边／C4迁移→C5闭包→C6完整Conformance→C7实际Gate |
-| C2追溯 | [各域基线及全域处置](plans/contract_foundation/ATOMIC_TRACE.md)：此前八分区保持；BP05的240单位／799行待审，含153未执行case要求。全2,813源处置、源pending=0；C2全域仍in_progress | U2的Memory6／Provider3／approval-use owner/key仍须原owner恢复；下一C3 typed source/current/phase及必要Blueprint澄清 |
+| C2追溯 | [各域基线及全域处置](plans/contract_foundation/ATOMIC_TRACE.md)：此前八分区保持；BP05的240单位／860行已接受（仅本片），含153未执行case要求。全2,813源处置、源pending=0；C2全域仍in_progress | U2的Memory6／Provider3／approval-use owner/key仍须原owner恢复；下一C3 typed source/current/phase及必要Blueprint澄清 |
 | Contract候选实现 | 110有限目录及原范围测试；CT56旧55目录／457文件装配保持 | 选择不是r29代码等价或最终成员发行，不累加局部pass |
 | Application | 尚无已通过的输入锁／组件基线 | 可先做Repository规划；实际锁须精确passed ContractArtifactGate，baseline／integration按顺序 |
 | 真实平台／生产 | 仍为有限reference与Fixture，未形成真实集成或生产批准 | 真实issuer／持久事务／物理执行／独立实现与各适用Gate分别兑现 |
 
-BP05是最后源分区，本片分解待精确双审；全源导航完成不代表全域语义退出。下一优先
+BP05是最后源分区，本片分解已通过精确实质双审；全源导航完成不代表全域语义退出。下一优先
 独立C3来源／类型／阶段计划，必要新owner语义返回原Blueprint；U2保持。Q0可另立支持计划；不再
 自动沿清理细节追加有限模型。A01–A08的应用面必须有精确ClientApplication绑定和支持
 政策，内部子合同不能代替它；public-extension零target则有r29直接规范依据。

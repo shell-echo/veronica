@@ -30,7 +30,7 @@ runner、EvidenceTrust或KernelFreeze默认增发fact owner。Memory6、Provider
 当前及17文件独立无Git精确r29信任消费、admitted CPython／八包元数据与依赖检查已
 通过。十路径、来源span／双向图、29面、封闭集合、十九文件／历史tail与Git空白检查
 在实质candidate前完成并留scratch；结构检查不代语义。主会话亲核原文／全部改动／
-case断言。精确candidate独立双审待完成，失败不计通过。
+case断言。修正版精确实质candidate独立双审各0/0/0；原失败不计通过。
 
 本片仅文档／CSV，未执行case、组件、Conformance、Gate、真实Witness、物理effect、
 部署或性能；此前组件结果仅保留原范围，不能表述为本次最终版本全量新跑。
@@ -57,7 +57,7 @@ KF本地输出保持；BP04 publication、BP02 binding消费与后继admission/a
 
 组合为240源／860追溯行／153未执行case，10非平台内容审阅行、4来源／8proof／7phase
 待核与全源pending=0保持。输入／Scope／十路径无漂移，增加issuer/consumer角色、五项
-unresolved、逐叶单fault及nonplatform路由断言；结构检查不替语义，修正精确复审待完成。
+unresolved、逐叶单fault及nonplatform路由断言；此轮精确复审各0/1/0，余项见下节。
 未执行case／组件／Conformance／Gate／真实Witness或性能。
 
 ## 第二轮必要修正
@@ -68,4 +68,12 @@ execution producer/executor，含非Witness test；ENV不代执行，也不默�
 拥有全部受限测试。非Witness在admission后环境已换、其余输入合法时同样阻执行。
 C3同组按各type/phase分别证明实际issuer/source/key；未补新authority，不改860行／
 153未执行设计／10 none及4组来源／8proof／7phase、C2/U2开放。增加单fault与归属断言，
-第二轮修正精确复审待完成；仅定向文档/来源检查，无平台case/组件/Gate执行。
+第二轮修正版精确实质复审各0/0/0；仅定向文档/来源检查，无平台case/组件/Gate执行。
+
+## 本片接受与最终状态复核
+
+修正版精确实质authority与semantic独立复审均P1/P2/P3=0/0/0，主会话核原目标、全部
+改动、来源、type/phase/current、consumer和case断言。四CSV受审字节冻结，仅六Markdown
+状态收口后审精确最终提交；最终review不替实质review。仅接受BP05来源分解／缺项分派，
+C2全域／U2与C3–C7仍开放。case／组件／Conformance／Gate／真实Witness均未执行。
+非强推送、HEAD与真实remote一致、所有命令结束和自有SSH关闭分别核对。

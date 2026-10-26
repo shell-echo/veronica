@@ -1,6 +1,6 @@
 # 当前 C2 各域分解基线与源待办
 
-当前BP05由[CT150计划](../CT150_BP05_ACCEPTANCE_ATOMIC_TRACE.md)管理，`in_progress / bp05-atomic-trace`；
+当前BP05由[CT150计划](../CT150_BP05_ACCEPTANCE_ATOMIC_TRACE.md)管理，`accepted / bp05-atomic-baseline`；
 当前BP04由[CT149计划](../CT149_BP04_RELIABILITY_ATOMIC_TRACE.md)管理，`accepted / bp04-atomic-baseline`；
 BP03R3由[CT148计划](../CT148_BP03R3_CONTENT_SAFETY_ATOMIC_TRACE.md)管理，`accepted / bp03r3-atomic-baseline`；
 BP03R2由[CT147计划](../CT147_BP03R2_PRIVACY_LIFECYCLE_ATOMIC_TRACE.md)管理，`accepted / bp03r2-atomic-baseline`；
@@ -33,10 +33,10 @@ typed operation允许关系及完整禁边差集的要求；不能将这些不�
 | BP03R2 member06／4ADR | 148单位已接受：95 mapped、51 metadata、2 context；680追溯行含37待执行case要求，修正精确双审各0/0/0 | 四producer/source、profile/物理coverage来源及首发/阶段适用性待C3核，不补writer或未来输出 |
 | BP03R3 member07／4ADR | 243单位已接受：174 mapped、62 metadata、7 context；890行含30待执行case，修正版精确双审各0/0/0 | 九producer/source、四source proof与一phase DAG待C3核，不补issuer或未来输出 |
 | BP04 member08／11ADR | 342单位已接受：192 mapped、135 metadata、15 context；818行含66未执行case（56领域／10非平台实验），修正版精确双审各0/0/0 | 4来源映射、8source proof、5阶段适用性待C3核，物理write前置保持 |
-| BP05 member10/11/12／4ADR | 240单位已处置：161 mapped、75 metadata、4 context；860行含153未执行case要求，待精确双审 | 4来源映射、8source proof、7阶段适用性待C3核；九subject／十三Gate／八freeze前置不混同 |
+| BP05 member10/11/12／4ADR | 240单位已处置：161 mapped、75 metadata、4 context；860行含153未执行case要求，精确实质双审各0/0/0 | 4来源映射、8source proof、7阶段适用性待C3核；九subject／十三Gate／八freeze前置不混同 |
 
 全2,813源审阅单位已有处置，源待分解0；这只完成防漏导航与来源关联，不能按行数
-推唯一规范义务总量、功能进度或语义闭包。BP05本片待审；C2整体／U2保持in_progress／
+推唯一规范义务总量、功能进度或语义闭包。BP05本片已接受；C2整体／U2保持in_progress／
 未关闭，Memory6、Provider3与approval-use原子owner/key须按原owner恢复。其余各域
 source/proof/phase待C3核：已有源可证明的规范化，需新增架构含义则返原Blueprint。
 下一独立计划优先C3及必要owner澄清，C4–C7另兑现，不再追加无据源分区或局部模型。

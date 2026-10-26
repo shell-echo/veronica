@@ -1,10 +1,11 @@
 # 实施切片计划索引
 
 [CT150 BP05 Witness／Gate与成熟度边界原子追溯](CT150_BP05_ACCEPTANCE_ATOMIC_TRACE.md)
-`in_progress / bp05-atomic-trace`：240源单位已逐源处置／860追溯行，含153未执行case要求；
+`accepted / bp05-atomic-baseline`：240源单位已逐源处置／860追溯行，含153未执行case要求；
 九subject／十三Gate／八freeze前置分别映射。4来源／8proof／7phase待C3核，未补新writer。
 全2,813源已处置、源待分解0；C2全域／U2仍待原owner语义退出，不能据计数关闭。
-十路径与来源图、精确r29输入和工具检查、精确独立双审及Git交付分别核验。
+十路径／来源图、当前及独立无Git精确r29与工具检查通过；修正版精确实质双审各0/0/0。
+仅接受BP05本片；C1／此前八分区和历史tail保持，最终状态审查／实际Git同步分别核对。
 
 [CT149 BP04可靠性与执行边界原子追溯](CT149_BP04_RELIABILITY_ATOMIC_TRACE.md)
 `accepted / bp04-atomic-baseline`：342源单位／818行与29面BP04 subset已接受，66未执行

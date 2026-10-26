@@ -1,9 +1,14 @@
 # 实施切片计划索引
 
+[CT160 完整r30 Contract输入选择与差异](CT160_R30_CONTRACT_INPUT_SELECTION.md)
+`in_progress / r30-input-candidate-review`：完整C1选择/差异/旧证据范围已核，
+当前/无Git接受消费及13路径检查通过，待精确双审；C2 CSV与机器锁保原r29/更早
+输入，不把设计选择当迁移或来源证明。
+
 [CT159 r30 Blueprint正式接受](CT159_R30_BLUEPRINT_ACCEPTANCE.md)
 `accepted / r30-blueprint-acceptance-closed`：精确预案双审后分别完成身份发行/路径
 激活和接受记录发行；原16字节/包Digest保持，当前/无Git实际接受消费通过，31项
-负例按原因拒绝、17文件冻结。当前架构选r30；C1/Contract仍锁r29，不自动迁移。
+负例按原因拒绝、17文件冻结。当前架构选r30；该片未迁移C1，后继设计选择见CT160，机器锁仍r29。
 后继独立完整输入选择及Grant来源/current实现；C2/U2/C3与更高成熟度仍开放，最终
 精确组合审查和实际Git同步分别核对。
 

@@ -1,4 +1,20 @@
-# 当前 C2 各域分解基线与源待办
+# C2 现有r29分解基线与r30差异待办
+
+[CT160](../CT160_R30_CONTRACT_INPUT_SELECTION.md)将C1设计输入显式选择为完整r30，
+但**下列九域统计、全部20份CSV和旧case仍是r29基线，未重标为r30**。新增/改义来源
+及逐项旧证据复用见[差异待办](R30_INPUT_DELTA.md)；r30全源分解/重定位尚未完成，
+C2/U2继续开放。新增内容已经占用旧行号，不能靠路径替换或统一加偏移继续引用。
+
+## 既有CSV的精确r29锚点
+
+既有CSV独立选中[r29完整包](../../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0029/README.md)：
+BlueprintRevision=`veronica-blueprint-kernel-v1-revision-0029`，
+Blueprint Digest=`sha256:be66414d114b4d2f315009792727877b365959b224cb530e081a96171eec6386`；
+包外预期authority=`veronica-repository-owner`、record id=`0fad3ceb-68af-46a7-8036-dcf39638f714`、
+Record Digest=`sha256:66328ca1d2eb560ecc7c87c428104902b338b4d7d3b93495fe82445b9609aca4`。
+原文可从该包读取，不依Git或已更新的C1页面恢复旧来源；这不是当前C1的r30输入。
+
+## 已有r29分解状态
 
 当前BP05由[CT150计划](../CT150_BP05_ACCEPTANCE_ATOMIC_TRACE.md)管理，`accepted / bp05-atomic-baseline`；
 当前BP04由[CT149计划](../CT149_BP04_RELIABILITY_ATOMIC_TRACE.md)管理，`accepted / bp04-atomic-baseline`；
@@ -7,9 +23,10 @@ BP03R2由[CT147计划](../CT147_BP03R2_PRIVACY_LIFECYCLE_ATOMIC_TRACE.md)管理�
 [CT146计划](../CT146_BP03R1_ACCOUNTING_ATOMIC_TRACE.md)保留已接受R1范围；
 [CT145计划](../CT145_BP03_CORE_ATOMIC_TRACE.md)保留已接受BP03基础范围；
 [CT144计划](../CT144_BP02_ATOMIC_TRACE.md)、[CT143计划](../CT143_BP00_ATOMIC_TRACE.md)和
-[CT142计划](../CT142_CONTRACT_ATOMIC_TRACE.md)保留已接受BP02／BP00／BP01范围。共同消费
-[C1声明](CONTRACT_DECLARATION.md)、[逐候选处置](CANDIDATE_DISPOSITION.md)和
-[完整r29输入](BLUEPRINT_INPUT_SCOPE.md)。**C2整体仍in_progress，U2不关闭。**
+[CT142计划](../CT142_CONTRACT_ATOMIC_TRACE.md)保留已接受BP02／BP00／BP01范围。原分解
+均按当时完整r29及原声明解释，精确锚点见上；[现C1声明](CONTRACT_DECLARATION.md)、
+[素材处置](CANDIDATE_DISPOSITION.md)及[输入](BLUEPRINT_INPUT_SCOPE.md)已选择r30，
+这些当前设计导航不能重定向旧CSV的来源或改变其适用版本。**C2整体仍in_progress，U2不关闭。**
 源分段、CSV/case行数不等于功能、唯一规范义务总数、实现率或Conformance/Gate通过。
 
 ## 实际范围与剩余分区

@@ -1,13 +1,13 @@
 # 当前 Contract 声明选择
 
 本页与[逐资产处置](CANDIDATE_DISPOSITION.md)、[完整源输入](BLUEPRINT_INPUT_SCOPE.md)
-共同固定C1设计选择，由[CT141计划](../CT141_CONTRACT_DECLARATION_AND_INPUT_SELECTION.md)
-管理。它是Repository可实施声明，不是已发行ContractRevision／Manifest、稳定版本或
-GateResult。选中素材不表示其旧字节已满足r29；最终实现与内容闭包分别在C4、C5完成。
+共同固定C1设计选择，当前输入由[CT160计划](../CT160_R30_CONTRACT_INPUT_SELECTION.md)
+管理；差异与旧证据范围见[输入差异](R30_INPUT_DELTA.md)。它是Repository可实施声明，不是已发行ContractRevision／Manifest、稳定版本或
+GateResult。选中素材不表示其旧字节已满足r30；最终实现与内容闭包分别在C4、C5完成。
 
 ## 选定范围与明确排除
 
-唯一架构输入是完整accepted r29的15成员／60ADR，精确信任见完整源输入。mandatory
+唯一架构输入是完整accepted r30的15成员／60ADR，精确信任见完整源输入。mandatory
 Kernel／Platform Governance和对应Contract规则全部纳入；Post-freeze规则保留其阶段
 约束与拒绝提前使用的反例，不把它们改为已实现功能。member01的四类Kernel分类原样
 保留；Workspace assignment、资源清理、Gate等Platform Governance不升级Kernel Core。
@@ -25,7 +25,7 @@ Python私有对象均不是发行成员或被支持的历史Contract。
   Tenant／Principal隔离边界。C5发行前完成这些绑定的编码与consumer fixtures；正式
   消费前由Lineage／授权角色验证实际登记与当前权限。这里选协议角色，不虚构已存在
   的产品注册、活跃消费者或通过的Application。未完成绑定不得发行／消费为稳定表面。
-- `public_extension_stable`：精确零成员，直接消费r29 member09的Explicit initial
+- `public_extension_stable`：精确零成员，直接消费r30 member09的Explicit initial
   public-target baseline；没有Port/Profile注册，也不发布第三方扩展兼容承诺。
 - `experimental`：不选为本次发行表面；有限候选不因名称自动获得实验注册或权威。
 - `adapter_private`：RuntimeSession、WorkflowHistory、框架ID、容器／Provider handle等
@@ -44,7 +44,7 @@ SDK、transport及最终surface version由C3/C5定义，不从Python对象或候
 
 | 表面 | 应用consumer可请求／观察的规范能力 | 唯一权威映射及保留限制 |
 |---|---|---|
-| A01 lineage与工作准入 | 在精确登记ClientApplication／Tenant／Principal下提交商业Intent／Grant投影、请求admission并观察WorkOrder／root创建结果 | B01→B02→B04；商业原件不转为平台所有；admitted决定和BP01一次性创建分别提交，不返回虚构跨owner原子成功 |
+| A01 lineage与工作准入 | 在精确登记ClientApplication／Tenant／Principal下提交商业Intent／Grant投影、请求admission并观察WorkOrder／root创建结果 | B01→B02 admission→B03计划WO/root Grant→B04一次性创建；派生Grant不是第二个create OAD，商业原件与各owner本地事务不合并 |
 | A02 execution与control | 有授权的WorkOrder／Run查询、spawn／Handoff／取消／暂停／恢复与结果消费 | B03/B04→B18；全部矩阵与当前cut／ownership／fence生效，未知effects不因取消或查询变成功 |
 | A03 Conversation／Memory／Context／Workspace | 授权读写／branch／share／source-cut与受限Workspace contribution／merge请求及决定观察 | B05/B06，独立消费B03/B13/B14/B15；公开请求不绕过assignment→work→use→实际受保护merge |
 | A04 governed Capability交互 | 授权discover／resolve／selection请求与调用／attempt／normalized outcome观察 | B07/B08/B09；请求不是直接Provider／Runtime调用或公开扩展target激活，完整当前资格／路由与grant分别核验 |
@@ -74,12 +74,12 @@ B00–B20只是本页路由标签，不是新平台类型、事实owner、API路
 绝不由该行建立一个聚合writer。复用codec／validator不转移事实权。C2分解时必须将
 每个具体字段和谓词挂到这些原owner，缺规范输入进入C3，不能借标签直接实施新事实。
 
-| 路由 | 所选协议范围 | 唯一事实写入边界 | 明确组件consumer | r29输入定位 |
+| 路由 | 所选协议范围 | 唯一事实写入边界 | 明确组件consumer | r30输入定位 |
 |---|---|---|---|---|
 | B00 | 身份／引用／scope编码与适用性 | 各事实owner保留其身份与引用解析权；共享codec无事实writer | 全部下列组件的边界校验 | 00、01／BP00 |
 | B01 | Lineage投影 | Lineage Authority | Admission、Authorization及所有scoped事实consumer | 01、04／BP00-001 |
-| B02 | Intent／Grant投影与admission | BP03 Authorization Authority的admission角色；商业原件仍BusinessApplication所有 | BP01原子创建WorkOrder／root | 01、04／BP00-009 |
-| B03 | 当前操作授权、Approval、Credential | BP03 Authorization Authority、Approval/Control Authority、Credential Authority分别写各自决定，彼此只引用，不合成许可writer | 每个精确操作／读取／材料释放的目标组件 | 04／BP03 |
+| B02 | 商业Intent／Grant投影与admission | BP03 Authorization Authority的admission角色；商业原件/issuer-current仍BusinessApplication所有；不以投影替代原current | B03派生计划目标Grant及BP01一次性创建，分别验证admission和商业源 | 01、04／BP00-009，Grant衔接见BP03-001-R2 |
+| B03 | 两级CapabilityGrant派生/当前读取/限制与最终操作授权、Approval、Credential | BP03 Authorization Authority独占两Grant及其grant-domain WorkOrder key下各WO/Run current slot、幂等和发布意图；Approval/Control与Credential仍分别写自己的事实，不合成跨owner事务 | B04 create/spawn及每个实际操作/读取/材料释放consumer，分别核目标创建绑定、当前祖先及独立原source | 01/02/04／BP03-001-R2；Approval-use原子writer/key仍独立未决 |
 | B04 | WorkOrder／AgentRun／树结果与control | BP01 Execution Authority | Context、Dispatch、Accounting及B18观察投影 | 02／BP01，含009 |
 | B05 | Context／History／Workspace与assignment | BP01选定Context Authority；不写Execution／Resource事实 | Execution、受保护merge端点及History／Context consumer | 02／BP01，含010 |
 | B06 | Conversation／Memory执行投影 | Conversation／Context投影按BP01 Context Authority；Memory fact／source-cut归BP01（member06），分列原事实writer，不假定其就是Context writer；BP03隐私决策只引用B13 | 受授权Conversation／Memory／Context组件，各自消费相应原owner的typed事实／cut | 02、06／BP01及BP03R2 |
@@ -125,6 +125,11 @@ ReliabilityProfile／event／observability policy也各自保留唯一current与
 | 每个B01–B20内原owner的耐久事实／claim／current／pending obligation表示 | persistent_internal；每个owner独立schema，不共用跨owner事务；这是消息到存储的显式映射，不是同一类型双Tier | C5锁定不可变state-format/schema版本；C4/C5定义可确定迁移、恢复／回滚及混合版本读写策略；无reader遗留才移除 | 该owner当前／未来持久reader、recovery／迁移器；外部仅消费受控引用与B16消息 |
 | Runtime／Adapter私有缓存与对象 | 不选为Contract成员，adapter_private | 私有实现自理；不得被其他组件直接消费或声称平台兼容 | 单一Adapter边界；需共享时先设计规范映射 |
 
+两Grant的persistent_internal映射只在BP03 grant key内提交其identity/slot claim、
+absence或predecessor/parent比较、immutable revision、各自current、幂等disposition和
+durable intent。BP01的proposal/创建/parent绑定仍由BP01独立持久化；消息/存储分别
+编码，不借B03归组选择Approval-use原子key，也不把Grant read cut当跨owner原子证明。
+
 耐久表示必须将身份、generation、内容Digest、claim和current条件映射回同一owner的
 规范事实；发布意图与Inbox消费分开映射，不复制对方current、不把原始内容永久复制
 当必需方案。原始证据可用受保护引用，但须有typed载荷／解析／真实性／完整性／
@@ -137,14 +142,16 @@ C4迁移针对当前未发行私有模型；它不豁免上方将来正式发行
 
 ## 依赖方向与实际准入顺序
 
-规范源是r29 → 本声明／C2义务 → C3机器边界与C4当前实现 → C5同输入内容闭包 → C6
+规范源是r30 → 本声明／C2义务 → C3机器边界与C4当前实现 → C5同输入内容闭包 → C6
 完整Conformance → C7实际ContractArtifactGate。下游不得反向修改上游的定义。
 
 业务事实流允许引用而不允许源码／pin循环：B01/B03/B13/B14提供精确源与独立决定；
-B02决定由B04一次创建消费；B04/B05与B15遵循pending→allocation→active→work→use→
+B02 admission先于B03计划WO/root Grant，B04一次创建绑定两Grant并消费admission；
+已有parent chain支持spawn OAD，B03先派生planned child Grant，B04再创建child，
+不得把future child Grant/实例作自身授权前提；B04/B05与B15遵循pending→allocation→active→work→use→
 merge的分阶段协议；B09内Dispatch Reliability知识不修改B15 Resource结算，实际端点不改Dispatch知识。completion经B16分别送B04/B15独立
 消费；结果／fence／checkpoint不凭传输ack闭合。cleanup授权创建、技术Binding、最终
-执行授权、Resource准入、Dispatch与端点接受按r29各自序列点串接，负面Lease不复活。
+执行授权、Resource准入、Dispatch与端点接受按r30各自序列点串接，负面Lease不复活。
 B11/B12独立识别／应用用量，B18只观察，B19/B20只按适用owner／证据作决定。
 
 这些是消息依赖，非单向总拓扑的全局事务；跨owner来回传播必须通过typed引用／
@@ -153,7 +160,8 @@ Outbox／Inbox协议，不能靠互相import完整owner或回锁下游源码达�
 
 ## C1完成边界及下一交付
 
-C1固定设计表面、完整输入与110项素材处置；不把缺失实现选为passed。C2的下一份独立
-计划必须逐15成员／60ADR分解原子义务，建立owner→字段／predicate→consumer→正／负／
-unknown／故障case的双向矩阵，并将未完成项明确交C3/C4/C6。既有18行／22谓词等只能
-作参考。发现本声明遗漏强制表面则显式重开C1；需要变动架构含义则回Blueprint owner。
+C1固定r30设计表面、完整输入与110项素材处置；不把旧字节选为passed。既有C2
+九域CSV只按r29原锚点解释，原分解计数不能算r30全源覆盖。下一独立计划按[差异页](R30_INPUT_DELTA.md)
+先处理受影响Grant原子来源与consumer/case，并对其余同义来源逐项建立r30定位与复用
+依据。C3实际机器接口仍锁原输入；完整Grant producer/current编码与真实证明尚未
+交付。需要改变架构含义则返Blueprint owner；发现强制表面遗漏则显式重开C1。

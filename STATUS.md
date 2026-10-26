@@ -1,11 +1,17 @@
 # Veronica 项目状态
 
+[CT160 完整r30 Contract输入选择与差异](plans/CT160_R30_CONTRACT_INPUT_SELECTION.md)
+`in_progress / r30-input-candidate-review`：完整C1设计输入与差异/依赖已核定，
+当前/无Git接受消费及13路径/完整15+60/110素材检查通过，待精确独立双审。C2旧
+源/CSV与C3机器接口仍锁r29，实际Grant/current/认证、C2/U2/C3及更高成熟度开放。
+
 [CT159 r30 Blueprint正式接受](plans/CT159_R30_BLUEPRINT_ACCEPTANCE.md)
 `accepted / r30-blueprint-acceptance-closed`：已按所有者委托，在精确身份/路径与包外
 预期双审通过后，先独立发行r30/R2并激活16原路径，再另行发行唯一接受记录。
 r30原16文件/60有效ADR与包Digest保持；当前及无Git实际接受消费各exit0，31项
 信任/记录/结构负例按原因拒绝，旧r29与工具前后核验通过，17文件接受包冻结。
-当前架构选择与独立信任见下方；**Contract与C1仍显式锁r29，未自动迁移**。真实
+当前架构选择与独立信任见下方；该片未迁移C1/机器锁，现C1新设计选择见CT160，
+机器接口仍保原r29。真实
 Grant来源/current/竞态及C2/U2/C3、Approval-use/Credential和更高成熟度保持开放。
 下一片独立选择完整r30 Contract输入并核义务/依赖差异，实际生产/消费另行实施。
 最终精确组合审查与实际Git同步分别核对。

@@ -1,21 +1,26 @@
 # C3 来源接口与未证义务
 
-本页是当前实施/缺口分派，不定义平台事实或Gate。完整规范输入仍为
-[C1锁定r29](BLUEPRINT_INPUT_SCOPE.md)，[C2来源图](ATOMIC_TRACE.md)保留九域义务，
-[收口板](CONTRACT_CLOSEOUT.md)保留C1–C7顺序。源pending=0不代表owner或proof已闭合。
+本页是当前实施/缺口分派，不定义平台事实或Gate。[CT160](../CT160_R30_CONTRACT_INPUT_SELECTION.md)
+显式将C1设计选择改为[完整r30](BLUEPRINT_INPUT_SCOPE.md)，差异/后继责任见
+[输入差异](R30_INPUT_DELTA.md)；[C2既有来源图](ATOMIC_TRACE.md)和以下C3机器模型仍
+按其原r29输入解释，不能因新C1选择而改标。r30全源分解/重定位及实际producer/
+source/current证明尚未交付，C2/U2/C3及[收口板](CONTRACT_CLOSEOUT.md)C4–C7保持开放。
 
-## 当前声明候选与内部直接闭包
+## 当前设计选择与既有候选的边界
 
-[CT159](../CT159_R30_BLUEPRINT_ACCEPTANCE.md)已正式接受完整r30架构：先分别完成精确
-身份/路径发行，再发行独立接受记录；当前/无Git实际接受消费通过、31项负例按原因
-拒绝。当前架构选择及包外信任以[STATUS](../../STATUS.md)为准；本页、C1及全部当前
-Contract字节/锁仍r29，不自动消费r30或把原来源pending改成已认证。
+r30已明确两Grant的BP03 producer、独立key/current及计划身份创建顺序；C1选择只
+分派设计义务，实际[Environment binding](../../spec/contract/source_inputs/assessment_environment/source_binding.json)
+与[loader](../../spec/contract/source_inputs/assessment_environment/run.py)仍严格锁r29，
+两个Grant在该实现中仍是原type未解析source/身份形态，未认证/unresolved。不能只
+改issuer标签或revision常量跳过新来源/字段/时态/consumer/case；也不能把“该旧
+实现producer未定”误读为r30规范仍未分配。原来源审计见[Grant审计](GRANT_AUTHORITY.md)。
 
-[CT158](../CT158_GRANT_AUTHORITY_BLUEPRINT_CANDIDATE.md)的候选来源核对与方案见
-[审计](GRANT_AUTHORITY.md)。两Grant在r30已有明确producer/current/计划target规则，
-但当前r29 Contract refs仍保持未解析issuer/身份。后继须独立完成完整r30输入选择、
-义务/依赖差异及迁移证明，再分别派发producer/source/current机器编码与实际消费；
-真实actor/issuer认证/current/完整closure、Approval-use/Credential及C2/U2/C3仍开放。
+下一片先对r30 BP03两Grant增量逐叶追溯，明确BP01 planned proposal/实际创建绑定、
+商业issuer-current及其他原owner source和阶段证明；之后另派机器消息/producer/
+current/消费实现。Approval-use原子key、Credential、Memory/Provider及C3完整闭包
+未因本片关闭。下述CT151–157的编码/测试范围仍为各自原r29快照，不是r30通过结果。
+
+## 已验证的原r29有限接口
 
 [CT157](../CT157_OPERATION_AUTHORIZATION_CONSUMPTION.md)已接受未发行的独立最终
 授权Request/Decision/ReadQuery/ReadCandidate；完整消费、source/原cut、actor/action/

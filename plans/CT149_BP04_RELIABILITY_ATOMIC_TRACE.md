@@ -70,6 +70,17 @@ future TF00实验前声明及后验非权威报告不属RP profile issuer，报�
 引用及当前独立collection/handling分开；撤销后迟到知识依法保留，不恢复effect权限。
 所有C3项按本项真实source/consumer逐条路由，不默认扇出五面。Scope/源/白名单保持。
 
+第二轮同范围澄清：事件consumer在预读阶段仅选择已知stream/cut/cursor等请求边界；
+实际event的source identity/revision/Digest、payload/projection/retention在读取后逐项核
+绑定，不能预存未来事件。`surfaces=none`仅作为Repository的无运行时Contract consumer
+标记，用于future TF00/App非平台实验/技术比较；不是新A/B面或平台N/A，不删除任何
+真正Contract义务。其followup是独立TF00/App计划，非必须执行的C6平台case。总66条
+case设计中区分56领域case要求与10非平台实验case要求，均未执行。验证扩展核此
+标记/分类/反查，旧表不迁移；失败族按本族实际面，通用counterparts才条件性多域。
+运维按每operation实际声明的affected authorities逐type验证；B17仅程序面，不能
+默认只资源B15，也不能由未列downstream推N/A。C3必须建立每实际affected consumer
+映射（如Budget账本为B12），未知/缺映射或任一required水位未证即阻本操作收敛/复用。
+
 ## Non-goals
 
 不改Blueprint、机器Contract候选、Application、tools/锁、AGENTS、C1三声明或旧分区。
@@ -114,7 +125,7 @@ append/CAS或phase/outcome混同、隐式跨owner事务/global snapshot、未知
 交C3核，不从不明输入选择语义owner。此前七域未决保持。偏差、验证与review结论
 交付时记录；BP05 240、C2/U2、C3–C7及Application仍开放。
 
-当前342源已处置（192 mapped／135 metadata／15 context），815追溯行含65待执行case。
+当前342源已处置（192 mapped／135 metadata／15 context），818追溯行含66待执行case（56领域／10非平台实验）。
 4来源映射、8可信source proof、5阶段适用性待C3核，物理write前置及既有缺口保持。
 当前/17文件无Git精确r29与工具环境检查各退出0，十路径/格式/源span/双向图/240
 pending及此前十七文件/七域反查/历史tail保持检查通过，git diff --check通过；精确
@@ -124,3 +135,8 @@ pending及此前十七文件/七域反查/历史tail保持检查通过，git dif
 载体与阶段、late知识与新effect current、delivery动态guard和C3逐项路由。proposal
 授权bounds是供BP03评估的本次参数，不预存将产生的授权。四CSV图更新后815行，
 342源/65case和4/8/5待核、240 pending保持；修正版精确双审/实际Git交付待完成。
+
+第一轮复审authority 0/2/0、semantic 0/0/0，尚未满足双审；具体事件预读/后读及
+failure-family/TF00/operability路由反证优先，已第二轮集中修正。当前818行与66case
+分类明确，新增Budget affected水位单项反例；342源、4/8/5待核及240 pending保持。
+修正版图/格式/角色/阶段/none限定与逐族路由检查通过，精确最终组合审查仍待完成。

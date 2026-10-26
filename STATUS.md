@@ -1,7 +1,7 @@
 # Veronica 项目状态
 
 [CT149 BP04可靠性与执行边界原子追溯](plans/CT149_BP04_RELIABILITY_ATOMIC_TRACE.md)
-`in_progress / bp04-atomic-trace`：342源单位已处置／815追溯行，含65待执行case要求；4项producer/source、8项source proof、5项阶段适用性仍待C3核。append/current、本地原子事务及Resource–Dispatch–endpoint边界分别追溯；仅C2文档/CSV，物理write前置保持。十路径/来源图检查通过；首轮类型/阶段/历史知识与路由finding已集中修正，修正版精确双审待完成，此前七分区保持，余BP05 240源pending，C2/U2开放。
+`in_progress / bp04-atomic-trace`：342源单位已处置／818追溯行，含66待执行case要求（56领域／10非平台实验）；4项producer/source、8项source proof、5项阶段适用性仍待C3核。append/current、本地原子事务及Resource–Dispatch–endpoint边界分别追溯；仅C2文档/CSV，物理write前置保持。十路径/来源图检查通过；两轮类型/阶段/历史知识与实际路由finding已集中修正，修正版精确双审待完成，此前七分区保持，余BP05 240源pending，C2/U2开放。
 
 [CT148 BP03R3内容安全原子追溯](plans/CT148_BP03R3_CONTENT_SAFETY_ATOMIC_TRACE.md)
 `accepted / bp03r3-atomic-baseline`：243源单位已处置／890追溯行，含30待执行case要求；九producer/source、四source proof与一phase DAG仍待C3核。十路径／来源图、当前及独立无Git精确r29与工具检查通过；分类字段和实际动作消费路由集中修正后精确独立双审各0/0/0，C1／此前六分区及历史状态保持。仅接受本片，C2/U2开放，余BP04/BP05 582源单位pending。最终状态复核／实际Git同步分别核对。
@@ -40,7 +40,7 @@
 |---|---|---|
 | Blueprint | r29完整15成员／60ADR已接受，精确信任绑定仍见下方专节 | 后继按精确输入消费，不把候选旧锁自动升级 |
 | Contract声明 | [声明](plans/contract_foundation/CONTRACT_DECLARATION.md)、[110项处置](plans/contract_foundation/CANDIDATE_DISPOSITION.md)、[完整源](plans/contract_foundation/BLUEPRINT_INPUT_SCOPE.md)设计已接受 | C2原子追溯→C3规范边／C4迁移→C5闭包→C6完整Conformance→C7实际Gate |
-| C2追溯 | [各域基线及全域待办](plans/contract_foundation/ATOMIC_TRACE.md)：BP01的248单位／1,105行已接受；BP00的796单位／1,093行已接受（仅本片），BP02的395单位／996行已接受（仅本片）；BP03基础220单位／528行已接受（仅本片）；R1的181单位／579行已接受（仅本片）；R2的148单位／680行已接受（仅本片）；R3的243单位／890行已接受（仅本片）；BP04的342单位／815行待审，其余BP05 240单位pending；全域仍in_progress | 下一BP05，U2保持；Memory具体writer返BP01 |
+| C2追溯 | [各域基线及全域待办](plans/contract_foundation/ATOMIC_TRACE.md)：BP01的248单位／1,105行已接受；BP00的796单位／1,093行已接受（仅本片），BP02的395单位／996行已接受（仅本片）；BP03基础220单位／528行已接受（仅本片）；R1的181单位／579行已接受（仅本片）；R2的148单位／680行已接受（仅本片）；R3的243单位／890行已接受（仅本片）；BP04的342单位／818行待审，其余BP05 240单位pending；全域仍in_progress | 下一BP05，U2保持；Memory具体writer返BP01 |
 | Contract候选实现 | 110有限目录及原范围测试；CT56旧55目录／457文件装配保持 | 选择不是r29代码等价或最终成员发行，不累加局部pass |
 | Application | 尚无已通过的输入锁／组件基线 | 可先做Repository规划；实际锁须精确passed ContractArtifactGate，baseline／integration按顺序 |
 | 真实平台／生产 | 仍为有限reference与Fixture，未形成真实集成或生产批准 | 真实issuer／持久事务／物理执行／独立实现与各适用Gate分别兑现 |

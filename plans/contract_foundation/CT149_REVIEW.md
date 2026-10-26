@@ -3,8 +3,8 @@
 ## 实际范围与交付
 
 [CT149计划](../CT149_BP04_RELIABILITY_ATOMIC_TRACE.md)限定十路径，主会话唯一writer。
-342源＝member08 97＋11ADR 245，192 mapped／135 metadata／15 context；815行含65
-待执行case。逐源与29面BP04独立反查保持七旧域，BP05 240 pending；所有实现列为
+342源＝member08 97＋11ADR 245，192 mapped／135 metadata／15 context；818行含66
+待执行case（56领域／10非平台实验）。逐源与29面BP04独立反查保持七旧域，BP05 240 pending；所有实现列为
 none/definition_gap，源分解不代表代码已实现、机器通过或物理前置已兑现。
 
 append/current/type/phase分开，source/Outbox、publication、Inbox及consumer本地事务
@@ -53,3 +53,17 @@ read/handling可观察unknown历史；cleanup不需恢复正Lease，migration按
 重建四CSV后815行，342处置/65case/4来源/8proof/5phase/240 pending保持。新增单fault
 oracle与角色/阶段/current/历史/逐项路由回归检查；修正版精确双审待完成。旧结果未记
 通过，没有跑组件/Conformance/Gate或声称physical proof。
+
+## 第二轮集中修正
+
+第一轮复审authority为0/2/0未接受，semantic为0/0/0接受；独立结论不抵消具体反证。
+后续按authority反例继续同范围修：首次订阅只需已知stream/cut/cursor等参数，读取后
+再绑定/校验实际event/source/Digest/projection，sourcecut实际取得后另核。32项future
+TF00/App非平台行以surfaces=none明确无运行时Contract consumer，followup独立非权威
+实验/技术准入，不作为C6/Gate已执行或必跑要求；没有新增A/B表面或平台N/A豁免。
+failure-family逐实际consumer路由，运维的affected集合逐operation/type条件映射，B17
+只程序面，Budget ledger例有B12独立水位反例；未知mapping仍阻收敛/复用。
+
+组合为342源／818行／66未执行case（56领域、10非平台实验）；4/8/5待核和BP05 240
+pending保持。两轮仅修同范围角色/阶段/路由，不扩大架构。定向检查核预读/后读分离、
+none限定用途、case分类、逐族路由与Budget affected水位反例；最终精确双审待完成。

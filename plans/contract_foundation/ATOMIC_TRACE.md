@@ -31,7 +31,7 @@ typed operation允许关系及完整禁边差集的要求；不能将这些不�
 | BP03R1 member05／3ADR | 181单位已接受：129 mapped、51 metadata、1 context；579追溯行含28待执行case要求，修正精确双审各0/0/0 | 三个producer/source及shared carrier因果适用性待C3核，不补owner或未来决定 |
 | BP03R2 member06／4ADR | 148单位已接受：95 mapped、51 metadata、2 context；680追溯行含37待执行case要求，修正精确双审各0/0/0 | 四producer/source、profile/物理coverage来源及首发/阶段适用性待C3核，不补writer或未来输出 |
 | BP03R3 member07／4ADR | 243单位已接受：174 mapped、62 metadata、7 context；890行含30待执行case，修正版精确双审各0/0/0 | 九producer/source、四source proof与一phase DAG待C3核，不补issuer或未来输出 |
-| BP04 member08／11ADR | 342单位已处置：192 mapped、135 metadata、15 context；815行含65待执行case，精确审查待完成 | 4来源映射、8source proof、5阶段适用性待C3核，物理write前置保持 |
+| BP04 member08／11ADR | 342单位已处置：192 mapped、135 metadata、15 context；818行含66待执行case（56领域／10非平台实验），精确审查待完成 | 4来源映射、8source proof、5阶段适用性待C3核，物理write前置保持 |
 | BP05 | 240源单位pending | 独立分解Witness／Gate／freeze／后继成熟度及适用性，不由本片代发 |
 
 其余共240单位尚待处理，包含结构／metadata，不能称为240项未实现功能。全域
@@ -83,6 +83,9 @@ publication intent、Handoff wait或首次ownership都不能被要求在该首�
 一项字段绑定／条件／禁止为一行，多个事务输出分别追溯，另有共同提交／失败无写入
 不变量。原成员与ADR的相同语义以多来源关联；source引用是联合语义追溯，不代替
 机器proof。surface使用C1 A/B标签；每个原事实仍归accepted owner，不按路由合并writer。
+仅future TF00/App非平台实验/技术比较使用Repository标记`surfaces=none`，表示无运行时
+Contract consumer，不是新A/B面或平台N/A。此类行仍有完整source关联，明确followup
+独立非权威实验计划，不进29面反查，也不能当C6/Gate必跑或passed。
 
 Conversation身份／可见性record与message author/actor按其各自载体生成／校验，首次
 创建不要求Conversation current已存在；命令idempotency/payload是本次命令参数。
@@ -112,7 +115,7 @@ parent／direct-child关系计算，resume的ready／waiting分支另受原wait�
 ## BP04 可靠性、运维与受保护实际执行边界
 
 本片342源单位＝member08 97＋11ADR 245（依序24/23/24/23/24/23/23/23/24/12/22），
-192 mapped／135 metadata／15 context；815追溯行含65待执行case，精确审查待完成。
+192 mapped／135 metadata／15 context；818追溯行含66待执行case（56领域／10非平台实验），精确审查待完成。
 仅C2逐源分解，case/组件/Conformance/Gate/真实派发/性能均未执行，未提升平台成熟度。
 
 append-only按原identity/Digest/幂等保不可变历史，samepayload重放同fact、异payload
@@ -204,6 +207,16 @@ C3各来源映射/proof/phase逐项映射其实际component consumer：Resource 
 RP policy只B16，accounting应用水位B11/B12，delivery closure B10/B15，event/operability
 源及consumer B16/B17/B18，observation/export B13/B17；通用append/when-versioned才
 按各type条件关联多域，不默认统一五面。既有4/8/5待核及物理write前置保持。
+
+第二轮将consumer预读参数限已知stream/cut/cursor/idempotency（确有此要求时），实际
+event source/revision/Digest、payload/projection/retention在读取后逐item核绑定，不向首次
+订阅请求强加未来值。C3再核需要持久consumer fact或producer自身position的原owner/
+type/phase。8个failure-family逐实际consumer路由，通用counterparts按type条件跨域；
+TF00/App的32非平台行明确`surfaces=none`且followup不转C6或Gate。当前66个case要求
+拆为56领域行为要求与10未来TF00实验case；均未执行，不等于唯一测试数量。
+运维proof按每operation声明完整affected集合，B17仅程序面；每个实际domain均须C3
+映射到原consumer，Budget账本例须B12、Resource才B15，其他域各归原owner。unknown
+映射或任一required水位未证阻partial操作收敛/reuse/promotion，不因未列面就猜N/A。
 
 反查按实际B09/B12/B15/B16/B17及其consumer与A02/A03/A04/A05/A07/A08条件性入口，
 不将全BP04强加每请求，不给A01/A06新增无源前置。旧七分区反查保持，29面仍只是

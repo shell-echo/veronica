@@ -1,6 +1,7 @@
 # 当前 C2 各域分解基线与源待办
 
-当前BP03R3由[CT148计划](../CT148_BP03R3_CONTENT_SAFETY_ATOMIC_TRACE.md)管理，`accepted / bp03r3-atomic-baseline`；
+当前BP04由[CT149计划](../CT149_BP04_RELIABILITY_ATOMIC_TRACE.md)管理，`in_progress / bp04-atomic-trace`；
+BP03R3由[CT148计划](../CT148_BP03R3_CONTENT_SAFETY_ATOMIC_TRACE.md)管理，`accepted / bp03r3-atomic-baseline`；
 BP03R2由[CT147计划](../CT147_BP03R2_PRIVACY_LIFECYCLE_ATOMIC_TRACE.md)管理，`accepted / bp03r2-atomic-baseline`；
 [CT146计划](../CT146_BP03R1_ACCOUNTING_ATOMIC_TRACE.md)保留已接受R1范围；
 [CT145计划](../CT145_BP03_CORE_ATOMIC_TRACE.md)保留已接受BP03基础范围；
@@ -30,18 +31,19 @@ typed operation允许关系及完整禁边差集的要求；不能将这些不�
 | BP03R1 member05／3ADR | 181单位已接受：129 mapped、51 metadata、1 context；579追溯行含28待执行case要求，修正精确双审各0/0/0 | 三个producer/source及shared carrier因果适用性待C3核，不补owner或未来决定 |
 | BP03R2 member06／4ADR | 148单位已接受：95 mapped、51 metadata、2 context；680追溯行含37待执行case要求，修正精确双审各0/0/0 | 四producer/source、profile/物理coverage来源及首发/阶段适用性待C3核，不补writer或未来输出 |
 | BP03R3 member07／4ADR | 243单位已接受：174 mapped、62 metadata、7 context；890行含30待执行case，修正版精确双审各0/0/0 | 九producer/source、四source proof与一phase DAG待C3核，不补issuer或未来输出 |
-| BP04/BP05 | 582源单位pending | 分清publication／Inbox／Dispatch／Resource／端点及各Gate权威；逐叶分解 |
+| BP04 member08／11ADR | 342单位已处置：192 mapped、135 metadata、15 context；799行含65待执行case，精确审查待完成 | 4来源映射、8source proof、5阶段适用性待C3核，物理write前置保持 |
+| BP05 | 240源单位pending | 独立分解Witness／Gate／freeze／后继成熟度及适用性，不由本片代发 |
 
-其余共582单位尚待处理，包含结构／metadata，不能称为582项未实现功能。全域
+其余共240单位尚待处理，包含结构／metadata，不能称为240项未实现功能。全域
 义务总量尚未形成。原C2退出条件保持：全部规范源有据分解、双向关联与缺项分派完整，
-再接受C2；当前只推进已分别核验的分区。本片之后固定为BP04/BP05独立切片，
+再接受C2；当前只推进已分别核验的分区。本片之后固定为BP05独立切片，
 需要架构意义决定的行单独阻塞，不以继续追加局部功能绕开。
 
 ## 表与双向读取
 
 | 资产 | 内容与用途 |
 |---|---|
-| [source backlog](traceability/source_backlog.csv) | 全部2,813单位；BP00／BP01／BP02／BP03基础／R1／R2／R3明确处置及其余pending，完整自包含后继清单 |
+| [source backlog](traceability/source_backlog.csv) | 全部2,813单位；BP00／BP01／BP02／BP03基础／R1／R2／R3／BP04明确处置及BP05 pending，完整自包含后继清单 |
 | [BP01 source](traceability/bp01_sources.csv) | member02／10ADR的248单位与义务的正向关联、结构／上下文理由 |
 | [BP01 obligations](traceability/bp01_obligations.csv) | 独立字段／谓词／禁止／co-commit不变量和case意图，各自source、owner、consumer及后继 |
 | [BP00 source](traceability/bp00_sources.csv) | member00／member01／README／9项有效BP00 ADR及本地声明metadata共796单位的正向处置 |
@@ -56,7 +58,9 @@ typed operation允许关系及完整禁边差集的要求；不能将这些不�
 | [BP03R2 obligations](traceability/bp03r2_obligations.csv) | 分类/handling/隐私/生命周期/export原owner、字段/current、单向阶段与case；未闭合来源/证明分别记录 |
 | [BP03R3 source](traceability/bp03r3_sources.csv) | member07及四项BP03R3 ADR的243源单位与各自处置 |
 | [BP03R3 obligations](traceability/bp03r3_obligations.csv) | 四原authority、精确字段/current/type/phase、单向消费和待执行case；来源/DAG证明仍待核 |
-| [surface review](traceability/surface_review.csv) | 全部A01–A08／B00–B20逐面分别反查BP00／BP01／BP02／BP03基础／R1／R2／R3义务及仍未覆盖分区，不标任何完整表面已通过 |
+| [BP04 source](traceability/bp04_sources.csv) | member08与11项BP04 ADR的342源单位及逐源处置 |
+| [BP04 obligations](traceability/bp04_obligations.csv) | append/current、各原writer/本地事务、可靠性/运维/实际端点和未执行case，来源与阶段证明保持开放 |
+| [surface review](traceability/surface_review.csv) | 全部A01–A08／B00–B20逐面分别反查BP00／BP01／BP02／BP03基础／R1／R2／R3／BP04义务及仍未覆盖分区，不标任何完整表面已通过 |
 
 所有CSV为UTF-8／LF、标准带表头格式，多值以`|`分隔。unit／obligation本地ID仅是
 Repository行标签，不是规范identity、fact owner或新的闭合Schema。原文位置相对
@@ -104,6 +108,85 @@ case列均为**未执行的用例意图**，不是现存fixture、测试结果�
 各type有限phase域减去18行允许关系给出；record-progress必须同phase，Handoff按两事实
 parent／direct-child关系计算，resume的ready／waiting分支另受原wait义务约束。不将
 一个unlisted-edge规则复制成数百个“新义务”，C6须真正实例化并执行全部差集反例。
+
+## BP04 可靠性、运维与受保护实际执行边界
+
+本片342源单位＝member08 97＋11ADR 245（依序24/23/24/23/24/23/23/23/24/12/22），
+192 mapped／135 metadata／15 context；799追溯行含65待执行case，精确审查待完成。
+仅C2逐源分解，case/组件/Conformance/Gate/真实派发/性能均未执行，未提升平台成熟度。
+
+append-only按原identity/Digest/幂等保不可变历史，samepayload重放同fact、异payload
+冲突；不能原地改有利结果。仅原源versioned carrier首发absence、后继exact前驱/
+Digest与本key CAS/unique current；Dispatch的predecessor只在when-versioned适用。
+immutable Capacity admission与versioned reservation分开，不对全部attempt/receipt/
+event套current head或造global snapshot。实际动作独立核各type当前正向及required引用。
+
+源owner将source revision/current与Outbox本地共提交；Publication只写attempt/receipt，
+Inbox只写processing attempt；目的fact owner将final Inbox receipt、自身后继/watermark
+与所需新Outbox共同提交。首次事务输出不预存，attempt/ack不作最终claim或effect。
+commit前/后crash、response loss、同/异payload重放、scoped stream gap分别处置。
+Accounting只应用BP03R1本type合法授权A-path，Entry/水位、application entry、幂等与
+publication同事务。allowed按原type含义，不硬拒closed/opened/finalized/attested等
+合法positive，也不把Budget authorized直接当Entry许可；unknown由原权威后继收敛。
+
+Dispatch disposition三值与normalized outcome四值分开，unknown不是failed。通用retry
+三个证明分支分别可用且仍核current授权；有限cleanup one-attempt/no-resend不借该
+通用规则自动重发。Provider callback/poll protected observation→Dispatch outcome→
+BP02 semantic completion单向，migration→BP01 recovery独立；cancel/ack/userstop/
+disconnect/revoke与late actual success各保自身事实，不恢复旧资格或抹usage影响。
+
+Workspace稳定resource-use key及映射由Resource原authority决定，不由payload/config/
+Run/holder改hash绕撤销；真正remap/reuse须同scope显式后继并清旧fence/effect义务。
+pending提bounds，BP04原源核current/absence后分配Lease/holder Binding；原BP01 active/
+work与BP04 use各局部序列化，非global snapshot。allocation失败激活仍有orphan。
+负面Lease只止new use，不证明旧holder物理quiescent。实际端点核authenticated holder/
+Run ownership/resource scope/gen/token并对effect/fence单调排序，cover所有capable
+endpoint；partial ack/coordinator check/TTL/缓存journal不作全scope proof。
+
+cleanup只retirement资源/其access，不改Workspace content/head/writer或恢复正Lease。
+现有attempt/current→BP03 proposed Binding授权→Resource-issued Binding→独立最终
+BP03 effect授权→Resource admission→Dispatch claim→实际endpoint为各局部序列点。
+Binding/admission各提交自身fact/claim/幂等/publication；完整command、actor/endpoint/
+scope/currentnegative Lease/fence及BP02 governed route贯穿。所需来源不能N/A/private
+direct route替代；本次future输出不预存。Dispatch在任何可能call前耐久claim与至少
+possibly-dispatched/unknown知识，exact replay只返历史，改identity/配置不能第二发。
+durable acceptance不等于effect，late观测保原command/accepted fence/producer/sequence/
+bytes和独立collection/auth/handling。cleanup observation原producer归属待C3，不一概
+指定为Provider Convergence。Dispatch写知识，Resource写cleanup后继；ack/acceptance/
+success不独自结orphan/absence/reuse。缺producer认证、耐久claim、全endpoint覆盖与
+effect-fence排序证明时真实write profile保持阻断，Repository接受/模拟不能解除。
+
+Provider只写原callback/poll、物理delivery、migration；exactArtifact/chunk/receiptchain/
+cursor/current授权分别核。samepayload range duplicate只幂等解析，缺/冲突/乱序/重叠
+不成final closure，运输完成不发BP02资格或semantic completion。Migration only exact
+succeeded可进BP01 recovery，旧新token不得同时operate，unknown不猜target可恢复。
+Capacity all-required-buckets原子reserve，attach/renew/release/expire/revoke按其current
+前驱，不与bucket policy头混合；release不擦measured use，不替Budget/Lease/授权。
+
+PlatformEvent只投影已owned source，EV管envelope/append/stream规则不改payload含义。
+cursor/replay不变domain current；运维backup/restore/upgrade/rotation/migration/drain/
+rollback按每affectedauthority保source/target/checkpoint/fence/result/reconcile，partial
+不全局success。OBS明确发versioned政策，每producer仅本stream；model字段可选，
+真实export先消费R2 current redaction/retention/no-export。backend失败隔离，telemetry
+只投影原usage，不改execution/账务；延迟分interval，不假设global clock。
+
+ReliabilityProfile明确RP原issuer、current/精确scope及satisfied/not_satisfied/unknown，
+未知measurement无positive；不替model/product质量、部署或生产readiness。T1–T7仅
+未运行的技术假设，能veto候选，不能选型/新发架构/Gate/正式支持或成熟度。
+
+4项producer/source待核：Resource policy、Capacity bucket policy revisions、Backpressure/
+shedding/fairness policies、ReliabilityProfile policy input；各原decision/profile issuer
+已明不误列失配。8项source proof是原physical/transport/Provider producer、stablekey/
+ownership源、完整endpoint/effect/fence/durableclaim、accounting application、水位及
+delivery closure、event/operability、observation/export和Reliability evaluation。其中
+accounting应用水位与delivery closure各为独立proof，不合并writer。5项phase proof是
+append/versioned和Dispatch组合、Accounting A-path各outcome、cleanup各阶段、Capacity
+first/attach、运维source/target/checkpoint。先C3核既有合法来源/编码，需新owner/含义
+返原Blueprint；未知只停对应positive，不能伪造Boolean/current或physical seal。
+
+反查按实际B09/B12/B15/B16/B17及其consumer与A02/A03/A04/A05/A07/A08条件性入口，
+不将全BP04强加每请求，不给A01/A06新增无源前置。旧七分区反查保持，29面仍只是
+subset。下一BP05 240源pending，C2/U2及C3–C7开放，见[CT149复核](CT149_REVIEW.md)。
 
 ## BP03R3 内容安全与实际消费边界
 
@@ -160,7 +243,7 @@ canonical/unique坏载荷拒该候选发行消费，不能只改outcome洗白；
 surface通用B14、Skill B07/B08、Artifact B10及各真实consumer分开；动作守卫逐项
 挂到实际B05/B07/B08/B09/B10/B15等执行端，consumer说明原归属；A03/A04/A05仅在
 相应实际内容消费适用，不给A01或每请求追加全域安全前置。旧六分区reverse columns保持，
-29面均只subset，下一BP04/BP05的582源pending，C2/U2仍开放。case/组件/Conformance/
+29面均只subset，当前下一BP05的240源pending，C2/U2仍开放。case/组件/Conformance/
 Gate/性能未执行，具体核验与审查见[CT148复核](CT148_REVIEW.md)。
 
 ## BP03R2 隐私、处理与生命周期边界
@@ -234,7 +317,7 @@ metadata-only不独自证明匿名/脱敏/可export。阶段适用性未知不�
 通用规则B13、Conversation/Memory专条B06及相关实际consumer，export/transform/
 restore按专条关联；不默认覆盖所有A/B面，不给A01 create追加R2全域前置。case在
 该type真实required发行/消费/动作边界失败，不能把后验proof作为前序动作前置。
-当前其余582源、C2/U2及C3–C7开放；case/组件/Conformance/Gate未执行，见[CT147复核](CT147_REVIEW.md)。
+当前其余BP05 240源、C2/U2及C3–C7开放；case/组件/Conformance/Gate未执行，见[CT147复核](CT147_REVIEW.md)。
 
 ## BP03R1 技术账务边界与剩余证明
 

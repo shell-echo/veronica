@@ -3,9 +3,9 @@
 [CT149 BP04可靠性与执行边界原子追溯](CT149_BP04_RELIABILITY_ATOMIC_TRACE.md)
 `in_progress / bp04-atomic-trace`：独立分解member08与11ADR共342源单位，核原writer/
 append-current/局部事务与真实consumer、Resource–Dispatch–endpoint物理边界；此前
-七分区保持，后继BP05 240源仍pending。192 mapped／135 metadata／15 context、799行
-含65待执行case；4来源映射/8可信source proof/5阶段适用性待C3。验证、精确双审和
-实际Git同步待完成，C2/U2保持。
+七分区保持，后继BP05 240源仍pending。192 mapped／135 metadata／15 context、815行
+含65待执行case；4来源映射/8可信source proof/5阶段适用性待C3。首轮类型/阶段/历史知识与路由finding集中修正，
+十路径/来源图检查通过，修正版精确双审与实际Git同步待完成，C2/U2保持。
 
 [CT148 BP03R3内容安全原子追溯](CT148_BP03R3_CONTENT_SAFETY_ATOMIC_TRACE.md)
 `accepted / bp03r3-atomic-baseline`：243源单位／890追溯行与29面R3 subset已接受，

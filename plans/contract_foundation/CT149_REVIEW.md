@@ -3,7 +3,7 @@
 ## 实际范围与交付
 
 [CT149计划](../CT149_BP04_RELIABILITY_ATOMIC_TRACE.md)限定十路径，主会话唯一writer。
-342源＝member08 97＋11ADR 245，192 mapped／135 metadata／15 context；799行含65
+342源＝member08 97＋11ADR 245，192 mapped／135 metadata／15 context；815行含65
 待执行case。逐源与29面BP04独立反查保持七旧域，BP05 240 pending；所有实现列为
 none/definition_gap，源分解不代表代码已实现、机器通过或物理前置已兑现。
 
@@ -40,3 +40,16 @@ read/handling可观察unknown历史；cleanup不需恢复正Lease，migration按
 输入/Scope/白名单未漂移；实质双审通过后冻结四CSV，仅六Markdown状态收口并审
 精确最终提交，非强推送与真实remote一致/命令和SSH结束另核。C2/U2与C3–C7开放，
 下一BP05 240源独立计划，不按源或追溯行数推功能完成率。
+
+## 首轮独立审查与集中修正
+
+首轮authority/semantic均P1/P2/P3=0/5/0，不接受，结构通过不抵消语义finding。按源
+集中修正请求/consumer输入与发行record错置、TF00实验角色与前置/后验阶段、cleanup
+历史知识与new-attempt current、delivery新effect current/late receipt、C3项实际反向路由。
+请求不自发fact、Event不预存consumer cursor、TF00不成为RP issuer；新动作current
+收紧且晚到知识依法保留，未删原mandatory route或恢复旧权限。proposal的授权bounds
+按本次参数给BP03评估，不预存future Binding-creation/final effect授权。
+
+重建四CSV后815行，342处置/65case/4来源/8proof/5phase/240 pending保持。新增单fault
+oracle与角色/阶段/current/历史/逐项路由回归检查；修正版精确双审待完成。旧结果未记
+通过，没有跑组件/Conformance/Gate或声称physical proof。

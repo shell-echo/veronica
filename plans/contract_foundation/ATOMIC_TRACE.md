@@ -31,7 +31,7 @@ typed operation允许关系及完整禁边差集的要求；不能将这些不�
 | BP03R1 member05／3ADR | 181单位已接受：129 mapped、51 metadata、1 context；579追溯行含28待执行case要求，修正精确双审各0/0/0 | 三个producer/source及shared carrier因果适用性待C3核，不补owner或未来决定 |
 | BP03R2 member06／4ADR | 148单位已接受：95 mapped、51 metadata、2 context；680追溯行含37待执行case要求，修正精确双审各0/0/0 | 四producer/source、profile/物理coverage来源及首发/阶段适用性待C3核，不补writer或未来输出 |
 | BP03R3 member07／4ADR | 243单位已接受：174 mapped、62 metadata、7 context；890行含30待执行case，修正版精确双审各0/0/0 | 九producer/source、四source proof与一phase DAG待C3核，不补issuer或未来输出 |
-| BP04 member08／11ADR | 342单位已处置：192 mapped、135 metadata、15 context；799行含65待执行case，精确审查待完成 | 4来源映射、8source proof、5阶段适用性待C3核，物理write前置保持 |
+| BP04 member08／11ADR | 342单位已处置：192 mapped、135 metadata、15 context；815行含65待执行case，精确审查待完成 | 4来源映射、8source proof、5阶段适用性待C3核，物理write前置保持 |
 | BP05 | 240源单位pending | 独立分解Witness／Gate／freeze／后继成熟度及适用性，不由本片代发 |
 
 其余共240单位尚待处理，包含结构／metadata，不能称为240项未实现功能。全域
@@ -112,7 +112,7 @@ parent／direct-child关系计算，resume的ready／waiting分支另受原wait�
 ## BP04 可靠性、运维与受保护实际执行边界
 
 本片342源单位＝member08 97＋11ADR 245（依序24/23/24/23/24/23/23/23/24/12/22），
-192 mapped／135 metadata／15 context；799追溯行含65待执行case，精确审查待完成。
+192 mapped／135 metadata／15 context；815追溯行含65待执行case，精确审查待完成。
 仅C2逐源分解，case/组件/Conformance/Gate/真实派发/性能均未执行，未提升平台成熟度。
 
 append-only按原identity/Digest/幂等保不可变历史，samepayload重放同fact、异payload
@@ -183,6 +183,27 @@ accounting应用水位与delivery closure各为独立proof，不合并writer。5
 append/versioned和Dispatch组合、Accounting A-path各outcome、cleanup各阶段、Capacity
 first/attach、运维source/target/checkpoint。先C3核既有合法来源/编码，需新owner/含义
 返原Blueprint；未知只停对应positive，不能伪造Boolean/current或physical seal。
+
+
+首轮同范围修正后：新Binding/admission/attempt仍完整核当次BP02 route/eligibility/current；
+既有attempt disposition/outcome保留原route identity/revision/Digest/当时cut，独立核当前
+collection/auth/handling并保drift知识，不要求旧positive route复活，不重发或再准入。
+DeliveryAttempt/Receipt保原admitted cut的auth/handling引用；每次新send/chunk/resume
+独立核BP02 unique current eligibility、BP03 auth及R2 Handling，任何一项失效即止新effect。
+晚到合法physical receipt仍依法归档，不要求旧effect许可复活，也不授下一chunk。
+
+Capacity请求仅本次参数，Capacity核消费并只发admission/reservation，不新发Request fact。
+Event append绑定原source/stream及producer侧字段，不预存未来consumer cursor；实际读取/
+订阅/replay另绑自身stream/sourcecut/cursor等参数并核现场一致性/合法read handling。
+若后继要持久consumer fact或producer自身event position，C3先核原owner/type/phase，不
+通过一个cursor字段合并writer。future TF00实验有独立非权威计划/执行责任，非RP issuer；
+先声明环境/方法/预期/否决/stop/cleanup参数，执行后保留实际非权威报告，报告不作自身
+发行前置。RP仍只原profile/evaluation边界，技术选择归后继获授权App。
+
+C3各来源映射/proof/phase逐项映射其实际component consumer：Resource policy只B15，
+RP policy只B16，accounting应用水位B11/B12，delivery closure B10/B15，event/operability
+源及consumer B16/B17/B18，observation/export B13/B17；通用append/when-versioned才
+按各type条件关联多域，不默认统一五面。既有4/8/5待核及物理write前置保持。
 
 反查按实际B09/B12/B15/B16/B17及其consumer与A02/A03/A04/A05/A07/A08条件性入口，
 不将全BP04强加每请求，不给A01/A06新增无源前置。旧七分区反查保持，29面仍只是

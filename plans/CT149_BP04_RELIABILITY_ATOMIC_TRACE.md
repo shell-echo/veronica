@@ -61,6 +61,15 @@ member04的当前BP03与cleanup授权、member05的各type账务、member06/07�
 后继技术候选，不能代原源权威/物理证明。本片不引依赖、不重复造通用实现或新增
 ProjectControl Gate/Evidence schema，后继选型先有独立计划/版本及准入检查。
 
+## 首轮同范围修正
+
+首轮同范围修正约束：Capacity请求只作原调用参数/实际消费，不由Capacity自发请求
+fact；Event append与consumer cursor/读取现场参数分载体，不预存未来订阅位置。
+future TF00实验前声明及后验非权威报告不属RP profile issuer，报告不引用自身作前置。
+新cleanup attempt/交付/续传的现场current资格/权限，与原attempt的历史route/receipt
+引用及当前独立collection/handling分开；撤销后迟到知识依法保留，不恢复effect权限。
+所有C3项按本项真实source/consumer逐条路由，不默认扇出五面。Scope/源/白名单保持。
+
 ## Non-goals
 
 不改Blueprint、机器Contract候选、Application、tools/锁、AGENTS、C1三声明或旧分区。
@@ -105,8 +114,13 @@ append/CAS或phase/outcome混同、隐式跨owner事务/global snapshot、未知
 交C3核，不从不明输入选择语义owner。此前七域未决保持。偏差、验证与review结论
 交付时记录；BP05 240、C2/U2、C3–C7及Application仍开放。
 
-当前342源已处置（192 mapped／135 metadata／15 context），799追溯行含65待执行case。
+当前342源已处置（192 mapped／135 metadata／15 context），815追溯行含65待执行case。
 4来源映射、8可信source proof、5阶段适用性待C3核，物理write前置及既有缺口保持。
 当前/17文件无Git精确r29与工具环境检查各退出0，十路径/格式/源span/双向图/240
 pending及此前十七文件/七域反查/历史tail保持检查通过，git diff --check通过；精确
 独立双审及Git交付待完成，不把来源表或Repository接受当物理proof或成熟度。
+
+首轮独立authority/semantic各0/5/0，未接受；按同范围约束集中修正请求/consumer/实验
+载体与阶段、late知识与新effect current、delivery动态guard和C3逐项路由。proposal
+授权bounds是供BP03评估的本次参数，不预存将产生的授权。四CSV图更新后815行，
+342源/65case和4/8/5待核、240 pending保持；修正版精确双审/实际Git交付待完成。

@@ -1,9 +1,12 @@
 # Veronica 项目状态
 
 [CT157 最终操作授权消费前置](plans/CT157_OPERATION_AUTHORIZATION_CONSUMPTION.md)
-`in_progress / operation-authorization-consumption`：独立最终授权候选与Handling/完整
-读取消费绑定及解析前置待补。实际actor认证、Grant/route/适用性、当前来源及最终
-权限仍未证，不据候选authorized报告开启受保护读取或提升C3整体。
+`accepted / operation-authorization-consumption-baseline`：独立授权请求/决定/current
+候选已接入完整消费/精确Handling绑定及缺失/负面/未知解析前置。当前178/178、
+无Git178/178、精确r29/前后工具及二十二路径检查通过，修正版实质双审各0/0/0，
+十六接口冻结。两级Grant保未解析原来源/身份形态，不推issuer；Approval-use/上游
+Credential引用不变成实际use/Grant。所有匹配仍未认证/unresolved，真实来源/current/
+适用性/授权及C2/U2/C3整体/C4–C7开放，最终状态复核与实际Git同步分别核对。
 
 [CT156 DataHandlingDecision消费前置](plans/CT156_DATA_HANDLING_CONSUMPTION.md)
 `accepted / data-handling-consumption-baseline`：独立预期basis、handling内容/当前读取
@@ -99,7 +102,7 @@ C4–C7开放。最终状态复核与真实Git同步分别核对。
 | Blueprint | r29完整15成员／60ADR已接受，精确信任绑定仍见下方专节 | 后继按精确输入消费，不把候选旧锁自动升级 |
 | Contract声明 | [声明](plans/contract_foundation/CONTRACT_DECLARATION.md)、[110项处置](plans/contract_foundation/CANDIDATE_DISPOSITION.md)、[完整源](plans/contract_foundation/BLUEPRINT_INPUT_SCOPE.md)设计已接受 | C2原子追溯→C3规范边／C4迁移→C5闭包→C6完整Conformance→C7实际Gate |
 | C2追溯 | [各域基线及全域处置](plans/contract_foundation/ATOMIC_TRACE.md)：此前八分区保持；BP05的240单位／860行已接受（仅本片），含153未执行case要求。全2,813源处置、源pending=0；C2全域仍in_progress | U2的Memory6／Provider3／approval-use owner/key仍须原owner恢复；下一C3 typed source/current/phase及必要Blueprint澄清 |
-| C3来源接口 | [Environment边界](plans/contract_foundation/SOURCE_INPUTS.md)：声明/已声明直接闭包、Contract原生cut/原owner读取候选、显式读取上下文及独立handling候选绑定/解析前置已接受；结果仍未认证且无正向source结论 | 真实issuer/reader/actor认证、分类/策略/registry及handling真实来源、独立最终授权、当前合法读取、实际required/传递闭包及其他typed cut待证 |
+| C3来源接口 | [Environment边界](plans/contract_foundation/SOURCE_INPUTS.md)：声明/已声明直接闭包、Contract原生cut/原owner读取候选、显式读取上下文及独立handling/最终授权候选绑定/解析前置已接受；结果仍未认证且无正向source结论 | 真实issuer/reader/actor认证、分类/策略/registry及handling真实来源、最终授权的真实来源/当前合法读取、实际required/传递闭包及其他typed cut待证 |
 | Contract候选实现 | 110有限目录及原范围测试；CT56旧55目录／457文件装配保持 | 选择不是r29代码等价或最终成员发行，不累加局部pass |
 | Application | 尚无已通过的输入锁／组件基线 | 可先做Repository规划；实际锁须精确passed ContractArtifactGate，baseline／integration按顺序 |
 | 真实平台／生产 | 仍为有限reference与Fixture，未形成真实集成或生产批准 | 真实issuer／持久事务／物理执行／独立实现与各适用Gate分别兑现 |

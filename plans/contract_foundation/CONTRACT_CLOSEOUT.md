@@ -178,9 +178,12 @@ Evaluation是freeze后readiness输入，不改为freeze前置。部署、生产r
 
 ## 当前执行规则和剩余风险
 
-[CT157](../CT157_OPERATION_AUTHORIZATION_CONSUMPTION.md)独立最终授权与Handling消费
-绑定正在实施。先核原BP03维度与原owner，不把读取视为自动免Grant/route/Approval/
-Credential；引用/当前报告仅候选，真实来源/适用性/收缩和执行仍未证。C3整体保持。
+[CT157](../CT157_OPERATION_AUTHORIZATION_CONSUMPTION.md)有限独立最终授权候选及
+Handling/完整消费绑定已接受，缺失/负面/未知在native解析前停止。当前/无Git各
+178/178、精确r29/前后工具与二十二路径检查通过，修正版实质双审各0/0/0，十六
+接口冻结。不从OAD选择两级Grant issuer，不给Approval-use选writer/key，不以
+CredentialGrant反向授权；引用/current报告仅候选，真实来源/适用性/收缩、原子use/
+当前权限及C2/U2/C3整体/C4–C7仍未证。最终状态精确复核与实际Git同步分别核对。
 
 [CT156](../CT156_DATA_HANDLING_CONSUMPTION.md)有限独立handling basis/内容/当前读取
 候选及Contract消费绑定已接受，缺失/负面/未知和ArtifactScan两必需上游缺失均先于

@@ -1,9 +1,11 @@
 # 实施切片计划索引
 
 [CT157 最终操作授权消费前置](CT157_OPERATION_AUTHORIZATION_CONSUMPTION.md)
-`in_progress / operation-authorization-consumption`：先核原BP03输入/维度及实际consumer，
-补独立授权请求/内容/current候选与精确Handling绑定，缺失/负面/未知先于内容解析。
-只验未认证候选，不假定读取免Grant/Approval/Credential或实际授权，C3整体仍开放。
+`accepted / operation-authorization-consumption-baseline`：四消息/三路独立输入已绑定
+完整消费和精确Handling，缺失/负面/未知在native解析前停止。当前178/178、无Git
+178/178、完整输入/前后工具与二十二路径检查通过，修正版实质双审各0/0/0，十六
+接口冻结。两级Grant、Approval-use及未知源保持原未解析归属/形态，不据报告或
+已给引用产生真实许可；C2/U2/C3整体/C4–C7开放，最终状态复核与Git同步另核。
 
 [CT156 DataHandlingDecision消费前置](CT156_DATA_HANDLING_CONSUMPTION.md)
 `accepted / data-handling-consumption-baseline`：独立basis、handling内容/当前读取候选

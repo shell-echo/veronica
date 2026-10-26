@@ -6,10 +6,24 @@
 
 ## 当前声明候选与内部直接闭包
 
-[CT157](../CT157_OPERATION_AUTHORIZATION_CONSUMPTION.md)推进独立最终操作授权请求/
-内容/current候选，与完整消费和精确Handling绑定。authority-input引用/current报告
-及execution scope保显式缺口，不视为原Grant/Approval/Credential/认证codec或适用性
-证明。缺失/负面/未知在内容解析前停止；最终全部匹配仍未认证，原七proof保持。
+[CT157](../CT157_OPERATION_AUTHORIZATION_CONSUMPTION.md)已接受未发行的独立最终
+授权Request/Decision/ReadQuery/ReadCandidate；完整消费、source/原cut、actor/action/
+目的/接收方/表示、phase/admission与精确Handling Ref分别绑定，不从决定自选expected。
+十三authority-input引用/当前知识槽和execution scope显式保gap/unknown，不默认N/A。
+ExecutionGrantSnapshot及独立status projection保原来源；两级WorkOrder/AgentRun Grant
+仅保原type的未解析source及身份形态，producer/issuer仍未定，不继承OAD header。
+
+Credential槽只保上游CredentialRevision原引用，不用下游Grant/GrantDecision/use反向
+授权；Approval保未解析原ApprovalUseReservation引用/3或4段原形态，不选writer/key。
+它们都不证明真实适用性、收缩、认证、时间/use或Approval原子消费/consumed successor。
+已知异角色不能冒作actor/route/policy/time/use，候选当前head/原Ref/独立请求须一致；
+缺每一路、已报拒绝/撤销/过期/失效和未知均先于native解析，reference-only不豁免。
+Auth不能修复缺失/失效Handling或原owner读取。所有匹配仍unverified/unresolved及
+原七proof，只继续调用方已有未认证bytes完整性校验，不fetch、释放材料或发真实许可。
+
+当前178/178、独立无Git178/178、精确r29/前后工具及二十二路径检查通过，修正版
+实质双审各0/0/0，十六接口冻结。只接受有限候选编码/绑定/消费前置；真实issuer/
+current/实际输入内容与闭包、Grant/Approval/Credential语义及C2/U2/C3整体/C4–C7开放。
 
 [CT156](../CT156_DATA_HANDLING_CONSUMPTION.md)已接受独立Data Handling Authority的
 HandlingRequest/basis、DataHandlingDecision内容及当前读取**未认证候选**。精确绑定

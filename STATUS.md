@@ -1,10 +1,12 @@
 # Veronica 项目状态
 
 [CT168 BP01 parent原生内容与精确引用绑定](plans/CT168_BP01_PARENT_CONTENT_BINDING.md)
-`in_progress / bp01-parent-content-binding`：已接native候选、代次/拓扑/phase与逐载体
-精确Ref/Digest及声明cut校验。第一轮修正版当前/新无Git各253通过、39受测文件/96保留输入保持；已删无据
-代次起点与历史Ref强制active cut，独立精确复审待完成。
-仍不证明真实来源/合法current、完整阶段义务或spawn，C2/U2/C3整体保持开放。
+`accepted / bp01-parent-content-binding-baseline`：原生AgentRun候选bytes已联核独立
+parent Ref/Digest、key/拓扑/phase与read/proposal/basis/child声明；代次不猜起点，
+active cuts独立声明/Gap且cut-only来源同受冲突/循环守卫。一轮修正后当前/新无Git
+各253通过，39受测文件/96输入保持，精确实质双审各0/0/0，七实质冻结/六状态
+收口。真实来源/合法current、前驱与完整阶段/criteria证明、OAD及spawn仍未证，
+原Env/r29与C2/U2/C3整体保持开放。最终状态复核与实际Git同步分别核对。
 
 [CT167 BP01 parent原生当前读取候选](plans/CT167_BP01_PARENT_CURRENT_READ.md)
 `accepted / bp01-parent-read-baseline`：BP01独立查询/own execution key-cut/head/phase

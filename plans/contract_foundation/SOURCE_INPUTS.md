@@ -13,8 +13,7 @@ source/current证明尚未交付，C2/U2/C3及[收口板](CONTRACT_CLOSEOUT.md)C
 WO/topology/full lineage/phase/outcome/前驱/decision/current refs/两代次/cuts与opaque
 criteria/publication声明，不借报告或child提案补原内容。known矛盾先于缺输入，
 前驱不依赖未来child/本次spawn来源，负面/未知不抬为真实状态。代次无固定起点，
-active cuts独立声明/Gap，cut-only source同受版本冲突/循环守卫，不冒充required覆盖。当前/新无Git各253通过，39受测文件/96原输入保持，精确双审
-待完成；真实来源/namespace、合法当前读取、前驱历史、完整阶段/criteria/required
+active cuts独立声明/Gap，cut-only source同受版本冲突/循环守卫，不冒充required覆盖。当前/新无Git各253通过，39受测文件/96原输入保持，一轮修正后精确实质双审各0/0/0，七实质冻结、只六状态收口；真实来源/namespace、合法当前读取、前驱历史、完整阶段/criteria/required
 闭包、OAD和实际spawn仍开放。原Env保持r29，C2/U2/C3整体不提升。
 
 ## r30 BP01 parent原生当前读取候选

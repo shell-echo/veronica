@@ -1,11 +1,11 @@
 # 实施切片计划索引
 
-[CT168 BP01 parent原生内容候选与精确引用绑定](CT168_BP01_PARENT_CONTENT_BINDING.md)
-`in_progress / bp01-parent-content-binding`：核原生AgentRun候选与独立Ref/Digest、
-既有拓扑/phase/read/提案/basis声明；主会话唯一writer，当前/新无Git各253通过，
-39受测文件/96原输入保持；第一轮修正已复验，删无据代次起点/历史Ref强制active
-cut，精确复审及提交推送待完成。真实认证/current/完整阶段
-义务及C2/U2/C3仍开放。
+[CT168 BP01 parent原生内容与精确引用绑定](CT168_BP01_PARENT_CONTENT_BINDING.md)
+`accepted / bp01-parent-content-binding-baseline`：native bytes/精确Ref及已给上游/
+拓扑/phase/声明来源联核已接受。代次与active cuts不混历史锚点；一轮修正后
+当前/新无Git各253通过，39受测文件/96输入保持，实质双审各0/0/0，七实质冻结、
+只六状态收口。真实认证/合法current/完整阶段与OAD/spawn、C2/U2/C3仍开放，最终
+状态复核/实际Git同步另核。
 
 [CT167 BP01 parent原生当前读取候选](CT167_BP01_PARENT_CURRENT_READ.md)
 `accepted / bp01-parent-read-baseline`：原owner scope/key/cut/head/phase知识绑定已

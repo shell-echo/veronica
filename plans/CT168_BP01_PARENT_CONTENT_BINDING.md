@@ -2,7 +2,7 @@
 
 ## 状态、输入与所有权
 
-`in_progress / bp01-parent-content-binding`。所有者授权核范围、独立计划、实现、验证、
+`accepted / bp01-parent-content-binding-baseline`。所有者授权核范围、独立计划、实现、验证、
 独立双审、提交推送及实际远端一致性。根AGENTS、当前STATUS/索引与前片计划已读；
 branch/HEAD/三棵树已核，execution baseline临时锁于任务上下文，不写入长期内容。
 主会话唯一writer；既有implementation代理仅只读取证，两名未参与修改者独立审
@@ -100,7 +100,7 @@ Git或临时检查目录为唯一保存；结果待实际验证和精确审查�
 原223方法保留、新30方法；96原输入、完整r30/admitted工具前后、十三路径/链接/
 编码/Git检查通过。原31接受反例仅未变17包复用，旧178/320不新跑。主会话亲核
 原目标、全diff/关键调用与断言；root/deep和五种部分carrier probe保持每份内容/
-载体只解码一次、已知冲突拒绝，无可用/授权结果。精确复审待完成。
+载体只解码一次、已知冲突拒绝，无可用/授权结果。精确实质权威/架构与语义/实现/测试复审均接受，各P1/P2/P3=0/0/0。
 
 ## 设计校正、偏差与当前剩余
 
@@ -109,10 +109,18 @@ first=1/successor>=2及全历史Ref强制active cut等式。已先更新计划�
 非负安全整数编码但不从绝对值推历史；active cuts独立声明或Gap，全Refs含cut-only
 来源统一核版本冲突/owner/self/future循环。测试保合法的任意代次起点、历史锚点
 无活动cut、cut-only来源及空/未知cuts；required覆盖仍不由这些声明自动证明。
-当前无未处理的范围偏差；独立复审仍待实际结论，未声称平台Gate。
+当前无未处理的范围偏差；必要finding均已关闭，双方未参与修改、全程只读且自有命令结束；未声称平台Gate。
 
 真实来源/namespace认证、合法当前读取、前驱代次递进和完整阶段证明、criteria/
 发布语义、完整required/传递闭包及实际spawn仍开放。后继优先核parent-scoped
 OAD原内容与独立来源读取/当前知识，或parent原owner认证/合法当前读取，按实际
 可达范围另选有限片。本片不是BP01执行实现或Application准入；当前含义不依赖
 Git或临时检查目录唯一保存。
+
+## 接受与交付边界
+
+精确实质双审接受后七实质现字节/39受测快照冻结；只六状态Markdown收口，未
+修改code/schema/fixtures或输入/工具，复用修正版当前253及新无Git253证据并补文档/
+Git检查。已提交有限交付，一次集中返修已收敛，无未关闭必要finding或后台写入。
+最终六状态精确双审、非force推送及HEAD/跟踪/FETCH_HEAD/实际remote相等和0/0
+分别核对；本页不复制提交链。更高成熟度和真实source/执行证明维持上述剩余。

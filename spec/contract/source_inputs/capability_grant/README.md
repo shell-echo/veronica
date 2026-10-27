@@ -173,7 +173,10 @@ query checks both supplied WorkOrder and root Grants against the same exact prop
 Ref, lineage/actor, planned identities, respective target purpose/operation/bounds
 and source command/admission. It reuses the already bound content map. Missing bytes
 yield missing-creation-proposal. Required gaps yield creation-proposal-required-input-gap;
-known mismatches still reject even when another selected input is a gap.
+known mismatches still reject even when another selected input is a gap. In root
+reads the two Grants' known common command/admission references are compared
+directly first; a missing proposal or its gap cannot hide their known conflict.
+A missing Grant source stays unknown and is never filled from another carrier.
 
 Grant bounds must equal the proposed target's complete source-linked values in this
 finite profile. A narrower/differently encoded value needs a separate comparison

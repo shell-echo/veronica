@@ -3,7 +3,7 @@
 [CT165 初始 WorkOrder/root 提案内容绑定](plans/CT165_INITIAL_CREATION_PROPOSAL_BINDING.md)
 `in_progress / initial-creation-proposal-binding`：初始提案closed内容/精确Ref已接B03，
 WO只核自身、root联合核两Grant同提案及各目标/边界/源命令/admission。当前/无Git
-各144通过、34受测文件/92保留输入保持；精确双审及交付待完成。只支持初始
+各147通过、34受测文件/92保留输入保持；首审P2经集中修正，精确修正版双审及交付待完成。只支持初始
 exact-bound候选，不证明BP01
 创建/身份claim/真实source/current/权限，spawn/后继/committed binding另片。
 

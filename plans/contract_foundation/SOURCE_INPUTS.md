@@ -13,8 +13,8 @@ source/current证明尚未交付，C2/U2/C3及[收口板](CONTRACT_CLOSEOUT.md)C
 bounds/absence，共同lineage/actor/命令/admission和声明cut闭包；不是BP01 fact或创建
 证明。WO查询只核WO内容，root查询联核两Grant同一提案与各自目标，不含未来执行
 revision/GrantRef或第二create OAD。只支持初始exact-bounds，spawn/后继/existing
-creation显式未决，current/认证/全维收缩/真实消费仍未证。当前/无Git各144通过、
-34文件/92原输入保持；精确双审待执行。原Environment保持r29，原source义务与所有
+creation显式未决，current/认证/全维收缩/真实消费仍未证。当前/无Git各147通过、
+34文件/92原输入保持；首审P2已集中修正，精确修正版双审待执行。原Environment保持r29，原source义务与所有
 成熟度不由该候选关闭。
 
 ## r30 Grant time/use静态值与独立预期

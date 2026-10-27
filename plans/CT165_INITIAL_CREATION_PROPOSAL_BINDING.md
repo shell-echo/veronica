@@ -87,7 +87,7 @@ Rollback用新显式提交/独立切片，不改共享历史。当前无偏差�
 后继先核spawn提案及parent current/授权来源，或原BP01 committed creation绑定的
 真实输入和可达consumer，另建单片；本候选自包含，Git丢失不丢唯一当前含义。
 
-## 当前候选验证
+## 首版候选验证
 
 当前及独立34文件无Git/无旧包/Environment副本各144/144通过，含原111与新增33方法，
 原先完整值匹配的理由已改为缺提案或明确unsupported阶段，其他不变量断言保留。
@@ -99,3 +99,23 @@ Rollback用新显式提交/独立切片，不改共享历史。当前无偏差�
 content测试、content/value helper保持；十二路径/链接/UTF-8/LF/无symlink/Git检查
 通过。原31接受反例仅按未变17包复用，旧178/320不新跑。六实质/34受测输入快照
 已留，随后只有状态Markdown变化，原测试仍有效；精确实质双审待执行，尚未接受。
+
+## 集中修正一：共同来源冲突不能被提案Gap遮蔽
+
+首轮权威审查发现一项必要P2；另一独立审查在复核反例后撤回首版接受并确认问题，
+两者只读命令已结束。主会话在精确首版只读复现：root两份Grant的source_command
+或admission各有不同已知Ref，而proposal同字段为Gap时，只返回required-input-gap，
+漏掉共同来源的已知冲突。首版144测试没有覆盖该三方反例，不可据之称本片接受。
+
+在原十二路径/六实质及初始profile内集中修正：两Grant选定后，先对共同command/
+admission的非Gap Ref直接比精确相等，再比较提案；缺提案或提案Gap不能盖已知
+A≠B。WO单体仍只核自身，一边/两边缺失不猜引用，proposal未知且两Grant已知相同
+仍unresolved；unsupported阶段不扩展。补对应单故障和控制组，当前及新无Git副本
+重验后再送精确修正版独立双审。输入、Scope和原owner/未证边界不变，未新增依赖。
+
+集中修正一结果：共同非Gap command/admission先直接精确比较，proposal Gap或缺失
+均不能盖两Grant已知冲突；原Gap不补值。新增三方法含两角色反例/缺提案反例和
+相等/一方/双方缺失控制组。修正版当前及新34文件无Git副本各147/147通过，完整
+r30/工具前后核、92原输入/历史/原接口保持；十二路径和Git检查通过。主会话补测
+WO/root正面各自只decode一/两份内容和一份提案，仍unresolved；两冲突都在提案解析
+前拒绝。全部自有命令结束，精确修正版双审待执行，本片尚未接受。

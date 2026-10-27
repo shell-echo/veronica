@@ -234,6 +234,39 @@ class InitialCreationProposalTests(unittest.TestCase):
         q,r,_,raws,_,raw=initial_bundle(body_change=change)
         with self.assertRaisesRegex(c.Rejection,'proposal-purpose-binding'):read(q,r,raws,raw)
 
+    def test_common_known_sources_conflict_is_not_hidden_by_proposal_gap(self):
+        for name in ('source_command','admission'):
+            def pchange(p):p[name]={'gap':'unknown common source'}
+            def bchange(b,i):
+                b['sources'][name]=source('fixture-source-create-command' if name=='source_command' else 'WorkOrderAdmissionDecision',
+                                          'conflicting-'+str(i),AUTH if name=='admission' else 'fixture-original-owner')
+            q,r,_,raws,_,raw=initial_bundle(proposal_change=pchange,body_change=bchange)
+            with self.subTest(name=name),self.assertRaisesRegex(c.Rejection,'proposal-common-'+name+'-binding'):
+                read(q,r,raws,raw)
+
+    def test_common_known_sources_conflict_also_precedes_missing_proposal(self):
+        for name in ('source_command','admission'):
+            def change(b,i):
+                if i==1:b['sources'][name]['digest']=c.digest(b'conflicting common source')
+            q,r,_,raws,_,_=initial_bundle(body_change=change)
+            with self.subTest(name=name),self.assertRaisesRegex(c.Rejection,'proposal-common-'+name+'-binding'):
+                read(q,r,raws,None)
+
+    def test_common_equal_sources_and_actual_missing_inputs_stay_unresolved(self):
+        for name in ('source_command','admission'):
+            def pchange(p):p[name]={'gap':'unknown common source'}
+            def bchange(b,i):
+                b['sources'][name]=source('fixture-source-create-command' if name=='source_command' else 'WorkOrderAdmissionDecision',
+                                          'same-known-source',AUTH if name=='admission' else 'fixture-original-owner')
+            q,r,_,raws,_,raw=initial_bundle(proposal_change=pchange,body_change=bchange)
+            self.assertEqual(read(q,r,raws,raw).reason,'creation-proposal-required-input-gap')
+            for missing in (0,1,'both'):
+                def gaps(b,i):
+                    if missing=='both' or i==missing:b['sources'][name]={'gap':'missing Grant source'}
+                q,r,_,raws,_,raw=initial_bundle(body_change=gaps)
+                with self.subTest(name=name,missing=missing):
+                    self.assertEqual(read(q,r,raws,raw).reason,'creation-proposal-required-input-gap')
+
     def test_proposal_admission_kind_owner_and_revision_are_checked(self):
         *_,p,_=initial_bundle()
         for fault in ('kind','owner','revision'):

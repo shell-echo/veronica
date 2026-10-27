@@ -354,7 +354,7 @@ class InitialCreationProposalTests(unittest.TestCase):
             else:v['targets']['root']['purpose']='e\u0301'
             with self.subTest(fault=fault),self.assertRaises(c.Rejection):c.encode(v,'ExecutionCreationProposal')
 
-    def test_missing_spawn_basis_successor_and_existing_do_not_parse_initial_proposal(self):
+    def test_missing_spawn_inputs_and_unsupported_stages_do_not_parse_absent_proposal(self):
         for kind in ('child','grandchild','root','workorder'):
             q,r,bodies,raws=value_bundle(kind)
             expected='missing-spawn-basis'
@@ -363,7 +363,7 @@ class InitialCreationProposalTests(unittest.TestCase):
                 expected='successor-proposal-binding-unproven'
                 q,r,raws=rebuild(q,bodies)
             with self.subTest(kind=kind),patch.object(c.proposals,'check',side_effect=AssertionError('must not parse unsupported')):
-                self.assertEqual(read(q,r,raws,b'malformed').reason,expected)
+                self.assertEqual(read(q,r,raws,None if kind in ('child','grandchild') else b'malformed').reason,expected)
         q,r,bodies,raws=value_bundle('root');b=bodies[-1]
         b['derivation']=dict(comparison='expected_predecessor',predecessor=grant(b['type'],b['identity']['local_identity'],'older'))
         b['creation_lineage']=dict(kind='existing',creation_grant={'gap':'unknown creation-bound grant'})

@@ -181,7 +181,7 @@ Evaluation是freeze后readiness输入，不改为freeze前置。部署、生产r
 
 [CT166](../CT166_SPAWN_PROPOSAL_BINDING.md)补first planned child提案及独立parent/OAD
 Ref预期的真实assess绑定，复用initial/cut/target工具；提案不含OAD/未来child Grant，
-原initial三共同Ref先判冲突保持。当前/无Git各185通过、35文件/92原输入保持，精确双审/交付待；匹配不证
+原initial三共同Ref先判冲突保持。当前/无Git各188通过、35文件/92原输入保持，首轮P2已集中修正，精确修正版双审/交付待；匹配不证
 BP01 actual current、OAD parent scope/authorized/current、真实闭包/收缩或spawn CAS。
 原Env与C2/U2/C3整体/C4–C7/Application仍开放，真实原owner内容/读取与creation另片。
 

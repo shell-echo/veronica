@@ -90,7 +90,7 @@ Scope/输入漂移、新权威无依据、循环future依赖、把metadata/静�
 后继再核parent BP01 native current读取或原parent-scoped OAD内容/当前读取及真正
 committed creation绑定，按实际可达范围选单片；本页不依赖Git保留唯一当前含义。
 
-## 当前候选验证
+## 首版候选验证
 
 当前与新35文件无Git/无旧包/Environment副本各185/185通过，原149方法保留、新36
 方法；统一encoding标签和child缺basis的理由明确更新，没有旧标签兼容分支。
@@ -100,3 +100,25 @@ content/value helper保持；十三路径/链接/UTF-8/LF/无symlink/Git检查�
 各一proposal/basis的once-only真实调用，initial仍未决，已知parent/OAD来源错绑
 先于缺proposal拒绝，全部自有命令结束。七实质/35受测快照保持，随后只状态MD
 变化，复用未变测试证据；精确双审待执行，本片尚未接受。无范围/权威偏差。
+
+## 集中修正一：先检查各自已提供的来源
+
+首轮权威接受，但语义审查发现系统性P2：缺basis直接早返，遮蔽已提供提案与child
+Grant的已知命令、expected-parent/来源成员、proposal Ref、purpose等矛盾。主会话用
+准入Python只读复现四种，双方命令已结束，首版整体未接受，185不能充最终证据。
+
+在原十三路径/七实质范围修正验证顺序：独立basis和提案哪个已给出，就先核它与
+已绑定Grant的可独立校验字段；两者均给出才核跨carrier expected-parent相等，最后
+才报告缺哪份输入。未知basis不是原source读取授权，不阻止对用户已提供canonical
+提案的静态校验；原拒读/noncurrent/unknown/content/value前置不变。给了畸形wire仍
+拒绝；全缺或合法已给数据但另一份缺失仍未决，不造basis/来源或权限。补缺basis
+多字段反例及有/无输入控制、两个parent版本均声明时仍不隐选winner。重验当前与
+新无Git再送精确修正版双审，输入/Scope/原owner与未证边界不变。
+
+集中修正一结果：各自已给出的basis/提案先核与Grant的已知条件，两者均在才核
+expected-parent相等，最后报告缺输入；未默认生成任何预期。新三方法及原两组
+target/边界参数扩展覆盖有/无basis，畸形已给wire拒绝、合法单份输入不补另一份，
+parent两版本都已声明也不隐选current。当前及新35文件无Git各188/188通过，完整
+r30/工具前后核、92保留输入和十三路径检查通过。主会话补四类反例有/无basis共
+八组均拒、正面once-only及缺失控制仍未决，全部自有命令结束。七实质/35受测快照
+保持，之后只状态MD变化；修正版精确双审待执行，首版185不是最终接受证据。

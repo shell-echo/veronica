@@ -3,7 +3,7 @@
 [CT166 planned child 的spawn提案来源绑定](plans/CT166_SPAWN_PROPOSAL_BINDING.md)
 `in_progress / spawn-proposal-binding`：共享initial/spawn提案及独立parent/OAD预期已接
 assess，parent比较和来源成员联核保持未验证/未决；OAD不入提案避免环。当前/无Git
-各185通过、35受测文件/92原输入保持；精确双审及交付待完成；真实BP01 current、parent-scoped OAD
+各188通过、35受测文件/92原输入保持；首轮P2已集中修正，精确修正版双审及交付待完成；真实BP01 current、parent-scoped OAD
 内容/当前授权、实际spawn及C2/U2/C3整体仍未证明。
 
 [CT165 初始 WorkOrder/root 提案内容绑定](plans/CT165_INITIAL_CREATION_PROPOSAL_BINDING.md)

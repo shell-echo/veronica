@@ -109,8 +109,41 @@ class SpawnProposalTests(unittest.TestCase):
         q,r,_,raws,_,raw,_,braw=spawn_bundle()
         self.assertEqual(read(q,r,raws,raw,None).reason,'missing-spawn-basis')
         self.assertEqual(read(q,r,raws,None,braw).reason,'missing-creation-proposal')
-        with patch.object(c.proposals,'check',side_effect=AssertionError('must not parse without basis')):
-            self.assertEqual(read(q,r,raws,b'malformed',None).reason,'missing-spawn-basis')
+        with patch.object(c.proposals,'check',side_effect=AssertionError('no absent proposal to parse')):
+            self.assertEqual(read(q,r,raws,None,None).reason,'missing-spawn-basis')
+        with self.assertRaises(c.Rejection):read(q,r,raws,b'malformed',None)
+
+    def test_present_proposal_known_conflicts_are_not_hidden_by_missing_basis(self):
+        for fault in ('command','parent','proposal_ref','purpose'):
+            def pchange(p):
+                if fault=='command':p['source_command']['digest']=c.digest(b'other command')
+                elif fault=='parent':p['expected_parent_current']['identity']['revision']='other'
+            def bchange(b):
+                if fault=='proposal_ref':b['sources']['proposal']['digest']=c.digest(b'other proposal')
+                elif fault=='purpose':b['purpose']='other purpose'
+            q,r,_,raws,_,raw,_,basis=spawn_bundle(proposal_change=pchange,body_change=bchange)
+            for supplied in (None,basis):
+                with self.subTest(fault=fault,basis=supplied is not None),self.assertRaises(c.Rejection):read(q,r,raws,raw,supplied)
+
+    def test_known_parent_comparison_does_not_pick_one_of_two_declared_versions(self):
+        def pchange(p):p['expected_parent_current']['identity']['revision']='other'
+        def bchange(b):
+            other=copy.deepcopy(b['sources']['lineage_inputs'][0]);other['identity']['revision']='other'
+            b['sources']['lineage_inputs'].append(other)
+        q,r,_,raws,_,raw,_,basis=spawn_bundle(proposal_change=pchange,body_change=bchange)
+        self.assertEqual(read(q,r,raws,raw,None).reason,'missing-spawn-basis')
+        with self.assertRaisesRegex(c.Rejection,'spawn-parent-comparison-binding'):read(q,r,raws,raw,basis)
+
+    def test_available_valid_carrier_does_not_supply_missing_other_carrier(self):
+        q,r,_,raws,_,raw,_,basis=spawn_bundle()
+        self.assertEqual(read(q,r,raws,raw,None).reason,'missing-spawn-basis')
+        self.assertEqual(read(q,r,raws,None,basis).reason,'missing-creation-proposal')
+        self.assertEqual(read(q,r,raws,None,None).reason,'missing-spawn-basis')
+        for slot in ('lineage_inputs','authorization_inputs'):
+            def change(b):b['sources'][slot]={'gap':'unknown original source'}
+            q,r,_,raws,_,raw,_,basis=spawn_bundle(body_change=change)
+            self.assertEqual(read(q,r,raws,raw,None).reason,'missing-spawn-basis')
+            self.assertEqual(read(q,r,raws,None,basis).reason,'missing-creation-proposal')
 
     def test_basis_full_query_context_digest_is_not_reusable(self):
         q,_,_,raws,_,raw,_,braw=spawn_bundle()
@@ -137,7 +170,8 @@ class SpawnProposalTests(unittest.TestCase):
                         p['expected_parent_current']['identity']['local_identity']=p[field]['local_identity']
             # Deeper tree lets root and direct parent be changed independently.
             q,r,_,raws,_,raw,_,braw=spawn_bundle('grandchild',proposal_change=change)
-            with self.subTest(field=field),self.assertRaises(c.Rejection):read(q,r,raws,raw,braw)
+            for supplied in (None,braw):
+                with self.subTest(field=field,basis=supplied is not None),self.assertRaises(c.Rejection):read(q,r,raws,raw,supplied)
 
     def test_proposal_actor_lineage_and_query_lineage_are_bound(self):
         for field in ('business_application','client_application','tenant','principal'):
@@ -286,7 +320,8 @@ class SpawnProposalTests(unittest.TestCase):
                 elif field in ('purpose','operation_boundary'):p['targets']['child'][field]='other'
                 else:p['targets']['child']['bounds']['purpose' if field=='purpose-bound' else field]['source_encoding']='other'
             q,r,_,raws,_,raw,_,braw=spawn_bundle(proposal_change=change)
-            with self.subTest(field=field),self.assertRaises(c.Rejection):read(q,r,raws,raw,braw)
+            for supplied in (None,braw):
+                with self.subTest(field=field,basis=supplied is not None),self.assertRaises(c.Rejection):read(q,r,raws,raw,supplied)
 
     def test_source_command_proposal_and_bounds_gaps_do_not_infer_claims(self):
         for where in ('proposal','grant'):

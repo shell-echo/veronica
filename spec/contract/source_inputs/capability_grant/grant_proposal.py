@@ -113,30 +113,36 @@ def _initial(contents, raw, c):
 
 
 def _spawn(query_raw, body, raw, basis_raw, c):
-    if basis_raw is None:
+    basis = None
+    proposal = None
+    gap = False
+    if basis_raw is not None:
+        basis = c.decode(basis_raw, 'SpawnProposalBasis')
+        c.need(basis['request_digest'] == c.digest(query_raw), 'spawn-basis-request-binding')
+        parent = basis['expected_parent_current']
+        authorization = basis['expected_spawn_authorization']
+        _parent_ref(parent, body['direct_parent'], c)
+        gap |= c.native.is_gap(parent) or c.native.is_gap(authorization)
+        gap |= _membership(body['sources']['lineage_inputs'], [parent], 'spawn-parent-source-membership', c)
+        gap |= _membership(body['sources']['authorization_inputs'], [authorization], 'spawn-authorization-source-membership', c)
+    if raw is not None:
+        proposal = c.decode(raw, 'ExecutionCreationProposal')
+        c.need(proposal['mode'] == 'spawn', 'proposal-mode-binding')
+        gap |= _compare(body['sources']['proposal'], c.native.content_reference(proposal, raw, c), 'proposal-reference-binding', c)
+        c.need(proposal['workorder'] == body['key']['workorder'] and proposal['root'] == body['root']
+               and proposal['parent'] == body['direct_parent'], 'spawn-target-relations-binding')
+        c.need(proposal['ancestors'] == body['ancestors'], 'spawn-ancestor-binding')
+        gap |= _target(proposal, body, 'child', c)
+        gap |= _compare(proposal['source_command'], body['sources']['source_command'], 'proposal-source_command-binding', c)
+        proposed_parent = proposal['expected_parent_current']
+        gap |= c.native.is_gap(proposed_parent)
+        gap |= _membership(body['sources']['lineage_inputs'], [proposed_parent], 'spawn-parent-source-membership', c)
+    # Missing another input cannot hide a contradiction in either supplied carrier.
+    if basis is None:
         return 'missing-spawn-basis'
-    basis = c.decode(basis_raw, 'SpawnProposalBasis')
-    c.need(basis['request_digest'] == c.digest(query_raw), 'spawn-basis-request-binding')
-    parent = basis['expected_parent_current']
-    authorization = basis['expected_spawn_authorization']
-    _parent_ref(parent, body['direct_parent'], c)
-    gap = c.native.is_gap(parent) or c.native.is_gap(authorization)
-    # Known independently expected refs must already be declared by the Grant.
-    gap |= _membership(body['sources']['lineage_inputs'], [parent], 'spawn-parent-source-membership', c)
-    gap |= _membership(body['sources']['authorization_inputs'], [authorization], 'spawn-authorization-source-membership', c)
-    if raw is None:
+    if proposal is None:
         return 'missing-creation-proposal'
-    proposal = c.decode(raw, 'ExecutionCreationProposal')
-    c.need(proposal['mode'] == 'spawn', 'proposal-mode-binding')
-    gap |= _compare(body['sources']['proposal'], c.native.content_reference(proposal, raw, c), 'proposal-reference-binding', c)
-    c.need(proposal['workorder'] == body['key']['workorder'] and proposal['root'] == body['root']
-           and proposal['parent'] == body['direct_parent'], 'spawn-target-relations-binding')
-    c.need(proposal['ancestors'] == body['ancestors'], 'spawn-ancestor-binding')
-    gap |= _target(proposal, body, 'child', c)
-    gap |= _compare(proposal['source_command'], body['sources']['source_command'], 'proposal-source_command-binding', c)
-    proposed_parent = proposal['expected_parent_current']
-    gap |= _compare(proposed_parent, parent, 'spawn-parent-comparison-binding', c)
-    gap |= _membership(body['sources']['lineage_inputs'], [proposed_parent], 'spawn-parent-source-membership', c)
+    gap |= _compare(proposal['expected_parent_current'], basis['expected_parent_current'], 'spawn-parent-comparison-binding', c)
     return 'spawn-proposal-required-input-gap' if gap else None
 
 

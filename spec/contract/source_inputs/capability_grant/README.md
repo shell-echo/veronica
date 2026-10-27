@@ -223,11 +223,13 @@ and exact target identity are checked; OAD type/owner/version are checked. These
 metadata constraints do not authenticate either original source or its current head.
 
 `assess(..., creation_proposal=..., spawn_basis=...)` processes first planned child
-requests after the original read, content and independent value guards. Missing basis
-yields missing-spawn-basis. It binds the basis to the full query, and its known parent
+requests after the original read, content and independent value guards. Each supplied
+carrier is validated against the Grant before missing-input results: missing basis
+yields missing-spawn-basis only after the supplied proposal's known fields are checked.
+An absent independent expectation is not source-read permission or a decoder selector. It binds the basis to the full query, and its known parent
 and OAD refs must already be present in that child's declared lineage_inputs and
-authorization_inputs. Known mismatches reject even without proposal bytes. It then
-requires canonical spawn proposal bytes: exact proposal Ref, WO/root/parent/child,
+authorization_inputs. Known mismatches reject even without proposal bytes. Supplied canonical spawn
+proposal bytes are independently checked, even without basis: exact proposal Ref, WO/root/parent/child,
 lineage/actor, ancestor Ref sequence, source command and child's exact boundaries.
 The proposal's expected parent must equal the independent expectation and be declared
 in lineage_inputs. Slot-membership and exact-bounds rules are this finite profile,

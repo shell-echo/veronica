@@ -2,7 +2,7 @@
 
 [CT166 planned child 的spawn提案来源绑定](CT166_SPAWN_PROPOSAL_BINDING.md)
 `in_progress / spawn-proposal-binding`：first planned child提案、独立parent/OAD Ref
-预期及真实assess绑定已立项；当前/无Git各185通过、35文件/92原输入保持，双审/交付待，不提升current/授权/创建。
+预期及真实assess绑定已立项；当前/无Git各188通过、35文件/92原输入保持，首轮P2已集中修正，修正版双审/交付待，不提升current/授权/创建。
 
 [CT165 初始 WorkOrder/root 提案内容绑定](CT165_INITIAL_CREATION_PROPOSAL_BINDING.md)
 `accepted / initial-creation-proposal-baseline`：初始两target提案与WO单体/root两Grant

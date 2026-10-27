@@ -14,7 +14,7 @@ source/current证明尚未交付，C2/U2/C3及[收口板](CONTRACT_CLOSEOUT.md)C
 parent/OAD预期Ref，不从body产生；OAD留basis/Grant来源，提案不引用它，避免反向
 绑定成Digest环。parent已知Ref在提案/basis间一致，parent/OAD分别须在该child的
 lineage/authorization声明slot，缺项不补，known错绑不被Gap盖；匹配仍unverified/
-unresolved。当前/无Git各185通过、35文件/92原输入保持，精确双审待完成；实际parent current、OAD内容/当前
+unresolved。当前/无Git各188通过、35文件/92原输入保持，首轮P2已集中修正，精确修正版双审待完成；实际parent current、OAD内容/当前
 parent scope与授权/真正spawn仍未证，旧Env/r29及C2/U2/C3整体不因此关闭。
 
 ## r30 初始创建提案内容来源

@@ -94,6 +94,13 @@ remain planned. An existing-target successor also records its same-logical creat
 Grant reference or an explicit gap; neither proves the actual BP01 binding/history.
 Root/child content has exact WO/root/direct-parent and ancestor relations. The source
 and body formats require no future BP01 instance or self-derived OAD for first grants.
+Every direct source-bearing position is checked: planned WO/root forbids its planned
+WO and root execution identities, planned child forbids its own child execution identity.
+Existing WO/ancestor inputs remain possible for a planned child. A first logical Grant
+cannot use any revision of itself as a source. This finite profile accepts a successor's
+same-logical history sources only when they equal its explicit predecessor/creation
+exact Ref; arbitrary self-history requires broader evidence and is unsupported here.
+This does not order opaque revision strings or impose a new global history rule.
 
 ## Own-cut and current knowledge candidate
 

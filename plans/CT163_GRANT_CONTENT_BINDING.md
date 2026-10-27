@@ -97,3 +97,28 @@ missing-grant-content，未保旧无内容的完整匹配分支。完整r30/六�
 当前73通过后仅状态Markdown变化，七实质文件及全部30运行/导出文件逐字核对，
 未受影响证据有效；文档路径/链接/UTF-8/LF/无symlink/Git另核。全部自有命令结束，
 十三白名单保持。现待精确实质双审，无接受/推送结论；审查不能由计数或hash替代。
+
+## 集中修正一：已知未来实例与自身版本前置
+
+首轮独立双审均0/1/0、未接受，双方只读命令和有界内存probe均结束。主会话及
+reviewer复现：planned首发可在authorization/command/lineage/bound来源里放同目标
+未来BP01 revision；首发bound还可引用同logical Grant另一future revision。匹配仍
+未决，但已知循环应按原r30在本片结构拒绝。原73证据未覆盖这些反例，不能补称通过。
+
+本轮在原十三路径/七文件内集中修正，遍历全部declared_sources：planned WO/root
+禁同key的未创建WO/root，planned child禁自身child；planned successor同判，existing
+successor的实际历史仍未证。child既有WO/parent/parent OAD不被泛禁。first没有任何
+已存在self revision；successor的同logical Grant来源在本有限profile只支持显式
+predecessor/creation的exact Ref，其余历史须更广证据，不按revision字符串排序或
+声明为新域禁令。保留原source role限制，不让历史Grant冒policy/actor等来源。
+
+补单故障及合法既有来源回归、原metadata/正文/字节绑定组合测试；必要时更新有限
+profile说明，不改原上游authority/包/runner/旧Env。重新在当前及新无Git副本验证，
+精确修正版独立双审后才接受/冻结。后继成熟度与实际权限结论继续保持未证。
+
+集中修正一结果：所有planned direct source均按canonical target identity排future实例；
+first排自身任意revision，successor同identity源仅支持explicit pred/creation exact Ref。
+新增八组单故障/既有来源回归，当前81/81与新无Git30文件副本81/81通过，完整r30/
+工具前后核、87保留输入/旧Env/runner/23CSV与历史/独立信任保持。原73与probe仅作
+首版范围记录；修正版组合已实际新跑81，不把首版73相加成覆盖。现待精确修正版
+双审，未接受/推送。未知实际history/current/原source/value语义与所有成熟度仍未证。

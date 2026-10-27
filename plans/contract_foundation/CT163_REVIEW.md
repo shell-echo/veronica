@@ -25,6 +25,18 @@ target与prefix/root联核，不能共同漏掉已被pinned内容声明的parent
 Grant场景/旧178未执行/重跑，不能把wire/byte/声明图测试当发行/竞态/Conformance/
 Gate。当前待精确实质双审，必要finding未闭不接受/推送。
 
+## 集中修正一与当前证据
+
+首版精确双审各0/1/0、未接受，双方命令已结束；已复现planned未来execution及first
+同logical Grant未来revision来源，原73方法未覆盖。主会话遍历全部declared_sources
+排planned WO/root/child的未创建exact identity；first无self版本，successor仅支持
+显式pred/creation exact历史Ref，不猜revision排序或泛禁既有parent/WO/OAD。
+
+新增八组回归，当前81/81与新无Git/无旧包/Env的30文件副本81/81通过；实际r30及
+工具前后核、87保留输入/23CSV/C1/runner三文件与历史/信任保持，十三路径检查通过。
+七实质与全部受测文件逐字核对。现待修正版精确双审，不接受/推送；真实源与
+历史/权限/成熟度边界不改变。
+
 ## 未证项及后继
 
 新body仍是未发行candidate，真实required来源/祖先、original type/owner与semantic

@@ -17,6 +17,21 @@ def replace_last(q, bodies, raws, value):
     return q, reply(q), [*raws[:-1], raw]
 
 
+def execution_source(target, revision='future'):
+    return dict(type=target['space'], authority='BP01 Execution Authority',
+                identity=dict(copy.deepcopy(target), revision=revision), digest=c.digest(b'fixture-execution-source'))
+
+
+def set_source(value, position, ref):
+    if position == 'bound':
+        value['bounds']['capability']['source'] = ref
+    elif position in ('authorization_inputs', 'lineage_inputs'):
+        value['sources'][position] = [ref]
+    else:
+        value['sources'][position] = ref
+    recut(value)
+
+
 class GrantContentTests(unittest.TestCase):
     def test_complete_wo_root_child_and_deep_candidate_bytes_are_still_unverified(self):
         for kind in ('workorder', 'root', 'child', 'grandchild'):
@@ -386,6 +401,92 @@ class GrantContentTests(unittest.TestCase):
         q, r, _, _ = content_bundle('workorder')
         with self.assertRaisesRegex(c.Rejection, 'content-set-limit'):
             read(q, r, (b'x' * 65536,) * 17)
+
+    def test_planned_wo_and_root_forbid_both_future_execution_identities_in_every_source_position(self):
+        for kind in ('workorder', 'root'):
+            _, _, bodies, _ = content_bundle(kind)
+            base = bodies[-1]
+            for future in (base['key']['workorder'], base['root']):
+                for position in ('authorization_inputs', 'source_command', 'lineage_inputs', 'bound'):
+                    value = copy.deepcopy(base)
+                    set_source(value, position, execution_source(future))
+                    with self.subTest(kind=kind, target=future['space'], position=position), self.assertRaisesRegex(c.Rejection, 'content-future-execution-source'):
+                        c.encode(value, 'GrantContent')
+
+    def test_planned_child_forbids_own_future_execution_in_all_source_positions(self):
+        _, _, bodies, _ = content_bundle('child')
+        for position in ('authorization_inputs', 'source_command', 'lineage_inputs', 'bound'):
+            value = copy.deepcopy(bodies[-1])
+            set_source(value, position, execution_source(value['target']))
+            with self.subTest(position=position), self.assertRaisesRegex(c.Rejection, 'content-future-execution-source'):
+                c.encode(value, 'GrantContent')
+
+    def test_planned_child_keeps_existing_wo_parent_and_parent_oad_source_candidates(self):
+        q, _, bodies, raws = content_bundle('child')
+        value = copy.deepcopy(bodies[-1])
+        value['sources']['authorization_inputs'] = [execution_source(value['key']['workorder'], 'existing'),
+                                                   execution_source(value['direct_parent'], 'existing'),
+                                                   source('OperationAuthorizationDecision', 'parent-spawn', AUTH)]
+        value['bounds']['capability']['source'] = execution_source(value['direct_parent'], 'existing')
+        q, r, changed = replace_last(q, bodies, raws, value)
+        self.assertEqual(read(q, r, changed).wire_outcome, 'unresolved')
+
+    def test_planned_successor_also_forbids_own_uncreated_execution(self):
+        _, _, bodies, raws = content_bundle('child')
+        value = copy.deepcopy(bodies[-1])
+        value['identity']['revision'] = '2'
+        value['derivation'] = dict(comparison='expected_predecessor', predecessor=c.content_ref(raws[-1]))
+        set_source(value, 'bound', execution_source(value['target']))
+        with self.assertRaisesRegex(c.Rejection, 'content-future-execution-source'):
+            c.encode(value, 'GrantContent')
+
+    def test_first_grant_cannot_source_any_revision_of_its_own_logical_identity(self):
+        _, _, bodies, _ = content_bundle('workorder')
+        for revision in ('1', 'future', '0', 'not-ordered'):
+            for dimension in bodies[0]['bounds']:
+                value = copy.deepcopy(bodies[0])
+                own = grant(value['type'], value['identity']['local_identity'], revision)
+                value['bounds'][dimension]['source'] = own
+                recut(value)
+                with self.subTest(revision=revision, dimension=dimension), self.assertRaisesRegex(c.Rejection, 'content-self-source'):
+                    c.encode(value, 'GrantContent')
+
+    def test_successor_only_supports_explicit_exact_predecessor_and_creation_self_history(self):
+        q, _, bodies, raws = content_bundle('root')
+        value = copy.deepcopy(bodies[-1])
+        old = c.content_ref(raws[-1])
+        value['identity']['revision'] = '2'
+        value['derivation'] = dict(comparison='expected_predecessor', predecessor=copy.deepcopy(old))
+        value['creation_lineage'] = dict(kind='existing', creation_grant=copy.deepcopy(old))
+        value['bounds']['capability']['source'] = copy.deepcopy(old)
+        q, r, changed = replace_last(q, bodies, raws, value)
+        self.assertEqual(read(q, r, changed).wire_outcome, 'unresolved')
+        for revision in ('future', '0', 'opaque-unlinked'):
+            invalid = copy.deepcopy(value)
+            invalid['bounds']['capability']['source'] = grant(value['type'], value['identity']['local_identity'], revision)
+            recut(invalid)
+            with self.subTest(revision=revision), self.assertRaisesRegex(c.Rejection, 'content-self-source'):
+                c.encode(invalid, 'GrantContent')
+
+    def test_existing_successor_execution_source_does_not_claim_real_creation_proof(self):
+        q, _, bodies, raws = content_bundle('root')
+        value = copy.deepcopy(bodies[-1])
+        old = c.content_ref(raws[-1])
+        value['identity']['revision'] = '2'
+        value['derivation'] = dict(comparison='expected_predecessor', predecessor=copy.deepcopy(old))
+        value['creation_lineage'] = dict(kind='existing', creation_grant=copy.deepcopy(old))
+        set_source(value, 'authorization_inputs', execution_source(value['target'], 'existing'))
+        q, r, changed = replace_last(q, bodies, raws, value)
+        out = read(q, r, changed)
+        self.assertEqual(out.wire_outcome, 'unresolved')
+        self.assertTrue(any('BP01 proposal/creation' in x for x in out.remaining_proofs))
+
+    def test_source_cuts_alone_cannot_hide_an_undeclared_future_source(self):
+        _, _, bodies, _ = content_bundle('workorder')
+        value = copy.deepcopy(bodies[0])
+        value['source_cuts'].append(dict(source=execution_source(value['target']), encoding=None, locator=None))
+        with self.assertRaisesRegex(c.Rejection, 'content-source-cut-closure'):
+            c.encode(value, 'GrantContent')
 
 
 if __name__ == '__main__':

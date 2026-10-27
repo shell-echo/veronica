@@ -18,7 +18,7 @@ Ref各有source cut，不能共同少掉已声明引用。known owner/role不被
 已声明内容一致性不是真实required闭包/来源认证；opaque原value只校canonical字节/
 Digest，不猜原语义或收缩规则。读取已报拒绝/noncurrent/unknown先行，随后全套
 内容匹配仍unverified/unresolved，未发生真实读源、发行、BP01实例创建或权限授予。
-当前/无Git各73接口通过、30受测文件/87保留输入保持，待精确双审；完整原source类型/认证/current/祖先真实性、
+当前/无Git各81接口通过、30受测文件/87保留输入保持，待精确双审；完整原source类型/认证/current/祖先真实性、
 creation历史/收缩及C2/U2/C3整体与Gate保持开放，原r29 Environment不迁移。
 
 ## r30 Grant原owner读取候选

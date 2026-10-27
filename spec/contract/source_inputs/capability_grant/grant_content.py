@@ -107,9 +107,21 @@ def check_content(value, c):
                        'OperationAuthorizationDecision', 'CredentialGrant'), 'content-source-role')
     _value_candidates(value, c)
     declared = declared_sources(value, c)
+    self_identity = c.identity_key(value['identity'])
+    allowed_history = [ref for ref in (predecessor, creation['creation_grant'])
+                       if ref is not None and not is_gap(ref)]
+    planned_targets = set()
+    if creation['kind'] == 'planned':
+        planned_targets.add(c.identity_key(value['target']))
+        if relation in ('workorder', 'root_run'):
+            planned_targets.update((c.identity_key(value['key']['workorder']), c.identity_key(value['root'])))
     for source in declared:
-        c.need(not (c.identity_key(source['identity']) == c.identity_key(value['identity'])
-                    and source['identity'].get('revision') == value['identity']['revision']), 'content-self-source')
+        identity = c.identity_key(source['identity'])
+        if identity == self_identity:
+            # Finite history support, no inference from revision spelling/order.
+            c.need(not initial and source in allowed_history, 'content-self-source')
+        if source['type'] in ('WorkOrder', 'AgentRun'):
+            c.need(identity not in planned_targets, 'content-future-execution-source')
     cuts = value['source_cuts']
     c.need([x['source'] for x in cuts] == declared, 'content-source-cut-closure')
     for cut in cuts:

@@ -2,7 +2,7 @@
 
 This B03 candidate checks exact references, immutable content candidate bytes and
 untrusted current-read observations. It neither issues nor authenticates a Grant and has no source service,
-storage, network fetch or business consumer. The [plan](../../../../plans/CT170_PARENT_SPAWN_AUTHORIZATION_CONTENT.md)
+storage, network fetch or business consumer. The [plan](../../../../plans/CT171_COMMERCIAL_GRANT_PROJECTION.md)
 and [source obligations](../../../../plans/contract_foundation/SOURCE_INPUTS.md) keep
 the remaining work separate. The public local functions are `encode`, `decode` and
 `assess`, `content_ref`, `proposal_ref` and `authorization_content_ref` in grant_read.py. They consume bytes/dictionaries, never locator paths.
@@ -498,8 +498,8 @@ Missing content/expectation yields a named unresolved reason. Required source/va
 predecessor/cut/expected-Digest gaps or unversioned unselected source knowledge remain
 unresolved. With full independent byte/scope/inventory binding and no declared gap,
 a native denied outcome blocks only this unverified local candidate; native unresolved
-stays unresolved. Matching authorized still yields spawn-authorization-source-
-authentication-currentness-unproven with no usable/authenticated/authorized flag.
+stays unresolved. Matching authorized proceeds to the commercial projection profile below; without
+its native bytes it yields missing-commercial-grant-content. No usable/authenticated/authorized flag exists.
 Actual original-source authentication, complete source semantics/required closure,
 current lawful reads/handling and effect-boundary authorization/ordering remain open.
 
@@ -508,6 +508,72 @@ or execution refs. Its proposal continues to exclude the derived OAD. This prese
 the existing-parent/proposed-child acyclic order. Actual BP01 parent/WO/ancestor
 eligibility, child absence, SpawnDecision and atomic spawn are not implemented;
 original Environment/r29 and C2/U2/C3 overall maturity are unchanged.
+
+## Original commercial Grant projection and declared cut candidate
+
+`CommercialGrantContent` is a closed, unissued `ExecutionGrantSnapshot` candidate
+owned by BP03 Authorization Authority in its admission role. It binds the projection
+version identity, full product lineage, original BusinessApplication issuer and
+exact immutable `ExecutionGrant` source identity/revision/payload Digest, observation
+and verification reasons, and separate freshness/expiry/supersession/revocation
+input Refs or gaps. This finite profile selects the source-payload-Digest branch;
+protected integrity references and original commercial bound semantics need separate
+profiles. Claimed observation/verification reasons perform no verification. The BA
+remains the original fact and issuer-current owner; this projection never replaces it.
+
+`CommercialGrantSourceCut` is an untrusted, finite encoding of an original declared
+cut candidate: selected projection Ref, full lineage, original issuer-source binding
+and an opaque position token. The original OAD cut entry for that exact projection
+uses encoding `veronica-commercial-grant-source-cut-jcs-v1` and the canonical typed
+cut candidate's SHA-256 as locator. The candidate's own position is not a Digest,
+head, key, timestamp or current slot. This is a Contract representation choice,
+not a BA/BP03 committed-read protocol or proof of the source's actual cut. No read cut,
+Grant cut, historical reference list or transport report substitutes for this carrier.
+The cut cannot provide missing original sources or establish required closure.
+
+`CommercialGrantExpectation` is independently supplied caller intent: complete
+GrantQuery Digest, selected OAD and projection Refs, full lineage, original
+issuer/source/payload binding, four separate applicability expectations, and an
+independent original cut candidate or gap. These post-Grant fields never become
+original projection/OAD upstream. Expectations are not generated from submitted
+body bytes. Independent fixtures fix them before body/cut mutations. Projection
+Fact, original source payload and typed cut Digests remain separate.
+
+`assess(..., commercial_grant_content=canonical_bytes,
+commercial_grant_cut=canonical_bytes, commercial_grant_expectation=canonical_bytes)`
+checks caller expectation metadata against the query and known OAD selections first.
+After native OAD parsing its known original commercial selection and lineage are
+also compared before reporting other native gaps. Original Grant/OAD read guards and
+native scope/request/inventory expectations remain in force. Missing, negative,
+unknown or gapped OAD inputs, or native denied/unresolved, do not parse new projection
+or cut payloads. These supplied bytes are offline candidates: no lawful commercial
+read or access grant is implied by passing the OAD read guards.
+
+At the complete native authorized-candidate frontier, every supplied projection/cut
+checks its known bindings even if a partner is absent. Projection bytes bind the
+exact original OAD source Ref/Digest; lineage, BA issuer, original source identity,
+revision/payload Digest and four applicability Refs compare with the independent
+expectation. Both actual and independently expected typed cuts bind the OAD original
+cut entry, as well as content issuer/source/lineage when present. A missing original
+entry stays a gap; a known wrong encoding/locator rejects. A gap in one pair does not
+hide a known mismatch in another. No carrier fills another carrier's unknown field.
+
+Applicability refs retain original known owners; same-version forks across projection,
+expectation and OAD inventory reject. Own projection current/history dependencies,
+Grant/OAD/Credential, execution and known transport wrappers are unsupported upstream
+in this finite projection profile and reject. Unselected kinds remain declarations,
+not authenticated authority. Unversioned applicability or any required gap remains
+unresolved; the four fields do not establish actual applicability or typed policy,
+clock, expiry, supersession or revocation semantics.
+
+Missing content/cut/expectation has a named unresolved reason. All matching candidates
+still return `commercial-grant-source-authentication-currentness-unproven`, unchanged
+`unverified_source_candidate` assurance and the original seven proof obligations.
+Each supplied new carrier decodes once; no source/current/authority state is cached.
+No producer, projection issuance, true BA source authentication/currentness, status,
+original cut verification, lawful commercial read, required/transitive closure or
+actual consumption is implemented. Parent/WO/ancestor eligibility and spawn remain
+open; original Environment/r29 and C2/U2/C3/C4–C7/Application maturity are unchanged.
 
 ## Own-cut and current knowledge candidate
 

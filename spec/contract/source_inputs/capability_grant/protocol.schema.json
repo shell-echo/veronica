@@ -2280,6 +2280,219 @@
         "source_set_digest"
       ],
       "additionalProperties": false
+    },
+    "CommercialIssuerSource": {
+      "type": "object",
+      "properties": {
+        "issuer": {
+          "$ref": "#/$defs/Lineage/properties/business_application"
+        },
+        "identity": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/VersionIdentity"
+            },
+            {
+              "properties": {
+                "space": {
+                  "const": "ExecutionGrant"
+                }
+              }
+            }
+          ]
+        },
+        "payload_digest": {
+          "$ref": "#/$defs/Digest"
+        }
+      },
+      "required": [
+        "issuer",
+        "identity",
+        "payload_digest"
+      ],
+      "additionalProperties": false
+    },
+    "CommercialApplicabilityInputs": {
+      "type": "object",
+      "properties": {
+        "freshness": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/SourceRefCandidate"
+            },
+            {
+              "$ref": "#/$defs/Gap"
+            }
+          ]
+        },
+        "expiry": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/SourceRefCandidate"
+            },
+            {
+              "$ref": "#/$defs/Gap"
+            }
+          ]
+        },
+        "supersession": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/SourceRefCandidate"
+            },
+            {
+              "$ref": "#/$defs/Gap"
+            }
+          ]
+        },
+        "revocation": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/SourceRefCandidate"
+            },
+            {
+              "$ref": "#/$defs/Gap"
+            }
+          ]
+        }
+      },
+      "required": [
+        "freshness",
+        "expiry",
+        "supersession",
+        "revocation"
+      ],
+      "additionalProperties": false
+    },
+    "CommercialGrantContent": {
+      "type": "object",
+      "properties": {
+        "encoding": {
+          "const": "veronica-commercial-grant-projection-jcs-v1"
+        },
+        "type": {
+          "const": "ExecutionGrantSnapshot"
+        },
+        "authority": {
+          "const": "BP03 Authorization Authority"
+        },
+        "identity": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/VersionIdentity"
+            },
+            {
+              "properties": {
+                "space": {
+                  "const": "ExecutionGrantSnapshot"
+                }
+              }
+            }
+          ]
+        },
+        "lineage": {
+          "$ref": "#/$defs/Lineage"
+        },
+        "issuer_source": {
+          "$ref": "#/$defs/CommercialIssuerSource"
+        },
+        "observation_reason": {
+          "$ref": "#/$defs/Text"
+        },
+        "verification_reason": {
+          "$ref": "#/$defs/Text"
+        },
+        "applicability_inputs": {
+          "$ref": "#/$defs/CommercialApplicabilityInputs"
+        }
+      },
+      "required": [
+        "encoding",
+        "type",
+        "authority",
+        "identity",
+        "lineage",
+        "issuer_source",
+        "observation_reason",
+        "verification_reason",
+        "applicability_inputs"
+      ],
+      "additionalProperties": false
+    },
+    "CommercialGrantSourceCut": {
+      "type": "object",
+      "properties": {
+        "encoding": {
+          "const": "veronica-commercial-grant-source-cut-jcs-v1"
+        },
+        "source": {
+          "$ref": "#/$defs/SourceRefCandidate"
+        },
+        "lineage": {
+          "$ref": "#/$defs/Lineage"
+        },
+        "issuer_source": {
+          "$ref": "#/$defs/CommercialIssuerSource"
+        },
+        "position": {
+          "$ref": "#/$defs/Token"
+        }
+      },
+      "required": [
+        "encoding",
+        "source",
+        "lineage",
+        "issuer_source",
+        "position"
+      ],
+      "additionalProperties": false
+    },
+    "CommercialGrantExpectation": {
+      "type": "object",
+      "properties": {
+        "encoding": {
+          "const": "veronica-commercial-grant-expectation-jcs-v1"
+        },
+        "grant_request_digest": {
+          "$ref": "#/$defs/Digest"
+        },
+        "authorization": {
+          "$ref": "#/$defs/SourceRefCandidate"
+        },
+        "requested": {
+          "$ref": "#/$defs/SourceRefCandidate"
+        },
+        "lineage": {
+          "$ref": "#/$defs/Lineage"
+        },
+        "issuer_source": {
+          "$ref": "#/$defs/CommercialIssuerSource"
+        },
+        "applicability_inputs": {
+          "$ref": "#/$defs/CommercialApplicabilityInputs"
+        },
+        "original_cut": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/CommercialGrantSourceCut"
+            },
+            {
+              "$ref": "#/$defs/Gap"
+            }
+          ]
+        }
+      },
+      "required": [
+        "encoding",
+        "grant_request_digest",
+        "authorization",
+        "requested",
+        "lineage",
+        "issuer_source",
+        "applicability_inputs",
+        "original_cut"
+      ],
+      "additionalProperties": false
     }
   }
 }

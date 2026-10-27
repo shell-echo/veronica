@@ -6,6 +6,15 @@
 按其原r29输入解释，不能因新C1选择而改标。r30全源分解/重定位及实际producer/
 source/current证明尚未交付，C2/U2/C3及[收口板](CONTRACT_CLOSEOUT.md)C4–C7保持开放。
 
+## r30 原OAD商业Grant投影与cut候选
+
+[CT171](../CT171_COMMERCIAL_GRANT_PROJECTION.md)选择commercial_grant的ExecutionGrantSnapshot
+原生投影、独立issuer/lineage/原source/四适用性预期及typed原声明cut候选；BP03投影
+与BA原事实/issuer-current分属两个owner。原OAD读取/native前置保持，已给known字段
+联核不由缺伙伴/Gap盖；cut encoding/locator仅绑定canonical候选声明，不是实际commit/
+current读取。完整匹配仍unverified/unresolved，status/其他typed源/合法read/真实cut/
+认证/current/required闭包与spawn未证。原Env/r29与C2/U2/C3整体保持。当前/新45文件无Git各120定向通过（37 commercial+40 native+36 OAD read+7旧入口），246未变方法复用，未称366全量；102原输入和完整r30/admitted工具前后保持。精确双审待完成。
+
 ## r30 parent-scoped OAD原生内容与独立预期
 
 [CT170](../CT170_PARENT_SPAWN_AUTHORIZATION_CONTENT.md)在[B03入口](../../spec/contract/source_inputs/capability_grant/README.md)

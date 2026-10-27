@@ -36,8 +36,11 @@ _authorization_spec.loader.exec_module(spawn_authorization_reader)
 _authorization_content_spec = importlib.util.spec_from_file_location('_capability_spawn_authorization_content', ROOT / 'spawn_authorization_content.py')
 spawn_authorization_native = importlib.util.module_from_spec(_authorization_content_spec)
 _authorization_content_spec.loader.exec_module(spawn_authorization_native)
+_commercial_spec = importlib.util.spec_from_file_location('_capability_commercial_grant', ROOT / 'commercial_grant.py')
+commercial = importlib.util.module_from_spec(_commercial_spec)
+_commercial_spec.loader.exec_module(commercial)
 KINDS = ('GrantRef', 'GrantReadQuery', 'GrantReadCandidate', 'GrantContent',
-         'TimeWindow', 'UseLimit', 'GrantValueExpectation', 'ExecutionCreationProposal', 'SpawnProposalBasis', 'ParentReadQuery', 'ParentReadCandidate', 'ParentRunContent', 'SpawnAuthorizationReadQuery', 'SpawnAuthorizationReadCandidate', 'SpawnAuthorizationRequest', 'SpawnAuthorizationContent', 'SpawnAuthorizationExpectation')
+         'TimeWindow', 'UseLimit', 'GrantValueExpectation', 'ExecutionCreationProposal', 'SpawnProposalBasis', 'ParentReadQuery', 'ParentReadCandidate', 'ParentRunContent', 'SpawnAuthorizationReadQuery', 'SpawnAuthorizationReadCandidate', 'SpawnAuthorizationRequest', 'SpawnAuthorizationContent', 'SpawnAuthorizationExpectation', *commercial.KINDS)
 GRANT_FOR = {'WorkOrder': 'WorkOrderCapabilityGrant', 'AgentRun': 'AgentRunCapabilityGrant'}
 
 
@@ -166,6 +169,8 @@ def _check(value, kind):
         proposals.check_basis(value, sys.modules[__name__])
     elif kind == 'ParentRunContent':
         parent_native.check(value, sys.modules[__name__])
+    elif kind in commercial.KINDS:
+        commercial.check(value, kind, sys.modules[__name__])
     elif kind in ('SpawnAuthorizationRequest', 'SpawnAuthorizationContent', 'SpawnAuthorizationExpectation'):
         spawn_authorization_native.check(value, kind, sys.modules[__name__])
     elif kind in ('SpawnAuthorizationReadQuery', 'SpawnAuthorizationReadCandidate'):
@@ -232,7 +237,8 @@ def authorization_content_ref(raw):
 def assess(query_raw, candidate_raw=None, *, source_contents=(), value_expectations=(), creation_proposal=None, spawn_basis=None,
            parent_read_query=None, parent_read=None, parent_content=None,
            spawn_authorization_read_query=None, spawn_authorization_read=None,
-           spawn_authorization_content=None, spawn_authorization_expectation=None):
+           spawn_authorization_content=None, spawn_authorization_expectation=None,
+           commercial_grant_content=None, commercial_grant_cut=None, commercial_grant_expectation=None):
     """Compare against caller-supplied expected query; no source fetch or authority."""
     query = decode(query_raw, 'GrantReadQuery')
     if candidate_raw is None:
@@ -266,7 +272,9 @@ def assess(query_raw, candidate_raw=None, *, source_contents=(), value_expectati
                 spawn_authorization_read, sys.modules[__name__])
     native_authorization = spawn_authorization_native.bind(query, query_raw, contents[len(contents) - 1],
                 proposal, basis, authorization_reads, authorization, spawn_authorization_content,
-                spawn_authorization_expectation, sys.modules[__name__])
+                spawn_authorization_expectation, sys.modules[__name__],
+                commercial_content_raw=commercial_grant_content, commercial_cut_raw=commercial_grant_cut,
+                commercial_expectation_raw=commercial_grant_expectation)
     parent = parent_reader.bind(query, query_raw, contents[len(contents) - 1], proposal, creation_proposal,
                                 basis, spawn_basis, parent_read_query, parent_read, parent_content, sys.modules[__name__],
                                 expected_parents=parent_selections)

@@ -6,6 +6,17 @@
 按其原r29输入解释，不能因新C1选择而改标。r30全源分解/重定位及实际producer/
 source/current证明尚未交付，C2/U2/C3及[收口板](CONTRACT_CLOSEOUT.md)C4–C7保持开放。
 
+## r30 parent-scoped OAD原生内容与独立预期
+
+[CT170](../CT170_PARENT_SPAWN_AUTHORIZATION_CONTENT.md)在[B03入口](../../spec/contract/source_inputs/capability_grant/README.md)
+接原生OAD/request候选、独立request/source-set Digest预期与原声明ref清单；各named
+source/历史/child-bound/cut-only来源统一核fork/self/future守卫，cuts不混历史集合。
+已给Scope/Ref/请求/清单known冲突不由缺伙伴或Gap盖；原CT169读取负面/未知先于
+native解析。完整匹配仍unverified/unresolved，不签发OAD或补真实source/current/
+合法读取；不发明OAD head/key/首发absence，不以post-Grant scope反填native上游。
+当前/新无Git各81定向通过，246未变方法复用、43文件/100输入保持；精确双审
+待完成，原Env/r29、parent资格/spawn及C2/U2/C3整体保持开放。
+
 ## r30 parent-scoped spawn OAD独立来源读取
 
 [CT169](../CT169_PARENT_SPAWN_AUTHORIZATION_READ.md)在[B03入口](../../spec/contract/source_inputs/capability_grant/README.md)

@@ -1,5 +1,11 @@
 # 实施切片计划索引
 
+[CT170 parent-scoped OAD原生内容与独立预期](CT170_PARENT_SPAWN_AUTHORIZATION_CONTENT.md)
+`in_progress / parent-spawn-authorization-content`：选原生request/content、独立预期
+及原声明source inventory联核；不发明head/key/首发规则。当前/新无Git各81定向
+通过、246未变方法复用，43文件/100输入保持，精确双审与交付待完成。真实来源
+认证/合法current/实际spawn及C2/U2/C3整体仍开放。
+
 [CT169 parent-scoped spawn OAD独立来源读取候选](CT169_PARENT_SPAWN_AUTHORIZATION_READ.md)
 `accepted / parent-spawn-authorization-read-baseline`：独立OAD read/current知识与
 精确scope/parent交叉绑定已接受，无原生OAD/head/key/权限。原提案target Digest保

@@ -2011,6 +2011,275 @@
         }
       ],
       "unevaluatedProperties": false
+    },
+    "SpawnAuthorizationSources": {
+      "type": "object",
+      "properties": {
+        "commercial_grant": {
+          "$ref": "#/$defs/ContentSources/properties/commercial_grant"
+        },
+        "issuer_status": {
+          "$ref": "#/$defs/ContentSources/properties/issuer_status"
+        },
+        "actor_source": {
+          "$ref": "#/$defs/ContentSources/properties/actor_source"
+        },
+        "capability_port": {
+          "$ref": "#/$defs/ContentSources/properties/capability_port"
+        },
+        "capability_profile": {
+          "$ref": "#/$defs/ContentSources/properties/capability_profile"
+        },
+        "lineage_inputs": {
+          "$ref": "#/$defs/ContentSources/properties/lineage_inputs"
+        },
+        "lifecycle_inputs": {
+          "$ref": "#/$defs/ContentSources/properties/lifecycle_inputs"
+        },
+        "policy_inputs": {
+          "$ref": "#/$defs/ContentSources/properties/policy_inputs"
+        },
+        "authorization_inputs": {
+          "$ref": "#/$defs/ContentSources/properties/authorization_inputs"
+        }
+      },
+      "required": [
+        "commercial_grant",
+        "issuer_status",
+        "actor_source",
+        "capability_port",
+        "capability_profile",
+        "lineage_inputs",
+        "lifecycle_inputs",
+        "policy_inputs",
+        "authorization_inputs"
+      ],
+      "additionalProperties": false
+    },
+    "SpawnAuthorizationRequest": {
+      "type": "object",
+      "properties": {
+        "encoding": {
+          "const": "veronica-parent-spawn-authorization-request-jcs-v1"
+        },
+        "operation": {
+          "const": "spawn"
+        },
+        "lineage": {
+          "$ref": "#/$defs/Lineage"
+        },
+        "actor": {
+          "$ref": "#/$defs/GrantContent/properties/actor"
+        },
+        "workorder": {
+          "$ref": "#/$defs/GrantKey/properties/workorder"
+        },
+        "root": {
+          "$ref": "#/$defs/GrantContent/properties/root"
+        },
+        "parent": {
+          "$ref": "#/$defs/GrantContent/properties/root"
+        },
+        "target": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/SourceRefCandidate"
+            },
+            {
+              "$ref": "#/$defs/Gap"
+            }
+          ]
+        },
+        "parent_grants": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Binding"
+          },
+          "minItems": 2,
+          "maxItems": 16
+        },
+        "proposal": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/SourceRefCandidate"
+            },
+            {
+              "$ref": "#/$defs/Gap"
+            }
+          ]
+        },
+        "child": {
+          "$ref": "#/$defs/InitialPlannedTarget"
+        },
+        "purpose": {
+          "$ref": "#/$defs/Text"
+        },
+        "operation_boundary": {
+          "$ref": "#/$defs/Text"
+        },
+        "bounds": {
+          "$ref": "#/$defs/ContentBounds"
+        },
+        "source_command": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/SourceRefCandidate"
+            },
+            {
+              "$ref": "#/$defs/Gap"
+            }
+          ]
+        },
+        "sources": {
+          "$ref": "#/$defs/SpawnAuthorizationSources"
+        },
+        "idempotency_identity": {
+          "$ref": "#/$defs/Token"
+        },
+        "payload_digest": {
+          "$ref": "#/$defs/Digest"
+        },
+        "expected_current_predecessor": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/SourceRefCandidate"
+            },
+            {
+              "$ref": "#/$defs/Gap"
+            }
+          ]
+        }
+      },
+      "required": [
+        "encoding",
+        "operation",
+        "lineage",
+        "actor",
+        "workorder",
+        "root",
+        "parent",
+        "target",
+        "parent_grants",
+        "proposal",
+        "child",
+        "purpose",
+        "operation_boundary",
+        "bounds",
+        "source_command",
+        "sources",
+        "idempotency_identity",
+        "payload_digest",
+        "expected_current_predecessor"
+      ],
+      "additionalProperties": false
+    },
+    "SpawnAuthorizationContent": {
+      "type": "object",
+      "properties": {
+        "encoding": {
+          "const": "veronica-parent-spawn-authorization-content-jcs-v1"
+        },
+        "type": {
+          "const": "OperationAuthorizationDecision"
+        },
+        "authority": {
+          "const": "BP03 Authorization Authority"
+        },
+        "identity": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/VersionIdentity"
+            },
+            {
+              "properties": {
+                "space": {
+                  "const": "OperationAuthorizationDecision"
+                }
+              }
+            }
+          ]
+        },
+        "request": {
+          "$ref": "#/$defs/SpawnAuthorizationRequest"
+        },
+        "outcome": {
+          "enum": [
+            "authorized",
+            "denied",
+            "unresolved"
+          ]
+        },
+        "reason": {
+          "$ref": "#/$defs/Text"
+        },
+        "source_cuts": {
+          "oneOf": [
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/SourceCutCandidate"
+              },
+              "maxItems": 64
+            },
+            {
+              "$ref": "#/$defs/Gap"
+            }
+          ]
+        }
+      },
+      "required": [
+        "encoding",
+        "type",
+        "authority",
+        "identity",
+        "request",
+        "outcome",
+        "reason",
+        "source_cuts"
+      ],
+      "additionalProperties": false
+    },
+    "SpawnAuthorizationExpectation": {
+      "type": "object",
+      "properties": {
+        "encoding": {
+          "const": "veronica-parent-spawn-authorization-expectation-jcs-v1"
+        },
+        "grant_request_digest": {
+          "$ref": "#/$defs/Digest"
+        },
+        "requested": {
+          "$ref": "#/$defs/SourceRefCandidate"
+        },
+        "request_digest": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Digest"
+            },
+            {
+              "$ref": "#/$defs/Gap"
+            }
+          ]
+        },
+        "source_set_digest": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Digest"
+            },
+            {
+              "$ref": "#/$defs/Gap"
+            }
+          ]
+        }
+      },
+      "required": [
+        "encoding",
+        "grant_request_digest",
+        "requested",
+        "request_digest",
+        "source_set_digest"
+      ],
+      "additionalProperties": false
     }
   }
 }

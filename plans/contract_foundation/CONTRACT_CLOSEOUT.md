@@ -24,6 +24,15 @@ r29/r28/r27/r26锁。r30 Grant有限原子增量另见CT161，其他新增/重�
 C1选择不是代码迁移／内容发行；[C2原r29基线](ATOMIC_TRACE.md)保留九域原行号/ADR与各片已接受范围，r30 Grant有限增量见[CT161追溯](GRANT_DELTA_TRACE.md)，其他来源重定位与实际proof未完成。C2整体仍in_progress、U2未关闭，C3–C7仍未通过。原清理原始证据先按既有缺口分类，
 AP00只可准备Repository规划，实际输入锁仍等待合法passed ContractArtifactGate。
 
+## 当前有限OAD原生内容
+
+[CT170](../CT170_PARENT_SPAWN_AUTHORIZATION_CONTENT.md)补原请求/原生OAD、独立字节/
+原声明来源集合预期与读取scope联核；当前/新无Git各81定向通过、246未变方法
+复用，43文件/100输入保持，精确双审待完成。原生outcome字段不
+等于实际授权，源语义/认证/current/合法消费、原predecessor适用性和首发协议未证。
+原cuts独立于读取cut/历史ref集合，post-Grant检查不成OAD上游。parent资格和实际
+spawn、C2/U2/C3整体与Application准入不提升，原Environment/r29保持。
+
 ## 当前有限OAD来源读取
 
 [CT169](../CT169_PARENT_SPAWN_AUTHORIZATION_READ.md)补parent-scoped exact OAD Ref的

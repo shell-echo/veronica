@@ -2,10 +2,10 @@
 
 This B03 candidate checks exact references, immutable content candidate bytes and
 untrusted current-read observations. It neither issues nor authenticates a Grant and has no source service,
-storage, network fetch or business consumer. The [plan](../../../../plans/CT169_PARENT_SPAWN_AUTHORIZATION_READ.md)
+storage, network fetch or business consumer. The [plan](../../../../plans/CT170_PARENT_SPAWN_AUTHORIZATION_CONTENT.md)
 and [source obligations](../../../../plans/contract_foundation/SOURCE_INPUTS.md) keep
 the remaining work separate. The public local functions are `encode`, `decode` and
-`assess`, `content_ref` and `proposal_ref` in grant_read.py. They consume bytes/dictionaries, never locator paths.
+`assess`, `content_ref`, `proposal_ref` and `authorization_content_ref` in grant_read.py. They consume bytes/dictionaries, never locator paths.
 
 ```sh
 tools/contract/.venv/bin/python -I -S -B spec/contract/source_inputs/capability_grant/run.py
@@ -415,9 +415,9 @@ are missing. Missing independent context cannot produce a negative decision.
 Earlier parent missing/unknown reasons remain explicit. At the complete parent
 candidate frontier, missing source query/read yields missing-spawn-authorization-
 read-query/current-read. Unknown access/currentness and source gaps stay unresolved.
-All supplied reports matching yields spawn-authorization-native-content-authentication-
-currentness-unproven, with unverified_source_candidate and the same outstanding
-proof obligations. No authenticated/authorized/usable result is exposed.
+All supplied reports matching reaches the read frontier. assess then checks the
+native OAD profile below; missing native bytes remains explicit. The same unverified
+assurance and outstanding proof obligations continue to apply. No authenticated/authorized/usable result is exposed.
 
 These GrantQuery/basis Digests bind this post-child-Grant inspection only. They
 never become the native OAD's original upstream or a BP03 issuance precondition.
@@ -428,6 +428,84 @@ native OAD outcome/content, original actor/source/policy/Port/lifecycle/time/use
 predecessor bindings, actual required/transitive closure, lawful handling/read,
 actual currentness and operation-boundary applicability remain unproved. Real
 BP01 parent/WO/ancestor eligibility and spawn CAS are likewise not implemented.
+
+## Native parent-scoped OAD content and independent expectation
+
+`SpawnAuthorizationContent` is an unissued canonical OperationAuthorizationDecision
+candidate: BP03 authority, original version identity, complete request, one of
+`authorized`/`denied`/`unresolved`, reason and original source cuts. The own Fact
+Digest hashes these entire native bytes; it is distinct from the original request
+payload Digest, request fingerprint and read-report/cut hashes. The public
+`authorization_content_ref(raw)` checks and fingerprints only native candidate
+bytes. Matching that Ref is no issuance, identity claim, sealing or authentication.
+
+`SpawnAuthorizationRequest` shares one closed schema between the content and a
+standalone canonical request. It binds full lineage/actor, existing WO/root/parent,
+exact parent target Ref or gap, current declared parent Grant chain, proposal Ref,
+planned child target/bounds, operation=spawn, the OAD's separate purpose and operation
+boundary, seven source-linked operation bounds, source command, idempotency, original
+payload Digest and expected-current predecessor. OAD operation bounds are not the
+child's future work bounds. Commercial/status, actor, Port/Profile, lineage,
+lifecycle, policy and current authorization sources are separate required slots;
+unknown required knowledge is an explicit gap, not omitted or an empty exemption.
+Original opaque values retain canonical payload bytes/source/encoding/Digest;
+tags do not select a verifier or establish contraction, clock validity or use.
+
+The generic predecessor remains an exact original Ref or gap. This profile does
+not invent an OAD current slot, head, transaction key, first expected-absence or
+unselected inapplicability rule. Only an exact different-version explicit predecessor
+can name this OAD's own logical history. Its actual role, lawful history and first
+issuance semantics remain unproved. No generation is inferred from revision strings.
+
+`SpawnAuthorizationExpectation` is independent caller input: full GrantReadQuery
+Digest, selected exact OAD Ref, canonical original-request Digest and canonical
+original-declared-source-set Digest. Either expected Digest can be a gap. Missing
+expectation is never built from the submitted body. Fixture or callers select
+these inputs before changing candidate contents; byte equality cannot self-prove
+original authority. A gap in one expected dimension cannot hide a known conflict
+in the other. These post-Grant query bindings are outside the native request/body.
+
+The declared source inventory is the sorted unique union of all typed refs in the
+request (including planned-child/value source refs and historical anchors) and
+original cut-only sources. It is bound to the independently expected inventory
+Digest. Source role/kind/known-owner checks, same-version forks, own-current or
+unselected self-history, future child execution/Grant and known read/basis/codec
+wrapper sources reject. Existing execution source refs retain BP01 owner/version;
+Grant inputs are restricted to the existing parent chain. Source cuts independently
+declare their own original encoding/locator or a gap, without requiring a current
+cut for every historical Ref. Empty/partial declarations do not prove actual required
+or transitive closure. A read cut cannot masquerade as an original source cut.
+
+`assess(..., spawn_authorization_content=canonical_bytes,
+spawn_authorization_expectation=canonical_bytes)` first checks caller expectation
+metadata against every known independent selection. The original Grant guards and
+CT169 read scope/access/currentness/gap guards stay before native parsing. With no
+complete positive read candidate, even supplied malformed native bytes are not parsed;
+missing/negative/unknown read reasons remain explicit. The expectation itself is
+caller intent and cannot hide a known metadata conflict behind a read negative.
+
+After that read frontier, each supplied native body is checked even if its expectation
+is missing: exact native Ref against basis/read/expectation/child source membership,
+full actor/lineage/topology, exact proposal and known child request dimensions.
+Child bounds compare known values dimension by dimension; a gap on either side
+stays unresolved and is not filled from another carrier. Already decoded proposal,
+basis and read scopes are reused, each carrier decodes once, and requests/current
+knowledge/authority are not cached.
+
+Missing content/expectation yields a named unresolved reason. Required source/value/
+predecessor/cut/expected-Digest gaps or unversioned unselected source knowledge remain
+unresolved. With full independent byte/scope/inventory binding and no declared gap,
+a native denied outcome blocks only this unverified local candidate; native unresolved
+stays unresolved. Matching authorized still yields spawn-authorization-source-
+authentication-currentness-unproven with no usable/authenticated/authorized flag.
+Actual original-source authentication, complete source semantics/required closure,
+current lawful reads/handling and effect-boundary authorization/ordering remain open.
+
+The native body contains neither GrantQuery/basis/read Digests nor future child Grant
+or execution refs. Its proposal continues to exclude the derived OAD. This preserves
+the existing-parent/proposed-child acyclic order. Actual BP01 parent/WO/ancestor
+eligibility, child absence, SpawnDecision and atomic spawn are not implemented;
+original Environment/r29 and C2/U2/C3 overall maturity are unchanged.
 
 ## Own-cut and current knowledge candidate
 

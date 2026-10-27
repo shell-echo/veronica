@@ -1,0 +1,164 @@
+"""Unissued native OAD/request candidates and caller expectations, never authority."""
+BP03 = 'BP03 Authorization Authority'
+TRANSPORT = ('GrantRef', 'GrantContent', 'TimeWindow', 'UseLimit', 'GrantValueExpectation',
+             'ParentRunContent', 'SpawnAuthorizationRequest', 'SpawnAuthorizationContent',
+             'GrantReadQuery', 'GrantReadCandidate', 'SpawnProposalBasis', 'ParentReadQuery',
+             'ParentReadCandidate', 'SpawnAuthorizationReadQuery', 'SpawnAuthorizationReadCandidate',
+             'SpawnAuthorizationExpectation')
+
+
+def _oad(ref, c):
+    c.native._source_ref(ref, c)
+    c.need(ref['type'] == 'OperationAuthorizationDecision', 'authorization-native-reference-kind')
+
+
+def _proposal(ref, c):
+    if not c.native.is_gap(ref):
+        c.native._source_ref(ref, c)
+        c.need(ref['type'] == 'ExecutionCreationProposal' and ref['authority'] == 'BP01 Execution Authority'
+               and 'revision' in ref['identity'], 'authorization-native-proposal-kind-owner')
+
+
+def inventory(value, c):
+    cuts = value['source_cuts']
+    return c.native.declared_sources(dict(request=value['request'],
+            original_cut_sources=[] if c.native.is_gap(cuts) else [x['source'] for x in cuts]), c)
+
+
+def _request(value, c):
+    c.need(value['lineage'] == value['actor']['lineage'], 'authorization-native-actor-lineage')
+    c.proposals._parent_ref(value['target'], value['parent'], c)
+    _proposal(value['proposal'], c)
+    chain = value['parent_grants']
+    c._chain({'workorder': value['workorder']}, chain)
+    c.need(chain[1]['target'] == value['root'] and chain[-1]['target'] == value['parent'], 'authorization-native-parent-chain')
+    c.need(value['child']['identity'] not in [x['target'] for x in chain], 'authorization-native-future-child')
+    c.native._value_candidates(value, c)
+    c.native._value_candidates(value['child'], c)
+    sources = value['sources']
+    for name, kind in (('commercial_grant', 'ExecutionGrantSnapshot'), ('issuer_status', 'ExecutionGrantStatusSnapshot')):
+        if not c.native.is_gap(sources[name]):
+            c.need(sources[name]['type'] == kind, 'authorization-native-source-role')
+    forbidden_roles = ('WorkOrder', 'AgentRun', *c.GRANT_FOR.values(), 'ExecutionGrantSnapshot',
+                       'ExecutionGrantStatusSnapshot', 'OperationAuthorizationDecision', 'CredentialGrant')
+    for name, refs in sources.items():
+        if type(refs) is list:
+            c._unique_ordered(refs, 'authorization-native-source-order')
+        if name in ('capability_port', 'capability_profile', 'actor_source', 'lineage_inputs', 'lifecycle_inputs', 'policy_inputs'):
+            for ref in refs if type(refs) is list else [refs]:
+                if not c.native.is_gap(ref):
+                    c.need(ref['type'] not in forbidden_roles, 'authorization-native-source-role')
+    command = value['source_command']
+    if not c.native.is_gap(command):
+        c.need(command['type'] not in forbidden_roles, 'authorization-native-command-role')
+
+
+def _sources(refs, request, c):
+    allowed = [x['grant'] for x in request['parent_grants']]
+    for ref in refs:
+        c.need(ref['type'] not in TRANSPORT, 'authorization-native-transport-source')
+        if ref['type'] in c.GRANT_FOR.values():
+            c.need(ref in allowed, 'authorization-native-future-grant-source')
+        if ref['type'] in ('AgentRun', 'WorkOrder'):
+            c.need(ref['authority'] == 'BP01 Execution Authority' and 'revision' in ref['identity'],
+                   'authorization-native-execution-source-owner-version')
+            c.need(c.identity_key(ref['identity']) != c.identity_key(request['child']['identity']), 'authorization-native-future-execution-source')
+
+
+def check(value, kind, c):
+    if kind == 'SpawnAuthorizationExpectation':
+        _oad(value['requested'], c)
+        return
+    if kind == 'SpawnAuthorizationRequest':
+        _request(value, c)
+        _sources(c.native.declared_sources(value, c), value, c)
+        return
+    _request(value['request'], c)
+    own = c.identity_key(value['identity'])
+    predecessor = value['request']['expected_current_predecessor']
+    refs = inventory(value, c)
+    _sources(refs, value['request'], c)
+    for ref in refs:
+        if c.identity_key(ref['identity']) == own:
+            c.need(ref == predecessor and ref['identity'].get('revision') != value['identity']['revision'], 'authorization-native-self-source')
+    cuts = value['source_cuts']
+    if not c.native.is_gap(cuts):
+        c._unique_ordered([x['source'] for x in cuts], 'authorization-native-cut-order')
+        for cut in cuts:
+            c.need((cut['encoding'] is None) == (cut['locator'] is None), 'authorization-native-cut-pair')
+
+
+def _expectation(value, query_raw, body, basis, reads, c):
+    if value is None:
+        return
+    c.need(value['grant_request_digest'] == c.digest(query_raw), 'authorization-expectation-request-binding')
+    if basis is not None:
+        c.proposals._compare(value['requested'], basis['expected_spawn_authorization'], 'authorization-expectation-reference-binding', c)
+    for read in reads:
+        if read is not None:
+            c.need(value['requested'] == read['requested'], 'authorization-expectation-read-binding')
+    c.proposals._membership(body['sources']['authorization_inputs'], [value['requested']], 'authorization-expectation-source-membership', c)
+
+
+def _scope(request, proposal, reads, c):
+    gap = False
+    for read in reads:
+        if read is None:
+            continue
+        c.need(request['actor'] == read['actor'] and request['lineage'] == read['actor']['lineage'], 'authorization-native-actor-binding')
+        c.need(all(request[k] == read[k] for k in ('workorder', 'root', 'parent', 'parent_grants')), 'authorization-native-topology-binding')
+        c.need(request['child']['identity'] == read['child'], 'authorization-native-child-binding')
+        gap |= c.proposals._compare(request['target'], read['parent_current'], 'authorization-native-parent-binding', c)
+        gap |= c.proposals._compare(request['proposal'], read['proposal'], 'authorization-native-proposal-binding', c)
+    if proposal is not None:
+        target = proposal['targets']['child']
+        c.need(all(request['child'][k] == target[k] for k in ('identity', 'purpose', 'operation_boundary', 'comparison')), 'authorization-native-child-request-binding')
+        for k in target['bounds']:
+            gap |= c.proposals._compare(request['child']['bounds'][k], target['bounds'][k], 'authorization-native-child-bound-binding', c)
+    return gap
+
+
+def _gaps(value):
+    if type(value) is dict:
+        return set(value) == {'gap'} or any(_gaps(v) for v in value.values())
+    if type(value) is list:
+        return any(_gaps(v) for v in value)
+    return False
+
+
+def bind(query, query_raw, body, proposal, basis, reads, read_result, content_raw, expectation_raw, c):
+    applicable = (body['relationship'] == 'child_run' and body['creation_lineage']['kind'] == 'planned'
+                  and body['derivation']['comparison'] == 'expected_absence')
+    if not applicable:
+        c.need(content_raw is None and expectation_raw is None, 'unexpected-authorization-native-input')
+        return None
+    expectation = c.decode(expectation_raw, 'SpawnAuthorizationExpectation') if expectation_raw is not None else None
+    _expectation(expectation, query_raw, body, basis, reads, c)
+    # Caller intent is safe to compare before read guards. Protected native payload is not.
+    if read_result != ('unresolved', c.spawn_authorization_reader.FRONTIER):
+        return None
+    if content_raw is None:
+        return 'unresolved', 'missing-spawn-authorization-content'
+    value = c.decode(content_raw, 'SpawnAuthorizationContent')
+    ref = c.native.content_reference(value, content_raw, c)
+    for expected in [basis['expected_spawn_authorization'], *[r['requested'] for r in reads if r is not None],
+                     *([expectation['requested']] if expectation is not None else [])]:
+        c.proposals._compare(ref, expected, 'authorization-native-reference-binding', c)
+    gap = c.proposals._membership(body['sources']['authorization_inputs'], [ref], 'authorization-native-source-membership', c)
+    gap |= _scope(value['request'], proposal, reads, c)
+    refs = inventory(value, c)
+    if expectation is None:
+        return 'unresolved', 'missing-spawn-authorization-expectation'
+    gap |= c.proposals._compare(c.digest(c.common.canonical_json(value['request'])), expectation['request_digest'], 'authorization-native-request-digest-binding', c)
+    gap |= c.proposals._compare(c.digest(c.common.canonical_json(refs)), expectation['source_set_digest'], 'authorization-native-source-set-binding', c)
+    gap |= _gaps(value['request']) or c.native.is_gap(value['source_cuts'])
+    gap |= any('revision' not in r['identity'] for r in refs)
+    if not c.native.is_gap(value['source_cuts']):
+        gap |= any(x['encoding'] is None for x in value['source_cuts'])
+    if gap:
+        return 'unresolved', 'spawn-authorization-native-required-input-gap'
+    if value['outcome'] == 'denied':
+        return 'blocked', 'declared-spawn-authorization-denied'
+    if value['outcome'] == 'unresolved':
+        return 'unresolved', 'declared-spawn-authorization-unresolved'
+    return 'unresolved', 'spawn-authorization-source-authentication-currentness-unproven'

@@ -10,7 +10,7 @@ from test_parent_read import reported_unknown
 from test_grant_proposal import initial_bundle,rebuild,recut_proposal
 from test_grant_values import expectation
 
-FINAL='spawn-authorization-native-content-authentication-currentness-unproven'
+FINAL='missing-spawn-authorization-content'
 QUERY='SpawnAuthorizationReadQuery'
 RESPONSE='SpawnAuthorizationReadCandidate'
 

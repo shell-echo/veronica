@@ -3,6 +3,7 @@ SCOPE = ('operation', 'requested', 'actor', 'workorder', 'root', 'parent', 'pare
          'parent_grants', 'child', 'child_request_digest', 'proposal', 'context',
          'grant_request_digest', 'spawn_basis_digest')
 KNOWN = ('reported_current', 'reported_noncurrent')
+FRONTIER = 'spawn-authorization-native-content-authentication-currentness-unproven'
 
 
 def scope_digest(value, c):
@@ -62,7 +63,7 @@ def bind(query, query_raw, body, proposal, proposal_raw, basis, basis_raw, reque
                   and body['derivation']['comparison'] == 'expected_absence')
     if not applicable:
         c.need(request_raw is None and response_raw is None, 'unexpected-spawn-authorization-read-input')
-        return None, ()
+        return None, (), (None, None)
     request = c.decode(request_raw, 'SpawnAuthorizationReadQuery') if request_raw is not None else None
     response = c.decode(response_raw, 'SpawnAuthorizationReadCandidate') if response_raw is not None else None
     gap = False
@@ -73,7 +74,7 @@ def bind(query, query_raw, body, proposal, proposal_raw, basis, basis_raw, reque
         c.need(response['request_digest'] == c.digest(request_raw), 'spawn-authorization-read-request-binding')
         c.need(all(response[k] == request[k] for k in SCOPE), 'spawn-authorization-read-scope-binding')
     selections = tuple(v['parent_current'] for v in (request, response) if v is not None)
-    return _assessment(request, response, proposal, basis, gap, c), selections
+    return _assessment(request, response, proposal, basis, gap, c), selections, (request, response)
 
 
 def _assessment(request, response, proposal, basis, gap, c):
@@ -94,4 +95,4 @@ def _assessment(request, response, proposal, basis, gap, c):
         return 'unresolved', 'spawn-authorization-current-knowledge-incomplete'
     if gap or response['gaps']:
         return 'unresolved', 'spawn-authorization-read-source-gap'
-    return 'unresolved', 'spawn-authorization-native-content-authentication-currentness-unproven'
+    return 'unresolved', FRONTIER

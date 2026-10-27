@@ -1400,6 +1400,201 @@
         "expected_spawn_authorization"
       ],
       "additionalProperties": false
+    },
+    "BP01ExecutionKey": {
+      "type": "object",
+      "properties": {
+        "authority": {
+          "const": "BP01 Execution Authority"
+        },
+        "domain": {
+          "const": "execution.workorder"
+        },
+        "lineage": {
+          "$ref": "#/$defs/Lineage"
+        },
+        "workorder": {
+          "$ref": "#/$defs/GrantKey/properties/workorder"
+        }
+      },
+      "required": [
+        "authority",
+        "domain",
+        "lineage",
+        "workorder"
+      ],
+      "additionalProperties": false
+    },
+    "ParentReadScope": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/BP01ExecutionKey"
+        },
+        "root": {
+          "$ref": "#/$defs/GrantContent/properties/root"
+        },
+        "parent": {
+          "$ref": "#/$defs/GrantContent/properties/root"
+        },
+        "requested": {
+          "$ref": "#/$defs/SourceRefCandidate"
+        },
+        "context": {
+          "$ref": "#/$defs/Context"
+        },
+        "grant_request_digest": {
+          "$ref": "#/$defs/Digest"
+        },
+        "spawn_basis_digest": {
+          "$ref": "#/$defs/Digest"
+        },
+        "proposal_digest": {
+          "$ref": "#/$defs/Digest"
+        }
+      },
+      "required": [
+        "key",
+        "root",
+        "parent",
+        "requested",
+        "context",
+        "grant_request_digest",
+        "spawn_basis_digest",
+        "proposal_digest"
+      ]
+    },
+    "ParentReadCut": {
+      "type": "object",
+      "properties": {
+        "encoding": {
+          "const": "veronica-bp01-execution-current-cut-v1"
+        },
+        "authority": {
+          "const": "BP01 Execution Authority"
+        },
+        "key": {
+          "$ref": "#/$defs/BP01ExecutionKey"
+        },
+        "token": {
+          "$ref": "#/$defs/Token"
+        }
+      },
+      "required": [
+        "encoding",
+        "authority",
+        "key",
+        "token"
+      ],
+      "additionalProperties": false
+    },
+    "ParentReadQuery": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/ParentReadScope"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "encoding": {
+              "const": "veronica-bp01-parent-read-query-jcs-v1"
+            }
+          },
+          "required": [
+            "encoding"
+          ]
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "ParentReadCandidate": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/ParentReadScope"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "encoding": {
+              "const": "veronica-bp01-parent-read-candidate-jcs-v1"
+            },
+            "issuer": {
+              "const": "BP01 Execution Authority"
+            },
+            "request_digest": {
+              "$ref": "#/$defs/Digest"
+            },
+            "read_access": {
+              "enum": [
+                "reported_allowed",
+                "denied",
+                "unknown"
+              ]
+            },
+            "status": {
+              "enum": [
+                "reported_current",
+                "reported_noncurrent",
+                "unknown",
+                "unavailable",
+                "damaged",
+                "multiply_current"
+              ]
+            },
+            "head": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/SourceRefCandidate"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "reported_head_phase": {
+              "enum": [
+                "ready",
+                "running",
+                "waiting",
+                "suspending",
+                "suspended",
+                "stopping",
+                "closed",
+                null
+              ]
+            },
+            "cut": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/ParentReadCut"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "gaps": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Text"
+              },
+              "maxItems": 16
+            }
+          },
+          "required": [
+            "encoding",
+            "issuer",
+            "request_digest",
+            "read_access",
+            "status",
+            "head",
+            "reported_head_phase",
+            "cut",
+            "gaps"
+          ]
+        }
+      ],
+      "unevaluatedProperties": false
     }
   }
 }

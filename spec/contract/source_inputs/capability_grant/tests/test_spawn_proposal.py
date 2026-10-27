@@ -53,7 +53,7 @@ class SpawnProposalTests(unittest.TestCase):
             q,r,_,raws,p,raw,b,braw=spawn_bundle(kind)
             out=read(q,r,raws,raw,braw)
             self.assertEqual((out.wire_outcome,out.reason,out.assurance),
-                             ('unresolved','grant-source-authentication-currentness-unproven','unverified_source_candidate'))
+                             ('unresolved','missing-parent-read-query','unverified_source_candidate'))
             self.assertEqual(out.remaining_proofs,c.UNPROVEN)
             self.assertEqual(c.decode(raw,'ExecutionCreationProposal'),p)
             self.assertEqual(c.decode(braw,'SpawnProposalBasis'),b)
@@ -66,14 +66,14 @@ class SpawnProposalTests(unittest.TestCase):
         self.assertNotIn(q['requested']['grant'],declared)
         self.assertNotIn('spawn_authorization',p)
         self.assertEqual(p['targets']['child']['comparison'],'expected_absence')
-        self.assertEqual(read(q,r,raws,raw,braw).reason,'grant-source-authentication-currentness-unproven')
+        self.assertEqual(read(q,r,raws,raw,braw).reason,'missing-parent-read-query')
 
     def test_ancestor_creation_sources_need_not_match_child_proposal_or_command(self):
         def change(b,i):
             b['sources']['proposal']=source('ExecutionCreationProposal','ancestor-proposal-'+str(i),BP01)
             b['sources']['source_command']=source('fixture-old-command','ancestor-command-'+str(i))
         q,r,_,raws,_,raw,_,braw=spawn_bundle('grandchild',ancestor_change=change)
-        self.assertEqual(read(q,r,raws[::-1],raw,braw).reason,'grant-source-authentication-currentness-unproven')
+        self.assertEqual(read(q,r,raws[::-1],raw,braw).reason,'missing-parent-read-query')
 
     def test_all_spawn_and_basis_fields_are_closed_and_required(self):
         *_,p,raw,b,braw=spawn_bundle()
@@ -351,7 +351,7 @@ class SpawnProposalTests(unittest.TestCase):
         def change(p):p['targets']['child']['bounds']['capability']['source']=copy.deepcopy(p['ancestors'][-1]['grant'])
         def bchange(b):b['bounds']['capability']['source']=copy.deepcopy(b['ancestors'][-1]['grant'])
         q,r,_,raws,_,raw,_,braw=spawn_bundle(proposal_change=change,body_change=bchange)
-        self.assertEqual(read(q,r,raws,raw,braw).reason,'grant-source-authentication-currentness-unproven')
+        self.assertEqual(read(q,r,raws,raw,braw).reason,'missing-parent-read-query')
 
     def test_existing_wo_root_and_parent_execution_sources_are_not_generically_forbidden(self):
         def change(p):
@@ -418,4 +418,4 @@ class SpawnProposalTests(unittest.TestCase):
         self.assertEqual(calls.count('GrantContent'),17)
         self.assertEqual(calls.count('ExecutionCreationProposal'),1)
         self.assertEqual(calls.count('SpawnProposalBasis'),1)
-        self.assertEqual(out.reason,'grant-source-authentication-currentness-unproven')
+        self.assertEqual(out.reason,'missing-parent-read-query')

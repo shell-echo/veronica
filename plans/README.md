@@ -1,5 +1,9 @@
 # 实施切片计划索引
 
+[CT167 BP01 parent原生当前读取候选](CT167_BP01_PARENT_CURRENT_READ.md)
+`in_progress / bp01-parent-read`：已限定原owner query/own-cut/head/phase知识绑定，
+当前/无Git各223通过、37文件/94原输入保持，双审/交付待；完整AgentRun内容/认证/current和spawn仍未证。
+
 [CT166 planned child 的spawn提案来源绑定](CT166_SPAWN_PROPOSAL_BINDING.md)
 `accepted / spawn-proposal-baseline`：child提案/独立parent-OAD预期及声明来源绑定
 已接受，缺carrier不盖另一份已知矛盾。当前/新无Git各188通过、35文件/92原输入

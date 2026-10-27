@@ -2,7 +2,7 @@
 
 This B03 candidate checks exact references, immutable content candidate bytes and
 untrusted current-read observations. It neither issues nor authenticates a Grant and has no source service,
-storage, network fetch or business consumer. The [plan](../../../../plans/CT166_SPAWN_PROPOSAL_BINDING.md)
+storage, network fetch or business consumer. The [plan](../../../../plans/CT167_BP01_PARENT_CURRENT_READ.md)
 and [source obligations](../../../../plans/contract_foundation/SOURCE_INPUTS.md) keep
 the remaining work separate. The public local functions are `encode`, `decode` and
 `assess`, `content_ref` and `proposal_ref` in grant_read.py. They consume bytes/dictionaries, never locator paths.
@@ -250,6 +250,56 @@ complete real chain, child absence, committed spawn and effect-boundary ordering
 unproved. This code does not produce BP01 state or consume an OAD. Real source content/
 read protocols and committed creation binding require later independent slices.
 
+## BP01 parent current-read knowledge candidate
+
+`ParentReadQuery` and `ParentReadCandidate` are BP01 original-owner read carriers.
+Their separate execution.workorder key binds original BP01 authority, complete
+product lineage and WorkOrder; the scope binds exact root/parent, requested AgentRun
+version Ref, protected read context and Digests of the full GrantReadQuery, spawn
+basis and proposal bytes. Each supplied carrier is checked against known inputs,
+even if its partner or another spawn input is missing. Both read carriers must
+agree on every scope field, and the response binds the canonical source-query Digest.
+No query or missing expectation is synthesized from a response. This finite profile
+reuses the outer protected-source-read context exactly; that is not read permission.
+
+The BP01 execution-current cut has its own encoding, authority, exact key and opaque
+token. BP03's Grant cut cannot replace it. The requested Ref is distinct from the
+reported current head. reported_current requires the exact requested head;
+reported_noncurrent names another revision of the same parent. Same-version/different
+Digest forks reject. Unknown/unavailable/damaged/multiply-current carries no head
+or reported phase, with no inferred winner. A readable own cut may coexist with
+unknown head knowledge. Denied/unknown access carries no cut, head or phase.
+
+reported_head_phase is one BP01 phase or null, attached only to a known reported
+head, not a full immutable AgentRun payload. Known reports require a readable cut.
+The source query, response and known spawn refs/lineage membership must agree before
+any local negative is applied. With both source carriers, both spawn inputs and a
+known independent parent selection, reported read denial/noncurrent/non-running can
+block this unverified candidate; it never writes BP01 state or authoritative denial.
+Unknown access/current/phase and explicit gaps remain unresolved. A negative cannot
+be applied under an unrelated or incomplete spawn scope; known wrong bindings reject
+rather than being hidden by missing inputs.
+
+`assess(..., parent_read_query=canonical_bytes, parent_read=canonical_bytes)` actually
+calls this check for first planned child requests. It reuses decoded proposal/basis
+objects privately without caching authority or re-parsing them. Original Grant
+read/content/value guards remain first. Nonapplicable stages reject extra parent
+read inputs. Missing query/read remains missing, not an implicit successful reader.
+All-matching parent reports yield parent-native-content-authentication-currentness-
+unproven, with the same unverified_source_candidate assurance and seven outstanding
+proofs. A parent negative can block despite other unresolved source obligations when
+its exact scope and selected version are known.
+
+This is a native read-interface candidate, not verification of native immutable
+AgentRun bytes. r30's full revision also binds owning WO, topology, lineage,
+phase/outcome, predecessor/absence, causal decision, current input refs, state and
+applicable ownership generations, active cuts and publication intent. This report
+neither supplies nor hashes those bytes; no AgentRunRef-from-report helper exists.
+Original reader/namespace authentication, current truth, lawful handling/read,
+WO-open/all-ancestor eligibility, actual OAD parent scope/current authorization,
+spawn CAS and cross-owner ordering remain unproved. A cut is not a Lease, admission,
+physical fence, cross-owner transaction or creation receipt.
+
 ## Own-cut and current knowledge candidate
 
 `GrantReadCandidate` binds the independent query Digest, original BP03 issuer, exact
@@ -297,8 +347,10 @@ Each exact content Ref/key/target is compared with the independent query; each c
 content's ancestors must equal that query prefix, all bodies agree on the root. Body
 transport order has no topology meaning. Joint omission of a parent from Query and
 Read is detected when its pinned content declares that parent. Even complete matching
-reported-allowed/current observations, content, selected value expectations and applicable initial/spawn proposal and basis always yield
-`unresolved / grant-source-authentication-currentness-unproven`, with fixed explicit
+reported-allowed/current observations, content, selected value expectations and applicable
+initial/spawn bindings remain unresolved. Initial matches use grant-source-authentication-
+currentness-unproven; fully matched parent reports use parent-native-content-authentication-
+currentness-unproven. Both retain fixed explicit
 remaining proof obligations and `unverified_source_candidate` assurance. There is no
 authorized/authenticated/usable/Gate flag or positive permission result.
 

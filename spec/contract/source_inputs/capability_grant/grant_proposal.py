@@ -139,21 +139,21 @@ def _spawn(query_raw, body, raw, basis_raw, c):
         gap |= _membership(body['sources']['lineage_inputs'], [proposed_parent], 'spawn-parent-source-membership', c)
     # Missing another input cannot hide a contradiction in either supplied carrier.
     if basis is None:
-        return 'missing-spawn-basis'
+        return 'missing-spawn-basis', proposal, basis
     if proposal is None:
-        return 'missing-creation-proposal'
+        return 'missing-creation-proposal', proposal, basis
     gap |= _compare(proposal['expected_parent_current'], basis['expected_parent_current'], 'spawn-parent-comparison-binding', c)
-    return 'spawn-proposal-required-input-gap' if gap else None
+    return ('spawn-proposal-required-input-gap' if gap else None), proposal, basis
 
 
 def bind(query_raw, contents, raw, basis_raw, c):
     # Content map indexes are the independently requested ancestor-prefix order.
     requested = contents[len(contents) - 1]
     if requested['creation_lineage']['kind'] != 'planned':
-        return 'committed-creation-binding-unproven'
+        return 'committed-creation-binding-unproven', None, None
     if requested['derivation']['comparison'] != 'expected_absence':
-        return 'successor-proposal-binding-unproven'
+        return 'successor-proposal-binding-unproven', None, None
     if requested['relationship'] == 'child_run':
         return _spawn(query_raw, requested, raw, basis_raw, c)
     c.need(basis_raw is None, 'unexpected-spawn-basis')
-    return _initial(contents, raw, c)
+    return _initial(contents, raw, c), None, None

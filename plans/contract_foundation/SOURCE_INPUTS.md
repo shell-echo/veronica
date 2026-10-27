@@ -6,6 +6,16 @@
 按其原r29输入解释，不能因新C1选择而改标。r30全源分解/重定位及实际producer/
 source/current证明尚未交付，C2/U2/C3及[收口板](CONTRACT_CLOSEOUT.md)C4–C7保持开放。
 
+## r30 BP01 parent原生当前读取候选
+
+[CT167](../CT167_BP01_PARENT_CURRENT_READ.md)在[B03入口](../../spec/contract/source_inputs/capability_grant/README.md)
+接BP01独立execution.workorder key的ParentReadQuery/Candidate与own-cut，full lineage/
+WO/root/parent/requested Ref/read context及三上游Digest逐项绑定。head/报告phase是
+当前知识候选，不是原生AgentRun payload；不从报告造Fact Ref或填缺查询/独立预期。
+完整context/选定parent版本时已报拒读/非current/非running可阻本地候选，未知/缺失
+及全match仍unverified/unresolved，缺原内容/current真实性明确保留。当前/无Git各223通过、37文件/94原输入保持，
+精确双审待；原Env/工具锁/C2/U2/C3不提升，真实source合法读取与spawn另片。
+
 ## r30 planned child 的spawn提案来源
 
 [CT166](../CT166_SPAWN_PROPOSAL_BINDING.md)在[B03接口](../../spec/contract/source_inputs/capability_grant/README.md)

@@ -2,7 +2,7 @@
 
 [CT170 parent-scoped OAD原生内容与独立预期](CT170_PARENT_SPAWN_AUTHORIZATION_CONTENT.md)
 `in_progress / parent-spawn-authorization-content`：选原生request/content、独立预期
-及原声明source inventory联核；不发明head/key/首发规则。当前/新无Git各81定向
+及原声明source inventory联核；不发明head/key/首发规则。当前/新无Git各83定向
 通过、246未变方法复用，43文件/100输入保持，精确双审与交付待完成。真实来源
 认证/合法current/实际spawn及C2/U2/C3整体仍开放。
 

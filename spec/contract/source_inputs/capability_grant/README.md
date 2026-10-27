@@ -487,8 +487,10 @@ caller intent and cannot hide a known metadata conflict behind a read negative.
 After that read frontier, each supplied native body is checked even if its expectation
 is missing: exact native Ref against basis/read/expectation/child source membership,
 full actor/lineage/topology, exact proposal and known child request dimensions.
-Child bounds compare known values dimension by dimension; a gap on either side
-stays unresolved and is not filled from another carrier. Already decoded proposal,
+Native child target/purpose/operation/bounds compare independently against the
+Grant declaration and the original proposal, known dimension by known dimension.
+A gap in one pair stays unresolved without hiding a conflict in another pair; no
+carrier fills it. The Grant comparison view is never hashed as proposal bytes. Already decoded proposal,
 basis and read scopes are reused, each carrier decodes once, and requests/current
 knowledge/authority are not cached.
 

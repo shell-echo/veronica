@@ -5,6 +5,7 @@ import unittest
 from unittest.mock import patch
 import grant_read as c
 from fixtures import source,bound
+from test_grant_proposal import recut_proposal
 from test_spawn_authorization_read import authorization_bundle,rebind_outer,refresh_cut,read as prior_read,QUERY,RESPONSE
 
 REQUEST='SpawnAuthorizationRequest'
@@ -43,8 +44,12 @@ def seal(f,value):
     return f
 
 
-def content_bundle(kind='child',*,original_change=None,content_change=None,expectation_change=None):
+def content_bundle(kind='child',*,original_change=None,content_change=None,expectation_change=None,proposal_change=None):
     f=copy.deepcopy(_seed(kind));child=f['bodies'][-1]
+    if proposal_change:
+        proposal_change(f['p']);recut_proposal(f['p']);f['praw']=c.encode(f['p'],'ExecutionCreationProposal')
+        child['sources']['proposal']=c.proposal_ref(f['praw']);f['aq']['proposal']=c.proposal_ref(f['praw'])
+        f['aq']['child_request_digest']=c.digest(c.common.canonical_json(f['p']['targets']['child']));rebind_outer(f)
     req=dict(encoding='veronica-parent-spawn-authorization-request-jcs-v1',operation='spawn',
              lineage=copy.deepcopy(child['actor']['lineage']),actor=copy.deepcopy(child['actor']),
              workorder=copy.deepcopy(child['key']['workorder']),root=copy.deepcopy(child['root']),parent=copy.deepcopy(child['direct_parent']),
@@ -369,6 +374,21 @@ class SpawnAuthorizationContentTests(unittest.TestCase):
         # Missing original request knowledge is independent of known other fields.
         f=content_bundle();v=copy.deepcopy(f['ac']);v['request']['child']['bounds']['capability']={'gap':'submitted capability unknown'}
         self.assertEqual(read(seal(f,v),spawn_authorization_expectation=None).reason,'missing-spawn-authorization-expectation')
+
+    def test_known_native_body_conflict_is_not_hidden_by_proposal_bound_gap(self):
+        f=content_bundle(proposal_change=lambda p:p['targets']['child']['bounds'].update(capability={'gap':'proposal capability unknown'}),
+                         original_change=lambda r,cuts:r['child']['bounds'].update(capability=bound('independent-known-B',{'known':'B'})))
+        self.assertNotEqual(f['ac']['request']['child']['bounds']['capability'],f['bodies'][-1]['bounds']['capability'])
+        with self.assertRaisesRegex(c.Rejection,'authorization-native-body-child-bound-binding'):read(f)
+
+    def test_known_native_proposal_conflict_is_not_hidden_by_body_bound_gap(self):
+        f=content_bundle(original_change=lambda r,cuts:r['child']['bounds'].update(capability=bound('independent-known-B',{'known':'B'})))
+        f['bodies'][-1]['bounds']['capability']={'gap':'Grant body capability unknown'};seal(f,f['ac'])
+        with self.assertRaisesRegex(c.Rejection,'authorization-native-child-bound-binding'):read(f)
+        # Missing proposal remains an original read/context guard, not permission to parse native bytes.
+        with patch.object(c,'decode',wraps=c.decode) as decode:out=read(f,creation_proposal=None)
+        self.assertEqual(out.reason,'missing-creation-proposal')
+        self.assertNotIn(CONTENT,[x.args[1] for x in decode.call_args_list])
 
     def test_native_known_scope_conflict_precedes_missing_expectation_and_parent_unknown(self):
         f=content_bundle();v=copy.deepcopy(f['ac']);v['request']['child']['purpose']='wrong known target'

@@ -27,8 +27,8 @@ AP00只可准备Repository规划，实际输入锁仍等待合法passed Contract
 ## 当前有限OAD原生内容
 
 [CT170](../CT170_PARENT_SPAWN_AUTHORIZATION_CONTENT.md)补原请求/原生OAD、独立字节/
-原声明来源集合预期与读取scope联核；当前/新无Git各81定向通过、246未变方法
-复用，43文件/100输入保持，精确双审待完成。原生outcome字段不
+原声明来源集合预期与读取scope联核；当前/新无Git各83定向通过、246未变方法
+复用，43文件/100输入保持，一轮known-pair修复后精确复审待完成。原生outcome字段不
 等于实际授权，源语义/认证/current/合法消费、原predecessor适用性和首发协议未证。
 原cuts独立于读取cut/历史ref集合，post-Grant检查不成OAD上游。parent资格和实际
 spawn、C2/U2/C3整体与Application准入不提升，原Environment/r29保持。

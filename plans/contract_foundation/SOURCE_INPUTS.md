@@ -14,7 +14,7 @@ source/历史/child-bound/cut-only来源统一核fork/self/future守卫，cuts�
 已给Scope/Ref/请求/清单known冲突不由缺伙伴或Gap盖；原CT169读取负面/未知先于
 native解析。完整匹配仍unverified/unresolved，不签发OAD或补真实source/current/
 合法读取；不发明OAD head/key/首发absence，不以post-Grant scope反填native上游。
-当前/新无Git各81定向通过，246未变方法复用、43文件/100输入保持；精确双审
+当前/新无Git各83定向通过，246未变方法复用、43文件/100输入保持；一轮known-pair修复后精确复审
 待完成，原Env/r29、parent资格/spawn及C2/U2/C3整体保持开放。
 
 ## r30 parent-scoped spawn OAD独立来源读取

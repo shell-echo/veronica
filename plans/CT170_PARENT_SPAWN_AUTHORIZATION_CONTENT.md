@@ -37,7 +37,8 @@ ADR-BP03-001-R2:1394–1414/1434–1458。原r29 Environment/OAD与r27执行模�
   Ref、原request canonical Digest与原声明来源集合Digest（各可显式Gap）。不从body
   合成缺预期或选择decoder。预期hash只绑定候选字节/来源清单，不能自证权威。
 - 原request字段与已解析read scope、basis、proposal/child、actor、parent链逐项联核。
-  child bounds逐维比较known值，任一侧Gap保持未决，不用Grant body重构proposal
+  child target先独立与Grant body的known字段/七bounds比较，再独立与原proposal
+  比较；每一对的Gap仅使该对未决，不能掩盖另一对known冲突，不用Grant body重构proposal
   的完整字节；原提案Ref仍精确匹配。body/expectation哪个已给就校其可核部分，
   缺伙伴不盖known错绑。native Ref另与独立basis/read/预期/child source成员联核。
 - 所有原声明typed refs（包括child/bounds sources、历史predecessor、named sources和
@@ -107,9 +108,19 @@ parent/spawn仍为后继，当前含义/输入/风险/计划不依赖Git或临�
 
 ## 验证与待审结果
 
-当前及新43文件无Git/无旧包/Environment导出各81定向实际通过：38个新native方法、
-原36 OAD read方法和7个既有frontier/default入口；其余246按未变Schema/无新carrier
-路径/输入复用，未称327全量重跑。100输入、完整r30/admitted工具前后、十三路径/
-链接/编码/Git检查通过。原31接受负例仅未变17包复用，旧178/320不新跑。
+一轮修正版当前及新43文件无Git/无旧包/Environment导出各83定向实际通过：40个
+native方法、原36 OAD read方法和7个既有frontier/default入口；其余246按未变Schema/
+无新carrier路径/输入复用，未称329全量重跑。100输入、完整r30/admitted工具前后、
+十三路径/链接/编码/Git检查通过。原31接受负例仅未变17包复用，旧178/320不新跑。
 主会话亲核全diff、实际链/断言；child/deep一次解析、重hash候选不能覆盖独立
-request、独立source-set known冲突不被request Gap遮蔽等probe通过。精确双审待完成。
+request、独立source-set known冲突不被request Gap遮蔽及修复前后known-pair完整
+assess probe通过。修正版精确双审待完成。
+
+## 第一轮集中修复
+
+独立语义审查发现并由主会话复现P2：只比native child与proposal时，proposal某维
+Gap会遮蔽Grant body已知A/native已知B的冲突。先更新计划再修复：将body作为独立
+known比较来源，复用同一逐字段/逐维helper分别比body和proposal，不通过一个Gap
+早退。补proposal Gap与body Gap两方向的完整assess反例。缺proposal时原read前置
+仍阻native解析；不绕过保护读来强行比较。修前81仅对应旧版，本轮全部40 native+
+36 OAD read+7旧入口在当前/新无Git各83重验，246未变路径复用；不称329全量。

@@ -100,8 +100,19 @@ def _expectation(value, query_raw, body, basis, reads, c):
     c.proposals._membership(body['sources']['authorization_inputs'], [value['requested']], 'authorization-expectation-source-membership', c)
 
 
-def _scope(request, proposal, reads, c):
+def _child_target(actual, expected, code, c):
+    c.need(all(actual[k] == expected[k] for k in ('identity', 'purpose', 'operation_boundary')), code + '-request-binding')
     gap = False
+    for k in actual['bounds']:
+        gap |= c.proposals._compare(actual['bounds'][k], expected['bounds'][k], code + '-bound-binding', c)
+    return gap
+
+
+def _scope(request, body, proposal, reads, c):
+    # A comparison view of the Grant declaration, never reconstructed proposal bytes.
+    declared_child = dict(identity=body['target'], purpose=body['purpose'],
+                          operation_boundary=body['operation_boundary'], bounds=body['bounds'])
+    gap = _child_target(request['child'], declared_child, 'authorization-native-body-child', c)
     for read in reads:
         if read is None:
             continue
@@ -111,10 +122,7 @@ def _scope(request, proposal, reads, c):
         gap |= c.proposals._compare(request['target'], read['parent_current'], 'authorization-native-parent-binding', c)
         gap |= c.proposals._compare(request['proposal'], read['proposal'], 'authorization-native-proposal-binding', c)
     if proposal is not None:
-        target = proposal['targets']['child']
-        c.need(all(request['child'][k] == target[k] for k in ('identity', 'purpose', 'operation_boundary', 'comparison')), 'authorization-native-child-request-binding')
-        for k in target['bounds']:
-            gap |= c.proposals._compare(request['child']['bounds'][k], target['bounds'][k], 'authorization-native-child-bound-binding', c)
+        gap |= _child_target(request['child'], proposal['targets']['child'], 'authorization-native-child', c)
     return gap
 
 
@@ -145,7 +153,7 @@ def bind(query, query_raw, body, proposal, basis, reads, read_result, content_ra
                      *([expectation['requested']] if expectation is not None else [])]:
         c.proposals._compare(ref, expected, 'authorization-native-reference-binding', c)
     gap = c.proposals._membership(body['sources']['authorization_inputs'], [ref], 'authorization-native-source-membership', c)
-    gap |= _scope(value['request'], proposal, reads, c)
+    gap |= _scope(value['request'], body, proposal, reads, c)
     refs = inventory(value, c)
     if expectation is None:
         return 'unresolved', 'missing-spawn-authorization-expectation'

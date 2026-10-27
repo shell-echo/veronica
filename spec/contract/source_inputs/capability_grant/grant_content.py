@@ -151,4 +151,4 @@ def bind_contents(query, raws, c):
         roots.append(value['root'])
         found[i] = value
     c.need(not roots or all(x == roots[0] for x in roots), 'content-root-binding')
-    return len(found) == len(expected)
+    return found if len(found) == len(expected) else None

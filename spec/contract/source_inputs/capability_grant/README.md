@@ -2,7 +2,7 @@
 
 This B03 candidate checks exact references, immutable content candidate bytes and
 untrusted current-read observations. It neither issues nor authenticates a Grant and has no source service,
-storage, network fetch or business consumer. The [plan](../../../../plans/CT163_GRANT_CONTENT_BINDING.md)
+storage, network fetch or business consumer. The [plan](../../../../plans/CT164_GRANT_VALUE_EXPECTATION.md)
 and [source obligations](../../../../plans/contract_foundation/SOURCE_INPUTS.md) keep
 the remaining work separate. The public local functions are `encode`, `decode` and
 `assess` and `content_ref` in grant_read.py. They consume bytes/dictionaries, never locator paths.
@@ -76,9 +76,10 @@ interfaces remain candidates; a label is not their verification or reassignment.
 Each capability/target/purpose/operation/source-cut/time/use bound is a source-linked
 canonical JSON value candidate or explicit gap. Its own payload Digest is checked.
 The source_encoding tag does not select a semantic verifier. No generic subset,
-policy, time/use or contraction rule is invented from an opaque JSON value. Opaque
+policy or contraction rule is invented from an opaque JSON value. Selected time/use
+values can additionally be checked under the independent finite profile below. Opaque
 value objects are not interpreted as platform identities merely for sharing field
-names. All original bound meanings, roles/currentness and comparison remain unproved.
+names. Original authority, bound applicability, currentness and contraction remain unproved.
 
 source_cuts is the canonical-ordered exact union of every directly declared source
 reference, including ancestors, predecessor, creation reference and value sources.
@@ -101,6 +102,43 @@ cannot use any revision of itself as a source. This finite profile accepts a suc
 same-logical history sources only when they equal its explicit predecessor/creation
 exact Ref; arbitrary self-history requires broader evidence and is unsupported here.
 This does not order opaque revision strings or impose a new global history rule.
+
+## Independently expected time/use values
+
+`TimeWindow` is a closed static candidate with not_before/not_after in fixed
+YYYY-MM-DDTHH:MM:SSZ, valid Gregorian dates (years 0001–9999), whole UTC seconds
+and strict start-before-end order. `UseLimit` contains exactly maximum_uses, an
+integer from zero through 9007199254740991. Booleans and integral floats reject.
+These finite representations do not select a source clock, actual endpoint
+inclusion rule, use unit, consumption ledger or remaining count. Other original
+representations require a separately selected profile; no fallback guesses them.
+
+`GrantValueExpectation` is independent input: complete query Digest, exact GrantRef,
+time/use dimension, original source Ref and source_encoding, explicit value_codec
+and typed expected value. Supported codecs are veronica-time-window-jcs-v1 and
+veronica-use-limit-jcs-v1, paired with their dimension and value shape. The caller
+selects the codec from its independent expectation; the content's source_encoding
+only binds the exact expected original label and never selects a verifier. No helper
+derives these expectations from the content. A caller copying the content does not
+supply independent evidence or authenticate it.
+
+`assess(..., source_contents=..., value_expectations=[canonical_bytes, ...])`
+checks these only after its existing read/current/gap guards and complete content
+binding. At least one independently selected dimension is required to reach the
+final all-matching candidate reason. No expectations yields missing-value-expectation;
+an explicit gap at a selected dimension yields bound-value-gap. All supplied
+expectations are checked even when another selected dimension is a gap. Wrong
+query/ref/source/encoding/value, duplicate Grant/dimension or unsupported codec
+rejects. Selected payloads decode as the caller's typed codec, then compare exactly
+to the expected value. Unselected dimensions keep their original unproved semantics.
+
+The set accepts at most 34 expectations (two dimensions across 17 Grant slots),
+at most 256 KiB total; each message retains the shared 64 KiB parse budget. Order
+is immaterial. Grant bodies reuse the already validated map, with no second parse.
+Source Ref labels/digests and matching typed values remain unverified declarations.
+This is selected static candidate equality, not full source-role verification,
+ancestor/successor contraction, clock/expiry, quota use/admission or actual permission.
+Even a zero-use/historical-time match remains unresolved with the same proof list.
 
 ## Own-cut and current knowledge candidate
 
@@ -149,7 +187,7 @@ Each exact content Ref/key/target is compared with the independent query; each c
 content's ancestors must equal that query prefix, all bodies agree on the root. Body
 transport order has no topology meaning. Joint omission of a parent from Query and
 Read is detected when its pinned content declares that parent. Even complete matching
-reported-allowed/current observations and content always yield
+reported-allowed/current observations, content and selected value expectations always yield
 `unresolved / grant-source-authentication-currentness-unproven`, with fixed explicit
 remaining proof obligations and `unverified_source_candidate` assurance. There is no
 authorized/authenticated/usable/Gate flag or positive permission result.
@@ -159,7 +197,7 @@ parent jointly omitted from unauthenticated/reinvented content and both metadata
 carriers. Native field encoding and declared-prefix closure do not prove real contents,
 creation-lineage history or contraction, actual ancestor/source closure, commercial
 issuer-current/actor/lineage/BP01 creation/BP02 lifecycle/policy, protected reader
-authentication, semantic source/value codecs or current ordering. These remain open.
+authentication, other semantic source/value codecs or current ordering. These remain open.
 Real readers and physical effects belong to later Application work after their complete
 Contract relationships exist. No owner may be inferred from a Digest or a matching label.
 

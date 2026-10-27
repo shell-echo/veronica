@@ -38,7 +38,7 @@ class GrantContentTests(unittest.TestCase):
             q, r, bodies, raws = content_bundle(kind)
             out = read(q, r, raws)
             self.assertEqual((out.wire_outcome, out.reason),
-                             ('unresolved', 'grant-source-authentication-currentness-unproven'))
+                             ('unresolved', 'missing-value-expectation'))
             self.assertEqual(out.remaining_proofs, c.UNPROVEN)
             self.assertEqual(out.assurance, 'unverified_source_candidate')
             for body, raw in zip(bodies, raws):

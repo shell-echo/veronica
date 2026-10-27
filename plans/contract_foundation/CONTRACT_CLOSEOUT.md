@@ -179,6 +179,12 @@ Evaluation是freeze后readiness输入，不改为freeze前置。部署、生产r
 
 ## 当前执行规则和剩余风险
 
+[CT164](../CT164_GRANT_VALUE_EXPECTATION.md)补选中time/use静态候选与独立请求/source/
+codec/value绑定，当前/无Git各111通过、32文件/89原输入保持，精确实质双审待完成。部分值相等不证明原
+角色/issuer、实际current或parent/successor收缩，缺预期/gap仍未决；原Env/工具锁
+保持，C2/U2/C3整体及C4–C7/Application不提升。后继需独立原来源/creation/current
+输入和可达consumer核对，不能从typed形状或测试数量推出完成度。
+
 [CT163](../CT163_GRANT_CONTENT_BINDING.md)将完整字段的Grant内容候选接入B03读取；
 当前/无Git各81接口测试通过，30受测文件/87保留输入保持；一轮修正后实质双审
 各0/0/0，本有限候选已接受，七实质冻结/六状态收口。原生Digest/target/key与声明

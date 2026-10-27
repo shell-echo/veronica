@@ -6,6 +6,15 @@
 按其原r29输入解释，不能因新C1选择而改标。r30全源分解/重定位及实际producer/
 source/current证明尚未交付，C2/U2/C3及[收口板](CONTRACT_CLOSEOUT.md)C4–C7保持开放。
 
+## r30 Grant time/use静态值与独立预期
+
+[CT164](../CT164_GRANT_VALUE_EXPECTATION.md)在原[B03接口](../../spec/contract/source_inputs/capability_grant/README.md)
+增加有限TimeWindow/UseLimit及独立GrantValueExpectation。query Digest、exact GrantRef、
+维度、原source Ref/encoding及显式owned codec/预期值联核；body标签不选verifier，
+缺预期/选中gap未决，错绑/重复/错误形状和值拒绝。可选择目标或声明祖先的部分
+维度，未选维度未证；全match仍unverified/unresolved。无时钟/计数/真实source角色
+认证、全维收缩或当前业务消费。当前/无Git各111通过，32文件/89原输入保持，精确双审待完成；原Env保持r29。
+
 ## r30 Grant内容候选与声明闭包绑定
 
 [CT163](../CT163_GRANT_CONTENT_BINDING.md)扩展[B03接口](../../spec/contract/source_inputs/capability_grant/README.md)：

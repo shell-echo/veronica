@@ -1,5 +1,10 @@
 # Veronica 项目状态
 
+[CT164 Grant time/use类型与独立预期绑定](plans/CT164_GRANT_VALUE_EXPECTATION.md)
+`in_progress / grant-value-expectation`：time/use静态类型与独立query/Grant/source/值绑定
+已实现，当前/无Git各111通过、32受测文件/89原输入保持；精确实质双审待完成。只核选中维度候选一致性，
+真实来源/全维收缩/current/权限及C2/U2/C3整体保持开放，原Environment不变。
+
 [CT163 Grant原生内容候选与读取绑定](plans/CT163_GRANT_CONTENT_BINDING.md)
 `accepted / grant-content-binding-baseline`：closed Grant内容候选已接B03读取，逐Ref/
 Digest/key/target、已声明source-cut与ancestor-prefix联核；planned未来execution及

@@ -18,7 +18,11 @@ Rejection = common.Rejection
 _content_spec = importlib.util.spec_from_file_location('_capability_grant_content', ROOT / 'grant_content.py')
 native = importlib.util.module_from_spec(_content_spec)
 _content_spec.loader.exec_module(native)
-KINDS = ('GrantRef', 'GrantReadQuery', 'GrantReadCandidate', 'GrantContent')
+_value_spec = importlib.util.spec_from_file_location('_capability_grant_values', ROOT / 'grant_values.py')
+values = importlib.util.module_from_spec(_value_spec)
+_value_spec.loader.exec_module(values)
+KINDS = ('GrantRef', 'GrantReadQuery', 'GrantReadCandidate', 'GrantContent',
+         'TimeWindow', 'UseLimit', 'GrantValueExpectation')
 GRANT_FOR = {'WorkOrder': 'WorkOrderCapabilityGrant', 'AgentRun': 'AgentRunCapabilityGrant'}
 
 
@@ -139,8 +143,10 @@ def _check(value, kind):
         need(value['context']['reader']['lineage'] == value['key']['lineage'], 'reader-lineage-binding')
     elif kind == 'GrantReadCandidate':
         _candidate(value)
-    else:
+    elif kind == 'GrantContent':
         native.check_content(value, sys.modules[__name__])
+    else:
+        values.check(value, kind, sys.modules[__name__])
     return value
 
 
@@ -184,7 +190,7 @@ def content_ref(raw):
     return native.content_reference(value, raw, sys.modules[__name__])
 
 
-def assess(query_raw, candidate_raw=None, *, source_contents=()):
+def assess(query_raw, candidate_raw=None, *, source_contents=(), value_expectations=()):
     """Compare against caller-supplied expected query; no source fetch or authority."""
     query = decode(query_raw, 'GrantReadQuery')
     if candidate_raw is None:
@@ -206,6 +212,10 @@ def assess(query_raw, candidate_raw=None, *, source_contents=()):
         return GrantReadCheck('unresolved', 'reported-grant-restriction')
     if candidate['gaps']:
         return GrantReadCheck('unresolved', 'explicit-source-gap')
-    if not native.bind_contents(query, source_contents, sys.modules[__name__]):
+    contents = native.bind_contents(query, source_contents, sys.modules[__name__])
+    if contents is None:
         return GrantReadCheck('unresolved', 'missing-grant-content')
+    gap = values.bind(query, query_raw, contents, value_expectations, sys.modules[__name__])
+    if gap is not None:
+        return GrantReadCheck('unresolved', gap)
     return GrantReadCheck('unresolved', 'grant-source-authentication-currentness-unproven')

@@ -1029,6 +1029,126 @@
         "creation_lineage"
       ],
       "additionalProperties": false
+    },
+    "UtcSecond": {
+      "type": "string",
+      "minLength": 20,
+      "maxLength": 20,
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+    },
+    "TimeWindow": {
+      "type": "object",
+      "properties": {
+        "not_before": {
+          "$ref": "#/$defs/UtcSecond"
+        },
+        "not_after": {
+          "$ref": "#/$defs/UtcSecond"
+        }
+      },
+      "required": [
+        "not_before",
+        "not_after"
+      ],
+      "additionalProperties": false
+    },
+    "UseLimit": {
+      "type": "object",
+      "properties": {
+        "maximum_uses": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "maximum_uses"
+      ],
+      "additionalProperties": false
+    },
+    "GrantValueExpectation": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "encoding": {
+              "const": "veronica-grant-value-expectation-jcs-v1"
+            },
+            "request_digest": {
+              "$ref": "#/$defs/Digest"
+            },
+            "grant": {
+              "$ref": "#/$defs/GrantRef"
+            },
+            "source": {
+              "$ref": "#/$defs/SourceRefCandidate"
+            },
+            "source_encoding": {
+              "$ref": "#/$defs/Token"
+            },
+            "dimension": {
+              "const": "time"
+            },
+            "value_codec": {
+              "const": "veronica-time-window-jcs-v1"
+            },
+            "value": {
+              "$ref": "#/$defs/TimeWindow"
+            }
+          },
+          "required": [
+            "encoding",
+            "request_digest",
+            "grant",
+            "source",
+            "source_encoding",
+            "dimension",
+            "value_codec",
+            "value"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "encoding": {
+              "const": "veronica-grant-value-expectation-jcs-v1"
+            },
+            "request_digest": {
+              "$ref": "#/$defs/Digest"
+            },
+            "grant": {
+              "$ref": "#/$defs/GrantRef"
+            },
+            "source": {
+              "$ref": "#/$defs/SourceRefCandidate"
+            },
+            "source_encoding": {
+              "$ref": "#/$defs/Token"
+            },
+            "dimension": {
+              "const": "use"
+            },
+            "value_codec": {
+              "const": "veronica-use-limit-jcs-v1"
+            },
+            "value": {
+              "$ref": "#/$defs/UseLimit"
+            }
+          },
+          "required": [
+            "encoding",
+            "request_digest",
+            "grant",
+            "source",
+            "source_encoding",
+            "dimension",
+            "value_codec",
+            "value"
+          ],
+          "additionalProperties": false
+        }
+      ]
     }
   }
 }

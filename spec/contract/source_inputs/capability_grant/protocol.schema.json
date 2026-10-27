@@ -1179,10 +1179,20 @@
       "additionalProperties": false
     },
     "ExecutionCreationProposal": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/InitialCreationProposal"
+        },
+        {
+          "$ref": "#/$defs/SpawnCreationProposal"
+        }
+      ]
+    },
+    "CreationProposalBase": {
       "type": "object",
       "properties": {
         "encoding": {
-          "const": "veronica-bp01-initial-creation-proposal-jcs-v1"
+          "const": "veronica-bp01-creation-proposal-jcs-v1"
         },
         "type": {
           "const": "ExecutionCreationProposal"
@@ -1207,42 +1217,13 @@
             }
           ]
         },
-        "mode": {
-          "const": "workorder_root"
-        },
         "lineage": {
           "$ref": "#/$defs/Lineage"
         },
         "actor": {
           "$ref": "#/$defs/GrantContent/properties/actor"
         },
-        "targets": {
-          "type": "object",
-          "properties": {
-            "workorder": {
-              "$ref": "#/$defs/InitialPlannedTarget"
-            },
-            "root": {
-              "$ref": "#/$defs/InitialPlannedTarget"
-            }
-          },
-          "required": [
-            "workorder",
-            "root"
-          ],
-          "additionalProperties": false
-        },
         "source_command": {
-          "oneOf": [
-            {
-              "$ref": "#/$defs/SourceRefCandidate"
-            },
-            {
-              "$ref": "#/$defs/Gap"
-            }
-          ]
-        },
-        "admission": {
           "oneOf": [
             {
               "$ref": "#/$defs/SourceRefCandidate"
@@ -1265,13 +1246,158 @@
         "type",
         "authority",
         "identity",
-        "mode",
         "lineage",
         "actor",
-        "targets",
         "source_command",
-        "admission",
         "source_cuts"
+      ]
+    },
+    "InitialCreationProposal": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/CreationProposalBase"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "const": "workorder_root"
+            },
+            "targets": {
+              "type": "object",
+              "properties": {
+                "workorder": {
+                  "$ref": "#/$defs/InitialPlannedTarget"
+                },
+                "root": {
+                  "$ref": "#/$defs/InitialPlannedTarget"
+                }
+              },
+              "required": [
+                "workorder",
+                "root"
+              ],
+              "additionalProperties": false
+            },
+            "admission": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/SourceRefCandidate"
+                },
+                {
+                  "$ref": "#/$defs/Gap"
+                }
+              ]
+            }
+          },
+          "required": [
+            "mode",
+            "targets",
+            "admission"
+          ]
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "SpawnCreationProposal": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/CreationProposalBase"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "const": "spawn"
+            },
+            "workorder": {
+              "$ref": "#/$defs/GrantKey/properties/workorder"
+            },
+            "root": {
+              "$ref": "#/$defs/GrantContent/properties/root"
+            },
+            "parent": {
+              "$ref": "#/$defs/GrantContent/properties/root"
+            },
+            "ancestors": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Binding"
+              },
+              "minItems": 2,
+              "maxItems": 16
+            },
+            "targets": {
+              "type": "object",
+              "properties": {
+                "child": {
+                  "$ref": "#/$defs/InitialPlannedTarget"
+                }
+              },
+              "required": [
+                "child"
+              ],
+              "additionalProperties": false
+            },
+            "expected_parent_current": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/SourceRefCandidate"
+                },
+                {
+                  "$ref": "#/$defs/Gap"
+                }
+              ]
+            }
+          },
+          "required": [
+            "mode",
+            "workorder",
+            "root",
+            "parent",
+            "ancestors",
+            "targets",
+            "expected_parent_current"
+          ]
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "SpawnProposalBasis": {
+      "type": "object",
+      "properties": {
+        "encoding": {
+          "const": "veronica-spawn-proposal-basis-jcs-v1"
+        },
+        "request_digest": {
+          "$ref": "#/$defs/Digest"
+        },
+        "expected_parent_current": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/SourceRefCandidate"
+            },
+            {
+              "$ref": "#/$defs/Gap"
+            }
+          ]
+        },
+        "expected_spawn_authorization": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/SourceRefCandidate"
+            },
+            {
+              "$ref": "#/$defs/Gap"
+            }
+          ]
+        }
+      },
+      "required": [
+        "encoding",
+        "request_digest",
+        "expected_parent_current",
+        "expected_spawn_authorization"
       ],
       "additionalProperties": false
     }

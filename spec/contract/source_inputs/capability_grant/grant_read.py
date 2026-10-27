@@ -25,7 +25,7 @@ _proposal_spec = importlib.util.spec_from_file_location('_capability_grant_propo
 proposals = importlib.util.module_from_spec(_proposal_spec)
 _proposal_spec.loader.exec_module(proposals)
 KINDS = ('GrantRef', 'GrantReadQuery', 'GrantReadCandidate', 'GrantContent',
-         'TimeWindow', 'UseLimit', 'GrantValueExpectation', 'ExecutionCreationProposal')
+         'TimeWindow', 'UseLimit', 'GrantValueExpectation', 'ExecutionCreationProposal', 'SpawnProposalBasis')
 GRANT_FOR = {'WorkOrder': 'WorkOrderCapabilityGrant', 'AgentRun': 'AgentRunCapabilityGrant'}
 
 
@@ -150,6 +150,8 @@ def _check(value, kind):
         native.check_content(value, sys.modules[__name__])
     elif kind == 'ExecutionCreationProposal':
         proposals.check(value, sys.modules[__name__])
+    elif kind == 'SpawnProposalBasis':
+        proposals.check_basis(value, sys.modules[__name__])
     else:
         values.check(value, kind, sys.modules[__name__])
     return value
@@ -201,7 +203,7 @@ def proposal_ref(raw):
     return native.content_reference(value, raw, sys.modules[__name__])
 
 
-def assess(query_raw, candidate_raw=None, *, source_contents=(), value_expectations=(), creation_proposal=None):
+def assess(query_raw, candidate_raw=None, *, source_contents=(), value_expectations=(), creation_proposal=None, spawn_basis=None):
     """Compare against caller-supplied expected query; no source fetch or authority."""
     query = decode(query_raw, 'GrantReadQuery')
     if candidate_raw is None:
@@ -229,7 +231,7 @@ def assess(query_raw, candidate_raw=None, *, source_contents=(), value_expectati
     gap = values.bind(query, query_raw, contents, value_expectations, sys.modules[__name__])
     if gap is not None:
         return GrantReadCheck('unresolved', gap)
-    gap = proposals.bind(contents, creation_proposal, sys.modules[__name__])
+    gap = proposals.bind(query_raw, contents, creation_proposal, spawn_basis, sys.modules[__name__])
     if gap is not None:
         return GrantReadCheck('unresolved', gap)
     return GrantReadCheck('unresolved', 'grant-source-authentication-currentness-unproven')

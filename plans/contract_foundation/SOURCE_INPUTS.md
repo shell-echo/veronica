@@ -6,6 +6,17 @@
 按其原r29输入解释，不能因新C1选择而改标。r30全源分解/重定位及实际producer/
 source/current证明尚未交付，C2/U2/C3及[收口板](CONTRACT_CLOSEOUT.md)C4–C7保持开放。
 
+## r30 planned child 的spawn提案来源
+
+[CT166](../CT166_SPAWN_PROPOSAL_BINDING.md)扩展[B03接口](../../spec/contract/source_inputs/capability_grant/README.md)
+共享提案codec为spawn模式：既有WO/root/parent、计划child、声明ancestor Grant链、
+原命令/child bounds/absence、expected-parent Ref。独立basis绑定完整Query Digest和
+parent/OAD预期Ref，不从body产生；OAD留basis/Grant来源，提案不引用它，避免反向
+绑定成Digest环。parent已知Ref在提案/basis间一致，parent/OAD分别须在该child的
+lineage/authorization声明slot，缺项不补，known错绑不被Gap盖；匹配仍unverified/
+unresolved。当前/无Git各185通过、35文件/92原输入保持，精确双审待完成；实际parent current、OAD内容/当前
+parent scope与授权/真正spawn仍未证，旧Env/r29及C2/U2/C3整体不因此关闭。
+
 ## r30 初始创建提案内容来源
 
 [CT165](../CT165_INITIAL_CREATION_PROPOSAL_BINDING.md)在[B03入口](../../spec/contract/source_inputs/capability_grant/README.md)

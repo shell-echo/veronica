@@ -2,7 +2,7 @@
 
 This B03 candidate checks exact references, immutable content candidate bytes and
 untrusted current-read observations. It neither issues nor authenticates a Grant and has no source service,
-storage, network fetch or business consumer. The [plan](../../../../plans/CT165_INITIAL_CREATION_PROPOSAL_BINDING.md)
+storage, network fetch or business consumer. The [plan](../../../../plans/CT166_SPAWN_PROPOSAL_BINDING.md)
 and [source obligations](../../../../plans/contract_foundation/SOURCE_INPUTS.md) keep
 the remaining work separate. The public local functions are `encode`, `decode` and
 `assess`, `content_ref` and `proposal_ref` in grant_read.py. They consume bytes/dictionaries, never locator paths.
@@ -142,10 +142,11 @@ Even a zero-use/historical-time match remains unresolved with the same proof lis
 
 ## Initial WorkOrder/root proposal candidate
 
-`ExecutionCreationProposal` is an unissued BP01 immutable request candidate, not
+`ExecutionCreationProposal` is one unissued BP01 immutable request candidate with
+workorder_root and spawn modes, not
 an execution fact. Its logical BP01 namespace label and versioned request identity
 are a finite Contract representation, not proof of registration or authentication.
-The fixed workorder_root mode carries complete lineage and tenant-principal actor,
+The workorder_root mode carries complete lineage and tenant-principal actor,
 exact planned WorkOrder and root identities, a source command and admission Ref
 (or explicit gap), and the exact declared source-cut union. Each target separately
 states purpose, operation_boundary, seven source-linked bounds and expected_absence.
@@ -186,12 +187,66 @@ have different values/purposes/operation boundaries. BP03 derivation idempotency
 payload Digest remain distinct from BP01 source-command/proposal identity and Digest.
 Nothing defaults or rewrites one to match another.
 
-Spawn, planned successors and existing-target creation bindings yield explicit
-unresolved reasons before parsing an initial proposal. A matching request with a
+Planned successors and existing-target creation bindings yield explicit unresolved
+reasons before parsing a proposal. Spawn is bound separately below. A matching request with a
 reported current Grant never proves BP01's actual absence, identity claim, admitted
 outcome/currentness, accounting, committed creation binding or actual effect ordering.
 No BP01 create/spawn consumer or Application service is implemented or invoked.
 Missing permissions and all original proof obligations remain open.
+
+## Planned-child spawn proposal and independent basis
+
+The same proposal codec uses veronica-bp01-creation-proposal-jcs-v1 for both modes;
+the earlier initial-only tag is retired without an alias. Owned Draft 2020-12 schema
+composition shares the header and closes each mode's properties. Spawn has exact
+existing WorkOrder/root/direct-parent identities, the complete declared ancestor
+Grant bindings, one planned child target with purpose/operation/seven bounds and
+expected_absence, source command and expected_parent_current (exact BP01 AgentRun
+version Ref or explicit gap). Its root/parent agree with the chain's first Run/last
+Run; a child cannot reuse an ancestor target. Already declared ancestor GrantRefs
+are allowed sources. Self versions, any nonancestor GrantRef and the planned child's
+execution version are rejected. Existing WO/root/parent inputs are not generically
+forbidden. This checks declarations, never actual topology, existence or currentness.
+
+The spawn OAD reference stays outside immutable proposal bytes: an OAD may itself
+need to bind the proposal, so putting it back into that proposal could create a
+Digest cycle. This finite profile keeps OAD/Credential references out of the spawn
+proposal's directly declared source positions. That is a profile boundary, not a
+new global prohibition on other original-owner protocols. No future child Grant,
+child instance or second child-scoped OAD is introduced.
+
+`SpawnProposalBasis` is independently supplied canonical input with the complete
+GrantReadQuery Digest, expected_parent_current and expected_spawn_authorization
+(original BP03 OAD Ref), each known or explicit gap. It has no current/authorized
+report. No helper derives it from the proposal or Grant. Parent type/owner/version
+and exact target identity are checked; OAD type/owner/version are checked. These
+metadata constraints do not authenticate either original source or its current head.
+
+`assess(..., creation_proposal=..., spawn_basis=...)` processes first planned child
+requests after the original read, content and independent value guards. Missing basis
+yields missing-spawn-basis. It binds the basis to the full query, and its known parent
+and OAD refs must already be present in that child's declared lineage_inputs and
+authorization_inputs. Known mismatches reject even without proposal bytes. It then
+requires canonical spawn proposal bytes: exact proposal Ref, WO/root/parent/child,
+lineage/actor, ancestor Ref sequence, source command and child's exact boundaries.
+The proposal's expected parent must equal the independent expectation and be declared
+in lineage_inputs. Slot-membership and exact-bounds rules are this finite profile,
+not a proof of actual required closure, parent-current or upstream contraction.
+
+A gap in any selected carrier stays unresolved; no carrier fills another. Checks of
+other known fields continue after a gap. Ancestor Grants retain their own creation
+proposals/commands; they are not required to share the child's proposal or command.
+An initial query rejects an unused spawn basis. Unsupported successor/existing stages
+remain unresolved without parsing these spawn inputs. At most 16 ancestors, 17 Grant
+contents/1 MiB aggregate and the original per-message 64 KiB budgets remain in effect.
+The already bound content map is reused; each proposal and basis decodes once.
+
+Even an all-matching spawn candidate stays unverified/unresolved with the original
+seven proof obligations. In particular the OAD Ref's actual parent scope, inputs,
+current authorized outcome, lawful original reads, BP01 actual parent state/current,
+complete real chain, child absence, committed spawn and effect-boundary ordering are
+unproved. This code does not produce BP01 state or consume an OAD. Real source content/
+read protocols and committed creation binding require later independent slices.
 
 ## Own-cut and current knowledge candidate
 
@@ -240,7 +295,7 @@ Each exact content Ref/key/target is compared with the independent query; each c
 content's ancestors must equal that query prefix, all bodies agree on the root. Body
 transport order has no topology meaning. Joint omission of a parent from Query and
 Read is detected when its pinned content declares that parent. Even complete matching
-reported-allowed/current observations, content, selected value expectations and applicable initial proposal always yield
+reported-allowed/current observations, content, selected value expectations and applicable initial/spawn proposal and basis always yield
 `unresolved / grant-source-authentication-currentness-unproven`, with fixed explicit
 remaining proof obligations and `unverified_source_candidate` assurance. There is no
 authorized/authenticated/usable/Gate flag or positive permission result.

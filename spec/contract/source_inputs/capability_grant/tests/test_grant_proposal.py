@@ -31,7 +31,7 @@ def initial_bundle(kind='root', *, proposal_change=None, body_change=None):
     def proposed(body, target):
         return dict(identity=copy.deepcopy(target), purpose=body['purpose'], operation_boundary=body['operation_boundary'],
                     bounds=copy.deepcopy(body['bounds']), comparison='expected_absence')
-    p = dict(encoding='veronica-bp01-initial-creation-proposal-jcs-v1', type='ExecutionCreationProposal', authority=BP01,
+    p = dict(encoding='veronica-bp01-creation-proposal-jcs-v1', type='ExecutionCreationProposal', authority=BP01,
              identity=dict(identity('ExecutionCreationProposal','fixture-initial-proposal',BP01), revision='1'),
              mode='workorder_root', lineage=copy.deepcopy(wo['key']['lineage']), actor=copy.deepcopy(wo['actor']),
              targets=dict(workorder=proposed(wo,wo['key']['workorder']), root=proposed(root,wo['root'])),
@@ -354,10 +354,10 @@ class InitialCreationProposalTests(unittest.TestCase):
             else:v['targets']['root']['purpose']='e\u0301'
             with self.subTest(fault=fault),self.assertRaises(c.Rejection):c.encode(v,'ExecutionCreationProposal')
 
-    def test_unsupported_spawn_successor_and_existing_do_not_parse_initial_proposal(self):
+    def test_missing_spawn_basis_successor_and_existing_do_not_parse_initial_proposal(self):
         for kind in ('child','grandchild','root','workorder'):
             q,r,bodies,raws=value_bundle(kind)
-            expected='spawn-proposal-binding-unproven'
+            expected='missing-spawn-basis'
             if kind in ('root','workorder'):
                 b=bodies[-1];b['derivation']=dict(comparison='expected_predecessor',predecessor=grant(b['type'],b['identity']['local_identity'],'older'))
                 expected='successor-proposal-binding-unproven'

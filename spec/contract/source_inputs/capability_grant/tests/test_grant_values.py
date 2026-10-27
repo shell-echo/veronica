@@ -57,7 +57,7 @@ def read(q, r, raws, values=()):
 
 def proposal_pending_reason(q):
     return ('missing-creation-proposal' if len(q['expected_ancestors']) <= 1
-            else 'spawn-proposal-binding-unproven')
+            else 'missing-spawn-basis')
 
 
 class GrantValueTests(unittest.TestCase):

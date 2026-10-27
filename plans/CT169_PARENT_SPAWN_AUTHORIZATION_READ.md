@@ -2,7 +2,7 @@
 
 ## 状态、输入与所有权
 
-`in_progress / parent-spawn-authorization-read`。所有者授权核缺口/范围、独立计划、
+`accepted / parent-spawn-authorization-read-baseline`。所有者授权核缺口/范围、独立计划、
 实现、验证、独立双审、提交推送及实际远端一致性。根AGENTS/STATUS/索引/前片已读；
 branch/HEAD/三棵树已核，execution baseline仅临时锁于任务上下文。主会话唯一writer，
 既有implementation代理只读取证，原两名未参与修改者审精确candidate，不再委派。
@@ -125,4 +125,18 @@ frontier/default-entry方法），原287中其余246方法按未变schema/输入
 未将最终289方法声称为重新全量通过。97保留输入、完整r30/admitted工具前后、
 路径/链接/编码/Git检查通过；原31接受反例仅未变17包复用，旧178/320不新跑。
 主会话亲核全diff/实际链/断言，并补child/deep一次解析、三种部分上下文的BP01
-cross-ref、负面/缺context及修复前后Gap独立probe。八实质精确复审待完成。
+cross-ref、负面/缺context及修复前后Gap独立probe。精确权威/架构及语义/实现/测试双审均接受，各P1/P2/P3=0/0/0，原P2关闭；
+双方未参与修改、全程只读，自有命令结束。
+
+## 接受与当前剩余
+
+八实质/41受测现字节冻结，只六状态Markdown收口；文档变化补路径/编码/Git检查，
+修正版43+43与未变246路径证据按范围复用。一次集中修复已收敛，无未关闭必要
+finding；有限交付已提交，最终六状态精确双审与非force推送/四ref相等及0/0分别
+核对，不在tracked页复制Git链或把临时选择器变成平台Gate/Contract输入。
+
+后继优先核完整parent-scoped OAD原生内容与独立预期、原声明上游/真实source闭包；
+再按原owner/操作边界证明认证与合法current读取/消费。当前报告不替代原生outcome、
+current授权或实际spawn；parent/WO/全祖先执行资格、full source/policy/时间与use、
+Approval-use/Credential和跨owner排序仍未证，原Env/r29与C2/U2/C3及更高成熟度保持。
+当前含义/输入/状态/剩余计划不依赖Git或临时检查目录唯一保存。

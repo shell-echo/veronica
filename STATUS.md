@@ -1,10 +1,13 @@
 # Veronica 项目状态
 
 [CT169 parent-scoped spawn OAD独立来源读取候选](plans/CT169_PARENT_SPAWN_AUTHORIZATION_READ.md)
-`in_progress / parent-spawn-authorization-read`：已选独立BP03 OAD query/read和current
-适用性报告；绑定parent/链/提案/计划child/actor/完整context，不造OAD head/key/outcome。
-一轮修复后当前/新无Git各43定向通过；修前各287中的未变246方法复用，41文件/
-97输入保持，精确复审待完成。真实原生内容/认证/current、spawn及C2/U2/C3整体开放。
+`accepted / parent-spawn-authorization-read-baseline`：独立BP03 exact OAD query/read/
+current适用性知识已接parent/链/提案/actor/context及跨BP01版本联核，无OAD原生
+outcome/head/key/权限。提案target Digest按实际原字节核，Gap/缺提案不从body补。
+一轮修复后当前/新无Git各43定向通过；修前各287中未变246方法复用，未称最终
+289全量重跑；41文件/97输入保持，精确实质双审各0/0/0，八实质冻结/六状态收口。
+真实OAD内容/认证/合法current、parent资格与spawn及C2/U2/C3整体仍开放，原Env保
+r29。最终状态复核与实际Git同步分别核对。
 
 [CT168 BP01 parent原生内容与精确引用绑定](plans/CT168_BP01_PARENT_CONTENT_BINDING.md)
 `accepted / bp01-parent-content-binding-baseline`：原生AgentRun候选bytes已联核独立

@@ -1,10 +1,11 @@
 # 实施切片计划索引
 
 [CT169 parent-scoped spawn OAD独立来源读取候选](CT169_PARENT_SPAWN_AUTHORIZATION_READ.md)
-`in_progress / parent-spawn-authorization-read`：选独立BP03 OAD读取/current适用性
-报告与精确parent/提案/actor/来源绑定；不造head/key或用报告替原生内容。验证、
-一轮Gap修复后当前/新无Git各43定向通过、未变246方法复用；精确复审/提交推送
-待完成，真实来源/内容/current及C2/U2/C3整体仍开放。
+`accepted / parent-spawn-authorization-read-baseline`：独立OAD read/current知识与
+精确scope/parent交叉绑定已接受，无原生OAD/head/key/权限。原提案target Digest保
+Gap未决；一轮修复后当前/新无Git各43定向通过、修前287中未变246方法复用，
+41文件/97输入保持，实质双审各0/0/0，八实质冻结/六状态收口，未称289全量重跑。
+真实原内容/认证/合法current/parent资格/spawn及C2/U2/C3仍开放，最终状态/实际同步另核。
 
 [CT168 BP01 parent原生内容与精确引用绑定](CT168_BP01_PARENT_CONTENT_BINDING.md)
 `accepted / bp01-parent-content-binding-baseline`：native bytes/精确Ref及已给上游/

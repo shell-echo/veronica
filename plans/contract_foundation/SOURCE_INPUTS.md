@@ -6,6 +6,18 @@
 按其原r29输入解释，不能因新C1选择而改标。r30全源分解/重定位及实际producer/
 source/current证明尚未交付，C2/U2/C3及[收口板](CONTRACT_CLOSEOUT.md)C4–C7保持开放。
 
+## r30 issuer status原生投影与联合来源
+
+[CT172](../CT172_ISSUER_STATUS_PROJECTION.md)补OAD issuer_status的独立ExecutionGrantStatusSnapshot
+原生内容、BA原status identity/revision/payload Digest、独立预期和原声明cut候选，并
+与商业投影各已知carrier联合核同BA/原Grant/lineage及version冲突。共用单helper，
+各slot/type/encoding独立；E known关系先于原读取，body/cut仍守原native前置。
+不由Gap或缺商业伙伴盖已知status矛盾；原BA status类型/枚举/current/read/cut协议
+未由r30固定，字段仅保原声明。完整匹配仍unverified/unresolved，真实源认证/合法
+current/required闭包/消费与spawn、原Env/r29和C2/U2/C3整体保持。
+当前/新46文件无Git各163定向通过（43 status+37 commercial+40 native+36 OAD read+7旧入口），
+246未变方法复用，未称409全量；103保留输入/完整r30/admitted工具前后保持。精确双审待完成。
+
 ## r30 原OAD商业Grant投影与cut候选
 
 [CT171](../CT171_COMMERCIAL_GRANT_PROJECTION.md)选择commercial_grant的ExecutionGrantSnapshot

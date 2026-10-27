@@ -2493,6 +2493,189 @@
         "original_cut"
       ],
       "additionalProperties": false
+    },
+    "CommercialStatusIssuerSource": {
+      "type": "object",
+      "properties": {
+        "issuer": {
+          "$ref": "#/$defs/Lineage/properties/business_application"
+        },
+        "identity": {
+          "$ref": "#/$defs/VersionIdentity"
+        },
+        "payload_digest": {
+          "$ref": "#/$defs/Digest"
+        }
+      },
+      "required": [
+        "issuer",
+        "identity",
+        "payload_digest"
+      ],
+      "additionalProperties": false
+    },
+    "CommercialGrantStatusContent": {
+      "type": "object",
+      "properties": {
+        "encoding": {
+          "const": "veronica-commercial-grant-status-projection-jcs-v1"
+        },
+        "type": {
+          "const": "ExecutionGrantStatusSnapshot"
+        },
+        "authority": {
+          "const": "BP03 Authorization Authority"
+        },
+        "identity": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/VersionIdentity"
+            },
+            {
+              "properties": {
+                "space": {
+                  "const": "ExecutionGrantStatusSnapshot"
+                }
+              }
+            }
+          ]
+        },
+        "lineage": {
+          "$ref": "#/$defs/Lineage"
+        },
+        "issuer_source": {
+          "$ref": "#/$defs/CommercialIssuerSource"
+        },
+        "observation_reason": {
+          "$ref": "#/$defs/Text"
+        },
+        "verification_reason": {
+          "$ref": "#/$defs/Text"
+        },
+        "applicability_inputs": {
+          "$ref": "#/$defs/CommercialApplicabilityInputs"
+        },
+        "status_source": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/CommercialStatusIssuerSource"
+            },
+            {
+              "$ref": "#/$defs/Gap"
+            }
+          ]
+        }
+      },
+      "required": [
+        "encoding",
+        "type",
+        "authority",
+        "identity",
+        "lineage",
+        "issuer_source",
+        "observation_reason",
+        "verification_reason",
+        "applicability_inputs",
+        "status_source"
+      ],
+      "additionalProperties": false
+    },
+    "CommercialGrantStatusSourceCut": {
+      "type": "object",
+      "properties": {
+        "encoding": {
+          "const": "veronica-commercial-grant-status-source-cut-jcs-v1"
+        },
+        "source": {
+          "$ref": "#/$defs/SourceRefCandidate"
+        },
+        "lineage": {
+          "$ref": "#/$defs/Lineage"
+        },
+        "issuer_source": {
+          "$ref": "#/$defs/CommercialIssuerSource"
+        },
+        "position": {
+          "$ref": "#/$defs/Token"
+        },
+        "status_source": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/CommercialStatusIssuerSource"
+            },
+            {
+              "$ref": "#/$defs/Gap"
+            }
+          ]
+        }
+      },
+      "required": [
+        "encoding",
+        "source",
+        "lineage",
+        "issuer_source",
+        "position",
+        "status_source"
+      ],
+      "additionalProperties": false
+    },
+    "CommercialGrantStatusExpectation": {
+      "type": "object",
+      "properties": {
+        "encoding": {
+          "const": "veronica-commercial-grant-status-expectation-jcs-v1"
+        },
+        "grant_request_digest": {
+          "$ref": "#/$defs/Digest"
+        },
+        "authorization": {
+          "$ref": "#/$defs/SourceRefCandidate"
+        },
+        "requested": {
+          "$ref": "#/$defs/SourceRefCandidate"
+        },
+        "lineage": {
+          "$ref": "#/$defs/Lineage"
+        },
+        "issuer_source": {
+          "$ref": "#/$defs/CommercialIssuerSource"
+        },
+        "applicability_inputs": {
+          "$ref": "#/$defs/CommercialApplicabilityInputs"
+        },
+        "original_cut": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/CommercialGrantStatusSourceCut"
+            },
+            {
+              "$ref": "#/$defs/Gap"
+            }
+          ]
+        },
+        "status_source": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/CommercialStatusIssuerSource"
+            },
+            {
+              "$ref": "#/$defs/Gap"
+            }
+          ]
+        }
+      },
+      "required": [
+        "encoding",
+        "grant_request_digest",
+        "authorization",
+        "requested",
+        "lineage",
+        "issuer_source",
+        "applicability_inputs",
+        "original_cut",
+        "status_source"
+      ],
+      "additionalProperties": false
     }
   }
 }

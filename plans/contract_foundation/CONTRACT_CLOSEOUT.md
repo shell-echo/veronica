@@ -24,6 +24,16 @@ r29/r28/r27/r26锁。r30 Grant有限原子增量另见CT161，其他新增/重�
 C1选择不是代码迁移／内容发行；[C2原r29基线](ATOMIC_TRACE.md)保留九域原行号/ADR与各片已接受范围，r30 Grant有限增量见[CT161追溯](GRANT_DELTA_TRACE.md)，其他来源重定位与实际proof未完成。C2整体仍in_progress、U2未关闭，C3–C7仍未通过。原清理原始证据先按既有缺口分类，
 AP00只可准备Repository规划，实际输入锁仍等待合法passed ContractArtifactGate。
 
+## 当前有限issuer status来源内容
+
+[CT172](../CT172_ISSUER_STATUS_PROJECTION.md)补独立status投影原内容/预期/原声明cut候选，
+与商业投影同BA/原Grant/lineage关系联合核；单helper复用、不造原status类型/枚举/
+head/current/read服务。Gap与缺伙伴不盖已知矛盾，全部匹配仍unverified/unresolved。
+BA原源认证/实际status语义/current/合法read/cut/完整闭包及parent/spawn保持开放，
+原Env/r29与C2/U2/C3整体及Application准入不提升。
+当前/新46文件无Git各163定向通过（43 status+37 commercial+40 native+36 OAD read+7旧入口），
+246未变方法复用，未称409全量；103保留输入/完整r30/admitted工具前后保持。精确双审待完成。
+
 ## 当前有限商业Grant来源内容
 
 [CT171](../CT171_COMMERCIAL_GRANT_PROJECTION.md)接原OAD commercial_grant投影内容、独立

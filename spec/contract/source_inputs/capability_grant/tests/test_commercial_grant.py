@@ -5,7 +5,7 @@ from unittest.mock import patch
 from fixtures import c, source, identity
 from test_spawn_authorization_content import content_bundle, expected_inventory, read as native_read, seal
 
-CONTENT, CUT, EXPECTATION = c.commercial.KINDS
+CONTENT, CUT, EXPECTATION = c.commercial.CONTENT, c.commercial.CUT, c.commercial.EXPECTATION
 GAP = {'gap': 'independent required input unknown'}
 
 
@@ -61,7 +61,7 @@ class CommercialGrantTests(unittest.TestCase):
     def test_root_and_deep_matching_candidates_remain_unverified(self):
         for kind in ('child', 'grandchild'):
             f=bundle(kind);out=read(f)
-            self.assertEqual((out.wire_outcome,out.reason,out.assurance),('unresolved',c.commercial.FINAL,'unverified_source_candidate'))
+            self.assertEqual((out.wire_outcome,out.reason,out.assurance),('unresolved','missing-issuer-status-content','unverified_source_candidate'))
             self.assertEqual(out.remaining_proofs,c.UNPROVEN)
             for key in ('authenticated','authorized','usable'):self.assertNotIn(key,out.__dict__)
             self.assertNotEqual(f['cg']['issuer_source']['payload_digest'],f['ce']['requested']['digest'])
@@ -274,7 +274,7 @@ class CommercialGrantTests(unittest.TestCase):
 
     def test_all_new_carriers_decode_once(self):
         f=bundle('grandchild')
-        with patch.object(c,'decode',wraps=c.decode) as decode:self.assertEqual(read(f).reason,c.commercial.FINAL)
+        with patch.object(c,'decode',wraps=c.decode) as decode:self.assertEqual(read(f).reason,'missing-issuer-status-content')
         for kind in (CONTENT,CUT,EXPECTATION,'SpawnAuthorizationContent'):
             self.assertEqual(sum(x.args[1]==kind for x in decode.call_args_list),1,kind)
 

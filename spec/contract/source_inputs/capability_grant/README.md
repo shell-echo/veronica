@@ -2,7 +2,7 @@
 
 This B03 candidate checks exact references, immutable content candidate bytes and
 untrusted current-read observations. It neither issues nor authenticates a Grant and has no source service,
-storage, network fetch or business consumer. The [plan](../../../../plans/CT171_COMMERCIAL_GRANT_PROJECTION.md)
+storage, network fetch or business consumer. The [plan](../../../../plans/CT172_ISSUER_STATUS_PROJECTION.md)
 and [source obligations](../../../../plans/contract_foundation/SOURCE_INPUTS.md) keep
 the remaining work separate. The public local functions are `encode`, `decode` and
 `assess`, `content_ref`, `proposal_ref` and `authorization_content_ref` in grant_read.py. They consume bytes/dictionaries, never locator paths.
@@ -567,13 +567,81 @@ unresolved; the four fields do not establish actual applicability or typed polic
 clock, expiry, supersession or revocation semantics.
 
 Missing content/cut/expectation has a named unresolved reason. All matching candidates
-still return `commercial-grant-source-authentication-currentness-unproven`, unchanged
+reach their commercial binding frontier, then require the issuer-status profile below;
+without status bytes they return `missing-issuer-status-content`. They retain unchanged
 `unverified_source_candidate` assurance and the original seven proof obligations.
 Each supplied new carrier decodes once; no source/current/authority state is cached.
 No producer, projection issuance, true BA source authentication/currentness, status,
 original cut verification, lawful commercial read, required/transitive closure or
 actual consumption is implemented. Parent/WO/ancestor eligibility and spawn remain
 open; original Environment/r29 and C2/U2/C3/C4–C7/Application maturity are unchanged.
+
+## Original issuer-status projection and joint commercial binding
+
+`CommercialGrantStatusContent` is an independent, unissued BP03 admission-role
+`ExecutionGrantStatusSnapshot` candidate. It retains its own projection identity and
+revision, full lineage, observation/verification reasons and separate four applicable
+freshness/expiry/supersession/revocation Ref-or-gap inputs. `issuer_source` binds the
+same exact BA and original ExecutionGrant identity/revision/payload Digest as the
+commercial projection. Separate `status_source` carries the original BA issuer,
+original status identity/revision and status payload Digest, or a gap. The original
+Grant payload, status payload, projection and typed cut Digests are distinct.
+
+The original status identity retains its explicitly supplied space/namespace and
+immutable revision. r30 defines no external status type, namespace encoding, state
+enum, head/slot or current-read protocol here. This finite carrier registers none
+and never uses the Grant kind/revision or admission/OAD outcome as a status value.
+No original BA status payload is decoded or semantically evaluated by this profile.
+An arbitrary original type label is not authenticated or validated as that source's
+actual semantic type. Missing or unselected semantics remain required proof work.
+Only the payload-Digest branch is selected, not protected-integrity alternatives.
+
+`CommercialGrantStatusSourceCut` and `CommercialGrantStatusExpectation` preserve the
+status projection's independent exact Ref, lineage, original Grant and status source
+bindings. The cut has its own opaque position and fixed encoding
+`veronica-commercial-grant-status-source-cut-jcs-v1`; the OAD `issuer_status` original
+cut entry binds that encoding and this typed candidate's canonical Digest locator.
+It is not the commercial cut or an OAD/Grant read cut. No source commit/current/read
+protocol, ordering or permission follows from matching bytes. The expectation also
+binds the complete outer GrantQuery Digest, selected OAD, four original applicability
+expectations and independent original cut or gap. It is fixed before submitted
+content changes; no body builds an expectation or selects a decoder.
+
+`assess(..., issuer_status_content=canonical_bytes, issuer_status_cut=canonical_bytes,
+issuer_status_expectation=canonical_bytes)` uses the same fixed commercial helper
+for the two separate source profiles. It checks both supplied caller expectations'
+query/OAD metadata, known mutual original-Grant/lineage relation and source-version
+conflicts before original read guards. This compares caller intent without reading
+protected candidate content. Once native OAD bytes are reachable, each expectation
+also binds its own exact original source slot and lineage. Original Grant/read/native
+scope/request/inventory negative, unknown and required-gap guards remain before
+both projection/cut payload decoders. Supplied offline bytes do not establish lawful
+commercial or status source access.
+
+At the complete native OAD authorized-candidate frontier, every supplied source body,
+cut and expectation is checked even when a commercial partner is missing. Each source
+profile independently binds exact Ref/Digest, lineage, original sources, four
+applicability expectations and original cut declaration. Every known commercial/status
+carrier pair also compares the shared issuer_source and lineage. Known original status
+source fields compare pairwise; a gap in a different carrier cannot hide a conflict.
+No carrier supplies another carrier's missing facts. Exact original BA source versions
+cannot claim two payload Digests, and joint applicability Refs reject cross-profile
+forks. Own projection/current/history, execution, derived Grant/OAD and known transport
+upstreams remain unsupported; original known Ref owners cannot be relabelled.
+
+Missing commercial input keeps its named reason after checking known status conflicts.
+With complete commercial binding, missing status content/cut/expectation has its own
+named unresolved reason. A required status source, applicability, cut or expected gap
+stays unresolved. Complete dual matching returns
+`issuer-status-source-authentication-currentness-unproven`, the unchanged unverified
+assurance and seven proof obligations. All six source carriers decode once. No request,
+source/current/authority knowledge is cached.
+
+BA original issuer-current/status authenticity and actual status semantics, lawful
+current reads, source cut/ordering services, required/transitive closure, other typed
+sources, contraction/time/use and actual spawn remain unproved. Projection reasons
+that claim recent or current observation cannot restore a revoked BA grant. Original
+Environment/r29, parent eligibility, C2/U2/C3 overall and C4–C7/Application stay open.
 
 ## Own-cut and current knowledge candidate
 

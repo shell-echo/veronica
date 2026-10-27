@@ -2,7 +2,7 @@
 
 ## 状态、输入与所有权
 
-`in_progress / parent-spawn-authorization-content`。所有者授权核范围、独立计划、实现、
+`accepted / parent-spawn-authorization-content-baseline`。所有者授权核范围、独立计划、实现、
 验证、独立双审、提交推送与实际远端一致性。根AGENTS/STATUS/索引/前片已读，
 branch/HEAD/三棵树已核，execution baseline仅临时锁于任务上下文。主会话唯一
 writer；既有implementation代理只读核规范，两名未参与修改者审精确candidate，
@@ -114,7 +114,8 @@ native方法、原36 OAD read方法和7个既有frontier/default入口；其余2
 十三路径/链接/编码/Git检查通过。原31接受负例仅未变17包复用，旧178/320不新跑。
 主会话亲核全diff、实际链/断言；child/deep一次解析、重hash候选不能覆盖独立
 request、独立source-set known冲突不被request Gap遮蔽及修复前后known-pair完整
-assess probe通过。修正版精确双审待完成。
+assess probe通过。精确权威/架构及语义/实现/测试双审均接受，各P1/P2/P3=0/0/0，原P2已闭；
+双方未参与修改，全程只读、自有命令结束。
 
 ## 第一轮集中修复
 
@@ -124,3 +125,17 @@ known比较来源，复用同一逐字段/逐维helper分别比body和proposal�
 早退。补proposal Gap与body Gap两方向的完整assess反例。缺proposal时原read前置
 仍阻native解析；不绕过保护读来强行比较。修前81仅对应旧版，本轮全部40 native+
 36 OAD read+7旧入口在当前/新无Git各83重验，246未变路径复用；不称329全量。
+
+## 接受与当前剩余
+
+七实质/43受测现字节冻结，只六状态Markdown收口；code/schema/fixture/输入/工具
+保持，83+83及246未变路径证据按范围复用，文档变化补文档/Git检查。有限交付
+已提交，一轮集中修复已收敛，无未关闭必要finding。最终六状态精确双审、非force
+推送与HEAD/跟踪/FETCH_HEAD/实际remote相等及0/0分别核对，不回填Git链。
+
+后继先核原named来源的typed原内容/owner/适用性与独立预期及typed cut，再按原
+owner/实际消费边界证明合法当前读取、认证及完整required/transitive闭包；不能
+以本片request/source-set hash自证这些事实。OAD first协议/predecessor实际角色、
+全维收缩/time-use/approval/Credential、parent/WO/祖先资格、child absence/SpawnDecision/
+实际spawn与跨owner顺序仍未证；原Env/r29、C2/U2/C3及更高成熟度保持开放。
+当前含义/输入/状态/后继计划不依赖Git或临时检查目录唯一保存。

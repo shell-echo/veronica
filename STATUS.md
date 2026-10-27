@@ -1,10 +1,13 @@
 # Veronica 项目状态
 
 [CT170 parent-scoped OAD原生内容与独立预期](plans/CT170_PARENT_SPAWN_AUTHORIZATION_CONTENT.md)
-`in_progress / parent-spawn-authorization-content`：已接closed原请求/原生内容、独立
-request/source-set预期和原声明清单联核；不造head/key/首发规则。当前/新无Git
-各83定向通过，246未变方法复用；43文件/100输入保持，一轮known-pair修复后精确复审待完成。原来源
-认证/合法current/完整语义与实际spawn、C2/U2/C3整体仍开放。
+`accepted / parent-spawn-authorization-content-baseline`：原request/native OAD、独立
+request/source-set预期和原声明清单已联核；body/proposal各自known维独立比较，
+一处Gap不盖另一对冲突。原read前置保持，无head/key/首发协议/实际授权。
+一轮修复后当前/新无Git各83定向通过，246未变方法复用，未称329全量；43文件/
+100输入保持，精确实质双审各0/0/0，七实质冻结/六状态收口。真实源语义/认证/
+合法current/完整required闭包、parent资格及spawn和C2/U2/C3整体仍开放，原Env保r29。
+最终状态复核与实际Git同步分别核对。
 
 [CT169 parent-scoped spawn OAD独立来源读取候选](plans/CT169_PARENT_SPAWN_AUTHORIZATION_READ.md)
 `accepted / parent-spawn-authorization-read-baseline`：独立BP03 exact OAD query/read/

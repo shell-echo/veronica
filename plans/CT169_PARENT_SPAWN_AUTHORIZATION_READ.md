@@ -26,7 +26,7 @@ actor/操作/边界等，但不为它规定类似Grant的per-slot head、事务k
 - SpawnAuthorizationReadQuery/Candidate为closed/canonical读取载体，原BP03精确
   OperationAuthorizationDecision版本Ref、同lineage tenant-principal actor/受保护read
   context、已有WO/root/parent和独立parent版本、现有parent Grant链、planned child
-  identity与完整有界child提案target的Digest、原proposal Ref、GrantQuery/basis字节
+  identity与已给原proposal内完整child target字节的Digest、原proposal Ref、GrantQuery/basis字节
   Digest逐项绑定。child是计划身份，不是future child Fact/Grant的upstream Ref。
 - cut使用独立encoding、BP03 owner、exact requested Ref、完整读取scope Digest与
   opaque token；不造OAD serialization key/current slot/head，不借BP03 Grant/BP01
@@ -78,8 +78,12 @@ tests/test_parent_content.py、新spawn_authorization_read.py、新tests/test_sp
 成功OAD读取。97原输入保持；原parent_read测试不改。
 
 新测试只缓存两份不可信fixture seed、每次深拷贝，生产读取/response/current/authority
-不缓存；不改原夹具或弱化断言。实际当前和新41文件无Git/无旧包/Environment导出测试，完整accepted r30/admitted
-工具前后核。新增closed/required/canonical/NFC/size、OAD type/owner/version、actor/
+不缓存；不改原夹具或弱化断言。修复前完整当前/无Git各287已实测通过，仅作旧版本证据；本轮修正版按已核影响
+范围重跑全部36个OAD方法及7个既有parent frontier/default-entry方法，在当前与新
+41文件无Git/无旧包/Environment导出各43实测，并前后核完整accepted r30/admitted
+工具。旧287中其余246方法按未变调用路径复用：Schema/97输入/原父字段规则与
+无OAD载体分支不改，变更只在新OAD scope的target Digest比较/夹具与新反例；
+不声称最终289方法全量重跑。新增closed/required/canonical/NFC/size、OAD type/owner/version、actor/
 WO/root/parent/chain/child target Digest/context逐字段错绑、Ref/两上游Digest/源成员、
 query/read部分缺失与proposal/basis/parent缺失组合、cut scope/requested/encoding错绑、
 currentness与未给原生内容分离、报告负面与unknown/Gap优先及一次性解析。主会话核
@@ -99,6 +103,26 @@ currentness与未给原生内容分离、报告负面与unknown/Gap优先及一�
 遮蔽、未来child循环依赖、工具漂移或必要finding未闭即停受影响写入，先更新
 计划再继续。初次交付后最多两轮集中返修；未闭保现场等待所有者，不换线程/
 owner重置。Rollback用新显式提交或独立片，不改共享历史。实施前已将BP01 reader/native接收新scope已解析parent Ref的交叉比较纳入白名单，
-用于关闭部分输入已知矛盾；无新领域语义/生产行为，其余范围不变。当前无未处理偏差。
+用于关闭部分输入已知矛盾；无新领域语义/生产行为，其余范围不变。第一轮集中修复处理主会话发现并由独立语义审查确认的一项P2；先更新计划和
+验证范围再改代码，详见下节。当前无未处理范围偏差。
 真实OAD原生内容与来源认证/当前合法读取、parent资格及actual spawn仍为后继；
 当前含义、输入、未证边界和计划不依赖Git或临时检查目录唯一保存。
+
+## 第一轮集中修复边界
+
+新反例表明：原比较对Grant body重构target求hash，会将proposal/body任一侧bound
+为Gap造成的未知误判成错绑。已给proposal时只核其实际child target完整字节Digest，
+逐维known字段/Gap继续由原proposal binding核；缺proposal不能从body猜完整proposal
+字节，仅保其它known scope/Ref及两份carrier的Digest一致性。补双向bound Gap及
+缺proposal的独立oracle，仍不补未知值或授予权限。原287结果仅对应未修版；最终
+本轮43+43定向证据与未变246路径复用分开报告，不把超时/未执行/旧版本算新通过。
+
+## 修正版验证与待审结果
+
+修复前当前/无Git完整287各通过；新反例确认P2后完成一轮集中修复。本轮当前及
+全新41文件无Git/无旧包/Environment导出各43定向实际通过（全部36 OAD方法+7既有
+frontier/default-entry方法），原287中其余246方法按未变schema/输入/调用路径复用，
+未将最终289方法声称为重新全量通过。97保留输入、完整r30/admitted工具前后、
+路径/链接/编码/Git检查通过；原31接受反例仅未变17包复用，旧178/320不新跑。
+主会话亲核全diff/实际链/断言，并补child/deep一次解析、三种部分上下文的BP01
+cross-ref、负面/缺context及修复前后Gap独立probe。八实质精确复审待完成。

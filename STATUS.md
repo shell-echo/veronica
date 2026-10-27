@@ -3,7 +3,8 @@
 [CT169 parent-scoped spawn OAD独立来源读取候选](plans/CT169_PARENT_SPAWN_AUTHORIZATION_READ.md)
 `in_progress / parent-spawn-authorization-read`：已选独立BP03 OAD query/read和current
 适用性报告；绑定parent/链/提案/计划child/actor/完整context，不造OAD head/key/outcome。
-验证与精确双审待完成；真实原生内容/认证/current、实际spawn和C2/U2/C3整体仍开放。
+一轮修复后当前/新无Git各43定向通过；修前各287中的未变246方法复用，41文件/
+97输入保持，精确复审待完成。真实原生内容/认证/current、spawn及C2/U2/C3整体开放。
 
 [CT168 BP01 parent原生内容与精确引用绑定](plans/CT168_BP01_PARENT_CONTENT_BINDING.md)
 `accepted / bp01-parent-content-binding-baseline`：原生AgentRun候选bytes已联核独立

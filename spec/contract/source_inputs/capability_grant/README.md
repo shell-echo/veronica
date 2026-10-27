@@ -377,7 +377,11 @@ existing ancestor Grant chain, planned child identity, Digest of the complete
 proposed child target (identity, purpose, operation boundary, seven source-linked
 bounds and expected_absence), original proposal Ref, protected read context and
 Digests of the full GrantReadQuery and independent spawn basis bytes. This finite
-profile compares exact declared proposal bounds, not generic contraction semantics.
+profile hashes the actual supplied proposal target bytes. Known dimensions and
+bound gaps still follow the existing proposal comparison; a body or proposal gap
+stays unresolved. With no proposal bytes, this target Digest cannot be inferred
+from the Grant body; other known bindings and query/response equality still apply.
+No unknown value is filled and no generic contraction rule is invented.
 The reader lineage equals the operation actor lineage, without deriving permission.
 
 Each supplied carrier is checked against all known Grant/proposal/basis fields and

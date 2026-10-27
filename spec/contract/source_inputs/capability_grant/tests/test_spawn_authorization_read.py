@@ -7,7 +7,7 @@ import grant_read as c
 from fixtures import source,reply
 from test_parent_content import native_bundle
 from test_parent_read import reported_unknown
-from test_grant_proposal import initial_bundle,rebuild
+from test_grant_proposal import initial_bundle,rebuild,recut_proposal
 from test_grant_values import expectation
 
 FINAL='spawn-authorization-native-content-authentication-currentness-unproven'
@@ -79,6 +79,7 @@ def change_scope(value,field):
 def rebind_outer(f):
     f['q'],f['r'],f['raws']=rebuild(f['q'],f['bodies'])
     f['b']['request_digest']=c.digest(c.encode(f['q'],'GrantReadQuery'));f['braw']=c.encode(f['b'],'SpawnProposalBasis')
+    f['pq']['proposal_digest']=c.digest(f['praw'])
     f['pq'].update(grant_request_digest=c.digest(c.encode(f['q'],'GrantReadQuery')),spawn_basis_digest=c.digest(f['braw']))
     f['pqr']=c.encode(f['pq'],'ParentReadQuery')
     f['pr'].update({k:copy.deepcopy(f['pq'][k]) for k in c.parent_reader.SCOPE});f['pr']['request_digest']=c.digest(f['pqr']);f['prr']=c.encode(f['pr'],'ParentReadCandidate')
@@ -336,6 +337,30 @@ class SpawnAuthorizationReadTests(unittest.TestCase):
     def test_positive_oad_report_cannot_hide_parent_native_known_conflict(self):
         f=authorization_bundle();v=copy.deepcopy(f['v']);v['state_generation']+=1
         with self.assertRaisesRegex(c.Rejection,'spawn-authorization-reference-binding'):read(f,parent_content=c.encode(v,'ParentRunContent'))
+
+    def test_proposal_and_body_bound_gaps_keep_actual_proposal_target_bytes(self):
+        for side in ('proposal','body'):
+            f=authorization_bundle()
+            if side=='proposal':
+                f['p']['targets']['child']['bounds']['capability']={'gap':'proposed capability source unknown'}
+                recut_proposal(f['p']);f['praw']=c.encode(f['p'],'ExecutionCreationProposal')
+                f['bodies'][-1]['sources']['proposal']=c.proposal_ref(f['praw'])
+                f['aq']['proposal']=c.proposal_ref(f['praw'])
+            else:f['bodies'][-1]['bounds']['capability']={'gap':'derived capability source unknown'}
+            f['aq']['child_request_digest']=c.digest(c.common.canonical_json(f['p']['targets']['child']))
+            rebind_outer(f)
+            with self.subTest(side=side):
+                out=read(f);self.assertEqual((out.wire_outcome,out.reason),('unresolved','spawn-proposal-required-input-gap'))
+                self.assertNotEqual(f['bodies'][-1]['bounds'],f['p']['targets']['child']['bounds'])
+                self.assertEqual(out.assurance,'unverified_source_candidate')
+
+    def test_missing_proposal_target_bytes_stay_unknown_while_pair_digest_still_binds(self):
+        f=authorization_bundle();f['aq']['child_request_digest']=c.digest(b'independently requested but unavailable target bytes')
+        f['aqr']=c.encode(f['aq'],QUERY)
+        f['ar'].update(child_request_digest=f['aq']['child_request_digest'],request_digest=c.digest(f['aqr']));refresh_cut(f['ar']);f['arr']=c.encode(f['ar'],RESPONSE)
+        self.assertEqual(read(f,creation_proposal=None).reason,'missing-creation-proposal')
+        v=copy.deepcopy(f['ar']);v['child_request_digest']=c.digest(b'contradicting query target bytes');refresh_cut(v)
+        with self.assertRaisesRegex(c.Rejection,'read-scope-binding'):read(f,creation_proposal=None,spawn_authorization_read=c.encode(v,RESPONSE))
 
     def test_query_read_and_existing_carriers_decode_once_without_authority_cache(self):
         f=authorization_bundle('grandchild')

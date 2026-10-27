@@ -13,7 +13,8 @@ source/current证明尚未交付，C2/U2/C3及[收口板](CONTRACT_CLOSEOUT.md)C
 Grant链、BP01 parent版本、proposal/child target Digest、actor和受保护context；已给
 carrier先核scope，部分缺输入不盖known冲突，不补BP01或独立basis预期。cut另有
 encoding/requested/scope Digest/token，无OAD head/key/outcome。负面只阻本地候选，
-全匹配仍缺完整native内容/认证/current证明。验证/精确双审待完成；该profile只作
+全匹配仍缺完整native内容/认证/current证明。一轮修复后当前/新无Git各43通过，
+修前287中的未变246方法复用、41文件/97输入保持；精确复审待完成。该profile只作
 post-child-Grant检查，不反填OAD发行upstream。原Env/r29、actual source/合法读取/
 required闭包/parent资格/spawn和C2/U2/C3整体仍开放。
 

@@ -42,11 +42,10 @@ def _scope(value, query, query_raw, body, proposal, proposal_raw, basis, basis_r
     c.need(value['parent_grants'] == body['ancestors'], 'spawn-authorization-chain-binding')
     c.need(value['context'] == query['context'], 'spawn-authorization-read-context-binding')
     c.need(value['grant_request_digest'] == c.digest(query_raw), 'spawn-authorization-grant-request-binding')
-    target = dict(identity=body['target'], purpose=body['purpose'], operation_boundary=body['operation_boundary'],
-                  bounds=body['bounds'], comparison='expected_absence')
-    c.need(value['child_request_digest'] == c.digest(c.common.canonical_json(target)), 'spawn-authorization-child-request-binding')
     gap = c.proposals._compare(value['proposal'], body['sources']['proposal'], 'spawn-authorization-declared-proposal-binding', c)
     if proposal is not None:
+        c.need(value['child_request_digest'] == c.digest(c.common.canonical_json(proposal['targets']['child'])),
+               'spawn-authorization-child-request-binding')
         c.need(value['proposal'] == c.native.content_reference(proposal, proposal_raw, c), 'spawn-authorization-proposal-reference-binding')
         gap |= c.proposals._compare(value['parent_current'], proposal['expected_parent_current'], 'spawn-authorization-proposed-parent-binding', c)
     if basis is not None:

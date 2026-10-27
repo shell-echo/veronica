@@ -1,16 +1,23 @@
 # CT169 parent-scoped OAD 独立读取审查
 
 [独立计划](../CT169_PARENT_SPAWN_AUTHORIZATION_READ.md)限定BP03 exact OAD Ref的独立
-source query/read/current-applicability知识候选。主会话唯一writer，既有代理只读取证；
-两名未参与修改者审精确candidate，不再委派。验证与精确独立双审待完成。
+source query/read/current-applicability候选，无OAD原生outcome/head/key/权限。主会话
+唯一writer，既有代理只读取证；两名reviewer未参与修改、不再委派。精确复审待完成。
 
-Scope不携OAD outcome/head/key；每份已给载体及BP01 parent Ref交叉核对，不以缺
-输入盖known矛盾。当前报告不证明原生内容、认证、实际current/required闭包/合法
-读取或spawn；该post-Grant检查scope不反填原OAD上游。原Env保r29，C2/U2/C3及更高
-成熟度仍开放，最终Git同步另核。
+初次代码审查后主会话补出proposal/body bound Gap反例，经独立语义审查确认为一项
+P2，原代码接受撤回。已先更新计划再完成一次集中修复：只按已给proposal的实际
+child target bytes核Digest，缺proposal不从body补字节，已知字段和两carrier一致性
+仍核。双向Gap未决/缺proposal oracle已补；修复前后独立probe和主会话实际链/断言
+复核通过，原Grant读/值前置、parent Ref交叉核及once-only保持。
 
-首轮新34方法定向调试中33通过、1项为测试理由名错误，已按既有missing-value-
-expectation修正；初次调试不计最终通过。主会话独立probe已核child/deep一次解析、
-三种部分输入下BP01跨载体矛盾和精确负面/缺context优先。当前/新无Git组合验证
-正在运行，尚不计通过；冻结代码精确双审与余下验证并行，最终接受/推送仍须
-全部验证和必要finding闭合。只复用新测试不可信seed的深拷贝，不缓存生产读取。
+修复前当前/无Git完整287各通过，仅作旧版证据。本轮修正版当前及新41文件无Git/
+无旧包/Environment导出各43实际通过：全部36 OAD方法+7既有frontier/default-entry
+方法；其余246方法按未变schema/输入/调用路径复用，最终289方法未重新全量跑。
+97保留输入、完整r30/admitted工具前后、14路径/链接/UTF-8/LF/无symlink及Git检查
+通过；原31接受负例仅未变17包复用，旧178/320不新跑。超时/未完成尝试不计通过。
+新测试仅复用不可信fixture seed的深拷贝，生产读取/response/current/authority不缓存。
+
+Scope只绑定本次post-child-Grant检查，不能反填OAD发行upstream；原native OAD、
+签发/认证/合法source读取/current/required闭包/操作边界顺序仍未证，parent资格及
+实际spawn也未实现。原Environment/r29与C2/U2/C3整体、C4–C7/Application不提升。
+最终精确状态复核和实际Git同步分别核对，不把Repository审查变成平台Gate。

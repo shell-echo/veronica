@@ -4,6 +4,7 @@ from functools import lru_cache
 import hashlib
 import importlib.util
 from pathlib import Path
+import sys
 import unicodedata
 
 ROOT = Path(__file__).resolve().parent
@@ -14,7 +15,10 @@ _spec.loader.exec_module(launcher)
 _b = launcher.binding()
 common = launcher.load_checked('_capability_grant_json', launcher.REPO / 'spec/contract/candidates/identity_v1/validate.py', _b['codec_sha256'])
 Rejection = common.Rejection
-KINDS = ('GrantRef', 'GrantReadQuery', 'GrantReadCandidate')
+_content_spec = importlib.util.spec_from_file_location('_capability_grant_content', ROOT / 'grant_content.py')
+native = importlib.util.module_from_spec(_content_spec)
+_content_spec.loader.exec_module(native)
+KINDS = ('GrantRef', 'GrantReadQuery', 'GrantReadCandidate', 'GrantContent')
 GRANT_FOR = {'WorkOrder': 'WorkOrderCapabilityGrant', 'AgentRun': 'AgentRunCapabilityGrant'}
 
 
@@ -31,20 +35,20 @@ def identity_key(identity):
     return tuple(identity[k] for k in ('space', 'namespace_owner', 'local_identity'))
 
 
-def _strings(value):
+def _strings(value, *, identity_tokens=True):
     if type(value) is str:
         need(value == unicodedata.normalize('NFC', value), 'noncanonical-unicode')
     elif type(value) is dict:
-        if set(value) in ({'space', 'namespace_owner', 'local_identity'},
+        if identity_tokens and set(value) in ({'space', 'namespace_owner', 'local_identity'},
                           {'space', 'namespace_owner', 'local_identity', 'revision'}):
             need(all(type(v) is str and v not in ('*', 'latest', 'current') and v == v.strip()
                      for v in value.values()), 'implicit-identity')
         for k, v in value.items():
-            _strings(k)
-            _strings(v)
+            _strings(k, identity_tokens=identity_tokens)
+            _strings(v, identity_tokens=identity_tokens)
     elif type(value) is list:
         for v in value:
-            _strings(v)
+            _strings(v, identity_tokens=identity_tokens)
 
 
 @lru_cache(maxsize=1)
@@ -133,8 +137,10 @@ def _check(value, kind):
     elif kind == 'GrantReadQuery':
         _chain(value['key'], value['expected_ancestors'] + [value['requested']])
         need(value['context']['reader']['lineage'] == value['key']['lineage'], 'reader-lineage-binding')
-    else:
+    elif kind == 'GrantReadCandidate':
         _candidate(value)
+    else:
+        native.check_content(value, sys.modules[__name__])
     return value
 
 
@@ -155,7 +161,7 @@ def decode(raw, kind):
 
 UNPROVEN = (
     'authenticate the BP03 issuer, namespace registration and protected reader',
-    'resolve actual immutable Grant content and its declared source bindings',
+    'authenticate actual immutable Grant content and the original declared source bindings',
     'prove actual required ancestor closure and BP01 proposal/creation relations for the applicable stage',
     'verify original commercial issuer-current, lineage, actor, lifecycle and policy sources independently',
     'verify lawful current read/handling and applicable final operation authorization',
@@ -172,7 +178,13 @@ class GrantReadCheck:
     remaining_proofs: tuple = UNPROVEN
 
 
-def assess(query_raw, candidate_raw=None):
+def content_ref(raw):
+    """Exact reference to canonical unissued candidate bytes, never issuance/sealing."""
+    value = decode(raw, 'GrantContent')
+    return native.content_reference(value, raw, sys.modules[__name__])
+
+
+def assess(query_raw, candidate_raw=None, *, source_contents=()):
     """Compare against caller-supplied expected query; no source fetch or authority."""
     query = decode(query_raw, 'GrantReadQuery')
     if candidate_raw is None:
@@ -194,4 +206,6 @@ def assess(query_raw, candidate_raw=None):
         return GrantReadCheck('unresolved', 'reported-grant-restriction')
     if candidate['gaps']:
         return GrantReadCheck('unresolved', 'explicit-source-gap')
+    if not native.bind_contents(query, source_contents, sys.modules[__name__]):
+        return GrantReadCheck('unresolved', 'missing-grant-content')
     return GrantReadCheck('unresolved', 'grant-source-authentication-currentness-unproven')

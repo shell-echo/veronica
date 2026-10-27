@@ -459,6 +459,576 @@
         "gaps"
       ],
       "additionalProperties": false
+    },
+    "Gap": {
+      "type": "object",
+      "properties": {
+        "gap": {
+          "$ref": "#/$defs/Text"
+        }
+      },
+      "required": [
+        "gap"
+      ],
+      "additionalProperties": false
+    },
+    "SourceRefCandidate": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "$ref": "#/$defs/Token"
+        },
+        "authority": {
+          "$ref": "#/$defs/Text"
+        },
+        "identity": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Identity"
+            },
+            {
+              "$ref": "#/$defs/VersionIdentity"
+            }
+          ]
+        },
+        "digest": {
+          "$ref": "#/$defs/Digest"
+        }
+      },
+      "required": [
+        "type",
+        "authority",
+        "identity",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ValueCandidate": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/SourceRefCandidate"
+        },
+        "source_encoding": {
+          "$ref": "#/$defs/Token"
+        },
+        "payload": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "payload_digest": {
+          "$ref": "#/$defs/Digest"
+        }
+      },
+      "required": [
+        "source",
+        "source_encoding",
+        "payload",
+        "payload_digest"
+      ],
+      "additionalProperties": false
+    },
+    "SourceCutCandidate": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/SourceRefCandidate"
+        },
+        "encoding": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Token"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "locator": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Text"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "source",
+        "encoding",
+        "locator"
+      ],
+      "additionalProperties": false
+    },
+    "ContentSources": {
+      "type": "object",
+      "properties": {
+        "commercial_grant": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/SourceRefCandidate"
+            },
+            {
+              "$ref": "#/$defs/Gap"
+            }
+          ]
+        },
+        "issuer_status": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/SourceRefCandidate"
+            },
+            {
+              "$ref": "#/$defs/Gap"
+            }
+          ]
+        },
+        "proposal": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/SourceRefCandidate"
+            },
+            {
+              "$ref": "#/$defs/Gap"
+            }
+          ]
+        },
+        "source_command": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/SourceRefCandidate"
+            },
+            {
+              "$ref": "#/$defs/Gap"
+            }
+          ]
+        },
+        "capability_port": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/SourceRefCandidate"
+            },
+            {
+              "$ref": "#/$defs/Gap"
+            }
+          ]
+        },
+        "capability_profile": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/SourceRefCandidate"
+            },
+            {
+              "$ref": "#/$defs/Gap"
+            }
+          ]
+        },
+        "actor_source": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/SourceRefCandidate"
+            },
+            {
+              "$ref": "#/$defs/Gap"
+            }
+          ]
+        },
+        "admission": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/SourceRefCandidate"
+            },
+            {
+              "$ref": "#/$defs/Gap"
+            }
+          ]
+        },
+        "lineage_inputs": {
+          "oneOf": [
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/SourceRefCandidate"
+              },
+              "minItems": 1,
+              "maxItems": 16
+            },
+            {
+              "$ref": "#/$defs/Gap"
+            }
+          ]
+        },
+        "lifecycle_inputs": {
+          "oneOf": [
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/SourceRefCandidate"
+              },
+              "minItems": 1,
+              "maxItems": 16
+            },
+            {
+              "$ref": "#/$defs/Gap"
+            }
+          ]
+        },
+        "policy_inputs": {
+          "oneOf": [
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/SourceRefCandidate"
+              },
+              "minItems": 1,
+              "maxItems": 16
+            },
+            {
+              "$ref": "#/$defs/Gap"
+            }
+          ]
+        },
+        "authorization_inputs": {
+          "oneOf": [
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/SourceRefCandidate"
+              },
+              "minItems": 1,
+              "maxItems": 16
+            },
+            {
+              "$ref": "#/$defs/Gap"
+            }
+          ]
+        }
+      },
+      "required": [
+        "commercial_grant",
+        "issuer_status",
+        "proposal",
+        "source_command",
+        "capability_port",
+        "capability_profile",
+        "actor_source",
+        "admission",
+        "lineage_inputs",
+        "lifecycle_inputs",
+        "policy_inputs",
+        "authorization_inputs"
+      ],
+      "additionalProperties": false
+    },
+    "ContentBounds": {
+      "type": "object",
+      "properties": {
+        "capability": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ValueCandidate"
+            },
+            {
+              "$ref": "#/$defs/Gap"
+            }
+          ]
+        },
+        "target": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ValueCandidate"
+            },
+            {
+              "$ref": "#/$defs/Gap"
+            }
+          ]
+        },
+        "purpose": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ValueCandidate"
+            },
+            {
+              "$ref": "#/$defs/Gap"
+            }
+          ]
+        },
+        "operation": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ValueCandidate"
+            },
+            {
+              "$ref": "#/$defs/Gap"
+            }
+          ]
+        },
+        "source_cut": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ValueCandidate"
+            },
+            {
+              "$ref": "#/$defs/Gap"
+            }
+          ]
+        },
+        "time": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ValueCandidate"
+            },
+            {
+              "$ref": "#/$defs/Gap"
+            }
+          ]
+        },
+        "use": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ValueCandidate"
+            },
+            {
+              "$ref": "#/$defs/Gap"
+            }
+          ]
+        }
+      },
+      "required": [
+        "capability",
+        "target",
+        "purpose",
+        "operation",
+        "source_cut",
+        "time",
+        "use"
+      ],
+      "additionalProperties": false
+    },
+    "Derivation": {
+      "type": "object",
+      "properties": {
+        "comparison": {
+          "enum": [
+            "expected_absence",
+            "expected_predecessor"
+          ]
+        },
+        "predecessor": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/GrantRef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "comparison",
+        "predecessor"
+      ],
+      "additionalProperties": false
+    },
+    "CreationLineage": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "planned",
+            "existing"
+          ]
+        },
+        "creation_grant": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/GrantRef"
+            },
+            {
+              "$ref": "#/$defs/Gap"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "creation_grant"
+      ],
+      "additionalProperties": false
+    },
+    "GrantContent": {
+      "type": "object",
+      "properties": {
+        "encoding": {
+          "const": "veronica-capability-grant-content-jcs-v1"
+        },
+        "type": {
+          "enum": [
+            "WorkOrderCapabilityGrant",
+            "AgentRunCapabilityGrant"
+          ]
+        },
+        "authority": {
+          "const": "BP03 Authorization Authority"
+        },
+        "identity": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/VersionIdentity"
+            },
+            {
+              "properties": {
+                "space": {
+                  "enum": [
+                    "WorkOrderCapabilityGrant",
+                    "AgentRunCapabilityGrant"
+                  ]
+                },
+                "namespace_owner": {
+                  "const": "BP03 Authorization Authority"
+                }
+              }
+            }
+          ]
+        },
+        "key": {
+          "$ref": "#/$defs/GrantKey"
+        },
+        "target": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/Identity"
+            },
+            {
+              "properties": {
+                "space": {
+                  "enum": [
+                    "WorkOrder",
+                    "AgentRun"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "relationship": {
+          "enum": [
+            "workorder",
+            "root_run",
+            "child_run"
+          ]
+        },
+        "root": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/Identity"
+            },
+            {
+              "properties": {
+                "space": {
+                  "const": "AgentRun"
+                }
+              }
+            }
+          ]
+        },
+        "direct_parent": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Identity"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ancestors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Binding"
+          },
+          "minItems": 0,
+          "maxItems": 16
+        },
+        "actor": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "tenant_principal"
+            },
+            "lineage": {
+              "$ref": "#/$defs/Lineage"
+            }
+          },
+          "required": [
+            "kind",
+            "lineage"
+          ],
+          "additionalProperties": false
+        },
+        "sources": {
+          "$ref": "#/$defs/ContentSources"
+        },
+        "source_cuts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SourceCutCandidate"
+          },
+          "minItems": 0,
+          "maxItems": 64
+        },
+        "bounds": {
+          "$ref": "#/$defs/ContentBounds"
+        },
+        "purpose": {
+          "$ref": "#/$defs/Text"
+        },
+        "operation_boundary": {
+          "$ref": "#/$defs/Text"
+        },
+        "idempotency_identity": {
+          "$ref": "#/$defs/Token"
+        },
+        "payload_digest": {
+          "$ref": "#/$defs/Digest"
+        },
+        "derivation": {
+          "$ref": "#/$defs/Derivation"
+        },
+        "creation_lineage": {
+          "$ref": "#/$defs/CreationLineage"
+        }
+      },
+      "required": [
+        "encoding",
+        "type",
+        "authority",
+        "identity",
+        "key",
+        "target",
+        "relationship",
+        "root",
+        "direct_parent",
+        "ancestors",
+        "actor",
+        "sources",
+        "source_cuts",
+        "bounds",
+        "purpose",
+        "operation_boundary",
+        "idempotency_identity",
+        "payload_digest",
+        "derivation",
+        "creation_lineage"
+      ],
+      "additionalProperties": false
     }
   }
 }

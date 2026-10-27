@@ -14,7 +14,7 @@ class GrantReadTests(unittest.TestCase):
                 q = query(kind)
                 out = assess(q, reply(q))
                 self.assertEqual((out.wire_outcome, out.reason),
-                                 ('unresolved', 'grant-source-authentication-currentness-unproven'))
+                                 ('unresolved', 'missing-grant-content'))
                 self.assertEqual(out.assurance, 'unverified_source_candidate')
                 self.assertEqual(out.remaining_proofs, c.UNPROVEN)
                 for field in ('authorized', 'authenticated', 'grant_issued', 'gate_passed', 'source_current', 'usable'):
@@ -318,7 +318,7 @@ class GrantReadTests(unittest.TestCase):
     def test_missing_source_and_each_current_reassessment_are_not_cached(self):
         q = query()
         self.assertEqual(assess(q, None).reason, 'missing-grant-source-read')
-        self.assertEqual(assess(q, reply(q)).reason, 'grant-source-authentication-currentness-unproven')
+        self.assertEqual(assess(q, reply(q)).reason, 'missing-grant-content')
         r = unknown(q, 'damaged')
         self.assertEqual(assess(q, r).reason, 'grant-current-knowledge-incomplete')
         self.assertEqual(assess(q, None).reason, 'missing-grant-source-read')

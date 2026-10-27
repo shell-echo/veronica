@@ -1,11 +1,11 @@
 # Grant exact-reference and original-owner read interface (unissued)
 
-This B03 candidate checks caller-supplied exact references and untrusted current-read
-observations. It neither issues nor authenticates a Grant and has no source service,
-storage, network fetch or business consumer. The [plan](../../../../plans/CT162_GRANT_SOURCE_READ_INTERFACE.md)
+This B03 candidate checks exact references, immutable content candidate bytes and
+untrusted current-read observations. It neither issues nor authenticates a Grant and has no source service,
+storage, network fetch or business consumer. The [plan](../../../../plans/CT163_GRANT_CONTENT_BINDING.md)
 and [source obligations](../../../../plans/contract_foundation/SOURCE_INPUTS.md) keep
 the remaining work separate. The public local functions are `encode`, `decode` and
-`assess` in grant_read.py. They consume bytes/dictionaries, never locator paths.
+`assess` and `content_ref` in grant_read.py. They consume bytes/dictionaries, never locator paths.
 
 ```sh
 tools/contract/.venv/bin/python -I -S -B spec/contract/source_inputs/capability_grant/run.py
@@ -25,8 +25,9 @@ source-service authentication, Grant transaction, physical test, Witness or Gate
 AgentRunCapabilityGrant, fixed BP03 Authorization Authority, kind-matched version
 identity and SHA-256 payload Digest. `namespace_owner` uses the BP03 logical-owner
 label in this finite encoding; matching it is not registry or issuer authentication.
-Immutable content is not supplied or resolved. Thus this codec cannot verify the
-Digest against Grant bytes, identity non-recycling or actual issuance.
+GrantContent candidate bytes are checked and hashed against the independent requested
+Ref. This verifies candidate byte identity, not issuer authenticity, identity
+non-recycling or actual issuance.
 
 `GrantReadQuery` has one grant-domain WorkOrder key with the complete product
 BusinessApplication/ClientApplication/Tenant/Principal identity lineage, one requested
@@ -34,8 +35,9 @@ target-slot/GrantRef binding, an explicit expected ancestor sequence, and indepe
 read context. The key domain is distinct from BP01 execution. WO reads have no
 ancestors. Run reads list the same WO Grant first, then any declared Run ancestors
 from root toward parent, then the requested Run. Target slots and logical Grant IDs
-are unique. This checks declared type/identity/order consistency, not true parentage
-or completeness; actual Grant content and BP01 sources remain required.
+are unique. Before content binding this checks declared type/identity/order only.
+Content binding below verifies the immutable candidate declarations; their actual
+authenticity/completeness and BP01 sources remain required.
 
 The finite profile supports a same-lineage tenant-principal reader only. Its complete
 lineage, purpose, request ID, protected-source-read phase and independent consumer
@@ -47,8 +49,51 @@ key, requested Ref or known ancestor invalidates reuse of an old response.
 A planned WO/Run target identity is a slot reference, not an existing execution
 FactVersionRef. Reading an already issued planned-target Grant does not require
 future BP01 current execution, committed creation binding or a second create OAD.
-It still needs its own lawful protected read, handling and authentication. No full
-Grant content/creation/spawn/side-effect command is encoded by this interface.
+It still needs its own lawful protected read, handling and authentication. GrantContent
+records immutable declaration fields, not an executable issuance/create/spawn/side-effect
+command or a proof that the target exists.
+
+## Immutable Grant content candidate
+
+GrantContent is closed and canonical: encoding, original BP03 type/owner/version
+identity, key, exact execution target, workorder/root_run/child_run relationship,
+root/direct-parent and ordered ancestor bindings, same-lineage actor, purpose and
+operation boundary, source roles/cuts, bounds, idempotency, derivation-request payload
+Digest, first/predecessor comparison and creation-lineage declaration. It contains
+no own Digest/current/authenticated/authorized/Gate fields. content_ref(raw) computes
+the exact reference to these candidate bytes, never issuance or sealing. Its Digest
+is separate from the externally bound derivation-request payload Digest.
+
+The content schema requires separate commercial Grant snapshot, independent status,
+BP01 proposal/source command, Port/Profile, actor, lineage, lifecycle, policy,
+authorization and admission source slots. Unknown inputs use explicit gaps; empty
+source sequences do not waive required knowledge. Known commercial/status/admission
+roles retain their BP03 projection owner; a proposal is a BP01 request, not an
+execution instance. Grant/OAD/execution facts cannot impersonate known policy,
+Port/Profile, lifecycle or actor-source roles. Unselected original type/owner/read
+interfaces remain candidates; a label is not their verification or reassignment.
+
+Each capability/target/purpose/operation/source-cut/time/use bound is a source-linked
+canonical JSON value candidate or explicit gap. Its own payload Digest is checked.
+The source_encoding tag does not select a semantic verifier. No generic subset,
+policy, time/use or contraction rule is invented from an opaque JSON value. Opaque
+value objects are not interpreted as platform identities merely for sharing field
+names. All original bound meanings, roles/currentness and comparison remain unproved.
+
+source_cuts is the canonical-ordered exact union of every directly declared source
+reference, including ancestors, predecessor, creation reference and value sources.
+Repeated exact refs across roles share one cut; conflicting versions/Digests, omitted,
+extra, rebound or duplicate cuts reject. A null encoding/locator pair records missing
+cut knowledge; nonnull labels still do not authenticate or verify an original cut.
+This is declared direct closure only, not real required/transitive closure.
+
+First issuance declares expected absence for its own logical identity/target slot
+and no predecessor; it stays planned with no future creation reference. A successor
+requires an exact different predecessor revision of the same logical Grant. It may
+remain planned. An existing-target successor also records its same-logical creation
+Grant reference or an explicit gap; neither proves the actual BP01 binding/history.
+Root/child content has exact WO/root/direct-parent and ancestor relations. The source
+and body formats require no future BP01 instance or self-derived OAD for first grants.
 
 ## Own-cut and current knowledge candidate
 
@@ -76,9 +121,10 @@ Restriction and gap sequences are canonical-byte sorted/unique by this encoding;
 inputs are rejected rather than normalized, sorted or deduplicated. This does not
 define a universal policy/bound comparison, reason set or Grant state machine.
 
-Shapes are closed, bounded and NFC/canonical JSON only: 64 KiB shared payload budget,
+Shapes are closed, bounded and NFC/canonical JSON only: 64 KiB shared per-message payload budget,
 16 declared ancestors, 17 observations, 16 restrictions/gaps, bounded text and explicit
-nulls. Identities cannot use wildcard/latest/current aliases or edge whitespace.
+nulls. Content values are at most 4096 characters; a read accepts at most 17 content
+byte inputs with a 1 MiB aggregate budget. Identities cannot use wildcard/latest/current aliases or edge whitespace.
 Schema resolution is local and owned; wire data cannot select a verifier or fetch a
 Schema. Cached validators contain owned schema definitions only; every read is
 revalidated. There is no current-result, source or permission cache.
@@ -90,22 +136,29 @@ binding. An unrelated negative response cannot be applied to another query. A mi
 response or unknown read permission/current knowledge remains unresolved. A reported denied
 source read or noncurrent requested Grant blocks this local candidate match; this
 is not an authoritative revocation or execution-state write. Restrictions/gaps remain
-unresolved. Even complete matching reported-allowed/current observations always yield
+unresolved. Otherwise assess requires source_contents for every requested/ancestor
+Grant: missing bytes remain missing-grant-content; duplicate/extra/unbound bytes reject.
+Each exact content Ref/key/target is compared with the independent query; each child
+content's ancestors must equal that query prefix, all bodies agree on the root. Body
+transport order has no topology meaning. Joint omission of a parent from Query and
+Read is detected when its pinned content declares that parent. Even complete matching
+reported-allowed/current observations and content always yield
 `unresolved / grant-source-authentication-currentness-unproven`, with fixed explicit
 remaining proof obligations and `unverified_source_candidate` assurance. There is no
 authorized/authenticated/usable/Gate flag or positive permission result.
 
-The protocol validates only declared request/ancestor observations. Omitting an actual
-parent jointly from both carriers does not prove closure; the result remains unresolved.
-Full immutable Grant fields, creation-lineage and contraction, actual ancestor/source
-closure, independent commercial issuer-current/actor/lineage/BP01 creation/BP02 lifecycle/
-policy, protected reader/authentication and current ordering remain unimplemented.
+The protocol binds only supplied candidate declarations. It cannot detect an actual
+parent jointly omitted from unauthenticated/reinvented content and both metadata
+carriers. Native field encoding and declared-prefix closure do not prove real contents,
+creation-lineage history or contraction, actual ancestor/source closure, commercial
+issuer-current/actor/lineage/BP01 creation/BP02 lifecycle/policy, protected reader
+authentication, semantic source/value codecs or current ordering. These remain open.
 Real readers and physical effects belong to later Application work after their complete
 Contract relationships exist. No owner may be inferred from a Digest or a matching label.
 
 The original r29 Environment and its Grant/OAD/Handling models are unchanged. This
 new standalone source interface is not wired into that old consumer and does not
-upgrade its results. Later r30 content/consumer integration requires a separate
+upgrade its results. Later r30 semantic source/content and consumer integration requires a separate
 scope/dependency audit. Approval-use/Credential/Memory/Provider, C2/U2/C3 overall and
 C4–C7 remain open. The offline tests cover this finite codec/binding/unknown boundary;
 they do not execute CT161's 320 Grant acceptance requirements or prove real issuance,

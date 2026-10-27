@@ -3,7 +3,8 @@
 [CT168 BP01 parent原生内容候选与精确引用绑定](CT168_BP01_PARENT_CONTENT_BINDING.md)
 `in_progress / bp01-parent-content-binding`：核原生AgentRun候选与独立Ref/Digest、
 既有拓扑/phase/read/提案/basis声明；主会话唯一writer，当前/新无Git各253通过，
-39受测文件/96原输入保持，精确双审/提交推送待完成。真实认证/current/完整阶段
+39受测文件/96原输入保持；第一轮修正已复验，删无据代次起点/历史Ref强制active
+cut，精确复审及提交推送待完成。真实认证/current/完整阶段
 义务及C2/U2/C3仍开放。
 
 [CT167 BP01 parent原生当前读取候选](CT167_BP01_PARENT_CURRENT_READ.md)

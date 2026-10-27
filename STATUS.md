@@ -2,7 +2,8 @@
 
 [CT168 BP01 parent原生内容与精确引用绑定](plans/CT168_BP01_PARENT_CONTENT_BINDING.md)
 `in_progress / bp01-parent-content-binding`：已接native候选、代次/拓扑/phase与逐载体
-精确Ref/Digest及声明cut校验。当前/新无Git各253通过，39受测文件/96保留输入保持，独立精确双审待完成。
+精确Ref/Digest及声明cut校验。第一轮修正版当前/新无Git各253通过、39受测文件/96保留输入保持；已删无据
+代次起点与历史Ref强制active cut，独立精确复审待完成。
 仍不证明真实来源/合法current、完整阶段义务或spawn，C2/U2/C3整体保持开放。
 
 [CT167 BP01 parent原生当前读取候选](plans/CT167_BP01_PARENT_CURRENT_READ.md)

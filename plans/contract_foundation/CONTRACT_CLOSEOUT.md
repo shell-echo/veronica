@@ -28,7 +28,7 @@ AP00只可准备Repository规划，实际输入锁仍等待合法passed Contract
 
 [CT168](../CT168_BP01_PARENT_CONTENT_BINDING.md)推进BP01 parent原生内容候选与独立
 精确Ref/读取/拓扑声明绑定，当前/新无Git各253通过、39受测文件/96输入保持，
-独立精确双审待完成。单份候选不证明来源认证、
+第一轮修正已删无据代次起点及历史引用强制active cut，独立精确复审待完成。单份候选不证明来源认证、
 真实current/合法读取、前驱递进、criteria/阶段义务、全祖先资格或实际spawn；
 C2/U2/C3整体和Application准入不提升，原Environment/r29不迁移。
 

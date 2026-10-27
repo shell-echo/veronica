@@ -28,12 +28,14 @@ Fact Digest。组件API/tests可达，真实BP01存储/签发/认证/current服�
   ownership generation、active source cuts、immutable criteria与publication intent。
   criteria/publication保source-linked canonical opaque值或显式Gap，不编造实际规则/
   路由/义务结算。缺必需知识显式Gap；null只表示确定不适用，不表示未知。
-- 只选有限结构不变量：七phase、closed outcome的相容性；初始ready/无owner，正整数
+- 只选有限结构不变量：七phase、closed outcome的相容性；初始ready/无owner，非负安全整数
   generation、running/waiting须已分配owner；前驱同logical不同revision，不从revision
   字符串推代次或历史。真实相邻代次、合法transition/owner变化、criteria不可放宽及
   全部阶段义务仍须实际前驱/来源，候选匹配不证明这些业务结论。
 - 复用原严格JSON/RFC8785/Schema/SourceRef/Gap/ValueCandidate及已声明source成员
-  helper。所有已声明refs的active cut集合精确闭合，保owner/type/version约束，禁止
+  helper。active source cuts独立声明为有序唯一集合或显式Gap；不要求历史/因果/criteria
+  Ref另有active cut，也不要求active来源在其它字段重复。全refs（含cuts）统一核
+  同版本冲突与owner/type/version约束，禁止
   own未来版本与已计划child循环来源。只核声明闭包，不把cuts补成required来源。
 - assess增加显式parent_content bytes；其Digest来自原生内容，不来自报告，也不
   从内容反填独立expected Ref。每个已给query/read/proposal/basis/child lineage slot
@@ -87,19 +89,30 @@ UTF-8/LF/无symlink及git diff/show --check核验。原31接受反例仅未变17
 输入/Scope/owner无据漂移、报告替代内容/权威/current、known矛盾被缺项遮蔽、
 未来child/自引用循环、工具漂移或必要finding未闭即停受影响写入，先更新计划。
 初次交付后最多两轮集中返修；未闭保现场等所有者，不换线程/owner重置。Rollback
-用新显式提交或独立片，不改共享历史。当前无范围/权威偏差；真实parent来源认证/
+用新显式提交或独立片，不改共享历史。初版独立双审各0/2/0已触发一次集中返修：删除无据代次起点/偏移及历史Ref强制
+active cut等式；已先更新计划再修改。真实parent来源认证/
 合法当前读取、阶段义务及parent-scoped OAD另选有限片。当前含义/输入/剩余不以
 Git或临时检查目录为唯一保存；结果待实际验证和精确审查后记录。
 
 ## 验证结果与待审边界
 
-当前组合253/253、新39文件无Git/无旧包/Environment导出253/253通过，原223方法
-保留、新30方法；96原输入、完整r30/admitted工具前后、十三路径/链接/编码/Git
-检查通过。原31接受反例仅未变17包复用，旧178/320不新跑。主会话逐diff、关键
-调用/断言亲核，并补root/deep与五种部分carrier组合probe；每份内容/原carrier只
-解码一次、已知冲突拒绝、无可用/授权结果。精确双审待完成，未声称平台Gate。
+第一轮修正版当前253/253、新39文件无Git/无旧包/Environment导出253/253通过，
+原223方法保留、新30方法；96原输入、完整r30/admitted工具前后、十三路径/链接/
+编码/Git检查通过。原31接受反例仅未变17包复用，旧178/320不新跑。主会话亲核
+原目标、全diff/关键调用与断言；root/deep和五种部分carrier probe保持每份内容/
+载体只解码一次、已知冲突拒绝，无可用/授权结果。精确复审待完成。
 
-真实来源/namespace认证、合法当前读取、前驱代次和阶段证明、criteria/发布语义、
-完整required/传递闭包及实际spawn仍开放；后继优先核parent-scoped OAD原内容与
-独立来源读取/当前知识，或parent原owner认证/合法当前读取，按真实可达范围
-再选有限切片。本片不是BP01执行实现或Application准入。
+## 设计校正、偏差与当前剩余
+
+初版独立双审各0/2/0，两项P2经主会话复现后完成一次集中修正：删除无据的
+first=1/successor>=2及全历史Ref强制active cut等式。已先更新计划再修改，保
+非负安全整数编码但不从绝对值推历史；active cuts独立声明或Gap，全Refs含cut-only
+来源统一核版本冲突/owner/self/future循环。测试保合法的任意代次起点、历史锚点
+无活动cut、cut-only来源及空/未知cuts；required覆盖仍不由这些声明自动证明。
+当前无未处理的范围偏差；独立复审仍待实际结论，未声称平台Gate。
+
+真实来源/namespace认证、合法当前读取、前驱代次递进和完整阶段证明、criteria/
+发布语义、完整required/传递闭包及实际spawn仍开放。后继优先核parent-scoped
+OAD原内容与独立来源读取/当前知识，或parent原owner认证/合法当前读取，按实际
+可达范围另选有限片。本片不是BP01执行实现或Application准入；当前含义不依赖
+Git或临时检查目录唯一保存。

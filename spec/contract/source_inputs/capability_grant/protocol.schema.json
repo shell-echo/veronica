@@ -1758,14 +1758,14 @@
         },
         "state_generation": {
           "type": "integer",
-          "minimum": 1,
+          "minimum": 0,
           "maximum": 9007199254740991
         },
         "ownership_generation": {
           "oneOf": [
             {
               "type": "integer",
-              "minimum": 1,
+              "minimum": 0,
               "maximum": 9007199254740991
             },
             {
@@ -1794,11 +1794,18 @@
           ]
         },
         "source_cuts": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/SourceCutCandidate"
-          },
-          "maxItems": 64
+          "oneOf": [
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/SourceCutCandidate"
+              },
+              "maxItems": 64
+            },
+            {
+              "$ref": "#/$defs/Gap"
+            }
+          ]
         }
       },
       "required": [

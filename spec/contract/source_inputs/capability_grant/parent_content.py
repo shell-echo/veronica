@@ -2,6 +2,14 @@
 BP01 = 'BP01 Execution Authority'
 
 
+def sources(value, c):
+    """Historical anchors and active-cut sources are distinct declarations."""
+    refs = {k: v for k, v in value.items() if k != 'source_cuts'}
+    cuts = value['source_cuts']
+    refs['active_cut_sources'] = [] if c.native.is_gap(cuts) else [x['source'] for x in cuts]
+    return c.native.declared_sources(refs, c)
+
+
 def check(value, c):
     own = c.identity_key(value['identity'])
     ancestors, children = value['ancestors'], value['children']
@@ -21,12 +29,11 @@ def check(value, c):
     first, predecessor = value['comparison'] == 'expected_absence', value['predecessor']
     c.need((predecessor is None) == first, 'parent-content-predecessor-required')
     if first:
-        c.need(value['phase'] == 'ready' and value['ownership_generation'] is None and value['state_generation'] == 1,
+        c.need(value['phase'] == 'ready' and value['ownership_generation'] is None,
                'parent-content-initial-state')
     else:
         c.proposals._parent_ref(predecessor, value['identity'], c)
         c.need(predecessor['identity']['revision'] != value['identity']['revision'], 'parent-content-predecessor-version')
-        c.need(value['state_generation'] >= 2, 'parent-content-successor-generation')
     decision = value['causal_decision']
     if not c.native.is_gap(decision):
         c.need(decision['authority'] == BP01 and 'revision' in decision['identity'] and
@@ -37,15 +44,17 @@ def check(value, c):
         c._unique_ordered(inputs, 'parent-content-input-order')
     # Retain opaque original criteria/publication bytes without inventing their semantics.
     c.native._value_candidates({'bounds': {k: value[k] for k in ('completion_criteria', 'publication_intent')}}, c)
-    declared = c.native.declared_sources(value, c)
+    declared = sources(value, c)
     for source in declared:
         if source['type'] in ('AgentRun', 'WorkOrder'):
             c.need(source['authority'] == BP01 and 'revision' in source['identity'], 'parent-content-execution-source')
         if c.identity_key(source['identity']) == own:
             c.need(source == predecessor, 'parent-content-self-source')
-    c.need([x['source'] for x in value['source_cuts']] == declared, 'parent-content-source-cut-closure')
-    for cut in value['source_cuts']:
-        c.need((cut['encoding'] is None) == (cut['locator'] is None), 'parent-content-source-cut-pair')
+    cuts = value['source_cuts']
+    if not c.native.is_gap(cuts):
+        c._unique_ordered([x['source'] for x in cuts], 'parent-content-active-cut-order')
+        for cut in cuts:
+            c.need((cut['encoding'] is None) == (cut['locator'] is None), 'parent-content-source-cut-pair')
 
 
 def bind(query, child, proposal, basis, request, response, raw, c):
@@ -65,7 +74,7 @@ def bind(query, child, proposal, basis, request, response, raw, c):
     if not c.native.is_gap(p):
         forbidden.append(p['identity'])
     command = child['sources']['source_command']
-    for source in c.native.declared_sources(value, c):
+    for source in sources(value, c):
         c.need(all(c.identity_key(source['identity']) != c.identity_key(x) for x in forbidden), 'parent-content-future-spawn-source')
         c.need(c.native.is_gap(command) or c.identity_key(source['identity']) != c.identity_key(command['identity']), 'parent-content-future-spawn-command')
         authorizations = child['sources']['authorization_inputs']
@@ -87,6 +96,7 @@ def bind(query, child, proposal, basis, request, response, raw, c):
             c.need(head == ref, 'parent-content-head-version-conflict')
         if head == ref and response['reported_head_phase'] is not None:
             c.need(response['reported_head_phase'] == value['phase'], 'parent-content-reported-phase-binding')
-    gap |= any(c.native.is_gap(value[k]) for k in ('causal_decision', 'current_inputs', 'completion_criteria', 'publication_intent'))
-    gap |= any(x['encoding'] is None for x in value['source_cuts'])
+    gap |= any(c.native.is_gap(value[k]) for k in ('causal_decision', 'current_inputs', 'completion_criteria', 'publication_intent', 'source_cuts'))
+    if not c.native.is_gap(value['source_cuts']):
+        gap |= any(x['encoding'] is None for x in value['source_cuts'])
     return 'parent-content-required-input-gap' if gap else None

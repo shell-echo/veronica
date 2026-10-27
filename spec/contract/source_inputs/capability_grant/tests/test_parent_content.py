@@ -26,8 +26,11 @@ def native_bundle(kind='child', *, content_change=None, response_change=None, cu
            completion_criteria=bound('original-immutable-criteria',{'purpose':'original-purpose','required_results':['original-result'],'child_rules':'original-rules'}),
            publication_intent=bound('original-publication-intent',{'intent':'original-durable-intent'}),source_cuts=[])
     if content_change:content_change(v)
-    recut(v)
+    v['source_cuts'] = [dict(source=copy.deepcopy(x),encoding='fixture-active-source-cut',locator='fixture-active-cut')
+                        for x in v['current_inputs']] if type(v['current_inputs']) is list else []
     if cut_change:cut_change(v)
+    if type(v['source_cuts']) is list:
+        v['source_cuts'].sort(key=lambda x:c.common.canonical_json(x['source']))
     vraw=c.encode(v,'ParentRunContent')
     # Native bytes define only the fixture producer's candidate Ref, never expectations at assess.
     pref=c.native.content_reference(v,vraw,c)
@@ -101,7 +104,7 @@ class ParentContentTests(unittest.TestCase):
 
     def test_generation_integer_safe_range_and_independence(self):
         for field in ('state_generation','ownership_generation'):
-            for val in (True,2.0,0,-1,9007199254740992):
+            for val in (True,2.0,-1,9007199254740992):
                 v=native_bundle()['v'];v[field]=val
                 with self.subTest(field=field,val=val),self.assertRaises(c.Rejection):c.encode(v,'ParentRunContent')
         v=native_bundle()['v'];v.update(state_generation=2,ownership_generation=9007199254740991);c.encode(v,'ParentRunContent')
@@ -109,19 +112,20 @@ class ParentContentTests(unittest.TestCase):
     def test_initial_ready_generation_and_explicit_absence(self):
         v=native_bundle()['v'];v.update(comparison='expected_absence',predecessor=None,phase='ready',ownership_generation=None,state_generation=1);recut(v)
         c.encode(v,'ParentRunContent')
-        for field,val in (('phase','running'),('ownership_generation',1),('state_generation',2),('predecessor',native_bundle()['v']['predecessor'])):
+        for origin in (0,2,5,9007199254740991):
+            w=copy.deepcopy(v);w['state_generation']=origin;c.encode(w,'ParentRunContent')
+        for field,val in (('phase','running'),('ownership_generation',1),('predecessor',native_bundle()['v']['predecessor'])):
             w=copy.deepcopy(v);w[field]=val
             with self.subTest(field=field),self.assertRaises(c.Rejection):c.encode(w,'ParentRunContent')
 
     def test_predecessor_exact_kind_owner_logical_version_required(self):
-        for fault in ('missing','owner','kind','logical','same-version','generation'):
+        for fault in ('missing','owner','kind','logical','same-version'):
             v=native_bundle()['v']
             if fault=='missing':v['predecessor']=None
             elif fault=='owner':v['predecessor']['authority']='BP03 Authorization Authority'
             elif fault=='kind':v['predecessor']['type']=v['predecessor']['identity']['space']='WorkOrder'
             elif fault=='logical':v['predecessor']['identity']['local_identity']='other'
             elif fault=='same-version':v['predecessor']['identity']['revision']=v['identity']['revision']
-            else:v['state_generation']=1
             recut(v)
             with self.subTest(fault=fault),self.assertRaises(c.Rejection):c.encode(v,'ParentRunContent')
 
@@ -175,15 +179,29 @@ class ParentContentTests(unittest.TestCase):
         f=native_bundle('grandchild');v=f['v'];v['ancestors'][0]['local_identity']='other-root';v['root']=copy.deepcopy(v['ancestors'][0]);v['direct_parent']=copy.deepcopy(v['root'])
         with self.assertRaisesRegex(c.Rejection,'parent-content-target-binding'):read(f,parent_content=c.encode(v,'ParentRunContent'),parent_read_query=None,parent_read=None)
 
-    def test_source_cuts_exact_union_and_paired_encoding_locator(self):
-        for fault in ('missing','extra','duplicate','wrong-cut','pair'):
-            v=native_bundle()['v']
-            if fault=='missing':v['source_cuts'].pop()
-            elif fault=='extra':v['source_cuts'].append(dict(source=source('extra-source','extra'),encoding='fixture',locator='fixture'))
-            elif fault=='duplicate':v['source_cuts'].append(copy.deepcopy(v['source_cuts'][0]))
-            elif fault=='wrong-cut':v['source_cuts'][0]['source']['digest']=c.digest(b'other')
-            else:v['source_cuts'][0]['locator']=None
-            with self.subTest(fault=fault),self.assertRaises(c.Rejection):c.encode(v,'ParentRunContent')
+    def test_active_cuts_are_independent_of_historical_and_causal_anchors(self):
+        f=native_bundle()
+        self.assertNotIn(f['v']['predecessor'],[x['source'] for x in f['v']['source_cuts']])
+        self.assertEqual(read(f).reason,FINAL)
+        for change in (lambda v:v.update(source_cuts=[]),
+                       lambda v:v['source_cuts'].append(dict(source=source('fixture-other-active-source','independent-active'),encoding='fixture',locator='cut'))):
+            f=native_bundle(cut_change=change)
+            self.assertEqual(read(f).reason,FINAL)
+        f=native_bundle(cut_change=lambda v:v.update(source_cuts={'gap':'active source cuts unknown'}))
+        self.assertEqual(read(f).reason,'parent-content-required-input-gap')
+        for fault in ('duplicate','wrong-digest','pair','owner','self','future'):
+            f=native_bundle();v=f['v']
+            if fault=='duplicate':v['source_cuts'].append(copy.deepcopy(v['source_cuts'][0]))
+            elif fault=='wrong-digest':v['source_cuts'][0]['source']['digest']=c.digest(b'fork of a separately declared input')
+            elif fault=='pair':v['source_cuts'][0]['locator']=None
+            elif fault=='owner':
+                x=copy.deepcopy(v['predecessor']);x['authority']='BP03 Authorization Authority';v['source_cuts']=[dict(source=x,encoding='fixture',locator='cut')]
+            elif fault=='self':
+                x=copy.deepcopy(v['predecessor']);x['identity']['revision']='unselected-own-history';v['source_cuts']=[dict(source=x,encoding='fixture',locator='cut')]
+            else:
+                x=dict(type='AgentRun',authority=BP01,identity=dict(f['bodies'][-1]['target'],revision='future'),digest=c.digest(b'future'))
+                v['source_cuts']=[dict(source=x,encoding='fixture',locator='cut')]
+            with self.subTest(fault=fault),self.assertRaises(c.Rejection):read(f,parent_content=c.encode(v,'ParentRunContent'),parent_read_query=None,parent_read=None)
 
     def test_criteria_and_publication_opaque_bytes_have_canonical_digest(self):
         for field in ('completion_criteria','publication_intent'):

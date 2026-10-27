@@ -311,9 +311,9 @@ absence, never unknown. `unresolved` is not an execution phase.
 
 The required comparison/predecessor, causal decision, current inputs, state and
 ownership generation, source cuts, immutable completion criteria and publication
-intent remain in the payload. This finite integer profile starts a new ready Run
-at state generation 1 with no owner; successors use positive safe integers at
-least 2 and an exact same-logical different predecessor revision. running/waiting
+intent remain in the payload. This finite profile represents generations as nonnegative safe integers without
+fixing an origin, offset or increment. A new Run is ready with no owner; successors
+name an exact same-logical different predecessor revision. running/waiting
 requires an assigned ownership generation; ready after resume may retain one.
 Numbers are distinct dimensions, not inferred from opaque revision spelling,
 transport or Lease sequence. A single candidate cannot prove increments, permitted
@@ -327,12 +327,16 @@ checkpoint obligations, durable publication or routing semantics. Known causal
 decisions are versioned BP01 request/decision candidates, not execution facts or
 BP03 authorization substitutes. Generic input roles remain original-source candidates.
 
-source_cuts exactly covers all directly declared refs, including predecessor,
-causal decision, current inputs and opaque criteria/publication sources. Existing
-execution refs need BP01/version identity. Only the explicit predecessor can name
-this parent's own logical history. Same-version source forks, missing/extra/rebound
-cuts and half-known encoding/locator pairs reject; null pairs remain unknown.
-This checks declared direct closure, not actual required/transitive source closure.
+source_cuts independently declares active source cuts as a canonical ordered unique
+sequence or an explicit gap. Historical predecessor, causal and criteria/publication
+anchors need no active cut; a cut may itself introduce an original active source Ref
+without repeating it elsewhere. All known refs, including cut-only sources, undergo
+the same version/Digest conflict, kind/owner, self-history and future-source checks.
+Existing execution sources need BP01/version identity. Only the explicit predecessor
+may name this parent's own logical history. Half-known encoding/locator pairs reject;
+null pairs and explicit gaps remain unknown. Empty or partial declarations do not
+prove the actual required active-source coverage or transitive closure. That proof
+remains outstanding even when all supplied native bytes and refs match.
 
 `assess(..., parent_content=canonical_bytes)` checks and hashes these native bytes,
 then compares that exact candidate Ref with every supplied independent parent

@@ -180,9 +180,11 @@ Evaluation是freeze后readiness输入，不改为freeze前置。部署、生产r
 ## 当前执行规则和剩余风险
 
 [CT163](../CT163_GRANT_CONTENT_BINDING.md)将完整字段的Grant内容候选接入B03读取；
-当前/无Git各81接口测试通过，30受测文件/87保留输入保持，待精确双审。原生Digest/target/key与声明source-cut/
-ancestor-prefix一致不证明真正issuer、原value语义/收缩、actual required闭包或当前
-合法消费；全match仍unverified/unresolved，不提升C2/U2/C3、Gate或Application。
+当前/无Git各81接口测试通过，30受测文件/87保留输入保持；一轮修正后实质双审
+各0/0/0，本有限候选已接受，七实质冻结/六状态收口。原生Digest/target/key与声明
+source-cut/ancestor-prefix一致不证明真正issuer、原value语义/收缩、actual required
+闭包或当前合法消费；全match仍unverified/unresolved，不提升C2/U2/C3/Gate/App。
+旧178/320未新跑、旧31接受反例仅未变17包复用；最终状态/实际Git同步另核。
 
 [CT162](../CT162_GRANT_SOURCE_READ_INTERFACE.md)实现独立r30 B03 Grant Ref/current-read
 候选；原r29 Environment不变。本有限接口已接受，当前/无Git各40项测试通过，

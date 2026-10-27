@@ -1,9 +1,10 @@
 # 实施切片计划索引
 
 [CT163 Grant原生内容候选与读取绑定](CT163_GRANT_CONTENT_BINDING.md)
-`in_progress / grant-content-binding`：补closed immutable内容与逐Ref/来源cut/祖先prefix
-读取绑定。当前/无Git各81通过、30导出/87保留输入保持，待精确双审；
-未知原源/语义/认证/current仍未证，原Environment与成熟度保持。
+`accepted / grant-content-binding-baseline`：内容字节/精确Ref与声明source-cut/ancestor
+prefix已接读取，known planned/self来源循环已关闭。当前/无Git各81通过、30文件/
+87原输入保持；一轮修正后实质双审各0/0/0、七文件冻结，只六状态收口。真实源/
+value语义/历史/current/权限与C2/U2/C3开放，后继核typed来源/独立预期，最终同步另核。
 
 [CT162 两级Grant精确引用与原owner读取候选](CT162_GRANT_SOURCE_READ_INTERFACE.md)
 `accepted / grant-source-read-baseline`：独立r30 B03 exact Ref/key/请求/已声明祖先/

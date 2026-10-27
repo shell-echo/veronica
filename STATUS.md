@@ -1,9 +1,12 @@
 # Veronica 项目状态
 
 [CT163 Grant原生内容候选与读取绑定](plans/CT163_GRANT_CONTENT_BINDING.md)
-`in_progress / grant-content-binding`：closed内容候选已接B03读取，核逐Digest/key/target、
-已声明source-cut闭包与祖先prefix；当前/无Git各81通过、30导出/87输入保持，待精确双审。真实
-内容来源/语义/current/权限及C2/U2/C3整体仍未证，原Environment不变。
+`accepted / grant-content-binding-baseline`：closed Grant内容候选已接B03读取，逐Ref/
+Digest/key/target、已声明source-cut与ancestor-prefix联核；planned未来execution及
+self版本来源守卫已补齐。当前/无Git各81通过、30受测文件/87原输入保持；一轮修正
+后精确实质双审各0/0/0，七实质冻结/六状态收口。真实内容/源语义/closure/current/
+权限及C2/U2/C3整体未证，原Environment不变；下一片核source/value角色、typed内容
+与独立预期及creation/current消费，最终状态复核/实际Git同步分别核对。
 
 [CT162 两级Grant精确引用与原owner读取候选](plans/CT162_GRANT_SOURCE_READ_INTERFACE.md)
 `accepted / grant-source-read-baseline`：独立显式r30 B03 exact Ref/key/独立请求/已声明

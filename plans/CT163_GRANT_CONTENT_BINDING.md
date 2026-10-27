@@ -2,7 +2,7 @@
 
 ## 状态、输入和所有权
 
-`in_progress / grant-content-binding`。所有者在CT162完成及完整Grant内容/来源/祖先
+`accepted / grant-content-binding-baseline`。所有者在CT162完成及完整Grant内容/来源/祖先
 绑定建议后明确继续，授权有限实现、验证、独立双审、提交推送和实际远端一致性
 核对。按根AGENTS、STATUS、plans索引及CT162后继读取，branch/HEAD/三棵树已核，
 baseline临时锁于任务上下文。主会话唯一writer；既有implementation代理只读核原文
@@ -86,7 +86,7 @@ future执行循环、原输入/工具漂移或必要finding未闭即停受影响
 最终实际r30 consumer接入需完整上游。不能从本片候选表头、包校验或fixture推来源
 真实性、Contract/Conformance/Gate或Application准入；真实issuer与物理操作继续独立。
 
-## 实质候选验证记录
+## 首版实质候选验证记录
 
 当前实际组合73/73与独立无Git/无旧包/Environment的30文件副本73/73通过；含受
 影响原40与新增33，不称原40字节原封复用。原metadata正面匹配无body现在明确
@@ -96,7 +96,7 @@ missing-grant-content，未保旧无内容的完整匹配分支。完整r30/六�
 
 当前73通过后仅状态Markdown变化，七实质文件及全部30运行/导出文件逐字核对，
 未受影响证据有效；文档路径/链接/UTF-8/LF/无symlink/Git另核。全部自有命令结束，
-十三白名单保持。现待精确实质双审，无接受/推送结论；审查不能由计数或hash替代。
+十三白名单保持。该首版其后双审未通过，问题与修正见下节；计数/hash不替代审查。
 
 ## 集中修正一：已知未来实例与自身版本前置
 
@@ -120,5 +120,22 @@ profile说明，不改原上游authority/包/runner/旧Env。重新在当前及�
 first排自身任意revision，successor同identity源仅支持explicit pred/creation exact Ref。
 新增八组单故障/既有来源回归，当前81/81与新无Git30文件副本81/81通过，完整r30/
 工具前后核、87保留输入/旧Env/runner/23CSV与历史/独立信任保持。原73与probe仅作
-首版范围记录；修正版组合已实际新跑81，不把首版73相加成覆盖。现待精确修正版
-双审，未接受/推送。未知实际history/current/原source/value语义与所有成熟度仍未证。
+首版范围记录；修正版组合已实际新跑81，不把首版73相加成覆盖。修正版实质
+接受结果见下节；未知实际history/current/原source/value语义与所有成熟度仍未证。
+
+## 交付接受与当前剩余
+
+修正版精确独立权威/架构及语义/实现/测试双审均0/0/0、接受，唯一同根P2已闭；
+双方全程只读、自有命令结束。当前81/81及新无Git81/81对应七实质文件和30受测
+输入逐字保持；87保留原件、十三白名单/链接/编码/历史与独立信任通过。本有限
+候选交付已提交，七实质文件按受测快照冻结，只六状态Markdown收口；状态文字
+变化仅补文档/Git检查，复用未变code/schema/fixture与原包证据，不重跑旧178或320。
+最终精确状态双审和实际非force推送/四ref与0/0同步按计划分别核对。
+
+偏差：首版循环源守卫不足，已一轮集中修正并加八方法覆盖，原断言未弱化；保原
+上游/域含义，补有限同logical历史支持边界，不声称完整history可用。所选字段载体/
+声明闭包已实现，实际required内容/来源/祖先、原source/value typed codec和角色认证、
+原商业/actor/BP01创建/creation-lineage及BP02/policy、当前合法读取/Handling/OAD、
+收缩/time/use与跨owner排序仍未证。C2/U2/C3整体与独立未决项、C4–C7/Application
+不关闭。下一独立有限片先核source/value角色、typed内容和独立预期，再明确可信
+creation/current与consumer接入；不能把本片exact bytes或fixture抬为真实Grant/许可。

@@ -37,7 +37,7 @@ def bind(contents, raw, c):
     selected = [contents[0]] if requested['relationship'] == 'workorder' else [contents[0], requested]
     if any(body['derivation']['comparison'] != 'expected_absence' for body in selected):
         return 'successor-proposal-binding-unproven'
-    for name in ('source_command', 'admission'):
+    for name in ('proposal', 'source_command', 'admission'):
         known = [body['sources'][name] for body in selected
                  if not c.native.is_gap(body['sources'][name])]
         c.need(not known or all(ref == known[0] for ref in known[1:]),

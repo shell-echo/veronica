@@ -127,7 +127,7 @@ class InitialCreationProposalTests(unittest.TestCase):
         def change(b,i):
             if i==0:b['sources']['proposal']['identity']['local_identity']='other-proposal'
         q,r,_,raws,_,raw=initial_bundle(body_change=change)
-        with self.assertRaisesRegex(c.Rejection,'proposal-reference-binding'):read(q,r,raws,raw)
+        with self.assertRaisesRegex(c.Rejection,'proposal-common-proposal-binding'):read(q,r,raws,raw)
 
     def test_wo_read_checks_only_its_body_and_rejects_extra_root_content(self):
         q,r,_,raws,_,raw=initial_bundle('workorder')
@@ -244,13 +244,36 @@ class InitialCreationProposalTests(unittest.TestCase):
             with self.subTest(name=name),self.assertRaisesRegex(c.Rejection,'proposal-common-'+name+'-binding'):
                 read(q,r,raws,raw)
 
-    def test_common_known_sources_conflict_also_precedes_missing_proposal(self):
-        for name in ('source_command','admission'):
+    def test_all_common_refs_conflict_also_precedes_missing_proposal(self):
+        for name in ('proposal','source_command','admission'):
             def change(b,i):
                 if i==1:b['sources'][name]['digest']=c.digest(b'conflicting common source')
             q,r,_,raws,_,_=initial_bundle(body_change=change)
             with self.subTest(name=name),self.assertRaisesRegex(c.Rejection,'proposal-common-'+name+'-binding'):
                 read(q,r,raws,None)
+
+    def test_proposal_reference_dimensions_conflict_before_missing_bytes(self):
+        for field in ('type','namespace_owner','local_identity','revision','digest'):
+            def change(b,i):
+                if i!=1:return
+                ref=b['sources']['proposal']
+                if field=='type':ref['type']=ref['identity']['space']='other-BP01-request'
+                elif field=='digest':ref['digest']=c.digest(b'other-proposal')
+                else:ref['identity'][field]='other'
+            q,r,_,raws,_,_=initial_bundle(body_change=change)
+            with self.subTest(field=field),self.assertRaisesRegex(c.Rejection,'proposal-common-proposal-binding'):
+                read(q,r,raws,None)
+
+    def test_proposal_gaps_and_equal_refs_do_not_infer_missing_bytes(self):
+        q,r,_,raws,_,raw=initial_bundle()
+        self.assertEqual(read(q,r,raws,None).reason,'missing-creation-proposal')
+        for missing in (0,1,'both'):
+            def change(b,i):
+                if missing=='both' or i==missing:b['sources']['proposal']={'gap':'unknown exact proposal'}
+            q,r,_,raws,_,raw=initial_bundle(body_change=change)
+            with self.subTest(missing=missing):
+                self.assertEqual(read(q,r,raws,None).reason,'missing-creation-proposal')
+                self.assertEqual(read(q,r,raws,raw).reason,'creation-proposal-required-input-gap')
 
     def test_common_equal_sources_and_actual_missing_inputs_stay_unresolved(self):
         for name in ('source_command','admission'):

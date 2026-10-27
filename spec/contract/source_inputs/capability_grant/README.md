@@ -174,8 +174,9 @@ Ref, lineage/actor, planned identities, respective target purpose/operation/boun
 and source command/admission. It reuses the already bound content map. Missing bytes
 yield missing-creation-proposal. Required gaps yield creation-proposal-required-input-gap;
 known mismatches still reject even when another selected input is a gap. In root
-reads the two Grants' known common command/admission references are compared
-directly first; a missing proposal or its gap cannot hide their known conflict.
+reads the two Grants' known common proposal/command/admission references are
+compared directly first; missing proposal bytes or a gap cannot hide their known
+conflict.
 A missing Grant source stays unknown and is never filled from another carrier.
 
 Grant bounds must equal the proposed target's complete source-linked values in this

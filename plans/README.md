@@ -2,7 +2,7 @@
 
 [CT165 初始 WorkOrder/root 提案内容绑定](CT165_INITIAL_CREATION_PROPOSAL_BINDING.md)
 `in_progress / initial-creation-proposal-binding`：已限定初始两target提案及实际B03绑定；
-当前/无Git各147通过、34文件/92原输入保持；首审P2已集中修正，精确修正版双审和交付待完成。
+当前/无Git各149通过、34文件/92原输入保持；两轮P2已集中修正，精确修正版双审和交付待完成。
 spawn/后继/committed创建与真实权限未证。
 
 [CT164 Grant time/use类型与独立预期绑定](CT164_GRANT_VALUE_EXPECTATION.md)

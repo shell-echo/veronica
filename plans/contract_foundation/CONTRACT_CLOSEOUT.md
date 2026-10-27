@@ -24,6 +24,14 @@ r29/r28/r27/r26锁。r30 Grant有限原子增量另见CT161，其他新增/重�
 C1选择不是代码迁移／内容发行；[C2原r29基线](ATOMIC_TRACE.md)保留九域原行号/ADR与各片已接受范围，r30 Grant有限增量见[CT161追溯](GRANT_DELTA_TRACE.md)，其他来源重定位与实际proof未完成。C2整体仍in_progress、U2未关闭，C3–C7仍未通过。原清理原始证据先按既有缺口分类，
 AP00只可准备Repository规划，实际输入锁仍等待合法passed ContractArtifactGate。
 
+## 当前有限内容绑定
+
+[CT168](../CT168_BP01_PARENT_CONTENT_BINDING.md)推进BP01 parent原生内容候选与独立
+精确Ref/读取/拓扑声明绑定，当前/新无Git各253通过、39受测文件/96输入保持，
+独立精确双审待完成。单份候选不证明来源认证、
+真实current/合法读取、前驱递进、criteria/阶段义务、全祖先资格或实际spawn；
+C2/U2/C3整体和Application准入不提升，原Environment/r29不迁移。
+
 ## 首个可运行闭环的固定功能靶子
 
 这是首个内部 Application baseline 的规划验收场景，不裁剪 mandatory Kernel，也不

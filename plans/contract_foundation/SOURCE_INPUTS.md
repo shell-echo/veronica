@@ -6,6 +6,16 @@
 按其原r29输入解释，不能因新C1选择而改标。r30全源分解/重定位及实际producer/
 source/current证明尚未交付，C2/U2/C3及[收口板](CONTRACT_CLOSEOUT.md)C4–C7保持开放。
 
+## r30 BP01 parent原生内容与精确引用
+
+[CT168](../CT168_BP01_PARENT_CONTENT_BINDING.md)只补[B03入口](../../spec/contract/source_inputs/capability_grant/README.md)
+已给parent原生候选bytes与query/read/proposal/basis/child lineage的精确绑定；保原生
+WO/topology/full lineage/phase/outcome/前驱/decision/current refs/两代次/cuts与opaque
+criteria/publication声明，不借报告或child提案补原内容。known矛盾先于缺输入，
+前驱不依赖未来child/本次spawn来源，负面/未知不抬为真实状态。当前/新无Git各253通过，39受测文件/96原输入保持，精确双审
+待完成；真实来源/namespace、合法当前读取、前驱历史、完整阶段/criteria/required
+闭包、OAD和实际spawn仍开放。原Env保持r29，C2/U2/C3整体不提升。
+
 ## r30 BP01 parent原生当前读取候选
 
 [CT167](../CT167_BP01_PARENT_CURRENT_READ.md)在[B03入口](../../spec/contract/source_inputs/capability_grant/README.md)

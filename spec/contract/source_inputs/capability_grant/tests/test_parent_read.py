@@ -8,7 +8,7 @@ from test_spawn_proposal import spawn_bundle, BP01
 from test_grant_proposal import initial_bundle
 from test_grant_values import expectation
 
-FINAL_REASON='parent-native-content-authentication-currentness-unproven'
+FINAL_REASON='missing-parent-content'
 
 
 def parent_bundle(kind='child', *, request_change=None, response_change=None, **spawn_changes):

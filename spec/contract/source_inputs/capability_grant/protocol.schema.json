@@ -1595,6 +1595,235 @@
         }
       ],
       "unevaluatedProperties": false
+    },
+    "ParentRunContent": {
+      "type": "object",
+      "properties": {
+        "encoding": {
+          "const": "veronica-bp01-agent-run-content-jcs-v1"
+        },
+        "type": {
+          "const": "AgentRun"
+        },
+        "authority": {
+          "const": "BP01 Execution Authority"
+        },
+        "identity": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/VersionIdentity"
+            },
+            {
+              "properties": {
+                "space": {
+                  "const": "AgentRun"
+                }
+              }
+            }
+          ]
+        },
+        "key": {
+          "$ref": "#/$defs/BP01ExecutionKey"
+        },
+        "root": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/Identity"
+            },
+            {
+              "properties": {
+                "space": {
+                  "const": "AgentRun"
+                }
+              }
+            }
+          ]
+        },
+        "direct_parent": {
+          "oneOf": [
+            {
+              "allOf": [
+                {
+                  "$ref": "#/$defs/Identity"
+                },
+                {
+                  "properties": {
+                    "space": {
+                      "const": "AgentRun"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ancestors": {
+          "type": "array",
+          "items": {
+            "allOf": [
+              {
+                "$ref": "#/$defs/Identity"
+              },
+              {
+                "properties": {
+                  "space": {
+                    "const": "AgentRun"
+                  }
+                }
+              }
+            ]
+          },
+          "maxItems": 15
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "allOf": [
+              {
+                "$ref": "#/$defs/Identity"
+              },
+              {
+                "properties": {
+                  "space": {
+                    "const": "AgentRun"
+                  }
+                }
+              }
+            ]
+          },
+          "maxItems": 16
+        },
+        "phase": {
+          "enum": [
+            "ready",
+            "running",
+            "waiting",
+            "suspending",
+            "suspended",
+            "stopping",
+            "closed"
+          ]
+        },
+        "outcome": {
+          "enum": [
+            "succeeded",
+            "failed",
+            "cancelled",
+            null
+          ]
+        },
+        "comparison": {
+          "enum": [
+            "expected_absence",
+            "expected_current"
+          ]
+        },
+        "predecessor": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/SourceRefCandidate"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "causal_decision": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/SourceRefCandidate"
+            },
+            {
+              "$ref": "#/$defs/Gap"
+            }
+          ]
+        },
+        "current_inputs": {
+          "oneOf": [
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/SourceRefCandidate"
+              },
+              "minItems": 1,
+              "maxItems": 32
+            },
+            {
+              "$ref": "#/$defs/Gap"
+            }
+          ]
+        },
+        "state_generation": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "ownership_generation": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "completion_criteria": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ValueCandidate"
+            },
+            {
+              "$ref": "#/$defs/Gap"
+            }
+          ]
+        },
+        "publication_intent": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ValueCandidate"
+            },
+            {
+              "$ref": "#/$defs/Gap"
+            }
+          ]
+        },
+        "source_cuts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SourceCutCandidate"
+          },
+          "maxItems": 64
+        }
+      },
+      "required": [
+        "encoding",
+        "type",
+        "authority",
+        "identity",
+        "key",
+        "root",
+        "direct_parent",
+        "ancestors",
+        "children",
+        "phase",
+        "outcome",
+        "comparison",
+        "predecessor",
+        "causal_decision",
+        "current_inputs",
+        "state_generation",
+        "ownership_generation",
+        "completion_criteria",
+        "publication_intent",
+        "source_cuts"
+      ],
+      "additionalProperties": false
     }
   }
 }

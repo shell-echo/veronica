@@ -1,4 +1,4 @@
-"""Unissued BP01 own-cut read knowledge; never verifies immutable AgentRun bytes."""
+"""Unissued BP01 own-cut read knowledge; distinct from immutable AgentRun candidate bytes."""
 SCOPE = ('key', 'root', 'parent', 'requested', 'context', 'grant_request_digest',
          'spawn_basis_digest', 'proposal_digest')
 KNOWN = ('reported_current', 'reported_noncurrent')
@@ -49,11 +49,11 @@ def _scope(value, query, query_raw, body, proposal, proposal_raw, basis, basis_r
     return c.proposals._membership(body['sources']['lineage_inputs'], [value['requested']], 'parent-read-source-membership', c)
 
 
-def bind(query, query_raw, body, proposal, proposal_raw, basis, basis_raw, request_raw, response_raw, c):
+def bind(query, query_raw, body, proposal, proposal_raw, basis, basis_raw, request_raw, response_raw, content_raw, c):
     applicable = (body['relationship'] == 'child_run' and body['creation_lineage']['kind'] == 'planned'
                   and body['derivation']['comparison'] == 'expected_absence')
     if not applicable:
-        c.need(request_raw is None and response_raw is None, 'unexpected-parent-read-input')
+        c.need(request_raw is None and response_raw is None and content_raw is None, 'unexpected-parent-read-input')
         return None
     request = c.decode(request_raw, 'ParentReadQuery') if request_raw is not None else None
     response = c.decode(response_raw, 'ParentReadCandidate') if response_raw is not None else None
@@ -64,6 +64,8 @@ def bind(query, query_raw, body, proposal, proposal_raw, basis, basis_raw, reque
     if request is not None and response is not None:
         c.need(response['request_digest'] == c.digest(request_raw), 'parent-read-request-binding')
         c.need(all(response[field] == request[field] for field in SCOPE), 'parent-read-scope-binding')
+    # Every supplied native candidate is checked before missing/negative read results.
+    content_gap = c.parent_native.bind(query, body, proposal, basis, request, response, content_raw, c)
     if request is None:
         return 'unresolved', 'missing-parent-read-query'
     if response is None:
@@ -85,5 +87,7 @@ def bind(query, query_raw, body, proposal, proposal_raw, basis, basis_raw, reque
         return 'blocked', 'reported-parent-not-running'
     if source_gap or response['gaps']:
         return 'unresolved', 'parent-read-source-gap'
-    # Matching a report is not matching/verifying the full native Fact payload.
-    return 'unresolved', 'parent-native-content-authentication-currentness-unproven'
+    if content_gap is not None:
+        return 'unresolved', content_gap
+    # Exact native candidate bytes still do not authenticate the original source/currentness.
+    return 'unresolved', 'parent-source-authentication-currentness-unproven'

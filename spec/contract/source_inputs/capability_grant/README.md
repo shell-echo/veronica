@@ -2,7 +2,7 @@
 
 This B03 candidate checks exact references, immutable content candidate bytes and
 untrusted current-read observations. It neither issues nor authenticates a Grant and has no source service,
-storage, network fetch or business consumer. The [plan](../../../../plans/CT167_BP01_PARENT_CURRENT_READ.md)
+storage, network fetch or business consumer. The [plan](../../../../plans/CT168_BP01_PARENT_CONTENT_BINDING.md)
 and [source obligations](../../../../plans/contract_foundation/SOURCE_INPUTS.md) keep
 the remaining work separate. The public local functions are `encode`, `decode` and
 `assess`, `content_ref` and `proposal_ref` in grant_read.py. They consume bytes/dictionaries, never locator paths.
@@ -285,13 +285,11 @@ calls this check for first planned child requests. It reuses decoded proposal/ba
 objects privately without caching authority or re-parsing them. Original Grant
 read/content/value guards remain first. Nonapplicable stages reject extra parent
 read inputs. Missing query/read remains missing, not an implicit successful reader.
-All-matching parent reports yield parent-native-content-authentication-currentness-
-unproven, with the same unverified_source_candidate assurance and seven outstanding
+All-matching parent reports without native bytes yield missing-parent-content, with the same unverified_source_candidate assurance and seven outstanding
 proofs. A parent negative can block despite other unresolved source obligations when
 its exact scope and selected version are known.
 
-This is a native read-interface candidate, not verification of native immutable
-AgentRun bytes. r30's full revision also binds owning WO, topology, lineage,
+This read report stays distinct from the native immutable AgentRun candidate below. r30's full revision also binds owning WO, topology, lineage,
 phase/outcome, predecessor/absence, causal decision, current input refs, state and
 applicable ownership generations, active cuts and publication intent. This report
 neither supplies nor hashes those bytes; no AgentRunRef-from-report helper exists.
@@ -299,6 +297,65 @@ Original reader/namespace authentication, current truth, lawful handling/read,
 WO-open/all-ancestor eligibility, actual OAD parent scope/current authorization,
 spawn CAS and cross-owner ordering remain unproved. A cut is not a Lease, admission,
 physical fence, cross-owner transaction or creation receipt.
+
+## BP01 parent native content candidate
+
+`ParentRunContent` uses veronica-bp01-agent-run-content-jcs-v1, with original BP01
+AgentRun type/authority/version identity, the complete execution key's lineage/WO,
+root/direct-parent, ordered ancestors and declared existing children. Namespace
+identity is retained independently; matching the BP01 authority label does not
+verify a namespace registration. Children are canonical ordered and unique; self,
+ancestor cycles and the proposed not-yet-created child reject. Phase/outcome uses
+BP01's seven phases and a terminal outcome only for closed. `null` means a known
+absence, never unknown. `unresolved` is not an execution phase.
+
+The required comparison/predecessor, causal decision, current inputs, state and
+ownership generation, source cuts, immutable completion criteria and publication
+intent remain in the payload. This finite integer profile starts a new ready Run
+at state generation 1 with no owner; successors use positive safe integers at
+least 2 and an exact same-logical different predecessor revision. running/waiting
+requires an assigned ownership generation; ready after resume may retain one.
+Numbers are distinct dimensions, not inferred from opaque revision spelling,
+transport or Lease sequence. A single candidate cannot prove increments, permitted
+phase transitions or ownership history without actual predecessor inputs.
+
+Criteria and publication intent retain source-linked canonical opaque JSON bytes
+and their own payload Digest, or explicit required gaps. Their original contents
+are not replaced by the child proposal. This slice does not interpret criteria,
+prove creation-time immutability, required-result roles, phase-specific wait/drain/
+checkpoint obligations, durable publication or routing semantics. Known causal
+decisions are versioned BP01 request/decision candidates, not execution facts or
+BP03 authorization substitutes. Generic input roles remain original-source candidates.
+
+source_cuts exactly covers all directly declared refs, including predecessor,
+causal decision, current inputs and opaque criteria/publication sources. Existing
+execution refs need BP01/version identity. Only the explicit predecessor can name
+this parent's own logical history. Same-version source forks, missing/extra/rebound
+cuts and half-known encoding/locator pairs reject; null pairs remain unknown.
+This checks declared direct closure, not actual required/transitive source closure.
+
+`assess(..., parent_content=canonical_bytes)` checks and hashes these native bytes,
+then compares that exact candidate Ref with every supplied independent parent
+selection in the query, read, proposal, basis and child's known lineage slot.
+The complete key, root, parent identity and ordered ancestor prefix must agree.
+Each supplied content is checked before missing or negative parent-read results;
+other missing carriers cannot hide a known contradiction. A reported head's phase
+is compared only when it names these exact bytes, never when it names a different
+current version. Unknown phase/current is not filled from the content. A pre-spawn
+parent cannot depend on the proposed child, its first Grant, this proposal/command
+or its declared spawn authorization. This finite profile refuses those downstream
+sources rather than constructing a cyclic Digest fixture.
+
+Missing bytes yield missing-parent-content; required content/source-cut gaps yield
+parent-content-required-input-gap after existing read guards. Complete matching
+content still yields parent-source-authentication-currentness-unproven, with the
+same unverified assurance and seven outstanding proofs. No public helper derives
+an AgentRunRef from a report; no writer, identity claim, issuance, authentication or
+current service is added. Parsing occurs once per native content and existing
+carrier. Original Grant read/content/value guards still run first. This post-child-
+Grant inspection profile never becomes BP03's pre-issuance requirement for a future
+child Grant. Actual legal reads/currentness, full phase/criteria/source semantics,
+WO-open/ancestor eligibility, parent-scoped OAD, child absence and spawn CAS remain open.
 
 ## Own-cut and current knowledge candidate
 

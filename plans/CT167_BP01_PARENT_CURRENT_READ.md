@@ -2,7 +2,7 @@
 
 ## 状态、输入与所有权
 
-`in_progress / bp01-parent-read`。所有者明确授权本片核缺口/可达范围、独立计划、
+`accepted / bp01-parent-read-baseline`。所有者明确授权本片核缺口/可达范围、独立计划、
 实现、验证、独立双审、提交推送及实际远端一致性。根AGENTS/STATUS/索引/前片剩余
 已读，branch/HEAD/三棵树已核，execution baseline只临时锁于任务上下文。主会话
 唯一writer；既有implementation代理只读核规范，既有两名未参与本片修改的reviewer
@@ -89,16 +89,34 @@ carrier缺失与三份上游部分提供、source slot membership/cut错绑/head
 Owner/Scope/输入无据漂移、以报告代完整内容/current/权限、known矛盾被缺项遮蔽、
 未来child循环依赖、工具漂移或必要finding未闭即停受影响后继，先更新计划再做。
 初次交付后最多两轮集中返修，未闭保现场等待所有者，不换线程/owner清零。
-Rollback用新显式提交或独立片，不改共享历史。当前无偏差，完成后补最终验证/审查。
+Rollback用新显式提交或独立片，不改共享历史。无范围/权威偏差，实质结果见下节。
 后继核完整BP01 parent原生内容及原owner合法当前读取，或原parent-scoped OAD内容/
 current读取，按真实可达范围再选单片；本片当前含义与输入不依赖Git唯一保存。
 
-## 当前候选验证
+## 验证、审查与交付
 
-当前组合223/223通过（原188、新35方法），对应37份运行/导出文件已留实际快照。
-之后仅component README/状态MD变化，实际code/schema/fixture/工具未变，当前测试
-证据按该范围复用；新无Git/无旧包/Environment副本37文件实际223/223通过，94保留
-输入/23CSV/C1/旧Env/runner及value/initial-proposal测试、content/value helper保持，
-完整r30/admitted工具前后核和十三路径/链接/编码/无symlink/Git检查通过。原31接受
-反例仅未变17包复用，旧178/320不新跑，不作真实source/Conformance证据。七实质/
-37文件现字节快照保持，精确实质双审待执行，尚未接受；无范围或权威偏差。
+当前组合223/223通过，原188方法保留、新35方法；此后只component README和状态MD
+变化，code/schema/fixtures/输入/工具逐字保持，当前证据按未变范围复用。新37文件
+无Git/无旧包/Environment副本实际223/223通过；94保留输入/23CSV/C1/旧Env/runner/
+value与initial-proposal测试、content/value helper保持，完整r30/admitted工具前后
+核、十三路径/链接/UTF-8/LF/无symlink/Git检查通过。原31接受反例仅未变17包复用，
+旧178/320不新跑，不把报告或组件测试升级真实source/Conformance证据。
+
+精确权威/架构及语义/实现/测试独立双审均接受，P1/P2/P3各0/0/0，双方未参与
+写入，全程只读、自有命令结束。主会话核原目标、全部改动、实际链与断言，并
+补child/deep组合probe：三/四body和各一proposal/basis/parent query/read解析一次，
+负面只在完整scope/独立parent时作用，已给scope矛盾不被其它缺输入遮蔽。全部
+自有命令结束，无集中返修或实质偏差。本有限交付已提交，七实质/37受测现字节
+冻结；只六状态Markdown收口，文档变化补文档/Git检查并复用未变223证据。最终
+精确状态双审、非force推送/实际四ref相等与0/0分别核对，不在本页复制Git提交链。
+
+## 当前剩余
+
+本片是读取接口的未认证知识候选，未验证完整AgentRun native payload/Digest内容，
+包括generation/前驱/因果decision/active cuts/发布等字段；未认证reader/namespace、
+证明actual current或合法source read/Handling。parent running报告不证明WO open、
+全祖先当前资格、OAD parent scope/当前授权、child absence、spawn CAS或跨owner
+排序；successor/existing creation lineage仍未决。旧Env/r29与C2/U2/C3整体/C4–C7/
+Application不提升。后继优先核完整parent BP01内容与原owner合法当前读取，或
+parent-scoped OAD内容/current source，按真实可达范围另选有限片；本页当前含义、
+输入与剩余不依赖Git或临时检查目录唯一保存。

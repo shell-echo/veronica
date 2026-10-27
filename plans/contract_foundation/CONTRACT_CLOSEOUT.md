@@ -179,11 +179,12 @@ Evaluation是freeze后readiness输入，不改为freeze前置。部署、生产r
 
 ## 当前执行规则和剩余风险
 
-[CT167](../CT167_BP01_PARENT_CURRENT_READ.md)补BP01 parent原owner查询/own-cut/current
-head/phase知识候选并真实接assess，区分完整AgentRun内容/current证明；BP03 cut不
-代BP01，缺carrier不盖已知错绑，负面仅作用于绑定完整scope/parent版本。当前/无Git各223通过、37文件/94原输入保持；
-精确双审/交付待；source认证/原内容/合法current读取、OAD/全祖先
-执行资格/实际spawn与C2/U2/C3整体/C4–C7/Application仍开放。
+[CT167](../CT167_BP01_PARENT_CURRENT_READ.md)补BP01 parent原owner查询/own-cut/head/
+报告phase的真实组件调用，已给scope独立核，负面只阻完整上下文下的本地候选。
+BP03 cut不代BP01，报告不代完整immutable state；全match仍未决。当前/新无Git各
+223通过、37文件/94原输入保持，精确实质双审各0/0/0，有限候选已接受、七实质
+冻结/六状态收口。真实parent内容/认证/current合法读取、OAD/全祖先资格、spawn
+CAS与C2/U2/C3整体/C4–C7/Application保持开放，最终状态精确复核/实际同步另核。
 
 [CT166](../CT166_SPAWN_PROPOSAL_BINDING.md)补planned child提案与独立parent/OAD Ref
 预期及声明source成员的真实assess绑定。给出的basis/提案先各自核已知条件，缺

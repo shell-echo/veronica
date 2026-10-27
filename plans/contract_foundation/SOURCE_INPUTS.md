@@ -9,12 +9,15 @@ source/current证明尚未交付，C2/U2/C3及[收口板](CONTRACT_CLOSEOUT.md)C
 ## r30 BP01 parent原生当前读取候选
 
 [CT167](../CT167_BP01_PARENT_CURRENT_READ.md)在[B03入口](../../spec/contract/source_inputs/capability_grant/README.md)
-接BP01独立execution.workorder key的ParentReadQuery/Candidate与own-cut，full lineage/
-WO/root/parent/requested Ref/read context及三上游Digest逐项绑定。head/报告phase是
-当前知识候选，不是原生AgentRun payload；不从报告造Fact Ref或填缺查询/独立预期。
-完整context/选定parent版本时已报拒读/非current/非running可阻本地候选，未知/缺失
-及全match仍unverified/unresolved，缺原内容/current真实性明确保留。当前/无Git各223通过、37文件/94原输入保持，
-精确双审待；原Env/工具锁/C2/U2/C3不提升，真实source合法读取与spawn另片。
+接BP01独立execution.workorder key及ParentReadQuery/Candidate/own-cut。full lineage/
+WO/root/parent/requested Ref/完整context与三上游Digest分别绑定；缺另一carrier不盖
+known错绑、不从报告造Fact Ref或填独立预期。head/phase是报告知识，负面只在
+完整source pair/spawn inputs/独立parent选择时作用于本地候选；未知、缺失和全
+match仍unverified/unresolved，明确缺完整AgentRun内容/认证/actual current证明。
+当前/新37文件无Git各223通过，94保留输入保持；精确实质双审各0/0/0，七实质
+冻结/六状态收口。该profile是已提供child Grant读取后的复核，不是发行前要求
+future child Grant的前置。原Env保持r29，OAD/真实source/parent原内容与合法当前
+读取/实际spawn及C2/U2/C3整体仍开放，最终状态复核/实际Git同步分别核对。
 
 ## r30 planned child 的spawn提案来源
 

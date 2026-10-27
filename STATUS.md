@@ -1,10 +1,12 @@
 # Veronica 项目状态
 
 [CT167 BP01 parent原生当前读取候选](plans/CT167_BP01_PARENT_CURRENT_READ.md)
-`in_progress / bp01-parent-read`：BP01独立key/查询/own-cut/head/phase候选已接spawn，
-各已给carrier先核scope，负面仅在绑定完整上下文时阻断本地候选。当前/无Git各223通过、37文件/94保留输入保持；
-精确双审和交付待；完整parent AgentRun内容/认证/current/真实
-OAD与spawn仍未证，原Env/C2/U2/C3保持。
+`accepted / bp01-parent-read-baseline`：BP01独立查询/own execution key-cut/head/phase
+知识已接spawn；已给scope先核，负面只在完整绑定context/parent版本时阻本地候选。
+当前/无Git各223通过，37受测文件/94保留输入保持；精确实质双审各0/0/0，七
+实质冻结、只六状态收口。全部匹配仍缺parent完整AgentRun内容/认证/current证明，
+不是真实source服务或spawn；OAD/全祖先资格、原Env与C2/U2/C3整体仍开放。后继
+原生内容和合法当前读取独立推进，最终状态复核及实际Git同步分别核对。
 
 [CT166 planned child 的spawn提案来源绑定](plans/CT166_SPAWN_PROPOSAL_BINDING.md)
 `accepted / spawn-proposal-baseline`：共享initial/spawn提案与独立parent/OAD Ref预期

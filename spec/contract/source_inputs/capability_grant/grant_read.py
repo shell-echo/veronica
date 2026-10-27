@@ -1,0 +1,197 @@
+"""Unissued exact-reference/read binding; never authenticates or issues a Grant."""
+from dataclasses import dataclass
+from functools import lru_cache
+import hashlib
+import importlib.util
+from pathlib import Path
+import unicodedata
+
+ROOT = Path(__file__).resolve().parent
+# Fixed local module, independent of another component's `run` in sys.modules.
+_spec = importlib.util.spec_from_file_location('_capability_grant_launcher', ROOT / 'run.py')
+launcher = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(launcher)
+_b = launcher.binding()
+common = launcher.load_checked('_capability_grant_json', launcher.REPO / 'spec/contract/candidates/identity_v1/validate.py', _b['codec_sha256'])
+Rejection = common.Rejection
+KINDS = ('GrantRef', 'GrantReadQuery', 'GrantReadCandidate')
+GRANT_FOR = {'WorkOrder': 'WorkOrderCapabilityGrant', 'AgentRun': 'AgentRunCapabilityGrant'}
+
+
+def need(condition, code):
+    if not condition:
+        raise Rejection('grant-source-interface', code)
+
+
+def digest(raw):
+    return 'sha256:' + hashlib.sha256(raw).hexdigest()
+
+
+def identity_key(identity):
+    return tuple(identity[k] for k in ('space', 'namespace_owner', 'local_identity'))
+
+
+def _strings(value):
+    if type(value) is str:
+        need(value == unicodedata.normalize('NFC', value), 'noncanonical-unicode')
+    elif type(value) is dict:
+        if set(value) in ({'space', 'namespace_owner', 'local_identity'},
+                          {'space', 'namespace_owner', 'local_identity', 'revision'}):
+            need(all(type(v) is str and v not in ('*', 'latest', 'current') and v == v.strip()
+                     for v in value.values()), 'implicit-identity')
+        for k, v in value.items():
+            _strings(k)
+            _strings(v)
+    elif type(value) is list:
+        for v in value:
+            _strings(v)
+
+
+@lru_cache(maxsize=1)
+def _validators():
+    # Cache owned immutable schema only; requests/reads/heads never enter this cache.
+    schema = common.parse_json(launcher.checked(ROOT / 'protocol.schema.json'))
+    common.Draft202012Validator.check_schema(schema)
+    registry = common.Registry(retrieve=common.no_retrieve).with_resource(
+        schema['$id'], common.Resource.from_contents(schema))
+    return {kind: common.Draft202012Validator({'$ref': schema['$id'] + '#/$defs/' + kind}, registry=registry)
+            for kind in KINDS}
+
+
+def _grant_ref(value):
+    need(value['type'] == value['identity']['space'], 'grant-reference-kind')
+
+
+def _chain(key, bindings):
+    """Check declared slots/order only, never infer actual parentage or existence."""
+    targets = set()
+    grants = set()
+    for binding in bindings:
+        target, grant = binding['target'], binding['grant']
+        _grant_ref(grant)
+        need(grant['type'] == GRANT_FOR[target['space']], 'grant-slot-kind')
+        if target['space'] == 'WorkOrder':
+            need(target == key['workorder'], 'grant-workorder-key')
+        target_key, grant_key = identity_key(target), identity_key(grant['identity'])
+        need(target_key not in targets, 'duplicate-target-slot')
+        need(grant_key not in grants, 'reused-grant-identity')
+        targets.add(target_key)
+        grants.add(grant_key)
+    if bindings[-1]['target']['space'] == 'WorkOrder':
+        need(len(bindings) == 1, 'workorder-ancestor-list')
+    else:
+        need(len(bindings) >= 2 and bindings[0]['target'] == key['workorder'], 'run-workorder-ancestor')
+        need(all(x['target']['space'] == 'AgentRun' for x in bindings[1:]), 'ancestor-kind-order')
+
+
+def _unique_ordered(values, code):
+    encoded = [common.canonical_json(x) for x in values]
+    need(encoded == sorted(encoded) and len(encoded) == len(set(encoded)), code)
+
+
+def _candidate(value):
+    observations = value['observations']
+    _chain(value['key'], [x['binding'] for x in observations])
+    cut = value['cut']
+    if cut is not None:
+        need(cut['key'] == value['key'], 'cut-key-binding')
+    if cut is None or value['read_access'] != 'reported_allowed':
+        need(all(x['head'] is None for x in observations) and not value['restrictions'], 'knowledge-without-readable-cut')
+    if value['read_access'] != 'reported_allowed':
+        need(cut is None, 'access-cut-conflict')
+    versions = {}
+    sources = []
+    for observation in observations:
+        requested = observation['binding']['grant']
+        head, status = observation['head'], observation['status']
+        sources.append(requested)
+        if status in ('reported_current', 'reported_noncurrent'):
+            need(head is not None and cut is not None, 'head-cut-required')
+            _grant_ref(head)
+            need(identity_key(head['identity']) == identity_key(requested['identity']), 'head-logical-identity')
+            need((head == requested) == (status == 'reported_current'), 'head-status-binding')
+            sources.append(head)
+        else:
+            need(head is None, 'unknown-head-winner')
+    for source in sources:
+        version = (*identity_key(source['identity']), source['identity']['revision'])
+        need(version not in versions or versions[version] == source, 'version-digest-conflict')
+        versions[version] = source
+    for restriction in value['restrictions']:
+        _grant_ref(restriction['source'])
+        need(restriction['source'] in sources, 'restriction-source-binding')
+    _unique_ordered(value['restrictions'], 'restriction-order')
+    _unique_ordered(value['gaps'], 'gap-order')
+
+
+def _check(value, kind):
+    common.json_value(value)
+    _strings(value)
+    need(next(_validators()[kind].iter_errors(value), None) is None, 'closed-shape')
+    if kind == 'GrantRef':
+        _grant_ref(value)
+    elif kind == 'GrantReadQuery':
+        _chain(value['key'], value['expected_ancestors'] + [value['requested']])
+        need(value['context']['reader']['lineage'] == value['key']['lineage'], 'reader-lineage-binding')
+    else:
+        _candidate(value)
+    return value
+
+
+def encode(value, kind):
+    need(kind in KINDS, 'message-kind')
+    _check(value, kind)
+    return common.canonical_json(value)
+
+
+def decode(raw, kind):
+    need(kind in KINDS, 'message-kind')
+    need(type(raw) is bytes, 'wire-bytes-required')
+    value = common.parse_json(raw)
+    _check(value, kind)
+    need(common.canonical_json(value) == raw, 'wire-not-canonical')
+    return value
+
+
+UNPROVEN = (
+    'authenticate the BP03 issuer, namespace registration and protected reader',
+    'resolve actual immutable Grant content and its declared source bindings',
+    'prove actual required ancestor closure and BP01 proposal/creation relations for the applicable stage',
+    'verify original commercial issuer-current, lineage, actor, lifecycle and policy sources independently',
+    'verify lawful current read/handling and applicable final operation authorization',
+    'verify current Grant/ancestor restrictions, contraction, time/use bounds and source applicability',
+    'prove ordering at the actual consumer boundary; own read cut is not a cross-owner transaction or fence',
+)
+
+
+@dataclass(frozen=True)
+class GrantReadCheck:
+    wire_outcome: str
+    reason: str
+    assurance: str = 'unverified_source_candidate'
+    remaining_proofs: tuple = UNPROVEN
+
+
+def assess(query_raw, candidate_raw=None):
+    """Compare against caller-supplied expected query; no source fetch or authority."""
+    query = decode(query_raw, 'GrantReadQuery')
+    if candidate_raw is None:
+        return GrantReadCheck('unresolved', 'missing-grant-source-read')
+    candidate = decode(candidate_raw, 'GrantReadCandidate')
+    need(candidate['request_digest'] == digest(query_raw), 'read-request-binding')
+    need(candidate['key'] == query['key'], 'read-key-binding')
+    expected = query['expected_ancestors'] + [query['requested']]
+    need([x['binding'] for x in candidate['observations']] == expected, 'read-observation-binding')
+    if candidate['read_access'] == 'denied':
+        return GrantReadCheck('blocked', 'reported-source-read-denied')
+    if any(x['status'] == 'reported_noncurrent' for x in candidate['observations']):
+        return GrantReadCheck('blocked', 'reported-grant-noncurrent')
+    if candidate['read_access'] == 'unknown':
+        return GrantReadCheck('unresolved', 'source-read-access-unknown')
+    if any(x['status'] != 'reported_current' for x in candidate['observations']):
+        return GrantReadCheck('unresolved', 'grant-current-knowledge-incomplete')
+    if candidate['restrictions']:
+        return GrantReadCheck('unresolved', 'reported-grant-restriction')
+    if candidate['gaps']:
+        return GrantReadCheck('unresolved', 'explicit-source-gap')
+    return GrantReadCheck('unresolved', 'grant-source-authentication-currentness-unproven')

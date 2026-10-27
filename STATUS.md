@@ -1,5 +1,10 @@
 # Veronica 项目状态
 
+[CT162 两级Grant精确引用与原owner读取候选](plans/CT162_GRANT_SOURCE_READ_INTERFACE.md)
+`in_progress / grant-source-read-interface`：独立显式r30 B03候选已实现exact Ref/key/
+请求/自有cut与逐head知识绑定，当前/无Git各40接口测试通过、84保留输入保持，待精确双审。
+全部匹配仍未认证/unresolved，原Environment/旧证据仍r29，C2/U2/C3与真实Grant/Gate开放。
+
 [CT161 r30两级Grant原子来源与消费追溯](plans/CT161_R30_GRANT_ATOMIC_TRACE.md)
 `accepted / r30-grant-atomic-baseline`：独立三表定位102源单位/371非空行，268条义务及
 320条未执行case要求；首发/后继Ref、逐字段/单故障、原owner与条件实际consumer路由

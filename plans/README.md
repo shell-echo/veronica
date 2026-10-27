@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT162 两级Grant精确引用与原owner读取候选](CT162_GRANT_SOURCE_READ_INTERFACE.md)
+`in_progress / grant-source-read-interface`：独立显式r30 B03读取候选，核exact Ref/key/
+请求/原owner own-cut与逐head知识。当前/无Git各40通过、84输入保持，待精确双审；
+全部匹配仍未认证/unresolved，原Environment保r29。
+
 [CT161 r30两级Grant原子来源与消费追溯](CT161_R30_GRANT_ATOMIC_TRACE.md)
 `accepted / r30-grant-atomic-baseline`：102源/371非空行、268义务/320未执行case的有限
 增量已接受。当前/无Git来源包与表图检查通过、76保留输入/旧20CSV/机器锁不变；

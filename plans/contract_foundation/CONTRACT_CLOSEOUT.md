@@ -179,6 +179,11 @@ Evaluation是freeze后readiness输入，不改为freeze前置。部署、生产r
 
 ## 当前执行规则和剩余风险
 
+[CT162](../CT162_GRANT_SOURCE_READ_INTERFACE.md)实现独立r30 B03 Grant Ref/current-read
+候选；原r29 Environment不变。当前/无Git各40项有限接口测试通过、84保留输入保持，仍待独立双审。
+Ref/head/typed own-cut与已声明祖先匹配不证明完整Grant内容、真实source/closure/
+认证/current，始终不产生正向业务许可或Gate；完整内容和实际消费接入另片核定。
+
 [CT161](../CT161_R30_GRANT_ATOMIC_TRACE.md)的[有限Grant追溯](GRANT_DELTA_TRACE.md)新增
 102源/268条目/320未执行case要求；原20CSV与机器锁不变，C2现在同时保原r29基线
 与有限r30增量。BP03 writer/key规则已定位不等于真实producer/reader/issuer-current/

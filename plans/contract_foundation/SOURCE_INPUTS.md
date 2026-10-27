@@ -2,9 +2,23 @@
 
 本页是当前实施/缺口分派，不定义平台事实或Gate。[CT160](../CT160_R30_CONTRACT_INPUT_SELECTION.md)
 显式将C1设计选择改为[完整r30](BLUEPRINT_INPUT_SCOPE.md)，差异/后继责任见
-[输入差异](R30_INPUT_DELTA.md)；[C2既有来源图](ATOMIC_TRACE.md)和以下C3机器模型仍
+[输入差异](R30_INPUT_DELTA.md)；[C2既有来源图](ATOMIC_TRACE.md)和既有Environment机器模型仍
 按其原r29输入解释，不能因新C1选择而改标。r30全源分解/重定位及实际producer/
 source/current证明尚未交付，C2/U2/C3及[收口板](CONTRACT_CLOSEOUT.md)C4–C7保持开放。
+
+## r30 Grant原owner读取候选
+
+[CT162](../CT162_GRANT_SOURCE_READ_INTERFACE.md)实现独立[B03读取接口](../../spec/contract/source_inputs/capability_grant/README.md)：
+显式完整r30输入、原BP03 exact Grant Ref、完整principal lineage/WO key、独立请求/
+reader/目的/消费Digest、已知祖先序列及原owner自有typed cut/head知识候选。严格比较
+每个已声明slot/Ref/顺序、owner/key/请求、head身份/revision/Digest与restriction/gap；
+无head/未知/多头不选winner，read access与head知识分开。原r29 Environment未迁移。
+
+只检查未认证candidate及已声明关系，不提供完整Grant body、真实required祖先闭包/
+source/current/权限证明，全部匹配仍unresolved。独立原商业/actor/lineage/BP01创建/
+BP02 lifecycle/policy及实际边界ordering仍待证明；不会把预期元数据或本地Ref label
+当真实来源。当前/无Git各40接口测试通过、84保留输入保持，待独立双审；CT161320用例未执行，整体
+C2/U2/C3、Approval-use/Credential和更高Gate/App不关闭。
 
 ## r30 Grant原子追溯与实际未证来源
 

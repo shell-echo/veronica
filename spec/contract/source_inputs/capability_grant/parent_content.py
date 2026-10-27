@@ -57,11 +57,12 @@ def check(value, c):
             c.need((cut['encoding'] is None) == (cut['locator'] is None), 'parent-content-source-cut-pair')
 
 
-def bind(query, child, proposal, basis, request, response, raw, c):
+def bind(query, child, proposal, basis, request, response, raw, c, *, expected_parents=()):
     if raw is None:
         return 'missing-parent-content'
     value = c.decode(raw, 'ParentRunContent')
     ref = c.native.content_reference(value, raw, c)
+    c.need(all(ref == expected for expected in expected_parents), 'parent-content-spawn-authorization-reference-binding')
     key = value['key']
     c.need(key['lineage'] == query['key']['lineage'] and key['workorder'] == query['key']['workorder'], 'parent-content-key-binding')
     c.need(c.identity_key(value['identity']) == c.identity_key(child['direct_parent']) and value['root'] == child['root'], 'parent-content-target-binding')

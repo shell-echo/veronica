@@ -49,7 +49,7 @@ def _scope(value, query, query_raw, body, proposal, proposal_raw, basis, basis_r
     return c.proposals._membership(body['sources']['lineage_inputs'], [value['requested']], 'parent-read-source-membership', c)
 
 
-def bind(query, query_raw, body, proposal, proposal_raw, basis, basis_raw, request_raw, response_raw, content_raw, c):
+def bind(query, query_raw, body, proposal, proposal_raw, basis, basis_raw, request_raw, response_raw, content_raw, c, *, expected_parents=()):
     applicable = (body['relationship'] == 'child_run' and body['creation_lineage']['kind'] == 'planned'
                   and body['derivation']['comparison'] == 'expected_absence')
     if not applicable:
@@ -61,11 +61,12 @@ def bind(query, query_raw, body, proposal, proposal_raw, basis, basis_raw, reque
     for value in (request, response):
         if value is not None:
             source_gap |= _scope(value, query, query_raw, body, proposal, proposal_raw, basis, basis_raw, c)
+            c.need(all(value['requested'] == ref for ref in expected_parents), 'parent-spawn-authorization-reference-binding')
     if request is not None and response is not None:
         c.need(response['request_digest'] == c.digest(request_raw), 'parent-read-request-binding')
         c.need(all(response[field] == request[field] for field in SCOPE), 'parent-read-scope-binding')
     # Every supplied native candidate is checked before missing/negative read results.
-    content_gap = c.parent_native.bind(query, body, proposal, basis, request, response, content_raw, c)
+    content_gap = c.parent_native.bind(query, body, proposal, basis, request, response, content_raw, c, expected_parents=expected_parents)
     if request is None:
         return 'unresolved', 'missing-parent-read-query'
     if response is None:

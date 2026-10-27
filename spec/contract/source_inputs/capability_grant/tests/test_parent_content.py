@@ -9,7 +9,7 @@ from test_parent_read import parent_bundle, reported_unknown
 from test_grant_values import expectation
 
 BP01='BP01 Execution Authority'
-FINAL='parent-source-authentication-currentness-unproven'
+FINAL='missing-spawn-authorization-read-query'
 
 
 def native_bundle(kind='child', *, content_change=None, response_change=None, cut_change=None):

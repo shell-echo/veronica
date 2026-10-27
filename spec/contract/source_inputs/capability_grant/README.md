@@ -2,7 +2,7 @@
 
 This B03 candidate checks exact references, immutable content candidate bytes and
 untrusted current-read observations. It neither issues nor authenticates a Grant and has no source service,
-storage, network fetch or business consumer. The [plan](../../../../plans/CT168_BP01_PARENT_CONTENT_BINDING.md)
+storage, network fetch or business consumer. The [plan](../../../../plans/CT169_PARENT_SPAWN_AUTHORIZATION_READ.md)
 and [source obligations](../../../../plans/contract_foundation/SOURCE_INPUTS.md) keep
 the remaining work separate. The public local functions are `encode`, `decode` and
 `assess`, `content_ref` and `proposal_ref` in grant_read.py. They consume bytes/dictionaries, never locator paths.
@@ -352,14 +352,78 @@ sources rather than constructing a cyclic Digest fixture.
 
 Missing bytes yield missing-parent-content; required content/source-cut gaps yield
 parent-content-required-input-gap after existing read guards. Complete matching
-content still yields parent-source-authentication-currentness-unproven, with the
-same unverified assurance and seven outstanding proofs. No public helper derives
+parent content reaches its candidate frontier; assess then checks the OAD read
+profile below. Missing OAD query/read remains explicit. The same unverified
+assurance and seven outstanding proofs continue to apply to the parent as well. No public helper derives
 an AgentRunRef from a report; no writer, identity claim, issuance, authentication or
 current service is added. Parsing occurs once per native content and existing
 carrier. Original Grant read/content/value guards still run first. This post-child-
 Grant inspection profile never becomes BP03's pre-issuance requirement for a future
 child Grant. Actual legal reads/currentness, full phase/criteria/source semantics,
 WO-open/ancestor eligibility, parent-scoped OAD, child absence and spawn CAS remain open.
+
+## Parent-scoped spawn OAD read applicability candidate
+
+`SpawnAuthorizationReadQuery` and `SpawnAuthorizationReadCandidate` use separate
+BP03 source-read encodings. They inspect one independently expected exact
+OperationAuthorizationDecision Ref from the spawn basis. That Ref retains original
+BP03 authority, kind-matched version identity and Digest; matching labels is not
+namespace/issuer authentication. Neither carrier encodes an OAD outcome, native
+payload or permission. The reported read may not produce an OAD Fact Ref.
+
+The full scope binds operation=spawn, tenant-principal actor and complete lineage,
+existing WO/root/parent, independently selected BP01 parent version, the exact
+existing ancestor Grant chain, planned child identity, Digest of the complete
+proposed child target (identity, purpose, operation boundary, seven source-linked
+bounds and expected_absence), original proposal Ref, protected read context and
+Digests of the full GrantReadQuery and independent spawn basis bytes. This finite
+profile compares exact declared proposal bounds, not generic contraction semantics.
+The reader lineage equals the operation actor lineage, without deriving permission.
+
+Each supplied carrier is checked against all known Grant/proposal/basis fields and
+source membership, even when the other carrier or another input is missing. Both
+source carriers must agree on every scope field; the response additionally binds
+the source query's canonical Digest. Already parsed parent selections flow only
+into the existing BP01 read/native checks for equality with supplied original
+parent versions. They do not fill a missing parent query, content or expectation.
+This catches cross-carrier contradictions even when basis/proposal/lineage source
+knowledge is missing, without decoding any carrier twice or caching authority.
+
+The BP03 source cut has its own encoding, exact requested Ref, whole read-scope
+Digest and opaque token. It has no OAD current slot, head, successor winner or
+transaction key: r30 does not assign the Grant storage protocol to OADs. Grant or
+BP01 cut tags cannot stand in for this profile. It reports the current applicability
+of that exact immutable decision, not a new decision or an authorization result.
+Known reported_current/reported_noncurrent needs an allowed read and nonnull cut.
+Denied/unknown access has no cut. unknown/unavailable/damaged/conflicting carries
+no invented winner, outcome or active Grant. A cut is neither a Lease, fence,
+one-use admission, cross-owner transaction nor actual consumer ordering proof.
+
+`assess(..., spawn_authorization_read_query=canonical_bytes,
+spawn_authorization_read=canonical_bytes)` checks this scope before returning a
+parent result, after the original Grant read/content/value guards. A known bad OAD
+carrier cannot hide behind parent missing/unknown/negative knowledge. Original
+parent negatives retain precedence. With both source carriers, both spawn inputs
+and known independent OAD/parent choices, reported read denial or noncurrentness
+can block only this unverified local candidate, including when other parent inputs
+are missing. Missing independent context cannot produce a negative decision.
+
+Earlier parent missing/unknown reasons remain explicit. At the complete parent
+candidate frontier, missing source query/read yields missing-spawn-authorization-
+read-query/current-read. Unknown access/currentness and source gaps stay unresolved.
+All supplied reports matching yields spawn-authorization-native-content-authentication-
+currentness-unproven, with unverified_source_candidate and the same outstanding
+proof obligations. No authenticated/authorized/usable result is exposed.
+
+These GrantQuery/basis Digests bind this post-child-Grant inspection only. They
+never become the native OAD's original upstream or a BP03 issuance precondition.
+The parent OAD still relies on existing parent Grants and proposed child bounds;
+it needs no future child Grant, execution revision or SpawnDecision. The proposal
+continues to exclude its derived OAD, avoiding a payload Digest cycle. The full
+native OAD outcome/content, original actor/source/policy/Port/lifecycle/time/use/
+predecessor bindings, actual required/transitive closure, lawful handling/read,
+actual currentness and operation-boundary applicability remain unproved. Real
+BP01 parent/WO/ancestor eligibility and spawn CAS are likewise not implemented.
 
 ## Own-cut and current knowledge candidate
 

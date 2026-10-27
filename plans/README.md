@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT169 parent-scoped spawn OAD独立来源读取候选](CT169_PARENT_SPAWN_AUTHORIZATION_READ.md)
+`in_progress / parent-spawn-authorization-read`：选独立BP03 OAD读取/current适用性
+报告与精确parent/提案/actor/来源绑定；不造head/key或用报告替原生内容。验证、
+精确双审和提交推送待完成，真实来源/内容/current及C2/U2/C3整体仍开放。
+
 [CT168 BP01 parent原生内容与精确引用绑定](CT168_BP01_PARENT_CONTENT_BINDING.md)
 `accepted / bp01-parent-content-binding-baseline`：native bytes/精确Ref及已给上游/
 拓扑/phase/声明来源联核已接受。代次与active cuts不混历史锚点；一轮修正后

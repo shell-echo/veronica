@@ -6,6 +6,17 @@
 按其原r29输入解释，不能因新C1选择而改标。r30全源分解/重定位及实际producer/
 source/current证明尚未交付，C2/U2/C3及[收口板](CONTRACT_CLOSEOUT.md)C4–C7保持开放。
 
+## r30 parent-scoped spawn OAD独立来源读取
+
+[CT169](../CT169_PARENT_SPAWN_AUTHORIZATION_READ.md)在[B03入口](../../spec/contract/source_inputs/capability_grant/README.md)
+接exact OAD Ref的独立query/read/current-applicability知识，保BP03原owner与既有parent
+Grant链、BP01 parent版本、proposal/child target Digest、actor和受保护context；已给
+carrier先核scope，部分缺输入不盖known冲突，不补BP01或独立basis预期。cut另有
+encoding/requested/scope Digest/token，无OAD head/key/outcome。负面只阻本地候选，
+全匹配仍缺完整native内容/认证/current证明。验证/精确双审待完成；该profile只作
+post-child-Grant检查，不反填OAD发行upstream。原Env/r29、actual source/合法读取/
+required闭包/parent资格/spawn和C2/U2/C3整体仍开放。
+
 ## r30 BP01 parent原生内容与精确引用
 
 [CT168](../CT168_BP01_PARENT_CONTENT_BINDING.md)只补[B03入口](../../spec/contract/source_inputs/capability_grant/README.md)

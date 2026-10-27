@@ -1831,6 +1831,186 @@
         "source_cuts"
       ],
       "additionalProperties": false
+    },
+    "SpawnAuthorizationReadScope": {
+      "type": "object",
+      "properties": {
+        "operation": {
+          "const": "spawn"
+        },
+        "requested": {
+          "$ref": "#/$defs/SourceRefCandidate"
+        },
+        "actor": {
+          "$ref": "#/$defs/GrantContent/properties/actor"
+        },
+        "workorder": {
+          "$ref": "#/$defs/GrantKey/properties/workorder"
+        },
+        "root": {
+          "$ref": "#/$defs/GrantContent/properties/root"
+        },
+        "parent": {
+          "$ref": "#/$defs/GrantContent/properties/root"
+        },
+        "parent_current": {
+          "$ref": "#/$defs/SourceRefCandidate"
+        },
+        "parent_grants": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Binding"
+          },
+          "minItems": 2,
+          "maxItems": 16
+        },
+        "child": {
+          "$ref": "#/$defs/GrantContent/properties/root"
+        },
+        "child_request_digest": {
+          "$ref": "#/$defs/Digest"
+        },
+        "proposal": {
+          "$ref": "#/$defs/SourceRefCandidate"
+        },
+        "context": {
+          "$ref": "#/$defs/Context"
+        },
+        "grant_request_digest": {
+          "$ref": "#/$defs/Digest"
+        },
+        "spawn_basis_digest": {
+          "$ref": "#/$defs/Digest"
+        }
+      },
+      "required": [
+        "operation",
+        "requested",
+        "actor",
+        "workorder",
+        "root",
+        "parent",
+        "parent_current",
+        "parent_grants",
+        "child",
+        "child_request_digest",
+        "proposal",
+        "context",
+        "grant_request_digest",
+        "spawn_basis_digest"
+      ]
+    },
+    "SpawnAuthorizationReadCut": {
+      "type": "object",
+      "properties": {
+        "encoding": {
+          "const": "veronica-bp03-spawn-authorization-source-cut-v1"
+        },
+        "authority": {
+          "const": "BP03 Authorization Authority"
+        },
+        "requested": {
+          "$ref": "#/$defs/SourceRefCandidate"
+        },
+        "scope_digest": {
+          "$ref": "#/$defs/Digest"
+        },
+        "token": {
+          "$ref": "#/$defs/Token"
+        }
+      },
+      "required": [
+        "encoding",
+        "authority",
+        "requested",
+        "scope_digest",
+        "token"
+      ],
+      "additionalProperties": false
+    },
+    "SpawnAuthorizationReadQuery": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/SpawnAuthorizationReadScope"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "encoding": {
+              "const": "veronica-bp03-spawn-authorization-read-query-jcs-v1"
+            }
+          },
+          "required": [
+            "encoding"
+          ]
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "SpawnAuthorizationReadCandidate": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/SpawnAuthorizationReadScope"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "encoding": {
+              "const": "veronica-bp03-spawn-authorization-read-candidate-jcs-v1"
+            },
+            "issuer": {
+              "const": "BP03 Authorization Authority"
+            },
+            "request_digest": {
+              "$ref": "#/$defs/Digest"
+            },
+            "read_access": {
+              "enum": [
+                "reported_allowed",
+                "denied",
+                "unknown"
+              ]
+            },
+            "currentness": {
+              "enum": [
+                "reported_current",
+                "reported_noncurrent",
+                "unknown",
+                "unavailable",
+                "damaged",
+                "conflicting"
+              ]
+            },
+            "cut": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/SpawnAuthorizationReadCut"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "gaps": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Text"
+              },
+              "maxItems": 16
+            }
+          },
+          "required": [
+            "encoding",
+            "issuer",
+            "request_digest",
+            "read_access",
+            "currentness",
+            "cut",
+            "gaps"
+          ]
+        }
+      ],
+      "unevaluatedProperties": false
     }
   }
 }

@@ -30,8 +30,11 @@ _parent_spec.loader.exec_module(parent_reader)
 _parent_content_spec = importlib.util.spec_from_file_location('_capability_parent_content', ROOT / 'parent_content.py')
 parent_native = importlib.util.module_from_spec(_parent_content_spec)
 _parent_content_spec.loader.exec_module(parent_native)
+_authorization_spec = importlib.util.spec_from_file_location('_capability_spawn_authorization_read', ROOT / 'spawn_authorization_read.py')
+spawn_authorization_reader = importlib.util.module_from_spec(_authorization_spec)
+_authorization_spec.loader.exec_module(spawn_authorization_reader)
 KINDS = ('GrantRef', 'GrantReadQuery', 'GrantReadCandidate', 'GrantContent',
-         'TimeWindow', 'UseLimit', 'GrantValueExpectation', 'ExecutionCreationProposal', 'SpawnProposalBasis', 'ParentReadQuery', 'ParentReadCandidate', 'ParentRunContent')
+         'TimeWindow', 'UseLimit', 'GrantValueExpectation', 'ExecutionCreationProposal', 'SpawnProposalBasis', 'ParentReadQuery', 'ParentReadCandidate', 'ParentRunContent', 'SpawnAuthorizationReadQuery', 'SpawnAuthorizationReadCandidate')
 GRANT_FOR = {'WorkOrder': 'WorkOrderCapabilityGrant', 'AgentRun': 'AgentRunCapabilityGrant'}
 
 
@@ -160,6 +163,8 @@ def _check(value, kind):
         proposals.check_basis(value, sys.modules[__name__])
     elif kind == 'ParentRunContent':
         parent_native.check(value, sys.modules[__name__])
+    elif kind in ('SpawnAuthorizationReadQuery', 'SpawnAuthorizationReadCandidate'):
+        spawn_authorization_reader.check(value, kind, sys.modules[__name__])
     elif kind in ('ParentReadQuery', 'ParentReadCandidate'):
         parent_reader.check(value, kind, sys.modules[__name__])
     else:
@@ -214,7 +219,8 @@ def proposal_ref(raw):
 
 
 def assess(query_raw, candidate_raw=None, *, source_contents=(), value_expectations=(), creation_proposal=None, spawn_basis=None,
-           parent_read_query=None, parent_read=None, parent_content=None):
+           parent_read_query=None, parent_read=None, parent_content=None,
+           spawn_authorization_read_query=None, spawn_authorization_read=None):
     """Compare against caller-supplied expected query; no source fetch or authority."""
     query = decode(query_raw, 'GrantReadQuery')
     if candidate_raw is None:
@@ -243,12 +249,22 @@ def assess(query_raw, candidate_raw=None, *, source_contents=(), value_expectati
     if gap is not None:
         return GrantReadCheck('unresolved', gap)
     gap, proposal, basis = proposals.bind(query_raw, contents, creation_proposal, spawn_basis, sys.modules[__name__])
+    authorization, parent_selections = spawn_authorization_reader.bind(query, query_raw, contents[len(contents) - 1],
+                proposal, creation_proposal, basis, spawn_basis, spawn_authorization_read_query,
+                spawn_authorization_read, sys.modules[__name__])
     parent = parent_reader.bind(query, query_raw, contents[len(contents) - 1], proposal, creation_proposal,
-                                basis, spawn_basis, parent_read_query, parent_read, parent_content, sys.modules[__name__])
+                                basis, spawn_basis, parent_read_query, parent_read, parent_content, sys.modules[__name__],
+                                expected_parents=parent_selections)
     if parent is not None and parent[0] == 'blocked':
         return GrantReadCheck(*parent)
+    if authorization is not None and authorization[0] == 'blocked':
+        return GrantReadCheck(*authorization)
     if gap is not None:
         return GrantReadCheck('unresolved', gap)
+    if parent is not None and parent[1] != 'parent-source-authentication-currentness-unproven':
+        return GrantReadCheck(*parent)
+    if authorization is not None:
+        return GrantReadCheck(*authorization)
     if parent is not None:
         return GrantReadCheck(*parent)
     return GrantReadCheck('unresolved', 'grant-source-authentication-currentness-unproven')

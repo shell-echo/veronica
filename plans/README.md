@@ -1,8 +1,10 @@
 # 实施切片计划索引
 
 [CT166 planned child 的spawn提案来源绑定](CT166_SPAWN_PROPOSAL_BINDING.md)
-`in_progress / spawn-proposal-binding`：first planned child提案、独立parent/OAD Ref
-预期及真实assess绑定已立项；当前/无Git各188通过、35文件/92原输入保持，首轮P2已集中修正，修正版双审/交付待，不提升current/授权/创建。
+`accepted / spawn-proposal-baseline`：child提案/独立parent-OAD预期及声明来源绑定
+已接受，缺carrier不盖另一份已知矛盾。当前/新无Git各188通过、35文件/92原输入
+保持；一轮修正后实质双审各0/0/0、七实质冻结/六状态收口。真实来源/current/
+授权/spawn与C2/U2/C3仍开放，原Env保持，最终状态/实际同步另核。
 
 [CT165 初始 WorkOrder/root 提案内容绑定](CT165_INITIAL_CREATION_PROPOSAL_BINDING.md)
 `accepted / initial-creation-proposal-baseline`：初始两target提案与WO单体/root两Grant

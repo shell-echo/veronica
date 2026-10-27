@@ -8,14 +8,16 @@ source/current证明尚未交付，C2/U2/C3及[收口板](CONTRACT_CLOSEOUT.md)C
 
 ## r30 planned child 的spawn提案来源
 
-[CT166](../CT166_SPAWN_PROPOSAL_BINDING.md)扩展[B03接口](../../spec/contract/source_inputs/capability_grant/README.md)
-共享提案codec为spawn模式：既有WO/root/parent、计划child、声明ancestor Grant链、
-原命令/child bounds/absence、expected-parent Ref。独立basis绑定完整Query Digest和
-parent/OAD预期Ref，不从body产生；OAD留basis/Grant来源，提案不引用它，避免反向
-绑定成Digest环。parent已知Ref在提案/basis间一致，parent/OAD分别须在该child的
-lineage/authorization声明slot，缺项不补，known错绑不被Gap盖；匹配仍unverified/
-unresolved。当前/无Git各188通过、35文件/92原输入保持，首轮P2已集中修正，精确修正版双审待完成；实际parent current、OAD内容/当前
-parent scope与授权/真正spawn仍未证，旧Env/r29及C2/U2/C3整体不因此关闭。
+[CT166](../CT166_SPAWN_PROPOSAL_BINDING.md)在[B03接口](../../spec/contract/source_inputs/capability_grant/README.md)
+扩展共享spawn提案与独立basis：已有WO/root/parent、计划child、声明祖先Grant链、
+原命令/child边界及expected-parent Ref；独立basis绑定完整Query Digest和parent/
+OAD预期Ref。已知parent/OAD须分别在child lineage/auth声明slot；提案parent与basis
+相等，各自已有的字段不被缺另一carrier遮蔽，未知不补。OAD不入提案，避免若
+OAD绑定提案反成Digest环；不要求历史祖先与child同提案，initial三共同Ref守卫保留。
+当前/新35文件无Git各188通过、92保留输入保持；一轮修正后实质双审各0/0/0，七
+实质冻结/六状态收口。全部匹配仍unverified/unresolved，actual parent current、OAD
+内容/parent scope/授权/current、真实closure和spawn CAS未证，旧Env/r29与C2/U2/C3
+整体保持，后继原owner内容/读取及真正creation另片，最终状态/实际Git同步另核。
 
 ## r30 初始创建提案内容来源
 

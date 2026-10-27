@@ -179,11 +179,13 @@ Evaluation是freeze后readiness输入，不改为freeze前置。部署、生产r
 
 ## 当前执行规则和剩余风险
 
-[CT166](../CT166_SPAWN_PROPOSAL_BINDING.md)补first planned child提案及独立parent/OAD
-Ref预期的真实assess绑定，复用initial/cut/target工具；提案不含OAD/未来child Grant，
-原initial三共同Ref先判冲突保持。当前/无Git各188通过、35文件/92原输入保持，首轮P2已集中修正，精确修正版双审/交付待；匹配不证
-BP01 actual current、OAD parent scope/authorized/current、真实闭包/收缩或spawn CAS。
-原Env与C2/U2/C3整体/C4–C7/Application仍开放，真实原owner内容/读取与creation另片。
+[CT166](../CT166_SPAWN_PROPOSAL_BINDING.md)补planned child提案与独立parent/OAD Ref
+预期及声明source成员的真实assess绑定。给出的basis/提案先各自核已知条件，缺
+另一份不盖矛盾、不补值；OAD不入提案、不要求future child Grant/实例。当前/新
+无Git各188通过、35文件/92原输入保持，一轮修正后实质双审各0/0/0，有限候选已
+接受、七实质冻结/六状态收口。BP01 actual parent current、OAD内容/parent scope/
+authorized/current、真实闭包/全维收缩及spawn CAS未证；原Env/C2/U2/C3整体及
+C4–C7/Application不提升，最终状态精确复核与实际Git同步分别核对。
 
 [CT165](../CT165_INITIAL_CREATION_PROPOSAL_BINDING.md)补BP01初始WO/root提案内容候选与
 B03真实调用绑定，WO只核自身、root两Grant联核同提案及各目标；三个共同已知Ref

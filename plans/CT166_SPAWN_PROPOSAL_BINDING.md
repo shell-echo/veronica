@@ -2,7 +2,7 @@
 
 ## 状态、输入和所有权
 
-`in_progress / spawn-proposal-binding`。所有者在前片交付及spawn/parent current/授权
+`accepted / spawn-proposal-baseline`。所有者在前片交付及spawn/parent current/授权
 来源建议后授权继续有限实现、验证、独立双审、提交推送和实际远端核对。已核根
 AGENTS/STATUS/索引/前片剩余，branch/HEAD/working/staged/untracked，execution baseline
 仅锁于临时任务上下文。主会话唯一writer，既有implementation代理只读核规范，
@@ -86,39 +86,39 @@ Ref逐字段、parent/root/child/深链、ancestor遗漏/额外/顺序、expecte
 Scope/输入漂移、新权威无依据、循环future依赖、把metadata/静态匹配提升真实current/
 授权/创建或全维收缩、工具漂移/必要finding未闭即停受影响后继，先更新计划。
 初次交付后最多两轮集中返修，未闭保现场等待所有者，不重置额度。Rollback用新
-显式提交/独立片，不改共享历史。当前无偏差，最终验证/审查与剩余补录为当前结论。
+显式提交/独立片，不改共享历史。偏差与最终验证/审查及剩余见下节。
 后继再核parent BP01 native current读取或原parent-scoped OAD内容/当前读取及真正
 committed creation绑定，按实际可达范围选单片；本页不依赖Git保留唯一当前含义。
 
-## 首版候选验证
+## 验证、审查与交付
 
-当前与新35文件无Git/无旧包/Environment副本各185/185通过，原149方法保留、新36
-方法；统一encoding标签和child缺basis的理由明确更新，没有旧标签兼容分支。
-完整r30/admitted工具前后核验、92原输入/23CSV/C1/旧Env/runner及原read/content测试、
-content/value helper保持；十三路径/链接/UTF-8/LF/无symlink/Git检查通过，原31包
-接受反例仅按未变17包复用，旧178/320不新跑。主会话补测child/deep三/四body及
-各一proposal/basis的once-only真实调用，initial仍未决，已知parent/OAD来源错绑
-先于缺proposal拒绝，全部自有命令结束。七实质/35受测快照保持，随后只状态MD
-变化，复用未变测试证据；精确双审待执行，本片尚未接受。无范围/权威偏差。
+修正版当前及新35文件无Git/无旧包/Environment副本各188/188通过（原149方法保留、
+新39方法）。完整r30/admitted工具前后核、92保留输入/23CSV/C1/旧Env/runner及原
+read/content测试、content/value helper保持；十三路径/链接/UTF-8/LF/无symlink/Git
+检查通过。原31接受反例仅未变17包复用，旧178/320不新跑，不混计为本片证据。
 
-## 集中修正一：先检查各自已提供的来源
+偏差：首版以缺basis早返，遗漏已给提案与child Grant之间的已知命令/parent来源/
+proposal Ref/purpose等矛盾。语义独立审查发现，主会话准入Python四例复现；权威
+单方首版接受不替代双审，原185整体未接受。一轮集中修正后，每个已提供carrier
+独立核与Grant的已知字段、均在才比较expected-parent，最后报告缺输入。未知basis
+不是source-read许可或decoder selector；原read/content/value前置不变，畸形给出wire
+仍拒，合法单份输入不补另一份，不选择两个已声明parent版本赢家。补三方法和原
+两组target/七边界有/无basis参数，原断言保留并明确更正不解析畸形已给数据的旧
+假设。188是最终实质组合完整重验，185仅首版证据，不改标/相加。输入/Scope未扩张。
 
-首轮权威接受，但语义审查发现系统性P2：缺basis直接早返，遮蔽已提供提案与child
-Grant的已知命令、expected-parent/来源成员、proposal Ref、purpose等矛盾。主会话用
-准入Python只读复现四种，双方命令已结束，首版整体未接受，185不能充最终证据。
+修正版精确权威/架构及语义/实现/测试独立双审均接受、P1/P2/P3各0/0/0，两者未
+参与本片写入，全程只读、自有命令结束。主会话亲核原目标/全部改动/真实调用链
+和断言，四类反例有/无basis共八组均拒，child/deep正面三/四body及各一proposal/
+basis解析一次且仍未决，合法缺失仍缺失。所有自有命令结束，本有限交付已提交，
+七实质/35受测文件逐字冻结；随后只六状态Markdown收口，文档变化补文档/Git检查
+并复用未变测试证据。最终精确状态双审、非force推送/实际四ref相等及0/0另行核对。
 
-在原十三路径/七实质范围修正验证顺序：独立basis和提案哪个已给出，就先核它与
-已绑定Grant的可独立校验字段；两者均给出才核跨carrier expected-parent相等，最后
-才报告缺哪份输入。未知basis不是原source读取授权，不阻止对用户已提供canonical
-提案的静态校验；原拒读/noncurrent/unknown/content/value前置不变。给了畸形wire仍
-拒绝；全缺或合法已给数据但另一份缺失仍未决，不造basis/来源或权限。补缺basis
-多字段反例及有/无输入控制、两个parent版本均声明时仍不隐选winner。重验当前与
-新无Git再送精确修正版双审，输入/Scope/原owner与未证边界不变。
+## 当前剩余
 
-集中修正一结果：各自已给出的basis/提案先核与Grant的已知条件，两者均在才核
-expected-parent相等，最后报告缺输入；未默认生成任何预期。新三方法及原两组
-target/边界参数扩展覆盖有/无basis，畸形已给wire拒绝、合法单份输入不补另一份，
-parent两版本都已声明也不隐选current。当前及新35文件无Git各188/188通过，完整
-r30/工具前后核、92保留输入和十三路径检查通过。主会话补四类反例有/无basis共
-八组均拒、正面once-only及缺失控制仍未决，全部自有命令结束。七实质/35受测快照
-保持，之后只状态MD变化；修正版精确双审待执行，首版185不是最终接受证据。
+仅证明原生候选字节/声明链和精确来源绑定，不认证真实BP01 state/proposal/reader/
+actor、parent current/存在性、BP03 OAD原内容/parent scope/authorized/current/合法
+读取、商业/lifecycle/policy、实际required闭包、全部收缩/实时time-use、child absence/
+committed spawn/跨owner排序。successor/existing creation lineage仍显式未决，旧Env
+保持r29，C2/U2/C3整体及C4–C7/Application不关闭。后继优先核原BP01 parent native
+current读取或parent-scoped OAD内容/当前读取的独立输入，再选单片；本页当前含义、
+权威输入和剩余不依赖Git唯一保存。

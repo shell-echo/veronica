@@ -1,10 +1,12 @@
 # Veronica 项目状态
 
 [CT166 planned child 的spawn提案来源绑定](plans/CT166_SPAWN_PROPOSAL_BINDING.md)
-`in_progress / spawn-proposal-binding`：共享initial/spawn提案及独立parent/OAD预期已接
-assess，parent比较和来源成员联核保持未验证/未决；OAD不入提案避免环。当前/无Git
-各188通过、35受测文件/92原输入保持；首轮P2已集中修正，精确修正版双审及交付待完成；真实BP01 current、parent-scoped OAD
-内容/当前授权、实际spawn及C2/U2/C3整体仍未证明。
+`accepted / spawn-proposal-baseline`：共享initial/spawn提案与独立parent/OAD Ref预期
+已接assess；每个已提供carrier先核child Grant已知字段，再报告缺输入，Gap不填。
+OAD留basis/Grant来源，不入提案避免环。当前/新无Git各188通过、35受测文件/92
+保留输入保持；一轮修正后精确实质双审各0/0/0，七实质冻结、只六状态收口。
+真实BP01 parent current、OAD原内容/parent scope/当前授权、实际spawn/收缩及
+C2/U2/C3整体仍未证明，原Env不变；最终状态复核与实际Git同步分别核对。
 
 [CT165 初始 WorkOrder/root 提案内容绑定](plans/CT165_INITIAL_CREATION_PROPOSAL_BINDING.md)
 `accepted / initial-creation-proposal-baseline`：初始提案closed内容/精确Ref已接B03；

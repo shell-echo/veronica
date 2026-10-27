@@ -13,7 +13,10 @@ source/current证明尚未交付，C2/U2/C3及[收口板](CONTRACT_CLOSEOUT.md)C
 与BA原事实/issuer-current分属两个owner。原OAD读取/native前置保持，已给known字段
 联核不由缺伙伴/Gap盖；cut encoding/locator仅绑定canonical候选声明，不是实际commit/
 current读取。完整匹配仍unverified/unresolved，status/其他typed源/合法read/真实cut/
-认证/current/required闭包与spawn未证。原Env/r29与C2/U2/C3整体保持。当前/新45文件无Git各120定向通过（37 commercial+40 native+36 OAD read+7旧入口），246未变方法复用，未称366全量；102原输入和完整r30/admitted工具前后保持。精确双审待完成。
+认证/current/required闭包与spawn未证。原Env/r29与C2/U2/C3整体保持。
+当前/新45文件无Git各120定向通过（37 commercial+40 native+36 OAD read+7旧入口），
+246未变方法复用，未称366全量；102原输入和完整r30/admitted工具前后保持。
+精确实质双审各P1/P2/P3=0/0/0，七实质冻结/六状态收口，最终状态与实际Git同步另核。
 
 ## r30 parent-scoped OAD原生内容与独立预期
 

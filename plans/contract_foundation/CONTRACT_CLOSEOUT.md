@@ -30,7 +30,10 @@ AP00只可准备Repository规划，实际输入锁仍等待合法passed Contract
 issuer/lineage/source/适用性预期与原声明cut候选静态绑定；只选payload Digest分支，
 不把BP03 projection当BA原事实，不以cut候选hash当实际read/commit/current。全部匹配
 仍unverified/unresolved，BA原源/status/真实认证/current/合法读取/完整闭包及parent/spawn
-保持开放。原Env/r29、C2/U2/C3整体和Application准入不提升。当前/新45文件无Git各120定向通过（37 commercial+40 native+36 OAD read+7旧入口），246未变方法复用，未称366全量；102原输入和完整r30/admitted工具前后保持。精确双审待完成。
+保持开放。原Env/r29、C2/U2/C3整体和Application准入不提升。
+当前/新45文件无Git各120定向通过（37 commercial+40 native+36 OAD read+7旧入口），
+246未变方法复用，未称366全量；102原输入和完整r30/admitted工具前后保持。
+精确实质双审各P1/P2/P3=0/0/0，七实质冻结/六状态收口，最终状态与实际Git同步另核。
 
 ## 当前有限OAD原生内容
 

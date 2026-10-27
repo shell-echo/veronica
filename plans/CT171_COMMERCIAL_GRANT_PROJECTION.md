@@ -2,7 +2,7 @@
 
 ## 状态、权威输入与所有权
 
-`in_progress / commercial-grant-projection`。所有者已授权核缺口、独立计划、实现、验证、
+`accepted / commercial-grant-projection-baseline`。所有者已授权核缺口、独立计划、实现、验证、
 独立双审、提交推送及实际远端一致性。主会话为唯一writer，既有implementation代理
 只读核规范；两名未参与修改者审精确candidate，不再委派。现场branch/HEAD/三棵树
 与当前状态已核，execution baseline仅临时锁于任务上下文；保原checks，只写restored。
@@ -104,4 +104,18 @@ source revision/payload两个反例已覆盖；没有从缺失body或Gap合成�
 当前/新45文件无Git各120定向通过（37 commercial+40 native+36 OAD read+7旧入口），246未变方法复用，未称366全量；102原输入和完整r30/admitted工具前后保持。原31接受负例仅未变17包复用，旧178/320未新跑。
 主会话亲核全diff、实际链和断言，完整assess probe证重hash不能覆盖独立issuer
 payload、各新carrier只解析一次，cut/E Gap遮蔽反例修前复现/修后拒绝。十三路径/
-链接/编码/Git检查通过；七实质字节停止修改，精确权威/架构与语义/实现/测试双审待完成。
+链接/编码/Git检查通过；七实质字节停止修改，精确权威/架构与语义/实现/测试双审均接受，各P1/P2/P3=0/0/0。双方未参与写入、全程只读，自有命令结束。
+
+## 接受与后继
+
+有限交付已提交，七实质/45受测现字节冻结，只六状态Markdown收口，code/schema/
+fixture/输入/工具保持。120+120定向与246未变方法证据按范围复用，未称366全量
+重跑；状态变动仅补文档/Git检查。必要finding均关闭，无首交审后集中返修；最终
+六状态精确双审及授权非force推送/四ref相等和0/0分别核对，不回填Git链。
+
+后继先核issuer_status原生投影及与本投影的同issuer/原source/lineage关系、独立
+预期与原声明cut；其后仍须按原owner证明真实源认证、合法当前读取与消费ordering、
+实际required/transitive闭包。Port/Profile/其它named源、原商业bound语义及全维
+收缩/time-use/Approval/Credential、parent资格/child absence/SpawnDecision/实际spawn
+仍开放，原Env/r29与C2/U2/C3整体/C4–C7/Application不提升。当前意义/输入/状态/
+风险/计划不依赖Git或临时检查目录唯一保存。

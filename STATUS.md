@@ -1,9 +1,12 @@
 # Veronica 项目状态
 
 [CT171 商业Grant投影内容与cut候选](plans/CT171_COMMERCIAL_GRANT_PROJECTION.md)
-`in_progress / commercial-grant-projection`：原OAD commercial_grant的typed投影、独立
+`accepted / commercial-grant-projection-baseline`：原OAD commercial_grant的typed投影、独立
 issuer/lineage/source/适用性预期与原声明cut候选联核已接入；BA原事实/status/current/
-真实cut/完整闭包及spawn未证，原Env保r29。当前/新45文件无Git各120定向通过（37 commercial+40 native+36 OAD read+7旧入口），246未变方法复用，未称366全量；102原输入和完整r30/admitted工具前后保持。精确双审与交付待完成。
+真实cut/完整闭包及spawn未证，原Env保r29。
+当前/新45文件无Git各120定向通过（37 commercial+40 native+36 OAD read+7旧入口），
+246未变方法复用，未称366全量；102原输入和完整r30/admitted工具前后保持。
+精确实质双审各P1/P2/P3=0/0/0，七实质冻结/六状态收口，最终状态与实际Git同步另核。
 
 [CT170 parent-scoped OAD原生内容与独立预期](plans/CT170_PARENT_SPAWN_AUTHORIZATION_CONTENT.md)
 `accepted / parent-spawn-authorization-content-baseline`：原request/native OAD、独立

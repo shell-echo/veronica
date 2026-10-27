@@ -17,8 +17,10 @@ reader/目的/消费Digest、已知祖先序列及原owner自有typed cut/head�
 只检查未认证candidate及已声明关系，不提供完整Grant body、真实required祖先闭包/
 source/current/权限证明，全部匹配仍unresolved。独立原商业/actor/lineage/BP01创建/
 BP02 lifecycle/policy及实际边界ordering仍待证明；不会把预期元数据或本地Ref label
-当真实来源。当前/无Git各40接口测试通过、84保留输入保持，待独立双审；CT161320用例未执行，整体
-C2/U2/C3、Approval-use/Credential和更高Gate/App不关闭。
+当真实来源。当前/无Git各40接口测试通过，28受测文件/84保留输入保持，精确实质
+双审各0/0/0；本有限未发行接口已接受，八接口文件冻结、仅六状态收口。CT161320
+用例与旧178未新跑，旧31包接受反例仅按未变17包复用；最终状态/实际同步另核。
+C2/U2/C3整体、Approval-use/Credential和更高Gate/App不关闭。
 
 ## r30 Grant原子追溯与实际未证来源
 

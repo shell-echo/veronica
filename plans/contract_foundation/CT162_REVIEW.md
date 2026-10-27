@@ -2,7 +2,7 @@
 
 [计划](../CT162_GRANT_SOURCE_READ_INTERFACE.md)白名单十四路径。主会话唯一writer，
 implementation代理仅核通用工具/导出，不写入；精确candidate由未参与实现的两名
-既有reviewer独立只读核对。当前in_progress，不把结构/接口通过作真实source/Gate。
+既有reviewer独立只读核对。本有限接口accepted，不把结构/接口通过作真实source/Gate。
 
 ## 已核事实、实现及未证边界
 
@@ -28,11 +28,12 @@ lifecycle/处理权限及跨owner时态。创建前source读也不要求未来BP
 ## 验证、审查及后继
 
 当前40/40与独立无Git/无旧包/Environment的28文件副本40/40通过，完整r30与admitted
-工具前后核验；十四路径/链接/UTF-8/LF/无symlink、84保留输入/旧二十三CSV/C1及
+工具前后核验；十四路径/链接/UTF-8/LF/无symlink、84保留输入/原二十r29与CT161三份r30 CSV/C1及
 历史两块/独立信任通过。当前40通过后只状态页变化，未变code/schema/fixtures/
-README证据继续有效；无Git受测28原件与当前逐字核对，文档另核。现待精确实质双审；
-必要finding未闭不接受/推送。八新实质文件通过后冻结，只六状态
-Markdown收口/最终精确复核与实际远端同步。原Environment/候选/CT161三表与C1/包/
+README证据继续有效；无Git受测28原件与当前逐字核对，文档另核。精确实质审查结论如下。
+实质权威/架构及语义/实现/测试双审均0/0/0、接受，无必要finding，双方只读命令结束。
+本有限接口已提交并接受，八实质文件按受测快照冻结，仅六状态Markdown收口；
+最终精确状态复核及实际远端同步分别核对。原Environment/候选/CT161三表与C1/包/
 工具保持，未运行旧178或CT161320原用例；原包接受负例只按未变字节范围复用。
 
 后继先核完整Grant原生内容、creation/ancestor/source绑定，再明确r30原consumer

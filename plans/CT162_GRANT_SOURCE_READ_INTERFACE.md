@@ -2,7 +2,7 @@
 
 ## 状态、输入和所有权
 
-`in_progress / grant-source-read-interface`。所有者在CT161完成、下一片进入Grant原生
+`accepted / grant-source-read-baseline`。所有者在CT161完成、下一片进入Grant原生
 内容/来源读取候选的建议后明确继续，授权有限实现、验证、独立双审、提交推送和
 实际远端一致性核对。已按根AGENTS、STATUS、plans索引及CT161后继读取，branch/HEAD/
 working/index/untracked核定，执行baseline仅锁在当前任务上下文。主会话唯一writer，
@@ -100,7 +100,25 @@ FETCH_HEAD/实际remote相等及0/0，关闭本片自有命令与SSH，不清理
 accepted r30/六十ADR与工具前后字节；全部自有命令结束。
 
 当前40通过后只状态文字变化，未变code/schema/fixtures/README复用其结果；文档
-路径/链接/措辞另核。84保留输入含两接受包、原Environment/工具/通用代码、旧
-二十三CSV及C1/CT161来源页均保持，历史两块与独立信任保持。原31接受反例仅按
+路径/链接/措辞另核。84保留输入含两接受包、原Environment/工具/通用代码、原
+二十份r29及CT161三份r30 CSV、C1/CT161来源页均保持，历史两块与独立信任保持。原31接受反例仅按
 未变17包复用，旧178及CT161320原case未新跑。无Git导出逐字核28文件、无额外
-文件/旧包/旧Environment。现待精确实质双审，未接受/推送。
+文件/旧包/旧Environment。实质审查和交付边界见下节。
+
+## 交付接受、偏差和后继
+
+精确实质权威/架构与语义/实现/测试双审均0/0/0、接受，无必要finding；双方全程
+只读且自有命令已结束。本片有限未发行接口已提交，八份实质文件按40/40当前及
+无Git受测快照冻结，仅六份状态Markdown收口及最终精确双审，之后按授权非force
+推送并核四ref相等/0:0。状态文字变化只补路径/链接/措辞和Git检查，未变运行输入
+与测试结果按实际范围复用，不重跑旧178或CT161320场景。原31接受反例仅按未变
+17包复用；84保留输入、28受测文件/完整r30与admitted工具前后检查保持。
+
+偏差：交付前修复夹具共享引用及尾换行编码缺陷，并新增两反例，原拒绝断言未
+弱化。实质候选首轮双审即接受，未用集中返修轮次；Scope/权威输入未变。只接受
+Ref/current-read候选，完整immutable Grant内容/字段与收缩、真实required祖先/源闭包、
+原owner issuer/reader/actor认证、商业issuer-current及BP01 proposal/创建、BP02/policy、
+Handling/OAD和实际边界ordering仍未证。既有Environment未迁移，C2/U2/C3整体、
+Approval-use/Credential/Memory/Provider、C4–C7及Application仍开放。下一有限片先核
+完整Grant原生内容和原来源/祖先/creation-lineage绑定，再按完整精确r30独立接consumer；
+不能因本candidate一致而省略真实权限/认证或将own-cut当跨owner提交证明。

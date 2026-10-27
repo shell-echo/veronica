@@ -16,7 +16,8 @@ source/current证明尚未交付，C2/U2/C3及[收口板](CONTRACT_CLOSEOUT.md)C
 未由r30固定，字段仅保原声明。完整匹配仍unverified/unresolved，真实源认证/合法
 current/required闭包/消费与spawn、原Env/r29和C2/U2/C3整体保持。
 当前/新46文件无Git各163定向通过（43 status+37 commercial+40 native+36 OAD read+7旧入口），
-246未变方法复用，未称409全量；103保留输入/完整r30/admitted工具前后保持。精确双审待完成。
+246未变方法复用，未称409全量；103保留输入/完整r30/admitted工具前后保持。
+精确实质双审各P1/P2/P3=0/0/0，七实质冻结/六状态收口，最终状态与实际Git同步另核。
 
 ## r30 原OAD商业Grant投影与cut候选
 

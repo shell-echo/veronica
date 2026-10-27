@@ -1,10 +1,12 @@
 # Veronica 项目状态
 
 [CT172 issuer status投影与商业Grant联核](plans/CT172_ISSUER_STATUS_PROJECTION.md)
-`in_progress / issuer-status-projection`：status原生投影、独立BA status/source预期与
+`accepted / issuer-status-projection-baseline`：status原生投影、独立BA status/source预期与
 原cut已接两profile联合issuer/原Grant/lineage比较；不造status枚举/head/current，
-真实源认证/合法read/required闭包/spawn与C2/U2/C3仍开放，原Env保r29，当前/新46文件无Git各163定向通过（43 status+37 commercial+40 native+36 OAD read+7旧入口），
-246未变方法复用，未称409全量；103保留输入/完整r30/admitted工具前后保持。精确双审与交付待完成。
+真实源认证/合法read/required闭包/spawn与C2/U2/C3仍开放，原Env保r29。
+当前/新46文件无Git各163定向通过（43 status+37 commercial+40 native+36 OAD read+7旧入口），
+246未变方法复用，未称409全量；103保留输入/完整r30/admitted工具前后保持。
+精确实质双审各P1/P2/P3=0/0/0，七实质冻结/六状态收口，最终状态与实际Git同步另核。
 
 [CT171 商业Grant投影内容与cut候选](plans/CT171_COMMERCIAL_GRANT_PROJECTION.md)
 `accepted / commercial-grant-projection-baseline`：原OAD commercial_grant的typed投影、独立

@@ -2,7 +2,7 @@
 
 ## 状态、输入与所有权
 
-`in_progress / issuer-status-projection`。所有者授权核缺口、独立计划、实施、验证、
+`accepted / issuer-status-projection-baseline`。所有者授权核缺口、独立计划、实施、验证、
 独立双审、提交推送和实际远端一致性。主会话唯一writer，只读取证代理核规范；
 两名未参与修改者审精确candidate，不再委派。branch/HEAD/三棵树、STATUS/索引及
 前片已核，execution baseline仅临时锁于任务上下文；只写restored、保原checks。
@@ -106,4 +106,18 @@ Git diff/show --check核。精确candidate权威/架构与语义/实现/测试�
 断言，独立完整assess probe证status重hash不能覆盖独立原source payload、六source
 carrier各解析一次；独立E对已知关系在read缺失/native Gap时也检查，反例先复现
 再修复并回归。路径/链接/编码/Git检查通过。七实质停止修改，精确权威/架构与
-语义/实现/测试双审待完成。
+语义/实现/测试双审均接受，各P1/P2/P3=0/0/0。双方未参与修改、全程只读，自有命令结束。
+
+## 接受与后继
+
+有限交付已提交，七实质/46受测字节冻结，只六状态Markdown收口，code/schema/
+fixture/输入/工具保持。163+163定向与246未变方法按范围复用，未称409全量重跑；
+状态变化补文档/Git检查。无未关闭必要finding，无首交审后集中返修；最终六状态
+精确双审与授权非force推送/四ref实等及0/0分别核对，不回填Git链。
+
+后继先核两商业投影的独立原owner current/read知识与scope/合法消费边界；r30尚无
+其完整source服务协议，不将Grant current slot或OAD read cut移作projection current。
+原BA status type/payload语义、issuer-current认证、真实cut/消费ordering与完整required/
+transitive闭包仍待证明。其它named typed源、bound收缩/time-use/Approval/Credential、
+parent资格/child absence/SpawnDecision/实际spawn及原Env/r29、C2/U2/C3整体/C4–C7/
+Application仍开放。当前意义/输入/状态/风险/计划不依赖Git或临时checks唯一保存。

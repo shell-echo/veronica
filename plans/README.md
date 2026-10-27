@@ -1,8 +1,9 @@
 # 实施切片计划索引
 
 [CT164 Grant time/use类型与独立预期绑定](CT164_GRANT_VALUE_EXPECTATION.md)
-`in_progress / grant-value-expectation`：有限静态typed值和独立query/source绑定已立项；
-当前/无Git各111通过、32文件/89原输入保持，精确双审及最终同步待完成，不提升认证/当前/许可或成熟度。
+`accepted / grant-value-expectation-baseline`：独立预期绑定选中time/use静态候选已接受。
+当前/无Git各111通过、32文件/89原输入保持，精确实质双审各0/0/0、七实质冻结；
+只六状态收口。真实来源/全维收缩/current/权限及C2/U2/C3开放，最终状态/实际同步另核。
 
 [CT163 Grant原生内容候选与读取绑定](CT163_GRANT_CONTENT_BINDING.md)
 `accepted / grant-content-binding-baseline`：内容字节/精确Ref与声明source-cut/ancestor

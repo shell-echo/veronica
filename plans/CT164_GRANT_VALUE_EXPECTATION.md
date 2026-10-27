@@ -2,7 +2,7 @@
 
 ## 状态、输入与所有权
 
-`in_progress / grant-value-expectation`。所有者在前片完成及下一片建议后授权继续有限
+`accepted / grant-value-expectation-baseline`。所有者在前片完成及下一片建议后授权继续有限
 实现、验证、独立双审、提交推送和实际远端核对。根AGENTS/STATUS/计划索引已读，
 branch/HEAD及working/staged/untracked已核，execution baseline锁于临时任务上下文。
 主会话是唯一writer；既有implementation代理仅核原文，既有两名独立reviewer只读
@@ -88,5 +88,20 @@ UTC形态、负数/浮点/bool/越界use、闭形/canonical/NFC/大小、独立�
 无symlink/Git检查通过。旧31接受反例仅按未变17包复用，旧178/320不新跑。
 
 该组合已测七实质文件/32输入快照保持，随后只改状态Markdown，原测试证据仍有效；
-精确独立双审待执行，尚不称本片接受。实际source/全维收缩/实时time/use、角色
+精确实质双审已按下节接受。实际source/全维收缩/实时time/use、角色
 认证/creation/current与C2/U2/C3整体仍开放。无范围/权威偏差，无新依赖或兼容支路。
+
+## 交付接受与当前剩余
+
+精确权威/架构和语义/实现/测试双审均接受、P1/P2/P3各0/0/0，两者未参与写入，
+全程只读且自有命令已结束。主会话亲核全部改动/实际链/原目标及关键断言，最大
+链补充probe确认17份内容恰好17次decode、34预期仍unresolved，自有命令均结束。
+无实质交付后返修，无权威/范围偏差。本有限交付已提交，七实质/32受测文件逐字
+冻结，只六状态Markdown收口；文档变化只补路径/编码/Git检查并复用未变测试证据。
+最终精确状态双审与非force推送/实际四ref相等及ahead-behind0/0另行核对。
+
+当前已证明有限静态候选和值绑定；未选维度、原source owner/内容/typed cut及
+真实required闭包、全部上游收缩、实时到期/额度耗尽、认证/合法读取、BP01 proposal/
+creation-lineage/current和实际effect排序仍未证明。C2/U2/C3整体及C4–C7/Application
+仍开放。后继优先核独立原来源或BP01 proposal/creation绑定的真实输入与可达范围，
+再选单个有限片；无须等待该后继才能读懂本片当前含义，Git不是唯一内容输入。

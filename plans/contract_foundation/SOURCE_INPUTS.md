@@ -13,7 +13,9 @@ source/current证明尚未交付，C2/U2/C3及[收口板](CONTRACT_CLOSEOUT.md)C
 维度、原source Ref/encoding及显式owned codec/预期值联核；body标签不选verifier，
 缺预期/选中gap未决，错绑/重复/错误形状和值拒绝。可选择目标或声明祖先的部分
 维度，未选维度未证；全match仍unverified/unresolved。无时钟/计数/真实source角色
-认证、全维收缩或当前业务消费。当前/无Git各111通过，32文件/89原输入保持，精确双审待完成；原Env保持r29。
+认证、全维收缩或当前业务消费。当前/无Git各111通过，32文件/89原输入保持；精确实质双审各0/0/0接受，七实质
+冻结、只六状态收口。原Env保持r29；真实source角色/独立合法读取、creation/current
+及全维收缩/实际consumer仍待，最终状态复核和Git同步分别核对。
 
 ## r30 Grant内容候选与声明闭包绑定
 

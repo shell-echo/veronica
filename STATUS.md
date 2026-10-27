@@ -1,11 +1,12 @@
 # Veronica 项目状态
 
 [CT165 初始 WorkOrder/root 提案内容绑定](plans/CT165_INITIAL_CREATION_PROPOSAL_BINDING.md)
-`in_progress / initial-creation-proposal-binding`：初始提案closed内容/精确Ref已接B03，
-WO只核自身、root联合核两Grant同提案及各目标/边界/源命令/admission。当前/无Git
-各149通过、34受测文件/92保留输入保持；两轮P2已集中修正，精确修正版双审及交付待完成。只支持初始
-exact-bound候选，不证明BP01
-创建/身份claim/真实source/current/权限，spawn/后继/committed binding另片。
+`accepted / initial-creation-proposal-baseline`：初始提案closed内容/精确Ref已接B03；
+WO只核自身，root核两Grant同一提案及各目标/边界/源命令/admission。三共同已知
+Ref在缺bytes/解析前一致性检查，不由Gap盖冲突。当前/新无Git各149通过，34受测
+文件/92保留输入保持；两轮修正后精确实质双审各0/0/0，六实质冻结、只六状态
+收口。真实BP01/来源认证、admission/current/创建/收缩/权限及C2/U2/C3整体仍开放；
+spawn/后继/committed binding另片，最终状态复核及实际Git同步分别核对。
 
 [CT164 Grant time/use类型与独立预期绑定](plans/CT164_GRANT_VALUE_EXPECTATION.md)
 `accepted / grant-value-expectation-baseline`：有限TimeWindow/UseLimit与独立query/

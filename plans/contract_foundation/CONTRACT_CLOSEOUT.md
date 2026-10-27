@@ -180,11 +180,12 @@ Evaluation是freeze后readiness输入，不改为freeze前置。部署、生产r
 ## 当前执行规则和剩余风险
 
 [CT165](../CT165_INITIAL_CREATION_PROPOSAL_BINDING.md)补BP01初始WO/root提案内容候选与
-B03真实调用绑定，WO仅自身、root两Grant联核同提案。当前/无Git各149通过，34受测
-文件/92原输入保持；两轮P2已集中修正，精确修正版双审与交付待完成。source Ref/hash、声明expected-absence
-或matching bounds不证明BP01
-身份claim/当前admission/实际创建/全维收缩；无future实例或新Grant/OAD。spawn/
-后继/committed binding及真实来源/current/许可另片，C2/U2/C3整体和更高阶段保持。
+B03真实调用绑定，WO只核自身、root两Grant联核同提案及各目标；三个共同已知Ref
+先比较，不由缺bytes/Gap盖冲突。当前/新无Git各149通过、34文件/92原输入保持；
+两轮修正后精确实质双审各0/0/0，有限候选已接受、六实质冻结/六状态收口。初始
+exact-bounds相等和声明absence不证明真实BP01认证/claim、admission/current、创建
+或全维收缩；spawn/后继/committed binding及C2/U2/C3整体/C4–C7/Application仍开放，
+最终状态精确复核和实际Git同步另核。
 
 [CT164](../CT164_GRANT_VALUE_EXPECTATION.md)补选中time/use静态候选与独立请求/source/
 codec/value绑定，当前/无Git各111通过、32文件/89原输入保持；精确实质双审各0/0/0，有限候选

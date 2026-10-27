@@ -8,14 +8,15 @@ source/current证明尚未交付，C2/U2/C3及[收口板](CONTRACT_CLOSEOUT.md)C
 
 ## r30 初始创建提案内容来源
 
-[CT165](../CT165_INITIAL_CREATION_PROPOSAL_BINDING.md)在原[B03入口](../../spec/contract/source_inputs/capability_grant/README.md)
-增加BP01初始WO/root提案内容候选与exact source Ref。两个target各有purpose/operation/
-bounds/absence，共同lineage/actor/命令/admission和声明cut闭包；不是BP01 fact或创建
-证明。WO查询只核WO内容，root查询联核两Grant同一提案与各自目标，不含未来执行
-revision/GrantRef或第二create OAD。只支持初始exact-bounds，spawn/后继/existing
-creation显式未决，current/认证/全维收缩/真实消费仍未证。当前/无Git各149通过、
-34文件/92原输入保持；两轮P2已集中修正，精确修正版双审待执行。原Environment保持r29，原source义务与所有
-成熟度不由该候选关闭。
+[CT165](../CT165_INITIAL_CREATION_PROPOSAL_BINDING.md)在[B03入口](../../spec/contract/source_inputs/capability_grant/README.md)
+接入BP01初始WO/root提案内容候选与exact source Ref。两个target分别声明purpose/
+operation/bounds/absence，共同lineage/actor/命令/admission及声明cut闭包；这是有限
+wire选择，不是BP01 fact/身份claim或创建证明。WO只核自身，root两Grant联核；共同
+proposal/command/admission已知Ref先比一致，缺bytes/Gap不盖矛盾、不补缺失。
+当前/新34文件无Git各149通过、92保留输入保持；两轮修正后精确实质双审各0/0/0，
+六实质冻结、只六状态收口。只支持initial exact-bounds；source/actor/reader认证、
+admission内容/current、全维收缩/真实消费仍未证。原Environment保持r29，spawn/
+后继/committed binding另片，C2/U2/C3整体未闭，最终状态/实际Git同步分别核对。
 
 ## r30 Grant time/use静态值与独立预期
 

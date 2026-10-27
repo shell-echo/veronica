@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT165 初始 WorkOrder/root 提案内容绑定](CT165_INITIAL_CREATION_PROPOSAL_BINDING.md)
+`in_progress / initial-creation-proposal-binding`：已限定初始两target提案及实际B03绑定；
+当前/无Git各144通过、34文件/92原输入保持；精确双审和交付待完成。
+spawn/后继/committed创建与真实权限未证。
+
 [CT164 Grant time/use类型与独立预期绑定](CT164_GRANT_VALUE_EXPECTATION.md)
 `accepted / grant-value-expectation-baseline`：独立预期绑定选中time/use静态候选已接受。
 当前/无Git各111通过、32文件/89原输入保持，精确实质双审各0/0/0、七实质冻结；

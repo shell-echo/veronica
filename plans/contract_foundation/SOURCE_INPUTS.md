@@ -6,6 +6,17 @@
 按其原r29输入解释，不能因新C1选择而改标。r30全源分解/重定位及实际producer/
 source/current证明尚未交付，C2/U2/C3及[收口板](CONTRACT_CLOSEOUT.md)C4–C7保持开放。
 
+## r30 初始创建提案内容来源
+
+[CT165](../CT165_INITIAL_CREATION_PROPOSAL_BINDING.md)在原[B03入口](../../spec/contract/source_inputs/capability_grant/README.md)
+增加BP01初始WO/root提案内容候选与exact source Ref。两个target各有purpose/operation/
+bounds/absence，共同lineage/actor/命令/admission和声明cut闭包；不是BP01 fact或创建
+证明。WO查询只核WO内容，root查询联核两Grant同一提案与各自目标，不含未来执行
+revision/GrantRef或第二create OAD。只支持初始exact-bounds，spawn/后继/existing
+creation显式未决，current/认证/全维收缩/真实消费仍未证。当前/无Git各144通过、
+34文件/92原输入保持；精确双审待执行。原Environment保持r29，原source义务与所有
+成熟度不由该候选关闭。
+
 ## r30 Grant time/use静态值与独立预期
 
 [CT164](../CT164_GRANT_VALUE_EXPECTATION.md)在原[B03接口](../../spec/contract/source_inputs/capability_grant/README.md)

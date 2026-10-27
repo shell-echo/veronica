@@ -2,10 +2,10 @@
 
 This B03 candidate checks exact references, immutable content candidate bytes and
 untrusted current-read observations. It neither issues nor authenticates a Grant and has no source service,
-storage, network fetch or business consumer. The [plan](../../../../plans/CT164_GRANT_VALUE_EXPECTATION.md)
+storage, network fetch or business consumer. The [plan](../../../../plans/CT165_INITIAL_CREATION_PROPOSAL_BINDING.md)
 and [source obligations](../../../../plans/contract_foundation/SOURCE_INPUTS.md) keep
 the remaining work separate. The public local functions are `encode`, `decode` and
-`assess` and `content_ref` in grant_read.py. They consume bytes/dictionaries, never locator paths.
+`assess`, `content_ref` and `proposal_ref` in grant_read.py. They consume bytes/dictionaries, never locator paths.
 
 ```sh
 tools/contract/.venv/bin/python -I -S -B spec/contract/source_inputs/capability_grant/run.py
@@ -140,6 +140,55 @@ This is selected static candidate equality, not full source-role verification,
 ancestor/successor contraction, clock/expiry, quota use/admission or actual permission.
 Even a zero-use/historical-time match remains unresolved with the same proof list.
 
+## Initial WorkOrder/root proposal candidate
+
+`ExecutionCreationProposal` is an unissued BP01 immutable request candidate, not
+an execution fact. Its logical BP01 namespace label and versioned request identity
+are a finite Contract representation, not proof of registration or authentication.
+The fixed workorder_root mode carries complete lineage and tenant-principal actor,
+exact planned WorkOrder and root identities, a source command and admission Ref
+(or explicit gap), and the exact declared source-cut union. Each target separately
+states purpose, operation_boundary, seven source-linked bounds and expected_absence.
+The split target fields and exact-bound profile are this candidate's finite wire
+choice, not a claim that r30 dictates this field layout or forbids narrower grants.
+
+`proposal_ref(raw)` validates canonical request bytes and computes their exact
+source reference. It does not allocate/claim identity, issue a Grant, authenticate
+a request or commit creation. The proposal requires no future WorkOrder/root
+execution revision, Grant reference or second create OAD. Direct sources reject
+any Grant Ref, the proposal's own logical request identity at any revision, or
+execution versions of its planned WorkOrder/root. This avoids known direct cycles;
+it does not prove absence of unknown transitive dependencies or real source closure.
+Bounds reuse the existing canonical payload/digest rules; cuts are sorted exact
+references with explicit nullable encoding/locator pairs. Labels never authenticate
+original sources or select source-cut verifiers. Source command remains its original
+request Ref, not an execution instance or authorization result. Admission's known
+kind/owner/version is checked, without interpreting its outcome/currentness.
+
+After the existing read, full Grant content and independently selected value checks,
+`assess(..., creation_proposal=canonical_bytes)` binds this content for first planned
+WorkOrder/root Grants only. A WorkOrder query checks its sole WorkOrder Grant and
+the two planned identities in its proposal; it cannot prove the root Grant. A root
+query checks both supplied WorkOrder and root Grants against the same exact proposal
+Ref, lineage/actor, planned identities, respective target purpose/operation/bounds
+and source command/admission. It reuses the already bound content map. Missing bytes
+yield missing-creation-proposal. Required gaps yield creation-proposal-required-input-gap;
+known mismatches still reject even when another selected input is a gap.
+
+Grant bounds must equal the proposed target's complete source-linked values in this
+finite profile. A narrower/differently encoded value needs a separate comparison
+profile and is unsupported here, not newly forbidden by r30. WO/root targets may
+have different values/purposes/operation boundaries. BP03 derivation idempotency and
+payload Digest remain distinct from BP01 source-command/proposal identity and Digest.
+Nothing defaults or rewrites one to match another.
+
+Spawn, planned successors and existing-target creation bindings yield explicit
+unresolved reasons before parsing an initial proposal. A matching request with a
+reported current Grant never proves BP01's actual absence, identity claim, admitted
+outcome/currentness, accounting, committed creation binding or actual effect ordering.
+No BP01 create/spawn consumer or Application service is implemented or invoked.
+Missing permissions and all original proof obligations remain open.
+
 ## Own-cut and current knowledge candidate
 
 `GrantReadCandidate` binds the independent query Digest, original BP03 issuer, exact
@@ -187,7 +236,7 @@ Each exact content Ref/key/target is compared with the independent query; each c
 content's ancestors must equal that query prefix, all bodies agree on the root. Body
 transport order has no topology meaning. Joint omission of a parent from Query and
 Read is detected when its pinned content declares that parent. Even complete matching
-reported-allowed/current observations, content and selected value expectations always yield
+reported-allowed/current observations, content, selected value expectations and applicable initial proposal always yield
 `unresolved / grant-source-authentication-currentness-unproven`, with fixed explicit
 remaining proof obligations and `unverified_source_candidate` assurance. There is no
 authorized/authenticated/usable/Gate flag or positive permission result.

@@ -55,13 +55,18 @@ def read(q, r, raws, values=()):
                     value_expectations=[c.encode(v, 'GrantValueExpectation') for v in values])
 
 
+def proposal_pending_reason(q):
+    return ('missing-creation-proposal' if len(q['expected_ancestors']) <= 1
+            else 'spawn-proposal-binding-unproven')
+
+
 class GrantValueTests(unittest.TestCase):
     def test_selected_values_for_wo_root_child_and_deep_still_unverified(self):
         for kind in ('workorder', 'root', 'child', 'grandchild'):
             q, r, _, raws = bundle(kind)
             out = read(q, r, raws, [expectation(q, 'time'), expectation(q, 'use')])
             self.assertEqual((out.wire_outcome, out.reason, out.assurance),
-                             ('unresolved', 'grant-source-authentication-currentness-unproven', 'unverified_source_candidate'))
+                             ('unresolved', proposal_pending_reason(q), 'unverified_source_candidate'))
             self.assertEqual(out.remaining_proofs, c.UNPROVEN)
             self.assertFalse(hasattr(out, 'authorized'))
 
@@ -153,7 +158,7 @@ class GrantValueTests(unittest.TestCase):
         tag = 'veronica-use-limit-jcs-v1'
         q, r, _, raws = bundle(alter=lambda b, i: b['bounds']['time'].update(source_encoding=tag))
         e = expectation(q); e['source_encoding'] = tag
-        self.assertEqual(read(q, r, raws, [e]).reason, 'grant-source-authentication-currentness-unproven')
+        self.assertEqual(read(q, r, raws, [e]).reason, proposal_pending_reason(q))
 
     def test_selected_opaque_or_wrong_typed_content_rejects(self):
         for v in ({'declared': 'time'}, LIMIT, {'not_before': 'bad', 'not_after': WINDOW['not_after']}):
@@ -164,7 +169,7 @@ class GrantValueTests(unittest.TestCase):
     def test_ancestor_and_requested_values_independently_selected_in_any_order(self):
         q, r, _, raws = bundle('grandchild')
         selected = [expectation(q, dim, i) for i in range(4) for dim in ('time', 'use')]
-        self.assertEqual(read(q, r, raws[::-1], selected[::-1]).reason, 'grant-source-authentication-currentness-unproven')
+        self.assertEqual(read(q, r, raws[::-1], selected[::-1]).reason, proposal_pending_reason(q))
         selected[0]['value']['not_after'] = '2026-12-01T00:00:00Z'
         with self.assertRaisesRegex(c.Rejection, 'value-expected-binding'):
             read(q, r, raws, selected)
@@ -181,7 +186,7 @@ class GrantValueTests(unittest.TestCase):
     def test_partial_selection_leaves_other_dimension_semantics_unproved(self):
         q, r, _, raws = bundle(alter=lambda b, i: b['bounds'].update(use=bound('a-use', {'unselected': True})))
         out = read(q, r, raws, [expectation(q)])
-        self.assertEqual(out.reason, 'grant-source-authentication-currentness-unproven')
+        self.assertEqual(out.reason, proposal_pending_reason(q))
         self.assertIn('verify current Grant/ancestor restrictions, contraction, time/use bounds and source applicability', out.remaining_proofs)
         with self.assertRaises(c.Rejection):
             read(q, r, raws, [expectation(q, 'use')])
@@ -259,7 +264,7 @@ class GrantValueTests(unittest.TestCase):
     def test_maximum_seventeen_contents_and_thirtyfour_selected_values(self):
         q, r, _, raws = bundle('grandchild', size=17)
         values = [expectation(q, dim, i) for i in range(17) for dim in ('time','use')]
-        self.assertEqual(read(q, r, raws, values).reason, 'grant-source-authentication-currentness-unproven')
+        self.assertEqual(read(q, r, raws, values).reason, proposal_pending_reason(q))
 
     def test_zero_use_and_historical_time_do_not_claim_current_usability(self):
         past = {'not_before':'2000-01-01T00:00:00Z','not_after':'2001-01-01T00:00:00Z'}
@@ -267,5 +272,5 @@ class GrantValueTests(unittest.TestCase):
         time = expectation(q); time['value'] = past
         use = expectation(q, 'use'); use['value'] = {'maximum_uses':0}
         out = read(q, r, raws, [time,use])
-        self.assertEqual((out.wire_outcome,out.reason), ('unresolved','grant-source-authentication-currentness-unproven'))
+        self.assertEqual((out.wire_outcome,out.reason), ('unresolved',proposal_pending_reason(q)))
         self.assertEqual(out.remaining_proofs,c.UNPROVEN)

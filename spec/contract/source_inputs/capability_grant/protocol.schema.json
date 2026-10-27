@@ -1149,6 +1149,131 @@
           "additionalProperties": false
         }
       ]
+    },
+    "InitialPlannedTarget": {
+      "type": "object",
+      "properties": {
+        "identity": {
+          "$ref": "#/$defs/Binding/properties/target"
+        },
+        "purpose": {
+          "$ref": "#/$defs/Text"
+        },
+        "operation_boundary": {
+          "$ref": "#/$defs/Text"
+        },
+        "bounds": {
+          "$ref": "#/$defs/ContentBounds"
+        },
+        "comparison": {
+          "const": "expected_absence"
+        }
+      },
+      "required": [
+        "identity",
+        "purpose",
+        "operation_boundary",
+        "bounds",
+        "comparison"
+      ],
+      "additionalProperties": false
+    },
+    "ExecutionCreationProposal": {
+      "type": "object",
+      "properties": {
+        "encoding": {
+          "const": "veronica-bp01-initial-creation-proposal-jcs-v1"
+        },
+        "type": {
+          "const": "ExecutionCreationProposal"
+        },
+        "authority": {
+          "const": "BP01 Execution Authority"
+        },
+        "identity": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/VersionIdentity"
+            },
+            {
+              "properties": {
+                "space": {
+                  "const": "ExecutionCreationProposal"
+                },
+                "namespace_owner": {
+                  "const": "BP01 Execution Authority"
+                }
+              }
+            }
+          ]
+        },
+        "mode": {
+          "const": "workorder_root"
+        },
+        "lineage": {
+          "$ref": "#/$defs/Lineage"
+        },
+        "actor": {
+          "$ref": "#/$defs/GrantContent/properties/actor"
+        },
+        "targets": {
+          "type": "object",
+          "properties": {
+            "workorder": {
+              "$ref": "#/$defs/InitialPlannedTarget"
+            },
+            "root": {
+              "$ref": "#/$defs/InitialPlannedTarget"
+            }
+          },
+          "required": [
+            "workorder",
+            "root"
+          ],
+          "additionalProperties": false
+        },
+        "source_command": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/SourceRefCandidate"
+            },
+            {
+              "$ref": "#/$defs/Gap"
+            }
+          ]
+        },
+        "admission": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/SourceRefCandidate"
+            },
+            {
+              "$ref": "#/$defs/Gap"
+            }
+          ]
+        },
+        "source_cuts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SourceCutCandidate"
+          },
+          "maxItems": 64
+        }
+      },
+      "required": [
+        "encoding",
+        "type",
+        "authority",
+        "identity",
+        "mode",
+        "lineage",
+        "actor",
+        "targets",
+        "source_command",
+        "admission",
+        "source_cuts"
+      ],
+      "additionalProperties": false
     }
   }
 }

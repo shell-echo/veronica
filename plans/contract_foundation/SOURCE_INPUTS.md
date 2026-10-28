@@ -12,7 +12,9 @@ source/current证明尚未交付，C2/U2/C3及[收口板](CONTRACT_CLOSEOUT.md)C
 零finding独立双审后单独发行r31接受记录；[当前选择和完整外部预期](../../STATUS.md#当前已接受架构与信任输入)
 已选择r31供后继架构工作。当前/仅新包17文件无Git实际accepted消费各1正例及42
 反例通过；原16规范/helper、107保护输入、56受测机器文件及全部Contract/tools
-保持，旧r30/工具前后通过。发行后精确双审待核，不宣称真实认证服务或新业务全量。
+保持，旧r30/工具前后通过。发行后两路精确双审各P1/P2/P3与blocker/major/minor
+均0/0/0，无必要finding；17实质冻结/八状态收口，最终精确复核/Git同步分别核对。
+不宣称真实认证服务或新业务全量，PR合并留给人工。
 **C1仍完整r30，原C2/Environment仍保r29及其他原锁**。下一项为完整r31的独立
 C1输入核定/差异分派，随后再做有限Contract证明载体与真实接入；C2/U2/C3开放，
 真实来源读取仍blocked。不得把架构接受记录/tuple用作BP03 source trust。

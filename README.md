@@ -33,6 +33,7 @@ revision-scoped `ACCEPTANCE_RECORD` 从该 package 路径解析；显式选择�
 [输入核定](plans/contract_foundation/R30_INPUT_DELTA.md)；原 C2 二十份 CSV 和 C3 机器接口仍保 r29，
 另有[两级 Grant 的有限 r30 追溯](plans/contract_foundation/GRANT_DELTA_TRACE.md)；其他候选保原
 r27／r28 等输入。完整 r31 的 C1 输入核定须另建切片，不能自动升级机器锁或改标旧通过。
+本次架构接受的验证范围和独立双审见[接受记录说明](plans/contract_foundation/CT181_REVIEW.md)。
 
 根 README 只保留项目介绍、导航和总体边界，不定义事实字段、状态机、CAS、Gate 输入或兼容承诺。
 架构接受不代表 Contract、Application、Kernel freeze 或生产验收通过。当前进度和开放风险以

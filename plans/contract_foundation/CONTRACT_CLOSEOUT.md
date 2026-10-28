@@ -30,7 +30,9 @@ AP00只可准备Repository规划，实际输入锁仍等待合法passed Contract
 [CT181](../CT181_R31_BLUEPRINT_ACCEPTANCE.md)按owner委托先独立固定原稿/包外预期，
 零finding双审后另行发行r31接受记录。当前/仅新包17文件无Gitaccepted消费各1
 正例和42反例通过；原16文件/107保护输入/56机器文件及全部Contract/tools保持，
-旧r30与工具前后通过。发行后精确双审待核；本次没有运行真实服务或623业务全量。
+旧r30与工具前后通过。发行后两路精确双审各P1/P2/P3与blocker/major/minor均
+0/0/0，无必要finding；17实质冻结/八状态收口，最终精确复核/Git同步分别核对。
+本次没有运行真实服务或623业务全量，PR最终合并由人工执行。
 正式接受只提供后继可显式选用的架构输入。下一项独立核定完整r31的C1及差异，
 再按原owner落实Contract载体/实际来源/当前性/读取与消费边界；C2/U2/C3/C4–C7、
 Application锁与平台Gate保持开放，不把本片记录当BP03 source trust或Contract验收。

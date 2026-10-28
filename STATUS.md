@@ -1,14 +1,15 @@
 # Veronica 项目状态
 
 [CT181 r31 Blueprint 正式接受](plans/CT181_R31_BLUEPRINT_ACCEPTANCE.md)
-`in_progress / r31-acceptance-issued-and-validated`：所有者委托下已先固定67行原稿
+`accepted / r31-blueprint-accepted-baseline`：所有者委托下已先固定67行原稿
 及独立包外预期，两路原稿审查均零finding后单独发行相同字节的接受记录。
 **r31已正式接受，当前架构入口选择r31；C1仍完整r30，机器输入及真实服务未迁移。**
 当前目录及仅含新包17文件的无Git导出，实际accepted消费各通过1正例和42反例；
 独立重算包/60ADR/record摘要通过，原16文件、107保护输入、56机器受测文件保持。
 旧r30当前/独立导出及admitted工具前后通过；CT180各89候选断言与原377+377/246
-仅在未变范围复用，未新跑623全量或真实服务。接受包冻结，发行后精确双审及状态
-收口待核；C2/U2/C3/Application保持开放，提交推送PR后由人工最终合并。
+仅在未变范围复用，未新跑623全量或真实服务。发行后精确双审各P1/P2/P3与
+blocker/major/minor均0/0/0，无必要finding；17实质冻结、仅八状态收口。最终精确
+复核与实际分支同步分别核对，PR留待人工最终合并。C2/U2/C3/Application保持开放。
 
 [CT180 OAD 来源读取 Blueprint 候选](plans/CT180_OAD_SOURCE_BLUEPRINT_CANDIDATE.md)
 `accepted / oad-source-blueprint-candidate-baseline`：owner已对CT179已审r31/两个ADR及24路径

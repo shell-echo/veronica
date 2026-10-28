@@ -1,12 +1,14 @@
 # Veronica 项目状态
 
 [CT176 最终 read OAD 原生声明内容](plans/CT176_PROJECTION_READ_AUTHORIZATION_CONTENT.md)
-`in_progress / projection-read-authorization-content`：已接单一投影 target 的最终read OAD
+`accepted / projection-read-authorization-content-baseline`：已接单一投影 target 的最终read OAD
 原生候选与独立预期，联核 operation/Handling/现存parent Grant链/完整request；
 原read/basis/Handling守卫在先。声明不供真实权限，OAD自身合法current读取服务未选，
 原Env/r29及C2/U2/C3保持开放。当前/新55文件无Git各346定向通过（55新+原291），
 246未变方法复用、未称592全量；108输入/完整r30/admitted工具前后保持，主会话
-probe通过，精确双审及交付待完成。
+probe通过，精确实质双审各P1/P2/P3=0/0/0，十实质冻结、仅六状态收口。后继先核
+最终read OAD自身独立来源读取及current知识的可达范围；最终状态精确复核和
+实际Git同步分别核对。
 
 [CT175 原生 Handling 声明内容](plans/CT175_PROJECTION_HANDLING_CONTENT.md)
 `accepted / projection-handling-content-baseline`：已接两投影 Handling 原生候选、独立 request

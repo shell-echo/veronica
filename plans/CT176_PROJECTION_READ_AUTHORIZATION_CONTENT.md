@@ -2,7 +2,7 @@
 
 ## 状态、输入与所有权
 
-`in_progress / projection-read-authorization-content`。所有者授权核缺口、独立有限计划、
+`accepted / projection-read-authorization-content-baseline`。所有者授权核缺口、独立有限计划、
 实现、验证、独立双审、提交推送及远端实核。已核 restored 目录、branch/HEAD、三棵
 树、STATUS/索引及前片；execution baseline 临时锁于可见任务上下文，保留原 checks。
 主会话唯一 writer，取证及两名独立 reviewer 只读、不再委派。agents 已启用，未见
@@ -124,4 +124,8 @@ Handling/最终 OAD 认证和 current/完整闭包/ordering 仍未证。当前�
 missing/null语义及旧错误owner前缀保留。独立probe确认缺OAD/Handling守原生及
 投影parser、原cut错绑在缺E时仍拒、另一role坏内容不被缺项盖、新载体各解一次、
 fixture模板深拷贝/完整输入键及完整声明仍七UNPROVEN。路径/链接/UTF8/LF/无
-symlink/diff检查通过。十实质冻结验证版本，精确实质双审与最终状态复核待完成。
+symlink/diff检查通过。精确实质权威/架构与语义/实现/测试两位未参与修改者
+独立审查各P1/P2/P3=0/0/0，无必要finding，无集中返修。十实质冻结，只六状态
+收口；最终状态精确复核与授权Git交付分别核对，不由Repository验证升级平台结论。
+后继先核最终read OAD自身独立来源读取、reported current知识及原owner边界的可达
+范围，另建有限计划；不预选OAD head/key/current服务或承诺真实合法读取。

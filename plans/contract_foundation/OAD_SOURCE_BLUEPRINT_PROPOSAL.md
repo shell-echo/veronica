@@ -144,9 +144,12 @@ Handling**；投影自己的 Handling 不适用。A 可验证这些必要控制�
 与 classifier policy、privacy/lifecycle/export 和适用 accepted content-safety 原谓词。
 每个原 owner 仍证明自己部分；重排、缺项、版本/输出/范围漂移或任一未知都不披露。
 
-B 在此窄 source-read 治理 profile 内**不要求另一个 OAD**；读 policy 与该 OAD 的
-Handling 足以决定这一受控读取，不授其它操作权。A/B 两项有限规则都须写入
-member04/member06 及两个替换 ADR，不能暗称“只读所以豁免”。普通数据/投影读取、
+B 在此窄 source-read 治理 profile 内**不要求另一个 OAD**。这一受控读取必须同时
+满足独立当前 trust/read policy、已认证 reader 与原 owner 披露准入、该 OAD 自身的
+exact current allowed Handling 及其完整分类和原 owner 谓词闭包，以及 BP03 对该
+exact OAD 自身在来源 cut 的当前可消费处置证明。任何缺项、冲突、限制或未知均
+不披露；两项输入的自洽不能替代其余独立当前输入，也不授其它操作权。A/B 两项
+有限规则都须写入 member04/member06 及两个替换 ADR，不能暗称“只读所以豁免”。普通数据/投影读取、
 Capability effect 和其它业务操作仍遵守既有 Handling → final OAD → executor。
 
 ```mermaid

@@ -1,5 +1,12 @@
 # 实施切片计划索引
 
+[CT176 最终 read OAD 原生声明内容](CT176_PROJECTION_READ_AUTHORIZATION_CONTENT.md)
+`in_progress / projection-read-authorization-content`：选单一投影 target 的原生最终
+read OAD 与独立预期，核 operation/Handling/现存 parent 范围及完整 request。
+OAD 自身合法 current 读取服务仍未证，不搬 Grant key/head。当前/新无Git各346
+定向通过，246未变方法复用、未称592全量；55受测文件/108输入保持，精确双审
+与交付待完成。
+
 [CT175 原生 Handling 声明内容](CT175_PROJECTION_HANDLING_CONTENT.md)
 `accepted / projection-handling-content-baseline`：选原生 Handling 声明与独立 request 预期，
 核分类 identity 输出序列/谓词适用规则及 scope；一轮修正 class identity/source 混淆。

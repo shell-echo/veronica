@@ -6,6 +6,18 @@
 按其原r29输入解释，不能因新C1选择而改标。r30全源分解/重定位及实际producer/
 source/current证明尚未交付，C2/U2/C3及[收口板](CONTRACT_CLOSEOUT.md)C4–C7保持开放。
 
+## r30 最终 read OAD 的原生声明消费
+
+[CT176](../CT176_PROJECTION_READ_AUTHORIZATION_CONTENT.md)补单一投影target的BP03最终
+read OAD候选及独立完整request预期；联核actor/lineage/operation/target/Handling/
+现存parent Grant链与原Port/Profile/lifecycle/policy/source cut/time-use/idempotency/
+payload/前驱声明。已给known冲突先核，Gap不填/盖，缺项停对应投影parser；原
+guards和另一role坏内容检查保持。bare同Ref不全局判非法，不发明batch target。
+完整声明仍unverified/unresolved，OAD自身合法current reader/服务/认证及行动边界
+ordering未证，不搬Grant key/head/absence。原Env/r29与C2/U2/C3保持。当前/新55文件
+无Git各346定向通过，246未变方法复用、未称592全量；108输入/完整r30/admitted
+工具前后保持，精确双审待完成。
+
 ## r30 原生 Handling 声明的独立消费
 
 [CT175](../CT175_PROJECTION_HANDLING_CONTENT.md)补 Data Handling Authority 原生候选与

@@ -2,7 +2,7 @@
 
 This B03 candidate checks exact references, immutable content candidate bytes and
 untrusted current-read observations. It neither issues nor authenticates a Grant and has no source service,
-storage, network fetch or business consumer. The [plan](../../../../plans/CT175_PROJECTION_HANDLING_CONTENT.md)
+storage, network fetch or business consumer. The [plan](../../../../plans/CT176_PROJECTION_READ_AUTHORIZATION_CONTENT.md)
 and [source obligations](../../../../plans/contract_foundation/SOURCE_INPUTS.md) keep
 the remaining work separate. The public local functions are `encode`, `decode` and
 `assess`, `content_ref`, `proposal_ref` and `authorization_content_ref` in grant_read.py. They consume bytes/dictionaries, never locator paths.
@@ -858,10 +858,74 @@ expectations, bases and parent native source inventory, same-version forks rejec
 All results retain unverified/unresolved assurance and the original seven proof
 obligations. Matching bodies do not prove lawful Handling access, authentic issuance,
 current policy/classification/predicates, complete source closure, or actual allowed
-Handling. Final read OAD native operation/target/Handling content and its independently
-lawful current read remain later work. This offline preflight must not fetch or release
+Handling. The final read OAD declaration below additionally binds operation/target/Handling;
+its independently lawful current read remains unproved. This offline preflight must not fetch or release
 real protected content. Original schema/wire budget, Environment/r29 and the open
 C2/U2/C3 and Application maturity boundaries remain unchanged.
+
+## Single-target final read authorization declaration
+
+`ProjectionReadAuthorizationContent` carries canonical unissued BP03
+OperationAuthorizationDecision content with exact versioned identity, native request,
+authorized/denied/unresolved and reason. Its external Ref/Digest hashes the complete
+content bytes; there is no self Digest or inspection query/basis hash in the body.
+`payload_digest` is the separately declared original operation-request payload Digest,
+not the decision's content Digest and not a hash synthesized from the later inspector.
+Its original bytes and provenance are not proved by this candidate.
+
+The finite request selects read operation, one exact original projection target,
+actor/full lineage, purpose, representation, destination/environment, exact Handling,
+and operation boundary. This profile explicitly binds the existing WorkOrder/parent
+Run and its parent Grant chain, never the future child Grant. Those identities and
+refs are consistency inputs; their currentness, applicability and reduction semantics
+remain unproved. An existing parent chain, creation proposal or parent-spawn OAD does
+not supply protected-read permission. The final read OAD must be distinct from the
+parent-spawn OAD; same-version forks also reject.
+
+Actor source, capability Port/Profile, lifecycle/policy/authorization sources, original
+source cut, time/use, idempotency and expected-current predecessor are mandatory known
+declarations or explicit gaps. There is no OAD first-issuance/absence or key/head protocol.
+Time and use reuse the fixed TimeWindow/UseLimit codecs and independent ValueCandidate
+source declarations; a source_encoding tag cannot select a parser. Canonical payload
+Digests, calendar ordering and integer limits are checked; clock/use counters and
+contraction against actual current upstream bounds are not. Original source-cut codec
+and locator bind the parent native declaration when known. Unknown/null cut knowledge
+stays unknown; projection observation cuts cannot become original operation-source cuts.
+
+`ProjectionReadAuthorizationExpectation` independently fixes role, exact projection
+read-query Digest, final OAD Ref and complete expected native request. Known caller/
+actor/lineage/parent/Grant/target/Handling/access bindings are checked even when read or
+native partners are absent. Native-reachable selections/cuts and original source
+inventory also check known conflicts before an unrelated native gap can return.
+Request comparison visits every known dimension, and neither an expectation gap nor
+an unselected cut field is filled by the body's knowledge. Two single-target
+expectations selecting the same exact OAD Ref cannot make conflicting known requests.
+
+`assess(..., projection_read_authorization_contents={role: canonical_bytes, ...},
+projection_read_authorization_expectations=[canonical_bytes, ...])` accepts only the
+two known role keys, 64 KiB per body and 128 KiB per collection. None/empty body map is
+absence. The existing two-role expectation parser enforces bytes, limits and duplicate
+role rejection. Original Grant/parent OAD/read/basis and Handling guards precede each
+role's new native body parser. Missing content/expectation/required knowledge and
+declared unresolved stop that role's projection body/cut; another complete role still
+checks its bad bytes. Declared denial only conservatively blocks the local candidate.
+Complete matching declared authorized content continues offline byte consistency only.
+
+Sharing a read OAD Ref in bare caller bases is not globally illegal and remains
+unresolved without supporting content. This profile does not invent a batch operation
+or composite target: supplied single-target content that points at one projection
+cannot cover the other projection. One Handling may still cover both targets with
+two matching single-target decisions. Exact native bytes decode once per call, with
+transient reuse only; no request, authority or current knowledge survives a call.
+
+All complete matches retain unverified/unresolved assurance and the original seven
+proof obligations. Projection reported current/read permission is not an observation
+of the final OAD's own current source. OAD head/key/own cut/reader trust/source-service
+protocol remains unselected; capability-Grant keys/ancestor heads cannot be borrowed.
+Real Handling and OAD issuance/authentication/currentness, independent lawful source
+reads and action-boundary ordering remain required. No fetch or content release is
+implemented. Original Environment/r29 and the open C2/U2/C3 and Application boundaries
+are unchanged.
 
 ## Own-cut and current knowledge candidate
 

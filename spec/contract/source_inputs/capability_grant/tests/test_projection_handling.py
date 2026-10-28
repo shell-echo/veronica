@@ -3,7 +3,7 @@ import copy
 import unittest
 from unittest.mock import patch
 from fixtures import c, source, identity
-from projection_read_fixtures import HANDLING, HANDLING_EXPECTATION, ACCESS, shared_handling
+from projection_read_fixtures import HANDLING, HANDLING_EXPECTATION, ACCESS, shared_handling, install_read_authorizations
 from test_commercial_projection_read import bundle, read, access, PROTECTED, ROLES
 from test_issuer_status import GAP, select_oad
 from test_grant_values import bundle as initial_value_bundle, expectation as initial_value_expectation
@@ -23,6 +23,8 @@ def select(f, role, change, *, same_request=False):
     if same_request:f['handling_expectations'][role]['request']=copy.deepcopy(value['request'])
     f['projection_access_raws']=[c.encode(v,ACCESS) for v in f['projection_access_bases'].values()]
     f['handling_expectation_raws']=[c.encode(v,HANDLING_EXPECTATION) for v in f['handling_expectations'].values()]
+    install_read_authorizations(f)
+    f['projection_access_raws']=[c.encode(v,ACCESS) for v in f['projection_access_bases'].values()]
     return f
 
 
@@ -197,7 +199,8 @@ class ProjectionHandlingTests(unittest.TestCase):
     def test_known_native_source_conflict_checks_expectation_without_basis_or_read(self):
         f=bundle();raws=expected(f,ROLES[0],lambda v:v['request']['coverage'][0]['source']['identity'].update(local_identity='wrong-native-source'))
         with self.assertRaisesRegex(c.Rejection,'handling-native-source-binding'):
-            read(f,projection_handling_expectations=raws,projection_read_access_bases=(),projection_read_queries=(),projection_reads=())
+            read(f,projection_handling_expectations=raws,projection_read_access_bases=(),projection_read_queries=(),projection_reads=(),
+                 projection_read_authorization_expectations=())
 
     def test_each_classification_reference_and_output_is_bound_to_independent_expectation(self):
         f=bundle()

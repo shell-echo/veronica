@@ -1,12 +1,65 @@
 """Explicit independent caller read choices, fixed before source payload mutations."""
 import copy
-from fixtures import c, source, identity
+import json
+import re
+from functools import lru_cache
+from fixtures import c, source, identity, bound
 
 QUERY = 'CommercialProjectionReadQuery'
 REPORT = 'CommercialProjectionReadCandidate'
 ACCESS = 'ProjectionReadAccessBasis'
 HANDLING = 'ProjectionHandlingContent'
 HANDLING_EXPECTATION = 'ProjectionHandlingExpectation'
+READ_AUTHORIZATION = 'ProjectionReadAuthorizationContent'
+READ_AUTHORIZATION_EXPECTATION = 'ProjectionReadAuthorizationExpectation'
+
+
+@lru_cache(maxsize=32)
+def _read_authorization_template(role, choices_raw):
+    # Only immutable, explicitly selected fixture inputs are memoized, never reads.
+    choices=json.loads(choices_raw);basis=choices['basis']
+    own=dict(identity('OperationAuthorizationDecision','original-projection-read-'+role),revision='read-decision-rev')
+    scope={k:copy.deepcopy(basis[k]) for k in ('actor','purpose','representation','destination','environment')}
+    operation_payload=dict(operation='read',target=copy.deepcopy(basis['source']),handling=copy.deepcopy(basis['handling']),**scope)
+    request=dict(operation='read',lineage=copy.deepcopy(basis['actor']['lineage']),**scope,
+        workorder=choices['workorder'],agent_run=choices['parent'],grants=choices['grants'],target=copy.deepcopy(basis['source']),
+        handling=copy.deepcopy(basis['handling']),operation_boundary='original-projection-read-boundary',source_cut=choices['cut'],
+        sources={k:([source('fixture-original-read-'+k,'original-read-'+k)] if k.endswith('_inputs') else
+                     source('fixture-original-read-'+k,'original-read-'+k)) for k in
+                 ('actor_source','capability_port','capability_profile','lifecycle_inputs','policy_inputs','authorization_inputs')},
+        bounds=dict(time=bound('original-read-time',dict(not_before='2026-01-01T00:00:00Z',not_after='2027-01-01T00:00:00Z')),
+                    use=bound('original-read-use',dict(maximum_uses=1))),
+        idempotency_identity='original-read-idempotency-'+role,payload_digest=c.digest(c.common.canonical_json(operation_payload)),
+        expected_current_predecessor=dict(type='OperationAuthorizationDecision',authority='BP03 Authorization Authority',
+            identity=dict(own,revision='read-predecessor-rev'),digest=c.digest(b'original read predecessor')))
+    value=dict(encoding='veronica-projection-read-authorization-content-jcs-v1',type='OperationAuthorizationDecision',
+        authority='BP03 Authorization Authority',identity=own,request=request,outcome='authorized',reason='offline-final-read-authorization')
+    raw=c.encode(value,READ_AUTHORIZATION);ref=c.native.content_reference(value,raw,c)
+    expectation=dict(encoding='veronica-projection-read-authorization-expectation-jcs-v1',role=role,
+        read_query_digest=basis['read_query_digest'],requested=copy.deepcopy(ref),request=copy.deepcopy(request))
+    return value,raw,ref,expectation,c.encode(expectation,READ_AUTHORIZATION_EXPECTATION)
+
+
+def install_read_authorizations(f):
+    """Fix independent fixture choices before mutations; return isolated templates."""
+    bodies,expectations,raws,expected_raws={},{},{},[]
+    for role,basis in f['projection_access_bases'].items():
+        profile=c.commercial.GRANT if role=='commercial_grant' else c.commercial.STATUS
+        native_cuts=f['ac']['source_cuts']
+        cuts=[] if c.native.is_gap(native_cuts) else [v for v in native_cuts if v['source']==basis['source']
+                and v['encoding']==profile['cut_encoding'] and type(v['locator']) is str and re.fullmatch(r'sha256:[0-9a-f]{64}',v['locator'])]
+        if not cuts:
+            original_raw=f.get('ccraw' if role=='commercial_grant' else 'straw')
+            if original_raw is not None:
+                cuts=[dict(source=copy.deepcopy(basis['source']),encoding=profile['cut_encoding'],locator=c.digest(original_raw))]
+        selected={k:basis[k] for k in ('source','actor','purpose','representation','destination','environment','handling','read_query_digest')}
+        choices=dict(basis=selected,workorder=f['q']['key']['workorder'],parent=f['bodies'][-1]['direct_parent'],
+                     grants=f['bodies'][-1]['ancestors'],cut=cuts[0] if cuts else {'gap':'original typed source cut unselected'})
+        value,raw,ref,expectation,eraw=copy.deepcopy(_read_authorization_template(role,c.common.canonical_json(choices)))
+        basis['read_authorization']=copy.deepcopy(ref);bodies[role],raws[role],expectations[role]=value,raw,expectation;expected_raws.append(eraw)
+    f.update(read_authorization_bodies=bodies,read_authorization_raws=raws,read_authorization_expectations=expectations,
+             read_authorization_expectation_raws=expected_raws)
+    return f
 
 
 def install_handling(f):
@@ -60,6 +113,7 @@ def shared_handling(f):
         f['handling_bodies'][role]=copy.deepcopy(body);f['handling_raws'][role]=raw
         f['handling_expectations'][role].update(requested=copy.deepcopy(ref),request=copy.deepcopy(body['request']))
     f['handling_expectation_raws']=[c.encode(v,HANDLING_EXPECTATION) for v in f['handling_expectations'].values()]
+    install_read_authorizations(f)
     f['projection_access_raws']=[c.encode(v,ACCESS) for v in f['projection_access_bases'].values()]
     return f
 
@@ -94,7 +148,6 @@ def install(f):
         access_bases[role] = dict(encoding='veronica-projection-read-access-basis-jcs-v1', role=role,
             read_query_digest=c.digest(raw), source=copy.deepcopy(selected[role]), actor=copy.deepcopy(request['context']['reader']),
             phase='protected_source_read', purpose=request['context']['purpose'], **copy.deepcopy(request['access']),
-            read_authorization=source('OperationAuthorizationDecision','independent-final-read-oad-'+role,'BP03 Authorization Authority'),
             authentication_sources={k:source('fixture-original-authentication-source','original-'+k+'-'+role) for k in
                                     ('reader','handling_issuer','authorization_issuer','source_issuer')})
     f.update(projection_queries=requests, projection_reports=reports,
@@ -102,5 +155,6 @@ def install(f):
              projection_read_raws=[c.encode(x, REPORT) for x in reports.values()],
              projection_access_bases=access_bases)
     install_handling(f)
+    install_read_authorizations(f)
     f['projection_access_raws']=[c.encode(x, ACCESS) for x in access_bases.values()]
     return f

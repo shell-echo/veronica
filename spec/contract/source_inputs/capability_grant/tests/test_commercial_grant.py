@@ -4,6 +4,7 @@ import unittest
 from unittest.mock import patch
 from fixtures import c, source, identity
 from test_spawn_authorization_content import content_bundle, expected_inventory, read as native_read, seal
+from projection_read_fixtures import install as install_projection_reads
 
 CONTENT, CUT, EXPECTATION = c.commercial.CONTENT, c.commercial.CUT, c.commercial.EXPECTATION
 GAP = {'gap': 'independent required input unknown'}
@@ -37,11 +38,12 @@ def bundle(kind='child', *, projection_change=None):
         requested=copy.deepcopy(selected), lineage=copy.deepcopy(lineage), issuer_source=copy.deepcopy(projection['issuer_source']),
         applicability_inputs=copy.deepcopy(projection['applicability_inputs']), original_cut=copy.deepcopy(cut))
     f.update(cg=projection, cgraw=raw, cc=cut, ccraw=cut_raw, ce=expectation, ceraw=c.encode(expectation, EXPECTATION))
-    return f
+    return install_projection_reads(f)
 
 
 def read(f, **changes):
-    args=dict(commercial_grant_content=f['cgraw'], commercial_grant_cut=f['ccraw'], commercial_grant_expectation=f['ceraw'])
+    args=dict(commercial_grant_content=f['cgraw'], commercial_grant_cut=f['ccraw'], commercial_grant_expectation=f['ceraw'],
+              projection_read_queries=f['projection_query_raws'], projection_reads=f['projection_read_raws'])
     args.update(changes)
     return native_read(f, **args)
 
@@ -54,7 +56,7 @@ def change_oad(f, mutate):
     f['eraw']=c.encode(f['e'],'SpawnAuthorizationExpectation')
     f['ce'].update(authorization=copy.deepcopy(f['e']['requested']), grant_request_digest=c.digest(c.encode(f['q'], 'GrantReadQuery')))
     f['ceraw']=c.encode(f['ce'], EXPECTATION)
-    return f
+    return install_projection_reads(f)
 
 
 class CommercialGrantTests(unittest.TestCase):

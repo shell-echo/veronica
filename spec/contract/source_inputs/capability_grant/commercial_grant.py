@@ -107,12 +107,20 @@ def _cut_binding(cut, authorization, c, profile):
     return False
 
 
+def intent_bindings(expectation, c):
+    if expectation is None:
+        return []
+    cut = expectation['original_cut']
+    return [expectation] if c.native.is_gap(cut) else [expectation, cut]
+
+
 def bind(authorization, content_raw, cut_raw, expectation, c, *, profile=GRANT):
     # Each offline source candidate is reached only after the native OAD guards.
     content = c.decode(content_raw, profile['content']) if content_raw is not None else None
     cut = c.decode(cut_raw, profile['cut']) if cut_raw is not None else None
-    expected_cut = None if expectation is None or c.native.is_gap(expectation['original_cut']) else expectation['original_cut']
-    bindings = [x for x in (content, cut, expectation, expected_cut) if x is not None]
+    intent = intent_bindings(expectation, c)
+    expected_cut = intent[1] if len(intent) == 2 else None
+    bindings = [x for x in (content, cut) if x is not None] + intent
     selected = authorization['request']['sources'][profile['slot']]
     prefix = profile['prefix']
     gap = False

@@ -11,7 +11,7 @@ from test_spawn_authorization_read import authorization_bundle,rebind_outer,refr
 REQUEST='SpawnAuthorizationRequest'
 CONTENT='SpawnAuthorizationContent'
 EXPECTATION='SpawnAuthorizationExpectation'
-FINAL='missing-commercial-grant-content'
+FINAL='missing-commercial-grant-projection-read-query'
 BP03='BP03 Authorization Authority'
 
 

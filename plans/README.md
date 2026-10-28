@@ -1,5 +1,12 @@
 # 实施切片计划索引
 
+[CT173 两商业投影独立读取与消费范围](CT173_COMMERCIAL_PROJECTION_READ.md)
+`in_progress / commercial-projection-read`：选两角色独立query/read/current-applicability
+候选、原reader/OAD scope及精确projection绑定，负面未知守对应内容解析；不造
+projection head/key或BA issuer-current，原Env保r29，真实read/认证/闭包/spawn开放。
+当前/新50文件无Git各203定向通过（40新read+原163），246未变方法复用，
+未称449全量；103保留输入、原schema/原wire预算和完整r30/admitted工具前后保持。精确双审与交付待完成。
+
 [CT172 issuer status投影与商业Grant联核](CT172_ISSUER_STATUS_PROJECTION.md)
 `accepted / issuer-status-projection-baseline`：选独立status原生投影、BA原status/source预期、
 原声明cut及与商业投影同issuer/原Grant/lineage联核。无status枚举/head/current/

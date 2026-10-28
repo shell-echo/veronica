@@ -2,7 +2,7 @@
 
 This B03 candidate checks exact references, immutable content candidate bytes and
 untrusted current-read observations. It neither issues nor authenticates a Grant and has no source service,
-storage, network fetch or business consumer. The [plan](../../../../plans/CT172_ISSUER_STATUS_PROJECTION.md)
+storage, network fetch or business consumer. The [plan](../../../../plans/CT173_COMMERCIAL_PROJECTION_READ.md)
 and [source obligations](../../../../plans/contract_foundation/SOURCE_INPUTS.md) keep
 the remaining work separate. The public local functions are `encode`, `decode` and
 `assess`, `content_ref`, `proposal_ref` and `authorization_content_ref` in grant_read.py. They consume bytes/dictionaries, never locator paths.
@@ -498,8 +498,9 @@ Missing content/expectation yields a named unresolved reason. Required source/va
 predecessor/cut/expected-Digest gaps or unversioned unselected source knowledge remain
 unresolved. With full independent byte/scope/inventory binding and no declared gap,
 a native denied outcome blocks only this unverified local candidate; native unresolved
-stays unresolved. Matching authorized proceeds to the commercial projection profile below; without
-its native bytes it yields missing-commercial-grant-content. No usable/authenticated/authorized flag exists.
+stays unresolved. Matching authorized first requires the independent projection read profile below;
+a missing first query yields missing-commercial-grant-projection-read-query. No
+usable/authenticated/authorized flag exists.
 Actual original-source authentication, complete source semantics/required closure,
 current lawful reads/handling and effect-boundary authorization/ordering remain open.
 
@@ -549,7 +550,8 @@ unknown or gapped OAD inputs, or native denied/unresolved, do not parse new proj
 or cut payloads. These supplied bytes are offline candidates: no lawful commercial
 read or access grant is implied by passing the OAD read guards.
 
-At the complete native authorized-candidate frontier, every supplied projection/cut
+After the complete native authorized-candidate frontier and this role's independent
+reported-allowed/current projection read guard below, every supplied projection/cut
 checks its known bindings even if a partner is absent. Projection bytes bind the
 exact original OAD source Ref/Digest; lineage, BA issuer, original source identity,
 revision/payload Digest and four applicability Refs compare with the independent
@@ -618,8 +620,10 @@ scope/request/inventory negative, unknown and required-gap guards remain before
 both projection/cut payload decoders. Supplied offline bytes do not establish lawful
 commercial or status source access.
 
-At the complete native OAD authorized-candidate frontier, every supplied source body,
-cut and expectation is checked even when a commercial partner is missing. Each source
+After the native OAD authorized-candidate frontier, every supplied source body/cut
+with its own complete reported-allowed/current projection read guard below is checked
+even when a commercial partner is missing. Caller expectations remain independently
+checkable intent when protected body/cut parsing is stopped. Each source
 profile independently binds exact Ref/Digest, lineage, original sources, four
 applicability expectations and original cut declaration. Every known commercial/status
 carrier pair also compares the shared issuer_source and lineage. Known original status
@@ -642,6 +646,79 @@ current reads, source cut/ordering services, required/transitive closure, other 
 sources, contraction/time/use and actual spawn remain unproved. Projection reasons
 that claim recent or current observation cannot restore a revoked BA grant. Original
 Environment/r29, parent eligibility, C2/U2/C3 overall and C4–C7/Application stay open.
+
+## Independent protected projection-read candidates
+
+`CommercialProjectionReadQuery` and `CommercialProjectionReadCandidate` are one
+fixed two-role profile for `commercial_grant` and `issuer_status`. Each role has its
+own independent request, report and opaque read-observation cut. A report is claimed
+BP03 admission-role projection knowledge only. It neither reports BA issuer-current
+nor implements the original source service, permission/handling verifier or a
+projection head/key/slot protocol. Passing both roles is no atomic source snapshot.
+
+The caller-supplied scope binds the complete outer GrantQuery Digest, selected OAD
+Ref, the canonical CT169 OAD read-scope Digest, exact original context, independently
+selected commercial/status projection Refs and original BA Grant issuer_source.
+The OAD scope hash preserves its full actor/lineage, existing WO/root/parent/chain,
+planned child/proposal/basis and consumer bindings by reusing the existing fixed
+scope algorithm. It is not a new OAD upstream payload. `requested` equals the
+selection for `role`; context is exactly the original protected-source-read context,
+and its BA lineage equals issuer_source. Known caller projection expectations bind
+the same refs/lineage/original Grant. No body builds missing requests or observations.
+
+Reports copy the exact scope, bind the full canonical role-query Digest, and state
+read_access, reported projection current-applicability, explicit gaps and cut/null.
+Known reported_current/noncurrent requires reported_allowed access and a cut. Denied
+or unknown access has no cut. unknown/unavailable/damaged/conflicting currentness
+never selects a head or a winner. Each cut binds its own role, exact requested Ref,
+full projection-read-scope Digest and opaque token under encoding
+`veronica-bp03-commercial-projection-read-cut-v1`. It is separate from CT171/172
+original declared cut candidates, Grant current cuts and OAD read cuts. It grants
+no read permission, current truth, cross-owner ordering, one-use admission or fence.
+
+`assess(..., projection_read_queries=[canonical_bytes, ...],
+projection_reads=[canonical_bytes, ...])` accepts at most two of each and 128 KiB per
+collection, retaining the 64 KiB wire budget per carrier. Duplicate roles reject;
+collection order cannot choose topology or current authority. Every supplied query
+and report checks caller context, GrantQuery, known OAD scopes/basis and known source
+expectations before returning a missing-partner reason. Same-role request/report
+scope and request Digest match exactly. Cross-role source choices and original Grant
+bindings also agree even when queries or payload expectations are missing. Metadata
+is compared once decoded; there is no source/current/authority cache.
+
+Original Grant and OAD read/native negative, unknown or required-gap guards remain.
+Reachable native OAD contents additionally compare the two original source slots
+with each supplied read scope; explicit gaps are never filled. At the complete native
+authorized-candidate frontier each role separately requires its independent query and
+report. Missing, unknown or gapped read knowledge stops that role's protected source
+body/cut decoder. Reported denial or noncurrentness conservatively blocks only the
+unverified local candidate after full independent scope binding. A report alone
+cannot apply a negative without its role query.
+
+Another role that reports allowed/current still checks its supplied source bytes
+and original cuts. Its known error cannot hide behind a missing/unknown/denied role.
+Caller expectations and their expected original cuts remain safe independent intent,
+so the known cross-source comparisons persist even when payload parsing is stopped.
+All known source carriers also match the independent read scope's original BA Grant
+and lineage. Parent/OAD negatives retain precedence. Full source content binding with
+both reported allowed/current observations still returns the unchanged unresolved
+source-authentication/currentness frontier and original seven proof obligations.
+Each of the four read carriers and six original source carriers decodes once.
+
+The new fixed reader schema is a separate owned local resource. A static offline
+registry registers it and the byte-unchanged original protocol schema; primitive
+Context/Ref definitions are referenced locally. No wire input selects a schema or
+fetches a resource. Both schema files fit the original parser budget, so no wire
+limit was enlarged to accommodate static schema growth. Generic JSON/RFC8785 and
+existing scope/compare mechanisms are reused rather than copied.
+
+Real protected reader authentication, lawful handling/read, both projection services,
+BA issuer-current/status semantics, source authentication, required/transitive closure
+and actual effect-boundary ordering remain unproved. A protected_source_read intent
+cannot stand in for spawn consumption or restore revoked rights. New read requests
+and reports are forbidden original upstream wrappers; their OAD/caller hashes never
+enter original projection bodies or original cut candidates. Original Environment/r29,
+parent eligibility, actual spawn and C2/U2/C3/C4–C7/Application remain open.
 
 ## Own-cut and current knowledge candidate
 

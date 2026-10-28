@@ -6,7 +6,8 @@ TRANSPORT = ('GrantRef', 'GrantContent', 'TimeWindow', 'UseLimit', 'GrantValueEx
              'ParentReadCandidate', 'SpawnAuthorizationReadQuery', 'SpawnAuthorizationReadCandidate',
              'SpawnAuthorizationExpectation', 'CommercialGrantContent',
              'CommercialGrantSourceCut', 'CommercialGrantExpectation',
-             'CommercialGrantStatusContent', 'CommercialGrantStatusSourceCut', 'CommercialGrantStatusExpectation')
+             'CommercialGrantStatusContent', 'CommercialGrantStatusSourceCut', 'CommercialGrantStatusExpectation',
+             'CommercialProjectionReadQuery', 'CommercialProjectionReadCandidate')
 
 
 def _oad(ref, c):
@@ -138,12 +139,15 @@ def _gaps(value):
 
 def bind(query, query_raw, body, proposal, basis, reads, read_result, content_raw, expectation_raw, c, *,
          commercial_content_raw=None, commercial_cut_raw=None, commercial_expectation_raw=None,
-         status_content_raw=None, status_cut_raw=None, status_expectation_raw=None):
+         status_content_raw=None, status_cut_raw=None, status_expectation_raw=None,
+         projection_query_raws=(), projection_read_raws=()):
     applicable = (body['relationship'] == 'child_run' and body['creation_lineage']['kind'] == 'planned'
                   and body['derivation']['comparison'] == 'expected_absence')
     if not applicable:
         c.need(all(x is None for x in (content_raw, expectation_raw, commercial_content_raw,
-                   commercial_cut_raw, commercial_expectation_raw, status_content_raw, status_cut_raw, status_expectation_raw)), 'unexpected-authorization-native-input')
+                   commercial_cut_raw, commercial_expectation_raw, status_content_raw, status_cut_raw, status_expectation_raw))
+               and all(type(v) in (tuple, list) and not v for v in (projection_query_raws, projection_read_raws)),
+               'unexpected-authorization-native-input')
         return None
     expectation = c.decode(expectation_raw, 'SpawnAuthorizationExpectation') if expectation_raw is not None else None
     _expectation(expectation, query_raw, body, basis, reads, c)
@@ -151,6 +155,8 @@ def bind(query, query_raw, body, proposal, basis, reads, read_result, content_ra
     status_expectation = c.commercial.metadata(status_expectation_raw, query_raw, basis, reads, c, profile=c.commercial.STATUS)
     c.commercial.joint(None, [] if commercial_expectation is None else [commercial_expectation],
                        [] if status_expectation is None else [status_expectation], c)
+    projection_reads = c.projection_reader.metadata(query, query_raw, basis, reads,
+                (commercial_expectation, status_expectation), projection_query_raws, projection_read_raws, c)
     # Caller intent is safe to compare before read guards. Protected native payload is not.
     if read_result != ('unresolved', c.spawn_authorization_reader.FRONTIER):
         return None
@@ -163,6 +169,7 @@ def bind(query, query_raw, body, proposal, basis, reads, read_result, content_ra
         c.proposals._compare(ref, expected, 'authorization-native-reference-binding', c)
     c.commercial.selection(commercial_expectation, value, ref, c)
     c.commercial.selection(status_expectation, value, ref, c, profile=c.commercial.STATUS)
+    c.projection_reader.native_scope(projection_reads, value, ref, c)
     gap = c.proposals._membership(body['sources']['authorization_inputs'], [ref], 'authorization-native-source-membership', c)
     gap |= _scope(value['request'], body, proposal, reads, c)
     refs = inventory(value, c)
@@ -180,7 +187,20 @@ def bind(query, query_raw, body, proposal, basis, reads, read_result, content_ra
         return 'blocked', 'declared-spawn-authorization-denied'
     if value['outcome'] == 'unresolved':
         return 'unresolved', 'declared-spawn-authorization-unresolved'
-    commercial_result, commercial_bindings = c.commercial.bind(value, commercial_content_raw, commercial_cut_raw, commercial_expectation, c)
-    status_result, status_bindings = c.commercial.bind(value, status_content_raw, status_cut_raw, status_expectation, c, profile=c.commercial.STATUS)
-    c.commercial.joint(value, commercial_bindings, status_bindings, c)
-    return status_result if commercial_result == ('unresolved', c.commercial.FINAL) else commercial_result
+    results, bindings = [], []
+    for profile, content, cut, intent in (
+            (c.commercial.GRANT, commercial_content_raw, commercial_cut_raw, commercial_expectation),
+            (c.commercial.STATUS, status_content_raw, status_cut_raw, status_expectation)):
+        gate = c.projection_reader.assessment(projection_reads, profile['slot'])
+        if gate == c.projection_reader.FRONTIER:
+            result, known = c.commercial.bind(value, content, cut, intent, c, profile=profile)
+        else:
+            result, known = gate, c.commercial.intent_bindings(intent, c)
+        results.append(result)
+        bindings.append(known)
+    c.commercial.joint(value, *bindings, c)
+    c.projection_reader.compare_bindings(projection_reads, [v for group in bindings for v in group], c)
+    for result in results:
+        if result[0] == 'blocked':
+            return result
+    return results[1] if results[0] == ('unresolved', c.commercial.FINAL) else results[0]

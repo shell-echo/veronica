@@ -6,6 +6,18 @@
 按其原r29输入解释，不能因新C1选择而改标。r30全源分解/重定位及实际producer/
 source/current证明尚未交付，C2/U2/C3及[收口板](CONTRACT_CLOSEOUT.md)C4–C7保持开放。
 
+## r30 两投影独立读取与消费范围
+
+[CT173](../CT173_COMMERCIAL_PROJECTION_READ.md)补commercial_grant/issuer_status各自独立
+query/report，绑定原GrantQuery/context、完整OAD scope Digest、精确双projection
+选择与BA原Grant；read cut各自绑定role/requested/scope，无head/key/服务权威。
+负面未知/缺失不解析本角色body/cut，另一allowed/current角色仍核已知源内容；
+E/caller元数据与跨角色known关系不由缺伙伴盖。完整匹配仍unverified/unresolved。
+原schema字节不改，新增schema固定本地registry并复用原Ref/Context，无wire扩限。
+真实read/handling/认证/BA issuer-current/required闭包/消费和spawn未证，原Env/r29
+与C2/U2/C3整体保持开放。当前/新50文件无Git各203定向通过（40新read+原163），246未变方法复用，
+未称449全量；103保留输入、原schema/原wire预算和完整r30/admitted工具前后保持。精确双审待完成。
+
 ## r30 issuer status原生投影与联合来源
 
 [CT172](../CT172_ISSUER_STATUS_PROJECTION.md)补OAD issuer_status的独立ExecutionGrantStatusSnapshot

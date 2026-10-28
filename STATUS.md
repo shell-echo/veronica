@@ -1,5 +1,12 @@
 # Veronica 项目状态
 
+[CT173 两商业投影独立读取与消费范围](plans/CT173_COMMERCIAL_PROJECTION_READ.md)
+`in_progress / commercial-projection-read`：两角色独立query/read及原context/OAD scope/
+projection Ref绑定已接，负面未知守各自payload解析、已知跨角色冲突不盖；静态
+原cut与read cut分离，无projection head/key/真实BA current，原Env/r29和C2/U2/C3
+整体保持开放。当前/新50文件无Git各203定向通过（40新read+原163），246未变方法复用，
+未称449全量；103保留输入、原schema/原wire预算和完整r30/admitted工具前后保持。精确双审与交付待完成。
+
 [CT172 issuer status投影与商业Grant联核](plans/CT172_ISSUER_STATUS_PROJECTION.md)
 `accepted / issuer-status-projection-baseline`：status原生投影、独立BA status/source预期与
 原cut已接两profile联合issuer/原Grant/lineage比较；不造status枚举/head/current，

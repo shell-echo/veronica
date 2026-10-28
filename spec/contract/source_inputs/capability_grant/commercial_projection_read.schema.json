@@ -1,0 +1,180 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:veronica:commercial-projection-read:unissued:v1",
+  "$defs": {
+    "CommercialProjectionReadScope": {
+      "type": "object",
+      "properties": {
+        "authority": {
+          "const": "BP03 Authorization Authority"
+        },
+        "authorization": {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/SourceRefCandidate"
+        },
+        "authorization_scope_digest": {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Digest"
+        },
+        "grant_request_digest": {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Digest"
+        },
+        "context": {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Context"
+        },
+        "selections": {
+          "type": "object",
+          "properties": {
+            "commercial_grant": {
+              "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/SourceRefCandidate"
+            },
+            "issuer_status": {
+              "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/SourceRefCandidate"
+            }
+          },
+          "required": [
+            "commercial_grant",
+            "issuer_status"
+          ],
+          "additionalProperties": false
+        },
+        "issuer_source": {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/CommercialIssuerSource"
+        },
+        "role": {
+          "enum": [
+            "commercial_grant",
+            "issuer_status"
+          ]
+        },
+        "requested": {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/SourceRefCandidate"
+        }
+      },
+      "required": [
+        "authority",
+        "authorization",
+        "authorization_scope_digest",
+        "grant_request_digest",
+        "context",
+        "selections",
+        "issuer_source",
+        "role",
+        "requested"
+      ]
+    },
+    "CommercialProjectionReadCut": {
+      "type": "object",
+      "properties": {
+        "encoding": {
+          "const": "veronica-bp03-commercial-projection-read-cut-v1"
+        },
+        "authority": {
+          "const": "BP03 Authorization Authority"
+        },
+        "role": {
+          "enum": [
+            "commercial_grant",
+            "issuer_status"
+          ]
+        },
+        "requested": {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/SourceRefCandidate"
+        },
+        "scope_digest": {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Digest"
+        },
+        "token": {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Token"
+        }
+      },
+      "required": [
+        "encoding",
+        "authority",
+        "role",
+        "requested",
+        "scope_digest",
+        "token"
+      ],
+      "additionalProperties": false
+    },
+    "CommercialProjectionReadQuery": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/CommercialProjectionReadScope"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "encoding": {
+              "const": "veronica-bp03-commercial-projection-read-query-jcs-v1"
+            }
+          },
+          "required": [
+            "encoding"
+          ]
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "CommercialProjectionReadCandidate": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/CommercialProjectionReadScope"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "encoding": {
+              "const": "veronica-bp03-commercial-projection-read-candidate-jcs-v1"
+            },
+            "request_digest": {
+              "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Digest"
+            },
+            "read_access": {
+              "enum": [
+                "reported_allowed",
+                "denied",
+                "unknown"
+              ]
+            },
+            "currentness": {
+              "enum": [
+                "reported_current",
+                "reported_noncurrent",
+                "unknown",
+                "unavailable",
+                "damaged",
+                "conflicting"
+              ]
+            },
+            "cut": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/CommercialProjectionReadCut"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "gaps": {
+              "type": "array",
+              "items": {
+                "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Text"
+              },
+              "maxItems": 16
+            }
+          },
+          "required": [
+            "encoding",
+            "request_digest",
+            "read_access",
+            "currentness",
+            "cut",
+            "gaps"
+          ]
+        }
+      ],
+      "unevaluatedProperties": false
+    }
+  }
+}

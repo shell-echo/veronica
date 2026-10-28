@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[当前开发基线集成到 main](REPOSITORY_MAIN_INTEGRATION.md)
+`in_progress / repository-main-integration`：本轮已明确授权 Agent 处理合并；先核
+精确候选、检查与祖先关系，再保留历史集成、同步两个 checkout 并清理旧开发分支。
+只更新 Repository 入口/状态，CT179 身份发行及领域开放义务保持。
+
 [本地验证产物与 Git 分支整理](REPOSITORY_LOCAL_CLEANUP.md)
 `accepted / repository-local-cleanup`：137 个旧 checks 目录归档验证后收拢，占用约
 4.4G→1.0G；两个已包含的 CT71 本地分支删除，旧 handoff 转远端归档 tag，两份

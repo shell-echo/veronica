@@ -2,7 +2,7 @@
 
 ## 状态与授权边界
 
-`in_progress / oad-source-preissuance-proposal`。所有者同意继续 CT178 的独立 Blueprint
+`accepted / oad-source-preissuance-proposal-reviewed`。所有者同意继续 CT178 的独立 Blueprint
 候选后继，并沿用验证、独立双审、提交推送及实际远端核验授权。现完整 accepted
 r30 的 [ADR-BP00-008-R4 第8条](../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0030/DECISIONS.md#adr-bp00-008-generic-standalone-successor-snapshot-protocol)
 要求先冻结精确身份/协议/成员/写入路径的非权威提案，零 blocker/major/minor 审查
@@ -90,7 +90,7 @@ source owner替代/完整Handling闭包缺失或 cut伪作未来effect证明时�
 56受测文件/107保护输入SHA保持，旧STATUS尾部未变。原377+377定向及246方法
 证据复用，不宣称新跑623全量。文本反例只核发行提案身份/协议/成员/路径及未发行
 声明，不是后继包integrity、来源认证或服务场景测试。新包/后继计划未创建，
-身份未发行；精确提案交独立双审，结果与最终状态复核尚待记录。
+身份未发行；精确提案双审已完成，结果见下，最终七状态精确复核另行执行。
 
 ## 集中返修一：受控读取的完整前置
 
@@ -103,3 +103,15 @@ exact Handling与完整分类/原谓词闭包、OAD自身current处置；缺项�
 
 返修后当前/无Git提案正例及各12文本反例重新通过；八路径/链接/编码与56/107输入
 保持检查通过。仅语义措辞改变，r30和工具前后验证证据继续有效，未重跑组件全量。
+
+## 交付结论与后继
+
+返修新精确proposal已获未参与设计/写入的两名reviewer独立只读复审，各P1/P2/P3
+与blocker/major/minor均0/0/0，原P3已闭，累计集中返修一轮。冻结一份实质提案，
+本次仅七状态页收口；提案交付accepted，owner身份发行仍pending。没有激活
+任何后继路径，没有新包、正式接受或C1/Contract/runtime信任变动。最终七状态
+精确复核、非force推送和实际远端核对分别执行；原checks保留。
+
+恢复条件：owner对已审r31、ADR-BP03-001-R3、ADR-BP03R2-001-R2和本文链接提案
+的exact24路径另行发行。之后先索引CT180候选计划再写包；发行不是正式接受。
+未达发行条件前真实读取仍blocked，不追加reported层或代造权威，C2/U2/C3保持。

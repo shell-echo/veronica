@@ -1,12 +1,13 @@
 # Veronica 项目状态
 
 [CT179 OAD 来源读取发行前提案](plans/CT179_OAD_SOURCE_BLUEPRINT_PROPOSAL.md)
-`in_progress / oad-source-preissuance-proposal`：准备[精确提案](plans/contract_foundation/OAD_SOURCE_BLUEPRINT_PROPOSAL.md)
-供BP00-008-R4第8条独立零问题审查，之后须owner另行发行拟议r31/两个ADR及24路径。
-当前未发行/未建新包，不接受/重选C1，真实读取仍blocked。当前/新无Git提案正例
-及各12文本变异反例通过，完整r30/工具前后保持，56受测文件/107保护输入未改；
-原377+377/246证据复用，非新跑623全量。尚无新包可验，不作真实服务证明；
-独立双审及Git交付待完成。
+`accepted / oad-source-preissuance-proposal-reviewed`：[精确提案](plans/contract_foundation/OAD_SOURCE_BLUEPRINT_PROPOSAL.md)
+已审，按BP00-008-R4第8条仍待owner另行发行拟议r31/两个ADR及24路径。当前未发行/
+未建新包，不接受/重选C1，真实读取仍blocked。当前/无Git提案正例及各12文本反例
+通过，完整r30/工具前后证据保持，56受测文件/107保护输入未改；原377+377/246
+复用，非新跑623全量或真实服务。集中一轮关闭充分性表述P3，两路独立复审各
+P1/P2/P3及blocker/major/minor均0/0/0；一实质冻结/七状态收口。此accepted只接受
+Repository提案交付，身份发行、新候选及正式接受仍待；最终精确复核/Git同步分别核对。
 
 [CT178 最终 read OAD 来源权威缺口](plans/CT178_OAD_SOURCE_AUTHORITY_GAPS.md)
 `accepted / oad-source-authority-gap-assessment-baseline`：已核BP03 issuer/current义务已定，但

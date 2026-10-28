@@ -1,5 +1,13 @@
 # Veronica 项目状态
 
+[CT175 原生 Handling 声明内容](plans/CT175_PROJECTION_HANDLING_CONTENT.md)
+`in_progress / projection-handling-content`：已接两投影 Handling 原生候选、独立 request
+预期与各 role 解析前置；核声明分类序列/输出、谓词适用规则和完整 scope，支持
+共享 exact Handling。真实分类/谓词/registry/policy/current/认证及最终 read OAD/
+合法读取仍开放，原 Env/r29 与 C2/U2/C3 不提升。当前/新53文件无Git各289定向
+通过（47新Handling+原242），246未变方法复用、未称535全量；107输入与完整r30/
+admitted工具前后保持，主会话probe通过，精确独立双审及交付待完成。
+
 [CT174 读取Handling／最终授权的独立basis](plans/CT174_PROJECTION_READ_ACCESS_BASIS.md)
 `accepted / projection-read-access-basis-baseline`：read scope已纳表示/destination/environment，
 独立Handling/read OAD/认证来源basis已接；缺项守各role payload、父spawn OAD不作

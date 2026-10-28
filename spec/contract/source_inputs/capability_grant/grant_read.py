@@ -42,8 +42,11 @@ _commercial_spec.loader.exec_module(commercial)
 _projection_read_spec = importlib.util.spec_from_file_location('_capability_commercial_projection_read', ROOT / 'commercial_projection_read.py')
 projection_reader = importlib.util.module_from_spec(_projection_read_spec)
 _projection_read_spec.loader.exec_module(projection_reader)
+_handling_spec = importlib.util.spec_from_file_location('_capability_projection_handling', ROOT / 'projection_handling.py')
+handling = importlib.util.module_from_spec(_handling_spec)
+_handling_spec.loader.exec_module(handling)
 KINDS = ('GrantRef', 'GrantReadQuery', 'GrantReadCandidate', 'GrantContent',
-         'TimeWindow', 'UseLimit', 'GrantValueExpectation', 'ExecutionCreationProposal', 'SpawnProposalBasis', 'ParentReadQuery', 'ParentReadCandidate', 'ParentRunContent', 'SpawnAuthorizationReadQuery', 'SpawnAuthorizationReadCandidate', 'SpawnAuthorizationRequest', 'SpawnAuthorizationContent', 'SpawnAuthorizationExpectation', *commercial.KINDS, *projection_reader.KINDS)
+         'TimeWindow', 'UseLimit', 'GrantValueExpectation', 'ExecutionCreationProposal', 'SpawnProposalBasis', 'ParentReadQuery', 'ParentReadCandidate', 'ParentRunContent', 'SpawnAuthorizationReadQuery', 'SpawnAuthorizationReadCandidate', 'SpawnAuthorizationRequest', 'SpawnAuthorizationContent', 'SpawnAuthorizationExpectation', *commercial.KINDS, *projection_reader.KINDS, *handling.KINDS)
 GRANT_FOR = {'WorkOrder': 'WorkOrderCapabilityGrant', 'AgentRun': 'AgentRunCapabilityGrant'}
 
 
@@ -86,7 +89,7 @@ def _validators():
         common.Draft202012Validator.check_schema(schema)
         registry = registry.with_resource(schema['$id'], common.Resource.from_contents(schema))
     return {kind: common.Draft202012Validator(
-                {'$ref': (schemas[1] if kind in projection_reader.KINDS else schemas[0])['$id'] + '#/$defs/' + kind}, registry=registry)
+                {'$ref': (schemas[1] if kind in (*projection_reader.KINDS, *handling.KINDS) else schemas[0])['$id'] + '#/$defs/' + kind}, registry=registry)
             for kind in KINDS}
 
 
@@ -177,6 +180,8 @@ def _check(value, kind):
         parent_native.check(value, sys.modules[__name__])
     elif kind in projection_reader.KINDS:
         projection_reader.check(value, kind, sys.modules[__name__])
+    elif kind in handling.KINDS:
+        handling.check(value, kind, sys.modules[__name__])
     elif kind in commercial.KINDS:
         commercial.check(value, kind, sys.modules[__name__])
     elif kind in ('SpawnAuthorizationRequest', 'SpawnAuthorizationContent', 'SpawnAuthorizationExpectation'):
@@ -248,7 +253,8 @@ def assess(query_raw, candidate_raw=None, *, source_contents=(), value_expectati
            spawn_authorization_content=None, spawn_authorization_expectation=None,
            commercial_grant_content=None, commercial_grant_cut=None, commercial_grant_expectation=None,
            issuer_status_content=None, issuer_status_cut=None, issuer_status_expectation=None,
-           projection_read_queries=(), projection_reads=(), projection_read_access_bases=()):
+           projection_read_queries=(), projection_reads=(), projection_read_access_bases=(),
+           projection_handling_contents=None, projection_handling_expectations=()):
     """Compare against caller-supplied expected query; no source fetch or authority."""
     query = decode(query_raw, 'GrantReadQuery')
     if candidate_raw is None:
@@ -288,7 +294,8 @@ def assess(query_raw, candidate_raw=None, *, source_contents=(), value_expectati
                 status_content_raw=issuer_status_content, status_cut_raw=issuer_status_cut,
                 status_expectation_raw=issuer_status_expectation,
                 projection_query_raws=projection_read_queries, projection_read_raws=projection_reads,
-                projection_access_raws=projection_read_access_bases)
+                projection_access_raws=projection_read_access_bases,
+                handling_content_raws=projection_handling_contents, handling_expectation_raws=projection_handling_expectations)
     parent = parent_reader.bind(query, query_raw, contents[len(contents) - 1], proposal, creation_proposal,
                                 basis, spawn_basis, parent_read_query, parent_read, parent_content, sys.modules[__name__],
                                 expected_parents=parent_selections)

@@ -24,6 +24,15 @@ r29/r28/r27/r26锁。r30 Grant有限原子增量另见CT161，其他新增/重�
 C1选择不是代码迁移／内容发行；[C2原r29基线](ATOMIC_TRACE.md)保留九域原行号/ADR与各片已接受范围，r30 Grant有限增量见[CT161追溯](GRANT_DELTA_TRACE.md)，其他来源重定位与实际proof未完成。C2整体仍in_progress、U2未关闭，C3–C7仍未通过。原清理原始证据先按既有缺口分类，
 AP00只可准备Repository规划，实际输入锁仍等待合法passed ContractArtifactGate。
 
+## 当前有限 Handling 声明内容
+
+[CT175](../CT175_PROJECTION_HANDLING_CONTENT.md)接原生 Handling 候选及独立 request
+预期，核已声明分类/输出与适用谓词、精确 access scope 和原 policy/前驱；缺项
+守各 role 投影解析，共享决定仍须覆盖两源。未证明真实完整分类/谓词、Handling
+认证/current/最终 read OAD 或合法读取；原 schema/预算、Env/r29、C2/U2/C3 整体和
+Application 准入不提升。当前/新53文件无Git各289定向通过，246未变方法复用、
+未称535全量；107输入/完整r30/admitted工具前后保持，精确独立双审待完成。
+
 ## 当前有限读取access basis
 
 [CT174](../CT174_PROJECTION_READ_ACCESS_BASIS.md)接独立caller Handling/read OAD/认证来源

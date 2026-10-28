@@ -2,7 +2,7 @@
 
 This B03 candidate checks exact references, immutable content candidate bytes and
 untrusted current-read observations. It neither issues nor authenticates a Grant and has no source service,
-storage, network fetch or business consumer. The [plan](../../../../plans/CT174_PROJECTION_READ_ACCESS_BASIS.md)
+storage, network fetch or business consumer. The [plan](../../../../plans/CT175_PROJECTION_HANDLING_CONTENT.md)
 and [source obligations](../../../../plans/contract_foundation/SOURCE_INPUTS.md) keep
 the remaining work separate. The public local functions are `encode`, `decode` and
 `assess`, `content_ref`, `proposal_ref` and `authorization_content_ref` in grant_read.py. They consume bytes/dictionaries, never locator paths.
@@ -788,6 +788,75 @@ projection read. The access basis/query hashes are post-Grant inspection scope a
 never become the original Handling/OAD payload or a future child-grant authorization
 upstream. Original Environment/r29, required closure, BA issuer-current, actual source
 services and parent/spawn with C2/U2/C3/C4–C7/Application remain open.
+
+## Native Handling declaration and independent expected request
+
+`ProjectionHandlingContent` is a canonical unissued DataHandlingDecision candidate,
+owned by Data Handling Authority. Its versioned identity and complete native bytes
+form the exact external Ref/Digest selected in the access basis. The body does not
+include that external Digest or a read-query/basis hash. It contains request, the
+original allowed/denied/unresolved outcome and reason; it issues no fact.
+
+The finite request binds original actor/full lineage, read/action/purpose, native
+projection representation, destination/environment, policy, idempotency and exact
+expected-current predecessor or Gap. No Handling first-issuance/absence protocol is
+selected. One or two coverage entries select exact original commercial/status sources
+and representation. Each carries a nonempty declared ordered classification sequence
+or Gap, with exact Data Classification Authority decision Refs and bound nonempty
+DataClassRef output sequences or Gap. Duplicate sources/decisions/output Refs reject.
+The same exact classification decision Ref must declare the same known outputs across
+coverage entries, roles, expectations and bodies; a first Gap cannot hide two other
+known conflicting declarations. The original handling/classifier policies determine order; no JSON sorting or class
+label infers it. DataClassRef retains governed-open original registry identities.
+Actual registry applicability, classification content and sequence completeness are
+not established by this declaration.
+
+Privacy, lifecycle, export and content_safety each carry a Gap or an explicit
+applicability declaration with original rule Ref and predicate source sequence.
+Required sources cannot be empty. An inapplicable declaration uses empty sources and
+an explicit original rule; a missing rule remains unresolved. No caller declaration
+proves its rule or exempts a real predicate. Conversation/Memory-specific facts are
+not imposed on every read. Without original predicate content/currentness, this
+candidate cannot prove its classification-dependent coverage matches the complete
+current classification sequence. Downstream OADs, Grants and transport wrappers
+cannot supply Handling policy or predicate authority.
+
+`ProjectionHandlingExpectation` separately fixes role, exact read-query Digest,
+Handling Ref and full expected request. Production never constructs it from the body.
+Known actor/purpose/access/source/query/Handling bindings are compared before missing
+read/native partners. Native-reachable parent OAD selections also bind each expected
+role source when read/basis carriers are absent. Its known source inventory rejects
+forks before an unrelated native Gap can return. Two expectations selecting the same
+exact Handling Ref cannot declare conflicting known requests even without its body.
+Recursive request comparison visits
+every known field; one nested Gap cannot hide a different known conflict. It preserves
+source, classification and output order as independently supplied, without pretending
+to execute or authenticate the ordering policy.
+
+`assess(..., projection_handling_contents={role: canonical_bytes, ...},
+projection_handling_expectations=[canonical_bytes, ...])` accepts only the two known
+role keys, at most 64 KiB per body and 128 KiB total. None/empty map means absent.
+Expectation collections retain the existing two-role byte parser and budgets. The
+original Grant/parent OAD/native/source-read/access-basis guards run before Handling
+body decoding. Missing Handling content/expectation or any required request knowledge
+stops that role's projection body/cut parser; another complete role still validates
+supplied bad content. A declared denial conservatively blocks only the local candidate;
+a declared unresolved outcome cannot proceed. Complete matching declared allowed
+content only continues checking already supplied offline projection bytes.
+
+One exact Handling can cover both roles when all access dimensions and both sources
+match. It remains one fact, with one exact byte value; a per-call exact-bytes cache
+decodes that shared content once. Separate decisions decode once each. No current
+knowledge, request or authority cache survives a call. Across known bodies,
+expectations, bases and parent native source inventory, same-version forks reject.
+
+All results retain unverified/unresolved assurance and the original seven proof
+obligations. Matching bodies do not prove lawful Handling access, authentic issuance,
+current policy/classification/predicates, complete source closure, or actual allowed
+Handling. Final read OAD native operation/target/Handling content and its independently
+lawful current read remain later work. This offline preflight must not fetch or release
+real protected content. Original schema/wire budget, Environment/r29 and the open
+C2/U2/C3 and Application maturity boundaries remain unchanged.
 
 ## Own-cut and current knowledge candidate
 

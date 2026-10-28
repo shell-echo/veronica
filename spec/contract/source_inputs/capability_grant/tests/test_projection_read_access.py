@@ -3,7 +3,7 @@ import copy
 import unittest
 from unittest.mock import patch
 from fixtures import c, source
-from projection_read_fixtures import ACCESS, QUERY, REPORT
+from projection_read_fixtures import ACCESS, QUERY, REPORT, HANDLING_EXPECTATION, shared_handling
 from test_commercial_projection_read import bundle, read, reports, access, ROLES, SCOPE_FIELDS, PROTECTED
 from test_issuer_status import select_oad, GAP
 
@@ -23,6 +23,9 @@ def reframe(f, role, mutate):
     f['projection_query_raws'] = [c.encode(v, QUERY) for v in f['projection_queries'].values()]
     f['projection_read_raws'] = [c.encode(v, REPORT) for v in f['projection_reports'].values()]
     f['projection_access_bases'][role]['read_query_digest'] = c.digest(raw)
+    f['handling_expectations'][role]['read_query_digest'] = c.digest(raw)
+    f['handling_expectations'][role]['request'].update(**copy.deepcopy(q['access']))
+    f['handling_expectation_raws'] = [c.encode(v, HANDLING_EXPECTATION) for v in f['handling_expectations'].values()]
     f['projection_access_raws'] = [c.encode(v, ACCESS) for v in f['projection_access_bases'].values()]
     return f
 
@@ -135,7 +138,7 @@ class ProjectionReadAccessTests(unittest.TestCase):
         self.assertEqual(out.remaining_proofs, c.UNPROVEN)
 
     def test_shared_exact_handling_or_read_oad_does_not_imply_unselected_uniqueness_rule(self):
-        f = bundle();v = copy.deepcopy(f['projection_access_bases'])
+        f = shared_handling(bundle());v = copy.deepcopy(f['projection_access_bases'])
         for field in ('handling', 'read_authorization'):v[ROLES[1]][field] = copy.deepcopy(v[ROLES[0]][field])
         self.assertEqual(read(f, projection_read_access_bases=[c.encode(x, ACCESS) for x in v.values()]).reason, c.commercial.STATUS_FINAL)
 
@@ -170,7 +173,7 @@ class ProjectionReadAccessTests(unittest.TestCase):
         f = bundle();raw = bases(f, ROLES[0], lambda v:v['source'].update(digest=c.digest(b'wrong known source')))
         with self.assertRaisesRegex(c.Rejection, 'access-native-source-binding'):
             read(f, projection_read_queries=(), projection_reads=(), commercial_grant_expectation=None,
-                 issuer_status_expectation=None, projection_read_access_bases=raw)
+                 issuer_status_expectation=None, projection_read_access_bases=raw, projection_handling_expectations=())
 
     def test_exact_read_query_digest_not_a_report_or_parent_query_hash(self):
         f = bundle()

@@ -2,7 +2,7 @@
 import copy
 import unittest
 from unittest.mock import patch
-from fixtures import c, source
+from fixtures import c, source, identity
 from projection_read_fixtures import HANDLING, HANDLING_EXPECTATION, ACCESS, shared_handling
 from test_commercial_projection_read import bundle, read, access, PROTECTED, ROLES
 from test_issuer_status import GAP, select_oad
@@ -27,6 +27,25 @@ def select(f, role, change, *, same_request=False):
 
 
 class ProjectionHandlingTests(unittest.TestCase):
+    def test_class_outputs_are_identity_tuples_without_payload_fact_metadata(self):
+        value=copy.deepcopy(bundle()['handling_bodies'][ROLES[0]])
+        outputs=[identity('fixture-governed-class','class-zeta','fixture-class-namespace'),
+                 identity('fixture-governed-class','class-alpha','fixture-class-namespace')]
+        value['request']['coverage'][0]['classifications'][0]['outputs']=outputs
+        raw=c.encode(value,HANDLING)
+        self.assertEqual(c.decode(raw,HANDLING)['request']['coverage'][0]['classifications'][0]['outputs'],outputs)
+        for key in ('authority','digest','type'):
+            changed=copy.deepcopy(value);changed['request']['coverage'][0]['classifications'][0]['outputs'][0][key]='invented-fact'
+            with self.assertRaises(c.Rejection):c.encode(changed,HANDLING)
+
+    def test_class_identity_version_is_optional_not_an_immutable_source_requirement(self):
+        for revision in (None,'explicit-class-identity-version'):
+            value=copy.deepcopy(bundle()['handling_bodies'][ROLES[0]])
+            output=identity('fixture-governed-class','independently-declared','fixture-class-namespace')
+            if revision is not None:output['revision']=revision
+            value['request']['coverage'][0]['classifications'][0]['outputs']=[output]
+            self.assertEqual(c.decode(c.encode(value,HANDLING),HANDLING)['request']['coverage'][0]['classifications'][0]['outputs'],[output])
+
     def test_child_and_deep_all_matching_still_unverified_seven_proofs(self):
         for kind in ('child','grandchild'):
             out=read(bundle(kind))
@@ -185,7 +204,8 @@ class ProjectionHandlingTests(unittest.TestCase):
         for field in ('decision','outputs'):
             def change(v):
                 item=v['request']['coverage'][0]['classifications'][0]
-                ref=item[field] if field=='decision' else item[field][0];ref['identity']['local_identity']='different-original-binding'
+                value=item['decision']['identity'] if field=='decision' else item['outputs'][0]
+                value['local_identity']='different-original-binding'
             with self.assertRaisesRegex(c.Rejection,'handling-request-expectation-binding'):
                 read(f,projection_handling_expectations=expected(f,ROLES[0],change))
 

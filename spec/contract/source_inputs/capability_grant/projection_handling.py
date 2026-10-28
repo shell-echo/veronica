@@ -65,7 +65,6 @@ def _request(value, c):
                     decisions.add(key)
                 outputs = classification['outputs']
                 if not c.native.is_gap(outputs):
-                    c.need(all(r['type'] == 'DataClassRef' for r in outputs), 'handling-class-output-role')
                     encoded = [c.common.canonical_json(r) for r in outputs]
                     c.need(len(encoded) == len(set(encoded)), 'handling-duplicate-class-output')
     predecessor = value['expected_current_predecessor']

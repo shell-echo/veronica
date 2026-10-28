@@ -26,12 +26,12 @@ AP00只可准备Repository规划，实际输入锁仍等待合法passed Contract
 
 ## 当前有限 Handling 声明内容
 
-[CT175](../CT175_PROJECTION_HANDLING_CONTENT.md)接原生 Handling 候选及独立 request
-预期，核已声明分类/输出与适用谓词、精确 access scope 和原 policy/前驱；缺项
-守各 role 投影解析，共享决定仍须覆盖两源。未证明真实完整分类/谓词、Handling
-认证/current/最终 read OAD 或合法读取；原 schema/预算、Env/r29、C2/U2/C3 整体和
-Application 准入不提升。当前/新53文件无Git各289定向通过，246未变方法复用、
-未称535全量；107输入/完整r30/admitted工具前后保持，精确独立双审待完成。
+[CT175](../CT175_PROJECTION_HANDLING_CONTENT.md)接原生 Handling 候选及独立 request，
+核已声明分类/identity输出、适用谓词、精确scope和原policy/前驱；缺项守各role，
+shared决定仍须覆盖两源。class身份与Source事实分开，registry解析不被凭空补造。
+一轮集中修正后当前/新53文件无Git各291定向通过，246未变方法复用、未称537全量；
+107输入/完整r30/admitted工具前后保持。真实完整分类/谓词/Handling认证/current/
+最终read OAD/合法读取、C2/U2/C3整体及Application准入不提升，原Env保r29；精确重审待完成。
 
 ## 当前有限读取access basis
 

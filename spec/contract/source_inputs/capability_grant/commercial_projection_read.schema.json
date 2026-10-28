@@ -380,7 +380,7 @@
             {
               "type": "array",
               "items": {
-                "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/SourceRefCandidate"
+                "$ref": "#/$defs/ProjectionDataClassIdentityCandidate"
               },
               "minItems": 1,
               "maxItems": 16
@@ -693,6 +693,16 @@
         "request"
       ],
       "additionalProperties": false
+    },
+    "ProjectionDataClassIdentityCandidate": {
+      "oneOf": [
+        {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Identity"
+        },
+        {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/VersionIdentity"
+        }
+      ]
     }
   }
 }

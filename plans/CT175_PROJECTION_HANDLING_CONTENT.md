@@ -10,7 +10,7 @@ implementation_agent gpt-6-sol/xhigh preset，实际型号 metadata 不可见的
 未观察不符，不改模型/权限/AGENTS。
 
 唯一权威是 [C1 完整 accepted r30](contract_foundation/BLUEPRINT_INPUT_SCOPE.md) 的
-十五成员/六十有效 ADR 与独立接受五元组。直接依据同包 member00/01 身份和 owner，
+十五成员/六十有效 ADR 与独立接受五元组。直接依据同包 member00:121–129/01 身份和 owner，
 member06:9–102 与完整 ADR-BP03R2-001-R1，member04:104–137/191–200/246–284 与
 ADR-BP03-001-R2。旧 r29 Environment/candidate 仅作可达性导航，不迁移其含义。
 
@@ -32,7 +32,10 @@ ADR-BP03-001-R2。旧 r29 Environment/candidate 仅作可达性导航，不迁�
 - coverage 覆盖一或两种原投影 source/representation，每项保完整**声明**有序 DCD Ref
   序列及绑定 DataClassRef 输出，均可显式 Gap。拒绝重复、错 owner/type/source 和已知
   顺序/输出冲突；不按 JSON/Ref 排序冒充原 policy 的顺序。DataClassRef 保 governed-open
-  原 Ref，不造 full/redacted 等 class 枚举或自行证明 registry。真实完整性仍未证明。
+  原身份 tuple（可无 revision，versioned 时显式给 revision），不要求 class 的 type/
+  authority/payload Digest，不混作不可变 Source fact。原 space/namespace 未被本片
+  认作已注册；accepted registry 的解析证据仍未选、未证，未知不能供真实 allowed。
+  不造 full/redacted 等 class 枚举。真实完整性仍未证明。
 - 四类 privacy/lifecycle/export/content-safety 谓词各自声明 required/inapplicable 与原
   适用规则 Ref、原来源序列或 Gap。required 不接受空列表；inapplicable 必须显式原规则
   与空来源，规则未知仍 Gap/unresolved，绝不由空列表自动豁免。没有这些原生谓词内容，
@@ -98,13 +101,16 @@ Rollback 用新显式提交或独立片，不重写共享历史。当前无偏�
 
 ## 已执行验证与审查状态
 
-当前和新53文件无Git副本各289定向测试通过：47新Handling、39 access、40 read、
-43 status、37 commercial、40 native、36 OAD read、7旧入口；共发现535，另外246
-未变方法按定义/默认无新carrier路径/锁复用，未称最终535全量重跑。107保护输入、
-旧Env/r29/CSV/C1、完整r30接受包与admitted工具前后保持；原31接受负例仅按未变
-包复用，旧178与CT161的320要求未新跑。主会话亲核全部diff/关键链/断言，先复现
-后修正同分类Ref输出跨coverage/role冲突、首项Gap盖另两known输出、共享Handling
-预期冲突及无关native Gap盖原source fork；五例均纳新测试。独立probe确认缺项
-守Handling/投影、另一完整role坏内容仍拒、共享Handling只解一次及完整内容不
-升级权限。原schema字节及原reader定义保持，路径/链接/UTF8/LF/无symlink/diff
-检查通过；九实质冻结验证版本，精确实质双审及最终状态复核待完成。
+一轮集中修正将class输出改为member00身份tuple/可选revision，不要求class的
+source authority/payload Digest；DCD仍保原事实Ref/owner/version/Digest。未知registry
+解析证据未选未证，不据此供真实allowed。合法identity-only/显式identity version
+的两正例修前无法编码，修后通过；原错误Source fact形状和额外class事实字段拒绝。
+当前和新53文件无Git副本各291定向通过：49新Handling、39 access、40 read、43
+status、37 commercial、40 native、36 OAD read、7旧入口；共发现537，另外246未变
+方法按定义/默认无新carrier路径/锁复用，未称最终537全量重跑。107保护输入、
+旧Env/r29/CSV/C1、完整r30接受包和admitted工具前后保持；原31接受负例只按未变
+包复用，旧178与CT161的320要求未新跑。主会话亲核全diff/关键链/断言；同DCD
+输出跨coverage/role冲突、首Gap盖另两known输出、共享Handling预期冲突及无关
+native Gap盖source fork已先复现再修正并纳用例。独立probe确认原guard/缺Handling
+守投影、另一role坏内容仍拒、共享decode一次及不升级权限。原schema字节/reader
+既有定义、路径/链接/UTF8/LF/无symlink/diff检查通过；修正版本精确双审待完成。

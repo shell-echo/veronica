@@ -1,10 +1,11 @@
 # 实施切片计划索引
 
 [CT175 原生 Handling 声明内容](CT175_PROJECTION_HANDLING_CONTENT.md)
-`in_progress / projection-handling-content`：选两投影 Handling 原生候选与独立预期，
-核声明分类序列/输出、谓词适用来源及 basis scope；真实完整来源/current/认证与
-read OAD/合法读取仍开放。原 Env 保 r29，当前/新无Git各289定向通过，246未变
-方法复用、未称535全量；53受测文件/107保护输入保持，精确双审及交付待完成。
+`in_progress / projection-handling-content`：选原生 Handling 声明与独立 request 预期，
+核分类 identity 输出序列/谓词适用规则及 scope；一轮修正 class identity/source 混淆。
+当前/新无Git各291定向通过，246未变方法复用、未称537全量，53受测文件/107输入
+保持。真实registry/分类/谓词/Handling/current/认证、read OAD/合法读取与更高成熟度
+仍未证，原Env保r29；精确重审及交付待完成。
 
 [CT174 读取Handling／最终授权的独立basis](CT174_PROJECTION_READ_ACCESS_BASIS.md)
 `accepted / projection-read-access-basis-baseline`：收紧read access消费scope，选caller独立

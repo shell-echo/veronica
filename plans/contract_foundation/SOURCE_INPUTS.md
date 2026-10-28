@@ -8,15 +8,14 @@ source/current证明尚未交付，C2/U2/C3及[收口板](CONTRACT_CLOSEOUT.md)C
 
 ## r30 原生 Handling 声明的独立消费
 
-[CT175](../CT175_PROJECTION_HANDLING_CONTENT.md)补 Data Handling Authority 的原生候选
-与独立完整 request 预期；按 caller access basis 核每 covered source/representation、
-声明 DCD 序列/输出、四类谓词适用规则/来源、policy/idempotency/predecessor。
-Gap 不填/盖 known 冲突，未声明或未知前置停本 role 投影解析；shared Handling
-须同一 exact 内容且覆盖两源，原 read/basis 守卫保持。完整 allowed 候选仍非真实
-Handling/读取权限，原 classification/predicate/current/认证与最终 read OAD/合法
-读取未证。原 Env 保 r29，C2/U2/C3 与父资格/spawn 开放。当前/新53文件无Git各
-289定向通过，246未变方法复用、未称535全量；107输入/r30/工具前后保持，
-精确双审待完成。
+[CT175](../CT175_PROJECTION_HANDLING_CONTENT.md)补 Data Handling Authority 原生候选与
+独立完整 request 预期；按 caller basis 核每 covered source/representation、声明 DCD
+事实Ref序列与 DataClassRef 身份输出、四类谓词适用规则/来源及 policy/idempotency/
+predecessor。class identity 不要求 source owner/Digest，registry 解析仍未选未证。
+Gap 不填/盖 known 冲突，缺项停本 role 投影；shared Handling 须同 bytes 覆盖两源。
+一轮集中修正后当前/新53文件无Git各291定向通过，246未变方法复用、未称537全量；
+107输入/完整r30/admitted工具前后保持。真实完整分类/谓词/Handling/current/认证、
+最终read OAD/合法读取、父资格/spawn与C2/U2/C3仍开放，原Env保r29；精确重审待完成。
 
 ## r30 读取Handling/最终授权前置的独立basis
 

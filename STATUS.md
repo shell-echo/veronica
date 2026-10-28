@@ -2,11 +2,12 @@
 
 [CT175 原生 Handling 声明内容](plans/CT175_PROJECTION_HANDLING_CONTENT.md)
 `in_progress / projection-handling-content`：已接两投影 Handling 原生候选、独立 request
-预期与各 role 解析前置；核声明分类序列/输出、谓词适用规则和完整 scope，支持
-共享 exact Handling。真实分类/谓词/registry/policy/current/认证及最终 read OAD/
-合法读取仍开放，原 Env/r29 与 C2/U2/C3 不提升。当前/新53文件无Git各289定向
-通过（47新Handling+原242），246未变方法复用、未称535全量；107输入与完整r30/
-admitted工具前后保持，主会话probe通过，精确独立双审及交付待完成。
+预期与各 role 解析前置，核声明分类序列/输出、适用谓词及完整 scope，支持共享
+exact Handling。一轮集中修正将 DataClassRef 输出与 Source fact 分开：保原身份 tuple，
+不造 class authority/Digest，registry 解析仍未证。当前/新53文件无Git各291定向通过
+（49新+原242），246未变方法复用、未称537全量；107输入/完整r30/admitted工具
+前后保持，主会话probe通过。真实分类/谓词/Handling/current/认证、read OAD/合法
+读取及C2/U2/C3、父资格/spawn保持开放，原Env保r29；精确重审及交付待完成。
 
 [CT174 读取Handling／最终授权的独立basis](plans/CT174_PROJECTION_READ_ACCESS_BASIS.md)
 `accepted / projection-read-access-basis-baseline`：read scope已纳表示/destination/environment，

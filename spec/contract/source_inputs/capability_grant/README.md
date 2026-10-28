@@ -803,11 +803,16 @@ expected-current predecessor or Gap. No Handling first-issuance/absence protocol
 selected. One or two coverage entries select exact original commercial/status sources
 and representation. Each carries a nonempty declared ordered classification sequence
 or Gap, with exact Data Classification Authority decision Refs and bound nonempty
-DataClassRef output sequences or Gap. Duplicate sources/decisions/output Refs reject.
+DataClassRef identity sequences or Gap. Duplicate sources/decisions/output identities reject.
 The same exact classification decision Ref must declare the same known outputs across
 coverage entries, roles, expectations and bodies; a first Gap cannot hide two other
-known conflicting declarations. The original handling/classifier policies determine order; no JSON sorting or class
-label infers it. DataClassRef retains governed-open original registry identities.
+known conflicting declarations. The original handling/classifier policies determine
+order; no JSON sorting or class label infers it. DataClassRef is an identity tuple (space/namespace_owner/local_identity,
+plus revision only when versioned), independent of SourceRefCandidate. It has no class
+payload Digest or source authority, and does not imply an immutable class source fact.
+The original space/namespace is preserved without being declared registered. Accepted
+registry resolution and its evidence remain unselected/unproved; an unknown identity
+cannot supply a real allowed classification or read.
 Actual registry applicability, classification content and sequence completeness are
 not established by this declaration.
 

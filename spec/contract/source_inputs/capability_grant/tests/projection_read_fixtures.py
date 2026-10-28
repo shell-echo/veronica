@@ -21,8 +21,8 @@ def install_handling(f):
             idempotency_identity='original-handle-'+role, expected_current_predecessor=predecessor,
             coverage=[dict(source=copy.deepcopy(basis['source']), representation='native_projection_jcs',
                 classifications=[dict(decision=source('DataClassificationDecision','classified-'+role,'Data Classification Authority'),
-                    outputs=[source('DataClassRef','class-zeta','fixture-original-class-registry'),
-                             source('DataClassRef','class-alpha','fixture-original-class-registry')])])],
+                    outputs=[identity('fixture-governed-class','class-zeta','fixture-class-namespace'),
+                             identity('fixture-governed-class','class-alpha','fixture-class-namespace')])])],
             predicates={k:dict(applicability='required',rule=source('fixture-original-applicability-rule','original-'+k),
                                sources=[source('fixture-original-'+k+'-predicate','original-predicate-'+k)])
                         for k in ('privacy','lifecycle','export','content_safety')})

@@ -47,7 +47,9 @@ def read(f, **changes):
               projection_read_access_bases=f['projection_access_raws'],
               projection_handling_contents=f['handling_raws'], projection_handling_expectations=f['handling_expectation_raws'],
               projection_read_authorization_contents=f['read_authorization_raws'],
-              projection_read_authorization_expectations=f['read_authorization_expectation_raws'])
+              projection_read_authorization_expectations=f['read_authorization_expectation_raws'],
+              projection_authorization_read_queries=f['authorization_read_query_raws'],
+              projection_authorization_reads=f['authorization_read_raws'])
     args.update(changes)
     return native_read(f, **args)
 

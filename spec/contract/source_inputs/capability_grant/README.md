@@ -2,7 +2,7 @@
 
 This B03 candidate checks exact references, immutable content candidate bytes and
 untrusted current-read observations. It neither issues nor authenticates a Grant and has no source service,
-storage, network fetch or business consumer. The [plan](../../../../plans/CT176_PROJECTION_READ_AUTHORIZATION_CONTENT.md)
+storage, network fetch or business consumer. The [plan](../../../../plans/CT177_PROJECTION_AUTHORIZATION_READ.md)
 and [source obligations](../../../../plans/contract_foundation/SOURCE_INPUTS.md) keep
 the remaining work separate. The public local functions are `encode`, `decode` and
 `assess`, `content_ref`, `proposal_ref` and `authorization_content_ref` in grant_read.py. They consume bytes/dictionaries, never locator paths.
@@ -997,3 +997,42 @@ scope/dependency audit. Approval-use/Credential/Memory/Provider, C2/U2/C3 overal
 C4–C7 remain open. The offline tests cover this finite codec/binding/unknown boundary;
 they do not execute CT161's 320 Grant acceptance requirements or prove real issuance,
 revocation/creation races, Conformance, platform integration or production maturity.
+
+## Independent final read OAD source-read knowledge
+
+`ProjectionReadAuthorizationReadQuery` independently selects the exact versioned BP03
+read OAD Ref, projection role/source, the Handling bound by that operation, the
+canonical original operation request Digest, original projection query Digest,
+outer Grant query Digest, full protected reader context and declared existing
+WorkOrder/parent Run/Grant chain. The operation request Digest is inspection
+metadata; it does not populate the native request or replace its original payload
+Digest. `assess` takes at most two canonical byte carriers each through
+`projection_authorization_read_queries` and `projection_authorization_reads`.
+
+`ProjectionReadAuthorizationReadCandidate` repeats that scope and binds exact query
+bytes. Access and currentness are separate reported knowledge. Its opaque own cut
+binds BP03/requested/role/scope Digest/token; it has no key/head, ancestor winners,
+original projection source cut or native outcome. Known current/noncurrent needs
+readable cut, access denied/unknown has no cut, gaps are bounded/unique/ordered.
+Known references, context, parent chain, independent expectations and available
+native selections are compared even when another carrier is absent. A partial
+native expectation is compared by its known fields; its Gap-bearing serialization
+is not a complete original request Digest. Supplied contradictions are rejected.
+
+After the existing read/basis/Handling guards, missing query/report, negative or
+unknown knowledge stops that role's OAD and projection payload parsers. Another
+complete role's supplied bad content is still rejected. Complete reported positive
+knowledge permits only further offline byte consistency; native request bytes must
+match the independently selected request Digest. No query, expectation or Ref is
+made from a report; current results are not cached. Same-ref declarations without
+native content remain unresolved, while a supplied single-target body cannot cover
+a different target. Shared scope fields do not imply batch read permission.
+
+These are unissued candidate encodings, not an accepted protected OAD source
+protocol. The bound Handling applies to the projection operation, not automatically
+to reading the OAD itself. The legal read/bootstrap trust root, possible recursive
+Handling/authorization, issuer/reader authentication, actual OAD/Handling current
+service and action-boundary ordering remain undefined/unproven. Grant key/head and
+first-issuance rules are not transplanted. Even full matches remain
+`unverified_source_candidate` / `unresolved` with all seven original proof obligations;
+there is no real read, content release, positive permission or maturity promotion.

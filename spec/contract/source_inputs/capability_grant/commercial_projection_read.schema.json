@@ -1064,6 +1064,195 @@
         "request"
       ],
       "additionalProperties": false
+    },
+    "ProjectionReadAuthorizationReadScope": {
+      "type": "object",
+      "properties": {
+        "operation": {
+          "const": "read"
+        },
+        "role": {
+          "enum": [
+            "commercial_grant",
+            "issuer_status"
+          ]
+        },
+        "requested": {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/SourceRefCandidate"
+        },
+        "projection": {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/SourceRefCandidate"
+        },
+        "handling": {
+          "oneOf": [
+            {
+              "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/SourceRefCandidate"
+            },
+            {
+              "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Gap"
+            }
+          ]
+        },
+        "operation_request_digest": {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Digest"
+        },
+        "projection_read_query_digest": {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Digest"
+        },
+        "grant_request_digest": {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Digest"
+        },
+        "context": {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Context"
+        },
+        "workorder": {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/GrantKey/properties/workorder"
+        },
+        "agent_run": {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/GrantContent/properties/root"
+        },
+        "grants": {
+          "type": "array",
+          "items": {
+            "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Binding"
+          },
+          "minItems": 2,
+          "maxItems": 16
+        },
+        "authority": {
+          "const": "BP03 Authorization Authority"
+        }
+      },
+      "required": [
+        "operation",
+        "role",
+        "requested",
+        "projection",
+        "handling",
+        "operation_request_digest",
+        "projection_read_query_digest",
+        "grant_request_digest",
+        "context",
+        "workorder",
+        "agent_run",
+        "grants",
+        "authority"
+      ]
+    },
+    "ProjectionReadAuthorizationReadCut": {
+      "type": "object",
+      "properties": {
+        "encoding": {
+          "const": "veronica-projection-read-authorization-read-cut-v1"
+        },
+        "authority": {
+          "const": "BP03 Authorization Authority"
+        },
+        "role": {
+          "enum": [
+            "commercial_grant",
+            "issuer_status"
+          ]
+        },
+        "requested": {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/SourceRefCandidate"
+        },
+        "scope_digest": {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Digest"
+        },
+        "token": {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Token"
+        }
+      },
+      "required": [
+        "encoding",
+        "authority",
+        "role",
+        "requested",
+        "scope_digest",
+        "token"
+      ],
+      "additionalProperties": false
+    },
+    "ProjectionReadAuthorizationReadQuery": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/ProjectionReadAuthorizationReadScope"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "encoding": {
+              "const": "veronica-projection-read-authorization-read-query-jcs-v1"
+            }
+          },
+          "required": [
+            "encoding"
+          ]
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "ProjectionReadAuthorizationReadCandidate": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/ProjectionReadAuthorizationReadScope"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "encoding": {
+              "const": "veronica-projection-read-authorization-read-candidate-jcs-v1"
+            },
+            "request_digest": {
+              "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Digest"
+            },
+            "read_access": {
+              "enum": [
+                "reported_allowed",
+                "denied",
+                "unknown"
+              ]
+            },
+            "currentness": {
+              "enum": [
+                "reported_current",
+                "reported_noncurrent",
+                "unknown",
+                "unavailable",
+                "damaged",
+                "conflicting"
+              ]
+            },
+            "cut": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/ProjectionReadAuthorizationReadCut"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "gaps": {
+              "type": "array",
+              "items": {
+                "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Text"
+              },
+              "maxItems": 16
+            }
+          },
+          "required": [
+            "encoding",
+            "request_digest",
+            "read_access",
+            "currentness",
+            "cut",
+            "gaps"
+          ]
+        }
+      ],
+      "unevaluatedProperties": false
     }
   }
 }

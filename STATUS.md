@@ -1,5 +1,12 @@
 # Veronica 项目状态
 
+[CT177 最终 read OAD 自身独立读取知识](plans/CT177_PROJECTION_AUTHORIZATION_READ.md)
+`in_progress / projection-authorization-read`：已核原生声明缺自身source-read query/report；
+选有限reported观察/独立query/own cut与解析守卫，不预选head/key/current服务，不证
+真实认证或读取权限。当前/新56文件无Git各377定向通过（31新+原346），246未变
+方法复用、未称623全量；107保护输入/完整r30/admitted工具前后保持，主会话probe
+通过。原Env/r29及C2/U2/C3保持开放；精确独立双审和Git交付待完成。
+
 [CT176 最终 read OAD 原生声明内容](plans/CT176_PROJECTION_READ_AUTHORIZATION_CONTENT.md)
 `accepted / projection-read-authorization-content-baseline`：已接单一投影 target 的最终read OAD
 原生候选与独立预期，联核 operation/Handling/现存parent Grant链/完整request；

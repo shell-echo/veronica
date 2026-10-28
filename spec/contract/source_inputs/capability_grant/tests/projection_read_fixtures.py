@@ -12,6 +12,35 @@ HANDLING = 'ProjectionHandlingContent'
 HANDLING_EXPECTATION = 'ProjectionHandlingExpectation'
 READ_AUTHORIZATION = 'ProjectionReadAuthorizationContent'
 READ_AUTHORIZATION_EXPECTATION = 'ProjectionReadAuthorizationExpectation'
+AUTHORIZATION_READ_QUERY = 'ProjectionReadAuthorizationReadQuery'
+AUTHORIZATION_READ_REPORT = 'ProjectionReadAuthorizationReadCandidate'
+
+
+def install_authorization_reads(f):
+    """Select independent OAD read context before submitted content mutations."""
+    requests, reports = {}, {}
+    for role, expected in f['read_authorization_expectations'].items():
+        original = expected['request']
+        value = dict(encoding='veronica-projection-read-authorization-read-query-jcs-v1',
+            authority='BP03 Authorization Authority', operation='read', role=role,
+            requested=copy.deepcopy(expected['requested']), projection=copy.deepcopy(f['projection_access_bases'][role]['source']),
+            handling=copy.deepcopy(f['projection_access_bases'][role]['handling']),
+            operation_request_digest=c.digest(c.common.canonical_json(original)),
+            projection_read_query_digest=expected['read_query_digest'],
+            grant_request_digest=c.digest(c.encode(f['q'],'GrantReadQuery')),context=copy.deepcopy(f['q']['context']),
+            workorder=copy.deepcopy(original['workorder']),agent_run=copy.deepcopy(original['agent_run']),
+            grants=copy.deepcopy(f['bodies'][-1]['ancestors']))
+        raw=c.encode(value,AUTHORIZATION_READ_QUERY)
+        report=dict(copy.deepcopy(value),encoding='veronica-projection-read-authorization-read-candidate-jcs-v1',
+            request_digest=c.digest(raw),read_access='reported_allowed',currentness='reported_current',
+            cut=dict(encoding='veronica-projection-read-authorization-read-cut-v1',authority='BP03 Authorization Authority',
+                requested=copy.deepcopy(value['requested']),role=role,
+                scope_digest=c.read_authorization.read_scope_digest(value,c),token='independent-oad-read-'+role),gaps=[])
+        requests[role],reports[role]=value,report
+    f.update(authorization_read_queries=requests,authorization_read_reports=reports,
+        authorization_read_query_raws=[c.encode(v,AUTHORIZATION_READ_QUERY) for v in requests.values()],
+        authorization_read_raws=[c.encode(v,AUTHORIZATION_READ_REPORT) for v in reports.values()])
+    return f
 
 
 @lru_cache(maxsize=32)
@@ -59,7 +88,7 @@ def install_read_authorizations(f):
         basis['read_authorization']=copy.deepcopy(ref);bodies[role],raws[role],expectations[role]=value,raw,expectation;expected_raws.append(eraw)
     f.update(read_authorization_bodies=bodies,read_authorization_raws=raws,read_authorization_expectations=expectations,
              read_authorization_expectation_raws=expected_raws)
-    return f
+    return install_authorization_reads(f)
 
 
 def install_handling(f):

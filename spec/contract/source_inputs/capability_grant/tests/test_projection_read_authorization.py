@@ -3,7 +3,7 @@ import copy
 import unittest
 from unittest.mock import patch
 from fixtures import c, source
-from projection_read_fixtures import ACCESS, READ_AUTHORIZATION as CONTENT, READ_AUTHORIZATION_EXPECTATION as EXPECTATION, shared_handling
+from projection_read_fixtures import ACCESS, READ_AUTHORIZATION as CONTENT, READ_AUTHORIZATION_EXPECTATION as EXPECTATION, shared_handling, install_authorization_reads
 from test_issuer_status import bundle, read, GAP, select_oad
 from test_commercial_projection_read import ROLES, PROTECTED, access
 from test_grant_values import bundle as initial_bundle, expectation as initial_expectation
@@ -24,7 +24,7 @@ def select(f, role, change, *, same_request=False):
     if same_request:f['read_authorization_expectations'][role]['request']=copy.deepcopy(value['request'])
     f['projection_access_raws']=[c.encode(v,ACCESS) for v in f['projection_access_bases'].values()]
     f['read_authorization_expectation_raws']=[c.encode(v,EXPECTATION) for v in f['read_authorization_expectations'].values()]
-    return f
+    return install_authorization_reads(f)
 
 
 class ProjectionReadAuthorizationTests(unittest.TestCase):
@@ -206,7 +206,8 @@ class ProjectionReadAuthorizationTests(unittest.TestCase):
         raws=expected(f,ROLES[0],change)
         with self.assertRaisesRegex(c.Rejection,'read-authorization-native-target-binding'):
             read(f,projection_read_authorization_expectations=raws,projection_reads=(),projection_read_queries=(),
-                 projection_read_access_bases=(),projection_handling_expectations=())
+                 projection_read_access_bases=(),projection_handling_expectations=(),
+                 projection_authorization_read_queries=(),projection_authorization_reads=())
 
     def test_each_required_dimension_gap_stops_projection_parsing(self):
         f=bundle()
@@ -233,7 +234,7 @@ class ProjectionReadAuthorizationTests(unittest.TestCase):
 
     def test_source_cut_locator_is_bound_to_independent_original_declaration(self):
         f=bundle();raws=expected(f,ROLES[0],lambda v:v['request']['source_cut'].update(locator=c.digest(b'wrong original cut')))
-        with self.assertRaisesRegex(c.Rejection,'read-authorization-source-cut-binding'):
+        with self.assertRaisesRegex(c.Rejection,'read-authorization-read-expectation-request-binding'):
             read(f,projection_read_authorization_expectations=raws,projection_read_authorization_contents=None)
 
     def test_native_source_cut_conflict_is_seen_without_expectation(self):
@@ -258,7 +259,7 @@ class ProjectionReadAuthorizationTests(unittest.TestCase):
         f=bundle()
         for field in ('payload_digest','idempotency_identity','operation_boundary'):
             raws=expected(f,ROLES[0],lambda v:v['request'].update({field:c.digest(b'wrong payload') if field=='payload_digest' else 'different-original'}))
-            with self.assertRaisesRegex(c.Rejection,'read-authorization-request-expectation-binding'):
+            with self.assertRaisesRegex(c.Rejection,'read-authorization-read-expectation-request-binding'):
                 read(f,projection_read_authorization_expectations=raws)
 
     def test_time_and_use_are_typed_not_selected_by_source_encoding(self):
@@ -280,7 +281,7 @@ class ProjectionReadAuthorizationTests(unittest.TestCase):
         with self.assertRaisesRegex(c.Rejection,'read-authorization-bound-digest'):c.encode(v,CONTENT)
         def change(v):
             raw=c.common.canonical_json(dict(maximum_uses=2));v['request']['bounds']['use'].update(payload=raw.decode(),payload_digest=c.digest(raw))
-        with self.assertRaisesRegex(c.Rejection,'read-authorization-request-expectation-binding'):
+        with self.assertRaisesRegex(c.Rejection,'read-authorization-read-expectation-request-binding'):
             read(f,projection_read_authorization_expectations=expected(f,ROLES[0],change))
 
     def test_time_or_use_gap_has_no_clock_or_counter_fallback(self):
@@ -341,14 +342,22 @@ class ProjectionReadAuthorizationTests(unittest.TestCase):
     def test_same_read_oad_ref_without_native_or_expectation_is_unresolved_not_illegal(self):
         f=bundle();bases=copy.deepcopy(f['projection_access_bases']);bases[ROLES[1]]['read_authorization']=copy.deepcopy(bases[ROLES[0]]['read_authorization'])
         out=read(f,projection_read_access_bases=[c.encode(v,ACCESS) for v in bases.values()],projection_read_authorization_contents=None,
-                 projection_read_authorization_expectations=())
-        self.assertEqual(out.reason,'missing-commercial-grant-read-authorization-content')
+                 projection_read_authorization_expectations=(),projection_authorization_read_queries=(),projection_authorization_reads=())
+        self.assertEqual(out.reason,'missing-commercial-grant-read-authorization-read-query')
 
     def test_one_single_target_oad_body_cannot_authorize_the_other_source(self):
         f=shared_handling(bundle());bases=copy.deepcopy(f['projection_access_bases']);bases[ROLES[1]]['read_authorization']=copy.deepcopy(bases[ROLES[0]]['read_authorization'])
+        from projection_read_fixtures import AUTHORIZATION_READ_QUERY as RQ, AUTHORIZATION_READ_REPORT as RR
+        q=f['authorization_read_queries'][ROLES[1]];q['requested']=copy.deepcopy(bases[ROLES[0]]['read_authorization'])
+        q['operation_request_digest']=f['authorization_read_queries'][ROLES[0]]['operation_request_digest']
+        r=f['authorization_read_reports'][ROLES[1]];r.update(requested=copy.deepcopy(q['requested']),operation_request_digest=q['operation_request_digest'],request_digest=c.digest(c.encode(q,RQ)))
+        r['cut'].update(requested=copy.deepcopy(q['requested']),scope_digest=c.read_authorization.read_scope_digest(q,c))
+        own_queries=[c.encode(v,RQ) for v in f['authorization_read_queries'].values()]
+        own_reports=[c.encode(v,RR) for v in f['authorization_read_reports'].values()]
         with self.assertRaisesRegex(c.Rejection,'read-authorization-target-binding'):
             read(f,projection_read_access_bases=[c.encode(v,ACCESS) for v in bases.values()],projection_read_authorization_expectations=(),
-                 projection_read_authorization_contents={r:f['read_authorization_raws'][ROLES[0]] for r in ROLES})
+                 projection_read_authorization_contents={r:f['read_authorization_raws'][ROLES[0]] for r in ROLES},
+                 projection_authorization_read_queries=own_queries,projection_authorization_reads=own_reports)
 
     def test_shared_handling_remains_supported_by_two_exact_single_target_oads(self):
         f=shared_handling(bundle('grandchild'))
@@ -360,7 +369,8 @@ class ProjectionReadAuthorizationTests(unittest.TestCase):
         ref=copy.deepcopy(f['ac']['request']['sources']['policy_inputs'][0]);ref['digest']=c.digest(b'forked original policy')
         raws=expected(f,ROLES[0],lambda v:v['request']['sources'].update(policy_inputs=[ref]))
         with self.assertRaisesRegex(c.Rejection,'content-source-conflict'):
-            read(f,projection_read_authorization_expectations=raws,projection_read_authorization_contents=None)
+            read(f,projection_read_authorization_expectations=raws,projection_read_authorization_contents=None,
+                 projection_authorization_read_queries=(),projection_authorization_reads=())
 
     def test_original_projection_cut_expectation_conflict_precedes_new_oad_gap(self):
         f=select_oad(bundle(),lambda v:next(x for x in v['source_cuts'] if x['source']==v['request']['sources'][ROLES[0]]).update(encoding='wrong-original-cut-codec'))

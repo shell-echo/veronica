@@ -3,7 +3,7 @@ import copy
 import unittest
 from unittest.mock import patch
 from fixtures import c, source
-from projection_read_fixtures import ACCESS, QUERY, REPORT, HANDLING_EXPECTATION, shared_handling, READ_AUTHORIZATION_EXPECTATION
+from projection_read_fixtures import ACCESS, QUERY, REPORT, HANDLING_EXPECTATION, shared_handling, READ_AUTHORIZATION_EXPECTATION, install_authorization_reads
 from test_commercial_projection_read import bundle, read, reports, access, ROLES, SCOPE_FIELDS, PROTECTED
 from test_issuer_status import select_oad, GAP
 
@@ -31,7 +31,7 @@ def reframe(f, role, mutate):
         f['read_authorization_expectations'][role]['request'][field]=copy.deepcopy(q['access'][field])
     f['read_authorization_expectation_raws'] = [c.encode(v, READ_AUTHORIZATION_EXPECTATION) for v in f['read_authorization_expectations'].values()]
     f['projection_access_raws'] = [c.encode(v, ACCESS) for v in f['projection_access_bases'].values()]
-    return f
+    return install_authorization_reads(f)
 
 
 class ProjectionReadAccessTests(unittest.TestCase):
@@ -138,7 +138,8 @@ class ProjectionReadAccessTests(unittest.TestCase):
     def test_distinct_reference_does_not_prove_read_oad_operation_or_authenticity(self):
         f = bundle();ref = copy.deepcopy(f['e']['requested']);ref['identity']['revision'] = 'independent-unproven-revision'
         out = read(f, projection_read_access_bases=bases(f, ROLES[0], lambda v:v.update(read_authorization=ref)),
-                   projection_read_authorization_contents=None,projection_read_authorization_expectations=())
+                   projection_read_authorization_contents=None,projection_read_authorization_expectations=(),
+                   projection_authorization_read_queries=(),projection_authorization_reads=())
         self.assertEqual((out.wire_outcome, out.assurance), ('unresolved', 'unverified_source_candidate'))
         self.assertEqual(out.remaining_proofs, c.UNPROVEN)
 
@@ -147,9 +148,10 @@ class ProjectionReadAccessTests(unittest.TestCase):
         self.assertEqual(read(f).reason,c.commercial.STATUS_FINAL)
         v[ROLES[1]]['read_authorization']=copy.deepcopy(v[ROLES[0]]['read_authorization'])
         out=read(f,projection_read_access_bases=[c.encode(x,ACCESS) for x in v.values()],
-                 projection_read_authorization_contents=None,projection_read_authorization_expectations=())
+                 projection_read_authorization_contents=None,projection_read_authorization_expectations=(),
+                   projection_authorization_read_queries=(),projection_authorization_reads=())
         self.assertEqual((out.wire_outcome,out.reason,out.assurance),
-                         ('unresolved','missing-commercial-grant-read-authorization-content','unverified_source_candidate'))
+                         ('unresolved','missing-commercial-grant-read-authorization-read-query','unverified_source_candidate'))
 
     def test_basis_reader_full_lineage_is_bound_before_missing_read_partners(self):
         f = bundle()
@@ -183,7 +185,7 @@ class ProjectionReadAccessTests(unittest.TestCase):
         with self.assertRaisesRegex(c.Rejection, 'access-native-source-binding'):
             read(f, projection_read_queries=(), projection_reads=(), commercial_grant_expectation=None,
                  issuer_status_expectation=None, projection_read_access_bases=raw, projection_handling_expectations=(),
-                 projection_read_authorization_expectations=())
+                 projection_read_authorization_expectations=(),projection_authorization_read_queries=(),projection_authorization_reads=())
 
     def test_exact_read_query_digest_not_a_report_or_parent_query_hash(self):
         f = bundle()

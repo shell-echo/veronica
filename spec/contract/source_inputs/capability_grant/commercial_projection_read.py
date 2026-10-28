@@ -27,15 +27,20 @@ def check(value, kind, c):
            'projection-read-issuer-lineage')
     if kind == QUERY:
         return
+    check_observation(value, scope_digest(value, c), c, prefix='projection-read')
+
+
+def check_observation(value, expected_scope_digest, c, *, prefix):
+    """Shared reported-knowledge shape; never authenticates either source."""
     cut = value['cut']
     if cut is not None:
         c.need(cut['role'] == value['role'] and cut['requested'] == value['requested']
-               and cut['scope_digest'] == scope_digest(value, c), 'projection-read-cut-binding')
+               and cut['scope_digest'] == expected_scope_digest, prefix + '-cut-binding')
     if value['read_access'] != 'reported_allowed':
-        c.need(cut is None, 'projection-read-cut-without-access')
+        c.need(cut is None, prefix + '-cut-without-access')
     if value['currentness'] in c.spawn_authorization_reader.KNOWN:
-        c.need(cut is not None and value['read_access'] == 'reported_allowed', 'projection-read-current-cut-required')
-    c._unique_ordered(value['gaps'], 'projection-read-gap-order')
+        c.need(cut is not None and value['read_access'] == 'reported_allowed', prefix + '-current-cut-required')
+    c._unique_ordered(value['gaps'], prefix + '-gap-order')
 
 
 def _access_refs(value, c):

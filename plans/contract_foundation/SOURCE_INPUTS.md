@@ -6,6 +6,14 @@
 按其原r29输入解释，不能因新C1选择而改标。r30全源分解/重定位及实际producer/
 source/current证明尚未交付，C2/U2/C3及[收口板](CONTRACT_CLOSEOUT.md)C4–C7保持开放。
 
+## r30 最终 read OAD 自身独立读取知识
+
+[CT177](../CT177_PROJECTION_AUTHORIZATION_READ.md)选独立query/report/opaque观察cut，
+联核最终OAD/原request/Handling/投影/context，负面未知守解析；不选OAD head/key
+服务，不证明真实合法current或认证，原Env/r29与C2/U2/C3保持。当前/新56文件无Git
+各377定向通过（31新+原346），246未变方法复用、未称623全量；107保护输入与完整
+r30/admitted工具前后保持，精确双审待完成。
+
 ## r30 最终 read OAD 的原生声明消费
 
 [CT176](../CT176_PROJECTION_READ_AUTHORIZATION_CONTENT.md)补单一投影target的BP03最终

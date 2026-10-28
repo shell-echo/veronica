@@ -9,7 +9,8 @@ TRANSPORT = ('GrantRef', 'GrantContent', 'TimeWindow', 'UseLimit', 'GrantValueEx
              'CommercialGrantStatusContent', 'CommercialGrantStatusSourceCut', 'CommercialGrantStatusExpectation',
              'CommercialProjectionReadQuery', 'CommercialProjectionReadCandidate', 'ProjectionReadAccessBasis',
              'ProjectionHandlingContent', 'ProjectionHandlingExpectation',
-             'ProjectionReadAuthorizationContent', 'ProjectionReadAuthorizationExpectation')
+             'ProjectionReadAuthorizationContent', 'ProjectionReadAuthorizationExpectation',
+             'ProjectionReadAuthorizationReadQuery', 'ProjectionReadAuthorizationReadCandidate')
 
 
 def _oad(ref, c):
@@ -144,13 +145,14 @@ def bind(query, query_raw, body, proposal, basis, reads, read_result, content_ra
          status_content_raw=None, status_cut_raw=None, status_expectation_raw=None,
          projection_query_raws=(), projection_read_raws=(), projection_access_raws=(),
          handling_content_raws=None, handling_expectation_raws=(),
-         read_authorization_content_raws=None, read_authorization_expectation_raws=()):
+         read_authorization_content_raws=None, read_authorization_expectation_raws=(),
+         authorization_read_query_raws=(), authorization_read_raws=()):
     applicable = (body['relationship'] == 'child_run' and body['creation_lineage']['kind'] == 'planned'
                   and body['derivation']['comparison'] == 'expected_absence')
     if not applicable:
         c.need(all(x is None for x in (content_raw, expectation_raw, commercial_content_raw,
                    commercial_cut_raw, commercial_expectation_raw, status_content_raw, status_cut_raw, status_expectation_raw))
-               and all(type(v) in (tuple, list) and not v for v in (projection_query_raws, projection_read_raws, projection_access_raws, handling_expectation_raws, read_authorization_expectation_raws))
+               and all(type(v) in (tuple, list) and not v for v in (projection_query_raws, projection_read_raws, projection_access_raws, handling_expectation_raws, read_authorization_expectation_raws, authorization_read_query_raws, authorization_read_raws))
                and all(v is None or type(v) is dict and not v for v in (handling_content_raws, read_authorization_content_raws)),
                'unexpected-authorization-native-input')
         return None
@@ -165,6 +167,9 @@ def bind(query, query_raw, body, proposal, basis, reads, read_result, content_ra
     handling = c.handling.metadata(query, projection_reads, handling_content_raws, handling_expectation_raws, c)
     read_authorization = c.read_authorization.metadata(query, body, basis, reads, projection_reads,
                         handling, read_authorization_content_raws, read_authorization_expectation_raws, c)
+    c.read_authorization.read_metadata(read_authorization, query, query_raw, projection_reads, handling,
+                                      (commercial_expectation, status_expectation),
+                                      authorization_read_query_raws, authorization_read_raws, c)
     # Caller intent is safe to compare before read guards. Protected native payload is not.
     if read_result != ('unresolved', c.spawn_authorization_reader.FRONTIER):
         return None
@@ -205,6 +210,8 @@ def bind(query, query_raw, body, proposal, basis, reads, read_result, content_ra
         gate = c.projection_reader.assessment(projection_reads, profile['slot'], c)
         if gate == c.projection_reader.FRONTIER:
             gate = c.handling.bind(handling, projection_reads, profile['slot'], c)
+        if gate == c.projection_reader.FRONTIER:
+            gate = c.read_authorization.read_assessment(read_authorization, profile['slot'], c)
         if gate == c.projection_reader.FRONTIER:
             gate = c.read_authorization.bind(read_authorization, projection_reads, handling, profile['slot'], c)
         if gate == c.projection_reader.FRONTIER:

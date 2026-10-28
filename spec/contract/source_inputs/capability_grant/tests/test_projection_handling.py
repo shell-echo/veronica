@@ -292,7 +292,8 @@ class ProjectionHandlingTests(unittest.TestCase):
     def test_declared_denial_and_unresolved_guard_payload_without_granting_permission(self):
         for status,outcome in (('denied','blocked'),('unresolved','unresolved')):
             f=select(bundle(),ROLES[0],lambda v:v.update(outcome=status))
-            out=read(f,commercial_grant_content=b'not-json')
+            own_contents=dict(f['read_authorization_raws']);own_contents[ROLES[0]]=b'not-json'
+            out=read(f,commercial_grant_content=b'not-json',projection_read_authorization_contents=own_contents)
             self.assertEqual((out.wire_outcome,out.reason,out.assurance),(outcome,'declared-commercial-grant-handling-'+status,'unverified_source_candidate'))
 
     def test_original_basis_or_read_guard_skips_handling_and_projection_body(self):

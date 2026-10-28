@@ -2,7 +2,7 @@
 
 ## 状态、输入与所有权
 
-`in_progress / projection-authorization-read`。所有者明确授权核缺口、有限计划、实现、
+`accepted / projection-authorization-read-baseline`。所有者明确授权核缺口、有限计划、实现、
 验证、独立双审、提交推送和实际远端核验。restored 现场 branch/HEAD 与三棵树已核，
 execution baseline 临时锁于任务上下文；原 checks 保留。主会话唯一 writer，原取证
 代理只读，两名未参与修改者独立复核精确候选，不再委派。agents=true，未见显式
@@ -112,4 +112,7 @@ admitted工具前后保持。原31接受负例仅复用未变包，旧178与CT16
 single-target守卫的精确断言保持，新元数据更早拒绝的少数用例改核精确新错误。
 独立probe确认缺query守OAD及投影、unknown只停本role、缺native仍拒known scope错、
 各新载体一次decode和全匹配仍七UNPROVEN。路径/链接/UTF8/LF/无symlink/diff核验
-通过。十二实质已冻结受测版本，精确实质双审及最终状态复核/Git交付待完成。
+通过。未参与修改的权威/架构与语义/实现/测试两位审查者对精确候选各自独立
+接受，P1/P2/P3均0/0/0，无必要finding，无集中返修。十二实质冻结，仅六状态收口，
+最终状态精确复核和授权Git交付分别核对。后继须先处理OAD读取信任根/合法服务/
+认证/current的具体权威缺口，另建有限计划，不能把正面reported知识当成真实读取。

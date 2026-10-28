@@ -1,11 +1,13 @@
 # 实施切片计划索引
 
 [CT177 最终 read OAD 自身独立读取知识](CT177_PROJECTION_AUTHORIZATION_READ.md)
-`in_progress / projection-authorization-read`：选 caller 独立 query/report/opaque cut，
+`accepted / projection-authorization-read-baseline`：选 caller 独立 query/report/opaque cut，
 绑定最终read OAD、原request/Handling/投影及当前检查context，缺/负面/未知守解析。
 只作reported知识一致性，不证明真实认证/current/读取权限；不选OAD head/key服务。
 当前/新无Git各377定向通过（31新+原346），246未变方法复用、未称623全量；
-56受测文件/107输入及完整r30/admitted工具保持，精确双审与交付待完成。
+56受测文件/107输入及完整r30/admitted工具保持，精确实质双审各0/0/0，无必要finding，
+十二实质冻结、仅六状态收口。后继先核OAD读取信任根/合法服务/认证/current权威缺口，
+另建有限计划；最终状态复核与实际Git同步分别核对。
 
 [CT176 最终 read OAD 原生声明内容](CT176_PROJECTION_READ_AUTHORIZATION_CONTENT.md)
 `accepted / projection-read-authorization-content-baseline`：选单一投影 target 的原生最终

@@ -7,16 +7,16 @@
 授权条件均以这些 tracked 内容为准。本页不固定旧阶段的“下一步”，也不提供
 Blueprint、Contract、Gate 或 Application 的额外权威。
 
-当前开发分支为 `codex/tf00-bp05-entry-20260922`。远端 `main` 仍是其较早祖先，
-待人工审查集成；不能用旧 main 的状态覆盖当前开发状态。分支名只用于获取文件，
-不定义项目含义。最终合并须由仓库所有者亲自执行。
+当前获取和继续工作入口为 `main`。长期开发基线已完整集成，旧开发分支已清理；
+后继工作从同步后的 main 建立独立工作分支。分支名只用于获取文件，不定义领域
+含义；具体提交、推送及合并仍按当前任务授权与协作约定核对。
 
 ## 获取当前项目
 
 在已有该私有仓库访问权限的新电脑执行：
 
 ```sh
-git clone --branch codex/tf00-bp05-entry-20260922 https://github.com/shell-echo/veronica.git veronica
+git clone --branch main https://github.com/shell-echo/veronica.git veronica
 cd veronica
 git status --short --branch
 ```

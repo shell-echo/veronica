@@ -1,15 +1,16 @@
 # 实施切片计划索引
 
 [当前开发基线集成到 main](REPOSITORY_MAIN_INTEGRATION.md)
-`in_progress / repository-main-integration`：本轮已明确授权 Agent 处理合并；先核
-精确候选、检查与祖先关系，再保留历史集成、同步两个 checkout 并清理旧开发分支。
-只更新 Repository 入口/状态，CT179 身份发行及领域开放义务保持。
+`accepted / repository-main-integration`：按本轮明确授权保留历史合入 main，合并树
+与精确候选一致。两份 checkout 同步至 main，旧开发分支已清理，获取入口已归并。
+四文档收口，受测/保护输入与提案保持；复用未变证据，不声称新全量或 CI 通过。
+CT179 身份发行及领域开放义务保持，实际 Git 同步在交付时单独核对。
 
 [本地验证产物与 Git 分支整理](REPOSITORY_LOCAL_CLEANUP.md)
 `accepted / repository-local-cleanup`：137 个旧 checks 目录归档验证后收拢，占用约
 4.4G→1.0G；两个已包含的 CT71 本地分支删除，旧 handoff 转远端归档 tag，两份
-checkout 的 tracking 刷新。过时交接入口已更正，四维护文件提交推送；main 集成
-交人工审查，当前开发分支保留。源码、已审提案与领域状态不变。
+checkout 的 tracking 刷新。过时交接入口已更正，四维护文件提交推送；后继按新
+授权完成 main 集成与旧开发分支清理。源码、已审提案与领域状态不变。
 
 [CT179 OAD 来源读取发行前提案](CT179_OAD_SOURCE_BLUEPRINT_PROPOSAL.md)
 `accepted / oad-source-preissuance-proposal-reviewed`：已交付精确拟议身份、协议、15成员/

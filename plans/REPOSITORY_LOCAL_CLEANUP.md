@@ -17,14 +17,14 @@ checkout 是两个独立 Git 目录；源码/文档整理只在 restored，另�
 其余 137 个历史目录先完整归档、逐项验证内容和类型后才删除展开副本。唯一证据
 和历史辅助脚本保留在本地压缩包，不暂存/推送；已锁定工具/venv/artifacts 保持。
 
-Git 范围：删除已为当前 HEAD 祖先、无 worktree 使用的两个 CT71 本地分支；旧 handoff
+本清理片 Git 范围：删除已为当前 HEAD 祖先、无 worktree 使用的两个 CT71 本地分支；旧 handoff
 远端只有三个备份文件、含两个独有备份提交，先以归档 tag 和可验证本地 bundle 保全
 精确对象，再以预期旧 tip 保护删除其 branch ref。不改 main/开发 branch 内容，不改
 既有 tag、不强推历史；另一个 checkout 仅更新远端 tracking refs。
 
-main 是开发分支祖先，可无内容冲突集成；协作规则要求最终合并由人工亲自执行。
-准备指向 main 的 draft PR 供人工审查，不 merge、不启用 auto-merge；开发分支在人工
-合并前保留，避免丢失尚未进入 main 的工作。
+本清理片交付到归档和 draft PR 为界。后继[独立 main 集成](REPOSITORY_MAIN_INTEGRATION.md)
+依据仓库所有者新明确授权完成合并、两个 checkout 同步及旧开发引用清理，当前
+main 是唯一活动分支；它不扩大本片的文件清理范围，也未启用 auto-merge。
 
 ## 适用输入、方案与非目标
 
@@ -34,7 +34,7 @@ ancestry、实际远端分支与 open PR 查询；Git 只提供 Repository 事�
 本地未推送提交。采用标准 Git ancestry/bundle/tag 和 Python 标准库 tar/gzip，避免
 新依赖。比较直接清空与完整压缩归档，选择后者以保全原始离线证据和独有脚本。
 
-Non-goals：不按名字删除 tracked 旧规范包/候选/测试/历史计划，不删整个 checkout，
+本清理片 Non-goals：不按名字删除 tracked 旧规范包/候选/测试/历史计划，不删整个 checkout，
 不重写共享 history，不修改 AGENTS/凭据/权限，不发版/部署，不执行任何分支或 PR 合并。
 
 ## 验证与停止
@@ -64,13 +64,13 @@ Git bundle verify、祖先/worktree 检查、旧 ref lease、远端 tag 对象�
 两个 CT71 本地分支已用祖先检查和安全删除完成；旧 handoff 的两个独有备份提交
 完整保存到远端 `archive/handoff-veronica-20260924` 标签，创建 tag 与删除原分支
 以预期旧 tip 保护原子完成，并核对实际远端。两个 checkout 的 tracking 均刷新，
-旁边 main checkout 的 HEAD/工作树未变；旧交接文档已去掉过时下一步并改用 tag。
+清理片保留旁边 main checkout 的 HEAD/工作树；后继同步结果见独立集成计划。
+旧交接文档已去掉过时下一步并改用 tag。
 
 四路径/链接/编码/diff 检查和 ignore 范围通过，56 受测文件、107 保护输入及 CT179
 已审提案保持原字节。主会话亲核全部维护差异；无领域实现变化，不重跑业务全量。
-维护改动随当前开发分支提交推送，并逐项核实际远端；draft PR 供人工集成审查，
-不执行 merge 或 auto-merge。Git 交付与 PR 结果保留在执行上下文，不作为架构输入。
+本清理片维护改动已交付；后继已按新授权完成 main 集成，当前获取入口统一为 main，
+旧开发分支已清理。Git 交付与 PR 结果保留在执行上下文，不作为架构输入。
 
-保留 `main` 作为默认集成目标，当前开发分支保存尚未合入 main 的工作，须在人工
-合并后才判断是否删除。tracked 历史资产仍受已有引用/不可变要求约束，不因本地
-空间整理删除。剩余事项是人工审查集成；领域后继仍按 CT179 的身份发行条件推进。
+tracked 历史资产仍受已有引用/不可变要求约束，不因本地空间整理删除。
+本地整理与分支集成均已交付；领域后继仍按 CT179 的身份发行条件推进。

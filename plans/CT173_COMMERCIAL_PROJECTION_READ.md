@@ -2,7 +2,7 @@
 
 ## 状态、输入与所有权
 
-`in_progress / commercial-projection-read`。所有者延续授权下一有限片的核缺口、独立
+`accepted / commercial-projection-read-baseline`。所有者延续授权下一有限片的核缺口、独立
 计划、实现、验证、独立双审、提交推送与实际远端一致性。主会话唯一writer；只读
 取证代理核规范，两名未参与实现者审精确candidate，不再委派。目录/branch/HEAD/
 三棵树、STATUS/索引及前片已核，execution baseline仅临时锁于任务上下文；只写
@@ -116,4 +116,19 @@ test_commercial_grant.py、test_spawn_authorization_content.py、新projection_r
 变化/真实链/断言并完整probe：拒读本角色坏payload不解析，另一allowed角色坏
 payload仍拒绝，known报告scope错绑不由缺query盖，十carrier各解析一次。十六
 路径/链接/编码/Git检查通过，十实质字节冻结；精确权威/架构与语义/实现/测试
-双审待完成。
+双审均接受，各P1/P2/P3=0/0/0，双方未参与实现、全程只读、自有命令结束。
+
+## 接受与后继
+
+有限交付已提交，十实质/50受测字节冻结，只六状态Markdown收口，code/schema/
+fixture/输入/工具保持。203+203定向与246未变方法按范围复用，未称449全量重跑；
+状态变动补文档/Git检查，无未关闭必要finding，无首交审后集中返修。最终六状态
+精确双审、授权非force推送与四ref实等/0/0分别核对，不回填Git链。
+
+后继先核两投影实际读取的Handling/最终授权前置及其独立原认证来源与适用范围；
+reported_allowed、原parent-spawn OAD或匹配read cut均不是实际读取权限，不能直接
+接真实受保护source服务。真实BP03投影服务/合法current/read、BA issuer-current/
+status语义、required/transitive闭包及其它typed源仍待证明；bound收缩/time-use/
+Approval/Credential、parent资格/child absence/SpawnDecision/实际spawn及原Env/r29、
+C2/U2/C3整体/C4–C7/Application不提升。当前意义/输入/状态/风险/后继计划不依赖
+Git或临时checks唯一保存。

@@ -15,8 +15,10 @@ query/report，绑定原GrantQuery/context、完整OAD scope Digest、精确双p
 E/caller元数据与跨角色known关系不由缺伙伴盖。完整匹配仍unverified/unresolved。
 原schema字节不改，新增schema固定本地registry并复用原Ref/Context，无wire扩限。
 真实read/handling/认证/BA issuer-current/required闭包/消费和spawn未证，原Env/r29
-与C2/U2/C3整体保持开放。当前/新50文件无Git各203定向通过（40新read+原163），246未变方法复用，
-未称449全量；103保留输入、原schema/原wire预算和完整r30/admitted工具前后保持。精确双审待完成。
+与C2/U2/C3整体保持开放。
+当前/新50文件无Git各203定向通过（40新read+原163），246未变方法复用，
+未称449全量；103保留输入、原schema/原wire预算和完整r30/admitted工具前后保持。
+精确实质双审各P1/P2/P3=0/0/0，十实质冻结/六状态收口，最终状态与实际Git同步另核。
 
 ## r30 issuer status原生投影与联合来源
 

@@ -1,5 +1,12 @@
 # 实施切片计划索引
 
+[CT178 最终 read OAD 来源权威缺口](CT178_OAD_SOURCE_AUTHORITY_GAPS.md)
+`in_progress / oad-source-authority-gap-assessment`：交付具体权威缺口、影响范围与上游
+恢复要求；真实认证/合法当前读取实现blocked。先处理独立Blueprint候选的决策输入，
+不再增加reported层，不把审计接受当功能完成。当前/新无Git各5probe通过，
+56受测文件/107保护输入未改，复用此前377+377/246证据，非新跑623全量；
+完整r30/admitted工具前后保持，精确双审及Git交付待完成。
+
 [CT177 最终 read OAD 自身独立读取知识](CT177_PROJECTION_AUTHORIZATION_READ.md)
 `accepted / projection-authorization-read-baseline`：选 caller 独立 query/report/opaque cut，
 绑定最终read OAD、原request/Handling/投影及当前检查context，缺/负面/未知守解析。

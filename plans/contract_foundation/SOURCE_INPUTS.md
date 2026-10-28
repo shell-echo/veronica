@@ -6,6 +6,15 @@
 按其原r29输入解释，不能因新C1选择而改标。r30全源分解/重定位及实际producer/
 source/current证明尚未交付，C2/U2/C3及[收口板](CONTRACT_CLOSEOUT.md)C4–C7保持开放。
 
+## 最终 read OAD 来源的真实权威缺口
+
+[CT178](../CT178_OAD_SOURCE_AUTHORITY_GAPS.md)的[当前说明](OAD_SOURCE_AUTHORITY_GAPS.md)
+区分已定BP03 owner、待决合法reader/bootstrap/认证/current适用性与后继编码选型。
+真实正面实现blocked，下一片先独立Blueprint候选；原初始WO/root无第二OAD前置。
+原Env/r29、C2/U2/C3及真实来源闭包保持开放；当前/新无Git各5probe通过，
+56受测文件/107保护输入保持，原377+377及246证据复用、未新跑623全量，完整r30/
+工具前后保持；精确双审待完成。
+
 ## r30 最终 read OAD 自身独立读取知识
 
 [CT177](../CT177_PROJECTION_AUTHORIZATION_READ.md)选独立query/report/opaque观察cut，

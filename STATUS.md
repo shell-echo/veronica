@@ -1,5 +1,14 @@
 # Veronica 项目状态
 
+[CT178 最终 read OAD 来源权威缺口](plans/CT178_OAD_SOURCE_AUTHORITY_GAPS.md)
+`in_progress / oad-source-authority-gap-assessment`：已核BP03 issuer/current义务已定，但
+自身读取的合法准入、信任起点/认证和当前适用性协议未定；真实正面实现blocked。
+本片交付[具体缺口和恢复要求](plans/contract_foundation/OAD_SOURCE_AUTHORITY_GAPS.md)，
+后继先建独立Blueprint候选，不再加reported层。初始WO/root无第二OAD前置；其它
+来源/资格未闭，C2/U2/C3及Application保持开放。当前/新无Git各5个离线probe通过；
+56受测文件/107保护输入未改，复用此前377+377定向及246未变方法证据，未新跑623
+全量。完整r30/工具前后保持，链接/编码检查通过；精确双审和Git交付待完成。
+
 [CT177 最终 read OAD 自身独立读取知识](plans/CT177_PROJECTION_AUTHORIZATION_READ.md)
 `accepted / projection-authorization-read-baseline`：已核原生声明缺自身source-read query/report；
 选有限reported观察/独立query/own cut与解析守卫，不预选head/key/current服务，不证

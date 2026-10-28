@@ -1,5 +1,11 @@
 # 实施切片计划索引
 
+[本地验证产物与 Git 分支整理](REPOSITORY_LOCAL_CLEANUP.md)
+`accepted / repository-local-cleanup`：137 个旧 checks 目录归档验证后收拢，占用约
+4.4G→1.0G；两个已包含的 CT71 本地分支删除，旧 handoff 转远端归档 tag，两份
+checkout 的 tracking 刷新。过时交接入口已更正，四维护文件提交推送；main 集成
+交人工审查，当前开发分支保留。源码、已审提案与领域状态不变。
+
 [CT179 OAD 来源读取发行前提案](CT179_OAD_SOURCE_BLUEPRINT_PROPOSAL.md)
 `accepted / oad-source-preissuance-proposal-reviewed`：已交付精确拟议身份、协议、15成员/
 helper与24路径提案，仍待owner按BP00-008-R4另行发行。当前无新包/正式接受/C1

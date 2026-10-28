@@ -1,99 +1,70 @@
-# 换机交接与继续工作
+# 仓库获取与本机资料恢复
 
-## 状态与范围
+## 当前入口
 
-`accepted / handoff-complete`。交接内容与旧草稿备份均已提交并推送至现有远端；
-两条分支的远端 refs 已核对一致。备份已通过 17 个文件逐字节比较、干净基线恢复
-及重复恢复拒绝覆盖验证，临时测试目录已清理；文本、链接、路径与 Git 检查通过。
-本次交接无剩余同步动作，项目开发的剩余工作见下文。后续提交是否同步仍以 Git 为准。
+先读根 [AGENTS.md](../AGENTS.md)、[STATUS.md](../STATUS.md) 和[计划索引](README.md)，
+再按当前计划读取其适用输入。当前架构选择、开放风险、正在执行的切片和后继
+授权条件均以这些 tracked 内容为准。本页不固定旧阶段的“下一步”，也不提供
+Blueprint、Contract、Gate 或 Application 的额外权威。
 
-本计划只负责保存并同步当前项目内容、状态、进度和后续入口。仓库所有者已于
-2026-10-07 明确授权本次本地提交与向现有 `origin` 推送。它不改变 Blueprint、
-Contract、已有审查结论或任何实验调用权限。Git 分支名只用于获取文件；项目含义
-和适用权威仍由当前文件内容定义。
-
-当前项目入口为根 [AGENTS.md](../AGENTS.md)、[STATUS.md](../STATUS.md) 和
-[计划索引](README.md)。已接受架构为 r27，CT00—CT10 已关闭。最新完成的
-[CT10](CT10_PROVIDER_REFERENCES_AND_LIFECYCLE_CONSUMPTION.md) 通过当前／无 Git
-6 个场景、43 项测试及 CT09 63 项回归，最终安全／语义复审均为 0/0/0。
+当前开发分支为 `codex/tf00-bp05-entry-20260922`。远端 `main` 仍是其较早祖先，
+待人工审查集成；不能用旧 main 的状态覆盖当前开发状态。分支名只用于获取文件，
+不定义项目含义。最终合并须由仓库所有者亲自执行。
 
 ## 获取当前项目
 
-继续开发使用 `codex/tf00-bp05-entry-20260922`。远端 `main` 保留旧路线，不能用它
-判断当前项目进度；本次不把旧草稿合并到当前项目，也不改写共享历史。
-
-在已获得该仓库 GitHub 访问权限的新电脑执行：
+在已有该私有仓库访问权限的新电脑执行：
 
 ```sh
 git clone --branch codex/tf00-bp05-entry-20260922 https://github.com/shell-echo/veronica.git veronica
 cd veronica
 git status --short --branch
-git log -1 --oneline
 ```
 
-如已有该分支的本地 checkout，先核对未提交内容，再 fetch 并只允许 fast-forward；
-不要用 reset 或强制覆盖保存新电脑上的工作。提交与远端一致性由 Git 检查，不在
-项目文档复制提交链。
+已有 checkout 时先核对当前分支、暂存、未暂存和未跟踪内容，再 fetch 并检查
+本地与实际远端。仅在不会覆盖已有工作的前提下 fast-forward；不要用 reset 或
+强制覆盖。两份独立 clone 的远端跟踪引用各自刷新，一份同步不代表另一份已更新。
 
-## 下一步与剩余工作
-
-先按根规则读取当前状态、计划索引和 CT10 收口，再为 **F02.4 Artifact** 索引
-独立实施计划。输入锁定 accepted r27 member03 Artifact 章节与 ADR-BP02-005-R1；
-实现逻辑身份、不可变版本、内容 Digest／长度、来源关系、提升请求和独立交付资格。
-保留 BP03 安全／数据／授权判断及 BP04 物理交付／回执的所有权边界。
-
-后续还有 F02.5 Transformation、F02.6 Skill、F03—F11、完整拥有者组合及 Contract
-收口，再进入 Application 和后续成熟度验收。完整项目尚未完成，不把尚未拆分的工作
-说成固定步骤数。已消费的可行性实验、旧失败路线和历史计划不自动重跑。
+继续工作使用当前计划列明的验证入口和授权边界；旧 CT10、Artifact 或可行性实验
+的交接快照不再决定后继任务。移除 `.git` 后，当前项目含义、输入、状态和计划
+仍须可从 tracked 内容理解；Git 只负责历史、差异和恢复便利性。
 
 ## 恢复验证工具
 
-项目内容、锁定清单、测试与恢复脚本均在 Git 中。`tools/contract/.venv/` 和
-`tools/contract/artifacts/` 是忽略的本机下载／安装资产，按已有
-[工具说明](../tools/contract/README.md) 不提交、不以 Git 传输。
+锁定清单、测试与恢复脚本在 Git 中。按[工具说明](../tools/contract/README.md)核对
+准入平台及当前锁定版本，再恢复环境；不要复制、拼接虚拟环境，或以系统 Python
+替代受测运行时。`.venv/`、下载的 `artifacts/` 都是本机资产，不提交、不通过 Git
+传输，也不包含可替代真实来源认证的服务或凭据。
 
-目前准入平台仅为 **Darwin arm64（Apple Silicon macOS）**，使用已锁定的独立
-CPython 3.13.16 和八个包。新电脑可先阅读文档、制定计划；运行契约测试前，按照
-工具说明核对平台和 Python 3.9+ bootstrap，再执行其精确恢复流程。下载需要官方
-源网络可用。Windows、Linux 或 Intel Mac 需要独立平台准入，不能换用系统 Python
-或随意升级依赖来绕过锁。不要拷贝或拼接旧虚拟环境。
+业务验证按当前切片影响范围执行。历史全量结果只能在相应输入、测试、配置和
+环境未变的范围复用，不能把旧交接中通过的少量场景当当前整体通过。
 
-工具恢复成功后，以 CT10 的隔离入口检查现有基线：
+## 旧工作备份
+
+旧迁移容器已从分支转为远端归档标签 `archive/handoff-veronica-20260924`，不再
+保留同名 handoff 分支。该标签保全旧 README、`main-task-wip.zip` 和 `restore.py`
+及其原历史。zip 保存旧 main 的 3 个修改文件、12 个未跟踪文件和 2 个 preflight
+日志，共 17 项；这些是未接受的旧工作，不并入当前源码或后继计划。
+
+仅需调查或恢复这些旧草稿时，先获取标签并只读其说明：
 
 ```sh
-/usr/bin/python3 -I -S -B spec/contract/candidates/provider_v1/run.py fixtures
-/usr/bin/python3 -I -S -B spec/contract/candidates/provider_v1/run.py tests
+git fetch origin refs/tags/archive/handoff-veronica-20260924:refs/tags/archive/handoff-veronica-20260924
+git show archive/handoff-veronica-20260924:README.md
 ```
 
-这些是离线契约检查，不是旧可行性 runtime 的再次调用。
+备份 README 中使用旧 branch ref 的获取步骤应改用上述 tag；内容和恢复器本身
+保持原字节。需要恢复时仍须按 manifest 校验精确基线、文件/归档摘要和目标路径，
+在独立干净 checkout 中进行，拒绝覆盖已有工作。本轮维护没有运行旧恢复器。
 
-## 旧工作与本机残留的保存
+## 本地验证资料
 
-`codex/handoff-veronica-20260924` 是独立迁移备份分支。分支名保留创建日期，最新
-README 和快照可更新；它不是当前项目树。其归档保存旧 main 的 3 个修改文件、
-12 个未跟踪文件，以及任务工作树的 2 个 preflight 日志，共 17 个文件。
-未完成／拒绝的旧内容按原始字节保留，不提升为 accepted 内容，也不与 CT10 混合。
+`plans/contract_foundation/.checks/` 是忽略的本地导出、检查日志与恢复资料，不能
+当作未提交源码一起推送。近期原始证据保留，较早展开副本按
+[本地整理计划](REPOSITORY_LOCAL_CLEANUP.md)归档；压缩包、逐项 manifest 和 Git bundle
+只留本机。要恢复特定原目录，先核对本地归档摘要和 manifest，再恢复到无冲突的
+原相对路径；不能假设另一台电脑有这些未跟踪资料。
 
-需要恢复这些旧草稿时，先读取备份分支 README，再按其 manifest 在单独的干净
-checkout 中恢复。恢复器校验精确基线、原文件与归档摘要，并拒绝覆盖已有工作。
-继续当前 Artifact 工作不需要恢复这些旧草稿。
-
-## 所有权与验证
-
-本次只写根 STATUS、计划索引、本计划和备份分支的迁移 README／归档／恢复器摘要。
-保留原 main 工作树和任务日志的原始内容；不执行旧 launcher，不修改契约或架构。
-使用临时隔离索引更新备份，只有一个 writer。验证包括实际路径与文本检查、
-`git diff --check`、备份与本机逐文件比较、干净测试 checkout 恢复验证及远端 refs
-核对；本次属于低风险迁移维护，由提交者自检，不重复已完成的领域审查与测试。
-
-## 停止与回滚
-
-遇到文件漂移、备份校验失败、远端非 fast-forward 或访问失败时停止受影响的同步，
-保留本机内容并报告未完成部分。不得强制推送或删除原始工作。后续修正使用新的
-提交，不重写共享历史。
-
-## 偏差与剩余风险
-
-SSH 通道在本机连接失败，本次使用现有 GitHub 登录的 HTTPS 通道；不改变远端
-仓库或认证范围。新电脑的 GitHub 权限和已准入工具环境需要在当地恢复；会话历史
-不属于 Git 项目内容，继续工作所需状态和计划均以 tracked 文件为入口。
+归档不是领域权威；当前项目继续所必需的唯一含义不得只留在本地资料或 Git 中。
+后续修正用新提交，保留共享历史；访问失败、文件漂移或恢复校验失败时，停止
+受影响操作并保留现场。

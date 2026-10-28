@@ -1,6 +1,7 @@
 # CT180 OAD 来源读取候选审查
 
-`in_progress`。owner已另行发行已审r31、两个替换ADR及24路径，当前只准备候选；
+`accepted / oad-source-blueprint-candidate-baseline`。owner已另行发行已审r31、两个
+替换ADR及24路径，当前已完成Repository候选交付；
 没有接受记录、外部trusted tuple、C1重选、Contract编码或真实来源服务。
 
 主会话负责规范/ADR/摘要/整合；implementation_agent只写nonmember helper，已完成
@@ -21,3 +22,13 @@ r30导出的实际接受和工具前后通过，58payload/107保护输入/56机�
 原377+377/246证据复用，未重跑623全量或真实服务。记录脚本的标签唯一性与
 跨模块dataclass比较假设已修正，helper和原负例断言未变，失败日志保留。member11及ADR场景矩阵只列规范要求，不是已执行
 来源认证/服务/领域conformance测试。候选冻结送审后若必要审查拒绝，不修补原身份。
+
+## 独立精确审查结论
+
+权威/包装与语义/安全两路均通过，各P1/P2/P3=0/0/0，
+blocker/major/minor=0/0/0，无必要finding。两名审查者未参与修改，均只读且自有
+命令已结束。权威审查另独立重算Digest、运行CandidateIntegrity及缺接受记录拒绝；
+语义审查检查完整规范/ADR与原owner闭包，不把计划中的89项断言当自己的实测。
+一项初报授权上下文疑问经补入用户较新直接合并指令和既有计划后撤回，无代码变更
+或必要finding，不构成issued Candidate拒绝。17实质冻结，只七状态收口并交最终
+精确复核；Git集成不产生Blueprint接受、C1选择、来源服务或更高成熟度。

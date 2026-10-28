@@ -2,7 +2,7 @@
 
 ## 状态、发行与范围
 
-`in_progress / oad-source-blueprint-candidate`。所有者已在精确提案零问题双审后，
+`accepted / oad-source-blueprint-candidate-baseline`。所有者已在精确提案零问题双审后，
 另行确认发行 `veronica-blueprint-kernel-v1-revision-0031`、`ADR-BP03-001-R3`、
 `ADR-BP03R2-001-R2`，并激活[已审提案](contract_foundation/OAD_SOURCE_BLUEPRINT_PROPOSAL.md)
 列明的完整24条候选writer路径。此前提案保持发行前原字节；本计划记录当前发行
@@ -89,4 +89,13 @@ Rollback使用新显式提交或重新选择另一合法不可变包，不重写
 身份/Digest/payload/顺序保持。107保护输入、56机器文件和已审提案不变；原377+377/
 246复用，未跑623全量或真实服务。包外记录脚本修正重复描述标签/跨module对象
 比较假设，未改helper或削弱负例；相关失败日志保留。主会话已亲核全部实质变更，
-现在冻结十七实质交独立双审；必要finding按issued Candidate拒绝规则处理。
+十七实质已冻结并完成独立双审；必要finding按issued Candidate拒绝规则处理。
+
+## 交付结论与后继
+
+两名未参与设计/写入的独立reviewer审精确candidate，权威/包装和语义/安全均
+P1/P2/P3=0/0/0、blocker/major/minor=0/0/0，无必要finding，未触发同身份返修。
+主会话复核十七实质保持原字节，仅七状态页记录最终结论；最终状态精确复核和
+Git交付分别执行。当前accepted是Repository候选交付，不是Blueprint接受记录或
+真实服务证明。后继先核r31正式接受条件并建独立有限计划，再处理独立C1选择/
+Contract编码和来源服务；当前C1仍完整accepted r30，C2/U2/C3及Application开放。

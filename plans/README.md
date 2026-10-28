@@ -1,17 +1,19 @@
 # 实施切片计划索引
 
 [CT180 OAD 来源读取 Blueprint 候选](CT180_OAD_SOURCE_BLUEPRINT_CANDIDATE.md)
-`in_progress / oad-source-blueprint-candidate`：owner已另行发行已审r31/两个ADR及24路径。
-准备完整standalone候选与双replacement，保原owner/完整Handling/当前性及动作边界；
+`accepted / oad-source-blueprint-candidate-baseline`：owner已另行发行已审r31/两个ADR及24路径。
+交付完整standalone候选与双replacement，保原owner/完整Handling/当前性及动作边界；
 当前不正式接受或改C1，真实读取与C2/U2/C3仍开放。当前/仅新包无Git完整性/
 自检及各89负例断言通过，缺接受记录拒绝；旧r30/工具前后与58payload/107输入/
-56机器文件保持，原377+377/246复用，非新跑623/真实服务；独立双审待完成。
+56机器文件保持，原377+377/246复用，非新跑623/真实服务。两路精确双审各
+P1/P2/P3及blocker/major/minor均0/0/0，无必要finding；十七实质冻结/七状态收口。
+候选交付accepted不等于正式接受；后继先核接受条件，最终复核/Git集成和同步另核。
 
 [当前开发基线集成到 main](REPOSITORY_MAIN_INTEGRATION.md)
 `accepted / repository-main-integration`：按本轮明确授权保留历史合入 main，合并树
 与精确候选一致。两份 checkout 同步至 main，旧开发分支已清理，获取入口已归并。
 四文档收口，受测/保护输入与提案保持；复用未变证据，不声称新全量或 CI 通过。
-CT179 身份发行及领域开放义务保持，实际 Git 同步在交付时单独核对。
+领域开放义务保持；当前候选发行状态见CT180，实际Git同步在交付时单独核对。
 
 [本地验证产物与 Git 分支整理](REPOSITORY_LOCAL_CLEANUP.md)
 `accepted / repository-local-cleanup`：137 个旧 checks 目录归档验证后收拢，占用约

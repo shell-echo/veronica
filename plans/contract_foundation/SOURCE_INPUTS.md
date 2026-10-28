@@ -9,12 +9,14 @@ source/current证明尚未交付，C2/U2/C3及[收口板](CONTRACT_CLOSEOUT.md)C
 ## OAD 来源读取的发行前具体提案
 
 当前后继[CT180](../CT180_OAD_SOURCE_BLUEPRINT_CANDIDATE.md)已获owner对已审身份/24路径
-另行发行，制作[r31完整候选](../../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0031/README.md)。
+另行发行，已交付[r31完整候选](../../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0031/README.md)。
 候选只定义独立治理/reader、封闭A与自身Handling完整闭包的B、own cut及披露/动作
 边界重验；不是原r30现有许可或已实现服务。正式接受/C1/机器输入仍不变，真实
 读取与C2/U2/C3保持开放。当前/仅新包无Git完整性/自检及各89负例断言通过，
 缺接受记录拒绝；旧r30接受/工具前后与58payload/107保护输入/56机器文件保持，
-原377+377/246复用，非新跑623或真实服务；独立双审待完成。
+原377+377/246复用，非新跑623或真实服务。两路独立精确审查各P1/P2/P3及
+blocker/major/minor均0/0/0，无必要finding；十七实质冻结/七状态收口，Repository
+候选交付accepted，正式接受及C1选择仍待。最终状态精确复核/Git同步分别核对。
 
 [CT179](../CT179_OAD_SOURCE_BLUEPRINT_PROPOSAL.md)冻结[拟议身份/协议/路径及设计](OAD_SOURCE_BLUEPRINT_PROPOSAL.md)
 并完成独立双审；各P1/P2/P3与blocker/major/minor均0/0/0，一轮关闭充分性表述P3。

@@ -7,13 +7,21 @@
 
 ## 当前后继进展
 
-[CT179](../CT179_OAD_SOURCE_BLUEPRINT_PROPOSAL.md)已建立[未发行的具体提案](OAD_SOURCE_BLUEPRINT_PROPOSAL.md)：
-先审拟议r31、两个替换ADR、协议和24路径，再由owner按BP00-008-R4另行发行。
-提案不激活这些路径，当前仍无新包/接受或Contract输入替换；以下实际权威缺口
-和正面实现blocked保持。当前/无Git各提案正例+12文本反例通过；r30/工具证据及
-56/107输入保持，原377+377/246复用，非新跑623/新包或真实服务。集中一轮关闭P3，
-提案两路独立复审各P1/P2/P3与blocker/major/minor均0/0/0；一实质冻结/七状态
-收口。提案交付accepted不发行身份；最终精确复核与实际Git同步分别核对。
+[CT180](../CT180_OAD_SOURCE_BLUEPRINT_CANDIDATE.md)已获owner对已审身份/24路径另行发行，
+已交付[r31完整候选](../../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0031/README.md)。
+本候选处理下述四项架构问题；正式接受、C1输入选择、Contract编码和真实服务仍需
+后继独立交付。当前C1仍完整accepted r30，真实读取blocked；当前/仅新包无Git
+完整性/自检及各89负例断言通过，缺接受记录拒绝，旧r30/工具前后及58payload/
+107输入/56机器文件保持。原377+377/246复用，非新跑623或真实服务。两路精确
+双审各P1/P2/P3及blocker/major/minor均0/0/0，无必要finding；十七实质冻结/七状态
+收口，Repository候选交付accepted。正式接受/C1及真实来源仍待，最终状态复核与
+Git实际同步分别核对。
+CT179提案文件保留原发行前字节，当前发行与候选状态以CT180为准。
+
+[CT179](../CT179_OAD_SOURCE_BLUEPRINT_PROPOSAL.md)的[发行前提案](OAD_SOURCE_BLUEPRINT_PROPOSAL.md)
+已完成零问题双审，是本次owner独立发行的具体审查依据；该文件保留发行前时点的
+非权威原文，不用于判断当前发行状态。以下r30实际权威缺口和正面实现blocked仍
+保持，候选制作不等于正式接受、Contract输入替换或真实服务证明。
 
 ## 已有选择与缺失项
 

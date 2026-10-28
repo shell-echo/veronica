@@ -8,12 +8,18 @@ source/current证明尚未交付，C2/U2/C3及[收口板](CONTRACT_CLOSEOUT.md)C
 
 ## OAD 来源读取的发行前具体提案
 
+当前后继[CT180](../CT180_OAD_SOURCE_BLUEPRINT_CANDIDATE.md)已获owner对已审身份/24路径
+另行发行，制作[r31完整候选](../../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0031/README.md)。
+候选只定义独立治理/reader、封闭A与自身Handling完整闭包的B、own cut及披露/动作
+边界重验；不是原r30现有许可或已实现服务。正式接受/C1/机器输入仍不变，真实
+读取与C2/U2/C3保持开放。当前/仅新包无Git完整性/自检及各89负例断言通过，
+缺接受记录拒绝；旧r30接受/工具前后与58payload/107保护输入/56机器文件保持，
+原377+377/246复用，非新跑623或真实服务；独立双审待完成。
+
 [CT179](../CT179_OAD_SOURCE_BLUEPRINT_PROPOSAL.md)冻结[拟议身份/协议/路径及设计](OAD_SOURCE_BLUEPRINT_PROPOSAL.md)
 并完成独立双审；各P1/P2/P3与blocker/major/minor均0/0/0，一轮关闭充分性表述P3。
-BP00-008-R4仍要求owner审后另行发行，当前无新包/接受/C1变动，真实读取blocked。
-当前/无Git各提案正例+12文本反例通过，r30/工具证据及56/107输入保持，原377+377/
-246复用，非新跑623、新包integrity或真实服务；一实质冻结/七状态收口。提案交付
-accepted不发行身份；最终精确复核/Git同步分别核对。
+提案交付accepted本身不发行身份；owner后续发行已由CT180记录，提案原字节保留为
+该发行的审查依据，不作已接受规范或实际来源证明。C1及真实读取阻塞未因提案改变。
 
 ## 最终 read OAD 来源的真实权威缺口
 

@@ -1,13 +1,23 @@
 # Veronica 项目状态
 
+[CT180 OAD 来源读取 Blueprint 候选](plans/CT180_OAD_SOURCE_BLUEPRINT_CANDIDATE.md)
+`in_progress / oad-source-blueprint-candidate`：owner已对CT179已审r31/两个ADR及24路径
+另行发行，当前制作完整standalone候选。定义独立信任/reader准入、A/B窄来源读取、
+完整Handling及原owner闭包、own cut与实际披露/消费重验，不增加初始WO/root的第二OAD。
+当前不正式接受或改C1，C1仍完整accepted r30；无实际密钥/服务/Contract迁移，真实
+读取仍blocked，C2/U2/C3及Application保持开放。当前/仅新包无Git的完整性/自检
+及各89个负例断言通过，缺接受记录均拒绝；旧r30当前/独立导出接受与工具前后通过，
+58payload/107保护输入/56机器文件保持。原377+377/246复用，非新跑623或真实服务。
+十七实质待冻结，独立双审及Git交付待完成。
+
 [CT179 OAD 来源读取发行前提案](plans/CT179_OAD_SOURCE_BLUEPRINT_PROPOSAL.md)
 `accepted / oad-source-preissuance-proposal-reviewed`：[精确提案](plans/contract_foundation/OAD_SOURCE_BLUEPRINT_PROPOSAL.md)
-已审，按BP00-008-R4第8条仍待owner另行发行拟议r31/两个ADR及24路径。当前未发行/
-未建新包，不接受/重选C1，真实读取仍blocked。当前/无Git提案正例及各12文本反例
+已审，后继owner独立发行及r31候选制作由CT180记录；本片只交付发行前提案，
+不接受/重选C1，真实读取仍blocked。原当前/无Git提案正例及各12文本反例
 通过，完整r30/工具前后证据保持，56受测文件/107保护输入未改；原377+377/246
 复用，非新跑623全量或真实服务。集中一轮关闭充分性表述P3，两路独立复审各
 P1/P2/P3及blocker/major/minor均0/0/0；一实质冻结/七状态收口。此accepted只接受
-Repository提案交付，身份发行、新候选及正式接受仍待；最终精确复核/Git同步分别核对。
+Repository提案交付，本身不发行身份；后继独立发行和候选状态见CT180，正式接受另行处理。
 
 [CT178 最终 read OAD 来源权威缺口](plans/CT178_OAD_SOURCE_AUTHORITY_GAPS.md)
 `accepted / oad-source-authority-gap-assessment-baseline`：已核BP03 issuer/current义务已定，但

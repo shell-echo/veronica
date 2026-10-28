@@ -26,13 +26,19 @@ AP00只可准备Repository规划，实际输入锁仍等待合法passed Contract
 
 ## 当前 OAD 来源 Blueprint 发行前提案
 
+当前后继[CT180](../CT180_OAD_SOURCE_BLUEPRINT_CANDIDATE.md)已获得owner独立身份/24路径
+发行，制作[r31候选](../../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0031/README.md)，
+以BP03与原owner的窄治理读取规则处理信任/准入/完整Handling与当前性边界。
+没有正式接受/C1选择或Contract迁移/实际服务，C2/U2/C3和Application不提升；最终
+当前/仅新包无Git完整性/自检及各89负例断言通过，缺接受记录拒绝；旧r30接受/
+工具前后、58payload/107输入/56机器文件保持，原377+377/246复用，非新跑623或
+真实服务；独立双审待完成。下面CT179段只记录原发行前提案交付。
+
 [CT179](../CT179_OAD_SOURCE_BLUEPRINT_PROPOSAL.md)只交付[可审发行请求](OAD_SOURCE_BLUEPRINT_PROPOSAL.md)。
 拟议A/B窄治理通道须成为新候选规范后按生命周期推进；本页不提供读权限。
-精确提案两路复审各P1/P2/P3及blocker/major/minor均0/0/0，一轮关闭原P3，现仍待
-owner另行发行。新包/接受/C1/机器与真实服务仍待，C2/U2/C3及Application不提升。
-当前/无Git各提案正例+12文本反例通过，r30/工具证据及56/107字节保持；原377+377/
-246复用，非新跑623/新包或真实服务；一实质冻结/七状态收口。accepted只指提案
-交付，不改变权威；最终精确复核与实际Git同步分别核对。
+精确提案两路复审各P1/P2/P3及blocker/major/minor均0/0/0，一轮关闭原P3。后继
+owner发行与新候选状态由CT180记录；accepted只指提案交付，不自动接受新架构或
+改变C1/机器/服务状态，C2/U2/C3及Application不提升。
 
 ## 当前 read OAD 来源权威阻塞
 

@@ -1,5 +1,12 @@
 # 实施切片计划索引
 
+[CT180 OAD 来源读取 Blueprint 候选](CT180_OAD_SOURCE_BLUEPRINT_CANDIDATE.md)
+`in_progress / oad-source-blueprint-candidate`：owner已另行发行已审r31/两个ADR及24路径。
+准备完整standalone候选与双replacement，保原owner/完整Handling/当前性及动作边界；
+当前不正式接受或改C1，真实读取与C2/U2/C3仍开放。当前/仅新包无Git完整性/
+自检及各89负例断言通过，缺接受记录拒绝；旧r30/工具前后与58payload/107输入/
+56机器文件保持，原377+377/246复用，非新跑623/真实服务；独立双审待完成。
+
 [当前开发基线集成到 main](REPOSITORY_MAIN_INTEGRATION.md)
 `accepted / repository-main-integration`：按本轮明确授权保留历史合入 main，合并树
 与精确候选一致。两份 checkout 同步至 main，旧开发分支已清理，获取入口已归并。
@@ -14,8 +21,8 @@ checkout 的 tracking 刷新。过时交接入口已更正，四维护文件提�
 
 [CT179 OAD 来源读取发行前提案](CT179_OAD_SOURCE_BLUEPRINT_PROPOSAL.md)
 `accepted / oad-source-preissuance-proposal-reviewed`：已交付精确拟议身份、协议、15成员/
-helper与24路径提案，仍待owner按BP00-008-R4另行发行。当前无新包/正式接受/C1
-改动，真实读取blocked。当前/无Git各提案正例+12文本反例通过，r30/工具证据及
+helper与24路径提案，后继CT180已按BP00-008-R4获得owner另行发行并制作候选。
+本片不正式接受或改C1，真实读取blocked。原当前/无Git各提案正例+12文本反例通过，r30/工具证据及
 56/107字节保持；原377+377/246复用，非新跑623或真实服务。集中一轮关闭P3，
 两路独立复审各P1/P2/P3与blocker/major/minor均0/0/0；一实质冻结/七状态收口。
 提案交付accepted不发行身份；最终精确复核与实际Git同步分别核对。

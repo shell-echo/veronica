@@ -1,18 +1,19 @@
 # 实施切片计划索引
 
 [CT181 r31 Blueprint 正式接受](CT181_R31_BLUEPRINT_ACCEPTANCE.md)
-`in_progress / r31-blueprint-acceptance`：保持候选原16文件，先固定接受原稿和独立
-包外预期并双审，再单独发行记录、验证和收口。当前尚未正式接受r31，C1/机器输入
-保持r30及更早版本，真实来源与C2/U2/C3保持开放。
+`in_progress / r31-acceptance-issued-and-validated`：原稿/独立包外预期先固定并零
+finding双审后，已单独发行接受记录，r31正式接受；原16文件不改，当前/仅新包
+17文件无Gitaccepted各1正例及42反例通过。发行后双审与状态收口待核；C1仍r30，
+机器输入及真实来源未迁移，C2/U2/C3保持开放。提交推送PR，最终合并由人工执行。
 
 [CT180 OAD 来源读取 Blueprint 候选](CT180_OAD_SOURCE_BLUEPRINT_CANDIDATE.md)
 `accepted / oad-source-blueprint-candidate-baseline`：owner已另行发行已审r31/两个ADR及24路径。
 交付完整standalone候选与双replacement，保原owner/完整Handling/当前性及动作边界；
-当前不正式接受或改C1，真实读取与C2/U2/C3仍开放。当前/仅新包无Git完整性/
+CT180阶段不正式接受或改C1，真实读取与C2/U2/C3仍开放。当前/仅新包无Git完整性/
 自检及各89负例断言通过，缺接受记录拒绝；旧r30/工具前后与58payload/107输入/
 56机器文件保持，原377+377/246复用，非新跑623/真实服务。两路精确双审各
 P1/P2/P3及blocker/major/minor均0/0/0，无必要finding；十七实质冻结/七状态收口。
-候选交付accepted不等于正式接受；后继先核接受条件，最终复核/Git集成和同步另核。
+候选交付accepted不等于正式接受；后继接受由CT181独立记录，C1及服务仍待。
 
 [当前开发基线集成到 main](REPOSITORY_MAIN_INTEGRATION.md)
 `accepted / repository-main-integration`：按本轮明确授权保留历史合入 main，合并树

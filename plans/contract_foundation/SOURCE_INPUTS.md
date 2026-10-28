@@ -6,17 +6,28 @@
 按其原r29输入解释，不能因新C1选择而改标。r30全源分解/重定位及实际producer/
 source/current证明尚未交付，C2/U2/C3及[收口板](CONTRACT_CLOSEOUT.md)C4–C7保持开放。
 
-## OAD 来源读取的发行前具体提案
+## 当前 r31 架构接受与未迁移输入
+
+[CT181](../CT181_R31_BLUEPRINT_ACCEPTANCE.md)按owner委托，先固定包外预期/67行原稿、
+零finding独立双审后单独发行r31接受记录；[当前选择和完整外部预期](../../STATUS.md#当前已接受架构与信任输入)
+已选择r31供后继架构工作。当前/仅新包17文件无Git实际accepted消费各1正例及42
+反例通过；原16规范/helper、107保护输入、56受测机器文件及全部Contract/tools
+保持，旧r30/工具前后通过。发行后精确双审待核，不宣称真实认证服务或新业务全量。
+**C1仍完整r30，原C2/Environment仍保r29及其他原锁**。下一项为完整r31的独立
+C1输入核定/差异分派，随后再做有限Contract证明载体与真实接入；C2/U2/C3开放，
+真实来源读取仍blocked。不得把架构接受记录/tuple用作BP03 source trust。
+
+## OAD 来源读取的候选交付
 
 当前后继[CT180](../CT180_OAD_SOURCE_BLUEPRINT_CANDIDATE.md)已获owner对已审身份/24路径
 另行发行，已交付[r31完整候选](../../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0031/README.md)。
 候选只定义独立治理/reader、封闭A与自身Handling完整闭包的B、own cut及披露/动作
-边界重验；不是原r30现有许可或已实现服务。正式接受/C1/机器输入仍不变，真实
+边界重验；不是原r30现有许可或已实现服务。CT180阶段不正式接受或改C1/机器输入，真实
 读取与C2/U2/C3保持开放。当前/仅新包无Git完整性/自检及各89负例断言通过，
 缺接受记录拒绝；旧r30接受/工具前后与58payload/107保护输入/56机器文件保持，
 原377+377/246复用，非新跑623或真实服务。两路独立精确审查各P1/P2/P3及
 blocker/major/minor均0/0/0，无必要finding；十七实质冻结/七状态收口，Repository
-候选交付accepted，正式接受及C1选择仍待。最终状态精确复核/Git同步分别核对。
+候选交付accepted；后继正式接受见CT181，C1输入核定和真实来源仍待。
 
 [CT179](../CT179_OAD_SOURCE_BLUEPRINT_PROPOSAL.md)冻结[拟议身份/协议/路径及设计](OAD_SOURCE_BLUEPRINT_PROPOSAL.md)
 并完成独立双审；各P1/P2/P3与blocker/major/minor均0/0/0，一轮关闭充分性表述P3。
@@ -27,7 +38,8 @@ blocker/major/minor均0/0/0，无必要finding；十七实质冻结/七状态收
 
 [CT178](../CT178_OAD_SOURCE_AUTHORITY_GAPS.md)的[当前说明](OAD_SOURCE_AUTHORITY_GAPS.md)
 区分已定BP03 owner、待决合法reader/bootstrap/认证/current适用性与后继编码选型。
-真实正面实现blocked，下一片先独立Blueprint候选；原初始WO/root无第二OAD前置。
+真实正面实现blocked；所需新Blueprint现由CT181接受，后继须独立接入C1和实际
+证明载体，不再重复候选制作。原初始WO/root无第二OAD前置。
 原Env/r29、C2/U2/C3及真实来源闭包保持开放；当前/新无Git各5probe通过，
 56受测文件/107保护输入保持，原377+377及246证据复用、未新跑623全量，完整r30/
 工具前后保持；精确审计双审各0/0/0，无必要finding，一份说明冻结/六状态收口。

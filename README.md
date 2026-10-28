@@ -24,15 +24,15 @@ Business Application 保留用户、组织、产品、订单、支付、Entitlem
 
 Veronica 遵守 Blueprint -> Contract -> Application 的单向权威顺序：Blueprint 决定架构和领域边界，Contract 只编码 accepted Blueprint 授权的语义，Application 只消费锁定且通过适用验收的上游输入。
 
-当前已接受架构入口是 [r30 standalone package](spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0030/README.md)，
-覆盖 BP00-BP05，明确两级 Grant 的 BP03 归属、计划身份发行和 BP01 创建复核，以及
-既有 Workspace writer、清理与受保护执行边界。完整 canonical members、verifier 与
+当前已接受架构入口是 [r31 standalone package](spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0031/README.md)，
+覆盖 BP00-BP05，补充 OAD 来源的独立信任治理、合法 reader、自身 Handling/current
+及披露和消费重验边界，并保留 Grant、BP01 创建和 Workspace 既有归属。完整 canonical members、verifier 与
 revision-scoped `ACCEPTANCE_RECORD` 从该 package 路径解析；显式选择与包外独立信任
-绑定以 [STATUS.md](STATUS.md) 为准。架构接受不证明真实 Grant、认证、current、创建／
-撤销竞态或物理 fencing 已实现。C1 已选择完整 r30 设计输入，差异与后继见
+绑定以 [STATUS.md](STATUS.md) 为准。架构接受不证明真实来源、认证、合法当前读取、
+消费排序或物理 fencing 已实现。**C1 仍选择完整 r30 设计输入**，差异与后继见
 [输入核定](plans/contract_foundation/R30_INPUT_DELTA.md)；原 C2 二十份 CSV 和 C3 机器接口仍保 r29，
 另有[两级 Grant 的有限 r30 追溯](plans/contract_foundation/GRANT_DELTA_TRACE.md)；其他候选保原
-r27／r28 等输入。后继须按所列未决来源与依赖实施，不能自动升级机器锁或改标旧通过。
+r27／r28 等输入。完整 r31 的 C1 输入核定须另建切片，不能自动升级机器锁或改标旧通过。
 
 根 README 只保留项目介绍、导航和总体边界，不定义事实字段、状态机、CAS、Gate 输入或兼容承诺。
 架构接受不代表 Contract、Application、Kernel freeze 或生产验收通过。当前进度和开放风险以
@@ -58,7 +58,7 @@ Veronica 优先复用适用且成熟的框架能力，但第三方 RuntimeSessio
 
 - [项目状态](STATUS.md)
 - [实施切片计划](plans/README.md)
-- [当前 selected accepted Blueprint package](spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0030/README.md)
+- [当前 selected accepted Blueprint package](spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0031/README.md)
 - [项目级术语](docs/TERMINOLOGY.md)
 - [路线图](docs/ROADMAP.md)
 - [文档索引](docs/README.md)

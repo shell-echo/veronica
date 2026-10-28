@@ -2,7 +2,7 @@
 
 ## 状态、权威输入与所有权
 
-`in_progress / projection-read-access-basis`。所有者授权核缺口、独立计划、实施、验证、
+`accepted / projection-read-access-basis-baseline`。所有者授权核缺口、独立计划、实施、验证、
 独立双审、提交推送及实际远端一致性。主会话唯一writer；只读取证代理核规范，
 两名未参与修改者审精确candidate，不再委派。目录/branch/HEAD/三棵树、STATUS/
 索引及前片已核，execution baseline仅临时锁于任务上下文；只写restored、保原
@@ -111,4 +111,16 @@ commercial、40 native、36 OAD read、7旧入口；共发现488，另外246未�
 主会话亲核全部diff、关键链和断言；另行probe确认缺basis不解受保护payload、父
 spawn OAD替代拒绝、缺一role仍拒另一完整role坏内容、12 carrier各一次解码及
 完整basis不升级认证/权限。路径/链接/UTF8/LF/无symlink和diff检查通过；精确实质
-双审及最终状态复核待完成，尚未作片接受结论。
+双审各P1/P2/P3=0/0/0，无集中返修。两reviewer未参与实现，全程只读、自有命令
+均结束。九实质已冻结、只六状态页收口；最终状态另作精确双审，实际非force
+推送/四ref相等与0/0/三棵树/自有命令及SSH结束分别核对。
+
+## 当前结论与后继边界
+
+接受本片有限caller access-basis预检。无范围偏差；未发行历史wire不保兼容别名，
+不新增依赖/重复认证服务。下一独立片先核原DataHandlingDecision的完整分类顺序/
+输出、原政策及四类适用当前谓词的内容和来源预期，界定是否足够落原生内容消费；
+最终read OAD的原operation/target/Handling绑定及其合法当前读取另核。没有原生
+内容或current/认证证据时继续保Gap/unresolved；不把现有basis接入真实受保护
+source服务。BA issuer-current、完整来源闭包、parent资格/spawn及C2/U2/C3整体和
+更高成熟度仍未证明。

@@ -1,10 +1,12 @@
 # 实施切片计划索引
 
 [CT174 读取Handling／最终授权的独立basis](CT174_PROJECTION_READ_ACCESS_BASIS.md)
-`in_progress / projection-read-access-basis`：收紧read access消费scope，选caller独立
+`accepted / projection-read-access-basis-baseline`：收紧read access消费scope，选caller独立
 Handling/read OAD/认证来源basis及缺项解析前守卫。完整匹配仍非权限，原Env保r29，
 真实Handling/授权/认证/current/闭包/spawn保持开放。当前/新无Git各242定向通过，
-246未变方法复用，未称488全量；51受测文件/105输入保持，精确双审交付待完成。
+246未变方法复用，未称488全量；51受测文件/105输入保持，实质双审各0/0/0，
+九实质冻结、只六状态收口。后继核原Handling完整分类/谓词及read OAD原内容/
+当前读取；最终状态精确复核和实际Git同步分别核对。
 
 [CT173 两商业投影独立读取与消费范围](CT173_COMMERCIAL_PROJECTION_READ.md)
 `accepted / commercial-projection-read-baseline`：选两角色独立query/read/current-applicability

@@ -1,5 +1,10 @@
 # 实施切片计划索引
 
+[CT181 r31 Blueprint 正式接受](CT181_R31_BLUEPRINT_ACCEPTANCE.md)
+`in_progress / r31-blueprint-acceptance`：保持候选原16文件，先固定接受原稿和独立
+包外预期并双审，再单独发行记录、验证和收口。当前尚未正式接受r31，C1/机器输入
+保持r30及更早版本，真实来源与C2/U2/C3保持开放。
+
 [CT180 OAD 来源读取 Blueprint 候选](CT180_OAD_SOURCE_BLUEPRINT_CANDIDATE.md)
 `accepted / oad-source-blueprint-candidate-baseline`：owner已另行发行已审r31/两个ADR及24路径。
 交付完整standalone候选与双replacement，保原owner/完整Handling/当前性及动作边界；

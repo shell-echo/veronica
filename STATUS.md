@@ -1,5 +1,30 @@
 # Veronica 项目状态
 
+[CT181 r31 Blueprint 正式接受](plans/CT181_R31_BLUEPRINT_ACCEPTANCE.md)
+`in_progress / r31-blueprint-acceptance`：所有者同意推进独立正式接受切片。原候选
+十五规范成员/六十ADR及唯一helper保持冻结；先固定以下包外预期与67行原稿，
+审查通过后才单独发行非规范接受记录。**当前尚未正式接受r31，当前架构选择及
+C1仍是r30；真实来源服务与C2/U2/C3保持开放。**
+
+## r31 待发行接受记录的独立包外预期
+
+本表先于实际记录发行固定，是主会话按本次owner委托选择的消费预期，不能从
+待信任记录自选或回填。接受authority为本次Repository owner委托角色；文件、
+review、Git、自述Digest均不能独立产生信任。原稿只在临时验证目录中待审，未
+发行到package；完整ADR绑定从已冻结候选的有效声明顺序构成，不新增规范含义。
+
+| 绑定 | 本次固定预期 |
+|---|---|
+| BlueprintRevision | `veronica-blueprint-kernel-v1-revision-0031` |
+| Blueprint Digest | `sha256:3c61ad561a2ab32b1d4b186ef309da560bab8ce9889c5a8997cc11442331ca72` |
+| Package-external authority | `veronica-repository-owner` |
+| AcceptanceRecord identity | `d4e1bf95-ae1b-4df1-93f9-bdb94129f291` |
+| Record Digest | `sha256:35fa796a343660c034f75dd14636e9686391ce9cc1f8b4cb22402c2300904319` |
+
+独立双审尚待；未发行记录的Digest一致性不证明正式接受，不声称签名/独立签发者
+认证或BP03 source trust。按既有协议发行后仍须实际验证当前目录及无Git独立导出。
+C1/所有Contract与工具不改；后继完整r31输入核定及真实认证/current/合法读取另片。
+
 [CT180 OAD 来源读取 Blueprint 候选](plans/CT180_OAD_SOURCE_BLUEPRINT_CANDIDATE.md)
 `accepted / oad-source-blueprint-candidate-baseline`：owner已对CT179已审r31/两个ADR及24路径
 另行发行，已交付完整standalone候选。定义独立信任/reader准入、A/B窄来源读取、

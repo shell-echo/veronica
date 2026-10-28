@@ -2,7 +2,7 @@
 
 ## 状态与有限交付
 
-`in_progress / oad-source-authority-gap-assessment`。本片交付 Repository 权威缺口审计、
+`accepted / oad-source-authority-gap-assessment-baseline`。本片交付 Repository 权威缺口审计、
 真实可达范围和可交给上游的恢复要求；**真实认证/合法当前读取实现 blocked**。
 主会话核实后选定本有限范围，不把缺失架构含义补进 Contract，也不继续增加 reported
 包装层。审计 accepted 只表示审计交付已提交并通过必要验证/双审，不表示阻塞已解除。
@@ -89,7 +89,7 @@ read或当前性、要求自授权/未来child输入时停止受影响写入。�
 是独立 Blueprint 候选决策工作，不是另一层报告或直接选服务。当前含义/输入/状态/
 风险/后继自包含，Git 和临时 checks 只供执行中 provenance/验证。
 
-## 已执行验证与待审范围
+## 已执行验证与审查范围
 
 主会话亲核七路径、完整适用原文、真实调用链/断言和四项恢复要求。当前与新无Git
 导出各5个离线可达probe通过：全reported正面和本地自洽重制均仍unverified/unresolved，
@@ -99,4 +99,7 @@ CT177 current/noGit各377定向通过及246未变方法证据，未新跑377/623
 反例仅复用未改包，旧178/CT161的320要求未新跑。未来8项真实认证/服务验收要求
 未执行，不能把它们与本次probe相加。七路径/链接含锚点/UTF8/LF/无symlink/diff
 检查通过；新无Git导出包含当前文档及本地引用，当前含义不依赖history。只冻结
-缺口说明一份实质文档，精确独立双审、六状态收口/最终复核和Git交付待完成。
+缺口说明一份实质文档；未参与修改的权威/架构和语义/影响两名审查者对精确审计
+候选独立接受，P1/P2/P3各0/0/0，无必要finding，无集中返修。一实质冻结，只六
+状态收口；最终状态精确复核和授权Git交付分别核对。审计交付accepted不等于真实
+认证/合法当前读取实现完成：该实现仍blocked，下一项先独立Blueprint候选。

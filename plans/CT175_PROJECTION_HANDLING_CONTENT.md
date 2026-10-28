@@ -2,7 +2,7 @@
 
 ## 状态、输入与所有权
 
-`in_progress / projection-handling-content`。主会话唯一 writer；所有者已授权有限实施、
+`accepted / projection-handling-content-baseline`。主会话唯一 writer；所有者已授权有限实施、
 验证、独立双审、提交推送和远端实核。已核 restored 目录、branch/HEAD、三棵树、
 STATUS/索引与前片；execution baseline 临时锁于任务上下文，保留原 checks。
 独立取证/双审只读、不再委派。agents 启用、无显式 multi_agent 关闭；沿用已确认的
@@ -113,4 +113,16 @@ status、37 commercial、40 native、36 OAD read、7旧入口；共发现537，�
 输出跨coverage/role冲突、首Gap盖另两known输出、共享Handling预期冲突及无关
 native Gap盖source fork已先复现再修正并纳用例。独立probe确认原guard/缺Handling
 守投影、另一role坏内容仍拒、共享decode一次及不升级权限。原schema字节/reader
-既有定义、路径/链接/UTF8/LF/无symlink/diff检查通过；修正版本精确双审待完成。
+既有定义、路径/链接/UTF8/LF/无symlink/diff检查通过；修正版本精确权威/架构及语义/实现/测试双审各P1/P2/P3=0/0/0，原P2
+已闭，集中返修共一轮。reviewer未参与实现、全程只读、自有命令均结束。九实质
+冻结，只六状态页收口；最终状态精确复核和授权非force推送/四ref相等/0/0/三棵树/
+自有命令与SSH结束分别核对。
+
+## 当前结论与后继边界
+
+接受有限原生Handling声明/独立预期消费。class身份修正已纳本片Scope，其余无
+范围偏差；真实registry解析、原分类/适用谓词/policy、Handling发行/认证/current/
+完整来源闭包仍未证。下一独立片先核最终read OAD原生operation/target/精确
+Handling绑定及独立合法当前读取的原owner输入和可达consumer，划定有限实现。
+任何原来源或current/认证证据缺失继续unresolved，不把此离线preflight接真实
+source服务。父资格/spawn、原Env/r29及C2/U2/C3整体与更高成熟度保持开放。

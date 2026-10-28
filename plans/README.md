@@ -1,11 +1,13 @@
 # 实施切片计划索引
 
 [CT175 原生 Handling 声明内容](CT175_PROJECTION_HANDLING_CONTENT.md)
-`in_progress / projection-handling-content`：选原生 Handling 声明与独立 request 预期，
+`accepted / projection-handling-content-baseline`：选原生 Handling 声明与独立 request 预期，
 核分类 identity 输出序列/谓词适用规则及 scope；一轮修正 class identity/source 混淆。
 当前/新无Git各291定向通过，246未变方法复用、未称537全量，53受测文件/107输入
 保持。真实registry/分类/谓词/Handling/current/认证、read OAD/合法读取与更高成熟度
-仍未证，原Env保r29；精确重审及交付待完成。
+仍未证，原Env保r29。精确实质双审各0/0/0、P2已闭，九实质冻结、仅六状态
+收口；后继核最终read OAD原operation/target/Handling及合法当前读取，最终复核和
+实际Git同步分别核对。
 
 [CT174 读取Handling／最终授权的独立basis](CT174_PROJECTION_READ_ACCESS_BASIS.md)
 `accepted / projection-read-access-basis-baseline`：收紧read access消费scope，选caller独立

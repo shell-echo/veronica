@@ -1,5 +1,12 @@
 # 实施切片计划索引
 
+[CT179 OAD 来源读取发行前提案](CT179_OAD_SOURCE_BLUEPRINT_PROPOSAL.md)
+`in_progress / oad-source-preissuance-proposal`：先按BP00-008-R4第8条审精确拟议身份、
+协议、成员及后继24路径，再由owner另行发行。当前只写提案，不激活新包，不正式
+接受/重选C1；真实读取仍blocked。当前/新无Git各提案正例+12文本反例通过，r30/
+工具前后保持，56/107字节不变；原377+377/246复用，非新跑623全量，无新包/
+真实服务测试。独立双审与Git交付待完成。
+
 [CT178 最终 read OAD 来源权威缺口](CT178_OAD_SOURCE_AUTHORITY_GAPS.md)
 `accepted / oad-source-authority-gap-assessment-baseline`：交付具体权威缺口、影响范围与上游
 恢复要求；真实认证/合法当前读取实现blocked。先处理独立Blueprint候选的决策输入，

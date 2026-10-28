@@ -24,6 +24,14 @@ r29/r28/r27/r26锁。r30 Grant有限原子增量另见CT161，其他新增/重�
 C1选择不是代码迁移／内容发行；[C2原r29基线](ATOMIC_TRACE.md)保留九域原行号/ADR与各片已接受范围，r30 Grant有限增量见[CT161追溯](GRANT_DELTA_TRACE.md)，其他来源重定位与实际proof未完成。C2整体仍in_progress、U2未关闭，C3–C7仍未通过。原清理原始证据先按既有缺口分类，
 AP00只可准备Repository规划，实际输入锁仍等待合法passed ContractArtifactGate。
 
+## 当前 OAD 来源 Blueprint 发行前提案
+
+[CT179](../CT179_OAD_SOURCE_BLUEPRINT_PROPOSAL.md)只交付[可审发行请求](OAD_SOURCE_BLUEPRINT_PROPOSAL.md)。
+拟议A/B窄治理通道须成为新候选规范后按生命周期推进；本页不提供读权限。
+先精确提案零问题审查，再由owner发行；新包/接受/C1/机器与真实服务仍待，C2/U2/
+C3及Application不提升。当前/新无Git各提案正例+12文本反例通过，r30/工具前后
+保持，56/107字节不变；原377+377/246复用，非新跑623/新包或真实服务。独立双审待完成。
+
 ## 当前 read OAD 来源权威阻塞
 
 [CT178](../CT178_OAD_SOURCE_AUTHORITY_GAPS.md)交付[四项上游决策要求](OAD_SOURCE_AUTHORITY_GAPS.md)

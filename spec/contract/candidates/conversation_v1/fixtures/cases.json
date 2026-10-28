@@ -1,0 +1,44 @@
+{
+  "cases": [
+    {
+      "operation": "conversation.read",
+      "expected": "read"
+    },
+    {
+      "operation": "conversation.append",
+      "expected": "applied"
+    },
+    {
+      "operation": "conversation.branch",
+      "expected": "applied"
+    },
+    {
+      "operation": "conversation.share",
+      "expected": "applied"
+    },
+    {
+      "operation": "conversation.revoke",
+      "expected": "applied"
+    },
+    {
+      "operation": "memory.store",
+      "expected": "applied"
+    },
+    {
+      "operation": "memory.retrieve",
+      "expected": "read"
+    },
+    {
+      "operation": "memory.merge",
+      "expected": "applied"
+    },
+    {
+      "operation": "memory.reuse",
+      "expected": "read"
+    },
+    {
+      "operation": "memory.export",
+      "expected": "read"
+    }
+  ]
+}

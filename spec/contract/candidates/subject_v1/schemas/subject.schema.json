@@ -1,0 +1,2568 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "urn:veronica:ct49:unissued:subject",
+ "$defs": {
+  "ContractRevision": {
+   "type": "object",
+   "properties": {
+    "encoding": {
+     "const": "veronica-ct49-subject-jcs-v1"
+    },
+    "branch": {
+     "const": "ContractRevision"
+    },
+    "identity": {
+     "type": "object",
+     "properties": {
+      "owner": {
+       "const": "Contract revision authority"
+      },
+      "id": {"$ref": "#/$defs/label"},
+      "revision": {"$ref": "#/$defs/revision"}
+     },
+     "required": [
+      "owner",
+      "id",
+      "revision"
+     ],
+     "additionalProperties": false
+    },
+    "content": {
+     "type": "object",
+     "properties": {
+      "blueprint": {
+       "type": "object",
+       "properties": {
+        "revision": {"$ref": "#/$defs/label"},
+        "digest": {"$ref": "#/$defs/digest"},
+        "authority": {"$ref": "#/$defs/label"},
+        "acceptance": {"$ref": "#/$defs/label"},
+        "acceptance_digest": {"$ref": "#/$defs/digest"},
+        "adrs": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "id": {"$ref": "#/$defs/label"},
+           "digest": {"$ref": "#/$defs/digest"}
+          },
+          "required": [
+           "id",
+           "digest"
+          ],
+          "additionalProperties": false
+         },
+         "minItems": 56,
+         "maxItems": 56
+        }
+       },
+       "required": [
+        "revision",
+        "digest",
+        "authority",
+        "acceptance",
+        "acceptance_digest",
+        "adrs"
+       ],
+       "additionalProperties": false
+      },
+      "members": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "role": {
+          "enum": [
+           "schema",
+           "fixture",
+           "conformance"
+          ]
+         },
+         "path": {
+          "type": "string",
+          "pattern": "^members/[a-z-]+/[0-9a-f]{64}\\.bin$",
+          "maxLength": 160
+         },
+         "digest": {"$ref": "#/$defs/digest"},
+         "length": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1048576
+         }
+        },
+        "required": [
+         "role",
+         "path",
+         "digest",
+         "length"
+        ],
+        "additionalProperties": false
+       },
+       "minItems": 3,
+       "maxItems": 64
+      },
+      "compatibility": {"$ref": "#/$defs/source_contract-compatibility-revision"},
+      "encoding": {"$ref": "#/$defs/source_contract-encoding-revision"}
+     },
+     "required": [
+      "blueprint",
+      "members",
+      "compatibility",
+      "encoding"
+     ],
+     "additionalProperties": false
+    }
+   },
+   "required": [
+    "encoding",
+    "branch",
+    "identity",
+    "content"
+   ],
+   "additionalProperties": false
+  },
+  "ApplicationDependencyLockRevision": {
+   "type": "object",
+   "properties": {
+    "encoding": {
+     "const": "veronica-ct49-subject-jcs-v1"
+    },
+    "branch": {
+     "const": "ApplicationDependencyLockRevision"
+    },
+    "identity": {
+     "type": "object",
+     "properties": {
+      "owner": {
+       "const": "Application dependency-lock authority"
+      },
+      "id": {"$ref": "#/$defs/label"},
+      "revision": {"$ref": "#/$defs/revision"}
+     },
+     "required": [
+      "owner",
+      "id",
+      "revision"
+     ],
+     "additionalProperties": false
+    },
+    "content": {
+     "type": "object",
+     "properties": {
+      "contract": {"$ref": "#/$defs/reference_ContractRevision"},
+      "platform": {"$ref": "#/$defs/source_platform-revision"},
+      "toolchain": {"$ref": "#/$defs/source_toolchain-revision"},
+      "dependencies": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "ref": {"$ref": "#/$defs/source_locked-dependency"},
+         "category": {
+          "enum": [
+           "source",
+           "package",
+           "image",
+           "dependency"
+          ]
+         },
+         "artifact": {
+          "type": "object",
+          "properties": {
+           "role": {
+            "enum": [
+             "dependency"
+            ]
+           },
+           "path": {
+            "type": "string",
+            "pattern": "^members/[a-z-]+/[0-9a-f]{64}\\.bin$",
+            "maxLength": 160
+           },
+           "digest": {"$ref": "#/$defs/digest"},
+           "length": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1048576
+           }
+          },
+          "required": [
+           "role",
+           "path",
+           "digest",
+           "length"
+          ],
+          "additionalProperties": false
+         },
+         "requires": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/source_locked-dependency"},
+          "minItems": 0,
+          "maxItems": 64
+         },
+         "license": {"$ref": "#/$defs/source_license-review"},
+         "security": {"$ref": "#/$defs/source_security-review"},
+         "integrity": {"$ref": "#/$defs/source_integrity-review"},
+         "upgrade": {"$ref": "#/$defs/source_upgrade-decision"},
+         "exit": {"$ref": "#/$defs/source_exit-decision"}
+        },
+        "required": [
+         "ref",
+         "category",
+         "artifact",
+         "requires",
+         "license",
+         "security",
+         "integrity",
+         "upgrade",
+         "exit"
+        ],
+        "additionalProperties": false
+       },
+       "minItems": 1,
+       "maxItems": 64
+      }
+     },
+     "required": [
+      "contract",
+      "platform",
+      "toolchain",
+      "dependencies"
+     ],
+     "additionalProperties": false
+    }
+   },
+   "required": [
+    "encoding",
+    "branch",
+    "identity",
+    "content"
+   ],
+   "additionalProperties": false
+  },
+  "ApplicationBaselineRevision": {
+   "type": "object",
+   "properties": {
+    "encoding": {
+     "const": "veronica-ct49-subject-jcs-v1"
+    },
+    "branch": {
+     "const": "ApplicationBaselineRevision"
+    },
+    "identity": {
+     "type": "object",
+     "properties": {
+      "owner": {
+       "const": "Application baseline authority"
+      },
+      "id": {"$ref": "#/$defs/label"},
+      "revision": {"$ref": "#/$defs/revision"}
+     },
+     "required": [
+      "owner",
+      "id",
+      "revision"
+     ],
+     "additionalProperties": false
+    },
+    "content": {
+     "type": "object",
+     "properties": {
+      "contract": {"$ref": "#/$defs/reference_ContractRevision"},
+      "dependency_lock": {"$ref": "#/$defs/reference_ApplicationDependencyLockRevision"},
+      "implementation": {
+       "type": "object",
+       "properties": {
+        "role": {
+         "enum": [
+          "implementation"
+         ]
+        },
+        "path": {
+         "type": "string",
+         "pattern": "^members/[a-z-]+/[0-9a-f]{64}\\.bin$",
+         "maxLength": 160
+        },
+        "digest": {"$ref": "#/$defs/digest"},
+        "length": {
+         "type": "integer",
+         "minimum": 0,
+         "maximum": 1048576
+        }
+       },
+       "required": [
+        "role",
+        "path",
+        "digest",
+        "length"
+       ],
+       "additionalProperties": false
+      },
+      "build_output": {
+       "type": "object",
+       "properties": {
+        "role": {
+         "enum": [
+          "build-output"
+         ]
+        },
+        "path": {
+         "type": "string",
+         "pattern": "^members/[a-z-]+/[0-9a-f]{64}\\.bin$",
+         "maxLength": 160
+        },
+        "digest": {"$ref": "#/$defs/digest"},
+        "length": {
+         "type": "integer",
+         "minimum": 0,
+         "maximum": 1048576
+        }
+       },
+       "required": [
+        "role",
+        "path",
+        "digest",
+        "length"
+       ],
+       "additionalProperties": false
+      },
+      "components": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "component": {"$ref": "#/$defs/source_component-revision"},
+         "artifact": {
+          "type": "object",
+          "properties": {
+           "role": {
+            "enum": [
+             "component"
+            ]
+           },
+           "path": {
+            "type": "string",
+            "pattern": "^members/[a-z-]+/[0-9a-f]{64}\\.bin$",
+            "maxLength": 160
+           },
+           "digest": {"$ref": "#/$defs/digest"},
+           "length": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1048576
+           }
+          },
+          "required": [
+           "role",
+           "path",
+           "digest",
+           "length"
+          ],
+          "additionalProperties": false
+         },
+         "interfaces": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/source_interface-revision"},
+          "minItems": 1,
+          "maxItems": 64
+         }
+        },
+        "required": [
+         "component",
+         "artifact",
+         "interfaces"
+        ],
+        "additionalProperties": false
+       },
+       "minItems": 1,
+       "maxItems": 64
+      },
+      "operating_profiles": {
+       "type": "array",
+       "items": {"$ref": "#/$defs/source_operating-profile"},
+       "minItems": 1,
+       "maxItems": 64
+      }
+     },
+     "required": [
+      "contract",
+      "dependency_lock",
+      "implementation",
+      "build_output",
+      "components",
+      "operating_profiles"
+     ],
+     "additionalProperties": false
+    }
+   },
+   "required": [
+    "encoding",
+    "branch",
+    "identity",
+    "content"
+   ],
+   "additionalProperties": false
+  },
+  "PlatformIntegrationRevision": {
+   "type": "object",
+   "properties": {
+    "encoding": {
+     "const": "veronica-ct49-subject-jcs-v1"
+    },
+    "branch": {
+     "const": "PlatformIntegrationRevision"
+    },
+    "identity": {
+     "type": "object",
+     "properties": {
+      "owner": {
+       "const": "Application integration authority"
+      },
+      "id": {"$ref": "#/$defs/label"},
+      "revision": {"$ref": "#/$defs/revision"}
+     },
+     "required": [
+      "owner",
+      "id",
+      "revision"
+     ],
+     "additionalProperties": false
+    },
+    "content": {
+     "type": "object",
+     "properties": {
+      "baseline": {"$ref": "#/$defs/reference_ApplicationBaselineRevision"},
+      "components": {
+       "type": "array",
+       "items": {"$ref": "#/$defs/source_component-revision"},
+       "minItems": 1,
+       "maxItems": 64
+      },
+      "composition": {"$ref": "#/$defs/source_component-composition"},
+      "interfaces": {
+       "type": "array",
+       "items": {"$ref": "#/$defs/source_interface-revision"},
+       "minItems": 1,
+       "maxItems": 64
+      },
+      "configurations": {
+       "type": "array",
+       "items": {"$ref": "#/$defs/source_configuration-revision"},
+       "minItems": 1,
+       "maxItems": 64
+      },
+      "state_compatibility": {"$ref": "#/$defs/source_state-compatibility"},
+      "migration_compatibility": {"$ref": "#/$defs/source_migration-compatibility"}
+     },
+     "required": [
+      "baseline",
+      "components",
+      "composition",
+      "interfaces",
+      "configurations",
+      "state_compatibility",
+      "migration_compatibility"
+     ],
+     "additionalProperties": false
+    }
+   },
+   "required": [
+    "encoding",
+    "branch",
+    "identity",
+    "content"
+   ],
+   "additionalProperties": false
+  },
+  "ExtensionQualificationSubjectRevision": {
+   "type": "object",
+   "properties": {
+    "encoding": {
+     "const": "veronica-ct49-subject-jcs-v1"
+    },
+    "branch": {
+     "const": "ExtensionQualificationSubjectRevision"
+    },
+    "identity": {
+     "type": "object",
+     "properties": {
+      "owner": {
+       "const": "BP02 qualification authority"
+      },
+      "id": {"$ref": "#/$defs/label"},
+      "revision": {"$ref": "#/$defs/revision"}
+     },
+     "required": [
+      "owner",
+      "id",
+      "revision"
+     ],
+     "additionalProperties": false
+    },
+    "content": {
+     "type": "object",
+     "properties": {
+      "contract": {"$ref": "#/$defs/reference_ContractRevision"},
+      "target_declaration": {
+       "type": "object",
+       "properties": {
+        "blueprint_revision": {"$ref": "#/$defs/label"},
+        "blueprint_digest": {"$ref": "#/$defs/digest"},
+        "member": {"$ref": "#/$defs/label"},
+        "section": {"$ref": "#/$defs/label"},
+        "members": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "target": {"$ref": "#/$defs/source_public-target"},
+           "port": {"$ref": "#/$defs/source_port-revision"},
+           "profile": {"$ref": "#/$defs/source_profile-revision"},
+           "contract": {"$ref": "#/$defs/reference_ContractRevision"},
+           "implementation_pair": {
+            "type": "array",
+            "items": {
+             "type": "object",
+             "properties": {
+              "implementation": {"$ref": "#/$defs/source_implementation-revision"},
+              "test_admission": {"$ref": "#/$defs/source_test-admission-decision"},
+              "environment": {"$ref": "#/$defs/source_environment-revision"},
+              "witness_applicability": {"$ref": "#/$defs/source_witness-applicability"}
+             },
+             "required": [
+              "implementation",
+              "test_admission",
+              "environment",
+              "witness_applicability"
+             ],
+             "additionalProperties": false
+            },
+            "minItems": 2,
+            "maxItems": 2
+           }
+          },
+          "required": [
+           "target",
+           "port",
+           "profile",
+           "contract",
+           "implementation_pair"
+          ],
+          "additionalProperties": false
+         },
+         "minItems": 0,
+         "maxItems": 64
+        }
+       },
+       "required": [
+        "blueprint_revision",
+        "blueprint_digest",
+        "member",
+        "section",
+        "members"
+       ],
+       "additionalProperties": false
+      },
+      "qualified_candidates": {
+       "type": "array",
+       "items": {"$ref": "#/$defs/source_qualified-extension-candidate"},
+       "minItems": 0,
+       "maxItems": 64
+      }
+     },
+     "required": [
+      "contract",
+      "target_declaration",
+      "qualified_candidates"
+     ],
+     "additionalProperties": false
+    }
+   },
+   "required": [
+    "encoding",
+    "branch",
+    "identity",
+    "content"
+   ],
+   "additionalProperties": false
+  },
+  "KernelBaselineRevision": {
+   "type": "object",
+   "properties": {
+    "encoding": {
+     "const": "veronica-ct49-subject-jcs-v1"
+    },
+    "branch": {
+     "const": "KernelBaselineRevision"
+    },
+    "identity": {
+     "type": "object",
+     "properties": {
+      "owner": {
+       "const": "BP05 Kernel baseline authority"
+      },
+      "id": {"$ref": "#/$defs/label"},
+      "revision": {"$ref": "#/$defs/revision"}
+     },
+     "required": [
+      "owner",
+      "id",
+      "revision"
+     ],
+     "additionalProperties": false
+    },
+    "content": {
+     "type": "object",
+     "properties": {
+      "blueprint": {
+       "type": "object",
+       "properties": {
+        "revision": {"$ref": "#/$defs/label"},
+        "digest": {"$ref": "#/$defs/digest"},
+        "authority": {"$ref": "#/$defs/label"},
+        "acceptance": {"$ref": "#/$defs/label"},
+        "acceptance_digest": {"$ref": "#/$defs/digest"},
+        "adrs": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "id": {"$ref": "#/$defs/label"},
+           "digest": {"$ref": "#/$defs/digest"}
+          },
+          "required": [
+           "id",
+           "digest"
+          ],
+          "additionalProperties": false
+         },
+         "minItems": 56,
+         "maxItems": 56
+        }
+       },
+       "required": [
+        "revision",
+        "digest",
+        "authority",
+        "acceptance",
+        "acceptance_digest",
+        "adrs"
+       ],
+       "additionalProperties": false
+      },
+      "contract": {"$ref": "#/$defs/reference_ContractRevision"},
+      "dependency_lock": {"$ref": "#/$defs/reference_ApplicationDependencyLockRevision"},
+      "baseline": {"$ref": "#/$defs/reference_ApplicationBaselineRevision"},
+      "integration": {"$ref": "#/$defs/reference_PlatformIntegrationRevision"},
+      "extensions": {"$ref": "#/$defs/reference_ExtensionQualificationSubjectRevision"},
+      "target_declaration": {
+       "type": "object",
+       "properties": {
+        "blueprint_revision": {"$ref": "#/$defs/label"},
+        "blueprint_digest": {"$ref": "#/$defs/digest"},
+        "member": {"$ref": "#/$defs/label"},
+        "section": {"$ref": "#/$defs/label"},
+        "members": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "target": {"$ref": "#/$defs/source_public-target"},
+           "port": {"$ref": "#/$defs/source_port-revision"},
+           "profile": {"$ref": "#/$defs/source_profile-revision"},
+           "contract": {"$ref": "#/$defs/reference_ContractRevision"},
+           "implementation_pair": {
+            "type": "array",
+            "items": {
+             "type": "object",
+             "properties": {
+              "implementation": {"$ref": "#/$defs/source_implementation-revision"},
+              "test_admission": {"$ref": "#/$defs/source_test-admission-decision"},
+              "environment": {"$ref": "#/$defs/source_environment-revision"},
+              "witness_applicability": {"$ref": "#/$defs/source_witness-applicability"}
+             },
+             "required": [
+              "implementation",
+              "test_admission",
+              "environment",
+              "witness_applicability"
+             ],
+             "additionalProperties": false
+            },
+            "minItems": 2,
+            "maxItems": 2
+           }
+          },
+          "required": [
+           "target",
+           "port",
+           "profile",
+           "contract",
+           "implementation_pair"
+          ],
+          "additionalProperties": false
+         },
+         "minItems": 0,
+         "maxItems": 64
+        }
+       },
+       "required": [
+        "blueprint_revision",
+        "blueprint_digest",
+        "member",
+        "section",
+        "members"
+       ],
+       "additionalProperties": false
+      },
+      "qualified_candidates": {
+       "type": "array",
+       "items": {"$ref": "#/$defs/source_qualified-extension-candidate"},
+       "minItems": 0,
+       "maxItems": 64
+      },
+      "support": {"$ref": "#/$defs/source_support-policy"},
+      "upgrade": {"$ref": "#/$defs/source_upgrade-policy"},
+      "retirement": {"$ref": "#/$defs/source_retirement-policy"},
+      "witnesses": {
+       "type": "array",
+       "items": {"$ref": "#/$defs/source_witness-revision"},
+       "minItems": 1,
+       "maxItems": 64
+      },
+      "applicability": {
+       "type": "array",
+       "items": {"$ref": "#/$defs/source_witness-applicability"},
+       "minItems": 1,
+       "maxItems": 64
+      },
+      "profiles": {
+       "type": "object",
+       "properties": {
+        "reliability-profile": {"$ref": "#/$defs/source_reliability-profile"},
+        "security-policy": {"$ref": "#/$defs/source_security-policy"},
+        "data-policy": {"$ref": "#/$defs/source_data-policy"},
+        "authorization-policy": {"$ref": "#/$defs/source_authorization-policy"},
+        "compatibility-policy": {"$ref": "#/$defs/source_compatibility-policy"}
+       },
+       "required": [
+        "reliability-profile",
+        "security-policy",
+        "data-policy",
+        "authorization-policy",
+        "compatibility-policy"
+       ],
+       "additionalProperties": false
+      },
+      "runtime_classes": {
+       "type": "array",
+       "items": {"$ref": "#/$defs/source_runtime-class"},
+       "minItems": 1,
+       "maxItems": 64
+      },
+      "environment_classes": {
+       "type": "array",
+       "items": {"$ref": "#/$defs/source_environment-class"},
+       "minItems": 1,
+       "maxItems": 64
+      }
+     },
+     "required": [
+      "blueprint",
+      "contract",
+      "dependency_lock",
+      "baseline",
+      "integration",
+      "extensions",
+      "target_declaration",
+      "qualified_candidates",
+      "support",
+      "upgrade",
+      "retirement",
+      "witnesses",
+      "applicability",
+      "profiles",
+      "runtime_classes",
+      "environment_classes"
+     ],
+     "additionalProperties": false
+    }
+   },
+   "required": [
+    "encoding",
+    "branch",
+    "identity",
+    "content"
+   ],
+   "additionalProperties": false
+  },
+  "ModulePackageRevision": {
+   "type": "object",
+   "properties": {
+    "encoding": {
+     "const": "veronica-ct49-subject-jcs-v1"
+    },
+    "branch": {
+     "const": "ModulePackageRevision"
+    },
+    "identity": {
+     "type": "object",
+     "properties": {
+      "owner": {
+       "const": "BP02 Module authority"
+      },
+      "id": {"$ref": "#/$defs/label"},
+      "revision": {"$ref": "#/$defs/revision"}
+     },
+     "required": [
+      "owner",
+      "id",
+      "revision"
+     ],
+     "additionalProperties": false
+    },
+    "content": {
+     "type": "object",
+     "properties": {
+      "kernel": {"$ref": "#/$defs/reference_KernelBaselineRevision"},
+      "freeze": {"$ref": "#/$defs/source_kernel-freeze-decision"},
+      "contract": {"$ref": "#/$defs/reference_ContractRevision"},
+      "definition": {"$ref": "#/$defs/source_module-definition"},
+      "package": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "role": {
+          "enum": [
+           "module-package"
+          ]
+         },
+         "path": {
+          "type": "string",
+          "pattern": "^members/[a-z-]+/[0-9a-f]{64}\\.bin$",
+          "maxLength": 160
+         },
+         "digest": {"$ref": "#/$defs/digest"},
+         "length": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1048576
+         }
+        },
+        "required": [
+         "role",
+         "path",
+         "digest",
+         "length"
+        ],
+        "additionalProperties": false
+       },
+       "minItems": 1,
+       "maxItems": 64
+      },
+      "dependencies": {
+       "type": "array",
+       "items": {"$ref": "#/$defs/reference_ModulePackageRevision"},
+       "minItems": 0,
+       "maxItems": 64
+      },
+      "public_profiles": {
+       "type": "array",
+       "items": {"$ref": "#/$defs/source_profile-revision"},
+       "minItems": 0,
+       "maxItems": 64
+      },
+      "support": {"$ref": "#/$defs/source_support-policy"},
+      "test_scope": {
+       "anyOf": [
+        {"$ref": "#/$defs/source_module-test-scope"},
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "formal_scope": {
+       "anyOf": [
+        {"$ref": "#/$defs/source_module-formal-scope"},
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     "required": [
+      "kernel",
+      "freeze",
+      "contract",
+      "definition",
+      "package",
+      "dependencies",
+      "public_profiles",
+      "support",
+      "test_scope",
+      "formal_scope"
+     ],
+     "additionalProperties": false
+    }
+   },
+   "required": [
+    "encoding",
+    "branch",
+    "identity",
+    "content"
+   ],
+   "additionalProperties": false
+  },
+  "DeploymentRevision": {
+   "type": "object",
+   "properties": {
+    "encoding": {
+     "const": "veronica-ct49-subject-jcs-v1"
+    },
+    "branch": {
+     "const": "DeploymentRevision"
+    },
+    "identity": {
+     "type": "object",
+     "properties": {
+      "owner": {
+       "const": "Deployment configuration authority"
+      },
+      "id": {"$ref": "#/$defs/label"},
+      "revision": {"$ref": "#/$defs/revision"}
+     },
+     "required": [
+      "owner",
+      "id",
+      "revision"
+     ],
+     "additionalProperties": false
+    },
+    "content": {
+     "type": "object",
+     "properties": {
+      "kernel": {"$ref": "#/$defs/reference_KernelBaselineRevision"},
+      "freeze": {"$ref": "#/$defs/source_kernel-freeze-decision"},
+      "application": {"$ref": "#/$defs/reference_ApplicationBaselineRevision"},
+      "environment": {"$ref": "#/$defs/source_environment-revision"},
+      "formal_activation": {
+       "type": "object",
+       "properties": {
+        "ref": {"$ref": "#/$defs/source_formal-activation-set"},
+        "members": {
+         "type": "array",
+         "items": {"$ref": "#/$defs/source_formal-activation"},
+         "minItems": 0,
+         "maxItems": 64
+        }
+       },
+       "required": [
+        "ref",
+        "members"
+       ],
+       "additionalProperties": false
+      },
+      "workload": {"$ref": "#/$defs/source_target-workload"},
+      "scope": {"$ref": "#/$defs/source_deployment-scope"},
+      "configurations": {
+       "type": "array",
+       "items": {"$ref": "#/$defs/source_configuration-revision"},
+       "minItems": 1,
+       "maxItems": 64
+      },
+      "resources": {
+       "type": "array",
+       "items": {"$ref": "#/$defs/source_resource-class"},
+       "minItems": 1,
+       "maxItems": 64
+      },
+      "failure_domains": {
+       "type": "array",
+       "items": {"$ref": "#/$defs/source_failure-domain"},
+       "minItems": 1,
+       "maxItems": 64
+      },
+      "rollback": {"$ref": "#/$defs/source_rollback-policy"},
+      "operations": {"$ref": "#/$defs/source_operational-owner"}
+     },
+     "required": [
+      "kernel",
+      "freeze",
+      "application",
+      "environment",
+      "formal_activation",
+      "workload",
+      "scope",
+      "configurations",
+      "resources",
+      "failure_domains",
+      "rollback",
+      "operations"
+     ],
+     "additionalProperties": false
+    }
+   },
+   "required": [
+    "encoding",
+    "branch",
+    "identity",
+    "content"
+   ],
+   "additionalProperties": false
+  },
+  "EvaluationSubjectRevision": {
+   "type": "object",
+   "properties": {
+    "encoding": {
+     "const": "veronica-ct49-subject-jcs-v1"
+    },
+    "branch": {
+     "const": "EvaluationSubjectRevision"
+    },
+    "identity": {
+     "type": "object",
+     "properties": {
+      "owner": {
+       "const": "BP05 Evaluation authority"
+      },
+      "id": {"$ref": "#/$defs/label"},
+      "revision": {"$ref": "#/$defs/revision"}
+     },
+     "required": [
+      "owner",
+      "id",
+      "revision"
+     ],
+     "additionalProperties": false
+    },
+    "content": {
+     "type": "object",
+     "properties": {
+      "deployment": {"$ref": "#/$defs/reference_DeploymentRevision"},
+      "environment": {"$ref": "#/$defs/source_environment-revision"},
+      "formal_activation": {
+       "type": "object",
+       "properties": {
+        "ref": {"$ref": "#/$defs/source_formal-activation-set"},
+        "members": {
+         "type": "array",
+         "items": {"$ref": "#/$defs/source_formal-activation"},
+         "minItems": 0,
+         "maxItems": 64
+        }
+       },
+       "required": [
+        "ref",
+        "members"
+       ],
+       "additionalProperties": false
+      },
+      "profile": {"$ref": "#/$defs/source_evaluation-profile"},
+      "dataset": {"$ref": "#/$defs/source_evaluation-dataset"},
+      "fixture": {"$ref": "#/$defs/source_evaluation-fixture"},
+      "evaluator": {"$ref": "#/$defs/source_evaluator-definition"},
+      "model": {"$ref": "#/$defs/source_model-revision"},
+      "prompt": {"$ref": "#/$defs/source_prompt-revision"},
+      "execution_coverage": {
+       "type": "array",
+       "items": {"$ref": "#/$defs/source_evaluation-execution"},
+       "minItems": 1,
+       "maxItems": 64
+      }
+     },
+     "required": [
+      "deployment",
+      "environment",
+      "formal_activation",
+      "profile",
+      "dataset",
+      "fixture",
+      "evaluator",
+      "model",
+      "prompt",
+      "execution_coverage"
+     ],
+     "additionalProperties": false
+    }
+   },
+   "required": [
+    "encoding",
+    "branch",
+    "identity",
+    "content"
+   ],
+   "additionalProperties": false
+  },
+  "subject_ref": {
+   "oneOf": [
+    {"$ref": "#/$defs/reference_ContractRevision"},
+    {"$ref": "#/$defs/reference_ApplicationDependencyLockRevision"},
+    {"$ref": "#/$defs/reference_ApplicationBaselineRevision"},
+    {"$ref": "#/$defs/reference_PlatformIntegrationRevision"},
+    {"$ref": "#/$defs/reference_ExtensionQualificationSubjectRevision"},
+    {"$ref": "#/$defs/reference_KernelBaselineRevision"},
+    {"$ref": "#/$defs/reference_ModulePackageRevision"},
+    {"$ref": "#/$defs/reference_DeploymentRevision"},
+    {"$ref": "#/$defs/reference_EvaluationSubjectRevision"}
+   ]
+  },
+  "index": {
+   "type": "object",
+   "properties": {
+    "format": {
+     "const": "ct49-package-v1"
+    },
+    "root": {"$ref": "#/$defs/subject_ref"},
+    "subjects": {
+     "type": "array",
+     "items": {"$ref": "#/$defs/subject_ref"},
+     "minItems": 1,
+     "maxItems": 32
+    }
+   },
+   "required": [
+    "format",
+    "root",
+    "subjects"
+   ],
+   "additionalProperties": false
+  },
+  "context": {
+   "type": "object",
+   "properties": {
+    "format": {
+     "const": "ct49-protected-cut-v1"
+    },
+    "root": {"$ref": "#/$defs/subject_ref"},
+    "subjects": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "ref": {"$ref": "#/$defs/subject_ref"},
+       "disposition": {
+        "enum": [
+         "current",
+         "revoked",
+         "unknown"
+        ]
+       }
+      },
+      "required": [
+       "ref",
+       "disposition"
+      ],
+      "additionalProperties": false
+     },
+     "minItems": 1,
+     "maxItems": 32
+    },
+    "sources": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "ref": {
+        "oneOf": [
+         {"$ref": "#/$defs/source_authorization-policy"},
+         {"$ref": "#/$defs/source_compatibility-policy"},
+         {"$ref": "#/$defs/source_component-composition"},
+         {"$ref": "#/$defs/source_component-revision"},
+         {"$ref": "#/$defs/source_configuration-revision"},
+         {"$ref": "#/$defs/source_contract-compatibility-revision"},
+         {"$ref": "#/$defs/source_contract-encoding-revision"},
+         {"$ref": "#/$defs/source_data-policy"},
+         {"$ref": "#/$defs/source_deployment-scope"},
+         {"$ref": "#/$defs/source_environment-class"},
+         {"$ref": "#/$defs/source_environment-revision"},
+         {"$ref": "#/$defs/source_evaluation-dataset"},
+         {"$ref": "#/$defs/source_evaluation-execution"},
+         {"$ref": "#/$defs/source_evaluation-fixture"},
+         {"$ref": "#/$defs/source_evaluation-profile"},
+         {"$ref": "#/$defs/source_evaluator-definition"},
+         {"$ref": "#/$defs/source_exit-decision"},
+         {"$ref": "#/$defs/source_failure-domain"},
+         {"$ref": "#/$defs/source_formal-activation"},
+         {"$ref": "#/$defs/source_formal-activation-set"},
+         {"$ref": "#/$defs/source_implementation-revision"},
+         {"$ref": "#/$defs/source_integrity-review"},
+         {"$ref": "#/$defs/source_interface-revision"},
+         {"$ref": "#/$defs/source_kernel-freeze-decision"},
+         {"$ref": "#/$defs/source_license-review"},
+         {"$ref": "#/$defs/source_locked-dependency"},
+         {"$ref": "#/$defs/source_migration-compatibility"},
+         {"$ref": "#/$defs/source_model-revision"},
+         {"$ref": "#/$defs/source_module-definition"},
+         {"$ref": "#/$defs/source_module-formal-scope"},
+         {"$ref": "#/$defs/source_module-test-scope"},
+         {"$ref": "#/$defs/source_operating-profile"},
+         {"$ref": "#/$defs/source_operational-owner"},
+         {"$ref": "#/$defs/source_platform-revision"},
+         {"$ref": "#/$defs/source_port-revision"},
+         {"$ref": "#/$defs/source_profile-revision"},
+         {"$ref": "#/$defs/source_prompt-revision"},
+         {"$ref": "#/$defs/source_public-target"},
+         {"$ref": "#/$defs/source_qualified-extension-candidate"},
+         {"$ref": "#/$defs/source_reliability-profile"},
+         {"$ref": "#/$defs/source_resource-class"},
+         {"$ref": "#/$defs/source_retirement-policy"},
+         {"$ref": "#/$defs/source_rollback-policy"},
+         {"$ref": "#/$defs/source_runtime-class"},
+         {"$ref": "#/$defs/source_security-policy"},
+         {"$ref": "#/$defs/source_security-review"},
+         {"$ref": "#/$defs/source_state-compatibility"},
+         {"$ref": "#/$defs/source_support-policy"},
+         {"$ref": "#/$defs/source_target-workload"},
+         {"$ref": "#/$defs/source_test-admission-decision"},
+         {"$ref": "#/$defs/source_toolchain-revision"},
+         {"$ref": "#/$defs/source_upgrade-decision"},
+         {"$ref": "#/$defs/source_upgrade-policy"},
+         {"$ref": "#/$defs/source_witness-applicability"},
+         {"$ref": "#/$defs/source_witness-revision"}
+        ]
+       },
+       "disposition": {
+        "enum": [
+         "current",
+         "revoked",
+         "unknown"
+        ]
+       }
+      },
+      "required": [
+       "ref",
+       "disposition"
+      ],
+      "additionalProperties": false
+     },
+     "minItems": 0,
+     "maxItems": 256
+    }
+   },
+   "required": [
+    "format",
+    "root",
+    "subjects",
+    "sources"
+   ],
+   "additionalProperties": false
+  },
+  "label": {
+   "type": "string",
+   "minLength": 1,
+   "maxLength": 256
+  },
+  "digest": {
+   "type": "string",
+   "pattern": "^sha256:[0-9a-f]{64}$",
+   "minLength": 71,
+   "maxLength": 71
+  },
+  "revision": {
+   "type": "string",
+   "pattern": "^[1-9][0-9]{0,8}$",
+   "not": {
+    "pattern": "[^0-9]"
+   }
+  },
+  "source_authorization-policy": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "const": "authorization-policy"
+    },
+    "owner": {"$ref": "#/$defs/label"},
+    "id": {"$ref": "#/$defs/label"},
+    "revision": {"$ref": "#/$defs/revision"},
+    "digest": {"$ref": "#/$defs/digest"}
+   },
+   "required": [
+    "kind",
+    "owner",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "source_compatibility-policy": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "const": "compatibility-policy"
+    },
+    "owner": {"$ref": "#/$defs/label"},
+    "id": {"$ref": "#/$defs/label"},
+    "revision": {"$ref": "#/$defs/revision"},
+    "digest": {"$ref": "#/$defs/digest"}
+   },
+   "required": [
+    "kind",
+    "owner",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "source_component-composition": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "const": "component-composition"
+    },
+    "owner": {"$ref": "#/$defs/label"},
+    "id": {"$ref": "#/$defs/label"},
+    "revision": {"$ref": "#/$defs/revision"},
+    "digest": {"$ref": "#/$defs/digest"}
+   },
+   "required": [
+    "kind",
+    "owner",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "source_component-revision": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "const": "component-revision"
+    },
+    "owner": {"$ref": "#/$defs/label"},
+    "id": {"$ref": "#/$defs/label"},
+    "revision": {"$ref": "#/$defs/revision"},
+    "digest": {"$ref": "#/$defs/digest"}
+   },
+   "required": [
+    "kind",
+    "owner",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "source_configuration-revision": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "const": "configuration-revision"
+    },
+    "owner": {"$ref": "#/$defs/label"},
+    "id": {"$ref": "#/$defs/label"},
+    "revision": {"$ref": "#/$defs/revision"},
+    "digest": {"$ref": "#/$defs/digest"}
+   },
+   "required": [
+    "kind",
+    "owner",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "source_contract-compatibility-revision": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "const": "contract-compatibility-revision"
+    },
+    "owner": {"$ref": "#/$defs/label"},
+    "id": {"$ref": "#/$defs/label"},
+    "revision": {"$ref": "#/$defs/revision"},
+    "digest": {"$ref": "#/$defs/digest"}
+   },
+   "required": [
+    "kind",
+    "owner",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "source_contract-encoding-revision": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "const": "contract-encoding-revision"
+    },
+    "owner": {"$ref": "#/$defs/label"},
+    "id": {"$ref": "#/$defs/label"},
+    "revision": {"$ref": "#/$defs/revision"},
+    "digest": {"$ref": "#/$defs/digest"}
+   },
+   "required": [
+    "kind",
+    "owner",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "source_data-policy": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "const": "data-policy"
+    },
+    "owner": {"$ref": "#/$defs/label"},
+    "id": {"$ref": "#/$defs/label"},
+    "revision": {"$ref": "#/$defs/revision"},
+    "digest": {"$ref": "#/$defs/digest"}
+   },
+   "required": [
+    "kind",
+    "owner",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "source_deployment-scope": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "const": "deployment-scope"
+    },
+    "owner": {"$ref": "#/$defs/label"},
+    "id": {"$ref": "#/$defs/label"},
+    "revision": {"$ref": "#/$defs/revision"},
+    "digest": {"$ref": "#/$defs/digest"}
+   },
+   "required": [
+    "kind",
+    "owner",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "source_environment-class": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "const": "environment-class"
+    },
+    "owner": {"$ref": "#/$defs/label"},
+    "id": {"$ref": "#/$defs/label"},
+    "revision": {"$ref": "#/$defs/revision"},
+    "digest": {"$ref": "#/$defs/digest"}
+   },
+   "required": [
+    "kind",
+    "owner",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "source_environment-revision": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "const": "environment-revision"
+    },
+    "owner": {"$ref": "#/$defs/label"},
+    "id": {"$ref": "#/$defs/label"},
+    "revision": {"$ref": "#/$defs/revision"},
+    "digest": {"$ref": "#/$defs/digest"}
+   },
+   "required": [
+    "kind",
+    "owner",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "source_evaluation-dataset": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "const": "evaluation-dataset"
+    },
+    "owner": {"$ref": "#/$defs/label"},
+    "id": {"$ref": "#/$defs/label"},
+    "revision": {"$ref": "#/$defs/revision"},
+    "digest": {"$ref": "#/$defs/digest"}
+   },
+   "required": [
+    "kind",
+    "owner",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "source_evaluation-execution": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "const": "evaluation-execution"
+    },
+    "owner": {"$ref": "#/$defs/label"},
+    "id": {"$ref": "#/$defs/label"},
+    "revision": {"$ref": "#/$defs/revision"},
+    "digest": {"$ref": "#/$defs/digest"}
+   },
+   "required": [
+    "kind",
+    "owner",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "source_evaluation-fixture": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "const": "evaluation-fixture"
+    },
+    "owner": {"$ref": "#/$defs/label"},
+    "id": {"$ref": "#/$defs/label"},
+    "revision": {"$ref": "#/$defs/revision"},
+    "digest": {"$ref": "#/$defs/digest"}
+   },
+   "required": [
+    "kind",
+    "owner",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "source_evaluation-profile": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "const": "evaluation-profile"
+    },
+    "owner": {"$ref": "#/$defs/label"},
+    "id": {"$ref": "#/$defs/label"},
+    "revision": {"$ref": "#/$defs/revision"},
+    "digest": {"$ref": "#/$defs/digest"}
+   },
+   "required": [
+    "kind",
+    "owner",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "source_evaluator-definition": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "const": "evaluator-definition"
+    },
+    "owner": {"$ref": "#/$defs/label"},
+    "id": {"$ref": "#/$defs/label"},
+    "revision": {"$ref": "#/$defs/revision"},
+    "digest": {"$ref": "#/$defs/digest"}
+   },
+   "required": [
+    "kind",
+    "owner",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "source_exit-decision": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "const": "exit-decision"
+    },
+    "owner": {"$ref": "#/$defs/label"},
+    "id": {"$ref": "#/$defs/label"},
+    "revision": {"$ref": "#/$defs/revision"},
+    "digest": {"$ref": "#/$defs/digest"}
+   },
+   "required": [
+    "kind",
+    "owner",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "source_failure-domain": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "const": "failure-domain"
+    },
+    "owner": {"$ref": "#/$defs/label"},
+    "id": {"$ref": "#/$defs/label"},
+    "revision": {"$ref": "#/$defs/revision"},
+    "digest": {"$ref": "#/$defs/digest"}
+   },
+   "required": [
+    "kind",
+    "owner",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "source_formal-activation": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "const": "formal-activation"
+    },
+    "owner": {"$ref": "#/$defs/label"},
+    "id": {"$ref": "#/$defs/label"},
+    "revision": {"$ref": "#/$defs/revision"},
+    "digest": {"$ref": "#/$defs/digest"}
+   },
+   "required": [
+    "kind",
+    "owner",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "source_formal-activation-set": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "const": "formal-activation-set"
+    },
+    "owner": {"$ref": "#/$defs/label"},
+    "id": {"$ref": "#/$defs/label"},
+    "revision": {"$ref": "#/$defs/revision"},
+    "digest": {"$ref": "#/$defs/digest"}
+   },
+   "required": [
+    "kind",
+    "owner",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "source_implementation-revision": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "const": "implementation-revision"
+    },
+    "owner": {"$ref": "#/$defs/label"},
+    "id": {"$ref": "#/$defs/label"},
+    "revision": {"$ref": "#/$defs/revision"},
+    "digest": {"$ref": "#/$defs/digest"}
+   },
+   "required": [
+    "kind",
+    "owner",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "source_integrity-review": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "const": "integrity-review"
+    },
+    "owner": {"$ref": "#/$defs/label"},
+    "id": {"$ref": "#/$defs/label"},
+    "revision": {"$ref": "#/$defs/revision"},
+    "digest": {"$ref": "#/$defs/digest"}
+   },
+   "required": [
+    "kind",
+    "owner",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "source_interface-revision": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "const": "interface-revision"
+    },
+    "owner": {"$ref": "#/$defs/label"},
+    "id": {"$ref": "#/$defs/label"},
+    "revision": {"$ref": "#/$defs/revision"},
+    "digest": {"$ref": "#/$defs/digest"}
+   },
+   "required": [
+    "kind",
+    "owner",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "source_kernel-freeze-decision": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "const": "kernel-freeze-decision"
+    },
+    "owner": {"$ref": "#/$defs/label"},
+    "id": {"$ref": "#/$defs/label"},
+    "revision": {"$ref": "#/$defs/revision"},
+    "digest": {"$ref": "#/$defs/digest"}
+   },
+   "required": [
+    "kind",
+    "owner",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "source_license-review": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "const": "license-review"
+    },
+    "owner": {"$ref": "#/$defs/label"},
+    "id": {"$ref": "#/$defs/label"},
+    "revision": {"$ref": "#/$defs/revision"},
+    "digest": {"$ref": "#/$defs/digest"}
+   },
+   "required": [
+    "kind",
+    "owner",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "source_locked-dependency": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "const": "locked-dependency"
+    },
+    "owner": {"$ref": "#/$defs/label"},
+    "id": {"$ref": "#/$defs/label"},
+    "revision": {"$ref": "#/$defs/revision"},
+    "digest": {"$ref": "#/$defs/digest"}
+   },
+   "required": [
+    "kind",
+    "owner",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "source_migration-compatibility": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "const": "migration-compatibility"
+    },
+    "owner": {"$ref": "#/$defs/label"},
+    "id": {"$ref": "#/$defs/label"},
+    "revision": {"$ref": "#/$defs/revision"},
+    "digest": {"$ref": "#/$defs/digest"}
+   },
+   "required": [
+    "kind",
+    "owner",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "source_model-revision": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "const": "model-revision"
+    },
+    "owner": {"$ref": "#/$defs/label"},
+    "id": {"$ref": "#/$defs/label"},
+    "revision": {"$ref": "#/$defs/revision"},
+    "digest": {"$ref": "#/$defs/digest"}
+   },
+   "required": [
+    "kind",
+    "owner",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "source_module-definition": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "const": "module-definition"
+    },
+    "owner": {"$ref": "#/$defs/label"},
+    "id": {"$ref": "#/$defs/label"},
+    "revision": {"$ref": "#/$defs/revision"},
+    "digest": {"$ref": "#/$defs/digest"}
+   },
+   "required": [
+    "kind",
+    "owner",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "source_module-formal-scope": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "const": "module-formal-scope"
+    },
+    "owner": {"$ref": "#/$defs/label"},
+    "id": {"$ref": "#/$defs/label"},
+    "revision": {"$ref": "#/$defs/revision"},
+    "digest": {"$ref": "#/$defs/digest"}
+   },
+   "required": [
+    "kind",
+    "owner",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "source_module-test-scope": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "const": "module-test-scope"
+    },
+    "owner": {"$ref": "#/$defs/label"},
+    "id": {"$ref": "#/$defs/label"},
+    "revision": {"$ref": "#/$defs/revision"},
+    "digest": {"$ref": "#/$defs/digest"}
+   },
+   "required": [
+    "kind",
+    "owner",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "source_operating-profile": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "const": "operating-profile"
+    },
+    "owner": {"$ref": "#/$defs/label"},
+    "id": {"$ref": "#/$defs/label"},
+    "revision": {"$ref": "#/$defs/revision"},
+    "digest": {"$ref": "#/$defs/digest"}
+   },
+   "required": [
+    "kind",
+    "owner",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "source_operational-owner": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "const": "operational-owner"
+    },
+    "owner": {"$ref": "#/$defs/label"},
+    "id": {"$ref": "#/$defs/label"},
+    "revision": {"$ref": "#/$defs/revision"},
+    "digest": {"$ref": "#/$defs/digest"}
+   },
+   "required": [
+    "kind",
+    "owner",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "source_platform-revision": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "const": "platform-revision"
+    },
+    "owner": {"$ref": "#/$defs/label"},
+    "id": {"$ref": "#/$defs/label"},
+    "revision": {"$ref": "#/$defs/revision"},
+    "digest": {"$ref": "#/$defs/digest"}
+   },
+   "required": [
+    "kind",
+    "owner",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "source_port-revision": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "const": "port-revision"
+    },
+    "owner": {"$ref": "#/$defs/label"},
+    "id": {"$ref": "#/$defs/label"},
+    "revision": {"$ref": "#/$defs/revision"},
+    "digest": {"$ref": "#/$defs/digest"}
+   },
+   "required": [
+    "kind",
+    "owner",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "source_profile-revision": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "const": "profile-revision"
+    },
+    "owner": {"$ref": "#/$defs/label"},
+    "id": {"$ref": "#/$defs/label"},
+    "revision": {"$ref": "#/$defs/revision"},
+    "digest": {"$ref": "#/$defs/digest"}
+   },
+   "required": [
+    "kind",
+    "owner",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "source_prompt-revision": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "const": "prompt-revision"
+    },
+    "owner": {"$ref": "#/$defs/label"},
+    "id": {"$ref": "#/$defs/label"},
+    "revision": {"$ref": "#/$defs/revision"},
+    "digest": {"$ref": "#/$defs/digest"}
+   },
+   "required": [
+    "kind",
+    "owner",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "source_public-target": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "const": "public-target"
+    },
+    "owner": {"$ref": "#/$defs/label"},
+    "id": {"$ref": "#/$defs/label"},
+    "revision": {"$ref": "#/$defs/revision"},
+    "digest": {"$ref": "#/$defs/digest"}
+   },
+   "required": [
+    "kind",
+    "owner",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "source_qualified-extension-candidate": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "const": "qualified-extension-candidate"
+    },
+    "owner": {"$ref": "#/$defs/label"},
+    "id": {"$ref": "#/$defs/label"},
+    "revision": {"$ref": "#/$defs/revision"},
+    "digest": {"$ref": "#/$defs/digest"}
+   },
+   "required": [
+    "kind",
+    "owner",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "source_reliability-profile": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "const": "reliability-profile"
+    },
+    "owner": {"$ref": "#/$defs/label"},
+    "id": {"$ref": "#/$defs/label"},
+    "revision": {"$ref": "#/$defs/revision"},
+    "digest": {"$ref": "#/$defs/digest"}
+   },
+   "required": [
+    "kind",
+    "owner",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "source_resource-class": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "const": "resource-class"
+    },
+    "owner": {"$ref": "#/$defs/label"},
+    "id": {"$ref": "#/$defs/label"},
+    "revision": {"$ref": "#/$defs/revision"},
+    "digest": {"$ref": "#/$defs/digest"}
+   },
+   "required": [
+    "kind",
+    "owner",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "source_retirement-policy": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "const": "retirement-policy"
+    },
+    "owner": {"$ref": "#/$defs/label"},
+    "id": {"$ref": "#/$defs/label"},
+    "revision": {"$ref": "#/$defs/revision"},
+    "digest": {"$ref": "#/$defs/digest"}
+   },
+   "required": [
+    "kind",
+    "owner",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "source_rollback-policy": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "const": "rollback-policy"
+    },
+    "owner": {"$ref": "#/$defs/label"},
+    "id": {"$ref": "#/$defs/label"},
+    "revision": {"$ref": "#/$defs/revision"},
+    "digest": {"$ref": "#/$defs/digest"}
+   },
+   "required": [
+    "kind",
+    "owner",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "source_runtime-class": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "const": "runtime-class"
+    },
+    "owner": {"$ref": "#/$defs/label"},
+    "id": {"$ref": "#/$defs/label"},
+    "revision": {"$ref": "#/$defs/revision"},
+    "digest": {"$ref": "#/$defs/digest"}
+   },
+   "required": [
+    "kind",
+    "owner",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "source_security-policy": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "const": "security-policy"
+    },
+    "owner": {"$ref": "#/$defs/label"},
+    "id": {"$ref": "#/$defs/label"},
+    "revision": {"$ref": "#/$defs/revision"},
+    "digest": {"$ref": "#/$defs/digest"}
+   },
+   "required": [
+    "kind",
+    "owner",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "source_security-review": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "const": "security-review"
+    },
+    "owner": {"$ref": "#/$defs/label"},
+    "id": {"$ref": "#/$defs/label"},
+    "revision": {"$ref": "#/$defs/revision"},
+    "digest": {"$ref": "#/$defs/digest"}
+   },
+   "required": [
+    "kind",
+    "owner",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "source_state-compatibility": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "const": "state-compatibility"
+    },
+    "owner": {"$ref": "#/$defs/label"},
+    "id": {"$ref": "#/$defs/label"},
+    "revision": {"$ref": "#/$defs/revision"},
+    "digest": {"$ref": "#/$defs/digest"}
+   },
+   "required": [
+    "kind",
+    "owner",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "source_support-policy": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "const": "support-policy"
+    },
+    "owner": {"$ref": "#/$defs/label"},
+    "id": {"$ref": "#/$defs/label"},
+    "revision": {"$ref": "#/$defs/revision"},
+    "digest": {"$ref": "#/$defs/digest"}
+   },
+   "required": [
+    "kind",
+    "owner",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "source_target-workload": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "const": "target-workload"
+    },
+    "owner": {"$ref": "#/$defs/label"},
+    "id": {"$ref": "#/$defs/label"},
+    "revision": {"$ref": "#/$defs/revision"},
+    "digest": {"$ref": "#/$defs/digest"}
+   },
+   "required": [
+    "kind",
+    "owner",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "source_test-admission-decision": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "const": "test-admission-decision"
+    },
+    "owner": {"$ref": "#/$defs/label"},
+    "id": {"$ref": "#/$defs/label"},
+    "revision": {"$ref": "#/$defs/revision"},
+    "digest": {"$ref": "#/$defs/digest"}
+   },
+   "required": [
+    "kind",
+    "owner",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "source_toolchain-revision": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "const": "toolchain-revision"
+    },
+    "owner": {"$ref": "#/$defs/label"},
+    "id": {"$ref": "#/$defs/label"},
+    "revision": {"$ref": "#/$defs/revision"},
+    "digest": {"$ref": "#/$defs/digest"}
+   },
+   "required": [
+    "kind",
+    "owner",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "source_upgrade-decision": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "const": "upgrade-decision"
+    },
+    "owner": {"$ref": "#/$defs/label"},
+    "id": {"$ref": "#/$defs/label"},
+    "revision": {"$ref": "#/$defs/revision"},
+    "digest": {"$ref": "#/$defs/digest"}
+   },
+   "required": [
+    "kind",
+    "owner",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "source_upgrade-policy": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "const": "upgrade-policy"
+    },
+    "owner": {"$ref": "#/$defs/label"},
+    "id": {"$ref": "#/$defs/label"},
+    "revision": {"$ref": "#/$defs/revision"},
+    "digest": {"$ref": "#/$defs/digest"}
+   },
+   "required": [
+    "kind",
+    "owner",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "source_witness-applicability": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "const": "witness-applicability"
+    },
+    "owner": {"$ref": "#/$defs/label"},
+    "id": {"$ref": "#/$defs/label"},
+    "revision": {"$ref": "#/$defs/revision"},
+    "digest": {"$ref": "#/$defs/digest"}
+   },
+   "required": [
+    "kind",
+    "owner",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "source_witness-revision": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "const": "witness-revision"
+    },
+    "owner": {"$ref": "#/$defs/label"},
+    "id": {"$ref": "#/$defs/label"},
+    "revision": {"$ref": "#/$defs/revision"},
+    "digest": {"$ref": "#/$defs/digest"}
+   },
+   "required": [
+    "kind",
+    "owner",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "reference_ContractRevision": {
+   "type": "object",
+   "properties": {
+    "branch": {
+     "const": "ContractRevision"
+    },
+    "owner": {
+     "const": "Contract revision authority"
+    },
+    "id": {"$ref": "#/$defs/label"},
+    "revision": {"$ref": "#/$defs/revision"},
+    "digest": {"$ref": "#/$defs/digest"}
+   },
+   "required": [
+    "branch",
+    "owner",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "reference_ApplicationDependencyLockRevision": {
+   "type": "object",
+   "properties": {
+    "branch": {
+     "const": "ApplicationDependencyLockRevision"
+    },
+    "owner": {
+     "const": "Application dependency-lock authority"
+    },
+    "id": {"$ref": "#/$defs/label"},
+    "revision": {"$ref": "#/$defs/revision"},
+    "digest": {"$ref": "#/$defs/digest"}
+   },
+   "required": [
+    "branch",
+    "owner",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "reference_ApplicationBaselineRevision": {
+   "type": "object",
+   "properties": {
+    "branch": {
+     "const": "ApplicationBaselineRevision"
+    },
+    "owner": {
+     "const": "Application baseline authority"
+    },
+    "id": {"$ref": "#/$defs/label"},
+    "revision": {"$ref": "#/$defs/revision"},
+    "digest": {"$ref": "#/$defs/digest"}
+   },
+   "required": [
+    "branch",
+    "owner",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "reference_PlatformIntegrationRevision": {
+   "type": "object",
+   "properties": {
+    "branch": {
+     "const": "PlatformIntegrationRevision"
+    },
+    "owner": {
+     "const": "Application integration authority"
+    },
+    "id": {"$ref": "#/$defs/label"},
+    "revision": {"$ref": "#/$defs/revision"},
+    "digest": {"$ref": "#/$defs/digest"}
+   },
+   "required": [
+    "branch",
+    "owner",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "reference_ExtensionQualificationSubjectRevision": {
+   "type": "object",
+   "properties": {
+    "branch": {
+     "const": "ExtensionQualificationSubjectRevision"
+    },
+    "owner": {
+     "const": "BP02 qualification authority"
+    },
+    "id": {"$ref": "#/$defs/label"},
+    "revision": {"$ref": "#/$defs/revision"},
+    "digest": {"$ref": "#/$defs/digest"}
+   },
+   "required": [
+    "branch",
+    "owner",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "reference_KernelBaselineRevision": {
+   "type": "object",
+   "properties": {
+    "branch": {
+     "const": "KernelBaselineRevision"
+    },
+    "owner": {
+     "const": "BP05 Kernel baseline authority"
+    },
+    "id": {"$ref": "#/$defs/label"},
+    "revision": {"$ref": "#/$defs/revision"},
+    "digest": {"$ref": "#/$defs/digest"}
+   },
+   "required": [
+    "branch",
+    "owner",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "reference_ModulePackageRevision": {
+   "type": "object",
+   "properties": {
+    "branch": {
+     "const": "ModulePackageRevision"
+    },
+    "owner": {
+     "const": "BP02 Module authority"
+    },
+    "id": {"$ref": "#/$defs/label"},
+    "revision": {"$ref": "#/$defs/revision"},
+    "digest": {"$ref": "#/$defs/digest"}
+   },
+   "required": [
+    "branch",
+    "owner",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "reference_DeploymentRevision": {
+   "type": "object",
+   "properties": {
+    "branch": {
+     "const": "DeploymentRevision"
+    },
+    "owner": {
+     "const": "Deployment configuration authority"
+    },
+    "id": {"$ref": "#/$defs/label"},
+    "revision": {"$ref": "#/$defs/revision"},
+    "digest": {"$ref": "#/$defs/digest"}
+   },
+   "required": [
+    "branch",
+    "owner",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "reference_EvaluationSubjectRevision": {
+   "type": "object",
+   "properties": {
+    "branch": {
+     "const": "EvaluationSubjectRevision"
+    },
+    "owner": {
+     "const": "BP05 Evaluation authority"
+    },
+    "id": {"$ref": "#/$defs/label"},
+    "revision": {"$ref": "#/$defs/revision"},
+    "digest": {"$ref": "#/$defs/digest"}
+   },
+   "required": [
+    "branch",
+    "owner",
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  }
+ }
+}

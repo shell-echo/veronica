@@ -1,0 +1,133 @@
+{
+  "cases": [
+    {
+      "id": "EvidenceContractTests.test_access_denial_precedes_protected_resolution"
+    },
+    {
+      "id": "EvidenceContractTests.test_bad_mac_not_repaired_by_digests"
+    },
+    {
+      "id": "EvidenceContractTests.test_changed_missing_extra_and_noncanonical_bytes"
+    },
+    {
+      "id": "EvidenceContractTests.test_collector_observation_cannot_replace_evaluator"
+    },
+    {
+      "id": "EvidenceContractTests.test_complete_inline_authentication"
+    },
+    {
+      "id": "EvidenceContractTests.test_current_key_revocation_and_unknown"
+    },
+    {
+      "id": "EvidenceContractTests.test_expiry_and_stale_receipts_block_trust"
+    },
+    {
+      "id": "EvidenceContractTests.test_future_consume_rechecks_deleted_proof"
+    },
+    {
+      "id": "EvidenceContractTests.test_gaps_are_not_success"
+    },
+    {
+      "id": "EvidenceContractTests.test_gate_adapter_rejects_forged_projection_and_missing_runtime"
+    },
+    {
+      "id": "EvidenceContractTests.test_gate_checks_predecessor_evidence_recursively"
+    },
+    {
+      "id": "EvidenceContractTests.test_gate_consume_rechecks_current_bp03_access"
+    },
+    {
+      "id": "EvidenceContractTests.test_gate_consumer_scope_cannot_borrow_policy_receipt"
+    },
+    {
+      "id": "EvidenceContractTests.test_json_duplicate_float_and_resource_bounds"
+    },
+    {
+      "id": "EvidenceContractTests.test_live_gate_issue_inspect_consume"
+    },
+    {
+      "id": "EvidenceContractTests.test_manifest_and_bundle_authentication_independent"
+    },
+    {
+      "id": "EvidenceContractTests.test_policy_revocation_blocks_future_consumption"
+    },
+    {
+      "id": "EvidenceContractTests.test_protected_adapter_context_mismatch"
+    },
+    {
+      "id": "EvidenceContractTests.test_protected_reference_resolution_and_erasure"
+    },
+    {
+      "id": "EvidenceContractTests.test_redaction_requires_exact_rule_and_preserves_failure"
+    },
+    {
+      "id": "EvidenceContractTests.test_reordered_duplicate_and_missing_manifest_entries"
+    },
+    {
+      "id": "EvidenceContractTests.test_required_failure_is_preserved"
+    },
+    {
+      "id": "EvidenceContractTests.test_rule_requires_complete_original_source_closure"
+    },
+    {
+      "id": "EvidenceContractTests.test_same_logical_evidence_cannot_appear_at_two_revisions"
+    },
+    {
+      "id": "EvidenceContractTests.test_secrets_are_absent_from_domain_state_and_checks"
+    },
+    {
+      "id": "EvidenceContractTests.test_self_declared_key_and_method_reject"
+    },
+    {
+      "id": "EvidenceContractTests.test_symlink_hardlink_and_path_escape"
+    },
+    {
+      "id": "EvidenceContractTests.test_wrong_subject_scope_execution_or_environment"
+    },
+    {
+      "id": "PolicyContractTests.test_authorization_wrong_command_and_stale_head"
+    },
+    {
+      "id": "PolicyContractTests.test_before_after_commit_failure_reconstruction_and_tamper"
+    },
+    {
+      "id": "PolicyContractTests.test_denied_candidate_does_not_bind_policy_or_sources"
+    },
+    {
+      "id": "PolicyContractTests.test_idempotency_replay_conflict_and_detached_state"
+    },
+    {
+      "id": "PolicyContractTests.test_issuer_roles_keys_and_closed_payload"
+    },
+    {
+      "id": "PolicyContractTests.test_missing_cut_expired_authorization_and_actor_binding"
+    },
+    {
+      "id": "PolicyContractTests.test_no_implicit_authority_and_exact_extra"
+    },
+    {
+      "id": "PolicyContractTests.test_policy_lifecycle_and_exact_fresh_assessment"
+    },
+    {
+      "id": "PolicyContractTests.test_policy_record_integrity_context_and_successor"
+    },
+    {
+      "id": "PolicyContractTests.test_policy_successor_revoke_and_old_receipt"
+    },
+    {
+      "id": "PolicyContractTests.test_revoked_and_missing_sources_never_current"
+    },
+    {
+      "id": "PolicyContractTests.test_source_closure_stale_current_and_equivocation"
+    },
+    {
+      "id": "PolicyContractTests.test_source_highwater_rejects_old_current_revision"
+    },
+    {
+      "id": "PolicyContractTests.test_unknown_dominates_denial_and_does_not_poison_sources"
+    },
+    {
+      "id": "MultiEvidenceContractTests.test_two_real_module_predecessors_share_one_inspection"
+    }
+  ]
+}

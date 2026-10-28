@@ -1,0 +1,1610 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:veronica:ct48:unissued:evaluation",
+  "$defs": {
+    "ref": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,8}$",
+          "not": {
+            "pattern": "[^0-9]"
+          }
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "minLength": 71,
+          "maxLength": 71
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "record": {
+      "type": "object",
+      "properties": {
+        "ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "payload": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "ref",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    "inputs": {
+      "type": "object",
+      "properties": {
+        "blueprint_revision": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "blueprint_digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "minLength": 71,
+          "maxLength": 71
+        },
+        "adr": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "adr_digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "minLength": 71,
+          "maxLength": 71
+        },
+        "contract_revision": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "contract_digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "minLength": 71,
+          "maxLength": 71
+        }
+      },
+      "required": [
+        "blueprint_revision",
+        "blueprint_digest",
+        "adr",
+        "adr_digest",
+        "contract_revision",
+        "contract_digest"
+      ],
+      "additionalProperties": false
+    },
+    "scope": {
+      "type": "object"
+    },
+    "actor": {
+      "type": "object"
+    },
+    "config": {
+      "type": "object",
+      "properties": {
+        "owner_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "actor": {
+          "$ref": "#/$defs/actor"
+        },
+        "scope": {
+          "$ref": "#/$defs/scope"
+        },
+        "lineage": {
+          "type": "object"
+        },
+        "policy": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "evaluation-policy"
+                }
+              }
+            }
+          ]
+        },
+        "clock": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "clock"
+                }
+              }
+            }
+          ]
+        },
+        "epoch": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "inputs": {
+          "$ref": "#/$defs/inputs"
+        }
+      },
+      "required": [
+        "owner_id",
+        "actor",
+        "scope",
+        "lineage",
+        "policy",
+        "clock",
+        "epoch",
+        "inputs"
+      ],
+      "additionalProperties": false
+    },
+    "bindings": {
+      "type": "object",
+      "properties": {
+        "deployment": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "deployment-revision"
+                }
+              }
+            }
+          ]
+        },
+        "kernel": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "kernel-baseline"
+                }
+              }
+            }
+          ]
+        },
+        "freeze": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "kernel-freeze-decision"
+                }
+              }
+            }
+          ]
+        },
+        "contract": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "contract-revision"
+                }
+              }
+            }
+          ]
+        },
+        "application": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "application-baseline"
+                }
+              }
+            }
+          ]
+        },
+        "qualification": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "deployment-qualification-result"
+                }
+              }
+            }
+          ]
+        },
+        "activation": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "formal-activation-set"
+                }
+              }
+            }
+          ]
+        },
+        "environment": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "environment-revision"
+                }
+              }
+            }
+          ]
+        },
+        "scenario": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "evaluation-scenario"
+                }
+              }
+            }
+          ]
+        },
+        "workload": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "target-workload"
+                }
+              }
+            }
+          ]
+        },
+        "dataset": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "evaluation-dataset"
+                }
+              }
+            }
+          ]
+        },
+        "fixture": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "evaluation-fixture"
+                }
+              }
+            }
+          ]
+        },
+        "handling": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "data-handling-permission"
+                }
+              }
+            }
+          ]
+        },
+        "classification": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "data-classification-cut"
+                }
+              }
+            }
+          ]
+        },
+        "export": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "export-eligibility-decision"
+                }
+              }
+            }
+          ]
+        },
+        "evaluator": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "evaluator-definition"
+                }
+              }
+            }
+          ]
+        },
+        "evaluator_identity": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "evaluator-identity"
+                }
+              }
+            }
+          ]
+        },
+        "model": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "model-revision"
+                }
+              }
+            }
+          ]
+        },
+        "offering": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "offering-revision"
+                }
+              }
+            }
+          ]
+        },
+        "binding": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "provider-binding"
+                }
+              }
+            }
+          ]
+        },
+        "prompt": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "prompt-revision"
+                }
+              }
+            }
+          ]
+        },
+        "skill": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "skill-policy"
+                }
+              }
+            }
+          ]
+        },
+        "context": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "context-policy"
+                }
+              }
+            }
+          ]
+        },
+        "sampling": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "sampling-policy"
+                }
+              }
+            }
+          ]
+        },
+        "randomization": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "randomization-policy"
+                }
+              }
+            }
+          ]
+        },
+        "uncertainty": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "uncertainty-policy"
+                }
+              }
+            }
+          ]
+        },
+        "drift": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "drift-policy"
+                }
+              }
+            }
+          ]
+        },
+        "latency": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "latency-decomposition"
+                }
+              }
+            }
+          ]
+        },
+        "budget": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "budget-policy"
+                }
+              }
+            }
+          ]
+        },
+        "cost": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "cost-dimensions"
+                }
+              }
+            }
+          ]
+        },
+        "human": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "human-intervention-definition"
+                }
+              }
+            }
+          ]
+        },
+        "cleanup": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "cleanup-policy"
+                }
+              }
+            }
+          ]
+        },
+        "domain": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "evaluation-domain"
+                }
+              }
+            }
+          ]
+        },
+        "ordering": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "ordering-policy"
+                }
+              }
+            }
+          ]
+        },
+        "output": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "evaluation-output-policy"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "required": [
+        "deployment",
+        "kernel",
+        "freeze",
+        "contract",
+        "application",
+        "qualification",
+        "activation",
+        "environment",
+        "scenario",
+        "workload",
+        "dataset",
+        "fixture",
+        "handling",
+        "classification",
+        "export",
+        "evaluator",
+        "evaluator_identity",
+        "model",
+        "offering",
+        "binding",
+        "prompt",
+        "skill",
+        "context",
+        "sampling",
+        "randomization",
+        "uncertainty",
+        "drift",
+        "latency",
+        "budget",
+        "cost",
+        "human",
+        "cleanup",
+        "domain",
+        "ordering",
+        "output"
+      ],
+      "additionalProperties": false
+    },
+    "metric": {
+      "type": "object",
+      "properties": {
+        "ref": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "evaluation-metric"
+                }
+              }
+            }
+          ]
+        },
+        "group": {
+          "enum": [
+            "quality",
+            "artifact",
+            "latency",
+            "technical-cost",
+            "human-intervention",
+            "operational-recovery"
+          ]
+        },
+        "component": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "definition": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "metric-definition"
+                }
+              }
+            }
+          ]
+        },
+        "unit": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "measurement-unit"
+                }
+              }
+            }
+          ]
+        },
+        "source_authority": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "input-authority"
+                }
+              }
+            }
+          ]
+        },
+        "source_kind": {
+          "enum": [
+            "owner-fact",
+            "accounting-fact"
+          ]
+        },
+        "comparison": {
+          "enum": [
+            "minimum",
+            "maximum"
+          ]
+        },
+        "threshold": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "uncertainty_max": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "ref",
+        "group",
+        "component",
+        "definition",
+        "unit",
+        "source_authority",
+        "source_kind",
+        "comparison",
+        "threshold",
+        "uncertainty_max"
+      ],
+      "additionalProperties": false
+    },
+    "schedule": {
+      "type": "object",
+      "properties": {
+        "execution": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "evaluation-execution"
+                }
+              }
+            }
+          ]
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "execution",
+        "seed"
+      ],
+      "additionalProperties": false
+    },
+    "profile": {
+      "type": "object",
+      "properties": {
+        "scope": {
+          "$ref": "#/$defs/scope"
+        },
+        "inputs": {
+          "$ref": "#/$defs/inputs"
+        },
+        "bindings": {
+          "$ref": "#/$defs/bindings"
+        },
+        "metrics": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/metric"
+          },
+          "minItems": 14,
+          "maxItems": 14
+        },
+        "seeds": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "minItems": 1,
+          "maxItems": 8
+        },
+        "repeat_count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8
+        },
+        "schedule": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/schedule"
+          },
+          "minItems": 1,
+          "maxItems": 8
+        },
+        "valid_from": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "expires_at": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "scope",
+        "inputs",
+        "bindings",
+        "metrics",
+        "seeds",
+        "repeat_count",
+        "schedule",
+        "valid_from",
+        "expires_at"
+      ],
+      "additionalProperties": false
+    },
+    "prior_applicability": {
+      "type": "object",
+      "properties": {
+        "profile": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "evaluation-profile"
+                }
+              }
+            }
+          ]
+        },
+        "decision": {
+          "anyOf": [
+            {
+              "allOf": [
+                {
+                  "$ref": "#/$defs/ref"
+                },
+                {
+                  "properties": {
+                    "kind": {
+                      "const": "evaluation-decision"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "outcome": {
+          "enum": [
+            "not-applicable",
+            "unresolved"
+          ]
+        },
+        "reason": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "evaluation-change-reason"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "required": [
+        "profile",
+        "decision",
+        "outcome",
+        "reason"
+      ],
+      "additionalProperties": false
+    },
+    "publish": {
+      "type": "object",
+      "properties": {
+        "previous": {
+          "anyOf": [
+            {
+              "allOf": [
+                {
+                  "$ref": "#/$defs/ref"
+                },
+                {
+                  "properties": {
+                    "kind": {
+                      "const": "evaluation-profile"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "profile": {
+          "$ref": "#/$defs/record"
+        },
+        "prior_applicability": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/prior_applicability"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "previous",
+        "profile",
+        "prior_applicability"
+      ],
+      "additionalProperties": false
+    },
+    "start": {
+      "type": "object",
+      "properties": {
+        "profile": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "evaluation-profile"
+                }
+              }
+            }
+          ]
+        },
+        "execution": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "evaluation-execution"
+                }
+              }
+            }
+          ]
+        },
+        "scheduled": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "evaluation-execution"
+                }
+              }
+            }
+          ]
+        },
+        "retry_of": {
+          "anyOf": [
+            {
+              "allOf": [
+                {
+                  "$ref": "#/$defs/ref"
+                },
+                {
+                  "properties": {
+                    "kind": {
+                      "const": "evaluation-execution"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "allOf": [
+                {
+                  "$ref": "#/$defs/ref"
+                },
+                {
+                  "properties": {
+                    "kind": {
+                      "const": "execution-retry-reason"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "profile",
+        "execution",
+        "scheduled",
+        "retry_of",
+        "reason"
+      ],
+      "additionalProperties": false
+    },
+    "measurement": {
+      "type": "object",
+      "properties": {
+        "metric": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "evaluation-metric"
+                }
+              }
+            }
+          ]
+        },
+        "unit": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "measurement-unit"
+                }
+              }
+            }
+          ]
+        },
+        "source_authority": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "input-authority"
+                }
+              }
+            }
+          ]
+        },
+        "source_kind": {
+          "enum": [
+            "owner-fact",
+            "accounting-fact"
+          ]
+        },
+        "source": {
+          "$ref": "#/$defs/ref"
+        },
+        "evidence": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "measurement-evidence"
+                }
+              }
+            }
+          ]
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "uncertainty": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "validity": {
+          "enum": [
+            "verified",
+            "invalid",
+            "unknown"
+          ]
+        }
+      },
+      "required": [
+        "metric",
+        "unit",
+        "source_authority",
+        "source_kind",
+        "source",
+        "evidence",
+        "value",
+        "uncertainty",
+        "validity"
+      ],
+      "additionalProperties": false
+    },
+    "report": {
+      "type": "object",
+      "properties": {
+        "profile": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "evaluation-profile"
+                }
+              }
+            }
+          ]
+        },
+        "execution": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "evaluation-execution"
+                }
+              }
+            }
+          ]
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "bindings": {
+          "$ref": "#/$defs/bindings"
+        },
+        "measurements": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/measurement"
+          },
+          "minItems": 0,
+          "maxItems": 14
+        },
+        "execution_outcome": {
+          "enum": [
+            "completed",
+            "failed",
+            "unresolved"
+          ]
+        },
+        "cleanup": {
+          "enum": [
+            "complete",
+            "incomplete",
+            "unknown"
+          ]
+        }
+      },
+      "required": [
+        "profile",
+        "execution",
+        "seed",
+        "bindings",
+        "measurements",
+        "execution_outcome",
+        "cleanup"
+      ],
+      "additionalProperties": false
+    },
+    "finish": {
+      "type": "object",
+      "properties": {
+        "report": {
+          "$ref": "#/$defs/record"
+        }
+      },
+      "required": [
+        "report"
+      ],
+      "additionalProperties": false
+    },
+    "evaluate": {
+      "type": "object",
+      "properties": {
+        "profile": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "evaluation-profile"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "required": [
+        "profile"
+      ],
+      "additionalProperties": false
+    },
+    "consume": {
+      "type": "object",
+      "properties": {
+        "profile": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "evaluation-profile"
+                }
+              }
+            }
+          ]
+        },
+        "decision": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "evaluation-decision"
+                }
+              }
+            }
+          ]
+        },
+        "deployment": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "deployment-revision"
+                }
+              }
+            }
+          ]
+        },
+        "purpose": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        }
+      },
+      "required": [
+        "profile",
+        "decision",
+        "deployment",
+        "purpose"
+      ],
+      "additionalProperties": false
+    },
+    "guard": {
+      "type": "object",
+      "properties": {
+        "role": {
+          "enum": [
+            "authorization",
+            "applicability",
+            "classification",
+            "handling",
+            "current",
+            "predecessors",
+            "evidence",
+            "cleanup"
+          ]
+        },
+        "issuer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "source": {
+          "$ref": "#/$defs/ref"
+        },
+        "previous": {
+          "anyOf": [
+            {
+              "allOf": [
+                {
+                  "$ref": "#/$defs/ref"
+                },
+                {
+                  "properties": {
+                    "kind": {
+                      "const": "evaluation-input"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "command": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "minLength": 71,
+          "maxLength": 71
+        },
+        "outcome": {
+          "enum": [
+            "permit",
+            "deny",
+            "unknown"
+          ]
+        },
+        "observed_at": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "expires_at": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "role",
+        "issuer",
+        "source",
+        "previous",
+        "command",
+        "outcome",
+        "observed_at",
+        "expires_at"
+      ],
+      "additionalProperties": false
+    },
+    "request": {
+      "type": "object",
+      "properties": {
+        "issuer": {
+          "const": "BP05-Evaluation"
+        },
+        "actor": {
+          "$ref": "#/$defs/actor"
+        },
+        "scope": {
+          "$ref": "#/$defs/scope"
+        },
+        "policy": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "evaluation-policy"
+                }
+              }
+            }
+          ]
+        },
+        "clock": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "properties": {
+                "kind": {
+                  "const": "clock"
+                }
+              }
+            }
+          ]
+        },
+        "epoch": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "idempotency": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "expected": {
+          "anyOf": [
+            {
+              "allOf": [
+                {
+                  "$ref": "#/$defs/ref"
+                },
+                {
+                  "properties": {
+                    "kind": {
+                      "const": "evaluation-command"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "now": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "action": {
+          "enum": [
+            "publish",
+            "start",
+            "finish",
+            "evaluate",
+            "consume"
+          ]
+        },
+        "data": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "issuer",
+        "actor",
+        "scope",
+        "policy",
+        "clock",
+        "epoch",
+        "idempotency",
+        "expected",
+        "now",
+        "action",
+        "data"
+      ],
+      "additionalProperties": false
+    },
+    "envelope": {
+      "type": "object",
+      "properties": {
+        "request": {
+          "$ref": "#/$defs/request"
+        },
+        "guards": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/record"
+          },
+          "minItems": 0,
+          "maxItems": 8
+        }
+      },
+      "required": [
+        "request",
+        "guards"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

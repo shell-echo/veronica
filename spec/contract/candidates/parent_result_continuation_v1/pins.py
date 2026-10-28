@@ -1,0 +1,16 @@
+"""Exact unchanged CT82 and CT58 families, preserving transitive native pins."""
+FILES = {'spec/contract/candidates/child_result_consumption_v1/ENCODING.md': '9f0d9ad0c64162467a2654f02e945c565f5297c37099354b89940d344a52abb4',
+ 'spec/contract/candidates/child_result_consumption_v1/README.md': '5682c947ed49918b863469a4519373ee58a7b35fa155791a9d3ba51b79f79d1c',
+ 'spec/contract/candidates/child_result_consumption_v1/pins.py': '6248cbe88f7837178624382550dab7e0f9bb6aa8ae0f98b5e74b2adb54f84e86',
+ 'spec/contract/candidates/child_result_consumption_v1/run.py': '7881582005057aab3e2e8f65279d8cdc2fa22e5753b64e1b17cdc7ec80635935',
+ 'spec/contract/candidates/child_result_consumption_v1/tests/test_child_result.py': '65dd192afa593b0af1fa029337c10c5bbaa3dc774ff729ca688c9e4fbc3964e9',
+ 'spec/contract/candidates/child_result_consumption_v1/validate_child_result.py': '5d11bcc1c1524cc94341913a8ac3d469315f1ac47a6fb3ea156cfed507325c7a',
+ 'spec/contract/candidates/execution_authority_v1/ENCODING.md': '6ce13fd92cc7a00125e3ccc0fc4b7b2709d4990255dcb32a0a32e6baf9d9894a',
+ 'spec/contract/candidates/execution_authority_v1/README.md': '9f992c69deee1bf888bad0ce6201b8fde4a01848adcacb27563914ccbbe66613',
+ 'spec/contract/candidates/execution_authority_v1/TRACE.md': 'f7e428bbadee1b4756e1711853d81e7d212fb3abf59727ead243bff579b51fc2',
+ 'spec/contract/candidates/execution_authority_v1/pins.py': '4e32e3602e7d89c57f85bd52124b275a9ee8060b6db67a24860442f4fde76ab5',
+ 'spec/contract/candidates/execution_authority_v1/run.py': '430c4fa6fbdb73d631c6e5401745aec3eea70003ddb81ce8254f2e39927edb10',
+ 'spec/contract/candidates/execution_authority_v1/tests/fixtures.py': '39b3455860196db4e58279f3b1b1f754a7c91199e6fa80d50842f016a2d88cf1',
+ 'spec/contract/candidates/execution_authority_v1/tests/test_adversarial.py': 'e13dbda7a530c140d052cc123caae4858edc97e4f656e949974c88381f4d0c66',
+ 'spec/contract/candidates/execution_authority_v1/tests/test_consumption.py': 'e3eb0dea2d0146f16768f76ce29548a3702ea5d51b0202be16321be22191b529',
+ 'spec/contract/candidates/execution_authority_v1/validate_consumption.py': '8e7fc842d24a4cce74ca6f312cfa4eecb00edf94f4432eded22a3fcd2be22657'}

@@ -1,0 +1,639 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:veronica:ct38:unissued:reliability",
+  "$defs": {
+    "ref": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}(?![\\s\\S])"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "record": {
+      "type": "object",
+      "properties": {
+        "ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "payload": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "ref",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    "subject": {
+      "type": "object",
+      "properties": {
+        "capability": {
+          "$ref": "#/$defs/ref"
+        },
+        "capability_profile": {
+          "$ref": "#/$defs/ref"
+        },
+        "binding": {
+          "$ref": "#/$defs/ref"
+        },
+        "execution_class": {
+          "$ref": "#/$defs/ref"
+        },
+        "resource_class": {
+          "$ref": "#/$defs/ref"
+        },
+        "region": {
+          "$ref": "#/$defs/ref"
+        },
+        "failure_domain": {
+          "$ref": "#/$defs/ref"
+        },
+        "workload": {
+          "$ref": "#/$defs/ref"
+        },
+        "data_constraints": {
+          "$ref": "#/$defs/ref"
+        }
+      },
+      "required": [
+        "capability",
+        "capability_profile",
+        "binding",
+        "execution_class",
+        "resource_class",
+        "region",
+        "failure_domain",
+        "workload",
+        "data_constraints"
+      ],
+      "additionalProperties": false
+    },
+    "window": {
+      "type": "object",
+      "properties": {
+        "clock": {
+          "$ref": "#/$defs/ref"
+        },
+        "epoch": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "start": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "end": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000
+        }
+      },
+      "required": [
+        "clock",
+        "epoch",
+        "start",
+        "end"
+      ],
+      "additionalProperties": false
+    },
+    "inputs": {
+      "type": "object",
+      "properties": {
+        "blueprint_revision": {
+          "const": "veronica-blueprint-kernel-v1-revision-0027"
+        },
+        "blueprint_digest": {
+          "const": "sha256:512cccee277e01769339737c2bec5d4a507d50c578376d4be53e006ab43261fd"
+        },
+        "contract_revision": {
+          "const": "ct38-unissued-reliability-v1"
+        },
+        "contract_digest": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "blueprint_revision",
+        "blueprint_digest",
+        "contract_revision",
+        "contract_digest"
+      ],
+      "additionalProperties": false
+    },
+    "requirement": {
+      "type": "object",
+      "properties": {
+        "category": {
+          "enum": [
+            "availability",
+            "rto",
+            "rpo",
+            "queue",
+            "recovery",
+            "cleanup",
+            "capacity",
+            "operability",
+            "fixture"
+          ]
+        },
+        "definition": {
+          "$ref": "#/$defs/ref"
+        },
+        "unit": {
+          "$ref": "#/$defs/ref"
+        },
+        "comparison": {
+          "enum": [
+            "minimum",
+            "maximum"
+          ]
+        },
+        "threshold": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000
+        }
+      },
+      "required": [
+        "category",
+        "definition",
+        "unit",
+        "comparison",
+        "threshold"
+      ],
+      "additionalProperties": false
+    },
+    "profile": {
+      "type": "object",
+      "properties": {
+        "scope": {
+          "type": "object"
+        },
+        "subject": {
+          "$ref": "#/$defs/subject"
+        },
+        "inputs": {
+          "$ref": "#/$defs/inputs"
+        },
+        "policy": {
+          "$ref": "#/$defs/ref"
+        },
+        "failure_model": {
+          "$ref": "#/$defs/ref"
+        },
+        "availability_definition": {
+          "$ref": "#/$defs/ref"
+        },
+        "window": {
+          "$ref": "#/$defs/window"
+        },
+        "valid_from": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "expires_at": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "state": {
+          "enum": [
+            "active",
+            "revoked"
+          ]
+        },
+        "requirements": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/record"
+          },
+          "minItems": 9,
+          "maxItems": 16
+        }
+      },
+      "required": [
+        "scope",
+        "subject",
+        "inputs",
+        "policy",
+        "failure_model",
+        "availability_definition",
+        "window",
+        "valid_from",
+        "expires_at",
+        "state",
+        "requirements"
+      ],
+      "additionalProperties": false
+    },
+    "measurement": {
+      "type": "object",
+      "properties": {
+        "profile": {
+          "$ref": "#/$defs/ref"
+        },
+        "requirement": {
+          "$ref": "#/$defs/ref"
+        },
+        "binding_digest": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}(?![\\s\\S])"
+        },
+        "window": {
+          "$ref": "#/$defs/window"
+        },
+        "status": {
+          "enum": [
+            "measured",
+            "unavailable"
+          ]
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "profile",
+        "requirement",
+        "binding_digest",
+        "window",
+        "status",
+        "value"
+      ],
+      "additionalProperties": false
+    },
+    "support": {
+      "type": "object",
+      "properties": {
+        "issuer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "kind": {
+          "enum": [
+            "source-fact",
+            "runtime-recording"
+          ]
+        },
+        "measurement": {
+          "$ref": "#/$defs/measurement"
+        }
+      },
+      "required": [
+        "issuer",
+        "kind",
+        "measurement"
+      ],
+      "additionalProperties": false
+    },
+    "measurement_payload": {
+      "type": "object",
+      "properties": {
+        "issuer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "measurement": {
+          "$ref": "#/$defs/measurement"
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "minItems": 1,
+          "maxItems": 4
+        }
+      },
+      "required": [
+        "issuer",
+        "measurement",
+        "sources"
+      ],
+      "additionalProperties": false
+    },
+    "config": {
+      "type": "object",
+      "properties": {
+        "lineage": {
+          "type": "object"
+        },
+        "scope": {
+          "type": "object"
+        },
+        "subject": {
+          "$ref": "#/$defs/subject"
+        },
+        "profile_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "clock": {
+          "$ref": "#/$defs/ref"
+        },
+        "epoch": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "measurement_owner": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "source_owners": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "minItems": 1,
+          "maxItems": 4
+        }
+      },
+      "required": [
+        "lineage",
+        "scope",
+        "subject",
+        "profile_id",
+        "clock",
+        "epoch",
+        "measurement_owner",
+        "source_owners"
+      ],
+      "additionalProperties": false
+    },
+    "issue_profile": {
+      "type": "object",
+      "properties": {
+        "previous": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "profile": {
+          "$ref": "#/$defs/profile"
+        }
+      },
+      "required": [
+        "previous",
+        "profile"
+      ],
+      "additionalProperties": false
+    },
+    "observe": {
+      "type": "object",
+      "properties": {
+        "previous": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "profile": {
+          "$ref": "#/$defs/ref"
+        },
+        "binding_digest": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}(?![\\s\\S])"
+        },
+        "window": {
+          "$ref": "#/$defs/window"
+        },
+        "complete": {
+          "type": "boolean"
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/record"
+          },
+          "minItems": 0,
+          "maxItems": 64
+        },
+        "measurements": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/record"
+          },
+          "minItems": 0,
+          "maxItems": 32
+        }
+      },
+      "required": [
+        "previous",
+        "profile",
+        "binding_digest",
+        "window",
+        "complete",
+        "sources",
+        "measurements"
+      ],
+      "additionalProperties": false
+    },
+    "evaluate": {
+      "type": "object",
+      "properties": {
+        "previous": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "profile": {
+          "$ref": "#/$defs/ref"
+        },
+        "cut": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "previous",
+        "profile",
+        "cut"
+      ],
+      "additionalProperties": false
+    },
+    "advance": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "envelope": {
+      "type": "object",
+      "properties": {
+        "request": {
+          "type": "object",
+          "properties": {
+            "issuer": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "action": {
+              "enum": [
+                "issue_profile",
+                "observe",
+                "evaluate",
+                "advance"
+              ]
+            },
+            "idempotency": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "expected": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ref"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "now": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000000
+            },
+            "data": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "issuer",
+            "action",
+            "idempotency",
+            "expected",
+            "now",
+            "data"
+          ],
+          "additionalProperties": false
+        },
+        "payload_digest": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "request",
+        "payload_digest"
+      ],
+      "additionalProperties": false
+    },
+    "consume": {
+      "type": "object",
+      "properties": {
+        "profile": {
+          "$ref": "#/$defs/ref"
+        },
+        "evaluation": {
+          "$ref": "#/$defs/ref"
+        },
+        "cut": {
+          "$ref": "#/$defs/ref"
+        },
+        "scope": {
+          "type": "object"
+        },
+        "subject": {
+          "$ref": "#/$defs/subject"
+        },
+        "inputs": {
+          "$ref": "#/$defs/inputs"
+        },
+        "policy": {
+          "$ref": "#/$defs/ref"
+        },
+        "failure_model": {
+          "$ref": "#/$defs/ref"
+        },
+        "window": {
+          "$ref": "#/$defs/window"
+        },
+        "now": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000
+        }
+      },
+      "required": [
+        "profile",
+        "evaluation",
+        "cut",
+        "scope",
+        "subject",
+        "inputs",
+        "policy",
+        "failure_model",
+        "window",
+        "now"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

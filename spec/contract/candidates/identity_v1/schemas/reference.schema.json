@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:veronica:ct01:unissued:reference",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "FactVersionRef"
+        },
+        "target_type": {
+          "const": "fixture.note.v1"
+        },
+        "identity": {
+          "$ref": "urn:veronica:ct01:unissued:identity"
+        },
+        "content_digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "minLength": 71,
+          "maxLength": 71
+        }
+      },
+      "required": [
+        "kind",
+        "target_type",
+        "identity",
+        "content_digest"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "PlannedTargetRef"
+        },
+        "target_type": {
+          "const": "fixture.note.v1"
+        },
+        "identity": {
+          "$ref": "urn:veronica:ct01:unissued:identity"
+        }
+      },
+      "required": [
+        "kind",
+        "target_type",
+        "identity"
+      ],
+      "additionalProperties": false
+    }
+  ]
+}

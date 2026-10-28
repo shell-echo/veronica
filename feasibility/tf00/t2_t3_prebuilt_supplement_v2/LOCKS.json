@@ -1,0 +1,118 @@
+{
+  "schema": "tf00-t2-t3-prebuilt-supplement-v2",
+  "inputs": {
+    "repository_root": "/Users/echo/.codex/worktrees/e8ee/veronica",
+    "plan": "plans/TF00_T2_T3_PREBUILT_RESOURCE_BOUNDARY_SUCCESSOR.md",
+    "recovery_result": "feasibility/tf00/t2_t3_prebuilt_recovery_v1/RESULT.md",
+    "recovery_sha256": "707db05871f3d96bb60f3efb2a367ada484ffe1199a876ce6d990db31a4f50c7",
+    "runtime_lock": "feasibility/tf00/t2_t3_runtime_v2/LOCKS.json",
+    "runtime_sha256": "dbc54ed785fe44b94fadfa4741e4c885036d9e32cda24b16bf6fe611a32765dd",
+    "dyld_profile": "/System/Library/Sandbox/Profiles/dyld-support.sb",
+    "dyld_profile_sha256": "06215a5d32689aefe395c29710e182eb54ba22162f50df8b4842290f8a19bf1c"
+  },
+  "decoder_tag_commit": "7a77a7510b8ce068e4a103d29aea1b5ec829d8b6",
+  "decoder_release_api": "https://api.github.com/repos/indygreg/python-zstandard/releases/tags/0.25.0",
+  "decoder_tag_api": "https://api.github.com/repos/indygreg/python-zstandard/git/ref/tags/0.25.0",
+  "artifacts": [
+    {
+      "id": "decoder_wheel",
+      "phase": "decoder",
+      "name": "zstandard-0.25.0-cp39-cp39-macosx_11_0_arm64.whl",
+      "url": "https://files.pythonhosted.org/packages/ca/aa/ceb8d79cbad6dabd4cb1178ca853f6a4374d791c5e0241a0988173e2a341/zstandard-0.25.0-cp39-cp39-macosx_11_0_arm64.whl",
+      "api": "https://pypi.org/pypi/zstandard/0.25.0/json",
+      "bytes": 640560,
+      "sha256": "4b14abacf83dfb5c25eb4e4a79520de9e7e205f72c9ee7702f91233ae57d33a2"
+    },
+    {
+      "id": "decoder_sdist",
+      "phase": "decoder",
+      "name": "zstandard-0.25.0.tar.gz",
+      "url": "https://files.pythonhosted.org/packages/fd/aa/3e0508d5a5dd96529cdc5a97011299056e14c6505b678fd58938792794b1/zstandard-0.25.0.tar.gz",
+      "api": "https://pypi.org/pypi/zstandard/0.25.0/json",
+      "bytes": 711513,
+      "sha256": "7713e1179d162cf5c7906da876ec2ccb9c3a9dcbdffef0cc7f70c3667a205f0b"
+    },
+    {
+      "id": "python_full",
+      "phase": "assets",
+      "name": "cpython-3.12.14+20260901-aarch64-apple-darwin-pgo+lto-full.tar.zst",
+      "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20260901/cpython-3.12.14%2B20260901-aarch64-apple-darwin-pgo%2Blto-full.tar.zst",
+      "api": "https://api.github.com/repos/astral-sh/python-build-standalone/releases/tags/20260901",
+      "bytes": 54682677,
+      "sha256": "dbefa04d4107b449e17022f9c78d3eacbd37a1aa8c166c6220dbd95addf3f318"
+    },
+    {
+      "id": "cli",
+      "phase": "assets",
+      "name": "temporal_cli_1.9.1_darwin_arm64.tar.gz",
+      "url": "https://github.com/temporalio/cli/releases/download/v1.9.1/temporal_cli_1.9.1_darwin_arm64.tar.gz",
+      "api": "https://api.github.com/repos/temporalio/cli/releases/tags/v1.9.1",
+      "bytes": 43195714,
+      "sha256": "41e0425378fcb4fb5766340b97435e20fe47bbff2d7bf644ec2d51f7662b7c56"
+    },
+    {
+      "id": "protobuf",
+      "phase": "assets",
+      "name": "protobuf-7.36.2-cp310-abi3-macosx_10_9_universal2.whl",
+      "url": "https://files.pythonhosted.org/packages/32/72/98342feb672507c8f3a69e34b4fa8961f608edba5c1a48a6f47156d92cb5/protobuf-7.36.2-cp310-abi3-macosx_10_9_universal2.whl",
+      "api": "https://pypi.org/pypi/protobuf/7.36.2/json",
+      "bytes": 456039,
+      "sha256": "cbc70b17ee27e28894c7fee8bb04be1abead49e936bc70eb60052531eee2079e"
+    }
+  ],
+  "caps": {
+    "chunk": 1048576,
+    "metadata_each": 8388608,
+    "metadata_total": 33554432,
+    "metadata_seconds": 15,
+    "transfer_total": 125829120,
+    "transfer_each_seconds": 180,
+    "phase_seconds": 600,
+    "redirect_hops": 3,
+    "decoder_members": 2000,
+    "decoder_member": 4194304,
+    "decoder_expanded": 33554432,
+    "full_members": 100000,
+    "full_member": 536870912,
+    "full_expanded": 2147483648,
+    "zstd_window_kib": 65536,
+    "path_bytes": 4096,
+    "pax_each": 65536,
+    "pax_total": 8388608,
+    "python_json": 8388608,
+    "license_count": 512,
+    "license_each": 524288,
+    "license_total": 8388608,
+    "component_total": 8388608,
+    "mismatch_count": 100,
+    "mismatch_bytes": 1048576,
+    "advisory_requests": 16,
+    "advisory_each": 2097152,
+    "advisory_total": 16777216,
+    "tool_seconds": 10,
+    "tool_output_each": 1048576,
+    "tool_output_total": 8388608,
+    "decoder_result": 4194304,
+    "final_result": 16777216,
+    "scratch": 536870912,
+    "rss_sample_threshold": 1073741824,
+    "rss_sample_interval_ms": 50,
+    "worker_cpu_seconds": 600,
+    "worker_open_files": 32,
+    "worker_file_output": 16777216
+  },
+  "static_tools": {
+    "lipo": {
+      "path": "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/lipo",
+      "sha256": "f9fefcc95e50e31a65e72f7c186d9da5938a6ec267f3c3fa4bf5074b6a20f020"
+    },
+    "otool": {
+      "path": "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/otool",
+      "sha256": "8353ad3c42743a93e9ca7d0d4e9d3df22305252d169c42c543ee22eeb8c33809"
+    },
+    "go": {
+      "path": "/opt/homebrew/Cellar/go/1.26.5/bin/go",
+      "sha256": "3f947495f00cb7f8088a5cfd694da8dc43869b33f5e7377b048fb18922ffb7e0"
+    }
+  }
+}

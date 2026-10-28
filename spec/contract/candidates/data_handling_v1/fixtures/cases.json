@@ -1,0 +1,24 @@
+{
+  "cases": {
+    "classification-handling-final-auth": "test_full_chain_smoke",
+    "same-bytes-distinct-sources": "test_two_sources_same_bytes_remain_distinct",
+    "canonical-multi-evidence": "test_multiple_evidence_and_outputs_use_canonical_total_order",
+    "malformed-sequence-preserves-head": "test_malformed_evidence_sequences_preserve_positive_head",
+    "evidence-binding": "test_evidence_binding_mismatch_is_rejected_not_new_head",
+    "incomplete-evidence": "test_incomplete_evidence_signs_empty_unresolved",
+    "registry-and-mapping": "test_registry_and_mapping_unknowns_are_unresolved",
+    "negative-successor-cas": "test_classification_negative_successor_and_cas",
+    "detached-highwater": "test_classification_highwater_omission_survives_recovery",
+    "complete-handling-coverage": "test_handling_requires_complete_decision_sequence",
+    "bare-label-rejected": "test_bare_label_is_not_handling_decision",
+    "predicate-exact-binding": "test_predicate_sequence_must_match_exact_classifications",
+    "actual-final-authorization": "test_final_authorization_requires_real_current_handling",
+    "ct15-narrowing": "test_ct15_can_still_narrow_allowed_handling",
+    "action-boundary-drift": "test_current_handling_must_revalidate_every_bound_input",
+    "old-ct15-idempotency-no-rebind": "test_old_ct15_authorize_idempotency_cannot_rebind_new_handling",
+    "late-publication-atomic": "test_atomic_publication_failure_preserves_ct15_history",
+    "detached-replay": "test_exact_replay_detached_recovery_and_tamper",
+    "governed-open-new-class": "test_governed_registry_can_add_new_class_without_wildcard",
+    "closed-schema-and-bounds": "test_schema_is_closed_and_bounded"
+  }
+}

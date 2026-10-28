@@ -1,0 +1,671 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:veronica:ct35:unissued:capacity",
+  "$defs": {
+    "ref": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\x00-\\x1f\\x7f]+(?![\\s\\S])"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048,
+          "pattern": "^[^\\x00-\\x1f\\x7f]+(?![\\s\\S])"
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}(?![\\s\\S])"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "record": {
+      "type": "object",
+      "properties": {
+        "ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "payload": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "ref",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    "policy": {
+      "type": "object",
+      "properties": {
+        "issuer": {
+          "const": "BP04-Capacity"
+        },
+        "mode": {
+          "const": "fifo-per-tenant"
+        },
+        "priority": {
+          "$ref": "#/$defs/ref"
+        },
+        "fairness": {
+          "$ref": "#/$defs/ref"
+        },
+        "unit": {
+          "const": "byte"
+        },
+        "max_duration": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000
+        },
+        "queue_limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8
+        }
+      },
+      "required": [
+        "issuer",
+        "mode",
+        "priority",
+        "fairness",
+        "unit",
+        "max_duration",
+        "queue_limit"
+      ],
+      "additionalProperties": false
+    },
+    "quantity": {
+      "type": "object",
+      "properties": {
+        "bucket": {
+          "$ref": "#/$defs/ref"
+        },
+        "policy": {
+          "$ref": "#/$defs/ref"
+        },
+        "amount": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000
+        }
+      },
+      "required": [
+        "bucket",
+        "policy",
+        "amount"
+      ],
+      "additionalProperties": false
+    },
+    "bucket": {
+      "type": "object",
+      "properties": {
+        "ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "scope": {
+          "type": "object"
+        },
+        "resource_class": {
+          "$ref": "#/$defs/ref"
+        },
+        "region": {
+          "$ref": "#/$defs/ref"
+        },
+        "failure_domain": {
+          "$ref": "#/$defs/ref"
+        },
+        "policy": {
+          "$ref": "#/$defs/ref"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000
+        }
+      },
+      "required": [
+        "ref",
+        "scope",
+        "resource_class",
+        "region",
+        "failure_domain",
+        "policy",
+        "limit"
+      ],
+      "additionalProperties": false
+    },
+    "request_config": {
+      "type": "object",
+      "properties": {
+        "dispatch": {
+          "type": "object"
+        },
+        "execution": {
+          "$ref": "#/$defs/ref"
+        },
+        "resource_class": {
+          "$ref": "#/$defs/ref"
+        },
+        "region": {
+          "$ref": "#/$defs/ref"
+        },
+        "failure_domain": {
+          "$ref": "#/$defs/ref"
+        },
+        "priority": {
+          "$ref": "#/$defs/ref"
+        },
+        "fairness": {
+          "$ref": "#/$defs/ref"
+        },
+        "quantities": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/quantity"
+          },
+          "minItems": 1,
+          "maxItems": 8
+        },
+        "duration": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000
+        },
+        "budget": {
+          "$ref": "#/$defs/ref"
+        },
+        "delivery_digest": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^sha256:[a-f0-9]{64}(?![\\s\\S])"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "dispatch",
+        "execution",
+        "resource_class",
+        "region",
+        "failure_domain",
+        "priority",
+        "fairness",
+        "quantities",
+        "duration",
+        "budget",
+        "delivery_digest"
+      ],
+      "additionalProperties": false
+    },
+    "config": {
+      "type": "object",
+      "properties": {
+        "policy": {
+          "$ref": "#/$defs/record"
+        },
+        "buckets": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/bucket"
+          },
+          "minItems": 1,
+          "maxItems": 8
+        },
+        "requests": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/request_config"
+          },
+          "minItems": 1,
+          "maxItems": 8
+        }
+      },
+      "required": [
+        "policy",
+        "buckets",
+        "requests"
+      ],
+      "additionalProperties": false
+    },
+    "guard": {
+      "type": "object",
+      "properties": {
+        "issuer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "role": {
+          "enum": [
+            "authorization",
+            "policy"
+          ]
+        },
+        "config": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}(?![\\s\\S])"
+        },
+        "slot": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 7
+        },
+        "command": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}(?![\\s\\S])"
+        },
+        "outcome": {
+          "anyOf": [
+            {
+              "enum": [
+                "authorized",
+                "denied",
+                "unresolved"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "pressure": {
+          "anyOf": [
+            {
+              "enum": [
+                "clear",
+                "backpressure",
+                "shed",
+                "unresolved"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "issuer",
+        "role",
+        "config",
+        "slot",
+        "command",
+        "outcome",
+        "pressure"
+      ],
+      "additionalProperties": false
+    },
+    "use": {
+      "type": "object",
+      "properties": {
+        "issuer": {
+          "const": "protected-capacity-runtime"
+        },
+        "config": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}(?![\\s\\S])"
+        },
+        "request": {
+          "$ref": "#/$defs/ref"
+        },
+        "reservation": {
+          "$ref": "#/$defs/ref"
+        },
+        "execution": {
+          "$ref": "#/$defs/ref"
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "sequence": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,8}(?![\\s\\S])"
+        },
+        "state": {
+          "enum": [
+            "in_use",
+            "quiescent",
+            "unknown"
+          ]
+        },
+        "quantities": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/use_quantity"
+          },
+          "minItems": 1,
+          "maxItems": 8
+        },
+        "raw_digest": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "issuer",
+        "config",
+        "request",
+        "reservation",
+        "execution",
+        "source",
+        "sequence",
+        "state",
+        "quantities",
+        "raw_digest"
+      ],
+      "additionalProperties": false
+    },
+    "clearance": {
+      "type": "object",
+      "properties": {
+        "issuer": {
+          "const": "BP04-ResourceLifecycle"
+        },
+        "config": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}(?![\\s\\S])"
+        },
+        "request": {
+          "$ref": "#/$defs/ref"
+        },
+        "reservation": {
+          "$ref": "#/$defs/ref"
+        },
+        "execution": {
+          "$ref": "#/$defs/ref"
+        },
+        "observations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "minItems": 1,
+          "maxItems": 16
+        },
+        "outcome": {
+          "const": "quiescent"
+        }
+      },
+      "required": [
+        "issuer",
+        "config",
+        "request",
+        "reservation",
+        "execution",
+        "observations",
+        "outcome"
+      ],
+      "additionalProperties": false
+    },
+    "submit": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "admit": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "attach": {
+      "type": "object",
+      "properties": {
+        "expected": {
+          "$ref": "#/$defs/ref"
+        },
+        "execution": {
+          "$ref": "#/$defs/ref"
+        }
+      },
+      "required": [
+        "expected",
+        "execution"
+      ],
+      "additionalProperties": false
+    },
+    "renew": {
+      "type": "object",
+      "properties": {
+        "expected": {
+          "$ref": "#/$defs/ref"
+        },
+        "duration": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000
+        }
+      },
+      "required": [
+        "expected",
+        "duration"
+      ],
+      "additionalProperties": false
+    },
+    "release": {
+      "type": "object",
+      "properties": {
+        "expected": {
+          "$ref": "#/$defs/ref"
+        },
+        "clearance": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/record"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "expected",
+        "clearance"
+      ],
+      "additionalProperties": false
+    },
+    "expire": {
+      "type": "object",
+      "properties": {
+        "expected": {
+          "$ref": "#/$defs/ref"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        }
+      },
+      "required": [
+        "expected",
+        "reason"
+      ],
+      "additionalProperties": false
+    },
+    "revoke": {
+      "type": "object",
+      "properties": {
+        "expected": {
+          "$ref": "#/$defs/ref"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        }
+      },
+      "required": [
+        "expected",
+        "reason"
+      ],
+      "additionalProperties": false
+    },
+    "observe": {
+      "type": "object",
+      "properties": {
+        "row": {
+          "$ref": "#/$defs/record"
+        }
+      },
+      "required": [
+        "row"
+      ],
+      "additionalProperties": false
+    },
+    "reconcile": {
+      "type": "object",
+      "properties": {
+        "expected": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "observations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "minItems": 0,
+          "maxItems": 16
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        }
+      },
+      "required": [
+        "expected",
+        "observations",
+        "reason"
+      ],
+      "additionalProperties": false
+    },
+    "request": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "enum": [
+            "submit",
+            "admit",
+            "attach",
+            "renew",
+            "release",
+            "expire",
+            "revoke",
+            "observe",
+            "reconcile"
+          ]
+        },
+        "slot": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 7
+        },
+        "expected": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "idempotency": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "data": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "action",
+        "slot",
+        "expected",
+        "idempotency",
+        "data"
+      ],
+      "additionalProperties": false
+    },
+    "envelope": {
+      "type": "object",
+      "properties": {
+        "request": {
+          "$ref": "#/$defs/request"
+        },
+        "guards": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/record"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "payload_digest": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "request",
+        "guards",
+        "payload_digest"
+      ],
+      "additionalProperties": false
+    },
+    "use_quantity": {
+      "type": "object",
+      "properties": {
+        "bucket": {
+          "$ref": "#/$defs/ref"
+        },
+        "policy": {
+          "$ref": "#/$defs/ref"
+        },
+        "amount": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        }
+      },
+      "required": [
+        "bucket",
+        "policy",
+        "amount"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

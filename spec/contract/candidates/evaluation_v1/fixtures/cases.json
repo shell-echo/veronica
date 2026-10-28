@@ -1,0 +1,32 @@
+{
+  "cases": [
+    "profile-freezes-fourteen-distinct-metrics-and-two-seeds",
+    "two-complete-runs-yield-conditional-satisfaction-without-grants",
+    "publish-missing-or-refused-guard-retains-no-profile",
+    "guard-unknown-precedes-refusal-and-stage-roles",
+    "publish-does-not-require-future-measurement-evidence",
+    "profile-metric-coverage-order-and-accounting-owner",
+    "frozen-schedule-and-identity-rejects-reordering-or-reuse",
+    "report-unit-source-and-cost-fact-must-match-profile",
+    "missing-or-invalid-metric-is-unresolved-without-whole-vector-telemetry",
+    "single-metric-failure-and-execution-failure-are-preserved",
+    "uncertainty-and-cleanup-can-block-even-high-scores",
+    "pending-second-run-and-unfinished-retry-do-not-disappear",
+    "failed-first-run-cannot-be-hidden-by-successful-retry",
+    "unknown-cleanup-blocks-next-start-and-successor",
+    "profile-successor-requires-change-prior-and-fresh-executions",
+    "profile-successor-rejects-schedule-only-change-and-old-ids",
+    "accepted-prior-reason-is-immutable",
+    "denied-prior-reason-does-not-reserve-its-identity",
+    "consumption-is-only-production-readiness-purpose",
+    "current-guard-expiry-and-refusal-invalidate-historical-satisfaction",
+    "guard-source-highwater-and-equivocation",
+    "actor-scope-guard-owner-and-command-binding",
+    "report-start-binding-digest-and-immutability",
+    "profile-expiry-prevents-new-start-and-current-consumption",
+    "expected-head-idempotency-and-crash-are-atomic",
+    "detached-outputs-owned-state-and-history-tamper",
+    "closed-schema-rejects-float-bool-lf-and-raw-export-payload",
+    "contract-inputs-catalog-and-no-export-action"
+  ]
+}

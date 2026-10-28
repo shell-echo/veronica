@@ -1,0 +1,852 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:veronica:ct39:unissued:module-lifecycle",
+  "$defs": {
+    "ref": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}(?![\\s\\S])"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "record": {
+      "type": "object",
+      "properties": {
+        "ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "payload": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "ref",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    "config": {
+      "type": "object",
+      "properties": {
+        "lineage": {
+          "type": "object"
+        },
+        "scope": {
+          "type": "object"
+        },
+        "actor": {
+          "type": "object"
+        },
+        "capability": {
+          "type": "object"
+        },
+        "module_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "environment": {
+          "$ref": "#/$defs/ref"
+        },
+        "location": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "purpose": {
+          "enum": [
+            "restricted-test",
+            "formal"
+          ]
+        },
+        "policy": {
+          "$ref": "#/$defs/ref"
+        },
+        "clock": {
+          "$ref": "#/$defs/ref"
+        },
+        "epoch": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "inputs": {
+          "$ref": "#/$defs/inputs"
+        },
+        "test_context": {
+          "$ref": "#/$defs/test_context"
+        }
+      },
+      "required": [
+        "lineage",
+        "scope",
+        "actor",
+        "capability",
+        "module_id",
+        "environment",
+        "location",
+        "purpose",
+        "policy",
+        "clock",
+        "epoch",
+        "inputs",
+        "test_context"
+      ],
+      "additionalProperties": false
+    },
+    "surface": {
+      "type": "object",
+      "properties": {
+        "port": {
+          "$ref": "#/$defs/ref"
+        },
+        "port_revision": {
+          "$ref": "#/$defs/ref"
+        },
+        "profile": {
+          "$ref": "#/$defs/ref"
+        }
+      },
+      "required": [
+        "port",
+        "port_revision",
+        "profile"
+      ],
+      "additionalProperties": false
+    },
+    "dependency_set": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "supported": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "minItems": 1,
+          "maxItems": 8
+        }
+      },
+      "required": [
+        "id",
+        "supported"
+      ],
+      "additionalProperties": false
+    },
+    "definition": {
+      "type": "object",
+      "properties": {
+        "module_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "scope": {
+          "type": "object"
+        },
+        "consumers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "minItems": 1,
+          "maxItems": 8
+        },
+        "surfaces": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/surface"
+          },
+          "minItems": 1,
+          "maxItems": 8
+        },
+        "host_interfaces": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "minItems": 1,
+          "maxItems": 8
+        },
+        "contract_interfaces": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "minItems": 1,
+          "maxItems": 8
+        },
+        "dependencies": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/dependency_set"
+          },
+          "minItems": 0,
+          "maxItems": 8
+        },
+        "upgrade_policy": {
+          "$ref": "#/$defs/ref"
+        },
+        "migration_policy": {
+          "$ref": "#/$defs/ref"
+        },
+        "exit_policy": {
+          "$ref": "#/$defs/ref"
+        },
+        "security_classification": {
+          "$ref": "#/$defs/ref"
+        }
+      },
+      "required": [
+        "module_id",
+        "scope",
+        "consumers",
+        "surfaces",
+        "host_interfaces",
+        "contract_interfaces",
+        "dependencies",
+        "upgrade_policy",
+        "migration_policy",
+        "exit_policy",
+        "security_classification"
+      ],
+      "additionalProperties": false
+    },
+    "file": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "hex": {
+          "type": "string",
+          "pattern": "^(?:[a-f0-9]{2}){0,1024}(?![\\s\\S])"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}(?![\\s\\S])"
+        },
+        "length": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1024
+        }
+      },
+      "required": [
+        "path",
+        "hex",
+        "digest",
+        "length"
+      ],
+      "additionalProperties": false
+    },
+    "package": {
+      "type": "object",
+      "properties": {
+        "definition": {
+          "$ref": "#/$defs/ref"
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/file"
+          },
+          "minItems": 1,
+          "maxItems": 8
+        },
+        "content_digest": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}(?![\\s\\S])"
+        },
+        "length": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 8192
+        },
+        "dependencies": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "minItems": 0,
+          "maxItems": 8
+        },
+        "source": {
+          "$ref": "#/$defs/ref"
+        },
+        "license": {
+          "$ref": "#/$defs/ref"
+        },
+        "integrity": {
+          "$ref": "#/$defs/ref"
+        },
+        "supply_chain": {
+          "$ref": "#/$defs/ref"
+        },
+        "signature": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "definition",
+        "files",
+        "content_digest",
+        "length",
+        "dependencies",
+        "source",
+        "license",
+        "integrity",
+        "supply_chain",
+        "signature"
+      ],
+      "additionalProperties": false
+    },
+    "dependency": {
+      "type": "object",
+      "properties": {
+        "requires": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "minItems": 0,
+          "maxItems": 8
+        }
+      },
+      "required": [
+        "requires"
+      ],
+      "additionalProperties": false
+    },
+    "binding": {
+      "type": "object",
+      "properties": {
+        "package": {
+          "$ref": "#/$defs/ref"
+        },
+        "contract": {
+          "$ref": "#/$defs/ref"
+        },
+        "configuration": {
+          "$ref": "#/$defs/ref"
+        }
+      },
+      "required": [
+        "package",
+        "contract",
+        "configuration"
+      ],
+      "additionalProperties": false
+    },
+    "begin": {
+      "type": "object",
+      "properties": {
+        "operation": {
+          "enum": [
+            "install",
+            "uninstall",
+            "upgrade",
+            "rollback"
+          ]
+        },
+        "target": {
+          "$ref": "#/$defs/binding"
+        },
+        "old": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/binding"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "rollback_target": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "old_installation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "operation",
+        "target",
+        "old",
+        "rollback_target",
+        "old_installation"
+      ],
+      "additionalProperties": false
+    },
+    "receipt": {
+      "type": "object",
+      "properties": {
+        "issuer": {
+          "const": "BP04-ModulePhysical"
+        },
+        "intent": {
+          "$ref": "#/$defs/ref"
+        },
+        "binding_digest": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}(?![\\s\\S])"
+        },
+        "fencing": {
+          "$ref": "#/$defs/ref"
+        },
+        "observed_at": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "expires_at": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "physical": {
+          "enum": [
+            "target-installed",
+            "removed",
+            "old-unchanged",
+            "unknown"
+          ]
+        },
+        "effects": {
+          "enum": [
+            "clear",
+            "unknown"
+          ]
+        },
+        "cleanup": {
+          "enum": [
+            "complete",
+            "unknown"
+          ]
+        },
+        "no_dual_writer": {
+          "enum": [
+            "proven",
+            "unknown"
+          ]
+        }
+      },
+      "required": [
+        "issuer",
+        "intent",
+        "binding_digest",
+        "fencing",
+        "observed_at",
+        "expires_at",
+        "physical",
+        "effects",
+        "cleanup",
+        "no_dual_writer"
+      ],
+      "additionalProperties": false
+    },
+    "finish": {
+      "type": "object",
+      "properties": {
+        "intent": {
+          "$ref": "#/$defs/ref"
+        },
+        "receipt": {
+          "$ref": "#/$defs/record"
+        }
+      },
+      "required": [
+        "intent",
+        "receipt"
+      ],
+      "additionalProperties": false
+    },
+    "lifecycle": {
+      "type": "object",
+      "properties": {
+        "installation": {
+          "$ref": "#/$defs/ref"
+        },
+        "admission": {
+          "$ref": "#/$defs/ref"
+        }
+      },
+      "required": [
+        "installation",
+        "admission"
+      ],
+      "additionalProperties": false
+    },
+    "publish_definition": {
+      "type": "object",
+      "properties": {
+        "definition": {
+          "$ref": "#/$defs/record"
+        },
+        "previous_definition": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "definition",
+        "previous_definition"
+      ],
+      "additionalProperties": false
+    },
+    "publish_package": {
+      "type": "object",
+      "properties": {
+        "package": {
+          "$ref": "#/$defs/record"
+        },
+        "dependencies": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/record"
+          },
+          "minItems": 0,
+          "maxItems": 24
+        }
+      },
+      "required": [
+        "package",
+        "dependencies"
+      ],
+      "additionalProperties": false
+    },
+    "request": {
+      "type": "object",
+      "properties": {
+        "issuer": {
+          "const": "BP02-ModuleLifecycle"
+        },
+        "actor": {
+          "type": "object"
+        },
+        "scope": {
+          "type": "object"
+        },
+        "environment": {
+          "$ref": "#/$defs/ref"
+        },
+        "location": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "purpose": {
+          "enum": [
+            "restricted-test",
+            "formal"
+          ]
+        },
+        "policy": {
+          "$ref": "#/$defs/ref"
+        },
+        "clock": {
+          "$ref": "#/$defs/ref"
+        },
+        "epoch": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "action": {
+          "enum": [
+            "define",
+            "package",
+            "begin",
+            "finish",
+            "enable",
+            "disable",
+            "consume",
+            "reconcile"
+          ]
+        },
+        "data": {
+          "type": "object"
+        },
+        "idempotency": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "expected": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "now": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "issuer",
+        "actor",
+        "scope",
+        "environment",
+        "location",
+        "purpose",
+        "policy",
+        "clock",
+        "epoch",
+        "action",
+        "data",
+        "idempotency",
+        "expected",
+        "now"
+      ],
+      "additionalProperties": false
+    },
+    "guard": {
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "issuer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "authority": {
+          "$ref": "#/$defs/ref"
+        },
+        "command_digest": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}(?![\\s\\S])"
+        },
+        "config_digest": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}(?![\\s\\S])"
+        },
+        "purpose": {
+          "enum": [
+            "restricted-test",
+            "formal"
+          ]
+        },
+        "previous": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "observed_at": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "expires_at": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "outcome": {
+          "enum": [
+            "permit",
+            "refuse",
+            "unknown"
+          ]
+        },
+        "source": {
+          "$ref": "#/$defs/ref"
+        }
+      },
+      "required": [
+        "role",
+        "issuer",
+        "authority",
+        "command_digest",
+        "config_digest",
+        "purpose",
+        "previous",
+        "observed_at",
+        "expires_at",
+        "outcome",
+        "source"
+      ],
+      "additionalProperties": false
+    },
+    "envelope": {
+      "type": "object",
+      "properties": {
+        "request": {
+          "$ref": "#/$defs/request"
+        },
+        "guards": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/record"
+          },
+          "minItems": 0,
+          "maxItems": 16
+        }
+      },
+      "required": [
+        "request",
+        "guards"
+      ],
+      "additionalProperties": false
+    },
+    "inputs": {
+      "type": "object",
+      "properties": {
+        "blueprint_revision": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "blueprint_digest": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}(?![\\s\\S])"
+        },
+        "contract_revision": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "contract_digest": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "blueprint_revision",
+        "blueprint_digest",
+        "contract_revision",
+        "contract_digest"
+      ],
+      "additionalProperties": false
+    },
+    "test_context": {
+      "type": "object",
+      "properties": {
+        "fixture": {
+          "$ref": "#/$defs/ref"
+        },
+        "purpose": {
+          "$ref": "#/$defs/ref"
+        },
+        "cleanup_owner": {
+          "$ref": "#/$defs/ref"
+        },
+        "reconciliation_owner": {
+          "$ref": "#/$defs/ref"
+        },
+        "limits": {
+          "type": "object",
+          "properties": {
+            "network": {
+              "const": "none"
+            },
+            "processes": {
+              "const": 0
+            },
+            "filesystem": {
+              "const": "inert-only"
+            },
+            "max_bytes": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 8192
+            },
+            "resources": {
+              "$ref": "#/$defs/ref"
+            },
+            "credentials": {
+              "const": "none"
+            }
+          },
+          "required": [
+            "network",
+            "processes",
+            "filesystem",
+            "max_bytes",
+            "resources",
+            "credentials"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "fixture",
+        "purpose",
+        "cleanup_owner",
+        "reconciliation_owner",
+        "limits"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

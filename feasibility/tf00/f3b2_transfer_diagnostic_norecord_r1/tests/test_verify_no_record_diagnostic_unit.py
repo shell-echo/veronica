@@ -1,0 +1,97 @@
+from __future__ import annotations
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+PACKAGE = Path(__file__).resolve().parents[1]
+ROOT = PACKAGE.parents[2]
+import sys
+from unittest import mock
+
+sys.path.insert(0, str(PACKAGE))
+import execute_no_record_diagnostic as runner  # noqa: E402
+import verify_no_record_diagnostic_unit as verifier  # noqa: E402
+
+
+class VerifyNoRecordTests(unittest.TestCase):
+    def test_candidate_tree_and_all_upstream_bindings_verify_without_envelope(self):
+        verifier.verify(ROOT, expect_envelope=False)
+        self.assertEqual(len(verifier.candidate_digests(ROOT)), 7)
+        self.assertNotIn(verifier.RECORD_FILENAME, verifier.candidate_digests(ROOT))
+
+    def test_envelope_round_trip_and_self_digest(self):
+        marker = PACKAGE / verifier.RECORD_FILENAME
+        marker.unlink(missing_ok=True)
+        document = runner._build_envelope(ROOT, runner._terminal_for_stage("preflight"), verifier)
+        marker.write_bytes(runner.canonical_json_bytes(document))
+        try:
+            verifier.verify(ROOT, expect_envelope=True)
+        finally:
+            marker.unlink(missing_ok=True)
+
+    def test_envelope_tamper_fails_closed(self):
+        marker = PACKAGE / verifier.RECORD_FILENAME
+        marker.unlink(missing_ok=True)
+        document = runner._build_envelope(ROOT, runner._terminal_for_stage("preflight"), verifier)
+        document["terminal"]["code"] = "unknown"
+        marker.write_bytes(runner.canonical_json_bytes(document))
+        try:
+            with self.assertRaises(verifier.VerificationError):
+                verifier.verify(ROOT, expect_envelope=True)
+        finally:
+            marker.unlink(missing_ok=True)
+
+    def test_legacy_record_is_not_in_candidate_allowlist(self):
+        legacy = PACKAGE / verifier.LEGACY_RECORD_FILENAME
+        legacy.write_text("{}\n", encoding="utf-8")
+        try:
+            with self.assertRaises(verifier.VerificationError):
+                verifier.verify(ROOT, expect_envelope=False)
+        finally:
+            legacy.unlink(missing_ok=True)
+
+    def test_candidate_digest_map_is_exact_and_prefixed(self):
+        digests = verifier.candidate_digests(ROOT)
+        self.assertEqual(set(digests), {f"{verifier.CANDIDATE_NAMESPACE}/{item}" for item in verifier.STATIC_FILES})
+        self.assertTrue(all(value.startswith("sha256:") and len(value) == 71 for value in digests.values()))
+
+    def test_duplicate_json_fields_are_rejected(self):
+        with self.assertRaises(verifier.VerificationError):
+            verifier.strict_json_loads(b'{"terminal": {}, "terminal": {}}')
+
+    def test_extra_candidate_path_fails_allowlist(self):
+        extra = PACKAGE / "extra.txt"
+        extra.write_text("unexpected\n", encoding="utf-8")
+        try:
+            with self.assertRaises(verifier.VerificationError):
+                verifier.verify(ROOT, expect_envelope=False)
+        finally:
+            extra.unlink(missing_ok=True)
+
+    def test_symlink_candidate_file_fails_closed(self):
+        target = PACKAGE / "README.md"
+        moved = PACKAGE / "README.md.real"
+        target.rename(moved)
+        try:
+            target.symlink_to(moved.name)
+            with self.assertRaises(verifier.VerificationError):
+                verifier.verify(ROOT, expect_envelope=False)
+        finally:
+            target.unlink(missing_ok=True)
+            moved.rename(target)
+
+    def test_upstream_digest_drift_fails_closed(self):
+        with mock.patch.object(verifier, "upstream_digests", return_value={"helper_sha256": "sha256:" + "0" * 64}):
+            with self.assertRaises(verifier.VerificationError):
+                verifier.verify(ROOT, expect_envelope=False)
+
+    def test_r24_authority_tuple_is_not_git_dependent(self):
+        verifier.verify_r24(ROOT)
+        self.assertEqual(verifier.BLUEPRINT_REVISION, "veronica-blueprint-kernel-v1-revision-0024")
+        self.assertTrue(verifier.ACCEPTANCE_RECORD_DIGEST.startswith("sha256:"))
+
+
+if __name__ == "__main__":
+    unittest.main()

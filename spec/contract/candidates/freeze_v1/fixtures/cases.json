@@ -1,0 +1,64 @@
+{
+  "cases": [
+    {
+      "id": "FreezeContractTests.test_atomic_commit_crashes_and_retry"
+    },
+    {
+      "id": "FreezeContractTests.test_authorization_context_command_and_expiry"
+    },
+    {
+      "id": "FreezeContractTests.test_authorization_denial_does_not_commit_proposal_sources"
+    },
+    {
+      "id": "FreezeContractTests.test_clock_rollback_stale_source_and_receipt"
+    },
+    {
+      "id": "FreezeContractTests.test_closed_outcome_precedence_and_expiry"
+    },
+    {
+      "id": "FreezeContractTests.test_expected_absence_and_current_cas"
+    },
+    {
+      "id": "FreezeContractTests.test_foreign_live_adapter_and_wrong_gate"
+    },
+    {
+      "id": "FreezeContractTests.test_idempotent_replay_is_historical_and_payload_exact"
+    },
+    {
+      "id": "FreezeContractTests.test_missing_gate_is_unresolved_and_not_empty_success"
+    },
+    {
+      "id": "FreezeContractTests.test_no_policy_is_unknown_even_with_negative_condition"
+    },
+    {
+      "id": "FreezeContractTests.test_nonempty_target_and_future_subject_fields_fail_closed"
+    },
+    {
+      "id": "FreezeContractTests.test_reconstruction_detached_views_and_owned_tamper"
+    },
+    {
+      "id": "FreezeContractTests.test_request_context_and_payload_digest"
+    },
+    {
+      "id": "FreezeContractTests.test_source_closure_issuer_and_equivocation"
+    },
+    {
+      "id": "FreezeContractTests.test_unknown_fields_and_implicit_ids_rejected"
+    },
+    {
+      "id": "FreezeContractTests.test_wrong_policy_scope_support_and_authority"
+    },
+    {
+      "id": "FreezeIntegrationTests.test_actual_eight_predecessors_freeze_and_fresh_consumption"
+    },
+    {
+      "id": "FreezeIntegrationTests.test_live_negative_unknown_policy_and_missing_evidence"
+    },
+    {
+      "id": "FreezeIntegrationTests.test_revocation_and_invalidation_cannot_resurrect"
+    },
+    {
+      "id": "FreezeIntegrationTests.test_wrong_projection_subject_matrix_and_deleted_upstream_evidence"
+    }
+  ]
+}

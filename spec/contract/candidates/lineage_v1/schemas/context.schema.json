@@ -1,0 +1,455 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:veronica:ct02:unissued:context",
+  "type": "object",
+  "properties": {
+    "namespace_owners": {
+      "type": "object",
+      "properties": {
+        "business_application": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "client_application": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "tenant": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "principal": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "client_application_service_principal": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "veronica_service_actor": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "business_application",
+        "client_application",
+        "tenant",
+        "principal",
+        "client_application_service_principal",
+        "veronica_service_actor"
+      ],
+      "additionalProperties": false
+    },
+    "nodes": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "const": "business_application"
+              },
+              "identity": {
+                "$ref": "urn:veronica:ct02:unissued:context#/$defs/id_business_application"
+              }
+            },
+            "required": [
+              "kind",
+              "identity"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "const": "client_application"
+              },
+              "identity": {
+                "$ref": "urn:veronica:ct02:unissued:context#/$defs/id_client_application"
+              },
+              "parent": {
+                "$ref": "urn:veronica:ct02:unissued:context#/$defs/id_business_application"
+              }
+            },
+            "required": [
+              "kind",
+              "identity",
+              "parent"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "const": "tenant"
+              },
+              "identity": {
+                "$ref": "urn:veronica:ct02:unissued:context#/$defs/id_tenant"
+              },
+              "parent": {
+                "$ref": "urn:veronica:ct02:unissued:context#/$defs/id_client_application"
+              }
+            },
+            "required": [
+              "kind",
+              "identity",
+              "parent"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "const": "principal"
+              },
+              "identity": {
+                "$ref": "urn:veronica:ct02:unissued:context#/$defs/id_principal"
+              },
+              "parent": {
+                "$ref": "urn:veronica:ct02:unissued:context#/$defs/id_tenant"
+              }
+            },
+            "required": [
+              "kind",
+              "identity",
+              "parent"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "const": "client_application_service_principal"
+              },
+              "identity": {
+                "$ref": "urn:veronica:ct02:unissued:context#/$defs/id_client_application_service_principal"
+              },
+              "parent": {
+                "$ref": "urn:veronica:ct02:unissued:context#/$defs/id_client_application"
+              }
+            },
+            "required": [
+              "kind",
+              "identity",
+              "parent"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "governed_services": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "identity": {
+            "$ref": "urn:veronica:ct02:unissued:context#/$defs/id_veronica_service_actor"
+          },
+          "boundary": {
+            "$ref": "urn:veronica:ct02:unissued:scope"
+          }
+        },
+        "required": [
+          "identity",
+          "boundary"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "authenticated_actors": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "const": "tenant_principal"
+              },
+              "identity": {
+                "$ref": "urn:veronica:ct02:unissued:context#/$defs/id_principal"
+              }
+            },
+            "required": [
+              "kind",
+              "identity"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "const": "client_application_service_principal"
+              },
+              "identity": {
+                "$ref": "urn:veronica:ct02:unissued:context#/$defs/id_client_application_service_principal"
+              }
+            },
+            "required": [
+              "kind",
+              "identity"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "const": "veronica_service_actor"
+              },
+              "identity": {
+                "$ref": "urn:veronica:ct02:unissued:context#/$defs/id_veronica_service_actor"
+              }
+            },
+            "required": [
+              "kind",
+              "identity"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "retired": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "const": "business_application"
+              },
+              "identity": {
+                "$ref": "urn:veronica:ct02:unissued:context#/$defs/id_business_application"
+              }
+            },
+            "required": [
+              "kind",
+              "identity"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "const": "client_application"
+              },
+              "identity": {
+                "$ref": "urn:veronica:ct02:unissued:context#/$defs/id_client_application"
+              }
+            },
+            "required": [
+              "kind",
+              "identity"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "const": "tenant"
+              },
+              "identity": {
+                "$ref": "urn:veronica:ct02:unissued:context#/$defs/id_tenant"
+              }
+            },
+            "required": [
+              "kind",
+              "identity"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "const": "principal"
+              },
+              "identity": {
+                "$ref": "urn:veronica:ct02:unissued:context#/$defs/id_principal"
+              }
+            },
+            "required": [
+              "kind",
+              "identity"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "const": "client_application_service_principal"
+              },
+              "identity": {
+                "$ref": "urn:veronica:ct02:unissued:context#/$defs/id_client_application_service_principal"
+              }
+            },
+            "required": [
+              "kind",
+              "identity"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "const": "veronica_service_actor"
+              },
+              "identity": {
+                "$ref": "urn:veronica:ct02:unissued:context#/$defs/id_veronica_service_actor"
+              }
+            },
+            "required": [
+              "kind",
+              "identity"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      }
+    }
+  },
+  "required": [
+    "namespace_owners",
+    "nodes",
+    "governed_services",
+    "authenticated_actors",
+    "retired"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "id_business_application": {
+      "allOf": [
+        {
+          "$ref": "urn:veronica:ct01:unissued:identity"
+        },
+        {
+          "minItems": 3,
+          "maxItems": 3,
+          "prefixItems": [
+            {
+              "const": "ct02.fixture.business_application"
+            }
+          ]
+        }
+      ]
+    },
+    "id_client_application": {
+      "allOf": [
+        {
+          "$ref": "urn:veronica:ct01:unissued:identity"
+        },
+        {
+          "minItems": 3,
+          "maxItems": 3,
+          "prefixItems": [
+            {
+              "const": "ct02.fixture.client_application"
+            }
+          ]
+        }
+      ]
+    },
+    "id_tenant": {
+      "allOf": [
+        {
+          "$ref": "urn:veronica:ct01:unissued:identity"
+        },
+        {
+          "minItems": 3,
+          "maxItems": 3,
+          "prefixItems": [
+            {
+              "const": "ct02.fixture.tenant"
+            }
+          ]
+        }
+      ]
+    },
+    "id_principal": {
+      "allOf": [
+        {
+          "$ref": "urn:veronica:ct01:unissued:identity"
+        },
+        {
+          "minItems": 3,
+          "maxItems": 3,
+          "prefixItems": [
+            {
+              "const": "ct02.fixture.principal"
+            }
+          ]
+        }
+      ]
+    },
+    "id_client_application_service_principal": {
+      "allOf": [
+        {
+          "$ref": "urn:veronica:ct01:unissued:identity"
+        },
+        {
+          "minItems": 3,
+          "maxItems": 3,
+          "prefixItems": [
+            {
+              "const": "ct02.fixture.client_application_service_principal"
+            }
+          ]
+        }
+      ]
+    },
+    "id_veronica_service_actor": {
+      "allOf": [
+        {
+          "$ref": "urn:veronica:ct01:unissued:identity"
+        },
+        {
+          "minItems": 3,
+          "maxItems": 3,
+          "prefixItems": [
+            {
+              "const": "ct02.fixture.veronica_service_actor"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

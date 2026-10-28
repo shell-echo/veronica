@@ -2,10 +2,15 @@
 
 ## 状态
 
-`planned`。BP01-BP04已依次`accepted`，current selected accepted input为r24。TF00 F2已完成且T1/T4均为
-`pass`；F3A与F3B1已闭合，F3B1没有启动service/workflow、运行T2/T3或形成disposition/report，下一步F3B2
-仍需新的ProjectControl。BP05继续等待TF00完成适用T1-T7、输入/报告完整性与必要独立审查；TF00任何
-fail/unknown或输入漂移未闭合时，BP05不得开始且无writer。
+`accepted`。BP02 补全 r25 和 BP05 r26 方案独立审查均为 `0/0/0`；owner 已确认其精确
+身份、路径和接受绑定，r25 先接受并验证，再写入并接受 r26。当前 selected accepted Blueprint
+是完整 r26，actual/current/no-Git strict accepted-consumption 均通过，架构内容剩余 0 项。
+两份最终 Repository copy/record 独立复核均为 `0/0/0`，完整交付已关闭，见 [交付计划](BP02_COMPLETION_AND_BP05_DELIVERY.md)。
+
+T1-T7 的有界正向支持已在 [不可变可行性汇总](../feasibility/tf00/remaining_v1/REPORT.md) 中接受；
+报告不替代架构或平台 Gate。所有实验调用已消费，不再重跑。本文下述 Scope 是本次已完成的
+规划要求，正式语义只消费 r26；旧 prospective writer 路径不构成新的写入授权。
+下一阶段是 [CT00 Contract foundation](CT00_CONTRACT_FOUNDATION.md)，Contract/Application 尚未实施。
 
 ## 目标
 
@@ -15,9 +20,36 @@ fail/unknown或输入漂移未闭合时，BP05不得开始且无writer。
 
 - 根 `AGENTS.md`、`STATUS.md`、[计划索引](README.md) 与本计划。
 - accepted BP00-BP04 累计 BlueprintRevision及适用 ADR；每项共享事实只消费其唯一上游 owner，不在本切片重新定义。
-- future TF00 对 BP04 T1-T7 适用假设形成的报告，只作为 non-authoritative feasibility input，不是平台 Evidence；报告身份、完整性、输入绑定和失败项必须可自包含验证，不能用 Git provenance 代替内容身份。
+- [当前可行性汇总](../feasibility/tf00/remaining_v1/REPORT.md) 逐项选择已审查的 TF00 v2、
+  T2/T3 bounded runtime 和 remaining_v1 T5/T6/T7 报告；身份、完整性、输入绑定和失败项
+  自包含验证，不能用 Git provenance 代替内容身份。报告不是平台 Evidence，不形成
+  技术选型、具体 target qualification 或 BP05 writer 授权；待审结果不能提前接受。
+- [受影响结论评估](BP05_AFFECTED_CONCLUSION_SUCCESSOR_ASSESSMENT.md) 是已审查的
+  ProjectControl 范围输入；具体语义 owner 和 applicability 仍以 accepted r24 为权威。
 
 ## Scope
+
+### 当前可规划范围与受影响结论
+
+下表按当前汇总解释可行性输入对本计划的影响，不定义新的 Blueprint/Contract enum 或事实 owner。
+每项适用 T1-T7 都绑定唯一当前 report。`pass` 是非权威支持，`unknown` 不是失败、通过或豁免。
+
+| 假设 | 当前结果 | 受影响的 BP05 结论与 accepted owner 边界 |
+|---|---|---|
+| T1 | `pass` | source fact 的实际 owner 写权威 successor；BP04 写 publication/inbox 可靠性事实。durable publication 与 receipt Witness 可消费非权威支持。 |
+| T2 | `pass` | BP01 recovery/checkpoint 与 BP04 lifecycle/fencing/migration 分别获得有界非权威支持；正式 Witness 待设计。 |
+| T3 | `pass` | BP01 client-visible state/outcome/snapshot/event、BP03R1 late usage/settlement、BP04 delivery/gap/cursor/reconnect 分别获得有界支持；不合并 owner。 |
+| T4 | `pass` | BP04 dispatch uncertainty、no-blind-retry 与 reconciliation Witness 可消费非权威支持。 |
+| T5 | `pass` | 支持 Kernel portability/structural independence 的见证设计；不等于任何精确 target Profile 已完成双真实实现资格。两类义务仍分开。 |
+| T6 | `pass` | BP01 Workspace、BP03 Credential/isolation、BP04 Resource Lifecycle Authority 分别获得有界支持；正式隔离/Lease/cleanup Witness 仍待设计。 |
+| T7 | `pass` | 支持 BP04 Observability Policy、BP03R2 data governance 与 BP03R1 accounting 边界下的见证设计；target set 为空时仍相关。 |
+
+后继 BP05 candidate 应复用已审查的分层 Witness 结构、更新当前 consumption matrix，并只从
+accepted BP00-BP04 obligations 推导 runtime composition classification。可行性输入的 pass
+不接受 Witness/BP05，不规划 CT00，也不自动派发本计划列出的 prospective Blueprint 路径。
+新候选写入前必须独立索引精确 ownership、输入和验收。失败/否决不能由另一份正向报告覆盖，
+须交由精确上游 owner 形成 accepted Blueprint/ADR revision 或经授权明确移除假设。
+缺失的 applicability mapping 不能推断 `not_applicable`。
 
 ### 分层 Witness
 
@@ -43,9 +75,16 @@ fail/unknown或输入漂移未闭合时，BP05不得开始且无writer。
 
 ### Technology Feasibility 消费
 
-- future TF00 只能在 BP04 accepted 后、BP05 acceptance 前按另行索引计划执行；BP05 不执行 TF00、不拥有其实现资产，只核对报告是否覆盖 BP04 指定的 T1-T7 适用假设、比较标准、失败/否决条件与输入漂移。该报告始终只是 non-authoritative feasibility input，不得作为平台 Evidence 或 EvidenceBundle/EvidenceManifest 成员来提升结论。
+- 任何 future TF00 successor 只能按另行索引和授权的计划执行；BP05 不执行 TF00、不拥有其
+  实现资产。BP05 对当前及未来报告只核对 BP04 指定的 T1-T7 适用假设、比较标准、
+  失败/否决条件、报告当前性和输入漂移。报告始终只是 non-authoritative feasibility input，
+  不得作为平台 Evidence 或 EvidenceBundle/EvidenceManifest 成员来提升结论。
 - TF00 失败可以证明候选 Blueprint 在列明条件下不可实现，并触发精确 owner 的新 Blueprint/ADR Revision；修订必须回到 BP00-BP04 中拥有该架构事实的切片，BP05 不直接补写。TF00 无权拥有架构事实，也不替代 Contract、Gate/Evidence、Application、Reliability、Security 或任何成熟度。
-- 缺失适用 TF00 结果、关键假设未验证，或报告已否决上游但精确 owner 尚未形成并重新验证修订时，BP05 停止，不得 accepted 或进入 CT00。TF00 不是 KernelFreezeGate、Witness layer 或场景 Evaluation。
+- 缺失、过期、范围不符或不确定的适用 TF00 输入只阻塞受影响结论，除非 accepted
+  applicability mapping 要求更广阻塞。否决阻塞 BP05 与 CT00，直到精确上游 owner
+  形成 accepted 修订或经授权明确移除假设。当前 T1-T7 均有已接受的有界 pass 支持，
+  只关闭对应可行性输入缺口；BP05 最终接受与 CT00 仍需 BP05 自身的完整设计及验收。
+  TF00 不是 KernelFreezeGate、Witness layer 或场景 Evaluation。
 - 非 BP02 accepted target 的 future capability 不阻塞 Kernel Freeze；它只能由 future TF00 提供 non-authoritative feasibility input，或在 post-freeze Module/Evaluation 中另行验收。任何路径都不得把 TF00 提升为 Gate、Witness、平台 Evidence、兼容承诺、正式支持或成熟度结论。
 
 ### Runtime composition 完整性处置
@@ -60,6 +99,8 @@ fail/unknown或输入漂移未闭合时，BP05不得开始且无writer。
 - 不创建 Contract Schema/OpenAPI/Fixture/ConformanceSuite/Manifest，不实现 reference/thin implementations、故障 Harness 或 Benchmark Runner。
 - 不形成 Module admission、任何 GateResult、任务质量、性能、成本、可靠性、安全或生产成绩。
 - 不创建、运行或修补 TF00，不把 feasibility 报告提升为 Blueprint/Contract/Gate/Evidence/Application 或成熟度，也不把它纳入 KernelFreezeGate 或场景 Evaluation。
+- 不用计划修正直接派发 BP05 canonical writer、接受 BP05、规划 CT00 或解除
+  T2/T3/T5/T6/T7 的受影响结论阻塞。
 - 不要求非 target 的 video/image/audio、async 或其他 future capability 提供 Extension replacement/qualification Witness，也不以“能力中立”为由扩大 freeze target；该豁免不影响 accepted Kernel obligations 自身的 Core、Recovery、Isolation-Security、Settlement-Usage 或其他适用 Witness。
 - 不把 Profile/Witness 示例表固化为 enum，不让 Contract 发明 applicability，也不以 unknown/missing applicability 推导豁免。除 target PublicExtensionPort 固有的 mandatory replacement/qualification 外，不把一个 target Profile 的其他义务外推给其他 Profile。
 - 不选择完整 Browser、RAG、Workbench、Marketplace 或多区域模块，不复制 BP00-BP04 的事实/状态机。
@@ -67,8 +108,16 @@ fail/unknown或输入漂移未闭合时，BP05不得开始且无writer。
 ## 所有权边界
 
 - 状态与记录：本计划、`plans/README.md`、`STATUS.md`。
-- Blueprint：`spec/blueprint/06_KERNEL_V1_WITNESS_AND_EVALUATION.md`、`spec/blueprint/13_ARCHITECTURE_ACCEPTANCE.md`、`spec/blueprint/14_EXTENSION_FREEZE_GATE.md`、`spec/blueprint/README.md`、`spec/blueprint/DECISIONS.md`。
-- future TF00 报告仅是只读输入；BP05 只在上述 Blueprint 路径记录消费、停止或上游修订结论，不创建、修改或接管 TF00 执行资产与报告。
+- Current accepted Blueprint input is the explicitly selected r24 standalone package under
+  `spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0024/`, resolved by the tuple in `STATUS.md`; its
+  13 paths remain read-only. Prospective BP05 Blueprint output paths are
+  `spec/blueprint/06_KERNEL_V1_WITNESS_AND_EVALUATION.md`, `spec/blueprint/13_ARCHITECTURE_ACCEPTANCE.md` and
+  `spec/blueprint/14_EXTENSION_FREEZE_GATE.md`; they are not materialized or current inputs, and any future writer
+  must first index an exact BP05 candidate. The root `spec/blueprint/` package and revision-0003..0023 packages are
+  Repository provenance only and are not read or consumed by BP05.
+- 当前和未来 TF00 报告仅是只读输入；后继获授权的 BP05 canonical candidate 才可在上述
+  Blueprint 路径记录消费、停止或上游修订结论。当前计划修正不创建、修改或接管 TF00
+  执行资产与报告，也不授权这些 Blueprint 路径的 writer。
 - 其他路径只读；不创建 `START_HERE.md`。
 
 ## 验证与证据
@@ -80,7 +129,11 @@ fail/unknown或输入漂移未闭合时，BP05不得开始且无writer。
 - Recovery 层覆盖 dispatch uncertainty、Outbox/Inbox、unknown、Fencing、Checkpoint/migration、reconciliation 和再次崩溃；Settlement 层覆盖来源、adjustment、deferred/closed/reopened 与 finalization，两层不可替代。
 - Isolation 层覆盖跨 BusinessApplication/ClientApplication/Tenant/Principal、四种 MCP/Skill、Credential 与资源/数据路径；Core/Multi-agent 只覆盖各自最小义务。
 - Evaluation evidence 为每个结论记录 owner、Profile、环境、阈值冻结时点、重复/方差、漂移、时延归因和禁止替代；ADR 给出唯一 Freeze 后消费点。
-- TF00 consumption matrix 将每项适用 T1-T7 假设追溯到 BP04 输入、报告观测、比较标准和 pass/fail/unknown 结论；证明报告只是 non-authoritative feasibility input、不是平台 Evidence，并记录否决项的精确 Blueprint/ADR owner 与新 Revision。缺失、unknown、输入漂移或未修订否决项均不得以 `not_applicable` 掩盖。
+- TF00 consumption matrix 将每项适用 T1-T7 假设追溯到唯一当前报告、BP04 输入、
+  报告观测、比较标准和 pass/fail/unknown 结论；所有正向结果只提供非权威支持，
+  待审或 unknown 单元保持 blocked。T3 和 T6 的各 owner 边界分开记录，
+  T5 Kernel 与 exact-target Extension 分开，T7 在空 target set 下仍相关。报告不是
+  平台 Evidence；缺失、unknown、输入漂移或未修订否决项不得以 `not_applicable` 掩盖。
 - Runtime composition completeness disposition 对每项关注给出唯一分类、accepted owner 与 Contract/Application 边界；正负检查证明实现私有 service key、ScopeKey、plugin row、event listener、session log、configuration patch 或 execution-world object 不会成为 identity、authority、authorization、current state、Lease/fencing、compatibility 或 maturity shortcut。
 - target Witness matrix 逐项绑定 BP02 accepted target PublicExtensionPort Profiles 中的成员及其由 accepted Blueprint 授权、Contract 编码的 applicable obligations，并只证明对应义务；每个 target 都包含 mandatory replacement/qualification，其他义务保持 Profile-specific。正负 Fixture 证明 Contract 没有发明/扩大 applicability，unknown/missing mapping fail closed，且 Profile/Witness 表不形成固定 enum。其他适用义务可包含多模态/模型选择 lineage、CapabilityInvocation/InvocationAttempt/CapabilityInvocationOutcome、Usage、telemetry correlation、隔离及 telemetry backend 故障隔离；非 target future capability 明确不阻塞 Freeze，也不借 TF00 取得正式支持或 Kernel 资格。
 - 记录最终 BlueprintRevision、适用 ADR identities/Digests、Freeze 输入矩阵、分层 Witness、删减结果、评价矩阵、验证、独立架构审查、偏差和风险。只有无 authority gap 且审查无阻塞，BP05 才可 `accepted` 并允许规划 CT00。
@@ -88,7 +141,11 @@ fail/unknown或输入漂移未闭合时，BP05不得开始且无writer。
 ## 停止条件
 
 - 任一 BP00-BP04 未 accepted/漂移，或共享事实、Artifact、恢复、控制、用量存在重叠 owner。
-- 适用 future TF00 报告缺失、关键 T1-T7 假设未验证、报告输入与 BP04 accepted 假设漂移，报告被当作平台 Evidence，或失败/否决结论尚未由精确上游 owner 形成新的 Blueprint/ADR Revision 并重新验证。
+- 受影响 Witness/freeze 结论所需的适用 TF00 报告缺失、过期、范围不符、`unknown`，
+  或与 BP04 accepted 假设漂移时，停止该结论的闭合；不得以其他单元的 `pass` 推导通过。
+  报告被当作平台 Evidence，或失败/否决尚未由精确上游 owner 的 accepted
+  Blueprint/ADR Revision 或经授权移除假设处理时，停止 BP05 最终接受与 CT00。
+  结论无关的 ProjectControl 准备工作只能在另行索引、授权且输入边界完整时继续。
 - 任一 Witness 依赖完整场景 Module 或巨型单场景才能证明 Kernel；target 集合为空被用于取消或豁免 Kernel/Core 及其他 accepted Kernel obligation Witness；任一 target PublicExtensionPort Profile 缺 mandatory replacement/qualification 或双真实实现且不能删除/降级；测试必须依赖业务/生产流量或绕过安全闭包。
 - target Witness 无法闭合 accepted Blueprint 授权、Contract 编码的 applicable obligations；或在对应义务适用时无法闭合多模态/模型选择 lineage、CapabilityInvocation/InvocationAttempt/CapabilityInvocationOutcome、Usage、telemetry correlation、隔离或 backend 故障不改变权威事实；或非 target future capability/删除配额被错误用来阻塞 Kernel Freeze。
 - target PublicExtensionPort Profile 的 applicable obligations 未由 accepted Blueprint 授权而由 Contract/示例表自行发明或扩大，replacement/qualification 未被强制适用，unknown/missing applicability 未 fail closed，Profile/Witness 示例形成固定 enum/taxonomy，或除 mandatory replacement/qualification 外的一个 Profile 义务被外推为全部 target 的证明要求。
@@ -103,11 +160,18 @@ fail/unknown或输入漂移未闭合时，BP05不得开始且无writer。
 
 提交前可撤销本切片修改。提交后使用新的显式 Commit；若已被后继消费，先索引独立回滚/修订切片，不修改 accepted BP00-BP04 或重写历史。
 
+## 偏差
+
+旧 TF00 v2 的 `2 pass / 5 unknown` 和结论无关 readiness 仍是保留的历史输入快照。
+本次只同步后继可行性报告的当前选择、受影响单元与下一步；不改变 r24 意义、比较/否决标准、
+本计划的 prospective Witness/freeze/Evaluation 设计或 canonical writer 边界。
+
 ## 剩余风险
 
 - Blueprint 一致不等于 Contract 可执行；后继 Contract 可能暴露 Schema/状态机表达缺口。
 - 双真实实现需要凭据、配额与环境成本；minimum test admission 不证明正式兼容、运维或生产成熟度。
-- TF00 剩余 F3B2-F7 仍需要逐单元 ProjectControl、环境、凭据、依赖与清理成本；其失败可能要求回退 BP00-BP04 修订，成功也只降低已列明的可行性不确定性。
+- 当前可行性仅在锁定环境、候选、合成数据与有界操作中成立，不等于真实 target qualification、
+  正式可靠性/安全/兼容证据或生产成熟度。输入漂移、待审结果或架构否决仍停止受影响结论。
 - Evaluation 只覆盖锁定数据集/Profile，不能外推全部业务；解释性覆盖视角的组合、运行次数和共享 Fixture 仍待 accepted Blueprint 决定。
 - BP02 target PublicExtensionPort Profiles 仍未决定；因此具体多模态与 async Witness 范围、telemetry 关联深度和 post-freeze 验收成本都不能提前视为 Kernel v1 承诺。
 - 除 target PublicExtensionPort 固有的 mandatory replacement/qualification 外，其他 Profile-specific applicability semantics 仍待 accepted Blueprint 授权和 Contract 编码；未知/缺失映射将 fail closed，可能增加 Witness 拆分、Fixture 与审查成本。

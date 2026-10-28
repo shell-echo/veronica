@@ -1,0 +1,2051 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:veronica:ct16:unissued:approval",
+  "$defs": {
+    "approval-policy": {
+      "type": "object",
+      "properties": {
+        "issuer": {
+          "enum": [
+            "BP03-Approval-Control"
+          ]
+        },
+        "request_digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "approver": {
+          "type": "object"
+        },
+        "effect": {
+          "enum": [
+            "allow",
+            "deny",
+            "unknown"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "valid_from": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "expires_at": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        }
+      },
+      "required": [
+        "issuer",
+        "request_digest",
+        "approver",
+        "effect",
+        "reason",
+        "valid_from",
+        "expires_at"
+      ],
+      "additionalProperties": false
+    },
+    "approval-response": {
+      "type": "object",
+      "properties": {
+        "issuer": {
+          "enum": [
+            "protected-approver"
+          ]
+        },
+        "request": {
+          "$ref": "#/$defs/ref_approval-request"
+        },
+        "actor": {
+          "type": "object"
+        },
+        "response": {
+          "enum": [
+            "approve",
+            "deny",
+            "unknown"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "valid_from": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "expires_at": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        }
+      },
+      "required": [
+        "issuer",
+        "request",
+        "actor",
+        "response",
+        "reason",
+        "valid_from",
+        "expires_at"
+      ],
+      "additionalProperties": false
+    },
+    "control-rule": {
+      "type": "object",
+      "properties": {
+        "issuer": {
+          "enum": [
+            "BP03-Approval-Control"
+          ]
+        },
+        "request_digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "scope": {
+          "type": "object"
+        },
+        "actor": {
+          "type": "object"
+        },
+        "effect": {
+          "enum": [
+            "allow",
+            "deny",
+            "unknown"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "valid_from": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "expires_at": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        }
+      },
+      "required": [
+        "issuer",
+        "request_digest",
+        "scope",
+        "actor",
+        "effect",
+        "reason",
+        "valid_from",
+        "expires_at"
+      ],
+      "additionalProperties": false
+    },
+    "control-authority": {
+      "type": "object",
+      "properties": {
+        "issuer": {
+          "enum": [
+            "BP01"
+          ]
+        },
+        "scope": {
+          "type": "object"
+        },
+        "actor": {
+          "type": "object"
+        },
+        "workorder": {
+          "$ref": "#/$defs/ref_execution-workorder"
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "pause",
+              "cancel"
+            ]
+          },
+          "maxItems": 2,
+          "minItems": 1
+        },
+        "valid_from": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "expires_at": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        }
+      },
+      "required": [
+        "issuer",
+        "scope",
+        "actor",
+        "workorder",
+        "actions",
+        "valid_from",
+        "expires_at"
+      ],
+      "additionalProperties": false
+    },
+    "control-command": {
+      "type": "object",
+      "properties": {
+        "issuer": {
+          "enum": [
+            "BP01"
+          ]
+        },
+        "scope": {
+          "type": "object"
+        },
+        "actor": {
+          "type": "object"
+        },
+        "workorder": {
+          "$ref": "#/$defs/ref_execution-workorder"
+        },
+        "run": {
+          "$ref": "#/$defs/ref_execution-run"
+        },
+        "subject": {
+          "$ref": "#/$defs/ref_requested-operation"
+        },
+        "action": {
+          "enum": [
+            "pause",
+            "cancel"
+          ]
+        },
+        "resource": {
+          "$ref": "#/$defs/ref_resource"
+        },
+        "authority": {
+          "$ref": "#/$defs/ref_control-authority"
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000
+        },
+        "idempotency": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "authorization": {
+          "$ref": "#/$defs/ref_authorization-decision"
+        },
+        "valid_from": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "expires_at": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        }
+      },
+      "required": [
+        "issuer",
+        "scope",
+        "actor",
+        "workorder",
+        "run",
+        "subject",
+        "action",
+        "resource",
+        "authority",
+        "sequence",
+        "idempotency",
+        "authorization",
+        "valid_from",
+        "expires_at"
+      ],
+      "additionalProperties": false
+    },
+    "boundary": {
+      "type": "object",
+      "properties": {
+        "actions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "maxItems": 8,
+          "minItems": 1
+        },
+        "targets": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref_resource"
+          },
+          "maxItems": 8,
+          "minItems": 1
+        },
+        "source_cuts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref_source-cut"
+          },
+          "maxItems": 8,
+          "minItems": 1
+        },
+        "payload_digests": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^sha256:[0-9a-f]{64}$"
+          },
+          "maxItems": 8,
+          "minItems": 1
+        },
+        "max_uses": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000
+        },
+        "capabilities": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "port": {
+                "$ref": "#/$defs/ref_port"
+              },
+              "profile": {
+                "$ref": "#/$defs/ref_profile"
+              },
+              "lifecycle": {
+                "$ref": "#/$defs/ref_capability-lifecycle"
+              }
+            },
+            "required": [
+              "port",
+              "profile",
+              "lifecycle"
+            ],
+            "additionalProperties": false
+          },
+          "maxItems": 8,
+          "minItems": 1
+        },
+        "purpose": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "valid_from": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "expires_at": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        }
+      },
+      "required": [
+        "actions",
+        "targets",
+        "source_cuts",
+        "payload_digests",
+        "max_uses",
+        "capabilities",
+        "purpose",
+        "valid_from",
+        "expires_at"
+      ],
+      "additionalProperties": false
+    },
+    "database": {
+      "type": "object",
+      "properties": {
+        "records": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "ref": {
+                    "$ref": "#/$defs/ref_approval-policy"
+                  },
+                  "payload": {
+                    "$ref": "#/$defs/approval-policy"
+                  }
+                },
+                "required": [
+                  "ref",
+                  "payload"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "ref": {
+                    "$ref": "#/$defs/ref_approval-response"
+                  },
+                  "payload": {
+                    "$ref": "#/$defs/approval-response"
+                  }
+                },
+                "required": [
+                  "ref",
+                  "payload"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "ref": {
+                    "$ref": "#/$defs/ref_control-rule"
+                  },
+                  "payload": {
+                    "$ref": "#/$defs/control-rule"
+                  }
+                },
+                "required": [
+                  "ref",
+                  "payload"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "ref": {
+                    "$ref": "#/$defs/ref_control-authority"
+                  },
+                  "payload": {
+                    "$ref": "#/$defs/control-authority"
+                  }
+                },
+                "required": [
+                  "ref",
+                  "payload"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "ref": {
+                    "$ref": "#/$defs/ref_control-command"
+                  },
+                  "payload": {
+                    "$ref": "#/$defs/control-command"
+                  }
+                },
+                "required": [
+                  "ref",
+                  "payload"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "maxItems": 64,
+          "minItems": 0
+        },
+        "current": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref_approval-policy_approval-response_control-rule_control-authority_control-command"
+          },
+          "maxItems": 64,
+          "minItems": 0
+        },
+        "authorization": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "records",
+        "current",
+        "authorization"
+      ],
+      "additionalProperties": false
+    },
+    "request": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "enum": [
+                "request-approval"
+              ]
+            },
+            "issuer": {
+              "enum": [
+                "BP03"
+              ]
+            },
+            "idempotency": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "scope": {
+              "type": "object"
+            },
+            "actor": {
+              "type": "object"
+            },
+            "now": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647
+            },
+            "source_base": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$"
+            },
+            "input_cut": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$"
+            },
+            "policy": {
+              "$ref": "#/$defs/ref_approval-policy"
+            },
+            "parent": {
+              "$ref": "#/$defs/ref_run-grant"
+            },
+            "operations": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ref_requested-operation"
+              },
+              "maxItems": 8,
+              "minItems": 1
+            },
+            "max_uses": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 8
+            },
+            "expected": {
+              "type": "null"
+            },
+            "valid_from": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647
+            },
+            "expires_at": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647
+            }
+          },
+          "required": [
+            "operation",
+            "issuer",
+            "idempotency",
+            "scope",
+            "actor",
+            "now",
+            "source_base",
+            "input_cut",
+            "policy",
+            "parent",
+            "operations",
+            "max_uses",
+            "expected",
+            "valid_from",
+            "expires_at"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "enum": [
+                "decide"
+              ]
+            },
+            "issuer": {
+              "enum": [
+                "BP03"
+              ]
+            },
+            "idempotency": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "scope": {
+              "type": "object"
+            },
+            "actor": {
+              "type": "object"
+            },
+            "now": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647
+            },
+            "source_base": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$"
+            },
+            "input_cut": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$"
+            },
+            "request": {
+              "$ref": "#/$defs/ref_approval-request"
+            },
+            "response": {
+              "$ref": "#/$defs/ref_approval-response"
+            },
+            "expected": {
+              "type": "null"
+            }
+          },
+          "required": [
+            "operation",
+            "issuer",
+            "idempotency",
+            "scope",
+            "actor",
+            "now",
+            "source_base",
+            "input_cut",
+            "request",
+            "response",
+            "expected"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "enum": [
+                "reserve"
+              ]
+            },
+            "issuer": {
+              "enum": [
+                "BP03"
+              ]
+            },
+            "idempotency": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "scope": {
+              "type": "object"
+            },
+            "actor": {
+              "type": "object"
+            },
+            "now": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647
+            },
+            "source_base": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$"
+            },
+            "input_cut": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$"
+            },
+            "grant": {
+              "$ref": "#/$defs/ref_approval-grant"
+            },
+            "subject": {
+              "$ref": "#/$defs/ref_requested-operation"
+            },
+            "expected_use": {
+              "$ref": "#/$defs/ref_approval-watermark"
+            }
+          },
+          "required": [
+            "operation",
+            "issuer",
+            "idempotency",
+            "scope",
+            "actor",
+            "now",
+            "source_base",
+            "input_cut",
+            "grant",
+            "subject",
+            "expected_use"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "enum": [
+                "release"
+              ]
+            },
+            "issuer": {
+              "enum": [
+                "BP03"
+              ]
+            },
+            "idempotency": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "scope": {
+              "type": "object"
+            },
+            "actor": {
+              "type": "object"
+            },
+            "now": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647
+            },
+            "source_base": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$"
+            },
+            "input_cut": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$"
+            },
+            "reservation": {
+              "$ref": "#/$defs/ref_approval-reservation"
+            },
+            "expected_use": {
+              "$ref": "#/$defs/ref_approval-watermark"
+            }
+          },
+          "required": [
+            "operation",
+            "issuer",
+            "idempotency",
+            "scope",
+            "actor",
+            "now",
+            "source_base",
+            "input_cut",
+            "reservation",
+            "expected_use"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "enum": [
+                "revoke"
+              ]
+            },
+            "issuer": {
+              "enum": [
+                "BP03"
+              ]
+            },
+            "idempotency": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "scope": {
+              "type": "object"
+            },
+            "actor": {
+              "type": "object"
+            },
+            "now": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647
+            },
+            "source_base": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$"
+            },
+            "input_cut": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$"
+            },
+            "grant": {
+              "$ref": "#/$defs/ref_approval-grant"
+            },
+            "rule": {
+              "$ref": "#/$defs/ref_control-rule"
+            },
+            "expected": {
+              "$ref": "#/$defs/ref_approval-grant"
+            }
+          },
+          "required": [
+            "operation",
+            "issuer",
+            "idempotency",
+            "scope",
+            "actor",
+            "now",
+            "source_base",
+            "input_cut",
+            "grant",
+            "rule",
+            "expected"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "enum": [
+                "authorize"
+              ]
+            },
+            "issuer": {
+              "enum": [
+                "BP03"
+              ]
+            },
+            "idempotency": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "scope": {
+              "type": "object"
+            },
+            "actor": {
+              "type": "object"
+            },
+            "now": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647
+            },
+            "source_base": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$"
+            },
+            "input_cut": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$"
+            },
+            "authorization": {
+              "type": "object",
+              "properties": {
+                "operation": {
+                  "enum": [
+                    "authorize"
+                  ]
+                },
+                "issuer": {
+                  "enum": [
+                    "BP03"
+                  ]
+                },
+                "idempotency": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512
+                },
+                "scope": {
+                  "type": "object"
+                },
+                "actor": {
+                  "type": "object"
+                },
+                "now": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 2147483647
+                },
+                "input_cut": {
+                  "type": "string",
+                  "pattern": "^sha256:[0-9a-f]{64}$"
+                },
+                "subject": {
+                  "$ref": "#/$defs/ref_requested-operation"
+                },
+                "parent": {
+                  "$ref": "#/$defs/ref_run-grant"
+                },
+                "policy": {
+                  "$ref": "#/$defs/ref_auth-policy"
+                },
+                "predicates": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/ref_auth-predicate"
+                  },
+                  "maxItems": 5,
+                  "minItems": 0
+                },
+                "expected": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/ref_authorization-decision"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "approval": {
+                  "$ref": "#/$defs/ref_approval-reservation"
+                },
+                "credential": {
+                  "$ref": "#/$defs/ref_credential-intent"
+                }
+              },
+              "required": [
+                "operation",
+                "issuer",
+                "idempotency",
+                "scope",
+                "actor",
+                "now",
+                "input_cut",
+                "subject",
+                "parent",
+                "policy",
+                "predicates",
+                "expected"
+              ],
+              "additionalProperties": false
+            },
+            "expected_use": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ref_approval-watermark"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "operation",
+            "issuer",
+            "idempotency",
+            "scope",
+            "actor",
+            "now",
+            "source_base",
+            "input_cut",
+            "authorization",
+            "expected_use"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "enum": [
+                "consume"
+              ]
+            },
+            "issuer": {
+              "enum": [
+                "BP04"
+              ]
+            },
+            "idempotency": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "scope": {
+              "type": "object"
+            },
+            "actor": {
+              "type": "object"
+            },
+            "now": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647
+            },
+            "source_base": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$"
+            },
+            "input_cut": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$"
+            },
+            "authorization": {
+              "type": "object",
+              "properties": {
+                "operation": {
+                  "enum": [
+                    "consume"
+                  ]
+                },
+                "issuer": {
+                  "enum": [
+                    "BP04"
+                  ]
+                },
+                "idempotency": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512
+                },
+                "scope": {
+                  "type": "object"
+                },
+                "actor": {
+                  "type": "object"
+                },
+                "now": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 2147483647
+                },
+                "input_cut": {
+                  "type": "string",
+                  "pattern": "^sha256:[0-9a-f]{64}$"
+                },
+                "subject": {
+                  "$ref": "#/$defs/ref_requested-operation"
+                },
+                "decision": {
+                  "$ref": "#/$defs/ref_authorization-decision"
+                }
+              },
+              "required": [
+                "operation",
+                "issuer",
+                "idempotency",
+                "scope",
+                "actor",
+                "now",
+                "input_cut",
+                "subject",
+                "decision"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "operation",
+            "issuer",
+            "idempotency",
+            "scope",
+            "actor",
+            "now",
+            "source_base",
+            "input_cut",
+            "authorization"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "enum": [
+                "intervene"
+              ]
+            },
+            "issuer": {
+              "enum": [
+                "BP03"
+              ]
+            },
+            "idempotency": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "scope": {
+              "type": "object"
+            },
+            "actor": {
+              "type": "object"
+            },
+            "now": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647
+            },
+            "source_base": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$"
+            },
+            "input_cut": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$"
+            },
+            "target": {
+              "$ref": "#/$defs/ref_workorder-grant_run-grant"
+            },
+            "action": {
+              "enum": [
+                "reduce",
+                "pause",
+                "isolate",
+                "quarantine",
+                "revoke"
+              ]
+            },
+            "boundary": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/boundary"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "rule": {
+              "$ref": "#/$defs/ref_control-rule"
+            },
+            "expected": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ref_safety-intervention-decision"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "operation",
+            "issuer",
+            "idempotency",
+            "scope",
+            "actor",
+            "now",
+            "source_base",
+            "input_cut",
+            "target",
+            "action",
+            "boundary",
+            "rule",
+            "expected"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "enum": [
+                "check-intervention"
+              ]
+            },
+            "issuer": {
+              "enum": [
+                "BP01"
+              ]
+            },
+            "idempotency": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "scope": {
+              "type": "object"
+            },
+            "actor": {
+              "type": "object"
+            },
+            "now": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647
+            },
+            "source_base": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$"
+            },
+            "input_cut": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$"
+            },
+            "decision": {
+              "$ref": "#/$defs/ref_safety-intervention-decision"
+            }
+          },
+          "required": [
+            "operation",
+            "issuer",
+            "idempotency",
+            "scope",
+            "actor",
+            "now",
+            "source_base",
+            "input_cut",
+            "decision"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "enum": [
+                "check-control"
+              ]
+            },
+            "issuer": {
+              "enum": [
+                "BP01"
+              ]
+            },
+            "idempotency": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "scope": {
+              "type": "object"
+            },
+            "actor": {
+              "type": "object"
+            },
+            "now": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647
+            },
+            "source_base": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$"
+            },
+            "input_cut": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$"
+            },
+            "command": {
+              "$ref": "#/$defs/ref_control-command"
+            }
+          },
+          "required": [
+            "operation",
+            "issuer",
+            "idempotency",
+            "scope",
+            "actor",
+            "now",
+            "source_base",
+            "input_cut",
+            "command"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "envelope": {
+      "type": "object",
+      "properties": {
+        "database": {
+          "$ref": "#/$defs/database"
+        },
+        "request": {
+          "$ref": "#/$defs/request"
+        },
+        "payload_digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "database",
+        "request",
+        "payload_digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_approval-request": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "approval-request"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_execution-workorder": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "execution-workorder"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_execution-run": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "execution-run"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_requested-operation": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "requested-operation"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_resource": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "resource"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_control-authority": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "control-authority"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_authorization-decision": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "authorization-decision"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_source-cut": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "source-cut"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_port": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "port"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_profile": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "profile"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_capability-lifecycle": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "capability-lifecycle"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_approval-policy": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "approval-policy"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_approval-response": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "approval-response"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_control-rule": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "control-rule"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_control-command": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "control-command"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_approval-policy_approval-response_control-rule_control-authority_control-command": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "approval-policy",
+            "approval-response",
+            "control-rule",
+            "control-authority",
+            "control-command"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_run-grant": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "run-grant"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_approval-grant": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "approval-grant"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_approval-watermark": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "approval-watermark"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_approval-reservation": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "approval-reservation"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_auth-policy": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "auth-policy"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_auth-predicate": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "auth-predicate"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_workorder-grant_run-grant": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "workorder-grant",
+            "run-grant"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_safety-intervention-decision": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "safety-intervention-decision"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "ref_credential-intent": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "credential-intent"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}$"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

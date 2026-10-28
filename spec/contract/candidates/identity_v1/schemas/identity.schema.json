@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:veronica:ct01:unissued:identity",
+  "type": "array",
+  "minItems": 3,
+  "maxItems": 4,
+  "items": {
+    "type": "string"
+  }
+}

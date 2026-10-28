@@ -1,0 +1,12 @@
+{
+  "cases": [
+    "exact-required-outputs-bp02-completion",
+    "observations-cannot-issue-completion",
+    "unknown-transport-needs-reconciliation",
+    "input-and-current-drift-refused",
+    "same-key-different-payload-conflicts",
+    "partial-artifact-is-not-final",
+    "revocation-preserves-history",
+    "restart-replays-immutable-history"
+  ]
+}

@@ -1,0 +1,109 @@
+{
+  "cases": [
+    {
+      "test": "test_actual_ct13_revise_and_ct28_skill_events_allow_update_then_reimport"
+    },
+    {
+      "test": "test_actual_ct28_ct13_proof_is_fresh_and_owner_is_untouched"
+    },
+    {
+      "test": "test_actual_safety_denial_is_distinct_from_missing_safety"
+    },
+    {
+      "test": "test_cleanup_observation_reference_cannot_rebind_unknown_to_clear"
+    },
+    {
+      "test": "test_content_manifest_and_importer_are_exact_and_independent"
+    },
+    {
+      "test": "test_deactivate_disables_use_until_a_new_activation"
+    },
+    {
+      "test": "test_declarative_install_is_separate_from_activation_and_use"
+    },
+    {
+      "test": "test_executable_content_requires_distinct_admitted_execution_boundary"
+    },
+    {
+      "test": "test_formal_positive_install_remains_unresolved"
+    },
+    {
+      "test": "test_fresh_use_rechecks_exact_active_mode_source_cut_and_representation"
+    },
+    {
+      "test": "test_mapping_consumption_binds_full_payload_and_current_revision"
+    },
+    {
+      "test": "test_mapping_current_capability_surface_and_scope_are_validated"
+    },
+    {
+      "test": "test_mapping_every_semantic_field_is_exact_and_required_for_positive"
+    },
+    {
+      "test": "test_mapping_identity_revision_and_predecessor_cas"
+    },
+    {
+      "test": "test_mapping_is_a_separate_owner_and_one_direction"
+    },
+    {
+      "test": "test_mapping_missing_direction_contract_does_not_imply_compatibility"
+    },
+    {
+      "test": "test_mapping_negative_and_missing_owner_input_never_register"
+    },
+    {
+      "test": "test_mapping_owner_boundary_and_replay_crash_atomicity"
+    },
+    {
+      "test": "test_mapping_revocation_withdraws_fresh_match"
+    },
+    {
+      "test": "test_missing_safety_or_current_access_cannot_install"
+    },
+    {
+      "test": "test_private_scope_is_exact_and_cannot_be_promoted_to_tenant_install"
+    },
+    {
+      "test": "test_reverse_mapping_requires_a_distinct_directional_owner"
+    },
+    {
+      "test": "test_revoke_survives_cleanup_and_same_content_reimport"
+    },
+    {
+      "test": "test_safety_history_rollback_and_corruption_reject_atomically"
+    },
+    {
+      "test": "test_same_tenant_sibling_share_is_handoff_without_a_recipient_grant"
+    },
+    {
+      "test": "test_share_is_bounded_handoff_and_never_recipient_installation"
+    },
+    {
+      "test": "test_skill_exact_replay_crash_and_mutable_result_detachment"
+    },
+    {
+      "test": "test_skill_source_subject_equivocation_and_request_cut"
+    },
+    {
+      "test": "test_source_version_cannot_be_rebound_to_another_exact_subject"
+    },
+    {
+      "test": "test_stale_expected_head_and_owned_state_tamper_fail_closed"
+    },
+    {
+      "test": "test_stale_source_and_expired_guard_remain_unresolved"
+    },
+    {
+      "test": "test_strict_encoding_and_owner_boundary"
+    },
+    {
+      "test": "test_unknown_owner_input_dominates_known_refusal"
+    },
+    {
+      "test": "test_unknown_uninstall_retains_obligation_and_blocks_positive_actions"
+    },
+    {
+      "test": "test_updated_content_cannot_be_satisfied_by_old_package_binding"
+    }
+  ]
+}

@@ -1,0 +1,1833 @@
+{
+  "fixture_format": "ct04-fixtures-v1",
+  "context": {
+    "sources": [
+      {
+        "ref": {
+          "id": "fixture.action",
+          "revision": "r1",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "context": "Execution",
+        "available": true
+      },
+      {
+        "ref": {
+          "id": "fixture.result",
+          "revision": "r1",
+          "digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        "context": "Context and Workspace",
+        "available": true
+      },
+      {
+        "ref": {
+          "id": "fixture.other-result",
+          "revision": "r1",
+          "digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+        },
+        "context": "Context and Workspace",
+        "available": true
+      },
+      {
+        "ref": {
+          "id": "fixture.lineage",
+          "revision": "r1",
+          "digest": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+        },
+        "context": "Lineage and Identity",
+        "available": true
+      },
+      {
+        "ref": {
+          "id": "fixture.deleted",
+          "revision": "r1",
+          "digest": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+        },
+        "context": "Execution",
+        "available": false
+      }
+    ],
+    "messages": [
+      {
+        "id": "fixture.message",
+        "source": {
+          "id": "fixture.action",
+          "revision": "r1",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "payload_digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "destination": "fixture.consumer",
+        "consumer_context": "Context and Workspace"
+      },
+      {
+        "id": "fixture.new-message",
+        "source": {
+          "id": "fixture.action",
+          "revision": "r1",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "payload_digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "destination": "fixture.consumer",
+        "consumer_context": "Context and Workspace"
+      }
+    ],
+    "receipts": [
+      {
+        "message_id": "fixture.message",
+        "payload_digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "result": {
+          "id": "fixture.result",
+          "revision": "r1",
+          "digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        }
+      }
+    ],
+    "cuts": [
+      {
+        "id": "fixture.cut",
+        "sources": [
+          {
+            "id": "fixture.action",
+            "revision": "r1",
+            "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          {
+            "id": "fixture.lineage",
+            "revision": "r1",
+            "digest": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+          }
+        ],
+        "watermark": "fixture.watermark.1"
+      },
+      {
+        "id": "fixture.lost-cut",
+        "sources": [
+          {
+            "id": "fixture.action",
+            "revision": "r1",
+            "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          {
+            "id": "fixture.deleted",
+            "revision": "r1",
+            "digest": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+          }
+        ],
+        "watermark": "fixture.watermark.2"
+      }
+    ],
+    "recordings": [
+      {
+        "id": "fixture.recording",
+        "cut_id": "fixture.cut",
+        "present": true,
+        "integrity_digest": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+        "classification": "fixture.restricted",
+        "transform": "fixture.transform.v1",
+        "transform_available": true,
+        "gaps": [],
+        "duplicates": [
+          "fixture.segment.duplicate"
+        ]
+      },
+      {
+        "id": "fixture.partial",
+        "cut_id": "fixture.cut",
+        "present": true,
+        "integrity_digest": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+        "classification": "fixture.restricted",
+        "transform": "fixture.transform.v1",
+        "transform_available": true,
+        "gaps": [
+          "fixture.missing-segment"
+        ],
+        "duplicates": [
+          "fixture.segment.duplicate"
+        ]
+      },
+      {
+        "id": "fixture.unavailable",
+        "cut_id": "fixture.cut",
+        "present": false,
+        "integrity_digest": null,
+        "classification": "fixture.restricted",
+        "transform": "fixture.transform.v1",
+        "transform_available": true,
+        "gaps": [
+          "fixture.export-unavailable"
+        ],
+        "duplicates": [
+          "fixture.segment.duplicate"
+        ]
+      },
+      {
+        "id": "fixture.lost",
+        "cut_id": "fixture.lost-cut",
+        "present": true,
+        "integrity_digest": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+        "classification": "fixture.restricted",
+        "transform": "fixture.transform.v1",
+        "transform_available": true,
+        "gaps": [],
+        "duplicates": [
+          "fixture.segment.duplicate"
+        ]
+      },
+      {
+        "id": "fixture.no-transform",
+        "cut_id": "fixture.cut",
+        "present": true,
+        "integrity_digest": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+        "classification": "fixture.restricted",
+        "transform": "fixture.transform.v1",
+        "transform_available": false,
+        "gaps": [],
+        "duplicates": [
+          "fixture.segment.duplicate"
+        ]
+      }
+    ],
+    "events": [
+      {
+        "id": "fixture.event",
+        "cut_id": "fixture.cut",
+        "stream": "fixture.stream",
+        "cursor": "fixture.cursor.1",
+        "payload_digest": "sha256:3333333333333333333333333333333333333333333333333333333333333333",
+        "retention_policy": "fixture.retention.v1",
+        "projection_version": "fixture.event.v1",
+        "gaps": [],
+        "duplicates": [
+          "fixture.message.duplicate"
+        ],
+        "reordered": true,
+        "replayed": true
+      },
+      {
+        "id": "fixture.gap-event",
+        "cut_id": "fixture.cut",
+        "stream": "fixture.stream",
+        "cursor": "fixture.cursor.1",
+        "payload_digest": "sha256:3333333333333333333333333333333333333333333333333333333333333333",
+        "retention_policy": "fixture.retention.v1",
+        "projection_version": "fixture.event.v1",
+        "gaps": [
+          "fixture.event-gap"
+        ],
+        "duplicates": [
+          "fixture.message.duplicate"
+        ],
+        "reordered": true,
+        "replayed": true
+      }
+    ]
+  },
+  "cases": [
+    {
+      "id": "source-owners",
+      "check": "rule",
+      "source": "bp00.tables",
+      "input": {
+        "table": "owners",
+        "key": "Business Authority, outside Veronica",
+        "row": {
+          "Logical context": "Business Authority, outside Veronica",
+          "Authoritative facts or boundary outputs": "original `ExecutionIntent`, original `ExecutionGrant`, commercial entitlement and settlement",
+          "Sole authoritative writer": "the originating `BusinessApplication`",
+          "Minimum atomic transaction members": "Determined by the Business Application; Veronica does not join this transaction",
+          "Cross-boundary consistency and failure convergence": "Signed/versioned source plus verified projection; unavailable or unverifiable current authority blocks the affected admission/operation"
+        }
+      },
+      "expected": {
+        "outcome": "pass",
+        "value": "source-rule-preserved"
+      }
+    },
+    {
+      "id": "source-patterns",
+      "check": "rule",
+      "source": "bp00.tables",
+      "input": {
+        "table": "patterns",
+        "key": "authoritative state plus event publication",
+        "row": {
+          "Boundary shape": "authoritative state plus event publication",
+          "Required pattern": "state revision/current slot and Outbox intent commit locally; publication attempts and receipts append later",
+          "Forbidden shortcut": "write state, then best-effort publish with no durable intent"
+        }
+      },
+      "expected": {
+        "outcome": "pass",
+        "value": "source-rule-preserved"
+      }
+    },
+    {
+      "id": "source-failures",
+      "check": "rule",
+      "source": "bp00.tables",
+      "input": {
+        "table": "failures",
+        "key": "failure before local authoritative commit",
+        "row": {
+          "Failure point": "failure before local authoritative commit",
+          "Durable knowledge required": "no success fact; idempotency claim may be absent or reserved",
+          "Convergence owner": "owning context",
+          "Required terminal behavior": "retry may create at most one committed result"
+        }
+      },
+      "expected": {
+        "outcome": "pass",
+        "value": "source-rule-preserved"
+      }
+    },
+    {
+      "id": "source-layers",
+      "check": "rule",
+      "source": "bp00.tables",
+      "input": {
+        "table": "layers",
+        "key": "Authoritative State",
+        "row": {
+          "Layer": "Authoritative State",
+          "Authority": "sole owning logical context",
+          "Mutation model": "immutable facts/revisions plus governed current slots; changes require authorized decisions and CAS where concurrent",
+          "Rebuildability": "not assumed rebuildable from lower layers",
+          "Retention and deletion boundary": "retained according to BP03 policy; deletion requires an owning authoritative decision/tombstone and cannot erase required causal integrity silently",
+          "Permitted consumption": "operation decisions, current-state queries, source cuts, and downstream immutable references"
+        }
+      },
+      "expected": {
+        "outcome": "pass",
+        "value": "source-rule-preserved"
+      }
+    },
+    {
+      "id": "source-negative_layers",
+      "check": "rule",
+      "source": "bp00.tables",
+      "input": {
+        "table": "negative_layers",
+        "key": "RuntimeRecording says `succeeded` while authoritative execution state is non-terminal",
+        "row": {
+          "Attempt": "RuntimeRecording says `succeeded` while authoritative execution state is non-terminal",
+          "Required result": "Current state remains unchanged; recording conflict is investigated."
+        }
+      },
+      "expected": {
+        "outcome": "pass",
+        "value": "source-rule-preserved"
+      }
+    },
+    {
+      "id": "publication-owned-pair",
+      "check": "publication",
+      "source": "bp04.publication",
+      "input": {
+        "source": {
+          "id": "fixture.action",
+          "revision": "r1",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "outbox_source": {
+          "id": "fixture.action",
+          "revision": "r1",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "source_writer": "Execution Authority",
+        "outbox_writer": "Execution Authority",
+        "source_transaction": "fixture.tx.1",
+        "outbox_transaction": "fixture.tx.1"
+      },
+      "expected": {
+        "outcome": "pass",
+        "value": "publication-grouping-consistent"
+      }
+    },
+    {
+      "id": "publication-split",
+      "check": "publication",
+      "source": "bp04.publication",
+      "input": {
+        "source": {
+          "id": "fixture.action",
+          "revision": "r1",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "outbox_source": {
+          "id": "fixture.action",
+          "revision": "r1",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "source_writer": "Execution Authority",
+        "outbox_writer": "Execution Authority",
+        "source_transaction": "fixture.tx.1",
+        "outbox_transaction": "fixture.tx.2"
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "split-transaction"
+      }
+    },
+    {
+      "id": "publication-role-borrowing",
+      "check": "publication",
+      "source": "bp04.publication",
+      "input": {
+        "source": {
+          "id": "fixture.action",
+          "revision": "r1",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "outbox_source": {
+          "id": "fixture.action",
+          "revision": "r1",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "source_writer": "Execution Authority",
+        "outbox_writer": "Publication Reliability Authority",
+        "source_transaction": "fixture.tx.1",
+        "outbox_transaction": "fixture.tx.1"
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "wrong-writer"
+      }
+    },
+    {
+      "id": "publication-wrong-source",
+      "check": "publication",
+      "source": "bp04.publication",
+      "input": {
+        "source": {
+          "id": "fixture.action",
+          "revision": "r1",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "outbox_source": {
+          "id": "fixture.lineage",
+          "revision": "r1",
+          "digest": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+        },
+        "source_writer": "Execution Authority",
+        "outbox_writer": "Execution Authority",
+        "source_transaction": "fixture.tx.1",
+        "outbox_transaction": "fixture.tx.1"
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "outbox-source"
+      }
+    },
+    {
+      "id": "inbox-replay-preserves-result",
+      "check": "inbox",
+      "source": "bp04.inbox",
+      "input": {
+        "message": {
+          "id": "fixture.message",
+          "source": {
+            "id": "fixture.action",
+            "revision": "r1",
+            "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "payload_digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+          "destination": "fixture.consumer",
+          "consumer_context": "Context and Workspace"
+        },
+        "result": {
+          "id": "fixture.result",
+          "revision": "r1",
+          "digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        "attempt_writer": "Inbox Reliability Authority",
+        "receipt_writer": "Context Authority selected by BP01",
+        "successor_writer": "Context Authority selected by BP01",
+        "watermark_writer": "Context Authority selected by BP01",
+        "receipt_transaction": "fixture.tx.2",
+        "successor_transaction": "fixture.tx.2",
+        "watermark_transaction": "fixture.tx.2",
+        "outbox_transaction": "fixture.tx.2"
+      },
+      "expected": {
+        "outcome": "pass",
+        "value": "existing-receipt-preserved"
+      }
+    },
+    {
+      "id": "inbox-first-grouping",
+      "check": "inbox",
+      "source": "bp04.inbox",
+      "input": {
+        "message": {
+          "id": "fixture.new-message",
+          "source": {
+            "id": "fixture.action",
+            "revision": "r1",
+            "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "payload_digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+          "destination": "fixture.consumer",
+          "consumer_context": "Context and Workspace"
+        },
+        "result": {
+          "id": "fixture.result",
+          "revision": "r1",
+          "digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        "attempt_writer": "Inbox Reliability Authority",
+        "receipt_writer": "Context Authority selected by BP01",
+        "successor_writer": "Context Authority selected by BP01",
+        "watermark_writer": "Context Authority selected by BP01",
+        "receipt_transaction": "fixture.tx.2",
+        "successor_transaction": "fixture.tx.2",
+        "watermark_transaction": "fixture.tx.2",
+        "outbox_transaction": null
+      },
+      "expected": {
+        "outcome": "pass",
+        "value": "incoming-grouping-consistent"
+      }
+    },
+    {
+      "id": "inbox-repeat-new-outcome",
+      "check": "inbox",
+      "source": "bp04.inbox",
+      "input": {
+        "message": {
+          "id": "fixture.message",
+          "source": {
+            "id": "fixture.action",
+            "revision": "r1",
+            "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "payload_digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+          "destination": "fixture.consumer",
+          "consumer_context": "Context and Workspace"
+        },
+        "result": {
+          "id": "fixture.other-result",
+          "revision": "r1",
+          "digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+        },
+        "attempt_writer": "Inbox Reliability Authority",
+        "receipt_writer": "Context Authority selected by BP01",
+        "successor_writer": "Context Authority selected by BP01",
+        "watermark_writer": "Context Authority selected by BP01",
+        "receipt_transaction": "fixture.tx.2",
+        "successor_transaction": "fixture.tx.2",
+        "watermark_transaction": "fixture.tx.2",
+        "outbox_transaction": "fixture.tx.2"
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "duplicate-outcome-conflict"
+      }
+    },
+    {
+      "id": "inbox-cross-context",
+      "check": "inbox",
+      "source": "bp04.inbox",
+      "input": {
+        "message": {
+          "id": "fixture.message",
+          "source": {
+            "id": "fixture.action",
+            "revision": "r1",
+            "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "payload_digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+          "destination": "fixture.consumer",
+          "consumer_context": "Context and Workspace"
+        },
+        "result": {
+          "id": "fixture.lineage",
+          "revision": "r1",
+          "digest": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+        },
+        "attempt_writer": "Inbox Reliability Authority",
+        "receipt_writer": "Context Authority selected by BP01",
+        "successor_writer": "Context Authority selected by BP01",
+        "watermark_writer": "Context Authority selected by BP01",
+        "receipt_transaction": "fixture.tx.2",
+        "successor_transaction": "fixture.tx.2",
+        "watermark_transaction": "fixture.tx.2",
+        "outbox_transaction": "fixture.tx.2"
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "consumer-context"
+      }
+    },
+    {
+      "id": "inbox-attempt-not-final-owner",
+      "check": "inbox",
+      "source": "bp04.inbox",
+      "input": {
+        "message": {
+          "id": "fixture.message",
+          "source": {
+            "id": "fixture.action",
+            "revision": "r1",
+            "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "payload_digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+          "destination": "fixture.consumer",
+          "consumer_context": "Context and Workspace"
+        },
+        "result": {
+          "id": "fixture.result",
+          "revision": "r1",
+          "digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        "attempt_writer": "Inbox Reliability Authority",
+        "receipt_writer": "Inbox Reliability Authority",
+        "successor_writer": "Context Authority selected by BP01",
+        "watermark_writer": "Context Authority selected by BP01",
+        "receipt_transaction": "fixture.tx.2",
+        "successor_transaction": "fixture.tx.2",
+        "watermark_transaction": "fixture.tx.2",
+        "outbox_transaction": "fixture.tx.2"
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "wrong-writer"
+      }
+    },
+    {
+      "id": "inbox-final-not-attempt-owner",
+      "check": "inbox",
+      "source": "bp04.inbox",
+      "input": {
+        "message": {
+          "id": "fixture.message",
+          "source": {
+            "id": "fixture.action",
+            "revision": "r1",
+            "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "payload_digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+          "destination": "fixture.consumer",
+          "consumer_context": "Context and Workspace"
+        },
+        "result": {
+          "id": "fixture.result",
+          "revision": "r1",
+          "digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        "attempt_writer": "Context Authority selected by BP01",
+        "receipt_writer": "Context Authority selected by BP01",
+        "successor_writer": "Context Authority selected by BP01",
+        "watermark_writer": "Context Authority selected by BP01",
+        "receipt_transaction": "fixture.tx.2",
+        "successor_transaction": "fixture.tx.2",
+        "watermark_transaction": "fixture.tx.2",
+        "outbox_transaction": "fixture.tx.2"
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "wrong-attempt-writer"
+      }
+    },
+    {
+      "id": "inbox-split-watermark",
+      "check": "inbox",
+      "source": "bp04.inbox",
+      "input": {
+        "message": {
+          "id": "fixture.message",
+          "source": {
+            "id": "fixture.action",
+            "revision": "r1",
+            "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "payload_digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+          "destination": "fixture.consumer",
+          "consumer_context": "Context and Workspace"
+        },
+        "result": {
+          "id": "fixture.result",
+          "revision": "r1",
+          "digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        "attempt_writer": "Inbox Reliability Authority",
+        "receipt_writer": "Context Authority selected by BP01",
+        "successor_writer": "Context Authority selected by BP01",
+        "watermark_writer": "Context Authority selected by BP01",
+        "receipt_transaction": "fixture.tx.2",
+        "successor_transaction": "fixture.tx.2",
+        "watermark_transaction": "fixture.tx.other",
+        "outbox_transaction": "fixture.tx.2"
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "split-transaction"
+      }
+    },
+    {
+      "id": "inbox-wrong-digest",
+      "check": "inbox",
+      "source": "bp04.inbox",
+      "input": {
+        "message": {
+          "id": "fixture.message",
+          "source": {
+            "id": "fixture.action",
+            "revision": "r1",
+            "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "payload_digest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+          "destination": "fixture.consumer",
+          "consumer_context": "Context and Workspace"
+        },
+        "result": {
+          "id": "fixture.result",
+          "revision": "r1",
+          "digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        "attempt_writer": "Inbox Reliability Authority",
+        "receipt_writer": "Context Authority selected by BP01",
+        "successor_writer": "Context Authority selected by BP01",
+        "watermark_writer": "Context Authority selected by BP01",
+        "receipt_transaction": "fixture.tx.2",
+        "successor_transaction": "fixture.tx.2",
+        "watermark_transaction": "fixture.tx.2",
+        "outbox_transaction": "fixture.tx.2"
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "message-binding"
+      }
+    },
+    {
+      "id": "audit-local-grouped",
+      "check": "audit",
+      "source": "bp00.audit",
+      "input": {
+        "action": {
+          "id": "fixture.action",
+          "revision": "r1",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "writer": "Audit Append Authority",
+        "placement": "local",
+        "action_transaction": "fixture.tx.1",
+        "audit_transaction": "fixture.tx.1",
+        "record_source": {
+          "id": "fixture.action",
+          "revision": "r1",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "obligation_source": null,
+        "obligation_durable": false,
+        "obligation_transaction": null
+      },
+      "expected": {
+        "outcome": "pass",
+        "value": "audit-binding-consistent"
+      }
+    },
+    {
+      "id": "audit-cross-missing-visible",
+      "check": "audit",
+      "source": "bp00.audit",
+      "input": {
+        "action": {
+          "id": "fixture.action",
+          "revision": "r1",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "writer": "Audit Append Authority",
+        "placement": "cross",
+        "action_transaction": "fixture.tx.1",
+        "audit_transaction": null,
+        "record_source": null,
+        "obligation_source": {
+          "id": "fixture.action",
+          "revision": "r1",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "obligation_durable": true,
+        "obligation_transaction": "fixture.tx.1"
+      },
+      "expected": {
+        "outcome": "pass",
+        "value": "audit-missing-append-visible"
+      }
+    },
+    {
+      "id": "audit-cross-appended",
+      "check": "audit",
+      "source": "bp00.audit",
+      "input": {
+        "action": {
+          "id": "fixture.action",
+          "revision": "r1",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "writer": "Audit Append Authority",
+        "placement": "cross",
+        "action_transaction": "fixture.tx.1",
+        "audit_transaction": "fixture.audit.tx",
+        "record_source": {
+          "id": "fixture.action",
+          "revision": "r1",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "obligation_source": {
+          "id": "fixture.action",
+          "revision": "r1",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "obligation_durable": true,
+        "obligation_transaction": "fixture.tx.1"
+      },
+      "expected": {
+        "outcome": "pass",
+        "value": "audit-binding-consistent"
+      }
+    },
+    {
+      "id": "audit-local-split",
+      "check": "audit",
+      "source": "bp00.audit",
+      "input": {
+        "action": {
+          "id": "fixture.action",
+          "revision": "r1",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "writer": "Audit Append Authority",
+        "placement": "local",
+        "action_transaction": "fixture.tx.1",
+        "audit_transaction": "fixture.audit.tx",
+        "record_source": {
+          "id": "fixture.action",
+          "revision": "r1",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "obligation_source": null,
+        "obligation_durable": false,
+        "obligation_transaction": null
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "audit-local-atomicity"
+      }
+    },
+    {
+      "id": "audit-no-expected-obligation",
+      "check": "audit",
+      "source": "bp00.audit",
+      "input": {
+        "action": {
+          "id": "fixture.action",
+          "revision": "r1",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "writer": "Audit Append Authority",
+        "placement": "cross",
+        "action_transaction": "fixture.tx.1",
+        "audit_transaction": null,
+        "record_source": null,
+        "obligation_source": null,
+        "obligation_durable": true,
+        "obligation_transaction": "fixture.tx.1"
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "expected-audit-unresolved"
+      }
+    },
+    {
+      "id": "audit-best-effort-obligation",
+      "check": "audit",
+      "source": "bp00.audit",
+      "input": {
+        "action": {
+          "id": "fixture.action",
+          "revision": "r1",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "writer": "Audit Append Authority",
+        "placement": "cross",
+        "action_transaction": "fixture.tx.1",
+        "audit_transaction": null,
+        "record_source": null,
+        "obligation_source": {
+          "id": "fixture.action",
+          "revision": "r1",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "obligation_durable": false,
+        "obligation_transaction": "fixture.tx.1"
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "expected-audit-unresolved"
+      }
+    },
+    {
+      "id": "audit-borrowed-action",
+      "check": "audit",
+      "source": "bp00.audit",
+      "input": {
+        "action": {
+          "id": "fixture.action",
+          "revision": "r1",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "writer": "Audit Append Authority",
+        "placement": "local",
+        "action_transaction": "fixture.tx.1",
+        "audit_transaction": "fixture.tx.1",
+        "record_source": {
+          "id": "fixture.lineage",
+          "revision": "r1",
+          "digest": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+        },
+        "obligation_source": null,
+        "obligation_durable": false,
+        "obligation_transaction": null
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "audit-source"
+      }
+    },
+    {
+      "id": "recording-bound-complete",
+      "check": "recording",
+      "source": "bp00.recording",
+      "input": {
+        "recording": {
+          "id": "fixture.recording",
+          "cut_id": "fixture.cut",
+          "present": true,
+          "integrity_digest": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+          "classification": "fixture.restricted",
+          "transform": "fixture.transform.v1",
+          "transform_available": true,
+          "gaps": [],
+          "duplicates": [
+            "fixture.segment.duplicate"
+          ]
+        },
+        "writer": "Recording Append Authority",
+        "source_cut": {
+          "id": "fixture.cut",
+          "sources": [
+            {
+              "id": "fixture.action",
+              "revision": "r1",
+              "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            },
+            {
+              "id": "fixture.lineage",
+              "revision": "r1",
+              "digest": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+            }
+          ],
+          "watermark": "fixture.watermark.1"
+        },
+        "claim_complete": true,
+        "regenerate": false
+      },
+      "expected": {
+        "outcome": "pass",
+        "value": "recording-bindings-preserved"
+      }
+    },
+    {
+      "id": "recording-explicit-partial",
+      "check": "recording",
+      "source": "bp00.recording",
+      "input": {
+        "recording": {
+          "id": "fixture.partial",
+          "cut_id": "fixture.cut",
+          "present": true,
+          "integrity_digest": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+          "classification": "fixture.restricted",
+          "transform": "fixture.transform.v1",
+          "transform_available": true,
+          "gaps": [
+            "fixture.missing-segment"
+          ],
+          "duplicates": [
+            "fixture.segment.duplicate"
+          ]
+        },
+        "writer": "Recording Append Authority",
+        "source_cut": {
+          "id": "fixture.cut",
+          "sources": [
+            {
+              "id": "fixture.action",
+              "revision": "r1",
+              "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            },
+            {
+              "id": "fixture.lineage",
+              "revision": "r1",
+              "digest": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+            }
+          ],
+          "watermark": "fixture.watermark.1"
+        },
+        "claim_complete": false,
+        "regenerate": false
+      },
+      "expected": {
+        "outcome": "pass",
+        "value": "recording-bindings-preserved"
+      }
+    },
+    {
+      "id": "recording-explicit-unavailable",
+      "check": "recording",
+      "source": "bp00.recording",
+      "input": {
+        "recording": {
+          "id": "fixture.unavailable",
+          "cut_id": "fixture.cut",
+          "present": false,
+          "integrity_digest": null,
+          "classification": "fixture.restricted",
+          "transform": "fixture.transform.v1",
+          "transform_available": true,
+          "gaps": [
+            "fixture.export-unavailable"
+          ],
+          "duplicates": [
+            "fixture.segment.duplicate"
+          ]
+        },
+        "writer": "Recording Append Authority",
+        "source_cut": {
+          "id": "fixture.cut",
+          "sources": [
+            {
+              "id": "fixture.action",
+              "revision": "r1",
+              "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            },
+            {
+              "id": "fixture.lineage",
+              "revision": "r1",
+              "digest": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+            }
+          ],
+          "watermark": "fixture.watermark.1"
+        },
+        "claim_complete": false,
+        "regenerate": false
+      },
+      "expected": {
+        "outcome": "pass",
+        "value": "recording-bindings-preserved"
+      }
+    },
+    {
+      "id": "recording-regeneration-inputs",
+      "check": "recording",
+      "source": "bp00.recording",
+      "input": {
+        "recording": {
+          "id": "fixture.recording",
+          "cut_id": "fixture.cut",
+          "present": true,
+          "integrity_digest": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+          "classification": "fixture.restricted",
+          "transform": "fixture.transform.v1",
+          "transform_available": true,
+          "gaps": [],
+          "duplicates": [
+            "fixture.segment.duplicate"
+          ]
+        },
+        "writer": "Recording Append Authority",
+        "source_cut": {
+          "id": "fixture.cut",
+          "sources": [
+            {
+              "id": "fixture.action",
+              "revision": "r1",
+              "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            },
+            {
+              "id": "fixture.lineage",
+              "revision": "r1",
+              "digest": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+            }
+          ],
+          "watermark": "fixture.watermark.1"
+        },
+        "claim_complete": true,
+        "regenerate": true
+      },
+      "expected": {
+        "outcome": "pass",
+        "value": "recording-bindings-preserved"
+      }
+    },
+    {
+      "id": "recording-hides-gap",
+      "check": "recording",
+      "source": "bp00.recording",
+      "input": {
+        "recording": {
+          "id": "fixture.partial",
+          "cut_id": "fixture.cut",
+          "present": true,
+          "integrity_digest": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+          "classification": "fixture.restricted",
+          "transform": "fixture.transform.v1",
+          "transform_available": true,
+          "gaps": [
+            "fixture.missing-segment"
+          ],
+          "duplicates": [
+            "fixture.segment.duplicate"
+          ]
+        },
+        "writer": "Recording Append Authority",
+        "source_cut": {
+          "id": "fixture.cut",
+          "sources": [
+            {
+              "id": "fixture.action",
+              "revision": "r1",
+              "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            },
+            {
+              "id": "fixture.lineage",
+              "revision": "r1",
+              "digest": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+            }
+          ],
+          "watermark": "fixture.watermark.1"
+        },
+        "claim_complete": true,
+        "regenerate": false
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "recording-incomplete"
+      }
+    },
+    {
+      "id": "recording-rewrites-gap",
+      "check": "recording",
+      "source": "bp00.recording",
+      "input": {
+        "recording": {
+          "id": "fixture.partial",
+          "cut_id": "fixture.cut",
+          "present": true,
+          "integrity_digest": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+          "classification": "fixture.restricted",
+          "transform": "fixture.transform.v1",
+          "transform_available": true,
+          "gaps": [],
+          "duplicates": [
+            "fixture.segment.duplicate"
+          ]
+        },
+        "writer": "Recording Append Authority",
+        "source_cut": {
+          "id": "fixture.cut",
+          "sources": [
+            {
+              "id": "fixture.action",
+              "revision": "r1",
+              "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            },
+            {
+              "id": "fixture.lineage",
+              "revision": "r1",
+              "digest": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+            }
+          ],
+          "watermark": "fixture.watermark.1"
+        },
+        "claim_complete": true,
+        "regenerate": false
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "recording-binding"
+      }
+    },
+    {
+      "id": "recording-missing-source-regeneration",
+      "check": "recording",
+      "source": "bp00.recording",
+      "input": {
+        "recording": {
+          "id": "fixture.lost",
+          "cut_id": "fixture.lost-cut",
+          "present": true,
+          "integrity_digest": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+          "classification": "fixture.restricted",
+          "transform": "fixture.transform.v1",
+          "transform_available": true,
+          "gaps": [],
+          "duplicates": [
+            "fixture.segment.duplicate"
+          ]
+        },
+        "writer": "Recording Append Authority",
+        "source_cut": {
+          "id": "fixture.lost-cut",
+          "sources": [
+            {
+              "id": "fixture.action",
+              "revision": "r1",
+              "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            },
+            {
+              "id": "fixture.deleted",
+              "revision": "r1",
+              "digest": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+            }
+          ],
+          "watermark": "fixture.watermark.2"
+        },
+        "claim_complete": true,
+        "regenerate": true
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "regeneration-unresolved"
+      }
+    },
+    {
+      "id": "recording-missing-transform-regeneration",
+      "check": "recording",
+      "source": "bp00.recording",
+      "input": {
+        "recording": {
+          "id": "fixture.no-transform",
+          "cut_id": "fixture.cut",
+          "present": true,
+          "integrity_digest": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+          "classification": "fixture.restricted",
+          "transform": "fixture.transform.v1",
+          "transform_available": false,
+          "gaps": [],
+          "duplicates": [
+            "fixture.segment.duplicate"
+          ]
+        },
+        "writer": "Recording Append Authority",
+        "source_cut": {
+          "id": "fixture.cut",
+          "sources": [
+            {
+              "id": "fixture.action",
+              "revision": "r1",
+              "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            },
+            {
+              "id": "fixture.lineage",
+              "revision": "r1",
+              "digest": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+            }
+          ],
+          "watermark": "fixture.watermark.1"
+        },
+        "claim_complete": true,
+        "regenerate": true
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "regeneration-unresolved"
+      }
+    },
+    {
+      "id": "event-source-stream-bound",
+      "check": "event",
+      "source": "bp04.events",
+      "input": {
+        "event": {
+          "id": "fixture.event",
+          "cut_id": "fixture.cut",
+          "stream": "fixture.stream",
+          "cursor": "fixture.cursor.1",
+          "payload_digest": "sha256:3333333333333333333333333333333333333333333333333333333333333333",
+          "retention_policy": "fixture.retention.v1",
+          "projection_version": "fixture.event.v1",
+          "gaps": [],
+          "duplicates": [
+            "fixture.message.duplicate"
+          ],
+          "reordered": true,
+          "replayed": true
+        },
+        "writer": "Platform Event and Operability Authority",
+        "source_cut": {
+          "id": "fixture.cut",
+          "sources": [
+            {
+              "id": "fixture.action",
+              "revision": "r1",
+              "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            },
+            {
+              "id": "fixture.lineage",
+              "revision": "r1",
+              "digest": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+            }
+          ],
+          "watermark": "fixture.watermark.1"
+        },
+        "ordering_scope": "fixture.stream",
+        "claim_source_state": false,
+        "claim_gap_free": true
+      },
+      "expected": {
+        "outcome": "pass",
+        "value": "event-bindings-preserved"
+      }
+    },
+    {
+      "id": "event-explicit-gap",
+      "check": "event",
+      "source": "bp04.events",
+      "input": {
+        "event": {
+          "id": "fixture.gap-event",
+          "cut_id": "fixture.cut",
+          "stream": "fixture.stream",
+          "cursor": "fixture.cursor.1",
+          "payload_digest": "sha256:3333333333333333333333333333333333333333333333333333333333333333",
+          "retention_policy": "fixture.retention.v1",
+          "projection_version": "fixture.event.v1",
+          "gaps": [
+            "fixture.event-gap"
+          ],
+          "duplicates": [
+            "fixture.message.duplicate"
+          ],
+          "reordered": true,
+          "replayed": true
+        },
+        "writer": "Platform Event and Operability Authority",
+        "source_cut": {
+          "id": "fixture.cut",
+          "sources": [
+            {
+              "id": "fixture.action",
+              "revision": "r1",
+              "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            },
+            {
+              "id": "fixture.lineage",
+              "revision": "r1",
+              "digest": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+            }
+          ],
+          "watermark": "fixture.watermark.1"
+        },
+        "ordering_scope": "fixture.stream",
+        "claim_source_state": false,
+        "claim_gap_free": false
+      },
+      "expected": {
+        "outcome": "pass",
+        "value": "event-bindings-preserved"
+      }
+    },
+    {
+      "id": "event-global-order",
+      "check": "event",
+      "source": "bp04.events",
+      "input": {
+        "event": {
+          "id": "fixture.event",
+          "cut_id": "fixture.cut",
+          "stream": "fixture.stream",
+          "cursor": "fixture.cursor.1",
+          "payload_digest": "sha256:3333333333333333333333333333333333333333333333333333333333333333",
+          "retention_policy": "fixture.retention.v1",
+          "projection_version": "fixture.event.v1",
+          "gaps": [],
+          "duplicates": [
+            "fixture.message.duplicate"
+          ],
+          "reordered": true,
+          "replayed": true
+        },
+        "writer": "Platform Event and Operability Authority",
+        "source_cut": {
+          "id": "fixture.cut",
+          "sources": [
+            {
+              "id": "fixture.action",
+              "revision": "r1",
+              "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            },
+            {
+              "id": "fixture.lineage",
+              "revision": "r1",
+              "digest": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+            }
+          ],
+          "watermark": "fixture.watermark.1"
+        },
+        "ordering_scope": "global",
+        "claim_source_state": false,
+        "claim_gap_free": true
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "stream-order-scope"
+      }
+    },
+    {
+      "id": "event-creates-source",
+      "check": "event",
+      "source": "bp04.events",
+      "input": {
+        "event": {
+          "id": "fixture.event",
+          "cut_id": "fixture.cut",
+          "stream": "fixture.stream",
+          "cursor": "fixture.cursor.1",
+          "payload_digest": "sha256:3333333333333333333333333333333333333333333333333333333333333333",
+          "retention_policy": "fixture.retention.v1",
+          "projection_version": "fixture.event.v1",
+          "gaps": [],
+          "duplicates": [
+            "fixture.message.duplicate"
+          ],
+          "reordered": true,
+          "replayed": true
+        },
+        "writer": "Platform Event and Operability Authority",
+        "source_cut": {
+          "id": "fixture.cut",
+          "sources": [
+            {
+              "id": "fixture.action",
+              "revision": "r1",
+              "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            },
+            {
+              "id": "fixture.lineage",
+              "revision": "r1",
+              "digest": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+            }
+          ],
+          "watermark": "fixture.watermark.1"
+        },
+        "ordering_scope": "fixture.stream",
+        "claim_source_state": true,
+        "claim_gap_free": true
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "event-not-state"
+      }
+    },
+    {
+      "id": "event-hides-gap",
+      "check": "event",
+      "source": "bp04.events",
+      "input": {
+        "event": {
+          "id": "fixture.gap-event",
+          "cut_id": "fixture.cut",
+          "stream": "fixture.stream",
+          "cursor": "fixture.cursor.1",
+          "payload_digest": "sha256:3333333333333333333333333333333333333333333333333333333333333333",
+          "retention_policy": "fixture.retention.v1",
+          "projection_version": "fixture.event.v1",
+          "gaps": [
+            "fixture.event-gap"
+          ],
+          "duplicates": [
+            "fixture.message.duplicate"
+          ],
+          "reordered": true,
+          "replayed": true
+        },
+        "writer": "Platform Event and Operability Authority",
+        "source_cut": {
+          "id": "fixture.cut",
+          "sources": [
+            {
+              "id": "fixture.action",
+              "revision": "r1",
+              "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            },
+            {
+              "id": "fixture.lineage",
+              "revision": "r1",
+              "digest": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+            }
+          ],
+          "watermark": "fixture.watermark.1"
+        },
+        "ordering_scope": "fixture.stream",
+        "claim_source_state": false,
+        "claim_gap_free": true
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "event-gap-hidden"
+      }
+    },
+    {
+      "id": "event-replaces-cursor",
+      "check": "event",
+      "source": "bp04.events",
+      "input": {
+        "event": {
+          "id": "fixture.event",
+          "cut_id": "fixture.cut",
+          "stream": "fixture.stream",
+          "cursor": "fixture.new.cursor",
+          "payload_digest": "sha256:3333333333333333333333333333333333333333333333333333333333333333",
+          "retention_policy": "fixture.retention.v1",
+          "projection_version": "fixture.event.v1",
+          "gaps": [],
+          "duplicates": [
+            "fixture.message.duplicate"
+          ],
+          "reordered": true,
+          "replayed": true
+        },
+        "writer": "Platform Event and Operability Authority",
+        "source_cut": {
+          "id": "fixture.cut",
+          "sources": [
+            {
+              "id": "fixture.action",
+              "revision": "r1",
+              "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            },
+            {
+              "id": "fixture.lineage",
+              "revision": "r1",
+              "digest": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+            }
+          ],
+          "watermark": "fixture.watermark.1"
+        },
+        "ordering_scope": "fixture.stream",
+        "claim_source_state": false,
+        "claim_gap_free": true
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "event-binding"
+      }
+    },
+    {
+      "id": "recording_overrides_execution",
+      "check": "probe",
+      "source": "bp00.layers",
+      "input": {
+        "kind": "recording_overrides_execution"
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "observation-not-state"
+      }
+    },
+    {
+      "id": "telemetry_finalizes_possibly_dispatched",
+      "check": "probe",
+      "source": "bp00.layers",
+      "input": {
+        "kind": "telemetry_finalizes_possibly_dispatched"
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "unresolved-not-zero"
+      }
+    },
+    {
+      "id": "audit_after_image_creates_state",
+      "check": "probe",
+      "source": "bp00.layers",
+      "input": {
+        "kind": "audit_after_image_creates_state"
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "audit-not-state"
+      }
+    },
+    {
+      "id": "revoked_projection_restores_authority",
+      "check": "probe",
+      "source": "bp00.layers",
+      "input": {
+        "kind": "revoked_projection_restores_authority"
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "projection-not-authority"
+      }
+    },
+    {
+      "id": "provider_observation_writes_state",
+      "check": "probe",
+      "source": "bp00.writers",
+      "input": {
+        "kind": "provider_observation_writes_state"
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "observation-not-state"
+      }
+    },
+    {
+      "id": "gateway_owns_decision",
+      "check": "probe",
+      "source": "bp00.writers",
+      "input": {
+        "kind": "gateway_owns_decision"
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "enforcer-not-owner"
+      }
+    },
+    {
+      "id": "reconciler_owns_decision",
+      "check": "probe",
+      "source": "bp00.writers",
+      "input": {
+        "kind": "reconciler_owns_decision"
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "reconciler-not-owner"
+      }
+    },
+    {
+      "id": "timeout_means_not_dispatched",
+      "check": "probe",
+      "source": "bp00.failures",
+      "input": {
+        "kind": "timeout_means_not_dispatched"
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "unknown-not-safe-retry"
+      }
+    },
+    {
+      "id": "artifact_exists_means_deliverable",
+      "check": "probe",
+      "source": "bp00.failures",
+      "input": {
+        "kind": "artifact_exists_means_deliverable"
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "storage-not-eligibility"
+      }
+    },
+    {
+      "id": "telemetry_export_failure_changes_state",
+      "check": "probe",
+      "source": "bp04.telemetry",
+      "input": {
+        "kind": "telemetry_export_failure_changes_state"
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "export-not-state"
+      }
+    },
+    {
+      "id": "partial_recording_changes_state",
+      "check": "probe",
+      "source": "bp00.layers",
+      "input": {
+        "kind": "partial_recording_changes_state"
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "observation-not-state"
+      }
+    },
+    {
+      "id": "delete_one_layer_completes_all",
+      "check": "probe",
+      "source": "bp03.retention",
+      "input": {
+        "kind": "delete_one_layer_completes_all"
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "incomplete-copy-coverage"
+      }
+    },
+    {
+      "id": "digest_retained_forever",
+      "check": "probe",
+      "source": "bp03.retention",
+      "input": {
+        "kind": "digest_retained_forever"
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "retention-requires-policy"
+      }
+    },
+    {
+      "id": "absence_proves_deletion",
+      "check": "probe",
+      "source": "bp03.retention",
+      "input": {
+        "kind": "absence_proves_deletion"
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "absence-not-completion"
+      }
+    },
+    {
+      "id": "retention_not_required_authorizes_deletion",
+      "check": "probe",
+      "source": "bp03.retention",
+      "input": {
+        "kind": "retention_not_required_authorizes_deletion"
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "retention-not-authorization"
+      }
+    },
+    {
+      "id": "audit-cross-obligation-split",
+      "check": "audit",
+      "source": "bp00.audit",
+      "input": {
+        "action": {
+          "id": "fixture.action",
+          "revision": "r1",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "writer": "Audit Append Authority",
+        "placement": "cross",
+        "action_transaction": "fixture.tx.1",
+        "audit_transaction": null,
+        "record_source": null,
+        "obligation_source": {
+          "id": "fixture.action",
+          "revision": "r1",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "obligation_durable": true,
+        "obligation_transaction": "fixture.other.tx"
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "audit-obligation-split"
+      }
+    },
+    {
+      "id": "audit-cross-append-in-action",
+      "check": "audit",
+      "source": "bp00.audit",
+      "input": {
+        "action": {
+          "id": "fixture.action",
+          "revision": "r1",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "writer": "Audit Append Authority",
+        "placement": "cross",
+        "action_transaction": "fixture.tx.1",
+        "audit_transaction": "fixture.tx.1",
+        "record_source": {
+          "id": "fixture.action",
+          "revision": "r1",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "obligation_source": {
+          "id": "fixture.action",
+          "revision": "r1",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "obligation_durable": true,
+        "obligation_transaction": "fixture.tx.1"
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "audit-cross-transaction"
+      }
+    },
+    {
+      "id": "publication-digest-trailing-newline",
+      "check": "publication",
+      "source": "bp04.publication",
+      "input": {
+        "source": {
+          "id": "fixture.action",
+          "revision": "r1",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n"
+        },
+        "outbox_source": {
+          "id": "fixture.action",
+          "revision": "r1",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "source_writer": "Execution Authority",
+        "outbox_writer": "Execution Authority",
+        "source_transaction": "fixture.tx.1",
+        "outbox_transaction": "fixture.tx.1"
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "shape",
+        "code": "schema"
+      }
+    }
+  ]
+}

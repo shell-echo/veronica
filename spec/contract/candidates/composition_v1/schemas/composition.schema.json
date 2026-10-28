@@ -1,0 +1,638 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:veronica:ct04:unissued:composition",
+  "$defs": {
+    "ref": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "minLength": 71,
+          "maxLength": 71
+        }
+      },
+      "required": [
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "source": {
+      "type": "object",
+      "properties": {
+        "ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "context": {
+          "enum": [
+            "Lineage and Identity",
+            "Execution",
+            "Context and Workspace"
+          ]
+        },
+        "available": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "ref",
+        "context",
+        "available"
+      ],
+      "additionalProperties": false
+    },
+    "message": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source": {
+          "$ref": "#/$defs/ref"
+        },
+        "payload_digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "minLength": 71,
+          "maxLength": 71
+        },
+        "destination": {
+          "type": "string",
+          "minLength": 1
+        },
+        "consumer_context": {
+          "enum": [
+            "Lineage and Identity",
+            "Execution",
+            "Context and Workspace"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "source",
+        "payload_digest",
+        "destination",
+        "consumer_context"
+      ],
+      "additionalProperties": false
+    },
+    "receipt": {
+      "type": "object",
+      "properties": {
+        "message_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "payload_digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "minLength": 71,
+          "maxLength": 71
+        },
+        "result": {
+          "$ref": "#/$defs/ref"
+        }
+      },
+      "required": [
+        "message_id",
+        "payload_digest",
+        "result"
+      ],
+      "additionalProperties": false
+    },
+    "cut": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "minItems": 1
+        },
+        "watermark": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "id",
+        "sources",
+        "watermark"
+      ],
+      "additionalProperties": false
+    },
+    "recording_decl": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "cut_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "present": {
+          "type": "boolean"
+        },
+        "integrity_digest": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$",
+              "minLength": 71,
+              "maxLength": 71
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "classification": {
+          "type": "string",
+          "minLength": 1
+        },
+        "transform": {
+          "type": "string",
+          "minLength": 1
+        },
+        "transform_available": {
+          "type": "boolean"
+        },
+        "gaps": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "duplicates": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "id",
+        "cut_id",
+        "present",
+        "integrity_digest",
+        "classification",
+        "transform",
+        "transform_available",
+        "gaps",
+        "duplicates"
+      ],
+      "additionalProperties": false
+    },
+    "event_decl": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "cut_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "stream": {
+          "type": "string",
+          "minLength": 1
+        },
+        "cursor": {
+          "type": "string",
+          "minLength": 1
+        },
+        "payload_digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "minLength": 71,
+          "maxLength": 71
+        },
+        "retention_policy": {
+          "type": "string",
+          "minLength": 1
+        },
+        "projection_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "gaps": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "duplicates": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "reordered": {
+          "type": "boolean"
+        },
+        "replayed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "cut_id",
+        "stream",
+        "cursor",
+        "payload_digest",
+        "retention_policy",
+        "projection_version",
+        "gaps",
+        "duplicates",
+        "reordered",
+        "replayed"
+      ],
+      "additionalProperties": false
+    },
+    "rule": {
+      "type": "object",
+      "properties": {
+        "table": {
+          "enum": [
+            "owners",
+            "patterns",
+            "failures",
+            "layers",
+            "negative_layers"
+          ]
+        },
+        "key": {
+          "type": "string",
+          "minLength": 1
+        },
+        "row": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "table",
+        "key",
+        "row"
+      ],
+      "additionalProperties": false
+    },
+    "publication": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/ref"
+        },
+        "outbox_source": {
+          "$ref": "#/$defs/ref"
+        },
+        "source_writer": {
+          "type": "string",
+          "minLength": 1
+        },
+        "outbox_writer": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_transaction": {
+          "type": "string",
+          "minLength": 1
+        },
+        "outbox_transaction": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "source",
+        "outbox_source",
+        "source_writer",
+        "outbox_writer",
+        "source_transaction",
+        "outbox_transaction"
+      ],
+      "additionalProperties": false
+    },
+    "inbox": {
+      "type": "object",
+      "properties": {
+        "message": {
+          "$ref": "#/$defs/message"
+        },
+        "result": {
+          "$ref": "#/$defs/ref"
+        },
+        "attempt_writer": {
+          "type": "string",
+          "minLength": 1
+        },
+        "receipt_writer": {
+          "type": "string",
+          "minLength": 1
+        },
+        "successor_writer": {
+          "type": "string",
+          "minLength": 1
+        },
+        "watermark_writer": {
+          "type": "string",
+          "minLength": 1
+        },
+        "receipt_transaction": {
+          "type": "string",
+          "minLength": 1
+        },
+        "successor_transaction": {
+          "type": "string",
+          "minLength": 1
+        },
+        "watermark_transaction": {
+          "type": "string",
+          "minLength": 1
+        },
+        "outbox_transaction": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "message",
+        "result",
+        "attempt_writer",
+        "receipt_writer",
+        "successor_writer",
+        "watermark_writer",
+        "receipt_transaction",
+        "successor_transaction",
+        "watermark_transaction",
+        "outbox_transaction"
+      ],
+      "additionalProperties": false
+    },
+    "audit": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "$ref": "#/$defs/ref"
+        },
+        "writer": {
+          "type": "string",
+          "minLength": 1
+        },
+        "placement": {
+          "enum": [
+            "local",
+            "cross"
+          ]
+        },
+        "action_transaction": {
+          "type": "string",
+          "minLength": 1
+        },
+        "audit_transaction": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "record_source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "obligation_source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "obligation_durable": {
+          "type": "boolean"
+        },
+        "obligation_transaction": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "action",
+        "writer",
+        "placement",
+        "action_transaction",
+        "audit_transaction",
+        "record_source",
+        "obligation_source",
+        "obligation_durable",
+        "obligation_transaction"
+      ],
+      "additionalProperties": false
+    },
+    "recording": {
+      "type": "object",
+      "properties": {
+        "recording": {
+          "$ref": "#/$defs/recording_decl"
+        },
+        "writer": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_cut": {
+          "$ref": "#/$defs/cut"
+        },
+        "claim_complete": {
+          "type": "boolean"
+        },
+        "regenerate": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "recording",
+        "writer",
+        "source_cut",
+        "claim_complete",
+        "regenerate"
+      ],
+      "additionalProperties": false
+    },
+    "event": {
+      "type": "object",
+      "properties": {
+        "event": {
+          "$ref": "#/$defs/event_decl"
+        },
+        "writer": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_cut": {
+          "$ref": "#/$defs/cut"
+        },
+        "ordering_scope": {
+          "type": "string",
+          "minLength": 1
+        },
+        "claim_source_state": {
+          "type": "boolean"
+        },
+        "claim_gap_free": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "event",
+        "writer",
+        "source_cut",
+        "ordering_scope",
+        "claim_source_state",
+        "claim_gap_free"
+      ],
+      "additionalProperties": false
+    },
+    "probe": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "recording_overrides_execution",
+            "telemetry_finalizes_possibly_dispatched",
+            "audit_after_image_creates_state",
+            "revoked_projection_restores_authority",
+            "provider_observation_writes_state",
+            "gateway_owns_decision",
+            "reconciler_owns_decision",
+            "timeout_means_not_dispatched",
+            "artifact_exists_means_deliverable",
+            "telemetry_export_failure_changes_state",
+            "partial_recording_changes_state",
+            "delete_one_layer_completes_all",
+            "digest_retained_forever",
+            "absence_proves_deletion",
+            "retention_not_required_authorizes_deletion"
+          ]
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "type": "object",
+  "properties": {
+    "sources": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/source"
+      },
+      "minItems": 1
+    },
+    "messages": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/message"
+      },
+      "minItems": 0
+    },
+    "receipts": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/receipt"
+      },
+      "minItems": 0
+    },
+    "cuts": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/cut"
+      },
+      "minItems": 0
+    },
+    "recordings": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/recording_decl"
+      },
+      "minItems": 0
+    },
+    "events": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/event_decl"
+      },
+      "minItems": 0
+    }
+  },
+  "required": [
+    "sources",
+    "messages",
+    "receipts",
+    "cuts",
+    "recordings",
+    "events"
+  ],
+  "additionalProperties": false
+}

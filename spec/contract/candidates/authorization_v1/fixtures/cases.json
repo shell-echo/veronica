@@ -1,0 +1,19 @@
+{
+  "profile": "ct15-protected-synthetic-inputs",
+  "cases": [
+    "exact-chain-and-consumption",
+    "child-is-strict-subset",
+    "all-grant-dimensions-contract",
+    "all-operation-dimensions-contract",
+    "missing-commercial-limits-not-wildcard",
+    "revocation-stops-new-consumption",
+    "content-and-eligibility-not-final-permission",
+    "approval-and-credential-owner-boundaries",
+    "grant-policy-owner-boundaries",
+    "revocation-policy-owner-boundaries",
+    "current-policy-and-input-drift",
+    "historical-replay-is-not-dispatch",
+    "hidden-newer-and-conflict-omission",
+    "negative-successor-blocks-old-positive"
+  ]
+}

@@ -1,0 +1,106 @@
+{
+  "cases": [
+    {
+      "test": "test_all_five_role_denials_and_no_export_fail_before_observe"
+    },
+    {
+      "test": "test_backend_failure_timeout_and_no_wire_authority"
+    },
+    {
+      "test": "test_classification_successor_invalidates_other_item_and_rollback"
+    },
+    {
+      "test": "test_clock_domain_mismatch_retains_unknown_duration"
+    },
+    {
+      "test": "test_correlation_cycle_and_cross_workorder_rejected"
+    },
+    {
+      "test": "test_declared_boundaries_and_optional_model_attributes"
+    },
+    {
+      "test": "test_disabled_or_no_export_policy_denies_and_no_propagation_is_exact"
+    },
+    {
+      "test": "test_external_ids_are_optional_and_not_identity"
+    },
+    {
+      "test": "test_five_role_closure_digest_scope_and_shared_binding"
+    },
+    {
+      "test": "test_guard_revision_and_route_binding_rejected_atomically"
+    },
+    {
+      "test": "test_guard_same_revision_rebinding_and_wrong_predecessor"
+    },
+    {
+      "test": "test_historical_export_replay_never_requeues_or_reissues"
+    },
+    {
+      "test": "test_history_recovery_and_typed_state_tamper"
+    },
+    {
+      "test": "test_idempotent_observation_and_conflicting_payload"
+    },
+    {
+      "test": "test_late_negative_role_invalidates_queue_and_export"
+    },
+    {
+      "test": "test_local_clock_rollback_and_expected_head_reject_atomically"
+    },
+    {
+      "test": "test_missing_classification_and_redaction_field_mismatch"
+    },
+    {
+      "test": "test_parent_context_need_not_have_observation"
+    },
+    {
+      "test": "test_policy_exact_replay_does_not_issue_second_successor"
+    },
+    {
+      "test": "test_policy_successor_cas_and_queue_invalidation"
+    },
+    {
+      "test": "test_precommit_and_response_loss_are_atomic"
+    },
+    {
+      "test": "test_projection_metadata_and_fields_bound_before_queue"
+    },
+    {
+      "test": "test_real_usage_is_read_only_and_export_is_attempt_only"
+    },
+    {
+      "test": "test_real_usage_pending_no_entry_and_tampered_owner_rejected"
+    },
+    {
+      "test": "test_real_usage_projection_drift_and_reported_disagreement_are_diagnostic"
+    },
+    {
+      "test": "test_retention_expiry_and_guard_expiry_drop_queue"
+    },
+    {
+      "test": "test_revocation_does_not_make_historical_replay_a_fresh_export"
+    },
+    {
+      "test": "test_same_clock_other_epoch_or_negative_tick_has_no_duration"
+    },
+    {
+      "test": "test_sampling_and_queue_saturation_do_not_change_usage"
+    },
+    {
+      "test": "test_stream_local_sequences_and_second_producer"
+    },
+    {
+      "test": "test_strict_terminal_patterns_reject_newlines"
+    },
+    {
+      "test": "test_two_actual_applied_usage_entries_keep_dimensions_separate"
+    },
+    {
+      "test": "test_wrong_source_cut_and_old_guard_refs_cannot_export"
+    },
+    {
+      "test": "test_wrong_stream_producer_cannot_observe"
+    }
+  ]
+}

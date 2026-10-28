@@ -1,0 +1,158 @@
+{
+  "baseline": {
+    "baseline_id": "f5-t6-baseline-v1",
+    "files": [
+      "README.md",
+      "CANDIDATES.md",
+      "LOCKS.json",
+      "t6_reducer.py",
+      "verify_t6_baseline.py",
+      "tests/test_t6_reducer.py"
+    ],
+    "locks_digest": "sha256:abf32460e185ed0a736a5754092825a232c82b6ecf9b377001b7c909da5c2abe"
+  },
+  "blueprint": {
+    "digest": "sha256:b42b15fbba5f3e8a8e61406b98ebe845b055bd46ad692d480d6093c9ac4e7607",
+    "record_digest": "sha256:c54b6270919c9a066090a1d55e402890234fb3a6a6c08fe2b34a6b40f9f95332",
+    "record_id": "acc91327-c65a-45dd-a99b-c8e9f7ce74d0",
+    "revision": "veronica-blueprint-kernel-v1-revision-0024"
+  },
+  "candidates": {
+    "apple-container": "apple-container-unavailable-local-v1",
+    "boxlite": "boxlite-unavailable-local-v1",
+    "docker-desktop": "docker-desktop-4.87.0-local-v1",
+    "t6-reference-harness": "t6-reference-harness-v1"
+  },
+  "content_digests": {
+    "README.md": "sha256:4cfc75ec4f4c8a730e2d4bade376ac4e1f380cac6a305aedc3bcaf9f754033e7",
+    "reference_harness.py": "sha256:e3e4fa637cb5586c965ac7d935953001d7d4cd00cc698ec2ded5a585ff24affb",
+    "run_f5.py": "sha256:e2b7f4294737d67f966faeb72b041c4e7e2f4349c22f73d8ec62fa27ba3fbb15",
+    "tests/test_f5.py": "sha256:1f8465b6acf94719d68b4d06acd48467233cc80aa392adff0623ed808470225e",
+    "verify_candidate.py": "sha256:f6518c5c091aec45daa87c751b64a0be8f8b4c077f9abd621ea73917ade9f133"
+  },
+  "dependencies": {
+    "apple_container": {
+      "install_policy": "forbidden",
+      "probed_paths": [
+        "/usr/local/bin/container",
+        "/opt/homebrew/bin/container",
+        "/Applications/container.app"
+      ],
+      "state": "unavailable"
+    },
+    "boxlite": {
+      "install_policy": "forbidden",
+      "probed_paths": [
+        "/usr/local/bin/boxlite",
+        "/opt/homebrew/bin/boxlite",
+        "/Applications/BoxLite.app"
+      ],
+      "state": "unavailable"
+    },
+    "docker_desktop": {
+      "app_info_path": "/Applications/Docker.app/Contents/Info.plist",
+      "app_info_sha256": "c248440cddb2e814946cb89254d1c01c58d9bee26d26123df9c57c211af7be24",
+      "app_info_size": 2708,
+      "build": "236836",
+      "cdhash": "d4a753ddc1a9cd1b8d78c0192c33a05d4cde822fcda7a054321ede8f01ea6a40",
+      "cli_path": "/Applications/Docker.app/Contents/Resources/bin/docker",
+      "cli_sha256": "a6822407e207ff0b687419ccbe55700ffbf389d77de58ef625b3b1790d88747c",
+      "cli_size": 41522608,
+      "client_version": "29.7.2",
+      "git_commit": "31556ab3af49f71a5dfef5c0fad4573c4759bebf",
+      "server_version": "29.7.2",
+      "team_identifier": "9BNSXJN65R",
+      "version": "4.87.0"
+    },
+    "image": {
+      "digest": "sha256:fd791d74b68913cbb027c6546007b3f0d3bc45125f797758156952bc2d6daf40",
+      "network_use": "none",
+      "platform": "linux/arm64/v8",
+      "pull_policy": "never",
+      "reference": "docker.io/library/alpine@sha256:fd791d74b68913cbb027c6546007b3f0d3bc45125f797758156952bc2d6daf40",
+      "source": "docker-official-image"
+    },
+    "python": {
+      "cdhash": "01f9566bbbf6c1e4210ad0b6802acfcb7dd76165def0df689a6317d21716b286",
+      "identifier": "com.apple.python3",
+      "path": "/Applications/Xcode.app/Contents/Developer/Library/Frameworks/Python3.framework/Versions/3.9/bin/python3.9",
+      "sha256": "dff595035109e19c43c4b3e73ee08b5f4651e719f25f8b4713f819d28964dc19",
+      "size": 102352,
+      "support_state": "end-of-life-research-only",
+      "team_identifier": "59GAB85EFG",
+      "version": "3.9.6"
+    }
+  },
+  "files": [
+    "README.md",
+    "LOCKS.json",
+    "reference_harness.py",
+    "run_f5.py",
+    "verify_candidate.py",
+    "tests/test_f5.py"
+  ],
+  "limits": {
+    "cleanup_reserve_seconds": 120,
+    "command_timeout_seconds": 15,
+    "cpus": "0.5",
+    "create_child_timeout_seconds": 45,
+    "experiment_budget_seconds": 240,
+    "memory": "128m",
+    "pids": 32,
+    "process_exception_term_grace_milliseconds": 100,
+    "process_termination_reserve_seconds": 2,
+    "recovery_child_timeout_seconds": 90,
+    "runs_per_candidate": 3,
+    "scratch_cleanup_timeout_seconds": 30,
+    "stream_limit_bytes": 65536,
+    "synthetic_destroy_timeout_milliseconds": 200,
+    "tmpfs": "16m",
+    "workload_timeout_seconds": 60
+  },
+  "plan_id": "f5-sandbox-technical-correction-r4",
+  "predecessor": {
+    "file_digests": {
+      "LOCKS.json": "sha256:9de44ee4818967d1cf697e1c95f40975b46946104f351b0628cfc620c23f7230",
+      "README.md": "sha256:6d375342efe1488d95243aae94e07851b295248c51d0ce62838b84704616bdc7",
+      "reference_harness.py": "sha256:e3e4fa637cb5586c965ac7d935953001d7d4cd00cc698ec2ded5a585ff24affb",
+      "run_f5.py": "sha256:83fc0acacfaaf2939c03206b12c46d8a51941eb63f815465c57aec57a9e94dcc",
+      "tests/test_f5.py": "sha256:fee4ec5d1c75dc7c3d9901db1f2ed2501d5055ba83d98805dca7d1b7627df1dc",
+      "verify_candidate.py": "sha256:516226dae5b8d822a08347343f501214a05f59208880c0442555c38795fb7e8d"
+    },
+    "files": [
+      "README.md",
+      "LOCKS.json",
+      "reference_harness.py",
+      "run_f5.py",
+      "verify_candidate.py",
+      "tests/test_f5.py"
+    ],
+    "locks_digest": "sha256:9de44ee4818967d1cf697e1c95f40975b46946104f351b0628cfc620c23f7230",
+    "technical_id": "f5-sandbox-technical-candidate-r3"
+  },
+  "runtime_outputs": [
+    "F5_OBSERVATION.json",
+    "F5_RESULT.json"
+  ],
+  "safety_flags": [
+    "--pull=never",
+    "--network=none",
+    "--read-only",
+    "--cap-drop=ALL",
+    "--security-opt=no-new-privileges",
+    "--cpus=0.5",
+    "--memory=128m",
+    "--pids-limit=32"
+  ],
+  "source_urls": [
+    "https://docs.docker.com/desktop/release-notes/",
+    "https://docs.docker.com/security/security-announcements/",
+    "https://docs.docker.com/subscription-billing/desktop-license/",
+    "https://docs.docker.com/engine/security/",
+    "https://hub.docker.com/_/alpine",
+    "https://www.alpinelinux.org/releases/",
+    "https://www.python.org/downloads/release/python-396/",
+    "https://devguide.python.org/versions/"
+  ],
+  "technical_id": "f5-sandbox-technical-candidate-r4"
+}

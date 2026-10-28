@@ -1,0 +1,110 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:veronica:ct04:unissued:fixture",
+  "type": "object",
+  "properties": {
+    "fixture_format": {
+      "const": "ct04-fixtures-v1"
+    },
+    "context": {
+      "$ref": "urn:veronica:ct04:unissued:composition"
+    },
+    "cases": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "check": {
+            "enum": [
+              "rule",
+              "publication",
+              "inbox",
+              "audit",
+              "recording",
+              "event",
+              "probe"
+            ]
+          },
+          "source": {
+            "enum": [
+              "bp00.tables",
+              "bp04.publication",
+              "bp04.inbox",
+              "bp00.audit",
+              "bp00.recording",
+              "bp04.events",
+              "bp00.layers",
+              "bp00.writers",
+              "bp00.failures",
+              "bp04.telemetry",
+              "bp03.retention"
+            ]
+          },
+          "input": {},
+          "expected": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "outcome": {
+                    "const": "pass"
+                  },
+                  "value": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "outcome",
+                  "value"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "outcome": {
+                    "const": "reject"
+                  },
+                  "layer": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "code": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "outcome",
+                  "layer",
+                  "code"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "check",
+          "source",
+          "input",
+          "expected"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1
+    }
+  },
+  "required": [
+    "fixture_format",
+    "context",
+    "cases"
+  ],
+  "additionalProperties": false
+}

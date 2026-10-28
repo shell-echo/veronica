@@ -1,0 +1,109 @@
+{
+  "cases": [
+    {
+      "test": "test_configuration_change_withdraws_old_instance_and_new_fence_required"
+    },
+    {
+      "test": "test_configuration_preserves_actual_ct10_binding_and_profile_identity"
+    },
+    {
+      "test": "test_corrupt_fresh_module_transcript_normalizes_rejection_atomically"
+    },
+    {
+      "test": "test_current_bp03_or_bp04_negative_blocks_activation"
+    },
+    {
+      "test": "test_deactivate_withdraws_use_but_does_not_prove_cleanup"
+    },
+    {
+      "test": "test_deactivated_configuration_cannot_reactivate_with_old_admission"
+    },
+    {
+      "test": "test_denied_configuration_keeps_immutable_revision_and_allows_successor"
+    },
+    {
+      "test": "test_disabled_module_cannot_support_new_provider_activation"
+    },
+    {
+      "test": "test_drain_prevents_new_use_and_cleanup_releases_resource"
+    },
+    {
+      "test": "test_exact_replay_and_both_commit_windows"
+    },
+    {
+      "test": "test_expired_guard_dominates_refusal_and_never_activates"
+    },
+    {
+      "test": "test_formal_path_remains_unresolved_even_with_all_permit"
+    },
+    {
+      "test": "test_guard_owner_and_current_head_are_independent"
+    },
+    {
+      "test": "test_idempotency_conflict_is_not_a_second_command"
+    },
+    {
+      "test": "test_immutable_configuration_revision_and_predecessor_cas"
+    },
+    {
+      "test": "test_missing_owner_input_unknown_precedes_refusal"
+    },
+    {
+      "test": "test_missing_role_dominates_negative_and_duplicate_role_rejects"
+    },
+    {
+      "test": "test_old_source_cannot_restore_current_after_refusal"
+    },
+    {
+      "test": "test_owned_history_replay_and_mutable_returns_detach"
+    },
+    {
+      "test": "test_package_configuration_needs_module_proof"
+    },
+    {
+      "test": "test_package_history_cannot_roll_back_or_rebind"
+    },
+    {
+      "test": "test_package_module_cut_and_receipt_must_match_latest_transcript"
+    },
+    {
+      "test": "test_package_path_consumes_real_current_module_without_writing_owner"
+    },
+    {
+      "test": "test_required_role_table_has_independent_activation_and_use_owners"
+    },
+    {
+      "test": "test_same_request_different_guard_source_has_distinct_decision_and_exact_inputs"
+    },
+    {
+      "test": "test_secret_or_private_configuration_field_rejects_closed_schema"
+    },
+    {
+      "test": "test_service_configuration_activation_and_fresh_use_are_distinct"
+    },
+    {
+      "test": "test_source_equivocation_rejects_without_partial_owner_state"
+    },
+    {
+      "test": "test_stop_receipt_must_bind_reserved_instance_resource_and_fence"
+    },
+    {
+      "test": "test_stopped_instance_slot_cannot_reactivate_even_with_fresh_fence"
+    },
+    {
+      "test": "test_strict_line_endings_and_boolean_numbers_reject"
+    },
+    {
+      "test": "test_tampered_history_cannot_be_reloaded_as_proven_current"
+    },
+    {
+      "test": "test_unknown_stop_keeps_reservation_and_new_activation_blocked"
+    },
+    {
+      "test": "test_work_needs_dispatchability_and_final_authorization_separately"
+    },
+    {
+      "test": "test_wrong_profile_binding_integration_and_credential_purpose_reject"
+    }
+  ]
+}

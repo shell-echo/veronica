@@ -1,0 +1,29 @@
+{
+  "cases": {
+    "exact-export-chain": "test_positive_issue_and_consume",
+    "distinct-policy-plan-eligibility": "test_distinct_immutable_policy_plan_and_eligibility",
+    "current-no-export-precedence": "test_current_no_export_takes_precedence",
+    "policy-revocation": "test_policy_revocation_stops_old_eligibility",
+    "incomplete-source-inventory": "test_incomplete_inventory_never_eligible",
+    "unknown-protected-profile": "test_unknown_profile_never_eligible",
+    "metadata-secret-leakage": "test_unlisted_metadata_field_cannot_leak",
+    "partial-projection": "test_missing_omission_cannot_mark_plan_ready",
+    "conflicting-output-mapping": "test_duplicate_output_mapping_is_not_complete_projection",
+    "hash-and-metadata-claims": "test_unsupported_hash_and_metadata_only_are_not_redaction_proof",
+    "partial-bp02-output": "test_partial_bp02_output_blocks_eligibility",
+    "bp02-digest-length": "test_bp02_digest_and_length_are_checked",
+    "completion-output-binding": "test_completion_wrong_output_cannot_be_used",
+    "retention-content-current-denial": "test_retention_and_content_denials",
+    "classification-complete-sequence": "test_classification_sequence_is_exact",
+    "classification-order-uniqueness": "test_reordered_or_duplicate_classification_is_not_eligible",
+    "privacy-withdrawal": "test_privacy_withdrawal_invalidates_old_eligibility",
+    "destination-backend-recipient-drift": "test_destination_and_backend_schema_drift",
+    "eligibility-expiry": "test_expired_eligibility_is_not_current_permission",
+    "cas-and-exact-replay": "test_policy_cas_and_historical_outer_replay",
+    "history-recovery": "test_recovery_replays_exact_history",
+    "closed-schema": "test_schema_closes_unknown_request_fields",
+    "actual-privacy-handling-authorization-action": "test_actual_nested_handling_authorization_execution",
+    "new-outer-cached-nested-consume": "test_new_outer_cannot_reuse_cached_nested_consume",
+    "same-key-payload-change": "test_same_delivery_key_cannot_change_payload_or_backend"
+  }
+}

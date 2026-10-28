@@ -1,0 +1,1078 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:veronica:unissued:handling-consumption:v1",
+  "$defs": {
+    "KnownHandlingFields": {
+      "properties": {
+        "identity": {
+          "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/VersionIdentity"
+        }
+      },
+      "oneOf": [
+        {
+          "properties": {
+            "type": {
+              "const": "DataHandlingDecision"
+            },
+            "authority": {
+              "const": "Data Handling Authority"
+            },
+            "identity": {
+              "properties": {
+                "space": {
+                  "const": "DataHandlingDecision"
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "DataClassificationDecision"
+            },
+            "authority": {
+              "const": "Data Classification Authority"
+            },
+            "identity": {
+              "properties": {
+                "space": {
+                  "const": "DataClassificationDecision"
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "PrivacyBasisDecision"
+            },
+            "authority": {
+              "const": "Privacy Access Authority"
+            },
+            "identity": {
+              "properties": {
+                "space": {
+                  "const": "PrivacyBasisDecision"
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "ConversationPrivacyAccessDecision"
+            },
+            "authority": {
+              "const": "Privacy Access Authority"
+            },
+            "identity": {
+              "properties": {
+                "space": {
+                  "const": "ConversationPrivacyAccessDecision"
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "MemoryPrivacyUseDecision"
+            },
+            "authority": {
+              "const": "Privacy Access Authority"
+            },
+            "identity": {
+              "properties": {
+                "space": {
+                  "const": "MemoryPrivacyUseDecision"
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "DataRetentionDecision"
+            },
+            "authority": {
+              "const": "Data Lifecycle Authority"
+            },
+            "identity": {
+              "properties": {
+                "space": {
+                  "const": "DataRetentionDecision"
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "DataHoldDecision"
+            },
+            "authority": {
+              "const": "Data Lifecycle Authority"
+            },
+            "identity": {
+              "properties": {
+                "space": {
+                  "const": "DataHoldDecision"
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "SemanticDeletionDecision"
+            },
+            "authority": {
+              "const": "Data Lifecycle Authority"
+            },
+            "identity": {
+              "properties": {
+                "space": {
+                  "const": "SemanticDeletionDecision"
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "DeletionCompletionDecision"
+            },
+            "authority": {
+              "const": "Data Lifecycle Authority"
+            },
+            "identity": {
+              "properties": {
+                "space": {
+                  "const": "DeletionCompletionDecision"
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "ExportEligibilityDecision"
+            },
+            "authority": {
+              "const": "Export Governance Authority"
+            },
+            "identity": {
+              "properties": {
+                "space": {
+                  "const": "ExportEligibilityDecision"
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "ContentSafetyDecision"
+            },
+            "authority": {
+              "const": "Content Safety Authority"
+            },
+            "identity": {
+              "properties": {
+                "space": {
+                  "const": "ContentSafetyDecision"
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "ContentInterpretationSafetyDecision"
+            },
+            "authority": {
+              "const": "Content Interpretation Safety Authority"
+            },
+            "identity": {
+              "properties": {
+                "space": {
+                  "const": "ContentInterpretationSafetyDecision"
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "SkillSafetyDecision"
+            },
+            "authority": {
+              "const": "Skill Safety Authority"
+            },
+            "identity": {
+              "properties": {
+                "space": {
+                  "const": "SkillSafetyDecision"
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "ArtifactScanDecision"
+            },
+            "authority": {
+              "const": "Artifact Scan Authority"
+            },
+            "identity": {
+              "properties": {
+                "space": {
+                  "const": "ArtifactScanDecision"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "DataHandlingDecisionRef": {
+      "allOf": [
+        {
+          "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/FactRef"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "DataHandlingDecision"
+            }
+          }
+        }
+      ]
+    },
+    "DataClassificationDecisionRef": {
+      "allOf": [
+        {
+          "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/FactRef"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "DataClassificationDecision"
+            }
+          }
+        }
+      ]
+    },
+    "DataClassCandidate": {
+      "allOf": [
+        {
+          "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/SourceReferenceCandidate"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "DataClassRef"
+            },
+            "identity": {
+              "properties": {
+                "space": {
+                  "const": "DataClassRef"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "Status": {
+      "enum": [
+        "reported_current",
+        "invalidated",
+        "unknown",
+        "unavailable"
+      ]
+    },
+    "Cut": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "HandlingRequest": {
+      "type": "object",
+      "properties": {
+        "encoding": {
+          "const": "veronica-contract-handling-request-jcs-v1"
+        },
+        "environment_query": {
+          "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/Query"
+        },
+        "read_query": {
+          "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/ContractReadQuery"
+        }
+      },
+      "required": [
+        "encoding",
+        "environment_query",
+        "read_query"
+      ],
+      "additionalProperties": false
+    },
+    "ClassificationBinding": {
+      "type": "object",
+      "properties": {
+        "decision": {
+          "$ref": "#/$defs/DataClassificationDecisionRef"
+        },
+        "source": {
+          "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/ContractSourceRef"
+        },
+        "representation": {
+          "enum": [
+            "source_reference",
+            "canonical_content"
+          ]
+        },
+        "classifier_policy": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/PolicyVersionCandidate"
+            },
+            {
+              "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/Gap"
+            }
+          ]
+        },
+        "class_registry": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/PolicyVersionCandidate"
+            },
+            {
+              "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/Gap"
+            }
+          ]
+        },
+        "outcome": {
+          "enum": [
+            "classified",
+            "unresolved"
+          ]
+        },
+        "outputs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DataClassCandidate"
+          },
+          "minItems": 0,
+          "maxItems": 16
+        },
+        "status": {
+          "$ref": "#/$defs/Status"
+        },
+        "cut_token": {
+          "$ref": "#/$defs/Cut"
+        }
+      },
+      "required": [
+        "decision",
+        "source",
+        "representation",
+        "classifier_policy",
+        "class_registry",
+        "outcome",
+        "outputs",
+        "status",
+        "cut_token"
+      ],
+      "additionalProperties": false
+    },
+    "ClassificationSequence": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ClassificationBinding"
+      },
+      "minItems": 1,
+      "maxItems": 16
+    },
+    "privacyPredicate": {
+      "type": "object",
+      "properties": {
+        "reference": {
+          "allOf": [
+            {
+              "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/FactRef"
+            },
+            {
+              "properties": {
+                "type": {
+                  "enum": [
+                    "PrivacyBasisDecision",
+                    "ConversationPrivacyAccessDecision",
+                    "MemoryPrivacyUseDecision"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "evaluation": {
+          "enum": [
+            "reported_allowed",
+            "reported_denied",
+            "unknown"
+          ]
+        },
+        "status": {
+          "$ref": "#/$defs/Status"
+        },
+        "cut_token": {
+          "$ref": "#/$defs/Cut"
+        },
+        "classification_snapshot": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ClassificationSequence"
+            },
+            {
+              "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/Gap"
+            }
+          ]
+        },
+        "classification_dependency": {
+          "enum": [
+            "reported_dependent",
+            "reported_independent",
+            "unknown"
+          ]
+        },
+        "source_binding": {
+          "$ref": "#/$defs/PredicateSourceBinding"
+        }
+      },
+      "required": [
+        "reference",
+        "evaluation",
+        "status",
+        "cut_token",
+        "classification_snapshot",
+        "classification_dependency",
+        "source_binding"
+      ],
+      "additionalProperties": false
+    },
+    "lifecyclePredicate": {
+      "type": "object",
+      "properties": {
+        "reference": {
+          "allOf": [
+            {
+              "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/FactRef"
+            },
+            {
+              "properties": {
+                "type": {
+                  "enum": [
+                    "DataRetentionDecision",
+                    "DataHoldDecision",
+                    "SemanticDeletionDecision",
+                    "DeletionCompletionDecision"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "evaluation": {
+          "enum": [
+            "reported_allowed",
+            "reported_denied",
+            "unknown"
+          ]
+        },
+        "status": {
+          "$ref": "#/$defs/Status"
+        },
+        "cut_token": {
+          "$ref": "#/$defs/Cut"
+        },
+        "classification_snapshot": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ClassificationSequence"
+            },
+            {
+              "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/Gap"
+            }
+          ]
+        },
+        "classification_dependency": {
+          "enum": [
+            "reported_dependent",
+            "reported_independent",
+            "unknown"
+          ]
+        },
+        "source_binding": {
+          "$ref": "#/$defs/PredicateSourceBinding"
+        }
+      },
+      "required": [
+        "reference",
+        "evaluation",
+        "status",
+        "cut_token",
+        "classification_snapshot",
+        "classification_dependency",
+        "source_binding"
+      ],
+      "additionalProperties": false
+    },
+    "exportPredicate": {
+      "type": "object",
+      "properties": {
+        "reference": {
+          "allOf": [
+            {
+              "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/FactRef"
+            },
+            {
+              "properties": {
+                "type": {
+                  "enum": [
+                    "ExportEligibilityDecision"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "evaluation": {
+          "enum": [
+            "reported_allowed",
+            "reported_denied",
+            "unknown"
+          ]
+        },
+        "status": {
+          "$ref": "#/$defs/Status"
+        },
+        "cut_token": {
+          "$ref": "#/$defs/Cut"
+        },
+        "classification_snapshot": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ClassificationSequence"
+            },
+            {
+              "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/Gap"
+            }
+          ]
+        },
+        "classification_dependency": {
+          "enum": [
+            "reported_dependent",
+            "reported_independent",
+            "unknown"
+          ]
+        },
+        "source_binding": {
+          "$ref": "#/$defs/PredicateSourceBinding"
+        }
+      },
+      "required": [
+        "reference",
+        "evaluation",
+        "status",
+        "cut_token",
+        "classification_snapshot",
+        "classification_dependency",
+        "source_binding"
+      ],
+      "additionalProperties": false
+    },
+    "content_safetyPredicate": {
+      "type": "object",
+      "properties": {
+        "reference": {
+          "allOf": [
+            {
+              "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/FactRef"
+            },
+            {
+              "properties": {
+                "type": {
+                  "enum": [
+                    "ContentSafetyDecision",
+                    "ContentInterpretationSafetyDecision",
+                    "SkillSafetyDecision",
+                    "ArtifactScanDecision"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "evaluation": {
+          "enum": [
+            "reported_allowed",
+            "reported_denied",
+            "unknown"
+          ]
+        },
+        "status": {
+          "$ref": "#/$defs/Status"
+        },
+        "cut_token": {
+          "$ref": "#/$defs/Cut"
+        },
+        "classification_snapshot": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ClassificationSequence"
+            },
+            {
+              "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/Gap"
+            }
+          ]
+        },
+        "classification_dependency": {
+          "enum": [
+            "reported_dependent",
+            "reported_independent",
+            "unknown"
+          ]
+        },
+        "source_binding": {
+          "$ref": "#/$defs/PredicateSourceBinding"
+        }
+      },
+      "required": [
+        "reference",
+        "evaluation",
+        "status",
+        "cut_token",
+        "classification_snapshot",
+        "classification_dependency",
+        "source_binding"
+      ],
+      "additionalProperties": false
+    },
+    "HandlingBasis": {
+      "type": "object",
+      "properties": {
+        "encoding": {
+          "const": "veronica-contract-handling-basis-jcs-v1"
+        },
+        "request": {
+          "$ref": "#/$defs/HandlingRequest"
+        },
+        "policy": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/PolicyVersionCandidate"
+            },
+            {
+              "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/Gap"
+            }
+          ]
+        },
+        "policy_status": {
+          "$ref": "#/$defs/Status"
+        },
+        "policy_cut": {
+          "$ref": "#/$defs/Cut"
+        },
+        "classifications": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ClassificationSequence"
+            },
+            {
+              "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/Gap"
+            }
+          ]
+        },
+        "predicates": {
+          "type": "object",
+          "properties": {
+            "privacy": {
+              "oneOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/privacyPredicate"
+                  },
+                  "minItems": 1,
+                  "maxItems": 16
+                },
+                {
+                  "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/Gap"
+                }
+              ]
+            },
+            "lifecycle": {
+              "oneOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/lifecyclePredicate"
+                  },
+                  "minItems": 1,
+                  "maxItems": 16
+                },
+                {
+                  "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/Gap"
+                }
+              ]
+            },
+            "export": {
+              "oneOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/exportPredicate"
+                  },
+                  "minItems": 1,
+                  "maxItems": 16
+                },
+                {
+                  "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/Gap"
+                }
+              ]
+            },
+            "content_safety": {
+              "oneOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/content_safetyPredicate"
+                  },
+                  "minItems": 1,
+                  "maxItems": 16
+                },
+                {
+                  "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/Gap"
+                }
+              ]
+            }
+          },
+          "required": [
+            "privacy",
+            "lifecycle",
+            "export",
+            "content_safety"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "encoding",
+        "request",
+        "policy",
+        "policy_status",
+        "policy_cut",
+        "classifications",
+        "predicates"
+      ],
+      "additionalProperties": false
+    },
+    "HandlingDecision": {
+      "type": "object",
+      "properties": {
+        "encoding": {
+          "const": "veronica-data-handling-decision-candidate-jcs-v1"
+        },
+        "type": {
+          "const": "DataHandlingDecision"
+        },
+        "authority": {
+          "const": "Data Handling Authority"
+        },
+        "identity": {
+          "allOf": [
+            {
+              "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/VersionIdentity"
+            },
+            {
+              "properties": {
+                "space": {
+                  "const": "DataHandlingDecision"
+                }
+              }
+            }
+          ]
+        },
+        "basis": {
+          "$ref": "#/$defs/HandlingBasis"
+        },
+        "idempotency": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "predecessor": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/DataHandlingDecisionRef"
+            },
+            {
+              "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/Gap"
+            }
+          ]
+        },
+        "payload_digest": {
+          "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/Digest"
+        },
+        "outcome": {
+          "enum": [
+            "allowed",
+            "denied",
+            "unresolved"
+          ]
+        }
+      },
+      "required": [
+        "encoding",
+        "type",
+        "authority",
+        "identity",
+        "basis",
+        "idempotency",
+        "reason",
+        "predecessor",
+        "payload_digest",
+        "outcome"
+      ],
+      "additionalProperties": false
+    },
+    "HandlingReadQuery": {
+      "type": "object",
+      "properties": {
+        "encoding": {
+          "const": "veronica-handling-read-query-jcs-v1"
+        },
+        "basis_digest": {
+          "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/Digest"
+        },
+        "decision": {
+          "$ref": "#/$defs/DataHandlingDecisionRef"
+        },
+        "source": {
+          "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/ContractSourceRef"
+        }
+      },
+      "required": [
+        "encoding",
+        "basis_digest",
+        "decision",
+        "source"
+      ],
+      "additionalProperties": false
+    },
+    "HandlingReadCandidate": {
+      "type": "object",
+      "properties": {
+        "encoding": {
+          "const": "veronica-handling-read-candidate-jcs-v1"
+        },
+        "issuer": {
+          "const": "Data Handling Authority"
+        },
+        "request_digest": {
+          "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/Digest"
+        },
+        "source": {
+          "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/ContractSourceRef"
+        },
+        "decision": {
+          "$ref": "#/$defs/DataHandlingDecisionRef"
+        },
+        "status": {
+          "$ref": "#/$defs/Status"
+        },
+        "current_head": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DataHandlingDecisionRef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cut_token": {
+          "$ref": "#/$defs/Cut"
+        }
+      },
+      "required": [
+        "encoding",
+        "issuer",
+        "request_digest",
+        "source",
+        "decision",
+        "status",
+        "current_head",
+        "cut_token"
+      ],
+      "additionalProperties": false
+    },
+    "PolicyVersionCandidate": {
+      "allOf": [
+        {
+          "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/FactRef"
+        },
+        {
+          "$ref": "#/$defs/UnselectedRoleFields"
+        }
+      ]
+    },
+    "PredicateSourceBinding": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "full_sequence"
+            },
+            "sequence": {
+              "$ref": "#/$defs/ClassificationSequence"
+            }
+          },
+          "required": [
+            "kind",
+            "sequence"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "applicable_refs"
+            },
+            "references": {
+              "type": "array",
+              "items": {
+                "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/FactRef"
+              },
+              "minItems": 0,
+              "maxItems": 16
+            }
+          },
+          "required": [
+            "kind",
+            "references"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/Gap"
+        }
+      ]
+    },
+    "UnselectedRoleFields": {
+      "not": {
+        "properties": {
+          "type": {
+            "enum": [
+              "DataHandlingDecision",
+              "DataClassificationDecision",
+              "PrivacyBasisDecision",
+              "ConversationPrivacyAccessDecision",
+              "MemoryPrivacyUseDecision",
+              "DataRetentionDecision",
+              "DataHoldDecision",
+              "SemanticDeletionDecision",
+              "DeletionCompletionDecision",
+              "ExportEligibilityDecision",
+              "ContentSafetyDecision",
+              "ContentInterpretationSafetyDecision",
+              "SkillSafetyDecision",
+              "ArtifactScanDecision",
+              "OperationAuthorizationDecision",
+              "MinimumTestAdmissionDecision",
+              "ApprovalDecision",
+              "CredentialGrantDecision",
+              "ContractRevision",
+              "ApplicationDependencyLockRevision",
+              "ApplicationBaselineRevision",
+              "PlatformIntegrationRevision",
+              "DeploymentRevision",
+              "EnvironmentRevision",
+              "DataClassRef",
+              "ConsentSourceRevision",
+              "ConsentStatusSnapshot",
+              "PrivacyPolicyRevision",
+              "RetentionPolicyRevision",
+              "SkillPackageRevision",
+              "ArtifactRevision",
+              "ExecutionGrantSnapshot",
+              "WorkOrderCapabilityGrant",
+              "AgentRunCapabilityGrant",
+              "CredentialGrant",
+              "ApprovalUseReservation",
+              "ApprovalGrant",
+              "CredentialRevision",
+              "CredentialUseReservation",
+              "ExecutionGrantStatusSnapshot",
+              "ExecutionIntent",
+              "ExecutionGrant",
+              "ExecutionIntentSnapshot",
+              "WorkOrderAdmissionRequest",
+              "WorkOrderAdmissionDecision",
+              "ApprovalRequest",
+              "SystemSafetyInterventionDecision",
+              "Credential",
+              "CredentialRef",
+              "SecretRef"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "oneOf": [
+    {
+      "$ref": "#/$defs/HandlingRequest"
+    },
+    {
+      "$ref": "#/$defs/HandlingBasis"
+    },
+    {
+      "$ref": "#/$defs/HandlingDecision"
+    },
+    {
+      "$ref": "#/$defs/HandlingReadQuery"
+    },
+    {
+      "$ref": "#/$defs/HandlingReadCandidate"
+    }
+  ]
+}

@@ -1,0 +1,525 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:veronica:ct121:unissued:workspace-work",
+  "type": "object",
+  "properties": {
+    "request": {
+      "$ref": "#/$defs/request"
+    },
+    "authorization": {
+      "$ref": "#/$defs/authorization"
+    }
+  },
+  "required": [
+    "request",
+    "authorization"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "ref": {
+      "$ref": "urn:veronica:ct117:unissued:workspace-resource-scope#/$defs/ref"
+    },
+    "digest": {
+      "$ref": "urn:veronica:ct117:unissued:workspace-resource-scope#/$defs/digest"
+    },
+    "counter": {
+      "$ref": "urn:veronica:ct117:unissued:workspace-resource-scope#/$defs/counter"
+    },
+    "key": {
+      "type": "object",
+      "properties": {
+        "lineage": {
+          "$ref": "urn:veronica:ct117:unissued:workspace-resource-scope#/$defs/key/properties/lineage"
+        },
+        "workorder": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        }
+      },
+      "required": [
+        "lineage",
+        "workorder"
+      ],
+      "additionalProperties": false
+    },
+    "merge": {
+      "$ref": "urn:veronica:ct120:unissued:workspace-active#/$defs/merge"
+    },
+    "execution": {
+      "$ref": "urn:veronica:ct120:unissued:workspace-active#/$defs/current_execution"
+    },
+    "inputs": {
+      "type": "object",
+      "properties": {
+        "revision": {
+          "type": "string",
+          "const": "ct121-unissued-workspace-work-v1"
+        },
+        "digest": {
+          "$ref": "#/$defs/digest"
+        },
+        "blueprint": {
+          "type": "string",
+          "const": "veronica-blueprint-kernel-v1-revision-0028"
+        },
+        "native_inputs": {
+          "$ref": "#/$defs/digest"
+        }
+      },
+      "required": [
+        "revision",
+        "digest",
+        "blueprint",
+        "native_inputs"
+      ],
+      "additionalProperties": false
+    },
+    "request": {
+      "type": "object",
+      "properties": {
+        "operation": {
+          "type": "string",
+          "const": "admit-workspace-merge"
+        },
+        "idempotency": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        },
+        "assignment": {
+          "$ref": "#/$defs/ref"
+        },
+        "merge": {
+          "$ref": "#/$defs/merge"
+        },
+        "current_workorder": {
+          "$ref": "#/$defs/ref"
+        },
+        "current_run": {
+          "$ref": "#/$defs/ref"
+        },
+        "ownership": {
+          "$ref": "#/$defs/counter"
+        }
+      },
+      "required": [
+        "operation",
+        "idempotency",
+        "assignment",
+        "merge",
+        "current_workorder",
+        "current_run",
+        "ownership"
+      ],
+      "additionalProperties": false
+    },
+    "authorization": {
+      "type": "object",
+      "properties": {
+        "ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "issuer": {
+              "type": "string",
+              "const": "BP03-Authorization"
+            },
+            "key": {
+              "$ref": "#/$defs/key"
+            },
+            "command": {
+              "$ref": "#/$defs/digest"
+            },
+            "source": {
+              "$ref": "#/$defs/digest"
+            },
+            "inputs": {
+              "$ref": "#/$defs/inputs"
+            },
+            "grant": {
+              "$ref": "#/$defs/ref"
+            },
+            "accounting": {
+              "$ref": "#/$defs/ref"
+            },
+            "predicates": {
+              "type": "object",
+              "properties": {
+                "operation": {
+                  "type": "boolean"
+                },
+                "grant": {
+                  "type": "boolean"
+                },
+                "accounting": {
+                  "type": "boolean"
+                },
+                "handling": {
+                  "type": "boolean"
+                },
+                "policy": {
+                  "type": "boolean"
+                },
+                "credential": {
+                  "type": "boolean"
+                },
+                "approval": {
+                  "type": "boolean"
+                },
+                "sharing": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "operation",
+                "grant",
+                "accounting",
+                "handling",
+                "policy",
+                "credential",
+                "approval",
+                "sharing"
+              ],
+              "additionalProperties": false
+            },
+            "current": {
+              "type": "boolean"
+            },
+            "allowed": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "issuer",
+            "key",
+            "command",
+            "source",
+            "inputs",
+            "grant",
+            "accounting",
+            "predicates",
+            "current",
+            "allowed"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "ref",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    "record": {
+      "type": "object",
+      "properties": {
+        "ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "version": {
+              "type": "string",
+              "const": "ct121.workspace-work.v1"
+            },
+            "inputs": {
+              "$ref": "#/$defs/inputs"
+            },
+            "issuer": {
+              "type": "string",
+              "const": "BP01-Execution"
+            },
+            "key": {
+              "$ref": "#/$defs/key"
+            },
+            "state": {
+              "type": "string",
+              "const": "admitted"
+            },
+            "assignment": {
+              "$ref": "#/$defs/ref"
+            },
+            "originating_execution": {
+              "$ref": "#/$defs/ref"
+            },
+            "active_execution": {
+              "$ref": "#/$defs/execution"
+            },
+            "current_execution": {
+              "$ref": "#/$defs/execution"
+            },
+            "merge": {
+              "$ref": "#/$defs/merge"
+            },
+            "merge_digest": {
+              "$ref": "#/$defs/digest"
+            },
+            "source": {
+              "$ref": "#/$defs/digest"
+            },
+            "allocation": {
+              "$ref": "#/$defs/ref"
+            },
+            "lease": {
+              "$ref": "#/$defs/ref"
+            },
+            "holder_binding": {
+              "$ref": "#/$defs/ref"
+            },
+            "command": {
+              "$ref": "#/$defs/digest"
+            },
+            "authorization": {
+              "$ref": "#/$defs/ref"
+            },
+            "idempotency": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048
+            },
+            "merge_command_digest": {
+              "$ref": "#/$defs/digest"
+            }
+          },
+          "required": [
+            "version",
+            "inputs",
+            "issuer",
+            "key",
+            "state",
+            "assignment",
+            "originating_execution",
+            "active_execution",
+            "current_execution",
+            "merge",
+            "merge_digest",
+            "source",
+            "allocation",
+            "lease",
+            "holder_binding",
+            "command",
+            "authorization",
+            "idempotency",
+            "merge_command_digest"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "ref",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    "obligation": {
+      "type": "object",
+      "properties": {
+        "ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "issuer": {
+              "type": "string",
+              "const": "BP01-Execution"
+            },
+            "admission": {
+              "$ref": "#/$defs/ref"
+            },
+            "current_execution": {
+              "$ref": "#/$defs/execution"
+            },
+            "command": {
+              "$ref": "#/$defs/digest"
+            },
+            "state": {
+              "type": "string",
+              "const": "outstanding"
+            }
+          },
+          "required": [
+            "issuer",
+            "admission",
+            "current_execution",
+            "command",
+            "state"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "ref",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    "publication": {
+      "type": "object",
+      "properties": {
+        "ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "issuer": {
+              "type": "string",
+              "const": "BP01-Execution"
+            },
+            "source": {
+              "$ref": "#/$defs/ref"
+            },
+            "command": {
+              "$ref": "#/$defs/digest"
+            },
+            "state": {
+              "type": "string",
+              "const": "not-sent"
+            }
+          },
+          "required": [
+            "issuer",
+            "source",
+            "command",
+            "state"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "ref",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    "grants": {
+      "type": "object",
+      "properties": {
+        "operation_authorized": {
+          "type": "boolean",
+          "const": false
+        },
+        "writer_assigned": {
+          "type": "boolean",
+          "const": true
+        },
+        "workspace_write": {
+          "type": "boolean",
+          "const": false
+        },
+        "lease_allocated": {
+          "type": "boolean",
+          "const": true
+        },
+        "execution_admitted": {
+          "type": "boolean",
+          "const": true
+        },
+        "resource_use_admitted": {
+          "type": "boolean",
+          "const": false
+        },
+        "physical_writer": {
+          "type": "boolean",
+          "const": false
+        },
+        "physical_fenced": {
+          "type": "boolean",
+          "const": false
+        },
+        "suspension_complete": {
+          "type": "boolean",
+          "const": false
+        },
+        "global_current": {
+          "type": "boolean",
+          "const": false
+        },
+        "contract_issued": {
+          "type": "boolean",
+          "const": false
+        },
+        "platform_gate": {
+          "type": "boolean",
+          "const": false
+        },
+        "active_assignment": {
+          "type": "boolean",
+          "const": true
+        },
+        "holder_bound": {
+          "type": "boolean",
+          "const": true
+        }
+      },
+      "required": [
+        "operation_authorized",
+        "writer_assigned",
+        "workspace_write",
+        "lease_allocated",
+        "execution_admitted",
+        "resource_use_admitted",
+        "physical_writer",
+        "physical_fenced",
+        "suspension_complete",
+        "global_current",
+        "contract_issued",
+        "platform_gate",
+        "active_assignment",
+        "holder_bound"
+      ],
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object",
+      "properties": {
+        "record": {
+          "$ref": "#/$defs/record"
+        },
+        "obligation": {
+          "$ref": "#/$defs/obligation"
+        },
+        "publication": {
+          "$ref": "#/$defs/publication"
+        },
+        "key": {
+          "$ref": "#/$defs/key"
+        },
+        "historical": {
+          "type": "boolean"
+        },
+        "fresh": {
+          "type": "boolean"
+        },
+        "grants": {
+          "$ref": "#/$defs/grants"
+        },
+        "workspace_applied": {
+          "type": "boolean",
+          "const": false
+        },
+        "bp04_obligation_retained": {
+          "type": "boolean",
+          "const": true
+        }
+      },
+      "required": [
+        "record",
+        "obligation",
+        "publication",
+        "key",
+        "historical",
+        "fresh",
+        "grants",
+        "workspace_applied",
+        "bp04_obligation_retained"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

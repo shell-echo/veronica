@@ -1,0 +1,32 @@
+{
+  "encoding": "ct26-detached-content-safety-v1",
+  "cases": [
+    {"name": "exact-current-safety", "test": "exact-current-safety"},
+    {"name": "schema-and-source-lock", "test": "schema-and-source-lock"},
+    {"name": "directed-data-chain", "test": "directed-data-chain"},
+    {"name": "untrusted-claims-preserve-role", "test": "untrusted-claims-preserve-role"},
+    {"name": "raw-units-preserved", "test": "raw-units-preserved"},
+    {"name": "missing-role-fails", "test": "missing-role-fails"},
+    {"name": "missing-inputs-fail", "test": "missing-inputs-fail"},
+    {"name": "cross-principal-fails", "test": "cross-principal-fails"},
+    {"name": "bp01-role-and-owner", "test": "bp01-role-and-owner"},
+    {"name": "negative-and-unknown-inputs", "test": "negative-and-unknown-inputs"},
+    {"name": "current-input-drift", "test": "current-input-drift"},
+    {"name": "negative-successor", "test": "negative-successor"},
+    {"name": "cas-races", "test": "cas-races"},
+    {"name": "damaged-head", "test": "damaged-head"},
+    {"name": "owner-prerequisites-before-issuance", "test": "owner-prerequisites-before-issuance"},
+    {"name": "owned-domain-uncertainty", "test": "owned-domain-uncertainty"},
+    {"name": "noncanonical-request-sequences", "test": "noncanonical-request-sequences"},
+    {"name": "duplicate-logical-decision-identities", "test": "duplicate-logical-decision-identities"},
+    {"name": "malformed-upstream-rows", "test": "malformed-upstream-rows"},
+    {"name": "missing-rolledback-head", "test": "missing-rolledback-head"},
+    {"name": "expiry-idempotency", "test": "expiry-idempotency"},
+    {"name": "detached-recovery", "test": "detached-recovery"},
+    {"name": "nested-consume-replay", "test": "nested-consume-replay"},
+    {"name": "nested-consume-failure-atomicity", "test": "nested-consume-failure-atomicity"},
+    {"name": "handler-predicate-binding", "test": "handler-predicate-binding"},
+    {"name": "schema-and-atomicity", "test": "schema-and-atomicity"},
+    {"name": "resource-bounds", "test": "resource-bounds"}
+  ]
+}

@@ -1,0 +1,605 @@
+{
+  "encoding": "ct03-source-tables-v1",
+  "blueprint_revision": "veronica-blueprint-kernel-v1-revision-0026",
+  "audit": [
+    {
+      "Candidate input": "Business Application",
+      "Outcome": "rename",
+      "Canonical disposition and reason": "Use formal role `BusinessApplication`; natural-language use may retain spaces. It remains outside Veronica authority."
+    },
+    {
+      "Candidate input": "`BusinessApplication`",
+      "Outcome": "retain",
+      "Canonical disposition and reason": "External owner of business and commercial facts and issuer of intent/grant."
+    },
+    {
+      "Candidate input": "`ClientApplication`",
+      "Outcome": "retain",
+      "Canonical disposition and reason": "Product entry projection registered in Veronica; it is not the Business Application itself."
+    },
+    {
+      "Candidate input": "`ClientApplicationServicePrincipal`",
+      "Outcome": "retain",
+      "Canonical disposition and reason": "Auditable service actor bound to one ClientApplication; it receives no implicit Tenant authority."
+    },
+    {
+      "Candidate input": "`Tenant`",
+      "Outcome": "retain",
+      "Canonical disposition and reason": "Product-scoped Veronica isolation projection under one ClientApplication; ADR-BP00-001 fixes lineage."
+    },
+    {
+      "Candidate input": "`Principal`",
+      "Outcome": "retain",
+      "Canonical disposition and reason": "Auditable actor projection under one Tenant; it is not a business-user authority."
+    },
+    {
+      "Candidate input": "Platform as a fact owner",
+      "Outcome": "merge",
+      "Canonical disposition and reason": "Use `Veronica`. `Platform` is descriptive language, not a parallel authority."
+    },
+    {
+      "Candidate input": "`ControlPlane`",
+      "Outcome": "demote",
+      "Canonical disposition and reason": "Application role that executes authorized decisions; it is not a distinct fact owner."
+    },
+    {
+      "Candidate input": "generic Provider as a fact type",
+      "Outcome": "merge",
+      "Canonical disposition and reason": "Use the exact future Provider definition, binding, instance, or external-service reference. Generic Provider remains prose only."
+    },
+    {
+      "Candidate input": "`FactVersionRef`",
+      "Outcome": "retain",
+      "Canonical disposition and reason": "Neutral reference to an already existing immutable fact/version; exact target alternatives remain Contract-owned."
+    },
+    {
+      "Candidate input": "`PlannedTargetRef`",
+      "Outcome": "retain",
+      "Canonical disposition and reason": "Separate expected-absent target reference; it must never masquerade as an existing fact."
+    },
+    {
+      "Candidate input": "`ExecutionIntent`",
+      "Outcome": "retain",
+      "Canonical disposition and reason": "BusinessApplication-owned immutable source fact."
+    },
+    {
+      "Candidate input": "`ExecutionIntentSnapshot`",
+      "Outcome": "retain",
+      "Canonical disposition and reason": "Veronica-owned verified projection; it never changes issuer authority."
+    },
+    {
+      "Candidate input": "`ExecutionGrant`",
+      "Outcome": "retain",
+      "Canonical disposition and reason": "BusinessApplication-owned versioned commercial authorization."
+    },
+    {
+      "Candidate input": "`ExecutionGrantSnapshot`",
+      "Outcome": "retain",
+      "Canonical disposition and reason": "Veronica-owned admission-time projection; current validity remains a separate governed input."
+    },
+    {
+      "Candidate input": "`ExecutionGrantStatusSnapshot`",
+      "Outcome": "demote",
+      "Canonical disposition and reason": "BP01/BP03 must decide freshness, revocation, and operation-time use; BP00 only requires fail-closed current authorization."
+    },
+    {
+      "Candidate input": "`CapabilityScopeRef`",
+      "Outcome": "retain",
+      "Canonical disposition and reason": "Expresses ownership/visibility/activation target lineage only; it grants no eligibility or authorization."
+    },
+    {
+      "Candidate input": "`OperationActorRef`",
+      "Outcome": "retain",
+      "Canonical disposition and reason": "Expresses the authenticated acting subject only; it grants no operation authority."
+    },
+    {
+      "Candidate input": "`OperationTargetRef`",
+      "Outcome": "retain",
+      "Canonical disposition and reason": "Keeps existing and planned targets distinguishable without importing target schema."
+    },
+    {
+      "Candidate input": "generic `LifecycleTransitionRequest`",
+      "Outcome": "demote",
+      "Canonical disposition and reason": "A possible shared envelope for downstream Contract use; domain-specific requests take precedence and no lifecycle is fixed here."
+    },
+    {
+      "Candidate input": "`WorkOrder`",
+      "Outcome": "retain",
+      "Canonical disposition and reason": "Governed unit created only after accepted admission; ordinary instance identity is not an open namespace."
+    },
+    {
+      "Candidate input": "`WorkflowRun`",
+      "Outcome": "demote",
+      "Canonical disposition and reason": "BP01 may retain a durable orchestration projection if it has an independent consumer and writer. It is not pre-admitted to Kernel Core."
+    },
+    {
+      "Candidate input": "`AgentRun`",
+      "Outcome": "retain",
+      "Canonical disposition and reason": "Governed agent execution node; tree and state semantics belong to BP01."
+    },
+    {
+      "Candidate input": "Root Agent and Sub-agent fact types",
+      "Outcome": "merge",
+      "Canonical disposition and reason": "Use `AgentRun` with an explicit role/topology; do not create parallel root/sub-agent identities."
+    },
+    {
+      "Candidate input": "unqualified `Run`",
+      "Outcome": "remove",
+      "Canonical disposition and reason": "Ambiguous across WorkOrder, orchestration, agent execution, and invocation."
+    },
+    {
+      "Candidate input": "`AgentStep`, plan request/decision/revision/binding concepts",
+      "Outcome": "demote",
+      "Canonical disposition and reason": "BP01 owns optional planning and replanning. No plan object is mandatory for every runtime."
+    },
+    {
+      "Candidate input": "Conversation, branch, turn, message, and history concepts",
+      "Outcome": "demote",
+      "Canonical disposition and reason": "BP01 owns interaction semantics and authorization interfaces; BP03 owns privacy, sharing, retention, and deletion predicates."
+    },
+    {
+      "Candidate input": "Workspace, revision, fork, sharing, merge, and merge-decision concepts",
+      "Outcome": "demote",
+      "Canonical disposition and reason": "BP01 owns source-cut and concurrent-write semantics. BP00 requires only explicit lineage and writer boundaries."
+    },
+    {
+      "Candidate input": "Context source/revision, model invocation snapshot/attestation, compaction, pruning, offloading, and Memory concepts",
+      "Outcome": "demote",
+      "Canonical disposition and reason": "Context Engineering is BP01 primary responsibility with BP02-BP05 interfaces. Runtime-private opaque summaries cannot become authority."
+    },
+    {
+      "Candidate input": "`CapabilityInvocation`",
+      "Outcome": "retain",
+      "Canonical disposition and reason": "Logical governed capability operation independent of any transport attempt."
+    },
+    {
+      "Candidate input": "`InvocationAttempt`",
+      "Outcome": "retain",
+      "Canonical disposition and reason": "Immutable attempt under one invocation; it cannot change logical operation identity."
+    },
+    {
+      "Candidate input": "dispatch disposition, invocation outcome, reconciliation, checkpoint, and resume concepts",
+      "Outcome": "demote",
+      "Canonical disposition and reason": "BP01/BP04 own detailed state and failure matrices. BP00 requires ambiguous side effects to remain unresolved until governed convergence."
+    },
+    {
+      "Candidate input": "`PlatformEvent`",
+      "Outcome": "retain",
+      "Canonical disposition and reason": "Normalized append-only platform event derived from authoritative facts; it is not current state."
+    },
+    {
+      "Candidate input": "`AuditRecord`",
+      "Outcome": "retain",
+      "Canonical disposition and reason": "Append-only record of security or management action; it cannot substitute for the audited fact/decision."
+    },
+    {
+      "Candidate input": "`RuntimeRecording`",
+      "Outcome": "retain",
+      "Canonical disposition and reason": "Governed replay/debug recording layer; it is not state, audit, or telemetry."
+    },
+    {
+      "Candidate input": "Trace, metric, log, presence, cache, and wakeup data",
+      "Outcome": "rename",
+      "Canonical disposition and reason": "Treat collectively as `Telemetry` when discussing the layer. Individual technologies remain Application-private and non-authoritative."
+    },
+    {
+      "Candidate input": "policy, authorization, approval, control, and credential concepts",
+      "Outcome": "demote",
+      "Canonical disposition and reason": "BP01/BP03 own exact decisions and lifecycles. BP00 retains the rule that authorization is explicit, current, lineage-matched, and non-expanding."
+    },
+    {
+      "Candidate input": "budget, capacity, technical usage, settlement, and finalization concepts",
+      "Outcome": "demote",
+      "Canonical disposition and reason": "BP03/BP04 own fields, ledgers, concurrency, and closure. BP00 retains separate business versus technical authority and fail-closed unresolved usage."
+    },
+    {
+      "Candidate input": "`Artifact` and `ArtifactRevision`",
+      "Outcome": "demote",
+      "Canonical disposition and reason": "BP02 owns lifecycle and delivery eligibility; BP00 requires authoritative content identity to remain distinct from delivery status."
+    },
+    {
+      "Candidate input": "capability port/revision/profile and discoverability/resolution/dispatch concepts",
+      "Outcome": "demote",
+      "Canonical disposition and reason": "BP02 owns exact Port/Profile identities and lifecycle. BP00 retains identity-space, eligibility-separation, and applicability rules."
+    },
+    {
+      "Candidate input": "Module, package, Provider definition/configuration/binding/instance/lease, and Sandbox allocation concepts",
+      "Outcome": "demote",
+      "Canonical disposition and reason": "BP02/BP04 own detailed lifecycle and operability; implementation presence never grants eligibility."
+    },
+    {
+      "Candidate input": "Skill import/package/install/activation concepts",
+      "Outcome": "demote",
+      "Canonical disposition and reason": "BP02 owns content lifecycle; executable-content security predicates belong to BP03. A Skill is not its importer Module."
+    },
+    {
+      "Candidate input": "model offering/role/selection, tool offering, and multi-modal content concepts",
+      "Outcome": "demote",
+      "Canonical disposition and reason": "BP02 owns routing and representation compatibility. BP00 prohibits fixed models, fixed windows, and text-only assumptions."
+    },
+    {
+      "Candidate input": "gateway concepts for capability invocation, network egress, artifact storage, and delivery",
+      "Outcome": "demote",
+      "Canonical disposition and reason": "Candidate internal policy-enforcement roles for BP02/BP03; they are not automatically Contract surfaces or separate authorities."
+    },
+    {
+      "Candidate input": "Contract revision/manifest/trace/dependency and conformance concepts",
+      "Outcome": "demote",
+      "Canonical disposition and reason": "Future Contract may encode accepted Blueprint meaning only. Their presence in project prose creates no Contract authority."
+    },
+    {
+      "Candidate input": "Gate subject/definition/result, Evidence, and maturity concepts",
+      "Outcome": "demote",
+      "Canonical disposition and reason": "BP00 fixes VCS-neutral subject and authority boundaries only. Formal union, fields, gates, and evidence belong to accepted Blueprint plus Contract."
+    },
+    {
+      "Candidate input": "`KernelBaselineRevision`, qualification, and freeze concepts",
+      "Outcome": "demote",
+      "Canonical disposition and reason": "BP05 owns exact freeze inputs and decision. BP00 provides an admission matrix, not a freeze result."
+    },
+    {
+      "Candidate input": "`WitnessScenarioRevision`",
+      "Outcome": "retain",
+      "Canonical disposition and reason": "Stable scenario identity at a high-level architecture boundary; BP05 owns exact scenario and evidence."
+    },
+    {
+      "Candidate input": "deterministic reference, independence probe, and real thin implementation roles",
+      "Outcome": "demote",
+      "Canonical disposition and reason": "BP05 may use them as witness roles; they are not platform fact owners or maturity by themselves."
+    },
+    {
+      "Candidate input": "MCP and Agent Skills protocol roles",
+      "Outcome": "demote",
+      "Canonical disposition and reason": "BP02 may define exact protocol/SDK/role/mapping bindings after accepted inputs. No compatibility is promised here."
+    },
+    {
+      "Candidate input": "A2A, ACP, AG-UI, A2UI, Browser, Desktop, RAG, Workbench, Marketplace, and product evaluations",
+      "Outcome": "demote",
+      "Canonical disposition and reason": "Post-freeze or product/module candidates with their own owners; not Kernel v1 facts or BP00 obligations."
+    },
+    {
+      "Candidate input": "`RuntimeSession`, `WorkflowHistory`, `ProviderCheckpointHandle`, `ProviderCursor`, Provider file/message ID, VM/container/pod/thread ID",
+      "Outcome": "demote",
+      "Canonical disposition and reason": "Adapter-private observations. A protected reference may exist, but the private value cannot be platform authority."
+    },
+    {
+      "Candidate input": "unqualified `Branch`, `Checkpoint`, `History`, `Snapshot`, `Profile`, `Manifest`, `Evidence`, `Gateway`, `Admission`, `Activation`, or `Revision`",
+      "Outcome": "remove",
+      "Canonical disposition and reason": "Ambiguous labels are prohibited in normative text; a scoped name is required."
+    },
+    {
+      "Candidate input": "PostgreSQL, Temporal, Redis, a vector database, a framework, model, context-window size, and UI page as architecture facts",
+      "Outcome": "remove",
+      "Canonical disposition and reason": "They are future feasibility or implementation candidates, never BP00 architecture truth."
+    },
+    {
+      "Candidate input": "Provider self-declared applicability, implementation maturity, or official acceptance",
+      "Outcome": "remove",
+      "Canonical disposition and reason": "Applicability is authority-defined and maturity requires its exact authoritative process."
+    }
+  ],
+  "admission": [
+    {
+      "Audit set": "ClientApplication, Tenant, Principal, lineage",
+      "Admission": "Kernel Core",
+      "Consumers": "all scoped platform facts",
+      "Authority responsibility": "Lineage Authority",
+      "Inclusion rationale": "isolation and ownership require one stable ancestry",
+      "Demotion/removal result and open evidence": "exact schemas and migration fixtures remain BP03/Contract work"
+    },
+    {
+      "Audit set": "FactVersionRef, PlannedTargetRef, scope and actor foundations",
+      "Admission": "Kernel Core",
+      "Consumers": "all cross-context decisions",
+      "Authority responsibility": "owning fact authority plus accepted Contract encoding",
+      "Inclusion rationale": "prevents planned/existing, identity/scope/authority conflation",
+      "Demotion/removal result and open evidence": "exact discriminated unions remain future Contract work"
+    },
+    {
+      "Audit set": "ExecutionIntent/Grant verified projections and WorkOrder admission boundary",
+      "Admission": "Kernel Core",
+      "Consumers": "admission and execution",
+      "Authority responsibility": "Admission Authority",
+      "Inclusion rationale": "every governed task needs an explicit accepted boundary",
+      "Demotion/removal result and open evidence": "current-grant freshness and denial matrices remain BP01/BP03"
+    },
+    {
+      "Audit set": "AgentRun identity/topology and authoritative execution-state boundary",
+      "Admission": "Kernel Core",
+      "Consumers": "execution, recovery, audit, usage",
+      "Authority responsibility": "Execution Authority",
+      "Inclusion rationale": "multi-agent execution needs platform-owned identity and terminal truth",
+      "Demotion/removal result and open evidence": "WorkflowRun and detailed states require BP01 evidence"
+    },
+    {
+      "Audit set": "CapabilityInvocation and InvocationAttempt separation",
+      "Admission": "Kernel Core",
+      "Consumers": "capability dispatch, usage, recovery",
+      "Authority responsibility": "Dispatch Authority",
+      "Inclusion rationale": "logical operation and transport attempt must not collapse",
+      "Demotion/removal result and open evidence": "exact attempt/outcome models remain BP02/BP04"
+    },
+    {
+      "Audit set": "PlatformEvent normalized event boundary",
+      "Admission": "Kernel Core",
+      "Consumers": "clients, projections, audit/evidence collectors",
+      "Authority responsibility": "source fact owner publishes; event append authority records",
+      "Inclusion rationale": "replaceable implementations need stable event meaning",
+      "Demotion/removal result and open evidence": "schema families and delivery semantics remain BP01/BP04"
+    },
+    {
+      "Audit set": "Artifact identity/content versus delivery-eligibility boundary",
+      "Admission": "Kernel Core",
+      "Consumers": "applications and modules",
+      "Authority responsibility": "Artifact Authority",
+      "Inclusion rationale": "durable outputs must not gain delivery authority by storage",
+      "Demotion/removal result and open evidence": "exact lifecycle remains BP02/BP03"
+    },
+    {
+      "Audit set": "technical usage and unresolved-side-effect closure boundary",
+      "Admission": "Kernel Core",
+      "Consumers": "business integration and operations",
+      "Authority responsibility": "Accounting Authority",
+      "Inclusion rationale": "reliable commercial integration requires truthful technical facts",
+      "Demotion/removal result and open evidence": "ledgers, capacity, correction and finalization detail remain BP03/BP04"
+    },
+    {
+      "Audit set": "Operation authorization and reduction-only safety boundary",
+      "Admission": "Kernel Core",
+      "Consumers": "every governed mutation/dispatch",
+      "Authority responsibility": "Authorization Authority",
+      "Inclusion rationale": "identity, eligibility, and model intent are not permission",
+      "Demotion/removal result and open evidence": "exact policy/approval/credential types remain BP01/BP03"
+    },
+    {
+      "Audit set": "immutable source-cut and recovery obligation",
+      "Admission": "Kernel Core",
+      "Consumers": "context, workspace, recovery",
+      "Authority responsibility": "Context/Execution Authorities",
+      "Inclusion rationale": "reliable continuation requires auditable inputs and side-effect watermarks",
+      "Demotion/removal result and open evidence": "no specific Context representation, checkpoint schema, or Runtime summary is admitted by BP00"
+    },
+    {
+      "Audit set": "BusinessApplication, service principals, external-service projections",
+      "Admission": "Platform Governance",
+      "Consumers": "lineage, admission, authorization",
+      "Authority responsibility": "source authority or Lineage Authority",
+      "Inclusion rationale": "stable control boundary without importing external facts",
+      "Demotion/removal result and open evidence": "external equivalence and data-processing commitments remain BP02/BP03"
+    },
+    {
+      "Audit set": "Discoverability, Resolvability, Dispatchability and applicability rules",
+      "Admission": "Platform Governance",
+      "Consumers": "capability lifecycle and dispatch",
+      "Authority responsibility": "Capability Governance Authority",
+      "Inclusion rationale": "prevents presence, visibility, and eligibility from becoming permission",
+      "Demotion/removal result and open evidence": "BP02 must supply Profile-specific matrices and fixtures"
+    },
+    {
+      "Audit set": "policy, approval, capability/module/provider/skill lifecycle candidates",
+      "Admission": "Platform Governance",
+      "Consumers": "admission, authorization, dispatch",
+      "Authority responsibility": "downstream owning authorities",
+      "Inclusion rationale": "governance is required but detailed candidates lack BP00 evidence for Kernel Core",
+      "Demotion/removal result and open evidence": "BP02/BP03 must retain, merge, or remove exact types"
+    },
+    {
+      "Audit set": "optional AgentStep and plan request/decision/revision/binding candidates",
+      "Admission": "Platform Governance",
+      "Consumers": "Execution Authority and declared-plan consumers",
+      "Authority responsibility": "BP01 plan authority if retained",
+      "Inclusion rationale": "an explicitly declared plan needs governance without making a plan mandatory for every Runtime",
+      "Demotion/removal result and open evidence": "BP01 must prove consumers, writer, source observations, CAS and invalidation; otherwise keep Runtime-private"
+    },
+    {
+      "Audit set": "Conversation, Workspace, Context, and Memory exact candidate type sets",
+      "Admission": "Platform Governance",
+      "Consumers": "execution input, collaboration, recovery, security and data governance",
+      "Authority responsibility": "BP01 semantic owner with BP03 policy predicates",
+      "Inclusion rationale": "immutable source-cut and lineage obligations are Core, but BP00 has insufficient evidence to pre-admit every detailed type",
+      "Demotion/removal result and open evidence": "BP01-BP03 must retain/merge/remove exact types and cannot make content provenance into control authority"
+    },
+    {
+      "Audit set": "model/tool offering, selection and multi-modal representation candidates",
+      "Admission": "Platform Governance",
+      "Consumers": "capability resolution, execution snapshots and Provider adapters",
+      "Authority responsibility": "BP02",
+      "Inclusion rationale": "Provider-neutral identity and representation compatibility require governance without fixing model, window, modality or wire format",
+      "Demotion/removal result and open evidence": "BP02 must define exact types and keep input/output direction separate from representation compatibility"
+    },
+    {
+      "Audit set": "AuditRecord",
+      "Admission": "Platform Governance",
+      "Consumers": "security, operations, later Evidence collectors",
+      "Authority responsibility": "Audit Append Authority",
+      "Inclusion rationale": "accountability without state override",
+      "Demotion/removal result and open evidence": "retention/access/deletion remain BP03"
+    },
+    {
+      "Audit set": "RuntimeRecording",
+      "Admission": "Platform Governance",
+      "Consumers": "replay, debugging, later Witness/Evaluation",
+      "Authority responsibility": "Recording Append Authority",
+      "Inclusion rationale": "normalized recording supports replaceability and diagnosis",
+      "Demotion/removal result and open evidence": "exact payload and privacy remain BP01/BP03/BP04"
+    },
+    {
+      "Audit set": "Telemetry and vendor-neutral observability obligation",
+      "Admission": "Platform Governance",
+      "Consumers": "operations and BP04 feasibility",
+      "Authority responsibility": "no domain authority; operability owner",
+      "Inclusion rationale": "operability must survive framework/runtime choice",
+      "Demotion/removal result and open evidence": "BP04 owns measures and T7; TF00 may test feasibility only"
+    },
+    {
+      "Audit set": "Blueprint/ADR identity, Contract Stability Tiers, GateSubject boundary",
+      "Admission": "Platform Governance",
+      "Consumers": "Contract, Application locks, Gate definitions",
+      "Authority responsibility": "owning revision authorities",
+      "Inclusion rationale": "VCS-neutral self-contained consumption is foundational governance",
+      "Demotion/removal result and open evidence": "signatures, final Gate union, and Contract encoding remain future decisions"
+    },
+    {
+      "Audit set": "WitnessScenarioRevision high-level boundary and portability obligation",
+      "Admission": "Platform Governance",
+      "Consumers": "BP05 and later Contract/Gates",
+      "Authority responsibility": "BP05 scenario authority under accepted Blueprint",
+      "Inclusion rationale": "a stable cross-layer witness input is needed without claiming a result",
+      "Demotion/removal result and open evidence": "exact scenario/profile/evidence remains BP05; target-port emptiness gives no exemption"
+    },
+    {
+      "Audit set": "deterministic reference, structural-independence, real-thin and Witness implementation roles",
+      "Admission": "Platform Governance",
+      "Consumers": "BP05 Witness design and later qualification",
+      "Authority responsibility": "BP05",
+      "Inclusion rationale": "implementation roles can expose architectural differences but are not platform fact owners or maturity",
+      "Demotion/removal result and open evidence": "BP05 defines counting/independence evidence; Mock, Replay and prose cannot silently substitute"
+    },
+    {
+      "Audit set": "KernelBaseline/freeze, qualification, Gate/Evidence and maturity concepts",
+      "Admission": "Platform Governance",
+      "Consumers": "BP05, Contract, authorized decision makers",
+      "Authority responsibility": "future accepted Blueprint/Contract/Gate owners",
+      "Inclusion rationale": "required governance vocabulary but no current result",
+      "Demotion/removal result and open evidence": "no BP00 Candidate or repository review counts as a Gate or maturity result"
+    },
+    {
+      "Audit set": "MCP and Agent Skills detailed roles",
+      "Admission": "Post-freeze",
+      "Consumers": "scenario/module owners, except any minimal role later proven necessary",
+      "Authority responsibility": "BP02/BP05 and Module owners",
+      "Inclusion rationale": "protocol support must be profile- and role-specific",
+      "Demotion/removal result and open evidence": "BP00 creates no compatibility promise; minimal pre-freeze need must be justified later"
+    },
+    {
+      "Audit set": "A2A, ACP, AG-UI, A2UI",
+      "Admission": "Post-freeze",
+      "Consumers": "later scenario modules",
+      "Authority responsibility": "later Module Blueprint/Contract owners",
+      "Inclusion rationale": "not required to establish Kernel v1 authority",
+      "Demotion/removal result and open evidence": "new public ports require a later Kernel revision"
+    },
+    {
+      "Audit set": "Browser, Desktop, RAG, Workbench, Marketplace, product UI",
+      "Admission": "Post-freeze",
+      "Consumers": "product/module owners",
+      "Authority responsibility": "later Module/Application owners",
+      "Inclusion rationale": "product functionality is not a stable Kernel fact",
+      "Demotion/removal result and open evidence": "no UI or module is designed here"
+    },
+    {
+      "Audit set": "scenario/product Evaluation and production workload applicability",
+      "Admission": "Post-freeze",
+      "Consumers": "BP05-selected later stage",
+      "Authority responsibility": "Evaluation authority under accepted applicability",
+      "Inclusion rationale": "quality/cost/product outcomes do not prove Kernel semantics",
+      "Demotion/removal result and open evidence": "BP05 must define exact owner and fail-closed mapping"
+    },
+    {
+      "Audit set": "Root Agent, Sub-agent, unqualified Run and other unqualified labels",
+      "Admission": "Adapter-private-or-removed",
+      "Consumers": "none as independent facts",
+      "Authority responsibility": "none",
+      "Inclusion rationale": "merged into AgentRun or prohibited due ambiguity",
+      "Demotion/removal result and open evidence": "textual aliases cannot appear as Contract identities"
+    },
+    {
+      "Audit set": "ControlPlane/Worker/Gateway process topology",
+      "Admission": "Adapter-private-or-removed",
+      "Consumers": "Application implementation",
+      "Authority responsibility": "no independent domain authority",
+      "Inclusion rationale": "deployable roles can change without revising platform facts",
+      "Demotion/removal result and open evidence": "later Application may document roles without granting authority"
+    },
+    {
+      "Audit set": "WorkflowRun unless BP01 proves independent authority/consumers",
+      "Admission": "Adapter-private-or-removed",
+      "Consumers": "orchestration adapter initially",
+      "Authority responsibility": "Adapter private by default",
+      "Inclusion rationale": "framework workflow identity is not inherently platform truth",
+      "Demotion/removal result and open evidence": "BP01 may propose a new BP00 ADR if a stable platform fact is necessary"
+    },
+    {
+      "Audit set": "RuntimeSession, WorkflowHistory, ProviderCheckpointHandle/Cursor, Provider file/message ID, thread/pod/VM/container IDs",
+      "Admission": "Adapter-private-or-removed",
+      "Consumers": "owning Adapter only",
+      "Authority responsibility": "Provider/framework private",
+      "Inclusion rationale": "prevents private identities from entering authority or compatibility surfaces",
+      "Demotion/removal result and open evidence": "protected observation envelopes may carry Digests, never control authority"
+    },
+    {
+      "Audit set": "specific framework, Runtime, Sandbox, database, vector store, model/window, Provider, transport, or UI assumption",
+      "Admission": "Adapter-private-or-removed",
+      "Consumers": "feasibility/Application only",
+      "Authority responsibility": "none at Blueprint level",
+      "Inclusion rationale": "BP00 must remain technology-neutral",
+      "Demotion/removal result and open evidence": "future selection requires version, license, supply-chain, security, upgrade, and replacement review"
+    },
+    {
+      "Audit set": "opaque Runtime summary as current Context or state authority",
+      "Admission": "Adapter-private-or-removed",
+      "Consumers": "Runtime only",
+      "Authority responsibility": "none",
+      "Inclusion rationale": "unverifiable private compaction cannot govern cross-boundary behavior",
+      "Demotion/removal result and open evidence": "BP01 may admit an auditable derived source with provenance and invalidation, not the opaque object"
+    },
+    {
+      "Audit set": "generic Platform/Provider fact aliases, ambiguous unqualified names, and self-declared applicability/maturity",
+      "Admission": "Adapter-private-or-removed",
+      "Consumers": "none as normative facts",
+      "Authority responsibility": "none",
+      "Inclusion rationale": "aliases and self-claims collapse authority or applicability boundaries",
+      "Demotion/removal result and open evidence": "merge to exact canonical concepts or remove; never encode as Contract identity"
+    }
+  ],
+  "tiers": [
+    {
+      "Tier": "`application_facing_stable`",
+      "Consumer": "BusinessApplication through an exact ClientApplication contract",
+      "Authority owner": "accepted Blueprint owns meaning; Contract owns encoding",
+      "Compatibility and migration commitment": "documented backward-compatibility window, explicit errors, and migration/deprecation path",
+      "Versioning": "immutable Contract revision identity plus surface version",
+      "Promotion, demotion, and removal": "promotion requires accepted meaning, consumer fixtures, and compatibility review; breaking demotion/removal requires a new revision, supported migration, and expiry of the stated window"
+    },
+    {
+      "Tier": "`public_extension_stable`",
+      "Consumer": "independently implemented extensions for an exact Port/Profile",
+      "Authority owner": "accepted Blueprint/Contract and later Kernel freeze authority",
+      "Compatibility and migration commitment": "compatibility only for the exact activated Port/Profile and support policy; replacement/conformance evidence is mandatory",
+      "Versioning": "immutable Port revision and Profile identity/Digest",
+      "Promotion, demotion, and removal": "only an exact qualified candidate may be activated; no in-place demotion; retirement uses a new revision, support policy, migration, and governed removal"
+    },
+    {
+      "Tier": "`internal_governed`",
+      "Consumer": "separately deployable or separately owned Veronica components",
+      "Authority owner": "owning Blueprint context and Contract slice",
+      "Compatibility and migration commitment": "coordinated compatibility across declared consumers; no third-party promise",
+      "Versioning": "immutable internal contract revision",
+      "Promotion, demotion, and removal": "promotion requires consumer inventory and public-surface review; demotion/removal requires all consumers migrated and evidence that no persisted dependency remains"
+    },
+    {
+      "Tier": "`persistent_internal`",
+      "Consumer": "current and future Application code reading durable internal data",
+      "Authority owner": "fact-owning Blueprint context and persistence Contract",
+      "Compatibility and migration commitment": "deterministic migration, rollback/recovery, and mixed-version policy; no public API promise",
+      "Versioning": "immutable schema/state-format revision",
+      "Promotion, demotion, and removal": "promotion is independent of persistence; demotion/removal requires completed data migration or governed deletion and no reader on the old format"
+    },
+    {
+      "Tier": "`experimental`",
+      "Consumer": "explicitly opted-in, bounded consumers",
+      "Authority owner": "named experiment owner under accepted policy",
+      "Compatibility and migration commitment": "no stable compatibility promise; data, authority, and rollback boundaries still apply",
+      "Versioning": "experiment revision and expiry",
+      "Promotion, demotion, and removal": "promotion requires a new reviewed stable surface and migration plan; expiry/removal follows declared experiment policy and cannot strand authoritative state"
+    },
+    {
+      "Tier": "`adapter_private`",
+      "Consumer": "one Adapter/implementation ownership boundary",
+      "Authority owner": "Adapter owner",
+      "Compatibility and migration commitment": "no cross-component or public compatibility promise",
+      "Versioning": "private implementation version if needed",
+      "Promotion, demotion, and removal": "cannot be consumed as platform fact; sharing promotes it to a governed tier first; removal is local after private state cleanup"
+    }
+  ]
+}

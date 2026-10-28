@@ -1,6 +1,6 @@
 # Veronica 路线图
 
-> 最后更新：2026-08-25
+> 最后更新：2026-10-03
 
 本文件只描述阶段顺序、阶段边界和候选交付方向，不是可直接派发的实施计划，也不定义平台 Gate 状态机。可执行切片只以 [计划索引](../plans/README.md) 为准，当前进度和开放风险以 [项目状态](../STATUS.md) 为准。
 
@@ -26,7 +26,7 @@ Blueprint/Contract事实、形成Application、平台Gate/Evidence、选型锁�
 |---|---|---|
 | BP00 | 项目权威、概念审计、事实/逻辑上下文边界、Kernel Admission、Tenant lineage、identity/scope/eligibility/applicability、Contract Stability Tier、VCS-neutral Revision/GateSubject、Technology Feasibility Track 接口 | 执行细节、Provider/Module 生命周期、安全/可靠性细节、可执行 Witness、Contract 或实现 |
 | BP01 | Agent 执行、Context Engineering、Conversation、Workspace、Recovery 与多 Agent | 能力/Provider 生命周期和安全数据治理的反向定义 |
-| BP02 | 已接受 Capability Port/Profile identity、compatible evolution 与 classification/non-grant boundary 的 initial slice；其余 Capability、Provider、Module、Skill、Model、Artifact 与互操作角色仍须后续独立 revision | 商业/安全事实、可靠性结论或技术选型锁 |
+| BP02 | Capability Port/Profile identity、compatible evolution、scope/checkpoint、Provider/Module/Skill 生命周期、offering/selection、Artifact/transformation、互操作角色与 test/qualification/formal admission；具体公开目标由独立 accepted revision 选择 | 商业/安全事实、可靠性结论或技术选型锁 |
 | BP03 | Business 边界、安全、多租户、Credential、技术用量与数据治理 | 以策略修补上游执行/能力权威缺口 |
 | BP04 | Control Plane 可靠性、恢复、容量、运维目标、高风险技术假设与候选技术 ADR | 执行 TF00 或以实验结果反向定义架构 |
 | BP05 | WitnessScenarioRevision、Kernel obligation/extension obligation 分层、冻结输入闭包与后继 Evaluation 边界 | 创建实现、替代缺失 TF00 输入或声称生产成熟度 |

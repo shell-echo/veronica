@@ -1,0 +1,24 @@
+{
+  "cases": [
+    "authorized-grant-material-use",
+    "unknown-release-blocks-retry",
+    "proven-pre-release-failure",
+    "consumed-never-restored",
+    "authorization-before-credential-grant",
+    "nested-consume-needs-owned-proof",
+    "decision-three-outcomes",
+    "grant-does-not-expand-operation",
+    "rotation-revocation-currentness",
+    "last-use-competition",
+    "idempotent-use-replay",
+    "bp04-unknown-reconciliation",
+    "resolver-binding",
+    "atomic-publication",
+    "release-publication-rollback",
+    "detached-recovery",
+    "credential-without-approval",
+    "policy-requires-credential",
+    "negative-successor-fences-grant",
+    "recovery-preserves-high-water"
+  ]
+}

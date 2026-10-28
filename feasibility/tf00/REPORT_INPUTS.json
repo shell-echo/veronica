@@ -1,0 +1,201 @@
+{
+  "input_count": 39,
+  "inputs": [
+    {
+      "bytes": 6737,
+      "path": "feasibility/tf00/CANDIDATES.md",
+      "sha256": "fb6a0dc3730a94be899fdcc69533a46ee166a66b45be9c652d58c9cf334358f4"
+    },
+    {
+      "bytes": 3888,
+      "path": "feasibility/tf00/README.md",
+      "sha256": "09751a9e8aa985750ab886d5c619e2f205dce5de11a95d5689cecceb88d4d303"
+    },
+    {
+      "bytes": 4075,
+      "path": "feasibility/tf00/f2/F2_RESULT.json",
+      "sha256": "0c1e9f7d58fc3a914c15f5075900cf2519afb1ef08ebb12a596535ac4932bced"
+    },
+    {
+      "bytes": 3548,
+      "path": "feasibility/tf00/f2/LOCKS.md",
+      "sha256": "baa3f880e4bc7f6d8a5b3ec9442f3d344f186dccef1adc2d02215d39d542de37"
+    },
+    {
+      "bytes": 15798,
+      "path": "feasibility/tf00/f2/POSTGRES_OBSERVATION.json",
+      "sha256": "d3297764f5e42e068211632f121660f892312298d5597785445db78d0025602e"
+    },
+    {
+      "bytes": 12411,
+      "path": "feasibility/tf00/f2/REFERENCE_OBSERVATION.json",
+      "sha256": "26cc367c47fedba900d443cd97fdf22140f4ef662b2d8dae29b5abb2d5efec0f"
+    },
+    {
+      "bytes": 4694,
+      "path": "feasibility/tf00/f3/artifacts.lock.json",
+      "sha256": "8734b4e48faff57e414becc98ea6e5ab52eef0d134383c5fea935eb3f2bb8e3c"
+    },
+    {
+      "bytes": 13862,
+      "path": "feasibility/tf00/f3b1_successor_r4/RUNTIME_OBSERVATION.json",
+      "sha256": "b7f9d6cf34d967e27cfada39b1b75319e239eb1ff4c9dfb2a61437c7bf3e0a6e"
+    },
+    {
+      "bytes": 62375,
+      "path": "feasibility/tf00/f5_r6/F5_OBSERVATION.json",
+      "sha256": "cc8a4ccb3c140cd9098ebb65f37cc965f263eb660590c8085c4355fae81f182b"
+    },
+    {
+      "bytes": 1580,
+      "path": "feasibility/tf00/f5_r6/F5_RESULT.json",
+      "sha256": "831aa93ff23dee56784fe1cd07c2f27c3298239a0ee13320298b7c226524ad1b"
+    },
+    {
+      "bytes": 6476,
+      "path": "feasibility/tf00/f5_r6/LOCKS.json",
+      "sha256": "70208e72bb08b511edb04e27e2835542efebadfc9963578a0a287b403bbab5de"
+    },
+    {
+      "bytes": 461,
+      "path": "feasibility/tf00/f6_t7_admission_v1/ATTEMPT_STARTED.json",
+      "sha256": "5ab9ddcb7d8efe834415d518c06cb8ac1d6776d03dad082222999f643c2cdf69"
+    },
+    {
+      "bytes": 2561,
+      "path": "feasibility/tf00/f6_t7_admission_v1/EVIDENCE_MANIFEST.json",
+      "sha256": "96c4a67868afdbae92b0467fe2992572964a84f4115ba0a2de2e33347ff1f6ae"
+    },
+    {
+      "bytes": 925979,
+      "path": "feasibility/tf00/f6_t7_admission_v1/OFFICIAL_EVIDENCE.bundle",
+      "sha256": "1b8bd731e4b0cb31888c41ff5f46ca35e6854e9a7a8f5e312d6055e02c65b4ab"
+    },
+    {
+      "bytes": 329,
+      "path": "feasibility/tf00/f6_t7_admission_v1/PREEXECUTION_OUTCOME.json",
+      "sha256": "e8048ba5f8ee76695a48b9259c7d5c98d8fc18705d631631d0df17470d54a06a"
+    },
+    {
+      "bytes": 2875,
+      "path": "feasibility/tf00/f6_t7_admission_v1/REQUEST_POLICY.json",
+      "sha256": "0351edfd371fb0103520ad3ce3fc985d3d4208ed38dadd34b4acd033ef2525de"
+    },
+    {
+      "bytes": 18116,
+      "path": "feasibility/tf00/runner.py",
+      "sha256": "94835c5ddc79220cf2b0075ae285224297e84e812ce5022efcf4519df25f9323"
+    },
+    {
+      "bytes": 61664,
+      "path": "plans/TF00_F4_CONTROLLER_STATIC_INVENTORY_ASSESSMENT.md",
+      "sha256": "ee2256537e24698116ced602e4a54bf58a31e3c34743db62b0b9c6734524f065"
+    },
+    {
+      "bytes": 10602,
+      "path": "plans/TF00_F5_R6_CONTAINER_RECONCILIATION_CORRECTION.md",
+      "sha256": "d6e8645d65ef2accba2d49ada03d60486c97e6b307b19278cdf32ba34d3c451a"
+    },
+    {
+      "bytes": 8939,
+      "path": "plans/TF00_F5_ROUTE_DISPOSITION_AND_F6_SELECTION.md",
+      "sha256": "127aee04b01bb02ef68b66ee3d697902b539288e11ea8348305d27dda9eadab1"
+    },
+    {
+      "bytes": 36046,
+      "path": "plans/TF00_F6_T7_ARTIFACT_ADMISSION_OFFLINE_CANDIDATE.md",
+      "sha256": "d137c3f35bfd151d5eb59241db02598c4a93b5ba1930e054af023de0453bed8a"
+    },
+    {
+      "bytes": 11349,
+      "path": "plans/TF00_STAGE2_U2_T2_T3_ROUTE_DISPOSITION.md",
+      "sha256": "7e8ad1992c3d7988deda414d21c46fa359ab5768db5323490ac3c7a6f7936810"
+    },
+    {
+      "bytes": 29214,
+      "path": "plans/TF00_T2_T3_PROCESS_BUDGET_BUILD_TOPOLOGY_AUTHORITY_CORRECTION.md",
+      "sha256": "7130b4f569fb2877de528f1204be4f371cdd41e69ab26b6a15b6607936b4e3ea"
+    },
+    {
+      "bytes": 10297,
+      "path": "plans/TF00_T2_T3_T5_TERMINAL_DISPOSITION_AUDIT.md",
+      "sha256": "69a27c5a0252fc5212a299f723ed3917c5c123676ff0ad5050d02670be1bfe6b"
+    },
+    {
+      "bytes": 7920,
+      "path": "plans/TF00_T6_APPLE_CONTAINER_U4_RESULT_CORRECTION.md",
+      "sha256": "a4ad1bce10cbac48dd9a994a6faed9e08b36a04d7b486c1b078e4f9f64ed386f"
+    },
+    {
+      "bytes": 18036,
+      "path": "plans/TF00_UNKNOWN_RESOLUTION_AND_BP05_READINESS.md",
+      "sha256": "e0c3a51718811f8b674c9759a56d2888e8a89dfcb45ec30f4f66c64da154f6bb"
+    },
+    {
+      "bytes": 24219,
+      "path": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0024/00_ARCHITECTURE_BASELINE.md",
+      "sha256": "aca9c95cfe4352ebf2b35a0d9289b4b4e27328a2d01c49b9e4c8703e88ca10d6"
+    },
+    {
+      "bytes": 31731,
+      "path": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0024/01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md",
+      "sha256": "e42a4996ca8daae0d8729fc81b107b75ef0e373dd9202748a1d0e642ddc763ce"
+    },
+    {
+      "bytes": 9187,
+      "path": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0024/02_AGENT_EXECUTION_CONTEXT_WORKSPACE_AND_MULTI_AGENT.md",
+      "sha256": "0e110ff2bb8e4ccbac6ebe7937f8eac28c78f1a184161a8263b4014468615854"
+    },
+    {
+      "bytes": 26194,
+      "path": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0024/03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md",
+      "sha256": "a60bca9b51801a39ac2115f252462bd713e5a0cef3b5a016e6e77ce81b25111f"
+    },
+    {
+      "bytes": 19613,
+      "path": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0024/04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md",
+      "sha256": "68fb385b90d15e0767f6de351bdf03dfb9e174006f2aa857b6d84574f964c233"
+    },
+    {
+      "bytes": 19854,
+      "path": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0024/05_TECHNICAL_USAGE_BUDGET_AND_SETTLEMENT.md",
+      "sha256": "814db19e8cf0fc216be1c239852a924bf26c4b4a1d1732efdaa251bbc37172a9"
+    },
+    {
+      "bytes": 16056,
+      "path": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0024/06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md",
+      "sha256": "5e8efabbf02e6c52d7de6e9027db8ae3763e36df23ceaa2bb647d72904ea1d3f"
+    },
+    {
+      "bytes": 19915,
+      "path": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0024/07_UNTRUSTED_CONTENT_SKILL_AND_ARTIFACT_SECURITY.md",
+      "sha256": "86efe781feaf520e2dc8aeef94cea4b5bb46cfd73492583a768c5ede81addde8"
+    },
+    {
+      "bytes": 21243,
+      "path": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0024/08_CONTROL_PLANE_RELIABILITY_AND_OPERABILITY.md",
+      "sha256": "385261cd70ade908578b2ba0d4a58cb8a3b4ca2b9f0d663d8a20a1b948879c25"
+    },
+    {
+      "bytes": 5558,
+      "path": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0024/ACCEPTANCE_RECORD",
+      "sha256": "ab132fb5b578214885ebcfa7f58caa8e2730bdaa47620f9bfeb4bb88d92276fd"
+    },
+    {
+      "bytes": 183063,
+      "path": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0024/DECISIONS.md",
+      "sha256": "19445c5f7b73202f5f47b15748036a6fc1770d64d874fa02b4d6c402afd5b5eb"
+    },
+    {
+      "bytes": 9351,
+      "path": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0024/README.md",
+      "sha256": "725035164a593967b2885ec2e1207c2a1725d62364a150e1e012bb082e5e4960"
+    },
+    {
+      "bytes": 45865,
+      "path": "spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0024/verify_revision.py",
+      "sha256": "04873bd06ad680f146b2cae6d678a7fc51f6f281487960926f272954bbfcc64d"
+    }
+  ],
+  "schema": "veronica-tf00-report-inputs-v2"
+}

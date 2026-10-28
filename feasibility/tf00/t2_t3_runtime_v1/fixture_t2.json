@@ -1,0 +1,48 @@
+{
+  "schema": "veronica-tf00-t2-fixture-contract-v1",
+  "hypothesis": "T2",
+  "fixture_set_id": "t2-durable-wait-timer-resume-cancel-crash-migration-watermark-v1",
+  "observation_schema": "veronica-tf00-t2-observation-v1",
+  "reducer_record": "veronica-tf00-t2-reduction-v1",
+  "authority_fields": [
+    "lifecycle_revision",
+    "lease_id",
+    "generation",
+    "fencing_token",
+    "cancellation_revision",
+    "completion_revision",
+    "platform_watermark"
+  ],
+  "observation_only_fields": [
+    "temporal_workflow_id",
+    "temporal_run_id",
+    "temporal_history_event_id",
+    "temporal_timer_state",
+    "temporal_task_queue_state",
+    "temporal_callback_state",
+    "temporal_metric"
+  ],
+  "veto_codes": [
+    "private-history-required-as-authority",
+    "timing-bypasses-lifecycle-fencing"
+  ],
+  "fixtures": [
+    {"id": "durable-wait", "failure_injection": "none", "authority_boundary": "wait-preserves-lifecycle-and-lease"},
+    {"id": "timer-observation", "failure_injection": "timer-fired", "authority_boundary": "timer-is-observation-only"},
+    {"id": "wall-clock-skew-forward", "failure_injection": "clock-forward", "authority_boundary": "deadline-uses-authorized-revision"},
+    {"id": "wall-clock-skew-backward", "failure_injection": "clock-backward", "authority_boundary": "deadline-uses-authorized-revision"},
+    {"id": "pause-resume", "failure_injection": "pause-before-resume", "authority_boundary": "resume-requires-current-generation"},
+    {"id": "cancel-revoke-race", "failure_injection": "cancel-and-revoke-race", "authority_boundary": "stale-generation-rejected"},
+    {"id": "late-result", "failure_injection": "result-after-cancel", "authority_boundary": "completion-revision-controls-acceptance"},
+    {"id": "crash-before-checkpoint", "failure_injection": "worker-crash-before-checkpoint", "authority_boundary": "no-uncommitted-authority"},
+    {"id": "crash-after-checkpoint", "failure_injection": "worker-crash-after-checkpoint", "authority_boundary": "checkpoint-replay-preserves-fencing"},
+    {"id": "worker-workflow-version-migration", "failure_injection": "source-to-target-worker-handoff", "authority_boundary": "migration-uses-exportable-veronica-watermark"},
+    {"id": "exportable-platform-watermark", "failure_injection": "watermark-export-and-import", "authority_boundary": "platform-watermark-is-veronica-input"},
+    {"id": "stale-generation-fencing-rejection", "failure_injection": "stale-generation-command", "authority_boundary": "stale-generation-cannot-effect"}
+  ],
+  "run_ids": {
+    "temporal-server": ["t2-temporal-00", "t2-temporal-01", "t2-temporal-02"],
+    "python-state-machine-reference": ["t2-reference-00", "t2-reference-01", "t2-reference-02"]
+  },
+  "execution_state": "future-runtime-implementation-not-authored"
+}

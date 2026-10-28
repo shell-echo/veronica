@@ -1,0 +1,18 @@
+{
+  "T6": "unknown",
+  "build_started": false,
+  "container_mutations": 0,
+  "empty_scratch_removed": true,
+  "limitation": "No initial foreign fingerprint was captured; no equality claim. The failed invocation stopped at its first read-only listing.",
+  "owned_api_absent": true,
+  "owned_bundles_absent": true,
+  "owned_ids": [
+    "tf00-t6-9f9ba21557f1045a-0",
+    "tf00-t6-9f9ba21557f1045a-1",
+    "tf00-t6-9f9ba21557f1045a-2"
+  ],
+  "owned_runtime_absent": true,
+  "raw_unchanged": true,
+  "result_sha256": "9afb68f14ea28fe07015a119a60486160ed397c8a9e6cb2d96c2745528b561c9",
+  "scratch": "/Users/echo/.codex/worktrees/e8ee/veronica/feasibility/tf00/.tf00-remaining-t6-h0f1b43o"
+}

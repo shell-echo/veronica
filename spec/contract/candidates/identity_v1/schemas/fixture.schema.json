@@ -1,0 +1,200 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:veronica:ct01:unissued:fixture",
+  "type": "object",
+  "properties": {
+    "fixture_format": {
+      "const": "ct01-fixtures-v1"
+    },
+    "context": {
+      "$ref": "urn:veronica:ct01:unissued:fixture#/$defs/context"
+    },
+    "cases": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "check": {
+            "enum": [
+              "identity.encode",
+              "identity.decode",
+              "identity.admit",
+              "identity.claim",
+              "reference",
+              "shape.reference",
+              "json.canonical",
+              "payload.digest"
+            ]
+          },
+          "source": {
+            "enum": [
+              "bp00.identity",
+              "bp00.references",
+              "ct01.jcs",
+              "ct01.resources",
+              "ct01.fixture-context"
+            ]
+          },
+          "input": {},
+          "expected": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "outcome": {
+                    "const": "pass"
+                  },
+                  "value": {}
+                },
+                "required": [
+                  "outcome",
+                  "value"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "outcome": {
+                    "const": "reject"
+                  },
+                  "layer": {
+                    "enum": [
+                      "parse",
+                      "shape",
+                      "canonical",
+                      "semantic",
+                      "resource"
+                    ]
+                  },
+                  "code": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "outcome",
+                  "layer",
+                  "code"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "check",
+          "source",
+          "input",
+          "expected"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "fixture_format",
+    "context",
+    "cases"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "context": {
+      "type": "object",
+      "properties": {
+        "spaces": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "space": {
+                "type": "string"
+              },
+              "owners": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string"
+                },
+                "uniqueItems": true
+              },
+              "versioned": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "space",
+              "owners",
+              "versioned"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "facts": {
+          "type": "array",
+          "items": {
+            "$ref": "urn:veronica:ct01:unissued:fixture#/$defs/note"
+          }
+        },
+        "retired": {
+          "type": "array",
+          "items": {
+            "$ref": "urn:veronica:ct01:unissued:identity"
+          }
+        }
+      },
+      "required": [
+        "spaces",
+        "facts",
+        "retired"
+      ],
+      "additionalProperties": false
+    },
+    "note": {
+      "type": "object",
+      "properties": {
+        "encoding": {
+          "const": "veronica-contract-payload-jcs-v1"
+        },
+        "target_type": {
+          "const": "fixture.note.v1"
+        },
+        "identity": {
+          "$ref": "urn:veronica:ct01:unissued:identity"
+        },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string"
+            },
+            "tags": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "text",
+            "tags"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "encoding",
+        "target_type",
+        "identity",
+        "payload"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

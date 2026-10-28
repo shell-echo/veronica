@@ -24,18 +24,19 @@ Business Application 保留用户、组织、产品、订单、支付、Entitlem
 
 Veronica 遵守 Blueprint -> Contract -> Application 的单向权威顺序：Blueprint 决定架构和领域边界，Contract 只编码 accepted Blueprint 授权的语义，Application 只消费锁定且通过适用验收的上游输入。
 
-BP00-BP04 均已完成各自适用的 Blueprint acceptance lifecycle。当前 selected accepted BlueprintRevision 是
-`veronica-blueprint-kernel-v1-revision-0024`，Blueprint Digest 为
-`sha256:b42b15fbba5f3e8a8e61406b98ebe845b055bd46ad692d480d6093c9ac4e7607`，package-external authority 为
-`veronica-repository-owner`，AcceptanceRecord/trusted record identity 为
-`acc91327-c65a-45dd-a99b-c8e9f7ce74d0`，record Digest 为
-`sha256:c54b6270919c9a066090a1d55e402890234fb3a6a6c08fe2b34a6b40f9f95332`。r22 及更早 accepted revisions
-保持 immutable historical accepted history；r23及其他未接受 Candidates保持immutable unaccepted history，
-均不是r24的authority input。TF00现只进行受限feasibility readiness，不形成技术选型、Contract、Application、
-Gate/Evidence或成熟度。当前进度和开放风险以 [STATUS.md](STATUS.md) 为准，可派发切片只以
-[plans/README.md](plans/README.md) 为准。
+当前已接受架构入口是 [r30 standalone package](spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0030/README.md)，
+覆盖 BP00-BP05，明确两级 Grant 的 BP03 归属、计划身份发行和 BP01 创建复核，以及
+既有 Workspace writer、清理与受保护执行边界。完整 canonical members、verifier 与
+revision-scoped `ACCEPTANCE_RECORD` 从该 package 路径解析；显式选择与包外独立信任
+绑定以 [STATUS.md](STATUS.md) 为准。架构接受不证明真实 Grant、认证、current、创建／
+撤销竞态或物理 fencing 已实现。C1 已选择完整 r30 设计输入，差异与后继见
+[输入核定](plans/contract_foundation/R30_INPUT_DELTA.md)；原 C2 二十份 CSV 和 C3 机器接口仍保 r29，
+另有[两级 Grant 的有限 r30 追溯](plans/contract_foundation/GRANT_DELTA_TRACE.md)；其他候选保原
+r27／r28 等输入。后继须按所列未决来源与依赖实施，不能自动升级机器锁或改标旧通过。
 
-根 README 只保留长期项目介绍和总体边界，不定义事实字段、状态机、CAS、Gate 输入或兼容承诺。Canonical 候选架构、事实所有权、Kernel Admission 与 ADR Decision Revision 均从 `spec/blueprint/README.md` 进入。
+根 README 只保留项目介绍、导航和总体边界，不定义事实字段、状态机、CAS、Gate 输入或兼容承诺。
+架构接受不代表 Contract、Application、Kernel freeze 或生产验收通过。当前进度和开放风险以
+[STATUS.md](STATUS.md) 为准，可派发切片只以 [plans/README.md](plans/README.md) 为准。
 
 ## 长期职责
 
@@ -57,7 +58,7 @@ Veronica 优先复用适用且成熟的框架能力，但第三方 RuntimeSessio
 
 - [项目状态](STATUS.md)
 - [实施切片计划](plans/README.md)
-- [Blueprint Candidate](spec/blueprint/README.md)
+- [当前 selected accepted Blueprint package](spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0030/README.md)
 - [项目级术语](docs/TERMINOLOGY.md)
 - [路线图](docs/ROADMAP.md)
 - [文档索引](docs/README.md)

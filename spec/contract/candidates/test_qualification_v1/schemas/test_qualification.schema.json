@@ -1,0 +1,970 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:veronica:ct44:unissued:test-qualification",
+  "$defs": {
+    "ref": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,5}(?![\\s\\S])"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "record": {
+      "type": "object",
+      "properties": {
+        "ref": {
+          "$ref": "#/$defs/ref"
+        },
+        "payload": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "ref",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    "surface": {
+      "type": "object",
+      "properties": {
+        "port": {
+          "$ref": "#/$defs/ref"
+        },
+        "port_revision": {
+          "$ref": "#/$defs/ref"
+        },
+        "profile": {
+          "$ref": "#/$defs/ref"
+        }
+      },
+      "required": [
+        "port",
+        "port_revision",
+        "profile"
+      ],
+      "additionalProperties": false
+    },
+    "inputs": {
+      "type": "object",
+      "properties": {
+        "blueprint_revision": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "blueprint_digest": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}(?![\\s\\S])"
+        },
+        "contract_revision": {
+          "const": "ct44-unissued-test-qualification-v1"
+        },
+        "contract_digest": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "blueprint_revision",
+        "blueprint_digest",
+        "contract_revision",
+        "contract_digest"
+      ],
+      "additionalProperties": false
+    },
+    "config": {
+      "type": "object",
+      "properties": {
+        "authority": {
+          "enum": [
+            "admission",
+            "qualification"
+          ]
+        },
+        "owner_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "resource": {
+          "$ref": "#/$defs/ref"
+        },
+        "actor": {
+          "type": "object"
+        },
+        "scope": {
+          "type": "object"
+        },
+        "lineage": {
+          "type": "object"
+        },
+        "capability": {
+          "type": "object"
+        },
+        "provider": {
+          "type": "object"
+        },
+        "policy": {
+          "$ref": "#/$defs/ref"
+        },
+        "clock": {
+          "$ref": "#/$defs/ref"
+        },
+        "epoch": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "inputs": {
+          "$ref": "#/$defs/inputs"
+        }
+      },
+      "required": [
+        "authority",
+        "owner_id",
+        "resource",
+        "actor",
+        "scope",
+        "lineage",
+        "capability",
+        "provider",
+        "policy",
+        "clock",
+        "epoch",
+        "inputs"
+      ],
+      "additionalProperties": false
+    },
+    "limits": {
+      "type": "object",
+      "properties": {
+        "network": {
+          "enum": [
+            "none",
+            "allowlisted",
+            "unrestricted"
+          ]
+        },
+        "filesystem": {
+          "enum": [
+            "inert-only",
+            "isolated",
+            "unrestricted"
+          ]
+        },
+        "processes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "max_bytes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "max_seconds": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "resources": {
+          "$ref": "#/$defs/ref"
+        },
+        "credentials": {
+          "enum": [
+            "none",
+            "scoped",
+            "unrestricted"
+          ]
+        },
+        "isolation": {
+          "$ref": "#/$defs/ref"
+        },
+        "data_policy": {
+          "$ref": "#/$defs/ref"
+        }
+      },
+      "required": [
+        "network",
+        "filesystem",
+        "processes",
+        "max_bytes",
+        "max_seconds",
+        "resources",
+        "credentials",
+        "isolation",
+        "data_policy"
+      ],
+      "additionalProperties": false
+    },
+    "subject": {
+      "type": "object",
+      "properties": {
+        "issuer": {
+          "const": "BP02-TestAdmission"
+        },
+        "scope": {
+          "type": "object"
+        },
+        "configuration": {
+          "$ref": "#/$defs/record"
+        },
+        "surface": {
+          "$ref": "#/$defs/surface"
+        },
+        "source": {
+          "$ref": "#/$defs/ref"
+        },
+        "source_digest": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}(?![\\s\\S])"
+        },
+        "reviews": {
+          "type": "object",
+          "properties": {
+            "license": {
+              "$ref": "#/$defs/ref"
+            },
+            "supply_chain": {
+              "$ref": "#/$defs/ref"
+            },
+            "security": {
+              "$ref": "#/$defs/ref"
+            }
+          },
+          "required": [
+            "license",
+            "supply_chain",
+            "security"
+          ],
+          "additionalProperties": false
+        },
+        "environment": {
+          "$ref": "#/$defs/ref"
+        },
+        "fixture": {
+          "$ref": "#/$defs/ref"
+        },
+        "test_purpose": {
+          "$ref": "#/$defs/ref"
+        },
+        "test_data": {
+          "$ref": "#/$defs/ref"
+        },
+        "limits": {
+          "$ref": "#/$defs/limits"
+        },
+        "expires_at": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "cleanup_owner": {
+          "$ref": "#/$defs/ref"
+        },
+        "reconciliation_owner": {
+          "$ref": "#/$defs/ref"
+        }
+      },
+      "required": [
+        "issuer",
+        "scope",
+        "configuration",
+        "surface",
+        "source",
+        "source_digest",
+        "reviews",
+        "environment",
+        "fixture",
+        "test_purpose",
+        "test_data",
+        "limits",
+        "expires_at",
+        "cleanup_owner",
+        "reconciliation_owner"
+      ],
+      "additionalProperties": false
+    },
+    "admit": {
+      "type": "object",
+      "properties": {
+        "subject": {
+          "$ref": "#/$defs/record"
+        },
+        "previous": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "subject",
+        "previous"
+      ],
+      "additionalProperties": false
+    },
+    "consume": {
+      "type": "object",
+      "properties": {
+        "subject": {
+          "$ref": "#/$defs/record"
+        },
+        "admission": {
+          "$ref": "#/$defs/ref"
+        }
+      },
+      "required": [
+        "subject",
+        "admission"
+      ],
+      "additionalProperties": false
+    },
+    "begin_test": {
+      "type": "object",
+      "properties": {
+        "subject": {
+          "$ref": "#/$defs/record"
+        },
+        "admission": {
+          "$ref": "#/$defs/ref"
+        },
+        "execution": {
+          "$ref": "#/$defs/ref"
+        }
+      },
+      "required": [
+        "subject",
+        "admission",
+        "execution"
+      ],
+      "additionalProperties": false
+    },
+    "reconcile": {
+      "type": "object",
+      "properties": {
+        "intent": {
+          "$ref": "#/$defs/ref"
+        },
+        "observation": {
+          "$ref": "#/$defs/record"
+        }
+      },
+      "required": [
+        "intent",
+        "observation"
+      ],
+      "additionalProperties": false
+    },
+    "cleanup": {
+      "type": "object",
+      "properties": {
+        "issuer": {
+          "const": "BP04-TestCleanup"
+        },
+        "resource": {
+          "$ref": "#/$defs/ref"
+        },
+        "intent": {
+          "$ref": "#/$defs/ref"
+        },
+        "execution": {
+          "$ref": "#/$defs/ref"
+        },
+        "environment": {
+          "$ref": "#/$defs/ref"
+        },
+        "scope": {
+          "type": "object"
+        },
+        "cleanup_owner": {
+          "$ref": "#/$defs/ref"
+        },
+        "reconciliation_owner": {
+          "$ref": "#/$defs/ref"
+        },
+        "previous": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cleanup": {
+          "enum": [
+            "complete",
+            "incomplete",
+            "unknown"
+          ]
+        },
+        "effects": {
+          "enum": [
+            "converged",
+            "unknown"
+          ]
+        },
+        "reconciliation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "observed_at": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "expires_at": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000
+        }
+      },
+      "required": [
+        "issuer",
+        "resource",
+        "intent",
+        "execution",
+        "environment",
+        "scope",
+        "cleanup_owner",
+        "reconciliation_owner",
+        "previous",
+        "cleanup",
+        "effects",
+        "reconciliation",
+        "observed_at",
+        "expires_at"
+      ],
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object",
+      "properties": {
+        "obligation": {
+          "$ref": "#/$defs/ref"
+        },
+        "applicability": {
+          "enum": [
+            "required",
+            "not-applicable",
+            "unresolved"
+          ]
+        },
+        "rule": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "verdict": {
+          "enum": [
+            "passed",
+            "failed",
+            "unresolved"
+          ]
+        },
+        "evidence": {
+          "$ref": "#/$defs/ref"
+        }
+      },
+      "required": [
+        "obligation",
+        "applicability",
+        "rule",
+        "reason",
+        "verdict",
+        "evidence"
+      ],
+      "additionalProperties": false
+    },
+    "report": {
+      "type": "object",
+      "properties": {
+        "issuer": {
+          "const": "BP05-Witness"
+        },
+        "purpose": {
+          "const": "exploratory-restricted-test"
+        },
+        "implementation": {
+          "$ref": "#/$defs/ref"
+        },
+        "implementation_type": {
+          "enum": [
+            "real-thin",
+            "reference",
+            "probe",
+            "mock",
+            "replay",
+            "wrapper"
+          ]
+        },
+        "source": {
+          "$ref": "#/$defs/ref"
+        },
+        "subject_source": {
+          "$ref": "#/$defs/ref"
+        },
+        "build": {
+          "$ref": "#/$defs/ref"
+        },
+        "dependencies": {
+          "$ref": "#/$defs/ref"
+        },
+        "engine": {
+          "$ref": "#/$defs/ref"
+        },
+        "state_model": {
+          "$ref": "#/$defs/ref"
+        },
+        "lifetime_model": {
+          "$ref": "#/$defs/ref"
+        },
+        "adapter": {
+          "$ref": "#/$defs/ref"
+        },
+        "consumer": {
+          "$ref": "#/$defs/ref"
+        },
+        "surface": {
+          "$ref": "#/$defs/surface"
+        },
+        "contract": {
+          "$ref": "#/$defs/ref"
+        },
+        "admission": {
+          "$ref": "#/$defs/ref"
+        },
+        "environment": {
+          "$ref": "#/$defs/ref"
+        },
+        "fixture": {
+          "$ref": "#/$defs/ref"
+        },
+        "execution": {
+          "$ref": "#/$defs/ref"
+        },
+        "comparison": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "results": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/result"
+          },
+          "maxItems": 16
+        },
+        "cleanup": {
+          "enum": [
+            "complete",
+            "incomplete",
+            "unknown"
+          ]
+        },
+        "evidence": {
+          "$ref": "#/$defs/ref"
+        },
+        "observed_at": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "expires_at": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "configuration": {
+          "$ref": "#/$defs/ref"
+        },
+        "source_digest": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "issuer",
+        "purpose",
+        "implementation",
+        "implementation_type",
+        "source",
+        "subject_source",
+        "build",
+        "dependencies",
+        "engine",
+        "state_model",
+        "lifetime_model",
+        "adapter",
+        "consumer",
+        "surface",
+        "contract",
+        "admission",
+        "environment",
+        "fixture",
+        "execution",
+        "comparison",
+        "results",
+        "cleanup",
+        "evidence",
+        "observed_at",
+        "expires_at",
+        "configuration",
+        "source_digest"
+      ],
+      "additionalProperties": false
+    },
+    "qualify": {
+      "type": "object",
+      "properties": {
+        "previous": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "surface": {
+          "$ref": "#/$defs/surface"
+        },
+        "reports": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/record"
+          },
+          "maxItems": 8
+        }
+      },
+      "required": [
+        "previous",
+        "surface",
+        "reports"
+      ],
+      "additionalProperties": false
+    },
+    "request": {
+      "type": "object",
+      "properties": {
+        "issuer": {
+          "enum": [
+            "BP02-TestAdmission",
+            "BP02-CompatibilityQualification"
+          ]
+        },
+        "actor": {
+          "type": "object"
+        },
+        "scope": {
+          "type": "object"
+        },
+        "purpose": {
+          "enum": [
+            "restricted-test",
+            "business",
+            "formal"
+          ]
+        },
+        "policy": {
+          "$ref": "#/$defs/ref"
+        },
+        "clock": {
+          "$ref": "#/$defs/ref"
+        },
+        "epoch": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "action": {
+          "enum": [
+            "admit",
+            "consume",
+            "begin_test",
+            "reconcile",
+            "qualify"
+          ]
+        },
+        "data": {
+          "type": "object"
+        },
+        "idempotency": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "expected": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "now": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "role": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              "source": {
+                "$ref": "#/$defs/ref"
+              }
+            },
+            "required": [
+              "role",
+              "source"
+            ],
+            "additionalProperties": false
+          },
+          "maxItems": 16
+        },
+        "proof_cut": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "issuer",
+        "actor",
+        "scope",
+        "purpose",
+        "policy",
+        "clock",
+        "epoch",
+        "action",
+        "data",
+        "idempotency",
+        "expected",
+        "now",
+        "inputs",
+        "proof_cut"
+      ],
+      "additionalProperties": false
+    },
+    "guard": {
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "issuer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "authority": {
+          "$ref": "#/$defs/ref"
+        },
+        "config_digest": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}(?![\\s\\S])"
+        },
+        "command_digest": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}(?![\\s\\S])"
+        },
+        "purpose": {
+          "enum": [
+            "restricted-test",
+            "business",
+            "formal"
+          ]
+        },
+        "source": {
+          "$ref": "#/$defs/ref"
+        },
+        "previous": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "outcome": {
+          "enum": [
+            "permit",
+            "refuse",
+            "unknown"
+          ]
+        },
+        "observed_at": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "expires_at": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000
+        }
+      },
+      "required": [
+        "role",
+        "issuer",
+        "authority",
+        "config_digest",
+        "command_digest",
+        "purpose",
+        "source",
+        "previous",
+        "outcome",
+        "observed_at",
+        "expires_at"
+      ],
+      "additionalProperties": false
+    },
+    "module": {
+      "type": "object",
+      "properties": {
+        "config": {
+          "type": "object"
+        },
+        "history": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "maxItems": 32
+        }
+      },
+      "required": [
+        "config",
+        "history"
+      ],
+      "additionalProperties": false
+    },
+    "admission_proof": {
+      "type": "object",
+      "properties": {
+        "config": {
+          "type": "object"
+        },
+        "history": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "maxItems": 16
+        },
+        "receipt": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "config",
+        "history",
+        "receipt"
+      ],
+      "additionalProperties": false
+    },
+    "envelope": {
+      "type": "object",
+      "properties": {
+        "request": {
+          "$ref": "#/$defs/request"
+        },
+        "guards": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/record"
+          },
+          "maxItems": 16
+        },
+        "module": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/module"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "admissions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/admission_proof"
+          },
+          "maxItems": 8
+        }
+      },
+      "required": [
+        "request",
+        "guards",
+        "module",
+        "admissions"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

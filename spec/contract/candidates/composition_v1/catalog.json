@@ -1,0 +1,276 @@
+{
+  "encoding": "ct04-source-tables-v1",
+  "blueprint_revision": "veronica-blueprint-kernel-v1-revision-0026",
+  "owners": [
+    {
+      "Logical context": "Business Authority, outside Veronica",
+      "Authoritative facts or boundary outputs": "original `ExecutionIntent`, original `ExecutionGrant`, commercial entitlement and settlement",
+      "Sole authoritative writer": "the originating `BusinessApplication`",
+      "Minimum atomic transaction members": "Determined by the Business Application; Veronica does not join this transaction",
+      "Cross-boundary consistency and failure convergence": "Signed/versioned source plus verified projection; unavailable or unverifiable current authority blocks the affected admission/operation"
+    },
+    {
+      "Logical context": "Lineage and Identity",
+      "Authoritative facts or boundary outputs": "`ClientApplication`, `ClientApplicationServicePrincipal`, `Tenant`, `Principal`, canonical local identity mappings",
+      "Sole authoritative writer": "Lineage Authority",
+      "Minimum atomic transaction members": "new projection or revision, uniqueness claim, lineage link, current slot if versioned, and durable publication intent",
+      "Cross-boundary consistency and failure convergence": "Local transaction plus Outbox/Inbox; conflicting identity or lineage never merges automatically and requires an explicit migration decision"
+    },
+    {
+      "Logical context": "Admission",
+      "Authoritative facts or boundary outputs": "verified intent/grant projections, admission decision, accepted `WorkOrder` identity and initial authority boundary",
+      "Sole authoritative writer": "Admission Authority",
+      "Minimum atomic transaction members": "request idempotency claim, decision; on acceptance the WorkOrder and its initial authoritative state boundary; durable publication intent",
+      "Cross-boundary consistency and failure convergence": "Same request resolves to one decision; ambiguous external validation remains blocked/retriable by observation, never guessed as accepted"
+    },
+    {
+      "Logical context": "Execution",
+      "Authoritative facts or boundary outputs": "`AgentRun` topology, authoritative execution-state revisions/current slots, control outcomes, execution source cuts",
+      "Sole authoritative writer": "Execution Authority",
+      "Minimum atomic transaction members": "one applied transition, its unique new state revision/current slot, causal reference, and durable publication intent; creation also claims the planned identity",
+      "Cross-boundary consistency and failure convergence": "Local CAS plus events; parent/child and terminal propagation use governed saga rules; BP01 fixes exact state machines and transaction partitioning"
+    },
+    {
+      "Logical context": "Context and Workspace",
+      "Authoritative facts or boundary outputs": "Conversation/Workspace projections, immutable source cuts, execution-context revisions, merge decisions",
+      "Sole authoritative writer": "Context Authority selected by BP01",
+      "Minimum atomic transaction members": "one source-cut or applied merge revision/current slot and durable publication intent; no shared unrecorded write",
+      "Cross-boundary consistency and failure convergence": "Optimistic concurrency or branch/fork semantics plus explicit conflict decision; content provenance never becomes instruction or authorization authority"
+    },
+    {
+      "Logical context": "Operation Authorization",
+      "Authoritative facts or boundary outputs": "policy evaluation, approval input, current-grant evaluation, operation authorization decision",
+      "Sole authoritative writer": "Authorization Authority",
+      "Minimum atomic transaction members": "immutable decision bound to actor, target, payload, current inputs, and idempotency key; no target state mutation is implied",
+      "Cross-boundary consistency and failure convergence": "Consumers revalidate current referenced inputs at the operation boundary; revocation only narrows and stale/missing input rejects"
+    },
+    {
+      "Logical context": "Capability Governance",
+      "Authoritative facts or boundary outputs": "capability identity registration, scope/visibility policy, Discoverability and Resolvability decisions, applicability mapping",
+      "Sole authoritative writer": "Capability Governance Authority",
+      "Minimum atomic transaction members": "namespace claim or immutable decision plus referenced policy/identity versions and durable publication intent",
+      "Cross-boundary consistency and failure convergence": "BP02 defines exact caches and invalidation; stale cache cannot create eligibility, and unknown applicability blocks"
+    },
+    {
+      "Logical context": "Module and Provider Lifecycle",
+      "Authoritative facts or boundary outputs": "package/content registration, installation/activation eligibility, Provider binding/configuration lifecycle projections",
+      "Sole authoritative writer": "Lifecycle Authority selected by BP02",
+      "Minimum atomic transaction members": "one lifecycle decision and its unique state revision/current slot when applied; durable publication intent",
+      "Cross-boundary consistency and failure convergence": "Governed saga for install/activate/drain; compensation never falsifies prior eligibility; unresolved resource side effects reconcile before reuse"
+    },
+    {
+      "Logical context": "Capability Dispatch",
+      "Authoritative facts or boundary outputs": "`CapabilityInvocation`, `InvocationAttempt`, dispatch knowledge, normalized outcome",
+      "Sole authoritative writer": "Dispatch Authority",
+      "Minimum atomic transaction members": "invocation identity/authorization binding; each attempt and its dispatch knowledge are immutable; result transition claims one next outcome",
+      "Cross-boundary consistency and failure convergence": "Unknown or possibly dispatched work is reconciled; a new attempt cannot erase possible side effects or silently switch Provider/model"
+    },
+    {
+      "Logical context": "Artifact",
+      "Authoritative facts or boundary outputs": "logical Artifact identity, immutable content revisions, delivery-eligibility decision",
+      "Sole authoritative writer": "Artifact Authority selected by BP02",
+      "Minimum atomic transaction members": "content revision and content Digest; an applied eligibility change and current slot are separate atomic members",
+      "Cross-boundary consistency and failure convergence": "Byte storage may be external; upload/finalization uses staged reference plus reconciliation. A stored object is not deliverable without authority"
+    },
+    {
+      "Logical context": "Technical Usage and Budget",
+      "Authoritative facts or boundary outputs": "platform technical usage entries, adjustment decisions, budget/capacity ledger facts, closure/finalization decisions",
+      "Sole authoritative writer": "Accounting Authority selected by BP03/BP04",
+      "Minimum atomic transaction members": "one immutable ledger entry or applied closure/current slot with causal source and idempotency claim",
+      "Cross-boundary consistency and failure convergence": "Late observations use append-only correction/reversal and reopening rules; unresolved dispatch prevents false zero-usage finalization"
+    },
+    {
+      "Logical context": "Audit",
+      "Authoritative facts or boundary outputs": "`AuditRecord` for governed security/management actions",
+      "Sole authoritative writer": "Audit Append Authority",
+      "Minimum atomic transaction members": "audited action/decision reference and AuditRecord commit together when within one context; otherwise a durable expected-audit obligation is recorded",
+      "Cross-boundary consistency and failure convergence": "Missing expected audit record is reconciled and alerts; audit never performs or reverses the domain change itself"
+    },
+    {
+      "Logical context": "Recording",
+      "Authoritative facts or boundary outputs": "`RuntimeRecording` and governed replay/debug segments",
+      "Sole authoritative writer": "Recording Append Authority",
+      "Minimum atomic transaction members": "immutable segment, source watermark, integrity Digest, and classification metadata",
+      "Cross-boundary consistency and failure convergence": "Gaps and duplicates are explicit; recording can be partial or unavailable without changing authoritative state"
+    },
+    {
+      "Logical context": "Telemetry",
+      "Authoritative facts or boundary outputs": "traces, metrics, logs, health, presence, cache, wakeup",
+      "Sole authoritative writer": "no domain fact writer; each producer owns only its observation stream",
+      "Minimum atomic transaction members": "no authoritative transaction membership",
+      "Cross-boundary consistency and failure convergence": "Best effort or buffered export; loss affects diagnosis/SLO evidence, never current state. Required operability evidence must reference immutable source facts or governed recordings"
+    },
+    {
+      "Logical context": "Revision and Gate Governance",
+      "Authoritative facts or boundary outputs": "Blueprint/ADR identities, future Contract/content revisions, VCS-neutral Gate subject resolution, Gate/Evidence outputs",
+      "Sole authoritative writer": "the authority owning each revision or Gate definition; never Git",
+      "Minimum atomic transaction members": "subject-owned canonical package and declared Digest; future Gate transaction rules are Contract-owned",
+      "Cross-boundary consistency and failure convergence": "Self-contained Digest resolution first; signatures/attestations, Gate execution, and repository provenance remain separate layers"
+    }
+  ],
+  "patterns": [
+    {
+      "Boundary shape": "authoritative state plus event publication",
+      "Required pattern": "state revision/current slot and Outbox intent commit locally; publication attempts and receipts append later",
+      "Forbidden shortcut": "write state, then best-effort publish with no durable intent"
+    },
+    {
+      "Boundary shape": "incoming command/event",
+      "Required pattern": "idempotent Inbox claim plus local authoritative change; duplicates resolve to the same outcome",
+      "Forbidden shortcut": "consumer retry that repeats a side effect"
+    },
+    {
+      "Boundary shape": "multi-context business process",
+      "Required pattern": "governed saga with explicit steps, compensations, terminal/blocked state, and reconciliation owner",
+      "Forbidden shortcut": "distributed dual write or undocumented rollback"
+    },
+    {
+      "Boundary shape": "external dispatch",
+      "Required pattern": "immutable attempt plus dispatch disposition and normalized outcome; ambiguous results remain unresolved",
+      "Forbidden shortcut": "treat timeout as not dispatched or retry under a new logical identity"
+    },
+    {
+      "Boundary shape": "external object/content write",
+      "Required pattern": "stage bytes, verify Digest, then have Artifact Authority decide eligibility; orphan cleanup is separate",
+      "Forbidden shortcut": "infer official Artifact delivery from object existence"
+    },
+    {
+      "Boundary shape": "cache/search/vector projection",
+      "Required pattern": "rebuild from authoritative source cut and record watermark/Digest",
+      "Forbidden shortcut": "accept projection output as a current fact or authorization input without source validation"
+    },
+    {
+      "Boundary shape": "revocation across contexts",
+      "Required pattern": "owning authority records revocation; consumers fail closed on stale status and converge/drain through governed decisions",
+      "Forbidden shortcut": "delete history or rely on eventual cache expiry to revoke authority"
+    }
+  ],
+  "failures": [
+    {
+      "Failure point": "failure before local authoritative commit",
+      "Durable knowledge required": "no success fact; idempotency claim may be absent or reserved",
+      "Convergence owner": "owning context",
+      "Required terminal behavior": "retry may create at most one committed result"
+    },
+    {
+      "Failure point": "commit succeeds before event publication",
+      "Durable knowledge required": "state revision and Outbox intent",
+      "Convergence owner": "publishing/reconciliation role under owning context",
+      "Required terminal behavior": "publish exactly the committed payload or expose a blocked delivery condition; never roll state back invisibly"
+    },
+    {
+      "Failure point": "event delivered but consumer acknowledgement lost",
+      "Durable knowledge required": "message identity, payload Digest, Inbox state",
+      "Convergence owner": "consuming context",
+      "Required terminal behavior": "duplicate delivery resolves to one applied outcome"
+    },
+    {
+      "Failure point": "external request may have crossed the boundary",
+      "Durable knowledge required": "attempt, payload Digest, fencing/lease input, `possibly_dispatched` knowledge",
+      "Convergence owner": "Dispatch Authority with BP04 reconciliation",
+      "Required terminal behavior": "do not redispatch an unsafe side effect until a governed observation converges it"
+    },
+    {
+      "Failure point": "Provider returns conflicting or late result",
+      "Durable knowledge required": "immutable observations and prior outcome watermark",
+      "Convergence owner": "Dispatch Authority",
+      "Required terminal behavior": "fail closed on conflict; append only an authorized next outcome"
+    },
+    {
+      "Failure point": "authorization or eligibility revoked during work",
+      "Durable knowledge required": "revocation fact and last accepted operation boundary",
+      "Convergence owner": "owning authorization/lifecycle context",
+      "Required terminal behavior": "block new operations and governed continuation; drain or cancel without rewriting historical success"
+    },
+    {
+      "Failure point": "worker/runtime dies after checkpoint or partial output",
+      "Durable knowledge required": "authoritative state/source cut, checkpoint reference, side-effect watermark",
+      "Convergence owner": "Execution Authority with BP01/BP04 recovery",
+      "Required terminal behavior": "resume only from validated, non-stale inputs; unknown effects remain unresolved"
+    },
+    {
+      "Failure point": "Artifact bytes exist but eligibility commit fails",
+      "Durable knowledge required": "staged object reference and Digest, no eligible decision",
+      "Convergence owner": "Artifact Authority",
+      "Required terminal behavior": "object remains non-deliverable and is retried or cleaned up"
+    },
+    {
+      "Failure point": "usage arrives after closure candidate",
+      "Durable knowledge required": "source observation, dispatch/outcome closure watermark",
+      "Convergence owner": "Accounting Authority",
+      "Required terminal behavior": "defer closure or explicitly reopen and append corrections; never preserve a false zero claim"
+    },
+    {
+      "Failure point": "audit/recording export unavailable",
+      "Durable knowledge required": "authoritative action remains committed plus expected audit/recording obligation",
+      "Convergence owner": "Audit or Recording Append Authority",
+      "Required terminal behavior": "reconcile the missing append; do not mutate the domain fact to fabricate completeness"
+    },
+    {
+      "Failure point": "telemetry exporter fails",
+      "Durable knowledge required": "optional buffer/watermark only",
+      "Convergence owner": "telemetry subsystem",
+      "Required terminal behavior": "degrade diagnosis/operability evidence; never alter platform state"
+    }
+  ],
+  "layers": [
+    {
+      "Layer": "Authoritative State",
+      "Authority": "sole owning logical context",
+      "Mutation model": "immutable facts/revisions plus governed current slots; changes require authorized decisions and CAS where concurrent",
+      "Rebuildability": "not assumed rebuildable from lower layers",
+      "Retention and deletion boundary": "retained according to BP03 policy; deletion requires an owning authoritative decision/tombstone and cannot erase required causal integrity silently",
+      "Permitted consumption": "operation decisions, current-state queries, source cuts, and downstream immutable references"
+    },
+    {
+      "Layer": "Audit",
+      "Authority": "authority over the audit record, not over the audited state",
+      "Mutation model": "append-only corrections or superseding records; never in-place rewriting of the audited event",
+      "Rebuildability": "may be derived in part, but required audit facts are not considered safely rebuildable unless Contract proves it",
+      "Retention and deletion boundary": "BP03 defines retention, access, redaction, and cryptographic deletion; any loss of required audit coverage is explicit",
+      "Permitted consumption": "security investigation, accountability, compliance evidence input; never current-state override"
+    },
+    {
+      "Layer": "Recording",
+      "Authority": "authority over a governed replay/debug representation only",
+      "Mutation model": "immutable segments and append-only indexes; gaps/redactions are explicit",
+      "Rebuildability": "may be regenerated only when all declared sources still exist and the same transform is available",
+      "Retention and deletion boundary": "content may expire or be redacted by policy while source identity/Digest and gap markers remain as required",
+      "Permitted consumption": "replay, debugging, quality analysis, and later Evidence input; never authorization or terminal-state authority"
+    },
+    {
+      "Layer": "Telemetry",
+      "Authority": "non-authoritative observation",
+      "Mutation model": "append, aggregate, sample, drop, or expire",
+      "Rebuildability": "expected to be reproducible only statistically, not exactly",
+      "Retention and deletion boundary": "bounded operational retention; secrets and sensitive content are excluded or transformed per BP03",
+      "Permitted consumption": "monitoring, alerting, SLO analysis, feasibility and operability evidence; never a state transition source without a governed observation-to-decision boundary"
+    }
+  ],
+  "negative_layers": [
+    {
+      "Attempt": "RuntimeRecording says `succeeded` while authoritative execution state is non-terminal",
+      "Required result": "Current state remains unchanged; recording conflict is investigated."
+    },
+    {
+      "Attempt": "Telemetry reports zero usage but dispatch remains possibly dispatched",
+      "Required result": "Closure and no-usage finalization remain blocked."
+    },
+    {
+      "Attempt": "AuditRecord contains an `after` image absent from the owning context",
+      "Required result": "The image is not promoted to state; record is conflicting/invalid."
+    },
+    {
+      "Attempt": "A search or vector projection contains a deleted or revoked item",
+      "Required result": "Projection is invalidated/rebuilt; it cannot restore visibility or authority."
+    }
+  ],
+  "writer_exclusions": [
+    "A BusinessApplication is the only writer of its original commercial facts. Veronica writes only verified projections and its own decisions.",
+    "A Provider observation, framework callback, telemetry record, Runtime recording, or Audit record cannot write Execution, Artifact, Accounting, or Authorization state.",
+    "A read model, index, cache, search corpus, or vector representation is rebuildable and has no current-state writer authority.",
+    "A reconciliation process proposes or supports the owning context's next decision; it does not acquire the reconciled context's authority.",
+    "A Gateway enforces a decision but does not become the decision owner.",
+    "A local transaction may include facts from one authority context only. References to another context bind immutable versions or validated current watermarks; they do not create a hidden distributed transaction."
+  ]
+}

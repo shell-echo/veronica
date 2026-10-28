@@ -1,0 +1,1 @@
+{"candidate_execution_count":0,"candidate_root_present":false,"evidence_manifest_sha256":"96c4a67868afdbae92b0467fe2992572964a84f4115ba0a2de2e33347ff1f6ae","facts":{},"message":"Darwin arm64 artifact is not unique","reason":"native-artifact-unavailable","schema":"veronica-f6-t7-preexecution-outcome-v1","stage":"pre-admission"}

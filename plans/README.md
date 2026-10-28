@@ -1,11 +1,1104 @@
 # 实施切片计划索引
 
+[当前开发基线集成到 main](REPOSITORY_MAIN_INTEGRATION.md)
+`in_progress / repository-main-integration`：本轮已明确授权 Agent 处理合并；先核
+精确候选、检查与祖先关系，再保留历史集成、同步两个 checkout 并清理旧开发分支。
+只更新 Repository 入口/状态，CT179 身份发行及领域开放义务保持。
+
+[本地验证产物与 Git 分支整理](REPOSITORY_LOCAL_CLEANUP.md)
+`accepted / repository-local-cleanup`：137 个旧 checks 目录归档验证后收拢，占用约
+4.4G→1.0G；两个已包含的 CT71 本地分支删除，旧 handoff 转远端归档 tag，两份
+checkout 的 tracking 刷新。过时交接入口已更正，四维护文件提交推送；main 集成
+交人工审查，当前开发分支保留。源码、已审提案与领域状态不变。
+
+[CT179 OAD 来源读取发行前提案](CT179_OAD_SOURCE_BLUEPRINT_PROPOSAL.md)
+`accepted / oad-source-preissuance-proposal-reviewed`：已交付精确拟议身份、协议、15成员/
+helper与24路径提案，仍待owner按BP00-008-R4另行发行。当前无新包/正式接受/C1
+改动，真实读取blocked。当前/无Git各提案正例+12文本反例通过，r30/工具证据及
+56/107字节保持；原377+377/246复用，非新跑623或真实服务。集中一轮关闭P3，
+两路独立复审各P1/P2/P3与blocker/major/minor均0/0/0；一实质冻结/七状态收口。
+提案交付accepted不发行身份；最终精确复核与实际Git同步分别核对。
+
+[CT178 最终 read OAD 来源权威缺口](CT178_OAD_SOURCE_AUTHORITY_GAPS.md)
+`accepted / oad-source-authority-gap-assessment-baseline`：交付具体权威缺口、影响范围与上游
+恢复要求；真实认证/合法当前读取实现blocked。先处理独立Blueprint候选的决策输入，
+不再增加reported层，不把审计接受当功能完成。当前/新无Git各5probe通过，
+56受测文件/107保护输入未改，复用此前377+377/246证据，非新跑623全量；
+完整r30/admitted工具前后保持，精确审计双审各0/0/0，无必要finding；一实质冻结/
+六状态收口。审计接受不解除真实实现blocked；最终复核与实际Git同步分别核对。
+
+[CT177 最终 read OAD 自身独立读取知识](CT177_PROJECTION_AUTHORIZATION_READ.md)
+`accepted / projection-authorization-read-baseline`：选 caller 独立 query/report/opaque cut，
+绑定最终read OAD、原request/Handling/投影及当前检查context，缺/负面/未知守解析。
+只作reported知识一致性，不证明真实认证/current/读取权限；不选OAD head/key服务。
+当前/新无Git各377定向通过（31新+原346），246未变方法复用、未称623全量；
+56受测文件/107输入及完整r30/admitted工具保持，精确实质双审各0/0/0，无必要finding，
+十二实质冻结、仅六状态收口。后继先核OAD读取信任根/合法服务/认证/current权威缺口，
+另建有限计划；最终状态复核与实际Git同步分别核对。
+
+[CT176 最终 read OAD 原生声明内容](CT176_PROJECTION_READ_AUTHORIZATION_CONTENT.md)
+`accepted / projection-read-authorization-content-baseline`：选单一投影 target 的原生最终
+read OAD 与独立预期，核 operation/Handling/现存 parent 范围及完整 request。
+OAD 自身合法 current 读取服务仍未证，不搬 Grant key/head。当前/新无Git各346
+定向通过，246未变方法复用、未称592全量；55受测文件/108输入保持，精确实质
+双审各0/0/0，十实质冻结、仅六状态收口。后继先核最终read OAD自身独立来源
+读取与current知识，不预选head/key/服务；最终状态复核和实际Git同步分别核对。
+
+[CT175 原生 Handling 声明内容](CT175_PROJECTION_HANDLING_CONTENT.md)
+`accepted / projection-handling-content-baseline`：选原生 Handling 声明与独立 request 预期，
+核分类 identity 输出序列/谓词适用规则及 scope；一轮修正 class identity/source 混淆。
+当前/新无Git各291定向通过，246未变方法复用、未称537全量，53受测文件/107输入
+保持。真实registry/分类/谓词/Handling/current/认证、read OAD/合法读取与更高成熟度
+仍未证，原Env保r29。精确实质双审各0/0/0、P2已闭，九实质冻结、仅六状态
+收口；后继核最终read OAD原operation/target/Handling及合法当前读取，最终复核和
+实际Git同步分别核对。
+
+[CT174 读取Handling／最终授权的独立basis](CT174_PROJECTION_READ_ACCESS_BASIS.md)
+`accepted / projection-read-access-basis-baseline`：收紧read access消费scope，选caller独立
+Handling/read OAD/认证来源basis及缺项解析前守卫。完整匹配仍非权限，原Env保r29，
+真实Handling/授权/认证/current/闭包/spawn保持开放。当前/新无Git各242定向通过，
+246未变方法复用，未称488全量；51受测文件/105输入保持，实质双审各0/0/0，
+九实质冻结、只六状态收口。后继核原Handling完整分类/谓词及read OAD原内容/
+当前读取；最终状态精确复核和实际Git同步分别核对。
+
+[CT173 两商业投影独立读取与消费范围](CT173_COMMERCIAL_PROJECTION_READ.md)
+`accepted / commercial-projection-read-baseline`：选两角色独立query/read/current-applicability
+候选、原reader/OAD scope及精确projection绑定，负面未知守对应内容解析；不造
+projection head/key或BA issuer-current，原Env保r29，真实read/认证/闭包/spawn开放。
+当前/新50文件无Git各203定向通过（40新read+原163），246未变方法复用，
+未称449全量；103保留输入、原schema/原wire预算和完整r30/admitted工具前后保持。
+精确实质双审各P1/P2/P3=0/0/0，十实质冻结/六状态收口，最终状态与实际Git同步另核。
+
+[CT172 issuer status投影与商业Grant联核](CT172_ISSUER_STATUS_PROJECTION.md)
+`accepted / issuer-status-projection-baseline`：选独立status原生投影、BA原status/source预期、
+原声明cut及与商业投影同issuer/原Grant/lineage联核。无status枚举/head/current/
+权限，原Env保r29；真实源认证/合法read/完整闭包/spawn仍开放。
+当前/新46文件无Git各163定向通过（43 status+37 commercial+40 native+36 OAD read+7旧入口），
+246未变方法复用，未称409全量；103保留输入/完整r30/admitted工具前后保持。
+精确实质双审各P1/P2/P3=0/0/0，七实质冻结/六状态收口，最终状态与实际Git同步另核。
+
+[CT171 商业Grant投影内容与cut候选](CT171_COMMERCIAL_GRANT_PROJECTION.md)
+`accepted / commercial-grant-projection-baseline`：选择原OAD commercial_grant的typed投影内容、
+独立issuer/lineage/source/适用性预期与原声明cut候选等值联核；BA原事实/status/current/
+真实cut/闭包及spawn仍开放，原Env保r29。
+当前/新45文件无Git各120定向通过（37 commercial+40 native+36 OAD read+7旧入口），
+246未变方法复用，未称366全量；102原输入和完整r30/admitted工具前后保持。
+精确实质双审各P1/P2/P3=0/0/0，七实质冻结/六状态收口，最终状态与实际Git同步另核。
+
+[CT170 parent-scoped OAD原生内容与独立预期](CT170_PARENT_SPAWN_AUTHORIZATION_CONTENT.md)
+`accepted / parent-spawn-authorization-content-baseline`：native/request、独立预期及
+声明source清单联核已接受，body/P分别known比较、Gap不填。一次修复后当前/新
+无Git各83定向通过，246未变路径复用，未称329全量；43文件/100输入保持，实质
+双审各0/0/0，七实质冻结/六状态收口。源语义/认证/合法current/实际spawn及C2/U2/C3
+整体仍开放，原Env保r29，最终状态与实际Git同步另核。
+
+[CT169 parent-scoped spawn OAD独立来源读取候选](CT169_PARENT_SPAWN_AUTHORIZATION_READ.md)
+`accepted / parent-spawn-authorization-read-baseline`：独立OAD read/current知识与
+精确scope/parent交叉绑定已接受，无原生OAD/head/key/权限。原提案target Digest保
+Gap未决；一轮修复后当前/新无Git各43定向通过、修前287中未变246方法复用，
+41文件/97输入保持，实质双审各0/0/0，八实质冻结/六状态收口，未称289全量重跑。
+真实原内容/认证/合法current/parent资格/spawn及C2/U2/C3仍开放，最终状态/实际同步另核。
+
+[CT168 BP01 parent原生内容与精确引用绑定](CT168_BP01_PARENT_CONTENT_BINDING.md)
+`accepted / bp01-parent-content-binding-baseline`：native bytes/精确Ref及已给上游/
+拓扑/phase/声明来源联核已接受。代次与active cuts不混历史锚点；一轮修正后
+当前/新无Git各253通过，39受测文件/96输入保持，实质双审各0/0/0，七实质冻结、
+只六状态收口。真实认证/合法current/完整阶段与OAD/spawn、C2/U2/C3仍开放，最终
+状态复核/实际Git同步另核。
+
+[CT167 BP01 parent原生当前读取候选](CT167_BP01_PARENT_CURRENT_READ.md)
+`accepted / bp01-parent-read-baseline`：原owner scope/key/cut/head/phase知识绑定已
+接受，匹配仍未证完整Fact/认证/current。当前/无Git各223通过，37文件/94原输入
+保持，实质双审各0/0/0、七实质冻结/六状态收口；真实读取/授权/spawn及C2/U2/C3
+仍开放，最终状态/实际Git同步另核。
+
+[CT166 planned child 的spawn提案来源绑定](CT166_SPAWN_PROPOSAL_BINDING.md)
+`accepted / spawn-proposal-baseline`：child提案/独立parent-OAD预期及声明来源绑定
+已接受，缺carrier不盖另一份已知矛盾。当前/新无Git各188通过、35文件/92原输入
+保持；一轮修正后实质双审各0/0/0、七实质冻结/六状态收口。真实来源/current/
+授权/spawn与C2/U2/C3仍开放，原Env保持，最终状态/实际同步另核。
+
+[CT165 初始 WorkOrder/root 提案内容绑定](CT165_INITIAL_CREATION_PROPOSAL_BINDING.md)
+`accepted / initial-creation-proposal-baseline`：初始两target提案与WO单体/root两Grant
+绑定已接受，共同proposal/command/admission已知冲突先拒。当前/新无Git各149通过、
+34文件/92原输入保持；两轮修正后实质双审各0/0/0、六实质冻结/六状态收口。
+真实source/current/创建及spawn/后继/committed binding、C2/U2/C3仍开放，最终同步另核。
+
+[CT164 Grant time/use类型与独立预期绑定](CT164_GRANT_VALUE_EXPECTATION.md)
+`accepted / grant-value-expectation-baseline`：独立预期绑定选中time/use静态候选已接受。
+当前/无Git各111通过、32文件/89原输入保持，精确实质双审各0/0/0、七实质冻结；
+只六状态收口。真实来源/全维收缩/current/权限及C2/U2/C3开放，最终状态/实际同步另核。
+
+[CT163 Grant原生内容候选与读取绑定](CT163_GRANT_CONTENT_BINDING.md)
+`accepted / grant-content-binding-baseline`：内容字节/精确Ref与声明source-cut/ancestor
+prefix已接读取，known planned/self来源循环已关闭。当前/无Git各81通过、30文件/
+87原输入保持；一轮修正后实质双审各0/0/0、七文件冻结，只六状态收口。真实源/
+value语义/历史/current/权限与C2/U2/C3开放，后继核typed来源/独立预期，最终同步另核。
+
+[CT162 两级Grant精确引用与原owner读取候选](CT162_GRANT_SOURCE_READ_INTERFACE.md)
+`accepted / grant-source-read-baseline`：独立r30 B03 exact Ref/key/请求/已声明祖先/
+自有cut和head知识候选已接受。当前/无Git各40通过、28文件/84保留输入保持，精确
+实质双审各0/0/0，八接口冻结/六状态收口。原Environment保r29，实际内容/closure/
+认证/current/许可及C2/U2/C3开放；下一片核完整Grant内容，最终状态/实际同步另核。
+
+[CT161 r30两级Grant原子来源与消费追溯](CT161_R30_GRANT_ATOMIC_TRACE.md)
+`accepted / r30-grant-atomic-baseline`：102源/371非空行、268义务/320未执行case的有限
+增量已接受。当前/无Git来源包与表图检查通过、76保留输入/旧20CSV/机器锁不变；
+两轮修正后实质双审各0/0/0，八产物冻结，只六状态页收口。真实producer/source认证、
+current及C2/U2/C3仍开放；下一片核r30原生Grant内容/来源读取候选，最终状态/实际同步另核。
+
+[CT160 完整r30 Contract输入选择与差异](CT160_R30_CONTRACT_INPUT_SELECTION.md)
+`accepted / r30-contract-input-selected`：完整15/60设计选择、十二组差异与旧证据边界
+已接受；110素材/全A-B表面/支持政策保持。当前/无Git包消费及13路径检查通过，
+两轮时态修正后实质双审各0/0/0，七产物冻结。旧CSV/机器锁仍原r29及更早输入；
+下一片逐叶BP03 Grant增量source/consumer/case及跨域待办，不称C2/C3已闭或机器迁移。
+最终六状态复核与实际Git同步另核。
+
+[CT159 r30 Blueprint正式接受](CT159_R30_BLUEPRINT_ACCEPTANCE.md)
+`accepted / r30-blueprint-acceptance-closed`：精确预案双审后分别完成身份发行/路径
+激活和接受记录发行；原16字节/包Digest保持，当前/无Git实际接受消费通过，31项
+负例按原因拒绝、17文件冻结。当前架构选r30；该片未迁移C1，后继设计选择见CT160，机器锁仍r29。
+后继独立完整输入选择及Grant来源/current实现；C2/U2/C3与更高成熟度仍开放，最终
+精确组合审查和实际Git同步分别核对。
+
+[CT158 两级Grant归属的Blueprint候选](CT158_GRANT_AUTHORITY_BLUEPRINT_CANDIDATE.md)
+`accepted / grant-authority-candidate-delivered`：完整r30候选、BP03独立Grant key/每Run
+slot、计划target→预发行→BP01创建/失败及撤销边界已交付。当前/无Git完整性及
+self-test通过、无接受record的正式接受检查按预期拒绝，实质双审各0/0/0，十八产物
+冻结。本片交付时尚未正式接受，现由CT159独立完成接受；Contract的r29锁、真实
+source/权限及C2/U2/C3保持，完整输入选择与实现仍分别派发。
+
+[CT157 最终操作授权消费前置](CT157_OPERATION_AUTHORIZATION_CONSUMPTION.md)
+`accepted / operation-authorization-consumption-baseline`：四消息/三路独立输入已绑定
+完整消费和精确Handling，缺失/负面/未知在native解析前停止。当前178/178、无Git
+178/178、完整输入/前后工具与二十二路径检查通过，修正版实质双审各0/0/0，十六
+接口冻结。两级Grant、Approval-use及未知源保持原未解析归属/形态，不据报告或
+已给引用产生真实许可；C2/U2/C3整体/C4–C7开放，最终状态复核与Git同步另核。
+
+[CT156 DataHandlingDecision消费前置](CT156_DATA_HANDLING_CONSUMPTION.md)
+`accepted / data-handling-consumption-baseline`：独立basis、handling内容/当前读取候选
+绑定完整Contract消费请求及缺失/负面/未知前置已接受，ArtifactScan两必需上游须
+显式提供。当前142/142、无Git142/142与完整输入/工具/十九路径检查通过，修正版
+实质双审各0/0/0，十三接口冻结；全部匹配仍未认证/unresolved。真实分类/策略/
+registry/handling来源、current/最终授权、closure及C2/U2/C3整体/C4–C7仍开放，
+最终状态复核与实际Git同步另核。
+
+[CT155 Contract读取上下文](CT155_CONTRACT_READ_CONTEXT.md)
+`accepted / contract-read-context-baseline`：显式actor/destination/representation与
+来源请求绑定及负面/未知/引用范围先于原内容解析已接受。当前105/105、无Git105/105
+及完整输入/前后工具检查通过，实质双审各0/0/0，十接口冻结；完整匹配仍未认证/
+unresolved。真实身份/current合法读取、独立handling/最终授权、actual closure及
+C2/U2/C3整体/C4–C7保持开放；最终状态复核与实际Git同步另核。
+
+[CT154 Contract原owner来源读取](CT154_CONTRACT_SOURCE_OWNER_READ.md)
+`accepted / contract-source-owner-read-baseline`：独立来源读取候选与Environment绑定
+已接受，原owner失效/拒读优先于未知，原内容和独立响应均必要。当前91/91、
+无Git91/91及完整输入/前后工具检查通过，实质双审各0/0/0，九接口冻结；全部匹配
+仍未认证/unresolved，真实来源/认证/current/handling及实际闭包、C2/U2/C3整体与
+C4–C7开放。最终状态复核和实际Git同步另核。
+
+[CT153 Environment的Contract原生内容cut](CT153_CONTRACT_SOURCE_CONTENT_CUT.md)
+`accepted / contract-source-content-cut-baseline`：单一未发行ContractRevision原生内容
+候选、完整已声明成员/精确r29/ADR与Environment immutable cut绑定已接受。当前76/76、
+无Git76/76与完整输入/工具字节检查通过，实质双审各0/0/0，八接口冻结；全部匹配仍
+unresolved。真实required/传递闭包、issuer/current与C2/U2/C3整体/C4–C7保持开放，
+最终状态复核与实际Git同步分别核对。
+
+[CT152 Environment原声明与已声明来源闭包](CT152_ENVIRONMENT_DECLARATION_CLOSURE.md)
+`accepted / environment-declaration-closure-baseline`：声明候选/19字段组、原Ref Digest
+绑定及全部已声明直接source/cut集合校验已接受，阻Query/Read共同漏项。append身份、
+五已知source原owner/版本约束与64项边界保持；当前58/58、无Git58/58及精确r29/
+工具字节核验通过，实质独立双审各0/0/0，七接口冻结。真实required/传递闭包、
+认证/current/typed cut未证，C2/U2/C3整体开放；最终状态复核与Git同步分别核对。
+
+[CT151 C3 Environment来源读取与阶段绑定接口](CT151_ASSESSMENT_ENVIRONMENT_SOURCE_CONTRACT.md)
+`accepted / environment-source-interface-baseline`：有限wire/阶段/绑定条件接口已接受；
+当前31/31、无Git31/31，精确r29/前后工具字节与十二路径检查通过，修正版实质双审各
+0/0/0。六接口文件冻结；conditional_match仍为未认证候选，实际issuer/current/完整
+source closure及授权未证，其他required来源不N/A。C2/U2、三组原writer及C3整体证明、
+C4–C7开放。最终状态复核与真实Git同步分别核对。
+
+[CT150 BP05 Witness／Gate与成熟度边界原子追溯](CT150_BP05_ACCEPTANCE_ATOMIC_TRACE.md)
+`accepted / bp05-atomic-baseline`：240源单位已逐源处置／860追溯行，含153未执行case要求；
+九subject／十三Gate／八freeze前置分别映射。4来源／8proof／7phase待C3核，未补新writer。
+全2,813源已处置、源待分解0；C2全域／U2仍待原owner语义退出，不能据计数关闭。
+十路径／来源图、当前及独立无Git精确r29与工具检查通过；修正版精确实质双审各0/0/0。
+仅接受BP05本片；C1／此前八分区和历史tail保持，最终状态审查／实际Git同步分别核对。
+
+[CT149 BP04可靠性与执行边界原子追溯](CT149_BP04_RELIABILITY_ATOMIC_TRACE.md)
+`accepted / bp04-atomic-baseline`：342源单位／818行与29面BP04 subset已接受，66未执行
+case设计含56领域／10非平台实验；32非平台行无运行时consumer。4来源/8proof/5phase
+待C3且物理write前置保持。十路径／来源图／精确r29与工具检查通过；两轮集中修正
+后精确独立双审各0/0/0，C1/此前七分区保持。C2/U2开放，下一BP05独立计划240源；
+最终状态与实际Git交付分别核对。
+
+[CT148 BP03R3内容安全原子追溯](CT148_BP03R3_CONTENT_SAFETY_ATOMIC_TRACE.md)
+`accepted / bp03r3-atomic-baseline`：243源单位／890追溯行与29面R3 subset已接受，
+30待执行case；九producer/source、四source proof及一phase DAG待C3核。十路径／
+来源图／精确r29与工具检查通过，分类字段与消费路由修正后精确独立双审各0/0/0；
+C1／此前六分区保持。C2/U2开放，下一BP04/BP05独立计划，余582源单位；最终状态
+复核与实际Git交付分别核对。
+
+[CT147 BP03R2隐私、数据处理与生命周期原子追溯](CT147_BP03R2_PRIVACY_LIFECYCLE_ATOMIC_TRACE.md)
+`accepted / bp03r2-atomic-baseline`：148源单位／680追溯行和29面R2 subset已接受，
+37待执行case；四producer、两source proof及五阶段适用性待核保持。十路径／精确
+r29与工具检查通过，两轮集中修正后精确独立双审各0/0/0，C1/此前五分区保持。
+C2/U2开放，下一BP03R3独立计划243源，余825源单位；最终状态及Git交付另核。
+
+[CT146 BP03R1技术用量／Budget与结算原子追溯](CT146_BP03R1_ACCOUNTING_ATOMIC_TRACE.md)
+`accepted / bp03r1-atomic-baseline`：181源单位／579追溯行和29面R1 subset已接受，
+28待执行case；三producer/source及shared carrier因果适用性仍待核。十路径／精确
+r29与工具检查通过，两轮集中修正后精确独立双审各0/0/0，C1/此前四分区保持。
+C2/U2开放，下一BP03R2独立计划148源，余973源单位；最终状态及Git交付另核。
+
+[CT145 BP03基础授权／批准与Credential原子追溯](CT145_BP03_CORE_ATOMIC_TRACE.md)
+`accepted / bp03-core-atomic-baseline`：220源单位／528追溯行与29面subset已接受，
+54待执行case；approval-use一项原子归属未决保留4阻塞行，四C3来源待核。十路径／
+精确r29与工具检查通过，两轮集中修正后精确独立双审各0/0/0，C1/前三域保持。
+C2/U2仍开放，下一BP03R1独立计划，余1,154源单位；最终状态及Git交付另核。
+
+[CT144 BP02 Capability／内容与生命周期原子追溯](CT144_BP02_ATOMIC_TRACE.md)
+`accepted / bp02-atomic-baseline`：完整395源单位／996追溯行与29面subset已接受；3项
+Provider producer映射返BP02阻塞。10路径／精确r29与工具检查通过，修正精确独立双审
+各0/0/0，C1/BP00/BP01保持。C2/U2仍开放，下一BP03独立计划，余1,374源单位；最终状态及Git交付另核。
+
+[CT143 BP00基础与包metadata原子追溯](CT143_BP00_ATOMIC_TRACE.md)
+`accepted / bp00-atomic-baseline`：796源单位／1,093追溯行、29面分别subset已接受；
+C1三声明／BP01两表保持，10路径／精确r29及工具检查通过，修正精确独立双审各0/0/0。
+C2／U2仍开放，下一独立计划BP02/BP03，后两分区1,769单位pending；最终状态与Git交付另核。
+
+[CT142 BP01原子基线与全域源待办](CT142_CONTRACT_ATOMIC_TRACE.md)
+`accepted / bp01-atomic-baseline`：C2首片交付完整member02／10项BP01 ADR的人工分解基线，248源单位／1,105追溯行，29面反向subset与全域2,813单位待办；6项Memory绑定保留上游阻塞。C2整体仍in_progress、U2未关闭，余2,565单位待人工分解；10路径检查／精确r29输入与工具检查通过，修正精确候选独立双审各0/0/0；只接受BP01本片，不关闭C2。
+
+[CT141 Contract声明与精确输入选择](CT141_CONTRACT_DECLARATION_AND_INPUT_SELECTION.md)
+`accepted / declaration-selected`：C1已选A01–A08应用规范面、B00–B20内部路由及独立持久映射；完整r29的15成员／60ADR全部归属，110候选逐项55选用改编／46归并／7验证参考／2排除。零公开扩展target依accepted依据；旧锁保持，C4迁移／C5发行仍开放。10路径文档／完整输入及既有3,824显式锁检查通过，修正精确候选独立双审各0/0/0；C1设计选择关闭，下一优先C2。
+
+[CT140 Contract整体收口与Application进入条件](CT140_CONTRACT_CLOSEOUT_AND_APPLICATION_ENTRY.md)
+`accepted / closeout-audit-delivered`：已交付7个固定Contract收口工作包的计划、Q0效率诊断任务、5项未决输入清单和首个Application闭环的8项验收目标，110候选目录逐项盘点；仅接受本次审计计划，C1–C7仍planned，下一优先是C1独立声明／输入选择计划。七路径文档检查、当前／独立无Git精确r29消费及工具元数据检查通过，精确候选独立双审各0/0/0；没有新组件Conformance、Gate或Application准入，实际推送另核。
+
+当前实施优先级以[Contract收口板](contract_foundation/CONTRACT_CLOSEOUT.md)为准。
+C1的[声明](contract_foundation/CONTRACT_DECLARATION.md)、[110项处置](contract_foundation/CANDIDATE_DISPOSITION.md)
+及[完整源输入](contract_foundation/BLUEPRINT_INPUT_SCOPE.md)是当前设计选择。
+C2的[当前基线与源待办](contract_foundation/ATOMIC_TRACE.md)含已分别接受的九分区源处置；
+C2全域/U2保持未关闭。C3仅接受有限候选编码/绑定，整体in_progress；C4–C7仍planned，
+后继源码写入须另索引明确输入和所有权的独立计划。
+Q0可独立规划诊断。下方CT140及旧切片的状态／下一步保留各自原范围。
+
+[CT139 清理端点局部接受](CT139_CLEANUP_ENDPOINT_ACCEPTANCE.md)
+`accepted / cleanup-endpoint-acceptance-closed`：新增独立端点局部序列参考模型，真实Dispatch初始claim／Resource及CT138三read、原admission／Binding／完整command／executor／路由与独立当前端点授权共同绑定，一次in-flight接受／unknown效果及单次精确native-current watermark推进分别提交claim／有序证据／未发送intent。旧请求受限、历史不重授权，外部owner／orphan保持，全部physical／重试／复用grants为false。初始两轮setup零方法中断不计通过；有界源码读取与原生own-read／handling谓词遗漏均已修复。修正版当前／无Git完整各6/6、实际子／运行器／协调器及独立来源／r29／r28／r27／工具后验0；六新源码冻结／86原锁不变／146导出核对，five-report刷新保持其他141文件。源码精确双审各0/0/0，最终报告复核与Git交付另核。未称上游18／54／native新跑；真实认证／端点覆盖和物理fence／effect、运行时原始来源与Resource消费、orphan关闭／复用仍开放。
+
+[CT138 清理联合对账基准](CT138_CLEANUP_RECONCILIATION_BASIS.md)
+`accepted / cleanup-reconciliation-basis-closed`：同一Dispatch owner已提供三份独立精确读取授权下的只读联合基准，真实sealed同源Resource／完整前缀／已发准入及原attempt／完整command共同绑定。原basis／fence、当前Resource代次／Token／义务与各自结果／cut分别保留；迟到或冲突不混同，globally_atomic及全部grants均false，不写入或转换物理观察。当前／无Git各6/18定向通过（4新＋2受影响原方法），实际子／运行器／协调器及双端来源／r29／r28／r27／工具后验均0；原14方法AST／写入重放状态算法／80锁保持，6源码冻结／140导出核对。源码精确独立双审各0/0/0，五报告收口保持其他135受测文件，最终报告复核与实际Git交付分别核对。未称整18／原14／上游54新跑。Resource真实消费／物理producer与fencing／orphan关闭复用／性能仍开放。
+
+[CT137 清理派发观察与知识归并](CT137_CLEANUP_DISPATCH_KNOWLEDGE.md)
+`accepted / cleanup-dispatch-knowledge-closed`：同一Dispatch owner已接入最多两条精确原attempt／admission／Binding／完整command／executor／endpoint／route／原fence绑定的受保护观察，独立当前collection／handling、command及两owner read共同约束。传输报告／端点接收报告／技术结果分离，一次完整有序cut归并；迟到观察保留历史并使有效知识unknown，不重授effect／重试／关闭orphan。当前与无Git各有效覆盖14（中断前4＋补测10），补测10/10及实际子／协调器、独立来源／r29／r28／r27／工具后验通过；未称单次完整14通过或中断命令exit。6组件冻结、原8方法AST／80上游锁保持，140导出核对。精确源码独立双审各0/0/0，五报告收尾保持受测源码，最终报告复核与Git交付分别核对。真实producer认证／全局current／持久唯一性、物理执行与Resource对账／orphan关闭／复用仍开放。
+
+[CT136 清理派发尝试知识](CT136_CLEANUP_DISPATCH_ATTEMPT.md)
+`accepted / cleanup-dispatch-attempt-closed`：新增独立BP04 Dispatch Reliability owner，从完整真实Resource源重建准入、复核同源前缀／当前Resource read／owner cut与独立dispatch阶段effect／identity／route及command／自身read，一次提交attempt／唯一claim／possibly-dispatched＋unknown／未发送intent。重放只读历史、不再claim或调用；Resource与原义务保持，无端点入口或执行／重试／复用grant。此前双端分别0项及1项失败，foreign命名空间合并与原生预算组合两缺陷已修正，旧结果不计通过。修正版当前／无Git各完整8/8及子／运行器／协调器、双端来源／r29／r28／r27／工具后验均0；6新源码冻结／80上游锁／140导出核对，CT135六文件及原74锁字节不变。修正精确源码独立双审各0/0/0，五报告收口保持受测源码，最终报告复核／Git交付另核。真实BP03／BP02来源、全局current／持久唯一性、派发结果／端点认证／物理fence、orphan关闭／复用仍开放。
+
+[CT135 清理执行准入](CT135_CLEANUP_EXECUTION_ADMISSION.md)
+`accepted / cleanup-execution-admission-closed`：同一BP04 owner已在实际技术Binding后消费独立最终effect／identity／route保护输入、原command／fresh read及精确当前proposal，另一次原子提交准入、唯一claim、tail与未发送intent；重放只返回历史，不再准入或派发。原Binding／负面Lease／holder／completed use／orphan保持，owner_cut_matches仅本owner cut。当前／无Git各10/54定向通过（6新＋4原），实际子／运行器／协调器及双端独立来源／r29／r28／r27／工具后验均0；6文件冻结（5变＋原pins）／134导出核对，原48方法AST和全部74锁未变。精确源码独立双审各0/0/0；五报告收口保持受测源码，最终报告复核与实际Git交付另核。BP03／BP02来源与最终授权生产仍是受保护fixture前提；Dispatch attempt、真实认证／物理fence／效果、orphan关闭／复用与完整暂停仍开放。
+
+[CT134 清理执行者技术 Binding](CT134_CLEANUP_EXECUTOR_BINDING.md)
+`accepted / cleanup-executor-binding-closed`：同一BP04 owner已接入r29下的精确清理提案、独立BP03命令／当前read及受保护身份／路由输入，原子提交一次技术Binding、唯一claim、tail与未发送intent；独立读取返回原记录及owner cut匹配，不证明外部当前性，全部grants为false。当前／无Git各16/48定向通过（8新＋8原），子／运行器／协调器与双端独立最终来源／r29／r28／r27／工具检查均0；6文件冻结／134导出核对，原40方法AST／73锁不变，新增r29 verifier锁共74。精确源码独立双审各0/0/0，主会话核对组合；五报告收口保持受测源码，最终报告复核和实际Git交付另核。BP02聚合断言仅为各owner事实已分别验证的受保护fixture前提；真实BP03／BP02生产者、最终授权、独立清理准入、物理派发／认证／fence、orphan关闭与复用仍开放。
+
+[CT133 r29 正式接受](CT133_R29_BLUEPRINT_ACCEPTANCE.md)
+`accepted / r29-blueprint-acceptance-closed`：已按所有者委托先固定包外信任再发行精确r29接受记录，16原文件／60项ADR保持；当前／无Git／原r28共3次正向退出0，25项负向按原因拒绝，17文件冻结／18文件导出核对。精确源码独立双审各0/0/0，主会话核对组合；五报告收口保持受测包与信任／选择，最终报告复核及实际Git交付另核。既有r27／r28 Contract锁不迁移，真实执行／认证／物理fencing、orphan关闭和更高成熟度仍开放。
+
+[CT132 清理执行者架构候选](CT132_CLEANUP_EXECUTOR_BLUEPRINT_CANDIDATE.md)
+`accepted / blueprint-candidate-delivery-closed`：已交付清理执行者 r29 独立 Blueprint 候选，15规范成员／本地校验器，58原ADR载荷不变、共60项。BP03合法授权、BP04清理Binding与单次准入、Dispatch尝试和实际端点各守归属；Binding与准入分别提交，完整当前BP02 Capability／Provider路由贯穿，负面Lease不恢复普通工作。修正两项P2及诊断P3后，当前／无Git完整性与自测四次退出0、两次缺接受记录拒绝符合预期，原r28精确信任校验通过；19项仅为架构案例审查，16冻结文件核对。修正源码独立双审各0/0/0。r29已由CT133正式接受，既有Contract锁仍保持；真实执行／认证／fencing、orphan关闭及更高成熟度仍开放。
+
+[CT131 清理派发基准](CT131_CLEANUP_DISPATCH_BASIS.md)
+`accepted / cleanup-dispatch-basis-closed`：现有 BP04 owner 已提供独立当前读取授权下的只读清理派发基准，绑定完整原命令／attempt、权威资源映射、原始与当前 fence、holder、已完成 use 及未结清义务／观察 cut；迟到知识或对账使旧读取授权失效。读取不改变状态、journal、幂等或 publication，派发及全部 grants 均为 false。当前／无 Git 各7/40定向通过（4新＋3原），独立最终来源／r28／r27／工具检查通过，原36方法AST／73锁不变，6源码／117导出核对，精确源码独立双审各0/0/0。真实清理执行端与观察生产者尚缺；本片完成可达前置契约，物理派发、认证、fencing、成功对账及orphan关闭／复用仍待后继。最终报告复核与实际Git交付分别核对。
+
+[CT130 清理观察与保守对账](CT130_CLEANUP_OBSERVATION_RECONCILIATION.md)
+`accepted / cleanup-observation-reconciliation-closed`：同一 BP04 Workspace owner 已消费至多2项精确 cleanup attempt／scope／holder／ownership／command／原代次Token绑定的受保护观察；独立 BP03 来源／handling断言和命令／当前read保持。一个完整有序 cut 的显式 unknown／全failed 对账原子提交负面 lifecycle／Lease 后继、resolution、既有清理义务 current revision2、幂等／tail及未发送intent。迟到success／冲突保留，旧cut不足时effective unknown；cut_unreconciled仅表示cut覆盖，不表示义务关闭，orphan与其他owner事实保持。跨ID重复观察无写入拒绝，失败ID可作首次有效提交，已接受ID禁止重绑。修正当前／无Git各15/15定向实际退出0（8新＋7原，未称整36），双端独立最终来源／r28／r27／工具通过；6文件冻结／73锁不变／117导出核对。初审P2幂等及两项P3已关闭，旧中断运行不计通过；精确源码双审各0/0/0，主会话核对组合，五报告最终复核保持受测源码。来源断言仍是受保护串行fixture前提，未实现真实物理producer／认证／派发、成功对账、orphan关闭／复用、物理fence、Outbox或完整暂停。Git交付另核。
+
+[CT129 Workspace cleanup unknown 启动](CT129_WORKSPACE_CLEANUP_START.md)
+`accepted / workspace-cleanup-start-closed`：同一 BP04 owner 已在真实 use completed 与原撤销后提交一次 cleanup unknown：精确 current／holder／scope／ownership／command／代次／Token 和独立 BP03／fresh read 共同约束，attempt、同身份 lifecycle／负面 Lease 后继、待对账义务、幂等／tail 与未发送 intent 原子提交。orphan、原 Binding／claims、已结清 use 和外国事实保留；二次尝试、跨操作身份碰撞及无来源成功／复用均拒绝。当前／无 Git 各16/16定向实际退出0（8新＋8受影响原方法，未称整28重跑），两端独立最终来源／r28／r27／工具检查通过；六文件冻结、73原锁／117导出核对。原20方法AST未变，其余旧证据保留原范围；源码精确独立双审各P1/P2/P3=0/0/0，主会话核对组合。五报告最终复核核查受测源码不变与实际证据，Git交付另核。物理 cleanup派发／观察、对账／orphan关闭／scope复用、Outbox原子发布、物理fence和完整暂停仍开放。
+
+[CT128 BP04 use completion 原子结算](CT128_BP04_USE_COMPLETION.md)
+`accepted / bp04-use-completion-closed`：同一继承CT122 BP04 owner已重建真实CT126 Resource Inbox／Context completion及已观察撤销尾，精确use／command、原ownership和当前lifecycle／Lease／Binding／代次／Token复核后，原子提交既有use义务completed revision2／current、final receipt、水位、幂等知识与未发送intent。原admission／义务1／claims、allocation orphan和外国事实保留；撤销前后均可收敛，历史须当前独立read且不授新use。当前／无Git各有效覆盖20方法（原12＋补测9，重叠1；补测各9/9实际退出0，未称单次完整20通过）、原CT122三＋CT30三定向6/6仅按未变上游／工具范围复用，两端独立最终权威／工具检查通过；六源码冻结、73锁／117导出核对，精确源码独立双审各P1/P2/P3=0/0/0，主会话核对组合、源码剩余0。最终五报告复核不变源码与实际证据，Git交付另核。orphan清理／对账与scope复用、各结算和原Context到Outbox原子发布／恢复、实际认证／物理fence、全局联合观察与完整暂停仍开放。
+
+[CT127 Execution completion 原子结算](CT127_EXECUTION_COMPLETION_SETTLEMENT.md)
+`accepted / execution-completion-settlement-closed`：同一继承CT121 Execution owner已完整重建真实CT126 Context／Inbox来源，在既有workspace_work子槽原子提交completed义务revision2／current、final Inbox receipt、精确来源水位与未发送intent。admission保留，Run／WorkOrder阶段不由结算改变；仅解除work专属阻断，原生effects／fence／criteria仍独立。BP03授权完整载荷绑定身份，fresh／历史引用检查和当前read授权保持；四native＋结算仍守原state64KiB。当前／无Git各有效覆盖22方法（原通过9＋补测14、重叠1），补测实际各14/14退出0；两端独立最终权威／工具检查通过，六源码冻结／67上游锁／111导出核对。原CT30三＋CT121二定向5/5仅按未变上游范围复用；精确修正源码独立双审各0/0/0、主会话核对组合，源码剩余0。最终五报告复核不变源码与实际证据，实际Git交付另核。BP04 use／orphan结算、ownership转移、CT127自身结算到Outbox原子发布／派发／恢复、原Context到Outbox原子性、物理认证／fence及完整暂停仍开放。
+
+[CT126 completion 双路 Inbox 接收](CT126_COMPLETION_INBOX_RECEPTION.md)
+`accepted / completion-inbox-reception-closed`：单一mapper已接通Execution／Resource双路受保护Inbox attempt；精确owned Outbox和已知可能派发的publication attempt联合消费，独立目的端guards／Inbox writer／protected delivery绑定消息、字节与consumer。publication未知时可有投递观察，ack成功不能替代delivery；每路最多2次attempt，精确重放、部分接收、故障／恢复保持三义务。最终当前／无Git完整各32/32、原CT30定向3/3及两端独立最终权威／工具检查通过；七文件冻结、60上游锁／105导出一致，原生资格保持原字节。精确源码独立双审各P1/P2/P3=0/0/0，主会话核对组合，源码剩余0；最终报告复核检查不变源码与证据，实际Git交付另核。consume仍在调用／历史预检拒绝；最终receipt／真实owner后继／watermark和work／use／orphan结算、原source-Outbox原子性／恢复scanner、物理认证／fence及完整暂停仍开放。
+
+[CT125 BP04 completion 发布适配](CT125_BP04_COMPLETION_PUBLICATION.md)
+`accepted / bp04-completion-publication-closed`：已升级单一completion mapper到Execution／Resource双目的；精确原CT30仅在隔离模块特化唯一注册条件，原文件／模块、其它AST、Schema／ROLE_MAP／guards／协议保持。Resource仅目的，交付wrapper／history只准commit／publish／ack；真实CT123来源和独立BP03桥接绑定completion／intent／准入／命令／Workspace及三个义务。当前22项复用+2项补测／无Git21+3，分别有效覆盖全部24方法；原全组因用户中断，无完整24项退出声明。补测实际子／协调器0、恢复及补测前后／独立最终权威工具复查通过；原CT30定向3/3、七文件冻结／60锁／105导出保持。精确源码独立双审各P1/P2/P3=0/0/0，主会话核对组合，实现／源码审查剩余0；最终报告审查核对不变源码与实际证据，Git交付另核。两路分别事务，部分fanout、未知／迟到回执与精确恢复已验证；发布ack仍仅传输fixture知识。原Context→Outbox原子性／自动恢复、最终Inbox／work／use／orphan结算、实际认证／物理fencing及完整暂停仍开放。
+
+[CT124 Context completion Execution 发布](CT124_CONTEXT_COMPLETION_PUBLICATION.md)
+`accepted / completion-publication-mapping-closed`：完整重建CT123已提交consumed／completion／intent，显式独立BP03身份桥接下复用原CT30提交唯一Execution投递映射／Outbox、publish／ack；原生guards、未知／迟到回执、幂等、故障及恢复保持三个义务。最终当前／无Git完整各16/16、恢复后原CT30定向3/3通过；六文件冻结／60锁／104导出，旧CT123两端20/20仅按未变范围复用。精确源码独立双审各P1/P2/P3=0/0/0，主会话核对组合，实现／源码审查剩余0；最终报告审查核对不变源码及证据，Git交付另核。真实探针证实BP04 guard owner不能作为原CT30 stream owner，范围已先收窄，未别名绕过。仅后置映射与传输fixture知识；原Context→Outbox原子性／自动恢复、BP04目的、最终Inbox／义务结算、实际认证／物理fencing及完整暂停仍开放。
+
+[CT123 受保护 Context merge 边界](CT123_PROTECTED_CONTEXT_BOUNDARY.md)
+`accepted / context-boundary-model-closed`：同一Context owner复用原生merge／隐藏状态，精确active／work／use／命令与current holder／fence绑定后原子消费assignment／head／幂等／completion intent；独立Context revoke和本地fence先后序、历史read／fresh分离已验证。当前／无Git完整各20/20、原CT07定向3/3在未变native范围复用，七文件冻结／50锁／95导出，旧CT117—122仅按未变源范围复用；独立双审各0/0/0，主会话核对组合，实现／源码审查剩余0。源码接受与Git交付分开；仅本地串行模型，物理认证／多端点fence、completion跨owner投递／义务收敛和完整暂停仍开放。
+
+[CT122 BP04 一次性 Workspace Lease-use](CT122_BP04_LEASE_USE_ADMISSION.md)
+`accepted / workspace-lease-use-closed`：同一CT119 BP04 owner真实消费work／active／完整命令及current Lease／Binding／代次／token，独立授权下原子提交唯一use／义务／intent，并以最小同key逻辑撤销验证两种先后序与历史重试。最终当前／无Git完整各20/20、原BP04定向3/3通过；七文件冻结／45锁／90导出，旧CT12120/20、CT12022/22、CT11922/22、CT11822/22、CT11735/35两端按未变范围复用。精确候选独立双审各0/0/0，主会话核对组合，实现／源码审查剩余0；源码接受与实际Git交付分开。实际merge／assignment消费、物理认证／fence、义务收敛与完整暂停仍开放。
+
+[CT121 Execution 一次性 Workspace 工作准入](CT121_EXECUTION_WORK_ADMISSION.md)
+`accepted / execution-work-admission-closed`：同一原CT06 owner真实消费active／完整merge及当前资格／ownership，原子提交一次性准入／义务／intent，与限制同序，未决义务阻止正向旧证明绕过confirm／close。最终当前／无Git完整各20/20、本次原CT06及核心定向各3/3通过，七文件冻结／40锁／85导出；旧CT12022/22、CT11922/22、CT11822/22、CT11735/35两端仅按未变范围复用。精确候选独立双审各P1/P2/P3=0/0/0，主会话核对最终组合，实现／源码审查剩余0；源码接受与实际Git交付分开。不授BP04 use或实际写权，后继为BP04一次性Lease-use及实际merge／fence／义务收敛。
+
+[CT120 Workspace active assignment](CT120_WORKSPACE_ACTIVE_ASSIGNMENT.md)
+`accepted / workspace-active-assignment-closed`：同一BP01 Context owner/current消费真实allocation／Lease／holder Binding，独立复核fresh Workspace及当前Run资格／归属后提交首次active；origin Run2与current progress3／ownership1分开，不授工作／使用准入或实际写权。最终当前／无Git完整各22/22、本次原CT06定向3/3通过，七文件冻结／35上游锁／80文件导出核对；原CT11735/35、CT11822/22、CT11922/22两端仅按未变范围复用。精确候选独立双审各P1/P2/P3=0/0/0，主会话核对最终组合，实现／源码审查剩余0；仓库内接受与实际Git交付核对分开。后继须发行fresh one-use Execution work admission；BP04 use admission、实际merge／fence、原义务收敛及完整暂停仍开放。
+
+[CT119 Workspace pending allocation／holder Binding](CT119_WORKSPACE_PENDING_ALLOCATION.md)
+`accepted / workspace-pending-allocation-closed`：扩展既有BP04 owner，在同一lifecycle/current槽消费真实CT118 pending并复核planned前驱，独立授权／holder认证策略下原子发行首次allocation、Lease及技术Binding。最终当前／无Git完整各22/22、全新原BP04定向3/3通过，七文件冻结／30上游锁未变；原CT11822/22与CT11735/35仅按未变源范围复用。精确候选独立双审各P1/P2/P3=0/0/0，主会话核对最终组合，实现／源码审查剩余0；仓库内接受与实际Git交付核对分开。不创建平行config owner，不授active／准入／实际写权；orphan obligation保留，后继BP01须消费精确allocation／Lease／Binding并复核自身及当前Run来源。
+
+[CT118 初始 Workspace pending assignment](CT118_PENDING_WORKSPACE_ASSIGNMENT.md)
+`accepted / initial-workspace-pending-closed`：新建根Run首次激活的真实current／ownership、同源完整merge及owned planned前驱已联合提交零权限pending／幂等／未发送intent，显式闭合actor／完整lineage／purpose／fork cut对应。最终当前／无Git完整各22/22、全新CT06定向3/3通过，原CT117两端35/35按未变范围复用；精确候选独立双审各P1/P2/P3=0/0/0，主会话核对最终组合，实现／源码审查剩余0。仓库内接受与Git交付核对分开，实际远端结果在本次任务证据；原生merge仅临时验证，上游不推进，不发Lease／Binding／active或写权限。后继BP04须消费精确pending及planned前驱，单独完成allocation／holder Binding。
+
+[CT117 Workspace 同 key 生命周期前驱](CT117_WORKSPACE_SCOPED_LIFECYCLE_PREDECESSOR.md)
+`accepted / workspace-scoped-lifecycle-predecessor-closed`：同一BP04 owner已消费真实claim/current及fresh native read，独立planning授权下原子提交planned决定／current／幂等／未发送intent，提供精确owned前驱读取，claim单独不证明absence。最终当前／无Git完整各35/35、原23方法AST保持，原CT07定向3/3按未变来源复用；精确候选独立双审各P1/P2/P3=0/0/0，主会话核对最终组合，实现／源码审查剩余0。仓库内接受与Git交付核对分开，远端结果在本次任务证据；不发pending、Lease、Binding或写权限，后继须完整同源merge、Run current／ownership及精确scope／planned前驱的BP01 pending联合生产。
+
+[CT116 Workspace 资源键 claim 生产者](CT116_WORKSPACE_RESOURCE_SCOPE_PRODUCER.md)
+`accepted / workspace-resource-scope-producer-closed`：交付 pending assignment 前缺失的 BP04 key claim：真实原生 Workspace fork／fresh read与独立受保护授权约束同一稳定namespace，初始映射／幂等／未发送intent原子提交。最终当前／无Git完整各23/23、未变原生源定向3/3通过；JSON布尔／数字封存别名已复现修复并完整重测，精确候选独立双审各P1/P2/P3=0/0/0，主会话核对最终组合。实现与源码审查剩余0；仓库内接受与Git交付核对分开记录，收口时序P3已据此更正，远端结果留在本次任务证据。绑定已接受r28，原CT07／CT33 writer及r27锁保持，不授予Lease／assignment／写权限；后继核对pending的真实消费与BP04前驱／absence来源。
+
+[CT115 r28 架构正式接受](CT115_R28_BLUEPRINT_ACCEPTANCE.md)
+`accepted / r28-blueprint-acceptance-closed`：按仓库所有者明确授权完成包外信任绑定、唯一r28接受记录和当前选择对齐，规范内容／verifier／58项ADR保持。当前／无Git实际接受消费与原r27检查共3项通过，25项负向按预期拒绝，独立双审最终各0/0/0，审计时态P3已关闭，片内剩余0。既有Contract的r27锁不自动迁移；后继独立锁定r28并实现实际生产／消费，架构接受不代表运行或物理fencing通过。
+
+[CT114 Workspace writer 与写 Lease 架构候选](CT114_WORKSPACE_WRITE_AUTHORITY_BLUEPRINT_CANDIDATE.md)
+`accepted / blueprint-candidate-delivery-closed`：独立 r28 Blueprint 候选已明确单次 merge 的 Workspace assignment、当前 Run 工作准入、BP04 权威资源键／Lease-use、唯一 writer 及实际 fencing／单次消费边界。15规范成员、56原ADR payload字节保持及58有效ADR核验通过；当前／无 Git 完整性和自测通过，未接受消费两端按预期拒绝，原r27精确接受校验通过。18项文字架构案例经独立双审，各P1/P2/P3=0/0/0，不是已执行域符合性；主会话核对冻结源与五报告，片内剩余0。该项范围是候选交付，正式接受由CT115单独治理；Contract／runtime及r27显式锁保持，真实生产者／认证／物理fencing和完整暂停仍待后续。
+
+[CT113 Workspace merge 写意图与 Lease cut 绑定](CT113_WORKSPACE_LEASE_CUT_BINDING.md)
+`accepted / workspace-lease-cut-binding-closed`：已有保护性拒绝入口可核验独立受保护CT33 cut与真实父逻辑ownership／activation、Workspace完整构造及完整命令的精确范围兼容性。原生当前正向／撤销proof分别记录，旧Run-only Lease、错配及stale来源拒绝；真实Workspace不写，原未知项／零权限保持。当前／无Git CT98定向各2/2、下游真实生命周期各1/1，实际子／父／工具退出0，独立双审各P1/P2/P3=0/0/0。原21测试／helpers、无keyword路径及其它runtime函数保持；原预算不变，无新owner／journal／缓存，未称完整23／20重跑。三个阶段完成、片内剩余0。独立config的当前性仅相对提供journal，权威Workspace写Lease分配、物理writer、全局仲裁、完整集合／checkpoint及暂停完成仍未决。
+
+[CT112 选定 Workspace merge 的保护性拒绝](CT112_PROTECTIVE_WORKSPACE_MERGE_DENIAL.md)
+`accepted / protective-workspace-merge-denial-closed`：现有CT98 owner新增选定Workspace merge的保护性拒绝入口，真实suspending父／精确ownership与完整Workspace状态先绑定，原生CT07在副本实际校验merge后拒绝实际写入。回执标记counterfactual／workspace_applied=False，绑定完整seed／fork、命令和原生校验摘要；其它原生失败不给回执。当前／无Git CT98定向各3/3、下游真实生命周期各1/1，实际子／父／工具退出0，独立双审各0/0/0。原19测试／helpers及全部旧runtime函数保持，原预算不变，无新owner／journal／缓存，未称完整21／20重跑。三个阶段完成、片内剩余0。原Lease仅覆盖父激活／续行；本片不是Workspace写Lease、物理assignment或BP04整树fencing，完整集合／checkpoint／暂停完成仍未决。
+
+[CT111 live dispatch 知识接入前的来源检查](CT111_LIVE_DISPATCH_KNOWLEDGE_SOURCE_ADMISSION.md)
+`accepted / live-knowledge-source-admission-closed`：observe／reconcile 在真实 ownership 校验后、Resource.dispatch 前，与 resolver 共用一处完整 journal Lease 来源检查。坏前缀连同精确 replay 均先拒绝，合法旧正向前缀、原生知识／重试／提交后恢复保留；resolver 末条仍须当前撤销态。当前／无 Git CT98 定向各5/5、下游真实生命周期各1/1，实际子／父／协调器0，独立双审各P1/P2/P3=0/0/0。原17方法／helpers、begin／未传dispatch路径、报告结构／版本／未知／零权限及预算不变，无新owner／journal／缓存；未称完整19／20重跑。三个阶段完成、切片剩余0项。begin仍仅本次拒绝，其history摘要不认证整段来源；producer认证、实际／物理派发、跨owner时间、全局最新性、完整写／Lease／effects及checkpoint／暂停完成仍开放。
+
+[CT110 完整 dispatch journal 的 Lease 来源兼容性](CT110_DISPATCH_JOURNAL_LEASE_SOURCE_COMPATIBILITY.md)
+`accepted / dispatch-journal-source-compatibility-closed`：已复现原生合法的较早错配会被正确尾记录隐藏，并在现有 resolver 内逐条复用真实 CT33 校验全部 Lease guard（含 begin）。锚定／撤销 cut 按原生代次匹配，末条仍须当前撤销态；合法旧正向 observe／reconcile 保留。当前／无 Git CT98 定向各4/4、下游真实生命周期各1/1，实际子／父／协调器0，独立双审各P1/P2/P3=0/0/0。原16方法／helpers及未传 dispatch 路径保持；报告结构／版本、原预算、未知项和零权限不变，无新 owner／journal／缓存／逐命令索引，未称完整18／20重跑。三个阶段完成、切片剩余0项。结论只限完整提供 journal 与两份 Resource cut 的 Lease 来源兼容性；producer 认证、实际派发、跨 owner 时间顺序、全局最新性、物理 fencing、完整集合及 checkpoint／暂停完成仍开放。
+
+[CT109 撤销后 dispatch 知识 cut 的只读解析](CT109_REVOKED_DISPATCH_KNOWLEDGE_RESOLUTION.md)
+`accepted / dispatch-knowledge-resolution-closed`：现有 resolver 已只读重建完整 CT32 知识 cut 与 CT98 来源，将末条知识命令的原生 Lease guard 对齐当前撤销 Resource，完整摘要绑定 scope／current knowledge／实际 ownership 来源；不发送 dispatch／apply，不信任旧回执或缓存 head。当前／无 Git CT98 定向各3/3，下游真实生命周期各1/1，实际子／父／协调器均0，独立双审均P1/P2/P3=0/0/0。原14测试／helpers及除 resolver 外原函数保持；无新 owner／journal／缓存，原预算不变，未称完整16／20重跑。三个阶段完成、切片剩余0项。较早合法 prefix 是不同历史 cut；全局最新、此前全部物理派发、完整 effects／Lease／写边界、物理 fencing、checkpoint 及暂停完成仍开放。
+
+[CT108 撤销后旧 dispatch 知识收敛](CT108_REVOKED_DISPATCH_KNOWLEDGE.md)
+`accepted / revoked-dispatch-knowledge-closed`：同一 ownership／技术 dispatch 边界已接入真实 CT33→CT32 observe／reconcile，保留迟到成功、冲突、未知及显式对账；负面 Lease 仍拒绝新派发。历史 native_result 与当前 knowledge 分离，精确重试不二写，提交后异常不回滚原生事实。当前／无 Git CT98 定向各4/4，下游真实生命周期各1/1，实际子／父／协调器均0，独立双审均P1/P2/P3=0/0/0；原12测试与原helpers保持，无新 owner／journal／缓存，原预算不变，未称完整14／20重跑。三个阶段完成、切片剩余0项；物理 fencing、Workspace／全部写边界、完整 Lease／checkpoint cut、暂停完成及完整 Run／全局最新性仍开放。
+
+[CT107 绑定 ownership 的原生 dispatch fencing 证据](CT107_OWNER_BOUND_DISPATCH_FENCING.md)
+`accepted / owner-bound-dispatch-fencing-closed`：已有 CT98 owner 已将精确旧逻辑 ownership 绑定到真实 CT33→CT32 gate，生成原生当前 Lease 拒绝的有限观察；回执绑定完整技术操作范围、来源与命令，保留既有 possibly_dispatched 知识。当前／无 Git CT98 定向各3/3，下游真实生命周期各1/1；实际子／父／协调器均0，独立双审均P1/P2/P3=0/0/0。原函数／10项测试、状态与预算保持，无新 owner／journal／缓存；未称完整12／20重跑。三个阶段完成，本切片剩余0项；物理 fencing、其它／全部写边界、完整 Lease 集合、checkpoint cut、暂停完成及完整 Run／全局最新性仍开放。
+
+[CT106 旧执行 ownership 与 fencing 来源解析](CT106_OLD_OWNER_FENCING_PROVENANCE.md)
+`accepted / old-owner-provenance-closed`：原 CT98 owner／resolver 已解析当前父后继、首次激活、逻辑 ownership、Resource 撤销和全部后代状态；两个原生 Lease 拒绝码经真实消费核对。当前／无 Git CT98 全新各10/10，下游真实生命周期／完整恢复各2/2；实际子／父／协调器均0，独立双审均P1/P2/P3=0/0/0。无新增 owner、journal、缓存或兼容壳，原预算与状态转移保持。三个阶段完成，本切片剩余0项；物理 fencing、完整写边界／Lease 集合、checkpoint cut、暂停完成和完整 Run／全局最新性仍开放。
+
+[CT105 恢复 journal 结构预检](CT105_RESTORE_JOURNAL_PREFLIGHT.md)
+`accepted / journal-preflight-closed`：恢复 journal 逐事件原预算与同一原生 CT30 owner 的 Schema 已前置到完整 CT98 回放前；结构检查只拒绝，不授予来源或命令权威，成功路径保留真实来源一次重建及原逐事件 guards。当前／无 Git 全新完整各20/20，原 CT30／CT07 全新各5/5，实际子／父／协调器均0；独立双审均P1/P2/P3=0/0/0。list／tuple、17项上限及逐事件／原生／19段16MiB预算保持，无新增兼容壳或缓存。三个阶段完成，本切片剩余0项；物理 owner fencing、暂停完成及完整 Run／全局最新性仍开放。
+
+[CT104 原生配置预检](CT104_NATIVE_CONFIG_PREFLIGHT.md)
+`accepted / native-config-preflight-closed`：复用唯一原生 CT30 owner，在完整 CT98 回放前拒绝无效配置和 raw 绑定不一致；raw 预检不认证来源，可能成功的构造仍完整重建一次，route ID 由真实来源核对。当前／无 Git 全新完整18/18，原 CT30／CT07 全新各5/5，实际子进程／父进程／协调器均0；两位未参与实现者独立审查均P1/P2/P3=0/0/0。19完整段／16MiB、原生事务、late ack、恢复与11项读取谓词保持。三个阶段完成，本切片剩余0项；物理旧 owner fencing 生产者、暂停完成及完整 Run／全局最新性仍开放。
+
+[CT103 保护性暂停 intent 生命周期整合](CT103_UNIFIED_PROTECTIVE_INTENT_LIFECYCLE.md)
+`accepted / unified-intent-lifecycle-closed`：CT99—102 已归并到 `protective_intent_v1` 的单一原生 owner／journal，四套旧实现已移除，无历史兼容壳。当前／无 Git 均由15项原有通过与1项完整补测组成16项有效覆盖；补测父进程／协调器0，原全组单一断言拼写失败保留，未称为最终全组重跑。原 CT30／CT07 冒烟各5/5在原范围复用；独立双审均P1/P2/P3=0/0/0。19完整段在16MiB内，原生权限／事务／11项读取谓词保持；三个阶段完成，本切片剩余0项。物理 owner fencing、暂停完成、完整来源集合及完整 Run／全局最新性仍开放。
+
+[CT102 已消费保护性暂停请求的最小客户端观察](CT102_PROTECTIVE_PROGRESS_CLIENT_OBSERVATION.md)
+实现归并：本项私有实现由 CT103 的 `protective_intent_v1` 统一替代；以下验收数字保留原范围，当前组合以 CT103 为准。
+`accepted / protective-progress-observation-closed`：完整 CT101 最终消费已接入封闭 cut 内的最小 suspending 快照／重连，保留全部11项独立谓词、精确来源／锚点与游标 gap。当前／无 Git 各8/8、原 CT07 冒烟5/5，最终验收父进程／协调器均0；独立双审均0/0/0。26段在16MiB内，三个阶段完成、剩余0项。完整 Run／全局最新性、物理 fencing 与暂停完成仍开放。
+
+[CT101 保护性暂停 intent 的 Inbox 与最终协议消费](CT101_PROTECTIVE_INTENT_INBOX_CONSUMPTION.md)
+实现归并：本项私有实现由 CT103 的 `protective_intent_v1` 统一替代；以下验收数字保留原范围，当前组合以 CT103 为准。
+`accepted / protective-intent-inbox-consumption-closed`：完整 CT100 来源已接入实际 CT30 receive／consume，独立接收／消费权限与后继／最终回执／watermark 原子边界保持。当前／无 Git 各8/8、原 CT30 冒烟5/5，实际父进程／协调器均0；独立双审均0/0/0。22段在16MiB内，三个阶段完成、剩余0项。物理 fencing、暂停完成与完整 Run／客户端观察仍开放。
+
+[CT100 保护性暂停 intent 的发布尝试与回执知识](CT100_PROTECTIVE_INTENT_PUBLICATION_KNOWLEDGE.md)
+实现归并：本项私有实现由 CT103 的 `protective_intent_v1` 统一替代；以下验收数字保留原范围，当前组合以 CT103 为准。
+`accepted / protective-intent-publication-knowledge-closed`：完整 CT99 原生 Outbox 已接入实际 CT30 publish／ack，保留独立 guards、未知／冲突知识与禁止盲重发。当前／无 Git 各8/8、原 CT30 冒烟5/5，实际父进程／协调器均0；双审均0/0/0。20段在16MiB内，三个阶段完成、剩余0项。Inbox／客户端消费、物理 fencing、暂停完成和完整 Run 观察仍开放。
+
+[CT99 保护性暂停 intent 的受治理发布映射](CT99_PROTECTIVE_INTENT_PUBLICATION_MAPPING.md)
+实现归并：本项私有实现由 CT103 的 `protective_intent_v1` 统一替代；以下验收数字保留原范围，当前组合以 CT103 为准。
+`accepted / protective-intent-publication-mapping-closed`：完整真实 CT98 A／intent 到原 CT30 协议状态与 Outbox；当前／无 Git 各8/8、原 CT30 冒烟3/3、父进程／协调器均0，双审均0/0/0。16段在16MiB内，三个阶段完成、剩余0项。原 Run／新协议事务不混同；物理 fencing、暂停完成与完整观察仍开放。
+
+[CT98 Resource 撤销到父保护性暂停请求](CT98_RESOURCE_REVOCATION_PROTECTIVE_SUSPENSION.md)
+`accepted / parent-revocation-suspension-closed`：完整真实 CT97 撤销前缀到原生 CT58／CT06 唯一父 suspending 后继；当前／无 Git 各8/8、原 CT58 冒烟3/3及全部父进程／协调器0；双审均0/0/0。78完整段在32MiB新组合预算内，原生限制不变；三个阶段完成、剩余0项。物理 fencing、暂停完成与完整 Run 仍开放。
+
+[CT97 从首次激活到父联合续行的 Resource fencing](CT97_PARENT_RESOURCE_FENCING.md)
+`accepted / parent-resource-fencing-closed`：真实 CT33 Lease 从新父首次 activate 的投影绑定到 fresh fencing 与 CT96 联合来源续行；保留唯一原父 writer、原结果 cut 与独立 BP03／ownership。最终当前／无 Git 各10/10、原 CT33／CT96 各3/3、实际父进程及协调器均0；双审均0/0/0，38完整段预算通过，三个有限阶段完成、剩余0项。完整 Lease 集合、物理 attempt 和完整 Run 仍开放。
+
+[CT96 新父续行的 Context／Workspace 联合来源绑定](CT96_PARENT_JOINT_SOURCE_BINDING.md)
+`accepted / parent-joint-source-binding-closed`：两项新鲜原生消费经一份 source_cuts 共同绑定到同一新父后继，保留唯一执行 owner、原结果 cut 与独立授权。最终当前／无 Git 各12/12、原 CT94／CT07／CT83 冒烟各3/3，所有父进程及协调器均0；独立双审均P1/P2/P3=0/0/0。三个有限阶段完成，本切片剩余0项；原单来源入口不自动升级，物理 attempt、其它来源维度及完整 Run 观察仍开放。
+
+[CT95 新父续行的 Context 来源绑定](CT95_PARENT_CONTEXT_SOURCE_BINDING.md)
+`accepted / parent-context-source-binding-closed`：已发行 Context 的新鲜消费绑定到原 CT83／CT58／CT06 新父后继的 source_cuts，原结果 cut 与独立 BP03 授权保留。最终当前／无 Git 各18/18、原 CT94／CT83 冒烟各3/3，父进程及协调器均0；独立双审均P1/P2/P3=0/0/0。三个有限阶段完成，本切片剩余0项；opaque attempt 的实际执行归属、Workspace 联合绑定及完整 Run 观察仍开放。
+
+[CT94 已发行 History 的 Context 修订发行](CT94_CONTEXT_REVISION_ISSUANCE_FROM_HISTORY.md)
+`accepted / context-revision-issuance-closed`：同一 CT93 已发行 History 的派生 Context，经实际原生当前消费后提交修订／current／未传输 intent，并可再次消费。
+当前／无 Git 新鲜完整各23/23、原 CT93 冒烟3/3，所有父进程／协调器0；独立双审均P1/P2/P3=0/0/0。
+三个阶段完成、本切片剩余0项；attempt 到父运行归属、CT92 联合绑定及完整 Run 观察仍开放，不构成完整 Contract／Application。
+
+[CT93 History cut 发行与 Context 来源消费](CT93_HISTORY_CUT_ISSUANCE_AND_CONTEXT_SOURCE.md)
+`accepted / history-cut-consumption-closed`：实际 CT08 append→新 BP01 History 发行／current／未传输 intent→当前 CT59／CT60 消费已有限接受。
+原完整当前／无 Git 各26/26；断言加强后各1/1补测，复用其余25项，原 CT60／CT08 冒烟各3/3；最终独立双审均0/0/0。
+三个阶段完成，本切片剩余0项；Context／attempt 到父运行的归属、CT92 联合绑定及完整 Run 观察仍开放，不构成完整 Contract／Application。
+
+[CT92 新父续行的 Workspace 来源绑定](CT92_PARENT_WORKSPACE_SOURCE_BINDING.md)
+`accepted / workspace-binding-closed`：原生 CT07 fork／fresh read 已通过既有 BP01 source_cuts 接入新 CT83 父续行，并由完整历史重放核对原 CT58／CT06 后继；独立安全／可靠性和语义／权威双审均 P1/P2/P3=0/0/0。
+当前采用 **13＋7＋2 项组合通过证据**，最终无 Git **22/22**，原 CT07／CT83 冒烟各 **3/3**；未称当前最终完整22项重跑通过。三个阶段完成，本切片剩余0项。
+结论限私有、受保护输入和串行内存中的 Workspace 历史来源关系；其余来源维度、完整 Run／客户端观察及完整 Contract／Application 仍开放。
+
+[CT91 结果 cut 来源解析与完整观察适用边界](CT91_RESULT_CUT_PROVENANCE_RESOLUTION.md)
+`accepted / committed-cut-resolution-closed`：实际CT83已提交结果cut的历史来源解析与原完整观察不适用诊断已有限接受；独立安全／可靠性和语义／权威双审均P1/P2/P3=0/0/0。
+当前补测8/8、无Git完整21/21及原CT83冒烟3/3通过；复用未受影响的13项当前通过及旧CT90／CT08完整27／72覆盖，未称当前整轮重跑通过。三个阶段完成、本切片剩余0项。
+完整CT83→CT08／CT61 Run观察及有权威依据的Context／Workspace来源映射仍开放；报告仅受保护构造材料，不授予客户端观察或结果使用。
+
+[CT90 原生 bundle cut 的完整 Run 观察响应](CT90_BUNDLE_NATIVE_FULL_RUN_OBSERVATION.md)
+`accepted / full-run-response-closed`：原生bundle cut的所选root／既有直接子Run完整授权投影、快照、事件和来源闭包已有限接受；初审两项P2已修复，最终独立双审均P1/P2/P3=0/0/0。
+修复后当前／无Git完整各27/27、原CT61／CT08回归26／72通过，所有父进程及协调器退出0；三个阶段完成、本切片剩余0项。
+含predicate的来源闭包在原授权后整体拒绝；原CT83 cut、CT87／88／89完整Run接入、历史decision证明披露及完整Contract／Application仍开放。
+
+[CT89 带子树结果关闭的整树联合快照观察](CT89_JOINT_TREE_RESULT_OBSERVATION.md)
+`accepted / joint-closed-snapshot-closed`：实际CT88关闭／最终回执到固定root＋成功required直接子Run的整树最小关闭快照联合观察已有限接受；初审P3已关闭，最终独立双审均P1/P2/P3=0/0/0。
+修复前当前／无Git完整各30/30、原CT80回归30/30；修复后针对性当前／无Git各3/3，所有父进程及协调器均0。完整套件与修复后局部证据分别绑定各自冻结字节。
+三个有限阶段完成，本切片剩余0项；原CT08／CT61不透明cut与完整Run事件投影、其它profile、结果使用及完整Contract／Application仍开放。
+
+[CT88 带子树结果关闭的发布与 WorkOrder 观察](CT88_TREE_RESULT_PUBLICATION_AND_WORKORDER_OBSERVATION.md)
+`accepted / tree-result-observation-closed`：固定root＋成功required直接子运行的CT87关闭→CT30发布／最终回执→CT79 WorkOrder自身观察已完成有限接受。
+当前／无Git各34/34、原CT87／CT79／CT30回归26／30／54通过；独立双审均P1/P2/P3=0/0/0。
+三个有限阶段完成、剩余0项；五组均为冻结字节的新鲜完整运行，保留原writer、独立谓词及迟到冲突。
+范围限WorkOrder自身观察；CT80整树观察、其它profile、结果使用及完整Contract／Application仍开放。
+
+[CT87 带子树的 WorkOrder 当前结果传播](CT87_TREE_WORKORDER_RESULT_PROPAGATION.md)
+`accepted / tree-workorder-result-closed`：固定root＋一个成功required直接子运行的当前root结果传播已完成有限接受。
+当前／无Git各26/26、原CT86／CT78／CT06回归24／34／41通过；独立双审均P1/P2/P3=0/0/0。
+三个有限阶段完成、剩余0项；保留独立关闭谓词和精确root outcome，仅WorkOrder产生终态后继。
+当前完整套件复用未改源码的已通过运行，无Git及三组回归另行执行；其它profile、交付／观察及完整Contract／Application仍开放。
+
+[CT86 父续行后的独立结果关闭](CT86_PARENT_OWN_RESULT_AFTER_CONTINUATION.md)
+`accepted / parent-own-result-closed`：成功required直接子运行续行后，父自身独立CT43当前结果到原生停止／关闭已完成有限接受。
+当前／无Git各24/24、原CT83／CT06／CT43回归30／41／31通过，五个父进程及协调器均0；独立双审均P1/P2/P3=0/0/0。
+三个有限阶段完成，剩余0项；保留独立criteria／failure／handling／effects／cleanup，WorkOrder保持closing。
+WorkOrder结果传播、其它子终态profile及完整Contract／Application仍开放；仓库交付按owner持续提交／推送授权执行。
+
+[CT85 CT83 直接入口响应隔离](CT85_CT83_PUBLIC_RESPONSE_ISOLATION.md)
+`accepted / ct83-response-isolation-closed`：原CT83历史响应别名已修复，CT84精确依赖已重绑，原生授权拒绝保持。
+当前／无Git CT83各30/30、CT84各24/24，四个父进程均0；独立双审均P1/P2/P3=0/0/0，有限本地接受及提交完成，暂不推送。
+
+[CT84 失败／取消子运行的当前结果与父续行](CT84_FAILED_CANCELLED_CHILD_CONTINUATION.md)
+`accepted / failed-cancelled-child-continuation-closed`：已有非空最终结果的失败／取消required直接子运行，经当前来源和精确授权解除父等待的新入口已完成有限本地接受。
+当前／无Git各24/24、父进程0/0，原CT83／CT06回归30／41通过；独立双审均P1/P2/P3=0/0/0，本地提交完成，未推送。
+
+[CT83 当前子结果与父等待续行](CT83_PARENT_CURRENT_CHILD_RESULT_CONTINUATION.md)
+`accepted / parent-current-result-continuation-closed`：实际成功required直接子结果的当前来源、CT58精确授权消费与CT06父续行已接通。
+当前／无Git各30/30、主机0/0，原CT82／CT58／CT06回归28／30／41通过；最终两份独立复审均0/0/0。
+三个阶段完成、本切片剩余0项，本地有限接受并提交，未推送；父关闭及完整Contract／Application仍开放。
+
+[CT82 直接子运行的实际结果来源关闭](CT82_DIRECT_CHILD_RESULT_SOURCE_CONSUMPTION.md)
+`accepted / direct-child-result-source-closed`：实际CT43非空子结果→原CT77 witness→原CT06子运行关闭已接通，父等待与WorkOrder保持。
+当前／无Git各28/28、主机0/0，原CT77／CT06／CT43回归42／41／31通过；最终两份独立复审均0/0/0。
+三个阶段完成、本切片剩余0项，本地有限接受并提交，未推送；父结果使用与完整Contract／Application仍开放。
+
+[CT81 实际 root 结果关闭的发布与 WorkOrder 重连](CT81_WORKORDER_RESULT_PUBLICATION_AND_RECONNECT.md)
+`accepted / result-close-observation-closed`：单root实际CT78关闭→CT30原子outbox／最终回执→CT79受治理观察已接通。
+当前／无Git各32/32、主机0/0，原CT78／CT79／CT30回归34／30／54通过；最终两份独立复审均0/0/0。
+三个阶段完成、本切片剩余0项，本地有限接受并提交，未推送。
+不推送，不扩展到CT80子树或结果内容读取；完整Contract／Application仍开放。
+
+[CT80 固定 root／直接子运行的联合当前观察](CT80_FIXED_TREE_CURRENT_OBSERVATION.md)
+`accepted / fixed-tree-observation-closed`：固定三节点联合cut与独立组／逐节点谓词已接通，返回原授权投影。
+当前／无Git各30/30、主机0/0，原CT79回归30/30通过；最终两份独立复审均0/0/0。
+三个阶段完成、本切片剩余0项，本地有限接受并提交，未推送；通用树与完整Contract／Application仍开放。
+
+[CT79 WorkOrder 发布与客户端重连](CT79_WORKORDER_PUBLICATION_AND_CLIENT_RECONNECT.md)
+`accepted / workorder-observation-closed`：单WorkOrder的受治理快照／事件重连已实现，原生来源与最终回执保持独立。
+当前／无Git各30/30、主机0/0；原CT61／CT07／CT30回归26／78／54通过，最终两份独立复审均0/0/0。
+三个阶段完成、本切片剩余0项，本地有限接受并提交，未推送；完整Contract／Application边界保持。
+
+[CT78 BP01 WorkOrder 当前 root 结果传播](CT78_BP01_WORKORDER_CURRENT_RESULT_PROPAGATION.md)
+`accepted / workorder-result-propagation-closed`：已提交root结果＋关闭后新CT43 consume的guarded WorkOrder传播已实现。
+当前／无Git各34/34、主机0/0，原CT77／CT06回归42／41通过；最终两份独立复审均0/0/0。
+三个阶段完成、本切片剩余0项，本地有限接受并提交，未推送；完整Contract／Application边界保持。
+
+[CT77 BP01 当前结果来源消费](CT77_BP01_CURRENT_RESULT_SOURCE_CONSUMPTION.md)
+`accepted / result-source-consumption-closed`：真实fresh consume→BP01结果witness→未改原生关闭已完成有限接入。
+当前／无Git各42/42、主机0/0，原生回归41／37／42／31通过；最终独立双审均0/0/0。
+三个阶段完成、本切片剩余0项，本地有限接受并提交，未推送；完整Contract／Application仍未完成。
+
+[CT76 BP01 终态谓词追溯与原生符合性核对](CT76_BP01_TERMINAL_PREDICATE_TRACE.md)
+`accepted / terminal-predicate-trace-closed`：22个有限模型终态谓词已完成独立追溯及原生正反例；当前／无Git各74/74、主机0/0。
+最终两份独立复审均0/0/0，三个阶段完成、本切片剩余0项；原CT06／CT75及全部日志保留，本地有限接受，未推送。
+后继先核对实际result来源cut上游可达范围并独立规划；完整终态、F01／Contract及Application仍开放。
+
+[CT75 BP01 闭合执行矩阵追溯与符合性核对](CT75_BP01_CLOSED_MATRIX_TRACE_AND_CONFORMANCE.md)
+`accepted / closed-matrix-trace-closed`：18 行精确来源／Schema／代码／案例／消费关联已完成，
+保留全部81个来源单元与显式缺口；当前／无Git各55/55、主机0/0，最终两份独立复审各0/0/0。
+三个阶段完成，本切片剩余0项，本地有限接受，未推送。后继拆分叙述／ADR及行内附加谓词，完整F01／Contract继续开放。
+
+[CT74 完整证明历史容量承载](CT74_COMPLETE_PROOF_HISTORY_CAPACITY.md)
+已重新 `accepted / bounded-full-history-carriage-closed`。编码前聚合字节精确计量修正完成，
+保持所有限额、完整日志和原断言；当前／无Git26/26，最终两份独立复审0/0/0。
+导出证据范围P3已关闭，有限组件剩余0项。本地接受；CT72已显式选用并独立完成双端36项验证，最终复审见其计划；不推送。
+
+[CT73 当前证据策略共享组消费前置桥接](CT73_SHARED_EVIDENCE_POLICY_GROUP_CONSUMPTION.md)
+已 `accepted / shared-evidence-group-consumption-closed`。保留单一策略 owner／完整日志，完成无损预算和原 CT45
+全状态精确比较修订。当前／无 Git 各 **52/52** 通过、父进程退出码 **0/0**；同一 Root denied
+已提交并精确重建，旧集合停止当前消费。未提高限额或截断证明；最终两份独立复审均 **0/0/0**，本切片剩余 **0 项**。本地提交，未推送；
+CT72 已显式选择 CT73／CT74 并完成新输入双端36项验证，最终复审与有限接受见其计划。
+
+[CT72 CT55 对 CT71 两成员／非空依赖正式集合的消费](CT72_PRODUCTION_DEPENDENCY_ACTIVATION_CONSUMPTION.md)
+已 `accepted / production-dependency-consumption-closed`，三个阶段完成，本切片剩余 **0 项**。新输入当前／无 Git 各 **36/36** 完整通过，
+主机退出码 **0/0**，每端一次真实链，全部进程结束；旧结果不计入新输入通过数。
+恢复四种篡改与 subTest failfast 均已验证；必要断言、完整日志、120 份输入和所有限额保留。
+最终安全／可靠性与语义／权威两份独立复审均 **0/0/0**；本地有限接受，未推送。
+
+[CT71 多成员／非空依赖正式激活集合消费](CT71_MULTI_MEMBER_DEPENDENCY_ACTIVATION_CONSUMPTION.md)
+已 `accepted / multi-member-dependency-consumption-closed`，三个阶段完成，本切片剩余 **0 项**。
+已补齐 Module owner 发布的精确依赖映射与配套准入／生命周期入口；两个实际内部成员／一条依赖
+的完整当前集合消费通过双端 **29＋1** 组合验证，四个父进程退出码均为 0；最终两份独立复审均 **0/0/0**。
+保留原 CT67—CT70 入口、零公共目标及 BP03／BP04 独立边界。本地提交，未推送。
+新集合的显式生产消费由 CT72 独立验证与复审；通用图、其它部署 profile 和完整 Contract／Application 仍开放。
+
+[CT70 CT55 对当前非空正式激活集合的消费](CT70_PRODUCTION_CURRENT_ACTIVATION_SET_CONSUMPTION.md)
+已 `accepted / production-current-activation-consumption-closed`，三个阶段完成，本切片剩余 **0 项**。
+实际 CT69 单内部成员／空依赖集合进入非空部署资格、CT48 Evaluation、就绪与独立批准，
+保留原始决定、独立环境、当前证明、不利知识和容量关闭。当前／无 Git 各 **25＋1 项组合证据**
+（25 项同核心快照通过、修订方法新鲜通过），两份独立复审均 **0/0/0**。
+本地提交，未推送。CT71 已交付选定两成员／一依赖正式集合；该新集合的显式部署消费见 CT72；通用图、
+完整 Contract／Application 与真实生产成熟度仍开放。
+
+[CT69 正式激活集合对当前生命周期成员／依赖的消费](CT69_FORMAL_ACTIVATION_SET_CURRENT_CONSUMPTION.md)
+已 `accepted / formal-activation-set-current-consumption-closed`，三个阶段完成，本切片剩余 **0 项**。
+正式集合 owner 实际消费一个 CT68 当前内部成员与显式空依赖闭包，保留原始决定、当前来源及失败后的不利知识。
+重复构造、纯校验和编码采用有界精确复用；49 项只各执行一次，其中 3 项核心位于全部缓存回归之后。
+当前／无 Git 各 **49/49** 通过，父进程退出码均为 0；两份独立复审均 **0/0/0**。
+本地提交，未推送。所选单成员／空依赖非空集合的部署消费已由上方 CT70 显式交付；
+CT71 已交付选定两成员／一依赖正式集合，该新集合的显式部署消费见 CT72；通用图、完整 Contract 和 Application 仍开放。
+
+[CT68 当前正式准入结果到 Module／Provider 生命周期的消费](CT68_FORMAL_ADMISSION_LIFECYCLE_CONSUMPTION.md)
+已 `accepted / formal-admission-lifecycle-consumption-closed`，三个阶段完成，本切片剩余 **0 项**。
+实际 CT67 当前正式准入进入 CT39 安装／启用／当前使用和 CT40 包配置／激活的有限内部链，
+全程保留同一准入引用、独立 BP03／BP04 条件及失败后的不利知识。新来源版本不能替换旧决定输入。
+当前／无 Git 各 **24 项测试、3 项核心 fixture 方法**（重叠）通过；未变 CT39／40／67
+回归 **44／35／18** 项通过。最终安全／可靠性与语义独立复审均 **0/0/0**。
+本地提交，未推送。所选单成员／空依赖正式集合已由上方 CT69 独立交付；
+所选 CT55 非空正式部署消费已由 CT70 交付；更宽 profile、完整 Contract 和 Application 仍未完成。
+
+[CT67 正式准入当前证明消费](CT67_FORMAL_ADMISSION_CURRENT_PROOF_CONSUMPTION.md)
+已 `accepted / formal-admission-current-proof-consumption-closed`，三个阶段完成，本切片剩余 **0 项**。
+单内部 surface／零公开 Profile 的有限入口实际消费 CT51／52／53 当前 Gate／Evidence／freeze，
+复用 CT45 原生 owner 的独立 guard 和事务；零公开目标不豁免 Kernel，准入不授运行许可。
+当前／无 Git 各 **18 项测试、2 项核心 fixture 方法**（重叠）通过；未变 CT45／51／52／53
+回归 **38／35／43／20** 项通过。最终安全／可靠性与语义独立复审均 **0/0/0**。
+本地提交，未推送。所选正式准入到生命周期的当前消费已由上方 CT68 独立交付；
+所选非空正式集合／部署消费已由 CT69／CT70 交付；更宽集合／部署 profile、完整 Contract 和 Application 仍未完成。
+
+[CT66 语义完成到技术用量入口的消费边界](CT66_SEMANTIC_COMPLETION_AND_USAGE_CONSUMPTION.md)
+已 `accepted / semantic-usage-consumption-closed`，三个阶段完成，本切片剩余 **0 项**。
+实际 CT43／CT12 当前语义来源关联进入 CT18 独立用量确认，精确应用前 cut 一次移交 CT31；
+语义结果不选择金额／许可／零用量，不改写历史来源，不替代唯一账本应用。
+当前／无 Git 各 **13 项测试、3 项核心 fixture 方法**（重叠）通过；未变 CT12／43／18／31
+回归 **42／31／73／33** 项通过；最终安全／可靠性与语义独立复审均 **0/0/0**。
+本地提交，未推送。所选正式准入 owner 的当前 Gate／Evidence／freeze 消费已由上方 CT67
+独立交付；完整 Contract 和 Application 仍未完成。
+
+[CT65 选择到 Context 与调度的消费边界](CT65_SELECTION_CONTEXT_AND_DISPATCH_CONSUMPTION.md)
+已 `accepted / selection-context-dispatch-consumption-closed`，三个阶段完成，本切片剩余 **0 项**。
+真实 CT42／CT40 当前选择进入精确 CT07 Context，再经独立当前权限进入 CT32 attempt 元数据；
+保留全部旧目标效应、负面知识及历史回执边界。拒绝路径版本重用与引用污染已修正。
+当前／无 Git 各 **22 项测试、6 项核心 fixture 方法**（重叠）通过；未变 CT42／07／32／40
+回归 **24／78／40／35** 项通过。最终安全／可靠性与语义独立复审均 **0/0/0**。
+本地提交，未推送。所选语义到用量入口的消费已由上方 CT66 独立交付；
+完整 Contract 和 Application 仍未完成。
+
+[CT64 BP01 continuation claim 与当前恢复消费](CT64_BP01_CONTINUATION_AND_CURRENT_RECOVERY_CONSUMPTION.md)
+已 `accepted / bp01-continuation-recovery-consumption-closed`，三个阶段完成，本切片剩余 **0 项**。
+非自关联 source cut 与真实 CT06／CT58 checkpoint 投影，经 CT63／CT62／CT07 当前
+恢复和 CT58 当前授权进入原生唯一 claim／resume，保留 wait 和 pending effects。
+当前／无 Git 各 **26 项测试、12 项核心 fixture 方法**（重叠）通过；未变 CT06／58／62／63
+回归 **41／30／31／29** 项通过。初审一项 P1 跨入口身份缺口已关闭，最终安全／可靠性
+和语义独立复审均 **0/0/0**。本地提交，未推送。有限 CT42 选择到 BP01 Context／CT32
+调度消费已由上方 CT65 独立交付；其它 profile、完整 Contract 和 Application 仍未完成。
+
+[CT63 实际资源 handoff 与 Provider 迁移消费](CT63_RESOURCE_HANDOFF_AND_PROVIDER_MIGRATION_CONSUMPTION.md)
+已 `accepted / resource-handoff-migration-consumption-closed`，本切片剩余 **0 项**。
+显式版本化单资源 CT33 journal 保留真实源日志／Lease，在同 head／CAS／generation
+上产生目标 Binding／Lease，实际接入 CT34 迁移及 CT62／CT07 恢复读取。
+当前／无 Git 各 **29 项测试、17 项核心 fixture 方法**（重叠）通过；未变 CT33／34／62
+回归 **33／38／31** 项通过。初审两项 P2 已关闭，最终两份独立复审各 **0/0/0**。
+本地提交，未推送。有限 BP01 continuation claim 与实际当前恢复消费已由上方 CT64
+独立交付；其它 profile、真实认证／耐久当前性、完整 Contract 和 Application 继续开放。
+
+[CT62 当前迁移与恢复桥接](CT62_CURRENT_MIGRATION_RECOVERY_BRIDGE.md) 已
+`accepted / current-migration-recovery-bridge-closed`，本切片剩余 **0 项**。
+实际 CT34 最新成功迁移／guards／观察 cut，经完整类型和关联映射进入实际 CT07
+恢复校验；三个当前容器均核对完整同 Principal lineage，不应用 BP01 continuation。
+当前／无 Git 各 **31 项测试、18 项核心 fixture 方法**（重叠），未变 CT34／07
+回归 **38／78** 项通过；初审一项 P2 已关闭，最终两份独立复审各 **0/0/0**。
+本地提交，未推送。实际 CT33→CT34 handoff／Lease／fencing 生产者有限接入已由上方
+CT63 独立交付，有限 BP01 continuation 消费已由上方 CT64 独立交付；
+其它恢复 profile、完整 Contract 和 Application 继续开放。
+
+[CT61 执行发布与客户端重连](CT61_EXECUTION_PUBLICATION_AND_CLIENT_RECONNECT.md)
+已 `accepted / execution-publication-reconnect-closed`，本切片剩余 **0 项**。
+固定同 Principal 的已有事实槽位中，实际 CT58／CT06 后继与 CT30 Outbox 全体提交；
+实际 Inbox 回执／水位接入 CT08→CT07。重连覆盖所选 Run 及其引用的 WorkOrder 版本，
+保留完整 WorkOrder 客户端进度、新槽位、真实传输和耐久事务等后继范围。
+当前／无 Git 各 **26 项测试、15 项核心 fixture 方法**（重叠），未变 CT58／30／07／08
+回归 **30／54／78／72** 项通过；初审两项发现已关闭，最终两份独立复审各 **0/0/0**。
+本地提交，未推送。CT34→CT07 恢复类型与当前 cut 的有限入口已由上方 CT62 独立交付；
+其余 owner 连接、完整 Contract 和 Application 继续开放。
+
+[CT60 Context 当前安全与受控来源读取](CT60_CONTEXT_CURRENT_SAFETY_AND_GUARDED_READ.md)
+已 `accepted / context-current-safety-consumption-closed`，本切片剩余 **0 项**。
+显式选择 CT59 当前读取，消费实际 CT26／27 决定后进入 CT07；保留同 Principal、
+完整单来源 `model_consume` 有限边界，多消息／多来源不截断而拒绝。
+当前／无 Git 各 **29 项测试、15 项核心 fixture 方法**（重叠），未变 CT59／26／27／07
+及 CT08 组合回归 **38／27／29／78／29** 项通过；两份独立复审各 **0/0/0**。
+本地提交，未推送。CT30 当前发布／接收 cut 的有限消费已由上方 CT61 独立交付；多来源与其它模式、
+其余 owner 连接、完整 Contract 及 Application 继续开放。
+
+[CT59 Conversation／Memory 当前隐私与保留消费](CT59_CONVERSATION_MEMORY_PRIVACY_RETENTION_CONSUMPTION.md)
+已 `accepted / conversation-governance-consumption-closed`，本切片剩余 **0 项**。
+实际 CT23 当前隐私及 CT24 保留／保全消费接入 CT08 十动作；独立观察保留失败后的不利知识，
+旧结果不产生新来源资格，seed 应用身份与实际目的会话精确校验。
+当前／无 Git 各 **38 项测试、31 项核心 fixture 方法**（重叠）；原 CT08／23／24／22
+回归 **72／27／29／32** 项通过。两项 Major 已关闭，最终两份独立复审各 **0/0/0**。
+本地提交，未推送。CT26／27 当前安全消费及 Context 对 guarded read 的显式选择已由
+上方 CT60 在其有限范围交付；CT30、其余 owner 连接、完整 Contract 与 Application 继续开放。
+
+[CT58 非创建转换的当前授权与控制消费](CT58_NONCREATION_AUTHORITY_CONSUMPTION.md)
+已 `accepted / noncreation-authority-consumption-closed`，本切片剩余 **0 项**。
+实际组合 CT06／CT15／CT16，保留 r27 的续行、控制、减权干预与纯收敛分类；
+不可变授权引用与最新执行投影分别校验，失败不恢复 Approval 使用、不占新控制序号。
+当前／无 Git 各 **30 项测试、17 项核心场景方法**（重叠），原 CT06／15／16／14
+回归 **41／61／53／51** 项通过；最终两份独立复审各 **0/0/0**。本地提交，未推送。
+后继 CT08 当前隐私／保留消费已由上方 CT59 独立交付；其余 owner 连接、完整 Contract
+和 Application 继续保持开放。
+
+[CT57 r26→r27 基础兼容与双向追溯](CT57_FOUNDATION_COMPATIBILITY_AND_TRACE.md)
+已 `accepted / foundation-compatibility-and-trace-closed`，本切片剩余 **0 项**。
+保留 CT01—CT56 原始字节，显式适配 r27 owner／目标声明，逐项记录基础义务、
+字段／检查、正反例和消费者；下游义务及全域完整性继续保持明确缺口。
+当前／无 Git 各 **32 项测试、304 基础向量及 14 选定 CT14 测试**（断言重叠，不相加），
+原 CT01—CT05 的 159 项回归通过；两份最终独立复审各 **0/0/0**。本地提交，未推送。
+后继 CT06 非创建转换的当前授权／控制消费已在上方 CT58 独立索引。
+
+[CT56 完整 Contract 组合验证与缺口收敛](CT56_CONTRACT_COMPOSITION_AND_GAP_CONVERGENCE.md)
+已 `accepted / composition-assembly-and-gap-analysis-closed`，本切片剩余 **0 项**。
+CT01—CT55 的 457 文件及 3 项元数据经实际 CT49 组合解析；64 个 Schema 的
+离线引用闭包通过，原有输入未变。当前／无 Git 各 **34 测试／5 选定场景**，
+两份独立复审各 **0/0/0**。本地提交，未推送。
+已交付全 F00—F11 缺口登记；上方 CT57 已交付有限基础桥接与追溯，全域义务仍按登记收敛。
+本轮仅收口组合封装、离线结构闭包与缺口审计；完整语义 ConformanceSuite、
+正式 ContractArtifactGate、Application 和真实成熟度仍未完成。
+
+[CT55 部署与生产](CT55_DEPLOYMENT_AND_PRODUCTION.md)
+已 `accepted / deployment-production-slice-closed`，本切片剩余 **0 项**。
+实施 F11.3；独立生产批准消费精确部署、当前冻结／就绪／Evaluation，
+绑定用途、流量／资源上限与回滚／事故 owner，并在失效后停止新使用。
+当前／无 Git 各 **16 测试／15 轻量场景**，495 个运行文件及 1,460 个导出文件前后一致。
+四项 Major 已关闭，两份最终独立复审各 **0/0/0**。本地提交，未推送。
+完整 Contract 组合与缺口收敛已由上方 CT56 独立索引并推进有限装配审计；
+原 CT55 入口仍限空正式集合；CT70 已显式交付选定非空集合的当前消费，更宽 profile、完整 Contract、Application 与真实生产成熟度仍未完成。
+
+[CT54 兼容性与失效](CT54_COMPATIBILITY_AND_INVALIDATION.md)
+已 `accepted / compatibility-invalidation-slice-closed`，本切片剩余 **0 项**。
+实施 F11.2；锁定 r27 支持承诺、稳定性层级、失效与 owner 边界。
+精确支持窗口、方向／迁移／回滚条件、当前 CT53 消费及失效后停止已交付。
+当前／无 Git 各 **18 测试／17 轻量场景**，468 个运行文件及完整导出集合前后一致。
+一项 Major 与两项 Minor 已关闭，两份最终独立复审各 **0/0/0**。本地提交，未推送。
+F11.3 已由上方 CT55 独立索引；完整 Contract、Application 和实际冻结尚未完成。
+
+[CT53 Kernel 主体与冻结](CT53_KERNEL_SUBJECT_AND_FREEZE.md)
+已 `accepted / kernel-subject-freeze-slice-closed`，本切片剩余 **0 项**。
+实施 F11.1；锁定 accepted r27 member12、显式零公开目标与 ADR-BP05-003-R1。
+独立冻结决定消费 CT49／CT51／CT52 的当前八前置组合，包含撤销与失效后停止消费。
+当前／无 Git 各 **20 测试／20 场景**，460 个运行文件及完整导出集合前后一致。
+两份独立复审各 **0/0/0**，未发现待关闭问题。本地提交，未推送。
+F11.2 已由上方 CT54 独立索引并完成；
+有限参考模型不证明实际 Kernel 冻结，完整 Contract 和 Application 尚未完成。
+
+[CT52 证据与信任](CT52_EVIDENCE_AND_TRUST.md)
+已 `accepted / evidence-trust-slice-closed`，本切片剩余 **0 项**。
+实施 F10.4；锁定 accepted r27 member11、BP03 边界与 ADR-BP05-002-R1。
+不可变证据闭包、受保护来源认证、当前策略及 CT51 消费接入已交付。
+当前／无 Git 各 **43 测试／43 场景**，未变 CT51 **35** 项回归通过；449 个导出文件前后一致。
+两项 Major 已关闭，安全／语义最终独立复审各 **0/0/0**。本地提交，未推送。
+F11.1 已由上方 CT53 独立索引；完整 Contract 和 Application 尚未完成。
+
+[CT51 Gate 定义、适用性与结果](CT51_GATE_DEFINITION_APPLICABILITY_AND_RESULT.md)
+已 `accepted / gate-definition-applicability-result-slice-closed`，本切片剩余 **0 项**。
+实施 F10.3；锁定 accepted r27 member11、member12 精确前置矩阵与适用 ADR。
+13 Gate 目录、独立 Definition／Applicability、完整逐义务结果与 Result 生命周期已交付。
+当前／无 Git 各 **35 测试／35 场景**，未变 CT50 **35** 项回归通过；481 个导出文件前后匹配。
+四项 Major 与一项测试覆盖 Minor 已关闭，两份最终独立复审各 **0/0/0**。
+本地提交，未推送。F10.4 已由上方 CT52 独立索引。
+保护证据前提与串行模型不证明真实 Gate 通过、完整 Contract、冻结或 Application。
+
+[CT50 评估环境](CT50_ASSESSMENT_ENVIRONMENT.md)
+已 `accepted / assessment-environment-slice-closed`，本切片剩余 **0 项**。
+实施 F10.2；锁定 accepted r27 member11、ADR-BP05-002-R1 与 ADR-BP00-004-R2。
+不可变环境、创建／替换／撤销、来源当前性及受限测试／部署／评估精确绑定已交付。
+当前／无 Git 各 **35 测试／35 场景**，未变 CT49 **39** 项回归通过；473 个导出文件前后匹配。
+两项 Major 和一项 Minor 已关闭，两份最终独立复审各 **0/0/0**。
+本地提交，未推送。F10.3 已由上方 CT51 独立索引并完成有限切片。
+保护来源投影与串行模型不证明真实环境、完整 Contract、Gate 或 Application。
+
+[CT49 类型化主体内容](CT49_TYPED_SUBJECT_CONTENT.md)
+已 `accepted / typed-subject-content-slice-closed`，本切片剩余 **0 项**。
+实施 F10.1；锁定 accepted r27 member11、
+ADR-BP00-004-R2 与 ADR-BP05-002-R1，九分支内容解析与完整文件闭包先于适用性。
+当前／无 Git 各 **39 测试／39 场景**，未变 CT01 **32** 项回归通过；465 个导出文件前后匹配。
+目录扫描资源边界 Major 已关闭，两份最终独立复审均 **0/0/0**。
+本地提交，未推送。F10.2 已由上方 CT50 独立索引并完成有限切片。
+原始成员完整性与受保护当前快照不形成有效 Contract、真实来源认证或 Gate 通过。
+
+[CT48 冻结后 Evaluation](CT48_EVALUATION.md)
+已 `accepted / evaluation-slice-closed`，本切片剩余 **0 项**。
+锁定 accepted r27 member10 与 ADR-BP05-004-R1；不可变 Profile、14 类指标、完整运行／重试历史、
+条件决定与唯一 ProductionReadinessGate 消费边界已交付为有限候选。
+当前／无 Git 各 **28 测试／28 场景**，未变 CT07 **78** 项回归通过；457 个导出文件前后匹配。
+适用性理由绑定 Major 和续作入口 Minor 已关闭，两份最终独立复审均 **0/0/0**。
+本地提交，未推送。F10.1 已由上方 CT49 独立索引并完成有限切片。
+合成前提不证明真实 EvaluationGate 或生产就绪；完整 Contract／Application 尚未完成。
+
+[CT47 独立性与执行](CT47_INDEPENDENCE_AND_EXECUTION.md)
+已 `accepted / independence-execution-slice-closed`，本切片剩余 **0 项**。
+锁定 accepted r27 member10 与 ADR-BP05-001-R1；实际重放 CT46 场景／适用性，
+冻结双实现执行计划，记录逐分支结果、完整重复／重试历史及条件独立性计数。
+当前／无 Git 各 **38 测试／38 场景**，未变 CT46 **32 测试／32 场景**回归通过；
+449 个导出文件前后匹配，三项 Major 已关闭，两份最终独立复审均 **0/0/0**。
+本地提交，未推送。F09.3 已由上方 CT48 独立索引并完成有限切片。
+合成观察不证明真实双实现，不形成 Witness／Gate 通过；完整 Contract／Application 尚未完成。
+
+[CT46 Witness 场景与适用性](CT46_WITNESS_SCENARIO_AND_APPLICABILITY.md)
+已 `accepted / scenario-applicability-slice-closed`，本切片剩余 **0 项**。
+锁定 accepted r27 member10、member01 及 ADR-BP05-001-R1；不可变场景、独立适用性
+映射保留 11 类来源义务和四种 MCP／Skill 作用域用例，显式零目标只产生零扩展子行。
+当前／无 Git 各 **32 测试／32 场景**，未变 CT02 **33**、CT07 **78** 项回归通过；
+441 个导出文件前后匹配，拒绝请求污染问题已关闭，两份最终独立复审均 **0/0/0**。
+本地提交，未推送。F09.2 已由上方 CT47 独立索引并完成有限切片。
+本候选不执行 Witness、不证明双真实实现，不形成通过、Gate 或完整 Contract／Application。
+
+[CT45 正式准入与目标集](CT45_FORMAL_ADMISSION_AND_TARGET_SET.md)
+已 `accepted / formal-admission-boundary-slice-closed`，本切片剩余 **0 项**。
+锁定 accepted r27 member09、member12 及 ADR-BP02R3-003-R1／004-R1；
+正式准入未决边界、完整激活链请求及显式零目标投影已交付为有限候选。
+当前／无 Git 各 **38 测试／38 场景**，未变 CT39 **44**、CT40 **35** 项回归通过；
+433 个导出文件前后匹配，两份独立复审均 **0/0/0**。本地提交，未推送。
+BP05 Gate／冻结 Contract 尚未就绪，不产生正向正式准入或可消费正式集合。
+F09.1 已由上方 CT46 独立索引推进；完整 Contract／Application 尚未完成。
+
+[CT44 受限测试与资格鉴定](CT44_RESTRICTED_TESTS_AND_QUALIFICATION.md)
+已 `accepted / restricted-test-qualification-slice-closed`，本切片剩余 **0 项**。
+锁定 accepted r27 member09 与 ADR-BP02R3-003-R1；独立受限测试准入／资格决定、
+当前来源／配置／环境、独立操作授权、未知清理阻止复用和实际包证明消费已交付为有限候选。
+当前／无 Git 各 **34 测试／34 场景**，未变 CT39 **44**、CT10 **43** 项回归通过；
+429 个运行文件前后匹配，三项语义 Major 及测试 Minor 已关闭，两份最终独立复审均 **0/0/0**。
+临时文件已清理，所有命令结束；本地提交，未推送。公开目标仍为零，不产生正向公开资格。
+F08.7 已由上方 CT45 独立索引推进；完整 Contract／Application 尚未完成。
+
+[CT43 Capability 语义完成](CT43_CAPABILITY_SEMANTIC_COMPLETION.md)
+已 `accepted / capability-completion-slice-closed`，本切片剩余 **0 项**。
+锁定 accepted r27 member09 与 ADR-BP02R3-002-R1；不可变操作修订、四态语义完成、
+当前消费、实际 CT11 输出／资格检查与 CT12 完成决定引用已交付为有限候选。
+当前／无 Git 各 **31 测试／31 场景**，未变 CT12 **42**、CT11 **37** 项回归通过；
+421 个运行文件前后匹配，可选输出限制 Major 与覆盖说明 Minor 已关闭，
+最终安全／可靠性及语义独立复审均 **0/0/0**。临时文件已清理，所有命令结束；本地提交，未推送。
+F08.6 受限测试与资格鉴定已由 CT44 完成，锁定 member09
+`Restricted test admission, qualification and formal governance` 与 ADR-BP02R3-003-R1。
+零源生成输出尚未覆盖；完整 Contract／Application 尚未完成。
+
+[CT42 Offering 与确定性选择](CT42_OFFERINGS_AND_DETERMINISTIC_SELECTION.md)
+已 `accepted / offering-selection-slice-closed`，本切片剩余 **0 项**。
+锁定 accepted r27 member09 与 ADR-BP02R3-002-R1；不可变 Offering、版本化选择策略、
+完整候选集的确定性选择和受保护的重新选择已交付为有限候选。
+当前／无 Git 各 **24 测试／24 场景**，未变 CT40 **35**、CT09 **63** 项回归通过；
+413 个运行文件前后匹配，旧调度观察回退 Major 已关闭，最终安全／可靠性与语义复审均 **0/0/0**。
+临时文件已清理，所有命令结束；本地提交，未推送。
+F08.5 Capability 语义完成已独立索引为 CT43，锁定 member09
+`Generic capability semantic completion` 与 ADR-BP02R3-002-R1；完整 Contract／Application 尚未完成。
+
+[CT41 Skill 生命周期与互操作映射](CT41_SKILL_LIFECYCLE_AND_INTEROPERABILITY.md)
+已 `accepted / skill-lifecycle-interoperability-slice-closed`，本切片剩余 **0 项**。
+锁定 accepted r27 member09、member03、member07 与 ADR-BP02R3-001-R1；
+Skill 安装／更新／启停／分享／撤销／卸载与独立方向映射已交付为有限候选。
+当前／无 Git 各 **35 测试／35 场景**，未变 CT13 **48**、CT28 **33**、CT09 **63** 项回归通过；
+405 个运行文件前后匹配，清理观察内容重绑定 Major 与索引 Minor 已关闭，
+最终安全／可靠性与语义独立复审均 **0/0/0**。临时文件已清理，所有命令结束；本地提交，未推送。
+F08.4 Offering 与确定性选择已独立索引为 CT42，锁定 member09 与 ADR-BP02R3-002-R1；
+完整 Contract／Application 尚未完成。
+
+[CT40 Provider 配置与激活](CT40_PROVIDER_CONFIGURATION_AND_ACTIVATION.md) 已
+`accepted / provider-configuration-activation-slice-closed`，本切片剩余 **0 项**。
+锁定 accepted r27 member09 与 ADR-BP02R3-001-R1；配置／激活／新鲜使用检查、
+服务式与包式路径、排空和未知清理阻止复用已交付为有限候选。
+修正版当前／无 Git 各 **35 测试／35 场景**，CT10 **43 项**、CT39 **44 项**回归通过；
+397 个运行文件前后匹配，两份最终独立复审均 **0/0/0**。全部 finding 已关闭，
+临时导出已清理，所有命令结束；本地提交，未推送。
+F08.3 Skill 生命周期与互操作映射已独立索引为 CT41；完整 Contract／Application 尚未完成。
+
+[CT39 Module 生命周期](CT39_MODULE_LIFECYCLE.md) 已 `accepted / module-lifecycle-slice-closed`，
+本切片剩余 **0 项**。锁定 accepted r27 member09 与 ADR-BP02R3-001-R1；
+定义／不可变包闭包、独立安装／启停／卸载／升级／回滚及清理核对已交付为有限候选。
+修正版当前／无 Git 各 **44 测试／44 场景**、未变 CT09 **63 项**回归通过；
+来源主体复用与精确前继问题已关闭，最终安全／可靠性和语义复审均 **0/0/0**。
+389 个运行文件前后匹配，临时导出已清理，所有命令结束；本地提交，未推送。
+F08.2 Provider 配置与激活已独立索引为 CT40，锁定 member09 与 ADR-BP02R3-001-R1；
+完整 Contract／Application 尚未完成。
+
+[CT38 ReliabilityProfile](CT38_RELIABILITY_PROFILE.md) 已 `accepted / reliability-profile-slice-closed`，
+本切片剩余 **0 项**。锁定 accepted r27 member08 与 ADR-BP04-009-R1；
+精确作用域、版本化 profile／测量输入／三态评价和当前正向消费已交付为有限候选。
+修正版当前／无 Git 各 **38 测试／38 场景**、未变 CT02 **33 项**回归通过；
+已知证据遗漏 Major 与整数编码问题已关闭，两份最终独立复审均 **0/0/0**。
+381 个运行文件前后匹配，临时导出已清理，相关命令结束；未推送。
+后继 CT39 已完成 F08.1 Module 生命周期，锁定 member09 与 ADR-BP02R3-001-R1；
+完整 Contract／Application 尚未完成。
+
+[CT37 厂商中立可观测性](CT37_VENDOR_NEUTRAL_OBSERVABILITY.md)
+已 `accepted / observability-slice-closed`，本切片剩余 **0 项**。
+锁定 accepted r27 member08 与 ADR-BP04-008-R1；策略／关联、当前导出约束、
+遥测非权威边界及实际 CT18 多维原始 Entry 只读投影已交付。
+修正版当前／无 Git 各 **34 测试／34 场景**、未变 CT18 **73 项**回归通过；
+严格编码缺陷已关闭，最终安全／可靠性与语义独立复审均 **0/0/0**。
+373 个运行文件前后匹配，临时导出已清理，相关命令结束；未推送。
+后继 CT38 已完成 F07.9 ReliabilityProfile，锁定 member08 与 ADR-BP04-009-R1；
+完整 Contract／Application 尚未完成。
+
+[CT36 平台事件与运维收敛](CT36_PLATFORM_EVENTS_AND_OPERABILITY.md)
+已 `accepted / event-operability-slice-closed`，本切片剩余 **0 项**。
+当前／无 Git 各 **33 测试／33 场景**、未变 CT35 **38 项**与 CT33 **33 项**回归通过；
+365 个运行输入前后匹配，临时导出已清理，相关命令结束。
+安全／可靠性与语义独立审查均 **0/0/0**，无开放 finding。
+锁定 accepted r27 member08 与 ADR-BP04-007-R1；事件流／游标／显式缺口和丢失、
+运维结果闭包及真实 CT35 源事实／CT33 当前 fencing 定向消费已交付为有限候选。
+后继 CT37 已完成 F07.8，锁定 member08 与 ADR-BP04-008-R1；
+完整 Contract／Application 尚未完成。
+
+[CT35 容量预留与有限公平性](CT35_CAPACITY_RESERVATION_AND_FAIRNESS.md)
+已 `accepted / capacity-reservation-slice-closed`，本切片剩余 **0 项**。
+当前／无 Git 各 **38 测试／38 场景**、未变 CT34 **38 项**回归通过；
+357 个运行输入前后匹配，临时导出已清理，相关命令结束。
+安全／可靠性与语义独立审查均 **0/0/0**，无开放 finding。
+锁定 accepted r27 member08 与 ADR-BP04-006-R1；原子多桶预留、生命周期、
+Tenant 内 FIFO／队列边界及真实 CT34／CT11 定向消费已交付为有限候选。
+后继 CT36 已完成 F07.7 平台事件与运维收敛，锁定 member08 与 ADR-BP04-007-R1；
+完整 Contract／Application 尚未完成。
+
+[CT34 Provider 观察、物理交付与迁移](CT34_PROVIDER_OBSERVATIONS_DELIVERY_AND_MIGRATION.md)
+已 `accepted / provider-convergence-slice-closed`，本切片剩余 **0 项**。
+当前／无 Git 各 **38 测试／38 场景**、未变 CT32 **40 项**与 CT11 **37 项**回归通过；
+349 个运行输入前后匹配，临时导出已清理，相关命令结束。
+3 项 Major 与 1 项 Minor 已关闭，安全／可靠性与语义最终独立复审均 **0/0/0**。
+锁定 accepted r27 member08 与 ADR-BP04-005-R1；Provider 观察、交付回执与迁移结果
+及实际 CT32／CT11 消费已交付为有限候选；CT62／CT63 已显式接入有限 recovery／实际
+Resource handoff，原入口未自动升级；完整 BP01 continuation 组合仍待后继。
+后继 CT35 已完成 F07.6 容量预留与有限公平性，锁定 member08 与 ADR-BP04-006-R1；
+完整 Contract／Application 尚未完成。
+
+[CT33 资源生命周期、Lease、fencing 与时间](CT33_RESOURCE_LIFECYCLE_LEASE_AND_TIME.md) 已
+`accepted / resource-lifecycle-slice-closed`，本切片剩余 **0 项**。
+当前／无 Git 各 **33 测试／33 场景**、未变 CT32 **40 项**回归通过；
+安全／可靠性与语义独立审查均 **0/0/0**。341 个运行输入前后匹配，临时导出已清理。
+锁定 accepted r27 member08 与 ADR-BP04-004-R1；资源决定、清理收敛、时间观察及
+实际 CT32 Lease 消费已交付为有限候选。后继 CT34 已完成 F07.5 Provider 观察、
+物理交付与迁移，锁定 member08 与 ADR-BP04-005-R1；完整 Contract／Application 尚未完成。
+
+[CT32 调度知识与外部副作用收敛](CT32_DISPATCH_KNOWLEDGE_AND_RECONCILIATION.md) 已
+`accepted / dispatch-knowledge-slice-closed`，本切片剩余 **0 项**。
+修正版当前／无 Git 各 **40 测试／40 场景**，未变 CT12 **42 项**回归通过。
+恢复重复日志 Major 已关闭，安全／可靠性和语义最终独立复审均 **0/0/0**。
+333 个运行输入前后匹配，临时导出已清理，相关命令全部退出。
+锁定 accepted r27 member08 与 ADR-BP04-003-R1，保留 Provider 观察、BP04 规范化结果
+与 BP02 语义完成边界，并真实组合 CT12 的当前结果消费。
+后继 CT33 已完成 F07.4 资源生命周期、Lease、fencing 与时间，锁定 member08
+及 ADR-BP04-004-R1；完整 Contract／Application 仍未完成。
+
+[CT31 会计决定应用](CT31_ACCOUNTING_DECISION_APPLICATION.md) 已
+`accepted / accounting-application-slice-closed`，本切片剩余 **0 项**。
+修正版当前／无 Git 各 **33 测试／33 场景**；未变 CT18 **73**、CT19 **31**、
+CT20 **36**、CT21 **35** 项回归通过。嵌套状态类型碰撞 Major 已关闭，
+安全／可靠性和语义最终独立复审均 **0/0/0**。325 个运行输入前后匹配，
+临时导出已清理，相关命令全部退出。锁定 accepted r27 member08、member05 与
+ADR-BP04-002-R1，复用真实会计应用路径并保留语义决定／可靠应用／只读知识恢复边界。
+后继 CT32 已完成 F07.3 调度知识与外部副作用收敛，锁定 member08 与
+ADR-BP04-003-R1，保留 unknown／重试条件及 BP02 语义完成所有权。
+
+[CT30 事务发布与 Inbox 应用](CT30_PUBLICATION_AND_INBOX.md) 已
+`accepted / publication-inbox-slice-closed`，本切片剩余 **0 项**。
+当前／无 Git 各 **54 测试／54 场景**、未变 CT02 **33 项**回归通过；
+317 个源码／导出文件前后匹配，临时导出已清理，相关命令全部退出。
+历史事务完整性 Major 已关闭，安全／可靠性和语义最终独立复审均 **0/0/0**。
+交付保持有限 synthetic owner／受保护输入模型，不证明真实持久事务或完整 Contract。
+后继 CT31 已完成 F07.2 会计决定应用，锁定 member08 与 ADR-BP04-002-R1，
+保留 BP03R1 语义决定、账本应用／幂等／发布原子性与 unknown 对账边界。
+
+[CT29 Artifact 扫描与有向消费边界](CT29_ARTIFACT_SCAN_AND_DIRECTED_CHAIN.md) 已
+`accepted / artifact-scan-slice-closed`，本切片剩余 **0 项**。
+当前／无 Git 各 **38 测试／38 场景**、未变 CT11 **37 项**回归通过；
+309 个源码／导出文件前后匹配，临时目录已清理，相关进程全部退出。
+安全／可靠性和语义独立审查均 **0/0/0**，无开放 finding。
+锁定 accepted r27 member07 与 ADR-BP03R3-004-R1；真实消费 CT11 身份／来源，
+保留受保护扫描前置输入、独立资格、数据处理、授权和物理交付边界。
+后继 CT30 已完成 F07.1 事务发布与 Inbox 应用，锁定 member08 与 ADR-BP04-001-R1，
+保留来源／消费事实拥有者、不可变 Outbox、独立尝试／回执和原子消费事务边界。
+
+[CT28 Skill 安全](CT28_SKILL_SAFETY.md) 已 `accepted / skill-safety-slice-closed`，
+本切片剩余 **0 项**。当前／无 Git 各 **33 测试／33 场景**、未变 CT13 **48 项**回归通过；
+301 个源码／导出文件前后匹配，临时目录已清理，相关进程全部退出。
+依赖／证据绑定 1 项 Major 和引用集合唯一性 1 项 Minor 已关闭，
+安全／可靠性和语义最终独立复审均 **0/0/0**。
+锁定 accepted r27 member07 与 ADR-BP03R3-003-R1；实际消费 CT13 内容／分类，
+保留其他安全拥有者的受保护投影边界及 BP02 生命周期、数据处理和操作授权所有权。
+后继 CT29 已完成 F06.4 Artifact scan 与有向消费边界，锁定 member07 与 ADR-BP03R3-004-R1，
+保留 BP02 Artifact 身份／生命周期、BP03 安全／数据／授权和 BP04 物理交付／回执边界。
+
+[CT27 内容解释安全](CT27_INTERPRETATION_SAFETY.md) 已 `accepted / interpretation-safety-slice-closed`，
+本切片剩余 **0 项**。当前／无 Git 各 **29 测试／29 场景**、未变 CT26 **27 项**回归通过；
+293 个源码／导出文件前后匹配，临时目录已清理，相关进程全部退出。
+缓存当前性及前置图结构两项 Major 已关闭，安全／可靠性和语义最终独立复审均 **0/0/0**。
+锁定 accepted r27 member07 与 ADR-BP03R3-002-R1，保留逐模式资格、精确闭包／资源／作用域，
+以及实际 CT26／CT22／CT15 消费和各拥有者的独立边界。
+后继 CT28 已完成 F06.3 Skill safety，锁定 member07 与 ADR-BP03R3-003-R1，
+保留 Skill 生命周期、解释安全、数据处理和操作授权的独立所有权。
+
+[CT26 内容安全](CT26_CONTENT_SAFETY.md) 已 `accepted / content-safety-slice-closed`，
+本切片剩余 **0 项**。当前／无 Git 各 **27 测试／27 场景**、未变 CT22 **32 项**回归通过；
+285 个源码／导出文件前后匹配，临时目录已清理，相关进程全部退出。
+非规范序列及未证明归属抢占 head 两项 Major 已关闭，安全／可靠性和语义最终独立复审均 **0/0/0**。
+锁定 accepted r27 member07 与 ADR-BP03R3-001-R1，保留 BP01 角色／优先级及下游处理／授权边界。
+后继 CT27 已完成 F06.2 Interpretation safety，锁定 member07 与 ADR-BP03R3-002-R1，
+保留模式独立资格、不透明处理与解释／执行分离，以及各拥有者的独立边界。
+
+[CT25 脱敏与导出](CT25_REDACTION_AND_EXPORT.md) 已
+`accepted / redaction-export-slice-closed`，本切片剩余 **0 项**。
+当前／无 Git 各 **31 测试／25 场景**、未变 CT23 **27 项**回归通过；
+277 个最终源码／导出文件匹配，临时目录已清理，相关进程全部退出。
+初审 1 项文档 Minor 已关闭，安全／可靠性与语义最终独立复审均 **0/0/0**。
+锁定 r27 member06 与 ADR-BP03R2-004-R2，保留独立导出资格与实际隐私／处理／授权消费边界。
+后继 CT26 已完成 F06.1 内容安全，锁定 accepted r27 member07 与 ADR-BP03R3-001-R1，
+保留 BP01 角色／指令优先级，以及内容安全、数据处理与最终操作授权的独立所有权。
+
+[CT24 保留、保全与删除](CT24_RETENTION_HOLD_AND_DELETION.md) 已
+`accepted / retention-hold-deletion-slice-closed`，本切片剩余 **0 项**。
+当前／无 Git 各 **29 测试／20 场景**、未变 CT23 **27 项**回归通过；
+269 个源码／导出文件前后字节一致，临时目录已清理。安全／可靠性和语义
+独立审查均 **0/0/0**，无开放 finding。锁定 r27 member06 与 ADR-BP03R2-003-R2，
+保留独立生命周期决定、真实隐私／处理／操作授权消费及物理观察／完成边界。
+后继 CT25 已完成 F05.4 脱敏与导出，锁定 member06 与 ADR-BP03R2-004-R2。
+
+[CT23 同意与隐私](CT23_CONSENT_AND_PRIVACY.md) 已
+`accepted / consent-privacy-slice-closed`，本切片剩余 **0 项**。
+修正版当前／无 Git 各 **27 测试／18 场景**、未变 CT22 **32 项**回归通过；
+261 个源码／导出文件前后字节一致，临时目录已移除。初审 1 项 Minor 已关闭，
+安全／可靠性和语义最终独立复审均 **0/0/0**。锁定 r27 member06 与 ADR-BP03R2-002-R2；
+来源当前性与跨 Principal 完整执行组合仍保留明确边界。
+后继 CT24 已完成 F05.3 保留、保全与删除，锁定 member06 与 ADR-BP03R2-003-R2。
+
+[CT22 数据分类与处理](CT22_DATA_CLASSIFICATION_AND_HANDLING.md) 已
+`accepted / data-classification-handling-slice-closed`，本切片剩余 **0 项**。
+当前／无 Git 各 **32 测试／20 场景**、CT15 **61 测试**通过；安全／可靠性和语义
+独立审查均 **0/0/0**，无开放 finding。锁定 accepted r27 member06 与 ADR-BP03R2-001-R1，
+保留分类、处理、四类独立谓词与真实 CT15 操作授权／消费边界。
+后继 CT23 已完成 F05.2 同意与隐私，锁定 accepted r27 member06 与
+ADR-BP03R2-002-R2，保留 BusinessApplication 原始来源、Consent Projection 与 Privacy Access 所有权。
+
+[CT21 Settlement 封账、重开与证明](CT21_SETTLEMENT_CLOSURE_REOPEN_AND_ATTESTATION.md)
+已 `accepted / settlement-closure-reopen-attestation-slice-closed`，本切片剩余 **0 项**。
+当前／无 Git 各 **35 测试／17 场景**、CT19 **31 测试**、CT20 **36 测试**通过；
+安全／可靠性和语义独立审查均 **0/0/0**，无开放 finding。锁定 accepted r27
+F04.4／ADR-BP03R1-003-R1，保留 Settlement、Usage／Budget 与 BP04 精确应用边界。
+后继 CT22 已完成 F05.1 数据分类与处理，锁定 accepted r27 member06
+与 ADR-BP03R2-001-R1，保留分类、处理、隐私、生命周期和导出各自的所有权。
+
+[CT20 Budget 授权与账本](CT20_BUDGET_AUTHORIZATION_AND_LEDGER.md) 已
+`accepted / budget-authorization-ledger-slice-closed`，本切片剩余 **0 项**。
+修正版当前／无 Git 各 **36 测试／32 场景**、CT15 **61 测试／14 场景**通过；
+新应用尝试消费边界 Major 已关闭，安全／可靠性与语义独立复审各 **0/0/0**。
+锁定 accepted r27 F04.3／ADR-BP03R1-002-R1，保留 Budget 授权／账本、BP04 原子应用、
+操作授权与商业事实边界。后继 CT21 已完成 F04.4 Settlement，锁定
+accepted r27 member05 与 ADR-BP03R1-003-R1，保留 closure／reopen／no-usage 和 BP04 应用边界。
+
+[CT19 冲正、撤销与迟到原始项](CT19_USAGE_CORRECTION_REVERSAL_AND_LATE_ORIGINALS.md)
+已 `accepted / usage-correction-reversal-late-original-slice-closed`，本切片剩余 **0 项**。
+锁定 accepted r27 F04.2 与 ADR-BP03R1-001-R1，
+复用 CT18 实际历史，保留 Usage 决定、Settlement 重新打开与 BP04 原子应用边界。
+修正版当前／无 Git 各 31 测试／22 场景、CT18 73 测试／23 场景回归通过；
+负向 recognition 前驱丢失 Major 已关闭，安全／可靠性与语义最终独立复审各 **0/0/0**。
+后继 CT20 已完成 F04.3 Budget，锁定 accepted r27 member05 与 ADR-BP03R1-002-R1，
+保留 Budget Accounting Authority、BP04 Capacity 与商业事实的所有权边界。
+
+[CT18 技术用量确认与 Entry 应用](CT18_TECHNICAL_USAGE_RECOGNITION_AND_APPLICATION.md)
+已 `accepted / technical-usage-recognition-application-slice-closed`，本切片剩余 **0 项**。
+锁定 accepted r27 F04.1／ADR-BP03R1-001-R1，
+区分 BP03R1 投影／观察／确认与 BP04 原子应用。修正版当前／无 Git 各 23 场景／73 测试、
+CT15 14 场景／61 测试通过；历史重放 Major 已关闭，安全／可靠性与语义最终独立复审各 **0/0/0**。
+后继 CT19 已完成 F04.2 冲正、撤销与迟到原始项，锁定 accepted r27 member05
+及 ADR-BP03R1-001-R1，保留 Settlement 的重新打开决定与 BP04 原子应用边界。
+
+[CT17 Credential 授权与材料释放](CT17_CREDENTIAL_GRANTS_AND_MATERIAL_RELEASE.md) 已
+`accepted / credential-grants-material-release-slice-closed`，本切片剩余 **0 项**。
+锁定 r27 F03.4／ADR-BP03-003-R1，组合实际 CT15／CT16，
+保持操作授权、凭据授权、材料释放消费及 BP04 未知结果收敛的独立边界。
+当前／无 Git 各 20 场景／59 测试、CT15 14 场景／61 测试、CT16 10 场景／53 测试通过；
+安全／可靠性与语义独立审查各 **0/0/0**，没有开放 finding。
+后继 CT18 已完成 F04.1 技术用量确认与 Entry 应用，锁定 accepted r27 member05
+及 ADR-BP03R1-001-R1，保留 BP03R1 用量确认与 BP04 原子应用 Entry 的所有权边界。
+
+[CT16 Approval 使用与只缩小权限的控制](CT16_APPROVAL_USE_AND_REDUCTION_CONTROL.md) 已
+`accepted / approval-use-reduction-control-slice-closed`，本切片剩余 **0 项**。锁定 r27 F03.3／ADR-BP03-002-R1，组合 CT15 操作授权与
+不可变批准预留／消费；保留 BP01 执行与 BP04 传播边界。当前／无 Git 各 10 场景、52 测试，
+CT15 14 场景／60 测试、CT14 51 测试通过；安全／可靠性与语义独立审查各 **0/0/0**。
+后继 CT17 已完成 F03.4 Credential 独立切片，锁定 r27 member04 Credential identity/reference/grant、
+F4／F5 与 ADR-BP03-003-R1；保持材料释放时消费、未知释放须收敛和引用不授予权限的边界。
+
+[CT15 授权收缩与操作授权](CT15_GRANT_CONTRACTION_AND_OPERATION_AUTHORIZATION.md) 已
+`accepted / grant-contraction-authorization-slice-closed`，本切片剩余 **0 项**。
+锁定 r27 F03.2；CT14 仅增加纳入源 Digest 的可选授权限制字段。主会话自检的策略要求遗漏 Major 已关闭。
+当前／无 Git 各 **14 场景、59 测试**、CT14 **51** 项／CT02 **33** 项回归通过；
+安全／可靠性与语义最终独立复审各 **0/0/0**。后继 CT16 已完成 F03.3 Approval／只缩小权限的控制，
+锁定 r27 member04 Approval and control boundary／F3／F5 与 ADR-BP03-002-R1，
+保留批准使用与操作授权的原子边界、BP01 执行及 BP04 传播所有权。完整 Contract 和 Application 仍未完成。
+
+[CT14 业务投影与 WorkOrder 准入](CT14_BUSINESS_PROJECTION_AND_WORKORDER_ADMISSION.md) 已
+`accepted / business-projection-admission-slice-closed`。当前／无 Git 各 **10 场景、51 测试**、
+CT02 **33**／CT06 **41** 项回归通过，安全／可靠性与语义独立审查各 **0/0/0**，本切片剩余 **0 项**。
+后继 CT15 已完成 F03.2 授权收缩与操作授权，锁定 r27 member04 授权收缩／F2、
+ADR-BP03-001-R1 和 CT14 GrantSnapshot 输入；保留 BP03 授权、BP01／BP02／BP04 消费及后继 Approval／Credential 边界。
+
+[换机交接与继续工作](REPOSITORY_HANDOFF.md) 记录当前分支、旧草稿备份、环境恢复与下一步；
+交接不改变任何领域验收结论；历史迁移授权按当时范围解释。当前已授权本地提交，推送仍需当次明确授权。
+
+当前架构输入 **r27 已正式接受**。BP01 执行状态机补全方案的两份最终独立审查各 **0/0/0**，
+所有者已确认精确发行／接受；实际包／记录逐字节一致，当前及无 Git strict accepted-consumption 通过。
+实际交付两份独立复核均为 0/0/0，补全切片已关闭；CT06—CT48 均已完成。完整 Contract 和 Application 尚未交付。
+[CT00 Contract foundation](CT00_CONTRACT_FOUNDATION.md) 已 `accepted / foundation-closed`：三项交付完成，两份独立复审均 `0/0/0`，剩余 0 项。
+[CT01 身份与引用编码](contract_foundation/CONTRACT_DELIVERY.md) 已 `accepted / identity-reference-slice-closed`：
+A/B/C 全部完成，当前／无 Git 78 个样例、32 项测试通过，安全与语义最终独立审查各 **0/0/0**，剩余 0 项。
+交付仍是 unissued partial Contract candidate；完整 Contract、Application 和平台成熟度验收尚未交付。
+[CT02 归属关系、作用域与操作主体引用](CT02_LINEAGE_SCOPE_AND_ACTOR.md) 已 `accepted / lineage-scope-actor-slice-closed`。
+安全初审 Major 已关闭，最终安全与语义独立复审各 **0/0/0**；当前／无 Git 隔离运行 57 个样例、33 项测试及 CT01 回归、r26 strict consumption 通过，剩余 0 项。
+[CT03：表面分级与 Kernel 准入边界](CT03_SURFACE_AND_ADMISSION_BOUNDARIES.md) 已 `accepted / surface-admission-slice-closed`。初审 3 项 Major 全部关闭，最终安全与语义独立复审各 **0/0/0**；当前／无 Git 55 个样例、28 项测试和 CT01/CT02 回归通过，剩余 0 项。
+[CT04：事实所有权、单向组合与观测边界](CT04_FACT_OWNERSHIP_AND_OBSERVATION.md) 已 `accepted / fact-composition-observation-slice-closed`。两项 Major 全部关闭，最终安全与语义独立复审各 **0/0/0**；当前／无 Git 56 个样例、34 项测试及既有回归通过，剩余 0 项。范围为 F00.4 静态基础；完整协议和在线保证仍按各领域后继计划交付。
+[CT05：适用性与可移植性边界](CT05_APPLICABILITY_AND_PORTABILITY.md) 已 `accepted / applicability-portability-slice-closed`；当前／无 Git 58 个样例、32 项测试和既有回归均通过，安全与语义独立审查各 **0/0/0**，剩余 0 项。精确信任输入见 [STATUS.md](../STATUS.md)。
+[BP01 执行状态机补全](BP01_EXECUTION_STATE_COMPLETION.md) 已 `accepted / execution-state-delivery-closed`，本切片剩余 0 项。
+[CT06 执行状态机](CT06_EXECUTION_STATE_MACHINE.md) 已 `accepted / execution-state-slice-closed`。
+5 项 Major 全部关闭，安全／语义最终复审各 0/0/0；当前／无 Git 54 次转换、41 项测试通过，剩余 0 项。
+[CT07 Context／Workspace／恢复观察](CT07_CONTEXT_WORKSPACE_AND_OBSERVATION.md) 已 `accepted / context-workspace-observation-slice-closed`；当前／无 Git 12 个场景、78 项测试通过，最终安全／语义独立复审各 **0/0/0**，本切片剩余 0 项。
+[CT08 Conversation／Memory 与 F01 组合](CT08_CONVERSATION_MEMORY_AND_F01_COMPOSITION.md) 已 `accepted / conversation-memory-composition-slice-closed`；当前／无 Git 10 个场景、72 项测试通过，三项 Major 全部关闭，最终安全／语义独立复审各 **0/0/0**，本切片剩余 0 项。
+[CT09 Capability 身份与检查点](CT09_CAPABILITY_IDENTITY_AND_CHECKPOINTS.md) 已 `accepted / capability-identity-checkpoints-slice-closed`；当前／无 Git 14 个场景、63 项测试通过，所有发现关闭，最终安全／语义独立复审各 **0/0/0**，本切片剩余 0 项。
+[CT10 Provider 引用与生命周期消费](CT10_PROVIDER_REFERENCES_AND_LIFECYCLE_CONSUMPTION.md) 已 `accepted / provider-references-lifecycle-consumption-slice-closed`；当前／无 Git 6 个场景、43 项测试及 CT09 63 项回归通过，两项 Major 全部关闭，最终安全／语义独立复审各 **0/0/0**，本切片剩余 0 项。
+[CT11 Artifact 身份、提升与交付资格](CT11_ARTIFACT_IDENTITY_AND_ELIGIBILITY.md) 已 `accepted / artifact-identity-eligibility-slice-closed`；当前／无 Git 8 场景、37 测试通过，安全／可靠性与语义独立审查各 0/0/0，本切片剩余 0 项。其后继 CT12 已完成。
+[CT12 Transformation 生命周期与语义完成](CT12_TRANSFORMATION_LIFECYCLE_AND_COMPLETION.md) 已 `accepted / transformation-lifecycle-completion-slice-closed`；目标漂移 Major 与索引状态 Minor 均关闭。当前／无 Git 8 场景、42 测试及 CT11 37 项／CT10 43 项回归通过，最终安全／可靠性与语义独立复审各 0/0/0，本切片剩余 0 项。其后继 CT13 已完成；F03 的剩余项、F04—F11、完整 Contract 和 Application 尚待交付。
+[CT13 Skill 内容身份与分类](CT13_SKILL_CONTENT_IDENTITY_AND_CLASSIFICATION.md) 已 `accepted / skill-content-classification-slice-closed`；已见高版本省略后恢复旧分类的 Major 已关闭。当前／无 Git 8 场景、48 测试及 CT02 33 项回归通过，最终安全／可靠性与语义独立复审各 0/0/0，本切片剩余 0 项。BP03 safety 和 F08 lifecycle 所有权保持独立。后继 CT14 已完成，锁定 r27 member04 相关章节及 ADR-BP03-001-R1；保留 BusinessApplication 原始事实、BP03 投影／准入和 BP01 消费边界。
+CT01—CT05 保持各自 r26 输入；CT06—CT48 只消费已接受 r27，完整 Contract 和 Application 仍未完成。
+
+T1-T7 均有已接受的受限 pass；实验调用全部消费，不再重跑。
+
 只有本索引中的切片可以修改 Blueprint、Contract、Application 或 `modules/`。同一
 ownership boundary 同时只允许一个 writer；read-only research 可以并行，但不得修改
 deliverable 或 authority input。
 
-BP00、BP00R1、BP00R2、BP00R3、BP00R4、BP01、BP02、BP02R1、BP02R2、BP03、BP03R1、BP03R2、BP03R3 与 BP04 均为
-`accepted`；TF00 为 `in_progress`，RC00 与 BP05 为 `planned`。r24 B1、corrected D0 与 D3 exact candidates 均通过 independent `0/0/0`；
+下段为已有切片背景记录，按其产生时解释；当前状态以上述 r27/BP01 入口为准。
+
+BP00、BP00R1、BP00R2、BP00R3、BP00R4、BP01、BP02、BP02R1、BP02R2、BP03、BP03R1、BP03R2、BP03R3、BP04 与 RC00 均为
+`accepted`；TF00 v2 已以 T1/T4=`pass`、T2/T3/T5/T6/T7=`unknown` 完成 reviewed `blocked-terminal` 收口。
+后续 bounded-runtime 切片已完成并接受 standalone T2/T3=`pass/pass` 与有界执行资格，独立审查 `0/0/0`。
+已完成 [剩余可行性与 BP05 评估](TF00_REMAINING_FEASIBILITY_AND_BP05.md)：T5、T6、T7 和 BP05 reconciliation
+四项固定工作；全部完成，最终资格汇总独立审查 `0/0/0`。旧 TF00 v2 不改写；BP05 仍 planned，Blueprint、Contract、Application 尚未完成。
+r24 B1、corrected D0 与 D3 exact candidates 均通过 independent `0/0/0`；
 D1 trusted tuple、D2 record、current/no-Git strict accepted-consumption、完整负向矩阵与 D4 closeout 已闭合，
 r24 为 current selected accepted input。r5、r6、r8、r9、r10、r13、r17、r20 与 r23
 standalone snapshot Candidates 均为 unaccepted immutable history。BP02R1 的 r15 standalone snapshot 已完成
@@ -40,31 +1133,189 @@ Git 只承担 Repository provenance。Commit、parent、review target 或 execut
 只属于 transient task context，不是 Blueprint identity、canonical Digest input、lifecycle
 authority 或长期 ProjectControl fact。
 
-## 当前切片
+## 当前交付与后继
+
+| ID | 状态 | 当前交付或下一步 | 计划 |
+|---|---|---|---|
+| BP02-COMPLETION | `accepted` | r25 已发行接受并通过当前/无 Git 验证，完整方案 review 0/0/0 | [BP02 completion](BP02_COMPLETION_PROPOSAL.md) |
+| BP05-CANONICAL-PROPOSAL | `accepted` | r26 已发行接受并通过当前/无 Git 验证，完整方案 review 0/0/0 | [BP05 canonical](BP05_CANONICAL_PROPOSAL.md) |
+| BP05 | `accepted` | 架构内容与交付全部完成，两份 canonical-copy/record 独立收口复核均为 0/0/0，剩余 0 项 | [Architecture delivery](BP02_COMPLETION_AND_BP05_DELIVERY.md) |
+| TF00-REMAINING-FEASIBILITY-BP05 | `accepted` | 固定四项全部完成，T1-T7 pass，final review 0/0/0；所有 invocation 已消费 | [Feasibility closeout](TF00_REMAINING_FEASIBILITY_AND_BP05.md) |
+| CT00 | `accepted` | 义务清单、编码方案和首切片计划全部完成；两份独立复审 0/0/0 | [Contract foundation](CT00_CONTRACT_FOUNDATION.md) |
+| CT01 | `accepted` | A/B/C 已闭合；78 样例、32 测试和两份最终独立 0/0/0，仍为有限未发行候选 | [Identity and reference candidate](contract_foundation/CONTRACT_DELIVERY.md) |
+| CT02 | `accepted` | 三阶段完成；57/33 与回归／无 Git 验证通过，两份最终独立审查 0/0/0，剩余 0 项 | [Lineage/scope/actor candidate](CT02_LINEAGE_SCOPE_AND_ACTOR.md) |
+| CT03 | `accepted` | 三阶段完成；55/28 与回归／无 Git 检查通过，两份最终独立审查 0/0/0，剩余 0 项 | [Surface/admission boundaries](CT03_SURFACE_AND_ADMISSION_BOUNDARIES.md) |
+| CT04 | `accepted` | 三阶段完成；56/34 及回归／无 Git 通过，两份最终独立审查 0/0/0，剩余 0 项 | [Fact ownership/observation](CT04_FACT_OWNERSHIP_AND_OBSERVATION.md) |
+| CT05 | `accepted` | 三阶段完成；58/32 与回归／无 Git 通过，安全与语义独立审查各 0/0/0，剩余 0 项 | [Applicability/portability](CT05_APPLICABILITY_AND_PORTABILITY.md) |
+| BP01-STATE-COMPLETION | `accepted` | 两份交付复核 0/0/0，已接受 r27，剩余 0 项 | [Execution state completion](BP01_EXECUTION_STATE_COMPLETION.md) |
+| CT06 | `accepted` | 5 项 Major 已关闭，两份最终复审 0/0/0；当前／无 Git 54/41 通过，剩余 0 项 | [Execution state machine](CT06_EXECUTION_STATE_MACHINE.md) |
+| CT07 | `accepted` | 审查发现全部关闭；最终两份复审 0/0/0；当前／无 Git 12/78 通过，剩余 0 项 | [Context/Workspace/recovery/observation](CT07_CONTEXT_WORKSPACE_AND_OBSERVATION.md) |
+| CT08 | `accepted` | 两份最终复审 0/0/0；当前／无 Git 10/72 通过，剩余 0 项 | [Conversation/Memory/F01](CT08_CONVERSATION_MEMORY_AND_F01_COMPOSITION.md) |
+| CT09 | `accepted` | 所有发现关闭，两份最终复审 0/0/0；当前／无 Git 14/63 通过，剩余 0 项 | [Capability identity/checkpoints](CT09_CAPABILITY_IDENTITY_AND_CHECKPOINTS.md) |
+| CT10 | `accepted` | 两项 Major 已关闭，两份最终复审 0/0/0；当前／无 Git 6/43 及 CT09 63 项回归通过，剩余 0 项 | [Provider references/lifecycle consumption](CT10_PROVIDER_REFERENCES_AND_LIFECYCLE_CONSUMPTION.md) |
+| CT11 | `accepted` | 当前／无 Git 8/37 通过，安全／语义复审各 0/0/0，剩余 0 项 | [Artifact identity/eligibility](CT11_ARTIFACT_IDENTITY_AND_ELIGIBILITY.md) |
+
+## 历史计划索引
+
+以下是各切片在其完成/停止时的结果，不是当前项目阻塞或派发指令；不得从旧 token/next-action
+重启已消费 runtime，也不得把旧 r24/unknown 记录代替当前 r27。需要历史追溯时才读取。
+
 
 | ID | 状态 | 唯一交付责任 | 计划 | 当前依赖 |
 |---|---|---|---|---|
-| BP00 | `accepted` | 核心 architecture authority 与原始 acceptance boundary | [最小架构基线](BP00_MINIMUM_ARCHITECTURE_BASELINE.md) | accepted baseline package |
-| BP00R1 | `accepted` | historical revision packaging/evolution | [Revision packaging and evolution](BP00R1_BLUEPRINT_REVISION_PACKAGING_AND_EVOLUTION.md) | retained historical revision |
-| BP00R2 | `accepted` | 历史 accepted lifecycle-neutral Blueprint revision | [Accepted revision lifecycle consistency](BP00R2_ACCEPTED_REVISION_LIFECYCLE_CONSISTENCY.md) | retained revision-0004 package 与 external tuple |
-| BP00R3 | `accepted` | standalone snapshot packaging、selection、integrity 与 acceptance closeout boundary | [独立 Blueprint 快照重规划](BP00R3_RECURSIVE_BLUEPRINT_REVISION_RESOLUTION.md) | retained historical r7 package、revision-scoped record 与 package-external trusted tuple |
-| BP00R4 | `accepted` | successor standalone snapshot 的 issuance、canonicalization、package 与 verifier boundary | [通用独立后继快照协议](BP00R4_GENERIC_STANDALONE_SUCCESSOR_SNAPSHOT_PROTOCOL.md) | immutable historical accepted r11 standalone snapshot；r8-r10 Candidates 均为 immutable unaccepted history |
-| BP01 | `accepted` | Agent execution、context、workspace、recovery 与 multi-agent semantics | [Agent execution and multi-agent](BP01_AGENT_EXECUTION_CONTEXT_AND_MULTI_AGENT.md) | accepted r12 standalone snapshot；r11 仅为 historical accepted snapshot，BP01 acceptance 不授权后继 implementation |
-| BP02 | `accepted` | Capability Port/Profile identity、compatible evolution 与 classification/non-grant boundary 的 initial slice | [Extension and Provider model](BP02_EXTENSION_PROVIDER_MODULE_AND_MODEL.md) | r14 historical accepted binding；其 deferred concerns 由独立后继切片治理 |
-| BP02R1 | `accepted` | Capability scope/checkpoint 与必要 Provider/Binding reference boundary | [Capability scope and Provider binding](BP02R1_CAPABILITY_SCOPE_AND_PROVIDER_BINDING_BOUNDARY.md) | r15 lifecycle 与 required independent reviews 已闭合；r15 为 immutable historical accepted predecessor，不是 r16 input |
-| BP02R2 | `accepted` | Artifact、transformation lifecycle/completion 与 Skill content classification boundary | [Artifact transformation and Skill content](BP02R2_ARTIFACT_TRANSFORMATION_AND_SKILL_CONTENT_BOUNDARY.md) | r16 lifecycle 已闭合，现为 immutable historical accepted predecessor |
-| BP03 | `accepted` | Authorization、Approval/control 与 Credential boundary | [Authorization and Credential](BP03_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md) | r18 lifecycle 已闭合；r18 为 immutable historical accepted predecessor，r17 为 immutable unaccepted history |
-| BP03R1 | `accepted` | Technical usage、Budget、adjustment、settlement 与 closure/reopen boundary | [Technical usage and settlement](BP03R1_TECHNICAL_USAGE_AND_SETTLEMENT.md) | r19 lifecycle 已闭合，现为 immutable historical accepted predecessor |
-| BP03R2 | `accepted` | Data classification、Conversation/Memory、retention/deletion 与 export governance | [Data Conversation Memory and deletion](BP03R2_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md) | r21 lifecycle 已闭合，现为 immutable historical accepted predecessor |
-| BP03R3 | `accepted` | Untrusted content、multimedia、Skill safety 与 ArtifactScanDecision predicates | [Content Skill and Artifact security](BP03R3_CONTENT_SKILL_AND_ARTIFACT_SECURITY.md) | r22 lifecycle 已闭合，现为 immutable historical accepted predecessor |
-| BP04 | `accepted` | Control plane、reliability、recovery、capacity 与 operations | [Reliability and operations](BP04_CONTROL_PLANE_RELIABILITY_AND_OPERABILITY.md) | r23 immutable unaccepted；r24 B1/corrected D0/D3 reviews、D1-D2、strict consumption、负向矩阵与 D4 closeout 已闭合；r24 为 current selected accepted input |
-| TF00 | `in_progress` | BP04 T1-T7 受限、非权威技术可行性验证 | [Bounded technology feasibility](TF00_BOUNDED_TECHNOLOGY_FEASIBILITY.md) | F2完成且T1/T4均为`pass`；F3A已闭合。F3B1五路径、34项测试、7个精确artifact的受限runtime/version inspection、current/no-Git全链与最终累计独立`0/0/0`已闭合；未启动service/workflow或形成disposition/report。下一步F3B2仍需新的三路径ProjectControl，当前未派发。 |
-| RC00 | `planned` | current authority worktree 与 historical Repository asset 分离 | [Active-tree history separation](RC00_ACTIVE_TREE_HISTORY_SEPARATION.md) | 推荐换机后先执行只读 R0 readiness；R0 不删除历史，完成后由 owner 决定先 cleanup 或恢复 TF00 F3B2；当前无 writer |
-| BP05 | `planned` | Witness、freeze input 与 later evaluation | [Witness and freeze acceptance](BP05_KERNEL_WITNESS_EVALUATION_AND_FREEZE.md) | BP04 dependency 已满足；继续等待 TF00 accepted report；随后先完成 runtime-composition completeness disposition，当前无 writer |
+| TF00 | `blocked` | BP04 T1-T7 受限、非权威技术可行性验证 | [Bounded technology feasibility](TF00_BOUNDED_TECHNOLOGY_FEASIBILITY.md) | F2完成且T1/T4均为`pass`；F3A/F3B1已闭合。F3B2 的唯一 diagnostic retry 在 `temporalio-1.31.0-cp310-abi3-darwin-arm64` 的 locked `download-transfer` 阶段失败；随后 F3B2 successor r4 的唯一 owner-authorized bounded smoke 在首个锁定 artifact `temporal-cli-1.8.2-darwin-arm64`、initial host `github.com` 的 `download-transfer` 阶段失败。transfer diagnostic r4 的唯一 owner-authorized bounded invocation 又以 exit code `2` fail closed，未发布 failure record 或 observation，cleanup 与残留检查已闭合，不能形成 phase attribution。F3B2 仍 blocked且不得retry。F4 controller当前有效结果为`bounded-universe-inconclusive`，deeper route已审查失败并关闭。F5/T6 r6 exact result已独立review为`unknown`，三个exact task container随后证明absent且未执行删除；T6不重试。TF00 progression/acceptance现为`blocked`，但不受该blocker影响的ProjectControl closeout可继续；F5已以`completed-reviewed-unknown`收尾；F6/T7 的唯一 artifact admission 尝试因官方 `v0.161.0` 不含匹配的 Darwin arm64 原生资产而形成受控 pre-execution unknown，Action 2 已跳过，Action 3 证据复核以 `0/0/0` 通过并清理空 scratch，F6现为`completed-reviewed-unknown`；T2/T3/T5 terminal-disposition audit已通过独立`0/0/0`复审，三项HypothesisDisposition均为`unknown`且对应CandidateDisposition均未形成；F7报告、35输入manifest、T1-T7 machine result与portable verifier已通过独立`0/0/0`审查，TF00以`blocked-reviewed-closeout`收尾，剩余宏观步骤为0，BP05仍未授权。 |
+| TF00-F5-SANDBOX-LIFECYCLE-READINESS | `blocked` | F5/T6 mature sandbox candidate、reference harness与single-invocation dispatch | [F5 Sandbox lifecycle readiness and dispatch](TF00_F5_SANDBOX_LIFECYCLE_READINESS.md) | `CurrentF5SandboxLifecycleReadiness={f5-sandbox-lifecycle-readiness, blocked, readiness_review_failed_route_closed, four-path-ProjectControl}; token=f5-sandbox-lifecycle-readiness-review-failed-route-closed-v1`。`ReadinessCandidateState=rejected; ReadinessReviewState=failed; ReadinessReviewCounts=2/4/0; CandidateSelection=docker-desktop-4.87.0-plus-reference-harness; TechnicalWriteAuthorization=not-granted; BoundedInvocationAuthorization=not-granted; NetworkAuthorization=official-read-only-sources-consumed; InstallAuthorization=not-granted; CommitAuthorization=not-granted; RouteDisposition=closed-no-automatic-correction; RemainingUserVisibleSteps=0; NoAutomaticCorrection=true`。Blocker为F1 candidate-family/reducer input drift与机械授权不完整；Major为technical pre-review、deadline/cleanup、dependency review及reconnect negative fixture缺口。第2/3步取消，无Commit授权。 |
+| TF00-F5-T6-BASELINE-SUCCESSOR | `blocked` | T6-only candidate-family、fixture与两层reducer baseline successor | [F5 T6 baseline successor](TF00_F5_T6_BASELINE_SUCCESSOR.md) | `CurrentF5T6BaselineSuccessor={f5-t6-baseline-successor, blocked, plan_review_failed_route_closed, four-path-ProjectControl}; token=f5-t6-baseline-successor-plan-review-failed-route-closed-v1`。独立plan review=`2/0/0`：原F1 verifier会间接执行Docker CLI，与no-Docker边界冲突；两阶段publication状态机不完整。`PlanCandidateState=rejected; PlanReviewState=failed; PlanReviewCounts=2/0/0; BaselineWriteAuthorization=not-granted; SandboxTechnicalWriteAuthorization=not-granted; BoundedInvocationAuthorization=not-granted; NetworkAuthorization=not-granted; InstallAuthorization=not-granted; CommitAuthorization=not-granted; RouteDisposition=closed-no-automatic-correction; RemainingUserVisibleSteps=0; NoAutomaticCorrection=true`。 |
+| TF00-F5-T6-BASELINE-SUCCESSOR-CORRECTION | `blocked` | T6 baseline的static-F1 binding与完整phase publication correction | [F5 T6 baseline successor correction](TF00_F5_T6_BASELINE_SUCCESSOR_CORRECTION.md) | `CurrentF5T6BaselineSuccessorCorrection={f5-t6-baseline-successor-correction, blocked, plan_review_failed_route_closed, four-path-ProjectControl}; token=f5-t6-baseline-successor-correction-plan-review-failed-route-closed-v1`。独立P0 plan review=`1/2/1`，P1残留终态、失败candidate保留、stale-token no-CLI证明与pending sentinel未闭合。`CorrectionInput=owner-explicit-resolution-of-two-plan-blockers; PlanCandidateState=rejected; PlanReviewState=failed; PlanReviewCounts=1/2/1; BaselineCandidateState=not-created; BaselineValidationState=not-run; BaselineCandidateReviewState=not-run; BaselineWriteAuthorization=not-granted; SandboxTechnicalWriteAuthorization=not-granted; BoundedInvocationAuthorization=not-granted; NetworkAuthorization=not-granted; InstallAuthorization=not-granted; CommitAuthorization=not-granted; CurrentT6Baseline=none; RouteDisposition=closed-no-automatic-correction; RemainingUserVisibleSteps=0; NoAutomaticCorrection=true`。 |
+| TF00-F5-T6-BASELINE-SUCCESSOR-CORRECTION-R2 | `blocked` | T6 baseline no-scratch、failure-preservation、five-negative no-CLI与counts correction | [F5 T6 baseline successor correction R2](TF00_F5_T6_BASELINE_SUCCESSOR_CORRECTION_R2.md) | `CurrentF5T6BaselineSuccessorCorrectionR2={f5-t6-baseline-successor-correction-r2, blocked, plan_review_failed_route_closed, four-path-ProjectControl}; token=f5-t6-baseline-successor-correction-r2-plan-review-failed-route-closed-v1`。独立P0 plan review=`0/1/0`：CLI invocation counters未限定非负，其余R1 findings已闭合。`CorrectionInput=owner-explicit-resolution-of-r1-findings; PlanCandidateState=rejected; PlanReviewState=failed; PlanReviewCounts=0/1/0; BaselineCandidateState=not-created; BaselineValidationState=not-run; BaselineArtifactState=absent; BaselineCandidateReviewState=not-run; BaselineWriteAuthorization=not-granted; SandboxTechnicalWriteAuthorization=not-granted; BoundedInvocationAuthorization=not-granted; NetworkAuthorization=not-granted; InstallAuthorization=not-granted; CommitAuthorization=not-granted; CurrentT6Baseline=none; ExternalScratchState=not-created; ReviewableDiffState=ProjectControl-only; RouteDisposition=closed-no-automatic-correction; RemainingUserVisibleSteps=0; NoAutomaticCorrection=true`。 |
+| TF00-F5-T6-BASELINE-DELIVERY | `accepted` | T6 combined plan+six-file baseline delivery | [F5 T6 combined baseline delivery](TF00_F5_T6_BASELINE_DELIVERY.md) | `CurrentF5T6BaselineDelivery={f5-t6-baseline-delivery, accepted, t6-baseline-v1-accepted, four-path-ProjectControl-plus-six-baseline}; token=f5-t6-baseline-delivery-accepted-v1`。独立exact review=`0/0/0`，22 tests/current/projection/r24/diff通过。`DeliveryInput=owner-authorized-combined-baseline-delivery; DeliveryCandidateState=accepted; ValidationState=passed; ValidationSummary=22-tests-plus-current-projection-r24-diff; CandidateReviewState=passed; CandidateReviewCounts=0/0/0; BaselineLocksSHA256=sha256:abf32460e185ed0a736a5754092825a232c82b6ecf9b377001b7c909da5c2abe; CurrentT6Baseline=f5-t6-baseline-v1; BaselineWriteAuthorization=consumed; SandboxTechnicalWriteAuthorization=not-granted; BoundedInvocationAuthorization=not-granted; NetworkAuthorization=not-granted; InstallAuthorization=not-granted; CommitAuthorization=not-granted; ExternalScratchState=not-created; ReviewableDiffState=preserved; RouteDisposition=accepted-baseline-only; RemainingUserVisibleSteps=3; NoAutomaticCorrection=true`。 |
+| TF00-F5-SANDBOX-TECHNICAL-CANDIDATE | `blocked` | F5/T6 pre-execution sandbox technical candidate | [F5 sandbox technical candidate](TF00_F5_SANDBOX_TECHNICAL_CANDIDATE.md) | `CurrentF5SandboxTechnicalCandidate={f5-sandbox-technical-candidate, blocked, technical_candidate_review_failed_route_closed, four-path-ProjectControl-plus-six-technical}; token=f5-sandbox-technical-candidate-review-failed-route-closed-v1`。`TechnicalInput=f5-t6-baseline-v1; TechnicalCandidateState=rejected-preserved; OfflineValidationState=passed; ValidationSummary=34-tests-plus-current-runtime-projection-baseline-r24-diff; CandidateReviewState=failed; CandidateReviewCounts=1/3/0; TechnicalLocksSHA256=sha256:5ea55529982a31a4c3a539ff72a8272434e77191af4b685ef2ce771413554727; LicenseEntitlementState=owner-confirmation-required-before-create; SandboxTechnicalWriteAuthorization=consumed; BoundedInvocationAuthorization=not-granted; NetworkAuthorization=official-read-only-sources-consumed; InstallAuthorization=not-granted; CommitAuthorization=not-granted; RuntimeOutputState=absent; ExternalScratchState=not-created; ReviewableDiffState=preserved; RouteDisposition=closed-no-automatic-correction; RemainingUserVisibleSteps=0; NoAutomaticCorrection=true`。 |
+| TF00-F5-SANDBOX-TECHNICAL-CORRECTION-R2 | `blocked` | F5/T6 sandbox technical correction r2 | [F5 sandbox technical correction r2](TF00_F5_SANDBOX_TECHNICAL_CORRECTION.md) | `CurrentF5SandboxTechnicalCorrection={f5-sandbox-technical-correction-r2, blocked, correction_candidate_review_failed_route_closed, four-path-ProjectControl-plus-six-technical}; token=f5-sandbox-technical-correction-r2-review-failed-route-closed-v1`。independent exact review=`1/1/0`，scratch absence 与异常后 process reap 未闭合；三个 test residue 已精确清除，route关闭。`CorrectionInput=owner-authorized-resolution-of-1-blocker-3-major; PredecessorCandidate=f5-sandbox-technical-candidate-v1-rejected-preserved; CorrectionCandidateState=rejected-preserved; OfflineValidationState=passed; ValidationSummary=44-tests-plus-current-pure-runtime-projection-baseline-r24-predecessor-six-diff; CandidateReviewState=failed; CandidateReviewCounts=1/1/0; CorrectionLocksSHA256=sha256:e35b01723bd277b15b340af7cb6ad985fd422a45e23ef4e422d54e0ed6a84762; LicenseEntitlementState=owner-confirmation-required-before-create; CorrectionWriteAuthorization=consumed; BoundedInvocationAuthorization=not-granted; NetworkAuthorization=official-read-only-sources-consumed; InstallAuthorization=not-granted; CommitAuthorization=not-granted; RuntimeOutputState=absent; ExternalScratchState=three-test-residues-removed-after-failed-review; ReviewableDiffState=preserved; RouteDisposition=closed-no-automatic-correction; RemainingUserVisibleSteps=0; NoAutomaticCorrection=true`。 |
+| TF00-F5-SANDBOX-TECHNICAL-CORRECTION-R3 | `blocked` | F5/T6 process-reap and test-residue correction r3 | [F5 sandbox technical correction r3](TF00_F5_SANDBOX_TECHNICAL_CORRECTION_R3.md) | `CurrentF5SandboxTechnicalCorrectionR3={f5-sandbox-technical-correction-r3, blocked, correction_candidate_review_failed_route_closed, four-path-ProjectControl-plus-six-technical}; token=f5-sandbox-technical-correction-r3-review-failed-route-closed-v1`。independent exact review=`0/2/0`：scratch residue已闭合；`Popen`后setup异常仍可遗留child，且显式reap failure后supervisor仍会与存活leader并发reconciliation。`CorrectionInput=owner-authorized-resolution-of-r2-1-blocker-1-major; PredecessorCandidate=f5-sandbox-technical-candidate-r2-rejected-preserved; CorrectionCandidateState=rejected-preserved; OfflineValidationState=passed; ValidationSummary=49-tests-plus-current-pure-runtime-projection-baseline-r24-r2-six-reap-residue-diff; CandidateReviewState=failed; CandidateReviewCounts=0/2/0; CorrectionLocksSHA256=sha256:9de44ee4818967d1cf697e1c95f40975b46946104f351b0628cfc620c23f7230; LicenseEntitlementState=owner-confirmation-required-before-create; CorrectionWriteAuthorization=consumed; BoundedInvocationAuthorization=not-granted; NetworkAuthorization=not-granted; InstallAuthorization=not-granted; CommitAuthorization=not-granted; RuntimeOutputState=absent; ExternalScratchState=absent-after-49-tests; ReviewableDiffState=preserved; RouteDisposition=closed-no-automatic-correction; RemainingUserVisibleSteps=0; NoAutomaticCorrection=true`。 |
+| TF00-F5-SANDBOX-TECHNICAL-CORRECTION-R4 | `blocked` | F5/T6 zero-gap process ownership and reconciliation gate correction r4 | [F5 sandbox technical correction r4](TF00_F5_SANDBOX_TECHNICAL_CORRECTION_R4.md) | `CurrentF5SandboxTechnicalCorrectionR4={f5-sandbox-technical-correction-r4, blocked, correction_candidate_review_failed_route_closed, four-path-ProjectControl-plus-six-technical}; token=f5-sandbox-technical-correction-r4-review-failed-route-closed-v1`。independent exact review=`0/1/0`：outer gate已闭合，但nested independently started process groups的typed unreaped identity仍会被泛化后继续cleanup/publication。`CorrectionInput=owner-authorized-resolution-of-r3-0-blocker-2-major; PredecessorCandidate=f5-sandbox-technical-candidate-r3-rejected-preserved; CorrectionCandidateState=rejected-preserved; OfflineValidationState=passed; ValidationSummary=54-tests-plus-current-pure-runtime-projection-baseline-r24-r3-six-reap-residue-diff; CandidateReviewState=failed; CandidateReviewCounts=0/1/0; CorrectionLocksSHA256=sha256:e8b6a14340964152f8d38cedf83499fe3e977382d734b1e473c8a27e8e147146; LicenseEntitlementState=owner-confirmation-required-before-create; CorrectionWriteAuthorization=consumed; BoundedInvocationAuthorization=not-granted; NetworkAuthorization=not-granted; InstallAuthorization=not-granted; CommitAuthorization=not-granted; RuntimeOutputState=absent; ExternalScratchState=absent-after-54-tests; ReviewableDiffState=preserved; RouteDisposition=closed-no-automatic-correction; RemainingUserVisibleSteps=0; NoAutomaticCorrection=true`。 |
+| TF00-F5-SANDBOX-TECHNICAL-CORRECTION-R5 | `blocked` | F5/T6 all-process-group reap gate and identity transfer correction r5 | [F5 sandbox technical correction r5](TF00_F5_SANDBOX_TECHNICAL_CORRECTION_R5.md) | `CurrentF5SandboxTechnicalCorrectionR5={f5-sandbox-technical-correction-r5, blocked, correction_candidate_review_failed_route_closed, four-path-ProjectControl-plus-six-technical}; token=f5-sandbox-technical-correction-r5-review-failed-route-closed-v1`。`CorrectionInput=owner-authorized-resolution-of-r4-0-blocker-1-major; PredecessorCandidate=f5-sandbox-technical-candidate-r4-rejected-preserved; DependencyDriftDisposition=apple-container-present-unqualified-locked-no-invocation; CorrectionCandidateState=rejected-preserved; OfflineValidationState=passed; ValidationSummary=70-tests-plus-current-pure-runtime-projection-baseline-r24-r4-six-reap-ledger-residue-diff; CandidateReviewState=failed; CandidateReviewCounts=0/1/0; CorrectionLocksSHA256=sha256:cee035d8042317091caedf35c8ec65af348b3fb84af2eaf77e154c9c8cf4fd14; LicenseEntitlementState=owner-confirmation-required-before-create; CorrectionWriteAuthorization=consumed; BoundedInvocationAuthorization=not-granted; NetworkAuthorization=not-granted; InstallAuthorization=not-granted; CommitAuthorization=not-granted; RuntimeOutputState=absent; ExternalScratchState=absent-after-70-tests; ReviewableDiffState=preserved; RouteDisposition=closed-no-automatic-correction; RemainingUserVisibleSteps=0; NoAutomaticCorrection=true`。 |
+| TF00-F5-SANDBOX-TECHNICAL-CORRECTION-R6 | `accepted` | F5/T6 passive cross-boundary absence gate correction r6 | [F5 sandbox technical correction r6](TF00_F5_SANDBOX_TECHNICAL_CORRECTION_R6.md) | `CurrentF5SandboxTechnicalCorrectionR6={f5-sandbox-technical-correction-r6, accepted, bounded-experiment-result-reviewed-unknown, four-path-ProjectControl-plus-six-technical-plus-two-runtime}; token=f5-sandbox-technical-correction-r6-result-reviewed-unknown-v1`。`CorrectionInput=owner-authorized-resolution-of-r5-0-blocker-1-major; PredecessorCandidate=f5-sandbox-technical-candidate-r5-rejected-preserved; CorrectionCandidateState=accepted-preexecution-input-consumed-once; OfflineValidationState=passed; ValidationSummary=75-tests-plus-current-pure-runtime-projection-baseline-r24-r5-six-passive-probe-reap-ledger-residue-diff; CandidateReviewState=passed; CandidateReviewCounts=0/0/0; CorrectionLocksSHA256=sha256:70208e72bb08b511edb04e27e2835542efebadfc9963578a0a287b403bbab5de; LicenseEntitlementState=owner-confirmed-before-create; CorrectionWriteAuthorization=consumed; BoundedInvocationAuthorization=consumed; NetworkAuthorization=workload-network-none; InstallAuthorization=not-granted; CommitAuthorization=not-granted; InvocationState=completed-result-reviewed-unknown; RuntimeRunId=234e09951fabea4263695cc2434ecbe3; RuntimeOutputState=observation-plus-result-present-reviewed-exact; RuntimeObservationSHA256=sha256:cc8a4ccb3c140cd9098ebb65f37cc965f263eb660590c8085c4355fae81f182b; RuntimeResultSHA256=sha256:831aa93ff23dee56784fe1cd07c2f27c3298239a0ee13320298b7c226524ad1b; RuntimeReduction=unknown; DockerCandidateDisposition=unknown; ReferenceDisposition=pass; WorkerReturnCode=1; SupervisorCleanupState=unknown; ContainerAbsenceState=unproven; ContainerReconciliationState=manual-action-required-not-authorized; ScratchCleanupState=succeeded; ExternalScratchState=absent-after-invocation; ResultReviewState=passed; ResultReviewCounts=0/0/0; ResultReviewManifestSHA256=sha256:536cf091b1f9917ab2c0cf4d293dbe02a8237587ed0e6b78ffe2d8cd2b8b4ebd; ReviewedResultState=accepted-as-exact-unknown; ResultPublicationState=ProjectControl-published-reviewed-unknown; TF00ProgressionState=blocked; InventoryQualificationAuthorization=not-granted; RetryAuthorization=not-granted; NoRetry=true; ReviewableDiffState=preserved; RouteDisposition=closed-reviewed-unknown-manual-reconciliation-required; RemainingUserVisibleSteps=0; NoAutomaticCorrection=true`。 |
+| TF00-F5-R6-CONTAINER-RECONCILIATION | `blocked` | r6 exact task-container reconciliation | [F5 r6 exact-container reconciliation](TF00_F5_R6_CONTAINER_RECONCILIATION.md) | `CurrentF5R6ContainerReconciliation={f5-r6-container-reconciliation, blocked, plan-review-failed-route-closed, four-path-ProjectControl}; token=f5-r6-container-reconciliation-plan-review-failed-route-closed-v1`。`Input=f5-sandbox-technical-correction-r6-result-reviewed-unknown-v1; OwnerAuthorization=consumed-plan-only; ExactRunId=234e09951fabea4263695cc2434ecbe3; ExactNameCount=3; DockerCliSHA256=sha256:a6822407e207ff0b687419ccbe55700ffbf389d77de58ef625b3b1790d88747c; DockerDesktopLifecycleMutationAuthorization=not-granted; ExactContainerDeletionAuthorization=not-consumed; ExperimentRetryAuthorization=not-granted; NetworkAuthorization=not-granted; InstallAuthorization=not-granted; CommitAuthorization=not-granted; PlanReviewState=failed; PlanReviewCounts=0/5/0; PlanReviewSubjectSHA256=sha256:47cc74d8710d8dafa50940e6f0249cf8050eea4720e420472d03472f8f9a6cf2; ReviewFindings=endpoint-lock,strict-absence,timeout-reap,authorization-clarity,post-execution-validation; ExecutionState=not-started; DockerInvocationState=not-run; RouteDisposition=closed-no-automatic-correction; RemainingUserVisibleSteps=0; NoAutomaticCorrection=true`。 |
+| TF00-F5-R6-CONTAINER-RECONCILIATION-CORRECTION | `accepted` | r6 exact task-container reconciliation five-finding correction | [F5 r6 exact-container reconciliation correction](TF00_F5_R6_CONTAINER_RECONCILIATION_CORRECTION.md) | `CurrentF5R6ContainerReconciliationCorrection={f5-r6-container-reconciliation-correction, accepted, reconciliation-complete-absence-proved, four-path-ProjectControl}; token=f5-r6-container-reconciliation-correction-accepted-v1`。`CorrectionInput=f5-r6-container-reconciliation-plan-review-failed-0-5-0; OwnerAuthorization=consumed; ExactRunId=234e09951fabea4263695cc2434ecbe3; ExactNameCount=3; DockerCliSHA256=sha256:a6822407e207ff0b687419ccbe55700ffbf389d77de58ef625b3b1790d88747c; LocalEndpoint=unix:///Users/echo/.docker/run/docker.sock; FrozenProcessRunnerSHA256=sha256:d93897b85015a46f784ce610d4d995a16c716237874943b274f71c3da5607a15; DockerDesktopLifecycleMutationAuthorization=not-granted-not-used; ExactContainerDeletionAuthorization=not-consumed-no-present-containers; ExperimentRetryAuthorization=not-granted; NetworkAuthorization=local-unix-socket-only-consumed; InstallAuthorization=not-granted; CommitAuthorization=not-granted; CorrectionPlanReviewState=passed; CorrectionPlanReviewCounts=0/0/0; CorrectionPlanReviewManifestSHA256=sha256:a306961c2d02e54d6371e6b36fb331d4e221dca3a9893fee152e12676787fd81; ExecutionState=succeeded; PreDockerLauncherDeviation=initial-module-search-path-missing-zero-docker-ledger-resumed-same-authorized-execution; DockerCallCount=4; DockerCallSummary=version-plus-two-full-inventories-plus-run-label-all-rc0-no-timeout-no-overflow-empty-stderr; EndpointIdentity=dev-16777234-inode-63926718-uid-501-gid-20-stable; BeforeStates=0:already-absent,1:already-absent,2:already-absent; DeletionCount=0; AfterStates=all-absent; ContainerAbsenceState=proved-after-reconciliation; DockerConfigScratchState=absent; ValidationState=passed; ValidationSummary=r6-eight-plus-current-allowlist-diff-cache-scratch; T6Disposition=unknown-unchanged; InventoryQualificationAuthorization=not-granted; RouteDisposition=accepted-container-absence-proved-t6-unchanged; RemainingUserVisibleSteps=0; NoAutomaticCorrection=true`。 |
+| TF00-F5-ROUTE-DISPOSITION-AND-F6-SELECTION | `accepted` | F5/T6 reviewed-unknown终态与F6/T7下一单元选择 | [F5 route disposition and F6 selection](TF00_F5_ROUTE_DISPOSITION_AND_F6_SELECTION.md) | `CurrentF5RouteDispositionAndF6Selection={f5-route-disposition-and-f6-selection, accepted, f5-completed-reviewed-unknown-f6-selected, four-path-ProjectControl}; token=f5-route-disposition-and-f6-selection-accepted-v1`。`RouteInput=f5-sandbox-technical-correction-r6-result-reviewed-unknown-v1-plus-f5-r6-container-reconciliation-correction-accepted-v1; InitialCandidateReviewState=failed; InitialCandidateReviewCounts=0/1/0; InitialCandidateManifestSHA256=sha256:15150c6f418fc6f2353188121035b87230c8047e45d0b07d8f80b3147e42b35e; InitialFinding=tf00-in-progress-versus-blocked-state-conflict; CorrectedCandidateReviewState=passed; CorrectedCandidateReviewCounts=0/0/0; CorrectedCandidateManifestSHA256=sha256:1c93ab45fc052bdb3aa5e27a2b3d0748bcbdffd0d30ddbc67b12d56ab7d2381a; T6Disposition=unknown-reviewed-unchanged; F5TerminalState=completed-reviewed-unknown; TF00CurrentState=blocked; T6RetryAuthorization=not-granted; NewT6RouteAuthorization=not-granted; NextUnitSelection=F6-T7-selected-readiness-not-dispatched; F6DispatchAuthorization=not-granted; F6TechnicalWriteAuthorization=not-granted; CloseoutProjectControlAuthorization=F6-readiness-plan-only; RuntimeAuthorization=not-granted; NetworkAuthorization=not-granted; InstallAuthorization=not-granted; InventoryQualificationAuthorization=not-granted; BP05Authorization=not-granted; CommitAuthorization=not-granted; ValidationState=passed; ValidationSummary=four-current-readers-plus-r6-eight-plus-reconciliation-plus-diff-cache-scratch; RemainingMacroStepsAfterThis=3; NoAutomaticSeparateCorrection=true`。 |
+| TF00-F6-T7-OBSERVABILITY-READINESS | `accepted` | T7 vendor-neutral observability候选、fixture与三段式执行边界 | [F6 T7 observability readiness](TF00_F6_T7_OBSERVABILITY_READINESS.md) | `CurrentF6T7ObservabilityReadiness={f6-t7-observability-readiness, accepted, t7-readiness-accepted-three-action-flow, four-path-ProjectControl}; token=f6-t7-observability-readiness-accepted-v1`。`ReadinessInput=f5-route-disposition-and-f6-selection-accepted-v1; InitialPlanReviewState=failed; InitialPlanReviewCounts=0/2/0; InitialPlanManifestSHA256=sha256:e3840576c64c6e1166ae60339626a0ffa734226664ef91a1a682cc65434d14b3; InitialFindings=admission-failure-closeout-plus-listener-terminal-handoff; CorrectedPlanReviewState=passed; CorrectedPlanReviewCounts=0/0/0; CorrectedPlanManifestSHA256=sha256:248eb07b8ccdaeb861fb8857161bf17674c2cd8f1d2307c33ba5625202dc4923; TF00CurrentState=blocked; T7Disposition=not-formed; RequiredFamilies=otel-collector-plus-in-memory-telemetry-reference; CollectorVersionState=unresolved-requires-official-lock; CollectorArtifactForm=official-native-darwin-arm64-only-if-admitted; AdmissionFailureCloseout=immutable-preexecution-outcome-plus-no-candidate-record-plus-T7-unknown; ListenerHandoffGate=inherited-fd-or-kernel-port-zero-with-machine-readable-endpoint-else-preexecution-unknown; PlanWriteAuthorization=consumed; NextAction=artifact-admission-plus-combined-offline-candidate-plan; SuccessorDispatchAuthorization=not-granted; ArtifactResearchAuthorization=not-granted; ArtifactAcquisitionAuthorization=not-granted; BaselineTechnicalWriteAuthorization=not-granted; CandidateExecutionAuthorization=not-granted; RuntimeAuthorization=not-granted; NetworkAuthorization=not-granted; ContainerAuthorization=not-granted; InstallAuthorization=not-granted; BP05Authorization=not-granted; CommitAuthorization=not-granted; ValidationState=passed; ValidationSummary=four-current-readers-plus-r24-f1-route-hashes-plus-links-diff-cache-scratch; RemainingF6ActionsAfterReadiness=3; RemainingProjectMacroSteps=3; NoAutomaticStepExpansion=true`。 |
+| TF00-F6-T7-ARTIFACT-ADMISSION-OFFLINE-CANDIDATE | `accepted` | T7 Collector artifact admission与combined offline candidate执行计划 | [F6 T7 artifact admission and offline candidate](TF00_F6_T7_ARTIFACT_ADMISSION_OFFLINE_CANDIDATE.md) | `CurrentF6T7ArtifactAdmissionOfflineCandidate={f6-t7-artifact-admission-offline-candidate, accepted, action-3-closeout-reviewed-unknown, four-path-ProjectControl-plus-nine-terminal}; token=f6-t7-artifact-admission-offline-candidate-closeout-reviewed-unknown-v1`。`PlanInput=f6-t7-observability-readiness-accepted-v1; InitialPlanReviewState=failed; InitialPlanReviewCounts=1/6/0; InitialPlanManifestSHA256=sha256:26709db3ccc1ddda8ee77c7048966a7c46a1e70960e9c75556d6142ddc1c9947; InitialFindings=readiness-order-plus-process-lifecycle-plus-network-client-plus-offline-evidence-plus-publication-protocol-plus-gate-c-terminal-plus-fixture-completeness; CorrectedPlanReviewState=failed; CorrectedPlanReviewCounts=0/2/0; CorrectedPlanManifestSHA256=sha256:8a91bb520561f71c0d339adebb03b8c72783d07c4ee03adb345ce590c07b0c56; CorrectedFindings=failure-evidence-retention-plus-abnormal-publication-reconciliation; SecondCorrectedPlanReviewState=failed; SecondCorrectedPlanReviewCounts=0/1/0; SecondCorrectedPlanManifestSHA256=sha256:a45478b751e7cd014f906ef486c0776549f5a4699039a0ca3c1ea7fcf8adea75; SecondCorrectedFindings=attempt-witness-temp-only-terminal-gap; ThirdCorrectedPlanReviewState=failed; ThirdCorrectedPlanReviewCounts=0/1/0; ThirdCorrectedPlanManifestSHA256=sha256:8860ff23ee6d73a8be0f1bcd12a5ad893a770ab8992e2355c507bf34f521a0be; ThirdCorrectedFindings=cleanup-unproven-no-replace-transition-conflict; FinalPlanReviewState=passed; FinalPlanReviewCounts=0/0/0; FinalPlanManifestSHA256=sha256:61fdfdd3dd27ab33377c8c8b67894b6290f2c3a1c344f0e4b7d6077d67ee1a15; TF00CurrentState=blocked; T7Disposition=unknown-reviewed; ExecutionBaseline=sha256:7098a3ce14478f21868ca61da6a27aab78a12cee; ActionIdentity=F6-actions-1-and-3-complete-action-2-skipped; CurrentGate=closed; GateAValidationState=passed; GateAValidationSummary=37-tests-plus-current-verifier-plus-compile-diff-no-side-effects; GateACandidateManifestSHA256=sha256:ecade2c989de63cd79b2247b3254dcd96b0c5edffe3067c61deac5ace3ff8f3a; GateAInitialReviewState=failed; GateAInitialReviewCounts=2/9/0; GateAInitialFindings=execution-lock-plus-admission-gates-plus-url-redaction-http-child-evidence-cache-archive-tests; GateACorrectedCandidateManifestSHA256=sha256:3d882216e51bb8c6d0ba8fca1683aac3da555c2aa222da8d56c8dd3fa5de751a; GateACorrectedReviewState=failed; GateACorrectedReviewCounts=3/5/0; GateACorrectedFindings=four-reader-execution-lock-plus-admission-success-false-positive-plus-sbom-path-escape-plus-stream-cap-plus-cleanup-classification-plus-evidence-cap-plus-bounded-macho-plus-adverse-tests; GateASecondCorrectedCandidateManifestSHA256=sha256:852c8dc99f882f90f94efd12232635d79c420398093ace61c616eca0a1195576; GateASecondCorrectedReviewState=failed; GateASecondCorrectedReviewCounts=1/2/0; GateASecondCorrectedFindings=multi-suffix-signature-detection-plus-rejected-header-evidence-plus-strict-total-transfer-cap; GateAThirdCorrectedCandidateManifestSHA256=sha256:74bf493546c5c8518d69931a167de1a0b96b2bf74adecc4d25d9b1c0fc54a047; GateAThirdCorrectedReviewState=passed; GateAThirdCorrectedReviewCounts=0/0/0; GateAFinalReviewCounts=0/0/0; GateAFinalCandidateManifestSHA256=sha256:74bf493546c5c8518d69931a167de1a0b96b2bf74adecc4d25d9b1c0fc54a047; GateAReviewState=passed; ProjectControlExecutionLock=external-manifest-required; GateBProjectControlManifestSHA256=sha256:2304c80c53e8c3b34419ff8352ca33de9c7e4d1718a9c0698c4d2d5e953ca323; PreAdmissionNamespace=f6_t7_admission_v1; TerminalPaths=admitted-offline-candidate-or-preexecution-unknown; PlanWriteAuthorization=consumed; Action1DispatchAuthorization=consumed; Action3DispatchAuthorization=consumed; NextAction=T2-T3-plus-T5-terminal-disposition-audit; AdmissionToolWriteAuthorization=consumed; OfficialSourceResearchAuthorization=consumed-single-attempt; ArtifactAcquisitionAuthorization=consumed-single-attempt; NetworkAuthorization=consumed-single-attempt; TechnicalWriteAuthorization=not-consumed-admission-failed; CollectorExecutionAuthorization=not-granted; CandidateRuntimeAuthorization=not-granted; ContainerAuthorization=not-granted; InstallAuthorization=not-granted; BP05Authorization=not-granted; CommitAuthorization=not-granted; GateBExecutionState=completed-controlled-failure; GateBExitCode=2; GateBOutcomeReason=native-artifact-unavailable; GateBLatestStableTag=v0.161.0; GateBMatchingDarwinArm64AssetCount=0; AttemptWitnessSHA256=sha256:5ab9ddcb7d8efe834415d518c06cb8ac1d6776d03dad082222999f643c2cdf69; OfficialEvidenceBundleSHA256=sha256:1b8bd731e4b0cb31888c41ff5f46ca35e6854e9a7a8f5e312d6055e02c65b4ab; EvidenceManifestSHA256=sha256:96c4a67868afdbae92b0467fe2992572964a84f4115ba0a2de2e33347ff1f6ae; PreexecutionOutcomeSHA256=sha256:e8048ba5f8ee76695a48b9259c7d5c98d8fc18705d631631d0df17470d54a06a; Action1State=completed-controlled-preexecution-unknown; Action2State=skipped-admission-failed; Action3State=completed-terminal-evidence-reviewed; TerminalReviewState=passed; TerminalReviewCounts=0/0/0; TerminalReviewManifestSHA256=sha256:7fb4bed890015da91000da0aa0b95dfb5f9c85966132800b64b8176999c6cf49; ReviewedResultState=accepted-as-exact-unknown; F6State=completed-reviewed-unknown; RunRecordState=absent-preexecution; CandidateDispositionState=not-formed; F6ObservationResultState=absent; CollectorExecutionCount=0; CandidateState=absent; ScratchState=absent-after-reviewed-cleanup; ScratchCleanupState=succeeded; ValidationState=passed; ValidationSummary=terminal-review-0-0-0-plus-empty-candidate-reduction-plus-scratch-cleanup-plus-four-reader-diff; RemainingF6Actions=0; RemainingProjectMacroSteps=2; NoRetry=true; NoAutomaticStepExpansion=true`。 |
+| TF00-F3B1S | `accepted` | F3B1 successor technical design、provenance binding 与一次性 acquisition gate | [F3B1 successor technical design and dispatch](TF00_F3B1_SUCCESSOR_TECHNICAL_DESIGN_DISPATCH.md) | 首轮 candidate `c48cc61` 的 independent review 为 `0 blocker / 2 major / 0 minor`，保持 immutable rejected history；其 ProjectControl correction 已重新索引为 `TF00-F3B1S-CORR`，且 correction 已通过独立 `0 blocker / 0 major / 0 minor` review。单次 actual acquisition gate 已失败并未生成 observation；F3B2 继续 blocked，不得 retry 或消费 successor input。 |
+| TF00-F3B1S-CORR | `accepted` | F3B1 successor technical candidate correction（独立 namespace、schema fail-closed 与完整 synthetic matrix） | [F3B1 successor technical candidate correction](TF00_F3B1_SUCCESSOR_TECHNICAL_CANDIDATE_CORRECTION.md) | `f3b1_successor_r2` immutable technical candidate 已通过独立 `0 blocker / 0 major / 0 minor` review；20 项测试、pre-acquisition verifier、内存编译、exact-tree/no-Git 与 scalar fuzz 已闭合。单次 actual acquisition gate 失败、observation 缺失；F3B2 仍 blocked，禁止 retry 或消费 successor input。 |
+| TF00-F3B1S-RSTATE | `blocked` | F3B1 successor runtime-state recovery（bytecode guard 与 global-state attribution） | [F3B1 successor runtime-state recovery](TF00_F3B1_SUCCESSOR_RUNTIME_STATE_RECOVERY.md) | r3 technical candidate 的独立 review 为 `0 blocker / 0 major / 1 minor`：缺少 global-state drift 与 observation-on-failure 集成覆盖；candidate 保持 immutable rejected history，不得原位修复或 retry。 |
+| TF00-F3B1S-RSTATE-CORR | `accepted` | r3 coverage correction（global-state drift 与 observation-on-failure synthetic integration） | [F3B1 successor runtime-state coverage correction](TF00_F3B1_SUCCESSOR_RUNTIME_STATE_COVERAGE_CORRECTION.md) | r4 technical candidate 独立 review=`0 blocker / 0 major / 0 minor`；23 项测试、pre-acquisition/no-Git、编译、scalar fuzz 与副作用检查闭合。一次 owner-authorized acquisition 成功，observation digest=`sha256:ccc0f305ad16b883c1e8c7cd2ed9467d49ab231d1731fdd98889222df0156531`，独立 post-run closeout=`0/0/0`；F3B2 仍 blocked，未授权 retry 或消费。 |
+| TF00-F3B2S | `blocked` | F3B2 successor 对 F3B1 r4 observation 的显式消费计划与后继技术 dispatch 边界 | [F3B2 successor observation consumption](TF00_F3B2_SUCCESSOR_CONSUMPTION.md) | 首轮 candidate 独立 review=`0 blocker / 1 major / 0 minor`：`DEV_SERVER_OBSERVATION.json` 的 publication 与 post-run closeout 顺序形成不可满足循环；candidate 保持 immutable rejected history，不得原位修复。 |
+| TF00-F3B2S-CORR | `accepted` | F3B2 successor consumption publication/closeout ordering correction | [F3B2 successor consumption correction](TF00_F3B2_SUCCESSOR_CONSUMPTION_CORRECTION.md) | correction 独立 review=`0 blocker / 0 major / 0 minor`；唯一顺序为 smoke/cleanup/final verifier -> observation publication -> post-run closeout -> consumption。r4 binding、legacy F3B2/F3B3 blocking、技术 candidate 与运行授权均保持不变。 |
+| TF00-T2-T3-T5-TERMINAL-DISPOSITION-AUDIT | `accepted` | T2/T3/T5 current HypothesisDisposition terminal audit | [T2/T3 and T5 terminal-disposition audit](TF00_T2_T3_T5_TERMINAL_DISPOSITION_AUDIT.md) | `CurrentT2T3T5TerminalDispositionAudit={t2-t3-t5-terminal-disposition-audit, accepted, t2-t3-t5-reviewed-unknown, four-path-ProjectControl}; token=t2-t3-t5-terminal-disposition-audit-reviewed-unknown-v1`。`AuditInput=f1-exact-reducer-plus-f3-current-terminal-facts-plus-f4-current-effective-result; InitialAuditReviewState=failed; InitialAuditReviewCounts=0/1/0; InitialAuditReviewManifestSHA256=sha256:c06a5b8ef0d58cb7db414678853d357b5e0520193a0989e55a02e7fa34b54cd9; InitialFinding=canonical-current-detail-not-synchronized; CorrectedAuditReviewState=passed; CorrectedAuditReviewCounts=0/0/0; CorrectedAuditReviewManifestSHA256=sha256:600bd5b72b0c43ccf17841db4b930f7e63d8c3a3c3e63c490dc664ed170f06c3; T2HypothesisDisposition=unknown; T3HypothesisDisposition=unknown; T5HypothesisDisposition=unknown; T2RunRecordState=absent-not-executed; T3RunRecordState=absent-not-executed; T5RunRecordState=absent-not-executed; T2CandidateDispositionState=not-formed; T3CandidateDispositionState=not-formed; T5CandidateDispositionState=not-formed; TemporalServerCandidateState=not-admitted; ProviderPairState=pair-definition-only; PassRuleState=not-satisfied; FailRuleState=not-satisfied; AuditReviewState=passed; TF00CurrentState=blocked; NextAction=F7-report-and-TF00-closeout; RuntimeAuthorization=not-granted; NetworkAuthorization=not-granted; InstallAuthorization=not-granted; BP05Authorization=not-granted; CommitAuthorization=not-granted; ValidationState=passed; ValidationSummary=four-current-readers-plus-f1-f3-f4-facts-plus-links-diff-no-side-effects; RemainingProjectMacroSteps=1; NoAutomaticStepExpansion=true`。 |
+| TF00-F7-REPORT-CLOSEOUT | `accepted` | TF00 self-contained report and reviewed closeout | [F7 report and closeout](TF00_F7_REPORT_AND_CLOSEOUT.md) | `CurrentTF00F7ReportCloseout={tf00-f7-report-closeout, accepted, report-reviewed-tf00-blocked-closeout, four-path-ProjectControl-plus-five-report}; token=tf00-f7-report-closeout-reviewed-v1`。`CloseoutInput=t1-t4-pass-plus-t2-t3-t5-t6-t7-reviewed-unknown; TargetDispositionVector=T1-pass,T2-unknown,T3-unknown,T4-pass,T5-unknown,T6-unknown,T7-unknown; TargetTF00State=blocked; InitialPlanReviewState=failed; InitialPlanReviewCounts=2/1/0; InitialPlanReviewManifestSHA256=sha256:70240dc6e10fc324e23c62abec33e425276aefe20b0090431ae10c8ed8dcdfbf; InitialPlanReviewFindings=publication-state-map-plus-blueprint-authority-input-plus-negative-test-closure; InitialPlanReviewMinorFindings=none; CorrectedPlanReviewState=failed; CorrectedPlanReviewCounts=1/0/0; CorrectedPlanReviewManifestSHA256=sha256:4c84e4938d8a7a018c974174a077262137df6f037520a57fd138728d352183d6; CorrectedPlanReviewFindings=incomplete-publication-state-map; CorrectedPlanReviewMinorFindings=none; FinalPlanReviewState=passed; FinalPlanReviewCounts=0/0/0; FinalPlanReviewManifestSHA256=sha256:500ed64fbe6d6bf4ae1689c8a789404b656e5af1188f929236902bbc5e5d90a8; FinalPlanReviewFindings=none; FinalPlanReviewMinorFindings=none; PlanState=accepted; ReportWriteAuthorization=consumed; A2ValidationState=passed; A2ValidationReason=none; ReportCandidateManifestSHA256=sha256:1eccedf935be7062ac5d44fec12fe7238786a1437ecdf7c9018a8f59a316d1ae; ReportSHA256=sha256:4ae5b5b67da7624a2f178df7476ab691e224168ba8983833f0173cc90c24e428; ReportInputsSHA256=sha256:47f4b43ad8807241df4b677855d9869b80330767cb9af94d03ae6283f28d2209; TF00ResultSHA256=sha256:440c4bf39a76cdb93d88c26de45d15d1c9ee595d7fde835c288245a2048389b9; VerifierSHA256=sha256:d02406a8a8da073d5b80a75c645a1e51f03dc2f158c532c838c2c01970238c5a; ReportTestsSHA256=sha256:f9e90290fc1d5afd8d7339e82a5f1ad1f1e9c2e978b5e112f7421123f333222c; ReportCandidateState=accepted; InitialReportReviewState=passed; InitialReportReviewCounts=0/0/0; InitialReportReviewManifestSHA256=sha256:1eccedf935be7062ac5d44fec12fe7238786a1437ecdf7c9018a8f59a316d1ae; InitialReportReviewFindings=none; InitialReportReviewMinorFindings=none; ReportCorrectionAuthorization=not-granted; CorrectedReportReviewState=not-started; CorrectedReportReviewCounts=none; CorrectedReportReviewManifestSHA256=none; CorrectedReportReviewFindings=none; CorrectedReportReviewMinorFindings=none; ReportReviewState=passed; TF00CloseoutState=blocked-reviewed-closeout; RuntimeAuthorization=not-granted; NetworkAuthorization=not-granted; InstallAuthorization=not-granted; BP05Authorization=not-granted; CommitAuthorization=not-granted; NextAction=none-TF00-closeout-complete; RemainingProjectMacroSteps=0; NoAutomaticStepExpansion=true; NoAutomaticCorrection=true`。 |
+| TF00-UNKNOWN-BP05-READINESS | `accepted` | TF00 five-unknown resolution and BP05 eligibility assessment | [Unknown resolution and BP05 readiness](TF00_UNKNOWN_RESOLUTION_AND_BP05_READINESS.md) | `CurrentTF00UnknownResolutionBP05Readiness={tf00-unknown-resolution-bp05-readiness, accepted, five-unknown-resolution-route-reviewed, four-path-ProjectControl}; token=tf00-unknown-resolution-bp05-readiness-reviewed-v1`。`Input=f7-reviewed-tf00-blocked-closeout-v1; DispositionVector=T1-pass,T2-unknown,T3-unknown,T4-pass,T5-unknown,T6-unknown,T7-unknown; AssessmentScope=T2-T3-T5-T6-T7-only; T2Route=distinct-temporal-successor-required; T3Route=combined-with-T2-distinct-temporal-successor-required; T5Route=mature-versus-custom-dual-provider-comparison-required; T6Route=current-f5-baseline-candidate-comparison-required; T7Route=official-container-or-source-artifact-successor-comparison-required; BlueprintRevisionDecision=not-required-on-current-evidence; BP05Readiness=blocked; ExecutionOrder=T6-then-T2-T3-then-T7-then-T5; Stage2Authorization=not-granted; RuntimeAuthorization=not-granted; NetworkAuthorization=not-granted; InstallAuthorization=not-granted; BP05Authorization=not-granted; CommitAuthorization=not-granted; InitialReviewState=failed; InitialReviewCounts=1/1/0; InitialReviewManifestSHA256=sha256:22692676e434f2979a76064aad78461b9a410f6d78bbf60161b8640370156687; InitialReviewFindings=t6-current-baseline-supersession-ignored-plus-t5-custom-route-preselected-before-comparison; CorrectedReviewState=passed; CorrectedReviewCounts=0/0/0; CorrectedReviewManifestSHA256=sha256:cb1bc4283c7b1014273b1c2e1c82940ec9bfa5ac696afb8d8450cd5df4bd5fb5; CorrectedReviewFindings=none; CorrectionBudget=consumed; NextAction=owner-authorization-required-for-stage2-U1-T6-current-baseline-candidate-decision; RemainingProjectMacroStages=2; NoAutomaticStepExpansion=true`。 |
+| TF00-T6-CURRENT-BASELINE-CANDIDATE-DECISION | `accepted` | T6 current-baseline candidate/version/capability comparison and route decision | [T6 current-baseline candidate decision](TF00_T6_CURRENT_BASELINE_CANDIDATE_DECISION.md) | `CurrentTF00T6CurrentBaselineCandidateDecision={tf00-t6-current-baseline-candidate-decision, accepted, apple-container-1.4.1-technical-successor-route-reviewed, four-path-ProjectControl}; token=tf00-t6-current-baseline-candidate-decision-reviewed-v1`。`Input=tf00-unknown-resolution-bp05-readiness-reviewed-v1-plus-f5-t6-baseline-v1; Stage2State=in_progress-U1-accepted; CandidateFamilies=apple-container,boxlite,docker-desktop,t6-reference-harness; CurrentT6Baseline=f5-t6-baseline-v1; BaselineLocksSHA256=sha256:abf32460e185ed0a736a5754092825a232c82b6ecf9b377001b7c909da5c2abe; DecisionScope=current-version-platform-license-security-supply-chain-local-capability-and-exit-cost; Stage2U1ResearchAuthorization=consumed; NetworkAuthorization=official-read-only-research-and-review-correction-consumed; LocalInventoryAuthorization=read-only-version-file-and-app-metadata-consumed; RuntimeCandidateAuthorization=not-granted; ContainerAuthorization=not-granted; InstallAuthorization=not-granted; CredentialAuthorization=not-granted; TechnicalSuccessorAuthorization=not-granted; BaselineSuccessorAuthorization=not-granted; BP04Authorization=not-granted; BP05Authorization=not-granted; CommitAuthorization=not-granted; ResearchState=completed-with-security-source-correction; LocalInventory=macOS-26.6.2-arm64-plus-apple-container-1.4.1-plus-boxlite-absent-plus-docker-desktop-4.87.0; OfficialCurrent=apple-container-1.4.1,boxlite-0.10.2,docker-desktop-4.91.0; CandidateDecision=current-baseline-technical-successor-ready; SelectedMatureCandidate=apple-container-1.4.1-local-signed; MandatoryReference=t6-reference-harness-v1; DeferredCandidates=boxlite-0.10.2-install-and-security-metadata-gap-plus-docker-desktop-4.91.0-upgrade-entitlement-and-new-input-required; BaselineSuccessorDecision=not-required; UpstreamRevisionDecision=not-required; InitialReviewState=failed; InitialReviewCounts=0/1/0; InitialReviewManifestSHA256=sha256:0a602e69d540ec2d21993f92b72eb1e52500d419fa0473b112d24f3a09e959a8; InitialReviewFindings=apple-container-direct-advisory-set-omitted; CorrectionState=completed-direct-apple-container-policy-and-six-advisories; CorrectedReviewState=passed; CorrectedReviewCounts=0/0/0; CorrectedReviewManifestSHA256=sha256:9a8963c37b8cbe1eea55c71c00df13ab1eecb2b78e4e8dd4a67522f5bb85cc94; CorrectedReviewFindings=none; DecisionState=accepted; NextAction=owner-authorization-required-for-apple-container-1.4.1-technical-successor-plan; RemainingProjectMacroStages=2-including-stage2; NoAutomaticStepExpansion=true`。 |
+| TF00-T6-APPLE-CONTAINER-1.4.1-TECHNICAL-SUCCESSOR | `accepted` | Apple Container 1.4.1 T6 technical successor plan and bounded execution gates | [Apple Container 1.4.1 technical successor](TF00_T6_APPLE_CONTAINER_1_4_1_TECHNICAL_SUCCESSOR.md) | `CurrentTF00T6AppleContainerTechnicalSuccessor={tf00-t6-apple-container-technical-successor, accepted, u4-result-review-failed, four-path-ProjectControl-plus-seven-technical-plus-two-runtime}; token=tf00-t6-apple-container-u4-result-review-failed-v1`。`PlanInput=tf00-t6-current-baseline-candidate-decision-reviewed-v1; Stage2State=in_progress-U4-result-review-failed; TechnicalIdentity=tf00-t6-apple-container-technical-successor-r1; AppleCandidate=apple-container-1.4.1-local-signed-v1; MandatoryReference=t6-reference-harness-v1; CarryForwardDocker=docker-desktop-4.87.0-local-v1-reviewed-unknown-no-retry; BoxLiteRow=boxlite-unavailable-local-v2; Baseline=f5-t6-baseline-v1; BaselineLocksSHA256=sha256:abf32460e185ed0a736a5754092825a232c82b6ecf9b377001b7c909da5c2abe; AppleCLISHA256=sha256:50edb17e6f1016c135cb9eed6f60cf9302d0091b39d67e155e952201848ac9c4; Host=macOS-26.6.2-arm64; WorkloadImage=docker.io/library/alpine@sha256:fd791d74b68913cbb027c6546007b3f0d3bc45125f797758156952bc2d6daf40; PlanWriteAuthorization=consumed; OfficialSourceResearchAuthorization=consumed-with-review-correction; TechnicalCandidateWriteAuthorization=consumed-U3; RuntimeAuthorization=consumed-once; DaemonAuthorization=consumed-once; NetworkArtifactAuthorization=not-consumed; ContainerAuthorization=not-consumed; InstallAuthorization=not-granted; CredentialAuthorization=consumed-no-query; FutureCredentialReadAuthorization=required-before-U4-exact-docker.io-keychain-use; BP05Authorization=not-granted; CommitAuthorization=not-granted; InitialPlanReviewState=failed; InitialPlanReviewCounts=1/1/0; InitialPlanReviewManifestSHA256=sha256:caeadf2c04e44b577bc83978dd50e0fddffe9101ffffbd4270a77ee31874ba5e; InitialPlanReviewFindings=u3-locks-seven-file-self-digest-plus-image-pull-host-keychain-access-unclosed; CorrectionState=completed-external-locks-self-binding-plus-owner-gated-docker.io-keychain-read; CorrectedPlanReviewState=failed; CorrectedPlanReviewCounts=0/1/0; CorrectedPlanReviewManifestSHA256=sha256:af33cb1147a5ae8c6c5eeab3b671fe3543136db617a6bd766a9fe48ba81891be; CorrectedPlanReviewFindings=credential-non-goal-conflicts-with-authorized-use; FinalCorrectionState=completed-explicit-credential-non-goal-exception; FinalPlanReviewState=passed; FinalPlanReviewCounts=0/0/0; FinalPlanReviewManifestSHA256=sha256:c84a71b041ae2f2f2e15e91bcaacf0ed6ecbac95ee15da889b217c805f935d21; FinalPlanState=accepted; U3CandidateState=accepted-preexecution-only; U3CandidateFiles=7; U3RuntimeOutputs=absent-at-U3; U4RuntimeOutputs=present-for-review; U3OfflineVerifier=passed; U3OfflineTests=10; U3LocksSHA256=sha256:72c3b15303ef4327c087d3050c259cf6221c17efc0dd8f2ba66830c224f11c8c; U3ManifestSHA256=external-review-subject; InitialU3ReviewState=failed; InitialU3ReviewCounts=0/1/0; InitialU3ReviewManifestSHA256=sha256:582e67f607456572c2ac464e96d72f2e1426e83cb7bf1e200f61da2a53b8ccb4; InitialU3ReviewFindings=u3-current-reader-detail-not-exact; U3CorrectionState=completed-reader-detail-manifest-binding; FinalU3ReviewState=passed; FinalU3ReviewCounts=0/0/0; FinalU3ReviewManifestSHA256=sha256:6ab2f9e0d6c5f4519134f017136812e10c029dccf3a99f3ec9c4ad621f635de5; FinalU3ReviewFindings=none; U3ReviewState=passed; U3ReviewCounts=0/0/0; U3ReviewFindings=none; PlanState=accepted; NextAction=u4-result-correction-plan-review; RemainingStage2WorkPackets=1-U4-correction-plan-review; RemainingProjectMacroStages=2-including-stage2; NoAutomaticStepExpansion=true`。 |
+| TF00-T2-T3-COMBINED-DURABLE-RUNTIME-ROUTE | `accepted` | T2/T3 shared durable-runtime successor route and separate fixture/reducer boundary | [T2/T3 combined durable-runtime route](TF00_T2_T3_COMBINED_DURABLE_RUNTIME_ROUTE.md) | `CurrentTF00T2T3CombinedDurableRuntimeRoute={tf00-t2-t3-combined-durable-runtime-route, accepted, static-candidate-reviewed-preexecution-blocked, four-path-ProjectControl-plus-six-technical}; token=tf00-t2-t3-combined-durable-runtime-route-static-candidate-reviewed-v1`。`Input=tf00-unknown-resolution-bp05-readiness-reviewed-v1-plus-f1-exact-reducer-plus-r24; Stage2State=in_progress-U2-static-candidate-reviewed-preexecution-blocked; CandidateFamilies=temporal-server,python-state-machine-reference; T2Disposition=unknown; T3Disposition=unknown; SharedRuntimeCandidate=temporal-server-1.32.0-via-cli-1.9.1-sqlite-v1-preexecution-blocked; StaticCandidateManifestSHA256=sha256:cea45a71e3ed83cd4638d25dd772831f729eb53d5c85aeefe481d1b521587586; StaticCandidateFiles=6; PlanFreezeAuthorization=consumed; OfficialSourceResearchAuthorization=consumed-with-review-correction; CandidateWriteAuthorization=consumed; InitialCandidateReviewState=failed; InitialCandidateReviewCounts=0/5/0; InitialCandidateReviewManifestSHA256=sha256:b6ca83bd715ee1eaf74ad5e6b0cdd5a20d39922ebd3479fecf29d72e83da59f6; InitialCandidateFindings=migration-schema-lock-plus-provenance-validation-plus-command-isolation-plus-authority-separation-plus-reader-authorization-sync; InitialCandidateCorrectionState=completed; CorrectedCandidateReviewState=failed; CorrectedCandidateReviewCounts=0/4/1; CorrectedCandidateReviewManifestSHA256=sha256:d37b4857eb62c7f042439c238f22d6f341bf946af81e911a7a3bfbb7f4206a55; CorrectedCandidateFindings=migration-semantic-validation-plus-operational-envelope-plus-authority-authorization-lock-plus-evidence-identity-lock; CorrectedCandidateMinorFindings=reference-exec-validation; SecondCandidateCorrectionState=completed; SecondCorrectedCandidateReviewState=passed; SecondCorrectedCandidateReviewCounts=0/0/0; SecondCorrectedCandidateReviewManifestSHA256=sha256:cea45a71e3ed83cd4638d25dd772831f729eb53d5c85aeefe481d1b521587586; SecondCorrectedCandidateReviewFindings=none; StaticCandidateState=accepted-preexecution-only; CandidateValidationState=passed; CandidateValidationSummary=offline-verifier-plus-19-tests-plus-17-mutation-probes-plus-four-reader-json-diff-no-runtime; PythonSDKRequirement=>=3.10; HostPython=3.9.6; PreexecutionState=blocked-toolchain-artifact-runtime-and-fixture; NextAction=owner-authorization-required-for-toolchain-artifact-fixture-bounded-runtime-successor-plan; SuccessorPlanAuthorization=not-granted; ArtifactAcquisitionAuthorization=not-granted; RuntimeAuthorization=not-granted; RuntimeNetworkAuthorization=not-granted; InstallAuthorization=not-granted; CredentialAuthorization=not-granted; ResultPublicationAuthorization=not-granted; BP04Authorization=not-granted; BP05Authorization=not-granted; CommitAuthorization=not-granted; NoRetry=true; NoAutomaticStepExpansion=true`。首轮 review=`0/5/0` 与第二轮 review=`0/4/1` 的全部 finding 已修正，second-corrected manifest 第三轮独立 review=`0/0/0`；静态候选接受为 preexecution-only input。未下载 artifact、安装或启动 Temporal/worker/workflow/database/listener/runtime network；下一步是在同一 U2 内索引 toolchain/artifact/fixture/bounded-runtime successor plan。Stage 2 保持两个后续固定 work packet（T7、T5），宏观阶段数不增加。 |
+| TF00-T2-T3-TOOLCHAIN-ARTIFACT-FIXTURE-BOUNDED-RUNTIME-SUCCESSOR | `blocked` | T2/T3 task-local toolchain, artifact, fixture and bounded-runtime successor plan | [T2/T3 toolchain/artifact/fixture/bounded-runtime successor](TF00_T2_T3_TOOLCHAIN_ARTIFACT_FIXTURE_BOUNDED_RUNTIME_SUCCESSOR.md) | `CurrentTF00T2T3ToolchainArtifactFixtureBoundedRuntimeSuccessor={tf00-t2-t3-toolchain-artifact-fixture-bounded-runtime-successor, blocked, technical_candidate_review_failed_route_closed, four-path-ProjectControl-plus-six-technical}; token=tf00-t2-t3-toolchain-artifact-fixture-bounded-runtime-successor-review-failed-route-closed-v1`。`Input=tf00-t2-t3-combined-durable-runtime-route-static-candidate-reviewed-v1; StaticCandidateManifestSHA256=sha256:cea45a71e3ed83cd4638d25dd772831f729eb53d5c85aeefe481d1b521587586; Stage2State=blocked-U2-technical-candidate-review-failed; T2Disposition=unknown; T3Disposition=unknown; HostPython=3.9.6; RequiredTaskLocalPython=>=3.10; StaticCandidateState=accepted-preexecution-only; TechnicalCandidateState=rejected-preserved; TechnicalCandidateNamespace=feasibility/tf00/t2_t3_runtime_v1; TechnicalCandidateFiles=6; TechnicalLocksSHA256=sha256:41393719fa053efa6b49d707002b2adb843e58b418e8b3ad5a49c120a47412e5; PlanWriteAuthorization=owner-authorized-consumed; PlanReviewState=passed; PlanReviewCounts=0/0/0; TechnicalCandidateWriteAuthorization=consumed; CandidateValidationState=passed; CandidateValidationSummary=offline-verifier-plus-8-tests-plus-static-verifier-plus-19-tests-plus-git-diff-check; TechnicalCandidateReviewState=failed; TechnicalCandidateReviewCounts=0/3/0; TechnicalCandidateReviewFindings=authority-provenance-and-authorization-locks-plus-t2-t3-evidence-identity-separation-plus-fixture-authority-veto-semantic-binding; OfficialSourceResearchAuthorization=not-granted; ToolchainArtifactAcquisitionAuthorization=not-granted; InstallAuthorization=not-granted; FixtureWriterAuthorization=not-granted; RuntimeAuthorization=not-granted; RuntimeNetworkAuthorization=not-granted; CredentialAuthorization=not-granted; ResultPublicationAuthorization=not-granted; BP05Authorization=not-granted; CommitAuthorization=not-granted; ReviewableDiffState=preserved; RouteDisposition=closed-no-automatic-correction; NextAction=owner-authorization-required-for-distinct-technical-candidate-correction-plan; NoRetry=true; NoAutomaticStepExpansion=true`。静态候选保持 preexecution-only；六文件 technical candidate 的离线验证通过，但独立 technical-candidate review=`0/3/0`，candidate 已 rejected-preserved。三个 Major 为 authority/auth/Python lock、T2/T3 evidence identity/count separation、fixture authority/veto/observation semantic binding；不得 acquisition、安装、fixture writer、runtime 或结果发布。 |
+| TF00-T2-T3-RUNTIME-CANDIDATE-CORRECTION | `accepted` | T2/T3 rejected technical candidate correction plan | [T2/T3 runtime candidate correction](TF00_T2_T3_RUNTIME_CANDIDATE_CORRECTION.md) | `CurrentTF00T2T3RuntimeCandidateCorrection={tf00-t2-t3-runtime-candidate-correction, accepted, candidate-reviewed-preexecution-blocked, this-plan-plus-five-readers}; token=tf00-t2-t3-runtime-candidate-correction-candidate-reviewed-v1`。`Input=tf00-t2-t3-toolchain-artifact-fixture-bounded-runtime-successor-review-failed-route-closed-v1; PredecessorCandidate=tf00-t2-t3-runtime-candidate-v1; PredecessorLocksSHA256=sha256:41393719fa053efa6b49d707002b2adb843e58b418e8b3ad5a49c120a47412e5; StaticCandidateManifestSHA256=sha256:cea45a71e3ed83cd4638d25dd772831f729eb53d5c85aeefe481d1b521587586; OwnerAuthorization=consumed; PlanReviewState=passed; PlanReviewCounts=0/0/0; CorrectionCandidateState=accepted-preexecution-only; CorrectionCandidateNamespace=feasibility/tf00/t2_t3_runtime_v2; CorrectionLocksSHA256=sha256:dbc54ed785fe44b94fadfa4741e4c885036d9e32cda24b16bf6fe611a32765dd; CorrectionCandidateWriteAuthorization=consumed; CandidateValidationState=passed; CandidateValidationSummary=offline-verifier-plus-15-tests-plus-static-verifier-19-tests-plus-v1-regression-8-tests-plus-git-diff-check; CandidateReviewState=passed; CandidateReviewCounts=0/0/0; CandidateReviewSubjectSHA256=sha256:dbc54ed785fe44b94fadfa4741e4c885036d9e32cda24b16bf6fe611a32765dd; ArtifactAcquisitionAuthorization=not-granted; InstallAuthorization=not-granted; FixtureExecutionAuthorization=not-granted; RuntimeAuthorization=not-granted; RuntimeNetworkAuthorization=not-granted; CredentialAuthorization=not-granted; ResultPublicationAuthorization=not-granted; BP05Authorization=not-granted; CommitAuthorization=not-granted; RouteDisposition=accepted-preexecution-only; NextAction=owner-authorization-required-for-toolchain-artifact-acquisition; NoRetry=true; NoAutomaticStepExpansion=true`。旧 candidate immutable；v2 六文件 namespace 已创建并通过离线验证和独立 candidate review=`0/0/0`，当前接受为 preexecution-only input；owner 已授权独立 toolchain/artifact acquisition 计划，其 plan corrected review=`0/0/0`；三文件 candidate 的独立 review=`1/3/0`，现为 rejected-preserved，路线关闭且下一步须 owner 授权 distinct correction plan。 |
+| TF00-T2-T3-TOOLCHAIN-ARTIFACT-ACQUISITION | `blocked` | T2/T3 exact task-local Python, CLI and SDK acquisition gate | [T2/T3 toolchain and artifact acquisition](TF00_T2_T3_TOOLCHAIN_ARTIFACT_ACQUISITION.md) | `CurrentTF00T2T3ToolchainArtifactAcquisition={tf00-t2-t3-toolchain-artifact-acquisition, blocked, acquisition-technical-candidate-review-failed-route-closed, this-plan-plus-six-readers}; token=tf00-t2-t3-toolchain-artifact-acquisition-candidate-review-failed-route-closed-v1`。`Input=tf00-t2-t3-runtime-candidate-correction-candidate-reviewed-v1; StaticCandidateManifestSHA256=sha256:cea45a71e3ed83cd4638d25dd772831f729eb53d5c85aeefe481d1b521587586; CorrectionLocksSHA256=sha256:dbc54ed785fe44b94fadfa4741e4c885036d9e32cda24b16bf6fe611a32765dd; OwnerAuthorization=consumed; OfficialSourceResearchAuthorization=consumed; PlanReviewState=passed; InitialPlanReviewCounts=1/7/1; PlanCorrectionState=completed; CorrectedPlanReviewCounts=0/0/0; PythonSelection=cpython-3.14.7-source-build; ArtifactAcquisitionAuthorization=granted-not-consumed-candidate-review-failed; InstallAuthorization=granted-not-consumed-candidate-review-failed; AcquisitionTechnicalCandidateWriteAuthorization=consumed; AcquisitionTechnicalCandidateState=rejected-preserved; AcquisitionTechnicalCandidateNamespace=feasibility/tf00/t2_t3_toolchain_acquisition_v1; AcquisitionTechnicalCandidateFiles=3; AcquisitionTechnicalCandidateManifestSHA256=sha256:ba40afad8a603d5ed33d633b2ce817668379a2c62aa2c0f80a4be3bbc17240b8; CandidateValidationState=passed; CandidateValidationSummary=offline-verifier-plus-static-19-plus-v1-8-plus-v2-15-plus-git-diff-check; InitialAcquisitionTechnicalCandidateReviewState=failed; InitialAcquisitionTechnicalCandidateReviewCounts=1/3/0; InitialAcquisitionTechnicalCandidateFindings=process-signal-cleanup-plus-final-verifier-recomputation-plus-homebrew-linkage-and-macho-scope-plus-cli-release-license-provenance; AcquisitionTechnicalCandidateCorrectionAuthorization=not-granted; AcquisitionExecutionState=not-started; FixtureExecutionAuthorization=not-granted; RuntimeAuthorization=not-granted; RuntimeNetworkAuthorization=not-granted; CredentialAuthorization=not-granted; ResultPublicationAuthorization=not-granted; BP05Authorization=not-granted; CommitAuthorization=not-granted; T2Disposition=unknown; T3Disposition=unknown; ReviewableDiffState=preserved; RouteDisposition=closed-no-automatic-correction; NextAction=owner-authorization-required-for-distinct-acquisition-technical-candidate-correction-plan; NoRetry=true; NoFallback=true; NoRuntime=true; NoAutomaticCorrection=true; NoAutomaticStepExpansion=true`。三文件 candidate 离线验证通过，但独立 exact review=`1/3/0`，现为 immutable `rejected-preserved`。finding 是 process/signal cleanup Blocker，以及 final verifier、Homebrew linkage/Mach-O scope、CLI release/signing/license provenance 三个 Major。未下载或安装，root/record 均不存在；下一步须另获授权建立 distinct correction plan。 |
+| TF00-T2-T3-TOOLCHAIN-ARTIFACT-ACQUISITION-CORRECTION | `blocked` | T2/T3 acquisition technical-candidate finding correction | [T2/T3 acquisition candidate correction](TF00_T2_T3_TOOLCHAIN_ARTIFACT_ACQUISITION_CORRECTION.md) | `CurrentTF00T2T3ToolchainArtifactAcquisitionCorrection={tf00-t2-t3-toolchain-artifact-acquisition-correction, blocked, candidate-review-failed-route-closed, this-plan-plus-seven-readers}; token=tf00-t2-t3-toolchain-artifact-acquisition-correction-candidate-review-failed-route-closed-v1`。`Input=tf00-t2-t3-toolchain-artifact-acquisition-candidate-review-failed-route-closed-v1; PredecessorCandidate=tf00-t2-t3-toolchain-acquisition-v1; PredecessorCandidateManifestSHA256=sha256:ba40afad8a603d5ed33d633b2ce817668379a2c62aa2c0f80a4be3bbc17240b8; PredecessorReviewCounts=1/3/0; OwnerAuthorization=consumed; InitialPlanReviewState=failed; InitialPlanReviewCounts=1/2/1; InitialPlanReviewSubjectSHA256=sha256:b578d1ddd607d636eee679d34337efbfd972fb745ad76e5cb7ea8dfedcc020bd; InitialPlanReviewFindings=process-identity-signal-publication-plus-metadata-claim-order-plus-inherited-contract-binding-plus-v1-hash-wording; PlanCorrectionState=completed; CorrectedPlanReviewState=failed; CorrectedPlanReviewCounts=1/2/1; CorrectedPlanReviewSubjectSHA256=sha256:3a323cd040746099d2b3fd5b938d5d59194cbd16ee35d748dad9cbbbc03fe206; CorrectedPlanReviewFindings=host-sigwait-and-separated-supervisor-kill-plus-incomplete-inherited-overrides-plus-static-dynamic-final-verification-plus-status-link; SecondPlanCorrectionState=completed; SecondCorrectedPlanReviewState=failed; SecondCorrectedPlanReviewCounts=1/0/1; SecondCorrectedPlanReviewSubjectSHA256=sha256:98ccf89af24e663adfe213fe2a713b97ab5a42137622961d45729737fa1da98e; SecondCorrectedPlanReviewFindings=sigchld-zombie-pin-and-unresponsive-supervisor-plus-nine-item-wording; ThirdPlanCorrectionState=completed; ThirdCorrectedPlanReviewState=failed; ThirdCorrectedPlanReviewCounts=1/1/0; ThirdCorrectedPlanReviewSubjectSHA256=sha256:6823efa99e7988a3c9af19b99e90fb8fba01a8a1470c7d86810be4b2d23448c8; ThirdCorrectedPlanReviewFindings=active-command-parent-death-orphan-plus-process-observer-recursion; FourthPlanCorrectionState=completed; FourthCorrectedPlanReviewState=passed; FourthCorrectedPlanReviewCounts=0/0/0; FourthCorrectedPlanSHA256=sha256:58ba6a66b41e47305defd9362a5cfa0bfc0ca80038d4dfc121ee676cb191155d; FourthCorrectedPlanReviewSubjectSHA256=sha256:fdc4693e86b7bca262458b5fbbd24a50dd8a2f0903c6e1d1696b8cdaa876f2f5; CorrectionCandidateWriteAuthorization=consumed; CorrectionCandidateState=rejected-preserved; CandidateValidationState=passed-with-reviewer-nonrepeat-fault-observation; CandidateValidationSummary=offline-verifier-20-static-17-process-fault-19-mutation-plus-compile-plus-static-19-plus-v1-8-plus-v2-15-plus-direct-gates-plus-predecessor-projection-preservation-plus-git-diff-check-plus-reviewer-first-descendant-fault-nonzero-then-four-full-and-twenty-focused-passes; CorrectionCandidateLocksSHA256=sha256:c6b553b629c94616bb88d90c3cf547af1ca0a5079c53d03b073748d0f5d8ba51; CorrectionCandidateSubjectSHA256=sha256:8a7fdf35ce7fac1e301c65506b271046370c0ccc2c8c500c81e6dcc78380f83a; CandidateReviewState=failed; CandidateReviewCounts=1/3/0; CandidateReviewSubjectSHA256=sha256:8a7fdf35ce7fac1e301c65506b271046370c0ccc2c8c500c81e6dcc78380f83a; CandidateReviewFindings=internal-entrypoint-execution-bypass-plus-exact-dependency-and-installed-requirements-plus-all-architecture-macho-plus-complete-resource-deadline-and-cap-enforcement; CloseoutReviewState=passed; CloseoutReviewCounts=0/0/0; CorrectionCandidateNamespace=feasibility/tf00/t2_t3_toolchain_acquisition_v2; CorrectionCandidateFiles=3; ArtifactAcquisitionAuthorization=not-granted-by-correction-plan; InstallAuthorization=not-granted-by-correction-plan; AcquisitionExecutionState=not-started; FixtureExecutionAuthorization=not-granted; RuntimeAuthorization=not-granted; RuntimeNetworkAuthorization=not-granted; CredentialAuthorization=not-granted; ResultPublicationAuthorization=not-granted; BP05Authorization=not-granted; CommitAuthorization=not-granted; T2Disposition=unknown; T3Disposition=unknown; PredecessorState=rejected-preserved; RouteDisposition=closed-no-automatic-correction; NextAction=owner-authorization-required-for-distinct-acquisition-candidate-correction-successor-plan; ReviewableDiffState=preserved; CorrectionCandidateImmutable=true; NoInPlaceCorrection=true; NoAutomaticCorrection=true; NoAcquisition=true; NoInstall=true; NoRuntime=true; NoAutomaticStepExpansion=true`。correction plan 独立 exact review=`0/0/0`；owner 已授权并消费 distinct v2 三文件 candidate 写入。v2 独立 exact review=`1 blocker / 3 major / 0 minor`，现为 immutable `rejected-preserved`；finding 为 internal entrypoint execution bypass、exact dependency/installed requirements、all-architecture Mach-O、完整 deadline/resource-cap enforcement。路线关闭且不自动修正；download、install、acquisition execution 与 runtime 均未开始。下一步须 owner 授权 distinct correction successor plan。 |
+| TF00-T2-T3-TOOLCHAIN-ARTIFACT-ACQUISITION-CORRECTION-R2 | `blocked` | T2/T3 acquisition candidate v2 finding correction successor | [T2/T3 acquisition candidate correction successor R2](TF00_T2_T3_TOOLCHAIN_ARTIFACT_ACQUISITION_CORRECTION_R2.md) | `CurrentTF00T2T3ToolchainArtifactAcquisitionCorrectionR2={tf00-t2-t3-toolchain-artifact-acquisition-correction-r2, blocked, eighth-corrected-plan-review-failed-route-closed, this-plan-plus-eight-readers}; token=tf00-t2-t3-toolchain-artifact-acquisition-correction-r2-eighth-corrected-plan-review-failed-route-closed-v1`。`Input=tf00-t2-t3-toolchain-artifact-acquisition-correction-candidate-review-failed-route-closed-v1; OwnerAuthorization=consumed; PredecessorCandidate=tf00-t2-t3-toolchain-acquisition-v2; PredecessorCandidateState=rejected-preserved; PredecessorCandidateSubjectSHA256=sha256:8a7fdf35ce7fac1e301c65506b271046370c0ccc2c8c500c81e6dcc78380f83a; PredecessorReviewCounts=1/3/0; InitialPlanReviewState=failed; InitialPlanReviewCounts=2/4/0; InitialPlanReviewSubjectSHA256=sha256:af495c2be6ee886431b456ecbe822624100ed7121737763e1e81d750455fa2b0; InitialPlanReviewFindings=supervisor-preidentity-death-plus-total-cleanup-deadline-plus-target-signal-mask-plus-metadata-transfer-order-plus-record-verifier-order-plus-unlocked-lipo-architecture-set; PlanCorrectionState=completed; CorrectedPlanReviewState=failed; CorrectedPlanReviewCounts=0/2/1; CorrectedPlanReviewSubjectSHA256=sha256:6b77242206433d35edd30358cb2e3ce7f2617d897aaa8a36e53d9f2e38ea8f67; CorrectedPlanReviewFindings=continuous-rss-and-root-cap-monitoring-plus-durable-postclaim-closeout-plus-scm-rights-fd-closure; SecondPlanCorrectionState=completed; SecondCorrectedPlanReviewState=failed; SecondCorrectedPlanReviewCounts=2/1/0; SecondCorrectedPlanReviewSubjectSHA256=sha256:e23aea547f505e5f27bd82da5a1dfe8fbba077b40a0b549829356876304e3e7c; SecondCorrectedPlanReviewFindings=postclaim-verifier-child-allowlist-plus-direct-parent-wait-closeout-plus-retained-raw-sample-stream; ThirdPlanCorrectionState=completed; ThirdCorrectedPlanReviewState=failed; ThirdCorrectedPlanReviewCounts=2/2/0; ThirdCorrectedPlanReviewSubjectSHA256=sha256:d95d71e88c904cb6d428113151b125b2a296f8f060fc4ce31541ded00233ae37; ThirdCorrectedPlanReviewFindings=launcher-lifetime-signal-boundary-plus-closeout-writer-terminal-evidence-plus-monitor-coverage-through-closeout-plus-raw-closeout-cap-separation; FourthPlanCorrectionState=completed; FourthCorrectedPlanReviewState=failed; FourthCorrectedPlanReviewCounts=2/1/0; FourthCorrectedPlanReviewSubjectSHA256=sha256:5225589e6973bac1bcaf57ed649c0f6da09225e600626eb4124d0f9700d03230; FourthCorrectedPlanReviewFindings=worker-supervisor-hard-stop-order-plus-postworker-launcher-death-orphans-plus-undefined-direct-caller-receipt-evidence; FifthPlanCorrectionState=completed; FifthCorrectedPlanReviewState=failed; FifthCorrectedPlanReviewCounts=2/1/0; FifthCorrectedPlanReviewSubjectSHA256=sha256:a66ca7b16b5bb67f90eed4898122004366dffea6de3cb47f47c5f4374a6fca4f; FifthCorrectedPlanReviewFindings=nonparent-reap-and-worker-kill-plus-controller-deadline-enforcer-plus-receipt-terminal-self-reference; SixthPlanCorrectionState=completed; SixthCorrectedPlanReviewState=failed; SixthCorrectedPlanReviewCounts=2/1/0; SixthCorrectedPlanReviewSubjectSHA256=sha256:456221564a3d6052fa3a8654b2b46bddcdf3c13ec07f2b50a63fc6933d45227c; SixthCorrectedPlanReviewFindings=pre-supervisor-controller-deadline-gap-plus-unowned-controller-pgid-plus-early-worker-kill-order; SeventhPlanCorrectionState=completed; SeventhCorrectedPlanReviewState=failed; SeventhCorrectedPlanReviewCounts=2/1/0; SeventhCorrectedPlanReviewSubjectSHA256=sha256:9d5ce1a7edecb4b78fbe82d05a74afeb5ca87d6662de7f0915a1fcf3b4e2b2c8; SeventhCorrectedPlanReviewFindings=stuck-controller-launcher-zombie-schedule-plus-early-terminal-supervisor-nine-descendant-peak-plus-terminal-supervisor-unowned-gate-fd; EighthPlanCorrectionState=completed; EighthCorrectedPlanReviewState=failed; EighthCorrectedPlanReviewCounts=0/1/0; EighthCorrectedPlanReviewSubjectSHA256=sha256:fa3226bdf5e05364e69b04939bf39b6cbe6bb302476de2a4d44a15359c329f69; EighthCorrectedPlanReviewFindings=make-j2-unbounded-transitive-descendant-fanout; CorrectionCandidateWriteAuthorization=not-granted; CorrectionCandidateState=not-created; CorrectionCandidateNamespace=feasibility/tf00/t2_t3_toolchain_acquisition_v3; ExecutionOutputState=record-closeout-receipt-not-created; ArtifactAcquisitionAuthorization=not-granted; InstallAuthorization=not-granted; AcquisitionExecutionState=not-started; FixtureExecutionAuthorization=not-granted; RuntimeAuthorization=not-granted; RuntimeNetworkAuthorization=not-granted; CredentialAuthorization=not-granted; ResultPublicationAuthorization=not-granted; BP05Authorization=not-granted; CommitAuthorization=not-granted; T2Disposition=unknown; T3Disposition=unknown; RouteDisposition=closed-no-automatic-correction; NextAction=owner-authorization-required-for-distinct-process-budget-build-topology-authority-correction-plan; NoInPlaceCorrection=true; NoAcquisition=true; NoInstall=true; NoRuntime=true; NoAutomaticCorrection=true; NoAutomaticStepExpansion=true`。Owner 已授权 plan-only R2；v3 namespace/root/record 仍不存在。计划将 public internal modes 替换为 pre-thread private supervisor fork，并要求 exact wheel/PyPI/installed metadata closure、逐 slice Mach-O 检查与完整 deadline/resource cap enforcement。计划审查依次为 `2/4/0`、`0/2/1`、`2/1/0`、`2/2/0`、`2/1/0`、`2/1/0`、`2/1/0`、`2/1/0`、`0/1/0`；锁定的 `make -j2` transitive fanout 无法证明 inherited eight-descendant cap，R2 路线关闭，不授权 candidate、network、download、install 或 runtime。 |
+| TF00-T2-T3-PROCESS-BUDGET-BUILD-TOPOLOGY-AUTHORITY-CORRECTION | `accepted` | T2/T3 acquisition process-budget and build-topology authority correction | [T2/T3 process-budget and build-topology authority correction](TF00_T2_T3_PROCESS_BUDGET_BUILD_TOPOLOGY_AUTHORITY_CORRECTION.md) | `CurrentTF00T2T3ProcessBudgetBuildTopologyAuthorityCorrection={tf00-t2-t3-process-budget-build-topology-authority-correction, accepted, v3-candidate-review-failed-route-closed, this-plan-plus-nine-readers}; token=tf00-t2-t3-process-budget-build-topology-v3-candidate-review-failed-route-closed-v1`。`Input=tf00-t2-t3-toolchain-artifact-acquisition-correction-r2-eighth-corrected-plan-review-failed-route-closed-v1; OwnerAuthorization=consumed-for-plan-only; AuthorityDecisionAuthorization=consumed-by-owner-delegation; R2State=blocked-preserved; R2ReviewCounts=0/1/0; R2ReviewSubjectSHA256=sha256:fa3226bdf5e05364e69b04939bf39b6cbe6bb302476de2a4d44a15359c329f69; R2Finding=make-j2-unbounded-transitive-descendant-fanout; AuthorityDecisionCandidate=replace-unenforceable-transitive-count-and-hard-aggregate-rss-claims-with-structural-process-envelope-plus-hard-core-and-descriptor-limits-plus-observational-memory; InitialPlanReviewState=failed; InitialPlanReviewCounts=1/1/0; InitialPlanReviewSubjectSHA256=sha256:3c68b9b2fa4ce3d55cd271f1b20c1d45f9949f35bfa4ba8441ac59758eb5b46d; InitialPlanReviewFindings=macos-rlimit-as-advisory-alias-plus-incomplete-phase-role-limit-mapping; PlanCorrectionState=completed; CorrectedPlanReviewState=failed; CorrectedPlanReviewCounts=0/1/0; CorrectedPlanReviewSubjectSHA256=sha256:f1cb4ba8ed17e89e1719b05523fde8a5a65611d3566f46e8eb15650274a863a7; CorrectedPlanReviewFindings=receipt-cleanup-two-registered-group-state; SecondPlanCorrectionState=completed; SecondCorrectedPlanReviewState=passed; SecondCorrectedPlanReviewCounts=0/0/0; SecondCorrectedPlanReviewSubjectSHA256=sha256:6b72da02cef2ff4d1329adb8942c7764aa5d4f3d4ced7b24f203274d9382475e; CloseoutReviewState=passed; CloseoutReviewCounts=0/0/0; CloseoutReviewSubjectSHA256=sha256:cbdcddfcd71a9ba87d12a2cae32fac85a829600cad975a640b6c244f74d708e6; AuthorityAcceptanceReviewState=passed; AuthorityAcceptanceReviewCounts=0/0/0; AuthorityAcceptanceReviewSubjectSHA256=sha256:ea16e981a614250444429e9cdfb33f596908d1461e69042fce25941215576aa9; AuthorityDecisionState=accepted; AcceptedAuthority=structural-process-envelope-plus-hard-core-and-descriptor-limits-plus-observational-memory; CorrectionCandidateWriteAuthorization=consumed; CorrectionCandidateState=rejected-preserved; CandidateValidationState=passed-limited-offline-checks; CandidateReviewState=failed; CandidateValidationSummary=v3-offline-verifier-20-static-12-cli-gate-19-mutation-plus-compile-plus-static-19-plus-runtime-v1-8-plus-runtime-v2-15-plus-v2-preservation-plus-git-diff-check; CorrectionCandidateLocksSHA256=sha256:0e64dcd9dc828abb83cdf3dc787b125d6d969f4ddcf23937cf1be2c1c8e13397; CorrectionCandidateSubjectSHA256=sha256:ec69ac085c73f28ccffd0b11a1a048e16ca343aedb8f3f65a4e5fc61ca762d24; CandidateReviewCounts=5/3/0; CandidateReviewSubjectSHA256=sha256:ec69ac085c73f28ccffd0b11a1a048e16ca343aedb8f3f65a4e5fc61ca762d24; CandidateReviewFindings=python-probe-allowlist-plus-macho-magic-plus-supervision-cleanup-state-machine-plus-publication-linearization-plus-launcher-raw-wait-plus-observation-gap-plus-active-dependency-closure-plus-missing-fault-harness; ReviewableDiffState=preserved; CorrectionCandidateImmutable=true; NoInPlaceCorrection=true; NoAutomaticCorrection=true; CorrectionCandidateNamespace=feasibility/tf00/t2_t3_toolchain_acquisition_v3; ArtifactAcquisitionAuthorization=not-granted; InstallAuthorization=not-granted; AcquisitionExecutionState=not-started; FixtureExecutionAuthorization=not-granted; RuntimeAuthorization=not-granted; RuntimeNetworkAuthorization=not-granted; CredentialAuthorization=not-granted; ResultPublicationAuthorization=not-granted; BP05Authorization=not-granted; CommitAuthorization=not-granted; T2Disposition=unknown; T3Disposition=unknown; RouteDisposition=closed-no-automatic-correction; NextAction=owner-decision-required-to-retire-route-or-authorize-distinct-successor; NoCandidateWrite=true; NoAcquisition=true; NoInstall=true; NoRuntime=true; NoAutomaticStepExpansion=true`。计划审查=`1/1/0`、`0/1/0`、`0/0/0`，closeout review=`0/0/0`；authority correction 已接受；v3 三文件 candidate 的离线验证已通过，但独立审查为 `5/3/0`，因此 candidate 已拒绝并只读保留，路线关闭且禁止原位或自动修正；仍不授权 acquisition、install 或 runtime。 |
+| TF00-STAGE2-U2-T2-T3-ROUTE-DISPOSITION | `accepted` | Stage 2 U2 retirement and blocked-closeout route decision | [Stage 2 U2 T2/T3 route disposition](TF00_STAGE2_U2_T2_T3_ROUTE_DISPOSITION.md) | `CurrentTF00Stage2U2T2T3RouteDisposition={tf00-stage2-u2-t2-t3-route-disposition, accepted, stage2-terminal-blocked-stage3-closeout-selected, this-plan-plus-four-readers}; token=tf00-stage2-u2-t2-t3-route-disposition-reviewed-terminal-blocked-v1`。`Input=tf00-unknown-resolution-bp05-readiness-reviewed-v1-plus-tf00-t6-apple-container-u4-result-correction-reviewed-unknown-v1-plus-tf00-t2-t3-process-budget-build-topology-v3-candidate-review-failed-route-closed-v1; OwnerDecisionAuthorization=consumed-by-delegation; Decision=terminate-stage2-and-route-to-blocked-closeout; DispositionVector=T1-pass,T2-unknown,T3-unknown,T4-pass,T5-unknown,T6-unknown,T7-unknown; Stage2PacketState=U1-T6-terminal-reviewed-unknown,U2-T2-T3-terminal-route-retired,U3-T7-not-dispatched,U4-T5-not-dispatched; U2RouteDisposition=retired-no-successor; U3ExecutionDecision=not-dispatched-no-BP05-eligibility-effect; U4ExecutionDecision=not-dispatched-no-BP05-eligibility-effect; Stage2State=terminal-blocked-reviewed; Stage3State=selected-not-started; BP05Readiness=blocked; InitialPlanReviewState=failed; InitialPlanReviewCounts=0/0/2; InitialPlanReviewSubjectSHA256=sha256:c7fa6290bb853a3cb3c1acb404a026fff057afb4787f8ccede70dd8be4752449; InitialPlanReviewFindings=tracked-exact-head-plus-minor-only-correction-review-terminal-gap; PlanCorrectionState=completed; CorrectionBudget=consumed; CorrectedPlanReviewState=passed; CorrectedPlanReviewCounts=0/0/0; CorrectedPlanReviewSubjectSHA256=sha256:25e215b7613335cb673d88d4057446db740486e909555ecb947cf6eb66e7bec9; DecisionState=accepted; RuntimeAuthorization=not-granted; NetworkAuthorization=not-granted; InstallAuthorization=not-granted; CredentialAuthorization=not-granted; ResultPublicationAuthorization=not-granted; BP04Authorization=not-granted; BP05Authorization=not-granted; CommitAuthorization=not-granted; NextAction=stage3-tf00-recloseout-and-bp05-eligibility-plan; RemainingProjectMacroStages=1; NoAutomaticSuccessor=true; NoAutomaticStepExpansion=true`。项目级处置已接受：停止扩展 U2，不派发不能改变 BP05 eligibility 的 U3/U4。初审=`0/0/2` 的两个文档 Minor 已闭合，corrected exact review=`0/0/0`；Stage 2 终止为 blocked，剩余 1 个宏观步骤。 |
+| TF00-STAGE3-RECLOSEOUT-BP05-ELIGIBILITY | `accepted` | Stage 3 TF00 v2 report re-closeout and BP05 eligibility | [Stage 3 re-closeout and BP05 eligibility](TF00_STAGE3_RECLOSEOUT_AND_BP05_ELIGIBILITY.md) | `CurrentTF00Stage3RecloseoutBP05Eligibility={tf00-stage3-recloseout-bp05-eligibility, accepted, v2-report-reviewed-blocked-terminal-closeout, this-plan-plus-three-readers-plus-five-report}; token=tf00-stage3-recloseout-bp05-eligibility-reviewed-blocked-terminal-v1`。`Input=tf00-stage2-u2-t2-t3-route-disposition-reviewed-terminal-blocked-v1; OwnerAuthorization=consumed; DispositionVector=T1-pass,T2-unknown,T3-unknown,T4-pass,T5-unknown,T6-unknown,T7-unknown; Stage2State=terminal-blocked-reviewed; TargetTF00State=blocked-terminal; TargetBP05Authorization=not-granted; InitialPlanReviewState=passed-with-minor; InitialPlanReviewCounts=0/0/1; InitialPlanReviewSubjectSHA256=sha256:1897e65bd3cb753b998c775ea66157d76b6f7929973c86639dca4e850a3ba67b; InitialPlanReviewFindings=stage3-plan-missing-non-goals-section; PlanCorrectionState=completed; CorrectedPlanReviewState=passed; CorrectedPlanReviewCounts=0/0/0; CorrectedPlanReviewSubjectSHA256=sha256:c60e5b8c388740477ab28508279738367fba1a7ea6620a4d90e11c0c888ddd00; ReportWriteAuthorization=consumed; ReportInputSchema=veronica-tf00-report-inputs-v2; ReportInputCount=39; ResultSchema=veronica-tf00-result-v2; ReportCandidateState=accepted; ReportValidationState=passed; ReportValidationSummary=portable-verifier-plus-23-tests-plus-compile-plus-no-git-export-plus-39-input-integrity-plus-git-diff-check; PreNormalizationReportSHA256=sha256:2dcb1fd13ffe92b2d418745d8b862075350fa8953982142d51f023c7c75034b3; PreNormalizationReportInputsSHA256=sha256:d6aca814cb5d99bb9b6736543c9c57e30f8ded0c2051fe23df6047787335649d; PreNormalizationTF00ResultSHA256=sha256:af65a4db41dbfae15056540d67b901ac9f138d6aee31a7e4d72be365b0c705f3; PreNormalizationVerifierSHA256=sha256:7d21cd1b8b7830447623c4c115039f21002ba6dd95de72265dd39bd4e0155cea; PostCommitInputNormalizationCorrection=accepted-self-reviewed-mechanical-one-byte-trailing-blank-removal; NormalizedInputPath=plans/TF00_F5_ROUTE_DISPOSITION_AND_F6_SELECTION.md; NormalizedInputBytes=8939; NormalizedInputSHA256=sha256:127aee04b01bb02ef68b66ee3d697902b539288e11ea8348305d27dda9eadab1; ReportSHA256=sha256:75e704d14f8cb1f7520e385aec5d843051fd7a34c09e9d53331a2d9f3e6530a4; ReportInputsSHA256=sha256:b78537b79c9fcf3af3948a28ff8da31c11b394aed19393cabd9a946661ab22f6; TF00ResultSHA256=sha256:d11e6fa7304cf4a55dba29e22f9bdf79911cb74ff6e359e5a9a22c738655c6f7; VerifierSHA256=sha256:95545aa7ea28862097b801e75a77fa709f60a4afc5a8253a4edfc2a0f39779db; ReportTestsSHA256=sha256:cbcf08eb41951c19cdb3b5a9a23a585df708980bafe2b25b880bf7c1d8fe9b6f; ReportReviewState=passed-with-minor; ReportReviewCounts=0/0/1; ReportReviewSubjectSHA256=sha256:0809569d663d735f4ab40ddae993c4c52fddab093a22bb4a57a7b4f34e70246a; ReportReviewFindings=stage3-plan-next-action-stale-after-report-write; ResultPublicationState=published-reviewed; TF00CloseoutState=blocked-terminal-reviewed; BP04RevisionRequired=false; RuntimeAuthorization=not-granted; NetworkAuthorization=not-granted; InstallAuthorization=not-granted; CredentialAuthorization=not-granted; BP04Authorization=not-granted; BP05Authorization=not-granted; CommitAuthorization=not-granted; NextAction=none-current-project-route-complete; RemainingProjectMacroStages=0; NoAutomaticStepExpansion=true`。plan reviews=`0/0/1`、`0/0/0`；v2 report review=`0/0/1`，唯一 stale NextAction Minor 已在机械 closeout中修正。五输出已接受；TF00=`blocked-terminal`、BP05未授权、剩余宏观步骤=0。 |
+| TF00-F3B2S-TECH-CORR | `blocked` | F3B2 successor technical candidate correction for publication deadline and strict r24 acceptance verification | [F3B2 successor technical candidate correction](TF00_F3B2_SUCCESSOR_TECHNICAL_CANDIDATE_CORRECTION.md) | correction plan review=`0 blocker / 0 major / 0 minor`；r2 technical candidate review=`0 blocker / 1 major / 0 minor`：failure/cleanup signal restoration 仍可越过 outer/emergency deadline；r2 保持 immutable rejected history。 |
+| TF00-F3B2S-SIGNAL-CORR | `blocked` | F3B2 successor signal-restoration deadline correction | [F3B2 successor signal-restoration deadline correction](TF00_F3B2_SUCCESSOR_SIGNAL_DEADLINE_CORRECTION.md) | plan review=`0 blocker / 0 major / 0 minor`；r3 technical candidate review=`0 blocker / 1 major / 0 minor`：outer alarm 后 emergency cleanup 可重开 30 秒 timer，越过 outer deadline；r3 保持 immutable rejected history。 |
+| TF00-F3B2S-EMERGENCY-CORR | `accepted` | F3B2 successor emergency deadline inheritance correction | [F3B2 successor emergency deadline inheritance correction](TF00_F3B2_SUCCESSOR_EMERGENCY_DEADLINE_CORRECTION.md) | plan 与 r4 technical candidate reviews 均=`0 blocker / 0 major / 0 minor`；83 tests、pre-smoke/no-Git、编译与残留检查闭合。唯一 owner-authorized bounded smoke 已在首个锁定 artifact `temporal-cli-1.8.2-darwin-arm64`、initial host `github.com` 的 `download-transfer` 阶段 fail closed；observation 缺失、lifecycle/scratch 已清理；不得 retry、消费 observation 或派发 F3B3。 |
+| TF00-F3B2-TRANSFER-S | `accepted` | F3B2 transfer-phase diagnostic successor capability assessment and dispatch boundary | [F3B2 transfer-phase diagnostic successor](TF00_F3B2_TRANSFER_DIAGNOSTIC_SUCCESSOR.md) | 计划与 assessment 独立 review=`0 blocker / 0 major / 0 minor`；只读证据确认 helper 已有可选脱敏 `PhaseTrace`，r4 runner 未传入；runner trace reuse 是最低成本 candidate direction，proxy/interceptor 在当前 lock 下 excluded，离线 harness 仅 validation supplement。该 assessment 当时只授权后继 technical-dispatch；后继 dispatch 已接受，r1-r3 candidates 保持 rejected history，r4 static correction 已接受。其唯一 bounded invocation 随后以 exit code `2` fail closed 且无 record/observation；不得 retry 或派发 F3B3。 |
+| TF00-F3B2-TRANSFER-D | `accepted` | F3B2 transfer diagnostic technical candidate dispatch | [F3B2 transfer diagnostic technical dispatch](TF00_F3B2_TRANSFER_TECHNICAL_DISPATCH.md) | 计划 independent `0 blocker / 0 major / 0 minor` review 已闭合；r1 technical candidate 的独立 review 发现 `0 blocker / 6 major / 0 minor`，r1 保持 immutable rejected history；不得原位修复或运行。 |
+| TF00-F3B2-TRANSFER-CORR | `blocked` | F3B2 transfer diagnostic technical candidate correction | [F3B2 transfer diagnostic technical correction](TF00_F3B2_TRANSFER_TECHNICAL_CORRECTION.md) | correction plan review=`0 blocker / 0 major / 0 minor`；r2 candidate 独立 review=`0 blocker / 4 major / 0 minor`：handler restoration deadline、publication temporary ownership/rollback、emergency root ownership、locked ordinal upper bound 缺口；r2 保持 immutable rejected history，不得原位修复或运行。 |
+| TF00-F3B2-TRANSFER-CORR2 | `blocked` | F3B2 transfer diagnostic technical correction successor r3 | [F3B2 transfer diagnostic technical correction successor r3](TF00_F3B2_TRANSFER_TECHNICAL_CORRECTION_R3.md) | r3 namespace 的 7 个静态文件、30 项离线测试、verifier CLI、内存编译、exact-tree/no-Git、文本边界、record absent 与 `git diff --check` 均通过；独立 exact review=`0 blocker / 1 major / 0 minor`：normal cleanup 期间信号到达时使用过期 `interrupted_or_expired` 快照，未切换到 emergency cleanup，可能留下 lifecycle root。r3 保持 immutable rejected history，不得原位修复或运行；未访问网络、retry、acquisition 或生成 failure record。 |
+| TF00-F3B2-TRANSFER-CORR3 | `accepted` | F3B2 transfer diagnostic technical correction successor r4 | [F3B2 transfer diagnostic technical correction successor r4](TF00_F3B2_TRANSFER_TECHNICAL_CORRECTION_R4.md) | 针对 r3 唯一 Major 建立 distinct successor；计划与 candidate independent exact review 均=`0 blocker / 0 major / 0 minor`。r4 namespace 的 7 个静态文件、34 项离线测试、verifier CLI、内存编译、exact-tree/no-Git、文本边界、record absent 与 `git diff --check` 已通过。唯一 owner-authorized bounded invocation 以 exit code `2` fail closed；无 failure record/observation，cleanup 与残留检查闭合，无法形成 phase attribution。授权已耗尽，不得 retry、消费或派发 F3B3；static acceptance 不提升 F3B2。 |
+| TF00-F3B2-TRANSFER-NORECORD-S | `accepted` | F3B2 transfer diagnostic `exit code 2 + no record` 的只读终止归因能力评估 | [F3B2 transfer diagnostic no-record exit successor](TF00_F3B2_TRANSFER_NO_RECORD_EXIT_SUCCESSOR.md) | 首轮 independent review=`0 blocker / 0 major / 1 minor`：`install_signal_handlers()`/partial rollback 与 pre-`try/finally` signal boundary 未显式纳入矩阵；修正后 re-review=`0 blocker / 0 major / 0 minor`。只读 assessment 已闭合；不创建 technical candidate，不授权 retry/acquisition/F3B3，F3B2 继续 blocked。 |
+| TF00-F3B2-TRANSFER-NORECORD-D | `accepted` | F3B2 no-record terminal-reason envelope technical dispatch | [F3B2 transfer no-record terminal-reason technical dispatch](TF00_F3B2_TRANSFER_NO_RECORD_TECHNICAL_DISPATCH.md) | 首轮 plan review=`1 blocker / 2 major / 0 minor`，修正后 re-review=`0/0/0`，dispatch 已接受。r1 的 7 个 static files、26 tests 与静态检查通过，但 candidate audit 发现 signal、verifier Digest、descriptor、CLI、partial lifecycle、parent pin 与 replacement-race 七项缺口；r1 保持 immutable rejected history，不得运行。 |
+| TF00-F3B2-TRANSFER-NORECORD-D-PUB-CORR | `accepted` | F3B2 no-record publication ordering dispatch successor | [F3B2 no-record publication-order dispatch successor](TF00_F3B2_TRANSFER_NO_RECORD_PUBLICATION_ORDER_DISPATCH_SUCCESSOR.md) | exact bytes/source identity precommit verification + atomic no-replace last commit；首轮 review=`0/0/1` 的 current-writer wording 已修正，exact re-review=`0 blocker / 0 major / 0 minor`。只授权 r4 更新输入并重新 plan review。 |
+| TF00-F3B2-TRANSFER-NORECORD-CORR | `blocked` | F3B2 no-record terminal-reason successor r2（signal/provenance/ownership fail-closed correction） | [F3B2 transfer no-record successor r2](TF00_F3B2_TRANSFER_NO_RECORD_SIGNAL_ORDER_SUCCESSOR.md) | plan review=`0 blocker / 0 major / 0 minor`；r2 immutable candidate 的 publication deadline rollback、final unmask rollback 与 descriptor-close/tree-cleanup handoff 仍有 residue 风险，且 inherited offline matrix 证据不完整；r2 保持 rejected history，不得原位修复或运行。 |
+| TF00-F3B2-TRANSFER-NORECORD-PUB-CORR | `blocked` | F3B2 no-record successor r3（publication deadline、cleanup handoff 与完整 offline matrix） | [F3B2 transfer no-record publication and coverage successor r3](TF00_F3B2_TRANSFER_NO_RECORD_PUBLICATION_SUCCESSOR.md) | plan review=`0 blocker / 0 major / 0 minor`，但 immutable r3 candidate review=`2 blocker / 2 major / 0 minor`：setup rollback 可删除 replacement foreign directory，Darwin default publication/final rollback 可留下有效 marker，signal latch/mask 有遗漏窗口，60-test matrix 不完整。r3 保持 immutable rejected history，不得原位修复或运行。 |
+| TF00-F3B2-TRANSFER-NORECORD-ID-CORR | `blocked` | F3B2 no-record successor r4（identity removal capability、publication state、signal latch 与完整矩阵） | [F3B2 transfer no-record identity and publication successor r4](TF00_F3B2_TRANSFER_NO_RECORD_IDENTITY_PUBLICATION_SUCCESSOR.md) | plan re-review=`0/0/0`；七文件 candidate、82 tests 与静态验证完成，但 frozen-manifest pre-review=`1/2/0`：setup ownership acquisition、synthetic primitive evidence、matrix completeness。r4 immutable rejected；无 candidate Commit/formal acceptance review。 |
+| TF00-F3B2-TRANSFER-NORECORD-OWN-CORR | `blocked` | F3B2 no-record successor r5（atomic create-and-pin ownership、capability evidence boundary、完整矩阵） | [F3B2 transfer no-record ownership creation successor r5](TF00_F3B2_TRANSFER_NO_RECORD_OWNERSHIP_CREATION_SUCCESSOR.md) | plan review=`0/0/0`、七文件 frozen manifest、95/95 tests 与静态验证闭合；formal exact-Commit review=`0/1/0`，helper no-trace 被更早 gate 掩盖且 unexpected main result 缺实际分支测试。r5 immutable rejected，runtime 未授权。 |
+| TF00-F3B2-TRANSFER-NORECORD-MATRIX-CORR | `blocked` | F3B2 no-record successor r6（helper no-trace 与 unexpected-main-result 可归因矩阵） | [F3B2 transfer no-record matrix completeness successor r6](TF00_F3B2_TRANSFER_NO_RECORD_MATRIX_COMPLETENESS_SUCCESSOR.md) | plan review=`0/0/0`；七文件与 96/96 tests 闭合，但 pre-Commit frozen-manifest audit=`0/1/0`：当前树动态 Digest 不能证明冻结身份，无 Git `README.md` 漂移仍验证成功。r6 无 candidate Commit且 immutable rejected；runtime 未授权。 |
+| TF00-F3B2-TRANSFER-NORECORD-FREEZE-CORR | `blocked` | F3B2 no-record successor r7（非循环 frozen-manifest authority 与 no-Git 单文件漂移矩阵） | [F3B2 transfer no-record frozen-manifest authority successor r7](TF00_F3B2_TRANSFER_NO_RECORD_FROZEN_MANIFEST_AUTHORITY_SUCCESSOR.md) | 七文件+外部 manifest 与 recorded 103/103 static result 已冻结；此前 live reviews 均=`TARGET INVALID`，无独立 formal candidate verdict。current-state `2/5/0` review 独立确认其技术风险但不回填历史 verdict。r7 frozen unaccepted，无 Commit/runtime 授权。 |
+| TF00-F3B2-TRANSFER-NORECORD-PRELOAD-CORR | `blocked` | F3B2 no-record successor r8（独立 pre-load bootstrap、pinned bytes 与 descriptor-relative no-follow traversal） | [F3B2 transfer no-record pre-load authority successor r8](TF00_F3B2_TRANSFER_NO_RECORD_PRELOAD_AUTHORITY_SUCCESSOR.md) | 九技术路径绕过有效 plan review 与 owner authorization；formal exact current-state review=`2/5/0`。r8 immutable rejected，无 candidate Commit，不得原位修复/测试/提交。 |
+| TF00-F3B2-TRANSFER-NORECORD-PC-CONSOLIDATE | `accepted` | review provenance 修正与 r6-r8 rejected evidence consolidation | [Review provenance and rejected-asset consolidation](TF00_F3B2_TRANSFER_NO_RECORD_REVIEW_PROVENANCE_REJECTED_ASSET_CONSOLIDATION.md) | plan review=`0/0/0`；owner-authorized local 31-path Commit `f9a2f99f68ce7b7930627209c8c951865e5cf8d6` 的 exact-Commit review=`0/0/0`，clean three trees 已闭合。仅为 Repository retention；r6-r8 仍 rejected/unaccepted，未授权 r9、runtime 或 external action。 |
+| TF00-F3B2-TRANSFER-NORECORD-PRELOAD-R9 | `accepted` | F3B2 no-record pre-load authority successor r9 plan | [F3B2 no-record pre-load authority successor r9](TF00_F3B2_TRANSFER_NO_RECORD_PRELOAD_AUTHORITY_SUCCESSOR_R9.md) | 首轮 independent exact plan review=`0 blocker / 3 major / 0 minor`；corrected exact plan re-review=`0 blocker / 0 major / 0 minor`；owner-authorized local correction delivery 的 exact-Commit review=`0/0/0`。该 plan 接受时十路径均不存在；旧 launcher 路径现保存 frozen rejected r10 source。当前没有 accepted active launcher：r10/r11 technical sources、r12 source/harness、r18 source/harness 及 r13-r17、r19-r25 plans 均 rejected；r9/r10/r11 是 accepted historical ProjectControl plans，r18/r26 是 accepted ProjectControl predecessors，r30 是该链的 accepted ProjectControl successor。该 acceptance 不授权 technical writer、runtime、network、acquisition、retry、F3B3。 |
+| TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R10 | `accepted` | F3B2 no-record caller launcher source authority successor r10 | [F3B2 no-record caller launcher source successor r10](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_SOURCE_SUCCESSOR_R10.md) | 首轮 independent exact plan review=`0 blocker / 1 major / 0 minor`：同字节 launcher 执行证据与“禁止执行 launcher”约束矛盾；复核又发现 source 最大字节数/读取上限及 source-side 安全认证协议未定义。修正后 exact plan re-review=`0/0/0`，owner-authorized local Commit `3aa69326ef3fc6c65c9de32bcfe93d62e9ea33c5` 的 exact-Commit review=`0/0/0`；修正冻结 256 KiB source、64 KiB 单次读取、有限 read/EOF 预算、source descriptor/no-follow/fstat 认证及受控离线 synthetic harness（fake bootstrap、不加载真实 candidate、不联网）。该 acceptance 仅覆盖 ProjectControl 计划，不创建 launcher 或 r9 technical files，不授权 source writer、runtime、network、acquisition、retry、F3B3。 |
+| TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R11 | `accepted` | F3B2 no-record caller launcher external-auth/capability successor r11 | [F3B2 no-record caller launcher capability successor r11](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_CAPABILITY_SUCCESSOR_R11.md) | r10 source reviews=`1/3/0`、`0/4/0`；r11 首轮 exact plan reviews=`2/3/1`、`2/4/0`，修正后两份 corrected exact re-reviews=`0/0/0`；owner-authorized local plan Commit `6867a99c5bd3a047f23f9561a29266c4e9723879` 的 exact-Commit review=`0/0/0`。r11 规范替换 r9 launcher、child-side exact-object re-auth、reviewed-code/audit boundary及 deadline/IPC/output matrix 均已记录；该 acceptance 仅覆盖 ProjectControl，不授权 source writer、source/technical Commit、runtime、network、acquisition、retry、F3B3。 |
+| TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R12 | `blocked` | F3B2 no-record caller launcher capability successor r12（immutable rejected source+harness） | [F3B2 no-record caller launcher capability successor r12](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_CAPABILITY_SUCCESSOR_R12.md) | r12 plan review=`0/0/0`；owner-authorized source+harness 完成静态冻结且未执行，exact review=`3 blocker / 4 major / 0 minor`。Python callback 可泄露/rearm driver capability，process group 可在 leader 退出后存活，close ledger 可伪闭合；deadline、traceback/redaction 与 cleanup-result 也未闭合。r12 immutable rejected，不得原位修复、执行或提交为 accepted source。 |
+| TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R13 | `blocked` | F3B2 no-record caller launcher reviewed-code supervision successor r13（immutable rejected plan） | [F3B2 no-record caller launcher reviewed-code supervision successor r13](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_REVIEWED_CODE_SUPERVISION_SUCCESSOR_R13.md) | Exact plan review=`2 blocker / 3 major / 1 minor`：group-absence-before-reap 不可满足；manifest authority/order 未规范替换 r9 且完整 binding 前可 compile；authorization matrix、active-launcher 状态、显式 Deviation/Remaining risks 与日期不完整。r13 immutable rejected，不得原位修复或授权 source。 |
+| TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R14 | `blocked` | F3B2 no-record caller launcher manifest authority and reap-order successor r14（immutable rejected plan） | [F3B2 no-record caller launcher manifest authority and reap-order successor r14](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_MANIFEST_AUTHORITY_REAP_ORDER_SUCCESSOR_R14.md) | Exact plan review=`2 blocker / 0 major / 0 minor`：inherited SIGCHLD auto-reap、handler 或 competing wait 可先丢失 PID/PGID anchor，随后信号可能命中复用 group；r14 又引用 rejected r13 matrix，重新引入 group-absence-before-reap 矛盾。r14 immutable rejected，不得原位修复或授权 source。 |
+| TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R15 | `blocked` | F3B2 no-record caller launcher exclusive reaper and complete-matrix successor r15（immutable rejected plan） | [F3B2 no-record caller launcher exclusive reaper and complete-matrix successor r15](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_EXCLUSIVE_REAPER_COMPLETE_MATRIX_SUCCESSOR_R15.md) | Exact plan review=`0 blocker / 1 major / 0 minor`：fresh supervisor harness 没有 independently frozen external Digest 和 same-authenticated-byte execution binding；stale/replaced harness 可先控制 SIGCHLD/wait/signal/gates/evidence。r15 immutable rejected，不得原位修复或授权 source。 |
+| TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R16 | `blocked` | F3B2 no-record caller launcher exact-harness execution successor r16（immutable rejected plan/Commit） | [F3B2 no-record caller launcher exact-harness execution successor r16](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_EXACT_HARNESS_EXECUTION_SUCCESSOR_R16.md) | Exact four-file plan review=`0 blocker / 0 major / 0 minor`；其 local four-path candidate Commit exact review=`0 blocker / 1 major / 0 minor`：当前索引引用 r13-r15 plans，但三文件不在 Commit tree，no-Git projection 丢失链接与声明输入。r16 immutable rejected，不得 amend、原位修复或授权 source。 |
+| TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R17 | `blocked` | F3B2 no-record caller launcher commit-tree completeness successor r17（immutable rejected plan） | [F3B2 no-record caller launcher commit-tree completeness successor r17](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_COMMIT_TREE_COMPLETENESS_SUCCESSOR_R17.md) | Exact four-file plan review=`0 blocker / 1 major / 0 minor`：R9 current dependency 仍称 r16 是待审 candidate，与同表 r16 blocked/r17 in_progress 冲突，当前状态不可唯一判断。r17 immutable rejected，不得原位修复、提交或授权 source。 |
+| TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R18 | `accepted` | F3B2 no-record caller launcher current-state and commit-tree completeness successor r18 | [F3B2 no-record caller launcher current-state and commit-tree completeness successor r18](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_CURRENT_STATE_COMMIT_TREE_COMPLETENESS_SUCCESSOR_R18.md) | ProjectControl plan/Commit reviews=`0/0/0`；later source `0d0fe062...f46f86` + task-local harness `a691f5f1...034660` exact review=`3 blocker / 4 major / 0 minor`：sentinel/PID ownership、post-fork child、result credit、first-gate cleanup、descriptor ledger、child schema 与 audit deny 均未闭合。ProjectControl plan 保持 accepted，技术 pair immutable rejected；不得原位修复、执行或提交为 accepted source。 |
+| TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R19 | `blocked` | F3B2 no-record caller launcher lifecycle/result/child-boundary successor r19（immutable rejected plan） | [F3B2 no-record caller launcher lifecycle, result and child-boundary successor r19](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_LIFECYCLE_RESULT_CHILD_BOUNDARY_SUCCESSOR_R19.md) | Exact four-path plan review=`0 blocker / 3 major / 0 minor`：缺少 parent-to-child anchor release barrier；`anchor_unknown` 错误合并 group-signal uncertainty 与仍安全的 exact-child reap right；继承的 r18 matrix 仍要求 `r18 alone` current，与 r19 current assertion 冲突。r19 immutable rejected，不得原位修复、提交或授权 source。 |
+| TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R20 | `blocked` | F3B2 no-record caller launcher anchor/reaper/matrix successor r20（immutable rejected plan） | [F3B2 no-record caller launcher anchor, reaper and matrix successor r20](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_ANCHOR_REAPER_MATRIX_SUCCESSOR_R20.md) | Exact four-path plan review=`0 blocker / 1 major / 0 minor`：`capability-unavailable` 的 exit-zero primary-gate allowlist 未封闭枚举，harness 无法排除普通 failure 被归类为成功。r20 immutable rejected，不得原位修复、提交或授权 source。 |
+| TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R21 | `blocked` | F3B2 no-record caller launcher closed failure-credit successor r21（immutable rejected plan） | [F3B2 no-record caller launcher closed failure-credit successor r21](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_CLOSED_FAILURE_CREDIT_SUCCESSOR_R21.md) | Exact four-path plan review=`1 blocker / 0 major / 0 minor`：TERM success 后允许 pre-reap drain=`absent` 关闭 KILL latch 并跳过 group KILL，违反 accepted r18 的 intact-anchor mandatory KILL 次序。r21 immutable rejected，不得原位修复、提交或授权 source。 |
+| TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R22 | `blocked` | F3B2 no-record caller launcher mandatory-KILL successor r22（immutable rejected plan） | [F3B2 no-record caller launcher mandatory-KILL successor r22](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_MANDATORY_KILL_SUCCESSOR_R22.md) | Exact four-path plan review=`0 blocker / 1 major / 0 minor`：TERM `ESRCH` 只关闭 group latches 并进入 reap，未保留 non-clean anchor/exit-2 cleanup outcome，后续 absent probe 可能错误恢复 success。r22 immutable rejected，不得原位修复、提交或授权 source。 |
+| TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R23 | `blocked` | F3B2 no-record caller launcher signal-error fail-closed successor r23（immutable rejected plan） | [F3B2 no-record caller launcher signal-error fail-closed successor r23](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_SIGNAL_ERROR_FAIL_CLOSED_SUCCESSOR_R23.md) | Exact four-path ProjectControl plan review=`0 blocker / 1 major / 0 minor`：R9/current dependency prose 未区分 accepted r9/r10/r11 ProjectControl plans 与 rejected r10/r11 technical sources、r12 source/harness、r18 source/harness 及后续 rejected plans，导致 no-Git reader 无法唯一判断 current dependency。r23 immutable rejected，不得原位修复、提交或授权 source。 |
+| TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R24 | `blocked` | F3B2 no-record caller launcher plan-artifact-state successor r24（immutable rejected plan） | [F3B2 no-record caller launcher plan-artifact-state successor r24](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_PLAN_ARTIFACT_STATE_SUCCESSOR_R24.md) | Exact four-path ProjectControl plan review=`0 blocker / 0 major / 1 minor`：r18 harness review provenance 被描述为非 reusable `r23 trust root`，但 rejected r23 未定义 trust root。r24 immutable rejected，不得原位修复、提交或授权 source。 |
+| TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R25 | `blocked` | F3B2 no-record caller launcher trust-root wording successor r25（immutable rejected plan） | [F3B2 no-record caller launcher trust-root wording successor r25](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_TRUST_ROOT_WORDING_SUCCESSOR_R25.md) | Exact plan review 与十一文件 candidate review 均=`0/0/0`，但 closeout exact-Commit review=`0 blocker / 0 major / 1 minor`：Repository matrix 把已创建、已审查且在 Validation 中 closed 的十一文件 candidate 仍称为 future，错误暗示第二个 future candidate。r25 整体 immutable rejected，不得原位修复、提交或授权 source。 |
+| TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R26 | `accepted` | F3B2 no-record caller launcher candidate-phase state successor r26 | [F3B2 no-record caller launcher candidate-phase state successor r26](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_CANDIDATE_PHASE_STATE_SUCCESSOR_R26.md) | Exact plan review 与四路径 candidate exact-Commit review 均=`0/0/0`。r26 从 accepted r18 独立重述 correction，以 timeless `plan_review` / `candidate_commit` / `accepted_closeout` 矩阵区分精确四路径 writable delta 与 complete-tree preservation；r19-r25 plans 与 r18 source 保持 immutable rejected。r26 acceptance 以本 closeout exact-Commit review=`0/0/0` 为必要条件，且仅覆盖 ProjectControl；不授权 r26 source/harness、compile/import/invoke、tests、runtime、network、acquisition、retry 或 F3B3。 |
+| TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R28 | `blocked` | F3B2 no-record caller launcher trusted-result、signal-receipt 与 provenance successor r28（immutable rejected） | [F3B2 no-record caller launcher trusted-result, signal-receipt and provenance successor r28](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_TRUSTED_RESULT_SIGNAL_RECEIPT_PROVENANCE_SUCCESSOR_R28.md) | Exact plan 与 candidate exact-Commit reviews 均=`0/0/0`，但 closeout exact-Commit review=`0 blocker / 1 major / 0 minor`：TF00 主计划标题仍为 `in progress`，与另外三份 current reader 的条件式 `accepted` 冲突并命中 `mixed phase status` 停止条件。r28 整体 immutable rejected，不得原位修复、提交或授权 source。 |
+| TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R29 | `blocked` | F3B2 no-record caller launcher current-reader phase consistency successor r29（immutable rejected） | [F3B2 no-record caller launcher current-reader phase consistency successor r29](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_CURRENT_READER_PHASE_CONSISTENCY_SUCCESSOR_R29.md) | Exact plan review=`0/0/0`，但 candidate exact-Commit review=`0 blocker / 1 major / 0 minor`：r29 顶部及三个外部 reader 已进入 `candidate_commit`，本体 current-state 与 provenance 段仍称 `plan_review`，命中自身 mixed-phase stop condition。r29 整体 immutable rejected，不得原位修复、amend、closeout 或授权 source。 |
+| TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R30 | `accepted` | F3B2 no-record caller launcher current-phase self-description successor r30 | [F3B2 no-record caller launcher current-phase self-description successor r30](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_CURRENT_PHASE_SELF_DESCRIPTION_SUCCESSOR_R30.md) | r30 ProjectControl plan、candidate 与 closeout exact reviews 均=`0/0/0`，因此 ProjectControl 保持 accepted。Later source `52cdca6d...93604` 与 task-local harness `4c1f1865...f1f7` formal exact static review=`0/2/0`：完整 material set 缺 bootstrap/manifest/七成员，first-gate/cleanup schema 未闭合；focused audit 同为 `0/2/0` 并指出 ordinary-success no-output 缺项及 eight-way AND 的 `PURE_MODEL` 过度声明。Technical pair immutable rejected，不得原位修复、执行、测试、暂存或提交为 accepted source。 |
+| TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R41 | `blocked` | F3B2 no-record caller launcher startup-gate and acknowledgement closure successor r41（immutable rejected） | — | Independent exact-plan review=`2 blocker / 1 major / 0 minor`：spawn 所需 pipes/task-root 排在 supervisor-only acquisitions 之后，supplied harness 内 digest 可在 caller receipt 前解锁内部访问，且完整 closed result 对自身 pipe 02 形成时序自引用。r41 整体 rejected，不得原位修复、stage、Commit 或授权 source；其文件是 untracked review provenance，无 link/presence requirement。 |
+| TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R42 | `blocked` | F3B2 no-record caller launcher spawn、release 与 finalization closure successor r42（immutable rejected） | — | Independent exact-plan review=`1 blocker / 2 major / 0 minor`：一个遗留段落把 repository units 27..34 同时置于 gate 前后；closed provisional schema 未携带 result binding 所需的 supervisor pipe-02 receipt；pipe 03 在同一 provisional-success fiber 被赋予两个不同 protocol enum。r42 整体 rejected，不得原位修复、stage、Commit 或授权 source；其文件是 untracked review provenance，无 link/presence requirement。 |
+| TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R43 | `blocked` | F3B2 no-record caller launcher spawn、release 与 finalization closure successor r43（immutable rejected） | — | Independent exact-plan review=`2 blocker / 2 major / 0 minor`：pipe-02 release 未携 caller unit-0..26 evidence 与 external 21-slot schedule；single monotonic boundary/cutoffs 未在 supervisor 首次需要前跨 exec；pathname exec 未绑定 authenticated descriptor；fixed-success release schema 与 invalid/false negative fibers 冲突。r43 整体 rejected，不得原位修复、stage、Commit 或授权 source；其文件是 untracked review provenance，无 link/presence requirement。 |
+| TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R44 | `blocked` | F3B2 no-record caller launcher descriptor-exec 与 authority-envelope successor r44（immutable rejected） | — | Independent exact-plan review=`3 blocker / 2 major / 0 minor`：pre-source failure 可错误形成 public result；descriptor-exec/ack/startup record 缺 kernel-loaded-image receipt；caller global descriptor/pipe projection 越过观察权；208-row deadline 漏 image-capability cutpoint；E02 使用未定义 effect。Reviewer 曾创建后删除 `/tmp/veronica-r44-noindex-check.out`；repository/index 未变，但违反 r44 no-temp-side-effect stop condition，因此 review 非完全 process-compliant。五项 finding 与流程偏差分别独立拒绝 r44；不得原位修复、stage、Commit 或授权 source，且无 link/presence requirement。 |
+| TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R45 | `blocked` | F3B2 no-record caller launcher pre-source result 与 kernel-image successor r45（immutable rejected） | — | Independent exact-plan review=`0 blocker / 1 major / 0 minor`：唯一 caller projection 冻结于 `release-presend`，但 supervisor 在 `result-presend` 无更新 caller receipt 时仍声称 caller-owned pipe-03 read endpoint 当前 open，并据此构造 global descriptor/pipe state 与 provisional success。Caller-final validation 可阻止 false public success，但 provisional schema 本身不可证明。r45 整体 rejected，不得原位修复、stage、Commit 或授权 source；其文件是 untracked review provenance，无 link/presence requirement。 |
+| TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R46 | `blocked` | F3B2 no-record caller launcher caller-presend endpoint authority successor r46（immutable rejected） | — | Independent exact-plan review=`0 blocker / 1 major / 0 minor`：r46 将 pipe-03 write readiness 与其他所有 descriptor/pipe cleanup settled 绑定，导致任一 post-source `close_unknown` 都无法形成合法 provisional transport，`cleanup-only` 与 `primary-plus-cleanup` failure 因而不可表示。r46 整体 rejected，不得原位修复、stage、Commit 或授权 source；其文件是 untracked review provenance，无 link/presence requirement。 |
+| TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R47 | `blocked` | F3B2 no-record caller launcher result-transport 与 cleanup-separation successor r47（immutable rejected） | — | Independent exact-plan review=`0 blocker / 1 major / 0 minor`：r47 只有四个 semantic public-result fibers，没有 exact ordered public record/完整 field types，non-cleanup `primary` 未绑定 accepted r26 的 exact code，private `output_count`/`residue_count` 也缺 type/range 与 failure-fiber constraints。r47 整体 rejected，不得原位修复、stage、Commit 或授权 source；其文件是 untracked review provenance，无 link/presence requirement。 |
+| TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R48 | `accepted` | F3B2 no-record caller launcher public-result schema closure successor r48 | [F3B2 no-record caller launcher public-result schema closure successor r48](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_PUBLIC_RESULT_SCHEMA_CLOSURE_SUCCESSOR_R48.md) | r48 accepted closeout tuple 是 `{r48, accepted, accepted_closeout, four-path-closeout-ProjectControl}`；plan、candidate exact-Commit 与 closeout exact-Commit reviews 均=`0 blocker / 0 major / 0 minor`。r48 是 current accepted predecessor，但无 active Repository phase 或剩余授权。它保留 pipe-03 transport/cleanup separation，并定义 exact ordered `CallerFinalResult`、完整 field domains 与四-fiber规则；当前 accepted inputs 仍无 image/audit/same-UID binding capability，故普通成功不可达。当前无 accepted active launcher/source/harness；未授权 Python、tests、network、runtime、retry或F3B3。 |
+| TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R49 | `blocked` | F3B2 no-record caller launcher pre-source capability assessment successor r49（immutable rejected plan） | [F3B2 no-record caller launcher pre-source capability assessment successor r49](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_PRESOURCE_CAPABILITY_ASSESSMENT_SUCCESSOR_R49.md) | Independent exact-plan review=`0 blocker / 4 major / 0 minor`：external readers 同时声明 r48/r49 为当前唯一；四项 bundle 漏 interpreter audit 与 same-UID blockers；后续 phases 无 exact tuples/authority/content-first gates；finite inventory 无 reproducible discovery/exhaustion且可错误解锁 custom。r49 整体 rejected，不得原位修改；其 frozen bytes 继续由 r55 candidate 按 hash 保留为 review evidence。 |
+| TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R50 | `blocked` | F3B2 no-record caller launcher complete capability assessment successor r50（immutable rejected plan） | [F3B2 no-record caller launcher complete capability assessment successor r50](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_COMPLETE_CAPABILITY_ASSESSMENT_SUCCESSOR_R50.md) | Independent exact-plan review=`1 blocker / 4 major / 0 minor`：source absolute deadline 自引用；phase 数量冲突；TargetReadEnvelope 无调用/output bounds 和独立 receipts；source discovery 顺序不确定；accepted transition 先于 owner closeout authorization。r50 整体 rejected，不得原位修改；其 frozen bytes 继续由 r55 candidate 按 hash 保留为 review evidence。 |
+| TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R51 | `blocked` | F3B2 no-record caller launcher deterministic capability assessment successor r51（immutable rejected plan） | [F3B2 no-record caller launcher deterministic capability assessment successor r51](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_DETERMINISTIC_CAPABILITY_ASSESSMENT_SUCCESSOR_R51.md) | Independent exact-plan review=`0 blocker / 4 major / 0 minor`：P5 无 retained evidence bytes/extraction binding；source timeout receipts 无 timing/quiescence proof；K1 exact composition 未在 reads 前冻结；candidate/K4/dependency/overall decision reduction 不闭合。r51 整体 rejected，不得原位修改；其 frozen bytes 继续由 r55 candidate 按 hash 保留为 review evidence。 |
+| TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R52 | `blocked` | F3B2 no-record caller launcher auditable capability assessment successor r52（immutable rejected plan） | [F3B2 no-record caller launcher auditable capability assessment successor r52](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_AUDITABLE_CAPABILITY_ASSESSMENT_SUCCESSOR_R52.md) | Independent exact-plan review=`2 blocker / 3 major / 0 minor`：freeze Digest self-reference；failure cleanup 无 bounded cutoff；target environment Digest 未定义；claim 可事后选 rule/all-neutral pass；claim/maturity/cardinality domains 不闭合。r52 整体 rejected，不得原位修改；其 frozen bytes 继续由 r55 candidate 按 hash 保留。 |
+| TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R53 | `blocked` | F3B2 no-record caller launcher total capability assessment successor r53（immutable rejected plan） | [F3B2 no-record caller launcher total capability assessment successor r53](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_TOTAL_CAPABILITY_ASSESSMENT_SUCCESSOR_R53.md) | Independent exact-plan review=`0 blocker / 2 major / 0 minor`：target stdout/stderr 无 EOF/completeness terminal，exit-0 可接受 captured prefix；CandidateAssessment metadata 与 45 ClaimRecords 无严格 typed equality，transitive preference count 不唯一。r53 整体 rejected，不得原位修改；其 frozen bytes 继续由 r55 candidate 按 hash 保留。 |
+| TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R54 | `blocked` | F3B2 no-record caller launcher closed-projection capability assessment successor r54（controller prerequisite unavailable） | [F3B2 no-record caller launcher closed-projection capability assessment successor r54](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_CLOSED_PROJECTION_CAPABILITY_ASSESSMENT_SUCCESSOR_R54.md) | P0 independent exact-plan review=`0 blocker / 0 major / 0 minor`，但 P1 无 compliant controller：当前 command interface、accepted F1 probe 与 rejected launchers 都不能提供 R54 要求的 separate EOF/PID/cleanup receipts。R54 frozen bytes 保持不变，不得伪造 envelope 或进入 P2。 |
+| TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R55 | `blocked` | F3B2 no-record caller launcher target-reader controller bootstrap successor r55（immutable rejected plan） | [F3B2 no-record caller launcher target-reader controller bootstrap successor r55](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_TARGET_READER_CONTROLLER_BOOTSTRAP_SUCCESSOR_R55.md) | Independent exact-plan review=`2 blocker / 4 major / 0 minor`：spawn 没有 pre-armed ownership/signal/bounded launch closure；leader reap 后 group mutation 有 PGID reuse 风险；成熟候选比较不足；env/argv/envelope bounds 不闭合；payload schema 不完整；outer interface 无 EOF，self-frame 不能排除 hidden suffix。R55 整体 rejected，不得原位修改；四个 technical paths 未创建，未运行 Python/tests/process。R55 closeout 时无 active successor；随后由 R56 接续。 |
+| TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R56 | `blocked` | F3B2 no-record caller launcher persistent-supervisor authority assessment successor r56（immutable rejected plan） | [F3B2 no-record caller launcher persistent-supervisor authority assessment successor r56](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_PERSISTENT_SUPERVISOR_AUTHORITY_ASSESSMENT_SUCCESSOR_R56.md) | Independent exact-plan review=`0 blocker / 6 major / 0 minor`：non-exhaustive inventory可解锁custom；authority route无local-authority evidence/mapping且可绕过candidate-inherent fail；Contract/Application层级被合并；K1-K3 dependency acceptance未闭合；source timing与task-browser closure无可复核receipt。R56保持hash `54f20186537b165bc2390fb5b77b7bbc8095296d775d0c48da4cc48174604e6a`，P1从未执行。 |
+| TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R57 | `blocked` | F3B2 no-record caller launcher deterministic routing authority assessment successor r57（immutable rejected plan） | [F3B2 no-record caller launcher deterministic routing authority assessment successor r57](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_DETERMINISTIC_ROUTING_AUTHORITY_ASSESSMENT_SUCCESSOR_R57.md) | Independent exact-plan review=`0 blocker / 5 major / 0 minor`：AuthorityDelta无逐维quote binding/equality；receipt与SourceNote未绑定；CUA timeout分支不能构造完整receipt；P2无法验证writer自报调用；overall decision/rationale不total。R57保持hash `f05d8bf485fd1742e55cc2009ad16017d8a107ae847be1be11289cf958880667`，P1从未执行。 |
+| TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R58 | `blocked` | F3B2 no-record caller launcher independent-source-verified routing assessment successor r58（immutable rejected plan） | [F3B2 no-record caller launcher independent-source-verified routing assessment successor r58](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_INDEPENDENT_SOURCE_VERIFIED_ROUTING_ASSESSMENT_SUCCESSOR_R58.md) | Independent exact-plan review=`0 blocker / 4 major / 1 minor`：Field 16混用Blueprint authority与ProjectControl；truncated snapshot错误要求重算full hash；truncated note可支撑route-critical prerequisite；七组quote refs被无语义依据地强制pairwise disjoint；缺少明确Deviation记录。R58保持hash `fbdd90c95a4d1b0ad38cf798fab9407c52fa5086e1170a1faa9025c60848c564`，P1从未执行。 |
+| TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R59 | `blocked` | F3B2 no-record caller launcher architecture-authority-separated source assessment successor r59（immutable rejected plan） | [F3B2 no-record caller launcher architecture-authority-separated source assessment successor r59](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_ARCHITECTURE_AUTHORITY_SEPARATED_SOURCE_ASSESSMENT_SUCCESSOR_R59.md) | Independent exact-plan review=`0 blocker / 5 major / 0 minor`：node allowed classes与单值SourceNote冲突；历史accepted plans不能证明当前Contract/Application absence；quote未逐consumer绑定且unknown refs可绕过P2；architecture set遗漏canonical baseline/decisions。R59保持hash `09239aeaa6271b716b2f2937533d2d3c7ee24427811b7b60ec84c10b0f37e126`，P1从未执行。 |
+| TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R60 | `blocked` | F3B2 no-record caller launcher canonical-current-state-bound source assessment successor r60（P1 tool timeout） | [F3B2 no-record caller launcher canonical-current-state-bound source assessment successor r60](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_CANONICAL_CURRENT_STATE_BOUND_SOURCE_ASSESSMENT_SUCCESSOR_R60.md) | P0 exact-plan review=`0/0/0`；P1 local nodes1..11与external nodes12..15已读，node16 Python URL create命中15秒timeout并触发stop，nodes17..18未启动。遗留tab已精确匹配关闭且最终tab list为空；无完整notes/reduction/P2或capability/route结论。R60 frozen hash=`81d8e51dde692c7933558098d10ca9664a85d72480dcead9b7d374bedc22af0c`，不得在R60内retry。 |
+| TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R61 | `blocked` | F3B2 no-record caller launcher bounded-quote-capture source assessment successor r61（immutable rejected plan） | [F3B2 no-record caller launcher bounded-quote-capture source assessment successor r61](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_BOUNDED_QUOTE_CAPTURE_SOURCE_ASSESSMENT_SUCCESSOR_R61.md) | P0 exact-plan review=`0 blocker / 1 major / 0 minor`：未被 reduction 引用的 external quote 可逃逸 P2 同 URL 复读与 provenance 验证。R61 frozen hash=`a4bfb8dff8b749c9578a29847486ec6b503bf057a1a926fcd5c38711b106a6c6`，P1/P2 从未执行，不得原位修补。 |
+| TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R62 | `blocked` | F3B2 no-record caller launcher external-quote-liveness source assessment successor r62（P1 tab-binding failure） | [F3B2 no-record caller launcher external-quote-liveness source assessment successor r62](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_EXTERNAL_QUOTE_LIVENESS_SOURCE_ASSESSMENT_SUCCESSOR_R62.md) | P0 exact-plan review=`0/0/0`；P1 local nodes1..11已读，node12 create后因未声明变量丢失tab对象绑定，为关闭exact tab执行的`getTab`形成禁止的second snapshot。tab已关闭且final in-app list为空；nodes13..18未启动，无完整notes/reduction/P2。R62 frozen hash=`4e37b9730f9ab00ff2b9aec0f6ce37d966e7dbab8049cdae7380b868d70f84ea`，不得在R62内retry。 |
+| TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R63 | `blocked` | F3B2 no-record caller launcher persistent-tab-binding source assessment successor r63（P1 timeout；tab cleanup未证明） | [F3B2 no-record caller launcher persistent-tab-binding source assessment successor r63](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_PERSISTENT_TAB_BINDING_SOURCE_ASSESSMENT_SUCCESSOR_R63.md) | P0 exact-plan review=`0/0/0`；P1 local nodes1..11与external nodes12..15已读并direct close，node16 Python URL create命中30秒timeout，nodes17..18未启动。唯一允许的inventory因Mac锁定失败，故tab 11 closure与final tab list不可证明；无完整notes/reduction/P2或capability/route结论。R63 frozen hash=`c9f4ff8a92a670fa0c0033cae6d832e7adb230fd5586368d2b4d9ec1752d84a9`，不得在R63内cleanup/retry；R64 cleanup successor已在P0被拒绝。 |
+| TF00-F3B2-TRANSFER-NORECORD-LAUNCHER-R64 | `blocked` | F3B2 no-record caller launcher browser-tab cleanup recovery successor r64（immutable rejected plan） | [F3B2 no-record caller launcher browser-tab cleanup recovery successor r64](TF00_F3B2_TRANSFER_NO_RECORD_CALLER_LAUNCHER_BROWSER_TAB_CLEANUP_RECOVERY_SUCCESSOR_R64.md) | Independent exact-plan review=`1 blocker / 2 major / 0 minor`：可复用tab ID/URL未证明task ownership且getTab-to-close有TOCTOU；timeout create无terminal quiescence；blocked result/phase不闭合。R64未进入P1，未调用CUA/browser或关闭tab。Frozen hash=`7ca8a313dc4042f3fcd076a0951f4631ba5d55748c002306e1b914018bcf3324`；就R63/R64 browser-cleanup链而言，当前无active cleanup successor；可能遗留tab保持unknown，只允许owner人工UI处置或具备更强provider语义的distinct successor。 |
+| TF00-F4-READINESS | `blocked` | F4/T5 Provider replaceability maturity/materiality readiness | [F4 Provider replaceability readiness](TF00_F4_PROVIDER_REPLACEABILITY_READINESS.md) | `CurrentF4Readiness={f4-readiness, blocked, maturity_eligibility_unresolved, four-path-static-ProjectControl}; token=f4-readiness-maturity-unresolved-v1`。Corrected P0与P1 exact reviews均为两份`0/0/0`；P2 record-only closeout/self-check已闭合，closeout时无active writer，随后由`TF00-F4-MATURITY-MATERIALITY-RESOLUTION`接续。当前没有已锁定eligible mature provider pair；不授权F4 technical writer/candidate/dependency/execution、CUA/browser cleanup、T5 disposition/report、TF00 closeout或BP05 input。 |
+| TF00-F4-MATURITY-MATERIALITY-RESOLUTION | `blocked` | F4 actual-provider research qualification与pair materiality resolution（controller prerequisite unavailable） | [F4 Provider maturity and materiality resolution](TF00_F4_PROVIDER_MATURITY_MATERIALITY_RESOLUTION.md) | `CurrentF4MaturityMaterialityResolution={f4-maturity-materiality-resolution, blocked, source_controller_prerequisite_unavailable, four-path-static-ProjectControl}; token=f4-maturity-materiality-source-controller-prerequisite-unavailable-v1`。第十八版三份原始P0 reviews=`2/2/0`,`2/2/0`,`2/5/0`，有效去重=`3/7/0`；可调用controller/writer、monotonic raw receipt和generic wall-time supervision不能在doc-only Scope内补出，其他timeout/derivation/jq/cap/capacity/gate reducers也未闭合。P1/source access从未启动；第十八版immutable rejected，不得原位resume。 |
+| TF00-F4-SOURCE-RESEARCH-EXECUTION-PREREQUISITE | `blocked` | F4 source-research standard-workflow边界与execution prerequisite resolution | [F4 source-research execution prerequisite resolution](TF00_F4_SOURCE_RESEARCH_EXECUTION_PREREQUISITE.md) | `CurrentF4SourceResearchExecutionPrerequisite={f4-source-research-execution-prerequisite, blocked, delivery_plan_required, four-path-static-ProjectControl}; token=f4-source-research-execution-prerequisite-delivery-plan-required-v1`。Corrected P0 candidate的两份fresh exact reviews已各自=`0/0/0`，随后才进入P1。B01-B08均为`positive`，唯一result=`standard-workflow-candidate`；`record_revision=f4-standard-workflow-boundary-v1`，record SHA-256=`sha256:718e80d2661bcba465f75fd4b610baf8eab53d31e704bae16f967c15dabff2f1`；P1 candidate snapshot SHA-256=`sha256:dd93f205e2c16d288f72fac677ac3e03a4675fa7cc9c9f542f99f2293f8b980b`；`P1CandidateReviewState=passed; P1CandidateReviewCounts={slot1=0/0/0,slot2=0/0/0}; P1CandidateTerminalRoute=P2R`。P2R terminal canonical-plan SHA-256=`sha256:d92e03707b8d3e184f60a7737caa9e85df1b6a4a5e71c658b4e30fe83afdc4e5`；`terminal_bytes_independently_reviewed=false`。当前已停在blocked handoff；未创建technical path，未运行Python/tests/process，未访问source/network/CUA/browser。DeliveryPrecondition闭合前不是accepted input或source authority。 |
+| TF00-F4-SOURCE-RESEARCH-EXECUTION-PREREQUISITE-DELIVERY | `accepted` | F4 execution-prerequisite Commit-tree completeness 与 staged delivery | [F4 source-research execution prerequisite delivery](TF00_F4_SOURCE_RESEARCH_EXECUTION_PREREQUISITE_DELIVERY.md) | `CurrentF4SourceResearchExecutionPrerequisiteDelivery={f4-source-research-execution-prerequisite-delivery, accepted, accepted_closeout, four-path-closeout-ProjectControl}; token=f4-source-research-execution-prerequisite-delivery-accepted-v1`。`CandidateReviewState=passed; CandidateReviewCounts={slot1=0/0/0,slot2=0/0/0}; CloseoutPreparationAuthorization=granted; CloseoutPublicationAuthorization=granted; CloseoutReviewState=passed; CloseoutReviewCounts={slot1=0/0/0,slot2=0/0/0}; CloseoutSnapshotSHA256=sha256:252d043234dca4a77e63ae6eebc3d001aaf9cad1060940f02bb2cb6caf02db14; CloseoutPublicationState=effective-on-commit-and-self-check`。两份完整P3独立审查各自为0/0/0；P5准备候选并双审，不stage/Commit，P6仅按计划有限替换并在获授权提交及self-check成功后生效。19项preservation与既有输入保持不变；历史P1四文件原文未重新验证，snapshot重建不补齐该证据。不授权source/network/technical/runtime/T5/BP05。 |
+| TF00-F4-STANDARD-WORKFLOW-RESEARCH | `blocked` | F4标准受限workflow的Provider研究readiness计划 | [F4 standard-workflow Provider research](TF00_F4_STANDARD_WORKFLOW_RESEARCH.md) | `CurrentF4StandardWorkflowResearch={f4-standard-workflow-research, blocked, research_execution_blocked, four-path-static-ProjectControl}; token=f4-standard-workflow-research-research_execution_blocked-v1`。`ReadinessReviewState=passed; ReadinessReviewCounts={slot1=0/0/0,slot2=0/0/0}; DispatchReviewState=passed; DispatchReviewCounts={slot1=0/0/0,slot2=0/0/0}; HostPreflightState=blocked; ResearchDispatchState=not-ready; SourceReadAuthorization=not-granted; ResearchResult=not-issued`。`RecoveryReviewState=failed; RecoveryReviewCounts={slot1=0/1/0,slot2=0/1/0}; RecoveryCorrectionState=reviewed; RecoveryCorrectionReviewState=passed; RecoveryCorrectionReviewCounts={slot1=0/0/0,slot2=0/0/0}; RecoveryCleanupState=completed; RecoveryCleanupRecord=sha256:c35ae3ea7b26aaa126efc880d834afe4657793309d8873fead5e704e22fee52c; PreflightRestartState=blocked; PreflightObservationCount=2; PreflightStop=H-B; PreflightToolBindingState=not-issued; R3R3CorrectionState=rejected; R3R3ReviewState=failed; R3R3ReviewCounts={slot1=0/4/1,slot2=1/5/1}; R3R3EffectiveCounts=1/5/1; R3R4CorrectionState=rejected; R3R4ReviewState=failed; R3R4ReviewCounts={slot1=0/2/1,slot2=0/0/0}; R3R4EffectiveCounts=0/2/1; R3TerminalState=blocked-no-r3r5; QuarantinedResidueState=preserved-no-mutation; ActivePreflightParentState=absent`。owner-authorized restart中H-A为positive，H-B唯一调用为durable exit 70、空stdout与完整`PREFLIGHT_UNKNOWN\n` stderr；observations 1/2已exact reread。R3R3双审有效`1/5/1`并immutable rejected。R3R4双审分别为`0/2/1`与`0/0/0`，有效`0/2/1`；candidate immutable rejected，R3终止为`blocked-no-r3r5`。source未访问，无technical/Commit授权。 |
+| TF00-F4-CONTROLLER-ROUTE-DISPOSITION | `blocked` | F4已存成熟controller/supervisor路线处置 | [F4 controller route disposition](TF00_F4_CONTROLLER_ROUTE_DISPOSITION.md) | `CurrentF4ControllerRouteDisposition={f4-controller-route-disposition, blocked, plan_review_failed, four-path-static-ProjectControl}; token=f4-controller-route-disposition-plan-review-failed-v1`。`RouteInput=retire-custom-standard-workflow; PlanCandidateState=rejected; PlanReviewState=failed; PlanReviewCounts={slot1=0/5/0,slot2=1/3/0}; PlanReviewEffectiveCounts=1/4/0; ControllerInventoryState=not-started; AssessmentState=not-started; TerminalDecision=not-issued; RouteTerminalState=blocked-no-automatic-successor; SourceReadAuthorization=not-granted; ExecutionAuthorization=not-granted; NoAutomaticSuccessor=true`。该切片不是R3R5。D1双审分别为`0/5/0`与`1/3/0`，有效去重`1/4/0`；candidate immutable rejected，终止为`blocked-no-automatic-successor`，不进入D2且不自动新增步骤。未运行inventory/controller/source，且无technical/Commit授权。 |
+| TF00-F4-CONTROLLER-ROUTE-DISPOSITION-CORRECTION | `blocked` | F4 controller路线处置D1 finding correction | [F4 controller route disposition correction](TF00_F4_CONTROLLER_ROUTE_DISPOSITION_CORRECTION.md) | `CurrentF4ControllerRouteDispositionCorrection={f4-controller-route-disposition-correction, blocked, plan_review_failed, five-path-static-ProjectControl}; token=f4-controller-route-disposition-correction-plan-review-failed-v1`。`CorrectionInput=owner-explicit-resolution; PlanCandidateState=rejected; PlanReviewState=failed; PlanReviewCounts={slot1=1/4/1,slot2=1/3/2}; PlanReviewEffectiveCounts=2/6/2; InventoryState=not-started; AssessmentState=not-started; TerminalDecision=not-issued; RouteTerminalState=blocked-no-automatic-correction; SourceReadAuthorization=not-granted; ExecutionAuthorization=not-granted; NoAutomaticCorrection=true`。C1双审分别为`1/4/1`与`1/3/2`，有效去重`2/6/2`；candidate immutable rejected，终止为`blocked-no-automatic-correction`，不进入C2且不自动新增步骤。未运行inventory/controller/source/network，且无technical/Commit授权。 |
+| TF00-F4-CONTROLLER-ROUTE-DISPOSITION-CORRECTION-R2 | `blocked` | F4 controller路线处置第二版finding correction | [F4 controller route disposition correction R2](TF00_F4_CONTROLLER_ROUTE_DISPOSITION_CORRECTION_R2.md) | `CurrentF4ControllerRouteDispositionCorrectionR2={f4-controller-route-disposition-correction-r2, blocked, plan_review_failed, five-path-static-ProjectControl}; token=f4-controller-route-disposition-correction-r2-plan-review-failed-v1`。`CorrectionInput=owner-explicit-complete-four-steps; PlanCandidateState=rejected; PlanReviewState=failed; PlanReviewCounts={slot1=1/2/1,slot2=2/3/1}; PlanReviewEffectiveCounts=3/3/2; PlanReviewSnapshotSHA256=sha256:f52e20c0a1adb617d589f6bbf88c94b93180b5152039a611d640e97fbf8c191a; PlanReviewRecordSHA256=sha256:287110aa764ae8c52bac91d8bf08794c002c244ea605233a42afa9c71df3c5db; InventoryState=not-started; AssessmentState=not-started; TerminalDecision=not-issued; RouteTerminalState=blocked-no-automatic-correction; SourceReadAuthorization=not-granted; ExecutionAuthorization=not-granted; NoAutomaticCorrection=true`。P1双审分别为`1/2/1`与`2/3/1`，有效去重`3/3/2`；candidate immutable rejected，P2/P3取消且不自动新增步骤。P0 hash自检的`shasum`经Perl shebang间接启动被评估runtime；未运行controller/source/network。 |
+| TF00-F4-CONTROLLER-QUALIFICATION-PROFILE | `blocked` | F4 controller本地qualification语义与evidence boundary | [F4 controller qualification profile](TF00_F4_CONTROLLER_QUALIFICATION_PROFILE.md) | `CurrentF4ControllerQualificationProfile={f4-controller-qualification-profile, blocked, profile_review_failed, five-path-static-ProjectControl}; token=f4-controller-qualification-profile-review-failed-v1`。`ProfileInput=owner-explicit-authority-correction; ProfileCandidateState=rejected; ProfileReviewState=failed; ProfileReviewCounts={slot1=1/2/0,slot2=1/1/0}; ProfileReviewEffectiveCounts=1/3/0; ProfileReviewSnapshotSHA256=sha256:f948e57c5edf7bdc977da9879b48a8dd14f0157d9b8abda0fada524b0d930d33; InventoryState=not-authorized; TerminalDecision=not-issued; BlueprintChange=none; ContractChange=none; CandidateExecutionAuthorization=not-granted; NoAutomaticSuccessor=true`。Q1双审有效`1/3/0`：availability unknown reducer、全部evaluator identity、canonical JSON lexical rules与content digest未闭合；profile immutable rejected，不进入inventory且不自动新增步骤。 |
+| TF00-F4-CONTROLLER-QUALIFICATION-PROFILE-CORRECTION | `blocked` | F4 controller qualification profile Q1 finding correction | [F4 controller qualification profile correction](TF00_F4_CONTROLLER_QUALIFICATION_PROFILE_CORRECTION.md) | `CurrentF4ControllerQualificationProfileCorrection={f4-controller-qualification-profile-correction, blocked, profile_review_failed, five-path-static-ProjectControl}; token=f4-controller-qualification-profile-correction-review-failed-v1`。`ProfileCorrectionInput=owner-explicit-q1-resolution; ProfileCandidateState=rejected; ProfileReviewState=failed; ProfileReviewCounts={slot1=1/1/0,slot2=0/0/0}; ProfileReviewEffectiveCounts=1/1/0; ProfileReviewSnapshotSHA256=sha256:8159d809a52d58fa4b4213fddcf8765fd8815265f4d28dd29ca152d930d6ed64; InventoryState=not-authorized; TerminalDecision=not-issued; BlueprintChange=none; ContractChange=none; CandidateExecutionAuthorization=not-granted; NoAutomaticSuccessor=true`。C1双审有效`1/1/0`：accepted publication与no-Commit冲突，observer未排除shebang interpreter；candidate immutable rejected，不进入inventory且不自动新增步骤。 |
+| TF00-F4-CONTROLLER-QUALIFICATION-PROFILE-CORRECTION-R2 | `blocked` | F4 controller profile delivery/observer correction | [F4 controller qualification profile delivery and observer correction](TF00_F4_CONTROLLER_QUALIFICATION_PROFILE_CORRECTION_R2.md) | `CurrentF4ControllerQualificationProfileCorrectionR2={f4-controller-qualification-profile-correction-r2, blocked, profile_review_failed, five-path-static-ProjectControl}; token=f4-controller-qualification-profile-correction-r2-profile-review-failed-v1`。`ProfileCorrectionInput=owner-explicit-c1-resolution; ProfileCandidateState=rejected; ProfileReviewState=failed; ProfileReviewCounts={slot1=0/1/0,slot2=0/0/0}; ProfileReviewEffectiveCounts=0/1/0; ProfileReviewSnapshotSHA256=sha256:80fbc5829545645ca5229cbf16cc95261d3f684d3662db651815c55a6895fad6; InventoryState=not-authorized; TerminalDecision=not-issued; BlueprintChange=none; ContractChange=none; CandidateExecutionAuthorization=not-granted; NoAutomaticSuccessor=true`。R1双审有效`0/1/0`：observer magic check与pathname exec之间缺少对象绑定；candidate immutable rejected，不进入inventory且不自动新增步骤。 |
+| TF00-F4-CONTROLLER-QUALIFICATION-PROFILE-CORRECTION-R3 | `blocked` | F4 controller profile descriptor-binding correction | [F4 controller qualification profile descriptor-binding correction](TF00_F4_CONTROLLER_QUALIFICATION_PROFILE_CORRECTION_R3.md) | `CurrentF4ControllerQualificationProfileCorrectionR3={f4-controller-qualification-profile-correction-r3, blocked, profile_review_failed, five-path-static-ProjectControl}; token=f4-controller-qualification-profile-correction-r3-profile-review-failed-v1`。`ProfileCorrectionInput=owner-explicit-r1-resolution; ProfileCandidateState=rejected; ProfileReviewState=failed; ProfileReviewCounts={slot1=1/1/0,slot2=1/0/0}; ProfileReviewEffectiveCounts=2/1/0; ProfileReviewSnapshotSHA256=sha256:bc64ee7cf89b0a216a6c43e82f9e6d17cd534ca2cb26222701f2eb4a1491bd88; InventoryState=not-authorized; TerminalDecision=not-issued; BlueprintChange=none; ContractChange=none; CandidateExecutionAuthorization=not-granted; NoAutomaticSuccessor=true`。R1双审有效`2/1/0`：Bash fallback、macOS fdesc exec和open-object content drift未闭合；candidate immutable rejected，不进入inventory且不自动新增步骤。 |
+| TF00-F4-CONTROLLER-QUALIFICATION-PROFILE-CORRECTION-R4 | `blocked` | F4 controller profile evaluator trust-boundary correction | [F4 controller qualification profile evaluator trust-boundary correction](TF00_F4_CONTROLLER_QUALIFICATION_PROFILE_CORRECTION_R4.md) | `CurrentF4ControllerQualificationProfileCorrectionR4={f4-controller-qualification-profile-correction-r4, blocked, profile_review_failed, five-path-static-ProjectControl}; token=f4-controller-qualification-profile-correction-r4-profile-review-failed-v1`。`ProfileCorrectionInput=owner-explicit-r3-resolution; ProfileCandidateState=rejected; ProfileReviewState=failed; ProfileReviewCounts={slot1=0/1/0,slot2=0/2/0}; ProfileReviewEffectiveCounts=0/2/0; ProfileReviewSnapshotSHA256=sha256:791750bb296dc17f3e7db6fc7077c7a863c94e4ea479a5948cbee2902fc17097; InventoryState=not-authorized; TerminalDecision=not-issued; BlueprintChange=none; ContractChange=none; CandidateExecutionAuthorization=not-granted; NoAutomaticSuccessor=true`。R1双审有效`0/2/0`：trust record total schema及Mach-O allowlist未闭合；candidate immutable rejected，不进入inventory且不自动新增步骤。 |
+| TF00-F4-CONTROLLER-QUALIFICATION-PROFILE-CORRECTION-R5 | `blocked` | F4 controller profile trust-record and magic correction | [F4 controller qualification profile trust-record and magic correction](TF00_F4_CONTROLLER_QUALIFICATION_PROFILE_CORRECTION_R5.md) | `CurrentF4ControllerQualificationProfileCorrectionR5={f4-controller-qualification-profile-correction-r5, blocked, profile_review_failed, five-path-static-ProjectControl}; token=f4-controller-qualification-profile-correction-r5-profile-review-failed-v1`。`ProfileCorrectionInput=owner-explicit-r4-resolution; ProfileCandidateState=rejected; ProfileReviewState=failed; ProfileReviewCounts={slot1=0/1/0,slot2=0/1/0}; ProfileReviewEffectiveCounts=0/1/0; ProfileReviewSnapshotSHA256=sha256:b264692406970c75280dd8fbff5741812dac5428028cdffb8fc13a1126177f28; InventoryState=not-authorized; TerminalDecision=not-issued; BlueprintChange=none; ContractChange=none; CandidateExecutionAuthorization=not-granted; NoAutomaticSuccessor=true`。R1有效`0/1/0`：post-end digest/publication failure没有total终态；candidate immutable rejected，不进入inventory且不自动新增步骤。 |
+| TF00-F4-CONTROLLER-STATIC-INVENTORY | `ready` | F4 controller bounded static inventory and qualification assessment | [F4 controller static inventory and qualification assessment](TF00_F4_CONTROLLER_STATIC_INVENTORY_ASSESSMENT.md) | `CurrentF4ControllerStaticInventoryAssessment={f4-controller-static-inventory-assessment, ready, deeper_static_evidence_result_review_failed_route_closed, five-path-static-ProjectControl}; token=f4-controller-static-inventory-assessment-deep-static-evidence-review-failed-v1`。`PlanInput=owner-authorized-consolidated-replan; PlanCandidateState=rejected; PlanReviewState=failed; PlanReviewCounts={initial=1/4/0,final=1/0/0}; OwnerOverride=direct-read-only-inventory-after-plan-block; DirectInventoryState=completed; InventorySlots=112; InventoryPresent=2; InventoryAbsent=110; CandidateCount=11; AssessmentState=reviewed-complete; QualifiedCount=0; UnknownCount=7; NegativeCount=4; ResultReviewState=passed; ResultReviewCounts=0/0/0; ResultReviewSubjectSHA256=sha256:9bf2f185529c2b4a01260b173f6d228a50e682c227f3fcf22f1ec79cb109473d; TerminalDecision=bounded-universe-inconclusive; EvidenceExpansionAuthorization=owner-granted-official-docs-and-local-source-no-execution; DeepEvidenceState=completed-proposed-invalidated; DeepProposedQualifiedCount=0; DeepProposedUnknownCount=0; DeepProposedNegativeCount=11; DeepProposedDisqualifiedCount=10; DeepProposedExcludedCount=1; DeepProposedTerminalDecision=bounded-universe-no-qualified; DeepResultReviewState=failed; DeepResultReviewCounts=2/2/0; DeepResultReviewSubjectSHA256=sha256:eca59c4ec508eba395a50fd9dcac6c59df69be24801eebfba9f19d50605226d9; DeepProposalState=rejected-not-published; DeepReviewFindings=subject-execution-boundary,review-validity,evidence-candidate-binding,path-only-not-hard-contradiction; RepositoryAssetReadAuthorization=consumed-static-allowlist; ProviderSourceReadAuthorization=consumed-static-official-and-local-source; CandidateExecutionAuthorization=not-granted; NetworkAuthorization=consumed-official-docs; SubjectExecutionDeviation=shasum-started-perl; ReviewerExecutionDeviation=python3-hash-script; ResultPublicationState=deep-review-failure-published; RouteDisposition=closed-no-automatic-correction; ResultReviewModel=single-independent-no-correction; NoMicroSuccessorChain=true`。Deeper proposal独立review=`2/2/0`且未发布；当前有效结果恢复为0 qualified、7 unknown、3 disqualified、1 excluded及`bounded-universe-inconclusive`。route已关闭，无自动修正；无Commit授权。 |
+| RC00 | `accepted` | current authority worktree 与 historical Repository asset 分离 | [Active-tree history separation](RC00_ACTIVE_TREE_HISTORY_SEPARATION.md) | R0-R4 均已完成；R4 candidate `b917d1a` 相对 baseline `71e5d73` 通过独立 review=`0/0/0`，65-path retained tree 的 no-Git self-contained 验证已闭合；未修改 r24、TF00、BP05 semantic 或 trusted tuple |
+| BP05-ENTRY-TF00-IMPACT | `blocked` | BP05 entry scope and T1-T7 affected-conclusion reconciliation | [BP05 entry scope and TF00 impact reconciliation](BP05_ENTRY_SCOPE_AND_TF00_IMPACT_RECONCILIATION.md) | `CurrentBP05EntryScopeTF00ImpactReconciliation={bp05-entry-scope-tf00-impact-reconciliation, blocked, r3-reviewed-terminal-handoff-route-closed, this-plan-plus-two-readers}; token=bp05-entry-scope-tf00-impact-reconciliation-r3-reviewed-route-closed-v1`。R1 corrected review=`0/0/0`；R2 review=`0/3/0`且candidate immutable within this route；R3 blocked handoff review=`0/0/0`。`TerminalDecision=bp05-writer-blocked-with-exact-upstream-requirements` 已发布五项exact recovery requirements；路线关闭且剩余0个宏观阶段。未来只能由owner授权distinct successor assessment；未授权任何 Blueprint/BP05 canonical或技术/外部操作。 |
+| BP05-AFFECTED-CONCLUSION-SUCCESSOR | `accepted` | owner-separated T1-T7 affected-conclusion successor assessment | [BP05 affected-conclusion successor assessment](BP05_AFFECTED_CONCLUSION_SUCCESSOR_ASSESSMENT.md) | `CurrentBP05AffectedConclusionSuccessorAssessment={bp05-affected-conclusion-successor-assessment, accepted, s2-reviewed-route-closed, this-plan-plus-two-readers}; token=bp05-affected-conclusion-successor-assessment-s2-reviewed-route-closed-v1`。S1 initial review=`0/2/0`、唯一correction复审=`0/0/0`；S2 terminal review=`0/0/0`，`TerminalDecision=partitioned-bp05-plan-correction-eligible`。后继BP05计划修正已独立审查并接受；本路线剩余0阶段。五项unknown结论、BP05 canonical writer及CT00仍阻塞。 |
+| BP05-PLAN-TF00-CORRECTION | `accepted` | BP05 plan TF00 affected-conclusion correction | [BP05 plan TF00 correction](BP05_PLAN_TF00_AFFECTED_CONCLUSION_CORRECTION.md) | 四路径计划修正独立 exact-Commit review=`0/0/0`；旧 blanket stop 已按 r24 修为受影响结论规则，过期 TF00 进度已更新。本切片剩余0步；后续仅可另行索引结论无关的 BP05 ProjectControl readiness。 |
+| BP05-CONCLUSION-INDEPENDENT-READINESS | `accepted` | 结论无关的 Witness 结构、TF00 blocked consumption matrix 与 runtime composition classification | [BP05 conclusion-independent readiness](BP05_CONCLUSION_INDEPENDENT_READINESS.md) | 四路径交付已完成验证与独立审查=`0/0/0`。本切片剩余0步；五项 unknown、BP05 canonical writer、最终接受与 CT00 仍阻塞。 |
+| TF00-T2-T3-DISTINCT-REENTRY | `accepted` | T2/T3 已退役 U2 后的只读重入判断与工具链方向比较 | [T2/T3 distinct re-entry assessment](TF00_T2_T3_DISTINCT_REENTRY_ASSESSMENT.md) | 三路径交付独立审查=`0/0/0`；本机 Python 3.12 只作可用性观察，task-local 预构建发行物仅为后继优先比较方向。本切片剩余0步；T2/T3 与其他三项 unknown、BP05 和 CT00 均不变。 |
+| TF00-T2-T3-PREBUILT-TOOLCHAIN-SOURCE-SCREEN | `accepted` | T2/T3 第 1 个工具链资格关口中的官方来源与发布元数据筛查 | [T2/T3 prebuilt toolchain source screen](TF00_T2_T3_PREBUILT_TOOLCHAIN_SOURCE_SCREEN.md) | Python 3.12.14 macOS arm64 预构建发行物已锁定为后继 artifact inspection 对象；CLI/SDK 与四个依赖的发布元数据已只读核对。三路径交付独立审查=`0/0/0`，本切片剩余0步；`SourceScreen=admissible-for-contained-artifact-inspection`、`ToolchainQualification=not-qualified`。没有下载或运行；两大关口均未完成，T2/T3 和 BP05 状态不变。 |
+| TF00-T2-T3-PREBUILT-ARTIFACT-INSPECTION | `blocked` | T2/T3 task-local 预构建工具链 artifact 一次性获取与静态资格检查 | [T2/T3 prebuilt artifact inspection](TF00_T2_T3_PREBUILT_ARTIFACT_INSPECTION.md) | 初始计划 review=`0/2/0`、corrected=`0/0/0`。唯一获取前四文件 bytes/SHA-256 匹配，第五个 `nexus-rpc` wheel 请求 `URLError`，后三个未请求；[RESULT](../feasibility/tf00/t2_t3_prebuilt_artifact_inspection/RESULT.md) review=`0/0/0`。无解包/安装/运行，scratch 已清理。`ToolchainQualification=not-qualified`，路线关闭、无自动 retry/successor，本切片剩余 0 步；T2/T3=`unknown`，BP05 不变。 |
+| TF00-T2-T3-PREBUILT-ARTIFACT-RECOVERY | `blocked` | 已关闭 inspection 后的独立定点诊断、来源复核和同一关口内受限获取/静态检查协议 | [T2/T3 bounded prebuilt artifact recovery](TF00_T2_T3_PREBUILT_ARTIFACT_RECOVERY.md) | 计划 review=`0/0/0`；technical candidate 初审=`0/2/1`、一次修正复审=`0/0/0`，19 项离线测试通过。唯一真实八文件获取与静态检查已完成：8/8 第一次 GET size/SHA-256 匹配，共 82,522,277 bytes；scratch、目标 listener 和相关进程均已检查无残留。[RESULT](../feasibility/tf00/t2_t3_prebuilt_recovery_v1/RESULT.md) 的初次 review=`0/0/1`，记录修正复审=`0/0/0`；`ToolchainQualification=not-qualified`，因为许可证/原生依赖/内嵌组件/安全通告闭包未证明。路线关闭且剩余0步；第1关口未通过，第2关口未启动。T2/T3=`unknown`、BP05 不变，无自动重试。 |
+| TF00-T2-T3-PREBUILT-SUPPLEMENTAL-QUALIFICATION | `blocked` | 第1个工具链资格关口内的完整归档、CLI build info、原生依赖与安全补证 | [T2/T3 prebuilt supplemental qualification](TF00_T2_T3_PREBUILT_SUPPLEMENTAL_QUALIFICATION.md) | 计划初次 exact review=`0/2/0`、唯一同范围修正 re-review=`0/0/0`。技术草稿离线预检发现本机拒绝 `RLIMIT_AS=1 GiB`（`current limit exceeds maximum limit`）；独立的严格 sandbox canary 在不施加该限制时通过，但不满足完整资源边界。草稿未审查、不可派发；路线因计划停止条件关闭，无自动修正。0 artifact GET/import/安装/runtime；工具链仍 `not-qualified`，T2/T3=`unknown`，两大关口不变。 |
+| TF00-T2-T3-PREBUILT-RESOURCE-BOUNDARY-SUCCESSOR | `blocked` | T2/T3 第1关口内的本机可执行资源边界 successor | [T2/T3 prebuilt resource-boundary successor](TF00_T2_T3_PREBUILT_RESOURCE_BOUNDARY_SUCCESSOR.md) | 计划初审=`0/1/0`、修正复审=`0/0/0`。v2 三文件技术候选初审=`1/4/0`；唯一同范围修正完成 34 项离线测试和本机 sandbox/RSS 负例，但 exact re-review=`0/2/0`：quarantine 在清理保护前可能残留且 cleanup 可被无关输入漂移阻断；CLI/protobuf 顺序扫描的 native 文件名冲突。路线关闭，无自动二次修正或 artifact GET；v1 草稿与 v2 候选均未接受。50 ms RSS 采样风险仅获有条件认可，不构成硬内存隔离。0 artifact GET/import/runtime；工具链仍 `not-qualified`、T2/T3=`unknown`，原 2 个关口/4 个交付步骤不增加。 |
+| TF00-T2-T3-PREBUILT-RESOURCE-BOUNDARY-CORRECTION | `accepted` | v2 复审剩余两项 Major 的独立 v3 修复 | [T2/T3 prebuilt resource-boundary correction](TF00_T2_T3_PREBUILT_RESOURCE_BOUNDARY_CORRECTION.md) | 独立 exact plan 与 v3 technical reviews 均=`0/0/0`；三文件候选接受为 preexecution-only。41 项当前与 41 项无 Git 投影离线测试通过；quarantine 清理和 CLI/protobuf 顺序命名两个 Major 已关闭。decoder 唯一调用与独立结果 review 已完成；assets dispatch 虽审查通过，调用前 `rss-monitor-gap` 使路线停止，执行 receipt 已撤销。工具链=`not-qualified`、T2/T3=`unknown`、BP05 blocked；原 2 个关口不变，4 个交付步骤已完成 2 个、剩余 2 个且当前受阻。 |
+| TF00-T2-T3-PREBUILT-DECODER-EVIDENCE-EXECUTION | `accepted` | 第1关口内锁定 wheel/sdist 的一次 decoder 静态证据尝试 | [T2/T3 prebuilt decoder evidence execution](TF00_T2_T3_PREBUILT_DECODER_EVIDENCE_EXECUTION.md) | 独立 exact plan/dispatch 与结果 review 均=`0/0/0`；唯一 decoder 调用完成 2/2 锁定 GET，合计 1,352,073 bytes，SHA-256 匹配。[DECODER_RESULT](../feasibility/tf00/t2_t3_prebuilt_supplement_v3/DECODER_RESULT.md) 仅接受为 limited inspection-only；scratch 缺失，单一 wheel quarantine 当时保留，后被 v4 验证事故清理。sdist 的 BSD/GPL 文本、许可证与安全判断仍待后续闭合；不导入 wheel 或启动 assets/runtime。工具链仍 `not-qualified`、T2/T3=`unknown`，剩余 2 关口/2 交付步骤。 |
+| TF00-T2-T3-PREBUILT-ASSETS-EVIDENCE-EXECUTION | `blocked` | 第1关口内锁定 Python full、CLI、protobuf 的一次补充静态证据尝试 | [T2/T3 prebuilt assets evidence execution](TF00_T2_T3_PREBUILT_ASSETS_EVIDENCE_EXECUTION.md) | 独立 exact plan/dispatch 与受阻 closeout review 均=`0/0/0`；调用前 offline canary 返回 `HALT:rss-monitor-gap`，因此 assets stage 未启动、额外 GET=`0`、decoder 未导入。`RESULT.md` 与 scratch 缺失、无相关 runner；已审 wheel quarantine 当时保留、后被 v4 验证事故清理；旧执行 receipt 已撤销。路线关闭无自动重试；工具链仍 `not-qualified`、T2/T3=`unknown`、BP05 blocked，原定 2 关口/2 交付步骤均未完成。 |
+| TF00-T2-T3-PREBUILT-RSS-MONITOR-CORRECTION | `accepted` | 第1关口内 RSS 监测器有界修正 | [T2/T3 prebuilt RSS monitor correction](TF00_T2_T3_PREBUILT_RSS_MONITOR_CORRECTION.md) | 计划初审=`0/2/0`、修正复审=`0/0/0`；v4 三文件技术候选初审=`0/1/0`、唯一同范围修正复审=`0/0/0`，接受为 preexecution-only。代码 SHA-256=`bbc53970b9c28e0e506d47f1187e2c15c76d616480d87ff554185f974d3316e9`、锁 SHA-256=`3021e387ef7020f72dafd5ce735b47db9632107497ef38b0fbda01685838a866`；当前/无 Git 投影各 42 项测试与 offline canary 通过。新 assets 执行 receipt 缺失，0 新 GET/import/runtime；工具链=`not-qualified`、T2/T3=`unknown`、BP05 blocked。后继 v4 assets 路线已 terminal blocked、receipt 已撤销；恢复仅可通过另行获仓库所有者授权的 successor，不自动恢复或重试当前路线；原 2 关口/2 交付项不增加。 |
+| TF00-T2-T3-PREBUILT-ASSETS-EVIDENCE-EXECUTION-V4 | `blocked` | 第1关口内 v4 三资产单次静态证据派发计划 | [T2/T3 v4 assets evidence execution](TF00_T2_T3_PREBUILT_ASSETS_EVIDENCE_EXECUTION_V4.md) | 独立 exact plan review=`0/0/0`；receipt candidate 验证时既有测试误调用内部 `asset_evidence()`，mock 在 metadata 前抛错，产生 `terminal-failed` 事故 [RESULT.md](../feasibility/tf00/t2_t3_prebuilt_supplement_v4/RESULT.md)（SHA-256=`fd9bb4d115a05f8f8618c2b3f92b8e56496833256d93017f4d79c965a8b49480`），并按 finally 清理了 v3 wheel quarantine。新 assets GET/attempts=`0`、decoder import=`0`、runtime=`0`；v4 scratch/相关进程/listener 缺失。receipt 已撤销且未复审，当前 gate 拒绝 assets；本路线 terminal blocked、不自动恢复或重试。原 2 关口/2 交付项不增加，工具链=`not-qualified`、T2/T3=`unknown`、BP05 blocked。 |
+| TF00-T2-T3-PREBUILT-ASSETS-RECOVERY-V5 | `blocked` | v5 wheel 恢复及 assets 静态证据受阻收口 | [T2/T3 v5 assets recovery](TF00_T2_T3_PREBUILT_ASSETS_RECOVERY_V5.md) | 计划/技术、wheel 派发/结果、assets 派发独立审查均=`0/0/0`。wheel 恢复成功；唯一 assets 调用在 metadata 3/3、工件 3/3（98,334,430 bytes）后因 decode worker 非零退出失败。原始 RESULT SHA=`cb1d6b988f367ea515e80a23aa26d8f235f5fba52f3fc992093665ea5ba9ef79`，底层异常被截断，根因/import 到达情况未知；当前 `reviewed-terminal-no-retry`。scratch/quarantine 已清理，两个执行 receipt 撤销，无重试；失败结果独立审查=`0/0/0`，仅接受为失败记录；路线已终态收口，无剩余可派发动作。工具链=`not-qualified`、T2/T3=`unknown`、BP05 blocked，原 2 关口/2 未完成交付项不变。 |
+| TF00-T2-T3-PREBUILT-DECODE-RECOVERY-V6 | `blocked` | v5 失败后的有界诊断与解码恢复 | [T2/T3 v6 decode recovery](TF00_T2_T3_PREBUILT_DECODE_DIAGNOSTIC_RECOVERY_V6.md) | owner 已再次授权继续；技术与 wheel 派发审查 0/0/0；50 项测试通过；唯一 wheel 获取/native import/probe 成功，wheel 证据及 assets 派发 0/0/0；唯一 assets 在 import 成功后因解码窗口限制终止；完整错误已保留，清理闭合，执行 receipt 已撤销，失败结果复审0/0/0，源码只读检查完成；v7已索引，仍无新执行许可。v5 原件不动，工具链仍 not-qualified、T2/T3 unknown。 |
+| TF00-T2-T3-ZSTD-WINDOW-CORRECTION | `blocked` | 第1关口内64MiB窗口单位与流式回归修正 | [T2/T3 Zstandard window correction](TF00_T2_T3_ZSTANDARD_WINDOW_CORRECTION.md) | v6窗口拒绝与源码诊断已保留；v7 bytes/stream修正53项测试通过，technical+wheel派发0/0/0；实际256KiB流式正负探针成功，wheel证据及assets派发0/0/0；实际Python frame为128MiB，超64MiB停止，未取CLI/protobuf；清理闭合、receipt撤销，失败结果0/0/0已收口。 |
+| TF00-T2-T3-ARCHIVE-WINDOW-ENVELOPE | `blocked` | 第1关口内实测128MiB窗口资源边界 | [T2/T3 archive window envelope](TF00_T2_T3_PREBUILT_ARCHIVE_WINDOW_ENVELOPE.md) | v7精确窗口拒绝及v8显式资源边界审查0/0/0；v8技术候选53项测试及offline通过，technical+wheel派发0/0/0，实际wheel/流式probe成功，证据及assets派发0/0/0；实际128MiB窗口通过，扫描因tar-duplicate停止，未取CLI/protobuf；清理闭合、receipt撤销，失败结果独立审查0/0/0。 |
+| TF00-T2-T3-ARCHIVE-DUPLICATE-DIAGNOSIS | `blocked` | 第1关口内只读重复条目诊断 | [T2/T3 archive duplicate diagnosis](TF00_T2_T3_ARCHIVE_DUPLICATE_DIAGNOSIS.md) | 实际scan完成，但发现PAX key bytes/str错误，长路径观察无效；保留原件、清理闭合，禁止当作真实冲突或资格。 |
+| TF00-T2-T3-PAX-PARSER-CORRECTION | `accepted` | 第1关口内PAX语义修复与静态补证 | [T2/T3 PAX parser correction](TF00_T2_T3_PAX_PARSER_CORRECTION.md) | v9 actual PAX/projection/native inspection passed; raw result reviewed 0/0/0; license/component/advisory assessment remains open. |
+| TF00-T2-T3-COMPONENT-LICENSE-ASSESSMENT | `accepted` | Static toolchain qualification assessment | [T2/T3 component and license assessment](TF00_T2_T3_COMPONENT_LICENSE_ASSESSMENT.md) | 647 records reviewed; all 17 advisory details fetched (10 alias groups). All 604 license responses received in the reviewed six-page invocation; five scanner issues resolved by source evidence; corrected final independent review 0/0/0. Accepted for bounded-runtime planning only; execution qualification and T2/T3 results remain incomplete. |
+| TF00-T2-T3-BOUNDED-RUNTIME-IMPLEMENTATION | `accepted` | Execution qualification and actual T2/T3 experiments | [Bounded runtime implementation](TF00_T2_T3_BOUNDED_RUNTIME_IMPLEMENTATION.md) | Final independent review 0/0/0; bounded execution qualification accepted and standalone T2/T3 pass/pass. Complete 12-run /174-pass matrix, cleanup passed. Both delivery gates complete; zero remaining slice actions, no further invocation. T5/T6/T7 and BP05 remain unresolved. |
+
+RC00 R0 的 2026-08-26 readiness record 已确认：r24 package 与 TF00 F1-F3B1 不读取历史 revision；完整 236-file
+no-Git export 的 r24 accepted-consumption、F1、F2A-F2B3 与 F3B1 runtime verifier 均通过。F3A verifier 直接对含
+F3B1 文件的合并目录运行会按 exact-directory contract 拒绝，但 F3B1 verifier 的 F3A exact projection 已通过；该
+layout boundary 不是历史路径依赖。R1 successor `6de85d1` 已把根 README 的 stable navigation 改写为显式 r24 package
+入口，并同步术语路径职责，独立 review=`0/0/0`；R3 correction candidate `11df0c1` 已独立 review=`0/0/0`
+并完成 closeout；R2 correction successor `2a513be` 已独立 review=`0/0/0` 并接受，原 candidate `5042795` 的
+`0/0/1` finding 已纠正；BP05 historical-root references 澄清和 156 个 historical Blueprint package paths 删除
+均已完成；R4 candidate `b917d1a` 从 baseline `5e305f2` 派发并通过独立 `0/0/0` review，self-contained 验证已闭合，RC00 已接受。R3 已先同步并移除 closed-plan links；r24 package
+仍保持当前输入。
 
 BP01 successor revision proposal、D0 acceptance envelope、D1 external tuple、D2 record、D3
-exact-candidate review 与 D4 closeout 均已完成；其历史 ProjectControl 记录见
-[proposal envelope](BP01_SUCCESSOR_REVISION_PROPOSAL.md)。这些记录不替代 r12
+exact-candidate review 与 D4 closeout 均已完成；这些历史 ProjectControl 记录不替代 r12
 AcceptanceRecord 或 package-external trusted tuple，也不构成后继 implementation authorization。
 
 BP02 的 r13 B1 Candidate review 未满足 `0/0/0`：README 选择 successor revision，但三个保留的规范
@@ -192,8 +1443,8 @@ state machine：
 ```text
 BP00 -> BP01 -> BP02 -> BP02R1 -> BP02R2 -> BP03 -> BP03R1 -> BP03R2 -> BP03R3 -> BP04
   -> TF00 technology feasibility
-  -> BP05
-  -> Contract -> Application dependency lock -> Application implementation
+  -> BP02 completion -> BP05
+  -> CT00 Contract foundation -> Contract -> Application dependency lock -> Application implementation
 ```
 
 BP00R4 was a required BP00-owned predecessor to BP01 reconciliation. Its plan-only work did
@@ -203,13 +1454,97 @@ TF00现已单独索引，F1与F2A-F2B3均已闭合；F2完成，T1/T4 Hypothesis
 exclusions保持可见。F3A六路径、28项测试、current/no-Git验证与最终独立`0/0/0`已闭合。F3B1随后完成五路径、
 34项测试、7个精确artifact共`80194803` bytes的受限acquisition/runtime/version inspection、current/no-Git
 F1/F2/F3A/F3B1/r24全链及最终累计独立`0/0/0`；观察到CLI `1.8.2`、embedded Server `1.31.2`、
-Python `3.14.7`与Temporal SDK `1.31.0`，未启动service/workflow、运行T2/T3或形成disposition。
-下一步F3B2仍需新的三路径ProjectControl冻结loopback dev-server边界，当前未派发。
+Python `3.14.7`与Temporal SDK `1.31.0`，F3B1未启动service/workflow、运行T2/T3或形成disposition。F3B2 初始三路径
+ProjectControl dispatch 与最终 technical candidate 均已通过适用独立`0/0/0`。一次实际 smoke 的 acquisition
+network I/O 以 `[Errno 60] Operation timed out` 停止；observation保持缺失且 lifecycle root、listener、相关进程
+均已 cleanup。[F3B2 timeout observability recovery](TF00_F3B2_TIMEOUT_OBSERVABILITY_RECOVERY.md) 的
+ProjectControl 与四路径 technical diagnostic candidates 均已通过 independent `0/0/0` review；唯一 retry 已在
+`temporalio-1.31.0-cp310-abi3-darwin-arm64` 的 locked `download-transfer` 阶段失败。F3B2 保持 blocked，
+不得再获取 artifact、运行 smoke 或派发 F3B3。F3B1 r4 successor 随后在独立 namespace 完成一次 owner-authorized
+acquisition，observation 与 post-run closeout review=`0/0/0` 已闭合；该 observation 不能被 legacy F3B2 直接消费，
+F3B2 仍 blocked。
 它是non-authoritative feasibility slice，不形成
 Gate/Evidence、selection authority或maturity，当前尚未发行TF00 report。Contract编码accepted Blueprint semantics；Application
 消费 accepted Contract inputs；两者均不得反向定义 upstream authority boundary。
 
-RC00 是独立 Repository maintenance lane，不属于上述平台成熟度顺序。换机后的推荐下一步是先派发 RC00
-R0 只读 readiness，验证 r24/TF00/current docs 对历史路径的零依赖并冻结后继 exact allowlist；R0 不执行删除。
-RC00 与 TF00 共享状态/计划 writer，不能并行写入。R0 review 后由 repository owner 明确决定先完成 cleanup
-还是恢复 TF00 F3B2。
+RC00 是独立 Repository maintenance lane，不属于上述平台成熟度顺序。R0 只读 readiness 已完成并冻结后继
+exact allowlist；R1 已接受，R3 correction candidate `11df0c1` 已独立 review=`0/0/0` 并完成 closeout；R2 删除候选
+验证已通过，R2 correction successor `2a513be` 已独立 review=`0/0/0` 并接受；BP05 historical-root reference 澄清和 156 个 historical Blueprint package paths 删除均已完成，R4 candidate `b917d1a` 已独立 review=`0/0/0` 并接受，RC00 已完成。RC00 与 TF00
+共享状态/计划 writer，不能并行写入；root historical Blueprint package 已由 R2 candidate 删除，F3B2 初始 candidate
+F3B2 的既有 ProjectControl/technical candidate reviews 均已满足适用`0/0/0`；一次 actual smoke 以 acquisition
+network I/O timeout 停止且 cleanup 已核对。timeout observability recovery 的唯一 diagnostic retry 已在
+`temporalio-1.31.0-cp310-abi3-darwin-arm64` 的 locked `download-transfer` 阶段失败；F3B2 保持 blocked，
+不得再获取 artifact、运行 service、retry 或派发 F3B3。随后 r4 successor 的唯一 owner-authorized bounded smoke
+在首个锁定 artifact `temporal-cli-1.8.2-darwin-arm64`、initial host `github.com` 的 `download-transfer` 阶段
+失败；observation 缺失且 lifecycle/scratch 已清理，F3B2 继续 blocked。
+
+transfer-phase diagnostic successor 已单独索引为 `TF00-F3B2-TRANSFER-S`；计划与 assessment 独立 review 均为
+`0 blocker / 0 major / 0 minor`，只读评估已闭合。在该 assessment closeout 时，runner trace reuse 是下一
+technical-dispatch 的 candidate direction；当时尚未创建 technical candidate、修改 helper、访问网络、retry 或派发 F3B3。后继
+`TF00-F3B2-TRANSFER-D` technical-dispatch 计划已通过 independent `0 blocker / 0 major / 0 minor` review 并接受；7 个静态
+technical candidate 文件已创建，10 项离线测试、内存编译与 pre-review verifier 已通过；独立 candidate review 为
+`0 blocker / 6 major / 0 minor`，r1 保持 immutable rejected history，不得原位修复或授权运行。已建立
+`TF00-F3B2-TRANSFER-CORR` correction 计划的 r2 candidate review=`0 blocker / 4 major / 0 minor`，r2 保持 immutable
+rejected history；其 r3 successor review=`0 blocker / 1 major / 0 minor`，r3 同样保持 immutable rejected history。
+新的 `TF00-F3B2-TRANSFER-CORR3` 计划已建立并索引；计划与 candidate independent review 均=`0 blocker / 0 major / 0 minor`，r4
+已 accepted 为静态 technical correction。2026-08-31 唯一 owner-authorized bounded invocation 以 exit code `2`
+fail closed，未发布 failure record 或 observation；lifecycle child 与 caller scratch 已清理，未观察到关联 open handle
+或 runner process，工作树保持干净。无 record 即无可接受 phase attribution；授权已耗尽，不得 retry，F3B2 仍 blocked。
+
+`exit code 2 + no record` 的后继只读归因评估与原 technical dispatch 已接受；r1、r2、r3 candidates 依次保持
+immutable rejected history。r4 corrected-plan review 命中原 dispatch 的 postcommit verification authority；独立
+`TF00-F3B2-TRANSFER-NORECORD-D-PUB-CORR` successor 已通过 re-review=`0/0/0` 并 accepted。r4 更新适用输入后
+exact plan re-review=`0/0/0`；七文件 candidate 与 82 tests 完成，但 frozen-manifest pre-review=`1/2/0`，r4 immutable
+rejected。distinct r5 ownership-creation successor plan review=`0/0/0`；其七文件 frozen manifest、95/95 offline tests、
+verifier CLI、内存编译、exact-tree/current/no-Git、UTF-8/LF、absence 与 `git diff --check` 已闭合；formal exact-Commit
+review=`0/1/0`，r5 immutable rejected。distinct r6 matrix-completeness successor independent plan review=`0/0/0`；
+ProjectControl 本地提交后，七文件与 current/no-Git 96/96 tests 闭合，但 pre-Commit frozen-manifest audit=`0/1/0`：
+当前树动态 Digest 允许无 Git 单文件漂移后继续验证。r6 无 candidate Commit且 immutable rejected。r7 七文件、外部
+manifest 与 recorded 103/103 static result 已冻结，但此前 live reviews 均因漂移成为 `TARGET INVALID`，没有独立 formal
+candidate verdict。并发 writer 随后越过有效 plan review 和 owner authorization 写入 r8 九路径。稳定 no-Git exact
+snapshot 的 formal current-state review=`2/5/0`；r7 保持 frozen unaccepted evidence，r8 immutable rejected。当前只允许
+review-provenance/rejected-asset consolidation plan 的 exact review=`0/0/0`；owner-authorized local 31-path Commit
+`f9a2f99f68ce7b7930627209c8c951865e5cf8d6` 的 independent exact-Commit review=`0/0/0` 与 clean three trees 已闭合。
+该 Commit 仅保留 rejected/unaccepted evidence；r9 pre-load authority plan 已通过 corrected exact plan review=`0/0/0`，其
+owner-authorized correction Commit `d6b3001d6506379d53af7ee9d45cb0c387fce688` 的 exact-Commit review=`0/0/0`；因 caller-owned launcher source 缺失，
+r10 launcher-source plan 首轮 exact plan review=`0/1/0` 后已 fail closed，复核又发现 source 资源上限与 source-side 认证缺口；corrected exact plan re-review=`0/0/0`，其 owner-authorized local Commit `3aa69326ef3fc6c65c9de32bcfe93d62e9ea33c5` 的 exact-Commit review=`0/0/0`，现已接受为 ProjectControl 计划。其后 owner-authorized r10 source 已冻结为 `0cb5a97b...d9ce7c`，两份 exact-source review 分别=`1/3/0`、`0/4/0`，确认循环 pre-load authority、异常/资源/deadline、raw descriptor ownership 与 cleanup attribution 缺口；该 source immutable rejected。distinct r11 caller capability successor 首轮 exact plan reviews=`2/3/1`、`2/4/0` 后已修正 freeze-before-compile、r9 path rebind、authenticated child boundary、deadline cleanup 与 IPC matrix，两份 corrected exact re-reviews 均=`0/0/0`，owner-authorized local plan Commit `6867a99c5bd3a047f23f9561a29266c4e9723879` 的 exact-Commit review=`0/0/0`，现已 accepted as ProjectControl。r12 plan review=`0/0/0`，但其 owner-authorized frozen source+harness exact review=`3/4/0`，确认 callback/global capability、descendant process-group、close ledger、deadline 和 redaction/cleanup-result 缺口；r12 immutable rejected。r13 exact plan review=`2/3/1`，确认 zombie/group-absence-before-reap 循环、未显式 supersede r9 的 manifest authority/order、authorization matrix 与状态/章节缺口；r13 immutable rejected。r14 exact plan review=`2/0/0`，确认未治理 SIGCHLD auto/external reap 的 reused-PGID 风险，并错误引用 rejected r13 matrix；r14 immutable rejected。r15 exact plan review=`0/1/0`，确认 fresh supervisor harness 没有 external Digest/same-byte execution binding；r15 immutable rejected。r16 exact plan review=`0/0/0`，但 four-path candidate Commit exact review=`0/1/0`，因 r13-r15 索引目标未进入 Commit tree 而 immutable rejected。r17 exact plan review=`0/1/0`，因 R9 current dependency 仍称 r16 待审而 immutable rejected。distinct r18 current-state-and-commit-tree-completeness ProjectControl exact plan review=`0/0/0`；owner-authorized 精确 11 路径 local ProjectControl candidate Commit 的 independent exact-Commit review=`0/0/0`，现已 accepted as ProjectControl，仍不授权任何后续 Commit、source/technical writer、compile/invoke、runtime、
+acquisition/retry/F3B3；F3B2 继续 blocked。
+r18 later source `0d0fe062...f46f86` 与 task-local harness `a691f5f1...034660` exact review=`3/4/0`，
+technical pair immutable rejected；distinct r19 lifecycle/result/child-boundary ProjectControl exact plan
+review=`0/3/0`，因 anchor release、正交 reap state 与 inherited current-state matrix 缺口而 immutable rejected。
+distinct r20 anchor/reaper/matrix exact plan review=`0/1/0`，因 exit-zero capability allowlist 未定义而 immutable
+rejected。distinct r21 closed-failure-credit exact plan review=`1/0/0`，因 TERM-success 后错误允许 pre-reap
+drain=`absent` 跳过 mandatory KILL 而 immutable rejected。distinct r22 mandatory-KILL exact plan review=`0/1/0`，
+因 TERM `ESRCH` 未持久保留 non-clean anchor/exit-2 cleanup outcome 而 immutable rejected。distinct r23 signal-error-
+fail-closed ProjectControl successor 因 current-dependency 分类缺口而 immutable rejected（exact plan review=`0/1/0`）。
+distinct r24 plan-artifact-state ProjectControl successor 因 trust-root wording finding 而 immutable rejected（exact
+plan review=`0/0/1`）。distinct r25 trust-root-wording ProjectControl successor 的 plan 与十一文件 candidate reviews
+均=`0/0/0`，但 closeout exact-Commit review=`0/0/1`；已完成 candidate 的 stale `future` wording 使 r25 整体
+immutable rejected。distinct r26 candidate-phase-state successor 的 exact plan review 与四路径 candidate exact-Commit
+review 均=`0/0/0`；它从 accepted r18 独立重述 correction，并以 timeless 三相矩阵区分四路径 Commit delta 与
+inherited complete-tree preservation。r26 是 accepted ProjectControl predecessor，已无 active Repository phase；其 acceptance 以本 closeout
+exact-Commit review=`0/0/0` 为必要条件；该 acceptance 不授权 r26 source/harness、compile/import/invoke、tests、
+runtime、network、acquisition、retry 或 F3B3。
+
+## 历史记录：U4 handoff
+
+U4 Apple Container 1.4.1 was executed once under invocation
+`d42d8f3ae87de6b92dd9786dbf5ba770` and aborted before mutation because the
+shared service and an existing container were foreign state. The runtime
+candidates are immutable review artifacts with `mutation_count=0`, no pull or
+container/network/reference/Keychain activity, and reducer/T6=`unknown`.
+Independent review was `0 blocker / 1 major / 0 minor`; the finding
+`u4-apple-cli-call-count-not-reconstructable` rejects publication because the
+reported Apple CLI call count of 2 is not reconstructable from the single
+recorded CLI status call and separate launchd query. T6 remains `unknown`,
+TF00/BP05 remain `blocked`, and the next unit must be a separately indexed
+result-correction plan. The original invocation cannot be retried or corrected
+in place.
+
+## 历史记录：U4 correction
+
+`CurrentTF00T6AppleContainerU4ResultCorrection={tf00-t6-apple-container-u4-result-correction, accepted, correction-result-reviewed-unknown, four-path-ProjectControl-plus-two-runtime}; token=tf00-t6-apple-container-u4-result-correction-reviewed-unknown-v1`
+
+`CorrectionInput=u4-result-review-failed-v1; PredecessorInvocation=d42d8f3ae87de6b92dd9786dbf5ba770; PredecessorObservationSHA256=sha256:c4c834ec1f2e2018177b71462624666cbbb1aeda2bcac19b374cc93099055908; PredecessorResultSHA256=sha256:6b0b151a396ef9768668272ba3e3a9ac170b7ff01aa3e7901cff9762441737b9; PredecessorManifestSHA256=sha256:9a4fa451164b9947842d675d6213a0155b6fcddf0330e3a02b891432dca94ee8; CorrectionScope=mutation.apple_cli_calls-only; OriginalInvocationRetry=false; OriginalRuntimeFilesImmutable=true; CorrectedCandidateState=accepted-reviewed-unknown; PlanReviewState=passed; PlanReviewCounts=0/0/0; CandidateWriteAuthorization=granted-two-exact-paths; CandidateValidationState=passed; CandidateReviewState=passed; CandidateReviewCounts=0/0/0; CandidateReviewManifestSHA256=external-review-subject; CorrectedObservationSHA256=sha256:699c15f236c9e941f75c0d21c5047fb9e150e5ed97ba15f7462a14f4dc691dfa; CorrectedResultSHA256=sha256:22bfdea3503bef5fef472458d9b16f42ade8359649c60877d59b440e0ba138d6; ReviewedResultState=accepted-as-exact-unknown; ResultPublicationState=ProjectControl-published-reviewed-unknown; T6Disposition=unknown; TF00State=blocked; BP05Readiness=blocked; NetworkAuthorization=not-granted; AppleRuntimeAuthorization=not-granted; KeychainAuthorization=not-granted; CommitAuthorization=not-granted; RouteDisposition=accepted-reviewed-unknown; RemainingUserVisibleSteps=0; NoAutomaticRetry=true; NoInPlaceCorrection=true`
+
+Indexed plan: [TF00 T6 Apple Container U4 result correction](TF00_T6_APPLE_CONTAINER_U4_RESULT_CORRECTION.md). No runtime or external-operation authorization is issued by this plan-review phase.

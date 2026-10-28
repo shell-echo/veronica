@@ -1,0 +1,345 @@
+{
+  "schema": "veronica-tf00-t2-t3-static-candidate-v1",
+  "manifest_id": "tf00-t2-t3-durable-runtime-static-candidate-v1",
+  "state": "preexecution-blocked",
+  "observed_at": "2026-09-20",
+  "authority": {
+    "blueprint_revision": "veronica-blueprint-kernel-v1-revision-0024",
+    "blueprint_reliability_digest": "sha256:385261cd70ade908578b2ba0d4a58cb8a3b4ca2b9f0d663d8a20a1b948879c25",
+    "acceptance_record_digest": "sha256:ab132fb5b578214885ebcfa7f58caa8e2730bdaa47620f9bfeb4bb88d92276fd",
+    "plan_id": "tf00-t2-t3-combined-durable-runtime-route",
+    "f1_candidate_matrix_digest": "sha256:fb6a0dc3730a94be899fdcc69533a46ee166a66b45be9c652d58c9cf334358f4",
+    "f1_reducer_digest": "sha256:94835c5ddc79220cf2b0075ae285224297e84e812ce5022efcf4519df25f9323"
+  },
+  "content_digests": {
+    "README.md": "sha256:4ed745415537a0fe4d3d646883a147cdc075ab221e8cedd077b1d4ffe8000368",
+    "MIGRATION_FIXTURE.json": "sha256:56f228ca07dc1e92b455cecaec0000b4803f190a24db4343b674e222c7e50dfc",
+    "reference_boundary.py": "sha256:b347917748a09c73f3befb8d6b8621b2f242a902896e0e80cd170f3fc01c1ac6",
+    "verify_static_candidate.py": "sha256:70029f45064eb6e00381c166773669f0f321a075f6109bb285022a5278909fd1",
+    "tests/test_static_candidate.py": "sha256:f1b3e531e773c6bd66814c6e9c268687001190c8b5eade33a1d3061d6cdeac0a"
+  },
+  "candidate_families": [
+    "temporal-server",
+    "python-state-machine-reference"
+  ],
+  "mature_candidate": {
+    "family_id": "temporal-server",
+    "candidate_id": "temporal-server-1.32.0-via-cli-1.9.1-sqlite-v1",
+    "selected_executable": "temporal-cli-darwin-arm64-1.9.1",
+    "server": {
+      "version": "1.32.0",
+      "tag": "v1.32.0",
+      "tag_commit": "d94e34a1ebba5410a2e7d07119a76896909591aa",
+      "published_at": "2026-09-11T16:10:29Z",
+      "release_url": "https://github.com/temporalio/temporal/releases/tag/v1.32.0",
+      "artifact": {
+        "name": "temporal_1.32.0_darwin_arm64.tar.gz",
+        "bytes": 96287042,
+        "sha256": "sha256:f95748376241f5941327fa4c4e8e76641e8c4a9acabf77de9c86eb3d8238f4d7",
+        "url": "https://github.com/temporalio/temporal/releases/download/v1.32.0/temporal_1.32.0_darwin_arm64.tar.gz",
+        "role": "provenance-comparison-not-selected"
+      },
+      "checksums": {
+        "bytes": 606,
+        "sha256": "sha256:6ebfe6b2fe39afa83f63dded84603ce7c4113db26564815c599173074b8ba6e9",
+        "url": "https://github.com/temporalio/temporal/releases/download/v1.32.0/checksums.txt"
+      },
+      "license": "MIT",
+      "license_sha256": "sha256:6aab9afd99ceb1dcaf6a0d91386b46baef9bce17ae4006044e0f231e31430b69",
+      "security_scope": "public-github-repository-advisory-endpoint-only-not-complete-vulnerability-clearance",
+      "public_github_advisories_observed": []
+    },
+    "cli": {
+      "version": "1.9.1",
+      "tag": "v1.9.1",
+      "tag_commit": "1de87a9f26991bf4f5c0a5ff96f2cea8d7a3cbde",
+      "published_at": "2026-09-14T21:33:35Z",
+      "release_url": "https://github.com/temporalio/cli/releases/tag/v1.9.1",
+      "embedded_server_version": "1.32.0",
+      "embedded_api_version": "1.63.5",
+      "embedded_go_sdk_version": "1.47.0",
+      "build_go_version": "1.26.8",
+      "artifact": {
+        "name": "temporal_cli_1.9.1_darwin_arm64.tar.gz",
+        "bytes": 43195714,
+        "sha256": "sha256:41e0425378fcb4fb5766340b97435e20fe47bbff2d7bf644ec2d51f7662b7c56",
+        "url": "https://github.com/temporalio/cli/releases/download/v1.9.1/temporal_cli_1.9.1_darwin_arm64.tar.gz",
+        "role": "selected-future-executable"
+      },
+      "checksums": {
+        "bytes": 836,
+        "sha256": "sha256:cc22cb0df0a9bab358500dce212616e8622b0649df68317d9858867d7dc69bd2",
+        "url": "https://github.com/temporalio/cli/releases/download/v1.9.1/checksums.txt"
+      },
+      "license": "MIT",
+      "license_sha256": "sha256:692992f9a78f825b332d03f9b98aeb6cd5823ae884572af02e79f17327aa0612",
+      "security_scope": "public-github-repository-advisory-endpoint-only-not-complete-vulnerability-clearance",
+      "public_github_advisories_observed": []
+    },
+    "python_sdk": {
+      "package": "temporalio",
+      "version": "1.33.0",
+      "tag": "1.33.0",
+      "tag_commit": "ab52fdde33ee8ed193402625bfdba25d240a762d",
+      "published_at": "2026-09-15T00:52:53.980715Z",
+      "release_url": "https://pypi.org/project/temporalio/1.33.0/",
+      "requires_python": ">=3.10",
+      "artifact": {
+        "name": "temporalio-1.33.0-cp310-abi3-macosx_11_0_arm64.whl",
+        "bytes": 13572589,
+        "sha256": "sha256:a46970c35acf77dfe142ee2aa3504462a3ff7aa12abdada57e7e8e2488930cbc",
+        "url": "https://files.pythonhosted.org/packages/dd/89/91e8ed945b6e35f948e4cb01335bd8db0aa973f94d5ed86ead3c0f1fa6c2/temporalio-1.33.0-cp310-abi3-macosx_11_0_arm64.whl"
+      },
+      "source_distribution": {
+        "name": "temporalio-1.33.0.tar.gz",
+        "bytes": 3065348,
+        "sha256": "sha256:a1e506bcad08c995df7ec083bfd953f3c85bd1e2f6accbbb7562ef39386b3afb"
+      },
+      "license": "MIT",
+      "license_sha256": "sha256:d7706f28d144dabf07e4946553a4d117d1dab5cda6bf34a602959b4a2fa86b38",
+      "security_scope": "public-github-repository-advisory-endpoint-only-not-complete-vulnerability-clearance",
+      "public_github_advisories_observed": []
+    },
+    "topology": {
+      "platform": "darwin-arm64",
+      "command_argv": [
+        "temporal",
+        "server",
+        "start-dev",
+        "--ip",
+        "127.0.0.1",
+        "--port",
+        "7233",
+        "--http-port",
+        "7243",
+        "--metrics-port",
+        "9090",
+        "--headless",
+        "--db-filename",
+        "/tmp/veronica-tf00-t2-t3-v1/tf00-t2-t3-runtime-v1/temporal.sqlite",
+        "--namespace",
+        "veronica-tf00-t2t3-v1"
+      ],
+      "listeners": [
+        {"host": "127.0.0.1", "port": 7233, "purpose": "grpc-frontend"},
+        {"host": "127.0.0.1", "port": 7243, "purpose": "http-frontend"},
+        {"host": "127.0.0.1", "port": 9090, "purpose": "metrics"}
+      ],
+      "namespace": "veronica-tf00-t2t3-v1",
+      "implicit_namespace": "default-unused",
+      "task_queues": {
+        "T2": "veronica-tf00-t2-v1",
+        "T3": "veronica-tf00-t3-v1"
+      },
+      "persistence": {
+        "engine": "sqlite",
+        "mode": "new-file-per-invocation",
+        "database_path": "/tmp/veronica-tf00-t2-t3-v1/tf00-t2-t3-runtime-v1/temporal.sqlite",
+        "schema_setup": "only-when-file-absent",
+        "schema_upgrade": "unsupported-delete-and-recreate",
+        "history_shards": 1,
+        "schema_lock": {
+          "execution_version": "0.11",
+          "visibility_version": "0.1",
+          "execution_schema_sha256": "sha256:f727af79ce05d2456dc0ee24a3aa7080b30cf8986ef6324f01b09d028602875f",
+          "visibility_schema_sha256": "sha256:d0044d38916c173388dd6c7d62032a788970c5be819f69ea4e1aea9ad97a101f",
+          "setup_source_sha256": "sha256:04521b8daea98c1d43d587ee4f18e43c054753c7fd239aaa16ba1730f3bda111",
+          "version_source_sha256": "sha256:19531c9d4fd6e880f4c8a51d6fef8af30ba5744f421220cb9f58e4722b95d2da",
+          "latest_execution_migration": {
+            "source": "0.10",
+            "target": "0.11",
+            "manifest_sha256": "sha256:9a61d9268df79f02acabf607cb326b1171efa78c069d1698f45faec17355edb9"
+          },
+          "selected_database_transition": {
+            "source": "absent-file",
+            "target_execution": "0.11",
+            "target_visibility": "0.1"
+          }
+        }
+      },
+      "resource_envelope": {
+        "logical_cpu": 2,
+        "memory_gib": 4,
+        "scratch_gib": 4,
+        "child_processes": 6,
+        "containers": 0,
+        "vms": 0,
+        "listener_count": 3,
+        "aggregate_minutes": 90,
+        "credential_values_read": false,
+        "public_network_access_during_runtime": false
+      }
+    },
+    "migration_boundary": {
+      "included": "worker-workflow-version-change-on-locked-server-with-exportable-veronica-watermark",
+      "fixture_path": "feasibility/tf00/t2_t3_durable_runtime_v1/MIGRATION_FIXTURE.json",
+      "fixture_sha256": "sha256:56f228ca07dc1e92b455cecaec0000b4803f190a24db4343b674e222c7e50dfc",
+      "source_identity": "t2-worker-workflow-v1",
+      "target_identity": "t2-worker-workflow-v2",
+      "excluded": [
+        "sqlite-file-schema-upgrade",
+        "server-minor-version-upgrade",
+        "production-persistence-migration"
+      ],
+      "reason": "file-backed-sqlite-upgrade-unsupported-and-cli-only-initializes-absent-file"
+    },
+    "exit_cost": {
+      "portable_inputs": [
+        "veronica-lifecycle-revision",
+        "lease-generation-fencing",
+        "cancellation-revision",
+        "delivery-and-usage-revisions",
+        "exportable-platform-watermark"
+      ],
+      "nonportable_observations": [
+        "workflow-history",
+        "temporal-run-id",
+        "timer-state",
+        "task-queue-state",
+        "runtime-metrics"
+      ],
+      "cleanup": "stop-worker-stop-server-hash-observations-remove-private-scratch-prove-listeners-and-processes-absent"
+    }
+  },
+  "reference_candidate": {
+    "family_id": "python-state-machine-reference",
+    "candidate_id": "python-state-machine-reference-t2-t3-v1",
+    "source_path": "feasibility/tf00/t2_t3_durable_runtime_v1/reference_boundary.py",
+    "source_sha256": "sha256:b347917748a09c73f3befb8d6b8621b2f242a902896e0e80cd170f3fc01c1ac6",
+    "executable": false,
+    "implementation_state": "comparison-boundary-only-no-fixture-runner",
+    "runtime": "python-3.9.6-standard-library-observed",
+    "mature_pass_eligible": false
+  },
+  "hypotheses": {
+    "T2": {
+      "fixtures": [
+        "durable-wait",
+        "timer-observation",
+        "wall-clock-skew-forward",
+        "wall-clock-skew-backward",
+        "pause-resume",
+        "cancel-revoke-race",
+        "late-result",
+        "crash-before-checkpoint",
+        "crash-after-checkpoint",
+        "worker-workflow-version-migration",
+        "exportable-platform-watermark",
+        "stale-generation-fencing-rejection"
+      ],
+      "candidate_run_ids": {
+        "temporal-server": ["t2-temporal-00", "t2-temporal-01", "t2-temporal-02"],
+        "python-state-machine-reference": ["t2-reference-00", "t2-reference-01", "t2-reference-02"]
+      },
+      "observation_schema": "veronica-tf00-t2-observation-v1",
+      "reducer_record": "veronica-tf00-t2-reduction-v1",
+      "authority_fields": [
+        "lifecycle_revision",
+        "lease_id",
+        "generation",
+        "fencing_token",
+        "cancellation_revision",
+        "completion_revision",
+        "platform_watermark"
+      ],
+      "veto_codes": [
+        "private-history-required-as-authority",
+        "timing-bypasses-lifecycle-fencing"
+      ]
+    },
+    "T3": {
+      "fixtures": [
+        "stream-disconnect",
+        "stop-cancel-acknowledgement",
+        "late-usage-after-cancel",
+        "partial-delivery",
+        "final-receipt",
+        "duplicate-chunk",
+        "reordered-chunk",
+        "overlapping-chunk",
+        "resume-cursor-mismatch",
+        "backpressure-capacity-exhaustion",
+        "consumer-crash-cleanup"
+      ],
+      "candidate_run_ids": {
+        "temporal-server": ["t3-temporal-00", "t3-temporal-01", "t3-temporal-02"],
+        "python-state-machine-reference": ["t3-reference-00", "t3-reference-01", "t3-reference-02"]
+      },
+      "observation_schema": "veronica-tf00-t3-observation-v1",
+      "reducer_record": "veronica-tf00-t3-reduction-v1",
+      "authority_fields": [
+        "lifecycle_revision",
+        "cancellation_revision",
+        "delivery_revision",
+        "partial_delivery_digest",
+        "final_receipt_digest",
+        "usage_revision",
+        "resume_cursor"
+      ],
+      "veto_codes": [
+        "cancellation-boundary-unproven",
+        "late-usage-ownership-unproven",
+        "resume-duplicates-semantic-effect"
+      ]
+    }
+  },
+  "comparison": {
+    "runs_per_candidate_per_hypothesis": 3,
+    "shared_runtime_candidate": true,
+    "separate_run_identity_required": true,
+    "separate_observation_required": true,
+    "separate_reducer_required": true,
+    "f1_pass_rule": "temporal-server-pass-plus-reference-boundary-ok",
+    "reference_can_satisfy_mature_pass": false
+  },
+  "host_observation": {
+    "os": "macOS-26.6.2",
+    "architecture": "arm64",
+    "active_python": "3.9.6",
+    "sdk_python_requirement_satisfied": false
+  },
+  "preexecution_blockers": [
+    "task-local-python-at-least-3.10-not-locked",
+    "artifacts-not-acquired",
+    "sdk-not-installed",
+    "runtime-not-authorized",
+    "fixture-runner-not-authored",
+    "independent-runtime-review-not-started"
+  ],
+  "authorization": {
+    "official_source_research": "consumed",
+    "static_candidate_write": "consumed",
+    "artifact_acquisition": "not-granted",
+    "install": "not-granted",
+    "runtime": "not-granted",
+    "network_during_runtime": "not-granted",
+    "credential": "not-granted",
+    "result_publication": "not-granted",
+    "bp05": "not-granted",
+    "commit": "not-granted"
+  },
+  "official_sources": [
+    {"sha256": "sha256:944dc43a04e3f7da2133cfd291bb598f09af5bc550ff2beab90711c1b1cd592f", "url": "https://raw.githubusercontent.com/temporalio/cli/v1.9.1/internal/temporalcli/commands.gen.go"},
+    {"sha256": "sha256:ce30bd73dd025fb98c94aabfa339d66763e332a34400c94989a1d05fb083060c", "url": "https://raw.githubusercontent.com/temporalio/cli/v1.9.1/internal/temporalcli/commands.server.go"},
+    {"sha256": "sha256:d14ca353fdc658911e4b19546f5d89cb580c6b3fa1a1aea4c5a4f17483fc6006", "url": "https://raw.githubusercontent.com/temporalio/cli/v1.9.1/internal/devserver/server.go"},
+    {"sha256": "sha256:3b58c15460884fd7a360db285a7c78677b7d8ccac779d197343a8f2839988613", "url": "https://raw.githubusercontent.com/temporalio/cli/v1.9.1/go.mod"},
+    {"sha256": "sha256:eddcec7c27dcb3a1f63226e4a51b43adde6e3f7c7cea62d70d4ed2a127651ad5", "url": "https://raw.githubusercontent.com/temporalio/sdk-python/1.33.0/pyproject.toml"},
+    {"sha256": "sha256:6aab9afd99ceb1dcaf6a0d91386b46baef9bce17ae4006044e0f231e31430b69", "url": "https://raw.githubusercontent.com/temporalio/temporal/v1.32.0/LICENSE"},
+    {"sha256": "sha256:692992f9a78f825b332d03f9b98aeb6cd5823ae884572af02e79f17327aa0612", "url": "https://raw.githubusercontent.com/temporalio/cli/v1.9.1/LICENSE"},
+    {"sha256": "sha256:d7706f28d144dabf07e4946553a4d117d1dab5cda6bf34a602959b4a2fa86b38", "url": "https://raw.githubusercontent.com/temporalio/sdk-python/1.33.0/LICENSE"},
+    {"sha256": "sha256:2ba33ca0557f1bb5b7ba88d67f9d0093c7185a36ec51fe2b7bd9372d3e001d6d", "url": "https://api.github.com/repos/temporalio/temporal/security-advisories"},
+    {"sha256": "sha256:2ba33ca0557f1bb5b7ba88d67f9d0093c7185a36ec51fe2b7bd9372d3e001d6d", "url": "https://api.github.com/repos/temporalio/cli/security-advisories"},
+    {"sha256": "sha256:2ba33ca0557f1bb5b7ba88d67f9d0093c7185a36ec51fe2b7bd9372d3e001d6d", "url": "https://api.github.com/repos/temporalio/sdk-python/security-advisories"},
+    {"sha256": "sha256:19531c9d4fd6e880f4c8a51d6fef8af30ba5744f421220cb9f58e4722b95d2da", "url": "https://raw.githubusercontent.com/temporalio/temporal/v1.32.0/schema/sqlite/version.go"},
+    {"sha256": "sha256:04521b8daea98c1d43d587ee4f18e43c054753c7fd239aaa16ba1730f3bda111", "url": "https://raw.githubusercontent.com/temporalio/temporal/v1.32.0/schema/sqlite/setup.go"},
+    {"sha256": "sha256:f727af79ce05d2456dc0ee24a3aa7080b30cf8986ef6324f01b09d028602875f", "url": "https://raw.githubusercontent.com/temporalio/temporal/v1.32.0/schema/sqlite/v3/temporal/schema.sql"},
+    {"sha256": "sha256:d0044d38916c173388dd6c7d62032a788970c5be819f69ea4e1aea9ad97a101f", "url": "https://raw.githubusercontent.com/temporalio/temporal/v1.32.0/schema/sqlite/v3/visibility/schema.sql"},
+    {"sha256": "sha256:9a61d9268df79f02acabf607cb326b1171efa78c069d1698f45faec17355edb9", "url": "https://raw.githubusercontent.com/temporalio/temporal/v1.32.0/schema/sqlite/v3/temporal/versioned/v0.11/manifest.json"},
+    {"sha256": "sha256:5d48f835b1a2e7696e266616b1cc00e59cdf16fcac505dc76add8d2163ae64e8", "url": "https://raw.githubusercontent.com/temporalio/documentation/f82283a598e0afc2a757a27bbd53098026b2da5c/docs/cli/command-reference/server.mdx"},
+    {"sha256": "sha256:73cef077893496679f6db73ec77309e215e64e16d846dfcb51c2d36d16fad1f3", "url": "https://raw.githubusercontent.com/temporalio/documentation/f82283a598e0afc2a757a27bbd53098026b2da5c/docs/develop/run-a-development-server.mdx"},
+    {"sha256": "sha256:36d5d5645fb826c5b757cede0f6591ab1f2da60b43913d6264a4d00953a94569", "url": "https://raw.githubusercontent.com/temporalio/documentation/f82283a598e0afc2a757a27bbd53098026b2da5c/docs/production-deployment/self-hosted-guide/embedded-server.mdx"},
+    {"sha256": "sha256:68a2a8ce0dbc33d173b40e5bc7b06f42ac7b6c56d398275033eecc04fcaf7bb6", "url": "https://raw.githubusercontent.com/temporalio/documentation/f82283a598e0afc2a757a27bbd53098026b2da5c/docs/production-deployment/self-hosted-guide/upgrade-server.mdx"},
+    {"sha256": "sha256:b1108ffd4fe094b091f6e3ef6e982c3b0ca9126335b2f6568f4d096b0354ca0b", "url": "https://raw.githubusercontent.com/temporalio/documentation/f82283a598e0afc2a757a27bbd53098026b2da5c/docs/production-deployment/self-hosted-guide/visibility/sqlite.mdx"}
+  ],
+  "runtime_outputs": []
+}

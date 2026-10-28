@@ -1,0 +1,1320 @@
+{
+  "fixture_format": "ct03-fixtures-v1",
+  "context": {
+    "surfaces": [
+      {
+        "id": "application",
+        "binding": {
+          "concept": "fixture.TaskView",
+          "tier": "application_facing_stable",
+          "owner": "fixture.owner.application",
+          "boundary": "fixture.kernel",
+          "version": "fixture.v1",
+          "validation": "fixture.validation.application",
+          "compatibility": "fixture.compatibility.application",
+          "migration": "fixture.migration.application"
+        },
+        "consumers": [
+          {
+            "id": "reader.application",
+            "boundary": "fixture.consumer.application"
+          }
+        ]
+      },
+      {
+        "id": "extension",
+        "binding": {
+          "concept": "fixture.TaskView",
+          "tier": "public_extension_stable",
+          "owner": "fixture.owner.extension",
+          "boundary": "fixture.kernel",
+          "version": "fixture.v1",
+          "validation": "fixture.validation.extension",
+          "compatibility": "fixture.compatibility.extension",
+          "migration": "fixture.migration.extension"
+        },
+        "consumers": [
+          {
+            "id": "reader.extension",
+            "boundary": "fixture.consumer.extension"
+          }
+        ]
+      },
+      {
+        "id": "internal",
+        "binding": {
+          "concept": "fixture.TaskView",
+          "tier": "internal_governed",
+          "owner": "fixture.owner.internal",
+          "boundary": "fixture.kernel",
+          "version": "fixture.v1",
+          "validation": "fixture.validation.internal",
+          "compatibility": "fixture.compatibility.internal",
+          "migration": "fixture.migration.internal"
+        },
+        "consumers": [
+          {
+            "id": "reader.internal",
+            "boundary": "fixture.consumer.internal"
+          }
+        ]
+      },
+      {
+        "id": "persistent",
+        "binding": {
+          "concept": "fixture.TaskView",
+          "tier": "persistent_internal",
+          "owner": "fixture.owner.persistent",
+          "boundary": "fixture.kernel",
+          "version": "fixture.v1",
+          "validation": "fixture.validation.persistent",
+          "compatibility": "fixture.compatibility.persistent",
+          "migration": "fixture.migration.persistent"
+        },
+        "consumers": [
+          {
+            "id": "reader.persistent",
+            "boundary": "fixture.kernel"
+          }
+        ]
+      },
+      {
+        "id": "experiment",
+        "binding": {
+          "concept": "fixture.TaskView",
+          "tier": "experimental",
+          "owner": "fixture.owner.experiment",
+          "boundary": "fixture.kernel",
+          "version": "fixture.v1",
+          "validation": "fixture.validation.experiment",
+          "compatibility": "fixture.compatibility.experiment",
+          "migration": "fixture.migration.experiment"
+        },
+        "consumers": [
+          {
+            "id": "reader.experiment",
+            "boundary": "fixture.consumer.experiment"
+          }
+        ]
+      },
+      {
+        "id": "private",
+        "binding": {
+          "concept": "fixture.TaskView",
+          "tier": "adapter_private",
+          "owner": "fixture.owner.private",
+          "boundary": "fixture.adapter",
+          "version": "fixture.v1",
+          "validation": "fixture.validation.private",
+          "compatibility": "fixture.compatibility.private",
+          "migration": "fixture.migration.private"
+        },
+        "consumers": [
+          {
+            "id": "reader.private",
+            "boundary": "fixture.adapter"
+          }
+        ]
+      }
+    ],
+    "primitive_mappings": [
+      {
+        "primitive": "fixture.shared.TaskView",
+        "mappings": [
+          {
+            "surface_id": "application",
+            "binding": {
+              "concept": "fixture.TaskView",
+              "tier": "application_facing_stable",
+              "owner": "fixture.owner.application",
+              "boundary": "fixture.kernel",
+              "version": "fixture.v1",
+              "validation": "fixture.validation.application",
+              "compatibility": "fixture.compatibility.application",
+              "migration": "fixture.migration.application"
+            }
+          },
+          {
+            "surface_id": "extension",
+            "binding": {
+              "concept": "fixture.TaskView",
+              "tier": "public_extension_stable",
+              "owner": "fixture.owner.extension",
+              "boundary": "fixture.kernel",
+              "version": "fixture.v1",
+              "validation": "fixture.validation.extension",
+              "compatibility": "fixture.compatibility.extension",
+              "migration": "fixture.migration.extension"
+            }
+          },
+          {
+            "surface_id": "internal",
+            "binding": {
+              "concept": "fixture.TaskView",
+              "tier": "internal_governed",
+              "owner": "fixture.owner.internal",
+              "boundary": "fixture.kernel",
+              "version": "fixture.v1",
+              "validation": "fixture.validation.internal",
+              "compatibility": "fixture.compatibility.internal",
+              "migration": "fixture.migration.internal"
+            }
+          },
+          {
+            "surface_id": "persistent",
+            "binding": {
+              "concept": "fixture.TaskView",
+              "tier": "persistent_internal",
+              "owner": "fixture.owner.persistent",
+              "boundary": "fixture.kernel",
+              "version": "fixture.v1",
+              "validation": "fixture.validation.persistent",
+              "compatibility": "fixture.compatibility.persistent",
+              "migration": "fixture.migration.persistent"
+            }
+          },
+          {
+            "surface_id": "experiment",
+            "binding": {
+              "concept": "fixture.TaskView",
+              "tier": "experimental",
+              "owner": "fixture.owner.experiment",
+              "boundary": "fixture.kernel",
+              "version": "fixture.v1",
+              "validation": "fixture.validation.experiment",
+              "compatibility": "fixture.compatibility.experiment",
+              "migration": "fixture.migration.experiment"
+            }
+          },
+          {
+            "surface_id": "private",
+            "binding": {
+              "concept": "fixture.TaskView",
+              "tier": "adapter_private",
+              "owner": "fixture.owner.private",
+              "boundary": "fixture.adapter",
+              "version": "fixture.v1",
+              "validation": "fixture.validation.private",
+              "compatibility": "fixture.compatibility.private",
+              "migration": "fixture.migration.private"
+            }
+          }
+        ]
+      },
+      {
+        "primitive": "fixture.shared-code",
+        "mappings": [
+          {
+            "surface_id": "application",
+            "binding": {
+              "concept": "fixture.TaskView",
+              "tier": "application_facing_stable",
+              "owner": "fixture.owner.application",
+              "boundary": "fixture.kernel",
+              "version": "fixture.v1",
+              "validation": "fixture.validation.application",
+              "compatibility": "fixture.compatibility.application",
+              "migration": "fixture.migration.application"
+            }
+          },
+          {
+            "surface_id": "extension",
+            "binding": {
+              "concept": "fixture.TaskView",
+              "tier": "public_extension_stable",
+              "owner": "fixture.owner.extension",
+              "boundary": "fixture.kernel",
+              "version": "fixture.v1",
+              "validation": "fixture.validation.extension",
+              "compatibility": "fixture.compatibility.extension",
+              "migration": "fixture.migration.extension"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "cases": [
+    {
+      "id": "audit-retain",
+      "check": "audit",
+      "source": "bp00.audit",
+      "input": {
+        "candidate": "`BusinessApplication`",
+        "outcome": "retain",
+        "disposition": "External owner of business and commercial facts and issuer of intent/grant."
+      },
+      "expected": {
+        "outcome": "pass",
+        "value": "source-audit-preserved"
+      }
+    },
+    {
+      "id": "audit-retain-wrong",
+      "check": "audit",
+      "source": "bp00.audit",
+      "input": {
+        "candidate": "`BusinessApplication`",
+        "outcome": "remove",
+        "disposition": "External owner of business and commercial facts and issuer of intent/grant."
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "audit-disposition"
+      }
+    },
+    {
+      "id": "audit-merge",
+      "check": "audit",
+      "source": "bp00.audit",
+      "input": {
+        "candidate": "Platform as a fact owner",
+        "outcome": "merge",
+        "disposition": "Use `Veronica`. `Platform` is descriptive language, not a parallel authority."
+      },
+      "expected": {
+        "outcome": "pass",
+        "value": "source-audit-preserved"
+      }
+    },
+    {
+      "id": "audit-merge-wrong",
+      "check": "audit",
+      "source": "bp00.audit",
+      "input": {
+        "candidate": "Platform as a fact owner",
+        "outcome": "retain",
+        "disposition": "Use `Veronica`. `Platform` is descriptive language, not a parallel authority."
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "audit-disposition"
+      }
+    },
+    {
+      "id": "audit-demote",
+      "check": "audit",
+      "source": "bp00.audit",
+      "input": {
+        "candidate": "`ControlPlane`",
+        "outcome": "demote",
+        "disposition": "Application role that executes authorized decisions; it is not a distinct fact owner."
+      },
+      "expected": {
+        "outcome": "pass",
+        "value": "source-audit-preserved"
+      }
+    },
+    {
+      "id": "audit-demote-wrong",
+      "check": "audit",
+      "source": "bp00.audit",
+      "input": {
+        "candidate": "`ControlPlane`",
+        "outcome": "retain",
+        "disposition": "Application role that executes authorized decisions; it is not a distinct fact owner."
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "audit-disposition"
+      }
+    },
+    {
+      "id": "audit-rename",
+      "check": "audit",
+      "source": "bp00.audit",
+      "input": {
+        "candidate": "Business Application",
+        "outcome": "rename",
+        "disposition": "Use formal role `BusinessApplication`; natural-language use may retain spaces. It remains outside Veronica authority."
+      },
+      "expected": {
+        "outcome": "pass",
+        "value": "source-audit-preserved"
+      }
+    },
+    {
+      "id": "audit-rename-wrong",
+      "check": "audit",
+      "source": "bp00.audit",
+      "input": {
+        "candidate": "Business Application",
+        "outcome": "retain",
+        "disposition": "Use formal role `BusinessApplication`; natural-language use may retain spaces. It remains outside Veronica authority."
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "audit-disposition"
+      }
+    },
+    {
+      "id": "audit-remove",
+      "check": "audit",
+      "source": "bp00.audit",
+      "input": {
+        "candidate": "unqualified `Run`",
+        "outcome": "remove",
+        "disposition": "Ambiguous across WorkOrder, orchestration, agent execution, and invocation."
+      },
+      "expected": {
+        "outcome": "pass",
+        "value": "source-audit-preserved"
+      }
+    },
+    {
+      "id": "audit-remove-wrong",
+      "check": "audit",
+      "source": "bp00.audit",
+      "input": {
+        "candidate": "unqualified `Run`",
+        "outcome": "retain",
+        "disposition": "Ambiguous across WorkOrder, orchestration, agent execution, and invocation."
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "audit-disposition"
+      }
+    },
+    {
+      "id": "category-Kernel Core",
+      "check": "admission",
+      "source": "bp00.admission",
+      "input": {
+        "audit_set": "ClientApplication, Tenant, Principal, lineage",
+        "category": "Kernel Core",
+        "basis": "accepted_blueprint"
+      },
+      "expected": {
+        "outcome": "pass",
+        "value": "source-category-unchanged"
+      }
+    },
+    {
+      "id": "category-Kernel Core-storage-promotion",
+      "check": "admission",
+      "source": "bp00.admission",
+      "input": {
+        "audit_set": "ClientApplication, Tenant, Principal, lineage",
+        "category": "Platform Governance",
+        "basis": "database_presence"
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "category-change"
+      }
+    },
+    {
+      "id": "category-Platform Governance",
+      "check": "admission",
+      "source": "bp00.admission",
+      "input": {
+        "audit_set": "BusinessApplication, service principals, external-service projections",
+        "category": "Platform Governance",
+        "basis": "accepted_blueprint"
+      },
+      "expected": {
+        "outcome": "pass",
+        "value": "source-category-unchanged"
+      }
+    },
+    {
+      "id": "category-Platform Governance-storage-promotion",
+      "check": "admission",
+      "source": "bp00.admission",
+      "input": {
+        "audit_set": "BusinessApplication, service principals, external-service projections",
+        "category": "Kernel Core",
+        "basis": "database_presence"
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "category-change"
+      }
+    },
+    {
+      "id": "category-Post-freeze",
+      "check": "admission",
+      "source": "bp00.admission",
+      "input": {
+        "audit_set": "MCP and Agent Skills detailed roles",
+        "category": "Post-freeze",
+        "basis": "accepted_blueprint"
+      },
+      "expected": {
+        "outcome": "pass",
+        "value": "source-category-unchanged"
+      }
+    },
+    {
+      "id": "category-Post-freeze-storage-promotion",
+      "check": "admission",
+      "source": "bp00.admission",
+      "input": {
+        "audit_set": "MCP and Agent Skills detailed roles",
+        "category": "Kernel Core",
+        "basis": "database_presence"
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "category-change"
+      }
+    },
+    {
+      "id": "category-Adapter-private-or-removed",
+      "check": "admission",
+      "source": "bp00.admission",
+      "input": {
+        "audit_set": "Root Agent, Sub-agent, unqualified Run and other unqualified labels",
+        "category": "Adapter-private-or-removed",
+        "basis": "accepted_blueprint"
+      },
+      "expected": {
+        "outcome": "pass",
+        "value": "source-category-unchanged"
+      }
+    },
+    {
+      "id": "category-Adapter-private-or-removed-storage-promotion",
+      "check": "admission",
+      "source": "bp00.admission",
+      "input": {
+        "audit_set": "Root Agent, Sub-agent, unqualified Run and other unqualified labels",
+        "category": "Kernel Core",
+        "basis": "database_presence"
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "category-change"
+      }
+    },
+    {
+      "id": "use-application",
+      "check": "use",
+      "source": "bp00.tiers",
+      "input": {
+        "surface_id": "application",
+        "consumer": {
+          "id": "reader.application",
+          "boundary": "fixture.consumer.application"
+        },
+        "binding": {
+          "concept": "fixture.TaskView",
+          "tier": "application_facing_stable",
+          "owner": "fixture.owner.application",
+          "boundary": "fixture.kernel",
+          "version": "fixture.v1",
+          "validation": "fixture.validation.application",
+          "compatibility": "fixture.compatibility.application",
+          "migration": "fixture.migration.application"
+        },
+        "use_kind": "governed_surface"
+      },
+      "expected": {
+        "outcome": "pass",
+        "value": "fixture-use-binding-consistent"
+      }
+    },
+    {
+      "id": "use-application-wrong-version",
+      "check": "use",
+      "source": "bp00.tiers",
+      "input": {
+        "surface_id": "application",
+        "consumer": {
+          "id": "reader.application",
+          "boundary": "fixture.consumer.application"
+        },
+        "binding": {
+          "concept": "fixture.TaskView",
+          "tier": "application_facing_stable",
+          "owner": "fixture.owner.application",
+          "boundary": "fixture.kernel",
+          "version": "fixture.v2",
+          "validation": "fixture.validation.application",
+          "compatibility": "fixture.compatibility.application",
+          "migration": "fixture.migration.application"
+        },
+        "use_kind": "governed_surface"
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "binding-substitution"
+      }
+    },
+    {
+      "id": "tier-application-unchanged",
+      "check": "promotion",
+      "source": "bp00.tiers",
+      "input": {
+        "surface_id": "application",
+        "requested_tier": "application_facing_stable",
+        "observation": "component_test"
+      },
+      "expected": {
+        "outcome": "pass",
+        "value": {
+          "tier": "application_facing_stable",
+          "promotion": false,
+          "gate": false
+        }
+      }
+    },
+    {
+      "id": "tier-application-no-automatic-change",
+      "check": "promotion",
+      "source": "bp00.tiers",
+      "input": {
+        "surface_id": "application",
+        "requested_tier": "internal_governed",
+        "observation": "external_test_users"
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "promotion-requires-authority"
+      }
+    },
+    {
+      "id": "use-extension",
+      "check": "use",
+      "source": "bp00.tiers",
+      "input": {
+        "surface_id": "extension",
+        "consumer": {
+          "id": "reader.extension",
+          "boundary": "fixture.consumer.extension"
+        },
+        "binding": {
+          "concept": "fixture.TaskView",
+          "tier": "public_extension_stable",
+          "owner": "fixture.owner.extension",
+          "boundary": "fixture.kernel",
+          "version": "fixture.v1",
+          "validation": "fixture.validation.extension",
+          "compatibility": "fixture.compatibility.extension",
+          "migration": "fixture.migration.extension"
+        },
+        "use_kind": "governed_surface"
+      },
+      "expected": {
+        "outcome": "pass",
+        "value": "fixture-use-binding-consistent"
+      }
+    },
+    {
+      "id": "use-extension-wrong-version",
+      "check": "use",
+      "source": "bp00.tiers",
+      "input": {
+        "surface_id": "extension",
+        "consumer": {
+          "id": "reader.extension",
+          "boundary": "fixture.consumer.extension"
+        },
+        "binding": {
+          "concept": "fixture.TaskView",
+          "tier": "public_extension_stable",
+          "owner": "fixture.owner.extension",
+          "boundary": "fixture.kernel",
+          "version": "fixture.v2",
+          "validation": "fixture.validation.extension",
+          "compatibility": "fixture.compatibility.extension",
+          "migration": "fixture.migration.extension"
+        },
+        "use_kind": "governed_surface"
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "binding-substitution"
+      }
+    },
+    {
+      "id": "tier-extension-unchanged",
+      "check": "promotion",
+      "source": "bp00.tiers",
+      "input": {
+        "surface_id": "extension",
+        "requested_tier": "public_extension_stable",
+        "observation": "component_test"
+      },
+      "expected": {
+        "outcome": "pass",
+        "value": {
+          "tier": "public_extension_stable",
+          "promotion": false,
+          "gate": false
+        }
+      }
+    },
+    {
+      "id": "tier-extension-no-automatic-change",
+      "check": "promotion",
+      "source": "bp00.tiers",
+      "input": {
+        "surface_id": "extension",
+        "requested_tier": "application_facing_stable",
+        "observation": "external_test_users"
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "promotion-requires-authority"
+      }
+    },
+    {
+      "id": "use-internal",
+      "check": "use",
+      "source": "bp00.tiers",
+      "input": {
+        "surface_id": "internal",
+        "consumer": {
+          "id": "reader.internal",
+          "boundary": "fixture.consumer.internal"
+        },
+        "binding": {
+          "concept": "fixture.TaskView",
+          "tier": "internal_governed",
+          "owner": "fixture.owner.internal",
+          "boundary": "fixture.kernel",
+          "version": "fixture.v1",
+          "validation": "fixture.validation.internal",
+          "compatibility": "fixture.compatibility.internal",
+          "migration": "fixture.migration.internal"
+        },
+        "use_kind": "governed_surface"
+      },
+      "expected": {
+        "outcome": "pass",
+        "value": "fixture-use-binding-consistent"
+      }
+    },
+    {
+      "id": "use-internal-wrong-version",
+      "check": "use",
+      "source": "bp00.tiers",
+      "input": {
+        "surface_id": "internal",
+        "consumer": {
+          "id": "reader.internal",
+          "boundary": "fixture.consumer.internal"
+        },
+        "binding": {
+          "concept": "fixture.TaskView",
+          "tier": "internal_governed",
+          "owner": "fixture.owner.internal",
+          "boundary": "fixture.kernel",
+          "version": "fixture.v2",
+          "validation": "fixture.validation.internal",
+          "compatibility": "fixture.compatibility.internal",
+          "migration": "fixture.migration.internal"
+        },
+        "use_kind": "governed_surface"
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "binding-substitution"
+      }
+    },
+    {
+      "id": "tier-internal-unchanged",
+      "check": "promotion",
+      "source": "bp00.tiers",
+      "input": {
+        "surface_id": "internal",
+        "requested_tier": "internal_governed",
+        "observation": "component_test"
+      },
+      "expected": {
+        "outcome": "pass",
+        "value": {
+          "tier": "internal_governed",
+          "promotion": false,
+          "gate": false
+        }
+      }
+    },
+    {
+      "id": "tier-internal-no-automatic-change",
+      "check": "promotion",
+      "source": "bp00.tiers",
+      "input": {
+        "surface_id": "internal",
+        "requested_tier": "application_facing_stable",
+        "observation": "external_test_users"
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "promotion-requires-authority"
+      }
+    },
+    {
+      "id": "use-persistent",
+      "check": "use",
+      "source": "bp00.tiers",
+      "input": {
+        "surface_id": "persistent",
+        "consumer": {
+          "id": "reader.persistent",
+          "boundary": "fixture.kernel"
+        },
+        "binding": {
+          "concept": "fixture.TaskView",
+          "tier": "persistent_internal",
+          "owner": "fixture.owner.persistent",
+          "boundary": "fixture.kernel",
+          "version": "fixture.v1",
+          "validation": "fixture.validation.persistent",
+          "compatibility": "fixture.compatibility.persistent",
+          "migration": "fixture.migration.persistent"
+        },
+        "use_kind": "governed_surface"
+      },
+      "expected": {
+        "outcome": "pass",
+        "value": "fixture-use-binding-consistent"
+      }
+    },
+    {
+      "id": "use-persistent-wrong-version",
+      "check": "use",
+      "source": "bp00.tiers",
+      "input": {
+        "surface_id": "persistent",
+        "consumer": {
+          "id": "reader.persistent",
+          "boundary": "fixture.kernel"
+        },
+        "binding": {
+          "concept": "fixture.TaskView",
+          "tier": "persistent_internal",
+          "owner": "fixture.owner.persistent",
+          "boundary": "fixture.kernel",
+          "version": "fixture.v2",
+          "validation": "fixture.validation.persistent",
+          "compatibility": "fixture.compatibility.persistent",
+          "migration": "fixture.migration.persistent"
+        },
+        "use_kind": "governed_surface"
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "binding-substitution"
+      }
+    },
+    {
+      "id": "tier-persistent-unchanged",
+      "check": "promotion",
+      "source": "bp00.tiers",
+      "input": {
+        "surface_id": "persistent",
+        "requested_tier": "persistent_internal",
+        "observation": "component_test"
+      },
+      "expected": {
+        "outcome": "pass",
+        "value": {
+          "tier": "persistent_internal",
+          "promotion": false,
+          "gate": false
+        }
+      }
+    },
+    {
+      "id": "tier-persistent-no-automatic-change",
+      "check": "promotion",
+      "source": "bp00.tiers",
+      "input": {
+        "surface_id": "persistent",
+        "requested_tier": "application_facing_stable",
+        "observation": "external_test_users"
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "promotion-requires-authority"
+      }
+    },
+    {
+      "id": "use-experiment",
+      "check": "use",
+      "source": "bp00.tiers",
+      "input": {
+        "surface_id": "experiment",
+        "consumer": {
+          "id": "reader.experiment",
+          "boundary": "fixture.consumer.experiment"
+        },
+        "binding": {
+          "concept": "fixture.TaskView",
+          "tier": "experimental",
+          "owner": "fixture.owner.experiment",
+          "boundary": "fixture.kernel",
+          "version": "fixture.v1",
+          "validation": "fixture.validation.experiment",
+          "compatibility": "fixture.compatibility.experiment",
+          "migration": "fixture.migration.experiment"
+        },
+        "use_kind": "governed_surface"
+      },
+      "expected": {
+        "outcome": "pass",
+        "value": "fixture-use-binding-consistent"
+      }
+    },
+    {
+      "id": "use-experiment-wrong-version",
+      "check": "use",
+      "source": "bp00.tiers",
+      "input": {
+        "surface_id": "experiment",
+        "consumer": {
+          "id": "reader.experiment",
+          "boundary": "fixture.consumer.experiment"
+        },
+        "binding": {
+          "concept": "fixture.TaskView",
+          "tier": "experimental",
+          "owner": "fixture.owner.experiment",
+          "boundary": "fixture.kernel",
+          "version": "fixture.v2",
+          "validation": "fixture.validation.experiment",
+          "compatibility": "fixture.compatibility.experiment",
+          "migration": "fixture.migration.experiment"
+        },
+        "use_kind": "governed_surface"
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "binding-substitution"
+      }
+    },
+    {
+      "id": "tier-experiment-unchanged",
+      "check": "promotion",
+      "source": "bp00.tiers",
+      "input": {
+        "surface_id": "experiment",
+        "requested_tier": "experimental",
+        "observation": "component_test"
+      },
+      "expected": {
+        "outcome": "pass",
+        "value": {
+          "tier": "experimental",
+          "promotion": false,
+          "gate": false
+        }
+      }
+    },
+    {
+      "id": "tier-experiment-no-automatic-change",
+      "check": "promotion",
+      "source": "bp00.tiers",
+      "input": {
+        "surface_id": "experiment",
+        "requested_tier": "application_facing_stable",
+        "observation": "external_test_users"
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "promotion-requires-authority"
+      }
+    },
+    {
+      "id": "use-private",
+      "check": "use",
+      "source": "bp00.tiers",
+      "input": {
+        "surface_id": "private",
+        "consumer": {
+          "id": "reader.private",
+          "boundary": "fixture.adapter"
+        },
+        "binding": {
+          "concept": "fixture.TaskView",
+          "tier": "adapter_private",
+          "owner": "fixture.owner.private",
+          "boundary": "fixture.adapter",
+          "version": "fixture.v1",
+          "validation": "fixture.validation.private",
+          "compatibility": "fixture.compatibility.private",
+          "migration": "fixture.migration.private"
+        },
+        "use_kind": "private_observation"
+      },
+      "expected": {
+        "outcome": "pass",
+        "value": "fixture-use-binding-consistent"
+      }
+    },
+    {
+      "id": "use-private-wrong-version",
+      "check": "use",
+      "source": "bp00.tiers",
+      "input": {
+        "surface_id": "private",
+        "consumer": {
+          "id": "reader.private",
+          "boundary": "fixture.adapter"
+        },
+        "binding": {
+          "concept": "fixture.TaskView",
+          "tier": "adapter_private",
+          "owner": "fixture.owner.private",
+          "boundary": "fixture.adapter",
+          "version": "fixture.v2",
+          "validation": "fixture.validation.private",
+          "compatibility": "fixture.compatibility.private",
+          "migration": "fixture.migration.private"
+        },
+        "use_kind": "private_observation"
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "binding-substitution"
+      }
+    },
+    {
+      "id": "tier-private-unchanged",
+      "check": "promotion",
+      "source": "bp00.tiers",
+      "input": {
+        "surface_id": "private",
+        "requested_tier": "adapter_private",
+        "observation": "component_test"
+      },
+      "expected": {
+        "outcome": "pass",
+        "value": {
+          "tier": "adapter_private",
+          "promotion": false,
+          "gate": false
+        }
+      }
+    },
+    {
+      "id": "tier-private-no-automatic-change",
+      "check": "promotion",
+      "source": "bp00.tiers",
+      "input": {
+        "surface_id": "private",
+        "requested_tier": "application_facing_stable",
+        "observation": "external_test_users"
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "promotion-requires-authority"
+      }
+    },
+    {
+      "id": "private-as-platform-fact",
+      "check": "use",
+      "source": "bp00.tiers",
+      "input": {
+        "surface_id": "private",
+        "consumer": {
+          "id": "reader.private",
+          "boundary": "fixture.adapter"
+        },
+        "binding": {
+          "concept": "fixture.TaskView",
+          "tier": "adapter_private",
+          "owner": "fixture.owner.private",
+          "boundary": "fixture.adapter",
+          "version": "fixture.v1",
+          "validation": "fixture.validation.private",
+          "compatibility": "fixture.compatibility.private",
+          "migration": "fixture.migration.private"
+        },
+        "use_kind": "governed_surface"
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "private-fact-promotion"
+      }
+    },
+    {
+      "id": "private-cross-component",
+      "check": "use",
+      "source": "bp00.tiers",
+      "input": {
+        "surface_id": "private",
+        "consumer": {
+          "id": "reader.private",
+          "boundary": "fixture.other"
+        },
+        "binding": {
+          "concept": "fixture.TaskView",
+          "tier": "adapter_private",
+          "owner": "fixture.owner.private",
+          "boundary": "fixture.adapter",
+          "version": "fixture.v1",
+          "validation": "fixture.validation.private",
+          "compatibility": "fixture.compatibility.private",
+          "migration": "fixture.migration.private"
+        },
+        "use_kind": "private_observation"
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "consumer-substitution"
+      }
+    },
+    {
+      "id": "separate-application-extension-mappings",
+      "check": "reuse",
+      "source": "bp00.tiers",
+      "input": {
+        "primitive": "fixture.shared-code",
+        "mappings": [
+          {
+            "surface_id": "application",
+            "binding": {
+              "concept": "fixture.TaskView",
+              "tier": "application_facing_stable",
+              "owner": "fixture.owner.application",
+              "boundary": "fixture.kernel",
+              "version": "fixture.v1",
+              "validation": "fixture.validation.application",
+              "compatibility": "fixture.compatibility.application",
+              "migration": "fixture.migration.application"
+            }
+          },
+          {
+            "surface_id": "extension",
+            "binding": {
+              "concept": "fixture.TaskView",
+              "tier": "public_extension_stable",
+              "owner": "fixture.owner.extension",
+              "boundary": "fixture.kernel",
+              "version": "fixture.v1",
+              "validation": "fixture.validation.extension",
+              "compatibility": "fixture.compatibility.extension",
+              "migration": "fixture.migration.extension"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "outcome": "pass",
+        "value": "fixture-explicit-mappings-preserved"
+      }
+    },
+    {
+      "id": "reuse-collapses-surface-identities",
+      "check": "reuse",
+      "source": "bp00.tiers",
+      "input": {
+        "primitive": "fixture.shared-code",
+        "mappings": [
+          {
+            "surface_id": "application",
+            "binding": {
+              "concept": "fixture.TaskView",
+              "tier": "application_facing_stable",
+              "owner": "fixture.owner.application",
+              "boundary": "fixture.kernel",
+              "version": "fixture.v1",
+              "validation": "fixture.validation.application",
+              "compatibility": "fixture.compatibility.application",
+              "migration": "fixture.migration.application"
+            }
+          },
+          {
+            "surface_id": "application",
+            "binding": {
+              "concept": "fixture.TaskView",
+              "tier": "application_facing_stable",
+              "owner": "fixture.owner.application",
+              "boundary": "fixture.kernel",
+              "version": "fixture.v1",
+              "validation": "fixture.validation.application",
+              "compatibility": "fixture.compatibility.application",
+              "migration": "fixture.migration.application"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "duplicate-mapping"
+      }
+    },
+    {
+      "id": "reuse-drops-migration-binding",
+      "check": "reuse",
+      "source": "bp00.tiers",
+      "input": {
+        "primitive": "fixture.shared-code",
+        "mappings": [
+          {
+            "surface_id": "application",
+            "binding": {
+              "concept": "fixture.TaskView",
+              "tier": "application_facing_stable",
+              "owner": "fixture.owner.application",
+              "boundary": "fixture.kernel",
+              "version": "fixture.v1",
+              "validation": "fixture.validation.application",
+              "compatibility": "fixture.compatibility.application"
+            }
+          },
+          {
+            "surface_id": "extension",
+            "binding": {
+              "concept": "fixture.TaskView",
+              "tier": "public_extension_stable",
+              "owner": "fixture.owner.extension",
+              "boundary": "fixture.kernel",
+              "version": "fixture.v1",
+              "validation": "fixture.validation.extension",
+              "compatibility": "fixture.compatibility.extension",
+              "migration": "fixture.migration.extension"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "shape",
+        "code": "schema"
+      }
+    },
+    {
+      "id": "internal-persisted-without-public-promotion",
+      "check": "durable",
+      "source": "bp00.tiers",
+      "input": {
+        "surface_id": "internal",
+        "storage_surface_id": "persistent"
+      },
+      "expected": {
+        "outcome": "pass",
+        "value": {
+          "surface_tier": "internal_governed",
+          "storage_tier": "persistent_internal",
+          "promotion": false
+        }
+      }
+    },
+    {
+      "id": "storage-presence-without-persistence-governance",
+      "check": "durable",
+      "source": "bp00.tiers",
+      "input": {
+        "surface_id": "internal",
+        "storage_surface_id": "internal"
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "persistent-governance-unresolved"
+      }
+    },
+    {
+      "id": "workflow-not-WorkOrder",
+      "check": "boundary",
+      "source": "bp01.workflow",
+      "input": {
+        "kind": "private_identity_substitution",
+        "private_id": "framework.workflow.17",
+        "target": "WorkOrder"
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "private-identity-not-platform-fact"
+      }
+    },
+    {
+      "id": "workflow-not-AgentRun",
+      "check": "boundary",
+      "source": "bp01.workflow",
+      "input": {
+        "kind": "private_identity_substitution",
+        "private_id": "framework.workflow.17",
+        "target": "AgentRun"
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "private-identity-not-platform-fact"
+      }
+    },
+    {
+      "id": "telemetry-is-not-core-fact",
+      "check": "boundary",
+      "source": "bp00.admission",
+      "input": {
+        "kind": "core_from_telemetry",
+        "audit_set": "ClientApplication, Tenant, Principal, lineage"
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "authoritative-fact-unresolved"
+      }
+    },
+    {
+      "id": "empty-targets-preserve-kernel-portability",
+      "check": "boundary",
+      "source": "bp00.admission",
+      "input": {
+        "kind": "empty_extension_targets",
+        "targets": []
+      },
+      "expected": {
+        "outcome": "pass",
+        "value": "kernel-portability-still-required"
+      }
+    },
+    {
+      "id": "plan-not-required-for-every-runtime",
+      "check": "boundary",
+      "source": "bp00.admission",
+      "input": {
+        "kind": "mandatory_plan"
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "optional-plan-not-mandatory"
+      }
+    },
+    {
+      "id": "missing-storage-surface",
+      "check": "durable",
+      "source": "bp00.tiers",
+      "input": {
+        "surface_id": "internal",
+        "storage_surface_id": "unknown"
+      },
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "unknown-surface"
+      }
+    }
+  ]
+}

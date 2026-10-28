@@ -1,0 +1,26 @@
+{
+  "cases": [
+    {
+      "operation": "binding.inspect"
+    },
+    {
+      "operation": "binding.use"
+    },
+    {
+      "operation": "checkpoint.consume",
+      "stage": "resolvability"
+    },
+    {
+      "operation": "checkpoint.consume",
+      "stage": "dispatchability"
+    },
+    {
+      "operation": "binding.use",
+      "disposition": "refuse"
+    },
+    {
+      "operation": "binding.use",
+      "disposition": "unknown"
+    }
+  ]
+}

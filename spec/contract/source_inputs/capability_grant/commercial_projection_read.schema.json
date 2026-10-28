@@ -1,0 +1,1258 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:veronica:commercial-projection-read:unissued:v1",
+  "$defs": {
+    "CommercialProjectionReadScope": {
+      "type": "object",
+      "properties": {
+        "authority": {
+          "const": "BP03 Authorization Authority"
+        },
+        "authorization": {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/SourceRefCandidate"
+        },
+        "authorization_scope_digest": {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Digest"
+        },
+        "grant_request_digest": {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Digest"
+        },
+        "context": {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Context"
+        },
+        "selections": {
+          "type": "object",
+          "properties": {
+            "commercial_grant": {
+              "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/SourceRefCandidate"
+            },
+            "issuer_status": {
+              "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/SourceRefCandidate"
+            }
+          },
+          "required": [
+            "commercial_grant",
+            "issuer_status"
+          ],
+          "additionalProperties": false
+        },
+        "issuer_source": {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/CommercialIssuerSource"
+        },
+        "role": {
+          "enum": [
+            "commercial_grant",
+            "issuer_status"
+          ]
+        },
+        "requested": {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/SourceRefCandidate"
+        },
+        "access": {
+          "$ref": "#/$defs/ProjectionReadAccessIntent"
+        }
+      },
+      "required": [
+        "authority",
+        "authorization",
+        "authorization_scope_digest",
+        "grant_request_digest",
+        "context",
+        "selections",
+        "issuer_source",
+        "role",
+        "requested",
+        "access"
+      ]
+    },
+    "CommercialProjectionReadCut": {
+      "type": "object",
+      "properties": {
+        "encoding": {
+          "const": "veronica-bp03-commercial-projection-read-cut-v1"
+        },
+        "authority": {
+          "const": "BP03 Authorization Authority"
+        },
+        "role": {
+          "enum": [
+            "commercial_grant",
+            "issuer_status"
+          ]
+        },
+        "requested": {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/SourceRefCandidate"
+        },
+        "scope_digest": {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Digest"
+        },
+        "token": {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Token"
+        }
+      },
+      "required": [
+        "encoding",
+        "authority",
+        "role",
+        "requested",
+        "scope_digest",
+        "token"
+      ],
+      "additionalProperties": false
+    },
+    "CommercialProjectionReadQuery": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/CommercialProjectionReadScope"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "encoding": {
+              "const": "veronica-bp03-commercial-projection-read-query-jcs-v1"
+            }
+          },
+          "required": [
+            "encoding"
+          ]
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "CommercialProjectionReadCandidate": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/CommercialProjectionReadScope"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "encoding": {
+              "const": "veronica-bp03-commercial-projection-read-candidate-jcs-v1"
+            },
+            "request_digest": {
+              "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Digest"
+            },
+            "read_access": {
+              "enum": [
+                "reported_allowed",
+                "denied",
+                "unknown"
+              ]
+            },
+            "currentness": {
+              "enum": [
+                "reported_current",
+                "reported_noncurrent",
+                "unknown",
+                "unavailable",
+                "damaged",
+                "conflicting"
+              ]
+            },
+            "cut": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/CommercialProjectionReadCut"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "gaps": {
+              "type": "array",
+              "items": {
+                "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Text"
+              },
+              "maxItems": 16
+            }
+          },
+          "required": [
+            "encoding",
+            "request_digest",
+            "read_access",
+            "currentness",
+            "cut",
+            "gaps"
+          ]
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "ProjectionReadAccessIntent": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "const": "read"
+        },
+        "representation": {
+          "const": "native_projection_jcs"
+        },
+        "destination": {
+          "oneOf": [
+            {
+              "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/SourceRefCandidate"
+            },
+            {
+              "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Gap"
+            }
+          ]
+        },
+        "environment": {
+          "oneOf": [
+            {
+              "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/SourceRefCandidate"
+            },
+            {
+              "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Gap"
+            }
+          ]
+        }
+      },
+      "required": [
+        "action",
+        "representation",
+        "destination",
+        "environment"
+      ],
+      "additionalProperties": false
+    },
+    "ProjectionReadAccessBasis": {
+      "type": "object",
+      "properties": {
+        "encoding": {
+          "const": "veronica-projection-read-access-basis-jcs-v1"
+        },
+        "role": {
+          "enum": [
+            "commercial_grant",
+            "issuer_status"
+          ]
+        },
+        "read_query_digest": {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Digest"
+        },
+        "source": {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/SourceRefCandidate"
+        },
+        "actor": {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Context/properties/reader"
+        },
+        "phase": {
+          "const": "protected_source_read"
+        },
+        "purpose": {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Text"
+        },
+        "action": {
+          "const": "read"
+        },
+        "representation": {
+          "const": "native_projection_jcs"
+        },
+        "destination": {
+          "oneOf": [
+            {
+              "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/SourceRefCandidate"
+            },
+            {
+              "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Gap"
+            }
+          ]
+        },
+        "environment": {
+          "oneOf": [
+            {
+              "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/SourceRefCandidate"
+            },
+            {
+              "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Gap"
+            }
+          ]
+        },
+        "handling": {
+          "oneOf": [
+            {
+              "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/SourceRefCandidate"
+            },
+            {
+              "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Gap"
+            }
+          ]
+        },
+        "read_authorization": {
+          "oneOf": [
+            {
+              "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/SourceRefCandidate"
+            },
+            {
+              "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Gap"
+            }
+          ]
+        },
+        "authentication_sources": {
+          "type": "object",
+          "properties": {
+            "reader": {
+              "oneOf": [
+                {
+                  "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/SourceRefCandidate"
+                },
+                {
+                  "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Gap"
+                }
+              ]
+            },
+            "handling_issuer": {
+              "oneOf": [
+                {
+                  "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/SourceRefCandidate"
+                },
+                {
+                  "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Gap"
+                }
+              ]
+            },
+            "authorization_issuer": {
+              "oneOf": [
+                {
+                  "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/SourceRefCandidate"
+                },
+                {
+                  "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Gap"
+                }
+              ]
+            },
+            "source_issuer": {
+              "oneOf": [
+                {
+                  "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/SourceRefCandidate"
+                },
+                {
+                  "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Gap"
+                }
+              ]
+            }
+          },
+          "required": [
+            "reader",
+            "handling_issuer",
+            "authorization_issuer",
+            "source_issuer"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "encoding",
+        "role",
+        "read_query_digest",
+        "source",
+        "actor",
+        "phase",
+        "purpose",
+        "action",
+        "representation",
+        "destination",
+        "environment",
+        "handling",
+        "read_authorization",
+        "authentication_sources"
+      ],
+      "additionalProperties": false
+    },
+    "ProjectionHandlingClassification": {
+      "type": "object",
+      "properties": {
+        "decision": {
+          "oneOf": [
+            {
+              "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/SourceRefCandidate"
+            },
+            {
+              "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Gap"
+            }
+          ]
+        },
+        "outputs": {
+          "oneOf": [
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ProjectionDataClassIdentityCandidate"
+              },
+              "minItems": 1,
+              "maxItems": 16
+            },
+            {
+              "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Gap"
+            }
+          ]
+        }
+      },
+      "required": [
+        "decision",
+        "outputs"
+      ],
+      "additionalProperties": false
+    },
+    "ProjectionHandlingCoverage": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/SourceRefCandidate"
+        },
+        "representation": {
+          "const": "native_projection_jcs"
+        },
+        "classifications": {
+          "oneOf": [
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ProjectionHandlingClassification"
+              },
+              "minItems": 1,
+              "maxItems": 16
+            },
+            {
+              "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Gap"
+            }
+          ]
+        }
+      },
+      "required": [
+        "source",
+        "representation",
+        "classifications"
+      ],
+      "additionalProperties": false
+    },
+    "ProjectionHandlingPredicate": {
+      "type": "object",
+      "properties": {
+        "applicability": {
+          "enum": [
+            "required",
+            "inapplicable"
+          ]
+        },
+        "rule": {
+          "oneOf": [
+            {
+              "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/SourceRefCandidate"
+            },
+            {
+              "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Gap"
+            }
+          ]
+        },
+        "sources": {
+          "oneOf": [
+            {
+              "type": "array",
+              "items": {
+                "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/SourceRefCandidate"
+              },
+              "minItems": 0,
+              "maxItems": 16
+            },
+            {
+              "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Gap"
+            }
+          ]
+        }
+      },
+      "required": [
+        "applicability",
+        "rule",
+        "sources"
+      ],
+      "additionalProperties": false
+    },
+    "ProjectionHandlingRequest": {
+      "type": "object",
+      "properties": {
+        "actor": {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Context/properties/reader"
+        },
+        "action": {
+          "const": "read"
+        },
+        "purpose": {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Text"
+        },
+        "representation": {
+          "const": "native_projection_jcs"
+        },
+        "destination": {
+          "oneOf": [
+            {
+              "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/SourceRefCandidate"
+            },
+            {
+              "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Gap"
+            }
+          ]
+        },
+        "environment": {
+          "oneOf": [
+            {
+              "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/SourceRefCandidate"
+            },
+            {
+              "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Gap"
+            }
+          ]
+        },
+        "policy": {
+          "oneOf": [
+            {
+              "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/SourceRefCandidate"
+            },
+            {
+              "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Gap"
+            }
+          ]
+        },
+        "idempotency_identity": {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Token"
+        },
+        "expected_current_predecessor": {
+          "oneOf": [
+            {
+              "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/SourceRefCandidate"
+            },
+            {
+              "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Gap"
+            }
+          ]
+        },
+        "coverage": {
+          "oneOf": [
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ProjectionHandlingCoverage"
+              },
+              "minItems": 1,
+              "maxItems": 2
+            },
+            {
+              "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Gap"
+            }
+          ]
+        },
+        "predicates": {
+          "type": "object",
+          "properties": {
+            "privacy": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/ProjectionHandlingPredicate"
+                },
+                {
+                  "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Gap"
+                }
+              ]
+            },
+            "lifecycle": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/ProjectionHandlingPredicate"
+                },
+                {
+                  "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Gap"
+                }
+              ]
+            },
+            "export": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/ProjectionHandlingPredicate"
+                },
+                {
+                  "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Gap"
+                }
+              ]
+            },
+            "content_safety": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/ProjectionHandlingPredicate"
+                },
+                {
+                  "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Gap"
+                }
+              ]
+            }
+          },
+          "required": [
+            "privacy",
+            "lifecycle",
+            "export",
+            "content_safety"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "actor",
+        "action",
+        "purpose",
+        "representation",
+        "destination",
+        "environment",
+        "policy",
+        "idempotency_identity",
+        "expected_current_predecessor",
+        "coverage",
+        "predicates"
+      ],
+      "additionalProperties": false
+    },
+    "ProjectionHandlingContent": {
+      "type": "object",
+      "properties": {
+        "encoding": {
+          "const": "veronica-projection-handling-content-jcs-v1"
+        },
+        "type": {
+          "const": "DataHandlingDecision"
+        },
+        "authority": {
+          "const": "Data Handling Authority"
+        },
+        "identity": {
+          "allOf": [
+            {
+              "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/VersionIdentity"
+            },
+            {
+              "properties": {
+                "space": {
+                  "const": "DataHandlingDecision"
+                }
+              }
+            }
+          ]
+        },
+        "request": {
+          "$ref": "#/$defs/ProjectionHandlingRequest"
+        },
+        "outcome": {
+          "enum": [
+            "allowed",
+            "denied",
+            "unresolved"
+          ]
+        },
+        "reason": {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Text"
+        }
+      },
+      "required": [
+        "encoding",
+        "type",
+        "authority",
+        "identity",
+        "request",
+        "outcome",
+        "reason"
+      ],
+      "additionalProperties": false
+    },
+    "ProjectionHandlingExpectation": {
+      "type": "object",
+      "properties": {
+        "encoding": {
+          "const": "veronica-projection-handling-expectation-jcs-v1"
+        },
+        "role": {
+          "enum": [
+            "commercial_grant",
+            "issuer_status"
+          ]
+        },
+        "read_query_digest": {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Digest"
+        },
+        "requested": {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/SourceRefCandidate"
+        },
+        "request": {
+          "$ref": "#/$defs/ProjectionHandlingRequest"
+        }
+      },
+      "required": [
+        "encoding",
+        "role",
+        "read_query_digest",
+        "requested",
+        "request"
+      ],
+      "additionalProperties": false
+    },
+    "ProjectionDataClassIdentityCandidate": {
+      "oneOf": [
+        {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Identity"
+        },
+        {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/VersionIdentity"
+        }
+      ]
+    },
+    "ProjectionReadAuthorizationCut": {
+      "allOf": [
+        {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/SourceCutCandidate"
+        },
+        {
+          "properties": {
+            "locator": {
+              "oneOf": [
+                {
+                  "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Digest"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "ProjectionReadAuthorizationRequest": {
+      "type": "object",
+      "properties": {
+        "operation": {
+          "const": "read"
+        },
+        "lineage": {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Lineage"
+        },
+        "actor": {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Context/properties/reader"
+        },
+        "workorder": {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/GrantKey/properties/workorder"
+        },
+        "agent_run": {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/GrantContent/properties/root"
+        },
+        "grants": {
+          "oneOf": [
+            {
+              "type": "array",
+              "items": {
+                "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Binding"
+              },
+              "minItems": 2,
+              "maxItems": 16
+            },
+            {
+              "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Gap"
+            }
+          ]
+        },
+        "target": {
+          "oneOf": [
+            {
+              "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/SourceRefCandidate"
+            },
+            {
+              "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Gap"
+            }
+          ]
+        },
+        "purpose": {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Text"
+        },
+        "representation": {
+          "const": "native_projection_jcs"
+        },
+        "destination": {
+          "oneOf": [
+            {
+              "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/SourceRefCandidate"
+            },
+            {
+              "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Gap"
+            }
+          ]
+        },
+        "environment": {
+          "oneOf": [
+            {
+              "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/SourceRefCandidate"
+            },
+            {
+              "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Gap"
+            }
+          ]
+        },
+        "handling": {
+          "oneOf": [
+            {
+              "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/SourceRefCandidate"
+            },
+            {
+              "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Gap"
+            }
+          ]
+        },
+        "operation_boundary": {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Text"
+        },
+        "source_cut": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ProjectionReadAuthorizationCut"
+            },
+            {
+              "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Gap"
+            }
+          ]
+        },
+        "sources": {
+          "type": "object",
+          "properties": {
+            "actor_source": {
+              "oneOf": [
+                {
+                  "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/SourceRefCandidate"
+                },
+                {
+                  "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Gap"
+                }
+              ]
+            },
+            "capability_port": {
+              "oneOf": [
+                {
+                  "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/SourceRefCandidate"
+                },
+                {
+                  "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Gap"
+                }
+              ]
+            },
+            "capability_profile": {
+              "oneOf": [
+                {
+                  "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/SourceRefCandidate"
+                },
+                {
+                  "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Gap"
+                }
+              ]
+            },
+            "lifecycle_inputs": {
+              "oneOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/SourceRefCandidate"
+                  },
+                  "minItems": 1,
+                  "maxItems": 16
+                },
+                {
+                  "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Gap"
+                }
+              ]
+            },
+            "policy_inputs": {
+              "oneOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/SourceRefCandidate"
+                  },
+                  "minItems": 1,
+                  "maxItems": 16
+                },
+                {
+                  "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Gap"
+                }
+              ]
+            },
+            "authorization_inputs": {
+              "oneOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/SourceRefCandidate"
+                  },
+                  "minItems": 1,
+                  "maxItems": 16
+                },
+                {
+                  "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Gap"
+                }
+              ]
+            }
+          },
+          "required": [
+            "actor_source",
+            "capability_port",
+            "capability_profile",
+            "lifecycle_inputs",
+            "policy_inputs",
+            "authorization_inputs"
+          ],
+          "additionalProperties": false
+        },
+        "bounds": {
+          "type": "object",
+          "properties": {
+            "time": {
+              "oneOf": [
+                {
+                  "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/ValueCandidate"
+                },
+                {
+                  "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Gap"
+                }
+              ]
+            },
+            "use": {
+              "oneOf": [
+                {
+                  "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/ValueCandidate"
+                },
+                {
+                  "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Gap"
+                }
+              ]
+            }
+          },
+          "required": [
+            "time",
+            "use"
+          ],
+          "additionalProperties": false
+        },
+        "idempotency_identity": {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Token"
+        },
+        "payload_digest": {
+          "oneOf": [
+            {
+              "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Digest"
+            },
+            {
+              "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Gap"
+            }
+          ]
+        },
+        "expected_current_predecessor": {
+          "oneOf": [
+            {
+              "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/SourceRefCandidate"
+            },
+            {
+              "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Gap"
+            }
+          ]
+        }
+      },
+      "required": [
+        "operation",
+        "lineage",
+        "actor",
+        "workorder",
+        "agent_run",
+        "grants",
+        "target",
+        "purpose",
+        "representation",
+        "destination",
+        "environment",
+        "handling",
+        "operation_boundary",
+        "source_cut",
+        "sources",
+        "bounds",
+        "idempotency_identity",
+        "payload_digest",
+        "expected_current_predecessor"
+      ],
+      "additionalProperties": false
+    },
+    "ProjectionReadAuthorizationContent": {
+      "type": "object",
+      "properties": {
+        "encoding": {
+          "const": "veronica-projection-read-authorization-content-jcs-v1"
+        },
+        "type": {
+          "const": "OperationAuthorizationDecision"
+        },
+        "authority": {
+          "const": "BP03 Authorization Authority"
+        },
+        "identity": {
+          "allOf": [
+            {
+              "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/VersionIdentity"
+            },
+            {
+              "properties": {
+                "space": {
+                  "const": "OperationAuthorizationDecision"
+                }
+              }
+            }
+          ]
+        },
+        "request": {
+          "$ref": "#/$defs/ProjectionReadAuthorizationRequest"
+        },
+        "outcome": {
+          "enum": [
+            "authorized",
+            "denied",
+            "unresolved"
+          ]
+        },
+        "reason": {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Text"
+        }
+      },
+      "required": [
+        "encoding",
+        "type",
+        "authority",
+        "identity",
+        "request",
+        "outcome",
+        "reason"
+      ],
+      "additionalProperties": false
+    },
+    "ProjectionReadAuthorizationExpectation": {
+      "type": "object",
+      "properties": {
+        "encoding": {
+          "const": "veronica-projection-read-authorization-expectation-jcs-v1"
+        },
+        "role": {
+          "enum": [
+            "commercial_grant",
+            "issuer_status"
+          ]
+        },
+        "read_query_digest": {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Digest"
+        },
+        "requested": {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/SourceRefCandidate"
+        },
+        "request": {
+          "$ref": "#/$defs/ProjectionReadAuthorizationRequest"
+        }
+      },
+      "required": [
+        "encoding",
+        "role",
+        "read_query_digest",
+        "requested",
+        "request"
+      ],
+      "additionalProperties": false
+    },
+    "ProjectionReadAuthorizationReadScope": {
+      "type": "object",
+      "properties": {
+        "operation": {
+          "const": "read"
+        },
+        "role": {
+          "enum": [
+            "commercial_grant",
+            "issuer_status"
+          ]
+        },
+        "requested": {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/SourceRefCandidate"
+        },
+        "projection": {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/SourceRefCandidate"
+        },
+        "handling": {
+          "oneOf": [
+            {
+              "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/SourceRefCandidate"
+            },
+            {
+              "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Gap"
+            }
+          ]
+        },
+        "operation_request_digest": {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Digest"
+        },
+        "projection_read_query_digest": {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Digest"
+        },
+        "grant_request_digest": {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Digest"
+        },
+        "context": {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Context"
+        },
+        "workorder": {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/GrantKey/properties/workorder"
+        },
+        "agent_run": {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/GrantContent/properties/root"
+        },
+        "grants": {
+          "type": "array",
+          "items": {
+            "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Binding"
+          },
+          "minItems": 2,
+          "maxItems": 16
+        },
+        "authority": {
+          "const": "BP03 Authorization Authority"
+        }
+      },
+      "required": [
+        "operation",
+        "role",
+        "requested",
+        "projection",
+        "handling",
+        "operation_request_digest",
+        "projection_read_query_digest",
+        "grant_request_digest",
+        "context",
+        "workorder",
+        "agent_run",
+        "grants",
+        "authority"
+      ]
+    },
+    "ProjectionReadAuthorizationReadCut": {
+      "type": "object",
+      "properties": {
+        "encoding": {
+          "const": "veronica-projection-read-authorization-read-cut-v1"
+        },
+        "authority": {
+          "const": "BP03 Authorization Authority"
+        },
+        "role": {
+          "enum": [
+            "commercial_grant",
+            "issuer_status"
+          ]
+        },
+        "requested": {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/SourceRefCandidate"
+        },
+        "scope_digest": {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Digest"
+        },
+        "token": {
+          "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Token"
+        }
+      },
+      "required": [
+        "encoding",
+        "authority",
+        "role",
+        "requested",
+        "scope_digest",
+        "token"
+      ],
+      "additionalProperties": false
+    },
+    "ProjectionReadAuthorizationReadQuery": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/ProjectionReadAuthorizationReadScope"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "encoding": {
+              "const": "veronica-projection-read-authorization-read-query-jcs-v1"
+            }
+          },
+          "required": [
+            "encoding"
+          ]
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "ProjectionReadAuthorizationReadCandidate": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/ProjectionReadAuthorizationReadScope"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "encoding": {
+              "const": "veronica-projection-read-authorization-read-candidate-jcs-v1"
+            },
+            "request_digest": {
+              "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Digest"
+            },
+            "read_access": {
+              "enum": [
+                "reported_allowed",
+                "denied",
+                "unknown"
+              ]
+            },
+            "currentness": {
+              "enum": [
+                "reported_current",
+                "reported_noncurrent",
+                "unknown",
+                "unavailable",
+                "damaged",
+                "conflicting"
+              ]
+            },
+            "cut": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/ProjectionReadAuthorizationReadCut"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "gaps": {
+              "type": "array",
+              "items": {
+                "$ref": "urn:veronica:unissued:grant-source-read:v1#/$defs/Text"
+              },
+              "maxItems": 16
+            }
+          },
+          "required": [
+            "encoding",
+            "request_digest",
+            "read_access",
+            "currentness",
+            "cut",
+            "gaps"
+          ]
+        }
+      ],
+      "unevaluatedProperties": false
+    }
+  }
+}

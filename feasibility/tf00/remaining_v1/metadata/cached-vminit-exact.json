@@ -1,0 +1,6 @@
+{
+  "reference": "ghcr.io/apple/containerization/vminit:0.45.0",
+  "returncode": 0,
+  "value": [],
+  "error": ""
+}

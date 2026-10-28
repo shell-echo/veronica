@@ -1,0 +1,23 @@
+{
+  "archive_bytes": 11382048,
+  "archive_sha256": "71075a935b43ea57b7f952609d60e09976faeb75c88b4057470769381f6aa852",
+  "candidate_digest": "ad6de651413fac584ccf313498213ab12c93e2b1ac5ff9404a1df4312540a92c",
+  "errors": [],
+  "executed_target": false,
+  "members": [
+    {
+      "bytes": 1488,
+      "name": "README.md",
+      "sha256": "ae1c3204194d6287ac96ef45fd41fb35efa79cf960ccd2b32818fe831db6169a"
+    },
+    {
+      "bytes": 32942834,
+      "name": "otelcol-otlp",
+      "sha256": "7059be2b54596bcb0432b217804e9f8ca3716c9053fd7607244ec39b08813fbe"
+    }
+  ],
+  "owned_root": "/Users/echo/.codex/worktrees/e8ee/veronica/feasibility/tf00/.tf00-remaining-otel-931rbdy7",
+  "qualified": true,
+  "retained_inert_for_review": true,
+  "retained_license_sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+}

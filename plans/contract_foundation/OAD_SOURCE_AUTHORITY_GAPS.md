@@ -1,0 +1,114 @@
+# 最终 read OAD 真实来源读取的当前权威缺口
+
+本说明是 [CT178 审计计划](../CT178_OAD_SOURCE_AUTHORITY_GAPS.md)的 Repository 决策输入。
+它记录现有规范、未决问题与恢复要求，不是 Blueprint、Contract、授权策略、Gate 或
+新事实 owner。当前设计输入仍是 [C1 完整 accepted r30](BLUEPRINT_INPUT_SCOPE.md)。
+**真实认证、合法当前读取实现受阻；现有离线一致性模型继续保持未验证结果。**
+
+## 当前后继进展
+
+[CT179](../CT179_OAD_SOURCE_BLUEPRINT_PROPOSAL.md)已建立[未发行的具体提案](OAD_SOURCE_BLUEPRINT_PROPOSAL.md)：
+先审拟议r31、两个替换ADR、协议和24路径，再由owner按BP00-008-R4另行发行。
+提案不激活这些路径，当前仍无新包/接受或Contract输入替换；以下实际权威缺口
+和正面实现blocked保持。当前/无Git各提案正例+12文本反例通过；r30/工具证据及
+56/107输入保持，原377+377/246复用，非新跑623/新包或真实服务。集中一轮关闭P3，
+提案两路独立复审各P1/P2/P3与blocker/major/minor均0/0/0；一实质冻结/七状态
+收口。提案交付accepted不发行身份；最终精确复核与实际Git同步分别核对。
+
+## 已有选择与缺失项
+
+| 事项 | r30 已明确的含义与原文 | 本审计不能填补的部分 |
+|---|---|---|
+| 原事实 owner | [member01 authority matrix](../../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0030/01_STABLE_KERNEL_AND_FACT_OWNERSHIP.md#logical-context-and-fact-authority-matrix)的 Operation Authorization 行与[member04 authorization lineage](../../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0030/04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md#authorization-lineage-and-contraction)：BP03 独家发行不可变 OAD，完整上游约束只可收缩 | 如何把这个逻辑 owner 与实际来源、受保护读取路径和独立可信身份/认证材料绑定；actor/服务或路径标签不能代替该绑定 |
+| actor 与读权限 | [member00 identity/actor](../../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0030/00_ARCHITECTURE_BASELINE.md#identity-spaces)规定身份不授 trust/权限；scope 与 authenticated OperationActorRef 也不授操作权限 | 谁可读取 OAD 的哪种表示、以何目的/谱系/范围、依据哪个独立当前策略；caller、治理角色、future child Grant 或待验证 OAD 均不能自行补准入 |
+| Handling | [member06:69–102](../../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0030/06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md)与完整[ADR-BP03R2-001-R1](../../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0030/DECISIONS.md#adr-bp03r2-001-governed-classification-and-purpose-specific-handling)要求精确 source/表示/actor/action/purpose/destination/environment，方向为谓词→Handling→最终 OAD→执行 | 投影的 Handling 不自动覆盖读取 OAD。读取 OAD 自身的 Handling/最终授权适用性、必要来源如何合法取得、信任起点和递归如何终止尚未选定；不能自造“内部读取豁免” |
+| 真实性 | [member04:329–336](../../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0030/04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md#scoped-resource-cleanup-actor-and-authorization)明确 Digest/issuer label 不证明 producer 或 current；原身份认证与授权彼此独立 | 根信任由谁治理、如何独立绑定来源/读者、轮换/撤销/未知时如何处理；Blueprint 包的 AcceptanceRecord/外部五元组只接受那个包，不能借作 BP03 source trust |
+| 当前性与消费 | [member04:119–140、274–284](../../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0030/04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md#authorization-lineage-and-contraction)及完整[ADR-BP03-001-R2](../../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0030/DECISIONS.md#commercial-projection-admission-and-authoritative-grant-contraction)要求所有绑定输入当前、revocation fail closed、动作边界重验 | exact OAD 自身的可消费性、后继/撤销/冲突知识从何证明，如何与外部原 source 当前性分开；read cut 与后续行动排序不能互相替代 |
+
+这里没有缺少“谁发行 OAD”的答案；缺少的是从该既定逻辑 authority 到**合法读者可
+依赖的实际来源读取与消费证明**。也不将未定义的 OAD head/key 当成必需新设计。
+[member04 Grant 当前源段](../../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0030/04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md#current-source-restriction-and-consumption)
+的历史/per-grant slot/key/祖先 cut 和 protected authenticated read 明确属于两级 Grant；
+不能直接移植为 OAD 原协议。若上游选择另一种不依赖 head 的语义，也须显式定义。
+
+密码算法、签名库、mTLS/IAM、wire codec、接口名、数据库或部署方式本身不是新增
+领域 owner。适用语义和信任治理确定后，可由后继 Contract/Application 比较成熟
+方案、锁定版本并实现；不能因为还没选具体技术就推断所有细节都需要 Blueprint。
+反之，安装成熟认证组件也不能决定上述准入、信任治理和递归终止含义。
+
+## 当前代码实际能到哪里
+
+当前 [assess](../../spec/contract/source_inputs/capability_grant/grant_read.py)只接收 caller 提供
+的 canonical bytes，没有真实 source fetch、issuer/reader 认证服务或可信 current 查询。
+[当前入口说明](../../spec/contract/source_inputs/capability_grant/README.md)也明确未发行。
+适用 planned-child/expected-absence 路径沿真实调用链进入
+[spawn native bind](../../spec/contract/source_inputs/capability_grant/spawn_authorization_content.py)：
+原 Grant/parent-spawn 读取和原生候选 → 双投影 read/basis → Handling →
+[read OAD 自身 query/report guard](../../spec/contract/source_inputs/capability_grant/projection_read_authorization.py)
+→ read OAD 原生内容/独立预期 → 投影内容/原 cut。已知冲突拒绝，缺失/负面/未知守
+对应 role parser；完整正面报告仅继续离线一致性。原七项 UNPROVEN 仍保留。
+
+自洽的 locally constructed Ref/Digest/request/report 不能产生真实认证。现有代码没有
+应修成正面的“漏判”：认证来源尚不存在时保持 unverified/unresolved 是所需行为。
+本片不加 trusted=true、再包装一层报告、把 opaque cut 当可验证服务证明，或把
+本地签名/测试公钥当原 BP03 身份。证据证明来源真实性也不自动证明合法数据读取。
+
+## 影响范围及排除边界
+
+| 路径或义务 | 真实可达范围和受影响部分 |
+|---|---|
+| 两投影 commercial_grant / issuer_status 的最终 read OAD | 直接可达上面的离线链；真实受保护内容读取、来源认证、当前适用性及内容释放没有被证明，不能升为允许 |
+| 依赖这些原投影的 Grant 派生与收缩 | 当前只有候选验证，原 commercial issuer-current、当前祖先/Handling/policy/lifecycle/time/use 等各自仍须真实证明；OAD source 未来通过也不自动闭合它们 |
+| parent-scoped spawn OAD | 相关同类来源/合法当前读取义务；现有[独立读取模块](../../spec/contract/source_inputs/capability_grant/spawn_authorization_read.py)同样只报知识。不能推断 CT177 双 role profile 已覆盖 spawn 或直接应用于它 |
+| BP01/BP02/BP04 的实际操作消费者 | 规范要求精确最终 OAD、Handling/current inputs 与动作边界重验；不是已交付真实服务或已验证运行链。源 read proof 不等于一次性准入、审批 use 或物理 fence |
+| 初始 WorkOrder/root 创建 | [member04 初始创建顺序](../../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0030/04_SECURITY_TENANCY_AND_DATA_GOVERNANCE.md#planned-targets-and-bp01-creation-ordering)明确不需要第二 OAD，也不依赖未来实例。不能因本缺口给它额外加 OAD 前置；原 admission、两 Grant、独立合法源读与 BP01 创建谓词等义务仍开放 |
+
+以上同时区分直接函数调用、相关来源缺口和未来真实消费义务，不宣称所有消费者
+已连上服务或发生了线上故障。原 Env 保 r29，C2/U2/C3、父资格/spawn、ContractArtifactGate
+与 Application 准入不因这份审计关闭。
+
+## 必须返回的上游问题
+
+以下是 Repository 恢复要求，不是已采纳的架构事实或新的准入类型。
+
+| 问题 | 负责回答的既有 owner | 恢复所需的具体结论 |
+|---|---|---|
+| 可信来源与根信任 | BP03 架构责任；身份语义保持原 Lineage Authority | 原 OAD producer/来源身份如何由独立可信输入选择，谁管理该绑定及轮换/撤销，exact Ref/请求/响应完整性如何受约束；不能从 response 自选 trust |
+| 合法读者与 acyclic bootstrap | BP03，涉及 Handling 时由 BP03R2 联合明确 | exact reader/context/source/表示/目的/范围的准入依据、必要数据权限和无自引用依赖图；不能以本 OAD、future child Grant 或服务名为自身读取的唯一依据；若有特殊受限治理通道必须明定而非假设 |
+| OAD 自身当前适用性 | BP03；其它 owner 各保原事实 | immutable OAD 字节、自己的撤销/后继/冲突处置和所有 bound-input 当前性分别如何判断；unknown/unavailable/tamper/replay/scope drift 的 fail-closed 规则；不预选 mutable head/slot |
+| 源 cut 与消费边界 | BP03 明确来源保证；BP01/BP02/BP04 保各自消费/执行责任 | 该来源能证明什么/不能证明什么、所需重新验证位置、revocation/read/effect 排序缺证如何停止；跨 owner/审批 use/一次性准入/fencing 不得由 read cut 冒充 |
+
+不新分配 Kernel 类型、逻辑 writer、事务 key 或全局信任根。不把 BP00 的包接受责任
+或 BP04 的 transport/enforcement 变成 OAD authority。若上游方案实需这些变更，未来
+独立切片须按对应 owner、Kernel admission 和适用验收显式处理。
+
+## 下一个独立切片及解除阻塞顺序
+
+下一项应是 **BP03 的 OAD source-read/bootstrap/current-applicability Blueprint 候选**。
+它可以在当前完整 r30 输入与本说明上进行设计，先建立独立计划，选择新 revision
+身份和精确白名单，保持旧 accepted 包不可变；本片没有创建该候选或预分配身份。
+候选至少回答上面四项问题，保留 BP03R2 单向 Handling 关系和原 owner 边界，给出
+依赖图、信任边界、失效/撤销/重放语义及验收反例，不预选 IAM/数据库或服务产品。
+
+候选完整并经审查后仍是 candidate。只有适用正式接受记录和独立信任输入可使新包
+成为 accepted；再由独立 C1 输入选择/差异分解接入，不能把旧 r30 机器字节改标为新包。
+随后独立 Contract 切片定义实际 producer/reader 的证明载体、codec 和 conformance；
+通过适用上游验收、输入锁之后，Application 才实现和验证真实服务。没有一个步骤
+由本页或 Repository 双审自动授权为已通过，真实认证读取阻塞在缺失输入补齐前保留。
+
+建议未来候选/Contract 逐项覆盖下列验收要求，**本片未执行这些真实认证/服务用例**：
+
+- 同名/同 Digest 或自洽签名响应来自未绑定原 producer、未知/已撤销 trust root；不得授信。
+- 已认证 actor 没有精确读权限，或跨 lineage/source/表示/目的/读者；不得释放内容。
+- 用本 OAD/未来 child Grant/投影 Handling 完成自身 read bootstrap；不得闭合循环。
+- exact 历史 OAD 字节不变，但自己的可消费处置或任一原 bound source 已失效；不得新消费。
+- 响应重放、query/Ref/Digest/cut/当前性冲突或未知；不得隐选 winner 或复用 positive。
+- 读后撤销/动作前来源漂移/无法证明 ordering；不得把先前 cut 当跨 owner 当前证明。
+- 新来源保证通过，但独立 Handling、商业 issuer-current、Grant 祖先或其它资格未通过；不得连带授予。
+- 初始 WorkOrder/root 创建不被新增第二 OAD 或未来实例前置阻断；其它创建谓词保持。
+
+## 当前结论
+
+当前可交付的是上述审计与上游设计输入，以及现有 fail-closed 可达性验证。
+**实际正面读取实现仍 blocked**；下一个有限切片先形成独立 Blueprint 候选，避免
+继续用 reported 层数量代替真实 authority/consumer。具体格式或组件重构不解除它。

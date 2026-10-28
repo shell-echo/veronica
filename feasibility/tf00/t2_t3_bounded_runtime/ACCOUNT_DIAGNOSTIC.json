@@ -1,0 +1,17 @@
+{
+  "kind": "host-only-current-uid-lookup",
+  "cases": [
+    {
+      "case": "baseline",
+      "error": "child exit 1: Traceback (most recent call last):\n  File \"<string>\", line 1, in <module>\nKeyError: 'getpwuid(): uid not found: 501'\n"
+    },
+    {
+      "case": "local-account",
+      "output": {
+        "uid_matches": true,
+        "name_nonempty": true
+      }
+    }
+  ],
+  "children_reaped": true
+}

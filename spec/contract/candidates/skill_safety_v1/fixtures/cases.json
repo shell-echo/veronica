@@ -1,0 +1,137 @@
+{
+  "encoding": "ct28-detached-skill-safety-v1",
+  "cases": [
+    {
+      "name": "declarative-current-package",
+      "test": "declarative-current-package"
+    },
+    {
+      "name": "bounded-executable-package",
+      "test": "bounded-executable-package"
+    },
+    {
+      "name": "unresolved-classification",
+      "test": "unresolved-classification"
+    },
+    {
+      "name": "negative-successor",
+      "test": "negative-successor"
+    },
+    {
+      "name": "unknown-and-revoked-evidence",
+      "test": "unknown-and-revoked-evidence"
+    },
+    {
+      "name": "missing-negative-upstream",
+      "test": "missing-negative-upstream"
+    },
+    {
+      "name": "interpretation-mode-projection",
+      "test": "interpretation-mode-projection"
+    },
+    {
+      "name": "execute-mode-constraint",
+      "test": "execute-mode-constraint"
+    },
+    {
+      "name": "source-signer-conflict",
+      "test": "source-signer-conflict"
+    },
+    {
+      "name": "capability-isolation-scope",
+      "test": "capability-isolation-scope"
+    },
+    {
+      "name": "immutable-dependency",
+      "test": "immutable-dependency"
+    },
+    {
+      "name": "outside-dynamic-load",
+      "test": "outside-dynamic-load"
+    },
+    {
+      "name": "dependency-and-upstream-cycle",
+      "test": "dependency-and-upstream-cycle"
+    },
+    {
+      "name": "downstream-governance-cycle",
+      "test": "downstream-governance-cycle"
+    },
+    {
+      "name": "exact-scan-mapping",
+      "test": "exact-scan-mapping"
+    },
+    {
+      "name": "same-bytes-other-skill",
+      "test": "same-bytes-other-skill"
+    },
+    {
+      "name": "cas-and-idempotency",
+      "test": "cas-and-idempotency"
+    },
+    {
+      "name": "expired-consumer-binding",
+      "test": "expired-consumer-binding"
+    },
+    {
+      "name": "detached-history-damaged-head",
+      "test": "detached-history-damaged-head"
+    },
+    {
+      "name": "zero-byte-and-media-claim",
+      "test": "zero-byte-and-media-claim"
+    },
+    {
+      "name": "embedded-ct13-schema-equivalence",
+      "test": "embedded-ct13-schema-equivalence"
+    },
+    {
+      "name": "classification-high-water",
+      "test": "classification-high-water"
+    },
+    {
+      "name": "nested-ct13-late-atomicity",
+      "test": "nested-ct13-late-atomicity"
+    },
+    {
+      "name": "attestation-and-sequence",
+      "test": "attestation-and-sequence"
+    },
+    {
+      "name": "same-tenant-cross-principal",
+      "test": "same-tenant-cross-principal"
+    },
+    {
+      "name": "missing-owner-cannot-head",
+      "test": "missing-owner-cannot-head"
+    },
+    {
+      "name": "omitted-child-coverage",
+      "test": "omitted-child-coverage"
+    },
+    {
+      "name": "schema-and-digest-atomicity",
+      "test": "schema-and-digest-atomicity"
+    },
+    {
+      "name": "protected-policy-high-water",
+      "test": "protected-policy-high-water"
+    },
+    {
+      "name": "negative-classification-structural-graph",
+      "test": "negative-classification-structural-graph"
+    },
+    {
+      "name": "source-cache-and-safety-publication",
+      "test": "source-cache-and-safety-publication"
+    },
+    {
+      "name": "dependency-content-and-evidence-binding",
+      "test": "dependency-content-and-evidence-binding"
+    },
+    {
+      "name": "logical-reference-set-uniqueness",
+      "test": "logical-reference-set-uniqueness"
+    }
+  ]
+}

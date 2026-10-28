@@ -1,0 +1,30 @@
+{
+  "$id": "urn:veronica:ct31:unissued:accounting-application",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "envelope": {
+      "type": "object",
+      "properties": {
+        "idempotency": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*(?![\\s\\S])"
+        },
+        "owner_envelope": {
+          "type": "object"
+        },
+        "payload_digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "idempotency",
+        "owner_envelope",
+        "payload_digest"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

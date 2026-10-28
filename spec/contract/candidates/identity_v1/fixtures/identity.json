@@ -1,0 +1,584 @@
+{
+  "fixture_format": "ct01-fixtures-v1",
+  "context": {
+    "spaces": [
+      {
+        "space": "fixture.note",
+        "owners": [
+          "fixture.owner"
+        ],
+        "versioned": true
+      },
+      {
+        "space": "fixture.instance",
+        "owners": [
+          "fixture.owner"
+        ],
+        "versioned": false
+      }
+    ],
+    "facts": [
+      {
+        "encoding": "veronica-contract-payload-jcs-v1",
+        "target_type": "fixture.note.v1",
+        "identity": [
+          "fixture.note",
+          "fixture.owner",
+          "n",
+          "1"
+        ],
+        "payload": {
+          "text": "hello",
+          "tags": [
+            "a",
+            "b"
+          ]
+        }
+      }
+    ],
+    "retired": [
+      [
+        "fixture.note",
+        "fixture.owner",
+        "retired",
+        "1"
+      ]
+    ]
+  },
+  "cases": [
+    {
+      "id": "encode-basic",
+      "check": "identity.encode",
+      "source": "bp00.identity",
+      "input": [
+        "s",
+        "o",
+        "x"
+      ],
+      "expected": {
+        "outcome": "pass",
+        "value": "836173616f6178"
+      }
+    },
+    {
+      "id": "decode-basic",
+      "check": "identity.decode",
+      "source": "bp00.identity",
+      "input": "836173616f6178",
+      "expected": {
+        "outcome": "pass",
+        "value": [
+          "s",
+          "o",
+          "x"
+        ]
+      }
+    },
+    {
+      "id": "encode-revision",
+      "check": "identity.encode",
+      "source": "bp00.identity",
+      "input": [
+        "s",
+        "o",
+        "x",
+        "1"
+      ],
+      "expected": {
+        "outcome": "pass",
+        "value": "846173616f61786131"
+      }
+    },
+    {
+      "id": "decode-revision",
+      "check": "identity.decode",
+      "source": "bp00.identity",
+      "input": "846173616f61786131",
+      "expected": {
+        "outcome": "pass",
+        "value": [
+          "s",
+          "o",
+          "x",
+          "1"
+        ]
+      }
+    },
+    {
+      "id": "encode-unicode",
+      "check": "identity.encode",
+      "source": "bp00.identity",
+      "input": [
+        "s",
+        "o",
+        "é"
+      ],
+      "expected": {
+        "outcome": "pass",
+        "value": "836173616f62c3a9"
+      }
+    },
+    {
+      "id": "decode-unicode",
+      "check": "identity.decode",
+      "source": "bp00.identity",
+      "input": "836173616f62c3a9",
+      "expected": {
+        "outcome": "pass",
+        "value": [
+          "s",
+          "o",
+          "é"
+        ]
+      }
+    },
+    {
+      "id": "encode-partition-left",
+      "check": "identity.encode",
+      "source": "bp00.identity",
+      "input": [
+        "s",
+        "o:a",
+        "b"
+      ],
+      "expected": {
+        "outcome": "pass",
+        "value": "836173636f3a616162"
+      }
+    },
+    {
+      "id": "decode-partition-left",
+      "check": "identity.decode",
+      "source": "bp00.identity",
+      "input": "836173636f3a616162",
+      "expected": {
+        "outcome": "pass",
+        "value": [
+          "s",
+          "o:a",
+          "b"
+        ]
+      }
+    },
+    {
+      "id": "encode-partition-right",
+      "check": "identity.encode",
+      "source": "bp00.identity",
+      "input": [
+        "s",
+        "o",
+        "a:b"
+      ],
+      "expected": {
+        "outcome": "pass",
+        "value": "836173616f63613a62"
+      }
+    },
+    {
+      "id": "decode-partition-right",
+      "check": "identity.decode",
+      "source": "bp00.identity",
+      "input": "836173616f63613a62",
+      "expected": {
+        "outcome": "pass",
+        "value": [
+          "s",
+          "o",
+          "a:b"
+        ]
+      }
+    },
+    {
+      "id": "encode-spaces",
+      "check": "identity.encode",
+      "source": "bp00.identity",
+      "input": [
+        "s",
+        "o",
+        " X "
+      ],
+      "expected": {
+        "outcome": "pass",
+        "value": "836173616f63205820"
+      }
+    },
+    {
+      "id": "decode-spaces",
+      "check": "identity.decode",
+      "source": "bp00.identity",
+      "input": "836173616f63205820",
+      "expected": {
+        "outcome": "pass",
+        "value": [
+          "s",
+          "o",
+          " X "
+        ]
+      }
+    },
+    {
+      "id": "encode-empty-codec",
+      "check": "identity.encode",
+      "source": "bp00.identity",
+      "input": [
+        "",
+        "",
+        ""
+      ],
+      "expected": {
+        "outcome": "pass",
+        "value": "83606060"
+      }
+    },
+    {
+      "id": "decode-empty-codec",
+      "check": "identity.decode",
+      "source": "bp00.identity",
+      "input": "83606060",
+      "expected": {
+        "outcome": "pass",
+        "value": [
+          "",
+          "",
+          ""
+        ]
+      }
+    },
+    {
+      "id": "decode-number",
+      "check": "identity.decode",
+      "source": "bp00.identity",
+      "input": "8301616f6178",
+      "expected": {
+        "outcome": "reject",
+        "layer": "canonical",
+        "code": "cbor-profile"
+      }
+    },
+    {
+      "id": "decode-nonminimal",
+      "check": "identity.decode",
+      "source": "bp00.identity",
+      "input": "836173616f780178",
+      "expected": {
+        "outcome": "reject",
+        "layer": "canonical",
+        "code": "cbor-profile"
+      }
+    },
+    {
+      "id": "decode-trailing",
+      "check": "identity.decode",
+      "source": "bp00.identity",
+      "input": "836173616f617800",
+      "expected": {
+        "outcome": "reject",
+        "layer": "canonical",
+        "code": "cbor-profile"
+      }
+    },
+    {
+      "id": "decode-tag",
+      "check": "identity.decode",
+      "source": "bp00.identity",
+      "input": "d818836173616f6178",
+      "expected": {
+        "outcome": "reject",
+        "layer": "canonical",
+        "code": "cbor-profile"
+      }
+    },
+    {
+      "id": "decode-map",
+      "check": "identity.decode",
+      "source": "bp00.identity",
+      "input": "a0",
+      "expected": {
+        "outcome": "reject",
+        "layer": "canonical",
+        "code": "cbor-profile"
+      }
+    },
+    {
+      "id": "decode-nested",
+      "check": "identity.decode",
+      "source": "bp00.identity",
+      "input": "8380616f6178",
+      "expected": {
+        "outcome": "reject",
+        "layer": "canonical",
+        "code": "cbor-profile"
+      }
+    },
+    {
+      "id": "decode-bytes",
+      "check": "identity.decode",
+      "source": "bp00.identity",
+      "input": "834173616f6178",
+      "expected": {
+        "outcome": "reject",
+        "layer": "canonical",
+        "code": "cbor-profile"
+      }
+    },
+    {
+      "id": "decode-indefinite",
+      "check": "identity.decode",
+      "source": "bp00.identity",
+      "input": "9f6173616f6178ff",
+      "expected": {
+        "outcome": "reject",
+        "layer": "canonical",
+        "code": "cbor-profile"
+      }
+    },
+    {
+      "id": "decode-indefinite-text",
+      "check": "identity.decode",
+      "source": "bp00.identity",
+      "input": "837f6173ff616f6178",
+      "expected": {
+        "outcome": "reject",
+        "layer": "canonical",
+        "code": "cbor-profile"
+      }
+    },
+    {
+      "id": "decode-truncated",
+      "check": "identity.decode",
+      "source": "bp00.identity",
+      "input": "836173616f62c3",
+      "expected": {
+        "outcome": "reject",
+        "layer": "canonical",
+        "code": "cbor-profile"
+      }
+    },
+    {
+      "id": "decode-wrong-array-length",
+      "check": "identity.decode",
+      "source": "bp00.identity",
+      "input": "828080",
+      "expected": {
+        "outcome": "reject",
+        "layer": "canonical",
+        "code": "cbor-profile"
+      }
+    },
+    {
+      "id": "unicode-nfc",
+      "check": "identity.encode",
+      "source": "bp00.identity",
+      "input": [
+        "s",
+        "o",
+        "é"
+      ],
+      "expected": {
+        "outcome": "reject",
+        "layer": "canonical",
+        "code": "nfc"
+      }
+    },
+    {
+      "id": "decode-nfc",
+      "check": "identity.decode",
+      "source": "bp00.identity",
+      "input": "836173616f6365cc81",
+      "expected": {
+        "outcome": "reject",
+        "layer": "canonical",
+        "code": "nfc"
+      }
+    },
+    {
+      "id": "invalid-utf8",
+      "check": "identity.decode",
+      "source": "bp00.identity",
+      "input": "836173616f61ff",
+      "expected": {
+        "outcome": "reject",
+        "layer": "parse",
+        "code": "unicode"
+      }
+    },
+    {
+      "id": "oversize-declaration",
+      "check": "identity.decode",
+      "source": "bp00.identity",
+      "input": "837bffffffffffffffff",
+      "expected": {
+        "outcome": "reject",
+        "layer": "resource",
+        "code": "size"
+      }
+    },
+    {
+      "id": "wrong-arity",
+      "check": "identity.encode",
+      "source": "bp00.identity",
+      "input": [
+        "s",
+        "o"
+      ],
+      "expected": {
+        "outcome": "reject",
+        "layer": "shape",
+        "code": "identity-tuple"
+      }
+    },
+    {
+      "id": "wrong-component",
+      "check": "identity.encode",
+      "source": "bp00.identity",
+      "input": [
+        "s",
+        "o",
+        1
+      ],
+      "expected": {
+        "outcome": "reject",
+        "layer": "shape",
+        "code": "identity-tuple"
+      }
+    },
+    {
+      "id": "admit-versioned",
+      "check": "identity.admit",
+      "source": "bp00.identity",
+      "input": [
+        "fixture.note",
+        "fixture.owner",
+        "n",
+        "1"
+      ],
+      "expected": {
+        "outcome": "pass",
+        "value": "fixture-valid"
+      }
+    },
+    {
+      "id": "admit-ordinary",
+      "check": "identity.admit",
+      "source": "bp00.identity",
+      "input": [
+        "fixture.instance",
+        "fixture.owner",
+        "i"
+      ],
+      "expected": {
+        "outcome": "pass",
+        "value": "fixture-valid"
+      }
+    },
+    {
+      "id": "unknown-space",
+      "check": "identity.admit",
+      "source": "bp00.identity",
+      "input": [
+        "s",
+        "o",
+        "x"
+      ],
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "unknown-space"
+      }
+    },
+    {
+      "id": "unknown-owner",
+      "check": "identity.admit",
+      "source": "bp00.identity",
+      "input": [
+        "fixture.note",
+        "other",
+        "n",
+        "1"
+      ],
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "unknown-owner"
+      }
+    },
+    {
+      "id": "wrong-versioned-arity",
+      "check": "identity.admit",
+      "source": "bp00.identity",
+      "input": [
+        "fixture.note",
+        "fixture.owner",
+        "n"
+      ],
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "arity"
+      }
+    },
+    {
+      "id": "wrong-ordinary-arity",
+      "check": "identity.admit",
+      "source": "bp00.identity",
+      "input": [
+        "fixture.instance",
+        "fixture.owner",
+        "i",
+        "1"
+      ],
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "arity"
+      }
+    },
+    {
+      "id": "claim-new",
+      "check": "identity.claim",
+      "source": "bp00.identity",
+      "input": [
+        "fixture.note",
+        "fixture.owner",
+        "new",
+        "1"
+      ],
+      "expected": {
+        "outcome": "pass",
+        "value": "fixture-absent"
+      }
+    },
+    {
+      "id": "claim-reuse",
+      "check": "identity.claim",
+      "source": "bp00.identity",
+      "input": [
+        "fixture.note",
+        "fixture.owner",
+        "n",
+        "1"
+      ],
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "identity-reuse"
+      }
+    },
+    {
+      "id": "claim-retired",
+      "check": "identity.claim",
+      "source": "bp00.identity",
+      "input": [
+        "fixture.note",
+        "fixture.owner",
+        "retired",
+        "1"
+      ],
+      "expected": {
+        "outcome": "reject",
+        "layer": "semantic",
+        "code": "identity-reuse"
+      }
+    }
+  ]
+}

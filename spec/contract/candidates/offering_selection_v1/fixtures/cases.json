@@ -1,0 +1,76 @@
+{
+  "cases": [
+    {
+      "test": "test_complete_empty_catalog_is_no_match_without_a_hidden_provider"
+    },
+    {
+      "test": "test_current_guard_refusal_is_no_match_unknown_dominates"
+    },
+    {
+      "test": "test_declared_candidate_universe_cannot_omit_registered_offering"
+    },
+    {
+      "test": "test_exact_replay_crash_and_detached_results"
+    },
+    {
+      "test": "test_extra_provider_proof_cannot_be_hidden_outside_declared_universe"
+    },
+    {
+      "test": "test_formal_positive_inputs_do_not_grant_selection"
+    },
+    {
+      "test": "test_intermediate_no_match_keeps_last_selected_and_still_requires_reselection"
+    },
+    {
+      "test": "test_missing_and_expired_measurement_are_unknown_not_empty"
+    },
+    {
+      "test": "test_missing_catalog_and_missing_provider_remain_unresolved"
+    },
+    {
+      "test": "test_model_offering_matches_exact_role_representation_capacity_and_usage"
+    },
+    {
+      "test": "test_offering_history_rollback_and_policy_head_drift_reject_atomically"
+    },
+    {
+      "test": "test_offering_requires_exact_provider_configuration_binding_and_scope"
+    },
+    {
+      "test": "test_offering_revision_predecessor_and_revoke_are_separate"
+    },
+    {
+      "test": "test_policy_filter_closure_predecessor_and_constraints"
+    },
+    {
+      "test": "test_possible_dispatch_requires_new_reconciliation_and_rejects_old_observation"
+    },
+    {
+      "test": "test_provider_receipt_and_history_are_exact_and_monotone"
+    },
+    {
+      "test": "test_real_provider_offer_policy_and_selection"
+    },
+    {
+      "test": "test_reselection_cannot_switch_semantic_operation_or_rebind_dispatch_observation"
+    },
+    {
+      "test": "test_reselection_requires_current_authorization_context_and_dispatch_boundary"
+    },
+    {
+      "test": "test_selection_binds_fresh_provider_consumption_to_exact_operation_and_payload"
+    },
+    {
+      "test": "test_source_subject_equivocation_stale_revision_and_cut_binding"
+    },
+    {
+      "test": "test_strict_encoding_numeric_types_and_owner_boundary"
+    },
+    {
+      "test": "test_tool_effect_and_reconciliation_semantics_are_exact"
+    },
+    {
+      "test": "test_two_distinct_provider_bindings_are_ordered_by_policy_not_input_position"
+    }
+  ]
+}

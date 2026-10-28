@@ -1,0 +1,793 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:veronica:unissued:operation-authorization-consumption:v1",
+  "$defs": {
+    "KnownAuthorizationFields": {
+      "properties": {
+        "identity": {
+          "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/VersionIdentity"
+        }
+      },
+      "oneOf": [
+        {
+          "properties": {
+            "type": {
+              "const": "OperationAuthorizationDecision"
+            },
+            "authority": {
+              "const": "BP03 Authorization Authority"
+            },
+            "identity": {
+              "properties": {
+                "space": {
+                  "const": "OperationAuthorizationDecision"
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "ExecutionGrantSnapshot"
+            },
+            "authority": {
+              "const": "BP03 Authorization Authority"
+            },
+            "identity": {
+              "properties": {
+                "space": {
+                  "const": "ExecutionGrantSnapshot"
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "ApprovalDecision"
+            },
+            "authority": {
+              "const": "BP03 Approval and Control Authority"
+            },
+            "identity": {
+              "properties": {
+                "space": {
+                  "const": "ApprovalDecision"
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "CredentialGrant"
+            },
+            "authority": {
+              "const": "BP03 Credential Authority"
+            },
+            "identity": {
+              "properties": {
+                "space": {
+                  "const": "CredentialGrant"
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "ExecutionGrantStatusSnapshot"
+            },
+            "authority": {
+              "const": "BP03 Authorization Authority"
+            },
+            "identity": {
+              "properties": {
+                "space": {
+                  "const": "ExecutionGrantStatusSnapshot"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "AuthorizationRef": {
+      "allOf": [
+        {
+          "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/FactRef"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "OperationAuthorizationDecision"
+            }
+          }
+        }
+      ]
+    },
+    "Status": {
+      "enum": [
+        "reported_current",
+        "invalidated",
+        "revoked",
+        "expired",
+        "superseded",
+        "unknown",
+        "unavailable"
+      ]
+    },
+    "InputKnowledge": {
+      "type": "object",
+      "properties": {
+        "reference": {
+          "oneOf": [
+            {
+              "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/SourceReferenceCandidate"
+            },
+            {
+              "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/Gap"
+            }
+          ]
+        },
+        "status": {
+          "$ref": "#/$defs/Status"
+        },
+        "applicability": {
+          "enum": [
+            "reported_required",
+            "unknown"
+          ]
+        },
+        "cut_token": {
+          "$ref": "urn:veronica:unissued:handling-consumption:v1#/$defs/Cut"
+        }
+      },
+      "required": [
+        "reference",
+        "status",
+        "applicability",
+        "cut_token"
+      ],
+      "additionalProperties": false
+    },
+    "UnselectedInputRef": {
+      "allOf": [
+        {
+          "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/SourceReferenceCandidate"
+        },
+        {
+          "$ref": "urn:veronica:unissued:handling-consumption:v1#/$defs/UnselectedRoleFields"
+        },
+        {
+          "not": {
+            "properties": {
+              "type": {
+                "enum": [
+                  "OperationAuthorizationDecision",
+                  "ExecutionGrantSnapshot",
+                  "WorkOrderCapabilityGrant",
+                  "AgentRunCapabilityGrant",
+                  "ApprovalDecision",
+                  "CredentialGrant",
+                  "ExecutionGrantStatusSnapshot"
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    "AuthorityInputs": {
+      "type": "object",
+      "properties": {
+        "actor_authentication": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/InputKnowledge"
+            },
+            {
+              "properties": {
+                "reference": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/$defs/UnselectedInputRef"
+                    },
+                    {
+                      "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/Gap"
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "execution_grant": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/InputKnowledge"
+            },
+            {
+              "properties": {
+                "reference": {
+                  "oneOf": [
+                    {
+                      "allOf": [
+                        {
+                          "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/FactRef"
+                        },
+                        {
+                          "properties": {
+                            "type": {
+                              "const": "ExecutionGrantSnapshot"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/Gap"
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "work_order_grant": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/InputKnowledge"
+            },
+            {
+              "properties": {
+                "reference": {
+                  "oneOf": [
+                    {
+                      "allOf": [
+                        {
+                          "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/SourceReferenceCandidate"
+                        },
+                        {
+                          "properties": {
+                            "type": {
+                              "const": "WorkOrderCapabilityGrant"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/Gap"
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "agent_run_grant": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/InputKnowledge"
+            },
+            {
+              "properties": {
+                "reference": {
+                  "oneOf": [
+                    {
+                      "allOf": [
+                        {
+                          "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/SourceReferenceCandidate"
+                        },
+                        {
+                          "properties": {
+                            "type": {
+                              "const": "AgentRunCapabilityGrant"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/Gap"
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "applicability": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/InputKnowledge"
+            },
+            {
+              "properties": {
+                "reference": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/$defs/UnselectedInputRef"
+                    },
+                    {
+                      "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/Gap"
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "capability_route": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/InputKnowledge"
+            },
+            {
+              "properties": {
+                "reference": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/$defs/UnselectedInputRef"
+                    },
+                    {
+                      "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/Gap"
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "lifecycle": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/InputKnowledge"
+            },
+            {
+              "properties": {
+                "reference": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/$defs/UnselectedInputRef"
+                    },
+                    {
+                      "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/Gap"
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "policy": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/InputKnowledge"
+            },
+            {
+              "properties": {
+                "reference": {
+                  "oneOf": [
+                    {
+                      "allOf": [
+                        {
+                          "$ref": "#/$defs/UnselectedInputRef"
+                        },
+                        {
+                          "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/FactRef"
+                        }
+                      ]
+                    },
+                    {
+                      "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/Gap"
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "approval": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/InputKnowledge"
+            },
+            {
+              "properties": {
+                "reference": {
+                  "oneOf": [
+                    {
+                      "allOf": [
+                        {
+                          "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/SourceReferenceCandidate"
+                        },
+                        {
+                          "properties": {
+                            "type": {
+                              "const": "ApprovalUseReservation"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/Gap"
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "credential": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/InputKnowledge"
+            },
+            {
+              "properties": {
+                "reference": {
+                  "oneOf": [
+                    {
+                      "allOf": [
+                        {
+                          "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/FactRef"
+                        },
+                        {
+                          "properties": {
+                            "type": {
+                              "const": "CredentialRevision"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/Gap"
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "time_boundary": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/InputKnowledge"
+            },
+            {
+              "properties": {
+                "reference": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/$defs/UnselectedInputRef"
+                    },
+                    {
+                      "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/Gap"
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "use_boundary": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/InputKnowledge"
+            },
+            {
+              "properties": {
+                "reference": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/$defs/UnselectedInputRef"
+                    },
+                    {
+                      "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/Gap"
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "execution_grant_status": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/InputKnowledge"
+            },
+            {
+              "properties": {
+                "reference": {
+                  "oneOf": [
+                    {
+                      "allOf": [
+                        {
+                          "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/FactRef"
+                        },
+                        {
+                          "properties": {
+                            "type": {
+                              "const": "ExecutionGrantStatusSnapshot"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/Gap"
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      },
+      "required": [
+        "actor_authentication",
+        "execution_grant",
+        "work_order_grant",
+        "agent_run_grant",
+        "applicability",
+        "capability_route",
+        "lifecycle",
+        "policy",
+        "approval",
+        "credential",
+        "time_boundary",
+        "use_boundary",
+        "execution_grant_status"
+      ],
+      "additionalProperties": false
+    },
+    "ExecutionScope": {
+      "type": "object",
+      "properties": {
+        "work_order": {
+          "allOf": [
+            {
+              "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/Identity"
+            },
+            {
+              "properties": {
+                "space": {
+                  "const": "WorkOrder"
+                }
+              }
+            }
+          ]
+        },
+        "agent_run": {
+          "allOf": [
+            {
+              "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/Identity"
+            },
+            {
+              "properties": {
+                "space": {
+                  "const": "AgentRun"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "required": [
+        "work_order",
+        "agent_run"
+      ],
+      "additionalProperties": false
+    },
+    "AuthorizationRequest": {
+      "type": "object",
+      "properties": {
+        "encoding": {
+          "const": "veronica-operation-authorization-request-jcs-v1"
+        },
+        "consumption": {
+          "$ref": "urn:veronica:unissued:handling-consumption:v1#/$defs/HandlingRequest"
+        },
+        "handling": {
+          "$ref": "urn:veronica:unissued:handling-consumption:v1#/$defs/DataHandlingDecisionRef"
+        },
+        "execution_scope": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ExecutionScope"
+            },
+            {
+              "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/Gap"
+            }
+          ]
+        },
+        "authority_inputs": {
+          "$ref": "#/$defs/AuthorityInputs"
+        }
+      },
+      "required": [
+        "encoding",
+        "consumption",
+        "handling",
+        "execution_scope",
+        "authority_inputs"
+      ],
+      "additionalProperties": false
+    },
+    "AuthorizationDecision": {
+      "type": "object",
+      "properties": {
+        "encoding": {
+          "const": "veronica-operation-authorization-decision-candidate-jcs-v1"
+        },
+        "type": {
+          "const": "OperationAuthorizationDecision"
+        },
+        "authority": {
+          "const": "BP03 Authorization Authority"
+        },
+        "identity": {
+          "allOf": [
+            {
+              "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/VersionIdentity"
+            },
+            {
+              "properties": {
+                "space": {
+                  "const": "OperationAuthorizationDecision"
+                }
+              }
+            }
+          ]
+        },
+        "request": {
+          "$ref": "#/$defs/AuthorizationRequest"
+        },
+        "idempotency": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "predecessor": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/AuthorizationRef"
+            },
+            {
+              "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/Gap"
+            }
+          ]
+        },
+        "payload_digest": {
+          "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/Digest"
+        },
+        "outcome": {
+          "enum": [
+            "authorized",
+            "denied",
+            "unresolved"
+          ]
+        }
+      },
+      "required": [
+        "encoding",
+        "type",
+        "authority",
+        "identity",
+        "request",
+        "idempotency",
+        "reason",
+        "predecessor",
+        "payload_digest",
+        "outcome"
+      ],
+      "additionalProperties": false
+    },
+    "AuthorizationReadQuery": {
+      "type": "object",
+      "properties": {
+        "encoding": {
+          "const": "veronica-operation-authorization-read-query-jcs-v1"
+        },
+        "authorization_request_digest": {
+          "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/Digest"
+        },
+        "decision": {
+          "$ref": "#/$defs/AuthorizationRef"
+        },
+        "handling": {
+          "$ref": "urn:veronica:unissued:handling-consumption:v1#/$defs/DataHandlingDecisionRef"
+        },
+        "source": {
+          "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/ContractSourceRef"
+        }
+      },
+      "required": [
+        "encoding",
+        "authorization_request_digest",
+        "decision",
+        "handling",
+        "source"
+      ],
+      "additionalProperties": false
+    },
+    "AuthorizationReadCandidate": {
+      "type": "object",
+      "properties": {
+        "encoding": {
+          "const": "veronica-operation-authorization-read-candidate-jcs-v1"
+        },
+        "issuer": {
+          "const": "BP03 Authorization Authority"
+        },
+        "request_digest": {
+          "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/Digest"
+        },
+        "decision": {
+          "$ref": "#/$defs/AuthorizationRef"
+        },
+        "handling": {
+          "$ref": "urn:veronica:unissued:handling-consumption:v1#/$defs/DataHandlingDecisionRef"
+        },
+        "source": {
+          "$ref": "urn:veronica:unissued:environment-source-interface:v1#/$defs/ContractSourceRef"
+        },
+        "status": {
+          "$ref": "#/$defs/Status"
+        },
+        "current_head": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AuthorizationRef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cut_token": {
+          "$ref": "urn:veronica:unissued:handling-consumption:v1#/$defs/Cut"
+        }
+      },
+      "required": [
+        "encoding",
+        "issuer",
+        "request_digest",
+        "decision",
+        "handling",
+        "source",
+        "status",
+        "current_head",
+        "cut_token"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "oneOf": [
+    {
+      "$ref": "#/$defs/AuthorizationRequest"
+    },
+    {
+      "$ref": "#/$defs/AuthorizationDecision"
+    },
+    {
+      "$ref": "#/$defs/AuthorizationReadQuery"
+    },
+    {
+      "$ref": "#/$defs/AuthorizationReadCandidate"
+    }
+  ]
+}

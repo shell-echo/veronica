@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:veronica:ct02:unissued:actor",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "tenant_principal"
+        },
+        "business_application": {
+          "$ref": "urn:veronica:ct02:unissued:context#/$defs/id_business_application"
+        },
+        "client_application": {
+          "$ref": "urn:veronica:ct02:unissued:context#/$defs/id_client_application"
+        },
+        "tenant": {
+          "$ref": "urn:veronica:ct02:unissued:context#/$defs/id_tenant"
+        },
+        "principal": {
+          "$ref": "urn:veronica:ct02:unissued:context#/$defs/id_principal"
+        }
+      },
+      "required": [
+        "kind",
+        "business_application",
+        "client_application",
+        "tenant",
+        "principal"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "client_application_service_principal"
+        },
+        "business_application": {
+          "$ref": "urn:veronica:ct02:unissued:context#/$defs/id_business_application"
+        },
+        "client_application": {
+          "$ref": "urn:veronica:ct02:unissued:context#/$defs/id_client_application"
+        },
+        "service_principal": {
+          "$ref": "urn:veronica:ct02:unissued:context#/$defs/id_client_application_service_principal"
+        }
+      },
+      "required": [
+        "kind",
+        "business_application",
+        "client_application",
+        "service_principal"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "veronica_service_actor"
+        },
+        "service_actor": {
+          "$ref": "urn:veronica:ct02:unissued:context#/$defs/id_veronica_service_actor"
+        },
+        "scope": {
+          "$ref": "urn:veronica:ct02:unissued:scope"
+        }
+      },
+      "required": [
+        "kind",
+        "service_actor",
+        "scope"
+      ],
+      "additionalProperties": false
+    }
+  ]
+}

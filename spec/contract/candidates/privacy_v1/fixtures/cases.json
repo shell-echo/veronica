@@ -1,0 +1,22 @@
+{
+  "cases": {
+    "consent-access": "test_00_consent_access_smoke",
+    "all-actions": "test_all_actions_issue_correct_family",
+    "negative-consent": "test_unknown_and_withdrawn_consent_do_not_allow",
+    "withdrawal-obligation": "test_withdrawal_narrows_future_use_and_creates_obligation",
+    "nonconsent-independence": "test_nonconsent_basis_survives_consent_withdrawal",
+    "cross-principal": "test_same_tenant_cross_principal_requires_explicit_profile_and_access",
+    "cross-tenant": "test_cross_tenant_is_denied_even_with_actor_mapped",
+    "negative-access-inputs": "test_negative_access_still_validates_basis_and_classes",
+    "source-identity": "test_second_original_identity_and_omission_never_restore_consent",
+    "classification-coverage": "test_access_requires_complete_classification_sequence",
+    "cas-replay": "test_cas_and_replay",
+    "actual-ct22-ct15": "test_real_ct22_handling_authorization_and_consume",
+    "historical-consume": "test_nested_historical_consumption_cannot_become_new_action",
+    "atomic-publication": "test_late_publication_failure_is_atomic_and_retryable",
+    "share-revoke-race": "test_share_revoke_common_head_cas_and_lifecycle_obligation",
+    "context-drift": "test_context_destination_change_blocks_old_access",
+    "profile-currentness": "test_profile_mapping_unknown_and_expiry_narrow_basis",
+    "resource-bounds": "test_history_and_idempotency_resource_limits"
+  }
+}

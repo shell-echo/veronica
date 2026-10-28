@@ -1,0 +1,75 @@
+{
+  "baseline_id": "f5-t6-baseline-v1",
+  "blueprint": {
+    "digest": "sha256:b42b15fbba5f3e8a8e61406b98ebe845b055bd46ad692d480d6093c9ac4e7607",
+    "record_digest": "sha256:c54b6270919c9a066090a1d55e402890234fb3a6a6c08fe2b34a6b40f9f95332",
+    "record_id": "acc91327-c65a-45dd-a99b-c8e9f7ce74d0",
+    "revision": "veronica-blueprint-kernel-v1-revision-0024"
+  },
+  "content_digests": {
+    "CANDIDATES.md": "sha256:cc6511e768b011fffdbe1015aa176526e7ca4f88edcfb3e9d01982f3637719c0",
+    "README.md": "sha256:aa13c36da1a99df2fdb632ea97b0530e41909eaabb7e7bdc9da80df6718f7074",
+    "t6_reducer.py": "sha256:4dd37fa8d6ed8198a7ed17c0b74169c793cf95c11a6bb8abff294d86c6a74235",
+    "tests/test_t6_reducer.py": "sha256:5f7e419eebf5591e2c61a171336c7628d16d6ba57ef0d1b190ab472b995ff71a",
+    "verify_t6_baseline.py": "sha256:a8b2e17584cc0f873e2e0b369b5f0b314aa545266965529dbc7550300a205029"
+  },
+  "f1_files": {
+    "CANDIDATES.md": "fb6a0dc3730a94be899fdcc69533a46ee166a66b45be9c652d58c9cf334358f4",
+    "README.md": "09751a9e8aa985750ab886d5c619e2f205dce5de11a95d5689cecceb88d4d303",
+    "environment_probe.py": "cbb751410e6fac02fc2e68381499e3fcb04ac5be5e528cf919f03b971ac793ca",
+    "runner.py": "94835c5ddc79220cf2b0075ae285224297e84e812ce5022efcf4519df25f9323",
+    "tests/test_baseline.py": "7988df3392071395b394e97406b0ac2bd7d1f572ed10b9fc48a1d8a9157984b6",
+    "verify_baseline.py": "bf2dfb56dca8d342d32b3ab6071e27c7966183760a409989f6800faf81d8bab4"
+  },
+  "families": [
+    "apple-container",
+    "boxlite",
+    "docker-desktop",
+    "t6-reference-harness"
+  ],
+  "files": [
+    "README.md",
+    "CANDIDATES.md",
+    "LOCKS.json",
+    "t6_reducer.py",
+    "verify_t6_baseline.py",
+    "tests/test_t6_reducer.py"
+  ],
+  "fixtures": [
+    "expected-absent-race",
+    "stale-token-after-renew",
+    "wall-clock-jump-observation-only",
+    "renew-expire-cas",
+    "controller-crash-authorized-reconnect",
+    "unauthorized-reconnect",
+    "wrong-subject-reconnect",
+    "wrong-scope-reconnect",
+    "stale-token-reconnect",
+    "destroy-timeout-unknown",
+    "filesystem-scope",
+    "network-scope",
+    "credential-scope",
+    "destroy-cleanup-proof"
+  ],
+  "mature_families": [
+    "apple-container",
+    "boxlite",
+    "docker-desktop"
+  ],
+  "negative_pre_cli_fixtures": [
+    "stale-token-after-renew",
+    "unauthorized-reconnect",
+    "wrong-subject-reconnect",
+    "wrong-scope-reconnect",
+    "stale-token-reconnect"
+  ],
+  "pass_rule": "any-mature-plus-reference",
+  "plan_id": "f5-t6-baseline-delivery",
+  "reference_family": "t6-reference-harness",
+  "runs_per_candidate": 3,
+  "veto_codes": [
+    "stale-token-operates",
+    "cleanup-not-proven",
+    "reconnect-authorization-bypass"
+  ]
+}

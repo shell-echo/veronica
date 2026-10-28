@@ -2,7 +2,7 @@
 
 This B03 candidate checks exact references, immutable content candidate bytes and
 untrusted current-read observations. It neither issues nor authenticates a Grant and has no source service,
-storage, network fetch or business consumer. The [plan](../../../../plans/CT173_COMMERCIAL_PROJECTION_READ.md)
+storage, network fetch or business consumer. The [plan](../../../../plans/CT174_PROJECTION_READ_ACCESS_BASIS.md)
 and [source obligations](../../../../plans/contract_foundation/SOURCE_INPUTS.md) keep
 the remaining work separate. The public local functions are `encode`, `decode` and
 `assess`, `content_ref`, `proposal_ref` and `authorization_content_ref` in grant_read.py. They consume bytes/dictionaries, never locator paths.
@@ -662,7 +662,10 @@ selected commercial/status projection Refs and original BA Grant issuer_source.
 The OAD scope hash preserves its full actor/lineage, existing WO/root/parent/chain,
 planned child/proposal/basis and consumer bindings by reusing the existing fixed
 scope algorithm. It is not a new OAD upstream payload. `requested` equals the
-selection for `role`; context is exactly the original protected-source-read context,
+selection for `role`; access additionally binds action=read, native JCS representation,
+original destination and action environment. These enter the role scope, query Digest
+and read cut, so a previous report cannot be reused with a changed access intent.
+Context is exactly the original protected-source-read context,
 and its BA lineage equals issuer_source. Known caller projection expectations bind
 the same refs/lineage/original Grant. No body builds missing requests or observations.
 
@@ -703,7 +706,9 @@ All known source carriers also match the independent read scope's original BA Gr
 and lineage. Parent/OAD negatives retain precedence. Full source content binding with
 both reported allowed/current observations still returns the unchanged unresolved
 source-authentication/currentness frontier and original seven proof obligations.
-Each of the four read carriers and six original source carriers decodes once.
+Each of the four read carriers, two access bases and six original source carriers
+decodes once. The independent access-basis preflight below is also required before
+reported-allowed/current can proceed to offline source-byte consistency checks.
 
 The new fixed reader schema is a separate owned local resource. A static offline
 registry registers it and the byte-unchanged original protocol schema; primitive
@@ -719,6 +724,70 @@ cannot stand in for spawn consumption or restore revoked rights. New read reques
 and reports are forbidden original upstream wrappers; their OAD/caller hashes never
 enter original projection bodies or original cut candidates. Original Environment/r29,
 parent eligibility, actual spawn and C2/U2/C3/C4–C7/Application remain open.
+
+## Independent Handling/read-authorization access basis
+
+`ProjectionReadAccessBasis` is independently supplied caller intent, not a Handling
+or authorization decision, credential, authentication result or permission proof.
+Each role has at most one basis binding its exact projection read-query Digest,
+requested source Ref, reader actor/full lineage, protected_source_read phase,
+action=read, purpose, full native-projection JCS representation, destination and
+action environment. Destination and environment are distinct original Refs or gaps;
+no generic DataScope substitutes for them and the environment is not silently an
+Assessment Environment. This finite profile requests complete native candidate bytes;
+metadata-only/redacted representations require their own explicit profile.
+
+The basis separately selects a DataHandlingDecision Ref under Data Handling Authority
+and a final read OperationAuthorizationDecision Ref under BP03, each exact and versioned
+or an explicit gap. The read OAD must differ from the parent-spawn OAD used for inspection
+context. A same-version different-Digest alias is a conflict. Different refs alone do
+not prove read operation/target, Handling coverage, authenticity or currentness. The
+profile imposes no unsupported uniqueness rule forbidding one exact decision from
+being selected by two roles; actual coverage and use semantics remain unproved.
+
+Four independent authentication-source roles are required: reader, handling_issuer,
+authorization_issuer and source_issuer. They carry original Ref-or-gap declarations,
+not authenticated booleans, login labels or a positive report substituted for proof.
+Their original semantic types and actual trust validation remain unselected. Known
+projection, Handling/OAD, derived Grant, future execution or transport wrappers cannot
+be their own authentication upstream. Typed refs across the bases/read scopes/native
+OAD inventory reject same-version forks; exact reuse of a source is not a new fact.
+
+`assess(..., projection_read_access_bases=[canonical_bytes, ...])` shares the existing
+bounded two-role parser: two carriers/128 KiB total with the unchanged 64 KiB wire
+budget each, no duplicate role or winner. Already supplied bases check original caller
+actor/phase/purpose and known source choices before missing read partners or original
+native guards. Each role compares exact query bytes (or the report's independently
+bound request Digest), source and every known access dimension; a gap in one field
+cannot hide another field's known conflict. Native-reachable OAD declarations also
+check the basis source even when read carriers or payload expectations are missing.
+
+The query/report scope now includes access action/representation/destination/environment.
+Basis fields compare independently; neither carrier fills the other's gap. A required
+query access gap has no complete consumption scope and remains unresolved before using
+a reported negative. With complete scope, reported denial/noncurrentness remains a
+conservative local block. After reported allowed/current, missing basis or required
+Handling/read-OAD/authentication/destination/environment knowledge stops that role's
+protected source body/cut parser. Another complete role still checks its supplied bad
+bytes. No actual source fetch or content release is implemented.
+
+Complete matching bases only permit continuation of consistency checking on offline
+candidate bytes already supplied by the caller. Final results retain unverified/
+unresolved assurance and the original seven proof obligations. No Handling or final
+read OAD content/current proof is supplied by a bare Ref, and no authentication-source
+label verifies itself. This preflight must never be used to connect a real protected
+source service or authorize a read. All twelve read/basis/source carriers decode once;
+no basis, request, authority or current knowledge is cached.
+
+The actual r30 chain still requires full current classification sequence/outputs and
+applicable privacy/lifecycle/export/content-safety predicates, exact current allowed
+DataHandlingDecision, a separate final current read OAD, and action-boundary revalidation.
+Those original contents, applicability and authentication are later work. Conversation/
+Memory-specific privacy or export decisions are not automatically required for every
+projection read. The access basis/query hashes are post-Grant inspection scope and
+never become the original Handling/OAD payload or a future child-grant authorization
+upstream. Original Environment/r29, required closure, BA issuer-current, actual source
+services and parent/spawn with C2/U2/C3/C4–C7/Application remain open.
 
 ## Own-cut and current knowledge candidate
 

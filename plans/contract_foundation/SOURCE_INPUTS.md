@@ -6,6 +6,17 @@
 按其原r29输入解释，不能因新C1选择而改标。r30全源分解/重定位及实际producer/
 source/current证明尚未交付，C2/U2/C3及[收口板](CONTRACT_CLOSEOUT.md)C4–C7保持开放。
 
+## r30 读取Handling/最终授权前置的独立basis
+
+[CT174](../CT174_PROJECTION_READ_ACCESS_BASIS.md)补caller独立access basis：精确query Digest/
+source/actor/phase/purpose/表示、destination/environment、Handling Ref、独立read OAD
+及四类原认证来源Ref/Gap。access进入role read scope/cut，缺前置不解析本role；
+known矛盾不由Gap/缺伙伴盖，父spawn OAD不得替代read OAD。完整basis只继续已有
+离线字节一致性，不能fetch/释放真实内容，原Handling/最终OAD/current/认证仍未证。
+不造DataScope或移植旧Environment语义；原schema/预算/Env/r29及C2/U2/C3整体和
+parent/spawn保持开放。当前/新51文件无Git各242定向通过，246未变方法复用，
+未称488全量；105原输入/完整r30/admitted工具前后保持，精确双审待完成。
+
 ## r30 两投影独立读取与消费范围
 
 [CT173](../CT173_COMMERCIAL_PROJECTION_READ.md)补commercial_grant/issuer_status各自独立

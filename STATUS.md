@@ -1,5 +1,13 @@
 # Veronica 项目状态
 
+[CT174 读取Handling／最终授权的独立basis](plans/CT174_PROJECTION_READ_ACCESS_BASIS.md)
+`in_progress / projection-read-access-basis`：read scope已纳表示/destination/environment，
+独立Handling/read OAD/认证来源basis已接；缺项守各role payload、父spawn OAD不作
+read权限。完整basis仅继续离线候选一致性，不证明真实Handling/授权/认证/current，
+原Env/r29及C2/U2/C3和spawn仍开放。当前/新51文件无Git各242定向通过（39新+原203），
+246未变方法复用，未称488全量；105输入/完整r30/admitted工具前后保持，主会话
+probe通过，精确独立双审及交付待完成。
+
 [CT173 两商业投影独立读取与消费范围](plans/CT173_COMMERCIAL_PROJECTION_READ.md)
 `accepted / commercial-projection-read-baseline`：两角色独立query/read及原context/OAD scope/
 projection Ref绑定已接，负面未知守各自payload解析、已知跨角色冲突不盖；静态

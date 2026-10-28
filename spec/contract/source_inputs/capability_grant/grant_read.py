@@ -248,7 +248,7 @@ def assess(query_raw, candidate_raw=None, *, source_contents=(), value_expectati
            spawn_authorization_content=None, spawn_authorization_expectation=None,
            commercial_grant_content=None, commercial_grant_cut=None, commercial_grant_expectation=None,
            issuer_status_content=None, issuer_status_cut=None, issuer_status_expectation=None,
-           projection_read_queries=(), projection_reads=()):
+           projection_read_queries=(), projection_reads=(), projection_read_access_bases=()):
     """Compare against caller-supplied expected query; no source fetch or authority."""
     query = decode(query_raw, 'GrantReadQuery')
     if candidate_raw is None:
@@ -287,7 +287,8 @@ def assess(query_raw, candidate_raw=None, *, source_contents=(), value_expectati
                 commercial_expectation_raw=commercial_grant_expectation,
                 status_content_raw=issuer_status_content, status_cut_raw=issuer_status_cut,
                 status_expectation_raw=issuer_status_expectation,
-                projection_query_raws=projection_read_queries, projection_read_raws=projection_reads)
+                projection_query_raws=projection_read_queries, projection_read_raws=projection_reads,
+                projection_access_raws=projection_read_access_bases)
     parent = parent_reader.bind(query, query_raw, contents[len(contents) - 1], proposal, creation_proposal,
                                 basis, spawn_basis, parent_read_query, parent_read, parent_content, sys.modules[__name__],
                                 expected_parents=parent_selections)

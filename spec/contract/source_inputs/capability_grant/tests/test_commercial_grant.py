@@ -43,7 +43,8 @@ def bundle(kind='child', *, projection_change=None):
 
 def read(f, **changes):
     args=dict(commercial_grant_content=f['cgraw'], commercial_grant_cut=f['ccraw'], commercial_grant_expectation=f['ceraw'],
-              projection_read_queries=f['projection_query_raws'], projection_reads=f['projection_read_raws'])
+              projection_read_queries=f['projection_query_raws'], projection_reads=f['projection_read_raws'],
+              projection_read_access_bases=f['projection_access_raws'])
     args.update(changes)
     return native_read(f, **args)
 

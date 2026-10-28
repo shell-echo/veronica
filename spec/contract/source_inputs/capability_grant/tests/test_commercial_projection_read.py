@@ -9,7 +9,7 @@ from test_grant_values import bundle as initial_value_bundle, expectation as ini
 
 ROLES = ('commercial_grant', 'issuer_status')
 SCOPE_FIELDS = ('authorization', 'authorization_scope_digest', 'grant_request_digest', 'context',
-                'selections', 'issuer_source', 'role', 'requested')
+                'selections', 'issuer_source', 'role', 'requested', 'access')
 PROTECTED = (c.commercial.CONTENT, c.commercial.CUT, c.commercial.STATUS_CONTENT, c.commercial.STATUS_CUT)
 
 

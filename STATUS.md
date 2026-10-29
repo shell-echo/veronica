@@ -1,5 +1,12 @@
 # Veronica 项目状态
 
+[CT187 独立治理供给输入与方向](plans/CT187_GOVERNANCE_BOOTSTRAP_INPUTS.md)
+`blocked / governance-bootstrap-inputs-unavailable`：主会话按委托自主选单 ClientApplication
+service-principal 分支及 Keycloak/OAuth2 优先候选，交付输入/成熟方案/恢复评估；
+具体 actor、原认证/治理授权及 current 供给未具备，正面接入仍受阻。工程委托不
+成为领域身份或权限，未安装 provider/新依赖或新增 helper。评估核验通过、精确双审待完成；
+旧 51 项代码证据保持，C3 整体/合法 A/B 及后继成熟度不提升。
+
 [CT186 已知来源获取依赖结构守卫](plans/CT186_OAD_SOURCE_ACQUISITION_PLAN.md)
 `accepted / oad-source-acquisition-structure-subset`：复用 graphlib 拒绝已声明图中的循环、
 缺项及 blocked 未准入输出依赖，只生成内部获取顺序。当前原 37+新 14 共 51 项

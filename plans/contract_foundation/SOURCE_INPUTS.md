@@ -1,5 +1,13 @@
 # C3 来源接口与未证义务
 
+## 独立治理供给的真实输入阻塞
+
+[CT187](../CT187_GOVERNANCE_BOOTSTRAP_INPUTS.md)及[输入/恢复说明](GOVERNANCE_BOOTSTRAP_INPUTS.md)
+核既有 ClientApplicationServicePrincipal 分支可用作候选，未有真实主体/provider/
+原治理授权/current 输入；实施 blocked。按委托自主选择 Keycloak/OAuth2 首选方向，
+不安装/自举新身份，不以外部 role/token 或项目权限充当领域事实。评估核验/双审
+待完成；现有代码/锁/表及七项 UNPROVEN 保持，真实认证/合法 A/B 与 C3 整体开放。
+
 ## 已知来源获取依赖的内部结构守卫
 
 [CT186](../CT186_OAD_SOURCE_ACQUISITION_PLAN.md)新增有限 worklist helper，复用 graphlib

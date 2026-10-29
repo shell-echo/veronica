@@ -1,9 +1,14 @@
 # Veronica 项目状态
 
 [CT182 完整r31的C1输入选择与义务差异](plans/CT182_R31_CONTRACT_INPUT_SELECTION.md)
-`in_progress / r31-contract-input-selection`：独立重开C1，设计输入显式改选完整
+`accepted / r31-contract-input-selected`：独立重开C1，设计输入显式改选完整
 accepted r31的15成员/60有效ADR，分派OAD有限source-trust/read policy、A/B合法
-来源、完整Handling/own-current和披露/效果重验义务。交付尚待验证/独立双审。
+来源、完整Handling/own-current和披露/效果重验义务。15/60/独立预期、110素材、
+A8/B21与支持政策核对通过；19个文档选择反例拒绝，不是十九真实来源case执行。
+按C1选值当前/单新包无Gitaccepted通过，r31/r30接受及工具前后通过，104旧输入/
+17包/56机器/23CSV保持，全部Blueprint/Contract/tools无diff。两路独立精确双审
+各P1/P2/P3及blocker/major/minor均0/0/0，无必要finding；四实质冻结、九状态收口，
+最终精确复核与实际分支同步分别核对。未新跑旧业务全量或真实服务。
 原20份r29 CSV、3份r30 Grant追溯、Environment r29/Grant r30等机器锁保持，未
 改标旧通过或实现真实服务；C2/U2/C3–C7/Application保持开放。CT181 PR尚待人工
 合并，本片独立分支/依赖PR，不触发合并；当前C1来源与[差异](plans/contract_foundation/R31_INPUT_DELTA.md)
@@ -708,7 +713,7 @@ Candidate措辞是原生命周期中立内容，实际接受只由独立记录�
 认证、current与消费排序证明仍待，不构成Contract/Gate/Application或生产成熟度。
 
 r30及更早包/接受记录不变，仍可在各自显式选择下合法消费。**C1由CT182显式
-改选完整r31设计输入，交付待验证/审查；原20份C2表仍r29、3份Grant追溯仍r30，
+改选完整r31设计输入并经独立双审接受；原20份C2表仍r29、3份Grant追溯仍r30，
 原Environment仍r29、Grant来源模型仍r30，其它候选保原锁，不自动升级/fallback
 或撤销旧接受**。[当前义务差异](plans/contract_foundation/R31_INPUT_DELTA.md)明确新来源与
 旧证明边界，原r30未完成差异继续适用。后继先独立做有限r31逐叶来源/义务追溯，

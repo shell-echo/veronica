@@ -35,6 +35,7 @@ revision-scoped `ACCEPTANCE_RECORD` 从该 package 路径解析；显式选择�
 r27／r28 等输入，Grant 来源模型仍锁 r30。C1 设计选择不升级机器锁，不改标旧通过；
 真实来源治理、认证和合法当前读取仍须独立实现验证。
 本次架构接受的验证范围和独立双审见[接受记录说明](plans/contract_foundation/CT181_REVIEW.md)。
+C1输入核定的验收范围见[设计选择审查](plans/contract_foundation/CT182_REVIEW.md)，后继仍须逐叶证明来源和consumer。
 
 根 README 只保留项目介绍、导航和总体边界，不定义事实字段、状态机、CAS、Gate 输入或兼容承诺。
 架构接受不代表 Contract、Application、Kernel freeze 或生产验收通过。当前进度和开放风险以

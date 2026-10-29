@@ -10,7 +10,9 @@
 ## 当前后继进展
 
 [CT182](../CT182_R31_CONTRACT_INPUT_SELECTION.md)重开完整C1输入选择与差异分派，
-待验证/独立双审。下表r30下的架构决策缺口已由r31处理；现有caller bytes/reported
+完整选择/独立预期、19文档反例与当前/单新包无Gitaccepted核验通过，两路精确
+双审各P1/P2/P3及blocker/major/minor均0/0/0；四实质冻结/九状态收口，最终精确
+复核/实际同步另核。下表r30下的架构决策缺口已由r31处理；现有caller bytes/reported
 模型没有真实fetch、独立治理、认证或合法current服务，不能由新选择改为允许。
 后继先独立做有限r31原子source/predicate/consumer/case追溯；实际来源与披露/效果
 排序、C2/U2/C3仍开放，不重复制作同一Blueprint候选或再包一层reported知识。

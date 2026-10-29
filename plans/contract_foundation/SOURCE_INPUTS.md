@@ -13,7 +13,9 @@ CT182只重开C1的完整输入和差异分派；A/B的原owner/独立准入、�
 own-cut/效果重验均从accepted原文读取，不造机器字段或信任服务。下一独立片先
 完成有限r31原子来源/consumer/case追溯，再在可验证前置下定义无损证明载体与
 真实接入。旧reported/caller bytes链没有fetch/认证/current服务，本次设计选择
-不改变unverified/unresolved；验证及独立双审尚待，真实读取仍blocked。
+不改变unverified/unresolved。C1选值当前/单新包无Gitaccepted、19文档选择反例及
+差异/保护检查通过；两路独立精确双审各P1/P2/P3和blocker/major/minor均0/0/0，
+四实质冻结/九状态收口，最终精确复核/实际同步另核。真实读取仍blocked。
 
 ## 当前 r31 架构接受与未迁移输入
 

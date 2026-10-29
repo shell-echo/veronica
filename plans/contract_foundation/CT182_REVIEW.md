@@ -1,6 +1,6 @@
 # CT182 完整 r31 C1 输入选择的验证与审查
 
-`in_progress / r31-input-selection-review`。本页记录Repository设计选择的验收，
+`accepted / r31-contract-input-selected`。本页记录Repository设计选择的验收，
 不是Blueprint、Contract发行、Evidence或Gate。主会话唯一writer；两名未参与本片
 写入的implementation_agent独立只读复核，不再委派。沿用已确认preset及真实运行
 型号metadata不可见限制；不以角色名/配置文件冒充实际模型遥测。
@@ -33,8 +33,12 @@ fetch/独立治理/认证/current服务，不能因C1改选将unverified变为�
 兼容分支；后修Markdown表头统计方法，19项要求和拒绝条件保持，诊断留存。无
 机器代码/规范/record改动，不把脚本错误隐去或当产品修复。
 
-必要finding关闭后冻结C1三页与新差异四份实质，只九状态/导航/规划页收口，并对
-最终精确组合复核。CT181 PR未合并，本片推送独立分支/依赖PR，核当前分支实际
+两路独立精确实质审查均P1/P2/P3与blocker/major/minor为0/0/0，无必要finding。
+分别核对完整选择/独立预期、源hunk/两替换、A/B原owner及消费边界，实际重验
+r31 accepted、Git及文档/保护路径；未参与写入，命令均结束。主会话核全部13路径、
+1360本地链接/锚点、UTF8/LF/无symlink与diff/show检查；无Blueprint/Contract/tools改动。
+四份C1/差异实质保持冻结，只九状态页收口，最终精确复核与实际Git同步分别核对。
+CT181 PR未合并，本片推送独立分支/依赖PR，核当前分支实际
 远端0/0及干净；最终合并留给人工，不触发合并、自动合并或改另一checkout。
 
 ## 仍未完成

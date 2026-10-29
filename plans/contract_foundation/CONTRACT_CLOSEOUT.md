@@ -13,7 +13,7 @@ ContractArtifactGate。Application 输入锁、组件基线与真实集成尚未
 本板交付的是收口工作计划，不是 Contract 接受、GateResult 或 Application 准入。
 
 根STATUS与C1设计显式选择完整accepted r31的15规范成员/60ADR，C1由CT182独立
-重开，交付待验证/双审；[新差异/依赖](R31_INPUT_DELTA.md)按原owner分派。原20份
+重开并独立双审接受；[新差异/依赖](R31_INPUT_DELTA.md)按原owner分派。原20份
 C2 CSV/Environment仍r29、3份Grant追溯/Grant来源模型仍r30，旧候选保原锁。
 r30未决源定位/退出继续适用，不能把新C1选择当旧素材迁移或真实source服务。
 本板的 F00–F11 是审计归组，C1–C7 是 Repository 工作包，均不新增事实 owner、Kernel
@@ -31,7 +31,9 @@ AP00只可准备Repository规划，实际输入锁仍等待合法passed Contract
 保A8/B21、未来支持政策/零public-target和110素材55/46/7/2取舍，不发新机器
 内容或Gate。有限OAD source-trust/read policy、原披露准入、封闭A、完整Handling
 的B及own-cut/消费边界按原owner分派；下片先做有限r31原子来源/consumer/case
-追溯，19项member11及两完整ADR fixture均未执行真实服务。验证/独立双审尚待；
+追溯，19项member11及两完整ADR fixture均未执行真实服务。完整选择/19文档反例、
+C1选值当前/单新包无Gitaccepted及保护检查通过，两路精确双审各P1/P2/P3及
+blocker/major/minor均0/0/0；四实质冻结/九状态收口，最终精确复核/实际同步另核。
 C2/U2/C3–C7与Application保持开放，依赖PR留给人工最终合并。
 
 ## r31架构接受与实际边界
@@ -267,7 +269,7 @@ CT76 的[终态谓词](../../spec/contract/candidates/execution_terminal_trace_v
 
 | 包／当前状态 | 依赖与责任 | 具体交付物与完成条件 | 不满足时 |
 |---|---|---|---|
-| C1 声明表面与精确输入／in_progress，r31设计变更待审 | 主会话／Contract维护者；架构意义仍归Blueprint | [声明](CONTRACT_DECLARATION.md)选择A01–A08应用／B00–B20内部及独立持久映射；[110项处置](CANDIDATE_DISPOSITION.md)55改编／46归并／7参考／2排除；[完整源](BLUEPRINT_INPUT_SCOPE.md)选择r31的15成员/60ADR，OAD来源/Handling/own-current等[差异](R31_INPUT_DELTA.md)单列，精确consumer／支持窗口／零公开target与迁移边界保持 | 不发行旧字节、不称r31等价；C2细化、C3规范输入、C4迁移、C5闭包及C6/C7仍须完成；发现强制表面遗漏显式重开C1 |
+| C1 声明表面与精确输入／accepted，仅r31设计选择 | 主会话／Contract维护者；架构意义仍归Blueprint | [声明](CONTRACT_DECLARATION.md)选择A01–A08应用／B00–B20内部及独立持久映射；[110项处置](CANDIDATE_DISPOSITION.md)55改编／46归并／7参考／2排除；[完整源](BLUEPRINT_INPUT_SCOPE.md)选择r31的15成员/60ADR，OAD来源/Handling/own-current等[差异](R31_INPUT_DELTA.md)单列，精确consumer／支持窗口／零公开target与迁移边界保持 | 不发行旧字节、不称r31等价；C2细化、C3规范输入、C4迁移、C5闭包及C6/C7仍须完成；发现强制表面遗漏显式重开C1 |
 | C2 全域原子义务与双向证据／in_progress | C1；主会话整合、各domain逐源人工分解 | [各域基线与全域处置](ATOMIC_TRACE.md)：原r29的2,813源有据处置、源pending=0仅适用于旧锚点；r30 Grant有限增量另表定位，其他r30源重定位/退出仍待；BP05的240源／860行已接受仅限原片，含153未执行case要求。r31新增OAD源读须另片逐叶分解，两ADR/19项新要求均未执行真实服务，不把旧导航或未改58载荷当当前语义闭包 | U2仍待Memory6／Provider3／approval-use原子owner/key按原owner恢复；Grant原追溯见CT161，r30/r31源定位/owner退出及C3 typed source/current/phase仍待；C2不据旧计数自动接受 |
 | C3 必要规范边与受保护输入／in_progress，仅有限候选编码/绑定 | C1及C2明确的缺口行；各领域唯一owner | 为全部选中强制缺项补机器类型、完整绑定/当前性、负面知识、失败/重放语义与consumer；逐行登记哪些proof由App提供，所有缺规范行关闭 | 不能把新增Boolean当真实source，不能为了闭合输入复制owner或形成循环 |
 | C4 当前实现选择、编码和版本归并／planned | C1/C2；与C3按明确接口协调 | 每个声明语义有唯一当前实现/consumer选择；旧候选仅按有据处置保留作参考；完成原r26/r27/r28/r29/r30到所选r31输入的语义/编码/依赖关系证明或显式迁移，禁止别名重标旧通过 | 上游不可变包不改写；未上线私有格式无需保留运行兼容分支，但外部已声明边界仍依accepted要求 |
@@ -286,7 +288,7 @@ C3/C4只有接口和唯一writer清楚的部分可并行；不会因并行而获
 
 | 未决输入 | 阻塞位置 | 恢复条件 |
 |---|---|---|
-| U1 声明设计／素材取舍已选，最终机器成员／迁移与发行字节尚未形成 | C1的r31变更待审；实现归C4／内容归C5 | C1精确复核通过后，C4证明当前实现对r31全部适用义务与版本/依赖关系，C5锁完整成员／schema／fixture／consumer／编码与支持闭包，不能把设计选择当已发行 |
+| U1 声明设计／素材取舍已选，最终机器成员／迁移与发行字节尚未形成 | C1的r31设计已接受；实现归C4／内容归C5 | C1精确复核通过；C4须证明当前实现对r31全部适用义务与版本/依赖关系，C5锁完整成员／schema／fixture／consumer／编码与支持闭包，不能把设计选择当已发行 |
 | U2 原r29已有全源处置，r30/r31差异/源定位及原子owner语义退出仍未完成 | C2及后继；保持未关闭 | approval-use原子owner/key、Provider3及Memory6按各owner恢复，Memory唯一writer不足由BP01上游明确；r31 source/current/phase须先逐叶追溯并由C3证原源，需新语义返Blueprint。原r29源pending=0不替代当前完整输入及这些退出条件 |
 | U3 各protected premise的typed来源与App责任尚未逐接口裁决；Environment首片仅接口编码 | C3；真实source proof仍开放 | 对每个输入明确可验证载荷/引用/当前性/失败语义和可信角色；再把真正服务实现移至App |
 | U4 ContractArtifactGate的实际获授权执行、可信证据发行与结果路径尚未确定 | C7／实际App输入锁 | 具体Gate/subject/input、owner、信任与执行安排合法且证据有效；不能使用Repository review代签 |

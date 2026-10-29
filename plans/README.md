@@ -1,10 +1,16 @@
 # 实施切片计划索引
 
+[CT182 完整 r31 的 C1 输入选择与义务差异](CT182_R31_CONTRACT_INPUT_SELECTION.md)
+`in_progress / r31-contract-input-selection`：独立重开C1，选择完整accepted r31并
+分派来源/owner/consumer及验收义务差异；保留旧CSV、机器锁与证明范围，不补服务
+或重标旧通过。CT181 PR仍待人工合并，本片独立分支/依赖PR，验证与双审后提交推送。
+
 [CT181 r31 Blueprint 正式接受](CT181_R31_BLUEPRINT_ACCEPTANCE.md)
 `accepted / r31-blueprint-accepted-baseline`：原稿/独立包外预期先固定并零
 finding双审后，已单独发行接受记录，r31正式接受；原16文件不改，当前/仅新包
 17文件无Gitaccepted各1正例及42反例通过。发行后双审各P1/P2/P3与blocker/major/
-minor均0/0/0，无必要finding；17实质冻结/八状态收口。C1仍r30，机器输入及真实
+minor均0/0/0，无必要finding；17实质冻结/八状态收口。CT181交付时C1仍r30，后继
+选择见CT182；机器输入及真实
 来源未迁移，C2/U2/C3保持开放。最终精确复核/Git同步分别核对，PR合并由人工执行。
 
 [CT180 OAD 来源读取 Blueprint 候选](CT180_OAD_SOURCE_BLUEPRINT_CANDIDATE.md)

@@ -5,7 +5,9 @@
 及报告，核官方元数据/来源和公开安全信息；许可报告字节摘要通过。两发行包
 初轮连接失败；Keycloak 恢复超时后停止，JDK 未恢复；实际包/完整许可闭包
 及版本诊断未验证，工具未准入。
-Repository 锁定与阻塞评估可审查，不能称版本探测通过；CT187 真实接入仍 blocked。
+11 路径/962 本地链接及原输入/工具前后核验通过；一轮关闭归因 P3，精确双审
+各 0/0/0。三实质冻结、状态收口，最终精确复核与实际分支同步分别核对。
+不能称版本探测通过；CT187 真实接入仍 blocked。
 
 [CT187 独立治理供给输入与方向](plans/CT187_GOVERNANCE_BOOTSTRAP_INPUTS.md)
 `blocked / governance-bootstrap-inputs-unavailable`：主会话按委托自主选单 ClientApplication

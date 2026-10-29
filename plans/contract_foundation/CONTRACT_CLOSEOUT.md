@@ -6,6 +6,12 @@
 
 ## 当前结论与规划边界
 
+[CT184](../CT184_OAD_LOCAL_DISPOSITION_SOURCE.md)的[单个BP03本地处置源](../../spec/contract/source_inputs/oad_local_disposition/README.md)
+实现内部SQLite事务producer/consumer候选，当前及单r31包无Git各19项测试通过，
+精确双审待完成；原writer不变，真实认证/合法供给、A/B表示和披露/effect仍开放。
+局部cut不证明native授权或来源服务，C2/U2/C3–C7/Application未提升。历史已审
+基线已归并main，本轮授权核验后直接处理PR，旧人工合并文字只记录当时范围。
+
 项目处于未发行的 Contract 候选／参考模型组合阶段。当前110个目录已全部盘点，但尚未
 形成当前全体的正式机器成员／原子语义闭包、完整 Conformance 和通过的
 ContractArtifactGate。Application 输入锁、组件基线与真实集成尚未交付。
@@ -46,7 +52,7 @@ case或真实服务。C2/U2/C3–C7保持开放，后继仅在来源/验证能�
 单独记录，19项member11及两完整ADR fixture均未执行真实服务。完整选择/19文档反例、
 C1选值当前/单新包无Gitaccepted及保护检查通过，两路精确双审各P1/P2/P3及
 blocker/major/minor均0/0/0；四实质冻结/九状态收口，最终精确复核/实际同步另核。
-C2/U2/C3–C7与Application保持开放，依赖PR留给人工最终合并。
+C2/U2/C3–C7与Application保持开放，原依赖PR现已归并main。
 
 ## r31架构接受与实际边界
 
@@ -55,7 +61,7 @@ C2/U2/C3–C7与Application保持开放，依赖PR留给人工最终合并。
 正例和42反例通过；原16文件/107保护输入/56机器文件及全部Contract/tools保持，
 旧r30与工具前后通过。发行后两路精确双审各P1/P2/P3与blocker/major/minor均
 0/0/0，无必要finding；17实质冻结/八状态收口，最终精确复核/Git同步分别核对。
-本次没有运行真实服务或623业务全量，PR最终合并由人工执行。
+本次没有运行真实服务或623业务全量；原PR现已归并main。
 正式接受只提供后继可显式选用的架构输入；C1现由CT182独立改选，机器未迁移。
 后继按原owner落实逐叶义务/Contract载体/实际来源/当前性/读取与消费边界；C2/U2/C3/C4–C7、
 Application锁与平台Gate保持开放，不把本片记录当BP03 source trust或Contract验收。

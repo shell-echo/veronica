@@ -1,5 +1,15 @@
 # Veronica 项目状态
 
+[CT184 单个OAD本地处置源](plans/CT184_OAD_LOCAL_DISPOSITION_SOURCE.md)
+`in_progress / oad-local-disposition-source`：选BP03 exact OAD own local cut，独立r31
+候选实现owner内部SQLite事务日志、完整cut生产与本地当前消费核验；事件/幂等/
+未发送intent/审计及cut锚点同事务。当前及27文件无Git导出各19项测试通过，精确
+双审待完成。登记引用不发行OAD，局部无已知限制不授业务权限；完整日志含其它
+引用，不是A/B可披露响应。真实治理/认证/合法current供给、选择性披露及效果
+重验仍缺，C2/U2/C3–C7/Application开放。历史已审基线已归并main，本轮所有者
+明确授权核验后直接合并PR；早先人工合并文字只记录当时授权。旧C1/机器锁、
+26CSV及CT183四实质保持。
+
 [CT183 r31 OAD来源读取有限原子追溯](plans/CT183_R31_OAD_SOURCE_READ_ATOMIC_TRACE.md)
 `accepted / r31-oad-source-read-atomic-baseline`：[追溯](plans/contract_foundation/OAD_SOURCE_READ_TRACE.md)
 覆盖选定member01/04/06/11与两完整ADR窗口的162源单位、379叶/接口、431未执行要求；
@@ -11,7 +21,7 @@
 最终精确复核与实际分支同步分别核对。未执行431领域case或真实服务。
 C1完整r31不变、Grant机器仍r30/Environment仍r29；C2/U2/C3–C7/
 Application开放。后继先核单个typed source的writer/认证/current/合法供给与验证
-能力，再建有限C3计划；依赖PR最终由人工合并。
+能力，再建有限C3计划；原PR现已归并main，CT184仅实现其后继本地子范围。
 
 [CT182 完整r31的C1输入选择与义务差异](plans/CT182_R31_CONTRACT_INPUT_SELECTION.md)
 `accepted / r31-contract-input-selected`：独立重开C1，设计输入显式改选完整
@@ -23,8 +33,8 @@ A8/B21与支持政策核对通过；19个文档选择反例拒绝，不是十九
 各P1/P2/P3及blocker/major/minor均0/0/0，无必要finding；四实质冻结、九状态收口，
 最终精确复核与实际分支同步分别核对。未新跑旧业务全量或真实服务。
 原20份r29 CSV、3份r30 Grant追溯、Environment r29/Grant r30等机器锁保持，未
-改标旧通过或实现真实服务；C2/U2/C3–C7/Application保持开放。CT181 PR尚待人工
-合并，本片独立分支/依赖PR，不触发合并；当前C1来源与[差异](plans/contract_foundation/R31_INPUT_DELTA.md)
+改标旧通过或实现真实服务；C2/U2/C3–C7/Application保持开放。CT181/CT182已审
+基线现已归并main；当前C1来源与[差异](plans/contract_foundation/R31_INPUT_DELTA.md)
 自包含，不以Git为架构输入。
 
 [CT181 r31 Blueprint 正式接受](plans/CT181_R31_BLUEPRINT_ACCEPTANCE.md)
@@ -37,7 +47,7 @@ A8/B21与支持政策核对通过；19个文档选择反例拒绝，不是十九
 旧r30当前/独立导出及admitted工具前后通过；CT180各89候选断言与原377+377/246
 仅在未变范围复用，未新跑623全量或真实服务。发行后精确双审各P1/P2/P3与
 blocker/major/minor均0/0/0，无必要finding；17实质冻结、仅八状态收口。最终精确
-复核与实际分支同步分别核对，PR留待人工最终合并。C2/U2/C3/Application保持开放。
+复核与实际分支同步分别核对，原PR现已归并main。C2/U2/C3/Application保持开放。
 
 [CT180 OAD 来源读取 Blueprint 候选](plans/CT180_OAD_SOURCE_BLUEPRINT_CANDIDATE.md)
 `accepted / oad-source-blueprint-candidate-baseline`：owner已对CT179已审r31/两个ADR及24路径

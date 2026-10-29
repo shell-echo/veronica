@@ -1,0 +1,226 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:veronica:oad-local-disposition:candidate:1",
+  "$defs": {
+    "Ref": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "OperationAuthorizationDecision"
+        },
+        "authority": {
+          "const": "BP03 Authorization Authority"
+        },
+        "identity": {
+          "type": "object",
+          "properties": {
+            "space": {
+              "const": "OperationAuthorizationDecision"
+            },
+            "namespace_owner": {
+              "const": "BP03 Authorization Authority"
+            },
+            "local_identity": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[^*\\s](?:[^*]*[^*\\s])?$",
+              "not": {
+                "enum": [
+                  "latest",
+                  "current"
+                ]
+              }
+            },
+            "revision": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[^*\\s](?:[^*]*[^*\\s])?$",
+              "not": {
+                "enum": [
+                  "latest",
+                  "current"
+                ]
+              }
+            }
+          },
+          "required": [
+            "space",
+            "namespace_owner",
+            "local_identity",
+            "revision"
+          ],
+          "additionalProperties": false
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "type",
+        "authority",
+        "identity",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "Command": {
+      "type": "object",
+      "properties": {
+        "encoding": {
+          "const": "veronica-oad-local-command-jcs-v1"
+        },
+        "context_digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "action": {
+          "enum": [
+            "register",
+            "restrict",
+            "supersede"
+          ]
+        },
+        "idempotency": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[^*\\s](?:[^*]*[^*\\s])?$",
+          "not": {
+            "enum": [
+              "latest",
+              "current"
+            ]
+          }
+        },
+        "expected_cut": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "target": {
+          "$ref": "#/$defs/Ref"
+        },
+        "successor": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/Ref"
+            }
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "encoding",
+        "context_digest",
+        "action",
+        "idempotency",
+        "expected_cut",
+        "target",
+        "successor",
+        "reason"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "supersede"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "successor": {
+                "$ref": "#/$defs/Ref"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "successor": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "Cut": {
+      "type": "object",
+      "properties": {
+        "encoding": {
+          "const": "veronica-oad-local-cut-jcs-v1"
+        },
+        "authority": {
+          "const": "BP03 Authorization Authority"
+        },
+        "context_digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "events": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "type": "object",
+            "properties": {
+              "sequence": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 64
+              },
+              "request": {
+                "$ref": "#/$defs/Command"
+              },
+              "request_digest": {
+                "type": "string",
+                "pattern": "^sha256:[0-9a-f]{64}$"
+              },
+              "intent": {
+                "type": "object",
+                "properties": {
+                  "event_digest": {
+                    "type": "string",
+                    "pattern": "^sha256:[0-9a-f]{64}$"
+                  },
+                  "state": {
+                    "const": "unsent"
+                  }
+                },
+                "required": [
+                  "event_digest",
+                  "state"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "sequence",
+              "request",
+              "request_digest",
+              "intent"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "encoding",
+        "authority",
+        "context_digest",
+        "events"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

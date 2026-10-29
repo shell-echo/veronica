@@ -1,5 +1,17 @@
 # C3 来源接口与未证义务
 
+## 当前单个BP03本地处置子范围
+
+[CT184](../CT184_OAD_LOCAL_DISPOSITION_SOURCE.md)选[OAD本地源候选](../../spec/contract/source_inputs/oad_local_disposition/README.md)，
+唯一原writer仍BP03。SQLite真实提交有序引用/限制/successor、幂等/未发送intent/
+事件审计和cut锚点；本地consumer以实际当前事务快照核完整cut，不加reported
+current旗标。当前及单r31包无Git各19项测试通过，精确双审待完成。完整日志仅在
+owner内部，不提供最小合法A/B表示；纯consumer的expected Digest须独立供给，
+复制摘要不认证来源。没有OAD发行/真实信任供给、actor/reader认证、read policy/
+披露服务或外源current。旧Grant/r30与Environment/r29、原七项UNPROVEN不变，C3
+整体开放。历史已审基线已归并main，本轮PR按最新明确授权处理；旧人工合并
+文字只反映当时范围，不是当前待办。
+
 本页是当前实施/缺口分派，不定义平台事实或Gate。[CT182](../CT182_R31_CONTRACT_INPUT_SELECTION.md)
 显式将C1设计选择改为[完整r31](BLUEPRINT_INPUT_SCOPE.md)，新差异/后继责任见
 [当前输入差异](R31_INPUT_DELTA.md)；[C2既有来源图](ATOMIC_TRACE.md)原20表仍r29、独立
@@ -41,7 +53,7 @@ own-cut/效果重验均从accepted原文读取，不造机器字段或信任服�
 反例通过；原16规范/helper、107保护输入、56受测机器文件及全部Contract/tools
 保持，旧r30/工具前后通过。发行后两路精确双审各P1/P2/P3与blocker/major/minor
 均0/0/0，无必要finding；17实质冻结/八状态收口，最终精确复核/Git同步分别核对。
-不宣称真实认证服务或新业务全量，PR合并留给人工。
+不宣称真实认证服务或新业务全量；原PR现已归并main。
 **CT181交付时C1仍r30；当前设计选择由CT182记录，原机器锁保持**。随后须先
 按CT183有限r31追溯另选Contract证明载体与真实接入；C2/U2/C3开放，
 真实来源读取仍blocked。不得把架构接受记录/tuple用作BP03 source trust。

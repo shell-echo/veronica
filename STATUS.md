@@ -1,5 +1,13 @@
 # Veronica 项目状态
 
+[CT185 内部精确当前读取](plans/CT185_OAD_DIRECT_CURRENT_READ.md)
+`accepted / oad-direct-current-read-local-subset`：在 BP03 adapter 内按精确 Ref 直接读当前事务，
+不要求调用者先取得含其它 OAD/发布/待审计内容的完整日志。当前原 26+新 11 项
+共 37 项及 28 文件无 Git 导出各通过，两路精确双审各 0/0/0，集中返修 0 轮；
+四实质冻结/七状态收口，最终精确复核和实际 Git 同步分别核对。返回仅内部局部处置/cut Digest，不是
+A 表示、认证、已发行 OAD commitment 或业务权限。真实独立治理/认证/current
+policy/原披露与 Handling 闭包仍缺；C2/U2/C3 整体及后继成熟度保持开放。
+
 [CT184 单个OAD本地处置源](plans/CT184_OAD_LOCAL_DISPOSITION_SOURCE.md)
 `accepted / oad-local-disposition-source-local-subset`：选BP03 exact OAD own local cut，独立r31
 候选实现owner内部SQLite事务日志、完整cut生产与本地当前消费核验；事件/幂等/

@@ -1,5 +1,11 @@
 # 实施切片计划索引
 
+[CT185 OAD 精确 Ref 的内部当前读取](CT185_OAD_DIRECT_CURRENT_READ.md)
+`accepted / oad-direct-current-read-local-subset`：核真实认证/合法读取前置尚缺，有限补齐
+BP03 内部按 Ref 的实际当前查询，让完整日志留在 adapter 内。沿用原验证和结果，
+不将内部返回提升为 A/B 合法表示。当前/28 文件无 Git 各 37 项通过，精确双审
+各 0/0/0，四实质冻结/七状态收口；最终复核与实际提交推送/合并同步分别核对。
+
 [CT184 单个OAD本地处置typed source](CT184_OAD_LOCAL_DISPOSITION_SOURCE.md)
 `accepted / oad-local-disposition-source-local-subset`：选BP03 own local cut，在原owner内部
 实现有序提交/幂等/发布及独立待审计义务与本地当前消费。当前/27文件无Git各26

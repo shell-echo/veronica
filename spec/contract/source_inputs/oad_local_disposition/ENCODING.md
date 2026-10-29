@@ -68,6 +68,15 @@ restrictions exist. `check_current` compares against the actual owner-local snap
 in the same read transaction. The snapshot can become old immediately afterward.
 Actual disclosure and effect ordering remain separate requirements.
 
+The internal `read_current(exact_ref)` method accepts the existing closed Ref and
+uses the same actual snapshot, full-history verification and disposition rules.
+It fixes that input before accessing the transaction and returns just the existing
+local disposition and cut Digest, without requiring or returning journal bytes.
+No encoding/Schema, wire response or new outcome is added. The result is owner-
+internal knowledge only; it is not a lawful minimal A proof or confirmation of
+native OAD issuance. Independent trust, current read policy and reader/disclosure
+admission must precede any external exposure, including the Digest or existence.
+
 Independently expected context/cut/Ref cannot be derived as trusted facts from
 the candidate. Digest equality is content integrity only. Fully rewriting the DB
 and its anchor, source authentication, legitimate provisioning, policy/read admission,

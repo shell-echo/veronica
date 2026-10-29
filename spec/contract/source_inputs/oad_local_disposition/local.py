@@ -240,3 +240,11 @@ class LocalStore:
             actual = self._snapshot()
             return verify_cut(candidate_raw, expected_context=self.context,
                               expected_cut=digest(actual), requested=requested)
+
+    def read_current(self, requested):
+        """Internal exact-Ref query, not an authenticated or lawful A/B response."""
+        requested = decode('Ref', encode('Ref', requested))
+        with self.transaction():
+            actual = self._snapshot()
+            return verify_cut(actual, expected_context=self.context,
+                              expected_cut=digest(actual), requested=requested)

@@ -88,3 +88,22 @@ unknown, known restriction, known successor and absence of local restriction
 knowledge at the specified cut. They cannot substitute for one another, the native
 `authorized`/`denied`/`unresolved` outcome, Handling, original input proofs or physical
 fencing. No operation, publication delivery or actual protected read is performed.
+
+## Private acquisition worklists
+
+`source_plan.acquisition_order` adds no JSON/wire encoding or Schema. It accepts
+only an exact plain dict of node labels to prerequisite tuples, plus nonempty
+unique required and blocked tuples. Labels match `[a-z][a-z0-9-]*`, at most 64
+ASCII characters. At most 64 graph nodes and 256 dependency edges are admitted
+by this local candidate budget; input is never truncated. Every dependency must
+be explicitly declared, reachable from required inputs, and outside the blocked
+set. No unused node, duplicate edge/selection or implicit missing root is accepted.
+
+The tuple result orders only this finite declared graph, with deterministic
+label tie-breaking. It is not a source cut, dependency-completeness proof,
+authenticated/current/allowed state, OAD outcome or lawful response. Empty
+prerequisites declare a scheduling terminal only; they do not establish trust.
+The helper cannot detect concealed edges, aliases or omitted real predicates.
+An independent complete, query-applicable acquisition manifest and the real
+governance/reader/source proofs remain unavailable; a caller's graph cannot
+bootstrap them. There is no callback/fetch or positive A/B disclosure path.

@@ -2,7 +2,7 @@
 
 ## 状态、Scope 与所有权
 
-`in_progress / auth-probe-results-review`。本片锁定并实际核验 Keycloak/JDK
+`accepted / auth-tool-version-diagnostic-subset`。本片锁定并实际核验 Keycloak/JDK
 工具制品，只有静态审查及独立执行前复核通过后才各做一次版本诊断。沿用当前
 分支/PR 完成原未闭项，不创建并行切片或 provider/Veronica 领域身份。CT187
 真实原身份/治理授权/current 供给仍 blocked，C3 整体及后继成熟度不提升。
@@ -100,7 +100,11 @@ publisher 报告映射、38 为原 product、3 为发行生成包；只是有限
 Temurin 21.0.13+9-LTS，kc 输出 Keycloak 26.8.1/JVM 21.0.13+9-LTS；各一次、
 退出 0，耗时 0.770s/0.338s。两次各核内容/模式不变、组为空，run 无新增文件。
 每条仅一个有限 listener 样本，Keycloak 样本只含当时 shell；不推导 Java 全程
-无 socket。原工具/r31/r30 和保护输入后验通过；真实结果的独立双审待完成。
+无 socket。原工具/r31/r30 和保护输入后验通过；两路按先验场景做真实结果独立验收，
+P1/P2/P3 与 blocker/major/minor 均 0/0/0，无必要 finding。10 路径/969 本地
+链接和 UTF8/LF/Git 检查通过；三实质冻结、只八状态页收口再精确复核，实际
+推送/PR 更新/本地远端一致另核。accepted 只接受本机有限工具诊断，不是服务
+或领域准入；后继应另建隔离非生产 provider 生命周期/认证流程计划和自身前置。
 
 锁/来源/hash/许可或权限不符、危险归档、输入漂移、必要审查未闭、超时、未知
 副作用或进程未收敛，停受影响后继。scope/验证实质改变先改计划。最多两轮集中

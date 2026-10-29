@@ -1,10 +1,11 @@
 # 实施切片计划索引
 
 [CT184 单个OAD本地处置typed source](CT184_OAD_LOCAL_DISPOSITION_SOURCE.md)
-`in_progress / oad-local-disposition-source`：选BP03 own local cut，在原owner内部
-实现有序提交/幂等/意图与本地生产消费核验；真实认证/合法披露仍受阻。独立r31
-候选不改旧模型/追溯或提升C3整体。历史开发基线已归并main，本轮明确授权核验后
-直接处理PR；当前计划管理实现/验证/独立双审及Git交付。
+`accepted / oad-local-disposition-source-local-subset`：选BP03 own local cut，在原owner内部
+实现有序提交/幂等/发布及独立待审计义务与本地当前消费。当前/27文件无Git各26
+测试通过，一轮关闭P2，精确双审各0/0/0；七实质冻结/七状态收口。真实认证/合法
+披露仍受阻，独立r31候选不改旧模型/追溯或提升C3整体。历史基线已归并main，
+当前PR按明确授权核验处理；最终精确复核与实际Git同步分别核对。
 
 [CT183 r31 OAD来源读取的有限原子追溯](CT183_R31_OAD_SOURCE_READ_ATOMIC_TRACE.md)
 `accepted / r31-oad-source-read-atomic-baseline`：选有限source-read profile及必要

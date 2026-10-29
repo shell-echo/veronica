@@ -5,8 +5,9 @@
 [CT184](../CT184_OAD_LOCAL_DISPOSITION_SOURCE.md)选[OAD本地源候选](../../spec/contract/source_inputs/oad_local_disposition/README.md)，
 唯一原writer仍BP03。SQLite真实提交有序引用/限制/successor、幂等/未发送intent/
 独立待审计义务和cut锚点；本地consumer以实际当前事务快照核完整cut，不加reported
-current旗标。当前及单r31包无Git各26项测试通过，精确双审待完成。完整日志仅在
-owner内部，不提供最小合法A/B表示；纯consumer的expected Digest须独立供给，
+current旗标。当前及单r31包无Git各26项通过，一轮修复后精确双审各0/0/0；
+七实质冻结/七状态收口，有限本地子范围accepted，最终复核与实际同步分别核对。
+完整日志仅在owner内部，不提供最小合法A/B表示；纯consumer的expected Digest须独立供给，
 复制摘要不认证来源。没有OAD发行/真实信任供给、actor/reader认证、read policy/
 披露服务或外源current。旧Grant/r30与Environment/r29、原七项UNPROVEN不变，C3
 整体开放。历史已审基线已归并main，本轮PR按最新明确授权处理；旧人工合并

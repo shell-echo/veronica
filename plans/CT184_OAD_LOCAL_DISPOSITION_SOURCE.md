@@ -2,7 +2,7 @@
 
 ## 状态、范围与所有权
 
-`in_progress / oad-local-disposition-source`。本轮明确授权有限C3实现、验证、独立双审、
+`accepted / oad-local-disposition-source-local-subset`。本轮明确授权有限C3实现、验证、独立双审、
 提交推送及处理当前/历史PR，覆盖此前用户级人工合并约定；不修改AGENTS。主会话
 唯一writer，未参与修改的两名reviewer只读精确Commit、不再委派。已核目录、当前
 分支/HEAD及三棵树；execution baseline仅在可见任务上下文临时固定。
@@ -100,7 +100,10 @@ alias、同逻辑版本重绑、缺/未知/未登记、读后restriction及cut�
 当前及仅r31包/必要机械依赖的27文件无Git导出，各26项本片测试通过；源输入
 actual accepted与工具前后保持。另核r31/r30当前/各独立包accepted通过；112旧保护
 输入、17包、56受测机器、原26CSV和CT183实质不变。14路径/928本地链接与锚点/
-编码/Git检查通过，精确独立双审待完成，集中返修1轮。初始导出缺原工具锁与
+编码/Git检查通过，集中返修1轮后精确独立双审各P1/P2/P3及blocker/major/minor
+均0/0/0，无必要finding；七实质冻结，只七状态/计划页收口。最终精确复核与实际
+Git同步分别核对。语义reviewer独立新跑26项通过，权威reviewer复用未变测试。
+初始导出缺原工具锁与
 文档检查将JSON Schema正则误识别为Markdown链接已分别在harness纠正；失败现场
 保留，产品断言/范围未弱化。真实服务/623全量未执行，旧证据只复用未变范围。
 

@@ -8,12 +8,15 @@
 
 [CT184](../CT184_OAD_LOCAL_DISPOSITION_SOURCE.md)的[单个BP03本地处置源](../../spec/contract/source_inputs/oad_local_disposition/README.md)
 实现内部SQLite事务producer/consumer候选，当前及单r31包无Git各26项测试通过，
-精确双审待完成；原writer不变，真实认证/合法供给、A/B表示和披露/effect仍开放。
+一轮关闭P2，精确双审各0/0/0；七实质冻结/七状态收口，有限本地子范围accepted，
+最终精确复核与实际Git同步分别核对；原writer不变，真实认证/合法供给、A/B表示
+和披露/effect仍开放。
 局部cut不证明native授权或来源服务，C2/U2/C3–C7/Application未提升。历史已审
 基线已归并main，本轮授权核验后直接处理PR，旧人工合并文字只记录当时范围。
 
-项目处于未发行的 Contract 候选／参考模型组合阶段。当前110个目录已全部盘点，但尚未
-形成当前全体的正式机器成员／原子语义闭包、完整 Conformance 和通过的
+项目处于未发行的 Contract 候选／参考模型组合阶段。既有110个目录已盘点，本片新增
+的本地来源候选只接受上述有限子范围；尚未形成当前全体的正式机器成员／原子语义
+闭包、完整 Conformance 和通过的
 ContractArtifactGate。Application 输入锁、组件基线与真实集成尚未交付。
 “实际消费”表示候选模型真实调用其上游；“本片剩余0”只表示该片关闭。
 本板交付的是收口工作计划，不是 Contract 接受、GateResult 或 Application 准入。

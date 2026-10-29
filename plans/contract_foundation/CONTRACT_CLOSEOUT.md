@@ -7,7 +7,8 @@
 ## 当前结论与规划边界
 
 [CT186](../CT186_OAD_SOURCE_ACQUISITION_PLAN.md)只补已知来源获取图的结构守卫，当前
-及 30 文件无 Git 导出各 51 项通过，精确双审待完成；worklist 无环不证明真实完整独立来源、
+及 30 文件无 Git 导出各 51 项通过，精确双审各 0/0/0；四实质冻结/七状态收口，
+已知结构子范围 accepted，最终精确复核与实际 Git 同步分别核对；worklist 无环不证明真实完整独立来源、
 认证、current 或合法 A/B。没有新目录/Schema/服务，不改原 reader/模型锁；
 C2/U2/C3 整体及 C4–C7/Application 保持开放，真实正面读取仍受阻。
 

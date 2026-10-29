@@ -11,7 +11,8 @@
 
 [CT186](../CT186_OAD_SOURCE_ACQUISITION_PLAN.md)核独立获取路径尚缺 producer，仅增加
 已声明图的已知循环/缺项/未准入输出依赖守卫；当前及 30 文件无 Git 导出各
-51 项通过，精确双审待完成。无环 worklist 不能证明真实边集完整、查询适用、独立治理/认证、
+51 项通过，精确双审各 0/0/0；四实质冻结/七状态收口，已知结构子范围 accepted，
+最终精确复核与实际 Git 同步分别核对。无环 worklist 不能证明真实边集完整、查询适用、独立治理/认证、
 current trust/read policy、原披露或 Handling；跨边界正面读取仍 blocked。
 不将图自述作为 source proof，不给 A/B 新增递归前置或扩大 A 的 owner 闭集。
 

@@ -1,9 +1,10 @@
 # Veronica 项目状态
 
 [CT186 已知来源获取依赖结构守卫](plans/CT186_OAD_SOURCE_ACQUISITION_PLAN.md)
-`in_progress / oad-source-acquisition-plan`：复用 graphlib 拒绝已声明图中的循环、
+`accepted / oad-source-acquisition-structure-subset`：复用 graphlib 拒绝已声明图中的循环、
 缺项及 blocked 未准入输出依赖，只生成内部获取顺序。当前原 37+新 14 共 51 项
-及 30 文件无 Git 导出各通过，精确双审待完成。无环不证边集完整、原来源独立/合法/当前；
+及 30 文件无 Git 导出各通过，精确双审各 0/0/0，集中返修 0 轮；四实质冻结/
+七状态收口，最终精确复核与实际 Git 同步分别核对。无环不证边集完整、原来源独立/合法/当前；
 真实治理、Lineage 认证、current trust/policy、原披露及 Handling 仍缺，A/B 正面
 读取和 C3 整体保持开放。CT185 内部 reader、旧锁/表/七项 UNPROVEN 不变。
 

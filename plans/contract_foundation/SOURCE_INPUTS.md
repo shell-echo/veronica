@@ -4,7 +4,8 @@
 
 [CT186](../CT186_OAD_SOURCE_ACQUISITION_PLAN.md)新增有限 worklist helper，复用 graphlib
 核 declared closure 的循环/缺项/blocked 未准入输出，不执行获取或释放数据。
-当前及 30 文件无 Git 导出各 51 项通过，精确双审待完成。私有节点标签不定义 owner/Ref；真实
+当前及 30 文件无 Git 导出各 51 项通过，精确双审各 0/0/0；四实质冻结/七状态
+收口，有限已知结构子范围 accepted，最终精确复核与实际 Git 同步分别核对。私有节点标签不定义 owner/Ref；真实
 完整、查询适用的依赖图 producer 和独立治理/认证/current/合法原路径仍缺，
 无环结果不供来源证明/准入。原 A/B 前置与闭集、内部 reader 及七项 UNPROVEN 不变。
 

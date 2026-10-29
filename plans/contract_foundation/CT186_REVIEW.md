@@ -1,6 +1,6 @@
 # CT186 已知来源获取图的验证与审查
 
-`in_progress / oad-source-acquisition-plan`。按[独立计划](../CT186_OAD_SOURCE_ACQUISITION_PLAN.md)
+`accepted / oad-source-acquisition-structure-subset`。按[独立计划](../CT186_OAD_SOURCE_ACQUISITION_PLAN.md)
 只验收内部获取 worklist 的已知结构守卫；不是完整 C3、来源证明、Contract 发行或 Gate。
 
 ## 实际缺口与有限实现
@@ -36,7 +36,7 @@ worklist 的测试明确揭示结构限制，不将无环写成认证或准入�
 
 仅 r31/本片/必要机械依赖的 30 文件无 Git 导出亦 51 项通过；r31/r30 当前/各单包
 无 Git accepted 与工具前后通过，118 保护输入/17 包/56 旧受测机器/原 26 CSV 保持，
-11 路径/UTF8/LF/940 本地链接锚点/Git 检查通过。精确双审待完成，集中返修 0 轮。旧 37 项文件
+11 路径/UTF8/LF/940 本地链接锚点/Git 检查通过，集中返修 0 轮。旧 37 项文件
 未改；旧 377+377/246 只在未变范围复用，未新跑 623 全量、真实来源获取/治理/
 认证、合法披露或外部效果。graphlib 检查不代替原 owner current 或合法路径证明。
 
@@ -44,6 +44,8 @@ worklist 的测试明确揭示结构限制，不将无环写成认证或准入�
 
 主会话唯一 writer，两名未参与实现者分别核权威/原源边界与语义/失败/资源边界，
 只读精确候选，不递归委派；沿用已确认角色及 runtime 型号 metadata 观测限制。
-最多两轮集中返修；必要 finding 未闭即停止后继。通过后冻结四实质，只七状态/
-计划页收口并最终精确复核，再推送/建 PR、核检查及实际 head/base/合并树，按
-所有者授权合入 main，核本地远端一致和自有命令结束，不绕过保护。
+最多两轮集中返修；必要 finding 未闭即停止后继。两路精确实质审查各 P1/P2/P3 与
+blocker/major/minor 均 0/0/0，无必要 finding；语义 reviewer 独立新跑 51 项通过，
+权威 reviewer 复用未变测试。四实质已冻结，只七状态/计划页收口并最终精确复核，
+再推送/建 PR、核检查及实际 head/base/合并树，按所有者授权合入 main，核本地
+远端一致和自有命令结束，不绕过保护。最终精确复核与实际 Git 同步分别核对。

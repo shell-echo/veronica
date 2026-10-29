@@ -1,9 +1,10 @@
 # 实施切片计划索引
 
 [CT186 来源获取计划的已知依赖结构守卫](CT186_OAD_SOURCE_ACQUISITION_PLAN.md)
-`in_progress / oad-source-acquisition-plan`：有限核已声明获取图的循环、缺项及
+`accepted / oad-source-acquisition-structure-subset`：有限核已声明获取图的循环、缺项及
 未准入输出依赖，复用 graphlib，不认证来源/当前性或放行 A/B；真实供给仍缺。
-本片管理实现、验证、独立双审及提交推送/PR 合并，不改内部 reader 的前置。
+当前/30 文件无 Git 各 51 项通过，精确双审各 0/0/0；四实质冻结/七状态收口，
+最终精确复核及实际 Git 同步分别核对，不改内部 reader 的前置。
 
 [CT185 OAD 精确 Ref 的内部当前读取](CT185_OAD_DIRECT_CURRENT_READ.md)
 `accepted / oad-direct-current-read-local-subset`：核真实认证/合法读取前置尚缺，有限补齐

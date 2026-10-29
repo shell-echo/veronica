@@ -1,5 +1,9 @@
 # 实施切片计划索引
 
+[CT189 本机非生产 provider 生命周期](CT189_PROVIDER_LIFECYCLE.md)
+`in_progress / provider-loopback-lifecycle`：单个私有实例的 loopback 就绪/固定公开
+discovery 与停机资源收敛；先完成执行边界和独立验收，不发证或接真实治理。
+
 [CT188 认证工具实际包与有限版本诊断](CT188_AUTH_PROBE_TOOLCHAIN.md)
 `accepted / auth-tool-version-diagnostic-subset`：实际两精确包及有限版本诊断通过；
 执行前/实际结果独立双审各 0/0/0；只接受本机版本诊断，

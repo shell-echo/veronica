@@ -38,3 +38,27 @@ No SDK is selected. RFC 6749/7662 are references for a future independently
 planned Adapter, not protocols exercised by this catalog. Changing any artifact,
 platform or lifecycle scope requires another reviewed selection/plan. Recovery
 and exit act only on the plan's owned resources after its processes end.
+
+## Local provider lifecycle
+
+`provider_lifecycle.py` is a separate repository-only probe governed by the
+[CT189 plan](../../plans/CT189_PROVIDER_LIFECYCLE.md) and
+[lifecycle admission](../../plans/contract_foundation/PROVIDER_LIFECYCLE.md).
+The artifact catalog provides exact bytes only; the old version diagnostic does
+not authorize server use. Independently review the current bounded service scope
+before executing the probe.
+
+The probe takes `--cache` (all three exact catalog artifacts) and `--work-root`
+(a new directory within repository checks). It expands a fresh private instance,
+starts one loopback `start-dev` with an in-memory DB and local cache, reads a fixed
+public discovery path, then stops and verifies its process group and port. It
+neither logs in nor provisions operator credentials, requests tokens or performs
+introspection. Vendor-created master/clients/in-memory keys are test internals,
+not Veronica identities, permissions or governed sources.
+
+Host ps/lsof and curl enforce the observable ownership and bounded request
+checks. These are finite observations, not OS network or multiuser isolation.
+Readiness alone is insufficient: cleanup, original inputs and JDK integrity must
+also pass. Logs/instance data stay in the owned ignored directory for inspection;
+never output credentials or treat this probe as production/service admission.
+The standalone unittest file exercises controller/OS cases without Keycloak.

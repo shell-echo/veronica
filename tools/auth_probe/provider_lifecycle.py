@@ -1,0 +1,301 @@
+"""Bounded local Keycloak lifecycle probe; no authentication or platform facts."""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path, PurePosixPath
+import resource
+import signal
+import socket
+import stat
+import subprocess
+import tarfile
+import time
+import zipfile
+
+ROOT = Path(__file__).resolve().parents[2]
+CATALOG = ROOT / "tools/auth_probe/artifacts.lock.json"
+
+
+class ProbeFailure(RuntimeError):
+    pass
+
+
+def digest(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def group_members(pgid):
+    result = subprocess.run(["/bin/ps", "-axo", "pid=,pgid="], capture_output=True,
+                            text=True, check=True, timeout=2)
+    return [int(fields[0]) for line in result.stdout.splitlines()
+            if len(fields := line.split()) == 2 and fields[1] == str(pgid)]
+
+
+def listeners(pids):
+    if not pids:
+        return []
+    result = subprocess.run(["/usr/sbin/lsof", "-nP", "-a", "-p",
+                             ",".join(map(str, pids)), "-iTCP", "-sTCP:LISTEN", "-Fpn"],
+                            capture_output=True, text=True, timeout=2)
+    if result.returncode not in (0, 1) or result.stderr:
+        raise ProbeFailure("listener observation unavailable")
+    return [line[1:] for line in result.stdout.splitlines() if line.startswith("n")]
+
+
+def stop_group(process, grace=3):
+    signals = []
+    for sig in (signal.SIGTERM, signal.SIGKILL):
+        if not group_members(process.pid):
+            break
+        signals.append(sig.name)
+        try:
+            os.killpg(process.pid, sig)
+        except ProcessLookupError:
+            pass
+        deadline = time.monotonic() + grace
+        while time.monotonic() < deadline:
+            if process.returncode is None:
+                try:
+                    process.wait(timeout=.03)
+                except subprocess.TimeoutExpired:
+                    pass
+            if not group_members(process.pid):
+                break
+            time.sleep(.03)
+    if process.returncode is None:
+        process.wait(timeout=grace)
+    if group_members(process.pid):
+        raise ProbeFailure("owned process group remains; preserve instance")
+    return signals
+
+
+def port_available(port):
+    with socket.socket() as sock:
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            sock.bind(("127.0.0.1", port))
+        except OSError:
+            return False
+    return True
+
+
+def free_port():
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        return sock.getsockname()[1]
+
+
+def port_owners(port):
+    result = subprocess.run(["/usr/sbin/lsof", "-nP", "-a", f"-iTCP:{port}",
+                             "-sTCP:LISTEN", "-Fpn"], capture_output=True, text=True, timeout=2)
+    if result.returncode not in (0, 1) or result.stderr:
+        raise ProbeFailure("port ownership observation unavailable")
+    rows = []
+    pid = None
+    for line in result.stdout.splitlines():
+        if line.startswith("p"):
+            pid = int(line[1:])
+        elif line.startswith("n"):
+            rows.append((pid, line[1:]))
+    return rows
+
+
+def verify_port_owner(port, ids):
+    rows = port_owners(port)
+    if len(rows) != 1 or rows[0][0] not in ids or rows[0][1] != f"127.0.0.1:{port}":
+        raise ProbeFailure("selected port is not exclusively owned in visible listener evidence")
+
+
+def unique_json(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ProbeFailure("ambiguous duplicate JSON key")
+        result[key] = value
+    return result
+
+
+def discovery(port, timeout=1):
+    """Use the existing OS curl for a total HTTP deadline and streamed size cap."""
+    result = subprocess.run(["/usr/bin/curl", "-q", "--silent", "--noproxy", "*",
+                             "--proto", "=http", "--max-time", str(timeout),
+                             "--connect-timeout", str(timeout), "--max-filesize", "65536",
+                             "--write-out", "\n%{http_code}",
+                             f"http://127.0.0.1:{port}/realms/master/.well-known/openid-configuration"],
+                            stdin=subprocess.DEVNULL, capture_output=True,
+                            env={"PATH": "/usr/bin:/bin", "LC_ALL": "C", "LANG": "C"},
+                            timeout=timeout + .2)
+    if result.returncode or result.stderr:
+        raise ProbeFailure("bounded discovery transport failed")
+    raw, sep, status_code = result.stdout.rpartition(b"\n")
+    if not sep or status_code != b"200" or len(raw) > 65536:
+        raise ProbeFailure("discovery status/body bound")
+    data = json.loads(raw.decode("utf-8"), object_pairs_hook=unique_json)
+    expected = f"http://127.0.0.1:{port}/realms/master"
+    if not isinstance(data, dict) or data.get("issuer") != expected or data.get("token_endpoint") != expected + "/protocol/openid-connect/token":
+        raise ProbeFailure("discovery differs from preselected issuer/endpoints")
+    return {"issuer": expected, "token_endpoint_verified": True}
+
+
+def supervise(argv, env, directory, port, *, startup_timeout=120, grace=3):
+    """Stop and verify the owned group on every post-launch return path."""
+    if not port_available(port):
+        raise ProbeFailure("port already occupied; nothing launched")
+    result = {"ready": False, "samples": [], "error": None, "signals": []}
+    started = time.monotonic()
+
+    def limits():
+        resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+        resource.setrlimit(resource.RLIMIT_FSIZE, (8 * 1024**2, 8 * 1024**2))
+
+    with (directory / "server.log").open("xb") as log:
+        process = subprocess.Popen(argv, cwd=directory, env=env, stdin=subprocess.DEVNULL,
+                                   stdout=log, stderr=subprocess.STDOUT,
+                                   start_new_session=True, preexec_fn=limits)
+        result["leader"] = process.pid
+        try:
+            while time.monotonic() - started < startup_timeout:
+                ids = group_members(process.pid)
+                seen = listeners(ids)
+                if seen and seen != [f"127.0.0.1:{port}"]:
+                    raise ProbeFailure("unexpected owned listener")
+                result["samples"].append({"members": ids, "listeners": seen})
+                if process.poll() is not None:
+                    raise ProbeFailure("server exited before readiness")
+                if seen:
+                    verify_port_owner(port, ids)
+                    # Observation proves ownership only at that sample, not OS isolation.
+                    remaining = startup_timeout - (time.monotonic() - started)
+                    try:
+                        result["discovery"] = discovery(port, min(1, max(.001, remaining)))
+                    except (ConnectionError, TimeoutError):
+                        pass
+                    else:
+                        seen = listeners(group_members(process.pid))
+                        if seen != [f"127.0.0.1:{port}"] or process.poll() is not None:
+                            raise ProbeFailure("listener ownership lost at readiness")
+                        verify_port_owner(port, group_members(process.pid))
+                        result["ready"] = True
+                        break
+                time.sleep(.15)
+            if not result["ready"]:
+                raise ProbeFailure("startup deadline")
+        except Exception as error:
+            result["error"] = type(error).__name__ + ": " + str(error)
+        finally:
+            result["signals"] = stop_group(process, grace)
+            result["exit"] = process.returncode
+            result["group_empty"] = True
+            result["port_released"] = port_available(port)
+        if "SIGKILL" in result["signals"] and result["ready"]:
+            result["error"] = "graceful shutdown required forced kill"
+        if result["ready"] and result["exit"] not in (0, 143, -signal.SIGTERM):
+            result["error"] = "unexpected shutdown exit status"
+        if not result["port_released"]:
+            result["error"] = "port not released; do not terminate any competitor"
+    result["elapsed"] = round(time.monotonic() - started, 3)
+    result["passed"] = bool(result["ready"] and not result["error"] and result["port_released"])
+    return result
+
+
+def checked_name(name, prefix):
+    path = PurePosixPath(name)
+    if not name or path.is_absolute() or ".." in path.parts or path.parts[0] != prefix or "\\" in name or any(ord(c) < 32 for c in name):
+        raise ProbeFailure("unsafe archive path")
+    return str(path)
+
+
+def prepare(cache, directory):
+    artifacts = json.loads(CATALOG.read_text())["artifacts"]
+    for artifact in artifacts:
+        path = cache / artifact["filename"]
+        if path.is_symlink() or not path.is_file() or path.stat().st_size != artifact["size"] or digest(path) != artifact["sha256"]:
+            raise ProbeFailure("exact artifact mismatch")
+    total = 0
+    with zipfile.ZipFile(cache / artifacts[0]["filename"]) as archive:
+        members = archive.infolist()
+        names = [checked_name(m.filename, "keycloak-26.8.1") for m in members]
+        if len(names) > 50000 or len(set(n.casefold() for n in names)) != len(names):
+            raise ProbeFailure("duplicate/oversized archive")
+        for member in members:
+            mode = member.external_attr >> 16
+            if stat.S_IFMT(mode) not in (0, stat.S_IFREG, stat.S_IFDIR) or mode & 0o6000 or member.file_size > 256 * 1024**2:
+                raise ProbeFailure("unsafe ZIP member")
+            total += member.file_size
+        if total > 2 * 1024**3:
+            raise ProbeFailure("expanded size limit")
+        archive.extractall(directory / "keycloak")
+    with tarfile.open(cache / artifacts[1]["filename"], "r:gz") as archive:
+        members = archive.getmembers()
+        names = [checked_name(m.name, "jdk-21.0.13+9") for m in members]
+        if len(names) > 50000 or len(set(n.casefold() for n in names)) != len(names):
+            raise ProbeFailure("duplicate/oversized archive")
+        for member in members:
+            if not (member.isfile() or member.isdir()) or member.size > 256 * 1024**2 or (member.isfile() and member.mode & 0o6000):
+                raise ProbeFailure("unsafe TAR member")
+            total += member.size
+        if total > 2 * 1024**3:
+            raise ProbeFailure("expanded size limit")
+        archive.extractall(directory / "jdk", filter="data")
+    for path in directory.rglob("*"):
+        if path.is_symlink() or stat.S_IMODE(path.stat().st_mode) & 0o6022:
+            raise ProbeFailure("unsafe extracted mode/type")
+    return directory / "keycloak/keycloak-26.8.1", directory / "jdk/jdk-21.0.13+9/Contents/Home"
+
+
+def tree_snapshot(root):
+    result = {}
+    for path in root.rglob("*"):
+        if path.is_symlink() or not (path.is_file() or path.is_dir()):
+            raise ProbeFailure("unexpected source type")
+        result[str(path.relative_to(root))] = [stat.S_IMODE(path.stat().st_mode), digest(path) if path.is_file() else None]
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--cache", type=Path, required=True)
+    parser.add_argument("--work-root", type=Path, required=True)
+    args = parser.parse_args()
+    checks = (ROOT / "plans/contract_foundation/.checks").resolve()
+    if not args.work_root.parent.is_dir() or not args.work_root.parent.resolve().is_relative_to(checks) or args.work_root.exists() or args.work_root.is_symlink():
+        parser.error("work-root must be new inside the repository checks directory")
+    if subprocess.check_output(["/usr/bin/uname", "-sm"], text=True).strip() != "Darwin arm64":
+        parser.error("only the selected Darwin arm64 toolchain is admitted")
+    args.work_root = args.work_root.resolve()
+    args.cache = args.cache.resolve()
+    os.umask(0o077)
+    args.work_root.mkdir(mode=0o700)
+    kc, java = prepare(args.cache, args.work_root)
+    before = tree_snapshot(java)
+    for name in ("home", "tmp"):
+        (args.work_root / name).mkdir(mode=0o700)
+    port = free_port()
+    flags = ["-Xms64m", "-Xmx512m", "-XX:MaxMetaspaceSize=256m", "-XX:ActiveProcessorCount=2",
+             "-XX:+DisableAttachMechanism", "-XX:-UsePerfData", "-XX:-CreateCoredumpOnCrash",
+             "-XX:-HeapDumpOnOutOfMemoryError", "-Duser.home=" + str(args.work_root / "home"),
+             "-Djava.io.tmpdir=" + str(args.work_root / "tmp"),
+             "-XX:ErrorFile=" + str(args.work_root / "hs_err_pid%p.log")]
+    if any(any(c.isspace() for c in flag) or "'" in flag for flag in flags):
+        raise ProbeFailure("wrapper JAVA_OPTS paths must not require shell interpolation")
+    env = {"PATH": "/usr/bin:/bin", "LC_ALL": "C", "LANG": "C", "JAVA_HOME": str(java),
+           "JAVA_OPTS": " ".join(flags), "TMPDIR": str(args.work_root / "tmp")}
+    argv = ["/bin/sh", str(kc / "bin/kc.sh"), "start-dev", "--http-host=127.0.0.1",
+            f"--http-port={port}", f"--hostname=http://127.0.0.1:{port}", "--hostname-strict=true",
+            "--cache=local", "--db=dev-mem", "--health-enabled=false", "--metrics-enabled=false",
+            "--http-management-host=127.0.0.1"]
+    print("Starting one bounded loopback fixture; no operator credentials", flush=True)
+    report = supervise(argv, env, args.work_root, port)
+    report["jdk_unchanged"] = tree_snapshot(java) == before
+    report["passed"] = report["passed"] and report["jdk_unchanged"]
+    (args.work_root / "result.json").write_text(json.dumps(report, indent=2) + "\n")
+    print(json.dumps({k: report[k] for k in ("passed", "ready", "error", "signals", "exit", "group_empty", "port_released", "jdk_unchanged", "elapsed")}))
+    return 0 if report["passed"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

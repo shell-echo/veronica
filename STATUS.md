@@ -1,5 +1,10 @@
 # Veronica 项目状态
 
+[CT189 本机非生产 provider 生命周期](plans/CT189_PROVIDER_LIFECYCLE.md)
+`in_progress / provider-loopback-lifecycle`：单个私有内存实例的 loopback 就绪、固定
+匿名 discovery 与停机/进程/端口收敛验证；实际服务及独立验收尚待完成。
+原身份/治理/current 和真实认证未因本片补齐。
+
 [CT188 认证工具实际包与有限版本诊断](plans/CT188_AUTH_PROBE_TOOLCHAIN.md)
 `accepted / auth-tool-version-diagnostic-subset`：原精确包/静态审查与独立执行前复核
 通过，实际 Temurin 21.0.13+9-LTS、Keycloak 26.8.1 各一次版本命令均退出 0；

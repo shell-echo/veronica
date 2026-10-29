@@ -6,6 +6,11 @@
 
 ## 当前结论与规划边界
 
+[CT186](../CT186_OAD_SOURCE_ACQUISITION_PLAN.md)只补已知来源获取图的结构守卫，当前
+及 30 文件无 Git 导出各 51 项通过，精确双审待完成；worklist 无环不证明真实完整独立来源、
+认证、current 或合法 A/B。没有新目录/Schema/服务，不改原 reader/模型锁；
+C2/U2/C3 整体及 C4–C7/Application 保持开放，真实正面读取仍受阻。
+
 [CT185](../CT185_OAD_DIRECT_CURRENT_READ.md)有限补齐 BP03 内部精确 Ref 当前查询，
 调用者无需 full journal，仅返回内部局部处置/cut；当前及 28 文件无 Git 导出各
 37 项通过，精确双审各 0/0/0；四实质冻结/七状态收口，内部子范围 accepted，

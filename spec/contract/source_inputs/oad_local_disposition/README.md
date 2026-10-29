@@ -114,6 +114,33 @@ is created. Initial WorkOrder/root admission receives no extra OAD requirement.
 
 ## Validation boundary and remaining work
 
+### Known acquisition-dependency structure
+
+[CT186](../../../../plans/CT186_OAD_SOURCE_ACQUISITION_PLAN.md) adds the internal
+`source_plan.acquisition_order(dependencies, required=..., blocked=...)` worklist
+helper. Mature standard-library `graphlib.TopologicalSorter` handles cycles and
+ordering. The adapter rejects missing declared sources, direct/indirect cycles,
+known blocked unadmitted outputs, duplicate edges/selections, unrelated nodes and
+resource overflow. graphlib's implicit predecessor nodes cannot become invented
+independent roots. Plain dict/tuple metadata stays bounded and is not mutated;
+there is no provider callback, network call, database access or data disclosure.
+
+Names are private ASCII scheduling labels, **not typed source Refs, authorities,
+policy epochs or trusted identities**. Required inputs and blocked outputs must
+be independently and completely specified by future trusted composition for its
+query; that producer is not implemented. A successful tuple is only an order for
+the declared graph. A hidden edge, mislabeled provider, omitted real requirement,
+wrong query/scope or false terminal declaration cannot be detected by this helper.
+It does not prove the graph's provenance/completeness, independence, legitimate
+acquisition, reader authentication, current policy or legal A/B admission.
+
+In particular, no extra Handling/OAD is required by the helper for A, no second
+OAD or mandatory A call for B is introduced, and no external original owner is
+added to A's closed set. Scheduling a separately acquired privacy/lifecycle/export
+input does not route it through A or make DHA/DCA its writer. Existing internal
+reader behavior is unchanged. Do not turn this structural preflight into a read
+permission or a source-proof wrapper; true cross-boundary reads remain blocked.
+
 Tests use synthetic references and owner-local transitions, not actual issued OADs
 or source authentication. They exercise rollback, persistence/restart, actual SQLite
 two-connection competition and shared-cache dirty-read rejection, unsafe journal/

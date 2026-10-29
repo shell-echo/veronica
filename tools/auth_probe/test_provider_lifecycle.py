@@ -1,6 +1,7 @@
 """OS-controller and fixed-discovery cases; not real Keycloak or auth tests."""
 from pathlib import Path
 import importlib.util
+import hashlib
 import json
 import os
 import socket
@@ -224,6 +225,128 @@ class LifecycleTests(unittest.TestCase):
     def test_missing_exact_artifact_prevents_extraction(self):
         with self.assertRaises(p.ProbeFailure):p.prepare(self.root,self.root/"instance")
         self.assertFalse((self.root/"instance").exists())
+
+
+class ExpectationTests(unittest.TestCase):
+    """Prelaunch evidence only: Popen and OS observers are mocked throughout."""
+    def setUp(self):
+        checks = p.ROOT / "plans/contract_foundation/.checks/ct190-20261029"
+        self.root = Path(tempfile.mkdtemp(prefix="unit-", dir=checks))
+        self.port = 32123
+        self.argv = ["fixture-command", "private-argument"]
+        self.env = {"TEST_SECRET": "must-not-be-recorded"}
+
+    def tearDown(self):
+        shutil.rmtree(self.root)
+
+    def expected(self):
+        return json.loads((self.root / "expected.json").read_text())
+
+    def rejected(self, *, launch_hook=None, cleanup_error=None):
+        process = Mock(pid=123, returncode=143)
+        process.poll.return_value = None
+        def launch(argv, **kwargs):
+            if launch_hook:
+                launch_hook(argv, kwargs)
+            return process
+        with patch.object(p.subprocess, "Popen", side_effect=launch), patch.object(p, "port_available", return_value=True), patch.object(p, "group_members", return_value=[123]), patch.object(p, "listeners", return_value=["127.0.0.1:65432"]), patch.object(p, "stop_group", return_value=["SIGTERM"], side_effect=cleanup_error), patch.object(p, "discovery") as get:
+            result = p.supervise(self.argv, self.env, self.root, self.port)
+            get.assert_not_called()
+        self.assertFalse(result["passed"])
+        return result
+
+    def test_prelaunch_record_readable_at_popen_and_rejection(self):
+        wanted = {
+            "phase": "prelaunch", "bind_host": "127.0.0.1", "http_port": 32123,
+            "origin": "http://127.0.0.1:32123",
+            "discovery_url": "http://127.0.0.1:32123/realms/master/.well-known/openid-configuration",
+            "issuer": "http://127.0.0.1:32123/realms/master",
+            "token_endpoint": "http://127.0.0.1:32123/realms/master/protocol/openid-connect/token",
+            "allowed_listeners": ["127.0.0.1:32123"],
+            "argv_sha256": hashlib.sha256(b'["fixture-command","private-argument"]').hexdigest(),
+        }
+        def at_launch(argv, kwargs):
+            self.assertEqual(self.expected(), wanted)
+            self.assertEqual(argv, ("fixture-command", "private-argument"))
+            self.assertEqual(kwargs["env"], self.env)
+            self.assertEqual((self.root / "expected.json").stat().st_mode & 0o777, 0o600)
+        result = self.rejected(launch_hook=at_launch)
+        self.assertEqual(result["expected"], wanted)
+        self.assertEqual(result["samples"], [{"members": [123], "listeners": ["127.0.0.1:65432"]}])
+        text = (self.root / "expected.json").read_text()
+        for secret in (*self.argv, *self.env, *self.env.values()):
+            self.assertNotIn(secret, text)
+
+    def test_unknown_cleanup_retains_same_expected(self):
+        result = self.rejected(cleanup_error=PermissionError)
+        self.assertFalse(result["cleanup_verified"])
+        self.assertIsNone(result["group_empty"])
+        self.assertIsNone(result["port_released"])
+        self.assertEqual(result["expected"], self.expected())
+        marker = json.loads((self.root / "cleanup-unverified.json").read_text())
+        self.assertEqual(marker["expected"], self.expected())
+        self.assertTrue(marker["preserve_instance"])
+
+    def test_invalid_port_has_no_file_or_launch(self):
+        with patch.object(p.subprocess, "Popen") as launch, patch.object(p.os, "open") as create, patch.object(p, "port_available") as available:
+            for port in (True, False, 0, -1, 65536, 1.5, "32123", None):
+                with self.subTest(port=port), self.assertRaises(p.ProbeFailure):
+                    p.supervise(self.argv, self.env, self.root, port)
+            launch.assert_not_called();create.assert_not_called();available.assert_not_called()
+        self.assertEqual(list(self.root.iterdir()), [])
+
+    def test_occupied_port_records_intention_without_launch(self):
+        with patch.object(p.subprocess, "Popen") as launch, patch.object(p, "port_available", return_value=False), patch.object(p, "discovery") as get:
+            with self.assertRaises(p.ProbeFailure):
+                p.supervise(self.argv, self.env, self.root, self.port)
+            launch.assert_not_called();get.assert_not_called()
+        self.assertEqual(self.expected()["http_port"], 32123)
+        self.assertEqual(self.expected()["phase"], "prelaunch")
+        self.assertFalse((self.root / "server.log").exists())
+
+    def test_existing_file_and_symlink_are_not_overwritten(self):
+        target = self.root / "target"
+        target.write_text("keep original")
+        record = self.root / "expected.json"
+        with patch.object(p.subprocess, "Popen") as launch, patch.object(p, "port_available") as available:
+            for kind in ("file", "symlink", "dangling"):
+                with self.subTest(kind=kind):
+                    if kind == "file":record.write_text("keep record")
+                    else:record.symlink_to(target if kind == "symlink" else self.root / "missing")
+                    with self.assertRaises(FileExistsError):
+                        p.supervise(self.argv, self.env, self.root, self.port)
+                    self.assertEqual(target.read_text(), "keep original")
+                    if kind == "file":self.assertEqual(record.read_text(), "keep record")
+                    else:self.assertTrue(record.is_symlink())
+                    record.unlink()
+            launch.assert_not_called();available.assert_not_called()
+
+    def test_create_failure_never_launches(self):
+        with patch.object(p.os, "open", side_effect=PermissionError), patch.object(p.subprocess, "Popen") as launch:
+            with self.assertRaises(PermissionError):
+                p.supervise(self.argv, self.env, self.root, self.port)
+            launch.assert_not_called()
+        self.assertEqual(list(self.root.iterdir()), [])
+
+    def test_write_or_sync_failure_never_launches(self):
+        for operation in ("write", "sync"):
+            with self.subTest(operation=operation):
+                obj, name = (p.json, "dump") if operation == "write" else (p.os, "fsync")
+                with patch.object(obj, name, side_effect=OSError), patch.object(p.subprocess, "Popen") as launch, patch.object(p, "port_available") as available:
+                    with self.assertRaises(OSError):
+                        p.supervise(self.argv, self.env, self.root, self.port)
+                    launch.assert_not_called();available.assert_not_called()
+                record = self.root / "expected.json"
+                self.assertTrue(record.exists())
+                if operation == "sync":self.assertEqual(self.expected()["phase"], "prelaunch")
+                record.unlink()
+
+    def test_launch_failure_keeps_prelaunch_record(self):
+        with patch.object(p, "port_available", return_value=True), patch.object(p.subprocess, "Popen", side_effect=OSError):
+            with self.assertRaises(OSError):
+                p.supervise(self.argv, self.env, self.root, self.port)
+        self.assertEqual(self.expected()["phase"], "prelaunch")
+        self.assertFalse((self.root / "cleanup-unverified.json").exists())
 
 
 if __name__ == "__main__":

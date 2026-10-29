@@ -62,3 +62,26 @@ Readiness alone is insufficient: cleanup, original inputs and JDK integrity must
 also pass. Logs/instance data stay in the owned ignored directory for inspection;
 never output credentials or treat this probe as production/service admission.
 The standalone unittest file exercises controller/OS cases without Keycloak.
+
+## Prelaunch expectation and listener provenance
+
+[CT190](../../plans/CT190_LISTENER_PROVENANCE.md) adds `expected.json` inside the
+private instance directory before the port check or Popen. Exclusive creation
+with mode 0600, flush/fsync and successful close are required before launch;
+invalid ports, record conflicts (including symlinks) or write failures do not
+launch anything. Port competition also leaves the prelaunch intention. This is
+a diagnostic record, not a launched-process assertion, authentication or a
+power-loss atomicity guarantee; a partial file after failed writing stays put
+and prevents reuse of that instance.
+
+The record contains the preselected port, fixed loopback origin/discovery and
+expected issuer/token URLs, the unchanged single-listener allowlist, and SHA-256
+of the exact argv tuple passed to Popen (JSON array, ensure_ascii=true, compact
+separators, UTF-8). It does not copy argv or environment text. The same expectation
+appears in returned results, including rejection and unknown cleanup markers.
+The digest is not secret protection or authority; do not pass credentials.
+
+The [static provenance](../../plans/contract_foundation/PROVIDER_LISTENER_PROVENANCE.md)
+separates bundled references and versioned source conditions from runtime cause.
+Old native attempts lack independently saved preselected ports and stay unchanged.
+CT189 remains blocked; CT190 does not run Keycloak/JVM/JAR or authorize a restart.

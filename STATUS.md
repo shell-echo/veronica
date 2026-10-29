@@ -1,5 +1,10 @@
 # Veronica 项目状态
 
+[CT190 监听静态来源与启动前预期记录](plans/CT190_LISTENER_PROVENANCE.md)
+`in_progress / listener-provenance-recording-subset`：预期记录先于启动独占写入，
+新增 8 项模拟和 3 项受影响控制器/OS 路径通过；原生实例未运行，静态来源仍在核对。
+此交付不解除 CT189 的就绪阻塞或原身份/治理/current 缺口。
+
 [CT189 本机非生产 provider 生命周期](plans/CT189_PROVIDER_LIFECYCLE.md)
 `blocked / provider-startup-listener-unproven`：控制器 23 项测试及末次定向补测通过，
 两路执行前复核通过；真实实例和受控恢复均被监听允许集拒绝，未证明就绪。

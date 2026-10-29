@@ -59,3 +59,6 @@ perfdata/dump；服务日志文件硬限 8MiB，不将日志或凭据打印到�
 loopback 动态 listener 样本，但来源及其与预选 HTTP listener 的关系未闭。两个
 实例均组/端口收敛、JDK 不变，均未取得 discovery readiness；失败路径需 KILL，
 不能记作正常停机通过。当前停止更多启动，先静态定位并建立独立恢复前置。
+
+静态追溯及未来启动前预期记录由 [CT190](../CT190_LISTENER_PROVENANCE.md)独立处理；
+其交付不授予新实例启动，不补写旧实例端口，也不解除上述阻塞。

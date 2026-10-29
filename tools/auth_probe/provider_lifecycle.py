@@ -155,11 +155,36 @@ def discovery(port, timeout=1):
     return {"issuer": expected, "token_endpoint_verified": True}
 
 
+def record_expectation(argv, directory, port):
+    """Write a new prelaunch intention; this is neither a launch nor authentication."""
+    if type(port) is not int or not 1 <= port <= 65535:
+        raise ProbeFailure("invalid preselected TCP port")
+    origin = f"http://127.0.0.1:{port}"
+    issuer = origin + "/realms/master"
+    expected = {
+        "phase": "prelaunch", "bind_host": "127.0.0.1", "http_port": port,
+        "origin": origin, "discovery_url": issuer + "/.well-known/openid-configuration",
+        "issuer": issuer, "token_endpoint": issuer + "/protocol/openid-connect/token",
+        "allowed_listeners": [f"127.0.0.1:{port}"],
+        "argv_sha256": hashlib.sha256(json.dumps(argv, ensure_ascii=True,
+                                                separators=(",", ":")).encode("utf-8")).hexdigest(),
+    }
+    fd = os.open(directory / "expected.json", os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as stream:
+        json.dump(expected, stream, indent=2)
+        stream.write("\n")
+        stream.flush()
+        os.fsync(stream.fileno())
+    return expected
+
+
 def supervise(argv, env, directory, port, *, startup_timeout=120, grace=3):
     """Stop and verify the owned group on every post-launch return path."""
+    argv = tuple(argv)
+    expected = record_expectation(argv, directory, port)
     if not port_available(port):
         raise ProbeFailure("port already occupied; nothing launched")
-    result = {"ready": False, "samples": [], "error": None, "signals": []}
+    result = {"expected": expected, "ready": False, "samples": [], "error": None, "signals": []}
     started = time.monotonic()
     deadline = started + startup_timeout
 
@@ -205,7 +230,7 @@ def supervise(argv, env, directory, port, *, startup_timeout=120, grace=3):
                               exit=process.poll(), passed=False,
                               error="cleanup unverified: " + type(cleanup_error).__name__)
                 (directory / "cleanup-unverified.json").write_text(json.dumps({
-                    "leader": process.pid, "port": port,
+                    "leader": process.pid, "expected": expected,
                     "error_type": type(cleanup_error).__name__, "preserve_instance": True}) + "\n")
                 result["elapsed"] = round(time.monotonic() - started, 3)
                 return result

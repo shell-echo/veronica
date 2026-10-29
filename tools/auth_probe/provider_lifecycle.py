@@ -17,7 +17,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
 CATALOG = ROOT / "tools/auth_probe/artifacts.lock.json"
-OWNED_RUNS = ROOT / "plans/contract_foundation/.checks/ct189-20261029"
+OWNED_RUNS = ROOT / "plans/contract_foundation/.checks/ct192-20261029"
 
 
 class ProbeFailure(RuntimeError):
@@ -367,7 +367,7 @@ def tree_snapshot(root):
 
 def checked_work_root(path):
     if not path.parent.is_dir() or not path.parent.resolve().is_relative_to(OWNED_RUNS.resolve()) or path.exists() or path.is_symlink():
-        raise ProbeFailure("work-root must be new inside the CT189 owned scratch")
+        raise ProbeFailure("work-root must be new inside the CT192 owned scratch")
     return path.resolve()
 
 

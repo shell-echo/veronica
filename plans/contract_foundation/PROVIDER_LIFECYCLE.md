@@ -65,3 +65,8 @@ loopback 动态 listener 样本，但来源及其与预选 HTTP listener 的关�
 
 [CT191 恢复前置与观察能力](PROVIDER_RECOVERY_PREFLIGHT.md)进一步保留同次 PID/PGID/
 FD、查询窗口和读取后复核；有限 OS 归属不是 Java 创建栈，仍不授予新原生启动。
+
+[CT192](../CT192_BOUNDED_CORRELATION_DIAGNOSTIC.md)按所有者新的明确授权，独立核
+前置后只执行一次新私有实例的有限关联诊断；旧实例不重试、不补写。其实际
+关联与就绪/清理结果另见[诊断](PROVIDER_CORRELATION_DIAGNOSTIC.md)，不由旧版本
+诊断或观察子集自动授予服务准入。

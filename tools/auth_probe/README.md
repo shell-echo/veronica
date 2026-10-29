@@ -49,7 +49,7 @@ not authorize server use. Independently review the current bounded service scope
 before executing the probe.
 
 The probe takes `--cache` (all three exact catalog artifacts) and `--work-root`
-(a new directory within the CT189 owned checks directory). It expands a fresh private instance,
+(a new directory within the CT192 owned checks directory). It expands a fresh private instance,
 starts one loopback `start-dev` with an in-memory DB and local cache, reads a fixed
 public discovery path, then stops and verifies its process group and port. It
 neither logs in nor provisions operator credentials, requests tokens or performs
@@ -108,3 +108,18 @@ See the [recovery preflight](../../plans/contract_foundation/PROVIDER_RECOVERY_P
 for field/time meanings and JFR/attach/DTrace limits. These samples do not prove a
 Java bind/listen creation stack or authorize another native run. The controller
 tests exercise the changed observation paths without JVM/JAR/Keycloak.
+
+## One bounded correlation diagnostic
+
+[CT192](../../plans/CT192_BOUNDED_CORRELATION_DIAGNOSTIC.md) independently authorizes
+one new private instance after exact preflight review. The owned root now belongs
+only to CT192; old slice roots are rejected. This is a same-attempt association
+diagnostic using the unchanged command, limits, listener rules and cleanup.
+It does not reauthorize old attempts or promise a Java creation stack. Do not
+restart to fill missing evidence after the single invocation, regardless of outcome.
+
+The [diagnostic record](../../plans/contract_foundation/PROVIDER_CORRELATION_DIAGNOSTIC.md)
+will distinguish actual association evidence from readiness and normal shutdown;
+safe rejection can complete the narrow diagnostic only if its observations and
+resource/integrity checks are complete. Partial observations or unknown cleanup
+remain blocked. No credentials, real data, token request or target tracing is added.

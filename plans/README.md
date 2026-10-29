@@ -1,5 +1,9 @@
 # 实施切片计划索引
 
+[CT192 一次有界监听关联诊断](CT192_BOUNDED_CORRELATION_DIAGNOSTIC.md)
+`in_progress / bounded-correlation-preflight`：按新授权先核启动前置与执行前双审，
+满足后仅一次新私有实例，严格拒绝及清理保持；实际结果尚未执行，不提升就绪。
+
 [CT191 同次监听归属观察与恢复前置](CT191_LISTENER_OBSERVATION.md)
 `accepted / listener-observation-subset`：保留 PID/PGID/FD、全机端口核对及读取后
 复核阶段，拒绝前留证、跳过查询明确标记；45 项控制器测试通过，双审各 0/0/0。

@@ -1,5 +1,9 @@
 # Veronica 项目状态
 
+[CT192 一次有界监听关联诊断](plans/CT192_BOUNDED_CORRELATION_DIAGNOSTIC.md)
+`in_progress / bounded-correlation-preflight`：按明确新授权核前置及独立执行前
+审查后只运行一次新私有实例；实际未执行，不重试旧实例、不提升就绪或创建来源。
+
 [CT191 同次监听归属观察与恢复前置](plans/CT191_LISTENER_OBSERVATION.md)
 `accepted / listener-observation-subset`：PID/PGID/FD、真实查询时间界、全机端口
 核对和读取后复核已进入同次结果；异常行拒绝前留证、空组跳过不伪造查询。

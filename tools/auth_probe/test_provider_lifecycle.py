@@ -16,7 +16,7 @@ from unittest.mock import patch, Mock
 SPEC = importlib.util.spec_from_file_location("provider_lifecycle", Path(__file__).with_name("provider_lifecycle.py"))
 p = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(p)
-CHECKS = p.ROOT / "plans/contract_foundation/.checks/ct191-20261029"
+CHECKS = p.ROOT / "plans/contract_foundation/.checks/ct192-20261029"
 
 SERVER = r'''
 import http.server, json, signal, sys
@@ -182,11 +182,11 @@ class LifecycleTests(unittest.TestCase):
             run.assert_not_called()
 
     def test_cli_rejects_other_slice_and_symlink_without_writes(self):
-        self.assertEqual(p.OWNED_RUNS, p.ROOT / "plans/contract_foundation/.checks/ct189-20261029")
-        previous = p.ROOT / "plans/contract_foundation/.checks/ct188-recovery-20261029"
-        child = previous / "must-not-create-ct189-instance"
-        with self.assertRaises(p.ProbeFailure):p.checked_work_root(child)
-        self.assertFalse(child.exists())
+        self.assertEqual(p.OWNED_RUNS, p.ROOT / "plans/contract_foundation/.checks/ct192-20261029")
+        for name in ("ct188-recovery-20261029", "ct189-20261029", "ct190-20261029", "ct191-20261029"):
+            child = p.ROOT / "plans/contract_foundation/.checks" / name / "must-not-create-ct192-instance"
+            with self.subTest(name=name), self.assertRaises(p.ProbeFailure):p.checked_work_root(child)
+            self.assertFalse(child.exists())
         owned, foreign = self.root / "owned", self.root / "foreign"
         owned.mkdir();foreign.mkdir()
         with patch.object(p, "OWNED_RUNS", owned):

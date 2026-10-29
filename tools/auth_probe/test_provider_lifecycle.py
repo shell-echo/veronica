@@ -7,8 +7,9 @@ import socket
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
-from unittest.mock import patch
+from unittest.mock import patch, Mock
 
 SPEC = importlib.util.spec_from_file_location("provider_lifecycle", Path(__file__).with_name("provider_lifecycle.py"))
 p = importlib.util.module_from_spec(SPEC)
@@ -149,6 +150,54 @@ class LifecycleTests(unittest.TestCase):
     def test_shared_port_owner_rejected(self):
         with patch.object(p, "port_owners", return_value=[(11,"127.0.0.1:12345"),(99,"127.0.0.1:12345")]):
             with self.assertRaises(p.ProbeFailure):p.verify_port_owner(12345,[11])
+
+    def test_expired_observation_never_sends_get(self):
+        port = p.free_port()
+        def late(*args, **kwargs):
+            time.sleep(.08)
+            return [f"127.0.0.1:{port}"]
+        with patch.object(p, "listeners", side_effect=late), patch.object(p, "verify_port_owner"), patch.object(p, "discovery") as get:
+            result = p.supervise(["/bin/sleep", "60"], self.env, self.root, port,
+                                 startup_timeout=.03, grace=.3)
+            get.assert_not_called()
+            self.assertFalse(result["passed"])
+            self.assertTrue(result["group_empty"])
+
+    def test_observer_timeout_uses_remaining_budget(self):
+        response = subprocess.CompletedProcess([], 0, stdout="123 456\n", stderr="")
+        with patch.object(p.time, "monotonic", return_value=100), patch.object(p.subprocess, "run", return_value=response) as run:
+            self.assertEqual(p.group_members(456, deadline=100.25), [123])
+            self.assertLessEqual(run.call_args.kwargs["timeout"], .25)
+        with patch.object(p.time, "monotonic", return_value=101), patch.object(p.subprocess, "run") as run:
+            with self.assertRaises(p.ProbeFailure):p.group_members(456, deadline=100)
+            run.assert_not_called()
+
+    def test_cli_rejects_other_slice_and_symlink_without_writes(self):
+        previous = p.ROOT / "plans/contract_foundation/.checks/ct188-recovery-20261029"
+        child = previous / "must-not-create-ct189-instance"
+        with self.assertRaises(p.ProbeFailure):p.checked_work_root(child)
+        self.assertFalse(child.exists())
+        link = self.root / "escape"
+        link.symlink_to(previous, target_is_directory=True)
+        with self.assertRaises(p.ProbeFailure):p.checked_work_root(link / "must-not-create-ct189-instance")
+        allowed = self.root / "new-instance"
+        self.assertEqual(p.checked_work_root(allowed), allowed.resolve())
+        self.assertFalse(allowed.exists())
+
+    def test_self_exit_is_not_controlled_shutdown(self):
+        port = p.free_port()
+        process = Mock(pid=123, returncode=0)
+        process.poll.return_value = None
+        with patch.object(p.subprocess, "Popen", return_value=process), patch.object(p, "group_members", return_value=[123]), patch.object(p, "listeners", return_value=[f"127.0.0.1:{port}"]), patch.object(p, "verify_port_owner"), patch.object(p, "discovery", return_value={"issuer": "fixture"}), patch.object(p, "stop_group", return_value=[]):
+            result = p.supervise(["fixture"], self.env, self.root, port)
+        self.assertTrue(result["ready"])
+        self.assertFalse(result["passed"])
+        self.assertIn("TERM not issued", result["error"])
+
+    def test_missing_group_does_not_record_delivered_term(self):
+        process = Mock(pid=123, returncode=0)
+        with patch.object(p, "group_members", side_effect=[[123], [], []]), patch.object(p.os, "killpg", side_effect=ProcessLookupError):
+            self.assertEqual(p.stop_group(process), [])
 
     def test_archive_traversal_and_cross_root(self):
         for name in ("../evil", "/absolute", "other/payload", "jdk-21.0.13+9/../../outside"):

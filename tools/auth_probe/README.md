@@ -49,7 +49,7 @@ not authorize server use. Independently review the current bounded service scope
 before executing the probe.
 
 The probe takes `--cache` (all three exact catalog artifacts) and `--work-root`
-(a new directory within repository checks). It expands a fresh private instance,
+(a new directory within the CT189 owned checks directory). It expands a fresh private instance,
 starts one loopback `start-dev` with an in-memory DB and local cache, reads a fixed
 public discovery path, then stops and verifies its process group and port. It
 neither logs in nor provisions operator credentials, requests tokens or performs

@@ -17,6 +17,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
 CATALOG = ROOT / "tools/auth_probe/artifacts.lock.json"
+OWNED_RUNS = ROOT / "plans/contract_foundation/.checks/ct189-20261029"
 
 
 class ProbeFailure(RuntimeError):
@@ -28,19 +29,28 @@ def digest(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def group_members(pgid):
+def time_left(deadline, maximum=2):
+    if deadline is None:
+        return maximum
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        raise ProbeFailure("startup deadline")
+    return min(maximum, remaining)
+
+
+def group_members(pgid, deadline=None):
     result = subprocess.run(["/bin/ps", "-axo", "pid=,pgid="], capture_output=True,
-                            text=True, check=True, timeout=2)
+                            text=True, check=True, timeout=time_left(deadline))
     return [int(fields[0]) for line in result.stdout.splitlines()
             if len(fields := line.split()) == 2 and fields[1] == str(pgid)]
 
 
-def listeners(pids):
+def listeners(pids, deadline=None):
     if not pids:
         return []
     result = subprocess.run(["/usr/sbin/lsof", "-nP", "-a", "-p",
                              ",".join(map(str, pids)), "-iTCP", "-sTCP:LISTEN", "-Fpn"],
-                            capture_output=True, text=True, timeout=2)
+                            capture_output=True, text=True, timeout=time_left(deadline))
     if result.returncode not in (0, 1) or result.stderr:
         raise ProbeFailure("listener observation unavailable")
     return [line[1:] for line in result.stdout.splitlines() if line.startswith("n")]
@@ -51,11 +61,11 @@ def stop_group(process, grace=3):
     for sig in (signal.SIGTERM, signal.SIGKILL):
         if not group_members(process.pid):
             break
-        signals.append(sig.name)
         try:
             os.killpg(process.pid, sig)
         except ProcessLookupError:
-            pass
+            continue
+        signals.append(sig.name)
         deadline = time.monotonic() + grace
         while time.monotonic() < deadline:
             if process.returncode is None:
@@ -89,9 +99,9 @@ def free_port():
         return sock.getsockname()[1]
 
 
-def port_owners(port):
+def port_owners(port, deadline=None):
     result = subprocess.run(["/usr/sbin/lsof", "-nP", "-a", f"-iTCP:{port}",
-                             "-sTCP:LISTEN", "-Fpn"], capture_output=True, text=True, timeout=2)
+                             "-sTCP:LISTEN", "-Fpn"], capture_output=True, text=True, timeout=time_left(deadline))
     if result.returncode not in (0, 1) or result.stderr:
         raise ProbeFailure("port ownership observation unavailable")
     rows = []
@@ -104,8 +114,8 @@ def port_owners(port):
     return rows
 
 
-def verify_port_owner(port, ids):
-    rows = port_owners(port)
+def verify_port_owner(port, ids, deadline=None):
+    rows = port_owners(port, deadline)
     if len(rows) != 1 or rows[0][0] not in ids or rows[0][1] != f"127.0.0.1:{port}":
         raise ProbeFailure("selected port is not exclusively owned in visible listener evidence")
 
@@ -132,7 +142,7 @@ def discovery(port, timeout=1):
                              f"http://127.0.0.1:{port}/realms/master/.well-known/openid-configuration"],
                             stdin=subprocess.DEVNULL, capture_output=True,
                             env={"PATH": "/usr/bin:/bin", "LC_ALL": "C", "LANG": "C"},
-                            timeout=timeout + .2)
+                            timeout=timeout)
     if result.returncode or result.stderr:
         raise ProbeFailure("bounded discovery transport failed")
     raw, sep, status_code = result.stdout.rpartition(b"\n")
@@ -151,6 +161,7 @@ def supervise(argv, env, directory, port, *, startup_timeout=120, grace=3):
         raise ProbeFailure("port already occupied; nothing launched")
     result = {"ready": False, "samples": [], "error": None, "signals": []}
     started = time.monotonic()
+    deadline = started + startup_timeout
 
     def limits():
         resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
@@ -162,30 +173,26 @@ def supervise(argv, env, directory, port, *, startup_timeout=120, grace=3):
                                    start_new_session=True, preexec_fn=limits)
         result["leader"] = process.pid
         try:
-            while time.monotonic() - started < startup_timeout:
-                ids = group_members(process.pid)
-                seen = listeners(ids)
+            while time.monotonic() < deadline:
+                ids = group_members(process.pid, deadline)
+                seen = listeners(ids, deadline)
                 if seen and seen != [f"127.0.0.1:{port}"]:
                     raise ProbeFailure("unexpected owned listener")
                 result["samples"].append({"members": ids, "listeners": seen})
                 if process.poll() is not None:
                     raise ProbeFailure("server exited before readiness")
                 if seen:
-                    verify_port_owner(port, ids)
+                    verify_port_owner(port, ids, deadline)
                     # Observation proves ownership only at that sample, not OS isolation.
-                    remaining = startup_timeout - (time.monotonic() - started)
-                    try:
-                        result["discovery"] = discovery(port, min(1, max(.001, remaining)))
-                    except (ConnectionError, TimeoutError):
-                        pass
-                    else:
-                        seen = listeners(group_members(process.pid))
-                        if seen != [f"127.0.0.1:{port}"] or process.poll() is not None:
-                            raise ProbeFailure("listener ownership lost at readiness")
-                        verify_port_owner(port, group_members(process.pid))
-                        result["ready"] = True
-                        break
-                time.sleep(.15)
+                    result["discovery"] = discovery(port, time_left(deadline, 1))
+                    seen = listeners(group_members(process.pid, deadline), deadline)
+                    if seen != [f"127.0.0.1:{port}"] or process.poll() is not None:
+                        raise ProbeFailure("listener ownership lost at readiness")
+                    verify_port_owner(port, group_members(process.pid, deadline), deadline)
+                    time_left(deadline)
+                    result["ready"] = True
+                    break
+                time.sleep(time_left(deadline, .15))
             if not result["ready"]:
                 raise ProbeFailure("startup deadline")
         except Exception as error:
@@ -195,6 +202,8 @@ def supervise(argv, env, directory, port, *, startup_timeout=120, grace=3):
             result["exit"] = process.returncode
             result["group_empty"] = True
             result["port_released"] = port_available(port)
+        if result["ready"] and "SIGTERM" not in result["signals"]:
+            result["error"] = "controlled TERM not issued"
         if "SIGKILL" in result["signals"] and result["ready"]:
             result["error"] = "graceful shutdown required forced kill"
         if result["ready"] and result["exit"] not in (0, 143, -signal.SIGTERM):
@@ -260,14 +269,18 @@ def tree_snapshot(root):
     return result
 
 
+def checked_work_root(path):
+    if not path.parent.is_dir() or not path.parent.resolve().is_relative_to(OWNED_RUNS.resolve()) or path.exists() or path.is_symlink():
+        raise ProbeFailure("work-root must be new inside the CT189 owned scratch")
+    return path.resolve()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cache", type=Path, required=True)
     parser.add_argument("--work-root", type=Path, required=True)
     args = parser.parse_args()
-    checks = (ROOT / "plans/contract_foundation/.checks").resolve()
-    if not args.work_root.parent.is_dir() or not args.work_root.parent.resolve().is_relative_to(checks) or args.work_root.exists() or args.work_root.is_symlink():
-        parser.error("work-root must be new inside the repository checks directory")
+    args.work_root = checked_work_root(args.work_root)
     if subprocess.check_output(["/usr/bin/uname", "-sm"], text=True).strip() != "Darwin arm64":
         parser.error("only the selected Darwin arm64 toolchain is admitted")
     args.work_root = args.work_root.resolve()

@@ -1,11 +1,12 @@
 # 同次监听观察的验证与独立审查
 
-`in_progress / independent-review-pending`。范围见 [CT191](../CT191_LISTENER_OBSERVATION.md)，
+`accepted / listener-observation-subset`。范围见 [CT191](../CT191_LISTENER_OBSERVATION.md)，
 当前能力和未闭前置见[恢复评估](PROVIDER_RECOVERY_PREFLIGHT.md)。
 
 两位未参与设计/实现者先依据 CT189 的精确唯一监听/当前组归属和 CT190 的同次
 预期记录列正常、边界和失败场景，再审实现和证据。工具可达性只读取证者不
-评审自己的材料；必要独立审查尚未关闭。
+评审自己的材料。按先验场景的独立双审均已完成，各 P1/P2/P3 与
+blocker/major/minor 为 0/0/0，无剩余必要 finding。
 
 本次重跑整个受观察链影响的控制器测试文件，45 项全部通过，包含适配后的
 原 31 项及新增 14 项。新增覆盖多进程/FD 的 process/file sets、缺关系/重复/
@@ -26,10 +27,10 @@ JVM/JAR/Keycloak、JFR/jcmd/attach/DTrace，也没有取得 Java bind/listen 创
 本次控制器 45 项是新测，原 Contract/业务全量及架构消费仅按未变范围复用，
 不称为本次全量或真实 provider 验证。
 
-九个 writer 路径、801 个本地链接/锚点、UTF8/LF 和 git diff --check 通过；125
+九个 writer 路径、803 个本地链接/锚点、UTF8/LF 和 git diff --check 通过；125
 保护输入/17 r31 包/56 原机器文件、26 CSV/binding、旧两次原生结果和日志、原
 三包摘要均不变，原准入工具前后复核通过。原 r31/r30 当前及分别仅包无 Git
-消费按未变范围复用。必要双审未关闭前不接受交付。
+消费按未变范围复用。接受范围仅为同次监听观察及恢复前置评估。
 
 CT189 的实际失败和缺失历史字段结论保持，不能因新观察字段解除 readiness、
 正常停机、身份/治理/current、合法 A/B 或 C3 的任何缺口。

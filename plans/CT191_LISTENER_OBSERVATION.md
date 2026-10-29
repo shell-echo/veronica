@@ -2,7 +2,7 @@
 
 ## 状态与 Scope
 
-`in_progress / listener-observation-subset`。CT190 已保存未来启动的预选目标，但
+`accepted / listener-observation-subset`。CT190 已保存未来启动的预选目标，但
 原控制器仍丢弃 lsof 的 PID/PGID/FD，读取后的复核及全机选定端口查询也未完整进入
 结果。本片保留这些同次可见归属记录和阶段/相对时间，并核对取得创建栈的
 成熟工具是否符合现有保护边界；不把观察字段当创建来源证明。
@@ -70,3 +70,15 @@ r31/r30 当前及分别仅包无 Git 消费证据，不新跑旧业务全量。
 暂无范围偏差。PID/FD 会复用，ps/lsof 查询也不原子；这些只说明各次有限可见
 观察，不认证归属持续性或解释 Java 创建点。CT189 readiness/正常停机、真实
 身份/治理/current、合法 A/B 及 C3 整体仍开放；本片不能直接授予下一次启动。
+
+## 当前交付
+
+同次 PID/PGID/FD、真实查询窗口、拒绝前全机选定端口和读取后复核已实现；
+空组跳过显式标记，观察失败保留部分，重复 PID 关系拒绝。受影响控制器测试
+文件 45 项通过（原 31 项及新增 14 项），保护输入/旧记录/原包和工具保持。
+两位独立复核者按先验场景核对，P1/P2/P3 与 blocker/major/minor 各 0/0/0，
+无必要 finding，详见[验证](contract_foundation/CT191_REVIEW.md)。
+
+[恢复前置](contract_foundation/PROVIDER_RECOVERY_PREFLIGHT.md)区分当前可见归属
+与尚未证明的创建栈；本片未执行原生或 tracing。下一目标和运行边界须独立
+规划，不以此次观察交付解除 CT189 或更高层成熟度阻塞。

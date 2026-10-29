@@ -1,5 +1,12 @@
 # 实施切片计划索引
 
+[CT184 单个OAD本地处置typed source](CT184_OAD_LOCAL_DISPOSITION_SOURCE.md)
+`accepted / oad-local-disposition-source-local-subset`：选BP03 own local cut，在原owner内部
+实现有序提交/幂等/发布及独立待审计义务与本地当前消费。当前/27文件无Git各26
+测试通过，一轮关闭P2，精确双审各0/0/0；七实质冻结/七状态收口。真实认证/合法
+披露仍受阻，独立r31候选不改旧模型/追溯或提升C3整体。历史基线已归并main，
+当前PR按明确授权核验处理；最终精确复核与实际Git同步分别核对。
+
 [CT183 r31 OAD来源读取的有限原子追溯](CT183_R31_OAD_SOURCE_READ_ATOMIC_TRACE.md)
 `accepted / r31-oad-source-read-atomic-baseline`：选有限source-read profile及必要
 分类/Handling支持，按当前r31源分叶并反查原owner/consumer/未执行case；完整两ADR
@@ -7,7 +14,7 @@
 162源/379叶接口/431未执行要求已建；当前/单新包无Git各35追溯反例及accepted
 消费通过；两轮关闭原owner路由P2，精确双审各P1/P2/P3及blocker/major/minor均
 0/0/0，无必要finding；四实质冻结/八状态收口。最终精确复核/实际Git同步另核，
-提交推送依赖PR，最终人工合并；真实服务与C2/U2/C3保持开放。
+原PR现已归并main；真实服务与C2/U2/C3保持开放，当前后继由CT184独立管理。
 
 [CT182 完整 r31 的 C1 输入选择与义务差异](CT182_R31_CONTRACT_INPUT_SELECTION.md)
 `accepted / r31-contract-input-selected`：独立重开C1，完整15/60/独立预期及差异
@@ -15,7 +22,7 @@
 无Gitaccepted与r31/r30/工具前后通过。两路精确双审各P1/P2/P3及blocker/major/
 minor均0/0/0；四实质冻结/九状态收口，104/17/56/23CSV保持，不补服务或重标旧
 通过。下一片有限r31原子来源追溯，C2/U2/C3–C7仍开放；最终复核/实际同步另核。
-CT181 PR仍待人工合并，本片独立分支/依赖PR，提交推送，最终合并由人工执行。
+CT181/CT182已审基线现已归并main，当前外部操作按CT184的新授权执行。
 
 [CT181 r31 Blueprint 正式接受](CT181_R31_BLUEPRINT_ACCEPTANCE.md)
 `accepted / r31-blueprint-accepted-baseline`：原稿/独立包外预期先固定并零
@@ -23,7 +30,7 @@ finding双审后，已单独发行接受记录，r31正式接受；原16文件�
 17文件无Gitaccepted各1正例及42反例通过。发行后双审各P1/P2/P3与blocker/major/
 minor均0/0/0，无必要finding；17实质冻结/八状态收口。CT181交付时C1仍r30，后继
 选择见CT182；机器输入及真实
-来源未迁移，C2/U2/C3保持开放。最终精确复核/Git同步分别核对，PR合并由人工执行。
+来源未迁移，C2/U2/C3保持开放。最终精确复核/Git同步分别核对；原PR现已归并main。
 
 [CT180 OAD 来源读取 Blueprint 候选](CT180_OAD_SOURCE_BLUEPRINT_CANDIDATE.md)
 `accepted / oad-source-blueprint-candidate-baseline`：owner已另行发行已审r31/两个ADR及24路径。

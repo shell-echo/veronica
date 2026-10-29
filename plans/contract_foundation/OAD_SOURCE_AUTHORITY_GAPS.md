@@ -9,6 +9,15 @@
 
 ## 当前后继进展
 
+[CT184](../CT184_OAD_LOCAL_DISPOSITION_SOURCE.md)选[单个BP03本地cut候选](../../spec/contract/source_inputs/oad_local_disposition/README.md)，
+以实际owner内部日志生产/消费核验补局部原语，当前及单r31包无Git各26项测试
+通过，一轮关闭P2，精确双审各0/0/0；七实质冻结/七状态收口，有限本地子范围
+accepted，最终精确复核与实际Git同步分别核对。它不提供actor/reader认证或A/B
+endpoint；完整日志可能
+含其它OAD/intent，不能直接披露。真实信任/当前策略/原披露和Handling等独立
+来源仍缺，跨边界正面实现blocked；不因SQLite或摘要相等提升权限。旧模型锁
+和七项UNPROVEN保持。历史已审基线已归并main，当前操作按最新明确授权处理。
+
 [CT183](../CT183_R31_OAD_SOURCE_READ_ATOMIC_TRACE.md)已建立[有限原子追溯](OAD_SOURCE_READ_TRACE.md)：
 162源单位、379叶/接口义务和431未执行要求，完整两ADR及48原fixture行均反查。
 当前/单新包无Git各35追溯反例及accepted消费通过，两轮关闭原owner路由P2，
@@ -31,7 +40,7 @@ C3载体/consumer，不重复r31决策，也不以reported包装或新聚合auth
 仅新包17文件无Git实际accepted消费各1正例及42反例通过；原16文件/107输入/
 56机器字节保持，旧r30及工具前后通过。发行后两路精确双审各P1/P2/P3及blocker/
 major/minor均0/0/0，无必要finding；17实质冻结/八状态收口，最终精确复核与
-Git实际同步分别核对，PR最终合并由人工执行。**CT181交付时C1仍r30；真实
+Git实际同步分别核对，原PR现已归并main。**CT181交付时C1仍r30；真实
 来源/独立治理输入、策略、认证/current及消费ordering仍未交付**。后继先独立核
 完整r31的C1输入与差异现由CT182记录，逐叶义务与编码/实现仍待；无需重复制作候选。
 接受记录及包外tuple只接受架构包，不能作为OAD来源信任。真实实现仍blocked。

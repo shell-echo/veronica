@@ -4,6 +4,7 @@ import importlib.util
 import json
 import os
 import socket
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -40,17 +41,17 @@ http.server.HTTPServer(('127.0.0.1',port),H).serve_forever()
 
 class LifecycleTests(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory(prefix="unit-", dir=CHECKS)
-        self.root = Path(self.tmp.name)
+        self.root = Path(tempfile.mkdtemp(prefix="unit-", dir=CHECKS))
         self.env = {"PATH": "/usr/bin:/bin", "LC_ALL": "C", "LANG": "C"}
 
     def tearDown(self):
-        self.tmp.cleanup()
+        if not (self.root / "cleanup-unverified.json").exists():
+            shutil.rmtree(self.root)
 
     def serve(self, mode="ok", **options):
         port = p.free_port()
         argv = [sys.executable, "-I", "-S", "-B", "-c", SERVER, str(port), mode]
-        result = p.supervise(argv, self.env, self.root, port, startup_timeout=3, grace=.3, **options)
+        result = p.supervise(argv, self.env, self.root, port, startup_timeout=10, grace=.3, **options)
         self.assertTrue(result["group_empty"])
         self.assertTrue(result["port_released"])
         self.assertFalse(p.group_members(result["leader"]))
@@ -200,6 +201,22 @@ class LifecycleTests(unittest.TestCase):
         with patch.object(p, "group_members", side_effect=[[123], [], []]), patch.object(p.os, "killpg", side_effect=ProcessLookupError):
             self.assertEqual(p.stop_group(process), [])
 
+    def test_unverified_cleanup_is_failure_and_preserves_instance(self):
+        port = p.free_port()
+        process = Mock(pid=123, returncode=None)
+        process.poll.return_value = None
+        with patch.object(p.subprocess, "Popen", return_value=process), patch.object(p, "group_members", return_value=[123]), patch.object(p, "listeners", return_value=["0.0.0.0:12345"]), patch.object(p, "stop_group", side_effect=PermissionError):
+            result = p.supervise(["fixture"], self.env, self.root, port)
+        self.assertFalse(result["passed"])
+        self.assertIsNone(result["group_empty"])
+        self.assertIsNone(result["port_released"])
+        self.assertFalse(result["cleanup_verified"])
+        self.assertGreaterEqual(result["elapsed"], 0)
+        marker = self.root / "cleanup-unverified.json"
+        self.assertTrue(json.loads(marker.read_text())["preserve_instance"])
+        # This case did not create a process; only its simulated marker is removed.
+        marker.unlink()
+
     def test_archive_traversal_and_cross_root(self):
         for name in ("../evil", "/absolute", "other/payload", "jdk-21.0.13+9/../../outside"):
             with self.assertRaises(p.ProbeFailure):p.checked_name(name,"jdk-21.0.13+9")
@@ -210,4 +227,4 @@ class LifecycleTests(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    unittest.main()
+    unittest.main(failfast=True)

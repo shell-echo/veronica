@@ -29,7 +29,7 @@ def digest(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def time_left(deadline, maximum=2):
+def time_left(deadline, maximum=5):
     if deadline is None:
         return maximum
     remaining = deadline - time.monotonic()
@@ -192,13 +192,24 @@ def supervise(argv, env, directory, port, *, startup_timeout=120, grace=3):
                     time_left(deadline)
                     result["ready"] = True
                     break
-                time.sleep(time_left(deadline, .15))
+                time.sleep(time_left(deadline, .5))
             if not result["ready"]:
                 raise ProbeFailure("startup deadline")
         except Exception as error:
             result["error"] = type(error).__name__ + ": " + str(error)
         finally:
-            result["signals"] = stop_group(process, grace)
+            try:
+                result["signals"] = stop_group(process, grace)
+            except Exception as cleanup_error:
+                result.update(cleanup_verified=False, group_empty=None, port_released=None,
+                              exit=process.poll(), passed=False,
+                              error="cleanup unverified: " + type(cleanup_error).__name__)
+                (directory / "cleanup-unverified.json").write_text(json.dumps({
+                    "leader": process.pid, "port": port,
+                    "error_type": type(cleanup_error).__name__, "preserve_instance": True}) + "\n")
+                result["elapsed"] = round(time.monotonic() - started, 3)
+                return result
+            result["cleanup_verified"] = True
             result["exit"] = process.returncode
             result["group_empty"] = True
             result["port_released"] = port_available(port)
@@ -307,7 +318,7 @@ def main():
             "--http-management-host=127.0.0.1"]
     print("Starting one bounded loopback fixture; no operator credentials", flush=True)
     report = supervise(argv, env, args.work_root, port)
-    report["jdk_unchanged"] = tree_snapshot(java) == before
+    report["jdk_unchanged"] = tree_snapshot(java) == before if report.get("cleanup_verified") else None
     report["passed"] = report["passed"] and report["jdk_unchanged"]
     (args.work_root / "result.json").write_text(json.dumps(report, indent=2) + "\n")
     print(json.dumps({k: report[k] for k in ("passed", "ready", "error", "signals", "exit", "group_empty", "port_released", "jdk_unchanged", "elapsed")}))

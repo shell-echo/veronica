@@ -1,5 +1,16 @@
 # Veronica 项目状态
 
+[CT183 r31 OAD来源读取有限原子追溯](plans/CT183_R31_OAD_SOURCE_READ_ATOMIC_TRACE.md)
+`in_progress / r31-oad-source-read-atomic-trace`：[追溯](plans/contract_foundation/OAD_SOURCE_READ_TRACE.md)
+覆盖选定member01/04/06/11与两完整ADR窗口的162源单位、379叶/接口、431未执行要求；
+48原fixture行保精确来源，旧Grant部分明确dependency_open。A/B独立准入、原owner/
+完整Handling、own-cut及披露/效果重验分开，不补registry writer或递归授权。
+当前/单新包无Git内容核验各27破坏反例拒绝，实际C1 r31接受及r31/r30/工具前后
+通过；108旧输入/17包/56机器/23旧CSV保持。独立精确双审待完成，未执行431领域
+case或真实服务。C1完整r31不变、Grant机器仍r30/Environment仍r29；C2/U2/C3–C7/
+Application开放。后继先核单个typed source的writer/认证/current/合法供给与验证
+能力，再建有限C3计划；依赖PR最终由人工合并。
+
 [CT182 完整r31的C1输入选择与义务差异](plans/CT182_R31_CONTRACT_INPUT_SELECTION.md)
 `accepted / r31-contract-input-selected`：独立重开C1，设计输入显式改选完整
 accepted r31的15成员/60有效ADR，分派OAD有限source-trust/read policy、A/B合法

@@ -9,12 +9,19 @@
 
 ## 当前后继进展
 
+[CT183](../CT183_R31_OAD_SOURCE_READ_ATOMIC_TRACE.md)已建立[有限原子追溯](OAD_SOURCE_READ_TRACE.md)：
+162源单位、379叶/接口义务和431未执行要求，完整两ADR及48原fixture行均反查。
+当前/单新包无Git各27结构反例及accepted消费通过，精确双审待完成；不证明
+真实认证、合法供给或当前服务。原r30 Grant/r29 Environment机器锁和七项UNPROVEN
+保持。后继按明确的typed source/writer、认证/current/合法供给和验证能力另选有限
+C3载体/consumer，不重复r31决策，也不以reported包装或新聚合authority代原owner。
+
 [CT182](../CT182_R31_CONTRACT_INPUT_SELECTION.md)重开完整C1输入选择与差异分派，
 完整选择/独立预期、19文档反例与当前/单新包无Gitaccepted核验通过，两路精确
 双审各P1/P2/P3及blocker/major/minor均0/0/0；四实质冻结/九状态收口，最终精确
 复核/实际同步另核。下表r30下的架构决策缺口已由r31处理；现有caller bytes/reported
 模型没有真实fetch、独立治理、认证或合法current服务，不能由新选择改为允许。
-后继先独立做有限r31原子source/predicate/consumer/case追溯；实际来源与披露/效果
+有限r31原子source/predicate/consumer/case追溯由CT183记录；实际来源与披露/效果
 排序、C2/U2/C3仍开放，不重复制作同一Blueprint候选或再包一层reported知识。
 
 [CT181](../CT181_R31_BLUEPRINT_ACCEPTANCE.md)按owner委托，在原稿/包外预期独立固定

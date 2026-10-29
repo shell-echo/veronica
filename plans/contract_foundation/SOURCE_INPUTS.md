@@ -4,14 +4,28 @@
 显式将C1设计选择改为[完整r31](BLUEPRINT_INPUT_SCOPE.md)，新差异/后继责任见
 [当前输入差异](R31_INPUT_DELTA.md)；[C2既有来源图](ATOMIC_TRACE.md)原20表仍r29、独立
 3份Grant表仍r30。Environment r29及Grant来源模型r30等机器锁不变，不能因C1选择
-改标。原r30未决全源定位及r31新增逐叶义务、真实producer/source/current尚未
-交付，C2/U2/C3及[收口板](CONTRACT_CLOSEOUT.md)C4–C7保持开放。
+改标。原r30未决全源定位及r31全域退出、真实producer/source/current尚未交付；
+CT183有限追溯见下，C2/U2/C3及[收口板](CONTRACT_CLOSEOUT.md)C4–C7保持开放。
+
+## 当前r31的有限原子追溯与真实来源边界
+
+[CT183计划](../CT183_R31_OAD_SOURCE_READ_ATOMIC_TRACE.md)及[追溯页](OAD_SOURCE_READ_TRACE.md)
+给出有限source-read profile的162源单位、379叶/接口和431未来要求，含48原fixture
+行。A封闭控制读、B自身完整Handling、独立治理/认证/原披露准入、own-cut及实际
+披露/效果重验分别反查原owner；原Grant接口和registry/classifier-policy真实writer
+仍明确未决。A不新增DHD/OAD，B无第二OAD；合法读到native denied/unresolved不
+授业务权限。全表not_proven_here/not_executed；当前/单新包无Git各27结构反例
+拒绝及accepted消费通过，不证明任何真实服务，精确独立双审待完成。
+后继另选单个typed source的有限C3载体/consumer切片，先核原writer、独立认证/
+当前性/合法供给与验证能力；不能把DCA/DHA或opaque聚合代另一owner。当前caller
+bytes/reported链仍无fetch/认证/current服务，结果仍unverified及七项UNPROVEN。
+原23表/C1/机器锁保持，不再制作同一Blueprint或增加重复reported层。
 
 ## 当前r31的C1选择与有限后继
 
 CT182只重开C1的完整输入和差异分派；A/B的原owner/独立准入、完整Handling及
-own-cut/效果重验均从accepted原文读取，不造机器字段或信任服务。下一独立片先
-完成有限r31原子来源/consumer/case追溯，再在可验证前置下定义无损证明载体与
+own-cut/效果重验均从accepted原文读取，不造机器字段或信任服务。有限r31原子
+来源/consumer/case追溯由CT183单独记录，再在可验证前置下定义无损证明载体与
 真实接入。旧reported/caller bytes链没有fetch/认证/current服务，本次设计选择
 不改变unverified/unresolved。C1选值当前/单新包无Gitaccepted、19文档选择反例及
 差异/保护检查通过；两路独立精确双审各P1/P2/P3和blocker/major/minor均0/0/0，
@@ -27,7 +41,7 @@ own-cut/效果重验均从accepted原文读取，不造机器字段或信任服�
 均0/0/0，无必要finding；17实质冻结/八状态收口，最终精确复核/Git同步分别核对。
 不宣称真实认证服务或新业务全量，PR合并留给人工。
 **CT181交付时C1仍r30；当前设计选择由CT182记录，原机器锁保持**。随后须先
-做有限r31原子义务追溯，再定义Contract证明载体与真实接入；C2/U2/C3开放，
+按CT183有限r31追溯另选Contract证明载体与真实接入；C2/U2/C3开放，
 真实来源读取仍blocked。不得把架构接受记录/tuple用作BP03 source trust。
 
 ## OAD 来源读取的候选交付

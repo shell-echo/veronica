@@ -2,7 +2,7 @@
 
 ## 状态、授权与所有权
 
-`in_progress / r31-oad-source-read-atomic-trace`。所有者明确授权先核剩余缺口与实际
+`accepted / r31-oad-source-read-atomic-baseline`。所有者明确授权先核剩余缺口与实际
 可达范围、选有限切片、原子来源/义务追溯、验证、独立双审、提交推送及本地远端
 一致核对；PR留人工合并。主会话唯一writer；两名未参与修改的reviewer只读、
 不再委派，沿用已确认角色配置及真实型号metadata不可见限制，不改权限/模型/AGENTS。
@@ -106,16 +106,20 @@ Grant接口；全部not_proven_here/not_executed。当前与仅含选定r31包/�
 通过，108保护输入/17包/56机器/23旧表保持；业务全量未重跑，真实服务未执行。
 本地校验器初次把两个M01事实表行的临时family标签留入fixture统计，已按实际
 interface_support清除；原48 fixture及CSV不变，失败导出和诊断保留，不弱化断言。
-路径/链接检查和精确独立双审完成后，冻结四实质，仅八状态/规划页收口；仍须
-完成提交、最终精确双审、推送及远端一致核对。当前没有计划范围偏差。
+12路径/链接/编码/Git及保护检查通过。两轮返修后，独立精确修复双审各P1/P2/P3
+及blocker/major/minor均0/0/0，无必要finding；四实质冻结，仅八状态/规划页收口。
+最终精确复核与推送/远端一致分别核对，PR最终合并由人工执行。无计划范围偏差。
 
 第1轮集中返修针对原来源owner与派生声明/消费执行者混写：DCA保自己的DCD，
 classifier-policy/registry/evidence追独立typed原来源；reader/Handling漂移分别追
 Lineage/DHA，治理actor的原认证/授权及跨owner重验也按原输入分开。未确定writer
 仍阻塞，未新增authority/服务。补7类owner错配临时反例，与原27项一并复验；
-48原fixture与162/379/431范围不变，修复精确独立双审待完成。
+48原fixture与162/379/431范围不变；最终修复审查见下。
 
 第2轮集中返修撤回provisioner全部归Lineage的全称误派及其M01身份表锚点；既有
 OperationActorRef按具体actor branch/原治理authority核身份和独立认证，未知阻塞。
 真正A/B reader仍按原规则归Lineage。再补一类全称误派反例，当前/无Git各35项
-拒绝（原27加8类owner回归）；范围/判据/oracle不变。累计两轮，精确复审待完成。
+拒绝（原27加8类owner回归）；范围/判据/oracle不变。累计两轮，最终修复精确双审
+均0/0/0，P2已关闭，无新增必要finding。此accepted只接受有限Repository追溯交付，
+不发行Contract/真实来源proof或关闭C2/U2/C3；下一有限C3计划须先核原writer/
+认证/current/合法供给与验证能力。

@@ -1,6 +1,6 @@
 # CT183 r31 OAD有限追溯的验证与审查
 
-`in_progress / r31-oad-source-read-atomic-trace`。本页验收Repository有限追溯交付，
+`accepted / r31-oad-source-read-atomic-baseline`。本页验收Repository有限追溯交付，
 不发行Blueprint、Contract、Gate或领域proof。主会话唯一writer；两名未参与写入
 的implementation_agent分别只读审查精确Commit，不再委派。沿用已确认角色配置与
 真实运行型号metadata不可见限制，不把静态配置当运行遥测。
@@ -32,8 +32,8 @@ r31/r30当前及各独立单包无Git接受、admitted工具前后均通过；10
 17包文件/56受测机器/23旧CSV保持，C1四实质/全部Blueprint/Contract/tools无diff。
 原377+377/246、CT182十九选择反例、CT181各42接受反例、CT180各89候选断言按
 未变范围复用，非本次新跑623全量。校验器首轮fixture临时标签错误已纠正，原
-48要求/CSV不变、失败现场保留，无产品修复或断言弱化。12路径/链接/编码/Git
-及精确独立双审尚待完成；没有新增依赖、服务、架构含义或兼容wrapper。
+48要求/CSV不变、失败现场保留，无产品修复或断言弱化。12路径/980本地链接与
+锚点/编码/Git及保护检查通过；没有新增依赖、服务、架构含义或兼容wrapper。
 
 ## 审查与收口
 
@@ -42,8 +42,10 @@ r31/r30当前及各独立单包无Git接受、admitted工具前后均通过；10
 漂移及复合顺序/重验来源；DCA/BP03仍保自己的声明与本地事实，原writer未知不补。
 复审指出治理provisioner不可全称归Lineage；第2轮改按具体OperationActorRef branch
 及原治理authority核定，移除全称认证锚点，真正reader仍Lineage。48原fixture与表
-计数保持，现8类临时owner错配回归加入检查；累计两轮，精确独立复审待完成。
-必要finding闭合后冻结
-主追溯页及三CSV四实质，仅八状态/规划页收口，再核最终精确Commit。提交推送
+计数保持，现8类临时owner错配回归加入检查。累计两轮，修复后的两路独立精确
+双审各P1/P2/P3及blocker/major/minor均0/0/0，原P2关闭，无新增必要finding。各路
+核原源/owner/阶段、CSV行级差异/反链与未弱化判据、实际可达及证据边界，命令
+均结束；主会话亲核全部12路径、关键原句/实际调用链、断言、原始检查结果及保护。
+主追溯页及三CSV四实质已冻结，仅八状态/规划页收口，再核最终精确Commit。提交推送
 独立分支/以CT182为base的依赖PR，核实际本地远端一致及干净，最终合并留人工。
 没有授权任何自动合并或绕过保护。

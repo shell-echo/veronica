@@ -1,14 +1,15 @@
 # Veronica 项目状态
 
 [CT183 r31 OAD来源读取有限原子追溯](plans/CT183_R31_OAD_SOURCE_READ_ATOMIC_TRACE.md)
-`in_progress / r31-oad-source-read-atomic-trace`：[追溯](plans/contract_foundation/OAD_SOURCE_READ_TRACE.md)
+`accepted / r31-oad-source-read-atomic-baseline`：[追溯](plans/contract_foundation/OAD_SOURCE_READ_TRACE.md)
 覆盖选定member01/04/06/11与两完整ADR窗口的162源单位、379叶/接口、431未执行要求；
 48原fixture行保精确来源，旧Grant部分明确dependency_open。A/B独立准入、原owner/
 完整Handling、own-cut及披露/效果重验分开，不补registry writer或递归授权。
 当前/单新包无Git内容核验各35破坏反例拒绝，实际C1 r31接受及r31/r30/工具前后
-通过；108旧输入/17包/56机器/23旧CSV保持。两轮修正原来源owner路由，精确复审
-待完成，未执行431领域
-case或真实服务。C1完整r31不变、Grant机器仍r30/Environment仍r29；C2/U2/C3–C7/
+通过；108旧输入/17包/56机器/23旧CSV保持。两轮关闭原owner路由P2，修复精确双审
+各P1/P2/P3及blocker/major/minor均0/0/0，无必要finding；四实质冻结/八状态收口，
+最终精确复核与实际分支同步分别核对。未执行431领域case或真实服务。
+C1完整r31不变、Grant机器仍r30/Environment仍r29；C2/U2/C3–C7/
 Application开放。后继先核单个typed source的writer/认证/current/合法供给与验证
 能力，再建有限C3计划；依赖PR最终由人工合并。
 

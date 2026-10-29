@@ -32,7 +32,9 @@ AP00只可准备Repository规划，实际输入锁仍等待合法passed Contract
 两个完整ADR中的旧Grant部分保开放接口，原20份r29/3份r30表及机器输入不重标。
 独立信任/reader、A/B合法读取、完整Handling/原谓词、own-cut/披露效果重验均按
 原owner分开，registry等真实writer未定不补权。当前/单新包无Git各35追溯
-反例拒绝、实际C1 r31接受及旧r30/工具核验通过；两轮owner路由修正后精确复审待完成。没有运行431领域
+反例拒绝、实际C1 r31接受及旧r30/工具核验通过；两轮关闭原owner路由P2，独立
+精确双审各P1/P2/P3及blocker/major/minor均0/0/0，无必要finding。四实质冻结/
+八状态收口，有限追溯交付accepted，最终精确复核/实际同步另核。没有运行431领域
 case或真实服务。C2/U2/C3–C7保持开放，后继仅在来源/验证能力明确后另选有限C3。
 
 ## 当前C1的r31选择与后继义务

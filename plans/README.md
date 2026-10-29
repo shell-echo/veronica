@@ -1,9 +1,9 @@
 # 实施切片计划索引
 
 [CT190 监听静态来源与启动前预期记录](CT190_LISTENER_PROVENANCE.md)
-`in_progress / listener-provenance-recording-subset`：有限核原发行包与固定官方源码，
-区分静态候选和运行因果；补同次启动前预期记录。本片不启动实例、不放宽监听，
-CT189 就绪与真实治理/认证仍受阻。
+`accepted / listener-provenance-recording-subset`：有限核原发行包与固定官方源码，
+实际 TCP 来源仍未知；补同次启动前预期与拒绝/unknown 关联。8 新模拟+3 受影响
+OS 路径通过、双审各 0/0/0；本片未启动原生实例、不放宽监听，CT189 仍受阻。
 
 [CT189 本机非生产 provider 生命周期](CT189_PROVIDER_LIFECYCLE.md)
 `blocked / provider-startup-listener-unproven`：控制器测试与独立执行前复核通过，

@@ -2,7 +2,7 @@
 
 ## 状态与 Scope
 
-`in_progress / listener-provenance-recording-subset`。当前真实 provider 仍被严格监听
+`accepted / listener-provenance-recording-subset`。当前真实 provider 仍被严格监听
 规则拒绝，来源及被拒端口与预选 HTTP 端口的关系未知。本片只核对原精确发行包
 内的有限候选及其官方源码条件，并补齐未来启动前的预期端口、固定 URL 和实际
 argv 摘要记录，保证拒绝或未知清理返回也带同次预期。本片不启动实例。
@@ -62,3 +62,12 @@ plans/contract_foundation/.checks/ct190-20261029/；测试使用其独占临时�
 暂无范围偏差。历史实例未记录预选端口，不能重建或补造；静态报告可能只能
 排除直接路径或列候选，不能证明真实根因。来源定位和记录交付即使通过，也
 不证明 provider readiness、正常停机、认证/治理准入或 C3 整体。
+
+## 当前交付
+
+[有限静态来源](contract_foundation/PROVIDER_LISTENER_PROVENANCE.md)明确 DBus 直接
+UNIX 路径与 Quarkus/JGroups/H2 条件候选，不把它们归因真实 TCP。启动前记录与
+同次结果关联已实现，8 项新模拟+3 项受影响控制器/OS 路径通过，原 23+1 未变
+范围复用；原包/保护输入/旧原生记录保持。两路独立审查按先验场景核对，各
+P1/P2/P3 与 blocker/major/minor 均 0/0/0，无必要 finding，详见[验证](contract_foundation/CT190_REVIEW.md)。
+本片未执行原生服务；CT189 仍 blocked，后继恢复需独立计划和运行前置核查。

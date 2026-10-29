@@ -21,10 +21,10 @@ unresolved不变业务授权。registry/classifier-policy真实writer未唯一�
 ## 本次验证及证据限制
 
 当前与只含r31包/必要C1/新追溯的无Git导出，各通过162源单位完整行段/kind/ADR、
-叶字段、正反引用/无孤儿、48原fixture premise/oracle和状态检查；34项内存破坏
+叶字段、正反引用/无孤儿、48原fixture premise/oracle和状态检查；35项内存破坏
 反例各拒绝，含漏/重/乱源、旧ADR、错源范围、伪造source/leaf/case/backlink、
 遗漏fixture/oracle、空owner/适用条件、metadata冒充事实和虚报实现/执行等，另含
-7类已复现的原owner路由回归，不能由派生声明或enforcer代原proof来源。
+8类已复现的原owner路由回归，不能由派生声明或enforcer代原proof来源。
 实际C1独立预期的r31 accepted消费均通过，旧包/Git不补当前含义。检查只证明
 导航与声明一致性，语义另由原文核验和独立审查，未执行431领域要求或真实服务。
 
@@ -40,7 +40,9 @@ r31/r30当前及各独立单包无Git接受、admitted工具前后均通过；10
 原候选审查复现一项P2/major根因：原owner与派生DCD/重验执行者混写。已集中
 一轮修正DCD所引用policy/registry/evidence、治理actor原认证/授权、reader/Handling
 漂移及复合顺序/重验来源；DCA/BP03仍保自己的声明与本地事实，原writer未知不补。
-48原fixture与表计数保持，7类临时错配回归加入检查。精确独立修复双审待完成。
+复审指出治理provisioner不可全称归Lineage；第2轮改按具体OperationActorRef branch
+及原治理authority核定，移除全称认证锚点，真正reader仍Lineage。48原fixture与表
+计数保持，现8类临时owner错配回归加入检查；累计两轮，精确独立复审待完成。
 必要finding闭合后冻结
 主追溯页及三CSV四实质，仅八状态/规划页收口，再核最终精确Commit。提交推送
 独立分支/以CT182为base的依赖PR，核实际本地远端一致及干净，最终合并留人工。

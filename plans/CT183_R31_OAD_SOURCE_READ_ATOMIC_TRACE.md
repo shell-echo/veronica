@@ -101,7 +101,7 @@ Rollback用新显式提交/独立切片及合法旧输入选择，不重写共�
 
 162源单位、379叶/接口义务和431未来要求已建立，含48原fixture行及11条保留
 Grant接口；全部not_proven_here/not_executed。当前与仅含选定r31包/必要C1/追溯
-输入的无Git导出，内容、行段和双向引用各通过，34项内存破坏反例各拒绝；显式
+输入的无Git导出，内容、行段和双向引用各通过，35项内存破坏反例各拒绝；显式
 消费C1独立预期做accepted核验通过。另核r31/r30当前/独立单包接受与工具前后
 通过，108保护输入/17包/56机器/23旧表保持；业务全量未重跑，真实服务未执行。
 本地校验器初次把两个M01事实表行的临时family标签留入fixture统计，已按实际
@@ -114,3 +114,8 @@ classifier-policy/registry/evidence追独立typed原来源；reader/Handling漂�
 Lineage/DHA，治理actor的原认证/授权及跨owner重验也按原输入分开。未确定writer
 仍阻塞，未新增authority/服务。补7类owner错配临时反例，与原27项一并复验；
 48原fixture与162/379/431范围不变，修复精确独立双审待完成。
+
+第2轮集中返修撤回provisioner全部归Lineage的全称误派及其M01身份表锚点；既有
+OperationActorRef按具体actor branch/原治理authority核身份和独立认证，未知阻塞。
+真正A/B reader仍按原规则归Lineage。再补一类全称误派反例，当前/无Git各35项
+拒绝（原27加8类owner回归）；范围/判据/oracle不变。累计两轮，精确复审待完成。

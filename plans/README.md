@@ -4,8 +4,8 @@
 `in_progress / r31-oad-source-read-atomic-trace`：选有限source-read profile及必要
 分类/Handling支持，按当前r31源分叶并反查原owner/consumer/未执行case；完整两ADR
 与48原fixture行均保当前来源，旧Grant部分明确开放接口依赖。保C1/旧CSV/机器锁，
-162源/379叶接口/431未执行要求已建；当前/单新包无Git各34追溯反例及accepted
-消费通过，一轮修正原来源owner路由，独立精确复审待完成。提交推送依赖PR，最终人工合并，不实现真实
+162源/379叶接口/431未执行要求已建；当前/单新包无Git各35追溯反例及accepted
+消费通过，两轮修正原来源owner路由，独立精确复审待完成。提交推送依赖PR，最终人工合并，不实现真实
 服务或关闭C2/U2/C3。
 
 [CT182 完整 r31 的 C1 输入选择与义务差异](CT182_R31_CONTRACT_INPUT_SELECTION.md)

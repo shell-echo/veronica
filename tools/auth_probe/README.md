@@ -5,7 +5,10 @@ macOS aarch64 JDK and the matching Keycloak third-party report. This is reposito
 tooling metadata, not an Application lock, platform source-trust record or Gate.
 Both exact binary archives and the notice report now pass byte-count/SHA-256
 checks. Static archive/legal checks and extraction byte/permission checks pass;
-independent execution preflight and version diagnostics are still pending.
+independent execution preflight and both actual version diagnostics pass. Java
+reports Temurin 21.0.13+9-LTS and Keycloak reports 26.8.1; both exit 0 with unchanged
+payload/modes and empty owned process groups. Independent result-review state is
+recorded in the [review](../../plans/contract_foundation/CT188_REVIEW.md).
 Selection, license/security limits and actual results belong to the
 [admission](../../plans/contract_foundation/AUTH_PROBE_TOOLCHAIN_ADMISSION.md) and
 [CT188 plan](../../plans/CT188_AUTH_PROBE_TOOLCHAIN.md).

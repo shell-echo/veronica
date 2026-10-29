@@ -2,7 +2,7 @@
 
 ## 状态、Scope 与所有权
 
-`in_progress / auth-probe-execution-preflight`。本片锁定并实际核验 Keycloak/JDK
+`in_progress / auth-probe-results-review`。本片锁定并实际核验 Keycloak/JDK
 工具制品，只有静态审查及独立执行前复核通过后才各做一次版本诊断。沿用当前
 分支/PR 完成原未闭项，不创建并行切片或 provider/Veronica 领域身份。CT187
 真实原身份/治理授权/current 供给仍 blocked，C3 整体及后继成熟度不提升。
@@ -96,7 +96,11 @@ publisher 报告映射、38 为原 product、3 为发行生成包；只是有限
 所有嵌入内容或独立完整 SBOM。JDK 242 legal 文件保留，release 的版本/平台/source
 与原锁一致。964 个展开文件与归档逐一相同，权限核验通过。六项 OS 配方 fixture 覆盖成功/非零/输出硬限/超时/父退子留/忽略 TERM；
 后两项另以 OS PID 查询确认消失，不仅依配方自身成员返回值。
-执行前双审及版本命令仍待完成；旧零 finding/冻结不覆盖本轮新增事实。
+执行前两路按独立先验场景对照配方/断言复核均 0/0/0。实际 java 输出
+Temurin 21.0.13+9-LTS，kc 输出 Keycloak 26.8.1/JVM 21.0.13+9-LTS；各一次、
+退出 0，耗时 0.770s/0.338s。两次各核内容/模式不变、组为空，run 无新增文件。
+每条仅一个有限 listener 样本，Keycloak 样本只含当时 shell；不推导 Java 全程
+无 socket。原工具/r31/r30 和保护输入后验通过；真实结果的独立双审待完成。
 
 锁/来源/hash/许可或权限不符、危险归档、输入漂移、必要审查未闭、超时、未知
 副作用或进程未收敛，停受影响后继。scope/验证实质改变先改计划。最多两轮集中
@@ -106,7 +110,7 @@ publisher 报告映射、38 为原 product、3 为发行生成包；只是有限
 偏差：首次原输入核验因 scratch 少复制两个 binding snapshot 失败，补齐后独立
 stage 全部通过；初始归档守卫遇目录 SGID 后先检查类型/过滤行为并补计划再继续。
 执行前双审发现父退子留清理遗漏，已在第 2 轮按实际组成员修复并补独立 PID
-反例；修复后的精确复验尚待完成。验收场景由未参与设计/实现者先按原计划、
+反例；修复后执行前精确复验各 0/0/0，原 P2 已关闭。验收场景由未参与设计/实现者先按原计划、
 原 catalog 和 vendor version.txt/JDK release 可信声明独立列出，再对照实现与
 断言，不只由作者解释或新运行输出推导。无发行 payload 修改，未放松执行文件权限、路径/链接或领域前置。PGP 未验、报告
 best-effort、完整传递安全/许可证认证、服务器平台/运行、真实身份/治理/current/

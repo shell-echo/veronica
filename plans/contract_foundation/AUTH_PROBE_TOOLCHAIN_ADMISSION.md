@@ -2,7 +2,8 @@
 
 本说明由 [CT188](../CT188_AUTH_PROBE_TOOLCHAIN.md) 管理；只处理 Repository 工具制品，
 不是 Application dependency lock、Veronica source trust、平台 Gate 或服务部署准入。
-**实际发行包/许可静态核验已完成，独立执行前复核及版本诊断仍待完成。**
+**实际包静态核验、执行前独立双审及本机两条版本诊断已通过。**
+实际结果的独立验收状态见[审查记录](CT188_REVIEW.md)。
 当前不能据此启动服务。唯一架构仍是完整 accepted r31，
 Keycloak/JDK 来源、版本和代码不反向定义领域事实。
 
@@ -80,7 +81,7 @@ publisher HTTPS、release API digest、JDK checksum 与本地重算分别记录�
 | JDK TAR.GZ | 550 成员、350,458,240 展开字节、无链接/越界/重复；242 legal 文件保留，实际 GPLv2/Classpath Exception/第三方说明已核 |
 | JDK release | Temurin 21.0.13+9-LTS、Darwin aarch64、source 前缀 2ab10ca20c19 与锁定来源一致 |
 | 解压权限与字节 | 91 目录 SGID 元数据由标准 data_filter 丢弃；964 文件逐一与归档相同，无 set-id 或组/其它人可写 |
-| 执行前审查与版本诊断 | 待完成；未启动 provider 或作服务准入 |
+| 执行前审查 | 两路按原要求先列正常/边界/失败场景，再对照配方/断言，P1/P2/P3 与 blocker/major/minor 均 0/0/0 |
 
 第三方含 BouncyCastle、EPL、GPL、LGPL、BSD、MIT、ISC、UPL 等，完整 HTML 与嵌入
 notices 保留。上述对应基于 publisher 声明/包名/原内容，只为本片不改二进制、
@@ -93,9 +94,22 @@ notices 保留。上述对应基于 publisher 声明/包名/原内容，只为�
 内置 exec 受同一预算；不手动重试/build/start。预先 snapshot 和运行后逐项比
 发行字节/模式/新增项、检查组为空。有限 TCP listener 采样不是 OS 网络隔离。
 
-只有独立精确执行前复核通过才运行；当前未执行、未配置 realm/client/用户/
-密钥或接 IdP/DB，未改变系统 Java/PATH/keyring/原 Contract 工具。即使版本
-通过，也不产生 source trust、Lineage/BP03 权限、current policy 或 A/B 披露结论。
+两路独立执行前复核通过后，实际各执行一次，结果如下；预期来自原锁与发行包
+version.txt/JDK release，不根据新输出反推期待。
+
+| 命令 | 实际输出的版本 | 退出/耗时 |
+|---|---|---|
+| 自有 java -version | OpenJDK 21.0.13；Temurin-21.0.13+9，build 21.0.13+9-LTS | 0 / 0.770s |
+| 自有 /bin/sh kc.sh --version | Keycloak 26.8.1；JVM 21.0.13+9-LTS、aarch64 | 0 / 0.338s |
+
+两次退出后各核发行文件集合/字节/模式均相同、所属进程组为空，私有 run 无文件。
+每条命令仅一份有限 TCP listener 样本、均未见监听；Keycloak 样本只捕获当时
+shell，不能证明覆盖后来 Java 的全部生命周期、没有短暂 socket 或 OS 网络隔离。
+原工具后验及 r31/r30 当前/分别仅包无 Git accepted、122/17/56 保护集继续通过。
+
+实际结果的独立验收状态由审查记录管理；未启动服务、配置 realm/client/用户/秘密或接 IdP/DB，
+未改变系统 Java/PATH/keyring/原 Contract 工具。版本诊断不产生 source trust、
+Lineage/BP03 权限、current policy 或 A/B 披露结论，也不准服务器后继自动继承。
 
 ## 更新、退出与后继
 

@@ -1,9 +1,9 @@
 # Veronica 项目状态
 
 [CT188 认证工具实际包与有限版本诊断](plans/CT188_AUTH_PROBE_TOOLCHAIN.md)
-`in_progress / auth-probe-execution-preflight`：原锁下 curl 有界恢复成功，三项制品
-大小/SHA 及实际归档/许可/展开字节与权限通过；尚待独立执行前双审和版本诊断。
-未运行新 Java/Keycloak 或 provider，真实治理/认证/current 与 C3 整体仍开放。
+`in_progress / auth-probe-results-review`：原精确包/静态审查和执行前双审通过；实际
+Temurin 21.0.13+9-LTS 与 Keycloak 26.8.1 版本命令各一次、退出 0，发行内容/权限
+不变、进程组为空。实际结果正独立双审；无 provider 服务/真实治理准入。
 
 [CT187 独立治理供给输入与方向](plans/CT187_GOVERNANCE_BOOTSTRAP_INPUTS.md)
 `blocked / governance-bootstrap-inputs-unavailable`：主会话按委托自主选单 ClientApplication

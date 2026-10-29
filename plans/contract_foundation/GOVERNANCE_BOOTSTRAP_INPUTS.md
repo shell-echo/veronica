@@ -5,8 +5,8 @@
 **真实认证与正面治理供给接入仍 blocked；技术方向已由主会话按所有者委托决定。**
 
 [CT188](../CT188_AUTH_PROBE_TOOLCHAIN.md)已恢复原 exact 工具制品，实际字节/归档/
-许可与展开权限核验通过；[执行前条件](AUTH_PROBE_TOOLCHAIN_ADMISSION.md)和有限
-版本探测仍待完成。未启动 provider 或补原身份/治理/current，真实接入仍 blocked；
+许可与展开权限核验及执行前双审通过；两[有限版本诊断](AUTH_PROBE_TOOLCHAIN_ADMISSION.md)
+均退出 0、内容/模式不变、组为空，实际结果双审待完成。未启动 provider 或补原身份/治理/current，真实接入仍 blocked；
 不从 publisher 报告/摘要/版本推导领域合法性，原工具与机器锁不迁移。
 
 ## 当前决定与事实边界
@@ -84,7 +84,7 @@ CT188 独立管理，未运行 provider 服务/协议或引入 SDK。
 | 首次及当前治理供给 | 既有独立授权的 first trust、精确 scope/lineage、verification material、source mapping、read-policy revision/epoch/current disposition 与 rotation/revocation 材料 | 未具备；不选择新 Grant key/per-Run head 或捏造 current 服务 |
 | 原 source 合法供给 | 每个原 owner 的当前 mapping/disclosure/适用限制；真实 A/B 还须各自完整前置、Handling/原谓词与披露重验 | 未具备；first credential 集成也不关闭 A/B |
 | 可验证非生产运行边界 | 自有 namespace/数据/端口/进程/凭据寿命与清理，明确环境；新服务或 fixture 只能证明其试验范围，不成为真实平台事实 | 待独立接入计划确定；本片不启动服务或接触共享后台 |
-| 具体依赖与退出方案 | 精确 Keycloak/JDK/Adapter 或备选实现版本、来源/许可证/安全/升级/供应链与替换边界，框架私有值不进入平台事实 | CT188 工具静态核验已完成、版本诊断待复核；provider 服务/SDK 与正式依赖仍未准入 |
+| 具体依赖与退出方案 | 精确 Keycloak/JDK/Adapter 或备选实现版本、来源/许可证/安全/升级/供应链与替换边界，框架私有值不进入平台事实 | CT188 工具静态核验及两版本诊断已通过、结果双审待完成；provider 服务/SDK 与正式依赖仍未准入 |
 
 资料可由后继工程计划逐项生成/接入；其中涉及真实领域身份/授权的部分仍须有
 相应原 authority 的可验证依据。隔离实验 realm 和新测试主体有助验证机制，但

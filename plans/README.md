@@ -1,9 +1,8 @@
 # 实施切片计划索引
 
 [CT188 认证工具实际包与有限版本诊断](CT188_AUTH_PROBE_TOOLCHAIN.md)
-`in_progress / auth-probe-execution-preflight`：沿用原锁/分支/PR 恢复实际包获取，
-字节/归档/许可/展开权限通过；先独立双审精确执行配方，再仅做版本诊断。
-旧冻结/审查不覆盖本轮新增事实，真实 provider/原身份/治理供给保持 blocked。
+`in_progress / auth-probe-results-review`：原锁下实际包恢复，静态与执行前双审通过，
+两版本命令均退出 0、内容/权限不变且组为空；结果双审待完成，不升级领域成熟度。
 
 [CT187 单一上下文治理供给的输入与技术方向](CT187_GOVERNANCE_BOOTSTRAP_INPUTS.md)
 `blocked / governance-bootstrap-inputs-unavailable`：自主选择既有 ClientApplication

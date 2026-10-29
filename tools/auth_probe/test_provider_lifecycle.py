@@ -152,6 +152,8 @@ class LifecycleTests(unittest.TestCase):
             get.assert_not_called()
             self.assertTrue(result["group_empty"])
             self.assertEqual(result["samples"][-1]["listeners"][0]["address"], "0.0.0.0:12345")
+            self.assertEqual(result["samples"][-1]["port_owners"], [])
+            self.assertIn("port_observed", result["samples"][-1])
 
     def test_shared_port_owner_rejected(self):
         rows = [dict(pid=pid, pgid=11, fd=4, address="127.0.0.1:12345") for pid in (11, 99)]
@@ -257,7 +259,7 @@ class ExpectationTests(unittest.TestCase):
             if launch_hook:
                 launch_hook(argv, kwargs)
             return process
-        with patch.object(p.subprocess, "Popen", side_effect=launch), patch.object(p, "port_available", return_value=True), patch.object(p, "group_members", return_value=[123]), patch.object(p, "listeners", return_value=[dict(pid=123, pgid=123, fd=4, address="127.0.0.1:65432")]), patch.object(p, "stop_group", return_value=["SIGTERM"], side_effect=cleanup_error), patch.object(p, "discovery") as get:
+        with patch.object(p.subprocess, "Popen", side_effect=launch), patch.object(p, "port_available", return_value=True), patch.object(p, "group_members", return_value=[123]), patch.object(p, "listeners", return_value=[dict(pid=123, pgid=123, fd=4, address="127.0.0.1:65432")]), patch.object(p, "port_owners", return_value=[]), patch.object(p, "stop_group", return_value=["SIGTERM"], side_effect=cleanup_error), patch.object(p, "discovery") as get:
             result = p.supervise(self.argv, self.env, self.root, self.port)
             get.assert_not_called()
         self.assertFalse(result["passed"])
@@ -374,9 +376,10 @@ class ListenerObservationTests(unittest.TestCase):
         directory.mkdir()
         process = Mock(pid=123, returncode=143)
         process.poll.return_value = None
-        with patch.object(p.subprocess, "Popen", return_value=process), patch.object(p, "port_available", return_value=True), patch.object(p, "group_members", return_value=[123], side_effect=members), patch.object(p, "listeners", side_effect=owned), patch.object(p, "port_owners", side_effect=owners if owners is not None else [self.good, self.good]), patch.object(p, "discovery", return_value={"issuer": "fixture"}) as get, patch.object(p, "stop_group", return_value=["SIGTERM"]) as stop:
+        with patch.object(p.subprocess, "Popen", return_value=process), patch.object(p, "port_available", return_value=True), patch.object(p, "group_members", return_value=[123], side_effect=members), patch.object(p, "listeners", side_effect=owned) as observe, patch.object(p, "port_owners", side_effect=owners if owners is not None else [self.good, self.good]), patch.object(p, "discovery", return_value={"issuer": "fixture"}) as get, patch.object(p, "stop_group", return_value=["SIGTERM"]) as stop:
             result = p.supervise(["fixture"], {}, directory, 32123)
             stop.assert_called_once_with(process, 3)
+            self.last_observer_calls = observe.call_count
         self.assertEqual(result["expected"], json.loads((directory / "expected.json").read_text()))
         return result, get.call_count
 
@@ -395,7 +398,10 @@ class ListenerObservationTests(unittest.TestCase):
                     "p0\ng123\nf4\nnx\n", "p123\ng0\nf4\nnx\n", "pabc\n", "p１２３\n",
                     "p123\ng123\nf-1\nnx\n", "p123\ng123\nf4\nf5\nnx\n",
                     "p123\ng123\ng124\nf4\nnx\n", complete + "n127.0.0.1:2\n",
-                    complete + "p123\n", complete + complete, complete + "ccommand\n", "\n"):
+                    complete + "p123\n", complete + complete,
+                    complete + "p123\ng999\nf5\nn127.0.0.1:32123\n",
+                    complete + "p123\ng123\nf5\nn127.0.0.1:32123\n",
+                    complete + "ccommand\n", "\n"):
             with self.subTest(raw=raw), self.assertRaises(p.ProbeFailure):
                 p.parse_listener_rows(raw)
 
@@ -447,6 +453,9 @@ class ListenerObservationTests(unittest.TestCase):
             self.assertFalse(result["passed"])
             self.assertEqual(gets, 0)
             self.assertEqual(result["samples"][0]["listeners"], rows)
+            self.assertEqual(result["samples"][0]["port_owners"], self.good)
+            self.assertEqual(result["samples"][0]["port_members"], [123])
+            self.assertIn("port_observed", result["samples"][0])
 
     def test_same_address_multiple_fds_not_deduplicated(self):
         rows = self.good + [dict(pid=123, pgid=123, fd=5, address="127.0.0.1:32123")]
@@ -472,6 +481,7 @@ class ListenerObservationTests(unittest.TestCase):
             self.assertEqual(gets, 1)
             self.assertEqual(result["samples"][-1]["phase"], "readiness")
             self.assertEqual(result["samples"][-1]["listeners"], rows)
+            self.assertEqual(result["samples"][-1]["port_owners"], self.good)
 
     def test_after_get_global_conflict_is_retained(self):
         conflict = self.good + [dict(pid=999, pgid=999, fd=9, address="127.0.0.1:32123")]
@@ -499,6 +509,33 @@ class ListenerObservationTests(unittest.TestCase):
         self.assertIn("listeners_started", sample)
         self.assertNotIn("listeners", sample)
         self.assertTrue(result["cleanup_verified"])
+
+    def test_empty_members_mark_skipped_owned_query_with_no_fake_window(self):
+        result, gets = self.supervised([self.good, self.good], owners=[[], self.good, self.good],
+                                       members=[[], [123], [123], [123]])
+        self.assertTrue(result["passed"])
+        self.assertEqual(gets, 1)
+        self.assertEqual(self.last_observer_calls, 2)
+        first = result["samples"][0]
+        self.assertEqual(first["members"], [])
+        self.assertEqual(first["listeners_skipped"], "empty-members")
+        self.assertEqual(first["listeners"], [])
+        self.assertNotIn("listeners_started", first)
+        self.assertNotIn("listeners_observed", first)
+        self.assertEqual(first["port_owners"], [])
+        self.assertIn("port_observed", first)
+
+    def test_global_failure_after_bad_owned_row_preserves_partial_evidence(self):
+        rows = [dict(pid=123, pgid=123, fd=4, address="127.0.0.1:64331")]
+        result, gets = self.supervised([rows], owners=[OSError("fixture global observation error")])
+        self.assertFalse(result["passed"])
+        self.assertEqual(gets, 0)
+        sample = result["samples"][0]
+        self.assertEqual(sample["listeners"], rows)
+        self.assertEqual(sample["port_members"], [123])
+        self.assertIn("port_started", sample)
+        self.assertNotIn("port_owners", sample)
+        self.assertNotIn("port_observed", sample)
 
 
 if __name__ == "__main__":

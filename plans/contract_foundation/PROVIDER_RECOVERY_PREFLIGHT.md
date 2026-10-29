@@ -11,12 +11,17 @@ provider 仍 [blocked](CT189_REVIEW.md)，本片不启动 JVM/JAR/Keycloak，不
 控制器仅留下地址。依据 [lsof process/file sets](https://lsof.readthedocs.io/en/stable/manpage/)
 及本机 `-F` 字段帮助，现用 `p/g/f/n` 保留 PID/PGID/FD/地址关系。owned 与全机
 选定端口查询复用同一结构解析；缺关系、歧义、告警、非预期退出或状态/输出
-矛盾均失败。空数组只表示有效的无匹配结果；失败或未取得字段不会补空数组。
+矛盾均失败，包括同一 PID 重复 process set 产生的冲突关系。有效查询无匹配
+记空数组；若 ps 成员为空则明确 listeners_skipped=empty-members，空 owned 行
+由该成员集推导，不执行 lsof，也不生成其查询窗口。观察失败不补空数组。
 
 结果的 expected 仍来自启动前独占记录；samples 中每次 startup/readiness 都
-先追加阶段，再保存 ps 成员与 lsof 行，最后判定。每个样本保留相对 monotonic
+先追加阶段，再保存 ps 成员与 lsof 行，补全有界全机预选端口查询后才判定，
+包括 owned 行为空或将被拒绝的情况。观察失败保留已取得部分、停止后继。
+每个样本保留相对 monotonic
 时间界：started→members_observed 是 ps 窗口，listeners_started→listeners_observed
-是 owned lsof 窗口；port_started→port_observed 是全机选中端口查询窗口。
+是实际执行的 owned lsof 窗口，跳过时这两字段不存在；port_started→port_observed
+是全机选中端口查询窗口。
 读取后的额外成员复核另有 port_members_started→port_members_observed；首次
 端口核对复用同样本成员，不冒称额外执行了一次 ps。
 

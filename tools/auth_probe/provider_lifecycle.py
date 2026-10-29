@@ -51,6 +51,7 @@ def parse_listener_rows(output):
     pid = pgid = fd = None
     named = False
     identities = set()
+    processes = set()
     for line in output.splitlines():
         field, value = line[:1], line[1:]
         if field in ("p", "g", "f"):
@@ -58,8 +59,9 @@ def parse_listener_rows(output):
                 raise ProbeFailure("invalid numeric listener field")
             number = int(value)
             if field == "p":
-                if number <= 0 or (pid is not None and not named):
+                if number <= 0 or number in processes or (pid is not None and not named):
                     raise ProbeFailure("incomplete listener process set")
+                processes.add(number)
                 pid, pgid, fd, named = number, None, None, False
             elif field == "g":
                 if pid is None or pgid is not None or fd is not None or number <= 0:
@@ -234,16 +236,21 @@ def supervise(argv, env, directory, port, *, startup_timeout=120, grace=3):
             result["samples"].append(entry)
             entry["members"] = group_members(process.pid, deadline)
             entry["members_observed"] = elapsed()
-            entry["listeners_started"] = elapsed()
-            entry["listeners"] = listeners(entry["members"], deadline)
-            entry["listeners_observed"] = elapsed()
+            if entry["members"]:
+                entry["listeners_started"] = elapsed()
+                entry["listeners"] = listeners(entry["members"], deadline)
+                entry["listeners_observed"] = elapsed()
+            else:
+                entry["listeners_skipped"] = "empty-members"
+                entry["listeners"] = []
+            capture_port(entry, refresh_members=(phase == "readiness"))
             rows = entry["listeners"]
             if rows and (len(rows) != 1 or rows[0]["address"] != f"127.0.0.1:{port}" or
                          rows[0]["pid"] not in entry["members"] or rows[0]["pgid"] != process.pid):
                 raise ProbeFailure("unexpected owned listener")
             return entry
 
-        def check_port(entry, refresh_members=False):
+        def capture_port(entry, refresh_members=False):
             if refresh_members:
                 entry["port_members_started"] = elapsed()
                 entry["port_members"] = group_members(process.pid, deadline)
@@ -253,7 +260,6 @@ def supervise(argv, env, directory, port, *, startup_timeout=120, grace=3):
             entry["port_started"] = elapsed()
             entry["port_owners"] = port_owners(port, deadline)
             entry["port_observed"] = elapsed()
-            verify_port_owner(entry["port_owners"], port, entry["port_members"], process.pid)
 
         try:
             while time.monotonic() < deadline:
@@ -261,13 +267,13 @@ def supervise(argv, env, directory, port, *, startup_timeout=120, grace=3):
                 if process.poll() is not None:
                     raise ProbeFailure("server exited before readiness")
                 if current["listeners"]:
-                    check_port(current)
+                    verify_port_owner(current["port_owners"], port, current["port_members"], process.pid)
                     # Observation proves ownership only at that sample, not OS isolation.
                     result["discovery"] = discovery(port, time_left(deadline, 1))
                     current = sample("readiness")
                     if not current["listeners"] or process.poll() is not None:
                         raise ProbeFailure("listener ownership lost at readiness")
-                    check_port(current, refresh_members=True)
+                    verify_port_owner(current["port_owners"], port, current["port_members"], process.pid)
                     time_left(deadline)
                     result["ready"] = True
                     break

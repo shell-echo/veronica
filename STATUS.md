@@ -2,7 +2,7 @@
 
 [CT191 同次监听归属观察与恢复前置](plans/CT191_LISTENER_OBSERVATION.md)
 `in_progress / listener-observation-subset`：PID/PGID/FD、查询时间界、全机端口
-核对和读取后复核已进入同次结果，43 项控制器测试通过，必要独立审查待完成。
+核对和读取后复核已进入同次结果，45 项控制器测试通过，必要独立审查待完成。
 创建栈能力仍未证明；本片未启动原生实例，CT189 与真实治理/认证仍受阻。
 
 [CT190 监听静态来源与启动前预期记录](plans/CT190_LISTENER_PROVENANCE.md)

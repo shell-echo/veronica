@@ -92,11 +92,14 @@ CT189 remains blocked; CT190 does not run Keycloak/JVM/JAR or authorize a restar
 `{pid, pgid, fd, address}` rows for both owned listeners and the selected port's
 visible owners. Malformed/missing associations, warnings, unexpected exits or
 exit/output conflicts fail; a failed observation is never rewritten as an empty
-set. No listener rows are deduplicated or exempted from the original strict rule.
+set. Repeated PID process sets are rejected. No listener rows are deduplicated or
+exempted from the original strict rule. Empty ps membership explicitly records
+`listeners_skipped=empty-members`; the derived empty rows have no lsof query window.
 
 Each result sample carries its startup/readiness phase, ps members and owned rows
 before validation. Global port rows and the members used to validate them are
-also saved before rejection. Relative monotonic query windows distinguish
+also saved before rejection, including empty or disallowed owned rows. Relative
+monotonic query windows distinguish
 observation order; absent fields mean not obtained. Discovery success still needs
 the recorded post-read listener and port-owner checks. Current group membership
 and unique exact address are checked each time; PID/FD continuity is not promised.
